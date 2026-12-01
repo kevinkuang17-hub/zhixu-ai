@@ -27,7 +27,7 @@ jobs:
           python-version: "3.11"
       - name: Python syntax check
         run: |
-          python -m compileall -q lq_app.py ai_balance.py lockquiz_rules.py lq_*.py tools crm_std
+          python -m compileall -q lq_app.py ai_balance.py lockquiz_rules.py lq_*.py zhixu_health.py tools crm_std
       - name: Validate JSON manifests
         run: |
           python - <<'PY'
@@ -163,7 +163,7 @@ jobs:
   deploy-vps:
     name: Deploy application and client updates to VPS
     needs: [build-windows, build-chrome]
-    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    if: vars.ENABLE_VPS_DEPLOY == 'true' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout source
@@ -190,19 +190,15 @@ jobs:
           VPS_SSH_KNOWN_HOSTS: ${{ secrets.VPS_SSH_KNOWN_HOSTS }}
         run: |
           set -euo pipefail
-          if [ -z "$VPS_HOST" ] || [ -z "$VPS_SSH_KEY" ]; then
-            echo "::error::Missing VPS_HOST or VPS_SSH_KEY repository secrets. See ops/CICD.md."
+          if [ -z "$VPS_HOST" ] || [ -z "$VPS_SSH_KEY" ] || [ -z "$VPS_SSH_KNOWN_HOSTS" ]; then
+            echo "::error::Missing VPS_HOST, VPS_SSH_KEY or verified VPS_SSH_KNOWN_HOSTS repository secrets. See ops/CICD.md."
             exit 1
           fi
           PORT="${VPS_SSH_PORT:-22}"
           mkdir -p ~/.ssh
           printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
-          if [ -n "$VPS_SSH_KNOWN_HOSTS" ]; then
-            printf '%s\n' "$VPS_SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
-          else
-            ssh-keyscan -p "$PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts
-          fi
+          printf '%s\n' "$VPS_SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/known_hosts
           echo "VPS_SSH_PORT=$PORT" >> "$GITHUB_ENV"
           echo "VPS_HOST=$VPS_HOST" >> "$GITHUB_ENV"
