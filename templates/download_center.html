@@ -4,7 +4,7 @@
 {% block content %}
 <div class="container-fluid py-3" style="max-width:1100px">
   <div class="mb-4">
-    <h4 class="fw-bold mb-1">知序 AI 官方客户端下载</h4>
+    <h4 class="fw-bold mb-1">{{ brand }} 官方客户端下载</h4>
     <div class="text-muted">请从此页面获取官方发布版本。安装前请确认下载来源及版本信息。</div>
   </div>
   <div class="row g-3">
@@ -18,10 +18,9 @@
         <div class="text-muted small mb-3">{{ win_notes or '知序 AI 官方桌面客户端' }}</div>
         {% if win_ready %}
           <div class="small text-muted mb-3">文件：{{ win_name }} · {{ (win_size / 1048576)|round(1) }} MB</div>
-          <a class="btn btn-primary w-100" href="{{ url_for('download_windows_client') }}"><i class="bi bi-download me-2"></i>下载 Windows 安装包</a>
+          <a download class="btn btn-primary w-100" href="{{ url_for('download_windows_client') }}"><i class="bi bi-download me-2"></i>下载 Windows 安装包</a>
         {% else %}
-          <a class="btn btn-primary w-100" href="{{ url_for('static', filename='updates/windows/ZhixuAI-Setup-latest-x64.exe') }}"><i class="bi bi-download me-2"></i>下载最新版 Windows 安装包</a>
-          <div class="small text-muted mt-2">安装包由 GitHub Actions 自动构建和发布；如果首次发布尚未完成，请稍后刷新。</div>
+          <div class="alert alert-warning mb-0">尚无已验证的安装包，发布成功后自动开放下载。</div>
         {% endif %}
       </div>
     </div>
@@ -35,7 +34,7 @@
         <div class="text-muted small mb-3">独立浏览器扩展，阅卷记录统一保存至知序 AI 后台。</div>
         {% if chrome_ready %}
           <div class="small text-muted mb-3">ZIP 文件 · {{ (chrome_size / 1024)|round(0)|int }} KB</div>
-          <a class="btn btn-success w-100" href="{{ url_for('download_chrome_extension') }}"><i class="bi bi-download me-2"></i>下载 Chrome 插件</a>
+          <a download class="btn btn-success w-100" href="{{ url_for('download_chrome_extension') }}"><i class="bi bi-download me-2"></i>下载 Chrome 插件</a>
         {% else %}
           <div class="alert alert-warning small mb-0">插件发布包暂不可用，请联系管理员。</div>
         {% endif %}
@@ -44,6 +43,7 @@
     </div>
   </div>
   {% if is_admin %}
+  <a class="btn btn-outline-primary mt-3" href="{{ url_for('zhixu_release_status') }}">智能发布中心</a>
   <div class="text-end mt-3"><a class="btn btn-outline-secondary btn-sm" href="{{ url_for('admin_downloads') }}"><i class="bi bi-gear me-1"></i>管理发布版本</a></div>
   {% endif %}
 </div>
