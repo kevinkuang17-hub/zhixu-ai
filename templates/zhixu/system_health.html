@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}系统健康与安全{% endblock %}
+{% block page_title %}系统健康与安全{% endblock %}
+{% block content %}
+<div class="container-fluid py-3" style="max-width:1200px">
+<h2>{{ brand }} · 系统健康与安全</h2>
+<p class="text-muted">V{{ version }} · {{ report.checked_at }} · 本页为即时只读检查，不代表完整安全审计。</p>
+<div class="row g-3 mb-3">
+{% for key,label,color in [('ok','通过','success'),('warn','需关注','warning'),('error','异常','danger'),('unknown','未验证','secondary')] %}
+<div class="col-6 col-lg-3"><div class="card p-3 h-100"><div class="text-muted">{{ label }}</div><div class="fs-2 fw-bold text-{{ color }}">{{ report.counts[key] }}</div></div></div>
+{% endfor %}
+</div>
+<div class="card p-3">
+<h5>诊断与处理建议</h5>
+<div class="table-responsive"><table class="table align-middle"><thead><tr><th>检查项目</th><th>状态</th><th>检查结果</th><th>建议</th></tr></thead><tbody>
+{% for check in report.checks %}
+<tr><td>{{ check.label }}</td><td>{{ {'ok':'通过','warn':'需关注','error':'异常','unknown':'未验证'}[check.state] }}</td><td>{{ check.detail }}</td><td>{{ check.advice }}</td></tr>
+{% endfor %}
+</tbody></table></div></div>
+<div class="mt-3 d-flex flex-wrap gap-2">
+<a class="btn btn-primary" href="{{ url_for('zhixu_system_health') }}">重新检测</a>
+<a class="btn btn-outline-primary" href="{{ url_for('zhixu_release_status') }}">智能发布中心</a>
+<a class="btn btn-outline-secondary" href="{{ url_for('admin_permissions') }}">权限中心</a>
+<a class="btn btn-outline-secondary" href="{{ url_for('oplog') }}">操作日志</a>
+</div></div>
+{% endblock %}
