@@ -81,6 +81,7 @@ def _nav():
             it('admin_system_settings', '品牌与备案设置', 'bi-window', '_admin'),
             it('admin_permissions', '统一权限中心', 'bi-shield-check', '_admin'),
             it('admin_downloads', '下载发布管理', 'bi-cloud-arrow-up', '_admin'),
+            it('zhixu_release_status', '智能发布中心', 'bi-activity', '_admin'),
             it('aiusage_page', 'AI 用量与费用', 'bi-cpu', '_admin'),
             it('oplog', '操作日志', 'bi-journal-text', '_admin')]},
     ]
@@ -303,47 +304,100 @@ def _download_meta(key, default=''):
     return A.get_setting('download:' + key, default) or default
 
 
+def _published_clients():
+    root = os.path.join(A.BASE_DIR, 'static', 'updates')
+    result = {}
+    try:
+        with open(os.path.join(root, 'release.json'), encoding='utf-8') as f:
+            manifest = json.load(f)
+        for kind, suffix in (('windows', '.exe'), ('chrome', '.zip')):
+            item = manifest.get(kind, {})
+            name = item.get('file', '')
+            version = item.get('version', '')
+            digest = item.get('sha256', '')
+            if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]{0,180}', name) or not name.endswith(suffix):
+                continue
+            if not re.fullmatch(r'[0-9]+(?:\.[0-9]+){2,3}', version) or not re.fullmatch(r'[a-f0-9]{64}', digest):
+                continue
+            path = os.path.join(root, kind, name)
+            if os.path.isfile(path) and os.path.getsize(path) == item.get('size'):
+                result[kind] = dict(file=name, version=version, sha256=digest, size=item['size'])
+    except (OSError, ValueError, TypeError, AttributeError):
+        pass
+    return result
+
+
+@app.route('/api/v1/brand')
+def zhixu_brand_api():
+    return jsonify(name=get_brand(), version=str(A.VERSION)), 200, {'Cache-Control': 'no-store'}
+
+
+@app.route('/admin/release-status')
+@login_required
+def zhixu_release_status():
+    if current_user.role != 'admin':
+        abort(403)
+    return render_template('zhixu/release_status.html', clients=_published_clients(),
+                           version=A.VERSION, brand=get_brand())
+
+
 @app.route('/downloads')
 @login_required
 def download_center():
+    clients = _published_clients()
+    w = clients.get('windows')
+    c = clients.get('chrome')
     win_name = _download_meta('windows_file', '')
     chrome_name = 'zhixu-ai-chrome-extension-v1.1.0.zip'
-    win_path = os.path.join(_DOWNLOAD_DIR, win_name) if win_name else ''
+    win_path = os.path.join(_DOWNLOAD_DIR, os.path.basename(win_name)) if win_name else ''
     chrome_path = os.path.join(_DOWNLOAD_DIR, chrome_name)
     return render_template('download_center.html',
-        win_ready=bool(win_name and os.path.isfile(win_path)),
-        win_name=win_name,
-        win_version=_download_meta('windows_version', '0.7.0'),
-        win_notes=_download_meta('windows_notes', '知序 AI Windows 桌面客户端'),
-        win_size=os.path.getsize(win_path) if win_name and os.path.isfile(win_path) else 0,
-        chrome_ready=os.path.isfile(chrome_path),
-        chrome_version='1.1.0',
-        chrome_size=os.path.getsize(chrome_path) if os.path.isfile(chrome_path) else 0,
+        brand=get_brand(), published=clients,
+        win_ready=bool(w or (win_name and os.path.isfile(win_path))),
+        win_name=w['file'] if w else win_name,
+        win_version=w['version'] if w else _download_meta('windows_version', '0.7.0'),
+        win_notes=_download_meta('windows_notes', '官方 Windows 桌面客户端'),
+        win_size=w['size'] if w else (os.path.getsize(win_path) if win_name and os.path.isfile(win_path) else 0),
+        chrome_ready=bool(c or os.path.isfile(chrome_path)),
+        chrome_version=c['version'] if c else '1.1.0',
+        chrome_size=c['size'] if c else (os.path.getsize(chrome_path) if os.path.isfile(chrome_path) else 0),
         is_admin=current_user.role == 'admin')
+
+
+def _download_published(kind):
+    item = _published_clients().get(kind)
+    if not item:
+        return None
+    A.audit('download', 'release', target=kind + ' ' + item['file'])
+    return send_from_directory(os.path.join(A.BASE_DIR, 'static', 'updates', kind),
+                               item['file'], as_attachment=True)
 
 
 @app.route('/downloads/windows')
 @login_required
 def download_windows_client():
+    response = _download_published('windows')
+    if response is not None:
+        return response
     name = _download_meta('windows_file', '')
-    if not name:
-        abort(404)
     from werkzeug.utils import secure_filename
     name = secure_filename(name)
-    path = os.path.join(_DOWNLOAD_DIR, name)
-    if not os.path.isfile(path):
+    if not name or not os.path.isfile(os.path.join(_DOWNLOAD_DIR, name)):
         abort(404)
-    A.audit('download', 'release', target='Windows 客户端 ' + name)
+    A.audit('download', 'release', target='Windows ' + name)
     return send_from_directory(_DOWNLOAD_DIR, name, as_attachment=True)
 
 
 @app.route('/downloads/chrome-extension')
 @login_required
 def download_chrome_extension():
+    response = _download_published('chrome')
+    if response is not None:
+        return response
     name = 'zhixu-ai-chrome-extension-v1.1.0.zip'
     if not os.path.isfile(os.path.join(_DOWNLOAD_DIR, name)):
         abort(404)
-    A.audit('download', 'release', target='Chrome 插件 ' + name)
+    A.audit('download', 'release', target='Chrome ' + name)
     return send_from_directory(_DOWNLOAD_DIR, name, as_attachment=True)
 
 
