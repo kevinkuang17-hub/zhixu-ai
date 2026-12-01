@@ -158,9 +158,9 @@
   // 不能宽到只要带 template 就算 ——「权限模板」「邮件模板」「提单模板」都是普通页面，会被误判成下载而不显示。
   function looksLikeDownload(url) {
     var path = String(url || '').split('#')[0].split('?')[0];
-    return /(^|\/)(export[\w.]*|download)(\/|$)/i.test(path)
+    return /(^|\/)(export[\w.]*|download|downloads(?=\/))(\/|$)/i.test(path)
         || /import\/template(\/|$)/i.test(path)
-        || /\.(xlsx?|csv|pdf|zip|docx?)$/i.test(path);
+        || /\.(xlsx?|csv|pdf|zip|exe|msi|crx|docx?)$/i.test(path);
   }
 
   // 「人点了」的标记放在捕获阶段：按钮自己的 onclick 先于冒泡到 document 的监听执行，放冒泡阶段时按钮里发的请求已经发出去了，认不出来
