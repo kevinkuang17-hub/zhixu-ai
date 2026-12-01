@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}作业与打卡 · 家庭答题{% endblock %}
+{% block page_title %}作业与打卡{% endblock %}
+{% block content %}
+{# ★ 2026-09-26 AI 改作业 / 作业打卡。★ 2026-09-27 现场：① 打卡日期范围由查询条件定（不再固定 14 天）；
+   ② 「家庭答题所有涉及搜索的都按抬头做查询」—— 列表改成表格（全站查询弹窗按表头生成按列筛选），详情点开在上方显示。 #}
+{% include "lockquiz/_group_push.html" %}
+<form class="row g-2 mb-3" method="get">
+  <div class="col-6 col-md-3"><select name="member" class="form-select form-select-sm"><option value="">全部孩子</option>
+    {% for m in members %}<option {% if f.member == m %}selected{% endif %}>{{ m }}</option>{% endfor %}</select></div>
+  <div class="col-6 col-md-3"><input type="date" name="start" value="{{ f.start }}" class="form-control form-control-sm" title="开始日期"></div>
+  <div class="col-6 col-md-3"><input type="date" name="end" value="{{ f.end }}" class="form-control form-control-sm" title="结束日期"></div>
+  <div class="col-6 col-md-3"><button class="btn btn-primary btn-sm">查询</button></div>
+</form>
+<div class="card mb-3"><div class="card-header py-2 fw-semibold">作业打卡日历（{{ f.start }} ~ {{ f.end }}，共 {{ days|length }} 天）</div>
+<div class="table-responsive"><table class="table table-sm mb-0 text-center" data-no-search>
+  {# ★ 2026-10-07 标国家放假（🎉）/ 调休补班（补） #}
+  <thead class="table-light"><tr><th class="text-start">孩子</th>{% for d in days %}<th class="small {{ 'text-danger' if d in cn_off else ('text-primary' if d in cn_work else '') }}"
+      title="{{ (cn_off.get(d, '') ~ ' 放假') if d in cn_off else ((cn_work.get(d, '') ~ ' 调休补班') if d in cn_work else '') }}">{{ d[5:] }}{% if d in cn_off %}<div>🎉</div>{% elif d in cn_work %}<div>补</div>{% endif %}</th>{% endfor %}<th>打卡天数</th></tr></thead>
+  <tbody>{% for m in members if (not f.member or m == f.member) %}<tr><td class="text-start">{{ m }}</td>
+    {% for d in days %}<td>{% if d in done.get(m, []) %}<span class="text-success fw-bold">✔</span>{% else %}<span class="text-secondary">·</span>{% endif %}</td>{% endfor %}
+    <td>{{ done.get(m, [])|length }}</td></tr>
+  {% else %}<tr><td colspan="{{ days|length + 2 }}" class="text-secondary py-3">这段时间没有作业打卡。孩子在答题页的「改作业」里拍照提交。</td></tr>{% endfor %}</tbody>
+</table></div></div>
+{% if cur %}{% set p = pub[cur.id] %}
+<div class="card mb-3 border-primary"><div class="card-header py-2 d-flex justify-content-between"><span class="fw-semibold">{{ cur.member }} · {{ cur.day }} · {{ cur.subject or '作业' }}</span>
+<span class="d-flex gap-1">{% if cur.status == 'done' %}<button type="button" class="btn btn-sm btn-outline-success" onclick="lqShare('homework', {{ cur.id }})"><i class="bi bi-share"></i> 转发</button>
+  <form method="post" action="{{ url_for('lq_group_push') }}"><input type="hidden" name="act" value="resend"><input type="hidden" name="ref_type" value="homework"><input type="hidden" name="ref_id" value="{{ cur.id }}"><input type="hidden" name="back" value="{{ request.full_path }}"><button class="btn btn-sm btn-outline-primary"><i class="bi bi-send"></i> 发到群</button></form>{% endif %}
+  <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('lq_homework', member=f.member, start=f.start, end=f.end) }}">收起</a></span></div><div class="card-body">
+  {% if cur.grade_by == 'local' %}<div class="small text-success mb-2"><i class="bi bi-cpu"></i> 本机批改（没用 AI，不花钱）：计算题程序核对；孩子那边只看到哪题错了和讲解，看不到答案。{{ cur.grade_note or '' }}</div>{% endif %}
+  {% if p.topics %}<div class="small text-secondary mb-2">今天学的：{{ p.topics }}</div>{% endif %}
+  {% if cur.status == 'failed' %}<div class="text-danger small mb-2">{{ cur.error }}</div>{% endif %}
+  <div class="d-flex flex-wrap gap-2 mb-2">{% for n in range(nimg[cur.id]) %}
+    <a href="{{ url_for('lq_hw_photo', hid=cur.id, n=n) }}" target="_blank" rel="noopener"><img src="{{ url_for('lq_hw_photo', hid=cur.id, n=n) }}" alt="作业照片" loading="lazy" style="height:140px;border-radius:6px"></a>{% endfor %}</div>
+  {% if p['items'] %}<div class="table-responsive"><table class="table table-sm align-middle mb-0" data-no-search>
+    <thead class="table-light"><tr><th>题</th><th>题目</th><th>孩子的答案</th><th>正确答案</th><th>判定</th><th>说明</th><th></th></tr></thead>
+    <tbody>{% for it in p['items'] %}<tr>
+      <td>{{ it.no }}</td><td class="small" style="max-width:320px">{{ it.question }}</td><td>{{ it.student_answer or '（没写）' }}</td>
+      <td class="fw-semibold">{{ it.correct_answer }}</td>
+      <td>{% if it.is_correct %}<span class="text-success fw-bold">✔ 对</span>{% else %}<span class="text-danger fw-bold">✘ 错</span>{% endif %}
+        <div class="small text-secondary">{{ '家长改判' if it.override else ('程序核对' if it.verified else 'AI 批改') }}</div></td>
+      <td class="small">{{ it.explain or '' }}</td>
+      <td><form method="post" action="{{ url_for('lq_homework', member=f.member, start=f.start, end=f.end) }}"><input type="hidden" name="hid" value="{{ cur.id }}"><input type="hidden" name="i" value="{{ loop.index0 }}">
+        <button class="btn btn-sm btn-outline-secondary">改判为{{ '错' if it.is_correct else '对' }}</button></form></td></tr>{% endfor %}</tbody>
+  </table></div>{% endif %}
+</div></div>{% endif %}
+<div class="card"><div class="table-responsive"><table class="table table-sm table-hover align-middle mb-0">
+  <thead class="table-light"><tr><th>日期</th><th>孩子</th><th>科目</th><th>今天学的</th><th>题数</th><th>做对</th><th>正确率</th><th>状态</th><th>打卡积分</th><th>提交时间</th><th></th></tr></thead>
+  <tbody>{% for h in hws %}{% set p = pub[h.id] %}<tr {% if cur and cur.id == h.id %}class="table-primary"{% endif %}>
+    <td>{{ h.day }}</td><td>{{ h.member }}</td><td>{{ h.subject or '' }}</td><td class="small">{{ p.topics }}</td>
+    <td>{{ p.n if h.status == 'done' else '' }}</td><td>{{ p.right if h.status == 'done' else '' }}</td>
+    <td>{% if h.status == 'done' and p.n %}{{ (100 * p.right / p.n)|round|int }}%{% endif %}</td>
+    <td>{{ {'grading': '批改中', 'failed': '批改失败', 'done': '已批改'}.get(h.status, h.status) }}</td>
+    <td>{{ h.points or '' }}</td><td class="small">{{ h.created_at.strftime('%m-%d %H:%M') if h.created_at else '' }}</td>
+    <td><a class="btn btn-sm btn-outline-primary" href="{{ url_for('lq_homework', member=f.member, start=f.start, end=f.end, hid=h.id) }}">详情</a></td></tr>
+  {% else %}<tr><td colspan="11" class="text-center text-secondary py-3">这段时间没有作业记录</td></tr>{% endfor %}</tbody>
+</table></div></div>
+{% endblock %}

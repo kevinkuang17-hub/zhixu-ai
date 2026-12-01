@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}按单元出题 + 跟读课 · 家庭答题{% endblock %}
+{% block page_title %}按单元出题 + 跟读课{% endblock %}
+{% block content %}
+{# ★ 2026-09-28 现场：「都已经下载了教材，能不能直接用下载的教材出题目，出教材视频」—— 按单元把正文读一遍：
+   AI 出题（每题带页码 + 原文依据，家长逐题勾选才进题库）、读出跟读句子（孩子答题页「课本跟读」用）。 #}
+{% if d and d.status == 'running' %}<meta http-equiv="refresh" content="8">{% endif %}
+<div class="mb-2"><a href="{{ url_for('lq_books') }}" class="btn btn-sm btn-outline-secondary">← 教材目录</a>
+  <a href="{{ url_for('lq_textbook_read', fid=meta.id) }}" data-read-modal="{{ meta.name }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary">📖 阅读这本</a></div>
+
+<div class="card mb-3"><div class="card-header py-2 fw-semibold">{{ meta.name }} <span class="small text-secondary">· {{ n_pages }} 页</span></div>
+<div class="card-body">
+  <div class="small text-secondary mb-2">目录（单元 + 起始页）决定「学到第几页出哪些单元的题」，这一步在目录之上按单元读正文：
+    AI 出选择 / 判断题（每题带课本页码和原文依据），并读出课文句子给孩子「课本跟读」用。
+    数学：计算题照旧由程序出题判分；AI 只出应用题，而且必须给出列式 —— 程序重新算一遍，和 AI 的答案对不上的整题丢掉。
+    一本书大约调 AI 20～30 次、5～10 分钟。</div>
+  <form method="post" class="row g-2 align-items-end mb-2"><input type="hidden" name="act" value="link">
+    <div class="col-12 col-md-7"><label class="form-label small mb-0">这本 PDF 对应的课本（目录从这里来）</label>
+      <select name="book_key" class="form-select form-select-sm">
+        <option value="">— 选课本 —</option>
+        {% for k, b in books.items() %}<option value="{{ k }}" {% if k == key %}selected{% endif %}>{{ b.title }}（{{ b.grade }} {{ b.subject }}，{{ b.units|length }} 个单元）</option>{% endfor %}
+      </select></div>
+    <div class="col-auto"><button class="btn btn-sm btn-outline-primary">保存对应</button></div>
+  </form>
+  {% if not key %}<div class="alert alert-warning py-2 small mb-2">还没对应课本：列表里没有这本书的话，先回「教材目录」页用 AI 生成目录并「确认导入」，再回来选。</div>{% endif %}
+  <form method="post" class="row g-2 align-items-end mb-2"><input type="hidden" name="act" value="offset">
+    <div class="col-auto"><label class="form-label small mb-0">课本第 1 页在 PDF 第几页</label>
+      <input type="number" name="first" value="{{ (meta.offset + 1) if has_offset else '' }}" placeholder="不填自动认" min="1" max="200" class="form-control form-control-sm" style="width:130px"></div>
+    <div class="col-auto"><button class="btn btn-sm btn-outline-secondary">保存</button></div>
+    <div class="col small text-secondary">{% if has_offset %}{{ '自动认出的' if meta.offset_src == 'auto' else '已设置' }}：课本第 1 页 = PDF 第 {{ meta.offset + 1 }} 页（单元起始页按这个换算；对不上就改这里）{% else %}不填：有文字层的 PDF 按页脚页码自动认，扫描版让 AI 看 3 页认{% endif %}</div>
+  </form>
+  <div class="d-flex flex-wrap gap-2 align-items-center">
+    <form method="post"><input type="hidden" name="act" value="start">
+      <button class="btn btn-primary btn-sm" {% if not key or not ai_ready or (d and d.status == 'running') %}disabled{% endif %}>🧠 开始按单元读正文</button></form>
+    {% if not ai_ready %}<span class="badge bg-warning text-dark">要先在「全局设置 → AI 改作业」配置看图 AI</span>{% endif %}
+    {% if key %}<span class="small text-secondary">这本书现在已有：按单元审过的题 {{ ex_items }} 道、跟读句子 {{ ex_reads }} 句</span>
+      {% if ex_items or ex_reads %}<form method="post" onsubmit="return confirm('清除这本书按单元读出的题目和跟读句子？目录和原来的题不动。')">
+        <input type="hidden" name="act" value="clear"><input type="hidden" name="book_key" value="{{ key }}">
+        <button class="btn btn-sm btn-outline-danger">清除</button></form>{% endif %}{% endif %}
+  </div>
+</div></div>
+
+{% if d %}
+<div class="card mb-3 border-primary"><div class="card-header py-2 d-flex flex-wrap justify-content-between gap-2">
+  <div><span class="fw-semibold">读出来的草稿</span> <span class="small text-secondary">{{ d.created }} · {{ books.get(d.book_key, {}).get('title', d.book_key) }}</span>
+    {% if d.status == 'running' %}<span class="badge bg-info text-dark ms-1">AI 正在读 {{ d.progress }}（每 8 秒自动刷新）</span>
+    {% elif d.status == 'failed' %}<span class="badge bg-danger ms-1">没读完</span>
+    {% elif d.status == 'imported' %}<span class="badge bg-success ms-1">已导入</span>
+    {% else %}<span class="badge bg-primary ms-1">待审核</span>{% endif %}</div>
+  {% if d.status != 'running' %}<form method="post"><input type="hidden" name="act" value="discard"><button class="btn btn-sm btn-outline-secondary">{{ '删除记录' if d.status == 'imported' else '放弃' }}</button></form>{% endif %}
+</div>
+<div class="card-body">
+  {% for n in d.notes or [] %}<div class="small text-warning">{{ n }}</div>{% endfor %}
+  {% if d.units %}
+  <form method="post" id="unitForm"><input type="hidden" name="act" value="confirm">
+  {% if d.status == 'done' %}<div class="d-flex flex-wrap gap-2 align-items-center mb-2">
+    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="document.querySelectorAll('#unitForm input[type=checkbox]').forEach(function(x){x.checked=true})">全选</button>
+    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="document.querySelectorAll('#unitForm input[name=it]').forEach(function(x){x.checked=false})">题目全不选</button>
+    <span class="small text-secondary">核对每题的答案和「原文依据」，不对的取消勾选；勾上的才进题库。</span>
+    <button class="btn btn-sm btn-success ms-auto">确认导入勾选的</button></div>{% endif %}
+  {% for u in d.units %}{% set ui = loop.index0 %}
+  <details class="border rounded p-2 mb-2" {% if loop.first %}open{% endif %}><summary><b>{{ u.title }}</b>
+    <span class="small text-secondary">· 课本第 {{ u.page }} 页起 · 读了 PDF 第 {{ u.pdf[0] }}～{{ u.pdf[-1] }} 页 · 题 {{ (u.get('items') or [])|length }} 道 · 跟读 {{ u.read|length }} 句</span></summary>
+    {% if u.read %}<div class="mt-2"><label class="small fw-semibold"><input type="checkbox" name="rd" value="{{ ui }}" checked {% if d.status != 'done' %}disabled{% endif %}> 跟读句子 {{ u.read|length }} 句</label>
+      <div class="small text-secondary" style="max-height:140px;overflow:auto">{% for r in u.read %}<div>p{{ r.p }}　{{ r.s }}{% if r.zh %}　<span class="text-muted">（{{ r.zh }}）</span>{% endif %}</div>{% endfor %}</div></div>{% endif %}
+    {% if u.get('items') %}<div class="table-responsive mt-2"><table class="table table-sm mb-0 small" data-no-search>
+      <thead class="table-light"><tr><th style="width:36px"></th><th>题目</th><th>选项</th><th>答案</th><th>原文依据</th><th>页</th></tr></thead>
+      <tbody>{% for it in u.get('items') %}<tr><td><input type="checkbox" name="it" value="{{ ui }}-{{ loop.index0 }}" checked {% if d.status != 'done' %}disabled{% endif %}></td>
+        <td>{{ it.t }}</td><td>{% if it.o %}{{ it.o|join(' / ') }}{% elif it.expr %}<span class="text-primary">列式 {{ it.expr }}（程序已验算）</span>{% else %}填空{% endif %}</td><td class="text-success fw-semibold">{{ it.a }}</td><td class="text-secondary">{{ it.q }}</td><td>{{ it.pg or '' }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+  </details>{% endfor %}
+  </form>
+  {% endif %}
+</div></div>
+{% endif %}
+{% endblock %}

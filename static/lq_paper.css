@@ -1,0 +1,130 @@
+/* ★ 2026-11-10「登入页面做成这样，那登入后页面也是需要相应调整，要不然不匹配」——
+   登录页是「家里书桌 · 作业本」：格子纸底、白纸卡片带一道暖色厚边、绿色主按钮下面一道深绿「按得下去」的边、圆角输入框。
+   登录后（默认主题）整套跟着走：侧栏像本子的封皮内页、顶栏奶油色、卡片 / 工具条 / 表格都换成同一套纸张质感。
+   只在默认主题生效（html.lq-paper）；家长自己选了别的主题、或夜间模式，就不套这一层。 */
+html.lq-paper body:not(.dark-mode) {
+  --paper: #FBF6EC; --paper-line: #E3ECF6; --paper-edge: #EFE6D3; --ink-warm: #3B3A4A; --soft-warm: #857F8F;
+  --primary: #2FA36B; --primary-dark: #1F7A4F;
+  --sidebar-bg: #FFFBF2; --sidebar-active-bg: #2FA36B; --sidebar-active-text: #fff; --sidebar-hover-bg: #F6EEDC;
+  --bg: #FBF6EC; --border: #EDE4D2;
+  background-color: var(--paper) !important;
+  background-image: linear-gradient(var(--paper-line) 1px, transparent 1px), linear-gradient(90deg, var(--paper-line) 1px, transparent 1px) !important;
+  background-size: 28px 28px !important;
+  background-attachment: fixed !important;
+  color: var(--ink-warm);
+}
+
+/* 侧栏：本子内页（左边一道红色页边线），品牌图标 = 登录页那把带勾的锁 */
+html.lq-paper body:not(.dark-mode) .sidebar { background: var(--sidebar-bg); border-right: 0; box-shadow: 4px 0 0 var(--paper-edge), 10px 0 30px rgba(60, 50, 30, .06); }
+html.lq-paper body:not(.dark-mode) .sidebar::before { content: ""; position: absolute; top: 0; bottom: 0; right: 14px; width: 2px; background: #E8746A; opacity: .28; pointer-events: none; }
+html.lq-paper body:not(.dark-mode) .sidebar-brand { border-bottom: 2px dashed var(--border); min-height: 64px; }
+html.lq-paper body:not(.dark-mode) .sidebar-brand .brand-icon { width: 34px; height: 34px; border-radius: 10px; background: var(--primary); box-shadow: 0 3px 0 var(--primary-dark);
+  transform: rotate(-6deg); position: relative; }
+html.lq-paper body:not(.dark-mode) .sidebar-brand .brand-icon i { display: none; }
+html.lq-paper body:not(.dark-mode) .sidebar-brand .brand-icon::before { content: ""; position: absolute; left: 10px; top: 5px; width: 14px; height: 12px; border: 3px solid #fff; border-bottom: 0; border-radius: 8px 8px 0 0; }
+html.lq-paper body:not(.dark-mode) .sidebar-brand .brand-icon::after { content: "✓"; position: absolute; left: 0; right: 0; bottom: 5px; margin: auto; width: 20px; height: 15px; border-radius: 4px;
+  background: #fff; color: var(--primary); font-weight: 700; font-size: 11px; line-height: 15px; text-align: center; }
+html.lq-paper body:not(.dark-mode) .sidebar-brand .brand-name { font-size: 17px; font-weight: 700; letter-spacing: 1px; color: var(--ink-warm); }
+html.lq-paper body:not(.dark-mode) .nav-group-header { font-weight: 700; color: var(--ink-warm); border-radius: 10px; }
+html.lq-paper body:not(.dark-mode) .nav-group-header:hover { background: var(--sidebar-hover-bg); }
+html.lq-paper body:not(.dark-mode) .sidebar-link, html.lq-paper body:not(.dark-mode) .sidebar-sublink { border-radius: 10px; color: #5D5868; }
+html.lq-paper body:not(.dark-mode) .sidebar-link:hover, html.lq-paper body:not(.dark-mode) .sidebar-sublink:hover { background: var(--sidebar-hover-bg); color: var(--ink-warm); }
+html.lq-paper body:not(.dark-mode) .sidebar-link.active, html.lq-paper body:not(.dark-mode) .sidebar-sublink.active {
+  background: var(--primary) !important; color: #fff !important; font-weight: 700; box-shadow: 0 3px 0 var(--primary-dark); }
+html.lq-paper body:not(.dark-mode) .sidebar-link.active i, html.lq-paper body:not(.dark-mode) .sidebar-sublink.active i { color: #fff !important; }
+
+/* 顶栏：奶油色，下面一道暖色边 */
+html.lq-paper body:not(.dark-mode) .topbar { background: #FFFBF2 !important; border-bottom: 0 !important; box-shadow: 0 3px 0 var(--paper-edge); }
+html.lq-paper body:not(.dark-mode) .topbar h1 { font-weight: 700; color: var(--ink-warm); letter-spacing: .5px; }
+html.lq-paper body:not(.dark-mode) .topbar .btn-outline-secondary, html.lq-paper body:not(.dark-mode) .topbar .btn-light { background: #fff; border: 2px solid var(--border); border-radius: 12px; }
+
+/* 卡片 / 工具条：白纸 + 底下一道厚边（和登录页的作业本一样） */
+html.lq-paper body:not(.dark-mode) .card, html.lq-paper body:not(.dark-mode) .page-toolbar {
+  border: 0 !important; border-radius: 16px !important; background: #fff;
+  box-shadow: 0 5px 0 var(--paper-edge), 0 12px 28px rgba(60, 50, 30, .07) !important; }
+html.lq-paper body:not(.dark-mode) .card .card { box-shadow: 0 3px 0 var(--paper-edge) !important; border: 1px solid #F3ECDD !important; }
+html.lq-paper body:not(.dark-mode) .card-header { background: #FFFCF4 !important; border-bottom: 2px dashed var(--border) !important; font-weight: 700; border-radius: 16px 16px 0 0 !important; }
+html.lq-paper body:not(.dark-mode) .card-footer { background: #FFFCF4 !important; border-top: 2px dashed var(--border) !important; }
+html.lq-paper body:not(.dark-mode) .content h5, html.lq-paper body:not(.dark-mode) .content h4 { font-weight: 700; }
+
+/* 按钮：主按钮绿色、底下一道深绿边，按下去会沉一下 */
+html.lq-paper body:not(.dark-mode) .btn { border-radius: 12px; font-weight: 700; }
+html.lq-paper body:not(.dark-mode) .btn-success, html.lq-paper body:not(.dark-mode) .btn-primary {
+  background: var(--primary) !important; border-color: var(--primary) !important; color: #fff !important; box-shadow: 0 3px 0 var(--primary-dark); }
+html.lq-paper body:not(.dark-mode) .btn-success:active, html.lq-paper body:not(.dark-mode) .btn-primary:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--primary-dark); }
+html.lq-paper body:not(.dark-mode) .btn-outline-secondary, html.lq-paper body:not(.dark-mode) .btn-outline-primary,
+html.lq-paper body:not(.dark-mode) .btn-outline-success, html.lq-paper body:not(.dark-mode) .btn-light { border-width: 2px; }
+html.lq-paper body:not(.dark-mode) .btn-outline-secondary { border-color: var(--border); color: #5D5868; background: #fff; }
+html.lq-paper body:not(.dark-mode) .btn-outline-secondary:hover { background: #FFF6E6; color: var(--ink-warm); border-color: #E6D7B8; }
+
+/* 输入框：圆角、粗一点的浅边，聚焦是绿色 */
+html.lq-paper body:not(.dark-mode) .form-control, html.lq-paper body:not(.dark-mode) .form-select { border-radius: 10px; border: 1.5px solid #E6E1F0; }
+html.lq-paper body:not(.dark-mode) .form-control:focus, html.lq-paper body:not(.dark-mode) .form-select:focus { border-color: var(--primary); box-shadow: 0 0 0 4px rgba(47, 163, 107, .14); }
+html.lq-paper body:not(.dark-mode) .form-check-input:checked { background-color: var(--primary); border-color: var(--primary); }
+
+/* 表格：表头奶油色 */
+html.lq-paper body:not(.dark-mode) .table > thead th { background: #FFF8EA !important; color: #6B5F4A; font-weight: 700; border-bottom: 2px solid var(--border) !important; }
+html.lq-paper body:not(.dark-mode) .table > tbody tr:hover > * { background: #FFFCF4; }
+
+/* 小标签 / 徽章 / 提示框 */
+html.lq-paper body:not(.dark-mode) .badge { border-radius: 999px; }
+html.lq-paper body:not(.dark-mode) .alert { border-radius: 14px; border-width: 0; box-shadow: 0 3px 0 rgba(0, 0, 0, .04); }
+html.lq-paper body:not(.dark-mode) .nav-tabs .nav-link.active, html.lq-paper body:not(.dark-mode) .nav-pills .nav-link.active { font-weight: 700; }
+html.lq-paper body:not(.dark-mode) .nav-pills .nav-link.active { background: var(--primary); box-shadow: 0 3px 0 var(--primary-dark); }
+html.lq-paper body:not(.dark-mode) .dropdown-menu { border: 0; border-radius: 14px; box-shadow: 0 5px 0 var(--paper-edge), 0 14px 30px rgba(60, 50, 30, .12); }
+html.lq-paper body:not(.dark-mode) .modal-content { border: 0; border-radius: 18px; box-shadow: 0 8px 0 var(--paper-edge), 0 24px 60px rgba(60, 50, 30, .18); }
+html.lq-paper body:not(.dark-mode) .modal-header { border-bottom: 2px dashed var(--border); }
+html.lq-paper body:not(.dark-mode) .modal-footer { border-top: 2px dashed var(--border); }
+
+/* ★ 2026-11-10「也是需要做到可爱型，跟登入页面匹配」——可爱层：圆润字体、彩色胶带、荧光笔标题、糖果色头像、贴纸、顶栏探头的小宠物 */
+html.lq-paper body:not(.dark-mode), html.lq-paper body:not(.dark-mode) .btn, html.lq-paper body:not(.dark-mode) .form-control, html.lq-paper body:not(.dark-mode) .form-select {
+  font-family: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif; }
+/* ★ 2026-11-10「字体看起来很模糊」：原来字体里排了「幼圆」，Windows 上它笔画细、发虚；去掉，用系统清晰的雅黑。
+   另外去掉卡片悬停时的斜转（转了角度文字会重新采样变糊）和顶栏毛玻璃，字重 900 改成 700（雅黑没有 900，会被硬加粗糊成一团）。 */
+html.lq-paper body:not(.dark-mode) { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+/* 卡片顶上一条彩色胶带（轮流 黄 / 粉 / 蓝 / 绿），像贴在本子上 */
+html.lq-paper body:not(.dark-mode) .content .card:not(.card .card) { position: relative; overflow: visible; }
+html.lq-paper body:not(.dark-mode) .content .card:not(.card .card)::before { content: ""; position: absolute; top: -9px; left: 26px; width: 74px; height: 20px; border-radius: 3px;
+  background: rgba(255, 214, 102, .78); transform: rotate(-4deg); box-shadow: 0 1px 2px rgba(0, 0, 0, .06); pointer-events: none; z-index: 2; }
+html.lq-paper body:not(.dark-mode) .content .col-12:nth-child(4n+2) > .card::before, html.lq-paper body:not(.dark-mode) .content .card.mt-3::before { background: rgba(255, 170, 196, .75); transform: rotate(3deg); left: auto; right: 30px; }
+html.lq-paper body:not(.dark-mode) .content .col-12:nth-child(4n+3) > .card::before { background: rgba(140, 196, 255, .72); transform: rotate(-2deg); }
+html.lq-paper body:not(.dark-mode) .content .col-12:nth-child(4n+4) > .card::before { background: rgba(140, 220, 170, .75); transform: rotate(4deg); left: auto; right: 40px; }
+html.lq-paper body:not(.dark-mode) .content .page-toolbar { overflow: visible; }
+/* 卡片轻轻浮起 */
+html.lq-paper body:not(.dark-mode) .lq-card { transition: transform .18s ease, box-shadow .18s ease; }
+html.lq-paper body:not(.dark-mode) .lq-card:hover { transform: translateY(-3px); box-shadow: 0 8px 0 var(--paper-edge), 0 16px 34px rgba(60, 50, 30, .1) !important; }
+/* 分区标题：荧光笔划一道 + 小星星 */
+html.lq-paper body:not(.dark-mode) .lq-sec-t { font-size: 17px; font-weight: 700; color: var(--ink-warm); position: relative; padding: 0 4px; z-index: 0; }
+html.lq-paper body:not(.dark-mode) .lq-sec-t::after { content: ""; position: absolute; left: 0; right: 0; bottom: 1px; height: 9px; border-radius: 6px; background: #FFE27A; opacity: .85; z-index: -1; transform: rotate(-1deg); }
+html.lq-paper body:not(.dark-mode) .lq-sec-t::before { content: "✦"; color: #F2A93B; margin-right: 6px; font-size: 13px; }
+html.lq-paper body:not(.dark-mode) .lq-chip { background: #fff; border: 2px solid var(--border); color: #8A7E66; font-weight: 700; border-radius: 999px; }
+/* 糖果色头像（每个孩子一个颜色），积分像奖状上的大数字 */
+html.lq-paper body:not(.dark-mode) .lq-ava { width: 44px; height: 44px; font-size: 18px; font-weight: 700; color: #fff !important; background: #FF9DB5 !important; box-shadow: 0 3px 0 #E07893; border: 3px solid #fff; }
+html.lq-paper body:not(.dark-mode) .col-12:nth-child(3n+2) .lq-ava { background: #7DBBFF !important; box-shadow: 0 3px 0 #5193DB; }
+html.lq-paper body:not(.dark-mode) .col-12:nth-child(3n+3) .lq-ava { background: #FFC24B !important; box-shadow: 0 3px 0 #D99A1E; }
+html.lq-paper body:not(.dark-mode) .lq-name { font-weight: 700; font-size: 17px; }
+html.lq-paper body:not(.dark-mode) .lq-pts { color: #F08A24; font-weight: 700; }
+html.lq-paper body:not(.dark-mode) .lq-pts::before { content: "★ "; font-size: .6em; vertical-align: .35em; color: #FFC24B; }
+html.lq-paper body:not(.dark-mode) .lq-stats { background: #FFF9EC; border-radius: 12px; border: 0 !important; padding: 8px 10px; }
+html.lq-paper body:not(.dark-mode) .lq-card .btn-light { border: 2px solid var(--border); border-radius: 999px; background: #fff; box-shadow: 0 2px 0 var(--paper-edge); }
+html.lq-paper body:not(.dark-mode) .lq-card .btn-light:hover { background: #FFF6E6; }
+/* 侧栏图标放进糖果色小圆片 */
+html.lq-paper body:not(.dark-mode) .sidebar-sublink > i:first-child, html.lq-paper body:not(.dark-mode) .sidebar-link > i:first-child { border-radius: 8px; }
+html.lq-paper body:not(.dark-mode) .sidebar-link.active, html.lq-paper body:not(.dark-mode) .sidebar-sublink.active { border-radius: 999px; }
+/* 顶栏左下探出头的小宠物（和登录页同一只），点一下会跳 */
+.lq-peek { position: absolute; right: 220px; bottom: -2px; width: 46px; height: 30px; overflow: hidden; pointer-events: auto; cursor: pointer; }
+html:not(.lq-paper) .lq-peek, body.dark-mode .lq-peek { display: none; }
+.lq-peek .f { position: absolute; left: 3px; top: 8px; width: 40px; height: 34px; background: #FFE9C7; border-radius: 50% 50% 44% 44%; box-shadow: inset -4px -4px 0 #F7D7A8; animation: lqPeek 4s ease-in-out infinite; }
+.lq-peek .f::before, .lq-peek .f::after { content: ""; position: absolute; top: 12px; width: 5px; height: 7px; border-radius: 50%; background: #3B3A4A; }
+.lq-peek .f::before { left: 11px; } .lq-peek .f::after { right: 11px; }
+.lq-peek .f i { position: absolute; top: 19px; width: 7px; height: 4px; border-radius: 50%; background: #FFB3C4; } .lq-peek .f i:first-child { left: 4px; } .lq-peek .f i:last-child { right: 4px; }
+.lq-peek.hop .f { animation: lqHop .5s ease; }
+@keyframes lqPeek { 0%, 70%, 100% { transform: translateY(0); } 80% { transform: translateY(-5px); } 90% { transform: translateY(0); } }
+@keyframes lqHop { 0% { transform: translateY(0); } 40% { transform: translateY(-12px); } 100% { transform: translateY(0); } }
+@media (max-width: 900px) { .lq-peek { display: none; } }
+/* 空表格 / 「还没有」的提示变成一句可爱的话 */
+html.lq-paper body:not(.dark-mode) .alert-warning { background: #FFF4D6; color: #7A5A12; }
+html.lq-paper body:not(.dark-mode) .alert-info { background: #E8F3FF; color: #2D5B8A; }
+html.lq-paper body:not(.dark-mode) .alert-success { background: #E6F7EE; color: #1F6B45; }
+html.lq-paper body:not(.dark-mode) .alert-danger { background: #FFE8E6; color: #9A3A31; }
+@media (prefers-reduced-motion: reduce) { .lq-peek .f { animation: none; } html.lq-paper .lq-card:hover { transform: none; } }

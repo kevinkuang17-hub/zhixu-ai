@@ -1,0 +1,164 @@
+{% extends "auth_base.html" %}
+{% block title %}知序 AI 登录{% endblock %}
+{% block head_extra %}
+{# ★ 2026-11-10「登入页面目前做的跟 AI 化，需要做到个性化，做到跟家庭答题相关页面」——
+   原来是一块绿蓝渐变 + 三条功能说明（哪个系统都长这样）。改成「家里书桌」：作业本格子纸底，
+   左边钉着孩子今天的样子 —— 锁屏答题卡（答对一题弹出 ✓）、宠物在旁边夸、打卡清单、贴纸（连续打卡、积分、兑换）；
+   右边是一页作业本（红色页边线）就是登录框。纯 CSS，不依赖外网字体和图片。 #}
+<style>
+:root{--paper:#FBF6EC;--ink:#3B3A4A;--soft:#857F8F;--line:#DCE8F5;--red:#E8746A;--green:#2FA36B;--yellow:#FFD45C;--pink:#FF8FB1;--blue:#5B9BEA}
+body{background-color:var(--paper)!important;background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px)!important;
+     background-size:28px 28px!important;color:var(--ink)}
+.lg-desk{width:min(1020px,96vw);display:grid;grid-template-columns:1.15fr 1fr;gap:38px;align-items:center;padding:24px 0}
+.lg-scene{position:relative;min-height:540px}
+.lg-title{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.lg-mark{width:54px;height:54px;border-radius:16px;background:var(--green);position:relative;box-shadow:0 4px 0 #1f7a4f;transform:rotate(-6deg);flex:none}
+.lg-mark::before{content:"";position:absolute;left:15px;top:8px;width:24px;height:20px;border:5px solid #fff;border-bottom:0;border-radius:12px 12px 0 0}
+.lg-mark::after{content:"✓";position:absolute;left:0;right:0;bottom:6px;margin:auto;width:32px;height:24px;border-radius:6px;background:#fff;color:var(--green);
+                font-weight:900;font-size:18px;line-height:24px;text-align:center}
+.lg-title h1{font-size:28px;font-weight:900;margin:0;letter-spacing:1px}
+.lg-title .en{font-size:12px;color:var(--soft);letter-spacing:2px}
+/* 锁屏答题卡 */
+.lg-lock{position:absolute;left:0;top:78px;width:360px;background:#fff;border-radius:18px;box-shadow:0 10px 0 #E9DFCB,0 18px 40px rgba(60,50,30,.12);
+         transform:rotate(-2.5deg);overflow:hidden}
+.lg-lock .bar{background:#3B3A4A;color:#fff;font-size:13px;padding:8px 14px;display:flex;justify-content:space-between}
+.lg-lock .q{padding:18px 20px 6px;font-size:15px;color:var(--soft)}
+.lg-lock .q b{display:block;font-size:40px;color:var(--ink);letter-spacing:2px;margin-top:2px}
+.lg-lock .ans{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:10px 20px 18px}
+.lg-lock .ans span{border:2px solid #E6E1F0;border-radius:12px;text-align:center;font-weight:800;font-size:20px;padding:8px 0}
+.lg-lock .ans .ok{border-color:var(--green);background:#E7F7EE;color:var(--green);position:relative;animation:lgPop 3.2s ease-in-out infinite}
+.lg-lock .ans .ok::after{content:"✓";position:absolute;right:-8px;top:-10px;width:24px;height:24px;border-radius:50%;background:var(--green);color:#fff;font-size:14px;line-height:24px}
+.lg-lock .dots{display:flex;gap:6px;padding:0 20px 16px}
+.lg-lock .dots i{width:26px;height:6px;border-radius:3px;background:#E6E1F0}.lg-lock .dots i.d{background:var(--green)}
+@keyframes lgPop{0%,60%,100%{transform:scale(1)}66%{transform:scale(1.12)}72%{transform:scale(.98)}}
+/* 宠物 */
+.lg-pet{position:absolute;left:392px;top:300px;width:150px;text-align:center;animation:lgBob 2.6s ease-in-out infinite}
+.lg-pet .face{width:118px;height:104px;margin:0 auto;background:#FFE9C7;border-radius:52% 52% 46% 46%;position:relative;box-shadow:inset -8px -10px 0 #F7D7A8}
+.lg-pet .face::before,.lg-pet .face::after{content:"";position:absolute;top:-16px;width:34px;height:38px;background:#FFE9C7;border-radius:6px 30px 4px 30px}
+.lg-pet .face::before{left:10px;transform:rotate(-14deg)}.lg-pet .face::after{right:10px;transform:scaleX(-1) rotate(-14deg)}
+.lg-pet .eye{position:absolute;top:40px;width:12px;height:16px;border-radius:50%;background:var(--ink)}.lg-pet .eye.l{left:32px}.lg-pet .eye.r{right:32px}
+.lg-pet .eye::after{content:"";position:absolute;left:3px;top:3px;width:5px;height:5px;border-radius:50%;background:#fff}
+.lg-pet .blush{position:absolute;top:62px;width:16px;height:8px;border-radius:50%;background:#FFB3C4}.lg-pet .blush.l{left:18px}.lg-pet .blush.r{right:18px}
+.lg-pet .mouth{position:absolute;left:50%;top:60px;width:16px;height:9px;margin-left:-8px;border:3px solid var(--ink);border-top:0;border-radius:0 0 12px 12px}
+.lg-pet .say{position:absolute;left:-30px;top:-52px;background:#fff;border-radius:16px;padding:8px 12px;font-size:14px;font-weight:800;white-space:nowrap;
+             box-shadow:0 4px 0 #EDE4D2}
+.lg-pet .say em{color:var(--green);font-style:normal}
+@keyframes lgBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+/* 今日打卡清单 */
+.lg-list{position:absolute;left:30px;top:380px;width:250px;background:#FFFDF6;border-radius:6px;padding:16px 18px 12px;transform:rotate(2deg);
+         box-shadow:0 8px 24px rgba(60,50,30,.12);background-image:linear-gradient(transparent 27px,#E7EEF8 28px);background-size:100% 28px}
+.lg-list::before{content:"";position:absolute;left:50%;top:-10px;width:80px;height:22px;margin-left:-40px;background:rgba(255,212,92,.7);transform:rotate(-3deg)}
+.lg-list h6{font-weight:900;font-size:14px;margin:0 0 6px}
+.lg-list div{font-size:14px;line-height:28px}.lg-list .no{color:var(--soft)}
+.lg-list b{color:var(--green)}
+/* 贴纸 */
+.lg-stk{position:absolute;border-radius:999px;padding:7px 14px;font-weight:800;font-size:14px;box-shadow:0 4px 0 rgba(0,0,0,.08);white-space:nowrap}
+.lg-stk.a{left:395px;top:96px;background:#FFE4D6;color:#C2410C;transform:rotate(7deg)}
+.lg-stk.b{left:410px;top:150px;background:#FFF2BF;color:#8A5A00;transform:rotate(-4deg)}
+.lg-stk.c{left:315px;top:470px;background:#E6F0FF;color:#2C5FB0;transform:rotate(-6deg)}
+/* 右边：作业本一页 */
+.lg-book{background:#fff;border-radius:6px 18px 18px 6px;padding:34px 34px 26px 58px;position:relative;box-shadow:0 12px 0 #E9DFCB,0 22px 50px rgba(60,50,30,.13);
+         background-image:linear-gradient(transparent 39px,#EEF3FA 40px);background-size:100% 40px}
+.lg-book::before{content:"";position:absolute;left:38px;top:0;bottom:0;width:2px;background:var(--red);opacity:.55}
+.lg-book::after{content:"";position:absolute;left:12px;top:30px;bottom:30px;width:10px;background:radial-gradient(circle,#E9DFCB 4px,transparent 5px) 0 0/10px 40px repeat-y}
+.lg-book h2{font-weight:900;font-size:24px;margin:0}
+.lg-book .hi{color:var(--soft);font-size:14px;margin:4px 0 20px}
+.lg-book .form-label{font-weight:700;font-size:13px;color:#5D5868;margin-bottom:4px}
+.lg-book .form-control{border:2px solid #E6E1F0;border-radius:12px;padding:10px 14px;background:#fff}
+.lg-book .form-control:focus{border-color:var(--green);box-shadow:0 0 0 4px rgba(47,163,107,.14)}
+.lg-btn{width:100%;border:0;border-radius:14px;padding:12px;font-weight:900;font-size:17px;color:#fff;background:var(--green);box-shadow:0 5px 0 #1f7a4f;transition:transform .08s}
+.lg-btn:active:not([disabled]){transform:translateY(3px);box-shadow:0 2px 0 #1f7a4f}
+.lg-btn[disabled]{background:#B8C9BF;box-shadow:0 5px 0 #9DB0A5}
+.lg-book .tip{font-size:12.5px;color:var(--soft)}
+.lg-bottom{position:fixed;left:0;right:0;bottom:0;text-align:center;font-size:12px;color:#A49FAE;padding:10px 16px;background:rgba(251,246,236,.92)}
+.lg-bottom a{color:#A49FAE;text-decoration:none}.lg-bottom a:hover{color:var(--ink);text-decoration:underline}
+body{padding-bottom:40px}
+.lg-m{display:none}
+@media (max-width:860px){.lg-desk{grid-template-columns:1fr;gap:0}.lg-scene{display:none}.lg-m{display:flex}.lg-book{padding:28px 22px 22px 44px}.lg-book::before{left:28px}.lg-book::after{left:8px}}
+@media (prefers-reduced-motion:reduce){.lg-pet,.lg-lock .ans .ok{animation:none}}
+</style>
+{# ★ 2026-11-10「增加 AI 猫猫主题」+「后期主题，登入页，系统，电脑端同步更新」：系统设置里选了「AI 猫猫」，登录页也换猫猫装 #}
+{% if ui_skin == 'cat' %}<style>
+:root{--paper:#FFF5EE;--green:#FF8A4C;--ink:#4A3B38}
+body{background-color:#FFF5EE!important;background-size:120px 120px!important;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='%23F7D9C8' fill-opacity='.6'%3E%3Cg transform='translate(22 24) rotate(-18)'%3E%3Cellipse cx='0' cy='6' rx='7' ry='6'/%3E%3Ccircle cx='-8' cy='-4' r='3'/%3E%3Ccircle cx='-3' cy='-9' r='3'/%3E%3Ccircle cx='3' cy='-9' r='3'/%3E%3Ccircle cx='8' cy='-4' r='3'/%3E%3C/g%3E%3Cg transform='translate(84 80) rotate(16)'%3E%3Cellipse cx='0' cy='6' rx='7' ry='6'/%3E%3Ccircle cx='-8' cy='-4' r='3'/%3E%3Ccircle cx='-3' cy='-9' r='3'/%3E%3Ccircle cx='3' cy='-9' r='3'/%3E%3Ccircle cx='8' cy='-4' r='3'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")!important}
+.lg-mark{background:#FF8A4C;box-shadow:0 4px 0 #D9652A;border-radius:50% 50% 46% 46%;transform:none}
+.lg-mark::before{left:2px;top:-10px;width:50px;height:18px;border:0;border-radius:0;
+  background:linear-gradient(135deg,transparent 50%,#FF8A4C 50%) 0 0/17px 18px no-repeat,linear-gradient(225deg,transparent 50%,#FF8A4C 50%) 100% 0/17px 18px no-repeat}
+.lg-mark::after{content:"• ᴥ •";background:none;color:#fff;font-size:16px;width:auto;height:auto;bottom:14px}
+.lg-btn{box-shadow:0 5px 0 #D9652A}.lg-btn:active:not([disabled]){box-shadow:0 2px 0 #D9652A}
+.lg-book{box-shadow:0 12px 0 #F6E1D3,0 22px 50px rgba(90,50,30,.13)}
+.lg-pet .face{background:#FFB27D;box-shadow:inset -8px -10px 0 #F2965C;
+  background-image:linear-gradient(#E9844A,#E9844A),linear-gradient(#E9844A,#E9844A),linear-gradient(#E9844A,#E9844A);
+  background-size:6px 16px,6px 20px,6px 16px;background-position:44px 2px,56px 0,68px 2px;background-repeat:no-repeat}
+.lg-pet .face::before,.lg-pet .face::after{background:#FFB27D;border-radius:0;width:36px;height:40px;top:-24px;clip-path:polygon(50% 0,100% 100%,0 100%)}
+.lg-pet .face::before{left:8px;transform:rotate(-12deg)}.lg-pet .face::after{right:8px;transform:rotate(12deg)}
+.lg-pet .blush{background:#FF8FA8}
+.lg-btn[disabled]{background:#F2C9B4;box-shadow:0 5px 0 #DDAE97}
+.lg-book input:focus{border-color:#FF8A4C!important;box-shadow:0 0 0 4px rgba(255,138,76,.16)!important}
+</style>{% endif %}
+{% if ui_skin == 'dream' %}<style>
+/* ★ 2026-11-10 梦幻星星（10 岁左右女孩子喜欢的）：紫粉马卡龙 + 星星爱心彩虹 + 原创小独角兽 */
+:root{--paper:#FBF5FF;--green:#A77BEA;--ink:#4B3A63}
+body{background-color:#FBF5FF!important;background-size:140px 140px,100% 100%!important;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'%3E%3Cg fill-opacity='.55'%3E%3Cpath fill='%23E9D5FF' d='M24 14l3.5 7.5L35 25l-7.5 3.5L24 36l-3.5-7.5L13 25l7.5-3.5z'/%3E%3Cpath fill='%23FFD1E3' d='M104 92c-4-6-14-3-11 5 2 5 11 10 11 10s9-5 11-10c3-8-7-11-11-5z'/%3E%3Ccircle cx='96' cy='30' r='3' fill='%23BDEFE0'/%3E%3Ccircle cx='38' cy='104' r='2.5' fill='%23FFE7A3'/%3E%3Cpath fill='%23D6F2FF' d='M66 62l2 4.5 4.5 2-4.5 2-2 4.5-2-4.5-4.5-2 4.5-2z'/%3E%3C/g%3E%3C/svg%3E"),linear-gradient(160deg,#FBF5FF,#FFF3F8 55%,#F2FBF8)!important}
+.lg-mark{background:linear-gradient(135deg,#C79BFF,#FF9EC7);box-shadow:0 4px 0 #7E54C6}
+.lg-mark::before{display:none}.lg-mark::after{content:"★";background:none;color:#fff;font-size:30px;width:auto;height:auto;bottom:8px;text-shadow:0 0 8px rgba(255,255,255,.9)}
+.lg-btn{background:linear-gradient(135deg,#B48CF0,#FF9EC7);box-shadow:0 5px 0 #7E54C6}.lg-btn:active:not([disabled]){box-shadow:0 2px 0 #7E54C6}
+.lg-btn[disabled]{background:#DCCDF0;box-shadow:0 5px 0 #C2B0DD}
+.lg-book{box-shadow:0 12px 0 #EBDDF7,0 22px 50px rgba(126,84,198,.14)}
+.lg-book input:focus{border-color:#A77BEA!important;box-shadow:0 0 0 4px rgba(167,123,234,.16)!important}
+.lg-pet .face{background:#fff;box-shadow:inset -8px -10px 0 #EFE6FA,0 0 0 2px #E6D8F7}
+.lg-pet .face::before{left:44px;top:-34px;width:0;height:0;background:none;border-radius:0;transform:none;border-left:13px solid transparent;border-right:13px solid transparent;border-bottom:40px solid #FFD36B;filter:drop-shadow(0 0 6px #FFF3B0)}
+.lg-pet .face::after{right:auto;left:14px;top:-6px;width:90px;height:22px;border-radius:22px 22px 6px 6px;transform:none;background:linear-gradient(90deg,#FFB3D1,#FFD9A0,#BDEFE0,#B8D8FF,#D8C2FF)}
+.lg-pet .blush{background:#FFB3D1}
+</style>{% endif %}
+{% endblock %}
+{% block page %}
+<div class="lg-desk">
+  <div class="lg-scene" aria-hidden="true">
+    <div class="lg-title"><div class="lg-mark"></div><div><h1>{{ APP_NAME }}</h1><div class="en">FAMILY QUIZ · 锁屏答题 · 每日打卡</div></div></div>
+    <div class="lg-lock">
+      <div class="bar"><span>🔒 答完题才能用电脑</span><span>第 3 / 5 题</span></div>
+      <div class="q">三年级上册 · 乘法口诀<b>7 × 8 = ?</b></div>
+      <div class="ans"><span>54</span><span class="ok">56</span><span>48</span><span>63</span></div>
+      <div class="dots"><i class="d"></i><i class="d"></i><i class="d"></i><i></i><i></i></div>
+    </div>
+    <span class="lg-stk a">🔥 连续打卡 12 天</span>
+    <span class="lg-stk b">⭐ 这周 +180 积分</span>
+    <div class="lg-pet"><div class="say">答对啦！<em>+5 积分</em> 🎉</div>
+      <div class="face"><i class="eye l"></i><i class="eye r"></i><i class="blush l"></i><i class="blush r"></i><i class="mouth"></i></div></div>
+    <div class="lg-list"><h6>📋 今天的打卡</h6>
+      <div>☑ 锁屏答题 <b>92 分</b></div><div>☑ 英语跟读 <b>3 课</b></div><div class="no">☐ 语文默写（晚上做）</div></div>
+    <span class="lg-stk c">🎁 换了一支冰淇淋</span>
+  </div>
+
+  <div class="lg-book">
+    <div class="lg-m align-items-center gap-2 mb-3"><div class="lg-mark" style="transform:scale(.78) rotate(-6deg)"></div><b>{{ APP_NAME }}</b></div>
+    <h2>爸爸妈妈登录</h2>
+    <div class="hi">看看孩子今天答了几题、打了哪些卡、宠物饿没饿 👀</div>
+    {% if err %}<div class="alert alert-warning py-2 small">{{ err }}</div>{% endif %}
+    <form method="post" autocomplete="on" id="lgForm">
+      <label class="form-label">家长账号</label>
+      <input name="username" class="form-control mb-3" value="{{ request.form.get('username', '') }}" autofocus required autocomplete="username">
+      <label class="form-label">密码</label>
+      <input name="password" type="password" class="form-control mb-3" required autocomplete="current-password">
+      <div class="form-check mb-3 small">
+        <input class="form-check-input" type="checkbox" name="agree" value="1" id="agreeChk">
+        <label class="form-check-label" for="agreeChk">我已阅读并同意<a href="{{ url_for('legal_terms') }}" target="_blank" rel="noopener">《用户协议》</a>和<a href="{{ url_for('legal_privacy') }}" target="_blank" rel="noopener">《隐私政策》</a>。知序 AI 仅用于家庭学习管理；孩子照片按本政策用于本系统功能，不用于广告或公开展示。</label>
+      </div>
+      <div id="btnWrap"><button class="lg-btn" id="lgBtn" disabled>进入家庭答题</button></div>
+    </form>
+    <div class="tip mt-3">忘记密码：请家里的管理员在「系统 → 账号管理」里重设。</div>
+  </div>
+</div>
+{# ★ 2026-11-10「登入页 CRM 相关提示去掉」「版本号及 ICP 版权信息放在最底部」 #}
+<footer class="lg-bottom">© {{ year }} {{ site_copyright or APP_NAME }} · v{{ VERSION }} · <a href="{{ url_for('legal_terms') }}">用户协议</a> · <a href="{{ url_for('legal_privacy') }}">隐私政策</a>{% if site_icp %} · <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">{{ site_icp }}</a>{% endif %}</footer>
+<script>
+(function () {
+  var chk = document.getElementById('agreeChk'), btn = document.getElementById('lgBtn'), wrap = document.getElementById('btnWrap');
+  chk.addEventListener('change', function () { btn.disabled = !chk.checked; });
+  wrap.addEventListener('click', function () { if (btn.disabled && window.otAlert) { otAlert('请先阅读并同意协议'); } });
+})();
+</script>
+{% endblock %}

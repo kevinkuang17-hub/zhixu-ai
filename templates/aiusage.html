@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}AI 用量与费用{% endblock %}
+{% block page_title %}AI 用量与费用{% endblock %}
+{% block topbar_actions %}{% for d in (7, 30, 90) %}<a href="{{ url_for('aiusage_page', days=d) }}" class="btn btn-sm {{ 'btn-primary' if d == days else 'btn-outline-secondary' }}">近 {{ d }} 天</a>{% endfor %}{% endblock %}
+{% block content %}
+<div class="card mb-3"><div class="card-header py-2 fw-semibold">近 {{ days }} 天按用途</div><div class="table-responsive"><table class="table table-sm mb-0 small">
+<thead><tr><th>用途</th><th>模型</th><th class="text-end">次数</th><th class="text-end">输入 token</th><th class="text-end">输出 token</th><th class="text-end">费用（美元，按价目表估）</th></tr></thead><tbody>
+{% for s, m, n, pt, ct, c in by %}<tr><td>{{ s }}</td><td>{{ m }}</td><td class="text-end">{{ n }}</td><td class="text-end">{{ pt or 0 }}</td><td class="text-end">{{ ct or 0 }}</td><td class="text-end">{{ '%.4f'|format(c or 0) }}</td></tr>
+{% else %}<tr><td colspan="6" class="text-secondary">没有调用记录</td></tr>{% endfor %}
+</tbody></table></div></div>
+<div class="card"><div class="card-header py-2 fw-semibold">最近 100 次</div><div class="table-responsive"><table class="table table-sm mb-0 small">
+<thead><tr><th>时间</th><th>用途</th><th>模型</th><th>耗时</th><th>结果</th></tr></thead><tbody>
+{% for r in recent %}<tr><td class="text-nowrap">{{ r.created_at.strftime('%m-%d %H:%M') if r.created_at else '' }}</td><td>{{ r.source }}</td><td>{{ r.model or '' }}</td><td>{{ r.duration_ms or '' }} ms</td><td>{{ (r.error or '成功')[:80] }}</td></tr>{% endfor %}
+</tbody></table></div></div>
+{% endblock %}

@@ -1,0 +1,254 @@
+{% extends "base.html" %}
+{% block title %}教材目录 · 家庭答题{% endblock %}
+{% block page_title %}教材目录{% endblock %}
+{% block content %}
+{% macro book_units(units) %}
+  {# ★ 2026-09-27 现场：「课本导入的、AI 识别的都需要给家长展示出来」—— 点书名展开看每个单元的内容 #}
+  <div class="table-responsive mt-1"><table class="table table-sm mb-1 small" data-no-search>
+    <thead class="table-light"><tr><th style="width:22%">单元 / 课</th><th>起始页</th><th>题型</th><th>内容</th></tr></thead>
+    <tbody>{% for u in units %}<tr><td>{{ u.title }}</td><td>{{ u.page }}</td><td>{{ u.topics|join('、') }}</td>
+      <td>{% for label, text in u.rows %}<div><b>{{ label }}</b>：{{ text }}</div>{% else %}<span class="text-secondary">（按题型出题）</span>{% endfor %}</td></tr>
+    {% else %}<tr><td colspan="4" class="text-secondary">没有单元</td></tr>{% endfor %}</tbody></table></div>
+{% endmacro %}
+{% if drafts_running %}<meta http-equiv="refresh" content="8">{% endif %}
+{% if se_running %}<meta http-equiv="refresh" content="8">{% elif se_cat_running or se_probe.get('running') %}<meta http-equiv="refresh" content="5">{% endif %}
+{# ★ 2026-09-27 现场：「现成的下载工具很多不能下载，还是需要我们自己的，集成到 CRM 家庭作业里」#}
+<div class="card mb-3 border-success"><div class="card-header py-2 fw-semibold"><i class="bi bi-cloud-download"></i> 从国家中小学智慧教育平台下载课本
+  <span class="small text-secondary fw-normal">用你自己的账号；下载的课本只存在你的私有课本库，供自家孩子学习，请勿再分享</span></div>
+<div class="card-body">
+  <div class="fw-semibold">第 1 步：保存平台登录凭证 {% if se_cred.get('access_token') %}<span class="badge bg-success">已保存 · {{ se_cred.saved }}{% if not se_cred.mac_key %} · 缺 mac_key{% endif %}</span>{% else %}<span class="badge bg-secondary">还没保存</span>{% endif %}</div>
+  <div class="small mb-1">✨ <b>一键保存（推荐）</b>：把下面这个按钮<b>拖到浏览器的书签栏</b>（只需一次）。以后在 <b>basic.smartedu.cn</b> 登录后，点一下这个书签就自动保存好了；
+    凭证一般 7 天左右过期，下载提示「凭证过期」时再到平台上点一下书签。</div>
+  <a class="btn btn-sm btn-outline-success mb-2" href="{{ se_bookmarklet }}" onclick="alert('请把这个按钮拖到书签栏，然后到 basic.smartedu.cn 登录后点书签。'); return false;">📥 保存平台凭证</a>
+  {% if se_cred_info %}<span class="small ms-2 {{ 'text-danger' if se_cred_info.days is not none and se_cred_info.days < 1 else 'text-secondary' }}">
+    凭证 {{ se_cred_info.saved }} 保存{% if se_cred_info.auto %}（自动续期的）{% endif %}{% if se_cred_info.exp %} · {{ se_cred_info.exp }} 到期{% endif %}
+    · {{ '有刷新令牌，快到期会自动续期' if se_cred_info.has_rt else '没有刷新令牌：用这个新书签再保存一次，以后就能自动续期' }}
+    {% if se_cred_info.last %} · 上次自动续期：{{ se_cred_info.last }}{% endif %}</span>{% endif %}
+  <details class="mb-2"><summary class="small text-secondary">书签用不了？手动复制（旧办法）</summary>
+  <div class="small text-secondary">在电脑浏览器打开 <b>basic.smartedu.cn</b> 并登录 → 按 <b>F12</b> → 点「控制台 / Console」→ 粘贴下面这行、回车 → 把输出的<b>一整行</b>复制到下面框里保存。一般 7 天左右过期，下载提示「凭证过期」时重做一次。</div>
+  <div class="input-group input-group-sm my-1"><input class="form-control font-monospace" id="seSnippet" value="{{ se_snippet }}" readonly>
+    <button class="btn btn-outline-secondary" type="button" onclick="navigator.clipboard.writeText(document.getElementById('seSnippet').value); this.textContent='已复制'">复制命令</button></div>
+  <form method="post" class="d-flex gap-2 mb-3"><input type="hidden" name="act" value="se_cred">
+    <input name="cred" class="form-control form-control-sm font-monospace" placeholder='粘贴输出，形如 {"access_token":"…","mac_key":"…"}' autocomplete="off" required>
+    <button class="btn btn-sm btn-success text-nowrap">保存凭证</button></form>
+
+    </details>
+<div class="fw-semibold">第 2 步：找课本</div>
+  <div class="small text-secondary mb-1">平台目录：{% if se_cat_running %}<span class="text-info fw-semibold">正在拉取：{{ se_cat.progress }}（页面每 5 秒自动刷新）</span>
+    {% elif se_cat.get('items') %}{{ se_cat['items']|length }} 本（{{ se_cat.at }} 拉取，已存在服务器上，搜索直接用，不用每次拉；平台上新书一般一学期更新一次）{% else %}还没拉取（拉一次存在服务器上，以后直接搜）{% endif %}
+    {% if se_cat.get('err') %}<span class="text-danger">· 最近一次拉取失败（{{ se_cat.err_at }}）：{{ se_cat.err }}</span>{% endif %}</div>
+  <div class="d-flex flex-wrap gap-2 mb-2">
+    <form method="get" class="d-flex gap-2"><input name="se_q" value="{{ se_q }}" class="form-control form-control-sm" placeholder="关键字，如：三年级 英语 PEP" style="min-width:260px">
+      <button class="btn btn-sm btn-primary text-nowrap">搜索</button></form>
+    <form method="post"><input type="hidden" name="act" value="se_catalog"><button class="btn btn-sm btn-outline-secondary">{{ '更新平台目录' if se_cat.get('items') else '拉取平台目录' }}</button></form>
+    {% if se_cat.get('items') %}<a class="btn btn-sm btn-success" href="{{ url_for('lq_books_platform') }}">📚 按学段 / 学科 / 版本 / 年级浏览（带封面）</a>{% endif %}
+  </div>
+
+  <form method="post"><input type="hidden" name="act" value="se_download">
+  <a id="seResults"></a>{% if se_q %}{% if se_res %}
+  <div class="table-responsive" style="max-height:320px"><table class="table table-sm small mb-2" data-no-search><thead class="table-light"><tr><th></th><th>课本</th><th>学段 / 学科 / 版本 / 年级</th></tr></thead>
+    <tbody>{% for b in se_res %}<tr><td><input type="checkbox" name="se_id" value="{{ b.id }}"></td><td><a href="{{ url_for('lq_smartedu_read', cid=b.id) }}" data-read-modal="{{ b.title }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary py-0 me-1">📖 看书</a>{{ b.title }}{% if b.special %} <span class="badge bg-info text-dark">专题</span>{% endif %}</td>
+      <td class="text-secondary">{{ b.path|join(' / ') }}</td></tr>{% endfor %}</tbody></table></div>
+  {% else %}<div class="small text-warning mb-2">没搜到「{{ se_q }}」{% if not se_cat.get('items') %}（还没拉取平台目录）{% endif %}，换个关键字试试</div>{% endif %}{% endif %}
+  <div class="small text-secondary">也可以直接粘贴课本页面网址（在平台上打开那本书，复制地址栏；多本用空格或换行隔开）：</div>
+  <textarea name="se_urls" rows="2" class="form-control form-control-sm mb-2" placeholder="https://basic.smartedu.cn/tchMaterial/detail?contentType=assets_document&contentId=…"></textarea>
+  <div class="d-flex align-items-center gap-3"><label class="small"><input type="checkbox" name="se_ai" value="1" {% if ai_ready %}checked{% else %}disabled{% endif %}> 下载后自动交给 AI 生成教材目录{% if not ai_ready %}<span class="text-warning">（还没配看图 AI：先存进课本库，配好后在课本库点「读目录」）</span>{% endif %}</label>
+    <button class="btn btn-sm btn-success">第 3 步：下载所选（一次最多 10 本）</button></div>
+  </form>
+
+  {% if se_jobs %}<div class="fw-semibold mt-3 mb-1">下载记录 <span class="small text-secondary fw-normal">（最近 15 条，存在服务器上；下完的书在下面「📚 服务器课本库」）</span> {% if se_running %}<span class="badge bg-info text-dark">下载中……（页面每 8 秒自动刷新）</span>{% endif %}</div>
+  <table class="table table-sm small mb-0" data-no-search><tbody>{% for j in se_jobs %}<tr><td class="text-nowrap text-secondary">{{ j.at }}</td><td>{{ j.title }}</td>
+    <td class="text-nowrap">{% if j.status == 'done' %}<span class="text-success">✔ 完成</span>{% elif j.status == 'running' %}<span class="text-info">下载中</span>{% else %}<span class="text-danger">✘ 失败</span>{% endif %}</td>
+    <td class="{{ 'text-danger' if j.status == 'failed' else 'text-secondary' }}">{{ j.msg }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+</div></div>
+{# ★ 2026-09-28 现场：「把同步课堂（学生自主学习）的视频对接过来」—— 先让服务器探明平台的数据结构 #}
+<div class="card mb-3"><div class="card-header py-2 fw-semibold">🔎 同步课堂接口探测 <span class="small text-secondary fw-normal">为对接「同步课堂」视频做准备：粘贴一节课的网址，服务器用你的凭证把可能的数据地址都试一遍</span></div>
+<div class="card-body">
+  <form method="post" class="d-flex gap-2 mb-2"><input type="hidden" name="act" value="se_probe">
+    <input name="lesson_url" class="form-control form-control-sm" value="{{ se_probe.url or '' }}" placeholder="同步课堂一节课的网址（classActivity?activityId=…），或课程列表页网址（syncClassroom?defaultTag=…）" required>
+    <button class="btn btn-sm btn-primary text-nowrap">探测</button></form>
+  {% if se_probe.get('running') %}<div class="text-info small">正在探测……（页面每 5 秒自动刷新）</div>
+  {% elif se_probe.get('error') %}<div class="text-danger small">{{ se_probe.error }}</div>
+  {% elif se_probe.get('rows') %}
+    <div class="small text-secondary mb-1">{{ se_probe.at }} · 有数据 {{ se_probe.rows|selectattr('status', 'equalto', '有数据')|list|length }} / {{ se_probe.rows|length }} 个地址
+      <button type="button" class="btn btn-sm btn-outline-secondary py-0 ms-2" onclick="navigator.clipboard.writeText(document.getElementById('seProbeRaw').value); this.textContent='已复制，粘贴给开发'">复制全部结果</button></div>
+    <textarea id="seProbeRaw" class="d-none">{{ se_probe|tojson }}</textarea>
+    <div class="table-responsive"><table class="table table-sm small mb-0" data-no-search><thead class="table-light"><tr><th>地址</th><th>结果</th><th>数据长什么样</th><th>视频 / 文件</th></tr></thead><tbody>
+    {% for r in se_probe.rows %}<tr><td class="text-break" style="max-width:320px">{{ r.path }}</td>
+      <td class="{{ 'text-success' if r.status == '有数据' else 'text-secondary' }} text-nowrap">{{ r.status }}</td>
+      <td class="text-break" style="max-width:360px">{{ r.shape }}{% if r.sample %}<details><summary>样例</summary><code style="white-space:pre-wrap">{{ r.sample }}</code></details>{% endif %}
+        {% if r.part %}<div class="mt-1">↳ 目录分片（共 {{ r.part.count or '?' }} 份）：{{ r.part.shape or r.part.error }}{% if r.part.tag_hits is defined %}，带网址里这些分类的 {{ r.part.tag_hits }} 条{% endif %}
+          {% if r.part.sample %}<details><summary>分片样例</summary><code style="white-space:pre-wrap">{{ r.part.sample }}</code></details>{% endif %}</div>{% endif %}</td>
+      <td>{% for m in r.media %}<div class="text-break" style="max-width:280px">{{ m }}</div>{% endfor %}</td></tr>{% endfor %}
+    </tbody></table></div>
+  {% endif %}
+</div></div>
+{# ★ 2026-09-27 现场：「两种方案都做吧」—— 截图 / PDF 交给 AI 读，出草稿，家长确认后导入（与下面 CSV 导入同一格式） #}
+{# ★ 2026-09-28 现场：「这个播放是在哪里，根本没有看到入口」—— 同步课堂视频单独一张卡 #}
+<div class="card mb-3 border-success" id="syncCard"><div class="card-header py-2 fw-semibold">📺 同步课堂视频（国家智慧教育平台老师讲的课）
+  <span class="small text-secondary fw-normal">· 每本课本对应平台上的一门课 → 家长在这里预览，孩子在答题页「看课」里看，看完做小测拿积分</span></div>
+{# ★ 2026-09-29「一键全部自动对应」+「需要更加智能」：只对应到书，单元 / 课 / 课时全自动；对不上的说原因 #}
+<div class="px-3 pt-2 small d-flex flex-wrap gap-2 align-items-center">
+  <form method="post" class="d-inline"><input type="hidden" name="act" value="sync_autobind">
+    <button class="btn btn-sm btn-success" {% if not sync_has_cred %}disabled{% endif %}>⚡ 一键全部自动对应</button></form>
+  <span class="text-secondary">只需要对应到「书」：平台上这本书的单元、每一课、每个课时视频都会自动拉下来，并按课名和课本进度对上。
+    新 / 旧教材是平台上两门不同的课，自动选新课标版；对错了点「改对应」贴那个版本任意一节课的网址。</span>
+  {% if not sync_has_cred %}<span class="text-danger">要先在上面第 1 步保存智慧教育平台登录凭证</span>{% endif %}
+  {% if sync_ab.running %}<span class="badge bg-info text-dark">正在自动对应……刷新看结果</span>
+  {% elif sync_ab.at %}<span class="text-secondary">上次一键对应：{{ sync_ab.at }} · 对上 {{ sync_ab.results|selectattr('ok')|list|length }} / {{ sync_ab.results|length }} 本</span>{% endif %}
+</div>
+<div class="table-responsive"><table class="table table-sm mb-0 small align-middle" data-no-search>
+  <thead class="table-light"><tr><th>课本</th><th>年级</th><th>科目</th><th>对应平台上的课</th><th class="text-end">节数</th><th class="text-end">已存服务器</th><th class="text-end"></th></tr></thead>
+  <tbody>{% for r in sync_rows %}<tr><td>{{ r.title }}</td><td>{{ r.grade }}</td><td>{{ r.subject }}</td>
+    <td>{% if r.bind %}{{ r.bind }}{% if r.auto %} <span class="badge text-bg-light border">自动</span>{% endif %}{% if r.err %}<div class="text-danger">拉课表出错：{{ r.err }}</div>{% endif %}
+      {% else %}<span class="text-secondary">还没对应</span>{% if r.why %}<div class="text-warning">{{ r.why }}</div>{% endif %}{% endif %}</td>
+    <td class="text-end">{{ r.n or '' }}</td><td class="text-end">{{ r.cached or '' }}</td>
+    <td class="text-end"><a href="{{ url_for('lq_sync_page', key=r.key) }}" class="btn btn-sm {{ 'btn-outline-success' if r.bind else 'btn-success' }} py-0">{{ '▶ 看课表 / 改对应' if r.bind else '去对应' }}</a></td></tr>
+  {% endfor %}</tbody></table></div></div>
+
+<div class="card mb-3 border-primary"><div class="card-header py-2 fw-semibold"><i class="bi bi-magic"></i> 用 AI 自动生成教材目录
+  {% if not ai_ready %}<span class="badge bg-warning text-dark ms-1">要先在「全局设置 → AI 改作业」配置看图 AI</span>{% endif %}</div>
+<div class="card-body"><div class="row g-3">
+  <div class="col-12 col-lg-6"><div class="border rounded p-2 h-100">
+    <div class="fw-semibold">方法一：上传课本截图（最省事）</div>
+    <div class="small text-secondary mb-2">在国家中小学智慧教育平台（basic.smartedu.cn）登录，在线打开孩子正在用的那本书，把<b>封面或目录页</b>和书后的
+      <b>生字表（写字表 / 识字表）、单词表</b>那几页截图（Win + Shift + S），一起选上传。一次最多 12 张。</div>
+    <form method="post" enctype="multipart/form-data" class="d-flex gap-2"><input type="hidden" name="act" value="ai_shots">
+      <input type="file" name="shots" accept="image/*" multiple class="form-control form-control-sm" required>
+      <button class="btn btn-primary btn-sm text-nowrap">交给 AI 读</button></form></div></div>
+  <div class="col-12 col-lg-6"><div class="border rounded p-2 h-100">
+    <div class="fw-semibold">方法二：上传整本课本 PDF</div>
+    <div class="small text-secondary mb-2">自己保存的课本 PDF：AI 只读前 8 页（封面、目录）和后 16 页（字表、单词表）。PDF 存在服务器私有目录，只有你能看。</div>
+    <form method="post" enctype="multipart/form-data" class="d-flex gap-2"><input type="hidden" name="act" value="ai_pdf">
+      <input type="file" name="pdf" accept="application/pdf,.pdf" class="form-control form-control-sm" required>
+      <button class="btn btn-primary btn-sm text-nowrap">上传并读取</button></form></div></div>
+</div>
+{% if drafts %}<div class="fw-semibold mt-3 mb-1">AI 读出来的草稿（确认后才导入）</div>
+{% for d in drafts %}<div class="border rounded p-2 mb-2">
+  <div class="d-flex flex-wrap justify-content-between gap-2"><div><span class="small text-secondary">{{ d.created }} · {{ d.source }}</span>
+    {% if d.status == 'running' %}<span class="badge bg-info text-dark ms-1">AI 正在读……（页面每 8 秒自动刷新）</span>
+    {% elif d.status == 'failed' %}<span class="badge bg-danger ms-1">没读出来</span>
+    {% elif d.status == 'imported' %}<span class="badge bg-success ms-1">已导入</span>
+    {% else %}<span class="badge bg-primary ms-1">待确认</span>{% endif %}</div>
+    <div class="d-flex gap-2">{% if d.status == 'done' %}<form method="post"><input type="hidden" name="act" value="ai_confirm"><input type="hidden" name="did" value="{{ d.id }}">
+      <button class="btn btn-sm btn-success">确认导入</button></form>{% endif %}
+      {% if d.status != 'running' %}<form method="post"><input type="hidden" name="act" value="ai_discard"><input type="hidden" name="did" value="{{ d.id }}">
+      <button class="btn btn-sm btn-outline-secondary">{{ '删除记录' if d.status == 'imported' else '放弃' }}</button></form>{% endif %}</div></div>
+  {% if d.book %}{% set b = d.book %}<div class="mt-1"><b>{{ b.title }}</b> · {{ b.subject }} · {{ b.grade }}{{ b.term }}册
+    · {{ b.units|length }} 个单元 · 生字 {{ b.n_chars }} 个 · 单词 {{ b.n_words }} 个</div>
+  <div class="table-responsive"><table class="table table-sm mb-0 small" data-no-search><thead class="table-light"><tr><th>单元</th><th>起始页</th><th>题目</th><th>题型</th></tr></thead>
+    <tbody>{% for u in b.units %}<tr><td>{{ u.title }}</td><td>{{ u.page }}</td><td>{{ (u.get('items') or [])|length }}{# ★ 2026-09-28：u['items'] 在单元没题时会取到 dict.items 方法 → 整页 500（数学书的目录草稿就是这样，回归抓到） #}</td><td>{{ u.topics|join('、') }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+  {% for n in d.notes or [] %}<div class="small text-warning">{{ n }}</div>{% endfor %}
+  {% if d.status == 'imported' and d.pdf %}<div class="small mt-1">下一步：在下面「我上传的课本 PDF」点这本的「🧠 出题 + 跟读」，按单元读正文出课文题、做跟读课。</div>{% endif %}
+</div>{% endfor %}{% endif %}
+</div></div>
+
+{# ★ 2026-09-28 现场：「下载下来的教材需要保存到服务器」—— 本来就存在服务器（instance/lq_media/textbooks，发版不丢），
+   原标题「我上传的课本 PDF」让人以为平台下载的没存下来：独立成「服务器课本库」，标来源、目录状态，能重新读目录、删除 #}
+{% if pdf_lib %}<div class="card mb-3" id="bookLib"><div class="card-header py-2 fw-semibold">📚 服务器课本库（只有你能看）
+  <span class="small text-secondary fw-normal">· {{ pdf_lib|length }} 本 · 共 {{ '%.1f'|format(lib_mb) }} MB · 存在服务器上，发版 / 重启都不会丢</span></div>
+<div class="card-body">
+  {% if not ai_ready %}<div class="alert alert-warning py-2 small mb-2">还没配置看图的 AI（家庭答题 → 全局设置 → AI 改作业），书存下来了但读不了目录。配好后点每本的「🤖 重新读目录」即可，不用重新下载。</div>{% endif %}
+  <div class="small text-secondary mb-2">「🤖 重新读目录」：AI 读封面、目录、字表 / 单词表 → 生成教材目录草稿（上面确认导入）。「🧠 出题 + 跟读」：目录导入后，按单元读正文出课文题、做跟读课。</div>
+  <div class="table-responsive"><table class="table table-sm mb-0 small align-middle" data-no-search>
+    <thead class="table-light"><tr><th>课本</th><th>来源</th><th class="text-end">大小</th><th>存入时间</th><th>教材目录</th><th>对应课本</th><th class="text-end">操作</th></tr></thead>
+    <tbody>{% for p in pdf_lib %}<tr>
+      <td><a href="{{ url_for('lq_textbook_read', fid=p.id) }}" data-read-modal="{{ p.name }}" target="_blank" rel="noopener">{{ p.name|replace('.pdf', '') }}</a></td>
+      <td>{{ '智慧教育平台下载' if p.se_id else '自己上传' }}</td>
+      <td class="text-end">{{ '%.1f MB'|format((p.size or 0) / 1048576) }}</td><td>{{ p.uploaded }}</td>
+      <td>{% set ts = p.toc_status %}{% if ts == 'running' %}<span class="badge bg-info text-dark">AI 正在读</span>
+        {% elif ts == 'done' %}<span class="badge bg-primary">待确认（见上方草稿）</span>{% elif ts == 'imported' %}<span class="badge bg-success">已导入</span>
+        {% elif ts == 'failed' %}<span class="badge bg-danger">没读出来</span>{% else %}<span class="badge bg-secondary">未读</span>{% endif %}</td>
+      <td>{{ p.book_title or '—' }}</td>
+      <td class="text-end text-nowrap">
+        <a href="{{ url_for('lq_textbook_read', fid=p.id) }}" data-read-modal="{{ p.name }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary py-0">📖 阅读</a>
+        <form method="post" class="d-inline"><input type="hidden" name="act" value="lib_toc"><input type="hidden" name="fid" value="{{ p.id }}">
+          <button class="btn btn-sm btn-outline-secondary py-0" {% if not ai_ready or ts == 'running' %}disabled{% endif %}
+            {% if ts == 'imported' %}onclick="return confirm('这本已经导入过目录，再读一次会生成新草稿（确认导入时同名课本合并，原来的题保留）。继续？')"{% endif %}>🤖 {{ '重新读目录' if ts else '读目录' }}</button></form>
+        <a href="{{ url_for('lq_textbook_units', fid=p.id) }}" class="btn btn-sm btn-outline-success py-0">🧠 出题 + 跟读</a>
+        <a href="{{ url_for('lq_textbook_pdf', fid=p.id) }}" class="btn btn-sm btn-outline-secondary py-0" title="下载原文件到本机">⬇</a>
+        <form method="post" class="d-inline" onsubmit="return confirm('从服务器删除「{{ p.name|replace('.pdf', '') }}」的 PDF？已导入的教材目录和审过的题不受影响；要看这本书得重新下载。')">
+          <input type="hidden" name="act" value="lib_del"><input type="hidden" name="fid" value="{{ p.id }}"><button class="btn btn-sm btn-outline-danger py-0">删除</button></form></td>
+    </tr>{% endfor %}</tbody></table></div>
+</div></div>{% endif %}
+
+{# ★ 2026-09-25 现场：「题库需要可以切换别的省份、市区、县来出题目」。
+   内置三本是家长拍目录录入的；别的版本在这里 CSV 导入目录和单元题目，再按地区设默认课本（县 > 市 > 省）。 #}
+<div class="card mb-3"><div class="card-header py-2 fw-semibold">内置课本（按家长拍的目录页录入）</div>
+<div class="table-responsive"><table class="table table-sm mb-0" data-no-search>
+  <thead class="table-light"><tr><th>课本</th><th>年级</th><th>科目</th><th class="text-end">单元/课</th></tr></thead>
+  <tbody>{% for k, b in builtin.items() %}<tr><td><a href="{{ url_for('lq_sync_page', key=k) }}" class="btn btn-sm btn-outline-success py-0 me-1 float-end">📺 同步课堂</a><a href="{{ url_for('lq_builtin_read', key=k) }}" data-read-modal="{{ b.title }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary py-0 me-1 float-end">📖 看书</a><details><summary>{{ b.title }} <span class="small text-primary">（点开看内容）</span></summary>{{ book_units(views['b:' ~ k]) }}</details></td>
+    <td>{{ b.grade }}</td><td>{{ b.subject }}</td><td class="text-end">{{ b.units|length }}</td></tr>{% endfor %}</tbody>
+</table></div></div>
+
+<div class="card mb-3"><div class="card-header py-2 fw-semibold">导入其他版本的课本</div><div class="card-body">
+  <ol class="small mb-2 ps-3">
+    <li>下载<a href="{{ url_for('lq_books', tpl='books') }}">目录模板</a>，照课本目录页填：每行一个单元（语文可以一课一行），写清<b>起始页</b>；
+      「内置题型」可填下面的键（多个用 | 隔开），不填就只出你导入的单元题目；</li>
+    <li>需要自己的题目时，下载<a href="{{ url_for('lq_books', tpl='items') }}">题目模板</a>：选择题在「选项」里用 | 隔开，填空题留空；</li>
+    <li>先导目录，再导题目。用 Excel 编辑后「另存为 CSV」即可（UTF-8 或 GBK 都认）。同名课本重导会更新目录，已导入的题目保留。</li>
+  </ol>
+  <div class="row g-2">
+    <form method="post" enctype="multipart/form-data" class="col-12 col-md-6 d-flex gap-2"><input type="hidden" name="act" value="import_books">
+      <input type="file" name="file" accept=".csv" class="form-control form-control-sm" required><button class="btn btn-primary btn-sm text-nowrap">导入目录</button></form>
+    <form method="post" enctype="multipart/form-data" class="col-12 col-md-6 d-flex gap-2"><input type="hidden" name="act" value="import_items">
+      <input type="file" name="file" accept=".csv" class="form-control form-control-sm" required><button class="btn btn-outline-primary btn-sm text-nowrap">导入题目</button></form>
+  </div>
+  <details class="small mt-2"><summary>内置题型的键</summary>
+    <div class="table-responsive"><table class="table table-sm mb-0" data-no-search><tbody>
+      {% for k, t in topics.items() %}<tr><td><code>{{ k }}</code></td><td>{{ t }}</td></tr>{% endfor %}</tbody></table></div></details>
+</div></div>
+
+<div class="card mb-3"><div class="table-responsive"><table class="table table-sm align-middle mb-0" id="lqBookTable">
+  <thead class="table-light"><tr><th>导入的课本</th><th>年级</th><th>科目</th><th class="text-end">单元</th><th class="text-end">题目</th><th>状态</th><th></th></tr></thead>
+  <tbody>{% for b in books %}
+    <tr {% if not b.is_active %}class="text-secondary"{% endif %}><td><a href="{{ url_for('lq_sync_page', key='c%d' % b.id) }}" class="btn btn-sm btn-outline-success py-0 me-1 float-end">📺 同步课堂</a><details><summary>{{ b.title }} <span class="small text-primary">（点开看内容）</span></summary>{{ book_units(views.get(b.id) or []) }}</details></td><td>{{ b.grade }}</td><td>{{ b.subject }}</td>
+      <td class="text-end">{{ stats[b.id][0] }}</td><td class="text-end">{{ stats[b.id][1] }}</td><td>{{ '启用' if b.is_active else '已停用' }}</td>
+      <td class="text-nowrap"><form method="post" class="d-inline"><input type="hidden" name="bid" value="{{ b.id }}">
+        <button name="act" value="toggle" class="btn btn-sm btn-outline-secondary">{{ '停用' if b.is_active else '启用' }}</button>
+        <button name="act" value="delete" class="btn btn-sm btn-outline-danger" onclick="return confirm('删除「{{ b.title }}」？已选它的孩子会回到按日期出题。')">删除</button></form></td></tr>
+  {% else %}<tr><td colspan="7" class="text-center text-secondary py-3">还没有导入的课本</td></tr>{% endfor %}</tbody>
+</table></div></div>
+
+<div class="card"><div class="card-header py-2 fw-semibold">地区默认课本</div><div class="card-body">
+  <div class="small text-secondary mb-2">孩子在「答题成员」里填了地区（如「江西省 南昌市 某县」）、课本选的是「跟随地区默认」时，<b>答题就按这里的课本出题</b>（网页、iPad、电脑锁屏都一样；电脑下次同步生效）。
+    每个地区可以按 年级 × 科目 各设一本；地区写得越具体越优先（县 &gt; 市 &gt; 省）。家长在设备页自己选了课本或「不按课本」的，以家长选的为准。</div>
+  <form method="post" class="row g-2 mb-2"><input type="hidden" name="act" value="rule_add">
+    {# ★ 2026-10-09 平整：地区这一格上面会长出省 / 市两个下拉（region_picker.js），比同排高一截 → 独占一行，下面一行年级 / 科目 / 课本 / 添加对齐 #}
+    <div class="col-12"><input name="region" class="form-control form-control-sm" data-region-picker placeholder="上面下拉选，或手填：江西省 / 江西省 南昌市" maxlength="40" required></div>
+    {# ★ 2026-10-01「应该用搜出来的教材，而不是固定的」：先选年级、科目，下拉列出系统里的课本 + 国家平台目录里这个年级科目的全部版本（可打字搜）；
+       选了平台上的书：系统里没有就自动建课本、后台下载 PDF #}
+    <div class="col-6 col-md-1"><select id="rbGrade" class="form-select form-select-sm">
+      {% for g in ['一年级','二年级','三年级','四年级','五年级','六年级','七年级','八年级','九年级'] %}<option {{ 'selected' if g == '三年级' }}>{{ g }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-md-1"><select id="rbSubj" class="form-select form-select-sm">
+      {% for sj in ['语文','数学','英语','科学','道德与法治','音乐','美术','体育与健康','信息科技','历史','地理','物理','化学','生物学'] %}<option>{{ sj }}</option>{% endfor %}</select></div>
+    <div class="col-12 col-md-4"><select name="book" id="rbBook" class="form-select form-select-sm" required data-searchable></select>
+      <div class="form-text" id="rbHint"></div></div>
+    <div class="col-12 col-md-2"><button class="btn btn-primary btn-sm w-100">添加</button></div>
+  </form>
+  <div class="table-responsive"><table class="table table-sm mb-0" data-no-search>
+    <thead class="table-light"><tr><th>地区</th><th>年级</th><th>科目</th><th>默认课本</th><th class="text-end">按它出题的孩子</th><th></th></tr></thead>
+    <tbody>{% for r in rules|sort(attribute='region') %}{% set _i = rules.index(r) %}{% set _b = all_books.get(r.book, {}) %}<tr><td>{{ r.region }}</td><td>{{ _b.get('grade', '') }}</td><td>{{ _b.get('subject', '') }}</td><td>{{ _b.get('title', '（课本已删除）') }}</td>
+      <td class="text-end">{{ rule_use[_i] }}</td>
+      <td><form method="post"><input type="hidden" name="act" value="rule_del"><input type="hidden" name="i" value="{{ _i }}"><button class="btn btn-sm btn-outline-danger">删除</button></form></td></tr>
+    {% else %}<tr><td colspan="6" class="text-center text-secondary py-2">还没有设置</td></tr>{% endfor %}</tbody></table></div>
+</div></div>
+<script>
+(function () {
+  var g = document.getElementById('rbGrade'), sj = document.getElementById('rbSubj'), bk = document.getElementById('rbBook'), hint = document.getElementById('rbHint');
+  if (!g || !bk) { return; }
+  function load() {
+    bk.innerHTML = '<option value="">加载中…</option>';
+    fetch('{{ url_for('lq_books') }}?cands=1&grade=' + encodeURIComponent(g.value) + '&subject=' + encodeURIComponent(sj.value), { credentials: 'same-origin' })
+      .then(function (r) { return r.json(); }).then(function (d) {
+        bk.innerHTML = d.items.length ? d.items.map(function (x) { return '<option value="' + x.v + '">' + x.t.replace(/</g, '&lt;') + '</option>'; }).join('')
+          : '<option value="">没有' + g.value + sj.value + '的课本</option>';
+        hint.textContent = d.catalog ? '共 ' + d.items.length + ' 本（含国家平台全部版本）；选系统里还没有的，会自动建课本并下载 PDF'
+          : '还没拉过国家平台教材目录：先在上面「拉取平台目录」，这里就能搜全部版本';
+        if (window.SearchSelect && SearchSelect.refresh) { try { SearchSelect.refresh(bk); } catch (e) { /* 没有搜索壳就算了 */ } }
+      });
+  }
+  g.addEventListener('change', load); sj.addEventListener('change', load); load();
+})();
+</script>
+{% endblock %}

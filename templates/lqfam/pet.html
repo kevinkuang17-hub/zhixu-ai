@@ -1,0 +1,485 @@
+{% extends "base.html" %}
+{% block title %}宠物 · 家庭打卡{% endblock %}
+{% block page_title %}家庭打卡 · 宠物{% endblock %}
+{% block topbar_actions %}
+{% if can_edit %}<button type="button" class="btn btn-primary btn-sm" onclick="lqfPraisePick()"><i class="bi bi-plus-lg"></i> 新增点评</button>{% endif %}
+<a class="btn btn-outline-secondary btn-sm" href="{{ url_for('lqf_shop') }}"><i class="bi bi-shop"></i> 去商城</a>
+<a class="btn btn-outline-secondary btn-sm" href="{{ url_for('lqf_report') }}?r=1"><i class="bi bi-bar-chart"></i> 报表</a>
+{% endblock %}
+{% block content %}
+{# ★ 2026-10-23 家长端 · 宠物（PRD 第七节）：两个孩子的宠物状态、streak、近 30 天打卡日历（绿 = 完成、灰 = 请假 / 不开放、空 = 未打卡）、
+   各来源占比、等级曲线；好表现一键点评；请假 / 补签卡 / 电脑停用提前解除；宠物墙；设置（卡片铺满整行、字段横排）。改任何设置马上生效并记操作日志。 #}
+<style>
+  .lqf-cal { display:grid; grid-template-columns:repeat(10, 1fr); gap:4px; }
+  .lqf-cal div { border-radius:6px; text-align:center; font-size:12px; padding:3px 0; background:#F4F6FA; color:#8A94A6; }
+  .lqf-cal .ok { background:#2FB67C; color:#fff; } .lqf-cal .off { background:#D5DAE3; color:#5D6677; } .lqf-cal .part { background:#BDEBD5; color:#16774a; }
+  .lqf-pet svg { width:140px; height:auto; }
+  .lqf-bar { height:8px; background:#EEF1F6; border-radius:4px; overflow:hidden; } .lqf-bar i { display:block; height:100%; }
+  .lqf-curve { width:100%; height:70px; }
+</style>
+<ul class="nav nav-tabs mb-3">
+  {% for k, lab, ic in [('board', '看板', 'bi-speedometer2'), ('praise', '好表现', 'bi-star'), ('leave', '请假与补签', 'bi-calendar-x'), ('weekly', '成长报告', 'bi-journal-richtext'), ('ai', 'AI 宠物', 'bi-stars'), ('wall', '宠物墙与孩子端', 'bi-tv'), ('settings', '宠物设置', 'bi-sliders')] %}
+  <li class="nav-item"><a class="nav-link {{ 'active' if tab == k }}" href="?tab={{ k }}"><i class="bi {{ ic }}"></i> {{ lab }}</a></li>{% endfor %}
+</ul>
+
+{% if tab == 'board' %}
+{% for f in fest_act %}<div class="alert alert-danger py-2 small">🎉 正在过「{{ f.name }}」（{{ f.date }}）：这几天打卡送 {{ f.decos|map(attribute='name')|join('、') }}，经验翻倍。</div>{% endfor %}
+{% for f in fest_up[:1] %}<div class="alert alert-info py-2 small">⏳ {{ f.date }} 是「{{ f.name }}」：孩子端已出现预告，节日前后 3 天打卡送 {{ f.decos|map(attribute='name')|join('、') }}。</div>{% endfor %}
+{% if not cards %}<div class="empty-state card card-body text-center text-secondary">还没有孩子：先在「家庭答题」里配好答题成员，孩子答一次题就会出现在这里。</div>{% endif %}
+<div class="row g-3">
+{% for c in cards %}{% set k = c.kid %}{% set p = c.pet %}{% set st = c.st %}
+<div class="col-12 col-xl-6"><div class="card h-100"><div class="card-header py-2 d-flex align-items-center gap-2">
+  <b>{{ k.name }}</b>
+  {% if c.kid_mode %}<span class="badge bg-pink text-bg-danger">幼儿模式</span>{% else %}<span class="badge text-bg-light border">标准模式</span>{% endif %}
+  {% if not c.enabled %}<span class="badge text-bg-secondary">已停用（状态冻结）</span>{% endif %}
+  {% if st.ban_left %}<span class="badge text-bg-warning">电脑停用中 · 还剩 {{ st.ban_left }} 个开放日</span>{% endif %}
+  <span class="ms-auto small text-secondary">积分 {{ k.points or 0 }}{% if k.debt %} · 欠 {{ k.debt }}{% endif %}</span>
+</div><div class="card-body">
+  <div class="d-flex gap-3 flex-wrap">
+    <div class="lqf-pet text-center">{% if p %}{% if c.fig %}<span class="lqspin-w{{ ' sad' if p.state != 'normal' }}" style="width:150px;height:150px" title="点我转一圈"><img class="lqspin" src="{{ c.fig }}" data-front="{{ c.fig }}"{% for k_, v_ in (c.figv or {}).items() if v_ %} data-{{ k_ }}="{{ v_ }}"{% endfor %} alt="{{ p.name }}" draggable="false"><i class="lqs-sh"></i></span>{% else %}{{ p.svg|safe }}{% endif %}<div class="fw-semibold">{{ p.name }}</div><div class="small text-secondary">{{ p.species_name }} · {{ p.tier_label }}</div>{% else %}<div class="text-secondary small py-5">还没领养<br>（孩子打开孩子端自己选）</div>{% endif %}</div>
+    <div class="flex-grow-1" style="min-width:240px">
+      {% if p %}
+      <div class="d-flex gap-2 flex-wrap mb-2"><span class="badge text-bg-primary">Lv{{ p.level }}</span><span class="badge text-bg-light border">{{ p.stage_label }}</span>
+        <span class="badge {{ 'text-bg-success' if p.state == 'normal' else 'text-bg-danger' }}">{{ p.state_label }}</span><span class="badge text-bg-light border">共 {{ c.pets_n }} 只</span><span class="badge text-bg-light border">🏅 徽章 {{ badge_n.get(k.id, 0) }} / {{ L.BADGES|length }}</span>{% if p.evo_dir %}<span class="badge text-bg-warning">{{ L.EVO_DIR.get(p.evo_dir) }}</span>{% endif %}</div>
+      {% for key, lab in L.STATS %}<div class="d-flex align-items-center gap-2 small mb-1"><span style="width:34px">{{ lab }}</span>
+        <div class="lqf-bar flex-grow-1"><i style="width:{{ p.stats[key] }}%;background:{{ {'satiety': '#F5A623', 'mood': '#EC5F92', 'wisdom': '#4A90E2', 'clean': '#2FB67C'}[key] }}"></i></div><span style="width:28px" class="text-end">{{ p.stats[key] }}</span></div>{% endfor %}
+      {% endif %}
+      <div class="small mt-2">🔥 连续 <b>{{ st.current or 0 }}</b> 天（最长 {{ st.best or 0 }}）· 补签卡 {{ st.makeup_cards or 0 }} 张{% if st.missed %} · <span class="text-danger">已 {{ st.missed }} 天没打卡</span>{% endif %}</div>
+      <div class="small text-secondary">背包：{% for it, n in c.inv.items() if n %}{{ L.ITEMS[it].icon }}{{ L.ITEMS[it].name }}×{{ n }} {% else %}空{% endfor %}</div>
+    </div>
+  </div>
+  <div class="small fw-semibold mt-3 mb-1">近 30 天打卡</div>
+  <div class="lqf-cal">{% for d in c.cal %}<div class="{{ 'ok' if d.done else ('off' if d.off else ('part' if d.n else '')) }}" title="{{ d.day }} 周{{ d.w }}{{ ' · ' ~ d.why if d.why }}{{ ' · 打卡 ' ~ d.n ~ ' 项' if d.n }}">{{ d.d }}</div>{% endfor %}</div>
+  <div class="small text-secondary mt-1">绿 = 有效打卡日 · 浅绿 = 打了卡但不算有效日 · 灰 = 请假 / 节假日 / 不开放 · 空 = 没打卡</div>
+  {% set tot = c.mix.values()|sum %}
+  {% if tot %}<div class="small mt-2">近 30 天来源占比：{% for s, n in c.mix|dictsort(by='value', reverse=true) %}<span class="badge text-bg-light border me-1">{{ L.SOURCE_LABEL.get(s, s) }} {{ (100 * n / tot)|round|int }}%</span>{% endfor %}</div>{% endif %}
+  {% if c.curve|length > 1 %}{% set mx = (c.curve|map(attribute=1)|max) or 1 %}
+  <svg class="lqf-curve mt-2" viewBox="0 0 300 70" preserveAspectRatio="none"><polyline fill="none" stroke="#EC5F92" stroke-width="2.5"
+    points="{% for x in c.curve %}{{ (loop.index0 * 300 / (c.curve|length - 1))|round(1) }},{{ (65 - 60 * x[1] / mx)|round(1) }} {% endfor %}"/></svg>
+  <div class="small text-secondary">等级曲线（{{ c.curve[0][0] }} → {{ c.curve[-1][0] }}：Lv{{ c.curve[0][1] }} → Lv{{ c.curve[-1][1] }}）</div>{% endif %}
+  {% if can_edit %}
+  <div class="d-flex flex-wrap gap-2 mt-3">
+    {% for d in praise_defs if d.on %}<button class="btn btn-sm btn-outline-success" onclick="lqfPost({act:'praise', kid:{{ k.id }}, praise_id:{{ d.id }}})">{{ d.icon }} {{ d.name }}</button>{% endfor %}
+  </div>
+  <div class="d-flex flex-wrap gap-2 mt-2">
+    <button class="btn btn-sm btn-outline-secondary" onclick="lqfCare({{ k.id }})"><i class="bi bi-chat-heart"></i> 需改进提醒</button>
+    <button class="btn btn-sm btn-outline-secondary" onclick="lqfLeave({{ k.id }}, '{{ k.name }}')"><i class="bi bi-calendar-x"></i> 请假</button>
+    <button class="btn btn-sm btn-outline-secondary" onclick="lqfPost({act:'makeup_add', kid:{{ k.id }}, n:1})"><i class="bi bi-ticket"></i> 加发补签卡</button>
+    {% if st.ban_left %}<button class="btn btn-sm btn-warning" onclick="lqfPost({act:'ban_lift', kid:{{ k.id }}}, '提前解除{{ k.name }}的电脑停用？')"><i class="bi bi-unlock"></i> 提前解除停用</button>{% endif %}
+    <select class="form-select form-select-sm" style="width:auto" onchange="lqfPost({act:'kid_mode', kid:{{ k.id }}, mode:this.value})">
+      {% set km = (cfg.kid_mode or {}).get(k.id|string, 'auto') %}
+      <option value="auto" {{ 'selected' if km == 'auto' }}>界面：按年级自动</option><option value="kid" {{ 'selected' if km == 'kid' }}>幼儿模式</option><option value="std" {{ 'selected' if km == 'std' }}>标准模式</option></select>
+    <button class="btn btn-sm {{ 'btn-outline-danger' if c.enabled else 'btn-outline-success' }}" onclick="lqfPost({act:'enable', kid:{{ k.id }}, on:{{ '0' if c.enabled else '1' }}}, '{{ '停用后所有状态冻结，确定？' if c.enabled else '' }}')">{{ '停用宠物' if c.enabled else '启用宠物' }}</button>
+  </div>{% endif %}
+</div></div></div>
+{% endfor %}
+</div>
+
+{% elif tab == 'praise' %}
+<div class="card mb-3"><div class="card-header py-2 fw-semibold d-flex"><span><i class="bi bi-star"></i> 好表现点评项</span>
+  {% if can_edit %}<button class="btn btn-sm btn-primary ms-auto" onclick="lqfPraiseEdit({})"><i class="bi bi-plus-lg"></i> 新增</button>{% endif %}</div>
+<div class="table-scroll-container"><table class="table table-sm table-hover align-middle mb-0" data-paginate="defs">
+  <thead><tr><th>图标</th><th>名称</th><th>产出</th><th>经验</th><th>孩子申请</th><th>被撤销次数</th><th>启用</th><th>操作</th></tr></thead>
+  <tbody>{% for d in praise_defs %}{% set its = d.items_json|from_json if d.items_json else {} %}
+  <tr><td>{{ d.icon }}</td><td>{{ d.name }}</td><td>{% for it, n in (its or {}).items() %}{{ L.ITEMS[it].icon if it in L.ITEMS }}{{ L.ITEMS[it].name if it in L.ITEMS else it }}×{{ n }} {% endfor %}</td>
+    <td>{{ d.exp }}</td><td>{{ '要家长确认' if d.need_confirm else '自动发放' }}</td><td>{{ d.revoked_n or 0 }}</td><td>{{ '是' if d.on else '否' }}</td>
+    <td>{% if can_edit %}<button class="btn btn-sm btn-link p-0" onclick='lqfPraiseEdit({{ {"id": d.id, "name": d.name, "icon": d.icon, "exp": d.exp, "on": d.on, "need_confirm": d.need_confirm, "items": its}|tojson }})'>编辑</button>{% endif %}</td></tr>
+  {% endfor %}</tbody></table></div>
+<div class="card-footer small text-secondary">每项每天最多 1 次；点评经验每天合计不超过 {{ L.PRAISE_EXP_CAP }}；孩子自己申请默认自动发放，24 小时内可撤销，同一项被撤销 2 次后自动改为要家长确认。</div></div>
+<div class="card"><div class="card-header py-2 fw-semibold"><i class="bi bi-clock-history"></i> 点评记录</div>
+<div class="table-scroll-container"><table class="table table-sm table-hover align-middle mb-0">
+  <thead><tr><th>时间</th><th>孩子</th><th>好表现</th><th>备注</th><th>来源</th><th>状态</th><th>操作</th></tr></thead>
+  <tbody>{% for x in praise_logs %}<tr><td>{{ x.created_at.strftime('%m-%d %H:%M') if x.created_at else '' }}</td><td>{{ kid_names.get(x.kid_id, '') }}</td><td>{{ x.name }}</td><td>{{ x.note or '' }}</td>
+    <td>{{ '孩子申请' if x.by_kid else '家长点评' }}</td>
+    <td>{{ {'approved': '已发放', 'requested': '待确认', 'revoked': '已撤销', 'rejected': '不同意', 'care': '需改进提醒'}.get(x.status, x.status) }}</td>
+    <td>{% if can_edit %}{% if x.status == 'requested' %}<button class="btn btn-sm btn-success" onclick="lqfPost({act:'praise_approve', id:{{ x.id }}})">确认</button> <button class="btn btn-sm btn-outline-danger" onclick="lqfPost({act:'praise_revoke', id:{{ x.id }}})">不同意</button>
+      {% elif x.status == 'approved' and x.created_at and (now - x.created_at).total_seconds() < 86400 %}<button class="btn btn-sm btn-outline-danger" onclick="lqfPost({act:'praise_revoke', id:{{ x.id }}}, '撤销后物资和经验自动收回，确定？')">撤销</button>{% endif %}{% endif %}</td></tr>
+  {% endfor %}</tbody></table></div></div>
+
+{% elif tab == 'leave' %}
+<div class="card mb-3"><div class="card-header py-2 fw-semibold"><i class="bi bi-calendar-plus"></i> 请假（这些天宠物不掉状态、连续打卡不断、不计电脑停用）</div><div class="card-body">
+  {% if can_edit %}<form class="row g-2 align-items-end" onsubmit="event.preventDefault(); lqfPost({act:'leave', kid:this.kid.value, days:this.days.value, note:this.note.value, kind:this.kind.value});">
+    <div class="col-12 col-md-2"><label class="form-label small">孩子</label><select name="kid" class="form-select form-select-sm"><option value="0">全家</option>{% for k in kids %}<option value="{{ k.id }}">{{ k.name }}</option>{% endfor %}</select></div>
+    <div class="col-12 col-md-4"><label class="form-label small">日期（点日历选；可加多天；最多补设前 3 天）</label><textarea name="days" class="d-none">{{ now.strftime('%Y-%m-%d') }}</textarea><div class="lq-datelist" data-for="days" data-add="＋ 再加一天"></div></div>
+    <div class="col-6 col-md-2"><label class="form-label small">类型</label><select name="kind" class="form-select form-select-sm"><option value="leave">请假（生病等）</option><option value="off">家长关闭日</option><option value="holiday">节假日</option></select></div>
+    <div class="col-6 col-md-2"><label class="form-label small">备注</label><input name="note" class="form-control form-control-sm" maxlength="100"></div>
+    <div class="col-12 col-md-2"><button class="btn btn-sm btn-primary w-100">新增请假</button></div></form>{% endif %}
+  <div class="form-text">法定节假日、调休按国务院放假安排自动标记，不用手动请假；不在电脑开放日历里的日子也不算。</div>
+</div></div>
+<div class="card"><div class="table-scroll-container"><table class="table table-sm table-hover align-middle mb-0">
+  <thead><tr><th>日期</th><th>孩子</th><th>类型</th><th>备注</th><th>操作</th></tr></thead>
+  <tbody>{% for x in leaves %}<tr><td>{{ x.day }}</td><td>{{ kid_names.get(x.kid_id, '全家') }}</td><td>{{ {'leave': '请假', 'off': '家长关闭', 'holiday': '节假日'}.get(x.kind, x.kind) }}</td><td>{{ x.note or '' }}</td>
+    <td>{% if can_edit %}<button class="btn btn-sm btn-link text-danger p-0" onclick="lqfPost({act:'leave_del', id:{{ x.id }}}, '取消这天的请假？')">取消</button>{% endif %}</td></tr>{% endfor %}</tbody></table></div></div>
+
+{% elif tab == 'weekly' %}
+<div class="card"><div class="card-header py-2 d-flex align-items-center"><b><i class="bi bi-journal-richtext"></i> 每周成长报告</b>
+  <span class="small text-secondary ms-2">每周日 21:00 自动生成，同时进提醒中心；孩子端是宠物写的「日记」</span>
+  {% if can_edit %}<button class="btn btn-sm btn-primary ms-auto" onclick="lqfPost({act:'weekly_now'})"><i class="bi bi-plus-lg"></i> 现在生成本周</button>{% endif %}</div>
+<div class="table-scroll-container"><table class="table table-sm table-hover align-middle mb-0">
+  <thead><tr><th>周</th><th>孩子</th><th>打卡天数</th><th>答题</th><th>平均分</th><th>运动</th><th>英语</th><th>看课</th><th>好表现</th><th>错题复习</th><th>积分收入</th><th>积分支出</th><th>宠物等级</th><th>新徽章</th><th>宠物日记</th></tr></thead>
+  <tbody>{% for w in weeklies %}{% set d = json_loads(w.data_json or '{}') %}<tr><td>{{ w.week }}</td><td>{{ kid_names.get(w.kid_id, '') }}</td><td>{{ d.days }}</td><td>{{ d.quiz }}</td><td>{{ d.quiz_avg if d.quiz_avg is not none else '' }}</td>
+    <td>{{ d.sport }}</td><td>{{ d.english }}</td><td>{{ d.lesson }}</td><td>{{ d.praise }}</td><td>{{ d.review }}</td><td>{{ d.points_in }}</td><td>{{ d.points_out }}</td><td>Lv{{ d.level }}{% if d.level_up %}（+{{ d.level_up }}）{% endif %}</td>
+    <td>{{ (d.badges or [])|join('、') }}</td><td class="small" style="white-space:pre-line;min-width:260px">{{ w.diary }}</td></tr>{% endfor %}</tbody></table></div></div>
+
+{% elif tab == 'ai' %}
+{# ★ v3.91.0 AI 宠物（2026-10-24 现场「宠物需要做到 AI 宠物，可以自由动起来，会说话，跳舞」「洗澡会记录一段视频」）：
+   每个孩子的精彩瞬间小视频、和宠物的聊天记录（家长随时能看孩子说了什么）、AI 形象；开关和上限在「宠物设置 → AI」。 #}
+<div class="alert alert-light border small py-2">本月宠物 AI 花费约 <b>{{ '%.2f'|format(ai_spent) }}</b> 元（台词、语音、聊天、AI 形象合计；上限 {{ cfg.get('ai_month_cap', 20) if cfg.get('ai_month_cap', 20) not in (none, '') else 20 }} 元，超了自动改用固定回答 / 程序画的形象，孩子端照常能玩）。
+  聊天 {{ '开' if cfg.ai_chat is not sameas false else '关' }} · 每天 {{ cfg.ai_chat_daily if cfg.ai_chat_daily is defined else 30 }} 句 · AI 形象 {{ '开' if cfg.ai_look is not sameas false else '关' }} · 精彩瞬间 {{ '开' if cfg.moments is not sameas false else '关' }}
+  <a href="?tab=settings" class="ms-2">去设置</a>
+  {% if ai_rows and ai_rows[0].chat_err and ai_rows[0].chat_err.why %}<div class="text-danger mt-1">最近一次 AI 聊天没成功（{{ ai_rows[0].chat_err.at }}），宠物用了固定回答：{{ ai_rows[0].chat_err.why }}</div>{% endif %}</div>
+{# ★ v3.110 AI 公仔形象（2026-11-01「宠物参考截图做成 3D」「这个能直接在里面配置吗」「服饰、穿着是否对应匹配」）#}
+<div class="card mb-3"><div class="card-header py-2 d-flex align-items-center gap-2 flex-wrap"><b><i class="bi bi-stars"></i> AI 公仔形象</b>
+  <span class="small text-secondary">按参考图画风（盲盒公仔）画宠物；等级装扮、衣服帽子、表情都在同一张上改，始终是同一只</span>
+  {% if can_edit %}<span class="ms-auto d-flex gap-2"><button class="btn btn-sm btn-primary" onclick="lqfPost({act:'fig_now'})"><i class="bi bi-play-fill"></i> 现在就画</button>
+  <button class="btn btn-sm btn-outline-primary" onclick="lqfPost({act:'fig_now', all:1}, '顺便把全部 50 多个物种的基础形象也画上？（约 10 元，按本月额度慢慢画）')">连同全部物种一起画</button></span>{% endif %}</div>
+<div class="card-body py-2 small">
+  <div class="d-flex flex-wrap gap-3">
+    <span>通义 Key：{% if fig_st.key_ok %}<b class="text-success">能用</b>{% else %}<b class="text-danger">没配</b> —— <a href="{{ url_for('lq_settings') }}">去「家庭答题 → 设置」看图 AI 选通义、填 Key</a>{% endif %}</span>
+    <span>AI 形象：<b>{{ '开' if cfg.ai_look is not sameas false else '关' }}</b>{% if cfg.ai_look is sameas false %}（<a href="?tab=settings">去打开</a>）{% endif %}</span>
+    <span>本月宠物 AI 花费 <b>{{ '%.2f'|format(ai_spent) }}</b> / 上限 {{ cfg.get('ai_month_cap', 20) if cfg.get('ai_month_cap', 20) not in (none, '') else 20 }} 元（<a href="?tab=settings">改上限</a>）</span>
+    <span>一共画好 <b>{{ fig_st.done }}</b> 张图</span>
+  </div>
+  {# ★ 2026-11-10「已画 2 张，正在画 2 张，还剩 2 张」看不懂 + 「画图需要展示出来，画的怎么样，如果不合适可以取消」：
+     改成一块「现在」：正在画谁的哪一张、第几步、画了多久；后面排着几件（各是什么）；可以取消。每 4 秒自动刷新。 #}
+  <div class="border rounded-3 p-2 mt-2" id="figNow" style="background:#F8FBFF">
+    {% if fig_st.cur %}<div><span class="spinner-border spinner-border-sm text-primary"></span>
+      <b class="text-primary">正在画：</b>{{ fig_st.cur.who or '宠物' }} 的{{ fig_st.cur.what }} —— {{ fig_st.cur.step }}（已画 {{ fig_st.cur.secs }} 秒，一张大约 30 秒）</div>
+    {% else %}<div class="text-secondary">现在没有在画</div>{% endif %}
+    {% if fig_st.waiting %}<div class="mt-1">后面还排着 <b>{{ fig_st.queue }}</b> 件：{% for w in fig_st.waiting %}{{ w.who or '宠物' }}·{{ w.what }}{{ '；' if not loop.last }}{% endfor %}</div>{% endif %}
+    {% if can_edit and (fig_st.cur or fig_st.queue) %}<button class="btn btn-sm btn-outline-danger mt-1" onclick="lqfPost({act:'fig_cancel'}, '取消排队的画图？正在画的这一张画完就停（已发出去的这一张没法撤回）')">✕ 取消画图</button>{% endif %}
+  </div>
+  {% if fig_st.fail %}<div class="text-danger mt-1">最近一次没画成（{{ fig_st.fail_at }}）：{{ fig_st.fail }}{% if '额度' in fig_st.fail %} —— 到「宠物设置」把每月上限调高一点{% endif %}</div>{% endif %}
+  <div class="text-secondary mt-1">没画好之前孩子端先用程序 3D；画好自动换上。孩子换了衣服、升到新形态，会自动在原图上改出新的一身（每张约 0.3 元）。</div>
+</div></div>
+{% if not ai_rows %}<div class="empty-state card card-body text-center text-secondary">还没有孩子。</div>{% endif %}
+{% for r in ai_rows %}{% set k = r.kid %}
+<div class="card mb-3"><div class="card-header py-2 d-flex align-items-center gap-2"><b>{{ k.name }}</b>
+  {% if r.pet %}<span class="small text-secondary">{{ r.pet.name }} · 今天聊了 {{ r.chat_today }} 句</span>{% endif %}
+  {% if can_edit and r.pet and r.pet.hatched %}<button class="btn btn-sm btn-outline-secondary ms-auto" onclick="lqfPost({act:'fig_redo', kid:{{ k.id }}}, '不满意这只的公仔图？先重画一张主图给你看（约 0.3 元），满意了再画表情')"><i class="bi bi-arrow-repeat"></i> 不满意，重画</button>{% endif %}</div>
+<div class="card-body">
+  {% if r.pet and r.pet.hatched %}<div class="d-flex flex-wrap gap-3 align-items-start mb-3">
+    {% for lab, u, key in [('平时', (r.fig or {}).img, 'img'), ('说话（闭嘴）', (r.fig or {}).closed, 'closed'), ('眨眼 / 睡觉', (r.fig or {}).blink, 'blink'), ('侧面（转圈）', (r.fig or {}).turn, 'turn'), ('背面（转圈）', (r.fig or {}).back, 'back')] %}
+    <div class="text-center"><div class="border rounded-3 d-flex align-items-center justify-content-center" style="width:{{ 180 if loop.first else 120 }}px;height:{{ 180 if loop.first else 120 }}px;background:linear-gradient(180deg,#BFDDFF,#EEF6FF)">
+      <img data-fig="{{ k.id }}:{{ key }}" src="{{ u or '' }}" alt="" style="max-width:{{ 172 if loop.first else 112 }}px;max-height:{{ 172 if loop.first else 112 }}px;cursor:zoom-in;{{ '' if u else 'display:none' }}" onclick="window.open(this.src)">
+      <span class="small text-secondary" data-fig-empty="{{ k.id }}:{{ key }}" style="{{ 'display:none' if u else '' }}">{{ '等你看过主图' if (r.fig or {}).hold and not loop.first else '还没画' }}</span></div><div class="small text-secondary">{{ lab }}</div></div>{% endfor %}
+    {% if can_edit and (r.fig or {}).hold %}<div class="alert alert-warning py-2 small mb-0" style="max-width:300px">
+      <b>先看主图满不满意</b>：满意就接着画说话、眨眼两个表情和侧面、背面（转圈用，约 1.2 元）；不满意在下面改要求再画，不白花钱。
+      <div class="mt-2 d-flex gap-2"><button class="btn btn-sm btn-success" onclick="lqfPost({act:'fig_ok', kid:{{ k.id }}})" {{ '' if (r.fig or {}).img else 'disabled' }}>✓ 满意，接着画表情</button></div></div>{% endif %}
+    <div class="small" style="min-width:220px;max-width:460px"><div class="fw-semibold mb-1"><i class="bi bi-person-badge"></i> {{ r.form }} · 现在穿着</div>
+      {% if r.wear %}<ul class="mb-1 ps-3">{% for w in r.wear %}<li>{{ w }}</li>{% endfor %}</ul>{% else %}<div class="text-secondary">什么都没穿</div>{% endif %}
+      <div class="text-secondary">等级形态自带的装扮 + 孩子自己穿的（同部位以孩子穿的为准）；AI 图和 3D 都按这份清单画，换了衣服会自动重画这一身。</div></div>
+  </div>{% endif %}
+  {% if can_edit and r.pet %}
+  {# ★ 2026-11-10「画图需要增加参考图案：说明、要求，然后根据要求画图，或者上传的图片画图」#}
+  <form class="border rounded-3 p-2 mb-3 small" onsubmit="return lqfRef(this, {{ k.id }})" enctype="multipart/form-data" style="background:#FFFCF3">
+    <div class="fw-semibold mb-1">🎨 按我的要求画{% if r.ref and r.ref.h %} <span class="badge text-bg-warning">现在用的是你给的要求（{{ r.ref.at }}）</span>{% endif %}</div>
+    <div class="row g-2 align-items-end">
+      <div class="col-12 col-md-6"><label class="form-label small mb-0">要求 / 说明（比如：粉色毛、戴蝴蝶结、圆滚滚、像小熊猫）</label>
+        <textarea name="text" rows="2" maxlength="300" class="form-control form-control-sm" placeholder="不写也行，只传参考图">{{ (r.ref or {}).text or '' }}</textarea></div>
+      <div class="col-12 col-md-3"><label class="form-label small mb-0">参考图（可不传）</label>
+        <input type="file" name="img" accept="image/png,image/jpeg,image/webp" class="form-control form-control-sm">
+        {% if r.ref and r.ref.img %}<label class="small"><input type="checkbox" name="keep_img" value="1" checked> 沿用上次的参考图</label>
+          <img src="/family-quiz/pet/fig/ref_{{ r.ref.h }}.png" alt="" style="height:44px;border-radius:6px;border:1px solid #eee" onclick="window.open(this.src)">{% endif %}</div>
+      <div class="col-12 col-md-3 d-flex gap-1 flex-wrap"><button class="btn btn-sm btn-primary">按这个画（先出一张看看）</button>
+        {% if r.ref and r.ref.h %}<button type="button" class="btn btn-sm btn-link" onclick="lqfPost({act:'fig_ref_clear', kid:{{ k.id }}}, '不用自己的要求了，回到通用形象？')">回到通用形象</button>{% endif %}</div>
+    </div>
+    <div class="text-secondary mt-1">先只画一张主图（约 0.3 元）给你看；满意再画表情。有参考图就照着参考图的样子画成公仔，没有就按文字要求画。</div>
+  </form>{% endif %}
+  <div class="fw-semibold small mb-2"><i class="bi bi-camera-reels"></i> 精彩瞬间（最近 {{ r.moments|length }} 段）</div>
+  {% if r.moments %}<div class="row g-2">{% for m in r.moments %}<div class="col-6 col-md-3 col-xl-2"><div class="border rounded-3 p-1 text-center">
+    <video src="{{ m.url }}#t=1" preload="metadata" controls playsinline style="width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:10px;background:#FFE3EC"></video>
+    <div class="small fw-semibold text-truncate">{{ m.title }}</div><div class="small text-secondary">{{ m.at }}{% if m.secs %} · {{ m.secs }} 秒{% endif %}</div></div></div>{% endfor %}</div>
+  {% else %}<div class="small text-secondary">还没有。孩子在孩子端给宠物洗澡、喂食、玩耍、读书、跳舞时会自动录一段。</div>{% endif %}
+  <div class="fw-semibold small mt-3 mb-2"><i class="bi bi-chat-heart"></i> 最近聊天</div>
+  {% if r.chat %}<div class="border rounded-3 p-2" style="max-height:320px;overflow:auto;background:#FFFBFD">{% for c in r.chat %}
+    <div class="small mb-1"><span class="text-secondary">{{ c.at[5:] }}</span> <b class="{{ 'text-primary' if c.who == 'kid' else 'text-danger' }}">{{ k.name if c.who == 'kid' else (r.pet.name if r.pet else '宠物') }}</b>：{{ c.text }}{% if c.act %} <span class="badge text-bg-light border">{{ LQAI.ACTION_LABEL.get(c.act, c.act) }}</span>{% endif %}</div>{% endfor %}</div>
+  {% else %}<div class="small text-secondary">还没聊过。</div>{% endif %}
+</div></div>
+{% endfor %}
+
+{% elif tab == 'wall' %}
+<div class="row g-3">
+  <div class="col-12"><div class="card"><div class="card-header py-2 fw-semibold"><i class="bi bi-ipad"></i> 孩子端（iPad / 手机网页；电脑锁屏里也有「宠物 · 商城」按钮）</div><div class="card-body">
+    {% if kid_url %}{% for k in kids %}<div class="d-flex gap-2 align-items-center mb-2"><b style="width:90px">{{ k.name }}</b><input class="form-control form-control-sm" readonly value="{{ kid_url }}?m={{ k.name|urlencode }}">
+      <a class="btn btn-sm btn-outline-primary" target="_blank" href="{{ kid_url }}?m={{ k.name|urlencode }}">打开</a></div>{% endfor %}
+      <div class="form-text">iPad 用 Safari 打开 → 分享 →「添加到主屏幕」，像 App 一样全屏打开。</div>
+    {% else %}<div class="text-secondary small">还没有网页答题设备：到「家庭答题 → 总览」新增一台「网页答题（iPad）」或配对电脑后就有链接。</div>{% endif %}
+  </div></div></div>
+  <div class="col-12"><div class="card"><div class="card-header py-2 fw-semibold d-flex"><span><i class="bi bi-tv"></i> 家庭宠物墙（客厅电视 / 闲置 iPad，只看不操作）</span>
+    {% if can_edit %}<button class="btn btn-sm btn-primary ms-auto" onclick="lqfWallNew()"><i class="bi bi-plus-lg"></i> 新增</button>{% endif %}</div>
+  <div class="card-body"><div class="mb-2 small">宠物墙网址：<code>{{ wall_url }}</code> —— 在电视 / iPad 浏览器打开，输入下面生成的 6 位绑定码。22:00 后自动暗屏；不显示排名、不比较积分。</div>
+  <div class="table-scroll-container"><table class="table table-sm align-middle mb-0"><thead><tr><th>名称</th><th>绑定码</th><th>状态</th><th>最近在线</th><th>操作</th></tr></thead>
+    <tbody>{% for w in walls %}<tr><td>{{ w.name }}</td><td>{{ w.bind_code or '—' }}</td><td>{{ '已绑定' if w.token else '等绑定' }}</td><td>{{ w.last_seen.strftime('%m-%d %H:%M') if w.last_seen else '' }}</td>
+      <td>{% if can_edit %}<button class="btn btn-sm btn-link text-danger p-0" onclick="lqfPost({act:'wall_del', id:{{ w.id }}}, '解绑这台屏幕？')">解绑</button>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+  </div></div></div>
+</div>
+
+{% elif tab == 'settings' %}
+{# ★ 2026-11-10「宠物，游乐场，等加上权限，设置奖罚规则，比如有一天没有完成就关闭某些应用」 #}
+{% set RV = rules_view %}
+<div class="card mb-3" id="lqfRules"><div class="card-header py-2 fw-semibold">🔐 权限与奖罚</div><div class="card-body">
+  <div class="fw-semibold small mb-1">① 每个孩子能用哪些（关掉的，孩子那边显示「爸爸妈妈关掉了」）</div>
+  <div class="table-responsive"><table class="table table-sm align-middle mb-3" data-no-search data-no-sort style="max-width:760px">
+    <thead><tr><th>孩子</th>{% for f, n in RV.features %}<th class="text-center">{{ n }}</th>{% endfor %}<th>睡觉 / 起床（宠物跟着困、道早安）</th><th>现在</th></tr></thead><tbody>
+    {% for k in kids %}{% set pk = RV.perm.get(k.id|string) or {} %}<tr data-kid="{{ k.id }}"><td>{{ k.name }}</td>
+      {% for f, n in RV.features %}<td class="text-center"><input type="checkbox" class="form-check-input rl-perm" data-f="{{ f }}" {{ 'checked' if pk.get(f, True) }}></td>{% endfor %}
+      {% set sl = RV.sleep[k.id].split('|') %}<td class="text-nowrap"><input type="time" class="form-control form-control-sm d-inline-block rl-bed" value="{{ sl[0] }}" style="width:110px">
+        <span class="small">～</span><input type="time" class="form-control form-control-sm d-inline-block rl-wake" value="{{ sl[1] }}" style="width:110px"></td>
+      <td class="small">{% set ns = RV.now[k.id] %}{% if ns.why %}<span class="text-danger">⛔ {{ ns.why }}，在罚：{{ ns.penalty.close|map('replace', 'pc_video', '电脑视频')|map('replace', 'pc_game', '电脑游戏')|map('replace', 'pc_custom', '指定程序')|map('replace', 'play', '游乐场')|map('replace', 'visit', '串门')|map('replace', 'shop', '商城')|map('replace', 'chat', '聊天')|join('、') }}（{{ ns.lift }}）</span>{% else %}<span class="text-success">正常</span>{% endif %}</td></tr>{% endfor %}
+  </tbody></table></div>
+  <div class="row g-3">
+    <div class="col-12 col-lg-7"><div class="border rounded-3 p-2 h-100" style="background:#FFF7F6">
+      <label class="fw-semibold small"><input type="checkbox" class="form-check-input" id="rlPenOn" {{ 'checked' if RV.rules.penalty_on }}> ② 罚：前一天没完成打卡（开放日；请假 / 节假日不算），今天关掉：</label>
+      <div class="d-flex flex-wrap gap-3 mt-1 small">
+        {% for f, n in RV.features if f != 'pet' %}<label><input type="checkbox" class="form-check-input rl-close" value="{{ f }}" {{ 'checked' if f in RV.rules.penalty_close }}> {{ n }}</label>{% endfor %}
+        {% for f, n in RV.pc_apps %}<label><input type="checkbox" class="form-check-input rl-close" value="{{ f }}" {{ 'checked' if f in RV.rules.penalty_close }}> {{ n }}</label>{% endfor %}
+      </div>
+      <div class="row g-2 mt-1 small align-items-end">
+        <div class="col-12 col-md-6"><label class="form-label small mb-0">家长填的程序（程序名，逗号隔开，如 wechat.exe, qq.exe）</label>
+          <input id="rlCustom" class="form-control form-control-sm" value="{{ RV.rules.pc_custom }}"></div>
+        <div class="col-12 col-md-6"><label class="form-label small mb-0">关到什么时候</label>
+          <select id="rlUntil" class="form-select form-select-sm"><option value="done" {{ 'selected' if RV.rules.penalty_until == 'done' }}>今天把打卡补完就恢复（推荐，鼓励马上去做）</option>
+            <option value="day" {{ 'selected' if RV.rules.penalty_until == 'day' }}>关一整天（明天恢复）</option></select></div>
+      </div>
+      <div class="small text-secondary mt-1">电脑上的应用只在孩子自己答题解锁用电脑时关；家长解锁不管。孩子打开会被关掉，并听到「昨天的打卡没完成，今天先不能玩这个」。</div>
+    </div></div>
+    <div class="col-12 col-lg-5"><div class="border rounded-3 p-2 h-100" style="background:#F3FBF5">
+      <label class="fw-semibold small"><input type="checkbox" class="form-check-input" id="rlRwOn" {{ 'checked' if RV.rules.reward_on }}> ③ 奖：连续
+        <input type="number" id="rlRwDays" min="2" max="30" value="{{ RV.rules.reward_days }}" class="form-control form-control-sm d-inline-block" style="width:70px"> 天完成打卡，送：</label>
+      <div class="d-flex flex-wrap gap-2 mt-1 small">{% for code in ['feast', 'toy', 'food', 'fruit', 'soap', 'book', 'stone'] %}{% set it = L.ITEMS[code] %}
+        <label class="d-flex align-items-center gap-1">{{ it.icon }} {{ it.name }} <input type="number" min="0" max="10" class="form-control form-control-sm rl-rw" data-k="{{ code }}" value="{{ (RV.rules.reward_items or {}).get(code, 0) }}" style="width:60px"></label>{% endfor %}</div>
+      <div class="small text-secondary mt-1">每到连续天数的倍数送一次（3、6、9… 天），宠物会撒娇谢谢；一断签重新算。</div>
+    </div></div>
+  </div>
+  {% if can_edit %}<button class="btn btn-sm btn-success mt-2" onclick="lqfSaveRules()">保存权限与奖罚</button>{% endif %}
+</div></div>
+<script>
+function lqfSaveRules() {
+  var perm = {};
+  document.querySelectorAll('#lqfRules tr[data-kid]').forEach(function (tr) { var o = {}; tr.querySelectorAll('.rl-perm').forEach(function (c) { o[c.dataset.f] = c.checked; }); perm[tr.dataset.kid] = o; });
+  var sleep = {}; document.querySelectorAll('#lqfRules tr[data-kid]').forEach(function (tr) { sleep[tr.dataset.kid] = { bed: tr.querySelector('.rl-bed').value, wake: tr.querySelector('.rl-wake').value }; });
+  var rw = {}; document.querySelectorAll('.rl-rw').forEach(function (i) { var v = parseInt(i.value, 10) || 0; if (v) { rw[i.dataset.k] = v; } });
+  lqfPost({ act: 'rules_save', perm: perm, sleep: sleep, rules: { penalty_on: document.getElementById('rlPenOn').checked,
+    penalty_close: Array.prototype.map.call(document.querySelectorAll('.rl-close:checked'), function (c) { return c.value; }),
+    penalty_until: document.getElementById('rlUntil').value, pc_custom: document.getElementById('rlCustom').value,
+    reward_on: document.getElementById('rlRwOn').checked, reward_days: document.getElementById('rlRwDays').value, reward_items: rw } });
+}
+</script>
+{% set sup = cfg.supply or L.SUPPLY_DEFAULT %}
+<form id="lqfSet" onsubmit="event.preventDefault(); lqfSaveSettings(this);">
+<div class="row g-3">
+  <div class="col-12"><div class="card"><div class="card-header py-2 fw-semibold">有效打卡日与衰减</div><div class="card-body row g-2 align-items-end">
+    <div class="col-12 col-md-3"><label class="form-label small">有效打卡日</label><select name="valid_rule" class="form-select form-select-sm">
+      <option value="quiz" {{ 'selected' if cfg.valid_rule == 'quiz' }}>完成锁屏答题</option>{% for n in [1, 2, 3] %}<option value="any:{{ n }}" {{ 'selected' if cfg.valid_rule == 'any:' ~ n }}>任意 {{ n }} 项打卡</option>{% endfor %}</select></div>
+    {% for key, lab in L.STATS %}<div class="col-6 col-md-2"><label class="form-label small">{{ lab }}每日下降</label><input type="number" name="decay_{{ key }}" class="form-control form-control-sm" min="0" max="100" value="{{ cfg.decay[key] }}"></div>{% endfor %}</div><div class="card-footer small text-secondary">每天 0 点结算一次（不是实时掉）；只在开放日计算，请假日、节假日、家长关闭日不计。</div></div></div>
+  <div class="col-12"><div class="card"><div class="card-header py-2 fw-semibold">连续不打卡 → 电脑停用 · 补签卡</div><div class="card-body row g-2 align-items-end">
+    <div class="col-6 col-md-2"><label class="form-label small">启用停用规则</label><select name="ban_on" class="form-select form-select-sm"><option value="1" {{ 'selected' if cfg.ban.on }}>开</option><option value="0" {{ 'selected' if not cfg.ban.on }}>关</option></select></div>
+    <div class="col-6 col-md-2"><label class="form-label small">连续几天没打卡开始停</label><input type="number" name="ban_first" class="form-control form-control-sm" value="{{ cfg.ban.first }}"></div>
+    <div class="col-6 col-md-2"><label class="form-label small">之后每多几天</label><input type="number" name="ban_step" class="form-control form-control-sm" value="{{ cfg.ban.step }}"></div>
+    <div class="col-6 col-md-2"><label class="form-label small">停用 / 加停几天</label><input type="number" name="ban_days" class="form-control form-control-sm" value="{{ cfg.ban.days }}"></div>
+    <div class="col-6 col-md-2"><label class="form-label small">每月自动发补签卡</label><input type="number" name="makeup_monthly" class="form-control form-control-sm" value="{{ cfg.makeup_monthly }}"></div></div><div class="card-footer small text-secondary">默认：1–2 天不停（第 2 天晚上提醒）；3–4 天停 2 天；5–6 天停 4 天……停用期间学习功能照常开放、时长券不能用；打卡后不再追加；家长可一键提前解除。</div></div></div>
+  <div class="col-12"><div class="card"><div class="card-header py-2 fw-semibold">开关</div><div class="card-body d-flex flex-wrap gap-4">
+    {% for key, lab in [('allow_downgrade', '允许降级（停止成长满 7 天每天扣 20% 经验进度，不退阶段、不丢装扮）'), ('violation_sad', '违规时宠物也难过（只降心情，不扣经验）'), ('sound', '宠物声音（休息时间始终静音）'), ('wallpaper', '电脑壁纸同步（关闭后电脑恢复原壁纸）'), ('coop', '兄妹合作任务')] %}
+    <div class="form-check form-switch"><input class="form-check-input" type="checkbox" name="{{ key }}" id="sw_{{ key }}" {{ 'checked' if cfg[key] }}><label class="form-check-label small" for="sw_{{ key }}">{{ lab }}</label></div>{% endfor %}
+  </div></div></div>
+  <div class="col-12"><div class="card"><div class="card-header py-2 fw-semibold">打卡产出（每一行可改数量、经验）</div>
+  <div class="table-scroll-container"><table class="table table-sm align-middle mb-0" data-no-search id="supTbl">
+    <thead><tr><th>打卡来源</th><th>条件</th>{% for it in ['food', 'feast', 'toy', 'book', 'soap', 'stone'] %}<th>{{ L.ITEMS[it].icon }} {{ L.ITEMS[it].name }}</th>{% endfor %}<th>经验</th></tr></thead>
+    <tbody>
+    {% for t in sup.quiz.tiers %}<tr data-src="quiz" data-min="{{ t.min }}"><td>{{ sup.quiz.label }}</td><td>≥ <input type="number" class="form-control form-control-sm d-inline-block" style="width:70px" data-k="min" value="{{ t.min }}"> 分</td>
+      {% for it in ['food', 'feast', 'toy', 'book', 'soap', 'stone'] %}<td><input type="number" min="0" max="9" class="form-control form-control-sm" style="width:64px" data-k="{{ it }}" value="{{ t['items'].get(it, 0) }}"></td>{% endfor %}
+      <td><input type="number" min="0" max="200" class="form-control form-control-sm" style="width:70px" data-k="exp" value="{{ t.exp }}"></td></tr>{% endfor %}
+    {% for src in ['exam', 'sport', 'english', 'reading', 'lesson', 'homework', 'custom'] %}{% set r = sup.get(src) or L.SUPPLY_DEFAULT[src] %}
+    <tr data-src="{{ src }}"><td>{{ r.label }}</td><td class="small text-secondary">{{ '完成（≥90 分加进化石）' if src == 'exam' else '完成' }}</td>
+      {% for it in ['food', 'feast', 'toy', 'book', 'soap', 'stone'] %}<td><input type="number" min="0" max="9" class="form-control form-control-sm" style="width:64px" data-k="{{ it }}" value="{{ (r['items'] or {}).get(it, 0) }}"></td>{% endfor %}
+      <td><input type="number" min="0" max="200" class="form-control form-control-sm" style="width:70px" data-k="exp" value="{{ r.exp }}"></td></tr>{% endfor %}
+    </tbody></table></div>
+  <div class="card-footer small text-secondary">同一来源每天只计一次（按当天最高分，更高分来了补差）；每天第一次打卡额外送 1 份粮食；改了不追溯已发放的。</div></div></div>
+  <div class="col-12"><div class="card"><div class="card-header py-2 fw-semibold">节日与生日（节日当天及前后 3 天打卡送当年限定装扮、经验翻倍；节前 7 天孩子端预告）</div><div class="card-body">
+    <div class="d-flex flex-wrap gap-3">{% for f in L.FESTIVALS %}<div class="form-check form-switch"><input class="form-check-input lqf-fest" type="checkbox" data-code="{{ f[0] }}" id="fs_{{ f[0] }}" {{ 'checked' if (cfg.festivals or {}).get(f[0], f[3]) }}><label class="form-check-label small" for="fs_{{ f[0] }}">{{ f[1] }}</label></div>{% endfor %}</div>
+    <div class="row g-2 mt-2">{% for k in kids %}<div class="col-6 col-md-3"><label class="form-label small">{{ k.name }} 的生日（选月、日）</label>{% set _bd = (cfg.birthdays or {}).get(k.id|string, '') %}{% set _bm = (_bd[:2]|int) if _bd else 0 %}{% set _bdd = (_bd[3:5]|int) if _bd else 0 %}<input type="hidden" class="lqf-bday" data-kid="{{ k.id }}" value="{{ _bd }}"><div class="d-flex gap-1 lq-bd"><select class="form-select form-select-sm lq-bd-m"><option value="">月</option>{% for i in range(1, 13) %}<option value="{{ '%02d' % i }}" {{ 'selected' if i == _bm }}>{{ i }} 月</option>{% endfor %}</select><select class="form-select form-select-sm lq-bd-d"><option value="">日</option>{% for i in range(1, 32) %}<option value="{{ '%02d' % i }}" {{ 'selected' if i == _bdd }}>{{ i }} 日</option>{% endfor %}</select></div></div>{% endfor %}
+      <div class="col-12 col-md-6"><label class="form-label small">期末考试结束日（点日历选，可加多个）</label><textarea name="exam_end" class="d-none">{{ (cfg.exam_end or [])|join('\n') }}</textarea><div class="lq-datelist" data-for="exam_end" data-add="＋ 加一个考试结束日"></div></div></div>
+    {% if fest_year %}<div class="mt-3 small fw-semibold">近期节日主题预览（不预览也会按时上线；还没开始发放的可以「换一套」）</div>
+    <div class="table-scroll-container mt-1"><table class="table table-sm align-middle mb-0" data-no-search><thead><tr><th>日期</th><th>节日</th><th>宠物屋背景</th><th>限定装扮</th><th>节日任务</th><th></th></tr></thead><tbody>
+    {% for f in fest_year %}<tr class="{{ '' if f.on else 'text-secondary' }}"><td class="text-nowrap">{{ f.date }}</td><td class="text-nowrap">{{ f.name }}{% if not f.on %}（关）{% endif %}</td>
+      {% set _art = fest_art.get(f.code ~ '.' ~ f.year) or {} %}<td class="text-nowrap small">{% if _art.url %}<a href="{{ _art.url }}" target="_blank"><img src="{{ _art.url }}" style="height:36px;border-radius:6px" alt=""></a>{% else %}<span class="text-secondary">{{ {'over_budget': '超预算·模板', 'failed': '生成失败·模板', 'retry': '重画中'}.get(_art.status, '模板（节前 30 天自动生成）') }}</span>{% endif %}
+        {% if can_edit and f.on and not _art.url %}<button type="button" class="btn btn-sm btn-outline-secondary py-0 ms-1" onclick="lqfPost({act: 'fest_art_now', code: '{{ f.code }}', year: {{ f.year }}, seed: {{ f.seed }}})">现在生成</button>{% endif %}</td>
+      <td>{% for x in f.decos %}<span class="d-inline-flex align-items-center me-2"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:{{ x.color }};margin-right:3px"></span>{{ x.name }}</span>{% endfor %}</td>
+      <td class="small">{% if f.task %}{{ f.task.label }} → {{ f.task.deco }}{% else %}—{% endif %}</td>
+      <td class="text-nowrap">{% if can_edit and f.date > (now + timedelta(days=L.FEST_WINDOW)).strftime('%Y-%m-%d') %}<button type="button" class="btn btn-sm btn-outline-primary py-0" onclick="lqfPost({act: 'fest_reroll', code: '{{ f.code }}', year: {{ f.year }}}, '给「{{ f.name }}」换一套限定装扮？（配色、款式和名字都会换）')">换一套</button>{% endif %}</td></tr>{% endfor %}
+    </tbody></table></div>{% endif %}
+  </div><div class="card-footer small text-secondary">每个节日每年一套：3–5 款限定装扮、节日音效、节日宠物屋 / 电脑壁纸、节日物资（红包粮、粽子、月饼……）和一个节日任务；按「固定模板 + 当年配色 + 生肖 / 年份」自动生成，和上一年不一样，零 AI 费用。节后停发，已得到的永久保留；不满意可以在开始前「换一套」。</div></div></div>
+  <div class="col-12"><div class="card"><div class="card-header py-2 fw-semibold">假期模式 · AI（台词 / 语音 / 节日背景）· 小程序推送</div><div class="card-body row g-2">
+    <div class="col-12 col-md-6"><label class="form-label small">寒暑假（每段选开始、结束日期；一段都不加 = 按默认：暑假 7/5–8/31、寒假春节前后各 16 天）</label>
+      <div class="lq-datelist" data-for="vacations" data-pair="1" data-add="＋ 加一段假期"></div>
+      <textarea name="vacations" class="d-none" rows="3" placeholder="{% for a, b in vac_default %}{{ a }} {{ b }}&#10;{% endfor %}">{% for a, b in (cfg.vacations or []) %}{{ a }} {{ b }}
+{% endfor %}</textarea></div>
+    <div class="col-6 col-md-3"><label class="form-label small">宠物台词用 AI 按当天打卡生成</label><select name="ai_line" class="form-select form-select-sm"><option value="1" {{ 'selected' if cfg.ai_line is not sameas false }}>开</option><option value="0" {{ 'selected' if cfg.ai_line is sameas false }}>关（只用鼓励语库）</option></select></div>
+    <div class="col-6 col-md-3"><label class="form-label small">宠物说话用通义语音</label><select name="ai_tts" class="form-select form-select-sm"><option value="1" {{ 'selected' if cfg.ai_tts is not sameas false }}>开</option><option value="0" {{ 'selected' if cfg.ai_tts is sameas false }}>关（用浏览器语音）</option></select></div>
+    <div class="col-6 col-md-3"><label class="form-label small">节日宠物屋背景 AI 生成</label><select name="fest_ai" class="form-select form-select-sm"><option value="1" {{ 'selected' if cfg.fest_ai is not sameas false }}>开（每节 ≤20 元、全年 ≤200 元）</option><option value="0" {{ 'selected' if cfg.fest_ai is sameas false }}>关（只用模板配色）</option></select></div>
+    <div class="col-6 col-md-3"><label class="form-label small">提醒推到 CRM 小程序</label><select name="mp_push" class="form-select form-select-sm"><option value="1" {{ 'selected' if cfg.mp_push is not sameas false }}>开</option><option value="0" {{ 'selected' if cfg.mp_push is sameas false }}>关</option></select></div>
+    <div class="col-6 col-md-3"><label class="form-label small">AI 宠物：孩子和宠物聊天</label><select name="ai_chat" class="form-select form-select-sm"><option value="1" {{ 'selected' if cfg.ai_chat is not sameas false }}>开（儿童安全过滤）</option><option value="0" {{ 'selected' if cfg.ai_chat is sameas false }}>关（只用固定回答）</option></select></div>
+    <div class="col-6 col-md-3"><label class="form-label small">每个孩子每天最多聊几句</label><input type="number" min="0" max="200" name="ai_chat_daily" class="form-control form-control-sm" value="{{ cfg.ai_chat_daily if cfg.ai_chat_daily is defined else 30 }}"></div>
+    <div class="col-6 col-md-3"><label class="form-label small">宠物形象 / 装扮用 AI 画（3D 萌系）</label><select name="ai_look" class="form-select form-select-sm"><option value="1" {{ 'selected' if cfg.ai_look is not sameas false }}>开（同一造型全站只画一次）</option><option value="0" {{ 'selected' if cfg.ai_look is sameas false }}>关（用程序画的形象）</option></select></div>
+    <div class="col-6 col-md-3"><label class="form-label small">精彩瞬间小视频（洗澡 / 喂食 / 玩耍 / 跳舞 / 读书）</label><select name="moments" class="form-select form-select-sm"><option value="1" {{ 'selected' if cfg.moments is not sameas false }}>开（每个孩子留最近 60 段）</option><option value="0" {{ 'selected' if cfg.moments is sameas false }}>关</option></select></div>
+    <div class="col-6 col-md-3"><label class="form-label small">AI 台词每月上限（元）</label><input name="ai_month_cap" class="form-control form-control-sm" value="{{ cfg.ai_month_cap if cfg.ai_month_cap is defined and cfg.ai_month_cap is not none else 20 }}"></div>
+  </div><div class="card-footer small text-secondary">假期里每天都算开放日（白天也能打卡），孩子端换成「假期冒险」主题。AI 台词只夸具体行为、经过儿童安全过滤；超过上限、没配 AI 或出错时自动改用鼓励语库，计入「AI 用量与费用」。</div></div></div>
+  <div class="col-12"><div class="card"><div class="card-header py-2 fw-semibold">自动调节（难度 · 商城价格）</div><div class="card-body row g-2">
+    <div class="col-6 col-md-3"><label class="form-label small">难度自动调节</label><select name="auto_difficulty" class="form-select form-select-sm"><option value="1" {{ 'selected' if cfg.auto_difficulty is not sameas false }}>开</option><option value="0" {{ 'selected' if cfg.auto_difficulty is sameas false }}>关</option></select></div>
+    <div class="col-6 col-md-3"><label class="form-label small">电脑解锁后显示宠物悬浮球</label><select name="pet_ball" class="form-select form-select-sm"><option value="1" {{ 'selected' if cfg.pet_ball is not sameas false }}>开</option><option value="0" {{ 'selected' if cfg.pet_ball is sameas false }}>关</option></select></div>
+    <div class="col-6 col-md-3"><label class="form-label small">商城价格每月自动校准</label><select name="auto_price" class="form-select form-select-sm"><option value="1" {{ 'selected' if cfg.auto_price is not sameas false }}>开</option><option value="0" {{ 'selected' if cfg.auto_price is sameas false }}>关</option></select></div>
+    <div class="col-12 small">
+      {% set _rl = cfg.diff_relaxed or {} %}<div>难度：{% for k in kids %}{{ k.name }} {% if _rl.get(k.id|string) %}<span class="badge text-bg-warning">放宽中（{{ _rl.get(k.id|string) }} 起）</span>{% else %}<span class="badge text-bg-light">正常</span>{% endif %}　{% endfor %}</div>
+      {% set _pc = cfg.price_cal_last or {} %}<div class="mt-1">价格：{% if _pc.at %}{{ _pc.at }} 按日均 {{ _pc.avg }} 积分调整了 {{ _pc.n }} 件{% else %}还没校准过（每月 1 日自动）{% endif %}；手动改过价的 {{ (cfg.price_manual or [])|length }} 件不动
+        {% if can_edit %}<button type="button" class="btn btn-sm btn-outline-primary py-0 ms-1" onclick="lqfPost({act: 'price_cal_now'}, '现在按孩子近 4 周日均积分重新给预置商品定价？（手动改过价的不动）')">现在校准</button>{% endif %}</div>
+    </div>
+  </div><div class="card-footer small text-secondary">难度：每天看近 7 个开放日的完成率，低于 50% 自动改为「完成任意 1 项打卡就算有效」，回到 80% 以上恢复，会发提醒告诉你。价格：按孩子近 4 周平均每天积分重新定价（文具约 1–3 天、课外书约 1 周能换到），电脑时长券和你手动改过价的商品不动。</div></div></div>
+  <div class="col-12"><div class="card"><div class="card-header py-2 fw-semibold">鼓励语库（宠物说的话，一行一句；只夸具体行为）</div><div class="card-body">
+    <textarea name="cheers" class="form-control form-control-sm" rows="6">{{ (cfg.cheers or L.CHEERS)|join('\n') }}</textarea></div></div></div>
+</div>
+{% if can_edit %}<div class="mt-3"><button class="btn btn-primary"><i class="bi bi-save"></i> 保存设置</button></div>{% endif %}
+</form>
+{% endif %}
+
+<script>
+/* ★ 2026-11-09 现场「涉及到时间的需要可以系统选择，而不是手动输入，这样才能保证一致」：
+   日期全部用日历选（<input type=date>），多天的做成一行一个 + 「加一个」，背后还是原来的隐藏文本框（服务器照旧收一行一个）。 */
+(function () {
+  document.querySelectorAll('.lq-bd').forEach(function (w) {          // 生日：选月、日（不用年份），写回隐藏的 MM-DD
+    var h = w.previousElementSibling, m = w.querySelector('.lq-bd-m'), d = w.querySelector('.lq-bd-d');
+    function sync() {
+      var dm = { '02': 29, '04': 30, '06': 30, '09': 30, '11': 30 }[m.value] || 31;
+      Array.prototype.forEach.call(d.options, function (o) { o.disabled = !!o.value && +o.value > dm; });
+      if (d.value && +d.value > dm) { d.value = String(dm); }
+      h.value = (m.value && d.value) ? m.value + '-' + d.value : '';
+    }
+    m.onchange = d.onchange = sync;
+  });
+  document.querySelectorAll('.lq-datelist').forEach(function (box) {
+    var ta = document.querySelector('textarea[name="' + box.dataset.for + '"]'); if (!ta) { return; }
+    var pair = box.dataset.pair === '1';
+    function sync() {
+      var out = [];
+      box.querySelectorAll('.lq-dl-row').forEach(function (r) {
+        var v = Array.prototype.map.call(r.querySelectorAll('input[type=date]'), function (i) { return i.value; });
+        if (pair ? (v[0] && v[1]) : v[0]) { out.push(pair ? (v[0] <= v[1] ? v[0] + ' ' + v[1] : v[1] + ' ' + v[0]) : v[0]); }
+      });
+      ta.value = out.join('\n');
+    }
+    function row(a, b) {
+      var r = document.createElement('div'); r.className = 'lq-dl-row d-flex align-items-center gap-1 mb-1';
+      var h = '<input type="date" class="form-control form-control-sm" style="max-width:170px" value="' + (a || '') + '">';
+      if (pair) { h += '<span class="small text-secondary">到</span><input type="date" class="form-control form-control-sm" style="max-width:170px" value="' + (b || '') + '">'; }
+      h += '<button type="button" class="btn btn-sm btn-outline-danger py-0" title="删掉">✕</button>';
+      r.innerHTML = h;
+      r.querySelectorAll('input').forEach(function (i) { i.addEventListener('change', sync); });
+      r.querySelector('button').onclick = function () { r.remove(); sync(); };
+      box.insertBefore(r, addBtn);
+    }
+    var addBtn = document.createElement('button'); addBtn.type = 'button'; addBtn.className = 'btn btn-sm btn-outline-primary py-0';
+    addBtn.textContent = box.dataset.add || '＋ 加一个'; addBtn.onclick = function () { row('', ''); };
+    box.appendChild(addBtn);
+    (ta.value.match(pair ? /\d{4}-\d{2}-\d{2}\s+\d{4}-\d{2}-\d{2}/g : /\d{4}-\d{2}-\d{2}/g) || []).forEach(function (ln) {
+      var d = ln.match(/\d{4}-\d{2}-\d{2}/g); row(d[0], d[1]);
+    });
+    if (!box.querySelector('.lq-dl-row') && box.dataset.for === 'days') { row('', ''); }
+  });
+})();
+</script>
+<script>
+function lqfPost(body, ask) {
+  var go = function () {
+    return fetch(location.pathname, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); }).then(function (d) {
+        if (d.ok) { otAlert(d.msg || '已完成', '家庭打卡').then(function () { location.reload(); }); } else { otAlert(d.error || '没成功', '没有完成'); }
+      });
+  };
+  if (ask) { otConfirm(ask, '请确认').then(function (y) { if (y) { go(); } }); } else { go(); }
+}
+function lqfRef(f, kid) {                                    // ★ 2026-11-10 按要求 / 参考图画（带文件，用 FormData）
+  var fd = new FormData(f); fd.append('act', 'fig_ref'); fd.append('kid', kid);
+  var b = f.querySelector('button.btn-primary'); if (b) { b.disabled = true; b.textContent = '提交中…'; }
+  fetch(location.pathname, { method: 'POST', body: fd, headers: { 'X-Requested-With': 'fetch', 'X-CSRFToken': (document.querySelector('meta[name=csrf-token]') || {}).content || '' } })
+    .then(function (r) { return r.json(); }).then(function (d) {
+      if (d.ok) { otAlert(d.msg || '已开始画', '家庭打卡').then(function () { location.reload(); }); } else { otAlert(d.error || '没成功', '没有完成'); if (b) { b.disabled = false; b.textContent = '按这个画（先出一张看看）'; } }
+    });
+  return false;
+}
+(function () {                                               // ★ 画图进度：AI 页每 4 秒刷一次，画好的图直接换上
+  var box = document.getElementById('figNow'); if (!box) { return; }
+  var was = box.innerHTML;
+  setInterval(function () {
+    if (document.hidden) { return; }
+    fetch(location.pathname + '?tab=ai&fig_status=1', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) {
+      if (!d.ok) { return; }
+      var s = d.st, h = '';
+      h += s.cur ? '<div><span class="spinner-border spinner-border-sm text-primary"></span> <b class="text-primary">正在画：</b>' + (s.cur.who || '宠物') + ' 的' + s.cur.what + ' —— ' + s.cur.step + '（已画 ' + s.cur.secs + ' 秒，一张大约 30 秒）</div>'
+                 : '<div class="text-secondary">现在没有在画</div>';
+      if (s.waiting && s.waiting.length) { h += '<div class="mt-1">后面还排着 <b>' + s.queue + '</b> 件：' + s.waiting.map(function (w) { return (w.who || '宠物') + '·' + w.what; }).join('；') + '</div>'; }
+      if (s.fail) { h += '<div class="text-danger mt-1">最近一次没画成（' + s.fail_at + '）：' + s.fail + '</div>'; }
+      if (s.cur || s.queue) { h += '<button class="btn btn-sm btn-outline-danger mt-1" onclick="lqfPost({act:\'fig_cancel\'}, \'取消排队的画图？正在画的这一张画完就停\')">✕ 取消画图</button>'; }
+      box.innerHTML = h;
+      Object.keys(d.imgs || {}).forEach(function (kid) {
+        ['img', 'closed', 'blink', 'turn', 'back'].forEach(function (key) {
+          var u = d.imgs[kid][key], im = document.querySelector('img[data-fig="' + kid + ':' + key + '"]'), em = document.querySelector('[data-fig-empty="' + kid + ':' + key + '"]');
+          if (!im || !u || im.getAttribute('src') === u) { return; }
+          im.src = u; im.style.display = ''; if (em) { em.style.display = 'none'; }
+          var ok = im.closest('.card-body') && im.closest('.card-body').querySelector('button.btn-success[disabled]'); if (ok && key === 'img') { ok.disabled = false; }
+        });
+      });
+    }).catch(function () { /* 下次再试 */ });
+  }, 4000);
+})();
+function lqfCare(kid) { otAsk('需改进提醒', '想提醒孩子改进什么？（宠物只说一句关心的话，不扣任何数值）', '').then(function (v) { if (v) { lqfPost({ act: 'care', kid: kid, note: v }); } }); }
+function lqfLeave(kid, name) { otAsk('请假', '给' + name + '请假的日期（YYYY-MM-DD，多天用逗号隔开，最多补设前 3 天）', '{{ now.strftime('%Y-%m-%d') }}').then(function (v) { if (v) { lqfPost({ act: 'leave', kid: kid, days: v }); } }); }
+function lqfWallNew() { otAsk('新增宠物墙', '给这台屏幕起个名字', '客厅电视').then(function (v) { if (v) { lqfPost({ act: 'wall_new', name: v }); } }); }
+function lqfPraisePick() {
+  var kids = {{ kids|map(attribute='name')|list|tojson }}, kidIds = {{ kids|map(attribute='id')|list|tojson }};
+  var defs = {{ praise_defs|selectattr('on')|map(attribute='name')|list|tojson }}, defIds = {{ praise_defs|selectattr('on')|map(attribute='id')|list|tojson }};
+  if (!kids.length) { otAlert('还没有孩子：先在「家庭答题」里配好答题成员', '新增点评'); return; }
+  otPick({ title: '新增点评', label: '点评哪个孩子？', options: kids.map(function (n, i) { return { value: String(kidIds[i]), label: n }; }) }).then(function (kid) {
+    if (!kid) { return; }
+    otPick({ title: '新增点评', label: '点一个好表现', options: defs.map(function (n, i) { return { value: String(defIds[i]), label: n }; }) }).then(function (pid) {
+      if (pid) { lqfPost({ act: 'praise', kid: +kid, praise_id: +pid }); } });
+  });
+}
+function lqfPraiseEdit(d) {
+  var items = d.items || {}, it = Object.keys(items)[0] || 'food';
+  var nm = String(d.name || '').replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; });
+  var m = otPanel({ title: d.id ? '编辑点评项' : '新增点评项',
+    body: '<div class="row g-2"><div class="col-3"><label class="form-label small">图标</label><input id="pIcon" class="form-control form-control-sm" value="' + (d.icon || '⭐') + '"></div>'
+      + '<div class="col-9"><label class="form-label small">名称</label><input id="pName" class="form-control form-control-sm" value="' + nm + '"></div>'
+      + '<div class="col-6"><label class="form-label small">产出物资</label><select id="pItem" class="form-select form-select-sm">' + ['food', 'toy', 'book', 'soap'].map(function (k) { return '<option value="' + k + '"' + (k === it ? ' selected' : '') + '>' + { food: '🍎 粮食', toy: '🧸 玩具', book: '📘 书本', soap: '🫧 肥皂' }[k] + '</option>'; }).join('') + '</select></div>'
+      + '<div class="col-3"><label class="form-label small">数量</label><input id="pQty" type="number" class="form-control form-control-sm" value="' + (items[it] || 1) + '"></div>'
+      + '<div class="col-3"><label class="form-label small">经验</label><input id="pExp" type="number" class="form-control form-control-sm" value="' + (d.exp || 5) + '"></div>'
+      + '<div class="col-6"><div class="form-check"><input id="pOn" type="checkbox" class="form-check-input"' + (d.on === false ? '' : ' checked') + '><label class="form-check-label small" for="pOn">启用</label></div></div>'
+      + '<div class="col-6"><div class="form-check"><input id="pNc" type="checkbox" class="form-check-input"' + (d.need_confirm ? ' checked' : '') + '><label class="form-check-label small" for="pNc">孩子申请要家长确认</label></div></div></div>',
+    footer: '<button type="button" class="btn btn-sm btn-outline-secondary" data-x>取消</button>' + (d.id ? '<button type="button" class="btn btn-sm btn-outline-danger" id="pDel">删除</button>' : '') + '<button type="button" class="btn btn-sm btn-primary" id="pSave">保存</button>' });
+  m.querySelector('#pSave').onclick = function () {
+    var body = { act: 'praise_def', id: d.id || 0, name: m.querySelector('#pName').value, icon: m.querySelector('#pIcon').value, item: m.querySelector('#pItem').value,
+                 qty: m.querySelector('#pQty').value, exp: m.querySelector('#pExp').value, on: m.querySelector('#pOn').checked ? 1 : 0, need_confirm: m.querySelector('#pNc').checked ? 1 : 0 };
+    m.close(); lqfPost(body); };
+  var del = m.querySelector('#pDel'); if (del) { del.onclick = function () { m.close(); lqfPost({ act: 'praise_def', id: d.id, delete: 1 }, '删除这个点评项？'); }; }
+}
+function lqfSaveSettings(f) {
+  var body = { act: 'settings' };
+  ['valid_rule', 'decay_satiety', 'decay_mood', 'decay_wisdom', 'decay_clean', 'ban_on', 'ban_first', 'ban_step', 'ban_days', 'makeup_monthly', 'cheers'].forEach(function (k) { if (f[k]) { body[k] = f[k].value; } });
+  ['allow_downgrade', 'violation_sad', 'sound', 'wallpaper', 'coop'].forEach(function (k) { body[k] = f[k].checked ? 1 : 0; });
+  body.festivals = {}; document.querySelectorAll('.lqf-fest').forEach(function (x) { body.festivals[x.dataset.code] = x.checked; });
+  body.birthdays = {}; document.querySelectorAll('.lqf-bday').forEach(function (x) { body.birthdays[x.dataset.kid] = x.value.trim(); });
+  ['vacations', 'ai_line', 'ai_month_cap', 'auto_difficulty', 'auto_price', 'pet_ball', 'exam_end', 'ai_tts', 'fest_ai', 'mp_push', 'ai_chat', 'ai_chat_daily', 'ai_look', 'moments'].forEach(function (k) { if (f[k]) { body[k] = f[k].value; } });
+  var sup = {}, base = {{ (cfg.supply or L.SUPPLY_DEFAULT)|tojson }};
+  document.querySelectorAll('#supTbl tbody tr').forEach(function (tr) {
+    var src = tr.dataset.src, items = {}, exp = 0, mn = 0;
+    tr.querySelectorAll('input').forEach(function (i) { var v = parseInt(i.value, 10) || 0; if (i.dataset.k === 'exp') { exp = v; } else if (i.dataset.k === 'min') { mn = v; } else if (v) { items[i.dataset.k] = v; } });
+    if (src === 'quiz') { sup.quiz = sup.quiz || { label: base.quiz.label, tiers: [] }; sup.quiz.tiers.push({ min: mn, items: items, exp: exp }); }
+    else { var b = base[src] || {}; sup[src] = Object.assign({}, b, { items: items, exp: exp }); if (src === 'exam') { sup[src].bonus = b.bonus || { stone: 1 }; sup[src].bonus_min = b.bonus_min || 90; } }
+  });
+  body.supply_json = JSON.stringify(sup);
+  lqfPost(body);
+}
+</script>
+{# ★ 2026-11-10 看板宠物和其它页面一样会自己转（共用 lqf_spin.js） #}
+<script src="{{ url_for('static', filename='lqf_spin.js') }}?v={{ BUILD_STAMP }}"></script>
+{% endblock %}

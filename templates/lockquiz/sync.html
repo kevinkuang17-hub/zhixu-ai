@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% block title %}同步课堂 · {{ book.title }}{% endblock %}
+{% block page_title %}同步课堂视频{% endblock %}
+{% block content %}
+{# ★ 2026-09-28 现场：「同步课堂视频做了吗？」—— 课本 ↔ 平台上的一门同步课；孩子答题页「看课」分区看，看完小测发积分 #}
+{% if running %}<meta http-equiv="refresh" content="6">{% endif %}
+<div class="mb-2"><a href="{{ url_for('lq_books') }}" class="btn btn-sm btn-outline-secondary">← 教材目录</a></div>
+<div class="card mb-3"><div class="card-header py-2 fw-semibold">📺 {{ book.title }}</div><div class="card-body">
+  {% if not has_cred %}<div class="alert alert-warning py-2 small">要先在「教材目录」页第 1 步保存平台登录凭证（视频用你的账号从平台取）。</div>{% endif %}
+  {% if bind %}
+    <div class="mb-2">已对应平台上的课：<b>{{ bind.title }}</b>
+      {% if st.at %}<span class="small text-secondary">· {{ st.n }} 节课 · {{ st.at }} 拉取</span>{% endif %}
+      {% if st.running %}<span class="badge bg-info text-dark">正在拉课表……</span>{% endif %}</div>
+    {% if st.err %}<div class="small text-danger mb-2">拉课表没成功：{{ st.err }}</div>{% endif %}
+    <div class="d-flex gap-2 mb-2">
+      <form method="post"><input type="hidden" name="act" value="fetch"><button class="btn btn-sm btn-outline-primary">重新拉课表</button></form>
+      <form method="post" onsubmit="return confirm('取消对应？孩子「看课」里就没有这本书了。')"><input type="hidden" name="act" value="unbind"><button class="btn btn-sm btn-outline-danger">取消对应</button></form></div>
+  {% else %}
+    <div class="small text-secondary mb-2">先把这本课本对应到平台上的一门同步课：从候选里选，或者在平台同步课堂里点开这本书任意一节课，把网址贴进来。</div>
+  {% endif %}
+  <form method="post" class="row g-2 align-items-end mb-2"><input type="hidden" name="act" value="bind">
+    <div class="col-12 col-md-5"><label class="form-label small mb-0">候选（按科目 / 年级 / 册匹配）</label>
+      <select name="mid" class="form-select form-select-sm"><option value="">{{ '— 选一门课 —' if cands else ('先拉课程目录' if not cat.get('items') else '没匹配到，贴网址') }}</option>
+        {% for c in cands %}<option value="{{ c.id }}" {% if bind and bind.mid == c.id %}selected{% endif %}>{{ c.title }}（{{ c.path|join(' / ') }}）</option>{% endfor %}</select></div>
+    <div class="col-12 col-md-5"><label class="form-label small mb-0">或粘贴一节同步课的网址</label>
+      <input name="url" class="form-control form-control-sm" placeholder="https://basic.smartedu.cn/syncClassroom/classActivity?activityId=…&teachingmaterialId=…"></div>
+    <div class="col-12 col-md-2"><button class="btn btn-primary btn-sm w-100">{{ '改对应' if bind else '对应' }}</button></div>
+  </form>
+  <form method="post" class="d-inline"><input type="hidden" name="act" value="catalog">
+    <button class="btn btn-sm btn-outline-secondary">{{ '更新' if cat.get('items') else '拉取' }}同步课堂课程目录</button></form>
+  <span class="small text-secondary">{% if cat.running %}正在拉……{% elif cat.at %}{{ (cat.get('items') or [])|length }} 门课 · {{ cat.at }}{% endif %}{% if cat.err %} <span class="text-danger">{{ cat.err }}</span>{% endif %}</span>
+</div></div>
+
+{% if st.units %}
+{# ★ 2026-09-30「可以做到跟国家平台一样吗？这样更加美观」—— 左边书 + 单元目录（单元下按「阅读 / 口语交际 / 习作…」分组），
+   右边这一单元的课卡片（封面、主讲老师、出版社、上线日期、播放量）；没有封面的用黑板样式代替。一键连续播放 / 本单元连续播放照旧。 #}
+{% set all_ids = [] %}{% for u in st.units %}{% for x in u.lessons %}{% set _ = all_ids.append(x.id) %}{% endfor %}{% endfor %}
+<style>
+.sc-wrap{display:flex;gap:0;border:1px solid var(--bs-border-color);border-radius:10px;overflow:hidden;background:var(--bs-body-bg);min-height:560px}
+.sc-side{width:330px;flex:0 0 330px;background:rgba(0,0,0,.025);border-right:1px solid var(--bs-border-color);overflow:auto;max-height:calc(100vh - 180px)}
+.sc-book{display:flex;gap:12px;align-items:center;padding:16px;border-bottom:1px solid var(--bs-border-color);background:linear-gradient(135deg,rgba(47,128,237,.10),rgba(255,255,255,0))}
+.sc-cover{width:64px;height:84px;border-radius:6px;background:linear-gradient(160deg,#f2994a,#eb5757);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+.sc-unit{border-bottom:1px solid var(--bs-border-color)}
+.sc-unit>.hd{display:flex;align-items:center;gap:8px;padding:12px 16px;cursor:pointer;font-size:16px;font-weight:600}
+.sc-unit.on>.hd{color:#2f80ed;background:rgba(47,128,237,.08)}
+.sc-unit .bd{display:none;padding:0 0 8px}.sc-unit.on .bd{display:block}
+.sc-grp{padding:6px 16px 2px 32px;font-size:14px;color:var(--bs-secondary-color)}
+.sc-lk{display:block;padding:5px 16px 5px 48px;font-size:14px;color:inherit;text-decoration:none;cursor:pointer}
+.sc-lk:hover,.sc-lk.on{color:#2f80ed}
+.sc-main{flex:1;padding:14px 22px;overflow:auto;max-height:calc(100vh - 180px)}
+.sc-card{display:flex;gap:18px;padding:16px 0;border-bottom:1px solid var(--bs-border-color);align-items:flex-start}
+.sc-thumb{width:204px;height:120px;flex:0 0 204px;border-radius:6px;overflow:hidden;position:relative;cursor:pointer;background:#2c4a37;border-bottom:8px solid #3a7a3a}
+.sc-thumb img{width:100%;height:100%;object-fit:cover}
+.sc-board{position:absolute;inset:0;color:#e8f3e8;padding:10px 12px;font-size:12px}
+.sc-board b{display:block;text-align:center;font-size:15px;margin-top:18px;letter-spacing:1px}
+.sc-thumb .pl{position:absolute;right:8px;bottom:6px;background:rgba(0,0,0,.55);color:#fff;border-radius:50%;width:30px;height:30px;display:flex;align-items:center;justify-content:center}
+.sc-meta{flex:1;min-width:0}.sc-meta .t{font-size:19px;margin-bottom:6px}.sc-meta .t .tag{font-size:12px;border:1px solid #2f80ed;color:#2f80ed;border-radius:4px;padding:0 5px;margin-right:6px;vertical-align:3px}
+.sc-meta .l{font-size:14px;color:var(--bs-secondary-color);margin:3px 0}
+.sc-ft{cursor:pointer;padding:2px 10px;border-radius:14px;font-size:14px;color:var(--bs-secondary-color)}.sc-ft.on{background:#2f80ed;color:#fff}
+@media (max-width:900px){.sc-wrap{flex-direction:column}.sc-side{width:auto;flex:none;max-height:none}}
+</style>
+<div class="d-flex align-items-center gap-2 mb-2"><b>课表</b><span class="small text-secondary">点课的封面或标题在弹窗里播放；孩子在答题页「看课」里看</span>
+  {% if all_ids %}<a class="btn btn-sm btn-success ms-auto" data-read-modal="{{ book.title }} · 连续播放" target="_blank" rel="noopener"
+     href="{{ url_for('lq_sync_play', aid=all_ids[0], list=all_ids|join(',')) }}">▶ 一键从头连续播放</a>{% endif %}</div>
+<div class="sc-wrap mb-3">
+  <div class="sc-side">
+    <div class="sc-book"><div class="sc-cover">{{ book.subject[:2] if book.subject else '课' }}</div>
+      <div><div style="font-size:18px;font-weight:700">{{ book.subject or '' }}</div>
+        <div class="small text-secondary">{{ book.grade or '' }} · {{ book.term or '上' }}册{% if bind and bind.title %}<br>{{ bind.title[:26] }}{% endif %}</div>
+        <div class="small text-secondary">{{ all_ids|length }} 节课</div></div></div>
+    {% for u in st.units %}
+    <div class="sc-unit {{ 'on' if loop.first }}" data-u="{{ loop.index0 }}">
+      <div class="hd" onclick="scUnit({{ loop.index0 }})"><span class="ar">▸</span> {{ u.title }} <span class="small text-secondary fw-normal ms-auto">{{ u.lessons|length }} 节</span></div>
+      <div class="bd">{% set ns = namespace(g='') %}{% for x in u.lessons %}{% set grp = (x.path.split(' · ')[0] if x.path and ' · ' in x.path else '') %}
+        {% if grp and grp != ns.g %}<div class="sc-grp">{{ grp }}</div>{% set ns.g = grp %}{% endif %}
+        <a class="sc-lk" onclick="scGo('{{ x.id }}', {{ loop.index0 }}, {{ loop.index0 }})" data-l="{{ x.id }}">{{ x.title }}</a>{% endfor %}</div>
+    </div>{% endfor %}
+  </div>
+  <div class="sc-main">
+    {% for u in st.units %}{% set uids = u.lessons|map(attribute='id')|list %}
+    <div class="sc-pane" data-u="{{ loop.index0 }}" style="{{ '' if loop.first else 'display:none' }}">
+      <div class="d-flex align-items-center gap-2 border-bottom pb-2 flex-wrap">
+        {# ★ 2026-10-03 筛选：全部 / 🔒 加密（放 AI 老师讲解）/ 可直接播放 / 检测中 #}
+        <span class="sc-ft on" data-f="all">全部</span><span class="sc-ft" data-f="1">🔒 加密</span><span class="sc-ft" data-f="0">▶ 可直接播放</span><span class="sc-ft" data-f="u">检测中</span>
+        <span class="text-secondary small">{{ u.title }} · {{ u.lessons|length }} 节</span>
+        {% if uids %}<a class="btn btn-sm btn-outline-success ms-auto" data-read-modal="{{ u.title }} · 连续播放" target="_blank" rel="noopener"
+           href="{{ url_for('lq_sync_play', aid=uids[0], list=uids|join(',')) }}">▶ 连续播放本单元</a>{% endif %}</div>
+      {% for x in u.lessons %}{% set purl = url_for('lq_sync_play', aid=x.id, list=all_ids|join(',')) %}
+      {% set _p = prot.get(x.id) %}
+      <div class="sc-card" id="sc-{{ x.id }}" data-prot="{{ '1' if _p else ('0' if _p == false else 'u') }}">
+        <a class="sc-thumb" data-read-modal="{{ x.title }}" target="_blank" rel="noopener" href="{{ purl }}">
+          {% set tu = thumb(x.thumb) if x.thumb else '' %}
+          {% if tu %}<img src="{{ tu }}" alt="" loading="lazy" onerror="this.style.display='none';this.parentNode.querySelector('.sc-board').style.display=''">{% endif %}
+          <div class="sc-board" {% if tu %}style="display:none"{% endif %}><div style="opacity:.8">国家中小学课程资源</div><b>{{ x.title }}</b>
+            <div style="text-align:center;opacity:.8;margin-top:4px">{{ book.grade or '' }} · {{ book.subject or '' }}</div></div>
+          <span class="pl">▶</span></a>
+        <div class="sc-meta">
+          <div class="t"><span class="tag">课程包</span>
+            {% if _p %}<span class="tag" style="border-color:#e67e22;color:#e67e22">🔒 加密 · {{ {'done': 'AI 老师讲解已备好', 'running': 'AI 老师讲解生成中'}.get(aiv.get(x.id), '点开生成 AI 老师讲解') }}</span>
+            {% elif _p == false %}<span class="tag" style="border-color:#27ae60;color:#27ae60">▶ 可直接播放</span>
+            {% else %}<span class="tag" style="border-color:#999;color:#999">检测中…</span>{% endif %}<a data-read-modal="{{ x.title }}" target="_blank" rel="noopener" href="{{ purl }}" style="color:inherit;text-decoration:none">{{ x.title }}</a></div>
+          {% if x.path and x.path != x.title %}<div class="l">📂 {{ x.path }}</div>{% endif %}
+          {% if x.teacher %}<div class="l">👩‍🏫 {{ x.teacher }}</div>{% endif %}
+          {% if x.publisher %}<div class="l">🏢 {{ x.publisher }}</div>{% endif %}
+          <div class="l">{% if x.date %}🕒 {{ x.date }}{% endif %}{% if x.views %}　👁 {{ '%.1f万'|format(x.views / 10000) if x.views >= 10000 else x.views }}{% endif %}</div>
+        </div>
+      </div>{% endfor %}
+    </div>{% endfor %}
+    {% if not st.units %}<div class="text-secondary p-4">还没有课表：点上面「重新拉课表」。</div>{% endif %}
+  </div>
+</div>
+<script>
+document.addEventListener('click', function (e) {               // 筛选：只看 加密 / 可直接播放 / 检测中
+  var b = e.target.closest('.sc-ft'); if (!b) { return; }
+  var pane = b.closest('.sc-pane'), f = b.dataset.f;
+  pane.querySelectorAll('.sc-ft').forEach(function (x) { x.classList.toggle('on', x === b); });
+  pane.querySelectorAll('.sc-card').forEach(function (c) { c.style.display = (f === 'all' || c.dataset.prot === f) ? '' : 'none'; });
+});
+function scUnit(i) {
+  document.querySelectorAll('.sc-unit').forEach(function (e) { e.classList.toggle('on', +e.dataset.u === i); });
+  document.querySelectorAll('.sc-pane').forEach(function (e) { e.style.display = +e.dataset.u === i ? '' : 'none'; });
+}
+function scGo(id) {
+  var c = document.getElementById('sc-' + id); if (!c) { return; }
+  var pane = c.closest('.sc-pane'); if (pane) { scUnit(+pane.dataset.u); }
+  document.querySelectorAll('.sc-lk').forEach(function (e) { e.classList.toggle('on', e.dataset.l === id); });
+  c.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+</script>
+{% endif %}
+{% endblock %}

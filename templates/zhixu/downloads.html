@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}下载知序 AI 桌面客户端{% endblock %}
+{% block content %}
+<style>.dl-wrap{max-width:980px;margin:28px auto;padding:24px}.dl-hero{background:linear-gradient(135deg,#eff6ff,#f5f3ff);border:1px solid #dbeafe;border-radius:24px;padding:32px}.dl-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-top:22px}.dl-card{background:white;border:1px solid #e5e7eb;border-radius:18px;padding:22px}.dl-btn{display:inline-block;background:#2563eb;color:white!important;padding:11px 18px;border-radius:12px;text-decoration:none;font-weight:700}.dl-muted{color:#64748b;font-size:13px}</style>
+<div class="dl-wrap"><section class="dl-hero"><div style="font-size:42px">📚🐾</div><h1>知序 AI 桌面客户端</h1><p>在电脑上使用独立窗口访问知序 AI。客户端连接同一套在线服务，网页端更新后无需重新安装即可使用最新功能。首次启动时输入你的知序 AI 网站地址。</p><span class="dl-muted">版本 0.6.0 · Windows / macOS / Linux</span></section>
+<div class="dl-grid">
+<div class="dl-card"><h3>🪟 Windows</h3><p class="dl-muted">Windows 10 / 11 · x64</p>{% if desktop_files.windows %}<a class="dl-btn" href="{{ url_for('zhixu_desktop_download', filename=desktop_files.windows) }}">下载 Windows 安装包</a>{% else %}<p class="dl-muted">安装包尚未发布，请稍后访问。</p>{% endif %}</div>
+<div class="dl-card"><h3>🍎 macOS</h3><p class="dl-muted">macOS · DMG</p>{% if desktop_files.mac %}<a class="dl-btn" href="{{ url_for('zhixu_desktop_download', filename=desktop_files.mac) }}">下载 macOS 安装包</a>{% else %}<p class="dl-muted">安装包尚未发布，请稍后访问。</p>{% endif %}</div>
+<div class="dl-card"><h3>🐧 Linux</h3><p class="dl-muted">AppImage / DEB</p>{% if desktop_files.linux %}<a class="dl-btn" href="{{ url_for('zhixu_desktop_download', filename=desktop_files.linux) }}">下载 Linux 客户端</a>{% else %}<p class="dl-muted">安装包尚未发布，请稍后访问。</p>{% endif %}</div>
+</div><p class="dl-muted" style="margin-top:20px">提示：桌面客户端是在线服务的桌面入口，需要网络连接及有效账号。请仅从本网站下载官方安装包。</p></div>
+{% endblock %}

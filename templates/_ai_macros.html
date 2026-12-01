@@ -1,0 +1,37 @@
+{# 平台快选：选一个聚合平台/服务商，自动把对应 Base URL 填进 target 指的接口地址框。
+   target 传 CSS 选择器，如 'input[name="ai_base_url"]'。填充逻辑在 base.html 的 window.fillBase。 #}
+{% macro base_preset(target) %}
+<select class="form-select form-select-sm mb-1" data-target='{{ target }}'
+        onchange="fillBase(this)" title="选平台自动填接口地址（也可手填）" autocomplete="off">
+  <option value="">↧ 选平台自动填接口地址（也可手填）</option>
+  <option value="openrouter">OpenRouter</option>
+  <option value="requesty">Requesty</option>
+  <option value="requesty-eu">Requesty（欧盟数据驻留）</option>
+  <option value="deepseek">DeepSeek（官方）</option>
+  <option value="moonshot">Kimi / Moonshot（官方）</option>
+  <option value="siliconflow">硅基流动 SiliconFlow</option>
+  <option value="qwen">通义千问（OpenAI 兼容口）</option>
+  <option value="openai">OpenAI（官方）</option>
+  <option value="bedrock-us-east-1">Amazon Bedrock · 美东 us-east-1</option>
+  <option value="bedrock-us-west-2">Amazon Bedrock · 美西 us-west-2</option>
+  <option value="bedrock-ap-northeast-1">Amazon Bedrock · 东京 ap-northeast-1</option>
+  <option value="bedrock-ap-southeast-1">Amazon Bedrock · 新加坡 ap-southeast-1</option>
+  <option value="bedrock-eu-central-1">Amazon Bedrock · 法兰克福 eu-central-1</option>
+</select>
+{% endmacro %}
+
+{# 聚合平台背后的实际厂商（额度按它查）。
+   ★ 2026-09-21：原来只定义在 settings_ai.html 里，装柜AI 在 settings.html、用不到它 ——
+     于是装柜主/备用两张卡一直缺这个下拉。挪到共享宏文件，两个页面同一份，不会再各写各的走样。
+   field = 设置键名；cur = 当前值；fallback_note=True 时提示"留空跟主模型"。 #}
+{% macro compat_vendor_select(field, cur, fallback_note=True) %}
+<label class="form-label small mb-0">聚合平台背后的实际厂商 <span class="text-secondary">（选「其它 OpenAI 兼容接口」时用，额度按它查{% if fallback_note %}；留空跟主模型{% endif %}）</span></label>
+<select name="{{ field }}" class="form-select form-select-sm mb-2">
+  <option value="" {% if not cur %}selected{% endif %}>{% if fallback_note %}跟主模型 / 不知道{% else %}不知道 / 查不了（额度去平台后台看）{% endif %}</option>
+  <option value="qwen" {% if cur == 'qwen' %}selected{% endif %}>阿里通义千问（按百炼/阿里云账户查）</option>
+  <option value="deepseek" {% if cur == 'deepseek' %}selected{% endif %}>DeepSeek</option>
+  <option value="moonshot" {% if cur == 'moonshot' %}selected{% endif %}>Moonshot / Kimi</option>
+  <option value="openai" {% if cur == 'openai' %}selected{% endif %}>OpenAI（按 Costs API 查花费）</option>
+  <option value="openrouter" {% if cur == 'openrouter' %}selected{% endif %}>OpenRouter（查这把 Key 的剩余/已用）</option>
+</select>
+{% endmacro %}

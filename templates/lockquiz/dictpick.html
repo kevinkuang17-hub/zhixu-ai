@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% block title %}从课本圈听写 · 家庭答题{% endblock %}
+{% block page_title %}从课本圈内容听写{% endblock %}
+{% block content %}
+{# ★ 2026-11-09「听写需要支持家长选取书本上面的题目读取，比如已经存的书可以选择第几页，对应圈出来的内容听写」
+   选孩子 → 选书 → 翻到第几页 → 在页面上按住拖框圈出要听写的地方（可以圈好几块）→ 识别圈出的内容（看图 AI，认完可改）→ 选哪天 → 布置 #}
+<style>
+  .dp-wrap { position: relative; display: inline-block; max-width: 100%; user-select: none; touch-action: none; border: 1px solid var(--border, #ddd); border-radius: 8px; overflow: hidden; background: #fff; }
+  .dp-wrap img { display: block; max-width: 100%; height: auto; pointer-events: none; }
+  .dp-wrap .rc { position: absolute; border: 3px solid #E74C3C; border-radius: 10px; background: rgba(231, 76, 60, .08); }
+  .dp-wrap .rc b { position: absolute; left: -3px; top: -24px; background: #E74C3C; color: #fff; font-size: 12px; padding: 1px 6px; border-radius: 6px; }
+  .dp-wrap .rc i { position: absolute; right: -10px; top: -10px; width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 2px solid #E74C3C;
+                   color: #E74C3C; font-style: normal; font-weight: 700; line-height: 17px; text-align: center; cursor: pointer; font-size: 14px; }
+  .dp-empty { padding: 60px 20px; text-align: center; color: var(--ink-soft, #888); }
+</style>
+{% if not books %}
+<div class="alert alert-warning">课本库里还没有书。先到「教材目录」把课本 PDF 存进来（智慧教育平台下载 / 上传都行），再回来圈。</div>
+{% endif %}
+<div class="row g-3">
+  <div class="col-12 col-xl-7">
+    <div class="card"><div class="card-body">
+      <div class="row g-2 align-items-end mb-2">
+        <div class="col-12 col-md-5"><label class="form-label small">课本</label>
+          <select id="dpBook" class="form-select form-select-sm">{% for b in books %}<option value="{{ b.id }}" data-off="{{ b.offset }}" data-en="{{ 1 if b.en else 0 }}">{{ b.name }}</option>{% endfor %}</select></div>
+        <div class="col-7 col-md-4"><label class="form-label small">课本第几页（印在书上的页码）</label>
+          <div class="input-group input-group-sm"><button class="btn btn-outline-secondary" type="button" id="dpPrev">◀</button>
+            <input type="number" id="dpPage" class="form-control text-center" value="1" min="1" max="400">
+            <button class="btn btn-outline-secondary" type="button" id="dpNext">▶</button></div></div>
+        <div class="col-5 col-md-3 small text-secondary" id="dpPdfNo"></div>
+      </div>
+      <div class="small text-secondary mb-2">在书页上<b>按住拖一个框</b>，圈出要听写的字词（可以圈好几块，点框角上的 ✕ 删掉）。</div>
+      <div id="dpStage">{% if books %}<div class="dp-wrap" id="dpWrap"><img id="dpImg" alt="课本页"></div>{% else %}<div class="dp-empty">没有课本</div>{% endif %}</div>
+    </div></div>
+  </div>
+  <div class="col-12 col-xl-5">
+    <form method="post" class="card"><div class="card-body">
+      <input type="hidden" name="act" value="save">
+      <div class="row g-2">
+        <div class="col-6"><label class="form-label small">孩子</label>
+          <select name="member" class="form-select form-select-sm" required>{% for m in members %}<option>{{ m }}</option>{% endfor %}</select></div>
+        <div class="col-6"><label class="form-label small">类型</label>
+          <select name="lang" id="dpLang" class="form-select form-select-sm"><option value="cn">语文默写（读字词，写汉字）</option><option value="en">英语听写（读单词，写英文）</option></select></div>
+        <div class="col-12 d-flex gap-2 align-items-center">
+          <button type="button" class="btn btn-sm btn-primary" id="dpOcr" {{ '' if vis_ok else 'disabled' }}>🔍 识别圈出的内容</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" id="dpClear">清掉所有框</button>
+          <span class="small text-secondary" id="dpMsg">{{ '' if vis_ok else '还没配看图 AI，字词请手动填' }}</span></div>
+        <div class="col-12"><label class="form-label small">要听写的（一行一个，可以改；英语可写「apple 苹果」）</label>
+          <textarea name="words" id="dpWords" rows="9" class="form-control form-control-sm" placeholder="春天&#10;秋&#10;花朵" required></textarea></div>
+        <div class="col-12"><label class="form-label small">任务名</label>
+          <input name="title" id="dpTitle" class="form-control form-control-sm" maxlength="60"></div>
+        <div class="col-6"><label class="form-label small">哪天做</label>
+          <input type="date" name="day" value="{{ today }}" min="{{ today }}" class="form-control form-control-sm"></div>
+        <div class="col-6"><label class="form-label small">达标积分</label>
+          <input type="number" name="points" value="5" min="0" max="100" class="form-control form-control-sm"></div>
+        <div class="col-12"><button class="btn btn-success btn-sm">布置给孩子</button>
+          <span class="small text-secondary ms-1">孩子那天打开「每日打卡」就有这一项，系统一个个读，孩子手写或拼音打出来，可以暂停、看提示（不告诉答案）</span></div>
+      </div>
+    </div></form>
+    <div class="card mt-3"><div class="card-header py-2 fw-semibold">已布置（今天和以后的）</div>
+      <div class="card-body p-0"><table class="table table-sm align-middle mb-0" data-no-search data-no-sort>
+        <thead><tr><th>哪天</th><th>孩子</th><th>任务</th><th>个数</th><th></th></tr></thead><tbody>
+        {% for t in lists %}<tr><td>{{ t.day }}</td><td>{{ t.member }}</td><td>{{ '🖌️' if t.kind == 'dict_cn' else '✍️' }} {{ t.title }}
+            <div class="small text-secondary text-truncate" style="max-width:260px">{{ t.text.replace('\n', '、') }}</div></td><td>{{ t.n }}</td>
+          <td><form method="post"><input type="hidden" name="act" value="del"><input type="hidden" name="tid" value="{{ t.id }}"><button class="btn btn-sm btn-outline-danger py-0">撤销</button></form></td></tr>
+        {% else %}<tr><td colspan="5" class="text-center text-secondary small py-3">还没有</td></tr>{% endfor %}</tbody></table></div></div>
+  </div>
+</div>
+<script>
+(function () {
+  var book = document.getElementById('dpBook'), page = document.getElementById('dpPage'), img = document.getElementById('dpImg'), wrap = document.getElementById('dpWrap');
+  if (!book || !img) { return; }
+  var rects = [], drag = null, msg = document.getElementById('dpMsg'), lang = document.getElementById('dpLang'), title = document.getElementById('dpTitle');
+  function pdfNo() { return Math.max(1, (+page.value || 1) + (+book.options[book.selectedIndex].getAttribute('data-off') || 0)); }
+  function load() {
+    rects = []; draw();
+    img.src = '/lockquiz/dictpick/page/' + book.value + '/' + pdfNo() + '.jpg';
+    document.getElementById('dpPdfNo').textContent = 'PDF 第 ' + pdfNo() + ' 页';
+    var en = book.options[book.selectedIndex].getAttribute('data-en') === '1';
+    lang.value = en ? 'en' : 'cn';
+    title.value = (en ? '听写' : '默写') + ' · ' + book.options[book.selectedIndex].text.replace(/\s+/g, ' ').slice(0, 30) + ' 第 ' + page.value + ' 页';
+  }
+  img.onerror = function () { msg.textContent = '这一页出不了图（页码超出了？）'; };
+  img.onload = function () { msg.textContent = ''; };
+  function draw() {
+    wrap.querySelectorAll('.rc').forEach(function (e) { e.remove(); });
+    rects.forEach(function (r, i) {
+      var d = document.createElement('div'); d.className = 'rc';
+      d.style.left = (r[0] * 100) + '%'; d.style.top = (r[1] * 100) + '%'; d.style.width = (r[2] * 100) + '%'; d.style.height = (r[3] * 100) + '%';
+      var b = document.createElement('b'); b.textContent = i + 1; d.appendChild(b);
+      var x = document.createElement('i'); x.textContent = '✕'; x.title = '删掉这个框';
+      x.addEventListener('pointerdown', function (e) { e.stopPropagation(); rects.splice(i, 1); draw(); }); d.appendChild(x);
+      wrap.appendChild(d);
+    });
+  }
+  function pt(e) { var r = img.getBoundingClientRect(); return [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))]; }
+  wrap.addEventListener('pointerdown', function (e) { if (e.button && e.button !== 0) { return; } e.preventDefault(); try { wrap.setPointerCapture(e.pointerId); } catch (x) { /* 忽略 */ } drag = { a: pt(e) }; });
+  wrap.addEventListener('pointermove', function (e) {
+    if (!drag) { return; }
+    var b = pt(e), a = drag.a, r = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])];
+    if (!drag.el) { drag.el = document.createElement('div'); drag.el.className = 'rc'; wrap.appendChild(drag.el); }
+    drag.el.style.left = r[0] * 100 + '%'; drag.el.style.top = r[1] * 100 + '%'; drag.el.style.width = r[2] * 100 + '%'; drag.el.style.height = r[3] * 100 + '%'; drag.r = r;
+  });
+  function up() { if (drag && drag.r && drag.r[2] > 0.015 && drag.r[3] > 0.01) { rects.push(drag.r); } if (drag && drag.el) { drag.el.remove(); } drag = null; draw(); }
+  wrap.addEventListener('pointerup', up); wrap.addEventListener('pointercancel', up);
+  document.getElementById('dpPrev').onclick = function () { page.value = Math.max(1, (+page.value || 1) - 1); load(); };
+  document.getElementById('dpNext').onclick = function () { page.value = (+page.value || 1) + 1; load(); };
+  page.addEventListener('change', load); book.addEventListener('change', load);
+  document.getElementById('dpClear').onclick = function () { rects = []; draw(); };
+  var ocr = document.getElementById('dpOcr');
+  ocr.onclick = function () {
+    if (!rects.length) { msg.textContent = '先在书页上拖框圈出要听写的地方'; return; }
+    ocr.disabled = true; msg.textContent = '识别中…（十几秒）';
+    fetch('/lockquiz/dictpick', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': (document.querySelector('meta[name=csrf-token]') || {}).content || '' },
+      body: JSON.stringify({ act: 'ocr', fid: book.value, n: pdfNo(), rects: rects, lang: lang.value }) })
+      .then(function (r) { return r.json(); }).then(function (d) {
+        ocr.disabled = false;
+        if (!d.ok) { msg.textContent = d.error || '没认出来'; return; }
+        var ta = document.getElementById('dpWords'), old = ta.value.trim();
+        ta.value = (old ? old + '\n' : '') + d.words.join('\n');
+        msg.textContent = '认出 ' + d.words.length + ' 个，核对一下（可以改、删、加）';
+      }).catch(function () { ocr.disabled = false; msg.textContent = '识别没成功，可以手动填'; });
+  };
+  load();
+})();
+</script>
+{% endblock %}

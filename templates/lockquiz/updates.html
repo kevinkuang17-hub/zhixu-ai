@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% block title %}电脑端更新 · 家庭答题{% endblock %}
+{% block page_title %}电脑端更新{% endblock %}
+{% block content %}
+{# ★ 2026-09-25 现场：「每次更新都需要更改 LockQuiz 包吗？是否可以远程直接下达更新，这样避免远程」。
+   上传 → 发布 → 电脑同步时自动下载安装（锁屏空闲时生效）。只有换了第三方组件或启动器才需要到电脑上重装。 #}
+<div class="alert alert-success small mb-3">
+  <b>电脑端会自动更新，平时不用在这页操作。</b>服务器升级时自带最新电脑端，自动登记、发布；孩子电脑开机联网几分钟内自己下载、校验、换新版。
+  这页用来<b>看每台电脑是不是新版本</b>（下面「各电脑当前版本」），没更新的点「让这台电脑重试」；新版有问题点「停止发布」回到上一版。
+</div>
+{# ★ 2026-11-08「电脑端更新也加入目前自动更新的进展」 #}
+<div class="card mb-3"><div class="card-header py-2 fw-semibold d-flex justify-content-between align-items-center">
+  <span><i class="bi bi-arrow-repeat"></i> 自动更新进度</span>
+  {% if live %}<span class="small text-secondary">正在发布：<b class="text-dark">v{{ live.version }}</b>{% if live.published_at %}（{{ live.published_at.strftime('%m-%d %H:%M') }} 发布）{% endif %}</span>{% endif %}
+</div>
+<div class="card-body">
+  {% if not live %}<div class="text-secondary small">还没有发布的电脑端版本（服务器升级后会自动发布自带的版本）。</div>
+  {% elif not prog.total %}<div class="text-secondary small">还没有配对好的电脑。</div>
+  {% else %}
+  {% set _pct = (100 * prog.done / prog.total)|round|int %}
+  <div class="d-flex align-items-center gap-3 mb-2">
+    <div class="progress flex-grow-1" style="height:18px"><div class="progress-bar {{ 'bg-success' if prog.done == prog.total else 'progress-bar-striped progress-bar-animated' }}" style="width:{{ _pct }}%">{{ _pct }}%</div></div>
+    <b class="text-nowrap">已更新 {{ prog.done }} / {{ prog.total }} 台</b>
+  </div>
+  {% if prog.done == prog.total %}<div class="text-success small mb-2">✔ 全部电脑都已是 v{{ live.version }}</div>{% endif %}
+  <div class="d-flex flex-column gap-1">
+    {% for it in prog['items'] %}
+    {% set _c = {'done': 'success', 'ready': 'info', 'going': 'primary', 'offline': 'secondary', 'fail': 'danger'}[it.stage] %}
+    <div class="d-flex align-items-center gap-2 small border rounded px-2 py-1">
+      <span class="badge bg-{{ _c }}">{{ {'done': '已完成', 'ready': '待生效', 'going': '更新中', 'offline': '等开机', 'fail': '失败'}[it.stage] }}</span>
+      <b>{{ it.name }}</b><span class="text-{{ 'danger' if it.stage == 'fail' else 'secondary' }}">{{ it.text }}</span>
+      {% if it.stage == 'fail' %}<form method="post" class="ms-auto"><input type="hidden" name="act" value="retry_update"><input type="hidden" name="did" value="{{ it.id }}"><input type="hidden" name="ver" value="{{ live.version }}">
+        <button class="btn btn-sm btn-outline-primary py-0">让这台电脑重试</button></form>{% endif %}
+      {% if it.stage == 'ready' %}<form method="post" class="ms-auto"><input type="hidden" name="act" value="restart_ui"><input type="hidden" name="did" value="{{ it.id }}">
+        <button class="btn btn-sm btn-outline-danger py-0">立即换上新版</button></form>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  <div class="form-text">「更新中」的电脑一般几分钟内完成；「待生效」= 已经装好，孩子没在答题时自动换上（急的话点「立即换上新版」）；这页每 20 秒自动刷新。</div>
+  {% if prog.done < prog.total %}<script>setTimeout(function () { if (!document.querySelector('form input:focus')) { location.reload(); } }, 20000);</script>{% endif %}
+  {% endif %}
+</div></div>
+<details class="card mb-3"><summary class="card-header py-2 fw-semibold" style="cursor:pointer">手动上传更新包（一般用不到）</summary>
+<div class="alert alert-warning small m-2 mb-0">
+  发布更新 = 让所有已配对的孩子电脑运行这份代码（以系统身份）。只上传开发方给你的 <code>LockQuiz-update-版本号.zip</code>
+  （「电脑端手动更新」工具包也可以，会自动取里面的更新包）；上传时会逐个文件校验，结构不对会被拒绝。
+</div>
+<form method="post" enctype="multipart/form-data" class="card-body row g-2 align-items-end">
+  <input type="hidden" name="act" value="upload">
+  <div class="col-12 col-md-5"><label class="form-label small">更新包（zip）</label><input type="file" name="file" accept=".zip" class="form-control form-control-sm" required></div>
+  <div class="col-12 col-md-5"><label class="form-label small">说明（给自己看）</label><input name="notes" maxlength="500" class="form-control form-control-sm" placeholder="如：屏幕键盘、人脸门禁、朗读更灵敏"></div>
+  <div class="col-12 col-md-2"><button class="btn btn-primary btn-sm w-100">上传并校验</button></div>
+</form></details>
+
+<div class="card mb-3"><div class="table-responsive"><table class="table table-sm align-middle mb-0" id="lqUpdTable">
+  <thead class="table-light"><tr><th>版本</th><th>说明</th><th class="text-end">文件数</th><th class="text-end">大小</th><th>状态</th><th class="text-end">在用电脑</th><th>上传时间</th><th></th></tr></thead>
+  <tbody>{% for u in ups %}
+    <tr><td class="fw-semibold">{{ u.version }}</td><td class="small">{{ u.notes or '' }}</td><td class="text-end">{{ u.files }}</td>
+      <td class="text-end">{{ '%.0f'|format((u.size or 0) / 1024) }} KB</td>
+      {% set st = state[u.id] %}{% set n = using.get(u.version, 0) %}
+      <td>{% if st[0] == 'current' %}<span class="badge bg-success">{{ st[1] }}</span>
+        {% elif st[0] == 'superseded' %}<span class="badge bg-secondary">{{ st[1] }}</span>
+        {% elif st[0] == 'stopped' %}<span class="badge bg-warning text-dark">{{ st[1] }}</span>
+        {% else %}<span class="badge bg-light text-dark border">{{ st[1] }}</span>{% endif %}
+        {% if u.published_at %}<div class="small text-secondary">{{ u.published_at.strftime('%m-%d %H:%M') }} 发布</div>{% endif %}</td>
+      <td class="text-end">{{ n if n else '' }}</td>
+      <td>{{ u.created_at.strftime('%m-%d %H:%M') if u.created_at else '' }}</td>
+      <td class="text-nowrap"><form method="post" class="d-inline"><input type="hidden" name="uid" value="{{ u.id }}">
+        {% if st[0] == 'current' %}<button name="act" value="unpublish" class="btn btn-sm btn-outline-secondary">停止发布</button>
+        {% elif st[0] == 'superseded' %}<span class="small text-secondary me-2" title="电脑只会升级、不会退回旧版本；要退回请看上方说明">已由新版本接替</span>
+        {% else %}<button name="act" value="publish" class="btn btn-sm btn-primary"
+            onclick="return confirm('{{ '重新发布' if st[0] == 'stopped' else '发布' }} {{ u.version }}？所有已配对电脑会自动更新。{% if live and newer(live.version, u.version) %}\n注意：它比当前发布的 {{ live.version }} 旧，已经装了新版本的电脑不会退回。{% endif %}')">{{ '重新发布' if st[0] == 'stopped' else '发布' }}</button>{% endif %}
+        {% if st[0] != 'current' %}<button name="act" value="delete" class="btn btn-sm btn-outline-danger"
+            onclick="return confirm('删除 {{ u.version }} 这个更新包？{% if n %}\n现在有 {{ n }} 台电脑在用这个版本 —— 删掉只是删更新包，已经装好的电脑不受影响。{% endif %}')">删除</button>{% endif %}</form></td></tr>
+  {% else %}<tr><td colspan="8" class="text-center text-secondary py-3">还没有更新包</td></tr>{% endfor %}</tbody>
+</table></div></div>
+
+<div class="card"><div class="card-header py-2 fw-semibold">各电脑当前版本</div>
+<div class="table-responsive"><table class="table table-sm mb-0" data-no-search>
+  <thead class="table-light"><tr><th>电脑</th><th>电脑名</th><th>当前版本</th><th>更新情况</th><th>连接</th><th>最后同步</th></tr></thead>
+  <tbody>{% for d in devs %}
+    {% set _us = (upd_states or {}).get(d.id) or {} %}
+    <tr><td>{{ d.name }}</td><td>{{ d.hostname or '' }}</td>
+      {# ★ 2026-09-30「做个控制端跟电脑端实时同步验证」：当前版本按**孩子屏幕上的锁屏界面**显示（原来显示的是后台同步服务的版本，会误以为已更新）；
+         对不上就给「立即换新版」按钮，下发后这页自动刷新，直到界面心跳报回新版号 #}
+      {% set _uv = ui_view.get(d.id) or {} %}{% set _cmd = cmds.get(d.id) or {} %}
+      <td>{% if _uv.ver %}<b>{{ _uv.ver }}</b>{% else %}{{ d.client_version or '—' }}{% endif %}
+        {% if _uv.ok %}<span class="badge bg-success">界面已是新版 ✓</span>
+        {% elif _uv.text %}<span class="badge bg-danger">界面还没换</span>{% endif %}
+        {% if live and newer(live.version, d.client_version or '0') %} <span class="badge bg-warning text-dark">待更新到 {{ live.version }}</span>{% endif %}
+        <div class="small {{ 'text-success' if _uv.ok else 'text-danger' }}">{{ _uv.text }}</div>
+        <div class="small text-secondary">后台同步服务 v{{ d.client_version or '—' }}</div>
+        {% if not _uv.ok and _uv.text %}<form method="post" class="mt-1"><input type="hidden" name="act" value="restart_ui"><input type="hidden" name="did" value="{{ d.id }}">
+          <button class="btn btn-sm btn-danger py-0">立即让这台电脑换新版</button></form>{% endif %}
+        {% if _cmd.id %}<div class="small {{ 'text-success' if _cmd.done and _cmd.ok else ('text-danger' if _cmd.done else 'text-warning') }}">
+          {% if _cmd.done %}电脑已执行（{{ _cmd.done_at }}）：{{ _cmd.msg }}{% else %}⏳ 已下发（{{ _cmd.at }}），等电脑下次同步领取……{% endif %}</div>{% endif %}
+      </td>
+      <td class="small">{# ★ 2026-09-28 现场：「电脑还是 2.32，系统显示已更新到 2.35」—— 更新卡在哪、为什么，这里看得见 #}
+        {% if not _us %}<span class="text-secondary">这台电脑还没上报更新情况（2.36 起会报）</span>
+        {% else %}
+          {% if _us.installed and _us.installed != _us.running %}<div class="text-warning">已装好 {{ _us.installed }}，锁屏空闲后生效（现在跑的是 {{ _us.running }}）</div>{% endif %}
+          {# ★ 2026-09-30 现场：网页说已装好 2.39，孩子电脑屏幕上还是 2.37 —— 「正在跑的版本」原来报的是同步服务的，锁屏界面是另一个进程。
+             2.41 起锁屏界面也报自己的版本：对不上就明说，界面停在选名字页 / 没锁屏时会自己换新（不用远程重装） #}
+          {% if _us.ui_running and _us.installed and _us.ui_running != _us.installed %}<div class="text-danger">锁屏界面还在跑 {{ _us.ui_running }}（已装好 {{ _us.installed }}）：
+            界面空闲（没锁屏，或停在选名字页没人用）时会自动换成新版，不用重装</div>
+          {% elif _us.ui_running %}<div class="text-success small">锁屏界面 {{ _us.ui_running }}</div>{% endif %}
+          {% for v, why in (_us.bad or {}).items() %}<div class="text-danger">✘ {{ v }} 装不上：<span class="text-secondary">{{ why[:160] }}</span>
+            <form method="post" class="d-inline"><input type="hidden" name="act" value="retry_update"><input type="hidden" name="did" value="{{ d.id }}"><input type="hidden" name="ver" value="{{ v }}">
+              <button class="btn btn-sm btn-outline-primary py-0 ms-1">让这台电脑重试</button></form></div>{% endfor %}
+          {% if _us.log %}<details><summary class="text-secondary">最近的更新记录</summary><pre class="small mb-0" style="white-space:pre-wrap">{{ _us.log|join('\n') }}</pre></details>{% endif %}
+          {% if not _us.bad and (not live or not newer(live.version, d.client_version or '0')) %}<span class="text-success">✔ 正常</span>{% endif %}
+        {% endif %}</td>
+      <td>{{ '在线' if online(d) else '离线' }}</td><td>{{ d.last_seen.strftime('%m-%d %H:%M') if d.last_seen else '—' }}</td></tr>
+  {% else %}<tr><td colspan="6" class="text-center text-secondary py-3">还没有电脑</td></tr>{% endfor %}</tbody></table></div></div>
+<div class="card mt-3"><div class="card-header py-2 fw-semibold">人脸识别模型（更准的深度识别）
+  {% if face_models|selectattr('missing')|list %}<span class="badge bg-warning text-dark">还没齐</span>{% else %}<span class="badge bg-success">已就绪，电脑同步时自动下载</span>{% endif %}</div>
+<div class="card-body">
+  <div class="small text-secondary mb-2">OpenCV 官方的 YuNet（找脸）+ SFace（认人），比原来的办法准得多。服务器从 OpenCV 官方仓库下载一次（约 38MB），
+    孩子电脑同步时自动取（校验 SHA-256）；电脑拿到模型后，给每个孩子<b>重新拍一次登记照</b>（或人脸认不出时家长确认一次）就换成新识别。</div>
+  <table class="table table-sm mb-2" data-no-search><tbody>{% for m in face_models %}<tr><td class="small">{{ m.file }}</td>
+    <td>{% if m.missing %}<span class="text-warning">缺</span>{% else %}{{ '%.1f MB'|format(m.size / 1048576) }} <span class="small text-secondary">{{ m.sha256[:12] }}…</span>{% endif %}</td></tr>{% endfor %}</tbody></table>
+  {% if model_status %}<div class="small mb-2">最近一次：{{ model_status }}</div>{% endif %}
+  <form method="post" class="d-inline"><input type="hidden" name="act" value="models_fetch"><button class="btn btn-sm btn-primary">从官方仓库下载</button></form>
+  <form method="post" enctype="multipart/form-data" class="d-inline-flex gap-2 ms-2"><input type="hidden" name="act" value="models_upload">
+    <input type="file" name="model" accept=".onnx" class="form-control form-control-sm" style="max-width:260px"><button class="btn btn-sm btn-outline-secondary">手工上传</button></form>
+  <div class="form-text">服务器连不上 GitHub 时：在自己电脑上从 github.com/opencv/opencv_zoo 下载这两个文件，再在这里手工上传。</div>
+</div></div>
+{# 有命令在路上 / 界面还没换：每 10 秒自动刷新，实时看到电脑那边的进展 #}
+{% set _pending = cmds.values()|selectattr('id')|rejectattr('done')|list %}
+{% if _pending or (ui_view.values()|selectattr('text')|rejectattr('ok')|list) %}<script>setTimeout(function () { if (!document.querySelector('form input:focus')) { location.reload(); } }, 10000);</script>{% endif %}
+{% endblock %}

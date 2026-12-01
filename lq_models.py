@@ -1,0 +1,1180 @@
+"""家庭答题（独立系统）· 数据表。
+
+★ 2026-10-26「路由器监控、家庭答题拆成两个独立系统，域名 aikstar.cn」：家庭答题从 CRM 拆出来单独运行（lq.aikstar.cn）。
+  Lq* / Pet* / Shop* 等业务表原样沿用 CRM 里的定义（表名、字段一个不改 → 迁移就是整表搬运）；
+  User / Setting / AuditLog / AiCallLog / AiTokenUsage 是本系统自己的精简版（账号从 CRM 迁过来，id 保持不变，owner_id 不用改）。
+本文件开头这段是手写的；「从 CRM models.py 抽出」那段由拆分工具生成，之后就是本系统自己的代码，直接改。
+"""
+import json
+import os
+import zoneinfo
+from datetime import datetime, date, timedelta  # noqa: F401
+
+from flask_login import UserMixin
+from flask_sqlalchemy import SQLAlchemy
+from sqlalchemy.ext.compiler import compiles as _compiles
+from sqlalchemy.types import DateTime as _SaDT, Float as _SaFloat, LargeBinary as _SaBin, Text as _SaText
+
+db = SQLAlchemy()
+
+
+@_compiles(_SaText, 'mysql')
+def _mysql_longtext(type_, compiler, **kw):
+    return 'LONGTEXT'
+
+
+@_compiles(_SaBin, 'mysql')
+def _mysql_longblob(type_, compiler, **kw):
+    return 'LONGBLOB'
+
+
+@_compiles(_SaDT, 'mysql')
+def _mysql_datetime6(type_, compiler, **kw):
+    return 'DATETIME(6)'
+
+
+@_compiles(_SaFloat, 'mysql')
+def _mysql_double(type_, compiler, **kw):
+    return 'DOUBLE'
+
+
+_local_now_provider = None
+
+
+def set_local_now_provider(fn):
+    global _local_now_provider
+    _local_now_provider = fn
+
+
+def local_now():
+    if _local_now_provider is not None:
+        try:
+            return _local_now_provider()
+        except Exception:                                      # noqa: BLE001
+            pass
+    try:
+        return datetime.now(zoneinfo.ZoneInfo(os.environ.get('APP_TZ', 'Asia/Shanghai'))).replace(tzinfo=None)
+    except Exception:                                          # noqa: BLE001
+        return datetime.now()
+
+
+# ═══════ 用户协议 / 隐私政策同意记录 ═══════
+class UserConsent(db.Model):
+    """记录用户在登录时对指定版本协议与隐私政策的明确同意。"""
+    __tablename__ = 'user_consent'
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, index=True, nullable=False)
+    username = db.Column(db.String(50), index=True, nullable=False)
+    terms_version = db.Column(db.String(30), nullable=False)
+    privacy_version = db.Column(db.String(30), nullable=False)
+    accepted_at = db.Column(db.DateTime, default=local_now, nullable=False, index=True)
+    ip = db.Column(db.String(50), default='')
+    user_agent = db.Column(db.String(300), default='')
+
+
+# ═══════ 本系统自己的账号 / 设置 / 日志 ═══════
+LQ_PERMS = [
+    ('lockquiz.view', '家庭答题 · 查看'), ('lockquiz.edit', '家庭答题 · 设置 / 设备'), ('lockquiz.reward', '家庭答题 · 奖励设置'),
+    ('lockquiz.redeem', '家庭答题 · 兑换'), ('lockquiz.face_review', '家庭答题 · 人脸复核'), ('lockquiz.global_cfg', '家庭答题 · 全局设置'),
+    ('lockquiz.all_family', '家庭答题 · 查看全部家庭'), ('lqfam.view', '家庭打卡 · 查看'), ('lqfam.report', '家庭打卡 · 报表'),
+    ('lqfam.pet', '家庭打卡 · 宠物设置'), ('lqfam.shop', '家庭打卡 · 商城'), ('netmon.view', '远程开机 · 选路由器'), ('grading.use', 'AI 智能阅卷 · 使用'), ('grading.review', 'AI 智能阅卷 · 复核'), ('grading.export', 'AI 智能阅卷 · 导出'),
+]
+
+
+class User(db.Model, UserMixin):
+    """本系统账号。从 CRM 迁过来的保持原 id（业务表里的 owner_id 不用改）；crm_uid = CRM 里的账号 id（CRM 一键进入时按它对上）。"""
+    __tablename__ = 'user'
+    id = db.Column(db.Integer, primary_key=True)
+    username = db.Column(db.String(50), unique=True, nullable=False)
+    display_name = db.Column(db.String(80), default='')
+    password_hash = db.Column(db.String(255), nullable=False, default='')
+    role = db.Column(db.String(20), default='user')            # admin / user
+    permissions = db.Column(db.Text, default='')                # 逗号分隔的权限 code（见 LQ_PERMS）
+    login_totp_secret = db.Column(db.String(64))                # 登录二次验证（和 CRM 同一套 TOTP）
+    is_active_employee = db.Column(db.Boolean, default=True)    # False = 停用（沿用 CRM 字段名，业务代码里有用到）
+    login_disabled = db.Column(db.Boolean, default=False)
+    login_fail_count = db.Column(db.Integer, default=0)
+    locked_until = db.Column(db.DateTime)
+    phone = db.Column(db.String(30))
+    email = db.Column(db.String(120))
+    crm_uid = db.Column(db.Integer, index=True)
+    is_initial_password = db.Column(db.Boolean, default=False)   # 沿用 CRM 字段（迁移 / 回归用例里有）
+    employee_id = db.Column(db.String(30))
+    created_at = db.Column(db.DateTime, default=local_now)
+    last_login = db.Column(db.DateTime)
+    password_changed_at = db.Column(db.DateTime, default=local_now)
+
+    @property
+    def is_active(self):
+        return bool(self.is_active_employee) and not self.login_disabled
+
+    def perm_set(self):
+        return {p.strip() for p in (self.permissions or '').split(',') if p.strip()}
+
+    def has_perm(self, code):
+        if self.role == 'admin':
+            return True
+        ps = self.perm_set()
+        if code in ps:
+            return True
+        mod = code.split('.')[0]
+        if (mod + '.*') in ps:
+            return True
+        # 家庭打卡（宠物 / 商城 / 报表）：还没按新权限配过的家长跟着家庭答题的权限走 ——
+        #   能看家庭答题 = 能看三个页面和报表；能设奖励 / 远程管理 = 能管宠物；能处理兑换 / 设奖励 = 能管商城。勾过任何 lqfam.* 就只认勾的。
+        if mod == 'lqfam' and not any(c.startswith('lqfam.') for c in ps):
+            need = {'lqfam.view': ('lockquiz.view',), 'lqfam.report': ('lockquiz.view',), 'lqfam.pet': ('lockquiz.reward', 'lockquiz.edit'),
+                    'lqfam.shop': ('lockquiz.redeem', 'lockquiz.reward')}.get(code, ())
+            return any(x in ps for x in need)
+        return False
+
+    @property
+    def label(self):
+        return self.display_name or self.username
+
+
+class Setting(db.Model):
+    __tablename__ = 'setting'
+    id = db.Column(db.Integer, primary_key=True)
+    key = db.Column(db.String(120), unique=True, nullable=False)
+    value = db.Column(db.Text)
+
+
+class AuditLog(db.Model):
+    __tablename__ = 'audit_log'
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, index=True)
+    username = db.Column(db.String(50))
+    action = db.Column(db.String(20))
+    module = db.Column(db.String(30))
+    target = db.Column(db.String(200))
+    detail = db.Column(db.Text)
+    ip = db.Column(db.String(50))
+    created_at = db.Column(db.DateTime, default=local_now, index=True)
+
+
+class LoginTicket(db.Model):
+    """CRM 一键进入的一次性票据（5 分钟、用一次就作废）。"""
+    __tablename__ = 'lq_login_ticket'
+    id = db.Column(db.Integer, primary_key=True)
+    token_hash = db.Column(db.String(64), unique=True, index=True)
+    user_id = db.Column(db.Integer)
+    next_url = db.Column(db.String(300), default='')
+    expires_at = db.Column(db.DateTime)
+    used_at = db.Column(db.DateTime)
+
+
+class TrustDevice(db.Model):
+    """登录「信任此设备」（N 天内这台浏览器免动态码；浏览器只放随机令牌，库里存哈希）。"""
+    __tablename__ = 'lq_trust_device'
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, index=True)
+    token_hash = db.Column(db.String(64), index=True)
+    ua = db.Column(db.String(200), default='')
+    created_at = db.Column(db.DateTime, default=local_now)
+    expires_at = db.Column(db.DateTime)
+
+
+class LoginFailLog(db.Model):
+    __tablename__ = 'lq_login_fail'
+    id = db.Column(db.Integer, primary_key=True)
+    username = db.Column(db.String(50), index=True)
+    ip = db.Column(db.String(50), index=True)
+    at = db.Column(db.DateTime, default=local_now, index=True)
+
+
+class LqNotice(db.Model):
+    """家长提醒（原来进 CRM 提醒中心；独立后本系统自己存一份，同时经签名接口推给 CRM 提醒中心 / 小程序）。"""
+    __tablename__ = 'lq_notice'
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, index=True)
+    title = db.Column(db.String(200))
+    detail = db.Column(db.Text)
+    target_type = db.Column(db.String(30), index=True)
+    target_id = db.Column(db.Integer, index=True)
+    status = db.Column(db.String(10), default='待办', index=True)   # 待办 / 已完成
+    source = db.Column(db.String(30), default='lockquiz', index=True)
+    category = db.Column(db.String(30), default='家庭答题')
+    priority = db.Column(db.String(10), default='中')
+    due_date = db.Column(db.Date)
+    done_by_id = db.Column(db.Integer)
+    created_at = db.Column(db.DateTime, default=local_now, index=True)
+    done_at = db.Column(db.DateTime)
+
+
+# ═══════ 从 CRM models.py 抽出的家庭答题 / 家庭打卡业务表（表名、字段原样）═══════
+
+
+class AiCallLog(db.Model):
+    """AI 调用审计日志。每次经 _ai_call 调用大模型都记录一条，供「AI智能体 → 日志审计」查看。
+    从统一入口记录，所以系统里所有 AI 调用(助手/询盘解析/网页提取/自动翻译等)都会自动入库。"""
+    __tablename__ = 'ai_call_log'
+
+    id             = db.Column(db.Integer, primary_key=True)
+    user_id        = db.Column(db.Integer, db.ForeignKey('user.id'), index=True)   # 可空: 定时任务等无用户
+    source         = db.Column(db.String(40), index=True)   # 来源: assistant / inquiry_parse / translate ...
+    user_input     = db.Column(db.Text)      # 用户原始输入(发送内容)
+    prompt_sent    = db.Column(db.Text)      # 实际发给 AI 的内容(system + messages 摘要)
+    ai_reply       = db.Column(db.Text)      # AI 回复内容
+    error          = db.Column(db.Text)      # 异常信息(失败时)
+    duration_ms    = db.Column(db.Integer)   # 耗时(毫秒)
+    feedback       = db.Column(db.String(8), default='')     # ''/up(赞同)/down(不赞同)
+    feedback_reason= db.Column(db.Text)      # 不赞同的原因
+    # ★ 2026-09-25 现场："模型用了多少 token、哪个人、查了什么、哪个模块，按模型价格列出费用"
+    provider       = db.Column(db.String(40))    # 服务商
+    model          = db.Column(db.String(80), index=True)
+    prompt_tokens  = db.Column(db.Integer)       # 输入 token
+    completion_tokens = db.Column(db.Integer)    # 输出 token
+    cost_usd       = db.Column(db.Float)         # 按当时价目表算出的费用（美元），价目表改了不回改历史
+    tokens_estimated = db.Column(db.Boolean, default=False)   # 服务商没返回用量时按字数估算
+    created_at     = db.Column(db.DateTime, default=local_now, index=True)
+
+    user = db.relationship('User', foreign_keys=[user_id])
+
+
+class AiTokenUsage(db.Model):
+    """AI token 用量流水（2026-09-11 现场："装柜AI、AI智能体、数字员工的剩余 token
+    也对接到对应模块上，跟客户资料查询一样展示总额度与剩余"）。
+
+    ★ 先记账才谈得上展示：查下来这套系统**从来没记过 token** ——
+      `_ai_call` 拿到接口返回的 usage 之后只在报错时读一次，成功路径直接丢掉。
+      所以第一步是把每次调用的用量落下来，按**模块**归集（source）。
+    ★ 只记聚合量，不记提示词与产出内容：那些可能含客户信息与报价，
+      为了一个用量看板把它们长期留在库里不划算。
+    """
+    __tablename__ = 'ai_token_usage'
+    id = db.Column(db.Integer, primary_key=True)
+    source = db.Column(db.String(40), index=True)   # packing / agent / ds / ...
+    model = db.Column(db.String(60))
+    prompt_tokens = db.Column(db.Integer, default=0)
+    completion_tokens = db.Column(db.Integer, default=0)
+    total_tokens = db.Column(db.Integer, default=0)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), index=True)
+    cost_usd = db.Column(db.Float)                 # 2026-09-25：按模型价目表折算
+    created_at = db.Column(db.DateTime, default=local_now, index=True)
+
+
+# ═══════════════ 货代产品中心：运价（2026-09-12）═══════════════
+# 现场按截图要求做「产品中心」：出口整箱/拼箱/空运/铁路/FBA/集港…
+# ★ 现场明确"分开"：五条业务线**各用各的运价表**。
+#   理由在计价单位上：整箱按箱型、拼箱按立方与重量取大、空运按计费重
+#   （体积重 vs 实重取大）、铁路按箱+段、FBA 按件+尾程 —— 共用一张表，
+#   每条线都要塞一堆用不上的字段，而且改一条线的字段会牵动其余四条。
+# ★ 共性抽到 FfRateBase 里（起止港、承运人、有效期、币种、状态、成本/销售）：
+#   「运价查询」要跨线搜，没有共性就得查五处再手工合并。
+#   分表 + 共性基类 = 查询统一、计价各管各的。
+
+
+class LqDevice(db.Model):
+    """一台装了锁屏答题的电脑。配置以网页这边为准（config_version 递增），电脑每 30 秒同步一次。"""
+    __tablename__ = 'lq_device'
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, db.ForeignKey('user.id'), index=True)
+    name = db.Column(db.String(60))                     # 家长起的名字，如「书房电脑」
+    hostname = db.Column(db.String(80))
+    key_hash = db.Column(db.String(64), index=True)     # 设备密钥只存哈希（明文只在配对那一刻下发一次）
+    prev_key_hash = db.Column(db.String(64))            # 2026-10-15：重新配对后旧密钥先留着，电脑第一次用上新密钥才作废（新密钥没存进电脑也不掉线）
+    pair_code = db.Column(db.String(12), index=True)    # 配对码：生成后 30 分钟内有效，用过即清
+    pair_expires = db.Column(db.DateTime)
+    config_json = db.Column(db.Text)                    # 电脑端 config.json 的内容（不含本机专属项）
+    config_version = db.Column(db.Integer, default=0)
+    client_version = db.Column(db.String(20))
+    status_json = db.Column(db.Text)                    # 最近一次心跳：各 Windows 账户当日状态
+    last_seen = db.Column(db.DateTime)
+    last_ip = db.Column(db.String(60))
+    is_active = db.Column(db.Boolean, default=True)
+    created_at = db.Column(db.DateTime, default=local_now)
+    # 网页版答题（iPad/手机，2026-09-25）：kind=web 的「设备」没有电脑程序，孩子用浏览器打开带 web_token 的链接答题。
+    # 老库的这两列由 app.py 迁移段补。
+    kind = db.Column(db.String(10), default='pc')          # pc / web
+    web_token = db.Column(db.String(64), index=True)        # 网页答题链接里的口令（重置即作废旧链接）
+    owner = db.relationship('User', foreign_keys=[owner_id])
+
+
+class LqRecord(db.Model):
+    """一次答题（电脑上传）。score/points 由服务端按 lockquiz_rules 算，不信电脑端报的数。"""
+    __tablename__ = 'lq_record'
+    __table_args__ = (db.UniqueConstraint('device_id', 'rec_time', 'win_user', 'member', name='uq_lq_record'),)
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, db.ForeignKey('user.id'), index=True)
+    device_id = db.Column(db.Integer, db.ForeignKey('lq_device.id'), index=True)
+    rec_time = db.Column(db.String(19), index=True)     # 电脑本地时间 ISO（不转时区：家长看的就是孩子那边的钟点）
+    win_user = db.Column(db.String(60))
+    member = db.Column(db.String(40), index=True)
+    grade = db.Column(db.String(20))
+    reason = db.Column(db.String(60))
+    result = db.Column(db.String(20))                   # 通过 / 家长解锁
+    correct = db.Column(db.Integer, default=0)
+    wrong = db.Column(db.Integer, default=0)
+    score = db.Column(db.Integer)                       # 0~100；没作答为空
+    tier_label = db.Column(db.String(20))
+    points = db.Column(db.Integer, default=0)           # 本次奖励积分
+    reward_note = db.Column(db.String(120))             # 为什么没奖励 / 奖了什么
+    wrongs_json = db.Column(db.Text)
+    created_at = db.Column(db.DateTime, default=local_now)
+    # 摄像头人脸核验（2026-09-25；老库的列由 app.py 迁移段补）
+    face_mode = db.Column(db.String(10))                # off / photo / verify
+    face_verdict = db.Column(db.String(12))             # 见 lockquiz_rules.FACE_VERDICTS
+    face_review = db.Column(db.String(10))              # 空 / 待复核 / 是本人 / 不是本人 / 自动作废
+    points_held = db.Column(db.Integer, default=0)      # 暂扣的积分：复核「是本人」后补发
+    reviewed_by_id = db.Column(db.Integer, db.ForeignKey('user.id'))
+    reviewed_at = db.Column(db.DateTime)
+    subj_json = db.Column(db.Text)                      # 分科统计 {科目: [对, 错]}（报表用；2026-09-25 起有）
+    device = db.relationship('LqDevice', foreign_keys=[device_id])
+
+
+class LqKid(db.Model):
+    """孩子（按 家庭+姓名 唯一）—— 积分挂在孩子身上，同一个孩子在几台电脑上答题积分合在一起。"""
+    __tablename__ = 'lq_kid'
+    __table_args__ = (db.UniqueConstraint('owner_id', 'name', name='uq_lq_kid'),)
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, db.ForeignKey('user.id'), index=True)
+    name = db.Column(db.String(40))
+    school = db.Column(db.String(40))                   # 学校、班级：报表按它分组（答题成员里填）
+    class_name = db.Column(db.String(20))
+    points = db.Column(db.Integer, default=0)           # 当前可用积分（= 流水合计，流水是依据）
+    debt = db.Column(db.Integer, default=0)             # 欠分：扣分时积分不够的部分，以后得分先抵扣（2026-09-27）
+    created_at = db.Column(db.DateTime, default=local_now)
+
+
+class LqPointLog(db.Model):
+    """积分流水：每一分从哪来、到哪去。余额对不上时以流水为准重算。"""
+    __tablename__ = 'lq_point_log'
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, db.ForeignKey('user.id'), index=True)
+    kid_id = db.Column(db.Integer, db.ForeignKey('lq_kid.id'), index=True)
+    delta = db.Column(db.Integer)
+    balance = db.Column(db.Integer)                     # 记这笔之后的余额
+    kind = db.Column(db.String(12))                     # quiz / redeem / refund / manual
+    note = db.Column(db.String(200))
+    ref_id = db.Column(db.Integer)                      # quiz→LqRecord.id；redeem/refund→LqRedeem.id
+    created_at = db.Column(db.DateTime, default=local_now)
+    created_by_id = db.Column(db.Integer, db.ForeignKey('user.id'))
+
+
+class LqPrize(db.Model):
+    """可兑换的奖品：礼品 / 零食 / 电脑时间 / 其他。家长自己设价（积分）和库存。"""
+    __tablename__ = 'lq_prize'
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, db.ForeignKey('user.id'), index=True)
+    name = db.Column(db.String(60))
+    kind = db.Column(db.String(10), default='gift')     # gift / snack / screen / other
+    cost = db.Column(db.Integer, default=0)
+    stock = db.Column(db.Integer)                       # 空 = 不限量
+    minutes = db.Column(db.Integer)                     # kind=screen：兑现时给多少分钟电脑时间
+    note = db.Column(db.String(200))
+    is_active = db.Column(db.Boolean, default=True)
+    sort = db.Column(db.Integer, default=0)
+    created_at = db.Column(db.DateTime, default=local_now)
+
+
+class LqRedeem(db.Model):
+    """兑换单：孩子在电脑上申请或家长代兑 → 扣积分、待兑现 → 家长兑现（或拒绝退积分）。"""
+    __tablename__ = 'lq_redeem'
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, db.ForeignKey('user.id'), index=True)
+    kid_id = db.Column(db.Integer, db.ForeignKey('lq_kid.id'), index=True)
+    prize_id = db.Column(db.Integer, db.ForeignKey('lq_prize.id'))
+    prize_name = db.Column(db.String(60))               # 快照：奖品改名/删了，历史单据照样看得懂
+    kind = db.Column(db.String(10))
+    cost = db.Column(db.Integer, default=0)
+    source = db.Column(db.String(10), default='web')    # pc=孩子在电脑上申请 / web=家长代兑 / tier=分数档直接奖励
+    status = db.Column(db.String(10), default='待兑现', index=True)   # 待兑现 / 已兑现 / 已拒绝
+    client_ref = db.Column(db.String(40), index=True)   # 电脑端申请单号（重复上传不重复扣分）
+    note = db.Column(db.String(200))
+    created_at = db.Column(db.DateTime, default=local_now)
+    done_at = db.Column(db.DateTime)
+    done_by_id = db.Column(db.Integer, db.ForeignKey('user.id'))
+    kid = db.relationship('LqKid', foreign_keys=[kid_id])
+
+
+class LqFamilySetting(db.Model):
+    """每个家庭自己的奖励设置；没设过就用系统默认（家庭答题 → 全局设置）。"""
+    __tablename__ = 'lq_family_setting'
+    owner_id = db.Column(db.Integer, db.ForeignKey('user.id'), primary_key=True)
+    reward_json = db.Column(db.Text)
+    updated_at = db.Column(db.DateTime, default=local_now)
+
+
+class LqPhoto(db.Model):
+    """答题时摄像头拍的照片（2026-09-25）。文件在 instance/lq_media/photos/（不在公开的 static 下），
+    只有本家庭家长和有「人脸复核」权限的人能看，每次查看记操作日志；超过保留天数自动删除。"""
+    __tablename__ = 'lq_photo'
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, db.ForeignKey('user.id'), index=True)
+    record_id = db.Column(db.Integer, db.ForeignKey('lq_record.id'), index=True)
+    taken_at = db.Column(db.String(19))
+    verdict = db.Column(db.String(12))
+    conf = db.Column(db.Float)                          # 人脸相似度距离（越小越像），仅供参考
+    path = db.Column(db.String(200))
+    created_at = db.Column(db.DateTime, default=local_now, index=True)
+
+
+class LqVideo(db.Model):
+    """家长上传的教学视频（2026-09-25）：同步到孩子电脑，在锁屏里用受控播放器看。
+    ★ 只收家长自己有权使用的视频（学校发的、自己买的课）—— 页面上写明。"""
+    __tablename__ = 'lq_video'
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, db.ForeignKey('user.id'), index=True)
+    title = db.Column(db.String(80))
+    subject = db.Column(db.String(10), default='英语')
+    lesson_key = db.Column(db.String(60))               # 挂到哪一节拼读课，或课本单元「书键:单元键」（答错自动播放）
+    grades = db.Column(db.String(200))                  # 逗号分隔；空 = 所有年级
+    path = db.Column(db.String(200))
+    size = db.Column(db.Integer)
+    sha256 = db.Column(db.String(64))
+    is_active = db.Column(db.Boolean, default=True)
+    created_at = db.Column(db.DateTime, default=local_now)
+
+
+class LqUpdate(db.Model):
+    """电脑端远程更新包（2026-09-25）：发布后，已配对电脑的同步服务自动下载、校验、换新代码。"""
+    __tablename__ = 'lq_update'
+    id = db.Column(db.Integer, primary_key=True)
+    version = db.Column(db.String(20), index=True)
+    notes = db.Column(db.String(500))
+    path = db.Column(db.String(200))
+    size = db.Column(db.Integer)
+    sha256 = db.Column(db.String(64))
+    files = db.Column(db.Integer)
+    is_active = db.Column(db.Boolean, default=False)       # 同一时间只有一个「已发布」
+    published_at = db.Column(db.DateTime)                   # 第一次发布的时间（被新版本取代后，据此显示「已被 X 取代」而不是「未发布」）
+    created_at = db.Column(db.DateTime, default=local_now)
+    created_by_id = db.Column(db.Integer, db.ForeignKey('user.id'))
+
+
+class LqWebSession(db.Model):
+    """网页版答题的一轮（2026-09-25）。题目和答案都存在服务端 —— 页面上只拿题面，孩子在浏览器里看不到答案。"""
+    __tablename__ = 'lq_web_session'
+    id = db.Column(db.String(32), primary_key=True)
+    device_id = db.Column(db.Integer, db.ForeignKey('lq_device.id'), index=True)
+    member = db.Column(db.String(40))
+    state_json = db.Column(db.Text)
+    finished = db.Column(db.Boolean, default=False)
+    created_at = db.Column(db.DateTime, default=local_now, index=True)
+    updated_at = db.Column(db.DateTime, default=local_now)
+
+
+class LqBook(db.Model):
+    """后台导入的课本目录（2026-09-25）：其他省市县用的版本。结构同 lq_textbooks.BOOKS（data_json）。
+    全系统共用（有「全局设置」权限的人维护），家长在答题成员里按年级科目选。"""
+    __tablename__ = 'lq_book'
+    id = db.Column(db.Integer, primary_key=True)
+    title = db.Column(db.String(80))
+    subject = db.Column(db.String(10))
+    grade = db.Column(db.String(10))
+    term = db.Column(db.String(4))
+    data_json = db.Column(db.Text)
+    is_active = db.Column(db.Boolean, default=True)
+    created_at = db.Column(db.DateTime, default=local_now)
+    created_by_id = db.Column(db.Integer, db.ForeignKey('user.id'))
+
+
+class LqWrong(db.Model):
+    """错题本（2026-09-25）：每个孩子一本，电脑与 iPad 共用。整道题存下来（重练要原样出），规则见 lockquiz_rules。"""
+    __tablename__ = 'lq_wrong'
+    __table_args__ = (db.Index('ix_lq_wrong_om_q', 'owner_id', 'member', 'qkey'),)
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, db.ForeignKey('user.id'), index=True)
+    member = db.Column(db.String(40), index=True)
+    qkey = db.Column(db.String(16), index=True)
+    subject = db.Column(db.String(10))
+    grade = db.Column(db.String(10))
+    unit = db.Column(db.String(80))
+    q_json = db.Column(db.Text)
+    wrong_times = db.Column(db.Integer, default=0)
+    right_streak = db.Column(db.Integer, default=0)
+    mastered = db.Column(db.Boolean, default=False)
+    last_wrong_at = db.Column(db.DateTime)
+    updated_at = db.Column(db.DateTime, default=local_now)
+    # ★ 2026-10-16 间隔复习：答对后按 1→2→4→7→15 天再出；掌握后 30 天抽查一次（答错退回错题本）
+    due_at = db.Column(db.DateTime, index=True)
+    interval_d = db.Column(db.Integer, default=0)
+    last_right_at = db.Column(db.DateTime)
+
+
+class LqHomework(db.Model):
+    """AI 改作业 / 作业打卡（2026-09-26）：孩子拍的作业照片 + AI 逐题批改结果（计算题程序重算）。"""
+    __tablename__ = 'lq_homework'
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, db.ForeignKey('user.id'), index=True)
+    member = db.Column(db.String(40), index=True)
+    day = db.Column(db.String(10), index=True)               # 打卡日期 YYYY-MM-DD
+    subject = db.Column(db.String(10))
+    images_json = db.Column(db.Text)                          # 照片文件路径（instance/lq_media/homework/，不公开）
+    status = db.Column(db.String(10), default='grading')      # grading / done / failed
+    error = db.Column(db.String(300))
+    result_json = db.Column(db.Text)                          # [{no, question, student_answer, correct_answer, is_correct, verified, explain, override}]
+    topics = db.Column(db.String(300))
+    n_items = db.Column(db.Integer, default=0)
+    n_right = db.Column(db.Integer, default=0)
+    today_json = db.Column(db.Text)                           # 按今天作业生成的同类练习题（今晚优先出）
+    points = db.Column(db.Integer, default=0)                 # 这次打卡发了多少积分
+    grade_by = db.Column(db.String(10), default='')           # 2026-10-22 local 本机批改（免费）/ ai / local_ai
+    grade_note = db.Column(db.String(300), default='')        # 本机没认出的题怎么处理的（给孩子 / 家长看）
+    created_at = db.Column(db.DateTime, default=local_now, index=True)
+
+
+class LqTask(db.Model):
+    """每日打卡任务（家长布置）：朗读/英语/运动/其他；朗读类带原文，运动带目标次数，其他带目标分钟。"""
+    __tablename__ = 'lq_task'
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, db.ForeignKey('user.id'), index=True)
+    member = db.Column(db.String(40), index=True)
+    kind = db.Column(db.String(10))
+    title = db.Column(db.String(60))
+    target_text = db.Column(db.Text)
+    target_num = db.Column(db.Integer, default=0)
+    points = db.Column(db.Integer, default=5)
+    is_active = db.Column(db.Boolean, default=True)
+    created_at = db.Column(db.DateTime, default=local_now)
+    # 2026-10-22「每日打卡系统根据书本知识自动生成及发布…也可以家长布置，正常默认是系统」
+    source = db.Column(db.String(10), default='parent')       # parent 家长布置（每天都做）/ system 系统按课本当天生成
+    day = db.Column(db.String(10), default='')                # system：哪一天的（过了这天自动停用）；parent 空
+
+
+class LqCheckin(db.Model):
+    """一次视频打卡：视频存 instance/lq_media/checkin/（不公开），AI 识别打分，家长可看、可下载、可改分。"""
+    __tablename__ = 'lq_checkin'
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, db.ForeignKey('user.id'), index=True)
+    member = db.Column(db.String(40), index=True)
+    task_id = db.Column(db.Integer, index=True)
+    day = db.Column(db.String(10), index=True)
+    kind = db.Column(db.String(10))
+    title = db.Column(db.String(60))
+    video_path = db.Column(db.String(200))
+    size = db.Column(db.Integer, default=0)
+    duration = db.Column(db.Integer, default=0)                # 秒（浏览器读的）
+    frames_json = db.Column(db.Text)                           # 运动/其他：浏览器截的几帧
+    self_count = db.Column(db.Integer)                         # 运动：孩子自己报的次数
+    status = db.Column(db.String(10), default='uploading')     # uploading / scoring / done / failed
+    error = db.Column(db.String(300))
+    transcript = db.Column(db.Text)
+    detail_json = db.Column(db.Text)
+    score = db.Column(db.Integer)
+    parent_score = db.Column(db.Integer)
+    points = db.Column(db.Integer, default=0)
+    base_url = db.Column(db.String(200))
+    created_at = db.Column(db.DateTime, default=local_now, index=True)
+
+
+class LqGroupPush(db.Model):
+    """打卡 / 作业自动发群（2026-10-22 现场：「打卡作业需要可以自动发的微信群，比如视频，照片等等」）。
+    企业微信群机器人：文字 + 照片 + 视频文件都能直接发；钉钉 / 飞书群机器人：发图文卡片 + 观看链接；
+    个人微信群没有官方接口（第三方外挂会封号），走「分享页」：打卡页一键复制链接转发，群里点开就能看视频 / 照片。"""
+    __tablename__ = 'lq_group_push'
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, db.ForeignKey('user.id'), index=True)
+    name = db.Column(db.String(60))
+    kind = db.Column(db.String(12), default='wecom')         # wecom / dingtalk / feishu
+    webhook_enc = db.Column(db.String(600))                  # 机器人地址（加密存）
+    secret_enc = db.Column(db.String(300))                   # 钉钉 / 飞书「加签」密钥（加密存）
+    members = db.Column(db.String(300), default='')          # 只发这些孩子（逗号分隔，空 = 全部）
+    send_checkin = db.Column(db.Boolean, default=True)       # 视频打卡
+    send_homework = db.Column(db.Boolean, default=True)      # 作业照片
+    only_pass = db.Column(db.Boolean, default=False)         # 只发达标的
+    with_media = db.Column(db.Boolean, default=True)         # 带视频 / 照片本身（企业微信）；关了只发文字 + 链接
+    enabled = db.Column(db.Boolean, default=True)
+    last_at = db.Column(db.DateTime)
+    last_msg = db.Column(db.String(300))
+    created_at = db.Column(db.DateTime, default=local_now)
+
+
+class LqGroupPushLog(db.Model):
+    """每条打卡 / 作业往每个群只发一次（重发要家长点）。"""
+    __tablename__ = 'lq_group_push_log'
+    id = db.Column(db.Integer, primary_key=True)
+    push_id = db.Column(db.Integer, index=True)
+    owner_id = db.Column(db.Integer, index=True)
+    ref_type = db.Column(db.String(10))                      # checkin / homework
+    ref_id = db.Column(db.Integer, index=True)
+    ok = db.Column(db.Boolean, default=False)
+    msg = db.Column(db.String(300))
+    created_at = db.Column(db.DateTime, default=local_now)
+
+
+class LqBoot(db.Model):
+    """孩子电脑开机记录（2026-09-27 现场：「需要记录重启次数，一天重启超过 3 次扣除每次 10 积分」）。"""
+    __tablename__ = 'lq_boot'
+    __table_args__ = (db.UniqueConstraint('device_id', 'boot_at', name='uq_lq_boot'),)
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, db.ForeignKey('user.id'), index=True)
+    device_id = db.Column(db.Integer, index=True)
+    boot_at = db.Column(db.String(19), index=True)           # 电脑本地时间 ISO（和答题记录同一口径）
+    day = db.Column(db.String(10), index=True)
+    nth = db.Column(db.Integer)                              # 当天第几次开机
+    member = db.Column(db.String(40))                        # 扣分扣的是谁（重启前最后用这台电脑的孩子）
+    penalty = db.Column(db.Integer, default=0)
+    created_at = db.Column(db.DateTime, default=local_now)
+
+
+# ═══════ CRM ↔ 微信小程序（PRD v2.0 第一期，2026-09-28）═══════
+# 多租户沿用「一家一库」：这些表只在本租户自己的库里，不加 tenant_id（盘问 Q1）。
+
+
+class LqDone(db.Model):
+    """孩子做过的按课本出的题（网页答题逐题记；单元测把「做过的题」和新题整合成一张卷）。只留近 90 天。"""
+    __tablename__ = 'lq_done'
+    __table_args__ = (db.Index('ix_lq_done_om_unit', 'owner_id', 'member', 'unit_key'),)
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, index=True)
+    member = db.Column(db.String(40), index=True)
+    unit_key = db.Column(db.String(80), index=True)            # 书键:单元键
+    topic = db.Column(db.String(30))                           # 知识点（题型键）
+    qkey = db.Column(db.String(16), index=True)
+    q_json = db.Column(db.Text)
+    ok = db.Column(db.Boolean)
+    created_at = db.Column(db.DateTime, default=local_now, index=True)
+
+
+class LqExam(db.Model):
+    """一次单元测：卷子（含答案，只在服务端）、作答、得分、评级、诊断报告。"""
+    __tablename__ = 'lq_exam'
+    id = db.Column(db.String(32), primary_key=True)
+    owner_id = db.Column(db.Integer, index=True)
+    device_id = db.Column(db.Integer, index=True)
+    member = db.Column(db.String(40), index=True)
+    book_key = db.Column(db.String(40))
+    unit_key = db.Column(db.String(80), index=True)
+    unit_title = db.Column(db.String(120))
+    paper_json = db.Column(db.Text)
+    answers_json = db.Column(db.Text)
+    score = db.Column(db.Float)
+    total = db.Column(db.Integer, default=100)
+    level = db.Column(db.String(2))                            # A / B / C / D
+    report_json = db.Column(db.Text)
+    status = db.Column(db.String(10), default='testing')       # testing / completed
+    cheat_count = db.Column(db.Integer, default=0)
+    minutes = db.Column(db.Integer)
+    points = db.Column(db.Integer, default=0)
+    started_at = db.Column(db.DateTime, default=local_now, index=True)
+    finished_at = db.Column(db.DateTime)
+
+
+class LqMaterial(db.Model):
+    """家庭作业资料（2026-10-07「家庭作业还需要做比如画画参考图的上传，展示在前端；图片、PDF、Excel 都要能看，能上下滑动」）。
+    家长在后台传，孩子在答题页「📎 作业资料」里看。文件放 instance/lq_media/materials/（不公开，经答题口令取）。"""
+    __tablename__ = 'lq_material'
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, db.ForeignKey('user.id'), index=True)
+    member = db.Column(db.String(40), default='')              # 给哪个孩子；空 = 家里所有孩子
+    subject = db.Column(db.String(20), default='')             # 美术 / 语文 / 数学 …
+    title = db.Column(db.String(120), nullable=False)
+    note = db.Column(db.String(500), default='')               # 要求，比如「照着画，涂上颜色」
+    kind = db.Column(db.String(10), default='other')           # image / pdf / excel / word / other
+    file_path = db.Column(db.String(300), nullable=False)
+    file_name = db.Column(db.String(200), default='')
+    size = db.Column(db.Integer, default=0)
+    show_until = db.Column(db.String(10), default='')          # 到哪天为止给孩子看（空 = 一直）
+    sort_order = db.Column(db.Integer, default=0)             # ★ 2026-10-22 家长拖动排的顺序（小的在前；电脑上按这个顺序显示 / 播放）
+    duration = db.Column(db.Integer, default=0)               # ★ 2026-10-22 音频 / 视频时长（秒）
+    is_active = db.Column(db.Boolean, default=True)
+    created_at = db.Column(db.DateTime, default=local_now)
+
+
+class LqMatPush(db.Model):
+    """★ 2026-10-15「作业资料加个按钮，上传了可以点击马上展示到电脑端，避免孩子不看」：
+    家长点「推送到电脑」→ 每台该看的电脑一行；电脑心跳（20 秒）带走 → 锁屏程序全屏弹出（没锁屏也弹）→ 报回弹出 / 看了多久。
+    state：pending 等电脑接收 / deferred 孩子正在答题，答完再弹 / shown 已弹出正在看 / done 看完关了 / canceled 取消 / expired 24 小时没接收。"""
+    __tablename__ = 'lq_mat_push'
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, index=True)
+    material_id = db.Column(db.Integer, index=True)
+    device_id = db.Column(db.Integer, index=True)
+    member = db.Column(db.String(40), default='')
+    min_seconds = db.Column(db.Integer, default=0)                # 至少看多久才能关
+    state = db.Column(db.String(12), default='pending', index=True)
+    msg = db.Column(db.String(200), default='')
+    by = db.Column(db.String(60), default='')
+    created_at = db.Column(db.DateTime, default=local_now)
+    shown_at = db.Column(db.DateTime)
+    closed_at = db.Column(db.DateTime)
+    seconds = db.Column(db.Integer, default=0)                    # 实际看了多少秒
+
+
+class PetConfig(db.Model):
+    """每个家庭的宠物与商城设置（pet_config）：没设过的项一律按默认（lqpet）。"""
+    __tablename__ = 'pet_config'
+    owner_id = db.Column(db.Integer, primary_key=True)
+    cfg_json = db.Column(db.Text)
+    ver = db.Column(db.Integer, default=0)                  # 改一次 +1（电脑端 / 网页 / 宠物墙据此马上刷新）
+    updated_at = db.Column(db.DateTime, default=local_now)
+
+
+class Pet(db.Model):
+    """孩子拥有的一只宠物（pet + pet_owned 合一：is_main = 主宠，unlocked_by = 怎么得来的）。"""
+    __tablename__ = 'pet'
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, index=True)
+    kid_id = db.Column(db.Integer, index=True)
+    species = db.Column(db.String(20))
+    name = db.Column(db.String(20))
+    level = db.Column(db.Integer, default=1)
+    exp = db.Column(db.Integer, default=0)
+    satiety = db.Column(db.Integer, default=80)
+    mood = db.Column(db.Integer, default=80)
+    wisdom = db.Column(db.Integer, default=80)
+    clean = db.Column(db.Integer, default=80)
+    hatched = db.Column(db.Boolean, default=False)
+    hatched_at = db.Column(db.DateTime)
+    evolved = db.Column(db.Boolean, default=False)
+    evo_dir = db.Column(db.String(10), default='')
+    state = db.Column(db.String(10), default='normal')       # normal / hungry / sick / stunted
+    is_main = db.Column(db.Boolean, default=False)
+    unlocked_by = db.Column(db.String(10), default='choose') # choose / streak / level / points / myth
+    equip_json = db.Column(db.Text)                          # {slot: 装扮编码}（每只各穿各的）
+    toy_day = db.Column(db.String(200), default='')          # 收藏玩具今天陪玩过的（每个每天 1 次）
+    created_at = db.Column(db.DateTime, default=local_now)
+
+
+class PetInventory(db.Model):
+    """背包（pet_inventory）：粮食 / 大餐 / 玩具 / 书本 / 肥皂 / 进化石 / 补签卡。"""
+    __tablename__ = 'pet_inventory'
+    __table_args__ = (db.UniqueConstraint('kid_id', 'item', name='uq_pet_inv'),)
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, index=True)
+    kid_id = db.Column(db.Integer, index=True)
+    item = db.Column(db.String(12))
+    qty = db.Column(db.Integer, default=0)
+
+
+class PetEvent(db.Model):
+    """打卡事件流水（pet_event）：source_id 唯一 = 幂等依据（重复提交、离线补发都不重复发）。"""
+    __tablename__ = 'pet_event'
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, index=True)
+    kid_id = db.Column(db.Integer, index=True)
+    source = db.Column(db.String(12), index=True)            # quiz / exam / sport / english / lesson / homework / custom / praise / gift / bonus
+    source_id = db.Column(db.String(64), unique=True)
+    day = db.Column(db.String(10), index=True)
+    score = db.Column(db.Integer)
+    items_json = db.Column(db.Text)                          # 这次实际发的物资（同来源同日补差后的）
+    exp = db.Column(db.Integer, default=0)                   # 这次加到宠物身上的经验（生病减半、停止成长为 0）
+    exp_base = db.Column(db.Integer, default=0)              # 按规则该得的经验（补差用）
+    status = db.Column(db.String(10), default='granted')     # granted / revoked
+    note = db.Column(db.String(200))
+    created_at = db.Column(db.DateTime, default=local_now, index=True)
+
+
+class PetActionLog(db.Model):
+    """喂食 / 陪玩 / 读书 / 洗澡 / 升级 / 解锁 / 状态变化记录（pet_action_log）。"""
+    __tablename__ = 'pet_action_log'
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, index=True)
+    kid_id = db.Column(db.Integer, index=True)
+    pet_id = db.Column(db.Integer, index=True)
+    action = db.Column(db.String(12))                        # feed / play / read / bath / toy / levelup / hatch / unlock / state / evolve / equip
+    item = db.Column(db.String(20))
+    delta_json = db.Column(db.Text)
+    day = db.Column(db.String(10), index=True)
+    created_at = db.Column(db.DateTime, default=local_now, index=True)
+
+
+class PetStreak(db.Model):
+    """连续打卡 + 衰减结算 + 电脑停用（pet_streak，每个孩子一行）。"""
+    __tablename__ = 'pet_streak'
+    kid_id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, index=True)
+    current = db.Column(db.Integer, default=0)
+    best = db.Column(db.Integer, default=0)
+    last_day = db.Column(db.String(10), default='')          # 最近一个有效打卡日
+    missed = db.Column(db.Integer, default=0)                # 连续未有效打卡的开放日数
+    makeup_cards = db.Column(db.Integer, default=0)
+    makeup_month = db.Column(db.String(7), default='')       # 每月自动发卡记到哪个月
+    settled_day = db.Column(db.String(10), default='')       # 0 点结算做到哪一天了（幂等）
+    ban_left = db.Column(db.Integer, default=0)              # 电脑还要停用几个开放日
+    ban_given = db.Column(db.Integer, default=0)             # 这一轮连续未打卡已经判了几天停用（判过的不重复判）
+    recover = db.Column(db.Integer, default=0)               # 停止成长后的恢复进度（连续 2 天打卡恢复）
+    stunt_days = db.Column(db.Integer, default=0)            # 停止成长了几天（允许降级时用）
+    tokens_json = db.Column(db.Text)                         # 可领养名额 {normal, rare, myth} 与已发放计数
+    milestones = db.Column(db.String(200), default='')       # 本轮已领过的里程碑
+    gift7 = db.Column(db.String(40), default='')             # 7 天礼包领到第几天（含日期）
+    ver = db.Column(db.Integer, default=0)                   # 这个孩子的宠物数据版本（页面轮询：变了才重画）
+    voice_n = db.Column(db.String(20), default='')           # 幼儿模式今天说了几句（日期:次数）
+    updated_at = db.Column(db.DateTime, default=local_now)
+
+
+class PetCalendar(db.Model):
+    """请假与不衰减日（pet_calendar）：kid_id=0 = 全家（家长关闭日）。"""
+    __tablename__ = 'pet_calendar'
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, index=True)
+    kid_id = db.Column(db.Integer, default=0, index=True)
+    day = db.Column(db.String(10), index=True)
+    kind = db.Column(db.String(10), default='leave')         # leave 请假 / off 家长关闭 / holiday 节假日
+    note = db.Column(db.String(100))
+    created_by_id = db.Column(db.Integer)
+    created_at = db.Column(db.DateTime, default=local_now)
+
+
+class PetCoopGoal(db.Model):
+    """兄妹合作目标（pet_coop_goal）：每周一个，只显示合计。"""
+    __tablename__ = 'pet_coop_goal'
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, index=True)
+    week = db.Column(db.String(10), index=True)              # 周一日期
+    kind = db.Column(db.String(10))
+    title = db.Column(db.String(60))
+    target = db.Column(db.Integer, default=10)
+    progress = db.Column(db.Integer, default=0)
+    done = db.Column(db.Boolean, default=False)
+
+
+class PetWardrobe(db.Model):
+    """已拥有的装扮 / 房间 / 收藏玩具 / 声音（pet_wardrobe）：孩子拥有，主宠各自穿（Pet.equip_json）。"""
+    __tablename__ = 'pet_wardrobe'
+    __table_args__ = (db.UniqueConstraint('kid_id', 'code', name='uq_pet_wardrobe'),)
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, index=True)
+    kid_id = db.Column(db.Integer, index=True)
+    code = db.Column(db.String(30))
+    kind = db.Column(db.String(10))                          # deco / room / toy
+    source = db.Column(db.String(10), default='shop')        # shop / gift / level / milestone
+    order_id = db.Column(db.Integer)
+    created_at = db.Column(db.DateTime, default=local_now)
+
+
+class ShopItem(db.Model):
+    """积分商城商品（shop_item）：预置 preset=1；实物有库存，电脑时长券 / 装扮不限。"""
+    __tablename__ = 'shop_item'
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, index=True)
+    category = db.Column(db.String(12), index=True)          # stationery / snack / privilege / book / gift / toy / pc_time
+    name = db.Column(db.String(60))
+    image = db.Column(db.String(200), default='')            # 家长上传的实物照片（instance/lq_media/shop/）；空 = 用内置插图
+    icon = db.Column(db.String(16), default='🎁')
+    price = db.Column(db.Integer, default=0)
+    stock = db.Column(db.Integer)                            # 空 = 不限
+    stock_initial = db.Column(db.Integer)
+    limited = db.Column(db.Boolean, default=False)           # 限量款：兑完不补、自动下架
+    auto_restock = db.Column(db.Boolean, default=False)      # 每周一自动补货
+    want_count = db.Column(db.Integer, default=0)            # 已兑完时孩子点「我还想要」的次数
+    out_count = db.Column(db.Integer, default=0)             # 缺货次数
+    weekly_limit = db.Column(db.Integer)                     # 每人每周限兑
+    repeat_days = db.Column(db.Integer)                      # 同一孩子几天内不能重复兑（空 = 默认 7 天）
+    level_req = db.Column(db.Integer, default=0)
+    minutes = db.Column(db.Integer)                          # 电脑时长券分钟数
+    health = db.Column(db.String(6), default='')             # 零食健康标签
+    preset = db.Column(db.Boolean, default=False)
+    on_sale = db.Column(db.Boolean, default=True)
+    sort = db.Column(db.Integer, default=0)
+    created_at = db.Column(db.DateTime, default=local_now)
+
+
+class ShopOrder(db.Model):
+    """兑换单（shop_order）：实物 pending → delivered / rejected；心愿 to_buy → bought → received；虚拟 done（马上到账）。"""
+    __tablename__ = 'shop_order'
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, index=True)
+    kid_id = db.Column(db.Integer, index=True)
+    item_id = db.Column(db.Integer, index=True)
+    name = db.Column(db.String(60))
+    category = db.Column(db.String(12), index=True)          # 同 ShopItem；装扮 pet_decor；心愿 wish；稀有宠物 pet
+    points = db.Column(db.Integer, default=0)
+    type = db.Column(db.String(8), default='normal')         # normal / wish / virtual
+    status = db.Column(db.String(10), default='pending', index=True)   # pending / delivered / rejected / to_buy / bought / received / cancelled / done / revoked
+    wish_item_id = db.Column(db.Integer)
+    ref = db.Column(db.String(30))                           # 虚拟商品编码（装扮 / 玩具 / 房间 / 时长券编号）
+    note = db.Column(db.String(200))
+    handled_by_id = db.Column(db.Integer)
+    handled_at = db.Column(db.DateTime)
+    bought_at = db.Column(db.DateTime)
+    created_at = db.Column(db.DateTime, default=local_now, index=True)
+
+
+class PcTimeVoucher(db.Model):
+    """电脑时长券（pc_time_voucher）：以服务器心跳累计的已用秒数为准。"""
+    __tablename__ = 'pc_time_voucher'
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, index=True)
+    kid_id = db.Column(db.Integer, index=True)
+    order_id = db.Column(db.Integer)
+    minutes = db.Column(db.Integer, default=10)
+    status = db.Column(db.String(16), default='unused', index=True)   # unused / in_use / paused / used / expired_refunded / revoked
+    expires_at = db.Column(db.DateTime)
+    started_at = db.Column(db.DateTime)                      # 第一次开始用
+    session_at = db.Column(db.DateTime)                      # 这一段开始的时间
+    used_seconds = db.Column(db.Integer, default=0)
+    last_heartbeat_at = db.Column(db.DateTime)
+    device_id = db.Column(db.Integer)
+    extended_minutes = db.Column(db.Integer, default=0)
+    cmd = db.Column(db.String(20), default='')               # 家长远程命令：end
+    created_at = db.Column(db.DateTime, default=local_now)
+
+
+class PcTimeLog(db.Model):
+    __tablename__ = 'pc_time_log'
+    id = db.Column(db.Integer, primary_key=True)
+    voucher_id = db.Column(db.Integer, index=True)
+    owner_id = db.Column(db.Integer, index=True)
+    event = db.Column(db.String(12))                         # start / heartbeat / warn / lock / remote_end / extend / anomaly / finish / pause
+    at = db.Column(db.DateTime, default=local_now, index=True)
+    detail = db.Column(db.String(200))
+
+
+class PraiseDef(db.Model):
+    """好表现点评项（praise_def）：预置 7 项 + 家长自定义。"""
+    __tablename__ = 'praise_def'
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, index=True)
+    code = db.Column(db.String(20))
+    name = db.Column(db.String(40))
+    icon = db.Column(db.String(16), default='⭐')
+    items_json = db.Column(db.Text)
+    exp = db.Column(db.Integer, default=5)
+    on = db.Column(db.Boolean, default=True)
+    need_confirm = db.Column(db.Boolean, default=False)      # 被撤销 2 次后自动改为要家长确认
+    revoked_n = db.Column(db.Integer, default=0)
+    sort = db.Column(db.Integer, default=0)
+
+
+class PraiseLog(db.Model):
+    """点评与孩子申请（praise_log）。"""
+    __tablename__ = 'praise_log'
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, index=True)
+    kid_id = db.Column(db.Integer, index=True)
+    praise_id = db.Column(db.Integer)
+    name = db.Column(db.String(40))
+    note = db.Column(db.String(100))
+    status = db.Column(db.String(10), default='approved')    # requested / approved / rejected / revoked / care（需改进提醒）
+    by_kid = db.Column(db.Boolean, default=False)
+    by_id = db.Column(db.Integer)
+    event_id = db.Column(db.Integer)
+    day = db.Column(db.String(10), index=True)
+    created_at = db.Column(db.DateTime, default=local_now, index=True)
+
+
+class WallDevice(db.Model):
+    """家庭宠物墙绑定设备（wall_device）：客厅电视 / 闲置 iPad 用绑定码打开，只读。"""
+    __tablename__ = 'wall_device'
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, index=True)
+    bind_code = db.Column(db.String(8), index=True)
+    token = db.Column(db.String(40), index=True)
+    name = db.Column(db.String(40))
+    last_seen = db.Column(db.DateTime)
+    created_at = db.Column(db.DateTime, default=local_now)
+
+
+class ShopItemDraft(db.Model):
+    """待上架（shop_item_draft）：素材库勾选 / 批量上传图片 / Excel 导入 → 核对 → 一键上架。"""
+    __tablename__ = 'shop_item_draft'
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, index=True)
+    source = db.Column(db.String(10))                        # library / upload / excel
+    name = db.Column(db.String(60))
+    category = db.Column(db.String(12))
+    image = db.Column(db.String(200), default='')
+    icon = db.Column(db.String(16), default='🎁')
+    price = db.Column(db.Integer, default=0)
+    stock = db.Column(db.Integer)
+    weekly_limit = db.Column(db.Integer)
+    health = db.Column(db.String(6), default='')
+    ai_confidence = db.Column(db.Float, default=0)
+    created_at = db.Column(db.DateTime, default=local_now)
+
+
+class WishItem(db.Model):
+    """心愿商品（wish_item）：只对这个孩子可见；锁进心愿的积分不会被别的兑换花掉。"""
+    __tablename__ = 'wish_item'
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, index=True)
+    kid_id = db.Column(db.Integer, index=True)
+    name = db.Column(db.String(60))
+    image = db.Column(db.String(200), default='')
+    icon = db.Column(db.String(16), default='🎁')
+    source = db.Column(db.String(6), default='child')        # child / shop
+    shop_item_id = db.Column(db.Integer)
+    price = db.Column(db.Integer, default=0)
+    price_by = db.Column(db.String(8), default='auto')       # auto / ai / parent
+    locked_points = db.Column(db.Integer, default=0)
+    status = db.Column(db.String(10), default='active', index=True)   # active / achieved / removed
+    need_confirm = db.Column(db.Boolean, default=False)      # 超过 3000 分要家长确认一次
+    reminded = db.Column(db.Boolean, default=False)          # 80% 提醒过家长
+    created_at = db.Column(db.DateTime, default=local_now)
+    achieved_at = db.Column(db.DateTime)
+
+
+class PetSaving(db.Model):
+    """积分储蓄罐（每笔存入一行；存满 7 天才能取；每周日按 5% 发利息，上限 50 分 / 周）。"""
+    __tablename__ = 'pet_saving'
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, index=True)
+    kid_id = db.Column(db.Integer, index=True)
+    amount = db.Column(db.Integer, default=0)
+    kind = db.Column(db.String(8), default='deposit')        # deposit / interest
+    deposited_at = db.Column(db.DateTime, default=local_now)
+    withdrawn_at = db.Column(db.DateTime)
+
+
+class PetDailyStat(db.Model):
+    """每天 00:05 生成的日汇总（pet_daily_stat）：报表、日报、周报共用，打开速度不随数据量变慢。"""
+    __tablename__ = 'pet_daily_stat'
+    __table_args__ = (db.UniqueConstraint('kid_id', 'day', name='uq_pet_daily'),)
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, index=True)
+    kid_id = db.Column(db.Integer, index=True)
+    day = db.Column(db.String(10), index=True)
+    checkin_json = db.Column(db.Text)                        # {来源: 次数}
+    valid_day = db.Column(db.Boolean, default=False)
+    leave_day = db.Column(db.Boolean, default=False)
+    points_in = db.Column(db.Integer, default=0)
+    points_out_json = db.Column(db.Text)                     # {去向: 积分}
+    balance = db.Column(db.Integer, default=0)
+    savings = db.Column(db.Integer, default=0)
+    pc_minutes = db.Column(db.Integer, default=0)
+    pet_level = db.Column(db.Integer, default=0)
+    pet_exp = db.Column(db.Integer, default=0)
+    pet_state = db.Column(db.String(10), default='')
+    pc_banned = db.Column(db.Boolean, default=False)
+    feed_n = db.Column(db.Integer, default=0)
+    play_n = db.Column(db.Integer, default=0)
+    items_in_json = db.Column(db.Text)
+    items_used_json = db.Column(db.Text)
+    orders_n = db.Column(db.Integer, default=0)
+    updated_at = db.Column(db.DateTime, default=local_now)
+
+
+class PetBadge(db.Model):
+    """成就徽章墙（二期 2026-10-23）：自动颁发，一枚一行。"""
+    __tablename__ = 'pet_badge'
+    __table_args__ = (db.UniqueConstraint('kid_id', 'code', name='uq_pet_badge'),)
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, index=True)
+    kid_id = db.Column(db.Integer, index=True)
+    code = db.Column(db.String(20))
+    created_at = db.Column(db.DateTime, default=local_now)
+
+
+class PetWeekly(db.Model):
+    """每周成长报告（二期）：周日晚自动生成；孩子端是宠物写的「日记」，家长端进提醒。"""
+    __tablename__ = 'pet_weekly'
+    __table_args__ = (db.UniqueConstraint('kid_id', 'week', name='uq_pet_weekly'),)
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, index=True)
+    kid_id = db.Column(db.Integer, index=True)
+    week = db.Column(db.String(10), index=True)              # 周一日期
+    data_json = db.Column(db.Text)
+    diary = db.Column(db.Text)
+    created_at = db.Column(db.DateTime, default=local_now)
+
+# ── 知序 AI 班级宠物积分中心（全新业务表；不导入 LockQuiz 旧业务数据） ──
+class ZhixuClass(db.Model):
+    __tablename__ = 'zhixu_class'
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, db.ForeignKey('user.id'), index=True, nullable=False)
+    name = db.Column(db.String(60), nullable=False)
+    grade = db.Column(db.String(30), default='')
+    school = db.Column(db.String(100), default='')
+    created_at = db.Column(db.DateTime, default=local_now)
+
+
+class ZhixuStudent(db.Model):
+    __tablename__ = 'zhixu_student'
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, db.ForeignKey('user.id'), index=True, nullable=False)
+    class_id = db.Column(db.Integer, db.ForeignKey('zhixu_class.id'), index=True, nullable=False)
+    name = db.Column(db.String(60), nullable=False)
+    student_no = db.Column(db.String(40), default='')
+    points = db.Column(db.Integer, default=0, nullable=False)
+    pet_code = db.Column(db.String(40), default='')
+    pet_name = db.Column(db.String(60), default='')
+    created_at = db.Column(db.DateTime, default=local_now)
+
+
+class ZhixuPointLedger(db.Model):
+    __tablename__ = 'zhixu_point_ledger'
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, index=True, nullable=False)
+    class_id = db.Column(db.Integer, index=True, nullable=False)
+    student_id = db.Column(db.Integer, index=True, nullable=False)
+    delta = db.Column(db.Integer, nullable=False)
+    balance_after = db.Column(db.Integer, nullable=False)
+    kind = db.Column(db.String(24), default='evaluation')
+    note = db.Column(db.String(240), default='')
+    ref_id = db.Column(db.Integer)
+    reversed_by_id = db.Column(db.Integer)
+    created_by_id = db.Column(db.Integer)
+    created_at = db.Column(db.DateTime, default=local_now, index=True)
+
+
+class ZhixuEvaluation(db.Model):
+    __tablename__ = 'zhixu_evaluation'
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, index=True, nullable=False)
+    class_id = db.Column(db.Integer, index=True, nullable=False)
+    student_id = db.Column(db.Integer, index=True, nullable=False)
+    title = db.Column(db.String(100), nullable=False)
+    note = db.Column(db.String(240), default='')
+    delta = db.Column(db.Integer, nullable=False)
+    ledger_id = db.Column(db.Integer)
+    status = db.Column(db.String(16), default='active')
+    created_by_id = db.Column(db.Integer)
+    revoked_by_id = db.Column(db.Integer)
+    created_at = db.Column(db.DateTime, default=local_now, index=True)
+    revoked_at = db.Column(db.DateTime)
+
+
+class ZhixuShopItem(db.Model):
+    __tablename__ = 'zhixu_shop_item'
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, index=True, nullable=False)
+    class_id = db.Column(db.Integer, index=True, nullable=False)
+    name = db.Column(db.String(100), nullable=False)
+    category = db.Column(db.String(30), default='privilege')
+    icon = db.Column(db.String(16), default='🎁')
+    description = db.Column(db.String(240), default='')
+    price = db.Column(db.Integer, default=1, nullable=False)
+    stock = db.Column(db.Integer, default=20)
+    enabled = db.Column(db.Boolean, default=True)
+    created_at = db.Column(db.DateTime, default=local_now)
+
+
+class ZhixuShopOrder(db.Model):
+    __tablename__ = 'zhixu_shop_order'
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, index=True, nullable=False)
+    class_id = db.Column(db.Integer, index=True, nullable=False)
+    student_id = db.Column(db.Integer, index=True, nullable=False)
+    item_id = db.Column(db.Integer, index=True, nullable=False)
+    item_name = db.Column(db.String(100), nullable=False)
+    quantity = db.Column(db.Integer, default=1, nullable=False)
+    points = db.Column(db.Integer, default=0, nullable=False)
+    status = db.Column(db.String(16), default='pending')
+    created_at = db.Column(db.DateTime, default=local_now, index=True)
+    handled_by_id = db.Column(db.Integer)
+    handled_at = db.Column(db.DateTime)
+
+
+# ═══════ 知序 AI · AI 阅卷中心 ═══════
+class GradingApiToken(db.Model):
+    __tablename__ = 'grading_api_token'
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False, index=True)
+    token_hash = db.Column(db.String(64), unique=True, nullable=False, index=True)
+    label = db.Column(db.String(100), default='Chrome 阅卷插件')
+    created_at = db.Column(db.DateTime, default=local_now, nullable=False)
+    last_used_at = db.Column(db.DateTime)
+    revoked_at = db.Column(db.DateTime)
+    user = db.relationship('User', foreign_keys=[user_id])
+
+
+class GradingRecord(db.Model):
+    __tablename__ = 'grading_record'
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False, index=True)
+    exam = db.Column(db.String(160), default='', index=True)
+    subject = db.Column(db.String(100), default='')
+    exam_no = db.Column(db.String(80), default='', index=True)
+    student_name = db.Column(db.String(100), default='')
+    total = db.Column(db.Float, nullable=False, default=0)
+    full = db.Column(db.Float, nullable=False, default=0)
+    status = db.Column(db.String(30), default='manual', index=True)
+    confidence = db.Column(db.Float)
+    ai_score = db.Column(db.Float)
+    points_json = db.Column(db.Text, default='[]')
+    source = db.Column(db.String(30), default='chrome')
+    created_at = db.Column(db.DateTime, default=local_now, nullable=False, index=True)
+    owner = db.relationship('User', foreign_keys=[owner_id])

@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+{% include "_idle_guard.html" %}<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ meta.name|replace('.pdf','') }} · 课本阅读</title>
+{# ★ 2026-09-27 现场：「书本的查看需要跟智慧教育平台一样查看，有所有的内容」—— PDF.js（开源，已放在本站 static/vendor/pdfjs，不依赖境外 CDN） #}
+<style>
+  :root { --bar:#1f2d3d; --pri:#2f80ed; --bg:#e9edf2; }
+  * { box-sizing:border-box; } html,body { margin:0; height:100%; font-family:"Microsoft YaHei","PingFang SC",sans-serif; background:var(--bg); }
+  #bar { height:52px; background:var(--bar); color:#fff; display:flex; align-items:center; gap:8px; padding:0 12px; }
+  #bar .t { font-weight:700; margin-right:auto; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:34vw; }
+  #bar button, #bar a.b { background:#34495e; color:#fff; border:0; border-radius:6px; padding:7px 11px; font-size:14px; cursor:pointer; text-decoration:none; }
+  #bar button.on { background:var(--pri); } #bar input { width:56px; text-align:center; border-radius:6px; border:0; padding:6px; }
+  #wrap { display:flex; height:calc(100% - 52px); }
+  #side { width:230px; background:#fff; border-right:1px solid #d5dbe3; display:flex; flex-direction:column; }
+  #tabs { display:flex; } #tabs button { flex:1; border:0; background:#f2f4f7; padding:9px; cursor:pointer; } #tabs button.on { background:#fff; font-weight:700; color:var(--pri); }
+  #toc, #thumbs { overflow:auto; flex:1; padding:8px; } #toc a { display:block; padding:7px 6px; border-radius:6px; color:#1f2d3d; text-decoration:none; font-size:14px; }
+  #toc a:hover { background:#eef4fd; } #toc .pg { color:#8a97a8; float:right; }
+  .th { margin:0 auto 10px; text-align:center; cursor:pointer; font-size:12px; color:#6b7a8c; } .th canvas { width:150px; border:2px solid transparent; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.2); }
+  .th.cur canvas { border-color:var(--pri); }
+  #view { flex:1; overflow:auto; display:flex; justify-content:center; align-items:flex-start; padding:18px; gap:12px; }
+  #view canvas { background:#fff; box-shadow:0 2px 10px rgba(0,0,0,.25); }
+  #off { font-size:12px; color:#6b7a8c; padding:8px; border-top:1px solid #eee; } #off input { width:52px; }
+  @media (max-width:760px) { #side { display:none; } #bar .t { max-width:30vw; } }
+</style></head>
+<body>
+<div id="bar">
+  <span class="t">📖 {{ meta.name|replace('.pdf','') }}</span>
+  <button id="bPrev" title="上一页（←）">◀</button>
+  <span>第 <input id="pg" value="1"> / <span id="np">…</span> 页</span>
+  <button id="bNext" title="下一页（→）">▶</button>
+  <button id="bOut" title="缩小">－</button><button id="bIn" title="放大">＋</button>
+  <button id="bW" class="on">适合宽度</button><button id="bP">整页</button>
+  <button id="bD" title="单页 / 双页">双页</button>
+  <button id="bF">全屏</button>
+  <a class="b" href="{{ pdf_url }}" target="_blank" rel="noopener">原文件</a>
+</div>
+<div id="wrap">
+  <div id="side">
+    <div id="tabs"><button id="tT" class="{{ 'on' if units else '' }}">按单元</button><button id="tS" class="{{ '' if units else 'on' }}">缩略图</button></div>
+    <div id="toc" style="{{ '' if units else 'display:none' }}">
+      {% for u in units %}<a href="#" data-page="{{ u.page }}">{{ u.title }}<span class="pg">第 {{ u.page }} 页</span></a>{% else %}
+      <div style="font-size:13px;color:#8a97a8;padding:6px">这本书还没生成教材目录。在「教材目录」页用 AI 生成并确认导入后，这里能按单元跳转。</div>{% endfor %}
+    </div>
+    <div id="thumbs" style="{{ 'display:none' if units else '' }}"></div>
+    <div id="off">课本第 1 页在 PDF 第 <input id="offIn" type="number" value="{{ (meta.offset or 0) + 1 }}"> 页 <button id="offSave">保存</button>
+      <div>（按单元跳转用；封面、前言不算页码）</div></div>
+  </div>
+  <div id="view"></div>
+</div>
+<script src="{{ url_for('static', filename='vendor/pdfjs/pdf.min.js') }}"></script>
+<script>
+/* global pdfjsLib */
+(function () {
+  pdfjsLib.GlobalWorkerOptions.workerSrc = "{{ url_for('static', filename='vendor/pdfjs/pdf.worker.min.js') }}";
+  var S = { doc: null, page: 1, n: 0, scale: 1, fit: 'width', dbl: false, offset: {{ meta.offset or 0 }}, busy: 0 };
+  var view = document.getElementById('view'), $ = function (id) { return document.getElementById(id); };
+  function fitScale(p) {
+    var vp = p.getViewport({ scale: 1 }), w = view.clientWidth - 40, h = view.clientHeight - 40;
+    if (S.dbl) { w = w / 2 - 8; }
+    return S.fit === 'page' ? Math.min(w / vp.width, h / vp.height) : S.fit === 'width' ? w / vp.width : S.scale;
+  }
+  function renderInto(num, scale) {
+    return S.doc.getPage(num).then(function (p) {
+      var sc = scale || fitScale(p), ratio = window.devicePixelRatio || 1, vp = p.getViewport({ scale: sc * ratio });
+      var c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
+      c.style.width = (vp.width / ratio) + 'px'; c.style.height = (vp.height / ratio) + 'px';
+      return p.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise.then(function () { S.scale = sc; return c; });
+    });
+  }
+  function show(num) {
+    if (!S.doc) { return; }
+    num = Math.max(1, Math.min(S.n, num | 0)); S.page = num; $('pg').value = num;
+    var run = ++S.busy, pages = S.dbl && num + 1 <= S.n ? [num, num + 1] : [num];
+    Promise.all(pages.map(function (n) { return renderInto(n); })).then(function (cs) {
+      if (run !== S.busy) { return; }
+      view.innerHTML = ''; cs.forEach(function (c) { view.appendChild(c); }); view.scrollTop = 0;
+      Array.prototype.forEach.call(document.querySelectorAll('.th'), function (t) { t.classList.toggle('cur', +t.dataset.n === num); });
+    });
+  }
+  function step(d) { show(S.page + d * (S.dbl ? 2 : 1)); }
+  $('bPrev').onclick = function () { step(-1); }; $('bNext').onclick = function () { step(1); };
+  $('pg').onchange = function () { show(+this.value); };
+  $('bIn').onclick = function () { S.fit = 'free'; S.scale *= 1.2; mark(); show(S.page); };
+  $('bOut').onclick = function () { S.fit = 'free'; S.scale /= 1.2; mark(); show(S.page); };
+  $('bW').onclick = function () { S.fit = 'width'; mark(); show(S.page); };
+  $('bP').onclick = function () { S.fit = 'page'; mark(); show(S.page); };
+  $('bD').onclick = function () { S.dbl = !S.dbl; this.classList.toggle('on', S.dbl); show(S.page); };
+  $('bF').onclick = function () { if (document.fullscreenElement) { document.exitFullscreen(); } else { document.documentElement.requestFullscreen(); } };
+  function mark() { $('bW').classList.toggle('on', S.fit === 'width'); $('bP').classList.toggle('on', S.fit === 'page'); }
+  document.addEventListener('keydown', function (e) {
+    if (e.target.tagName === 'INPUT') { return; }
+    if (e.key === 'ArrowRight' || e.key === 'PageDown') { step(1); e.preventDefault(); }
+    if (e.key === 'ArrowLeft' || e.key === 'PageUp') { step(-1); e.preventDefault(); }
+  });
+  window.addEventListener('resize', function () { if (S.fit !== 'free') { show(S.page); } });
+  $('tT').onclick = function () { $('toc').style.display = ''; $('thumbs').style.display = 'none'; this.classList.add('on'); $('tS').classList.remove('on'); };
+  $('tS').onclick = function () { $('thumbs').style.display = ''; $('toc').style.display = 'none'; this.classList.add('on'); $('tT').classList.remove('on'); thumbs(); };
+  Array.prototype.forEach.call(document.querySelectorAll('#toc a[data-page]'), function (a) {
+    a.onclick = function (e) { e.preventDefault(); show(+a.dataset.page + S.offset); };
+  });
+  $('offSave').onclick = function () {
+    var v = (+$('offIn').value || 1) - 1, fd = new FormData(); fd.append('offset', v);
+    var tok = document.querySelector('meta[name=csrf-token]'); if (tok) { fd.append('csrf_token', tok.content); }
+    fetch("{{ save_url }}", { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); })
+      .then(function (r) { if (r.ok) { S.offset = r.offset; $('offSave').textContent = '已保存'; } });
+  };
+  // 缩略图：滚到附近才画，几百页的书也不卡
+  var thumbsBuilt = false, io = null;
+  function thumbs() {
+    if (thumbsBuilt || !S.doc) { return; } thumbsBuilt = true;
+    var box = $('thumbs');
+    io = new IntersectionObserver(function (es) {
+      es.forEach(function (en) {
+        if (!en.isIntersecting || en.target.dataset.done) { return; }
+        en.target.dataset.done = 1;
+        renderInto(+en.target.dataset.n, 0.25).then(function (c) { en.target.insertBefore(c, en.target.firstChild); });
+      });
+    }, { root: box, rootMargin: '400px' });
+    for (var i = 1; i <= S.n; i++) {
+      var d = document.createElement('div'); d.className = 'th'; d.dataset.n = i; d.innerHTML = '<div>' + i + '</div>';
+      d.onclick = (function (n) { return function () { show(n); }; })(i);
+      box.appendChild(d); io.observe(d);
+    }
+  }
+  pdfjsLib.getDocument({ url: "{{ pdf_url }}", withCredentials: true }).promise.then(function (doc) {
+    S.doc = doc; S.n = doc.numPages; $('np').textContent = S.n; show(1);
+    if ($('thumbs').style.display !== 'none') { thumbs(); }
+  }).catch(function (e) { view.innerHTML = '<div style="padding:40px;color:#c0392b">打不开这本课本：' + (e && e.message || e) + '</div>'; });
+})();
+</script>
+<script>
+/* ★ 2026-09-28：在 CRM 页的看书弹窗里打开时，Esc 关弹窗（焦点在 iframe 里，父页面收不到按键） */
+if (window.parent !== window) {
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !document.fullscreenElement) { window.parent.postMessage('lqCloseRead', location.origin); } });
+}
+</script>
+</body></html>

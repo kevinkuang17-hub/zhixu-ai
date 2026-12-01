@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+{# ★ 2026-10-23 家庭宠物墙（PRD 第六节）：客厅电视 / 闲置 iPad 打开，用绑定码登录，只看不操作。
+   两只主宠并排：状态、等级、今日打卡进度、连续打卡天数；底部滚动最近的好表现、本周合作目标合计；不显示排名、不并列比较积分；22:00 后自动暗屏。 #}
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>家庭宠物墙</title>
+<style>
+  html, body { margin:0; height:100%; overflow:hidden; font-family:"PingFang SC","Microsoft YaHei UI",sans-serif; color:#5A4A5E;
+               background:linear-gradient(160deg,#FFF0F5,#FFF8E7 50%,#EAF6FF); transition:filter 2s; }
+  body.dark { filter:brightness(.18); }
+  .bind { display:flex; flex-direction:column; align-items:center; justify-content:center; height:100%; gap:18px; }
+  .bind input { font-size:40px; letter-spacing:10px; text-align:center; width:280px; border:4px solid #FFD1DF; border-radius:24px; padding:12px; font-family:inherit; }
+  .bind button, .btn { font-size:24px; border:0; border-radius:999px; padding:14px 34px; background:linear-gradient(180deg,#FFA9C4,#FF7FA6); color:#fff; font-weight:800; box-shadow:0 6px 0 #E86A92; }
+  .pets { display:flex; justify-content:space-around; align-items:flex-end; height:calc(100% - 150px); padding:20px 3vw 0; gap:3vw; }
+  .pet { flex:1; max-width:46vw; text-align:center; background:rgba(255,255,255,.7); border-radius:44px; padding:18px 18px 22px; box-shadow:0 12px 40px rgba(255,143,177,.18); }
+  .pet .svg svg { width:min(30vw,46vh); height:auto; }
+  .pet .nm { font-size:3.2vh; font-weight:800; } .pet .ln { font-size:2.4vh; margin:6px 0 10px; min-height:3vh; }
+  .chips { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; }
+  .chip { background:#FFE3EC; color:#D2477A; border-radius:999px; padding:6px 16px; font-weight:800; font-size:2.2vh; }
+  .chip.f { background:#FFE2D1; color:#E0582F; } .chip.s { background:#E3F0FF; color:#2F6FB5; } .chip.w { background:#EDEDF5; color:#6B6B80; }
+  .foot { position:fixed; left:0; right:0; bottom:0; height:130px; background:rgba(255,255,255,.85); display:flex; align-items:center; gap:24px; padding:0 3vw; }
+  .coop { font-size:2.4vh; font-weight:800; white-space:nowrap; }
+  .wb { height:14px; width:22vw; background:#F3ECF5; border-radius:999px; overflow:hidden; margin-top:6px; } .wb i { display:block; height:100%; background:linear-gradient(90deg,#9FD0FF,#FF9FB3); }
+  .marq { flex:1; overflow:hidden; white-space:nowrap; font-size:2.4vh; }
+  .marq span { display:inline-block; padding-left:100%; animation:mq 30s linear infinite; }
+  @keyframes mq { to { transform:translateX(-100%); } }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="{{ url_for('static', filename='lqf_spin.js') }}"></script>
+<script>
+(function () {
+  var API = {{ url_for('lqf_wall')|tojson }}, K = '';
+  try { K = localStorage.getItem('pet_wall_k') || ''; } catch (e) {}
+  var app = document.getElementById('app'), ver = -1;
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function bind(msg) {
+    app.innerHTML = '<div class="bind"><div style="font-size:34px;font-weight:800">🐾 家庭宠物墙</div><div style="font-size:20px">输入家长在「家庭打卡 → 宠物 → 宠物墙」生成的 6 位绑定码</div>'
+      + '<input id="c" inputmode="numeric" maxlength="6"><button id="b">绑定</button><div style="color:#E0588A;font-size:18px">' + esc(msg || '') + '</div></div>';
+    document.getElementById('b').onclick = function () {
+      fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: document.getElementById('c').value }) })
+        .then(function (r) { return r.json(); }).then(function (d) { if (d.ok) { K = d.k; try { localStorage.setItem('pet_wall_k', K); } catch (e) {} tick(); } else { bind(d.error); } });
+    };
+  }
+  function draw(d) {
+    document.body.classList.toggle('dark', !!d.dark);
+    app.innerHTML = '<div class="pets">' + d.kids.map(function (k) {
+      var p = k.pet;
+      var pic = (k.fig && window.LqSpin) ? LqSpin.html(Object.assign({}, k.figv || {}, { img: k.fig }), p.svg, 'width:260px;height:260px', p.state !== 'normal') : p.svg;   // ★ 2026-11-10 宠物墙也会自己转
+      return '<div class="pet"><div class="svg">' + pic + '</div><div class="nm">' + esc(p.name) + '</div><div class="ln">“' + esc(k.line) + '”</div><div class="chips">'
+        + '<span class="chip">Lv' + p.level + ' · ' + esc(p.stage_label) + '</span><span class="chip f">🔥 连续 ' + k.streak + ' 天</span>'
+        + '<span class="chip s">今日 ' + k.tasks_done + ' / ' + k.tasks_total + '</span>' + (p.state !== 'normal' ? '<span class="chip w">' + esc(p.state_label) + '</span>' : '') + '</div></div>'; }).join('')
+      + '</div><div class="foot">' + (d.coop ? '<div class="coop">🤝 ' + esc(d.coop.title) + '：' + d.coop.progress + ' / ' + d.coop.target + (d.coop.done ? ' 🎉' : '') + '<div class="wb"><i style="width:' + Math.min(100, Math.round(100 * d.coop.progress / d.coop.target)) + '%"></i></div></div>' : '')
+      + '<div class="marq"><span>' + (d.praise.length ? d.praise.map(function (x) { return '⭐ ' + esc(x); }).join('　　') : '今天也一起加油吧！') + '</span></div></div>';
+  }
+  function tick() {
+    if (!K) { bind(); return; }
+    fetch(API + '?k=' + encodeURIComponent(K)).then(function (r) { return r.json(); }).then(function (d) {
+      if (!d.ok) { K = ''; try { localStorage.removeItem('pet_wall_k'); } catch (e) {} bind(d.error); return; }
+      if (d.ver !== ver || d.dark !== document.body.classList.contains('dark')) { ver = d.ver; draw(d); }
+    }, function () {});
+  }
+  tick(); setInterval(tick, 30000);
+})();
+</script>
+</body>
+</html>

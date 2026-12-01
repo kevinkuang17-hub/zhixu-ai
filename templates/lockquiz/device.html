@@ -1,0 +1,469 @@
+{% extends "base.html" %}
+{% block title %}{{ dev.name }} · 家庭答题{% endblock %}
+{% block page_title %}{{ dev.name }}{% endblock %}
+{% block topbar_actions %}
+<a href="{{ url_for('lq_home') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left"></i> 返回总览</a>
+
+{% endblock %}
+{% block content %}
+{# ★ 2026-09-25：一台电脑的全部远程设置。每个标签页一张独立表单（只存本页字段，不会互相清空）。
+   字段口径与电脑端 config.json 一致，保存时一律经 lockquiz_rules.normalize_config 校验。 #}
+{% include 'lockquiz/_style.html' %}
+<style>
+  .lq-tabs { overflow-x: auto; flex-wrap: nowrap; white-space: nowrap; }
+  .lq-code { font-size: 32px; letter-spacing: .25em; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .lq-row { border: 1px solid var(--card-border, rgba(0,0,0,.06)); border-radius: 8px; padding: 12px; margin-bottom: 12px; }
+</style>
+{% set ro = not can_edit %}
+
+{% if dev.kind == 'web' %}
+{# ★ 2026-09-25 网页版答题（iPad/手机）：没有电脑程序，这里给答题链接/二维码 + 苹果「屏幕使用时间」怎么配 #}
+<div class="card lq-card mb-3 border-primary"><div class="card-body">
+  <div class="row g-3 align-items-center">
+    <div class="col-12 col-md-4 text-center"><div style="max-width:220px;margin:auto">{{ web_qr|safe }}</div>
+      <div class="small text-secondary mt-1">用 iPad 相机扫这个码</div></div>
+    <div class="col-12 col-md-8">
+      <div class="fw-semibold mb-1"><i class="bi bi-tablet"></i> 答题链接</div>
+      <div class="input-group input-group-sm mb-2"><input class="form-control" value="{{ web_url }}" readonly id="lqWebUrl">
+        <button class="btn btn-outline-secondary" type="button" onclick="navigator.clipboard && navigator.clipboard.writeText(document.getElementById('lqWebUrl').value)">复制</button></div>
+      <ol class="small mb-2 ps-3">
+        <li>先在下面「答题成员」里加孩子（年级、科目、题数、学习进度）；</li>
+        <li>iPad 相机扫码 → 用 Safari 打开 → 点分享按钮 →「<b>添加到主屏幕</b>」，以后像 App 一样点开就是全屏答题；</li>
+        <li>你的 iPhone：设置 → 屏幕使用时间 → 选孩子 →「停用时间」和「App 限额」管住视频、游戏；
+          「始终允许」里加上 Safari（或只允许这个答题网址：内容和隐私访问限制 → App Store 与 iTunes 以外的内容 → Web 内容）；</li>
+        <li>孩子答完，你右上角铃铛会收到提醒（得分、积分）；要给 iPad 开放时间，就在 iPhone 上批准孩子的「请求更多时间」。</li>
+      </ol>
+      <div class="small text-secondary">苹果不允许任何第三方程序锁住 iPad，所以「答完题 → 放行」要你在 iPhone 上点一下批准，这一步没法自动。</div>
+      {% if can_edit %}<form method="post" class="mt-2" onsubmit="return confirm('旧链接会立刻作废，iPad 需要重新扫码、重新添加到主屏幕。继续吗？')">
+        <input type="hidden" name="act" value="reset_link"><button class="btn btn-sm btn-outline-secondary">重置链接（链接外泄时用）</button></form>{% endif %}
+    </div>
+  </div>
+</div></div>
+{% elif not dev.key_hash %}
+<div class="card lq-card mb-3 border-primary"><div class="card-body">
+  <div class="fw-semibold mb-2"><i class="bi bi-link-45deg"></i> 等待电脑配对</div>
+  {% if dev.pair_code and dev.pair_expires %}
+  <div class="small text-secondary">在孩子电脑上：开始菜单 →「锁屏答题-家长设置」→「远程管理」，填下面两项后点「配对」。</div>
+  <div class="row g-3 mt-1">
+    <div class="col-12 col-md-6"><div class="small text-secondary">服务地址</div><div class="fw-semibold text-break">{{ public_base }}</div></div>
+    <div class="col-12 col-md-6"><div class="small text-secondary">配对码（{{ dev.pair_expires.strftime('%H:%M') }} 前有效）</div><div class="lq-code">{{ dev.pair_code }}</div></div>
+  </div>
+  {% else %}<div class="small text-secondary">配对码已失效。</div>{% endif %}
+  {% if can_edit %}<form method="post" class="mt-2"><input type="hidden" name="act" value="repair">
+    <button class="btn btn-sm btn-outline-primary">重新生成配对码</button></form>{% endif %}
+</div></div>
+{% endif %}
+
+<ul class="nav nav-tabs lq-tabs mb-3" role="tablist">
+  {% set pc = dev.kind != 'web' %}
+  {% if pc %}<li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#tStatus">状态</a></li>{% endif %}
+  <li class="nav-item"><a class="nav-link {% if not pc %}active{% endif %}" data-bs-toggle="tab" href="#tMembers">答题成员</a></li>
+  {% if pc %}<li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tPeriods">上学时段</a></li>{% endif %}
+  <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tRules">{{ '其他规则' if pc else '过关规则' }}</a></li>
+  <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tFace">{{ '摄像头与讲解' if pc else '讲解' }}</a></li>
+  {% if pc %}<li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tPwd">家长密码</a></li>{% endif %}
+  <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tDev">电脑</a></li>
+</ul>
+
+<div class="tab-content">
+{# ───────── 状态 ───────── #}
+<div class="tab-pane fade {% if pc %}show active{% endif %}" id="tStatus">
+  {# ★ 2026-10-18「家庭答题，还需要支持可以远程开机，因为小孩关机了我们就无法开机了」：家里接入「路由器监控」的路由器替你发开机信号（网络唤醒） #}
+  <div class="card lq-card mb-3"><div class="card-body py-2">
+    <div class="d-flex align-items-center flex-wrap gap-2">
+      <i class="bi bi-power fs-5 text-primary"></i><b>远程开机</b>
+      {% if wol.rid and wol.mac %}<span class="small text-secondary">经路由器「{{ (wol_routers|selectattr('id', 'equalto', wol.rid)|map(attribute='name')|first) or wol.rid }}」唤醒 · MAC {{ wol.mac }}{% if wol.last_wake %} · 上次开机 {{ wol.last_wake }}{% endif %}</span>
+      {% else %}<span class="small text-secondary">还没设置：电脑关机后在这里一点就能开机（要家里的路由器已接入「路由器监控」）</span>{% endif %}
+      <span class="ms-auto"></span>
+      {% if can_edit %}<button type="button" class="btn btn-primary btn-sm" id="lqWake" data-std-icon="off" {% if not (wol.rid and wol.mac) %}disabled{% endif %}><i class="bi bi-power"></i> 远程开机</button>
+      {% if wol_routers %}<button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="collapse" data-bs-target="#lqWolSet" data-std-icon="off"><i class="bi bi-gear"></i> 设置</button>{% endif %}{% endif %}
+    </div>
+    {% if can_edit and wol_routers %}
+    <div class="collapse {% if not (wol.rid and wol.mac) %}show{% endif %}" id="lqWolSet"><hr class="my-2">
+      <div class="row g-2 align-items-end small">
+        <div class="col-md-4"><label class="form-label small mb-0" for="lqWolR">用哪台路由器唤醒（和这台电脑在同一个家里网络）</label>
+          <select id="lqWolR" class="form-select form-select-sm" data-search="on"><option value="">— 选路由器 —</option>
+            {% for r in wol_routers %}<option value="{{ r.id }}" {% if wol.rid == r.id %}selected{% endif %}>{{ r.name }}</option>{% endfor %}</select></div>
+        <div class="col-md-4"><label class="form-label small mb-0" for="lqWolM">电脑网卡 MAC</label>
+          <div class="input-group input-group-sm"><input id="lqWolM" class="form-control font-monospace" value="{{ wol.mac or '' }}" placeholder="AA:BB:CC:DD:EE:FF">
+            <button type="button" class="btn btn-outline-secondary" id="lqWolFind" data-std-icon="off" title="按电脑主机名「{{ dev.hostname or '—' }}」在路由器的在线设备里找"><i class="bi bi-search"></i> 自动查找</button></div></div>
+        <div class="col-md-4"><button type="button" class="btn btn-primary btn-sm" id="lqWolSave">保存</button></div>
+      </div>
+      <div class="small text-secondary mt-2">第一次用要在孩子电脑上做好三件事（只做一次）：① 开机进 BIOS，打开 <b>Wake on LAN</b>（有的叫「PCI-E 唤醒 / Power On By PCI-E」）；
+        ② Windows「控制面板 → 电源选项 → 选择电源按钮的功能」里<b>关掉「启用快速启动」</b>；③ 设备管理器 → 网卡 → 电源管理，勾上「允许此设备唤醒计算机」。
+        电脑要<b>插网线</b>（无线网卡大多不支持唤醒）并接着电源。自动查找时电脑要开着。</div>
+    </div>{% endif %}
+  </div></div>
+  <div class="card lq-card mb-3"><div class="card-body">
+    <div class="row g-3 small">
+      <div class="col-6 col-md-3"><div class="text-secondary">连接</div>
+        <div class="fw-semibold" data-lq-live="{{ dev.id }}">{% if not dev.key_hash %}待配对{% elif online %}<span class="text-success">在线</span>{% else %}离线{% endif %}</div></div>
+      <div class="col-6 col-md-3"><div class="text-secondary">最后同步</div><div class="fw-semibold" data-lq-last="{{ dev.id }}">{{ dev.last_seen.strftime('%m-%d %H:%M:%S') if dev.last_seen else '—' }}</div></div>
+      <div class="col-6 col-md-3"><div class="text-secondary">电脑名 / 版本</div><div class="fw-semibold">{{ dev.hostname or '—' }} / {{ dev.client_version or '—' }}</div></div>
+      <div class="col-6 col-md-3"><div class="text-secondary">设置版本</div><div class="fw-semibold">第 {{ dev.config_version or 0 }} 版</div></div>
+    </div>
+    {% if dev.kind != 'web' and dev.key_hash %}
+    {# ★ 2026-10-22 现场：「在 CRM 系统端展示电脑目前的状态，是解锁，还是答题，还是休息」+ 「做个监控软件…一律发现马上关闭回到主页」—— 锁屏界面每 15 秒报一次细分状态和监控动作 #}
+    <hr class="my-2"><div class="small d-flex flex-wrap align-items-center gap-2"><b>电脑现在：</b>
+      <span data-lq-state="{{ dev.id }}">{% if pc_state.text %}<span class="badge text-bg-{{ pc_state.cls }}" data-lq-cd="{{ pc_state.left }}">{{ pc_state.text }}</span>{% if pc_state.why %} <span class="text-secondary">{{ pc_state.why }}</span>{% endif %}{% else %}<span class="text-secondary">还没收到状态（电脑端 2.59 起每 15 秒上报）</span>{% endif %}</span>
+      <span class="text-secondary">锁屏时监控会藏起任务栏、关掉冒出来的浏览器 / 播放器、把别的程序最小化；只有答题通过或家长解锁才放开。</span></div>
+    <div class="small mt-1" data-lq-guard="{{ dev.id }}">{% if pc_state.guard %}<div class="text-secondary">监控最近处理：</div>
+      <ul class="mb-0 ps-3">{% for g in pc_state.guard|reverse %}<li>{{ g.t }} {{ guard_acts.get(g.act, g.act) }} <code>{{ g.exe }}</code>{% if g.title %} 「{{ g.title }}」{% endif %}</li>{% endfor %}</ul>{% endif %}</div>
+    {% endif %}
+    {% if status.get('face') %}{% set fc = status.face %}
+    {# ★ 2026-09-27 现场：「模型下载了，怎么看才知道是什么模型」—— 电脑同步时上报用的哪种识别、每个孩子的登记照 #}
+    <div class="small mb-2"><b>人脸识别：</b>
+      {% if fc.models and fc.api and not fc.err %}<span class="text-success">深度模型已在这台电脑上（YuNet + SFace）</span>
+      {% elif fc.err %}<span class="text-danger">深度模型加载出错，用的是原来的办法：{{ fc.err }}</span>
+      {% else %}<span class="text-warning">深度模型还没下载到这台电脑，用的是原来的办法（LBPH）</span>{% endif %}
+      {% for n, m in (fc.members or {}).items() %}<div>「{{ n }}」：登记照 {{ m.photos }} 张，新方式 {{ m.sf }} 张 ——
+        {% if fc.models and fc.api and not fc.err and m.sf %}<span class="text-success">用深度识别</span>
+        {% elif fc.models and fc.api and not fc.err %}<span class="text-warning">还没新方式登记照：在电脑「家长设置 → 摄像头」给他重拍 3 张</span>
+        {% else %}<span class="text-secondary">用原来的办法</span>{% endif %}</div>{% endfor %}</div>{% endif %}
+    {% if status.get('users') %}
+    <hr><div class="small fw-semibold mb-1">各 Windows 账户今天的情况</div>
+    <div class="table-responsive"><table class="table table-sm mb-0" data-no-search data-no-sort>
+      <thead><tr><th>账户</th><th>状态</th><th>今天完成的时段</th><th>最近解锁</th></tr></thead>
+      <tbody>{% for u, s in status.get('users', {}).items() %}
+        <tr><td>{{ u }}</td><td>{{ s.get('screen') or '正常使用' }}</td><td>{{ (s.get('done') or [])|join('、') or '—' }}</td>
+          <td>{{ (s.get('last_unlock') or '')[11:16] or '—' }}</td></tr>{% endfor %}</tbody></table></div>
+    {% endif %}
+    {# ★ 2026-10-08 现场：「电脑在线，系统显示还是离线」—— 把电脑报上来的线索和处理办法都摆出来 #}
+    {% if dev.key_hash and not online %}<div class="alert alert-warning py-2 small mt-2 mb-0" id="lqOfflineDiag">
+      <b>电脑开着却显示离线？</b>在线只看孩子电脑上的「同步服务」（后台计划任务，不是锁屏界面）有没有在 2 分钟内报到；锁屏能用不代表同步服务在跑。
+      {% if diag.tips %}<ul class="mb-1 mt-1 ps-3">{% for t in diag.tips %}<li>{{ t }}</li>{% endfor %}</ul>{% endif %}
+      {% if diag.hb.get('at') %}<div>电脑最后一次心跳：{{ diag.hb.get('at') }}{% if diag.hb.get('sync_ok_at') %} · 最后一次同步成功：{{ diag.hb.get('sync_ok_at') }}{% endif %}{% if diag.hb.get('boot') %} · 同步服务启动于：{{ diag.hb.get('boot') }}{% endif %}</div>{% endif %}
+      <div class="mt-1"><b>到孩子电脑上处理（任选一种）：</b></div>
+      <ol class="mb-1 ps-3">
+        <li>开始菜单 →「锁屏答题-家长设置」→「远程管理」→「同步服务自查」点「检查」，再点「修复 / 重启同步服务」。</li>
+        <li>或者右键开始按钮 →「终端（管理员）」，粘贴这一行回车，马上拉起同步服务：<br><code>schtasks /run /tn LockQuizSync</code><br>
+          半分钟后刷新本页。还是离线就看日志最后几行：<br><code>Get-Content C:\ProgramData\LockQuiz\secret\sync.log -Tail 20</code></li>
+        {% if diag.old %}<li>电脑版本旧（{{ dev.client_version }}）：把最新安装包{% if diag.latest %}（{{ diag.latest }}）{% endif %}拷到电脑上，以管理员身份运行 install.bat 覆盖安装（设置和配对都保留）。</li>{% endif %}
+      </ol>
+    </div>{% endif %}
+    {% if (cfg.get('face_skip_until') or 0) > now_ts %}<div class="alert alert-warning py-1 small mt-2 mb-0">🧪 家长测试中：这台电脑暂时不用人脸识别，到 {{ fmt_ts(cfg.get('face_skip_until')) }} 自动恢复（也可以点「恢复人脸识别」）</div>{% endif %}
+    {% if (cfg.get('hard_lock_at') or 0) > 0 %}<div class="alert alert-danger py-1 small mt-2 mb-0"><i class="bi bi-lock-fill"></i> 家长已锁定这台电脑（答题也解不开），点「立即开放」或「恢复正常」解除</div>{% endif %}
+    {% if cfg.get('pause_date') %}<div class="alert alert-secondary py-1 small mt-2 mb-0">已暂停：{{ cfg.get('pause_date') }} 这一天不锁屏</div>{% endif %}
+    {% if (cfg.get('remote_override_until') or 0) > now_ts %}<div class="alert alert-info py-1 small mt-2 mb-0">临时开放中，还剩约 {{ (((cfg.get('remote_override_until') or 0) - now_ts) / 60)|round|int }} 分钟</div>{% endif %}
+  </div></div>
+  {% if can_edit and dev.key_hash %}
+  <div class="card lq-card"><div class="card-header py-2 fw-semibold">远程操作</div><div class="card-body">
+    <form method="post" class="d-flex flex-wrap gap-2 align-items-center">
+      <input type="hidden" name="act" value="quick">
+      <button name="q" value="lock" class="btn btn-sm btn-danger"><i class="bi bi-lock-fill"></i> 立即锁定</button>
+      <button name="q" value="open_now" class="btn btn-sm btn-success"><i class="bi bi-unlock-fill"></i> 立即开放（到今晚）</button>
+      {% if (cfg.get('face_skip_until') or 0) > now_ts %}<button name="q" value="face_unskip" class="btn btn-sm btn-outline-dark">🧪 恢复人脸识别</button>
+      {% else %}<button name="q" value="face_skip" class="btn btn-sm btn-outline-dark" title="家长测试用：1 小时内选名字、答题都不用人脸识别，到点自动恢复">🧪 测试：免人脸识别 1 小时</button>{% endif %}
+      <div class="input-group input-group-sm" style="width:auto">
+        <input type="number" name="minutes" value="60" min="5" max="600" step="1" class="form-control" style="width:80px">
+        <button name="q" value="open" class="btn btn-light"><i class="bi bi-unlock"></i> 分钟 · 临时开放</button></div>
+      <button name="q" value="force" class="btn btn-sm btn-light"><i class="bi bi-pencil-square"></i> 现在答一轮题</button>
+      <button name="q" value="pause" class="btn btn-sm btn-light"><i class="bi bi-pause-circle"></i> 今天暂停答题</button>
+      <button name="q" value="unpause" class="btn btn-sm btn-light"><i class="bi bi-arrow-counterclockwise"></i> 恢复正常</button>
+    </form>
+    <div class="form-text">电脑在线时几秒内生效（电脑端 2.80 起；旧版本约半分钟）；离线的话下次联网生效。「立即锁定」：整屏锁住、答题也解不开，点「立即开放」或「恢复正常」解除（在电脑上输家长密码也能开）；
+      「立即开放」：不用答题，放行到今晚 24 点，正在显示的答题 / 休息界面马上关，明天恢复正常规则。电脑端 2.80 起支持（旧版本「立即锁定」只会弹出答题）。</div>
+  </div></div>
+  {% endif %}
+</div>
+
+{# ───────── 成员 ───────── #}
+<div class="tab-pane fade {% if not pc %}show active{% endif %}" id="tMembers">
+<form method="post"><input type="hidden" name="act" value="members"><input type="hidden" name="tab" value="tMembers">
+  <div class="small text-secondary mb-2">每个孩子单独设年级、科目、每次题数。改了年级请先保存一次，科目会按新年级刷新。
+    成员名要和「积分与兑换」里的孩子名一致，积分才会记到一起。</div>
+  {% set ms = (cfg.get('members') or []) + [{'name': '', 'grade': '三年级', 'subjects': [], 'count': 10, 'windows_user': ''}] %}
+  {% for m in ms %}{% set i = loop.index0 %}
+  <div class="lq-row">
+    <div class="row g-2">
+      <div class="col-6 col-md-3"><label class="form-label small">{{ '新增成员' if not m.name else '姓名' }}</label>
+        <input name="m-{{ i }}-name" value="{{ m.name }}" class="form-control form-control-sm" maxlength="20" {% if ro %}disabled{% endif %}></div>
+      <div class="col-6 col-md-3"><label class="form-label small">年级</label>
+        <select name="m-{{ i }}-grade" class="form-select form-select-sm lq-grade" data-idx="{{ i }}" {% if ro %}disabled{% endif %}>
+          {% for g in grades %}<option {% if g == m.grade %}selected{% endif %}>{{ g }}</option>{% endfor %}</select></div>
+      <div class="col-6 col-md-2"><label class="form-label small">每次题数</label>
+        <input type="number" name="m-{{ i }}-count" value="{{ m.count or 10 }}" min="1" max="50" class="form-control form-control-sm" {% if ro %}disabled{% endif %}></div>
+      <div class="col-6 col-md-4"><label class="form-label small">绑定 Windows 账户（选填）</label>
+        <input name="m-{{ i }}-wu" value="{{ m.windows_user or '' }}" class="form-control form-control-sm" {% if ro %}disabled{% endif %}></div>
+      <div class="col-12 col-md-6"><label class="form-label small">学习进度（只出学到这里的内容）</label>
+        <select name="m-{{ i }}-prog" class="form-select form-select-sm" {% if ro %}disabled{% endif %}>
+          {% for k, t in progress_choices %}<option value="{{ k }}" {% if (m.progress or 'auto') == k %}selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+        <div class="form-text">{% if (m.progress or 'auto') == 'auto' %}按今天估算：已学到本学年约 {{ (progress_value('auto', today) * 100)|round|int }}%（上学期 9 月→1 月下旬，下学期 2 月下旬→6 月底）{% endif %}
+          设了下面「课本页码」的科目以页码为准。</div></div>
+      <div class="col-6 col-md-3"><label class="form-label small">学校（选填，报表用）</label>
+        <input name="m-{{ i }}-school" value="{{ m.school or (kid_info.get(m.name).school if kid_info.get(m.name) else '') or '' }}" class="form-control form-control-sm" maxlength="40" placeholder="如：某某小学" {% if ro %}disabled{% endif %}></div>
+      <div class="col-6 col-md-3"><label class="form-label small">班级（选填）</label>
+        <input name="m-{{ i }}-class" value="{{ m.class_name or (kid_info.get(m.name).class_name if kid_info.get(m.name) else '') or '' }}" class="form-control form-control-sm" maxlength="20" placeholder="如：三（1）班" {% if ro %}disabled{% endif %}></div>
+      <div class="col-12 col-md-6"><label class="form-label small">地区（省 / 市 / 县，选填）</label>
+        <input name="m-{{ i }}-region" value="{{ m.region or '' }}" data-region-picker class="form-control form-control-sm" placeholder="如：江西省 南昌市 某县" maxlength="40" {% if ro %}disabled{% endif %}>
+        <div class="form-text">各地用的教材版本不同，下面按孩子学校实际用的课本选。</div></div>
+      {# ★ 2026-09-25 现场：「老师说今天学到 P6，就从 P6 之前出，再加 P7 预习」—— 每科选课本、填页码 #}
+      {% set _bk = m.books or {} %}
+      {% for s in all_subjects if books_for(m.grade, s) %}{% set b = _bk.get(s, {}) %}{% set _rd = region_default(m.region, m.grade, s) if m.region else None %}
+      <div class="col-12"><div class="border rounded p-2 small">
+        <div class="row g-2 align-items-end">
+          <div class="col-12 col-md-5"><label class="form-label small mb-0">{{ s }} · 课本</label>
+            <select name="m-{{ i }}-book-{{ s }}" class="form-select form-select-sm" {% if ro %}disabled{% endif %}>
+              {# ★ 2026-09-28：「没选」= 跟随地区默认（答题时按地区规则出题，规则改了自动跟着变）；「不按课本」要明确选 #}
+              <option value="" {% if not b.book %}selected{% endif %}>{% if _rd %}跟随地区默认：{{ all_books_map.get(_rd, {}).get('title', _rd) }}{% else %}跟随地区默认（{{ '这个地区' if m.region else '没填地区' }}还没设默认课本 → 按学习进度）{% endif %}</option>
+              <option value="-" {% if b.book == '-' %}selected{% endif %}>不按课本（按上面的学习进度）</option>
+              {% for k, t in books_for(m.grade, s) %}<option value="{{ k }}" {% if b.book == k %}selected{% endif %}>{{ t }}{% if _rd == k %}（本地区默认）{% endif %}</option>{% endfor %}</select></div>
+          <div class="col-6 col-md-2"><label class="form-label small mb-0">学到第几页</label>
+            <input type="number" name="m-{{ i }}-page-{{ s }}" value="{{ b.page or '' }}" min="0" max="300" class="form-control form-control-sm" placeholder="如 6" {% if ro %}disabled{% endif %}></div>
+          <div class="col-6 col-md-2"><label class="form-label small mb-0">预习几页</label>
+            <input type="number" name="m-{{ i }}-pre-{{ s }}" value="{{ b.preview if b.preview is defined else 1 }}" min="0" max="20" class="form-control form-control-sm" {% if ro %}disabled{% endif %}></div>
+          <div class="col-12 col-md-3 text-secondary">{% if b.book and b.book != '-' and b.page %}{% set cur = unit_at(b.book, b.page) %}{% set sets = unit_sets(b.book, b.page, b.preview or 0) %}
+            第 {{ b.page }} 页：{{ cur.title if cur else '还没到第一单元' }}{% if sets[1] %}；预习：{{ sets[1]|map(attribute='title')|join('、') }}{% endif %}
+            {% elif b.book == '-' %}按学习进度出题{% elif b.book %}没填页码：按日期估算{% elif _rd %}按地区默认课本出题，页码按日期估算（要按实际进度就在上面选这本书、填页码）{% endif %}</div>
+        </div></div></div>
+      {% endfor %}
+      <div class="col-12"><label class="form-label small">科目</label>
+        <div class="d-flex flex-wrap gap-3 lq-subs" id="lqSubs{{ i }}">
+          {% for s in all_subjects %}
+          <label class="small lq-sub" data-sub="{{ s }}" {% if s not in subjects_for(m.grade) %}style="display:none"{% endif %}>
+            <input type="checkbox" name="m-{{ i }}-subjects" value="{{ s }}" {% if s in (m.subjects or []) %}checked{% endif %} {% if ro %}disabled{% endif %}> {{ s }}</label>
+          {% endfor %}</div></div>
+      {% if m.name %}<div class="col-12"><label class="small text-danger"><input type="checkbox" name="m-{{ i }}-del" value="1" {% if ro %}disabled{% endif %}> 删除这个成员</label></div>{% endif %}
+    </div>
+  </div>
+  {% endfor %}
+  {% if can_edit %}<button class="btn btn-primary">保存成员</button>{% endif %}
+</form>
+</div>
+
+{# ───────── 上学时段 ───────── #}
+<div class="tab-pane fade" id="tPeriods">
+<form method="post"><input type="hidden" name="act" value="periods"><input type="hidden" name="tab" value="tPeriods">
+  <div class="card lq-card mb-3"><div class="card-body">
+    <label class="d-block"><input type="checkbox" name="use_periods" value="1" {% if cfg.get('use_periods') %}checked{% endif %} {% if ro %}disabled{% endif %}>
+      启用「按上学时间开放」：只在下面的时段能用电脑，每个时段开始先答题</label>
+    <label class="d-block mt-1"><input type="checkbox" name="lock_outside" value="1" {% if cfg.get('lock_outside', True) %}checked{% endif %} {% if ro %}disabled{% endif %}>
+      时段外电脑不能用（显示「休息时间」）</label>
+    <div class="row g-2 mt-1">
+      <div class="col-6 col-md-3"><label class="form-label small">休息时间家长密码临时开放（分钟）</label>
+        <input type="number" name="parent_unlock_minutes" value="{{ cfg.get('parent_unlock_minutes', 60) }}" min="5" max="600" class="form-control form-control-sm" {% if ro %}disabled{% endif %}></div>
+      <div class="col-6 col-md-3"><label class="form-label small">结束前几分钟提醒</label>
+        <input type="number" name="warn_minutes" value="{{ cfg.get('warn_minutes', 5) }}" min="0" max="30" class="form-control form-control-sm" {% if ro %}disabled{% endif %}></div>
+      <div class="col-6 col-md-3"><label class="form-label small">锁屏没人用几分钟后关屏幕（0 = 不关）</label>
+        <input type="number" name="screen_off_min" value="{{ cfg.get('screen_off_min', 5) }}" min="0" max="60" class="form-control form-control-sm" {% if ro %}disabled{% endif %}>
+        <div class="form-text">先关摄像头再关显示器；动一下鼠标或按键就亮</div></div>
+      <div class="col-6 col-md-3"><label class="form-label small">英语视频课（分钟，0 = 不上）</label>
+        <input type="number" name="video_lesson_minutes" value="{{ cfg.get('video_lesson_minutes', 10) }}" min="0" max="20" class="form-control form-control-sm" {% if ro %}disabled{% endif %}>
+        <div class="form-text">每天第一次解锁先上一节，按课本当前单元现场出；上完考课上内容（含听写），按分数档发积分</div></div>
+      <div class="col-6 col-md-3"><label class="form-label small">每题限时（秒，0 = 不限时；时间到按答错）</label>
+        <input type="number" name="question_seconds" value="{{ cfg.get('question_seconds', 60) }}" min="0" max="600" class="form-control form-control-sm" {% if ro %}disabled{% endif %}>
+        <div class="form-text">电脑锁屏和网页答题都按它倒计时；最后 10 秒变红，时间到按答错算、进错题本</div></div>
+    </div>
+    <hr class="my-2">
+    {# ★ 2026-10-07 跟国务院放假安排：法定假日（含调休）按周六时段，调休补班的周末按工作日时段（电脑端 2.43 起） #}
+    <label class="d-block"><input type="checkbox" name="follow_cn_holidays" value="1" {% if cfg.get('follow_cn_holidays', True) %}checked{% endif %} {% if ro %}disabled{% endif %}>
+      跟国家放假安排（国务院每年的通知）：法定假日按「周六」的时段，<b>调休补班</b>的周末按工作日时段</label>
+    <label class="d-block"><input type="checkbox" name="holiday_mode" value="1" {% if cfg.get('holiday_mode') %}checked{% endif %} {% if ro %}disabled{% endif %}>
+      寒暑假模式：周一到周五也按「周六」的时段开放</label>
+    <div class="row g-2 mt-1">
+      <div class="col-6 col-md-3"><label class="form-label small">从</label><input type="date" name="holiday_start" value="{{ cfg.get('holiday_start', '') }}" class="form-control form-control-sm" {% if ro %}disabled{% endif %}></div>
+      <div class="col-6 col-md-3"><label class="form-label small">到（留空=一直）</label><input type="date" name="holiday_end" value="{{ cfg.get('holiday_end', '') }}" class="form-control form-control-sm" {% if ro %}disabled{% endif %}></div>
+    </div>
+  </div></div>
+  {% set ps = (cfg.get('periods') or []) + [{'name': '', 'days': [0,1,2,3,4], 'start': '', 'end': '', 'subject_mode': 'member', 'subjects': [], 'count': 0, 'requiz_minutes': 0}] %}
+  {% for p in ps %}{% set i = loop.index0 %}
+  <div class="lq-row">
+    <div class="row g-2">
+      <div class="col-12 col-md-3"><label class="form-label small">{{ '新增时段' if not p.start else '名称' }}</label>
+        <input name="p-{{ i }}-name" value="{{ p.name }}" class="form-control form-control-sm" placeholder="如：工作日晚上" {% if ro %}disabled{% endif %}></div>
+      <div class="col-6 col-md-2"><label class="form-label small">开始</label>
+        <input type="time" name="p-{{ i }}-start" value="{{ p.start }}" class="form-control form-control-sm" {% if ro %}disabled{% endif %}></div>
+      <div class="col-6 col-md-2"><label class="form-label small">结束</label>
+        <input type="time" name="p-{{ i }}-end" value="{{ p.end }}" class="form-control form-control-sm" {% if ro %}disabled{% endif %}></div>
+      <div class="col-12 col-md-5"><label class="form-label small">星期</label>
+        <div class="d-flex flex-wrap gap-2">{% for d in days %}<label class="small"><input type="checkbox" name="p-{{ i }}-days" value="{{ loop.index0 }}" {% if loop.index0 in (p.days or []) %}checked{% endif %} {% if ro %}disabled{% endif %}> {{ d }}</label>{% endfor %}</div></div>
+      <div class="col-12 col-md-4"><label class="form-label small">本时段科目</label>
+        <select name="p-{{ i }}-mode" class="form-select form-select-sm" {% if ro %}disabled{% endif %}>
+          <option value="member" {% if p.subject_mode == 'member' %}selected{% endif %}>按成员设置的科目</option>
+          <option value="all" {% if p.subject_mode == 'all' %}selected{% endif %}>该年级全部科目</option>
+          <option value="custom" {% if p.subject_mode == 'custom' %}selected{% endif %}>指定科目（下面勾）</option></select></div>
+      <div class="col-6 col-md-2"><label class="form-label small">题数（0=按成员）</label>
+        <input type="number" name="p-{{ i }}-count" value="{{ p.count or 0 }}" min="0" max="50" class="form-control form-control-sm" {% if ro %}disabled{% endif %}></div>
+      <div class="col-6 col-md-3"><label class="form-label small">每隔几分钟再答（0=不）</label>
+        <input type="number" name="p-{{ i }}-rq" value="{{ p.requiz_minutes or 0 }}" min="0" max="600" step="1" class="form-control form-control-sm" {% if ro %}disabled{% endif %}></div>
+      <div class="col-12"><div class="d-flex flex-wrap gap-3">{% for s in all_subjects %}<label class="small"><input type="checkbox" name="p-{{ i }}-subjects" value="{{ s }}" {% if s in (p.subjects or []) %}checked{% endif %} {% if ro %}disabled{% endif %}> {{ s }}</label>{% endfor %}</div></div>
+      {% if p.start %}<div class="col-12"><label class="small text-danger"><input type="checkbox" name="p-{{ i }}-del" value="1" {% if ro %}disabled{% endif %}> 删除这个时段</label></div>{% endif %}
+    </div>
+  </div>
+  {% endfor %}
+  {% if can_edit %}<div class="d-flex flex-wrap gap-2">
+    <button class="btn btn-primary">保存时段</button>
+    <button name="preset" value="1" class="btn btn-outline-secondary" onclick="return confirm('会替换现在的时段：工作日晚上 18:30-20:30；周末 9:00-11:30、14:30-17:00。继续吗？')">一键套用上学作息</button>
+  </div>{% endif %}
+</form>
+</div>
+
+{# ───────── 其他规则 ───────── #}
+<div class="tab-pane fade" id="tRules">
+<form method="post" class="card lq-card"><div class="card-body">
+  <input type="hidden" name="act" value="rules"><input type="hidden" name="tab" value="tRules">
+  {% if pc %}
+  <label class="d-block"><input type="checkbox" name="lock_on_login" value="1" {% if cfg.get('lock_on_login', True) %}checked{% endif %} {% if ro %}disabled{% endif %}> 开机/登录时要答题</label>
+  <div class="ms-4 small">
+    <label class="me-3"><input type="radio" name="login_mode" value="daily" {% if cfg.get('login_mode', 'daily') == 'daily' %}checked{% endif %} {% if ro %}disabled{% endif %}> 每天第一次登录</label>
+    <label><input type="radio" name="login_mode" value="every" {% if cfg.get('login_mode') == 'every' %}checked{% endif %} {% if ro %}disabled{% endif %}> 每次登录</label></div>
+  {% endif %}
+  <div class="row g-2 mt-2">
+    {% if pc %}<div class="col-12 col-md-4"><label class="form-label small">答完后可用多少分钟再答（0=不限）</label>
+      <input type="number" name="unlock_minutes" value="{{ cfg.get('unlock_minutes', 0) }}" min="0" max="600" step="1" class="form-control form-control-sm" {% if ro %}disabled{% endif %}></div>{% endif %}
+    <div class="col-12 col-md-4"><label class="form-label small">过关规则</label>
+      <select name="pass_mode" class="form-select form-select-sm" {% if ro %}disabled{% endif %}>
+        <option value="all_correct" {% if cfg.get('pass_mode', 'all_correct') == 'all_correct' %}selected{% endif %}>必须答对设定题数</option>
+        <option value="rate" {% if cfg.get('pass_mode') == 'rate' %}selected{% endif %}>正确率达标</option></select></div>
+    <div class="col-12 col-md-4"><label class="form-label small">正确率要求（%）</label>
+      <input type="number" name="pass_rate" value="{{ cfg.get('pass_rate', 80) }}" min="10" max="100" step="1" class="form-control form-control-sm" {% if ro %}disabled{% endif %}></div>
+  </div>
+  {% if pc %}
+  <label class="d-block mt-2"><input type="checkbox" name="block_taskmgr" value="1" {% if cfg.get('block_taskmgr', True) %}checked{% endif %} {% if ro %}disabled{% endif %}> 锁屏期间禁用任务管理器</label>
+  <label class="d-block"><input type="checkbox" name="block_taskmgr_always" value="1" {% if cfg.get('block_taskmgr_always') %}checked{% endif %} {% if ro %}disabled{% endif %}> 孩子账户始终禁用任务管理器</label>
+  <label class="d-block"><input type="checkbox" name="block_video" value="1" {% if cfg.get('block_video', True) %}checked{% endif %} {% if ro %}disabled{% endif %}> 答题解锁后也不许看视频（爱奇艺 / 优酷 / 腾讯视频 / B 站 / 抖音等网站和软件一打开就关掉；家长解锁不受影响）</label>
+  <label class="form-label small mt-2">不需要答题的 Windows 账户（逗号隔开，一般填家长自己的）</label>
+  <input name="exempt_users" value="{{ (cfg.get('exempt_users') or [])|join(', ') }}" class="form-control form-control-sm" {% if ro %}disabled{% endif %}>
+  {% endif %}
+  <div class="form-text">得分奖励的档位在「奖励设置」里改（整个家庭共用，不分电脑）。</div>
+  {% if can_edit %}<button class="btn btn-primary mt-3">保存规则</button>{% endif %}
+</div></form>
+</div>
+
+{# ───────── 摄像头与讲解（2026-09-25） ───────── #}
+<div class="tab-pane fade" id="tFace">
+<form method="post" class="card lq-card"><div class="card-body">
+  <input type="hidden" name="act" value="face"><input type="hidden" name="tab" value="tFace">
+  {% if pc %}
+  <div class="fw-semibold mb-1">摄像头（证明是本人在答题）</div>
+  {% for k, v in face_modes %}<label class="d-block"><input type="radio" name="face_mode" value="{{ k }}" {% if cfg.get('face_mode', 'off') == k %}checked{% endif %} {% if ro %}disabled{% endif %}> {{ v }}</label>{% endfor %}
+  <div class="form-text mb-2">开启后答题开始、中途随机一次、交卷时各拍一张，锁屏上一直显示「摄像头已开启」。人脸核验要先在孩子电脑的「家长设置 → 摄像头」里给每个孩子登记 3 张照片。</div>
+  <label class="d-block"><input type="checkbox" name="face_auto" value="1" {% if cfg.get('face_auto') %}checked{% endif %} {% if ro %}disabled{% endif %}>
+    <b>自动判断</b>：明显不像本人 / 没拍到人 → 自动作废本次积分；多人、拿不准、摄像头打不开 → 仍推送「人脸复核」给人看</label>
+  <div class="form-text">不勾（默认）：凡是存疑一律积分暂扣、推送「人脸复核」，由家长或有复核权限的人判断。两种方式事后都能改判。</div>
+  <label class="d-block mt-1"><input type="checkbox" name="face_gate" value="1" {% if cfg.get('face_gate', True) %}checked{% endif %} {% if ro %}disabled{% endif %}>
+    <b>先认人脸再答题</b>：点了名字先拍照核验，认出是本人才出题（防止点兄弟姐妹的名字替答；连续 3 次不过要家长处理）</label>
+  {# ★ 2026-09-29 现场：「我去都可以识别到是本人」→ 活体检测 + AI 核对是不是小孩 #}
+  <label class="d-block mt-1"><input type="checkbox" name="face_live" value="1" {% if cfg.get('face_live', True) %}checked{% endif %} {% if ro %}disabled{% endif %}>
+    <b>活体检测</b>：认出人脸后要左右转一下头才算过（防拿照片、手机视频对着摄像头；这台电脑没用上深度识别时自动跳过）</label>
+  <label class="d-block mt-1"><input type="checkbox" name="face_ai" value="1" {% if cfg.get('face_ai') %}checked{% endif %} {% if ro %}disabled{% endif %}>
+    <b>AI 核对是不是小孩</b>：核验通过的那张照片交看图 AI 判年龄段，看出是大人就记「疑似大人代答」、积分暂扣等你看
+    <span class="text-secondary">（照片会发给云端 AI 处理；每次约几分钱，记进 AI 用量）</span></label>
+  <div class="row g-2 mt-1"><div class="col-12 col-md-4"><label class="form-label small">核验严格程度</label>
+    <select name="face_strict" class="form-select form-select-sm" {% if ro %}disabled{% endif %}>
+      {% for k, v in [('loose', '宽松（少误判，易被替答）'), ('normal', '标准'), ('strict', '严格（防替答，误判多）')] %}<option value="{{ k }}" {% if cfg.get('face_strict', 'normal') == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></div></div>
+  <hr>
+  <div class="fw-semibold mb-1">输入</div>
+  <label class="d-block"><input type="checkbox" name="show_keypad" value="1" {% if cfg.get('show_keypad', True) %}checked{% endif %} {% if ro %}disabled{% endif %}>
+    填空题显示屏幕键盘（触摸屏电脑必开：锁屏会盖住系统自带的触摸键盘）</label>
+  {% else %}<input type="hidden" name="face_mode" value="off"><input type="hidden" name="show_keypad" value="1">{% endif %}
+  <div class="fw-semibold mb-1 mt-2">会听、会讲（电脑端 2.79 / 网页答题）</div>
+  <label class="d-block">自动朗读题目
+    <select name="auto_read" class="form-select form-select-sm d-inline-block w-auto" {% if ro %}disabled{% endif %}>
+      {% for k, v in auto_read_opts.items() %}<option value="{{ k }}" {% if cfg.get('auto_read', 'auto') == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
+    </select></label>
+  <label class="d-block"><input type="checkbox" name="voice_answer" value="1" {% if cfg.get('voice_answer', True) %}checked{% endif %} {% if ro %}disabled{% endif %}>
+    「🎤 说答案」：孩子可以直接说出答案（数字、选项、「第二个」都认；拼写题要一个字母一个字母说）</label>
+  <label class="d-block"><input type="checkbox" name="ask_teacher" value="1" {% if cfg.get('ask_teacher', True) %}checked{% endif %} {% if ro %}disabled{% endif %}>
+    「🤔 问老师」：不懂可以问 AI 老师，按年级一步一步讲、读出来；还没作答时只讲思路不说答案（每台每天最多 80 次）</label>
+  <div class="form-text">说答案、问老师、读题用的是通义（和跟读、听写同一把 Key）；没配 Key 时说答案按钮不出现，问老师用本地讲解。</div>
+  <hr>
+  <div class="fw-semibold mb-1">英语自然拼读</div>
+  <label class="d-block"><input type="checkbox" name="phonics_on" value="1" {% if cfg.get('phonics_on', True) %}checked{% endif %} {% if ro %}disabled{% endif %}> 三、四年级英语题里加入拼读练习（听音选词、拼一拼）</label>
+  <label class="d-block"><input type="checkbox" name="video_on_wrong" value="1" {% if cfg.get('video_on_wrong', True) %}checked{% endif %} {% if ro %}disabled{% endif %}>
+    答错时自动播放这道题所在单元的讲解视频（3 秒倒计时，孩子可以点「不看了」跳过；视频在「教学视频」里挂到单元）</label>
+  <label class="d-block"><input type="checkbox" name="lesson_on_wrong" value="1" {% if cfg.get('lesson_on_wrong', True) %}checked{% endif %} {% if ro %}disabled{% endif %}> 英语题答错时显示「看讲解」（动画拼读课；挂了视频的课可看视频）</label>
+  <div class="form-text">视频在「家庭答题 → 教学视频」里上传。单个字母的发音需要家长在孩子电脑「家长设置 → 拼读录音」里录一次（Windows 语音只会读字母名）。</div>
+  <div class="fw-semibold mb-1 mt-3">作业资料的底色（电脑端 2.59）</div>
+  <select name="mat_theme" class="form-select form-select-sm" style="max-width:520px" {% if ro %}disabled{% endif %}>{% for k, t in mat_themes %}<option value="{{ k }}" {% if (cfg.get('mat_theme') or 'auto') == k %}selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+  <div class="form-text">听音频 / 看资料的页面不再是黑底：卡通底色由电脑自己画（不联网、不下载图片），默认每天自动换一套。</div>
+  {% if can_edit %}<button class="btn btn-primary mt-3">保存</button>{% endif %}
+</div></form>
+</div>
+
+{# ───────── 家长密码 ───────── #}
+<div class="tab-pane fade" id="tPwd">
+<form method="post" class="card lq-card"><div class="card-body">
+  <input type="hidden" name="act" value="password"><input type="hidden" name="tab" value="tPwd">
+  <div class="small text-secondary mb-2">锁屏右下角「家长」按钮、电脑上的「家长设置」都用这个密码。只下发加密后的值，明文不保存。</div>
+  <div class="row g-2">
+    <div class="col-12 col-md-4"><input type="password" name="p1" class="form-control form-control-sm" placeholder="新密码（至少 4 位）" autocomplete="new-password" data-pwgen="digits" {% if ro %}disabled{% endif %}></div>
+    <div class="col-12 col-md-4"><input type="password" name="p2" class="form-control form-control-sm" placeholder="再输一次" autocomplete="new-password" {% if ro %}disabled{% endif %}></div>
+    {% if can_edit %}<div class="col-12 col-md-4"><button class="btn btn-primary btn-sm">修改家长密码</button></div>{% endif %}
+  </div>
+</div></form>
+</div>
+
+{# ───────── 电脑 ───────── #}
+<div class="tab-pane fade" id="tDev">
+<div class="card lq-card"><div class="card-body">
+  {% if can_edit %}
+  <form method="post" class="row g-2 align-items-end"><input type="hidden" name="act" value="rename"><input type="hidden" name="tab" value="tDev">
+    <div class="col-8 col-md-4"><label class="form-label small">名称</label><input name="name" value="{{ dev.name }}" class="form-control form-control-sm" maxlength="60"></div>
+    <div class="col-4 col-md-2"><button class="btn btn-sm btn-outline-primary w-100">改名</button></div>
+  </form>
+  <hr>
+  <form method="post" class="d-inline" onsubmit="return confirm('旧密钥会立刻作废，电脑需要用新配对码重新配对。继续吗？')">
+    <input type="hidden" name="act" value="repair"><button class="btn btn-sm btn-outline-secondary">重新配对（换电脑/密钥泄露时）</button></form>
+  <form method="post" class="d-inline" onsubmit="return confirm('停用后这台电脑不再同步，记录和积分保留。继续吗？')">
+    <input type="hidden" name="act" value="delete"><button class="btn btn-sm btn-outline-danger">停用这台电脑</button></form>
+  {% else %}<div class="small text-secondary">你只有查看权限。</div>{% endif %}
+</div></div>
+</div>
+</div>
+
+<script>
+(function () {
+  // 年级下拉变了就只显示该年级有的科目（保存时后端还会再按年级过滤一遍）
+  var MAP = {{ subjects_map|tojson }};
+  document.querySelectorAll('.lq-grade').forEach(function (sel) {
+    sel.addEventListener('change', function () {
+      var box = document.getElementById('lqSubs' + sel.dataset.idx);
+      var ok = MAP[sel.value] || [];
+      box.querySelectorAll('.lq-sub').forEach(function (lab) {
+        var on = ok.indexOf(lab.dataset.sub) >= 0;
+        lab.style.display = on ? '' : 'none';
+        if (!on) { lab.querySelector('input').checked = false; }
+      });
+    });
+  });
+  // 保存后回到原来的标签页
+  if (location.hash) {
+    var a = document.querySelector('.lq-tabs a[href="' + location.hash + '"]');
+    if (a && window.bootstrap) { new bootstrap.Tab(a).show(); }
+  }
+})();
+</script>
+{% include 'lockquiz/_live.html' %}
+<script>
+(function () {
+  var URL = '{{ url_for('lq_device_wol', did=dev.id) }}';
+  function post(data) { var fd = new FormData(); Object.keys(data).forEach(function (k) { fd.append(k, data[k]); });
+    return fetch(URL, { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-Requested-With': 'fetch' } }).then(function (r) { return r.json(); }); }
+  var w = document.getElementById('lqWake');
+  if (w) w.onclick = function () {
+    otConfirm('让家里的路由器给「{{ dev.name or dev.hostname or '这台电脑' }}」发开机信号？', '远程开机').then(function (y) {
+      if (!y) return;
+      w.disabled = true;
+      post({ act: 'wake' }).then(function (d) { w.disabled = false; otAlert(d.ok ? d.msg : d.error, d.ok ? '已发送开机信号' : '没开成'); })
+        .catch(function () { w.disabled = false; otAlert('网络错误，请重试'); });
+    });
+  };
+  var f = document.getElementById('lqWolFind');
+  if (f) f.onclick = function () {
+    f.disabled = true;
+    post({ act: 'find', rid: document.getElementById('lqWolR').value }).then(function (d) {
+      f.disabled = false;
+      if (d.ok) { document.getElementById('lqWolM').value = d.mac; if (d.rid) document.getElementById('lqWolR').value = d.rid; otAlert(d.msg + '，点「保存」就设置好了', '找到了'); }
+      else otAlert(d.error, '没找到');
+    }).catch(function () { f.disabled = false; otAlert('网络错误，请重试'); });
+  };
+  var sv = document.getElementById('lqWolSave');
+  if (sv) sv.onclick = function () {
+    post({ act: 'save', rid: document.getElementById('lqWolR').value, mac: document.getElementById('lqWolM').value }).then(function (d) {
+      otAlert(d.ok ? d.msg : d.error, d.ok ? '已保存' : '没保存').then(function () { if (d.ok) location.reload(); });
+    });
+  };
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,2 @@
+宠物 8 级形态插画来自开源项目 class-pet-garden（https://github.com/prompteric/class-pet-garden），MIT License © 2024。
+已缩放为 448×448 并转成 WebP；目录名换成本系统的物种代码。

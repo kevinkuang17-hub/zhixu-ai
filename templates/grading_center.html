@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}AI 智能阅卷中心 · 知序 AI{% endblock %}
+{% block page_title %}AI 智能阅卷中心{% endblock %}
+{% block content %}
+<div class="container-fluid py-3" style="max-width:1100px">
+  <div class="row g-3">
+    <div class="col-12 col-lg-7">
+      <div class="card border-0 shadow-sm rounded-4 p-4">
+        <h5>Chrome 插件连接</h5>
+        <p class="text-muted small">令牌仅在生成时显示一次。请只在可信设备中保存；泄露后立即撤销并重新生成。</p>
+        <button id="makeToken" class="btn btn-primary">生成插件访问令牌</button>
+        <div id="tokenResult" class="mt-3"></div>
+        <div class="small text-muted mt-3">API 地址：{{ public_url }}/api/grade<br>成绩上传：{{ public_url }}/api/scores</div>
+      </div>
+    </div>
+    <div class="col-12 col-lg-5">
+      <div class="card border-0 shadow-sm rounded-4 p-4">
+        <h5>阅卷运行状态</h5>
+        <p class="mb-1">默认模式：人工确认</p>
+        <p class="small text-muted">真实 AI 判分服务尚需配置并完成验收。未配置时 API 会明确返回 503，不会生成模拟分数或自动提交。</p>
+        <button id="revokeToken" class="btn btn-outline-danger">撤销当前插件令牌</button>
+      </div>
+    </div>
+  </div>
+  <div class="card border-0 shadow-sm rounded-4 p-4 mt-3">
+    <h5>最近阅卷成绩</h5>
+    <div class="table-responsive"><table class="table table-sm" id="records"><thead><tr><th>考试</th><th>科目</th><th>考号</th><th>姓名</th><th>成绩</th><th>状态</th><th>时间</th></tr></thead><tbody><tr><td colspan="7">加载中…</td></tr></tbody></table></div>
+  </div>
+</div>
+<script>
+document.getElementById('makeToken').onclick=async()=>{
+ const r=await fetch('/api/grading/token',{method:'POST',headers:{'Content-Type':'application/json'}});
+ const j=await r.json(); document.getElementById('tokenResult').innerHTML=j.token?'<div class="alert alert-warning"><b>请立即复制，关闭页面后无法再次查看</b><input class="form-control mt-2" readonly></div>':'<div class="alert alert-danger">'+(j.error||'生成失败')+'</div>';
+ const i=document.querySelector('#tokenResult input'); if(i)i.value=j.token;
+};
+document.getElementById('revokeToken').onclick=async()=>{if(confirm('确认撤销当前令牌？')){await fetch('/api/grading/token/revoke',{method:'POST'});alert('已撤销');}};
+fetch('/api/grading/records').then(r=>r.json()).then(j=>{
+ const tb=document.querySelector('#records tbody'); tb.innerHTML='';
+ (j.records||[]).forEach(x=>{const tr=document.createElement('tr');[x.exam,x.subject,x.examNo,x.name,x.total+'/'+x.full,x.status,x.createdAt].forEach(v=>{const td=document.createElement('td');td.textContent=v??'';tr.appendChild(td)});tb.appendChild(tr)});
+ if(!tb.children.length)tb.innerHTML='<tr><td colspan="7">暂无阅卷记录</td></tr>';
+}).catch(()=>{document.querySelector('#records tbody').innerHTML='<tr><td colspan="7">读取失败</td></tr>'});
+</script>
+{% endblock %}

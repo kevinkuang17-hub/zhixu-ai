@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+{% block title %}每日打卡 · 家庭答题{% endblock %}
+{% block page_title %}每日打卡{% endblock %}
+{% block content %}
+{# ★ 2026-09-26 现场第二期：「每日打卡：朗读背诵、英语跟读、运动、其他；视频网页端下载；AI 识别打分」。
+   朗读类：语音识别后和原文逐字（英文逐词）比对打分；运动 / 其他：AI 看截图判断是不是在做（次数孩子自己报、时长按视频）。
+   达到 {{ passline }} 分发积分（每个任务每天一次）。视频只给本家庭看，查看、下载都记日志；保留 {{ keep_days }} 天。 #}
+<div class="card mb-3"><div class="card-header py-2 fw-semibold">打卡任务（每天要做的）</div><div class="card-body">
+  {# ★ 2026-10-22 现场：「每日打卡系统根据书本知识自动生成及发布…也可以家长布置，正常默认是系统」 #}
+  <div class="alert {{ 'alert-success' if auto_ck else 'alert-secondary' }} py-2 small d-flex flex-wrap align-items-center gap-2">
+    <div class="flex-grow-1"><b>系统自动布置：{{ '开' if auto_ck else '关' }}</b> ——
+      每天按孩子用的课本和学到的单元，自动出「英语跟读」（本单元句子 + 单词，每天换一组）和「语文朗读」（本课课文 / 古诗，每天换一段）；
+      孩子拍视频打卡后，语音识别和发布的原文逐字比对打分。家长自己布置了同类任务时，这一类以家长的为准；不想要今天的某条，点「停用」即可。</div>
+    <form method="post" class="d-inline"><input type="hidden" name="act" value="auto_ck"><input type="hidden" name="on" value="{{ '0' if auto_ck else '1' }}">
+      <button class="btn btn-sm {{ 'btn-outline-secondary' if auto_ck else 'btn-success' }}">{{ '关闭系统布置' if auto_ck else '开启系统布置' }}</button></form>
+    {% if auto_ck %}<form method="post" class="d-inline"><input type="hidden" name="act" value="auto_ck_now"><button class="btn btn-sm btn-outline-primary">现在生成今天的</button></form>{% endif %}
+  </div>
+  {# ★ v3.111 每日英语听写（2026-11-07「系统语音出题，孩子在电脑上拼出来；英文写中文、中文写英文；可以切换手写和拼音」）#}
+  <form method="post" class="alert {{ 'alert-success' if dict_on else 'alert-secondary' }} py-2 small d-flex flex-wrap align-items-center gap-2">
+    <input type="hidden" name="act" value="dict_cfg">
+    <div class="flex-grow-1"><b>每日英语听写：{{ '开' if dict_on else '关' }}</b> ——
+      每天按孩子英语课本学到的单元出词（新词 + 以前写错的词按 1、2、4、7… 天复习），三种题型轮着来：听音写单词、看中文写英文、看英文写中文；
+      孩子在电脑锁屏「在电脑上打卡」或 iPad 上做，可以键盘（中文用拼音）或手写（通义识别手写字）。正确率 ≥ 60 分算达标、发积分。孩子页面上还多了「📒 单词手册」。</div>
+    <select name="on" class="form-select form-select-sm" style="width:auto"><option value="1" {{ 'selected' if dict_on }}>开</option><option value="0" {{ 'selected' if not dict_on }}>关</option></select>
+    <span>每天</span><input type="number" name="n" value="{{ dict_n }}" min="3" max="30" class="form-control form-control-sm" style="width:70px"><span>个词</span>
+    <span>达标</span><input type="number" name="points" value="{{ dict_points }}" min="0" max="100" class="form-control form-control-sm" style="width:70px"><span>积分</span>
+    <button class="btn btn-sm btn-primary">保存</button>
+  </form>
+  {# ★ 2026-11-09 家长从课本圈内容布置听写 #}
+  <div class="alert alert-info py-2 small d-flex flex-wrap align-items-center gap-2">
+    <div class="flex-grow-1"><b>📖 从课本圈内容听写</b> —— 选课本库里的书、翻到第几页，在页面上圈出要听写的字词，系统认出来（可改），布置到哪天；那天孩子的每日打卡里就是这一份（不按系统自动出）。</div>
+    <a class="btn btn-sm btn-primary" href="{{ url_for('lq_dictpick') }}">去圈内容</a>
+  </div>
+  {# ★ 2026-11-09 每日语文默写 #}
+  <form method="post" class="alert {{ 'alert-success' if dictcn_on else 'alert-secondary' }} py-2 small d-flex flex-wrap align-items-center gap-2">
+    <input type="hidden" name="act" value="dictcn_cfg">
+    <div class="flex-grow-1"><b>每日语文默写：{{ '开' if dictcn_on else '关' }}</b> ——
+      一年级起，按孩子语文课本学过的生字出题（没录写字表的课本按年级常用生字），系统读「春，春天的春」或读词语，孩子写在屏幕上：手写（田字格）或拼音打字都行；
+      可以暂停 / 继续，不会写可以点「💡 提示」（读音 → 挖空组词 → 哪一课学的，不会直接告诉答案，家长在打卡记录里能看到用了几次提示）。
+      写错的过几天再考。每天几个、达标积分和英语听写一样。幼儿园不出。</div>
+    <select name="on" class="form-select form-select-sm" style="width:auto"><option value="1" {{ 'selected' if dictcn_on }}>开</option><option value="0" {{ 'selected' if not dictcn_on }}>关</option></select>
+    <button class="btn btn-sm btn-primary">保存</button>
+  </form>
+  {# ★ 2026-10-27 家长定：「答题通过 + 今天打卡完成」才进电脑桌面 #}
+  <div class="alert {{ 'alert-success' if ck_gate else 'alert-secondary' }} py-2 small d-flex flex-wrap align-items-center gap-2">
+    <div class="flex-grow-1"><b>打卡完成才进电脑：{{ '开' if ck_gate else '关' }}</b> ——
+      孩子答题通过后，今天的打卡任务还没全部完成就先不进桌面，锁屏上提示还差哪几项；打卡做完回到锁屏点「开始用电脑」直接进（不用再答一遍）。
+      今天没有打卡任务就不拦；家长解锁、时长券照常；电脑断网拿不到今天的打卡情况时也不拦。需要电脑端 2.77 及以上（随系统自动更新）。</div>
+    <form method="post" class="d-inline"><input type="hidden" name="act" value="ck_gate"><input type="hidden" name="on" value="{{ '0' if ck_gate else '1' }}">
+      <button class="btn btn-sm {{ 'btn-outline-secondary' if ck_gate else 'btn-success' }}">{{ '关闭' if ck_gate else '开启' }}</button></form>
+  </div>
+  {# ★ 2026-09-29「家长输入内容，系统自动发布打卡」：写一句话 → 自动识别类型 / 任务名 / 目标 / 限时 / 原文，填好下面的表单，确认后点「布置」 #}
+  <div class="input-group input-group-sm mb-2">
+    <span class="input-group-text">一句话布置</span>
+    <input id="ckSay" class="form-control" placeholder="如：每天跳绳 200 下，2 分钟内 / 拍篮球 100 个 / 背《山行》/ 练琴 20 分钟">
+    <button type="button" class="btn btn-outline-primary" id="ckSayBtn">识别并填好</button>
+  </div>
+  <div class="small text-secondary mb-2" id="ckSayMsg">跳绳、拍球这类运动：孩子在电脑上打卡时，摄像头自动数数（跳绳看身体上下起伏，拍球看手和球 + 落地声），放节拍音乐、报数，做完和目标对比。</div>
+  <form method="post" class="row g-2 mb-3"><input type="hidden" name="act" value="task_add">
+    <div class="col-6 col-md-2"><select name="member" class="form-select form-select-sm" required><option value="">孩子</option>
+      {% for m in members %}<option>{{ m }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-md-2"><select name="kind" id="ckKind" class="form-select form-select-sm">
+      {% for k, t in kinds %}<option value="{{ k }}">{{ t }}</option>{% endfor %}</select></div>
+    <div class="col-12 col-md-3"><input name="title" id="ckTitle" class="form-control form-control-sm" placeholder="任务名，如：背《山行》/ 跳绳 / 练琴" maxlength="60" required></div>
+    <div class="col-6 col-md-2"><input type="number" name="target_num" id="ckNum" class="form-control form-control-sm" placeholder="目标（次数/分钟）" min="0"></div>
+    <div class="col-6 col-md-1"><input type="number" name="points" value="5" class="form-control form-control-sm" min="0" max="100" title="达标奖励积分"></div>
+    <div class="col-12 col-md-2"><button class="btn btn-primary btn-sm w-100">布置</button></div>
+    <div class="col-12"><textarea name="target_text" id="ckText" rows="2" class="form-control form-control-sm" placeholder="朗读 / 背诵 / 英语类填要读的原文（打分拿它逐字比对）"></textarea>
+      <div class="form-text">课本里的古诗可以直接选：
+        <select id="ckPoem" class="form-select form-select-sm d-inline-block w-auto"><option value="">选一首</option>
+          {% for t, a, body in poems %}<option value="{{ body }}" data-title="{{ t }}">{{ t }}（{{ a }}）</option>{% endfor %}</select></div></div>
+  </form>
+  <div class="table-responsive"><table class="table table-sm mb-0" data-no-search>
+    <thead class="table-light"><tr><th>孩子</th><th>来源</th><th>类型</th><th>任务</th><th>要求</th><th>奖励</th><th></th></tr></thead>
+    <tbody>{% for t in tasks %}<tr><td>{{ t.member }}</td>
+      <td>{% if t.source == 'system' %}<span class="badge text-bg-info" title="系统按课本 {{ t.day }} 生成，明天自动换">系统 · 今天</span>{% else %}<span class="badge text-bg-light border">家长 · 每天</span>{% endif %}</td>
+      <td>{{ kind_name[t.kind] }}</td><td>{{ t.title }}</td>
+      <td class="small">{{ (t.target_text or '')[:40] }}{% if t.target_num %}{{ ' 目标 %d%s'|format(t.target_num, ' 次' if t.kind == 'sport' else ' 分钟') }}{% endif %}</td>
+      <td>{{ t.points }}</td>
+      <td><form method="post"><input type="hidden" name="act" value="task_del"><input type="hidden" name="tid" value="{{ t.id }}"><button class="btn btn-sm btn-outline-danger">停用</button></form></td></tr>
+    {% else %}<tr><td colspan="7" class="text-secondary text-center py-2">还没有打卡任务（开着系统布置的话，给孩子在设备页选好课本，这里会自动出）</td></tr>{% endfor %}</tbody></table></div>
+</div></div>
+{% include "lockquiz/_group_push.html" %}
+<form class="row g-2 mb-3" method="get">
+  <div class="col-6 col-md-3"><select name="member" class="form-select form-select-sm"><option value="">全部孩子</option>
+    {% for m in members %}<option {% if f.member == m %}selected{% endif %}>{{ m }}</option>{% endfor %}</select></div>
+  <div class="col-6 col-md-3"><input type="date" name="start" value="{{ f.start }}" class="form-control form-control-sm" title="开始日期"></div>
+  <div class="col-6 col-md-3"><input type="date" name="end" value="{{ f.end }}" class="form-control form-control-sm" title="结束日期"></div>
+  <div class="col-6 col-md-3"><button class="btn btn-primary btn-sm">查询</button></div></form>
+{# ★ 2026-09-27 现场：列表改成表格（全站查询弹窗按表头筛选）；看视频 / 改分点「详情」在上方展开 #}
+{% if cur %}{% set c = cur %}{% set p = pub[c.id] %}
+<div class="card mb-3 border-primary"><div class="card-header py-2 d-flex justify-content-between">
+  <span class="fw-semibold">{{ c.member }} · {{ c.day }} · {{ kind_name.get(c.kind, '') }}「{{ c.title }}」</span>
+<span class="d-flex gap-1">{% if c.status == 'done' %}<button type="button" class="btn btn-sm btn-outline-success" onclick="lqShare('checkin', {{ c.id }})"><i class="bi bi-share"></i> 转发</button>
+  <form method="post" action="{{ url_for('lq_group_push') }}"><input type="hidden" name="act" value="resend"><input type="hidden" name="ref_type" value="checkin"><input type="hidden" name="ref_id" value="{{ c.id }}"><input type="hidden" name="back" value="{{ request.full_path }}"><button class="btn btn-sm btn-outline-primary"><i class="bi bi-send"></i> 发到群</button></form>{% endif %}
+  <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('lq_checkin', member=f.member, start=f.start, end=f.end) }}">收起</a></span></div>
+<div class="card-body">{% if c.kind in ('dictation', 'dict_cn') %}<div class="small">{% elif c.video_path %}<div class="row g-3"><div class="col-12 col-lg-6">
+    <video src="{{ url_for('lq_ck_video', cid=c.id) }}" controls preload="none" playsinline style="width:100%;max-height:320px;background:#000;border-radius:8px"></video>
+    <a class="btn btn-sm btn-outline-secondary mt-1" href="{{ url_for('lq_ck_video', cid=c.id, dl=1) }}"><i class="bi bi-download"></i> 下载视频</a></div>
+  <div class="col-12 col-lg-6 small">{% else %}<div class="small text-secondary">视频已超过保留天数，已删除</div><div class="small">{% endif %}
+    {% if c.status == 'failed' %}<div class="text-danger">{{ c.error }}</div>{% endif %}
+    {% if c.kind in ('dictation', 'dict_cn') and p.detail and p.detail.dict %}
+      <div class="fw-semibold mb-1">写对 {{ p.detail.matched }} / {{ p.detail.total }} 个{{ '' if c.kind == 'dict_cn' else '词' }}{% if p.detail.round and p.detail.round > 1 %}（第 {{ p.detail.round }} 遍，错的重写）{% endif %}</div>
+      <table class="table table-sm mb-0"><thead><tr><th>题型</th><th>{{ '字 / 词' if c.kind == 'dict_cn' else '单词' }}</th><th>{{ '拼音' if c.kind == 'dict_cn' else '中文' }}</th><th>孩子写的</th><th></th></tr></thead><tbody>
+      {% for x in p.detail.dict %}<tr><td class="text-secondary">{{ {'listen': '听音写', 'c2e': '中→英', 'e2c': '英→中', 'cn_char': '写生字', 'cn_word': '写词语'}.get(x.mode, '') }}</td><td class="fw-semibold">{{ x.w }}</td><td>{{ x.cn }}</td>
+        <td class="{{ 'text-success' if x.ok else 'text-danger' }}">{{ x.ans or '（空）' }}{% if x.via == 'hand' %} ✍️{% endif %}
+          {% if x.img %}<br><img src="{{ url_for('lq_dict_img', owner=c.owner_id, name=x.img) }}" alt="" style="max-height:60px;border:1px solid #eee;border-radius:6px">{% endif %}</td>
+        <td>{{ '✔' if x.ok else '✘' }}{% if x.hints %} <span class="text-warning" title="用了提示">💡{{ x.hints }}</span>{% endif %}</td></tr>{% endfor %}</tbody></table>
+    {% elif c.kind in ('read_cn', 'read_en') and p.detail %}
+      <div>读对 {{ p.detail.matched }} / {{ p.detail.total }} {{ '个词' if c.kind == 'read_en' else '个字' }}</div>
+      {% if p.detail.missed %}<div class="text-danger">漏读 / 读错：{{ p.detail.missed|join('、') }}</div>{% endif %}
+      {% if p.detail.extra %}<div class="text-secondary">多读 / 读成：{{ p.detail.extra|join('、') }}</div>{% endif %}
+      <div class="text-secondary mt-1">AI 听到的：{{ p.transcript }}</div>
+    {% elif p.detail %}
+      <div>{{ '✔ 在做这件事' if p.detail.doing else '✘ 画面里看不出在做这件事' }}：{{ p.detail.desc }}</div>
+      {% if p.detail.note %}<div class="text-secondary">建议：{{ p.detail.note }}</div>{% endif %}
+      {% if c.kind == 'sport' %}<div class="text-secondary">次数是孩子自己报的，AI 只核实在不在做 —— 以你看视频为准，不对就改分。</div>{% endif %}
+    {% endif %}
+    {% if c.status in ('done', 'failed') %}<form method="post" class="d-flex gap-2 mt-2" action="{{ url_for('lq_checkin', member=f.member, start=f.start, end=f.end) }}">
+      <input type="hidden" name="act" value="score"><input type="hidden" name="cid" value="{{ c.id }}">
+      <input type="number" name="score" min="0" max="100" value="{{ p.score if p.score is not none else '' }}" class="form-control form-control-sm" style="width:90px">
+      <button class="btn btn-sm btn-outline-primary">改分</button></form>{% endif %}
+  </div></div></div></div>{% endif %}
+<div class="card"><div class="table-responsive"><table class="table table-sm table-hover align-middle mb-0">
+  <thead class="table-light"><tr><th>日期</th><th>孩子</th><th>类型</th><th>任务</th><th>时长</th><th>自报次数</th><th>状态</th><th>得分</th><th>积分</th><th>提交时间</th><th></th></tr></thead>
+  <tbody>{% for c in cks %}{% set p = pub[c.id] %}<tr {% if cur and cur.id == c.id %}class="table-primary"{% endif %}>
+    <td>{{ c.day }}</td><td>{{ c.member }}</td><td>{{ kind_name.get(c.kind, '') }}</td><td>{{ c.title }}</td>
+    <td>{{ '%d:%02d'|format(c.duration // 60, c.duration % 60) if c.duration else '' }}</td><td>{{ c.self_count if c.self_count is not none else '' }}</td>
+    <td>{{ {'scoring': 'AI 打分中', 'failed': '没打成分', 'done': '已打分'}.get(c.status, c.status) }}</td>
+    <td>{% if p.score is not none %}<span class="{{ 'text-success' if p.score >= passline else 'text-danger' }} fw-semibold">{{ p.score }}</span>{% if c.parent_score is not none %}<span class="small text-secondary">（改）</span>{% endif %}{% endif %}</td>
+    <td>{{ c.points or '' }}</td><td class="small">{{ c.created_at.strftime('%m-%d %H:%M') if c.created_at else '' }}</td>
+    <td><a class="btn btn-sm btn-outline-primary" href="{{ url_for('lq_checkin', member=f.member, start=f.start, end=f.end, cid=c.id) }}">详情</a></td></tr>
+  {% else %}<tr><td colspan="11" class="text-center text-secondary py-3">这段时间没有打卡。孩子在答题页或电脑锁屏的「每日打卡」里录视频。</td></tr>{% endfor %}</tbody>
+</table></div></div>
+<script>
+  (function () {
+    var sel = document.getElementById('ckPoem');
+    if (!sel) { return; }
+    sel.addEventListener('change', function () {
+      var o = sel.options[sel.selectedIndex];
+      if (!o.value) { return; }
+      document.getElementById('ckText').value = o.value;
+      document.getElementById('ckTitle').value = '背《' + o.getAttribute('data-title') + '》';
+      document.getElementById('ckKind').value = 'read_cn';
+    });
+  })();
+</script>
+<script>
+(function () {
+  var b = document.getElementById('ckSayBtn'); if (!b) { return; }
+  b.onclick = function () {
+    var v = document.getElementById('ckSay').value.trim(), msg = document.getElementById('ckSayMsg');
+    if (!v) { return; }
+    fetch('{{ url_for('lq_checkin_parse') }}?s=' + encodeURIComponent(v), { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (r) {
+      if (r.kind) { document.getElementById('ckKind').value = r.kind; }
+      if (r.title) { document.getElementById('ckTitle').value = r.title; }
+      if (r.target_num) { document.getElementById('ckNum').value = r.target_num; }
+      if (r.target_text) { document.getElementById('ckText').value = r.target_text; }
+      msg.innerHTML = '识别结果：<b>' + (r.title || '？') + '</b>' + (r.target_num ? '，目标 ' + r.target_num : '') + (r.seconds ? '，限时 ' + r.seconds + ' 秒' : '')
+        + ' —— 选好孩子、看一眼没问题就点「布置」。';
+    });
+  };
+})();
+</script>
+{% endblock %}

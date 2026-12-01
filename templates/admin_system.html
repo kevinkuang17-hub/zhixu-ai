@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}系统设置中心 · 知序 AI{% endblock %}
+{% block page_title %}系统设置中心{% endblock %}
+{% block content %}
+<div class="container-fluid py-3" style="max-width:980px">
+  <div class="alert alert-info">品牌、备案及政策版本设置。ICP备案信息请填写真实有效的备案号，不得填写虚构信息。</div>
+  <form method="post" class="card border-0 shadow-sm rounded-4 p-4">
+    {% for key,label,ph in [
+      ('site_name','平台名称','知序 AI'),
+      ('site_tagline','平台副标题','智慧教育 · 家庭学习管理平台'),
+      ('site_icp','ICP备案号','请填写真实备案号；没有则留空'),
+      ('site_copyright','版权信息','© 知序 AI'),
+      ('site_contact','运营联系邮箱/方式',''),
+      ('site_announcement','登录页公告',''),
+      ('terms_version','用户协议版本','2026-12-01'),
+      ('privacy_version','隐私政策版本','2026-12-01')
+    ] %}
+    <div class="mb-3">
+      <label class="form-label fw-semibold">{{ label }}</label>
+      <input class="form-control" name="{{ key }}" value="{{ vals.get(key,'') }}" placeholder="{{ ph }}">
+    </div>
+    {% endfor %}
+    <div><button class="btn btn-primary">保存设置</button></div>
+  </form>
+  <div class="text-muted small mt-3">当前系统版本：{{ version }}。网站名称及备案展示可由登录页和公共页读取；正式生效范围以各页面模板接入为准。</div>
+</div>
+{% endblock %}

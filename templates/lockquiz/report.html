@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}报表分析 · 家庭答题{% endblock %}
+{% block page_title %}报表分析{% endblock %}
+{% block content %}
+{# ★ 2026-09-25 现场：「做一个报表分析，按照学校、班级、姓名、科目、时间来展示」。
+   学校、班级在「答题成员」里填；分科统计从 2026-09-25 起的记录才有，以前的归「未分科」。 #}
+<form class="row g-2 mb-3" method="get">
+  <div class="col-6 col-md-2"><label class="form-label small mb-0">从</label><input type="date" name="start" value="{{ f.start }}" class="form-control form-control-sm"></div>
+  <div class="col-6 col-md-2"><label class="form-label small mb-0">到</label><input type="date" name="end" value="{{ f.end }}" class="form-control form-control-sm"></div>
+  {% for key, label, opts in [('school', '学校', schools), ('class_name', '班级', classes), ('member', '姓名', members), ('subject', '科目', subjects)] %}
+  <div class="col-6 col-md-2"><label class="form-label small mb-0">{{ label }}</label><select name="{{ key }}" class="form-select form-select-sm">
+    <option value="">全部</option>{% for o in opts %}<option {% if f[key] == o %}selected{% endif %}>{{ o }}</option>{% endfor %}</select></div>
+  {% endfor %}
+  <div class="col-12 d-flex gap-2"><button class="btn btn-primary btn-sm">查询</button>
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('lq_report', export='csv', **f) }}">导出 CSV</a></div>
+</form>
+<div class="card mb-3"><div class="table-responsive"><table class="table table-sm align-middle mb-0" id="lqReportTable">
+  <thead class="table-light"><tr><th>学校</th><th>班级</th><th>姓名</th><th>科目</th><th class="text-end">答题次数</th><th class="text-end">题数</th>
+    <th class="text-end">答对</th><th class="text-end">答错</th><th class="text-end">正确率</th><th class="text-end">平均分</th><th class="text-end">未掌握错题</th></tr></thead>
+  <tbody>{% for t in table %}
+    <tr><td>{{ t.school }}</td><td>{{ t.class_name }}</td><td>{{ t.member }}</td><td>{{ t.subject }}</td><td class="text-end">{{ t.sessions }}</td>
+      <td class="text-end">{{ t.questions }}</td><td class="text-end">{{ t.correct }}</td><td class="text-end">{{ t.wrong }}</td>
+      <td class="text-end {% if t.rate is not none and t.rate < 70 %}text-danger fw-semibold{% endif %}">{{ '%.1f%%'|format(t.rate) if t.rate is not none else '—' }}</td>
+      <td class="text-end">{{ t.avg_score if t.avg_score is not none else '—' }}</td>
+      <td class="text-end">{% if t.open_wrong %}<a href="{{ url_for('lq_wrongbook', member=t.member, subject=t.subject) }}">{{ t.open_wrong }}</a>{% else %}0{% endif %}</td></tr>
+  {% else %}<tr><td colspan="11" class="text-center text-secondary py-4">这段时间没有答题记录</td></tr>{% endfor %}</tbody>
+</table></div></div>
+<div class="row g-3">
+  <div class="col-12 col-lg-7"><div class="card h-100"><div class="card-header py-2 fw-semibold">每天答题量与正确率</div><div class="card-body">
+    {% set mx = (trend|map(attribute=1)|map('sum')|max) if trend else 1 %}
+    {% for d, v in trend %}{% set n = v[0] + v[1] %}
+    <div class="d-flex align-items-center gap-2 small mb-1"><span style="width:44px">{{ d[5:] }}</span>
+      <div class="flex-grow-1" style="background:#eef2f7;border-radius:4px;height:14px;overflow:hidden">
+        <div style="height:100%;width:{{ (n * 100 / (mx or 1))|round(1) }}%;background:#5B9BF0"></div></div>
+      <span style="width:120px" class="text-end">{{ n }} 题 · {{ ((v[0] * 100 / n)|round(0)|int) if n else 0 }}%</span></div>
+    {% else %}<div class="text-secondary small">没有数据</div>{% endfor %}
+  </div></div></div>
+  <div class="col-12 col-lg-5"><div class="card h-100"><div class="card-header py-2 fw-semibold">错得最多的题（未掌握）</div>
+    <ul class="list-group list-group-flush small">{% for w in top_wrong %}
+      <li class="list-group-item d-flex justify-content-between gap-2"><span>{{ w.member }} · {{ w.subject }}：{{ (tq[w.id].text or '')[:40] }}</span>
+        <span class="text-danger text-nowrap">错 {{ w.wrong_times }} 次</span></li>
+    {% else %}<li class="list-group-item text-secondary">没有</li>{% endfor %}</ul></div></div>
+</div>
+{% if mastery or weekly %}
+<div class="row g-3 mt-1">
+  {% if mastery %}
+  <div class="col-lg-7"><div class="card"><div class="card-header py-2 fw-semibold">知识点掌握度（近 30 天，越低越该练）
+    <span class="text-secondary fw-normal small">—— 网页答题会自动多出薄弱知识点的题</span></div>
+    <div class="card-body py-2 small">
+      {% for name, items in mastery %}
+      <div class="mb-2"><b>{{ name }}</b>
+        {% for t, v in items[:12] %}<span class="badge {{ 'bg-danger' if v < 0.6 else ('bg-warning text-dark' if v < 0.8 else 'bg-success') }} me-1">{{ t }} {{ (v * 100) | round | int }}%</span>{% endfor %}
+      </div>
+      {% endfor %}
+    </div></div></div>
+  {% endif %}
+  {% if weekly %}
+  <div class="col-lg-5"><div class="card"><div class="card-header py-2 fw-semibold">本周周报预览
+    <span class="text-secondary fw-normal small">—— 每周日 19 点后自动发到「我的待办」并推送</span></div>
+    <div class="card-body py-2 small" style="white-space:pre-wrap">{% for w in weekly %}{{ w }}{% if not loop.last %}
+
+{% endif %}{% endfor %}</div></div></div>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

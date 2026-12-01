@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+{% block title %}家长确认{% endblock %}
+{% block page_title %}家长扫码确认{% endblock %}
+{% block head_extra %}<meta name="no-tab" content="1"><meta name="ptb-no-query">{% endblock %}
+{% block content %}
+{# ★ 2026-10-10「电脑端的家长登入改成扫码绑定登入，不用再输入密码」：手机扫电脑上的二维码打开这页，看清是哪台电脑、要做什么，点同意 #}
+<div class="card mx-auto" style="max-width:460px">
+  <div class="card-body text-center py-4">
+    {% if done %}
+      <div style="font-size:48px">{{ '✅' if '同意' in done else '🚫' }}</div>
+      <h5 class="mt-2">{{ done }}</h5>
+      {% if auto %}<div class="text-secondary small">「{{ dev.name }}」· {{ what }} —— 你刚扫码登录，已自动确认</div>{% endif %}
+      {% if go %}
+        <a class="btn btn-primary mt-3" href="{{ go }}" id="pqGo"><i class="bi bi-gear"></i> 打开「{{ dev.name }}」的家庭答题设置</a>
+        {% if go_auto %}<div class="text-secondary small mt-2" id="pqTip">3 秒后自动打开…</div>
+        <script>setTimeout(function () { location.href = {{ go|tojson }}; }, 3000);</script>{% endif %}
+      {% else %}<div class="text-secondary small">可以关掉这个页面了</div>{% endif %}
+    {% elif why %}
+      <div style="font-size:48px">⚠️</div>
+      <h6 class="mt-2">{{ why }}</h6>
+      {% if go %}<a class="btn btn-outline-primary mt-3" href="{{ go }}"><i class="bi bi-gear"></i> 打开「{{ dev.name }}」的家庭答题设置</a>{% endif %}
+    {% else %}
+      <div style="font-size:44px">💻</div>
+      <h5 class="mt-2 mb-1">「{{ dev.name }}」请求家长确认</h5>
+      <div class="fs-5 fw-semibold text-primary my-2">{{ what }}{% if v.purpose == 'unlock' and v.minutes %}<div class="small text-secondary fw-normal">临时开放 {{ v.minutes }} 分钟</div>{% endif %}</div>
+      {% if v.member %}<div class="text-secondary">孩子：<b>{{ v.member }}</b></div>{% endif %}
+      <div class="text-secondary small mt-1">确认人：{{ current_user.display_name or current_user.username }}</div>
+      <form method="post" class="d-flex gap-2 justify-content-center mt-4">
+        <button name="act" value="ok" class="btn btn-success btn-lg px-4" data-std-icon="off"><i class="bi bi-check-lg"></i> 同意</button>
+        <button name="act" value="deny" class="btn btn-outline-secondary btn-lg px-4" data-std-icon="off">拒绝</button>
+      </form>
+      <div class="text-secondary small mt-3">不是你本人在电脑前操作？点「拒绝」</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}答题记录 · 家庭答题{% endblock %}
+{% block page_title %}答题记录{% endblock %}
+{% block topbar_actions %}
+
+{% endblock %}
+{% block content %}
+{# 顶层 GET 表单（class=row）会被全站工具条收进「查询」弹窗；主表格按表头自动生成按列筛选。 #}
+<form method="get" class="row g-2 mb-2">
+  <div class="col-6 col-md-2"><input name="member" value="{{ f.member }}" class="form-control form-control-sm" placeholder="孩子"></div>
+  <div class="col-6 col-md-2"><select name="device" class="form-select form-select-sm"><option value="">全部电脑</option>
+    {% for d in devs %}<option value="{{ d.id }}" {% if f.device == d.id|string %}selected{% endif %}>{{ d.name }}</option>{% endfor %}</select></div>
+  <div class="col-6 col-md-2"><input type="date" name="date_from" value="{{ f.date_from }}" class="form-control form-control-sm" title="从"></div>
+  <div class="col-6 col-md-2"><input type="date" name="date_to" value="{{ f.date_to }}" class="form-control form-control-sm" title="到"></div>
+  <div class="col-6 col-md-2"><select name="result" class="form-select form-select-sm"><option value="">全部结果</option>
+    {% for r in ['通过', '家长解锁'] %}<option {% if f.result == r %}selected{% endif %}>{{ r }}</option>{% endfor %}</select></div>
+  <div class="col-6 col-md-2"><button class="btn btn-sm btn-outline-primary w-100">查询</button></div>
+</form>
+<div class="card"><div class="table-responsive table-scroll-container">
+<table class="table table-sm table-hover align-middle mb-0" id="lqRecTable">
+  <thead class="table-light"><tr>
+    <th>时间</th><th>孩子</th><th>年级</th><th>电脑</th><th>触发</th><th>结果</th>
+    <th class="text-end">答对</th><th class="text-end">答错</th><th class="text-end">得分</th><th>档位</th><th class="text-end">积分</th><th>人脸</th><th>说明</th><th>错题</th></tr></thead>
+  <tbody>
+  {% for r in pg.items %}{% set ws = json.loads(r.wrongs_json or '[]') %}
+    <tr>
+      <td class="text-nowrap">{{ r.rec_time[:16]|replace('T', ' ') }}</td><td>{{ r.member or '—' }}</td><td>{{ r.grade or '' }}</td>
+      <td>{{ r.device.name if r.device else '' }}</td><td>{{ r.reason }}</td>
+      <td>{% if r.result == '通过' %}<span class="badge bg-success-subtle text-success-emphasis">通过</span>{% else %}<span class="badge bg-secondary-subtle text-secondary-emphasis">{{ r.result }}</span>{% endif %}</td>
+      <td class="text-end">{{ r.correct }}</td><td class="text-end">{{ r.wrong }}</td>
+      <td class="text-end fw-semibold">{{ r.score if r.score is not none else '—' }}</td>
+      <td>{{ r.tier_label or '' }}</td><td class="text-end">{% if r.points %}+{{ r.points }}{% endif %}</td>
+      <td class="small text-nowrap">{% if r.face_mode and r.face_mode != 'off' %}
+        {% set bad = r.face_review in ('待复核', '自动作废', '不是本人') %}
+        <span class="badge {{ 'bg-warning-subtle text-warning-emphasis' if bad else 'bg-light text-dark border' }}">{{ r.face_review or verdicts.get(r.face_verdict, r.face_verdict) }}</span>
+        {% set _phs = photos.get(r.id, []) %}{% for ph in _phs %}<a href="{{ url_for('lq_photo', pid=ph.id) }}" data-lightbox="rec{{ r.id }}" data-caption="{{ r.member }} · {{ (r.rec_time or '')[5:16] }} · {{ verdicts.get(ph.verdict, ph.verdict) if ph.verdict else '' }}{% if ph.taken_at %} · {{ ph.taken_at[11:19] }}{% endif %}" class="{{ 'd-none' if loop.index > 3 }}"><img src="{{ url_for('lq_photo', pid=ph.id) }}" alt="答题照片" loading="lazy" style="width:44px;height:34px;object-fit:cover;border-radius:4px;margin-right:2px;border:1px solid #ddd"></a>{% endfor %}{% if _phs|length > 3 %}<span class="badge bg-light text-dark border" title="点任意一张可左右翻看全部">+{{ _phs|length - 3 }}</span>{% endif %}{% if r.face_review %} <a href="{{ url_for('lq_review', rec=r.id) }}" class="small" data-pop="人脸复核" title="在弹窗里看照片、改判">复核</a>{% endif %}
+        {% endif %}</td>
+      <td class="small text-secondary">{{ r.reward_note or '' }}</td>
+      <td>{% if ws %}<details><summary class="small">{{ ws|length }} 道</summary>
+        {% for w in ws %}<div class="small mt-1">[{{ w.subject }}] {{ w.q }}<br><span class="text-danger">答：{{ w.user }}</span> · <span class="text-success">正确：{{ w.answer }}</span></div>{% endfor %}
+      </details>{% endif %}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="14" class="text-center text-secondary py-4">没有记录。电脑配对后，孩子每答完一次都会传上来。</td></tr>
+  {% endfor %}
+  </tbody></table></div></div>
+{% include '_pager.html' %}
+{% endblock %}

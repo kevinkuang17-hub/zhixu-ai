@@ -1,0 +1,32 @@
+services:
+  zhixu-web:
+    build:
+      context: .
+      args:
+        BASE: ${PYTHON_BASE_IMAGE:-python:3.11-slim}
+    image: zhixu-ai:0.7.0
+    container_name: zhixu-ai
+    restart: unless-stopped
+    ports:
+      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-5098}:5098"
+    volumes:
+      - ./data/instance:/data/instance
+      - ./data/media:/data/media
+      - ./data/backups:/data/backups
+    environment:
+      LQ_INSTANCE: /data/instance
+      LQ_MEDIA_DIR: /data/media
+      LQ_DB_URI: sqlite:////data/instance/zhixu-ai.db
+      LQ_SECRET_KEY: ${LQ_SECRET_KEY}
+      LQ_PUBLIC_URL: ${LQ_PUBLIC_URL:-http://localhost:5098}
+      LQ_CRM_BASE: ""
+      LQ_CRM_KEY: ""
+      LQ_COOKIE_SECURE: ${LQ_COOKIE_SECURE:-0}
+      LQ_WORKERS: ${LQ_WORKERS:-1}
+      TZ: Asia/Shanghai
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5098/healthz', timeout=4)"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 90s

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+{% if job and job.status == 'running' %}<meta http-equiv="refresh" content="3">{% elif job and job.status == 'done' %}<meta http-equiv="refresh" content="0">{% endif %}
+<title>{{ title }} · 正在准备</title>
+<style>body{margin:0;font-family:"Microsoft YaHei","PingFang SC",sans-serif;background:#e9edf2;display:flex;align-items:center;justify-content:center;height:100vh}
+.box{background:#fff;border-radius:12px;padding:32px 40px;box-shadow:0 4px 20px rgba(0,0,0,.12);max-width:560px;text-align:center}
+.t{font-size:20px;font-weight:700;margin-bottom:12px}.s{color:#6b7a8c;margin:8px 0}.bad{color:#c0392b}
+a.b{display:inline-block;margin-top:14px;padding:8px 16px;border-radius:6px;background:#2f80ed;color:#fff;text-decoration:none}</style></head>
+<body><div class="box">
+  <div class="t">📖 {{ title }}</div>
+  {% if job and job.status == 'failed' %}
+    <div class="bad">没打开：{{ job.msg }}</div>
+    <a class="b" href="{{ url_for('lq_smartedu_read', cid=cid, retry=1) }}">再试一次</a>
+    <a class="b" style="background:#95a5a6" href="{{ url_for('lq_books') }}" target="_top">回教材目录</a>
+  {% elif job and job.status == 'done' %}
+    <div class="s">下载好了，正在打开阅读器……</div>
+  {% else %}
+    <div class="s">第一次看要先从智慧教育平台下载（一本通常几十 MB），下完自动打开</div>
+    <div class="s"><b>{{ (job.msg if job else '') or '正在连接平台……' }}</b></div>
+    <div class="s" style="font-size:13px">这本书下完会留在你的课本库里，下次打开不用再等</div>
+  {% endif %}
+</div></body></html>

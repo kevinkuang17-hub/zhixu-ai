@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}下载发布管理 · 知序 AI{% endblock %}
+{% block page_title %}下载发布管理{% endblock %}
+{% block content %}
+<div class="container-fluid py-3" style="max-width:900px">
+  <div class="alert alert-info">仅超级管理员可以发布 Windows 安装包。请先通过 Windows 构建工作流生成正式 EXE，再上传至这里。发布后登录用户即可在客户端下载中心下载。</div>
+  <div class="card border-0 shadow-sm rounded-4 p-4 mb-3">
+    <h5 class="mb-3">当前 Windows 发布版本</h5>
+    {% if win_ready %}
+      <div class="mb-2"><b>{{ win_name }}</b> · V{{ win_version }} · {{ (win_size / 1048576)|round(1) }} MB</div>
+      <a class="btn btn-outline-primary btn-sm" href="{{ url_for('download_windows_client') }}">测试下载</a>
+    {% else %}
+      <div class="text-muted">尚未发布 Windows EXE。</div>
+    {% endif %}
+  </div>
+  <form method="post" enctype="multipart/form-data" class="card border-0 shadow-sm rounded-4 p-4">
+    <h5 class="mb-3">发布 / 更新 Windows 安装包</h5>
+    <label class="form-label">版本号</label>
+    <input class="form-control mb-3" name="windows_version" value="{{ win_version }}" required placeholder="0.7.0">
+    <label class="form-label">更新说明</label>
+    <textarea class="form-control mb-3" name="windows_notes" rows="3" maxlength="2000">{{ win_notes }}</textarea>
+    <label class="form-label">Windows 安装包（.exe）</label>
+    <input class="form-control mb-3" type="file" name="windows_installer" accept=".exe" required>
+    <div class="form-text mb-3">文件名必须以 ZhixuAI 开头，例如 ZhixuAI-Setup-0.7.0.exe。建议仅上传已完成杀毒、安装和卸载测试的版本。</div>
+    <button class="btn btn-primary"><i class="bi bi-cloud-arrow-up me-2"></i>上传并发布</button>
+  </form>
+  <div class="small text-muted mt-3">Chrome 插件版本随部署包发布。如需替换插件，更新 static/downloads/ 下的 ZIP 和对应版本信息，再重新部署。</div>
+</div>
+{% endblock %}

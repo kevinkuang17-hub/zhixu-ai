@@ -1,0 +1,1525 @@
+"""家庭答题（独立系统）· 系统部分：登录 / 账号 / 系统设置 / 和 CRM 对接 / 孩子电脑换服务器地址 / 后台任务 / 页面骨架。
+
+★ 2026-10-26「路由器监控、家庭答题拆成两个独立系统，域名全部改为 aikstar.cn」—— 用户选定：
+  ① 各用一个子域名（家庭答题 lq.aikstar.cn）；② 自己的账号 + CRM 一键进入（同股票系统）；
+  ③ 旧地址自动转发 + 孩子电脑自动换新地址（不用逐台重新配对）；④ 先拆家庭答题，再拆路由器监控。
+业务代码（答题、积分、课本、打卡宠物……）在 lq_app.py，本文件只管「独立运行」需要的那些。lq_app.py 末尾 import 本文件。
+"""
+import base64
+import hashlib
+import hmac
+import json
+import os
+import re
+import secrets
+import struct
+import threading
+import time
+import traceback
+from datetime import timedelta
+
+from flask import abort, flash, g, jsonify, redirect, render_template, request, send_from_directory, session, url_for
+from flask_login import current_user, login_required, login_user, logout_user
+from werkzeug.security import check_password_hash, generate_password_hash
+
+import lq_app as A
+import lq_std
+from lq_models import (db, AuditLog, LoginFailLog, LoginTicket, LqNotice, LQ_PERMS, Setting, TrustDevice, User, AiTokenUsage, AiCallLog,
+                       LqDevice, LqExam, LqUpdate, UserConsent, GradingApiToken, GradingRecord)
+
+app = A.app
+log = A.log
+# 回归 / 老代码按 A.xxx 找这几个登录相关函数（在 CRM 里它们和业务代码在同一个模块）
+
+APP_NAME = '知序 AI'
+PERM_LABELS = dict(LQ_PERMS)
+
+
+# ═══════ 页面骨架：侧栏、主题、公共变量 ═══════
+def _nav():
+    cu = current_user
+    ep = request.endpoint or ''
+
+    def it(ep_, label, icon, perm=None, match=None, **kw):
+        if perm and not cu.has_perm(perm):
+            return None
+        try:
+            u = url_for(ep_, **kw)
+        except Exception:                                      # noqa: BLE001
+            return None
+        return {'url': u, 'label': label, 'icon': icon, 'active': (ep == ep_) or bool(match and any(ep.startswith(m) for m in match.split('|')))}
+    groups = [
+        {'key': 'lq', 'group': True, 'label': '智能学习中心', 'icon': 'bi-mortarboard', 'links': [
+            it('lq_home', '总览', 'bi-grid-1x2', 'lockquiz.view', match='lq_device'),
+            it('lq_records', '答题记录', 'bi-list-check', 'lockquiz.view'),
+            it('lq_redeem', '积分与兑换', 'bi-gift', 'lockquiz.view'),
+            it('lq_homework', '作业与打卡', 'bi-journal-check', 'lockquiz.view'),
+            it('lq_checkin', '每日打卡', 'bi-calendar-check', 'lockquiz.view'),
+            it('lq_wrongbook', '错题本', 'bi-journal-x', 'lockquiz.view'),
+            it('lq_exams', '单元测', 'bi-clipboard-check', 'lockquiz.view'),
+            it('lq_report', '报表分析', 'bi-bar-chart-line', 'lockquiz.view'),
+            it('lq_review', '人脸复核', 'bi-person-bounding-box', 'lockquiz.face_review'),
+            it('lq_materials', '作业资料', 'bi-folder2-open', 'lockquiz.view', match='lq_material'),
+            it('lq_pcmsg', '电脑留言', 'bi-chat-heart', 'lockquiz.view'),
+            it('lq_videos', '教学视频', 'bi-play-btn', 'lockquiz.view'),
+            it('lq_books', '教材目录', 'bi-book', 'lockquiz.view', match='lq_book|lq_textbook|lq_sync|lq_smartedu'),
+            it('lq_rewards', '奖励设置', 'bi-trophy', 'lockquiz.view'),
+            it('lq_updates', '电脑端更新', 'bi-cloud-arrow-down', 'lockquiz.view'),
+            it('lq_settings', '全局设置', 'bi-sliders', 'lockquiz.view'),
+            it('grading_center', 'AI 智能阅卷', 'bi-clipboard2-check', 'grading.use'),
+            it('download_center', '客户端下载', 'bi-download')]},
+        {'key': 'pet', 'group': True, 'label': 'AI 宠物中心', 'icon': 'bi-heart-pulse', 'links': [
+            it('zhixu_class_pets', '班级宠物积分', 'bi-stars', match='zhixu_class_pets'),
+            it('lqf_pet', '宠物管理', 'bi-emoji-smile', 'lqfam.view'),
+            it('lqf_shop', '宠物小卖部', 'bi-shop', 'lqfam.view', match='lqf_shop'),
+            it('lqf_report', '宠物报表', 'bi-graph-up', 'lqfam.view')]},
+        {'key': 'sys', 'group': True, 'label': '系统', 'icon': 'bi-gear-fill', 'links': [
+            it('notices', '提醒', 'bi-bell'),
+            it('security', '个人中心 · 账号安全', 'bi-shield-lock'),
+            it('users', '账号管理', 'bi-people', '_admin', match='user'),
+            it('sys_settings', '系统设置', 'bi-sliders2', '_admin'),
+            it('admin_system_settings', '品牌与备案设置', 'bi-window', '_admin'),
+            it('admin_permissions', '统一权限中心', 'bi-shield-check', '_admin'),
+            it('admin_downloads', '下载发布管理', 'bi-cloud-arrow-up', '_admin'),
+            it('aiusage_page', 'AI 用量与费用', 'bi-cpu', '_admin'),
+            it('oplog', '操作日志', 'bi-journal-text', '_admin')]},
+    ]
+    out = []
+    for gx in groups:
+        gx['links'] = [x for x in gx['links'] if x]
+        if gx['links']:
+            gx['open'] = any(x['active'] for x in gx['links']) or gx['key'] == 'lq'
+            out.append(gx)
+    return out
+
+
+def _is_admin():
+    return getattr(current_user, 'is_authenticated', False) and current_user.role == 'admin'
+
+
+_orig_has_perm = User.has_perm
+
+
+def _has_perm(self, code):
+    if code == '_admin':
+        return self.role == 'admin'
+    return _orig_has_perm(self, code)
+
+
+User.has_perm = _has_perm
+
+
+def _build_stamp():
+    try:
+        return '%s-%d' % (A.VERSION, int(os.path.getmtime(os.path.join(lq_std.static_dirs()[-1], 'style.css'))))
+    except OSError:
+        return A.VERSION
+
+
+BUILD_STAMP = _build_stamp()
+
+
+UI_SKINS = {'paper': '作业本（可爱：格子纸、胶带、糖果色，默认）', 'cat': 'AI 猫猫（橘猫配色、猫爪印、猫耳朵卡片、探头小猫）', 'dream': '梦幻星星（紫粉马卡龙、星星爱心彩虹、小独角兽，女孩子喜欢）', 'classic': '经典（简洁灰白）'}
+
+
+UI_SKIN_SHORT = {'paper': '📒 作业本', 'cat': '🐱 AI 猫猫', 'dream': '✨ 梦幻星星', 'classic': '⬜ 经典（简洁灰白）'}
+
+
+def ui_skin(uid=None):
+    """★ 2026-11-10「后期主题，登入页，系统，电脑端同步更新」：一个开关管全套——后台页面、孩子电脑锁屏（同步时下发）都跟它走。
+    ★ 同日「主题都已经更改了，这些还是原先 CRM 的，去掉，把新的主题加进去」：右上角调色板就是这几套；
+      每个家长可以自己换（ui_skin:<用户>，连自己家的孩子电脑锁屏一起换），没换过的跟「系统设置 → 界面风格」（全员默认）。"""
+    v = ''
+    try:
+        if uid is None and getattr(current_user, 'is_authenticated', False):
+            uid = current_user.id
+        if uid:
+            v = A.get_setting('ui_skin:%d' % int(uid), '') or ''
+        if v not in UI_SKINS:
+            v = A.get_setting('ui_skin', 'paper') or 'paper'
+    except Exception:                                       # noqa: BLE001
+        v = 'paper'
+    return v if v in UI_SKINS else 'paper'
+
+
+@app.context_processor
+def _ctx():
+    d = {'APP_NAME': get_brand(), 'VERSION': A.VERSION, 'BUILD_STAMP': BUILD_STAMP, 'ot_static_ver': BUILD_STAMP,
+         'has_perm': (lambda p: getattr(current_user, 'is_authenticated', False) and current_user.has_perm(p)),
+         'sidebar_label': lambda key, default='': default, 'sidebar_sub_label': lambda grp, ep, default='': default,
+         'lq_cred_warn': '', 'nav': [], 'ui_css_vars': '', 'ui_css_extra': '', 'theme_list': [], 'theme_cur': 'default',
+         'notice_unread': 0, 'notice_list': [], 'PERM_LABELS': PERM_LABELS,
+         'ui_skin': ui_skin()}
+    if getattr(current_user, 'is_authenticated', False) and request.endpoint not in ('login', 'static'):
+        try:
+            # ★ 2026-11-10 原来 CRM 的那一串主题（层次·科技蓝、AI CRM·暗黑…）不要了：只用基础配色，皮肤交给 ui_skin
+            v, e = lq_std.theme_css('default')
+            d.update(nav=_nav(), ui_css_vars=v, ui_css_extra=e, theme_list=list(UI_SKIN_SHORT.items()), theme_cur=d['ui_skin'])
+            q = LqNotice.query.filter(LqNotice.status == '待办')
+            if not current_user.has_perm('lockquiz.all_family'):
+                q = q.filter(LqNotice.owner_id == current_user.id)
+            d.update(notice_unread=q.count(), notice_list=q.order_by(LqNotice.id.desc()).limit(10).all())
+            fn = getattr(A, '_lq_cred_warn', None)
+            if fn and (request.endpoint or '').startswith('lq_') and current_user.has_perm('lockquiz.view'):
+                d['lq_cred_warn'] = fn(current_user.id) or ''
+        except Exception as ex:                                # noqa: BLE001
+            log.warning('页面公共数据出错：%s', ex)
+    return d
+
+
+def get_brand():
+    try:
+        return A.get_setting('lq_brand', '') or APP_NAME
+    except Exception:                                          # noqa: BLE001
+        return APP_NAME
+
+
+def _my_theme():
+    try:
+        return (A.get_setting('ui_theme:%d' % current_user.id, '') or A.get_setting('ui_theme', '') or 'default')
+    except Exception:                                          # noqa: BLE001
+        return 'default'
+
+
+def _idle_sec():
+    try:
+        return int(max(0.0, float(A.get_setting('session_idle_hours', '4') or 4)) * 3600)
+    except (TypeError, ValueError):
+        return 4 * 3600
+
+
+@app.context_processor
+def _ctx_idle():
+    """页面脚本的无操作倒计时（秒；0 = 不限）：到点浏览器自己退出（_idle_guard.html，同 CRM）。"""
+    try:
+        return {'ot_idle_sec': _idle_sec() if getattr(current_user, 'is_authenticated', False) else 0}
+    except Exception:                                          # noqa: BLE001
+        return {'ot_idle_sec': 0}
+
+
+@app.before_request
+def _idle_gate():
+    """页面请求带 X-OT-Idle（多少秒没人操作）：超过设定的无操作时长就退出登录（自动刷新不续命，同 CRM）。"""
+    try:
+        idle = int(request.headers.get('X-OT-Idle') or 0)
+    except ValueError:
+        idle = 0
+    lim = _idle_sec()
+    if idle and lim and idle > lim and getattr(current_user, 'is_authenticated', False):
+        logout_user()
+        session.clear()
+        r = jsonify(ok=False, error='很久没有操作，已自动退出，请重新登录')
+        r.status_code = 401
+        r.headers['X-OT-Relogin'] = '1'
+        return r
+    return None
+
+
+
+# ═══════════════ 系统设置中心 / 统一权限中心 ═══════════════
+def _admin_required():
+    if not current_user.is_authenticated:
+        return redirect(url_for('login', next=request.path))
+    if current_user.role != 'admin':
+        abort(403)
+    return None
+
+
+@app.route('/admin/system', methods=['GET', 'POST'])
+@login_required
+def admin_system_settings():
+    denied = _admin_required()
+    if denied:
+        return denied
+    keys = ('site_name', 'site_tagline', 'site_icp', 'site_copyright', 'site_contact',
+            'site_announcement', 'terms_version', 'privacy_version')
+    if request.method == 'POST':
+        for key in keys:
+            val = (request.form.get(key) or '').strip()[:500]
+            A.set_setting(key, val)
+        if (request.form.get('site_name') or '').strip():
+            A.set_setting('lq_brand', (request.form.get('site_name') or '').strip()[:80])
+        A.audit('edit', 'system', target='系统设置', detail='更新品牌、备案及政策版本')
+        flash('系统设置已保存', 'success')
+        return redirect(url_for('admin_system_settings'))
+    vals = {k: A.get_setting(k, '') or '' for k in keys}
+    return render_template('admin_system.html', vals=vals, version=A.VERSION)
+
+
+@app.route('/admin/permissions', methods=['GET', 'POST'])
+@login_required
+def admin_permissions():
+    denied = _admin_required()
+    if denied:
+        return denied
+    users = User.query.order_by(User.username.asc()).limit(500).all()
+    if request.method == 'POST':
+        uid = request.form.get('user_id', type=int)
+        target = db.session.get(User, uid) if uid else None
+        if not target:
+            abort(404)
+        if target.id == current_user.id and target.role == 'admin':
+            flash('不能在此页面移除当前超级管理员权限', 'warning')
+            return redirect(url_for('admin_permissions'))
+        role = request.form.get('role', 'user')
+        target.role = 'admin' if role == 'admin' else 'user'
+        allowed = {x[0] for x in LQ_PERMS}
+        selected = [x for x in request.form.getlist('permissions') if x in allowed]
+        target.permissions = ','.join(sorted(set(selected)))
+        target.login_disabled = request.form.get('login_disabled') == '1'
+        db.session.commit()
+        A.audit('edit', 'system', target=target.username, detail='更新角色、权限及登录状态')
+        flash('权限已更新', 'success')
+        return redirect(url_for('admin_permissions'))
+    return render_template('admin_permissions.html', users=users, perms=LQ_PERMS)
+
+
+# ═══════════════ 阅卷插件 API：独立插件，数据归知序 AI ═══════════════
+def _grading_user():
+    auth = (request.headers.get('Authorization') or '')
+    if not auth.startswith('Bearer '):
+        return None
+    raw = auth[7:].strip()
+    if not raw or len(raw) > 200:
+        return None
+    digest = hashlib.sha256(raw.encode()).hexdigest()
+    tok = GradingApiToken.query.filter_by(token_hash=digest, revoked_at=None).first()
+    if not tok or not tok.user or not tok.user.is_active:
+        return None
+    tok.last_used_at = A.get_local_now()
+    db.session.commit()
+    return tok.user
+
+
+
+
+
+# ═══════════════ 官方下载中心：Windows / Chrome 扩展 ═══════════════
+_DOWNLOAD_DIR = os.path.join(A.BASE_DIR, 'static', 'downloads')
+os.makedirs(_DOWNLOAD_DIR, exist_ok=True)
+
+
+def _download_meta(key, default=''):
+    return A.get_setting('download:' + key, default) or default
+
+
+@app.route('/downloads')
+@login_required
+def download_center():
+    win_name = _download_meta('windows_file', '')
+    chrome_name = 'zhixu-ai-chrome-extension-v1.1.0.zip'
+    win_path = os.path.join(_DOWNLOAD_DIR, win_name) if win_name else ''
+    chrome_path = os.path.join(_DOWNLOAD_DIR, chrome_name)
+    return render_template('download_center.html',
+        win_ready=bool(win_name and os.path.isfile(win_path)),
+        win_name=win_name,
+        win_version=_download_meta('windows_version', '0.7.0'),
+        win_notes=_download_meta('windows_notes', '知序 AI Windows 桌面客户端'),
+        win_size=os.path.getsize(win_path) if win_name and os.path.isfile(win_path) else 0,
+        chrome_ready=os.path.isfile(chrome_path),
+        chrome_version='1.1.0',
+        chrome_size=os.path.getsize(chrome_path) if os.path.isfile(chrome_path) else 0,
+        is_admin=current_user.role == 'admin')
+
+
+@app.route('/downloads/windows')
+@login_required
+def download_windows_client():
+    name = _download_meta('windows_file', '')
+    if not name:
+        abort(404)
+    from werkzeug.utils import secure_filename
+    name = secure_filename(name)
+    path = os.path.join(_DOWNLOAD_DIR, name)
+    if not os.path.isfile(path):
+        abort(404)
+    A.audit('download', 'release', target='Windows 客户端 ' + name)
+    return send_from_directory(_DOWNLOAD_DIR, name, as_attachment=True)
+
+
+@app.route('/downloads/chrome-extension')
+@login_required
+def download_chrome_extension():
+    name = 'zhixu-ai-chrome-extension-v1.1.0.zip'
+    if not os.path.isfile(os.path.join(_DOWNLOAD_DIR, name)):
+        abort(404)
+    A.audit('download', 'release', target='Chrome 插件 ' + name)
+    return send_from_directory(_DOWNLOAD_DIR, name, as_attachment=True)
+
+
+@app.route('/admin/downloads', methods=['GET', 'POST'])
+@login_required
+def admin_downloads():
+    if current_user.role != 'admin':
+        abort(403)
+    from werkzeug.utils import secure_filename
+    if request.method == 'POST':
+        f = request.files.get('windows_installer')
+        version = (request.form.get('windows_version') or '').strip()[:30]
+        notes = (request.form.get('windows_notes') or '').strip()[:2000]
+        if f and f.filename:
+            safe = secure_filename(f.filename)
+            if not safe.lower().endswith('.exe') or not safe.startswith('ZhixuAI'):
+                flash('请上传以 ZhixuAI 开头的 Windows .exe 安装包', 'danger')
+                return redirect(url_for('admin_downloads'))
+            if not version:
+                flash('请填写 Windows 客户端版本号', 'danger')
+                return redirect(url_for('admin_downloads'))
+            dest = os.path.join(_DOWNLOAD_DIR, safe)
+            f.save(dest)
+            old = _download_meta('windows_file', '')
+            A.set_setting('download:windows_file', safe)
+            A.set_setting('download:windows_version', version)
+            A.set_setting('download:windows_notes', notes)
+            if old and old != safe:
+                try:
+                    os.remove(os.path.join(_DOWNLOAD_DIR, secure_filename(old)))
+                except OSError:
+                    pass
+            A.audit('publish', 'release', target='Windows 客户端 ' + safe, detail='版本 ' + version)
+            flash('Windows 安装包已发布到下载中心', 'success')
+        else:
+            A.set_setting('download:windows_version', version or _download_meta('windows_version', '0.7.0'))
+            A.set_setting('download:windows_notes', notes)
+            flash('下载说明已更新', 'success')
+        return redirect(url_for('admin_downloads'))
+    name = _download_meta('windows_file', '')
+    p = os.path.join(_DOWNLOAD_DIR, secure_filename(name)) if name else ''
+    return render_template('admin_downloads.html',
+        win_name=name, win_ready=bool(p and os.path.isfile(p)),
+        win_version=_download_meta('windows_version', '0.7.0'),
+        win_notes=_download_meta('windows_notes', ''),
+        win_size=os.path.getsize(p) if p and os.path.isfile(p) else 0)
+
+
+@app.route('/grading')
+@login_required
+def grading_center():
+    if not current_user.has_perm('grading.use') and current_user.role != 'admin':
+        abort(403)
+    return render_template('grading_center.html', public_url=(os.environ.get('LQ_PUBLIC_URL') or 'https://portal.aikstar.com').rstrip('/'))
+
+
+@app.route('/api/grading/token', methods=['POST'])
+@login_required
+def grading_create_token():
+    if not current_user.has_perm('grading.use') and current_user.role != 'admin':
+        abort(403)
+    raw = 'zhx_' + secrets.token_urlsafe(36)
+    tok = GradingApiToken(user_id=current_user.id, token_hash=hashlib.sha256(raw.encode()).hexdigest())
+    db.session.add(tok)
+    db.session.commit()
+    A.audit('create', 'grading', target='Chrome 阅卷插件令牌')
+    return jsonify(ok=True, token=raw, warning='令牌仅显示一次，请妥善保存')
+
+
+@app.route('/api/grading/token/revoke', methods=['POST'])
+@login_required
+def grading_revoke_token():
+    active = GradingApiToken.query.filter_by(user_id=current_user.id, revoked_at=None).all()
+    if active:
+        now = A.get_local_now()
+        for tok in active:
+            tok.revoked_at = now
+        db.session.commit()
+        A.audit('delete', 'grading', target='撤销全部阅卷插件令牌')
+    return jsonify(ok=True)
+
+
+def _grading_json_call(user, system, user_text, image_data='', max_tokens=1800):
+    """使用系统已配置的 AI 服务；关闭提示词日志，避免把儿童试卷图片写入审计表。"""
+    if len(image_data or '') > 18 * 1024 * 1024:
+        return False, '试卷图片过大，请压缩后重试'
+    content = [{'type': 'text', 'text': user_text}]
+    if image_data:
+        if not re.match(r'^data:image/(png|jpeg|jpg|webp);base64,', image_data, re.I):
+            return False, '图片格式无效'
+        content.append({'type': 'image_url', 'image_url': {'url': image_data}})
+    try:
+        ok, answer = A._ai_call(
+            [{'role': 'user', 'content': content}],
+            system=system, max_tokens=max_tokens, source='grading',
+            user_input='阅卷任务（图片内容不写入提示词审计）', log=False)
+        return bool(ok), str(answer or '')
+    except Exception as exc:
+        log.exception('阅卷 AI 调用失败')
+        return False, 'AI 服务调用异常：' + str(exc)[:180]
+
+
+def _grading_parse_json(answer):
+    raw = (answer or '').strip()
+    raw = re.sub(r'^```(?:json)?\s*', '', raw, flags=re.I)
+    raw = re.sub(r'\s*```$', '', raw)
+    try:
+        return json.loads(raw)
+    except Exception:
+        m = re.search(r'\{.*\}', raw, re.S)
+        if m:
+            try:
+                return json.loads(m.group(0))
+            except Exception:
+                pass
+    return None
+
+
+@app.route('/api/grade', methods=['POST'])
+def grading_score():
+    u = _grading_user()
+    if not u:
+        return jsonify(error='invalid_or_revoked_token'), 401
+    if not u.has_perm('grading.use') and u.role != 'admin':
+        return jsonify(error='grading_permission_required'), 403
+    data = request.get_json(silent=True) or {}
+    image_data = str(data.get('image') or '')
+    rubric = str(data.get('rubric') or '')[:12000]
+    question = str(data.get('question') or '')[:8000]
+    try:
+        full = float(data.get('full') or 0)
+    except (TypeError, ValueError):
+        return jsonify(error='invalid_full_score'), 400
+    if not image_data or not rubric or full <= 0 or full > 1000:
+        return jsonify(error='missing_image_rubric_or_invalid_full'), 400
+    system = (
+        '你是严谨的中文试卷阅卷助手。必须只依据题目、学生作答图片和评分细则评分；'
+        '不得猜测看不清的内容。看不清时降低 confidence 并说明原因。'
+        '输出严格 JSON，不要 Markdown，结构为：'
+        '{"total":数字,"confidence":0到1,"reason":"简短说明","transcript":"识别到的作答摘要",'
+        '"votes":1,"points":[{"id":"得分点编号","max":数字,"score":数字,"ok":true或false}]}。'
+        'points 必须覆盖评分细则的每个得分点，分数不得超过各点 max，total 必须等于各点 score 之和且不超过满分。'
+    )
+    prompt = '题目/标准答案说明：\n%s\n\n满分：%s\n\n评分细则：\n%s\n\n请检查图片中的学生作答并逐点评分。' % (question, full, rubric)
+    ok, answer = _grading_json_call(u, system, prompt, image_data, 2200)
+    if not ok:
+        return jsonify(error='grading_ai_unavailable', message=answer), 503
+    obj = _grading_parse_json(answer)
+    if not isinstance(obj, dict) or not isinstance(obj.get('points'), list):
+        return jsonify(error='grading_response_invalid', message='评分模型未返回有效结构化结果'), 502
+    try:
+        points = []
+        for idx, item in enumerate(obj['points'][:100]):
+            if not isinstance(item, dict):
+                continue
+            mx = max(0.0, float(item.get('max', 0)))
+            score = min(mx, max(0.0, float(item.get('score', 0))))
+            points.append({'id': str(item.get('id') or ('P%d' % (idx + 1)))[:80],
+                           'max': mx, 'score': score, 'ok': bool(item.get('ok', score > 0))})
+        total = round(sum(x['score'] for x in points), 3)
+        confidence = min(1.0, max(0.0, float(obj.get('confidence', 0))))
+        if not points or total > full + 0.01:
+            raise ValueError('评分点或总分不合法')
+    except (TypeError, ValueError):
+        return jsonify(error='grading_response_invalid', message='评分结果的分数格式不合法'), 502
+    A.audit('grade', 'grading', target='AI 评分完成', detail='用户ID %s；置信度 %.2f；图片未持久化' % (u.id, confidence), user=u)
+    return jsonify(total=total, confidence=confidence, reason=str(obj.get('reason') or '')[:1000],
+                   transcript=str(obj.get('transcript') or '')[:3000], votes=1, points=points)
+
+
+@app.route('/api/rubric/draft', methods=['POST'])
+def grading_rubric_draft():
+    u = _grading_user()
+    if not u:
+        return jsonify(error='invalid_or_revoked_token'), 401
+    if not u.has_perm('grading.use') and u.role != 'admin':
+        return jsonify(error='grading_permission_required'), 403
+    d = request.get_json(silent=True) or {}
+    try:
+        full = float(d.get('full') or 0)
+    except (TypeError, ValueError):
+        full = 0
+    if full <= 0 or full > 1000:
+        return jsonify(error='invalid_full_score'), 400
+    prompt = '请根据题目图片生成可供教师编辑的评分细则草稿。满分：%s；科目提示：%s。' % (full, str(d.get('hint') or '')[:300])
+    system = '你是教学评分细则设计助手。只输出严格 JSON：{"rubric":"多行评分细则，每行编号:分值:给分条件","question":"识别的题目摘要","reason":"需教师检查的事项"}。分值合计必须等于满分。'
+    ok, answer = _grading_json_call(u, system, prompt, str(d.get('image') or ''), 1600)
+    if not ok:
+        return jsonify(error='grading_ai_unavailable', message=answer), 503
+    obj = _grading_parse_json(answer)
+    if not isinstance(obj, dict) or not obj.get('rubric'):
+        return jsonify(error='grading_response_invalid'), 502
+    A.audit('draft', 'grading', target='生成评分细则草稿', user=u)
+    return jsonify(rubric=str(obj['rubric'])[:12000], question=str(obj.get('question') or '')[:4000],
+                   reason=str(obj.get('reason') or '')[:1000])
+
+
+@app.route('/api/rubric/revise', methods=['POST'])
+def grading_rubric_revise():
+    u = _grading_user()
+    if not u:
+        return jsonify(error='invalid_or_revoked_token'), 401
+    if not u.has_perm('grading.use') and u.role != 'admin':
+        return jsonify(error='grading_permission_required'), 403
+    d = request.get_json(silent=True) or {}
+    prompt = '现有评分细则：\n%s\n题目：\n%s\n满分：%s\n教师改分案例：\n%s\n请根据案例提出优化后的评分细则草稿。' % (
+        str(d.get('rubric') or '')[:10000], str(d.get('question') or '')[:5000],
+        str(d.get('full') or ''), json.dumps(d.get('cases') or [], ensure_ascii=False)[:10000])
+    system = '你是评分标准优化助手。只输出严格 JSON：{"rubric":"多行编号:分值:条件格式","reason":"调整原因"}。不要把个别学生的错误答案直接写成标准答案。'
+    ok, answer = _grading_json_call(u, system, prompt, max_tokens=1800)
+    if not ok:
+        return jsonify(error='grading_ai_unavailable', message=answer), 503
+    obj = _grading_parse_json(answer)
+    if not isinstance(obj, dict) or not obj.get('rubric'):
+        return jsonify(error='grading_response_invalid'), 502
+    A.audit('draft', 'grading', target='优化评分细则草稿', user=u)
+    return jsonify(rubric=str(obj['rubric'])[:12000], reason=str(obj.get('reason') or '')[:1000])
+
+
+@app.route('/api/scores', methods=['POST'])
+def grading_scores_upload():
+    u = _grading_user()
+    if not u:
+        return jsonify(error='invalid_or_revoked_token'), 401
+    if not u.has_perm('grading.use') and u.role != 'admin':
+        return jsonify(error='grading_permission_required'), 403
+    data = request.get_json(silent=True) or {}
+    records = data.get('records')
+    if not isinstance(records, list) or len(records) > 100:
+        return jsonify(error='records_must_be_array_max_100'), 400
+    saved = 0
+    for item in records:
+        if not isinstance(item, dict):
+            continue
+        try:
+            total = float(item.get('total', 0))
+            full = float(item.get('full', data.get('full', 0)))
+            if total < 0 or full < 0 or total > full or full > 10000:
+                continue
+        except (TypeError, ValueError):
+            continue
+        rec = GradingRecord(
+            owner_id=u.id, exam=str(item.get('exam') or data.get('exam') or '')[:160],
+            subject=str(item.get('subject') or data.get('subject') or '')[:100],
+            exam_no=str(item.get('examNo') or '')[:80], student_name=str(item.get('name') or '')[:100],
+            total=total, full=full, status=str(item.get('status') or 'manual')[:30],
+            confidence=float(item.get('conf')) if isinstance(item.get('conf'), (int,float)) else None,
+            ai_score=float(item.get('ai')) if isinstance(item.get('ai'), (int,float)) else None,
+            points_json=json.dumps(item.get('points') or [], ensure_ascii=False)[:20000],
+            source='chrome')
+        db.session.add(rec)
+        saved += 1
+    db.session.commit()
+    A.audit('create', 'grading', target='阅卷成绩', detail=f'上传 {saved} 条成绩')
+    return jsonify(ok=True, accepted=saved, rejected=len(records)-saved)
+
+
+@app.route('/api/grading/records')
+@login_required
+def grading_records():
+    q = GradingRecord.query.filter_by(owner_id=current_user.id)
+    if current_user.role == 'admin':
+        q = GradingRecord.query
+    exam = (request.args.get('exam') or '').strip()[:160]
+    if exam:
+        q = q.filter(GradingRecord.exam == exam)
+    rows = q.order_by(GradingRecord.created_at.desc()).limit(500).all()
+    return jsonify(records=[{'id':x.id,'exam':x.exam,'subject':x.subject,'examNo':x.exam_no,
+                             'name':x.student_name,'total':x.total,'full':x.full,'status':x.status,
+                             'confidence':x.confidence,'createdAt':x.created_at.isoformat()} for x in rows])
+
+
+@app.route('/session/ping', methods=['POST'])
+@login_required
+def session_ping():
+    return ('', 204)
+
+
+@app.route('/ui/pref', methods=['POST'])
+@login_required
+def ui_pref():
+    d = request.get_json(silent=True) or {}
+    if d.get('key') == 'ui_theme':
+        A.set_setting('ui_theme:%d' % current_user.id, str(d.get('value') or 'default')[:40])
+    if d.get('key') == 'ui_skin' and d.get('value') in UI_SKINS:  # ★ 2026-11-10 右上角调色板换皮肤（自己 + 自己家孩子电脑锁屏）
+        A.set_setting('ui_skin:%d' % current_user.id, d['value'])
+        A.set_setting('ui_theme:%d' % current_user.id, 'default')
+    return jsonify(ok=True)
+
+
+@app.route('/api/ui_pref', methods=['GET', 'POST'])
+@login_required
+def api_ui_pref():
+    """★ 2026-11-10 排查发现：表格「列宽 / 显示哪些列 / 列顺序」、新手引导「看过」都存在 /api/ui_pref（CRM 标准件），
+    独立系统一直没有这个接口（每张表都 404）→ 拖宽的列、隐藏的列换个浏览器 / 清缓存就没了。现在按用户存（一个用户一行 JSON），
+    scope=global（管理员）= 全员默认；GET ?keys=a,b&with_global=1 → {a: 值, __g__a: 全员默认}。"""
+    uk = 'uipref:%d' % current_user.id
+    if request.method == 'POST':
+        d = request.get_json(silent=True) or {}
+        key = str(d.get('key') or '')[:160]
+        if not key:
+            return jsonify(ok=False), 400
+        val = d.get('value')
+        if len(json.dumps(val, ensure_ascii=False)) > 20000:
+            return jsonify(ok=False, error='太大'), 400
+        tgt = 'uipref:g' if d.get('scope') == 'global' and current_user.role == 'admin' else uk
+
+        def _f(cur):
+            if val is None:
+                cur.pop(key, None)
+            else:
+                cur[key] = val
+            if len(cur) > 400:                                  # 防止无限长：只留最近的 400 个
+                for k_ in list(cur)[:len(cur) - 400]:
+                    cur.pop(k_, None)
+        A.setting_json_update(tgt, _f)
+        return jsonify(ok=True)
+    keys = [k for k in (request.args.get('keys') or '').split(',') if k][:40]
+
+    def _load(k):
+        try:
+            return json.loads(A.get_setting(k, '') or '{}') or {}
+        except ValueError:
+            return {}
+    mine, glob = _load(uk), (_load('uipref:g') if request.args.get('with_global') else {})
+    out = {k: mine[k] for k in keys if k in mine}
+    out.update({'__g__' + k: glob[k] for k in keys if k in glob})
+    return jsonify(out)
+
+
+@app.route('/favicon.ico')
+def favicon():
+    for dd in lq_std.static_dirs():
+        for fn in ('favicon.ico', 'icon.svg', 'logo.png'):
+            if os.path.isfile(os.path.join(dd, fn)):
+                return send_from_directory(dd, fn, max_age=86400 * 7)
+    abort(404)
+
+
+@app.route('/std/page.js')
+def std_js():
+    r = app.response_class(lq_std.page_js(), mimetype='application/javascript')
+    r.headers['Cache-Control'] = 'public, max-age=86400'
+    return r
+
+
+@app.route('/std/head.css')
+def std_css():
+    r = app.response_class(lq_std.head_css(), mimetype='text/css')
+    r.headers['Cache-Control'] = 'public, max-age=86400'
+    return r
+
+
+@app.route('/healthz')
+def healthz():
+    db.session.execute(db.text('SELECT 1'))
+    return jsonify(ok=True, version=A.VERSION, app='zhixu-ai')
+
+
+@app.route('/')
+def index():
+    if not getattr(current_user, 'is_authenticated', False):
+        return redirect(url_for('login'))
+    return redirect(url_for('lq_home'))
+
+
+@app.before_request
+def _t0():
+    g._lq_t0 = time.time()
+    _mark_public_seen()
+
+
+_PUB_SEEN = {'at': 0}
+
+
+def _mark_public_seen():
+    """有请求是经对外域名来的（nginx 转过来、Host = 对外地址）= 新域名已经通了。CRM 据此决定旧地址的页面是不是跳到新域名。每小时最多记一次。"""
+    try:
+        if time.time() - _PUB_SEEN['at'] < 3600 or request.headers.get('X-Lqs-Via') == 'crm':
+            return
+        pub = (A.get_setting('lq_public_url', '') or '').rstrip('/')
+        host = (request.headers.get('X-Forwarded-Host') or request.host or '').split(',')[0].strip().lower()
+        if pub and host and host == re.sub(r'^https?://', '', pub).split('/')[0].lower():
+            _PUB_SEEN['at'] = time.time()
+            if A.get_setting('lq_public_ok', '') != '1':
+                A.set_setting('lq_public_ok', '1')
+    except Exception:                                          # noqa: BLE001
+        A._swallow()
+
+
+@app.after_request
+def _headers(resp):
+    try:
+        resp.headers['Server-Timing'] = 'app;desc="server";dur=%d' % int((time.time() - g._lq_t0) * 1000)   # F12 里分清服务器慢还是网络慢（同 CRM）
+    except Exception:                                          # noqa: BLE001
+        pass
+    resp.headers.setdefault('X-Content-Type-Options', 'nosniff')
+    resp.headers.setdefault('Referrer-Policy', 'strict-origin-when-cross-origin')
+    if request.path.startswith('/api/crm/'):
+        resp.headers['Cache-Control'] = 'no-store'
+    return resp
+
+
+@app.errorhandler(403)
+def _forbidden(e):
+    if request.path.startswith('/api/') or request.headers.get('X-Requested-With') == 'fetch':
+        return jsonify(ok=False, error='没有权限'), 403
+    return render_template('msg.html', title='没有权限', msg='你的账号没有这个功能的权限，请联系本系统管理员（系统 → 账号管理）。'), 403
+
+
+@app.errorhandler(A.LqCrmError)
+def _crm_err(e):
+    if request.path.startswith('/api/') or request.headers.get('X-Requested-With') == 'fetch' or request.method == 'POST':
+        return jsonify(ok=False, error=e.msg), 200
+    flash(e.msg, 'warning')
+    return redirect(request.referrer or url_for('index'))
+
+
+# ═══════ 登录 ═══════
+def _td_hash(tok):
+    return hashlib.sha256(('lq-td:' + (tok or '')).encode()).hexdigest()
+
+
+def totp_code(secret_b32, at=None, step=30, digits=6):
+    key = base64.b32decode((secret_b32 or '').upper().replace(' ', '') + '=' * (-len(secret_b32 or '') % 8))
+    ctr = int((at if at is not None else time.time()) // step)
+    h = hmac.new(key, struct.pack('>Q', ctr), hashlib.sha1).digest()
+    o = h[-1] & 0x0F
+    return str((struct.unpack('>I', h[o:o + 4])[0] & 0x7FFFFFFF) % (10 ** digits)).zfill(digits)
+
+
+_TOTP_USED = {}
+
+
+def totp_verify(secret_b32, code, window=1, who=''):
+    code = re.sub(r'\D', '', code or '')
+    if len(code) != 6 or not secret_b32:
+        return False
+    now = time.time()
+    for k in range(-window, window + 1):
+        at = now + k * 30
+        if hmac.compare_digest(totp_code(secret_b32, at), code):
+            key = (who, int(at // 30))
+            if key in _TOTP_USED:
+                return False                                      # 一码一用
+            _TOTP_USED[key] = now
+            for kk, vv in list(_TOTP_USED.items()):
+                if now - vv > 300:
+                    _TOTP_USED.pop(kk, None)
+            return True
+    return False
+
+
+def _trusted(u):
+    tok = request.cookies.get('lq_td') or ''
+    if not tok:
+        return False
+    r = TrustDevice.query.filter_by(user_id=u.id, token_hash=_td_hash(tok)).first()
+    return bool(r and r.expires_at and r.expires_at > A.get_local_now() and (not u.password_changed_at or not r.created_at or r.created_at >= u.password_changed_at))
+
+
+def _locked(username, ip):
+    since = A.get_local_now() - timedelta(minutes=15)
+    return LoginFailLog.query.filter(LoginFailLog.at >= since, (LoginFailLog.username == username) | (LoginFailLog.ip == ip)).count() >= 8
+
+
+def _safe_next(u):
+    """登录后要回去的页面：只认本站相对路径（防开放跳转），登录 / 登出页本身不回。（同 CRM）"""
+    u = str(u or '').strip()
+    if not u.startswith('/') or u.startswith('//') or '\\' in u or len(u) > 500:
+        return ''
+    if u.split('?')[0] in ('/login', '/logout', '/login/2fa'):
+        return ''
+    return u
+
+
+def _next_is_page(u):
+    """next 必须是能用 GET 打开的页面：后台接口（/api/…、POST 才收的）不算。"""
+    u = _safe_next(u)
+    if not u:
+        return ''
+    try:
+        ep, _args = app.url_map.bind('localhost').match(u.split('?')[0], method='GET')
+    except Exception:                                          # noqa: BLE001
+        return ''
+    if ep in ('static', 'login', 'logout') or ep.startswith(('api_', 'lq_api')):
+        return ''
+    return u
+
+
+def _login_next_redirect():
+    """登录前要去的页面（login_required 带的 ?next=）登录后直接回去；扫电脑上的家长确认码进来、刚登录 = 本人在操作 → 确认页直接放行。（同 CRM）"""
+    nxt = _next_is_page(session.pop('login_next', ''))
+    if nxt.startswith('/lq/pq/'):
+        session['lq_pq_auto'] = nxt.split('/')[3].split('?')[0]
+    return redirect(nxt) if nxt else None
+
+
+TERMS_VERSION = '2026-12-01'
+PRIVACY_VERSION = '2026-12-01'
+
+
+@app.route('/legal/terms')
+def legal_terms():
+    return render_template('legal_document.html', document='terms',
+                           title='知序 AI 用户协议', version=A.get_setting('terms_version', TERMS_VERSION) or TERMS_VERSION)
+
+
+@app.route('/legal/privacy')
+def legal_privacy():
+    return render_template('legal_document.html', document='privacy',
+                           title='知序 AI 隐私政策', version=A.get_setting('privacy_version', PRIVACY_VERSION) or PRIVACY_VERSION)
+
+
+def _finish_login(u, remember=False):
+    login_user(u, remember=remember)
+    session.permanent = True
+    u.last_login = A.get_local_now()
+    u.login_fail_count = 0
+    if session.pop('legal_consent_pending', False):
+        db.session.add(UserConsent(
+            user_id=u.id,
+            username=u.username,
+            terms_version=TERMS_VERSION,
+            privacy_version=PRIVACY_VERSION,
+            accepted_at=A.get_local_now(),
+            ip=(A.get_client_ip() or '')[:50],
+            user_agent=(request.headers.get('User-Agent') or '')[:300],
+        ))
+    db.session.commit()
+    A.audit('login', 'system', target=u.username, user=u)
+    return _login_next_redirect() or redirect(url_for('index'))
+
+
+@app.route('/login', methods=['GET', 'POST'])
+def login():
+    if getattr(current_user, 'is_authenticated', False):
+        return redirect(url_for('index'))
+    if request.args.get('next'):
+        session['login_next'] = request.args.get('next')
+    err = ''
+    if request.method == 'POST':
+        if not request.form.get('agree'):
+            session.pop('legal_consent_pending', None)
+        else:
+            session['legal_consent_pending'] = True
+        un = (request.form.get('username') or '').strip()[:50]
+        pw = request.form.get('password') or ''
+        ip = A.get_client_ip()
+        if not request.form.get('agree'):
+            err = '请先阅读并同意用户协议和隐私政策'
+        elif _locked(un, ip):
+            err = '错误次数太多，请 15 分钟后再试'
+        else:
+            u = User.query.filter_by(username=un).first()
+            if not u or not u.password_hash or not check_password_hash(u.password_hash, pw):
+                db.session.add(LoginFailLog(username=un, ip=ip))
+                db.session.commit()
+                err = '账号或密码不对'
+            elif not u.is_active:
+                err = '这个账号已停用，请联系管理员'
+            elif (u.login_totp_secret or '').strip() and not _trusted(u):
+                session['lq_pre2fa'] = u.id
+                session['lq_pre2fa_at'] = time.time()
+                return redirect(url_for('login_2fa'))
+            else:
+                return _finish_login(u)
+    return render_template('login.html', err=err, site_icp=A.get_setting('site_icp', '') or '', site_copyright=A.get_setting('site_copyright', '') or '',
+                           year=A.get_local_now().year)
+
+
+@app.route('/login/2fa', methods=['GET', 'POST'])
+def login_2fa():
+    uid = session.get('lq_pre2fa')
+    if not uid or time.time() - float(session.get('lq_pre2fa_at') or 0) > 300:
+        session.pop('lq_pre2fa', None)
+        return redirect(url_for('login'))
+    u = db.session.get(User, uid)
+    if not u:
+        return redirect(url_for('login'))
+    err = ''
+    if request.method == 'POST':
+        if totp_verify(u.login_totp_secret, request.form.get('code'), who='u%d' % u.id):
+            session.pop('lq_pre2fa', None)
+            resp = _finish_login(u)
+            if request.form.get('trust') == '1':
+                tok = secrets.token_urlsafe(32)
+                now = A.get_local_now()
+                db.session.add(TrustDevice(user_id=u.id, token_hash=_td_hash(tok), ua=(request.headers.get('User-Agent') or '')[:200],
+                                           created_at=now, expires_at=now + timedelta(days=30)))
+                db.session.commit()
+                resp.set_cookie('lq_td', tok, max_age=30 * 86400, httponly=True, samesite='Lax', secure=request.is_secure)
+            return resp
+        err = '动态码不对或已用过，请等下一个码'
+    return render_template('login_2fa.html', err=err)
+
+
+@app.route('/logout')
+def logout():
+    if getattr(current_user, 'is_authenticated', False):
+        A.audit('logout', 'system', target=current_user.username)
+    logout_user()
+    session.clear()
+    return redirect(url_for('login'))
+
+
+@app.route('/sso')
+def sso():
+    """CRM 菜单「家庭答题」→ CRM 服务端要一张一次性票据 → 浏览器带着票据来这里，直接登录（5 分钟内、只能用一次）。"""
+    tok = request.args.get('ticket') or ''
+    t = LoginTicket.query.filter_by(token_hash=hashlib.sha256(tok.encode()).hexdigest()).first() if tok else None
+    now = A.get_local_now()
+    if not t or t.used_at or not t.expires_at or t.expires_at < now:
+        return render_template('msg.html', title='链接已失效', msg='这个进入链接已经用过或过期了（5 分钟内有效）：回 CRM 再点一次「家庭答题」，或直接用账号密码登录。',
+                               link=url_for('login')), 400
+    t.used_at = now
+    db.session.commit()
+    u = db.session.get(User, t.user_id)
+    if not u or not u.is_active:
+        return render_template('msg.html', title='账号已停用', msg='本系统里你的账号已停用，请联系管理员。'), 403
+    logout_user()
+    session.clear()
+    session['login_next'] = t.next_url or ''
+    return _finish_login(u)
+
+
+# ═══════ 个人中心：改密码、二次认证 ═══════
+@app.route('/security', methods=['GET', 'POST'])
+@login_required
+def security():
+    u = current_user._get_current_object()
+    if request.method == 'POST':
+        act = request.form.get('act')
+        if act == 'password':
+            old, new, new2 = request.form.get('old') or '', request.form.get('new') or '', request.form.get('new2') or ''
+            if u.password_hash and not check_password_hash(u.password_hash, old):
+                flash('原密码不对', 'danger')
+            elif len(new) < 8 or new != new2 or not re.search(r'[A-Za-z]', new) or not re.search(r'\d', new):
+                flash('新密码至少 8 位、要有字母和数字，两次要一样', 'danger')
+            else:
+                u.password_hash = generate_password_hash(new)
+                u.password_changed_at = A.get_local_now()
+                TrustDevice.query.filter_by(user_id=u.id).delete()
+                db.session.commit()
+                A.audit('edit', 'system', target=u.username, detail='修改密码')
+                flash('密码已修改', 'success')
+        elif act == '2fa_start':
+            session['lq_totp_pending'] = base64.b32encode(os.urandom(10)).decode()
+        elif act == '2fa_confirm':
+            sec = session.get('lq_totp_pending')
+            if sec and totp_verify(sec, request.form.get('code'), who='bind%d' % u.id):
+                u.login_totp_secret = sec
+                session.pop('lq_totp_pending', None)
+                db.session.commit()
+                A.audit('edit', 'system', target=u.username, detail='开启二次认证')
+                flash('已开启二次认证：以后登录要输认证器上的 6 位码', 'success')
+            else:
+                flash('动态码不对，请重新输入', 'danger')
+        elif act == '2fa_off':
+            if totp_verify(u.login_totp_secret, request.form.get('code'), who='off%d' % u.id):
+                u.login_totp_secret = None
+                TrustDevice.query.filter_by(user_id=u.id).delete()
+                db.session.commit()
+                A.audit('edit', 'system', target=u.username, detail='关闭二次认证')
+                flash('已关闭二次认证', 'success')
+            else:
+                flash('动态码不对', 'danger')
+        return redirect(url_for('security'))
+    pend = session.get('lq_totp_pending')
+    qr = ''
+    if pend:
+        try:
+            import io as _io
+            import qrcode
+            uri = 'otpauth://totp/%s:%s?secret=%s&issuer=%s' % (get_brand(), u.username, pend, get_brand())
+            buf = _io.BytesIO()
+            qrcode.make(uri).save(buf, format='PNG')
+            qr = 'data:image/png;base64,' + base64.b64encode(buf.getvalue()).decode()
+        except Exception:                                      # noqa: BLE001
+            qr = ''
+    return render_template('security.html', u=u, pend=pend, qr=qr)
+
+
+# ═══════ 账号管理（管理员）═══════
+def _admin_only():
+    if not _is_admin():
+        abort(403)
+
+
+@app.route('/users')
+@login_required
+def users():
+    _admin_only()
+    return render_template('users.html', rows=User.query.order_by(User.id).all())
+
+
+@app.route('/users/edit', methods=['GET', 'POST'])
+@app.route('/users/edit/<int:uid>', methods=['GET', 'POST'])
+@login_required
+def user_edit(uid=None):
+    _admin_only()
+    u = db.session.get(User, uid) if uid else None
+    if uid and not u:
+        abort(404)
+    if request.method == 'POST':
+        un = (request.form.get('username') or '').strip()[:50]
+        if not re.fullmatch(r'[A-Za-z0-9_.@\-一-鿿]{2,50}', un):
+            flash('账号 2~50 个字（字母数字、中文、_ . @ -）', 'danger')
+            return redirect(request.url)
+        dup = User.query.filter(User.username == un, User.id != (u.id if u else 0)).first()
+        if dup:
+            flash('账号「%s」已经有了' % un, 'danger')
+            return redirect(request.url)
+        new = u is None
+        if new:
+            u = User(username=un)
+            db.session.add(u)
+        u.username = un
+        u.display_name = (request.form.get('display_name') or '').strip()[:80]
+        u.role = 'admin' if request.form.get('role') == 'admin' else 'user'
+        u.permissions = ','.join(p for p, _l in LQ_PERMS if request.form.get('perm_' + p))
+        u.is_active_employee = request.form.get('active', '1') == '1'
+        pw = request.form.get('password') or ''
+        if pw:
+            u.password_hash = generate_password_hash(pw)
+            u.password_changed_at = A.get_local_now()
+        elif new:
+            flash('新账号要设密码', 'danger')
+            db.session.rollback()
+            return redirect(request.url)
+        db.session.commit()
+        A.audit('create' if new else 'edit', 'system', target='账号 ' + un)
+        flash('已保存', 'success')
+        return redirect(url_for('users'))
+    return render_template('user_form.html', u=u, perms=LQ_PERMS)
+
+
+# ═══════ 系统设置（管理员）═══════
+@app.route('/settings', methods=['GET', 'POST'])
+@login_required
+def sys_settings():
+    _admin_only()
+    if request.method == 'POST':
+        for k in ('lq_brand', 'lq_public_url', 'crm_base', 'system_timezone', 'lq_old_hosts', 'site_icp', 'site_copyright', 'ui_skin'):   # ★ 2026-11-10 备案号 / 版权（登录页最底部）
+            if k in request.form:
+                v = (request.form.get(k) or '').strip()
+                if k == 'ui_skin' and v not in UI_SKINS:
+                    v = 'paper'
+                if k in ('lq_public_url', 'crm_base'):
+                    v = v.rstrip('/')
+                    if v and not re.match(r'^https?://[^\s/]+', v):
+                        flash('%s 要以 http(s):// 开头' % k, 'danger')
+                        return redirect(url_for('sys_settings'))
+                A.set_setting(k, v)
+        if request.form.get('crm_key'):
+            A.set_setting('crm_key', request.form.get('crm_key').strip())
+        A.set_setting('lq_server_move', '1' if request.form.get('lq_server_move') else '0')
+        A.audit('edit', 'system', target='系统设置')
+        flash('已保存', 'success')
+        return redirect(url_for('sys_settings'))
+    base, key = A.crm_link()
+    st = ''
+    if base and key:
+        try:
+            A.crm_call('ping', {}, timeout=8)
+            st = 'ok'
+        except A.LqCrmError as e:
+            st = e.msg
+    return render_template('sys_settings.html', UI_SKINS=UI_SKINS, skin_global=A.get_setting('ui_skin', 'paper'), g_=lambda k, d='': A.get_setting(k, d) or d, crm_base=base, crm_key_set=bool(key), crm_state=st,
+                           devices=LqDevice.query.filter_by(is_active=True).order_by(LqDevice.id).all(), moved=_moved_map())
+
+
+@app.route('/oplog')
+@login_required
+def oplog():
+    _admin_only()
+    q = AuditLog.query
+    kw = (request.args.get('q') or '').strip()
+    if kw:
+        like = '%' + kw + '%'
+        q = q.filter((AuditLog.username.like(like)) | (AuditLog.target.like(like)) | (AuditLog.detail.like(like)) | (AuditLog.module.like(like)))
+    return render_template('oplog.html', rows=q.order_by(AuditLog.id.desc()).limit(500).all(), kw=kw)
+
+
+@app.route('/ai/usage')
+@login_required
+def aiusage_page():
+    """AI 用量与费用（家庭答题的看图 / 语音 / 宠物聊天都记在这里）。"""
+    _admin_only()
+    from sqlalchemy import func as _f
+    since = A.get_local_now() - timedelta(days=int(request.args.get('days') or 30))
+    by = db.session.query(AiCallLog.source, AiCallLog.model, _f.count(AiCallLog.id), _f.sum(AiCallLog.prompt_tokens), _f.sum(AiCallLog.completion_tokens),
+                          _f.sum(AiCallLog.cost_usd)).filter(AiCallLog.created_at >= since).group_by(AiCallLog.source, AiCallLog.model).all()
+    recent = AiCallLog.query.order_by(AiCallLog.id.desc()).limit(100).all()
+    return render_template('aiusage.html', by=by, recent=recent, days=int(request.args.get('days') or 30))
+
+
+@app.route('/notices', methods=['GET', 'POST'])
+@login_required
+def notices():
+    q = LqNotice.query
+    if not current_user.has_perm('lockquiz.all_family'):
+        q = q.filter(LqNotice.owner_id == current_user.id)
+    if request.method == 'POST':
+        n = q.filter(LqNotice.id == request.form.get('id', type=int)).first()
+        if n:
+            n.status, n.done_at = '已完成', A.get_local_now()
+            db.session.commit()
+        return redirect(url_for('notices'))
+    return render_template('notices.html', rows=q.order_by(LqNotice.id.desc()).limit(300).all())
+
+
+# ═══════ CRM → 本系统（签名接口）═══════
+def _crm_guard():
+    ok, why = A.lq_verify(request, A.crm_link()[1])
+    if not ok:
+        return jsonify(ok=False, error=why), 401
+    return None
+
+
+def _upsert_crm_user(d):
+    """CRM 发来的账号：按 crm_uid 找；没有就按同名找；都没有就新建（密码留空 = 只能从 CRM 进，管理员可以在这边给他设密码）。"""
+    cu = int(d.get('crm_uid') or 0)
+    if not cu:
+        return None
+    u = User.query.filter_by(crm_uid=cu).first() or User.query.filter_by(username=(d.get('username') or '')[:50]).first()
+    if u is None:
+        u = User(username=(d.get('username') or ('crm%d' % cu))[:50], password_hash='', crm_uid=cu)
+        if not db.session.get(User, cu):
+            u.id = cu                                           # 和 CRM 同一个 id（迁过来的业务数据 owner_id 就是 CRM 的账号 id）
+        db.session.add(u)
+    u.crm_uid = cu
+    if d.get('display_name'):
+        u.display_name = str(d['display_name'])[:80]
+    if 'role' in d:
+        u.role = 'admin' if d.get('role') == 'admin' else 'user'
+    if 'perms' in d:
+        u.permissions = ','.join(p for p in (d.get('perms') or []) if p in PERM_LABELS)
+    if 'active' in d:
+        u.is_active_employee = bool(d.get('active'))
+    db.session.commit()
+    return u
+
+
+@app.route('/api/crm/ping', methods=['POST'])
+def api_crm_ping():
+    bad = _crm_guard()
+    if bad:
+        return bad
+    return jsonify(ok=True, app='lockquiz', version=A.VERSION, base=A.get_setting('lq_public_url', ''),
+                   public_ok=A.get_setting('lq_public_ok', '') == '1', migrated=A.get_setting('lq_migrated_at', ''))
+
+
+@app.route('/api/crm/ticket', methods=['POST'])
+def api_crm_ticket():
+    bad = _crm_guard()
+    if bad:
+        return bad
+    d = request.get_json(silent=True) or {}
+    u = _upsert_crm_user(d)
+    if u is None:
+        return jsonify(ok=False, error='缺 CRM 账号'), 400
+    if not u.is_active:
+        return jsonify(ok=False, error='家庭答题系统里这个账号已停用'), 403
+    tok = secrets.token_urlsafe(32)
+    db.session.add(LoginTicket(token_hash=hashlib.sha256(tok.encode()).hexdigest(), user_id=u.id, next_url=str(d.get('next') or '')[:300],
+                               expires_at=A.get_local_now() + timedelta(minutes=5)))
+    db.session.commit()
+    base = (A.get_setting('lq_public_url', '') or request.host_url).rstrip('/')
+    return jsonify(ok=True, open_url='%s/sso?ticket=%s' % (base, tok))
+
+
+@app.route('/api/crm/mp/<op>', methods=['POST'])
+def api_crm_mp(op):
+    """CRM 小程序家长端（单元测）—— CRM 验好家长身份和「家庭答题」权限后转过来。"""
+    bad = _crm_guard()
+    if bad:
+        return bad
+    d = request.get_json(silent=True) or {}
+    u = _upsert_crm_user(d)
+    if u is None:
+        return jsonify(ok=False, error='缺家长账号', code=400)
+    uid = u.id
+    if op == 'exams':
+        rows = LqExam.query.filter_by(owner_id=uid, status='completed').order_by(LqExam.finished_at.desc()).limit(100).all()
+        todo = [a for a in A._lq_exam_assigns(uid) if not a.get('eid')]
+        return jsonify(ok=True, data={'exams': [{'id': r.id, 'member': r.member, 'unit': r.unit_title, 'score': r.score, 'total': r.total, 'level': r.level,
+                                                 'level_name': A.LQR.LEVEL_NAMES.get(r.level, ''), 'points': r.points or 0,
+                                                 'at': r.finished_at.strftime('%m-%d %H:%M') if r.finished_at else ''} for r in rows],
+                                       'assigned': [{'id': a['id'], 'member': a['member'], 'unit': a.get('title', ''), 'book': a.get('book_title', ''),
+                                                     'due': a.get('due', '')} for a in reversed(todo)]})
+    if op == 'exam':
+        ex = db.session.get(LqExam, str(d.get('eid') or ''))
+        if not ex or ex.owner_id != uid:
+            return jsonify(ok=False, error='没有这场考试', code=404)
+        rep = json.loads(ex.report_json or '{}')
+        rep.pop('variants', None)
+        rep.pop('results', None)
+        return jsonify(ok=True, data={'id': ex.id, 'member': ex.member, 'unit': ex.unit_title, 'cheat': ex.cheat_count or 0,
+                                      'at': ex.finished_at.strftime('%Y-%m-%d %H:%M') if ex.finished_at else '', 'report': rep})
+    if op == 'assign_options':
+        out, seen = [], set()
+        for dv in LqDevice.query.filter_by(owner_id=uid, is_active=True).all():
+            for m in (A._lq_cfg(dv).get('members') or []):
+                if not m.get('name') or m['name'] in seen:
+                    continue
+                seen.add(m['name'])
+                books = []
+                for subj, bc in A._lq_member_books(m).items():
+                    b = A._lq_all_books().get((bc or {}).get('book'))
+                    if b:
+                        books.append({'key': bc['book'], 'title': b['title'], 'subject': subj,
+                                      'units': [{'ui': i, 'title': x.get('title', '')} for i, x in enumerate(b.get('units') or [])
+                                                if (x.get('topics') or []) != ['review']]})
+                out.append({'member': m['name'], 'books': books})
+        return jsonify(ok=True, data={'members': out})
+    if op == 'assign':
+        b = d.get('body') or {}
+        bk, mem = str(b.get('book') or ''), str(b.get('member') or '').strip()
+        try:
+            ui = int(b.get('ui') if b.get('ui') is not None else -1)
+        except (TypeError, ValueError):
+            ui = -1
+        book = A._lq_all_books().get(bk)
+        rows = A._lq_exam_assigns(uid)
+        if b.get('cancel'):
+            rows = [a for a in rows if a.get('id') != b.get('cancel')]
+            A._lq_exam_assigns_save(uid, rows)
+            return jsonify(ok=True, data={'ok': True})
+        if not mem or not book or not 0 <= ui < len(book.get('units') or []):
+            return jsonify(ok=False, error='先选孩子和单元', code=400)
+        rows.append({'id': secrets.token_hex(5), 'member': mem, 'book': bk, 'ui': ui, 'title': book['units'][ui].get('title', ''),
+                     'book_title': book.get('title', ''), 'due': str(b.get('due') or '')[:10], 'created': A.get_local_now().strftime('%Y-%m-%d %H:%M')})
+        A._lq_exam_assigns_save(uid, rows)
+        return jsonify(ok=True, data={'ok': True, 'title': book['units'][ui].get('title', '')})
+    return jsonify(ok=False, error='不认识的操作', code=404)
+
+
+# ═══════ 孩子电脑换服务器地址（2026-10-26「旧地址自动转发 + 自动换新」）═══════
+# 孩子电脑（LockQuiz）配对时记的是 CRM 的地址；拆分后 CRM 把 /api/lockquiz/* 原样转发到本系统（带 X-Forwarded-Host = 旧域名）。
+# 本系统发现「这台是经旧域名来的」，就在同步回包里带 server_move = 新地址：2.77 及以上的电脑端先用新地址 ping 一次（同一把设备密钥），
+# 通了才改掉本机记的服务器地址；老版本电脑端不认这个字段，照常经转发工作，等它自动更新到 2.77 后下一次同步就换过去。
+def _moved_map():
+    try:
+        v = json.loads(A.get_setting('lq_moved', '') or '{}')
+        return v if isinstance(v, dict) else {}
+    except ValueError:
+        return {}
+
+
+def server_move_for(dev):
+    """这台电脑这次同步要不要换地址：返回新地址或 ''。"""
+    if A.get_setting('lq_server_move', '1') == '0':
+        return ''
+    pub = (A.get_setting('lq_public_url', '') or '').rstrip('/')
+    if not pub or not dev:
+        return ''
+    host = (request.headers.get('X-Forwarded-Host') or request.host or '').split(',')[0].strip().lower()
+    pub_host = re.sub(r'^https?://', '', pub).split('/')[0].lower()
+    if host and host == pub_host:
+        mv = _moved_map()
+        if str(dev.id) not in mv:                                # 第一次从新地址来：记下「已换好」
+            mv[str(dev.id)] = A.get_local_now().strftime('%Y-%m-%d %H:%M')
+            A.set_setting('lq_moved', json.dumps(mv, ensure_ascii=False))
+        return ''
+    return pub
+
+
+@app.after_request
+def _sync_server_move(resp):
+    """给 /api/lockquiz/sync 的回包加 server_move（不改原同步代码）。"""
+    try:
+        if request.path == '/api/lockquiz/sync' and resp.status_code == 200 and resp.is_json:
+            dev = getattr(g, 'lq_dev', None)
+            if dev is None:
+                did = request.headers.get('X-LQ-Device')
+                dev = db.session.get(LqDevice, int(did)) if did and did.isdigit() else None
+            mv = server_move_for(dev)
+            if mv:
+                d = resp.get_json() or {}
+                if isinstance(d, dict):
+                    d['server_move'] = mv
+                    resp.set_data(json.dumps(d, ensure_ascii=False))
+    except Exception:                                          # noqa: BLE001
+        A._swallow()
+    return resp
+
+
+# ═══════ 电脑端更新包：发版时随系统带上（不用手动上传）═══════
+BUNDLED_UPDATES = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'bundled_updates')
+
+
+BUNDLED_NOTES = {
+    '2.98': '修复打开改作业 / 打卡等页面时上面出现两个「返回」：认人回调、连点只开一次，已经开着不开第二个，返回按钮只留一颗、固定在右上角；这些页面和返回按钮跟界面风格同一个颜色',
+    '2.97': '人脸认出后进宠物 / 打卡页不再闪：浏览器刚打开、网页还没出来时，锁屏先盖一层和网页一模一样的加载画面（粉色渐变、破壳小鸡、「宠物正在穿衣服、梳毛毛…」），网页出来再淡出；页面固定整屏，孩子怎么点都不会变小、拖走或缩放',
+    '2.96': '家长扫码解锁拿不到二维码时，屏幕写清楚原因（没配对 / 服务器出错 / 网络超时），10 秒后自动重试（最多 6 次），同时照样可以用密码；等待时间从 8 秒放宽到 15 秒；提示里不再写「CRM」',
+    '2.95': '修复电脑留言一直闪、孩子看不清：锁屏开着时留言直接显示在锁屏中间（不再另开窗口和锁屏抢最上层）；语音留言弹窗上有大的「🔊 播放语音」按钮，语音还在下载时显示「下载中」，弹出时自动播放一次',
+    '2.94': '人脸识别加强：答完发现不是本人 / 认不准，先给孩子三次「对准摄像头再认一次」，三次都不对才交给家长审核（家长确认是本人电脑自动打开）；答题中每张照片连拍几帧取最好的，低头写字那几张不算数；家长确认过的照片自动补进登记照，越用越准',
+    '2.93': '电脑留言改成实时（跟 2 秒一次的心跳走，家长发出 2~3 秒内弹出，孩子点掉网页马上显示「看到了」）；支持语音留言：家长在网页录一段话，弹窗时自动播放，孩子能点「再听一遍」',
+    '2.92': '家长在网页「电脑留言」写一句话 + 选表情 → 孩子电脑几秒内弹出来（锁屏、答题、玩电脑时都弹）；孩子点「知道啦」就收起，网页显示几点看到的；勾了「一直显示」的挂在屏幕右上角，家长撤下才消失',
+    '2.91': '家长在网页人脸复核里点「是本人」→ 电脑几秒内打开（当作答题通过，按设置的可用时长 / 开放时段到点再锁）；新增「AI 猫猫」（奶桃色底 + 猫爪印、橘猫色按钮）和「梦幻星星」（紫粉马卡龙 + 星星爱心）两种界面风格，作业资料底色也有这两套',
+    '2.90': '宠物在锁屏上会自己转身了：两圈呼吸蹦跳后原地转一圈（侧身 → 背面 → 另一侧 → 正面），和网页看板 / 孩子页 / 宠物墙同一套动作；答题时右下角和打卡弹层里的宠物也会动',
+    '2.89': '锁屏换成「作业本」可爱风格（奶油格子纸、白纸卡片、绿色按钮、糖果色头像），和登录页、后台一致；跟「系统设置 → 界面风格」同步，选经典就换回原来的蓝白；作业资料底色新增「作业本」',
+    '2.77': '拆分为独立系统，支持自动换服务器地址',
+    '2.78': '修好拼写题「拆分练」卡住：时间到或按了提交后，屏幕键盘打不进字、提交没反应；拆分练改为不计时，打快了 / 多打的字母会自动退回',
+    '2.79': '会算会答能听能讲：🎤 说答案（数字 / 选项 / 第几个都认）、🤔 问老师（AI 按年级一步步讲并朗读，没作答只讲思路）、'
+            '小同学自动读题；判分认「二十四 / 24厘米 / 三分之二 / 1又1/2 / 50%」；重根只填一个也对；屏幕键盘不再泄露正负号和小数点；两个答案的提示不再漏答案',
+    '2.80': '家长「🔒 立即锁定 / 🔓 立即开放」2~3 秒生效（锁定后答题也解不开；开放到今晚 24 点，正在答题的界面马上关）；'
+            '修好网页上改「每题限时 / 活体检测 / AI 核对 / 资料底色 / 自动读题 / 说答案 / 问老师 / 跟国家放假」电脑端不生效',
+    '2.81': '锁屏自带拼音输入（系统输入法在锁屏上弹不出来）：中文题和问老师可以打拼音选字，全拼 / 简拼都行，屏幕键盘、实体键盘都能用；'
+            '朗读不再把表情读出来',
+    '2.82': '同 2.81（锁屏拼音输入、朗读不读表情、立即锁定 / 开放），修正服务器自检',
+    '2.86': '人脸核验认出不是本人（或是大人）：答完题也不进桌面，红字提示「答题无效，人脸识别不是本人」并语音播报，可换本人重答或家长解锁',
+    '2.85': '首页宠物换成服务器画好的平滑动图（浮动 + 呼吸 + 影子，蛋会晃），黑底照片自动抠掉换成卡片底色；鼠标移上去会蹦一下，点一下跳起来说话',
+    '2.84': '首页单独按钮：单词手册 / 课本跟读 / 看课 / 改作业 / 作业打卡，点哪个只进哪个；单元测里只剩单元测，每日打卡只剩打卡',
+    '2.83': '选名字页的宠物会动（浮动 / 呼吸，蛋会晃）、点一下跳起来说话；几张卡片一样高并排对齐；家长后台「🧪 测试：免人脸识别 1 小时」（到点自动恢复）',
+}
+
+
+def import_bundled_updates():
+    """bundled_updates/LockQuiz-update-<版本>.zip 里库里还没有的 → 自动登记（同「电脑端更新」页上传：先校验）；
+    比当前已发布的新 → 自动发布（2.77 起电脑端认「换服务器地址」，拆分后要尽快装上，不用家长手动传、手动点发布）。"""
+    if not os.path.isdir(BUNDLED_UPDATES):
+        return 0
+    n = 0
+    for f in sorted(os.listdir(BUNDLED_UPDATES), key=lambda x: [int(p) for p in re.findall(r'\d+', x)]):
+        if not re.match(r'LockQuiz-update-(\d+(?:\.\d+)+)\.zip$', f):
+            continue
+        with open(os.path.join(BUNDLED_UPDATES, f), 'rb') as fh:
+            data = fh.read()
+        ver, nfiles, err = A.LQR.check_update_zip(data)
+        if err:
+            log.warning('[电脑端更新] %s 校验没过，没登记：%s', f, err)
+            continue
+        if LqUpdate.query.filter_by(version=ver).first():
+            continue
+        d9 = os.path.join(A.LQ_MEDIA_DIR, 'updates')
+        os.makedirs(d9, exist_ok=True)
+        p9 = os.path.join(d9, 'update-%s.zip' % ver)
+        with open(p9, 'wb') as fh:
+            fh.write(data)
+        u = LqUpdate(version=ver, notes='随家庭答题系统 v%s 自带：%s' % (A.VERSION, BUNDLED_NOTES.get(ver, '支持自动换服务器地址')), path=p9, size=len(data),
+                     sha256=hashlib.sha256(data).hexdigest(), files=nfiles, is_active=False)
+        db.session.add(u)
+        db.session.flush()
+        live = LqUpdate.query.filter_by(is_active=True).first()
+        if live is None or A.LQR.version_newer(ver, live.version):
+            LqUpdate.query.update({LqUpdate.is_active: False})
+            u.is_active = True
+            u.published_at = A.get_local_now()
+        db.session.commit()
+        A.audit('create', 'lockquiz', target='update:%s' % ver, detail='自动登记%s随系统自带的电脑端更新 %s' % ('并发布' if u.is_active else '', ver))
+        n += 1
+    return n
+
+
+# ═══════ 建表 / 补字段 ═══════
+def ensure_schema():
+    """建表 + 按模型补字段（SQLite / MySQL 通用）：以后加字段只改 lq_models.py。返回这次补上的「表.字段」。"""
+    added = []
+    db.create_all()
+    from sqlalchemy import inspect as _insp
+    ins = _insp(db.engine)
+    for t in db.metadata.sorted_tables:
+        try:
+            have = {c['name'] for c in ins.get_columns(t.name)}
+        except Exception:                                      # noqa: BLE001
+            continue
+        for c in t.columns:
+            if c.name in have:
+                continue
+            ct = c.type.compile(dialect=db.engine.dialect)
+            try:
+                with db.engine.begin() as cn:
+                    cn.execute(db.text('ALTER TABLE %s ADD COLUMN %s %s' % (t.name, c.name, ct)))
+                log.info('[建表] %s 补字段 %s', t.name, c.name)
+                added.append('%s.%s' % (t.name, c.name))
+            except Exception as e:                             # noqa: BLE001
+                log.warning('[建表] %s.%s 补不上：%s', t.name, c.name, e)
+    return added
+
+
+def ensure_admin():
+    """第一次启动、库里一个账号都没有（还没从 CRM 迁数据）：建一个 admin，随机密码写进 instance/初始管理员密码.txt。
+    从 CRM 搬数据的那一次（LQ_SKIP_ADMIN=1）不建：账号从 CRM 搬过来。"""
+    if os.environ.get('LQ_SKIP_ADMIN') == '1' or User.query.count():
+        return
+    pw = secrets.token_urlsafe(9)
+    db.session.add(User(username='admin', display_name='管理员', role='admin', password_hash=generate_password_hash(pw)))
+    db.session.commit()
+    p = os.path.join(A.INSTANCE, '初始管理员密码.txt')
+    with open(p, 'w', encoding='utf-8') as fh:
+        fh.write('账号 admin\n密码 %s\n（登录后在「个人中心」改掉，并删除本文件）\n' % pw)
+    log.warning('已建初始管理员 admin，密码见 %s', p)
+
+
+# ═══════ 后台任务：只在一个进程里跑（gunicorn 多个 worker 时用文件锁选一个）═══════
+_LEADER_FH = None
+
+
+def jobs_leader():
+    global _LEADER_FH
+    if os.environ.get('LQ_NO_JOBS') == '1' or os.environ.get('ORDER_TRACKER_NO_BG') or os.environ.get('OT_REGRESS'):
+        return False
+    if _LEADER_FH is not None:
+        return True
+    try:
+        import fcntl
+        fh = open(os.path.join(A.INSTANCE, '.jobs.lock'), 'w')
+        fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        _LEADER_FH = fh
+        return True
+    except (OSError, ImportError):
+        return False
+
+
+def _weekly_loop():
+    time.sleep(240)
+    while True:
+        try:
+            with app.app_context():
+                A._lq_weekly_sweep()
+        except Exception as e:                                 # noqa: BLE001
+            log.warning('[家庭答题周报] 出错：%s', str(e)[:200])
+        time.sleep(3600)
+
+
+def start_jobs():
+    if not jobs_leader():
+        return False
+    A.start_lq_daily_scheduler()
+    A.start_lqpet_scheduler()
+    threading.Thread(target=_weekly_loop, daemon=True, name='lq-weekly').start()
+    log.info('[后台任务] 本进程负责后台任务（每日 AI 老师课 / 家庭打卡结算 / 周报）')
+    return True
+
+
+def boot():
+    with app.app_context():
+        ensure_schema()
+        ensure_admin()
+        _pub = (os.environ.get('LQ_PUBLIC_URL') or '').strip().rstrip('/')
+        if _pub and not os.environ.get('OT_REGRESS') and _pub != (A.get_setting('lq_public_env', '') or ''):
+            # deploy.sh 给的对外地址：第一次部署、换域名（bash deploy.sh 新域名）时写进设置；没换时不动（系统设置里改过的照旧）
+            A.set_setting('lq_public_url', _pub)
+            A.set_setting('lq_public_env', _pub)
+        try:
+            n = 0 if os.environ.get('OT_REGRESS') else import_bundled_updates()      # 回归里单独测（不往临时库里自动登记）
+            if n:
+                log.info('[电脑端更新] 自动登记 %d 个随系统自带的更新包', n)
+        except Exception as e:                                 # noqa: BLE001
+            log.warning('[电脑端更新] 自动登记出错：%s', e)
+    start_jobs()
+
+
+@app.errorhandler(Exception)
+def _err(e):
+    from werkzeug.exceptions import HTTPException
+    if isinstance(e, HTTPException):
+        return e
+    if isinstance(e, FileNotFoundError):                       # 课本 / 视频 / 照片 / 作业资料的文件不在磁盘上（多半是跨服务器迁移还没补传完）
+        log.warning('[文件缺失] %s %s：%s', request.method, request.path, getattr(e, 'filename', '') or e)
+        why = '这个文件在服务器上找不到。刚从 CRM 迁过来、课本 / 视频 / 照片还没补传完时会这样：管理员在服务器上执行 cd /opt/lockquiz-system && bash deploy.sh --media-only 补传。'
+        if request.path.startswith('/api/') or request.headers.get('X-Requested-With') == 'fetch':
+            return jsonify(ok=False, error=why), 404
+        return render_template('msg.html', title='文件还没同步过来', msg=why), 404
+    tb = traceback.format_exc()
+    log.error('[500] %s %s\n%s', request.method, request.path, tb)
+    try:
+        db.session.rollback()
+    except Exception:                                          # noqa: BLE001
+        pass
+    if request.path.startswith('/api/') or request.headers.get('X-Requested-With') == 'fetch':
+        return jsonify(ok=False, error='系统出错了：%s' % str(e)[:200]), 500
+    return render_template('msg.html', title='系统出错了', msg='请稍后再试；如果一直这样，请把下面的信息发给管理员。', detail=tb[-1500:]), 500
+
+
+for _n9 in ('_safe_next', '_next_is_page', '_login_next_redirect', '_finish_login', 'login', 'sso', 'server_move_for', 'import_bundled_updates', 'ensure_schema'):
+    setattr(A, _n9, globals()[_n9])

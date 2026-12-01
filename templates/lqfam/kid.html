@@ -1,0 +1,1038 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+{% include "_idle_guard.html" %}
+<meta charset="utf-8">
+{# ★ 2026-10-23 家庭打卡 · 孩子端（PRD 第六 / 九节）：iPad 网页，电脑锁屏里用受控 Edge 打开同一页（pc=1）。
+   萌系：大圆角卡片、圆形大按钮、马卡龙渐变、果冻弹跳、撒彩纸冒爱心；不出现 CRM 的表格和工具条。
+   宠物 / 商城 / 我的订单 三块；幼儿模式（小栖）不显示数字，爱心表示状态，语音说话；休息时间不出任何声音；宠物页 3 分钟自动收起。 #}
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<script src="{{ url_for('static', filename='lqf_nozoom.js') }}?v={{ BUILD_STAMP }}"></script>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#FFB3C6">
+<title>我的宠物</title>
+<style>
+  :root { --pink:#FF8FB1; --pink2:#FFE3EC; --cream:#FFF4D6; --mint:#C9F2DD; --sky:#D8EBFF; --taro:#E9DDFF; --ink:#5A4A5E; --sub:#9A8AA0;
+          --card:#FFFFFF; --ok:#3CC27A; --bad:#FF6B6B; --gold:#FFC93C; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; min-height:100%; color:var(--ink); font-family:"Varela Round","PingFang SC","Microsoft YaHei UI","HarmonyOS Sans SC",sans-serif;
+               background:linear-gradient(160deg,#FFF0F5 0%,#FFF8E7 45%,#EAF6FF 100%); background-attachment:fixed; touch-action:manipulation; }
+  body { padding:env(safe-area-inset-top) 0 calc(96px + env(safe-area-inset-bottom)); }
+  button { font-family:inherit; }
+  .wrap { max-width:980px; margin:0 auto; padding:12px 14px; }
+  .top { display:flex; align-items:center; gap:10px; padding:10px 14px; position:sticky; top:0; z-index:5;
+         background:rgba(255,255,255,.78); backdrop-filter:blur(10px); border-radius:0 0 26px 26px; box-shadow:0 4px 18px rgba(255,143,177,.15); }
+  .top .who { font-size:20px; font-weight:800; }
+  .chip { display:inline-flex; align-items:center; gap:6px; background:var(--pink2); color:#D2477A; border-radius:999px; padding:6px 14px; font-weight:800; font-size:17px; }
+  .chip.gold { background:#FFF2C2; color:#B07A00; } .chip.fire { background:#FFE2D1; color:#E0582F; } .chip.ban { background:#EDEDF5; color:#6B6B80; }
+  .card { background:var(--card); border-radius:28px; padding:16px 18px; margin:12px 0; box-shadow:0 6px 22px rgba(255,143,177,.12); position:relative; }
+  .card h3 { margin:0 0 10px; font-size:19px; display:flex; align-items:center; gap:8px; }
+  .btn { border:0; border-radius:999px; padding:12px 22px; font-size:18px; font-weight:800; background:linear-gradient(180deg,#FFA9C4,#FF7FA6); color:#fff;
+         box-shadow:0 5px 0 #E86A92; cursor:pointer; transition:transform .12s; }
+  .btn:active { transform:translateY(3px) scale(.97); box-shadow:0 2px 0 #E86A92; }
+  .btn.mint { background:linear-gradient(180deg,#8FE3BB,#4CCB8E); box-shadow:0 5px 0 #33A873; }
+  .btn.sky { background:linear-gradient(180deg,#9FD0FF,#5EA8F5); box-shadow:0 5px 0 #4387D6; }
+  .btn.gold { background:linear-gradient(180deg,#FFE07A,#FFC23C); box-shadow:0 5px 0 #E3A21F; color:#7A5200; }
+  .btn.ghost { background:#F4EEF6; color:var(--ink); box-shadow:0 4px 0 #E2D7E6; }
+  .btn:disabled { filter:grayscale(.8); opacity:.6; }
+  .btn.sm { padding:8px 14px; font-size:15px; }
+  .grid { display:grid; gap:12px; }
+  .stage { position:relative; border-radius:34px; overflow:hidden; min-height:330px; display:flex; align-items:flex-end; justify-content:center; padding:10px 0 6px; }
+  .stage .floor { position:absolute; left:0; right:0; bottom:0; height:30%; }
+  .stage .pet { position:relative; width:min(310px,70vw); cursor:pointer; z-index:2; }
+  .stage .pet svg { width:100%; height:auto; display:block; }
+  .stage .bubble { position:absolute; top:16px; left:50%; transform:translateX(-50%); background:#fff; border-radius:22px; padding:10px 18px; font-size:18px;
+                   font-weight:700; max-width:86%; text-align:center; box-shadow:0 6px 16px rgba(90,74,94,.12); z-index:3; }
+  .stage .bubble:after { content:''; position:absolute; bottom:-10px; left:50%; margin-left:-10px; border:10px solid transparent; border-top-color:#fff; border-bottom:0; }
+  .stage .tag { position:absolute; left:14px; top:14px; z-index:3; } .stage .tag2 { position:absolute; right:14px; top:14px; z-index:3; }
+  .jelly { animation:jelly .6s; } @keyframes jelly { 0%{transform:scale(1,1)} 30%{transform:scale(1.12,.88)} 50%{transform:scale(.92,1.08)} 70%{transform:scale(1.04,.96)} 100%{transform:scale(1,1)} }
+  .hop { animation:hop .7s; } @keyframes hop { 0%,100%{transform:translateY(0)} 40%{transform:translateY(-34px) rotate(-6deg)} 70%{transform:translateY(0) rotate(4deg)} }
+  .spin { animation:spin 1s; } @keyframes spin { to { transform:rotate(360deg); } }
+  .stats { display:grid; grid-template-columns:repeat(2,1fr); gap:10px 18px; }
+  @media (min-width:700px) { .stats { grid-template-columns:repeat(4,1fr); } }
+  .stat .lb { font-size:15px; font-weight:800; display:flex; justify-content:space-between; }
+  .bar { height:16px; background:#F3ECF5; border-radius:999px; overflow:hidden; margin-top:4px; }
+  .bar i { display:block; height:100%; border-radius:999px; transition:width .6s cubic-bezier(.3,1.5,.6,1); }
+  .hearts { font-size:22px; letter-spacing:2px; }
+  .items { display:flex; flex-wrap:wrap; gap:12px; }
+  .item { width:92px; border:0; background:var(--cream); border-radius:24px; padding:10px 6px 8px; text-align:center; cursor:pointer; position:relative;
+          box-shadow:0 4px 0 #F0DDA6; transition:transform .12s; }
+  .item:active { transform:scale(.94); }
+  .item .ic { font-size:40px; line-height:1.1; } .item .nm { font-size:14px; font-weight:800; margin-top:2px; }
+  .item .n { position:absolute; top:-6px; right:-6px; background:var(--pink); color:#fff; border-radius:999px; min-width:28px; height:28px; line-height:28px;
+             font-weight:800; font-size:15px; box-shadow:0 2px 6px rgba(0,0,0,.12); }
+  .item.empty { opacity:.45; }
+  .tasks { display:flex; flex-wrap:wrap; gap:10px; }
+  .task { display:flex; align-items:center; gap:8px; background:#F7F3FA; border-radius:18px; padding:10px 14px; font-weight:800; font-size:16px; }
+  .task.done { background:#DDF7E8; color:#2A8E5A; } .task .ck { font-size:20px; }
+  button.task.go { border:0; font-family:inherit; cursor:pointer; background:#FFF0F5; color:#D2477A; box-shadow:0 3px 0 #FFC2D4; animation:goPulse 2s ease-in-out infinite; }
+  button.task.go b { font-size:14px; } button.task.go:active { transform:translateY(2px); }
+  @keyframes goPulse { 0%,100% { transform:scale(1); } 50% { transform:scale(1.04); } }
+  .lvbar { height:14px; background:#F3ECF5; border-radius:999px; overflow:hidden; } .lvbar i { display:block; height:100%; background:linear-gradient(90deg,#FFD36B,#FF9FB3); }
+  .tabs { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(10px + env(safe-area-inset-bottom)); z-index:20; display:flex; gap:10px;
+          background:rgba(255,255,255,.92); border-radius:999px; padding:8px; box-shadow:0 8px 28px rgba(90,74,94,.18); }
+  .tabs button { border:0; background:transparent; border-radius:999px; padding:10px 20px; font-size:17px; font-weight:800; color:var(--sub); cursor:pointer; }
+  .tabs button.on { background:linear-gradient(180deg,#FFA9C4,#FF7FA6); color:#fff; }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; } .sp { flex:1; }
+  .sub { color:var(--sub); font-size:15px; } .big { font-size:22px; font-weight:800; }
+  .shop { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:14px; }
+  .goods { background:#fff; border-radius:26px; padding:10px; text-align:center; box-shadow:0 6px 18px rgba(255,143,177,.12); position:relative; display:flex; flex-direction:column; }
+  .goods img { width:100%; aspect-ratio:1/1; object-fit:cover; border-radius:20px; background:#FFF8EE; }
+  .goods .nm { font-weight:800; font-size:16px; margin:8px 0 2px; min-height:2.4em; }
+  .goods .pr { color:#E0588A; font-weight:800; font-size:18px; } .goods .pr s { color:var(--sub); font-size:13px; font-weight:600; margin-left:4px; }
+  .goods .st { position:absolute; top:14px; left:14px; background:rgba(255,255,255,.92); border-radius:999px; padding:3px 10px; font-size:13px; font-weight:800; }
+  .goods .st.last { background:#FFE27A; } .goods .st.out { background:#E7E1EA; color:#8A7E90; }
+  .goods .ht { position:absolute; top:14px; right:14px; border-radius:999px; padding:3px 10px; font-size:13px; font-weight:800; background:#DDF7E8; color:#2A8E5A; }
+  .goods .ht.sweet { background:#FFE3EC; color:#D2477A; } .goods .ht.snack { background:#FFF2C2; color:#B07A00; }
+  .goods .why { font-size:13px; color:var(--sub); min-height:1.3em; margin:4px 0; }
+  .goods .btn { margin-top:auto; }
+  .cats { display:flex; gap:8px; overflow-x:auto; padding:4px 2px 10px; }
+  .cats button { flex:0 0 auto; border:0; border-radius:999px; padding:9px 16px; background:#fff; font-weight:800; font-size:15px; color:var(--ink); box-shadow:0 3px 0 #EEE2F0; cursor:pointer; }
+  .cats button.on { background:var(--pink); color:#fff; box-shadow:0 3px 0 #E86A92; }
+  .order { display:flex; align-items:center; gap:12px; padding:12px 4px; border-bottom:2px dashed #F3ECF5; }
+  .order:last-child { border-bottom:0; }
+  .pill { border-radius:999px; padding:4px 12px; font-weight:800; font-size:14px; background:#F3ECF5; }
+  .pill.ok { background:#DDF7E8; color:#2A8E5A; } .pill.wait { background:#FFF2C2; color:#B07A00; } .pill.no { background:#EEE; color:#888; }
+  .wish { display:flex; align-items:center; gap:12px; padding:8px 0; }
+  .wish .ic { font-size:36px; width:56px; height:56px; border-radius:18px; background:var(--cream); display:flex; align-items:center; justify-content:center; }
+  .wbar { height:14px; background:#F3ECF5; border-radius:999px; overflow:hidden; margin-top:4px; } .wbar i { display:block; height:100%; background:linear-gradient(90deg,#9FD0FF,#FF9FB3); }
+  .members { display:flex; flex-wrap:wrap; justify-content:center; gap:18px; margin:60px 0; }
+  .members .btn { font-size:26px; padding:26px 38px; }
+  .mask { position:fixed; inset:0; background:rgba(90,74,94,.35); z-index:50; display:flex; align-items:center; justify-content:center; padding:16px; }
+  .modal { background:#fff; border-radius:32px; max-width:640px; width:100%; max-height:86vh; overflow:auto; padding:20px 20px 18px; box-shadow:0 18px 60px rgba(90,74,94,.25);
+           animation:pop .35s cubic-bezier(.3,1.6,.6,1); }
+  @keyframes pop { from { transform:scale(.7); opacity:0; } to { transform:scale(1); opacity:1; } }
+  .modal h2 { margin:0 0 12px; font-size:22px; text-align:center; }
+  .tiles { display:grid; grid-template-columns:repeat(auto-fill,minmax(112px,1fr)); gap:10px; }
+  .tile { border:3px solid transparent; background:#FFF8F2; border-radius:22px; padding:8px; text-align:center; cursor:pointer; position:relative; }
+  .tile.on { border-color:var(--pink); background:#FFF0F5; } .tile img, .tile .sv svg { width:100%; height:auto; }
+  .tile .nm { font-weight:800; font-size:14px; } .tile .pr { font-size:13px; color:#E0588A; font-weight:800; }
+  .tile .lk { position:absolute; top:6px; right:6px; font-size:12px; background:#EEE6F2; border-radius:999px; padding:2px 8px; font-weight:800; }
+  .seg { display:flex; gap:6px; flex-wrap:wrap; justify-content:center; margin-bottom:12px; }
+  .seg button { border:0; border-radius:999px; padding:8px 14px; font-weight:800; background:#F4EEF6; cursor:pointer; font-size:15px; }
+  .seg button.on { background:var(--pink); color:#fff; }
+  .toast { position:fixed; left:50%; top:20%; transform:translateX(-50%); background:#fff; border-radius:26px; padding:16px 24px; font-size:20px; font-weight:800;
+           box-shadow:0 14px 40px rgba(90,74,94,.25); z-index:80; text-align:center; animation:toastPop .35s cubic-bezier(.3,1.6,.6,1); max-width:90vw; }
+  /* 2026-10-24 现场「点喂食弹的提示先在右边、再跳到中间」：弹出动画只写了 scale，把居中用的 translateX(-50%) 冲掉了 —— 动画里带上居中 */
+  @keyframes toastPop { from { transform:translateX(-50%) scale(.7); opacity:0; } to { transform:translateX(-50%) scale(1); opacity:1; } }
+  .fx { position:fixed; pointer-events:none; z-index:90; font-size:28px; animation:fly 1.4s ease-out forwards; }
+  @keyframes fly { from { transform:translate(0,0) rotate(0); opacity:1; } to { transform:translate(var(--dx),var(--dy)) rotate(var(--rot)); opacity:0; } }
+  .sleep { position:fixed; inset:0; z-index:70; background:linear-gradient(180deg,#2B2E5A,#5B4B8A); color:#fff; display:flex; flex-direction:column;
+           align-items:center; justify-content:center; text-align:center; padding:20px; }
+  .sleep .pet { width:min(260px,60vw); }
+  input.kin { border:3px solid #F3ECF5; border-radius:18px; padding:10px 14px; font-size:18px; font-family:inherit; outline:none; }
+  input.kin:focus { border-color:var(--pink); }
+  .spec { display:grid; grid-template-columns:repeat(auto-fill,minmax(120px,1fr)); gap:12px; }
+  .spec .tile .sv { width:96px; margin:0 auto; }
+  /* v3.93 领养页会动：每只按自己的节奏呼吸、蹦一下；稀有带闪光、神兽带光环；点了跳起来 */
+  .spec .tile { overflow:visible; transition:transform .15s; }
+  .spec .tile .sv { animation:adBob 2.4s ease-in-out infinite; transform-origin:50% 90%; }
+  .spec .tile .sv img { width:100%; height:auto; display:block; filter:drop-shadow(0 4px 4px rgba(90,74,94,.18)); }
+  .spec .tile:nth-child(3n) .sv { animation-name:adHop; animation-duration:3.1s; }
+  .spec .tile:nth-child(4n+1) .sv { animation-name:adWiggle; animation-duration:2.8s; }
+  @keyframes adBob { 0%,100% { transform:translateY(0) scale(1,1); } 50% { transform:translateY(-6px) scale(1.03,.97); } }
+  @keyframes adHop { 0%,70%,100% { transform:translateY(0) scale(1,1); } 78% { transform:translateY(0) scale(1.1,.88); } 86% { transform:translateY(-18px) scale(.94,1.06); } 94% { transform:translateY(0) scale(1.05,.95); } }
+  @keyframes adWiggle { 0%,100% { transform:rotate(0); } 25% { transform:rotate(-6deg); } 75% { transform:rotate(6deg); } }
+  .spec .tile.tap .sv { animation:adJump .7s cubic-bezier(.3,1.6,.5,1) 1; }
+  @keyframes adJump { 0%,100% { transform:translateY(0) scale(1,1); } 20% { transform:scale(1.15,.85); } 50% { transform:translateY(-34px) scale(.92,1.1) rotate(-6deg); } 80% { transform:translateY(0) scale(1.06,.94); } }
+  .spec .tile[data-tier=rare] { background:linear-gradient(160deg,#FFF6E0,#FFE9F2); box-shadow:0 0 0 2px #FFD27A inset; }
+  .spec .tile[data-tier=myth] { background:linear-gradient(160deg,#F1E8FF,#E3F3FF); box-shadow:0 0 0 2px #B9A6FF inset, 0 0 18px rgba(155,93,229,.25); }
+  .spec .tile[data-tier=rare]:after, .spec .tile[data-tier=myth]:after { content:'✨'; position:absolute; top:6px; right:8px; font-size:16px; animation:adTw 1.6s ease-in-out infinite; }
+  .spec .tile[data-tier=myth]:after { content:'🌟'; }
+  @keyframes adTw { 0%,100% { opacity:.3; transform:scale(.8); } 50% { opacity:1; transform:scale(1.15); } }
+  /* v3.93 展示台：点宠物 / 装扮先打开大图看它动起来（呼吸、蹦跳、转圈、跳舞轮着来），再决定领养 / 兑换 */
+  .showc { text-align:center; }
+  .showc .stagebox { position:relative; height:300px; border-radius:28px; overflow:hidden; background:radial-gradient(circle at 50% 75%,#FFFFFF 0,#FFE9F2 45%,#E9E1FF 100%); margin-bottom:12px; }
+  .showc .stagebox.rare { background:radial-gradient(circle at 50% 75%,#FFFFFF 0,#FFF2CC 45%,#FFD6E5 100%); }
+  .showc .stagebox.myth { background:radial-gradient(circle at 50% 75%,#FFFFFF 0,#E3F0FF 40%,#CDB8FF 100%); }
+  .showc .spot { position:absolute; left:50%; bottom:22px; width:200px; height:26px; margin-left:-100px; border-radius:50%; background:rgba(90,74,94,.14); }
+  .showc .big { position:absolute; left:50%; bottom:30px; width:210px; margin-left:-105px; transform-origin:50% 92%; animation:scPlay 6s ease-in-out infinite; }
+  .showc .big img, .showc .big svg { width:100%; height:auto; display:block; filter:drop-shadow(0 8px 8px rgba(90,74,94,.2)); }
+  @keyframes scPlay { 0%,12%,100% { transform:translateY(0) scale(1,1) rotate(0); } 6% { transform:translateY(0) scale(1.03,.97); }
+    18% { transform:scale(1.12,.88); } 24% { transform:translateY(-60px) scale(.92,1.08); } 30% { transform:translateY(0) scale(1.08,.92); } 34% { transform:translateY(0) scale(1,1); }
+    42% { transform:rotate(-10deg) translateX(-14px); } 50% { transform:rotate(10deg) translateX(14px); } 58% { transform:rotate(-10deg) translateX(-14px); } 64% { transform:rotate(0) translateX(0); }
+    70% { transform:translateY(-28px) scale(.95,1.05) rotate(-8deg); } 73.9% { transform:translateY(-32px) scale(.95,1.05) rotate(-10deg); }
+    74% { transform:translateY(-32px) scale(-.95,1.05) rotate(10deg); } 79.9% { transform:translateY(-14px) scale(-.98,1.02); } 80% { transform:translateY(-14px) scale(.98,1.02); }
+    84% { transform:translateY(0) scale(1.08,.92); } 88% { transform:scale(1.05,.95); } }
+  .showc .tw { position:absolute; font-size:22px; animation:adTw 1.8s ease-in-out infinite; }
+  .showc .ps2 { color:var(--sub); font-size:16px; margin:4px 0 10px; }
+  .showc .fstrip { display:grid; grid-template-columns:repeat(8,1fr); gap:5px; margin:0 0 12px; }
+  .showc .fstrip img { width:100%; border-radius:12px; border:3px solid transparent; cursor:pointer; background:#FFF8F2; }
+  .showc .fstrip img.on { border-color:#FF8A3D; }
+  .showc .big img.card, .spec .tile .sv img.card { border-radius:22px; }
+  .spec .tile .ps { font-size:12px; color:var(--sub); min-height:1.4em; margin-top:2px; }
+  .spec .tile .ai { position:absolute; top:6px; left:8px; font-size:11px; font-weight:800; color:#fff; background:linear-gradient(90deg,#FF8FB1,#9B8CFF); border-radius:999px; padding:1px 7px; }
+  .muted { opacity:.5; }
+  .kidmode .num { display:none !important; }
+  .coop { background:linear-gradient(90deg,#E9DDFF,#D8EBFF); }
+  .fest { background:linear-gradient(90deg,#FFE3E3,#FFF4D6); } .fest.up { background:linear-gradient(90deg,#EAF6FF,#F3E8FF); }
+  body.vacation { background:linear-gradient(160deg,#E0F7FF 0%,#FFF8E1 50%,#E8FFE8 100%); }
+  .furn { position:absolute; z-index:1; font-size:52px; line-height:1; filter:drop-shadow(0 4px 4px rgba(0,0,0,.12)); }
+  .furn.bed { bottom:6%; left:14%; font-size:64px; } .furn.rug { bottom:4%; left:50%; transform:translateX(-50%); z-index:0; }
+  .furn.left { bottom:12%; left:4%; font-size:70px; } .furn.right { bottom:12%; right:4%; font-size:70px; } .furn.wall { top:22%; right:12%; font-size:46px; }
+  .book-sp.off .sv { filter:brightness(0) opacity(.18); } .book-sp.off .nm { color:#B8A9BE; }
+  .item.guide { animation: guide 0.8s ease-in-out infinite; box-shadow: 0 0 0 4px #FFD166; }
+  @keyframes guide { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-10px) scale(1.06) } }
+  .badge-t { text-align:center; padding:10px 4px; border-radius:20px; background:#FFF8F2; }
+  .badge-t .ic { font-size:40px; } .badge-t.off { filter:grayscale(1); opacity:.35; } .badge-t .nm { font-size:13px; font-weight:800; }
+  body.pc .top { padding-right:210px; }   /* 电脑锁屏：右上角留给「回到锁屏」胶囊按钮 */
+  .diary { white-space:pre-line; font-size:17px; line-height:1.7; background:repeating-linear-gradient(#fff,#fff 30px,#F3ECF5 31px); padding:6px 4px; }
+</style>
+</head>
+<body class="{{ 'pc' if pc }}">
+{# ★ 2026-11-10「孩子进入宠物屏幕会闪几下才能进去 …… 可以后台加载前台显示加载中，给出可爱的动画及音乐，告知耐心等待」：
+   页面一打开就盖一层加载画面（小宠物蹦蹦跳、小音乐），后面数据、宠物图、3D 都准备好了再淡出 —— 孩子看不到中间换图的闪烁 #}
+<style>
+  #lqLoad { position:fixed; inset:0; z-index:99999; display:flex; flex-direction:column; align-items:center; justify-content:center;
+            background:radial-gradient(circle at 50% 40%,#FFF6E8,#FFE3EE 60%,#E3EEFF); transition:opacity .5s; font-family:"Varela Round","Microsoft YaHei",sans-serif; }
+  #lqLoad.out { opacity:0; pointer-events:none; }
+  #lqLoad .pw { font-size:84px; animation:lqHop .7s ease-in-out infinite; filter:drop-shadow(0 10px 8px rgba(0,0,0,.12)); }
+  #lqLoad .sh { width:90px; height:14px; border-radius:50%; background:rgba(0,0,0,.10); animation:lqSh .7s ease-in-out infinite; margin-top:-6px; }
+  #lqLoad .t { margin-top:22px; font-size:24px; font-weight:800; color:#B5507A; }
+  #lqLoad .s { margin-top:6px; font-size:16px; color:#9A8494; }
+  #lqLoad .dots i { display:inline-block; width:12px; height:12px; margin:14px 5px 0; border-radius:50%; background:#FF8FB1; animation:lqDot 1s ease-in-out infinite; }
+  #lqLoad .dots i:nth-child(2) { background:#FFC23C; animation-delay:.15s } #lqLoad .dots i:nth-child(3) { background:#7FB8FF; animation-delay:.3s }
+  #lqLoad .nt { position:absolute; font-size:28px; animation:lqNote 2.4s linear infinite; opacity:0; }
+  @keyframes lqHop { 0%,100% { transform:translateY(0) scale(1.06,.94) } 50% { transform:translateY(-34px) scale(.96,1.04) rotate(-6deg) } }
+  @keyframes lqSh { 0%,100% { transform:scale(1) } 50% { transform:scale(.6); opacity:.5 } }
+  @keyframes lqDot { 0%,100% { transform:translateY(0) } 50% { transform:translateY(-10px) } }
+  @keyframes lqNote { 0% { transform:translateY(0) rotate(-10deg); opacity:0 } 20% { opacity:1 } 100% { transform:translateY(-160px) rotate(14deg); opacity:0 } }
+</style>
+<div id="lqLoad"><div class="pw" id="lqLoadPw">🐣</div><div class="sh"></div>
+  <div class="t" id="lqLoadT">宠物正在穿衣服、梳毛毛…</div><div class="s">马上就好，耐心等一下下哦～</div><div class="dots"><i></i><i></i><i></i></div>
+  <span class="nt" style="left:30%;top:58%">🎵</span><span class="nt" style="left:66%;top:60%;animation-delay:.8s">🎶</span><span class="nt" style="left:48%;top:66%;animation-delay:1.6s">✨</span></div>
+<script>
+(function () {                                               // 加载画面：换几个可爱的说法 + 一小段音乐（浏览器不让自动出声就算了）
+  var T = ['宠物正在穿衣服、梳毛毛…', '小宠物在伸懒腰，马上就来～', '正在把宠物屋打扫干净…', '宠物在找它最喜欢的玩具…'], P = ['🐣', '🐱', '🐰', '🐶', '🐼', '🦊'], i = 0;
+  window.__lqLoadT = setInterval(function () { i++; var t = document.getElementById('lqLoadT'), p = document.getElementById('lqLoadPw');
+    if (t) { t.textContent = T[i % T.length]; } if (p) { p.textContent = P[i % P.length]; } }, 1600);
+  try {
+    var A = window.AudioContext || window.webkitAudioContext; if (!A) { return; }
+    var ac = new A(), notes = [523, 659, 784, 659, 698, 880, 784, 659, 587, 659, 523], t0 = ac.currentTime + 0.05;
+    notes.forEach(function (f, k) { var o = ac.createOscillator(), g = ac.createGain(); o.type = 'triangle'; o.frequency.value = f;
+      g.gain.setValueAtTime(0, t0 + k * 0.18); g.gain.linearRampToValueAtTime(0.08, t0 + k * 0.18 + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t0 + k * 0.18 + 0.17);
+      o.connect(g); g.connect(ac.destination); o.start(t0 + k * 0.18); o.stop(t0 + k * 0.18 + 0.2); });
+    window.__lqLoadAC = ac;
+    if (ac.state === 'suspended') { document.addEventListener('pointerdown', function () { try { ac.resume(); } catch (e2) { /* 忽略 */ } }, { once: true }); }
+  } catch (e) { /* 不能出声就不出声 */ }
+})();
+window.lqHideLoad = function () {
+  var l = document.getElementById('lqLoad'); if (!l || l.classList.contains('out')) { return; }
+  l.classList.add('out'); clearInterval(window.__lqLoadT); setTimeout(function () { l.remove(); }, 600);
+};
+setTimeout(function () { window.lqHideLoad(); }, 12000);     // 最多等 12 秒（网很慢也不卡在这里）
+</script>
+<div id="app"></div>
+<script src="/static/lq_speak_clean.js?v=1"></script>
+<script src="{{ url_for('static', filename='vendor/three/three.min.js') }}?v=149"></script>
+<script src="{{ url_for('static', filename='pet3d.js') }}?v=3110"></script>
+<script src="{{ url_for('static', filename='lqf_petview.js') }}?v=3114"></script>
+<script src="{{ url_for('static', filename='lqf_spin.js') }}?v={{ BUILD_STAMP }}"></script>
+<script src="{{ url_for('static', filename='lqf_aipet.js') }}?v=3114"></script>
+<script>
+(function () {
+  var TOKEN = {{ token|tojson }}, MEMBER = {{ member|tojson }}, MEMBERS = {{ members|tojson }}, PC = {{ 'true' if pc else 'false' }};
+  var U = { state: {{ url_for('lqf_pet_state')|tojson }}, act: {{ url_for('lqf_pet_act')|tojson }}, items: {{ url_for('lqf_shop_items')|tojson }},
+            orders: {{ url_for('lqf_shop_orders')|tojson }}, wall: {{ url_for('lqf_wallpaper')|tojson }}, preview: {{ url_for('lqf_pet_preview')|tojson }}, snap: {{ url_for('lqf_pet_snap')|tojson }}, frame: {{ url_for('lqf_pet_frame')|tojson }}, say: {{ url_for('lqf_pet_say')|tojson }},
+            chat: {{ url_for('lqf_pet_chat')|tojson }}, moment: {{ url_for('lqf_pet_moment_up')|tojson }}, moments: {{ url_for('lqf_pet_moments')|tojson }} };
+  var BYE = /[?&]src=ball/.test(location.search) ? '关掉宠物页' : '回到锁屏';   // 从悬浮球打开的叫「关掉宠物页」
+  var S = null, TAB = {{ tab|tojson }}, CAT = '', SHOP = null, ORDERS = null, OPENED = Date.now(), lastToday = -1, busy = false, LAST_H = '', STAGE_KEY = '', LAST_STAGE = '';
+  var app = document.getElementById('app');
+  window.__LQK = { U: U, auth: function () { return { t: TOKEN, m: MEMBER }; } };       // v3.110 lqf_petview.js 传 3D 照片用
+  function q(o) { var a = ['t=' + encodeURIComponent(TOKEN), 'm=' + encodeURIComponent(MEMBER)]; for (var k in (o || {})) { a.push(k + '=' + encodeURIComponent(o[k])); } return '?' + a.join('&'); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function get(u, o) { return fetch(u + q(o), { headers: { 'X-Requested-With': 'fetch' }, credentials: 'same-origin' }).then(function (r) { return r.json(); }); }
+  function post(body) {
+    body.t = TOKEN; body.m = MEMBER;
+    return fetch(U.act, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' }, credentials: 'same-origin', body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); });
+  }
+  // ——— 声音：WebAudio 合成的短音效（每个物种自己的叫声；休息时间 / 关了声音一律不出）———
+  var AC = null;
+  // 三期：孩子自己选的声音 —— 叫声风格（原声 / 卡通 / 萌化）、音效主题包（12 个，节日期间自动换节日版）、升级音、音量
+  var BASE = { meow: [[700, 1100, 520], .32, 'triangle'], woof: [[260, 180, 160], .22, 'square'], oink: [[200, 260, 180], .25, 'sawtooth'], squeak: [[1200, 1600, 1400], .18, 'sine'],
+              quack: [[500, 380, 420], .22, 'square'], coo: [[420, 520, 380], .3, 'sine'], chirp: [[1500, 1900, 1700], .15, 'sine'], yip: [[900, 1300, 800], .18, 'triangle'],
+              grunt: [[180, 160, 140], .25, 'sawtooth'], bark: [[350, 280, 300], .2, 'square'], hum: [[300, 360, 330], .4, 'sine'], neigh: [[600, 900, 500], .45, 'triangle'],
+              bell: [[1320, 1320, 1320], .8, 'sine'], song: [[880, 1175, 1568], .5, 'sine'], hum_low: [[110, 140, 120], .7, 'sine'], roar_soft: [[180, 240, 150], .45, 'sawtooth'],
+              eat: [[300, 500, 300], .2, 'square'], pop: [[900, 400, 200], .12, 'sine'] };
+  var UI = { get: 1, up: 1, eat: 1, pop: 1 };
+  function tone(P, vol, t0, echo) {
+    var t = AC.currentTime + (t0 || 0), o = AC.createOscillator(), g = AC.createGain(); o.connect(g); g.connect(AC.destination);
+    o.type = P[2]; o.frequency.setValueAtTime(P[0][0], t); o.frequency.linearRampToValueAtTime(P[0][1], t + P[1] * .45); o.frequency.linearRampToValueAtTime(P[0][2], t + P[1]);
+    if (P[3]) { var lfo = AC.createOscillator(), lg = AC.createGain(); lfo.frequency.value = P[3]; lg.gain.value = P[0][0] * .04; lfo.connect(lg); lg.connect(o.frequency); lfo.start(t); lfo.stop(t + P[1] + .1); }
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(.0002, .25 * vol), t + .03); g.gain.exponentialRampToValueAtTime(.0001, t + P[1] + .05);
+    o.start(t); o.stop(t + P[1] + .08);
+    if (echo) { var P2 = [P[0], P[1], P[2], P[3]]; setTimeout(function () { tone(P2, vol * echo, 0, 0); }, 180); }
+  }
+  function snd(kind, preview) {
+    if (!preview && recBusy()) { later(function () { snd(kind); }); return; }
+    var so = (S && S.sounds) || {}, cur = Object.assign({ voice: 'orig', pack: 'snd_forest', up: 'horn', volume: 80, mute: false }, so.cur || {}, (preview || {}).cur || {});
+    if (!preview && (!S || !S.sound || cur.mute)) { return; }
+    try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
+    var vol = Math.max(0, Math.min(100, +cur.volume)) / 100, pk = (preview || {}).pack || so.active || { wave: 'sine', mul: 1, notes: [660, 990, 1320], dur: 1, echo: 0 };
+    if (UI[kind]) {                    // 提示音：按音效包的波形 / 音阶 / 回声；升级音按孩子选的风格
+      var n = pk.notes || [660, 990, 1320], d = pk.dur || 1;
+      if (kind === 'up') {
+        var st = cur.up;
+        if (st === 'piano') { n.forEach(function (f, i) { tone([[f, f, f], .35 * d, 'triangle'], vol, i * .14, pk.echo); }); return; }
+        if (st === 'firework') { tone([[200, 1600, 900], .5 * d, 'sawtooth'], vol * .7, 0, 0); [1200, 1500, 1800].forEach(function (f, i) { tone([[f, f * .8, f * .6], .2, 'sine'], vol, .45 + i * .08, pk.echo); }); return; }
+        if (st === 'magic') { [n[2], n[1] * 1.5, n[2] * 1.5, n[2] * 2].forEach(function (f, i) { tone([[f, f, f], .25, 'sine', 7], vol, i * .09, .4); }); return; }
+        n.forEach(function (f, i) { tone([[f, f, f * 1.01], .3 * d, pk.wave === 'sine' ? 'triangle' : pk.wave], vol, i * .16, pk.echo); }); return;
+      }
+      if (kind === 'get') { tone([[n[0], n[1], n[2]], .35 * d, pk.wave], vol, 0, pk.echo); return; }
+      if (kind === 'eat') { tone([[n[0] * .5, n[0] * .75, n[0] * .5], .2 * d, pk.wave === 'sine' ? 'square' : pk.wave], vol, 0, 0); return; }
+      tone([[n[2] * .7, n[0] * .5, n[0] * .3], .12 * d, pk.wave], vol, 0, 0); return;
+    }
+    var sp = (S && S.main && S.main.sound) || 'meow', base0 = (kind === 'cry' || kind === 'happy') ? sp : kind;
+    var P = BASE[base0] || [[600, 800, 600], .2, 'sine'], m = 1, du = 1, w = P[2], vib = 0;
+    if (!preview) { var V = [1, 1.07, .94, 1.13, .9], vi; do { vi = Math.floor(Math.random() * V.length); } while (vi === window.__lastV); window.__lastV = vi; m = V[vi]; du = 2 - V[vi]; }   // 每次叫法略有不同，不连续重复
+    if (kind === 'cry') { m *= .8; du *= 1.6; vib = 5; }                 // 饿了 / 生病：委屈地叫
+    if (kind === 'happy') { m *= 1.15; }                                  // 病好了：开心地连叫两声
+    if (cur.voice === 'cartoon') { m *= 1.35; du *= .75; w = w === 'sawtooth' ? 'square' : (w === 'sine' ? 'triangle' : w); }
+    else if (cur.voice === 'cute') { m *= 1.8; du *= .85; w = 'sine'; vib = 9; }
+    m *= (pk.mul && base0 !== 'bell' ? Math.sqrt(pk.mul) : 1);
+    tone([[P[0][0] * m, P[0][1] * m, P[0][2] * m], P[1] * du, w, vib], vol, 0, pk.echo);
+    if (kind === 'happy') { tone([[P[0][0] * m * 1.2, P[0][1] * m * 1.2, P[0][2] * m * 1.2], P[1] * du, w, vib], vol, .32, 0); }
+  }
+  function recBusy() { try { return +localStorage.getItem('lq_rec_until') > Date.now(); } catch (e) { return false; } }   // 英语跟读正在录音：先不出声，录完补播
+  var PEND = null;
+  function later(fn) { PEND = fn; setTimeout(function () { if (PEND === fn) { if (recBusy()) { later(fn); } else { PEND = null; fn(); } } }, 1500); }
+  function say(text, force) {        // 幼儿模式：宠物用语音说话（每天最多 5 句，服务端计数；长按物资读名字不限）——通义语音（孩子选的音色），不行再用浏览器语音
+    if (!S || !S.sound) { return; }
+    if (recBusy()) { later(function () { say(text, force); }); return; }
+    var cur = (S.sounds || {}).cur || {};
+    if (cur.mute) { return; }
+    var tb = (((S.sounds || {}).timbres || []).filter(function (x) { return x.code === cur.timbre; })[0] || {}).pv || [1.5, .95];
+    var vol = Math.max(0, Math.min(1, (cur.volume == null ? 80 : cur.volume) / 100));
+    if (window.PetView) { PetView.talkText(text); }
+    var local = function () { if (!window.speechSynthesis) { return; } try { var u = new SpeechSynthesisUtterance(text); u.lang = 'zh-CN'; u.rate = tb[1]; u.pitch = Math.min(2, tb[0]); u.volume = vol; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {} };
+    var go = function () {
+      fetch(U.say + q({ text: text }), { credentials: 'same-origin' }).then(function (r) { return r.status === 200 ? r.blob() : null; }).then(function (b) {
+        if (!b || !b.size) { local(); return; }
+        try { var a = new Audio(URL.createObjectURL(b)); a.volume = vol; a.play().catch(local); } catch (e) { local(); }
+      }, local);
+    };
+    if (force) { go(); return; }
+    post({ act: 'voice' }).then(function (r) { if (r.ok && r.speak) { go(); } });
+  }
+  // ——— 反馈：撒彩纸 / 冒爱心 / 星星 ———
+  function burst(kind, x, y) {
+    var em = { heart: ['💗', '💖', '💕'], star: ['⭐', '✨', '🌟'], party: ['🎉', '🎊', '✨', '💗', '⭐'] }[kind] || ['✨'];
+    x = x == null ? innerWidth / 2 : x; y = y == null ? innerHeight / 2 : y;
+    for (var i = 0; i < 14; i++) {
+      var s = document.createElement('div'); s.className = 'fx'; s.textContent = em[i % em.length];
+      s.style.left = x + 'px'; s.style.top = y + 'px'; s.style.setProperty('--dx', (Math.random() * 300 - 150) + 'px');
+      s.style.setProperty('--dy', (-Math.random() * 260 - 40) + 'px'); s.style.setProperty('--rot', (Math.random() * 360 - 180) + 'deg');
+      document.body.appendChild(s); setTimeout(function (n) { n.remove(); }.bind(null, s), 1500);
+    }
+  }
+  function toast(t, ms) { var d = document.createElement('div'); d.className = 'toast'; d.innerHTML = t; document.body.appendChild(d); setTimeout(function () { d.remove(); }, ms || 2200); }
+  function modal(html, onmount) {
+    var m = document.createElement('div'); m.className = 'mask'; m.innerHTML = '<div class="modal">' + html + '</div>';
+    m.addEventListener('click', function (e) { if (e.target === m) { m.remove(); } });
+    document.body.appendChild(m); if (onmount) { onmount(m); }
+    if (window.PetView) { setTimeout(function () { PetView.fill(m, S); }, 0); }     // v3.110 弹层里的 3D 小图（试穿、形态）
+    return m;
+  }
+  var NAMES = ['小橘', '团子', '豆豆', '糖糖', '布丁', '饭团', '奶糖', '可乐', '年糕', '球球', '果冻', '麻薯', '花卷', '旺仔', '泡芙', '米粒', '栗子', '雪球', '芝麻', '桃桃'];
+  // v3.93 许愿也给一排常见心愿点选（「许愿也是无法打字」）；不喜欢可以换一批，也能自己打
+  var WISHES = ['乐高积木', '绘本', '彩色画笔', '毛绒玩偶', '拼图', '遥控小车', '跳绳', '贴纸书', '魔方', '橡皮泥', '科学实验盒', '滑板车', '水彩颜料', '故事机', '积木城堡', '小台灯'];
+  function kidAsk(title, ph, cb, val) {
+    var isWish = /想要/.test(title), POOL = isWish ? WISHES : NAMES;
+    var isName = /名字/.test(title) || isWish, nm = POOL.slice().sort(function () { return Math.random() - .5; }).slice(0, 8);
+    var m = modal('<h2>' + esc(title) + '</h2><div class="row" style="justify-content:center"><input class="kin" id="kAsk" placeholder="' + esc(ph || '') + '" value="' + esc(val || '') + '" maxlength="20"></div>'
+      + (isName ? '<div class="sub" style="text-align:center;margin:12px 0 6px">' + (isWish ? '点一个就填好' : '点一个名字就填好') + '，也可以自己打字</div><div class="row" style="justify-content:center" id="kNames">'
+        + nm.map(function (n) { return '<button class="btn sm ghost" data-nm="' + esc(n) + '">' + esc(n) + '</button>'; }).join('') + '<button class="btn sm sky" data-more>🎲 换一批</button></div>' : '')
+      + '<div class="row" style="justify-content:center;margin-top:16px"><button class="btn ghost" data-x>取消</button><button class="btn" data-ok>好的</button></div>');
+    var inp = m.querySelector('#kAsk'); setTimeout(function () { inp.focus(); }, 50);
+    function wireNames() { m.querySelectorAll('[data-nm]').forEach(function (b) { b.onclick = function () { inp.value = b.dataset.nm; snd('pop'); }; });
+      var mo = m.querySelector('[data-more]'); if (mo) { mo.onclick = function () { var box = m.querySelector('#kNames'), n2 = POOL.slice().sort(function () { return Math.random() - .5; }).slice(0, 8);
+        box.innerHTML = n2.map(function (n) { return '<button class="btn sm ghost" data-nm="' + esc(n) + '">' + esc(n) + '</button>'; }).join('') + '<button class="btn sm sky" data-more>🎲 换一批</button>'; wireNames(); }; } }
+    wireNames();
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { m.querySelector('[data-ok]').click(); } });
+    m.querySelector('[data-x]').onclick = function () { m.remove(); };
+    m.querySelector('[data-ok]').onclick = function () { var v = inp.value.trim(); m.remove(); cb(v); };
+  }
+  function kidOk(title, text, cb, yes, no) {
+    var m = modal('<h2>' + title + '</h2><div style="text-align:center;font-size:17px">' + (text || '') + '</div>'
+      + '<div class="row" style="justify-content:center;margin-top:16px">' + (no === false ? '' : '<button class="btn ghost" data-x>' + (no || '再想想') + '</button>') + '<button class="btn" data-ok>' + (yes || '好的') + '</button></div>');
+    var x = m.querySelector('[data-x]'); if (x) { x.onclick = function () { m.remove(); }; }
+    m.querySelector('[data-ok]').onclick = function () { m.remove(); if (cb) { cb(); } };
+  }
+  function num(v) { return S && S.kid_mode ? '' : v; }
+  function hearts(n) { var s = ''; for (var i = 0; i < 5; i++) { s += i < n ? '❤️' : '🤍'; } return '<span class="hearts">' + s + '</span>'; }
+  var STC = { satiety: ['饱食', '#FFB561', '🍎'], mood: ['心情', '#FF8FB1', '🧸'], wisdom: ['智慧', '#7FB8FF', '📘'], clean: ['清洁', '#8FE3BB', '🫧'] };
+
+  // ——— 选孩子 ———
+  function pick() {
+    app.innerHTML = '<div class="wrap"><div class="card" style="text-align:center"><div class="big" style="font-size:30px;margin-top:20px">🐾 你是谁呀？</div>'
+      + '<div class="members">' + MEMBERS.map(function (n) { return '<button class="btn" data-m="' + esc(n) + '">' + esc(n) + '</button>'; }).join('') + '</div></div></div>';
+    app.querySelectorAll('[data-m]').forEach(function (b) { b.onclick = function () { MEMBER = b.dataset.m; try { history.replaceState(null, '', location.pathname + '?m=' + encodeURIComponent(MEMBER) + (PC ? '&pc=1' : '')); } catch (e) {} load(); }; });
+  }
+  function load(lite) {
+    return get(U.state, lite ? { lite: 1 } : {}).then(function (d) {
+      if (!d.ok) { if (window.lqHideLoad) { lqHideLoad(); } app.innerHTML = '<div class="wrap"><div class="card big" style="text-align:center">' + esc(d.error || '打不开') + '</div></div>'; return; }
+      var first = !S; S = d; if (window.PetView) { PetView.prep(S); } document.body.classList.toggle('kidmode', !!S.kid_mode); document.body.classList.toggle('vacation', !!S.vacation);
+      if (lastToday >= 0 && S.today.length > lastToday) { gotNew(S.today.slice(0, S.today.length - lastToday)); }
+      lastToday = S.today.length;
+      render();
+      if (first) {                                               // ★ 宠物屋里的图都加载好了（AI 公仔 / 3D 准备好）再揭开加载画面
+        var waitImgs = function () {
+          var imgs = Array.prototype.slice.call(app.querySelectorAll('.stage img'));
+          return Promise.all(imgs.map(function (im) { return im.complete ? 0 : new Promise(function (ok) { im.onload = im.onerror = ok; }); }));
+        };
+        setTimeout(function () { Promise.race([waitImgs(), new Promise(function (ok) { setTimeout(ok, 5000); })]).then(function () { setTimeout(window.lqHideLoad, 500); }); }, 400);
+      }
+      setTimeout(sceneSound, 800);
+      if (first) { setTimeout(kidGuide, 1500); }
+      if (first && S.reward_msg) { setTimeout(function () { snd('up'); burst('party'); toast('🏆 ' + esc(S.reward_msg), 5000); }, 3200); }
+      if (first && (S.greets_in || []).length) { setTimeout(function () {             // ★ 兄弟姐妹的招呼 / 礼物
+        snd('get'); burst('heart'); toast('💌 ' + S.greets_in.map(esc).join('<br>'), 5000); post({ act: 'greet_seen' }); }, 2200); }
+      if (first && /[?&]chat=1/.test(location.search) && window.AIPet && S.main && S.main.hatched) { setTimeout(function () { AIPet.chat(); }, 1200); }   // 电脑悬浮球「和我聊天」
+      if (first && S.kid_mode && S.main && !window.AIPet) { setTimeout(function () { say(S.line); }, 600); }   // 有 AI 宠物时由它打招呼（v3.96）
+    });
+  }
+  function gotNew(list) {     // 打卡物资实时到账（每 2 秒问一次服务器）：弹出「获得了…」
+    var parts = [];
+    list.forEach(function (e) { var it = Object.keys(e.items || {}).map(function (k) { return ((S.items[k] || {}).icon || '') + ((S.items[k] || {}).name || k) + (S.kid_mode ? '' : '×' + e.items[k]); }).join(' ');
+      parts.push('<div>' + esc(e.label) + (e.score != null && !S.kid_mode ? ' ' + e.score + ' 分' : '') + '：' + (it || '') + (e.exp && !S.kid_mode ? ' 经验+' + e.exp : '') + '</div>'); });
+    if (parts.length) { snd('get'); burst('party'); toast('🎁 获得物资<div style="font-size:16px;margin-top:6px">' + parts.join('') + '</div>', 3200); if (S.kid_mode) { say('你得到礼物啦，点一下喂给我吃吧'); } }
+  }
+
+  // ——— 页面 ———
+  function render() {
+    if (!S) { return; }
+    var h = '<div class="top"><span class="who">' + esc(S.kid.name) + '</span><span class="sp"></span>'
+      + (S.kid_mode ? '' : '<span class="chip gold">💰 <span class="num">' + S.avail + '</span></span>')
+      + '<span class="chip fire">🔥 ' + (S.kid_mode ? hearts(Math.min(5, S.streak.current)) : '连续 ' + S.streak.current + ' 天') + '</span>'
+      + (S.streak.ban_left ? '<span class="chip ban">💻 电脑休息 ' + S.streak.ban_left + ' 天</span>' : '') + '</div>';
+    h += '<div class="wrap">';
+    if (!S.enabled) { h += '<div class="card big" style="text-align:center">宠物在休息，爸爸妈妈暂时关掉了</div></div>'; app.innerHTML = h; return; }
+    var RU = S.rules || {};
+    if ((RU.closed || []).indexOf('pet') >= 0 && TAB === 'pet') {      // ★ 2026-11-10 家长关了「宠物」
+      h += '<div class="card big" style="text-align:center;padding:40px 16px"><div style="font-size:64px">🔒</div>' + esc((RU.why_of || {}).pet || '宠物暂时关着') + '</div></div>'; app.innerHTML = h; if (window.lqHideLoad) { lqHideLoad(); } return; }
+    if (RU.why && TAB === 'pet') {                                    // ★ 罚：昨天没完成 → 今天关了哪些
+      var _cl = (RU.closed || []).map(function (c) { return { play: '游乐场', visit: '串门', shop: '商城', chat: '聊天' }[c]; }).filter(Boolean).concat(RU.pc || []);
+      h += '<div class="card" style="background:#FFF1F0;border:2px solid #FFC9C4"><b>⛔ ' + esc(RU.why) + '</b>：今天先关掉 ' + esc(_cl.join('、')) + '。<b>' + esc(RU.lift || '') + '</b>，加油！</div>'; }
+    if (TAB === 'shop' && ((S.rules || {}).closed || []).indexOf('shop') >= 0) { h += '<div class="card big" style="text-align:center;padding:40px 16px"><div style="font-size:64px">🔒</div>' + esc((S.rules.why_of || {}).shop || '商城现在关着') + '</div>'; }
+    else if (TAB === 'shop') { h += shopHtml(); } else if (TAB === 'orders') { h += ordersHtml(); } else { h += petHtml(); }
+    h += '</div><div class="tabs"><button data-tab="pet" class="' + (TAB === 'pet' ? 'on' : '') + '">🐾 宠物</button><button data-tab="shop" class="' + (TAB === 'shop' ? 'on' : '') + '">🛍 商城</button>'
+      + '<button data-tab="orders" class="' + (TAB === 'orders' ? 'on' : '') + '">📦 我的订单</button></div>';
+    if (h === LAST_H) { return; }                                   // 内容一样：不重画
+    LAST_H = h;
+    var oldStage = app.querySelector('.stage.aip'), tmp = document.createElement('div');
+    tmp.innerHTML = h;
+    var ns = tmp.querySelector('.stage');
+    if (oldStage && ns && TAB === 'pet' && STAGE_KEY === LAST_STAGE) { ns.parentNode.replaceChild(oldStage, ns); }   // 宠物屋原样留着（宠物、气泡、动画都不断）
+    LAST_STAGE = TAB === 'pet' ? STAGE_KEY : '';
+    var _y = window.scrollY;
+    app.replaceChildren.apply(app, Array.prototype.slice.call(tmp.childNodes));
+    window.scrollTo(0, _y);
+    wire();
+    if (window.PetView) { PetView.fill(app, S); }
+  }
+  function petHtml() {
+    if (!S.main) { return adoptHtml(true); }
+    var p = S.main, h = '';
+    var _fr = (((S.festival || {}).active || [])[0] || {}).room;      // 节日期间宠物屋自动换成节日版，过完节换回
+    var room = _fr || ((S.wardrobe || {}).rooms || []).filter(function (r) { return r.code === S.room; })[0] || { sky: ['#BFDDFF', '#EEF6FF'], floor: '#DCEBFC' };
+    var _stg = '<div class="stage" style="background:' + (room.img ? 'url(' + room.img + ') center/cover,' : '') + 'linear-gradient(180deg,' + room.sky[0] + ',' + room.sky[1] + ')"><div class="floor" style="background:' + room.floor + (room.img ? ';opacity:.55' : '') + '"></div>'
+      + '<div class="bubble" id="bub">@@LINE@@</div>'
+      + '<div class="tag"><span class="chip">' + esc(p.name) + (S.kid_mode ? '' : ' · Lv' + p.level) + '</span></div>'
+      + '<div class="tag2"><span class="chip" style="background:#fff">' + esc(p.stage_label) + (p.state !== 'normal' ? ' · ' + esc(p.state_label) : '') + '</span></div>'
+      + furnHtml() + '<div class="pet" id="pet">' + p.svg + '</div></div>';
+    STAGE_KEY = _stg + '|' + (p.ai_img || '');                      // 宠物屋没变（台词除外）就不重画，宠物不闪
+    h += _stg.replace('@@LINE@@', esc(S.line));
+    if (S.vacation) { h += '<div class="card" style="background:linear-gradient(90deg,#D8F3FF,#FFF4D6)"><h3>🏖 假期冒险</h3><div class="sub">放假啦！白天也能来打卡，宠物陪你一起去冒险～</div></div>'; }
+    ((S.festival || {}).active || []).forEach(function (f) { h += '<div class="card fest"><h3>🎉 ' + esc(f.name) + '快乐！</h3><div>' + esc(f.line) + '</div><div class="sub" style="margin-top:4px">节日期间打卡送：' + esc(f.decos.join('、')) + (S.kid_mode ? '' : '，经验翻倍') + '</div>'
+      + (f.task ? '<div style="margin-top:6px"><b>🎯 节日任务：</b>' + esc(f.task.label) + (f.task.got ? ' <span style="color:#2A8E5A;font-weight:800">✔ 已得到「' + esc(f.task.deco) + '」</span>'
+        : '<div class="wbar" style="margin-top:4px"><i style="width:' + Math.min(100, Math.round(100 * f.task.done / f.task.n)) + '%"></i></div><div class="sub">' + (S.kid_mode ? '' : f.task.done + ' / ' + f.task.n + '，') + '完成送「' + esc(f.task.deco) + '」</div>') + '</div>' : '') + '</div>'; });
+    ((S.festival || {}).upcoming || []).slice(0, 1).forEach(function (f) { h += '<div class="card fest up"><h3>⏳ 还有 ' + Math.max(1, f.days) + ' 天就是' + esc(f.name) + '</h3><div class="sub">到时候打卡能拿到：' + esc(f.decos.join('、')) + '</div></div>'; });
+    if (S.can_evolve) { h += '<div class="card" style="text-align:center;background:linear-gradient(90deg,#F3E8FF,#E3F0FF)"><div class="big">💎 ' + esc(p.name) + ' 可以进化啦！</div><button class="btn gold" style="margin-top:10px" data-evolve>✨ 进化</button></div>'; }
+    if (S.diary) { h += '<div class="card"><h3>📔 宠物日记 <span class="sub">' + esc(S.diary.week) + ' 这一周</span></h3><div class="diary">' + esc(S.diary.text) + '</div></div>'; }
+    // ★ 2026-10-24 现场「喂了零食还显示需要打卡，需要告知孩子具体怎么做，比如还需要做什么」：列出今天还没做的任务 + 怎么养大
+    var G = S.grow || {}, todo = (S.tasks || []).filter(function (t) { return !t.done && t.key !== 'praise'; });
+    var todoHtml = todo.length ? '<div class="tasks" style="justify-content:center;margin-top:10px">' + todo.map(function (t) { return taskChip(t); }).join('') + '</div>' : '';
+    if (!p.hatched) { h += '<div class="card" style="text-align:center"><div class="big">🥚 打一次卡，蛋就会孵化！</div><div class="sub">喂食、洗澡不算打卡哦～去做下面任意一项：</div>' + todoHtml
+      + '<div class="sub" style="margin-top:8px">' + (PC ? '点右上角「回到锁屏」去答题' : '在电脑上答题，或者完成爸爸妈妈布置的打卡') + '</div></div>'; }
+    else { h += '<div class="card"><h3>🌱 接下来做什么</h3>' + (todo.length ? '<div class="sub">今天还没做（做完得经验、粮食，宠物长得更快）：</div>' + todoHtml.replace('justify-content:center;', '')
+      : '<div style="font-weight:800;color:#2A8E5A">✅ 今天的任务都做完啦，真棒！</div>') + (G.grow_tip ? '<div class="sub" style="margin-top:8px">怎么养大：' + esc(G.grow_tip) + '</div>' : '') + '</div>'; }
+    // 状态
+    h += '<div class="card"><div class="stats">' + Object.keys(STC).map(function (k) {
+      var v = p.stats[k], c = STC[k];
+      return '<div class="stat"><div class="lb"><span>' + c[2] + ' ' + c[0] + '</span><span class="num">' + v + '</span></div>'
+        + (S.kid_mode ? hearts(p.hearts[k]) : '<div class="bar"><i style="width:' + v + '%;background:' + c[1] + '"></i></div>') + '</div>'; }).join('') + '</div>'
+      + (S.kid_mode ? '' : '<div class="row" style="margin-top:12px"><span class="sub">Lv' + p.level + ' → Lv' + (p.level + 1) + '</span><span class="sp"></span><span class="sub">' + p.exp + ' / ' + p.exp_need + ' 经验</span></div><div class="lvbar"><i style="width:' + Math.min(100, Math.round(100 * p.exp / p.exp_need)) + '%"></i></div>')
+      + '</div>';
+    // 背包
+    var acts = ['food', 'feast', 'toy', 'book', 'soap'].concat(['fruit', 'redpack', 'tangyuan', 'zongzi', 'mooncake', 'dumpling', 'candy', 'cake'].filter(function (k) { return (S.inv[k] || 0) > 0; }));   // 三期：节日物资有了才显示
+    h += '<div class="card"><h3>🎒 背包 <span class="sub">点一下用掉一个</span></h3><div class="items">' + acts.map(function (k) {
+      var it = S.items[k], n = S.inv[k] || 0;
+      return '<button class="item' + (n ? '' : ' empty') + '" data-use="' + k + '" data-name="' + esc(it.name) + '"><div class="ic">' + it.icon + '</div><div class="nm">' + esc(['food', 'toy', 'book', 'soap'].indexOf(k) >= 0 ? it.verb : it.name) + '</div>'
+        + (n ? '<div class="n">' + (S.kid_mode ? '★' : n) + '</div>' : '') + '</button>'; }).join('')
+      + ((S.inv.stone || 0) ? '<div class="item"><div class="ic">💎</div><div class="nm">进化石</div><div class="n">' + (S.kid_mode ? '★' : S.inv.stone) + '</div></div>' : '')
+      + '</div>';
+    var toys = ((S.wardrobe || {}).toys || []).filter(function (t) { return t.owned; });
+    if (toys.length) { h += '<div class="sub" style="margin:12px 0 6px">收藏玩具（每个每天能陪它玩 1 次）</div><div class="items">' + toys.map(function (t) {
+      return '<button class="item" style="background:var(--sky);box-shadow:0 4px 0 #B9D7F5" data-toy="' + t.code + '"><div class="ic">' + t.icon + '</div><div class="nm">' + esc(t.name) + '</div></button>'; }).join('') + '</div>'; }
+    h += '</div>';
+    // 今日任务
+    h += '<div class="card"><h3>📋 今日任务 <span class="sub num">' + S.tasks.filter(function (t) { return t.done; }).length + ' / ' + S.tasks.length + '</span></h3><div class="tasks">'
+      + S.tasks.map(function (t) { return taskChip(t); }).join('') + '</div>';
+    if ((S.praise || []).length) {
+      h += '<div class="sub" style="margin:14px 0 6px">我完成了（告诉爸爸妈妈）：</div><div class="row">' + S.praise.map(function (x) {
+        return '<button class="btn sm ghost" data-praise="' + x.id + '">' + esc(x.icon) + ' ' + esc(x.name) + '</button>'; }).join('') + '</div>';
+    }
+    h += '</div>';
+    // 连续打卡、补签、领养
+    var st = S.streak;
+    h += '<div class="card"><h3>🔥 连续打卡</h3><div class="row"><span class="big">' + (S.kid_mode ? hearts(Math.min(5, st.current)) : st.current + ' 天') + '</span>'
+      + (st.next && !S.kid_mode ? '<span class="sub">再坚持 ' + (st.next.days - st.current) + ' 天：' + esc(st.next.label) + '</span>' : '') + '<span class="sp"></span>'
+      + '<button class="btn sm gold" data-makeup' + (st.makeup ? '' : ' disabled') + '>🎫 补签卡' + (S.kid_mode ? '' : ' ×' + st.makeup) + '</button></div>';
+    if (st.missed && !S.kid_mode) { h += '<div class="sub" style="margin-top:6px">已经 ' + st.missed + ' 天没打卡了，宠物很想你～</div>'; }
+    var tk = S.tokens || {};
+    if (tk.normal || tk.rare || tk.myth) { h += '<div class="row" style="margin-top:10px"><span class="big">✨ 可以领养新宠物啦！</span><span class="sp"></span><button class="btn sm mint" data-adopt>去领养</button></div>'; }
+    h += '</div>';
+    if (S.coop) { h += '<div class="card coop"><h3>🤝 本周一起完成</h3><div class="row"><span class="big">' + esc(S.coop.title) + '</span><span class="sp"></span><span class="num big">' + S.coop.progress + ' / ' + S.coop.target + '</span></div>'
+      + '<div class="wbar"><i style="width:' + Math.min(100, Math.round(100 * S.coop.progress / S.coop.target)) + '%"></i></div>' + (S.coop.done ? '<div class="sub">🎉 完成啦！两只宠物一起去郊游了</div>' : '') + '</div>'; }
+    if ((S.wishes || []).length) { h += '<div class="card"><h3>⭐ 我的心愿</h3>' + S.wishes.map(wishRow).join('') + '</div>'; }
+    h += '<div class="row" style="justify-content:center;margin:16px 0"><button class="btn sky" data-wardrobe>👗 衣柜</button><button class="btn mint" data-mypets>🐶 我的宠物</button>'
+      + '<button class="btn gold" data-room>🏠 宠物屋</button><button class="btn sky" data-badges>🏅 徽章墙</button><button class="btn mint" data-book>📖 图鉴</button><button class="btn gold" data-sound>🔊 声音</button>'
+      + ((S.siblings || []).length ? '<button class="btn mint" data-peek>🚪 去串门 · 一起玩</button>' : '') + '<button class="btn gold" data-playland>🎮 游乐场</button><button class="btn ghost" data-wall>🖼 保存为壁纸</button></div>';
+    return h;
+  }
+  // v3.97 今日任务：没做的是按钮（点了直接去做），做完的写「已完成」
+  var TASK_TAB = { sport: 'daily', english: 'read', lesson: 'sc', reading: 'daily', homework: 'ck', exam: 'exam' };
+  function taskChip(t) {
+    if (t.done) { return '<div class="task done"><span class="ck">✅</span>' + esc(t.label) + ' · 已完成</div>'; }
+    return '<button class="task go" data-go="' + esc(t.key) + '"><span class="ck">' + t.icon + '</span>' + esc(t.label) + ' <b>去完成 ›</b></button>';
+  }
+  function goTask(key) {
+    if (key === 'praise') { var pr = document.querySelector('[data-praise]'); if (pr) { pr.scrollIntoView({ behavior: 'smooth', block: 'center' }); toast('做了好表现，点下面告诉爸爸妈妈～'); } return; }
+    if (key === 'quiz') { toast(PC ? '点右上角「回到锁屏」就能答题啦' : '锁屏答题在电脑上做：打开电脑就能答题', 3000); return; }
+    location.href = '/lq/q/' + encodeURIComponent(TOKEN) + '?m=' + encodeURIComponent(MEMBER) + '&tab=' + (TASK_TAB[key] || 'daily') + (PC ? '&pc=1' : '');
+  }
+  function furnHtml() {
+    var it = S.room_items || {}, map = {}; (S.furniture || []).forEach(function (f) { map[f.code] = f; });
+    return Object.keys(it).map(function (slot) { var f = map[it[slot]]; if (!f) { return ''; }
+      if (slot === 'rug') { return '<div class="furn rug" style="width:58%;height:16%;border-radius:50%;background:radial-gradient(ellipse at center,#E9C8FF 0%,#C9A8F0 60%,#B595E0 100%);opacity:.75"></div>'; }
+      return '<div class="furn ' + slot + '">' + f.icon + '</div>'; }).join('');
+  }
+  function wishRow(w) {
+    return '<div class="wish"><div class="ic">' + esc(w.icon) + '</div><div class="sp"><div class="row"><b>' + esc(w.name) + '</b><span class="sp"></span><span class="sub num">' + w.price + ' 积分</span></div>'
+      + '<div class="wbar"><i style="width:' + w.pct + '%"></i></div><div class="sub">' + (w.need_confirm ? '等爸爸妈妈确认' : (w.short > 0 ? (S.kid_mode ? '还要再努力一下' : '还差 ' + w.short + ' 积分，大约再打卡 ' + w.days + ' 天') : '积分够啦！')) + '</div></div>'
+      + (w.short <= 0 && !w.need_confirm ? '<button class="btn sm" data-wredeem="' + w.id + '">兑换心愿</button>' : '') + '</div>';
+  }
+  function adoptHtml(first) {
+    var tk = S.tokens || {};
+    var list = (S.species || []).filter(function (s) { return first ? s.tier === 'normal' : !s.owned; });
+    return '<div class="card"><h3>' + (first ? '🥚 选一只小宠物，给它起个名字吧！' : '✨ 领养新宠物') + '</h3>'
+      + (first ? '<div class="sub">它会从蛋开始，第一次打卡后就孵化出来</div>' : '<div class="sub">可领养：普通 ' + (tk.normal || 0) + ' · 稀有 ' + (tk.rare || 0) + ' · 神兽 ' + (tk.myth || 0) + '（稀有也可以 800 积分兑换）</div>')
+      + '<div class="spec" style="margin-top:12px">' + list.map(function (s) {
+        var can = first || (tk[s.tier] || 0) > 0 || s.tier === 'rare';
+        return '<div class="tile' + (can ? '' : ' muted') + '" data-sp="' + s.code + '" data-tier="' + s.tier + '" style="animation-delay:' + (Math.random() * 2).toFixed(2) + 's">'
+          + (s.ai_img && !s.art ? '<span class="ai">AI</span>' : '') + '<div class="sv" style="animation-delay:-' + (Math.random() * 3).toFixed(2) + 's">' + (window.PetView ? PetView.tileHtml(s) : (s.ai_img ? '<img src="' + esc(s.ai_img) + '" alt="" loading="lazy">' : s.svg)) + '</div>'
+          + '<div class="nm">' + esc(s.name) + '</div><div class="pr">' + esc(s.tier_label) + '</div>' + (s.persona ? '<div class="ps">' + esc(s.persona) + '</div>' : '') + '</div>'; }).join('')
+      + '</div></div>';
+  }
+  function shopHtml() {
+    var h = '';
+    h += '<div class="card"><h3>⭐ 心愿单 <span class="sp"></span><button class="btn sm" data-wadd>＋ 我想要…</button></h3>'
+      + ((S.wishes || []).length ? S.wishes.map(function (w) { return wishRow(w) + '<div class="row" style="justify-content:flex-end;margin:-4px 0 8px"><button class="btn sm ghost" data-wlock="' + w.id + '">🔒 锁进积分</button><button class="btn sm ghost" data-wdel="' + w.id + '">移出</button></div>'; }).join('')
+         : '<div class="sub">商城里没有想要的？点「我想要…」写下来，系统自动定价，攒够积分就能下单</div>') + '</div>';
+    h += '<div class="card"><h3>🐷 储蓄罐 <span class="sp"></span><span class="big num">' + S.saving.balance + '</span></h3><div class="sub">存进去的积分每周日发 ' + Math.round(S.saving.rate * 100) + '% 利息（每周最多 ' + S.saving.cap + ' 分），存满 ' + S.saving.lock_days + ' 天才能取</div>'
+      + '<div class="row" style="margin-top:10px"><button class="btn sm mint" data-save>存进去</button><button class="btn sm ghost" data-withdraw>取出来</button></div></div>';
+    if ((S.vouchers || []).length) {
+      h += '<div class="card"><h3>⏰ 我的时长券</h3>' + S.vouchers.map(function (v) { return '<div class="order"><span class="big">⏰</span><div class="sp"><b>开电脑 ' + v.minutes + ' 分钟</b>' + (v.extended ? '（+' + v.extended + '）' : '')
+        + '<div class="sub">还剩 ' + Math.ceil(v.left_seconds / 60) + ' 分钟 · ' + esc(v.expires) + ' 前有效</div></div><span class="pill ' + (v.status === 'in_use' ? 'ok' : 'wait') + '">' + esc(v.status_label) + '</span></div>'; }).join('')
+        + '<div class="sub">在电脑锁屏界面点「我的时长券」使用</div></div>';
+    }
+    h += '<div class="cats">' + ((SHOP && SHOP.cats) || []).map(function (c) { return '<button data-cat="' + c[0] + '" class="' + (CAT === c[0] ? 'on' : '') + '">' + esc(c[1]) + '</button>'; }).join('') + '</div>';
+    if (!SHOP) { h += '<div class="card sub" style="text-align:center">商城加载中…</div>'; return h; }
+    if (CAT === 'pet_decor') { return h + decorHtml(); }
+    var items = SHOP.items.filter(function (i) { return !CAT || i.category === CAT; });
+    h += '<div class="shop">' + items.map(function (i) {
+      var out = i.stock != null && i.stock <= 0;
+      return '<div class="goods"><img src="' + i.image + '" alt="" loading="lazy">'
+        + (i.stock_label ? '<span class="st' + (out ? ' out' : (i.stock === 1 ? ' last' : '')) + '">' + esc(i.stock_label) + '</span>' : '')
+        + (i.health ? '<span class="ht' + (i.health === '甜食' ? ' sweet' : (i.health === '零食' ? ' snack' : '')) + '">' + esc(i.health) + '</span>' : '')
+        + '<div class="nm">' + esc(i.name) + '</div><div class="pr">' + i.price + ' 分' + (i.orig ? '<s>' + i.orig + '</s>' : '') + '</div>'
+        + '<div class="why">' + esc(i.why || (i.minutes ? '兑换后马上到账' : '')) + '</div>'
+        + (out ? '<button class="btn sm ghost" data-want="' + i.id + '">我还想要</button>'
+               : '<button class="btn sm" data-buy="' + i.id + '"' + (i.can ? '' : ' disabled') + '>兑换</button>')
+        + (!out && !i.can && i.short ? '<button class="btn sm ghost" style="margin-top:6px" data-wshop="' + i.id + '">加入心愿单</button>' : '') + '</div>'; }).join('') + '</div>';
+    return h;
+  }
+  function decorHtml() {
+    var w = S.wardrobe || {}, seg = window.__dseg || 'hat';
+    var segs = [['skin', '皮肤'], ['hat', '帽子'], ['clothes', '衣服'], ['acc', '配饰'], ['fx', '特效'], ['toy', '收藏玩具'], ['furn', '家具'], ['room', '房间'], ['sound', '声音']];
+    var h = '<div class="card"><div class="seg">' + segs.map(function (s) { return '<button data-dseg="' + s[0] + '" class="' + (seg === s[0] ? 'on' : '') + '">' + s[1] + '</button>'; }).join('') + '</div><div class="tiles">';
+    var so = S.sounds || {}, list = seg === 'sound' ? (so.packs || []).concat((so.timbres || []).map(function (t) { return { code: 'tb_' + t.code, name: '音色·' + t.name, icon: '🗣', price: t.price, owned: t.owned }; }))
+      : (seg === 'toy' ? w.toys : (seg === 'room' ? w.rooms : (seg === 'furn' ? S.furniture : (w.decos || []).filter(function (d) { return d.slot === seg && !d.festival; }))));
+    h += (list || []).map(function (d) {
+      if (seg === 'sound' && d.ms && !d.owned) { d = Object.assign({}, d, { milestone: d.ms }); }
+      var img = (seg === 'toy' || seg === 'furn' || seg === 'sound') ? '<div style="font-size:54px">' + d.icon + '</div>' : (seg === 'room' ? '<div style="height:70px;border-radius:16px;background:linear-gradient(180deg,' + d.sky[0] + ',' + d.sky[1] + ')"></div>'
+        : (window.PetView && d.l3 ? PetView.tryHtml(S, d, U.preview + q({ code: d.code })) : '<img src="' + U.preview + q({ code: d.code }) + '" alt="" loading="lazy">'));
+      var lab = d.owned ? '<div class="pr" style="color:#2A8E5A">已拥有</div>' : (d.milestone ? '<div class="pr">连续 ' + d.milestone + ' 天限定</div>' : '<div class="pr">' + d.price + ' 分</div>');
+      return '<div class="tile" data-dbuy="' + d.code + '" data-owned="' + (d.owned ? 1 : 0) + '" data-locked="' + (d.locked ? 1 : 0) + '" data-early="' + (d.early ? 1 : 0) + '" data-ep="' + (d.early_price || '') + '" data-ms="' + (d.milestone || '') + '">'
+        + (d.locked ? '<span class="lk">Lv' + d.level + '</span>' : '') + img + '<div class="nm">' + esc(d.name) + '</div>' + lab + '</div>'; }).join('');
+    return h + '</div></div>';
+  }
+  function ordersHtml() {
+    if (!ORDERS) { return '<div class="card sub" style="text-align:center">加载中…</div>'; }
+    if (!ORDERS.length) { return '<div class="card big" style="text-align:center">还没有兑换过东西～</div>'; }
+    return '<div class="card"><h3>📦 我的订单</h3>' + ORDERS.map(function (o) {
+      var cls = { '已兑换': 'ok', '已到账': 'ok', '已收到': 'ok', '待发放': 'wait', '待购买': 'wait', '已购买': 'wait' }[o.status_label] || 'no';
+      return '<div class="order"><div class="sp"><b>' + esc(o.name) + '</b><div class="sub">' + esc(o.cat) + ' · ' + esc(o.at) + (S.kid_mode ? '' : ' · ' + o.points + ' 分') + '</div></div>'
+        + '<span class="pill ' + cls + '">' + esc(o.status_label) + '</span>' + (o.can_receive ? '<button class="btn sm mint" data-recv="' + o.id + '">已收到</button>' : '') + '</div>'; }).join('') + '</div>';
+  }
+
+  // ——— 交互 ———
+  function act(body, okmsg) {
+    if (busy) { return Promise.resolve(null); }
+    busy = true;
+    return post(body).then(function (r) { busy = false; if (!r.ok) { snd('pop'); toast('🙈 ' + esc(r.error || '没成功')); return null; } if (okmsg) { toast(okmsg); } return r; },
+                           function () { busy = false; toast('网络不太好，再试一次'); return null; });
+  }
+  function petMove(cls) { var el = document.getElementById('pet'); if (!el) { return; } el.classList.remove('jelly', 'hop', 'spin'); void el.offsetWidth; el.classList.add(cls); }
+  // ═══════ ★ 2026-11-10「两个小孩需要支持互动，串门，一起玩耍，等游戏，增加孩子的玩乐」═══════
+  //   串门：两只宠物站在一起（会一起蹦、一起跳舞），可以送爱心、送礼物（从自己背包里拿，放进 TA 的背包）、打招呼（TA 打开宠物就看到）；
+  //   游乐场：宠物赛跑 / 记忆翻牌 / 接星星 / 石头剪刀布，今天谁最厉害有排行（兄弟姐妹一起比），每天前 5 局给宠物加心情，一起玩的宠物也开心
+  function petPic(fig, svg, fv) {                             // ★ 2026-11-10 串门时两只宠物也会自己转（和看板、电脑锁屏同一套动作）
+    if (!fig) { return svg || ''; }
+    return window.LqSpin ? LqSpin.html(Object.assign({}, fv || {}, { img: fig }), svg, 'width:100%;height:100%') : '<img src="' + esc(fig) + '" alt="" style="width:100%;height:100%;object-fit:contain">';
+  }
+  function visitHub(sid) {
+    post({ act: 'peek', kid_id: sid }).then(function (r) {
+      if (!r.ok) { toast(esc(r.error)); return; }
+      var gifts = Object.keys(r.inv || {});
+      var m = modal('<h2 style="text-align:center">🚪 来到 ' + esc(r.name) + ' 家</h2>'
+        + '<div class="vstage" style="position:relative;height:230px;border-radius:24px;overflow:hidden;background:linear-gradient(180deg,#DFF1FF,#FFF3E6);margin-bottom:10px">'
+        + '<div class="vp vp1" style="position:absolute;left:8%;bottom:10px;width:42%;height:190px">' + petPic(r.me.fig, r.me.svg, r.me.figv) + '<div class="vname">' + esc(r.me.name || '我') + '</div></div>'
+        + '<div class="vp vp2" style="position:absolute;right:8%;bottom:10px;width:42%;height:190px">' + petPic(r.fig, r.pet.svg, r.figv) + '<div class="vname">' + esc(r.pet.name) + '</div></div>'
+        + '<div class="vsay" style="position:absolute;left:50%;top:10px;transform:translateX(-50%);background:#fff;border-radius:16px;padding:6px 14px;font-weight:800;white-space:nowrap">' + esc(r.pet.name) + '：欢迎来玩！</div></div>'
+        + '<div class="row" style="justify-content:center;flex-wrap:wrap;gap:8px">'
+        + '<button class="btn" data-like>💗 送爱心</button><button class="btn gold" data-gifts>🎁 送礼物' + (r.gifts_left ? '' : '（今天送完了）') + '</button>'
+        + '<button class="btn sky" data-hi>👋 打招呼</button><button class="btn mint" data-dance>💃 一起跳舞</button><button class="btn gold" data-games>🎮 一起玩游戏</button></div>'
+        + '<div data-more style="margin-top:10px"></div><div class="row" style="justify-content:center;margin-top:10px"><button class="btn ghost" data-x>回家</button></div>', function () {});
+      var stg = m.querySelector('.vstage'), more = m.querySelector('[data-more]');
+      var css = document.getElementById('vCss'); if (!css) { css = document.createElement('style'); css.id = 'vCss';
+        css.textContent = '.vp{transform-origin:50% 95%;animation:vBob 2.4s ease-in-out infinite}.vp2{animation-delay:-1.2s}.vp .vname{position:absolute;bottom:-4px;left:0;right:0;text-align:center;font-weight:800;font-size:14px;color:#5A4A5E}'
+          + '@keyframes vBob{0%,100%{transform:translateY(0) scale(1,1)}50%{transform:translateY(-8px) scale(.98,1.02)}}'
+          + '.vstage.dance .vp{animation:vDance .8s ease-in-out infinite}.vstage.dance .vp2{animation-delay:-.4s}'
+          + '@keyframes vDance{0%,100%{transform:rotate(-8deg) translateY(0)}25%{transform:rotate(0) translateY(-22px) scale(.95,1.05)}50%{transform:rotate(8deg) translateY(0)}75%{transform:rotate(0) translateY(-22px) scale(.95,1.05)}}';
+        document.head.appendChild(css); }
+      function bubble(t) { var b = m.querySelector('.vsay'); b.textContent = t; }
+      m.querySelector('[data-x]').onclick = function () { m.remove(); };
+      m.querySelector('[data-like]').onclick = function (e) { act({ act: 'visit', kid_id: sid }).then(function (x) { if (x) { burst('heart', e.clientX, e.clientY); bubble(r.pet.name + '：谢谢你的爱心！💗'); toast(esc(x.msg)); } }); };
+      m.querySelector('[data-dance]').onclick = function () { stg.classList.add('dance'); snd('happy'); burst('party'); bubble('🎵 一起跳舞啦～'); setTimeout(function () { stg.classList.remove('dance'); }, 5200); };
+      m.querySelector('[data-gifts]').onclick = function () {
+        if (!r.gifts_left) { toast('今天已经送了 3 次啦，明天再送'); return; }
+        if (!gifts.length) { more.innerHTML = '<div class="sub" style="text-align:center">背包里没有能送的东西（粮食、玩具、书本、肥皂…打卡就能得）</div>'; return; }
+        more.innerHTML = '<div class="sub" style="text-align:center;margin-bottom:6px">选一样送给 ' + esc(r.name) + '（会放进 TA 的背包）</div><div class="row" style="justify-content:center;flex-wrap:wrap;gap:8px">'
+          + gifts.map(function (k) { var it = S.items[k] || {}; return '<button class="btn sm" data-g="' + k + '">' + (it.icon || '') + ' ' + esc(it.name || k) + ' ×' + r.inv[k] + '</button>'; }).join('') + '</div>';
+        more.querySelectorAll('[data-g]').forEach(function (b) { b.onclick = function (e) {
+          act({ act: 'gift', kid_id: sid, item: b.dataset.g }).then(function (x) { if (x) { snd('get'); burst('heart', e.clientX, e.clientY); bubble(r.pet.name + '：哇！谢谢你的礼物！🎁'); toast(esc(x.msg), 3000);
+            r.inv[b.dataset.g]--; r.gifts_left--; if (r.inv[b.dataset.g] <= 0) { delete r.inv[b.dataset.g]; gifts = Object.keys(r.inv); } more.innerHTML = ''; load(true); } }); }; });
+      };
+      m.querySelector('[data-hi]').onclick = function () {
+        more.innerHTML = '<div class="row" style="justify-content:center;flex-wrap:wrap;gap:8px">' + (r.greets || []).map(function (t, i) { return '<button class="btn sm sky" data-t="' + i + '">' + esc(t) + '</button>'; }).join('') + '</div>';
+        more.querySelectorAll('[data-t]').forEach(function (b) { b.onclick = function () { var t = r.greets[+b.dataset.t];
+          act({ act: 'greet', kid_id: sid, text: t }).then(function (x) { if (x) { bubble('我：' + t); toast(esc(x.msg)); more.innerHTML = ''; } }); }; });
+      };
+      m.querySelector('[data-games]').onclick = function () { if ((S.rules && (S.rules.closed || []).indexOf('play') >= 0)) { toast('🔒 ' + esc(S.rules.why_of.play)); return; } m.remove(); playLand(r); };
+    });
+  }
+  function playLand(peer) {
+    post({ act: 'game_board' }).then(function (r) {
+      if (!r.ok) { toast(esc(r.error)); return; }
+      function rows(g) { var b = (r.board || {})[g.code] || []; return b.length ? b.map(function (x, i) { return '<span class="chip"' + (x.me ? ' style="background:#FFE8A3"' : '') + '>' + ['🥇', '🥈', '🥉'][i] + ' ' + esc(x.name) + ' ' + x.score + g.unit + '</span>'; }).join(' ') : '<span class="sub">今天还没人玩</span>'; }
+      var m = modal('<h2 style="text-align:center">🎮 游乐场' + (peer ? '（和 ' + esc(peer.name) + ' 比一比）' : '') + '</h2><div class="sub" style="text-align:center;margin-bottom:8px">每天前 5 局宠物心情 +4，兄弟姐妹的宠物也跟着开心；今天谁最厉害看排行</div>'
+        + r.games.map(function (g) { return '<div class="card" style="margin:8px 0;padding:12px"><div class="row"><span class="big">' + g.icon + ' ' + esc(g.name) + '</span><span class="sp"></span><button class="btn sm gold" data-play="' + g.code + '">开始</button></div>'
+          + '<div class="sub">' + esc(g.tip) + '</div><div style="margin-top:6px">' + rows(g) + '</div></div>'; }).join('')
+        + '<div class="row" style="justify-content:center"><button class="btn ghost" data-x>关上</button></div>');
+      m.querySelector('[data-x]').onclick = function () { m.remove(); };
+      m.querySelectorAll('[data-play]').forEach(function (b) { b.onclick = function () { m.remove(); var g = r.games.filter(function (x) { return x.code === b.dataset.play; })[0]; GAMES[g.code](g, peer); }; });
+    });
+  }
+  function gameDone(g, score, peer, extra) {
+    post({ act: 'game_score', game: g.code, score: score }).then(function (r) {
+      var b = (r && r.board) || [];
+      var m = modal('<div style="text-align:center"><div style="font-size:64px">' + (r && r.first ? '🏆' : '🎉') + '</div><h2>' + esc(g.name) + '：' + score + g.unit + '</h2>' + (extra || '')
+        + (r && r.best ? '<div class="big" style="color:#E67E22">今天的最好成绩！</div>' : '') + (r && r.msg ? '<div class="sub">' + esc(r.msg) + '</div>' : '')
+        + '<div style="margin:10px 0">' + b.map(function (x, i) { return '<span class="chip"' + (x.me ? ' style="background:#FFE8A3"' : '') + '>' + (['🥇', '🥈', '🥉'][i] || '') + ' ' + esc(x.name) + ' ' + x.score + g.unit + '</span>'; }).join(' ') + '</div>'
+        + '<div class="row" style="justify-content:center;gap:8px"><button class="btn gold" data-again>再玩一次</button><button class="btn" data-land>回游乐场</button><button class="btn ghost" data-x>关上</button></div></div>');
+      snd(r && r.first ? 'up' : 'get'); burst('party'); if (window.AIPet && AIPet.act) { try { AIPet.act('happy'); } catch (e) { void e; } }
+      m.querySelector('[data-x]').onclick = function () { m.remove(); load(true); };
+      m.querySelector('[data-again]').onclick = function () { m.remove(); GAMES[g.code](g, peer); };
+      m.querySelector('[data-land]').onclick = function () { m.remove(); playLand(peer); };
+    });
+  }
+  var GAMES = {
+    race: function (g, peer) {                                 // 狂点 10 秒
+      var n = 0, left = 10, on = false;
+      var m = modal('<h2 style="text-align:center">🏃 宠物赛跑</h2><div style="position:relative;height:90px;background:repeating-linear-gradient(90deg,#BFE8B0 0 40px,#AEDD9E 40px 80px);border-radius:16px;overflow:hidden">'
+        + '<div data-run style="position:absolute;left:0;bottom:6px;font-size:52px;transition:left .1s">🐾</div><div style="position:absolute;right:6px;top:0;bottom:0;width:8px;background:repeating-linear-gradient(0deg,#333 0 8px,#fff 8px 16px)"></div></div>'
+        + '<div class="row" style="justify-content:center;margin:10px 0"><span class="big" data-t>准备好就点「冲！」</span></div>'
+        + '<button class="btn gold" data-go style="width:100%;font-size:30px;padding:26px">冲！</button>');
+      var run = m.querySelector('[data-run]'), t = m.querySelector('[data-t]'), go = m.querySelector('[data-go]');
+      go.onclick = function () {
+        if (!on && left === 10) { on = true; var iv = setInterval(function () { left--; t.textContent = '还剩 ' + left + ' 秒 · 点了 ' + n + ' 下'; if (left <= 0) { clearInterval(iv); on = false; go.disabled = true; setTimeout(function () { m.remove(); gameDone(g, n, peer); }, 500); } }, 1000); }
+        if (!on) { return; }
+        n++; snd('pop'); run.style.left = Math.min(88, n * 1.1) + '%'; t.textContent = '还剩 ' + left + ' 秒 · 点了 ' + n + ' 下';
+      };
+    },
+    memory: function (g, peer) {                               // 4×3 翻牌
+      var em = ['🍎', '🧸', '⭐', '🎈', '🍩', '🌈'], cards = em.concat(em).sort(function () { return Math.random() - 0.5; });
+      var m = modal('<h2 style="text-align:center">🃏 记忆翻牌</h2><div class="sub" style="text-align:center" data-t>翻两张一样的就消掉</div>'
+        + '<div data-grid style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-width:360px;margin:10px auto">' + cards.map(function (c, i) { return '<button class="btn" data-c="' + i + '" style="height:72px;font-size:36px;padding:0">❓</button>'; }).join('') + '</div>');
+      var open = [], done = 0, t0 = 0, lock = false, t = m.querySelector('[data-t]');
+      m.querySelectorAll('[data-c]').forEach(function (b) { b.onclick = function () {
+        var i = +b.dataset.c; if (lock || b.dataset.ok || open.indexOf(i) >= 0) { return; }
+        if (!t0) { t0 = Date.now(); }
+        b.textContent = cards[i]; open.push(i); snd('pop');
+        if (open.length === 2) {
+          lock = true;
+          var a1 = m.querySelector('[data-c="' + open[0] + '"]'), a2 = b;
+          if (cards[open[0]] === cards[open[1]]) { a1.dataset.ok = a2.dataset.ok = 1; a1.style.opacity = a2.style.opacity = .35; done++; open = []; lock = false; snd('get');
+            if (done === em.length) { var sec = Math.round((Date.now() - t0) / 100) / 10; setTimeout(function () { m.remove(); gameDone(g, sec, peer); }, 500); } else { t.textContent = '已经消掉 ' + done + ' 对'; } }
+          else { setTimeout(function () { a1.textContent = a2.textContent = '❓'; open = []; lock = false; }, 650); }
+        }
+      }; });
+    },
+    catch: function (g, peer) {                                // 接星星 30 秒
+      var m = modal('<h2 style="text-align:center">⭐ 接星星</h2><div data-f style="position:relative;height:300px;border-radius:18px;overflow:hidden;background:linear-gradient(180deg,#2B2E5A,#5B4B8A);touch-action:none">'
+        + '<div data-p style="position:absolute;bottom:6px;left:45%;font-size:48px">🐾</div><div data-t style="position:absolute;left:10px;top:8px;color:#fff;font-weight:800">接到 0 颗 · 30 秒</div></div>'
+        + '<div class="sub" style="text-align:center;margin-top:6px">用鼠标 / 手指左右拖，或者按 ← → 键</div>');
+      var f = m.querySelector('[data-f]'), pp = m.querySelector('[data-p]'), tt = m.querySelector('[data-t]'), x = 45, n = 0, left = 30, stars = [], over = false;
+      function setX(v) { x = Math.max(0, Math.min(88, v)); pp.style.left = x + '%'; }
+      f.addEventListener('pointermove', function (e) { var r2 = f.getBoundingClientRect(); setX((e.clientX - r2.left) / r2.width * 100 - 6); });
+      var kd = function (e) { if (e.key === 'ArrowLeft') { setX(x - 7); } if (e.key === 'ArrowRight') { setX(x + 7); } }; document.addEventListener('keydown', kd);
+      var sp = setInterval(function () { var s2 = document.createElement('div'); s2.textContent = Math.random() < 0.15 ? '🌟' : '⭐'; s2.style.cssText = 'position:absolute;top:-30px;font-size:30px;left:' + (Math.random() * 90) + '%';
+        s2.dataset.v = s2.textContent === '🌟' ? 2 : 1; f.appendChild(s2); stars.push({ el: s2, y: -30, x: parseFloat(s2.style.left), v: 2.2 + Math.random() * 2 }); }, 650);
+      var tk = setInterval(function () {
+        stars = stars.filter(function (o) { o.y += o.v; o.el.style.top = o.y + 'px';
+          if (o.y > 245 && o.y < 290 && Math.abs(o.x - x) < 10) { n += +o.el.dataset.v; snd('pop'); o.el.remove(); tt.textContent = '接到 ' + n + ' 颗 · ' + left + ' 秒'; return false; }
+          if (o.y > 310) { o.el.remove(); return false; } return true; });
+      }, 30);
+      var cd = setInterval(function () { left--; tt.textContent = '接到 ' + n + ' 颗 · ' + left + ' 秒'; if (left <= 0 && !over) { over = true; clearInterval(sp); clearInterval(tk); clearInterval(cd); document.removeEventListener('keydown', kd); setTimeout(function () { m.remove(); gameDone(g, n, peer); }, 400); } }, 1000);
+      var mx = m.querySelector('.modal') || m; void mx;
+      var obs = new MutationObserver(function () { if (!document.body.contains(f) && !over) { over = true; clearInterval(sp); clearInterval(tk); clearInterval(cd); document.removeEventListener('keydown', kd); obs.disconnect(); } });
+      obs.observe(document.body, { childList: true, subtree: true });
+    },
+    rps: function (g, peer) {                                  // 三局两胜（对方的宠物随机出）
+      var who = peer ? peer.pet.name : '电脑小精灵', me = 0, op = 0, rd = 0, E = { r: '✊', p: '✋', s: '✌️' };
+      var m = modal('<h2 style="text-align:center">✊ 石头剪刀布 · 对手：' + esc(who) + '</h2><div style="text-align:center;font-size:56px;min-height:80px" data-v>❔ vs ❔</div>'
+        + '<div class="big" style="text-align:center" data-t>三局两胜，出一个吧！</div><div class="row" style="justify-content:center;gap:10px;margin-top:10px">'
+        + '<button class="btn" data-h="r" style="font-size:40px">✊</button><button class="btn" data-h="s" style="font-size:40px">✌️</button><button class="btn" data-h="p" style="font-size:40px">✋</button></div>');
+      var v = m.querySelector('[data-v]'), t = m.querySelector('[data-t]');
+      m.querySelectorAll('[data-h]').forEach(function (b) { b.onclick = function () {
+        if (me >= 2 || op >= 2) { return; }
+        var h = b.dataset.h, o = ['r', 'p', 's'][Math.floor(Math.random() * 3)];
+        v.textContent = E[h] + ' vs ' + E[o]; rd++;
+        if (h === o) { t.textContent = '平手！再来'; }
+        else if ((h === 'r' && o === 's') || (h === 's' && o === 'p') || (h === 'p' && o === 'r')) { me++; snd('get'); t.textContent = '你赢了这局！（' + me + ' : ' + op + '）'; }
+        else { op++; snd('pop'); t.textContent = esc(who) + ' 赢了这局（' + me + ' : ' + op + '）'; }
+        if (me >= 2 || op >= 2) { setTimeout(function () { m.remove(); gameDone(g, me, peer, '<div class="big">' + (me >= 2 ? '你赢啦！' : esc(who) + ' 赢啦，下次再来！') + '</div>'); }, 900); }
+      }; });
+    }
+  };
+  function wire() {
+    app.querySelectorAll('[data-tab]').forEach(function (b) { b.onclick = function () { TAB = b.dataset.tab; render(); if (TAB === 'shop') { loadShop(); } if (TAB === 'orders') { loadOrders(); } window.scrollTo(0, 0); }; });
+    app.querySelectorAll('[data-go]').forEach(function (b) { b.onclick = function () { goTask(b.dataset.go); }; });
+    var pet = document.getElementById('pet');
+    if (pet && window.AIPet && TAB === 'pet') { setTimeout(function () { AIPet.mount(); }, 0); }
+    if (pet) { pet.onclick = function (e) { petMove('jelly'); snd(S.main.sound); burst('heart', e.clientX, e.clientY); if (S.kid_mode) { say(S.line); } }; }
+    app.querySelectorAll('[data-use]').forEach(function (b) {
+      var t0 = 0;
+      b.addEventListener('pointerdown', function () { t0 = Date.now(); });
+      b.onclick = function (e) {
+        if (Date.now() - t0 > 600) { say(b.dataset.name, true); return; }          // 长按：读出名字
+        act({ act: 'use', item: b.dataset.use }).then(function (r) { if (!r) { return; }
+          snd(r.r.act === 'feed' ? 'eat' : 'get'); petMove(r.r.act === 'play' ? 'hop' : 'jelly'); burst(r.r.act === 'feed' ? 'heart' : 'star', e.clientX, e.clientY);
+          S = Object.assign(S, r.state); lastToday = S.today.length; setTimeout(render, 700); if (S.kid_mode) { say({ feed: '好好吃，谢谢你', play: '好好玩呀', read: '我又学到新东西啦', bath: '洗得香香的' }[r.r.act] || '谢谢你'); } });
+      };
+    });
+    app.querySelectorAll('[data-toy]').forEach(function (b) { b.onclick = function (e) { act({ act: 'toy', code: b.dataset.toy }).then(function (r) { if (!r) { return; } snd('get'); petMove('hop'); if (window.PetView) { PetView.toy(b.dataset.toy); PetView.act('jump'); } burst('star', e.clientX, e.clientY); S = Object.assign(S, r.state); setTimeout(render, 700); }); }; });
+    app.querySelectorAll('[data-praise]').forEach(function (b) { b.onclick = function () { act({ act: 'praise_request', praise_id: +b.dataset.praise }).then(function (r) { if (!r) { return; }
+      if (r.r.status === 'approved') { snd('get'); burst('party'); toast('🌟 ' + esc(r.r.thanks)); if (S.kid_mode) { say(r.r.thanks); } } else { toast(esc(r.r.msg)); } load(); }); }; });
+    var mk = app.querySelector('[data-makeup]');
+    if (mk) { mk.onclick = function () { kidOk('🎫 用补签卡', '把昨天补上，连续打卡接上', function () { act({ act: 'makeup' }).then(function (r) { if (r) { burst('party'); toast('🔥 接上啦！连续 ' + r.streak + ' 天'); load(); } }); }, '用一张'); }; }
+    var ad = app.querySelector('[data-adopt]');
+    if (ad) { ad.onclick = function () { modal(adoptHtml(false), wireAdopt); }; }
+    if (!S.main) { wireAdopt(app); }
+    var wd = app.querySelector('[data-wardrobe]'); if (wd) { wd.onclick = wardrobe; }
+    var mp = app.querySelector('[data-mypets]'); if (mp) { mp.onclick = myPets; }
+    var rm = app.querySelector('[data-room]'); if (rm) { rm.onclick = rooms; }
+    var ev = app.querySelector('[data-evolve]'); if (ev) { ev.onclick = function () { kidOk('💎 用 1 颗进化石进化？', '进化成什么样子，看你最近 30 天做得最多的是答题、运动还是英语', function () {
+      act({ act: 'evolve' }).then(function (r) { if (r) { snd('up'); petMove('spin'); burst('party'); toast('✨ 进化成「' + esc(r.label) + '」啦！', 3500); load(); } }); }, '进化'); }; }
+    var bd = app.querySelector('[data-badges]'); if (bd) { bd.onclick = function () { var got = (S.badges || []).filter(function (b) { return b.have; }).length;
+      var m = modal('<h2>🏅 徽章墙 <span class="sub">' + (S.kid_mode ? '' : got + ' / ' + S.badges.length) + '</span></h2><div class="tiles">' + S.badges.map(function (b) {
+        return '<div class="badge-t' + (b.have ? '' : ' off') + '"><div class="ic">' + b.icon + '</div><div class="nm">' + esc(b.name) + '</div>' + (b.at ? '<div class="sub">' + b.at + '</div>' : '') + '</div>'; }).join('')
+        + '</div><div class="row" style="justify-content:center;margin-top:12px"><button class="btn ghost" data-x>关上</button></div>');
+      m.querySelector('[data-x]').onclick = function () { m.remove(); }; }; }
+    var bk = app.querySelector('[data-book]'); if (bk) { bk.onclick = function () { book('sp'); }; }
+    var sd = app.querySelector('[data-sound]'); if (sd) { sd.onclick = soundPanel; }
+    var _cls = function (f) { var R2 = S.rules || {}; if ((R2.closed || []).indexOf(f) >= 0) { snd('pop'); toast('🔒 ' + esc((R2.why_of || {})[f] || '现在关着'), 3500); return true; } return false; };
+    var pk = app.querySelector('[data-peek]'); if (pk) { pk.onclick = function () {
+      if (_cls('visit')) { return; }
+      if ((S.siblings || []).length > 1) {                     // 不止一个兄弟姐妹：先选去谁家
+        var mm = modal('<h2>🚪 去谁家串门？</h2><div class="row" style="justify-content:center;flex-wrap:wrap;gap:10px">' + S.siblings.map(function (x) { return '<button class="btn mint" data-sib="' + x.id + '">' + esc(x.name) + ' 家</button>'; }).join('') + '</div>');
+        mm.querySelectorAll('[data-sib]').forEach(function (b) { b.onclick = function () { mm.remove(); visitHub(+b.dataset.sib); }; });
+      } else { visitHub(S.siblings[0].id); } }; }
+    var pg = app.querySelector('[data-playland]'); if (pg) { pg.onclick = function () { if (_cls('play')) { return; } playLand(null); }; }
+    var wl = app.querySelector('[data-wall]'); if (wl) { wl.onclick = wallPanel; }
+    app.querySelectorAll('[data-cat]').forEach(function (b) { b.onclick = function () { CAT = CAT === b.dataset.cat ? '' : b.dataset.cat; render(); }; });
+    app.querySelectorAll('[data-dseg]').forEach(function (b) { b.onclick = function () { window.__dseg = b.dataset.dseg; render(); }; });
+    app.querySelectorAll('[data-dbuy]').forEach(function (b) { b.onclick = function () { decorTap(b); }; });
+    app.querySelectorAll('[data-buy]').forEach(function (b) { b.onclick = function () {
+      var it = SHOP.items.filter(function (x) { return x.id === +b.dataset.buy; })[0];
+      showcase({ img: '<img src="' + esc(it.image) + '" alt="" style="border-radius:24px">', title: it.name, tag: S.kid_mode ? '' : it.price + ' 分',
+                 sub: (it.why ? esc(it.why) + '<br>' : '') + (it.minutes ? '时长券马上到账，在电脑锁屏界面使用' : '兑换后等爸爸妈妈给你'), yes: it.can ? '兑换' : '', onYes: function () {
+        act({ act: 'shop_buy', item_id: it.id }).then(function (r) { if (!r) { return; } snd('get'); burst('party'); toast(it.minutes ? '⏰ 时长券到账啦！' : '🎉 兑换成功，等爸爸妈妈给你'); load(); loadShop(); }); } }); }; });
+    app.querySelectorAll('[data-want]').forEach(function (b) { b.onclick = function () { act({ act: 'want', item_id: +b.dataset.want }).then(function (r) { if (r) { toast(esc(r.msg)); } }); }; });
+    app.querySelectorAll('[data-wshop]').forEach(function (b) { b.onclick = function () { act({ act: 'wish_add', item_id: +b.dataset.wshop }).then(function (r) { if (r) { toast('⭐ 放进心愿单啦'); load(); } }); }; });
+    var wa = app.querySelector('[data-wadd]'); if (wa) { wa.onclick = function () { kidAsk('⭐ 你想要什么？', '比如：乐高小车', function (v) { if (!v) { return; } act({ act: 'wish_add', name: v }).then(function (r) { if (r) { burst('star'); toast('⭐ 记下啦' + (S.kid_mode ? '' : '，要 ' + r.price + ' 积分')); load(); } }); }); }; }
+    app.querySelectorAll('[data-wdel]').forEach(function (b) { b.onclick = function () { kidOk('移出心愿单？', '锁进去的积分会自动解锁', function () { act({ act: 'wish_remove', wish_id: +b.dataset.wdel }).then(function (r) { if (r) { load(); } }); }, '移出'); }; });
+    app.querySelectorAll('[data-wlock]').forEach(function (b) { b.onclick = function () { kidAsk('🔒 锁多少积分进心愿？', '锁进去的积分不会被别的兑换花掉', function (v) { if (!v) { return; } act({ act: 'wish_lock', wish_id: +b.dataset.wlock, amount: parseInt(v, 10) || 0 }).then(function (r) { if (r) { toast('🔒 锁好了'); load(); } }); }, '50'); }; });
+    app.querySelectorAll('[data-wredeem]').forEach(function (b) { b.onclick = function () { kidOk('⭐ 兑换心愿', '爸爸妈妈会去买，买到后在「我的订单」点已收到', function () { act({ act: 'wish_redeem', wish_id: +b.dataset.wredeem }).then(function (r) { if (r) { snd('up'); burst('party'); petMove('spin'); toast('🎉 心愿下单啦！'); load(); } }); }, '兑换'); }; });
+    var sv = app.querySelector('[data-save]'); if (sv) { sv.onclick = function () { kidAsk('🐷 存多少积分？', '存满 7 天才能取', function (v) { if (!v) { return; } act({ act: 'save', amount: parseInt(v, 10) || 0 }).then(function (r) { if (r) { snd('get'); toast('🐷 存好了'); load(); } }); }, '50'); }; }
+    var wdw = app.querySelector('[data-withdraw]'); if (wdw) { wdw.onclick = function () { act({ act: 'withdraw' }).then(function (r) { if (r) { snd('get'); toast('取出 ' + r.got + ' 积分'); load(); } }); }; }
+    app.querySelectorAll('[data-recv]').forEach(function (b) { b.onclick = function () { act({ act: 'received', order_id: +b.dataset.recv }).then(function (r) { if (r) { burst('party'); toast('🎉 收到啦'); loadOrders(); } }); }; });
+  }
+  function book(tab) {             // 三期：宠物图鉴（物种 / 收集 / 往年收藏 / 纪念相框）
+    var B = S.book || {}, segs = [['sp', '🐾 宠物'], ['col', '🎀 收集'], ['fest', '🎉 节日收藏'], ['frame', '🖼 纪念相框']], h = '';
+    h += '<h2>📖 宠物图鉴</h2><div class="seg">' + segs.map(function (s) { return '<button data-bk="' + s[0] + '" class="' + (tab === s[0] ? 'on' : '') + '">' + s[1] + '</button>'; }).join('') + '</div>';
+    if (tab === 'sp') {
+      h += '<div class="sub" style="text-align:center;margin-bottom:8px">' + (B.tiers || []).map(function (t) { return esc(t.label) + (S.kid_mode ? '' : ' ' + t.have + '/' + t.total); }).join('　') + '</div>';
+      var TO = { normal: 0, rare: 1, myth: 2 };
+      h += '<div class="tiles">' + (S.species || []).slice().sort(function (a, b) { return TO[a.tier] - TO[b.tier]; }).map(function (sp) { return '<div class="tile book-sp' + (sp.owned ? '' : ' off') + '" data-bsp="' + sp.code + '"><div class="sv">' + (sp.owned && window.PetView ? PetView.tileHtml(sp) : sp.svg) + '</div><div class="nm">' + (sp.owned ? esc(sp.name) : '？？？') + '</div><div class="sub">' + esc(sp.tier_label) + '</div></div>'; }).join('') + '</div>';
+    } else if (tab === 'col') {
+      h += (B.cats || []).map(function (c) { var pct = Math.round(100 * c.have / Math.max(1, c.total)); return '<div class="row" style="margin:8px 0"><b style="width:84px">' + esc(c.name) + '</b><div class="wbar sp" style="flex:1"><i style="width:' + pct + '%"></i></div><span class="num" style="width:64px;text-align:right">' + (S.kid_mode ? pct + '%' : c.have + ' / ' + c.total) + '</span></div>'; }).join('')
+        + '<div class="sub" style="text-align:center;margin-top:8px">在商城「宠物装扮」里用积分换，连续打卡还有限定款</div>';
+    } else if (tab === 'fest') {
+      h += (B.fest || []).length ? B.fest.map(function (f) { return '<div class="card" style="margin:8px 0"><h3>' + (f.past ? '往年收藏 · ' : '') + f.year + ' ' + esc(f.name) + '</h3><div class="sub">' + f.items.map(esc).join('、') + '</div></div>'; }).join('')
+        : '<div class="sub" style="text-align:center;padding:20px">节日期间打卡就能收到当年的限定装扮和音效，过了节就放进这里</div>';
+    } else {
+      h += (B.frames || []).length ? '<div class="tiles">' + B.frames.map(function (f) { var u = U.frame + q({ k: f.kind, y: f.year || 0, s: 480 });
+          return '<div class="tile"><img src="' + u + '" alt="" loading="lazy" style="border-radius:14px"><div class="nm">' + esc(f.title) + '</div><div class="sub">' + f.at + '</div><a class="btn sm mint" style="margin-top:6px;display:inline-block;text-decoration:none" href="' + U.frame + q({ k: f.kind, y: f.year || 0, dl: 1 }) + '" download>保存</a></div>'; }).join('') + '</div>'
+        : '<div class="sub" style="text-align:center;padding:20px">第一次孵化、连续打卡 30 天 / 100 天、宠物满级、进化、过生日，都会得到一张纪念相框</div>';
+    }
+    h += '<div class="row" style="justify-content:center;margin-top:12px"><button class="btn ghost" data-x>关上</button></div>';
+    document.querySelectorAll('.mask.bookm').forEach(function (m) { m.remove(); });
+    var m = modal(h); m.classList.add('bookm');
+    m.querySelector('[data-x]').onclick = function () { m.remove(); };
+    m.querySelectorAll('[data-bk]').forEach(function (b) { b.onclick = function () { book(b.dataset.bk); }; });
+    m.querySelectorAll('[data-bsp]').forEach(function (b) { b.onclick = function () {      // v3.96 图鉴里点一只：看它 8 个等级的样子（没领养的也能先看看）
+      var sp0 = (S.species || []).filter(function (x) { return x.code === b.dataset.bsp; })[0] || {};
+      showcase({ img: window.PetView ? PetView.tileHtml(sp0) : (sp0.svg || ''), title: sp0.owned ? sp0.name : sp0.name + '（还没领养）', tag: sp0.tier_label, tier: sp0.tier,
+                 sub: esc(sp0.persona || ''), forms: spForms(sp0), sound: sp0.sound }); }; });
+  }
+  function wallPanel() {           // 壁纸样式（随等级解锁，孩子自己选；电脑壁纸跟着换）+ 保存图片
+    var W = S.wall || { tpl: 'room', tpls: [] }, w = Math.round(screen.width * (window.devicePixelRatio || 1)), hh = Math.round(screen.height * (window.devicePixelRatio || 1));
+    var h = '<h2>🖼 壁纸</h2><div class="tiles">' + W.tpls.map(function (t) { return '<div class="tile' + (W.tpl === t.code ? ' on' : '') + '" data-wt="' + t.code + '">' + (t.locked ? '<span class="lk">Lv' + t.level + '</span>' : '')
+      + '<img src="' + U.wall + q({ w: 480, h: 270, tpl: t.code }) + '" alt="" loading="lazy" style="border-radius:12px' + (t.locked ? ';filter:grayscale(1);opacity:.5' : '') + '"><div class="nm">' + esc(t.name) + '</div>'
+      + '<div class="pr"' + (W.tpl === t.code ? ' style="color:#2A8E5A"' : '') + '>' + (W.tpl === t.code ? '正在用' : (t.locked ? '宠物 Lv' + t.level + ' 解锁' : '点一下换上')) + '</div></div>'; }).join('') + '</div>'
+      + '<div class="sub" style="text-align:center;margin:10px 0">' + (PC ? '选好后电脑桌面壁纸几秒内就换上' : '电脑桌面会跟着换；iPad 长按下面的图片「存储到照片」，再到设置里设为壁纸') + '</div>'
+      + (PC ? '' : '<img src="' + U.wall + q({ w: w, h: hh, tpl: W.tpl }) + '" style="width:100%;border-radius:20px">')
+      + '<div class="row" style="justify-content:center;margin-top:12px"><button class="btn ghost" data-x>关上</button></div>';
+    document.querySelectorAll('.mask.wallm').forEach(function (m) { m.remove(); });
+    var m = modal(h); m.classList.add('wallm');
+    m.querySelector('[data-x]').onclick = function () { m.remove(); };
+    m.querySelectorAll('[data-wt]').forEach(function (b) { b.onclick = function () { var t = W.tpls.filter(function (x) { return x.code === b.dataset.wt; })[0];
+      if (t.locked) { toast('宠物 Lv' + t.level + ' 就能用这个壁纸'); return; }
+      act({ act: 'wall_tpl', tpl: t.code }).then(function (r) { if (!r) { return; } S.wall.tpl = r.tpl; snd('get'); toast('🖼 换好了'); wallPanel(); }); }; });
+  }
+  function kidGuide() {             // 幼儿模式第一次用：语音引导「点一下苹果，喂给小狐狸吃」，苹果按钮跳一跳
+    if (!S || !S.kid_mode || !S.main || TAB !== 'pet') { return; }
+    var k = 'lqpet_guide_' + MEMBER;
+    try { if (localStorage.getItem(k)) { return; } localStorage.setItem(k, '1'); } catch (e) { return; }
+    var b = app.querySelector('[data-use="food"]');
+    if (b) { b.classList.add('guide'); setTimeout(function () { b.classList.remove('guide'); }, 8000); }
+    say('点一下苹果，喂给' + (S.main.name || '小宠物') + '吃', true);
+  }
+  function sceneSound() {          // 场景声音：饿了 / 生病委屈地叫（每小时最多 1 次），病好了开心地叫 +「我好啦，谢谢你！」
+    if (!S || !S.main) { return; }
+    var k = 'lqpet_sc_' + MEMBER, st = S.main.state || 'normal', prev = '', last = 0;
+    try { var o = JSON.parse(localStorage.getItem(k) || '{}'); prev = o.s || ''; last = +o.t || 0; } catch (e) {}
+    var now = Date.now(), t = last;
+    if ((st === 'hungry' || st === 'sick' || st === 'stunted') && now - last > 3600000) {
+      snd('cry'); t = now;
+      if (S.kid_mode) { say(st === 'hungry' ? '我饿了，先去打卡吧' : '我有点不舒服，打卡我就能好起来'); }
+    } else if (st === 'normal' && (prev === 'sick' || prev === 'stunted' || prev === 'hungry')) {
+      snd('happy'); petMove('spin'); burst('party'); toast('🎉 我好啦，谢谢你！', 3000); say('我好啦，谢谢你！', true);
+    }
+    try { localStorage.setItem(k, JSON.stringify({ s: st, t: t })); } catch (e) {}
+  }
+  function soundPanel() {          // 三期：声音设置（先试听、选好立即生效）
+    var so = S.sounds || {}, cur = so.cur || {}, h = '<h2>🔊 声音</h2>';
+    if (so.fest) { h += '<div class="card fest" style="margin:0 0 10px"><div>🎉 节日期间自动换成「' + esc(so.active.name) + '」，过完节自动换回你选的</div></div>'; }
+    h += '<div class="sub" style="margin:4px 0 6px">叫声风格（点一下试听）</div><div class="seg">' + (so.voices || []).map(function (v) { return '<button data-sv="' + v.code + '" class="' + (cur.voice === v.code ? 'on' : '') + '">' + esc(v.name) + (v.locked ? ' 🔒Lv' + v.level : '') + '</button>'; }).join('') + '</div>';
+    h += '<div class="sub" style="margin:10px 0 6px">说话音色</div><div class="seg">' + (so.timbres || []).map(function (v) { return '<button data-st="' + v.code + '" class="' + (cur.timbre === v.code ? 'on' : '') + '">' + esc(v.name) + (v.owned ? '' : ' 🔒') + '</button>'; }).join('') + '</div>';
+    h += '<div class="sub" style="margin:10px 0 6px">升级音</div><div class="seg">' + (so.ups || []).map(function (v) { return '<button data-su="' + v.code + '" class="' + (cur.up === v.code ? 'on' : '') + '">' + esc(v.name) + '</button>'; }).join('') + '</div>';
+    h += '<div class="sub" style="margin:10px 0 6px">音效主题包</div><div class="tiles">' + (so.packs || []).map(function (p) { return '<div class="tile' + (cur.pack === p.code ? ' on' : '') + '" data-sp2="' + p.code + '"><div style="font-size:40px">' + p.icon + '</div><div class="nm">' + esc(p.name) + '</div><div class="pr"' + (p.owned ? ' style="color:#2A8E5A"' : '') + '>' + (p.owned ? (cur.pack === p.code ? '正在用' : '已拥有') : (p.ms ? '连续 ' + p.ms + ' 天送' : (S.kid_mode ? '去商城换' : p.price + ' 分'))) + '</div></div>'; }).join('') + '</div>';
+    h += '<div class="row" style="margin-top:12px"><span>音量</span><input type="range" min="0" max="100" value="' + (cur.volume == null ? 80 : cur.volume) + '" data-vol style="flex:1"><label class="row" style="gap:4px"><input type="checkbox" data-mute' + (cur.mute ? ' checked' : '') + '>静音</label></div>';
+    h += '<div class="row" style="justify-content:center;margin-top:12px"><button class="btn ghost" data-x>关上</button></div>';
+    document.querySelectorAll('.mask.sndm').forEach(function (m) { m.remove(); });
+    var m = modal(h); m.classList.add('sndm');
+    m.querySelector('[data-x]').onclick = function () { m.remove(); };
+    function save(set, then) { act({ act: 'sound', set: set }).then(function (r) { if (!r) { return; } S.sounds = r.sounds; if (then) { then(); } soundPanel(); }); }
+    var spc = (S.main || {}).sound || 'meow';
+    m.querySelectorAll('[data-sv]').forEach(function (b) { b.onclick = function () { var v = (so.voices || []).filter(function (x) { return x.code === b.dataset.sv; })[0]; snd(spc, { cur: { voice: v.code } });
+      if (v.locked) { toast('宠物 Lv' + v.level + ' 就能用这个叫声'); return; } save({ voice: v.code }); }; });
+    m.querySelectorAll('[data-st]').forEach(function (b) { b.onclick = function () { var v = (so.timbres || []).filter(function (x) { return x.code === b.dataset.st; })[0];
+      if (window.speechSynthesis) { try { var u = new SpeechSynthesisUtterance('你好呀，我是' + ((S.main || {}).name || '你的宠物')); u.lang = 'zh-CN'; u.pitch = Math.min(2, v.pv[0]); u.rate = v.pv[1]; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {} }
+      if (!v.owned) { toast(S.kid_mode ? '去商城「声音」里换' : '这个音色要 ' + v.price + ' 积分，在商城「宠物装扮 → 声音」里换'); return; } save({ timbre: v.code }); }; });
+    m.querySelectorAll('[data-su]').forEach(function (b) { b.onclick = function () { snd('up', { cur: { up: b.dataset.su } }); save({ up: b.dataset.su }); }; });
+    m.querySelectorAll('[data-sp2]').forEach(function (b) { b.onclick = function () { var p = (so.packs || []).filter(function (x) { return x.code === b.dataset.sp2; })[0];
+      snd('get', { pack: p }); setTimeout(function () { snd('up', { pack: p }); }, 450);
+      if (!p.owned) { toast(p.ms ? '连续打卡 ' + p.ms + ' 天就送这个音效包' : '先试听一下～在商城「宠物装扮 → 声音」里用积分换'); return; } save({ pack: p.code }); }; });
+    var vol = m.querySelector('[data-vol]'); vol.onchange = function () { save({ volume: +vol.value }, function () { snd('get'); }); };
+    var mu = m.querySelector('[data-mute]'); mu.onchange = function () { save({ mute: mu.checked }); };
+  }
+  function spForms(sp0) {          // v3.110 这个物种 8 个形态的样子（等级装扮逐级累加；AI 图画好的用 AI 图，没画好的用 3D 拍）
+    if (!window.PetView || !PetView.ok() || !sp0.look3d || !(S.tier_wear || []).length) { return []; }
+    return S.tier_wear.map(function (w, i) { var lk = JSON.parse(JSON.stringify(sp0.look3d)); lk.wear = w; lk.form = i + 1; try { return Pet3D.snap(lk, 200); } catch (e) { return ''; } }).filter(Boolean);
+  }
+  function showcase(o) {           // v3.93 展示台：大图动起来 + 叫一声 + 念介绍；按钮：o.yes（领养 / 兑换）、看看别的
+    var tw = ['✨', '💖', '⭐', '🌟', '✨', '💫'].map(function (c, i) { return '<span class="tw" style="left:' + (10 + i * 15) + '%;top:' + (12 + (i % 3) * 22) + '%;animation-delay:' + (i * .3) + 's">' + c + '</span>'; }).join('');
+    var m = modal('<div class="showc"><div class="stagebox ' + (o.tier || '') + '">' + tw + '<div class="spot"></div><div class="big">' + o.img + '</div></div>'
+      + '<h2 style="margin:0">' + esc(o.title) + (o.tag ? ' <span class="chip" style="font-size:14px;vertical-align:middle">' + esc(o.tag) + '</span>' : '') + '</h2>'
+      + '<div class="ps2">' + (o.sub || '') + '</div>'
+      + ((o.forms || []).length ? '<div class="sub" style="margin:-4px 0 6px">长大以后的样子（点一下看看）</div><div class="fstrip">' + o.forms.map(function (u, i) { return '<img src="' + esc(u) + '" data-fi="' + i + '" alt="" loading="lazy" class="' + (i ? '' : 'on') + '">'; }).join('') + '</div>' : '')
+      + '<div class="row" style="justify-content:center"><button class="btn ghost" data-x>看看别的</button>'
+      + (o.yes ? '<button class="btn" data-ok>' + esc(o.yes) + '</button>' : '') + '</div></div>');
+    m.querySelector('[data-x]').onclick = function () { m.remove(); };
+    m.querySelectorAll('[data-fi]').forEach(function (im) { im.onclick = function () {         // v3.96 点形态缩略图：大图换成那个等级的样子
+      m.querySelectorAll('[data-fi]').forEach(function (x) { x.classList.remove('on'); }); im.classList.add('on');
+      var bi = m.querySelector('.big'); bi.innerHTML = '<img src="' + im.src + '" alt="">'; bi.style.animation = 'none'; void bi.offsetWidth; bi.style.animation = ''; snd('pop'); }; });
+    var ok = m.querySelector('[data-ok]'); if (ok) { ok.onclick = function () { m.remove(); if (o.onYes) { o.onYes(); } }; }
+    if (window.PetView) { PetView.fill(m, S); }
+    m.querySelector('.big').onclick = function (e) { var b = e.currentTarget; b.style.animation = 'none'; void b.offsetWidth; b.style.animation = ''; if (o.sound) { snd(o.sound); } burst('heart', e.clientX, e.clientY); };
+    if (o.sound) { setTimeout(function () { snd(o.sound); }, 300); }
+    if (o.say) { say(o.say, true); }
+    return m;
+  }
+  function wireAdopt(root) {
+    root.querySelectorAll('[data-sp]').forEach(function (t) { t.onclick = function () {
+      if (!t.__shown) {                                         // v3.93 先打开展示台看它动起来，点「领养它」再起名字
+        var sp0 = (S.species || []).filter(function (x) { return x.code === t.dataset.sp; })[0] || {};
+        showcase({ img: window.PetView ? PetView.tileHtml(sp0) : (sp0.svg || ''), title: sp0.name || '', tag: sp0.tier_label, tier: sp0.tier, forms: spForms(sp0),
+                   sub: esc(sp0.persona || '') + (sp0.ai_img ? '' : ''), sound: sp0.sound, say: sp0.persona ? '我是' + sp0.name + '，' + sp0.persona : '',
+                   yes: sp0.owned ? '' : '领养它', onYes: function () { t.__shown = true; t.click(); t.__shown = false; } });
+        return;
+      }
+      var first = !S.main, tier = t.dataset.tier, tk = S.tokens || {};
+      var via = (!first && tier === 'rare' && !(tk.rare > 0)) ? 'points' : '';
+      if (!first && !via && !(tk[tier] > 0)) { toast('还不能领养这一档的宠物，继续打卡吧'); return; }
+      var go = function () { kidAsk('给它起个名字', '比如：小橘', function (nm) { act({ act: 'adopt', species: t.dataset.sp, name: nm, via: via }).then(function (r) { if (!r) { return; }
+        document.querySelectorAll('.mask').forEach(function (m) { m.remove(); }); snd('up'); burst('party'); toast(first ? '🥚 领养成功！打一次卡它就孵化' : '✨ 新伙伴来啦！'); load(); }); }); };
+      if (via === 'points') { kidOk('用 800 积分兑换稀有宠物？', '', go, '兑换'); } else { go(); }
+    }; });
+  }
+  function decorTap(b) {
+    var code = b.dataset.dbuy, seg = window.__dseg || 'hat';
+    if (b.dataset.owned === '1') {
+      if (seg === 'toy') { act({ act: 'toy', code: code }).then(function (r) { if (r) { toast('陪它玩了一会儿，心情 +10'); load(); } }); return; }
+      if (seg === 'room') { act({ act: 'room', code: code }).then(function (r) { if (r) { toast('🏠 换好了'); load(); } }); return; }
+      if (seg === 'furn') { rooms(); return; }
+      if (seg === 'sound') { soundPanel(); return; }
+      act({ act: 'equip', slot: seg, code: code }).then(function (r) { if (r) { snd('get'); burst('star'); toast('✨ 穿上啦'); load(); } }); return;
+    }
+    if (b.dataset.ms) { toast('这是连续打卡 ' + b.dataset.ms + ' 天才有的限定，坚持就能得到！'); return; }
+    if (seg === 'sound') { var spk = ((S.sounds || {}).packs || []).filter(function (x) { return x.code === code; })[0]; if (spk) { snd('get', { pack: spk }); setTimeout(function () { snd('up', { pack: spk }); }, 500); } }
+    var early = b.dataset.locked === '1';
+    if (early && b.dataset.early !== '1') { toast('等宠物再长大一点才能换哦'); return; }
+    var _nm = (b.querySelector('.nm') || {}).textContent || '';
+    var _dd = ((S.wardrobe || {}).decos || []).filter(function (x) { return x.code === code; })[0];
+    var _img = ['hat', 'clothes', 'acc', 'fx', 'skin'].indexOf(seg) >= 0 ? (window.PetView && _dd && _dd.l3 ? PetView.tryHtml(S, _dd, U.preview + q({ code: code })) : '<img src="' + U.preview + q({ code: code }) + '" alt="">') : (b.querySelector('div,img') || {}).outerHTML || '';
+    showcase({ img: _img, title: _nm, tag: early ? '提前兑换' : '', sub: early ? '还没到等级，现在提前兑换要 ' + b.dataset.ep + ' 积分（1.5 倍）' : '兑换后马上到账，可以立刻穿上', yes: '兑换', sound: (S.main || {}).sound, onYes: function () {
+      act({ act: 'decor_buy', code: code, early: early }).then(function (r) { if (!r) { return; } snd('get'); burst('party');
+        if (seg === 'sound') { toast('🎉 到账啦！去「🔊 声音」里选上'); load(); return; }
+        if (seg === 'toy' || seg === 'room' || seg === 'furn') { toast('🎉 到账啦！' + (seg === 'furn' ? '去「宠物屋」摆上吧' : '')); load(); return; }
+        kidOk('🎉 到账啦！', '马上穿上吗？', function () { act({ act: 'equip', slot: seg, code: code }).then(function () { load(); }); }, '马上穿上', '等会儿'); load(); }); } });
+  }
+  function wardrobe() {
+    var w = S.wardrobe, p = S.main, seg0 = 'hat';
+    var segs = w.slots.concat([{ key: 'skin', label: '皮肤', level: 0 }]).filter(function (s) { return s.key !== 'evo'; });
+    function body(seg) {
+      var own = w.decos.filter(function (d) { return d.slot === seg && d.owned; });
+      return '<h2>👗 衣柜</h2><div class="seg">' + segs.map(function (s) { return '<button data-ws="' + s.key + '" class="' + (seg === s.key ? 'on' : '') + '">' + s.label + (p.level < s.level ? ' 🔒' : '') + '</button>'; }).join('') + '</div>'
+        + '<div class="tiles"><div class="tile' + (!p.equip[seg] ? ' on' : '') + '" data-wear=""><div style="font-size:48px">🚫</div><div class="nm">不穿</div></div>'
+        + own.map(function (d) { return '<div class="tile' + (p.equip[seg] === d.code ? ' on' : '') + '" data-wear="' + d.code + '">' + (window.PetView ? PetView.tryHtml(S, d, U.preview + q({ code: d.code })) : '<img src="' + U.preview + q({ code: d.code }) + '">') + '<div class="nm">' + esc(d.name) + '</div></div>'; }).join('')
+        + '</div>' + (own.length ? '' : '<div class="sub" style="text-align:center;margin-top:10px">还没有这一类，去「商城 → 宠物装扮」看看</div>')
+        + '<div class="row" style="justify-content:center;margin-top:14px"><button class="btn ghost" data-x>关上</button></div>';
+    }
+    var m = modal(body(seg0));
+    function bind(seg) {
+      m.querySelector('[data-x]').onclick = function () { m.remove(); };
+      m.querySelectorAll('[data-ws]').forEach(function (b) { b.onclick = function () { m.querySelector('.modal').innerHTML = body(b.dataset.ws); bind(b.dataset.ws); }; });
+      m.querySelectorAll('[data-wear]').forEach(function (b) { b.onclick = function () { act({ act: 'equip', slot: seg, code: b.dataset.wear }).then(function (r) { if (r) { snd('get'); p.equip = r.equip; m.remove(); burst('star'); load(); } }); }; });
+    }
+    bind(seg0);
+  }
+  function myPets() {
+    var m = modal('<h2>🐶 我的宠物</h2><div class="tiles">' + S.pets.map(function (p) { return '<div class="tile' + (p.is_main ? ' on' : '') + '" data-pid="' + p.id + '"><div class="sv">' + p.svg + '</div><div class="nm">' + esc(p.name) + '</div><div class="pr">' + (S.kid_mode ? esc(p.tier_label) : 'Lv' + p.level + ' · ' + esc(p.tier_label)) + '</div>' + (p.is_main ? '<span class="lk">主宠</span>' : '') + '</div>'; }).join('')
+      + '</div><div class="sub" style="text-align:center;margin-top:8px">点一下换成主宠（打卡物资给主宠；每只的等级和衣服各自保存）</div>'
+      + '<div class="row" style="justify-content:center;margin-top:12px"><button class="btn sm ghost" data-rename>给主宠改名</button><button class="btn sm mint" data-adopt2>领养新宠物</button><button class="btn sm ghost" data-x>关上</button></div>');
+    m.querySelector('[data-x]').onclick = function () { m.remove(); };
+    m.querySelector('[data-adopt2]').onclick = function () { m.remove(); modal(adoptHtml(false), wireAdopt); };
+    m.querySelector('[data-rename]').onclick = function () { kidAsk('新名字', '', function (v) { if (v) { act({ act: 'rename', pet_id: S.main.id, name: v }).then(function () { m.remove(); load(); }); } }, S.main.name); };
+    m.querySelectorAll('[data-pid]').forEach(function (b) { b.onclick = function () { act({ act: 'switch', pet_id: +b.dataset.pid }).then(function (r) { if (r) { m.remove(); snd('get'); load(); } }); }; });
+  }
+  function rooms() {
+    var w = S.wardrobe;
+    var m = modal('<h2>🏠 宠物屋</h2><div class="tiles">' + w.rooms.map(function (r) { return '<div class="tile' + (S.room === r.code ? ' on' : '') + (r.owned ? '' : ' muted') + '" data-rm="' + r.code + '"><div style="height:70px;border-radius:16px;background:linear-gradient(180deg,' + r.sky[0] + ',' + r.sky[1] + ')"></div><div class="nm">' + esc(r.name) + '</div><div class="pr">' + (r.owned ? '已拥有' : r.price + ' 分') + '</div></div>'; }).join('')
+      + '</div><h2 style="margin-top:16px">🪑 摆家具</h2>' + (S.room_slots || []).map(function (sl) {
+        var mine = (S.furniture || []).filter(function (f) { return f.owned && (f.place === sl[0] || (sl[0] !== 'bed' && sl[0] !== 'rug' && sl[0] !== 'wall' && (f.place === 'left' || f.place === 'right'))); });
+        var cur = (S.room_items || {})[sl[0]];
+        return '<div class="row" style="margin:6px 0"><b style="width:56px">' + sl[1] + '</b>' + '<button class="btn sm ghost" data-fu="' + sl[0] + '|">空着</button>'
+          + mine.map(function (f) { return '<button class="btn sm ' + (cur === f.code ? '' : 'ghost') + '" data-fu="' + sl[0] + '|' + f.code + '">' + f.icon + ' ' + esc(f.name) + '</button>'; }).join('') + '</div>'; }).join('')
+      + '<div class="sub" style="text-align:center">家具在「商城 → 宠物装扮 → 家具」用积分换</div>'
+      + '<div class="row" style="justify-content:center;margin-top:12px"><button class="btn ghost" data-x>关上</button></div>');
+    m.querySelector('[data-x]').onclick = function () { m.remove(); };
+    m.querySelectorAll('[data-fu]').forEach(function (b) { b.onclick = function () { var p = b.dataset.fu.split('|');
+      act({ act: 'furnish', slot: p[0], code: p[1] }).then(function (r) { if (r) { m.remove(); snd('get'); load(); } }); }; });
+    m.querySelectorAll('[data-rm]').forEach(function (b) { b.onclick = function () { var r = w.rooms.filter(function (x) { return x.code === b.dataset.rm; })[0];
+      if (!r.owned) { m.remove(); TAB = 'shop'; CAT = 'pet_decor'; window.__dseg = 'room'; loadShop(); return; }
+      act({ act: 'room', code: r.code }).then(function (x) { if (x) { m.remove(); load(); } }); }; });
+  }
+  function loadShop() { get(U.items).then(function (d) { if (d.ok) { SHOP = d; if (TAB === 'shop') { render(); } } }); }
+  function loadOrders() { get(U.orders).then(function (d) { if (d.ok) { ORDERS = d.orders; if (TAB === 'orders') { render(); } } }); }
+
+  // ——— 实时：长轮询（服务器有变化马上回，打卡 / 点评 / 兑换 1 秒内到）；弹层开着、页面藏起来时先不重画 ———
+  if (window.AIPet) { AIPet.init({ S: function () { return S; }, esc: esc, snd: snd, say: say, toast: toast, burst: burst, act: act, modal: modal, U: U, q: q, TOKEN: TOKEN,
+    MEMBER: function () { return MEMBER; }, merge: function (st) { S = Object.assign(S, st); lastToday = S.today.length; }, reload: function () { load(); } }); }
+  function holdNow() { return document.querySelector('.mask') || document.querySelector('.aip-hold'); }
+  var POLLING = false;
+  function poll() {
+    if (POLLING || !S || document.hidden) { return; }
+    POLLING = true;
+    var hold = busy || holdNow();
+    get(U.state, hold ? { since: S.ver, lite: 1 } : { since: S.ver, lite: 1, wait: 20 }).then(function (d) {
+      POLLING = false;
+      if (d.ok && !d.same && !busy && !holdNow()) { load(); if (TAB === 'shop') { loadShop(); } if (TAB === 'orders') { loadOrders(); } }
+      if (!hold) { setTimeout(poll, 100); }
+    }, function () { POLLING = false; });
+  }
+  // ——— 防沉迷：宠物页停留 3 分钟自动收起（不计入锁屏开放时长）———
+  function antiAddict() {
+    if (TAB !== 'pet' || document.querySelector('.sleep') || !S || !S.main || holdNow()) { return; }
+    if (Date.now() - OPENED < 180000) { return; }
+    var d = document.createElement('div'); d.className = 'sleep';
+    d.innerHTML = '<div class="pet">' + (S.main.ai_img ? '<img src="' + esc(S.main.ai_img) + '" alt="" style="width:200px;height:200px;object-fit:cover;border-radius:50%;filter:brightness(.85)">' : S.main.svg.replace('class="pet-svg anim"', 'class="pet-svg"')) + '</div><div class="big" style="font-size:26px;margin-top:10px">' + esc(S.main.name) + ' 要去睡一会儿啦 💤</div>'
+      + '<div style="margin-top:8px;opacity:.85">去答题、运动或者看书吧，做完再来看我！</div>'
+      + (PC ? '<button class="btn gold" style="margin-top:22px" id="bye">↩ ' + BYE + '</button>' : '<button class="btn" style="margin-top:20px" id="wake">去商城看看</button>');
+    document.body.appendChild(d);
+    var by = d.querySelector('#bye'); if (by) { by.onclick = function () { location.href = {{ url_for('lqf_kid_bye')|tojson }}; }; }   // v3.97 这一屏自己的返回按钮
+    var w = d.querySelector('#wake'); if (w) { w.onclick = function () { d.remove(); OPENED = Date.now(); TAB = 'shop'; loadShop(); render(); }; }
+  }
+  if (!MEMBER) { if (window.lqHideLoad) { lqHideLoad(); } pick(); } else { load(); }
+  setInterval(poll, 2000);
+  setInterval(antiAddict, 5000);
+  if (TAB === 'shop') { loadShop(); } if (TAB === 'orders') { loadOrders(); }
+})();
+</script>
+</body>
+</html>

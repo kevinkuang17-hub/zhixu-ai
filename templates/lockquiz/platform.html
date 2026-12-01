@@ -1,0 +1,75 @@
+{% extends layout_tpl|default('base.html') %}
+{% block title %}教材浏览{% endblock %}
+{% block page_title %}教材浏览{% endblock %}
+{% block content %}
+{# ★ 2026-09-28 现场截图：「家庭答题的教材系统可以做到这样的展示？」—— 仿国家中小学智慧教育平台的教材页 #}
+<style>
+  .pf-wrap { display:flex; gap:14px; align-items:flex-start; }
+  .pf-side { width:190px; flex-shrink:0; background:var(--bs-body-bg); border-radius:10px; padding:10px; }
+  .pf-side a { display:block; padding:10px 12px; border-radius:8px; text-align:center; font-weight:600; color:inherit; text-decoration:none; margin-bottom:6px; }
+  .pf-side a.on { background:rgba(47,128,237,.12); color:#2f6fd6; }
+  .pf-main { flex:1; min-width:0; background:var(--bs-body-bg); border-radius:10px; padding:14px 18px; }
+  .pf-row { display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-bottom:8px; }
+  .pf-row .lab { width:44px; flex-shrink:0; color:var(--bs-secondary-color); font-size:14px; }
+  .pf-row a { padding:5px 14px; border-radius:16px; color:inherit; text-decoration:none; font-size:14px; }
+  .pf-row a.on { background:rgba(47,128,237,.12); color:#2f6fd6; font-weight:600; }
+  .pf-book { display:flex; gap:18px; padding:16px 6px; border-top:1px solid rgba(0,0,0,.08); }
+  .pf-cover { width:88px; height:118px; flex-shrink:0; border-radius:4px; background:#eef1f5; box-shadow:0 2px 6px rgba(0,0,0,.15);
+              display:flex; align-items:center; justify-content:center; color:#9aa5b1; font-size:12px; overflow:hidden; }
+  .pf-cover img { width:100%; height:100%; object-fit:cover; }
+  .pf-title { font-size:17px; font-weight:700; }
+  @media (max-width:760px) { .pf-wrap { flex-direction:column; } .pf-side { width:100%; display:flex; flex-wrap:wrap; } .pf-side a { flex:1; } }
+</style>
+<div class="d-flex align-items-center gap-2 mb-2">
+  <a href="{{ url_for('lq_books') }}" class="btn btn-sm btn-outline-secondary">← 教材目录</a>
+  <span class="fw-semibold">电子教材（国家中小学智慧教育平台）</span>
+  <span class="small text-secondary">{% if has_cat %}目录 {{ cat_at }} 拉取{% endif %}</span>
+</div>
+{% if not has_cat %}
+<div class="alert alert-warning">还没拉取平台目录：回「教材目录」页，在「从国家中小学智慧教育平台下载课本」第 2 步点「拉取平台目录」。</div>
+{% else %}
+{% if no_cover %}<div class="alert alert-info py-2 small">现在的目录是旧格式、没存封面：回「教材目录」页点一次「更新平台目录」，封面就有了。</div>{% endif %}
+{% if not has_cred %}<div class="alert alert-warning py-2 small">「看书」「加入课本库」要用平台登录凭证：先在「教材目录」页第 1 步保存。</div>{% endif %}
+{% set base = dict(stage=sel.stage) %}
+<div class="pf-wrap">
+  <div class="pf-side">
+    <div class="fw-bold mb-2 px-2">电子教材</div>
+    {% for s_ in fs.stages %}<a class="{{ 'on' if s_ == sel.stage }}" href="{{ url_for('lq_books_platform', stage=s_) }}">{{ s_ }}</a>{% endfor %}
+  </div>
+  <div class="pf-main">
+    <div class="pf-row"><span class="lab">学科</span>
+      <a class="{{ 'on' if not sel.subject }}" href="{{ url_for('lq_books_platform', stage=sel.stage) }}">全部</a>
+      {% for x in fs.subjects %}<a class="{{ 'on' if x == sel.subject }}" href="{{ url_for('lq_books_platform', stage=sel.stage, subject=x) }}">{{ x }}</a>{% endfor %}</div>
+    {% if fs.editions %}<div class="pf-row"><span class="lab">版本</span>
+      <a class="{{ 'on' if not sel.edition }}" href="{{ url_for('lq_books_platform', stage=sel.stage, subject=sel.subject) }}">全部</a>
+      {% for x in fs.editions %}<a class="{{ 'on' if x == sel.edition }}" href="{{ url_for('lq_books_platform', stage=sel.stage, subject=sel.subject, edition=x) }}">{{ x }}</a>{% endfor %}</div>{% endif %}
+    {% if fs.grades %}<div class="pf-row"><span class="lab">年级</span>
+      <a class="{{ 'on' if not sel.grade }}" href="{{ url_for('lq_books_platform', stage=sel.stage, subject=sel.subject, edition=sel.edition) }}">全部</a>
+      {% for x in fs.grades %}<a class="{{ 'on' if x == sel.grade }}" href="{{ url_for('lq_books_platform', stage=sel.stage, subject=sel.subject, edition=sel.edition, grade=x) }}">{{ x }}</a>{% endfor %}</div>{% endif %}
+    <form method="get" class="d-flex gap-2 my-2" style="max-width:420px">
+      {% for k in ('stage', 'subject', 'edition', 'grade') %}{% if sel[k] %}<input type="hidden" name="{{ k }}" value="{{ sel[k] }}">{% endif %}{% endfor %}
+      <input name="q" value="{{ sel.q }}" class="form-control form-control-sm" placeholder="在这些书里再搜书名">
+      <button class="btn btn-sm btn-primary text-nowrap">搜索</button></form>
+    <div class="small text-secondary mb-1">共 {{ total }} 本</div>
+    {% for b in rows %}
+    <div class="pf-book">
+      <div class="pf-cover">{% if b.cover %}<img src="{{ b.cover }}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.textContent='暂无封面'">{% else %}暂无封面{% endif %}</div>
+      <div class="flex-grow-1 d-flex flex-column">
+        <div class="pf-title">{{ b.title }}{% if b.special %} <span class="badge bg-info text-dark">专题</span>{% endif %}</div>
+        <div class="small text-secondary mt-1">{{ b.path|join(' / ') }}</div>
+        <div class="d-flex align-items-center gap-3 mt-auto pt-2 flex-wrap">
+          {% if b.publisher %}<span class="small text-secondary"><i class="bi bi-building"></i> {{ b.publisher }}</span>{% endif %}
+          <a class="btn btn-sm btn-outline-primary" href="{{ url_for('lq_smartedu_read', cid=b.id) }}" data-read-modal="{{ b.title }}" target="_blank" rel="noopener">📖 看书</a>
+          {% if b.id in have %}<span class="badge text-bg-success">已在课本库</span>
+          {% else %}<form method="post" action="{{ url_for('lq_books') }}" class="d-inline"><input type="hidden" name="act" value="se_download">
+            <input type="hidden" name="se_id" value="{{ b.id }}"><input type="hidden" name="se_ai" value="1">
+            <button class="btn btn-sm btn-success">⬇ 加入课本库（并生成教材目录）</button></form>{% endif %}
+        </div>
+      </div>
+    </div>
+    {% else %}<div class="text-secondary py-4 text-center">这个条件下没有书</div>{% endfor %}
+    {% with total_pages=pages %}{% include '_pager.html' %}{% endwith %}{# ★ 2026-10-09 页码全站统一用 _pager.html #}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

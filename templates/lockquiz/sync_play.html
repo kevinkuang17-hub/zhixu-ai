@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+{% include "_idle_guard.html" %}<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title }} · 同步课堂</title>
+{# ★ 2026-09-28 家长预览同步课堂视频：iPad / Safari 原生放 HLS，其它浏览器用本站自带的 hls.js（static/vendor，不靠境外 CDN） #}
+<style>body{margin:0;background:#111;color:#eee;font-family:"Microsoft YaHei","PingFang SC",sans-serif}
+.bar{display:flex;gap:8px;align-items:center;padding:8px 12px;background:#1f2d3d}.bar b{margin-right:auto}
+.bar button{background:#34495e;color:#fff;border:0;border-radius:6px;padding:6px 12px;cursor:pointer}.bar button.on{background:#2f80ed}
+video{display:block;width:100%;height:calc(100vh - 48px);background:#000}.err{padding:30px;color:#f39c12;font-size:18px}</style></head>
+<body>
+<div class="bar"><b>📺 {{ title }}{% if total > 1 %} <span style="font-weight:normal;opacity:.7">· 连续播放第 {{ pos + 1 }} / {{ total }} 节</span>{% endif %}</b>
+  {% for v in vids %}<button data-i="{{ loop.index0 }}">第 {{ loop.index }} 课时</button>{% endfor %}
+  {% if next_url %}<button onclick="location.href={{ next_url|tojson }}">下一节 ›</button>{% endif %}
+  {% if diag_url %}<button id="diagBtn">诊断</button>{% endif %}</div>
+<div id="diag" style="display:none;padding:12px 16px;background:#1f2d3d;color:#eee;font-size:14px;line-height:1.8"></div>
+{% if aiv_mp4 %}<div style="padding:6px 16px;color:#cfe;font-size:14px">🤖 这节课在国家平台是加密的，下面放的是 <b>AI 老师讲解</b>；
+  想看真人老师可以 <a href="{{ platform_url }}" target="_blank" rel="noopener" style="color:#9cf">在国家平台打开 ›</a></div>{% endif %}
+{% if protected %}<div class="err" style="color:#eee">🔒 这节课的视频是国家平台<b>加密</b>的，解密密钥的服务器有防护（只放行平台自己的网页），
+  我们的服务器取不到，也不去绕它。{% if aiv_why %}<div style="margin:8px 0;color:#9fe">🤖 AI 老师讲解：{{ aiv_why }}（生成好后再打开这节课就直接播 AI 老师讲解）</div>{% endif %}请在平台自己的播放器里看：
+  <div style="margin-top:12px"><a href="{{ platform_url }}" target="_blank" rel="noopener" style="background:#2f80ed;color:#fff;padding:8px 16px;border-radius:6px;text-decoration:none">▶ 在国家平台打开这节课</a></div>
+  <div style="font-size:13px;margin-top:10px;opacity:.75">需要这台电脑的浏览器登录过智慧教育平台。{% if next_url %}<a href="{{ next_url }}" style="color:#9cf">下一节 ›</a>{% endif %}</div></div>
+{% elif cache_url %}<div class="err" id="cacheBox" style="color:#eee">⏳ 第一次看这节课：正在把视频存到服务器（存好后秒开、以后平台凭证过期也能看）……
+  <div style="margin-top:10px;height:10px;background:#34495e;border-radius:5px;overflow:hidden;max-width:520px"><div id="cacheBar" style="height:100%;width:3%;background:#2f80ed"></div></div>
+  <div id="cacheTxt" style="font-size:14px;margin-top:6px;opacity:.8">准备中</div>
+  <div style="font-size:14px;margin-top:10px"><a href="{{ live_url }}" style="color:#9cf">不等了，直接在线播放 ›</a>
+    · <a href="{{ platform_url }}" target="_blank" rel="noopener" style="color:#9cf">在国家平台打开 ›</a></div></div>
+<script>
+(function () {
+  var URL = {{ cache_url|tojson }}, box = document.getElementById('cacheTxt'), bar = document.getElementById('cacheBar');
+  function poll(first) {
+    fetch(URL, { method: first ? 'POST' : 'GET', credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d.cached) { location.reload(); return; }
+      if (d.err && String(d.err).indexOf('PROTECTED') === 0) { location.reload(); return; }    // 平台加密课：刷新成「在国家平台打开」
+      if (d.err) { box.innerHTML = '<span style="color:#f39c12">存不下来：' + String(d.err).replace(/</g, '&lt;') + '</span>（点上面「诊断」看是哪一步，把结果截图发给管理员）'; return; }
+      if (d.total) { bar.style.width = Math.max(3, Math.round(100 * d.done / d.total)) + '%'; box.textContent = '已存 ' + d.done + ' / ' + d.total + ' 段'; }
+      setTimeout(function () { poll(false); }, 2500);
+    }).catch(function () { setTimeout(function () { poll(false); }, 4000); });
+  }
+  poll(true);
+})();
+</script>
+{% elif err %}<div class="err">这节课的视频取不到：{{ err }}</div><script>setTimeout(function(){ document.getElementById('diagBtn') && document.getElementById('diagBtn').click(); }, 300);</script>{% elif not vids %}<div class="err">这节课没有视频</div>{% else %}
+<video id="v" controls playsinline></video><div class="err" id="e" style="display:none"></div>{% endif %}
+<script src="{{ url_for('static', filename='vendor/hls.min.js') }}"></script>
+<script>
+var VIDS = {{ vids|tojson }}, hls = null;
+function play(i, m) {
+  var v = document.getElementById('v'), src = VIDS[i][m || 0];
+  document.querySelectorAll('.bar button').forEach(function (b) { b.classList.toggle('on', +b.dataset.i === i); });
+  if (hls) { hls.destroy(); hls = null; }
+  if (v.canPlayType('application/vnd.apple.mpegurl')) { v.src = src; v.play().catch(function () {}); return; }
+  if (!window.Hls || !Hls.isSupported()) { document.getElementById('e').style.display = ''; document.getElementById('e').textContent = '这个浏览器放不了这种视频'; return; }
+  hls = new Hls(); hls.loadSource(src); hls.attachMedia(v);
+  hls.on(Hls.Events.ERROR, function (_e, d) {
+    if (!d.fatal) { return; }
+    if ((m || 0) + 1 < VIDS[i].length) { play(i, (m || 0) + 1); return; }          // 换镜像再试
+    var e = document.getElementById('e'); e.style.display = ''; e.textContent = '视频放不了（' + (d.details || d.type) + '）：平台可能拒绝了代取，把这句话发给管理员';
+  });
+  v.play().catch(function () {});
+}
+document.querySelectorAll('.bar button[data-i]').forEach(function (b) { b.onclick = function () { play(+b.dataset.i); }; });
+// ★ 2026-09-29：一键连续播放 —— 这一节的课时放完接下一课时，最后一个课时放完跳到下一节
+var NEXT = {{ next_url|tojson }}, CUR = 0, STARTED = false, PLAT = {{ (platform_url or '')|tojson }};
+var _play0 = play;
+play = function (i, m) { CUR = i; STARTED = false; _play0(i, m); };
+if (document.getElementById('v')) {
+  document.getElementById('v').addEventListener('playing', function () { STARTED = true; document.getElementById('diag').style.display = 'none'; });
+  document.getElementById('v').addEventListener('ended', function () {
+    if (CUR + 1 < VIDS.length) { play(CUR + 1); } else if (NEXT) { location.href = NEXT; }
+  });
+}
+// 「加载半天没有播放」：20 秒还没开始放，自动诊断卡在哪一步（取详情 / m3u8 / 密钥 / 分片），把结果显示出来
+function diag() {
+  var box = document.getElementById('diag'); box.style.display = ''; box.textContent = '正在诊断……';
+  fetch({{ diag_url|tojson }}, { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) {
+    box.innerHTML = '<b>播放诊断</b>（把这段截图发给管理员）<br>' + (d.steps || []).map(function (s) {
+      return (s.ok ? '✅ ' : '❌ ') + s.step + '（' + s.ms + ' 毫秒）：' + String(s.info || '').replace(/</g, '&lt;'); }).join('<br>')
+      + ((d.steps || []).some(function (s) { return s.step === '结论'; }) && PLAT ? '<br><a href="' + PLAT + '" target="_blank" rel="noopener" style="color:#9cf;font-size:16px">▶ 在国家平台打开这节课</a>' : '');
+  }).catch(function (e) { box.textContent = '诊断失败：' + e; });
+}
+if (document.getElementById('diagBtn')) {
+  document.getElementById('diagBtn').onclick = diag;
+  setTimeout(function () { if (VIDS.length && !STARTED) { diag(); } }, 20000);   // 存档播放一般秒开；在线播放 20 秒没动静自动诊断
+}
+if (VIDS.length && document.getElementById('v')) { play(0); }
+if (window.parent !== window) { document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { window.parent.postMessage('lqCloseRead', location.origin); } }); }
+</script>
+</body></html>

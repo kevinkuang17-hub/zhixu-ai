@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}人脸复核 · 家庭答题{% endblock %}
+{% block page_title %}人脸复核{% endblock %}
+{% block topbar_actions %}
+<a href="{{ url_for('lq_review', show='todo') }}" class="btn btn-sm {{ 'btn-primary' if show == 'todo' else 'btn-outline-secondary' }}"><i class="bi bi-hourglass-split"></i> 待复核</a>
+<a href="{{ url_for('lq_review', show='all') }}" class="btn btn-sm {{ 'btn-primary' if show != 'todo' else 'btn-outline-secondary' }}"><i class="bi bi-list-ul"></i> 全部（含已处理）</a>
+{% endblock %}
+{% block content %}
+{# ★ 2026-09-25 现场：「人脸核验判为存疑（没人、多人、不像本人）时 —— 推送后台给管理员判断，或增加开关自动判断」。
+   这里是「推送后台」的落点：看照片 → 是本人（补发暂扣的积分）/ 不是本人。自动作废的也能在这里改判。
+   照片只给本家庭家长和有「人脸复核」权限的人看，每次查看记操作日志；保留 {{ photo_days }} 天后自动删除。 #}
+<div class="small text-secondary mb-2">照片保留 {{ photo_days }} 天后自动删除；每次查看照片都会记入操作日志。判定是本机离线人脸模型给的，光线暗、侧脸、戴帽子都可能误判，以你看照片为准。</div>
+{% for r in recs %}
+<div class="card mb-3"><div class="card-body">
+  <div class="d-flex flex-wrap justify-content-between gap-2">
+    <div>
+      <div class="fw-semibold">{{ r.member }} · {{ r.grade }} · {{ r.rec_time[:16]|replace('T', ' ') }}</div>
+      <div class="small text-secondary">{{ r.device.name if r.device else '' }} · {{ r.reason }} · 得分 {{ r.score if r.score is not none else '—' }}
+        {% if r.tier_label %} · 档位 {{ r.tier_label }}{% endif %}</div>
+      <div class="small mt-1">判定：<span class="badge bg-warning-subtle text-warning-emphasis">{{ verdicts.get(r.face_verdict, r.face_verdict) }}</span>
+        · 状态：<b>{{ r.face_review }}</b>{% if r.points_held %} · 暂扣 {{ r.points_held }} 积分{% endif %}</div>
+      {% if r.reward_note %}<div class="small text-secondary">{{ r.reward_note }}</div>{% endif %}
+    </div>
+    {% if r.face_review in ('待复核', '自动作废', '不是本人') %}
+    <form method="post" class="d-flex gap-2 align-items-start"><input type="hidden" name="rid" value="{{ r.id }}"><input type="hidden" name="show" value="{{ show }}">
+      {% if request.args.get('rec') %}<input type="hidden" name="rec" value="{{ request.args.get('rec') }}">{% endif %}{% if request.args.get('embed') %}<input type="hidden" name="embed" value="1">{% endif %}
+      <button name="act" value="self" class="btn btn-sm btn-success">是本人（补发积分）</button>
+      {% if r.face_review != '不是本人' %}<button name="act" value="other" class="btn btn-sm btn-outline-danger">不是本人</button>{% endif %}
+    </form>
+    {% endif %}
+  </div>
+  <div class="d-flex flex-wrap gap-2 mt-2">
+    {% for ph in photos.get(r.id, []) %}
+      <figure class="mb-0 text-center"><a href="{{ url_for('lq_photo', pid=ph.id) }}" data-lightbox="review">
+        <img src="{{ url_for('lq_photo', pid=ph.id) }}" alt="答题照片" style="width:160px;max-width:40vw;border-radius:6px" loading="lazy"></a>
+        <figcaption class="small text-secondary">{{ ph.taken_at[11:19] }} · {{ verdicts.get(ph.verdict, ph.verdict) }}</figcaption></figure>
+    {% else %}<div class="small text-secondary">没有照片（摄像头打不开，或照片已过保留期被删除）</div>{% endfor %}
+  </div>
+</div></div>
+{% else %}
+<div class="card"><div class="card-body text-center text-secondary">
+  <i class="bi bi-person-check" style="font-size:28px;opacity:.5"></i><div class="mt-2">没有需要复核的答题。</div></div></div>
+{% endfor %}
+{% endblock %}

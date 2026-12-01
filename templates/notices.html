@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}提醒{% endblock %}
+{% block page_title %}提醒{% endblock %}
+{% block content %}
+<div class="card"><div class="table-responsive"><table class="table table-sm mb-0 align-middle">
+<thead><tr><th>时间</th><th>提醒</th><th>状态</th><th></th></tr></thead><tbody>
+{% for n in rows %}<tr><td class="small text-nowrap">{{ n.created_at.strftime('%m-%d %H:%M') if n.created_at else '' }}</td>
+  <td><b>{{ n.title }}</b>{% if n.detail %}<div class="small text-secondary" style="white-space:pre-line">{{ n.detail }}</div>{% endif %}</td>
+  <td>{% if n.status == '待办' %}<span class="badge bg-warning text-dark">待办</span>{% else %}<span class="badge bg-secondary">已完成</span>{% endif %}</td>
+  <td>{% if n.target_type == 'lq_face' %}<a href="{{ url_for('lq_review', show='todo', rec=n.target_id) }}" class="btn btn-link btn-sm p-0" data-pop="人脸复核">看照片 · 复核</a>{% endif %}
+    {% if n.status == '待办' %}<form method="post" class="d-inline"><input type="hidden" name="id" value="{{ n.id }}"><button class="btn btn-link btn-sm p-0">标完成</button></form>{% endif %}</td></tr>
+{% else %}<tr><td colspan="4" class="text-secondary">没有提醒</td></tr>{% endfor %}
+</tbody></table></div></div>
+{% endblock %}

@@ -1,0 +1,9 @@
+# 运行数据不进镜像（数据库、会话密钥、迁移导出、备份）
+data/
+backups/
+instance/
+.env
+__pycache__/
+*.pyc
+*.log
+.deployed_version

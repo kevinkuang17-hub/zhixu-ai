@@ -1,0 +1,262 @@
+{% extends "base.html" %}
+{% block title %}商城 · 家庭打卡{% endblock %}
+{% block page_title %}家庭打卡 · 商城{% endblock %}
+{% block topbar_actions %}
+{% if can_edit and tab == 'items' %}
+<button type="button" class="btn btn-primary btn-sm" onclick="lqfItemEdit({})"><i class="bi bi-plus-lg"></i> 新增</button>
+<button type="button" class="btn btn-outline-danger btn-sm" onclick="lqfBatch('delete')"><i class="bi bi-trash"></i> 删除</button>
+<button type="button" class="btn btn-outline-secondary btn-sm" onclick="location.reload()"><i class="bi bi-arrow-clockwise"></i> 刷新</button>
+<button type="button" class="btn btn-outline-secondary btn-sm" onclick="lqfImport()"><i class="bi bi-upload"></i> 导入</button>
+<a class="btn btn-outline-secondary btn-sm" href="?tab=items&export=items"><i class="bi bi-download"></i> 导出</a>
+{% elif can_edit and tab == 'vouchers' %}{# ★ 2026-10-24「电脑时长券及心愿储蓄罐，都增加商品」 #}
+<button type="button" class="btn btn-primary btn-sm" onclick="lqfVcNew()"><i class="bi bi-plus-lg"></i> 新增</button>
+<button type="button" class="btn btn-outline-secondary btn-sm" onclick="location.reload()"><i class="bi bi-arrow-clockwise"></i> 刷新</button>
+{% elif can_edit and tab == 'wishes' %}
+<button type="button" class="btn btn-primary btn-sm" onclick="lqfWishAdd()"><i class="bi bi-plus-lg"></i> 新增</button>
+<button type="button" class="btn btn-outline-secondary btn-sm" onclick="location.reload()"><i class="bi bi-arrow-clockwise"></i> 刷新</button>
+{% elif can_edit and tab == 'drafts' %}
+<button type="button" class="btn btn-primary btn-sm" onclick="lqfLibrary()"><i class="bi bi-plus-lg"></i> 新增</button>
+<button type="button" class="btn btn-outline-danger btn-sm" onclick="lqfDraftAct('drafts_delete')"><i class="bi bi-trash"></i> 删除</button>
+<button type="button" class="btn btn-outline-secondary btn-sm" onclick="lqfImport()"><i class="bi bi-upload"></i> 导入</button>
+{% endif %}
+<a class="btn btn-outline-secondary btn-sm" href="{{ url_for('lqf_pet') }}"><i class="bi bi-emoji-smile"></i> 去宠物</a>
+{% endblock %}
+{% block content %}
+{# ★ 2026-10-23 家长端 · 商城（PRD 5.3 / 5.4 / 第十节）：家长基本零操作 —— 预置商品开箱即有（带图、价格、库存），虚拟商品马上到账；
+   家长只在「东西给到孩子 → 勾选已兑换」「心愿买好 → 点已购买」「不同意 → 撤销」时动手。 #}
+{% set n_pend, n_buy, n_draft = pending|length, to_buy|selectattr('status', 'equalto', 'to_buy')|list|length, drafts|length %}
+<ul class="nav nav-tabs mb-3">
+  {% for k, lab, ic, n in [('pending', '待兑换', 'bi-hourglass-split', n_pend), ('tobuy', '待购买（心愿）', 'bi-cart', n_buy), ('items', '商品', 'bi-grid', 0),
+                           ('drafts', '待上架', 'bi-inboxes', n_draft), ('vouchers', '电脑时长券', 'bi-clock', 0), ('wishes', '心愿 · 储蓄罐', 'bi-stars', 0), ('settings', '商城设置', 'bi-sliders', 0)] %}
+  <li class="nav-item"><a class="nav-link {{ 'active' if tab == k }}" href="?tab={{ k }}"><i class="bi {{ ic }}"></i> {{ lab }}{% if n %} <span class="badge text-bg-warning">{{ n }}</span>{% endif %}</a></li>{% endfor %}
+</ul>
+{% if restock and tab in ('pending', 'items') %}<div class="alert alert-warning py-2 small d-flex align-items-center gap-2">待补货：{% for i in restock[:8] %}{{ i.name }}（{{ '已兑完' if i.stock <= 0 else '最后一件' }}）{{ '、' if not loop.last }}{% endfor %}
+  {% if can_edit %}<button class="btn btn-sm btn-warning ms-auto" onclick="lqfPost({act:'restock_all'}, '把已兑完和只剩 1 件的商品恢复到原库存？')">一键补货</button>{% endif %}</div>{% endif %}
+
+{% if tab == 'pending' %}
+<div class="card"><div class="card-header py-2 d-flex align-items-center gap-2"><b>待兑换（实物）</b><span class="small text-secondary">东西给到孩子后勾选「已兑换」，可一次勾多单；同一孩子同一件 7 天内不能再兑</span>
+  {% if can_edit %}<button class="btn btn-sm btn-success ms-auto" onclick="lqfSel('deliver')"><i class="bi bi-check2-all"></i> 已兑换</button>
+  <button class="btn btn-sm btn-outline-danger" onclick="lqfSel('reject', '撤销后积分和库存自动退回，确定？')">撤销</button>{% endif %}</div>
+<div class="table-scroll-container"><table class="table table-sm table-hover align-middle mb-0" id="tblPend">
+  <thead><tr><th style="width:28px"><input type="checkbox" onclick="lqfAll(this, 'tblPend')"></th><th>单号</th><th>孩子</th><th>商品</th><th>分类</th><th>积分</th><th>下单时间</th><th>已等</th></tr></thead>
+  <tbody>{% for o in pending %}{% set days = ((now - o.created_at).days) if o.created_at else 0 %}
+  <tr class="{{ 'table-warning' if days >= 3 }}"><td><input type="checkbox" class="sel" value="{{ o.id }}"></td><td>{{ o.id }}</td><td>{{ kid_names.get(o.kid_id, '') }}</td><td>{{ o.name }}</td>
+    <td>{{ L.CATEGORY_LABEL.get(o.category, o.category) }}</td><td>{{ o.points }}</td><td>{{ o.created_at.strftime('%m-%d %H:%M') if o.created_at else '' }}</td><td>{{ days }} 天</td></tr>
+  {% endfor %}</tbody></table></div></div>
+{% if recent %}<div class="card mt-3"><div class="card-header py-2"><b>最近 24 小时的虚拟商品兑换</b> <span class="small text-secondary">（马上到账，不用确认；不同意可以撤销：积分退回、商品收回，已用掉的时长不退）</span></div>
+<div class="table-scroll-container"><table class="table table-sm align-middle mb-0" data-paginate="recent"><thead><tr><th>时间</th><th>孩子</th><th>商品</th><th>积分</th><th>状态</th><th>操作</th></tr></thead>
+<tbody>{% for o in recent %}<tr><td>{{ o.created_at.strftime('%m-%d %H:%M') }}</td><td>{{ kid_names.get(o.kid_id, '') }}</td><td>{{ o.name }}</td><td>{{ o.points }}</td><td>{{ '已撤销' if o.status == 'revoked' else '已到账' }}</td>
+  <td>{% if can_edit and o.status == 'done' %}<button class="btn btn-sm btn-link text-danger p-0" onclick="lqfPost({act:'revoke_virtual', id:{{ o.id }}}, '撤销这次兑换？积分退回、商品收回')">撤销</button>{% endif %}</td></tr>{% endfor %}</tbody></table></div></div>{% endif %}
+
+{% elif tab == 'tobuy' %}
+<div class="card"><div class="card-header py-2 d-flex align-items-center gap-2"><b>待购买（心愿订单）</b><span class="small text-secondary">买好后点「已购买」（唯一需要的操作）；孩子点「已收到」完成，7 天没点自动完成</span>
+  {% if can_edit %}<button class="btn btn-sm btn-success ms-auto" onclick="lqfSel('bought')"><i class="bi bi-bag-check"></i> 已购买</button>
+  <button class="btn btn-sm btn-outline-danger" onclick="lqfSel('cancel_wish', '撤销后积分全额退回，确定？')">撤销</button>{% endif %}</div>
+<div class="table-scroll-container"><table class="table table-sm table-hover align-middle mb-0" id="tblBuy">
+  <thead><tr><th style="width:28px"><input type="checkbox" onclick="lqfAll(this, 'tblBuy')"></th><th>单号</th><th>孩子</th><th>心愿</th><th>积分</th><th>状态</th><th>下单时间</th><th>购买时间</th></tr></thead>
+  <tbody>{% for o in to_buy %}<tr><td><input type="checkbox" class="sel" value="{{ o.id }}"></td><td>{{ o.id }}</td><td>{{ kid_names.get(o.kid_id, '') }}</td><td>{{ o.name }}</td><td>{{ o.points }}</td>
+    <td>{{ '待购买' if o.status == 'to_buy' else '已购买，等孩子点收到' }}</td><td>{{ o.created_at.strftime('%m-%d %H:%M') if o.created_at else '' }}</td><td>{{ o.bought_at.strftime('%m-%d %H:%M') if o.bought_at else '' }}</td></tr>{% endfor %}</tbody></table></div></div>
+
+{% elif tab == 'items' %}
+<div class="card"><div class="card-header py-2 d-flex flex-wrap align-items-center gap-2"><b>商品</b><span class="small text-secondary">勾选后批量：</span>
+  {% if can_edit %}<button class="btn btn-sm btn-outline-success" onclick="lqfBatch('on')">上架</button><button class="btn btn-sm btn-outline-secondary" onclick="lqfBatch('off')">下架</button>
+  <button class="btn btn-sm btn-outline-warning" onclick="lqfBatch('restock')">补货</button><button class="btn btn-sm btn-outline-primary" onclick="lqfBatchPrice()">批量改价</button>
+  <a class="btn btn-sm btn-link" href="?tpl=1">下载导入模板</a>{% endif %}</div>
+<div class="table-scroll-container"><table class="table table-sm table-hover align-middle mb-0" id="tblItems">
+  <thead><tr><th style="width:28px"><input type="checkbox" onclick="lqfAll(this, 'tblItems')"></th><th>图片</th><th>名称</th><th>分类</th><th>积分</th><th>库存</th><th>健康标签</th><th>每周限兑</th><th>几天内不重复</th><th>想要</th><th>状态</th><th>操作</th></tr></thead>
+  <tbody>{% for i in items %}
+  <tr class="{{ 'text-secondary' if not i.on_sale }}"><td><input type="checkbox" class="sel" value="{{ i.id }}"></td><td><img src="{{ url_for('lqf_shop_img', iid=i.id, v=(i.image or 'svg')[-12:]) }}" style="width:38px;height:38px;border-radius:10px;object-fit:cover"></td>
+    <td>{{ i.name }}{% if i.limited %} <span class="badge text-bg-danger">限量</span>{% endif %}{% if i.preset %} <span class="badge text-bg-light border">预置</span>{% endif %}</td>
+    <td>{{ L.CATEGORY_LABEL.get(i.category, i.category) }}</td><td>{{ i.price }}</td>
+    <td>{% if i.stock is none %}不限{% else %}<span class="{{ 'text-danger fw-semibold' if i.stock <= 0 else ('text-warning' if i.stock == 1 else '') }}">{{ i.stock }}</span>{% if i.stock_initial is not none %} / {{ i.stock_initial }}{% endif %}{% endif %}</td>
+    <td>{{ i.health or '' }}</td><td>{{ i.weekly_limit or '' }}</td><td>{{ i.repeat_days or '' }}</td><td>{{ i.want_count or '' }}</td><td>{{ '上架' if i.on_sale else '下架' }}</td>
+    <td>{% if can_edit %}<button class="btn btn-sm btn-link p-0" onclick='lqfItemEdit({{ {"id": i.id, "name": i.name, "category": i.category, "price": i.price, "stock": i.stock, "weekly_limit": i.weekly_limit, "repeat_days": i.repeat_days, "health": i.health, "limited": i.limited, "auto_restock": i.auto_restock, "level_req": i.level_req, "minutes": i.minutes, "icon": i.icon, "on_sale": i.on_sale}|tojson }})'>编辑</button>{% endif %}</td></tr>
+  {% endfor %}</tbody></table></div></div>
+
+{% elif tab == 'drafts' %}
+<div class="card mb-3"><div class="card-body py-2 small text-secondary">三种方式批量加商品：<b>新增</b> = 从内置素材库（约 {{ L.library()|length }} 项）勾选；<b>导入</b> = 一次选多张图片（AI 识图自动填名称、分类、积分，把握大的直接上架）或 Excel 模板 + 图片压缩包。只有识别不准的留在这里核对，名称和分类改好后点「一键上架」。</div></div>
+<div class="card"><div class="card-header py-2 d-flex align-items-center gap-2"><b>待上架</b>
+  {% if can_edit %}<button class="btn btn-sm btn-success ms-auto" onclick="lqfDraftAct('drafts_publish')"><i class="bi bi-cloud-upload"></i> 一键上架（勾选的；不勾 = 全部）</button>{% endif %}</div>
+<div class="table-scroll-container"><table class="table table-sm table-hover align-middle mb-0" id="tblDraft">
+  <thead><tr><th style="width:28px"><input type="checkbox" onclick="lqfAll(this, 'tblDraft')"></th><th>图片</th><th>名称</th><th>分类</th><th>积分</th><th>库存</th><th>来源</th><th>识别把握</th><th>操作</th></tr></thead>
+  <tbody>{% for d in drafts %}<tr class="{{ 'table-warning' if d.ai_confidence < 0.6 }}"><td><input type="checkbox" class="sel" value="{{ d.id }}"></td>
+    <td><img src="{{ url_for('lqf_draft_img', did=d.id) }}" style="width:38px;height:38px;border-radius:10px;object-fit:cover"></td>
+    <td><input class="form-control form-control-sm" value="{{ d.name }}" onchange="lqfDraftSave({{ d.id }}, {name:this.value})"></td>
+    <td><select class="form-select form-select-sm" onchange="lqfDraftSave({{ d.id }}, {category:this.value})">{% for k, lab in L.CATEGORY_LABEL.items() if k not in ('pet_decor', 'pc_time') %}<option value="{{ k }}" {{ 'selected' if d.category == k }}>{{ lab }}</option>{% endfor %}</select></td>
+    <td><input type="number" class="form-control form-control-sm" style="width:90px" value="{{ d.price }}" onchange="lqfDraftSave({{ d.id }}, {price:this.value})"></td>
+    <td><input type="number" class="form-control form-control-sm" style="width:80px" value="{{ d.stock if d.stock is not none else '' }}" onchange="lqfDraftSave({{ d.id }}, {stock:this.value})"></td>
+    <td>{{ {'library': '素材库', 'upload': '上传图片', 'excel': 'Excel'}.get(d.source, d.source) }}</td><td>{{ (d.ai_confidence * 100)|round|int }}%</td>
+    <td><button class="btn btn-sm btn-link text-danger p-0" onclick="lqfPost({act:'drafts_delete', ids:[{{ d.id }}]})">删除</button></td></tr>{% endfor %}</tbody></table></div></div>
+
+{% elif tab == 'vouchers' %}
+{% set vc_items = items|selectattr('category', 'equalto', 'pc_time')|list %}
+<div class="card mb-3"><div class="card-header py-2 d-flex align-items-center gap-2"><b>时长券商品</b> <span class="small text-secondary">孩子在商城里用积分兑换的电脑时长券；可以加 15 / 45 / 60 分钟等不同面额，改积分、每周限兑、上下架</span>
+  {% if can_edit %}<button type="button" class="btn btn-sm btn-outline-primary ms-auto" onclick="lqfVcNew()"><i class="bi bi-plus-lg"></i> 新增时长券</button>{% endif %}</div>
+<div class="table-scroll-container"><table class="table table-sm table-hover align-middle mb-0">
+  <thead><tr><th>商品</th><th>时长</th><th>积分</th><th>每人每周限兑</th><th>宠物等级门槛</th><th>状态</th><th>操作</th></tr></thead>
+  <tbody>{% for i in vc_items %}<tr class="{{ '' if i.on_sale else 'text-secondary' }}"><td>{{ i.icon }} {{ i.name }}</td><td>{{ i.minutes or '—' }} 分钟</td><td>{{ i.price }}</td><td>{{ i.weekly_limit or '不限' }}</td><td>{{ i.level_req or '—' }}</td>
+    <td>{{ '上架' if i.on_sale else '已下架' }}</td>
+    <td>{% if can_edit %}<button class="btn btn-sm btn-link p-0" onclick='lqfItemEdit({{ {"id": i.id, "name": i.name, "icon": i.icon, "category": i.category, "price": i.price, "stock": i.stock, "weekly_limit": i.weekly_limit, "repeat_days": i.repeat_days, "health": i.health, "level_req": i.level_req, "minutes": i.minutes, "on_sale": i.on_sale, "limited": i.limited, "auto_restock": i.auto_restock}|tojson|forceescape }})'>编辑</button>
+      <button class="btn btn-sm btn-link p-0" onclick="lqfPost({act:'items_batch', what:'{{ 'off' if i.on_sale else 'on' }}', ids:[{{ i.id }}]})">{{ '下架' if i.on_sale else '上架' }}</button>
+      <button class="btn btn-sm btn-link text-danger p-0" onclick="lqfPost({act:'items_batch', what:'delete', ids:[{{ i.id }}]}, '删除时长券商品「{{ i.name }}」？已经兑换出去的券不受影响')">删除</button>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="7" class="text-center text-secondary py-3">还没有时长券商品{% if can_edit %}，点「新增时长券」加一个{% endif %}</td></tr>{% endfor %}</tbody></table></div></div>
+<div class="card mb-3"><div class="card-header py-2"><b>已兑换的时长券</b> <span class="small text-secondary">孩子在电脑锁屏界面用；到点自动锁屏。家长可远程「提前结束」或「延长」（不扣积分），几秒内生效</span></div>
+<div class="table-scroll-container"><table class="table table-sm table-hover align-middle mb-0">
+  <thead><tr><th>券号</th><th>孩子</th><th>时长</th><th>已用</th><th>状态</th><th>有效期至</th><th>最近心跳</th><th>操作</th></tr></thead>
+  <tbody>{% for v in vouchers %}<tr class="{{ 'table-success' if v.status == 'in_use' }}"><td>{{ v.id }}</td><td>{{ kid_names.get(v.kid_id, '') }}</td><td>{{ v.minutes }} 分钟{% if v.extended_minutes %}（+{{ v.extended_minutes }}）{% endif %}</td>
+    <td>{{ (v.used_seconds or 0) // 60 }} 分 {{ (v.used_seconds or 0) % 60 }} 秒</td>
+    <td>{{ {'unused': '未使用', 'in_use': '使用中', 'paused': '暂停（可续用）', 'used': '已用完', 'expired_refunded': '已过期退分', 'revoked': '已撤销'}.get(v.status, v.status) }}</td>
+    <td>{{ v.expires_at.strftime('%m-%d %H:%M') if v.expires_at else '' }}</td><td>{{ v.last_heartbeat_at.strftime('%H:%M:%S') if v.last_heartbeat_at else '' }}</td>
+    <td>{% if can_edit %}{% if v.status == 'in_use' %}<button class="btn btn-sm btn-outline-danger" onclick="lqfPost({act:'vc_end', id:{{ v.id }}}, '现在就结束，电脑马上锁屏？')">提前结束</button>{% endif %}
+      {% if v.status in ('in_use', 'paused', 'unused', 'used') %}<button class="btn btn-sm btn-outline-primary" onclick="lqfExtend({{ v.id }})">延长</button>{% endif %}{% endif %}</td></tr>{% endfor %}</tbody></table></div></div>
+<div class="card"><div class="card-header py-2"><b>使用与异常日志</b></div><div class="table-scroll-container"><table class="table table-sm mb-0" data-paginate="vclog">
+  <thead><tr><th>时间</th><th>券号</th><th>事件</th><th>说明</th></tr></thead>
+  <tbody>{% for l in vc_logs %}<tr class="{{ 'table-danger' if l.event == 'anomaly' }}"><td>{{ l.at.strftime('%m-%d %H:%M:%S') }}</td><td>{{ l.voucher_id }}</td>
+    <td>{{ {'start': '开始', 'resume': '续用', 'heartbeat': '心跳', 'finish': '结束', 'lock': '到点锁屏', 'pause': '暂停', 'remote_end': '远程结束', 'extend': '延长', 'anomaly': '异常'}.get(l.event, l.event) }}</td>
+    <td>{{ (l.detail or '').split(':', 1)[-1] if ':' in (l.detail or '') else l.detail }}</td></tr>{% endfor %}</tbody></table></div></div>
+
+{% elif tab == 'wishes' %}
+<div class="card mb-3"><div class="card-header py-2 d-flex align-items-center gap-2"><b>心愿商品</b> <span class="small text-secondary">孩子自己加，家长也能替孩子加（家长定的价不用再确认）；系统自动定价配图；超过 {{ cfg.wish_confirm_over }} 积分的要你确认一次；进度到 80% 会提醒你准备购买；储蓄罐里存的积分可以随时锁进心愿</span>
+  {% if can_edit %}<button type="button" class="btn btn-sm btn-outline-primary ms-auto" onclick="lqfWishAdd()"><i class="bi bi-plus-lg"></i> 新增心愿</button>{% endif %}</div>
+<div class="table-scroll-container"><table class="table table-sm table-hover align-middle mb-0">
+  <thead><tr><th>孩子</th><th>心愿</th><th>积分</th><th>定价</th><th>已锁定</th><th>状态</th><th>操作</th></tr></thead>
+  <tbody>{% for w in wishes %}<tr><td>{{ kid_names.get(w.kid_id, '') }}</td><td>{{ w.icon }} {{ w.name }}</td><td>{{ w.price }}</td><td>{{ {'auto': '按商品库自动', 'ai': 'AI 估价', 'parent': '家长改过'}.get(w.price_by, w.price_by) }}</td>
+    <td>{{ w.locked_points or 0 }}</td><td>{{ '待你确认' if w.need_confirm and w.status == 'active' else {'active': '攒积分中', 'achieved': '已兑换'}.get(w.status, w.status) }}</td>
+    <td>{% if can_edit %}{% if w.need_confirm and w.status == 'active' %}<button class="btn btn-sm btn-success" onclick="lqfPost({act:'wish_confirm', id:{{ w.id }}})">确认</button>{% endif %}
+      {% if w.status == 'active' %}<button class="btn btn-sm btn-link p-0" onclick="lqfWishPrice({{ w.id }}, {{ w.price }})">改价</button> <button class="btn btn-sm btn-link text-danger p-0" onclick="lqfPost({act:'wish_remove', id:{{ w.id }}}, '撤销这个心愿？锁定的积分自动解锁')">撤销</button>{% endif %}
+      {% if w.status == 'achieved' %}<button class="btn btn-sm btn-link p-0" onclick="lqfPost({act:'wish_to_shop', id:{{ w.id }}})">也放进商城</button>{% endif %}{% endif %}</td></tr>{% endfor %}</tbody></table></div></div>
+<div class="card"><div class="card-header py-2"><b>储蓄罐</b> <span class="small text-secondary">每周日 21:00 按 {{ (cfg.interest_rate * 100)|round|int }}% 发利息（每周最多 {{ cfg.interest_cap }} 分），存满 {{ cfg.saving_lock_days }} 天才能取</span></div>
+<div class="card-body d-flex gap-4 flex-wrap">{% for k in kids %}<div><div class="small text-secondary">{{ k.name }}</div><div class="fs-4 fw-bold">{{ savings[k.id] }}</div></div>{% endfor %}</div></div>
+
+{% elif tab == 'settings' %}
+{% set v, s = cfg.voucher, cfg.snack %}
+<form onsubmit="event.preventDefault(); lqfSettings(this);">
+<div class="row g-3">
+  <div class="col-12"><div class="card"><div class="card-header py-2 fw-semibold">电脑时长券限制</div><div class="card-body row g-2 align-items-end">
+    <div class="col-6 col-md-2"><label class="form-label small">两次间隔（分钟）</label><input type="number" name="v_gap_min" class="form-control form-control-sm" value="{{ v.gap_min }}"></div>
+    <div class="col-6 col-md-2"><label class="form-label small">每天最多次数</label><input type="number" name="v_daily_uses" class="form-control form-control-sm" value="{{ v.daily_uses }}"></div>
+    <div class="col-6 col-md-2"><label class="form-label small">每天累计上限（分钟）</label><input type="number" name="v_daily_minutes" class="form-control form-control-sm" value="{{ v.daily_minutes }}"></div>
+    <div class="col-6 col-md-2"><label class="form-label small">每周最多兑换</label><input type="number" name="v_weekly_buy" class="form-control form-control-sm" value="{{ v.weekly_buy }}"></div>
+    <div class="col-6 col-md-1"><label class="form-label small">可用从</label><input type="time" name="v_start" class="form-control form-control-sm" value="{{ v.start }}"></div>
+    <div class="col-6 col-md-1"><label class="form-label small">到</label><input type="time" name="v_end" class="form-control form-control-sm" value="{{ v.end }}"></div>
+    <div class="col-6 col-md-2"><label class="form-label small">券有效期（天）</label><input type="number" name="v_valid_days" class="form-control form-control-sm" value="{{ v.valid_days }}"></div></div><div class="card-footer small text-secondary">每次只能用 1 张；只算电脑开着且桌面解锁的时间（关机、重启、睡眠、回到锁屏都暂停，剩余留在券上可续用）；计时不看系统时钟，改系统时间、断网都不能多用；过期自动退回积分。</div></div></div>
+  <div class="col-12"><div class="card"><div class="card-header py-2 fw-semibold">零食限制</div><div class="card-body row g-2 align-items-end">
+    <div class="col-6 col-md-2"><label class="form-label small">每天最多兑换</label><input type="number" name="s_daily_max" class="form-control form-control-sm" value="{{ s.daily_max }}"></div>
+    <div class="col-6 col-md-3"><label class="form-label small">「甜食」「零食」每周合计最多</label><input type="number" name="s_weekly_sweet_max" class="form-control form-control-sm" value="{{ s.weekly_sweet_max }}"></div>
+    <div class="col-6 col-md-2"><label class="form-label small">几点后不能换甜食</label><input type="time" name="s_sweet_after" class="form-control form-control-sm" value="{{ s.sweet_after }}"></div>
+    <div class="col-6 col-md-2"><label class="form-label small">健康零食折扣</label><input name="s_healthy_discount" class="form-control form-control-sm" value="{{ s.healthy_discount }}"></div></div></div></div>
+  <div class="col-12"><div class="card"><div class="card-header py-2 fw-semibold">实物兑换 · 心愿 · 储蓄罐</div><div class="card-body row g-2 align-items-end">
+    <div class="col-6 col-md-2"><label class="form-label small">同一实物几天内不能重复兑</label><input type="number" name="repeat_days" class="form-control form-control-sm" value="{{ cfg.repeat_days }}"></div>
+    <div class="col-6 col-md-2"><label class="form-label small">同时最多几个心愿</label><input type="number" name="wish_max" class="form-control form-control-sm" value="{{ cfg.wish_max }}"></div>
+    <div class="col-6 col-md-2"><label class="form-label small">心愿超过多少分要确认</label><input type="number" name="wish_confirm_over" class="form-control form-control-sm" value="{{ cfg.wish_confirm_over }}"></div>
+    <div class="col-6 col-md-2"><label class="form-label small">储蓄罐周利率</label><input name="interest_rate" class="form-control form-control-sm" value="{{ cfg.interest_rate }}"></div>
+    <div class="col-6 col-md-2"><label class="form-label small">利息每周上限</label><input type="number" name="interest_cap" class="form-control form-control-sm" value="{{ cfg.interest_cap }}"></div>
+    <div class="col-6 col-md-2"><label class="form-label small">存满几天才能取</label><input type="number" name="saving_lock_days" class="form-control form-control-sm" value="{{ cfg.saving_lock_days }}"></div></div></div></div>
+</div>
+{% if can_edit %}<div class="mt-3"><button class="btn btn-primary"><i class="bi bi-save"></i> 保存设置</button></div>{% endif %}
+</form>
+{% endif %}
+
+<script>
+function lqfPost(body, ask) {
+  var go = function () {
+    return fetch(location.pathname, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); }).then(function (d) {
+        if (d.ok) { otAlert(d.msg || '已完成', '商城').then(function () { location.reload(); }); } else { otAlert(d.error || '没成功', '没有完成'); }
+      });
+  };
+  if (ask) { otConfirm(ask, '请确认').then(function (y) { if (y) { go(); } }); } else { go(); }
+}
+function lqfIds(tbl) { return Array.prototype.map.call(document.querySelectorAll((tbl ? '#' + tbl + ' ' : '') + 'input.sel:checked'), function (x) { return +x.value; }); }
+function lqfAll(cb, tbl) { document.querySelectorAll('#' + tbl + ' input.sel').forEach(function (x) { if (x.closest('tr').style.display !== 'none') { x.checked = cb.checked; } }); }
+function lqfSel(act, ask) { var ids = lqfIds(); if (!ids.length) { otAlert('先勾选要处理的单子', '商城'); return; } lqfPost({ act: act, ids: ids }, ask); }
+function lqfBatch(what) { var ids = lqfIds('tblItems'); if (!ids.length) { otAlert('先勾选商品', '商城'); return; } lqfPost({ act: 'items_batch', what: what, ids: ids }, what === 'delete' ? '删除勾选的 ' + ids.length + ' 个商品？' : ''); }
+function lqfBatchPrice() { var ids = lqfIds('tblItems'); if (!ids.length) { otAlert('先勾选商品', '商城'); return; }
+  otAsk('批量改价', '涨价写正数、降价写负数（百分比），如 10 或 -20', '10').then(function (v) { if (v) { lqfPost({ act: 'items_batch', what: 'price', pct: v, ids: ids }); } }); }
+function lqfExtend(id) { otAsk('延长时长券', '延长几分钟（不扣积分）', '10').then(function (v) { if (v) { lqfPost({ act: 'vc_extend', id: id, minutes: v }); } }); }
+function lqfVcNew() { lqfItemEdit({ category: 'pc_time', icon: '⏰', name: '开电脑 45 分钟', minutes: 45, price: 360 }); }
+// ★ 2026-10-24 家长替孩子加心愿：选孩子、写名字（或从商城商品里选）、可直接定价
+function lqfWishAdd() {
+  var kids = {{ kids|map(attribute='id')|list|tojson }}, names = {{ kid_names|tojson }};
+  var items = {{ items|selectattr('on_sale')|rejectattr('category', 'equalto', 'pc_time')|map(attribute='id')|list|tojson }}, inames = {{ items|selectattr('on_sale')|rejectattr('category', 'equalto', 'pc_time')|map(attribute='name')|list|tojson }};
+  if (!kids.length) { otAlert('还没有孩子：先在「家庭答题」里配好答题成员', '新增心愿'); return; }
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var m = otPanel({ title: '新增心愿', width: 'min(560px,96vw)',
+    body: '<div class="row g-2"><div class="col-6"><label class="form-label small">给谁</label><select id="wKid" class="form-select form-select-sm">' + kids.map(function (k) { return '<option value="' + k + '">' + esc(names[k]) + '</option>'; }).join('') + '</select></div>'
+      + '<div class="col-6"><label class="form-label small">从商城商品里选（可不选）</label><select id="wItem" class="form-select form-select-sm"><option value="">— 自己写名字 —</option>' + items.map(function (id, i) { return '<option value="' + id + '">' + esc(inames[i]) + '</option>'; }).join('') + '</select></div>'
+      + '<div class="col-2"><label class="form-label small">图标</label><input id="wIcon" class="form-control form-control-sm" value="🎁"></div>'
+      + '<div class="col-6"><label class="form-label small">心愿名称</label><input id="wName" class="form-control form-control-sm" placeholder="如：乐高小车、去游乐园"></div>'
+      + '<div class="col-4"><label class="form-label small">积分（空 = 自动估价）</label><input id="wPrice" type="number" min="1" class="form-control form-control-sm"></div></div>',
+    footer: '<button type="button" class="btn btn-sm btn-outline-secondary" data-x>取消</button><button type="button" class="btn btn-sm btn-primary" id="wSave">保存</button>' });
+  m.querySelector('#wSave').onclick = function () {
+    var g = function (id) { return m.querySelector(id).value; };
+    if (!g('#wItem') && !g('#wName').trim()) { otAlert('写个心愿名称，或从商城商品里选一个', '新增心愿'); return; }
+    m.close(); lqfPost({ act: 'wish_add', kid_id: g('#wKid'), shop_item_id: g('#wItem'), name: g('#wName'), icon: g('#wIcon'), price: g('#wPrice') });
+  };
+}
+function lqfWishPrice(id, p) { otAsk('改心愿价格', '新的积分价格', String(p)).then(function (v) { if (v) { lqfPost({ act: 'wish_price', id: id, price: v }); } }); }
+function lqfDraftSave(id, o) { o.act = 'draft_save'; o.id = id; fetch(location.pathname, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' }, body: JSON.stringify(o) })
+  .then(function (r) { return r.json(); }).then(function (d) { if (!d.ok) { otAlert(d.error, '没有保存'); } else { otToast('已改', 'success'); } }); }
+function lqfDraftAct(act) { lqfPost({ act: act, ids: lqfIds('tblDraft') }, act === 'drafts_delete' ? '删除勾选的草稿？（不勾 = 全部）' : ''); }
+function lqfImport() {
+  var inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true; inp.accept = 'image/*,.xlsx,.zip';
+  inp.onchange = function () {
+    if (!inp.files.length) { return; }
+    var fd = new FormData(); Array.prototype.forEach.call(inp.files, function (f) { fd.append('files', f); });
+    otToast('正在识别 ' + inp.files.length + ' 个文件…', 'info');
+    fetch(location.pathname, { method: 'POST', headers: { 'X-Requested-With': 'fetch' }, body: fd }).then(function (r) { return r.json(); })
+      .then(function (d) { if (d.ok) { otAlert(d.msg, '导入').then(function () { location.href = '?tab=drafts'; }); } else { otAlert(d.error, '导入失败'); } });
+  };
+  inp.click();
+}
+function lqfLibrary() {
+  var m = otPanel({ title: '从素材库选商品', width: 'min(860px,96vw)',
+    body: '<div class="d-flex gap-2 mb-2"><select class="form-select form-select-sm" id="libCat" style="width:auto"><option value="">全部分类</option>{% for k, lab in lib_cats %}<option value="{{ k }}">{{ lab }}</option>{% endfor %}</select>'
+      + '<input class="form-control form-control-sm" id="libQ" placeholder="搜索名称"></div><div id="libList" style="max-height:60vh;overflow:auto"></div>',
+    footer: '<button type="button" class="btn btn-sm btn-outline-secondary" data-x>取消</button><button type="button" class="btn btn-sm btn-primary" id="libOk">加入待上架</button>' });
+  function load() {
+    fetch('{{ url_for('lqf_shop_library') }}?category=' + encodeURIComponent(m.querySelector('#libCat').value) + '&q=' + encodeURIComponent(m.querySelector('#libQ').value), { headers: { 'X-Requested-With': 'fetch' } })
+      .then(function (r) { return r.json(); }).then(function (d) {
+        m.querySelector('#libList').innerHTML = '<div class="row g-2">' + d.items.map(function (x) {
+          return '<div class="col-6 col-md-3"><label class="border rounded-3 p-2 d-flex gap-2 align-items-center w-100' + (x.have ? ' opacity-50' : '') + '"><input type="checkbox" class="lib" value="' + x.id + '"' + (x.have ? ' disabled' : '') + '>'
+            + '<span style="font-size:26px">' + x.icon + '</span><span class="small"><b>' + x.name.replace(/</g, '&lt;') + '</b><br>' + x.cat_label + ' · ' + x.price + ' 分' + (x.have ? ' · 已上架' : '') + '</span></label></div>'; }).join('') + '</div>';
+      });
+  }
+  m.querySelector('#libCat').onchange = load; m.querySelector('#libQ').oninput = function () { clearTimeout(this._t); this._t = setTimeout(load, 300); };
+  m.querySelector('#libOk').onclick = function () { var ids = Array.prototype.map.call(m.querySelectorAll('input.lib:checked'), function (x) { return +x.value; }); m.close(); if (ids.length) { lqfPost({ act: 'drafts_from_library', ids: ids }); } };
+  load();
+}
+function lqfItemEdit(d) {
+  var cats = {{ L.CATEGORY_LABEL|tojson }}, H = ['', '健康', '适量', '甜食', '零食'];
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var m = otPanel({ title: d.id ? '编辑商品' : '新增商品', width: 'min(640px,96vw)',
+    body: '<div class="row g-2"><div class="col-2"><label class="form-label small">图标</label><input id="iIcon" class="form-control form-control-sm" value="' + esc(d.icon || '🎁') + '"></div>'
+      + '<div class="col-10"><label class="form-label small">名称</label><input id="iName" class="form-control form-control-sm" value="' + esc(d.name) + '"></div>'
+      + '<div class="col-4"><label class="form-label small">分类</label><select id="iCat" class="form-select form-select-sm">' + Object.keys(cats).filter(function (k) { return k !== 'pet_decor'; }).map(function (k) { return '<option value="' + k + '"' + (d.category === k ? ' selected' : '') + '>' + cats[k] + '</option>'; }).join('') + '</select></div>'
+      + '<div class="col-4"><label class="form-label small">积分</label><input id="iPrice" type="number" class="form-control form-control-sm" value="' + (d.price || '') + '"></div>'
+      + '<div class="col-4"><label class="form-label small">库存（空 = 按分类默认）</label><input id="iStock" type="number" class="form-control form-control-sm" value="' + (d.stock == null ? '' : d.stock) + '"></div>'
+      + '<div class="col-4"><label class="form-label small">每人每周限兑</label><input id="iWeek" type="number" class="form-control form-control-sm" value="' + (d.weekly_limit || '') + '"></div>'
+      + '<div class="col-4"><label class="form-label small">几天内不重复（空 = 默认）</label><input id="iRep" type="number" class="form-control form-control-sm" value="' + (d.repeat_days || '') + '"></div>'
+      + '<div class="col-4"><label class="form-label small">健康标签（零食）</label><select id="iHealth" class="form-select form-select-sm">' + H.map(function (h) { return '<option' + ((d.health || '') === h ? ' selected' : '') + '>' + h + '</option>'; }).join('') + '</select></div>'
+      + '<div class="col-4"><label class="form-label small">宠物等级门槛</label><input id="iLv" type="number" class="form-control form-control-sm" value="' + (d.level_req || '') + '"></div>'
+      + '<div class="col-4"><label class="form-label small">时长券分钟（电脑时长）</label><input id="iMin" type="number" class="form-control form-control-sm" value="' + (d.minutes || '') + '"></div>'
+      + '<div class="col-4 pt-4"><div class="form-check"><input id="iOn" type="checkbox" class="form-check-input"' + (d.on_sale === false ? '' : ' checked') + '><label class="form-check-label small" for="iOn">上架</label></div></div>'
+      + '<div class="col-6"><div class="form-check"><input id="iLim" type="checkbox" class="form-check-input"' + (d.limited ? ' checked' : '') + '><label class="form-check-label small" for="iLim">限量款（兑完不补、自动下架）</label></div></div>'
+      + '<div class="col-6"><div class="form-check"><input id="iAuto" type="checkbox" class="form-check-input"' + (d.auto_restock ? ' checked' : '') + '><label class="form-check-label small" for="iAuto">每周一自动补货</label></div></div>'
+      + (d.id ? '<div class="col-12"><label class="form-label small">换图（实物照片，自动裁成正方形）</label><input id="iImg" type="file" accept="image/*" class="form-control form-control-sm"></div>' : '') + '</div>',
+    footer: '<button type="button" class="btn btn-sm btn-outline-secondary" data-x>取消</button><button type="button" class="btn btn-sm btn-primary" id="iSave">保存</button>' });
+  m.querySelector('#iSave').onclick = function () {
+    var g = function (id) { return m.querySelector(id).value; };
+    var body = { act: 'item_save', id: d.id || 0, name: g('#iName'), icon: g('#iIcon'), category: g('#iCat'), price: g('#iPrice'), stock: g('#iStock'), weekly_limit: g('#iWeek'),
+                 repeat_days: g('#iRep'), health: g('#iHealth'), level_req: g('#iLv'), minutes: g('#iMin'), on_sale: m.querySelector('#iOn').checked ? 1 : 0,
+                 limited: m.querySelector('#iLim').checked ? 1 : 0, auto_restock: m.querySelector('#iAuto').checked ? 1 : 0 };
+    var f = m.querySelector('#iImg');
+    if (f && f.files.length) {
+      var fd = new FormData(); fd.append('item_img', f.files[0]); fd.append('item_id', d.id);
+      fetch(location.pathname, { method: 'POST', headers: { 'X-Requested-With': 'fetch' }, body: fd }).then(function () { m.close(); lqfPost(body); });
+    } else { m.close(); lqfPost(body); }
+  };
+}
+function lqfSettings(f) { var body = { act: 'settings' }; Array.prototype.forEach.call(f.elements, function (e) { if (e.name) { body[e.name] = e.value; } }); lqfPost(body); }
+</script>
+{% endblock %}

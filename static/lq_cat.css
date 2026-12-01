@@ -1,0 +1,46 @@
+/* ★ 2026-11-10「增加 AI 猫猫主题」：在「作业本」骨架上换一身猫猫装 ——
+   奶桃色底 + 淡淡的猫爪印、橘猫色主按钮（下面一道深橘边）、卡片顶上一对猫耳朵（代替胶带）、标题下面一道粉色、
+   侧栏图标换成猫脸、顶栏探头的变成小橘猫（会眨眼、点它喵一下）。
+   系统设置 → 界面风格 选「AI 猫猫」：后台、登录页、孩子电脑锁屏一起换。只在 html.lq-cat 下生效；夜间模式不套。 */
+html.lq-cat body:not(.dark-mode) {
+  --paper: #FFF5EE; --paper-line: transparent; --paper-edge: #F6E1D3; --ink-warm: #4A3B38; --soft-warm: #8E7B76;
+  --primary: #FF8A4C; --primary-dark: #D9652A;
+  --sidebar-bg: #FFF9F5; --sidebar-active-bg: #FF8A4C; --sidebar-hover-bg: #FFEDE2;
+  --bg: #FFF5EE; --border: #F3DDD0;
+  background-color: #FFF5EE !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='%23F7D9C8' fill-opacity='.55'%3E%3Cg transform='translate(22 24) rotate(-18)'%3E%3Cellipse cx='0' cy='6' rx='7' ry='6'/%3E%3Ccircle cx='-8' cy='-4' r='3'/%3E%3Ccircle cx='-3' cy='-9' r='3'/%3E%3Ccircle cx='3' cy='-9' r='3'/%3E%3Ccircle cx='8' cy='-4' r='3'/%3E%3C/g%3E%3Cg transform='translate(84 80) rotate(16)'%3E%3Cellipse cx='0' cy='6' rx='7' ry='6'/%3E%3Ccircle cx='-8' cy='-4' r='3'/%3E%3Ccircle cx='-3' cy='-9' r='3'/%3E%3Ccircle cx='3' cy='-9' r='3'/%3E%3Ccircle cx='8' cy='-4' r='3'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E") !important;
+  background-size: 120px 120px !important;
+}
+/* 侧栏页边线换成粉色，品牌图标 = 猫脸 */
+html.lq-cat body:not(.dark-mode) .sidebar::before { background: #FFB3C7; opacity: .45; }
+html.lq-cat body:not(.dark-mode) .sidebar-brand .brand-icon { background: #FF8A4C; box-shadow: 0 3px 0 #D9652A; border-radius: 50% 50% 46% 46%; transform: none; overflow: visible; }
+html.lq-cat body:not(.dark-mode) .sidebar-brand .brand-icon::before { content: ""; left: 1px; top: -7px; width: 32px; height: 14px; border: 0; border-radius: 0;
+  background: linear-gradient(135deg, transparent 50%, #FF8A4C 50%) 0 0 / 11px 12px no-repeat, linear-gradient(225deg, transparent 50%, #FF8A4C 50%) 100% 0 / 11px 12px no-repeat; }
+html.lq-cat body:not(.dark-mode) .sidebar-brand .brand-icon::after { content: "• ᴥ •"; width: auto; height: auto; left: 0; right: 0; bottom: 8px; background: none; color: #fff; font-size: 11px; line-height: 1; letter-spacing: 0; }
+/* 卡片：胶带换成一对猫耳朵 */
+html.lq-cat body:not(.dark-mode) .content .card:not(.card .card)::before,
+html.lq-cat body:not(.dark-mode) .content .col-12:nth-child(n) > .card::before,
+html.lq-cat body:not(.dark-mode) .content .card.mt-3::before {
+  top: -13px; left: 22px; right: auto; width: 54px; height: 16px; border-radius: 0; transform: none; box-shadow: none; opacity: 1;
+  background: linear-gradient(135deg, transparent 50%, #FFD0BA 50%) 0 100% / 18px 16px no-repeat, linear-gradient(225deg, transparent 50%, #FFD0BA 50%) 100% 100% / 18px 16px no-repeat; }
+html.lq-cat body:not(.dark-mode) .content .col-12:nth-child(2n) > .card::before { background: linear-gradient(135deg, transparent 50%, #FFC7D6 50%) 0 100% / 18px 16px no-repeat, linear-gradient(225deg, transparent 50%, #FFC7D6 50%) 100% 100% / 18px 16px no-repeat; }
+html.lq-cat body:not(.dark-mode) .card, html.lq-cat body:not(.dark-mode) .page-toolbar { border-radius: 20px !important; }
+/* 标题荧光笔：粉色；小星星换成爪印 */
+html.lq-cat body:not(.dark-mode) .lq-sec-t::after { background: #FFC7D6; }
+html.lq-cat body:not(.dark-mode) .lq-sec-t::before { content: "🐾"; color: inherit; font-size: 13px; }
+html.lq-cat body:not(.dark-mode) .lq-pts { color: #FF7A3D; }
+html.lq-cat body:not(.dark-mode) .lq-pts::before { content: "🐟 "; color: inherit; }
+html.lq-cat body:not(.dark-mode) .lq-stats { background: #FFF1E8; }
+html.lq-cat body:not(.dark-mode) .table > thead th { background: #FFF1E8 !important; color: #8A5A44; }
+html.lq-cat body:not(.dark-mode) .card-header, html.lq-cat body:not(.dark-mode) .card-footer { background: #FFF8F3 !important; }
+html.lq-cat body:not(.dark-mode) .form-control:focus, html.lq-cat body:not(.dark-mode) .form-select:focus { box-shadow: 0 0 0 4px rgba(255, 138, 76, .16); }
+/* 顶栏探头：小橘猫（两只尖耳朵 + 胡须），会眨眼，点它喵一下 */
+html.lq-cat body:not(.dark-mode) .lq-peek { height: 34px; }
+html.lq-cat body:not(.dark-mode) .lq-peek .f { background: #FFB27D; box-shadow: inset -4px -4px 0 #F2965C; top: 10px; animation: lqCatPeek 5s ease-in-out infinite; }
+html.lq-cat body:not(.dark-mode) .lq-peek .f::before, html.lq-cat body:not(.dark-mode) .lq-peek .f::after { animation: lqCatBlink 4s infinite; }
+html.lq-cat body:not(.dark-mode) .lq-peek::before, html.lq-cat body:not(.dark-mode) .lq-peek::after { content: ""; position: absolute; top: 2px; width: 0; height: 0; z-index: 0;
+  border-left: 7px solid transparent; border-right: 7px solid transparent; border-bottom: 12px solid #FFB27D; animation: lqCatPeek 5s ease-in-out infinite; }
+html.lq-cat body:not(.dark-mode) .lq-peek::before { left: 6px; transform: rotate(-14deg); } html.lq-cat body:not(.dark-mode) .lq-peek::after { right: 6px; transform: rotate(14deg); }
+html.lq-cat body:not(.dark-mode) .lq-peek .f i { background: #FF8FA8; }
+@keyframes lqCatPeek { 0%, 72%, 100% { translate: 0 0; } 82% { translate: 0 -5px; } 92% { translate: 0 0; } }
+@keyframes lqCatBlink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }

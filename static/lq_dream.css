@@ -1,0 +1,53 @@
+/* ★ 2026-11-10「主题再增加目前 10 岁左右女孩子流行的」——「梦幻星星」：
+   薰衣草紫 + 樱花粉 + 薄荷绿的马卡龙配色，满屏小星星 / 爱心，按钮是紫粉渐变带亮光，卡片顶上一道彩虹，
+   标题前面是闪闪的星星，顶栏探头的是一只原创小独角兽（金色小角 + 彩虹鬃毛）。全部原创图形，不用任何动漫角色。
+   系统设置 → 界面风格 选「梦幻星星」：后台、登录页、孩子电脑锁屏一起换。只在 html.lq-dream 下生效；夜间模式不套。 */
+html.lq-dream body:not(.dark-mode) {
+  --paper: #FBF5FF; --paper-line: transparent; --paper-edge: #EBDDF7; --ink-warm: #4B3A63; --soft-warm: #8C7BA3;
+  --primary: #A77BEA; --primary-dark: #7E54C6;
+  --sidebar-bg: #FDF8FF; --sidebar-active-bg: #A77BEA; --sidebar-hover-bg: #F3E8FF;
+  --bg: #FBF5FF; --border: #EBDDF7;
+  background-color: #FBF5FF !important;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'%3E%3Cg fill-opacity='.5'%3E%3Cpath fill='%23E9D5FF' d='M24 14l3.5 7.5L35 25l-7.5 3.5L24 36l-3.5-7.5L13 25l7.5-3.5z'/%3E%3Cpath fill='%23FFD1E3' d='M104 92c-4-6-14-3-11 5 2 5 11 10 11 10s9-5 11-10c3-8-7-11-11-5z'/%3E%3Ccircle cx='96' cy='30' r='3' fill='%23BDEFE0'/%3E%3Ccircle cx='38' cy='104' r='2.5' fill='%23FFE7A3'/%3E%3Cpath fill='%23D6F2FF' d='M66 62l2 4.5 4.5 2-4.5 2-2 4.5-2-4.5-4.5-2 4.5-2z'/%3E%3C/g%3E%3C/svg%3E"),
+    linear-gradient(160deg, #FBF5FF 0%, #FFF3F8 55%, #F2FBF8 100%) !important;
+  background-size: 140px 140px, 100% 100% !important;
+}
+html.lq-dream body:not(.dark-mode) .sidebar::before { background: linear-gradient(#FFB3D1, #C9A7F5, #9FE3CF); opacity: .55; }
+/* 品牌图标：紫粉渐变圆 + 白色大星星 */
+html.lq-dream body:not(.dark-mode) .sidebar-brand .brand-icon { background: linear-gradient(135deg, #C79BFF, #FF9EC7); box-shadow: 0 3px 0 #7E54C6; border-radius: 12px; transform: rotate(-4deg); }
+html.lq-dream body:not(.dark-mode) .sidebar-brand .brand-icon::before { display: none; }
+html.lq-dream body:not(.dark-mode) .sidebar-brand .brand-icon::after { content: "★"; background: none; color: #fff; font-size: 20px; line-height: 34px; width: 34px; height: 34px; left: 0; top: 0; bottom: auto; text-shadow: 0 0 6px rgba(255,255,255,.8); }
+/* 侧栏选中、主按钮：紫粉渐变 + 一道高光 */
+html.lq-dream body:not(.dark-mode) .sidebar-link.active, html.lq-dream body:not(.dark-mode) .sidebar-sublink.active,
+html.lq-dream body:not(.dark-mode) .btn-success, html.lq-dream body:not(.dark-mode) .btn-primary, html.lq-dream body:not(.dark-mode) .nav-pills .nav-link.active {
+  background: linear-gradient(135deg, #B48CF0, #FF9EC7) !important; border-color: transparent !important; box-shadow: 0 3px 0 #7E54C6, inset 0 1px 0 rgba(255,255,255,.45) !important; }
+/* 卡片：顶上一道彩虹（代替胶带） */
+html.lq-dream body:not(.dark-mode) .content .card:not(.card .card)::before,
+html.lq-dream body:not(.dark-mode) .content .col-12:nth-child(n) > .card::before,
+html.lq-dream body:not(.dark-mode) .content .card.mt-3::before {
+  top: -5px; left: 24px; right: auto; width: 86px; height: 10px; border-radius: 999px; transform: none; opacity: .95; box-shadow: 0 2px 6px rgba(167,123,234,.25);
+  background: linear-gradient(90deg, #FFB3D1, #FFD9A0, #FFF1A8, #BDEFE0, #B8D8FF, #D8C2FF); }
+html.lq-dream body:not(.dark-mode) .card, html.lq-dream body:not(.dark-mode) .page-toolbar { border-radius: 22px !important; box-shadow: 0 5px 0 #EBDDF7, 0 14px 30px rgba(126,84,198,.09) !important; }
+html.lq-dream body:not(.dark-mode) .card-header, html.lq-dream body:not(.dark-mode) .card-footer { background: #FDF8FF !important; }
+/* 标题：星星 + 粉紫荧光笔 */
+html.lq-dream body:not(.dark-mode) .lq-sec-t::before { content: "✨"; color: inherit; font-size: 13px; }
+html.lq-dream body:not(.dark-mode) .lq-sec-t::after { background: linear-gradient(90deg, #FFD1E3, #E9D5FF); }
+html.lq-dream body:not(.dark-mode) .lq-pts { color: #C05AA0; }
+html.lq-dream body:not(.dark-mode) .lq-pts::before { content: "💖 "; color: inherit; }
+html.lq-dream body:not(.dark-mode) .lq-stats { background: #F8F0FF; }
+html.lq-dream body:not(.dark-mode) .lq-ava { background: #C79BFF !important; box-shadow: 0 3px 0 #9A6FDA; }
+html.lq-dream body:not(.dark-mode) .col-12:nth-child(3n+2) .lq-ava { background: #FF9EC7 !important; box-shadow: 0 3px 0 #DE6FA0; }
+html.lq-dream body:not(.dark-mode) .col-12:nth-child(3n+3) .lq-ava { background: #7FD8BE !important; box-shadow: 0 3px 0 #4FB396; }
+html.lq-dream body:not(.dark-mode) .table > thead th { background: #F8F0FF !important; color: #6E559A; }
+html.lq-dream body:not(.dark-mode) .form-control:focus, html.lq-dream body:not(.dark-mode) .form-select:focus { border-color: #A77BEA; box-shadow: 0 0 0 4px rgba(167,123,234,.16); }
+html.lq-dream body:not(.dark-mode) .form-check-input:checked { background-color: #A77BEA; border-color: #A77BEA; }
+/* 顶栏探头：原创小独角兽（白脸、金色小角、彩虹刘海），角上一闪一闪 */
+html.lq-dream body:not(.dark-mode) .lq-peek { height: 40px; width: 50px; }
+html.lq-dream body:not(.dark-mode) .lq-peek .f { background: #FFFFFF; box-shadow: inset -4px -4px 0 #EFE6FA, 0 0 0 1px #E6D8F7; top: 14px; }
+html.lq-dream body:not(.dark-mode) .lq-peek .f i { background: #FFB3D1; }
+html.lq-dream body:not(.dark-mode) .lq-peek::before { content: ""; position: absolute; left: 20px; top: 0; width: 0; height: 0; z-index: 2;
+  border-left: 5px solid transparent; border-right: 5px solid transparent; border-bottom: 16px solid #FFD36B; animation: lqPeek 4s ease-in-out infinite, lqDreamTwinkle 1.6s ease-in-out infinite; }
+html.lq-dream body:not(.dark-mode) .lq-peek::after { content: ""; position: absolute; left: 8px; top: 12px; width: 32px; height: 9px; border-radius: 9px 9px 2px 2px; z-index: 2;
+  background: linear-gradient(90deg, #FFB3D1, #FFD9A0, #BDEFE0, #B8D8FF, #D8C2FF); animation: lqPeek 4s ease-in-out infinite; }
+@keyframes lqDreamTwinkle { 0%, 100% { filter: drop-shadow(0 0 0 #fff); } 50% { filter: drop-shadow(0 0 4px #FFF3B0); } }

@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% import "_ai_macros.html" as aimac %}
+{% block title %}全局设置 · 家庭答题{% endblock %}
+{% block page_title %}家庭答题 · 全局设置{% endblock %}
+{% block content %}
+<div class="row g-3 mb-3">
+  {% for lab, v in [('使用中的电脑', stats.devices), ('当前在线', stats.online), ('家庭数', stats.families), ('孩子数', stats.kids), ('答题记录', stats.records)] %}
+  <div class="col-6 col-md"><div class="stat-card"><div class="stat-label">{{ lab }}</div><div class="stat-value">{{ v }}</div></div></div>
+  {% endfor %}
+</div>
+
+<div class="card mb-3"><div class="card-header py-2 fw-semibold">服务地址（电脑配对时填的）</div>
+<form method="post" class="card-body row g-2 align-items-end" enctype="multipart/form-data">
+  <input type="hidden" name="act" value="base">
+  <div class="col-12 col-md-8"><label class="form-label small">对外地址</label>
+    <input name="lq_public_url" value="{{ public_url }}" class="form-control form-control-sm" placeholder="{{ default_url }}">
+    <div class="form-text">留空 = 用现在访问的地址（{{ default_url }}）。经反代/Cloudflare 访问时填对外的 https 域名。电脑每 30 秒同步一次，走 /api/lockquiz/sync。</div></div>
+  {# ★ 2026-11-09 现场截图「模型无法下拉选择 …… 系统自动拉取对应模型 …… 其次这个排版也需要调整」——
+     原来一堆说明挤成五六行、模型是手填框（浏览器的候选只显示和已填内容匹配的，看着像拉不下来）。
+     改成三块：① AI 服务（服务商 / 密钥 / 地址 + 状态一行）② 各用途用的模型（表格，下拉选，默认「自动匹配」）③ 作业与奖励。 #}
+  <div class="col-12"><hr class="my-2">
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <span class="fw-semibold">AI 服务</span>
+      {% if lq_ai_ready %}<span class="badge bg-success">已可用</span>{% else %}<span class="badge bg-secondary">还没配置</span>{% endif %}
+      {% if lq_ai_src %}<span class="badge bg-light text-dark border">{{ lq_ai_src }} ···{{ lq_ai_tail }}</span>{% endif %}
+      <span class="small text-secondary">看图、手写识别、讲题、语音、生成图像都用这一家（通义千问最全）；不填密钥 = 沿用「AI 智能体设置」里同一家的 Key</span>
+    </div>
+    <div class="small text-secondary mt-1">
+      {% if lq_ai_bal %}额度：{% if lq_ai_bal.ok %}<b class="text-body">{{ lq_ai_bal.currency or '' }} {{ lq_ai_bal.total }}</b> {{ lq_ai_bal.kind_label or '' }}{% else %}{{ lq_ai_bal.note or lq_ai_bal.error or '这家平台查不了余额' }}{% endif %}
+        {% if lq_ai_bal.account and lq_ai_bal.account.ok %}<span class="{{ 'text-danger fw-semibold' if lq_ai_bal.account.low else 'text-success' }}">· 账户余额 USD {{ '%.2f'|format(lq_ai_bal.account.left) }}</span>{% endif %} ·{% endif %}
+      本月 <b class="text-body">{{ '{:,}'.format(lq_tok.month) }}</b> token（约 US$ {{ '%.4f'|format(lq_cost_month) }}）· 累计 {{ '{:,}'.format(lq_tok.used) }} token
+      <a href="{{ url_for('aiusage_page') }}" class="ms-1">看明细</a></div>
+    {% if lq_ai_note %}<div class="alert alert-warning py-1 small mb-0 mt-1">⚠ {{ lq_ai_note }}</div>{% endif %}
+  </div>
+  <div class="col-12 col-md-3"><label class="form-label small">服务商</label><select name="lq_ai_provider" id="lqAiProv" class="form-select form-select-sm" autocomplete="off">
+    {% for k, pv in ai_providers.items() %}<option value="{{ k }}" data-vm="{{ lq_vision_defaults.get(k, '') }}" {% if k == lq_ai_provider %}selected{% endif %}
+      {% if k in lq_no_vision %}disabled{% endif %}>{{ pv.label }}{% if k in lq_no_vision %}（不能看图）{% elif k in lq_keyed %}（{{ lq_keyed[k] }}已配 Key）{% endif %}</option>{% endfor %}</select>
+    {% if ai_main_prov not in lq_no_vision %}<button type="button" class="btn btn-link btn-sm p-0" id="lqSameAsAi">和 AI 智能体用同一家（{{ ai_providers.get(ai_main_prov, {}).get('label', ai_main_prov) }}）</button>
+    {% else %}<div class="form-text">AI 智能体主模型现在是 {{ ai_providers.get(ai_main_prov, {}).get('label', ai_main_prov) }}（这家不能看图，这里另选）</div>{% endif %}</div>
+  <div class="col-12 col-md-3"><label class="form-label small">密钥{% if lq_ai_key_set %}（已填，留空不改）{% else %}（可不填）{% endif %}</label>
+    <input name="lq_ai_key" type="password" autocomplete="new-password" class="form-control form-control-sm" placeholder="不填 = 沿用 AI 智能体同家 Key"></div>
+  <div class="col-12 col-md-3"><label class="form-label small">接口地址（第三方平台 / Bedrock 区域才填）</label>
+    {{ aimac.base_preset('input[name="lq_ai_base_url"]') }}
+    <input name="lq_ai_base_url" value="{{ lq_ai_base }}" class="form-control form-control-sm" placeholder="留空 = 服务商默认"></div>
+  <div class="col-12 col-md-3">{{ aimac.compat_vendor_select('lq_ai_compat_vendor', lq_ai_compat_vendor) }}</div>
+
+  <div class="col-12 mt-2">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+      <span class="fw-semibold">各用途用的模型</span>
+      <span class="small text-secondary">默认「自动匹配」：系统拿这把 Key 拉一次能用的模型清单{% if lq_models.at %}（{{ lq_models.at }} 拉的，共 {{ lq_models.n }} 个）{% endif %}，每种用途挑清单里有的最合适的；用着报「模型不存在」会自动换下一个。要指定就在下拉里选。</span>
+      <button type="submit" name="lq_models_refresh" value="1" class="btn btn-sm btn-outline-secondary py-0 ms-auto">🔄 重新拉取模型清单</button>
+    </div>
+    {% if lq_models.err %}<div class="small text-warning mb-1">{{ lq_models.err }}</div>{% endif %}
+    <div class="table-responsive"><table class="table table-sm align-middle mb-1" data-no-search data-no-sort>
+      <thead><tr><th style="width:130px">用途</th><th>用在哪</th><th style="width:300px">模型</th><th style="width:34%">状态</th></tr></thead>
+      <tbody>{% for r in lq_models.rows %}
+        {% set vis_other = r.key == 'vision' and lq_ai_provider != 'qwen' %}
+        <tr><td class="fw-semibold">{{ r.name }}</td><td class="small text-secondary">{{ r.use }}</td>
+          <td>{% if r.key == 'vision' %}
+              <select name="lq_ai_vision_model" id="lqAiModel" class="form-select form-select-sm">
+                <option value="">自动匹配（现在：{{ lq_vision_defaults.get(lq_ai_provider, '') if vis_other else r.auto }}）</option>
+                {% for m in ([r.manual] if vis_other and r.manual else []) + ([] if vis_other else r.opts) %}<option value="{{ m }}" {{ 'selected' if m == r.manual }}>{{ m }}</option>{% endfor %}
+              </select>
+              <button type="button" class="btn btn-link btn-sm p-0" id="lqModelPull">拉这家全部模型</button> <span class="small text-secondary" id="lqModelMsg"></span>
+            {% else %}
+              <select name="lq_model:{{ r.key }}" class="form-select form-select-sm">
+                <option value="">自动匹配（现在：{{ r.auto }}）</option>
+                {% for m in r.opts %}<option value="{{ m }}" {{ 'selected' if m == r.manual }}>{{ m }}</option>{% endfor %}
+              </select>
+            {% endif %}</td>
+          <td class="small {{ {'ok': 'text-success', 'bad': 'text-danger', 'warn': 'text-warning', 'info': 'text-secondary'}[r.st[0]] }}">
+            {% if vis_other %}按「{{ ai_providers.get(lq_ai_provider, {}).get('label', lq_ai_provider) }}」的模型；点「拉这家全部模型」后在下拉里选能看图的{% else %}{{ r.st[1] }}{% endif %}</td></tr>
+      {% endfor %}</tbody></table></div>
+    <button type="submit" name="lq_ai_test" value="1" class="btn btn-sm btn-outline-primary">测一次看图</button>
+    <span class="small text-secondary ms-1">用上面的服务商 / Key / 看图模型发一张小图；模型这把 Key 用不了会自动换一个能用的并记下来</span>
+  </div>
+  <div class="col-12"><hr class="my-2"><span class="fw-semibold">作业与奖励</span></div>
+  <script>
+    (function () {
+      var p = document.getElementById('lqAiProv'), m = document.getElementById('lqAiModel');
+      if (!p || !m) { return; }
+      var same = document.getElementById('lqSameAsAi');
+      if (same) { same.addEventListener('click', function () { p.value = {{ ai_main_prov|tojson }}; p.dispatchEvent(new Event('change')); m.value = ''; }); }
+      // 「拉这家全部模型」：按页面上刚选的服务商 / 地址拉（不用先保存），能看图的排前面，填进下拉
+      var btn = document.getElementById('lqModelPull'), msg = document.getElementById('lqModelMsg');
+      btn.addEventListener('click', function () {
+        var b = document.querySelector('input[name="lq_ai_base_url"]');
+        msg.textContent = '拉取中…';
+        fetch('/api/ai/models?module=lq&prov=' + encodeURIComponent(p.value) + (b && b.value.trim() ? '&base=' + encodeURIComponent(b.value.trim()) : ''), { credentials: 'same-origin' })
+          .then(function (r) { return r.json(); }).then(function (d) {
+            if (!d.ok) { msg.textContent = d.msg || '拉取失败'; return; }
+            var cur = m.value, ms = (d.models || []).slice(), vis = /vl|vision|omni|4o|gpt-4\.1|gpt-5|claude|gemini|nova|llama-4|pixtral|能看图/i;
+            ms.sort(function (a, b) { return (vis.test(b.id + (b.name || '')) ? 1 : 0) - (vis.test(a.id + (a.name || '')) ? 1 : 0); });
+            while (m.options.length > 1) { m.remove(1); }
+            ms.forEach(function (x) { var o = document.createElement('option'); o.value = x.id; o.textContent = (x.name && x.name !== x.id ? x.name + ' · ' : '') + x.id; m.appendChild(o); });
+            if (cur) { m.value = cur; if (m.value !== cur) { var o2 = document.createElement('option'); o2.value = cur; o2.textContent = cur; m.insertBefore(o2, m.options[1]); m.value = cur; } }
+            msg.textContent = '已载入 ' + ms.length + ' 个（能看图的排前面）' + (d.msg ? '：' + d.msg : '');
+          }).catch(function () { msg.textContent = '拉取失败'; });
+      });
+    })();
+  </script>
+  {# ★ 2026-10-22「批改作业不用 AI 最好了，AI 费用会很高」 #}
+  <div class="col-12 col-md-6"><label class="form-label small">作业批改方式 <span class="{{ 'text-success' if lq_ocr_ok else 'text-danger' }}">· 本机识别{{ '可用' if lq_ocr_ok else '不可用（发版后自动装好）' }}</span></label>
+    <select name="lq_hw_mode" class="form-select form-select-sm">{% for k, t in lq_hw_modes %}<option value="{{ k }}" {% if k == lq_hw_mode %}selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+    <div class="form-text">本机批改：照片里的计算题由服务器自己识别、程序重算判对错，不花 AI 的钱；孩子那边只看到哪题错了和讲解（不给答案）。</div></div>
+  <div class="col-6 col-md-3"><label class="form-label small">作业打卡奖励积分（每天第一份）</label>
+    <input type="number" name="lq_hw_points" value="{{ lq_hw_points }}" min="0" max="100" class="form-control form-control-sm"></div>
+  {# ★ 2026-09-29：同步课堂没有这一课 → AI 生成老师讲课视频（EMO）。家长只管上限，别的全自动 #}
+  <div class="col-6 col-md-3"><label class="form-label small">AI 老师视频每月上限（元）<span class="text-secondary">· 本月已花 {{ '%.2f'|format(lq_aiv_spent) }}</span></label>
+    <input type="number" name="lq_aiv_cap" value="{{ '%g'|format(lq_aiv_cap) }}" min="0" max="10000" step="1" class="form-control form-control-sm"></div>
+  <div class="col-6 col-md-3"><label class="form-label small">AI 老师形象（{{ {'upload': '已上传', 'ai': 'AI 画的卡通老师'}.get(lq_aiv_avatar, '还没有，首次生成时自动画') }}）</label>
+    <input type="file" name="lq_aiv_avatar" accept="image/png,image/jpeg" class="form-control form-control-sm" title="正面、脸清楚的半身像；不建议用真人照片"></div>
+  {# ★ 2026-10-25「AI 老师视频的课程也可以；需要自动生成，每天课程不一样」 #}
+  <div class="col-6 col-md-3"><label class="form-label small">每日 AI 老师课（按课本进度每天自动出一节，语音 + 课件，几分钱一节）</label>
+    <select name="lq_daily_lesson" class="form-select form-select-sm"><option value="1" {{ 'selected' if lq_daily_on }}>开</option><option value="0" {{ '' if lq_daily_on else 'selected' }}>关</option></select></div>
+  <div class="col-6 col-md-3"><label class="form-label small">同步课堂奖励积分（看完小测满 60 分，每天一次）</label>
+    <input type="number" name="lq_sync_points" value="{{ lq_sync_points }}" min="0" max="100" class="form-control form-control-sm"></div>
+  <div class="col-6 col-md-3"><label class="form-label small">课本跟读奖励积分（小测满 60 分，每天一次）</label>
+    <input type="number" name="lq_read_points" value="{{ lq_read_points }}" min="0" max="100" class="form-control form-control-sm"></div>
+  <div class="col-6 col-md-2"><label class="form-label small">打卡视频保留（天）</label>
+    <input type="number" name="lq_ck_days" value="{{ lq_ck_days }}" min="1" max="365" class="form-control form-control-sm"></div>
+  <div class="col-6 col-md-2"><label class="form-label small">答题照片保留（天）</label>
+    <input type="number" name="lq_photo_days" value="{{ photo_days }}" min="1" max="365" class="form-control form-control-sm"></div>
+  <div class="col-6 col-md-2"><button class="btn btn-primary btn-sm">保存</button></div>
+</form></div>
+
+<div class="card"><div class="card-header py-2 fw-semibold">默认奖励档位（没自己设过的家庭都按这个）</div>
+<form method="post" class="card-body">
+  <input type="hidden" name="act" value="tiers">
+  <div class="alert alert-light border small py-2">现在：<b>{{ tier_text }}</b></div>
+  <label class="d-block mb-2"><input type="checkbox" name="enabled" value="1" {% if rw.enabled %}checked{% endif %}> 默认开启答题奖励</label>
+  <div class="table-responsive"><table class="table table-sm align-middle" data-no-search data-no-sort>
+    <thead><tr><th style="width:120px">最低分</th><th style="width:120px">奖励积分</th><th>档位名称</th><th style="width:60px">删除</th></tr></thead>
+    <tbody>{% for t in (rw.tiers or []) + [{'min': '', 'points': '', 'label': ''}] %}{% set i = loop.index0 %}
+      <tr><td><input type="number" name="t-{{ i }}-min" value="{{ t.min }}" min="0" max="100" class="form-control form-control-sm" placeholder="新增"></td>
+        <td><input type="number" name="t-{{ i }}-points" value="{{ t.points }}" min="0" class="form-control form-control-sm"></td>
+        <td><input name="t-{{ i }}-label" value="{{ t.label }}" maxlength="20" class="form-control form-control-sm"></td>
+        <td class="text-center">{% if t.min != '' %}<input type="checkbox" name="t-{{ i }}-del" value="1">{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+  <div class="row g-2"><div class="col-6 col-md-3"><label class="form-label small">每天最多奖励几次</label>
+    <input type="number" name="daily_cap" value="{{ rw.daily_cap }}" min="0" max="50" class="form-control form-control-sm"></div></div>
+  <div class="form-text">默认档位不能带「直接送奖品」—— 奖品是各家庭自己设的。</div>
+  <button class="btn btn-primary mt-3">保存默认档位</button>
+</form></div>
+{% endblock %}

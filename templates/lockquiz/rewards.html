@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}奖励设置 · 家庭答题{% endblock %}
+{% block page_title %}奖励设置{% endblock %}
+{% block content %}
+{# ★ 2026-09-25 现场：「90 分的奖励跟 80 分不一样，跟 70 分又不一样；低于 70 分（含 69 分）没有」。
+   档位按「最低分」从高到低匹配；分数小数舍去（69.9 按 69 算）。口径在 lockquiz_rules.py。 #}
+{% set ro = not can_edit %}
+<div class="card mb-3"><div class="card-header py-2 fw-semibold"><i class="bi bi-trophy"></i> 得分档位
+  <span class="text-secondary fw-normal small">{{ '（本家庭自定义）' if custom else '（正在用系统默认）' }}</span></div>
+<form method="post" class="card-body">
+  <input type="hidden" name="act" value="tiers">
+  <div class="alert alert-light border small py-2">现在的规则：<b>{{ tier_text }}</b></div>
+  <label class="d-block mb-2"><input type="checkbox" name="enabled" value="1" {% if rw.enabled %}checked{% endif %} {% if ro %}disabled{% endif %}> 开启答题奖励</label>
+  <div class="small text-secondary mb-2">得分 = 答对 ÷ 作答 × 100，小数舍去。分数 ≥ 某档「最低分」就进这一档（从高往低找）；低于最低一档没有奖励。
+    家长解锁的那次不算分、不奖励。</div>
+  <div class="table-responsive"><table class="table table-sm align-middle" data-no-search data-no-sort>
+    <thead><tr><th style="width:110px">最低分</th><th style="width:110px">奖励积分</th><th>档位名称</th><th>同时直接奖励（可选）</th><th style="width:60px">删除</th></tr></thead>
+    <tbody>
+    {% for t in (rw.tiers or []) + [{'min': '', 'points': '', 'label': '', 'prize_id': none}] %}{% set i = loop.index0 %}
+      <tr>
+        <td><input type="number" name="t-{{ i }}-min" value="{{ t.min }}" min="0" max="100" class="form-control form-control-sm" placeholder="新增" {% if ro %}disabled{% endif %}></td>
+        <td><input type="number" name="t-{{ i }}-points" value="{{ t.points }}" min="0" class="form-control form-control-sm" {% if ro %}disabled{% endif %}></td>
+        <td><input name="t-{{ i }}-label" value="{{ t.label }}" maxlength="20" class="form-control form-control-sm" placeholder="如：优秀" {% if ro %}disabled{% endif %}></td>
+        <td><select name="t-{{ i }}-prize" class="form-select form-select-sm" {% if ro %}disabled{% endif %}><option value="">不直接送</option>
+          {% for p in prizes if p.is_active %}<option value="{{ p.id }}" {% if t.prize_id == p.id %}selected{% endif %}>{{ p.name }}</option>{% endfor %}</select></td>
+        <td class="text-center">{% if t.min != '' %}<input type="checkbox" name="t-{{ i }}-del" value="1" {% if ro %}disabled{% endif %}>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody></table></div>
+  <div class="row g-2 align-items-end">
+    <div class="col-6 col-md-3"><label class="form-label small">每个孩子每天最多奖励几次</label>
+      <input type="number" name="daily_cap" value="{{ rw.daily_cap }}" min="0" max="50" class="form-control form-control-sm" {% if ro %}disabled{% endif %}>
+      <div class="form-text">0 = 不限；超出的只记分不奖励（防反复答题刷分）</div></div>
+    <div class="col-6 col-md-3"><label class="form-label small">一天重启超过几次开始扣分（0 = 不扣）</label>
+      <input type="number" name="reboot_limit" value="{{ rw.reboot_limit }}" min="0" max="20" class="form-control form-control-sm" {% if ro %}disabled{% endif %}></div>
+    <div class="col-6 col-md-3"><label class="form-label small">超过后每次重启扣几分</label>
+      <input type="number" name="reboot_penalty" value="{{ rw.reboot_penalty }}" min="0" max="1000" class="form-control form-control-sm" {% if ro %}disabled{% endif %}>
+      <div class="form-text">扣「重启前最后用这台电脑的孩子」；积分不够扣就记成欠分，以后得分先抵扣</div></div>
+  </div>
+  {% if can_edit %}<div class="d-flex gap-2 mt-3"><button class="btn btn-primary">保存档位</button>
+    {% if custom %}<button form="lqResetForm" class="btn btn-outline-secondary" onclick="return confirm('恢复为系统默认档位？')">恢复系统默认</button>{% endif %}</div>{% endif %}
+</form></div>
+{# 「恢复默认」单独一张表单：跟保存档位共用一张的话，两个 act 同时提交，只会认到第一个 #}
+<form method="post" id="lqResetForm"><input type="hidden" name="act" value="reset"></form>
+
+<div class="card" id="prizes"><div class="card-header py-2 fw-semibold"><i class="bi bi-gift"></i> 奖品（礼品 / 零食 / 电脑时间）</div>
+<div class="card-body">
+  <div class="small text-secondary mb-2">孩子用积分换。「电脑时间」类在你点「已兑现」后，孩子电脑自动放行对应分钟数。库存留空 = 不限量。</div>
+  <div class="table-responsive"><table class="table table-sm align-middle">
+    <thead class="table-light"><tr><th>奖品</th><th>类别</th><th class="text-end">所需积分</th><th class="text-end">库存</th><th class="text-end">电脑时间(分钟)</th><th>备注</th><th>状态</th><th></th></tr></thead>
+    <tbody>
+    {% for p in prizes %}
+      <tr {% if not p.is_active %}class="text-secondary"{% endif %}>
+        <td>{{ p.name }}</td><td>{{ dict(kinds).get(p.kind, p.kind) }}</td><td class="text-end">{{ p.cost }}</td>
+        <td class="text-end">{{ p.stock if p.stock is not none else '不限' }}</td><td class="text-end">{{ p.minutes or '' }}</td>
+        <td class="small">{{ p.note or '' }}</td><td>{{ '上架' if p.is_active else '已下架' }}</td>
+        <td class="text-nowrap">{% if can_edit %}
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#lqPz{{ p.id }}">编辑</button>
+          <form method="post" class="d-inline"><input type="hidden" name="act" value="prize_toggle"><input type="hidden" name="pid" value="{{ p.id }}">
+            <button class="btn btn-sm btn-outline-secondary">{{ '下架' if p.is_active else '上架' }}</button></form>{% endif %}</td>
+      </tr>
+    {% else %}<tr><td colspan="8" class="text-center text-secondary py-3">还没有奖品。先加几样：一包零食 50 分、30 分钟电脑时间 80 分、一本漫画书 300 分……</td></tr>{% endfor %}
+    </tbody></table></div>
+  {% if can_edit %}<button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#lqPz0"><i class="bi bi-plus-lg"></i> 新增奖品</button>{% endif %}
+</div></div>
+
+{% if can_edit %}
+{% for p in prizes + [none] %}{% set pid = p.id if p else 0 %}
+<div class="modal fade" id="lqPz{{ pid }}" tabindex="-1"><div class="modal-dialog"><form class="modal-content" method="post">
+  <input type="hidden" name="act" value="prize_save"><input type="hidden" name="pid" value="{{ pid or '' }}">
+  <div class="modal-header"><h5 class="modal-title">{{ '编辑奖品' if p else '新增奖品' }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body row g-2">
+    <div class="col-12"><label class="form-label small">名称</label><input name="name" value="{{ p.name if p else '' }}" maxlength="60" class="form-control" required></div>
+    <div class="col-6"><label class="form-label small">类别</label><select name="kind" class="form-select">
+      {% for k, v in kinds %}<option value="{{ k }}" {% if p and p.kind == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
+    <div class="col-6"><label class="form-label small">所需积分</label><input type="number" name="cost" min="0" value="{{ p.cost if p else '' }}" class="form-control" required></div>
+    <div class="col-6"><label class="form-label small">库存（留空=不限）</label><input type="number" name="stock" min="0" value="{{ p.stock if p and p.stock is not none else '' }}" class="form-control"></div>
+    <div class="col-6"><label class="form-label small">电脑时间分钟数（仅“电脑时间”）</label><input type="number" name="minutes" min="1" value="{{ p.minutes if p and p.minutes else '' }}" class="form-control"></div>
+    <div class="col-12"><label class="form-label small">备注</label><input name="note" value="{{ p.note if p and p.note else '' }}" maxlength="200" class="form-control"></div>
+  </div>
+  <div class="modal-footer"><button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">取消</button><button class="btn btn-primary btn-sm">保存</button></div>
+</form></div></div>
+{% endfor %}
+{% endif %}
+{% endblock %}

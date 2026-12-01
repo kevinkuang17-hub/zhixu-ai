@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}操作日志{% endblock %}
+{% block page_title %}操作日志{% endblock %}
+{% block content %}
+<form class="d-flex gap-2 mb-2" method="get"><input name="q" class="form-control form-control-sm" style="max-width:260px" value="{{ kw }}" placeholder="账号 / 对象 / 内容"><button class="btn btn-outline-secondary btn-sm">查询</button></form>
+<div class="card"><div class="table-responsive"><table class="table table-sm mb-0 small">
+<thead><tr><th>时间</th><th>账号</th><th>动作</th><th>模块</th><th>对象</th><th>内容</th><th>IP</th></tr></thead><tbody>
+{% for r in rows %}<tr><td class="text-nowrap">{{ r.created_at.strftime('%m-%d %H:%M:%S') if r.created_at else '' }}</td><td>{{ r.username }}</td><td>{{ r.action }}</td><td>{{ r.module }}</td><td>{{ r.target }}</td><td style="white-space:normal;min-width:240px">{{ r.detail or '' }}</td><td>{{ r.ip or '' }}</td></tr>
+{% else %}<tr><td colspan="7" class="text-secondary">没有记录</td></tr>{% endfor %}
+</tbody></table></div></div>
+{% endblock %}

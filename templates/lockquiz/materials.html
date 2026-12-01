@@ -1,0 +1,229 @@
+{% extends "base.html" %}
+{% block title %}作业资料 · 家庭答题{% endblock %}
+{% block scripts %}
+<script>
+// ★ 2026-10-14 视频 / 大文件分片上传：每片 {{ (chunk / 1048576)|int }}MB 依次传，显示进度；网站前面的反向代理限制单次上传大小，整段视频一次传会被挡（413）
+(function () {
+  var CH = {{ chunk }}, VMAX = {{ video_max }};
+  var form = document.getElementById('lqMatForm'), bar = document.getElementById('lqMatBar'), tip = document.getElementById('lqMatTip'), go = document.getElementById('lqMatGo');
+  window.lqMatDel = function (f) { otConfirm('删除「' + f.dataset.del + '」？孩子那边就看不到了', '删除').then(function (y) { if (y) { f.onsubmit = null; f.submit(); } }); return false; };
+  function isVid(n) { return /\.(mp4|m4v|mov|webm|ogv|mp3|m4a|wav)$/i.test(n); }   // 视频 / 音频（2026-10-18 加 MP3）走分片上传
+  function rid() { var a = new Uint8Array(12); (window.crypto || window.msCrypto).getRandomValues(a); return Array.prototype.map.call(a, function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }
+  function post(fd) { return fetch('{{ url_for('lq_material_chunk') }}', { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+    .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'HTTP ' + r.status }; }).then(function (d) { d._st = r.status; return d; }); }); }
+  function sendFile(file, multi, done0, totalBytes) {
+    var up = rid(), total = Math.max(1, Math.ceil(file.size / CH)), base = new FormData(form);
+    function one(i, tries) {
+      var fd = new FormData();
+      ['member', 'subject', 'title', 'note', 'show_until'].forEach(function (k) { fd.append(k, base.get(k) || ''); });
+      fd.append('up', up); fd.append('idx', i); fd.append('total', total); fd.append('name', file.name); fd.append('multi', multi ? '1' : '0');
+      fd.append('chunk', file.slice(i * CH, Math.min(file.size, (i + 1) * CH)), 'chunk');
+      return post(fd).then(function (d) {
+        if (d._st === 409 && d.resume != null) { return one(d.resume, tries); }          // 断线后从服务器已收到的位置续传
+        if (!d.ok) { if (tries < 3 && (!d._st || d._st >= 500)) { return one(i, tries + 1); } throw new Error(d.error || '上传失败'); }
+        var got = done0 + Math.min(file.size, (i + 1) * CH);
+        bar.firstElementChild.style.width = Math.round(got * 100 / totalBytes) + '%';
+        tip.textContent = '正在传「' + file.name + '」 ' + (got / 1048576).toFixed(1) + ' / ' + (totalBytes / 1048576).toFixed(1) + ' MB';
+        return d.done ? d : one(i + 1, 0);
+      }, function () { if (tries < 3) { return new Promise(function (ok) { setTimeout(ok, 1500); }).then(function () { return one(i, tries + 1); }); } throw new Error('网络断了，没传完'); });
+    }
+    return one(0, 0);
+  }
+  form.addEventListener('submit', function (e) {
+    var files = Array.prototype.slice.call(form.querySelector('input[type=file]').files || []);
+    if (!files.some(function (f) { return isVid(f.name) || f.size > 40 * 1048576; })) { return; }   // 只有小文件：照原来整表单提交
+    e.preventDefault();
+    var big = files.filter(function (f) { return isVid(f.name) && f.size > VMAX; })[0];
+    if (big) { otAlert('「' + big.name + '」超过 1GB，请压缩后再传'); return; }
+    var tot = files.reduce(function (s, f) { return s + f.size; }, 0), done = 0, warns = [], i = 0;
+    go.disabled = true; bar.classList.remove('d-none');
+    (function next() {
+      if (i >= files.length) {
+        tip.textContent = '';
+        otAlert('已上传 ' + files.length + ' 个，孩子在答题页和电脑锁屏的「📎 作业资料」里就能看到 / 直接播放' + (warns.length ? '\n\n' + warns.join('\n') : ''), '上传完成').then(function () { location.reload(); });
+        return;
+      }
+      var f = files[i];
+      sendFile(f, files.length > 1, done, tot).then(function (d) { if (d.warn) { warns.push(d.warn); } done += f.size; i++; next(); })
+        .catch(function (er) { go.disabled = false; bar.classList.add('d-none'); otAlert('「' + f.name + '」没传上：' + er.message + (i ? '（前面 ' + i + ' 个已传好）' : ''), '上传失败').then(function () { if (i) { location.reload(); } }); });
+    })();
+  });
+})();
+</script>
+<script>
+// ★ 2026-10-15「上传了可以点击马上展示到电脑端，避免孩子不看」：推送到电脑 → 20 秒内全屏弹出；下面实时显示弹出了没有、看了多久
+(function () {
+  var CSRF = (document.querySelector('meta[name=csrf-token]') || {}).content || '';
+  function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function post(url, data) {
+    var fd = new FormData(); Object.keys(data || {}).forEach(function (k) { fd.append(k, data[k]); }); fd.append('csrf_token', CSRF);
+    return fetch(url, { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRFToken': CSRF } })
+      .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'HTTP ' + r.status }; }); });
+  }
+  function draw(st) {
+    Object.keys(st || {}).forEach(function (mid) {
+      var box = document.querySelector('.lq-push-st[data-mid="' + mid + '"]'); if (!box) { return; }
+      box.innerHTML = (st[mid] || []).map(function (x) {
+        return '<div class="small ' + esc(x.cls) + '">' + esc(x.text) + (x.cancel && box.dataset.edit ? ' <a href="#" class="lq-push-x" data-pid="' + x.pid + '">取消</a>' : '') + '</div>';
+      }).join('');
+    });
+  }
+  function live() { return Array.prototype.some.call(document.querySelectorAll('.lq-push-st .text-primary,.lq-push-st .text-warning,.lq-push-st .text-success'), function (el) { return !/✅/.test(el.textContent); }); }
+  function poll() {
+    var ids = Array.prototype.map.call(document.querySelectorAll('.lq-push-st'), function (el) { return el.dataset.mid; });
+    if (!ids.length) { return; }
+    fetch('{{ url_for('lq_material_push_status') }}?ids=' + ids.join(','), { credentials: 'same-origin' }).then(function (r) { return r.json(); })
+      .then(function (d) { if (d.ok) { draw(d.status); } }).catch(function () {}).then(function () { setTimeout(poll, live() ? 5000 : 30000); });
+  }
+  draw({{ push_status|tojson }});
+  setTimeout(poll, live() ? 5000 : 30000);
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest('.lq-push-go');
+    if (b) {
+      ev.preventDefault();
+      otPick({ title: '推送到电脑：' + b.dataset.title, value: '0',
+               label: '点「确定」后，孩子电脑 20 秒内全屏弹出这份资料（没锁屏也弹，正在看的视频 / 音乐先暂停；正在答题就答完再弹）。孩子至少要看多久才能关？',
+               options: [{ value: '0', label: '不限，看了就能关' }, { value: '60', label: '至少看 1 分钟' }, { value: '180', label: '至少看 3 分钟' },
+                         { value: '300', label: '至少看 5 分钟' }, { value: '600', label: '至少看 10 分钟' }] })
+        .then(function (v) {
+          if (v == null) { return; }
+          b.disabled = true;
+          post(b.dataset.url, { min_seconds: v }).then(function (d) {
+            b.disabled = false;
+            if (!d.ok) { otAlert(d.error || '推送失败', '推送失败'); return; }
+            draw(d.status); otToast ? otToast(d.msg.split('\n')[0], 'success') : null;
+            if (d.msg.indexOf('\n') >= 0) { otAlert(d.msg, '已推送（注意）'); }
+            setTimeout(poll, 5000);
+          }, function () { b.disabled = false; otAlert('网络出错，没推送出去', '推送失败'); });
+        });
+      return;
+    }
+    var x = ev.target.closest('.lq-push-x');
+    if (x) {
+      ev.preventDefault();
+      otConfirm('取消这次推送？电脑还没弹出的就不弹了', '取消推送').then(function (y) {
+        if (y) { post('{{ url_for('lq_material_push_cancel', pid=0) }}'.replace('/0/', '/' + x.dataset.pid + '/'), {}).then(function (d) { if (d.ok) { draw(d.status); } }); }
+      });
+    }
+  });
+})();
+</script>
+<script>
+// ★ 2026-10-22 拖动排序（电脑上按这个顺序显示 / 播放）/ 全选删除 / 按顺序推送选中 / 播放方式 / 选中时长合计
+(function () {
+  var CSRF = (document.querySelector('meta[name=csrf-token]') || {}).content || '';
+  function post(data) {
+    var fd = new FormData(); Object.keys(data).forEach(function (k) { fd.append(k, data[k]); }); fd.append('csrf_token', CSRF);
+    return fetch(location.pathname, { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRFToken': CSRF } }).then(function (r) { return r.json(); });
+  }
+  function fmt(n) { n = Math.round(n); var h = Math.floor(n / 3600), m = Math.floor(n / 60) % 60, s = n % 60; return (h ? h + ':' + ('0' + m).slice(-2) : m) + ':' + ('0' + s).slice(-2); }
+  document.addEventListener('DOMContentLoaded', function () {
+    var tb = document.querySelector('#lqMatTbl tbody'); if (!tb || !document.getElementById('lqSelAll')) { return; }
+    var all = document.getElementById('lqSelAll'), info = document.getElementById('lqSelInfo'), bP = document.getElementById('lqPushSel'), bD = document.getElementById('lqDelSel');
+    function sel() { return Array.prototype.filter.call(tb.querySelectorAll('.lq-sel'), function (c) { return c.checked; }); }
+    function upd() {
+      var s = sel(), dur = s.reduce(function (a, c) { return a + (+c.closest('tr').dataset.dur || 0); }, 0);
+      info.textContent = s.length ? '已选 ' + s.length + ' 份' + (dur ? '，合计 ' + fmt(dur) : '') : '';
+      bP.disabled = bD.disabled = !s.length; all.checked = s.length && s.length === tb.querySelectorAll('.lq-sel').length;
+    }
+    all.addEventListener('change', function () { tb.querySelectorAll('.lq-sel').forEach(function (c) { c.checked = all.checked; }); upd(); });
+    tb.addEventListener('change', function (e) { if (e.target.classList.contains('lq-sel')) { upd(); } });
+    function ids(list) { return list.map(function (c) { return c.value; }).join(','); }
+    bD.addEventListener('click', function () {
+      var s = sel(); otConfirm('删除选中的 ' + s.length + ' 份资料？孩子那边就看不到了', '删除选中').then(function (y) {
+        if (!y) { return; } post({ act: 'bulk_delete', ids: ids(s) }).then(function (d) { if (d.ok) { s.forEach(function (c) { c.closest('tr').remove(); }); upd(); otToast && otToast(d.msg, 'success'); } else { otAlert(d.error); } });
+      });
+    });
+    bP.addEventListener('click', function () {
+      var s = sel();
+      var order = Array.prototype.map.call(tb.querySelectorAll('tr[data-id]'), function (tr) { return tr.dataset.id; }).filter(function (id) { return s.some(function (c) { return c.value === id; }); });
+      otPick({ title: '按顺序推送选中的 ' + s.length + ' 份', value: '0', label: '孩子电脑 20 秒内弹出，按下面排好的顺序、按「电脑上播放方式」依次 / 循环播放。至少看多久才能关？',
+               options: [{ value: '0', label: '不限' }, { value: '300', label: '至少 5 分钟' }, { value: '600', label: '至少 10 分钟' }, { value: '1200', label: '至少 20 分钟' }, { value: '1800', label: '至少 30 分钟' }] })
+        .then(function (v) {
+          if (v == null) { return; }
+          var fd = new FormData(); fd.append('ids', order.join(',')); fd.append('min_seconds', v); fd.append('csrf_token', CSRF);
+          fetch('{{ url_for('lq_material_push_many') }}', { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRFToken': CSRF } })
+            .then(function (r) { return r.json(); }).then(function (d) { if (d.ok) { otAlert(d.msg, '已推送').then(function () { location.reload(); }); } else { otAlert(d.error, '推送失败'); } });
+        });
+    });
+    var pm = document.getElementById('lqPlayMode');
+    var ns = document.getElementById('lqNoSkip');
+    if (ns) { ns.addEventListener('change', function () { post({ act: 'noskip', on: ns.checked ? '1' : '' }).then(function (d) { if (d.ok) { otToast && otToast(d.msg, 'success'); } else { otAlert(d.error); } }); }); }
+    if (pm) { pm.addEventListener('change', function () { post({ act: 'play_mode', mode: pm.value }).then(function (d) { if (d.ok) { otToast && otToast(d.msg, 'success'); } else { otAlert(d.error); } }); }); }
+    var drag = null;
+    tb.addEventListener('dragstart', function (e) { var h = e.target.closest('.lq-drag'); if (!h) { e.preventDefault(); return; } drag = h.closest('tr'); drag.style.opacity = '.45'; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', drag.dataset.id); } catch (x) { /* IE */ } });
+    tb.addEventListener('dragover', function (e) {
+      if (!drag) { return; } e.preventDefault();
+      var tr = e.target.closest('tr[data-id]'); if (!tr || tr === drag) { return; }
+      var r = tr.getBoundingClientRect(); tb.insertBefore(drag, (e.clientY - r.top) > r.height / 2 ? tr.nextSibling : tr);
+    });
+    tb.addEventListener('dragend', function () {
+      if (!drag) { return; } drag.style.opacity = ''; drag = null;
+      post({ act: 'order', ids: Array.prototype.map.call(tb.querySelectorAll('tr[data-id]'), function (tr) { return tr.dataset.id; }).join(',') })
+        .then(function (d) { if (d.ok) { otToast && otToast(d.msg, 'success'); } else { otAlert(d.error); } });
+    });
+    upd();
+  });
+})();
+</script>
+{% endblock %}
+{% block page_title %}作业资料{% endblock %}
+{% block content %}
+{# ★ 2026-10-07「家庭作业还需要做比如画画参考图的上传，展示在前端；图片、PDF、Excel 都要能看，能上下滑动」
+   家长在这里传，孩子在答题页（iPad / 电脑锁屏打开的网页）「📎 作业资料」标签里看：图片 / PDF 一页页竖着排，Excel 画成表格，都能滑动。 #}
+<div class="card mb-3"><div class="card-header"><b>上传资料</b> <span class="small text-secondary">图片（画画参考图）、PDF、Excel / CSV、Word（每个最大 50MB）、<b>视频</b> MP4 / MOV / WebM、<b>音频</b> MP3 / M4A / WAV（每个最大 1GB，孩子在答题页和电脑锁屏上直接播放，不用下载）；一次可选多个</span></div>
+<div class="card-body">
+  <form method="post" enctype="multipart/form-data" class="row g-2" id="lqMatForm">
+    <div class="col-md-6"><label class="form-label small mb-0">文件</label>
+      <input type="file" name="files" multiple required class="form-control form-control-sm" accept="image/*,.pdf,.xlsx,.xlsm,.xls,.csv,.docx,video/mp4,video/quicktime,video/webm,.mp4,.m4v,.mov,.webm,.ogv,audio/mpeg,audio/mp4,audio/wav,.mp3,.m4a,.wav"></div>
+    <div class="col-md-3"><label class="form-label small mb-0">给谁看</label>
+      <select name="member" class="form-select form-select-sm"><option value="">家里所有孩子</option>
+        {% for m in members %}<option>{{ m }}</option>{% endfor %}</select></div>
+    <div class="col-md-3"><label class="form-label small mb-0">科目</label>
+      <input name="subject" class="form-control form-control-sm" list="lqSubj" placeholder="美术 / 语文 / 数学…">
+      <datalist id="lqSubj"><option>美术</option><option>语文</option><option>数学</option><option>英语</option><option>科学</option><option>手工</option></datalist></div>
+    <div class="col-md-4"><label class="form-label small mb-0">标题（选多个文件时作为前缀）</label><input name="title" class="form-control form-control-sm" placeholder="如：秋天的树 参考图"></div>
+    <div class="col-md-5"><label class="form-label small mb-0">要求 / 说明（孩子会看到）</label><input name="note" class="form-control form-control-sm" placeholder="如：照着画，涂上颜色，周五前拍照交"></div>
+    <div class="col-md-3"><label class="form-label small mb-0">显示到哪天（空 = 一直）</label><input type="date" name="show_until" class="form-control form-control-sm" min="{{ today }}"></div>
+    <div class="col-12 d-flex align-items-center gap-2"><button class="btn btn-sm btn-primary" id="lqMatGo"><i class="bi bi-upload"></i> 上传</button>
+      <div class="progress flex-grow-1 d-none" id="lqMatBar" style="height:18px;max-width:520px"><div class="progress-bar progress-bar-striped progress-bar-animated" style="width:0%"></div></div>
+      <span class="small text-secondary" id="lqMatTip"></span></div>
+  </form>
+</div></div>
+
+{% set _tot = mats|selectattr('duration')|map(attribute='duration')|select('gt', 0)|sum %}
+<div class="card"><div class="card-header d-flex align-items-center gap-2 flex-wrap"><b>已上传（{{ mats|length }}）</b>
+  {% if _tot %}<span class="small text-secondary" title="所有音频 / 视频加起来的时长">音视频合计 <b>{{ lq_fmt_dur(_tot) }}</b></span>{% endif %}
+  {% if current_user.has_perm('lockquiz.edit') %}
+  <span class="ms-auto d-flex align-items-center gap-2 flex-wrap">
+    <label class="small text-secondary mb-0">电脑上播放方式</label>
+    <select class="form-select form-select-sm" id="lqPlayMode" style="width:auto" data-search="off">{% for k, lb in play_modes %}<option value="{{ k }}" {{ 'selected' if k == play_mode }}>{{ lb }}</option>{% endfor %}</select>
+    <label class="form-check form-switch small mb-0" title="孩子只能往回拖、不能往前跳；「10 秒 »」按钮变灰"><input class="form-check-input" type="checkbox" id="lqNoSkip" {{ 'checked' if no_skip }}> 不许快进</label>
+    <span class="small text-secondary" id="lqSelInfo"></span>
+    <button type="button" class="btn btn-sm btn-primary" id="lqPushSel" disabled title="选中的几份按下面排好的顺序一起推送，孩子电脑按播放方式依次 / 循环播放">📺 按顺序推送选中</button>
+    <button type="button" class="btn btn-sm btn-outline-danger" id="lqDelSel" disabled><i class="bi bi-trash3"></i> 删除选中</button>
+  </span>{% endif %}</div>
+<div class="card-body p-0"><div class="table-responsive"><table class="table table-sm align-middle mb-0" id="lqMatTbl">
+  <thead class="table-light"><tr>{% if current_user.has_perm('lockquiz.edit') %}<th style="width:28px"><input type="checkbox" class="form-check-input" id="lqSelAll" title="全选"></th><th style="width:26px" title="按住拖动调整顺序（电脑上按这个顺序显示 / 播放）">⇅</th>{% endif %}<th style="width:84px">预览</th><th>标题</th><th>给谁</th><th>科目</th><th>要求</th><th>显示到</th><th>上传</th><th>推送到电脑</th><th></th></tr></thead>
+  <tbody>{% for m in mats %}<tr data-id="{{ m.id }}" data-dur="{{ m.duration if m.duration and m.duration > 0 else 0 }}">
+    {% if current_user.has_perm('lockquiz.edit') %}<td><input type="checkbox" class="form-check-input lq-sel" value="{{ m.id }}"></td><td class="lq-drag text-secondary" style="cursor:grab" title="按住拖动调整顺序" draggable="true">⋮⋮</td>{% endif %}
+    <td>{% if m.kind == 'video' %}<a href="{{ url_for('lq_material_file', mid=m.id) }}" target="_blank" rel="noopener" class="fs-3 text-decoration-none" title="在线播放">🎬</a>
+      {% elif m.kind == 'audio' %}<a href="{{ url_for('lq_material_file', mid=m.id) }}" target="_blank" rel="noopener" class="fs-3 text-decoration-none" title="在线播放">🎵</a>
+      {% elif m.kind == 'image' %}<a href="{{ url_for('lq_material_file', mid=m.id) }}" target="_blank" rel="noopener"><img src="{{ url_for('lq_material_file', mid=m.id) }}" alt="" loading="lazy" style="width:72px;height:54px;object-fit:cover;border-radius:6px"></a>
+      {% else %}<a href="{{ url_for('lq_material_file', mid=m.id) }}" target="_blank" rel="noopener" class="fs-3 text-decoration-none">{{ {'pdf': '📕', 'excel': '📊', 'word': '📝'}.get(m.kind, '📎') }}</a>{% endif %}</td>
+    {%- set _fm = lq_mat_fmt(m.file_name, m.kind) %}
+    <td><span class="badge text-bg-{{ _fm[1] }} me-1" title="文件格式">{{ _fm[0] }}</span><b>{{ m.title }}</b>{% if m.duration and m.duration > 0 %} <span class="badge text-bg-light border ms-1" title="播放时长">⏱ {{ lq_fmt_dur(m.duration) }}</span>{% endif %}<div class="small text-secondary">{{ m.file_name }} · {{ (m.size / 1024 / 1024)|round(1) }} MB
+      {%- set _vs = (vtx or {}).get(m.id) %}{% if _vs == 'running' %} <span class="badge bg-warning text-dark" title="H.265（HEVC）/ MOV 孩子电脑放不了，服务器正在自动转成 H.264，刷新页面看进度">转码中…</span>
+      {%- elif _vs == 'ok' %} <span class="badge bg-success-subtle text-success-emphasis" title="原视频是 H.265（HEVC）/ MOV，已自动转成电脑能放的 H.264">已转 H.264</span>
+      {%- elif _vs == 'fail' %} <span class="badge bg-danger" title="自动转码没成功：请在手机上转成 H.264 的 MP4 再传">转码失败</span>{% endif %}</div></td>
+    <td>{{ m.member or '全部孩子' }}</td><td>{{ m.subject }}</td><td class="small" style="max-width:260px">{{ m.note }}</td>
+    <td class="small">{{ m.show_until or '一直' }}{% if m.show_until and m.show_until < today %} <span class="badge bg-secondary">已过期</span>{% endif %}</td>
+    <td class="small">{{ m.created_at.strftime('%m-%d %H:%M') if m.created_at else '' }}</td>
+    <td style="min-width:200px"><div class="lq-push-st" data-mid="{{ m.id }}"{% if current_user.has_perm('lockquiz.edit') %} data-edit="1"{% endif %}></div></td>
+    <td class="text-end text-nowrap">{% if current_user.has_perm('lockquiz.edit') %}<button type="button" class="btn btn-sm btn-primary py-0 lq-push-go" data-url="{{ url_for('lq_material_push', mid=m.id) }}" data-title="{{ m.title }}" title="孩子电脑 20 秒内全屏弹出这份资料">📺 推送到电脑</button>
+      {% endif %}<a class="btn btn-sm btn-outline-secondary py-0" href="{{ url_for('lq_material_file', mid=m.id, dl=1) }}">下载</a>
+      {% if current_user.has_perm('lockquiz.edit') %}<form method="post" class="d-inline" data-del="{{ m.title }}" onsubmit="return lqMatDel(this)">
+        <input type="hidden" name="act" value="delete"><input type="hidden" name="mid" value="{{ m.id }}"><button class="btn btn-sm btn-outline-danger py-0">删除</button></form>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="11" class="text-center text-secondary py-4">还没有资料。上传后孩子在答题页「📎 作业资料」里就能看到</td></tr>{% endfor %}</tbody>
+</table></div></div></div>
+{% endblock %}

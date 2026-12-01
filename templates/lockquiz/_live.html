@@ -1,0 +1,77 @@
+{# ★ 2026-09-25 现场：「网页跟电脑应该实时取数据」—— 页面每 10 秒问一次服务器，更新在线状态和「N 秒前」，不用手动刷新。
+   在线的判定仍是：电脑的同步服务 2 分钟内报过到（每 30 秒一次）。 #}
+<script>
+(function () {
+  var url = {{ url_for('lq_live')|tojson }};
+  // 2026-10-22 倒计时：徽章里「还剩 25 分钟 / 还要等 …」每秒往下走（服务器给的是心跳时剩余秒数，页面接着减）
+  function fmtLeft(sec) {
+    sec = Math.max(0, sec | 0);
+    var h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+    return h ? h + ':' + (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s : (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+  }
+  function cdInit(root) {
+    (root || document).querySelectorAll('[data-lq-cd]').forEach(function (b) {
+      var left = parseInt(b.getAttribute('data-lq-cd'), 10);
+      if (isNaN(left) || left < 0) { return; }
+      var m = b.textContent.match(/ · (还剩|还要等) [^（]*/);
+      if (!m) { return; }
+      b.__cdEnd = Date.now() + left * 1000;
+      b.__cdTpl = b.textContent.replace(m[0], ' · ' + m[1] + ' {CD}');
+      b.__cdWord = m[1];
+    });
+  }
+  function cdTick() {
+    document.querySelectorAll('[data-lq-cd]').forEach(function (b) {
+      if (!b.__cdEnd) { return; }
+      var left = Math.round((b.__cdEnd - Date.now()) / 1000);
+      b.textContent = b.__cdTpl.replace('{CD}', fmtLeft(left));
+      if (b.__cdWord === '还剩' && left <= 300) { b.className = b.className.replace(/text-bg-\w+/, left <= 60 ? 'text-bg-danger' : 'text-bg-warning'); }
+    });
+  }
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function ago(s) { return s < 60 ? s + ' 秒前' : (s < 3600 ? Math.floor(s / 60) + ' 分钟前' : Math.floor(s / 3600) + ' 小时前'); }
+  function tick() {
+    if (document.hidden) { return; }
+    fetch(url, { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (js) {
+      if (!js || !js.devices) { return; }
+      document.querySelectorAll('[data-lq-live]').forEach(function (el) {
+        var d = js.devices[el.getAttribute('data-lq-live')];
+        if (!d || !d.paired || d.kind === 'web') { return; }
+        if (d.online) {
+          el.className = el.className.replace('text-secondary', '').trim();
+          el.innerHTML = '<span class="lq-dot bg-success" style="display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px"></span>'
+            + '<span class="text-success">在线</span> · ' + ago(d.ago);
+        } else {
+          if (el.className.indexOf('text-secondary') < 0) { el.className += ' text-secondary'; }
+          el.innerHTML = '<span class="lq-dot bg-secondary" style="display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px"></span>离线'
+            + (d.last ? ' · 最后同步 ' + d.last : '');
+        }
+      });
+      // 2026-10-22 电脑现在在干什么（答题 / 打卡 / 休息 / 解锁…）+ 监控最近关掉的窗口
+      document.querySelectorAll('[data-lq-state]').forEach(function (el) {
+        var d = js.devices[el.getAttribute('data-lq-state')];
+        if (!d || !d.state) { return; }
+        var pre = el.classList.contains('lq-sub') ? '电脑现在：' : '';
+        el.innerHTML = d.state.text ? pre + '<span class="badge text-bg-' + d.state.cls + '" data-lq-cd="' + (d.state.left == null ? -1 : d.state.left) + '"'
+          + (pre ? ' style="white-space:normal;text-align:left"' : '') + '>' + esc(d.state.text) + '</span>'
+          + (!pre && d.state.why ? ' <span class="text-secondary">' + esc(d.state.why) + '</span>' : '') : (pre ? '' : el.innerHTML);
+        cdInit(el);
+      });
+      document.querySelectorAll('[data-lq-guard]').forEach(function (el) {
+        var d = js.devices[el.getAttribute('data-lq-guard')];
+        if (!d || !d.state || !d.state.guard || !d.state.guard.length) { return; }
+        el.innerHTML = '<div class="text-secondary">监控最近处理：</div><ul class="mb-0 ps-3">' + d.state.guard.slice().reverse().map(function (g) {
+          return '<li>' + esc(g.t) + ' ' + esc(g.act) + ' <code>' + esc(g.exe) + '</code>' + (g.title ? ' 「' + esc(g.title) + '」' : '') + '</li>'; }).join('') + '</ul>';
+      });
+      document.querySelectorAll('[data-lq-last]').forEach(function (el) {
+        var d = js.devices[el.getAttribute('data-lq-last')];
+        if (d && d.last) { el.textContent = d.last + (d.ago !== null ? '（' + ago(d.ago) + '）' : ''); }
+      });
+    }).catch(function () {});
+  }
+  cdInit(document);
+  setInterval(cdTick, 1000);
+  tick();
+  setInterval(tick, 10000);
+})();
+</script>

@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}统一权限中心 · 知序 AI{% endblock %}
+{% block page_title %}统一权限中心{% endblock %}
+{% block content %}
+<div class="container-fluid py-3">
+  <div class="alert alert-warning">角色与权限修改会立即影响账号访问。超级管理员拥有全部权限；请遵循最小权限原则。</div>
+  {% for u in users %}
+  <form method="post" class="card border-0 shadow-sm rounded-4 p-3 mb-3">
+    <input type="hidden" name="user_id" value="{{ u.id }}">
+    <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+      <div class="fw-bold">{{ u.display_name or u.username }}</div>
+      <span class="text-muted small">{{ u.username }} · ID {{ u.id }}</span>
+      <select class="form-select" name="role" style="max-width:190px">
+        <option value="user" {% if u.role!='admin' %}selected{% endif %}>普通账号</option>
+        <option value="admin" {% if u.role=='admin' %}selected{% endif %}>超级管理员</option>
+      </select>
+      <label class="form-check"><input class="form-check-input" type="checkbox" name="login_disabled" value="1" {% if u.login_disabled %}checked{% endif %}> 禁止登录</label>
+      <button class="btn btn-primary btn-sm ms-auto">保存此账号</button>
+    </div>
+    <div class="row g-2">
+      {% for code,label in perms %}
+      <div class="col-12 col-md-6 col-xl-4">
+        <label class="form-check small">
+          <input class="form-check-input" type="checkbox" name="permissions" value="{{ code }}" {% if code in u.perm_set() %}checked{% endif %}>
+          <span class="form-check-label">{{ label }} <code>{{ code }}</code></span>
+        </label>
+      </div>
+      {% endfor %}
+    </div>
+  </form>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}积分与兑换 · 家庭答题{% endblock %}
+{% block page_title %}积分与兑换{% endblock %}
+{% block content %}
+{% set ro = not can_edit %}
+<div class="card mb-3"><div class="card-header py-2 fw-semibold"><i class="bi bi-hourglass-split"></i> 待兑现 <span class="badge bg-warning text-dark">{{ pend|length }}</span></div>
+<div class="card-body">
+  {% for r in pend %}
+  <div class="d-flex flex-wrap align-items-center gap-2 py-2 border-bottom">
+    <div class="flex-grow-1">
+      <div class="fw-semibold">{{ kid_name.get(r.kid_id, '?') }} · {{ r.prize_name }} <span class="badge bg-light text-dark border">{{ kinds.get(r.kind, r.kind) }}</span></div>
+      <div class="small text-secondary">{{ r.created_at.strftime('%m-%d %H:%M') if r.created_at else '' }} ·
+        {{ {'pc': '孩子在电脑上申请', 'pad': '孩子在 iPad/手机上申请', 'web': '家长代兑', 'tier': '分数档直接奖励'}.get(r.source, r.source) }}
+        {% if r.cost %} · 已扣 {{ r.cost }} 积分{% endif %}{% if r.note %} · {{ r.note }}{% endif %}</div>
+    </div>
+    {% if can_edit %}
+    <form method="post" class="d-flex gap-2"><input type="hidden" name="rid" value="{{ r.id }}">
+      <button name="act" value="approve" class="btn btn-sm btn-success">已兑现</button>
+      <button name="act" value="reject" class="btn btn-sm btn-outline-danger" onclick="return confirm('拒绝后积分退回给孩子，继续吗？')">拒绝</button></form>
+    {% endif %}
+  </div>
+  {% else %}<div class="text-secondary small">没有待处理的兑换。</div>{% endfor %}
+  {% if pend and not can_edit %}<div class="small text-danger mt-2">你没有「积分兑换处理」权限（lockquiz.redeem），看得到单子但不能处理，请管理员在权限里开。</div>{% endif %}
+</div></div>
+
+<div class="row g-3 mb-3">
+  {% for k in kids %}
+  <div class="col-12 col-md-6 col-xl-4" id="kid{{ k.id }}">
+    <div class="card h-100"><div class="card-body">
+      <div class="d-flex justify-content-between"><div class="fw-semibold">{{ k.name }}</div>
+        <div><span class="fs-4 fw-bold text-primary">{{ k.points or 0 }}</span> <span class="small text-secondary">积分</span>{% if k.debt %} <span class="small text-danger">欠 {{ k.debt }} 分</span>{% endif %}</div></div>
+      {% if can_edit %}
+      <form method="post" class="row g-2 mt-1"><input type="hidden" name="act" value="redeem"><input type="hidden" name="kid" value="{{ k.id }}">
+        <div class="col-8"><select name="prize" class="form-select form-select-sm">
+          {% for p in prizes %}<option value="{{ p.id }}" {% if p.cost > (k.points or 0) %}disabled{% endif %}>{{ p.name }}（{{ p.cost }} 分）</option>{% else %}<option value="">先在「奖励设置」加奖品</option>{% endfor %}</select></div>
+        <div class="col-4"><button class="btn btn-sm btn-outline-primary w-100">代兑换</button></div>
+      </form>
+      <form method="post" class="row g-2 mt-1 lq-adjust"><input type="hidden" name="act" value="adjust"><input type="hidden" name="kid" value="{{ k.id }}">
+        <div class="col-4"><input type="number" name="delta" class="form-control form-control-sm" placeholder="加分 10 / 扣分 -10" autocomplete="off"></div>
+        <div class="col-5"><input name="note" class="form-control form-control-sm" placeholder="原因（必填，如：做家务）" maxlength="100" autocomplete="off"></div>
+        <div class="col-3"><button class="btn btn-sm btn-outline-secondary w-100">调整</button></div>
+      </form>
+      {% endif %}
+    </div></div>
+  </div>
+  {% endfor %}
+  {% if can_edit %}
+  <div class="col-12 col-md-6 col-xl-4"><div class="card h-100"><div class="card-body">
+    <form method="post" class="row g-2"><input type="hidden" name="act" value="kid_new">
+      <div class="col-12 small text-secondary">孩子第一次答完题会自动出现；也可以先手动加（名字要和电脑上的答题成员一致）。</div>
+      <div class="col-8"><input name="name" class="form-control form-control-sm" placeholder="孩子名字" maxlength="40"></div>
+      <div class="col-4"><button class="btn btn-sm btn-outline-primary w-100">添加</button></div></form>
+  </div></div></div>
+  {% endif %}
+</div>
+
+<div class="card mb-3"><div class="card-header py-2 fw-semibold">积分流水（最近 50 笔）</div>
+<div class="table-responsive"><table class="table table-sm mb-0" id="lqLogTable">
+  <thead class="table-light"><tr><th>时间</th><th>孩子</th><th class="text-end">变动</th><th class="text-end">余额</th><th>类型</th><th>说明</th></tr></thead>
+  <tbody>{% for l in logs %}
+    <tr><td class="text-nowrap">{{ l.created_at.strftime('%m-%d %H:%M') if l.created_at else '' }}</td><td>{{ kid_name.get(l.kid_id, '?') }}</td>
+      <td class="text-end {{ 'text-success' if l.delta > 0 else 'text-danger' }}">{{ '%+d'|format(l.delta) }}</td><td class="text-end">{{ l.balance }}</td>
+      <td>{{ {'quiz': '答题奖励', 'redeem': '兑换', 'refund': '退回', 'manual': '手工调整', 'read': '课本跟读', 'sync': '同步课堂', 'exam': '单元测', 'homework': '作业打卡', 'reboot': '重启扣分'}.get(l.kind, l.kind) }}</td><td class="small">{{ l.note }}</td></tr>
+  {% else %}<tr><td colspan="6" class="text-center text-secondary py-3">还没有积分变动</td></tr>{% endfor %}</tbody></table></div></div>
+
+<div class="card"><div class="card-header py-2 fw-semibold">最近处理过的兑换</div>
+<div class="table-responsive"><table class="table table-sm mb-0" data-no-search>
+  <thead class="table-light"><tr><th>申请时间</th><th>孩子</th><th>奖品</th><th class="text-end">积分</th><th>结果</th><th>处理时间</th></tr></thead>
+  <tbody>{% for r in done %}
+    <tr><td>{{ r.created_at.strftime('%m-%d %H:%M') if r.created_at else '' }}</td><td>{{ kid_name.get(r.kid_id, '?') }}</td><td>{{ r.prize_name }}</td>
+      <td class="text-end">{{ r.cost }}</td><td>{{ r.status }}</td><td>{{ r.done_at.strftime('%m-%d %H:%M') if r.done_at else '' }}</td></tr>
+  {% else %}<tr><td colspan="6" class="text-center text-secondary py-3">暂无</td></tr>{% endfor %}</tbody></table></div></div>
+<script>
+  // ★ 2026-09-26 现场：只填了分数没填原因，提交后才报「要填数量和原因」，看着像数字不对 —— 提交前就指出缺哪一栏、把光标放过去
+  document.querySelectorAll('form.lq-adjust').forEach(function (f) {
+    f.addEventListener('submit', function (e) {
+      var d = f.querySelector('[name=delta]'), n = f.querySelector('[name=note]'), miss = null;
+      if (!d.value || Number(d.value) === 0) { miss = [d, '请填要加减多少分（加分写 10，扣分写 -10）']; }
+      else if (!n.value.trim()) { miss = [n, '请填原因（比如：奖励做家务）']; }
+      if (miss) { e.preventDefault(); miss[0].setCustomValidity(miss[1]); miss[0].reportValidity(); miss[0].focus();
+        miss[0].addEventListener('input', function () { miss[0].setCustomValidity(''); }, { once: true }); }
+    });
+  });
+</script>
+{% endblock %}

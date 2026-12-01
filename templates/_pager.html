@@ -1,0 +1,65 @@
+{# =====================================================================
+   通用分页条（2026-09-01 建；2026-09-07 补跳页输入框与缺省兜底）
+       {% include '_pager.html' %}
+   上下文里有 page / total_pages 即可显示；total / per_page 有就一并显示。
+   ★ 自动保留当前 URL 上的全部筛选参数 —— 不用每页手写 url_for(...)。
+   ★ 2026-09-07 现场："有些页有页码但没显示第几页/共几页/每页条数，还要能输入页码跳转"
+     —— 组件补齐这三样；各列表页统一改用这个组件，不再各写各的。
+   ===================================================================== #}
+{# 兼容两种传法：① page/total_pages/total/per_page 四个变量；② Flask-SQLAlchemy 的 paginate 对象（传 pg=logs） #}
+{% set page = pg.page if pg is defined and pg else (page if page is defined else 1) %}
+{% set total_pages = pg.pages if pg is defined and pg else (total_pages if total_pages is defined else 0) %}
+{% set total = pg.total if pg is defined and pg else (total if total is defined else None) %}
+{% set _pp = (pg.per_page if pg is defined and pg else (per_page if per_page is defined else None)) %}
+{% set _pe = pager_en is defined and pager_en() %}{# 2026-10-12 国外资产页面分页条英文 #}
+{% if total_pages and total_pages >= 1 %}
+{% set _args = request.args.to_dict() %}
+<div class="d-flex align-items-center justify-content-end gap-2 mt-2 pager-bar flex-wrap">
+  <div class="text-secondary small me-auto">
+    {% if _pe %}Total <b>{{ total if total is not none else '—' }}</b>, page <b>{{ page }}</b>/<b>{{ total_pages }}</b>
+    {% if _pp %}<span class="ms-1">· {{ _pp }} per page</span>{% endif %}{% else %}
+    共 <b>{{ total if total is not none else '—' }}</b> 条，第 <b>{{ page }}</b>/<b>{{ total_pages }}</b> 页
+    {% if _pp %}<span class="ms-1">· 每页 {{ _pp }} 条</span>{% endif %}{% endif %}
+  </div>
+  {% macro _u(p) %}{{ request.path }}?{% for k, v in _args.items() if k not in ('page',) %}{{ k }}={{ v|urlencode }}&amp;{% endfor %}page={{ p }}{% endmacro %}
+  <a href="{{ _u(1) }}" class="btn btn-sm btn-outline-secondary {% if page <= 1 %}disabled{% endif %}" title="{{ 'First page' if _pe else '第一页' }}">&lt;&lt;</a>
+  <a href="{{ _u(page - 1) }}" class="btn btn-sm btn-outline-secondary {% if page <= 1 %}disabled{% endif %}" title="{{ 'Previous page' if _pe else '上一页' }}">&lt;</a>
+  <span class="small text-nowrap">{% if _pe %}Page <b>{{ page }}</b> of {{ total_pages }}{% else %}当前第 <b>{{ page }}</b> 页，共 {{ total_pages }} 页{% endif %}</span>
+  <a href="{{ _u(page + 1) }}" class="btn btn-sm btn-outline-secondary {% if page >= total_pages %}disabled{% endif %}" title="{{ 'Next page' if _pe else '下一页' }}">&gt;</a>
+  <a href="{{ _u(total_pages) }}" class="btn btn-sm btn-outline-secondary {% if page >= total_pages %}disabled{% endif %}" title="{{ 'Last page' if _pe else '最后一页' }}">&gt;&gt;</a>
+  {# 跳页：输入页码回车或点「跳转」 #}
+  <span class="input-group input-group-sm" style="width:130px">
+    <input type="number" min="1" max="{{ total_pages }}" value="{{ page }}" class="form-control form-control-sm pager-goto"
+           title="{{ 'Enter a page number and press Enter' if _pe else '输入页码后回车跳转' }}" aria-label="{{ 'Go to page' if _pe else '跳到第几页' }}">
+    <button class="btn btn-outline-secondary" type="button" onclick="pagerGoto(this)">{{ 'Go' if _pe else '跳转' }}</button>
+  </span>
+  {% if _pp and per_page is defined %}
+  <select class="form-select form-select-sm" style="width:auto" title="{{ 'Rows per page' if _pe else '每页条数' }}"
+          onchange="var a=new URLSearchParams(location.search);a.set('per_page',this.value);a.set('page','1');location.search=a.toString()">
+    {% for n in [10, 20, 50, 100, 200] %}
+    <option value="{{ n }}" {% if _pp == n %}selected{% endif %}>{% if _pe %}{{ n }} per page{% else %}每页 {{ n }} 条{% endif %}</option>
+    {% endfor %}
+  </select>
+  {% endif %}
+</div>
+<script>
+if (!window.pagerGoto) {
+  window.pagerGoto = function (el) {
+    var box = el.closest('.input-group').querySelector('.pager-goto');
+    var n = parseInt(box.value || '1', 10);
+    var max = parseInt(box.getAttribute('max') || '1', 10);
+    if (!n || n < 1) n = 1;
+    if (n > max) n = max;
+    var a = new URLSearchParams(location.search);
+    a.set('page', n);
+    location.search = a.toString();
+  };
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && e.target.classList && e.target.classList.contains('pager-goto')) {
+      e.preventDefault();
+      window.pagerGoto(e.target.nextElementSibling || e.target);
+    }
+  });
+}
+</script>
+{% endif %}

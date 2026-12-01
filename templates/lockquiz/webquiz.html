@@ -1,0 +1,2708 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+{% include "_idle_guard.html" %}
+<meta charset="utf-8">
+{# ★ 2026-09-25 网页版答题（iPad/手机）：孩子不登录 CRM，靠链接里的口令进来；不继承 base.html（没有侧栏/菜单）。
+   添加到主屏幕后全屏打开，像一个 App。题目答案只在服务端比对（lq_web_api），这里拿不到答案。 #}
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<script src="{{ url_for('static', filename='lqf_nozoom.js') }}"></script>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="答题">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#2F80ED">
+<link rel="apple-touch-icon" href="{{ url_for('lq_web_icon', token=token) }}">
+<link rel="manifest" href="{{ url_for('lq_web_manifest', token=token) }}">
+<title>答题 · {{ dev.name }}</title>
+<style>
+  :root { --pri:#2F80ED; --ok:#27AE60; --bad:#E74C3C; --ink:#1F2D3D; --sub:#7A8699; --bg:#EAF2FC; --card:#fff; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,"PingFang SC","Microsoft YaHei UI",sans-serif; touch-action:manipulation; }
+  body { padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  .bar { background:var(--pri); color:#fff; display:flex; justify-content:space-between; align-items:center;
+    padding:12px 18px; font-size:18px; font-weight:600; }
+  .card { background:var(--card); max-width:900px; margin:16px auto; border-radius:14px; padding:20px 22px;
+    box-shadow:0 2px 10px rgba(0,0,0,.06); min-height:60vh; }
+  .center { text-align:center; }
+  h1 { font-size:28px; margin:18px 0; } .sub { color:var(--sub); font-size:15px; }
+  .btn { border:0; border-radius:12px; font-size:22px; padding:14px 22px; margin:8px; background:var(--pri); color:#fff;
+    font-weight:600; cursor:pointer; min-width:120px; }
+  .btn.gray { background:#95A5A6; } .btn.ok { background:var(--ok); } .btn.orange { background:#F2994A; }
+  .btn.soft { background:#E3EEFD; color:var(--pri); } .btn:disabled { opacity:.55; }
+  .members { display:flex; flex-wrap:wrap; justify-content:center; gap:14px; margin-top:24px; }
+  .members .btn { font-size:24px; padding:22px 30px; min-width:200px; line-height:1.4; }
+  .head { display:flex; justify-content:space-between; color:var(--sub); font-size:15px; }
+  .prog { height:8px; background:#E4EAF1; border-radius:4px; margin:8px 0 14px; overflow:hidden; }
+  .prog i { display:block; height:100%; background:var(--pri); width:0; transition:width .3s; }
+  .qno { font-size:22px; font-weight:700; } .tag { background:#E3EEFD; color:var(--pri); border-radius:6px; padding:2px 8px;
+    font-size:15px; font-weight:700; margin-left:8px; vertical-align:middle; }
+  .qtext { font-size:32px; margin:18px 0; white-space:pre-line; line-height:1.4; }
+  .opts { display:grid; grid-template-columns:1fr 1fr; gap:12px; max-width:640px; margin:0 auto; }
+  .opts .btn { margin:0; font-size:24px; background:#5B9BF0; }
+  .ansbox { font-size:32px; min-height:58px; border:2px solid #C9D6E6; border-radius:10px; max-width:320px; margin:0 auto 6px;
+    padding:8px; letter-spacing:.05em; background:#fff; }
+  input.ansbox { width:100%; text-align:center; font-family:inherit; }
+  .pad { display:flex; flex-direction:column; align-items:center; gap:8px; margin-top:10px; }
+  .pad div { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
+  .pad button { font-size:26px; font-weight:700; min-width:64px; height:58px; border:0; border-radius:10px; background:#EEF2F7;
+    color:var(--ink); }
+  .pad.letters button { min-width:44px; font-size:22px; height:52px; }
+  .pad button.del { background:#FCE4E4; color:var(--bad); } .pad button.go { background:var(--pri); color:#fff; min-width:120px; }
+  .fb { font-size:24px; margin:14px 0 6px; font-weight:600; } .fb.ok { color:var(--ok); } .fb.bad { color:var(--bad); }
+  .explain { background:#FFF8E6; border-radius:10px; padding:12px 14px; font-size:20px; text-align:left; max-width:760px;
+    margin:6px auto; line-height:1.5; }
+  .lesson { text-align:left; } .lesson .chips span { display:inline-block; background:#E3EEFD; color:var(--pri); border-radius:8px;
+    padding:4px 10px; margin:4px; font-size:18px; }
+  .lesson .word { display:flex; gap:8px; justify-content:center; margin:16px 0 6px; }
+  .lesson .word b { font-size:44px; background:#F4F6F8; border-radius:8px; padding:4px 14px; transition:background .2s; }
+  .lesson .word b.hi { background:#FFE9A8; } .lesson .word b.done { background:#C8F0D4; }
+  .foot { margin-top:18px; }
+  .prizes { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:12px; margin-top:14px; }
+  .prizes button { font-size:18px; padding:16px; border:0; border-radius:12px; background:#5B9BF0; color:#fff; line-height:1.5; }
+  .prizes button:disabled { background:#BDC3C7; }
+  .hidden { display:none !important; }
+  .tabs { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin:12px 0 16px; }
+  /* ★ v3.111 单词速记手册 + 每日听写 */
+  .wbseg { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin:6px 0 14px; }
+  .wbseg button { border:0; border-radius:999px; padding:9px 18px; font-size:18px; font-weight:700; background:#fff; color:#55657A; box-shadow:0 2px 0 #DCE5F0; }
+  .wbseg button.on { color:#fff; background:var(--wbc,#2F80ED); box-shadow:none; }
+  .wbhead { display:flex; align-items:center; gap:10px; background:var(--wbc); color:#fff; border-radius:16px 16px 0 0; padding:12px 18px; font-size:24px; font-weight:800; }
+  .wbhead small { font-size:15px; font-weight:600; opacity:.9; }
+  .wbbody { background:#fff; border-radius:0 0 16px 16px; padding:14px; margin-bottom:16px; box-shadow:0 3px 0 #D5E3F7; }
+  .wbgrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:12px; }
+  .wbc { position:relative; border:2px solid #EEF2F7; border-radius:14px; padding:10px 12px 8px; text-align:left; cursor:pointer; background:#FCFDFF; min-height:104px; }
+  .wbc .big, .wrow .wd { display:inline-block; padding:0 4px; }
+  .wbc .spk { position:absolute; right:10px; bottom:6px; font-size:15px; opacity:.45; }
+  .sayon { box-shadow:0 0 0 3px var(--wbc,#E8578B) inset, 0 0 14px rgba(232,87,139,.35) !important; transform:scale(1.06); transition:transform .12s; border-radius:10px; }
+  .wbc.sayon { transform:none; background:#FFF8E6; }
+  .chips span { cursor:pointer; } .chips span.mute { opacity:.55; text-decoration:line-through; }
+  .wbtools { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:0 0 12px; } .wbplay { padding:6px 14px; font-size:16px; }
+  .wbtip { width:100%; color:#7A8699; font-size:15px; margin-top:2px; }
+  .wtools { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; } .wtools .btn { padding:5px 12px; font-size:15px; }
+  .exs { cursor:pointer; } .fout { margin-top:6px; font-size:16px; }
+  .recdot { display:inline-block; width:12px; height:12px; border-radius:50%; background:#E53935; animation:recb 1s infinite; vertical-align:middle; }
+  @keyframes recb { 50% { opacity:.2; } }
+  .wbc:active { transform:translateY(2px); }
+  .wbc .big { font-size:38px; font-weight:800; color:var(--wbc); line-height:1.1; font-family:'Comic Sans MS','Segoe UI',sans-serif; }
+  .wbc .pic { position:absolute; right:10px; top:8px; font-size:40px; }
+  .wbc .w { font-size:21px; font-weight:700; color:#2B3A4D; margin-top:4px; } .wbc .w b { color:var(--wbc); }
+  .wbc .s { font-size:15px; color:#7A8699; }
+  .wbu { display:flex; gap:8px; flex-wrap:wrap; margin:0 0 12px; }
+  .wbu button { border:2px solid #F3C4CF; background:#fff; color:#C2416B; border-radius:999px; padding:6px 14px; font-size:16px; font-weight:700; }
+  .wbu button.on { background:#E8578B; color:#fff; border-color:#E8578B; } .wbu button i { font-style:normal; font-size:12px; opacity:.8; }
+  .wrow { display:grid; grid-template-columns:44px minmax(150px,220px) 1fr; gap:12px; align-items:start; padding:12px 6px; border-bottom:1px dashed #F1D3DC; text-align:left; }
+  .wrow .no { width:34px; height:34px; border-radius:50%; background:#E8578B; color:#fff; font-weight:800; display:flex; align-items:center; justify-content:center; font-size:17px; }
+  .wrow .wd { font-size:32px; font-weight:800; color:#2B3A4D; font-family:'Comic Sans MS','Segoe UI',sans-serif; cursor:pointer; }
+  .wrow .ip { color:#7A8699; font-size:16px; } .wrow .cn { font-size:18px; color:#2B3A4D; } .wrow .cn i { color:#E8578B; font-style:normal; font-weight:700; margin-right:4px; }
+  .chips { display:flex; gap:5px; flex-wrap:wrap; align-items:flex-end; }
+  .chips span { display:inline-flex; flex-direction:column; align-items:center; border-radius:8px; padding:3px 8px; font-weight:800; font-size:20px; }
+  .chips span em { font-style:normal; font-size:13px; font-weight:600; opacity:.85; }
+  .tagx { display:inline-block; border-radius:6px; padding:1px 7px; font-size:14px; font-weight:800; color:#fff; margin-right:6px; }
+  .exs { font-size:17px; margin-top:6px; color:#2B3A4D; } .exs b { color:#E8578B; } .exs div { color:#7A8699; font-size:15px; }
+  .dcard { background:#fff; border-radius:20px; box-shadow:0 4px 0 #D5E3F7; padding:18px 20px; max-width:900px; margin:0 auto; text-align:center; }
+  .ddots { display:flex; gap:6px; justify-content:center; margin:0 0 12px; } .ddots i { width:16px; height:16px; border-radius:50%; background:#E3EAF3; }
+  .ddots i.cur { background:#2F80ED; transform:scale(1.25); } .ddots i.y { background:#27AE60; } .ddots i.n { background:#E74C3C; }
+  .dmode { display:inline-block; background:#FFF0E0; color:#C2410C; font-weight:800; border-radius:999px; padding:4px 14px; font-size:17px; }
+  .dprompt { font-size:46px; font-weight:800; color:#1F2D3D; margin:14px 0 6px; }
+  .dhint { font-size:30px; letter-spacing:4px; color:#9AA6B6; font-family:monospace; }
+  .dinput { font-size:34px; padding:10px 14px; border-radius:14px; border:3px solid #CDD5DF; width:min(520px,90%); text-align:center; }
+  .dinput:focus { border-color:#2F80ED; outline:none; }
+  .dtools { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
+  .dtools .tb { border:0; border-radius:999px; padding:7px 16px; font-size:17px; font-weight:800; cursor:pointer; background:#EEF2F7; color:#55657A; }
+  .dtools .tb.hint { background:#FFF3C4; color:#8A5A00; } .dtools .tb[disabled] { opacity:.45; cursor:default; }
+  .dhintbox { background:#FFFBEA; border:2px dashed #F2C94C; border-radius:14px; padding:8px 14px; margin:10px auto 0; max-width:640px; font-size:20px; color:#6B4F00; text-align:left; }
+  .dhintbox div + div { margin-top:4px; }
+  .dpause { position:fixed; inset:0; background:rgba(31,45,61,.72); display:flex; align-items:center; justify-content:center; z-index:9000; }
+  .dpause > div { background:#fff; border-radius:24px; padding:30px 44px; text-align:center; box-shadow:0 10px 40px rgba(0,0,0,.25); }
+  .dboxes { display:flex; justify-content:center; gap:10px; margin:10px 0 4px; }
+  .dboxes i { width:58px; height:58px; border:2px solid #E8A0A0; border-radius:4px; background:linear-gradient(#fff,#fff) padding-box,
+              repeating-linear-gradient(0deg,transparent,transparent 27px,#F3C6C6 27px,#F3C6C6 29px); position:relative; }
+  .dsw { display:inline-flex; background:#EEF2F7; border-radius:999px; padding:4px; margin:12px 0 10px; }
+  .dsw button { border:0; background:transparent; border-radius:999px; padding:8px 18px; font-size:18px; font-weight:800; color:#55657A; }
+  .dsw button.on { background:#fff; color:#2F80ED; box-shadow:0 2px 4px rgba(0,0,0,.08); }
+  .dpad { touch-action:none; background:#fff; border:3px solid #CDD5DF; border-radius:14px; cursor:crosshair; max-width:100%; }
+  .dres { font-size:28px; font-weight:800; margin-top:10px; } .dres.y { color:#27AE60; } .dres.n { color:#E74C3C; }
+  .dlist { text-align:left; max-width:760px; margin:10px auto; } .dlist div { display:flex; gap:10px; align-items:center; padding:8px 4px; border-bottom:1px dashed #E3EAF3; font-size:20px; }
+  .dlist b { min-width:130px; } .dlist .x { color:#E74C3C; text-decoration:line-through; }
+  .tabs button { border:0; border-radius:22px; padding:10px 20px; font-size:19px; background:#EEF2F7; color:var(--ink); font-weight:600; }
+  .tabs button.on { background:var(--pri); color:#fff; }
+  .hwitem { display:flex; gap:10px; align-items:flex-start; padding:10px 4px; border-bottom:1px solid #EEF2F7; font-size:18px; text-align:left; }
+  .cal { display:flex; gap:6px; justify-content:center; flex-wrap:wrap; margin:10px 0; }
+  .cal div { width:52px; border-radius:10px; padding:6px 0; background:#F4F6F8; font-size:14px; text-align:center; }
+  .cal div.ok { background:#C8F0D4; } .cal div b { display:block; font-size:20px; }
+  .cal div.wd { background:none; font-size:13px; color:var(--sub); padding:2px 0; }
+  .cal[style*="grid"] div { width:auto; }
+  /* ★ 2026-10-20 每日打卡「让孩子爱上打卡」：火苗连续天数、今日进度、彩色任务卡、完成贴纸、撒花 */
+  .ckhero { background:linear-gradient(135deg,#FF9A3C,#FF5E62); color:#fff; border-radius:18px; padding:16px 18px; display:flex; gap:16px; align-items:center; flex-wrap:wrap; justify-content:space-between; }
+  .ckhero .fl { font-size:46px; line-height:1; animation:flick 1.2s ease-in-out infinite alternate; }
+  @keyframes flick { from { transform:scale(1) rotate(-3deg); } to { transform:scale(1.12) rotate(3deg); } }
+  .ckhero .big { font-size:30px; font-weight:800; } .ckhero .sm { font-size:15px; opacity:.95; }
+  .ckring { width:86px; height:86px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:22px; font-weight:800; color:#fff; }
+  .ckweek { display:flex; gap:6px; justify-content:center; margin:12px 0 4px; }
+  .ckweek div { width:44px; border-radius:10px; padding:4px 0; background:#F4F6F8; font-size:13px; text-align:center; color:var(--sub); }
+  .ckweek div.all { background:#FFE1C2; color:#C2410C; font-weight:700; } .ckweek div.today { outline:3px solid #FF9A3C; }
+  .ckweek div b { display:block; font-size:18px; }
+  .ckcard { display:flex; align-items:center; gap:14px; padding:14px 16px; margin:10px 0; border-radius:16px; cursor:pointer; text-align:left;
+    background:#fff; border:3px solid #E3EEFD; box-shadow:0 3px 0 #D5E3F7; transition:transform .1s; }
+  .ckcard:active { transform:translateY(2px); box-shadow:0 1px 0 #D5E3F7; }
+  .ckcard .ic { font-size:40px; width:62px; height:62px; border-radius:14px; display:flex; align-items:center; justify-content:center; flex:none; }
+  .ckcard .tt { font-size:22px; font-weight:700; } .ckcard .go { margin-left:auto; background:var(--pri); color:#fff; border-radius:22px; padding:10px 18px; font-size:19px; font-weight:700; white-space:nowrap; }
+  .ckcard.retry { border-color:#FFD6A5; box-shadow:0 3px 0 #F7C58A; } .ckcard.retry .go { background:#F2994A; }
+  .ckcard.wait .go { background:#95A5A6; }
+  .ckdone { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin:6px 0; }
+  .ckdone span { background:#E7F8EE; color:#1E8449; border-radius:999px; padding:6px 14px; font-size:16px; font-weight:700; }
+  .kmask { position:fixed; inset:0; background:rgba(15,23,42,.45); z-index:200; display:flex; align-items:center; justify-content:center; }
+  .kbox { background:#fff; border-radius:18px; padding:22px 22px 14px; width:min(520px,92vw); text-align:center; font-size:20px; line-height:1.6; box-shadow:0 10px 40px rgba(0,0,0,.25); }
+  .kbox input { font-size:22px; padding:8px; width:70%; border-radius:10px; border:2px solid #CDD5DF; text-align:center; margin-top:10px; }
+  .stars { font-size:52px; letter-spacing:6px; } .stars i { font-style:normal; display:inline-block; animation:pop .5s both; }
+  @keyframes pop { 0% { transform:scale(0); } 70% { transform:scale(1.3); } 100% { transform:scale(1); } }
+  @media (max-width:600px) { .qtext { font-size:26px; } .opts { grid-template-columns:1fr; } .members .btn { min-width:150px; } }
+  /* 家庭打卡：运动计数结束后宠物跟着做一次 */
+  .pet-do { position: fixed; right: 24px; bottom: 24px; width: 220px; z-index: 9999; pointer-events: none; transition: transform .6s, opacity .6s; }
+  .pet-do img { width: 100%; display: block; }
+  .pet-do.rope img { animation: petjump .45s ease-in-out 7; }
+  .pet-do.ball img { animation: petbounce .5s ease-in-out 6; }
+  .pet-do .rope-line { position: absolute; left: 10%; right: 10%; bottom: 4px; height: 70%; border: 4px solid #FF7FA6; border-top: none; border-radius: 0 0 50% 50%; animation: rope .45s linear 7; transform-origin: 50% 0; }
+  .pet-do .ball-dot { position: absolute; right: 6%; bottom: 8px; width: 34px; height: 34px; border-radius: 50%; background: #F2994A; box-shadow: inset -6px -6px 0 rgba(0,0,0,.12); animation: dribble .5s ease-in 6; }
+  .pet-do.bye { transform: translateX(260px); opacity: 0; }
+  @keyframes petjump { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-40px) } }
+  @keyframes petbounce { 0%,100% { transform: translateY(0) rotate(0) } 50% { transform: translateY(-12px) rotate(-4deg) } }
+  @keyframes rope { 0% { transform: scaleY(1) } 50% { transform: scaleY(-1) } 100% { transform: scaleY(1) } }
+  @keyframes dribble { 0%,100% { transform: translateY(-90px) } 50% { transform: translateY(0) } }
+</style>
+{# ★ 2026-11-10「原先说的系统主题什么样子，电脑端需要什么样子的，但是目前电脑端有些就不一样」：
+   改作业 / 单元测 / 单词手册 / 跟读 / 看课这几页原来一直是老的蓝色，跟家长选的界面风格走：作业本绿、猫猫橘、梦幻星星紫，经典照旧蓝 #}
+<style>
+  html.sk-paper { --pri:#2FA36B; --pri-d:#1F7A4F; --bg:#FBF6EC; --soft:#EAF7EF; --edge:#EFE6D3; }
+  html.sk-cat   { --pri:#FF8A4C; --pri-d:#D9652A; --bg:#FFF5EE; --soft:#FFEDE2; --edge:#F6E1D3; }
+  html.sk-dream { --pri:#A77BEA; --pri-d:#7E54C6; --bg:#FBF5FF; --soft:#F3E8FF; --edge:#EBDDF7; }
+  html.sk-paper body { background-color:var(--bg); background-image:linear-gradient(#E3ECF6 1px,transparent 1px),linear-gradient(90deg,#E3ECF6 1px,transparent 1px); background-size:28px 28px; }
+  html.sk-cat body { background:#FFF5EE url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cg fill='%23F7D9C8' fill-opacity='.55'%3E%3Cg transform='translate(22 24) rotate(-18)'%3E%3Cellipse cx='0' cy='6' rx='7' ry='6'/%3E%3Ccircle cx='-8' cy='-4' r='3'/%3E%3Ccircle cx='-3' cy='-9' r='3'/%3E%3Ccircle cx='3' cy='-9' r='3'/%3E%3Ccircle cx='8' cy='-4' r='3'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E"); }
+  html.sk-dream body { background:radial-gradient(circle at 50% 30%,#FBF5FF,#FFF0F7 60%,#EEF7FF); }
+  html:not(.sk-classic) .bar { background:var(--pri); border-radius:0 0 18px 18px; box-shadow:0 4px 0 var(--pri-d); font-weight:800; }
+  html:not(.sk-classic) .card { border-radius:20px; box-shadow:0 6px 0 var(--edge), 0 14px 30px rgba(60,50,30,.08); }
+  html:not(.sk-classic) .btn { border-radius:14px; box-shadow:0 4px 0 var(--pri-d); }
+  html:not(.sk-classic) .btn:active { transform:translateY(3px); box-shadow:0 1px 0 var(--pri-d); }
+  html:not(.sk-classic) .btn.gray { background:#A9A3B5; box-shadow:0 4px 0 #8A8496; }
+  html:not(.sk-classic) .btn.ok { box-shadow:0 4px 0 #1E7A48; }
+  html:not(.sk-classic) .btn.orange { box-shadow:0 4px 0 #C46F1E; }
+  html:not(.sk-classic) .btn.soft, html:not(.sk-classic) .tag, html:not(.sk-classic) .lesson .chips span { background:var(--soft); color:var(--pri); box-shadow:none; }
+  html:not(.sk-classic) .opts .btn { background:var(--pri); }
+  html.sk-dream .btn:not(.gray):not(.ok):not(.orange):not(.soft) { background:linear-gradient(135deg,#B48CF0,#FF9EC7); }
+</style>
+<script>document.documentElement.className += ' sk-{{ skin or "paper" }}';</script>
+<meta name="theme-color" content="{{ {'paper': '#2FA36B', 'cat': '#FF8A4C', 'dream': '#A77BEA'}.get(skin, '#2F80ED') }}">
+</head>
+<body>
+<div class="bar"><span>答题 · {{ dev.name }}</span><span id="clock"></span></div>
+<div class="card" id="app"><div class="center sub" style="margin-top:30vh">加载中…</div></div>
+
+<script src="/static/lq_speak_clean.js?v=1"></script>
+<script src="/static/lq_pinyin_ime.js?v=1"></script>
+<script>
+(function () {
+  'use strict';
+  var API = {{ url_for('lq_web_api', token=token)|tojson }};
+  var app = document.getElementById('app');
+  var S = { members: [], prizes: [], rule: '', sid: null, member: null, q: null, audio: null };
+
+  function h(tag, attrs, kids) {
+    var el = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) {
+      if (k === 'onclick') { el.addEventListener('click', attrs[k]); }
+      else if (k === 'text') { el.textContent = attrs[k]; }
+      else { el.setAttribute(k, attrs[k]); }
+    });
+    (kids || []).forEach(function (c) { if (c) { el.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); } });
+    return el;
+  }
+  function clear() { while (app.firstChild) { app.removeChild(app.firstChild); } }
+  function api(body) {
+    return fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); })
+      .catch(function () { return { ok: false, error: '网络断了，请检查 Wi-Fi 后再点一次' }; });
+  }
+  // ★ 2026-10-09 现场：「孩子在打卡某个课程，需要可以返回，但是返回后就是重新来」——
+  //   看课 / 课本跟读的进度（读到第几句第几遍、已看多少、视频看到哪）存在服务器上（电脑上是无痕窗口，存本机会丢），
+  //   今天之内点「返回」再进来接着上次；做完小测就清掉。
+  function progGet(k) { return api({ act: 'prog', member: S.member, key: k }).then(function (x) { return (x && x.ok && x.data) || null; }); }
+  function progSet(k, data) { api({ act: 'prog', member: S.member, key: k, data: data === undefined ? null : data }); }
+  function tick() { var d = new Date(); document.getElementById('clock').textContent =
+    ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+  tick(); setInterval(tick, 20000);
+
+  // ── 声音：Web Audio 提示音 + 浏览器朗读（iPad 自带中英文语音）。iOS 要求第一次必须由点击触发，所以在「开始答题」时解锁 ──
+  function unlockAudio() {
+    try { if (!S.audio) { S.audio = new (window.AudioContext || window.webkitAudioContext)(); } S.audio.resume(); } catch (e) { S.audio = null; }
+    try { var u = new SpeechSynthesisUtterance(' '); u.volume = 0; window.speechSynthesis.speak(u); } catch (e) { /* 没有朗读也能答题 */ }
+  }
+  function beep(right) {
+    if (!S.audio) { return; }
+    var notes = right ? [[880, 0, 0.11], [1318.5, 0.11, 0.2]] : [[220, 0, 0.16], [185, 0.2, 0.26]];
+    notes.forEach(function (n) {
+      var o = S.audio.createOscillator(), g = S.audio.createGain(), t = S.audio.currentTime + n[1];
+      o.frequency.value = n[0]; o.type = 'sine'; o.connect(g); g.connect(S.audio.destination);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.3, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + n[2]); o.start(t); o.stop(t + n[2] + 0.02);
+    });
+  }
+  function say(text, lang) {
+    try {
+      var ss = window.speechSynthesis; ss.cancel();                                   // 连点：打断上一句重读
+      var u = new SpeechSynthesisUtterance(text); u.lang = lang || 'zh-CN'; u.rate = lang === 'en-US' ? 0.8 : 0.95;
+      var v = ss.getVoices().filter(function (x) { return x.lang && x.lang.replace('_', '-').indexOf(u.lang) === 0; })[0];
+      if (v) { u.voice = v; }
+      ss.speak(u);
+    } catch (e) { /* 忽略 */ }
+  }
+  function sayQ(q) {
+    if (q.speak_en) { say('第' + q.no + '题', 'zh-CN'); setTimeout(function () { say(q.speak_en, 'en-US'); }, 900); }
+    else { say(q.speech, 'zh-CN'); }
+  }
+  // ★ 2026-10-20 不用浏览器原生弹窗（锁屏里的受控 Edge 弹原生框很突兀，还可能被拦）：页面里自己的提示框
+  function kDlg(msg, opt) {
+    opt = opt || {};
+    return new Promise(function (done) {
+      var inp = opt.ask ? h('input', { type: opt.num ? 'number' : 'text', value: opt.value || '' }) : null;
+      var m = h('div', { class: 'kmask' }), b = h('div', { class: 'kbox' });
+      function close(v) { m.remove(); done(v); }
+      b.appendChild(h('div', { style: 'white-space:pre-wrap', text: msg }));
+      if (inp) { b.appendChild(inp); inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { close(inp.value); } }); }
+      b.appendChild(h('div', { style: 'margin-top:12px' }, [
+        opt.cancel ? h('button', { class: 'btn gray', onclick: function () { close(opt.ask ? null : false); } }, [opt.cancel]) : null,
+        h('button', { class: 'btn', onclick: function () { close(opt.ask ? inp.value : true); } }, [opt.ok || '知道了'])]));
+      m.appendChild(b); document.body.appendChild(m);
+      if (inp) { setTimeout(function () { inp.focus(); }, 50); }
+    });
+  }
+  function kAlert(msg) { return kDlg(msg); }
+  function kConfirm(msg, ok, cancel) { return kDlg(msg, { ok: ok || '确定', cancel: cancel || '取消' }); }
+  function kAsk(msg, value, num) { return kDlg(msg, { ask: true, value: value, num: num, ok: '确定', cancel: '取消' }); }
+  function err(msg) { kAlert(msg || '出错了，请再试一次'); }
+
+  // ── 选人 ──
+  var QP = new URLSearchParams(location.search);
+  S.only = QP.get('only') || '';                 // ★ 2026-11-09 只看一个模块（电脑锁屏首页的单独按钮）
+  S.pc = QP.get('pc') === '1';          // 电脑锁屏里用受控 Edge 打开的（2026-09-26：打卡也要能在电脑上做）
+  if (S.pc) {
+    // ★ 2026-09-27 现场截图：双击文字 → Edge「搜索」小菜单 → 跳到必应上网。锁屏里打开的页面：不能选中文字、没有右键菜单、不能拖拽
+    var noSel = document.createElement('style');
+    noSel.textContent = 'body,body *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}' +
+                        'input,textarea{-webkit-user-select:text;user-select:text}';
+    document.head.appendChild(noSel);
+    ['contextmenu', 'dragstart', 'selectstart'].forEach(function (ev) {
+      document.addEventListener(ev, function (e) {
+        var t = e.target && e.target.tagName;
+        if (ev === 'selectstart' && (t === 'INPUT' || t === 'TEXTAREA')) { return; }
+        e.preventDefault();
+      }, true);
+    });
+  }
+  function home() {
+    api({ act: 'hello' }).then(function (r) {
+      if (!r.ok) { return err(r.error); }
+      S.members = r.members; S.prizes = r.prizes; S.rule = r.rule;
+      var want = QP.get('m');
+      if (want && r.members.some(function (m) { return m.name === want; })) {
+        QP.delete('m');                    // 只直达一次；之后「换人」回到正常首页
+        return memberHome(want, QP.get('tab') || 'quiz');
+      }
+      clear();
+      app.appendChild(h('h1', { class: 'center', text: '请点你的名字开始答题' }));
+      if (!r.members.length) {
+        app.appendChild(h('p', { class: 'center sub', text: '还没有答题成员：请爸爸妈妈在「家庭答题 → 这台设备 → 答题成员」里添加。' }));
+        return;
+      }
+      var box = h('div', { class: 'members' });
+      r.members.forEach(function (m) {
+        box.appendChild(h('button', { class: 'btn', onclick: function () { unlockAudio(); memberHome(m.name, 'quiz'); } },
+          [m.name, h('br'), h('span', { style: 'font-size:16px;font-weight:400', text: m.grade + ' · ' + m.points + ' 积分' })]));
+      });
+      app.appendChild(box);
+      app.appendChild(h('p', { class: 'center sub', style: 'margin-top:28px', text: '奖励规则：' + r.rule }));
+    });
+  }
+
+  // ── 前台分区（2026-09-26 现场：「前台分区：做题、AI 智能改作业、作业打卡、每日打卡」）──
+  // ── 课本跟读（2026-09-28 现场：「教材视频做成课本页 + 朗读配音 —— 可以，全部一起做」）──
+  //   课本页图 + 浏览器朗读 + 逐句高亮：第 1 遍听、第 2～3 遍跟读（每句后停顿让孩子读）；读够时间才能做小测，小测答案只在服务端比对。
+  function sayP(text, lang, rate) {
+    return new Promise(function (ok) {
+      var fin = function () { if (ok) { var o = ok; ok = null; o(); } };
+      try {
+        var ss = window.speechSynthesis; ss.cancel();
+        var u = new SpeechSynthesisUtterance(text); u.lang = lang; u.rate = rate || (lang === 'en-US' ? 0.8 : 0.9);
+        var v = ss.getVoices().filter(function (x) { return x.lang && x.lang.replace('_', '-').indexOf(lang) === 0; })[0];
+        if (v) { u.voice = v; }
+        u.onend = fin; u.onerror = fin; ss.speak(u);
+      } catch (e) { /* 没有朗读也能看字跟读 */ }
+      setTimeout(fin, 1800 + text.length * (lang === 'en-US' ? 130 : 360));      // 兜底：有的平板 onend 不回调
+    });
+  }
+  function sleep(ms, run) { return new Promise(function (ok) { setTimeout(function () { ok(run === S.rdRun); }, ms); }); }
+  function readTab(box) {
+    S.rdRun = (S.rdRun || 0) + 1;
+    box.appendChild(h('p', { class: 'sub', text: '加载中…' }));
+    api({ act: 'rd_units', member: S.member }).then(function (r) {
+      box.innerHTML = '';
+      if (!r.ok) { box.appendChild(h('p', { class: 'sub', text: r.error || '加载失败' })); return; }
+      if (!r.units.length) {
+        box.appendChild(h('p', { class: 'sub', style: 'font-size:18px', text: '还没有跟读课：请爸爸妈妈在「家庭答题 → 教材目录」给课本点「🧠 出题 + 跟读」，或给你设置英语课本。' }));
+        return;
+      }
+      box.appendChild(h('p', { class: 'sub', style: 'font-size:17px', text: '跟着课本读 ' + r.minutes + ' 分钟左右，读完做个小测' + (r.points ? '，满 60 分奖励 ' + r.points + ' 积分（每天一次）' : '') }));
+      var cur = r.units.filter(function (u) { return u.cur; });
+      var rest = r.units.filter(function (u) { return !u.cur; });
+      cur.concat(rest).forEach(function (u) {
+        box.appendChild(h('div', { class: 'hwitem', style: 'cursor:pointer;justify-content:space-between;' + (u.cur ? 'background:#FFF8E6' : ''),
+          onclick: function () { unlockAudio(); box.innerHTML = ''; readPlay(box, u); } },
+          [h('span', {}, [(u.cur ? '⭐ 正在学 · ' : '') + u.subject + ' · ' + u.title]), h('span', { class: 'sub', text: u.n + ' 句 ›' })]));
+      });
+    });
+  }
+  function readPlay(box, unit) {
+    var run = S.rdRun = (S.rdRun || 0) + 1;
+    var pk = 'rd:' + unit.book + ':' + unit.ui;
+    Promise.all([api({ act: 'rd_start', member: S.member, book: unit.book, ui: unit.ui }), progGet(pk)]).then(function (rs) {
+      var r = rs[0], sv = rs[1];
+      if (!r.ok) { err(r.error); memberHome(S.member, 'read'); return; }
+      var t0 = Date.now(), paused = false, i = 0, round = 0, ROUNDS = 3, lastSave = Date.now();
+      if (sv) { i = Math.min(sv.i || 0, r.sents.length - 1); round = Math.min(sv.round || 0, ROUNDS - 1); t0 = Date.now() - (sv.sec || 0) * 1000; }
+      function save() { progSet(pk, { i: i, round: round, sec: Math.round((Date.now() - t0) / 1000) }); }
+      var head = h('div', { class: 'head' }, [h('span', { text: r.title }), h('span', { id: 'rdClock' })]);
+      var prog = h('div', { class: 'prog' }, [h('i')]);
+      var img = h('img', { style: 'max-width:100%;max-height:52vh;border-radius:8px;box-shadow:0 1px 6px rgba(0,0,0,.12);display:none' });
+      var mode = h('div', { class: 'sub', style: 'font-size:18px;margin-top:10px' });
+      var sent = h('div', { style: 'font-size:34px;font-weight:700;margin:10px 0 4px;line-height:1.35' });
+      var zh = h('div', { class: 'sub', style: 'font-size:20px;min-height:26px' });
+      var pbtn = h('button', { class: 'btn soft', onclick: function () { paused = !paused; pbtn.textContent = paused ? '▶ 继续' : '⏸ 暂停'; if (paused) { try { speechSynthesis.cancel(); } catch (e) {} } } }, ['⏸ 暂停']);
+      var again = h('button', { class: 'btn soft', onclick: function () { if (r.sents[i]) { sayP(r.sents[i].s, r.lang); } } }, ['🔁 再听这句']);
+      var qbtn = h('button', { class: 'btn ok', disabled: true, onclick: function () { S.rdRun++; progSet(pk, null); try { speechSynthesis.cancel(); } catch (e) {} box.innerHTML = ''; readQuiz(box, r); } }, ['去做小测']);
+      [head, prog, h('div', { class: 'center' }, [img]), mode, sent, zh, h('div', {}, [pbtn, again, qbtn]),
+        h('div', {}, [h('button', { class: 'btn gray', onclick: function () { S.rdRun++; save(); try { speechSynthesis.cancel(); } catch (e) {} memberHome(S.member, 'read'); } }, ['返回（下次接着读）'])])]
+        .forEach(function (x) { box.appendChild(x); });
+      var timer = setInterval(function () {
+        if (run !== S.rdRun) { clearInterval(timer); return; }
+        var sec = Math.round((Date.now() - t0) / 1000), need = r.min_s;
+        prog.firstChild.style.width = Math.min(100, 100 * sec / need) + '%';
+        document.getElementById('rdClock').textContent = sec >= need ? '可以做小测了' : '还要读 ' + Math.ceil((need - sec) / 60) + ' 分钟';
+        if (sec >= need) { qbtn.disabled = false; }
+        if (Date.now() - lastSave > 10000) { lastSave = Date.now(); save(); }
+      }, 1000);
+      function show(k) {
+        var x = r.sents[k];
+        sent.textContent = x.s; zh.textContent = x.zh || '';
+        if (x.img) { if (img.getAttribute('src') !== x.img) { img.src = x.img; } img.style.display = ''; } else { img.style.display = 'none'; }
+      }
+      function waitPause() { return paused ? sleep(400, run).then(function (alive) { return alive ? waitPause() : false; }) : Promise.resolve(run === S.rdRun); }
+      function step() {
+        return waitPause().then(function (alive) {
+          if (!alive) { return; }
+          if (i >= r.sents.length) { i = 0; round++; }
+          if (round >= ROUNDS) { mode.textContent = '读完 ' + ROUNDS + ' 遍啦！点「去做小测」'; qbtn.disabled = false; return; }
+          var follow = round > 0, x = r.sents[i];
+          mode.textContent = '第 ' + (round + 1) + ' 遍：' + (follow ? '听一句，跟着大声读' : '先认真听') + '（' + (i + 1) + ' / ' + r.sents.length + '）';
+          show(i); sent.style.color = 'var(--pri)';
+          return sayP(x.s, r.lang).then(function () {
+            if (run !== S.rdRun) { return; }
+            sent.style.color = '';
+            if (!follow) { return sleep(600, run); }
+            mode.textContent = '👄 轮到你读了……';
+            return sleep(Math.max(2500, x.s.length * (r.lang === 'en-US' ? 200 : 450)), run);
+          }).then(function () { i++; return step(); });
+        });
+      }
+      step();
+    });
+  }
+  function readQuiz(box, r, fin) {
+    fin = fin || { act: 'rd_finish', back: 'read' };      // 同步课堂看课交卷也走这里（act / 已看秒数不同）
+    var ans = [], k = 0;
+    if (!r.quiz.length) { finish(); return; }
+    function next() {
+      box.innerHTML = '';
+      var q = r.quiz[k];
+      box.appendChild(h('div', { class: 'head' }, [h('span', { text: '小测 ' + (k + 1) + ' / ' + r.quiz.length }), h('span', { text: r.title })]));
+      box.appendChild(h('div', { class: 'qtext', style: 'font-size:26px', text: q.t }));
+      if (q.say) {
+        box.appendChild(h('button', { class: 'btn soft', onclick: function () { sayP(q.say, q.lang); } }, ['🔊 再听一遍']));
+        setTimeout(function () { sayP(q.say, q.lang); }, 300);
+      }
+      function put(v) { ans[k] = v; k++; if (k < r.quiz.length) { next(); } else { finish(); } }
+      if (q.kind === 'dict') {
+        var inp = h('input', { class: 'ansbox', autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false' });
+        box.appendChild(h('div', {}, [inp]));
+        box.appendChild(h('button', { class: 'btn', onclick: function () { put(inp.value); } }, ['提交']));
+        setTimeout(function () { inp.focus(); }, 100);
+      } else {
+        var grid = h('div', { class: 'opts', style: q.o.some(function (o) { return o.length > 14; }) ? 'grid-template-columns:1fr' : '' });
+        q.o.forEach(function (o, n) { grid.appendChild(h('button', { class: 'btn', style: 'font-size:22px', onclick: function () { put(o); } }, [(n + 1) + '. ' + o])); });
+        box.appendChild(grid);
+      }
+    }
+    function finish() {
+      box.innerHTML = '';
+      box.appendChild(h('p', { class: 'sub', text: '正在判分…' }));
+      api({ act: fin.act, member: S.member, sid: r.sid, answers: ans, watched: fin.watched, duration: fin.duration, via: fin.via || '' }).then(function (x) {
+        box.innerHTML = '';
+        if (!x.ok) { err(x.error); memberHome(S.member, fin.back); return; }
+        sfx(x.score >= 60 ? 'finish' : 'wrong');
+        box.appendChild(h('h1', { text: '小测 ' + x.score + ' 分' }));
+        box.appendChild(h('div', { class: 'fb ' + (x.points ? 'ok' : ''), text: x.points ? '奖励 ' + x.points + ' 积分！' : (x.why || '') }));
+        x.results.forEach(function (it) {
+          box.appendChild(h('div', { class: 'hwitem' }, [h('b', { style: 'color:' + (it.ok ? 'var(--ok)' : 'var(--bad)'), text: it.ok ? '✓' : '✗' }),
+            h('span', { text: it.t + (it.ok ? '' : '　正确：' + it.a) + (it.e && !it.ok ? '（' + it.e + '）' : '') })]));
+        });
+        if (x.ledger) { box.appendChild(ledgerBox(x.ledger)); }
+        box.appendChild(h('div', {}, [h('button', { class: 'btn', onclick: function () { memberHome(S.member, fin.back); } }, [fin.back === 'sc' ? '再看一节' : '再读一课']),
+          h('button', { class: 'btn gray', onclick: function () { memberHome(S.member, S.pc ? 'daily' : 'quiz'); } }, ['返回'])]));
+      });
+    }
+    next();
+  }
+  // ── 同步课堂看课（2026-09-28 现场：「同步课堂视频做了吗？」）：平台老师讲课视频，服务器代取；看完 8 成才能做小测 ──
+  var HLS_SRC = "{{ url_for('static', filename='vendor/hls.min.js') }}";
+  function needHls() {
+    return new Promise(function (ok) {
+      if (window.Hls) { ok(); return; }
+      var s = document.createElement('script'); s.src = HLS_SRC; s.onload = ok; s.onerror = ok; document.head.appendChild(s);
+    });
+  }
+  function scTab(box) {
+    box.appendChild(h('p', { class: 'sub', text: '加载中…' }));
+    api({ act: 'sc_units', member: S.member }).then(function (r) {
+      box.innerHTML = '';
+      if (!r.ok) { box.appendChild(h('p', { class: 'sub', text: r.error || '加载失败' })); return; }
+      if (!r.books.length) {
+        // ★ 2026-10-25 现场：只写「请爸爸妈妈去对应」，看不出卡在哪 —— 系统会自动对应，对应不上把每本书的原因列出来
+        box.appendChild(h('p', { class: 'sub', style: 'font-size:18px', text: '还没有能看的同步课堂课' + ((r.why || []).length ? '：' : '。') }));
+        (r.why || []).forEach(function (w) { box.appendChild(h('p', { class: 'sub', style: 'font-size:16px;text-align:left', text: '· ' + w })); });
+        box.appendChild(h('p', { class: 'sub', style: 'font-size:15px', text: '系统会自动给课本对应同步课堂；对应不上时，爸爸妈妈可在「家庭答题 → 教材目录 → 同步课堂」点「一键全部自动对应」或手动选。' }));
+        return;
+      }
+      box.appendChild(h('p', { class: 'sub', style: 'font-size:17px', text: '每天的 AI 老师课按课本进度自动出，看完做个小测' + (r.points ? '，满 60 分奖励 ' + r.points + ' 积分（每天一次）' : '') }));
+      r.books.forEach(function (b) {
+        box.appendChild(h('div', { style: 'font-size:20px;font-weight:700;margin:14px 0 4px;text-align:left', text: b.subject + ' · ' + b.title }));
+        // ★ 2026-10-25「AI 老师视频的课程也可以；需要自动生成，每天课程不一样，根据系统的书本出」：每本书最上面一张「今日 AI 老师课」
+        var dl = b.daily;
+        if (dl) {
+          var dtag = '📅 今日 AI 老师课 · ' + (dl.unit || '') + (dl.parts > 1 ? '（第 ' + dl.part + ' / ' + dl.parts + ' 课）' : '');
+          if (dl.status === 'done') {
+            box.appendChild(h('div', { class: 'hwitem', style: 'cursor:pointer;background:#E8F7EC;font-weight:700', onclick: function () { unlockAudio(); box.innerHTML = ''; dlPlay(box, b.book); } },
+              [h('span', { text: dtag }), h('span', { class: 'sub', text: (dl.secs ? Math.max(1, Math.round(dl.secs / 60)) + ' 分钟 · ' : '') + '点开就看 ›' })]));
+          } else {
+            box.appendChild(h('div', { class: 'hwitem', style: 'cursor:pointer;background:#F3F4F6', onclick: function () { box.innerHTML = ''; scTab(box); } },
+              [h('span', { text: dtag }), h('span', { class: 'sub', text: (dl.why || '正在准备') + ' · 点这里刷新' })]));
+          }
+        }
+        var cur = [];
+        b.units.forEach(function (u) { u.lessons.forEach(function (x) { if (x.cur) { cur.push(x); } }); });
+        cur.forEach(function (x) {
+          box.appendChild(h('div', { class: 'hwitem', style: 'cursor:pointer;background:#FFF8E6', onclick: function () { unlockAudio(); box.innerHTML = ''; scPlay(box, b.book, x.id); } },
+            [h('span', { text: '⭐ 正在学 · ' + x.title })]));
+        });
+        b.units.forEach(function (u) {
+          var det = h('details', { style: 'text-align:left;margin:4px 0' }, [h('summary', { style: 'font-size:18px;padding:6px 0', text: u.title + '（' + u.lessons.length + ' 节）' })]);
+          u.lessons.forEach(function (x) {
+            det.appendChild(h('div', { class: 'hwitem', style: 'cursor:pointer', onclick: function () { unlockAudio(); box.innerHTML = ''; scPlay(box, b.book, x.id); } },
+              [h('span', { text: '▶ ' + x.title })]));
+          });
+          box.appendChild(det);
+        });
+      });
+    });
+  }
+  function scPlay(box, book, aid) {
+    var run = S.rdRun = (S.rdRun || 0) + 1;
+    box.appendChild(h('p', { class: 'sub', text: '正在打开这节课…' }));
+    var pk = 'sc:' + aid;
+    Promise.all([api({ act: 'sc_start', member: S.member, book: book, aid: aid }), needHls(), progGet(pk)]).then(function (res) {
+      var r = res[0], sv = res[2] || {};
+      box.innerHTML = '';
+      if (!r.ok) { err(r.error); memberHome(S.member, 'sc'); return; }
+      r._pk = pk; r._sv = sv;
+      if (r.platform) { scPlatform(box, r); return; }            // ★ 2026-09-30 平台加密课：跳平台看 + 按课时长计时（或 AI 老师视频）
+      var watched = sv.w || 0, last = null, hls = null, vi = 0, mi = 0, lastSave = Date.now();
+      function save() { progSet(pk, { w: Math.round(watched), vi: vi, t: Math.round(v.currentTime || 0) }); }
+      var v = h('video', { controls: 'controls', playsinline: 'playsinline', style: 'width:100%;max-height:62vh;background:#000;border-radius:10px' });
+      var msg = h('div', { class: 'sub', style: 'font-size:17px;margin:8px 0' });
+      var qbtn = h('button', { class: 'btn ok', disabled: true, onclick: function () { S.rdRun++; progSet(pk, null); if (hls) { hls.destroy(); } v.pause(); box.innerHTML = ''; scQuiz(box, r, watched, v.duration || 0); } }, ['看完了，做小测']);
+      box.appendChild(h('div', { class: 'head' }, [h('span', { text: r.title })]));
+      if (r.videos.length > 1) {
+        var bar = h('div');
+        r.videos.forEach(function (_x, i) { bar.appendChild(h('button', { class: 'btn soft', style: 'font-size:17px;padding:8px 14px', onclick: function () { load(i, 0); } }, ['第 ' + (i + 1) + ' 课时'])); });
+        box.appendChild(bar);
+      }
+      [v, msg, h('div', {}, [qbtn, h('button', { class: 'btn gray', onclick: function () { S.rdRun++; save(); if (hls) { hls.destroy(); } v.pause(); memberHome(S.member, 'sc'); } }, ['返回（下次接着看）'])])]
+        .forEach(function (x) { box.appendChild(x); });
+      v.addEventListener('timeupdate', function () {                  // 只累计正常播放的时间（拖进度条跳过的不算）
+        if (run !== S.rdRun) { return; }
+        var t = v.currentTime;
+        if (last !== null && t > last && t - last < 2.5 && !v.paused) { watched += t - last; }
+        last = t;
+        var need = (v.duration || 0) * 0.8;
+        if (need > 0) {
+          msg.textContent = watched >= need ? '看完啦，可以做小测了' : '已看 ' + Math.floor(watched / 60) + ' 分钟，看完 8 成（约 ' + Math.ceil(need / 60) + ' 分钟）就能做小测';
+          qbtn.disabled = watched < need;
+        }
+        if (Date.now() - lastSave > 10000) { lastSave = Date.now(); save(); }
+      });
+      var seekTo = sv.t || 0;
+      v.addEventListener('loadedmetadata', function () { if (seekTo > 0 && seekTo < (v.duration || 0) - 3) { v.currentTime = seekTo; last = null; } seekTo = 0; });
+      v.addEventListener('seeking', function () { last = null; });
+      function load(i, m) {
+        vi = i; mi = m; last = null;
+        var src = r.videos[i][m];
+        if (hls) { hls.destroy(); hls = null; }
+        if (v.canPlayType('application/vnd.apple.mpegurl')) { v.src = src; }
+        else if (window.Hls && Hls.isSupported()) {
+          hls = new Hls(); hls.loadSource(src); hls.attachMedia(v);
+          hls.on(Hls.Events.ERROR, function (_e, dd) {
+            if (!dd.fatal) { return; }
+            if (mi + 1 < r.videos[vi].length) { load(vi, mi + 1); return; }
+            msg.textContent = '视频放不了（' + (dd.details || dd.type) + '），请告诉爸爸妈妈';
+          });
+        } else { msg.textContent = '这个浏览器放不了这种视频'; return; }
+        v.play().catch(function () { msg.textContent = '点一下视频开始播放'; });
+      }
+      load(Math.min(sv.vi || 0, r.videos.length - 1), 0);
+    });
+  }
+  // ★ 2026-10-25 今日 AI 老师课：服务器做好的 MP4 本页直接放；只算正常播放的时间，看完 8 成做小测
+  function dlPlay(box, book) {
+    var run = S.rdRun = (S.rdRun || 0) + 1;
+    box.appendChild(h('p', { class: 'sub', text: '正在打开今天的课…' }));
+    var pk = 'dl:' + book + ':' + new Date().toDateString();
+    Promise.all([api({ act: 'sc_start', member: S.member, book: book, aid: 'daily' }), progGet(pk)]).then(function (res) {
+      var r = res[0], sv = res[1] || {};
+      box.innerHTML = '';
+      if (!r.ok) { err(r.error); memberHome(S.member, 'sc'); return; }
+      var watched = sv.w || 0, last = null, lastSave = Date.now();
+      var v = h('video', { controls: 'controls', playsinline: 'playsinline', controlsList: 'nodownload', style: 'width:100%;max-height:62vh;background:#000;border-radius:10px' });
+      var msg = h('div', { class: 'sub', style: 'font-size:17px;margin:8px 0' });
+      function save() { progSet(pk, { w: Math.round(watched), t: Math.round(v.currentTime || 0) }); }
+      var qbtn = h('button', { class: 'btn ok', disabled: true, onclick: function () { S.rdRun++; progSet(pk, null); v.pause(); box.innerHTML = ''; scQuiz(box, r, watched, v.duration || 0, 'aiv'); } }, ['看完了，做小测']);
+      box.appendChild(h('div', { class: 'head' }, [h('span', { text: r.title })]));
+      [v, msg, h('div', {}, [qbtn, h('button', { class: 'btn gray', onclick: function () { S.rdRun++; save(); v.pause(); memberHome(S.member, 'sc'); } }, ['返回（下次接着看）'])])]
+        .forEach(function (x) { box.appendChild(x); });
+      v.addEventListener('timeupdate', function () {
+        if (run !== S.rdRun) { return; }
+        var t = v.currentTime;
+        if (last !== null && t > last && t - last < 2.5 && !v.paused) { watched += t - last; }
+        last = t;
+        var need = (v.duration || 0) * 0.8;
+        if (need > 0) {
+          msg.textContent = watched >= need ? '看完啦，可以做小测了' : '已看 ' + Math.floor(watched) + ' 秒，看完 8 成（约 ' + Math.ceil(need) + ' 秒）就能做小测';
+          qbtn.disabled = watched < need;
+        }
+        if (Date.now() - lastSave > 10000) { lastSave = Date.now(); save(); }
+      });
+      var seekTo = sv.t || 0;
+      v.addEventListener('loadedmetadata', function () { if (seekTo > 0 && seekTo < (v.duration || 0) - 3) { v.currentTime = seekTo; last = null; } seekTo = 0; });
+      v.addEventListener('seeking', function () { last = null; });
+      v.src = r.aiv_url;
+      v.play().catch(function () { msg.textContent = '点一下视频开始播放'; });
+    });
+  }
+  function scQuiz(box, r, watched, duration, via) {
+    r.min_s = 0;
+    readQuiz(box, r, { act: 'sc_finish', watched: watched, duration: duration, via: via || '', back: 'sc' });
+  }
+  // ── 单元测（2026-09-29 PRD「K-9 单元阶段性测试系统」第一期）：全屏、倒计时、答题卡、切屏 3 次自动交卷；答案只在服务端 ──
+  function exTab(box) {
+    box.appendChild(h('p', { class: 'sub', text: '加载中…' }));
+    api({ act: 'ex_units', member: S.member }).then(function (r) {
+      box.innerHTML = '';
+      if (!r.ok) { box.appendChild(h('p', { class: 'sub', text: r.error || '加载失败' })); return; }
+      if (!r.units.length) { box.appendChild(h('p', { class: 'sub', style: 'font-size:18px', text: '还没有能考的单元：学完一个单元就能来考。' })); return; }
+      box.appendChild(h('p', { class: 'sub', style: 'font-size:17px', text: '学过的单元都能考：卷子里有你做过的题，也有新题。考到 A、B 有积分！' }));
+      var us = r.units.slice().reverse();
+      us.sort(function (a, b) { return (b.assigned ? 1 : 0) - (a.assigned ? 1 : 0); });   // 家长布置的置顶
+      us.forEach(function (u) {
+        var tag = (u.assigned ? '📌 爸爸妈妈布置' + (u.due ? '（' + u.due + ' 前）' : '') + ' · ' : '') +
+          (u.last_level ? ('上次 ' + u.last_level + (u.best != null ? ' · 最高 ' + u.best + ' 分' : '')) : '还没考');
+        box.appendChild(h('div', { class: 'hwitem', style: 'cursor:pointer;justify-content:space-between;' + (u.assigned ? 'background:#FDEBD0' : (u.current ? 'background:#FFF8E6' : '')),
+          onclick: function () { kConfirm('开始「' + u.title + '」单元测？考试中请不要切换到别的页面（切 3 次会自动交卷）。', '开始').then(function (y) { if (y) { box.innerHTML = ''; exRun(box, u); } }); } },
+          [h('span', { text: (u.current ? '⭐ ' : '') + u.subject + ' · ' + u.title }), h('span', { class: 'sub', text: tag + ' ›' })]));
+      });
+    });
+  }
+  function exRun(box, u) {
+    var el = document.documentElement;
+    try { (el.requestFullscreen || el.webkitRequestFullscreen || function () {}).call(el); } catch (e) { /* iPad Safari 不支持全屏：照样考 */ }
+    api({ act: 'ex_start', member: S.member, book: u.book, ui: u.ui }).then(function (r) {
+      if (!r.ok) { err(r.error); memberHome(S.member, 'exam'); return; }
+      var ans = {}, mark = {}, cur = 0, over = false, left = r.minutes * 60, n = r.questions.length;
+      var head = h('div', { class: 'head' }, [h('span', { text: r.title }), h('b', { id: 'exClock', style: 'font-size:22px' })]);
+      var card = h('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;justify-content:center' });
+      var qbox = h('div');
+      box.appendChild(head); box.appendChild(card); box.appendChild(qbox);
+      box.appendChild(h('div', {}, [h('button', { class: 'btn ok', onclick: function () { kConfirm(Object.keys(ans).length < n ? '还有题没做，确定交卷？' : '确定交卷？', '交卷').then(function (y) { if (y) { submit(false); } }); } }, ['交卷'])]));
+      var photos = 0;
+      function camShot() {                               // ★ 2026-09-30 电脑锁屏里（受控 Edge）：用摄像头现拍，不弹文件选择框（免得孩子借机翻电脑里的文件）
+        var ov = h('div', { style: 'position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:99;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px' });
+        var v = h('video', { autoplay: '', playsinline: '', muted: '', style: 'max-width:90vw;max-height:70vh;border-radius:10px' });
+        var st0 = null;
+        function close() { if (st0) { st0.getTracks().forEach(function (t0) { t0.stop(); }); } ov.remove(); }
+        ov.appendChild(h('div', { style: 'color:#fff;font-size:20px', text: '把写好的纸举到摄像头前，看清楚了点「拍照」' }));
+        ov.appendChild(v);
+        ov.appendChild(h('div', {}, [h('button', { class: 'btn ok', onclick: function () {
+          var c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d').drawImage(v, 0, 0);
+          var data = c.toDataURL('image/jpeg', 0.85); close();
+          api({ act: 'ex_photo', member: S.member, eid: r.eid, image: data }).then(function (x) {
+            if (x.ok) { photos = x.n; r.questions.forEach(function (q, k) { if (q.written) { ans[k] = '📷'; } }); show(cur); } else { err(x.error); }
+          });
+        } }, ['📷 拍照']), h('button', { class: 'btn gray', onclick: close }, ['取消'])]));
+        document.body.appendChild(ov);
+        navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 960 } }).then(function (st) { st0 = st; v.srcObject = st; },
+          function () { close(); err('打不开摄像头'); });
+      }
+      function photoBtn() {                              // 拍照 / 选图上传（iPad、手机直接调相机）
+        if (S.pc) { return h('div', {}, [h('button', { class: 'btn soft', onclick: camShot }, [photos ? '📷 已交 ' + photos + ' 张，再拍一张' : '📷 用摄像头拍动笔题'])]); }
+        var inp = h('input', { type: 'file', accept: 'image/*', capture: 'environment', style: 'display:none' });
+        inp.addEventListener('change', function () {
+          var f = inp.files && inp.files[0];
+          if (!f) { return; }
+          var rd = new FileReader();
+          rd.onload = function () {
+            api({ act: 'ex_photo', member: S.member, eid: r.eid, image: rd.result }).then(function (x) {
+              if (x.ok) { photos = x.n; r.questions.forEach(function (q, k) { if (q.written) { ans[k] = '📷'; } }); show(cur); } else { err(x.error); }
+            });
+          };
+          rd.readAsDataURL(f);
+        });
+        return h('div', {}, [inp, h('button', { class: 'btn soft', onclick: function () { inp.click(); } },
+          [photos ? '📷 已交 ' + photos + ' 张，再拍一张' : '📷 拍照交动笔题'])]);
+      }
+      function drawCard() {                              // 答题卡：灰 = 没做，蓝 = 做了，黄 = 标记
+        card.innerHTML = '';
+        r.questions.forEach(function (q, i) {
+          var bg = mark[i] ? '#F2C94C' : (ans[i] ? '#2F80ED' : '#D5DBE3');
+          card.appendChild(h('button', { style: 'width:40px;height:40px;border:' + (i === cur ? '3px solid #1F2D3D' : '0') + ';border-radius:8px;font-size:16px;color:' + (ans[i] || mark[i] ? '#fff' : '#333') + ';background:' + bg,
+            onclick: function () { show(i); } }, [String(i + 1)]));
+        });
+      }
+      function show(i) {
+        cur = i; drawCard(); qbox.innerHTML = '';
+        var q = r.questions[i];
+        qbox.appendChild(h('div', { class: 'qtext', style: 'font-size:24px;white-space:pre-wrap', text: (i + 1) + '. ' + q.text }));
+        if (r.speak_all || q.speak) {
+          qbox.appendChild(h('button', { class: 'btn soft', onclick: function () { if (q.speak) { say(q.speak, 'en-US'); } else { say(q.text, 'zh-CN'); } } }, ['🔊 读题']));
+        }
+        if (q.written) {                                   // 动笔题：写在纸上，交卷前拍照
+          qbox.appendChild(h('p', { style: 'font-size:19px;color:#9B51E0', text: '✍ 这道题写在纸上（写清题号 ' + (i + 1) + '），全部写完后点下面「拍照交动笔题」。' }));
+          qbox.appendChild(photoBtn());
+        } else if (q.options.length) {
+          var g = h('div', { class: 'opts' });
+          q.options.forEach(function (o) {
+            g.appendChild(h('button', { class: 'btn', style: 'font-size:20px;' + (ans[i] === o ? 'outline:4px solid #F2994A' : ''),
+              onclick: function () { ans[i] = o; show(i); } }, [o]));
+          });
+          qbox.appendChild(g);
+        } else {
+          var inp = h('input', { class: 'ansbox', value: ans[i] || '', autocomplete: 'off', placeholder: q.hint || '填答案' });
+          inp.addEventListener('input', function () { if (inp.value.trim()) { ans[i] = inp.value.trim(); } else { delete ans[i]; } drawCard(); });
+          qbox.appendChild(h('div', {}, [inp]));
+        }
+        qbox.appendChild(h('div', {}, [
+          h('button', { class: 'btn gray', onclick: function () { if (i > 0) { show(i - 1); } } }, ['上一题']),
+          h('button', { class: 'btn soft', onclick: function () { mark[i] = !mark[i]; drawCard(); } }, [mark[i] ? '取消标记' : '🟨 标记']),
+          h('button', { class: 'btn', onclick: function () { if (i < n - 1) { show(i + 1); } } }, ['下一题'])]));
+      }
+      var timer = setInterval(function () {
+        if (over) { clearInterval(timer); return; }
+        left--;
+        var c = document.getElementById('exClock');
+        if (c) {
+          c.textContent = '⏱ ' + Math.floor(left / 60) + ':' + ('0' + (left % 60)).slice(-2);
+          c.style.color = left <= 300 ? (left % 2 ? '#E74C3C' : '#C0392B') : '';
+          if (left === 300 && navigator.vibrate) { navigator.vibrate([200, 100, 200]); }
+        }
+        if (left <= 0) { submit(true); }
+      }, 1000);
+      function onHide() {                                 // 切屏：记一次，满 3 次自动交卷
+        if (over || !document.hidden) { return; }
+        api({ act: 'ex_cheat', member: S.member, eid: r.eid }).then(function (x) {
+          if (x.force) { submit(true); } else if (x.ok) { kAlert('考试中不要切换页面！已经切了 ' + x.cheat + ' 次，满 3 次会自动交卷。'); }
+        });
+      }
+      document.addEventListener('visibilitychange', onHide);
+      function submit(auto) {
+        if (over) { return; }
+        over = true;
+        document.removeEventListener('visibilitychange', onHide);
+        try { if (document.fullscreenElement) { document.exitFullscreen(); } } catch (e) { /* 忽略 */ }
+        box.innerHTML = '';
+        box.appendChild(h('p', { class: 'sub', text: '正在判卷……' }));
+        api({ act: 'ex_submit', member: S.member, eid: r.eid, answers: ans, auto: auto }).then(function (x) {
+          box.innerHTML = '';
+          if (!x.ok) { err(x.error); return; }
+          exReport(box, x.report, x.variants || [], r.eid, x.ledger);
+        });
+      }
+      show(0);
+    });
+  }
+  function exReport(box, rep, vs, eid, ledger) {
+    sfx(rep.level === 'A' || rep.level === 'B' ? 'finish' : 'wrong');
+    box.appendChild(h('h1', { text: rep.score + ' 分 · ' + rep.level + '（' + rep.level_name + '）' }));
+    box.appendChild(h('div', { class: 'fb ' + (rep.points ? 'ok' : ''), text: rep.points ? '奖励 ' + rep.points + ' 积分！' : (rep.points_why || '') }));
+    box.appendChild(h('p', { style: 'font-size:18px;text-align:left', text: '📋 ' + rep.diag }));
+    rep.kps.forEach(function (k) {
+      box.appendChild(h('div', { style: 'display:flex;align-items:center;gap:8px;margin:4px 0;font-size:16px;text-align:left' }, [
+        h('span', { style: 'width:10em', text: k.name }),
+        h('div', { style: 'flex:1;height:14px;background:#EEF2F7;border-radius:7px;overflow:hidden' },
+          [h('div', { style: 'height:100%;width:' + k.rate + '%;background:' + (k.weak ? '#E74C3C' : '#27AE60') })]),
+        h('b', { style: 'width:4em;color:' + (k.weak ? '#E74C3C' : '#27AE60'), text: k.rate + '%' })]));
+    });
+    (rep.wrongs || []).forEach(function (w) {
+      box.appendChild(h('div', { class: 'hwitem', style: 'text-align:left' }, [h('span', { style: 'white-space:pre-wrap', text: '✗ ' + w.text + '\n你答：' + (w.user || '（没答）') + '　正确：' + w.answer })]));
+    });
+    if (ledger) { box.appendChild(ledgerBox(ledger)); }
+    var btns = [h('button', { class: 'btn gray', onclick: function () { memberHome(S.member, 'exam'); } }, ['返回'])];
+    if (vs.length) { btns.unshift(h('button', { class: 'btn', onclick: function () { box.innerHTML = ''; exVariants(box, vs, eid, 0); } }, ['错题变式练习（' + vs.length + ' 题）'])); }
+    box.appendChild(h('div', {}, btns));
+  }
+  function exVariants(box, vs, eid, i) {                 // 每个错的知识点 3 道同考点、换了题干的题（不计分）
+    box.innerHTML = '';
+    if (i >= vs.length) { box.appendChild(h('h1', { text: '变式题练完啦！' })); box.appendChild(h('button', { class: 'btn', onclick: function () { memberHome(S.member, 'exam'); } }, ['返回'])); return; }
+    var q = vs[i];
+    box.appendChild(h('div', { class: 'head' }, [h('span', { text: '变式练习 ' + (i + 1) + ' / ' + vs.length })]));
+    box.appendChild(h('div', { class: 'qtext', style: 'font-size:24px;white-space:pre-wrap', text: q.text }));
+    var fb = h('div', { class: 'fb' });
+    function check(v) {
+      api({ act: 'ex_vcheck', member: S.member, eid: eid, i: i, value: v }).then(function (x) {
+        if (!x.ok) { return; }
+        fb.className = 'fb ' + (x.right ? 'ok' : 'bad');
+        fb.textContent = x.right ? '✓ 对了！' : '✗ 正确答案：' + x.answer + (x.explain ? '（' + x.explain + '）' : '');
+        sfx(x.right ? 'right' : 'wrong');
+        setTimeout(function () { exVariants(box, vs, eid, i + 1); }, x.right ? 900 : 2600);
+      });
+    }
+    if (q.options.length) {
+      var g = h('div', { class: 'opts' });
+      q.options.forEach(function (o) { g.appendChild(h('button', { class: 'btn', style: 'font-size:20px', onclick: function () { check(o); } }, [o])); });
+      box.appendChild(g);
+    } else {
+      var inp = h('input', { class: 'ansbox', autocomplete: 'off', placeholder: q.hint || '填答案' });
+      box.appendChild(h('div', {}, [inp]));
+      box.appendChild(h('button', { class: 'btn', onclick: function () { check(inp.value); } }, ['提交']));
+    }
+    box.appendChild(fb);
+  }
+  function scAiVideo(box, r) {
+    // ★ 2026-10-01 AI 老师视频：在本页直接播（我们自己托管的 MP4），按真实播放时间计时，看完 8 成才能做小测
+    var run = ++S.rdRun, sv = r._sv || {}, watched = sv.aw || 0, done = false, lastSave = Date.now();
+    function save() { if (r._pk) { progSet(r._pk, Object.assign({}, r._sv || {}, { aw: Math.round(watched), at: Math.round(v.currentTime || 0) })); } }
+    box.appendChild(h('div', { class: 'head' }, [h('span', { text: 'AI 老师 · ' + r.title })]));
+    var v = h('video', { src: r.aiv_url, controls: '', playsinline: '', style: 'width:100%;max-height:60vh;background:#000;border-radius:8px' });
+    box.appendChild(v);
+    var msg = h('div', { class: 'sub', style: 'font-size:18px;margin:8px 0', text: '看完这段 AI 老师讲解就能做小测' });
+    box.appendChild(msg);
+    var qbtn = h('button', { class: 'btn ok', disabled: true, onclick: function () { S.rdRun++; if (r._pk) { progSet(r._pk, null); } box.innerHTML = ''; scQuiz(box, r, Math.round(watched), v.duration || watched, 'aiv'); } }, ['看完了，做小测']);
+    box.appendChild(h('div', {}, [qbtn, h('button', { class: 'btn gray', onclick: function () { S.rdRun++; save(); memberHome(S.member, 'sc'); } }, ['返回（下次接着看）'])]));
+    v.addEventListener('loadedmetadata', function () { if (sv.at > 0 && sv.at < (v.duration || 0) - 3) { v.currentTime = sv.at; } });
+    v.addEventListener('timeupdate', function () {
+      if (run !== S.rdRun) { return; }
+      watched = Math.max(watched, v.currentTime);
+      if (Date.now() - lastSave > 10000) { lastSave = Date.now(); save(); }
+      var need = (v.duration || 60) * 0.8;
+      if (!done && watched >= need) { done = true; msg.textContent = '看完啦，可以做小测了！'; qbtn.disabled = false; }
+      else if (!done) { msg.textContent = '看到 ' + Math.floor(watched) + ' 秒 / 共 ' + Math.floor(v.duration || 0) + ' 秒'; }
+    });
+  }
+  function scPlatform(box, r) {
+    // 国家平台的视频是加密的（密钥只放行平台自己的网页）：孩子可以「去平台看真人老师」，也可以「看 AI 老师讲」（本页直接放）。看满 8 成时长 / 时长才能做小测。
+    var t0 = Date.now(), need = Math.round((r.dur || 1200) * 0.8), run = ++S.rdRun, opened = false;
+    box.appendChild(h('div', { class: 'head' }, [h('span', { text: r.title })]));
+    if (r.aiv_url) {                                          // 有 AI 老师视频：让孩子选
+      box.appendChild(h('p', { style: 'font-size:18px', text: '这节课可以两种方式看，看完都能做小测：' }));
+      box.appendChild(h('div', {}, [
+        h('button', { class: 'btn', style: 'font-size:20px;padding:12px 22px', onclick: function () { S.rdRun++; box.innerHTML = ''; scAiVideo(box, r); } }, ['▶ 看 AI 老师讲（本页直接看）']),
+        h('button', { class: 'btn soft', style: 'font-size:20px;padding:12px 22px', onclick: function () { S.rdRun++; box.innerHTML = ''; scJumpPlatform(box, r); } }, ['▶ 去平台看真人老师'])]));
+      box.appendChild(h('div', {}, [h('button', { class: 'btn gray', onclick: function () { S.rdRun++; memberHome(S.member, 'sc'); } }, ['返回'])]));
+      return;
+    }
+    if (r.aiv_why) { box.appendChild(h('p', { class: 'sub', style: 'font-size:15px', text: 'AI 老师视频：' + r.aiv_why })); }
+    scJumpPlatform(box, r);
+  }
+  function scJumpPlatform(box, r) {
+    var t0 = Date.now(), need = Math.round((r.dur || 1200) * 0.8), run = ++S.rdRun, opened = false, sv = r._sv || {}, lastSave = Date.now();
+    if (sv.pf > 0) { opened = true; t0 = Date.now() - sv.pf * 1000; }        // 今天看过一部分：接着计时
+    function save() { if (r._pk && opened) { progSet(r._pk, Object.assign({}, r._sv || {}, { pf: Math.round((Date.now() - t0) / 1000) })); } }
+    var msg = h('div', { class: 'sub', style: 'font-size:18px;margin:10px 0' });
+    var qbtn = h('button', { class: 'btn ok', disabled: true, onclick: function () { S.rdRun++; if (r._pk) { progSet(r._pk, null); } box.innerHTML = ''; scQuiz(box, r, Math.round((Date.now() - t0) / 1000), r.dur || 1200); } }, ['看完了，做小测']);
+    if (!box.querySelector('.head')) { box.appendChild(h('div', { class: 'head' }, [h('span', { text: r.title })])); }
+    box.appendChild(h('p', { style: 'font-size:18px', text: '这节课在国家中小学智慧教育平台上播放。点下面的按钮打开平台，看完回到这里做小测。' }));
+    box.appendChild(h('div', {}, [h('button', { class: 'btn', style: 'font-size:22px;padding:14px 28px', onclick: function () {
+      if (!opened) { t0 = Date.now(); opened = true; }
+      window.open(r.platform_url, '_blank', 'noopener');
+    } }, ['▶ 去国家平台看这节课'])]));
+    box.appendChild(msg);
+    box.appendChild(h('div', {}, [qbtn, h('button', { class: 'btn gray', onclick: function () { S.rdRun++; save(); memberHome(S.member, 'sc'); } }, ['返回（下次接着计时）'])]));
+    (function tick() {
+      if (run !== S.rdRun) { return; }
+      if (Date.now() - lastSave > 10000) { lastSave = Date.now(); save(); }
+      var sec = opened ? Math.round((Date.now() - t0) / 1000) : 0;
+      if (!opened) { msg.textContent = '这节课约 ' + Math.ceil((r.dur || 1200) / 60) + ' 分钟，看满 ' + Math.ceil(need / 60) + ' 分钟就能做小测'; }
+      else if (sec < need) { msg.textContent = '已经看了 ' + Math.floor(sec / 60) + ' 分 ' + (sec % 60) + ' 秒，看满 ' + Math.ceil(need / 60) + ' 分钟就能做小测'; }
+      else { msg.textContent = '看完啦，可以做小测了！'; qbtn.disabled = false; }
+      setTimeout(tick, 1000);
+    })();
+  }
+  function memberHome(name, tab) {
+    // ★ 2026-09-26 现场：「不管哪里进入都需要人脸识别」—— 从电脑锁屏打开的页面不给「做题」（做题在锁屏里、先认人脸）
+    if (S.pc && tab === 'quiz') { tab = 'daily'; }
+    S.member = name; clear();
+    S.rdRun = (S.rdRun || 0) + 1; try { window.speechSynthesis.cancel(); } catch (e) { /* 切走时停掉跟读朗读 */ }
+    var TABS = [['quiz', '做题'], ['exam', '单元测'], ['read', '课本跟读'], ['words', '📒 单词手册'], ['sc', '看课'], ['mat', '📎 作业资料'], ['hw', '改作业'], ['ck', '作业打卡'], ['daily', '每日打卡']];
+    // ★ 2026-11-09「单元测里面包含很多模块，需要单独拿出来放在首页」：电脑锁屏首页每个模块一个按钮，带 only=模块 打开 —— 只显示这一块，不出标签栏
+    var only = S.only && TABS.some(function (t) { return t[0] === S.only; }) ? S.only : '';
+    if (only) { tab = only; }
+    if (only) {
+      app.appendChild(h('div', { class: 'center', style: 'font-size:22px;font-weight:700', text: name + ' · ' + TABS.filter(function (t) { return t[0] === only; })[0][1] }));
+    } else {
+      app.appendChild(h('div', { class: 'center', style: 'font-size:22px;font-weight:700', text: name }));
+      var bar = h('div', { class: 'tabs' });
+      TABS.filter(function (t) { return !(S.pc && t[0] === 'quiz'); }).forEach(function (t) {
+        bar.appendChild(h('button', { class: t[0] === tab ? 'on' : '', onclick: function () { memberHome(name, t[0]); } }, [t[1]]));
+      });
+      app.appendChild(bar);
+    }
+    var box = h('div', { class: 'center' });
+    app.appendChild(box);
+    if (tab === 'quiz') {
+      box.appendChild(h('p', { class: 'sub', style: 'font-size:18px', text: '按课本进度出题，还会练错题和今天作业的同类题' }));
+      box.appendChild(h('button', { class: 'btn', style: 'font-size:26px;padding:18px 40px', onclick: function () { unlockAudio(); start(name); } }, ['开始答题']));
+    } else if (tab === 'read') { readTab(box); }
+    else if (tab === 'sc') { scTab(box); }
+    else if (tab === 'exam') { exTab(box); }
+    else if (tab === 'hw') { hwTab(box); }
+    else if (tab === 'mat') { matTab(box); }
+    else if (tab === 'ck') { ckTab(box); }
+    else if (tab === 'words') { wordsTab(box); }
+    else { dailyTab(box); }
+    if (S.pc) { app.appendChild(h('p', { class: 'center sub', style: 'margin-top:20px', text: only && only !== 'daily' ? '用完点屏幕最上面的「返回」回到锁屏' : '打完卡点屏幕最上面的「返回」回到锁屏' })); }
+    else { app.appendChild(h('div', { class: 'center', style: 'margin-top:20px' }, [h('button', { class: 'btn gray', onclick: home }, ['换人'])])); }
+  }
+
+  function shrink(file) {      // 照片缩到长边 1600、JPEG 0.82：手机拍的 5MB 大图变成几百 KB，上传快
+    return new Promise(function (ok, bad) {
+      var img = new Image(), url = URL.createObjectURL(file);
+      img.onload = function () {
+        var k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+        ok(c.toDataURL('image/jpeg', 0.82).split(',')[1]);
+      };
+      img.onerror = bad; img.src = url;
+    });
+  }
+
+  function hwTab(box) {
+    var subj = h('select', { style: 'font-size:20px;padding:8px;border-radius:8px;margin:6px' });
+    ['数学', '语文', '英语', '其他'].forEach(function (x) { subj.appendChild(h('option', { text: x })); });
+    var inp = h('input', { type: 'file', accept: 'image/*', capture: 'environment', multiple: 'multiple', style: 'display:none' });
+    var thumbs = h('div', { class: 'cal' }), files = [];
+    inp.addEventListener('change', function () {
+      Array.prototype.forEach.call(inp.files, function (f) { if (files.length < 6) { files.push(f); } });
+      thumbs.innerHTML = '';
+      files.forEach(function (f) { thumbs.appendChild(h('img', { src: URL.createObjectURL(f), style: 'height:90px;border-radius:8px' })); });
+      go.disabled = !files.length;
+    });
+    var go;
+    box.appendChild(h('p', { style: 'font-size:18px', text: '写完作业，拍下来交给老师批改（最多 6 张；计算题系统马上改好）' }));
+    box.appendChild(h('div', {}, ['科目：', subj]));
+    box.appendChild(inp);
+    // ★ 2026-09-26 现场截图：电脑上点「拍照」弹出的是选文件窗口 —— 电脑（和锁屏里打开的页面）直接在页面里开摄像头拍
+    var mobile = /iPad|iPhone|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+    var canCam = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) && (S.pc || !mobile);
+    function addFile(f) {
+      if (files.length >= 6) { return err('最多 6 张'); }
+      files.push(f); thumbs.appendChild(h('img', { src: URL.createObjectURL(f), style: 'height:90px;border-radius:8px' })); go.disabled = false;
+    }
+    if (canCam) {
+      var pv = h('video', { autoplay: 'autoplay', muted: 'muted', playsinline: 'playsinline', style: 'width:100%;max-width:560px;border-radius:12px;background:#000' });
+      pv.muted = true;
+      var camMsg = h('p', { class: 'sub' }), stream = null;
+      box.appendChild(pv); box.appendChild(camMsg);
+      navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 960 }, audio: false }).then(function (st) { stream = st; pv.srcObject = st; })
+        .catch(function () { camMsg.textContent = S.pc ? '打不开摄像头：摄像头可能被占着，点「返回」再进来试试' : '打不开摄像头，可以用下面「从电脑选照片」'; });
+      box.appendChild(h('button', { class: 'btn ok', onclick: function () {
+        if (!stream || !pv.videoWidth) { return; }
+        var c = document.createElement('canvas'); c.width = pv.videoWidth; c.height = pv.videoHeight;
+        c.getContext('2d').drawImage(pv, 0, 0); c.toBlob(function (b) { if (b) { addFile(b); camMsg.textContent = '拍好了 ' + files.length + ' 张，可以接着拍下一页'; } }, 'image/jpeg', 0.9);
+      } }, ['📸 拍这一张']));
+      if (!S.pc) { box.appendChild(h('button', { class: 'btn soft', onclick: function () { inp.click(); } }, ['从电脑选照片'])); }   // 电脑锁屏里不弹选文件窗口
+      box._stopCam = function () { if (stream) { stream.getTracks().forEach(function (x) { x.stop(); }); } };
+    } else if (!S.pc) {
+      box.appendChild(h('button', { class: 'btn soft', onclick: function () { inp.click(); } }, ['📷 拍照 / 选照片']));
+    } else {
+      box.appendChild(h('p', { style: 'font-size:18px;color:var(--bad)', text: '这台电脑没有摄像头，请到 iPad / 手机上交作业' }));
+    }
+    box.appendChild(thumbs);
+    go = h('button', { class: 'btn ok', onclick: function () {
+      if (box._stopCam) { box._stopCam(); }                // 交上去就关摄像头
+      go.disabled = true; go.textContent = '正在上传…';
+      Promise.all(files.map(shrink)).then(function (imgs) {
+        return api({ act: 'hw_upload', member: S.member, subject: subj.value, images: imgs });
+      }).then(function (r) {
+        if (!r.ok) { go.disabled = false; go.textContent = '交给 AI 老师批改'; return err(r.error); }
+        wait(box, r.hid);
+      }).catch(function () { go.disabled = false; go.textContent = '交给 AI 老师批改'; err('照片处理失败，请重拍一张'); });
+    } }, ['交给 AI 老师批改']);
+    go.disabled = true;
+    box.appendChild(go);
+  }
+
+  function wait(box, hid) {
+    box.innerHTML = '';
+    var t = h('p', { style: 'font-size:22px;color:var(--pri)', text: '老师正在批改，马上就好…' });
+    box.appendChild(t);
+    (function poll(n) {
+      api({ act: 'hw_status', member: S.member, hid: hid }).then(function (r) {
+        if (!r.ok) { return err(r.error); }
+        if (r.hw.status === 'grading' && n < 60) { setTimeout(function () { poll(n + 1); }, 3000); return; }
+        showHw(box, r.hw);
+      });
+    })(0);
+  }
+
+  function showHw(box, hw) {
+    box.innerHTML = '';
+    if (hw.status !== 'done') { box.appendChild(h('p', { style: 'font-size:20px;color:var(--bad)', text: '没批改成：' + (hw.error || '请稍后再试') })); return; }
+    if (!hw.n) { box.appendChild(h('p', { style: 'font-size:20px', text: hw.local_note || '这份作业系统认不出计算题，已经交给爸爸妈妈看了' })); return; }
+    var all = hw.right === hw.n;
+    box.appendChild(h('h1', { style: 'color:' + (all ? 'var(--ok)' : 'var(--pri)'), text: (all ? '全对！' : '') + hw.n + ' 题对了 ' + hw.right + ' 题' }));
+    if (hw.points) { box.appendChild(h('p', { style: 'font-size:20px', text: '作业打卡成功 +' + hw.points + ' 积分' })); }
+    if (hw.topics) { box.appendChild(h('p', { class: 'sub', text: '今天学的：' + hw.topics })); }
+    var list = h('div', { style: 'max-width:760px;margin:0 auto' });
+    hw.items.forEach(function (it) {
+      list.appendChild(h('div', { class: 'hwitem' }, [
+        h('b', { style: 'font-size:24px;color:' + (it.is_correct ? 'var(--ok)' : 'var(--bad)'), text: it.is_correct ? '✔' : '✘' }),
+        h('div', {}, [h('div', { text: it.no + '. ' + it.question }),
+          h('div', { class: 'sub', text: '你写的：' + (it.student_answer || '（没写）') }),
+          it.is_correct || !it.hint ? null : h('div', { style: 'color:#B26A00', text: '💡 想一想：' + it.hint })])]));
+    });
+    // ★ 2026-10-22「错了马上反馈给孩子哪里错了，讲解应该怎么做，但是不能告知孩子答案」：照片上把错的那题圈出来；不显示正确答案
+    if (hw.photos && hw.photos.length && !all) {
+      hw.photos.forEach(function (src, pi) {
+        var wrong = hw.items.filter(function (it) { return !it.is_correct && it.box && (it.page || 0) === pi; });
+        if (!wrong.length) { return; }
+        var wrap = h('div', { style: 'position:relative;display:inline-block;max-width:760px;width:100%;margin:8px auto' });
+        var img = h('img', { src: src, style: 'width:100%;border-radius:10px;display:block' });
+        wrap.appendChild(img);
+        img.onload = function () {
+          var k = img.clientWidth / (img.naturalWidth || 1);
+          wrong.forEach(function (it) {
+            var xs = it.box.map(function (p) { return p[0]; }), ys = it.box.map(function (p) { return p[1]; });
+            var x0 = Math.min.apply(null, xs) * k, y0 = Math.min.apply(null, ys) * k, x1 = Math.max.apply(null, xs) * k, y1 = Math.max.apply(null, ys) * k;
+            wrap.appendChild(h('div', { style: 'position:absolute;left:' + (x0 - 6) + 'px;top:' + (y0 - 6) + 'px;width:' + (x1 - x0 + 12) + 'px;height:' + (y1 - y0 + 12) + 'px;border:3px solid #DC2626;border-radius:12px;pointer-events:none' }));
+            wrap.appendChild(h('div', { style: 'position:absolute;left:' + (x1 + 8) + 'px;top:' + (y0 - 6) + 'px;background:#DC2626;color:#fff;border-radius:50%;width:26px;height:26px;line-height:26px;text-align:center;font-weight:700', text: it.no }));
+          });
+        };
+        list.appendChild(wrap);
+      });
+    }
+    box.appendChild(list);
+    if (hw.local_only) { box.appendChild(h('p', { class: 'sub', style: 'font-size:16px', text: hw.local_note || '计算题已由系统改好；其余题请爸爸妈妈看' })); }
+    if (!all) {
+      box.appendChild(h('p', { class: 'sub', style: 'font-size:18px', text: '按提示把错的题改好，再拍一次交上来；做错的已经放进错题本，今天答题会练同类题～' }));
+      box.appendChild(h('button', { class: 'btn ok', onclick: function () { box.innerHTML = ''; hwTab(box); } }, ['✏️ 改好了，再拍一次']));
+    }
+  }
+
+  // ── 作业资料（2026-10-07「画画参考图等上传，展示在前端；图片、PDF、Excel 都要能看，能上下滑动」）──
+  //   列表 → 点开全屏查看：图片 / PDF 每页竖着排（手指上下滑；双指可放大），Excel 画成表格（上下左右都能滑）；上一个 / 下一个切换。
+  var MAT_ICON = { image: '🖼', pdf: '📕', excel: '📊', word: '📝', video: '🎬', audio: '🎵', other: '📎' };
+  var FMT_BG = { image: '#0ea5e9', video: '#dc2626', audio: '#d97706', pdf: '#6b7280', excel: '#16a34a', word: '#2563eb' };   // 2026-10-18 格式标签颜色
+  function matTab(box) {
+    box.appendChild(h('p', { class: 'sub', text: '爸爸妈妈给你的作业资料：点开看，能翻页、放大' }));
+    api({ act: 'mat_list', member: S.member }).then(function (r) {
+      if (!r.ok) { return err(r.error); }
+      if (!r.items.length) { box.appendChild(h('p', { class: 'sub', style: 'font-size:18px', text: '现在还没有作业资料～' })); return; }
+      var grid = h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;max-width:900px;margin:10px auto;text-align:left' });
+      r.items.forEach(function (it, i) {
+        var thumb = it.kind === 'image' ? h('img', { src: it.url, alt: '', loading: 'lazy', style: 'width:100%;height:110px;object-fit:cover;border-radius:10px;background:#eee' })
+          : it.kind === 'video' ? h('div', { style: 'position:relative;height:110px;border-radius:10px;overflow:hidden;background:#111' }, [
+              h('video', { src: it.url + '#t=1', muted: 'muted', preload: 'metadata', playsinline: 'playsinline', style: 'width:100%;height:100%;object-fit:cover;pointer-events:none' }),
+              h('div', { style: 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:42px;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.6)', text: '▶' })])
+          : h('div', { style: 'height:110px;border-radius:10px;background:#f1f5f9;display:flex;align-items:center;justify-content:center;font-size:48px', text: MAT_ICON[it.kind] || '📎' });
+        // ★ 2026-10-18「上传的资料需要标识是 MP3 还是 MP4 还是图片格式」：卡片左上角格式标签
+        var fmtTag = h('span', { style: 'position:absolute;top:6px;left:6px;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:700;color:#fff;background:' + (FMT_BG[it.kind] || '#6b7280'), text: it.fmt || '' });
+        grid.appendChild(h('div', { style: 'position:relative;cursor:pointer;background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:8px', onclick: function () { matView(r.items, i); } },
+          [thumb, fmtTag, h('div', { style: 'font-weight:700;margin-top:6px;font-size:15px', text: it.title }),
+           h('div', { class: 'sub', style: 'font-size:12px', text: (it.subject ? it.subject + ' · ' : '') + it.day })]));
+      });
+      box.appendChild(grid);
+    });
+  }
+  // ★ 2026-10-08 现场：「点自己的名字进去看作业，支持上下翻页、局部放大，按文档格式竖向 / 横向展示」——
+  //   查看器重做：竖版的页面一屏显示一整页（像看书），横版的页面 / 图片铺满宽度；
+  //   「‹ 上一页 / 下一页 ›」+ 第几页（键盘 PageUp / PageDown / ↑↓ 也行）；「− / ＋ / 整页」缩放（Ctrl + 滚轮也行），放大后鼠标拖动 / 手指滑动看局部。
+  function matView(items, i) {
+    var it = items[i], zoom = 1, pages = [];
+    var ov = h('div', { style: 'position:fixed;inset:0;z-index:9999;background:#2b2f36;display:flex;flex-direction:column' });
+    var btn = function (t, f, extra) { return h('button', { class: 'btn gray', style: 'padding:6px 12px;font-size:15px;min-width:0;width:auto;margin:0;' + (extra || ''), onclick: f }, [t]); };
+    var pgLbl = h('span', { style: 'color:#fff;font-size:15px;min-width:86px;text-align:center' });
+    var zLbl = h('span', { style: 'color:#ddd;font-size:14px;min-width:48px;text-align:center', text: '100%' });
+    function close() {
+      // 视频：关掉时停下并断开（拿走的视频元素不停的话还会在后台一直响）
+      ov.querySelectorAll('video').forEach(function (v) { try { v.pause(); v.removeAttribute('src'); v.load(); } catch (x) { /* 忽略 */ } });
+      document.removeEventListener('keydown', onKey); document.body.removeChild(ov); document.body.style.overflow = ''; }
+    var head = h('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;background:#1f2937;color:#fff;flex:0 0 auto' }, [
+      btn('✕ 关闭', close),
+      h('div', { style: 'flex:1;min-width:140px' }, [h('div', { style: 'font-weight:700;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis', text: it.title }),
+        it.note ? h('div', { style: 'font-size:13px;opacity:.85', text: '要求：' + it.note }) : '']),
+      btn('‹ 上一页', function () { go(-1); }), pgLbl, btn('下一页 ›', function () { go(1); }),
+      btn('－', function () { setZoom(zoom / 1.25); }, 'min-width:44px'), zLbl, btn('＋', function () { setZoom(zoom * 1.25); }, 'min-width:44px'),
+      btn('整页', function () { setZoom(1); }),
+      items.length > 1 ? btn('◀ 上一份', function () { if (i > 0) { close(); matView(items, i - 1); } }, i > 0 ? '' : 'opacity:.4') : '',
+      items.length > 1 ? btn('下一份 ▶', function () { if (i < items.length - 1) { close(); matView(items, i + 1); } }, i < items.length - 1 ? '' : 'opacity:.4') : '']);
+    var body = h('div', { style: 'flex:1 1 auto;overflow:auto;-webkit-overflow-scrolling:touch;padding:14px 10px;touch-action:pan-x pan-y;cursor:grab' });
+    var wrap = h('div', { style: 'margin:0 auto;display:flex;flex-direction:column;align-items:center;gap:14px' });
+    body.appendChild(wrap); ov.appendChild(head); ov.appendChild(body); document.body.appendChild(ov); document.body.style.overflow = 'hidden';
+    // 每页的「整页」尺寸：竖版按屏幕高度放下一整页，横版按宽度铺满；缩放 = 在这个基础上乘倍数
+    function fitW(w, hgt) {
+      var aw = body.clientWidth - 24, ah = body.clientHeight - 28;
+      return w >= hgt ? aw : Math.min(aw, Math.max(260, ah * w / hgt));
+    }
+    function layout() {
+      pages.forEach(function (p) { p.el.style.width = Math.round(fitW(p.w, p.h) * zoom) + 'px'; p.el.style.height = 'auto'; });
+      zLbl.textContent = Math.round(zoom * 100) + '%';
+      wrap.style.alignItems = zoom > 1.01 ? 'flex-start' : 'center';
+      upd();
+    }
+    function setZoom(z) {
+      var cy = body.scrollTop / Math.max(1, body.scrollHeight);
+      zoom = Math.max(0.4, Math.min(4, z)); layout();
+      body.scrollTop = cy * body.scrollHeight;
+    }
+    function cur() {
+      var mid = body.scrollTop + body.clientHeight * 0.35, k = 0;
+      pages.forEach(function (p, n) { if (p.el.offsetTop <= mid) { k = n; } });
+      return k;
+    }
+    function upd() { pgLbl.textContent = pages.length ? '第 ' + (cur() + 1) + ' / ' + pages.length + ' 页' : ''; }
+    function go(d) {
+      if (!pages.length) { body.scrollBy({ top: d * body.clientHeight * 0.85, behavior: 'smooth' }); return; }
+      var k = Math.max(0, Math.min(pages.length - 1, cur() + d));
+      body.scrollTo({ top: pages[k].el.offsetTop - 8, behavior: 'smooth' });
+    }
+    function onKey(e) {
+      if (e.key === 'PageDown' || e.key === 'ArrowRight' || (e.key === 'ArrowDown' && zoom <= 1.01)) { e.preventDefault(); go(1); }
+      else if (e.key === 'PageUp' || e.key === 'ArrowLeft' || (e.key === 'ArrowUp' && zoom <= 1.01)) { e.preventDefault(); go(-1); }
+      else if (e.key === 'Escape') { close(); }
+      else if (e.key === '+' || e.key === '=') { setZoom(zoom * 1.25); } else if (e.key === '-') { setZoom(zoom / 1.25); }
+    }
+    document.addEventListener('keydown', onKey);
+    body.addEventListener('scroll', upd);
+    body.addEventListener('wheel', function (e) { if (e.ctrlKey) { e.preventDefault(); setZoom(zoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12)); } }, { passive: false });
+    var drag = null;                                        // 放大后按住鼠标拖动看局部
+    body.addEventListener('mousedown', function (e) { if (e.button === 0 && e.target.tagName !== 'BUTTON') { drag = { x: e.clientX, y: e.clientY, l: body.scrollLeft, t: body.scrollTop }; body.style.cursor = 'grabbing'; } });
+    window.addEventListener('mousemove', function (e) { if (drag) { body.scrollLeft = drag.l - (e.clientX - drag.x); body.scrollTop = drag.t - (e.clientY - drag.y); } });
+    window.addEventListener('mouseup', function () { drag = null; body.style.cursor = 'grab'; });
+    window.addEventListener('resize', function () { if (ov.parentNode) { layout(); } });
+    function addPage(el, w, hgt) { el.style.display = 'block'; el.style.background = '#fff'; el.style.borderRadius = '4px'; el.style.boxShadow = '0 2px 10px rgba(0,0,0,.4)'; el.draggable = false;
+      pages.push({ el: el, w: w, h: hgt }); wrap.appendChild(el); layout(); }
+    if (it.kind === 'image') {
+      var im = h('img', { src: it.url, alt: it.title });
+      im.onload = function () { addPage(im, im.naturalWidth || 800, im.naturalHeight || 600); pages = pages.length ? pages : []; pgLbl.textContent = ''; };
+    } else if (it.kind === 'pdf') {
+      var tip = h('p', { style: 'color:#ddd;text-align:center', text: '正在打开 PDF…' }); wrap.appendChild(tip);
+      loadPdfJs().then(function (lib) {
+        return lib.getDocument(it.url).promise.then(function (pdf) {
+          wrap.removeChild(tip);
+          var dpr = Math.min(window.devicePixelRatio || 1, 2), n = 1;
+          function next() {                                   // 一页画完再画下一页（几十页的 PDF 也不会一下子吃光内存）
+            if (n > pdf.numPages) { return; }
+            pdf.getPage(n).then(function (pg) {
+              var vp0 = pg.getViewport({ scale: 1 });
+              // 按「整页」尺寸的 2 倍清晰度画：放大到 200% 仍然清楚
+              var sc = fitW(vp0.width, vp0.height) / vp0.width * dpr * 2, vp = pg.getViewport({ scale: sc });
+              var cv = h('canvas', {}); cv.width = vp.width; cv.height = vp.height;
+              addPage(cv, vp0.width, vp0.height);
+              pg.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise.then(function () { n++; setTimeout(next, 30); });
+            });
+          }
+          next();
+        });
+      }).catch(function () { tip.innerHTML = ''; tip.appendChild(h('a', { href: it.url, target: '_blank', style: 'color:#9cf', text: 'PDF 在这里打不开，点这里用浏览器打开' })); });
+    } else if (it.kind === 'excel') {
+      var t2 = h('p', { style: 'color:#ddd;text-align:center', text: '正在打开表格…' }); wrap.appendChild(t2);
+      wrap.style.alignItems = 'stretch';
+      fetch(it.url + '?sheets=1').then(function (r) { return r.json(); }).then(function (d) {
+        wrap.removeChild(t2);
+        if (!d.ok) { wrap.appendChild(h('p', { style: 'color:#f88', text: d.error })); return; }
+        var holder = h('div', { style: 'width:100%' }); wrap.appendChild(holder);
+        d.sheets.forEach(function (sh) {
+          if (d.sheets.length > 1) { holder.appendChild(h('div', { style: 'color:#fff;font-weight:700;margin:12px 0 6px', text: '📄 ' + sh.name })); }
+          var sc = h('div', { style: 'overflow:auto;-webkit-overflow-scrolling:touch;background:#fff;border-radius:8px' });
+          var tb = h('table', { class: 'mat-xl', style: 'border-collapse:collapse;font-size:15px;min-width:100%' });
+          sh.rows.forEach(function (row, ri) {
+            var tr = h('tr', {});
+            row.forEach(function (c) { tr.appendChild(h(ri === 0 ? 'th' : 'td', { style: 'border:1px solid #ddd;padding:6px 10px;white-space:nowrap;' + (ri === 0 ? 'background:#f1f5f9;position:sticky;top:0' : ''), text: c })); });
+            tb.appendChild(tr);
+          });
+          sc.appendChild(tb); holder.appendChild(sc);
+        });
+        // 表格的缩放 = 字号缩放
+        setZoom = function (z) { zoom = Math.max(0.5, Math.min(3, z)); zLbl.textContent = Math.round(zoom * 100) + '%';
+          holder.querySelectorAll('table.mat-xl').forEach(function (t) { t.style.fontSize = Math.round(15 * zoom) + 'px'; }); };
+        pgLbl.textContent = '';
+      });
+    } else if (it.kind === 'audio') {
+      // ★ 2026-10-18 音频（MP3 / M4A / WAV）：直接在这里播，不给下载；← / → 后退 / 前进 10 秒，空格暂停（和视频同一套按键）
+      var vd = h('audio', { src: it.url, controls: 'controls', controlsList: 'nodownload noplaybackrate', preload: 'metadata', style: 'display:block;width:100%' });
+      vd.setAttribute('controlsList', 'nodownload');
+      vd.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+      var abox = h('div', { style: 'width:100%;max-width:720px;margin:12vh auto 0;background:#fff;border-radius:14px;padding:22px 20px;text-align:center' },
+        [h('div', { style: 'font-size:64px;line-height:1', text: '🎵' }), h('div', { style: 'font-weight:700;font-size:18px;margin:10px 0 14px;color:#111', text: it.title }), vd]);
+      var amsg = h('p', { style: 'color:#fca5a5;text-align:center;display:none' });
+      vd.addEventListener('error', function () { amsg.style.display = ''; amsg.textContent = '这个音频在这台设备上放不了，请让爸爸妈妈换成 MP3 再传。'; });
+      wrap.appendChild(abox); wrap.appendChild(amsg); body.style.cursor = 'default';
+      go = function (d) { try { vd.currentTime = Math.max(0, Math.min(vd.duration || 0, vd.currentTime + d * 10)); } catch (x) { /* 还没加载 */ } };
+      var atick = function () { if (!ov.parentNode) { vd.pause(); return; } var f = function (t) { t = Math.floor(t || 0); return Math.floor(t / 60) + ':' + ('0' + t % 60).slice(-2); };
+        pgLbl.textContent = f(vd.currentTime) + ' / ' + f(vd.duration); };
+      vd.addEventListener('timeupdate', atick); vd.addEventListener('loadedmetadata', atick);
+      // ★ 2026-10-22 听音频不再干巴巴一个播放条：跟着声音出字幕（当前句大字），正在读的英文单词放大显示「单词 /音标/ 中文」
+      var lyr = h('div', { style: 'margin-top:16px;min-height:120px;color:#111' }); abox.appendChild(lyr);
+      var LY = null, lyKey = '';
+      var lyDraw = function () {
+        if (!LY || !LY.sentences || !LY.sentences.length) { return; }
+        var t = (vd.currentTime || 0) * 1000, S = LY.sentences, si = 0;
+        for (var i = 0; i < S.length; i++) { if (S[i].b <= t) { si = i; } }
+        var s9 = S[si], wi = -1;
+        (s9.words || []).forEach(function (w, j) { if (w.b <= t) { wi = j; } });
+        var k = si + ':' + wi; if (k === lyKey) { return; } lyKey = k;
+        var w0 = wi >= 0 ? (s9.words[wi].w || '').replace(/[^A-Za-z'\-]/g, '') : '', dk = w0.toLowerCase(), dd = (LY.dict || {})[dk];
+        lyr.innerHTML = '';
+        if (si > 0) { lyr.appendChild(h('div', { style: 'color:#9ca3af;font-size:15px', text: S[si - 1].text })); }
+        var cur = h('div', { style: 'font-size:24px;font-weight:700;margin:6px 0;line-height:1.5' });
+        (s9.words && s9.words.length ? s9.words : [{ w: s9.text }]).forEach(function (w, j) { cur.appendChild(h('span', { style: j === wi ? 'color:#2563eb;background:#dbeafe;border-radius:6px;padding:0 3px' : '', text: w.w + ' ' })); });
+        lyr.appendChild(cur);
+        if (si < S.length - 1) { lyr.appendChild(h('div', { style: 'color:#9ca3af;font-size:15px', text: S[si + 1].text })); }
+        if (w0 && dd) { lyr.appendChild(h('div', { style: 'margin-top:12px;font-size:30px;font-weight:800;color:#b45309', text: w0 + '  /' + dd.ipa + '/  ' + (dd.cn || '') })); }
+      };
+      vd.addEventListener('timeupdate', lyDraw);
+      var lyGet = function (n) {
+        fetch(it.url + (it.url.indexOf('?') >= 0 ? '&' : '?') + 'lyrics=1').then(function (r) { return r.json(); }).then(function (d) {
+          if (!ov.parentNode) { return; }
+          if (d.state === 'ok') { LY = d; lyKey = ''; lyDraw(); return; }
+          lyr.innerHTML = ''; lyr.appendChild(h('div', { style: 'color:#6b7280;font-size:14px', text: d.state === 'running' ? '⏳ 正在识别里面说的话，马上出字幕…' : (d.msg || '') }));
+          if (d.state === 'running' && n < 60) { setTimeout(function () { lyGet(n + 1); }, 6000); }
+        }).catch(function () {});
+      };
+      lyGet(0);
+      head.querySelectorAll('button').forEach(function (b) { if (b.textContent === '‹ 上一页') { b.textContent = '« 10 秒'; } else if (b.textContent === '下一页 ›') { b.textContent = '10 秒 »'; } });
+      document.addEventListener('keydown', function ak(e) { if (!ov.parentNode) { vd.pause(); document.removeEventListener('keydown', ak); return; } if (e.key === ' ') { e.preventDefault(); if (vd.paused) { vd.play(); } else { vd.pause(); } } });
+      vd.play().catch(function () {});
+    } else if (it.kind === 'video') {
+      // ★ 2026-10-14「作业资料支持上传视频，同步到电脑端，可以播放，不需要孩子下载」：直接在这里播（边下边放、能拖进度），
+      //   不给下载按钮、不能右键另存、不能画中画；← / → 后退 / 前进 10 秒，空格暂停；上一页 / 下一页按钮也改成后退 / 前进 10 秒
+      var vd = h('video', { src: it.url, controls: 'controls', controlsList: 'nodownload noremoteplayback noplaybackrate', disablePictureInPicture: 'disablePictureInPicture',
+                            playsinline: 'playsinline', preload: 'metadata', style: 'display:block;width:100%;max-height:100%;background:#000;border-radius:6px' });
+      vd.setAttribute('controlsList', 'nodownload noremoteplayback'); vd.setAttribute('disablePictureInPicture', ''); vd.disablePictureInPicture = true;
+      vd.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+      var vbox = h('div', { style: 'width:100%;max-width:1280px;margin:0 auto' }, [vd]);
+      var vmsg = h('p', { style: 'color:#fca5a5;text-align:center;display:none' });
+      vd.addEventListener('error', function () { vmsg.style.display = ''; vmsg.textContent = '这个视频在这台设备上放不了（可能是苹果手机的 HEVC 格式）。请让爸爸妈妈转成 MP4（H.264）再传。'; });
+      wrap.appendChild(vbox); wrap.appendChild(vmsg); body.style.cursor = 'default';
+      function vfit() { vd.style.maxHeight = (body.clientHeight - 40) + 'px'; vbox.style.maxWidth = Math.round(1280 * zoom) + 'px'; }
+      vfit(); window.addEventListener('resize', function () { if (ov.parentNode) { vfit(); } });
+      setZoom = function (z) { zoom = Math.max(0.5, Math.min(2, z)); zLbl.textContent = Math.round(zoom * 100) + '%'; vfit(); };
+      go = function (d) { try { vd.currentTime = Math.max(0, Math.min(vd.duration || 0, vd.currentTime + d * 10)); } catch (x) { /* 还没加载 */ } };
+      var tick = function () { if (!ov.parentNode) { return; } var f = function (t) { t = Math.floor(t || 0); return Math.floor(t / 60) + ':' + ('0' + t % 60).slice(-2); };
+        pgLbl.textContent = f(vd.currentTime) + ' / ' + f(vd.duration); };
+      vd.addEventListener('timeupdate', tick); vd.addEventListener('loadedmetadata', tick);
+      head.querySelectorAll('button').forEach(function (b) { if (b.textContent === '‹ 上一页') { b.textContent = '« 10 秒'; } else if (b.textContent === '下一页 ›') { b.textContent = '10 秒 »'; } });
+      document.addEventListener('keydown', function vk(e) { if (!ov.parentNode) { document.removeEventListener('keydown', vk); return; } if (e.key === ' ') { e.preventDefault(); if (vd.paused) { vd.play(); } else { vd.pause(); } } });
+    } else if (it.kind === 'word') {
+      // ★ 2026-10-09 现场：「作业资料上传，无法在电脑那边查看」—— Word 原来只给一个「打开 / 下载」链接，电脑上的受控窗口不能下载 → 什么也看不到。
+      //   现在服务器把 .docx 转成网页（文字、标题、表格、图片）直接在这里看，能翻、能放大
+      var t3 = h('p', { style: 'color:#ddd;text-align:center', text: '正在打开文档…' }); wrap.appendChild(t3);
+      fetch(it.url + '?html=1').then(function (r) { return r.json(); }).then(function (d) {
+        wrap.removeChild(t3);
+        if (!d.ok) { wrap.appendChild(h('p', { style: 'color:#f88', text: d.error || '文档打不开' })); return; }
+        var pg = h('div', { class: 'mat-doc', style: 'background:#fff;color:#111;border-radius:6px;box-shadow:0 2px 10px rgba(0,0,0,.4);padding:40px 48px;max-width:900px;width:100%;font-size:18px;line-height:1.7;text-align:left' });
+        pg.innerHTML = d.html;
+        wrap.style.alignItems = 'center'; wrap.appendChild(pg);
+        setZoom = function (z) { zoom = Math.max(0.5, Math.min(3, z)); zLbl.textContent = Math.round(zoom * 100) + '%'; pg.style.fontSize = Math.round(18 * zoom) + 'px'; pg.style.maxWidth = Math.round(900 * Math.max(1, zoom)) + 'px'; };
+        pgLbl.textContent = '';
+      }).catch(function () { t3.textContent = '文档打不开，请让爸爸妈妈换成 PDF 再传'; });
+    } else {
+      wrap.appendChild(h('div', { style: 'color:#fff;text-align:center;padding:40px' }, [h('p', { text: '这个文件需要用别的程序打开' }),
+        h('a', { href: it.url, target: '_blank', class: 'btn', text: '打开 / 下载「' + it.name + '」' })]));
+    }
+  }
+  var _pdfjs = null;
+  function loadPdfJs() {
+    if (_pdfjs) { return _pdfjs; }
+    _pdfjs = new Promise(function (ok, bad) {
+      if (window.pdfjsLib) { return ok(window.pdfjsLib); }
+      var sc = document.createElement('script'); sc.src = '/static/vendor/pdfjs/pdf.min.js';
+      sc.onload = function () { window.pdfjsLib.GlobalWorkerOptions.workerSrc = '/static/vendor/pdfjs/pdf.worker.min.js'; ok(window.pdfjsLib); };
+      sc.onerror = bad; document.head.appendChild(sc);
+    });
+    return _pdfjs;
+  }
+  function ckTab(box) {
+    api({ act: 'hw_list', member: S.member }).then(function (r) {
+      if (!r.ok) { return err(r.error); }
+      var WD = ['日', '一', '二', '三', '四', '五', '六'], off = 0;
+      var head = h('p', { style: 'font-size:20px', text: r.days.indexOf(r.today) >= 0 ? '今天已经打卡啦 👍' : '今天还没交作业，去「改作业」拍照就算打卡' });
+      var cal = h('div', { class: 'cal', style: 'display:grid;grid-template-columns:repeat(7,1fr);max-width:480px;margin:10px auto' }), nav = h('div', { class: 'center' });
+      function iso(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+      function draw() {       // ★ 2026-09-26 现场：按日历排（周一到周日一行），上周 / 本周 / 下周三行，今天高亮；可前后翻周
+        cal.innerHTML = ''; var base = new Date(r.today + 'T00:00:00'), n = 0;
+        var mon = new Date(base); mon.setDate(mon.getDate() - ((base.getDay() + 6) % 7) - 7 + off * 7);
+        ['一', '二', '三', '四', '五', '六', '日'].forEach(function (w) { cal.appendChild(h('div', { class: 'wd', text: '周' + w })); });
+        for (var i = 0; i < 21; i++) {
+          var d = new Date(mon); d.setDate(d.getDate() + i); var k = iso(d), ok = r.days.indexOf(k) >= 0, fut = k > r.today;
+          if (ok) { n++; }
+          var cc = (r.cal || {})[k];       // ★ 2026-10-07 国家放假 🎉 / 调休补班「补」
+          cal.appendChild(h('div', { class: ok ? 'ok' : '', title: cc ? cc[1] + (cc[0] === 'off' ? ' 放假' : ' 调休补班') : '',
+            style: (k === r.today ? 'outline:3px solid var(--pri);' : '') + (fut ? 'opacity:.4;' : '') + (cc && cc[0] === 'off' ? 'background:#fde8e8;' : (cc ? 'background:#e8f0fe;' : '')) },
+            [h('b', { text: ok ? '✔' : (fut ? '' : '·') }), k.slice(5), cc ? h('div', { style: 'font-size:12px;color:' + (cc[0] === 'off' ? '#c0392b' : '#2f80ed'), text: cc[0] === 'off' ? '🎉 ' + cc[1] : '补班' }) : '']));
+        }
+        cnt.textContent = '这三周打卡 ' + n + ' 天';
+      }
+      var cnt = h('p', { class: 'sub' });
+      nav.appendChild(h('button', { class: 'btn soft', onclick: function () { off--; draw(); } }, ['‹ 上一周']));
+      nav.appendChild(h('button', { class: 'btn soft', onclick: function () { off = 0; draw(); } }, ['今天']));
+      nav.appendChild(h('button', { class: 'btn soft', onclick: function () { off++; draw(); } }, ['下一周 ›']));
+      box.appendChild(head); box.appendChild(cnt); box.appendChild(cal); box.appendChild(nav);
+      draw();
+      r.recent.forEach(function (hw) {
+        box.appendChild(h('div', { class: 'hwitem', style: 'cursor:pointer', onclick: function () { box.innerHTML = ''; showHw(box, hw); } },
+          [h('b', { text: hw.day.slice(5) }), h('div', { text: (hw.subject || '作业') + '：' + (hw.status === 'done' ? hw.n + ' 题对 ' + hw.right + ' 题' : (hw.status === 'grading' ? '批改中' : '没批改成')) })]));
+      });
+    });
+  }
+
+
+  // ══════════ ★ v3.111 单词速记手册 + 每日听写（2026-11-07）══════════
+  //   手册：字母表 / 自然拼读 / 字母组合 / 国际音标 / 课内单词（音标、拼读拆分、例句），点卡片读出来（通义真人音，没配就用浏览器朗读）；
+  //   听写：每日打卡里的「英语听写」—— 听音写单词 / 看中文写英文 / 看英文写中文，键盘（中文用拼音输入法）和手写（四线格 / 田字格）随时切换。
+  var SAYBASE = location.pathname.replace(/\/$/, '') + '/say';
+  function playSrc(url, fallbackText) {
+    try {
+      var a = new Audio(url);
+      a.onerror = function () { if (fallbackText) { say(fallbackText, 'en-US'); } };
+      var p = a.play(); if (p && p.catch) { p.catch(function () { if (fallbackText) { say(fallbackText, 'en-US'); } }); }
+      return a;
+    } catch (e) { if (fallbackText) { say(fallbackText, 'en-US'); } }
+  }
+  // —— 读音包（static/wb，离线英音）：l:a 字母名、p:音素、w:单词、s:例句 ——
+  var WB = { f: {}, a: {} }, WBDIR = '/static/wb/', seqTok = 0, curAud = null;
+  function wbUrl(key) { var f = WB.f[key]; return f ? WBDIR + f : null; }
+  function ipaUrl(ipa) { var k = WB.a[ipa]; return k ? wbUrl(k) : null; }
+  function wordUrl(w) { return wbUrl('w:' + String(w).toLowerCase()) || SAYBASE + '?w=' + encodeURIComponent(w); }
+  function stopAud() { seqTok++; try { if (curAud) { curAud.pause(); } window.speechSynthesis.cancel(); } catch (e) { /* 忽略 */ } }
+  function playOne(url, fb, tok) {                      // 放一段，放完 resolve；放不出来就用浏览器朗读 fb
+    return new Promise(function (res) {
+      if (tok !== seqTok) { return res(); }
+      var done = false; function fin() { if (!done) { done = true; res(); } }
+      function speak() {
+        if (!fb) { return fin(); }
+        try { var u = new SpeechSynthesisUtterance(fb); u.lang = 'en-GB'; u.rate = 0.8; u.onend = fin; u.onerror = fin; window.speechSynthesis.speak(u); setTimeout(fin, 900 + fb.length * 120); }
+        catch (e) { fin(); }
+      }
+      if (!url) { return speak(); }
+      try {
+        var a = new Audio(url); curAud = a;
+        a.onended = fin; a.onerror = speak;
+        var p = a.play(); if (p && p.catch) { p.catch(speak); }
+        setTimeout(fin, 8000);
+      } catch (e) { speak(); }
+    });
+  }
+  // steps: [{u: 地址, t: 读不出时朗读的文字, el: 读的时候高亮的元素, gap: 之后停多久 ms}]
+  function playSeq(steps) {
+    stopAud(); var tok = seqTok, i = 0;
+    function next() {
+      if (tok !== seqTok || i >= steps.length) { return; }
+      var s = steps[i++];
+      if (s.el) { s.el.classList.add('sayon'); }
+      playOne(s.u, s.t, tok).then(function () {
+        if (s.el) { s.el.classList.remove('sayon'); }
+        setTimeout(next, s.gap == null ? 250 : s.gap);
+      });
+    }
+    next();
+  }
+  function sayWord(w) { playSeq([{ u: wordUrl(w), t: w }]); }
+  function hiWord(word, part) {           // 例词里把字母块标出来：cake → c<b>ake</b>
+    var i = part ? word.toLowerCase().indexOf(part.toLowerCase()) : -1;
+    if (i < 0) { return [word]; }
+    return [word.slice(0, i), h('b', { text: word.slice(i, i + part.length) }), word.slice(i + part.length)];
+  }
+  var CHIPC = ['#FFE3EC', '#E3F2FD', '#E7F8EE', '#FFF4D6', '#F3E8FF', '#FFE9DA'];
+
+  // —— 跟我读：录音（最长 4 秒 / 句子 8 秒）→ 放给自己听 → 通义识别打分（没配 Key 就只放录音）——
+  function followRec(btn, target, out, isSent) {
+    if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder)) { out.textContent = '这台电脑不能录音（没有麦克风权限）'; return; }
+    stopAud();
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (st) {
+      var chunks = [], rec = new MediaRecorder(st), left = isSent ? 8 : 4, tm;
+      btn.disabled = true; out.innerHTML = ''; out.appendChild(h('span', { class: 'recdot' })); var lab = h('b', { text: ' 正在录音，读吧… ' + left }); out.appendChild(lab);
+      var stopB = h('button', { class: 'btn soft', style: 'padding:4px 12px;font-size:15px;margin-left:8px', onclick: function () { if (rec.state === 'recording') { rec.stop(); } } }, ['读完了']);
+      out.appendChild(stopB);
+      rec.ondataavailable = function (e) { if (e.data && e.data.size) { chunks.push(e.data); } };
+      rec.onstop = function () {
+        clearInterval(tm); st.getTracks().forEach(function (t) { t.stop(); }); btn.disabled = false;
+        var blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' }), url = URL.createObjectURL(blob);
+        out.innerHTML = '';
+        var mine = h('button', { class: 'btn soft', style: 'padding:4px 12px;font-size:15px', onclick: function () { playSeq([{ u: url }]); } }, ['▶ 听我读的']);
+        var teach = h('button', { class: 'btn soft', style: 'padding:4px 12px;font-size:15px;margin-left:6px', onclick: function () {
+          playSeq([{ u: isSent ? wbUrl('s:' + isSent) : wordUrl(target), t: target, gap: 500 }, { u: url }]); } }, ['🔁 老师读 / 我读 对比']);
+        var res = h('div', { class: 'small', style: 'margin-top:4px', text: '正在听…' });
+        out.appendChild(mine); out.appendChild(teach); out.appendChild(res);
+        var fr = new FileReader();
+        fr.onload = function () {
+          api({ act: 'wd_follow', member: S.member, target: target, audio: fr.result }).then(function (r) {
+            if (!r.ok) { res.textContent = r.error || '没听清'; return; }
+            if (r.score == null) { res.textContent = '听听自己读的，和老师读的一样吗？'; return; }
+            var star = r.score >= 90 ? '⭐⭐⭐ 读得真标准！' : (r.score >= 60 ? '⭐⭐ 不错，再读一遍会更好' : '⭐ 再听一遍老师读，跟着读');
+            res.innerHTML = ''; res.appendChild(h('b', { style: 'color:' + (r.score >= 60 ? '#1E9E5A' : '#E8578B'), text: star }));
+            res.appendChild(h('span', { text: '  听到你读的是：「' + (r.heard || '…') + '」' + (r.missed && r.missed.length ? '  要再练：' + r.missed.join('、') : '') }));
+            if (r.score >= 90) { try { sfx('ok'); } catch (e) { /* 忽略 */ } }
+          });
+        };
+        fr.readAsDataURL(blob);
+      };
+      rec.start();
+      tm = setInterval(function () { left--; lab.textContent = ' 正在录音，读吧… ' + left; if (left <= 0 && rec.state === 'recording') { rec.stop(); } }, 1000);
+    }, function () { out.textContent = '打不开麦克风：请在浏览器里允许使用麦克风'; });
+  }
+
+  function wordsTab(box) {
+    api({ act: 'wd_book', member: S.member }).then(function (r) {
+      if (!r.ok) { return err(r.error); }
+      WB = r.wb && r.wb.f ? r.wb : WB;
+      var SEG = [['abc', '🔤 字母表', '#F08A3E'], ['ph', '🔵 自然拼读', '#3D8FE0'], ['combo', '🧩 字母组合', '#2BAE8E'], ['ipa', '🎵 国际音标', '#8A5CD6'], ['unit', '📗 课内单词', '#E8578B']];
+      var seg = (function () { try { return localStorage.getItem('wbSeg') || 'unit'; } catch (e) { return 'unit'; } })();
+      if (!r.units.length && seg === 'unit') { seg = 'abc'; }
+      var bar = h('div', { class: 'wbseg' }), body = h('div');
+      box.appendChild(bar); box.appendChild(body);
+      function draw() {
+        stopAud(); bar.innerHTML = ''; body.innerHTML = '';
+        SEG.forEach(function (x) {
+          if (x[0] === 'unit' && !r.units.length) { return; }
+          bar.appendChild(h('button', { class: x[0] === seg ? 'on' : '', style: '--wbc:' + x[2], onclick: function () { seg = x[0]; try { localStorage.setItem('wbSeg', seg); } catch (e) { /* 存不了就算了 */ } draw(); } }, [x[1]]));
+        });
+        var col = (SEG.filter(function (x) { return x[0] === seg; })[0] || SEG[0])[2];
+        body.style.setProperty('--wbc', col);
+        if (seg === 'abc') { abcPanel(); }
+        if (seg === 'ph' || seg === 'combo') {
+          r.phonics.forEach(function (g, gi) {
+            if ((seg === 'ph') !== (gi === 0)) { return; }
+            var cs = g[2].map(function (x) {
+              var c = card(x[0], x[4], hiWord(x[2], x[0]), x[1] + ' · ' + x[3]);
+              c.big.onclick = function (e) { e.stopPropagation(); playSeq([{ u: ipaUrl(x[1]), t: x[0], el: c.big }]); };
+              c.el.onclick = function () { playSeq([{ u: ipaUrl(x[1]), t: x[0], el: c.big, gap: 350 }, { u: ipaUrl(x[1]), t: x[0], el: c.big, gap: 450 }, { u: wordUrl(x[2]), t: x[2], el: c.w }]); };
+              return c;
+            });
+            panel(g[0], g[1] + '　· 点大字母块听它的音，点卡片听「音、音、单词」', grid(cs), playAll(cs, function (c, i) { var x = g[2][i]; return [{ u: ipaUrl(x[1]), t: x[0], el: c.big, gap: 300 }, { u: wordUrl(x[2]), t: x[2], el: c.w, gap: 1200 }]; }));
+          });
+        }
+        if (seg === 'ipa') {
+          r.ipa.forEach(function (g) {
+            var cs = g[1].map(function (x) {
+              var c = card(x[0], x[4], [x[1]], x[2] + '  ' + x[3]);
+              c.big.onclick = function (e) { e.stopPropagation(); playSeq([{ u: ipaUrl(x[0]), t: x[1], el: c.big, gap: 400 }, { u: ipaUrl(x[0]), t: x[1], el: c.big }]); };
+              c.el.onclick = function () { playSeq([{ u: ipaUrl(x[0]), t: x[1], el: c.big, gap: 350 }, { u: ipaUrl(x[0]), t: x[1], el: c.big, gap: 450 }, { u: wordUrl(x[1]), t: x[1], el: c.w }]); };
+              return c;
+            });
+            panel('国际音标 · ' + g[0], g[1].length + ' 个　· 点音标听这个音，点卡片听「音、音、例词」', grid(cs), playAll(cs, function (c, i) { var x = g[1][i]; return [{ u: ipaUrl(x[0]), t: x[1], el: c.big, gap: 300 }, { u: wordUrl(x[1]), t: x[1], el: c.w, gap: 1200 }]; }));
+          });
+        }
+        if (seg === 'unit') { unitPanel(); }
+      }
+      function abcPanel() {
+        var cs = r.alphabet.map(function (a) {
+          var l = a[0][0].toLowerCase(), snd = (r.lsound || {})[l] || '';
+          var c = card(a[0], a[3], hiWord(a[1], a[1][0]), '字母音 ' + snd + ' · ' + a[2]);
+          c.big.onclick = function (e) { e.stopPropagation(); playSeq([{ u: wbUrl('l:' + l), t: a[0][0], el: c.big }]); };
+          c.el.onclick = function () { playSeq([{ u: wbUrl('l:' + l), t: a[0][0], el: c.big, gap: 400 }, { u: ipaUrl(snd), t: '', el: c.s, gap: 350 }, { u: ipaUrl(snd), t: '', el: c.s, gap: 450 }, { u: wordUrl(a[1]), t: a[1], el: c.w }]); };
+          return c;
+        });
+        panel('英文字母表', '点大字母听字母名（A 读 /eɪ/）；点卡片听「字母名 → 在单词里的音 → 单词」', grid(cs), [
+          h('button', { class: 'btn soft wbplay', onclick: function () { playSeq(cs.map(function (c, i) { return { u: wbUrl('l:' + r.alphabet[i][0][0].toLowerCase()), t: r.alphabet[i][0][0], el: c.el, gap: 350 }; })); } }, ['▶ A 到 Z 连读']),
+          playAll(cs, function (c, i) { var a = r.alphabet[i], l = a[0][0].toLowerCase(), snd = (r.lsound || {})[l]; return [{ u: wbUrl('l:' + l), t: a[0][0], el: c.big, gap: 300 }, { u: ipaUrl(snd), t: '', el: c.s, gap: 300 }, { u: wordUrl(a[1]), t: a[1], el: c.w, gap: 1200 }]; }, '▶ 跟读：字母、音、单词'),
+          h('button', { class: 'btn soft wbplay', onclick: stopAud }, ['⏹ 停'])]);
+      }
+      function playAll(cs, stepsOf, label) {     // 整组跟读：一张张亮起来，读完停一下让孩子跟着读
+        return h('button', { class: 'btn soft wbplay', onclick: function () {
+          var st = []; cs.forEach(function (c, i) { var s = stepsOf(c, i); s[0].el2 = c.el; st = st.concat(s.map(function (x, k) { return k === 0 ? Object.assign({}, x, { el: x.el }) : x; })); });
+          cs.forEach(function (c) { c.el.classList.remove('sayon'); });
+          playSeq(st.map(function (x) { var el = x.el; return Object.assign({}, x, { el: el }); }));
+          var first = st[0] && st[0].el; if (first && first.scrollIntoView) { first.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+        } }, [label || '▶ 整组跟读（读完停一下，跟着读）']);
+      }
+      function panel(title, sub, inner, tools) {
+        body.appendChild(h('div', { class: 'wbhead' }, [title, h('small', { text: sub })]));
+        var b = h('div', { class: 'wbbody' });
+        if (tools) { b.appendChild(h('div', { class: 'wbtools' }, [].concat(tools))); }
+        b.appendChild(inner); body.appendChild(b);
+      }
+      function grid(cs) { var g = h('div', { class: 'wbgrid' }); cs.forEach(function (c) { g.appendChild(c.el); }); return g; }
+      function card(big, pic, wordKids, sub) {
+        var bg = h('div', { class: 'big', text: big, title: '点我听' }), w = h('div', { class: 'w' }, wordKids), s = h('div', { class: 's', text: sub || '' });
+        var el = h('div', { class: 'wbc' }, [bg, h('div', { class: 'pic', text: pic || '' }), w, s, h('div', { class: 'spk', text: '🔊' })]);
+        return { el: el, big: bg, w: w, s: s };
+      }
+      var curU = r.cur;
+      function unitPanel() {
+        var ub = h('div', { class: 'wbu' });
+        r.units.forEach(function (u) {
+          ub.appendChild(h('button', { class: u.key === curU ? 'on' : '', onclick: function () { curU = u.key; draw(); } },
+            [u.title.replace(/^Unit (\d+)\s*/, 'U$1 '), u.learned ? '' : h('i', { text: u.ahead ? ' 预习' : ' 未学' })]));
+        });
+        body.appendChild(ub);
+        var u = r.units.filter(function (x) { return x.key === curU; })[0] || r.units[0];
+        var list = h('div'), rows = [];
+        u.words.forEach(function (w, i) {
+          var chipEls = [], chips = h('div', { class: 'chips' });
+          (w.split || []).forEach(function (p, k) {
+            var sp = h('span', { style: 'background:' + CHIPC[k % CHIPC.length], title: '点我听这一块的音' }, [p.c, h('em', { text: p.s || '' })]);
+            var silent = !p.s || p.s.charAt(0) !== '/';
+            if (silent) { sp.classList.add('mute'); }
+            sp.onclick = function () { playSeq([{ u: silent ? null : ipaUrl(p.s), t: '', el: sp }]); };
+            chips.appendChild(sp); chipEls.push({ el: sp, s: silent ? null : p.s });
+          });
+          var wd = h('div', { class: 'wd', text: w.w, title: '点我听' });
+          var exEl = w.ex ? h('div', { class: 'exs', title: '点我听例句' }, [h('span', { class: 'tagx', style: 'background:#F08A3E', text: '例句' })].concat(hiWord(w.ex, w.w)).concat([h('div', { text: w.ex_cn || '' })])) : null;
+          function spell(slow) {                // 跟我拼：一块一块读，再读整个词
+            var st = [];
+            chipEls.forEach(function (c) { if (c.s) { st.push({ u: ipaUrl(c.s), t: '', el: c.el, gap: slow ? 450 : 250 }); } });
+            st.push({ u: wordUrl(w.w), t: w.w, el: wd, gap: 600 }); st.push({ u: wordUrl(w.w), t: w.w, el: wd });
+            return st;
+          }
+          wd.onclick = function () { playSeq([{ u: wordUrl(w.w), t: w.w, el: wd }]); };
+          if (exEl) { exEl.onclick = function () { playSeq([{ u: wbUrl('s:' + w.w.toLowerCase()) || SAYBASE + '?w=' + encodeURIComponent(w.ex), t: w.ex, el: exEl }]); }; }
+          var out = h('div', { class: 'fout' });
+          var recW = h('button', { class: 'btn soft', onclick: function () { followRec(recW, w.w, out, null); } }, ['🎤 我来读']);
+          var tools = h('div', { class: 'wtools' }, [
+            h('button', { class: 'btn soft', onclick: function () { playSeq(spell(true)); } }, ['👂 跟我拼']),
+            h('button', { class: 'btn soft', onclick: function () { playSeq([{ u: wordUrl(w.w), t: w.w, el: wd }]); } }, ['🔊 读单词']),
+            recW,
+            w.ex ? (function () { var b = h('button', { class: 'btn soft', onclick: function () { followRec(b, w.ex, out, w.w.toLowerCase()); } }, ['🎤 读例句']); return b; })() : null]);
+          var row = h('div', { class: 'wrow' }, [
+            h('div', { class: 'no', text: String(i + 1) }),
+            h('div', {}, [wd, h('div', { class: 'ip', text: (w.ipa || '') + '  ' + (w.pic || '') }), h('div', { class: 'cn' }, [h('i', { text: w.pos || '' }), w.cn])]),
+            h('div', {}, [chipEls.length ? h('div', {}, [h('span', { class: 'tagx', style: 'background:#3D8FE0', text: '拼读拆分' }), chips]) : null, exEl, tools, out])]);
+          list.appendChild(row); rows.push({ row: row, spell: spell, w: w, wd: wd });
+        });
+        var follow = h('button', { class: 'btn soft wbplay', onclick: function () {     // 整个单元跟读：拼一遍、读两遍、停下来让孩子跟读
+          var st = [];
+          rows.forEach(function (x) { var s = x.spell(false); s[s.length - 1].gap = 2200; s[0].el0 = x.row; st = st.concat(s); });
+          var tokRow = null;
+          playSeq(st.map(function (s) { var el = s.el; return Object.assign({}, s, { el: el }); }));
+          rows[0].row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+          var my = seqTok, idx = 0;
+          (function watch() {                     // 读到哪一行就滚到哪一行
+            if (my !== seqTok) { return; }
+            var on = list.querySelector('.sayon'); if (on) { var rr = on.closest('.wrow'); if (rr && rr !== tokRow) { tokRow = rr; rr.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }
+            idx++; setTimeout(watch, 300);
+          })();
+        } }, ['▶ 整个单元跟读（拼读 → 读两遍 → 停下来跟读）']);
+        panel((r.book || '课内单词') + ' · ' + u.title, u.words.length + ' 个词' + (u.learned ? '' : (u.ahead ? ' · 预习' : ' · 还没学到')),
+          list, [follow, h('button', { class: 'btn soft wbplay', onclick: stopAud }, ['⏹ 停']),
+            h('div', { class: 'wbtip', text: '怎么学：① 点彩色字母块，听每一块怎么读 ② 点「跟我拼」，一块一块拼起来再读整个词 ③ 点「我来读」录下来，和老师读的比一比' })]);
+      }
+      draw();
+    });
+  }
+
+  // —— 手写板：英文四线格 / 中文田字格；鼠标、触屏、手写笔都能写 ——
+  function hwPad(zh) {
+    var W = Math.min(760, Math.max(320, (app.clientWidth || 800) - 60)), H = zh ? 190 : 200;
+    var cv = h('canvas', { class: 'dpad', width: W, height: H, style: 'width:' + W + 'px;height:' + H + 'px' });
+    var x = cv.getContext('2d'), strokes = [], cur = null;
+    function guide() {
+      x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
+      x.save();
+      if (zh) {                                            // 田字格
+        var n = Math.max(2, Math.floor(W / 170)), sz = Math.min(160, H - 20), gap = (W - n * sz) / (n + 1);
+        for (var i = 0; i < n; i++) {
+          var x0 = gap + i * (sz + gap), y0 = (H - sz) / 2;
+          x.strokeStyle = '#E8A0A0'; x.lineWidth = 2; x.setLineDash([]); x.strokeRect(x0, y0, sz, sz);
+          x.setLineDash([6, 6]); x.lineWidth = 1; x.beginPath(); x.moveTo(x0, y0 + sz / 2); x.lineTo(x0 + sz, y0 + sz / 2);
+          x.moveTo(x0 + sz / 2, y0); x.lineTo(x0 + sz / 2, y0 + sz); x.stroke();
+        }
+      } else {                                             // 英文四线格（第三条线红色 = 基线）
+        [0.18, 0.4, 0.62, 0.84].forEach(function (k, i) { x.strokeStyle = i === 2 ? '#E57373' : '#9EC5F0'; x.lineWidth = i === 2 ? 2 : 1.5; x.setLineDash(i === 1 ? [7, 6] : []);
+          x.beginPath(); x.moveTo(10, H * k); x.lineTo(W - 10, H * k); x.stroke(); });
+      }
+      x.restore();
+    }
+    function paint() {
+      guide();
+      x.strokeStyle = '#1F2D3D'; x.lineWidth = zh ? 7 : 6; x.lineCap = 'round'; x.lineJoin = 'round'; x.setLineDash([]);
+      strokes.concat(cur ? [cur] : []).forEach(function (st) {
+        x.beginPath(); st.forEach(function (p, i) { if (i) { x.lineTo(p[0], p[1]); } else { x.moveTo(p[0], p[1]); x.lineTo(p[0] + 0.1, p[1]); } }); x.stroke();
+      });
+    }
+    function pt(e) { var r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; }
+    cv.addEventListener('pointerdown', function (e) { e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (x2) { /* 没有就算了 */ } cur = [pt(e)]; paint(); });
+    cv.addEventListener('pointermove', function (e) { if (!cur) { return; } cur.push(pt(e)); paint(); });
+    function up() { if (cur && cur.length) { strokes.push(cur); } cur = null; paint(); if (api_.onchange) { api_.onchange(); } }
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('pointerleave', function () { if (cur) { up(); } });
+    paint();
+    var api_ = {
+      el: cv, empty: function () { return !strokes.length; },
+      undo: function () { strokes.pop(); paint(); }, clear: function () { strokes = []; paint(); },
+      png: function () {                                   // 交给识别的图：只留笔画（去掉格子线，认得更准）
+        var c2 = document.createElement('canvas'); c2.width = W; c2.height = H; var y = c2.getContext('2d');
+        y.fillStyle = '#fff'; y.fillRect(0, 0, W, H); y.strokeStyle = '#000'; y.lineWidth = zh ? 7 : 6; y.lineCap = 'round'; y.lineJoin = 'round';
+        strokes.forEach(function (st) { y.beginPath(); st.forEach(function (p, i) { if (i) { y.lineTo(p[0], p[1]); } else { y.moveTo(p[0], p[1]); y.lineTo(p[0] + 0.1, p[1]); } }); y.stroke(); });
+        return c2.toDataURL('image/png');
+      }
+    };
+    return api_;
+  }
+
+  // ★ 2026-11-09「打卡增加默写：系统根据课堂学习的内容读出来，孩子写在屏幕上，支持手写，拼音打字」
+  //   「听写支持暂停，继续，提示，提示不能告知孩子具体答案」：英语听写和语文默写共用这一页（lang = en / cn）。
+  //   暂停：盖一层「休息一下」，读音停掉；继续：再读一遍这题。提示：服务器一级一级给（页面里拿不到答案），家长看得到用了几次。
+  var dictAud = null;
+  function dictDo(box, t) {
+    var LANG = t.kind === 'dict_cn' ? 'cn' : 'en';
+    function dapi(o) { o.lang = LANG; o.member = S.member; return api(o); }
+    dapi({ act: 'dict_today', task: t.id }).then(function (r) {
+      if (!r.ok) { return err(r.error); }
+      var D = { items: r.items, ocr: r.ocr, hmax: r.hint_max || 3 }, inp = (function () { try { return localStorage.getItem('dictInput') || 'kbd'; } catch (e) { return 'kbd'; } })();
+      var paused = false, curI = -1;
+      function stopDict() { try { if (dictAud) { dictAud.pause(); } window.speechSynthesis.cancel(); } catch (e) { /* 忽略 */ } dictAud = null; }
+      function audio(i, it) {
+        if (paused) { return; }
+        stopDict();
+        var u = SAYBASE + '?m=' + encodeURIComponent(S.member) + '&i=' + i + (LANG === 'cn' ? '&lang=cn' : '');
+        if (LANG === 'cn') {                                 // 语文：真人音；没 Key → 取读的话交给浏览器朗读（话不放在页面里）
+          var fb = function () { fetch(u + '&fmt=txt').then(function (x) { return x.text(); }).then(function (tx) { if (!paused) { say(tx, 'zh-CN'); } }); };
+          try { var a = new Audio(u); dictAud = a; a.onerror = fb; var pr = a.play(); if (pr && pr.catch) { pr.catch(fb); } } catch (e) { fb(); }
+          return;
+        }
+        dictAud = playSrc(u, it && it.mode !== 'listen' && it.prompt && /^[A-Za-z' ]+$/.test(it.prompt) ? it.prompt : '');
+      }
+      function pause() {
+        if (paused) { return; }
+        paused = true; stopDict();
+        var ov = h('div', { class: 'dpause', id: 'dpause' }, [h('div', {}, [
+          h('div', { style: 'font-size:64px', text: '⏸' }), h('div', { style: 'font-size:30px;font-weight:800;margin:6px 0', text: '暂停一下，休息休息' }),
+          h('div', { class: 'sub', style: 'font-size:18px;margin-bottom:16px', text: '写好的都存着，回来接着写' }),
+          h('button', { class: 'btn ok', style: 'font-size:26px;padding:14px 40px', onclick: resume }, ['▶ 继续'])])]);
+        document.body.appendChild(ov);
+      }
+      function resume() {
+        var ov = document.getElementById('dpause'); if (ov) { ov.remove(); }
+        paused = false;
+        if (curI >= 0 && D.items[curI] && !D.items[curI].answered && (D.items[curI].mode === 'listen' || LANG === 'cn')) { setTimeout(function () { audio(curI, D.items[curI]); }, 250); }
+      }
+      function next() {
+        var i = D.items.findIndex(function (x) { return !x.answered; });
+        if (i < 0) { return finish(); }
+        show(i);
+      }
+      function dots(cur) {
+        var d = h('div', { class: 'ddots' });
+        D.items.forEach(function (x, k) { d.appendChild(h('i', { class: k === cur ? 'cur' : (x.answered ? (x.ok ? 'y' : 'n') : '') })); });
+        return d;
+      }
+      function show(i) {
+        var it = D.items[i], zh = it.mode === 'e2c' || LANG === 'cn';
+        curI = i;
+        box.innerHTML = '';
+        box.appendChild(h('h1', { text: '✍️ ' + t.title }));
+        var card = h('div', { class: 'dcard' });
+        box.appendChild(card);
+        card.appendChild(dots(i));
+        var hb = h('div', { class: 'dhintbox', style: 'display:none' });
+        function drawHints() {
+          hb.innerHTML = ''; (it.hint_txt || []).forEach(function (x, k) { hb.appendChild(h('div', { text: '💡 提示' + (k + 1) + '：' + x })); });
+          hb.style.display = (it.hint_txt || []).length ? '' : 'none';
+          hintBtn.textContent = '💡 提示' + ((it.hints || 0) < D.hmax ? '（还有 ' + (D.hmax - (it.hints || 0)) + ' 个）' : '（用完了）');
+          hintBtn.disabled = (it.hints || 0) >= D.hmax;
+        }
+        var hintBtn = h('button', { class: 'tb hint', onclick: function () {
+          if (hintBtn.disabled) { return; }
+          hintBtn.disabled = true;
+          dapi({ act: 'dict_hint', i: i }).then(function (o) { if (!o.ok) { hintBtn.disabled = false; return err(o.error); }
+            it.hints = o.item.hints; it.hint_txt = o.item.hint_txt; D.items[i].hints = it.hints; D.items[i].hint_txt = it.hint_txt; drawHints(); });
+        } });
+        card.appendChild(h('div', { class: 'dtools' }, [h('span', { class: 'dmode', text: '第 ' + (i + 1) + ' / ' + D.items.length + ' 题 · ' + it.mode_name }),
+          h('span', { style: 'display:flex;gap:8px' }, [hintBtn, h('button', { class: 'tb', onclick: pause }, ['⏸ 暂停'])])]));
+        if (LANG === 'cn') {
+          card.appendChild(h('div', { class: 'dprompt', style: 'font-size:34px', text: '👂 ' + it.prompt }));
+          card.appendChild(h('button', { class: 'btn', style: 'font-size:26px;padding:14px 30px', onclick: function () { audio(i, it); } }, ['🔊 再听一遍']));
+          var bx = h('div', { class: 'dboxes' }); for (var q = 0; q < (it.n || 1); q++) { bx.appendChild(h('i')); }
+          card.appendChild(bx);
+          card.appendChild(h('div', { class: 'sub', style: 'font-size:16px', text: '写 ' + (it.n || 1) + ' 个字' }));
+        } else if (it.mode === 'listen') {
+          card.appendChild(h('div', { class: 'dprompt', text: '👂 ' + it.prompt }));
+          card.appendChild(h('button', { class: 'btn', style: 'font-size:26px;padding:14px 30px', onclick: function () { audio(i, it); } }, ['🔊 再听一遍']));
+          card.appendChild(h('div', { class: 'dhint', style: 'margin-top:10px', text: it.hint }));
+        } else if (it.mode === 'c2e') {
+          card.appendChild(h('div', { class: 'dprompt', text: (it.pic ? it.pic + ' ' : '') + it.prompt }));
+          card.appendChild(h('div', { class: 'dhint', text: it.hint }));
+        } else {
+          card.appendChild(h('div', { class: 'dprompt', style: 'font-family:Comic Sans MS,Segoe UI,sans-serif', text: it.prompt }));
+          card.appendChild(h('div', {}, [h('span', { class: 'sub', style: 'font-size:18px', text: it.ipa || '' }), ' ',
+            h('button', { class: 'btn soft', style: 'padding:6px 14px;font-size:18px', onclick: function () { audio(i, it); } }, ['🔊'])]));
+          card.appendChild(h('div', { class: 'sub', style: 'font-size:18px;margin-top:6px', text: '写出它的中文意思' }));
+        }
+        card.appendChild(hb); drawHints();
+        var sw = h('div', { class: 'dsw' }), area = h('div'), btns = h('div', { style: 'margin-top:12px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap' });
+        card.appendChild(sw); card.appendChild(area); card.appendChild(btns);
+        var field = null, pad = null, recog = null, recogTxt = '', ime = null;
+        function mode(k) {
+          inp = k; try { localStorage.setItem('dictInput', k); } catch (e) { /* 存不了就算了 */ }
+          sw.innerHTML = '';
+          [['kbd', zh ? '⌨️ 拼音打字' : '⌨️ 键盘'], ['hand', '✍️ 手写']].forEach(function (x) {
+            if (x[0] === 'hand' && !D.ocr) { return; }
+            sw.appendChild(h('button', { class: x[0] === k ? 'on' : '', onclick: function () { mode(x[0]); } }, [x[1]]));
+          });
+          if (ime) { ime.destroy(); ime = null; }
+          area.innerHTML = ''; btns.innerHTML = ''; field = pad = recog = null; recogTxt = '';
+          if (k === 'hand' && D.ocr) {
+            pad = hwPad(zh);
+            area.appendChild(pad.el);
+            recog = h('div', { class: 'sub', style: 'font-size:20px;margin-top:8px;min-height:30px' });
+            area.appendChild(recog);
+            var timer = null;
+            pad.onchange = function () {                       // 停笔 1.2 秒自动认一认
+              clearTimeout(timer); recog.textContent = '…';
+              timer = setTimeout(function () {
+                if (pad.empty()) { recog.textContent = ''; recogTxt = ''; return; }
+                api({ act: 'dict_ocr', member: S.member, img: pad.png(), lang: zh ? 'zh' : 'en' }).then(function (o) {   // 识别语言单独传（不是 LANG）
+                  recogTxt = (o && o.ok && o.text) || '';
+                  recog.innerHTML = '';
+                  recog.appendChild(recogTxt ? h('span', {}, ['认成了：', h('b', { style: 'font-size:28px;color:#2F80ED', text: recogTxt }), '（不对就擦掉重写）'])
+                    : h('span', { text: (o && o.ok) ? '没认出来，写大一点、清楚一点再试试' : ((o && o.error) || '认字没成功') }));
+                });
+              }, 1200);
+            };
+            btns.appendChild(h('button', { class: 'btn soft', onclick: function () { pad.undo(); pad.onchange(); } }, ['↶ 撤销']));
+            btns.appendChild(h('button', { class: 'btn soft', onclick: function () { pad.clear(); pad.onchange(); } }, ['🧽 擦掉']));
+          } else {
+            field = h('input', { class: 'dinput', type: 'text', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', lang: zh ? 'zh-CN' : 'en',
+                                 placeholder: zh ? (LANG === 'cn' ? '用拼音打出听到的字 / 词' : '用拼音打出中文意思') : '在这里拼出单词' });
+            area.appendChild(field);
+            if (zh && window.LqPinyin) {                         // 中文：页面自带拼音键盘（系统输入法弹不出来也能打）
+              ime = LqPinyin.attach(field, area, { onEnter: submit });
+            } else {
+              field.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) { submit(); } });
+            }
+            setTimeout(function () { try { field.focus(); } catch (e) { /* 忽略 */ } }, 50);
+          }
+          btns.appendChild(h('button', { class: 'btn ok', style: 'font-size:22px;padding:12px 34px', onclick: submit }, ['✔ 写好了']));
+        }
+        var busy = false;
+        function submit() {
+          if (busy) { return; }
+          var text = field ? field.value.trim() : recogTxt;
+          if (!text) { return kAlert(field ? '先写上答案再提交哦' : '先写字，等认出来再提交（停笔一秒会自动认）'); }
+          busy = true;
+          dapi({ act: 'dict_check', i: i, text: text, via: field ? 'kbd' : 'hand', img: pad ? pad.png() : '' }).then(function (o) {
+            busy = false;
+            if (!o.ok) { return err(o.error); }
+            D.items[i] = o.item; feedback(i, o.item);
+          });
+        }
+        mode(inp === 'hand' && D.ocr ? 'hand' : 'kbd');
+        if (it.mode === 'listen' || LANG === 'cn') { setTimeout(function () { audio(i, it); }, 300); }
+      }
+      function feedback(i, it) {
+        stopDict(); beep(it.ok);
+        var card = box.querySelector('.dcard');
+        card.innerHTML = '';
+        card.appendChild(dots(i));
+        card.appendChild(h('div', { class: 'dres ' + (it.ok ? 'y' : 'n'), text: it.ok ? '✅ 写对了！' : '❌ 再记一记' }));
+        if (LANG === 'cn') {
+          say(it.word, 'zh-CN');
+          card.appendChild(h('div', { style: 'font-size:64px;font-weight:800;margin-top:8px;font-family:KaiTi,STKaiti,楷体,serif;letter-spacing:6px', text: it.word }));
+          card.appendChild(h('div', { class: 'sub', style: 'font-size:22px', text: it.cn + (it.les ? '　·　' + it.les : '') }));
+          if (!it.ok) { card.appendChild(h('div', { style: 'font-size:22px;margin-top:6px' }, ['你写的：', h('span', { style: 'color:#E74C3C;text-decoration:line-through', text: it.ans || '（空）' })])); }
+          if (it.hints) { card.appendChild(h('div', { class: 'sub', style: 'font-size:16px;margin-top:4px', text: '这题看了 ' + it.hints + ' 个提示' })); }
+          card.appendChild(h('div', { style: 'margin-top:16px' }, [h('button', { class: 'btn', style: 'font-size:22px;padding:12px 34px', onclick: next },
+            [D.items.some(function (x) { return !x.answered; }) ? '下一题 ➜' : '交卷看成绩 🏁'])]));
+          return;
+        }
+        sayWord(it.word);
+        card.appendChild(h('div', { style: 'font-size:46px;font-weight:800;margin-top:8px;font-family:Comic Sans MS,Segoe UI,sans-serif', text: (it.pic ? it.pic + ' ' : '') + it.word }));
+        card.appendChild(h('div', { class: 'sub', style: 'font-size:20px', text: (it.ipa || '') + '   ' + it.cn }));
+        if (!it.ok) { card.appendChild(h('div', { style: 'font-size:20px;margin-top:6px' }, ['你写的：', h('span', { style: 'color:#E74C3C;text-decoration:line-through', text: it.ans || '（空）' })])); }
+        if (it.ex) { card.appendChild(h('div', { class: 'exs', style: 'margin-top:10px' }, hiWord(it.ex, it.word).concat([h('div', { text: it.ex_cn || '' })]))); }
+        card.appendChild(h('div', { style: 'margin-top:16px' }, [h('button', { class: 'btn', style: 'font-size:22px;padding:12px 34px', onclick: next },
+          [D.items.some(function (x) { return !x.answered; }) ? '下一题 ➜' : '交卷看成绩 🏁'])]));
+      }
+      function finish() {
+        curI = -1;
+        dapi({ act: 'dict_finish' }).then(function (o) {
+          if (!o.ok) { return err(o.error); }
+          box.innerHTML = '';
+          box.appendChild(h('h1', { text: '✍️ ' + t.title }));
+          var card = h('div', { class: 'dcard' }); box.appendChild(card);
+          card.appendChild(h('div', { style: 'font-size:72px', text: o.score >= 90 ? '🏆' : (o.passed ? '🎉' : '💪') }));
+          card.appendChild(h('div', { style: 'font-size:46px;font-weight:800;color:' + (o.passed ? '#27AE60' : '#E67E22'), text: o.score + ' 分' }));
+          card.appendChild(h('div', { class: 'sub', style: 'font-size:20px', text: o.passed ? ((LANG === 'cn' ? '默写' : '听写') + '达标！' + (o.points ? '获得 ' + o.points + ' 积分 ⭐' : '今天的积分已经领过啦')) : '差一点点，把写错的再写一遍就能达标' }));
+          var l = h('div', { class: 'dlist' });
+          o.items.forEach(function (x) {
+            l.appendChild(h('div', { onclick: function () { if (LANG === 'cn') { say(x.word, 'zh-CN'); } else { sayWord(x.word); } }, style: 'cursor:pointer' }, [h('span', { text: x.ok ? '✅' : '❌' }), h('b', { text: x.word }),
+              h('span', { class: 'sub', text: x.cn }), x.ok ? null : h('span', { class: 'x', text: x.ans || '（空）' }), h('span', { class: 'sub', style: 'margin-left:auto', text: x.via === 'hand' ? '✍️' : '⌨️' })]));
+          });
+          card.appendChild(l);
+          var bb = h('div', { style: 'display:flex;gap:10px;justify-content:center;margin-top:14px;flex-wrap:wrap' });
+          if (o.items.some(function (x) { return !x.ok; })) {
+            bb.appendChild(h('button', { class: 'btn orange', style: 'font-size:20px', onclick: function () { dapi({ act: 'dict_redo' }).then(function () { box.innerHTML = ''; dictDo(box, t); }); } }, ['✍️ 写错的再写一遍']));
+          }
+          bb.appendChild(h('button', { class: 'btn', style: 'font-size:20px', onclick: function () { memberHome(S.member, 'daily'); } }, ['返回打卡']));
+          card.appendChild(bb);
+          if (o.passed) { confetti(); sfx('finish'); cheer(o.score >= 90 ? (LANG === 'cn' ? '太棒了，默写全对！' : '太棒了，听写全对！') : (LANG === 'cn' ? '默写达标，真棒！' : '听写达标，真棒！')); }
+        });
+      }
+      next();
+    });
+  }
+
+  // ── 每日视频打卡（第二期）：任务 → 看原文 → 录视频 → 分段上传 → AI 打分 ──
+  var KIND = { read_cn: '朗读 / 背诵', read_en: '英语跟读', dictation: '英语听写', dict_cn: '语文默写', sport: '运动', other: '其他' };
+  var KIC = { read_cn: ['📖', '#FFF1D6'], read_en: ['🔤', '#E3F2FD'], dictation: ['✍️', '#FFF0E0'], dict_cn: ['🖌️', '#FDEBEB'], sport: ['🏃', '#E7F8EE'], other: ['⭐', '#F3E8FF'] };
+  // ★ 2026-10-20「打完卡需要自动去掉今天的任务，明天再发起新的任务」「怎么样让小孩爱上打卡」：
+  //   达标的任务从待办里拿掉（下面变成「今天完成」贴纸），全部完成 → 撒花 + 奖杯 + 明天再来；
+  //   顶部火苗 = 连续全部完成的天数，显示离下一个连续奖励还差几天、今天打卡得了多少积分、最近 7 天
+  function dailyTab(box) {
+    api({ act: 'ck_tasks', member: S.member }).then(function (r) {
+      if (!r.ok) { return err(r.error); }
+      if (!r.tasks.length) { box.appendChild(h('p', { class: 'sub', style: 'font-size:18px;margin-top:24px', text: '爸爸妈妈还没有布置打卡任务' })); return; }
+      var f = r.fun || { total: r.tasks.length, done: 0, streak: 0, next_days: 3, next_bonus: 5, today_points: 0, week: [] };
+      var todo = r.tasks.filter(function (t) { return !t.passed; }), done = r.tasks.filter(function (t) { return t.passed; });
+      var pct = Math.round(100 * done.length / Math.max(1, r.tasks.length));
+      var ring = h('div', { class: 'ckring', style: 'background:conic-gradient(#fff ' + pct + '%, rgba(255,255,255,.28) 0)' },
+        [h('div', { class: 'ckring', style: 'width:68px;height:68px;background:#FF7A50;font-size:20px', text: done.length + '/' + r.tasks.length })]);
+      var left = f.next_days - f.streak;
+      box.appendChild(h('div', { class: 'ckhero' }, [
+        h('div', { style: 'display:flex;gap:12px;align-items:center' }, [h('div', { class: 'fl', text: f.streak ? '🔥' : '🌱' }),
+          h('div', {}, [h('div', { class: 'big', text: f.streak ? '连续 ' + f.streak + ' 天' : '开始你的连续打卡' }),
+            h('div', { class: 'sm', text: left > 0 ? '再坚持 ' + left + ' 天（每天全部完成），奖励 +' + f.next_bonus + ' 积分 🎁' : '' }),
+            h('div', { class: 'sm', text: '今天打卡已得 ' + (f.today_points || 0) + ' 积分 · 我的积分 ' + (f.balance || 0) })])]),
+        ring]));
+      if ((f.week || []).length) {
+        var wk = h('div', { class: 'ckweek' });
+        f.week.forEach(function (d, i) { wk.appendChild(h('div', { class: (d.all ? 'all' : '') + (i === f.week.length - 1 ? ' today' : '') }, [h('b', { text: d.all ? '🔥' : (d.n ? '✓' : '·') }), '周' + d.w])); });
+        box.appendChild(wk);
+      }
+      if (!todo.length) {                                 // 今天全部完成
+        box.appendChild(h('div', { class: 'center', style: 'margin:18px 0' }, [h('div', { style: 'font-size:70px', text: '🏆' }),
+          h('div', { style: 'font-size:28px;font-weight:800;color:#C2410C', text: '今天的打卡全部完成啦！' }),
+          h('div', { class: 'sub', style: 'font-size:18px;margin-top:6px', text: '明天会有新的打卡任务，记得来点亮火苗 🔥' })]));
+        if (!S._ckCheered) { S._ckCheered = true; confetti(); sfx('finish'); cheer('太棒了，今天的打卡全部完成啦！'); }
+      } else {
+        box.appendChild(h('p', { style: 'font-size:19px;font-weight:700;margin:14px 0 4px', text: '还要打卡的（' + todo.length + ' 个）' }));
+        todo.forEach(function (t) {
+          var d = t.done, wait = d && d.status === 'scoring', retry = d && !wait;
+          if ((t.kind === 'dictation' || t.kind === 'dict_cn') && retry && d.status === 'done') { retry = true; }
+          var tip = wait ? 'AI 老师在打分…' : (retry ? (d.status === 'done' ? '上次 ' + d.score + ' 分，差一点点！再来一次 💪' : '上次没打成：' + (d.error || '再试一次')) : KIND[t.kind] + (t.points ? ' · 达标 +' + t.points + ' 积分' : ''));
+          var ic = KIC[t.kind] || KIC.other;
+          box.appendChild(h('div', { class: 'ckcard' + (retry ? ' retry' : '') + (wait ? ' wait' : ''), onclick: function () { if (wait) { box.innerHTML = ''; ckWait(box, d.id); return; } box.innerHTML = ''; if (t.kind === 'dictation' || t.kind === 'dict_cn') { dictDo(box, t); return; } ckDo(box, t); } },
+            [h('div', { class: 'ic', style: 'background:' + ic[1], text: ic[0] }),
+             h('div', {}, [h('div', { class: 'tt', text: t.title }), h('div', { class: 'sub', style: 'font-size:16px', text: tip })]),
+             h('span', { class: 'go', text: wait ? '看结果' : (retry ? '再来一次' : '去打卡 +' + (t.points || 0) + '⭐') })]));
+        });
+      }
+      if (done.length) {
+        box.appendChild(h('p', { class: 'sub', style: 'margin:14px 0 2px', text: '今天完成了（明天会重新出现）' }));
+        box.appendChild(h('div', { class: 'ckdone' }, done.map(function (t) { return h('span', { text: '✔ ' + t.title + ' · ' + t.done.score + ' 分' }); })));
+      }
+    });
+  }
+  function cheer(txt) { try { var u = new SpeechSynthesisUtterance(txt); u.lang = 'zh-CN'; u.rate = 1.05; u.pitch = 1.3; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) { /* 没语音就算了 */ } }
+  function confetti() {                                   // 撒花（纯画布，不用外部库）
+    try {
+      var c = h('canvas', { style: 'position:fixed;inset:0;pointer-events:none;z-index:300' }); document.body.appendChild(c);
+      var W = c.width = innerWidth, H = c.height = innerHeight, x = c.getContext('2d'), ps = [], cols = ['#FF5E62', '#FF9A3C', '#F2C94C', '#27AE60', '#2F80ED', '#9B51E0'];
+      for (var i = 0; i < 160; i++) { ps.push({ x: W / 2 + (Math.random() - 0.5) * 200, y: H * 0.35, vx: (Math.random() - 0.5) * 16, vy: -Math.random() * 16 - 4, r: Math.random() * 6 + 4, c: cols[i % cols.length], a: Math.random() * 6 }); }
+      var t0 = performance.now();
+      (function step(now) {
+        x.clearRect(0, 0, W, H);
+        ps.forEach(function (p) { p.vy += 0.45; p.vx *= 0.99; p.x += p.vx; p.y += p.vy; p.a += 0.2; x.save(); x.translate(p.x, p.y); x.rotate(p.a); x.fillStyle = p.c; x.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2); x.restore(); });
+        if (now - t0 < 3200) { requestAnimationFrame(step); } else { c.remove(); }
+      })(t0);
+    } catch (e) { /* 画不了就算了 */ }
+  }
+
+  function frames(file, n) {        // 运动 / 其他：浏览器从视频里均匀截几帧给 AI 看（不用传整段视频给看图模型）
+    return new Promise(function (ok) {
+      var v = document.createElement('video'), out = [], url = URL.createObjectURL(file);
+      v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = url;
+      v.addEventListener('loadedmetadata', function () {
+        var dur = v.duration || 0, times = [], i = 0;
+        for (var k = 1; k <= n; k++) { times.push(dur * k / (n + 1)); }
+        function next() {
+          if (i >= times.length || !dur) { URL.revokeObjectURL(url); return ok({ dur: dur, frames: out }); }
+          v.currentTime = times[i++];
+        }
+        v.addEventListener('seeked', function () {
+          var c = document.createElement('canvas'), k = 480 / Math.max(v.videoWidth || 480, 1);
+          c.width = Math.round((v.videoWidth || 480) * k); c.height = Math.round((v.videoHeight || 360) * k);
+          try { c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); out.push(c.toDataURL('image/jpeg', 0.7).split(',')[1]); } catch (e) { /* 截不到就少一张 */ }
+          next();
+        });
+        next();
+      });
+      v.addEventListener('error', function () { ok({ dur: 0, frames: [] }); });
+      setTimeout(function () { ok({ dur: v.duration || 0, frames: out }); }, 20000);
+    });
+  }
+
+  function ckDo(box, t) {
+    box.appendChild(h('h1', { text: t.title }));
+    if (t.text) { box.appendChild(h('div', { class: 'explain', style: 'font-size:24px;line-height:1.8;text-align:left;white-space:pre-wrap', text: t.text })); }
+    if (t.kind === 'sport') { box.appendChild(h('p', { style: 'font-size:18px', text: t.num ? '目标：' + t.num + ' 次' : '录下你做运动的样子' })); }
+    if (t.kind === 'other') { box.appendChild(h('p', { style: 'font-size:18px', text: t.num ? '目标：' + t.num + ' 分钟' : '录下你练习的样子' })); }
+    var cnt = null;
+    if (t.kind === 'sport') { cnt = h('input', { type: 'number', min: '0', placeholder: '做完填：我做了几个？', style: 'font-size:22px;padding:8px;width:220px;border-radius:8px;border:2px solid #CDD5DF' }); }
+    var bar = h('div', { style: 'height:14px;background:#EEF2F7;border-radius:7px;overflow:hidden;max-width:520px;margin:12px auto;display:none' }, [h('div', { style: 'height:100%;width:0;background:var(--pri)' })]);
+    var msg = h('p', { class: 'sub', style: 'font-size:18px' });
+    var ui = { bar: bar, msg: msg, cnt: cnt };
+    // ★ 2026-09-26 现场：「视频打卡电脑也可以（iPad 难管控）」—— 页面里直接开摄像头边录边看（电脑 Edge、新 iPad/手机都行）
+    var canRec = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+    if (canRec) { recUI(box, t, ui); }
+    if (cnt) { box.appendChild(h('div', { style: 'margin:8px 0' }, [cnt])); }
+    // ★ 2026-10-20 现场：电脑锁屏里点「选已经录好的视频」会弹出 Windows 的选文件窗口、任务栏跟着出来 —— 孩子就能借机打开别的程序 / 看视频。
+    //   电脑锁屏（pc=1）里不提供选文件，只能现场录；iPad / 手机照旧可以选
+    var inp = h('input', { type: 'file', accept: 'video/*', capture: 'user', style: 'display:none' });
+    if (!S.pc) {
+      box.appendChild(inp);
+      box.appendChild(h('div', {}, [h('button', { class: canRec ? 'btn soft' : 'btn ok', onclick: function () {
+        if (cnt && !cnt.value) { return err('先填你做了几个'); } inp.click(); } }, [canRec ? '或者：选已经录好的视频' : '🎬 录视频 / 选视频'])]));
+    } else if (!canRec) {
+      box.appendChild(h('p', { style: 'font-size:18px;color:var(--bad)', text: '这台电脑录不了视频（没有摄像头或浏览器太旧），请到 iPad / 手机上打卡' }));
+    }
+    box.appendChild(bar); box.appendChild(msg);
+    if (!S.pc) { box.appendChild(h('div', {}, [h('button', { class: 'btn gray', onclick: function () { memberHome(S.member, 'daily'); } }, ['返回'])])); }
+    inp.addEventListener('change', function () {
+      var file = inp.files[0]; if (!file) { return; }
+      msg.textContent = '正在准备视频…';
+      frames(file, (t.kind === 'sport' || t.kind === 'other') ? 5 : 0).then(function (fr) {
+        ckUpload(box, t, file, (file.name.split('.').pop() || 'mp4').toLowerCase(), fr.dur, fr.frames, ui);
+      });
+    });
+  }
+
+  // ── 运动打卡自动计数（2026-09-29 现场：电脑摄像头；跳绳看身体上下起伏、一起一落算一次；拍球看手和球的上下运动 + 落地「砰」声）──
+  //   浏览器里现场算，不装模型、不上传：64×48 小画面找出「动的人」（和背景差），
+  //   跳绳 = 人的上沿（头 / 身体顶部）一上一下算一次（电脑摄像头多半拍不到脚，拍到上半身也一样起伏）；
+  //   拍球 = 麦克风听到「砰」（能量突增）且画面下半部分同时在动才算一次（只有声音或只有动作都不算）；没麦克风退回只看动作。
+  //   放节拍音乐（网页自己合成，无版权问题）、报数（每 10 下、最后 10 下倒数）；到目标自动停；提前停会问要不要继续。
+  function sportKind(title) {
+    if (/跳绳|开合跳|跳跳/.test(title || '')) { return 'rope'; }
+    if (/拍篮球|拍球|运球/.test(title || '')) { return 'ball'; }
+    return '';
+  }
+  function SportCounter(video, stream, kind, onCount) {
+    var W = 64, H = 48, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    var cx = cv.getContext('2d', { willReadFrequently: true });
+    var bg = null, prev = null, n = 0, hist = [], state = 'down', last = 0, timer = null, ys = null;
+    var eHist = [], lastE = 0, lastLoud = 0, ac = null, an = null, buf = null, rmsHist = [];
+    var self = { count: 0 };
+    try {
+      if (kind === 'ball' && stream.getAudioTracks().length) {
+        ac = new (window.AudioContext || window.webkitAudioContext)();
+        an = ac.createAnalyser(); an.fftSize = 1024; buf = new Float32Array(an.fftSize);
+        ac.createMediaStreamSource(stream).connect(an);
+      }
+    } catch (e) { an = null; }
+    function median(a) { var b = a.slice().sort(function (x, y) { return x - y; }); return b.length ? b[b.length >> 1] : 0; }
+    function hit(now) {
+      if (now - last < (kind === 'rope' ? 220 : 180)) { return; }
+      last = now; self.count++; onCount(self.count);
+    }
+    function tick() {
+      var now = performance.now();
+      try { cx.drawImage(video, 0, 0, W, H); } catch (e) { return; }
+      var px = cx.getImageData(0, 0, W, H).data, g = new Float32Array(W * H);
+      for (var i = 0; i < W * H; i++) { g[i] = px[i * 4] * 0.3 + px[i * 4 + 1] * 0.59 + px[i * 4 + 2] * 0.11; }
+      if (!bg) { bg = g.slice(); prev = g.slice(); return; }
+      var rows = new Array(H).fill(0), eLow = 0;
+      for (var y = 0; y < H; y++) {
+        for (var x = 0; x < W; x++) {
+          var k = y * W + x, fg = Math.abs(g[k] - bg[k]) > 28, mv = Math.abs(g[k] - prev[k]) > 20;
+          if (fg) { rows[y]++; } else { bg[k] = bg[k] * 0.97 + g[k] * 0.03; }     // 背景慢慢学（人站着不动也不会被学进背景太快）
+          if (mv && y >= H / 2) { eLow++; }
+        }
+      }
+      prev = g;
+      if (kind === 'rope') {
+        var top = -1;
+        for (var r = 0; r < H; r++) { if (rows[r] > 3) { top = r; break; } }
+        if (top < 0) { return; }
+        ys = ys === null ? top : ys * 0.5 + top * 0.5;
+        hist.push([now, ys]); while (hist.length && now - hist[0][0] > 2000) { hist.shift(); }
+        var lo = Math.min.apply(null, hist.map(function (h2) { return h2[1]; })), hi = Math.max.apply(null, hist.map(function (h2) { return h2[1]; }));
+        if (hi - lo < 1.5) { return; }                                  // 没在跳（上下起伏太小）
+        if (state === 'down' && ys < lo + (hi - lo) * 0.35) { state = 'up'; }
+        else if (state === 'up' && ys > hi - (hi - lo) * 0.35) { state = 'down'; hit(now); }   // 一起一落 = 一下
+      } else {
+        eHist.push(eLow); if (eHist.length > 60) { eHist.shift(); }
+        if (eLow > Math.max(6, median(eHist) * 1.5)) { lastE = now; }
+        if (an) {
+          an.getFloatTimeDomainData(buf);
+          var s = 0; for (var j = 0; j < buf.length; j++) { s += buf[j] * buf[j]; }
+          var rms = Math.sqrt(s / buf.length); rmsHist.push(rms); if (rmsHist.length > 80) { rmsHist.shift(); }
+          if (rms > Math.max(0.02, median(rmsHist) * 3) && now - lastLoud > 150) {
+            lastLoud = now;
+            if (now - lastE < 250) { hit(now); }                        // 「砰」+ 下半部分在动 = 拍了一下
+          }
+        } else {                                                         // 没有麦克风：只看画面下半部分的动作起伏
+          if (state === 'down' && eLow > Math.max(6, median(eHist) * 1.8)) { state = 'up'; }
+          else if (state === 'up' && eLow < median(eHist)) { state = 'down'; hit(now); }
+        }
+      }
+    }
+    self.start = function () { timer = setInterval(tick, 50); };
+    self.stop = function () { clearInterval(timer); try { if (ac) { ac.close(); } } catch (e) { /* 忽略 */ } };
+    self.hasAudio = !!an;
+    return self;
+  }
+  // ── 人体关键点计数（2026-09-29 现场：「需要准确的计数，CRM 服务器上放一个人体姿态模型」「站远点就好了」）──
+  //   模型：MoveNet Lightning（static/vendor/pose，约 9MB，第一次打卡下载后浏览器缓存），onnxruntime-web 在孩子电脑本地跑，视频不上传。
+  //   跳绳 = 两侧髋部（11/12）的平均高度一起一落算一次（按肩到髋的躯干长度归一，远近都一样）；
+  //   拍球 = 手腕（9/10 里更低的那只）往下到底算一拍，有麦克风时还要同时听到「砰」才算；
+  //   看不到髋部 / 手腕时提示「站远一点」。模型加载失败（老电脑不支持）自动退回原来的「看身体上沿」办法。
+  var POSE = { sess: null, loading: null };
+  function poseLoad() {
+    if (POSE.sess) { return Promise.resolve(POSE.sess); }
+    if (POSE.loading) { return POSE.loading; }
+    POSE.loading = new Promise(function (ok, bad) {
+      var s = document.createElement('script');
+      s.src = '/static/vendor/ort/ort.wasm.min.js';
+      s.onload = function () {
+        try {
+          window.ort.env.wasm.wasmPaths = '/static/vendor/ort/';
+          window.ort.env.wasm.numThreads = 1;
+          window.ort.InferenceSession.create('/static/vendor/pose/movenet_singlepose_lightning_4.onnx', { executionProviders: ['wasm'] })
+            .then(function (sess) { POSE.sess = sess; ok(sess); }, bad);
+        } catch (e) { bad(e); }
+      };
+      s.onerror = function () { bad(new Error('姿态模型加载失败')); };
+      document.head.appendChild(s);
+    });
+    return POSE.loading;
+  }
+  function PoseCounter(video, stream, kind, onCount, onHint) {
+    var S = 192, cv = document.createElement('canvas'); cv.width = S; cv.height = S;
+    var cx = cv.getContext('2d', { willReadFrequently: true });
+    var run = false, hist = [], state = 'down', last = 0, ema = null, ac = null, an = null, buf = null, rmsHist = [], lastLoud = 0, lastLow = 0;
+    var self = { count: 0, hasAudio: false };
+    try {
+      if (kind === 'ball' && stream.getAudioTracks().length) {
+        ac = new (window.AudioContext || window.webkitAudioContext)();
+        an = ac.createAnalyser(); an.fftSize = 1024; buf = new Float32Array(an.fftSize);
+        ac.createMediaStreamSource(stream).connect(an); self.hasAudio = true;
+      }
+    } catch (e) { an = null; }
+    function median(a) { var b = a.slice().sort(function (x, y) { return x - y; }); return b.length ? b[b.length >> 1] : 0; }
+    function hit(now) {
+      if (now - last < (kind === 'rope' ? 200 : 170)) { return; }
+      last = now; self.count++; onCount(self.count);
+    }
+    function frame() {                                     // 视频 → 192×192（等比缩放、补黑边）→ int32 RGB
+      var vw = video.videoWidth || 640, vh = video.videoHeight || 480, k = S / Math.max(vw, vh);
+      var w = vw * k, hh = vh * k;
+      cx.fillStyle = '#000'; cx.fillRect(0, 0, S, S);
+      cx.drawImage(video, (S - w) / 2, (S - hh) / 2, w, hh);
+      var px = cx.getImageData(0, 0, S, S).data, a = new Int32Array(S * S * 3);
+      for (var i = 0, j = 0; i < px.length; i += 4) { a[j++] = px[i]; a[j++] = px[i + 1]; a[j++] = px[i + 2]; }
+      return new window.ort.Tensor('int32', a, [1, S, S, 3]);
+    }
+    function audioTick(now) {
+      if (!an) { return; }
+      an.getFloatTimeDomainData(buf);
+      var s = 0; for (var j = 0; j < buf.length; j++) { s += buf[j] * buf[j]; }
+      var rms = Math.sqrt(s / buf.length); rmsHist.push(rms); if (rmsHist.length > 80) { rmsHist.shift(); }
+      if (rms > Math.max(0.02, median(rmsHist) * 3) && now - lastLoud > 150) {
+        lastLoud = now;
+        if (now - lastLow < 250) { hit(now); }             // 「砰」和手腕到底同时出现 = 一拍
+      }
+    }
+    function step() {
+      if (!run) { return; }
+      var feeds = {}; feeds[POSE.sess.inputNames[0]] = frame();
+      POSE.sess.run(feeds).then(function (out) {
+        var kp = out[POSE.sess.outputNames[0]].data, now = performance.now();   // 17 × (y, x, 置信度)
+        function P(i) { return { y: kp[i * 3], x: kp[i * 3 + 1], s: kp[i * 3 + 2] }; }
+        var sh = [P(5), P(6)], hp = [P(11), P(12)], wr = [P(9), P(10)];
+        var hipOk = hp[0].s > 0.3 && hp[1].s > 0.3, shOk = sh[0].s > 0.3 && sh[1].s > 0.3;
+        var torso = (hipOk && shOk) ? Math.abs((hp[0].y + hp[1].y) / 2 - (sh[0].y + sh[1].y) / 2) : 0;
+        if (kind === 'rope') {
+          if (!hipOk || torso < 0.05) { onHint('看不到髋部：请站远一点，让腰和腿进画面'); }
+          else {
+            onHint('');
+            var y = (hp[0].y + hp[1].y) / 2 / torso;          // 按躯干长度归一：离得远近都一样
+            ema = ema === null ? y : ema * 0.4 + y * 0.6;
+            hist.push([now, ema]); while (hist.length && now - hist[0][0] > 1500) { hist.shift(); }
+            var lo = Math.min.apply(null, hist.map(function (x) { return x[1]; })), hi = Math.max.apply(null, hist.map(function (x) { return x[1]; }));
+            if (hi - lo > 0.06) {                           // 起伏够大才算在跳（站着晃不算）
+              if (state === 'down' && ema < lo + (hi - lo) * 0.35) { state = 'up'; }
+              else if (state === 'up' && ema > hi - (hi - lo) * 0.35) { state = 'down'; hit(now); }   // 一起一落 = 一下
+            }
+          }
+        } else {
+          var w = wr[0].s >= wr[1].s ? (wr[0].y > wr[1].y || wr[1].s < 0.3 ? wr[0] : wr[1]) : wr[1];
+          if (w.s < 0.3 || !shOk) { onHint('看不到手腕：请站远一点，让手和球进画面'); }
+          else {
+            onHint('');
+            var sc = torso || 0.25, yw = w.y / sc;
+            ema = ema === null ? yw : ema * 0.3 + yw * 0.7;
+            hist.push([now, ema]); while (hist.length && now - hist[0][0] > 1200) { hist.shift(); }
+            var lo2 = Math.min.apply(null, hist.map(function (x) { return x[1]; })), hi2 = Math.max.apply(null, hist.map(function (x) { return x[1]; }));
+            if (hi2 - lo2 > 0.15) {
+              if (state === 'down' && ema < lo2 + (hi2 - lo2) * 0.35) { state = 'up'; }
+              else if (state === 'up' && ema > hi2 - (hi2 - lo2) * 0.35) {    // 手腕往下到底
+                state = 'down'; lastLow = now;
+                if (!an) { hit(now); }                     // 没麦克风：只看手腕
+              }
+            }
+          }
+          audioTick(now);
+        }
+        requestAnimationFrame(step);
+      }, function () { requestAnimationFrame(step); });
+    }
+    self.start = function () { run = true; step(); };
+    self.stop = function () { run = false; try { if (ac) { ac.close(); } } catch (e) { /* 忽略 */ } };
+    return self;
+  }
+  function Beat(bpm) {                                   // 节拍音乐：鼓点 + 踩镲 + 低音，网页自己合成
+    var ac = null, nextT = 0, i = 0, tm = null, spb = 60 / bpm;
+    function kick(t) { var o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.15);
+      g.gain.setValueAtTime(0.5, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + 0.2); }
+    function hat(t) { var b = ac.createBuffer(1, 2205, 44100), d = b.getChannelData(0); for (var k = 0; k < d.length; k++) { d[k] = (Math.random() * 2 - 1) * (1 - k / d.length); }
+      var s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); f.type = 'highpass'; f.frequency.value = 6000; g.gain.value = 0.12;
+      s.buffer = b; s.connect(f).connect(g).connect(ac.destination); s.start(t); }
+    function bass(t, fq) { var o = ac.createOscillator(), g = ac.createGain(); o.type = 'triangle'; o.frequency.value = fq;
+      g.gain.setValueAtTime(0.15, t); g.gain.exponentialRampToValueAtTime(0.001, t + spb * 0.9); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + spb); }
+    var notes = [110, 110, 146.8, 130.8];
+    function sched() { while (nextT < ac.currentTime + 0.2) { kick(nextT); hat(nextT + spb / 2); if (i % 2 === 0) { bass(nextT, notes[(i >> 1) % 4]); } nextT += spb; i++; } }
+    return { start: function () { try { ac = new (window.AudioContext || window.webkitAudioContext)(); nextT = ac.currentTime + 0.1; tm = setInterval(sched, 50); } catch (e) { /* 没声卡就算了 */ } },
+             stop: function () { clearInterval(tm); try { if (ac) { ac.close(); } } catch (e) { /* 忽略 */ } } };
+  }
+  function recUI(box, t, ui) {
+    var pv = h('video', { autoplay: 'autoplay', muted: 'muted', playsinline: 'playsinline',
+                          style: 'width:100%;max-width:560px;border-radius:12px;background:#000;transform:scaleX(-1)' });
+    pv.muted = true;
+    var clock = h('div', { style: 'font-size:22px;color:var(--bad);font-weight:700;min-height:30px' });
+    var go = h('button', { class: 'btn ok' }, ['● 开始录制']);
+    var sk = t.kind === 'sport' ? sportKind(t.title) : '', big = null, sc = null, beat = null, target = +t.num || 0;
+    var limit = +(((t.text || '').match(/限时\s*(\d+)\s*秒/) || [])[1] || 0);
+    if (sk) {                                            // ★ 2026-09-29 运动自动计数：大数字 + 节拍音乐 + 报数
+      big = h('div', { style: 'font-size:72px;font-weight:800;color:var(--pri);line-height:1.1' }, ['0']);
+      var hint = h('div', { style: 'font-size:18px;color:var(--bad);min-height:24px' });
+      var mode = h('div', { class: 'sub', style: 'font-size:15px', text: '正在加载人体姿态模型（第一次约 20MB，之后很快）……' });
+      box.appendChild(h('div', { class: 'center' }, [big, h('div', { class: 'sub', style: 'font-size:16px',
+        text: (sk === 'rope' ? '系统数数：看髋部一起一落' : '系统数数：看手腕上下 + 听「砰」') + (target ? '，目标 ' + target + ' 下' : '') + (limit ? '，限时 ' + limit + ' 秒' : '') + '。站远一点，整个人进画面。' }), mode, hint]));
+      go.disabled = true;                                 // 模型加载完（或确定用不了）再让开始，免得一开始就退回简单办法
+      poseLoad().then(function () { mode.textContent = '✓ 人体姿态识别已就绪（在这台电脑上算，视频不上传）'; POSE.done = true; go.disabled = !stream; },
+                      function () { mode.textContent = '这台电脑用不了姿态模型，改用简单办法数（看身体起伏，准确度低一些）'; POSE.done = true; go.disabled = !stream; });
+    }
+    // ★ 2026-10-22 现场：「电脑端打卡录制视频，有时会出现录制错误，需要可以取消重新录制」——
+    //   录的时候多一个「✕ 取消，重新录」（这一段不要了、摄像头不关、马上可以再录）；停下来后先回看，满意再「交给 AI 老师」，不满意「重新录」
+    var redo = h('button', { class: 'btn gray', style: 'display:none' }, ['✕ 取消，重新录']);
+    var review = h('div', { class: 'center', style: 'display:none' });
+    box.appendChild(h('div', { class: 'center' }, [pv, clock, go, redo]));
+    box.appendChild(review);
+    var stream = null, rec = null, chunks = [], t0 = 0, tick = null, grab = null, shots = [], cancelled = false;
+    function sayN(txt) { try { var u = new SpeechSynthesisUtterance(txt); u.lang = 'zh-CN'; u.rate = 1.3; speechSynthesis.speak(u); } catch (e) { /* 没语音就算了 */ } }
+    function onCount(n) {
+      big.textContent = n;
+      var left = target ? target - n : 0;
+      if (target && left <= 10 && left > 0) { sayN(String(left)); }              // 最后 10 下倒数
+      else if (n % 10 === 0) { sayN(String(n)); }                                 // 每 10 下报一次
+      if (target && n >= target && rec && rec.state === 'recording') { sayN('完成！'); setTimeout(function () { if (rec && rec.state === 'recording') { go.onclick(true); } }, 900); }
+    }
+    function snap() {             // 运动 / 其他：录的时候每几秒截一帧给 AI 看
+      try { var c = document.createElement('canvas'), k = 480 / Math.max(pv.videoWidth || 480, 1);
+        c.width = Math.round((pv.videoWidth || 480) * k); c.height = Math.round((pv.videoHeight || 360) * k);
+        c.getContext('2d').drawImage(pv, 0, 0, c.width, c.height); shots.push(c.toDataURL('image/jpeg', 0.7).split(',')[1]);
+        if (shots.length > 5) { shots.splice(1, 1); } } catch (e) { /* 截不到就算了 */ }
+    }
+    // ★ 2026-10-20 现场（电脑锁屏打卡「Could not start video source」）：锁屏程序刚把摄像头放掉、或者摄像头被别的程序占着 ——
+    //   自动每 1.5 秒重试（最多约 15 秒），显示「摄像头准备中」；还不行给「再试一次」按钮（电脑锁屏里不提供选文件，免得弹出文件窗口跳出锁屏）
+    var camTry = 0;
+    function openCam() {
+      clock.textContent = camTry ? '摄像头准备中…（第 ' + (camTry + 1) + ' 次）' : '';
+      navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 }, audio: true }).then(function (st) {
+        stream = st; pv.srcObject = st; clock.textContent = '';
+        go.disabled = !!(sk && !POSE.done);               // 运动任务：姿态模型还在加载就先等等
+      }).catch(function (e) {
+        var busy = e && (e.name === 'NotReadableError' || e.name === 'AbortError' || e.name === 'TrackStartError' || /video source/i.test(e.message || ''));
+        if (busy && camTry < 10) { camTry++; setTimeout(openCam, 1500); return; }
+        clock.textContent = e && e.name === 'NotAllowedError' ? '没有允许使用摄像头，请让爸爸妈妈打开摄像头权限'
+          : (busy ? '摄像头被别的程序占着（或没插好）' : (e && (e.name === 'NotFoundError' || e.name === 'OverconstrainedError') ? '没找到摄像头或麦克风（插好了吗？）' : '打不开摄像头或麦克风：' + (e && e.message || e))) + (S.pc ? '' : '（也可以用下面的「选已经录好的视频」）');
+        go.disabled = true;
+        var again = h('button', { class: 'btn soft', onclick: function () { again.remove(); camTry = 0; openCam(); } }, ['🔄 再试一次']);
+        clock.parentNode.insertBefore(again, go);
+      });
+    }
+    openCam();
+    function resetRec(tip) {                              // 回到「还没开始录」：摄像头开着，次数清零，可以马上再录
+      rec = null; chunks = []; shots = []; cancelled = false;
+      if (sc) { sc.stop(); sc = null; } if (beat) { beat.stop(); beat = null; }
+      if (big) { big.textContent = '0'; }
+      if (ui.cnt) { ui.cnt.disabled = false; ui.cnt.value = ''; }
+      pv.style.display = ''; go.style.display = ''; go.disabled = false; go.textContent = '● 开始录制'; go.className = 'btn ok'; redo.style.display = 'none';
+      clock.textContent = tip || '';
+      var live = stream && stream.getTracks().some(function (x) { return x.readyState === 'live'; });
+      if (!live) { camTry = 0; openCam(); }
+    }
+    redo.onclick = function () {
+      if (!rec || rec.state !== 'recording') { return; }
+      kConfirm('这一段不要了，重新录？', '重新录', '继续录').then(function (y) { if (y && rec && rec.state === 'recording') { cancelled = true; rec.stop(); } });
+    };
+    go.onclick = function (auto) {
+      if (!stream) { return; }
+      if (rec && rec.state === 'recording' && sc && target && sc.count < target && auto !== true) {
+        kConfirm('才 ' + sc.count + ' 下，还差 ' + (target - sc.count) + ' 下。确定结束吗？', '结束', '继续做').then(function (y) { if (y) { go.onclick(true); } });
+        return;
+      }
+      if (!rec) {
+        if (ui.cnt) { ui.cnt.disabled = true; }
+        var types = ['video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'], mt = '';
+        for (var i = 0; i < types.length; i++) { if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(types[i])) { mt = types[i]; break; } }
+        rec = mt ? new MediaRecorder(stream, { mimeType: mt }) : new MediaRecorder(stream);
+        chunks = []; shots = []; t0 = Date.now();
+        rec.ondataavailable = function (e) { if (e.data && e.data.size) { chunks.push(e.data); } };
+        rec.onstop = function () {
+          var dur = Math.round((Date.now() - t0) / 1000);
+          clearInterval(tick); clearInterval(grab);
+          if (sc) { sc.stop(); if (beat) { beat.stop(); } if (ui.cnt) { ui.cnt.value = String(sc.count); } }   // 系统数的次数交上去（AI 老师再看截图核对）
+          redo.style.display = 'none';
+          try { localStorage.removeItem('lq_rec_until'); } catch (e) {}
+          if (cancelled) { resetRec('已取消这一段，准备好了再点「开始录制」'); return; }
+          if (sk && sc && sc.count > 0) { petDo(sk); }                     // 计数结束：宠物跟着跳一次绳 / 拍一次球
+          var type = rec.mimeType || mt || 'video/webm', ext = type.indexOf('mp4') >= 0 ? 'mp4' : 'webm';
+          var blob = new Blob(chunks, { type: type });
+          if (!blob.size || dur < 1) { resetRec('这一段没录上（录制出错），请重新录'); return; }
+          if (ui.cnt) { ui.cnt.disabled = false; }
+          var frs = (t.kind === 'sport' || t.kind === 'other') ? shots.slice() : [];
+          var fin = function () {
+            stream.getTracks().forEach(function (x) { x.stop(); });    // 确定交了才关摄像头（灯灭）
+            review.style.display = 'none'; go.parentNode.style.display = 'none';
+            ckUpload(box, t, blob, ext, dur, frs, ui);
+          };
+          // 先回看：播一遍刚录的，满意再交
+          var url = URL.createObjectURL(blob);
+          review.innerHTML = '';
+          review.appendChild(h('p', { style: 'font-size:18px', text: '录好了（' + Math.floor(dur / 60) + ':' + ('0' + dur % 60).slice(-2) + '）。先看一遍，满意就交给 AI 老师；不满意点「重新录」' }));
+          review.appendChild(h('video', { src: url, controls: 'controls', playsinline: 'playsinline', style: 'width:100%;max-width:560px;border-radius:12px;background:#000' }));
+          review.appendChild(h('div', {}, [
+            h('button', { class: 'btn ok', onclick: function () {
+              if (ui.cnt && !ui.cnt.value) { kAsk('你做了几个？', '', true).then(function (n) { ui.cnt.value = n || '0'; fin(); }); return; }
+              fin(); } }, ['✓ 交给 AI 老师']),
+            h('button', { class: 'btn soft', onclick: function () { URL.revokeObjectURL(url); review.style.display = 'none'; resetRec('准备好了再点「开始录制」'); } }, ['🔄 重新录'])]));
+          review.style.display = 'block'; pv.style.display = 'none'; go.style.display = 'none'; clock.textContent = '';
+        };
+        rec.start(1000);
+        try { localStorage.setItem('lq_rec_until', String(Date.now() + 600000)); } catch (e) {}   // 录音中：宠物先不出声（录完补播）
+        if (sk) {
+          sc = POSE.sess ? PoseCounter(pv, stream, sk, onCount, function (m) { hint.textContent = m; }) : SportCounter(pv, stream, sk, onCount);
+          sc.start();
+          beat = Beat(sk === 'rope' ? 120 : 100); beat.start();
+          sayN('开始！');
+          if (limit) { var _r0 = rec; setTimeout(function () { if (rec && rec === _r0 && rec.state === 'recording') { sayN('时间到'); go.onclick(true); } }, limit * 1000); }
+        }
+        go.textContent = '■ 停止录制'; go.className = 'btn orange'; cancelled = false; redo.style.display = '';
+        tick = setInterval(function () { var s2 = Math.round((Date.now() - t0) / 1000); clock.textContent = '● 正在录 ' + Math.floor(s2 / 60) + ':' + ('0' + s2 % 60).slice(-2); }, 500);
+        grab = setInterval(snap, 4000); setTimeout(snap, 1500);
+      } else if (rec.state === 'recording') { go.disabled = true; clock.textContent = '正在收尾…'; rec.stop(); }
+    };
+  }
+
+  function ckUpload(box, t, blob, ext, dur, frs, ui) {
+    api({ act: 'ck_start', member: S.member, task_id: t.id, ext: ext, duration: Math.round(dur || 0), self_count: ui.cnt ? ui.cnt.value : '' })
+      .then(function (r) {
+        if (!r.ok) { throw new Error(r.error); }
+        var size = r.chunk, pos = 0, up = location.pathname.replace(/\/$/, '') + '/ckup?cid=' + r.cid;
+        ui.bar.style.display = 'block';
+        function send() {
+          if (pos >= blob.size) { return Promise.resolve(); }
+          var part = blob.slice(pos, pos + size);
+          return fetch(up, { method: 'POST', body: part, headers: { 'Content-Type': 'application/octet-stream' } })
+            .then(function (x) { return x.json(); }).then(function (x) {
+              if (!x.ok) { throw new Error(x.error || '上传失败'); }
+              pos += part.size; ui.bar.firstChild.style.width = Math.round(100 * pos / blob.size) + '%';
+              ui.msg.textContent = '正在上传 ' + Math.round(100 * pos / blob.size) + '%'; return send();
+            });
+        }
+        return send().then(function () { return api({ act: 'ck_finish', member: S.member, cid: r.cid, frames: frs || [] }); })
+          .then(function (x) { if (!x.ok) { throw new Error(x.error); } ckWait(box, r.cid); });
+      }).catch(function (e) {
+        ui.msg.textContent = '没传成：' + (e.message || e);
+        var again = h('button', { class: 'btn ok', onclick: function () { again.remove(); ui.msg.textContent = '重新上传…'; ckUpload(box, t, blob, ext, dur, frs, ui); } }, ['🔄 再传一次']);
+        ui.msg.parentNode.insertBefore(again, ui.msg.nextSibling);
+      });
+  }
+
+  function ledgerBox(L) {
+    var w = h('div', { style: 'max-width:640px;margin:14px auto;text-align:left' });
+    w.appendChild(h('div', { style: 'font-size:20px;font-weight:700', text: '我的积分：' + L.points + (L.debt ? '　（还欠 ' + L.debt + ' 分，以后得分先抵扣）' : '') }));
+    if (L.logs.length) {
+      w.appendChild(h('div', { class: 'sub', style: 'margin-top:8px', text: '最近的积分明细' }));
+      L.logs.forEach(function (x) {
+        w.appendChild(h('div', { class: 'hwitem', style: 'font-size:16px;justify-content:space-between' }, [
+          h('span', { text: x.at + '　' + x.note }),
+          h('b', { style: 'white-space:nowrap;color:' + (x.delta >= 0 ? 'var(--ok)' : 'var(--bad)'), text: (x.delta >= 0 ? '+' : '') + x.delta + '（剩 ' + x.balance + '）' })]));
+      });
+    }
+    if (L.redeems.length) {
+      w.appendChild(h('div', { class: 'sub', style: 'margin-top:8px', text: '最近的兑换' }));
+      L.redeems.forEach(function (x) {
+        w.appendChild(h('div', { class: 'hwitem', style: 'font-size:16px;justify-content:space-between' }, [
+          h('span', { text: x.at + '　' + x.prize }), h('span', { text: '-' + x.cost + ' 分 · ' + x.status })]));
+      });
+    }
+    return w;
+  }
+
+  // ★ 2026-09-27 现场：「答对答错的声音参考多邻国」—— 原创合成（Web Audio），和电脑端同一套设计：
+  //   答对清脆上扬两声、答错低沉柔和两声、完成上行琶音；铃声音色 = 基音 + 几个泛音，快起、自然衰减、一点回声。
+  var SFX = {
+    right: [[0, 1046.5, 0.16, 0.55], [0.09, 1568.0, 0.42, 0.6]],
+    wrong: [[0, 311.1, 0.16, 0.35], [0.13, 233.1, 0.30, 0.35]],
+    finish: [[0, 523.3, 0.18, 0.45], [0.12, 659.3, 0.18, 0.45], [0.24, 784.0, 0.18, 0.45], [0.36, 1046.5, 0.6, 0.55]]
+  };
+  var _ac = null;
+  function sfx(kind) {
+    try {
+      _ac = _ac || new (window.AudioContext || window.webkitAudioContext)();
+      if (_ac.state === 'suspended') { _ac.resume(); }
+      var t0 = _ac.currentTime + 0.02, out = _ac.createGain(), dl = _ac.createDelay(), fb = _ac.createGain();
+      out.gain.value = 0.5; dl.delayTime.value = 0.09; fb.gain.value = 0.22;
+      out.connect(_ac.destination); out.connect(dl); dl.connect(fb); fb.connect(_ac.destination);
+      (SFX[kind] || []).forEach(function (n) {
+        var parts = kind === 'wrong' ? [[1, 1], [2, 0.18], [3, 0.05]] : [[1, 1], [2, 0.35], [3, 0.12], [4.2, 0.06]];
+        parts.forEach(function (p) {
+          var o = _ac.createOscillator(), g = _ac.createGain(), st = t0 + n[0], d = n[2] * (p[0] > 1 ? 0.6 : 1);
+          o.type = 'sine'; o.frequency.value = n[1] * p[0];
+          g.gain.setValueAtTime(0.0001, st);
+          g.gain.exponentialRampToValueAtTime(n[3] * p[1], st + 0.004);
+          g.gain.exponentialRampToValueAtTime(0.0001, st + d + 0.15);
+          o.connect(g); g.connect(out); o.start(st); o.stop(st + d + 0.2);
+        });
+      });
+    } catch (e) {}
+  }
+
+  // ★ 2026-10-23 家庭打卡：运动计数结束后，宠物在右下角跟着做一次（跳绳一跳一跳 / 拍球一拍一拍），3 秒后自己走开
+  var PETPNG = {{ url_for('lqf_pet_png')|tojson }}, PETTOK = {{ token|tojson }};
+  function petDo(kind) {
+    try {
+      var box = h('div', { class: 'pet-do' + (kind === 'rope' ? ' rope' : ' ball') });
+      var img = h('img', { src: PETPNG + '?t=' + encodeURIComponent(PETTOK) + '&m=' + encodeURIComponent(S.member || '') + '&s=220', alt: '' });
+      img.onerror = function () { box.remove(); };
+      box.appendChild(img);
+      box.appendChild(h('div', { class: kind === 'rope' ? 'rope-line' : 'ball-dot' }));
+      document.body.appendChild(box);
+      setTimeout(function () { box.classList.add('bye'); }, 3200);
+      setTimeout(function () { box.remove(); }, 3900);
+    } catch (e) {}
+  }
+
+  function ckWait(box, cid) {
+    box.innerHTML = '';
+    box.appendChild(h('p', { style: 'font-size:22px;color:var(--pri)', text: 'AI 老师正在看你的视频，大约一两分钟…' }));
+    (function poll(n) {
+      api({ act: 'ck_status', member: S.member, cid: cid }).then(function (r) {
+        if (!r.ok) { return err(r.error); }
+        var c = r.ck;
+        if (c.status === 'scoring' && n < 100) { setTimeout(function () { poll(n + 1); }, 4000); return; }
+        box.innerHTML = '';
+        if (c.status !== 'done') { box.appendChild(h('p', { style: 'font-size:20px;color:var(--bad)', text: '没打成分：' + (c.error || '稍后爸爸妈妈会看视频') })); }
+        else {
+          // ★ 2026-10-20 打完有仪式感：星星（≥90 三颗、≥75 两颗、达标一颗）+ 撒花 + 语音夸奖；没达标温和鼓励
+          var pass = c.score >= 60, nst = c.score >= 90 ? 3 : (c.score >= 75 ? 2 : (pass ? 1 : 0));
+          var stars = h('div', { class: 'stars' });
+          for (var si = 0; si < 3; si++) { stars.appendChild(h('i', { style: 'animation-delay:' + (si * 0.25) + 's;' + (si < nst ? '' : 'filter:grayscale(1);opacity:.3'), text: '⭐' })); }
+          box.appendChild(stars);
+          box.appendChild(h('h1', { style: 'color:' + (pass ? 'var(--ok)' : '#F2994A'), text: c.score + ' 分' }));
+          box.appendChild(h('p', { style: 'font-size:22px;font-weight:700', text: pass ? ['完成啦，真棒！', '太厉害了！', '满分选手就是你！'][Math.max(0, nst - 1)] : '差一点点，再来一次就能过！💪' }));
+          sfx(pass ? 'finish' : 'wrong');
+          if (pass) { confetti(); cheer(nst === 3 ? '太厉害了！三颗星！' : '打卡成功，真棒！'); } else { cheer('差一点点，再来一次就能过'); }
+          if (c.points) { box.appendChild(h('p', { style: 'font-size:22px;color:#C2410C;font-weight:800', text: '打卡成功 +' + c.points + ' 积分 🎉' })); }
+          var d = c.detail || {};
+          if (d.missed && d.missed.length) { box.appendChild(h('p', { style: 'font-size:20px;color:var(--bad)', text: '这些地方没读对：' + d.missed.join('、') })); }
+          if (d.total && !(d.missed || []).length) { box.appendChild(h('p', { style: 'font-size:20px;color:var(--ok)', text: '一个字都没读错，真棒！' })); }
+          if (d.desc) { box.appendChild(h('p', { style: 'font-size:18px', text: (d.doing ? '✔ ' : '✘ ') + d.desc })); }
+          if (d.note) { box.appendChild(h('p', { class: 'sub', text: '小建议：' + d.note })); }
+        }
+        if (r.ledger) { box.appendChild(ledgerBox(r.ledger)); }       // ★ 2026-09-27：打卡完成后列出积分明细和兑换明细
+        box.appendChild(h('button', { class: 'btn', onclick: function () { S._ckCheered = false; memberHome(S.member, 'daily'); } }, [c.status === 'done' && c.score >= 60 ? '👉 下一个打卡' : '返回打卡任务']));
+      });
+    })(0);
+  }
+
+  function start(name) {
+    api({ act: 'start', member: name }).then(function (r) {
+      if (!r.ok) { return err(r.error); }
+      S.sid = r.sid; S.member = name; S.need = r.need; S.progress = r.progress; S.qsecs = r.qsecs || 0; S.autoRead = !!r.auto_read; S.voice = !!r.voice; S.ask = !!r.ask; S.asr = !!r.asr; S.paused = false;
+      showQ(r.q);
+    });
+  }
+
+  // ── 出题 ──
+  function showQ(q) {
+    S.q = q; S.answered = false; clear();
+    var head = h('div', { class: 'head' }, [h('span', { text: S.member }),
+      h('span', { text: '已完成 ' + S.progress[0] + ' / ' + S.progress[1] })]);
+    var bar = h('div', { class: 'prog' }, [h('i', { style: 'width:' + Math.round(100 * S.progress[0] / S.progress[1]) + '%' })]);
+    app.appendChild(head); app.appendChild(bar);
+    app.appendChild(h('div', { class: 'center' }, [h('span', { class: 'qno', text: '第 ' + q.no + ' 题' }), h('span', { class: 'tag', text: q.subject }),
+      q.preview ? h('span', { class: 'tag', style: 'background:#FFF1D6;color:#B26A00', text: '预习' }) : null,
+      q.retry ? h('span', { class: 'tag', style: 'background:#FDE2E1;color:var(--bad)', text: '错题重练 · 错过 ' + q.wrong_times + ' 次' }) : null]));
+    var qt = h('div', { class: 'qtext center', text: q.text });
+    app.appendChild(qt);
+    if (q.speak_en) {                                   // ★ 2026-09-29：听音题点题目 / 「再听一遍」想听几遍听几遍
+      qt.style.cursor = 'pointer';
+      qt.onclick = function () { say(q.speak_en, 'en-US'); };
+      app.appendChild(h('div', { class: 'center' }, [h('button', { class: 'btn soft', onclick: function () { say(q.speak_en, 'en-US'); } }, ['🔊 再听一遍'])]));
+    }
+    if (S.qsecs > 0) {                                  // ★ 每题限时：最后 10 秒变红，时间到按答错
+      var clk = h('span', { class: 'tag', style: 'margin-left:8px' });
+      head.appendChild(clk);
+      var left = S.qsecs, myq = q;
+      clearInterval(S.qtimer);
+      var tick = function () {
+        if (S.answered || S.q !== myq) { clearInterval(S.qtimer); return; }
+        if (S.paused) { return; }                         // 问老师时停住
+        clk.textContent = '⏱ ' + left + ' 秒'; clk.style.color = left <= 10 ? 'var(--bad)' : '';
+        if (left <= 0) { clearInterval(S.qtimer); answer('⏰超时'); return; }
+        left--;
+      };
+      tick(); S.qtimer = setInterval(tick, 1000);
+    }
+    var area = h('div', { class: 'center', id: 'area' });
+    app.appendChild(area);
+    if (q.options.length) {
+      var grid = h('div', { class: 'opts' });
+      q.options.forEach(function (o, i) {
+        grid.appendChild(h('button', { class: 'btn', 'data-v': o, onclick: function () { answer(o); } }, [(i + 1) + '. ' + o]));
+      });
+      area.appendChild(grid);
+    } else if (q.pad === 'text') {
+      var inp = h('input', { class: 'ansbox', id: 'ans', autocomplete: 'off' });                 // 要打文字：用 iPad 自带键盘
+      area.appendChild(inp);
+      area.appendChild(h('div', {}, [h('button', { class: 'btn', onclick: function () { answer(inp.value); } }, ['提交'])]));
+    } else {
+      // 数字/字母：用页面里的键盘（输入框只读，免得系统键盘弹出来挡住题目）
+      var box = h('div', { class: 'ansbox', id: 'ans' });
+      area.appendChild(box);
+      if (q.hint) { area.appendChild(h('div', { class: 'sub', text: q.hint })); }
+      var rows = q.pad === 'letters' ? ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'] : ['789', '456', '123'];
+      var pad = h('div', { class: 'pad' + (q.pad === 'letters' ? ' letters' : '') });
+      function put(c) { if (!S.answered) { box.textContent += c; } }
+      rows.forEach(function (row) {
+        var r = h('div'); row.split('').forEach(function (c) { r.appendChild(h('button', { onclick: function () { put(c); } }, [c])); }); pad.appendChild(r);
+      });
+      var last = h('div');
+      if (q.pad === 'digits') { ('0' + q.extra).split('').forEach(function (c) { last.appendChild(h('button', { onclick: function () { put(c); } }, [c])); }); }
+      last.appendChild(h('button', { class: 'del', onclick: function () { if (!S.answered) { box.textContent = box.textContent.slice(0, -1); } } }, ['⌫']));
+      last.appendChild(h('button', { class: 'del', onclick: function () { if (!S.answered) { box.textContent = ''; } } }, ['清空']));
+      last.appendChild(h('button', { class: 'go', onclick: function () { answer(box.textContent); } }, ['提交']));
+      pad.appendChild(last); area.appendChild(pad);
+    }
+    if (S.voice && !S.voiceOff) { area.appendChild(voiceRow(q)); }                        // ★ 2.79 说答案
+    // 💡提示：解题方法（答案已遮住）；错得多的难题直接亮出来
+    var tipBox = h('div', { class: 'explain hidden', text: '💡 提示：' + (q.tip || '') });
+    if (q.hard) { app.appendChild(h('div', { class: 'center', style: 'color:var(--bad);font-size:18px', text: '这道题你已经错了 ' + q.wrong_times + ' 次，先看看提示再做' })); tipBox.className = 'explain'; }
+    app.appendChild(tipBox);
+    app.appendChild(h('div', { id: 'fb' }));
+    var foot = h('div', { class: 'foot' }, [h('button', { class: 'btn soft', onclick: function () { sayQ(q); } }, ['▶ 朗读题目']),
+      h('button', { class: 'btn soft', style: 'background:#EDE3FA;color:#7B3FC4', onclick: openHelp }, ['？ 讲解'])]);
+    if (q.tip) { foot.appendChild(h('button', { class: 'btn soft', style: 'background:#FFF1D6;color:#B26A00', onclick: function () { tipBox.className = 'explain'; } }, ['💡 提示'])); }
+    app.appendChild(foot);
+    if (S.ask) { foot.appendChild(h('button', { class: 'btn soft', style: 'background:#E4F6EC;color:#1E8E5A', onclick: function () { openAsk(q); } }, ['🤔 问老师'])); }
+    if (q.speak_en || S.autoRead) { setTimeout(function () { if (S.q === q) { sayQ(q); } }, 300); }   // 听音选词 / 小同学：出题就读
+  }
+
+  // ── ★ 2.79 录一小段（说答案 / 问老师用）：最长 secs 秒，点「说完了」提前停 ──
+  function recClip(secs, lab, done) {
+    if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder)) { lab.textContent = '这台设备不能录音（没有麦克风权限）'; return; }
+    try { window.speechSynthesis.cancel(); } catch (e) { /* 忽略 */ }
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (st) {
+      var chunks = [], rec = new MediaRecorder(st), left = secs, tm;
+      lab.innerHTML = ''; lab.appendChild(h('span', { class: 'recdot' }));
+      var t = h('b', { text: ' 在听，说吧… ' + left }); lab.appendChild(t);
+      lab.appendChild(h('button', { class: 'btn soft', style: 'padding:3px 10px;font-size:15px;margin-left:8px', onclick: function () { if (rec.state === 'recording') { rec.stop(); } } }, ['说完了']));
+      rec.ondataavailable = function (e) { if (e.data && e.data.size) { chunks.push(e.data); } };
+      rec.onstop = function () {
+        clearInterval(tm); st.getTracks().forEach(function (x) { x.stop(); });
+        var fr = new FileReader(); fr.onload = function () { lab.textContent = '正在听…'; done(fr.result); };
+        fr.readAsDataURL(new Blob(chunks, { type: rec.mimeType || 'audio/webm' }));
+      };
+      rec.start();
+      tm = setInterval(function () { left--; t.textContent = ' 在听，说吧… ' + left; if (left <= 0 && rec.state === 'recording') { rec.stop(); } }, 1000);
+    }, function () { lab.textContent = '打不开麦克风：请允许使用麦克风'; });
+  }
+  function voiceRow(q) {
+    var spell = !q.options.length && q.pad === 'letters';
+    var lab = h('span', { class: 'sub', style: 'margin-left:8px', text: spell ? '拼写题：一个字母一个字母说' : '直接说答案（数字、选项、「第几个」都行）' });
+    var b = h('button', { class: 'btn soft', style: 'background:#FFE9F1;color:#C2185B;padding:6px 14px', onclick: function () {
+      if (S.answered) { return; }
+      recClip(spell || /,/.test(q.answer_fmt || '') ? 7 : 4, lab, function (data) {
+        api({ act: 'voice', sid: S.sid, audio: data }).then(function (r) {
+          if (S.q !== q || S.answered) { return; }
+          if (!r.ok) { if (r.nokey) { S.voiceOff = true; row.remove(); } lab.textContent = '🎤 ' + (r.error || '没听清'); return; }
+          if (r.value == null) { lab.textContent = '🎤 ' + (r.msg || '没听懂，再说一次'); return; }
+          lab.innerHTML = '';
+          lab.appendChild(document.createTextNode('🎤 听到「' + r.heard.slice(0, 16) + '」→ '));
+          if (q.options.length) {
+            app.querySelectorAll('.opts button').forEach(function (x) { x.style.outline = x.getAttribute('data-v') === r.value ? '4px solid #F6C343' : ''; });
+            lab.appendChild(h('b', { text: '选「' + r.value + '」 ' }));
+            lab.appendChild(h('button', { class: 'btn', style: 'padding:4px 12px;font-size:16px;background:var(--ok)', onclick: function () { answer(r.value); } }, ['✔ 就选它']));
+          } else {
+            var bx = document.getElementById('ans');
+            if (bx) { if (bx.tagName === 'INPUT') { bx.value = r.value; } else { bx.textContent = r.value; } }
+            lab.appendChild(h('b', { text: '帮你填了「' + r.value + '」，对就点「提交」' }));
+          }
+        });
+      });
+    } }, ['🎤 说答案']);
+    var row = h('div', { style: 'margin-top:8px' }, [b, lab]);
+    return row;
+  }
+
+  // ── ★ 2.79「🤔 问老师」：AI 老师按年级一步步讲并读出来；还没作答只讲思路；可以打字 / 说出来追问 ──
+  function openAsk(q) {
+    S.paused = true;
+    var ov = h('div', { style: 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:60;display:flex;align-items:center;justify-content:center' });
+    var box = h('div', { style: 'background:#fff;border:3px solid #1E8E5A;border-radius:14px;width:min(860px,94vw);max-height:92vh;overflow:auto;padding:16px' });
+    var body = h('div', { style: 'background:#F3FBF6;border-radius:10px;padding:14px;font-size:20px;line-height:1.7;white-space:pre-wrap;min-height:120px', text: '老师在想……' });
+    var inp = h('input', { class: 'ansbox', style: 'width:min(380px,60vw);font-size:18px;height:auto;padding:6px 10px', placeholder: '哪里不懂？打字问老师，或者点右边说出来' });
+    var lab = h('div', { class: 'sub' });
+    var cur = { text: '', speech: '', tok: 0 };
+    function speak() { if (cur.speech) { say(cur.speech, 'zh-CN'); } }
+    function ask(text, audio) {
+      var tok = ++cur.tok; body.textContent = audio ? '老师在听……' : '老师在想……';
+      api({ act: 'ask', sid: S.sid, ask: text || '', audio: audio || '' }).then(function (r) {
+        if (tok !== cur.tok || !ov.isConnected) { return; }
+        if (!r.ok) { body.textContent = r.error || '老师现在连不上，先看看「？ 讲解」'; return; }
+        cur.text = r.text; cur.speech = r.speech || r.text;
+        body.textContent = (r.heard ? '你问：' + r.heard + '\n\n' : '') + r.text; speak();
+      });
+    }
+    function close() { cur.tok++; try { window.speechSynthesis.cancel(); } catch (e) { /* 忽略 */ } ov.remove(); S.paused = false; }
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter' && inp.value.trim()) { ask(inp.value.trim()); inp.value = ''; } });
+    box.appendChild(h('div', { class: 'center', style: 'color:#1E8E5A;font-size:24px;font-weight:700', text: '🤔 问老师' + (S.answered ? '' : '（先讲思路，答案自己想）') }));
+    box.appendChild(h('div', { class: 'sub', style: 'margin:6px 0 10px', text: q.text.slice(0, 120) }));
+    box.appendChild(body);
+    box.appendChild(h('div', { class: 'center', style: 'margin-top:10px' }, [inp,
+      h('button', { class: 'btn', style: 'padding:6px 14px', onclick: function () { if (inp.value.trim()) { ask(inp.value.trim()); inp.value = ''; } } }, ['问']),
+      S.asr && !S.voiceOff ? h('button', { class: 'btn soft', style: 'background:#FFE9F1;color:#C2185B;padding:6px 14px', onclick: function () { recClip(6, lab, function (d) { ask('', d); }); } }, ['🎤 说出不懂的地方']) : null]));
+    box.appendChild(lab);
+    box.appendChild(h('div', { class: 'center', style: 'margin-top:10px' }, [h('button', { class: 'btn soft', onclick: speak }, ['▶ 读给我听']), h('button', { class: 'btn', style: 'background:#1E8E5A', onclick: close }, ['懂了，关掉'])]));
+    ov.appendChild(box); document.body.appendChild(ov);
+    ask('');
+  }
+
+  function answer(v) {
+    if (S.answered || !String(v || '').trim()) { return; }
+    S.answered = true;
+    api({ act: 'answer', sid: S.sid, value: v }).then(function (r) {
+      if (!r.ok) { S.answered = false; return err(r.error); }
+      beep(r.right); S.progress = r.progress;
+      var pad = app.querySelector('.pad'); if (pad) { pad.remove(); }                       // 收起键盘，给解析和按钮腾位置
+      app.querySelectorAll('.opts button').forEach(function (b) {
+        b.disabled = true;
+        if (b.getAttribute('data-v') === r.answer) { b.style.background = 'var(--ok)'; }
+        else if (b.getAttribute('data-v') === v && !r.right) { b.style.background = 'var(--bad)'; }
+      });
+      var fb = document.getElementById('fb');
+      sfx(r.right ? 'right' : 'wrong');
+      if (r.right) {
+        fb.appendChild(h('div', { class: 'fb ok center', text: '✔ 回答正确！' }));
+        setTimeout(next, 800);
+        return;
+      }
+      fb.appendChild(h('div', { class: 'fb bad center', text: (r.preview ? '这是预习题，答错不扣分。正确答案是：' : '✘ 答错了，正确答案是：') + r.answer }));
+      if (r.explain) { fb.appendChild(h('div', { class: 'explain', text: (S.q.subject === '数学' ? '怎么算：' : '说明：') + r.explain })); }
+      var row = h('div', { class: 'center' });
+      row.appendChild(h('button', { class: 'btn', onclick: next }, ['我看懂了，下一题']));
+      row.appendChild(h('button', { class: 'btn soft', onclick: function () { say(r.explain_speech, 'zh-CN'); } }, ['▶ 朗读解析']));
+      if (r.lesson) { row.appendChild(h('button', { class: 'btn orange', onclick: function () { lesson(r.lesson); } }, ['看讲解'])); }
+      fb.appendChild(row);
+      // 答错：3 秒后自动打开讲解（有上传的视频先放视频，没有就放动画讲解；可以点「不看了」）
+      if (r.has_help) {
+        var vbox = h('div', { class: 'center' }), vlab = h('div', { class: 'sub', style: 'font-size:18px;color:#7B3FC4' });
+        var stop = false, n = 3;
+        vbox.appendChild(vlab);
+        vbox.appendChild(h('button', { class: 'btn gray', onclick: function () { stop = true; vbox.remove(); } }, ['不看了']));
+        fb.appendChild(vbox);
+        (function tick() {
+          if (stop || !vbox.isConnected) { return; }
+          if (n <= 0) { vbox.remove(); openHelp(); return; }
+          vlab.textContent = n + ' 秒后看讲解' + (r.video ? '视频「' + r.video.title + '」' : ''); n -= 1; setTimeout(tick, 1000);
+        })();
+      }
+    });
+  }
+
+  // ── 讲解弹窗：逐步画「黑板」+ 朗读；上一步/下一步/从头再看；看完问「明白了吗」，不懂换下一种讲法 ──
+  function openHelp() {
+    api({ act: 'help', sid: S.sid }).then(function (r) {
+      if (!r.ok) { return err(r.error); }
+      if (!r.plans.length) { kAlert('这道题没有讲解：先试着做，答错后会告诉你怎么做'); return; }
+      var H = { plans: r.plans, pi: 0, si: 0, run: 0 };
+      var ov = h('div', { style: 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;display:flex;align-items:center;justify-content:center' });
+      var box = h('div', { style: 'background:#fff;border:3px solid #7B3FC4;border-radius:14px;width:min(920px,94vw);max-height:92vh;overflow:auto;padding:16px' });
+      ov.appendChild(box); document.body.appendChild(ov);
+      function close() { H.run++; try { window.speechSynthesis.cancel(); } catch (e) {} ov.remove(); }
+      function plan() {
+        H.run++; box.innerHTML = ''; var p = H.plans[H.pi];
+        box.appendChild(h('div', { class: 'center', style: 'color:#7B3FC4;font-size:22px;font-weight:700', text: '第 ' + (H.pi + 1) + ' 种讲法（共 ' + H.plans.length + ' 种）：' + p.title }));
+        H.board = h('div', { style: 'background:#FBFAF6;border-radius:10px;margin:12px 0;padding:14px;min-height:180px;display:flex;flex-direction:column;align-items:center;font-family:Consolas,Menlo,monospace' });
+        H.say = h('div', { class: 'center', style: 'font-size:20px;min-height:52px' });
+        H.ask = h('div', { class: 'center' });
+        if (p.video) {
+          var v = h('video', { src: p.video, controls: 'controls', autoplay: 'autoplay', playsinline: 'playsinline', style: 'width:100%;border-radius:10px;background:#000' });
+          v.addEventListener('ended', ask); box.appendChild(v); box.appendChild(H.ask);
+          box.appendChild(h('div', { class: 'center' }, [h('button', { class: 'btn soft', onclick: ask }, ['看完了']), h('button', { class: 'btn gray', onclick: close }, ['关闭'])]));
+          return;
+        }
+        box.appendChild(H.board); box.appendChild(H.say); box.appendChild(H.ask);
+        box.appendChild(h('div', { class: 'center' }, [
+          h('button', { class: 'btn gray', onclick: function () { go(-1); } }, ['◀ 上一步']),
+          h('button', { class: 'btn', onclick: function () { go(1); } }, ['下一步 ▶']),
+          h('button', { class: 'btn soft', onclick: plan }, ['↻ 从头再看']),
+          h('button', { class: 'btn gray', onclick: close }, ['关闭'])]));
+        H.si = 0; step(H.run, true);
+      }
+      function go(d) { var n = H.plans[H.pi].steps.length; H.si = Math.max(0, Math.min(n - 1, H.si + d)); H.run++; step(H.run, false); }
+      function step(run, auto) {
+        if (run !== H.run) { return; }
+        var st = H.plans[H.pi].steps[H.si], hl = {};
+        (st.hl || []).forEach(function (x) { hl[x[0] + ',' + x[1]] = 1; });
+        H.board.innerHTML = '';
+        if (st.pic) { H.board.appendChild(h('div', { style: 'font-size:110px;line-height:1.15;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif', text: st.pic })); }   // 2026-10-20 看图记单词：彩色图
+        st.rows.forEach(function (row, ri) {
+          var sm = (st.small || []).indexOf(ri) >= 0, line = h('div', { style: 'white-space:pre;line-height:1.25;font-weight:700;font-size:' + (sm ? '18px;color:var(--bad)' : '36px') });
+          row.split('').forEach(function (c, ci) { line.appendChild(h('span', { style: hl[ri + ',' + ci] && c.trim() ? 'background:#FFE9A8;border-radius:4px' : '', text: c })); });
+          H.board.appendChild(line);
+        });
+        var steps = H.plans[H.pi].steps;
+        H.say.textContent = '第 ' + (H.si + 1) + '/' + steps.length + ' 步：' + (st.text || st.say);
+        say(st.speech || st.say, 'zh-CN');
+        if (H.si >= steps.length - 1) { ask(); }
+        else if (auto) { setTimeout(function () { if (run === H.run) { H.si++; step(run, true); } }, Math.max(2600, 260 * (st.say || '').length)); }
+      }
+      function ask() {
+        H.ask.innerHTML = ''; var more = H.pi + 1 < H.plans.length;
+        H.ask.appendChild(h('span', { style: 'color:#7B3FC4;font-size:20px;font-weight:700;margin-right:8px', text: more ? '明白了吗？' : '明白了吗？（这是最后一种讲法了）' }));
+        H.ask.appendChild(h('button', { class: 'btn ok', onclick: close }, ['明白了']));
+        if (more) { H.ask.appendChild(h('button', { class: 'btn orange', onclick: function () { H.pi++; plan(); } }, ['还是不懂，换个讲法'])); }
+        else { H.ask.appendChild(h('div', { class: 'sub', text: '没关系，可以再看一遍，或者去问问爸爸妈妈' })); }
+      }
+      plan();
+    });
+  }
+
+  function next() {
+    api({ act: 'next', sid: S.sid }).then(function (r) {
+      if (!r.ok) { return err(r.error); }
+      if (r.finished) { return finish(r); }
+      if (r.round_failed) { kAlert(r.msg); S.progress = [0, S.need]; }
+      if (r.q) { showQ(r.q); }
+    });
+  }
+
+  // ── 拼读课（动画：逐块高亮，整词用英语朗读；单个字母音没有录音，显示音标） ──
+  function lesson(L) {
+    var back = Array.prototype.slice.call(app.childNodes);
+    clear();
+    var box = h('div', { class: 'lesson' });
+    box.appendChild(h('h1', { class: 'center', style: 'color:var(--pri)', text: L.title }));
+    box.appendChild(h('p', { style: 'font-size:20px', text: L.intro }));
+    var chips = h('div', { class: 'chips center' });
+    L.sounds.forEach(function (s) { chips.appendChild(h('span', { text: s[0] + '  ' + s[1] })); });
+    box.appendChild(chips);
+    var word = h('div', { class: 'word' }), mean = h('div', { class: 'center sub', style: 'font-size:22px' });
+    box.appendChild(word); box.appendChild(mean);
+    var run = 0;
+    function play() {
+      var my = ++run, i = 0;
+      (function one() {
+        if (my !== run || i >= L.examples.length) { return; }
+        var ex = L.examples[i++]; word.innerHTML = ''; mean.textContent = '';
+        var bs = ex[1].map(function (p) { var b = h('b', { text: p }); word.appendChild(b); return b; });
+        var j = 0;
+        (function step() {
+          if (my !== run) { return; }
+          if (j < bs.length) { bs.forEach(function (b, k) { b.className = k === j ? 'hi' : ''; }); j++; setTimeout(step, 800); }
+          else { bs.forEach(function (b) { b.className = 'done'; }); mean.textContent = ex[0] + '  ·  ' + ex[2]; say(ex[0], 'en-US'); setTimeout(one, 2200); }
+        })();
+      })();
+    }
+    var row = h('div', { class: 'center', style: 'margin-top:18px' });
+    row.appendChild(h('button', { class: 'btn', onclick: play }, ['再播一遍']));
+    row.appendChild(h('button', { class: 'btn ok', onclick: function () { run++; clear(); back.forEach(function (n) { app.appendChild(n); }); } }, ['学会了，返回']));
+    box.appendChild(row);
+    app.appendChild(box);
+    play();
+  }
+
+  // ── 答完 ──
+  function finish(r) {
+    clear();
+    app.appendChild(h('h1', { class: 'center', style: 'color:var(--ok);font-size:34px', text: '✔ 太棒了，全部完成！' }));
+    sfx('finish');
+    app.appendChild(h('p', { class: 'center', style: 'font-size:24px;font-weight:600', text: '本次得分 ' + r.score + ' 分（答对 ' + r.correct + ' 题，答错 ' + r.wrong + ' 题）' }));
+    if (r.note) { app.appendChild(h('p', { class: 'center', style: 'font-size:20px', text: r.note })); }
+    app.appendChild(h('p', { class: 'center sub', style: 'font-size:18px', text: '已经告诉爸爸妈妈啦：请他们在手机上给你开放 iPad 时间。' }));
+    // ★ 2026-09-25 现场：答完就展示积分和礼品清单，积分够的直接能换（不用再点进另一页）
+    var box = h('div');
+    app.appendChild(box);
+    prizeList(box, r.points);
+    app.appendChild(h('div', { class: 'center', style: 'margin-top:14px' }, [h('button', { class: 'btn gray', onclick: function () { memberHome(S.member, 'quiz'); } }, ['回到首页'])]));
+  }
+
+  function prizeList(box, pts) {
+    while (box.firstChild) { box.removeChild(box.firstChild); }
+    box.appendChild(h('p', { class: 'center', style: 'font-size:24px;color:var(--pri);font-weight:700', text: S.member + ' 现在有 ' + pts + ' 积分' }));
+    var kinds = { gift: '礼品', snack: '零食', screen: '使用时间', other: '其他' };
+    if (!S.prizes.length) { box.appendChild(h('p', { class: 'center sub', text: '爸爸妈妈还没有设置奖品' })); return; }
+    var can = S.prizes.filter(function (p) { return p.cost <= pts && (p.stock === null || p.stock > 0); }).length;
+    box.appendChild(h('p', { class: 'center sub', text: can ? '亮着的礼物现在就能换（' + can + ' 样），灰色的还差一点积分' : '积分还不够换礼物，继续加油！' }));
+    var g = h('div', { class: 'prizes' });
+    S.prizes.forEach(function (p) {
+      var ok = p.cost <= pts && (p.stock === null || p.stock > 0);
+      var extra = p.kind === 'screen' ? (p.minutes ? p.minutes + ' 分钟 · ' : '') + '爸爸妈妈在手机上放行' : (kinds[p.kind] || '');
+      var b = h('button', { onclick: function () {
+        kConfirm('用 ' + p.cost + ' 积分兑换「' + p.name + '」？', '兑换').then(function (y) {
+          if (!y) { return; }
+          api({ act: 'redeem', member: S.member, prize_id: p.id }).then(function (x) {
+            kAlert(x.ok ? x.msg + (p.kind === 'screen' ? '。已经告诉爸爸妈妈，请他们在手机上给你放行' : '，等爸爸妈妈确认后兑现') : (x.error || x.msg));
+            if (x.ok) { prizeList(box, x.points); }
+          });
+        });
+      } }, [p.name, h('br'), extra + ' · ' + p.cost + ' 积分' + (ok ? '' : '（还差 ' + (p.cost - pts) + '）')]);
+      if (!ok) { b.disabled = true; }
+      g.appendChild(b);
+    });
+    box.appendChild(g);
+  }
+
+  function prizes(pts) {
+    clear();
+    var box = h('div'); app.appendChild(box); prizeList(box, pts);
+    app.appendChild(h('div', { class: 'center', style: 'margin-top:18px' }, [h('button', { class: 'btn gray', onclick: home }, ['回到首页'])]));
+  }
+
+  home();
+})();
+</script>
+<div style="position:fixed;right:8px;bottom:4px;font-size:11px;color:#9AA7B6;pointer-events:none">{% if lq_ver %}{{ '电脑端' if dev.kind == 'pc' else '答题' }} v{{ lq_ver }}{% endif %}</div>
+</body>
+</html>

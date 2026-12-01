@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+{% block title %}家庭答题{% endblock %}
+{% block page_title %}家庭答题 · 总览{% endblock %}
+{% block topbar_actions %}
+{% if current_user.has_perm('lockquiz.edit') %}
+<button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#lqNewDev"><i class="bi bi-plus-lg"></i> 新增设备</button>
+{% endif %}
+{# 刷新按钮由系统工具条统一提供（2026-09-25 现场截图：这里再放一个就重复成两个「刷新」） #}
+{% endblock %}
+{% block content %}
+{% for d, why in face_warn or [] %}
+<div class="alert alert-warning py-2 mb-2"><b>⚠ {{ d.name }}：人脸核验还不能防替答</b>（现在用的是普通识别，分不清是不是本人；这期间不会显示「是本人」，每次答题照片留证、积分等你在「人脸复核」确认）<br>
+  <span class="small">原因：{{ why }}</span></div>
+{% endfor %}
+{# ★ 2026-09-25：手机优先 —— 一屏先看到「孩子今天答了没、多少分、多少积分」，再看电脑在不在线、一键远程操作。
+   卡片按 col-12 / col-md-6 / col-xl-4 铺，手机上一行一张。 #}
+{% include 'lockquiz/_style.html' %}
+
+{% if pending %}
+{# ★ 2026-09-28 现场：「积分兑换确认，点击进去什么都没有」—— 单子直接列在这里，就地处理；「全部」再去积分与兑换页 #}
+<div class="alert alert-warning py-2">
+  <div class="d-flex align-items-center gap-2"><i class="bi bi-gift"></i><div class="flex-grow-1">有 <b>{{ pending }}</b> 个兑换等你处理（给了东西点「已兑现」，不同意点「拒绝」退回积分）</div>
+    <a href="{{ url_for('lq_redeem') }}" class="btn btn-sm btn-outline-warning">全部兑换与积分</a></div>
+  {% for r in pend_list %}<div class="d-flex flex-wrap align-items-center gap-2 mt-2 pt-2 border-top border-warning-subtle">
+    <div class="flex-grow-1"><b>{{ kid_names.get(r.kid_id, '?') }}</b> 想兑换 <b>{{ r.prize_name }}</b>
+      <span class="small text-secondary">· {{ r.created_at.strftime('%m-%d %H:%M') if r.created_at else '' }}{% if r.cost %} · 已扣 {{ r.cost }} 积分{% endif %}</span></div>
+    {% if can_redeem %}<form method="post" action="{{ url_for('lq_redeem') }}" class="d-flex gap-2"><input type="hidden" name="rid" value="{{ r.id }}"><input type="hidden" name="back" value="home">
+      <button name="act" value="approve" class="btn btn-sm btn-success">已兑现</button>
+      <button name="act" value="reject" class="btn btn-sm btn-outline-danger" onclick="return confirm('拒绝后积分退回给孩子，继续吗？')">拒绝</button></form>
+    {% else %}<span class="small text-danger">你没有「积分兑换处理」权限，请管理员处理</span>{% endif %}
+  </div>{% endfor %}
+</div>
+{% endif %}
+
+<div class="lq-sec"><span class="lq-sec-t">孩子</span>{% if kids %}<span class="lq-chip">{{ kids|length }}</span>{% endif %}</div>
+{% if kids %}
+<div class="row g-3 mb-4">
+  {% for k in kids %}{% set t = today.get((k.owner_id, k.name)) %}
+  <div class="col-12 col-md-6 col-xl-4">
+    <div class="card h-100 lq-card lq-kid"><div class="card-body">
+      <div class="d-flex align-items-center gap-2">
+        <span class="lq-ava">{{ k.name[:1] }}</span>
+        <div class="flex-grow-1"><div class="lq-name">{{ k.name }}</div>
+          {% if show_owner and k.owner_id != current_user.id %}<div class="lq-sub">家长 #{{ k.owner_id }}</div>{% endif %}</div>
+        <div class="text-end"><div class="lq-pts">{{ k.points or 0 }}</div><div class="lq-sub">可用积分</div></div>
+      </div>
+      {% if k.debt %}<div class="small text-danger mt-1">欠 {{ k.debt }} 分（以后得分先抵扣）</div>{% endif %}
+      <div class="lq-stats">
+        <div><span>今天答题</span><b>{{ t.n if t and t.n else 0 }}<small> 次</small></b></div>
+        <div><span>最高分</span><b>{{ t.best if t and t.n else '—' }}</b></div>
+        <div><span>今日积分</span><b class="{{ 'lq-up' if t and t.n and t.pts }}">{{ ('+' ~ t.pts) if t and t.n else '0' }}</b></div>
+      </div>
+      {% if t and not t.n %}<div class="lq-sub">今天有记录，但没有自己答完的（{{ t.last.result }}）</div>{% endif %}
+      {% if t and t.last %}<div class="lq-sub">最近：{{ t.last.rec_time[11:16] }} {{ t.last.reason }}{% if t.last.score is not none %}，{{ t.last.score }} 分{% endif %}{% if t.last.reward_note %}（{{ t.last.reward_note }}）{% endif %}</div>
+      {% elif not t %}<div class="lq-sub">今天还没有答题</div>{% endif %}
+      <div class="lq-acts">
+        <a class="btn btn-sm btn-light" href="{{ url_for('lq_records', member=k.name) }}"><i class="bi bi-list-check"></i> 记录</a>
+        <a class="btn btn-sm btn-light" href="{{ url_for('lq_exams') }}"><i class="bi bi-journal-check"></i> 单元测</a>
+        <a class="btn btn-sm btn-light" href="{{ url_for('lq_redeem') }}#kid{{ k.id }}"><i class="bi bi-gift"></i> 兑换 / 调积分</a>
+      </div>
+    </div></div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card lq-card lq-empty mb-4"><div class="card-body"><i class="bi bi-person-badge"></i>
+  <div>还没有孩子的答题记录。电脑配对好之后，孩子第一次答完题就会出现在这里（名字取电脑上设置的“答题成员”）。</div>
+</div></div>
+{% endif %}
+
+<div class="lq-sec"><span class="lq-sec-t">设备</span>{% if devs %}<span class="lq-chip">{{ devs|length }}</span>{% endif %}</div>
+{% if devs %}
+<div class="row g-3 mb-4">
+  {% for d in devs %}{% set c = cfg_of(d) %}{% set on = online(d) %}
+  <div class="col-12 col-md-6 col-xl-4">
+    <div class="card h-100 lq-card lq-dev"><div class="card-body">
+      <div class="d-flex align-items-center gap-2">
+        <span class="lq-ico"><i class="bi {{ 'bi-tablet' if d.kind == 'web' else 'bi-pc-display' }}"></i></span>
+        <a class="lq-name text-decoration-none flex-grow-1" href="{{ url_for('lq_device', did=d.id) }}">{{ d.name }}</a>
+        {% if d.kind == 'web' %}<span class="lq-pill">{% if d.last_seen %}最近答题 {{ d.last_seen.strftime('%m-%d %H:%M') }}{% else %}还没用过{% endif %}</span>
+        {% elif not d.key_hash %}<span class="lq-pill">待配对</span>
+        {% elif on %}<span class="lq-pill on" data-lq-live="{{ d.id }}"><span class="lq-dot bg-success"></span>在线</span>
+        {% else %}<span class="lq-pill" data-lq-live="{{ d.id }}" title="电脑开着却显示离线：点进这台电脑看排查办法"><span class="lq-dot bg-secondary"></span>离线</span>{% endif %}
+      </div>
+      {% if d.kind != 'web' and d.key_hash and not on and d.last_seen %}<div class="lq-sub mt-1">最后同步 {{ d.last_seen.strftime('%m-%d %H:%M') }}</div>{% endif %}
+      {% if d.kind != 'web' and d.key_hash %}{% set _ps = pc_states.get(d.id) or {} %}<div class="lq-sub mt-1" data-lq-state="{{ d.id }}">{% if _ps.text %}电脑现在：<span class="badge text-bg-{{ _ps.cls }}" data-lq-cd="{{ _ps.left }}" style="white-space:normal;text-align:left">{{ _ps.text }}</span>{% endif %}</div>{% endif %}
+      <div class="lq-sub mt-1">{% if d.kind == 'web' %}<i class="bi bi-tablet"></i> iPad/手机 · 网页答题{% else %}{{ d.hostname or '（还没配对）' }}{% endif %}{% if show_owner and d.owner_id != current_user.id %} · 家长 #{{ d.owner_id }}{% endif %}{% if boots_today.get(d.id) %} · <span class="{{ 'text-danger' if boots_today[d.id] > 3 else '' }}">今天开机 {{ boots_today[d.id] }} 次</span>{% endif %}</div>
+      <dl class="lq-kv">
+        <dt>成员</dt><dd>{% for m in c.get('members') or [] %}{{ m.name }}（{{ m.grade }}）{% if not loop.last %}、{% endif %}{% else %}—{% endfor %}</dd>
+        <dt>开放方式</dt><dd>
+        {% if (c.get('hard_lock_at') or 0) > 0 %}<span class="badge bg-danger">家长已锁定</span>{% endif %}
+        {% if c.get('pause_date') == today_str %}<span class="badge bg-secondary">今天暂停</span>{% endif %}
+        {% if (c.get('remote_override_until') or 0) > now_ts %}<span class="badge bg-info-subtle text-info-emphasis">临时开放中</span>{% endif %}
+        {% if c.get('use_periods') %}按上学时段开放（{{ (c.get('periods') or [])|length }} 个时段）{% else %}按登录/定时答题{% endif %}
+      </dd></dl>
+      {% if current_user.has_perm('lockquiz.edit') and d.key_hash and d.kind != 'web' %}
+      <form method="post" action="{{ url_for('lq_device', did=d.id) }}" class="d-flex flex-wrap gap-2 mt-2 lq-quick">
+        <input type="hidden" name="act" value="quick"><input type="hidden" name="minutes" value="60">
+        <button name="q" value="lock" class="btn btn-sm btn-danger" title="马上锁住电脑，答题也解不开，等你开放"><i class="bi bi-lock-fill"></i> 立即锁定</button>
+        <button name="q" value="open_now" class="btn btn-sm btn-success" title="不用答题，马上放行到今晚 24 点，明天照常"><i class="bi bi-unlock-fill"></i> 立即开放</button>
+        <button name="q" value="open" class="btn btn-sm btn-light" title="从现在起放行 60 分钟"><i class="bi bi-unlock"></i> 开放 1 小时</button>
+        <button name="q" value="force" class="btn btn-sm btn-light" title="孩子电脑马上弹出答题"><i class="bi bi-pencil-square"></i> 现在答题</button>
+        <button name="q" value="pause" class="btn btn-sm btn-light" title="今天不锁屏"><i class="bi bi-pause-circle"></i> 今天暂停</button>
+        <button name="q" value="unpause" class="btn btn-sm btn-light" title="取消暂停/临时开放"><i class="bi bi-arrow-counterclockwise"></i> 恢复</button>
+        {# ★ 2026-10-18 远程开机：电脑离线、已设置唤醒时卡片上直接给 #}
+        {% set _wl = (lq_wol or {}).get(d.id|string) or {} %}{% if not on and _wl.get('rid') and _wl.get('mac') %}
+        <button type="button" class="btn btn-sm btn-primary" data-lq-wake="{{ url_for('lq_device_wol', did=d.id) }}" data-name="{{ d.name }}" data-std-icon="off" title="让家里的路由器发开机信号"><i class="bi bi-power"></i> 远程开机</button>{% endif %}
+      </form>
+      {% endif %}
+      {# ★ 2026-10-07 现场：「删除这台设备没有路径」—— iPad 这类网页设备的详情页没有「电脑」标签，停用按钮藏在里面找不到；卡片上直接给 #}
+      {% if current_user.has_perm('lockquiz.edit') %}
+      <form method="post" action="{{ url_for('lq_device', did=d.id) }}" class="lq-foot"
+            onsubmit="return confirm('删除「{{ d.name }}」？{{ '它的答题链接会立刻作废，' if d.kind == 'web' else '这台电脑不再同步，' }}答题记录和积分保留。')">
+        <input type="hidden" name="act" value="delete">
+        <a class="lq-link" href="{{ url_for('lq_device', did=d.id) }}">详情与设置 <i class="bi bi-chevron-right"></i></a>
+        <button class="btn btn-sm btn-link lq-del p-0"><i class="bi bi-trash"></i> 删除</button>
+      </form>
+      {% endif %}
+    </div></div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card lq-card lq-empty mb-4"><div class="card-body"><i class="bi bi-pc-display"></i>
+  <div>还没有设备。点「新增设备」生成配对码，再在孩子电脑上的「锁屏答题-家长设置 → 远程管理」里填进去。</div>
+</div></div>
+{% endif %}
+
+<div class="lq-sec"><span class="lq-sec-t">奖励与答题入口</span></div>
+<div class="card lq-card"><div class="card-body d-flex align-items-center gap-3 flex-wrap">
+  <span class="lq-ico"><i class="bi bi-trophy"></i></span>
+  <div class="flex-grow-1"><div class="lq-name">当前奖励规则</div><div class="lq-sub">{{ reward_text }}</div></div>
+  <a href="{{ url_for('lq_rewards') }}" class="btn btn-sm btn-light">修改奖励档位与奖品 <i class="bi bi-chevron-right"></i></a>
+</div></div>
+
+{% if current_user.has_perm('lockquiz.edit') %}
+<div class="modal fade" id="lqNewDev" tabindex="-1"><div class="modal-dialog"><form class="modal-content" method="post" action="{{ url_for('lq_device_new') }}">
+  <div class="modal-header"><h5 class="modal-title">新增电脑</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body">
+    <label class="form-label">设备类型</label>
+    <div class="mb-2">
+      <label class="d-block"><input type="radio" name="kind" value="pc" checked> Windows 电脑（装锁屏答题程序，答完才能用电脑）</label>
+      <label class="d-block"><input type="radio" name="kind" value="web"> iPad / 手机（网页答题，配合苹果「屏幕使用时间」）</label>
+    </div>
+    <label class="form-label">起个名字</label>
+    <input name="name" class="form-control" placeholder="如：书房电脑 / 小明的 iPad" maxlength="60" required>
+    <div class="form-text">电脑：保存后生成 8 位配对码（30 分钟内有效）。iPad/手机：保存后给出答题链接和二维码。</div>
+  </div>
+  <div class="modal-footer"><button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">取消</button><button class="btn btn-primary btn-sm">生成配对码</button></div>
+</form></div></div>
+{% endif %}
+<div class="card lq-card mt-3"><div class="card-header py-2 fw-semibold"><i class="bi bi-tablet"></i> iPad / 手机答题、打卡网址</div><div class="card-body">
+  {# ★ 2026-09-26 现场：「iPad 需要登入什么网站才能打卡，没有网站地址」—— 网址原来只在「新增设备 → iPad/手机」的设备页里，太深。 #}
+  {% if web_links %}
+  <div class="small text-secondary mb-2">在 iPad / 手机上用相机扫二维码（或在 Safari 打开网址）→ 选名字 → 做题、改作业、打卡。Safari 里点「分享 → 添加到主屏幕」，以后像 App 一样打开。</div>
+  <div class="row g-3">{% for d, u, qr in web_links %}
+    <div class="col-12 col-md-6 col-xl-4"><div class="border rounded p-2 h-100 text-center">
+      <div class="fw-semibold mb-1">{{ d.name }}</div>{{ qr|safe }}
+      <div class="small mt-1 text-break"><a href="{{ u }}" target="_blank" rel="noopener">{{ u }}</a></div>
+      <button type="button" class="btn btn-sm btn-outline-secondary mt-1" onclick="navigator.clipboard && navigator.clipboard.writeText('{{ u }}'); this.textContent='已复制';">复制网址</button>
+    </div></div>{% endfor %}</div>
+  {% else %}
+  <div class="small">还没有 iPad / 手机设备：点「新增设备」，类型选「iPad / 手机」，就会生成专属网址和二维码。</div>
+  {% if current_user.has_perm('lockquiz.edit') %}<form method="post" action="{{ url_for('lq_device_new') }}" class="mt-2"><input type="hidden" name="kind" value="web">
+    <input type="hidden" name="name" value="孩子的iPad"><button class="btn btn-sm btn-primary">新增一台 iPad / 手机</button></form>{% endif %}
+  {% endif %}
+</div></div>
+{% include 'lockquiz/_live.html' %}
+<script>
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('[data-lq-wake]'); if (!b) return;
+  e.preventDefault();
+  otConfirm('让家里的路由器给「' + b.dataset.name + '」发开机信号？', '远程开机').then(function (y) {
+    if (!y) return;
+    var fd = new FormData(); fd.append('act', 'wake'); b.disabled = true;
+    fetch(b.dataset.lqWake, { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-Requested-With': 'fetch' } }).then(function (r) { return r.json(); })
+      .then(function (d) { b.disabled = false; otAlert(d.ok ? d.msg : d.error, d.ok ? '已发送开机信号' : '没开成'); })
+      .catch(function () { b.disabled = false; otAlert('网络错误，请重试'); });
+  });
+});
+</script>
+{% endblock %}

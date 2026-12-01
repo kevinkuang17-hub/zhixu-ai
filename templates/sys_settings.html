@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}系统设置{% endblock %}
+{% block page_title %}系统设置{% endblock %}
+{% block content %}
+<form method="post">
+<div class="row g-3">
+  <div class="col-lg-6"><div class="card"><div class="card-header py-2 fw-semibold">基本</div><div class="card-body">
+    <label class="form-label small">系统名称</label><input name="lq_brand" class="form-control form-control-sm mb-2" value="{{ g_('lq_brand', '家庭答题') }}">
+    <div class="row g-2 mb-2"><div class="col-6"><label class="form-label small">ICP 备案号（登录页最底部显示，点了打开工信部备案查询）</label>
+      <input name="site_icp" class="form-control form-control-sm" value="{{ g_('site_icp') }}" placeholder="如 粤ICP备2026000000号-1"></div>
+      <div class="col-6"><label class="form-label small">版权署名（登录页最底部「© 年份 …」，留空 = 系统名称）</label>
+      <input name="site_copyright" class="form-control form-control-sm" value="{{ g_('site_copyright') }}" placeholder="如 爱客星科技"></div></div>
+    <label class="form-label small">界面风格 · 全员默认（后台页面 + 孩子电脑锁屏 + 登录页一起换；家长也可以在右上角调色板给自己单独换）</label>
+    <select name="ui_skin" class="form-select form-select-sm mb-2">{% for k, n in UI_SKINS.items() %}<option value="{{ k }}" {{ 'selected' if (skin_global or 'paper') == k }}>{{ n }}</option>{% endfor %}</select>
+    <label class="form-label small">对外地址（孩子电脑、iPad 答题链接、分享链接都用它）</label>
+    <input name="lq_public_url" class="form-control form-control-sm mb-2" value="{{ g_('lq_public_url') }}" placeholder="https://lq.aikstar.com">
+    <label class="form-label small">时区</label>{% set _tz = g_('system_timezone', 'Asia/Shanghai') %}{% set _tzs = [('Asia/Shanghai', '北京时间（中国大陆）'), ('Asia/Hong_Kong', '香港'), ('Asia/Taipei', '台北'), ('Asia/Singapore', '新加坡'), ('Asia/Tokyo', '东京'), ('Asia/Seoul', '首尔'), ('Asia/Bangkok', '曼谷'), ('Asia/Dubai', '迪拜'), ('Europe/London', '伦敦'), ('Europe/Berlin', '柏林'), ('Europe/Paris', '巴黎'), ('America/New_York', '纽约'), ('America/Chicago', '芝加哥'), ('America/Los_Angeles', '洛杉矶'), ('Australia/Sydney', '悉尼'), ('UTC', 'UTC')] %}<select name="system_timezone" class="form-select form-select-sm mb-2">{% for v, n in _tzs %}<option value="{{ v }}" {{ 'selected' if v == _tz }}>{{ n }}（{{ v }}）</option>{% endfor %}{% if _tz not in _tzs|map('first')|list %}<option value="{{ _tz }}" selected>{{ _tz }}</option>{% endif %}</select>
+  </div></div></div>
+  <div class="col-lg-6"><div class="card"><div class="card-header py-2 fw-semibold">和 CRM 对接</div><div class="card-body">
+    <div class="small mb-2">状态：{% if crm_state == 'ok' %}<span class="text-success">✓ 已连通</span>{% elif crm_state %}<span class="text-danger">{{ crm_state }}</span>{% else %}<span class="text-secondary">还没填</span>{% endif %}</div>
+    <label class="form-label small">CRM 地址（同一台服务器时用内部地址，如 http://order-tracker:5000）</label>
+    <input name="crm_base" class="form-control form-control-sm mb-2" value="{{ crm_base }}">
+    <label class="form-label small">对接密钥（两边要一样；{{ '已设置，不改留空' if crm_key_set else '还没设' }}）</label>
+    <input name="crm_key" type="password" class="form-control form-control-sm mb-2" autocomplete="off">
+    <div class="small text-secondary">部署时 deploy.sh 会自动填好这两项、并在 CRM 那边登记，一般不用手动改。CRM 用来：一键进入、小程序家长端单元测；本系统用它：提醒进 CRM 提醒中心、微信推送、小程序「家庭打卡」通知、经路由器远程开机。</div>
+  </div></div></div>
+  <div class="col-12"><div class="card"><div class="card-header py-2 fw-semibold">孩子电脑换到新地址</div><div class="card-body">
+    <div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="lq_server_move" id="mv" {% if g_('lq_server_move', '1') != '0' %}checked{% endif %}>
+      <label class="form-check-label" for="mv">经旧地址（CRM 转发）同步的电脑，自动改连上面的「对外地址」（电脑端 2.77 及以上；老版本会先自动更新到 2.77）</label></div>
+    <table class="table table-sm small mb-0"><thead><tr><th>电脑</th><th>电脑端版本</th><th>换到新地址</th></tr></thead><tbody>
+    {% for d in devices %}<tr><td>{{ d.name }}</td><td>{{ d.client_version or '' }}</td><td>{% if moved.get(d.id|string) %}<span class="text-success">✓ {{ moved.get(d.id|string) }}</span>{% else %}<span class="text-secondary">还在走旧地址</span>{% endif %}</td></tr>
+    {% else %}<tr><td colspan="3" class="text-secondary">还没有配对的电脑</td></tr>{% endfor %}
+    </tbody></table>
+  </div></div></div>
+</div>
+<div class="mt-3"><button class="btn btn-primary btn-sm">保存</button></div>
+</form>
+{% endblock %}

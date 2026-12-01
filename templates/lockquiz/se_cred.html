@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>保存平台凭证</title>
+<style>body{margin:0;font-family:"Microsoft YaHei","PingFang SC",sans-serif;background:#e9edf2;display:flex;align-items:center;justify-content:center;height:100vh}
+.box{background:#fff;border-radius:12px;padding:28px 36px;box-shadow:0 4px 20px rgba(0,0,0,.12);max-width:520px;text-align:center}.bad{color:#c0392b}</style></head>
+<body><div class="box"><div id="msg">正在保存平台登录凭证……</div>
+<form id="f" method="post" action="{{ save_url }}"><input type="hidden" name="act" value="se_cred"><input type="hidden" name="cred" id="cred"></form></div>
+<script>
+(function () {
+  // ★ 2026-09-28：书签把凭证放在 # 后面带过来（# 后面不会发到服务器）—— 取出来立刻从地址栏清掉，再按正常流程提交保存
+  var h = location.hash.slice(1), m = document.getElementById('msg');
+  if (!h) { m.className = 'bad'; m.textContent = '没收到凭证：请在 basic.smartedu.cn 登录后，再点书签「📥 保存平台凭证」'; return; }
+  try { h = decodeURIComponent(h); JSON.parse(h); } catch (e) { m.className = 'bad'; m.textContent = '收到的内容不对，请重新在平台上点一次书签'; return; }
+  history.replaceState(null, '', location.pathname);
+  document.getElementById('cred').value = h;
+  document.getElementById('f').submit();
+})();
+</script></body></html>

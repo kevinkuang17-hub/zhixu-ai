@@ -1,0 +1,46 @@
+{# ★ 2026-10-11「登录会话设了 1 小时超时，一晚上都没退出」：无操作超时只认「人的操作」。
+   这里记下最后一次动鼠标 / 键盘 / 滚动 / 触摸的时间（各标签页、同域 iframe 里的操作都算，localStorage 共享），
+   给本站每个请求带上 X-OT-Idle（多少秒没操作）—— 页面自动刷新不再续命；到点浏览器自己退出；服务器判超时的请求自动跳登录页。 #}
+{% if current_user.is_authenticated %}<script>
+(function () {
+  if (window.__otIdleGuard) { return; } window.__otIdleGuard = 1;
+  var LIM = {{ ot_idle_sec|default(0)|int }}, K = 'ot_act', last = Date.now(), EV = ['mousedown', 'keydown', 'wheel', 'touchstart', 'scroll', 'pointermove'];
+  var LOGIN = '{{ url_for("login") }}', LOGOUT = '{{ url_for("logout") }}', PING = '{{ url_for("session_ping") }}';
+  function mark() { var n = Date.now(); if (n - last < 2000) { return; } last = n; try { localStorage.setItem(K, String(n)); } catch (e) {} }
+  function lastAct() { var l = last; try { l = Math.max(l, +localStorage.getItem(K) || 0); } catch (e) {} return l; }
+  window.otIdleSec = function () { return Math.max(0, Math.round((Date.now() - lastAct()) / 1000)); };
+  function hook(w) { try { if (!w || w.__otHooked) { return; } w.__otHooked = 1; EV.forEach(function (ev) { w.addEventListener(ev, mark, { passive: true, capture: true }); }); } catch (e) {} }
+  hook(window);
+  try { localStorage.setItem(K, String(last)); } catch (e) {}           // 打开页面本身就是一次操作
+  document.addEventListener('load', function (e) { var t = e.target; if (t && t.tagName === 'IFRAME') { try { hook(t.contentWindow); } catch (x) {} } }, true);
+  function same(u) { try { return new URL(u, location.href).origin === location.origin; } catch (e) { return false; } }
+  function relogin() { if (window.top === window) { location.href = LOGIN; } else { try { window.top.location.href = LOGIN; } catch (e) { location.href = LOGIN; } } }
+  var of = window.fetch;
+  if (of) {
+    window.fetch = function (input, init) {
+      try {
+        var url = typeof input === 'string' ? input : ((input && input.url) || String(input || ''));
+        if (same(url)) { init = init || {}; var h = new Headers(init.headers || (typeof Request !== 'undefined' && input instanceof Request ? input.headers : undefined)); h.set('X-OT-Idle', String(window.otIdleSec())); init.headers = h; }
+      } catch (e) {}
+      return of.call(this, input, init).then(function (r) { try { if (r.status === 401 && r.headers.get('X-OT-Relogin')) { relogin(); } } catch (e) {} return r; });
+    };
+  }
+  var XO = XMLHttpRequest.prototype.open, XS = XMLHttpRequest.prototype.send;
+  XMLHttpRequest.prototype.open = function (m, u) { this.__otSame = same(u); return XO.apply(this, arguments); };
+  XMLHttpRequest.prototype.send = function () {
+    try { if (this.__otSame) { this.setRequestHeader('X-OT-Idle', String(window.otIdleSec())); } } catch (e) {}
+    try { this.addEventListener('load', function () { if (this.status === 401 && this.getResponseHeader('X-OT-Relogin')) { relogin(); } }); } catch (e) {}
+    return XS.apply(this, arguments);
+  };
+  if (LIM > 0 && window.top === window) {
+    var pinged = Date.now();
+    setInterval(function () {
+      if (window.otIdleSec() > LIM) { location.href = LOGOUT + '?idle=1'; return; }
+      if (lastAct() > pinged && Date.now() - pinged >= 120000) {           // 有操作才发心跳：一直在填表单没发请求也不会被误判
+        pinged = Date.now();
+        try { window.fetch(PING, { method: 'POST', credentials: 'same-origin', headers: { 'X-Requested-With': 'fetch' } }); } catch (e) {}
+      }
+    }, 20000);
+  }
+})();
+</script>{% endif %}

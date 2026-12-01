@@ -1,0 +1,45 @@
+{# ★ 2026-10-09「家庭答题排版要更美观、现代化 —— 统一、克制、有层次」：家庭答题各页共用这一份样式，全部用 CRM 全站同一套变量
+   （主色 / 三级文字灰 / 边框 / 圆角 / 阴影），夜间模式自动跟随。层次：区块标题 → 卡片（名字 + 状态）→ 关键数字 → 次要说明 → 操作。 #}
+<style>
+.lq-sec{display:flex;align-items:center;gap:8px;margin:6px 2px 10px}
+.lq-sec-t{font-size:15px;font-weight:650;color:var(--ink)}
+.lq-chip{font-size:12px;padding:1px 8px;border-radius:999px;background:var(--bg);color:var(--ink-soft);border:1px solid var(--border)}
+.lq-card{border:1px solid var(--border);border-radius:var(--radius-lg);box-shadow:var(--shadow-xs);background:var(--surface)}
+.lq-card .card-body{padding:16px}
+.lq-name{font-size:15px;font-weight:650;color:var(--ink)!important;line-height:1.35}
+a.lq-name:hover{color:var(--primary-dark)!important}
+.lq-sub{font-size:12.5px;color:var(--ink-soft);line-height:1.5}
+.lq-ava{width:36px;height:36px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:650;
+  background:var(--primary-soft);color:var(--primary-dark);flex:0 0 auto}
+.lq-ico{width:34px;height:34px;border-radius:var(--radius);display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;
+  background:var(--bg);color:var(--ink-soft);font-size:16px}
+.lq-pts{font-size:26px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;line-height:1}
+.lq-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0 8px;padding:10px 0;border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
+.lq-stats span{display:block;font-size:12px;color:var(--ink-soft)}
+.lq-stats b{font-size:17px;font-weight:650;color:var(--ink);font-variant-numeric:tabular-nums}
+.lq-stats b small{font-size:12px;font-weight:400;color:var(--ink-soft)}
+.lq-stats .lq-up{color:var(--primary-dark)}
+.lq-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.lq-card .btn-light{background:var(--surface);border:1px solid var(--border);color:var(--ink)}
+.lq-card .btn-light:hover,.lq-sec .btn-light:hover{border-color:var(--border-strong);background:var(--bg)}
+.lq-sec .btn-light{background:var(--surface);border:1px solid var(--border)}
+.lq-pill{display:inline-flex;align-items:center;gap:4px;font-size:12px;padding:2px 9px;border-radius:999px;background:var(--bg);color:var(--ink-soft);white-space:nowrap}
+.lq-pill.on{background:var(--primary-soft);color:var(--primary-dark)}
+.lq-dot{display:inline-block;width:7px;height:7px;border-radius:50%;vertical-align:middle}
+.lq-kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:12px 0 0;font-size:13px}
+.lq-kv dt{color:var(--ink-soft);font-weight:400}.lq-kv dd{margin:0;color:var(--ink)}
+.lq-kv .badge{font-weight:500}
+.lq-quick{margin-top:12px}.lq-quick .btn{flex:1 1 auto}
+.lq-foot{display:flex;align-items:center;justify-content:space-between;margin-top:12px;padding-top:10px;border-top:1px solid var(--border)}
+.lq-link{font-size:13px;color:var(--ink-soft)!important;text-decoration:none}.lq-link:hover{color:var(--primary-dark)!important}
+.lq-del{font-size:13px;color:var(--ink-muted)!important;text-decoration:none}.lq-del:hover{color:var(--red)!important}
+.lq-empty .card-body{display:flex;align-items:center;gap:12px;color:var(--ink-soft);font-size:13px}
+.lq-empty .card-body > i{font-size:22px;color:var(--ink-muted)}
+.lq-quick{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.lq-tabs.nav-tabs{border-bottom:1px solid var(--border);gap:2px}
+.lq-tabs .nav-link{border:0;border-bottom:2px solid transparent;color:var(--ink-soft)!important;padding:8px 14px;background:transparent;border-radius:0}
+.lq-tabs .nav-link:hover{color:var(--ink)!important;border-bottom-color:var(--border-strong)}
+.lq-tabs .nav-link.active{color:var(--ink)!important;font-weight:600;border-bottom-color:var(--primary);background:transparent}
+.lq-card .card-header{background:transparent;border-bottom:1px solid var(--border);font-weight:650;color:var(--ink)}
+.lq-card.border-primary{border-color:var(--primary-muted)!important}
+</style>

@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} · 家庭打卡报表{% endblock %}
+{% block page_title %}家庭打卡 · 报表{% endblock %}
+{% block topbar_actions %}
+{% if r %}<button type="button" class="btn btn-outline-secondary btn-sm" onclick="location.reload()"><i class="bi bi-arrow-clockwise"></i> 刷新</button>
+<a class="btn btn-outline-secondary btn-sm" href="?{{ request.query_string.decode() }}&export=1"><i class="bi bi-download"></i> 导出</a>{% endif %}
+{% endblock %}
+{% block content %}
+{# ★ 2026-10-23 家庭打卡报表（PRD 第十一节）：只统计宠物和商品兑换两块（做题打卡看家庭答题现有统计）；
+   全部自动生成（读每天的日汇总，打开速度不随数据量变慢）；标准工具条 / 按表头的查询弹窗 / 标准化表头 / 导出 Excel。 #}
+<div class="row g-3 mb-3">
+  {% for x in kpi %}<div class="col-6 col-lg-3"><a class="card card-body text-decoration-none h-100" href="?r=1&kid={{ x.kid.id }}">
+    <div class="small text-secondary">{{ x.kid.name }} · 主宠等级</div><div class="fs-3 fw-bold">Lv{{ x.level }}</div><div class="small text-secondary">{{ x.pet }}</div></a></div>
+  <div class="col-6 col-lg-3"><a class="card card-body text-decoration-none h-100" href="?r=4&kid={{ x.kid.id }}&p=month">
+    <div class="small text-secondary">{{ x.kid.name }} · 本月兑换</div><div class="fs-3 fw-bold">{{ x.month_orders }} 次</div></a></div>{% endfor %}
+  <div class="col-6 col-lg-3"><a class="card card-body text-decoration-none h-100" href="?r=5&st=todo"><div class="small text-secondary">待购买 / 待发放订单</div><div class="fs-3 fw-bold {{ 'text-warning' if todo }}">{{ todo }}</div></a></div>
+  <div class="col-6 col-lg-3"><a class="card card-body text-decoration-none h-100" href="?r=6"><div class="small text-secondary">缺货商品</div><div class="fs-3 fw-bold {{ 'text-danger' if out }}">{{ out }}</div></a></div>
+</div>
+<ul class="nav nav-pills mb-2 flex-wrap">{% for n, lab, ic in reports %}<li class="nav-item"><a class="nav-link py-1 {{ 'active' if r == n }}" href="?r={{ n }}&kid={{ kid_id or '' }}&p={{ p }}"><i class="bi {{ ic }}"></i> {{ lab }}</a></li>{% endfor %}</ul>
+{% if r %}
+<form method="get" class="row g-2 align-items-end mb-2" data-no-toolbar>
+  <input type="hidden" name="r" value="{{ r }}">{% if st %}<input type="hidden" name="st" value="{{ st }}">{% endif %}
+  <div class="col-auto"><select name="kid" class="form-select form-select-sm" onchange="this.form.submit()"><option value="">全部孩子</option>{% for k in kids %}<option value="{{ k.id }}" {{ 'selected' if kid_id == k.id }}>{{ k.name }}</option>{% endfor %}</select></div>
+  <div class="col-auto btn-group btn-group-sm">{% for v, lab in [('7', '近 7 天'), ('30', '近 30 天'), ('month', '本月'), ('lastmonth', '上月')] %}<a class="btn {{ 'btn-primary' if p == v else 'btn-outline-secondary' }}" href="?r={{ r }}&kid={{ kid_id or '' }}&p={{ v }}{{ '&st=' ~ st if st }}">{{ lab }}</a>{% endfor %}</div>
+  <div class="col-auto"><input type="date" name="d0" class="form-control form-control-sm" value="{{ d0 }}"></div><div class="col-auto">—</div>
+  <div class="col-auto"><input type="date" name="d1" class="form-control form-control-sm" value="{{ d1 }}"></div>
+  <div class="col-auto"><button class="btn btn-sm btn-outline-primary">自定义</button></div>
+  {% if cmp %}<div class="col-auto small ms-auto">{{ cmp.label }}：本期 <b>{{ cmp.now }}</b> · 上期 {{ cmp.prev }}{% if cmp.pct is not none %} · 环比 <span class="{{ 'text-success' if cmp.pct >= 0 else 'text-danger' }}">{{ '+' if cmp.pct >= 0 }}{{ cmp.pct }}%</span>{% endif %}{% if cmp.ly is defined %} · 去年同期 {{ cmp.ly }}{% if cmp.yoy is not none %} · 同比 <span class="{{ 'text-success' if cmp.yoy >= 0 else 'text-danger' }}">{{ '+' if cmp.yoy >= 0 }}{{ cmp.yoy }}%</span>{% endif %}{% endif %}</div>{% endif %}
+</form>
+{% if chart %}
+<div class="card mb-3"><div class="card-body"><div class="small fw-semibold mb-2">{{ chart.title }}</div>
+  {% if chart.type == 'bar' %}{% set mx = (chart.data|map(attribute=1)|max) if chart.data else 1 %}
+    {% for lab, v in chart.data %}<div class="d-flex align-items-center gap-2 small mb-1"><span style="width:80px">{{ lab }}</span><div class="flex-grow-1" style="background:#EEF1F6;border-radius:4px;height:14px"><div style="width:{{ (100 * v / (mx or 1))|round|int }}%;height:100%;background:#4A90E2;border-radius:4px"></div></div><span style="width:60px" class="text-end">{{ v }}</span></div>{% else %}<div class="text-secondary small">这段时间没有数据</div>{% endfor %}
+  {% elif chart.type == 'line' %}
+    {% for name, pts in chart.series.items() %}{% if pts|length > 1 %}{% set mx = (pts|map(attribute=1)|max) or 1 %}
+    <div class="small">{{ name }}</div><svg viewBox="0 0 600 80" preserveAspectRatio="none" style="width:100%;height:80px"><polyline fill="none" stroke="#EC5F92" stroke-width="2.5" points="{% for x in pts %}{{ (loop.index0 * 600 / (pts|length - 1))|round(1) }},{{ (75 - 70 * x[1] / mx)|round(1) }} {% endfor %}"/></svg>
+    <div class="d-flex justify-content-between small text-secondary"><span>{{ pts[0][0] }} Lv{{ pts[0][1] }}</span><span>{{ pts[-1][0] }} Lv{{ pts[-1][1] }}</span></div>{% endif %}{% endfor %}
+  {% elif chart.type == 'bars' %}
+    <div class="d-flex gap-4 flex-wrap">{% for name, pts in chart.series.items() %}{% set mx = (pts|map(attribute=1)|max) or 1 %}<div><div class="small mb-1">{{ name }}</div><div class="d-flex align-items-end gap-1" style="height:90px">
+      {% for x in pts %}<div class="text-center" style="width:34px"><div class="small">{{ x[1] or '' }}</div><div style="height:{{ (70 * x[1] / mx)|round|int }}px;background:#7FB8FF;border-radius:4px 4px 0 0"></div><div class="small text-secondary">{{ x[0][3:] }}</div></div>{% endfor %}</div></div>{% endfor %}</div>
+  {% endif %}
+</div></div>{% endif %}
+<div class="card"><div class="card-header py-2 fw-semibold">{{ title }} <span class="small text-secondary fw-normal">{{ d0 }} ~ {{ d1 }}{% if r == 5 and st == 'todo' %} · 待购买 / 待发放采购清单{% endif %}</span></div>
+<div class="table-scroll-container"><table class="table table-sm table-hover align-middle mb-0">
+  <thead><tr>{% for h in head %}<th>{{ h }}</th>{% endfor %}</tr></thead>
+  <tbody>{% for row in rows %}<tr>{% for c in row %}<td>{% if r == 4 and loop.index0 == 2 %}<a href="?r=5&item={{ c|urlencode }}&kid={{ kid_id or '' }}&p={{ p }}">{{ c }}</a>{% elif r == 1 and loop.index0 == 0 %}<a href="?r=2&p={{ p }}">{{ c }}</a>{% else %}{{ c }}{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody>
+  {% if tot %}<tfoot><tr class="fw-semibold table-light">{% for c in tot %}<td>{{ c }}</td>{% endfor %}</tr></tfoot>{% endif %}
+</table></div></div>
+{% else %}
+<div class="row g-3">{% for n, lab, ic in reports %}<div class="col-12 col-md-6 col-xl-3"><a class="card card-body text-decoration-none h-100" href="?r={{ n }}"><div class="fs-4"><i class="bi {{ ic }}"></i></div><div class="fw-semibold">{{ lab }}</div></a></div>{% endfor %}</div>
+{% endif %}
+{% endblock %}

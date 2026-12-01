@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+{# ★ 家庭答题（独立系统）的页面骨架（照股票系统）：结构 / 类名和 CRM base.html 一致（侧栏 .sidebar、顶栏 .topbar + #pageActions、正文 .content），
+   CRM 的界面标准件（工具条、查询弹窗、冻结列、列宽、主题）直接套上就能用（同货代系统的做法）。 #}
+<title>{% block title %}{% endblock %}{% set _tt = self.title()|trim %}{% if not _tt %}{{ APP_NAME }}{% elif not _tt.endswith(APP_NAME) %} · {{ APP_NAME }}{% endif %}</title>
+<link rel="icon" href="{{ url_for('favicon') }}">
+<link href="{{ url_for('static', filename='vendor/bootstrap.min.css') }}" rel="stylesheet">
+<link href="{{ url_for('static', filename='vendor/bootstrap-icons.min.css') }}" rel="stylesheet">
+<link href="{{ url_for('static', filename='style.css') }}?v={{ BUILD_STAMP }}" rel="stylesheet">
+<link href="{{ url_for('static', filename='icons3d.css') }}?v={{ BUILD_STAMP }}" rel="stylesheet">
+<link href="{{ url_for('std_css') }}?v={{ BUILD_STAMP }}" rel="stylesheet">
+<script>try { if (localStorage.getItem('crm_icons3d') !== '0') { document.documentElement.classList.add('icons-3d'); } } catch (e) { document.documentElement.classList.add('icons-3d'); }</script>
+<script src="{{ url_for('static', filename='vendor/bootstrap.bundle.min.js') }}"></script>
+<script src="{{ url_for('static', filename='ot_dialogs.js') }}?v={{ BUILD_STAMP }}"></script>
+<script src="{{ url_for('static', filename='confirm_modal.js') }}?v={{ BUILD_STAMP }}"></script>
+<script src="{{ url_for('static', filename='ui_std.js') }}?v={{ BUILD_STAMP }}"></script>
+<script src="{{ url_for('static', filename='ot_busy.js') }}?v={{ BUILD_STAMP }}"></script>
+<script src="{{ url_for('static', filename='ot_live.js') }}?v={{ BUILD_STAMP }}"></script>
+<script src="{{ url_for('static', filename='pwgen.js') }}?v={{ BUILD_STAMP }}"></script>{# 新密码框统一「生成」按钮（同 CRM） #}
+<script src="{{ url_for('static', filename='md.js') }}"></script>
+<script src="{{ url_for('static', filename='page_loading.js') }}?v={{ BUILD_STAMP }}"></script>
+<script src="{{ url_for('static', filename='ot_rowdel.js') }}?v={{ BUILD_STAMP }}"></script>
+<script src="{{ url_for('static', filename='ot_bulk.js') }}?v={{ BUILD_STAMP }}"></script>
+<script src="{{ url_for('static', filename='region_picker.js') }}?v={{ BUILD_STAMP }}" data-region-src="{{ url_for('static', filename='vendor/china_pca.json') }}" defer></script>{# 地区三级下拉（同 CRM） #}
+<script src="{{ url_for('static', filename='no_autofill.js') }}?v={{ BUILD_STAMP }}"></script>
+<script src="{{ url_for('static', filename='keep_scroll.js') }}?v={{ BUILD_STAMP }}"></script>
+<script src="{{ url_for('static', filename='search_select.js') }}"></script>
+<script src="{{ url_for('static', filename='lightbox.js') }}"></script>{# 全站「图片看大图」标准（同 CRM） #}
+<script>(function(){ try { if(localStorage.getItem('crm_theme')==='dark') document.documentElement.classList.add('preload-dark'); } catch (e) {} })();</script>
+<script>document.documentElement.classList.add('ptb-pending');</script>
+<style>.preload-dark body{background:#111714!important}
+.lq-bell .badge{position:absolute;top:2px;right:0;font-size:10px;padding:2px 5px}
+.lq-notice{max-height:440px;overflow:auto;width:380px}
+.lq-notice .ni{white-space:normal;border-bottom:1px solid var(--border,#eee);font-size:12.5px}
+.num{font-variant-numeric:tabular-nums}
+</style>
+<style id="uiVars">:root{ {{ ui_css_vars|safe }} }{{ ui_css_extra|safe }}</style>
+{# ★ 2026-11-10 登录后整套跟登录页「作业本」一个风格（默认主题；选了别的主题 / 夜间模式不套） #}
+{# 作业本是骨架；AI 猫猫 / 梦幻星星在它上面再套一层（html.lq-cat / html.lq-dream + lq_cat.css / lq_dream.css） #}
+{% if (ui_skin or 'paper') in ('paper', 'cat', 'dream') %}<script>document.documentElement.classList.add('lq-paper');{% if ui_skin in ('cat', 'dream') %}document.documentElement.classList.add('lq-{{ ui_skin }}');{% endif %}</script>
+<link href="{{ url_for('static', filename='lq_paper.css') }}?v={{ BUILD_STAMP }}" rel="stylesheet">
+{% if ui_skin in ('cat', 'dream') %}<link href="{{ url_for('static', filename='lq_' ~ ui_skin ~ '.css') }}?v={{ BUILD_STAMP }}" rel="stylesheet">{% endif %}{% endif %}
+{% block head_extra %}{% endblock %}
+{# 任何页面加 ?embed=1 就只显示正文（弹窗里看人脸复核等，同 CRM） #}
+{% if request.args.get('embed') in ('1', 'true') %}<meta name="no-tab" content="1">
+<style id="otEmbed">#sidebar, .sidebar, .topbar, .page-tabs-wrap, .sidebar-toggle { display: none !important; }
+  .main-area { margin-left: 0 !important; } body { background: var(--bg, #f6f7fb) !important; } .content { padding-top: 8px !important; }</style>
+<script>
+/* ★ 2026-11-10「人脸复核点击全部已处理，左边就会显示侧边栏信息」：弹窗里的页面点「全部 / 待复核」、翻页、查询这类链接 / 表单，
+   原来跳过去就丢了 embed=1 → 整个后台（侧栏、顶栏）塞进弹窗。现在弹窗里站内跳转一律带上 embed=1，新窗口打开的不管。 */
+(function () {
+  function keep(u) {
+    try { var x = new URL(u, location.href); if (x.origin !== location.origin) { return null; } x.searchParams.set('embed', '1'); return x.pathname + x.search + x.hash; }
+    catch (e) { return null; }
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href]');
+    if (!a || e.defaultPrevented || a.target === '_blank' || a.hasAttribute('download') || e.ctrlKey || e.metaKey || e.shiftKey) { return; }
+    var h = a.getAttribute('href') || '';
+    if (!h || h.charAt(0) === '#' || /^(javascript|mailto|tel):/i.test(h)) { return; }
+    var k = keep(h);
+    if (k) { a.setAttribute('href', k); }
+  }, true);
+  document.addEventListener('submit', function (e) {
+    var f = e.target;
+    if (!f || f.target === '_blank') { return; }
+    if (!f.querySelector('input[name=embed]')) { var i = document.createElement('input'); i.type = 'hidden'; i.name = 'embed'; i.value = '1'; f.appendChild(i); }
+  }, true);
+})();
+</script>{% endif %}
+</head>
+<body data-is-admin="{{ 'true' if current_user.role == 'admin' else 'false' }}" data-page="{{ request.endpoint or '' }}">
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-brand" role="button" tabindex="0" title="点击刷新本页" style="cursor:pointer" onclick="location.reload()">
+      <div class="brand-placeholder">
+        <div class="brand-icon"><img src="{{ url_for('static', filename='zhixu-logo.svg') }}" alt="知序 AI" style="width:30px;height:30px;object-fit:contain"></div>
+        <div class="brand-name">{{ APP_NAME }}</div>
+      </div>
+    </div>
+    <nav class="sidebar-nav accordion-nav">
+      {% for grp in nav %}
+        {% if grp.links|length == 1 and not grp.group %}
+          {% set it = grp.links[0] %}
+          <a href="{{ it.url }}" class="sidebar-link top-link {% if it.active %}active{% endif %}"><i class="bi {{ it.icon }}"></i> {{ it.label }}</a>
+        {% else %}
+          <div class="nav-group">
+            <div class="nav-group-header" data-bs-toggle="collapse" data-bs-target="#nav_{{ grp.key }}">
+              <span><i class="bi {{ grp.icon }}"></i> {{ grp.label }}</span><i class="bi bi-chevron-down chevron"></i>
+            </div>
+            <div class="collapse {% if grp.open %}show{% endif %}" id="nav_{{ grp.key }}">
+              {% for it in grp.links %}<a href="{{ it.url }}" class="sidebar-sublink {% if it.active %}active{% endif %}"><i class="bi {{ it.icon }}"></i> {{ it.label }}</a>{% endfor %}
+            </div>
+          </div>
+        {% endif %}
+      {% endfor %}
+    </nav>
+  </aside>
+  <div class="main-area">
+    <div class="topbar">
+      <span class="lq-peek" title="戳戳我" onclick="this.classList.remove('hop');void this.offsetWidth;this.classList.add('hop')"><span class="f"><i></i><i></i></span></span>
+      <div class="d-flex align-items-center flex-shrink-0" style="gap:6px">
+        <button class="btn btn-sm btn-outline-secondary sidebar-toggle" id="sidebarToggle" style="display:none" onclick="document.getElementById('sidebar').classList.toggle('open')"><i class="bi bi-list"></i></button>
+        <h1>{% block page_title %}{% endblock %}</h1>
+      </div>
+      <div class="flex-grow-1 mx-3"></div>
+      <div class="d-flex align-items-center flex-shrink-0" style="gap:6px" id="topbarActions">
+        <span id="pageActions" class="d-flex align-items-center" style="gap:6px">{% block topbar_actions %}{% endblock %}</span>
+        <div class="dropdown lq-bell">
+          <button class="theme-btn position-relative" data-bs-toggle="dropdown" title="提醒" data-std-icon="off"><i class="bi bi-bell"></i>
+            <span class="badge rounded-pill bg-danger" {% if not notice_unread %}style="display:none"{% endif %}>{{ notice_unread if notice_unread < 100 else '99+' }}</span></button>
+          <div class="dropdown-menu dropdown-menu-end p-0 lq-notice">
+            <div class="d-flex align-items-center px-3 py-2 border-bottom"><b class="small">提醒</b><a class="ms-auto small" href="{{ url_for('notices') }}">全部</a></div>
+            {% for n in notice_list %}
+              <a class="dropdown-item ni py-2" href="{{ url_for('notices') }}">{{ n.title }}
+                <div class="text-secondary small fw-normal">{{ n.created_at.strftime('%m-%d %H:%M') if n.created_at else '' }}</div></a>
+            {% else %}<div class="text-secondary small px-3 py-3">没有待办提醒</div>{% endfor %}
+          </div>
+        </div>
+        <div class="dropdown">
+          <button class="theme-btn dropdown-toggle" data-bs-toggle="dropdown" title="换个界面风格（你自己的后台 + 你家孩子电脑锁屏一起换）" style="width:auto;padding:0 10px;font-size:12px;gap:4px" data-std-icon="off"><i class="bi bi-palette"></i></button>
+          <ul class="dropdown-menu dropdown-menu-end p-1" style="min-width:230px;max-height:70vh;overflow:auto">
+            {% for tk, tl in theme_list %}<li><a class="dropdown-item small {% if tk == theme_cur %}active{% endif %}" href="#" onclick="lqTheme('{{ tk }}');return false">{{ tl }}</a></li>{% endfor %}
+            <li><hr class="dropdown-divider my-1"></li>
+            <li><a class="dropdown-item small" href="#" id="themeToggle"><i class="bi bi-moon" id="themeIcon"></i> 夜间模式</a></li>
+          </ul>
+        </div>
+        <div class="dropdown">
+          <button class="theme-btn dropdown-toggle" data-bs-toggle="dropdown" style="width:auto;padding:0 10px;font-size:12px;gap:6px" data-std-icon="off">
+            <span class="avatar d-inline-flex align-items-center justify-content-center rounded-circle" style="width:22px;height:22px;font-size:11px">{{ (current_user.display_name or current_user.username or '?')[:1] }}</span>
+            {{ current_user.display_name or current_user.username }}</button>
+          <ul class="dropdown-menu dropdown-menu-end">
+            <li><span class="dropdown-item-text small text-secondary">{{ '管理员' if current_user.role == 'admin' else '家长' }} · {{ current_user.username }}</span></li>
+            <li><a class="dropdown-item small" href="{{ url_for('security') }}"><i class="bi bi-shield-lock"></i> 个人中心 · 账号安全</a></li>
+            <li><hr class="dropdown-divider my-1"></li>
+            <li><a class="dropdown-item small" href="{{ url_for('logout') }}"><i class="bi bi-box-arrow-right"></i> 退出</a></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="content">
+      {% if lq_cred_warn %}<div class="alert alert-{{ lq_cred_warn[0] }} py-2 small mb-2">🔑 {{ lq_cred_warn[1] }}</div>{% endif %}
+{% with messages = get_flashed_messages(with_categories=true) %}
+{% if messages %}
+  {% set cats = messages | map(attribute=0) | list %}
+  {% set worst = 'danger' if 'danger' in cats else ('warning' if 'warning' in cats else ('info' if 'info' in cats else 'success')) %}
+  {% set head = {'success': ('check-circle-fill', '#2e7d42', '已完成'), 'danger': ('x-circle-fill', '#c0392b', '出错了'),
+                 'warning': ('exclamation-triangle-fill', '#a0720a', '请注意'), 'info': ('info-circle-fill', '#1a6e9e', '提示')}[worst] %}
+  {# 操作结果 = 居中模态弹窗（CRM 口径）：成功 3 秒自动关；出错不自动关，带「复制报错」 #}
+  <div class="modal fade" id="flashAlert" tabindex="-1" {% if worst in ('danger', 'warning') %}data-bs-backdrop="static"{% endif %} data-autoclose="{{ 3000 if worst in ('success', 'info') else 0 }}">
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+      <div class="modal-header py-2"><h6 class="modal-title"><i class="bi bi-{{ head[0] }}" style="color:{{ head[1] }}"></i> {{ head[2] }}</h6>
+        <button type="button" class="btn btn-outline-secondary btn-sm py-0 ms-auto" id="flashCopy" data-std-icon="off"><i class="bi bi-clipboard"></i> {{ '复制报错' if worst == 'danger' else '复制' }}</button></div>
+      <div class="modal-body">{% for cat, m in messages %}<div class="flash-msg mb-1" style="white-space:pre-line">{{ m }}</div>{% endfor %}</div>
+      <div class="modal-footer py-2"><button type="button" class="btn btn-primary btn-sm" data-bs-dismiss="modal" id="flashOk">知道了</button></div>
+    </div></div>
+  </div>
+  <script>
+  (function () {
+    var el = document.getElementById('flashAlert'); if (!el) { return; }
+    var mo = bootstrap.Modal.getOrCreateInstance(el); mo.show();
+    var ms = +el.getAttribute('data-autoclose') || 0, btn = document.getElementById('flashOk'), lbl = btn.textContent, left = Math.round(ms / 1000), tm = null;
+    if (ms) { btn.textContent = lbl + '（' + left + '）'; tm = setInterval(function () { left--; if (left <= 0) { clearInterval(tm); mo.hide(); } else { btn.textContent = lbl + '（' + left + '）'; } }, 1000); }
+    el.addEventListener('click', function () { if (tm) { clearInterval(tm); tm = null; btn.textContent = lbl; } }, true);
+    if (window.otCopyBtn) { otCopyBtn(document.getElementById('flashCopy'), function () { return Array.prototype.map.call(el.querySelectorAll('.flash-msg'), function (n) { return n.textContent.trim(); }).join('\n'); }); }
+  })();
+  </script>
+{% endif %}
+{% endwith %}
+{% block content %}{% endblock %}
+    </div>
+  </div>
+</div>
+<script>
+// ★ 2026-09-18：通用"模型拉取/测试"小组件，各模块（主/数字员工/装柜AI）复用。
+//   o = {btn, test, module, targets(css选择器,含主+备用框), list(datalist id), msg}
+window.aiModelPicker = function (o) {
+  var listEl = document.getElementById(o.list);
+  function fill(models) {
+    if (!listEl) return; listEl.innerHTML = '';
+    (models || []).forEach(function (m) {
+      var op = document.createElement('option'); op.value = m.id; op.label = m.name || m.id; listEl.appendChild(op);
+    });
+    document.querySelectorAll(o.targets).forEach(function (i) { i.setAttribute('list', o.list); });
+  }
+  var LKEY = 'ai_models_' + o.module;
+  try {
+    var c = JSON.parse(localStorage.getItem(LKEY) || 'null');
+    if (c && c.length) { fill(c); var m0 = document.getElementById(o.msg); if (m0) m0.textContent = '已从缓存载入 ' + c.length + ' 个（点拉取可刷新）'; }
+  } catch (e) {}
+  var b = document.getElementById(o.btn);
+  if (b) b.addEventListener('click', function () {
+    var msg = document.getElementById(o.msg); if (msg) msg.textContent = '拉取中…';
+    fetch('/api/ai/models?module=' + o.module + (o.extra ? o.extra() : ''), { credentials: 'same-origin' })   // extra：按页面上还没保存的选择拉
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d.ok) { if (msg) msg.textContent = d.msg || '拉取失败'; return; }
+        fill(d.models);
+        try { localStorage.setItem(LKEY, JSON.stringify(d.models || [])); } catch (e) {}
+        if (msg) msg.textContent = (d.models || []).length ? ('已载入 ' + d.models.length + ' 个，点模型框可选（也可手填）') : (d.msg || '');
+      })
+      .catch(function () { if (msg) msg.textContent = '拉取失败'; });
+  });
+  var tb = o.test && document.getElementById(o.test);
+  if (tb) tb.addEventListener('click', function () {
+    var msg = document.getElementById(o.msg); var first = document.querySelector(o.targets);
+    var mdl = ((first && first.value) || '').trim();
+    if (!mdl) { if (msg) msg.textContent = '先填/选一个模型再测'; return; }
+    if (msg) msg.textContent = '测试中…';
+    fetch('/api/ai/model_check?module=' + o.module + '&model=' + encodeURIComponent(mdl), { credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .then(function (d) { if (msg) msg.textContent = (d.status === 'ok' ? '✓ ' : '') + (d.msg || '完成'); })
+      .catch(function () { if (msg) msg.textContent = '测试失败'; });
+  });
+};
+</script>
+<script>
+// ★ 2026-09-18：挡住浏览器往「密钥/模型」框自动灌账号密码 —— 标了 data-nofill 的框先设为只读，
+//   浏览器不会往只读框里灌；用户点一下/聚焦即解锁可编辑。登录页密码框不带此标记，不受影响。
+document.addEventListener('DOMContentLoaded', function () {
+  document.querySelectorAll('input[data-nofill]').forEach(function (i) {
+    i.setAttribute('readonly', 'readonly');
+    var unlock = function () { i.removeAttribute('readonly'); };
+    i.addEventListener('focus', unlock);
+    i.addEventListener('mousedown', unlock);
+    i.addEventListener('touchstart', unlock);
+  });
+});
+</script>
+<script>
+// ★ 2026-09-18：平台快选 —— 选服务商自动带出接口地址（也可手填）。各设置页的「平台快选」下拉共用。
+window.__basePresets = {
+  'openrouter':   'https://openrouter.ai/api/v1',
+  'requesty':     'https://router.requesty.ai/v1',
+  'requesty-eu':  'https://router.eu.requesty.ai/v1',
+  'deepseek':     'https://api.deepseek.com/v1',
+  'moonshot':     'https://api.moonshot.cn/v1',
+  'siliconflow':  'https://api.siliconflow.cn/v1',
+  'qwen':         'https://dashscope.aliyuncs.com/compatible-mode/v1',
+  'openai':       'https://api.openai.com/v1',
+  // ★ 2026-09-28 Amazon Bedrock（服务商选「Amazon Bedrock」时用；区域就在地址里）
+  'bedrock-us-east-1':      'https://bedrock-runtime.us-east-1.amazonaws.com',
+  'bedrock-us-west-2':      'https://bedrock-runtime.us-west-2.amazonaws.com',
+  'bedrock-ap-northeast-1': 'https://bedrock-runtime.ap-northeast-1.amazonaws.com',
+  'bedrock-ap-southeast-1': 'https://bedrock-runtime.ap-southeast-1.amazonaws.com',
+  'bedrock-eu-central-1':   'https://bedrock-runtime.eu-central-1.amazonaws.com'
+};
+window.fillBase = function (sel) {
+  var url = window.__basePresets[sel.value] || '';
+  if (!url) return;
+  var input = document.querySelector(sel.getAttribute('data-target'));
+  if (input) { input.removeAttribute('readonly'); input.value = url; input.dispatchEvent(new Event('change')); }
+  sel.selectedIndex = 0;   // 选完复位，方便再选别的
+};
+</script>
+{% block scripts %}{% endblock %}
+<script>
+function lqTheme(k) {
+  fetch('{{ url_for('ui_pref') }}', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' }, body: JSON.stringify({ key: 'ui_skin', value: k }) })
+    .then(function () { location.reload(); });
+}
+</script>
+<script src="{{ url_for('std_js') }}?v={{ BUILD_STAMP }}"></script>
+<script>
+/* ★ 2026-09-28 现场：「家庭答题的看书能不能不要跳转到新页面，直接在本来页面弹窗看」——
+   全局：带 data-read-modal 的链接，普通点击在当前页弹窗（iframe）里打开；Ctrl / 中键点仍按新窗口开（链接保留 target=_blank）。
+   弹窗里的页面带 ?modal=1，服务端据此把「要跳回列表页」的情况改成在弹窗里显示（不把整个 CRM 页面套进弹窗）。 */
+(function () {
+  function closeRead() {
+    var ov = document.getElementById('lqReadModal');
+    if (ov) { ov.remove(); document.body.style.overflow = ''; }
+  }
+  window.addEventListener('message', function (e) {
+    if (e.origin === location.origin && e.data === 'lqCloseRead') { closeRead(); }
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeRead(); } });
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[data-read-modal]');
+    if (!a || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) { return; }
+    e.preventDefault(); e.stopPropagation();
+    closeRead();
+    var url = a.href + (a.href.indexOf('?') < 0 ? '?' : '&') + 'modal=1';
+    var ov = document.createElement('div');
+    ov.id = 'lqReadModal';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:2000;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center';
+    ov.innerHTML = '<div style="width:96vw;height:94vh;background:#fff;border-radius:10px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 10px 40px rgba(0,0,0,.35)">'
+      + '<div class="modal-header py-2" style="gap:8px;cursor:default">'      // ★ 2026-10-18 弹窗标准化：抬头同 CRM 标准弹窗
+      + '<h5 class="modal-title t" style="margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></h5>'
+      + '<a class="btn btn-sm btn-outline-secondary nw" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> 新窗口打开</a>'
+      + '<button type="button" class="btn-close cl" title="关闭（Esc）" aria-label="关闭"></button></div>'
+      + '<iframe style="flex:1;width:100%;border:0" allow="fullscreen" allowfullscreen></iframe></div>';
+    ov.querySelector('.t').textContent = (a.getAttribute('data-read-modal') || a.textContent || '看书').trim();
+    ov.querySelector('.nw').href = a.href;
+    ov.querySelector('.cl').onclick = closeRead;
+    ov.addEventListener('click', function (ev) { if (ev.target === ov) { closeRead(); } });
+    ov.querySelector('iframe').src = url;
+    document.body.appendChild(ov);
+    document.body.style.overflow = 'hidden';
+  }, true);
+})();
+</script>
+{# ★ 2026-10-24「家庭答题的人脸查看都需要可以弹窗，不需要打开新的网页查看，其次这个做到标准化里面」：标准「查看 / 复核页弹窗打开」——
+   链接写 data-pop="标题"，或指向下面 OT_POP 清单里的页面（人脸复核…），点了在当前页弹窗里打开（页面 ?embed=1 只显示正文），
+   弹窗里处理完（页面又载入过）关掉时自动刷新底下的列表；侧栏菜单照常进页面；Ctrl / Shift 点、data-pop="off" 照旧新窗口 / 跳转。 #}
+{% if current_user and current_user.is_authenticated and request.args.get('embed') not in ('1', 'true') %}
+<div class="modal fade" id="otPopModal" tabindex="-1"><div class="modal-dialog modal-xl modal-dialog-scrollable" style="max-width:min(1200px,96vw)"><div class="modal-content">
+  <div class="modal-header py-2"><h6 class="modal-title" id="otPopTitle"></h6>
+    <a href="#" id="otPopFull" class="small ms-3" target="_blank" data-std-icon="off" data-pop="off"><i class="bi bi-box-arrow-up-right"></i> 新窗口打开</a>
+    <button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body p-0" style="height:82vh"><iframe id="otPopFrame" class="border-0" style="width:100%;height:100%" title="查看"></iframe></div>
+</div></div></div>
+<script>
+(function () {
+  if (window.top !== window) { return; }
+  var OT_POP = [{ re: /\/lockquiz\/review(?:[?#]|$)/, title: '人脸复核' }];   // 一律弹窗打开的查看 / 复核页（标准化中心「查看 / 复核页弹窗打开」）
+  var M = document.getElementById('otPopModal'), F = document.getElementById('otPopFrame'), loads = 0, dirty = false;
+  window.otPopOpen = function (url, title) {
+    loads = 0; dirty = false;
+    document.getElementById('otPopTitle').textContent = title || '查看';
+    document.getElementById('otPopFull').href = url;
+    F.src = url + (url.indexOf('?') >= 0 ? '&' : '?') + 'embed=1';
+    bootstrap.Modal.getOrCreateInstance(M).show();
+  };
+  F.addEventListener('load', function () { if (F.getAttribute('src') && F.getAttribute('src') !== 'about:blank' && ++loads > 1) { dirty = true; } });
+  M.addEventListener('hidden.bs.modal', function () { F.src = 'about:blank'; if (dirty) { location.reload(); } });
+  window.addEventListener('click', function (e) {
+    if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) { return; }
+    var a = e.target.closest && e.target.closest('a[href]');
+    if (!a || a.hasAttribute('download') || a.closest('#otPopModal')) { return; }
+    var t = a.getAttribute('data-pop'), href = a.getAttribute('href') || '';
+    if (t === 'off') { return; }
+    if (t === null) {
+      if (a.target === '_blank' || a.closest('.sidebar, .sidebar-nav, .page-tabs-wrap, #pageTabsBar')) { return; }   // 侧栏菜单 / 页签照常进页面
+      var hit = OT_POP.filter(function (p) { return p.re.test(href); })[0];
+      if (!hit) { return; }
+      try { if (new URL(href, location.href).pathname === location.pathname) { return; } } catch (x) { /* 忽略 */ }   // ★ 2026-11-10 已经在这一页了（点的是「全部 / 待复核」筛选）：本页切换，不弹窗
+      t = hit.title;
+    }
+    e.preventDefault(); e.stopPropagation();
+    window.otPopOpen(href, t || a.textContent.trim().slice(0, 30));
+  }, true);
+})();
+</script>
+{% endif %}
+
+<script>
+/* ★ 2026-11-09 现场截图「导航栏压住页面」：样式表按「顶栏 52 + 标签栏 34」写死了 86px，可家庭答题系统没有标签栏 ——
+   工具条停在 86px，和顶栏之间空出 34px 透明带，往下翻时内容从缝里露出来，工具条像浮在内容上压着。
+   这里按实际量：--bars-h = 顶栏下沿（嵌入 CRM 时顶栏隐藏 = 0），--thead-top = 再加上固定工具条的高度（表头停在工具条下面）。 */
+(function () {
+  function fix() {
+    var tb = document.querySelector('.topbar'), y = 0;
+    if (tb && getComputedStyle(tb).display !== 'none') { y = Math.round(tb.getBoundingClientRect().bottom); }
+    var r = document.documentElement.style;
+    r.setProperty('--bars-h', y + 'px');
+    var pt = document.querySelector('.page-toolbar');
+    var h = (pt && getComputedStyle(pt).position === 'sticky') ? Math.round(pt.getBoundingClientRect().height) : 0;
+    r.setProperty('--thead-top', (y + h) + 'px');
+  }
+  fix();
+  window.addEventListener('load', fix);
+  window.addEventListener('resize', fix);
+})();
+</script>
+</body>
+</html>

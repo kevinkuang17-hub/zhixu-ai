@@ -1,0 +1,9 @@
+{% extends "auth_base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block body %}
+<h5 class="mb-3"><i class="bi bi-info-circle text-primary"></i> {{ title }}</h5>
+<p class="mb-3">{{ msg }}</p>
+{% if detail %}<pre class="detail" id="errDetail">{{ detail }}</pre><button class="btn btn-outline-secondary btn-sm" id="copyBtn"><i class="bi bi-clipboard"></i> 复制报错</button>
+<script>if (window.otCopyBtn) { otCopyBtn(document.getElementById('copyBtn'), function () { return document.getElementById('errDetail').textContent; }); }</script>{% endif %}
+<div class="mt-3"><a href="{{ link or '/' }}" class="btn btn-primary btn-sm">{{ '去登录' if link else '回首页' }}</a> <a href="javascript:history.back()" class="btn btn-outline-secondary btn-sm">返回</a></div>
+{% endblock %}

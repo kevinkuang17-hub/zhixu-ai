@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ o.member }} · {{ '打卡「%s」'|format(o.title) if kind == 'checkin' else '作业打卡' }}</title>
+{# ★ 2026-10-22 打卡 / 作业分享页：发到微信群 / 钉钉群里点开看（不登录、凭签名、30 天有效） #}
+<style>
+:root{--bg:#F6F8FB;--card:#fff;--fg:#1F2937;--sub:#6B7280;--pri:#2F80ED;--ok:#16A34A;--bad:#DC2626;--line:#E5E7EB}
+@media (prefers-color-scheme:dark){:root{--bg:#0F172A;--card:#1E293B;--fg:#E5E7EB;--sub:#94A3B8;--line:#334155}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:640px;margin:0 auto;padding:16px}
+.card{background:var(--card);border-radius:14px;padding:16px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+h1{font-size:20px;margin:0 0 4px}.sub{color:var(--sub);font-size:14px}
+.score{font-size:44px;font-weight:800;color:var(--pri);line-height:1.1}.stars{font-size:26px;letter-spacing:4px}
+video,img{width:100%;border-radius:10px;background:#000;display:block}img{background:transparent;margin-bottom:8px}
+.it{border-top:1px solid var(--line);padding:6px 0;font-size:14px}.ok{color:var(--ok)}.bad{color:var(--bad)}
+</style></head><body><div class="wrap">
+<div class="card">
+  <h1>{{ o.member }} · {{ o.day }}</h1>
+  <div class="sub">{% if kind == 'checkin' %}每日打卡「{{ o.title }}」{% else %}作业打卡{% if o.subject %}（{{ o.subject }}）{% endif %}{% endif %}</div>
+  {% if kind == 'checkin' %}{% set sc = o.parent_score if o.parent_score is not none else o.score %}
+  <div style="display:flex;align-items:center;gap:16px;margin-top:10px">
+    <div class="score">{{ sc if sc is not none else '—' }}<span style="font-size:18px"> 分</span></div>
+    <div class="stars">{% for i in range(3) %}{{ '⭐' if (sc or 0) >= [passline, 75, 90][i] else '☆' }}{% endfor %}</div></div>
+  {% if pub.detail %}<div class="sub" style="margin-top:6px">
+    {% if o.kind in ('read_cn', 'read_en') %}读对 {{ pub.detail.matched }} / {{ pub.detail.total }}{% if pub.detail.missed %}；漏读：{{ pub.detail.missed[:12]|join('、') }}{% endif %}
+    {% else %}{{ pub.detail.desc }}{% if o.kind == 'sport' and o.self_count is not none %}；完成 {{ o.self_count }} 次{% endif %}{% endif %}</div>{% endif %}
+  {% else %}
+  <div class="score" style="margin-top:10px">{{ o.n_right or 0 }} / {{ o.n_items or 0 }}<span style="font-size:18px"> 题对</span></div>
+  {% if o.topics %}<div class="sub">知识点：{{ o.topics }}</div>{% endif %}
+  {% endif %}
+</div>
+{% if files %}<div class="card">
+  {% if kind == 'checkin' %}<video src="{{ files[0] }}" controls playsinline preload="metadata"></video>
+  {% else %}{% for u in files %}<img src="{{ u }}" alt="作业照片 {{ loop.index }}" loading="lazy">{% endfor %}{% endif %}
+</div>{% else %}<div class="card sub">{{ '视频' if kind == 'checkin' else '照片' }}已超过保留天数，已删除</div>{% endif %}
+{% if kind == 'homework' and pub['items'] %}<div class="card"><div style="font-weight:700;margin-bottom:4px">逐题批改</div>
+  {% for it in pub['items'] %}<div class="it"><span class="{{ 'ok' if it.is_correct else 'bad' }}">{{ '✔' if it.is_correct else '✘' }}</span>
+    {{ it.no }}. {{ it.question }}　<span class="sub">答：{{ it.student_answer }}{% if not it.is_correct %}；正确：{{ it.correct_answer }}{% endif %}</span></div>{% endfor %}
+</div>{% endif %}
+<div class="sub" style="text-align:center">家庭答题 · 链接 30 天内有效</div>
+</div></body></html>

@@ -1,0 +1,74 @@
+{# ★ 2026-10-22「打卡作业需要可以自动发的微信群，比如视频，照片等等」：每日打卡 / 作业与打卡两页共用 #}
+{% set _gps = lq_grp_list() %}
+<div class="card mb-3"><div class="card-header py-2 d-flex justify-content-between align-items-center">
+  <span class="fw-semibold"><i class="bi bi-send"></i> 自动发到群 {% if _gps %}<span class="badge bg-success">{{ _gps|selectattr('enabled')|list|length }} 个群</span>{% endif %}</span>
+  <button class="btn btn-sm btn-outline-primary" type="button" data-bs-toggle="collapse" data-bs-target="#lqGrpBox">设置</button></div>
+<div class="collapse" id="lqGrpBox"><div class="card-body small">
+  <div class="text-secondary mb-2">打卡 / 作业打完分后自动发到群：<b>企业微信群机器人</b>能直接发文字 + 照片 + 视频；<b>钉钉 / 飞书群机器人</b>发图文卡片 + 观看链接。
+    <b>个人微信群</b>：选「电脑微信」填群名 —— 孩子在电脑锁屏里打完卡，电脑马上弹出微信、打开这个群、粘好视频 / 照片，孩子只要点「发送」（电脑端 2.58 起）；
+    家长在手机上点打卡详情里的「转发」也能直接弹出微信分享。
+    <span class="ms-1" title="企业微信：群聊右上角 → 群机器人 → 添加 → 复制 Webhook 地址；钉钉：群设置 → 机器人 → 自定义（安全设置选「加签」，把密钥填下面）；飞书：群设置 → 群机器人 → 自定义机器人">ⓘ 怎么拿机器人地址</span></div>
+  {% for g in _gps %}
+  <div class="border rounded p-2 mb-2 d-flex flex-wrap gap-2 align-items-center">
+    <b>{{ g.name }}</b><span class="badge bg-light text-dark">{{ {'wecom': '企业微信', 'dingtalk': '钉钉', 'feishu': '飞书', 'wechat_pc': '电脑微信（孩子点发送）'}.get(g.kind, g.kind) }}</span>
+    <span class="badge {{ 'bg-success' if g.enabled else 'bg-secondary' }}">{{ '启用' if g.enabled else '停用' }}</span>
+    <span class="text-secondary">{{ '视频打卡' if g.send_checkin }}{{ ' · 作业照片' if g.send_homework }}{{ ' · 只发达标的' if g.only_pass }}{{ ' · 孩子：' ~ g.members if g.members }}</span>
+    {% if g.last_at %}<span class="text-secondary">最近：{{ g.last_at.strftime('%m-%d %H:%M') }} {{ g.last_msg }}</span>{% endif %}
+    <span class="ms-auto d-flex gap-1">
+      {% for act, lab, cls in [('test', '发测试', 'outline-primary'), ('toggle', '停用' if g.enabled else '启用', 'outline-secondary'), ('delete', '删除', 'outline-danger')] %}
+      <form method="post" action="{{ url_for('lq_group_push') }}" {% if act == 'delete' %}onsubmit="event.preventDefault(); var f=this; otConfirm('删除这个群的自动推送？', '删除').then(function(y){ if (y) f.submit(); });"{% endif %}><input type="hidden" name="act" value="{{ act }}"><input type="hidden" name="gid" value="{{ g.id }}"><input type="hidden" name="back" value="{{ request.full_path }}">
+        <button class="btn btn-sm btn-{{ cls }}">{{ lab }}</button></form>{% endfor %}</span>
+  </div>{% endfor %}
+  <form method="post" action="{{ url_for('lq_group_push') }}" class="row g-2 mt-1"><input type="hidden" name="act" value="save"><input type="hidden" name="back" value="{{ request.full_path }}">
+    <div class="col-6 col-md-2"><select name="kind" class="form-select form-select-sm">{% for k, t in lq_grp_kinds %}<option value="{{ k }}">{{ t }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-md-2"><input name="name" class="form-control form-control-sm" placeholder="群名（如：二年级 3 班）" maxlength="60"></div>
+    <div class="col-12 col-md-4"><input name="webhook" class="form-control form-control-sm" placeholder="机器人地址 https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=…（电脑微信不用填）" data-std="off"></div>
+    <div class="col-12 col-md-4"><input name="secret" class="form-control form-control-sm" placeholder="钉钉 / 飞书「加签」密钥（没开加签就不填）" data-std="off"></div>
+    <div class="col-12 d-flex flex-wrap gap-3 align-items-center">
+      <label><input type="checkbox" name="send_checkin" value="1" checked> 视频打卡</label>
+      <label><input type="checkbox" name="send_homework" value="1" checked> 作业照片</label>
+      <label><input type="checkbox" name="only_pass" value="1"> 只发达标的</label>
+      <label><input type="checkbox" name="with_media" value="1" checked> 带视频 / 照片本身（企业微信）</label>
+      <span>只发这些孩子（不选 = 全部）：</span>{% for m in lq_grp_members() %}<label><input type="checkbox" name="members" value="{{ m }}"> {{ m }}</label>{% endfor %}
+      <button class="btn btn-sm btn-primary ms-auto">保存</button></div>
+  </form>
+</div></div></div>
+<script>
+// ★ 2026-10-22「点开分享把微信集成一起：点转发弹出微信，转发完成回到后台，前台不展示」
+//   手机：直接把视频 / 照片文件交给系统分享面板（选「微信」→ 选群 → 发送），发完回到这页，后台记一笔，页面上不弹链接；
+//   手机不支持分享文件时退回分享「文字 + 观看链接」；
+//   电脑：照片直接复制进剪贴板、文字一起复制，然后拉起电脑版微信（weixin://），在群里 Ctrl+V 即可；视频文件会下载好，拖进微信即可。
+window.lqShare = function (t, id) {
+  function done(via) {
+    var fd = new FormData(); fd.append('t', t); fd.append('id', id); fd.append('via', via);
+    fetch('{{ url_for('lq_share_done') }}', { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-CSRFToken': (document.querySelector('meta[name=csrf-token]') || {}).content || '' } }).catch(function () {});
+  }
+  fetch('{{ url_for('lq_share_link') }}?t=' + t + '&id=' + id, { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (r) {
+    if (!r.ok) { return; }
+    var text = r.text + '\n👉 点开看：' + r.url;
+    var mobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+    var small = (r.files || []).filter(function (f) { return f.size <= 60 * 1024 * 1024; }).slice(0, 9);
+    if (mobile && navigator.share) {
+      Promise.all(small.map(function (f) { return fetch(f.url).then(function (x) { return x.blob(); }).then(function (b) { return new File([b], f.name, { type: f.type }); }); }))
+        .then(function (files) {
+          var data = (files.length && navigator.canShare && navigator.canShare({ files: files })) ? { files: files, text: r.text } : { title: '打卡分享', text: text };
+          return navigator.share(data);
+        }).then(function () { done('share'); }).catch(function () { /* 取消分享就算了，不弹东西 */ });
+      return;
+    }
+    var img = small.filter(function (f) { return /^image\//.test(f.type); })[0];
+    var vid = small.filter(function (f) { return /^video\//.test(f.type); })[0];
+    var copy = img && window.ClipboardItem ? fetch(img.url).then(function (x) { return x.blob(); }).then(function (b) {
+        return createImageBitmap(b).then(function (bm) { var c = document.createElement('canvas'); c.width = bm.width; c.height = bm.height; c.getContext('2d').drawImage(bm, 0, 0);
+          return new Promise(function (ok) { c.toBlob(ok, 'image/png'); }); }); }).then(function (png) {
+        return navigator.clipboard.write([new ClipboardItem({ 'image/png': png, 'text/plain': new Blob([text], { type: 'text/plain' }) })]); })
+      : (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject());
+    copy.catch(function () { return navigator.clipboard && navigator.clipboard.writeText(text); }).then(function () {
+      if (vid) { var a = document.createElement('a'); a.href = vid.url; a.download = vid.name; document.body.appendChild(a); a.click(); a.remove(); }
+      var w = document.createElement('a'); w.href = 'weixin://'; document.body.appendChild(w); w.click(); w.remove();
+      done('desktop');
+      if (window.otToast) { otToast(vid ? '已打开微信：在群里 Ctrl+V 粘贴文字，把刚下载的视频拖进去' : '已打开微信：在群里 Ctrl+V 粘贴即可'); }
+    }).catch(function () { otAsk('转发到微信群', '复制下面这段发到群里：', text); });
+  });
+};
+</script>

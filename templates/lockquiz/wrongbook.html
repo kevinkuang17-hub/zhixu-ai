@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}错题本 · 家庭答题{% endblock %}
+{% block page_title %}错题本{% endblock %}
+{% block content %}
+{# ★ 2026-09-25 现场：「学生做错了需要把错题集中起来，再给学生做」。孩子答错的题自动进本；以后答题约三成拿错题重练，
+   连续答对 {{ streak }} 次算「已掌握」自动移出；错 {{ hard }} 次以上的算难题，出题时直接给提示。 #}
+<form class="row g-2 mb-3" method="get">
+  <div class="col-6 col-md-3"><select name="member" class="form-select form-select-sm"><option value="">全部孩子</option>
+    {% for m in members %}<option {% if f.member == m %}selected{% endif %}>{{ m }}</option>{% endfor %}</select></div>
+  <div class="col-6 col-md-3"><select name="subject" class="form-select form-select-sm"><option value="">全部科目</option>
+    {% for s in subjects %}<option {% if f.subject == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></div>
+  <div class="col-6 col-md-3"><select name="status" class="form-select form-select-sm">
+    <option value="" {% if not f.status %}selected{% endif %}>还没掌握</option><option value="mastered" {% if f.status == 'mastered' %}selected{% endif %}>已掌握</option>
+    <option value="all" {% if f.status == 'all' %}selected{% endif %}>全部</option></select></div>
+  <div class="col-6 col-md-3"><button class="btn btn-primary btn-sm">查看</button></div>
+</form>
+<div class="small text-secondary mb-2">答错自动进本；答题时约三成是错题重练，连续答对 {{ streak }} 次自动算掌握。错了 {{ hard }} 次以上的标「难题」，孩子答题时会直接看到提示。</div>
+<div class="card"><div class="table-responsive"><table class="table table-sm align-middle mb-0" id="lqWrongTable">
+  <thead class="table-light"><tr><th>孩子</th><th>科目</th><th>题目</th><th>正确答案</th><th class="text-end">错了几次</th><th>状态</th><th>最近答错</th><th></th></tr></thead>
+  <tbody>{% for w in items %}{% set q = qs[w.id] %}
+    <tr><td>{{ w.member }}</td><td>{{ w.subject }}</td>
+      <td class="small" style="max-width:360px;white-space:pre-line">{{ q.text or '' }}{% if w.unit %}<div class="text-secondary">{{ w.unit }}</div>{% endif %}</td>
+      <td class="fw-semibold">{{ q.answer }}</td><td class="text-end">{{ w.wrong_times }}</td>
+      <td>{% if w.mastered %}<span class="badge bg-success">已掌握</span>{% elif w.wrong_times >= hard %}<span class="badge bg-danger">难题</span>
+          {% else %}<span class="badge bg-warning text-dark">重练中{% if w.right_streak %} · 连对 {{ w.right_streak }}{% endif %}</span>{% endif %}</td>
+      <td class="small">{{ w.last_wrong_at.strftime('%m-%d %H:%M') if w.last_wrong_at else '' }}</td>
+      <td class="text-nowrap"><form method="post" class="d-inline"><input type="hidden" name="wid" value="{{ w.id }}">
+        {% if w.mastered %}<button name="act" value="reset" class="btn btn-sm btn-outline-secondary">再练</button>
+        {% else %}<button name="act" value="master" class="btn btn-sm btn-outline-success">标为掌握</button>{% endif %}
+        <button name="act" value="delete" class="btn btn-sm btn-outline-danger">删除</button></form></td></tr>
+  {% else %}<tr><td colspan="8" class="text-center text-secondary py-4">没有错题 👍</td></tr>{% endfor %}</tbody>
+</table></div></div>
+{% endblock %}

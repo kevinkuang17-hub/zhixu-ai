@@ -1,0 +1,152 @@
+const { app, BrowserWindow, shell } = require('electron');
+const path = require('path');
+const fs = require('fs');
+
+const PRODUCT_NAME = '知序 AI';
+const PRODUCT_VERSION = app.getVersion();
+const DEFAULT_URL = process.env.ZHIXU_URL || 'https://portal.aikstar.com';
+const TERMS_VERSION = '2026-12-01';
+const PRIVACY_VERSION = '2026-12-01';
+const TERMS_URL = 'https://portal.aikstar.com/legal/terms';
+const PRIVACY_URL = 'https://portal.aikstar.com/legal/privacy';
+const ICON_PNG = path.join(__dirname, 'build', 'icon.png');
+const WINDOW_ICON = process.platform === 'win32' ? path.join(__dirname, 'build', 'icon.ico') : ICON_PNG;
+
+let win = null;
+
+app.setName(PRODUCT_NAME);
+if (process.platform === 'win32') app.setAppUserModelId('cc.zhixu.ai');
+
+function configPath() {
+  return path.join(app.getPath('userData'), 'config.json');
+}
+function readConfig() {
+  try { return JSON.parse(fs.readFileSync(configPath(), 'utf8')); }
+  catch (_) { return {}; }
+}
+function saveConfig(data) {
+  fs.mkdirSync(path.dirname(configPath()), { recursive: true });
+  fs.writeFileSync(configPath(), JSON.stringify(data, null, 2), { mode: 0o600 });
+}
+function validBaseUrl(value) {
+  try {
+    const u = new URL(value);
+    return (u.protocol === 'https:' ||
+      (u.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(u.hostname))) &&
+      !u.username && !u.password;
+  } catch (_) { return false; }
+}
+function consentIsCurrent(cfg) {
+  return cfg.acceptedTermsVersion === TERMS_VERSION &&
+    cfg.acceptedPrivacyVersion === PRIVACY_VERSION &&
+    Boolean(cfg.consentAcceptedAt);
+}
+function createMainWindow(url) {
+  win = new BrowserWindow({
+    width: 1440, height: 920, minWidth: 1024, minHeight: 680,
+    title: `${PRODUCT_NAME} · V${PRODUCT_VERSION}`,
+    icon: WINDOW_ICON,
+    backgroundColor: '#f7f9fc',
+    autoHideMenuBar: true,
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      preload: path.join(__dirname, 'preload.js')
+    }
+  });
+  win.loadURL(url);
+  win.webContents.setWindowOpenHandler(({ url: target }) => {
+    if (target.startsWith('https://')) shell.openExternal(target);
+    return { action: 'deny' };
+  });
+  win.on('closed', () => { win = null; });
+}
+function createConsentWindow() {
+  const logo = fs.readFileSync(ICON_PNG).toString('base64');
+  const html = `<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>欢迎使用知序 AI</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(135deg,#edf4ff,#f8fbff);font:15px -apple-system,BlinkMacSystemFont,"Microsoft YaHei",sans-serif;color:#172033;padding:28px}
+main{max-width:700px;margin:0 auto;background:#fff;border:1px solid #e5eaf3;border-radius:22px;padding:30px;box-shadow:0 18px 55px #1e3a8a16}
+.brand{display:flex;align-items:center;gap:14px;margin-bottom:20px}.brand img{width:62px;height:62px}.brand h1{font-size:25px;margin:0}.sub{color:#64748b;margin-top:4px}
+h2{font-size:18px;margin:22px 0 8px}.intro{color:#475569;line-height:1.75}
+.notice{background:#eff6ff;border:1px solid #dbeafe;border-radius:12px;padding:13px 15px;line-height:1.7;margin:16px 0}
+.checks{display:grid;gap:13px;margin:20px 0}.check{display:flex;align-items:flex-start;gap:10px;line-height:1.65}.check input{margin-top:5px;width:17px;height:17px;accent-color:#2563eb;flex:none}
+a{color:#1d4ed8;text-decoration:none}a:hover{text-decoration:underline}
+.actions{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:22px}.version{font-size:12px;color:#94a3b8}
+button{border:0;border-radius:10px;padding:12px 24px;background:#2563eb;color:white;font-weight:600;font-size:15px;cursor:pointer}
+button:disabled{background:#a8b7d2;cursor:not-allowed}.foot{font-size:12px;color:#94a3b8;margin-top:17px;line-height:1.6}
+</style></head><body><main>
+<div class="brand"><img src="data:image/png;base64,${logo}" alt="知序 AI Logo"><div><h1>知序 AI</h1><div class="sub">家庭学习管理平台 · Windows 桌面客户端</div></div></div>
+<h2>欢迎使用知序 AI</h2>
+<p class="intro">桌面客户端与知序 AI 网页版使用同一账号和在线数据。首次使用前，请阅读并确认以下协议与隐私事项。</p>
+<div class="notice"><b>儿童隐私说明</b><br>孩子照片仅用于家长或监护人主动使用的家庭学习管理功能，不用于广告、公开展示或出售。照片可能保存在系统部署的存储及必要的数据备份中。启用第三方 AI 或云服务时，应以系统公布的隐私政策及专项告知为准。</div>
+<div class="checks">
+<label class="check"><input id="terms" type="checkbox"><span>我已阅读并同意 <a href="${TERMS_URL}" target="_blank">《用户协议》</a></span></label>
+<label class="check"><input id="privacy" type="checkbox"><span>我已阅读并同意 <a href="${PRIVACY_URL}" target="_blank">《隐私政策》</a>，并知悉儿童照片及个人信息的处理说明。</span></label>
+</div>
+<div class="actions"><span class="version">知序 AI V${PRODUCT_VERSION} · 协议版本 ${TERMS_VERSION}</span><button id="continue" disabled>同意并继续</button></div>
+<div class="foot">如不同意以上协议，请关闭本程序。你也可以随时在登录页面重新查阅协议。首次启动确认保存在当前 Windows 用户配置中；登录后仍需按网页端要求完成账号协议确认。</div>
+</main><script>
+const t=document.getElementById('terms'),p=document.getElementById('privacy'),b=document.getElementById('continue');
+function update(){b.disabled=!(t.checked&&p.checked)}
+t.addEventListener('change',update);p.addEventListener('change',update);
+b.addEventListener('click',()=>{if(t.checked&&p.checked)location.href='zhixu-consent://accept?terms=1&privacy=1'});
+</script></body></html>`;
+  const consentWindow = new BrowserWindow({
+    width: 780, height: 760, minWidth: 700, minHeight: 680,
+    resizable: true, title: `${PRODUCT_NAME} · 首次使用确认`,
+    icon: WINDOW_ICON, autoHideMenuBar: true,
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
+  });
+  win = consentWindow;
+  consentWindow.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
+  consentWindow.webContents.setWindowOpenHandler(({ url: target }) => {
+    if (target === TERMS_URL || target === PRIVACY_URL) shell.openExternal(target);
+    return { action: 'deny' };
+  });
+  consentWindow.webContents.on('will-navigate', (event, target) => {
+    if (!target.startsWith('zhixu-consent://accept')) return;
+    event.preventDefault();
+    let accepted = false;
+    try {
+      const u = new URL(target);
+      accepted = u.searchParams.get('terms') === '1' && u.searchParams.get('privacy') === '1';
+    } catch (_) {}
+    if (!accepted) return;
+    const cfg = readConfig();
+    saveConfig({
+      ...cfg,
+      acceptedTermsVersion: TERMS_VERSION,
+      acceptedPrivacyVersion: PRIVACY_VERSION,
+      consentAcceptedAt: new Date().toISOString(),
+      serverUrl: validBaseUrl(cfg.serverUrl) ? cfg.serverUrl.replace(/\/$/, '') : DEFAULT_URL
+    });
+    const serverUrl = validBaseUrl(cfg.serverUrl) ? cfg.serverUrl.replace(/\/$/, '') : DEFAULT_URL;
+    win = null;
+    consentWindow.close();
+    createMainWindow(serverUrl);
+  });
+  consentWindow.on('closed', () => {
+    if (win === consentWindow) win = null;
+    if (!consentIsCurrent(readConfig())) app.quit();
+  });
+}
+function openApplication() {
+  const cfg = readConfig();
+  const url = validBaseUrl(cfg.serverUrl) ? cfg.serverUrl.replace(/\/$/, '') : DEFAULT_URL;
+  if (!consentIsCurrent(cfg)) createConsentWindow();
+  else createMainWindow(url);
+}
+app.whenReady().then(() => {
+  openApplication();
+  app.on('activate', () => {
+    if (!BrowserWindow.getAllWindows().length) openApplication();
+  });
+});
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit();
+});

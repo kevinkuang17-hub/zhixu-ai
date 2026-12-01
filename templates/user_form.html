@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}{{ '编辑账号' if u else '新建账号' }}{% endblock %}
+{% block page_title %}{{ '编辑账号' if u else '新建账号' }}{% endblock %}
+{% block content %}
+<div class="card" style="max-width:720px"><div class="card-body">
+<form method="post">
+  <div class="row g-2">
+    <div class="col-md-6"><label class="form-label small">账号</label><input name="username" class="form-control form-control-sm" value="{{ u.username if u else '' }}" required></div>
+    <div class="col-md-6"><label class="form-label small">名字</label><input name="display_name" class="form-control form-control-sm" value="{{ u.display_name if u else '' }}"></div>
+    <div class="col-md-6"><label class="form-label small">{{ '重设密码（不改留空）' if u else '密码' }}</label><input name="password" type="password" class="form-control form-control-sm" autocomplete="new-password"></div>
+    <div class="col-md-3"><label class="form-label small">角色</label><select name="role" class="form-select form-select-sm">
+      <option value="user" {% if not u or u.role != 'admin' %}selected{% endif %}>家长</option><option value="admin" {% if u and u.role == 'admin' %}selected{% endif %}>管理员</option></select></div>
+    <div class="col-md-3"><label class="form-label small">状态</label><select name="active" class="form-select form-select-sm">
+      <option value="1" {% if not u or u.is_active_employee %}selected{% endif %}>正常</option><option value="0" {% if u and not u.is_active_employee %}selected{% endif %}>停用</option></select></div>
+  </div>
+  <div class="mt-3 small fw-semibold">权限（管理员自动全部有）</div>
+  <div class="row g-1 mt-1">{% for p, l in perms %}<div class="col-md-4"><div class="form-check small">
+    <input class="form-check-input" type="checkbox" name="perm_{{ p }}" id="p_{{ loop.index }}" {% if u and p in u.perm_set() %}checked{% endif %}><label class="form-check-label" for="p_{{ loop.index }}">{{ l }}</label></div></div>{% endfor %}</div>
+  {% if u and u.crm_uid %}<div class="small text-secondary mt-2">这个账号和 CRM 账号 #{{ u.crm_uid }} 对应：下次从 CRM 进来时，权限会按 CRM 那边重新同步。</div>{% endif %}
+  <div class="mt-3"><button class="btn btn-primary btn-sm">保存</button> <a href="{{ url_for('users') }}" class="btn btn-outline-secondary btn-sm">返回</a></div>
+</form>
+</div></div>
+{% endblock %}

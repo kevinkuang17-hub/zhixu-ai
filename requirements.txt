@@ -1,0 +1,18 @@
+# 家庭答题（独立系统）运行依赖（Dockerfile 装这些；和 CRM 镜像里同名包同版本口径）
+flask
+flask-sqlalchemy
+flask-login
+werkzeug
+sqlalchemy
+pymysql
+gunicorn
+pillow
+qrcode
+pypdf
+openpyxl
+xlrd
+imageio-ffmpeg
+rapidocr-onnxruntime
+python-docx
+pytesseract
+reportlab

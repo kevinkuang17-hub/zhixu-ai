@@ -1,0 +1,14 @@
+{% extends "auth_base.html" %}
+{% block title %}二次认证{% endblock %}
+{% block body %}
+<h5 class="mb-3"><i class="bi bi-shield-lock text-success"></i> 输入动态码</h5>
+<p class="small text-secondary">打开手机上的认证器 App，输入「{{ APP_NAME }}」那一条当前显示的 6 位码。</p>
+{% if err %}<div class="alert alert-warning py-2 small">{{ err }}</div>{% endif %}
+<form method="post">
+  <input name="code" class="form-control form-control-lg text-center mb-3" inputmode="numeric" maxlength="6" autocomplete="one-time-code" style="letter-spacing:6px" placeholder="······" autofocus required>
+  <div class="form-check text-start mb-3 small"><input class="form-check-input" type="checkbox" name="trust" value="1" id="trust">
+    <label class="form-check-label" for="trust">信任此设备（30 天内在这台浏览器登录免动态码；公共电脑不要勾）</label></div>
+  <button class="btn btn-success w-100">验证并登录</button>
+</form>
+<div class="small mt-3"><a href="{{ url_for('login') }}">返回重新登录</a></div>
+{% endblock %}
