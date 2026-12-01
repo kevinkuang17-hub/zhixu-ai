@@ -4,7 +4,7 @@ services:
       context: .
       args:
         BASE: ${PYTHON_BASE_IMAGE:-python:3.11-slim}
-    image: zhixu-ai:0.7.0
+    image: zhixu-ai:0.8.0
     container_name: zhixu-ai
     restart: unless-stopped
     ports:
@@ -13,6 +13,7 @@ services:
       - ./data/instance:/data/instance
       - ./data/media:/data/media
       - ./data/backups:/data/backups
+      - ./static/updates:/app/static/updates:ro
     environment:
       LQ_INSTANCE: /data/instance
       LQ_MEDIA_DIR: /data/media

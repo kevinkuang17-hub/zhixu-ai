@@ -1,4 +1,5 @@
-const { app, BrowserWindow, shell } = require('electron');
+const { app, BrowserWindow, shell, dialog } = require('electron');
+const { autoUpdater } = require('electron-updater');
 const path = require('path');
 const fs = require('fs');
 
@@ -135,6 +136,82 @@ b.addEventListener('click',()=>{if(t.checked&&p.checked)location.href='zhixu-con
     if (!consentIsCurrent(readConfig())) app.quit();
   });
 }
+
+function configureAutoUpdates() {
+  // Only the packaged Windows build has a published generic update feed.
+  if (!app.isPackaged || process.platform !== 'win32') return;
+
+  autoUpdater.autoDownload = false;
+  autoUpdater.autoInstallOnAppQuit = false;
+  autoUpdater.allowDowngrade = false;
+
+  let promptOpen = false;
+  autoUpdater.on('error', (error) => {
+    console.error('[Zhixu AI updater]', error);
+    if (win && !win.isDestroyed()) win.setProgressBar(-1);
+  });
+
+  autoUpdater.on('update-available', async (info) => {
+    if (!win || win.isDestroyed() || promptOpen) return;
+    promptOpen = true;
+    try {
+      const result = await dialog.showMessageBox(win, {
+        type: 'info',
+        title: '知序 AI 更新',
+        message: `发现知序 AI 新版本 V${info.version}`,
+        detail: '下载完成后可以立即安装，也可以稍后安装。',
+        buttons: ['下载更新', '稍后'],
+        defaultId: 0,
+        cancelId: 1,
+        noLink: true
+      });
+      if (result.response === 0) await autoUpdater.downloadUpdate();
+    } catch (error) {
+      console.error('[Zhixu AI updater]', error);
+    } finally {
+      promptOpen = false;
+    }
+  });
+
+  autoUpdater.on('download-progress', (progress) => {
+    if (win && !win.isDestroyed()) win.setProgressBar(Math.max(0, Math.min(1, progress.percent / 100)));
+  });
+
+  autoUpdater.on('update-downloaded', async (info) => {
+    if (win && !win.isDestroyed()) win.setProgressBar(-1);
+    if (!win || win.isDestroyed() || promptOpen) return;
+    promptOpen = true;
+    try {
+      const result = await dialog.showMessageBox(win, {
+        type: 'info',
+        title: '知序 AI 更新已就绪',
+        message: `V${info.version} 已下载完成`,
+        detail: '现在重启安装，或稍后退出程序时自动安装。',
+        buttons: ['立即重启安装', '稍后安装'],
+        defaultId: 0,
+        cancelId: 1,
+        noLink: true
+      });
+      if (result.response === 0) {
+        autoUpdater.quitAndInstall(false, true);
+      } else {
+        autoUpdater.autoInstallOnAppQuit = true;
+      }
+    } catch (error) {
+      console.error('[Zhixu AI updater]', error);
+    } finally {
+      promptOpen = false;
+    }
+  });
+
+  const check = () => autoUpdater.checkForUpdates().catch((error) => {
+    console.error('[Zhixu AI updater] check failed', error);
+  });
+  setTimeout(check, 15000);
+  const timer = setInterval(check, 6 * 60 * 60 * 1000);
+  if (timer && typeof timer.unref === 'function') timer.unref();
+}
+
 function openApplication() {
   const cfg = readConfig();
   const url = validBaseUrl(cfg.serverUrl) ? cfg.serverUrl.replace(/\/$/, '') : DEFAULT_URL;
@@ -143,6 +220,7 @@ function openApplication() {
 }
 app.whenReady().then(() => {
   openApplication();
+  configureAutoUpdates();
   app.on('activate', () => {
     if (!BrowserWindow.getAllWindows().length) openApplication();
   });

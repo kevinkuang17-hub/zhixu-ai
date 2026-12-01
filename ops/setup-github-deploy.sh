@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+if [[ "$EUID" -ne 0 ]]; then
+  echo "请使用 root 执行：bash ops/setup-github-deploy.sh"
+  exit 1
+fi
+
+APP_DIR="/root/zhixu-ai"
+DEPLOY_USER="zhixu-deploy"
+KEY="/root/.ssh/zhixu-actions-deploy"
+
+[[ -d "$APP_DIR" ]] || { echo "找不到 $APP_DIR"; exit 1; }
+command -v visudo >/dev/null 2>&1 || { echo "缺少 visudo，请先安装 sudo"; exit 1; }
+
+if ! id "$DEPLOY_USER" >/dev/null 2>&1; then
+  useradd --create-home --shell /bin/bash "$DEPLOY_USER"
+fi
+
+install -d -o "$DEPLOY_USER" -g "$DEPLOY_USER" -m 700 "/home/$DEPLOY_USER/.ssh"
+install -d -o "$DEPLOY_USER" -g "$DEPLOY_USER" -m 700 "/home/$DEPLOY_USER/incoming"
+install -d -m 700 /root/.ssh
+
+if [[ ! -s "$KEY" ]]; then
+  ssh-keygen -t ed25519 -C "github-actions-zhixu-ai" -f "$KEY" -N ""
+fi
+
+PUB="$(cat "$KEY.pub")"
+AUTH="/home/$DEPLOY_USER/.ssh/authorized_keys"
+touch "$AUTH"
+grep -qxF "$PUB" "$AUTH" || printf '%s\n' "$PUB" >> "$AUTH"
+chown "$DEPLOY_USER:$DEPLOY_USER" "$AUTH"
+chmod 600 "$AUTH"
+
+install -m 0755 "$APP_DIR/ops/zhixu-deploy-root.sh" /usr/local/sbin/zhixu-deploy
+cat > /etc/sudoers.d/zhixu-deploy <<'SUDO'
+zhixu-deploy ALL=(root) NOPASSWD: /usr/local/sbin/zhixu-deploy
+SUDO
+chmod 440 /etc/sudoers.d/zhixu-deploy
+visudo -cf /etc/sudoers.d/zhixu-deploy
+
+echo
+echo "部署用户已创建：$DEPLOY_USER"
+echo "请将以下完整私钥保存到 GitHub 仓库 Actions Secret：VPS_SSH_KEY"
+echo "不要将私钥发给任何人或提交到 Git。"
+echo "----- PRIVATE KEY BEGIN -----"
+cat "$KEY"
+echo "----- PRIVATE KEY END -----"
+echo
+echo "GitHub Actions Secrets 还需要："
+echo "VPS_HOST=70.39.207.61"
+echo "VPS_SSH_PORT=22（如 SSH 使用其他端口，请填写实际端口）"
+echo "VPS_SSH_KNOWN_HOSTS 可选；可执行 ssh-keyscan -H 70.39.207.61 获取"
+echo
+echo "部署账号：$DEPLOY_USER"

@@ -14,13 +14,14 @@
           <div class="rounded-3 p-3 bg-primary-subtle text-primary"><i class="bi bi-windows fs-2"></i></div>
           <div><h5 class="mb-1">Windows 桌面客户端</h5><span class="badge text-bg-primary">Windows 10 / 11</span></div>
         </div>
-        <div class="fs-4 fw-bold mb-1">V{{ win_version }}</div>
+        <div class="fs-4 fw-bold mb-1">{% if win_ready %}V{{ win_version }}{% else %}自动发布版本{% endif %}</div>
         <div class="text-muted small mb-3">{{ win_notes or '知序 AI 官方桌面客户端' }}</div>
         {% if win_ready %}
           <div class="small text-muted mb-3">文件：{{ win_name }} · {{ (win_size / 1048576)|round(1) }} MB</div>
           <a class="btn btn-primary w-100" href="{{ url_for('download_windows_client') }}"><i class="bi bi-download me-2"></i>下载 Windows 安装包</a>
         {% else %}
-          <div class="alert alert-warning small mb-0">Windows 安装包正在构建或等待管理员发布，暂不可下载。</div>
+          <a class="btn btn-primary w-100" href="{{ url_for('static', filename='updates/windows/ZhixuAI-Setup-latest-x64.exe') }}"><i class="bi bi-download me-2"></i>下载最新版 Windows 安装包</a>
+          <div class="small text-muted mt-2">安装包由 GitHub Actions 自动构建和发布；如果首次发布尚未完成，请稍后刷新。</div>
         {% endif %}
       </div>
     </div>
