@@ -82,6 +82,7 @@ def _nav():
             it('admin_permissions', '统一权限中心', 'bi-shield-check', '_admin'),
             it('admin_downloads', '下载发布管理', 'bi-cloud-arrow-up', '_admin'),
             it('zhixu_release_status', '智能发布中心', 'bi-activity', '_admin'),
+            it('zhixu_system_health', '系统健康与安全', 'bi-shield-check', '_admin'),
             it('aiusage_page', 'AI 用量与费用', 'bi-cpu', '_admin'),
             it('oplog', '操作日志', 'bi-journal-text', '_admin')]},
     ]
@@ -330,6 +331,16 @@ def _published_clients():
 @app.route('/api/v1/brand')
 def zhixu_brand_api():
     return jsonify(name=get_brand(), version=str(A.VERSION)), 200, {'Cache-Control': 'no-store'}
+
+
+@app.route('/admin/system-health')
+@login_required
+def zhixu_system_health():
+    if current_user.role != 'admin':
+        abort(403)
+    from zhixu_health import collect_health
+    report = collect_health(A, db, _published_clients())
+    return render_template('zhixu/system_health.html', report=report, brand=get_brand(), version=A.VERSION), 200, {'Cache-Control': 'no-store'}
 
 
 @app.route('/admin/release-status')
