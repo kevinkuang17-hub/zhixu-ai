@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}智能发布中心{% endblock %}
+{% block page_title %}智能发布中心{% endblock %}
+{% block content %}
+<div class="container-fluid py-4" style="max-width:1100px">
+<h2>{{ brand }} · 智能发布中心</h2>
+<p class="text-muted">仅展示当前服务器可读取的发布文件；构建过程请查看 GitHub Actions。</p>
+<div class="row g-3">
+<div class="col-md-4"><div class="card p-4 h-100"><div class="text-muted">网页系统版本</div><h3>V{{ version }}</h3></div></div>
+{% for key,label in [('windows','Windows 客户端'),('chrome','Chrome 插件')] %}
+<div class="col-md-4"><div class="card p-4 h-100"><div class="text-muted">{{ label }}</div>
+{% if clients.get(key) %}<h3>V{{ clients[key].version }}</h3><span class="text-success">发布文件存在</span><p>{{ (clients[key].size / 1048576)|round(2) }} MB</p><small style="overflow-wrap:anywhere">SHA256：{{ clients[key].sha256 }}</small>
+{% else %}<h3>未自动发布</h3><span class="text-muted">等待有效构建产物</span>{% endif %}</div></div>
+{% endfor %}</div>
+<div class="card p-4 mt-3"><h5>发布与监控</h5><p>代码校验 → 构建 → 校验产物 → 部署 → 健康检查 → 发布</p>
+<div><a class="btn btn-primary" target="_blank" rel="noopener noreferrer" href="https://github.com/kevinkuang17-hub/zhixu-ai/actions">查看实时构建日志</a> <a class="btn btn-outline-secondary" href="{{ url_for('download_center') }}">下载中心</a></div></div></div>
+{% endblock %}
