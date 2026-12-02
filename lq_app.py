@@ -104,20 +104,6 @@ if not (_db_uri.startswith('mysql+pymysql://') or _db_uri.startswith('mysql://')
     raise RuntimeError('知序 AI 生产环境仅支持 MySQL；请设置有效的 LQ_DB_URI。')
 
 db.init_app(app)
-if app.config['SQLALCHEMY_DATABASE_URI'].startswith('sqlite'):
-    from sqlalchemy import event as _sa_event
-
-    def _sqlite_pragmas(dbapi_conn, _rec):
-        # SQLite：WAL（读不挡写）+ 等锁 15 秒；后台线程（AI 台词 / 字幕 / 每日课）和网页请求同时写时不报 database is locked
-        cur = dbapi_conn.cursor()
-        try:
-            cur.execute('PRAGMA journal_mode=WAL')
-            cur.execute('PRAGMA busy_timeout=15000')
-            cur.execute('PRAGMA synchronous=NORMAL')
-        finally:
-            cur.close()
-    with app.app_context():
-        _sa_event.listen(db.engine, 'connect', _sqlite_pragmas)
 logging.basicConfig(level=logging.INFO, format='%(asctime)s [%(levelname)s] %(message)s')
 log = logging.getLogger('lq')
 
