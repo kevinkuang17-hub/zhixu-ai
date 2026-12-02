@@ -29,7 +29,7 @@ jobs:
         run: python -m pip install --disable-pip-version-check Flask-SQLAlchemy Flask-Login PyMySQL
       - name: Python syntax check
         run: |
-          python -m compileall -q lq_app.py ai_balance.py lockquiz_rules.py lq_*.py teacher_planner.py teacher_question_generator.py zhixu_health.py tools crm_std
+          python -m compileall -q lq_app.py ai_balance.py lockquiz_rules.py lq_*.py teacher_planner.py teacher_question_generator.py teacher_analytics.py zhixu_health.py tools crm_std
       - name: Validate JSON manifests
         run: |
           python - <<'PY'
