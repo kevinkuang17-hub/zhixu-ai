@@ -520,6 +520,62 @@ def _school_access(school_id, roles=None):
     return school, membership
 
 
+def _school_class_analytics(school_id, classes):
+    class_ids = [x.id for x in classes]
+    if not class_ids:
+        return {'summary': {'expected_submissions': 0, 'submitted': 0, 'reviewed': 0,
+            'completion_percentage': 0.0, 'review_percentage': 0.0}, 'classes': []}
+    student_counts = dict(db.session.query(
+        ZhixuSchoolStudent.class_id, db.func.count(ZhixuSchoolStudent.id)
+    ).filter(ZhixuSchoolStudent.school_id == school_id,
+        ZhixuSchoolStudent.status == 'active',
+        ZhixuSchoolStudent.class_id.in_(class_ids)
+    ).group_by(ZhixuSchoolStudent.class_id).all())
+    assignment_counts = dict(db.session.query(
+        ZhixuSchoolAssignment.class_id, db.func.count(ZhixuSchoolAssignment.id)
+    ).filter(ZhixuSchoolAssignment.school_id == school_id,
+        ZhixuSchoolAssignment.status == 'published',
+        ZhixuSchoolAssignment.class_id.in_(class_ids)
+    ).group_by(ZhixuSchoolAssignment.class_id).all())
+    submission_counts = {}
+    rows = db.session.query(
+        ZhixuSchoolAssignment.class_id, ZhixuSchoolSubmission.status,
+        db.func.count(ZhixuSchoolSubmission.id)
+    ).join(ZhixuSchoolSubmission,
+        ZhixuSchoolSubmission.assignment_id == ZhixuSchoolAssignment.id
+    ).join(ZhixuSchoolStudent,
+        ZhixuSchoolStudent.id == ZhixuSchoolSubmission.student_id
+    ).filter(
+        ZhixuSchoolAssignment.school_id == school_id,
+        ZhixuSchoolAssignment.status == 'published',
+        ZhixuSchoolAssignment.class_id.in_(class_ids),
+        ZhixuSchoolStudent.school_id == school_id,
+        ZhixuSchoolStudent.status == 'active'
+    ).group_by(ZhixuSchoolAssignment.class_id, ZhixuSchoolSubmission.status).all()
+    for class_id, status, count in rows:
+        submission_counts[(class_id, status)] = int(count)
+    result, expected_total, submitted_total, reviewed_total = [], 0, 0, 0
+    for classroom in classes:
+        students = int(student_counts.get(classroom.id, 0))
+        assignments = int(assignment_counts.get(classroom.id, 0))
+        expected = students * assignments
+        submitted = submission_counts.get((classroom.id, 'submitted'), 0) + submission_counts.get((classroom.id, 'reviewed'), 0)
+        reviewed = submission_counts.get((classroom.id, 'reviewed'), 0)
+        result.append({'class_id': classroom.id, 'name': classroom.name, 'grade': classroom.grade,
+            'students': students, 'assignments': assignments, 'expected_submissions': expected,
+            'submitted': submitted, 'reviewed': reviewed,
+            'completion_percentage': round(submitted / expected * 100, 1) if expected else 0.0,
+            'review_percentage': round(reviewed / submitted * 100, 1) if submitted else 0.0})
+        expected_total += expected
+        submitted_total += submitted
+        reviewed_total += reviewed
+    return {'summary': {'expected_submissions': expected_total, 'submitted': submitted_total,
+        'reviewed': reviewed_total,
+        'completion_percentage': round(submitted_total / expected_total * 100, 1) if expected_total else 0.0,
+        'review_percentage': round(reviewed_total / submitted_total * 100, 1) if submitted_total else 0.0},
+        'classes': result}
+
+
 def _school_counts(school):
     classes = ZhixuSchoolClass.query.filter_by(school_id=school.id, status='active').all()
     class_ids = [x.id for x in classes] or [-1]
@@ -792,8 +848,10 @@ def school_detail(school_id):
         'classes': len(classes), 'students': len(students), 'assignments': len(assignments),
         'submissions': ZhixuSchoolSubmission.query.filter(
             ZhixuSchoolSubmission.assignment_id.in_([x.id for x in assignments] or [-1])).count()}
+    school_analytics = _school_class_analytics(school.id, classes)
     return render_template('school_detail.html', brand=get_brand(), school=school, counts=counts,
-        classes=classes, members=members, students=students, assignments=assignments, is_admin=is_admin)
+        classes=classes, members=members, students=students, assignments=assignments,
+        school_analytics=school_analytics, is_admin=is_admin)
 
 
 @app.route('/school/assignments/<int:assignment_id>', methods=['GET', 'POST'])
@@ -1109,6 +1167,19 @@ def school_api_overview():
             ZhixuSchoolMembership.status == 'active', ZhixuSchool.status == 'active').all()
     return jsonify(ok=True, schools=[{'id': x.id, 'name': x.name, 'code': x.code,
         'counts': _school_counts(x)} for x in schools])
+
+
+@app.route('/api/v1/school/<int:school_id>/analytics')
+@login_required
+def school_api_analytics(school_id):
+    if current_user.role == 'student':
+        return jsonify(ok=False, error='permission_required'), 403
+    school, membership = _school_access(school_id)
+    classes_q = ZhixuSchoolClass.query.filter_by(school_id=school.id, status='active')
+    if membership and membership.role != 'school_admin':
+        classes_q = classes_q.filter_by(homeroom_teacher_id=current_user.id)
+    classes = classes_q.order_by(ZhixuSchoolClass.grade, ZhixuSchoolClass.name).all()
+    return jsonify(ok=True, analytics=_school_class_analytics(school.id, classes))
 
 
 @app.route('/api/v1/school/classes', methods=['POST'])
