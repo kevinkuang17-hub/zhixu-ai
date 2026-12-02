@@ -118,6 +118,7 @@ jobs:
           from sqlalchemy import create_engine, inspect, text
           from sqlalchemy.engine import URL
           import lq_models
+          import os, subprocess, sys, tempfile
 
           url = URL.create(
               "mysql+pymysql",
@@ -145,6 +146,30 @@ jobs:
           if "mariadb" in version.lower() or not version.startswith("8."):
               raise SystemExit("MySQL 8 required, got: " + version)
           print(f"MySQL schema OK: {len(tables)} tables on MySQL {version}")
+
+          # Exercise the one-time compatibility importer using a disposable legacy fixture.
+          fd, legacy_path = tempfile.mkstemp(suffix=".db")
+          os.close(fd)
+          legacy_engine = create_engine("sqlite:///" + legacy_path)
+          lq_models.db.metadata.create_all(legacy_engine)
+          with legacy_engine.begin() as legacy_conn:
+              legacy_conn.execute(lq_models.User.__table__.insert().values(
+                  username="mysql-migration-ci", password_hash="ci-test-hash"
+              ))
+          legacy_engine.dispose()
+          subprocess.run(
+              [sys.executable, "tools/migrate_legacy_sqlite_to_mysql.py", "--source", legacy_path],
+              check=True,
+              env=os.environ.copy(),
+          )
+          with engine.connect() as conn:
+              migrated = conn.execute(
+                  text("SELECT COUNT(*) FROM user WHERE username = 'mysql-migration-ci'")
+              ).scalar_one()
+          os.unlink(legacy_path)
+          if migrated != 1:
+              raise SystemExit("Legacy data import did not preserve the test user row")
+          print("One-time legacy import OK; target MySQL row verified.")
           engine.dispose()
           PY
 
