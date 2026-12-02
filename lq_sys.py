@@ -4517,6 +4517,8 @@ def _school_academics_admin(school_id):
 @app.route('/school/<int:school_id>/academics', methods=['GET', 'POST'])
 @login_required
 def school_academics(school_id):
+    if current_user.role in ('student', 'parent'):
+        abort(403)
     school, membership = _school_access(school_id)
     is_admin = current_user.role == 'admin' or bool(membership and membership.role == 'school_admin')
     if request.method == 'POST':
