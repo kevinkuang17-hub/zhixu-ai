@@ -987,6 +987,68 @@ def _student_learning_report(profile):
 
 @app.route('/student')
 @login_required
+def _student_mistake_review(profile, limit=50):
+    assignments = ZhixuSchoolAssignment.query.filter_by(
+        school_id=profile.school_id, class_id=profile.class_id, status='published'
+    ).order_by(ZhixuSchoolAssignment.published_at.desc()).all()
+    if not assignments:
+        return {'count': 0, 'items': []}
+    submissions = ZhixuSchoolSubmission.query.filter(
+        ZhixuSchoolSubmission.student_id == profile.id,
+        ZhixuSchoolSubmission.assignment_id.in_([x.id for x in assignments]),
+        ZhixuSchoolSubmission.status == 'reviewed'
+    ).all()
+    by_assignment = {x.id: x for x in assignments}
+    mistakes = []
+    for submission in submissions:
+        assignment = by_assignment.get(submission.assignment_id)
+        if not assignment:
+            continue
+        try:
+            questions = json.loads(assignment.questions_json or '[]')
+            answer_key = json.loads(assignment.answer_key_json or '{}').get('questions', {})
+            answers = json.loads(submission.answers_json or '{}')
+            if not isinstance(questions, list) or not isinstance(answer_key, dict) or not isinstance(answers, dict):
+                continue
+        except (TypeError, ValueError, AttributeError):
+            continue
+        for index, question in enumerate(questions):
+            if not isinstance(question, dict) or not isinstance(question.get('options'), list) or not question['options']:
+                continue
+            key = answer_key.get(str(index))
+            if not isinstance(key, dict):
+                continue
+            expected = key.get('answer')
+            actual = answers.get(str(index))
+            if expected in (None, '', []) or actual in (None, '', []):
+                continue
+            if question.get('type') == '多项选择题':
+                if not isinstance(expected, list) or not isinstance(actual, list):
+                    continue
+                is_correct = sorted(str(x).strip() for x in expected) == sorted(str(x).strip() for x in actual)
+                expected_value = [str(x)[:500] for x in expected]
+                actual_value = [str(x)[:500] for x in actual]
+            else:
+                if isinstance(expected, (list, dict)) or isinstance(actual, (list, dict)):
+                    continue
+                is_correct = str(expected).strip() == str(actual).strip()
+                expected_value = str(expected)[:500]
+                actual_value = str(actual)[:500]
+            if is_correct:
+                continue
+            mistakes.append({
+                'assignment_id': assignment.id, 'assignment_title': assignment.title,
+                'subject': (assignment.subject or '综合练习')[:80],
+                'question_index': index, 'stem': str(question.get('stem') or '')[:2000],
+                'options': [str(x)[:500] for x in question['options'][:12]],
+                'student_answer': actual_value, 'correct_answer': expected_value,
+                'explanation': str(key.get('explanation') or '')[:1000],
+                'reviewed_at': submission.reviewed_at.isoformat() if submission.reviewed_at else None,
+            })
+    mistakes.sort(key=lambda x: x['reviewed_at'] or '', reverse=True)
+    return {'count': len(mistakes), 'items': mistakes[:max(1, min(int(limit), 100))]}
+
+
 def student_portal():
     if current_user.role != 'student' or not current_user.has_perm('student.portal'):
         abort(403)
@@ -1003,9 +1065,10 @@ def student_portal():
         ZhixuSchoolSubmission.student_id == profile.id,
         ZhixuSchoolSubmission.assignment_id.in_([x.id for x in assignments] or [-1])).all()}
     learning_report = _student_learning_report(profile)
+    mistake_review = _student_mistake_review(profile)
     return render_template('student_portal.html', brand=get_brand(), profile=profile, school=school,
         classroom=classroom, assignments=assignments, submissions=submissions,
-        learning_report=learning_report)
+        learning_report=learning_report, mistake_review=mistake_review)
 
 
 @app.route('/student/change-password', methods=['GET', 'POST'])
@@ -1250,6 +1313,19 @@ def student_api_learning_report():
     if profile.school.status != 'active' or profile.classroom.status != 'active':
         abort(403)
     return jsonify(ok=True, report=_student_learning_report(profile))
+
+
+@app.route('/api/v1/student/mistakes')
+@login_required
+def student_api_mistakes():
+    if current_user.role != 'student' or not current_user.has_perm('student.portal'):
+        return jsonify(ok=False, error='permission_required'), 403
+    if current_user.is_initial_password:
+        return jsonify(ok=False, error='password_change_required'), 403
+    profile = ZhixuSchoolStudent.query.filter_by(user_id=current_user.id, status='active').first_or_404()
+    if profile.school.status != 'active' or profile.classroom.status != 'active':
+        abort(403)
+    return jsonify(ok=True, mistakes=_student_mistake_review(profile))
 
 
 @app.route('/api/v1/student/submissions', methods=['POST'])
