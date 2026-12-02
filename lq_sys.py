@@ -9,7 +9,6 @@ import base64
 import hashlib
 import hmac
 import json
-import math
 import os
 import re
 import secrets
@@ -34,6 +33,7 @@ from lq_models import (db, AuditLog, LoginFailLog, LoginTicket, LqNotice, LQ_PER
 from teacher_planner import normalize_lesson_request, build_lesson_prompt
 from teacher_question_generator import normalize_question_request, build_question_prompt, parse_question_response
 from teacher_analytics import build_learning_analytics
+from grading_review import normalize_review_score
 
 app = A.app
 log = A.log
@@ -1242,26 +1242,24 @@ def grading_review_record(record_id):
         query = query.filter_by(owner_id=current_user.id)
     row = query.first_or_404()
     data = request.get_json(silent=True) or {}
-    try:
-        total = float(data.get('total'))
-    except (TypeError, ValueError):
-        return jsonify(ok=False, error='invalid_score'), 400
-    if not math.isfinite(total) or not math.isfinite(float(row.full or 0)):
-        return jsonify(ok=False, error='invalid_score'), 400
-    if row.full <= 0 or total < 0 or total > row.full:
-        return jsonify(ok=False, error='score_out_of_range'), 400
+    total, validation_error = normalize_review_score(data.get('total'), row.full)
+    if validation_error:
+        return jsonify(ok=False, error=validation_error), 400
     previous = float(row.total or 0)
     row.total = round(total, 3)
     row.status = 'reviewed'
     db.session.commit()
     note = str(data.get('note') or '').strip()[:240]
-    A.audit(
-        'review', 'grading',
-        target='人工复核阅卷成绩',
-        detail='记录ID %s；原分 %.3f；复核分 %.3f；备注 %s' % (
-            row.id, previous, row.total, note or '无'),
-        user=current_user,
-    )
+    try:
+        A.audit(
+            'review', 'grading',
+            target='人工复核阅卷成绩',
+            detail='记录ID %s；原分 %.3f；复核分 %.3f；备注 %s' % (
+                row.id, previous, row.total, note or '无'),
+            user=current_user,
+        )
+    except Exception:
+        log.exception('grading review audit write failed after score commit')
     return jsonify(ok=True, id=row.id, total=row.total, full=row.full, status=row.status)
 
 
