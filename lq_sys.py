@@ -2513,7 +2513,7 @@ def _student_role_gate():
         'student_portal', 'student_change_password', 'student_assignment',
         'student_api_me', 'student_api_assignments', 'student_api_submit',
         'login', 'logout', 'index', 'app_portal', 'session_ping',
-        'legal_terms', 'legal_privacy', 'static', 'favicon', 'healthz',
+        'legal_terms', 'legal_privacy', 'static', 'favicon', 'healthz', 'std_page_js', 'std_head_css',
     }
     if request.endpoint not in allowed:
         abort(403)
