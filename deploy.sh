@@ -57,22 +57,22 @@ docker compose build zhixu-web
 docker compose stop zhixu-web >/dev/null 2>&1 || true
 
 say "启动私有 MySQL 8"
-docker compose up -d db
+docker compose up -d zhixu-mysql
 mysql_ok=0
 for _ in $(seq 1 90); do
   state="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' zhixu-mysql 2>/dev/null || true)"
   if [[ "$state" == "healthy" ]]; then mysql_ok=1; break; fi
   sleep 2
 done
-[[ "$mysql_ok" == 1 ]] || { docker compose logs --tail=120 db; die "MySQL 8 启动失败"; }
+[[ "$mysql_ok" == 1 ]] || { docker compose logs --tail=120 zhixu-mysql; die "MySQL 8 启动失败"; }
 
 legacy=""
-for candidate in data/instance/zhixu-ai.db data/instance/lockquiz.db; do
+for candidate in data/instance/zhixu-ai.db; do
   if [[ -s "$candidate" ]]; then legacy="$candidate"; break; fi
 done
 if [[ -n "$legacy" ]]; then
   say "导入旧数据库数据到 MySQL（源文件保留不删除）"
-  docker compose run -T --rm --no-deps --name "zhixu-mysql-migrate-$" zhixu-web python tools/migrate_legacy_sqlite_to_mysql.py --source "/data/instance/$(basename "$legacy")"
+  docker compose run -T --rm --no-deps zhixu-web python tools/migrate_legacy_sqlite_to_mysql.py --source "/data/instance/$(basename "$legacy")"
 else
   say "没有旧数据库文件，将创建全新 MySQL 数据结构"
 fi
