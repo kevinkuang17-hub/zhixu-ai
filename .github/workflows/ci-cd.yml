@@ -68,6 +68,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -90,6 +94,9 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
       - name: Build Windows x64 installer and update metadata
+        env:
+          CSC_LINK: ${{ secrets.WINDOWS_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.WINDOWS_CSC_KEY_PASSWORD }}
         run: npm run dist -- --win nsis --x64 --publish never
       - name: Verify installer and checksums
         shell: pwsh
@@ -198,8 +205,13 @@ jobs:
           CHROME_REFRESH_TOKEN: ${{ secrets.CHROME_REFRESH_TOKEN }}
           CHROME_PUBLISHER_ID: ${{ secrets.CHROME_PUBLISHER_ID }}
           CHROME_EXTENSION_ID: ${{ secrets.CHROME_EXTENSION_ID }}
+          ENABLE_CHROME_STORE_PUBLISH: ${{ vars.ENABLE_CHROME_STORE_PUBLISH }}
         run: |
           set -euo pipefail
+          if [ "$ENABLE_CHROME_STORE_PUBLISH" != "true" ]; then
+            echo "::notice::Chrome Web Store publishing is disabled by repository variable."
+            exit 0
+          fi
           if [ -z "$CHROME_CLIENT_ID" ] || [ -z "$CHROME_CLIENT_SECRET" ] || [ -z "$CHROME_REFRESH_TOKEN" ] || [ -z "$CHROME_PUBLISHER_ID" ] || [ -z "$CHROME_EXTENSION_ID" ]; then
             echo "::notice::Chrome Web Store credentials are not configured; ZIP is still published to GitHub and the VPS."
             exit 0
