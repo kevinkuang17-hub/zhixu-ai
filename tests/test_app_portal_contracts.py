@@ -29,6 +29,16 @@ class AppPortalContractTests(unittest.TestCase):
             self.assertIn("'key':'" + group + "'", source)
         self.assertIn("it('app_portal', '应用门户'", source)
 
+    def test_system_center_is_admin_only_and_uses_existing_protected_routes(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        self.assertIn("@app.route('/admin/system-center')", source)
+        self.assertIn("def admin_system_center():", source)
+        self.assertIn("if current_user.role != 'admin':", source)
+        template = (ROOT / "templates" / "admin_system_center.html").read_text(encoding="utf-8")
+        for endpoint in ("sys_settings", "admin_system_settings", "admin_permissions",
+                         "admin_downloads", "zhixu_release_status", "zhixu_system_health", "aiusage_page", "oplog"):
+            self.assertIn("url_for('" + endpoint + "')", template)
+
     def test_mysql_is_the_only_runtime_database(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         self.assertIn("生产数据库要求：MySQL 8.0", readme)
