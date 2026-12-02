@@ -1724,7 +1724,7 @@ def app_portal():
     can_grading = current_user.has_perm('grading.use') or current_user.role == 'admin'
     memberships = ZhixuSchoolMembership.query.filter_by(user_id=current_user.id, status='active').all()
     can_school_manage = current_user.has_perm('school.manage') or any(m.role in ('owner', 'admin') for m in memberships)
-    can_teacher_delivery = any(m.role in ('owner', 'admin', 'teacher') for m in memberships)
+    can_teacher_delivery = current_user.has_perm('teaching.assignments') and any(m.role == 'teacher' for m in memberships)
     active_count = 1 + int(can_learning) + int(can_pets) + int(can_grading) + int(can_school_manage) + int(can_teacher_delivery)
     return render_template('app_portal.html', brand=get_brand(),
                            can_learning=can_learning, can_pets=can_pets,
