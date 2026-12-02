@@ -25,7 +25,7 @@ from datetime import datetime, timedelta
 from flask import abort, flash, g, jsonify, redirect, render_template, request, send_from_directory, session, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 from werkzeug.security import check_password_hash, generate_password_hash
-from sqlalchemy import and_, func, or_
+from sqlalchemy import and_, case, func, or_
 from sqlalchemy.exc import IntegrityError
 
 import lq_app as A
@@ -5121,3 +5121,117 @@ def school_exam_grades(exam_subject_id):
         exam_subject=subject, candidates=candidates, grade_by_student=grade_by_student,
         is_admin=is_admin, audit_rows=audit_rows, candidate_count=len(candidates),
         graded_count=len(grades), published_count=sum(1 for item in grades if item.status == 'published'))
+
+
+# ═══════ Batch 25：已发布考试成绩查询与学校成绩分析 ═══════
+def _student_published_exam_results(profile, limit=50):
+    rows = ZhixuSchoolExamGrade.query.join(
+        ZhixuSchoolExamSubject, ZhixuSchoolExamSubject.id == ZhixuSchoolExamGrade.exam_subject_id
+    ).join(
+        ZhixuSchoolExam, ZhixuSchoolExam.id == ZhixuSchoolExamGrade.exam_id
+    ).filter(
+        ZhixuSchoolExamGrade.school_id == profile.school_id,
+        ZhixuSchoolExamGrade.student_id == profile.id,
+        ZhixuSchoolExamGrade.status == 'published',
+        ZhixuSchoolExam.status == 'closed'
+    ).order_by(
+        ZhixuSchoolExam.starts_at.desc(), ZhixuSchoolExamGrade.published_at.desc()
+    ).limit(max(1, min(int(limit), 100))).all()
+    return [{
+        'exam': row.exam.title, 'exam_type': row.exam.exam_type,
+        'subject': row.exam_subject.subject.name,
+        'class_name': row.exam_subject.classroom.name,
+        'exam_date': row.exam_subject.starts_at,
+        'score': row.score, 'max_score': row.max_score,
+        'percentage': round(row.score / row.max_score * 100, 1) if row.max_score else None,
+        'comment': row.comment, 'published_at': row.published_at,
+    } for row in rows]
+
+
+@app.route('/school/<int:school_id>/exam-analytics', methods=['GET'])
+@login_required
+def school_exam_analytics(school_id):
+    if current_user.role in ('student', 'parent'):
+        abort(403)
+    school, membership = _school_access(school_id)
+    is_admin = current_user.role == 'admin' or bool(membership and membership.role == 'school_admin')
+    query = db.session.query(
+        ZhixuSchoolExamSubject,
+        func.count(ZhixuSchoolExamGrade.id),
+        func.avg(ZhixuSchoolExamGrade.score),
+        func.min(ZhixuSchoolExamGrade.score),
+        func.max(ZhixuSchoolExamGrade.score),
+        func.sum(case((ZhixuSchoolExamGrade.score / func.nullif(ZhixuSchoolExamGrade.max_score, 0) < 0.6, 1), else_=0)),
+        func.sum(case((ZhixuSchoolExamGrade.score / func.nullif(ZhixuSchoolExamGrade.max_score, 0) >= 0.9, 1), else_=0)),
+        func.sum(case((ZhixuSchoolExamGrade.score / func.nullif(ZhixuSchoolExamGrade.max_score, 0) >= 0.8, 1), else_=0)),
+        func.sum(case((ZhixuSchoolExamGrade.score / func.nullif(ZhixuSchoolExamGrade.max_score, 0) >= 0.7, 1), else_=0)),
+        func.sum(case((ZhixuSchoolExamGrade.score / func.nullif(ZhixuSchoolExamGrade.max_score, 0) >= 0.6, 1), else_=0))
+    ).join(
+        ZhixuSchoolExamGrade, ZhixuSchoolExamGrade.exam_subject_id == ZhixuSchoolExamSubject.id
+    ).join(
+        ZhixuSchoolExam, ZhixuSchoolExam.id == ZhixuSchoolExamSubject.exam_id
+    ).filter(
+        ZhixuSchoolExamSubject.school_id == school.id,
+        ZhixuSchoolExamGrade.school_id == school.id,
+        ZhixuSchoolExam.status == 'closed',
+        ZhixuSchoolExamGrade.status == 'published'
+    )
+    if not is_admin:
+        if not membership or membership.role != 'teacher':
+            abort(403)
+        query = query.filter(ZhixuSchoolExamSubject.teacher_id == current_user.id)
+    rows = query.group_by(ZhixuSchoolExamSubject.id).order_by(
+        ZhixuSchoolExam.starts_at.desc(), ZhixuSchoolExamSubject.id.desc()
+    ).limit(200).all()
+    analytics = []
+    for subject, count, average, minimum, maximum, below60, at90, at80, at70, at60 in rows:
+        count = int(count or 0)
+        item = {'exam': subject.exam.title, 'subject': subject.subject.name,
+                'class_name': subject.classroom.name, 'starts_at': subject.starts_at,
+                'count': count, 'suppressed': count < 5}
+        if count >= 5:
+            item.update({
+                'average': round(float(average or 0), 2),
+                'minimum': round(float(minimum or 0), 2),
+                'maximum': round(float(maximum or 0), 2),
+                'pass_rate': round((count - int(below60 or 0)) / count * 100, 1),
+                'distribution': [
+                    {'label': '90–100%', 'count': int(at90 or 0)},
+                    {'label': '80–89%', 'count': int(at80 or 0) - int(at90 or 0)},
+                    {'label': '70–79%', 'count': int(at70 or 0) - int(at80 or 0)},
+                    {'label': '60–69%', 'count': int(at60 or 0) - int(at70 or 0)},
+                    {'label': '低于 60%', 'count': int(below60 or 0)},
+                ]
+            })
+        analytics.append(item)
+    return render_template('school_exam_analytics.html', brand=A.get_brand(),
+        school=school, is_admin=is_admin, analytics=analytics,
+        result_count=len(analytics))
+
+
+@app.route('/student/exam-results', methods=['GET'])
+@login_required
+def student_exam_results():
+    if current_user.role != 'student' or not current_user.has_perm('student.portal'):
+        abort(403)
+    if current_user.is_initial_password:
+        return redirect(url_for('student_change_password'))
+    profile = ZhixuSchoolStudent.query.filter_by(user_id=current_user.id, status='active').first_or_404()
+    school = ZhixuSchool.query.filter_by(id=profile.school_id, status='active').first_or_404()
+    classroom = ZhixuSchoolClass.query.filter_by(id=profile.class_id, school_id=school.id, status='active').first_or_404()
+    results = _student_published_exam_results(profile)
+    return render_template('student_exam_results.html', brand=A.get_brand(), school=school,
+        classroom=classroom, profile=profile, results=results)
+
+
+@app.route('/parent/exam-results', methods=['GET'])
+@login_required
+def parent_exam_results():
+    if current_user.role != 'parent' or not current_user.has_perm('parent.portal'):
+        abort(403)
+    if current_user.is_initial_password:
+        return redirect(url_for('parent_change_password'))
+    children = _parent_child_overview(current_user)
+    for child in children:
+        child['exam_results'] = _student_published_exam_results(child['profile'])
+    return render_template('parent_exam_results.html', brand=A.get_brand(), children=children)
