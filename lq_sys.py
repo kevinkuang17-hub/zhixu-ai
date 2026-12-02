@@ -32,6 +32,7 @@ from lq_models import (db, AuditLog, LoginFailLog, LoginTicket, LqNotice, LQ_PER
                        ZhixuClass, ZhixuStudent, ZhixuPointLedger, ZhixuEvaluation, ZhixuShopOrder)
 from teacher_planner import normalize_lesson_request, build_lesson_prompt
 from teacher_question_generator import normalize_question_request, build_question_prompt, parse_question_response
+from teacher_analytics import build_learning_analytics
 
 app = A.app
 log = A.log
@@ -59,6 +60,7 @@ def _nav():
             it('zhixu_teacher_workbench', '教师工作台', 'bi-speedometer2'),
             it('teacher_lesson_planner', 'AI 智能备课', 'bi-journal-richtext', 'teaching.plan'),
             it('teacher_question_generator', 'AI 智能出题', 'bi-patch-question', 'teaching.questions'),
+            it('teacher_learning_analytics', '教学数据分析', 'bi-graph-up-arrow', 'teaching.analytics'),
             it('lq_home', '总览', 'bi-grid-1x2', 'lockquiz.view', match='lq_device'),
             it('lq_records', '答题记录', 'bi-list-check', 'lockquiz.view'),
             it('lq_redeem', '积分与兑换', 'bi-gift', 'lockquiz.view'),
@@ -713,6 +715,32 @@ def teacher_question_generator():
         values=values,
         questions=questions,
         error=error,
+    )
+
+
+@app.route('/teacher/learning-analytics')
+@login_required
+def teacher_learning_analytics():
+    """Aggregate-only learning analytics scoped to the signed-in teacher."""
+    if not current_user.has_perm('teaching.analytics'):
+        abort(403)
+    try:
+        days = int(request.args.get('days', 30))
+    except (TypeError, ValueError):
+        days = 30
+    days = days if days in (7, 30, 90) else 30
+    today = A.get_local_now().date()
+    start_at = datetime.combine(today - timedelta(days=days - 1), datetime.min.time())
+    records = GradingRecord.query.filter(
+        GradingRecord.owner_id == current_user.id,
+        GradingRecord.created_at >= start_at,
+    ).order_by(GradingRecord.created_at.desc()).limit(5000).all()
+    analytics = build_learning_analytics(records, today, days)
+    return render_template(
+        'teacher_learning_analytics.html',
+        brand=get_brand(),
+        analytics=analytics,
+        selected_days=days,
     )
 
 
