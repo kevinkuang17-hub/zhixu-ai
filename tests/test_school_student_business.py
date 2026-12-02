@@ -194,7 +194,7 @@ class SchoolStudentBusinessTests(unittest.TestCase):
         self.assertIn("ZhixuSchoolSubmission.assignment_id.in_(school_assignment_ids)", workbench)
         self.assertIn("counts.get('submitted', 0)", workbench)
         self.assertIn("counts.get('reviewed', 0)", workbench)
-        self.assertIn("school_assignment_review", workbench)
+        self.assertIn("school_assignment_queue.append", workbench)
         self.assertIn("school_pending_grading=school_pending_grading", workbench)
 
     def test_teacher_and_student_workspaces_are_role_separated(self):
