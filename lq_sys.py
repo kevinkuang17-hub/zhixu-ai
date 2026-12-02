@@ -854,6 +854,55 @@ def school_detail(school_id):
         school_analytics=school_analytics, is_admin=is_admin)
 
 
+def _school_objective_grading_suggestion(questions, answer_key, answers):
+    result = {'auto_score': 0.0, 'objective_max': 0.0, 'manual_count': 0, 'items': [], 'by_index': {}}
+    if not isinstance(questions, list) or not isinstance(answer_key, dict) or not isinstance(answers, dict):
+        return result
+    for index, question in enumerate(questions):
+        if not isinstance(question, dict):
+            result['manual_count'] += 1
+            continue
+        options = question.get('options') if isinstance(question.get('options'), list) else []
+        key = answer_key.get(str(index))
+        if not options or not isinstance(key, dict):
+            result['manual_count'] += 1
+            continue
+        try:
+            points = float(key.get('points') or question.get('points') or 1)
+            if not __import__('math').isfinite(points) or points < 0:
+                result['manual_count'] += 1
+                continue
+        except (TypeError, ValueError):
+            result['manual_count'] += 1
+            continue
+        expected, actual = key.get('answer'), answers.get(str(index))
+        if question.get('type') == '多项选择题':
+            if not isinstance(expected, list):
+                result['manual_count'] += 1
+                continue
+            expected_value = [str(x)[:500] for x in expected]
+            actual_value = [str(x)[:500] for x in actual] if isinstance(actual, list) else []
+            is_correct = bool(actual_value) and set(expected_value) == set(actual_value)
+        else:
+            if isinstance(expected, (list, dict)):
+                result['manual_count'] += 1
+                continue
+            expected_value = str(expected or '')[:500]
+            actual_value = str(actual or '')[:500] if not isinstance(actual, (list, dict)) else ''
+            is_correct = bool(actual_value.strip()) and actual_value.strip() == expected_value.strip()
+        status = 'correct' if is_correct else ('unanswered' if not actual_value else 'incorrect')
+        result['objective_max'] += points
+        if is_correct:
+            result['auto_score'] += points
+        item = {'question_index': index, 'status': status, 'points': points,
+            'student_answer': actual_value, 'correct_answer': expected_value}
+        result['items'].append(item)
+        result['by_index'][str(index)] = item
+    result['auto_score'] = round(result['auto_score'], 2)
+    result['objective_max'] = round(result['objective_max'], 2)
+    return result
+
+
 @app.route('/school/assignments/<int:assignment_id>', methods=['GET', 'POST'])
 @login_required
 def school_assignment_review(assignment_id):
@@ -907,9 +956,13 @@ def school_assignment_review(assignment_id):
         except (TypeError, ValueError):
             answer_map[sub.id] = {}
     key = json.loads(row.answer_key_json or '{}')
+    questions = json.loads(row.questions_json or '[]')
+    grading_suggestions = {sub.id: _school_objective_grading_suggestion(
+        questions, key.get('questions', {}), answer_map.get(sub.id, {})) for sub in submissions}
     return render_template('school_assignment_review.html', brand=get_brand(), assignment=row,
-        submissions=submissions, answers_by_id=answer_map, questions=json.loads(row.questions_json or '[]'),
-        answer_key=key.get('questions', {}), total_points=float(key.get('total_points') or 0))
+        submissions=submissions, answers_by_id=answer_map, questions=questions,
+        answer_key=key.get('questions', {}), total_points=float(key.get('total_points') or 0),
+        grading_suggestions_by_id=grading_suggestions)
 
 
 @app.route('/school/assignments/<int:assignment_id>/withdraw', methods=['POST'])
