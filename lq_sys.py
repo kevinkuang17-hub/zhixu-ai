@@ -30,7 +30,7 @@ import lq_app as A
 import lq_std
 from lq_models import (db, AuditLog, LoginFailLog, LoginTicket, LqNotice, LQ_PERMS, Setting, TrustDevice, User, AiTokenUsage, AiCallLog,
                        LqDevice, LqExam, LqUpdate, UserConsent, GradingApiToken, GradingRecord,
-                       ZhixuClass, ZhixuStudent, ZhixuPointLedger, ZhixuEvaluation, ZhixuShopOrder, TeacherAssignment, TeacherLessonPlan, TeacherQuestionBank, ZhixuSchool, ZhixuSchoolMembership, ZhixuSchoolClass, ZhixuSchoolStudent, ZhixuSchoolAssignment, ZhixuSchoolSubmission, ZhixuParentStudentLink, ZhixuSchoolNotice, ZhixuSchoolNoticeRead, ZhixuSchoolAttendance, ZhixuSchoolLeaveRequest, ZhixuSchoolTerm, ZhixuSchoolSubject, ZhixuSchoolCourse, ZhixuSchoolTimetableSlot)
+                       ZhixuClass, ZhixuStudent, ZhixuPointLedger, ZhixuEvaluation, ZhixuShopOrder, TeacherAssignment, TeacherLessonPlan, TeacherQuestionBank, ZhixuSchool, ZhixuSchoolMembership, ZhixuSchoolClass, ZhixuSchoolStudent, ZhixuSchoolAssignment, ZhixuSchoolSubmission, ZhixuParentStudentLink, ZhixuSchoolNotice, ZhixuSchoolNoticeRead, ZhixuSchoolAttendance, ZhixuSchoolLeaveRequest, ZhixuSchoolTerm, ZhixuSchoolSubject, ZhixuSchoolCourse, ZhixuSchoolTimetableSlot, ZhixuSchoolExam, ZhixuSchoolExamSubject, ZhixuSchoolExamRoom, ZhixuSchoolExamCandidate)
 from teacher_planner import normalize_lesson_request, build_lesson_prompt
 from teacher_question_generator import normalize_question_request, build_question_prompt, parse_question_response
 from teacher_analytics import build_learning_analytics
@@ -4697,3 +4697,215 @@ def school_academics(school_id):
     return render_template('school_academics.html', brand=A.get_brand(), school=school,
         is_admin=is_admin, classes=classes, terms=terms, subjects=subjects,
         courses=courses, slots=slots, teachers=teachers)
+
+
+# ═══════ Batch 23：学校考试、科目排期、考场与考生座位 ═══════
+@app.route('/school/<int:school_id>/exams', methods=['GET', 'POST'])
+@login_required
+def school_exams(school_id):
+    if current_user.role in ('student', 'parent'):
+        abort(403)
+    school, membership = _school_access(school_id)
+    is_admin = current_user.role == 'admin' or bool(membership and membership.role == 'school_admin')
+    if request.method == 'POST':
+        if not is_admin:
+            abort(403)
+        action = (request.form.get('action') or '').strip()
+        if action == 'create_exam':
+            title = (request.form.get('title') or '').strip()[:160]
+            exam_type = (request.form.get('exam_type') or '期中考试').strip()[:40]
+            try:
+                term_id = int(request.form.get('term_id') or 0)
+                starts_at = datetime.strptime(request.form.get('starts_at') or '', '%Y-%m-%dT%H:%M')
+                ends_at = datetime.strptime(request.form.get('ends_at') or '', '%Y-%m-%dT%H:%M')
+            except (TypeError, ValueError):
+                flash('考试时间或学期无效。', 'warning')
+                return redirect(url_for('school_exams', school_id=school.id))
+            term = ZhixuSchoolTerm.query.filter_by(id=term_id, school_id=school.id, status='active').first()
+            if not title or not term or starts_at >= ends_at or starts_at.date() < term.start_date or ends_at.date() > term.end_date:
+                flash('请核对考试名称、学期及考试时间范围。', 'warning')
+            else:
+                db.session.add(ZhixuSchoolExam(school_id=school.id, term_id=term.id, title=title,
+                    exam_type=exam_type, starts_at=starts_at, ends_at=ends_at, created_by_id=current_user.id))
+                try:
+                    db.session.commit()
+                    A.audit('create', 'school_exam', target=title, detail='学校 %s' % school.code)
+                    flash('考试已创建。', 'success')
+                except IntegrityError:
+                    db.session.rollback()
+                    flash('相同名称和开始时间的考试已存在。', 'warning')
+            return redirect(url_for('school_exams', school_id=school.id))
+        if action == 'add_exam_subject':
+            try:
+                exam_id = int(request.form.get('exam_id') or 0)
+                class_id = int(request.form.get('class_id') or 0)
+                subject_id = int(request.form.get('subject_id') or 0)
+                teacher_id = int(request.form.get('teacher_id') or 0) or None
+                duration = int(request.form.get('duration_minutes') or 60)
+                max_score = float(request.form.get('max_score') or 100)
+                starts_at = datetime.strptime(request.form.get('subject_starts_at') or '', '%Y-%m-%dT%H:%M')
+                ends_at = datetime.strptime(request.form.get('subject_ends_at') or '', '%Y-%m-%dT%H:%M')
+            except (TypeError, ValueError):
+                abort(400)
+            exam = ZhixuSchoolExam.query.filter_by(id=exam_id, school_id=school.id, status='draft').first()
+            classroom = ZhixuSchoolClass.query.filter_by(id=class_id, school_id=school.id, status='active').first()
+            subject = ZhixuSchoolSubject.query.filter_by(id=subject_id, school_id=school.id, status='active').first()
+            teacher = db.session.get(User, teacher_id) if teacher_id else None
+            teacher_member = ZhixuSchoolMembership.query.filter_by(
+                school_id=school.id, user_id=teacher_id, status='active').filter(
+                    ZhixuSchoolMembership.role.in_(('teacher', 'school_admin'))).first() if teacher_id else None
+            if not exam or not classroom or not subject:
+                flash('考试、班级或学科不属于当前学校或已停用。', 'warning')
+            elif teacher_id and (not teacher or not teacher.is_active or not teacher_member):
+                flash('监考/任课教师必须是本校有效成员。', 'warning')
+            elif duration < 10 or duration > 300 or max_score <= 0 or max_score > 1000:
+                flash('考试时长需为 10–300 分钟，满分需大于 0 且不超过 1000。', 'warning')
+            elif starts_at >= ends_at or (ends_at - starts_at).total_seconds() != duration * 60 or starts_at < exam.starts_at or ends_at > exam.ends_at:
+                flash('科目考试时间必须在总考试时间范围内，且时长与设置一致。', 'warning')
+            else:
+                overlap_filter = [ZhixuSchoolExamSubject.class_id == classroom.id]
+                if teacher_id:
+                    overlap_filter.append(ZhixuSchoolExamSubject.teacher_id == teacher_id)
+                schedule_conflict = ZhixuSchoolExamSubject.query.filter(
+                    ZhixuSchoolExamSubject.school_id == school.id,
+                    ZhixuSchoolExamSubject.starts_at < ends_at,
+                    ZhixuSchoolExamSubject.ends_at > starts_at,
+                    or_(*overlap_filter)
+                ).first()
+                if schedule_conflict:
+                    flash('该班级或教师在此时间段已有考试安排。', 'warning')
+                    return redirect(url_for('school_exams', school_id=school.id))
+                db.session.add(ZhixuSchoolExamSubject(school_id=school.id, exam_id=exam.id,
+                    class_id=classroom.id, subject_id=subject.id, teacher_id=teacher_id,
+                    starts_at=starts_at, ends_at=ends_at, duration_minutes=duration,
+                    max_score=max_score, created_by_id=current_user.id))
+                try:
+                    db.session.commit()
+                    A.audit('create', 'school_exam_subject', target='%s/%s' % (exam.title, subject.name),
+                        detail='班级 %s' % classroom.name)
+                    flash('考试科目及班级安排已保存。', 'success')
+                except IntegrityError:
+                    db.session.rollback()
+                    flash('该考试的班级和科目已安排，请勿重复添加。', 'warning')
+            return redirect(url_for('school_exams', school_id=school.id))
+        if action == 'create_exam_room':
+            try:
+                exam_id = int(request.form.get('exam_id') or 0)
+                capacity = int(request.form.get('capacity') or 30)
+            except (TypeError, ValueError):
+                abort(400)
+            exam = ZhixuSchoolExam.query.filter_by(id=exam_id, school_id=school.id, status='draft').first()
+            room_name = (request.form.get('room_name') or '').strip()[:80]
+            location = (request.form.get('location') or '').strip()[:160]
+            if not exam or not room_name or capacity < 1 or capacity > 500:
+                flash('请填写有效考试、考场名称和 1–500 的容量。', 'warning')
+            else:
+                db.session.add(ZhixuSchoolExamRoom(school_id=school.id, exam_id=exam.id,
+                    room_name=room_name, location=location, capacity=capacity, created_by_id=current_user.id))
+                try:
+                    db.session.commit()
+                    A.audit('create', 'school_exam_room', target=room_name, detail=exam.title)
+                    flash('考场已创建。', 'success')
+                except IntegrityError:
+                    db.session.rollback()
+                    flash('该考试中已存在同名考场。', 'warning')
+            return redirect(url_for('school_exams', school_id=school.id))
+        if action == 'assign_candidate':
+            try:
+                exam_id = int(request.form.get('exam_id') or 0)
+                student_id = int(request.form.get('student_id') or 0)
+                room_id = int(request.form.get('room_id') or 0)
+                seat_number = int(request.form.get('seat_number') or 0)
+            except (TypeError, ValueError):
+                abort(400)
+            exam = ZhixuSchoolExam.query.filter_by(id=exam_id, school_id=school.id, status='draft').first()
+            student = ZhixuSchoolStudent.query.filter_by(id=student_id, school_id=school.id, status='active').first()
+            room = ZhixuSchoolExamRoom.query.filter_by(id=room_id, school_id=school.id, exam_id=exam_id, status='active').with_for_update().first()
+            eligible = ZhixuSchoolExamSubject.query.filter_by(
+                school_id=school.id, exam_id=exam_id, class_id=student.class_id if student else 0).first()
+            occupied = ZhixuSchoolExamCandidate.query.filter_by(
+                school_id=school.id, exam_id=exam_id, room_id=room_id, seat_number=seat_number).first()
+            seat_count = ZhixuSchoolExamCandidate.query.filter_by(
+                school_id=school.id, exam_id=exam_id, room_id=room_id).count()
+            if not exam or not student or not room or not eligible:
+                flash('考生、考场或考试班级范围无效。', 'warning')
+            elif seat_number < 1 or seat_number > room.capacity or seat_count >= room.capacity:
+                flash('座位号超出考场容量，或考场已满。', 'warning')
+            elif occupied:
+                flash('该考场座位已被分配。', 'warning')
+            else:
+                db.session.add(ZhixuSchoolExamCandidate(school_id=school.id, exam_id=exam.id,
+                    student_id=student.id, class_id=student.class_id, room_id=room.id,
+                    seat_number=seat_number, created_by_id=current_user.id))
+                try:
+                    db.session.commit()
+                    A.audit('create', 'school_exam_candidate', target=student.student_no,
+                        detail='%s；%s；座位 %s' % (exam.title, room.room_name, seat_number))
+                    flash('考生座位已分配。', 'success')
+                except IntegrityError:
+                    db.session.rollback()
+                    flash('考生已安排或座位刚被其他管理员占用，请刷新。', 'warning')
+            return redirect(url_for('school_exams', school_id=school.id))
+        if action in ('publish_exam', 'close_exam'):
+            try:
+                exam_id = int(request.form.get('exam_id') or 0)
+            except (TypeError, ValueError):
+                abort(400)
+            exam = ZhixuSchoolExam.query.filter_by(id=exam_id, school_id=school.id).with_for_update().first_or_404()
+            if action == 'publish_exam':
+                subject_count = ZhixuSchoolExamSubject.query.filter_by(school_id=school.id, exam_id=exam.id).count()
+                if exam.status != 'draft' or subject_count < 1:
+                    flash('考试至少需要一项科目安排，且只能发布草稿考试。', 'warning')
+                else:
+                    exam.status = 'published'
+                    db.session.commit()
+                    A.audit('publish', 'school_exam', target=exam.title)
+                    flash('考试已发布。', 'success')
+            else:
+                if exam.status != 'published':
+                    flash('只有已发布考试可以结束。', 'warning')
+                else:
+                    exam.status = 'closed'
+                    db.session.commit()
+                    A.audit('close', 'school_exam', target=exam.title)
+                    flash('考试已结束。', 'success')
+            return redirect(url_for('school_exams', school_id=school.id))
+        abort(400)
+    exams_q = ZhixuSchoolExam.query.filter_by(school_id=school.id)
+    if not is_admin:
+        exams_q = exams_q.join(ZhixuSchoolExamSubject, ZhixuSchoolExamSubject.exam_id == ZhixuSchoolExam.id).filter(
+            ZhixuSchoolExamSubject.teacher_id == current_user.id)
+    exams = exams_q.order_by(ZhixuSchoolExam.starts_at.desc()).all()
+    exam_ids = [item.id for item in exams]
+    exam_subjects_q = ZhixuSchoolExamSubject.query.filter(
+        ZhixuSchoolExamSubject.school_id == school.id,
+        ZhixuSchoolExamSubject.exam_id.in_(exam_ids or [-1])
+    )
+    if not is_admin:
+        exam_subjects_q = exam_subjects_q.filter_by(teacher_id=current_user.id)
+    exam_subjects = exam_subjects_q.order_by(
+        ZhixuSchoolExamSubject.starts_at, ZhixuSchoolExamSubject.class_id).all()
+    exam_rooms = ZhixuSchoolExamRoom.query.filter(
+        ZhixuSchoolExamRoom.school_id == school.id,
+        ZhixuSchoolExamRoom.exam_id.in_(exam_ids or [-1])
+    ).order_by(ZhixuSchoolExamRoom.room_name).all() if is_admin else []
+    candidates = ZhixuSchoolExamCandidate.query.filter(
+        ZhixuSchoolExamCandidate.school_id == school.id,
+        ZhixuSchoolExamCandidate.exam_id.in_(exam_ids or [-1])
+    ).order_by(ZhixuSchoolExamCandidate.exam_id, ZhixuSchoolExamCandidate.room_id, ZhixuSchoolExamCandidate.seat_number).all() if is_admin else []
+    terms = ZhixuSchoolTerm.query.filter_by(school_id=school.id, status='active').order_by(
+        ZhixuSchoolTerm.start_date.desc()).all() if is_admin else []
+    classes = ZhixuSchoolClass.query.filter_by(school_id=school.id, status='active').order_by(
+        ZhixuSchoolClass.grade, ZhixuSchoolClass.name).all() if is_admin else []
+    subjects = ZhixuSchoolSubject.query.filter_by(school_id=school.id, status='active').order_by(
+        ZhixuSchoolSubject.name).all() if is_admin else []
+    teachers = db.session.query(ZhixuSchoolMembership, User).join(
+        User, User.id == ZhixuSchoolMembership.user_id).filter(
+        ZhixuSchoolMembership.school_id == school.id, ZhixuSchoolMembership.status == 'active',
+        ZhixuSchoolMembership.role.in_(('teacher', 'school_admin')), User.is_active_employee.is_(True)
+    ).order_by(User.display_name, User.username).all() if is_admin else []
+    students = ZhixuSchoolStudent.query.filter_by(school_id=school.id, status='active').order_by(
+        ZhixuSchoolStudent.class_id, ZhixuSchoolStudent.student_no).all() if is_admin else []
+    return render_template('school_exams.html', brand=get_brand(), school=school, is_admin=is_admin,
+        terms=terms, classes=classes, subjects=subjects, teachers=teachers, students=students,
+        exams=exams, exam_subjects=exam_subjects, exam_rooms=exam_rooms, candidates=candidates)
