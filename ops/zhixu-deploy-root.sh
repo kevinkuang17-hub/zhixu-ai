@@ -96,12 +96,17 @@ with tarfile.open(archive, "r:gz") as tf:
         total += m.size
         if total > 2 * 1024 * 1024 * 1024:
             raise SystemExit("archive expands beyond 2 GiB")
-        if kind == "source" and (
-            p == pathlib.PurePosixPath(".env")
-            or ".secrets" in p.parts
-            or (p.parts and p.parts[0] in ("data", "instance", "backups"))
-        ):
-            raise SystemExit("source archive contains runtime or secret data")
+        if kind == "source":
+            top = p.parts[0] if p.parts else ""
+            suffix = p.suffix.lower()
+            if (
+                top in ("data", "instance", "backups")
+                or ".secrets" in p.parts
+                or (top.startswith(".env") and top != ".env.example")
+                or suffix in (".pem", ".key", ".p12", ".pfx", ".sqlite", ".sqlite3", ".db")
+                or p.name.lower() in ("id_rsa", "id_ed25519", "authorized_keys")
+            ):
+                raise SystemExit("source archive contains runtime or secret data")
 print(f"{kind} archive structure OK ({count} entries)")
 PY
 }
