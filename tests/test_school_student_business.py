@@ -1,0 +1,129 @@
+import ast
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class SchoolStudentBusinessTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.sys_source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        cls.model_source = (ROOT / "lq_models.py").read_text(encoding="utf-8")
+        cls.tree = ast.parse(cls.sys_source)
+        cls.functions = {n.name: n for n in ast.walk(cls.tree)
+                         if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
+        cls.model_tree = ast.parse(cls.model_source)
+        cls.classes = {n.name: n for n in cls.model_tree.body if isinstance(n, ast.ClassDef)}
+
+    def source(self, name):
+        return ast.get_source_segment(self.sys_source, self.functions[name])
+
+    def test_school_tenant_models_are_independent_mysql_tables(self):
+        expected = {
+            "ZhixuSchool": "zhixu_school",
+            "ZhixuSchoolMembership": "zhixu_school_membership",
+            "ZhixuSchoolClass": "zhixu_school_class",
+            "ZhixuSchoolStudent": "zhixu_school_student",
+            "ZhixuSchoolAssignment": "zhixu_school_assignment",
+            "ZhixuSchoolSubmission": "zhixu_school_submission",
+        }
+        for class_name, table_name in expected.items():
+            node = self.classes[class_name]
+            rendered = ast.get_source_segment(self.model_source, node)
+            self.assertIn("__tablename__ = '" + table_name + "'", rendered)
+
+    def test_student_account_is_separate_role_and_requires_guardian_consent_record(self):
+        rendered = self.source("school_detail")
+        self.assertIn("role='student'", rendered)
+        self.assertIn("permissions='student.portal'", rendered)
+        self.assertIn("guardian_consent", rendered)
+        self.assertIn("consent_reference", rendered)
+        self.assertIn("guardian_consent_verified_by_id=current_user.id", rendered)
+        student_model = ast.get_source_segment(self.model_source, self.classes["ZhixuSchoolStudent"])
+        self.assertIn("guardian_consent_verified_at", student_model)
+        self.assertIn("guardian_consent_reference", student_model)
+        self.assertIn("guardian_consent_revoked_at", student_model)
+
+    def test_student_first_login_requires_password_rotation(self):
+        self.assertIn("if u.role == 'student':", self.source("_finish_login"))
+        self.assertIn("redirect(url_for('student_portal'))", self.source("_finish_login"))
+        change = self.source("student_change_password")
+        self.assertIn("len(new) < 12", change)
+        self.assertIn("current_user.is_initial_password = False", change)
+        self.assertIn("generate_password_hash(new)", change)
+
+    def test_school_membership_and_class_access_are_tenant_scoped(self):
+        access = self.source("_school_access")
+        self.assertIn("school_id=school.id, user_id=current_user.id", access)
+        self.assertIn("status='active'", access)
+        detail = self.source("school_detail")
+        self.assertIn("ZhixuSchoolClass.query.filter_by(school_id=school.id", detail)
+        self.assertIn("filter_by(homeroom_teacher_id=current_user.id)", detail)
+
+    def test_publishing_separates_student_questions_from_answer_key(self):
+        publish = self.source("teacher_assignment_publish")
+        self.assertIn("class_id=classroom.id", publish)
+        self.assertIn("if k not in ('answer', 'explanation', 'analysis', 'correct_answer')", publish)
+        self.assertIn("answer_key_json=json.dumps", publish)
+        self.assertIn("homeroom_teacher_id=current_user.id", publish)
+
+    def test_student_assignment_reads_and_writes_only_own_class_records(self):
+        page = self.source("student_assignment")
+        self.assertIn("school_id=profile.school_id", page)
+        self.assertIn("class_id=profile.class_id", page)
+        self.assertIn("student_id=profile.id", page)
+        self.assertIn("submission.status == 'reviewed'", page)
+        api = self.source("student_api_submit")
+        self.assertIn("school_id=profile.school_id", api)
+        self.assertIn("class_id=profile.class_id", api)
+        self.assertIn("student_id=profile.id", api)
+
+    def test_student_response_does_not_expose_answer_key_or_other_students(self):
+        api = self.source("student_api_assignments")
+        self.assertNotIn("answer_key_json", api)
+        self.assertNotIn("student_name", api)
+        page = self.source("student_portal")
+        self.assertIn("student_id == profile.id", page)
+        self.assertIn("class_id=profile.class_id", page)
+
+    def test_teacher_and_student_workspaces_are_role_separated(self):
+        self.assertIn("if current_user.role == 'student':", self.source("zhixu_teacher_workbench"))
+        self.assertIn("if current_user.role == 'student':", self.source("school_center"))
+        self.assertIn("current_user.role != 'student'", self.source("student_portal"))
+
+    def test_student_role_gate_blocks_all_non_student_routes(self):
+        source = self.sys_source
+        self.assertIn("def _student_role_gate():", source)
+        gate = self.source("_student_role_gate")
+        self.assertIn("current_user.role != 'student'", gate)
+        self.assertIn("zhixu_student_auth_stamp", gate)
+        self.assertIn("password_changed_at.isoformat()", gate)
+        self.assertIn("abort(403)", gate)
+
+    def test_student_password_reset_revokes_old_login_stamp(self):
+        detail = self.source("school_detail")
+        self.assertIn("student.user.password_changed_at = A.get_local_now()", detail)
+        change = self.source("student_change_password")
+        self.assertIn("session['zhixu_student_auth_stamp']", change)
+
+    def test_student_role_cannot_open_teacher_pet_management(self):
+        source = (ROOT / "lq_app.py").read_text(encoding="utf-8")
+        start = source.index("def zhixu_class_pets():")
+        rendered = source[start:start + 500]
+        self.assertIn("if current_user.role == 'student':", rendered)
+        self.assertIn("abort(403)", rendered)
+
+    def test_school_assignment_can_be_withdrawn_without_deleting_history(self):
+        withdraw = self.source("school_assignment_withdraw")
+        self.assertIn("row.status = 'withdrawn'", withdraw)
+        self.assertIn("历史提交和评分保留", withdraw)
+
+    def test_assignment_submission_unique_constraint(self):
+        node = self.classes["ZhixuSchoolSubmission"]
+        rendered = ast.get_source_segment(self.model_source, node)
+        self.assertIn("UniqueConstraint('assignment_id', 'student_id'", rendered)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}学生学习空间 · {{ brand }}{% endblock %}
+{% block page_title %}学生学习空间{% endblock %}
+{% block content %}
+<style>
+.st-wrap{max-width:1180px;margin:auto;padding:24px}.st-hero{padding:26px;border-radius:20px;border:1px solid var(--border);background:linear-gradient(120deg,var(--primary-soft),var(--surface))}.st-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:18px}.st-card{padding:18px;background:var(--surface);border:1px solid var(--border);border-radius:16px}.st-card h3{font-size:16px;font-weight:800;color:var(--ink)}.st-muted{font-size:12px;color:var(--ink-soft)}.st-state{font-size:11px;border-radius:999px;padding:5px 9px;background:var(--primary-soft);color:var(--primary)}
+@media(max-width:650px){.st-wrap{padding:14px}.st-grid{grid-template-columns:1fr}}
+</style>
+<div class="st-wrap"><header class="st-hero"><div class="small fw-bold text-primary">ZHIXU AI · STUDENT SPACE</div><h2 class="fw-bold mt-2">你好，{{ profile.display_name }}</h2><p class="st-muted mb-0">{{ school.name }} · {{ classroom.grade }} {{ classroom.name }} · 学号 {{ profile.student_no }}</p></header>
+<div class="d-flex justify-content-between align-items-end mt-4"><div><h3 class="fw-bold">我的作业</h3><p class="st-muted mb-0">查看老师发布的作业，按时完成并提交。</p></div><span class="st-muted">{{ assignments|length }} 份作业</span></div>
+<section class="st-grid">{% for item in assignments %}{% set sub=submissions.get(item.id) %}<article class="st-card"><div class="d-flex justify-content-between gap-2"><h3>{{ item.title }}</h3><span class="st-state">{{ '已评分' if sub and sub.status=='reviewed' else '已提交' if sub else '待完成' }}</span></div><p class="st-muted">{{ item.subject or '综合练习' }} · 发布于 {{ item.published_at.strftime('%Y-%m-%d %H:%M') }}{% if item.due_at %} · 截止 {{ item.due_at.strftime('%Y-%m-%d %H:%M') }}{% endif %}</p>{% if sub and sub.status=='reviewed' %}<p>教师评分：<b>{{ sub.score }}</b></p>{% endif %}<a class="btn btn-sm btn-primary" href="{{ url_for('student_assignment',assignment_id=item.id) }}">查看作业 / {{ '查看结果' if sub and sub.status=='reviewed' else '继续完成' }}</a></article>{% else %}<article class="st-card"><h3>暂时没有新作业</h3><p class="st-muted">老师发布作业后会显示在这里。</p></article>{% endfor %}</section></div>
+{% endblock %}
