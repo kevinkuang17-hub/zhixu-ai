@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
+umask 077
 
 APP_DIR="/root/zhixu-ai"
 INCOMING="/home/zhixu-deploy/incoming"
@@ -20,59 +21,115 @@ fail(){ printf '\n[知序 AI CI/CD] ERROR: %s\n' "$*" >&2; exit 1; }
 [[ -s "$ASSET_ARCHIVE" ]] || fail "缺少 assets.tar.gz"
 command -v docker >/dev/null 2>&1 || fail "未安装 Docker"
 docker compose version >/dev/null 2>&1 || fail "未安装 Docker Compose"
+command -v rsync >/dev/null 2>&1 || fail "缺少 rsync；请先执行部署环境初始化"
 
-mkdir -p "$BACKUP_ROOT" "$APP_DIR/static/updates/windows" "$APP_DIR/data/backups"
+exec 9>/run/lock/zhixu-deploy.lock
+flock -n 9 || fail "已有部署任务正在执行"
+
+mkdir -p "$BACKUP_ROOT" "$APP_DIR/static/updates/windows" "$APP_DIR/static/updates/chrome" \
+  "$APP_DIR/static/downloads" "$APP_DIR/data/backups"
 chmod 700 "$BACKUP_ROOT" "$APP_DIR/data" "$APP_DIR/data/backups"
 
-log "备份当前代码、运行数据、环境配置和客户端更新文件"
+validate_archive() {
+  python3 - "$1" "$2" <<'PY'
+import pathlib, sys, tarfile
+archive, kind = sys.argv[1:3]
+total = 0
+count = 0
+with tarfile.open(archive, "r:gz") as tf:
+    for m in tf:
+        count += 1
+        if count > 50000:
+            raise SystemExit("archive contains too many entries")
+        p = pathlib.PurePosixPath(m.name)
+        if p.is_absolute() or ".." in p.parts:
+            raise SystemExit("archive contains an unsafe path")
+        if not (m.isfile() or m.isdir()):
+            raise SystemExit("archive contains a link or special file")
+        total += m.size
+        if total > 2 * 1024 * 1024 * 1024:
+            raise SystemExit("archive expands beyond 2 GiB")
+        if kind == "source" and (
+            p == pathlib.PurePosixPath(".env")
+            or ".secrets" in p.parts
+            or "data" in p.parts
+            or "backups" in p.parts
+        ):
+            raise SystemExit("source archive contains runtime or secret data")
+print(f"{kind} archive structure OK ({count} entries)")
+PY
+}
+
+log "验证归档路径，拒绝路径穿越、符号链接及特殊文件"
+validate_archive "$SOURCE_ARCHIVE" source || fail "源码归档安全检查失败"
+validate_archive "$ASSET_ARCHIVE" assets || fail "发布归档安全检查失败"
+
+log "备份当前代码、运行数据、环境配置和已发布客户端"
 tar -czf "$CODE_BACKUP" \
-  --exclude='./.git' --exclude='./.env' --exclude='./data' --exclude='./static/updates' \
+  --exclude='./.git' --exclude='./.env' --exclude='./data' \
+  --exclude='./static/updates' --exclude='./static/downloads' \
   -C "$APP_DIR" .
-tar -czf "$RUNTIME_BACKUP" -C "$APP_DIR" .env data static/updates
+tar -czf "$RUNTIME_BACKUP" -C "$APP_DIR" .env data static/updates static/downloads
+chmod 600 "$CODE_BACKUP" "$RUNTIME_BACKUP"
 
 rollback() {
-  log "部署失败，正在恢复上一版代码和运行数据"
-  tar -xzf "$CODE_BACKUP" -C "$APP_DIR"
-  tar -xzf "$RUNTIME_BACKUP" -C "$APP_DIR"
+  log "部署失败，正在恢复上一版代码、运行数据和发布文件"
+  mkdir -p "$STAGE/rollback-code"
+  tar -xzf "$CODE_BACKUP" -C "$STAGE/rollback-code"
+  rsync -a --delete \
+    --exclude='.env' --exclude='/data/' --exclude='/static/updates/' \
+    --exclude='/static/downloads/' --exclude='/.git/' \
+    "$STAGE/rollback-code/" "$APP_DIR/" || true
+  tar -xzf "$RUNTIME_BACKUP" -C "$APP_DIR" || true
   cd "$APP_DIR"
   docker compose build zhixu-web || true
   docker compose up -d --no-deps zhixu-web || true
-  log "已执行回滚尝试；请检查容器日志和健康状态"
+  log "已执行回滚尝试；请检查容器健康状态及日志"
 }
+
 trap 'status=$?; if [ "$status" -ne 0 ]; then rollback; fi; rm -rf "$STAGE"; exit "$status"' EXIT
 
-mkdir -p "$STAGE" "$INCOMING/assets"
-tar -xzf "$SOURCE_ARCHIVE" -C "$STAGE"
-tar -xzf "$ASSET_ARCHIVE" -C "$INCOMING/assets"
+mkdir -p "$STAGE/source" "$INCOMING/assets"
+tar -xzf "$SOURCE_ARCHIVE" --no-same-owner --no-same-permissions -C "$STAGE/source"
+tar -xzf "$ASSET_ARCHIVE" --no-same-owner --no-same-permissions -C "$INCOMING/assets"
 
-log "安装新版本代码（保留 .env、data 和 updates 目录）"
-cp -a "$STAGE/." "$APP_DIR/"
-mkdir -p "$APP_DIR/static/updates/windows" "$APP_DIR/static/downloads"
+[[ -s "$STAGE/source/docker-compose.yml" ]] || fail "源码包缺少 docker-compose.yml"
+[[ -s "$STAGE/source/Dockerfile" ]] || fail "源码包缺少 Dockerfile"
+[[ -s "$STAGE/source/tools/release_manifest.py" ]] || fail "源码包缺少发布校验工具"
+[[ -s "$INCOMING/assets/release.json" ]] || fail "发布包缺少 release.json"
 
-if [[ -d "$INCOMING/assets/windows" ]]; then
-  find "$INCOMING/assets/windows" -maxdepth 1 -type f \
-    \( -name '*.exe' -o -name '*.blockmap' -o -name 'latest.yml' -o -name '*.sha256' \) \
-    -exec cp -f {} "$APP_DIR/static/updates/windows/" \;
-fi
+log "验证 Windows 安装包、Chrome 插件、版本及 SHA256/SHA512"
+python3 "$STAGE/source/tools/release_manifest.py" "$INCOMING/assets" --verify
 
-if [[ -d "$INCOMING/assets/chrome" ]]; then
-  find "$INCOMING/assets/chrome" -maxdepth 1 -type f -name 'zhixu-ai-chrome-extension-*.zip' \
-    -exec cp -f {} "$APP_DIR/static/downloads/" \;
-fi
+log "安装新版本代码（保护 .env、data、发布目录及用户上传文件）"
+rsync -a --delete \
+  --exclude='.env' --exclude='/data/' --exclude='/static/updates/' \
+  --exclude='/static/downloads/' --exclude='/.git/' \
+  "$STAGE/source/" "$APP_DIR/"
 
-LATEST_EXE="$(find "$APP_DIR/static/updates/windows" -maxdepth 1 -type f -name 'ZhixuAI-Setup-*-x64.exe' ! -name '*latest*' | sort -V | tail -n 1 || true)"
-if [[ -n "$LATEST_EXE" ]]; then
-  cp -f "$LATEST_EXE" "$APP_DIR/static/updates/windows/ZhixuAI-Setup-latest-x64.exe"
-fi
+mkdir -p "$APP_DIR/static/updates/windows" "$APP_DIR/static/updates/chrome" "$APP_DIR/static/downloads"
+cp -f "$INCOMING/assets/release.json" "$APP_DIR/static/updates/release.json"
+
+find "$INCOMING/assets/windows" -maxdepth 1 -type f \
+  \( -name '*.exe' -o -name '*.blockmap' -o -name 'latest.yml' -o -name '*.sha256' \) \
+  -exec cp -f {} "$APP_DIR/static/updates/windows/" \;
+
+find "$INCOMING/assets/chrome" -maxdepth 1 -type f -name '*.zip' \
+  -exec cp -f {} "$APP_DIR/static/updates/chrome/" \;
+find "$INCOMING/assets/chrome" -maxdepth 1 -type f -name '*.zip' \
+  -exec cp -f {} "$APP_DIR/static/downloads/" \;
+
+log "校验部署目录中的最终发布文件"
+python3 "$APP_DIR/tools/release_manifest.py" "$APP_DIR/static/updates" --verify
 
 log "构建并更新知序 AI Docker 服务"
 cd "$APP_DIR"
 docker compose build zhixu-web
 docker compose up -d --no-deps zhixu-web
 
-log "等待应用健康检查"
+log "等待应用 Docker 健康检查"
 healthy=0
-for _ in $(seq 1 90); do
+for _ in $(seq 1 100); do
   status="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' zhixu-ai 2>/dev/null || true)"
   if [[ "$status" == "healthy" ]]; then healthy=1; break; fi
   sleep 2
@@ -81,11 +138,14 @@ done
 if [[ "$healthy" -ne 1 ]]; then
   docker compose ps || true
   docker compose logs --tail=150 zhixu-web || true
-  fail "容器未在 180 秒内达到 healthy"
+  fail "容器未在 200 秒内达到 healthy"
 fi
 
-log "部署成功"
-printf '版本：'; cat "$APP_DIR/VERSION" 2>/dev/null || true
+log "应用健康检查通过，更新下一次部署使用的受限部署程序"
+install -m 0755 "$APP_DIR/ops/zhixu-deploy-root.sh" /usr/local/sbin/zhixu-deploy
+
+printf '\n部署成功\n版本：'
+cat "$APP_DIR/VERSION" 2>/dev/null || true
 docker compose ps
 
 rm -rf "$INCOMING/assets" "$STAGE"
