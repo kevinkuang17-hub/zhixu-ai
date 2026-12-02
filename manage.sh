@@ -18,19 +18,61 @@ log(){ printf '\n\033[1;34m[知序 AI] %s\033[0m\n' "$*"; }
 die(){ echo "[错误] $*" >&2; exit 1; }
 need_root(){ [[ "$EUID" -eq 0 ]] || die "请使用 sudo bash manage.sh $1"; }
 
+prepare_mysql(){
+  bash "$ROOT/ops/prepare-mysql.sh" "$ROOT/.env"
+}
+
+start_mysql_migrate(){
+  cd "$ROOT"
+  log "构建知序 AI 应用镜像"
+  docker compose build zhixu-web
+  docker compose stop zhixu-web >/dev/null 2>&1 || true
+  log "启动私有 MySQL 8"
+  docker compose up -d db
+  local mysql_ok=0
+  for _ in $(seq 1 90); do
+    local state
+    state="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' zhixu-mysql 2>/dev/null || true)"
+    if [[ "$state" == "healthy" ]]; then mysql_ok=1; break; fi
+    sleep 2
+  done
+  [[ "$mysql_ok" == 1 ]] || { docker compose logs --tail=120 db; die "MySQL 8 启动失败"; }
+
+  local legacy=""
+  for candidate in "$ROOT/data/instance/zhixu-ai.db" "$ROOT/data/instance/lockquiz.db"; do
+    if [[ -s "$candidate" ]]; then legacy="$candidate"; break; fi
+  done
+  if [[ -n "$legacy" ]]; then
+    log "发现旧数据库，导入 MySQL（旧文件保留不删除）"
+    docker compose run --rm --no-deps zhixu-web python tools/migrate_legacy_sqlite_to_mysql.py --source "/data/instance/$(basename "$legacy")"
+  else
+    log "未发现旧数据库，将在 MySQL 中创建全新业务表"
+  fi
+
+  log "启动应用并等待健康检查"
+  docker compose up -d --no-deps zhixu-web
+  local app_ok=0
+  for _ in $(seq 1 120); do
+    if curl -fsS "http://127.0.0.1:${APP_PORT}/healthz" >/dev/null 2>&1; then app_ok=1; break; fi
+    sleep 2
+  done
+  [[ "$app_ok" == 1 ]] || { docker compose logs --tail=150; die "MySQL 应用健康检查失败"; }
+}
+
 backup(){
   need_root backup
   mkdir -p "$ROOT/data/backups"
-  local stamp
-  stamp="$(date +%F-%H%M%S)"
-  local out="$ROOT/data/backups/zhixu-${stamp}.tar.gz"
-  log "备份数据、媒体和环境配置"
-  tar -czf "$out" -C "$ROOT" data .env 2>/dev/null || {
-    rm -f "$out"
-    die "备份失败，请检查 data/.env"
-  }
-  chmod 600 "$out"
-  echo "备份完成：$out"
+  log "备份 MySQL 数据库、媒体和环境配置"
+  if docker inspect zhixu-mysql >/dev/null 2>&1 && docker inspect zhixu-ai >/dev/null 2>&1; then
+    bash "$ROOT/ops/zhixu-backup.sh"
+  else
+    local stamp out
+    stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+    out="$ROOT/data/backups/zhixu-legacy-before-mysql-$stamp.tar.gz"
+    tar -czf "$out" --exclude='./data/backups' -C "$ROOT" .env VERSION data/instance data/media static/updates static/downloads
+    chmod 600 "$out"
+    echo "旧实例文件备份完成：$out"
+  fi
 }
 
 install_docker(){
@@ -239,19 +281,10 @@ for k, v in values.items():
 open(p, "w", encoding="utf-8").write("\n".join(lines) + "\n")
 PY
   chmod 600 "$ROOT/.env"
-
-  log "启动知序 AI Docker 服务"
+  prepare_mysql
+  log "安装 MySQL 8 并初始化知序 AI"
   cd "$ROOT"
-  docker compose up -d --build --remove-orphans
-
-  local healthy=0
-  for _ in $(seq 1 90); do
-    if curl -fsS "http://127.0.0.1:${APP_PORT}/healthz" >/dev/null 2>&1; then
-      healthy=1; break
-    fi
-    sleep 2
-  done
-  [[ "$healthy" == 1 ]] || { docker compose logs --tail=120; die "应用健康检查失败"; }
+  start_mysql_migrate
 
   issue_or_configure_certificate
   write_nginx
@@ -276,16 +309,10 @@ PY
 update_app(){
   need_root update
   [[ -f "$ROOT/docker-compose.yml" ]] || die "未找到 docker-compose.yml"
+  prepare_mysql
   backup
-  log "更新知序 AI 容器（保留 .env、数据库和媒体）"
-  cd "$ROOT"
-  docker compose up -d --build --remove-orphans
-  local healthy=0
-  for _ in $(seq 1 90); do
-    if curl -fsS "http://127.0.0.1:${APP_PORT}/healthz" >/dev/null 2>&1; then healthy=1; break; fi
-    sleep 2
-  done
-  [[ "$healthy" == 1 ]] || { docker compose logs --tail=120; die "更新后健康检查失败；备份位于 data/backups"; }
+  log "更新知序 AI 与 MySQL 数据架构（保留数据库卷、用户数据和媒体）"
+  start_mysql_migrate
   echo "更新完成：https://${DOMAIN}"
 }
 
