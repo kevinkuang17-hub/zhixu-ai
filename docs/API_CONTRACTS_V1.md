@@ -55,8 +55,20 @@
 | GET | /api/v1/school/overview | 已登录学校成员 / 全局管理员 | 当前账号有权访问的学校与聚合统计 |
 | POST | /api/v1/school/classes | 学校管理员 / 全局管理员 | 创建学校班级；Cookie 会话必须带 CSRF |
 | GET | /api/v1/student/me | 已登录学生 | 最小化学生档案 |
-| GET | /api/v1/student/assignments | 已登录学生 | 本班已发布作业列表和个人提交状态 |
+| GET | /api/v1/student/assignments | 已登录学生 | 本班已发布作业列表和个人提交状态；仅在本人提交状态为 `reviewed` 时返回 `score` 与 `feedback`，其他状态这两个字段为 `null` |
 | POST | /api/v1/student/submissions | 已登录学生 | 提交本人作业答案；Cookie 会话必须带 CSRF |
+
+学生作业列表中单条记录示例（未评分时 `score` 与 `feedback` 均为 `null`）：
+
+```json
+{
+  "id": 42,
+  "title": "单元练习",
+  "status": "reviewed",
+  "score": 92,
+  "feedback": "步骤完整，注意单位换算。"
+}
+```
 
 学生提交 JSON 示例：
 
