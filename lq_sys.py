@@ -874,6 +874,60 @@ def school_assignment_withdraw(assignment_id):
 
 @app.route('/student')
 @login_required
+def _student_learning_report(profile):
+    assignments = ZhixuSchoolAssignment.query.filter_by(
+        school_id=profile.school_id, class_id=profile.class_id, status='published'
+    ).order_by(ZhixuSchoolAssignment.published_at.desc()).all()
+    submitted = {x.assignment_id: x for x in ZhixuSchoolSubmission.query.filter(
+        ZhixuSchoolSubmission.student_id == profile.id,
+        ZhixuSchoolSubmission.assignment_id.in_([x.id for x in assignments] or [-1])
+    ).all()}
+    reviewed, submitted_count = [], 0
+    subjects = {}
+    for assignment in assignments:
+        row = submitted.get(assignment.id)
+        if row and row.status in ('submitted', 'reviewed'):
+            submitted_count += 1
+        if not row or row.status != 'reviewed' or row.score is None:
+            continue
+        try:
+            questions = json.loads(assignment.questions_json or '[]')
+            total_points = sum(float(q.get('points') or 1) for q in questions if isinstance(q, dict))
+            score = float(row.score)
+            if not __import__('math').isfinite(score) or not __import__('math').isfinite(total_points) or total_points <= 0:
+                continue
+        except (TypeError, ValueError):
+            continue
+        percentage = round(max(0.0, min(100.0, score / total_points * 100)), 1)
+        subject = (assignment.subject or '综合练习').strip()[:80] or '综合练习'
+        bucket = subjects.setdefault(subject, {'subject': subject, 'reviewed_count': 0,
+            'earned_points': 0.0, 'total_points': 0.0})
+        bucket['reviewed_count'] += 1
+        bucket['earned_points'] += score
+        bucket['total_points'] += total_points
+        reviewed.append({'assignment_id': assignment.id, 'title': assignment.title,
+            'subject': subject, 'score': score, 'total_points': total_points,
+            'percentage': percentage, 'feedback': row.feedback or '',
+            'reviewed_at': row.reviewed_at.isoformat() if row.reviewed_at else None,
+            '_sort': row.reviewed_at or row.submitted_at})
+    for item in subjects.values():
+        item['average_percentage'] = round(item['earned_points'] / item['total_points'] * 100, 1) if item['total_points'] else None
+        item['earned_points'] = round(item['earned_points'], 2)
+        item['total_points'] = round(item['total_points'], 2)
+    recent = sorted(reviewed, key=lambda x: x['_sort'], reverse=True)[:5]
+    for item in recent:
+        item.pop('_sort', None)
+    reviewed_count = len(reviewed)
+    return {
+        'summary': {'assignment_count': len(assignments), 'submitted_count': submitted_count,
+            'reviewed_count': reviewed_count, 'pending_count': max(0, submitted_count - reviewed_count),
+            'not_started_count': max(0, len(assignments) - submitted_count),
+            'average_percentage': round(sum(x['percentage'] for x in reviewed) / reviewed_count, 1) if reviewed_count else None},
+        'subjects': sorted(subjects.values(), key=lambda x: x['subject']),
+        'recent_reviews': recent,
+    }
+
+
 def student_portal():
     if current_user.role != 'student' or not current_user.has_perm('student.portal'):
         abort(403)
@@ -889,8 +943,10 @@ def student_portal():
     submissions = {x.assignment_id: x for x in ZhixuSchoolSubmission.query.filter(
         ZhixuSchoolSubmission.student_id == profile.id,
         ZhixuSchoolSubmission.assignment_id.in_([x.id for x in assignments] or [-1])).all()}
+    learning_report = _student_learning_report(profile)
     return render_template('student_portal.html', brand=get_brand(), profile=profile, school=school,
-        classroom=classroom, assignments=assignments, submissions=submissions)
+        classroom=classroom, assignments=assignments, submissions=submissions,
+        learning_report=learning_report)
 
 
 @app.route('/student/change-password', methods=['GET', 'POST'])
@@ -1109,6 +1165,19 @@ def student_api_assignments():
         'score': submitted[x.id].score if x.id in submitted and submitted[x.id].status == 'reviewed' else None,
         'feedback': submitted[x.id].feedback if x.id in submitted and submitted[x.id].status == 'reviewed' else None}
         for x in rows])
+
+
+@app.route('/api/v1/student/report')
+@login_required
+def student_api_learning_report():
+    if current_user.role != 'student' or not current_user.has_perm('student.portal'):
+        return jsonify(ok=False, error='permission_required'), 403
+    if current_user.is_initial_password:
+        return jsonify(ok=False, error='password_change_required'), 403
+    profile = ZhixuSchoolStudent.query.filter_by(user_id=current_user.id, status='active').first_or_404()
+    if profile.school.status != 'active' or profile.classroom.status != 'active':
+        abort(403)
+    return jsonify(ok=True, report=_student_learning_report(profile))
 
 
 @app.route('/api/v1/student/submissions', methods=['POST'])
