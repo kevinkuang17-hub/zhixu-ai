@@ -59,7 +59,7 @@ VPS 初始化后安装 systemd timer，每天约 03:30（服务器本地时间�
 
 6. 导入前再次确认应用已停止。mysqldump 由本项目生成时包含 DROP TABLE 语句，导入会替换同名业务表：
 
-       docker exec zhixu-mysql sh -c 'umask 077; printf "[client]\nuser=%s\npassword=%s\nhost=127.0.0.1\n" "$MYSQL_USER" "$MYSQL_PASSWORD" > /tmp/zhixu-restore.cnf; chmod 600 /tmp/zhixu-restore.cnf'
+       docker exec zhixu-mysql sh -c 'umask 077; printf "[client]\nuser=%s\npassword=%s\nhost=127.0.0.1\n" "root" "$MYSQL_ROOT_PASSWORD" > /tmp/zhixu-restore.cnf; chmod 600 /tmp/zhixu-restore.cnf'
        gzip -dc /root/zhixu-restore-check/数据库导出文件.sql.gz | docker exec -i zhixu-mysql sh -c 'mysql --defaults-extra-file=/tmp/zhixu-restore.cnf "$MYSQL_DATABASE"; status=$?; rm -f /tmp/zhixu-restore.cnf; exit $status'
 
 7. 将归档中的 data/instance、data/media、static/updates 和 static/downloads 恢复到项目目录。不要覆盖当前 .env，除非确认数据库凭据匹配：
