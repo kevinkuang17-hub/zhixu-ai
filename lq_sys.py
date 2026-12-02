@@ -738,6 +738,7 @@ def school_detail(school_id):
                     flash('新初始密码至少 12 位，并同时包含字母和数字。', 'warning')
                     return redirect(url_for('school_detail', school_id=school.id))
                 student.user.password_hash = generate_password_hash(password)
+                student.user.password_changed_at = A.get_local_now()
                 student.user.is_initial_password = True
                 student.user.login_disabled = False
                 db.session.commit()
