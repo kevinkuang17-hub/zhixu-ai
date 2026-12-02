@@ -5651,10 +5651,29 @@ def _teacher_intervention_insights(days=30):
         ZhixuSchoolSubmission.status.in_(('submitted', 'reviewed')),
         ZhixuSchoolStudent.status == 'active',
     ).limit(20000).all()
+    student_ids = {row.student_id for row in submissions}
+    student_by_id = {
+        row.id: row for row in ZhixuSchoolStudent.query.filter(
+            ZhixuSchoolStudent.id.in_(student_ids or {-1}),
+            ZhixuSchoolStudent.status == 'active'
+        ).all()
+    }
+    school_ids = {row.school_id for row in assignments}
+    school_names = {
+        row.id: row.name for row in ZhixuSchool.query.filter(
+            ZhixuSchool.id.in_(school_ids or {-1}), ZhixuSchool.status == 'active'
+        ).all()
+    }
+    class_ids = {row.class_id for row in assignments}
+    class_names = {
+        row.id: row.name for row in ZhixuSchoolClass.query.filter(
+            ZhixuSchoolClass.id.in_(class_ids or {-1}), ZhixuSchoolClass.status == 'active'
+        ).all()
+    }
     buckets = {}
     for submission in submissions:
         assignment = assignment_by_id.get(submission.assignment_id)
-        student = submission.student
+        student = student_by_id.get(submission.student_id)
         if (not assignment or not student
                 or student.school_id != assignment.school_id
                 or student.class_id != assignment.class_id):
@@ -5662,8 +5681,8 @@ def _teacher_intervention_insights(days=30):
         subject = (assignment.subject or '综合练习').strip()[:80] or '综合练习'
         key = (assignment.school_id, assignment.class_id, subject)
         bucket = buckets.setdefault(key, {
-            'school': assignment.school.name if assignment.school else '学校',
-            'classroom': assignment.classroom.name if assignment.classroom else '班级',
+            'school': school_names.get(assignment.school_id, '学校'),
+            'classroom': class_names.get(assignment.class_id, '班级'),
             'subject': subject, 'student_ids': set(), 'scores': [],
             'pending': 0, 'assignment_ids': set(),
         })
