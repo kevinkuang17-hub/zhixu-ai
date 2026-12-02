@@ -289,7 +289,11 @@ PY
   [[ "$mysql_ready" == 1 ]] || { docker compose logs --tail=100 zhixu-mysql; die "MySQL 未达到 healthy"; }
   docker compose build zhixu-web
   docker compose stop zhixu-web || true
-  docker compose run --rm --no-deps zhixu-web python tools/migrate_sqlite_to_mysql.py --source /data/instance/zhixu-ai.db
+  if [[ -s "$ROOT/data/instance/zhixu-ai.db" ]]; then
+    docker compose run --rm --no-deps zhixu-web python tools/migrate_legacy_sqlite_to_mysql.py --source /data/instance/zhixu-ai.db
+  else
+    log "未发现明确指定的知序 AI 旧数据库，跳过 SQLite 迁移"
+  fi
   log "启动 MySQL 版知序 AI"
   docker compose up -d --remove-orphans
 
@@ -342,7 +346,11 @@ update_app(){
   log "构建应用并执行一次性旧数据导入（仅在目标 MySQL 为空时）"
   docker compose build zhixu-web
   docker compose stop zhixu-web || true
-  docker compose run --rm --no-deps zhixu-web python tools/migrate_sqlite_to_mysql.py --source /data/instance/zhixu-ai.db
+  if [[ -s "$ROOT/data/instance/zhixu-ai.db" ]]; then
+    docker compose run --rm --no-deps zhixu-web python tools/migrate_legacy_sqlite_to_mysql.py --source /data/instance/zhixu-ai.db
+  else
+    log "未发现明确指定的知序 AI 旧数据库，跳过 SQLite 迁移"
+  fi
 
   log "启动 MySQL 版知序 AI"
   docker compose up -d --remove-orphans
