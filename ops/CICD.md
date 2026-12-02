@@ -54,7 +54,7 @@ VPS_SSH_KNOWN_HOSTS 不应直接信任未经核实的 ssh-keyscan 输出。请�
 | DEPLOY_SECURITY_REVIEWED | true | 完成 SSH、备份、回滚及源站检查后才开启 |
 | ENABLE_CHROME_STORE_PUBLISH | true | 可选的商店发布总开关（未配置凭据时仍会跳过） |
 
-生产部署默认关闭。不要在 VPS 初始化、密钥尚未设置或回滚未验证时开启。
+生产部署默认关闭。不要在 VPS 初始化、密钥尚未设置或回滚未验证时开启。HTTPS 正式环境还应在 VPS .env 设置 LQ_COOKIE_SECURE=1，并在系统健康页确认 Secure、HttpOnly、SameSite 与 CSRF 检查状态。
 
 ## 管理后台修改品牌名称
 
