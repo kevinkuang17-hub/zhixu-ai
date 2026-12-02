@@ -520,11 +520,90 @@ def _school_access(school_id, roles=None):
     return school, membership
 
 
+def _school_class_knowledge_analytics(school_id, classes, minimum_students=3, limit=30):
+    class_ids = [x.id for x in classes]
+    if not class_ids:
+        return []
+    rows = db.session.query(
+        ZhixuSchoolSubmission, ZhixuSchoolAssignment
+    ).join(
+        ZhixuSchoolAssignment, ZhixuSchoolAssignment.id == ZhixuSchoolSubmission.assignment_id
+    ).join(
+        ZhixuSchoolStudent, ZhixuSchoolStudent.id == ZhixuSchoolSubmission.student_id
+    ).filter(
+        ZhixuSchoolAssignment.school_id == school_id,
+        ZhixuSchoolAssignment.class_id.in_(class_ids),
+        ZhixuSchoolAssignment.status == 'published',
+        ZhixuSchoolSubmission.status == 'reviewed',
+        ZhixuSchoolStudent.school_id == school_id,
+        ZhixuSchoolStudent.class_id == ZhixuSchoolAssignment.class_id,
+        ZhixuSchoolStudent.status == 'active'
+    ).all()
+    buckets = {}
+    for submission, assignment in rows:
+        try:
+            questions = json.loads(assignment.questions_json or '[]')
+            answer_key = json.loads(assignment.answer_key_json or '{}').get('questions', {})
+            answers = json.loads(submission.answers_json or '{}')
+            if not isinstance(questions, list) or not isinstance(answer_key, dict) or not isinstance(answers, dict):
+                continue
+        except (TypeError, ValueError, AttributeError):
+            continue
+        suggestion = _school_objective_grading_suggestion(questions, answer_key, answers)
+        subject = (assignment.subject or '综合练习').strip()[:80] or '综合练习'
+        for index, item in suggestion.get('by_index', {}).items():
+            if not str(index).isdigit() or int(index) >= len(questions):
+                continue
+            question = questions[int(index)]
+            if not isinstance(question, dict):
+                continue
+            raw_tags = question.get('knowledge_points') or question.get('knowledge_point') or question.get('topic')
+            tags = [raw_tags] if isinstance(raw_tags, str) else raw_tags if isinstance(raw_tags, list) else []
+            clean_tags = []
+            for raw_tag in tags:
+                tag = str(raw_tag or '').strip()[:80]
+                if tag and tag not in clean_tags:
+                    clean_tags.append(tag)
+            for tag in clean_tags[:5]:
+                key = (assignment.class_id, subject, tag)
+                bucket = buckets.setdefault(key, {
+                    'class_id': assignment.class_id, 'class_name': assignment.classroom.name,
+                    'subject': subject, 'knowledge_point': tag,
+                    'attempts': 0, 'students_seen': set(),
+                    'correct': 0, 'incorrect': 0, 'unanswered': 0
+                })
+                bucket['attempts'] += 1
+                bucket['students_seen'].add(submission.student_id)
+                if item.get('status') == 'correct':
+                    bucket['correct'] += 1
+                elif item.get('status') == 'unanswered':
+                    bucket['unanswered'] += 1
+                else:
+                    bucket['incorrect'] += 1
+    result = []
+    for bucket in buckets.values():
+        student_count = len(bucket['students_seen'])
+        if student_count < max(3, int(minimum_students)):
+            continue
+        attempts = bucket['attempts']
+        accuracy = round(bucket['correct'] / attempts * 100, 1) if attempts else 0.0
+        result.append({
+            'class_id': bucket['class_id'], 'class_name': bucket['class_name'],
+            'subject': bucket['subject'], 'knowledge_point': bucket['knowledge_point'],
+            'attempts': attempts, 'students': student_count,
+            'correct': bucket['correct'], 'incorrect': bucket['incorrect'],
+            'unanswered': bucket['unanswered'], 'accuracy': accuracy,
+            'needs_review': attempts >= 3 and accuracy < 60,
+        })
+    result.sort(key=lambda x: (x['class_name'], not x['needs_review'], x['accuracy'], -x['students'], x['knowledge_point']))
+    return result[:max(1, min(int(limit), 100))]
+
+
 def _school_class_analytics(school_id, classes):
     class_ids = [x.id for x in classes]
     if not class_ids:
         return {'summary': {'expected_submissions': 0, 'submitted': 0, 'reviewed': 0,
-            'completion_percentage': 0.0, 'review_percentage': 0.0}, 'classes': []}
+            'completion_percentage': 0.0, 'review_percentage': 0.0}, 'classes': [], 'knowledge_points': []}
     student_counts = dict(db.session.query(
         ZhixuSchoolStudent.class_id, db.func.count(ZhixuSchoolStudent.id)
     ).filter(ZhixuSchoolStudent.school_id == school_id,
@@ -550,6 +629,7 @@ def _school_class_analytics(school_id, classes):
         ZhixuSchoolAssignment.status == 'published',
         ZhixuSchoolAssignment.class_id.in_(class_ids),
         ZhixuSchoolStudent.school_id == school_id,
+        ZhixuSchoolStudent.class_id == ZhixuSchoolAssignment.class_id,
         ZhixuSchoolStudent.status == 'active'
     ).group_by(ZhixuSchoolAssignment.class_id, ZhixuSchoolSubmission.status).all()
     for class_id, status, count in rows:
@@ -573,7 +653,8 @@ def _school_class_analytics(school_id, classes):
         'reviewed': reviewed_total,
         'completion_percentage': round(submitted_total / expected_total * 100, 1) if expected_total else 0.0,
         'review_percentage': round(reviewed_total / submitted_total * 100, 1) if submitted_total else 0.0},
-        'classes': result}
+        'classes': result,
+        'knowledge_points': _school_class_knowledge_analytics(school_id, classes)}
 
 
 def _school_counts(school):
