@@ -63,7 +63,7 @@ backup(){
   need_root backup
   mkdir -p "$ROOT/data/backups"
   log "备份 MySQL 数据库、媒体和环境配置"
-  if docker inspect zhixu-mysql >/dev/null 2>&1 && docker inspect zhixu-ai >/dev/null 2>&1; then
+  if [[ "$(docker inspect --format '{{.State.Running}}' zhixu-mysql 2>/dev/null || true)" == "true" && "$(docker inspect --format '{{.State.Running}}' zhixu-ai 2>/dev/null || true)" == "true" ]]; then
     bash "$ROOT/ops/zhixu-backup.sh"
   else
     local stamp out
@@ -328,7 +328,10 @@ status(){
   echo "=== Docker ==="
   (cd "$ROOT" && docker compose ps) || true
   echo
-  echo "=== App health ==="
+  echo "=== MySQL 8 ==="
+  docker inspect --format 'MySQL container={{.Name}} status={{.State.Status}} health={{if .State.Health}}{{.State.Health.Status}}{{else}}n/a{{end}}' zhixu-mysql 2>/dev/null || echo "MySQL container not found"
+  echo
+  echo "=== App health (includes database engine/version) ==="
   curl -fsS "http://127.0.0.1:${APP_PORT}/healthz" || true
   echo
   echo "=== Certificate ==="
