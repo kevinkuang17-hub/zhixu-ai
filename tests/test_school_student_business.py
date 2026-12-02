@@ -82,6 +82,18 @@ class SchoolStudentBusinessTests(unittest.TestCase):
         self.assertIn("bucket['needs_review']", analysis)
         self.assertIn("bucket['attempts'] >= 2", analysis)
 
+
+    def test_student_knowledge_analysis_adds_conservative_mastery_and_trend_rules(self):
+        analysis = self.source("_student_knowledge_analysis")
+        self.assertIn("bucket['mastery_level'] = '数据积累中'", analysis)
+        self.assertIn("bucket['mastery_level'] = '掌握较好'", analysis)
+        self.assertIn("bucket['mastery_level'] = '基本掌握'", analysis)
+        self.assertIn("bucket['mastery_level'] = '需要巩固'", analysis)
+        self.assertIn("if len(history) >= 6", analysis)
+        self.assertIn("'action_plan': action_plan", analysis)
+        self.assertIn("ZhixuSchoolSubmission.student_id == profile.id", analysis)
+        self.assertIn("ZhixuSchoolSubmission.status == 'reviewed'", analysis)
+
     def test_student_learning_report_includes_knowledge_analysis(self):
         report = self.source("_student_learning_report")
         self.assertIn("'knowledge_analysis': _student_knowledge_analysis(profile)", report)

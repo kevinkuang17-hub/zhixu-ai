@@ -1460,8 +1460,13 @@ def _student_knowledge_analysis(profile, limit=12):
     assignments = ZhixuSchoolAssignment.query.filter_by(
         school_id=profile.school_id, class_id=profile.class_id, status='published'
     ).order_by(ZhixuSchoolAssignment.published_at.desc()).all()
+    empty = {
+        'objective_questions': 0, 'tagged_questions': 0, 'weak_count': 0,
+        'mastered_count': 0, 'developing_count': 0, 'insufficient_sample_count': 0,
+        'action_plan': [], 'items': []
+    }
     if not assignments:
-        return {'objective_questions': 0, 'tagged_questions': 0, 'weak_count': 0, 'items': []}
+        return empty
     submissions = ZhixuSchoolSubmission.query.filter(
         ZhixuSchoolSubmission.student_id == profile.id,
         ZhixuSchoolSubmission.assignment_id.in_([x.id for x in assignments]),
@@ -1485,6 +1490,7 @@ def _student_knowledge_analysis(profile, limit=12):
             continue
         suggestion = _school_objective_grading_suggestion(questions, answer_key, answers)
         subject = (assignment.subject or '综合练习').strip()[:80] or '综合练习'
+        reviewed_at = submission.reviewed_at.isoformat() if submission.reviewed_at else ''
         for index, item in suggestion.get('by_index', {}).items():
             objective_questions += 1
             question = questions[int(index)] if str(index).isdigit() and int(index) < len(questions) else {}
@@ -1508,27 +1514,68 @@ def _student_knowledge_analysis(profile, limit=12):
             for tag in clean_tags[:5]:
                 bucket = buckets.setdefault((subject, tag), {
                     'subject': subject, 'knowledge_point': tag,
-                    'attempts': 0, 'correct': 0, 'incorrect': 0, 'unanswered': 0
+                    'attempts': 0, 'correct': 0, 'incorrect': 0, 'unanswered': 0,
+                    '_history': []
                 })
                 bucket['attempts'] += 1
-                if item.get('status') == 'correct':
+                is_correct = item.get('status') == 'correct'
+                if is_correct:
                     bucket['correct'] += 1
                 elif item.get('status') == 'unanswered':
                     bucket['unanswered'] += 1
                 else:
                     bucket['incorrect'] += 1
+                bucket['_history'].append({'reviewed_at': reviewed_at, 'correct': is_correct})
     items = []
     for bucket in buckets.values():
         bucket['accuracy'] = round(bucket['correct'] / bucket['attempts'] * 100, 1) if bucket['attempts'] else 0.0
         bucket['needs_review'] = bucket['attempts'] >= 2 and bucket['accuracy'] < 60
-        bucket['sample_notice'] = '样本较少' if bucket['attempts'] < 2 else ''
+        if bucket['attempts'] < 3:
+            bucket['mastery_level'] = '数据积累中'
+            bucket['mastery_code'] = 'insufficient'
+            bucket['recommendation'] = '继续完成相关练习，积累至少 3 次已评分记录后再判断掌握情况。'
+        elif bucket['accuracy'] >= 85:
+            bucket['mastery_level'] = '掌握较好'
+            bucket['mastery_code'] = 'mastered'
+            bucket['recommendation'] = '保持间隔复习，并尝试综合应用题。'
+        elif bucket['accuracy'] >= 60:
+            bucket['mastery_level'] = '基本掌握'
+            bucket['mastery_code'] = 'developing'
+            bucket['recommendation'] = '复习关键概念，再完成 2–3 道针对性练习。'
+        else:
+            bucket['mastery_level'] = '需要巩固'
+            bucket['mastery_code'] = 'weak'
+            bucket['recommendation'] = '先回顾错题解析和基础概念，再进行分步练习。'
+        history = sorted(bucket.pop('_history'), key=lambda x: x['reviewed_at'])
+        bucket['trend'] = '样本积累中'
+        bucket['trend_delta'] = None
+        if len(history) >= 6:
+            midpoint = len(history) // 2
+            previous = history[:midpoint]
+            recent = history[midpoint:]
+            previous_rate = sum(1 for x in previous if x['correct']) / len(previous) * 100
+            recent_rate = sum(1 for x in recent if x['correct']) / len(recent) * 100
+            delta = round(recent_rate - previous_rate, 1)
+            bucket['trend_delta'] = delta
+            bucket['trend'] = '进步中' if delta >= 10 else '需要关注' if delta <= -10 else '基本稳定'
+        bucket['sample_notice'] = '样本较少' if bucket['attempts'] < 3 else ''
         items.append(bucket)
     items.sort(key=lambda x: (not x['needs_review'], x['accuracy'], -x['attempts'], x['knowledge_point']))
+    visible = items[:max(1, min(int(limit), 30))]
+    action_plan = [{
+        'subject': item['subject'], 'knowledge_point': item['knowledge_point'],
+        'accuracy': item['accuracy'], 'attempts': item['attempts'],
+        'recommendation': item['recommendation']
+    } for item in visible if item['mastery_code'] == 'weak'][:5]
     return {
         'objective_questions': objective_questions,
         'tagged_questions': tagged_questions,
-        'weak_count': sum(1 for x in items if x['needs_review']),
-        'items': items[:max(1, min(int(limit), 30))],
+        'weak_count': sum(1 for x in items if x['mastery_code'] == 'weak'),
+        'mastered_count': sum(1 for x in items if x['mastery_code'] == 'mastered'),
+        'developing_count': sum(1 for x in items if x['mastery_code'] == 'developing'),
+        'insufficient_sample_count': sum(1 for x in items if x['mastery_code'] == 'insufficient'),
+        'action_plan': action_plan,
+        'items': visible,
     }
 
 
