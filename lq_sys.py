@@ -29,7 +29,7 @@ import lq_app as A
 import lq_std
 from lq_models import (db, AuditLog, LoginFailLog, LoginTicket, LqNotice, LQ_PERMS, Setting, TrustDevice, User, AiTokenUsage, AiCallLog,
                        LqDevice, LqExam, LqUpdate, UserConsent, GradingApiToken, GradingRecord,
-                       ZhixuClass, ZhixuStudent, ZhixuPointLedger, ZhixuEvaluation, ZhixuShopOrder, TeacherAssignment, TeacherLessonPlan, TeacherQuestionBank)
+                       ZhixuClass, ZhixuStudent, ZhixuPointLedger, ZhixuEvaluation, ZhixuShopOrder, TeacherAssignment, TeacherLessonPlan, TeacherQuestionBank, ZhixuSchool, ZhixuSchoolMembership, ZhixuSchoolClass, ZhixuSchoolStudent, ZhixuSchoolAssignment, ZhixuSchoolSubmission)
 from teacher_planner import normalize_lesson_request, build_lesson_prompt
 from teacher_question_generator import normalize_question_request, build_question_prompt, parse_question_response
 from teacher_analytics import build_learning_analytics
@@ -539,6 +539,403 @@ def student_api_assignments():
 @app.route('/api/v1/student/submissions', methods=['POST'])
 def student_api_submit():
     return _reserved_portal_api('student.portal', 'student_portal')
+
+
+# ═══════ 学校管理端与学生端 V1：真实 MySQL 业务 ═══════
+def _school_access(school_id, roles=None):
+    school = db.session.get(ZhixuSchool, int(school_id))
+    if not school or school.status != 'active':
+        abort(404)
+    if current_user.role == 'admin':
+        return school, None
+    membership = ZhixuSchoolMembership.query.filter_by(
+        school_id=school.id, user_id=current_user.id, status='active'
+    ).first()
+    if not membership or (roles and membership.role not in roles):
+        abort(403)
+    return school, membership
+
+
+def _school_counts(school):
+    classes = ZhixuSchoolClass.query.filter_by(school_id=school.id, status='active').all()
+    class_ids = [x.id for x in classes] or [-1]
+    students = ZhixuSchoolStudent.query.filter_by(school_id=school.id, status='active').count()
+    assignments = ZhixuSchoolAssignment.query.filter_by(school_id=school.id, status='published').count()
+    submissions = ZhixuSchoolSubmission.query.join(
+        ZhixuSchoolAssignment, ZhixuSchoolSubmission.assignment_id == ZhixuSchoolAssignment.id
+    ).filter(ZhixuSchoolAssignment.school_id == school.id).count()
+    return {'classes': len(classes), 'students': students, 'assignments': assignments, 'submissions': submissions}
+
+
+@app.route('/school', methods=['GET', 'POST'])
+@login_required
+def school_center():
+    if current_user.role == 'student':
+        abort(403)
+    if request.method == 'POST':
+        if current_user.role != 'admin':
+            abort(403)
+        name = (request.form.get('name') or '').strip()[:120]
+        if not name:
+            flash('请填写学校名称。', 'warning')
+        else:
+            school = ZhixuSchool(name=name, code=secrets.token_hex(4).upper(),
+                                 created_by_id=current_user.id)
+            db.session.add(school)
+            db.session.flush()
+            db.session.add(ZhixuSchoolMembership(school_id=school.id, user_id=current_user.id, role='school_admin'))
+            db.session.commit()
+            A.audit('create', 'school', target=name, detail='学校编号 %s' % school.code)
+            flash('学校已创建。请进入学校管理中心配置教师、班级和学生。', 'success')
+            return redirect(url_for('school_detail', school_id=school.id))
+    if current_user.role == 'admin':
+        schools = ZhixuSchool.query.order_by(ZhixuSchool.created_at.desc()).all()
+    else:
+        schools = ZhixuSchool.query.join(
+            ZhixuSchoolMembership, ZhixuSchoolMembership.school_id == ZhixuSchool.id
+        ).filter(ZhixuSchoolMembership.user_id == current_user.id,
+                 ZhixuSchoolMembership.status == 'active',
+                 ZhixuSchool.status == 'active').order_by(ZhixuSchool.name).all()
+    rows = [{'school': x, 'counts': _school_counts(x)} for x in schools]
+    return render_template('school_center.html', brand=get_brand(), rows=rows,
+                           can_create=current_user.role == 'admin')
+
+
+@app.route('/school/<int:school_id>', methods=['GET', 'POST'])
+@login_required
+def school_detail(school_id):
+    if current_user.role == 'student':
+        abort(403)
+    school, membership = _school_access(school_id)
+    is_admin = current_user.role == 'admin' or bool(membership and membership.role == 'school_admin')
+    if request.method == 'POST':
+        action = (request.form.get('action') or '').strip()
+        if action == 'create_class':
+            if not is_admin:
+                abort(403)
+            name = (request.form.get('name') or '').strip()[:80]
+            grade = (request.form.get('grade') or '').strip()[:40]
+            teacher_name = (request.form.get('teacher_username') or '').strip()[:50]
+            teacher = User.query.filter_by(username=teacher_name).first() if teacher_name else None
+            if not name:
+                flash('请填写班级名称。', 'warning')
+            elif teacher_name and (not teacher or teacher.role == 'student' or not teacher.is_active):
+                flash('教师账号不存在或不可用。', 'warning')
+            else:
+                db.session.add(ZhixuSchoolClass(school_id=school.id, name=name, grade=grade,
+                                                homeroom_teacher_id=teacher.id if teacher else None))
+                db.session.commit()
+                A.audit('create', 'school_class', target=name, detail='学校 %s' % school.code)
+                flash('班级创建成功。', 'success')
+            return redirect(url_for('school_detail', school_id=school.id))
+        if action == 'add_member':
+            if not is_admin:
+                abort(403)
+            username = (request.form.get('username') or '').strip()[:50]
+            role = (request.form.get('member_role') or 'teacher').strip()
+            user = User.query.filter_by(username=username).first()
+            if role not in ('teacher', 'school_admin') or not user or user.role == 'student' or not user.is_active:
+                flash('请填写有效的教师/管理员账号和角色。', 'warning')
+            elif ZhixuSchoolMembership.query.filter_by(school_id=school.id, user_id=user.id).first():
+                flash('该账号已经加入学校。', 'warning')
+            else:
+                db.session.add(ZhixuSchoolMembership(school_id=school.id, user_id=user.id, role=role))
+                db.session.commit()
+                A.audit('create', 'school_member', target=username, detail='角色 %s；学校 %s' % (role, school.code))
+                flash('学校成员已添加。', 'success')
+            return redirect(url_for('school_detail', school_id=school.id))
+        if action == 'create_student':
+            if not is_admin:
+                abort(403)
+            username = (request.form.get('username') or '').strip()[:50]
+            display_name = (request.form.get('display_name') or '').strip()[:80]
+            student_no = (request.form.get('student_no') or '').strip()[:40]
+            raw_class = (request.form.get('class_id') or '').strip()
+            try:
+                class_id = int(raw_class)
+            except (TypeError, ValueError):
+                class_id = 0
+            classroom = ZhixuSchoolClass.query.filter_by(id=class_id, school_id=school.id, status='active').first()
+            if not re.fullmatch(r'[A-Za-z0-9_.-]{3,50}', username) or not display_name or not student_no or not classroom:
+                flash('请检查学生账号、姓名、学号和所属班级（账号 3–50 位，仅允许字母数字及 ._-）。', 'warning')
+            elif User.query.filter_by(username=username).first() or ZhixuSchoolStudent.query.filter_by(school_id=school.id, student_no=student_no).first():
+                flash('学生账号或学号已存在。', 'warning')
+            else:
+                temp_password = secrets.token_urlsafe(10)
+                student_user = User(username=username, display_name=display_name,
+                                    password_hash=generate_password_hash(temp_password),
+                                    role='student', permissions='student.portal',
+                                    is_initial_password=True, is_active_employee=True)
+                db.session.add(student_user)
+                db.session.flush()
+                db.session.add(ZhixuSchoolStudent(school_id=school.id, class_id=classroom.id,
+                                                  user_id=student_user.id, student_no=student_no,
+                                                  display_name=display_name))
+                db.session.commit()
+                A.audit('create', 'school_student', target=student_no, detail='学校 %s；班级 %s' % (school.code, classroom.name))
+                flash('学生账号创建成功。请安全复制并一次性告知初始密码：' + temp_password, 'success')
+            return redirect(url_for('school_detail', school_id=school.id))
+        abort(400)
+    classes = ZhixuSchoolClass.query.filter_by(school_id=school.id).order_by(ZhixuSchoolClass.grade, ZhixuSchoolClass.name).all()
+    members = ZhixuSchoolMembership.query.filter_by(school_id=school.id, status='active').all()
+    students = ZhixuSchoolStudent.query.filter_by(school_id=school.id, status='active').order_by(ZhixuSchoolStudent.class_id, ZhixuSchoolStudent.student_no).all()
+    assignments = ZhixuSchoolAssignment.query.filter_by(school_id=school.id).order_by(ZhixuSchoolAssignment.published_at.desc()).limit(100).all()
+    return render_template('school_detail.html', brand=get_brand(), school=school,
+                           counts=_school_counts(school), classes=classes, members=members,
+                           students=students, assignments=assignments, is_admin=is_admin)
+
+
+@app.route('/school/assignments/<int:assignment_id>', methods=['GET', 'POST'])
+@login_required
+def school_assignment_review(assignment_id):
+    row = db.session.get(ZhixuSchoolAssignment, assignment_id)
+    if not row:
+        abort(404)
+    school, membership = _school_access(row.school_id)
+    is_admin = current_user.role == 'admin' or bool(membership and membership.role == 'school_admin')
+    if not is_admin and row.teacher_id != current_user.id:
+        abort(403)
+    if request.method == 'POST':
+        try:
+            submission_id = int(request.form.get('submission_id') or 0)
+            score = float(request.form.get('score') or '')
+        except (TypeError, ValueError):
+            abort(400)
+        submission = ZhixuSchoolSubmission.query.filter_by(id=submission_id, assignment_id=row.id).first_or_404()
+        key = json.loads(row.answer_key_json or '{}')
+        maximum = float(key.get('total_points') or 0)
+        if not (0 <= score <= maximum) or not __import__('math').isfinite(score):
+            flash('评分必须在 0 至满分之间。', 'warning')
+        else:
+            submission.score = score
+            submission.feedback = (request.form.get('feedback') or '').strip()[:1000]
+            submission.status = 'reviewed'
+            submission.reviewed_by_id = current_user.id
+            submission.reviewed_at = A.get_local_now()
+            db.session.commit()
+            A.audit('update', 'school_submission', target='提交记录 %s' % submission.id,
+                    detail='作业 %s；评分 %s/%s' % (row.id, score, maximum))
+            flash('作业评分已保存。', 'success')
+        return redirect(url_for('school_assignment_review', assignment_id=row.id))
+    submissions = ZhixuSchoolSubmission.query.join(
+        ZhixuSchoolStudent, ZhixuSchoolStudent.id == ZhixuSchoolSubmission.student_id
+    ).filter(ZhixuSchoolSubmission.assignment_id == row.id).order_by(
+        ZhixuSchoolSubmission.submitted_at.desc()).all()
+    return render_template('school_assignment_review.html', brand=get_brand(),
+                           assignment=row, submissions=submissions,
+                           questions=json.loads(row.questions_json or '[]'),
+                           total_points=float(json.loads(row.answer_key_json or '{}').get('total_points') or 0))
+
+
+@app.route('/student')
+@login_required
+def student_portal():
+    if current_user.role != 'student' or not current_user.has_perm('student.portal'):
+        abort(403)
+    profile = ZhixuSchoolStudent.query.filter_by(user_id=current_user.id, status='active').first_or_404()
+    school = db.session.get(ZhixuSchool, profile.school_id)
+    classroom = db.session.get(ZhixuSchoolClass, profile.class_id)
+    assignments = ZhixuSchoolAssignment.query.filter_by(
+        school_id=profile.school_id, class_id=profile.class_id, status='published'
+    ).order_by(ZhixuSchoolAssignment.published_at.desc()).all()
+    submissions = {x.assignment_id: x for x in ZhixuSchoolSubmission.query.filter(
+        ZhixuSchoolSubmission.student_id == profile.id,
+        ZhixuSchoolSubmission.assignment_id.in_([a.id for a in assignments] or [-1])
+    ).all()}
+    return render_template('student_portal.html', brand=get_brand(), profile=profile,
+                           school=school, classroom=classroom, assignments=assignments,
+                           submissions=submissions)
+
+
+@app.route('/student/assignments/<int:assignment_id>', methods=['GET', 'POST'])
+@login_required
+def student_assignment(assignment_id):
+    if current_user.role != 'student' or not current_user.has_perm('student.portal'):
+        abort(403)
+    profile = ZhixuSchoolStudent.query.filter_by(user_id=current_user.id, status='active').first_or_404()
+    assignment = ZhixuSchoolAssignment.query.filter_by(
+        id=assignment_id, school_id=profile.school_id, class_id=profile.class_id, status='published'
+    ).first_or_404()
+    try:
+        questions = json.loads(assignment.questions_json or '[]')
+        if not isinstance(questions, list):
+            questions = []
+    except (TypeError, ValueError):
+        abort(500)
+    due_passed = bool(assignment.due_at and A.get_local_now() > assignment.due_at)
+    existing = ZhixuSchoolSubmission.query.filter_by(assignment_id=assignment.id, student_id=profile.id).first()
+    if request.method == 'POST':
+        if due_passed:
+            flash('作业已超过截止时间，暂不接受新的提交或修改。', 'warning')
+            return redirect(url_for('student_assignment', assignment_id=assignment.id))
+        answers = {}
+        for idx, question in enumerate(questions):
+            value = request.form.get('answer_%s' % idx, '')
+            if isinstance(value, list):
+                value = value[:10]
+            answers[str(idx)] = str(value).strip()[:4000]
+        if existing and existing.status == 'reviewed':
+            flash('该作业已完成教师评分，不能再次修改。', 'warning')
+        else:
+            if existing is None:
+                existing = ZhixuSchoolSubmission(assignment_id=assignment.id, student_id=profile.id)
+                db.session.add(existing)
+            existing.answers_json = json.dumps(answers, ensure_ascii=False)
+            existing.status = 'submitted'
+            existing.submitted_at = A.get_local_now()
+            db.session.commit()
+            A.audit('create', 'school_submission', target='作业 %s' % assignment.id,
+                    detail='学生 %s 提交作业' % profile.student_no, user=current_user)
+            flash('作业提交成功。', 'success')
+        return redirect(url_for('student_assignment', assignment_id=assignment.id))
+    answers = json.loads(existing.answers_json or '{}') if existing else {}
+    return render_template('student_assignment.html', brand=get_brand(), profile=profile,
+                           assignment=assignment, questions=questions, answers=answers,
+                           submission=existing, due_passed=due_passed)
+
+
+@app.route('/teacher/assignments/<int:assignment_id>/publish', methods=['POST'])
+@login_required
+def teacher_assignment_publish(assignment_id):
+    if not current_user.has_perm('teaching.assignments'):
+        abort(403)
+    source = TeacherAssignment.query.filter_by(id=assignment_id, owner_id=current_user.id).first_or_404()
+    try:
+        class_id = int(request.form.get('school_class_id') or 0)
+    except (TypeError, ValueError):
+        abort(400)
+    classroom = ZhixuSchoolClass.query.filter_by(id=class_id, homeroom_teacher_id=current_user.id, status='active').first_or_404()
+    if source.status == 'archived':
+        abort(409)
+    questions = json.loads(source.questions_json or '[]')
+    if not isinstance(questions, list) or not questions:
+        flash('作业没有题目，无法发布。', 'warning')
+        return redirect(url_for('teacher_assignment_detail', assignment_id=source.id))
+    student_questions, answer_key, total = [], {}, 0.0
+    for idx, q in enumerate(questions):
+        if not isinstance(q, dict):
+            continue
+        student_questions.append({k: v for k, v in q.items() if k not in ('answer', 'explanation', 'analysis', 'correct_answer')})
+        answer_key[str(idx)] = {'answer': q.get('answer', ''), 'explanation': q.get('explanation', ''), 'points': float(q.get('points') or 1)}
+        total += float(q.get('points') or 1)
+    due_raw = (request.form.get('due_at') or '').strip()
+    due_at = None
+    if due_raw:
+        try:
+            due_at = datetime.strptime(due_raw, '%Y-%m-%dT%H:%M')
+        except ValueError:
+            flash('截止时间格式不正确。', 'warning')
+            return redirect(url_for('teacher_assignment_detail', assignment_id=source.id))
+    published = ZhixuSchoolAssignment(
+        school_id=classroom.school_id, class_id=classroom.id, teacher_id=current_user.id,
+        source_assignment_id=source.id, title=source.title, subject=source.subject,
+        instructions=source.instructions, questions_json=json.dumps(student_questions, ensure_ascii=False),
+        answer_key_json=json.dumps({'questions': answer_key, 'total_points': total}, ensure_ascii=False),
+        due_at=due_at, status='published',
+    )
+    db.session.add(published)
+    source.status = 'published'
+    source.updated_at = A.get_local_now()
+    db.session.commit()
+    A.audit('publish', 'school_assignment', target=source.title,
+            detail='学校班级 %s；发布作业 %s' % (classroom.name, published.id))
+    flash('作业已发布到学校班级，学生现在可以查看并提交。', 'success')
+    return redirect(url_for('school_assignment_review', assignment_id=published.id))
+
+
+@app.route('/api/v1/school/overview')
+@login_required
+def school_api_overview():
+    if current_user.role == 'student':
+        return jsonify(ok=False, error='permission_required'), 403
+    if current_user.role == 'admin':
+        schools = ZhixuSchool.query.filter_by(status='active').all()
+    else:
+        schools = ZhixuSchool.query.join(ZhixuSchoolMembership).filter(
+            ZhixuSchoolMembership.user_id == current_user.id,
+            ZhixuSchoolMembership.status == 'active', ZhixuSchool.status == 'active').all()
+    return jsonify(ok=True, schools=[{'id': x.id, 'name': x.name, 'code': x.code,
+                                      'counts': _school_counts(x)} for x in schools])
+
+
+@app.route('/api/v1/school/classes', methods=['POST'])
+@login_required
+def school_api_create_class():
+    data = request.get_json(silent=True) or {}
+    try:
+        school_id = int(data.get('school_id') or 0)
+    except (TypeError, ValueError):
+        abort(400)
+    school, membership = _school_access(school_id, {'school_admin'})
+    if current_user.role != 'admin' and (not membership or membership.role != 'school_admin'):
+        abort(403)
+    name = str(data.get('name') or '').strip()[:80]
+    grade = str(data.get('grade') or '').strip()[:40]
+    if not name:
+        return jsonify(ok=False, error='class_name_required'), 400
+    row = ZhixuSchoolClass(school_id=school.id, name=name, grade=grade)
+    db.session.add(row)
+    db.session.commit()
+    return jsonify(ok=True, class_id=row.id, name=row.name), 201
+
+
+@app.route('/api/v1/student/me')
+@login_required
+def student_api_me():
+    if current_user.role != 'student' or not current_user.has_perm('student.portal'):
+        return jsonify(ok=False, error='permission_required'), 403
+    profile = ZhixuSchoolStudent.query.filter_by(user_id=current_user.id, status='active').first_or_404()
+    return jsonify(ok=True, student={'id': profile.id, 'display_name': profile.display_name,
+                                     'student_no': profile.student_no,
+                                     'school': profile.school.name, 'class_name': profile.classroom.name})
+
+
+@app.route('/api/v1/student/assignments')
+@login_required
+def student_api_assignments():
+    if current_user.role != 'student' or not current_user.has_perm('student.portal'):
+        return jsonify(ok=False, error='permission_required'), 403
+    profile = ZhixuSchoolStudent.query.filter_by(user_id=current_user.id, status='active').first_or_404()
+    rows = ZhixuSchoolAssignment.query.filter_by(school_id=profile.school_id,
+        class_id=profile.class_id, status='published').order_by(ZhixuSchoolAssignment.published_at.desc()).all()
+    submitted = {x.assignment_id: x for x in ZhixuSchoolSubmission.query.filter(
+        ZhixuSchoolSubmission.student_id == profile.id,
+        ZhixuSchoolSubmission.assignment_id.in_([x.id for x in rows] or [-1])).all()}
+    return jsonify(ok=True, assignments=[{'id': x.id, 'title': x.title, 'subject': x.subject,
+        'due_at': x.due_at.isoformat() if x.due_at else None,
+        'status': submitted[x.id].status if x.id in submitted else 'not_started'} for x in rows])
+
+
+@app.route('/api/v1/student/submissions', methods=['POST'])
+@login_required
+def student_api_submit():
+    if current_user.role != 'student' or not current_user.has_perm('student.portal'):
+        return jsonify(ok=False, error='permission_required'), 403
+    data = request.get_json(silent=True) or {}
+    try:
+        assignment_id = int(data.get('assignment_id') or 0)
+    except (TypeError, ValueError):
+        abort(400)
+    profile = ZhixuSchoolStudent.query.filter_by(user_id=current_user.id, status='active').first_or_404()
+    assignment = ZhixuSchoolAssignment.query.filter_by(id=assignment_id, school_id=profile.school_id,
+        class_id=profile.class_id, status='published').first_or_404()
+    if assignment.due_at and A.get_local_now() > assignment.due_at:
+        return jsonify(ok=False, error='deadline_passed'), 409
+    existing = ZhixuSchoolSubmission.query.filter_by(assignment_id=assignment.id, student_id=profile.id).first()
+    if existing and existing.status == 'reviewed':
+        return jsonify(ok=False, error='submission_locked'), 409
+    answers = data.get('answers')
+    if not isinstance(answers, dict) or len(answers) > 100:
+        return jsonify(ok=False, error='invalid_answers'), 400
+    safe = {str(k)[:8]: str(v)[:4000] for k, v in answers.items()}
+    if existing is None:
+        existing = ZhixuSchoolSubmission(assignment_id=assignment.id, student_id=profile.id)
+        db.session.add(existing)
+    existing.answers_json = json.dumps(safe, ensure_ascii=False)
+    existing.status = 'submitted'
+    existing.submitted_at = A.get_local_now()
+    db.session.commit()
+    return jsonify(ok=True, submission_id=existing.id, status=existing.status), 201
 
 
 @app.route('/admin/system-center')
@@ -1887,6 +2284,9 @@ def _finish_login(u, remember=False):
         ))
     db.session.commit()
     A.audit('login', 'system', target=u.username, user=u)
+    if u.role == 'student':
+        session.pop('login_next', None)
+        return redirect(url_for('student_portal'))
     return _login_next_redirect() or redirect(url_for('index'))
 
 
