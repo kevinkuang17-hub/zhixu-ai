@@ -60,7 +60,7 @@ def main():
         lines = [line.replace("知序 AI", name) for line in lines]
         readme_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
-    print(f"Applied brand: {name}")
+    print("Applied brand configuration.")
     print(f"Chrome extension version: {manifest['version']}")
 
 
