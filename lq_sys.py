@@ -23,7 +23,7 @@ from datetime import datetime, timedelta
 from flask import abort, flash, g, jsonify, redirect, render_template, request, send_from_directory, session, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 from werkzeug.security import check_password_hash, generate_password_hash
-from sqlalchemy import func
+from sqlalchemy import func, or_
 
 import lq_app as A
 import lq_std
@@ -830,7 +830,7 @@ def teacher_question_bank():
     subject = str(request.args.get('subject') or '').strip()[:80]
     if keyword:
         like = '%' + keyword.replace('%', '\\%').replace('_', '\\_') + '%'
-        query = query.filter(db.or_(
+        query = query.filter(or_(
             TeacherQuestionBank.stem.ilike(like),
             TeacherQuestionBank.topic.ilike(like),
             TeacherQuestionBank.answer.ilike(like),
