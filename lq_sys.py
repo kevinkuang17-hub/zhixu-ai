@@ -252,7 +252,12 @@ def _zhixu_csrf_guard():
         return None
     if not getattr(current_user, 'is_authenticated', False):
         return None
-    if (request.headers.get('Authorization') or '').lower().startswith('bearer '):
+    # Only the two endpoints that validate a dedicated, hashed grading token may
+    # bypass cookie CSRF. A stray Authorization header must never exempt other
+    # session-authenticated write routes from CSRF validation.
+    bearer_endpoints = {'grading_score', 'grading_scores_upload'}
+    if (request.endpoint in bearer_endpoints
+            and (request.headers.get('Authorization') or '').lower().startswith('bearer ')):
         return None
     expected = session.get('_zhixu_csrf_token') or ''
     supplied = request.headers.get('X-CSRF-Token') or request.form.get('_csrf_token') or ''
@@ -466,6 +471,47 @@ def _published_clients():
 @app.route('/api/v1/brand')
 def zhixu_brand_api():
     return jsonify(name=get_brand(), version=str(A.VERSION)), 200, {'Cache-Control': 'no-store'}
+
+
+def _reserved_portal_api(permission, capability):
+    """Stable, authenticated API boundary for explicitly deferred school/student clients."""
+    if not getattr(current_user, 'is_authenticated', False):
+        return jsonify(ok=False, error='authentication_required'), 401, {'Cache-Control': 'no-store'}
+    if not current_user.has_perm(permission):
+        return jsonify(ok=False, error='permission_required'), 403, {'Cache-Control': 'no-store'}
+    return jsonify(
+        ok=False,
+        error='capability_not_enabled',
+        capability=capability,
+        status='reserved',
+        message='该接口已预留，当前版本尚未启用对应业务和数据访问。',
+        documentation='https://github.com/kevinkuang17-hub/zhixu-ai/blob/main/docs/API_CONTRACTS_V1.md',
+    ), 501, {'Cache-Control': 'no-store'}
+
+
+@app.route('/api/v1/school/overview', methods=['GET'])
+def school_api_overview():
+    return _reserved_portal_api('school.manage', 'school_management')
+
+
+@app.route('/api/v1/school/classes', methods=['POST'])
+def school_api_create_class():
+    return _reserved_portal_api('school.manage', 'school_management')
+
+
+@app.route('/api/v1/student/me', methods=['GET'])
+def student_api_me():
+    return _reserved_portal_api('student.portal', 'student_portal')
+
+
+@app.route('/api/v1/student/assignments', methods=['GET'])
+def student_api_assignments():
+    return _reserved_portal_api('student.portal', 'student_portal')
+
+
+@app.route('/api/v1/student/submissions', methods=['POST'])
+def student_api_submit():
+    return _reserved_portal_api('student.portal', 'student_portal')
 
 
 @app.route('/admin/system-health')
