@@ -799,6 +799,8 @@ def student_portal():
     profile = ZhixuSchoolStudent.query.filter_by(user_id=current_user.id, status='active').first_or_404()
     school = db.session.get(ZhixuSchool, profile.school_id)
     classroom = db.session.get(ZhixuSchoolClass, profile.class_id)
+    if not school or school.status != 'active' or not classroom or classroom.status != 'active':
+        abort(403)
     assignments = ZhixuSchoolAssignment.query.filter_by(school_id=profile.school_id,
         class_id=profile.class_id, status='published').order_by(ZhixuSchoolAssignment.published_at.desc()).all()
     submissions = {x.assignment_id: x for x in ZhixuSchoolSubmission.query.filter(
@@ -843,6 +845,10 @@ def student_assignment(assignment_id):
     if current_user.is_initial_password:
         return redirect(url_for('student_change_password'))
     profile = ZhixuSchoolStudent.query.filter_by(user_id=current_user.id, status='active').first_or_404()
+    school = db.session.get(ZhixuSchool, profile.school_id)
+    classroom = db.session.get(ZhixuSchoolClass, profile.class_id)
+    if not school or school.status != 'active' or not classroom or classroom.status != 'active':
+        abort(403)
     assignment = ZhixuSchoolAssignment.query.filter_by(id=assignment_id, school_id=profile.school_id,
         class_id=profile.class_id, status='published').first_or_404()
     questions = json.loads(assignment.questions_json or '[]')
@@ -852,8 +858,12 @@ def student_assignment(assignment_id):
         if due_passed:
             flash('作业已超过截止时间，暂不接受新的提交或修改。', 'warning')
             return redirect(url_for('student_assignment', assignment_id=assignment.id))
-        answers = {str(i): (request.form.get('answer_%s' % i) or '').strip()[:4000]
-                   for i in range(len(questions))}
+        answers = {}
+        for i, question in enumerate(questions):
+            if question.get('type') == '多项选择题':
+                answers[str(i)] = [x[:500] for x in request.form.getlist('answer_%s' % i)[:8]]
+            else:
+                answers[str(i)] = (request.form.get('answer_%s' % i) or '').strip()[:4000]
         if existing and existing.status == 'reviewed':
             flash('该作业已完成教师评分，不能再次修改。', 'warning')
         else:
@@ -886,6 +896,7 @@ def teacher_assignment_publish(assignment_id):
     except (TypeError, ValueError):
         abort(400)
     classroom = ZhixuSchoolClass.query.filter_by(id=class_id, homeroom_teacher_id=current_user.id, status='active').first_or_404()
+    _school_access(classroom.school_id)
     if source.status == 'archived':
         abort(409)
     questions = json.loads(source.questions_json or '[]')
@@ -972,6 +983,8 @@ def student_api_me():
     if current_user.is_initial_password:
         return jsonify(ok=False, error='password_change_required'), 403
     profile = ZhixuSchoolStudent.query.filter_by(user_id=current_user.id, status='active').first_or_404()
+    if profile.school.status != 'active' or profile.classroom.status != 'active':
+        abort(403)
     return jsonify(ok=True, student={'id': profile.id, 'display_name': profile.display_name,
         'student_no': profile.student_no, 'school': profile.school.name, 'class_name': profile.classroom.name})
 
@@ -984,6 +997,8 @@ def student_api_assignments():
     if current_user.is_initial_password:
         return jsonify(ok=False, error='password_change_required'), 403
     profile = ZhixuSchoolStudent.query.filter_by(user_id=current_user.id, status='active').first_or_404()
+    if profile.school.status != 'active' or profile.classroom.status != 'active':
+        abort(403)
     rows = ZhixuSchoolAssignment.query.filter_by(school_id=profile.school_id,
         class_id=profile.class_id, status='published').order_by(ZhixuSchoolAssignment.published_at.desc()).all()
     submitted = {x.assignment_id: x for x in ZhixuSchoolSubmission.query.filter(
@@ -1007,6 +1022,8 @@ def student_api_submit():
     except (TypeError, ValueError):
         abort(400)
     profile = ZhixuSchoolStudent.query.filter_by(user_id=current_user.id, status='active').first_or_404()
+    if profile.school.status != 'active' or profile.classroom.status != 'active':
+        abort(403)
     assignment = ZhixuSchoolAssignment.query.filter_by(id=assignment_id, school_id=profile.school_id,
         class_id=profile.class_id, status='published').first_or_404()
     if assignment.due_at and A.get_local_now() > assignment.due_at:
@@ -1019,7 +1036,14 @@ def student_api_submit():
     if not isinstance(answers, dict) or len(answers) > question_count or any(
         not str(k).isdigit() or int(k) >= question_count for k in answers):
         return jsonify(ok=False, error='invalid_answers'), 400
-    safe = {str(k): str(v)[:4000] for k, v in answers.items()}
+    safe = {}
+    for key, value in answers.items():
+        if isinstance(value, list):
+            if len(value) > 8:
+                return jsonify(ok=False, error='invalid_answers'), 400
+            safe[str(key)] = [str(x)[:500] for x in value]
+        else:
+            safe[str(key)] = str(value)[:4000]
     if existing is None:
         existing = ZhixuSchoolSubmission(assignment_id=assignment.id, student_id=profile.id)
         db.session.add(existing)
