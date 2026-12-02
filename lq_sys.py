@@ -54,6 +54,7 @@ def _nav():
         return {'url': u, 'label': label, 'icon': icon, 'active': (ep == ep_) or bool(match and any(ep.startswith(m) for m in match.split('|')))}
     groups = [
         {'key': 'lq', 'group': True, 'label': '智能学习中心', 'icon': 'bi-mortarboard', 'links': [
+            it('zhixu_teacher_workbench', '教师工作台', 'bi-speedometer2'),
             it('lq_home', '总览', 'bi-grid-1x2', 'lockquiz.view', match='lq_device'),
             it('lq_records', '答题记录', 'bi-list-check', 'lockquiz.view'),
             it('lq_redeem', '积分与兑换', 'bi-gift', 'lockquiz.view'),
@@ -426,6 +427,127 @@ def zhixu_release_status():
         abort(403)
     return render_template('zhixu/release_status.html', clients=_published_clients(),
                            version=A.VERSION, brand=get_brand())
+
+
+@app.route('/teacher/workbench')
+@login_required
+def zhixu_teacher_workbench():
+    """Private teacher dashboard; every metric is scoped to the signed-in owner."""
+    owner_id = int(current_user.id)
+    now = A.get_local_now()
+    today = now.date()
+    start_day = today - timedelta(days=6)
+    start_at = datetime.combine(start_day, datetime.min.time())
+
+    classes = ZhixuClass.query.filter_by(owner_id=owner_id).order_by(ZhixuClass.created_at.desc()).all()
+    students_query = ZhixuStudent.query.filter_by(owner_id=owner_id).filter(
+        ~ZhixuStudent.name.like('（已移除）%')
+    )
+    student_count = students_query.count()
+    class_count = len(classes)
+    total_points = db.session.query(func.coalesce(func.sum(ZhixuStudent.points), 0)).filter(
+        ZhixuStudent.owner_id == owner_id,
+        ~ZhixuStudent.name.like('（已移除）%')
+    ).scalar() or 0
+
+    weekly_ledgers = ZhixuPointLedger.query.filter(
+        ZhixuPointLedger.owner_id == owner_id,
+        ZhixuPointLedger.created_at >= start_at
+    ).all()
+    weekly_evaluations = ZhixuEvaluation.query.filter(
+        ZhixuEvaluation.owner_id == owner_id,
+        ZhixuEvaluation.created_at >= start_at,
+        ZhixuEvaluation.status == 'active'
+    ).count()
+    pending_orders = ZhixuShopOrder.query.filter_by(owner_id=owner_id, status='pending').count()
+    weekly_grading = GradingRecord.query.filter(
+        GradingRecord.owner_id == owner_id,
+        GradingRecord.created_at >= start_at
+    ).count()
+    weekly_ai_calls = AiCallLog.query.filter(
+        AiCallLog.user_id == owner_id,
+        AiCallLog.created_at >= start_at
+    ).count()
+
+    points_by_day = {start_day + timedelta(days=i): 0 for i in range(7)}
+    evaluations_by_day = {start_day + timedelta(days=i): 0 for i in range(7)}
+    for row in weekly_ledgers:
+        if row.created_at and row.created_at.date() in points_by_day:
+            points_by_day[row.created_at.date()] += int(row.delta or 0)
+    evaluation_rows = ZhixuEvaluation.query.filter(
+        ZhixuEvaluation.owner_id == owner_id,
+        ZhixuEvaluation.created_at >= start_at,
+        ZhixuEvaluation.status == 'active'
+    ).all()
+    for row in evaluation_rows:
+        if row.created_at and row.created_at.date() in evaluations_by_day:
+            evaluations_by_day[row.created_at.date()] += 1
+
+    max_points = max([abs(x) for x in points_by_day.values()] + [1])
+    max_evaluations = max(list(evaluations_by_day.values()) + [1])
+    chart_days = []
+    for day in points_by_day:
+        chart_days.append({
+            'label': day.strftime('%m-%d'),
+            'points': points_by_day[day],
+            'evaluations': evaluations_by_day[day],
+            'points_height': max(4, round(abs(points_by_day[day]) * 100 / max_points)),
+            'evaluations_height': max(4, round(evaluations_by_day[day] * 100 / max_evaluations)),
+        })
+
+    class_cards = []
+    for cls in classes[:8]:
+        count = ZhixuStudent.query.filter_by(owner_id=owner_id, class_id=cls.id).filter(
+            ~ZhixuStudent.name.like('（已移除）%')
+        ).count()
+        class_cards.append({'id': cls.id, 'name': cls.name, 'grade': cls.grade or '', 'students': count})
+
+    recent_rows = ZhixuPointLedger.query.filter_by(owner_id=owner_id).order_by(
+        ZhixuPointLedger.created_at.desc(), ZhixuPointLedger.id.desc()
+    ).limit(8).all()
+    recent_student_ids = {x.student_id for x in recent_rows}
+    recent_class_ids = {x.class_id for x in recent_rows}
+    student_names = {x.id: x.name for x in ZhixuStudent.query.filter(
+        ZhixuStudent.owner_id == owner_id, ZhixuStudent.id.in_(recent_student_ids or {-1})
+    ).all()}
+    class_names = {x.id: x.name for x in ZhixuClass.query.filter(
+        ZhixuClass.owner_id == owner_id, ZhixuClass.id.in_(recent_class_ids or {-1})
+    ).all()}
+    recent_activity = [{
+        'student': student_names.get(x.student_id, '已移除或未知学生'),
+        'class_name': class_names.get(x.class_id, '班级'),
+        'delta': int(x.delta or 0),
+        'balance': int(x.balance_after or 0),
+        'note': x.note or '',
+        'created_at': x.created_at.strftime('%m-%d %H:%M') if x.created_at else '',
+    } for x in recent_rows]
+
+    notices = []
+    if not class_count:
+        notices.append('尚未创建班级。创建班级并添加学生后，系统会显示真实的班级和学习数据。')
+    if pending_orders:
+        notices.append('有 %d 条积分兑换申请等待处理。' % pending_orders)
+    if student_count and weekly_evaluations == 0:
+        notices.append('最近 7 天没有新的有效评价记录；如已开展教学活动，可补充记录以便形成趋势。')
+    if not notices:
+        notices.append('目前没有需要特别处理的事项。所有统计仅来自当前账号有权访问的数据。')
+
+    return render_template(
+        'teacher_workbench.html',
+        brand=get_brand(),
+        class_count=class_count,
+        student_count=student_count,
+        total_points=int(total_points),
+        weekly_evaluations=weekly_evaluations,
+        pending_orders=pending_orders,
+        weekly_grading=weekly_grading,
+        weekly_ai_calls=weekly_ai_calls,
+        chart_days=chart_days,
+        class_cards=class_cards,
+        recent_activity=recent_activity,
+        notices=notices,
+        period_label='%s 至 %s' % (start_day.strftime('%Y-%m-%d'), today.strftime('%Y-%m-%d')),
+    )
 
 
 @app.route('/downloads')
