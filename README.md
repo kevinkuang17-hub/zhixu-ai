@@ -125,7 +125,9 @@
 
 新增数据表：`zhixu_class`、`zhixu_student`、`zhixu_point_ledger`、`zhixu_evaluation`、`zhixu_shop_item`、`zhixu_shop_order`。这些表属于知序 AI 新业务，不导入任何 LockQuiz 历史数据。
 
-## V0.3.0 当前边界
+## V0.3.0 历史家庭答题模块边界（非教师工作台交付项）
+
+以下记录属于早期 LockQuiz 家庭答题/宠物模块的历史范围说明，保留用于兼容维护；不属于当前知序 AI 教师工作台的上线验收范围。学校管理端和学生端的当前范围以本 README 的「当前交付边界」及 `docs/API_CONTRACTS_V1.md` 为准。
 
 - 宠物图鉴当前使用 Emoji 示意形象，属于 UI/交互占位；尚未交付原创 2D/3D 宠物插画、蛋壳/孵化动画、服饰素材包。
 - 宠物主题动画页面为主题入口占位，动画素材与编辑器尚未完成。
