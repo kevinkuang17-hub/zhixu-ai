@@ -1295,6 +1295,7 @@ class ZhixuStudentAccount(db.Model):
     display_name = db.Column(db.String(60), nullable=False)
     status = db.Column(db.String(16), nullable=False, default='active', index=True)
     guardian_consent_at = db.Column(db.DateTime)
+    guardian_consent_revoked_at = db.Column(db.DateTime)
     guardian_consent_version = db.Column(db.String(30), default='')
     must_change_password = db.Column(db.Boolean, nullable=False, default=True)
     session_version = db.Column(db.Integer, nullable=False, default=1)
