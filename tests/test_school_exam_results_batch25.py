@@ -41,6 +41,9 @@ class SchoolExamResultsBatch25Tests(unittest.TestCase):
         source = self.source("school_exam_analytics")
         self.assertIn("'suppressed': count < 5", source)
         self.assertIn("if count >= 5", source)
+        template = (ROOT / "templates" / "school_exam_analytics.html").read_text(encoding="utf-8")
+        self.assertIn("样本不足 5 人", template)
+        self.assertIn("{% else %}{{ item.count }} 人已发布", template)
 
     def test_student_parent_templates_have_no_unpublished_score_fields(self):
         student = (ROOT / "templates" / "student_exam_results.html").read_text(encoding="utf-8")
