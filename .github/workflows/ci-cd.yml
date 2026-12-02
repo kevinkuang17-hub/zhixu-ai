@@ -46,6 +46,7 @@ jobs:
               Path("templates/school_exam_grades.html"),
               Path("templates/school_exam_analytics.html"),
               Path("templates/student_exam_results.html"),
+              Path("templates/student_mistakes.html"),
               Path("templates/parent_exam_results.html"),
               Path("templates/parent_portal.html"),
               Path("templates/student_portal.html"),

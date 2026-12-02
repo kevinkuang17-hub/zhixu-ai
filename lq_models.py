@@ -1290,6 +1290,43 @@ class ZhixuSchoolAssignment(db.Model):
     teacher = db.relationship('User', foreign_keys=[teacher_id])
 
 
+
+
+class ZhixuStudentMistake(db.Model):
+    """Persistent student-owned mistake book generated only from reviewed objective answers."""
+    __tablename__ = 'zhixu_student_mistake'
+    __table_args__ = (
+        db.UniqueConstraint('student_id', 'assignment_id', 'question_index',
+                            name='uq_student_assignment_question_mistake'),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    school_id = db.Column(db.Integer, db.ForeignKey('zhixu_school.id'), nullable=False, index=True)
+    class_id = db.Column(db.Integer, db.ForeignKey('zhixu_school_class.id'), nullable=False, index=True)
+    student_id = db.Column(db.Integer, db.ForeignKey('zhixu_school_student.id'), nullable=False, index=True)
+    assignment_id = db.Column(db.Integer, db.ForeignKey('zhixu_school_assignment.id'), nullable=False, index=True)
+    question_index = db.Column(db.Integer, nullable=False)
+    subject = db.Column(db.String(80), nullable=False, default='')
+    assignment_title = db.Column(db.String(160), nullable=False, default='')
+    question_text = db.Column(db.Text, nullable=False, default='')
+    options_json = db.Column(db.Text, nullable=False, default='[]')
+    student_answer_json = db.Column(db.Text, nullable=False, default='null')
+    correct_answer_json = db.Column(db.Text, nullable=False, default='null')
+    explanation = db.Column(db.Text, nullable=False, default='')
+    status = db.Column(db.String(16), nullable=False, default='new', index=True)
+    review_count = db.Column(db.Integer, nullable=False, default=0)
+    note = db.Column(db.String(1000), nullable=False, default='')
+    first_seen_at = db.Column(db.DateTime, nullable=False, default=local_now)
+    last_seen_at = db.Column(db.DateTime, nullable=False, default=local_now)
+    last_reviewed_at = db.Column(db.DateTime, index=True)
+    next_review_at = db.Column(db.DateTime, index=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=local_now)
+    updated_at = db.Column(db.DateTime, nullable=False, default=local_now, onupdate=local_now)
+    school = db.relationship('ZhixuSchool', foreign_keys=[school_id])
+    classroom = db.relationship('ZhixuSchoolClass', foreign_keys=[class_id])
+    student = db.relationship('ZhixuSchoolStudent', foreign_keys=[student_id])
+    assignment = db.relationship('ZhixuSchoolAssignment', foreign_keys=[assignment_id])
+
+
 class ZhixuSchoolSubmission(db.Model):
     __tablename__ = 'zhixu_school_submission'
     __table_args__ = (db.UniqueConstraint('assignment_id', 'student_id', name='uq_assignment_student_submission'),)

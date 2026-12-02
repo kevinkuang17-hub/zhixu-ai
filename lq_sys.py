@@ -32,7 +32,7 @@ import lq_app as A
 import lq_std
 from lq_models import (db, AuditLog, LoginFailLog, LoginTicket, LqNotice, LQ_PERMS, Setting, TrustDevice, User, AiTokenUsage, AiCallLog,
                        LqDevice, LqExam, LqUpdate, UserConsent, GradingApiToken, GradingRecord,
-                       ZhixuClass, ZhixuStudent, ZhixuPointLedger, ZhixuEvaluation, ZhixuShopOrder, TeacherAssignment, TeacherLessonPlan, TeacherQuestionBank, ZhixuSchool, ZhixuSchoolMembership, ZhixuSchoolClass, ZhixuSchoolStudent, ZhixuSchoolAssignment, ZhixuSchoolSubmission, ZhixuParentStudentLink, ZhixuSchoolNotice, ZhixuSchoolNoticeRead, ZhixuSchoolAttendance, ZhixuSchoolLeaveRequest, ZhixuSchoolTerm, ZhixuSchoolSubject, ZhixuSchoolCourse, ZhixuSchoolTimetableSlot, ZhixuSchoolExam, ZhixuSchoolExamSubject, ZhixuSchoolExamRoom, ZhixuSchoolExamCandidate, ZhixuSchoolExamGrade, ZhixuSchoolExamGradeAudit)
+                       ZhixuClass, ZhixuStudent, ZhixuPointLedger, ZhixuEvaluation, ZhixuShopOrder, TeacherAssignment, TeacherLessonPlan, TeacherQuestionBank, ZhixuSchool, ZhixuSchoolMembership, ZhixuSchoolClass, ZhixuSchoolStudent, ZhixuSchoolAssignment, ZhixuSchoolSubmission, ZhixuParentStudentLink, ZhixuSchoolNotice, ZhixuSchoolNoticeRead, ZhixuSchoolAttendance, ZhixuSchoolLeaveRequest, ZhixuSchoolTerm, ZhixuSchoolSubject, ZhixuSchoolCourse, ZhixuSchoolTimetableSlot, ZhixuSchoolExam, ZhixuSchoolExamSubject, ZhixuSchoolExamRoom, ZhixuSchoolExamCandidate, ZhixuSchoolExamGrade, ZhixuSchoolExamGradeAudit, ZhixuStudentMistake)
 from teacher_planner import normalize_lesson_request, build_lesson_prompt
 from teacher_question_generator import normalize_question_request, build_question_prompt, parse_question_response
 from teacher_analytics import build_learning_analytics
@@ -77,7 +77,7 @@ def _nav():
                   'zhixu_system_health', 'aiusage_page', 'oplog', 'download_center', 'admin_system_center'}
 
     groups = []
-    if ep in {'student_portal', 'student_assignment', 'student_change_password', 'student_exam_results'}:
+    if ep in {'student_portal', 'student_assignment', 'student_change_password', 'student_exam_results', 'student_mistakes'}:
         links = [it('student_portal', '我的学习空间', 'bi-backpack2-fill')]
         groups.append({'key':'student','group':True,'label':'学生学习空间','icon':'bi-backpack2-fill','links':[x for x in links if x],'open':True})
     elif ep in {'parent_portal', 'parent_change_password', 'parent_bind_invite', 'parent_leave_request_submit', 'parent_leave_request_cancel', 'parent_exam_results'}:
@@ -5235,3 +5235,136 @@ def parent_exam_results():
     for child in children:
         child['exam_results'] = _student_published_exam_results(child['profile'])
     return render_template('parent_exam_results.html', brand=A.get_brand(), children=children)
+
+
+# ═══════ Batch 26：学生持久化错题本与复习计划 ═══════
+def _sync_student_mistake_book(profile):
+    """Upsert newly reviewed objective mistakes without resetting learner progress."""
+    snapshots = _student_mistake_review(profile, limit=100)
+    now = A.get_local_now()
+    for item in snapshots.get('items', []):
+        row = ZhixuStudentMistake.query.filter_by(
+            school_id=profile.school_id, student_id=profile.id,
+            assignment_id=item['assignment_id'], question_index=item['question_index']
+        ).first()
+        if not row:
+            row = ZhixuStudentMistake(
+                school_id=profile.school_id, class_id=profile.class_id,
+                student_id=profile.id, assignment_id=item['assignment_id'],
+                question_index=item['question_index'], status='new',
+                first_seen_at=now, next_review_at=now)
+            db.session.add(row)
+        row.subject = item['subject'][:80]
+        row.assignment_title = item['assignment_title'][:160]
+        row.question_text = item['stem'][:4000]
+        row.options_json = json.dumps(item['options'], ensure_ascii=False)
+        row.student_answer_json = json.dumps(item['student_answer'], ensure_ascii=False)
+        row.correct_answer_json = json.dumps(item['correct_answer'], ensure_ascii=False)
+        row.explanation = item['explanation'][:2000]
+        row.last_seen_at = now
+    db.session.commit()
+
+
+def _student_mistake_payload(row):
+    try:
+        options = json.loads(row.options_json or '[]')
+        student_answer = json.loads(row.student_answer_json or 'null')
+        correct_answer = json.loads(row.correct_answer_json or 'null')
+    except (TypeError, ValueError):
+        options, student_answer, correct_answer = [], None, None
+    return {
+        'id': row.id, 'assignment_id': row.assignment_id,
+        'assignment_title': row.assignment_title, 'subject': row.subject,
+        'question_index': row.question_index, 'stem': row.question_text,
+        'options': options if isinstance(options, list) else [],
+        'student_answer': student_answer, 'correct_answer': correct_answer,
+        'explanation': row.explanation, 'status': row.status,
+        'review_count': row.review_count, 'note': row.note,
+        'first_seen_at': row.first_seen_at, 'last_seen_at': row.last_seen_at,
+        'last_reviewed_at': row.last_reviewed_at, 'next_review_at': row.next_review_at,
+    }
+
+
+@app.route('/student/mistakes', methods=['GET', 'POST'])
+@login_required
+def student_mistakes():
+    if current_user.role != 'student' or not current_user.has_perm('student.portal'):
+        abort(403)
+    if current_user.is_initial_password:
+        return redirect(url_for('student_change_password'))
+    profile = ZhixuSchoolStudent.query.filter_by(
+        user_id=current_user.id, status='active'
+    ).first_or_404()
+    school = ZhixuSchool.query.filter_by(id=profile.school_id, status='active').first_or_404()
+    classroom = ZhixuSchoolClass.query.filter_by(
+        id=profile.class_id, school_id=school.id, status='active'
+    ).first_or_404()
+    _sync_student_mistake_book(profile)
+    if request.method == 'POST':
+        try:
+            mistake_id = int(request.form.get('mistake_id') or 0)
+        except (TypeError, ValueError):
+            abort(400)
+        row = ZhixuStudentMistake.query.filter_by(
+            id=mistake_id, school_id=school.id, student_id=profile.id
+        ).first_or_404()
+        action = (request.form.get('action') or '').strip()
+        now = A.get_local_now()
+        if action == 'save_note':
+            row.note = (request.form.get('note') or '').strip()[:1000]
+        elif action in ('start_review', 'review_again'):
+            row.status = 'reviewing'
+            row.review_count += 1
+            row.last_reviewed_at = now
+            row.next_review_at = now + timedelta(days=1)
+        elif action == 'mark_mastered':
+            row.status = 'mastered'
+            row.review_count += 1
+            row.last_reviewed_at = now
+            row.next_review_at = None
+        elif action == 'reset_review':
+            row.status = 'new'
+            row.next_review_at = now
+        else:
+            abort(400)
+        row.updated_at = now
+        db.session.commit()
+        A.audit('update', 'student_mistake', target='错题 %s' % row.id,
+                detail='学生错题复习操作：%s' % action, user=current_user)
+        flash('错题复习记录已更新。', 'success')
+        return redirect(url_for('student_mistakes', status=request.form.get('return_status') or 'all'))
+    status_filter = (request.args.get('status') or 'all').strip()
+    if status_filter not in ('all', 'new', 'reviewing', 'mastered', 'due'):
+        status_filter = 'all'
+    base_query = ZhixuStudentMistake.query.filter_by(
+        school_id=school.id, student_id=profile.id
+    )
+    now = A.get_local_now()
+    total_count = base_query.count()
+    new_count = base_query.filter_by(status='new').count()
+    reviewing_count = base_query.filter_by(status='reviewing').count()
+    mastered_count = base_query.filter_by(status='mastered').count()
+    due_count = base_query.filter(
+        ZhixuStudentMistake.status != 'mastered',
+        or_(ZhixuStudentMistake.next_review_at.is_(None),
+            ZhixuStudentMistake.next_review_at <= now)
+    ).count()
+    query = base_query
+    if status_filter in ('new', 'reviewing', 'mastered'):
+        query = query.filter_by(status=status_filter)
+    elif status_filter == 'due':
+        query = query.filter(
+            ZhixuStudentMistake.status != 'mastered',
+            or_(ZhixuStudentMistake.next_review_at.is_(None),
+                ZhixuStudentMistake.next_review_at <= now)
+        )
+    mistakes = query.order_by(
+        ZhixuStudentMistake.next_review_at.asc(),
+        ZhixuStudentMistake.last_seen_at.desc()
+    ).limit(100).all()
+    return render_template('student_mistakes.html', brand=A.get_brand(),
+        school=school, classroom=classroom, profile=profile,
+        mistakes=[_student_mistake_payload(row) for row in mistakes],
+        status_filter=status_filter, total_count=total_count,
+        new_count=new_count, reviewing_count=reviewing_count,
+        mastered_count=mastered_count, due_count=due_count)
