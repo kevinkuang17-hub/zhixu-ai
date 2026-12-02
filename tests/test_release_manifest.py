@@ -1,0 +1,47 @@
+import base64
+import hashlib
+import json
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+
+from tools.release_manifest import generate, verify
+
+
+class ReleaseManifestTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        (self.root / "windows").mkdir()
+        (self.root / "chrome").mkdir()
+        self.exe = self.root / "windows" / "ZhixuAI-Setup-0.8.9-x64.exe"
+        self.exe.write_bytes(b"fake-installer-binary-for-unit-test")
+        sha512 = base64.b64encode(hashlib.sha512(self.exe.read_bytes()).digest()).decode()
+        (self.root / "windows" / "latest.yml").write_text(
+            "version: 0.8.9\npath: ZhixuAI-Setup-0.8.9-x64.exe\nsha512: " + sha512 + "\n",
+            encoding="utf-8",
+        )
+        self.zip_path = self.root / "chrome" / "zhixu-ai-chrome-extension-v1.1.9.zip"
+        with zipfile.ZipFile(self.zip_path, "w") as z:
+            z.writestr("manifest.json", json.dumps({"manifest_version": 3, "version": "1.1.9"}))
+            z.writestr("background.js", "/* test */")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_generate_and_verify(self):
+        report = generate(self.root)
+        (self.root / "release.json").write_text(json.dumps(report), encoding="utf-8")
+        self.assertTrue(verify(self.root))
+
+    def test_reject_tampered_windows_installer(self):
+        report = generate(self.root)
+        (self.root / "release.json").write_text(json.dumps(report), encoding="utf-8")
+        self.exe.write_bytes(b"tampered")
+        with self.assertRaises(ValueError):
+            verify(self.root)
+
+
+if __name__ == "__main__":
+    unittest.main()
