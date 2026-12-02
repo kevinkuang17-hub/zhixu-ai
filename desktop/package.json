@@ -23,7 +23,8 @@
     "files": [
       "main.js",
       "preload.js",
-      "package.json"
+      "package.json",
+      "brand-config.json"
     ],
     "win": {
       "target": [
