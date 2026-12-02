@@ -188,8 +188,8 @@ def register_school_routes(app):
                     cls = ZhixuClass.query.filter_by(id=class_id, owner_id=teacher_id).first()
                     if not member or member.role not in ('owner', 'admin', 'teacher') or not cls:
                         raise ValueError('教师或教师班级不属于该学校授权范围。')
-                    if ZhixuSchoolClass.query.filter_by(school_id=school_id, teacher_class_id=class_id).first():
-                        raise ValueError('该班级已关联到本校。')
+                    if ZhixuSchoolClass.query.filter_by(teacher_class_id=class_id).first():
+                        raise ValueError('该教师班级已关联到学校，不能跨学校重复关联。')
                     db.session.add(ZhixuSchoolClass(
                         school_id=school_id, teacher_class_id=cls.id, teacher_id=teacher_id,
                         grade=cls.grade or '', name=cls.name
@@ -331,8 +331,8 @@ def register_school_routes(app):
                 ).first_or_404()
                 if assignment.class_id != class_link.teacher_class_id:
                     raise ValueError('作业关联的教师班级与学校班级不一致。')
-                if assignment.status != 'draft':
-                    raise ValueError('只有已审核的草稿作业可以发布；请先确认题目和答案。')
+                if assignment.status not in ('draft', 'published'):
+                    raise ValueError('只有未归档的作业可以发布；请先确认题目和答案。')
                 existing = ZhixuSchoolPublication.query.filter_by(
                     assignment_id=assignment.id, school_class_id=class_link.id
                 ).first()
@@ -361,7 +361,7 @@ def register_school_routes(app):
                 db.session.rollback()
                 error = str(exc)
         assignments = TeacherAssignment.query.filter_by(
-            owner_id=current_user.id, status='draft'
+            owner_id=current_user.id, status= 'draft'
         ).order_by(TeacherAssignment.created_at.desc()).all()
         published = db.session.query(ZhixuSchoolPublication, TeacherAssignment, ZhixuSchoolClass).join(
             TeacherAssignment, TeacherAssignment.id == ZhixuSchoolPublication.assignment_id
@@ -502,6 +502,7 @@ def register_school_routes(app):
             TeacherAssignment, TeacherAssignment.id == ZhixuSchoolPublication.assignment_id
         ).filter(
             ZhixuSchoolPublication.school_class_id == student.school_class_id,
+            ZhixuSchoolPublication.school_id == student.school_id,
             ZhixuSchoolPublication.status == 'published'
         ).order_by(ZhixuSchoolPublication.published_at.desc()).all()
         items = []
@@ -521,7 +522,7 @@ def register_school_routes(app):
         if student.must_change_password:
             return redirect(url_for('zhixu_student_change_password'))
         publication = ZhixuSchoolPublication.query.filter_by(
-            id=publication_id, school_class_id=student.school_class_id, status='published'
+            id=publication_id, school_class_id=student.school_class_id, school_id=student.school_id, status='published'
         ).first_or_404()
         assignment = db.session.get(TeacherAssignment, publication.assignment_id)
         if not assignment:
