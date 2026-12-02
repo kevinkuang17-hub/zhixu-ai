@@ -1011,8 +1011,13 @@ def std_css():
 
 @app.route('/healthz')
 def healthz():
-    db.session.execute(db.text('SELECT 1'))
-    return jsonify(ok=True, version=A.VERSION, app='zhixu-ai')
+    if db.engine.dialect.name != 'mysql':
+        return jsonify(ok=False, app='zhixu-ai', error='mysql_required'), 503
+    version = str(db.session.execute(db.text('SELECT VERSION()')).scalar() or '')
+    if 'mariadb' in version.lower() or not version.startswith('8.'):
+        return jsonify(ok=False, app='zhixu-ai', database='mysql', error='mysql_8_required'), 503
+    return jsonify(ok=True, version=A.VERSION, app='zhixu-ai',
+                   database={'engine': 'mysql', 'version': version})
 
 
 @app.route('/')
@@ -1714,27 +1719,87 @@ def import_bundled_updates():
 
 # ═══════ 建表 / 补字段 ═══════
 def ensure_schema():
-    """建表 + 按模型补字段（SQLite / MySQL 通用）：以后加字段只改 lq_models.py。返回这次补上的「表.字段」。"""
+    """MySQL-only schema bootstrap with tracked additive migrations; never creates a local database."""
+    if db.engine.dialect.name != 'mysql':
+        raise RuntimeError('知序 AI 生产数据库必须为 MySQL；检测到非 MySQL 数据库，拒绝启动')
+    server_version = str(db.session.execute(db.text('SELECT VERSION()')).scalar() or '')
+    if 'mariadb' in server_version.lower() or not server_version.startswith('8.'):
+        raise RuntimeError(f'知序 AI 仅支持 MySQL 8.0；当前数据库版本不受支持：{server_version}')
+    from sqlalchemy import inspect as _insp
+    from lq_models import ZhixuSchemaMigration
+
     added = []
     db.create_all()
-    from sqlalchemy import inspect as _insp
     ins = _insp(db.engine)
-    for t in db.metadata.sorted_tables:
-        try:
-            have = {c['name'] for c in ins.get_columns(t.name)}
-        except Exception:                                      # noqa: BLE001
-            continue
-        for c in t.columns:
-            if c.name in have:
+    quote = db.engine.dialect.identifier_preparer.quote
+
+    for table in db.metadata.sorted_tables:
+        have = {col['name'] for col in ins.get_columns(table.name)}
+        for column in table.columns:
+            if column.name in have:
                 continue
-            ct = c.type.compile(dialect=db.engine.dialect)
-            try:
+            table_q = quote(table.name)
+            column_q = quote(column.name)
+            type_sql = column.type.compile(dialect=db.engine.dialect)
+            if column.server_default is not None:
+                from sqlalchemy.schema import CreateColumn
+                definition = str(CreateColumn(column).compile(dialect=db.engine.dialect))
                 with db.engine.begin() as cn:
-                    cn.execute(db.text('ALTER TABLE %s ADD COLUMN %s %s' % (t.name, c.name, ct)))
-                log.info('[建表] %s 补字段 %s', t.name, c.name)
-                added.append('%s.%s' % (t.name, c.name))
-            except Exception as e:                             # noqa: BLE001
-                log.warning('[建表] %s.%s 补不上：%s', t.name, c.name, e)
+                    cn.execute(db.text(f'ALTER TABLE {table_q} ADD COLUMN {definition}'))
+            elif column.nullable:
+                with db.engine.begin() as cn:
+                    cn.execute(db.text(f'ALTER TABLE {table_q} ADD COLUMN {column_q} {type_sql} NULL'))
+            else:
+                default = column.default.arg if column.default is not None else None
+                if callable(default):
+                    default = default()
+                with db.engine.begin() as cn:
+                    row_count = cn.execute(
+                        db.text(f'SELECT COUNT(*) FROM {table_q}')
+                    ).scalar_one()
+                    if default is None and row_count:
+                        raise RuntimeError(
+                            f'无法自动补充非空字段 {table.name}.{column.name}：'
+                            '已有数据且模型没有默认值；请先编写显式数据迁移。'
+                        )
+                    if default is None:
+                        cn.execute(db.text(
+                            f'ALTER TABLE {table_q} ADD COLUMN {column_q} {type_sql} NOT NULL'
+                        ))
+                    else:
+                        cn.execute(db.text(
+                            f'ALTER TABLE {table_q} ADD COLUMN {column_q} {type_sql} NULL'
+                        ))
+                        cn.execute(
+                            db.text(f'UPDATE {table_q} SET {column_q} = :value WHERE {column_q} IS NULL'),
+                            {'value': default},
+                        )
+                        cn.execute(db.text(
+                            f'ALTER TABLE {table_q} MODIFY COLUMN {column_q} {type_sql} NOT NULL'
+                        ))
+            revision = f'column:{table.name}.{column.name}'
+            with db.engine.begin() as cn:
+                cn.execute(
+                    db.text('INSERT IGNORE INTO zhixu_schema_migration '
+                            '(revision, description, applied_at) VALUES (:revision, :description, NOW(6))'),
+                    {'revision': revision, 'description': 'Automatically add model column'},
+                )
+            log.info('[MySQL migration] added %s.%s', table.name, column.name)
+            added.append(f'{table.name}.{column.name}')
+            ins = _insp(db.engine)
+
+        existing_indexes = {idx.get('name') for idx in _insp(db.engine).get_indexes(table.name)}
+        for index in table.indexes:
+            if index.name and index.name not in existing_indexes:
+                index.create(bind=db.engine, checkfirst=True)
+                log.info('[MySQL migration] created index %s on %s', index.name, table.name)
+
+    if db.session.get(ZhixuSchemaMigration, 'mysql-baseline-v1') is None:
+        db.session.add(ZhixuSchemaMigration(
+            revision='mysql-baseline-v1',
+            description='MySQL 8 production schema baseline',
+        ))
+    db.session.commit()
     return added
 
 
