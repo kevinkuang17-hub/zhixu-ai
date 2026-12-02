@@ -15,9 +15,9 @@
 
 ## 已完成的 CI 证据
 
-- PR #11 已合并；对应 GitHub Actions PR 工作流全部成功：源码检查、MySQL 8 schema、Chrome ZIP、Windows x64 安装包、两类产物清单校验。
-- 该 PR 的 Chrome 和 Windows 构建产物作为 Actions artifacts 保存 30 天；PR 阶段不会生成正式 Release，也不会部署 VPS。
-- PR 阶段的 Chrome Web Store 提交和 VPS 部署为跳过状态，这是按工作流门控设计，不代表已上架或已部署。
+- PR #11（教师个人题库）与 PR #12（学校/学生预留 API、安全加固）均已合并；两项 PR 的 GitHub Actions 验收均通过源码检查、MySQL 8 schema、Chrome ZIP、Windows x64 安装包和产物清单校验。
+- PR #12 的 Chrome 与 Windows 构建产物已上传为 Actions artifacts（保留 30 天）；PR 阶段不会生成正式 Release，也不会部署 VPS。
+- PR 阶段的 Chrome Web Store 提交和 VPS 部署为跳过状态，这是按工作流门控设计，不代表已上架或已部署。main 分支正式发布流程需另行检查其 push 运行结果。
 
 ## 学校管理端与学生端
 
