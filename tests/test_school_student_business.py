@@ -103,6 +103,12 @@ class SchoolStudentBusinessTests(unittest.TestCase):
         self.assertIn("password_changed_at.isoformat()", gate)
         self.assertIn("abort(403)", gate)
 
+    def test_school_and_student_pages_disable_shared_caching(self):
+        self.assertIn("def _private_education_cache_headers(response):", self.sys_source)
+        fn = self.source("_private_education_cache_headers")
+        self.assertIn("private, no-store", fn)
+        self.assertIn("Vary", fn)
+
     def test_student_password_reset_revokes_old_login_stamp(self):
         detail = self.source("school_detail")
         self.assertIn("student.user.password_changed_at = A.get_local_now()", detail)
