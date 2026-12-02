@@ -18,7 +18,7 @@
 在 VPS 管理终端执行；不要把任何密码、私钥、Token 或完整 .env 内容粘贴到聊天、工单或 GitHub Issue。
 
 ```bash
-cd /root/zhixu-ai
+cd /opt/zhixu-ai
 date -Is
 pwd
 docker --version
@@ -35,7 +35,7 @@ test -s data/instance/zhixu-ai.db && stat -c '%s bytes %a %U:%G %n' data/instanc
 ## B. 切换前备份（必须）
 
 ```bash
-cd /root/zhixu-ai
+cd /opt/zhixu-ai
 sudo install -d -m 700 /root/zhixu-pre-mysql-backups
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 sudo tar -czf "/root/zhixu-pre-mysql-backups/zhixu-v07-pre-mysql-$STAMP.tar.gz" \
@@ -67,7 +67,7 @@ sudo sha256sum -c "/root/zhixu-pre-mysql-backups/zhixu-v07-pre-mysql-$STAMP.tar.
 ## D. 切换后验收（全部通过才算完成）
 
 ```bash
-cd /root/zhixu-ai
+cd /opt/zhixu-ai
 docker compose ps
 docker compose logs --tail=150 zhixu-mysql
 docker compose logs --tail=200 zhixu-web
