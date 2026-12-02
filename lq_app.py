@@ -18416,6 +18416,8 @@ lq_sys.boot()
 @login_required
 def zhixu_class_pets():
     """全新班级宠物积分中心：班级/学生、评价及可撤回积分流水、排行榜、可爱小卖部和兑换记录。"""
+    if current_user.role == 'student':
+        abort(403)
     from sqlalchemy import desc
     owner_id = int(current_user.id)
 
