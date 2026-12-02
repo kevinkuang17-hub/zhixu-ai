@@ -787,8 +787,13 @@ def school_detail(school_id):
         ZhixuSchoolStudent.class_id.in_(class_ids)).order_by(ZhixuSchoolStudent.class_id, ZhixuSchoolStudent.student_no).all()
     assignments = ZhixuSchoolAssignment.query.filter_by(school_id=school.id).filter(
         ZhixuSchoolAssignment.class_id.in_(class_ids)).order_by(ZhixuSchoolAssignment.published_at.desc()).limit(100).all()
+    counts = _school_counts(school) if is_admin else {
+        'classes': len(classes), 'students': len(students), 'assignments': len(assignments),
+        'submissions': ZhixuSchoolSubmission.query.filter(
+            ZhixuSchoolSubmission.assignment_id.in_([x.id for x in assignments] or [-1])).count()
+    }
     return render_template('school_detail.html', brand=get_brand(), school=school,
-                           counts=_school_counts(school), classes=classes, members=members,
+                           counts=counts, classes=classes, members=members,
                            students=students, assignments=assignments, is_admin=is_admin)
 
 
@@ -1080,9 +1085,15 @@ def student_api_submit():
     if existing and existing.status == 'reviewed':
         return jsonify(ok=False, error='submission_locked'), 409
     answers = data.get('answers')
-    if not isinstance(answers, dict) or len(answers) > 100:
+    try:
+        question_count = len(json.loads(assignment.questions_json or '[]'))
+    except (TypeError, ValueError):
+        question_count = 0
+    if not isinstance(answers, dict) or len(answers) > question_count or any(
+        not str(k).isdigit() or int(k) >= question_count for k in answers
+    ):
         return jsonify(ok=False, error='invalid_answers'), 400
-    safe = {str(k)[:8]: str(v)[:4000] for k, v in answers.items()}
+    safe = {str(k): str(v)[:4000] for k, v in answers.items()}
     if existing is None:
         existing = ZhixuSchoolSubmission(assignment_id=assignment.id, student_id=profile.id)
         db.session.add(existing)
