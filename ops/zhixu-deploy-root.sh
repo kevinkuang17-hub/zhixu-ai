@@ -200,6 +200,8 @@ for _ in $(seq 1 90); do
 done
 [[ "$mysql_ready" == 1 ]] || { docker compose logs --tail=120 zhixu-mysql; fail "MySQL 未达到 healthy"; }
 docker compose build zhixu-web
+# Stop old SQLite-backed workers before taking the one-time import snapshot.
+docker compose stop zhixu-web || true
 docker compose run --rm --no-deps zhixu-web python tools/migrate_sqlite_to_mysql.py --source /data/instance/zhixu-ai.db
 docker compose up -d --no-deps zhixu-web
 
