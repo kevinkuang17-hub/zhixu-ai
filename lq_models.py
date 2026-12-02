@@ -1261,6 +1261,7 @@ class ZhixuSchoolStudent(db.Model):
     guardian_consent_verified_at = db.Column(db.DateTime, nullable=False)
     guardian_consent_verified_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
     guardian_consent_reference = db.Column(db.String(80), nullable=False)
+    guardian_consent_revoked_at = db.Column(db.DateTime)
     created_at = db.Column(db.DateTime, nullable=False, default=local_now)
     user = db.relationship('User', foreign_keys=[user_id])
     school = db.relationship('ZhixuSchool', foreign_keys=[school_id])
