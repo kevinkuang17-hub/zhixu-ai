@@ -628,8 +628,12 @@ def school_detail(school_id):
             elif teacher_name and (not teacher or teacher.role == 'student' or not teacher.is_active):
                 flash('教师账号不存在或不可用。', 'warning')
             else:
-                db.session.add(ZhixuSchoolClass(school_id=school.id, name=name, grade=grade,
-                                                homeroom_teacher_id=teacher.id if teacher else None))
+                classroom = ZhixuSchoolClass(school_id=school.id, name=name, grade=grade,
+                                             homeroom_teacher_id=teacher.id if teacher else None)
+                db.session.add(classroom)
+                if teacher and not ZhixuSchoolMembership.query.filter_by(
+                    school_id=school.id, user_id=teacher.id, status='active').first():
+                    db.session.add(ZhixuSchoolMembership(school_id=school.id, user_id=teacher.id, role='teacher'))
                 db.session.commit()
                 A.audit('create', 'school_class', target=name, detail='学校 %s' % school.code)
                 flash('班级创建成功。', 'success')
@@ -650,12 +654,98 @@ def school_detail(school_id):
                 A.audit('create', 'school_member', target=username, detail='角色 %s；学校 %s' % (role, school.code))
                 flash('学校成员已添加。', 'success')
             return redirect(url_for('school_detail', school_id=school.id))
+        if action == 'update_class':
+            if not is_admin:
+                abort(403)
+            try:
+                class_id = int(request.form.get('class_id') or 0)
+            except (TypeError, ValueError):
+                abort(400)
+            classroom = ZhixuSchoolClass.query.filter_by(id=class_id, school_id=school.id, status='active').first_or_404()
+            name = (request.form.get('name') or '').strip()[:80]
+            grade = (request.form.get('grade') or '').strip()[:40]
+            teacher_name = (request.form.get('teacher_username') or '').strip()[:50]
+            teacher = User.query.filter_by(username=teacher_name).first() if teacher_name else None
+            if not name or (teacher_name and (not teacher or teacher.role == 'student' or not teacher.is_active)):
+                flash('班级信息或班主任账号无效。', 'warning')
+            else:
+                classroom.name, classroom.grade = name, grade
+                classroom.homeroom_teacher_id = teacher.id if teacher else None
+                if teacher and not ZhixuSchoolMembership.query.filter_by(school_id=school.id, user_id=teacher.id, status='active').first():
+                    db.session.add(ZhixuSchoolMembership(school_id=school.id, user_id=teacher.id, role='teacher'))
+                db.session.commit()
+                A.audit('update', 'school_class', target=name, detail='班级ID %s' % classroom.id)
+                flash('班级信息已更新。', 'success')
+            return redirect(url_for('school_detail', school_id=school.id))
+        if action == 'move_student':
+            if not is_admin:
+                abort(403)
+            try:
+                student_id, class_id = int(request.form.get('student_id') or 0), int(request.form.get('class_id') or 0)
+            except (TypeError, ValueError):
+                abort(400)
+            student = ZhixuSchoolStudent.query.filter_by(id=student_id, school_id=school.id, status='active').first_or_404()
+            classroom = ZhixuSchoolClass.query.filter_by(id=class_id, school_id=school.id, status='active').first_or_404()
+            student.class_id = classroom.id
+            db.session.commit()
+            A.audit('update', 'school_student', target=student.student_no, detail='转入班级 %s' % classroom.name)
+            flash('学生班级已调整。', 'success')
+            return redirect(url_for('school_detail', school_id=school.id))
+        if action == 'deactivate_student':
+            if not is_admin:
+                abort(403)
+            try:
+                student_id = int(request.form.get('student_id') or 0)
+            except (TypeError, ValueError):
+                abort(400)
+            student = ZhixuSchoolStudent.query.filter_by(id=student_id, school_id=school.id, status='active').first_or_404()
+            student.status = 'inactive'
+            student.user.login_disabled = True
+            db.session.commit()
+            A.audit('disable', 'school_student', target=student.student_no, detail='停用学生账号')
+            flash('学生档案已停用，历史提交记录保留。', 'success')
+            return redirect(url_for('school_detail', school_id=school.id))
+        if action == 'reset_student_password':
+            if not is_admin:
+                abort(403)
+            try:
+                student_id = int(request.form.get('student_id') or 0)
+            except (TypeError, ValueError):
+                abort(400)
+            student = ZhixuSchoolStudent.query.filter_by(id=student_id, school_id=school.id, status='active').first_or_404()
+            temp_password = secrets.token_urlsafe(10)
+            student.user.password_hash = generate_password_hash(temp_password)
+            student.user.is_initial_password = True
+            student.user.login_disabled = False
+            db.session.commit()
+            A.audit('password_reset', 'school_student', target=student.student_no)
+            flash('已重置学生初始密码，请安全复制并一次性告知：' + temp_password, 'success')
+            return redirect(url_for('school_detail', school_id=school.id))
+        if action == 'deactivate_member':
+            if not is_admin:
+                abort(403)
+            try:
+                member_id = int(request.form.get('member_id') or 0)
+            except (TypeError, ValueError):
+                abort(400)
+            member = ZhixuSchoolMembership.query.filter_by(id=member_id, school_id=school.id, status='active').first_or_404()
+            if member.role == 'school_admin' and ZhixuSchoolMembership.query.filter_by(
+                school_id=school.id, role='school_admin', status='active').count() <= 1:
+                flash('学校至少保留一名有效学校管理员。', 'warning')
+            else:
+                member.status = 'inactive'
+                db.session.commit()
+                A.audit('disable', 'school_member', target=member.user.username, detail='学校 %s' % school.code)
+                flash('学校成员已停用。', 'success')
+            return redirect(url_for('school_detail', school_id=school.id))
         if action == 'create_student':
             if not is_admin:
                 abort(403)
             username = (request.form.get('username') or '').strip()[:50]
             display_name = (request.form.get('display_name') or '').strip()[:80]
             student_no = (request.form.get('student_no') or '').strip()[:40]
+            consent_reference = (request.form.get('consent_reference') or '').strip()[:80]
+            consent_confirmed = request.form.get('guardian_consent') == 'yes'
             raw_class = (request.form.get('class_id') or '').strip()
             try:
                 class_id = int(raw_class)
@@ -664,6 +754,8 @@ def school_detail(school_id):
             classroom = ZhixuSchoolClass.query.filter_by(id=class_id, school_id=school.id, status='active').first()
             if not re.fullmatch(r'[A-Za-z0-9_.-]{3,50}', username) or not display_name or not student_no or not classroom:
                 flash('请检查学生账号、姓名、学号和所属班级（账号 3–50 位，仅允许字母数字及 ._-）。', 'warning')
+            elif not consent_confirmed or not consent_reference:
+                flash('必须先核验并记录监护人同意；请填写学校内部同意记录编号。', 'warning')
             elif User.query.filter_by(username=username).first() or ZhixuSchoolStudent.query.filter_by(school_id=school.id, student_no=student_no).first():
                 flash('学生账号或学号已存在。', 'warning')
             else:
@@ -676,7 +768,10 @@ def school_detail(school_id):
                 db.session.flush()
                 db.session.add(ZhixuSchoolStudent(school_id=school.id, class_id=classroom.id,
                                                   user_id=student_user.id, student_no=student_no,
-                                                  display_name=display_name))
+                                                  display_name=display_name,
+                                                  guardian_consent_verified_at=A.get_local_now(),
+                                                  guardian_consent_verified_by_id=current_user.id,
+                                                  guardian_consent_reference=consent_reference))
                 db.session.commit()
                 A.audit('create', 'school_student', target=student_no, detail='学校 %s；班级 %s' % (school.code, classroom.name))
                 flash('学生账号创建成功。请安全复制并一次性告知初始密码：' + temp_password, 'success')
