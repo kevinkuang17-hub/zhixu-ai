@@ -34,7 +34,7 @@
     <div><div class="ap-eyebrow">ZHIXU AI · APPLICATION CENTER</div><h2>让教学、学习与管理井然有序</h2><p>选择一个业务系统进入独立工作空间。各系统的菜单、数据权限与操作范围相互隔离。</p></div>
     <div class="ap-mark"><i class="bi bi-grid-1x2-fill"></i></div>
   </section>
-  <div class="ap-section"><div><h3>我的应用</h3><p>可用的业务系统与已规划的扩展入口</p></div><span class="small text-secondary">{{ active_count }} 个已开放</span></div>
+  <div class="ap-section"><div><h3>我的应用</h3><p>可用的业务系统与已规划的扩展入口</p></div><div class="d-flex align-items-center gap-3"><span class="small text-secondary">{{ active_count }} 个已开放</span>{% if current_user.role == 'admin' %}<a class="small fw-bold text-decoration-none" href="{{ url_for('admin_system_center') }}">系统管理中心 <i class="bi bi-arrow-up-right"></i></a>{% endif %}</div></div>
   <section class="ap-grid">
     <article class="ap-card is-live"><div class="ap-card-top"><div class="ap-icon"><i class="bi bi-mortarboard-fill"></i></div><span class="ap-state">已开放</span></div><h4>教师工作台</h4><p>班级教学、AI 备课、智能出题、作业管理与教学数据分析。</p><div class="ap-card-foot"><span>教学业务系统</span><a href="{{ url_for('zhixu_teacher_workbench') }}">进入工作台 <i class="bi bi-arrow-right"></i></a></div></article>
     {% if can_learning %}<article class="ap-card is-live"><div class="ap-card-top"><div class="ap-icon"><i class="bi bi-journal-bookmark-fill"></i></div><span class="ap-state">已开放</span></div><h4>智能学习中心</h4><p>学习记录、作业与打卡、错题、单元测、学习资料及学习报表。</p><div class="ap-card-foot"><span>学习管理系统</span><a href="{{ url_for('lq_home') }}">进入系统 <i class="bi bi-arrow-right"></i></a></div></article>{% endif %}
