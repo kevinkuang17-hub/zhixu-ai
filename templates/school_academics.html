@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}{{ school.name }} · 课程与课表{% endblock %}
+{% block page_title %}课程与课表{% endblock %}
+{% block content %}
+<div class="container-fluid py-3" style="max-width:1400px">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div><div class="small text-primary fw-bold">ZHIXU AI · ACADEMICS</div><h2 class="h4 fw-bold mb-1">{{ school.name }} · 课程与课表</h2><p class="text-secondary small mb-0">学期、学科、班级课程和教师任课按学校租户隔离。</p></div>
+    <a class="btn btn-outline-secondary" href="{{ url_for('school_detail', school_id=school.id) }}">返回学校管理</a>
+  </div>
+  {% if is_admin %}
+  <div class="row g-3 mb-3">
+    <div class="col-lg-6"><div class="card border-0 shadow-sm rounded-4 p-3 h-100"><h3 class="h6 fw-bold">创建学期</h3><form method="post" action="{{ url_for('school_academics', school_id=school.id) }}" class="row g-2">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}"><input type="hidden" name="action" value="create_term">
+      <div class="col-md-6"><input class="form-control" name="term_name" maxlength="80" placeholder="学期名称，如 2026-2027 第一学期" required></div>
+      <div class="col-md-6"><input class="form-control" name="academic_year" maxlength="24" placeholder="学年，如 2026-2027"></div>
+      <div class="col-md-6"><label class="form-label small">开始日期</label><input class="form-control" type="date" name="start_date" required></div>
+      <div class="col-md-6"><label class="form-label small">结束日期</label><input class="form-control" type="date" name="end_date" required></div>
+      <div class="col-12"><button class="btn btn-primary">保存学期</button></div>
+    </form></div></div>
+    <div class="col-lg-6"><div class="card border-0 shadow-sm rounded-4 p-3 h-100"><h3 class="h6 fw-bold">创建学科</h3><form method="post" action="{{ url_for('school_academics', school_id=school.id) }}" class="row g-2">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}"><input type="hidden" name="action" value="create_subject">
+      <div class="col-md-4"><input class="form-control" name="subject_code" maxlength="24" placeholder="代码，如 MATH" required></div>
+      <div class="col-md-8"><input class="form-control" name="subject_name" maxlength="80" placeholder="学科名称，如 数学" required></div>
+      <div class="col-12"><button class="btn btn-primary">保存学科</button></div>
+    </form></div></div>
+    <div class="col-12"><div class="card border-0 shadow-sm rounded-4 p-3"><h3 class="h6 fw-bold">建立班级课程与教师任课</h3><form method="post" action="{{ url_for('school_academics', school_id=school.id) }}" class="row g-2">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}"><input type="hidden" name="action" value="create_course">
+      <div class="col-md-3"><select class="form-select" name="class_id" required><option value="">选择班级</option>{% for item in classes %}<option value="{{ item.id }}">{{ item.grade }} · {{ item.name }}</option>{% endfor %}</select></div>
+      <div class="col-md-3"><select class="form-select" name="term_id" required><option value="">选择学期</option>{% for item in terms %}<option value="{{ item.id }}">{{ item.name }}</option>{% endfor %}</select></div>
+      <div class="col-md-2"><select class="form-select" name="subject_id" required><option value="">选择学科</option>{% for item in subjects %}<option value="{{ item.id }}">{{ item.name }}</option>{% endfor %}</select></div>
+      <div class="col-md-2"><select class="form-select" name="teacher_id" required><option value="">任课教师</option>{% for member,user in teachers %}<option value="{{ user.id }}">{{ user.display_name or user.username }}</option>{% endfor %}</select></div>
+      <div class="col-md-1"><input class="form-control" type="number" name="weekly_periods" min="1" max="20" value="2" title="每周课时"></div>
+      <div class="col-md-1"><button class="btn btn-primary w-100">添加</button></div>
+    </form></div></div>
+  </div>
+  {% endif %}
+  <div class="row g-3">
+    <div class="col-lg-5"><div class="card border-0 shadow-sm rounded-4 p-3 h-100"><h3 class="h6 fw-bold">学期与学科</h3><div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>学期</th><th>学年</th><th>日期</th></tr></thead><tbody>{% for item in terms %}<tr><td>{{ item.name }}</td><td>{{ item.academic_year }}</td><td>{{ item.start_date }} 至 {{ item.end_date }}</td></tr>{% else %}<tr><td colspan="3" class="text-secondary">暂无学期</td></tr>{% endfor %}</tbody></table></div><hr><div class="d-flex flex-wrap gap-2">{% for item in subjects %}<span class="badge text-bg-light border">{{ item.code }} · {{ item.name }}</span>{% else %}<span class="text-secondary small">暂无学科</span>{% endfor %}</div></div></div>
+    <div class="col-lg-7"><div class="card border-0 shadow-sm rounded-4 p-3"><h3 class="h6 fw-bold">班级课程与教师任课</h3><div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>班级</th><th>学期</th><th>学科</th><th>任课教师</th><th>每周课时</th>{% if is_admin %}<th></th>{% endif %}</tr></thead><tbody>{% for item in courses %}<tr><td>{{ item.classroom.name }}</td><td>{{ item.term.name }}</td><td>{{ item.subject.name }}</td><td>{{ item.teacher.display_name or item.teacher.username }}</td><td>{{ item.weekly_periods }}</td>{% if is_admin %}<td><form method="post" action="{{ url_for('school_academics', school_id=school.id) }}" onsubmit="return confirm('确定停用这门课程及其课表吗？')"><input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}"><input type="hidden" name="action" value="deactivate_course"><input type="hidden" name="course_id" value="{{ item.id }}"><button class="btn btn-sm btn-outline-danger">停用</button></form></td>{% endif %}</tr>{% else %}<tr><td colspan="6" class="text-secondary">暂无课程</td></tr>{% endfor %}</tbody></table></div></div></div>
+    {% if is_admin %}<div class="col-12"><div class="card border-0 shadow-sm rounded-4 p-3"><h3 class="h6 fw-bold">添加周课表时段</h3><form method="post" action="{{ url_for('school_academics', school_id=school.id) }}" class="row g-2">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}"><input type="hidden" name="action" value="create_slot">
+      <div class="col-md-3"><select class="form-select" name="course_id" required><option value="">选择课程</option>{% for item in courses %}<option value="{{ item.id }}">{{ item.classroom.name }} · {{ item.subject.name }} · {{ item.teacher.display_name or item.teacher.username }}</option>{% endfor %}</select></div>
+      <div class="col-md-1"><select class="form-select" name="weekday">{% for day in range(1,8) %}<option value="{{ day }}">周{{ ['','一','二','三','四','五','六','日'][day] }}</option>{% endfor %}</select></div>
+      <div class="col-md-1"><input class="form-control" type="number" name="period_no" min="1" max="12" value="1" required></div>
+      <div class="col-md-2"><input class="form-control" type="time" name="starts_at" required></div><div class="col-md-2"><input class="form-control" type="time" name="ends_at" required></div>
+      <div class="col-md-2"><input class="form-control" name="room" maxlength="60" placeholder="教室"></div><div class="col-md-1"><button class="btn btn-primary w-100">排课</button></div>
+    </form></div></div>{% endif %}
+    <div class="col-12"><div class="card border-0 shadow-sm rounded-4 p-3"><h3 class="h6 fw-bold">每周课表</h3><div class="table-responsive"><table class="table table-sm table-striped align-middle"><thead><tr><th>星期</th><th>节次</th><th>时间</th><th>班级</th><th>课程</th><th>教师</th><th>教室</th></tr></thead><tbody>{% for item in slots %}<tr><td>{{ ['','周一','周二','周三','周四','周五','周六','周日'][item.weekday] }}</td><td>第 {{ item.period_no }} 节</td><td>{{ item.starts_at }}–{{ item.ends_at }}</td><td>{{ item.classroom.name }}</td><td>{{ item.course.subject.name }}</td><td>{{ item.teacher.display_name or item.teacher.username }}</td><td>{{ item.room or '—' }}</td></tr>{% else %}<tr><td colspan="7" class="text-secondary">暂无课表安排</td></tr>{% endfor %}</tbody></table></div></div></div>
+  </div>
+</div>
+{% endblock %}

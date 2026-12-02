@@ -1447,6 +1447,93 @@ class ZhixuSchoolAttendance(db.Model):
     marker = db.relationship('User', foreign_keys=[marked_by_id])
 
 
+class ZhixuSchoolTerm(db.Model):
+    """School-owned academic term with bounded dates."""
+    __tablename__ = 'zhixu_school_term'
+    __table_args__ = (db.UniqueConstraint('school_id', 'name', name='uq_school_term_name'),)
+    id = db.Column(db.Integer, primary_key=True)
+    school_id = db.Column(db.Integer, db.ForeignKey('zhixu_school.id'), nullable=False, index=True)
+    name = db.Column(db.String(80), nullable=False)
+    academic_year = db.Column(db.String(24), nullable=False, default='')
+    start_date = db.Column(db.Date, nullable=False, index=True)
+    end_date = db.Column(db.Date, nullable=False, index=True)
+    status = db.Column(db.String(16), nullable=False, default='active', index=True)
+    created_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=local_now)
+    school = db.relationship('ZhixuSchool', foreign_keys=[school_id])
+    creator = db.relationship('User', foreign_keys=[created_by_id])
+
+
+class ZhixuSchoolSubject(db.Model):
+    """School-specific subject catalog."""
+    __tablename__ = 'zhixu_school_subject'
+    __table_args__ = (db.UniqueConstraint('school_id', 'code', name='uq_school_subject_code'),)
+    id = db.Column(db.Integer, primary_key=True)
+    school_id = db.Column(db.Integer, db.ForeignKey('zhixu_school.id'), nullable=False, index=True)
+    code = db.Column(db.String(24), nullable=False)
+    name = db.Column(db.String(80), nullable=False)
+    status = db.Column(db.String(16), nullable=False, default='active', index=True)
+    created_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=local_now)
+    school = db.relationship('ZhixuSchool', foreign_keys=[school_id])
+    creator = db.relationship('User', foreign_keys=[created_by_id])
+
+
+class ZhixuSchoolCourse(db.Model):
+    """A subject offering assigned to one class, term and teacher."""
+    __tablename__ = 'zhixu_school_course'
+    __table_args__ = (
+        db.UniqueConstraint('school_id', 'class_id', 'term_id', 'subject_id', name='uq_school_course_offering'),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    school_id = db.Column(db.Integer, db.ForeignKey('zhixu_school.id'), nullable=False, index=True)
+    class_id = db.Column(db.Integer, db.ForeignKey('zhixu_school_class.id'), nullable=False, index=True)
+    term_id = db.Column(db.Integer, db.ForeignKey('zhixu_school_term.id'), nullable=False, index=True)
+    subject_id = db.Column(db.Integer, db.ForeignKey('zhixu_school_subject.id'), nullable=False, index=True)
+    teacher_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False, index=True)
+    course_name = db.Column(db.String(120), nullable=False, default='')
+    weekly_periods = db.Column(db.Integer, nullable=False, default=1)
+    status = db.Column(db.String(16), nullable=False, default='active', index=True)
+    created_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=local_now)
+    school = db.relationship('ZhixuSchool', foreign_keys=[school_id])
+    classroom = db.relationship('ZhixuSchoolClass', foreign_keys=[class_id])
+    term = db.relationship('ZhixuSchoolTerm', foreign_keys=[term_id])
+    subject = db.relationship('ZhixuSchoolSubject', foreign_keys=[subject_id])
+    teacher = db.relationship('User', foreign_keys=[teacher_id])
+    creator = db.relationship('User', foreign_keys=[created_by_id])
+
+
+class ZhixuSchoolTimetableSlot(db.Model):
+    """A weekly timetable slot; class and teacher cannot be double-booked."""
+    __tablename__ = 'zhixu_school_timetable_slot'
+    __table_args__ = (
+        db.UniqueConstraint('school_id', 'term_id', 'class_id', 'weekday', 'period_no', 'active_slot_key', name='uq_school_class_timetable_period'),
+        db.UniqueConstraint('school_id', 'term_id', 'teacher_id', 'weekday', 'period_no', 'active_slot_key', name='uq_school_teacher_timetable_period'),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    school_id = db.Column(db.Integer, db.ForeignKey('zhixu_school.id'), nullable=False, index=True)
+    course_id = db.Column(db.Integer, db.ForeignKey('zhixu_school_course.id'), nullable=False, index=True)
+    term_id = db.Column(db.Integer, db.ForeignKey('zhixu_school_term.id'), nullable=False, index=True)
+    class_id = db.Column(db.Integer, db.ForeignKey('zhixu_school_class.id'), nullable=False, index=True)
+    teacher_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False, index=True)
+    weekday = db.Column(db.Integer, nullable=False)
+    period_no = db.Column(db.Integer, nullable=False)
+    starts_at = db.Column(db.String(5), nullable=False)
+    ends_at = db.Column(db.String(5), nullable=False)
+    room = db.Column(db.String(60), nullable=False, default='')
+    status = db.Column(db.String(16), nullable=False, default='active', index=True)
+    active_slot_key = db.Column(db.Integer, nullable=True, default=1)
+    created_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=local_now)
+    school = db.relationship('ZhixuSchool', foreign_keys=[school_id])
+    course = db.relationship('ZhixuSchoolCourse', foreign_keys=[course_id])
+    term = db.relationship('ZhixuSchoolTerm', foreign_keys=[term_id])
+    classroom = db.relationship('ZhixuSchoolClass', foreign_keys=[class_id])
+    teacher = db.relationship('User', foreign_keys=[teacher_id])
+    creator = db.relationship('User', foreign_keys=[created_by_id])
+
+
 class ZhixuSchemaMigration(db.Model):
     """Version ledger for controlled MySQL schema and one-time data migrations."""
     __tablename__ = 'zhixu_schema_migration'

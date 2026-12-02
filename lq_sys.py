@@ -30,7 +30,7 @@ import lq_app as A
 import lq_std
 from lq_models import (db, AuditLog, LoginFailLog, LoginTicket, LqNotice, LQ_PERMS, Setting, TrustDevice, User, AiTokenUsage, AiCallLog,
                        LqDevice, LqExam, LqUpdate, UserConsent, GradingApiToken, GradingRecord,
-                       ZhixuClass, ZhixuStudent, ZhixuPointLedger, ZhixuEvaluation, ZhixuShopOrder, TeacherAssignment, TeacherLessonPlan, TeacherQuestionBank, ZhixuSchool, ZhixuSchoolMembership, ZhixuSchoolClass, ZhixuSchoolStudent, ZhixuSchoolAssignment, ZhixuSchoolSubmission, ZhixuParentStudentLink, ZhixuSchoolNotice, ZhixuSchoolNoticeRead, ZhixuSchoolAttendance, ZhixuSchoolLeaveRequest)
+                       ZhixuClass, ZhixuStudent, ZhixuPointLedger, ZhixuEvaluation, ZhixuShopOrder, TeacherAssignment, TeacherLessonPlan, TeacherQuestionBank, ZhixuSchool, ZhixuSchoolMembership, ZhixuSchoolClass, ZhixuSchoolStudent, ZhixuSchoolAssignment, ZhixuSchoolSubmission, ZhixuParentStudentLink, ZhixuSchoolNotice, ZhixuSchoolNoticeRead, ZhixuSchoolAttendance, ZhixuSchoolLeaveRequest, ZhixuSchoolTerm, ZhixuSchoolSubject, ZhixuSchoolCourse, ZhixuSchoolTimetableSlot)
 from teacher_planner import normalize_lesson_request, build_lesson_prompt
 from teacher_question_generator import normalize_question_request, build_question_prompt, parse_question_response
 from teacher_analytics import build_learning_analytics
@@ -4502,3 +4502,198 @@ def _err(e):
 
 for _n9 in ('_safe_next', '_next_is_page', '_login_next_redirect', '_finish_login', 'login', 'sso', 'server_move_for', 'import_bundled_updates', 'ensure_schema'):
     setattr(A, _n9, globals()[_n9])
+
+
+
+# ═══════ Batch 22：学校学期、学科、课程与周课表 ═══════
+def _school_academics_admin(school_id):
+    school, membership = _school_access(school_id)
+    allowed = current_user.role == 'admin' or bool(membership and membership.role == 'school_admin')
+    if not allowed:
+        abort(403)
+    return school
+
+
+@app.route('/school/<int:school_id>/academics', methods=['GET', 'POST'])
+@login_required
+def school_academics(school_id):
+    if current_user.role in ('student', 'parent'):
+        abort(403)
+    school, membership = _school_access(school_id)
+    is_admin = current_user.role == 'admin' or bool(membership and membership.role == 'school_admin')
+    if request.method == 'POST':
+        if not is_admin:
+            abort(403)
+        action = (request.form.get('action') or '').strip()
+        if action == 'create_term':
+            name = (request.form.get('term_name') or '').strip()[:80]
+            academic_year = (request.form.get('academic_year') or '').strip()[:24]
+            try:
+                start_date = datetime.strptime(request.form.get('start_date') or '', '%Y-%m-%d').date()
+                end_date = datetime.strptime(request.form.get('end_date') or '', '%Y-%m-%d').date()
+            except ValueError:
+                flash('学期起止日期无效。', 'warning')
+                return redirect(url_for('school_academics', school_id=school.id))
+            overlap = ZhixuSchoolTerm.query.filter_by(school_id=school.id, status='active').filter(
+                ZhixuSchoolTerm.start_date <= end_date,
+                ZhixuSchoolTerm.end_date >= start_date).first()
+            if not name or start_date > end_date:
+                flash('请填写学期名称，且开始日期不能晚于结束日期。', 'warning')
+            elif overlap:
+                flash('该日期范围与现有有效学期重叠，请先核对学期安排。', 'warning')
+            else:
+                db.session.add(ZhixuSchoolTerm(school_id=school.id, name=name,
+                    academic_year=academic_year, start_date=start_date, end_date=end_date,
+                    created_by_id=current_user.id))
+                try:
+                    db.session.commit()
+                    A.audit('create', 'school_term', target=name, detail='学校 %s' % school.code)
+                    flash('学期创建成功。', 'success')
+                except IntegrityError:
+                    db.session.rollback()
+                    flash('学期名称已存在，请勿重复创建。', 'warning')
+            return redirect(url_for('school_academics', school_id=school.id))
+        if action == 'create_subject':
+            code = (request.form.get('subject_code') or '').strip().upper()[:24]
+            name = (request.form.get('subject_name') or '').strip()[:80]
+            if not re.fullmatch(r'[A-Z0-9_-]{2,24}', code) or not name:
+                flash('学科代码需为 2–24 位字母、数字、下划线或连字符，并填写学科名称。', 'warning')
+            else:
+                db.session.add(ZhixuSchoolSubject(school_id=school.id, code=code,
+                    name=name, created_by_id=current_user.id))
+                try:
+                    db.session.commit()
+                    A.audit('create', 'school_subject', target=code, detail=name)
+                    flash('学科创建成功。', 'success')
+                except IntegrityError:
+                    db.session.rollback()
+                    flash('该学科代码已存在。', 'warning')
+            return redirect(url_for('school_academics', school_id=school.id))
+        if action == 'create_course':
+            try:
+                class_id = int(request.form.get('class_id') or 0)
+                term_id = int(request.form.get('term_id') or 0)
+                subject_id = int(request.form.get('subject_id') or 0)
+                teacher_id = int(request.form.get('teacher_id') or 0)
+                weekly_periods = int(request.form.get('weekly_periods') or 1)
+            except (TypeError, ValueError):
+                abort(400)
+            classroom = ZhixuSchoolClass.query.filter_by(
+                id=class_id, school_id=school.id, status='active').first()
+            term = ZhixuSchoolTerm.query.filter_by(
+                id=term_id, school_id=school.id, status='active').first()
+            subject = ZhixuSchoolSubject.query.filter_by(
+                id=subject_id, school_id=school.id, status='active').first()
+            teacher_member = ZhixuSchoolMembership.query.filter(
+                ZhixuSchoolMembership.school_id == school.id,
+                ZhixuSchoolMembership.user_id == teacher_id,
+                ZhixuSchoolMembership.status == 'active',
+                ZhixuSchoolMembership.role.in_(('teacher', 'school_admin'))).first()
+            teacher = db.session.get(User, teacher_id)
+            course_name = (request.form.get('course_name') or '').strip()[:120]
+            if not classroom or not term or not subject or not teacher_member or not teacher or not teacher.is_active or teacher.role == 'student':
+                flash('班级、学期、学科或本校有效教师无效。', 'warning')
+            elif weekly_periods < 1 or weekly_periods > 20:
+                flash('每周课时必须在 1 至 20 之间。', 'warning')
+            else:
+                db.session.add(ZhixuSchoolCourse(school_id=school.id, class_id=classroom.id,
+                    term_id=term.id, subject_id=subject.id, teacher_id=teacher.id,
+                    course_name=course_name or subject.name, weekly_periods=weekly_periods,
+                    created_by_id=current_user.id))
+                try:
+                    db.session.commit()
+                    A.audit('create', 'school_course', target=course_name or subject.name,
+                        detail='学校 %s；班级 %s；教师 %s' % (school.code, classroom.name, teacher.username))
+                    flash('课程及教师任课关系已创建。', 'success')
+                except IntegrityError:
+                    db.session.rollback()
+                    flash('该班级、学期和学科已存在课程安排。', 'warning')
+            return redirect(url_for('school_academics', school_id=school.id))
+        if action == 'create_slot':
+            try:
+                course_id = int(request.form.get('course_id') or 0)
+                weekday = int(request.form.get('weekday') or 0)
+                period_no = int(request.form.get('period_no') or 0)
+            except (TypeError, ValueError):
+                abort(400)
+            course = ZhixuSchoolCourse.query.filter_by(
+                id=course_id, school_id=school.id, status='active').first()
+            starts_at = (request.form.get('starts_at') or '').strip()
+            ends_at = (request.form.get('ends_at') or '').strip()
+            room = (request.form.get('room') or '').strip()[:60]
+            try:
+                start_clock = datetime.strptime(starts_at, '%H:%M').time()
+                end_clock = datetime.strptime(ends_at, '%H:%M').time()
+            except ValueError:
+                start_clock = end_clock = None
+            if not course or weekday not in range(1, 8) or period_no not in range(1, 13):
+                flash('课程、星期或节次无效。', 'warning')
+            elif start_clock is None or end_clock is None or start_clock >= end_clock:
+                flash('请填写有效的上课和下课时间，且下课时间必须晚于上课时间。', 'warning')
+            else:
+                scheduled_count = ZhixuSchoolTimetableSlot.query.filter_by(
+                    school_id=school.id, course_id=course.id, status='active').count()
+                if scheduled_count >= course.weekly_periods:
+                    flash('已达到该课程设置的每周课时数量。', 'warning')
+                    return redirect(url_for('school_academics', school_id=school.id))
+                conflict = ZhixuSchoolTimetableSlot.query.filter_by(
+                    school_id=school.id, term_id=course.term_id, weekday=weekday, period_no=period_no,
+                    status='active').filter(or_(
+                        ZhixuSchoolTimetableSlot.class_id == course.class_id,
+                        ZhixuSchoolTimetableSlot.teacher_id == course.teacher_id)).first()
+                if conflict:
+                    flash('该班级或教师在此星期和节次已有课程，不能重复排课。', 'warning')
+                else:
+                    db.session.add(ZhixuSchoolTimetableSlot(school_id=school.id,
+                        course_id=course.id, term_id=course.term_id, class_id=course.class_id, teacher_id=course.teacher_id,
+                        weekday=weekday, period_no=period_no, active_slot_key=1, starts_at=starts_at,
+                        ends_at=ends_at, room=room, created_by_id=current_user.id))
+                    try:
+                        db.session.commit()
+                        A.audit('create', 'school_timetable', target=str(course.id),
+                            detail='星期 %s 第 %s 节；%s-%s' % (weekday, period_no, starts_at, ends_at))
+                        flash('课表时段已保存。', 'success')
+                    except IntegrityError:
+                        db.session.rollback()
+                        flash('排课发生并发冲突，请刷新后重新安排。', 'warning')
+            return redirect(url_for('school_academics', school_id=school.id))
+        if action == 'deactivate_course':
+            try:
+                course_id = int(request.form.get('course_id') or 0)
+            except (TypeError, ValueError):
+                abort(400)
+            course = ZhixuSchoolCourse.query.filter_by(
+                id=course_id, school_id=school.id, status='active').with_for_update().first_or_404()
+            course.status = 'inactive'
+            ZhixuSchoolTimetableSlot.query.filter_by(
+                school_id=school.id, course_id=course.id, status='active'
+            ).update({'status': 'inactive', 'active_slot_key': None}, synchronize_session=False)
+            db.session.commit()
+            A.audit('disable', 'school_course', target=str(course.id), detail=course.course_name)
+            flash('课程已停用，历史课表记录保留。', 'success')
+            return redirect(url_for('school_academics', school_id=school.id))
+        abort(400)
+    classes_q = ZhixuSchoolClass.query.filter_by(school_id=school.id, status='active')
+    terms_q = ZhixuSchoolTerm.query.filter_by(school_id=school.id, status='active')
+    subjects_q = ZhixuSchoolSubject.query.filter_by(school_id=school.id, status='active')
+    courses_q = ZhixuSchoolCourse.query.filter_by(school_id=school.id, status='active')
+    slots_q = ZhixuSchoolTimetableSlot.query.filter_by(school_id=school.id, status='active')
+    if not is_admin:
+        courses_q = courses_q.filter_by(teacher_id=current_user.id)
+        slots_q = slots_q.filter_by(teacher_id=current_user.id)
+    classes = classes_q.order_by(ZhixuSchoolClass.grade, ZhixuSchoolClass.name).all()
+    terms = terms_q.order_by(ZhixuSchoolTerm.start_date.desc()).all()
+    subjects = subjects_q.order_by(ZhixuSchoolSubject.name).all()
+    courses = courses_q.order_by(ZhixuSchoolCourse.class_id, ZhixuSchoolCourse.subject_id).all()
+    slots = slots_q.order_by(ZhixuSchoolTimetableSlot.weekday, ZhixuSchoolTimetableSlot.period_no).all()
+    teachers = []
+    if is_admin:
+        teachers = db.session.query(ZhixuSchoolMembership, User).join(
+            User, User.id == ZhixuSchoolMembership.user_id).filter(
+            ZhixuSchoolMembership.school_id == school.id,
+            ZhixuSchoolMembership.status == 'active',
+            ZhixuSchoolMembership.role.in_(('teacher', 'school_admin')),
+            User.role != 'student', User.is_active.is_(True)).order_by(User.username).all()
+    return render_template('school_academics.html', brand=A.get_brand(), school=school,
+        is_admin=is_admin, classes=classes, terms=terms, subjects=subjects,
+        courses=courses, slots=slots, teachers=teachers)
