@@ -24,6 +24,7 @@ from flask import abort, flash, g, jsonify, redirect, render_template, request, 
 from flask_login import current_user, login_required, login_user, logout_user
 from werkzeug.security import check_password_hash, generate_password_hash
 from sqlalchemy import and_, func, or_
+from sqlalchemy.exc import IntegrityError
 
 import lq_app as A
 import lq_std
@@ -1765,7 +1766,9 @@ def parent_portal():
         and link.student.guardian_consent_revoked_at is None
         and link.school.status == 'active']
     return render_template('parent_portal.html', brand=get_brand(), children=children,
-        pending_links=pending_links, notices=notices)
+        pending_links=pending_links, notices=notices,
+        leave_today=A.get_local_now().date().isoformat(),
+        leave_max_date=(A.get_local_now().date() + timedelta(days=180)).isoformat())
 
 
 @app.route('/parent/bind', methods=['POST'])
