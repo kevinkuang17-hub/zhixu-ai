@@ -141,8 +141,13 @@ if [[ "$healthy" -ne 1 ]]; then
   fail "容器未在 200 秒内达到 healthy"
 fi
 
-log "应用健康检查通过，更新下一次部署使用的受限部署程序"
+log "应用健康检查通过，更新下一次部署使用的运维程序"
 install -m 0755 "$APP_DIR/ops/zhixu-deploy-root.sh" /usr/local/sbin/zhixu-deploy
+install -m 0750 "$APP_DIR/ops/zhixu-backup.sh" /usr/local/sbin/zhixu-backup
+install -m 0644 "$APP_DIR/ops/systemd/zhixu-backup.service" /etc/systemd/system/zhixu-backup.service
+install -m 0644 "$APP_DIR/ops/systemd/zhixu-backup.timer" /etc/systemd/system/zhixu-backup.timer
+systemctl daemon-reload
+systemctl enable --now zhixu-backup.timer
 
 printf '\n部署成功\n版本：'
 cat "$APP_DIR/VERSION" 2>/dev/null || true
