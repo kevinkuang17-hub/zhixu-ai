@@ -275,6 +275,45 @@ class SchoolStudentBusinessTests(unittest.TestCase):
         self.assertIn("link.status = 'active'", detail)
         self.assertIn("link.approved_by_id = current_user.id", detail)
 
+    def test_school_notice_models_use_mysql_tables_and_parent_read_receipts_are_unique(self):
+        expected = {
+            "ZhixuSchoolNotice": "zhixu_school_notice",
+            "ZhixuSchoolNoticeRead": "zhixu_school_notice_read",
+        }
+        for class_name, table_name in expected.items():
+            rendered = ast.get_source_segment(self.model_source, self.classes[class_name])
+            self.assertIn("__tablename__ = '" + table_name + "'", rendered)
+        receipt = ast.get_source_segment(self.model_source, self.classes["ZhixuSchoolNoticeRead"])
+        self.assertIn("UniqueConstraint('notice_id', 'parent_user_id'", receipt)
+
+    def test_parent_notice_feed_is_scoped_to_approved_child_school_and_class(self):
+        feed = self.source("_parent_notice_feed")
+        self.assertIn("child['school'].id", feed)
+        self.assertIn("child['classroom'].id", feed)
+        self.assertIn("ZhixuSchoolNotice.status == 'published'", feed)
+        self.assertIn("ZhixuSchoolNoticeRead.parent_user_id == parent_user.id", feed)
+        self.assertIn("'is_read': notice.id in receipts", feed)
+        access = self.source("_parent_can_read_notice")
+        self.assertIn("parent_user_id=parent_user.id, school_id=notice.school_id, status='active'", access)
+        self.assertIn("profile.guardian_consent_revoked_at is not None", access)
+        self.assertIn("profile.class_id != notice.class_id", access)
+        self.assertIn("classroom = ZhixuSchoolClass.query.filter_by(", access)
+
+    def test_parent_notice_read_route_verifies_visibility_and_records_per_parent_receipt(self):
+        route = self.source("parent_notice_read")
+        self.assertIn("_parent_can_read_notice(current_user, notice)", route)
+        self.assertIn("notice_id=notice.id, parent_user_id=current_user.id", route)
+        self.assertIn("ZhixuSchoolNoticeRead(", route)
+        self.assertIn("A.audit('read', 'school_parent_notice'", route)
+
+    def test_school_notice_publishing_is_admin_or_homeroom_class_scoped(self):
+        detail = self.source("school_detail")
+        self.assertIn("action == 'create_parent_notice'", detail)
+        self.assertIn("query.filter_by(homeroom_teacher_id=current_user.id)", detail)
+        self.assertIn("elif not is_admin:", detail)
+        self.assertIn("status='published'", detail)
+        self.assertIn("A.audit('publish', 'school_parent_notice'", detail)
+
     def test_parent_role_gate_isolated_and_password_change_revokes_old_session_stamp(self):
         gate = self.source("_parent_role_gate")
         self.assertIn("current_user.role != 'parent'", gate)

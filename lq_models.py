@@ -1365,6 +1365,39 @@ class ZhixuParentStudentLink(db.Model):
     creator = db.relationship('User', foreign_keys=[created_by_id])
 
 
+class ZhixuSchoolNotice(db.Model):
+    """A published school-wide or class-specific message for approved guardians."""
+    __tablename__ = 'zhixu_school_notice'
+    id = db.Column(db.Integer, primary_key=True)
+    school_id = db.Column(db.Integer, db.ForeignKey('zhixu_school.id'), nullable=False, index=True)
+    class_id = db.Column(db.Integer, db.ForeignKey('zhixu_school_class.id'), index=True)
+    author_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False, index=True)
+    title = db.Column(db.String(160), nullable=False)
+    content = db.Column(db.String(3000), nullable=False)
+    category = db.Column(db.String(24), nullable=False, default='general')
+    status = db.Column(db.String(16), nullable=False, default='published', index=True)
+    published_at = db.Column(db.DateTime, nullable=False, default=local_now, index=True)
+    expires_at = db.Column(db.DateTime, index=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=local_now)
+    school = db.relationship('ZhixuSchool', foreign_keys=[school_id])
+    classroom = db.relationship('ZhixuSchoolClass', foreign_keys=[class_id])
+    author = db.relationship('User', foreign_keys=[author_id])
+
+
+class ZhixuSchoolNoticeRead(db.Model):
+    """Per-parent read receipt; one receipt per notice and guardian account."""
+    __tablename__ = 'zhixu_school_notice_read'
+    __table_args__ = (
+        db.UniqueConstraint('notice_id', 'parent_user_id', name='uq_school_notice_parent_read'),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    notice_id = db.Column(db.Integer, db.ForeignKey('zhixu_school_notice.id'), nullable=False, index=True)
+    parent_user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False, index=True)
+    read_at = db.Column(db.DateTime, nullable=False, default=local_now)
+    notice = db.relationship('ZhixuSchoolNotice', foreign_keys=[notice_id])
+    parent = db.relationship('User', foreign_keys=[parent_user_id])
+
+
 class ZhixuSchemaMigration(db.Model):
     """Version ledger for controlled MySQL schema and one-time data migrations."""
     __tablename__ = 'zhixu_schema_migration'
