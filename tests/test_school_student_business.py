@@ -185,6 +185,20 @@ class SchoolStudentBusinessTests(unittest.TestCase):
         self.assertIn("student_id == profile.id", page)
         self.assertIn("class_id=profile.class_id", page)
 
+    def test_teacher_workbench_grading_queue_is_scoped_to_owned_active_school_assignments(self):
+        workbench = self.source("zhixu_teacher_workbench")
+        self.assertIn("ZhixuSchoolAssignment.teacher_id == owner_id", workbench)
+        self.assertIn("ZhixuSchoolAssignment.status == 'published'", workbench)
+        self.assertIn("ZhixuSchool.status == 'active'", workbench)
+        self.assertIn("ZhixuSchoolClass.status == 'active'", workbench)
+        self.assertIn("ZhixuSchoolSubmission.assignment_id.in_(school_assignment_ids)", workbench)
+        self.assertIn("ZhixuSchoolStudent.school_id == ZhixuSchoolAssignment.school_id", workbench)
+        self.assertIn("ZhixuSchoolStudent.class_id == ZhixuSchoolAssignment.class_id", workbench)
+        self.assertIn("counts.get('submitted', 0)", workbench)
+        self.assertIn("counts.get('reviewed', 0)", workbench)
+        self.assertIn("school_assignment_queue.append", workbench)
+        self.assertIn("school_pending_grading=school_pending_grading", workbench)
+
     def test_teacher_and_student_workspaces_are_role_separated(self):
         self.assertIn("if current_user.role == 'student':", self.source("zhixu_teacher_workbench"))
         self.assertIn("if current_user.role == 'student':", self.source("school_center"))

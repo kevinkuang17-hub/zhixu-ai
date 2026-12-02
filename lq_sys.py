@@ -1498,6 +1498,61 @@ def zhixu_teacher_workbench():
         ZhixuEvaluation.status == 'active'
     ).count()
     pending_orders = ZhixuShopOrder.query.filter_by(owner_id=owner_id, status='pending').count()
+    school_assignments = ZhixuSchoolAssignment.query.join(
+        ZhixuSchool, ZhixuSchool.id == ZhixuSchoolAssignment.school_id
+    ).join(
+        ZhixuSchoolClass, ZhixuSchoolClass.id == ZhixuSchoolAssignment.class_id
+    ).filter(
+        ZhixuSchoolAssignment.teacher_id == owner_id,
+        ZhixuSchoolAssignment.status == 'published',
+        ZhixuSchool.status == 'active',
+        ZhixuSchoolClass.status == 'active'
+    ).order_by(ZhixuSchoolAssignment.published_at.desc()).all()
+    school_assignment_ids = [item.id for item in school_assignments]
+    submission_counts = {}
+    if school_assignment_ids:
+        count_rows = db.session.query(
+            ZhixuSchoolSubmission.assignment_id,
+            ZhixuSchoolSubmission.status,
+            func.count(ZhixuSchoolSubmission.id)
+        ).join(
+            ZhixuSchoolStudent, ZhixuSchoolStudent.id == ZhixuSchoolSubmission.student_id
+        ).join(
+            ZhixuSchoolAssignment, ZhixuSchoolAssignment.id == ZhixuSchoolSubmission.assignment_id
+        ).filter(
+            ZhixuSchoolSubmission.assignment_id.in_(school_assignment_ids),
+            ZhixuSchoolStudent.school_id == ZhixuSchoolAssignment.school_id,
+            ZhixuSchoolStudent.class_id == ZhixuSchoolAssignment.class_id
+        ).group_by(
+            ZhixuSchoolSubmission.assignment_id,
+            ZhixuSchoolSubmission.status
+        ).all()
+        for assignment_id, status, count in count_rows:
+            submission_counts.setdefault(assignment_id, {})[status] = int(count)
+    school_assignment_queue = []
+    school_pending_grading = 0
+    for item in school_assignments:
+        counts = submission_counts.get(item.id, {})
+        pending = counts.get('submitted', 0)
+        reviewed = counts.get('reviewed', 0)
+        school_pending_grading += pending
+        if pending or reviewed:
+            school_assignment_queue.append({
+                'id': item.id,
+                'title': item.title,
+                'subject': item.subject or '综合练习',
+                'school': item.school.name,
+                'classroom': item.classroom.name,
+                'pending': pending,
+                'reviewed': reviewed,
+                'submitted_total': pending + reviewed,
+                'due_at': item.due_at.strftime('%Y-%m-%d %H:%M') if item.due_at else '',
+                'overdue': bool(item.due_at and item.due_at < now),
+            })
+    school_assignment_queue.sort(
+        key=lambda item: (-item['pending'], item['due_at'] or '9999-12-31', item['title'])
+    )
+    school_assignment_queue = school_assignment_queue[:8]
     weekly_grading = GradingRecord.query.filter(
         GradingRecord.owner_id == owner_id,
         GradingRecord.created_at >= start_at
@@ -1578,6 +1633,8 @@ def zhixu_teacher_workbench():
         total_points=int(total_points),
         weekly_evaluations=weekly_evaluations,
         pending_orders=pending_orders,
+        school_pending_grading=school_pending_grading,
+        school_assignment_queue=school_assignment_queue,
         weekly_grading=weekly_grading,
         weekly_ai_calls=weekly_ai_calls,
         chart_days=chart_days,
