@@ -77,7 +77,7 @@ LQ_PERMS = [
     ('lockquiz.view', '家庭答题 · 查看'), ('lockquiz.edit', '家庭答题 · 设置 / 设备'), ('lockquiz.reward', '家庭答题 · 奖励设置'),
     ('lockquiz.redeem', '家庭答题 · 兑换'), ('lockquiz.face_review', '家庭答题 · 人脸复核'), ('lockquiz.global_cfg', '家庭答题 · 全局设置'),
     ('lockquiz.all_family', '家庭答题 · 查看全部家庭'), ('lqfam.view', '家庭打卡 · 查看'), ('lqfam.report', '家庭打卡 · 报表'),
-    ('lqfam.pet', '家庭打卡 · 宠物设置'), ('lqfam.shop', '家庭打卡 · 商城'), ('netmon.view', '远程开机 · 选路由器'), ('grading.use', 'AI 智能阅卷 · 使用'), ('grading.review', 'AI 智能阅卷 · 复核'), ('grading.export', 'AI 智能阅卷 · 导出'), ('teaching.plan', 'AI 智能备课 · 生成教案'), ('teaching.questions', 'AI 智能出题 · 生成试题'), ('teaching.analytics', '教学数据 · 学情分析'),
+    ('lqfam.pet', '家庭打卡 · 宠物设置'), ('lqfam.shop', '家庭打卡 · 商城'), ('netmon.view', '远程开机 · 选路由器'), ('grading.use', 'AI 智能阅卷 · 使用'), ('grading.review', 'AI 智能阅卷 · 复核'), ('grading.export', 'AI 智能阅卷 · 导出'), ('teaching.plan', 'AI 智能备课 · 生成教案'), ('teaching.questions', 'AI 智能出题 · 生成试题'), ('teaching.analytics', '教学数据 · 学情分析'), ('teaching.assignments', '教师作业 · 创建与管理'),
 ]
 
 
