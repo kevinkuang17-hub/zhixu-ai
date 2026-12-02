@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}孩子的考试成绩 · {{ brand }}{% endblock %}
+{% block page_title %}孩子的考试成绩{% endblock %}
+{% block content %}
+<div class="container-fluid py-3" style="max-width:1100px"><div class="d-flex justify-content-between flex-wrap gap-2 mb-3"><div><h2 class="h4 fw-bold">已授权孩子的考试成绩</h2><p class="text-secondary small">仅限已通过学校审核且监护人授权仍有效的绑定关系。</p></div><a class="btn btn-outline-secondary" href="{{ url_for('parent_portal') }}">返回家长中心</a></div>
+{% for child in children %}<div class="card border-0 shadow-sm rounded-4 p-3 mb-3"><h3 class="h6 fw-bold">{{ child.profile.display_name }} · {{ child.school.name }} · {{ child.classroom.name }}</h3><div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>考试</th><th>学科</th><th>考试时间</th><th>成绩</th><th>得分率</th><th>教师评语</th></tr></thead><tbody>{% for item in child.exam_results %}<tr><td>{{ item.exam }}</td><td>{{ item.subject }}</td><td>{{ item.exam_date.strftime('%Y-%m-%d %H:%M') }}</td><td><strong>{{ item.score }}</strong> / {{ item.max_score }}</td><td>{{ item.percentage }}%</td><td>{{ item.comment or '—' }}</td></tr>{% else %}<tr><td colspan="6" class="text-secondary">暂无已发布的考试成绩。</td></tr>{% endfor %}</tbody></table></div></div>{% else %}<div class="card border-0 shadow-sm rounded-4 p-4 text-secondary">当前没有已审核且有效的孩子绑定关系。</div>{% endfor %}</div>
+{% endblock %}
