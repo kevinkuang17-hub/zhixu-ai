@@ -639,6 +639,7 @@ def school_detail(school_id):
             student_no = (request.form.get('student_no') or '').strip()[:40]
             consent_reference = (request.form.get('consent_reference') or '').strip()[:80]
             consent_confirmed = request.form.get('guardian_consent') == 'yes'
+            initial_password = request.form.get('initial_password') or ''
             try:
                 class_id = int(request.form.get('class_id') or 0)
             except (TypeError, ValueError):
@@ -648,13 +649,14 @@ def school_detail(school_id):
                 flash('请检查学生账号、姓名、学号和所属班级。', 'warning')
             elif not consent_confirmed or not consent_reference:
                 flash('必须先核验并记录监护人同意；请填写学校内部同意记录编号。', 'warning')
+            elif len(initial_password) < 12 or len(initial_password) > 128 or not re.search(r'[A-Za-z]', initial_password) or not re.search(r'\d', initial_password):
+                flash('初始密码至少 12 位，并同时包含字母和数字。', 'warning')
             elif User.query.filter_by(username=username).first() or ZhixuSchoolStudent.query.filter_by(
                 school_id=school.id, student_no=student_no).first():
                 flash('学生账号或学号已存在。', 'warning')
             else:
-                password = secrets.token_urlsafe(10)
                 user = User(username=username, display_name=display_name,
-                    password_hash=generate_password_hash(password), role='student',
+                    password_hash=generate_password_hash(initial_password), role='student',
                     permissions='student.portal', is_initial_password=True, is_active_employee=True)
                 db.session.add(user)
                 db.session.flush()
@@ -666,7 +668,7 @@ def school_detail(school_id):
                 db.session.commit()
                 A.audit('create', 'school_student', target=student_no,
                     detail='学校 %s；班级 %s；监护人同意记录 %s' % (school.code, classroom.name, consent_reference))
-                flash('学生账号创建成功。请安全复制并一次性告知初始密码：' + password, 'success')
+                flash('学生账号创建成功。请通过学校认可的安全渠道向学生交付你设置的初始密码。', 'success')
             return redirect(url_for('school_detail', school_id=school.id))
         if action == 'move_student':
             if not is_admin:
@@ -697,13 +699,16 @@ def school_detail(school_id):
                 A.audit('disable', 'school_student', target=student.student_no)
                 flash('学生档案已停用，历史提交记录保留。', 'success')
             else:
-                password = secrets.token_urlsafe(10)
+                password = request.form.get('reset_password') or ''
+                if len(password) < 12 or len(password) > 128 or not re.search(r'[A-Za-z]', password) or not re.search(r'\d', password):
+                    flash('新初始密码至少 12 位，并同时包含字母和数字。', 'warning')
+                    return redirect(url_for('school_detail', school_id=school.id))
                 student.user.password_hash = generate_password_hash(password)
                 student.user.is_initial_password = True
                 student.user.login_disabled = False
                 db.session.commit()
                 A.audit('password_reset', 'school_student', target=student.student_no)
-                flash('已重置学生初始密码，请安全复制并一次性告知：' + password, 'success')
+                flash('学生初始密码已重置。请通过学校认可的安全渠道交付。', 'success')
             return redirect(url_for('school_detail', school_id=school.id))
         if action == 'deactivate_member':
             if not is_admin:
