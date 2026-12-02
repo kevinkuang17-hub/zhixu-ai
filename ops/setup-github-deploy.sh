@@ -13,11 +13,6 @@ KEY="/root/.ssh/zhixu-actions-deploy"
 
 [[ -d "$APP_DIR" ]] || { echo "找不到 $APP_DIR"; exit 1; }
 command -v visudo >/dev/null 2>&1 || { echo "缺少 visudo，请先安装 sudo"; exit 1; }
-command -v rsync >/dev/null 2>&1 || {
-  apt-get update
-  apt-get install -y rsync
-}
-
 if ! id "$DEPLOY_USER" >/dev/null 2>&1; then
   useradd --create-home --shell /bin/bash "$DEPLOY_USER"
 fi
