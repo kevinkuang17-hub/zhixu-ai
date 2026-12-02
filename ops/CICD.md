@@ -25,7 +25,7 @@
 
     docker compose ps db
     docker logs --tail=100 zhixu-mysql
-    docker exec zhixu-mysql mysqladmin ping -h 127.0.0.1 -uroot -p"$(grep '^MYSQL_ROOT_PASSWORD=' .env | cut -d= -f2-)"
+    docker compose exec -T db mysqladmin ping -h 127.0.0.1 --silent
 
 不要把上面的密码查询命令输出粘贴到聊天或工单。
 
