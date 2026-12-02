@@ -38,6 +38,7 @@ class SchoolAcademicsBatch22Tests(unittest.TestCase):
     def test_timetable_prevents_class_and_teacher_double_booking(self):
         source = ast.get_source_segment(self.model_source, self.classes["ZhixuSchoolTimetableSlot"])
         self.assertIn("uq_school_class_timetable_period", source)
+        self.assertIn("active_slot_key", source)
         self.assertIn("uq_school_teacher_timetable_period", source)
         route = self.source("school_academics")
         self.assertIn("ZhixuSchoolTimetableSlot.class_id == course.class_id", route)
@@ -71,6 +72,7 @@ class SchoolAcademicsBatch22Tests(unittest.TestCase):
         self.assertIn("action == 'deactivate_course'", route)
         self.assertIn("course.status = 'inactive'", route)
         self.assertIn("status='inactive'", route)
+        self.assertIn("'active_slot_key': None", route)
 
     def test_page_uses_csrf_protected_school_scoped_forms(self):
         template = (ROOT / "templates" / "school_academics.html").read_text(encoding="utf-8")
