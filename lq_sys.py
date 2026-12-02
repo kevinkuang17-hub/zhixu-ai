@@ -3798,7 +3798,9 @@ def _student_role_gate():
         return redirect(url_for('login'))
     allowed = {
         'student_portal', 'student_change_password', 'student_assignment',
+        'student_mistakes', 'student_exam_results', 'student_learning_plan',
         'student_api_me', 'student_api_assignments', 'student_api_submit',
+        'student_api_learning_report', 'student_api_mistakes', 'student_api_learning_plan',
         'login', 'logout', 'index', 'app_portal', 'session_ping',
         'legal_terms', 'legal_privacy', 'static', 'favicon', 'healthz', 'std_page_js', 'std_head_css', 'std_js', 'std_css',
     }
