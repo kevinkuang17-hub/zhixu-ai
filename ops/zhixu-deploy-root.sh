@@ -120,7 +120,13 @@ tar -czf "$CODE_BACKUP" \
   --exclude='./.git' --exclude='./.env' --exclude='./data' \
   --exclude='./static/updates' --exclude='./static/downloads' \
   -C "$APP_DIR" .
+# If the current deployment already uses MySQL, include a logical dump in the rollback archive.
+if docker inspect zhixu-mysql >/dev/null 2>&1 && [[ "$(docker inspect --format '{{.State.Running}}' zhixu-mysql 2>/dev/null || true)" == "true" ]]; then
+  mkdir -p "$APP_DIR/data/backups"
+  docker exec zhixu-mysql sh -ec 'exec mysqldump --user=root --password="$MYSQL_ROOT_PASSWORD" --single-transaction --routines --triggers --events --hex-blob "$MYSQL_DATABASE"' > "$APP_DIR/data/backups/predeploy-mysql-$STAMP.sql"
+fi
 tar -czf "$RUNTIME_BACKUP" -C "$APP_DIR" .env data static/updates static/downloads
+rm -f "$APP_DIR/data/backups/predeploy-mysql-$STAMP.sql"
 chmod 600 "$CODE_BACKUP" "$RUNTIME_BACKUP"
 
 rollback() {
@@ -167,9 +173,34 @@ find "$INCOMING/assets/chrome" -maxdepth 1 -type f -name '*.zip' \
 log "校验部署目录中的最终发布文件"
 python3 "$APP_DIR/tools/release_manifest.py" "$APP_DIR/static/updates" --verify
 
-log "构建并更新知序 AI Docker 服务"
+log "确保 MySQL 凭据已生成且不会使用 SQLite"
+python3 - "$APP_DIR/.env" <<'PY'
+import secrets, sys
+path=sys.argv[1]
+lines=open(path,encoding="utf-8").read().splitlines()
+for key, default in (("MYSQL_DATABASE","zhixu_ai"),("MYSQL_USER","zhixu_app")):
+    if not any(x.startswith(key+"=") for x in lines): lines.append(key+"="+default)
+for key, size in (("MYSQL_PASSWORD",36),("MYSQL_ROOT_PASSWORD",40),("LQ_SECRET_KEY",48)):
+    old=next((x.split("=",1)[1] for x in lines if x.startswith(key+"=")),"")
+    if not old or old.startswith(("REPLACE_","CHANGE_ME")):
+        val=secrets.token_urlsafe(size)
+        for i,x in enumerate(lines):
+            if x.startswith(key+"="): lines[i]=key+"="+val; break
+        else: lines.append(key+"="+val)
+open(path,"w",encoding="utf-8").write("\\n".join(lines)+"\\n")
+PY
+chmod 600 "$APP_DIR/.env"
 cd "$APP_DIR"
+docker compose up -d zhixu-mysql
+mysql_ready=0
+for _ in $(seq 1 90); do
+  status="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{end}}' zhixu-mysql 2>/dev/null || true)"
+  if [[ "$status" == "healthy" ]]; then mysql_ready=1; break; fi
+  sleep 2
+done
+[[ "$mysql_ready" == 1 ]] || { docker compose logs --tail=120 zhixu-mysql; fail "MySQL 未达到 healthy"; }
 docker compose build zhixu-web
+docker compose run --rm --no-deps zhixu-web python tools/migrate_sqlite_to_mysql.py --source /data/instance/zhixu-ai.db
 docker compose up -d --no-deps zhixu-web
 
 log "等待应用 Docker 健康检查"
