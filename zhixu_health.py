@@ -19,11 +19,16 @@ def collect_health(A, db, clients):
         checks.append(dict(label=label, state=state, detail=detail, advice=advice))
 
     try:
-        db.session.execute(text('SELECT 1'))
-        add('数据库', 'ok', '只读连接检查通过')
+        if db.engine.dialect.name != 'mysql':
+            raise RuntimeError('non-MySQL database backend')
+        db_version = str(db.session.execute(text('SELECT VERSION()')).scalar() or '')
+        if 'mariadb' in db_version.lower() or not db_version.startswith('8.'):
+            raise RuntimeError('MySQL 8 is required')
+        add('数据库引擎', 'ok', f'MySQL 8 · {db_version}')
+        add('数据库连接', 'ok', 'MySQL 只读连接检查通过')
     except Exception:
         db.session.rollback()
-        add('数据库', 'error', '连接检查失败', '检查应用日志及数据库服务。')
+        add('数据库引擎', 'error', '未连接到受支持的 MySQL 8', '检查 MYSQL_HOST、MYSQL_DATABASE、MYSQL_USER、MySQL 容器健康状态和应用日志。')
 
     try:
         usage = shutil.disk_usage(os.path.join(A.BASE_DIR, 'static'))
