@@ -70,6 +70,22 @@ class SchoolStudentBusinessTests(unittest.TestCase):
         self.assertNotIn("answer_key_json", report)
         self.assertIn("'average_percentage'", report)
 
+    def test_student_mistake_review_only_uses_reviewed_own_school_class_submissions(self):
+        review = self.source("_student_mistake_review")
+        self.assertIn("school_id=profile.school_id, class_id=profile.class_id", review)
+        self.assertIn("ZhixuSchoolSubmission.student_id == profile.id", review)
+        self.assertIn("ZhixuSchoolSubmission.status == 'reviewed'", review)
+        self.assertIn("assignment.answer_key_json", review)
+        self.assertIn("question.get('type') == '多项选择题'", review)
+        self.assertIn("'correct_answer': expected_value", review)
+
+    def test_student_mistakes_api_requires_student_role_and_active_school(self):
+        api = self.source("student_api_mistakes")
+        self.assertIn("current_user.role != 'student'", api)
+        self.assertIn("current_user.is_initial_password", api)
+        self.assertIn("profile.school.status != 'active'", api)
+        self.assertIn("_student_mistake_review(profile)", api)
+
     def test_student_learning_report_api_requires_student_role_and_changed_password(self):
         api = self.source("student_api_learning_report")
         self.assertIn("current_user.role != 'student'", api)
