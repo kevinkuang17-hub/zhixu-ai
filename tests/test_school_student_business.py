@@ -334,7 +334,7 @@ class SchoolStudentBusinessTests(unittest.TestCase):
         self.assertIn("action == 'mark_attendance'", detail)
         self.assertIn("attendance_date < today - timedelta(days=90)", detail)
         self.assertIn("status not in ('present', 'late', 'absent', 'leave')", detail)
-        self.assertIn("student_id=student_id, school_id=school.id, status='active'", detail)
+        self.assertIn("id=student_id, school_id=school.id, status='active'", detail)
         self.assertIn("classroom.homeroom_teacher_id != current_user.id", detail)
         self.assertIn("ZhixuSchoolAttendance.query.filter_by(", detail)
         self.assertIn("A.audit(action_name, 'school_attendance'", detail)
