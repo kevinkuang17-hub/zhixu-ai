@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}AI 智能备课 · {{ brand }}{% endblock %}
+{% block page_title %}AI 智能备课{% endblock %}
+{% block content %}
+<style>
+.lp-wrap{max-width:1120px;margin:0 auto;padding:22px 18px 40px;color:var(--text,#172033)}
+.lp-hero{padding:24px 26px;border:1px solid #dbeafe;border-radius:20px;background:linear-gradient(120deg,#eff6ff,#f8fbff);margin-bottom:18px}
+.lp-hero h2{font-size:24px;font-weight:800;color:#173b72;margin:0 0 7px}
+.lp-hero p{margin:0;color:#64748b}
+.lp-grid{display:grid;grid-template-columns:minmax(300px,.9fr) minmax(0,1.3fr);gap:16px;align-items:start}
+.lp-card{background:var(--card-bg,#fff);border:1px solid var(--border,#e5e7eb);border-radius:16px;padding:20px;min-width:0}
+.lp-card h3{font-size:17px;font-weight:750;margin:0 0 14px}
+.lp-field{margin-bottom:13px}
+.lp-field label{display:block;font-size:13px;font-weight:650;margin-bottom:5px}
+.lp-field input,.lp-field textarea,.lp-field select{width:100%;border:1px solid var(--border,#cbd5e1);border-radius:10px;padding:10px 11px;background:var(--bs-body-bg,#fff);color:var(--text,#172033);font:inherit}
+.lp-field textarea{min-height:86px;resize:vertical}
+.lp-help{font-size:12px;color:#64748b;line-height:1.5}
+.lp-submit{border:0;border-radius:10px;background:#2563eb;color:#fff;padding:11px 16px;font-weight:700;width:100%}
+.lp-result{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7;font:14px/1.75 system-ui,sans-serif;max-height:900px;overflow:auto;margin:0;color:var(--text,#172033)}
+.lp-empty{padding:28px 14px;text-align:center;color:#64748b;background:var(--bg-soft,#f8fafc);border-radius:12px}
+.lp-error{padding:11px 13px;border:1px solid #fecaca;background:#fef2f2;color:#991b1b;border-radius:10px;margin-bottom:14px}
+.lp-privacy{padding:11px 13px;border:1px solid #bfdbfe;background:#eff6ff;color:#1e40af;border-radius:10px;font-size:12px;line-height:1.55;margin-bottom:14px}
+@media(max-width:850px){.lp-grid{grid-template-columns:1fr}}
+@media(max-width:520px){.lp-wrap{padding:12px}.lp-hero{padding:18px}.lp-card{padding:15px}}
+</style>
+<div class="lp-wrap">
+  <section class="lp-hero">
+    <div class="small text-primary fw-bold mb-2">AI TEACHING ASSISTANT</div>
+    <h2>{{ brand }} · AI 智能备课</h2>
+    <p>根据年级、学科、主题和课时要求生成可编辑的教案草稿，由教师审核后使用。</p>
+  </section>
+
+  {% if error %}<div class="lp-error" role="alert">{{ error }}</div>{% endif %}
+  <div class="lp-grid">
+    <section class="lp-card">
+      <h3>教学需求</h3>
+      <div class="lp-privacy"><strong>隐私提醒：</strong>请只填写班级整体情况，不要输入学生姓名、联系方式、住址、健康状况或其他可识别个人的信息。原始备课提示不会写入提示词审计日志。</div>
+      <form method="post" action="{{ url_for('teacher_lesson_planner') }}">
+        <div class="lp-field">
+          <label for="grade">年级</label>
+          <input id="grade" name="grade" maxlength="80" required value="{{ values.grade }}" placeholder="例如：小学五年级">
+        </div>
+        <div class="lp-field">
+          <label for="subject">学科</label>
+          <input id="subject" name="subject" maxlength="80" required value="{{ values.subject }}" placeholder="例如：数学">
+        </div>
+        <div class="lp-field">
+          <label for="topic">教学主题</label>
+          <input id="topic" name="topic" maxlength="300" required value="{{ values.topic }}" placeholder="例如：分数的意义和基本性质">
+        </div>
+        <div class="lp-field">
+          <label for="duration">课时长度（分钟）</label>
+          <input id="duration" name="duration" type="number" min="10" max="180" required value="{{ values.duration }}">
+        </div>
+        <div class="lp-field">
+          <label for="class_context">班级整体情况（选填）</label>
+          <textarea id="class_context" name="class_context" maxlength="500" placeholder="例如：约 35 人，学生基础差异较大，已学习过分数初步知识">{{ values.class_context }}</textarea>
+        </div>
+        <div class="lp-field">
+          <label for="objectives">教学目标或教材要求（选填）</label>
+          <textarea id="objectives" name="objectives" maxlength="1600" placeholder="可填写教材章节、教师希望达成的目标或需要覆盖的知识点">{{ values.objectives }}</textarea>
+        </div>
+        <button class="lp-submit" type="submit"><i class="bi bi-stars me-1"></i>生成教案草稿</button>
+        <p class="lp-help mt-3 mb-0">AI 输出可能存在错误或不符合本地教学要求的内容。请核对教材、课程标准、时间分配和课堂安全后再使用。</p>
+      </form>
+    </section>
+
+    <section class="lp-card">
+      <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
+        <h3 class="mb-0">教案预览</h3>
+        {% if plan %}<span class="badge text-bg-success">已生成草稿</span>{% endif %}
+      </div>
+      {% if plan %}
+        <pre class="lp-result">{{ plan }}</pre>
+      {% else %}
+        <div class="lp-empty"><i class="bi bi-journal-richtext fs-2 d-block mb-2"></i>填写左侧教学需求后，生成的教案会显示在这里。</div>
+      {% endif %}
+    </section>
+  </div>
+  <div class="mt-3"><a href="{{ url_for('zhixu_teacher_workbench') }}" class="small text-decoration-none"><i class="bi bi-arrow-left me-1"></i>返回教师工作台</a></div>
+</div>
+{% endblock %}
