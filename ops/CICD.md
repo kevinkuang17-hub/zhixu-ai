@@ -100,9 +100,9 @@ Compose 将宿主机 static/updates 以只读方式挂载进容器。宿主机�
 - https://developer.chrome.com/docs/webstore/api/reference/rest/
 
 
-## 每日自动备份
+## MySQL 每日自动备份
 
-VPS 初始化脚本会安装 systemd 每日备份任务，默认在服务器本地时间 03:30 左右运行。它使用 SQLite backup API 生成一致性数据库快照，执行 integrity_check，再归档配置、实例附属文件、媒体、下载及客户端发布文件，并生成 SHA256。备份保留 14 天。
+VPS 初始化脚本会安装 systemd 每日备份任务，默认在服务器本地时间 03:30 左右运行。任务通过 MySQL 容器执行 `mysqldump --single-transaction --routines --triggers --events --hex-blob`，将逻辑 SQL 与 `.env`、媒体、实例附属文件、下载和客户端发布文件归档，并生成 SHA256。备份保留 14 天。应用运行时不使用 SQLite。首次切换时的旧数据库只由 `tools/migrate_sqlite_to_mysql.py` 读取一次；迁移成功后不再参与日常运行。
 
 查看任务和日志：
 
