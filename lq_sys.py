@@ -872,8 +872,6 @@ def school_assignment_withdraw(assignment_id):
     return redirect(url_for('school_detail', school_id=row.school_id))
 
 
-@app.route('/student')
-@login_required
 def _student_learning_report(profile):
     assignments = ZhixuSchoolAssignment.query.filter_by(
         school_id=profile.school_id, class_id=profile.class_id, status='published'
@@ -928,6 +926,9 @@ def _student_learning_report(profile):
     }
 
 
+
+@app.route('/student')
+@login_required
 def student_portal():
     if current_user.role != 'student' or not current_user.has_perm('student.portal'):
         abort(403)
