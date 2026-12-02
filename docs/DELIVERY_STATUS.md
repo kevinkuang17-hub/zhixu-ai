@@ -2,6 +2,28 @@
 
 更新日期：2026-12-02
 
+## 最新核验（Batch 21 / V0.18）
+
+- PR #36「家长请假申请与学校审批」已合并到 main，合并提交：`7e7f4f4f081b601f883d4f4542e83d9d957310fa`。
+- GitHub Actions 主工作流 Run #200（`46906853883`）结论为 success。
+- 已核验成功的工作：Validate source、Validate MySQL 8 schema、Build Windows desktop installer、Package Chrome extension、Submit Chrome extension to Web Store review workflow step、Publish GitHub Release。
+- VPS 部署 job 为 skipped；Windows/Chrome PR artifact verification job 在 main push 工作流中为 skipped。不得据此声称 VPS 已部署。
+- Batch 21 新增家长请假申请、班主任审批、审批审计及批准后在同一 MySQL 事务中生成考勤记录；普通考勤不能覆盖批准请假。
+- PR #36 的代码、MySQL 8 schema、Windows 构建、Chrome ZIP 和 Release 工作流均已通过；Chrome Web Store 工作流步骤成功仅表示自动提交步骤执行成功，不代表 Google 审核通过或已上架。
+- 当前生产部署仍未获得 VPS 现场证据；MySQL 8 生产切换、数据迁移、HTTPS 登录验收及隔离恢复演练仍为待执行。
+
+## 当前交付决策
+
+- 教师端、学校管理端、学生端及家长端统一完成验收后再升级生产 VPS，不提前分批上线。
+- 生产环境升级前必须完成跨学校/跨学生 IDOR、CSRF、答案泄露、账号初始密码、截止时间、教师发布—学生提交—教师评分—学生/家长查看结果端到端演练，以及 MySQL 备份恢复演练。
+- 生产部署开关在所有者完成 VPS SSH 主机指纹核验、备份回滚审查前保持关闭。
+
+---
+
+# 知序 AI 交付状态与上线门槛
+
+更新日期：2026-12-02
+
 ## 2026-12-02 V0.12 学校管理端与学生端真实业务（已进入 main，继续完善）
 
 - 用户确认：教师端、学校管理端、学生端全部完成后统一升级生产环境；不提前分批上线。
@@ -23,8 +45,8 @@
 - PR #19：学生作业列表仅在本人提交状态为 `reviewed` 时返回成绩与评语；CI 通过并合并。
 - PR #21：补充学生成绩反馈 API 契约与示例；CI 通过并合并。
 - PR #22：教师阅卷列表和评分提交同时校验作业、学校、班级及学生提交归属；CI 通过并合并。
-- PR #23：学校成员停用后可安全恢复原成员记录；CI 运行中，未合并。
-- 最近一次可核实 main 工作流已发布 GitHub Release `v0.9.159`，Windows x64 安装包与 Chrome 扩展 ZIP 均有发布资产；Chrome Web Store 提交步骤成功不等于 Google 已审核上架。
+- PR #23：学校成员停用后可安全恢复原成员记录；该 PR 后续已进入主分支，详见最新核验记录。
+- 此前可核实 main 工作流已发布 GitHub Release `v0.9.159`（历史记录；最新 Batch 21 工作流见上方核验），Windows x64 安装包与 Chrome 扩展 ZIP 均有发布资产；Chrome Web Store 提交步骤成功不等于 Google 已审核上架。
 - 同一 main 工作流的 VPS 部署 job 为 skipped；没有证据证明生产 VPS 已升级。GitHub Release 仅代表发布资产生成，不代表生产部署。
 
 ## 已进入 main 的教师端能力
