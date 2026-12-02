@@ -635,44 +635,35 @@ def download_chrome_extension():
 def admin_downloads():
     if current_user.role != 'admin':
         abort(403)
-    from werkzeug.utils import secure_filename
     if request.method == 'POST':
-        f = request.files.get('windows_installer')
-        version = (request.form.get('windows_version') or '').strip()[:30]
+        if request.files.get('windows_installer') and request.files['windows_installer'].filename:
+            flash('正式安装包只允许由 GitHub Actions 自动构建并发布，后台不接受手动替换。', 'danger')
+            return redirect(url_for('admin_downloads'))
         notes = (request.form.get('windows_notes') or '').strip()[:2000]
-        if f and f.filename:
-            safe = secure_filename(f.filename)
-            if not safe.lower().endswith('.exe') or not safe.startswith('ZhixuAI'):
-                flash('请上传以 ZhixuAI 开头的 Windows .exe 安装包', 'danger')
-                return redirect(url_for('admin_downloads'))
-            if not version:
-                flash('请填写 Windows 客户端版本号', 'danger')
-                return redirect(url_for('admin_downloads'))
-            dest = os.path.join(_DOWNLOAD_DIR, safe)
-            f.save(dest)
-            old = _download_meta('windows_file', '')
-            A.set_setting('download:windows_file', safe)
-            A.set_setting('download:windows_version', version)
-            A.set_setting('download:windows_notes', notes)
-            if old and old != safe:
-                try:
-                    os.remove(os.path.join(_DOWNLOAD_DIR, secure_filename(old)))
-                except OSError:
-                    pass
-            A.audit('publish', 'release', target='Windows 客户端 ' + safe, detail='版本 ' + version)
-            flash('Windows 安装包已发布到下载中心', 'success')
-        else:
-            A.set_setting('download:windows_version', version or _download_meta('windows_version', '0.7.0'))
-            A.set_setting('download:windows_notes', notes)
-            flash('下载说明已更新', 'success')
+        A.set_setting('download:windows_notes', notes)
+        A.audit('edit', 'release', target='发布说明', detail='更新 Windows 客户端下载说明')
+        flash('下载说明已更新；客户端安装包仍由 CI/CD 自动发布。', 'success')
         return redirect(url_for('admin_downloads'))
-    name = _download_meta('windows_file', '')
-    p = os.path.join(_DOWNLOAD_DIR, secure_filename(name)) if name else ''
-    return render_template('admin_downloads.html',
-        win_name=name, win_ready=bool(p and os.path.isfile(p)),
-        win_version=_download_meta('windows_version', '0.7.0'),
+
+    clients = _published_clients()
+    win = clients.get('windows')
+    chrome = clients.get('chrome')
+    legacy_name = _download_meta('windows_file', '')
+    legacy_path = os.path.join(_DOWNLOAD_DIR, os.path.basename(legacy_name)) if legacy_name else ''
+    return render_template(
+        'admin_downloads.html',
+        win_name=win['file'] if win else legacy_name,
+        win_ready=bool(win or (legacy_name and os.path.isfile(legacy_path))),
+        win_version=win['version'] if win else _download_meta('windows_version', '0.7.0'),
         win_notes=_download_meta('windows_notes', ''),
-        win_size=os.path.getsize(p) if p and os.path.isfile(p) else 0)
+        win_size=win['size'] if win else (os.path.getsize(legacy_path) if legacy_name and os.path.isfile(legacy_path) else 0),
+        win_sha256=win['sha256'] if win else '',
+        chrome_ready=bool(chrome),
+        chrome_name=chrome['file'] if chrome else '',
+        chrome_version=chrome['version'] if chrome else '',
+        chrome_size=chrome['size'] if chrome else 0,
+        chrome_sha256=chrome['sha256'] if chrome else '',
+    )
 
 
 @app.route('/grading')
