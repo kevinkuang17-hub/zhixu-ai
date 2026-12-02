@@ -697,7 +697,7 @@ def teacher_lesson_planner():
     )
 
 
-@app.route('/teacher/lesson-plans/<int:plan_id>')
+@app.route('/teacher/lesson-plans/<int:plan_id>', methods=['GET', 'POST'])
 @login_required
 def teacher_lesson_plan_detail(plan_id):
     if not current_user.has_perm('teaching.plan'):
@@ -705,6 +705,19 @@ def teacher_lesson_plan_detail(plan_id):
     row = TeacherLessonPlan.query.filter_by(
         id=plan_id, owner_id=current_user.id
     ).first_or_404()
+    if request.method == 'POST':
+        content = str(request.form.get('content') or '').strip()
+        if not content or len(content) > 18000:
+            flash('教案内容不能为空，且不能超过 18000 个字符。', 'danger')
+        else:
+            row.content = content
+            row.updated_at = A.get_local_now()
+            db.session.commit()
+            try:
+                A.audit('update', 'teacher_lesson_plan', target='编辑教案', detail='教案ID %s' % row.id)
+            except Exception:
+                log.exception('lesson plan update audit failed after save')
+            flash('教案已保存。', 'success')
     return render_template(
         'teacher_lesson_plan_detail.html',
         brand=get_brand(), plan=row,
