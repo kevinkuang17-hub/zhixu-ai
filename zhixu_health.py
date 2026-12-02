@@ -19,14 +19,42 @@ def collect_health(A, db, clients):
         checks.append(dict(label=label, state=state, detail=detail, advice=advice))
 
     try:
-        db_uri = str(A.app.config.get('SQLALCHEMY_DATABASE_URI') or '')
-        if not db_uri.startswith(('mysql+pymysql://', 'mysql://')):
-            raise RuntimeError('非 MySQL 数据库配置')
-        db.session.execute(text('SELECT VERSION()'))
-        add('数据库', 'ok', 'MySQL 连接检查通过')
+        if db.engine.dialect.name != 'mysql':
+            raise RuntimeError('non-MySQL database backend')
+        db_version = str(db.session.execute(text('SELECT VERSION()')).scalar() or '')
+        if 'mariadb' in db_version.lower() or not db_version.startswith('8.'):
+            raise RuntimeError('MySQL 8 is required')
+        add('数据库引擎', 'ok', f'MySQL 8 · {db_version}')
+        add('数据库连接', 'ok', 'MySQL 只读连接检查通过')
     except Exception:
         db.session.rollback()
-        add('数据库', 'error', '连接检查失败', '检查应用日志及数据库服务。')
+        add('数据库引擎', 'error', '未连接到受支持的 MySQL 8', '检查 MYSQL_HOST、MYSQL_DATABASE、MYSQL_USER、MySQL 容器健康状态和应用日志。')
+
+    try:
+        with db.engine.connect() as conn:
+            max_connections = int(conn.execute(text('SELECT @@GLOBAL.max_connections')).scalar() or 0)
+            status_row = conn.execute(text("SHOW GLOBAL STATUS LIKE 'Threads_connected'")).first()
+            connected = int(status_row[1]) if status_row else 0
+        ratio = round(100 * connected / max_connections, 1) if max_connections else 0
+        add('MySQL 连接使用率', 'warn' if ratio >= 80 else 'ok',
+            f'{connected}/{max_connections} 个连接（{ratio}%）',
+            '接近 80% 时检查连接池、后台任务并评估 max_connections。')
+    except Exception:
+        db.session.rollback()
+        add('MySQL 连接使用率', 'unknown', '无法读取 MySQL 全局连接状态',
+            '检查当前数据库账号对状态变量的读取权限。')
+
+    try:
+        pool = db.engine.pool
+        pool_size = int(pool.size()) if hasattr(pool, 'size') else 0
+        checked_out = int(pool.checkedout()) if hasattr(pool, 'checkedout') else 0
+        overflow = int(pool.overflow()) if hasattr(pool, 'overflow') else 0
+        state = 'warn' if pool_size and checked_out >= pool_size else 'ok'
+        add('应用数据库连接池', state,
+            f'池容量 {pool_size} · 使用中 {checked_out} · 溢出 {overflow}',
+            '持续接近池容量时检查慢查询、请求并发和后台任务。')
+    except Exception:
+        add('应用数据库连接池', 'unknown', '连接池状态暂不可用')
 
     try:
         usage = shutil.disk_usage(os.path.join(A.BASE_DIR, 'static'))
