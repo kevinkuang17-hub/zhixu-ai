@@ -91,6 +91,21 @@ class SchoolStudentBusinessTests(unittest.TestCase):
         self.assertIn("if current_user.role == 'student':", self.source("school_center"))
         self.assertIn("current_user.role != 'student'", self.source("student_portal"))
 
+    def test_student_role_gate_blocks_all_non_student_routes(self):
+        source = self.sys_source
+        self.assertIn("def _student_role_gate():", source)
+        gate = self.source("_student_role_gate")
+        self.assertIn("current_user.role != 'student'", gate)
+        self.assertIn("zhixu_student_auth_stamp", gate)
+        self.assertIn("password_changed_at.isoformat()", gate)
+        self.assertIn("abort(403)", gate)
+
+    def test_student_password_reset_revokes_old_login_stamp(self):
+        detail = self.source("school_detail")
+        self.assertIn("student.user.password_changed_at = A.get_local_now()", detail)
+        change = self.source("student_change_password")
+        self.assertIn("session['zhixu_student_auth_stamp']", change)
+
     def test_student_role_cannot_open_teacher_pet_management(self):
         source = (ROOT / "lq_app.py").read_text(encoding="utf-8")
         start = source.index("def zhixu_class_pets():")
