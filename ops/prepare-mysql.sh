@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 umask 077
-ENV_FILE="${1:-/root/zhixu-ai/.env}"
+ENV_FILE="${1:-/opt/zhixu-ai/.env}"
 [[ -f "$ENV_FILE" ]] || { echo "Missing env file: $ENV_FILE" >&2; exit 1; }
 python3 - "$ENV_FILE" <<'PY'
 import os, secrets, sys
