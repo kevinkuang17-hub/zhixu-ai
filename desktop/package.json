@@ -37,11 +37,13 @@
       ],
       "icon": "build/icon.ico",
       "artifactName": "ZhixuAI-Setup-${version}-${arch}.${ext}",
-      "publisherName": [
-        "知序 AI"
-      ],
       "legalTrademarks": "知序 AI",
-      "requestedExecutionLevel": "asInvoker"
+      "requestedExecutionLevel": "asInvoker",
+      "signtoolOptions": {
+        "publisherName": [
+          "知序 AI"
+        ]
+      }
     },
     "nsis": {
       "oneClick": false,
