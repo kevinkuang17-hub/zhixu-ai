@@ -252,3 +252,13 @@
 - 输出最多 5 条规则化复习建议；分析不读取未评分提交、不使用学生之间数据、不宣称诊断或能力定论。
 - API：/api/student/learning-report 的 report.knowledge_analysis 增加 mastered_count、developing_count、insufficient_sample_count、action_plan；每个知识点增加 mastery_level、mastery_code、recommendation、trend、trend_delta。
 - 本批次不新增数据库表，不涉及生产数据迁移。
+
+
+## 学生个性化周学习计划（Batch 28）
+
+- 页面：GET/POST /student/learning-plan；API：GET /api/v1/student/learning-plan。
+- 每周按周一日期生成最多 8 项计划，数据源仅限当前学生本人、所在学校/班级的已评分知识点分析、待复习错题及已发布学习任务。
+- 优先级：薄弱知识点优先，其次待复习错题、基本掌握/样本积累知识点；无足够数据时使用已发布学习任务作为轻量计划。
+- MySQL 表 zhixu_student_learning_plan_item，按学生+周+来源唯一；重复访问幂等更新计划描述，不重置已完成状态。
+- 学生仅能完成或重新打开自己的计划项；变更记录写入审计日志，POST 使用 CSRF。
+- 建议分钟数及任务为规则化学习辅助，不是对学生能力的诊断；不自动调用外部 AI 服务或向第三方发送学生数据。
