@@ -71,7 +71,7 @@ def _nav():
     grading_eps = {'grading_center'}
     system_eps = {'notices', 'security', 'users', 'sys_settings', 'admin_system_settings',
                   'admin_permissions', 'admin_downloads', 'zhixu_release_status',
-                  'zhixu_system_health', 'aiusage_page', 'oplog', 'download_center'}
+                  'zhixu_system_health', 'aiusage_page', 'oplog', 'download_center', 'admin_system_center'}
 
     groups = []
     if ep in teacher_eps or ep.startswith('teacher_'):
@@ -117,6 +117,7 @@ def _nav():
         groups.append({'key':'grading','group':True,'label':'AI 智能阅卷','icon':'bi-clipboard2-check-fill','links':[x for x in links if x],'open':True})
     elif ep in system_eps or ep.startswith('admin_'):
         links = [
+            it('admin_system_center', '系统管理总览', 'bi-grid-1x2', '_admin'),
             it('notices', '提醒中心', 'bi-bell'),
             it('security', '账号安全', 'bi-shield-lock'),
             it('users', '账号管理', 'bi-people', '_admin', match='user'),
@@ -538,6 +539,14 @@ def student_api_assignments():
 @app.route('/api/v1/student/submissions', methods=['POST'])
 def student_api_submit():
     return _reserved_portal_api('student.portal', 'student_portal')
+
+
+@app.route('/admin/system-center')
+@login_required
+def admin_system_center():
+    if current_user.role != 'admin':
+        abort(403)
+    return render_template('admin_system_center.html', brand=get_brand())
 
 
 @app.route('/admin/system-health')
