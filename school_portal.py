@@ -360,8 +360,9 @@ def register_school_routes(app):
             except (ValueError, TypeError) as exc:
                 db.session.rollback()
                 error = str(exc)
-        assignments = TeacherAssignment.query.filter_by(
-            owner_id=current_user.id, status= 'draft'
+        assignments = TeacherAssignment.query.filter(
+            TeacherAssignment.owner_id == current_user.id,
+            TeacherAssignment.status.in_(('draft', 'published'))
         ).order_by(TeacherAssignment.created_at.desc()).all()
         published = db.session.query(ZhixuSchoolPublication, TeacherAssignment, ZhixuSchoolClass).join(
             TeacherAssignment, TeacherAssignment.id == ZhixuSchoolPublication.assignment_id
