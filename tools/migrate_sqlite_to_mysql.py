@@ -1,16 +1,30 @@
 #!/usr/bin/env python3
-"""One-time import of a legacy database into MySQL.
+"""One-time import of a legacy Zhixu AI database into MySQL.
 
-The application runtime is MySQL-only. SQLite is opened read-only here solely
-for a controlled one-time transition from an older deployment.
+The application runtime is MySQL-only. SQLite is accepted only as an explicitly
+selected, read-only migration source. The importer never auto-discovers unrelated
+LockQuiz databases.
 """
 import argparse
 import os
 import sys
 from pathlib import Path
+from urllib.parse import quote
 
 from sqlalchemy import MetaData, create_engine, func, insert, select
 from lq_models import db
+
+
+def resolve_source_path(requested_path):
+    """Return the explicitly requested non-empty source, without fallback discovery."""
+    path = Path(requested_path)
+    return path if path.is_file() and path.stat().st_size else None
+
+
+def sqlite_readonly_url(path):
+    """Build a SQLAlchemy SQLite URI that enforces mode=ro at the SQLite driver."""
+    encoded_path = quote(str(Path(path).resolve()), safe="/:")
+    return "sqlite+pysqlite:///file:" + encoded_path + "?mode=ro&uri=true"
 
 
 def main():
@@ -28,11 +42,7 @@ def main():
         print("MySQL migration marker exists; nothing to do.")
         return 0
 
-    source_path = Path(args.source)
-    if not source_path.is_file():
-        candidates = (Path("/data/instance/lockquiz.db"), Path("/data/instance/zhixu-ai.db"))
-        source_path = next((p for p in candidates if p.is_file() and p.stat().st_size), source_path)
-
+    source_path = resolve_source_path(args.source)
     target = create_engine(target_uri, pool_pre_ping=True, pool_recycle=1800)
     source = None
     try:
@@ -50,8 +60,8 @@ def main():
                 )
 
         imported = {}
-        if source_path.is_file() and source_path.stat().st_size:
-            source = create_engine("sqlite:///" + str(source_path.resolve()))
+        if source_path is not None:
+            source = create_engine(sqlite_readonly_url(source_path))
             source_meta = MetaData()
             source_meta.reflect(bind=source)
             with target.connect() as conn:
@@ -90,7 +100,10 @@ def main():
         marker.parent.mkdir(parents=True, exist_ok=True)
         marker.write_text("mysql-only\n", encoding="utf-8")
         print("MySQL schema ready. Imported rows: " + repr(imported))
-        print("Legacy source was not modified; keep it offline until restore checks pass.")
+        if source_path is None:
+            print("No explicitly selected legacy Zhixu AI database found; no SQLite source was opened.")
+        else:
+            print("Legacy source was opened read-only and was not modified.")
         return 0
     finally:
         if source is not None:
