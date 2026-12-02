@@ -77,6 +77,23 @@ class SchoolStudentBusinessTests(unittest.TestCase):
         self.assertIn("profile.school.status != 'active'", api)
         self.assertIn("_student_learning_report(profile)", api)
 
+    def test_school_class_analytics_aggregates_only_visible_school_classes(self):
+        analytics = self.source("_school_class_analytics")
+        self.assertIn("ZhixuSchoolStudent.school_id == school_id", analytics)
+        self.assertIn("ZhixuSchoolAssignment.school_id == school_id", analytics)
+        self.assertIn("ZhixuSchoolStudent.status == 'active'", analytics)
+        self.assertIn("ZhixuSchoolAssignment.status == 'published'", analytics)
+        self.assertIn("completion_percentage", analytics)
+        self.assertIn("review_percentage", analytics)
+
+    def test_school_analytics_api_respects_school_membership_and_homeroom_scope(self):
+        api = self.source("school_api_analytics")
+        self.assertIn("_school_access(school_id)", api)
+        self.assertIn("membership.role != 'school_admin'", api)
+        self.assertIn("homeroom_teacher_id=current_user.id", api)
+        self.assertIn("_school_class_analytics(school.id, classes)", api)
+        self.assertIn("current_user.role == 'student'", api)
+
     def test_school_membership_and_class_access_are_tenant_scoped(self):
         access = self.source("_school_access")
         self.assertIn("school_id=school.id, user_id=current_user.id", access)
