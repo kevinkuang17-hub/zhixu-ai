@@ -49,8 +49,8 @@ VPS 初始化后安装 systemd timer，每天约 03:30（服务器本地时间�
 
 4. 确认 MySQL 处于 healthy：
 
-       docker compose up -d db
-       docker compose ps db
+       docker compose up -d zhixu-mysql
+       docker compose ps zhixu-mysql
 
 5. 找到解压目录内的 SQL 压缩文件，并先验证：
 
