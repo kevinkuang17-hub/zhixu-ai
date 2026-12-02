@@ -728,6 +728,7 @@ def school_detail(school_id):
             student = ZhixuSchoolStudent.query.filter_by(id=student_id, school_id=school.id, status='active').first_or_404()
             if action == 'deactivate_student':
                 student.status = 'inactive'
+                student.guardian_consent_revoked_at = A.get_local_now()
                 student.user.login_disabled = True
                 db.session.commit()
                 A.audit('disable', 'school_student', target=student.student_no)
