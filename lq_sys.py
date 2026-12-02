@@ -807,8 +807,9 @@ def teacher_question_generator():
                         except Exception:
                             log.exception('question bank audit write failed after successful save')
             except Exception:
-                log.exception('AI question generation failed')
-                error = 'AI 出题服务暂时不可用，请稍后重试。'
+                db.session.rollback()
+                log.exception('AI question generation or MySQL persistence failed')
+                error = 'AI 出题或题库保存暂时不可用，请稍后重试。'
     return render_template(
         'teacher_question_generator.html',
         brand=get_brand(),
