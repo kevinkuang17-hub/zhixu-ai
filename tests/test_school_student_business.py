@@ -91,6 +91,18 @@ class SchoolStudentBusinessTests(unittest.TestCase):
         self.assertIn("if current_user.role == 'student':", self.source("school_center"))
         self.assertIn("current_user.role != 'student'", self.source("student_portal"))
 
+    def test_student_role_cannot_open_teacher_pet_management(self):
+        source = (ROOT / "lq_app.py").read_text(encoding="utf-8")
+        start = source.index("def zhixu_class_pets():")
+        rendered = source[start:source.index("\n\n", start)]
+        self.assertIn("if current_user.role == 'student':", rendered)
+        self.assertIn("abort(403)", rendered)
+
+    def test_school_assignment_can_be_withdrawn_without_deleting_history(self):
+        withdraw = self.source("school_assignment_withdraw")
+        self.assertIn("row.status = 'withdrawn'", withdraw)
+        self.assertIn("Historical", withdraw) if "Historical" in withdraw else self.assertIn("历史提交和评分保留", withdraw)
+
     def test_assignment_submission_unique_constraint(self):
         node = self.classes["ZhixuSchoolSubmission"]
         rendered = ast.get_source_segment(self.model_source, node)
