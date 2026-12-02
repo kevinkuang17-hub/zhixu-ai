@@ -32,7 +32,7 @@ import lq_app as A
 import lq_std
 from lq_models import (db, AuditLog, LoginFailLog, LoginTicket, LqNotice, LQ_PERMS, Setting, TrustDevice, User, AiTokenUsage, AiCallLog,
                        LqDevice, LqExam, LqUpdate, UserConsent, GradingApiToken, GradingRecord,
-                       ZhixuClass, ZhixuStudent, ZhixuPointLedger, ZhixuEvaluation, ZhixuShopOrder, TeacherAssignment, TeacherLessonPlan, TeacherQuestionBank, ZhixuSchool, ZhixuSchoolMembership, ZhixuSchoolClass, ZhixuSchoolStudent, ZhixuSchoolAssignment, ZhixuSchoolSubmission, ZhixuParentStudentLink, ZhixuSchoolNotice, ZhixuSchoolNoticeRead, ZhixuSchoolAttendance, ZhixuSchoolLeaveRequest, ZhixuSchoolTerm, ZhixuSchoolSubject, ZhixuSchoolCourse, ZhixuSchoolTimetableSlot, ZhixuSchoolExam, ZhixuSchoolExamSubject, ZhixuSchoolExamRoom, ZhixuSchoolExamCandidate, ZhixuSchoolExamGrade, ZhixuSchoolExamGradeAudit, ZhixuStudentMistake)
+                       ZhixuClass, ZhixuStudent, ZhixuPointLedger, ZhixuEvaluation, ZhixuShopOrder, TeacherAssignment, TeacherLessonPlan, TeacherQuestionBank, ZhixuSchool, ZhixuSchoolMembership, ZhixuSchoolClass, ZhixuSchoolStudent, ZhixuSchoolAssignment, ZhixuSchoolSubmission, ZhixuParentStudentLink, ZhixuSchoolNotice, ZhixuSchoolNoticeRead, ZhixuSchoolAttendance, ZhixuSchoolLeaveRequest, ZhixuSchoolTerm, ZhixuSchoolSubject, ZhixuSchoolCourse, ZhixuSchoolTimetableSlot, ZhixuSchoolExam, ZhixuSchoolExamSubject, ZhixuSchoolExamRoom, ZhixuSchoolExamCandidate, ZhixuSchoolExamGrade, ZhixuSchoolExamGradeAudit, ZhixuStudentMistake, ZhixuStudentLearningPlanItem)
 from teacher_planner import normalize_lesson_request, build_lesson_prompt
 from teacher_question_generator import normalize_question_request, build_question_prompt, parse_question_response
 from teacher_analytics import build_learning_analytics
@@ -2031,7 +2031,8 @@ def student_portal():
     mistake_review = _student_mistake_review(profile)
     return render_template('student_portal.html', brand=get_brand(), profile=profile, school=school,
         classroom=classroom, assignments=assignments, submissions=submissions,
-        learning_report=learning_report, mistake_review=mistake_review)
+        learning_report=learning_report, mistake_review=mistake_review,
+        learning_plan=_sync_student_learning_plan(profile, learning_report.get('knowledge_analysis')))
 
 
 @app.route('/student/change-password', methods=['GET', 'POST'])
@@ -5415,3 +5416,175 @@ def student_mistakes():
         status_filter=status_filter, total_count=total_count,
         new_count=new_count, reviewing_count=reviewing_count,
         mastered_count=mastered_count, due_count=due_count)
+
+
+# ═══════ Batch 28：学生个性化周学习计划 ═══════
+def _student_learning_plan_payload(row):
+    return {
+        'id': row.id, 'subject': row.subject, 'knowledge_point': row.knowledge_point,
+        'title': row.title, 'description': row.description,
+        'target_minutes': row.target_minutes, 'priority': row.priority,
+        'status': row.status, 'source_accuracy': row.source_accuracy,
+        'source_attempts': row.source_attempts, 'due_date': row.due_date.isoformat(),
+        'completed_at': row.completed_at.isoformat() if row.completed_at else None,
+    }
+
+
+def _sync_student_learning_plan(profile, knowledge=None):
+    now = A.get_local_now()
+    week_start = now.date() - timedelta(days=now.weekday())
+    week_end = week_start + timedelta(days=6)
+    week_key = week_start.isoformat()
+    if knowledge is None:
+        knowledge = _student_knowledge_analysis(profile, limit=30)
+    candidates = []
+    for item in knowledge.get('items', []):
+        code = item.get('mastery_code')
+        if code not in ('weak', 'developing', 'insufficient'):
+            continue
+        if code == 'weak':
+            priority, minutes, verb = 1, 25, '重点巩固'
+        elif code == 'developing':
+            priority, minutes, verb = 2, 20, '强化练习'
+        else:
+            priority, minutes, verb = 3, 15, '补充练习'
+        subject = str(item.get('subject') or '综合练习')[:80]
+        point = str(item.get('knowledge_point') or '')[:120]
+        identity = hashlib.sha256((subject + '|' + point).encode('utf-8')).hexdigest()
+        candidates.append({
+            'source_key': identity, 'subject': subject, 'knowledge_point': point,
+            'title': '%s：%s' % (verb, point),
+            'description': str(item.get('recommendation') or '完成针对性练习并复盘错题。')[:1000],
+            'target_minutes': minutes, 'priority': priority,
+            'source_accuracy': item.get('accuracy'), 'source_attempts': int(item.get('attempts') or 0),
+        })
+    due_mistakes = ZhixuStudentMistake.query.filter(
+        ZhixuStudentMistake.school_id == profile.school_id,
+        ZhixuStudentMistake.student_id == profile.id,
+        ZhixuStudentMistake.status != 'mastered',
+        or_(ZhixuStudentMistake.next_review_at.is_(None),
+            ZhixuStudentMistake.next_review_at <= now)
+    ).order_by(ZhixuStudentMistake.last_seen_at.desc()).limit(30).all()
+    if due_mistakes:
+        counts = {}
+        for mistake in due_mistakes:
+            subject = (mistake.subject or '综合练习')[:80]
+            counts[subject] = counts.get(subject, 0) + 1
+        for subject, count in sorted(counts.items(), key=lambda x: (-x[1], x[0]))[:2]:
+            identity = hashlib.sha256(('mistakes|' + subject).encode('utf-8')).hexdigest()
+            candidates.append({
+                'source_key': identity, 'subject': subject, 'knowledge_point': '错题复习',
+                'title': '复习%s错题' % subject,
+                'description': '复习 %s 道已归档错题，阅读解析并记录仍不理解的知识点。' % count,
+                'target_minutes': min(40, max(15, count * 5)), 'priority': 1,
+                'source_accuracy': None, 'source_attempts': count,
+            })
+    if not candidates:
+        recent = ZhixuSchoolAssignment.query.filter_by(
+            school_id=profile.school_id, class_id=profile.class_id, status='published'
+        ).order_by(ZhixuSchoolAssignment.published_at.desc()).limit(1).first()
+        if recent:
+            subject = (recent.subject or '综合练习')[:80]
+            identity = hashlib.sha256(('foundation|' + subject).encode('utf-8')).hexdigest()
+            candidates.append({
+                'source_key': identity, 'subject': subject, 'knowledge_point': '',
+                'title': '保持学习节奏：%s' % subject,
+                'description': '完成一项已发布学习任务，整理本周疑问并复习课堂笔记。',
+                'target_minutes': 20, 'priority': 3,
+                'source_accuracy': None, 'source_attempts': 0,
+            })
+    for candidate in candidates[:8]:
+        row = ZhixuStudentLearningPlanItem.query.filter_by(
+            student_id=profile.id, plan_week=week_key,
+            source_key=candidate['source_key']
+        ).first()
+        if row is None:
+            row = ZhixuStudentLearningPlanItem(
+                school_id=profile.school_id, class_id=profile.class_id,
+                student_id=profile.id, plan_week=week_key,
+                source_key=candidate['source_key'], due_date=week_end,
+                status='todo'
+            )
+            db.session.add(row)
+        row.subject = candidate['subject']
+        row.knowledge_point = candidate['knowledge_point']
+        row.title = candidate['title']
+        row.description = candidate['description']
+        row.target_minutes = candidate['target_minutes']
+        row.priority = candidate['priority']
+        row.source_accuracy = candidate['source_accuracy']
+        row.source_attempts = candidate['source_attempts']
+        row.due_date = week_end
+    db.session.commit()
+    rows = ZhixuStudentLearningPlanItem.query.filter_by(
+        school_id=profile.school_id, student_id=profile.id, plan_week=week_key
+    ).order_by(ZhixuStudentLearningPlanItem.status.asc(),
+               ZhixuStudentLearningPlanItem.priority.asc(),
+               ZhixuStudentLearningPlanItem.id.asc()).limit(8).all()
+    return {
+        'week_start': week_start.isoformat(), 'week_end': week_end.isoformat(),
+        'total_count': len(rows),
+        'completed_count': sum(1 for row in rows if row.status == 'done'),
+        'pending_count': sum(1 for row in rows if row.status == 'todo'),
+        'items': [_student_learning_plan_payload(row) for row in rows],
+    }
+
+
+@app.route('/student/learning-plan', methods=['GET', 'POST'])
+@login_required
+def student_learning_plan():
+    if current_user.role != 'student' or not current_user.has_perm('student.portal'):
+        abort(403)
+    if current_user.is_initial_password:
+        return redirect(url_for('student_change_password'))
+    profile = ZhixuSchoolStudent.query.filter_by(
+        user_id=current_user.id, status='active'
+    ).first_or_404()
+    school = ZhixuSchool.query.filter_by(id=profile.school_id, status='active').first_or_404()
+    classroom = ZhixuSchoolClass.query.filter_by(
+        id=profile.class_id, school_id=school.id, status='active'
+    ).first_or_404()
+    if request.method == 'POST':
+        try:
+            task_id = int(request.form.get('task_id') or 0)
+        except (TypeError, ValueError):
+            abort(400)
+        row = ZhixuStudentLearningPlanItem.query.filter_by(
+            id=task_id, school_id=school.id, student_id=profile.id
+        ).first_or_404()
+        action = (request.form.get('action') or '').strip()
+        if action == 'complete':
+            row.status = 'done'
+            row.completed_at = A.get_local_now()
+        elif action == 'reopen':
+            row.status = 'todo'
+            row.completed_at = None
+        else:
+            abort(400)
+        row.updated_at = A.get_local_now()
+        db.session.commit()
+        A.audit('update', 'student_learning_plan', target='学习计划 %s' % row.id,
+                detail='学生学习任务状态：%s' % action, user=current_user)
+        flash('学习计划已更新。', 'success')
+        return redirect(url_for('student_learning_plan'))
+    learning_plan = _sync_student_learning_plan(profile)
+    return render_template('student_learning_plan.html', brand=get_brand(),
+        school=school, classroom=classroom, profile=profile,
+        learning_plan=learning_plan)
+
+
+@app.route('/api/v1/student/learning-plan')
+@login_required
+def student_api_learning_plan():
+    if current_user.role != 'student' or not current_user.has_perm('student.portal'):
+        return jsonify(ok=False, error='permission_required'), 403
+    if current_user.is_initial_password:
+        return jsonify(ok=False, error='password_change_required'), 403
+    profile = ZhixuSchoolStudent.query.filter_by(
+        user_id=current_user.id, status='active'
+    ).first_or_404()
+    if profile.school.status != 'active' or profile.classroom.status != 'active':
+        abort(403)
+    return jsonify(ok=True, learning_plan=_sync_student_learning_plan(profile))
+
+
