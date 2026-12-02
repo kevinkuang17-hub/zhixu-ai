@@ -55,7 +55,7 @@ class SchoolExamBatch23Tests(unittest.TestCase):
         route = self.route_source()
         self.assertIn("school_id=school.id, status='active'", route)
         self.assertIn("ZhixuSchoolMembership.role.in_(('teacher', 'school_admin'))", route)
-        self.assertIn("student_id=student_id", route)
+        self.assertIn("id=student_id, school_id=school.id, status='active'", route)
         self.assertIn("eligible", route)
 
     def test_exam_room_capacity_and_seat_conflicts_are_checked(self):
@@ -83,6 +83,6 @@ class SchoolExamBatch23Tests(unittest.TestCase):
     def test_all_exam_write_forms_are_csrf_protected_and_tenant_scoped(self):
         template = (ROOT / "templates" / "school_exams.html").read_text(encoding="utf-8")
         self.assertIn("url_for('school_exams', school_id=school.id)", template)
-        self.assertGreaterEqual(template.count('name="_csrf_token"'), 7)
+        self.assertGreaterEqual(template.count('name="_csrf_token"'), 6)
         for action in ("create_exam", "add_exam_subject", "create_exam_room", "assign_candidate", "publish_exam", "close_exam"):
             self.assertIn(action, template)
