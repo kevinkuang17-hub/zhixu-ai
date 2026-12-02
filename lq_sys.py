@@ -894,6 +894,7 @@ def school_detail(school_id):
                 db.session.flush()
             else:
                 parent_user.display_name = display_name or parent_user.display_name
+                parent_user.permissions = 'parent.portal'
             link = ZhixuParentStudentLink.query.filter_by(
                 parent_user_id=parent_user.id, student_id=student.id
             ).first()
@@ -1472,6 +1473,7 @@ def parent_bind_invite():
     link.invite_token_hash = None
     link.status = 'pending'
     link.requested_at = now
+    link.expires_at = now + timedelta(days=30)
     db.session.commit()
     A.audit('request', 'parent_student_link', target=current_user.username,
             detail='提交学校家长绑定审核；关系ID %s' % link.id, user=current_user)
