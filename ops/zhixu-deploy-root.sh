@@ -52,8 +52,7 @@ with tarfile.open(archive, "r:gz") as tf:
         if kind == "source" and (
             p == pathlib.PurePosixPath(".env")
             or ".secrets" in p.parts
-            or "data" in p.parts
-            or "backups" in p.parts
+            or (p.parts and p.parts[0] in ("data", "instance", "backups"))
         ):
             raise SystemExit("source archive contains runtime or secret data")
 print(f"{kind} archive structure OK ({count} entries)")
