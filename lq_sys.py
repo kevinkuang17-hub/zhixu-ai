@@ -485,7 +485,7 @@ def _reserved_portal_api(permission, capability):
         capability=capability,
         status='reserved',
         message='该接口已预留，当前版本尚未启用对应业务和数据访问。',
-        documentation='/docs/API_CONTRACTS_V1.md',
+        documentation='https://github.com/kevinkuang17-hub/zhixu-ai/blob/main/docs/API_CONTRACTS_V1.md',
     ), 501, {'Cache-Control': 'no-store'}
 
 
