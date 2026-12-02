@@ -11,7 +11,7 @@
 - 小卖部支持商品编辑、复制为未上架草稿、上下架及库存维护。
 - 评价撤回保留原记录，并追加反向积分流水。
 - 独立 Docker Compose 部署，不依赖原项目的 `ot-shared` Docker 网络或 CRM 服务。
-- 默认创建全新 SQLite 数据库：`data/instance/zhixu-ai.db`。
+- 生产数据库统一使用 MySQL 8.0，Docker named volume `zhixu_mysql_data` 持久化；不支持 SQLite 作为运行数据库。
 - 不导入 LockQuiz 原用户、积分、宠物、订单、答题等任何旧业务数据。
 - 首次启动自动生成 `admin` 管理员，并将随机密码写入 `data/instance/初始管理员密码.txt`。
 
@@ -29,9 +29,28 @@
 - GitHub Actions 在 Pull Request 阶段构建 Windows 安装包与 Chrome 插件并校验；合并到 main 后生成 GitHub Release。
 - Windows 客户端通过 electron-updater 自动检查更新；Chrome Web Store 上传为可选流程，仍需 Google 审核。
 - VPS 自动部署默认关闭；启用前需要配置受限 SSH 密钥、已核验 known_hosts、双重部署开关和备份恢复演练。
-- 每日 SQLite 一致性快照及 14 天保留策略见 ops/CICD.md 和 ops/RESTORE.md。
+- 每日 MySQL `mysqldump --single-transaction` 逻辑备份、SHA256 校验及 14 天保留策略见 ops/CICD.md 和 ops/RESTORE.md。
 
 发布版本记录：CHANGELOG-V0.8.0.md。自动化配置：ops/CICD.md。
+
+## MySQL 数据库（V0.8.2 起的强制架构）
+
+- 生产运行仅支持 MySQL 8.0；应用启动时拒绝 SQLite URI。
+- MySQL 只加入 Docker 内部网络，不向公网或宿主机发布 3306。
+- 数据存储在 Docker named volume：`zhixu_mysql_data`，容器重建不删除数据。
+- 应用账号与 root 密码由 `.env` 单独生成，应用使用最小权限账号连接。
+- 首次安装/升级会先启动 MySQL，执行一次性旧库导入工具，再启动应用。
+- 旧 SQLite 文件只作为一次性迁移来源；迁移完成前保留在原位置，绝不自动删除。日常运行、备份、恢复均使用 MySQL。
+- 日常备份使用 `mysqldump --single-transaction`，恢复通过 MySQL 客户端导入。
+
+推荐首次部署及升级统一执行：
+
+```bash
+cd /root/zhixu-ai
+sudo bash manage.sh update
+```
+
+生产升级前会先建立保护性归档；MySQL 逻辑备份脚本为 `ops/zhixu-backup.sh`。不要使用 `docker compose down -v`。
 
 ## 从 V0.2.0 升级
 
@@ -125,7 +144,7 @@ docker compose down
 - 首次安装创建全新数据库。
 - 后续升级保留 `data/`，不会自动清空知序 AI 新数据。
 - `docker compose down -v` 不建议使用；本项目数据通过 bind mount 保存，但仍应先备份。
-- 如需彻底重置新平台数据，应先停止服务并手工备份后再处理 `data/instance/zhixu-ai.db`。
+- MySQL 数据位于 Docker named volume `zhixu_mysql_data`；重置前必须完成逻辑备份并核对恢复结果，禁止直接删除该 volume。
 
 ## 首次登录
 
