@@ -53,11 +53,15 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Check desktop JavaScript syntax
         run: node --check desktop/main.js
+      - name: Smoke-test synchronized branding
+        run: |
+          python tools/apply_brand.py --build-number 123
+          python -c "import json; json.load(open('desktop/brand-config.json', encoding='utf-8')); json.load(open('chrome-extension/ai-grading-extension/manifest.json', encoding='utf-8'))"
 
   build-windows:
     name: Build Windows desktop installer
     needs: validate
-    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    if: github.event_name == 'push' || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: windows-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -124,7 +128,7 @@ jobs:
   build-chrome:
     name: Package Chrome extension
     needs: validate
-    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    if: github.event_name == 'push' || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -148,6 +152,33 @@ jobs:
           path: dist/*
           if-no-files-found: error
           retention-days: 30
+
+  verify-pull-request-builds:
+    name: Verify Windows and Chrome build artifacts
+    needs: [build-windows, build-chrome]
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Download Windows build
+        uses: actions/download-artifact@v4
+        with:
+          name: zhixu-windows-build
+          path: release/windows
+      - name: Download Chrome build
+        uses: actions/download-artifact@v4
+        with:
+          name: zhixu-chrome-build
+          path: release/chrome
+      - name: Generate and verify build manifest
+        run: |
+          python tools/release_manifest.py release
+          python tools/release_manifest.py release --verify
 
   release:
     name: Publish GitHub Release
