@@ -33,6 +33,8 @@ class StudentLearningPlanBatch28Tests(unittest.TestCase):
         self.assertIn("ZhixuStudentMistake.school_id == profile.school_id", source)
         self.assertIn("ZhixuSchoolAssignment.query.filter_by(", source)
         self.assertIn("candidates[:8]", source)
+        self.assertIn("candidates.sort(key=lambda item: (item['priority']", source)
+        self.assertIn("except IntegrityError:", source)
 
     def test_plan_generation_preserves_completed_state_on_repeat(self):
         source = self.source("_sync_student_learning_plan")
