@@ -71,17 +71,19 @@ def collect_health(A, db, clients):
             ('已登记版本 ' + item['version']) if item else '未检测到自动发布清单',
             '文件存在不代表数字签名或安装测试通过。')
 
-    if clients:
+    release_root = os.path.join(A.BASE_DIR, 'static', 'updates')
+    release_manifest = os.path.join(release_root, 'release.json')
+    if os.path.isfile(release_manifest):
         try:
             from tools.release_manifest import verify
-            verify(os.path.join(A.BASE_DIR, 'static', 'updates'))
+            verify(release_root)
             add('发布文件完整性', 'ok', '发布清单、版本、文件大小及 SHA256/SHA512 校验通过')
         except Exception:
             add('发布文件完整性', 'error', '发布清单与实际文件不一致或校验失败',
                 '暂停客户端更新发布，重新构建并核对 release.json 与安装包。')
     else:
-        add('发布文件完整性', 'unknown', '尚无已验证发布清单',
-            '首次发布完成后会自动执行文件完整性校验。')
+        add('发布文件完整性', 'unknown', '尚无发布清单',
+            '首次自动发布完成后会生成并验证 release.json。')
 
     backup_dir = os.environ.get('ZHIXU_BACKUP_DIR', '/data/backups/daily')
     try:
