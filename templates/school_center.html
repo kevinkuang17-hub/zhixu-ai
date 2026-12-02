@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}学校管理中心 · {{ brand }}{% endblock %}
+{% block page_title %}学校管理中心{% endblock %}
+{% block content %}
+<style>
+.sch-wrap{max-width:1320px;margin:auto;padding:24px}.sch-hero{padding:25px;border:1px solid var(--border);border-radius:20px;background:linear-gradient(120deg,var(--primary-soft),var(--surface))}
+.sch-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:18px}.sch-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:18px;min-width:0}
+.sch-card h3{font-size:16px;font-weight:800;color:var(--ink)}.sch-muted{font-size:12px;color:var(--ink-soft)}.sch-stat{display:flex;gap:16px;flex-wrap:wrap;margin:12px 0;color:var(--ink-soft);font-size:12px}
+.sch-form{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.sch-form input{max-width:340px;min-width:220px}
+@media(max-width:900px){.sch-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.sch-wrap{padding:14px}.sch-grid{grid-template-columns:1fr}}
+</style>
+<div class="sch-wrap">
+ <header class="sch-hero"><div class="small fw-bold text-primary">ZHIXU AI · SCHOOL MANAGEMENT</div><h2 class="mt-2 fw-bold">学校管理中心</h2><p class="sch-muted mb-0">学校租户、教师成员、班级、学生账号和教学作业统一管理。</p></header>
+ {% if can_create %}<section class="sch-card mt-3"><h3>创建学校</h3><form method="post" class="sch-form"><input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}"><input class="form-control" name="name" maxlength="120" placeholder="学校全称" required><button class="btn btn-primary">创建学校</button></form></section>{% endif %}
+ <div class="d-flex justify-content-between align-items-end mt-4"><div><h3 class="fw-bold">我的学校</h3><p class="sch-muted mb-0">只显示当前账号有权管理或参与的学校</p></div><span class="sch-muted">{{ rows|length }} 所学校</span></div>
+ <section class="sch-grid">
+ {% for row in rows %}<article class="sch-card"><div class="d-flex justify-content-between gap-2"><h3>{{ row.school.name }}</h3><span class="badge bg-success-subtle text-success">正常</span></div><div class="sch-muted">学校编号：{{ row.school.code }}</div><div class="sch-stat"><span><b>{{ row.counts.classes }}</b> 班级</span><span><b>{{ row.counts.students }}</b> 学生</span><span><b>{{ row.counts.assignments }}</b> 已发布作业</span></div><a class="btn btn-sm btn-outline-primary" href="{{ url_for('school_detail',school_id=row.school.id) }}">进入学校管理</a></article>
+ {% else %}<div class="sch-card"><h3>暂无学校</h3><p class="sch-muted">管理员可以创建学校，学校管理员可以在这里查看所属学校。</p></div>{% endfor %}
+ </section>
+</div>
+{% endblock %}
