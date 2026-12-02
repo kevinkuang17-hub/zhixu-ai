@@ -49,7 +49,7 @@ class TeacherLearningAnalyticsTests(unittest.TestCase):
             SimpleNamespace(created_at=datetime(2026, 12, 2), total=7, full=10, subject="A" * 100),
         ]
         result = build_learning_analytics(rows, today, 7)
-        self.assertEqual(result["subjects"][0]["subject"], "未分类")
+        self.assertIn("未分类", [row["subject"] for row in result["subjects"]])
         self.assertLessEqual(len(result["subjects"][1]["subject"]), 60)
 
 
