@@ -4629,8 +4629,13 @@ def school_academics(school_id):
             elif start_clock is None or end_clock is None or start_clock >= end_clock:
                 flash('请填写有效的上课和下课时间，且下课时间必须晚于上课时间。', 'warning')
             else:
+                scheduled_count = ZhixuSchoolTimetableSlot.query.filter_by(
+                    school_id=school.id, course_id=course.id, status='active').count()
+                if scheduled_count >= course.weekly_periods:
+                    flash('已达到该课程设置的每周课时数量。', 'warning')
+                    return redirect(url_for('school_academics', school_id=school.id))
                 conflict = ZhixuSchoolTimetableSlot.query.filter_by(
-                    school_id=school.id, weekday=weekday, period_no=period_no,
+                    school_id=school.id, term_id=course.term_id, weekday=weekday, period_no=period_no,
                     status='active').filter(or_(
                         ZhixuSchoolTimetableSlot.class_id == course.class_id,
                         ZhixuSchoolTimetableSlot.teacher_id == course.teacher_id)).first()
@@ -4638,7 +4643,7 @@ def school_academics(school_id):
                     flash('该班级或教师在此星期和节次已有课程，不能重复排课。', 'warning')
                 else:
                     db.session.add(ZhixuSchoolTimetableSlot(school_id=school.id,
-                        course_id=course.id, class_id=course.class_id, teacher_id=course.teacher_id,
+                        course_id=course.id, term_id=course.term_id, class_id=course.class_id, teacher_id=course.teacher_id,
                         weekday=weekday, period_no=period_no, active_slot_key=1, starts_at=starts_at,
                         ends_at=ends_at, room=room, created_by_id=current_user.id))
                     try:
