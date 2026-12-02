@@ -1275,6 +1275,7 @@ class ZhixuSchoolAssignment(db.Model):
     subject = db.Column(db.String(80), default='')
     instructions = db.Column(db.String(1000), default='')
     questions_json = db.Column(db.Text, nullable=False, default='[]')
+    answer_key_json = db.Column(db.Text, nullable=False, default='{}')
     due_at = db.Column(db.DateTime, index=True)
     status = db.Column(db.String(16), nullable=False, default='published', index=True)
     published_at = db.Column(db.DateTime, nullable=False, default=local_now)
