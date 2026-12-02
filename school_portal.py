@@ -130,7 +130,7 @@ def register_school_routes(app):
     @app.route('/school/manage', methods=['GET', 'POST'])
     @login_required
     def zhixu_school_manage():
-        if not current_user.has_perm('school.manage'):
+        if not current_user.has_perm('school.manage') and not ZhixuSchoolMembership.query.filter_by(user_id=current_user.id, status='active', role='owner').first() and not ZhixuSchoolMembership.query.filter_by(user_id=current_user.id, status='active', role='admin').first():
             abort(403)
         message = ''
         issued_credentials = None
@@ -138,6 +138,8 @@ def register_school_routes(app):
             action = (request.form.get('action') or '').strip()
             try:
                 if action == 'create_school':
+                    if not current_user.has_perm('school.manage'):
+                        abort(403)
                     name = (request.form.get('name') or '').strip()[:160]
                     if len(name) < 2:
                         raise ValueError('学校名称至少需要 2 个字符。')
@@ -226,6 +228,8 @@ def register_school_routes(app):
                     account.password_hash = generate_password_hash(password)
                     account.must_change_password = True
                     account.session_version += 1
+                    account.login_fail_count = 0
+                    account.locked_until = None
                     db.session.commit()
                     issued_credentials = {'username': account.username, 'password': password, 'name': account.display_name}
                     _audit('reset', 'student_account', school.name, '重置学生账号 %s 密码并撤销旧会话' % account.username)
@@ -410,9 +414,18 @@ def register_school_routes(app):
             password = request.form.get('password') or ''
             account = ZhixuStudentAccount.query.filter(func.lower(ZhixuStudentAccount.username) == username).first()
             if (not account or account.status != 'active' or not account.guardian_consent_at
+                    or (account.locked_until and account.locked_until > _now())
                     or not check_password_hash(account.password_hash, password)):
+                if account and account.status == 'active':
+                    account.login_fail_count = (account.login_fail_count or 0) + 1
+                    if account.login_fail_count >= 8:
+                        account.locked_until = _now() + timedelta(minutes=15)
+                        account.login_fail_count = 0
+                    db.session.commit()
                 error = '账号、密码或授权状态不正确。请联系学校管理员。'
             else:
+                account.login_fail_count = 0
+                account.locked_until = None
                 session.clear()
                 session.permanent = True
                 session[STUDENT_SESSION_KEY] = account.id
