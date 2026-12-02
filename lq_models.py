@@ -1398,6 +1398,31 @@ class ZhixuSchoolNoticeRead(db.Model):
     parent = db.relationship('User', foreign_keys=[parent_user_id])
 
 
+class ZhixuSchoolLeaveRequest(db.Model):
+    """Guardian leave request with a teacher review trail and school tenancy scope."""
+    __tablename__ = 'zhixu_school_leave_request'
+    id = db.Column(db.Integer, primary_key=True)
+    school_id = db.Column(db.Integer, db.ForeignKey('zhixu_school.id'), nullable=False, index=True)
+    class_id = db.Column(db.Integer, db.ForeignKey('zhixu_school_class.id'), nullable=False, index=True)
+    student_id = db.Column(db.Integer, db.ForeignKey('zhixu_school_student.id'), nullable=False, index=True)
+    parent_user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False, index=True)
+    start_date = db.Column(db.Date, nullable=False, index=True)
+    end_date = db.Column(db.Date, nullable=False, index=True)
+    session_name = db.Column(db.String(16), nullable=False, default='full_day')
+    leave_type = db.Column(db.String(24), nullable=False, default='other')
+    reason = db.Column(db.String(500), nullable=False)
+    status = db.Column(db.String(16), nullable=False, default='pending', index=True)
+    requested_at = db.Column(db.DateTime, nullable=False, default=local_now, index=True)
+    reviewed_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), index=True)
+    reviewed_at = db.Column(db.DateTime)
+    review_note = db.Column(db.String(500), nullable=False, default='')
+    school = db.relationship('ZhixuSchool', foreign_keys=[school_id])
+    classroom = db.relationship('ZhixuSchoolClass', foreign_keys=[class_id])
+    student = db.relationship('ZhixuSchoolStudent', foreign_keys=[student_id])
+    parent = db.relationship('User', foreign_keys=[parent_user_id])
+    reviewer = db.relationship('User', foreign_keys=[reviewed_by_id])
+
+
 class ZhixuSchoolAttendance(db.Model):
     """School-recorded daily attendance, visible only to approved guardians of that student."""
     __tablename__ = 'zhixu_school_attendance'
