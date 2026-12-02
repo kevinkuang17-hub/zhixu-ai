@@ -288,6 +288,7 @@ PY
   done
   [[ "$mysql_ready" == 1 ]] || { docker compose logs --tail=100 zhixu-mysql; die "MySQL 未达到 healthy"; }
   docker compose build zhixu-web
+  docker compose stop zhixu-web || true
   docker compose run --rm --no-deps zhixu-web python tools/migrate_sqlite_to_mysql.py --source /data/instance/zhixu-ai.db
   log "启动 MySQL 版知序 AI"
   docker compose up -d --remove-orphans
