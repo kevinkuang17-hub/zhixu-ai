@@ -10,6 +10,8 @@ import argparse
 import hashlib
 import os
 import sys
+from pathlib import Path
+from urllib.parse import quote
 
 from sqlalchemy import MetaData, create_engine, inspect, select, func
 from sqlalchemy.engine import URL
@@ -21,12 +23,26 @@ if PROJECT_ROOT not in sys.path:
 from lq_models import db, ZhixuSchemaMigration
 
 
+def resolve_source_path(requested_path: str) -> str:
+    """Accept only the explicitly supplied non-empty Zhixu database file."""
+    path = Path(requested_path).resolve()
+    if not path.is_file() or path.stat().st_size == 0:
+        raise SystemExit("Explicit Zhixu legacy database source is missing or empty")
+    return str(path)
+
+
+def sqlite_readonly_url(path: str) -> str:
+    """Use SQLite URI mode=ro so the migration source cannot be modified."""
+    encoded = quote(str(Path(path).resolve()), safe="/:")
+    return "sqlite+pysqlite:///file:" + encoded + "?mode=ro&uri=true"
+
+
 def mysql_url():
     return URL.create(
         "mysql+pymysql",
         username=os.environ["MYSQL_USER"],
         password=os.environ["MYSQL_PASSWORD"],
-        host=os.environ.get("MYSQL_HOST", "db"),
+        host=os.environ.get("MYSQL_HOST", "zhixu-mysql"),
         port=int(os.environ.get("MYSQL_PORT", "3306")),
         database=os.environ["MYSQL_DATABASE"],
         query={"charset": "utf8mb4"},
@@ -37,9 +53,7 @@ def main():
     parser = argparse.ArgumentParser(description="Import a pre-MySQL Zhixu database once.")
     parser.add_argument("--source", required=True, help="Path to the legacy database file.")
     args = parser.parse_args()
-    source_path = os.path.abspath(args.source)
-    if not os.path.isfile(source_path) or os.path.getsize(source_path) == 0:
-        raise SystemExit(f"Legacy source database does not exist or is empty: {source_path}")
+    source_path = resolve_source_path(args.source)
 
     digest = hashlib.sha256()
     with open(source_path, "rb") as f:
@@ -50,7 +64,7 @@ def main():
 
     target_engine = create_engine(mysql_url(), pool_pre_ping=True, pool_recycle=1800)
     source_engine = create_engine(
-        URL.create("sqlite+pysqlite", database=source_path),
+        sqlite_readonly_url(source_path),
         connect_args={"timeout": 30},
     )
     try:
