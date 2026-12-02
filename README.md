@@ -46,7 +46,7 @@
 升级步骤：
 1. 先备份当前运行数据、配置和媒体。
 2. 启动 MySQL 8 并等待健康检查通过。
-3. 如发现 data/instance/zhixu-ai.db 或 data/instance/lockquiz.db，将其只读作为迁移源导入 MySQL。
+3. 仅当明确存在 data/instance/zhixu-ai.db 时，将其以只读方式作为知序 AI 旧版迁移源导入 MySQL；不会导入其他系统的 lockquiz.db。
 4. 目标 MySQL 已有业务记录但没有迁移标记时，迁移程序会拒绝覆盖，需先人工核对。
 5. 原数据库文件不会删除；应用切换到 MySQL 后不再连接 SQLite。
 
