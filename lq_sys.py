@@ -74,7 +74,7 @@ def _nav():
                   'zhixu_system_health', 'aiusage_page', 'oplog', 'download_center'}
 
     groups = []
-    if ep in teacher_eps:
+    if ep in teacher_eps or ep.startswith('teacher_'):
         links = [
             it('zhixu_teacher_workbench', '教师工作台', 'bi-speedometer2'),
             it('teacher_lesson_planner', 'AI 智能备课', 'bi-journal-richtext', 'teaching.plan'),
@@ -128,6 +128,7 @@ def _nav():
             it('zhixu_system_health', '系统健康与安全', 'bi-shield-check', '_admin'),
             it('aiusage_page', 'AI 用量与费用', 'bi-cpu', '_admin'),
             it('oplog', '操作日志', 'bi-journal-text', '_admin'),
+            it('download_center', '客户端下载', 'bi-download'),
         ]
         groups.append({'key':'system','group':True,'label':'系统管理中心','icon':'bi-gear-fill','links':[x for x in links if x],'open':True})
     return [portal] + [g for g in groups if g.get('links')]
