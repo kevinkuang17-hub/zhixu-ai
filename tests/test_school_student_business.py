@@ -395,7 +395,9 @@ class SchoolStudentBusinessTests(unittest.TestCase):
         self.assertIn("homeroom_teacher_id=current_user.id", review)
         self.assertIn("leave_request.status != 'pending'", review)
         self.assertIn("if existing:", review)
-        self.assertNotIn("session_name=leave_request.session_name", review)
+        conflict_query = review[review.index("existing ="):review.index("if existing:")]
+        self.assertNotIn("session_name=", conflict_query)
+        self.assertIn("session_name=leave_request.session_name", review)
         self.assertIn("status='leave'", review)
         self.assertIn("leave_request.status = 'approved'", review)
         self.assertIn("leave_request.status = 'rejected'", review)
