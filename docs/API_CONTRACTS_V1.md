@@ -56,6 +56,7 @@
 | POST | /api/v1/school/classes | 学校管理员 / 全局管理员 | 创建学校班级；Cookie 会话必须带 CSRF |
 | GET | /api/v1/student/me | 已登录学生 | 最小化学生档案 |
 | GET | /api/v1/student/assignments | 已登录学生 | 本班已发布作业列表和个人提交状态；仅在本人提交状态为 `reviewed` 时返回 `score` 与 `feedback`，其他状态这两个字段为 `null` |
+| GET | /api/v1/student/report | 已登录学生 | 本人作业提交概况、按学科聚合的已评分表现、最近教师评分与评语；不返回标准答案或其他学生信息 |
 | POST | /api/v1/student/submissions | 已登录学生 | 提交本人作业答案；Cookie 会话必须带 CSRF |
 
 学生作业列表中单条记录示例（未评分时 `score` 与 `feedback` 均为 `null`）：
