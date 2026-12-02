@@ -40,6 +40,7 @@ from flask import (Flask, Response, abort, flash, g, has_app_context, has_reques
 from flask_login import LoginManager, current_user, login_required, login_user, logout_user  # noqa: F401
 from markupsafe import Markup  # noqa: F401
 from sqlalchemy import func  # noqa: F401
+from sqlalchemy.engine import URL
 from sqlalchemy.exc import IntegrityError
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash  # noqa: F401
@@ -86,8 +87,27 @@ def _secret_key():
 
 app.secret_key = _secret_key()
 _LEGACY_SECRET = app.secret_key
+def _mysql_database_url():
+    """Build the runtime MySQL URL without interpolating credentials into a URL string."""
+    if os.environ.get('LQ_DB_URI', '').strip():
+        raise RuntimeError('请移除 LQ_DB_URI，使用 MYSQL_* 环境变量配置 MySQL。')
+    required = ('MYSQL_USER', 'MYSQL_PASSWORD', 'MYSQL_DATABASE')
+    missing = [key for key in required if not os.environ.get(key)]
+    if missing:
+        raise RuntimeError('缺少 MySQL 环境变量：' + ', '.join(missing))
+    return URL.create(
+        'mysql+pymysql',
+        username=os.environ['MYSQL_USER'],
+        password=os.environ['MYSQL_PASSWORD'],
+        host=os.environ.get('MYSQL_HOST', 'zhixu-mysql'),
+        port=int(os.environ.get('MYSQL_PORT', '3306')),
+        database=os.environ['MYSQL_DATABASE'],
+        query={'charset': 'utf8mb4'},
+    )
+
+
 app.config.update(
-    SQLALCHEMY_DATABASE_URI=os.environ.get('LQ_DB_URI', '').strip(),
+    SQLALCHEMY_DATABASE_URI=_mysql_database_url(),
     SQLALCHEMY_TRACK_MODIFICATIONS=False,
     SQLALCHEMY_ENGINE_OPTIONS={'pool_pre_ping': True, 'pool_recycle': 1800, 'pool_size': 10, 'max_overflow': 40, 'pool_timeout': 30, 'isolation_level': 'READ COMMITTED'},
     SESSION_COOKIE_NAME='lq_s',
@@ -99,9 +119,6 @@ app.config.update(
     JSON_AS_ASCII=False,
 )
 app.json.ensure_ascii = False
-_db_uri = app.config['SQLALCHEMY_DATABASE_URI']
-if not (_db_uri.startswith('mysql+pymysql://') or _db_uri.startswith('mysql://')):
-    raise RuntimeError('知序 AI 生产环境仅支持 MySQL；请设置有效的 LQ_DB_URI。')
 
 db.init_app(app)
 logging.basicConfig(level=logging.INFO, format='%(asctime)s [%(levelname)s] %(message)s')
