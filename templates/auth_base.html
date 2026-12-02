@@ -23,5 +23,74 @@ pre.detail{max-height:260px;overflow:auto;font-size:12px;background:#f6f7f9;bord
 {% block body %}{% endblock %}
 </div></div>
 {% endblock %}
+<script>
+/* Session CSRF protection for browser forms, fetch and XMLHttpRequest. */
+(function () {
+  var token = {{ csrf_token_value|tojson }};
+  if (!token) return;
+  var safe = /^(GET|HEAD|OPTIONS|TRACE)$/i;
+  function sameOrigin(url) {
+    try { return new URL(url || location.href, location.href).origin === location.origin; }
+    catch (_) { return false; }
+  }
+  function addFormToken(form) {
+    if (!form || !sameOrigin(form.action) || safe.test(form.method || 'GET')) return;
+    var field = form.querySelector('input[name="_csrf_token"]');
+    if (!field) {
+      field = document.createElement('input');
+      field.type = 'hidden';
+      field.name = '_csrf_token';
+      form.appendChild(field);
+    }
+    field.value = token;
+    field.defaultValue = token;
+  }
+  function scanForms(node) {
+    if (!node || node.nodeType !== 1) return;
+    if (node.tagName === 'FORM') addFormToken(node);
+    if (node.querySelectorAll) node.querySelectorAll('form').forEach(addFormToken);
+  }
+  scanForms(document.documentElement);
+  if (window.MutationObserver) {
+    new MutationObserver(function (records) {
+      records.forEach(function (record) {
+        record.addedNodes.forEach(scanForms);
+      });
+    }).observe(document.documentElement, { childList: true, subtree: true });
+  }
+  document.addEventListener('submit', function (event) {
+    addFormToken(event.target);
+  }, true);
+
+  if (window.fetch) {
+    var nativeFetch = window.fetch;
+    window.fetch = function (input, options) {
+      var init = options || {};
+      var method = (init.method || (typeof Request !== 'undefined' && input instanceof Request ? input.method : 'GET')).toUpperCase();
+      var url = typeof input === 'string' ? input : (input && input.url) || location.href;
+      if (safe.test(method) || !sameOrigin(url)) return nativeFetch.call(this, input, options);
+      var headers = new Headers(init.headers || (typeof Request !== 'undefined' && input instanceof Request ? input.headers : undefined));
+      headers.set('X-CSRF-Token', token);
+      return nativeFetch.call(this, input, Object.assign({}, init, { headers: headers }));
+    };
+  }
+
+  if (window.XMLHttpRequest) {
+    var nativeOpen = XMLHttpRequest.prototype.open;
+    var nativeSend = XMLHttpRequest.prototype.send;
+    XMLHttpRequest.prototype.open = function (method, url) {
+      this.__zhixuMethod = method;
+      this.__zhixuUrl = url;
+      return nativeOpen.apply(this, arguments);
+    };
+    XMLHttpRequest.prototype.send = function () {
+      if (!safe.test(this.__zhixuMethod || 'GET') && sameOrigin(this.__zhixuUrl)) {
+        try { this.setRequestHeader('X-CSRF-Token', token); } catch (_) {}
+      }
+      return nativeSend.apply(this, arguments);
+    };
+  }
+})();
+</script>
 </body>
 </html>

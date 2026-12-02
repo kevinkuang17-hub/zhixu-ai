@@ -1,0 +1,204 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+umask 077
+
+APP_DIR="/root/zhixu-ai"
+INCOMING="/home/zhixu-deploy/incoming"
+BACKUP_ROOT="/root/zhixu-ai-cicd-backups"
+SOURCE_ARCHIVE="$INCOMING/source.tar.gz"
+ASSET_ARCHIVE="$INCOMING/assets.tar.gz"
+STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+STAGE="/tmp/zhixu-deploy-$STAMP"
+CODE_BACKUP="$BACKUP_ROOT/$STAMP-code.tar.gz"
+RUNTIME_BACKUP="$BACKUP_ROOT/$STAMP-runtime.tar.gz"
+
+log(){ printf '\n[知序 AI CI/CD] %s\n' "$*"; }
+fail(){ printf '\n[知序 AI CI/CD] ERROR: %s\n' "$*" >&2; exit 1; }
+
+[[ -d "$APP_DIR" ]] || fail "应用目录不存在：$APP_DIR"
+[[ -s "$APP_DIR/.env" ]] || fail "缺少 $APP_DIR/.env，拒绝部署"
+[[ -s "$SOURCE_ARCHIVE" ]] || fail "缺少 source.tar.gz"
+[[ -s "$ASSET_ARCHIVE" ]] || fail "缺少 assets.tar.gz"
+command -v docker >/dev/null 2>&1 || fail "未安装 Docker"
+docker compose version >/dev/null 2>&1 || fail "未安装 Docker Compose"
+exec 9>/run/lock/zhixu-deploy.lock
+flock -n 9 || fail "已有部署任务正在执行"
+
+mkdir -p "$BACKUP_ROOT" "$APP_DIR/static/updates/windows" "$APP_DIR/static/updates/chrome" \
+  "$APP_DIR/static/downloads" "$APP_DIR/data/backups"
+chmod 700 "$BACKUP_ROOT" "$APP_DIR/data" "$APP_DIR/data/backups"
+
+sync_tree() {
+  python3 - "$1" "$2" <<'PY'
+import pathlib, shutil, sys
+src = pathlib.Path(sys.argv[1])
+dst = pathlib.Path(sys.argv[2])
+protected = (".env", ".git", "data", "static/updates", "static/downloads")
+
+def keep(rel):
+    value = rel.as_posix()
+    return any(value == item or value.startswith(item + "/") for item in protected)
+
+def remove(path):
+    if path.is_symlink() or path.is_file():
+        path.unlink()
+    elif path.exists():
+        shutil.rmtree(path)
+
+def sync_dir(source, target, rel=pathlib.PurePosixPath(".")):
+    target.mkdir(parents=True, exist_ok=True)
+    source_items = {p.name: p for p in source.iterdir()}
+    for old in list(target.iterdir()):
+        child_rel = pathlib.PurePosixPath(old.name) if str(rel) == "." else rel / old.name
+        if keep(child_rel):
+            continue
+        if old.name not in source_items:
+            remove(old)
+    for name, item in source_items.items():
+        child_rel = pathlib.PurePosixPath(name) if str(rel) == "." else rel / name
+        if keep(child_rel):
+            continue
+        if item.is_symlink():
+            raise SystemExit("refusing to sync a symbolic link")
+        dest = target / name
+        if item.is_dir():
+            if dest.exists() and not dest.is_dir():
+                remove(dest)
+            sync_dir(item, dest, child_rel)
+        elif item.is_file():
+            if dest.exists() and dest.is_dir():
+                remove(dest)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(item, dest)
+        else:
+            raise SystemExit("refusing to sync a special file")
+
+sync_dir(src, dst)
+PY
+}
+
+validate_archive() {
+  python3 - "$1" "$2" <<'PY'
+import pathlib, sys, tarfile
+archive, kind = sys.argv[1:3]
+total = 0
+count = 0
+with tarfile.open(archive, "r:gz") as tf:
+    for m in tf:
+        count += 1
+        if count > 50000:
+            raise SystemExit("archive contains too many entries")
+        p = pathlib.PurePosixPath(m.name)
+        if p.is_absolute() or ".." in p.parts:
+            raise SystemExit("archive contains an unsafe path")
+        if not (m.isfile() or m.isdir()):
+            raise SystemExit("archive contains a link or special file")
+        total += m.size
+        if total > 2 * 1024 * 1024 * 1024:
+            raise SystemExit("archive expands beyond 2 GiB")
+        if kind == "source":
+            top = p.parts[0] if p.parts else ""
+            suffix = p.suffix.lower()
+            if (
+                top in ("data", "instance", "backups")
+                or ".secrets" in p.parts
+                or (top.startswith(".env") and top != ".env.example")
+                or suffix in (".pem", ".key", ".p12", ".pfx", ".sqlite", ".sqlite3", ".db")
+                or p.name.lower() in ("id_rsa", "id_ed25519", "authorized_keys")
+            ):
+                raise SystemExit("source archive contains runtime or secret data")
+print(f"{kind} archive structure OK ({count} entries)")
+PY
+}
+
+log "验证归档路径，拒绝路径穿越、符号链接及特殊文件"
+validate_archive "$SOURCE_ARCHIVE" source || fail "源码归档安全检查失败"
+validate_archive "$ASSET_ARCHIVE" assets || fail "发布归档安全检查失败"
+
+log "备份当前代码、运行数据、环境配置和已发布客户端"
+tar -czf "$CODE_BACKUP" \
+  --exclude='./.git' --exclude='./.env' --exclude='./data' \
+  --exclude='./static/updates' --exclude='./static/downloads' \
+  -C "$APP_DIR" .
+tar -czf "$RUNTIME_BACKUP" -C "$APP_DIR" .env data static/updates static/downloads
+chmod 600 "$CODE_BACKUP" "$RUNTIME_BACKUP"
+
+rollback() {
+  log "部署失败，正在恢复上一版代码、运行数据和发布文件"
+  mkdir -p "$STAGE/rollback-code"
+  tar -xzf "$CODE_BACKUP" -C "$STAGE/rollback-code"
+  sync_tree "$STAGE/rollback-code" "$APP_DIR" || true
+  tar -xzf "$RUNTIME_BACKUP" -C "$APP_DIR" || true
+  cd "$APP_DIR"
+  docker compose build zhixu-web || true
+  docker compose up -d --no-deps zhixu-web || true
+  log "已执行回滚尝试；请检查容器健康状态及日志"
+}
+
+trap 'status=$?; if [ "$status" -ne 0 ]; then rollback; fi; rm -rf "$STAGE"; exit "$status"' EXIT
+
+mkdir -p "$STAGE/source" "$INCOMING/assets"
+tar -xzf "$SOURCE_ARCHIVE" --no-same-owner --no-same-permissions -C "$STAGE/source"
+tar -xzf "$ASSET_ARCHIVE" --no-same-owner --no-same-permissions -C "$INCOMING/assets"
+
+[[ -s "$STAGE/source/docker-compose.yml" ]] || fail "源码包缺少 docker-compose.yml"
+[[ -s "$STAGE/source/Dockerfile" ]] || fail "源码包缺少 Dockerfile"
+[[ -s "$STAGE/source/tools/release_manifest.py" ]] || fail "源码包缺少发布校验工具"
+[[ -s "$INCOMING/assets/release.json" ]] || fail "发布包缺少 release.json"
+
+log "验证 Windows 安装包、Chrome 插件、版本及 SHA256/SHA512"
+python3 "$STAGE/source/tools/release_manifest.py" "$INCOMING/assets" --verify
+
+log "安装新版本代码（保护 .env、data、发布目录及用户上传文件）"
+sync_tree "$STAGE/source" "$APP_DIR"
+
+mkdir -p "$APP_DIR/static/updates/windows" "$APP_DIR/static/updates/chrome" "$APP_DIR/static/downloads"
+cp -f "$INCOMING/assets/release.json" "$APP_DIR/static/updates/release.json"
+
+find "$INCOMING/assets/windows" -maxdepth 1 -type f \
+  \( -name '*.exe' -o -name '*.blockmap' -o -name 'latest.yml' -o -name '*.sha256' \) \
+  -exec cp -f {} "$APP_DIR/static/updates/windows/" \;
+
+find "$INCOMING/assets/chrome" -maxdepth 1 -type f -name '*.zip' \
+  -exec cp -f {} "$APP_DIR/static/updates/chrome/" \;
+find "$INCOMING/assets/chrome" -maxdepth 1 -type f -name '*.zip' \
+  -exec cp -f {} "$APP_DIR/static/downloads/" \;
+
+log "校验部署目录中的最终发布文件"
+python3 "$APP_DIR/tools/release_manifest.py" "$APP_DIR/static/updates" --verify
+
+log "构建并更新知序 AI Docker 服务"
+cd "$APP_DIR"
+docker compose build zhixu-web
+docker compose up -d --no-deps zhixu-web
+
+log "等待应用 Docker 健康检查"
+healthy=0
+for _ in $(seq 1 100); do
+  status="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' zhixu-ai 2>/dev/null || true)"
+  if [[ "$status" == "healthy" ]]; then healthy=1; break; fi
+  sleep 2
+done
+
+if [[ "$healthy" -ne 1 ]]; then
+  docker compose ps || true
+  docker compose logs --tail=150 zhixu-web || true
+  fail "容器未在 200 秒内达到 healthy"
+fi
+
+log "应用健康检查通过，更新下一次部署使用的运维程序"
+install -m 0755 "$APP_DIR/ops/zhixu-deploy-root.sh" /usr/local/sbin/zhixu-deploy
+install -m 0750 "$APP_DIR/ops/zhixu-backup.sh" /usr/local/sbin/zhixu-backup
+install -m 0644 "$APP_DIR/ops/systemd/zhixu-backup.service" /etc/systemd/system/zhixu-backup.service
+install -m 0644 "$APP_DIR/ops/systemd/zhixu-backup.timer" /etc/systemd/system/zhixu-backup.timer
+systemctl daemon-reload
+systemctl enable --now zhixu-backup.timer
+
+printf '\n部署成功\n版本：'
+cat "$APP_DIR/VERSION" 2>/dev/null || true
+docker compose ps
+
+rm -rf "$INCOMING/assets" "$STAGE"
+rm -f "$SOURCE_ARCHIVE" "$ASSET_ARCHIVE"
+find "$BACKUP_ROOT" -type f -mtime +14 -delete 2>/dev/null || true
+trap - EXIT

@@ -1,6 +1,6 @@
 {
   "name": "zhixu-ai-desktop",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "知序 AI 家庭学习管理平台桌面客户端",
   "main": "main.js",
   "author": "知序 AI",
@@ -23,7 +23,8 @@
     "files": [
       "main.js",
       "preload.js",
-      "package.json"
+      "package.json",
+      "brand-config.json"
     ],
     "win": {
       "target": [
@@ -77,8 +78,18 @@
       ],
       "icon": "build/icon.png"
     },
-    "artifactName": "ZhixuAI-Setup-${version}-${arch}.${ext}"
+    "artifactName": "ZhixuAI-Setup-${version}-${arch}.${ext}",
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://portal.aikstar.com/static/updates/windows/",
+        "channel": "latest"
+      }
+    ]
   },
   "productName": "知序 AI",
-  "copyright": "Copyright © 2026 知序 AI"
+  "copyright": "Copyright © 2026 知序 AI",
+  "dependencies": {
+    "electron-updater": "^6.6.2"
+  }
 }

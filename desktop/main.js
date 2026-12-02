@@ -1,8 +1,21 @@
-const { app, BrowserWindow, shell } = require('electron');
+const { app, BrowserWindow, shell, dialog } = require('electron');
+const { autoUpdater } = require('electron-updater');
 const path = require('path');
 const fs = require('fs');
 
-const PRODUCT_NAME = '知序 AI';
+const DEFAULT_PRODUCT_NAME = '知序 AI';
+const BRAND_CONFIG_PATH = path.join(__dirname, 'brand-config.json');
+function cleanBrandName(value) {
+  if (typeof value !== 'string') return '';
+  const name = value.trim();
+  if (name.length < 2 || name.length > 40 || /[\x00-\x1f<>"']/.test(name)) return '';
+  return name;
+}
+let PRODUCT_NAME = DEFAULT_PRODUCT_NAME;
+try {
+  const localBrand = JSON.parse(fs.readFileSync(BRAND_CONFIG_PATH, 'utf8'));
+  PRODUCT_NAME = cleanBrandName(localBrand.name) || DEFAULT_PRODUCT_NAME;
+} catch (_) {}
 const PRODUCT_VERSION = app.getVersion();
 const DEFAULT_URL = process.env.ZHIXU_URL || 'https://portal.aikstar.com';
 const TERMS_VERSION = '2026-12-01';
@@ -40,6 +53,33 @@ function consentIsCurrent(cfg) {
   return cfg.acceptedTermsVersion === TERMS_VERSION &&
     cfg.acceptedPrivacyVersion === PRIVACY_VERSION &&
     Boolean(cfg.consentAcceptedAt);
+}
+
+async function syncBrandFromServer(baseUrl) {
+  if (!validBaseUrl(baseUrl) || typeof fetch !== 'function') return;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 5000);
+  try {
+    const response = await fetch(baseUrl.replace(/\/$/, '') + '/api/v1/brand', {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+      signal: controller.signal
+    });
+    if (!response.ok) return;
+    const payload = await response.json();
+    const nextName = cleanBrandName(payload && payload.name);
+    if (!nextName || nextName === PRODUCT_NAME) return;
+    PRODUCT_NAME = nextName;
+    app.setName(PRODUCT_NAME);
+    if (win && !win.isDestroyed()) win.setTitle(`${PRODUCT_NAME} · V${PRODUCT_VERSION}`);
+    // Keep the stable app ID so changing the visible brand does not break in-place upgrades.
+    if (process.platform === 'win32') app.setAppUserModelId('cc.zhixu.ai');
+  } catch (error) {
+    console.warn('[Zhixu AI brand sync]', error && error.message ? error.message : 'unavailable');
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 function createMainWindow(url) {
   win = new BrowserWindow({
@@ -135,14 +175,98 @@ b.addEventListener('click',()=>{if(t.checked&&p.checked)location.href='zhixu-con
     if (!consentIsCurrent(readConfig())) app.quit();
   });
 }
-function openApplication() {
+
+function configureAutoUpdates() {
+  // Only the packaged Windows build has a published generic update feed.
+  if (!app.isPackaged || process.platform !== 'win32') return;
+
+  autoUpdater.autoDownload = false;
+  autoUpdater.autoInstallOnAppQuit = false;
+  autoUpdater.allowDowngrade = false;
+
+  let promptOpen = false;
+  autoUpdater.on('error', (error) => {
+    console.error('[Zhixu AI updater]', error);
+    if (win && !win.isDestroyed()) win.setProgressBar(-1);
+  });
+
+  autoUpdater.on('update-available', async (info) => {
+    if (!win || win.isDestroyed() || promptOpen) return;
+    promptOpen = true;
+    try {
+      const result = await dialog.showMessageBox(win, {
+        type: 'info',
+        title: '知序 AI 更新',
+        message: `发现知序 AI 新版本 V${info.version}`,
+        detail: '下载完成后可以立即安装，也可以稍后安装。',
+        buttons: ['下载更新', '稍后'],
+        defaultId: 0,
+        cancelId: 1,
+        noLink: true
+      });
+      if (result.response === 0) await autoUpdater.downloadUpdate();
+    } catch (error) {
+      console.error('[Zhixu AI updater]', error);
+    } finally {
+      promptOpen = false;
+    }
+  });
+
+  autoUpdater.on('download-progress', (progress) => {
+    if (win && !win.isDestroyed()) win.setProgressBar(Math.max(0, Math.min(1, progress.percent / 100)));
+  });
+
+  autoUpdater.on('update-downloaded', async (info) => {
+    if (win && !win.isDestroyed()) win.setProgressBar(-1);
+    if (!win || win.isDestroyed() || promptOpen) return;
+    promptOpen = true;
+    try {
+      const result = await dialog.showMessageBox(win, {
+        type: 'info',
+        title: '知序 AI 更新已就绪',
+        message: `V${info.version} 已下载完成`,
+        detail: '现在重启安装，或稍后退出程序时自动安装。',
+        buttons: ['立即重启安装', '稍后安装'],
+        defaultId: 0,
+        cancelId: 1,
+        noLink: true
+      });
+      if (result.response === 0) {
+        autoUpdater.quitAndInstall(false, true);
+      } else {
+        autoUpdater.autoInstallOnAppQuit = true;
+      }
+    } catch (error) {
+      console.error('[Zhixu AI updater]', error);
+    } finally {
+      promptOpen = false;
+    }
+  });
+
+  const check = () => autoUpdater.checkForUpdates().catch((error) => {
+    console.error('[Zhixu AI updater] check failed', error);
+  });
+  setTimeout(check, 15000);
+  const timer = setInterval(check, 6 * 60 * 60 * 1000);
+  if (timer && typeof timer.unref === 'function') timer.unref();
+}
+
+async function openApplication() {
   const cfg = readConfig();
   const url = validBaseUrl(cfg.serverUrl) ? cfg.serverUrl.replace(/\/$/, '') : DEFAULT_URL;
+  await syncBrandFromServer(url);
   if (!consentIsCurrent(cfg)) createConsentWindow();
   else createMainWindow(url);
 }
-app.whenReady().then(() => {
-  openApplication();
+app.whenReady().then(async () => {
+  await openApplication();
+  configureAutoUpdates();
+  const brandTimer = setInterval(() => {
+    const cfg = readConfig();
+    const url = validBaseUrl(cfg.serverUrl) ? cfg.serverUrl.replace(/\/$/, '') : DEFAULT_URL;
+    syncBrandFromServer(url);
+  }, 5 * 60 * 1000);
+  if (brandTimer && typeof brandTimer.unref === 'function') brandTimer.unref();
   app.on('activate', () => {
     if (!BrowserWindow.getAllWindows().length) openApplication();
   });

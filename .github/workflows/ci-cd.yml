@@ -1,0 +1,313 @@
+name: Zhixu AI CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zhixu-cicd-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  validate:
+    name: Validate source
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Python syntax check
+        run: |
+          python -m compileall -q lq_app.py ai_balance.py lockquiz_rules.py lq_*.py zhixu_health.py tools crm_std
+      - name: Validate JSON manifests
+        run: |
+          python - <<'PY'
+          import json
+          for path in ("desktop/package.json", "chrome-extension/ai-grading-extension/manifest.json"):
+              with open(path, encoding="utf-8") as f:
+                  json.load(f)
+              print("OK:", path)
+          PY
+      - name: Validate required project files
+        run: |
+          test -s Dockerfile
+          test -s docker-compose.yml
+          test -s requirements.txt
+          test -s desktop/main.js
+          test -s desktop/package.json
+          test -s chrome-extension/ai-grading-extension/manifest.json
+          test -s branding.json
+          test -s tools/apply_brand.py
+          test -s tools/release_manifest.py
+          test -s tools/publish_chrome_store.py
+      - name: Validate operational shell scripts
+        run: bash -n ops/zhixu-deploy-root.sh ops/setup-github-deploy.sh ops/zhixu-backup.sh
+      - name: Run release manifest unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Check desktop JavaScript syntax
+        run: node --check desktop/main.js
+      - name: Smoke-test synchronized branding
+        run: |
+          python tools/apply_brand.py --build-number 123
+          python -c "import json; json.load(open('desktop/brand-config.json', encoding='utf-8')); json.load(open('chrome-extension/ai-grading-extension/manifest.json', encoding='utf-8'))"
+
+  build-windows:
+    name: Build Windows desktop installer
+    needs: validate
+    if: github.event_name == 'push' || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    runs-on: windows-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      brand: ${{ steps.version.outputs.brand }}
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Apply synchronized product branding
+        run: python ..\tools\apply_brand.py --build-number ${{ github.run_number }}
+      - name: Generate unique desktop release version
+        id: version
+        shell: pwsh
+        run: |
+          $base = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $parts = $base.Split('.')
+          if ($parts.Length -lt 2) { throw "Invalid base version: $base" }
+          $version = "$($parts[0]).$($parts[1]).${{ github.run_number }}"
+          npm version $version --no-git-tag-version
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          $brand = (Get-Content ..\branding.json -Raw | ConvertFrom-Json).name
+          "brand=$brand" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "Building $brand $version"
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Build Windows x64 installer and update metadata
+        env:
+          CSC_LINK: ${{ secrets.WINDOWS_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.WINDOWS_CSC_KEY_PASSWORD }}
+        run: npm run dist -- --win nsis --x64 --publish never
+      - name: Verify installer and checksums
+        shell: pwsh
+        run: |
+          $files = @(Get-ChildItem -Path dist -Filter *.exe)
+          if ($files.Count -lt 1) { throw "Windows installer was not produced" }
+          if (!(Test-Path "dist/latest.yml")) { throw "electron-builder did not generate dist/latest.yml" }
+          foreach ($file in $files) {
+            $hash = (Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLower()
+            "$hash  $($file.Name)" | Out-File -FilePath "$($file.FullName).sha256" -Encoding ascii
+          }
+          Get-ChildItem dist
+      - name: Upload Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: zhixu-windows-build
+          path: |
+            desktop/dist/*.exe
+            desktop/dist/*.blockmap
+            desktop/dist/latest.yml
+            desktop/dist/*.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+  build-chrome:
+    name: Package Chrome extension
+    needs: validate
+    if: github.event_name == 'push' || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Apply synchronized product branding and build version
+        run: python tools/apply_brand.py --build-number ${{ github.run_number }}
+      - name: Validate and package extension
+        shell: bash
+        run: |
+          set -euo pipefail
+          EXT_DIR="chrome-extension/ai-grading-extension"
+          VERSION="$(python -c 'import json; print(json.load(open("chrome-extension/ai-grading-extension/manifest.json", encoding="utf-8"))["version"])')"
+          mkdir -p dist
+          (cd "$EXT_DIR" && zip -qr "../../dist/zhixu-ai-chrome-extension-v${VERSION}.zip" .)
+          sha256sum dist/*.zip > dist/SHA256SUMS.txt
+          unzip -t dist/*.zip
+      - name: Upload Chrome extension build
+        uses: actions/upload-artifact@v4
+        with:
+          name: zhixu-chrome-build
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30
+
+  verify-pull-request-builds:
+    name: Verify Windows and Chrome build artifacts
+    needs: [build-windows, build-chrome]
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Download Windows build
+        uses: actions/download-artifact@v4
+        with:
+          name: zhixu-windows-build
+          path: release/windows
+      - name: Download Chrome build
+        uses: actions/download-artifact@v4
+        with:
+          name: zhixu-chrome-build
+          path: release/chrome
+      - name: Generate and verify build manifest
+        run: |
+          python tools/release_manifest.py release
+          python tools/release_manifest.py release --verify
+
+  release:
+    name: Publish GitHub Release
+    needs: [build-windows, build-chrome]
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout source for release manifest
+        uses: actions/checkout@v4
+      - name: Download Windows build
+        uses: actions/download-artifact@v4
+        with:
+          name: zhixu-windows-build
+          path: release/windows
+      - name: Download Chrome extension
+        uses: actions/download-artifact@v4
+        with:
+          name: zhixu-chrome-build
+          path: release/chrome
+      - name: Generate release manifest
+        run: python tools/release_manifest.py release
+      - name: Create versioned release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ needs.build-windows.outputs.version }}
+          name: ${{ needs.build-windows.outputs.brand }} v${{ needs.build-windows.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          generate_release_notes: true
+          make_latest: true
+          files: |
+            release/windows/*
+            release/chrome/*
+            release/release.json
+          fail_on_unmatched_files: true
+
+  publish-chrome-store:
+    name: Submit Chrome extension to Web Store review
+    needs: [build-chrome]
+    if: needs.build-chrome.result == 'success' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Download Chrome extension
+        uses: actions/download-artifact@v4
+        with:
+          name: zhixu-chrome-build
+          path: release/chrome
+      - name: Upload and submit for review when credentials are configured
+        env:
+          CHROME_CLIENT_ID: ${{ secrets.CHROME_CLIENT_ID }}
+          CHROME_CLIENT_SECRET: ${{ secrets.CHROME_CLIENT_SECRET }}
+          CHROME_REFRESH_TOKEN: ${{ secrets.CHROME_REFRESH_TOKEN }}
+          CHROME_PUBLISHER_ID: ${{ secrets.CHROME_PUBLISHER_ID }}
+          CHROME_EXTENSION_ID: ${{ secrets.CHROME_EXTENSION_ID }}
+          ENABLE_CHROME_STORE_PUBLISH: ${{ vars.ENABLE_CHROME_STORE_PUBLISH }}
+        run: |
+          set -euo pipefail
+          if [ "$ENABLE_CHROME_STORE_PUBLISH" != "true" ]; then
+            echo "::notice::Chrome Web Store publishing is disabled by repository variable."
+            exit 0
+          fi
+          if [ -z "$CHROME_CLIENT_ID" ] || [ -z "$CHROME_CLIENT_SECRET" ] || [ -z "$CHROME_REFRESH_TOKEN" ] || [ -z "$CHROME_PUBLISHER_ID" ] || [ -z "$CHROME_EXTENSION_ID" ]; then
+            echo "::notice::Chrome Web Store credentials are not configured; ZIP is still published to GitHub and the VPS."
+            exit 0
+          fi
+          ZIP="$(find release/chrome -maxdepth 1 -type f -name '*.zip' -print -quit)"
+          test -n "$ZIP"
+          python tools/publish_chrome_store.py "$ZIP"
+
+  deploy-vps:
+    name: Deploy application and client updates to VPS
+    needs: [build-windows, build-chrome]
+    if: vars.ENABLE_VPS_DEPLOY == 'true' && vars.DEPLOY_SECURITY_REVIEWED == 'true' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Download Windows build
+        uses: actions/download-artifact@v4
+        with:
+          name: zhixu-windows-build
+          path: release-assets/windows
+      - name: Download Chrome extension
+        uses: actions/download-artifact@v4
+        with:
+          name: zhixu-chrome-build
+          path: release-assets/chrome
+      - name: Generate verified release manifest
+        run: python tools/release_manifest.py release-assets
+      - name: Prepare version-aligned source and release archives
+        env:
+          RELEASE_VERSION: ${{ needs.build-windows.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p source-tree
+          git archive --format=tar "${{ github.sha }}" | tar -xf - -C source-tree
+          printf '%s\n' "$RELEASE_VERSION" > source-tree/VERSION
+          tar -czf source.tar.gz -C source-tree .
+          tar -czf assets.tar.gz -C release-assets .
+      - name: Configure restricted SSH deployment
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_PORT: ${{ secrets.VPS_SSH_PORT }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_SSH_KNOWN_HOSTS: ${{ secrets.VPS_SSH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          if [ -z "$VPS_HOST" ] || [ -z "$VPS_SSH_KEY" ] || [ -z "$VPS_SSH_KNOWN_HOSTS" ]; then
+            echo "::error::Missing VPS_HOST, VPS_SSH_KEY or verified VPS_SSH_KNOWN_HOSTS repository secrets. See ops/CICD.md."
+            exit 1
+          fi
+          PORT="${VPS_SSH_PORT:-22}"
+          mkdir -p ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$VPS_SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+          echo "VPS_SSH_PORT=$PORT" >> "$GITHUB_ENV"
+          echo "VPS_HOST=$VPS_HOST" >> "$GITHUB_ENV"
+      - name: Upload deployment bundle
+        run: |
+          set -euo pipefail
+          scp -P "$VPS_SSH_PORT" source.tar.gz assets.tar.gz "zhixu-deploy@$VPS_HOST:/home/zhixu-deploy/incoming/"
+      - name: Deploy with backup and automatic rollback
+        run: |
+          set -euo pipefail
+          ssh -p "$VPS_SSH_PORT" "zhixu-deploy@$VPS_HOST" "sudo /usr/local/sbin/zhixu-deploy"

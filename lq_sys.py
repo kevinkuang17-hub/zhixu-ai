@@ -16,16 +16,20 @@ import struct
 import threading
 import time
 import traceback
-from datetime import timedelta
+import urllib.error
+import urllib.request
+from datetime import datetime, timedelta
 
 from flask import abort, flash, g, jsonify, redirect, render_template, request, send_from_directory, session, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 from werkzeug.security import check_password_hash, generate_password_hash
+from sqlalchemy import func
 
 import lq_app as A
 import lq_std
 from lq_models import (db, AuditLog, LoginFailLog, LoginTicket, LqNotice, LQ_PERMS, Setting, TrustDevice, User, AiTokenUsage, AiCallLog,
-                       LqDevice, LqExam, LqUpdate, UserConsent, GradingApiToken, GradingRecord)
+                       LqDevice, LqExam, LqUpdate, UserConsent, GradingApiToken, GradingRecord,
+                       ZhixuClass, ZhixuStudent, ZhixuPointLedger, ZhixuEvaluation, ZhixuShopOrder)
 
 app = A.app
 log = A.log
@@ -50,6 +54,7 @@ def _nav():
         return {'url': u, 'label': label, 'icon': icon, 'active': (ep == ep_) or bool(match and any(ep.startswith(m) for m in match.split('|')))}
     groups = [
         {'key': 'lq', 'group': True, 'label': '智能学习中心', 'icon': 'bi-mortarboard', 'links': [
+            it('zhixu_teacher_workbench', '教师工作台', 'bi-speedometer2'),
             it('lq_home', '总览', 'bi-grid-1x2', 'lockquiz.view', match='lq_device'),
             it('lq_records', '答题记录', 'bi-list-check', 'lockquiz.view'),
             it('lq_redeem', '积分与兑换', 'bi-gift', 'lockquiz.view'),
@@ -81,6 +86,8 @@ def _nav():
             it('admin_system_settings', '品牌与备案设置', 'bi-window', '_admin'),
             it('admin_permissions', '统一权限中心', 'bi-shield-check', '_admin'),
             it('admin_downloads', '下载发布管理', 'bi-cloud-arrow-up', '_admin'),
+            it('zhixu_release_status', '智能发布中心', 'bi-activity', '_admin'),
+            it('zhixu_system_health', '系统健康与安全', 'bi-shield-check', '_admin'),
             it('aiusage_page', 'AI 用量与费用', 'bi-cpu', '_admin'),
             it('oplog', '操作日志', 'bi-journal-text', '_admin')]},
     ]
@@ -215,6 +222,81 @@ def _idle_gate():
     return None
 
 
+def _csrf_value():
+    token = session.get('_zhixu_csrf_token')
+    if not token:
+        token = secrets.token_urlsafe(32)
+        session['_zhixu_csrf_token'] = token
+    return token
+
+
+@app.context_processor
+def _csrf_template_context():
+    if not getattr(current_user, 'is_authenticated', False):
+        return {'csrf_token_value': ''}
+    return {'csrf_token_value': _csrf_value()}
+
+
+@app.before_request
+def _zhixu_csrf_guard():
+    """Protect cookie-authenticated unsafe requests; API bearer tokens remain independent."""
+    if request.method in ('GET', 'HEAD', 'OPTIONS', 'TRACE'):
+        return None
+    if not getattr(current_user, 'is_authenticated', False):
+        return None
+    if (request.headers.get('Authorization') or '').lower().startswith('bearer '):
+        return None
+    expected = session.get('_zhixu_csrf_token') or ''
+    supplied = request.headers.get('X-CSRF-Token') or request.form.get('_csrf_token') or ''
+    if not expected or not supplied or not hmac.compare_digest(str(expected), str(supplied)):
+        abort(400, description='CSRF 校验失败，请刷新页面后重试')
+    return None
+
+
+app.config['ZHIXU_CSRF_ENABLED'] = True
+
+
+def _persist_brand_config_to_github(brand_name):
+    """Persist admin-edited brand settings so the normal main-branch pipeline rebuilds clients."""
+    token = (os.environ.get('ZHIXU_GITHUB_TOKEN') or '').strip()
+    repository = (os.environ.get('ZHIXU_GITHUB_REPOSITORY') or 'kevinkuang17-hub/zhixu-ai').strip()
+    if not token:
+        return False, '未配置仓库写入凭据；网站已即时更新，客户端/插件待配置后同步'
+    if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repository):
+        return False, 'GitHub 仓库配置格式不正确'
+    api = 'https://api.github.com/repos/%s/contents/branding.json' % repository
+    headers = {
+        'Accept': 'application/vnd.github+json',
+        'Authorization': 'Bearer ' + token,
+        'X-GitHub-Api-Version': '2022-11-28',
+        'User-Agent': 'Zhixu-AI-Brand-Sync',
+    }
+    try:
+        req = urllib.request.Request(api + '?ref=main', headers=headers, method='GET')
+        with urllib.request.urlopen(req, timeout=12) as response:
+            current = json.loads(response.read().decode('utf-8'))
+        config = json.loads(base64.b64decode(current.get('content', '')).decode('utf-8'))
+        if config.get('name') == brand_name:
+            return True, '品牌配置已与 GitHub 一致'
+        config['name'] = brand_name
+        body = json.dumps({
+            'message': 'chore: sync product brand from admin settings',
+            'content': base64.b64encode((json.dumps(config, ensure_ascii=False, indent=2) + '\n').encode()).decode(),
+            'sha': current['sha'],
+            'branch': 'main',
+        }).encode()
+        req = urllib.request.Request(api, data=body, headers={**headers, 'Content-Type': 'application/json'}, method='PUT')
+        with urllib.request.urlopen(req, timeout=15) as response:
+            result = json.loads(response.read().decode('utf-8'))
+        if not result.get('commit', {}).get('sha'):
+            return False, 'GitHub 未确认品牌配置提交'
+        return True, '品牌配置已提交，自动构建与发布已触发'
+    except Exception:
+        # Never log or return request headers, tokens, raw API errors, or user-provided secrets.
+        log.warning('GitHub brand sync failed; check repository token permissions and branch policy')
+        return False, 'GitHub 自动同步未成功；请检查仓库令牌权限及 main 分支保护设置'
+
+
 
 # ═══════════════ 系统设置中心 / 统一权限中心 ═══════════════
 def _admin_required():
@@ -234,13 +316,30 @@ def admin_system_settings():
     keys = ('site_name', 'site_tagline', 'site_icp', 'site_copyright', 'site_contact',
             'site_announcement', 'terms_version', 'privacy_version')
     if request.method == 'POST':
+        old_brand = get_brand()
+        requested_brand = (request.form.get('site_name') or '').strip()
+        if requested_brand and (
+            len(requested_brand) < 2 or len(requested_brand) > 40
+            or any(ord(ch) < 32 or ch in '<>"\'' for ch in requested_brand)
+        ):
+            flash('平台名称需为 2-40 个字符，且不能包含控制字符或 HTML 特殊符号', 'danger')
+            return redirect(url_for('admin_system_settings'))
         for key in keys:
             val = (request.form.get(key) or '').strip()[:500]
             A.set_setting(key, val)
-        if (request.form.get('site_name') or '').strip():
-            A.set_setting('lq_brand', (request.form.get('site_name') or '').strip()[:80])
-        A.audit('edit', 'system', target='系统设置', detail='更新品牌、备案及政策版本')
-        flash('系统设置已保存', 'success')
+        if requested_brand:
+            A.set_setting('lq_brand', requested_brand)
+        new_brand = get_brand()
+        sync_note = ''
+        if new_brand != old_brand:
+            synced, sync_note = _persist_brand_config_to_github(new_brand)
+            if synced:
+                flash('网站品牌已更新；' + sync_note, 'success')
+            else:
+                flash('网站品牌已即时更新；' + sync_note, 'warning')
+        else:
+            flash('系统设置已保存', 'success')
+        A.audit('edit', 'system', target='系统设置', detail='更新品牌、备案及政策版本' + (('；' + sync_note) if sync_note else ''))
         return redirect(url_for('admin_system_settings'))
     vals = {k: A.get_setting(k, '') or '' for k in keys}
     return render_template('admin_system.html', vals=vals, version=A.VERSION)
@@ -303,47 +402,266 @@ def _download_meta(key, default=''):
     return A.get_setting('download:' + key, default) or default
 
 
+_RELEASE_HASH_CACHE = {}
+_RELEASE_HASH_LOCK = threading.Lock()
+
+
+def _release_hash_matches(path, expected):
+    try:
+        stat = os.stat(path)
+        cache_key = (path, stat.st_mtime_ns, stat.st_size)
+        with _RELEASE_HASH_LOCK:
+            cached = _RELEASE_HASH_CACHE.get(cache_key)
+        if cached is None:
+            digest = hashlib.sha256()
+            with open(path, 'rb') as stream:
+                for chunk in iter(lambda: stream.read(1024 * 1024), b''):
+                    digest.update(chunk)
+            cached = digest.hexdigest()
+            with _RELEASE_HASH_LOCK:
+                if len(_RELEASE_HASH_CACHE) > 32:
+                    _RELEASE_HASH_CACHE.clear()
+                _RELEASE_HASH_CACHE[cache_key] = cached
+        return hmac.compare_digest(cached, expected)
+    except OSError:
+        return False
+
+
+def _has_release_manifest():
+    return os.path.isfile(os.path.join(A.BASE_DIR, 'static', 'updates', 'release.json'))
+
+
+def _published_clients():
+    root = os.path.join(A.BASE_DIR, 'static', 'updates')
+    result = {}
+    try:
+        with open(os.path.join(root, 'release.json'), encoding='utf-8') as f:
+            manifest = json.load(f)
+        for kind, suffix in (('windows', '.exe'), ('chrome', '.zip')):
+            item = manifest.get(kind, {})
+            name = item.get('file', '')
+            version = item.get('version', '')
+            digest = item.get('sha256', '')
+            if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]{0,180}', name) or not name.endswith(suffix):
+                continue
+            if not re.fullmatch(r'[0-9]+(?:\.[0-9]+){2,3}', version) or not re.fullmatch(r'[a-f0-9]{64}', digest):
+                continue
+            path = os.path.join(root, kind, name)
+            if (os.path.isfile(path) and os.path.getsize(path) == item.get('size')
+                    and _release_hash_matches(path, digest)):
+                result[kind] = dict(file=name, version=version, sha256=digest, size=item['size'])
+    except (OSError, ValueError, TypeError, AttributeError):
+        pass
+    return result
+
+
+@app.route('/api/v1/brand')
+def zhixu_brand_api():
+    return jsonify(name=get_brand(), version=str(A.VERSION)), 200, {'Cache-Control': 'no-store'}
+
+
+@app.route('/admin/system-health')
+@login_required
+def zhixu_system_health():
+    if current_user.role != 'admin':
+        abort(403)
+    from zhixu_health import collect_health
+    report = collect_health(A, db, _published_clients())
+    return render_template('zhixu/system_health.html', report=report, brand=get_brand(), version=A.VERSION), 200, {'Cache-Control': 'no-store'}
+
+
+@app.route('/admin/release-status')
+@login_required
+def zhixu_release_status():
+    if current_user.role != 'admin':
+        abort(403)
+    return render_template('zhixu/release_status.html', clients=_published_clients(),
+                           version=A.VERSION, brand=get_brand())
+
+
+@app.route('/teacher/workbench')
+@login_required
+def zhixu_teacher_workbench():
+    """Private teacher dashboard; every metric is scoped to the signed-in owner."""
+    owner_id = int(current_user.id)
+    now = A.get_local_now()
+    today = now.date()
+    start_day = today - timedelta(days=6)
+    start_at = datetime.combine(start_day, datetime.min.time())
+
+    classes = ZhixuClass.query.filter_by(owner_id=owner_id).order_by(ZhixuClass.created_at.desc()).all()
+    students_query = ZhixuStudent.query.filter_by(owner_id=owner_id).filter(
+        ~ZhixuStudent.name.like('（已移除）%')
+    )
+    student_count = students_query.count()
+    class_count = len(classes)
+    total_points = db.session.query(func.coalesce(func.sum(ZhixuStudent.points), 0)).filter(
+        ZhixuStudent.owner_id == owner_id,
+        ~ZhixuStudent.name.like('（已移除）%')
+    ).scalar() or 0
+
+    weekly_ledgers = ZhixuPointLedger.query.filter(
+        ZhixuPointLedger.owner_id == owner_id,
+        ZhixuPointLedger.created_at >= start_at
+    ).all()
+    weekly_evaluations = ZhixuEvaluation.query.filter(
+        ZhixuEvaluation.owner_id == owner_id,
+        ZhixuEvaluation.created_at >= start_at,
+        ZhixuEvaluation.status == 'active'
+    ).count()
+    pending_orders = ZhixuShopOrder.query.filter_by(owner_id=owner_id, status='pending').count()
+    weekly_grading = GradingRecord.query.filter(
+        GradingRecord.owner_id == owner_id,
+        GradingRecord.created_at >= start_at
+    ).count()
+    weekly_ai_calls = AiCallLog.query.filter(
+        AiCallLog.user_id == owner_id,
+        AiCallLog.created_at >= start_at
+    ).count()
+
+    points_by_day = {start_day + timedelta(days=i): 0 for i in range(7)}
+    evaluations_by_day = {start_day + timedelta(days=i): 0 for i in range(7)}
+    for row in weekly_ledgers:
+        if row.created_at and row.created_at.date() in points_by_day:
+            points_by_day[row.created_at.date()] += int(row.delta or 0)
+    evaluation_rows = ZhixuEvaluation.query.filter(
+        ZhixuEvaluation.owner_id == owner_id,
+        ZhixuEvaluation.created_at >= start_at,
+        ZhixuEvaluation.status == 'active'
+    ).all()
+    for row in evaluation_rows:
+        if row.created_at and row.created_at.date() in evaluations_by_day:
+            evaluations_by_day[row.created_at.date()] += 1
+
+    max_points = max([abs(x) for x in points_by_day.values()] + [1])
+    max_evaluations = max(list(evaluations_by_day.values()) + [1])
+    chart_days = []
+    for day in points_by_day:
+        chart_days.append({
+            'label': day.strftime('%m-%d'),
+            'points': points_by_day[day],
+            'evaluations': evaluations_by_day[day],
+            'points_height': max(4, round(abs(points_by_day[day]) * 100 / max_points)),
+            'evaluations_height': max(4, round(evaluations_by_day[day] * 100 / max_evaluations)),
+        })
+
+    class_cards = []
+    for cls in classes[:8]:
+        count = ZhixuStudent.query.filter_by(owner_id=owner_id, class_id=cls.id).filter(
+            ~ZhixuStudent.name.like('（已移除）%')
+        ).count()
+        class_cards.append({'id': cls.id, 'name': cls.name, 'grade': cls.grade or '', 'students': count})
+
+    recent_rows = ZhixuPointLedger.query.filter_by(owner_id=owner_id).order_by(
+        ZhixuPointLedger.created_at.desc(), ZhixuPointLedger.id.desc()
+    ).limit(8).all()
+    recent_student_ids = {x.student_id for x in recent_rows}
+    recent_class_ids = {x.class_id for x in recent_rows}
+    student_names = {x.id: x.name for x in ZhixuStudent.query.filter(
+        ZhixuStudent.owner_id == owner_id, ZhixuStudent.id.in_(recent_student_ids or {-1})
+    ).all()}
+    class_names = {x.id: x.name for x in ZhixuClass.query.filter(
+        ZhixuClass.owner_id == owner_id, ZhixuClass.id.in_(recent_class_ids or {-1})
+    ).all()}
+    recent_activity = [{
+        'student': student_names.get(x.student_id, '已移除或未知学生'),
+        'class_name': class_names.get(x.class_id, '班级'),
+        'delta': int(x.delta or 0),
+        'balance': int(x.balance_after or 0),
+        'note': x.note or '',
+        'created_at': x.created_at.strftime('%m-%d %H:%M') if x.created_at else '',
+    } for x in recent_rows]
+
+    notices = []
+    if not class_count:
+        notices.append('尚未创建班级。创建班级并添加学生后，系统会显示真实的班级和学习数据。')
+    if pending_orders:
+        notices.append('有 %d 条积分兑换申请等待处理。' % pending_orders)
+    if student_count and weekly_evaluations == 0:
+        notices.append('最近 7 天没有新的有效评价记录；如已开展教学活动，可补充记录以便形成趋势。')
+    if not notices:
+        notices.append('目前没有需要特别处理的事项。所有统计仅来自当前账号有权访问的数据。')
+
+    return render_template(
+        'teacher_workbench.html',
+        brand=get_brand(),
+        class_count=class_count,
+        student_count=student_count,
+        total_points=int(total_points),
+        weekly_evaluations=weekly_evaluations,
+        pending_orders=pending_orders,
+        weekly_grading=weekly_grading,
+        weekly_ai_calls=weekly_ai_calls,
+        chart_days=chart_days,
+        class_cards=class_cards,
+        recent_activity=recent_activity,
+        notices=notices,
+        period_label='%s 至 %s' % (start_day.strftime('%Y-%m-%d'), today.strftime('%Y-%m-%d')),
+    )
+
+
 @app.route('/downloads')
 @login_required
 def download_center():
+    clients = _published_clients()
+    w = clients.get('windows')
+    c = clients.get('chrome')
     win_name = _download_meta('windows_file', '')
     chrome_name = 'zhixu-ai-chrome-extension-v1.1.0.zip'
-    win_path = os.path.join(_DOWNLOAD_DIR, win_name) if win_name else ''
+    win_path = os.path.join(_DOWNLOAD_DIR, os.path.basename(win_name)) if win_name else ''
     chrome_path = os.path.join(_DOWNLOAD_DIR, chrome_name)
+    allow_legacy = not _has_release_manifest()
     return render_template('download_center.html',
-        win_ready=bool(win_name and os.path.isfile(win_path)),
-        win_name=win_name,
-        win_version=_download_meta('windows_version', '0.7.0'),
-        win_notes=_download_meta('windows_notes', '知序 AI Windows 桌面客户端'),
-        win_size=os.path.getsize(win_path) if win_name and os.path.isfile(win_path) else 0,
-        chrome_ready=os.path.isfile(chrome_path),
-        chrome_version='1.1.0',
-        chrome_size=os.path.getsize(chrome_path) if os.path.isfile(chrome_path) else 0,
+        brand=get_brand(), published=clients,
+        win_ready=bool(w or (allow_legacy and win_name and os.path.isfile(win_path))),
+        win_name=w['file'] if w else (win_name if allow_legacy else ''),
+        win_version=w['version'] if w else (_download_meta('windows_version', '0.8.0') if allow_legacy and win_name and os.path.isfile(win_path) else ''),
+        win_notes=_download_meta('windows_notes', '官方 Windows 桌面客户端'),
+        win_size=w['size'] if w else (os.path.getsize(win_path) if allow_legacy and win_name and os.path.isfile(win_path) else 0),
+        chrome_ready=bool(c or (allow_legacy and os.path.isfile(chrome_path))),
+        chrome_version=c['version'] if c else ('1.1.0' if allow_legacy and os.path.isfile(chrome_path) else ''),
+        chrome_size=c['size'] if c else (os.path.getsize(chrome_path) if allow_legacy and os.path.isfile(chrome_path) else 0),
         is_admin=current_user.role == 'admin')
+
+
+def _download_published(kind):
+    item = _published_clients().get(kind)
+    if not item:
+        return None
+    A.audit('download', 'release', target=kind + ' ' + item['file'])
+    return send_from_directory(os.path.join(A.BASE_DIR, 'static', 'updates', kind),
+                               item['file'], as_attachment=True)
 
 
 @app.route('/downloads/windows')
 @login_required
 def download_windows_client():
+    response = _download_published('windows')
+    if response is not None:
+        return response
+    if _has_release_manifest():
+        abort(503, description='正式 Windows 发布文件校验失败，请联系管理员')
     name = _download_meta('windows_file', '')
-    if not name:
-        abort(404)
     from werkzeug.utils import secure_filename
     name = secure_filename(name)
-    path = os.path.join(_DOWNLOAD_DIR, name)
-    if not os.path.isfile(path):
+    if not name or not os.path.isfile(os.path.join(_DOWNLOAD_DIR, name)):
         abort(404)
-    A.audit('download', 'release', target='Windows 客户端 ' + name)
+    A.audit('download', 'release', target='Windows ' + name)
     return send_from_directory(_DOWNLOAD_DIR, name, as_attachment=True)
 
 
 @app.route('/downloads/chrome-extension')
 @login_required
 def download_chrome_extension():
+    response = _download_published('chrome')
+    if response is not None:
+        return response
+    if _has_release_manifest():
+        abort(503, description='正式 Chrome 插件发布文件校验失败，请联系管理员')
     name = 'zhixu-ai-chrome-extension-v1.1.0.zip'
     if not os.path.isfile(os.path.join(_DOWNLOAD_DIR, name)):
         abort(404)
-    A.audit('download', 'release', target='Chrome 插件 ' + name)
+    A.audit('download', 'release', target='Chrome ' + name)
     return send_from_directory(_DOWNLOAD_DIR, name, as_attachment=True)
 
 
@@ -352,44 +670,38 @@ def download_chrome_extension():
 def admin_downloads():
     if current_user.role != 'admin':
         abort(403)
-    from werkzeug.utils import secure_filename
     if request.method == 'POST':
-        f = request.files.get('windows_installer')
-        version = (request.form.get('windows_version') or '').strip()[:30]
+        if request.files.get('windows_installer') and request.files['windows_installer'].filename:
+            flash('正式安装包只允许由 GitHub Actions 自动构建并发布，后台不接受手动替换。', 'danger')
+            return redirect(url_for('admin_downloads'))
         notes = (request.form.get('windows_notes') or '').strip()[:2000]
-        if f and f.filename:
-            safe = secure_filename(f.filename)
-            if not safe.lower().endswith('.exe') or not safe.startswith('ZhixuAI'):
-                flash('请上传以 ZhixuAI 开头的 Windows .exe 安装包', 'danger')
-                return redirect(url_for('admin_downloads'))
-            if not version:
-                flash('请填写 Windows 客户端版本号', 'danger')
-                return redirect(url_for('admin_downloads'))
-            dest = os.path.join(_DOWNLOAD_DIR, safe)
-            f.save(dest)
-            old = _download_meta('windows_file', '')
-            A.set_setting('download:windows_file', safe)
-            A.set_setting('download:windows_version', version)
-            A.set_setting('download:windows_notes', notes)
-            if old and old != safe:
-                try:
-                    os.remove(os.path.join(_DOWNLOAD_DIR, secure_filename(old)))
-                except OSError:
-                    pass
-            A.audit('publish', 'release', target='Windows 客户端 ' + safe, detail='版本 ' + version)
-            flash('Windows 安装包已发布到下载中心', 'success')
-        else:
-            A.set_setting('download:windows_version', version or _download_meta('windows_version', '0.7.0'))
-            A.set_setting('download:windows_notes', notes)
-            flash('下载说明已更新', 'success')
+        A.set_setting('download:windows_notes', notes)
+        A.audit('edit', 'release', target='发布说明', detail='更新 Windows 客户端下载说明')
+        flash('下载说明已更新；客户端安装包仍由 CI/CD 自动发布。', 'success')
         return redirect(url_for('admin_downloads'))
-    name = _download_meta('windows_file', '')
-    p = os.path.join(_DOWNLOAD_DIR, secure_filename(name)) if name else ''
-    return render_template('admin_downloads.html',
-        win_name=name, win_ready=bool(p and os.path.isfile(p)),
-        win_version=_download_meta('windows_version', '0.7.0'),
+
+    clients = _published_clients()
+    win = clients.get('windows')
+    chrome = clients.get('chrome')
+    legacy_name = _download_meta('windows_file', '')
+    legacy_path = os.path.join(_DOWNLOAD_DIR, os.path.basename(legacy_name)) if legacy_name else ''
+    allow_legacy = not _has_release_manifest()
+    legacy_win_ready = bool(allow_legacy and legacy_name and os.path.isfile(legacy_path))
+    legacy_chrome = os.path.join(_DOWNLOAD_DIR, 'zhixu-ai-chrome-extension-v1.1.0.zip')
+    return render_template(
+        'admin_downloads.html',
+        win_name=win['file'] if win else (legacy_name if legacy_win_ready else ''),
+        win_ready=bool(win or legacy_win_ready),
+        win_version=win['version'] if win else (_download_meta('windows_version', '0.8.0') if legacy_win_ready else ''),
         win_notes=_download_meta('windows_notes', ''),
-        win_size=os.path.getsize(p) if p and os.path.isfile(p) else 0)
+        win_size=win['size'] if win else (os.path.getsize(legacy_path) if legacy_win_ready else 0),
+        win_sha256=win['sha256'] if win else '',
+        chrome_ready=bool(chrome or (allow_legacy and os.path.isfile(legacy_chrome))),
+        chrome_name=chrome['file'] if chrome else ('zhixu-ai-chrome-extension-v1.1.0.zip' if allow_legacy and os.path.isfile(legacy_chrome) else ''),
+        chrome_version=chrome['version'] if chrome else ('1.1.0' if allow_legacy and os.path.isfile(legacy_chrome) else ''),
+        chrome_size=chrome['size'] if chrome else (os.path.getsize(legacy_chrome) if allow_legacy and os.path.isfile(legacy_chrome) else 0),
+        chrome_sha256=chrome['sha256'] if chrome else '',
+    )
 
 
 @app.route('/grading')

@@ -1,0 +1,11 @@
+[Unit]
+Description=Run Zhixu AI daily backup
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+Persistent=true
+RandomizedDelaySec=900
+Unit=zhixu-backup.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}教师工作台 · {{ brand }}{% endblock %}
+{% block page_title %}教师工作台{% endblock %}
+{% block content %}
+<style>
+.tw-wrap{max-width:1240px;margin:0 auto;padding:22px 18px 36px;color:var(--text,#1e293b)}
+.tw-hero{border-radius:22px;padding:26px 28px;background:linear-gradient(120deg,#eff6ff,#f8fbff);border:1px solid #dbeafe;display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}
+.tw-hero h2{font-weight:800;margin:0 0 7px;color:#173b72}.tw-hero p{margin:0;color:#64748b}
+.tw-hero .tw-mark{width:54px;height:54px;border-radius:16px;background:#2563eb;color:#fff;display:grid;place-items:center;font-size:25px;box-shadow:0 9px 20px #2563eb2b}
+.tw-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:18px 0}
+.tw-card{background:var(--card-bg,#fff);border:1px solid var(--border,#e5e7eb);border-radius:17px;padding:18px;min-width:0}
+.tw-kpi{display:flex;align-items:center;gap:13px}.tw-kpi .ico{width:42px;height:42px;border-radius:13px;background:#eff6ff;color:#2563eb;display:grid;place-items:center;font-size:20px}
+.tw-kpi .num{font-size:28px;line-height:1.1;font-weight:800;color:var(--text,#172033);font-variant-numeric:tabular-nums}
+.tw-kpi .lbl{font-size:13px;color:#64748b;margin-top:4px}
+.tw-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr);gap:16px}
+.tw-head{font-weight:750;margin:0 0 4px}.tw-sub{font-size:12px;color:#94a3b8}
+.tw-bars{height:180px;display:flex;align-items:stretch;gap:12px;padding:14px 4px 0;border-bottom:1px solid var(--border,#e5e7eb)}
+.tw-day{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:7px;min-width:0}
+.tw-pair{height:135px;display:flex;align-items:flex-end;gap:4px;width:100%;justify-content:center}
+.tw-bar{width:min(18px,38%);border-radius:6px 6px 2px 2px;min-height:3px;background:#3b82f6}
+.tw-bar.eval{background:#14b8a6}
+.tw-day small{font-size:11px;color:#64748b}
+.tw-legend{display:flex;gap:16px;font-size:12px;color:#64748b;margin-top:12px}.tw-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
+.tw-alert{border:1px solid #dbeafe;background:#f8fbff;border-radius:13px;padding:12px 13px;margin-top:10px;color:#334155;font-size:13px;line-height:1.55}
+.tw-classes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.tw-class{padding:13px;border-radius:13px;background:var(--bg-soft,#f8fafc);border:1px solid var(--border,#e5e7eb)}
+.tw-class strong{display:block;font-size:14px}.tw-class small{color:#64748b}
+.tw-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.tw-actions a{border-radius:10px;padding:9px 12px;font-size:13px;font-weight:650;text-decoration:none}
+.tw-primary{background:#2563eb;color:#fff}.tw-secondary{background:#eff6ff;color:#1d4ed8}
+.tw-table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}.tw-table th,.tw-table td{padding:10px 8px;border-bottom:1px solid var(--border,#e5e7eb);text-align:left}.tw-table th{color:#64748b;font-weight:600}
+.tw-positive{color:#059669;font-weight:700}.tw-negative{color:#dc2626;font-weight:700}
+@media(max-width:900px){.tw-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.tw-grid{grid-template-columns:1fr}}
+@media(max-width:520px){.tw-wrap{padding:12px}.tw-hero{padding:20px}.tw-classes{grid-template-columns:1fr}.tw-bars{gap:5px}}
+</style>
+<div class="tw-wrap">
+  <section class="tw-hero">
+    <div>
+      <div class="small text-primary fw-bold mb-2">TEACHER WORKSPACE</div>
+      <h2>{{ brand }} · 教师工作台</h2>
+      <p>教学数据、班级动态与待办事项集中查看。统计周期：{{ period_label }}</p>
+    </div>
+    <div class="tw-mark"><i class="bi bi-mortarboard-fill"></i></div>
+  </section>
+
+  <section class="tw-kpis">
+    <div class="tw-card"><div class="tw-kpi"><div class="ico"><i class="bi bi-people"></i></div><div><div class="num">{{ class_count }}</div><div class="lbl">我的班级</div></div></div></div>
+    <div class="tw-card"><div class="tw-kpi"><div class="ico"><i class="bi bi-person-video3"></i></div><div><div class="num">{{ student_count }}</div><div class="lbl">在册学生</div></div></div></div>
+    <div class="tw-card"><div class="tw-kpi"><div class="ico"><i class="bi bi-stars"></i></div><div><div class="num">{{ total_points }}</div><div class="lbl">学生当前积分合计</div></div></div></div>
+    <div class="tw-card"><div class="tw-kpi"><div class="ico"><i class="bi bi-gift"></i></div><div><div class="num">{{ pending_orders }}</div><div class="lbl">待处理兑换</div></div></div></div>
+  </section>
+
+  <section class="tw-grid">
+    <div class="tw-card">
+      <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+        <div><h5 class="tw-head">近 7 天教学活动</h5><div class="tw-sub">按当前账号的数据记录统计，不含其他教师数据</div></div>
+        <span class="badge text-bg-light">实时数据</span>
+      </div>
+      <div class="tw-bars">
+        {% for day in chart_days %}
+        <div class="tw-day">
+          <div class="tw-pair" title="{{ day.label }}：积分 {{ day.points }}，评价 {{ day.evaluations }}">
+            <div class="tw-bar" style="height:{{ day.points_height }}%"></div>
+            <div class="tw-bar eval" style="height:{{ day.evaluations_height }}%"></div>
+          </div>
+          <small>{{ day.label }}</small>
+        </div>
+        {% endfor %}
+      </div>
+      <div class="tw-legend"><span><i class="tw-dot" style="background:#3b82f6"></i>积分净变化</span><span><i class="tw-dot" style="background:#14b8a6"></i>有效评价次数</span></div>
+      <div class="row g-2 mt-3">
+        <div class="col-4"><div class="p-2 rounded-3 bg-body-tertiary"><div class="fw-bold fs-5">{{ weekly_evaluations }}</div><div class="tw-sub">有效评价</div></div></div>
+        <div class="col-4"><div class="p-2 rounded-3 bg-body-tertiary"><div class="fw-bold fs-5">{{ weekly_grading }}</div><div class="tw-sub">阅卷记录</div></div></div>
+        <div class="col-4"><div class="p-2 rounded-3 bg-body-tertiary"><div class="fw-bold fs-5">{{ weekly_ai_calls }}</div><div class="tw-sub">AI 调用</div></div></div>
+      </div>
+    </div>
+
+    <div class="tw-card">
+      <h5 class="tw-head">智能待办与提醒</h5>
+      <div class="tw-sub">根据真实业务状态自动整理</div>
+      {% for notice in notices %}<div class="tw-alert"><i class="bi bi-lightbulb me-1 text-primary"></i>{{ notice }}</div>{% endfor %}
+      <div class="tw-actions">
+        <a class="tw-primary" href="{{ url_for('zhixu_class_pets') }}">班级与积分</a>
+        {% if current_user.has_perm('grading.use') %}<a class="tw-secondary" href="{{ url_for('grading_center') }}">AI 智能阅卷</a>{% endif %}
+        {% if current_user.has_perm('lockquiz.view') %}<a class="tw-secondary" href="{{ url_for('lq_report') }}">学习报表</a>{% endif %}
+      </div>
+    </div>
+  </section>
+
+  <section class="tw-grid mt-3">
+    <div class="tw-card">
+      <div class="d-flex justify-content-between align-items-center"><h5 class="tw-head">我的班级</h5><a class="small" href="{{ url_for('zhixu_class_pets') }}">管理班级</a></div>
+      {% if class_cards %}
+      <div class="tw-classes">
+        {% for cls in class_cards %}
+        <div class="tw-class"><strong>{{ cls.name }}</strong><small>{{ cls.grade or '未设置年级' }} · {{ cls.students }} 名学生</small></div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="text-muted small py-4">当前账号尚无班级数据。创建班级后，这里会自动展示真实统计。</div>
+      {% endif %}
+    </div>
+    <div class="tw-card">
+      <h5 class="tw-head">最近积分动态</h5>
+      {% if recent_activity %}
+      <div class="table-responsive">
+        <table class="tw-table"><thead><tr><th>学生 / 班级</th><th>变化</th><th>时间</th></tr></thead><tbody>
+        {% for row in recent_activity %}
+        <tr>
+          <td><strong>{{ row.student }}</strong><div class="tw-sub">{{ row.class_name }} · {{ row.note }}</div></td>
+          <td class="{{ 'tw-positive' if row.delta > 0 else 'tw-negative' if row.delta < 0 else '' }}">{{ '%+d'|format(row.delta) }}</td>
+          <td class="text-nowrap">{{ row.created_at }}</td>
+        </tr>
+        {% endfor %}
+        </tbody></table>
+      </div>
+      {% else %}<div class="text-muted small py-4">暂无积分流水记录。</div>{% endif %}
+    </div>
+  </section>
+  <div class="tw-sub mt-3">隐私提示：本工作台仅显示当前登录账号有权访问的数据；趋势图按日汇总，不公开学生个人排名。</div>
+</div>
+{% endblock %}

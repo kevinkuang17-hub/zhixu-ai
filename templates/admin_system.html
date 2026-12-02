@@ -3,7 +3,7 @@
 {% block page_title %}系统设置中心{% endblock %}
 {% block content %}
 <div class="container-fluid py-3" style="max-width:980px">
-  <div class="alert alert-info">品牌、备案及政策版本设置。ICP备案信息请填写真实有效的备案号，不得填写虚构信息。</div>
+  <div class="alert alert-info">品牌、备案及政策版本设置。ICP备案信息请填写真实有效的备案号，不得填写虚构信息。修改平台名称后，网站会立即更新；配置 GitHub 品牌同步凭据后，桌面端与 Chrome 插件会自动触发重新构建。</div>
   <form method="post" class="card border-0 shadow-sm rounded-4 p-4">
     {% for key,label,ph in [
       ('site_name','平台名称','知序 AI'),

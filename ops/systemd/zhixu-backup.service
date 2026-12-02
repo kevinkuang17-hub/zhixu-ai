@@ -1,0 +1,12 @@
+[Unit]
+Description=Zhixu AI daily database and media backup
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/local/sbin/zhixu-backup
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
