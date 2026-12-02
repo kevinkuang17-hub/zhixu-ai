@@ -59,13 +59,18 @@ backup(){
   local stamp
   stamp="$(date +%F-%H%M%S)"
   local out="$ROOT/data/backups/zhixu-${stamp}.tar.gz"
-  log "备份数据、媒体和环境配置"
-  tar -czf "$out" -C "$ROOT" data .env 2>/dev/null || {
-    rm -f "$out"
-    die "备份失败，请检查 data/.env"
-  }
-  chmod 600 "$out"
-  echo "备份完成：$out"
+  if docker inspect zhixu-mysql >/dev/null 2>&1 && [[ "$(docker inspect --format '{{.State.Running}}' zhixu-mysql 2>/dev/null || true)" == "true" ]]; then
+    log "执行 MySQL 逻辑备份"
+    bash "$ROOT/ops/zhixu-backup.sh"
+  else
+    log "执行 MySQL 切换前保护性归档（包含现有实例文件，不是 MySQL 逻辑备份）"
+    tar -czf "$out" -C "$ROOT" data .env 2>/dev/null || {
+      rm -f "$out"
+      die "备份失败，请检查 data/.env"
+    }
+    chmod 600 "$out"
+    echo "切换前保护性归档完成：$out"
+  fi
 }
 
 install_docker(){
@@ -271,9 +276,21 @@ open(p, "w", encoding="utf-8").write("\n".join(lines) + "\n")
 PY
   chmod 600 "$ROOT/.env"
 
-  log "启动知序 AI Docker 服务"
+  log "启动 MySQL 8.0 并等待健康状态"
   cd "$ROOT"
-  docker compose up -d --build --remove-orphans
+  docker compose up -d zhixu-mysql
+  local mysql_ready=0
+  for _ in $(seq 1 90); do
+    if [[ "$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{end}}' zhixu-mysql 2>/dev/null || true)" == "healthy" ]]; then
+      mysql_ready=1; break
+    fi
+    sleep 2
+  done
+  [[ "$mysql_ready" == 1 ]] || { docker compose logs --tail=100 zhixu-mysql; die "MySQL 未达到 healthy"; }
+  docker compose build zhixu-web
+  docker compose run --rm --no-deps zhixu-web python tools/migrate_sqlite_to_mysql.py --source /data/instance/zhixu-ai.db
+  log "启动 MySQL 版知序 AI"
+  docker compose up -d --remove-orphans
 
   local healthy=0
   for _ in $(seq 1 90); do
