@@ -65,6 +65,7 @@ class SchoolAcademicsBatch22Tests(unittest.TestCase):
 
     def test_academics_page_is_school_admin_write_teacher_read(self):
         route = self.source("school_academics")
+        self.assertIn("current_user.role in ('student', 'parent')", route)
         self.assertIn("_school_access(school_id)", route)
         self.assertIn("if not is_admin:", route)
         self.assertIn("courses_q = courses_q.filter_by(teacher_id=current_user.id)", route)
