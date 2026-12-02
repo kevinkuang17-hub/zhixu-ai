@@ -304,7 +304,7 @@ def register_school_routes(app):
             'school_manage.html', brand=A.get_setting('lq_brand', '') or '知序 AI',
             schools=schools, selected=selected, teachers=teachers, classes=classes,
             accounts=accounts, available_teachers=available_teachers, available_teacher_classes=available_teacher_classes, student_rows=student_rows,
-            issued_credentials=issued_credentials, error=message, csrf_token_value=session.get('_zhixu_csrf_token', ''),
+            issued_credentials=issued_credentials, error=message,
         )
 
     @app.route('/teacher/school-delivery', methods=['GET', 'POST'])
@@ -423,8 +423,7 @@ def register_school_routes(app):
             views.append({'submission': submission, 'student': student_account, 'answers': answers})
         return render_template('teacher_school_submissions.html', publication=publication,
                                assignment=assignment, submissions=views, questions=questions,
-                               max_score=max_score, brand=A.get_setting('lq_brand', '') or '知序 AI',
-                               csrf_token_value=session.get('_zhixu_csrf_token', ''))
+                               max_score=max_score, brand=A.get_setting('lq_brand', '') or '知序 AI')
 
     @app.route('/student/login', methods=['GET', 'POST'])
     def zhixu_student_login():
@@ -554,6 +553,7 @@ def register_school_routes(app):
             )
             db.session.add(row)
             db.session.commit()
+            A.log.info('student assignment submitted: student_account_id=%s publication_id=%s submission_id=%s', student.id, publication.id, row.id)
             return redirect(url_for('zhixu_student_home'))
         return render_template('student_assignment.html', brand='知序 AI', student=student,
                                assignment=assignment, publication=publication,
