@@ -93,6 +93,12 @@ class SchoolStudentBusinessTests(unittest.TestCase):
         self.assertIn("submitted[x.id].status == 'reviewed'", api)
         self.assertNotIn("answer_key_json", api)
 
+    def test_teacher_review_reads_and_updates_only_students_in_assignment_tenant_and_class(self):
+        review = self.source("school_assignment_review")
+        self.assertIn("ZhixuSchoolStudent.school_id == row.school_id", review)
+        self.assertIn("ZhixuSchoolStudent.class_id == row.class_id", review)
+        self.assertIn("ZhixuSchoolSubmission.id == submission_id", review)
+
     def test_student_assignment_page_never_loads_teacher_answer_key(self):
         page = self.source("student_assignment")
         self.assertNotIn("answer_key_json", page)
