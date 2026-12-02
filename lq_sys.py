@@ -29,7 +29,7 @@ import lq_app as A
 import lq_std
 from lq_models import (db, AuditLog, LoginFailLog, LoginTicket, LqNotice, LQ_PERMS, Setting, TrustDevice, User, AiTokenUsage, AiCallLog,
                        LqDevice, LqExam, LqUpdate, UserConsent, GradingApiToken, GradingRecord,
-                       ZhixuClass, ZhixuStudent, ZhixuPointLedger, ZhixuEvaluation, ZhixuShopOrder, TeacherAssignment, TeacherLessonPlan, TeacherQuestionBank)
+                       ZhixuClass, ZhixuStudent, ZhixuPointLedger, ZhixuEvaluation, ZhixuShopOrder, TeacherAssignment, TeacherLessonPlan, TeacherQuestionBank, ZhixuSchoolMembership)
 from teacher_planner import normalize_lesson_request, build_lesson_prompt
 from teacher_question_generator import normalize_question_request, build_question_prompt, parse_question_response
 from teacher_analytics import build_learning_analytics
@@ -69,6 +69,7 @@ def _nav():
                     'lq_books', 'lq_rewards', 'lq_updates', 'lq_settings'}
     pet_eps = {'zhixu_class_pets', 'lqf_pet', 'lqf_shop', 'lqf_report'}
     grading_eps = {'grading_center'}
+    school_eps = {'zhixu_school_manage', 'zhixu_school_health', 'zhixu_teacher_school_delivery', 'zhixu_teacher_school_submissions'}
     system_eps = {'notices', 'security', 'users', 'sys_settings', 'admin_system_settings',
                   'admin_permissions', 'admin_downloads', 'zhixu_release_status',
                   'zhixu_system_health', 'aiusage_page', 'oplog', 'download_center', 'admin_system_center'}
@@ -112,6 +113,13 @@ def _nav():
             it('lqf_report', '宠物成长报表', 'bi-graph-up', 'lqfam.view'),
         ]
         groups.append({'key':'pets','group':True,'label':'AI 宠物中心','icon':'bi-heart-pulse-fill','links':[x for x in links if x],'open':True})
+    elif ep in school_eps:
+        links = [
+            it('zhixu_school_manage', '学校管理中心', 'bi-buildings', 'school.manage'),
+            it('zhixu_school_health', '学校运行概览', 'bi-activity', 'school.manage'),
+            it('zhixu_teacher_school_delivery', '作业发布与收集', 'bi-send-check', 'teaching.assignments'),
+        ]
+        groups.append({'key':'school','group':True,'label':'学校协作系统','icon':'bi-buildings','links':[x for x in links if x],'open':True})
     elif ep in grading_eps or ep.startswith('grading_'):
         links = [it('grading_center', 'AI 智能阅卷', 'bi-clipboard2-check', 'grading.use')]
         groups.append({'key':'grading','group':True,'label':'AI 智能阅卷','icon':'bi-clipboard2-check-fill','links':[x for x in links if x],'open':True})
@@ -1709,10 +1717,14 @@ def app_portal():
     can_learning = current_user.has_perm('lockquiz.view')
     can_pets = current_user.has_perm('lqfam.view') or current_user.has_perm('lockquiz.view') or current_user.role == 'admin'
     can_grading = current_user.has_perm('grading.use') or current_user.role == 'admin'
+    memberships = ZhixuSchoolMembership.query.filter_by(user_id=current_user.id, status='active').all()
+    can_school_manage = current_user.has_perm('school.manage') or any(m.role in ('owner', 'admin') for m in memberships)
+    can_teacher_delivery = any(m.role in ('owner', 'admin', 'teacher') for m in memberships)
+    active_count = 1 + int(can_learning) + int(can_pets) + int(can_grading) + int(can_school_manage) + int(can_teacher_delivery)
     return render_template('app_portal.html', brand=get_brand(),
                            can_learning=can_learning, can_pets=can_pets,
-                           can_grading=can_grading,
-                           active_count=1 + int(can_learning) + int(can_pets) + int(can_grading))
+                           can_grading=can_grading, can_school_manage=can_school_manage,
+                           can_teacher_delivery=can_teacher_delivery, active_count=active_count)
 
 
 @app.route('/')
@@ -2595,3 +2607,8 @@ def _err(e):
 
 for _n9 in ('_safe_next', '_next_is_page', '_login_next_redirect', '_finish_login', 'login', 'sso', 'server_move_for', 'import_bundled_updates', 'ensure_schema'):
     setattr(A, _n9, globals()[_n9])
+
+
+# School and student platform routes are registered after the shared authentication/CSRF layer.
+from school_portal import register_school_routes as _register_school_routes
+_register_school_routes(app)
