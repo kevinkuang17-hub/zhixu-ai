@@ -77,10 +77,10 @@ def _nav():
                   'zhixu_system_health', 'aiusage_page', 'oplog', 'download_center', 'admin_system_center'}
 
     groups = []
-    if ep in {'student_portal', 'student_assignment', 'student_change_password'}:
+    if ep in {'student_portal', 'student_assignment', 'student_change_password', 'student_exam_results'}:
         links = [it('student_portal', '我的学习空间', 'bi-backpack2-fill')]
         groups.append({'key':'student','group':True,'label':'学生学习空间','icon':'bi-backpack2-fill','links':[x for x in links if x],'open':True})
-    elif ep in {'parent_portal', 'parent_change_password', 'parent_bind_invite', 'parent_leave_request_submit', 'parent_leave_request_cancel'}:
+    elif ep in {'parent_portal', 'parent_change_password', 'parent_bind_invite', 'parent_leave_request_submit', 'parent_leave_request_cancel', 'parent_exam_results'}:
         links = [it('parent_portal', '家庭学习总览', 'bi-people-fill')]
         groups.append({'key':'parent','group':True,'label':'家长中心','icon':'bi-people-fill','links':[x for x in links if x],'open':True})
     elif ep in {'school_center', 'school_detail', 'school_assignment_review'} or ep.startswith('school_'):
