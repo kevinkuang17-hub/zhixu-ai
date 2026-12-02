@@ -72,7 +72,7 @@ for candidate in data/instance/zhixu-ai.db data/instance/lockquiz.db; do
 done
 if [[ -n "$legacy" ]]; then
   say "导入旧数据库数据到 MySQL（源文件保留不删除）"
-  docker compose run --rm --no-deps zhixu-web python tools/migrate_legacy_sqlite_to_mysql.py --source "/data/instance/$(basename "$legacy")"
+  docker compose run -T --rm --no-deps --name "zhixu-mysql-migrate-$" zhixu-web python tools/migrate_legacy_sqlite_to_mysql.py --source "/data/instance/$(basename "$legacy")"
 else
   say "没有旧数据库文件，将创建全新 MySQL 数据结构"
 fi
