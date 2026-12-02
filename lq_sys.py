@@ -838,6 +838,7 @@ def school_assignment_review(assignment_id):
     return render_template('school_assignment_review.html', brand=get_brand(),
                            assignment=row, submissions=submissions, answers_by_id=answers_by_id,
                            questions=json.loads(row.questions_json or '[]'),
+                           answer_key=json.loads(row.answer_key_json or '{}').get('questions', {}),
                            total_points=float(json.loads(row.answer_key_json or '{}').get('total_points') or 0))
 
 
@@ -936,7 +937,8 @@ def student_assignment(assignment_id):
     answers = json.loads(existing.answers_json or '{}') if existing else {}
     return render_template('student_assignment.html', brand=get_brand(), profile=profile,
                            assignment=assignment, questions=questions, answers=answers,
-                           submission=existing, due_passed=due_passed)
+                           submission=existing, due_passed=due_passed,
+                           total_points=float(json.loads(assignment.answer_key_json or '{}').get('total_points') or 0))
 
 
 @app.route('/teacher/assignments/<int:assignment_id>/publish', methods=['POST'])
@@ -1035,6 +1037,8 @@ def school_api_create_class():
 def student_api_me():
     if current_user.role != 'student' or not current_user.has_perm('student.portal'):
         return jsonify(ok=False, error='permission_required'), 403
+    if current_user.is_initial_password:
+        return jsonify(ok=False, error='password_change_required'), 403
     profile = ZhixuSchoolStudent.query.filter_by(user_id=current_user.id, status='active').first_or_404()
     return jsonify(ok=True, student={'id': profile.id, 'display_name': profile.display_name,
                                      'student_no': profile.student_no,
@@ -1120,6 +1124,8 @@ def zhixu_release_status():
 @login_required
 def zhixu_teacher_workbench():
     """Private teacher dashboard; every metric is scoped to the signed-in owner."""
+    if current_user.role == 'student':
+        abort(403)
     owner_id = int(current_user.id)
     now = A.get_local_now()
     today = now.date()
