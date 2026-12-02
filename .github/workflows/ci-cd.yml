@@ -60,9 +60,78 @@ jobs:
           python tools/apply_brand.py --build-number 123
           python -c "import json; json.load(open('desktop/brand-config.json', encoding='utf-8')); json.load(open('chrome-extension/ai-grading-extension/manifest.json', encoding='utf-8'))"
 
+  mysql-schema:
+    name: Validate MySQL 8 schema
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_DATABASE: zhixu_ci
+          MYSQL_USER: zhixu_ci
+          MYSQL_PASSWORD: zhixu_ci_password
+          MYSQL_ROOT_PASSWORD: root_ci_password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot_ci_password --silent"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install minimal MySQL model dependencies
+        run: python -m pip install --disable-pip-version-check Flask-SQLAlchemy Flask-Login PyMySQL
+      - name: Create and inspect complete MySQL schema
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_PORT: 3306
+          MYSQL_DATABASE: zhixu_ci
+          MYSQL_USER: zhixu_ci
+          MYSQL_PASSWORD: zhixu_ci_password
+        run: |
+          python - <<'PY'
+          from sqlalchemy import create_engine, inspect, text
+          from sqlalchemy.engine import URL
+          import lq_models
+
+          url = URL.create(
+              "mysql+pymysql",
+              username="zhixu_ci",
+              password="zhixu_ci_password",
+              host="127.0.0.1",
+              port=3306,
+              database="zhixu_ci",
+              query={"charset": "utf8mb4"},
+          )
+          engine = create_engine(url, pool_pre_ping=True)
+          lq_models.db.metadata.create_all(engine)
+          inspector = inspect(engine)
+          tables = set(inspector.get_table_names())
+          required = {
+              "user", "setting", "audit_log", "zhixu_class", "zhixu_student",
+              "zhixu_point_ledger", "zhixu_evaluation", "zhixu_shop_item",
+              "zhixu_shop_order", "grading_record", "zhixu_schema_migration",
+          }
+          missing = sorted(required - tables)
+          if missing:
+              raise SystemExit("Missing MySQL tables: " + ", ".join(missing))
+          with engine.connect() as conn:
+              version = conn.execute(text("SELECT VERSION()")).scalar_one()
+          if "mariadb" in version.lower() or not version.startswith("8."):
+              raise SystemExit("MySQL 8 required, got: " + version)
+          print(f"MySQL schema OK: {len(tables)} tables on MySQL {version}")
+          engine.dispose()
+          PY
+
   build-windows:
     name: Build Windows desktop installer
-    needs: validate
+    needs: [validate, mysql-schema]
     if: github.event_name == 'push' || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: windows-latest
     outputs:
@@ -129,7 +198,7 @@ jobs:
 
   build-chrome:
     name: Package Chrome extension
-    needs: validate
+    needs: [validate, mysql-schema]
     if: github.event_name == 'push' || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     steps:
