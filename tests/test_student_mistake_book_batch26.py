@@ -26,7 +26,7 @@ class StudentMistakeBookBatch26Tests(unittest.TestCase):
     def test_sync_uses_existing_reviewed_objective_mistakes_and_preserves_status(self):
         source = ast.get_source_segment(self.routes, self.functions["_sync_student_mistake_book"])
         self.assertIn("_student_mistake_review(profile", source)
-        self.assertIn("row.status = 'new'", source)
+        self.assertIn("question_index=item['question_index'], status='new'", source)
         self.assertIn("last_seen_at", source)
         self.assertNotIn("row.status = 'reviewing'", source)
 
