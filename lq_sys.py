@@ -29,7 +29,7 @@ import lq_app as A
 import lq_std
 from lq_models import (db, AuditLog, LoginFailLog, LoginTicket, LqNotice, LQ_PERMS, Setting, TrustDevice, User, AiTokenUsage, AiCallLog,
                        LqDevice, LqExam, LqUpdate, UserConsent, GradingApiToken, GradingRecord,
-                       ZhixuClass, ZhixuStudent, ZhixuPointLedger, ZhixuEvaluation, ZhixuShopOrder, TeacherAssignment, TeacherLessonPlan, TeacherQuestionBank, ZhixuSchool, ZhixuSchoolMembership, ZhixuSchoolClass, ZhixuSchoolStudent, ZhixuSchoolAssignment, ZhixuSchoolSubmission, ZhixuParentStudentLink, ZhixuSchoolNotice, ZhixuSchoolNoticeRead, ZhixuSchoolAttendance)
+                       ZhixuClass, ZhixuStudent, ZhixuPointLedger, ZhixuEvaluation, ZhixuShopOrder, TeacherAssignment, TeacherLessonPlan, TeacherQuestionBank, ZhixuSchool, ZhixuSchoolMembership, ZhixuSchoolClass, ZhixuSchoolStudent, ZhixuSchoolAssignment, ZhixuSchoolSubmission, ZhixuParentStudentLink, ZhixuSchoolNotice, ZhixuSchoolNoticeRead, ZhixuSchoolAttendance, ZhixuSchoolLeaveRequest)
 from teacher_planner import normalize_lesson_request, build_lesson_prompt
 from teacher_question_generator import normalize_question_request, build_question_prompt, parse_question_response
 from teacher_analytics import build_learning_analytics
@@ -77,7 +77,7 @@ def _nav():
     if ep in {'student_portal', 'student_assignment', 'student_change_password'}:
         links = [it('student_portal', '我的学习空间', 'bi-backpack2-fill')]
         groups.append({'key':'student','group':True,'label':'学生学习空间','icon':'bi-backpack2-fill','links':[x for x in links if x],'open':True})
-    elif ep in {'parent_portal', 'parent_change_password', 'parent_bind_invite'}:
+    elif ep in {'parent_portal', 'parent_change_password', 'parent_bind_invite', 'parent_leave_request_submit', 'parent_leave_request_cancel'}:
         links = [it('parent_portal', '家庭学习总览', 'bi-people-fill')]
         groups.append({'key':'parent','group':True,'label':'家长中心','icon':'bi-people-fill','links':[x for x in links if x],'open':True})
     elif ep in {'school_center', 'school_detail', 'school_assignment_review'} or ep.startswith('school_'):
@@ -900,6 +900,85 @@ def school_detail(school_id):
             A.audit('update', 'school_student', target=student.student_no, detail='转入班级 %s' % classroom.name)
             flash('学生班级已调整。', 'success')
             return redirect(url_for('school_detail', school_id=school.id))
+        if action == 'review_parent_leave':
+            if is_admin:
+                abort(403)
+            try:
+                request_id = int(request.form.get('leave_request_id') or 0)
+            except (TypeError, ValueError):
+                abort(400)
+            leave_request = ZhixuSchoolLeaveRequest.query.filter_by(
+                id=request_id, school_id=school.id).first_or_404()
+            classroom = ZhixuSchoolClass.query.filter_by(
+                id=leave_request.class_id, school_id=school.id, status='active',
+                homeroom_teacher_id=current_user.id).first()
+            if not classroom:
+                abort(403)
+            if leave_request.status != 'pending':
+                flash('该请假申请已处理或已撤回，不能重复审批。', 'warning')
+                return redirect(url_for('school_detail', school_id=school.id))
+            decision = (request.form.get('decision') or '').strip()
+            review_note = (request.form.get('review_note') or '').strip()[:500]
+            if decision not in ('approve', 'reject'):
+                abort(400)
+            if decision == 'reject' and len(review_note) < 2:
+                flash('驳回申请时请填写至少 2 个字的说明。', 'warning')
+                return redirect(url_for('school_detail', school_id=school.id))
+            student = ZhixuSchoolStudent.query.filter_by(
+                id=leave_request.student_id, school_id=school.id, status='active',
+                class_id=classroom.id).first()
+            parent_link = ZhixuParentStudentLink.query.filter_by(
+                parent_user_id=leave_request.parent_user_id,
+                student_id=leave_request.student_id, school_id=school.id,
+                status='active').first()
+            if (not student or student.guardian_consent_revoked_at is not None
+                    or not parent_link or not parent_link.parent.is_active):
+                flash('学生或监护人绑定状态已变化，暂不能处理该申请。', 'warning')
+                return redirect(url_for('school_detail', school_id=school.id))
+            now = A.get_local_now()
+            if decision == 'approve':
+                existing = ZhixuSchoolAttendance.query.filter_by(
+                    school_id=school.id, student_id=student.id,
+                    session_name=leave_request.session_name
+                ).filter(
+                    ZhixuSchoolAttendance.attendance_date >= leave_request.start_date,
+                    ZhixuSchoolAttendance.attendance_date <= leave_request.end_date
+                ).all()
+                if existing:
+                    flash('申请日期已有考勤记录。系统未覆盖原考勤，请先核对后再处理。', 'warning')
+                    return redirect(url_for('school_detail', school_id=school.id))
+                day = leave_request.start_date
+                while day <= leave_request.end_date:
+                    db.session.add(ZhixuSchoolAttendance(
+                        school_id=school.id, class_id=classroom.id, student_id=student.id,
+                        attendance_date=day, session_name=leave_request.session_name,
+                        status='leave',
+                        remark=('家长请假申请 #%s（%s）' % (
+                            leave_request.id, leave_request.leave_type))[:500],
+                        marked_by_id=current_user.id, marked_at=now, updated_at=now))
+                    day += timedelta(days=1)
+                leave_request.status = 'approved'
+                audit_action = 'approve'
+                flash_message = '请假已批准，并已同步生成对应考勤记录。'
+            else:
+                leave_request.status = 'rejected'
+                audit_action = 'reject'
+                flash_message = '请假申请已驳回。'
+            leave_request.reviewed_by_id = current_user.id
+            leave_request.reviewed_at = now
+            leave_request.review_note = review_note
+            try:
+                db.session.commit()
+            except IntegrityError:
+                db.session.rollback()
+                flash('考勤记录发生并发冲突，申请未处理；请刷新页面重新核对。', 'warning')
+                return redirect(url_for('school_detail', school_id=school.id))
+            A.audit(audit_action, 'school_parent_leave', target=str(leave_request.id),
+                    detail='%s；%s 至 %s；%s' % (
+                        student.student_no, leave_request.start_date.isoformat(),
+                        leave_request.end_date.isoformat(), review_note or '无补充说明'))
+            flash(flash_message, 'success')
+            return redirect(url_for('school_detail', school_id=school.id))
         if action == 'mark_attendance':
             try:
                 student_id = int(request.form.get('attendance_student_id') or 0)
@@ -1209,6 +1288,12 @@ def school_detail(school_id):
     school_attendance = attendance_query.order_by(
         ZhixuSchoolAttendance.attendance_date.desc(),
         ZhixuSchoolAttendance.marked_at.desc()).limit(30).all()
+    leave_requests_query = ZhixuSchoolLeaveRequest.query.filter_by(school_id=school.id)
+    if not is_admin:
+        leave_requests_query = leave_requests_query.filter(
+            ZhixuSchoolLeaveRequest.class_id.in_(class_ids))
+    school_leave_requests = leave_requests_query.order_by(
+        ZhixuSchoolLeaveRequest.requested_at.desc()).limit(50).all()
     one_time_parent_invite = session.pop('parent_invite_once', None)
     if one_time_parent_invite and one_time_parent_invite.get('school_id') != school.id:
         one_time_parent_invite = None
@@ -1216,7 +1301,7 @@ def school_detail(school_id):
         classes=classes, members=members, students=students, assignments=assignments,
         school_analytics=school_analytics, is_admin=is_admin, parent_links=parent_links,
         school_notices=school_notices, school_notice_stats=school_notice_stats,
-        school_attendance=school_attendance,
+        school_attendance=school_attendance, school_leave_requests=school_leave_requests,
         attendance_today=A.get_local_now().strftime('%Y-%m-%d'),
         one_time_parent_invite=one_time_parent_invite)
 
@@ -1586,6 +1671,10 @@ def _parent_child_overview(parent_user):
         for attendance in attendance_rows:
             if attendance.status in attendance_summary:
                 attendance_summary[attendance.status] += 1
+        leave_requests = ZhixuSchoolLeaveRequest.query.filter_by(
+            school_id=link.school_id, student_id=profile.id,
+            parent_user_id=parent_user.id
+        ).order_by(ZhixuSchoolLeaveRequest.requested_at.desc()).limit(10).all()
         assignment_items = []
         for assignment in assignments:
             submission = submissions.get(assignment.id)
@@ -1602,6 +1691,7 @@ def _parent_child_overview(parent_user):
             'link': link, 'profile': profile, 'school': school, 'classroom': classroom,
             'report': _student_learning_report(profile), 'assignments': assignment_items,
             'attendance_summary': attendance_summary, 'attendance_records': attendance_rows[:10],
+            'leave_requests': leave_requests,
         })
     return children
 
@@ -1710,6 +1800,94 @@ def parent_bind_invite():
     A.audit('request', 'parent_student_link', target=current_user.username,
             detail='提交学校家长绑定审核；关系ID %s' % link.id, user=current_user)
     flash('绑定申请已提交，学校审核通过后即可查看孩子的学习信息。', 'success')
+    return redirect(url_for('parent_portal'))
+
+
+@app.route('/parent/leave-requests', methods=['POST'])
+@login_required
+def parent_leave_request_submit():
+    if current_user.role != 'parent' or not current_user.has_perm('parent.portal'):
+        abort(403)
+    if current_user.is_initial_password:
+        return redirect(url_for('parent_change_password'))
+    try:
+        student_id = int(request.form.get('student_id') or 0)
+    except (TypeError, ValueError):
+        abort(400)
+    student = ZhixuSchoolStudent.query.filter_by(
+        id=student_id, status='active').first()
+    if not student or student.guardian_consent_revoked_at is not None:
+        abort(404)
+    link = ZhixuParentStudentLink.query.filter_by(
+        parent_user_id=current_user.id, student_id=student.id,
+        school_id=student.school_id, status='active').first()
+    school = ZhixuSchool.query.filter_by(id=student.school_id, status='active').first()
+    classroom = ZhixuSchoolClass.query.filter_by(
+        id=student.class_id, school_id=student.school_id, status='active').first()
+    if (not link or not school or not classroom or link.parent.role != 'parent'
+            or not link.parent.is_active or link.student_id != student.id):
+        abort(404)
+    try:
+        start_date = datetime.strptime((request.form.get('start_date') or '').strip(), '%Y-%m-%d').date()
+        end_date = datetime.strptime((request.form.get('end_date') or '').strip(), '%Y-%m-%d').date()
+    except ValueError:
+        flash('请填写有效的请假开始和结束日期。', 'warning')
+        return redirect(url_for('parent_portal'))
+    today = A.get_local_now().date()
+    if (start_date < today or start_date > today + timedelta(days=180)
+            or end_date < start_date or (end_date - start_date).days > 29):
+        flash('请假日期须从今天起 180 天内，且单次申请最多 30 天。', 'warning')
+        return redirect(url_for('parent_portal'))
+    session_name = (request.form.get('session_name') or 'full_day').strip()
+    leave_type = (request.form.get('leave_type') or 'other').strip()
+    reason = (request.form.get('reason') or '').strip()[:500]
+    if session_name not in ('morning', 'afternoon', 'full_day'):
+        flash('请选择有效的请假时段。', 'warning')
+        return redirect(url_for('parent_portal'))
+    if leave_type not in ('sick', 'personal', 'family', 'other') or len(reason) < 2:
+        flash('请选择请假类型，并填写至少 2 个字的简要原因。', 'warning')
+        return redirect(url_for('parent_portal'))
+    overlap = ZhixuSchoolLeaveRequest.query.filter(
+        ZhixuSchoolLeaveRequest.student_id == student.id,
+        ZhixuSchoolLeaveRequest.status.in_(('pending', 'approved')),
+        ZhixuSchoolLeaveRequest.start_date <= end_date,
+        ZhixuSchoolLeaveRequest.end_date >= start_date
+    ).first()
+    if overlap:
+        flash('该日期范围已有待审批或已批准的请假申请，请先核对原申请。', 'warning')
+        return redirect(url_for('parent_portal'))
+    leave_request = ZhixuSchoolLeaveRequest(
+        school_id=school.id, class_id=classroom.id, student_id=student.id,
+        parent_user_id=current_user.id, start_date=start_date, end_date=end_date,
+        session_name=session_name, leave_type=leave_type, reason=reason,
+        status='pending', requested_at=A.get_local_now())
+    db.session.add(leave_request)
+    db.session.commit()
+    A.audit('request', 'school_parent_leave', target=str(leave_request.id),
+            detail='%s；%s 至 %s；%s' % (
+                student.student_no, start_date.isoformat(), end_date.isoformat(), leave_type),
+            user=current_user)
+    flash('请假申请已提交，班主任审批后会显示处理结果。', 'success')
+    return redirect(url_for('parent_portal'))
+
+
+@app.route('/parent/leave-requests/<int:request_id>/cancel', methods=['POST'])
+@login_required
+def parent_leave_request_cancel(request_id):
+    if current_user.role != 'parent' or not current_user.has_perm('parent.portal'):
+        abort(403)
+    if current_user.is_initial_password:
+        return redirect(url_for('parent_change_password'))
+    leave_request = ZhixuSchoolLeaveRequest.query.filter_by(
+        id=request_id, parent_user_id=current_user.id).first_or_404()
+    if leave_request.status != 'pending':
+        flash('只有待审批的请假申请可以撤回。', 'warning')
+    else:
+        leave_request.status = 'cancelled'
+        db.session.commit()
+        A.audit('cancel', 'school_parent_leave', target=str(leave_request.id),
+                detail='家长撤回待审批申请', user=current_user)
+        flash('请假申请已撤回。', 'success')
     return redirect(url_for('parent_portal'))
 
 
@@ -3573,6 +3751,7 @@ def _parent_role_gate():
         return redirect(url_for('login'))
     allowed = {
         'parent_portal', 'parent_change_password', 'parent_bind_invite', 'parent_notice_read',
+        'parent_leave_request_submit', 'parent_leave_request_cancel',
         'login', 'logout', 'session_ping', 'legal_terms', 'legal_privacy',
         'static', 'favicon', 'healthz', 'std_page_js', 'std_head_css', 'std_js', 'std_css',
     }
