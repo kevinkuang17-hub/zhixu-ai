@@ -2,9 +2,9 @@
 set -Eeuo pipefail
 umask 077
 
-APP_DIR="/root/zhixu-ai"
+APP_DIR="/opt/zhixu-ai"
 INCOMING="/home/zhixu-deploy/incoming"
-BACKUP_ROOT="/root/zhixu-ai-cicd-backups"
+BACKUP_ROOT="/opt/zhixu-ai-cicd-backups"
 SOURCE_ARCHIVE="$INCOMING/source.tar.gz"
 ASSET_ARCHIVE="$INCOMING/assets.tar.gz"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
