@@ -271,9 +271,15 @@ jobs:
           path: release-assets/chrome
       - name: Generate verified release manifest
         run: python tools/release_manifest.py release-assets
-      - name: Prepare source and release archives
+      - name: Prepare version-aligned source and release archives
+        env:
+          RELEASE_VERSION: ${{ needs.build-windows.outputs.version }}
         run: |
-          git archive --format=tar.gz --output=source.tar.gz "${{ github.sha }}"
+          set -euo pipefail
+          mkdir -p source-tree
+          git archive --format=tar "${{ github.sha }}" | tar -xf - -C source-tree
+          printf '%s\n' "$RELEASE_VERSION" > source-tree/VERSION
+          tar -czf source.tar.gz -C source-tree .
           tar -czf assets.tar.gz -C release-assets .
       - name: Configure restricted SSH deployment
         env:
