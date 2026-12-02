@@ -8,6 +8,7 @@
 ## 当前架构
 
 - Flask + SQLAlchemy + PyMySQL，MySQL 8.0 / InnoDB / utf8mb4。
+- 登录后统一进入应用门户 /apps；教师、学习、宠物、阅卷和系统管理使用按业务路由切换的独立侧栏。学校管理与学生门户入口保留但未启用。UI 规范见 docs/APP_PORTAL_AND_UI.md。
 - Docker Compose 使用独立 zhixu-mysql 服务和命名卷 zhixu_mysql_data；3306 不映射到宿主机或公网。
 - 应用只使用 zhixu_app 数据库账号；root 密码仅用于 MySQL 容器初始化。
 - 数据库连接池启用 pool_pre_ping、连接回收及 READ COMMITTED。
