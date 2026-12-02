@@ -25,6 +25,7 @@ CONSENT_VERSION = 'zhixu-student-privacy-v1'
 STUDENT_SESSION_KEY = '_zhixu_student_id'
 STUDENT_VERSION_KEY = '_zhixu_student_version'
 STUDENT_CSRF_KEY = '_zhixu_student_csrf'
+STUDENT_LOGIN_AT = '_zhixu_student_login_at'
 
 
 def _now():
@@ -52,6 +53,12 @@ def _student():
     if not sid or not version:
         return None
     row = db.session.get(ZhixuStudentAccount, sid)
+    login_at = session.get(STUDENT_LOGIN_AT, 0)
+    if login_at and (_now().timestamp() - float(login_at)) > 4 * 60 * 60:
+        session.pop(STUDENT_SESSION_KEY, None)
+        session.pop(STUDENT_VERSION_KEY, None)
+        session.pop(STUDENT_LOGIN_AT, None)
+        return None
     if (not row or row.status != 'active' or not row.guardian_consent_at
             or row.session_version != version):
         session.pop(STUDENT_SESSION_KEY, None)
@@ -239,6 +246,7 @@ def register_school_routes(app):
                         id=int(request.form.get('account_id') or 0), school_id=school_id
                     ).first_or_404()
                     account.guardian_consent_at = None
+                    account.guardian_consent_revoked_at = _now()
                     account.status = 'suspended'
                     account.session_version += 1
                     db.session.commit()
@@ -440,6 +448,7 @@ def register_school_routes(app):
                 session.permanent = True
                 session[STUDENT_SESSION_KEY] = account.id
                 session[STUDENT_VERSION_KEY] = account.session_version
+                session[STUDENT_LOGIN_AT] = _now().timestamp()
                 session[STUDENT_CSRF_KEY] = secrets.token_urlsafe(32)
                 account.last_login_at = _now()
                 db.session.commit()
@@ -454,6 +463,7 @@ def register_school_routes(app):
         if _student():
             session.pop(STUDENT_SESSION_KEY, None)
             session.pop(STUDENT_VERSION_KEY, None)
+            session.pop(STUDENT_LOGIN_AT, None)
             session.pop(STUDENT_CSRF_KEY, None)
         return redirect(url_for('zhixu_student_login'))
 
@@ -527,7 +537,8 @@ def register_school_routes(app):
             answers = {}
             for i, question in enumerate(questions):
                 key = 'answer_%s' % i
-                value = request.form.get(key, '').strip()
+                values = request.form.getlist(key)
+                value = ', '.join(v.strip() for v in values if v.strip())
                 if len(value) > 4000:
                     abort(400, description='单题答案过长。')
                 if value:
@@ -549,14 +560,18 @@ def register_school_routes(app):
     @app.route('/school/health')
     @login_required
     def zhixu_school_health():
-        if not current_user.has_perm('school.manage'):
+        member_rows = ZhixuSchoolMembership.query.filter_by(user_id=current_user.id, status='active').all()
+        if not current_user.has_perm('school.manage') and not any(m.role in ('owner', 'admin') for m in member_rows):
             abort(403)
+        school_ids = [m.school_id for m in member_rows if m.role in ('owner', 'admin')]
+        if current_user.role == 'admin' or current_user.has_perm('school.manage'):
+            school_ids = [s.id for s in ZhixuSchool.query.all()]
         counts = {
-            'schools': ZhixuSchool.query.count(),
-            'members': ZhixuSchoolMembership.query.filter_by(status='active').count(),
-            'classes': ZhixuSchoolClass.query.filter_by(status='active').count(),
-            'student_accounts': ZhixuStudentAccount.query.count(),
-            'published_assignments': ZhixuSchoolPublication.query.filter_by(status='published').count(),
-            'submissions': ZhixuStudentSubmission.query.count(),
+            'schools': len(school_ids),
+            'members': ZhixuSchoolMembership.query.filter(ZhixuSchoolMembership.school_id.in_(school_ids), ZhixuSchoolMembership.status == 'active').count() if school_ids else 0,
+            'classes': ZhixuSchoolClass.query.filter(ZhixuSchoolClass.school_id.in_(school_ids), ZhixuSchoolClass.status == 'active').count() if school_ids else 0,
+            'student_accounts': ZhixuStudentAccount.query.filter(ZhixuStudentAccount.school_id.in_(school_ids)).count() if school_ids else 0,
+            'published_assignments': ZhixuSchoolPublication.query.filter(ZhixuSchoolPublication.school_id.in_(school_ids), ZhixuSchoolPublication.status == 'published').count() if school_ids else 0,
+            'submissions': db.session.query(ZhixuStudentSubmission.id).join(ZhixuSchoolPublication, ZhixuSchoolPublication.id == ZhixuStudentSubmission.publication_id).filter(ZhixuSchoolPublication.school_id.in_(school_ids)).count() if school_ids else 0,
         }
         return jsonify(ok=True, counts=counts, database='mysql', privacy_consent_required=True)
