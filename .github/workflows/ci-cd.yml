@@ -18,6 +18,23 @@ jobs:
   validate:
     name: Validate source
     runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root-test-password
+          MYSQL_DATABASE: zhixu_test
+          MYSQL_USER: zhixu_test
+          MYSQL_PASSWORD: test-app-password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot-test-password --silent"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=15
+    env:
+      LQ_DB_URI: mysql+pymysql://zhixu_test:test-app-password@127.0.0.1:3306/zhixu_test?charset=utf8mb4
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -50,7 +67,7 @@ jobs:
           test -s tools/release_manifest.py
           test -s tools/publish_chrome_store.py
       - name: Validate operational shell scripts
-        run: bash -n ops/zhixu-deploy-root.sh ops/setup-github-deploy.sh ops/zhixu-backup.sh
+        run: bash -n ops/zhixu-deploy-root.sh ops/setup-github-deploy.sh ops/zhixu-backup.sh manage.sh
       - name: Run release manifest unit tests
         run: python -m unittest discover -s tests -v
       - name: Check desktop JavaScript syntax
