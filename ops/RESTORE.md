@@ -32,7 +32,7 @@ VPS 初始化后会安装 systemd timer，每天约 03:30（服务器本地时�
 2. 先将当前实例备份到独立位置，然后停止应用：
 
        cd /root/zhixu-ai
-       sudo bash manage.sh backup
+       sudo /usr/local/sbin/zhixu-backup
        docker compose stop zhixu-web
 
 3. 将选定归档解压到隔离临时目录并检查内容：
