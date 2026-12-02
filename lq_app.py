@@ -86,10 +86,44 @@ def _secret_key():
 
 app.secret_key = _secret_key()
 _LEGACY_SECRET = app.secret_key
+def _mysql_database_url():
+    """Production database is MySQL only. SQLite URLs are rejected rather than silently used."""
+    from sqlalchemy.engine import URL, make_url
+
+    configured = (os.environ.get('LQ_DB_URI') or '').strip()
+    if configured:
+        parsed = make_url(configured)
+        if parsed.get_backend_name() != 'mysql' or parsed.drivername != 'mysql+pymysql':
+            raise RuntimeError('知序 AI 仅支持 MySQL 8；请移除 SQLite LQ_DB_URI 并配置 MYSQL_* 环境变量')
+        return parsed
+
+    user = (os.environ.get('MYSQL_USER') or '').strip()
+    password = os.environ.get('MYSQL_PASSWORD') or ''
+    database = (os.environ.get('MYSQL_DATABASE') or '').strip()
+    if not user or not password or not database:
+        raise RuntimeError('MySQL 配置不完整：必须设置 MYSQL_USER、MYSQL_PASSWORD、MYSQL_DATABASE')
+    return URL.create(
+        'mysql+pymysql',
+        username=user,
+        password=password,
+        host=(os.environ.get('MYSQL_HOST') or 'db').strip(),
+        port=int(os.environ.get('MYSQL_PORT') or '3306'),
+        database=database,
+        query={'charset': 'utf8mb4'},
+    )
+
+
 app.config.update(
-    SQLALCHEMY_DATABASE_URI=os.environ.get('LQ_DB_URI') or ('sqlite:///' + os.path.join(INSTANCE, 'lockquiz.db')),
+    SQLALCHEMY_DATABASE_URI=_mysql_database_url(),
     SQLALCHEMY_TRACK_MODIFICATIONS=False,
-    SQLALCHEMY_ENGINE_OPTIONS={'pool_pre_ping': True, 'pool_recycle': 1800},
+    SQLALCHEMY_ENGINE_OPTIONS={
+        'pool_pre_ping': True,
+        'pool_recycle': 1800,
+        'pool_size': max(2, int(os.environ.get('MYSQL_POOL_SIZE', '5'))),
+        'max_overflow': max(0, int(os.environ.get('MYSQL_MAX_OVERFLOW', '10'))),
+        'pool_timeout': 30,
+        'isolation_level': 'READ COMMITTED',
+    },
     SESSION_COOKIE_NAME='lq_s',
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE='Lax',
@@ -99,28 +133,7 @@ app.config.update(
     JSON_AS_ASCII=False,
 )
 app.json.ensure_ascii = False
-if app.config['SQLALCHEMY_DATABASE_URI'].startswith('sqlite'):
-    app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {'connect_args': {'timeout': 30, 'check_same_thread': False}}
-elif app.config['SQLALCHEMY_DATABASE_URI'].startswith('mysql'):
-    # 同 CRM：MySQL 用「读已提交」（默认「可重复读」下挂着事务的连接看不到别处刚提交的改动：后台批改 / 字幕 / AI 台词写了页面读不到）；
-    # 池子放大（后台线程 + 请求一起用）；半小时换一次连接（MySQL 默认 8 小时断开空闲连接）
-    app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {'pool_pre_ping': True, 'pool_recycle': 1800, 'pool_size': 10, 'max_overflow': 40,
-                                               'pool_timeout': 30, 'isolation_level': 'READ COMMITTED'}
 db.init_app(app)
-if app.config['SQLALCHEMY_DATABASE_URI'].startswith('sqlite'):
-    from sqlalchemy import event as _sa_event
-
-    def _sqlite_pragmas(dbapi_conn, _rec):
-        # SQLite：WAL（读不挡写）+ 等锁 15 秒；后台线程（AI 台词 / 字幕 / 每日课）和网页请求同时写时不报 database is locked
-        cur = dbapi_conn.cursor()
-        try:
-            cur.execute('PRAGMA journal_mode=WAL')
-            cur.execute('PRAGMA busy_timeout=15000')
-            cur.execute('PRAGMA synchronous=NORMAL')
-        finally:
-            cur.close()
-    with app.app_context():
-        _sa_event.listen(db.engine, 'connect', _sqlite_pragmas)
 logging.basicConfig(level=logging.INFO, format='%(asctime)s [%(levelname)s] %(message)s')
 log = logging.getLogger('lq')
 
