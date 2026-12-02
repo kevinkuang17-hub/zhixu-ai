@@ -1148,6 +1148,25 @@ class ZhixuShopOrder(db.Model):
     handled_at = db.Column(db.DateTime)
 
 
+# ═══════ 知序 AI · 教师作业中心 ═══════
+class TeacherAssignment(db.Model):
+    """Teacher-owned assignment draft; student delivery/submission is a separate future interface."""
+    __tablename__ = 'teacher_assignment'
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False, index=True)
+    class_id = db.Column(db.Integer, db.ForeignKey('zhixu_class.id'), index=True)
+    title = db.Column(db.String(160), nullable=False)
+    grade = db.Column(db.String(80), default='')
+    subject = db.Column(db.String(80), default='')
+    topic = db.Column(db.String(300), default='')
+    instructions = db.Column(db.String(1000), default='')
+    due_date = db.Column(db.String(10), default='')
+    questions_json = db.Column(db.Text, nullable=False, default='[]')
+    status = db.Column(db.String(16), nullable=False, default='draft', index=True)
+    created_at = db.Column(db.DateTime, default=local_now, nullable=False, index=True)
+    updated_at = db.Column(db.DateTime, default=local_now, nullable=False)
+
+
 # ═══════ 知序 AI · AI 阅卷中心 ═══════
 class GradingApiToken(db.Model):
     __tablename__ = 'grading_api_token'
