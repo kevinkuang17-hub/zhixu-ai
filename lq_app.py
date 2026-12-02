@@ -87,9 +87,9 @@ def _secret_key():
 app.secret_key = _secret_key()
 _LEGACY_SECRET = app.secret_key
 app.config.update(
-    SQLALCHEMY_DATABASE_URI=os.environ.get('LQ_DB_URI') or ('sqlite:///' + os.path.join(INSTANCE, 'lockquiz.db')),
+    SQLALCHEMY_DATABASE_URI=os.environ.get('LQ_DB_URI', '').strip(),
     SQLALCHEMY_TRACK_MODIFICATIONS=False,
-    SQLALCHEMY_ENGINE_OPTIONS={'pool_pre_ping': True, 'pool_recycle': 1800},
+    SQLALCHEMY_ENGINE_OPTIONS={'pool_pre_ping': True, 'pool_recycle': 1800, 'pool_size': 10, 'max_overflow': 40, 'pool_timeout': 30, 'isolation_level': 'READ COMMITTED'},
     SESSION_COOKIE_NAME='lq_s',
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE='Lax',
@@ -99,13 +99,10 @@ app.config.update(
     JSON_AS_ASCII=False,
 )
 app.json.ensure_ascii = False
-if app.config['SQLALCHEMY_DATABASE_URI'].startswith('sqlite'):
-    app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {'connect_args': {'timeout': 30, 'check_same_thread': False}}
-elif app.config['SQLALCHEMY_DATABASE_URI'].startswith('mysql'):
-    # 同 CRM：MySQL 用「读已提交」（默认「可重复读」下挂着事务的连接看不到别处刚提交的改动：后台批改 / 字幕 / AI 台词写了页面读不到）；
-    # 池子放大（后台线程 + 请求一起用）；半小时换一次连接（MySQL 默认 8 小时断开空闲连接）
-    app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {'pool_pre_ping': True, 'pool_recycle': 1800, 'pool_size': 10, 'max_overflow': 40,
-                                               'pool_timeout': 30, 'isolation_level': 'READ COMMITTED'}
+_db_uri = app.config['SQLALCHEMY_DATABASE_URI']
+if not (_db_uri.startswith('mysql+pymysql://') or _db_uri.startswith('mysql://')):
+    raise RuntimeError('知序 AI 生产环境仅支持 MySQL；请设置有效的 LQ_DB_URI。')
+
 db.init_app(app)
 if app.config['SQLALCHEMY_DATABASE_URI'].startswith('sqlite'):
     from sqlalchemy import event as _sa_event
