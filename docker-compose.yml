@@ -24,6 +24,8 @@ services:
       LQ_CRM_KEY: ""
       LQ_COOKIE_SECURE: ${LQ_COOKIE_SECURE:-0}
       LQ_WORKERS: ${LQ_WORKERS:-1}
+      ZHIXU_GITHUB_TOKEN: ${ZHIXU_GITHUB_TOKEN:-}
+      ZHIXU_GITHUB_REPOSITORY: ${ZHIXU_GITHUB_REPOSITORY:-kevinkuang17-hub/zhixu-ai}
       TZ: Asia/Shanghai
     healthcheck:
       test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5098/healthz', timeout=4)"]
