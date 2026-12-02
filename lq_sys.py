@@ -313,13 +313,30 @@ def admin_system_settings():
     keys = ('site_name', 'site_tagline', 'site_icp', 'site_copyright', 'site_contact',
             'site_announcement', 'terms_version', 'privacy_version')
     if request.method == 'POST':
+        old_brand = get_brand()
+        requested_brand = (request.form.get('site_name') or '').strip()
+        if requested_brand and (
+            len(requested_brand) < 2 or len(requested_brand) > 40
+            or any(ord(ch) < 32 or ch in '<>"\'' for ch in requested_brand)
+        ):
+            flash('平台名称需为 2-40 个字符，且不能包含控制字符或 HTML 特殊符号', 'danger')
+            return redirect(url_for('admin_system_settings'))
         for key in keys:
             val = (request.form.get(key) or '').strip()[:500]
             A.set_setting(key, val)
-        if (request.form.get('site_name') or '').strip():
-            A.set_setting('lq_brand', (request.form.get('site_name') or '').strip()[:80])
-        A.audit('edit', 'system', target='系统设置', detail='更新品牌、备案及政策版本')
-        flash('系统设置已保存', 'success')
+        if requested_brand:
+            A.set_setting('lq_brand', requested_brand)
+        new_brand = get_brand()
+        sync_note = ''
+        if new_brand != old_brand:
+            synced, sync_note = _persist_brand_config_to_github(new_brand)
+            if synced:
+                flash('网站品牌已更新；' + sync_note, 'success')
+            else:
+                flash('网站品牌已即时更新；' + sync_note, 'warning')
+        else:
+            flash('系统设置已保存', 'success')
+        A.audit('edit', 'system', target='系统设置', detail='更新品牌、备案及政策版本' + (('；' + sync_note) if sync_note else ''))
         return redirect(url_for('admin_system_settings'))
     vals = {k: A.get_setting(k, '') or '' for k in keys}
     return render_template('admin_system.html', vals=vals, version=A.VERSION)
