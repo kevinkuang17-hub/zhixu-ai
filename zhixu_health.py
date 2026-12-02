@@ -19,8 +19,11 @@ def collect_health(A, db, clients):
         checks.append(dict(label=label, state=state, detail=detail, advice=advice))
 
     try:
-        db.session.execute(text('SELECT 1'))
-        add('数据库', 'ok', '只读连接检查通过')
+        db_uri = str(A.app.config.get('SQLALCHEMY_DATABASE_URI') or '')
+        if not db_uri.startswith(('mysql+pymysql://', 'mysql://')):
+            raise RuntimeError('非 MySQL 数据库配置')
+        db.session.execute(text('SELECT VERSION()'))
+        add('数据库', 'ok', 'MySQL 连接检查通过')
     except Exception:
         db.session.rollback()
         add('数据库', 'error', '连接检查失败', '检查应用日志及数据库服务。')
