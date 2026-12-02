@@ -921,19 +921,14 @@ def school_detail(school_id):
             if session_name not in ('morning', 'afternoon', 'full_day') or status not in ('present', 'late', 'absent', 'leave'):
                 flash('考勤时段或状态无效。', 'warning')
                 return redirect(url_for('school_detail', school_id=school.id))
+            allowed_classes = ZhixuSchoolClass.query.filter_by(
+                school_id=school.id, status='active')
+            if not is_admin:
+                allowed_classes = allowed_classes.filter_by(homeroom_teacher_id=current_user.id)
+            allowed_ids = [row.id for row in allowed_classes.all()]
             student = ZhixuSchoolStudent.query.filter_by(
                 id=student_id, school_id=school.id, status='active'
-            ).filter(ZhixuSchoolStudent.class_id.in_(class_ids if 'class_ids' in locals() else [-1])).first()
-            if not student:
-                # The class scope is rebuilt here because POST handling precedes the page's normal class query.
-                allowed_classes = ZhixuSchoolClass.query.filter_by(
-                    school_id=school.id, status='active')
-                if not is_admin:
-                    allowed_classes = allowed_classes.filter_by(homeroom_teacher_id=current_user.id)
-                allowed_ids = [row.id for row in allowed_classes.all()]
-                student = ZhixuSchoolStudent.query.filter_by(
-                    id=student_id, school_id=school.id, status='active'
-                ).filter(ZhixuSchoolStudent.class_id.in_(allowed_ids or [-1])).first()
+            ).filter(ZhixuSchoolStudent.class_id.in_(allowed_ids or [-1])).first()
             if not student:
                 abort(404)
             classroom = ZhixuSchoolClass.query.filter_by(
@@ -1586,7 +1581,7 @@ def _parent_child_overview(parent_user):
         ).order_by(
             ZhixuSchoolAttendance.attendance_date.desc(),
             ZhixuSchoolAttendance.marked_at.desc()
-        ).limit(30).all()
+        ).limit(100).all()
         attendance_summary = {'present': 0, 'late': 0, 'absent': 0, 'leave': 0}
         for attendance in attendance_rows:
             if attendance.status in attendance_summary:
