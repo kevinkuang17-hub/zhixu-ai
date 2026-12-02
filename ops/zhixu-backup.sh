@@ -19,9 +19,9 @@ docker exec zhixu-mysql sh -c '
 set -eu
 umask 077
 cfg="$(mktemp)"
-trap '''rm -f "$cfg"''' EXIT
+trap "rm -f $cfg" EXIT
 printf "[client]\nuser=%s\npassword=%s\nhost=127.0.0.1\n" "$MYSQL_USER" "$MYSQL_PASSWORD" > "$cfg"
-mysqldump --defaults-extra-file="$cfg" --single-transaction --quick --no-tablespaces \
+mysqldump --defaults-extra-file="$cfg" --single-transaction --quick --no-tablespaces --add-drop-table \
   --routines --triggers --events --hex-blob --default-character-set=utf8mb4 "$MYSQL_DATABASE"
 ' | gzip -9 > "$DB_DUMP"
 
