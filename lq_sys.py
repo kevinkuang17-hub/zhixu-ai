@@ -5523,13 +5523,24 @@ def _sync_student_learning_plan(profile, knowledge=None):
     except IntegrityError:
         # Concurrent first-page loads may race on the weekly unique key; reload and reconcile.
         db.session.rollback()
+        existing_count = ZhixuStudentLearningPlanItem.query.filter_by(
+            student_id=profile.id, plan_week=week_key
+        ).count()
+        if not existing_count:
+            raise
         for candidate in candidates[:8]:
             row = ZhixuStudentLearningPlanItem.query.filter_by(
                 student_id=profile.id, plan_week=week_key,
                 source_key=candidate['source_key']
             ).first()
             if row is None:
-                continue
+                row = ZhixuStudentLearningPlanItem(
+                    school_id=profile.school_id, class_id=profile.class_id,
+                    student_id=profile.id, plan_week=week_key,
+                    source_key=candidate['source_key'], due_date=week_end,
+                    status='todo'
+                )
+                db.session.add(row)
             row.subject = candidate['subject']
             row.knowledge_point = candidate['knowledge_point']
             row.title = candidate['title']
