@@ -861,6 +861,26 @@ def teacher_assignment_center():
     )
 
 
+@app.route('/teacher/assignments/<int:assignment_id>')
+@login_required
+def teacher_assignment_detail(assignment_id):
+    if not current_user.has_perm('teaching.assignments'):
+        abort(403)
+    row = TeacherAssignment.query.filter_by(
+        id=assignment_id, owner_id=current_user.id
+    ).first_or_404()
+    try:
+        questions = json.loads(row.questions_json or '[]')
+        if not isinstance(questions, list):
+            questions = []
+    except (TypeError, ValueError):
+        questions = []
+    return render_template(
+        'teacher_assignment_detail.html',
+        brand=get_brand(), assignment=row, questions=questions,
+    )
+
+
 @app.route('/teacher/assignments/<int:assignment_id>/archive', methods=['POST'])
 @login_required
 def teacher_assignment_archive(assignment_id):
