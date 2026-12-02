@@ -12,20 +12,20 @@
 
 ## MySQL 8 数据库要求（V0.9.0）
 
-- Compose 服务名：db；容器名：zhixu-mysql；镜像：mysql:8.0。
+- Compose 服务名：zhixu-mysql；容器名：zhixu-mysql；镜像：mysql:8.0。
 - 数据卷：zhixu_mysql_data。不要删除此卷，不要使用 docker compose down -v。
 - MySQL 3306 仅存在于 Docker 私有网络，不发布宿主机端口。
 - 应用使用 MYSQL_USER / MYSQL_PASSWORD，仅访问 MYSQL_DATABASE；MYSQL_ROOT_PASSWORD 仅用于容器初始化及运维。
 - prepare-mysql.sh 自动生成缺失的强随机凭据并从 .env 移除旧 LQ_DB_URI；所有密钥仅存放在权限 600 的 .env。
 - lq_app.py 拒绝 SQLite URL；/healthz 和系统健康页会检查 MySQL 8 版本。
 - CI 在 MySQL 8 服务容器中创建完整 ORM schema，未通过 MySQL schema job 时不构建正式 Release。
-- 旧版 data/instance/zhixu-ai.db 或 lockquiz.db 只在首次切换时作为只读源导入；目标数据库非空且没有迁移标记时会拒绝覆盖。
+- 仅旧版知序 AI 自身的 data/instance/zhixu-ai.db 可在首次切换时作为显式只读源导入；不会自动搜索或导入 lockquiz.db；目标数据库非空且没有迁移标记时会拒绝覆盖。
 
 ### 手动查看 MySQL
 
-    docker compose ps db
+    docker compose ps zhixu-mysql
     docker logs --tail=100 zhixu-mysql
-    # Docker Compose reports (healthy) in the db service status.
+    # Docker Compose reports (healthy) in the zhixu-mysql service status.
 
 不要把上面的密码查询命令输出粘贴到聊天或工单。
 
