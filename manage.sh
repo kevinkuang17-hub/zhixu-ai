@@ -378,7 +378,7 @@ status(){
   echo
   echo "=== Nginx ==="
   nginx -t 2>&1 || true
-  ss -lntp 2>/dev/null | grep -E ':(80|443|8443|5098)\b' || true
+  ss -lntp 2>/dev/null | grep -E ':(80|443|8443|5101)\b' || true
 }
 
 case "${1:-help}" in
