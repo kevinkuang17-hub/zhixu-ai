@@ -826,12 +826,15 @@ def teacher_assignment_center():
                         db.session.add(row)
                         db.session.commit()
                         created_id = row.id
-                        A.audit(
-                            'create', 'teacher_assignment',
-                            target='AI 作业草稿',
-                            detail='作业ID %s；题量 %s' % (row.id, len(questions)),
-                            user=current_user,
-                        )
+                        try:
+                            A.audit(
+                                'create', 'teacher_assignment',
+                                target='AI 作业草稿',
+                                detail='作业ID %s；题量 %s' % (row.id, len(questions)),
+                                user=current_user,
+                            )
+                        except Exception:
+                            log.exception('assignment audit write failed after successful save')
             except Exception:
                 db.session.rollback()
                 log.exception('AI assignment generation failed')
