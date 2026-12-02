@@ -30,6 +30,8 @@ def generate(root):
     # electron-builder emits these top-level fields; fail closed on other formats.
     fields = {}
     for line in metadata.splitlines():
+        if line[:1].isspace():
+            continue
         m = re.fullmatch(r'(version|path|sha512):\s*([A-Za-z0-9._+/=-]+)', line)
         if m:
             if m[1] in fields:
