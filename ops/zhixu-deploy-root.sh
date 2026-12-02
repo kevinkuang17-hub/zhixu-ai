@@ -181,7 +181,7 @@ docker compose build zhixu-web
 docker compose stop zhixu-web || true
 
 log "启动私有 MySQL 8 服务"
-docker compose up -d db
+docker compose up -d zhixu-mysql
 mysql_healthy=0
 for _ in $(seq 1 90); do
   mysql_status="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' zhixu-mysql 2>/dev/null || true)"
@@ -189,18 +189,18 @@ for _ in $(seq 1 90); do
   sleep 2
 done
 [[ "$mysql_healthy" -eq 1 ]] || {
-  docker compose logs --tail=120 db || true
+  docker compose logs --tail=120 zhixu-mysql || true
   fail "MySQL 8 未在 180 秒内达到 healthy"
 }
 
 legacy_db=""
-for candidate in "$APP_DIR/data/instance/zhixu-ai.db" "$APP_DIR/data/instance/lockquiz.db"; do
+for candidate in "$APP_DIR/data/instance/zhixu-ai.db"; do
   if [[ -s "$candidate" ]]; then legacy_db="$candidate"; break; fi
 done
 if [[ -n "$legacy_db" ]]; then
   log "发现旧数据库，执行一次性只读导入到 MySQL（原文件保留）"
   container_db="/data/instance/$(basename "$legacy_db")"
-  docker compose run -T --rm --no-deps --name "zhixu-mysql-migrate-$" zhixu-web python tools/migrate_legacy_sqlite_to_mysql.py --source "$container_db"
+  docker compose run -T --rm --no-deps --name "zhixu-mysql-migrate-$STAMP" zhixu-web python tools/migrate_legacy_sqlite_to_mysql.py --source "$container_db"
 else
   log "未发现旧 SQLite 数据库文件；将创建全新的 MySQL 数据库结构"
 fi
