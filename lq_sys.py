@@ -594,6 +594,8 @@ def school_detail(school_id):
             teacher = User.query.filter_by(username=username).first() if username else None
             if not name or (username and (not teacher or teacher.role == 'student' or not teacher.is_active)):
                 flash('班级名称或班主任账号无效。', 'warning')
+            elif ZhixuSchoolClass.query.filter_by(school_id=school.id, name=name).first():
+                flash('该学校已存在同名班级。', 'warning')
             else:
                 db.session.add(ZhixuSchoolClass(school_id=school.id, name=name, grade=grade,
                     homeroom_teacher_id=teacher.id if teacher else None))
@@ -618,6 +620,9 @@ def school_detail(school_id):
             teacher = User.query.filter_by(username=username).first() if username else None
             if not name or (username and (not teacher or teacher.role == 'student' or not teacher.is_active)):
                 flash('班级信息或班主任账号无效。', 'warning')
+            elif ZhixuSchoolClass.query.filter(ZhixuSchoolClass.school_id == school.id,
+                    ZhixuSchoolClass.name == name, ZhixuSchoolClass.id != row.id).first():
+                flash('该学校已存在同名班级。', 'warning')
             else:
                 row.name, row.grade, row.homeroom_teacher_id = name, grade, teacher.id if teacher else None
                 if teacher and not ZhixuSchoolMembership.query.filter_by(
