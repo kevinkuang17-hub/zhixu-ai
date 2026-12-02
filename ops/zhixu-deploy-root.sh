@@ -171,7 +171,7 @@ log "准备 MySQL 8 凭据（自动生成缺失密钥，不输出密码）"
 cd "$APP_DIR"
 bash "$APP_DIR/ops/prepare-mysql.sh" "$APP_DIR/.env"
 
-if docker inspect zhixu-mysql >/dev/null 2>&1 && docker inspect zhixu-ai >/dev/null 2>&1; then
+if [[ "$(docker inspect --format '{{.State.Running}}' zhixu-mysql 2>/dev/null || true)" == "true" && "$(docker inspect --format '{{.State.Running}}' zhixu-ai 2>/dev/null || true)" == "true" ]]; then
   log "当前已有 MySQL 实例，先创建部署前逻辑备份"
   bash "$APP_DIR/ops/zhixu-backup.sh"
 fi
