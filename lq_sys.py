@@ -33,6 +33,7 @@ from lq_models import (db, AuditLog, LoginFailLog, LoginTicket, LqNotice, LQ_PER
 from teacher_planner import normalize_lesson_request, build_lesson_prompt
 from teacher_question_generator import normalize_question_request, build_question_prompt, parse_question_response
 from teacher_analytics import build_learning_analytics
+from grading_review import normalize_review_score
 
 app = A.app
 log = A.log
@@ -1008,7 +1009,7 @@ def admin_downloads():
 @app.route('/grading')
 @login_required
 def grading_center():
-    if not current_user.has_perm('grading.use') and current_user.role != 'admin':
+    if not (current_user.has_perm('grading.use') or current_user.has_perm('grading.review')) and current_user.role != 'admin':
         abort(403)
     return render_template('grading_center.html', public_url=(os.environ.get('LQ_PUBLIC_URL') or 'https://portal.aikstar.com').rstrip('/'))
 
@@ -1217,6 +1218,8 @@ def grading_scores_upload():
 @app.route('/api/grading/records')
 @login_required
 def grading_records():
+    if not (current_user.has_perm('grading.use') or current_user.has_perm('grading.review')) and current_user.role != 'admin':
+        abort(403)
     q = GradingRecord.query.filter_by(owner_id=current_user.id)
     if current_user.role == 'admin':
         q = GradingRecord.query
@@ -1227,6 +1230,37 @@ def grading_records():
     return jsonify(records=[{'id':x.id,'exam':x.exam,'subject':x.subject,'examNo':x.exam_no,
                              'name':x.student_name,'total':x.total,'full':x.full,'status':x.status,
                              'confidence':x.confidence,'createdAt':x.created_at.isoformat()} for x in rows])
+
+
+@app.route('/api/grading/records/<int:record_id>/review', methods=['POST'])
+@login_required
+def grading_review_record(record_id):
+    if not current_user.has_perm('grading.review') and current_user.role != 'admin':
+        abort(403)
+    query = GradingRecord.query.filter_by(id=record_id)
+    if current_user.role != 'admin':
+        query = query.filter_by(owner_id=current_user.id)
+    row = query.first_or_404()
+    data = request.get_json(silent=True) or {}
+    total, validation_error = normalize_review_score(data.get('total'), row.full)
+    if validation_error:
+        return jsonify(ok=False, error=validation_error), 400
+    previous = float(row.total or 0)
+    row.total = round(total, 3)
+    row.status = 'reviewed'
+    db.session.commit()
+    note = str(data.get('note') or '').strip()[:240]
+    try:
+        A.audit(
+            'review', 'grading',
+            target='人工复核阅卷成绩',
+            detail='记录ID %s；原分 %.3f；复核分 %.3f；备注 %s' % (
+                row.id, previous, row.total, note or '无'),
+            user=current_user,
+        )
+    except Exception:
+        log.exception('grading review audit write failed after score commit')
+    return jsonify(ok=True, id=row.id, total=row.total, full=row.full, status=row.status)
 
 
 @app.route('/session/ping', methods=['POST'])

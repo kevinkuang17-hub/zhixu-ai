@@ -4,6 +4,7 @@
 {% block content %}
 <div class="container-fluid py-3" style="max-width:1100px">
   <div class="row g-3">
+    {% if current_user.has_perm('grading.use') or current_user.role == 'admin' %}
     <div class="col-12 col-lg-7">
       <div class="card border-0 shadow-sm rounded-4 p-4">
         <h5>Chrome 插件连接</h5>
@@ -13,6 +14,7 @@
         <div class="small text-muted mt-3">API 地址：{{ public_url }}/api/grade<br>成绩上传：{{ public_url }}/api/scores</div>
       </div>
     </div>
+    {% endif %}
     <div class="col-12 col-lg-5">
       <div class="card border-0 shadow-sm rounded-4 p-4">
         <h5>阅卷运行状态</h5>
@@ -22,22 +24,58 @@
       </div>
     </div>
   </div>
-  <div class="card border-0 shadow-sm rounded-4 p-4 mt-3">
-    <h5>最近阅卷成绩</h5>
-    <div class="table-responsive"><table class="table table-sm" id="records"><thead><tr><th>考试</th><th>科目</th><th>考号</th><th>姓名</th><th>成绩</th><th>状态</th><th>时间</th></tr></thead><tbody><tr><td colspan="7">加载中…</td></tr></tbody></table></div>
+  <div class="card border-0 shadow-sm rounded-4 p-4 mt-3" id="gradingRecords" data-can-review="{{ 1 if current_user.has_perm('grading.review') or current_user.role == 'admin' else 0 }}">
+    <h5>最近阅卷成绩 · 人工复核</h5>
+    <p class="small text-muted">AI 分数仅作辅助参考。具备复核权限的教师可修改最终分数，所有修改均记录审计日志。</p>
+    <div class="table-responsive"><table class="table table-sm" id="records"><thead><tr><th>考试</th><th>科目</th><th>考号</th><th>姓名</th><th>成绩</th><th>状态</th><th>时间</th><th>操作</th></tr></thead><tbody><tr><td colspan="8">加载中…</td></tr></tbody></table></div>
   </div>
 </div>
 <script>
-document.getElementById('makeToken').onclick=async()=>{
+const makeToken=document.getElementById('makeToken');
+if(makeToken)makeToken.onclick=async()=>{
  const r=await fetch('/api/grading/token',{method:'POST',headers:{'Content-Type':'application/json'}});
- const j=await r.json(); document.getElementById('tokenResult').innerHTML=j.token?'<div class="alert alert-warning"><b>请立即复制，关闭页面后无法再次查看</b><input class="form-control mt-2" readonly></div>':'<div class="alert alert-danger">'+(j.error||'生成失败')+'</div>';
- const i=document.querySelector('#tokenResult input'); if(i)i.value=j.token;
+ const j=await r.json(); const result=document.getElementById('tokenResult');result.textContent='';
+ if(j.token){
+  const box=document.createElement('div');box.className='alert alert-warning';
+  const label=document.createElement('b');label.textContent='请立即复制，关闭页面后无法再次查看';
+  const input=document.createElement('input');input.className='form-control mt-2';input.readOnly=true;input.value=j.token;
+  box.append(label,input);result.appendChild(box);
+ }else{const box=document.createElement('div');box.className='alert alert-danger';box.textContent=j.error||'生成失败';result.appendChild(box);}
 };
-document.getElementById('revokeToken').onclick=async()=>{if(confirm('确认撤销当前令牌？')){await fetch('/api/grading/token/revoke',{method:'POST'});alert('已撤销');}};
-fetch('/api/grading/records').then(r=>r.json()).then(j=>{
- const tb=document.querySelector('#records tbody'); tb.innerHTML='';
- (j.records||[]).forEach(x=>{const tr=document.createElement('tr');[x.exam,x.subject,x.examNo,x.name,x.total+'/'+x.full,x.status,x.createdAt].forEach(v=>{const td=document.createElement('td');td.textContent=v??'';tr.appendChild(td)});tb.appendChild(tr)});
- if(!tb.children.length)tb.innerHTML='<tr><td colspan="7">暂无阅卷记录</td></tr>';
-}).catch(()=>{document.querySelector('#records tbody').innerHTML='<tr><td colspan="7">读取失败</td></tr>'});
+const revokeToken=document.getElementById('revokeToken');
+if(revokeToken)revokeToken.onclick=async()=>{if(confirm('确认撤销当前令牌？')){await fetch('/api/grading/token/revoke',{method:'POST'});alert('已撤销');}};
+async function loadGradingRecords(){
+ const tb=document.querySelector('#records tbody'); tb.textContent='';
+ try{
+  const response=await fetch('/api/grading/records');
+  if(!response.ok)throw new Error('读取失败');
+  const payload=await response.json();
+  (payload.records||[]).forEach(x=>{
+   const tr=document.createElement('tr');
+   [x.exam,x.subject,x.examNo,x.name,x.total+'/'+x.full,x.status,x.createdAt].forEach(v=>{
+    const td=document.createElement('td');td.textContent=v??'';tr.appendChild(td);
+   });
+   const action=document.createElement('td');
+   if(document.getElementById('gradingRecords').dataset.canReview==='1'){
+    const button=document.createElement('button');button.type='button';button.className='btn btn-sm btn-outline-primary';button.textContent='复核';
+    button.onclick=async()=>{
+     const next=window.prompt('请输入复核后的最终分数（满分 '+x.full+'）',String(x.total));
+     if(next===null)return;
+     const score=Number(next);
+     if(!Number.isFinite(score)||score<0||score>Number(x.full)){window.alert('分数必须在 0 至满分之间');return;}
+     const note=window.prompt('复核备注（选填）','')||'';
+     const result=await fetch('/api/grading/records/'+x.id+'/review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({total:score,note})});
+     const body=await result.json();
+     if(!result.ok){window.alert(body.error||'复核失败');return;}
+     window.alert('复核已保存');loadGradingRecords();
+    };
+    action.appendChild(button);
+   }else{action.textContent='—';}
+   tr.appendChild(action);tb.appendChild(tr);
+  });
+  if(!tb.children.length){const tr=document.createElement('tr');const td=document.createElement('td');td.colSpan=8;td.textContent='暂无阅卷记录';tr.appendChild(td);tb.appendChild(tr);}
+ }catch(error){const tr=document.createElement('tr');const td=document.createElement('td');td.colSpan=8;td.textContent='读取失败';tr.appendChild(td);tb.appendChild(tr);}
+}
+loadGradingRecords();
 </script>
 {% endblock %}
