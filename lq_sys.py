@@ -746,22 +746,34 @@ def school_detail(school_id):
                 A.audit('password_reset', 'school_student', target=student.student_no)
                 flash('学生初始密码已重置。请通过学校认可的安全渠道交付。', 'success')
             return redirect(url_for('school_detail', school_id=school.id))
-        if action == 'deactivate_member':
+        if action in ('deactivate_member', 'reactivate_member'):
             if not is_admin:
                 abort(403)
             try:
                 member_id = int(request.form.get('member_id') or 0)
             except (TypeError, ValueError):
                 abort(400)
-            member = ZhixuSchoolMembership.query.filter_by(id=member_id, school_id=school.id, status='active').first_or_404()
-            if member.role == 'school_admin' and ZhixuSchoolMembership.query.filter_by(
-                school_id=school.id, role='school_admin', status='active').count() <= 1:
-                flash('学校至少保留一名有效学校管理员。', 'warning')
+            expected_status = 'active' if action == 'deactivate_member' else 'inactive'
+            member = ZhixuSchoolMembership.query.filter_by(
+                id=member_id, school_id=school.id, status=expected_status
+            ).first_or_404()
+            if action == 'deactivate_member':
+                if member.role == 'school_admin' and ZhixuSchoolMembership.query.filter_by(
+                    school_id=school.id, role='school_admin', status='active').count() <= 1:
+                    flash('学校至少保留一名有效学校管理员。', 'warning')
+                else:
+                    member.status = 'inactive'
+                    db.session.commit()
+                    A.audit('disable', 'school_member', target=member.user.username)
+                    flash('学校成员已停用。', 'success')
+            elif not member.user.is_active or member.user.role == 'student':
+                flash('该账号当前不可加入学校，请先确认账号状态和角色。', 'warning')
             else:
-                member.status = 'inactive'
+                member.status = 'active'
                 db.session.commit()
-                A.audit('disable', 'school_member', target=member.user.username)
-                flash('学校成员已停用。', 'success')
+                A.audit('enable', 'school_member', target=member.user.username,
+                        detail='恢复学校角色 %s' % member.role)
+                flash('学校成员已重新启用。', 'success')
             return redirect(url_for('school_detail', school_id=school.id))
         abort(400)
     classes_q = ZhixuSchoolClass.query.filter_by(school_id=school.id, status='active')
@@ -769,7 +781,9 @@ def school_detail(school_id):
         classes_q = classes_q.filter_by(homeroom_teacher_id=current_user.id)
     classes = classes_q.order_by(ZhixuSchoolClass.grade, ZhixuSchoolClass.name).all()
     class_ids = [x.id for x in classes] or [-1]
-    members = ZhixuSchoolMembership.query.filter_by(school_id=school.id, status='active').all() if is_admin else []
+    members = ZhixuSchoolMembership.query.filter_by(school_id=school.id).order_by(
+        ZhixuSchoolMembership.status, ZhixuSchoolMembership.role, ZhixuSchoolMembership.created_at.desc()
+    ).all() if is_admin else []
     students = ZhixuSchoolStudent.query.filter_by(school_id=school.id, status='active').filter(
         ZhixuSchoolStudent.class_id.in_(class_ids)).order_by(ZhixuSchoolStudent.class_id, ZhixuSchoolStudent.student_no).all()
     assignments = ZhixuSchoolAssignment.query.filter_by(school_id=school.id).filter(

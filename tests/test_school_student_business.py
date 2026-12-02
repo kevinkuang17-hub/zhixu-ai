@@ -53,6 +53,14 @@ class SchoolStudentBusinessTests(unittest.TestCase):
         self.assertIn("current_user.is_initial_password = False", change)
         self.assertIn("generate_password_hash(new)", change)
 
+    def test_school_membership_can_be_reactivated_without_duplicate_row(self):
+        detail = self.source("school_detail")
+        self.assertIn("action in ('deactivate_member', 'reactivate_member')", detail)
+        self.assertIn("status=expected_status", detail)
+        self.assertIn("not member.user.is_active", detail)
+        self.assertIn("member.status = 'active'", detail)
+        self.assertIn("ZhixuSchoolMembership.query.filter_by(school_id=school.id).order_by(", detail)
+
     def test_school_membership_and_class_access_are_tenant_scoped(self):
         access = self.source("_school_access")
         self.assertIn("school_id=school.id, user_id=current_user.id", access)
