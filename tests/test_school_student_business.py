@@ -282,6 +282,8 @@ class SchoolStudentBusinessTests(unittest.TestCase):
         self.assertIn("'parent_portal', 'parent_change_password', 'parent_bind_invite'", gate)
         self.assertIn("abort(403)", gate)
         self.assertNotIn("'app_portal'", gate)
+        self.assertIn("'std_js'", gate)
+        self.assertIn("'std_css'", gate)
         change = self.source("parent_change_password")
         self.assertIn("session['zhixu_parent_auth_stamp']", change)
         self.assertIn("current_user.password_changed_at = A.get_local_now()", change)
@@ -303,6 +305,8 @@ class SchoolStudentBusinessTests(unittest.TestCase):
         self.assertIn("zhixu_student_auth_stamp", gate)
         self.assertIn("password_changed_at.isoformat()", gate)
         self.assertIn("abort(403)", gate)
+        self.assertIn("'std_js'", gate)
+        self.assertIn("'std_css'", gate)
 
     def test_school_and_student_pages_disable_shared_caching(self):
         self.assertIn("def _private_education_cache_headers(response):", self.sys_source)
