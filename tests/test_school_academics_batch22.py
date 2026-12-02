@@ -71,7 +71,7 @@ class SchoolAcademicsBatch22Tests(unittest.TestCase):
         route = self.source("school_academics")
         self.assertIn("action == 'deactivate_course'", route)
         self.assertIn("course.status = 'inactive'", route)
-        self.assertIn("status='inactive'", route)
+        self.assertIn("'status': 'inactive'", route)
         self.assertIn("'active_slot_key': None", route)
 
     def test_page_uses_csrf_protected_school_scoped_forms(self):
