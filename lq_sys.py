@@ -1722,7 +1722,7 @@ def ensure_schema():
     """MySQL-only schema bootstrap with tracked additive migrations; never creates a local database."""
     if db.engine.dialect.name != 'mysql':
         raise RuntimeError('知序 AI 生产数据库必须为 MySQL；检测到非 MySQL 数据库，拒绝启动')
-    from sqlalchemy import inspect as _insp, select as _select, func as _func
+    from sqlalchemy import inspect as _insp
     from lq_models import ZhixuSchemaMigration
 
     added = []
