@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}教师个人题库 · {{ brand }}{% endblock %}
+{% block page_title %}教师个人题库{% endblock %}
+{% block content %}
+<style>
+.qb-wrap{max-width:1180px;margin:0 auto;padding:22px 18px 40px;color:var(--text,#172033)}
+.qb-head,.qb-card{background:var(--card-bg,#fff);border:1px solid var(--border,#e5e7eb);border-radius:16px;padding:20px;margin-bottom:15px}
+.qb-head{background:linear-gradient(120deg,#eff6ff,#f8fbff);border-color:#dbeafe}
+.qb-head h2{font-size:23px;font-weight:800;color:#173b72;margin:0 0 7px}
+.qb-filters{display:grid;grid-template-columns:1fr 220px auto;gap:9px}
+.qb-filters input,.qb-filters select{border:1px solid var(--border,#cbd5e1);border-radius:9px;padding:9px 11px;background:var(--bs-body-bg,#fff);color:var(--text,#172033)}
+.qb-item{padding:15px;border:1px solid var(--border,#e5e7eb);border-radius:12px;margin-top:10px}
+.qb-item h4{font-size:15px;font-weight:750;margin:7px 0;line-height:1.6}
+.qb-meta{font-size:12px;color:#64748b;line-height:1.7}
+.qb-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.qb-empty{padding:30px;text-align:center;background:var(--bg-soft,#f8fafc);border-radius:12px;color:#64748b}
+@media(max-width:700px){.qb-filters{grid-template-columns:1fr}.qb-wrap{padding:12px}.qb-head,.qb-card{padding:15px}}
+</style>
+<div class="qb-wrap">
+  <section class="qb-head">
+    <div class="small text-primary fw-bold mb-2">TEACHER QUESTION BANK</div>
+    <h2>{{ brand }} · 我的题库</h2>
+    <div class="text-muted">AI 出题成功后自动保存。题目仅属于当前教师账号，可搜索、编辑和移除。</div>
+  </section>
+  <section class="qb-card">
+    <form method="get" class="qb-filters">
+      <input name="q" value="{{ keyword }}" maxlength="120" placeholder="搜索题干、知识点或答案">
+      <select name="subject"><option value="">全部学科</option>{% for s in subjects %}<option value="{{ s }}" {% if subject == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select>
+      <button class="btn btn-primary" type="submit">筛选</button>
+    </form>
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-3">
+      <span class="qb-meta">当前显示 {{ items|length }} 道题（最多 300 道）</span>
+      <div class="qb-actions"><a class="btn btn-sm btn-outline-primary" href="{{ url_for('teacher_question_generator') }}">AI 智能出题</a><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('teacher_assignment_center') }}">AI 作业中心</a></div>
+    </div>
+    {% for q in items %}
+      <article class="qb-item">
+        <div class="qb-meta">{{ q.grade }} · {{ q.subject }} · {{ q.topic }} · {{ q.difficulty }} · {{ q.question_type }} · {{ q.points:g }} 分</div>
+        <h4>{{ q.stem }}</h4>
+        <div class="qb-meta">参考答案：{{ q.answer|truncate(180) }}</div>
+        <div class="qb-actions mt-2"><a class="btn btn-sm btn-outline-primary" href="{{ url_for('teacher_question_bank_detail', question_id=q.id) }}">查看 / 编辑</a><form method="post" action="{{ url_for('teacher_question_bank_delete', question_id=q.id) }}" onsubmit="return confirm('确认从个人题库移除这道题？')"><button class="btn btn-sm btn-outline-danger" type="submit">移除</button></form></div>
+      </article>
+    {% else %}
+      <div class="qb-empty mt-3"><i class="bi bi-collection fs-2 d-block mb-2"></i>题库还是空的。前往 AI 智能出题生成第一组题目。</div>
+    {% endfor %}
+  </section>
+  <a href="{{ url_for('zhixu_teacher_workbench') }}" class="small text-decoration-none"><i class="bi bi-arrow-left me-1"></i>返回教师工作台</a>
+</div>
+{% endblock %}
