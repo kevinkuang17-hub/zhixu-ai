@@ -402,6 +402,31 @@ def _download_meta(key, default=''):
     return A.get_setting('download:' + key, default) or default
 
 
+_RELEASE_HASH_CACHE = {}
+_RELEASE_HASH_LOCK = threading.Lock()
+
+
+def _release_hash_matches(path, expected):
+    try:
+        stat = os.stat(path)
+        cache_key = (path, stat.st_mtime_ns, stat.st_size)
+        with _RELEASE_HASH_LOCK:
+            cached = _RELEASE_HASH_CACHE.get(cache_key)
+        if cached is None:
+            digest = hashlib.sha256()
+            with open(path, 'rb') as stream:
+                for chunk in iter(lambda: stream.read(1024 * 1024), b''):
+                    digest.update(chunk)
+            cached = digest.hexdigest()
+            with _RELEASE_HASH_LOCK:
+                if len(_RELEASE_HASH_CACHE) > 32:
+                    _RELEASE_HASH_CACHE.clear()
+                _RELEASE_HASH_CACHE[cache_key] = cached
+        return hmac.compare_digest(cached, expected)
+    except OSError:
+        return False
+
+
 def _published_clients():
     root = os.path.join(A.BASE_DIR, 'static', 'updates')
     result = {}
@@ -418,7 +443,8 @@ def _published_clients():
             if not re.fullmatch(r'[0-9]+(?:\.[0-9]+){2,3}', version) or not re.fullmatch(r'[a-f0-9]{64}', digest):
                 continue
             path = os.path.join(root, kind, name)
-            if os.path.isfile(path) and os.path.getsize(path) == item.get('size'):
+            if (os.path.isfile(path) and os.path.getsize(path) == item.get('size')
+                    and _release_hash_matches(path, digest)):
                 result[kind] = dict(file=name, version=version, sha256=digest, size=item['size'])
     except (OSError, ValueError, TypeError, AttributeError):
         pass
