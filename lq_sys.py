@@ -1011,8 +1011,13 @@ def std_css():
 
 @app.route('/healthz')
 def healthz():
-    db.session.execute(db.text('SELECT 1'))
-    return jsonify(ok=True, version=A.VERSION, app='zhixu-ai')
+    if db.engine.dialect.name != 'mysql':
+        return jsonify(ok=False, app='zhixu-ai', error='mysql_required'), 503
+    version = str(db.session.execute(db.text('SELECT VERSION()')).scalar() or '')
+    if 'mariadb' in version.lower() or not version.startswith('8.'):
+        return jsonify(ok=False, app='zhixu-ai', database='mysql', error='mysql_8_required'), 503
+    return jsonify(ok=True, version=A.VERSION, app='zhixu-ai',
+                   database={'engine': 'mysql', 'version': version})
 
 
 @app.route('/')
