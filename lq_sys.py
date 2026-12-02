@@ -9,6 +9,7 @@ import base64
 import hashlib
 import hmac
 import json
+import math
 import os
 import re
 import secrets
@@ -1217,6 +1218,8 @@ def grading_scores_upload():
 @app.route('/api/grading/records')
 @login_required
 def grading_records():
+    if not current_user.has_perm('grading.use') and current_user.role != 'admin':
+        abort(403)
     q = GradingRecord.query.filter_by(owner_id=current_user.id)
     if current_user.role == 'admin':
         q = GradingRecord.query
@@ -1227,6 +1230,39 @@ def grading_records():
     return jsonify(records=[{'id':x.id,'exam':x.exam,'subject':x.subject,'examNo':x.exam_no,
                              'name':x.student_name,'total':x.total,'full':x.full,'status':x.status,
                              'confidence':x.confidence,'createdAt':x.created_at.isoformat()} for x in rows])
+
+
+@app.route('/api/grading/records/<int:record_id>/review', methods=['POST'])
+@login_required
+def grading_review_record(record_id):
+    if not current_user.has_perm('grading.review') and current_user.role != 'admin':
+        abort(403)
+    query = GradingRecord.query.filter_by(id=record_id)
+    if current_user.role != 'admin':
+        query = query.filter_by(owner_id=current_user.id)
+    row = query.first_or_404()
+    data = request.get_json(silent=True) or {}
+    try:
+        total = float(data.get('total'))
+    except (TypeError, ValueError):
+        return jsonify(ok=False, error='invalid_score'), 400
+    if not math.isfinite(total) or not math.isfinite(float(row.full or 0)):
+        return jsonify(ok=False, error='invalid_score'), 400
+    if row.full <= 0 or total < 0 or total > row.full:
+        return jsonify(ok=False, error='score_out_of_range'), 400
+    previous = float(row.total or 0)
+    row.total = round(total, 3)
+    row.status = 'reviewed'
+    db.session.commit()
+    note = str(data.get('note') or '').strip()[:240]
+    A.audit(
+        'review', 'grading',
+        target='人工复核阅卷成绩',
+        detail='记录ID %s；原分 %.3f；复核分 %.3f；备注 %s' % (
+            row.id, previous, row.total, note or '无'),
+        user=current_user,
+    )
+    return jsonify(ok=True, id=row.id, total=row.total, full=row.full, status=row.status)
 
 
 @app.route('/session/ping', methods=['POST'])
