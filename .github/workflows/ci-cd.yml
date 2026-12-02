@@ -18,23 +18,6 @@ jobs:
   validate:
     name: Validate source
     runs-on: ubuntu-latest
-    services:
-      mysql:
-        image: mysql:8.0
-        env:
-          MYSQL_ROOT_PASSWORD: root-test-password
-          MYSQL_DATABASE: zhixu_test
-          MYSQL_USER: zhixu_test
-          MYSQL_PASSWORD: test-app-password
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot-test-password --silent"
-          --health-interval=10s
-          --health-timeout=5s
-          --health-retries=15
-    env:
-      LQ_DB_URI: mysql+pymysql://zhixu_test:test-app-password@127.0.0.1:3306/zhixu_test?charset=utf8mb4
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -66,11 +49,28 @@ jobs:
           test -s tools/apply_brand.py
           test -s tools/release_manifest.py
           test -s tools/publish_chrome_store.py
+          test -s tools/migrate_legacy_sqlite_to_mysql.py
+          test -s ops/prepare-mysql.sh
       - name: Validate operational shell scripts
-        run: bash -n ops/zhixu-deploy-root.sh ops/setup-github-deploy.sh ops/zhixu-backup.sh manage.sh
-      - name: Install MySQL schema test dependencies
-        run: pip install "SQLAlchemy>=2,<3" "Flask-SQLAlchemy>=3,<4" Flask-Login PyMySQL
-      - name: Run release manifest and MySQL schema tests
+        run: bash -n ops/zhixu-deploy-root.sh ops/setup-github-deploy.sh ops/zhixu-backup.sh ops/prepare-mysql.sh
+      - name: Validate MySQL Compose configuration
+        run: |
+          cp .env.example .env
+          bash ops/prepare-mysql.sh .env
+          docker compose --env-file .env config --quiet
+          python - <<'PY'
+          from pathlib import Path
+          env = {}
+          for line in Path(".env").read_text().splitlines():
+              if "=" in line and not line.lstrip().startswith("#"):
+                  k, v = line.split("=", 1)
+                  env[k] = v
+          assert env.get("MYSQL_PASSWORD") and len(env["MYSQL_PASSWORD"]) >= 32
+          assert env.get("MYSQL_ROOT_PASSWORD") and len(env["MYSQL_ROOT_PASSWORD"]) >= 32
+          assert "LQ_DB_URI" not in env
+          print("MySQL environment and Compose configuration OK; secrets hidden.")
+          PY
+      - name: Run release manifest unit tests
         run: python -m unittest discover -s tests -v
       - name: Check desktop JavaScript syntax
         run: node --check desktop/main.js
@@ -79,9 +79,103 @@ jobs:
           python tools/apply_brand.py --build-number 123
           python -c "import json; json.load(open('desktop/brand-config.json', encoding='utf-8')); json.load(open('chrome-extension/ai-grading-extension/manifest.json', encoding='utf-8'))"
 
+  mysql-schema:
+    name: Validate MySQL 8 schema
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_DATABASE: zhixu_ci
+          MYSQL_USER: zhixu_ci
+          MYSQL_PASSWORD: zhixu_ci_password
+          MYSQL_ROOT_PASSWORD: root_ci_password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot_ci_password --silent"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install minimal MySQL model dependencies
+        run: python -m pip install --disable-pip-version-check Flask-SQLAlchemy Flask-Login PyMySQL
+      - name: Create and inspect complete MySQL schema
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_PORT: 3306
+          MYSQL_DATABASE: zhixu_ci
+          MYSQL_USER: zhixu_ci
+          MYSQL_PASSWORD: zhixu_ci_password
+        run: |
+          python - <<'PY'
+          from sqlalchemy import create_engine, inspect, text
+          from sqlalchemy.engine import URL
+          import lq_models
+          import os, subprocess, sys, tempfile
+
+          url = URL.create(
+              "mysql+pymysql",
+              username="zhixu_ci",
+              password="zhixu_ci_password",
+              host="127.0.0.1",
+              port=3306,
+              database="zhixu_ci",
+              query={"charset": "utf8mb4"},
+          )
+          engine = create_engine(url, pool_pre_ping=True)
+          lq_models.db.metadata.create_all(engine)
+          inspector = inspect(engine)
+          tables = set(inspector.get_table_names())
+          required = {
+              "user", "setting", "audit_log", "zhixu_class", "zhixu_student",
+              "zhixu_point_ledger", "zhixu_evaluation", "zhixu_shop_item",
+              "zhixu_shop_order", "grading_record", "zhixu_schema_migration",
+          }
+          missing = sorted(required - tables)
+          if missing:
+              raise SystemExit("Missing MySQL tables: " + ", ".join(missing))
+          with engine.connect() as conn:
+              version = conn.execute(text("SELECT VERSION()")).scalar_one()
+          if "mariadb" in version.lower() or not version.startswith("8."):
+              raise SystemExit("MySQL 8 required, got: " + version)
+          print(f"MySQL schema OK: {len(tables)} tables on MySQL {version}")
+
+          # Exercise the one-time compatibility importer using a disposable legacy fixture.
+          fd, legacy_path = tempfile.mkstemp(suffix=".db")
+          os.close(fd)
+          legacy_engine = create_engine("sqlite:///" + legacy_path)
+          lq_models.db.metadata.create_all(legacy_engine)
+          with legacy_engine.begin() as legacy_conn:
+              legacy_conn.execute(lq_models.User.__table__.insert().values(
+                  username="mysql-migration-ci", password_hash="ci-test-hash"
+              ))
+          legacy_engine.dispose()
+          subprocess.run(
+              [sys.executable, "tools/migrate_legacy_sqlite_to_mysql.py", "--source", legacy_path],
+              check=True,
+              env=os.environ.copy(),
+          )
+          with engine.connect() as conn:
+              migrated = conn.execute(
+                  text("SELECT COUNT(*) FROM user WHERE username = 'mysql-migration-ci'")
+              ).scalar_one()
+          os.unlink(legacy_path)
+          if migrated != 1:
+              raise SystemExit("Legacy data import did not preserve the test user row")
+          print("One-time legacy import OK; target MySQL row verified.")
+          engine.dispose()
+          PY
+
   build-windows:
     name: Build Windows desktop installer
-    needs: validate
+    needs: [validate, mysql-schema]
     if: github.event_name == 'push' || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: windows-latest
     outputs:
@@ -148,7 +242,7 @@ jobs:
 
   build-chrome:
     name: Package Chrome extension
-    needs: validate
+    needs: [validate, mysql-schema]
     if: github.event_name == 'push' || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     steps:
