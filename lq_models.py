@@ -1149,6 +1149,15 @@ class ZhixuShopOrder(db.Model):
 
 
 # ═══════ 知序 AI · AI 阅卷中心 ═══════
+class ZhixuSchemaMigration(db.Model):
+    """Applied schema and one-time data-import revisions."""
+    __tablename__ = 'zhixu_schema_migration'
+    revision = db.Column(db.String(190), primary_key=True)
+    description = db.Column(db.String(255), nullable=False, default='')
+    source_sha256 = db.Column(db.String(64))
+    applied_at = db.Column(db.DateTime, default=local_now, nullable=False)
+
+
 class GradingApiToken(db.Model):
     __tablename__ = 'grading_api_token'
     id = db.Column(db.Integer, primary_key=True)
