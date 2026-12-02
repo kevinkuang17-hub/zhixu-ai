@@ -44,7 +44,7 @@ start_mysql_migrate(){
   done
   if [[ -n "$legacy" ]]; then
     log "发现旧数据库，导入 MySQL（旧文件保留不删除）"
-    docker compose run --rm --no-deps zhixu-web python tools/migrate_legacy_sqlite_to_mysql.py --source "/data/instance/$(basename "$legacy")"
+    docker compose run -T --rm --no-deps --name "zhixu-mysql-migrate-$" zhixu-web python tools/migrate_legacy_sqlite_to_mysql.py --source "/data/instance/$(basename "$legacy")"
   else
     log "未发现旧数据库，将在 MySQL 中创建全新业务表"
   fi
