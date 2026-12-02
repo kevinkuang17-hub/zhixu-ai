@@ -64,10 +64,9 @@ class SchoolStudentBusinessTests(unittest.TestCase):
     def test_publishing_separates_student_questions_from_answer_key(self):
         publish = self.source("teacher_assignment_publish")
         self.assertIn("class_id=classroom.id", publish)
-        self.assertIn("'grading_criteria'", publish)
-        self.assertIn("'teacher_note'", publish)
+        self.assertIn("('number', 'type', 'stem', 'options', 'points')", publish)
         self.assertIn("answer_key_json=json.dumps", publish)
-        self.assertIn("answer_key_json=json.dumps", publish)
+        self.assertNotIn("question.items() if k not in", publish)
         self.assertIn("homeroom_teacher_id=current_user.id", publish)
 
     def test_published_student_questions_use_strict_allowlist(self):
