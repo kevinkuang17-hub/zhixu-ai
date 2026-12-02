@@ -19,7 +19,7 @@ class ReleaseManifestTests(unittest.TestCase):
         self.exe.write_bytes(b"fake-installer-binary-for-unit-test")
         sha512 = base64.b64encode(hashlib.sha512(self.exe.read_bytes()).digest()).decode()
         (self.root / "windows" / "latest.yml").write_text(
-            "version: 0.8.9\npath: ZhixuAI-Setup-0.8.9-x64.exe\nsha512: " + sha512 + "\n",
+            "version: 0.8.9\nfiles:\n  - url: ZhixuAI-Setup-0.8.9-x64.exe\n    sha512: nested-file-hash\npath: ZhixuAI-Setup-0.8.9-x64.exe\nsha512: " + sha512 + "\n",
             encoding="utf-8",
         )
         self.zip_path = self.root / "chrome" / "zhixu-ai-chrome-extension-v1.1.9.zip"
