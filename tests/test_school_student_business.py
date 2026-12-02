@@ -340,6 +340,13 @@ class SchoolStudentBusinessTests(unittest.TestCase):
         self.assertIn("ZhixuSchoolAttendance.query.filter_by(", detail)
         self.assertIn("A.audit(action_name, 'school_attendance'", detail)
 
+    def test_manual_attendance_cannot_overwrite_or_conflict_with_approved_parent_leave(self):
+        detail = self.source("school_detail")
+        self.assertIn("row.status == 'leave' and row.remark.startswith('家长请假申请 #')", detail)
+        self.assertIn("approved_leave.session_name == 'full_day'", detail)
+        self.assertIn("session_name == 'full_day'", detail)
+        self.assertIn("approved_leave.session_name == session_name", detail)
+
     def test_parent_attendance_summary_uses_only_the_linked_child_profile(self):
         overview = self.source("_parent_child_overview")
         self.assertIn("school_id=link.school_id, student_id=profile.id", overview)
@@ -365,6 +372,7 @@ class SchoolStudentBusinessTests(unittest.TestCase):
         self.assertIn("start_date > today + timedelta(days=180)", route)
         self.assertIn("(end_date - start_date).days > 29", route)
         self.assertIn("status.in_(('pending', 'approved'))", route)
+        self.assertIn(".with_for_update().first()", route)
         self.assertIn("A.audit('request', 'school_parent_leave'", route)
 
     def test_parent_leave_history_is_scoped_to_the_linked_child_and_parent(self):
@@ -387,6 +395,7 @@ class SchoolStudentBusinessTests(unittest.TestCase):
         self.assertIn("homeroom_teacher_id=current_user.id", review)
         self.assertIn("leave_request.status != 'pending'", review)
         self.assertIn("if existing:", review)
+        self.assertNotIn("session_name=leave_request.session_name", review)
         self.assertIn("status='leave'", review)
         self.assertIn("leave_request.status = 'approved'", review)
         self.assertIn("leave_request.status = 'rejected'", review)
