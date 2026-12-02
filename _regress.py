@@ -2,7 +2,7 @@
 
     python3 _regress.py        # 在 lqsys/ 目录下跑；全绿才算能上线（deploy.sh 先跑这个，没过不切换）
 
-跑在临时库上（SQLite 临时文件；设 OT_REGRESS_MYSQL=mysql+pymysql://用户@主机 + OT_REGRESS_MYSQL_PASSWORD 则在 MySQL 临时库上跑），不碰正式数据。
+必须连接 MySQL 8 临时库：设置 OT_REGRESS_MYSQL=mysql+pymysql://用户@主机 + OT_REGRESS_MYSQL_PASSWORD。脚本会创建并在退出时删除独立测试库，不碰正式库。
 用例里读源码的地方照旧写 'app.py' / 'models.py'：这里自动换成本系统的 lq_app.py / lq_models.py。
 """
 import json
@@ -103,9 +103,10 @@ if _REGRESS_MYSQL:
     _mc0.close()
     os.environ['LQ_DB_URI'] = '%s/%s?charset=utf8mb4' % (_REGRESS_MYSQL, _REGRESS_TMP_DB)
 else:
-    _fd, _REGRESS_TMP_DB = tempfile.mkstemp(prefix='lqreg_', suffix='.db')
-    os.close(_fd)
-    os.environ['LQ_DB_URI'] = 'sqlite:///' + _REGRESS_TMP_DB
+    raise SystemExit(
+        '知序 AI 回归测试仅支持 MySQL 8：请设置 OT_REGRESS_MYSQL=mysql+pymysql://用户@主机 '
+        '以及 OT_REGRESS_MYSQL_PASSWORD；不会创建 SQLite 测试库。'
+    )
 
 import lq_app as A  # noqa: E402
 import lq_models as _LQM_RG  # noqa: E402
@@ -132,10 +133,6 @@ def _drop_regress_db():
         except Exception:                                     # noqa: BLE001
             pass
         return
-    try:
-        os.unlink(_REGRESS_TMP_DB)
-    except OSError:
-        pass
 
 
 if _REGRESS_TMP_DB not in A.app.config.get('SQLALCHEMY_DATABASE_URI', ''):
@@ -383,9 +380,9 @@ import models as M
 
 # ── "计算中…没进度 → 524" 三件套（提交被写锁 hang 死的级联）──────────────
 # ★ 现场：偶发按钮停在初始"计算中…"（轮询从未启动），100 秒后 524。
-#   链：算柜线程频繁写进度 → SQLite 默认模式单写锁且写挡读 → 「提交」接口里的
+#   链：算柜线程频繁写进度 → 旧 SQLite 部署的单写锁且写挡读 → 「提交」接口里的
 #   旧任务清理(delete+commit)排锁 hang → gunicorn worker 被占死 → 轮询级联堵。
-#   三刀：SQLite WAL+busy_timeout（读写并发）；清理挪到任务线程收尾；
+#   三刀：旧部署 WAL+busy_timeout（读写并发）；清理挪到任务线程收尾；
 #   前端提交 15 秒超时给人话。
 _app_full = open('app.py', encoding='utf-8').read()
 
@@ -3811,7 +3808,7 @@ _cols285 = {c['name'] for c in A.inspect(A.db.engine).get_columns('lq_mat_push')
 if not _cols285:
     from sqlalchemy import inspect as _insp285
     _cols285 = {c['name'] for c in _insp285(A.db.engine).get_columns('lq_mat_push')}
-check_true('启动时按模型自动补字段（SQLite / MySQL 通用）：以后加字段只改 lq_models.py，不用再手写迁移',
+check_true('MySQL 启动时按模型自动补字段：以后加字段只改 lq_models.py，不用再手写迁移',
            'lq_mat_push.seconds' in _ss285 and 'seconds' in _cols285, _ss285)
 
 
