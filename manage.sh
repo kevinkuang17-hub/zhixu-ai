@@ -36,7 +36,7 @@ for key, value in {
     "WEB_BIND": "127.0.0.1",
     "WEB_PORT": "5101",
     "LQ_COOKIE_SECURE": "1",
-    "LQ_WORKERS": "2",
+    "LQ_WORKERS": "1",
 }.items():
     if not any(x.startswith(key + "=") for x in lines):
         values[key] = value
