@@ -1,14 +1,45 @@
 services:
+  zhixu-mysql:
+    image: mysql:8.0
+    container_name: zhixu-mysql
+    restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-time-zone=+08:00
+      - --max-connections=200
+      - --innodb-buffer-pool-size=512M
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-zhixu_ai}
+      MYSQL_USER: ${MYSQL_USER:-zhixu_app}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
+      TZ: Asia/Shanghai
+    volumes:
+      - zhixu_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$\${MYSQL_ROOT_PASSWORD}\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+    networks: [zhixu-internal]
+    security_opt:
+      - no-new-privileges:true
+
   zhixu-web:
     build:
       context: .
       args:
         BASE: ${PYTHON_BASE_IMAGE:-python:3.11-slim}
-    image: zhixu-ai:0.8.0
+    image: zhixu-ai:0.8.2
     container_name: zhixu-ai
     restart: unless-stopped
+    depends_on:
+      zhixu-mysql:
+        condition: service_healthy
     ports:
-      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-5098}:5098"
+      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-5101}:5098"
     volumes:
       - ./data/instance:/data/instance
       - ./data/media:/data/media
@@ -17,19 +48,30 @@ services:
     environment:
       LQ_INSTANCE: /data/instance
       LQ_MEDIA_DIR: /data/media
-      LQ_DB_URI: sqlite:////data/instance/zhixu-ai.db
-      LQ_SECRET_KEY: ${LQ_SECRET_KEY}
-      LQ_PUBLIC_URL: ${LQ_PUBLIC_URL:-http://localhost:5098}
+      LQ_DB_URI: "mysql+pymysql://${MYSQL_USER:-zhixu_app}:${MYSQL_PASSWORD}@zhixu-mysql:3306/${MYSQL_DATABASE:-zhixu_ai}?charset=utf8mb4"
+      LQ_SECRET_KEY: ${LQ_SECRET_KEY:?Set LQ_SECRET_KEY in .env}
+      LQ_PUBLIC_URL: ${LQ_PUBLIC_URL:-https://portal.aikstar.com}
       LQ_CRM_BASE: ""
       LQ_CRM_KEY: ""
-      LQ_COOKIE_SECURE: ${LQ_COOKIE_SECURE:-0}
-      LQ_WORKERS: ${LQ_WORKERS:-1}
+      LQ_COOKIE_SECURE: ${LQ_COOKIE_SECURE:-1}
+      LQ_WORKERS: ${LQ_WORKERS:-2}
       ZHIXU_GITHUB_TOKEN: ${ZHIXU_GITHUB_TOKEN:-}
       ZHIXU_GITHUB_REPOSITORY: ${ZHIXU_GITHUB_REPOSITORY:-kevinkuang17-hub/zhixu-ai}
+      ZHIXU_BACKUP_DIR: /data/backups/daily
       TZ: Asia/Shanghai
     healthcheck:
       test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5098/healthz', timeout=4)"]
       interval: 30s
       timeout: 5s
       retries: 5
-      start_period: 90s
+      start_period: 120s
+    networks: [zhixu-internal]
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  zhixu_mysql_data:
+
+networks:
+  zhixu-internal:
+    driver: bridge
