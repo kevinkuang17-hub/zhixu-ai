@@ -73,7 +73,7 @@ class SchoolStudentBusinessTests(unittest.TestCase):
         self.assertIn("school_id=profile.school_id", page)
         self.assertIn("class_id=profile.class_id", page)
         self.assertIn("student_id=profile.id", page)
-        self.assertIn("submission.status == 'reviewed'", page)
+        self.assertIn("existing.status == 'reviewed'", page)
         api = self.source("student_api_submit")
         self.assertIn("school_id=profile.school_id", api)
         self.assertIn("class_id=profile.class_id", api)
