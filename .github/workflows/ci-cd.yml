@@ -150,6 +150,8 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Checkout source for release manifest
+        uses: actions/checkout@v4
       - name: Download Windows build
         uses: actions/download-artifact@v4
         with:
@@ -160,8 +162,6 @@ jobs:
         with:
           name: zhixu-chrome-build
           path: release/chrome
-      - name: Checkout source for release manifest
-        uses: actions/checkout@v4
       - name: Generate release manifest
         run: python tools/release_manifest.py release
       - name: Create versioned release
