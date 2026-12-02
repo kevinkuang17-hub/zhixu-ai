@@ -887,6 +887,7 @@ def student_change_password():
             current_user.password_hash = generate_password_hash(new)
             current_user.is_initial_password = False
             current_user.password_changed_at = A.get_local_now()
+            session['zhixu_student_auth_stamp'] = current_user.password_changed_at.isoformat()
             db.session.commit()
             A.audit('password_change', 'student_account', target=current_user.username, user=current_user)
             flash('密码修改成功。', 'success')
@@ -2474,6 +2475,8 @@ def legal_privacy():
 def _finish_login(u, remember=False):
     login_user(u, remember=remember)
     session.permanent = True
+    if u.role == 'student':
+        session['zhixu_student_auth_stamp'] = u.password_changed_at.isoformat() if u.password_changed_at else ''
     u.last_login = A.get_local_now()
     u.login_fail_count = 0
     if session.pop('legal_consent_pending', False):
@@ -2492,6 +2495,28 @@ def _finish_login(u, remember=False):
         session.pop('login_next', None)
         return redirect(url_for('student_portal'))
     return _login_next_redirect() or redirect(url_for('index'))
+
+
+@app.before_request
+def _student_role_gate():
+    """A student identity may only enter student-facing pages and shared public assets."""
+    if not getattr(current_user, 'is_authenticated', False) or current_user.role != 'student':
+        return None
+    stamp = session.get('zhixu_student_auth_stamp', '')
+    expected = current_user.password_changed_at.isoformat() if current_user.password_changed_at else ''
+    if stamp != expected:
+        logout_user()
+        session.clear()
+        return redirect(url_for('login'))
+    allowed = {
+        'student_portal', 'student_change_password', 'student_assignment',
+        'student_api_me', 'student_api_assignments', 'student_api_submit',
+        'login', 'logout', 'index', 'app_portal', 'session_ping',
+        'legal_terms', 'legal_privacy', 'static', 'favicon', 'healthz',
+    }
+    if request.endpoint not in allowed:
+        abort(403)
+    return None
 
 
 @app.route('/login', methods=['GET', 'POST'])
