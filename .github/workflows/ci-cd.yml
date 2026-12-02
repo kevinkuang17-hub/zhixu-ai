@@ -49,6 +49,8 @@ jobs:
           test -s tools/apply_brand.py
           test -s tools/release_manifest.py
           test -s tools/publish_chrome_store.py
+      - name: Validate operational shell scripts
+        run: bash -n ops/zhixu-deploy-root.sh ops/setup-github-deploy.sh ops/zhixu-backup.sh
       - name: Run release manifest unit tests
         run: python -m unittest discover -s tests -v
       - name: Check desktop JavaScript syntax
