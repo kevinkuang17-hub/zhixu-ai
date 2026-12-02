@@ -402,9 +402,19 @@ def register_school_routes(app):
         ).filter(ZhixuStudentSubmission.publication_id == publication.id).order_by(
             ZhixuStudentSubmission.submitted_at.desc()
         ).all()
+        views = []
+        for submission, student_account in rows:
+            try:
+                answers = json.loads(submission.answers_json or '{}')
+                if not isinstance(answers, dict):
+                    answers = {}
+            except (TypeError, ValueError):
+                answers = {}
+            views.append({'submission': submission, 'student': student_account, 'answers': answers})
         return render_template('teacher_school_submissions.html', publication=publication,
-                               assignment=assignment, submissions=rows, questions=questions,
-                               max_score=max_score, brand=A.get_setting('lq_brand', '') or '知序 AI')
+                               assignment=assignment, submissions=views, questions=questions,
+                               max_score=max_score, brand=A.get_setting('lq_brand', '') or '知序 AI',
+                               csrf_token_value=session.get('_zhixu_csrf_token', ''))
 
     @app.route('/student/login', methods=['GET', 'POST'])
     def zhixu_student_login():
