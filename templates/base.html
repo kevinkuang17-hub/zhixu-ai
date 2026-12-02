@@ -375,8 +375,7 @@ function lqTheme(k) {
     try { return new URL(url || location.href, location.href).origin === location.origin; }
     catch (_) { return false; }
   }
-  document.addEventListener('submit', function (event) {
-    var form = event.target;
+  function addFormToken(form) {
     if (!form || !sameOrigin(form.action) || safe.test(form.method || 'GET')) return;
     var field = form.querySelector('input[name="_csrf_token"]');
     if (!field) {
@@ -386,6 +385,23 @@ function lqTheme(k) {
       form.appendChild(field);
     }
     field.value = token;
+    field.defaultValue = token;
+  }
+  function scanForms(node) {
+    if (!node || node.nodeType !== 1) return;
+    if (node.tagName === 'FORM') addFormToken(node);
+    if (node.querySelectorAll) node.querySelectorAll('form').forEach(addFormToken);
+  }
+  scanForms(document.documentElement);
+  if (window.MutationObserver) {
+    new MutationObserver(function (records) {
+      records.forEach(function (record) {
+        record.addedNodes.forEach(scanForms);
+      });
+    }).observe(document.documentElement, { childList: true, subtree: true });
+  }
+  document.addEventListener('submit', function (event) {
+    addFormToken(event.target);
   }, true);
 
   if (window.fetch) {
