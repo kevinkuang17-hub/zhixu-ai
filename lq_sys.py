@@ -114,11 +114,16 @@ def _nav():
         ]
         groups.append({'key':'pets','group':True,'label':'AI 宠物中心','icon':'bi-heart-pulse-fill','links':[x for x in links if x],'open':True})
     elif ep in school_eps:
+        school_members = ZhixuSchoolMembership.query.filter_by(user_id=cu.id, status='active').all()
+        can_manage_school = cu.has_perm('school.manage') or any(m.role in ('owner', 'admin') for m in school_members)
         links = [
-            it('zhixu_school_manage', '学校管理中心', 'bi-buildings', 'school.manage'),
-            it('zhixu_school_health', '学校运行概览', 'bi-activity', 'school.manage'),
             it('zhixu_teacher_school_delivery', '作业发布与收集', 'bi-send-check', 'teaching.assignments'),
         ]
+        if can_manage_school:
+            links.extend([
+                it('zhixu_school_manage', '学校管理中心', 'bi-buildings'),
+                it('zhixu_school_health', '学校运行概览', 'bi-activity'),
+            ])
         groups.append({'key':'school','group':True,'label':'学校协作系统','icon':'bi-buildings','links':[x for x in links if x],'open':True})
     elif ep in grading_eps or ep.startswith('grading_'):
         links = [it('grading_center', 'AI 智能阅卷', 'bi-clipboard2-check', 'grading.use')]
