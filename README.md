@@ -33,6 +33,15 @@
 - VPS 自动部署由受限 SSH 工作流执行；部署前备份，MySQL 健康检查通过后才启动应用。
 - 每日 mysqldump 一致性备份、gzip 与 SHA256 校验，保留 14 天。
 
+## 当前交付边界与上线状态
+
+- 教师端是当前正式交付范围，包含教师工作台、AI 备课/教案库、AI 出题/个人题库、作业中心、教学分析和阅卷人工复核。
+- 学校管理端与学生端按产品决策预留 V1 API 和独立权限，不在本版本开放学校共享数据、学生登录、作业发布或学生提交。接口返回 501 表示功能关闭，不是已上线。
+- 交付验收和生产上线门槛见 [docs/DELIVERY_STATUS.md](docs/DELIVERY_STATUS.md)；学校/学生 API 规范见 [docs/API_CONTRACTS_V1.md](docs/API_CONTRACTS_V1.md)。
+- GitHub Actions PR 构建通过不等于生产部署完成。生产部署需要配置并核实 VPS SSH Secrets、完成备份回滚审查并启用双重部署开关。
+- 备份成功不等于恢复成功；上线前必须在隔离环境完成 MySQL、配置和媒体恢复演练。
+- Chrome Web Store 发布需要商店账号凭据及 Google 审核；Windows 代码签名需要证书。未配置时不得声称已上架或已签名。
+
 ## 首次部署
 
 推荐 Ubuntu 22.04/24.04、Docker Engine 与 Docker Compose 插件。生产部署建议至少 2 vCPU / 4 GB RAM，启用 OCR、PDF、音视频功能时建议 4 vCPU / 8 GB RAM 及以上。
