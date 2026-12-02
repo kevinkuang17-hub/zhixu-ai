@@ -1,8 +1,5 @@
 """Privacy-conscious input validation and prompt construction for teacher lesson planning."""
 
-import re
-
-
 _FIELDS = {
     "grade": 80,
     "subject": 80,
@@ -14,7 +11,7 @@ _FIELDS = {
 
 def _clean(value, limit):
     value = str(value or "")
-    value = "".join(ch for ch in value if ch in "\\n\\t" or ord(ch) >= 32)
+    value = "".join(ch for ch in value if ch in "\n\t" or ord(ch) >= 32)
     return value.strip()[:limit]
 
 
