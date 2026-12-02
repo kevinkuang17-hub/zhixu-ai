@@ -876,6 +876,9 @@ def _school_objective_grading_suggestion(questions, answer_key, answers):
             result['manual_count'] += 1
             continue
         expected, actual = key.get('answer'), answers.get(str(index))
+        if expected is None or expected == '' or expected == []:
+            result['manual_count'] += 1
+            continue
         if question.get('type') == '多项选择题':
             if not isinstance(expected, list):
                 result['manual_count'] += 1
