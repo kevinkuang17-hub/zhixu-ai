@@ -30,20 +30,20 @@ VPS 初始化后安装 systemd timer，每天约 03:30（服务器本地时间�
 
 1. 选择 MySQL 格式的备份归档（新版本文件名以 zhixu-backup- 开头），先验证 SHA256：
 
-       cd /root/zhixu-ai/data/backups/daily
+       cd /opt/zhixu-ai/data/backups/daily
        sha256sum -c zhixu-backup-YYYYMMDDTHHMMSSZ.tar.gz.sha256
 
 2. 创建当前状态的额外备份，然后停止应用写入：
 
-       cd /root/zhixu-ai
+       cd /opt/zhixu-ai
        sudo /usr/local/sbin/zhixu-backup
        docker compose stop zhixu-web
 
 3. 将归档解压到受限临时目录并确认内容：
 
        mkdir -m 700 -p /root/zhixu-restore-check
-       tar -tzf /root/zhixu-ai/data/backups/daily/zhixu-backup-YYYYMMDDTHHMMSSZ.tar.gz
-       tar -xzf /root/zhixu-ai/data/backups/daily/zhixu-backup-YYYYMMDDTHHMMSSZ.tar.gz -C /root/zhixu-restore-check
+       tar -tzf /opt/zhixu-ai/data/backups/daily/zhixu-backup-YYYYMMDDTHHMMSSZ.tar.gz
+       tar -xzf /opt/zhixu-ai/data/backups/daily/zhixu-backup-YYYYMMDDTHHMMSSZ.tar.gz -C /root/zhixu-restore-check
 
    归档中应包含一个 .sql.gz 数据库导出，以及 .env、VERSION、data/instance、data/media、static/updates、static/downloads。不要覆盖当前 .env，除非已确认其中 MySQL 用户密码与现有 MySQL 数据卷一致。
 
@@ -65,14 +65,14 @@ VPS 初始化后安装 systemd timer，每天约 03:30（服务器本地时间�
 7. 将归档中的 data/instance、data/media、static/updates 和 static/downloads 恢复到项目目录。不要覆盖当前 .env，除非确认数据库凭据匹配：
 
        cd /root/zhixu-restore-check
-       cp -a data/instance/. /root/zhixu-ai/data/instance/
-       cp -a data/media/. /root/zhixu-ai/data/media/
-       cp -a static/updates/. /root/zhixu-ai/static/updates/
-       cp -a static/downloads/. /root/zhixu-ai/static/downloads/
+       cp -a data/instance/. /opt/zhixu-ai/data/instance/
+       cp -a data/media/. /opt/zhixu-ai/data/media/
+       cp -a static/updates/. /opt/zhixu-ai/static/updates/
+       cp -a static/downloads/. /opt/zhixu-ai/static/downloads/
 
 8. 启动并验证：
 
-       cd /root/zhixu-ai
+       cd /opt/zhixu-ai
        docker compose up -d --no-deps zhixu-web
        docker compose ps
        curl -fsS http://127.0.0.1:5101/healthz
