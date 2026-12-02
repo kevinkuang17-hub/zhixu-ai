@@ -2521,6 +2521,19 @@ def _student_role_gate():
     return None
 
 
+@app.after_request
+def _private_education_cache_headers(response):
+    """Never let shared proxies or browser caches retain student/school records."""
+    path = request.path or ''
+    if (getattr(current_user, 'is_authenticated', False)
+            and (current_user.role == 'student' or path.startswith('/school')
+                 or path.startswith('/student') or path.startswith('/teacher/assignments'))):
+        response.headers['Cache-Control'] = 'private, no-store, no-cache, max-age=0, must-revalidate'
+        response.headers['Pragma'] = 'no-cache'
+        response.headers['Vary'] = 'Cookie'
+    return response
+
+
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     if getattr(current_user, 'is_authenticated', False):
