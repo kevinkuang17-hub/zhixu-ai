@@ -23,6 +23,13 @@ class TeacherInterventionInsightsBatch29Tests(unittest.TestCase):
         self.assertIn("student.school_id != assignment.school_id", source)
         self.assertIn("student.class_id != assignment.class_id", source)
 
+    def test_student_and_tenant_labels_are_prefetched_without_personal_output(self):
+        source = self.source("_teacher_intervention_insights")
+        self.assertIn("student_by_id", source)
+        self.assertIn("school_names", source)
+        self.assertIn("class_names", source)
+        self.assertIn("ZhixuSchoolStudent.id.in_(student_ids or {-1})", source)
+
     def test_small_cohorts_are_suppressed(self):
         source = self.source("_teacher_intervention_insights")
         self.assertIn("cohort_size < 5", source)
