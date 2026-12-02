@@ -25,7 +25,7 @@
 
     docker compose ps db
     docker logs --tail=100 zhixu-mysql
-    docker compose exec -T db mysqladmin ping -h 127.0.0.1 --silent
+    # Docker Compose reports (healthy) in the db service status.
 
 不要把上面的密码查询命令输出粘贴到聊天或工单。
 
