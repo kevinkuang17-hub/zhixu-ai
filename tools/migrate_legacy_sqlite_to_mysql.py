@@ -14,6 +14,10 @@ import sys
 from sqlalchemy import MetaData, create_engine, inspect, select, func
 from sqlalchemy.engine import URL
 
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, PROJECT_ROOT)
+
 from lq_models import db, ZhixuSchemaMigration
 
 
