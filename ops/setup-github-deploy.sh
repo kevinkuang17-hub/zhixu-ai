@@ -42,6 +42,11 @@ install -o "$DEPLOY_USER" -g "$DEPLOY_USER" -m 600 "$tmp" "$AUTH"
 rm -f "$tmp"
 
 install -m 0755 "$APP_DIR/ops/zhixu-deploy-root.sh" /usr/local/sbin/zhixu-deploy
+install -m 0750 "$APP_DIR/ops/zhixu-backup.sh" /usr/local/sbin/zhixu-backup
+install -m 0644 "$APP_DIR/ops/systemd/zhixu-backup.service" /etc/systemd/system/zhixu-backup.service
+install -m 0644 "$APP_DIR/ops/systemd/zhixu-backup.timer" /etc/systemd/system/zhixu-backup.timer
+systemctl daemon-reload
+systemctl enable --now zhixu-backup.timer
 cat > /etc/sudoers.d/zhixu-deploy <<'SUDO'
 zhixu-deploy ALL=(root) NOPASSWD: /usr/local/sbin/zhixu-deploy ""
 SUDO
