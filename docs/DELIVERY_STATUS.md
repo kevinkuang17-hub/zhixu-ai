@@ -26,6 +26,15 @@
 - 501 是有意的安全关闭状态：不读取、不创建、不发布任何学校/学生数据。
 - 多学校租户、学校管理员 UI、学生独立身份、作业发布/提交与家长授权仍不属于本次教师端交付，不得描述为已上线。启用前置条件见 `docs/API_CONTRACTS_V1.md`。
 
+## 生产 VPS 当前基线与 MySQL 8 切换
+
+- 最近可检索到的 VPS 历史部署记录为 V0.7.0，域名为 `portal.aikstar.com`，应用曾通过宿主机回环地址 `127.0.0.1:5101` 提供服务。
+- 该历史部署记录仍使用 SQLite 文件 `data/instance/zhixu-ai.db`；尚无证据证明生产环境已经切换到 MySQL 8。
+- 当前 main 的 Compose 服务名为 `zhixu-mysql` 和 `zhixu-web`，数据库卷为 `zhixu_mysql_data`。MySQL 3306 不应发布到宿主机或公网。
+- 新增 `ops/PRODUCTION_CUTOVER.md`：按只读现场核验、旧版备份、MySQL 8 初始化、一次性只读迁移、业务抽查和隔离恢复演练的顺序执行。
+- `ops/RESTORE.md` 中 MySQL Compose 服务命令已更正为 `zhixu-mysql`，不再引用不存在的 `db` 服务。
+- 生产切换、旧数据迁移、HTTPS 登录验收和恢复演练均尚未获得 VPS 现场证据；不得标记为完成。
+
 ## 上线前必须由环境所有者完成
 
 1. **生产 VPS**：配置并核实 `VPS_HOST`、`VPS_SSH_PORT`、`VPS_SSH_KEY`、`VPS_SSH_KNOWN_HOSTS`；VPS 侧创建受限部署账号并核对 SSH 主机指纹。
