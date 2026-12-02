@@ -69,20 +69,21 @@ def main():
                             common = [col.name for col in source_table.columns if col.name in target_cols]
                             if not common:
                                 continue
-                            rows = source.connect().execute(
-                                select(*(source_table.c[name] for name in common))
-                            )
                             batch = []
                             count = 0
-                            for row in rows:
-                                batch.append({name: row._mapping[name] for name in common})
-                                if len(batch) >= 500:
+                            with source.connect() as source_conn:
+                                rows = source_conn.execute(
+                                    select(*(source_table.c[name] for name in common))
+                                )
+                                for row in rows:
+                                    batch.append({name: row._mapping[name] for name in common})
+                                    if len(batch) >= 500:
+                                        conn.execute(insert(target_table), batch)
+                                        count += len(batch)
+                                        batch.clear()
+                                if batch:
                                     conn.execute(insert(target_table), batch)
                                     count += len(batch)
-                                    batch.clear()
-                            if batch:
-                                conn.execute(insert(target_table), batch)
-                                count += len(batch)
                             imported[target_table.name] = count
                         conn.exec_driver_sql("SET FOREIGN_KEY_CHECKS=1")
                     conn.commit()
