@@ -187,7 +187,7 @@ for key, size in (("MYSQL_PASSWORD",36),("MYSQL_ROOT_PASSWORD",40),("LQ_SECRET_K
         for i,x in enumerate(lines):
             if x.startswith(key+"="): lines[i]=key+"="+val; break
         else: lines.append(key+"="+val)
-open(path,"w",encoding="utf-8").write("\\n".join(lines)+"\\n")
+open(path,"w",encoding="utf-8").write("\n".join(lines)+"\n")
 PY
 chmod 600 "$APP_DIR/.env"
 cd "$APP_DIR"
