@@ -28,6 +28,7 @@ class SchoolStudentBusinessTests(unittest.TestCase):
             "ZhixuSchoolStudent": "zhixu_school_student",
             "ZhixuSchoolAssignment": "zhixu_school_assignment",
             "ZhixuSchoolSubmission": "zhixu_school_submission",
+            "ZhixuSchoolLeaveRequest": "zhixu_school_leave_request",
         }
         for class_name, table_name in expected.items():
             node = self.classes[class_name]
@@ -346,6 +347,57 @@ class SchoolStudentBusinessTests(unittest.TestCase):
         self.assertIn("'attendance_summary': attendance_summary", overview)
         self.assertIn("'attendance_records': attendance_rows[:10]", overview)
         self.assertNotIn("answers_json", overview)
+
+    def test_parent_leave_request_model_is_mysql_backed_and_keeps_review_audit_fields(self):
+        node = self.classes["ZhixuSchoolLeaveRequest"]
+        rendered = ast.get_source_segment(self.model_source, node)
+        self.assertIn("__tablename__ = 'zhixu_school_leave_request'", rendered)
+        for field in ("school_id", "class_id", "student_id", "parent_user_id",
+                      "start_date", "end_date", "session_name", "leave_type",
+                      "status", "reviewed_by_id", "reviewed_at", "review_note"):
+            self.assertIn(field, rendered)
+
+    def test_parent_leave_submission_requires_active_guardian_link_and_bounded_dates(self):
+        route = self.source("parent_leave_request_submit")
+        self.assertIn("current_user.role != 'parent'", route)
+        self.assertIn("status='active'", route)
+        self.assertIn("guardian_consent_revoked_at is not None", route)
+        self.assertIn("start_date > today + timedelta(days=180)", route)
+        self.assertIn("(end_date - start_date).days > 29", route)
+        self.assertIn("status.in_(('pending', 'approved'))", route)
+        self.assertIn("A.audit('request', 'school_parent_leave'", route)
+
+    def test_parent_leave_history_is_scoped_to_the_linked_child_and_parent(self):
+        overview = self.source("_parent_child_overview")
+        self.assertIn("school_id=link.school_id, student_id=profile.id", overview)
+        self.assertIn("parent_user_id=parent_user.id", overview)
+        self.assertIn("'leave_requests': leave_requests", overview)
+
+    def test_parent_can_only_cancel_own_pending_leave_request(self):
+        route = self.source("parent_leave_request_cancel")
+        self.assertIn("id=request_id, parent_user_id=current_user.id", route)
+        self.assertIn("leave_request.status != 'pending'", route)
+        self.assertIn("leave_request.status = 'cancelled'", route)
+
+    def test_teacher_leave_approval_is_class_scoped_and_generates_attendance_without_overwrite(self):
+        detail = self.source("school_detail")
+        self.assertIn("action == 'review_parent_leave'", detail)
+        review = detail[detail.index("if action == 'review_parent_leave':"):detail.index("if action == 'mark_attendance':")]
+        self.assertIn("if is_admin:", review)
+        self.assertIn("homeroom_teacher_id=current_user.id", review)
+        self.assertIn("leave_request.status != 'pending'", review)
+        self.assertIn("if existing:", review)
+        self.assertIn("status='leave'", review)
+        self.assertIn("leave_request.status = 'approved'", review)
+        self.assertIn("leave_request.status = 'rejected'", review)
+        self.assertIn("except IntegrityError:", review)
+        self.assertIn("A.audit(audit_action, 'school_parent_leave'", review)
+
+    def test_parent_leave_routes_are_allowed_only_inside_parent_role_gate(self):
+        gate = self.source("_parent_role_gate")
+        self.assertIn("'parent_leave_request_submit'", gate)
+        self.assertIn("'parent_leave_request_cancel'", gate)
+        self.assertIn("request.endpoint not in allowed", gate)
 
     def test_parent_notice_read_route_verifies_visibility_and_records_per_parent_receipt(self):
         route = self.source("parent_notice_read")
