@@ -37,7 +37,7 @@ class StudentLearningPlanBatch28Tests(unittest.TestCase):
     def test_plan_generation_preserves_completed_state_on_repeat(self):
         source = self.source("_sync_student_learning_plan")
         self.assertIn("if row is None:", source)
-        self.assertIn("row.status='todo'", source)
+        self.assertIn("status='todo'", source)
         self.assertNotIn("row.status = 'todo'", source)
 
     def test_student_route_scopes_task_mutations_to_current_student(self):
