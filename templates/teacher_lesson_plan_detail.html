@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}{{ plan.title }} · {{ brand }}{% endblock %}
+{% block page_title %}教案详情{% endblock %}
+{% block content %}
+<style>
+.pd-wrap{max-width:1050px;margin:0 auto;padding:22px 18px 40px;color:var(--text,#172033)}
+.pd-head,.pd-body{background:var(--card-bg,#fff);border:1px solid var(--border,#e5e7eb);border-radius:16px;padding:20px;margin-bottom:15px}
+.pd-head{background:linear-gradient(120deg,#eff6ff,#f8fbff);border-color:#dbeafe}
+.pd-head h2{font-size:23px;font-weight:800;color:#173b72;margin:0 0 8px}
+.pd-meta{font-size:13px;color:#64748b;line-height:1.7}
+.pd-content{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8;font:14px/1.8 system-ui,sans-serif;margin:0}
+@media(max-width:520px){.pd-wrap{padding:12px}.pd-head,.pd-body{padding:15px}}
+@media print{.pd-actions{display:none!important}.pd-wrap{max-width:none;padding:0}.pd-head,.pd-body{border:0;padding:0}}
+</style>
+<div class="pd-wrap">
+  <section class="pd-head">
+    <div class="small text-primary fw-bold mb-2">TEACHER LESSON PLAN</div>
+    <h2>{{ plan.title }}</h2>
+    <div class="pd-meta">{{ plan.grade }} · {{ plan.subject }} · {{ plan.duration }} 分钟 · {{ plan.topic }}</div>
+    <div class="pd-meta">状态：{{ '已归档' if plan.status == 'archived' else '教师草稿' }} · 创建于 {{ plan.created_at.strftime('%Y-%m-%d %H:%M') if plan.created_at else '' }}</div>
+    {% if plan.class_context %}<p class="mt-3 mb-0">{{ plan.class_context }}</p>{% endif %}
+    {% if plan.objectives %}<p class="mt-2 mb-0">{{ plan.objectives }}</p>{% endif %}
+  </section>
+  <section class="pd-body">
+    <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap pd-actions mb-3">
+      <h3 class="fw-bold mb-0">教案内容</h3>
+      <div class="d-flex gap-2"><button class="btn btn-sm btn-outline-primary" onclick="window.print()">打印</button><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('teacher_lesson_planner') }}">返回教案库</a></div>
+    </div>
+    <form method="post" action="{{ url_for('teacher_lesson_plan_detail', plan_id=plan.id) }}">
+      <textarea class="form-control" name="content" rows="28" maxlength="18000" required aria-label="教案内容">{{ plan.content }}</textarea>
+      <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap mt-2 pd-actions">
+        <small class="text-muted">可以直接修改教案；保存后仅更新当前教师自己的草稿。</small>
+        <button class="btn btn-primary btn-sm" type="submit">保存修改</button>
+      </div>
+    </form>
+  </section>
+</div>
+{% endblock %}

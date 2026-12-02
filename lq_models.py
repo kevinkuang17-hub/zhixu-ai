@@ -1148,6 +1148,25 @@ class ZhixuShopOrder(db.Model):
     handled_at = db.Column(db.DateTime)
 
 
+# ═══════ 知序 AI · 教师教案库 ═══════
+class TeacherLessonPlan(db.Model):
+    """Teacher-owned lesson plan content and review status, persisted in MySQL."""
+    __tablename__ = 'teacher_lesson_plan'
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False, index=True)
+    title = db.Column(db.String(160), nullable=False)
+    grade = db.Column(db.String(80), default='')
+    subject = db.Column(db.String(80), default='')
+    topic = db.Column(db.String(300), default='')
+    duration = db.Column(db.Integer, default=40)
+    class_context = db.Column(db.String(500), default='')
+    objectives = db.Column(db.Text, default='')
+    content = db.Column(db.Text, nullable=False)
+    status = db.Column(db.String(16), nullable=False, default='draft', index=True)
+    created_at = db.Column(db.DateTime, default=local_now, nullable=False, index=True)
+    updated_at = db.Column(db.DateTime, default=local_now, nullable=False)
+
+
 # ═══════ 知序 AI · 教师作业中心 ═══════
 class TeacherAssignment(db.Model):
     """Teacher-owned assignment draft; student delivery/submission is a separate future interface."""
