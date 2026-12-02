@@ -4639,7 +4639,7 @@ def school_academics(school_id):
                 else:
                     db.session.add(ZhixuSchoolTimetableSlot(school_id=school.id,
                         course_id=course.id, class_id=course.class_id, teacher_id=course.teacher_id,
-                        weekday=weekday, period_no=period_no, starts_at=starts_at,
+                        weekday=weekday, period_no=period_no, active_slot_key=1, starts_at=starts_at,
                         ends_at=ends_at, room=room, created_by_id=current_user.id))
                     try:
                         db.session.commit()
@@ -4660,7 +4660,7 @@ def school_academics(school_id):
             course.status = 'inactive'
             ZhixuSchoolTimetableSlot.query.filter_by(
                 school_id=school.id, course_id=course.id, status='active'
-            ).update({'status': 'inactive'}, synchronize_session=False)
+            ).update({'status': 'inactive', 'active_slot_key': None}, synchronize_session=False)
             db.session.commit()
             A.audit('disable', 'school_course', target=str(course.id), detail=course.course_name)
             flash('课程已停用，历史课表记录保留。', 'success')
