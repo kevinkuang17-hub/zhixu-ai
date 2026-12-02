@@ -192,6 +192,8 @@ class SchoolStudentBusinessTests(unittest.TestCase):
         self.assertIn("ZhixuSchool.status == 'active'", workbench)
         self.assertIn("ZhixuSchoolClass.status == 'active'", workbench)
         self.assertIn("ZhixuSchoolSubmission.assignment_id.in_(school_assignment_ids)", workbench)
+        self.assertIn("ZhixuSchoolStudent.school_id == ZhixuSchoolAssignment.school_id", workbench)
+        self.assertIn("ZhixuSchoolStudent.class_id == ZhixuSchoolAssignment.class_id", workbench)
         self.assertIn("counts.get('submitted', 0)", workbench)
         self.assertIn("counts.get('reviewed', 0)", workbench)
         self.assertIn("school_assignment_queue.append", workbench)
