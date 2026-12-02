@@ -797,7 +797,14 @@ def school_assignment_review(assignment_id):
             submission_id, score = int(request.form.get('submission_id') or 0), float(request.form.get('score') or '')
         except (TypeError, ValueError):
             abort(400)
-        submission = ZhixuSchoolSubmission.query.filter_by(id=submission_id, assignment_id=row.id).first_or_404()
+        submission = ZhixuSchoolSubmission.query.join(
+            ZhixuSchoolStudent, ZhixuSchoolStudent.id == ZhixuSchoolSubmission.student_id
+        ).filter(
+            ZhixuSchoolSubmission.id == submission_id,
+            ZhixuSchoolSubmission.assignment_id == row.id,
+            ZhixuSchoolStudent.school_id == row.school_id,
+            ZhixuSchoolStudent.class_id == row.class_id
+        ).first_or_404()
         key = json.loads(row.answer_key_json or '{}')
         maximum = float(key.get('total_points') or 0)
         if not __import__('math').isfinite(score) or not 0 <= score <= maximum:
@@ -815,8 +822,11 @@ def school_assignment_review(assignment_id):
         return redirect(url_for('school_assignment_review', assignment_id=row.id))
     submissions = ZhixuSchoolSubmission.query.join(
         ZhixuSchoolStudent, ZhixuSchoolStudent.id == ZhixuSchoolSubmission.student_id
-    ).filter(ZhixuSchoolSubmission.assignment_id == row.id).order_by(
-        ZhixuSchoolSubmission.submitted_at.desc()).all()
+    ).filter(
+        ZhixuSchoolSubmission.assignment_id == row.id,
+        ZhixuSchoolStudent.school_id == row.school_id,
+        ZhixuSchoolStudent.class_id == row.class_id
+    ).order_by(ZhixuSchoolSubmission.submitted_at.desc()).all()
     answer_map = {}
     for sub in submissions:
         try:
