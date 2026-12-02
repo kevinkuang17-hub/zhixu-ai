@@ -1718,7 +1718,7 @@ def healthz():
 @app.route('/apps')
 @login_required
 def app_portal():
-    """Unified app launcher. Reserved school/student portals are intentionally non-operational."""
+    """Unified app launcher for active teacher, school, student and platform workspaces."""
     can_learning = current_user.has_perm('lockquiz.view')
     can_pets = current_user.has_perm('lqfam.view') or current_user.has_perm('lockquiz.view') or current_user.role == 'admin'
     can_grading = current_user.has_perm('grading.use') or current_user.role == 'admin'
