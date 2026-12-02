@@ -70,6 +70,12 @@ class SchoolStudentBusinessTests(unittest.TestCase):
         self.assertIn("answer_key_json=json.dumps", publish)
         self.assertIn("homeroom_teacher_id=current_user.id", publish)
 
+    def test_published_student_questions_use_strict_allowlist(self):
+        publish = self.source("teacher_assignment_publish")
+        self.assertIn("('number', 'type', 'stem', 'options', 'points')", publish)
+        self.assertIn("Allowlist student-facing fields", publish)
+        self.assertNotIn("question.items() if k not in", publish)
+
     def test_student_assignment_reads_and_writes_only_own_class_records(self):
         page = self.source("student_assignment")
         self.assertIn("school_id=profile.school_id", page)
