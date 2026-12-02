@@ -257,6 +257,9 @@ class SchoolStudentBusinessTests(unittest.TestCase):
         self.assertIn("link.student_id", overview)
         self.assertIn("_student_learning_report(profile)", overview)
         self.assertNotIn("answer_key_json", overview)
+        self.assertIn("reviewed = bool(submission and submission.status == 'reviewed')", overview)
+        self.assertIn("'score': submission.score if reviewed else None", overview)
+        self.assertIn("'feedback': (submission.feedback or '') if reviewed else ''", overview)
         self.assertNotIn("answers_json", overview)
 
     def test_parent_invite_is_hashed_scoped_single_use_and_requires_school_approval(self):
@@ -278,6 +281,7 @@ class SchoolStudentBusinessTests(unittest.TestCase):
         self.assertIn("zhixu_parent_auth_stamp", gate)
         self.assertIn("'parent_portal', 'parent_change_password', 'parent_bind_invite'", gate)
         self.assertIn("abort(403)", gate)
+        self.assertNotIn("'app_portal'", gate)
         change = self.source("parent_change_password")
         self.assertIn("session['zhixu_parent_auth_stamp']", change)
         self.assertIn("current_user.password_changed_at = A.get_local_now()", change)
