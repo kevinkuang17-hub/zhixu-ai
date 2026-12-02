@@ -89,6 +89,8 @@ os.environ['LQ_INSTANCE'] = tempfile.mkdtemp(prefix='lqreg_inst_')
 _REGRESS_STATE_DIR = os.environ['OT_STATE_DIR'] = tempfile.mkdtemp(prefix='lqreg_state_')
 _REGRESS_TMP_DB = None
 _REGRESS_MYSQL = (os.environ.get('OT_REGRESS_MYSQL') or '').rstrip('/')
+if not _REGRESS_MYSQL or not os.environ.get('OT_REGRESS_MYSQL_PASSWORD'):
+    raise SystemExit('回归测试必须配置 OT_REGRESS_MYSQL 和 OT_REGRESS_MYSQL_PASSWORD（MySQL 8），不支持 SQLite。')
 if _REGRESS_MYSQL and os.environ.get('OT_REGRESS_MYSQL_PASSWORD') and '@' in _REGRESS_MYSQL:
     import urllib.parse as _upw0
     _hd0, _tl0 = _REGRESS_MYSQL.split('://', 1)
