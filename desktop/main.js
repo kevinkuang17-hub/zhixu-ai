@@ -3,7 +3,19 @@ const { autoUpdater } = require('electron-updater');
 const path = require('path');
 const fs = require('fs');
 
-const PRODUCT_NAME = '知序 AI';
+const DEFAULT_PRODUCT_NAME = '知序 AI';
+const BRAND_CONFIG_PATH = path.join(__dirname, 'brand-config.json');
+function cleanBrandName(value) {
+  if (typeof value !== 'string') return '';
+  const name = value.trim();
+  if (name.length < 2 || name.length > 40 || /[\\x00-\\x1f<>"']/.test(name)) return '';
+  return name;
+}
+let PRODUCT_NAME = DEFAULT_PRODUCT_NAME;
+try {
+  const localBrand = JSON.parse(fs.readFileSync(BRAND_CONFIG_PATH, 'utf8'));
+  PRODUCT_NAME = cleanBrandName(localBrand.name) || DEFAULT_PRODUCT_NAME;
+} catch (_) {}
 const PRODUCT_VERSION = app.getVersion();
 const DEFAULT_URL = process.env.ZHIXU_URL || 'https://portal.aikstar.com';
 const TERMS_VERSION = '2026-12-01';
@@ -41,6 +53,33 @@ function consentIsCurrent(cfg) {
   return cfg.acceptedTermsVersion === TERMS_VERSION &&
     cfg.acceptedPrivacyVersion === PRIVACY_VERSION &&
     Boolean(cfg.consentAcceptedAt);
+}
+
+async function syncBrandFromServer(baseUrl) {
+  if (!validBaseUrl(baseUrl) || typeof fetch !== 'function') return;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 5000);
+  try {
+    const response = await fetch(baseUrl.replace(/\\/$/, '') + '/api/v1/brand', {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+      signal: controller.signal
+    });
+    if (!response.ok) return;
+    const payload = await response.json();
+    const nextName = cleanBrandName(payload && payload.name);
+    if (!nextName || nextName === PRODUCT_NAME) return;
+    PRODUCT_NAME = nextName;
+    app.setName(PRODUCT_NAME);
+    if (win && !win.isDestroyed()) win.setTitle(`${PRODUCT_NAME} · V${PRODUCT_VERSION}`);
+    // Keep the stable app ID so changing the visible brand does not break in-place upgrades.
+    if (process.platform === 'win32') app.setAppUserModelId('cc.zhixu.ai');
+  } catch (error) {
+    console.warn('[Zhixu AI brand sync]', error && error.message ? error.message : 'unavailable');
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 function createMainWindow(url) {
   win = new BrowserWindow({
@@ -212,15 +251,22 @@ function configureAutoUpdates() {
   if (timer && typeof timer.unref === 'function') timer.unref();
 }
 
-function openApplication() {
+async function openApplication() {
   const cfg = readConfig();
   const url = validBaseUrl(cfg.serverUrl) ? cfg.serverUrl.replace(/\/$/, '') : DEFAULT_URL;
+  await syncBrandFromServer(url);
   if (!consentIsCurrent(cfg)) createConsentWindow();
   else createMainWindow(url);
 }
-app.whenReady().then(() => {
-  openApplication();
+app.whenReady().then(async () => {
+  await openApplication();
   configureAutoUpdates();
+  const brandTimer = setInterval(() => {
+    const cfg = readConfig();
+    const url = validBaseUrl(cfg.serverUrl) ? cfg.serverUrl.replace(/\/$/, '') : DEFAULT_URL;
+    syncBrandFromServer(url);
+  }, 5 * 60 * 1000);
+  if (brandTimer && typeof brandTimer.unref === 'function') brandTimer.unref();
   app.on('activate', () => {
     if (!BrowserWindow.getAllWindows().length) openApplication();
   });
