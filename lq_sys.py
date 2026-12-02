@@ -23,13 +23,13 @@ from datetime import datetime, timedelta
 from flask import abort, flash, g, jsonify, redirect, render_template, request, send_from_directory, session, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 from werkzeug.security import check_password_hash, generate_password_hash
-from sqlalchemy import func
+from sqlalchemy import func, or_
 
 import lq_app as A
 import lq_std
 from lq_models import (db, AuditLog, LoginFailLog, LoginTicket, LqNotice, LQ_PERMS, Setting, TrustDevice, User, AiTokenUsage, AiCallLog,
                        LqDevice, LqExam, LqUpdate, UserConsent, GradingApiToken, GradingRecord,
-                       ZhixuClass, ZhixuStudent, ZhixuPointLedger, ZhixuEvaluation, ZhixuShopOrder, TeacherAssignment, TeacherLessonPlan)
+                       ZhixuClass, ZhixuStudent, ZhixuPointLedger, ZhixuEvaluation, ZhixuShopOrder, TeacherAssignment, TeacherLessonPlan, TeacherQuestionBank)
 from teacher_planner import normalize_lesson_request, build_lesson_prompt
 from teacher_question_generator import normalize_question_request, build_question_prompt, parse_question_response
 from teacher_analytics import build_learning_analytics
@@ -777,16 +777,39 @@ def teacher_question_generator():
                 else:
                     questions, error = parse_question_response(answer, values)
                     if not error:
-                        A.audit(
-                            'generate', 'teacher_question_generator',
-                            target='AI 练习题草稿',
-                            detail='年级：%s；学科：%s；题量：%d' % (
-                                values['grade'][:40], values['subject'][:40], len(questions)),
-                            user=current_user,
-                        )
+                        saved = 0
+                        for question in questions:
+                            row = TeacherQuestionBank(
+                                owner_id=current_user.id,
+                                grade=values['grade'],
+                                subject=values['subject'],
+                                topic=values['topic'],
+                                question_type=values['question_type'],
+                                difficulty=values['difficulty'],
+                                stem=str(question.get('stem') or '')[:5000],
+                                options_json=json.dumps(question.get('options') or [], ensure_ascii=False),
+                                answer=str(question.get('answer') or '')[:3000],
+                                explanation=str(question.get('explanation') or '')[:5000],
+                                points=float(question.get('points') or 1),
+                                status='active',
+                            )
+                            db.session.add(row)
+                            saved += 1
+                        db.session.commit()
+                        try:
+                            A.audit(
+                                'generate', 'teacher_question_generator',
+                                target='AI 练习题入库',
+                                detail='年级：%s；学科：%s；入库题量：%d' % (
+                                    values['grade'][:40], values['subject'][:40], saved),
+                                user=current_user,
+                            )
+                        except Exception:
+                            log.exception('question bank audit write failed after successful save')
             except Exception:
-                log.exception('AI question generation failed')
-                error = 'AI 出题服务暂时不可用，请稍后重试。'
+                db.session.rollback()
+                log.exception('AI question generation or MySQL persistence failed')
+                error = 'AI 出题或题库保存暂时不可用，请稍后重试。'
     return render_template(
         'teacher_question_generator.html',
         brand=get_brand(),
@@ -794,6 +817,98 @@ def teacher_question_generator():
         questions=questions,
         error=error,
     )
+
+
+@app.route('/teacher/question-bank')
+@login_required
+def teacher_question_bank():
+    if not current_user.has_perm('teaching.question_bank'):
+        abort(403)
+    query = TeacherQuestionBank.query.filter_by(
+        owner_id=current_user.id, status='active'
+    )
+    keyword = str(request.args.get('q') or '').strip()[:120]
+    subject = str(request.args.get('subject') or '').strip()[:80]
+    if keyword:
+        like = '%' + keyword.replace('%', '\\%').replace('_', '\\_') + '%'
+        query = query.filter(or_(
+            TeacherQuestionBank.stem.ilike(like),
+            TeacherQuestionBank.topic.ilike(like),
+            TeacherQuestionBank.answer.ilike(like),
+        ))
+    if subject:
+        query = query.filter_by(subject=subject)
+    items = query.order_by(TeacherQuestionBank.created_at.desc()).limit(300).all()
+    subjects = [x[0] for x in db.session.query(TeacherQuestionBank.subject).filter_by(
+        owner_id=current_user.id, status='active'
+    ).distinct().order_by(TeacherQuestionBank.subject.asc()).all() if x[0]]
+    classes = ZhixuClass.query.filter_by(owner_id=current_user.id).order_by(ZhixuClass.name.asc()).all()
+    return render_template(
+        'teacher_question_bank.html', brand=get_brand(), items=items,
+        keyword=keyword, subject=subject, subjects=subjects, classes=classes,
+    )
+
+
+@app.route('/teacher/question-bank/<int:question_id>', methods=['GET', 'POST'])
+@login_required
+def teacher_question_bank_detail(question_id):
+    if not current_user.has_perm('teaching.question_bank'):
+        abort(403)
+    row = TeacherQuestionBank.query.filter_by(
+        id=question_id, owner_id=current_user.id
+    ).first_or_404()
+    error = ''
+    if request.method == 'POST':
+        stem = str(request.form.get('stem') or '').strip()
+        answer = str(request.form.get('answer') or '').strip()
+        explanation = str(request.form.get('explanation') or '').strip()
+        topic = str(request.form.get('topic') or '').strip()[:300]
+        if not stem or not answer or len(stem) > 5000 or len(answer) > 3000 or len(explanation) > 5000:
+            error = '题干和答案必填，且内容长度不能超出限制。'
+        else:
+            row.stem = stem
+            row.answer = answer
+            row.explanation = explanation
+            row.topic = topic
+            row.updated_at = A.get_local_now()
+            db.session.commit()
+            try:
+                A.audit('update', 'teacher_question_bank', target='编辑题目', detail='题目ID %s' % row.id)
+            except Exception:
+                log.exception('question bank edit audit failed after save')
+            flash('题目已保存。', 'success')
+            return redirect(url_for('teacher_question_bank_detail', question_id=row.id))
+    try:
+        options = json.loads(row.options_json or '[]')
+        if not isinstance(options, list):
+            options = []
+    except (TypeError, ValueError):
+        options = []
+    return render_template(
+        'teacher_question_bank_detail.html', brand=get_brand(),
+        question=row, options=options, error=error,
+    )
+
+
+@app.route('/teacher/question-bank/<int:question_id>/delete', methods=['POST'])
+@login_required
+def teacher_question_bank_delete(question_id):
+    if not current_user.has_perm('teaching.question_bank'):
+        abort(403)
+    row = TeacherQuestionBank.query.filter_by(
+        id=question_id, owner_id=current_user.id
+    ).first_or_404()
+    row.status = 'deleted'
+    row.updated_at = A.get_local_now()
+    db.session.commit()
+    try:
+        A.audit('delete', 'teacher_question_bank', target='移出个人题库', detail='题目ID %s' % row.id)
+    except Exception:
+        log.exception('question bank delete audit failed after save')
+    flash('题目已从个人题库移除。', 'success')
+    return redirect(url_for('teacher_question_bank'))
+
+
 
 
 @app.route('/teacher/learning-analytics')
@@ -820,6 +935,81 @@ def teacher_learning_analytics():
         analytics=analytics,
         selected_days=days,
     )
+
+
+@app.route('/teacher/assignments/from-bank', methods=['POST'])
+@login_required
+def teacher_assignment_from_bank():
+    if not current_user.has_perm('teaching.assignments') or not current_user.has_perm('teaching.question_bank'):
+        abort(403)
+    raw_ids = request.form.getlist('question_ids')
+    if not raw_ids or len(raw_ids) > 50:
+        flash('请选择 1 至 50 道题目组卷。', 'warning')
+        return redirect(url_for('teacher_question_bank'))
+    try:
+        ids = list(dict.fromkeys(int(value) for value in raw_ids))
+    except (TypeError, ValueError):
+        abort(400)
+    rows = TeacherQuestionBank.query.filter(
+        TeacherQuestionBank.owner_id == current_user.id,
+        TeacherQuestionBank.status == 'active',
+        TeacherQuestionBank.id.in_(ids),
+    ).all()
+    by_id = {row.id: row for row in rows}
+    if len(by_id) != len(ids):
+        abort(404)
+    title = str(request.form.get('title') or '').strip()[:160]
+    if not title:
+        flash('请填写作业标题。', 'warning')
+        return redirect(url_for('teacher_question_bank'))
+    class_id = None
+    raw_class = str(request.form.get('class_id') or '').strip()
+    if raw_class:
+        try:
+            class_id = int(raw_class)
+        except (TypeError, ValueError):
+            abort(400)
+        if not ZhixuClass.query.filter_by(id=class_id, owner_id=current_user.id).first():
+            abort(404)
+    ordered = [by_id[item_id] for item_id in ids]
+    if len({item.grade for item in ordered}) > 1 or len({item.subject for item in ordered}) > 1:
+        flash('组卷题目必须属于同一年级和同一学科，请调整选择。', 'warning')
+        return redirect(url_for('teacher_question_bank'))
+    questions = []
+    for number, item in enumerate(ordered, 1):
+        try:
+            options = json.loads(item.options_json or '[]')
+            if not isinstance(options, list):
+                options = []
+        except (TypeError, ValueError):
+            options = []
+        questions.append({
+            'number': number, 'type': item.question_type,
+            'points': item.points, 'stem': item.stem,
+            'options': options, 'answer': item.answer,
+            'explanation': item.explanation,
+        })
+    assignment = TeacherAssignment(
+        owner_id=current_user.id,
+        class_id=class_id,
+        title=title,
+        grade=ordered[0].grade,
+        subject=ordered[0].subject,
+        topic='、'.join(dict.fromkeys(x.topic for x in ordered if x.topic))[:300],
+        questions_json=json.dumps(questions, ensure_ascii=False),
+        status='draft',
+    )
+    db.session.add(assignment)
+    db.session.commit()
+    try:
+        A.audit('create', 'teacher_assignment', target='从个人题库组卷',
+                detail='作业ID %s；题量 %s' % (assignment.id, len(questions)), user=current_user)
+    except Exception:
+        log.exception('question-bank assignment audit failed after save')
+    flash('已从个人题库创建作业草稿，请前往作业中心审核。', 'success')
+    return redirect(url_for('teacher_assignment_center'))
+
+
 
 
 @app.route('/teacher/assignments', methods=['GET', 'POST'])

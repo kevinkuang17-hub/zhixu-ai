@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}题目编辑 · {{ brand }}{% endblock %}
+{% block page_title %}题目详情与编辑{% endblock %}
+{% block content %}
+<style>
+.qbd-wrap{max-width:900px;margin:0 auto;padding:22px 18px 40px;color:var(--text,#172033)}
+.qbd-card{background:var(--card-bg,#fff);border:1px solid var(--border,#e5e7eb);border-radius:16px;padding:22px;margin-bottom:15px}
+.qbd-meta{font-size:13px;color:#64748b;line-height:1.7}
+.qbd-field{margin:14px 0}.qbd-field label{display:block;font-weight:650;font-size:13px;margin-bottom:6px}
+.qbd-field input,.qbd-field textarea{width:100%;border:1px solid var(--border,#cbd5e1);border-radius:9px;padding:10px;background:var(--bs-body-bg,#fff);color:var(--text,#172033)}
+.qbd-field textarea{min-height:120px}
+@media(max-width:520px){.qbd-wrap{padding:12px}.qbd-card{padding:15px}}
+</style>
+<div class="qbd-wrap">
+  <section class="qbd-card">
+    <div class="qbd-meta">{{ question.grade }} · {{ question.subject }} · {{ question.difficulty }} · {{ question.question_type }} · {{ question.points:g }} 分</div>
+    <h3 class="fw-bold mt-2">题目 #{{ question.id }}</h3>
+    {% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
+    <form method="post">
+      <div class="qbd-field"><label for="topic">知识点 / 标签</label><input id="topic" name="topic" maxlength="300" value="{{ question.topic }}"></div>
+      <div class="qbd-field"><label>题干</label><textarea name="stem" maxlength="5000" required>{{ question.stem }}</textarea></div>
+      {% if options %}<div class="qbd-field"><label>选项（当前只读展示）</label><ol>{% for option in options %}<li>{{ option }}</li>{% endfor %}</ol></div>{% endif %}
+      <div class="qbd-field"><label>参考答案</label><textarea name="answer" maxlength="3000" required>{{ question.answer }}</textarea></div>
+      <div class="qbd-field"><label>解析</label><textarea name="explanation" maxlength="5000">{{ question.explanation }}</textarea></div>
+      <div class="d-flex gap-2 flex-wrap"><button class="btn btn-primary" type="submit">保存修改</button><a class="btn btn-outline-secondary" href="{{ url_for('teacher_question_bank') }}">返回题库</a></div>
+    </form>
+  </section>
+</div>
+{% endblock %}

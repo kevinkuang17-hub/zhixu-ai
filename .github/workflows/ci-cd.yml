@@ -139,6 +139,7 @@ jobs:
               "user", "setting", "audit_log", "zhixu_class", "zhixu_student",
               "zhixu_point_ledger", "zhixu_evaluation", "zhixu_shop_item",
               "zhixu_shop_order", "grading_record", "zhixu_schema_migration",
+              "teacher_lesson_plan", "teacher_assignment", "teacher_question_bank",
           }
           missing = sorted(required - tables)
           if missing:

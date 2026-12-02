@@ -36,7 +36,7 @@
   {% if created_id %}<div class="alert alert-success">作业草稿已保存，编号 #{{ created_id }}。请打开详情检查题目后再安排使用。</div>{% endif %}
   <div class="ac-grid">
     <section class="ac-card">
-      <h3>生成作业草稿</h3>
+      <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap mb-3"><h3 class="mb-0">生成作业草稿</h3>{% if current_user.has_perm('teaching.question_bank') %}<a class="btn btn-sm btn-outline-secondary" href="{{ url_for('teacher_question_bank') }}">从个人题库组卷</a>{% endif %}</div>
       <div class="ac-note"><strong>发布边界：</strong>当前版本将作业保存为教师私有草稿，不会推送给学生或自动发布。学生接收、提交与批改接口将在学生端阶段接入。</div>
       <form method="post" action="{{ url_for('teacher_assignment_center') }}">
         <div class="ac-field"><label for="title">作业标题</label><input id="title" name="title" maxlength="160" required value="{{ values.title }}" placeholder="例如：分数加减法巩固练习"></div>

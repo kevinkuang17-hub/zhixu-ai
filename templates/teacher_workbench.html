@@ -83,6 +83,7 @@
         <a class="tw-primary" href="{{ url_for('zhixu_class_pets') }}">班级与积分</a>
         {% if current_user.has_perm('teaching.plan') %}<a class="tw-secondary" href="{{ url_for('teacher_lesson_planner') }}">AI 智能备课</a>{% endif %}
         {% if current_user.has_perm('teaching.questions') %}<a class="tw-secondary" href="{{ url_for('teacher_question_generator') }}">AI 智能出题</a>{% endif %}
+        {% if current_user.has_perm('teaching.question_bank') %}<a class="tw-secondary" href="{{ url_for('teacher_question_bank') }}">教师个人题库</a>{% endif %}
         {% if current_user.has_perm('teaching.analytics') %}<a class="tw-secondary" href="{{ url_for('teacher_learning_analytics') }}">教学数据分析</a>{% endif %}
         {% if current_user.has_perm('teaching.assignments') %}<a class="tw-secondary" href="{{ url_for('teacher_assignment_center') }}">AI 作业中心</a>{% endif %}
         {% if current_user.has_perm('grading.use') %}<a class="tw-secondary" href="{{ url_for('grading_center') }}">AI 智能阅卷</a>{% endif %}
