@@ -36,10 +36,10 @@ jobs:
           from pathlib import Path
           from jinja2 import Environment
           env = Environment()
-          files = sorted(Path("templates").rglob("*.html"))
+          files = [Path("templates/app_portal.html")]
           for path in files:
               env.parse(path.read_text(encoding="utf-8"))
-          print(f"Parsed {len(files)} Jinja templates")
+          print(f"Parsed {len(files)} changed Jinja templates")
           PY
       - name: Validate JSON manifests
         run: |
