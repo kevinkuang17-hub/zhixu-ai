@@ -120,7 +120,7 @@ tar -czf "$CODE_BACKUP" \
   --exclude='./.git' --exclude='./.env' --exclude='./data' \
   --exclude='./static/updates' --exclude='./static/downloads' \
   -C "$APP_DIR" .
-tar -czf "$RUNTIME_BACKUP" --exclude='./data/backups' -C "$APP_DIR" .env data static/updates static/downloads
+tar -czf "$RUNTIME_BACKUP" --exclude='data/backups' -C "$APP_DIR" .env data static/updates static/downloads
 chmod 600 "$CODE_BACKUP" "$RUNTIME_BACKUP"
 
 rollback() {
