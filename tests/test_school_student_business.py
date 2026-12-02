@@ -43,6 +43,7 @@ class SchoolStudentBusinessTests(unittest.TestCase):
         student_model = ast.get_source_segment(self.model_source, self.classes["ZhixuSchoolStudent"])
         self.assertIn("guardian_consent_verified_at", student_model)
         self.assertIn("guardian_consent_reference", student_model)
+        self.assertIn("guardian_consent_revoked_at", student_model)
 
     def test_student_first_login_requires_password_rotation(self):
         self.assertIn("if u.role == 'student':", self.source("_finish_login"))
