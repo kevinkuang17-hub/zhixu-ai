@@ -39,11 +39,14 @@ class SchoolAcademicsBatch22Tests(unittest.TestCase):
         source = ast.get_source_segment(self.model_source, self.classes["ZhixuSchoolTimetableSlot"])
         self.assertIn("uq_school_class_timetable_period", source)
         self.assertIn("active_slot_key", source)
+        self.assertIn("term_id", source)
         self.assertIn("uq_school_teacher_timetable_period", source)
         route = self.source("school_academics")
         self.assertIn("ZhixuSchoolTimetableSlot.class_id == course.class_id", route)
         self.assertIn("ZhixuSchoolTimetableSlot.teacher_id == course.teacher_id", route)
         self.assertIn("weekday not in range(1, 8)", route)
+        self.assertIn("term_id=course.term_id", route)
+        self.assertIn("scheduled_count >= course.weekly_periods", route)
         self.assertIn("period_no not in range(1, 13)", route)
 
     def test_academic_term_date_range_and_overlap_are_validated(self):
