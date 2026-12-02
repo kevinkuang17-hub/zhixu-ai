@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}{{ assignment.title }} · {{ brand }}{% endblock %}
+{% block page_title %}作业详情{% endblock %}
+{% block content %}
+<style>
+.ad-wrap{max-width:1050px;margin:0 auto;padding:22px 18px 40px;color:var(--text,#172033)}
+.ad-head,.ad-card{background:var(--card-bg,#fff);border:1px solid var(--border,#e5e7eb);border-radius:16px;padding:20px;margin-bottom:15px}
+.ad-head{background:linear-gradient(120deg,#eff6ff,#f8fbff);border-color:#dbeafe}
+.ad-head h2{font-size:23px;font-weight:800;color:#173b72;margin:0 0 8px}
+.ad-meta{font-size:13px;color:#64748b;line-height:1.7}
+.ad-q{border:1px solid var(--border,#e5e7eb);border-radius:12px;padding:15px;margin:12px 0;break-inside:avoid}
+.ad-q h4{font-size:15px;line-height:1.6;font-weight:750;margin:8px 0}
+.ad-answer{padding:10px 12px;border-radius:9px;background:var(--bg-soft,#f8fafc);font-size:13px;line-height:1.6;margin-top:8px;overflow-wrap:anywhere}
+.ad-options{padding-left:24px}.ad-actions{display:flex;gap:8px;flex-wrap:wrap}
+@media(max-width:520px){.ad-wrap{padding:12px}.ad-head,.ad-card{padding:15px}}
+@media print{.ad-actions,.ad-back{display:none!important}.ad-wrap{max-width:none;padding:0}.ad-head,.ad-card{border:0;padding:0}}
+</style>
+<div class="ad-wrap">
+  <section class="ad-head">
+    <div class="small text-primary fw-bold mb-2">TEACHER ASSIGNMENT</div>
+    <h2>{{ assignment.title }}</h2>
+    <div class="ad-meta">{{ assignment.grade }} · {{ assignment.subject }} · {{ assignment.topic }}</div>
+    <div class="ad-meta">状态：{% if assignment.status == 'archived' %}已归档{% else %}教师草稿{% endif %} · 计划完成日期：{{ assignment.due_date or '未设置' }} · 共 {{ questions|length }} 题</div>
+    {% if assignment.instructions %}<p class="mt-3 mb-0">{{ assignment.instructions }}</p>{% endif %}
+  </section>
+  <section class="ad-card">
+    <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap">
+      <h3 class="fw-bold mb-0">题目与参考答案</h3>
+      <div class="ad-actions"><button type="button" class="btn btn-sm btn-outline-primary" onclick="window.print()"><i class="bi bi-printer me-1"></i>打印</button><a class="btn btn-sm btn-outline-secondary ad-back" href="{{ url_for('teacher_assignment_center') }}">返回作业中心</a></div>
+    </div>
+    {% for q in questions %}
+      <article class="ad-q">
+        <div class="ad-meta">第 {{ q.number }} 题 · {{ q.type }} · {{ q.points }} 分</div>
+        <h4>{{ q.stem }}</h4>
+        {% if q.options %}<ol class="ad-options" type="A">{% for option in q.options %}<li>{{ option }}</li>{% endfor %}</ol>{% endif %}
+        <div class="ad-answer"><strong>参考答案：</strong>{{ q.answer }}</div>
+        <div class="ad-answer"><strong>解析：</strong>{{ q.explanation }}</div>
+      </article>
+    {% else %}
+      <div class="text-muted py-4">该作业没有可展示的题目，请重新生成。</div>
+    {% endfor %}
+  </section>
+  <div class="ad-back"><a href="{{ url_for('teacher_assignment_center') }}" class="small text-decoration-none"><i class="bi bi-arrow-left me-1"></i>返回作业中心</a></div>
+</div>
+{% endblock %}

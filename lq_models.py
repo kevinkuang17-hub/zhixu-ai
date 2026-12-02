@@ -77,7 +77,7 @@ LQ_PERMS = [
     ('lockquiz.view', '家庭答题 · 查看'), ('lockquiz.edit', '家庭答题 · 设置 / 设备'), ('lockquiz.reward', '家庭答题 · 奖励设置'),
     ('lockquiz.redeem', '家庭答题 · 兑换'), ('lockquiz.face_review', '家庭答题 · 人脸复核'), ('lockquiz.global_cfg', '家庭答题 · 全局设置'),
     ('lockquiz.all_family', '家庭答题 · 查看全部家庭'), ('lqfam.view', '家庭打卡 · 查看'), ('lqfam.report', '家庭打卡 · 报表'),
-    ('lqfam.pet', '家庭打卡 · 宠物设置'), ('lqfam.shop', '家庭打卡 · 商城'), ('netmon.view', '远程开机 · 选路由器'), ('grading.use', 'AI 智能阅卷 · 使用'), ('grading.review', 'AI 智能阅卷 · 复核'), ('grading.export', 'AI 智能阅卷 · 导出'), ('teaching.plan', 'AI 智能备课 · 生成教案'), ('teaching.questions', 'AI 智能出题 · 生成试题'), ('teaching.analytics', '教学数据 · 学情分析'),
+    ('lqfam.pet', '家庭打卡 · 宠物设置'), ('lqfam.shop', '家庭打卡 · 商城'), ('netmon.view', '远程开机 · 选路由器'), ('grading.use', 'AI 智能阅卷 · 使用'), ('grading.review', 'AI 智能阅卷 · 复核'), ('grading.export', 'AI 智能阅卷 · 导出'), ('teaching.plan', 'AI 智能备课 · 生成教案'), ('teaching.questions', 'AI 智能出题 · 生成试题'), ('teaching.analytics', '教学数据 · 学情分析'), ('teaching.assignments', '教师作业 · 创建与管理'),
 ]
 
 
@@ -1146,6 +1146,25 @@ class ZhixuShopOrder(db.Model):
     created_at = db.Column(db.DateTime, default=local_now, index=True)
     handled_by_id = db.Column(db.Integer)
     handled_at = db.Column(db.DateTime)
+
+
+# ═══════ 知序 AI · 教师作业中心 ═══════
+class TeacherAssignment(db.Model):
+    """Teacher-owned assignment draft; student delivery/submission is a separate future interface."""
+    __tablename__ = 'teacher_assignment'
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False, index=True)
+    class_id = db.Column(db.Integer, db.ForeignKey('zhixu_class.id'), index=True)
+    title = db.Column(db.String(160), nullable=False)
+    grade = db.Column(db.String(80), default='')
+    subject = db.Column(db.String(80), default='')
+    topic = db.Column(db.String(300), default='')
+    instructions = db.Column(db.String(1000), default='')
+    due_date = db.Column(db.String(10), default='')
+    questions_json = db.Column(db.Text, nullable=False, default='[]')
+    status = db.Column(db.String(16), nullable=False, default='draft', index=True)
+    created_at = db.Column(db.DateTime, default=local_now, nullable=False, index=True)
+    updated_at = db.Column(db.DateTime, default=local_now, nullable=False)
 
 
 # ═══════ 知序 AI · AI 阅卷中心 ═══════

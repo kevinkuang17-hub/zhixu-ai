@@ -29,7 +29,7 @@ import lq_app as A
 import lq_std
 from lq_models import (db, AuditLog, LoginFailLog, LoginTicket, LqNotice, LQ_PERMS, Setting, TrustDevice, User, AiTokenUsage, AiCallLog,
                        LqDevice, LqExam, LqUpdate, UserConsent, GradingApiToken, GradingRecord,
-                       ZhixuClass, ZhixuStudent, ZhixuPointLedger, ZhixuEvaluation, ZhixuShopOrder)
+                       ZhixuClass, ZhixuStudent, ZhixuPointLedger, ZhixuEvaluation, ZhixuShopOrder, TeacherAssignment)
 from teacher_planner import normalize_lesson_request, build_lesson_prompt
 from teacher_question_generator import normalize_question_request, build_question_prompt, parse_question_response
 from teacher_analytics import build_learning_analytics
@@ -61,6 +61,7 @@ def _nav():
             it('teacher_lesson_planner', 'AI 智能备课', 'bi-journal-richtext', 'teaching.plan'),
             it('teacher_question_generator', 'AI 智能出题', 'bi-patch-question', 'teaching.questions'),
             it('teacher_learning_analytics', '教学数据分析', 'bi-graph-up-arrow', 'teaching.analytics'),
+            it('teacher_assignment_center', 'AI 作业中心', 'bi-journal-check', 'teaching.assignments'),
             it('lq_home', '总览', 'bi-grid-1x2', 'lockquiz.view', match='lq_device'),
             it('lq_records', '答题记录', 'bi-list-check', 'lockquiz.view'),
             it('lq_redeem', '积分与兑换', 'bi-gift', 'lockquiz.view'),
@@ -742,6 +743,162 @@ def teacher_learning_analytics():
         analytics=analytics,
         selected_days=days,
     )
+
+
+@app.route('/teacher/assignments', methods=['GET', 'POST'])
+@login_required
+def teacher_assignment_center():
+    """Generate and save teacher-owned assignment drafts in MySQL."""
+    if not current_user.has_perm('teaching.assignments'):
+        abort(403)
+
+    classes = ZhixuClass.query.filter_by(owner_id=current_user.id).order_by(ZhixuClass.name.asc()).all()
+    values = {
+        'title': '', 'grade': '', 'subject': '', 'topic': '',
+        'difficulty': '中等', 'question_type': 'single_choice',
+        'count': 5, 'requirements': '', 'class_id': '', 'due_date': '',
+    }
+    error = ''
+    created_id = None
+
+    if request.method == 'POST':
+        values.update({key: str(request.form.get(key) or '').strip() for key in (
+            'title', 'class_id', 'due_date'
+        )})
+        values['title'] = values['title'][:160]
+        if not values['title']:
+            error = '请填写作业标题。'
+        elif values['due_date'] and not re.fullmatch(r'\d{4}-\d{2}-\d{2}', values['due_date']):
+            error = '截止日期格式无效。'
+        elif values['due_date']:
+            try:
+                datetime.strptime(values['due_date'], '%Y-%m-%d')
+            except ValueError:
+                error = '截止日期不是有效日期。'
+
+        class_id = None
+        if not error and values['class_id']:
+            try:
+                class_id = int(values['class_id'])
+            except (TypeError, ValueError):
+                error = '请选择有效班级。'
+            if not error and not ZhixuClass.query.filter_by(
+                id=class_id, owner_id=current_user.id
+            ).first():
+                error = '无权为该班级创建作业。'
+
+        question_values, question_error = normalize_question_request(request.form)
+        values.update(question_values)
+        if not error and question_error:
+            error = question_error
+        if not error:
+            system = (
+                '你是知序 AI 教师作业设计助手。生成适龄、准确、可审核的练习题。'
+                '严格遵循题型、数量和难度，输出 JSON。不要编造教材页码或官方标准。'
+                '不要要求学生提交个人敏感信息，不设计危险或不适龄任务。'
+                '答案和解析必须一致，不确定时不要猜测。'
+            )
+            try:
+                ok, answer = A._ai_call(
+                    [{'role': 'user', 'content': build_question_prompt(question_values)}],
+                    system=system,
+                    max_tokens=min(7000, 900 + question_values['count'] * 300),
+                    source='teacher_assignment',
+                    user_input='教师作业生成任务（原始内容不写入提示词审计）',
+                    log=False,
+                )
+                if not ok:
+                    error = str(answer or 'AI 服务暂不可用')[:240]
+                else:
+                    questions, error = parse_question_response(answer, question_values)
+                    if not error:
+                        row = TeacherAssignment(
+                            owner_id=current_user.id,
+                            class_id=class_id,
+                            title=values['title'],
+                            grade=question_values['grade'],
+                            subject=question_values['subject'],
+                            topic=question_values['topic'],
+                            instructions=question_values['requirements'],
+                            due_date=values['due_date'],
+                            questions_json=json.dumps(questions, ensure_ascii=False),
+                            status='draft',
+                        )
+                        db.session.add(row)
+                        db.session.commit()
+                        created_id = row.id
+                        try:
+                            A.audit(
+                                'create', 'teacher_assignment',
+                                target='AI 作业草稿',
+                                detail='作业ID %s；题量 %s' % (row.id, len(questions)),
+                                user=current_user,
+                            )
+                        except Exception:
+                            log.exception('assignment audit write failed after successful save')
+            except Exception:
+                db.session.rollback()
+                log.exception('AI assignment generation failed')
+                error = '作业生成或保存失败，请稍后重试。'
+
+    assignments = TeacherAssignment.query.filter_by(
+        owner_id=current_user.id
+    ).order_by(TeacherAssignment.created_at.desc()).limit(100).all()
+    rows = []
+    for item in assignments:
+        try:
+            question_count = len(json.loads(item.questions_json or '[]'))
+        except (TypeError, ValueError):
+            question_count = 0
+        class_name = next((x.name for x in classes if x.id == item.class_id), '未指定班级')
+        rows.append({
+            'id': item.id, 'title': item.title, 'grade': item.grade,
+            'subject': item.subject, 'topic': item.topic, 'due_date': item.due_date,
+            'status': item.status, 'question_count': question_count,
+            'class_name': class_name,
+            'created_at': item.created_at.strftime('%Y-%m-%d %H:%M') if item.created_at else '',
+        })
+    return render_template(
+        'teacher_assignments.html',
+        brand=get_brand(), classes=classes, values=values,
+        assignments=rows, error=error, created_id=created_id,
+    )
+
+
+@app.route('/teacher/assignments/<int:assignment_id>')
+@login_required
+def teacher_assignment_detail(assignment_id):
+    if not current_user.has_perm('teaching.assignments'):
+        abort(403)
+    row = TeacherAssignment.query.filter_by(
+        id=assignment_id, owner_id=current_user.id
+    ).first_or_404()
+    try:
+        questions = json.loads(row.questions_json or '[]')
+        if not isinstance(questions, list):
+            questions = []
+    except (TypeError, ValueError):
+        questions = []
+    return render_template(
+        'teacher_assignment_detail.html',
+        brand=get_brand(), assignment=row, questions=questions,
+    )
+
+
+@app.route('/teacher/assignments/<int:assignment_id>/archive', methods=['POST'])
+@login_required
+def teacher_assignment_archive(assignment_id):
+    if not current_user.has_perm('teaching.assignments'):
+        abort(403)
+    row = TeacherAssignment.query.filter_by(
+        id=assignment_id, owner_id=current_user.id
+    ).first_or_404()
+    row.status = 'archived'
+    row.updated_at = A.get_local_now()
+    db.session.commit()
+    A.audit('update', 'teacher_assignment', target='归档作业草稿', detail='作业ID %s' % row.id)
+    flash('作业已归档。', 'success')
+    return redirect(url_for('teacher_assignment_center'))
 
 
 @app.route('/downloads')
