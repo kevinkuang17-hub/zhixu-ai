@@ -99,3 +99,19 @@ Compose 将宿主机 static/updates 以只读方式挂载进容器。宿主机�
 - https://developer.chrome.com/docs/webstore/using-api/
 - https://developer.chrome.com/docs/webstore/api/reference/rest/
 
+
+## 每日自动备份
+
+VPS 初始化脚本会安装 systemd 每日备份任务，默认在服务器本地时间 03:30 左右运行。它使用 SQLite backup API 生成一致性数据库快照，执行 integrity_check，再归档配置、实例附属文件、媒体、下载及客户端发布文件，并生成 SHA256。备份保留 14 天。
+
+查看任务和日志：
+
+    systemctl status zhixu-backup.timer
+    systemctl list-timers zhixu-backup.timer
+    journalctl -u zhixu-backup.service -n 100 --no-pager
+
+手动执行：
+
+    sudo /usr/local/sbin/zhixu-backup
+
+恢复步骤见 ops/RESTORE.md。备份任务成功不等于恢复演练成功；生产自动部署启用前仍需在隔离环境完成一次恢复验证。
