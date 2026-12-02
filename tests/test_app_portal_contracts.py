@@ -11,7 +11,7 @@ class AppPortalContractTests(unittest.TestCase):
         self.assertIn("def app_portal():", source)
         self.assertIn("return redirect(url_for('app_portal'))", source)
 
-    def test_school_and_student_portals_remain_closed(self):
+    def test_school_and_student_business_apps_are_live(self):
         source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
         self.assertIn("def _reserved_portal_api(permission, capability):", source)
         self.assertIn("error='capability_not_enabled'", source)
@@ -19,13 +19,15 @@ class AppPortalContractTests(unittest.TestCase):
         template = (ROOT / "templates" / "app_portal.html").read_text(encoding="utf-8")
         self.assertIn("学校管理中心", template)
         self.assertIn("学生学习门户", template)
-        self.assertIn("接口预留", template)
-        self.assertIn("尚未启用", template)
+        self.assertIn("zhixu_school_manage", source)
+        self.assertIn("zhixu_student_login", (ROOT / "school_portal.py").read_text(encoding="utf-8"))
+        self.assertIn("学校租户", template)
+        self.assertIn("学生登录", template)
 
     def test_application_navigation_is_contextual(self):
         source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
         self.assertIn("def _nav():", source)
-        for group in ("teacher", "learning", "pets", "grading", "system"):
+        for group in ("teacher", "learning", "pets", "grading", "school", "system"):
             self.assertIn("'key':'" + group + "'", source)
         self.assertIn("it('app_portal', '应用门户'", source)
 
