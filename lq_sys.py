@@ -74,7 +74,13 @@ def _nav():
                   'zhixu_system_health', 'aiusage_page', 'oplog', 'download_center', 'admin_system_center'}
 
     groups = []
-    if ep in teacher_eps or ep.startswith('teacher_'):
+    if ep in {'student_portal', 'student_assignment'}:
+        links = [it('student_portal', '我的学习空间', 'bi-backpack2-fill')]
+        groups.append({'key':'student','group':True,'label':'学生学习空间','icon':'bi-backpack2-fill','links':[x for x in links if x],'open':True})
+    elif ep in {'school_center', 'school_detail', 'school_assignment_review'} or ep.startswith('school_'):
+        links = [it('school_center', '学校总览', 'bi-buildings')]
+        groups.append({'key':'school','group':True,'label':'学校管理中心','icon':'bi-buildings','links':[x for x in links if x],'open':True})
+    elif ep in teacher_eps or ep.startswith('teacher_'):
         links = [
             it('zhixu_teacher_workbench', '教师工作台', 'bi-speedometer2'),
             it('teacher_lesson_planner', 'AI 智能备课', 'bi-journal-richtext', 'teaching.plan'),
@@ -676,10 +682,16 @@ def school_detail(school_id):
                 flash('学生账号创建成功。请安全复制并一次性告知初始密码：' + temp_password, 'success')
             return redirect(url_for('school_detail', school_id=school.id))
         abort(400)
-    classes = ZhixuSchoolClass.query.filter_by(school_id=school.id).order_by(ZhixuSchoolClass.grade, ZhixuSchoolClass.name).all()
-    members = ZhixuSchoolMembership.query.filter_by(school_id=school.id, status='active').all()
-    students = ZhixuSchoolStudent.query.filter_by(school_id=school.id, status='active').order_by(ZhixuSchoolStudent.class_id, ZhixuSchoolStudent.student_no).all()
-    assignments = ZhixuSchoolAssignment.query.filter_by(school_id=school.id).order_by(ZhixuSchoolAssignment.published_at.desc()).limit(100).all()
+    classes_query = ZhixuSchoolClass.query.filter_by(school_id=school.id, status='active')
+    if not is_admin:
+        classes_query = classes_query.filter_by(homeroom_teacher_id=current_user.id)
+    classes = classes_query.order_by(ZhixuSchoolClass.grade, ZhixuSchoolClass.name).all()
+    class_ids = [x.id for x in classes] or [-1]
+    members = ZhixuSchoolMembership.query.filter_by(school_id=school.id, status='active').all() if is_admin else []
+    students = ZhixuSchoolStudent.query.filter_by(school_id=school.id, status='active').filter(
+        ZhixuSchoolStudent.class_id.in_(class_ids)).order_by(ZhixuSchoolStudent.class_id, ZhixuSchoolStudent.student_no).all()
+    assignments = ZhixuSchoolAssignment.query.filter_by(school_id=school.id).filter(
+        ZhixuSchoolAssignment.class_id.in_(class_ids)).order_by(ZhixuSchoolAssignment.published_at.desc()).limit(100).all()
     return render_template('school_detail.html', brand=get_brand(), school=school,
                            counts=_school_counts(school), classes=classes, members=members,
                            students=students, assignments=assignments, is_admin=is_admin)
@@ -721,8 +733,15 @@ def school_assignment_review(assignment_id):
         ZhixuSchoolStudent, ZhixuSchoolStudent.id == ZhixuSchoolSubmission.student_id
     ).filter(ZhixuSchoolSubmission.assignment_id == row.id).order_by(
         ZhixuSchoolSubmission.submitted_at.desc()).all()
+    answers_by_id = {}
+    for submission in submissions:
+        try:
+            value = json.loads(submission.answers_json or '{}')
+            answers_by_id[submission.id] = value if isinstance(value, dict) else {}
+        except (TypeError, ValueError):
+            answers_by_id[submission.id] = {}
     return render_template('school_assignment_review.html', brand=get_brand(),
-                           assignment=row, submissions=submissions,
+                           assignment=row, submissions=submissions, answers_by_id=answers_by_id,
                            questions=json.loads(row.questions_json or '[]'),
                            total_points=float(json.loads(row.answer_key_json or '{}').get('total_points') or 0))
 
@@ -1624,9 +1643,15 @@ def teacher_assignment_detail(assignment_id):
             questions = []
     except (TypeError, ValueError):
         questions = []
+    school_classes = ZhixuSchoolClass.query.filter_by(
+        homeroom_teacher_id=current_user.id, status='active'
+    ).join(ZhixuSchool).filter(ZhixuSchool.status == 'active').all()
+    published_rows = ZhixuSchoolAssignment.query.filter_by(source_assignment_id=row.id).order_by(
+        ZhixuSchoolAssignment.published_at.desc()).all()
     return render_template(
         'teacher_assignment_detail.html',
         brand=get_brand(), assignment=row, questions=questions,
+        school_classes=school_classes, published_rows=published_rows,
     )
 
 
@@ -2102,14 +2127,18 @@ def healthz():
 @app.route('/apps')
 @login_required
 def app_portal():
-    """Unified app launcher. Reserved school/student portals are intentionally non-operational."""
+    """Unified app launcher with role-aware school and student workspaces."""
+    if current_user.role == 'student':
+        return redirect(url_for('student_portal'))
     can_learning = current_user.has_perm('lockquiz.view')
     can_pets = current_user.has_perm('lqfam.view') or current_user.has_perm('lockquiz.view') or current_user.role == 'admin'
     can_grading = current_user.has_perm('grading.use') or current_user.role == 'admin'
+    can_school = current_user.role == 'admin' or ZhixuSchoolMembership.query.filter_by(
+        user_id=current_user.id, status='active').join(ZhixuSchool).filter(ZhixuSchool.status == 'active').first() is not None
     return render_template('app_portal.html', brand=get_brand(),
                            can_learning=can_learning, can_pets=can_pets,
-                           can_grading=can_grading,
-                           active_count=1 + int(can_learning) + int(can_pets) + int(can_grading))
+                           can_grading=can_grading, can_school=can_school,
+                           active_count=1 + int(can_learning) + int(can_pets) + int(can_grading) + int(can_school))
 
 
 @app.route('/')
