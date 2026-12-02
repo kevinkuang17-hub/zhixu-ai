@@ -60,6 +60,7 @@
 | GET | /api/v1/student/me | 已登录学生 | 最小化学生档案 |
 | GET | /api/v1/student/assignments | 已登录学生 | 本班已发布作业列表和个人提交状态；仅在本人提交状态为 `reviewed` 时返回 `score` 与 `feedback`，其他状态这两个字段为 `null` |
 | GET | /api/v1/student/report | 已登录学生 | 本人作业提交概况、按学科聚合的已评分表现、最近教师评分与评语；不返回标准答案或其他学生信息 |
+| GET | /api/v1/student/mistakes | 已登录学生 | 本人已评分作业中可自动核对的选择题错题、参考答案和解析；不展示未评分作业或主观题自动判定结果 |
 | POST | /api/v1/student/submissions | 已登录学生 | 提交本人作业答案；Cookie 会话必须带 CSRF |
 
 学生作业列表中单条记录示例（未评分时 `score` 与 `feedback` 均为 `null`）：
