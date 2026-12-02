@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}{{ school.name }} · 考试管理{% endblock %}
+{% block page_title %}考试管理{% endblock %}
+{% block content %}
+<div class="container-fluid py-3" style="max-width:1440px">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div><div class="small text-primary fw-bold">ZHIXU AI · EXAM CENTER</div><h2 class="h4 fw-bold mb-1">{{ school.name }} · 考试管理</h2><p class="text-secondary small mb-0">考试计划、科目时间、考场容量和考生座位统一管理。</p></div>
+    <a class="btn btn-outline-secondary" href="{{ url_for('school_detail', school_id=school.id) }}">返回学校管理</a>
+  </div>
+  {% if is_admin %}
+  <div class="row g-3 mb-3">
+    <div class="col-xl-6"><div class="card border-0 shadow-sm rounded-4 p-3 h-100"><h3 class="h6 fw-bold">创建考试</h3><form method="post" action="{{ url_for('school_exams', school_id=school.id) }}" class="row g-2">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}"><input type="hidden" name="action" value="create_exam">
+      <div class="col-md-6"><input class="form-control" name="title" maxlength="160" placeholder="考试名称" required></div>
+      <div class="col-md-3"><select class="form-select" name="exam_type"><option>期中考试</option><option>期末考试</option><option>月考</option><option>模拟考试</option><option>单元测验</option><option>其他</option></select></div>
+      <div class="col-md-3"><select class="form-select" name="term_id" required><option value="">选择学期</option>{% for item in terms %}<option value="{{ item.id }}">{{ item.name }}</option>{% endfor %}</select></div>
+      <div class="col-md-6"><label class="form-label small">开始时间</label><input class="form-control" type="datetime-local" name="starts_at" required></div>
+      <div class="col-md-6"><label class="form-label small">结束时间</label><input class="form-control" type="datetime-local" name="ends_at" required></div>
+      <div class="col-12"><button class="btn btn-primary">创建考试</button></div>
+    </form></div></div>
+    <div class="col-xl-6"><div class="card border-0 shadow-sm rounded-4 p-3 h-100"><h3 class="h6 fw-bold">安排考试科目</h3><form method="post" action="{{ url_for('school_exams', school_id=school.id) }}" class="row g-2">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}"><input type="hidden" name="action" value="add_exam_subject">
+      <div class="col-md-6"><select class="form-select" name="exam_id" required><option value="">选择草稿考试</option>{% for item in exams if item.status == 'draft' %}<option value="{{ item.id }}">{{ item.title }}</option>{% endfor %}</select></div>
+      <div class="col-md-6"><select class="form-select" name="class_id" required><option value="">选择班级</option>{% for item in classes %}<option value="{{ item.id }}">{{ item.grade }} · {{ item.name }}</option>{% endfor %}</select></div>
+      <div class="col-md-4"><select class="form-select" name="subject_id" required><option value="">选择学科</option>{% for item in subjects %}<option value="{{ item.id }}">{{ item.name }}</option>{% endfor %}</select></div>
+      <div class="col-md-4"><select class="form-select" name="teacher_id"><option value="">未指定教师</option>{% for member,user in teachers %}<option value="{{ user.id }}">{{ user.display_name or user.username }}</option>{% endfor %}</select></div>
+      <div class="col-md-2"><input class="form-control" type="number" name="duration_minutes" min="10" max="300" value="60" required title="考试时长（分钟）"></div>
+      <div class="col-md-2"><input class="form-control" type="number" name="max_score" min="1" max="1000" step="0.5" value="100" required title="满分"></div>
+      <div class="col-md-6"><label class="form-label small">科目开始</label><input class="form-control" type="datetime-local" name="subject_starts_at" required></div>
+      <div class="col-md-6"><label class="form-label small">科目结束</label><input class="form-control" type="datetime-local" name="subject_ends_at" required></div>
+      <div class="col-12"><button class="btn btn-primary">保存科目安排</button></div>
+    </form></div></div>
+    <div class="col-xl-5"><div class="card border-0 shadow-sm rounded-4 p-3 h-100"><h3 class="h6 fw-bold">创建考场</h3><form method="post" action="{{ url_for('school_exams', school_id=school.id) }}" class="row g-2">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}"><input type="hidden" name="action" value="create_exam_room">
+      <div class="col-md-6"><select class="form-select" name="exam_id" required><option value="">选择草稿考试</option>{% for item in exams if item.status == 'draft' %}<option value="{{ item.id }}">{{ item.title }}</option>{% endfor %}</select></div>
+      <div class="col-md-6"><input class="form-control" name="room_name" maxlength="80" placeholder="考场名称" required></div>
+      <div class="col-md-6"><input class="form-control" name="location" maxlength="160" placeholder="教学楼 / 楼层"></div>
+      <div class="col-md-3"><input class="form-control" type="number" name="capacity" min="1" max="500" value="30" required></div>
+      <div class="col-md-3"><button class="btn btn-primary w-100">创建考场</button></div>
+    </form></div></div>
+    <div class="col-xl-7"><div class="card border-0 shadow-sm rounded-4 p-3 h-100"><h3 class="h6 fw-bold">分配考生座位</h3><form method="post" action="{{ url_for('school_exams', school_id=school.id) }}" class="row g-2">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}"><input type="hidden" name="action" value="assign_candidate">
+      <div class="col-md-3"><select class="form-select" name="exam_id" required><option value="">选择草稿考试</option>{% for item in exams if item.status == 'draft' %}<option value="{{ item.id }}">{{ item.title }}</option>{% endfor %}</select></div>
+      <div class="col-md-4"><select class="form-select" name="student_id" required><option value="">选择考生</option>{% for item in students %}<option value="{{ item.id }}">{{ item.student_no }} · {{ item.display_name }} ({{ item.classroom.name }})</option>{% endfor %}</select></div>
+      <div class="col-md-3"><select class="form-select" name="room_id" required><option value="">选择考场</option>{% for item in exam_rooms if item.exam.status == 'draft' %}<option value="{{ item.id }}">{{ item.exam.title }} · {{ item.room_name }}</option>{% endfor %}</select></div>
+      <div class="col-md-1"><input class="form-control" type="number" name="seat_number" min="1" value="1" required></div>
+      <div class="col-md-1"><button class="btn btn-primary w-100">分配</button></div>
+    </form></div></div>
+  </div>
+  {% endif %}
+  <div class="card border-0 shadow-sm rounded-4 p-3 mb-3"><h3 class="h6 fw-bold">考试计划</h3><div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>考试名称</th><th>类型</th><th>学期</th><th>考试时间</th><th>状态</th>{% if is_admin %}<th>操作</th>{% endif %}</tr></thead><tbody>
+    {% for item in exams %}<tr><td class="fw-semibold">{{ item.title }}</td><td>{{ item.exam_type }}</td><td>{{ item.term.name }}</td><td>{{ item.starts_at.strftime('%Y-%m-%d %H:%M') }} – {{ item.ends_at.strftime('%Y-%m-%d %H:%M') }}</td><td><span class="badge {% if item.status == 'published' %}text-bg-success{% elif item.status == 'closed' %}text-bg-secondary{% else %}text-bg-warning{% endif %}">{{ {'draft':'草稿','published':'已发布','closed':'已结束'}.get(item.status,item.status) }}</span></td>
+    {% if is_admin %}<td><div class="d-flex gap-1">{% if item.status == 'draft' %}<form method="post" action="{{ url_for('school_exams', school_id=school.id) }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}"><input type="hidden" name="action" value="publish_exam"><input type="hidden" name="exam_id" value="{{ item.id }}"><button class="btn btn-sm btn-outline-primary">发布</button></form>{% elif item.status == 'published' %}<form method="post" action="{{ url_for('school_exams', school_id=school.id) }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}"><input type="hidden" name="action" value="close_exam"><input type="hidden" name="exam_id" value="{{ item.id }}"><button class="btn btn-sm btn-outline-secondary">结束</button></form>{% endif %}</div></td>{% endif %}</tr>{% else %}<tr><td colspan="6" class="text-secondary">暂无考试计划</td></tr>{% endfor %}
+  </tbody></table></div></div>
+  <div class="row g-3">
+    <div class="col-xl-7"><div class="card border-0 shadow-sm rounded-4 p-3"><h3 class="h6 fw-bold">科目考试安排</h3><div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>考试</th><th>班级</th><th>科目</th><th>教师</th><th>时间</th><th>时长</th><th>满分</th></tr></thead><tbody>{% for item in exam_subjects %}<tr><td>{{ item.exam.title }}</td><td>{{ item.classroom.name }}</td><td>{{ item.subject.name }}</td><td>{{ item.teacher.display_name or item.teacher.username if item.teacher else '未指定' }}</td><td>{{ item.starts_at.strftime('%m-%d %H:%M') }}–{{ item.ends_at.strftime('%H:%M') }}</td><td>{{ item.duration_minutes }} 分钟</td><td>{{ item.max_score }}</td></tr>{% else %}<tr><td colspan="7" class="text-secondary">暂无科目安排</td></tr>{% endfor %}</tbody></table></div></div></div>
+    {% if is_admin %}<div class="col-xl-5"><div class="card border-0 shadow-sm rounded-4 p-3"><h3 class="h6 fw-bold">考场与座位</h3><div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>考试 / 考场</th><th>座位</th><th>考生</th><th>学号</th></tr></thead><tbody>{% for item in candidates %}<tr><td>{{ item.exam.title }} / {{ item.room.room_name }}</td><td>{{ item.seat_number }}</td><td>{{ item.student.display_name }}</td><td>{{ item.student.student_no }}</td></tr>{% else %}<tr><td colspan="4" class="text-secondary">暂无座位分配</td></tr>{% endfor %}</tbody></table></div><hr>{% for item in exam_rooms %}<div class="d-flex justify-content-between small py-1"><span>{{ item.exam.title }} · {{ item.room_name }}（{{ item.location or '未填写位置' }}）</span><span>{{ candidates|selectattr('room_id','equalto',item.id)|list|length }}/{{ item.capacity }}</span></div>{% endfor %}</div></div>{% endif %}
+  </div>
+</div>
+{% endblock %}
