@@ -104,6 +104,7 @@
 
 - 自动发布、VPS SSH 配置及 Secrets：ops/CICD.md
 - MySQL 备份与恢复：ops/RESTORE.md
+- 生产 VPS 从 V0.7.0 SQLite 切换至 MySQL 8：ops/PRODUCTION_CUTOVER.md
 - 本版本记录：CHANGELOG-V0.9.0.md
 
 ## V0.3.0 新增：班级宠物积分中心
