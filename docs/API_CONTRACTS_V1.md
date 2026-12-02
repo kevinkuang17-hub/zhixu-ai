@@ -242,3 +242,13 @@
 - 每次复习记录次数与时间；未掌握题默认安排次日复习；掌握后清除下次复习时间。
 - 学校、班级、学生档案均通过当前有效学生档案确定；POST 更新必须同时匹配本人 student_id 与 school_id；所有 Cookie POST 使用 CSRF。
 - MySQL 表：zhixu_student_mistake；保留复习进度，不向教师、其他学生或家长暴露个人笔记。
+
+
+## 学生知识点掌握度与学情分析增强（Batch 27）
+
+- 学生学习空间根据本人已评分客观题和教师维护的知识点标签统计学科/知识点正确率。
+- 掌握等级采用保守阈值：少于 3 次记录显示“数据积累中”；正确率 85% 及以上为“掌握较好”；60%–84.9% 为“基本掌握”；低于 60% 为“需要巩固”。
+- 趋势需至少 6 次已评分记录，将前后两段正确率比较；变化达到正负 10 个百分点才分别标记进步或需要关注，否则为基本稳定。
+- 输出最多 5 条规则化复习建议；分析不读取未评分提交、不使用学生之间数据、不宣称诊断或能力定论。
+- API：/api/student/learning-report 的 report.knowledge_analysis 增加 mastered_count、developing_count、insufficient_sample_count、action_plan；每个知识点增加 mastery_level、mastery_code、recommendation、trend、trend_delta。
+- 本批次不新增数据库表，不涉及生产数据迁移。
