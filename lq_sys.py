@@ -972,6 +972,9 @@ def teacher_assignment_from_bank():
         if not ZhixuClass.query.filter_by(id=class_id, owner_id=current_user.id).first():
             abort(404)
     ordered = [by_id[item_id] for item_id in ids]
+    if len({item.grade for item in ordered}) > 1 or len({item.subject for item in ordered}) > 1:
+        flash('组卷题目必须属于同一年级和同一学科，请调整选择。', 'warning')
+        return redirect(url_for('teacher_question_bank'))
     questions = []
     for number, item in enumerate(ordered, 1):
         try:
