@@ -31,6 +31,7 @@ from lq_models import (db, AuditLog, LoginFailLog, LoginTicket, LqNotice, LQ_PER
                        LqDevice, LqExam, LqUpdate, UserConsent, GradingApiToken, GradingRecord,
                        ZhixuClass, ZhixuStudent, ZhixuPointLedger, ZhixuEvaluation, ZhixuShopOrder)
 from teacher_planner import normalize_lesson_request, build_lesson_prompt
+from teacher_question_generator import normalize_question_request, build_question_prompt, parse_question_response
 
 app = A.app
 log = A.log
@@ -57,6 +58,7 @@ def _nav():
         {'key': 'lq', 'group': True, 'label': '智能学习中心', 'icon': 'bi-mortarboard', 'links': [
             it('zhixu_teacher_workbench', '教师工作台', 'bi-speedometer2'),
             it('teacher_lesson_planner', 'AI 智能备课', 'bi-journal-richtext', 'teaching.plan'),
+            it('teacher_question_generator', 'AI 智能出题', 'bi-patch-question', 'teaching.questions'),
             it('lq_home', '总览', 'bi-grid-1x2', 'lockquiz.view', match='lq_device'),
             it('lq_records', '答题记录', 'bi-list-check', 'lockquiz.view'),
             it('lq_redeem', '积分与兑换', 'bi-gift', 'lockquiz.view'),
@@ -654,6 +656,62 @@ def teacher_lesson_planner():
         brand=get_brand(),
         values=values,
         plan=plan,
+        error=error,
+    )
+
+
+@app.route('/teacher/question-generator', methods=['GET', 'POST'])
+@login_required
+def teacher_question_generator():
+    """Generate structured practice questions for teacher review; never publish automatically."""
+    if not current_user.has_perm('teaching.questions'):
+        abort(403)
+
+    values = {
+        'grade': '', 'subject': '', 'topic': '', 'difficulty': '中等',
+        'question_type': 'single_choice', 'count': 5, 'requirements': '',
+    }
+    questions = []
+    error = ''
+    if request.method == 'POST':
+        values, error = normalize_question_request(request.form)
+        if not error:
+            system = (
+                '你是知序 AI 的教师命题助手。只生成适龄、准确、可审核的教学练习题。'
+                '必须严格遵循用户给出的题型和数量，并按要求输出 JSON。'
+                '不要编造教材页码、官方标准或未经核实的事实。'
+                '不要使用真实学生个人信息，不输出危险或不适龄内容。'
+                '答案与解析必须一致；有歧义或不确定时不要猜测。'
+            )
+            try:
+                ok, answer = A._ai_call(
+                    [{'role': 'user', 'content': build_question_prompt(values)}],
+                    system=system,
+                    max_tokens=min(7000, 900 + values['count'] * 300),
+                    source='teacher_question_generator',
+                    user_input='教师 AI 出题任务（原始内容不写入提示词审计）',
+                    log=False,
+                )
+                if not ok:
+                    error = str(answer or 'AI 服务暂不可用')[:240]
+                else:
+                    questions, error = parse_question_response(answer, values)
+                    if not error:
+                        A.audit(
+                            'generate', 'teacher_question_generator',
+                            target='AI 练习题草稿',
+                            detail='年级：%s；学科：%s；题量：%d' % (
+                                values['grade'][:40], values['subject'][:40], len(questions)),
+                            user=current_user,
+                        )
+            except Exception:
+                log.exception('AI question generation failed')
+                error = 'AI 出题服务暂时不可用，请稍后重试。'
+    return render_template(
+        'teacher_question_generator.html',
+        brand=get_brand(),
+        values=values,
+        questions=questions,
         error=error,
     )
 
