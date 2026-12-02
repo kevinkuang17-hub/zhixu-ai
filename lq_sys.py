@@ -933,14 +933,14 @@ def school_detail(school_id):
                 student_id=leave_request.student_id, school_id=school.id,
                 status='active').first()
             if (not student or student.guardian_consent_revoked_at is not None
-                    or not parent_link or not parent_link.parent.is_active):
+                    or not parent_link or not parent_link.parent.is_active
+                    or parent_link.parent.role != 'parent'):
                 flash('学生或监护人绑定状态已变化，暂不能处理该申请。', 'warning')
                 return redirect(url_for('school_detail', school_id=school.id))
             now = A.get_local_now()
             if decision == 'approve':
                 existing = ZhixuSchoolAttendance.query.filter_by(
-                    school_id=school.id, student_id=student.id,
-                    session_name=leave_request.session_name
+                    school_id=school.id, student_id=student.id
                 ).filter(
                     ZhixuSchoolAttendance.attendance_date >= leave_request.start_date,
                     ZhixuSchoolAttendance.attendance_date <= leave_request.end_date
@@ -975,9 +975,9 @@ def school_detail(school_id):
                 flash('考勤记录发生并发冲突，申请未处理；请刷新页面重新核对。', 'warning')
                 return redirect(url_for('school_detail', school_id=school.id))
             A.audit(audit_action, 'school_parent_leave', target=str(leave_request.id),
-                    detail='%s；%s 至 %s；%s' % (
+                    detail='%s；%s 至 %s；状态 %s' % (
                         student.student_no, leave_request.start_date.isoformat(),
-                        leave_request.end_date.isoformat(), review_note or '无补充说明'))
+                        leave_request.end_date.isoformat(), leave_request.status))
             flash(flash_message, 'success')
             return redirect(url_for('school_detail', school_id=school.id))
         if action == 'mark_attendance':
@@ -1019,6 +1019,9 @@ def school_detail(school_id):
             row = ZhixuSchoolAttendance.query.filter_by(
                 student_id=student.id, attendance_date=attendance_date,
                 session_name=session_name).first()
+            if row and row.status == 'leave' and row.remark.startswith('家长请假申请 #'):
+                flash('该考勤由已批准的家长请假申请生成，不能直接覆盖。', 'warning')
+                return redirect(url_for('school_detail', school_id=school.id))
             now = A.get_local_now()
             action_name = 'update'
             if row is None:
@@ -1818,7 +1821,7 @@ def parent_leave_request_submit():
     except (TypeError, ValueError):
         abort(400)
     student = ZhixuSchoolStudent.query.filter_by(
-        id=student_id, status='active').first()
+        id=student_id, status='active').with_for_update().first()
     if not student or student.guardian_consent_revoked_at is not None:
         abort(404)
     link = ZhixuParentStudentLink.query.filter_by(
