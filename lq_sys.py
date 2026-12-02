@@ -427,6 +427,10 @@ def _release_hash_matches(path, expected):
         return False
 
 
+def _has_release_manifest():
+    return os.path.isfile(os.path.join(A.BASE_DIR, 'static', 'updates', 'release.json'))
+
+
 def _published_clients():
     root = os.path.join(A.BASE_DIR, 'static', 'updates')
     result = {}
@@ -606,14 +610,15 @@ def download_center():
     chrome_name = 'zhixu-ai-chrome-extension-v1.1.0.zip'
     win_path = os.path.join(_DOWNLOAD_DIR, os.path.basename(win_name)) if win_name else ''
     chrome_path = os.path.join(_DOWNLOAD_DIR, chrome_name)
+    allow_legacy = not _has_release_manifest()
     return render_template('download_center.html',
         brand=get_brand(), published=clients,
-        win_ready=bool(w or (win_name and os.path.isfile(win_path))),
+        win_ready=bool(w or (allow_legacy and win_name and os.path.isfile(win_path))),
         win_name=w['file'] if w else win_name,
         win_version=w['version'] if w else _download_meta('windows_version', '0.7.0'),
         win_notes=_download_meta('windows_notes', '官方 Windows 桌面客户端'),
         win_size=w['size'] if w else (os.path.getsize(win_path) if win_name and os.path.isfile(win_path) else 0),
-        chrome_ready=bool(c or os.path.isfile(chrome_path)),
+        chrome_ready=bool(c or (allow_legacy and os.path.isfile(chrome_path))),
         chrome_version=c['version'] if c else '1.1.0',
         chrome_size=c['size'] if c else (os.path.getsize(chrome_path) if os.path.isfile(chrome_path) else 0),
         is_admin=current_user.role == 'admin')
@@ -634,6 +639,8 @@ def download_windows_client():
     response = _download_published('windows')
     if response is not None:
         return response
+    if _has_release_manifest():
+        abort(503, description='正式 Windows 发布文件校验失败，请联系管理员')
     name = _download_meta('windows_file', '')
     from werkzeug.utils import secure_filename
     name = secure_filename(name)
@@ -649,6 +656,8 @@ def download_chrome_extension():
     response = _download_published('chrome')
     if response is not None:
         return response
+    if _has_release_manifest():
+        abort(503, description='正式 Chrome 插件发布文件校验失败，请联系管理员')
     name = 'zhixu-ai-chrome-extension-v1.1.0.zip'
     if not os.path.isfile(os.path.join(_DOWNLOAD_DIR, name)):
         abort(404)
@@ -676,18 +685,21 @@ def admin_downloads():
     chrome = clients.get('chrome')
     legacy_name = _download_meta('windows_file', '')
     legacy_path = os.path.join(_DOWNLOAD_DIR, os.path.basename(legacy_name)) if legacy_name else ''
+    allow_legacy = not _has_release_manifest()
+    legacy_win_ready = bool(allow_legacy and legacy_name and os.path.isfile(legacy_path))
+    legacy_chrome = os.path.join(_DOWNLOAD_DIR, 'zhixu-ai-chrome-extension-v1.1.0.zip')
     return render_template(
         'admin_downloads.html',
-        win_name=win['file'] if win else legacy_name,
-        win_ready=bool(win or (legacy_name and os.path.isfile(legacy_path))),
-        win_version=win['version'] if win else _download_meta('windows_version', '0.7.0'),
+        win_name=win['file'] if win else (legacy_name if legacy_win_ready else ''),
+        win_ready=bool(win or legacy_win_ready),
+        win_version=win['version'] if win else (_download_meta('windows_version', '0.8.0') if legacy_win_ready else ''),
         win_notes=_download_meta('windows_notes', ''),
-        win_size=win['size'] if win else (os.path.getsize(legacy_path) if legacy_name and os.path.isfile(legacy_path) else 0),
+        win_size=win['size'] if win else (os.path.getsize(legacy_path) if legacy_win_ready else 0),
         win_sha256=win['sha256'] if win else '',
-        chrome_ready=bool(chrome),
-        chrome_name=chrome['file'] if chrome else '',
-        chrome_version=chrome['version'] if chrome else '',
-        chrome_size=chrome['size'] if chrome else 0,
+        chrome_ready=bool(chrome or (allow_legacy and os.path.isfile(legacy_chrome))),
+        chrome_name=chrome['file'] if chrome else ('zhixu-ai-chrome-extension-v1.1.0.zip' if allow_legacy and os.path.isfile(legacy_chrome) else ''),
+        chrome_version=chrome['version'] if chrome else ('1.1.0' if allow_legacy and os.path.isfile(legacy_chrome) else ''),
+        chrome_size=chrome['size'] if chrome else (os.path.getsize(legacy_chrome) if allow_legacy and os.path.isfile(legacy_chrome) else 0),
         chrome_sha256=chrome['sha256'] if chrome else '',
     )
 
