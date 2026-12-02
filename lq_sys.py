@@ -4763,6 +4763,18 @@ def school_exams(school_id):
             elif starts_at >= ends_at or (ends_at - starts_at).total_seconds() != duration * 60 or starts_at < exam.starts_at or ends_at > exam.ends_at:
                 flash('科目考试时间必须在总考试时间范围内，且时长与设置一致。', 'warning')
             else:
+                overlap_filter = [ZhixuSchoolExamSubject.class_id == classroom.id]
+                if teacher_id:
+                    overlap_filter.append(ZhixuSchoolExamSubject.teacher_id == teacher_id)
+                schedule_conflict = ZhixuSchoolExamSubject.query.filter(
+                    ZhixuSchoolExamSubject.school_id == school.id,
+                    ZhixuSchoolExamSubject.starts_at < ends_at,
+                    ZhixuSchoolExamSubject.ends_at > starts_at,
+                    or_(*overlap_filter)
+                ).first()
+                if schedule_conflict:
+                    flash('该班级或教师在此时间段已有考试安排。', 'warning')
+                    return redirect(url_for('school_exams', school_id=school.id))
                 db.session.add(ZhixuSchoolExamSubject(school_id=school.id, exam_id=exam.id,
                     class_id=classroom.id, subject_id=subject.id, teacher_id=teacher_id,
                     starts_at=starts_at, ends_at=ends_at, duration_minutes=duration,
@@ -4808,7 +4820,7 @@ def school_exams(school_id):
                 abort(400)
             exam = ZhixuSchoolExam.query.filter_by(id=exam_id, school_id=school.id, status='draft').first()
             student = ZhixuSchoolStudent.query.filter_by(id=student_id, school_id=school.id, status='active').first()
-            room = ZhixuSchoolExamRoom.query.filter_by(id=room_id, school_id=school.id, exam_id=exam_id, status='active').first()
+            room = ZhixuSchoolExamRoom.query.filter_by(id=room_id, school_id=school.id, exam_id=exam_id, status='active').with_for_update().first()
             eligible = ZhixuSchoolExamSubject.query.filter_by(
                 school_id=school.id, exam_id=exam_id, class_id=student.class_id if student else 0).first()
             occupied = ZhixuSchoolExamCandidate.query.filter_by(
