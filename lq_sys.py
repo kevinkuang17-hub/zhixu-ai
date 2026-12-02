@@ -1494,7 +1494,7 @@ def parent_change_password():
         if not check_password_hash(current_user.password_hash or '', old):
             error = '初始密码不正确。'
         elif (len(new) < 12 or len(new) > 128
-                or not re.search(r'[A-Za-z]', new) or not re.search(r'\\d', new)):
+                or not re.search(r'[A-Za-z]', new) or not re.search(r'\d', new)):
             error = '新密码至少 12 位，并同时包含字母和数字。'
         elif new != confirm or new == old:
             error = '请确认两次新密码一致，且新密码不能与初始密码相同。'
