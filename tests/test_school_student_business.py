@@ -128,6 +128,21 @@ class SchoolStudentBusinessTests(unittest.TestCase):
         self.assertIn("submission.score = score", review)
         self.assertIn("submission.status = 'reviewed'", review)
 
+    def test_school_class_knowledge_analytics_is_reviewed_tenant_scoped_and_privacy_thresholded(self):
+        analysis = self.source("_school_class_knowledge_analytics")
+        self.assertIn("ZhixuSchoolSubmission.status == 'reviewed'", analysis)
+        self.assertIn("ZhixuSchoolStudent.school_id == school_id", analysis)
+        self.assertIn("ZhixuSchoolStudent.class_id == ZhixuSchoolAssignment.class_id", analysis)
+        self.assertIn("student_count < max(3, int(minimum_students))", analysis)
+        self.assertIn("bucket['students_seen'].add(submission.student_id)", analysis)
+        self.assertIn("question.get('knowledge_points') or question.get('knowledge_point') or question.get('topic')", analysis)
+        self.assertIn("'needs_review': attempts >= 3 and accuracy < 60", analysis)
+
+    def test_school_class_analytics_exposes_only_aggregated_knowledge_points(self):
+        analytics = self.source("_school_class_analytics")
+        self.assertIn("'knowledge_points': _school_class_knowledge_analytics(school_id, classes)", analytics)
+        self.assertIn("ZhixuSchoolStudent.class_id == ZhixuSchoolAssignment.class_id", analytics)
+
     def test_school_class_analytics_aggregates_only_visible_school_classes(self):
         analytics = self.source("_school_class_analytics")
         self.assertIn("ZhixuSchoolStudent.school_id == school_id", analytics)
