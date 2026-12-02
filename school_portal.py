@@ -288,6 +288,8 @@ def register_school_routes(app):
                 ZhixuStudentAccount.created_at.desc()
             ).all()
             available_teachers = User.query.filter_by(is_active_employee=True, login_disabled=False).order_by(User.username).limit(500).all()
+            teacher_ids = [user.id for member, user in teachers if member.status == 'active' and member.role in ('owner', 'admin', 'teacher')]
+            available_teacher_classes = ZhixuClass.query.filter(ZhixuClass.owner_id.in_(teacher_ids)).order_by(ZhixuClass.name).all() if teacher_ids else []
             roster_rows = []
             for link, teacher in classes:
                 students = ZhixuStudent.query.filter_by(
@@ -297,11 +299,11 @@ def register_school_routes(app):
             student_rows = [(link, student) for link, student in roster_rows
                             if not ZhixuStudentAccount.query.filter_by(roster_student_id=student.id).first()]
         else:
-            teachers, classes, accounts, available_teachers, student_rows = [], [], [], [], []
+            teachers, classes, accounts, available_teachers, available_teacher_classes, student_rows = [], [], [], [], [], []
         return render_template(
             'school_manage.html', brand=A.get_setting('lq_brand', '') or '知序 AI',
             schools=schools, selected=selected, teachers=teachers, classes=classes,
-            accounts=accounts, available_teachers=available_teachers, student_rows=student_rows,
+            accounts=accounts, available_teachers=available_teachers, available_teacher_classes=available_teacher_classes, student_rows=student_rows,
             issued_credentials=issued_credentials, error=message, csrf_token_value=session.get('_zhixu_csrf_token', ''),
         )
 
