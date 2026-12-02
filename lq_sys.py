@@ -4877,10 +4877,14 @@ def school_exams(school_id):
             ZhixuSchoolExamSubject.teacher_id == current_user.id)
     exams = exams_q.order_by(ZhixuSchoolExam.starts_at.desc()).all()
     exam_ids = [item.id for item in exams]
-    exam_subjects = ZhixuSchoolExamSubject.query.filter(
+    exam_subjects_q = ZhixuSchoolExamSubject.query.filter(
         ZhixuSchoolExamSubject.school_id == school.id,
         ZhixuSchoolExamSubject.exam_id.in_(exam_ids or [-1])
-    ).order_by(ZhixuSchoolExamSubject.starts_at, ZhixuSchoolExamSubject.class_id).all()
+    )
+    if not is_admin:
+        exam_subjects_q = exam_subjects_q.filter_by(teacher_id=current_user.id)
+    exam_subjects = exam_subjects_q.order_by(
+        ZhixuSchoolExamSubject.starts_at, ZhixuSchoolExamSubject.class_id).all()
     exam_rooms = ZhixuSchoolExamRoom.query.filter(
         ZhixuSchoolExamRoom.school_id == school.id,
         ZhixuSchoolExamRoom.exam_id.in_(exam_ids or [-1])
