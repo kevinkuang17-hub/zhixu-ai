@@ -34,6 +34,9 @@ def main():
     nsis = package.setdefault("build", {}).setdefault("nsis", {})
     nsis["shortcutName"] = name
     nsis["uninstallDisplayName"] = name
+    package["description"] = f"{name} 家庭学习管理平台桌面客户端"
+    package["author"] = name
+    package["copyright"] = f"Copyright © 2026 {name}"
     package_path.write_text(json.dumps(package, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     manifest_path = ROOT / "chrome-extension" / "ai-grading-extension" / "manifest.json"
@@ -48,6 +51,14 @@ def main():
             raise ValueError("Extension base version must have at least two components")
         manifest["version"] = f"{int(parts[0])}.{int(parts[1])}.{args.build_number}"
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    readme_path = ROOT / "chrome-extension" / "ai-grading-extension" / "README.txt"
+    if readme_path.exists():
+        lines = readme_path.read_text(encoding="utf-8").splitlines()
+        if lines:
+            lines[0] = f"{name} {suffix} v{manifest['version']}"
+        lines = [line.replace("知序 AI", name) for line in lines]
+        readme_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
     print(f"Applied brand: {name}")
     print(f"Chrome extension version: {manifest['version']}")
