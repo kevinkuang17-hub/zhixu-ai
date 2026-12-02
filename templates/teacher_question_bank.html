@@ -30,7 +30,7 @@
     </form>
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-3">
       <span class="qb-meta">当前显示 {{ items|length }} 道题（最多 300 道）</span>
-      <div class="qb-actions"><a class="btn btn-sm btn-outline-primary" href="{{ url_for('teacher_question_generator') }}">AI 智能出题</a><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('teacher_assignment_center') }}">AI 作业中心</a></div>
+      <div class="qb-actions"><a class="btn btn-sm btn-outline-primary" href="{{ url_for('teacher_question_generator') }}">AI 智能出题</a>{% if current_user.has_perm('teaching.assignments') %}<a class="btn btn-sm btn-outline-secondary" href="{{ url_for('teacher_assignment_center') }}">AI 作业中心</a>{% endif %}</div>
     </div>
     {% if current_user.has_perm('teaching.assignments') %}
       <form id="bulkAssignmentForm" method="post" action="{{ url_for('teacher_assignment_from_bank') }}" class="border rounded-3 p-3 mt-3 bg-light-subtle">
