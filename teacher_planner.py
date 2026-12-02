@@ -20,13 +20,16 @@ def normalize_lesson_request(form):
     data = {key: _clean(form.get(key), limit) for key, limit in _FIELDS.items()}
     missing = [key for key in ("grade", "subject", "topic") if not data[key]]
     if missing:
-        return None, "请填写年级、学科和教学主题。"
+        data["duration"] = 40
+        return data, "请填写年级、学科和教学主题。"
     try:
         duration = int(form.get("duration", 40))
     except (TypeError, ValueError):
-        return None, "课时长度必须是数字。"
+        data["duration"] = 40
+        return data, "课时长度必须是数字。"
     if duration < 10 or duration > 180:
-        return None, "课时长度应为 10 至 180 分钟。"
+        data["duration"] = 40
+        return data, "课时长度应为 10 至 180 分钟。"
     data["duration"] = duration
     return data, None
 
