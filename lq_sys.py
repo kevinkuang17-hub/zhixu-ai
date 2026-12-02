@@ -74,7 +74,7 @@ def _nav():
                   'zhixu_system_health', 'aiusage_page', 'oplog', 'download_center', 'admin_system_center'}
 
     groups = []
-    if ep in {'student_portal', 'student_assignment'}:
+    if ep in {'student_portal', 'student_assignment', 'student_change_password'}:
         links = [it('student_portal', '我的学习空间', 'bi-backpack2-fill')]
         groups.append({'key':'student','group':True,'label':'学生学习空间','icon':'bi-backpack2-fill','links':[x for x in links if x],'open':True})
     elif ep in {'school_center', 'school_detail', 'school_assignment_review'} or ep.startswith('school_'):
@@ -751,6 +751,8 @@ def school_assignment_review(assignment_id):
 def student_portal():
     if current_user.role != 'student' or not current_user.has_perm('student.portal'):
         abort(403)
+    if current_user.is_initial_password:
+        return redirect(url_for('student_change_password'))
     profile = ZhixuSchoolStudent.query.filter_by(user_id=current_user.id, status='active').first_or_404()
     school = db.session.get(ZhixuSchool, profile.school_id)
     classroom = db.session.get(ZhixuSchoolClass, profile.class_id)
@@ -764,6 +766,35 @@ def student_portal():
     return render_template('student_portal.html', brand=get_brand(), profile=profile,
                            school=school, classroom=classroom, assignments=assignments,
                            submissions=submissions)
+
+
+@app.route('/student/change-password', methods=['GET', 'POST'])
+@login_required
+def student_change_password():
+    if current_user.role != 'student':
+        abort(403)
+    error = ''
+    if request.method == 'POST':
+        current = request.form.get('current_password') or ''
+        new = request.form.get('new_password') or ''
+        confirm = request.form.get('confirm_password') or ''
+        if not check_password_hash(current_user.password_hash or '', current):
+            error = '初始密码不正确。'
+        elif len(new) < 12 or len(new) > 128 or not re.search(r'[A-Za-z]', new) or not re.search(r'\d', new):
+            error = '新密码至少 12 位，并同时包含字母和数字。'
+        elif new != confirm:
+            error = '两次输入的新密码不一致。'
+        elif new == current:
+            error = '新密码不能与初始密码相同。'
+        else:
+            current_user.password_hash = generate_password_hash(new)
+            current_user.is_initial_password = False
+            current_user.password_changed_at = A.get_local_now()
+            db.session.commit()
+            A.audit('password_change', 'student_account', target=current_user.username, user=current_user)
+            flash('密码修改成功。', 'success')
+            return redirect(url_for('student_portal'))
+    return render_template('student_change_password.html', brand=get_brand(), error=error)
 
 
 @app.route('/student/assignments/<int:assignment_id>', methods=['GET', 'POST'])
@@ -845,6 +876,12 @@ def teacher_assignment_publish(assignment_id):
         except ValueError:
             flash('截止时间格式不正确。', 'warning')
             return redirect(url_for('teacher_assignment_detail', assignment_id=source.id))
+    already = ZhixuSchoolAssignment.query.filter_by(
+        source_assignment_id=source.id, class_id=classroom.id, status='published'
+    ).first()
+    if already:
+        flash('这份作业已经发布到该班级，请在学校管理中心查看提交记录。', 'warning')
+        return redirect(url_for('school_assignment_review', assignment_id=already.id))
     published = ZhixuSchoolAssignment(
         school_id=classroom.school_id, class_id=classroom.id, teacher_id=current_user.id,
         source_assignment_id=source.id, title=source.title, subject=source.subject,
