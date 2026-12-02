@@ -120,7 +120,7 @@ tar -czf "$CODE_BACKUP" \
   --exclude='./.git' --exclude='./.env' --exclude='./data' \
   --exclude='./static/updates' --exclude='./static/downloads' \
   -C "$APP_DIR" .
-tar -czf "$RUNTIME_BACKUP" -C "$APP_DIR" .env data static/updates static/downloads
+tar -czf "$RUNTIME_BACKUP" --exclude='./data/backups' -C "$APP_DIR" .env data static/updates static/downloads
 chmod 600 "$CODE_BACKUP" "$RUNTIME_BACKUP"
 
 rollback() {
@@ -167,14 +167,50 @@ find "$INCOMING/assets/chrome" -maxdepth 1 -type f -name '*.zip' \
 log "校验部署目录中的最终发布文件"
 python3 "$APP_DIR/tools/release_manifest.py" "$APP_DIR/static/updates" --verify
 
-log "构建并更新知序 AI Docker 服务"
+log "准备 MySQL 8 凭据（自动生成缺失密钥，不输出密码）"
 cd "$APP_DIR"
+bash "$APP_DIR/ops/prepare-mysql.sh" "$APP_DIR/.env"
+
+if docker inspect zhixu-mysql >/dev/null 2>&1 && docker inspect zhixu-ai >/dev/null 2>&1; then
+  log "当前已有 MySQL 实例，先创建部署前逻辑备份"
+  bash "$APP_DIR/ops/zhixu-backup.sh"
+fi
+
+log "构建应用镜像并停止旧应用，准备数据库切换"
 docker compose build zhixu-web
+docker compose stop zhixu-web || true
+
+log "启动私有 MySQL 8 服务"
+docker compose up -d db
+mysql_healthy=0
+for _ in $(seq 1 90); do
+  mysql_status="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' zhixu-mysql 2>/dev/null || true)"
+  if [[ "$mysql_status" == "healthy" ]]; then mysql_healthy=1; break; fi
+  sleep 2
+done
+[[ "$mysql_healthy" -eq 1 ]] || {
+  docker compose logs --tail=120 db || true
+  fail "MySQL 8 未在 180 秒内达到 healthy"
+}
+
+legacy_db=""
+for candidate in "$APP_DIR/data/instance/zhixu-ai.db" "$APP_DIR/data/instance/lockquiz.db"; do
+  if [[ -s "$candidate" ]]; then legacy_db="$candidate"; break; fi
+done
+if [[ -n "$legacy_db" ]]; then
+  log "发现旧数据库，执行一次性只读导入到 MySQL（原文件保留）"
+  container_db="/data/instance/$(basename "$legacy_db")"
+  docker compose run --rm --no-deps zhixu-web python tools/migrate_legacy_sqlite_to_mysql.py --source "$container_db"
+else
+  log "未发现旧 SQLite 数据库文件；将创建全新的 MySQL 数据库结构"
+fi
+
+log "启动知序 AI 应用（MySQL 8）"
 docker compose up -d --no-deps zhixu-web
 
 log "等待应用 Docker 健康检查"
 healthy=0
-for _ in $(seq 1 100); do
+for _ in $(seq 1 120); do
   status="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' zhixu-ai 2>/dev/null || true)"
   if [[ "$status" == "healthy" ]]; then healthy=1; break; fi
   sleep 2
