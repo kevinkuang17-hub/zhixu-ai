@@ -1273,7 +1273,7 @@ class ZhixuSchoolMembership(db.Model):
 
 class ZhixuSchoolClass(db.Model):
     __tablename__ = 'zhixu_school_class'
-    __table_args__ = (db.UniqueConstraint('school_id', 'teacher_class_id', name='uq_school_teacher_class'),)
+    __table_args__ = (db.UniqueConstraint('teacher_class_id', name='uq_school_teacher_class'),)
     id = db.Column(db.Integer, primary_key=True)
     school_id = db.Column(db.Integer, db.ForeignKey('zhixu_school.id'), nullable=False, index=True)
     teacher_class_id = db.Column(db.Integer, db.ForeignKey('zhixu_class.id'), nullable=False, index=True)
