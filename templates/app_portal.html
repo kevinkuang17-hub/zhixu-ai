@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}应用门户 · {{ brand }}{% endblock %}
+{% block page_title %}应用门户{% endblock %}
+{% block content %}
+<style>
+.ap-wrap{max-width:1380px;margin:0 auto;padding:28px 24px 44px}
+.ap-hero{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;padding:28px 30px;border:1px solid var(--border);border-radius:22px;background:linear-gradient(115deg,var(--primary-soft),var(--surface));}
+.ap-eyebrow{font-size:11px;letter-spacing:.14em;font-weight:800;color:var(--primary);text-transform:uppercase}
+.ap-hero h2{font-size:26px;font-weight:800;letter-spacing:-.03em;margin:8px 0;color:var(--ink)}
+.ap-hero p{color:var(--ink-soft);margin:0;font-size:14px}
+.ap-mark{width:58px;height:58px;border-radius:18px;background:var(--primary);color:white;display:grid;place-items:center;font-size:26px;box-shadow:0 10px 24px #2563eb24}
+.ap-section{display:flex;justify-content:space-between;align-items:end;margin:28px 0 14px;gap:10px}
+.ap-section h3{font-size:17px;font-weight:800;margin:0;color:var(--ink)}
+.ap-section p{font-size:12px;color:var(--ink-soft);margin:4px 0 0}
+.ap-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.ap-card{position:relative;min-height:205px;padding:20px;border:1px solid var(--border);border-radius:18px;background:var(--surface);display:flex;flex-direction:column;transition:transform .16s,border-color .16s,box-shadow .16s;min-width:0}
+.ap-card.is-live:hover{transform:translateY(-3px);border-color:var(--primary-muted);box-shadow:0 12px 28px #0f172a0c}
+.ap-card-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ap-icon{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--primary-soft);color:var(--primary);font-size:20px}
+.ap-state{font-size:11px;font-weight:700;border-radius:999px;padding:5px 9px;background:#e8f5ed;color:#28734b}
+.ap-state.reserved{background:#f1f5f9;color:#64748b}
+.ap-card h4{font-size:16px;font-weight:800;color:var(--ink);margin:16px 0 6px}
+.ap-card p{font-size:13px;line-height:1.6;color:var(--ink-soft);margin:0 0 18px}
+.ap-card-foot{margin-top:auto;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--ink-muted)}
+.ap-card-foot a{color:var(--primary);font-weight:750;text-decoration:none}
+.ap-card-foot a:hover{text-decoration:underline}
+.ap-card.reserved{background:var(--bg);border-style:dashed}
+.ap-note{margin-top:22px;padding:13px 15px;border-radius:12px;background:var(--primary-soft);color:var(--ink-soft);font-size:12px;line-height:1.6}
+@media(max-width:1000px){.ap-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.ap-wrap{padding:14px}.ap-hero{padding:20px}.ap-hero h2{font-size:21px}.ap-grid{grid-template-columns:1fr}.ap-card{min-height:180px}}
+</style>
+<div class="ap-wrap">
+  <section class="ap-hero">
+    <div><div class="ap-eyebrow">ZHIXU AI · APPLICATION CENTER</div><h2>让教学、学习与管理井然有序</h2><p>选择一个业务系统进入独立工作空间。各系统的菜单、数据权限与操作范围相互隔离。</p></div>
+    <div class="ap-mark"><i class="bi bi-grid-1x2-fill"></i></div>
+  </section>
+  <div class="ap-section"><div><h3>我的应用</h3><p>可用的业务系统与已规划的扩展入口</p></div><div class="d-flex align-items-center gap-3"><span class="small text-secondary">{{ active_count }} 个已开放</span>{% if current_user.role == 'admin' %}<a class="small fw-bold text-decoration-none" href="{{ url_for('admin_system_center') }}">系统管理中心 <i class="bi bi-arrow-up-right"></i></a>{% endif %}</div></div>
+  <section class="ap-grid">
+    <article class="ap-card is-live"><div class="ap-card-top"><div class="ap-icon"><i class="bi bi-mortarboard-fill"></i></div><span class="ap-state">已开放</span></div><h4>教师工作台</h4><p>班级教学、AI 备课、智能出题、作业管理与教学数据分析。</p><div class="ap-card-foot"><span>教学业务系统</span><a href="{{ url_for('zhixu_teacher_workbench') }}">进入工作台 <i class="bi bi-arrow-right"></i></a></div></article>
+    {% if can_learning %}<article class="ap-card is-live"><div class="ap-card-top"><div class="ap-icon"><i class="bi bi-journal-bookmark-fill"></i></div><span class="ap-state">已开放</span></div><h4>智能学习中心</h4><p>学习记录、作业与打卡、错题、单元测、学习资料及学习报表。</p><div class="ap-card-foot"><span>学习管理系统</span><a href="{{ url_for('lq_home') }}">进入系统 <i class="bi bi-arrow-right"></i></a></div></article>{% endif %}
+    {% if can_pets %}<article class="ap-card is-live"><div class="ap-card-top"><div class="ap-icon"><i class="bi bi-heart-pulse-fill"></i></div><span class="ap-state">已开放</span></div><h4>AI 宠物中心</h4><p>班级宠物、成长激励、积分兑换、小卖部与成长报表。</p><div class="ap-card-foot"><span>成长激励系统</span><a href="{{ url_for('zhixu_class_pets') }}">进入系统 <i class="bi bi-arrow-right"></i></a></div></article>{% endif %}
+    {% if can_grading %}<article class="ap-card is-live"><div class="ap-card-top"><div class="ap-icon"><i class="bi bi-clipboard2-check-fill"></i></div><span class="ap-state">已开放</span></div><h4>AI 智能阅卷</h4><p>试卷识别、智能评分、阅卷记录与教师人工复核。</p><div class="ap-card-foot"><span>智能阅卷系统</span><a href="{{ url_for('grading_center') }}">进入系统 <i class="bi bi-arrow-right"></i></a></div></article>{% endif %}
+    <article class="ap-card reserved"><div class="ap-card-top"><div class="ap-icon"><i class="bi bi-buildings"></i></div><span class="ap-state reserved">接口预留</span></div><h4>学校管理中心</h4><p>规划学校、组织、年级、班级与教师协作能力。当前不开放学校数据写入。</p><div class="ap-card-foot"><span>学校管理端 · V1 预留</span><span>尚未启用</span></div></article>
+    <article class="ap-card reserved"><div class="ap-card-top"><div class="ap-icon"><i class="bi bi-backpack2-fill"></i></div><span class="ap-state reserved">接口预留</span></div><h4>学生学习门户</h4><p>规划学生身份、作业查看与提交、学习进度和个人学习空间。当前不开放学生登录及提交。</p><div class="ap-card-foot"><span>学生端 · V1 预留</span><span>尚未启用</span></div></article>
+  </section>
+  <div class="ap-note"><i class="bi bi-shield-check me-1"></i> 安全说明：仅显示当前账号有权使用的已开放应用。学校管理端和学生端目前仅展示规划入口，不会读取或写入对应业务数据。系统管理功能由管理员账号菜单进入。</div>
+</div>
+{% endblock %}

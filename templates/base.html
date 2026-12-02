@@ -10,6 +10,7 @@
 <link href="{{ url_for('static', filename='vendor/bootstrap.min.css') }}" rel="stylesheet">
 <link href="{{ url_for('static', filename='vendor/bootstrap-icons.min.css') }}" rel="stylesheet">
 <link href="{{ url_for('static', filename='style.css') }}?v={{ BUILD_STAMP }}" rel="stylesheet">
+<link href="{{ url_for('static', filename='zhixu_themes.css') }}?v={{ BUILD_STAMP }}" rel="stylesheet">
 <link href="{{ url_for('static', filename='icons3d.css') }}?v={{ BUILD_STAMP }}" rel="stylesheet">
 <link href="{{ url_for('std_css') }}?v={{ BUILD_STAMP }}" rel="stylesheet">
 <script>try { if (localStorage.getItem('crm_icons3d') !== '0') { document.documentElement.classList.add('icons-3d'); } } catch (e) { document.documentElement.classList.add('icons-3d'); }</script>
@@ -17,6 +18,7 @@
 <script src="{{ url_for('static', filename='ot_dialogs.js') }}?v={{ BUILD_STAMP }}"></script>
 <script src="{{ url_for('static', filename='confirm_modal.js') }}?v={{ BUILD_STAMP }}"></script>
 <script src="{{ url_for('static', filename='ui_std.js') }}?v={{ BUILD_STAMP }}"></script>
+<script src="{{ url_for('static', filename='zhixu_theme.js') }}?v={{ BUILD_STAMP }}" defer></script>
 <script src="{{ url_for('static', filename='ot_busy.js') }}?v={{ BUILD_STAMP }}"></script>
 <script src="{{ url_for('static', filename='ot_live.js') }}?v={{ BUILD_STAMP }}"></script>
 <script src="{{ url_for('static', filename='pwgen.js') }}?v={{ BUILD_STAMP }}"></script>{# 新密码框统一「生成」按钮（同 CRM） #}
@@ -109,6 +111,7 @@
       <div class="flex-grow-1 mx-3"></div>
       <div class="d-flex align-items-center flex-shrink-0" style="gap:6px" id="topbarActions">
         <span id="pageActions" class="d-flex align-items-center" style="gap:6px">{% block topbar_actions %}{% endblock %}</span>
+        <a class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1" href="{{ url_for('app_portal') }}" title="返回应用门户"><i class="bi bi-grid-1x2"></i><span class="d-none d-md-inline">应用门户</span></a>
         <div class="dropdown lq-bell">
           <button class="theme-btn position-relative" data-bs-toggle="dropdown" title="提醒" data-std-icon="off"><i class="bi bi-bell"></i>
             <span class="badge rounded-pill bg-danger" {% if not notice_unread %}style="display:none"{% endif %}>{{ notice_unread if notice_unread < 100 else '99+' }}</span></button>
@@ -123,6 +126,12 @@
         <div class="dropdown">
           <button class="theme-btn dropdown-toggle" data-bs-toggle="dropdown" title="换个界面风格（你自己的后台 + 你家孩子电脑锁屏一起换）" style="width:auto;padding:0 10px;font-size:12px;gap:4px" data-std-icon="off"><i class="bi bi-palette"></i></button>
           <ul class="dropdown-menu dropdown-menu-end p-1" style="min-width:230px;max-height:70vh;overflow:auto">
+            <li><span class="dropdown-header small">平台主题</span></li>
+            <li><button class="dropdown-item small" type="button" data-zhixu-theme-choice="blue" onclick="zhixuSetTheme('blue')">标准蓝色</button></li>
+            <li><button class="dropdown-item small" type="button" data-zhixu-theme-choice="eye" onclick="zhixuSetTheme('eye')">护眼主题</button></li>
+            <li><button class="dropdown-item small" type="button" data-zhixu-theme-choice="dark" onclick="zhixuSetTheme('dark')">深色主题</button></li>
+            <li><button class="dropdown-item small" type="button" data-zhixu-theme-choice="system" onclick="zhixuSetTheme('system')">跟随系统</button></li>
+            <li><hr class="dropdown-divider my-1"></li>
             {% for tk, tl in theme_list %}<li><a class="dropdown-item small {% if tk == theme_cur %}active{% endif %}" href="#" onclick="lqTheme('{{ tk }}');return false">{{ tl }}</a></li>{% endfor %}
             <li><hr class="dropdown-divider my-1"></li>
             <li><a class="dropdown-item small" href="#" id="themeToggle"><i class="bi bi-moon" id="themeIcon"></i> 夜间模式</a></li>

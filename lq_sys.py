@@ -45,6 +45,7 @@ PERM_LABELS = dict(LQ_PERMS)
 
 # ═══════ 页面骨架：侧栏、主题、公共变量 ═══════
 def _nav():
+    """Show only the current business application's navigation, plus a stable portal link."""
     cu = current_user
     ep = request.endpoint or ''
 
@@ -53,42 +54,72 @@ def _nav():
             return None
         try:
             u = url_for(ep_, **kw)
-        except Exception:                                      # noqa: BLE001
+        except Exception:
             return None
-        return {'url': u, 'label': label, 'icon': icon, 'active': (ep == ep_) or bool(match and any(ep.startswith(m) for m in match.split('|')))}
-    groups = [
-        {'key': 'lq', 'group': True, 'label': '智能学习中心', 'icon': 'bi-mortarboard', 'links': [
+        return {'url': u, 'label': label, 'icon': icon,
+                'active': (ep == ep_) or bool(match and any(ep.startswith(m) for m in match.split('|')))}
+
+    portal = {'key': 'portal', 'group': False, 'links': [
+        it('app_portal', '应用门户', 'bi-grid-1x2-fill')
+    ]}
+    teacher_eps = {'zhixu_teacher_workbench', 'teacher_lesson_planner', 'teacher_question_generator',
+                   'teacher_question_bank', 'teacher_assignment_center', 'teacher_learning_analytics'}
+    learning_eps = {'lq_home', 'lq_records', 'lq_redeem', 'lq_homework', 'lq_checkin', 'lq_wrongbook',
+                    'lq_exams', 'lq_report', 'lq_review', 'lq_materials', 'lq_pcmsg', 'lq_videos',
+                    'lq_books', 'lq_rewards', 'lq_updates', 'lq_settings'}
+    pet_eps = {'zhixu_class_pets', 'lqf_pet', 'lqf_shop', 'lqf_report'}
+    grading_eps = {'grading_center'}
+    system_eps = {'notices', 'security', 'users', 'sys_settings', 'admin_system_settings',
+                  'admin_permissions', 'admin_downloads', 'zhixu_release_status',
+                  'zhixu_system_health', 'aiusage_page', 'oplog', 'download_center', 'admin_system_center'}
+
+    groups = []
+    if ep in teacher_eps or ep.startswith('teacher_'):
+        links = [
             it('zhixu_teacher_workbench', '教师工作台', 'bi-speedometer2'),
             it('teacher_lesson_planner', 'AI 智能备课', 'bi-journal-richtext', 'teaching.plan'),
             it('teacher_question_generator', 'AI 智能出题', 'bi-patch-question', 'teaching.questions'),
-            it('teacher_learning_analytics', '教学数据分析', 'bi-graph-up-arrow', 'teaching.analytics'),
+            it('teacher_question_bank', '教师个人题库', 'bi-collection', 'teaching.question_bank'),
             it('teacher_assignment_center', 'AI 作业中心', 'bi-journal-check', 'teaching.assignments'),
-            it('lq_home', '总览', 'bi-grid-1x2', 'lockquiz.view', match='lq_device'),
+            it('teacher_learning_analytics', '教学数据分析', 'bi-graph-up-arrow', 'teaching.analytics'),
+        ]
+        groups.append({'key':'teacher','group':True,'label':'教师工作台','icon':'bi-mortarboard-fill','links':[x for x in links if x],'open':True})
+    elif ep in learning_eps or ep.startswith('lq_'):
+        links = [
+            it('lq_home', '学习总览', 'bi-grid-1x2', 'lockquiz.view', match='lq_device'),
             it('lq_records', '答题记录', 'bi-list-check', 'lockquiz.view'),
             it('lq_redeem', '积分与兑换', 'bi-gift', 'lockquiz.view'),
             it('lq_homework', '作业与打卡', 'bi-journal-check', 'lockquiz.view'),
             it('lq_checkin', '每日打卡', 'bi-calendar-check', 'lockquiz.view'),
             it('lq_wrongbook', '错题本', 'bi-journal-x', 'lockquiz.view'),
             it('lq_exams', '单元测', 'bi-clipboard-check', 'lockquiz.view'),
-            it('lq_report', '报表分析', 'bi-bar-chart-line', 'lockquiz.view'),
+            it('lq_report', '学习报表', 'bi-bar-chart-line', 'lockquiz.view'),
             it('lq_review', '人脸复核', 'bi-person-bounding-box', 'lockquiz.face_review'),
-            it('lq_materials', '作业资料', 'bi-folder2-open', 'lockquiz.view', match='lq_material'),
+            it('lq_materials', '学习资料', 'bi-folder2-open', 'lockquiz.view', match='lq_material'),
             it('lq_pcmsg', '电脑留言', 'bi-chat-heart', 'lockquiz.view'),
             it('lq_videos', '教学视频', 'bi-play-btn', 'lockquiz.view'),
             it('lq_books', '教材目录', 'bi-book', 'lockquiz.view', match='lq_book|lq_textbook|lq_sync|lq_smartedu'),
             it('lq_rewards', '奖励设置', 'bi-trophy', 'lockquiz.view'),
             it('lq_updates', '电脑端更新', 'bi-cloud-arrow-down', 'lockquiz.view'),
-            it('lq_settings', '全局设置', 'bi-sliders', 'lockquiz.view'),
-            it('grading_center', 'AI 智能阅卷', 'bi-clipboard2-check', 'grading.use'),
-            it('download_center', '客户端下载', 'bi-download')]},
-        {'key': 'pet', 'group': True, 'label': 'AI 宠物中心', 'icon': 'bi-heart-pulse', 'links': [
-            it('zhixu_class_pets', '班级宠物积分', 'bi-stars', match='zhixu_class_pets'),
+            it('lq_settings', '学习设置', 'bi-sliders', 'lockquiz.view'),
+        ]
+        groups.append({'key':'learning','group':True,'label':'智能学习中心','icon':'bi-journal-bookmark-fill','links':[x for x in links if x],'open':True})
+    elif ep in pet_eps or ep.startswith('lqf_'):
+        links = [
+            it('zhixu_class_pets', '班级宠物积分', 'bi-stars'),
             it('lqf_pet', '宠物管理', 'bi-emoji-smile', 'lqfam.view'),
             it('lqf_shop', '宠物小卖部', 'bi-shop', 'lqfam.view', match='lqf_shop'),
-            it('lqf_report', '宠物报表', 'bi-graph-up', 'lqfam.view')]},
-        {'key': 'sys', 'group': True, 'label': '系统', 'icon': 'bi-gear-fill', 'links': [
-            it('notices', '提醒', 'bi-bell'),
-            it('security', '个人中心 · 账号安全', 'bi-shield-lock'),
+            it('lqf_report', '宠物成长报表', 'bi-graph-up', 'lqfam.view'),
+        ]
+        groups.append({'key':'pets','group':True,'label':'AI 宠物中心','icon':'bi-heart-pulse-fill','links':[x for x in links if x],'open':True})
+    elif ep in grading_eps or ep.startswith('grading_'):
+        links = [it('grading_center', 'AI 智能阅卷', 'bi-clipboard2-check', 'grading.use')]
+        groups.append({'key':'grading','group':True,'label':'AI 智能阅卷','icon':'bi-clipboard2-check-fill','links':[x for x in links if x],'open':True})
+    elif ep in system_eps or ep.startswith('admin_'):
+        links = [
+            it('admin_system_center', '系统管理总览', 'bi-grid-1x2', '_admin'),
+            it('notices', '提醒中心', 'bi-bell'),
+            it('security', '账号安全', 'bi-shield-lock'),
             it('users', '账号管理', 'bi-people', '_admin', match='user'),
             it('sys_settings', '系统设置', 'bi-sliders2', '_admin'),
             it('admin_system_settings', '品牌与备案设置', 'bi-window', '_admin'),
@@ -97,15 +128,11 @@ def _nav():
             it('zhixu_release_status', '智能发布中心', 'bi-activity', '_admin'),
             it('zhixu_system_health', '系统健康与安全', 'bi-shield-check', '_admin'),
             it('aiusage_page', 'AI 用量与费用', 'bi-cpu', '_admin'),
-            it('oplog', '操作日志', 'bi-journal-text', '_admin')]},
-    ]
-    out = []
-    for gx in groups:
-        gx['links'] = [x for x in gx['links'] if x]
-        if gx['links']:
-            gx['open'] = any(x['active'] for x in gx['links']) or gx['key'] == 'lq'
-            out.append(gx)
-    return out
+            it('oplog', '操作日志', 'bi-journal-text', '_admin'),
+            it('download_center', '客户端下载', 'bi-download'),
+        ]
+        groups.append({'key':'system','group':True,'label':'系统管理中心','icon':'bi-gear-fill','links':[x for x in links if x],'open':True})
+    return [portal] + [g for g in groups if g.get('links')]
 
 
 def _is_admin():
@@ -512,6 +539,14 @@ def student_api_assignments():
 @app.route('/api/v1/student/submissions', methods=['POST'])
 def student_api_submit():
     return _reserved_portal_api('student.portal', 'student_portal')
+
+
+@app.route('/admin/system-center')
+@login_required
+def admin_system_center():
+    if current_user.role != 'admin':
+        abort(403)
+    return render_template('admin_system_center.html', brand=get_brand())
 
 
 @app.route('/admin/system-health')
@@ -1667,11 +1702,24 @@ def healthz():
                    database={'engine': 'mysql', 'version': version})
 
 
+@app.route('/apps')
+@login_required
+def app_portal():
+    """Unified app launcher. Reserved school/student portals are intentionally non-operational."""
+    can_learning = current_user.has_perm('lockquiz.view')
+    can_pets = current_user.has_perm('lqfam.view') or current_user.has_perm('lockquiz.view') or current_user.role == 'admin'
+    can_grading = current_user.has_perm('grading.use') or current_user.role == 'admin'
+    return render_template('app_portal.html', brand=get_brand(),
+                           can_learning=can_learning, can_pets=can_pets,
+                           can_grading=can_grading,
+                           active_count=1 + int(can_learning) + int(can_pets) + int(can_grading))
+
+
 @app.route('/')
 def index():
     if not getattr(current_user, 'is_authenticated', False):
         return redirect(url_for('login'))
-    return redirect(url_for('lq_home'))
+    return redirect(url_for('app_portal'))
 
 
 @app.before_request

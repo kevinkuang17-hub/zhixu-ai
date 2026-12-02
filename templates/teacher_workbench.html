@@ -4,32 +4,33 @@
 {% block content %}
 <style>
 .tw-wrap{max-width:1240px;margin:0 auto;padding:22px 18px 36px;color:var(--text,#1e293b)}
-.tw-hero{border-radius:22px;padding:26px 28px;background:linear-gradient(120deg,#eff6ff,#f8fbff);border:1px solid #dbeafe;display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}
-.tw-hero h2{font-weight:800;margin:0 0 7px;color:#173b72}.tw-hero p{margin:0;color:#64748b}
-.tw-hero .tw-mark{width:54px;height:54px;border-radius:16px;background:#2563eb;color:#fff;display:grid;place-items:center;font-size:25px;box-shadow:0 9px 20px #2563eb2b}
+.tw-hero{border-radius:22px;box-shadow:0 12px 34px #0f172a08;padding:26px 28px;background:linear-gradient(120deg,var(--primary-soft),var(--surface));border:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}
+.tw-hero h2{font-weight:800;margin:0 0 7px;color:var(--ink)}.tw-hero p{margin:0;color:var(--ink-soft)}
+.tw-hero .tw-mark{width:54px;height:54px;border-radius:16px;background:var(--primary);color:#fff;display:grid;place-items:center;font-size:25px;box-shadow:0 9px 20px #2563eb2b}
 .tw-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:18px 0}
-.tw-card{background:var(--card-bg,#fff);border:1px solid var(--border,#e5e7eb);border-radius:17px;padding:18px;min-width:0}
-.tw-kpi{display:flex;align-items:center;gap:13px}.tw-kpi .ico{width:42px;height:42px;border-radius:13px;background:#eff6ff;color:#2563eb;display:grid;place-items:center;font-size:20px}
+.tw-card{background:var(--surface);border:1px solid var(--border,#e5e7eb);border-radius:17px;padding:18px;min-width:0}
+.tw-kpi{display:flex;align-items:center;gap:13px}.tw-kpi .ico{flex:0 0 42px;width:42px;height:42px;border-radius:13px;background:var(--primary-soft);color:var(--primary);display:grid;place-items:center;font-size:20px}
 .tw-kpi .num{font-size:28px;line-height:1.1;font-weight:800;color:var(--text,#172033);font-variant-numeric:tabular-nums}
-.tw-kpi .lbl{font-size:13px;color:#64748b;margin-top:4px}
+.tw-kpi .lbl{font-size:13px;color:var(--ink-soft);margin-top:4px}
 .tw-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr);gap:16px}
 .tw-head{font-weight:750;margin:0 0 4px}.tw-sub{font-size:12px;color:#94a3b8}
 .tw-bars{height:180px;display:flex;align-items:stretch;gap:12px;padding:14px 4px 0;border-bottom:1px solid var(--border,#e5e7eb)}
 .tw-day{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:7px;min-width:0}
 .tw-pair{height:135px;display:flex;align-items:flex-end;gap:4px;width:100%;justify-content:center}
-.tw-bar{width:min(18px,38%);border-radius:6px 6px 2px 2px;min-height:3px;background:#3b82f6}
+.tw-bar{width:min(18px,38%);border-radius:6px 6px 2px 2px;min-height:3px;background:var(--primary)}
 .tw-bar.eval{background:#14b8a6}
-.tw-day small{font-size:11px;color:#64748b}
-.tw-legend{display:flex;gap:16px;font-size:12px;color:#64748b;margin-top:12px}.tw-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
-.tw-alert{border:1px solid #dbeafe;background:#f8fbff;border-radius:13px;padding:12px 13px;margin-top:10px;color:#334155;font-size:13px;line-height:1.55}
+.tw-day small{font-size:11px;color:var(--ink-soft)}
+.tw-legend{display:flex;gap:16px;font-size:12px;color:var(--ink-soft);margin-top:12px}.tw-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
+.tw-alert{border:1px solid #dbeafe;background:var(--primary-soft);border-radius:13px;padding:12px 13px;margin-top:10px;color:var(--ink);font-size:13px;line-height:1.55}
 .tw-classes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
-.tw-class{padding:13px;border-radius:13px;background:var(--bg-soft,#f8fafc);border:1px solid var(--border,#e5e7eb)}
-.tw-class strong{display:block;font-size:14px}.tw-class small{color:#64748b}
+.tw-class{padding:13px;border-radius:13px;background:var(--bg);border:1px solid var(--border,#e5e7eb)}
+.tw-class strong{display:block;font-size:14px}.tw-class small{color:var(--ink-soft)}
 .tw-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
 .tw-actions a{border-radius:10px;padding:9px 12px;font-size:13px;font-weight:650;text-decoration:none}
-.tw-primary{background:#2563eb;color:#fff}.tw-secondary{background:#eff6ff;color:#1d4ed8}
-.tw-table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}.tw-table th,.tw-table td{padding:10px 8px;border-bottom:1px solid var(--border,#e5e7eb);text-align:left}.tw-table th{color:#64748b;font-weight:600}
+.tw-primary{background:var(--primary);color:#fff}.tw-secondary{background:var(--primary-soft);color:var(--primary-dark)}
+.tw-table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}.tw-table th,.tw-table td{padding:10px 8px;border-bottom:1px solid var(--border,#e5e7eb);text-align:left}.tw-table th{color:var(--ink-soft);font-weight:600}
 .tw-positive{color:#059669;font-weight:700}.tw-negative{color:#dc2626;font-weight:700}
+.tw-card{box-shadow:0 4px 16px #0f172a05}.tw-hero .tw-mark{background:var(--primary);box-shadow:0 9px 20px #2563eb2b}.tw-sub{color:var(--ink-muted)}
 @media(max-width:900px){.tw-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.tw-grid{grid-template-columns:1fr}}
 @media(max-width:520px){.tw-wrap{padding:12px}.tw-hero{padding:20px}.tw-classes{grid-template-columns:1fr}.tw-bars{gap:5px}}
 </style>
@@ -67,7 +68,7 @@
         </div>
         {% endfor %}
       </div>
-      <div class="tw-legend"><span><i class="tw-dot" style="background:#3b82f6"></i>积分净变化</span><span><i class="tw-dot" style="background:#14b8a6"></i>有效评价次数</span></div>
+      <div class="tw-legend"><span><i class="tw-dot" style="background:var(--primary)"></i>积分净变化</span><span><i class="tw-dot" style="background:#14b8a6"></i>有效评价次数</span></div>
       <div class="row g-2 mt-3">
         <div class="col-4"><div class="p-2 rounded-3 bg-body-tertiary"><div class="fw-bold fs-5">{{ weekly_evaluations }}</div><div class="tw-sub">有效评价</div></div></div>
         <div class="col-4"><div class="p-2 rounded-3 bg-body-tertiary"><div class="fw-bold fs-5">{{ weekly_grading }}</div><div class="tw-sub">阅卷记录</div></div></div>
