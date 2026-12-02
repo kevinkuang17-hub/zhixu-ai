@@ -253,6 +253,9 @@ def _zhixu_csrf_guard():
     return None
 
 
+app.config['ZHIXU_CSRF_ENABLED'] = True
+
+
 def _persist_brand_config_to_github(brand_name):
     """Persist admin-edited brand settings so the normal main-branch pipeline rebuilds clients."""
     token = (os.environ.get('ZHIXU_GITHUB_TOKEN') or '').strip()
