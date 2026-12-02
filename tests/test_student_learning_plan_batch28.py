@@ -52,6 +52,13 @@ class StudentLearningPlanBatch28Tests(unittest.TestCase):
         self.assertIn("action == 'reopen'", source)
         self.assertIn("A.audit('update', 'student_learning_plan'", source)
 
+    def test_student_role_gate_allows_new_student_plan_and_existing_learning_pages(self):
+        gate = self.source("_student_role_gate")
+        for endpoint in ("student_learning_plan", "student_api_learning_plan",
+                         "student_mistakes", "student_exam_results",
+                         "student_api_learning_report", "student_api_mistakes"):
+            self.assertIn("'" + endpoint + "'", gate)
+
     def test_plan_api_is_student_only(self):
         source = self.source("student_api_learning_plan")
         self.assertIn("current_user.role != 'student'", source)
