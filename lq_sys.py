@@ -788,6 +788,7 @@ def teacher_assignment_center():
                 error = '无权为该班级创建作业。'
 
         question_values, question_error = normalize_question_request(request.form)
+        values.update(question_values)
         if not error and question_error:
             error = question_error
         if not error:
