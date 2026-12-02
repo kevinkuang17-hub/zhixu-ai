@@ -950,10 +950,12 @@ def student_assignment(assignment_id):
             flash('作业提交成功。', 'success')
         return redirect(url_for('student_assignment', assignment_id=assignment.id))
     answers = json.loads(existing.answers_json or '{}') if existing else {}
-    key = json.loads(assignment.answer_key_json or '{}')
+    # Derive the displayed maximum from the student-safe question payload.
+    # Never load the teacher-only answer-key JSON in a student request handler.
+    total_points = sum(float(q.get('points') or 1) for q in questions if isinstance(q, dict))
     return render_template('student_assignment.html', brand=get_brand(), profile=profile,
         assignment=assignment, questions=questions, answers=answers, submission=existing,
-        due_passed=due_passed, total_points=float(key.get('total_points') or 0))
+        due_passed=due_passed, total_points=total_points)
 
 
 @app.route('/teacher/assignments/<int:assignment_id>/publish', methods=['POST'])
