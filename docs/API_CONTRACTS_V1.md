@@ -197,3 +197,15 @@
 - 学校管理员拥有写权限；教师只能查看本人任课课程与课表；学生和家长无权访问学校教学管理页。
 - 页面路径：/school/{school_id}/academics。所有写请求使用当前 Cookie 会话和 CSRF 保护。
 - MySQL 表：zhixu_school_term、zhixu_school_subject、zhixu_school_course、zhixu_school_timetable_slot。
+
+
+## 学校考试管理（Batch 23）
+
+- 学校管理员创建考试计划，绑定本校有效学期；考试起止时间必须落在学期日期范围内。
+- 学校管理员按班级配置考试科目、考试时段、时长、满分及可选本校教师；科目考试时段必须处于考试计划时间窗内，时长必须与起止时间一致。
+- 学校管理员创建考试考场并设置容量、位置；每名考生只能在同一考试中分配一次座位，同一考场座位号不可重复，且不得超过考场容量。
+- 仅可为本校有效学生分配座位，且学生所属班级必须存在于该考试科目安排中。
+- 考试状态：draft -> published -> closed；发布前至少配置一项科目安排；已发布考试不可继续修改科目/考场/座位。
+- 学校管理员可管理全部考试；教师只读取本人被指定的考试科目及其考试；学生和家长不得访问管理页面。
+- MySQL 表：zhixu_school_exam、zhixu_school_exam_subject、zhixu_school_exam_room、zhixu_school_exam_candidate。
+- 页面路径：/school/{school_id}/exams。所有写操作使用当前会话及 CSRF 保护。
