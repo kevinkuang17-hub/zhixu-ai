@@ -49,8 +49,27 @@ jobs:
           test -s tools/apply_brand.py
           test -s tools/release_manifest.py
           test -s tools/publish_chrome_store.py
+          test -s tools/migrate_legacy_sqlite_to_mysql.py
+          test -s ops/prepare-mysql.sh
       - name: Validate operational shell scripts
-        run: bash -n ops/zhixu-deploy-root.sh ops/setup-github-deploy.sh ops/zhixu-backup.sh
+        run: bash -n ops/zhixu-deploy-root.sh ops/setup-github-deploy.sh ops/zhixu-backup.sh ops/prepare-mysql.sh
+      - name: Validate MySQL Compose configuration
+        run: |
+          cp .env.example .env
+          bash ops/prepare-mysql.sh .env
+          docker compose --env-file .env config --quiet
+          python - <<'PY'
+          from pathlib import Path
+          env = {}
+          for line in Path(".env").read_text().splitlines():
+              if "=" in line and not line.lstrip().startswith("#"):
+                  k, v = line.split("=", 1)
+                  env[k] = v
+          assert env.get("MYSQL_PASSWORD") and len(env["MYSQL_PASSWORD"]) >= 32
+          assert env.get("MYSQL_ROOT_PASSWORD") and len(env["MYSQL_ROOT_PASSWORD"]) >= 32
+          assert "LQ_DB_URI" not in env
+          print("MySQL environment and Compose configuration OK; secrets hidden.")
+          PY
       - name: Run release manifest unit tests
         run: python -m unittest discover -s tests -v
       - name: Check desktop JavaScript syntax
