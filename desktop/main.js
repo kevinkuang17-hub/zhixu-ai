@@ -8,7 +8,7 @@ const BRAND_CONFIG_PATH = path.join(__dirname, 'brand-config.json');
 function cleanBrandName(value) {
   if (typeof value !== 'string') return '';
   const name = value.trim();
-  if (name.length < 2 || name.length > 40 || /[\\x00-\\x1f<>"']/.test(name)) return '';
+  if (name.length < 2 || name.length > 40 || /[\x00-\x1f<>"']/.test(name)) return '';
   return name;
 }
 let PRODUCT_NAME = DEFAULT_PRODUCT_NAME;
@@ -60,7 +60,7 @@ async function syncBrandFromServer(baseUrl) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 5000);
   try {
-    const response = await fetch(baseUrl.replace(/\\/$/, '') + '/api/v1/brand', {
+    const response = await fetch(baseUrl.replace(/\/$/, '') + '/api/v1/brand', {
       method: 'GET',
       headers: { Accept: 'application/json' },
       cache: 'no-store',
