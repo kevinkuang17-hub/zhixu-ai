@@ -370,6 +370,7 @@ class SchoolStudentBusinessTests(unittest.TestCase):
         self.assertIn("status='active'", route)
         self.assertIn("guardian_consent_revoked_at is not None", route)
         self.assertIn("start_date > today + timedelta(days=180)", route)
+        self.assertIn("end_date > today + timedelta(days=180)", route)
         self.assertIn("(end_date - start_date).days > 29", route)
         self.assertIn("status.in_(('pending', 'approved'))", route)
         self.assertIn(".with_for_update().first()", route)
@@ -385,6 +386,7 @@ class SchoolStudentBusinessTests(unittest.TestCase):
         route = self.source("parent_leave_request_cancel")
         self.assertIn("id=request_id, parent_user_id=current_user.id", route)
         self.assertIn("leave_request.status != 'pending'", route)
+        self.assertIn(".with_for_update().first_or_404()", route)
         self.assertIn("leave_request.status = 'cancelled'", route)
 
     def test_teacher_leave_approval_is_class_scoped_and_generates_attendance_without_overwrite(self):
@@ -393,6 +395,7 @@ class SchoolStudentBusinessTests(unittest.TestCase):
         review = detail[detail.index("if action == 'review_parent_leave':"):detail.index("if action == 'mark_attendance':")]
         self.assertIn("if is_admin:", review)
         self.assertIn("homeroom_teacher_id=current_user.id", review)
+        self.assertIn(".with_for_update().first_or_404()", review)
         self.assertIn("leave_request.status != 'pending'", review)
         self.assertIn("if existing:", review)
         conflict_query = review[review.index("existing ="):review.index("if existing:")]
