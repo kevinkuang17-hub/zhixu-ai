@@ -93,6 +93,22 @@ class SchoolStudentBusinessTests(unittest.TestCase):
         self.assertIn("profile.school.status != 'active'", api)
         self.assertIn("_student_learning_report(profile)", api)
 
+    def test_school_objective_grading_suggestion_scores_only_supported_choice_questions(self):
+        grading = self.source("_school_objective_grading_suggestion")
+        self.assertIn("question.get('type') == '多项选择题'", grading)
+        self.assertIn("set(expected_value) == set(actual_value)", grading)
+        self.assertIn("result['manual_count'] += 1", grading)
+        self.assertIn("'auto_score'", grading)
+        self.assertIn("'objective_max'", grading)
+        self.assertIn("'correct_answer': expected_value", grading)
+
+    def test_school_review_page_keeps_teacher_final_score_manual(self):
+        review = self.source("school_assignment_review")
+        self.assertIn("_school_objective_grading_suggestion", review)
+        self.assertIn("grading_suggestions_by_id=grading_suggestions", review)
+        self.assertIn("submission.score = score", review)
+        self.assertIn("submission.status = 'reviewed'", review)
+
     def test_school_class_analytics_aggregates_only_visible_school_classes(self):
         analytics = self.source("_school_class_analytics")
         self.assertIn("ZhixuSchoolStudent.school_id == school_id", analytics)
