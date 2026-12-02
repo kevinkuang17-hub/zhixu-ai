@@ -36,7 +36,7 @@ jobs:
           from pathlib import Path
           from jinja2 import Environment
           env = Environment()
-          files = [Path("templates/app_portal.html")]
+          files = [Path("templates/app_portal.html"), Path("templates/admin_system_center.html")]
           for path in files:
               env.parse(path.read_text(encoding="utf-8"))
           print(f"Parsed {len(files)} changed Jinja templates")
