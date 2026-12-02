@@ -1625,6 +1625,61 @@ class ZhixuSchoolExamCandidate(db.Model):
     creator = db.relationship('User', foreign_keys=[created_by_id])
 
 
+
+
+class ZhixuSchoolExamGrade(db.Model):
+    """One student's score for one scheduled exam subject."""
+    __tablename__ = 'zhixu_school_exam_grade'
+    __table_args__ = (
+        db.UniqueConstraint('exam_subject_id', 'student_id', name='uq_school_exam_grade_student'),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    school_id = db.Column(db.Integer, db.ForeignKey('zhixu_school.id'), nullable=False, index=True)
+    exam_id = db.Column(db.Integer, db.ForeignKey('zhixu_school_exam.id'), nullable=False, index=True)
+    exam_subject_id = db.Column(db.Integer, db.ForeignKey('zhixu_school_exam_subject.id'), nullable=False, index=True)
+    candidate_id = db.Column(db.Integer, db.ForeignKey('zhixu_school_exam_candidate.id'), nullable=False, index=True)
+    student_id = db.Column(db.Integer, db.ForeignKey('zhixu_school_student.id'), nullable=False, index=True)
+    score = db.Column(db.Float, nullable=False)
+    max_score = db.Column(db.Float, nullable=False)
+    comment = db.Column(db.String(1000), nullable=False, default='')
+    status = db.Column(db.String(16), nullable=False, default='draft', index=True)
+    entered_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    updated_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    published_at = db.Column(db.DateTime, index=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=local_now)
+    updated_at = db.Column(db.DateTime, nullable=False, default=local_now, onupdate=local_now)
+    school = db.relationship('ZhixuSchool', foreign_keys=[school_id])
+    exam = db.relationship('ZhixuSchoolExam', foreign_keys=[exam_id])
+    exam_subject = db.relationship('ZhixuSchoolExamSubject', foreign_keys=[exam_subject_id])
+    candidate = db.relationship('ZhixuSchoolExamCandidate', foreign_keys=[candidate_id])
+    student = db.relationship('ZhixuSchoolStudent', foreign_keys=[student_id])
+    entered_by = db.relationship('User', foreign_keys=[entered_by_id])
+    updated_by = db.relationship('User', foreign_keys=[updated_by_id])
+
+
+class ZhixuSchoolExamGradeAudit(db.Model):
+    """Append-only before/after history for grade entry, imports and publication."""
+    __tablename__ = 'zhixu_school_exam_grade_audit'
+    id = db.Column(db.Integer, primary_key=True)
+    school_id = db.Column(db.Integer, db.ForeignKey('zhixu_school.id'), nullable=False, index=True)
+    exam_id = db.Column(db.Integer, db.ForeignKey('zhixu_school_exam.id'), nullable=False, index=True)
+    exam_subject_id = db.Column(db.Integer, db.ForeignKey('zhixu_school_exam_subject.id'), nullable=False, index=True)
+    grade_id = db.Column(db.Integer, db.ForeignKey('zhixu_school_exam_grade.id'), index=True)
+    student_id = db.Column(db.Integer, db.ForeignKey('zhixu_school_student.id'), nullable=False, index=True)
+    actor_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False, index=True)
+    action = db.Column(db.String(24), nullable=False)
+    before_json = db.Column(db.Text, nullable=False, default='{}')
+    after_json = db.Column(db.Text, nullable=False, default='{}')
+    reason = db.Column(db.String(500), nullable=False, default='')
+    created_at = db.Column(db.DateTime, nullable=False, default=local_now)
+    school = db.relationship('ZhixuSchool', foreign_keys=[school_id])
+    exam = db.relationship('ZhixuSchoolExam', foreign_keys=[exam_id])
+    exam_subject = db.relationship('ZhixuSchoolExamSubject', foreign_keys=[exam_subject_id])
+    grade = db.relationship('ZhixuSchoolExamGrade', foreign_keys=[grade_id])
+    student = db.relationship('ZhixuSchoolStudent', foreign_keys=[student_id])
+    actor = db.relationship('User', foreign_keys=[actor_id])
+
+
 class ZhixuSchemaMigration(db.Model):
     """Version ledger for controlled MySQL schema and one-time data migrations."""
     __tablename__ = 'zhixu_schema_migration'
