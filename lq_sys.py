@@ -1515,8 +1515,14 @@ def zhixu_teacher_workbench():
             ZhixuSchoolSubmission.assignment_id,
             ZhixuSchoolSubmission.status,
             func.count(ZhixuSchoolSubmission.id)
+        ).join(
+            ZhixuSchoolStudent, ZhixuSchoolStudent.id == ZhixuSchoolSubmission.student_id
+        ).join(
+            ZhixuSchoolAssignment, ZhixuSchoolAssignment.id == ZhixuSchoolSubmission.assignment_id
         ).filter(
-            ZhixuSchoolSubmission.assignment_id.in_(school_assignment_ids)
+            ZhixuSchoolSubmission.assignment_id.in_(school_assignment_ids),
+            ZhixuSchoolStudent.school_id == ZhixuSchoolAssignment.school_id,
+            ZhixuSchoolStudent.class_id == ZhixuSchoolAssignment.class_id
         ).group_by(
             ZhixuSchoolSubmission.assignment_id,
             ZhixuSchoolSubmission.status
