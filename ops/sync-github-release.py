@@ -15,7 +15,7 @@ def main():
     req=urllib.request.Request("https://api.github.com/repos/"+REPO+"/releases/latest",headers={"User-Agent":UA,"Accept":"application/vnd.github+json"})
     with urllib.request.urlopen(req,timeout=25) as f: release=json.load(f)
     tag=str(release.get("tag_name",""))
-    if not re.fullmatch(r"v[0-9]+\\.[0-9]+\\.[0-9]+",tag): raise RuntimeError("Invalid latest release tag")
+    if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+",tag): raise RuntimeError("Invalid latest release tag")
     assets={a.get("name"):a.get("browser_download_url") for a in release.get("assets",[])}
     if not assets.get("release.json"): raise RuntimeError("Release has no release.json")
     temp=Path(tempfile.mkdtemp(prefix="zhixu-release-")); stage=temp/tag
