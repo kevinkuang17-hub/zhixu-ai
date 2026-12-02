@@ -6,6 +6,8 @@
 业务代码（答题、积分、课本、打卡宠物……）在 lq_app.py，本文件只管「独立运行」需要的那些。lq_app.py 末尾 import 本文件。
 """
 import base64
+import csv
+import io
 import hashlib
 import hmac
 import json
@@ -30,7 +32,7 @@ import lq_app as A
 import lq_std
 from lq_models import (db, AuditLog, LoginFailLog, LoginTicket, LqNotice, LQ_PERMS, Setting, TrustDevice, User, AiTokenUsage, AiCallLog,
                        LqDevice, LqExam, LqUpdate, UserConsent, GradingApiToken, GradingRecord,
-                       ZhixuClass, ZhixuStudent, ZhixuPointLedger, ZhixuEvaluation, ZhixuShopOrder, TeacherAssignment, TeacherLessonPlan, TeacherQuestionBank, ZhixuSchool, ZhixuSchoolMembership, ZhixuSchoolClass, ZhixuSchoolStudent, ZhixuSchoolAssignment, ZhixuSchoolSubmission, ZhixuParentStudentLink, ZhixuSchoolNotice, ZhixuSchoolNoticeRead, ZhixuSchoolAttendance, ZhixuSchoolLeaveRequest, ZhixuSchoolTerm, ZhixuSchoolSubject, ZhixuSchoolCourse, ZhixuSchoolTimetableSlot, ZhixuSchoolExam, ZhixuSchoolExamSubject, ZhixuSchoolExamRoom, ZhixuSchoolExamCandidate)
+                       ZhixuClass, ZhixuStudent, ZhixuPointLedger, ZhixuEvaluation, ZhixuShopOrder, TeacherAssignment, TeacherLessonPlan, TeacherQuestionBank, ZhixuSchool, ZhixuSchoolMembership, ZhixuSchoolClass, ZhixuSchoolStudent, ZhixuSchoolAssignment, ZhixuSchoolSubmission, ZhixuParentStudentLink, ZhixuSchoolNotice, ZhixuSchoolNoticeRead, ZhixuSchoolAttendance, ZhixuSchoolLeaveRequest, ZhixuSchoolTerm, ZhixuSchoolSubject, ZhixuSchoolCourse, ZhixuSchoolTimetableSlot, ZhixuSchoolExam, ZhixuSchoolExamSubject, ZhixuSchoolExamRoom, ZhixuSchoolExamCandidate, ZhixuSchoolExamGrade, ZhixuSchoolExamGradeAudit)
 from teacher_planner import normalize_lesson_request, build_lesson_prompt
 from teacher_question_generator import normalize_question_request, build_question_prompt, parse_question_response
 from teacher_analytics import build_learning_analytics
@@ -4909,3 +4911,213 @@ def school_exams(school_id):
     return render_template('school_exams.html', brand=get_brand(), school=school, is_admin=is_admin,
         terms=terms, classes=classes, subjects=subjects, teachers=teachers, students=students,
         exams=exams, exam_subjects=exam_subjects, exam_rooms=exam_rooms, candidates=candidates)
+
+
+# ═══════ Batch 24：学校考试成绩录入、CSV 导入、审核发布与审计 ═══════
+def _school_exam_grade_access(exam_subject_id):
+    row = ZhixuSchoolExamSubject.query.filter_by(id=exam_subject_id).first_or_404()
+    school, membership = _school_access(row.school_id)
+    is_admin = current_user.role == 'admin' or bool(membership and membership.role == 'school_admin')
+    if current_user.role in ('student', 'parent'):
+        abort(403)
+    if not is_admin and (not membership or membership.role != 'teacher' or row.teacher_id != current_user.id):
+        abort(403)
+    return school, row, is_admin
+
+
+def _school_grade_snapshot(grade):
+    if not grade:
+        return {}
+    return {'score': grade.score, 'max_score': grade.max_score, 'comment': grade.comment,
+            'status': grade.status, 'student_id': grade.student_id}
+
+
+def _school_grade_audit(school, subject, grade, action, before, after, reason=''):
+    db.session.add(ZhixuSchoolExamGradeAudit(
+        school_id=school.id, exam_id=subject.exam_id, exam_subject_id=subject.id,
+        grade_id=grade.id if grade else None, student_id=grade.student_id if grade else int(after.get('student_id') or before.get('student_id')),
+        actor_id=current_user.id, action=action,
+        before_json=json.dumps(before, ensure_ascii=False, sort_keys=True),
+        after_json=json.dumps(after, ensure_ascii=False, sort_keys=True),
+        reason=(reason or '')[:500]
+    ))
+
+
+@app.route('/school/exam-subjects/<int:exam_subject_id>/grades', methods=['GET', 'POST'])
+@login_required
+def school_exam_grades(exam_subject_id):
+    school, subject, is_admin = _school_exam_grade_access(exam_subject_id)
+    if subject.exam.status not in ('closed', 'published'):
+        flash('考试发布后方可录入成绩；考试结束后建议统一确认。', 'warning')
+        if request.method == 'POST':
+            abort(409)
+    if request.method == 'POST':
+        action = (request.form.get('action') or '').strip()
+        if action == 'save_grade':
+            if subject.exam.status != 'closed':
+                abort(409)
+            try:
+                candidate_id = int(request.form.get('candidate_id') or 0)
+                score = float(request.form.get('score') or '')
+            except (TypeError, ValueError):
+                abort(400)
+            candidate = ZhixuSchoolExamCandidate.query.filter_by(
+                id=candidate_id, school_id=school.id, exam_id=subject.exam_id,
+                class_id=subject.class_id, status='assigned').first_or_404()
+            if not __import__('math').isfinite(score) or score < 0 or score > subject.max_score:
+                flash('成绩必须是 0 至该科目满分之间的有效数字。', 'warning')
+                return redirect(url_for('school_exam_grades', exam_subject_id=subject.id))
+            grade = ZhixuSchoolExamGrade.query.filter_by(
+                school_id=school.id, exam_subject_id=subject.id, student_id=candidate.student_id
+            ).with_for_update().first()
+            if grade and grade.status == 'published':
+                flash('已发布成绩不可直接修改，请由学校管理员发起成绩更正流程。', 'warning')
+                return redirect(url_for('school_exam_grades', exam_subject_id=subject.id))
+            before = _school_grade_snapshot(grade)
+            if not grade:
+                grade = ZhixuSchoolExamGrade(
+                    school_id=school.id, exam_id=subject.exam_id, exam_subject_id=subject.id,
+                    candidate_id=candidate.id, student_id=candidate.student_id,
+                    score=score, max_score=subject.max_score, comment='',
+                    entered_by_id=current_user.id, updated_by_id=current_user.id)
+                db.session.add(grade)
+                db.session.flush()
+                action_name = 'create'
+            else:
+                grade.score = score
+                grade.max_score = subject.max_score
+                grade.updated_by_id = current_user.id
+                action_name = 'update'
+            grade.comment = (request.form.get('comment') or '').strip()[:1000]
+            _school_grade_audit(school, subject, grade, action_name, before,
+                                _school_grade_snapshot(grade), '教师录入/修改成绩')
+            db.session.commit()
+            A.audit('update' if action_name == 'update' else 'create', 'school_exam_grade',
+                    target='学生ID %s' % candidate.student_id, detail='%s / %s' % (subject.exam.title, subject.subject.name))
+            flash('成绩已保存。', 'success')
+            return redirect(url_for('school_exam_grades', exam_subject_id=subject.id))
+        if action == 'import_csv':
+            if subject.exam.status != 'closed':
+                abort(409)
+            upload = request.files.get('file')
+            if not upload or not upload.filename.lower().endswith('.csv'):
+                flash('请上传 UTF-8 CSV 文件。', 'warning')
+                return redirect(url_for('school_exam_grades', exam_subject_id=subject.id))
+            raw = upload.stream.read(2 * 1024 * 1024 + 1)
+            if len(raw) > 2 * 1024 * 1024:
+                flash('CSV 文件不能超过 2 MB。', 'warning')
+                return redirect(url_for('school_exam_grades', exam_subject_id=subject.id))
+            try:
+                text = raw.decode('utf-8-sig')
+                reader = csv.DictReader(io.StringIO(text))
+                if not reader.fieldnames or not {'student_no', 'score'}.issubset(set(reader.fieldnames)):
+                    raise ValueError('CSV 必须包含 student_no、score 两列')
+                candidates = ZhixuSchoolExamCandidate.query.join(
+                    ZhixuSchoolStudent, ZhixuSchoolStudent.id == ZhixuSchoolExamCandidate.student_id
+                ).filter(
+                    ZhixuSchoolExamCandidate.school_id == school.id,
+                    ZhixuSchoolExamCandidate.exam_id == subject.exam_id,
+                    ZhixuSchoolExamCandidate.class_id == subject.class_id,
+                    ZhixuSchoolExamCandidate.status == 'assigned',
+                    ZhixuSchoolStudent.status == 'active'
+                ).all()
+                by_no = {item.student.student_no.strip(): item for item in candidates}
+                staged, seen = [], set()
+                for line_no, row in enumerate(reader, start=2):
+                    if line_no > 1002:
+                        raise ValueError('单次最多导入 1000 条成绩')
+                    student_no = (row.get('student_no') or '').strip()
+                    if not student_no or student_no in seen or student_no not in by_no:
+                        raise ValueError('第 %s 行学号为空、重复或不属于本次考试班级' % line_no)
+                    seen.add(student_no)
+                    score = float(row.get('score') or '')
+                    if not __import__('math').isfinite(score) or score < 0 or score > subject.max_score:
+                        raise ValueError('第 %s 行成绩超出 0 至满分范围' % line_no)
+                    comment = (row.get('comment') or '').strip()[:1000]
+                    staged.append((by_no[student_no], score, comment))
+                if not staged:
+                    raise ValueError('CSV 中没有可导入的数据行')
+            except (UnicodeDecodeError, csv.Error, TypeError, ValueError) as exc:
+                flash('导入失败，未写入任何成绩：%s' % str(exc)[:220], 'warning')
+                return redirect(url_for('school_exam_grades', exam_subject_id=subject.id))
+            for candidate, score, comment in staged:
+                grade = ZhixuSchoolExamGrade.query.filter_by(
+                    school_id=school.id, exam_subject_id=subject.id, student_id=candidate.student_id
+                ).with_for_update().first()
+                if grade and grade.status == 'published':
+                    db.session.rollback()
+                    flash('导入中包含已发布成绩，整批未写入。', 'warning')
+                    return redirect(url_for('school_exam_grades', exam_subject_id=subject.id))
+                before = _school_grade_snapshot(grade)
+                if not grade:
+                    grade = ZhixuSchoolExamGrade(
+                        school_id=school.id, exam_id=subject.exam_id, exam_subject_id=subject.id,
+                        candidate_id=candidate.id, student_id=candidate.student_id,
+                        score=score, max_score=subject.max_score, comment=comment,
+                        entered_by_id=current_user.id, updated_by_id=current_user.id)
+                    db.session.add(grade)
+                    db.session.flush()
+                    action_name = 'import'
+                else:
+                    grade.score, grade.max_score, grade.comment = score, subject.max_score, comment
+                    grade.updated_by_id = current_user.id
+                    action_name = 'import_update'
+                _school_grade_audit(school, subject, grade, action_name, before,
+                                    _school_grade_snapshot(grade), 'CSV 批量导入')
+            db.session.commit()
+            A.audit('import', 'school_exam_grade', target=subject.exam.title,
+                    detail='科目 %s；成功导入 %s 条' % (subject.subject.name, len(staged)))
+            flash('成功导入 %s 条成绩。' % len(staged), 'success')
+            return redirect(url_for('school_exam_grades', exam_subject_id=subject.id))
+        if action == 'publish_grades':
+            if not is_admin:
+                abort(403)
+            exam = ZhixuSchoolExam.query.filter_by(id=subject.exam_id, school_id=school.id).with_for_update().first_or_404()
+            if exam.status != 'closed':
+                flash('考试结束后才能发布成绩。', 'warning')
+            else:
+                candidates = ZhixuSchoolExamCandidate.query.filter_by(
+                    school_id=school.id, exam_id=exam.id, class_id=subject.class_id, status='assigned').all()
+                grades = ZhixuSchoolExamGrade.query.filter_by(
+                    school_id=school.id, exam_subject_id=subject.id, status='draft').all()
+                grade_by_student = {item.student_id: item for item in grades}
+                missing = [item.student_id for item in candidates if item.student_id not in grade_by_student]
+                if missing:
+                    flash('仍有 %s 名考生未录入成绩，暂不能发布。' % len(missing), 'warning')
+                elif not grades:
+                    flash('没有可发布的成绩。', 'warning')
+                else:
+                    now = A.get_local_now()
+                    for grade in grades:
+                        before = _school_grade_snapshot(grade)
+                        grade.status = 'published'
+                        grade.published_at = now
+                        grade.updated_by_id = current_user.id
+                        _school_grade_audit(school, subject, grade, 'publish', before,
+                                            _school_grade_snapshot(grade), '学校管理员发布成绩')
+                    db.session.commit()
+                    A.audit('publish', 'school_exam_grade', target=exam.title,
+                            detail='科目 %s；发布 %s 条' % (subject.subject.name, len(grades)))
+                    flash('已发布 %s 条成绩。' % len(grades), 'success')
+            return redirect(url_for('school_exam_grades', exam_subject_id=subject.id))
+        abort(400)
+    candidates = ZhixuSchoolExamCandidate.query.join(
+        ZhixuSchoolStudent, ZhixuSchoolStudent.id == ZhixuSchoolExamCandidate.student_id
+    ).filter(
+        ZhixuSchoolExamCandidate.school_id == school.id,
+        ZhixuSchoolExamCandidate.exam_id == subject.exam_id,
+        ZhixuSchoolExamCandidate.class_id == subject.class_id,
+        ZhixuSchoolExamCandidate.status == 'assigned',
+        ZhixuSchoolStudent.status == 'active'
+    ).order_by(ZhixuSchoolStudent.student_no).all()
+    grades = ZhixuSchoolExamGrade.query.filter_by(
+        school_id=school.id, exam_subject_id=subject.id
+    ).all()
+    grade_by_student = {item.student_id: item for item in grades}
+    audit_rows = ZhixuSchoolExamGradeAudit.query.filter_by(
+        school_id=school.id, exam_subject_id=subject.id
+    ).order_by(ZhixuSchoolExamGradeAudit.created_at.desc()).limit(100).all() if is_admin else []
+    return render_template('school_exam_grades.html', brand=A.get_brand(), school=school,
+        exam_subject=subject, candidates=candidates, grade_by_student=grade_by_student,
+        is_admin=is_admin, audit_rows=audit_rows, candidate_count=len(candidates),
+        graded_count=len(grades), published_count=sum(1 for item in grades if item.status == 'published'))

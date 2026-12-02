@@ -209,3 +209,15 @@
 - 学校管理员可管理全部考试；教师只读取本人被指定的考试科目及其考试；学生和家长不得访问管理页面。
 - MySQL 表：zhixu_school_exam、zhixu_school_exam_subject、zhixu_school_exam_room、zhixu_school_exam_candidate。
 - 页面路径：/school/{school_id}/exams。所有写操作使用当前会话及 CSRF 保护。
+
+
+## 学校考试成绩管理（Batch 24）
+
+- 页面路径：/school/exam-subjects/{exam_subject_id}/grades。
+- 学校管理员及该科目指定教师可查看；学生、家长和非任课教师不可访问。
+- 考试结束（closed）后方可录入成绩；成绩范围为 0 至该科目满分。
+- 支持单个录入/修改及 UTF-8 CSV 批量导入，CSV 必须包含 student_no、score，可选 comment；单次最多 1000 行、2 MB。
+- CSV 导入先完整校验全部数据，任何行失败则整批不写入；仅允许导入本校本次考试、该科目班级且已分配考位的有效考生。
+- 已发布成绩禁止教师直接修改；成绩发布仅学校管理员可操作，且该科目所有已分配考生均须有成绩。
+- 每次新增、修改、导入和发布均写入独立成绩审计表，保留修改前后快照及操作人。
+- MySQL 表：zhixu_school_exam_grade、zhixu_school_exam_grade_audit。
