@@ -54,7 +54,7 @@ services:
       LQ_CRM_BASE: ""
       LQ_CRM_KEY: ""
       LQ_COOKIE_SECURE: ${LQ_COOKIE_SECURE:-1}
-      LQ_WORKERS: ${LQ_WORKERS:-2}
+      LQ_WORKERS: ${LQ_WORKERS:-1}
       ZHIXU_GITHUB_TOKEN: ${ZHIXU_GITHUB_TOKEN:-}
       ZHIXU_GITHUB_REPOSITORY: ${ZHIXU_GITHUB_REPOSITORY:-kevinkuang17-hub/zhixu-ai}
       ZHIXU_BACKUP_DIR: /data/backups/daily
