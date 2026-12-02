@@ -30,6 +30,7 @@ import lq_std
 from lq_models import (db, AuditLog, LoginFailLog, LoginTicket, LqNotice, LQ_PERMS, Setting, TrustDevice, User, AiTokenUsage, AiCallLog,
                        LqDevice, LqExam, LqUpdate, UserConsent, GradingApiToken, GradingRecord,
                        ZhixuClass, ZhixuStudent, ZhixuPointLedger, ZhixuEvaluation, ZhixuShopOrder)
+from teacher_planner import normalize_lesson_request, build_lesson_prompt
 
 app = A.app
 log = A.log
@@ -55,6 +56,7 @@ def _nav():
     groups = [
         {'key': 'lq', 'group': True, 'label': '智能学习中心', 'icon': 'bi-mortarboard', 'links': [
             it('zhixu_teacher_workbench', '教师工作台', 'bi-speedometer2'),
+            it('teacher_lesson_planner', 'AI 智能备课', 'bi-journal-richtext', 'teaching.plan'),
             it('lq_home', '总览', 'bi-grid-1x2', 'lockquiz.view', match='lq_device'),
             it('lq_records', '答题记录', 'bi-list-check', 'lockquiz.view'),
             it('lq_redeem', '积分与兑换', 'bi-gift', 'lockquiz.view'),
@@ -597,6 +599,62 @@ def zhixu_teacher_workbench():
         recent_activity=recent_activity,
         notices=notices,
         period_label='%s 至 %s' % (start_day.strftime('%Y-%m-%d'), today.strftime('%Y-%m-%d')),
+    )
+
+
+@app.route('/teacher/lesson-planner', methods=['GET', 'POST'])
+@login_required
+def teacher_lesson_planner():
+    """Generate an editable lesson-plan draft; raw teacher prompts are not persisted."""
+    if not current_user.has_perm('teaching.plan'):
+        abort(403)
+
+    values = {
+        'grade': '', 'subject': '', 'topic': '', 'duration': 40,
+        'class_context': '', 'objectives': '',
+    }
+    plan = ''
+    error = ''
+    if request.method == 'POST':
+        values, error = normalize_lesson_request(request.form)
+        if not error:
+            system = (
+                '你是知序 AI 的教学设计助手，服务于教师备课。输出必须是可审阅、可修改的教案草稿，'
+                '不能声称已经核验未提供的教材或官方标准。遵守年龄适宜、包容和课堂安全原则。'
+                '不要索取或输出学生姓名、联系方式、住址、健康状况等可识别个人信息。'
+                '对不确定的事实明确标注需要教师核对。'
+            )
+            try:
+                ok, answer = A._ai_call(
+                    [{'role': 'user', 'content': build_lesson_prompt(values)}],
+                    system=system,
+                    max_tokens=3200,
+                    source='teacher_planner',
+                    user_input='教师备课任务（原始内容不写入提示词审计）',
+                    log=False,
+                )
+                if not ok:
+                    error = str(answer or 'AI 服务暂不可用')[:240]
+                else:
+                    plan = str(answer or '').strip()[:18000]
+                    if not plan:
+                        error = 'AI 服务未返回教案内容，请稍后重试。'
+                    else:
+                        A.audit(
+                            'generate', 'teacher_planner',
+                            target='AI 教案草稿',
+                            detail='年级：%s；学科：%s' % (values['grade'][:40], values['subject'][:40]),
+                            user=current_user,
+                        )
+            except Exception:
+                log.exception('AI lesson planning failed')
+                error = 'AI 备课服务暂时不可用，请稍后重试。'
+    return render_template(
+        'teacher_lesson_planner.html',
+        brand=get_brand(),
+        values=values,
+        plan=plan,
+        error=error,
     )
 
 
