@@ -7,7 +7,7 @@ if [[ "$EUID" -ne 0 ]]; then
   exit 1
 fi
 
-APP_DIR="/root/zhixu-ai"
+APP_DIR="/opt/zhixu-ai"
 DEPLOY_USER="zhixu-deploy"
 KEY="/root/.ssh/zhixu-actions-deploy"
 
