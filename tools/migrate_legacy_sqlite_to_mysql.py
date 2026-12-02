@@ -72,7 +72,8 @@ def main():
         for name, table in source_tables.items():
             if name in ignored or name in target_tables:
                 continue
-            count = source_engine.execute(select(func.count()).select_from(table)).scalar_one()
+            with source_engine.connect() as source_conn:
+                count = source_conn.execute(select(func.count()).select_from(table)).scalar_one()
             if count:
                 unknown_nonempty.append((name, count))
         if unknown_nonempty:
@@ -96,9 +97,10 @@ def main():
                 if source_table is None:
                     continue
                 common = [c.name for c in target_table.columns if c.name in source_table.c]
-                source_count = source_engine.connect().execute(
-                    select(func.count()).select_from(source_table)
-                ).scalar_one()
+                with source_engine.connect() as count_conn:
+                    source_count = count_conn.execute(
+                        select(func.count()).select_from(source_table)
+                    ).scalar_one()
                 if source_count and not common:
                     raise RuntimeError(f"Source table {target_table.name} has rows but no matching columns.")
                 copied = 0
