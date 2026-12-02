@@ -978,7 +978,9 @@ def teacher_assignment_publish(assignment_id):
     for idx, question in enumerate(questions):
         if not isinstance(question, dict):
             continue
-        visible.append({k: v for k, v in question.items() if k not in ('answer', 'explanation', 'analysis', 'correct_answer', 'rubric', 'grading_criteria', 'score_guide', 'teacher_note', 'teacher_feedback')})
+        # Allowlist student-facing fields. A denylist can accidentally leak a newly
+        # introduced answer/teacher-only field when the question schema evolves.
+        visible.append({k: question[k] for k in ('number', 'type', 'stem', 'options', 'points') if k in question})
         points = float(question.get('points') or 1)
         answer_key[str(idx)] = {'answer': question.get('answer', ''), 'explanation': question.get('explanation', ''), 'points': points}
         total += points
