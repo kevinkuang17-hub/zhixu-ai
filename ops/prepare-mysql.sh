@@ -17,7 +17,7 @@ for line in lines:
 # LQ_DB_URI is intentionally removed: the application builds a safely escaped MySQL URL.
 values.pop("LQ_DB_URI", None)
 defaults = {
-    "MYSQL_HOST": "db",
+    "MYSQL_HOST": "zhixu-mysql",
     "MYSQL_PORT": "3306",
     "MYSQL_DATABASE": "zhixu_ai",
     "MYSQL_USER": "zhixu_app",
