@@ -306,7 +306,8 @@ class SchoolStudentBusinessTests(unittest.TestCase):
         self.assertIn("category='homework', status='published'", publish)
         self.assertIn("db.session.add(homework_notice)", publish)
         self.assertIn("A.audit('publish', 'school_parent_notice'", publish)
-        self.assertIn("expires_at=due_at if due_at and due_at > now else None", publish)
+        self.assertIn("expires_at=due_at if due_at and due_at > now else now + timedelta(days=30)", publish)
+        self.assertLess(publish.index("db.session.add(homework_notice)"), publish.index("db.session.commit()"))
 
     def test_school_parent_notice_stats_counts_only_active_linked_parent_accounts(self):
         stats = self.source("_school_parent_notice_stats")
