@@ -985,8 +985,6 @@ def _student_learning_report(profile):
 
 
 
-@app.route('/student')
-@login_required
 def _student_mistake_review(profile, limit=50):
     assignments = ZhixuSchoolAssignment.query.filter_by(
         school_id=profile.school_id, class_id=profile.class_id, status='published'
@@ -1049,6 +1047,9 @@ def _student_mistake_review(profile, limit=50):
     return {'count': len(mistakes), 'items': mistakes[:max(1, min(int(limit), 100))]}
 
 
+
+@app.route('/student')
+@login_required
 def student_portal():
     if current_user.role != 'student' or not current_user.has_perm('student.portal'):
         abort(403)
