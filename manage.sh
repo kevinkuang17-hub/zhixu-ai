@@ -18,6 +18,41 @@ log(){ printf '\n\033[1;34m[知序 AI] %s\033[0m\n' "$*"; }
 die(){ echo "[错误] $*" >&2; exit 1; }
 need_root(){ [[ "$EUID" -eq 0 ]] || die "请使用 sudo bash manage.sh $1"; }
 
+ensure_mysql_env(){
+  [[ -f "$ROOT/.env" ]] || cp "$ROOT/.env.example" "$ROOT/.env"
+  python3 - "$ROOT/.env" <<'PY'
+import secrets, sys
+path = sys.argv[1]
+lines = open(path, encoding="utf-8").read().splitlines()
+values = {}
+for key, length in (("LQ_SECRET_KEY", 48), ("MYSQL_PASSWORD", 36), ("MYSQL_ROOT_PASSWORD", 40)):
+    current = next((x.split("=", 1)[1] for x in lines if x.startswith(key + "=")), "")
+    if not current or current.startswith("REPLACE_") or current.startswith("CHANGE_ME"):
+        values[key] = secrets.token_urlsafe(length)
+for key, value in {
+    "MYSQL_DATABASE": "zhixu_ai",
+    "MYSQL_USER": "zhixu_app",
+    "LQ_PUBLIC_URL": "https://portal.aikstar.com",
+    "WEB_BIND": "127.0.0.1",
+    "WEB_PORT": "5101",
+    "LQ_COOKIE_SECURE": "1",
+    "LQ_WORKERS": "2",
+}.items():
+    if not any(x.startswith(key + "=") for x in lines):
+        values[key] = value
+for key, value in values.items():
+    prefix = key + "="
+    for i, line in enumerate(lines):
+        if line.startswith(prefix):
+            lines[i] = prefix + value
+            break
+    else:
+        lines.append(prefix + value)
+open(path, "w", encoding="utf-8").write("\n".join(lines) + "\n")
+PY
+  chmod 600 "$ROOT/.env"
+}
+
 backup(){
   need_root backup
   mkdir -p "$ROOT/data/backups"
@@ -210,11 +245,7 @@ install_app(){
   mkdir -p "$ROOT/data/instance" "$ROOT/data/media" "$ROOT/data/backups"
   chmod 700 "$ROOT/data" "$ROOT/data/instance" "$ROOT/data/backups"
 
-  if [[ ! -f "$ROOT/.env" ]]; then
-    cp "$ROOT/.env.example" "$ROOT/.env"
-    secret="$(python3 -c 'import secrets; print(secrets.token_urlsafe(64))')"
-    sed -i "s#^LQ_SECRET_KEY=.*#LQ_SECRET_KEY=${secret}#" "$ROOT/.env"
-  fi
+  ensure_mysql_env
 
   python3 - "$ROOT/.env" "$DOMAIN" <<'PY'
 import sys
@@ -276,10 +307,26 @@ PY
 update_app(){
   need_root update
   [[ -f "$ROOT/docker-compose.yml" ]] || die "未找到 docker-compose.yml"
+  ensure_mysql_env
   backup
-  log "更新知序 AI 容器（保留 .env、数据库和媒体）"
+  log "启动并等待 MySQL 8.0"
   cd "$ROOT"
-  docker compose up -d --build --remove-orphans
+  docker compose up -d zhixu-mysql
+  local mysql_ready=0
+  for _ in $(seq 1 90); do
+    if [[ "$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{end}}' zhixu-mysql 2>/dev/null || true)" == "healthy" ]]; then
+      mysql_ready=1; break
+    fi
+    sleep 2
+  done
+  [[ "$mysql_ready" == 1 ]] || { docker compose logs --tail=100 zhixu-mysql; die "MySQL 未达到 healthy，停止升级"; }
+
+  log "构建应用并执行一次性旧数据导入（仅在目标 MySQL 为空时）"
+  docker compose build zhixu-web
+  docker compose run --rm --no-deps zhixu-web python tools/migrate_sqlite_to_mysql.py --source /data/instance/zhixu-ai.db
+
+  log "启动 MySQL 版知序 AI"
+  docker compose up -d --remove-orphans
   local healthy=0
   for _ in $(seq 1 90); do
     if curl -fsS "http://127.0.0.1:${APP_PORT}/healthz" >/dev/null 2>&1; then healthy=1; break; fi
