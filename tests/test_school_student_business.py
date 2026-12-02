@@ -21,6 +21,7 @@ class SchoolStudentBusinessTests(unittest.TestCase):
 
     def test_school_tenant_models_are_independent_mysql_tables(self):
         expected = {
+            "ZhixuParentStudentLink": "zhixu_parent_student_link",
             "ZhixuSchool": "zhixu_school",
             "ZhixuSchoolMembership": "zhixu_school_membership",
             "ZhixuSchoolClass": "zhixu_school_class",
@@ -240,6 +241,62 @@ class SchoolStudentBusinessTests(unittest.TestCase):
         self.assertIn("if current_user.role == 'student':", self.source("school_center"))
         self.assertIn("current_user.role != 'student'", self.source("student_portal"))
 
+    def test_parent_link_model_enforces_one_relationship_per_parent_and_student(self):
+        node = self.classes["ZhixuParentStudentLink"]
+        rendered = ast.get_source_segment(self.model_source, node)
+        self.assertIn("__tablename__ = 'zhixu_parent_student_link'", rendered)
+        self.assertIn("UniqueConstraint('parent_user_id', 'student_id'", rendered)
+        self.assertIn("invite_token_hash", rendered)
+        self.assertIn("approved_by_id", rendered)
+        self.assertIn("expires_at", rendered)
+
+    def test_parent_portal_only_uses_active_approved_guardian_links(self):
+        overview = self.source("_parent_child_overview")
+        self.assertIn("parent_user_id=parent_user.id, status='active'", overview)
+        self.assertIn("profile.guardian_consent_revoked_at is not None", overview)
+        self.assertIn("link.student_id", overview)
+        self.assertIn("_student_learning_report(profile)", overview)
+        self.assertNotIn("answer_key_json", overview)
+        self.assertIn("reviewed = bool(submission and submission.status == 'reviewed')", overview)
+        self.assertIn("'score': submission.score if reviewed else None", overview)
+        self.assertIn("'feedback': (submission.feedback or '') if reviewed else ''", overview)
+        self.assertNotIn("answers_json", overview)
+
+    def test_parent_invite_is_hashed_scoped_single_use_and_requires_school_approval(self):
+        bind = self.source("parent_bind_invite")
+        self.assertIn("hashlib.sha256(token.encode('utf-8')).hexdigest()", bind)
+        self.assertIn("parent_user_id=current_user.id", bind)
+        self.assertIn("status='invited'", bind)
+        self.assertIn("link.invite_token_hash = None", bind)
+        self.assertIn("link.status = 'pending'", bind)
+        self.assertNotIn("link.status = 'active'", bind)
+        detail = self.source("school_detail")
+        self.assertIn("action == 'approve_parent_link'", detail)
+        self.assertIn("link.status = 'active'", detail)
+        self.assertIn("link.approved_by_id = current_user.id", detail)
+
+    def test_parent_role_gate_isolated_and_password_change_revokes_old_session_stamp(self):
+        gate = self.source("_parent_role_gate")
+        self.assertIn("current_user.role != 'parent'", gate)
+        self.assertIn("zhixu_parent_auth_stamp", gate)
+        self.assertIn("'parent_portal', 'parent_change_password', 'parent_bind_invite'", gate)
+        self.assertIn("abort(403)", gate)
+        self.assertNotIn("'app_portal'", gate)
+        self.assertIn("'std_js'", gate)
+        self.assertIn("'std_css'", gate)
+        change = self.source("parent_change_password")
+        self.assertIn("session['zhixu_parent_auth_stamp']", change)
+        self.assertIn("current_user.password_changed_at = A.get_local_now()", change)
+
+    def test_school_student_deactivation_revokes_parent_relationships(self):
+        detail = self.source("school_detail")
+        self.assertIn("ZhixuParentStudentLink.query.filter_by(", detail)
+        self.assertIn("guardian_link.status = 'revoked'", detail)
+
+    def test_parent_private_pages_disable_shared_caching(self):
+        self.assertIn("current_user.role in ('student', 'parent')", self.sys_source)
+        self.assertIn("path.startswith('/parent')", self.sys_source)
+
     def test_student_role_gate_blocks_all_non_student_routes(self):
         source = self.sys_source
         self.assertIn("def _student_role_gate():", source)
@@ -248,6 +305,8 @@ class SchoolStudentBusinessTests(unittest.TestCase):
         self.assertIn("zhixu_student_auth_stamp", gate)
         self.assertIn("password_changed_at.isoformat()", gate)
         self.assertIn("abort(403)", gate)
+        self.assertIn("'std_js'", gate)
+        self.assertIn("'std_css'", gate)
 
     def test_school_and_student_pages_disable_shared_caching(self):
         self.assertIn("def _private_education_cache_headers(response):", self.sys_source)

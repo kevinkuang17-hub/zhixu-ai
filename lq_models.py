@@ -1340,6 +1340,31 @@ class GradingRecord(db.Model):
     owner = db.relationship('User', foreign_keys=[owner_id])
 
 
+class ZhixuParentStudentLink(db.Model):
+    """A school-issued, parent-accepted, school-approved guardian relationship."""
+    __tablename__ = 'zhixu_parent_student_link'
+    __table_args__ = (
+        db.UniqueConstraint('parent_user_id', 'student_id', name='uq_parent_student_link'),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    school_id = db.Column(db.Integer, db.ForeignKey('zhixu_school.id'), nullable=False, index=True)
+    student_id = db.Column(db.Integer, db.ForeignKey('zhixu_school_student.id'), nullable=False, index=True)
+    parent_user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False, index=True)
+    invite_token_hash = db.Column(db.String(64), unique=True, index=True)
+    status = db.Column(db.String(20), nullable=False, default='invited', index=True)
+    expires_at = db.Column(db.DateTime, nullable=False, index=True)
+    requested_at = db.Column(db.DateTime)
+    approved_at = db.Column(db.DateTime)
+    approved_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), index=True)
+    created_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=local_now)
+    school = db.relationship('ZhixuSchool', foreign_keys=[school_id])
+    student = db.relationship('ZhixuSchoolStudent', foreign_keys=[student_id])
+    parent = db.relationship('User', foreign_keys=[parent_user_id])
+    approver = db.relationship('User', foreign_keys=[approved_by_id])
+    creator = db.relationship('User', foreign_keys=[created_by_id])
+
+
 class ZhixuSchemaMigration(db.Model):
     """Version ledger for controlled MySQL schema and one-time data migrations."""
     __tablename__ = 'zhixu_schema_migration'

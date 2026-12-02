@@ -29,7 +29,7 @@ import lq_app as A
 import lq_std
 from lq_models import (db, AuditLog, LoginFailLog, LoginTicket, LqNotice, LQ_PERMS, Setting, TrustDevice, User, AiTokenUsage, AiCallLog,
                        LqDevice, LqExam, LqUpdate, UserConsent, GradingApiToken, GradingRecord,
-                       ZhixuClass, ZhixuStudent, ZhixuPointLedger, ZhixuEvaluation, ZhixuShopOrder, TeacherAssignment, TeacherLessonPlan, TeacherQuestionBank, ZhixuSchool, ZhixuSchoolMembership, ZhixuSchoolClass, ZhixuSchoolStudent, ZhixuSchoolAssignment, ZhixuSchoolSubmission)
+                       ZhixuClass, ZhixuStudent, ZhixuPointLedger, ZhixuEvaluation, ZhixuShopOrder, TeacherAssignment, TeacherLessonPlan, TeacherQuestionBank, ZhixuSchool, ZhixuSchoolMembership, ZhixuSchoolClass, ZhixuSchoolStudent, ZhixuSchoolAssignment, ZhixuSchoolSubmission, ZhixuParentStudentLink)
 from teacher_planner import normalize_lesson_request, build_lesson_prompt
 from teacher_question_generator import normalize_question_request, build_question_prompt, parse_question_response
 from teacher_analytics import build_learning_analytics
@@ -77,6 +77,9 @@ def _nav():
     if ep in {'student_portal', 'student_assignment', 'student_change_password'}:
         links = [it('student_portal', '我的学习空间', 'bi-backpack2-fill')]
         groups.append({'key':'student','group':True,'label':'学生学习空间','icon':'bi-backpack2-fill','links':[x for x in links if x],'open':True})
+    elif ep in {'parent_portal', 'parent_change_password', 'parent_bind_invite'}:
+        links = [it('parent_portal', '家庭学习总览', 'bi-people-fill')]
+        groups.append({'key':'parent','group':True,'label':'家长中心','icon':'bi-people-fill','links':[x for x in links if x],'open':True})
     elif ep in {'school_center', 'school_detail', 'school_assignment_review'} or ep.startswith('school_'):
         links = [it('school_center', '学校总览', 'bi-buildings')]
         groups.append({'key':'school','group':True,'label':'学校管理中心','icon':'bi-buildings','links':[x for x in links if x],'open':True})
@@ -855,6 +858,113 @@ def school_detail(school_id):
             A.audit('update', 'school_student', target=student.student_no, detail='转入班级 %s' % classroom.name)
             flash('学生班级已调整。', 'success')
             return redirect(url_for('school_detail', school_id=school.id))
+        if action == 'create_parent_invite':
+            if not is_admin:
+                abort(403)
+            username = (request.form.get('parent_username') or '').strip()[:50]
+            display_name = (request.form.get('parent_display_name') or '').strip()[:80]
+            initial_password = request.form.get('parent_initial_password') or ''
+            try:
+                student_id = int(request.form.get('student_id') or 0)
+            except (TypeError, ValueError):
+                student_id = 0
+            student = ZhixuSchoolStudent.query.filter_by(
+                id=student_id, school_id=school.id, status='active'
+            ).first()
+            if not re.fullmatch(r'[A-Za-z0-9_.-]{3,50}', username) or not display_name or not student:
+                flash('请填写有效的家长账号、姓名和本校在籍学生。', 'warning')
+                return redirect(url_for('school_detail', school_id=school.id))
+            if student.guardian_consent_revoked_at is not None or not student.guardian_consent_verified_at:
+                flash('该学生的监护人授权状态无效，不能创建家长绑定。', 'warning')
+                return redirect(url_for('school_detail', school_id=school.id))
+            parent_user = User.query.filter_by(username=username).first()
+            if parent_user and (parent_user.role != 'parent' or not parent_user.is_active):
+                flash('该账号已存在且不是有效家长账号，请使用独立家长账号。', 'warning')
+                return redirect(url_for('school_detail', school_id=school.id))
+            if parent_user is None:
+                if (len(initial_password) < 12 or len(initial_password) > 128
+                        or not re.search(r'[A-Za-z]', initial_password) or not re.search(r'\d', initial_password)):
+                    flash('新家长账号初始密码至少 12 位，并同时包含字母和数字。', 'warning')
+                    return redirect(url_for('school_detail', school_id=school.id))
+                parent_user = User(username=username, display_name=display_name,
+                    password_hash=generate_password_hash(initial_password), role='parent',
+                    permissions='parent.portal', is_initial_password=True,
+                    password_changed_at=A.get_local_now(), is_active_employee=True)
+                db.session.add(parent_user)
+                db.session.flush()
+            else:
+                parent_user.display_name = display_name or parent_user.display_name
+                parent_user.permissions = 'parent.portal'
+            link = ZhixuParentStudentLink.query.filter_by(
+                parent_user_id=parent_user.id, student_id=student.id
+            ).first()
+            if link and link.status in ('pending', 'active'):
+                flash('该家长与学生已存在待审核或有效绑定关系。', 'warning')
+                return redirect(url_for('school_detail', school_id=school.id))
+            invite_token = secrets.token_urlsafe(24)
+            now = A.get_local_now()
+            if link:
+                link.school_id = school.id
+                link.invite_token_hash = hashlib.sha256(invite_token.encode('utf-8')).hexdigest()
+                link.status = 'invited'
+                link.expires_at = now + timedelta(days=7)
+                link.requested_at = None
+                link.approved_at = None
+                link.approved_by_id = None
+                link.created_by_id = current_user.id
+                link.created_at = now
+            else:
+                link = ZhixuParentStudentLink(
+                    school_id=school.id, student_id=student.id, parent_user_id=parent_user.id,
+                    invite_token_hash=hashlib.sha256(invite_token.encode('utf-8')).hexdigest(),
+                    status='invited', expires_at=now + timedelta(days=7),
+                    created_by_id=current_user.id, created_at=now)
+                db.session.add(link)
+            db.session.commit()
+            session['parent_invite_once'] = {
+                'school_id': school.id, 'username': parent_user.username,
+                'student_name': student.display_name, 'token': invite_token,
+                'expires_at': link.expires_at.strftime('%Y-%m-%d %H:%M')
+            }
+            A.audit('create', 'parent_student_invite', target=parent_user.username,
+                    detail='学校 %s；学生档案 %s；有效期 7 天' % (school.code, student.id))
+            flash('家长账号/绑定邀请已创建。一次性邀请码仅显示本次，请通过学校认可的安全渠道交付。', 'success')
+            return redirect(url_for('school_detail', school_id=school.id))
+        if action in ('approve_parent_link', 'revoke_parent_link'):
+            if not is_admin:
+                abort(403)
+            try:
+                link_id = int(request.form.get('parent_link_id') or 0)
+            except (TypeError, ValueError):
+                abort(400)
+            allowed_statuses = ('pending',) if action == 'approve_parent_link' else ('invited', 'pending', 'active')
+            link = ZhixuParentStudentLink.query.filter(
+                ZhixuParentStudentLink.id == link_id,
+                ZhixuParentStudentLink.school_id == school.id,
+                ZhixuParentStudentLink.status.in_(allowed_statuses)
+            ).first_or_404()
+            student = link.student
+            if action == 'approve_parent_link':
+                if (not link.parent.is_active or link.parent.role != 'parent'
+                        or student.status != 'active' or student.guardian_consent_revoked_at is not None
+                        or student.school_id != school.id or link.expires_at < A.get_local_now()):
+                    flash('家长、学生或授权状态已失效，不能批准绑定。', 'warning')
+                else:
+                    link.status = 'active'
+                    link.approved_at = A.get_local_now()
+                    link.approved_by_id = current_user.id
+                    db.session.commit()
+                    A.audit('approve', 'parent_student_link', target=link.parent.username,
+                            detail='学校 %s；学生档案 %s' % (school.code, student.id))
+                    flash('家长绑定已批准。', 'success')
+            else:
+                link.status = 'revoked'
+                link.invite_token_hash = None
+                db.session.commit()
+                A.audit('revoke', 'parent_student_link', target=link.parent.username,
+                        detail='学校 %s；学生档案 %s' % (school.code, student.id))
+                flash('家长绑定关系已撤销。', 'success')
+            return redirect(url_for('school_detail', school_id=school.id))
         if action in ('deactivate_student', 'reset_student_password'):
             if not is_admin:
                 abort(403)
@@ -867,6 +977,10 @@ def school_detail(school_id):
                 student.status = 'inactive'
                 student.guardian_consent_revoked_at = A.get_local_now()
                 student.user.login_disabled = True
+                for guardian_link in ZhixuParentStudentLink.query.filter_by(
+                    school_id=school.id, student_id=student.id).all():
+                    guardian_link.status = 'revoked'
+                    guardian_link.invite_token_hash = None
                 db.session.commit()
                 A.audit('disable', 'school_student', target=student.student_no)
                 flash('学生档案已停用，历史提交记录保留。', 'success')
@@ -930,9 +1044,15 @@ def school_detail(school_id):
         'submissions': ZhixuSchoolSubmission.query.filter(
             ZhixuSchoolSubmission.assignment_id.in_([x.id for x in assignments] or [-1])).count()}
     school_analytics = _school_class_analytics(school.id, classes)
+    parent_links = ZhixuParentStudentLink.query.filter_by(school_id=school.id).order_by(
+        ZhixuParentStudentLink.created_at.desc()).all() if is_admin else []
+    one_time_parent_invite = session.pop('parent_invite_once', None)
+    if one_time_parent_invite and one_time_parent_invite.get('school_id') != school.id:
+        one_time_parent_invite = None
     return render_template('school_detail.html', brand=get_brand(), school=school, counts=counts,
         classes=classes, members=members, students=students, assignments=assignments,
-        school_analytics=school_analytics, is_admin=is_admin)
+        school_analytics=school_analytics, is_admin=is_admin, parent_links=parent_links,
+        one_time_parent_invite=one_time_parent_invite)
 
 
 def _school_objective_grading_suggestion(questions, answer_key, answers):
@@ -1260,6 +1380,134 @@ def _student_mistake_review(profile, limit=50):
     mistakes.sort(key=lambda x: x['reviewed_at'] or '', reverse=True)
     return {'count': len(mistakes), 'items': mistakes[:max(1, min(int(limit), 100))]}
 
+
+
+def _parent_child_overview(parent_user):
+    links = ZhixuParentStudentLink.query.filter_by(
+        parent_user_id=parent_user.id, status='active'
+    ).order_by(ZhixuParentStudentLink.approved_at.desc()).all()
+    children = []
+    for link in links:
+        profile = ZhixuSchoolStudent.query.filter_by(
+            id=link.student_id, school_id=link.school_id, status='active'
+        ).first()
+        if (not profile or profile.guardian_consent_revoked_at is not None
+                or link.parent.role != 'parent' or not link.parent.is_active):
+            continue
+        school = ZhixuSchool.query.filter_by(id=link.school_id, status='active').first()
+        classroom = ZhixuSchoolClass.query.filter_by(
+            id=profile.class_id, school_id=link.school_id, status='active'
+        ).first()
+        if not school or not classroom:
+            continue
+        assignments = ZhixuSchoolAssignment.query.filter_by(
+            school_id=link.school_id, class_id=profile.class_id, status='published'
+        ).order_by(ZhixuSchoolAssignment.published_at.desc()).limit(30).all()
+        submissions = {row.assignment_id: row for row in ZhixuSchoolSubmission.query.filter(
+            ZhixuSchoolSubmission.student_id == profile.id,
+            ZhixuSchoolSubmission.assignment_id.in_([x.id for x in assignments] or [-1])
+        ).all()}
+        assignment_items = []
+        for assignment in assignments:
+            submission = submissions.get(assignment.id)
+            reviewed = bool(submission and submission.status == 'reviewed')
+            assignment_items.append({
+                'title': assignment.title, 'subject': assignment.subject or '综合练习',
+                'due_at': assignment.due_at, 'status': (
+                    '已批改' if reviewed else '已提交，待批改'
+                    if submission and submission.status == 'submitted' else '待完成'),
+                'score': submission.score if reviewed else None,
+                'feedback': (submission.feedback or '') if reviewed else '',
+            })
+        children.append({
+            'link': link, 'profile': profile, 'school': school, 'classroom': classroom,
+            'report': _student_learning_report(profile), 'assignments': assignment_items,
+        })
+    return children
+
+
+@app.route('/parent', methods=['GET'])
+@login_required
+def parent_portal():
+    if current_user.role != 'parent' or not current_user.has_perm('parent.portal'):
+        abort(403)
+    if current_user.is_initial_password:
+        return redirect(url_for('parent_change_password'))
+    children = _parent_child_overview(current_user)
+    pending_links = ZhixuParentStudentLink.query.filter_by(
+        parent_user_id=current_user.id, status='pending'
+    ).order_by(ZhixuParentStudentLink.requested_at.desc()).all()
+    pending_links = [link for link in pending_links
+        if link.expires_at >= A.get_local_now()
+        and link.student.status == 'active'
+        and link.student.guardian_consent_revoked_at is None
+        and link.school.status == 'active']
+    return render_template('parent_portal.html', brand=get_brand(), children=children,
+        pending_links=pending_links)
+
+
+@app.route('/parent/bind', methods=['POST'])
+@login_required
+def parent_bind_invite():
+    if current_user.role != 'parent' or not current_user.has_perm('parent.portal'):
+        abort(403)
+    if current_user.is_initial_password:
+        return redirect(url_for('parent_change_password'))
+    token = (request.form.get('invite_token') or '').strip()
+    if not token or len(token) > 160:
+        flash('请输入有效的学校绑定邀请码。', 'warning')
+        return redirect(url_for('parent_portal'))
+    token_hash = hashlib.sha256(token.encode('utf-8')).hexdigest()
+    link = ZhixuParentStudentLink.query.filter_by(
+        parent_user_id=current_user.id, invite_token_hash=token_hash, status='invited'
+    ).first()
+    now = A.get_local_now()
+    if (not link or not link.expires_at or link.expires_at < now
+            or link.parent.role != 'parent' or not link.parent.is_active
+            or link.student.status != 'active'
+            or link.student.school_id != link.school_id
+            or link.student.guardian_consent_revoked_at is not None
+            or link.school.status != 'active'):
+        flash('邀请码无效、已过期或不属于当前家长账号。请联系学校管理员重新发放。', 'warning')
+        return redirect(url_for('parent_portal'))
+    link.invite_token_hash = None
+    link.status = 'pending'
+    link.requested_at = now
+    link.expires_at = now + timedelta(days=30)
+    db.session.commit()
+    A.audit('request', 'parent_student_link', target=current_user.username,
+            detail='提交学校家长绑定审核；关系ID %s' % link.id, user=current_user)
+    flash('绑定申请已提交，学校审核通过后即可查看孩子的学习信息。', 'success')
+    return redirect(url_for('parent_portal'))
+
+
+@app.route('/parent/change-password', methods=['GET', 'POST'])
+@login_required
+def parent_change_password():
+    if current_user.role != 'parent':
+        abort(403)
+    error = ''
+    if request.method == 'POST':
+        old = request.form.get('current_password') or ''
+        new = request.form.get('new_password') or ''
+        confirm = request.form.get('confirm_password') or ''
+        if not check_password_hash(current_user.password_hash or '', old):
+            error = '初始密码不正确。'
+        elif (len(new) < 12 or len(new) > 128
+                or not re.search(r'[A-Za-z]', new) or not re.search(r'\d', new)):
+            error = '新密码至少 12 位，并同时包含字母和数字。'
+        elif new != confirm or new == old:
+            error = '请确认两次新密码一致，且新密码不能与初始密码相同。'
+        else:
+            current_user.password_hash = generate_password_hash(new)
+            current_user.is_initial_password = False
+            current_user.password_changed_at = A.get_local_now()
+            session['zhixu_parent_auth_stamp'] = current_user.password_changed_at.isoformat()
+            db.session.commit()
+            A.audit('password_change', 'parent_account', target=current_user.username, user=current_user)
+            flash('家长账号密码修改成功。', 'success')
+            return redirect(url_for('parent_portal'))
+    return render_template('parent_change_password.html', brand=get_brand(), error=error)
 
 
 @app.route('/student')
@@ -2999,6 +3247,8 @@ def _finish_login(u, remember=False):
     session.permanent = True
     if u.role == 'student':
         session['zhixu_student_auth_stamp'] = u.password_changed_at.isoformat() if u.password_changed_at else ''
+    elif u.role == 'parent':
+        session['zhixu_parent_auth_stamp'] = u.password_changed_at.isoformat() if u.password_changed_at else ''
     u.last_login = A.get_local_now()
     u.login_fail_count = 0
     if session.pop('legal_consent_pending', False):
@@ -3016,6 +3266,9 @@ def _finish_login(u, remember=False):
     if u.role == 'student':
         session.pop('login_next', None)
         return redirect(url_for('student_portal'))
+    if u.role == 'parent':
+        session.pop('login_next', None)
+        return redirect(url_for('parent_portal'))
     return _login_next_redirect() or redirect(url_for('index'))
 
 
@@ -3034,7 +3287,28 @@ def _student_role_gate():
         'student_portal', 'student_change_password', 'student_assignment',
         'student_api_me', 'student_api_assignments', 'student_api_submit',
         'login', 'logout', 'index', 'app_portal', 'session_ping',
-        'legal_terms', 'legal_privacy', 'static', 'favicon', 'healthz', 'std_page_js', 'std_head_css',
+        'legal_terms', 'legal_privacy', 'static', 'favicon', 'healthz', 'std_page_js', 'std_head_css', 'std_js', 'std_css',
+    }
+    if request.endpoint not in allowed:
+        abort(403)
+    return None
+
+
+@app.before_request
+def _parent_role_gate():
+    """Parent accounts are confined to their family portal and password flow."""
+    if not getattr(current_user, 'is_authenticated', False) or current_user.role != 'parent':
+        return None
+    stamp = session.get('zhixu_parent_auth_stamp', '')
+    expected = current_user.password_changed_at.isoformat() if current_user.password_changed_at else ''
+    if stamp != expected:
+        logout_user()
+        session.clear()
+        return redirect(url_for('login'))
+    allowed = {
+        'parent_portal', 'parent_change_password', 'parent_bind_invite',
+        'login', 'logout', 'session_ping', 'legal_terms', 'legal_privacy',
+        'static', 'favicon', 'healthz', 'std_page_js', 'std_head_css', 'std_js', 'std_css',
     }
     if request.endpoint not in allowed:
         abort(403)
@@ -3046,8 +3320,9 @@ def _private_education_cache_headers(response):
     """Never let shared proxies or browser caches retain student/school records."""
     path = request.path or ''
     if (getattr(current_user, 'is_authenticated', False)
-            and (current_user.role == 'student' or path.startswith('/school')
-                 or path.startswith('/student') or path.startswith('/teacher/assignments'))):
+            and (current_user.role in ('student', 'parent') or path.startswith('/school')
+                 or path.startswith('/student') or path.startswith('/parent')
+                 or path.startswith('/teacher/assignments'))):
         response.headers['Cache-Control'] = 'private, no-store, no-cache, max-age=0, must-revalidate'
         response.headers['Pragma'] = 'no-cache'
         response.headers['Vary'] = 'Cookie'
@@ -3057,6 +3332,10 @@ def _private_education_cache_headers(response):
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     if getattr(current_user, 'is_authenticated', False):
+        if current_user.role == 'student':
+            return redirect(url_for('student_portal'))
+        if current_user.role == 'parent':
+            return redirect(url_for('parent_portal'))
         return redirect(url_for('index'))
     if request.args.get('next'):
         session['login_next'] = request.args.get('next')

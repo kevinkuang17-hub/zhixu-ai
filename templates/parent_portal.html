@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}家长中心 · {{ brand }}{% endblock %}
+{% block page_title %}家长中心{% endblock %}
+{% block content %}
+<style>
+.pa-wrap{max-width:1180px;margin:auto;padding:24px}.pa-hero{padding:26px;border-radius:20px;border:1px solid var(--border);background:linear-gradient(120deg,var(--primary-soft),var(--surface))}.pa-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:18px}.pa-card{padding:18px;background:var(--surface);border:1px solid var(--border);border-radius:16px}.pa-card h3{font-size:16px;font-weight:800;color:var(--ink)}.pa-muted{font-size:12px;color:var(--ink-soft)}.pa-state{font-size:11px;border-radius:999px;padding:5px 9px;background:var(--primary-soft);color:var(--primary)}.pa-row{padding:12px 0;border-top:1px solid var(--border)}@media(max-width:650px){.pa-wrap{padding:14px}.pa-grid{grid-template-columns:1fr}}
+</style>
+<div class="pa-wrap">
+<header class="pa-hero"><div class="small fw-bold text-primary">ZHIXU AI · FAMILY PORTAL</div><h2 class="fw-bold mt-2">你好，{{ current_user.display_name or current_user.username }}</h2><p class="pa-muted mb-0">在这里查看已通过学校审核绑定的孩子、作业进度和教师反馈。</p></header>
+<section class="pa-card mt-3"><h3>绑定孩子</h3><p class="pa-muted">请输入学校发放给当前家长账号的一次性邀请码。邀请码 7 天有效，提交后需学校管理员审核。</p><form method="post" action="{{ url_for('parent_bind_invite') }}" class="d-flex flex-wrap gap-2"><input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}"><input class="form-control" name="invite_token" placeholder="学校一次性绑定邀请码" required maxlength="160" autocomplete="off"><button class="btn btn-primary">提交绑定申请</button></form></section>
+{% if pending_links %}<section class="pa-card mt-3"><h3>等待学校审核</h3>{% for link in pending_links %}<div class="pa-row"><b>{{ link.student.display_name }}</b><div class="pa-muted">{{ link.school.name }} · {{ link.student.classroom.grade }} {{ link.student.classroom.name }} · 已提交绑定申请</div></div>{% endfor %}</section>{% endif %}
+{% for child in children %}
+<section class="pa-card mt-3">
+<div class="d-flex flex-wrap justify-content-between gap-2 align-items-start"><div><div class="small fw-bold text-primary">已授权孩子</div><h3 class="mt-2 mb-1">{{ child.profile.display_name }}</h3><div class="pa-muted">{{ child.school.name }} · {{ child.classroom.grade }} {{ child.classroom.name }} · 学号 {{ child.profile.student_no }}</div></div><span class="pa-state">学校已审核</span></div>
+<div class="pa-grid">
+<article class="pa-card"><div class="pa-muted">已发布作业</div><h3>{{ child.report.summary.assignment_count }}</h3></article>
+<article class="pa-card"><div class="pa-muted">已提交作业</div><h3>{{ child.report.summary.submitted_count }}</h3></article>
+<article class="pa-card"><div class="pa-muted">已评分作业</div><h3>{{ child.report.summary.reviewed_count }}</h3></article>
+<article class="pa-card"><div class="pa-muted">已评分平均完成率</div><h3>{{ child.report.summary.average_percentage|string + '%' if child.report.summary.average_percentage is not none else '暂无' }}</h3></article>
+</div>
+{% if child.report.subjects %}<div class="mt-3"><h3>学科表现</h3>{% for item in child.report.subjects %}<div class="pa-row"><div class="d-flex justify-content-between gap-2"><b>{{ item.subject }}</b><span class="pa-muted">{{ item.average_percentage }}% · {{ item.reviewed_count }} 份已评分</span></div><div class="progress mt-2" role="progressbar" aria-valuenow="{{ item.average_percentage }}" aria-valuemin="0" aria-valuemax="100"><div class="progress-bar" style="width: {{ item.average_percentage }}%"></div></div></div>{% endfor %}</div>{% endif %}
+<div class="mt-3"><h3>作业进度</h3>{% for item in child.assignments %}<div class="pa-row"><div class="d-flex justify-content-between gap-2 flex-wrap"><div><b>{{ item.title }}</b><div class="pa-muted">{{ item.subject }}{% if item.due_at %} · 截止 {{ item.due_at.strftime('%Y-%m-%d %H:%M') }}{% endif %}</div></div><span class="pa-state">{{ item.status }}</span></div>{% if item.score is not none %}<div class="mt-2">成绩：<b>{{ item.score }}</b></div>{% endif %}{% if item.feedback %}<div class="pa-muted mt-1">教师评语：{{ item.feedback }}</div>{% endif %}</div>{% else %}<p class="pa-muted">目前没有已发布作业。</p>{% endfor %}</div>
+{% if child.report.recent_reviews %}<div class="mt-3"><h3>最近教师反馈</h3>{% for item in child.report.recent_reviews %}<div class="pa-row"><b>{{ item.title }}</b><div class="pa-muted">{{ item.subject }} · {{ item.score }}/{{ item.total_points }} · {{ item.percentage }}%</div>{% if item.feedback %}<div class="mt-1">{{ item.feedback }}</div>{% endif %}</div>{% endfor %}</div>{% endif %}
+</section>
+{% else %}
+<section class="pa-card mt-3"><h3>尚未绑定孩子</h3><p class="pa-muted mb-0">学校管理员创建家长账号并发放邀请码后，在上方提交绑定申请。审核通过后即可查看孩子的学习信息。</p></section>
+{% endfor %}
+</div>
+{% endblock %}
