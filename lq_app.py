@@ -18677,14 +18677,8 @@ def zhixu_class_pets():
 # 知序 AI 桌面客户端：官网内下载入口。仅展示实际已发布的安装文件。
 @app.route('/zhixu/downloads')
 def zhixu_downloads():
-    d = os.path.join(_HERE, 'static', 'downloads')
-    files = os.listdir(d) if os.path.isdir(d) else []
-    def pick(prefix):
-        return next((x for x in sorted(files) if x.startswith(prefix) and os.path.isfile(os.path.join(d, x))), None)
-    return render_template('zhixu/downloads.html', desktop_files={
-        'windows': pick('ZhixuAI-Setup-'), 'mac': pick('ZhixuAI-') if any(x.endswith('.dmg') for x in files) else None,
-        'linux': next((x for x in sorted(files) if x.endswith(('.AppImage', '.deb'))), None)
-    })
+    # Retired legacy page; the authenticated download center is the single source of truth.
+    return redirect('/downloads')
 
 @app.route('/zhixu/downloads/file/<path:filename>')
 def zhixu_desktop_download(filename):
