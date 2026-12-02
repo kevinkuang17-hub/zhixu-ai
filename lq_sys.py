@@ -1016,6 +1016,18 @@ def school_detail(school_id):
             ).first_or_404()
             if not is_admin and classroom.homeroom_teacher_id != current_user.id:
                 abort(403)
+            approved_leave = ZhixuSchoolLeaveRequest.query.filter_by(
+                school_id=school.id, student_id=student.id, status='approved'
+            ).filter(
+                ZhixuSchoolLeaveRequest.start_date <= attendance_date,
+                ZhixuSchoolLeaveRequest.end_date >= attendance_date
+            ).first()
+            if approved_leave and (
+                    approved_leave.session_name == 'full_day'
+                    or session_name == 'full_day'
+                    or approved_leave.session_name == session_name):
+                flash('该日期存在已批准且时段冲突的请假申请，不能登记冲突考勤。', 'warning')
+                return redirect(url_for('school_detail', school_id=school.id))
             row = ZhixuSchoolAttendance.query.filter_by(
                 student_id=student.id, attendance_date=attendance_date,
                 session_name=session_name).first()
