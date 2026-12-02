@@ -883,7 +883,7 @@ def school_detail(school_id):
                 return redirect(url_for('school_detail', school_id=school.id))
             if parent_user is None:
                 if (len(initial_password) < 12 or len(initial_password) > 128
-                        or not re.search(r'[A-Za-z]', initial_password) or not re.search(r'\\d', initial_password)):
+                        or not re.search(r'[A-Za-z]', initial_password) or not re.search(r'\d', initial_password)):
                     flash('新家长账号初始密码至少 12 位，并同时包含字母和数字。', 'warning')
                     return redirect(url_for('school_detail', school_id=school.id))
                 parent_user = User(username=username, display_name=display_name,
@@ -1381,8 +1381,6 @@ def _student_mistake_review(profile, limit=50):
 
 
 
-@app.route('/student')
-@login_required
 def _parent_child_overview(parent_user):
     links = ZhixuParentStudentLink.query.filter_by(
         parent_user_id=parent_user.id, status='active'
@@ -1510,6 +1508,8 @@ def parent_change_password():
     return render_template('parent_change_password.html', brand=get_brand(), error=error)
 
 
+@app.route('/student')
+@login_required
 def student_portal():
     if current_user.role != 'student' or not current_user.has_perm('student.portal'):
         abort(403)
