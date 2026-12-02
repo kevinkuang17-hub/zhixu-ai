@@ -74,6 +74,7 @@ class SchoolExamBatch23Tests(unittest.TestCase):
     def test_teacher_can_only_view_assigned_exam_subjects(self):
         route = self.route_source()
         self.assertIn("ZhixuSchoolExamSubject.teacher_id == current_user.id", route)
+        self.assertIn("exam_subjects_q = exam_subjects_q.filter_by(teacher_id=current_user.id)", route)
         self.assertIn("if not is_admin:", route)
 
     def test_students_and_parents_cannot_access_admin_exam_page(self):
