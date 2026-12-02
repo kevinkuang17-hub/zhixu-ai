@@ -614,13 +614,13 @@ def download_center():
     return render_template('download_center.html',
         brand=get_brand(), published=clients,
         win_ready=bool(w or (allow_legacy and win_name and os.path.isfile(win_path))),
-        win_name=w['file'] if w else win_name,
-        win_version=w['version'] if w else _download_meta('windows_version', '0.7.0'),
+        win_name=w['file'] if w else (win_name if allow_legacy else ''),
+        win_version=w['version'] if w else (_download_meta('windows_version', '0.8.0') if allow_legacy and win_name and os.path.isfile(win_path) else ''),
         win_notes=_download_meta('windows_notes', '官方 Windows 桌面客户端'),
-        win_size=w['size'] if w else (os.path.getsize(win_path) if win_name and os.path.isfile(win_path) else 0),
+        win_size=w['size'] if w else (os.path.getsize(win_path) if allow_legacy and win_name and os.path.isfile(win_path) else 0),
         chrome_ready=bool(c or (allow_legacy and os.path.isfile(chrome_path))),
-        chrome_version=c['version'] if c else '1.1.0',
-        chrome_size=c['size'] if c else (os.path.getsize(chrome_path) if os.path.isfile(chrome_path) else 0),
+        chrome_version=c['version'] if c else ('1.1.0' if allow_legacy and os.path.isfile(chrome_path) else ''),
+        chrome_size=c['size'] if c else (os.path.getsize(chrome_path) if allow_legacy and os.path.isfile(chrome_path) else 0),
         is_admin=current_user.role == 'admin')
 
 
