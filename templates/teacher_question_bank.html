@@ -32,12 +32,28 @@
       <span class="qb-meta">当前显示 {{ items|length }} 道题（最多 300 道）</span>
       <div class="qb-actions"><a class="btn btn-sm btn-outline-primary" href="{{ url_for('teacher_question_generator') }}">AI 智能出题</a><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('teacher_assignment_center') }}">AI 作业中心</a></div>
     </div>
+    {% if current_user.has_perm('teaching.assignments') %}
+      <form id="bulkAssignmentForm" method="post" action="{{ url_for('teacher_assignment_from_bank') }}" class="border rounded-3 p-3 mt-3 bg-light-subtle">
+        <div class="fw-semibold mb-2">从选中题目创建作业</div>
+        <div class="row g-2 align-items-end">
+          <div class="col-12 col-md-5"><label class="form-label small" for="bankAssignmentTitle">作业标题</label><input class="form-control form-control-sm" id="bankAssignmentTitle" name="title" maxlength="160" required placeholder="例如：单元复习练习"></div>
+          <div class="col-12 col-md-4"><label class="form-label small" for="bankAssignmentClass">关联班级（选填）</label><select class="form-select form-select-sm" id="bankAssignmentClass" name="class_id"><option value="">暂不关联</option>{% for cls in classes %}<option value="{{ cls.id }}">{{ cls.name }}</option>{% endfor %}</select></div>
+          <div class="col-12 col-md-3"><button class="btn btn-sm btn-primary w-100" type="submit">选中题目组卷</button></div>
+        </div>
+        <div class="qb-meta mt-2">最多选择 50 道题；生成的作业保存为草稿，不会自动发送给学生。</div>
+      </form>
+    {% endif %}
     {% for q in items %}
       <article class="qb-item">
-        <div class="qb-meta">{{ q.grade }} · {{ q.subject }} · {{ q.topic }} · {{ q.difficulty }} · {{ q.question_type }} · {{ q.points:g }} 分</div>
+        <div class="d-flex align-items-start gap-2">
+          {% if current_user.has_perm('teaching.assignments') %}<input class="form-check-input mt-1" type="checkbox" name="question_ids" value="{{ q.id }}" form="bulkAssignmentForm" aria-label="选择题目 {{ q.id }}">{% endif %}
+          <div class="flex-grow-1 min-w-0">
+            <div class="qb-meta">{{ q.grade }} · {{ q.subject }} · {{ q.topic }} · {{ q.difficulty }} · {{ q.question_type }} · {{ q.points:g }} 分</div>
         <h4>{{ q.stem }}</h4>
         <div class="qb-meta">参考答案：{{ q.answer|truncate(180) }}</div>
-        <div class="qb-actions mt-2"><a class="btn btn-sm btn-outline-primary" href="{{ url_for('teacher_question_bank_detail', question_id=q.id) }}">查看 / 编辑</a><form method="post" action="{{ url_for('teacher_question_bank_delete', question_id=q.id) }}" onsubmit="return confirm('确认从个人题库移除这道题？')"><button class="btn btn-sm btn-outline-danger" type="submit">移除</button></form></div>
+            <div class="qb-actions mt-2"><a class="btn btn-sm btn-outline-primary" href="{{ url_for('teacher_question_bank_detail', question_id=q.id) }}">查看 / 编辑</a><form method="post" action="{{ url_for('teacher_question_bank_delete', question_id=q.id) }}" onsubmit="return confirm('确认从个人题库移除这道题？')"><button class="btn btn-sm btn-outline-danger" type="submit">移除</button></form></div>
+          </div>
+        </div>
       </article>
     {% else %}
       <div class="qb-empty mt-3"><i class="bi bi-collection fs-2 d-block mb-2"></i>题库还是空的。前往 AI 智能出题生成第一组题目。</div>
