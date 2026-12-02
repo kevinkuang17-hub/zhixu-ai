@@ -842,9 +842,10 @@ def teacher_question_bank():
     subjects = [x[0] for x in db.session.query(TeacherQuestionBank.subject).filter_by(
         owner_id=current_user.id, status='active'
     ).distinct().order_by(TeacherQuestionBank.subject.asc()).all() if x[0]]
+    classes = ZhixuClass.query.filter_by(owner_id=current_user.id).order_by(ZhixuClass.name.asc()).all()
     return render_template(
         'teacher_question_bank.html', brand=get_brand(), items=items,
-        keyword=keyword, subject=subject, subjects=subjects,
+        keyword=keyword, subject=subject, subjects=subjects, classes=classes,
     )
 
 
@@ -934,6 +935,78 @@ def teacher_learning_analytics():
         analytics=analytics,
         selected_days=days,
     )
+
+
+@app.route('/teacher/assignments/from-bank', methods=['POST'])
+@login_required
+def teacher_assignment_from_bank():
+    if not current_user.has_perm('teaching.assignments') or not current_user.has_perm('teaching.question_bank'):
+        abort(403)
+    raw_ids = request.form.getlist('question_ids')
+    if not raw_ids or len(raw_ids) > 50:
+        flash('请选择 1 至 50 道题目组卷。', 'warning')
+        return redirect(url_for('teacher_question_bank'))
+    try:
+        ids = list(dict.fromkeys(int(value) for value in raw_ids))
+    except (TypeError, ValueError):
+        abort(400)
+    rows = TeacherQuestionBank.query.filter(
+        TeacherQuestionBank.owner_id == current_user.id,
+        TeacherQuestionBank.status == 'active',
+        TeacherQuestionBank.id.in_(ids),
+    ).all()
+    by_id = {row.id: row for row in rows}
+    if len(by_id) != len(ids):
+        abort(404)
+    title = str(request.form.get('title') or '').strip()[:160]
+    if not title:
+        flash('请填写作业标题。', 'warning')
+        return redirect(url_for('teacher_question_bank'))
+    class_id = None
+    raw_class = str(request.form.get('class_id') or '').strip()
+    if raw_class:
+        try:
+            class_id = int(raw_class)
+        except (TypeError, ValueError):
+            abort(400)
+        if not ZhixuClass.query.filter_by(id=class_id, owner_id=current_user.id).first():
+            abort(404)
+    ordered = [by_id[item_id] for item_id in ids]
+    questions = []
+    for number, item in enumerate(ordered, 1):
+        try:
+            options = json.loads(item.options_json or '[]')
+            if not isinstance(options, list):
+                options = []
+        except (TypeError, ValueError):
+            options = []
+        questions.append({
+            'number': number, 'type': item.question_type,
+            'points': item.points, 'stem': item.stem,
+            'options': options, 'answer': item.answer,
+            'explanation': item.explanation,
+        })
+    assignment = TeacherAssignment(
+        owner_id=current_user.id,
+        class_id=class_id,
+        title=title,
+        grade=ordered[0].grade,
+        subject=ordered[0].subject,
+        topic='、'.join(dict.fromkeys(x.topic for x in ordered if x.topic))[:300],
+        questions_json=json.dumps(questions, ensure_ascii=False),
+        status='draft',
+    )
+    db.session.add(assignment)
+    db.session.commit()
+    try:
+        A.audit('create', 'teacher_assignment', target='从个人题库组卷',
+                detail='作业ID %s；题量 %s' % (assignment.id, len(questions)), user=current_user)
+    except Exception:
+        log.exception('question-bank assignment audit failed after save')
+    flash('已从个人题库创建作业草稿，请前往作业中心审核。', 'success')
+    return redirect(url_for('teacher_assignment_center'))
+
+
 
 
 @app.route('/teacher/assignments', methods=['GET', 'POST'])
