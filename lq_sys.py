@@ -1009,7 +1009,7 @@ def admin_downloads():
 @app.route('/grading')
 @login_required
 def grading_center():
-    if not current_user.has_perm('grading.use') and current_user.role != 'admin':
+    if not (current_user.has_perm('grading.use') or current_user.has_perm('grading.review')) and current_user.role != 'admin':
         abort(403)
     return render_template('grading_center.html', public_url=(os.environ.get('LQ_PUBLIC_URL') or 'https://portal.aikstar.com').rstrip('/'))
 
@@ -1218,7 +1218,7 @@ def grading_scores_upload():
 @app.route('/api/grading/records')
 @login_required
 def grading_records():
-    if not current_user.has_perm('grading.use') and current_user.role != 'admin':
+    if not (current_user.has_perm('grading.use') or current_user.has_perm('grading.review')) and current_user.role != 'admin':
         abort(403)
     q = GradingRecord.query.filter_by(owner_id=current_user.id)
     if current_user.role == 'admin':
