@@ -1298,6 +1298,8 @@ class ZhixuStudentAccount(db.Model):
     guardian_consent_version = db.Column(db.String(30), default='')
     must_change_password = db.Column(db.Boolean, nullable=False, default=True)
     session_version = db.Column(db.Integer, nullable=False, default=1)
+    login_fail_count = db.Column(db.Integer, nullable=False, default=0)
+    locked_until = db.Column(db.DateTime)
     last_login_at = db.Column(db.DateTime)
     created_at = db.Column(db.DateTime, nullable=False, default=local_now)
 
