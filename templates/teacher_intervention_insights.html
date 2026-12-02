@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}班级学情干预建议 · {{ brand }}{% endblock %}
+{% block page_title %}班级学情干预建议{% endblock %}
+{% block content %}
+<div class="container-fluid py-3" style="max-width:1180px">
+  <header class="rounded-4 border p-4 mb-3" style="background:var(--primary-soft)">
+    <div class="small fw-bold text-primary">ZHIXU AI · TEACHER INSIGHTS</div>
+    <h2 class="h4 fw-bold mt-2">班级学情干预建议</h2>
+    <p class="small text-secondary mb-0">按本人负责的已发布作业汇总班级/学科表现。至少 5 名已评分学生才展示统计，绝不展示学生姓名或个人成绩。</p>
+  </header>
+  <nav class="d-flex gap-2 flex-wrap mb-3" aria-label="统计周期">
+    {% for days in (7,30,90) %}<a class="btn btn-sm {{ 'btn-primary' if selected_days==days else 'btn-outline-primary' }}" href="{{ url_for('teacher_intervention_insights',days=days) }}">近 {{ days }} 天</a>{% endfor %}
+  </nav>
+  <div class="row g-3 mb-3">
+    <div class="col-md-4"><div class="card border-0 shadow-sm rounded-4 p-3"><div class="small text-secondary">可展示班级/学科组</div><div class="h3 mb-0">{{ insights.groups|length }}</div></div></div>
+    <div class="col-md-4"><div class="card border-0 shadow-sm rounded-4 p-3"><div class="small text-secondary">统计周期</div><div class="h3 mb-0">{{ selected_days }} 天</div></div></div>
+    <div class="col-md-4"><div class="card border-0 shadow-sm rounded-4 p-3"><div class="small text-secondary">隐私保护门槛</div><div class="h3 mb-0">至少 5 人</div></div></div>
+  </div>
+  {% for item in insights.groups %}
+  <article class="card border-0 shadow-sm rounded-4 p-3 mb-3">
+    <div class="d-flex justify-content-between gap-2 flex-wrap align-items-start">
+      <div><div class="small text-secondary">{{ item.school }} · {{ item.classroom }}</div><h3 class="h6 fw-bold mt-1 mb-1">{{ item.subject }}</h3><div class="small text-secondary">至少 {{ item.cohort_size }} 名学生 · 已评分 {{ item.reviewed_count }} 份 · 涉及作业 {{ item.assignment_count }} 项</div></div>
+      <div class="text-end">{% if item.average_percentage is not none %}<div class="h4 mb-0">{{ item.average_percentage }}%</div><div class="small text-secondary">平均得分率</div>{% else %}<span class="badge text-bg-secondary">等待评分</span>{% endif %}</div>
+    </div>
+    <div class="mt-3 p-3 rounded-3" style="background:var(--primary-soft)"><div class="small fw-bold mb-1">建议行动</div><div class="small">{{ item.recommendation }}</div></div>
+  </article>
+  {% else %}
+  <div class="card border-0 shadow-sm rounded-4 p-4 text-secondary">当前周期没有达到隐私展示门槛的班级/学科数据。至少需要 5 名学生有已评分记录后才会展示汇总。</div>
+  {% endfor %}
+  <div class="small text-secondary mt-3">仅供教学组织参考，不用于给学生贴标签或自动作出惩罚性决定。统计周期内仅使用当前教师负责且仍有效的学校班级与已发布作业。</div>
+  <a href="{{ url_for('zhixu_teacher_workbench') }}" class="small text-decoration-none d-inline-block mt-3">返回教师工作台</a>
+</div>
+{% endblock %}
