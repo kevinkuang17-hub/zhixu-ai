@@ -42,6 +42,7 @@ jobs:
               Path("templates/school_center.html"),
               Path("templates/school_detail.html"),
               Path("templates/school_academics.html"),
+              Path("templates/school_exams.html"),
               Path("templates/parent_portal.html"),
               Path("templates/student_portal.html"),
               Path("templates/student_assignment.html"),
@@ -168,6 +169,8 @@ jobs:
               "zhixu_school_leave_request",
               "zhixu_school_term", "zhixu_school_subject",
               "zhixu_school_course", "zhixu_school_timetable_slot",
+              "zhixu_school_exam", "zhixu_school_exam_subject",
+              "zhixu_school_exam_room", "zhixu_school_exam_candidate",
           }
           missing = sorted(required - tables)
           if missing:
