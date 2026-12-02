@@ -8,6 +8,9 @@ STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 DB_DUMP="$BACKUP_DIR/.zhixu-mysql-$STAMP.sql.gz"
 OUT="$BACKUP_DIR/zhixu-backup-$STAMP.tar.gz"
 
+cleanup(){ rm -f "$DB_DUMP" "$OUT.tmp"; }
+trap cleanup EXIT
+
 [[ -s "$ROOT/.env" ]] || { echo "Missing application .env" >&2; exit 1; }
 docker inspect zhixu-mysql >/dev/null 2>&1 || { echo "MySQL container zhixu-mysql is unavailable" >&2; exit 1; }
 docker inspect zhixu-ai >/dev/null 2>&1 || { echo "Application container zhixu-ai is unavailable" >&2; exit 1; }
