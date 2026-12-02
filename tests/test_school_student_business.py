@@ -88,7 +88,7 @@ class SchoolStudentBusinessTests(unittest.TestCase):
 
     def test_teacher_and_student_workspaces_are_role_separated(self):
         self.assertIn("if current_user.role == 'student':", self.source("zhixu_teacher_workbench"))
-        self.assertIn("current_user.role != 'student'", self.source("school_center"))
+        self.assertIn("if current_user.role == 'student':", self.source("school_center"))
         self.assertIn("current_user.role != 'student'", self.source("student_portal"))
 
     def test_assignment_submission_unique_constraint(self):
