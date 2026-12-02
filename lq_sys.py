@@ -3287,7 +3287,7 @@ def _student_role_gate():
         'student_portal', 'student_change_password', 'student_assignment',
         'student_api_me', 'student_api_assignments', 'student_api_submit',
         'login', 'logout', 'index', 'app_portal', 'session_ping',
-        'legal_terms', 'legal_privacy', 'static', 'favicon', 'healthz', 'std_page_js', 'std_head_css',
+        'legal_terms', 'legal_privacy', 'static', 'favicon', 'healthz', 'std_page_js', 'std_head_css', 'std_js', 'std_css',
     }
     if request.endpoint not in allowed:
         abort(403)
@@ -3308,7 +3308,7 @@ def _parent_role_gate():
     allowed = {
         'parent_portal', 'parent_change_password', 'parent_bind_invite',
         'login', 'logout', 'session_ping', 'legal_terms', 'legal_privacy',
-        'static', 'favicon', 'healthz', 'std_page_js', 'std_head_css',
+        'static', 'favicon', 'healthz', 'std_page_js', 'std_head_css', 'std_js', 'std_css',
     }
     if request.endpoint not in allowed:
         abort(403)
