@@ -61,6 +61,22 @@ class SchoolStudentBusinessTests(unittest.TestCase):
         self.assertIn("member.status = 'active'", detail)
         self.assertIn("ZhixuSchoolMembership.query.filter_by(school_id=school.id).order_by(", detail)
 
+    def test_student_learning_report_is_scoped_and_never_reads_answer_key(self):
+        report = self.source("_student_learning_report")
+        self.assertIn("school_id=profile.school_id, class_id=profile.class_id", report)
+        self.assertIn("ZhixuSchoolSubmission.student_id == profile.id", report)
+        self.assertIn("row.status != 'reviewed'", report)
+        self.assertIn("assignment.questions_json", report)
+        self.assertNotIn("answer_key_json", report)
+        self.assertIn("'average_percentage'", report)
+
+    def test_student_learning_report_api_requires_student_role_and_changed_password(self):
+        api = self.source("student_api_learning_report")
+        self.assertIn("current_user.role != 'student'", api)
+        self.assertIn("current_user.is_initial_password", api)
+        self.assertIn("profile.school.status != 'active'", api)
+        self.assertIn("_student_learning_report(profile)", api)
+
     def test_school_membership_and_class_access_are_tenant_scoped(self):
         access = self.source("_school_access")
         self.assertIn("school_id=school.id, user_id=current_user.id", access)
