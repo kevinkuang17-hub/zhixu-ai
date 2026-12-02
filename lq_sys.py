@@ -916,11 +916,22 @@ def student_assignment(assignment_id):
             flash('作业已超过截止时间，暂不接受新的提交或修改。', 'warning')
             return redirect(url_for('student_assignment', assignment_id=assignment.id))
         answers = {}
+        invalid_answer = False
         for i, question in enumerate(questions):
+            options = question.get('options') if isinstance(question.get('options'), list) else []
             if question.get('type') == '多项选择题':
-                answers[str(i)] = [x[:500] for x in request.form.getlist('answer_%s' % i)[:8]]
+                selected = request.form.getlist('answer_%s' % i)[:8]
+                if any(value not in options for value in selected):
+                    invalid_answer = True
+                answers[str(i)] = [x[:500] for x in selected]
             else:
-                answers[str(i)] = (request.form.get('answer_%s' % i) or '').strip()[:4000]
+                value = (request.form.get('answer_%s' % i) or '').strip()[:4000]
+                if options and value and value not in options:
+                    invalid_answer = True
+                answers[str(i)] = value
+        if invalid_answer or not any(value for value in answers.values()):
+            flash('答案无效或尚未填写任何题目，请检查后重试。', 'warning')
+            return redirect(url_for('student_assignment', assignment_id=assignment.id))
         if existing and existing.status == 'reviewed':
             flash('该作业已完成教师评分，不能再次修改。', 'warning')
         else:
@@ -1089,18 +1100,26 @@ def student_api_submit():
     if existing and existing.status == 'reviewed':
         return jsonify(ok=False, error='submission_locked'), 409
     answers = data.get('answers')
-    question_count = len(json.loads(assignment.questions_json or '[]'))
+    questions = json.loads(assignment.questions_json or '[]')
+    question_count = len(questions)
     if not isinstance(answers, dict) or len(answers) > question_count or any(
         not str(k).isdigit() or int(k) >= question_count for k in answers):
         return jsonify(ok=False, error='invalid_answers'), 400
     safe = {}
     for key, value in answers.items():
-        if isinstance(value, list):
-            if len(value) > 8:
+        question = questions[int(key)]
+        options = question.get('options') if isinstance(question.get('options'), list) else []
+        if question.get('type') == '多项选择题':
+            if not isinstance(value, list) or len(value) > 8 or any(x not in options for x in value):
                 return jsonify(ok=False, error='invalid_answers'), 400
             safe[str(key)] = [str(x)[:500] for x in value]
         else:
+            if isinstance(value, list) or (options and value and value not in options):
+                return jsonify(ok=False, error='invalid_answers'), 400
             safe[str(key)] = str(value)[:4000]
+    if not any(value for value in safe.values()):
+        return jsonify(ok=False, error='answers_required'), 400
+    created = existing is None
     if existing is None:
         existing = ZhixuSchoolSubmission(assignment_id=assignment.id, student_id=profile.id)
         db.session.add(existing)
@@ -1108,7 +1127,7 @@ def student_api_submit():
     existing.status = 'submitted'
     existing.submitted_at = A.get_local_now()
     db.session.commit()
-    return jsonify(ok=True, submission_id=existing.id, status=existing.status), 201
+    return jsonify(ok=True, submission_id=existing.id, status=existing.status), (201 if created else 200)
 
 
 @app.route('/admin/system-center')
