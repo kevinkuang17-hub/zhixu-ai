@@ -1,4 +1,4 @@
-# 知序 AI 自动 CI/CD 与客户端品牌同步（V0.8.1）
+# 知序 AI 自动 CI/CD、MySQL 8 与客户端品牌同步（V0.9.0）
 
 ## 自动化行为
 
@@ -8,6 +8,26 @@
 - Chrome ZIP 与 release.json 自动同步到 VPS 的 static/updates/chrome/ 和 static/updates/release.json。下载中心以经过校验的清单为准。
 - 若配置 Chrome Web Store 凭据，工作流会通过官方 API v2 上传并提交审核。Google 仍会执行审核；CI 不会绕过商店审核。
 - 桌面客户端保留稳定 appId 和安装产品身份；窗口标题、开始菜单快捷方式、卸载显示名及 Chrome 插件 manifest 名称由同一品牌配置生成。
+
+
+## MySQL 8 数据库要求（V0.9.0）
+
+- Compose 服务名：db；容器名：zhixu-mysql；镜像：mysql:8.0。
+- 数据卷：zhixu_mysql_data。不要删除此卷，不要使用 docker compose down -v。
+- MySQL 3306 仅存在于 Docker 私有网络，不发布宿主机端口。
+- 应用使用 MYSQL_USER / MYSQL_PASSWORD，仅访问 MYSQL_DATABASE；MYSQL_ROOT_PASSWORD 仅用于容器初始化及运维。
+- prepare-mysql.sh 自动生成缺失的强随机凭据并从 .env 移除旧 LQ_DB_URI；所有密钥仅存放在权限 600 的 .env。
+- lq_app.py 拒绝 SQLite URL；/healthz 和系统健康页会检查 MySQL 8 版本。
+- CI 在 MySQL 8 服务容器中创建完整 ORM schema，未通过 MySQL schema job 时不构建正式 Release。
+- 旧版 data/instance/zhixu-ai.db 或 lockquiz.db 只在首次切换时作为只读源导入；目标数据库非空且没有迁移标记时会拒绝覆盖。
+
+### 手动查看 MySQL
+
+    docker compose ps db
+    docker logs --tail=100 zhixu-mysql
+    docker exec zhixu-mysql mysqladmin ping -h 127.0.0.1 -uroot -p"$(grep '^MYSQL_ROOT_PASSWORD=' .env | cut -d= -f2-)"
+
+不要把上面的密码查询命令输出粘贴到聊天或工单。
 
 ## 一次性 VPS 配置
 
@@ -102,7 +122,7 @@ Compose 将宿主机 static/updates 以只读方式挂载进容器。宿主机�
 
 ## 每日自动备份
 
-VPS 初始化脚本会安装 systemd 每日备份任务，默认在服务器本地时间 03:30 左右运行。它使用 SQLite backup API 生成一致性数据库快照，执行 integrity_check，再归档配置、实例附属文件、媒体、下载及客户端发布文件，并生成 SHA256。备份保留 14 天。
+VPS 初始化脚本会安装 systemd 每日备份任务，默认在服务器本地时间 03:30 左右运行。备份使用 MySQL 8 的 mysqldump --single-transaction --quick 导出 InnoDB 一致性快照，gzip 压缩并验证，再归档 .env、实例附属文件、媒体、下载及客户端发布文件，生成 SHA256。备份保留 14 天。应用运行时只连接 MySQL；旧 SQLite 文件仅允许作为一次性迁移源读取。
 
 查看任务和日志：
 
