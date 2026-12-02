@@ -1258,10 +1258,14 @@ class ZhixuSchoolStudent(db.Model):
     student_no = db.Column(db.String(40), nullable=False)
     display_name = db.Column(db.String(80), nullable=False)
     status = db.Column(db.String(16), nullable=False, default='active', index=True)
+    guardian_consent_verified_at = db.Column(db.DateTime, nullable=False)
+    guardian_consent_verified_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    guardian_consent_reference = db.Column(db.String(80), nullable=False)
     created_at = db.Column(db.DateTime, nullable=False, default=local_now)
     user = db.relationship('User', foreign_keys=[user_id])
     school = db.relationship('ZhixuSchool', foreign_keys=[school_id])
     classroom = db.relationship('ZhixuSchoolClass', foreign_keys=[class_id])
+    consent_verifier = db.relationship('User', foreign_keys=[guardian_consent_verified_by_id])
 
 
 class ZhixuSchoolAssignment(db.Model):
