@@ -660,6 +660,48 @@ def _school_class_analytics(school_id, classes):
         'knowledge_points': _school_class_knowledge_analytics(school_id, classes)}
 
 
+def _school_parent_notice_stats(school_id, notices):
+    notice_ids = [item.id for item in notices]
+    if not notice_ids:
+        return {}
+    rows = db.session.query(
+        ZhixuParentStudentLink.parent_user_id, ZhixuSchoolStudent.class_id
+    ).join(
+        ZhixuSchoolStudent, ZhixuSchoolStudent.id == ZhixuParentStudentLink.student_id
+    ).join(
+        User, User.id == ZhixuParentStudentLink.parent_user_id
+    ).filter(
+        ZhixuParentStudentLink.school_id == school_id,
+        ZhixuParentStudentLink.status == 'active',
+        ZhixuSchoolStudent.school_id == school_id,
+        ZhixuSchoolStudent.status == 'active',
+        ZhixuSchoolStudent.guardian_consent_revoked_at.is_(None),
+        User.role == 'parent', User.is_active_employee.is_(True),
+        User.login_disabled.is_(False)
+    ).all()
+    all_recipients, by_class = set(), {}
+    for parent_id, class_id in rows:
+        all_recipients.add(parent_id)
+        by_class.setdefault(class_id, set()).add(parent_id)
+    read_rows = db.session.query(
+        ZhixuSchoolNoticeRead.notice_id, ZhixuSchoolNoticeRead.parent_user_id
+    ).filter(ZhixuSchoolNoticeRead.notice_id.in_(notice_ids)).all()
+    read_by_notice = {}
+    for notice_id, parent_id in read_rows:
+        read_by_notice.setdefault(notice_id, set()).add(parent_id)
+    result = {}
+    for notice in notices:
+        recipients = all_recipients if notice.class_id is None else by_class.get(notice.class_id, set())
+        read_count = len(recipients.intersection(read_by_notice.get(notice.id, set())))
+        total = len(recipients)
+        result[notice.id] = {
+            'recipient_count': total, 'read_count': read_count,
+            'unread_count': max(0, total - read_count),
+            'read_percentage': round(read_count / total * 100, 1) if total else 0.0,
+        }
+    return result
+
+
 def _school_counts(school):
     classes = ZhixuSchoolClass.query.filter_by(school_id=school.id, status='active').all()
     class_ids = [x.id for x in classes] or [-1]
@@ -1097,13 +1139,15 @@ def school_detail(school_id):
             ZhixuSchoolNotice.class_id.in_(class_ids)))
     school_notices = school_notices_query.order_by(
         ZhixuSchoolNotice.published_at.desc()).limit(20).all()
+    school_notice_stats = _school_parent_notice_stats(school.id, school_notices)
     one_time_parent_invite = session.pop('parent_invite_once', None)
     if one_time_parent_invite and one_time_parent_invite.get('school_id') != school.id:
         one_time_parent_invite = None
     return render_template('school_detail.html', brand=get_brand(), school=school, counts=counts,
         classes=classes, members=members, students=students, assignments=assignments,
         school_analytics=school_analytics, is_admin=is_admin, parent_links=parent_links,
-        school_notices=school_notices, one_time_parent_invite=one_time_parent_invite)
+        school_notices=school_notices, school_notice_stats=school_notice_stats,
+        one_time_parent_invite=one_time_parent_invite)
 
 
 def _school_objective_grading_suggestion(questions, answer_key, answers):
@@ -1796,11 +1840,23 @@ def teacher_assignment_publish(assignment_id):
         answer_key_json=json.dumps({'questions': answer_key, 'total_points': total}, ensure_ascii=False),
         due_at=due_at, status='published')
     db.session.add(published)
+    now = A.get_local_now()
+    homework_notice = ZhixuSchoolNotice(
+        school_id=classroom.school_id, class_id=classroom.id,
+        author_id=current_user.id, title=('新作业：' + source.title)[:160],
+        content='教师已发布新的%s作业，请登录知序 AI 查看作业要求并按时完成。%s' % (
+            (source.subject or '综合练习').strip()[:80] or '综合练习',
+            (' 截止时间：' + due_at.strftime('%Y-%m-%d %H:%M') + '。') if due_at else ''),
+        category='homework', status='published', published_at=now,
+        expires_at=due_at if due_at and due_at > now else now + timedelta(days=30))
+    db.session.add(homework_notice)
     source.status = 'published'
-    source.updated_at = A.get_local_now()
+    source.updated_at = now
     db.session.commit()
     A.audit('publish', 'school_assignment', target=source.title,
             detail='学校班级 %s；发布作业 %s' % (classroom.name, published.id))
+    A.audit('publish', 'school_parent_notice', target=homework_notice.title,
+            detail='由作业发布自动生成；班级 %s；通知 %s' % (classroom.name, homework_notice.id))
     flash('作业已发布到学校班级。', 'success')
     return redirect(url_for('school_assignment_review', assignment_id=published.id))
 

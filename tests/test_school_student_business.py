@@ -299,6 +299,28 @@ class SchoolStudentBusinessTests(unittest.TestCase):
         self.assertIn("profile.class_id != notice.class_id", access)
         self.assertIn("classroom = ZhixuSchoolClass.query.filter_by(", access)
 
+    def test_teacher_assignment_publish_automatically_creates_class_homework_notice(self):
+        publish = self.source("teacher_assignment_publish")
+        self.assertIn("homework_notice = ZhixuSchoolNotice(", publish)
+        self.assertIn("school_id=classroom.school_id, class_id=classroom.id", publish)
+        self.assertIn("category='homework', status='published'", publish)
+        self.assertIn("db.session.add(homework_notice)", publish)
+        self.assertIn("A.audit('publish', 'school_parent_notice'", publish)
+        self.assertIn("expires_at=due_at if due_at and due_at > now else now + timedelta(days=30)", publish)
+        self.assertLess(publish.index("db.session.add(homework_notice)"), publish.index("db.session.commit()"))
+
+    def test_school_parent_notice_stats_counts_only_active_linked_parent_accounts(self):
+        stats = self.source("_school_parent_notice_stats")
+        self.assertIn("ZhixuParentStudentLink.status == 'active'", stats)
+        self.assertIn("ZhixuSchoolStudent.guardian_consent_revoked_at.is_(None)", stats)
+        self.assertIn("User.role == 'parent'", stats)
+        self.assertIn("User.login_disabled.is_(False)", stats)
+        self.assertIn("notice.class_id is None", stats)
+        self.assertIn("read_by_notice.get(notice.id, set())", stats)
+        self.assertIn("'read_percentage'", stats)
+        detail = self.source("school_detail")
+        self.assertIn("_school_parent_notice_stats(school.id, school_notices)", detail)
+
     def test_parent_notice_read_route_verifies_visibility_and_records_per_parent_receipt(self):
         route = self.source("parent_notice_read")
         self.assertIn("_parent_can_read_notice(current_user, notice)", route)
