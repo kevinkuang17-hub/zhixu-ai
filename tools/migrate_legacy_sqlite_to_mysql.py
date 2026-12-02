@@ -11,7 +11,7 @@ import hashlib
 import os
 import sys
 
-from sqlalchemy import MetaData, create_engine, inspect, select, func, text
+from sqlalchemy import MetaData, create_engine, inspect, select, func
 from sqlalchemy.engine import URL
 
 from lq_models import db, ZhixuSchemaMigration
