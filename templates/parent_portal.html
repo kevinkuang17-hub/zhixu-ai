@@ -13,6 +13,8 @@
 {% for child in children %}
 <section class="pa-card mt-3">
 <div class="d-flex flex-wrap justify-content-between gap-2 align-items-start"><div><div class="small fw-bold text-primary">已授权孩子</div><h3 class="mt-2 mb-1">{{ child.profile.display_name }}</h3><div class="pa-muted">{{ child.school.name }} · {{ child.classroom.grade }} {{ child.classroom.name }} · 学号 {{ child.profile.student_no }}</div></div><span class="pa-state">学校已审核</span></div>
+
+<div class="mt-3"><h3>考试成绩报告</h3><p class="pa-muted">只展示学校正式发布的成绩；每名孩子的成绩仅对已审核绑定的家长账号开放。</p><a class="btn btn-sm btn-outline-primary" href="{{ url_for('parent_exam_results') }}">查看已发布考试成绩</a></div>
 <div class="pa-grid">
 <article class="pa-card"><div class="pa-muted">已发布作业</div><h3>{{ child.report.summary.assignment_count }}</h3></article>
 <article class="pa-card"><div class="pa-muted">已提交作业</div><h3>{{ child.report.summary.submitted_count }}</h3></article>
