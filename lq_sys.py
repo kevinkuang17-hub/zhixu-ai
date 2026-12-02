@@ -986,6 +986,82 @@ def school_assignment_withdraw(assignment_id):
     return redirect(url_for('school_detail', school_id=row.school_id))
 
 
+def _student_knowledge_analysis(profile, limit=12):
+    assignments = ZhixuSchoolAssignment.query.filter_by(
+        school_id=profile.school_id, class_id=profile.class_id, status='published'
+    ).order_by(ZhixuSchoolAssignment.published_at.desc()).all()
+    if not assignments:
+        return {'objective_questions': 0, 'tagged_questions': 0, 'weak_count': 0, 'items': []}
+    submissions = ZhixuSchoolSubmission.query.filter(
+        ZhixuSchoolSubmission.student_id == profile.id,
+        ZhixuSchoolSubmission.assignment_id.in_([x.id for x in assignments]),
+        ZhixuSchoolSubmission.status == 'reviewed'
+    ).all()
+    by_assignment = {x.id: x for x in assignments}
+    buckets = {}
+    objective_questions = 0
+    tagged_questions = 0
+    for submission in submissions:
+        assignment = by_assignment.get(submission.assignment_id)
+        if not assignment:
+            continue
+        try:
+            questions = json.loads(assignment.questions_json or '[]')
+            answer_key = json.loads(assignment.answer_key_json or '{}').get('questions', {})
+            answers = json.loads(submission.answers_json or '{}')
+            if not isinstance(questions, list) or not isinstance(answer_key, dict) or not isinstance(answers, dict):
+                continue
+        except (TypeError, ValueError, AttributeError):
+            continue
+        suggestion = _school_objective_grading_suggestion(questions, answer_key, answers)
+        subject = (assignment.subject or '综合练习').strip()[:80] or '综合练习'
+        for index, item in suggestion.get('by_index', {}).items():
+            objective_questions += 1
+            question = questions[int(index)] if str(index).isdigit() and int(index) < len(questions) else {}
+            if not isinstance(question, dict):
+                continue
+            raw_tags = question.get('knowledge_points') or question.get('knowledge_point') or question.get('topic')
+            if isinstance(raw_tags, str):
+                tags = [raw_tags]
+            elif isinstance(raw_tags, list):
+                tags = raw_tags
+            else:
+                tags = []
+            clean_tags = []
+            for raw_tag in tags:
+                tag = str(raw_tag or '').strip()[:80]
+                if tag and tag not in clean_tags:
+                    clean_tags.append(tag)
+            if not clean_tags:
+                continue
+            tagged_questions += 1
+            for tag in clean_tags[:5]:
+                bucket = buckets.setdefault((subject, tag), {
+                    'subject': subject, 'knowledge_point': tag,
+                    'attempts': 0, 'correct': 0, 'incorrect': 0, 'unanswered': 0
+                })
+                bucket['attempts'] += 1
+                if item.get('status') == 'correct':
+                    bucket['correct'] += 1
+                elif item.get('status') == 'unanswered':
+                    bucket['unanswered'] += 1
+                else:
+                    bucket['incorrect'] += 1
+    items = []
+    for bucket in buckets.values():
+        bucket['accuracy'] = round(bucket['correct'] / bucket['attempts'] * 100, 1) if bucket['attempts'] else 0.0
+        bucket['needs_review'] = bucket['attempts'] >= 2 and bucket['accuracy'] < 60
+        bucket['sample_notice'] = '样本较少' if bucket['attempts'] < 2 else ''
+        items.append(bucket)
+    items.sort(key=lambda x: (not x['needs_review'], x['accuracy'], -x['attempts'], x['knowledge_point']))
+    return {
+        'objective_questions': objective_questions,
+        'tagged_questions': tagged_questions,
+        'weak_count': sum(1 for x in items if x['needs_review']),
+        'items': items[:max(1, min(int(limit), 30))],
+    }
+
+
 def _student_learning_report(profile):
     assignments = ZhixuSchoolAssignment.query.filter_by(
         school_id=profile.school_id, class_id=profile.class_id, status='published'
@@ -1037,6 +1113,7 @@ def _student_learning_report(profile):
             'average_percentage': round(sum(x['percentage'] for x in reviewed) / reviewed_count, 1) if reviewed_count else None},
         'subjects': sorted(subjects.values(), key=lambda x: x['subject']),
         'recent_reviews': recent,
+        'knowledge_analysis': _student_knowledge_analysis(profile),
     }
 
 
@@ -1241,7 +1318,7 @@ def teacher_assignment_publish(assignment_id):
             continue
         # Allowlist student-facing fields. A denylist can accidentally leak a newly
         # introduced answer/teacher-only field when the question schema evolves.
-        visible.append({k: question[k] for k in ('number', 'type', 'stem', 'options', 'points') if k in question})
+        visible.append({k: question[k] for k in ('number', 'type', 'stem', 'options', 'points', 'topic', 'knowledge_point', 'knowledge_points') if k in question})
         points = float(question.get('points') or 1)
         answer_key[str(idx)] = {'answer': question.get('answer', ''), 'explanation': question.get('explanation', ''), 'points': points}
         total += points

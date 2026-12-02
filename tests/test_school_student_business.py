@@ -70,6 +70,25 @@ class SchoolStudentBusinessTests(unittest.TestCase):
         self.assertNotIn("answer_key_json", report)
         self.assertIn("'average_percentage'", report)
 
+    def test_student_knowledge_analysis_uses_reviewed_objective_items_and_tagged_topics(self):
+        analysis = self.source("_student_knowledge_analysis")
+        self.assertIn("ZhixuSchoolSubmission.student_id == profile.id", analysis)
+        self.assertIn("ZhixuSchoolSubmission.status == 'reviewed'", analysis)
+        self.assertIn("_school_objective_grading_suggestion(questions, answer_key, answers)", analysis)
+        self.assertIn("question.get('knowledge_points') or question.get('knowledge_point') or question.get('topic')", analysis)
+        self.assertIn("bucket['accuracy']", analysis)
+        self.assertIn("bucket['needs_review']", analysis)
+        self.assertIn("bucket['attempts'] >= 2", analysis)
+
+    def test_student_learning_report_includes_knowledge_analysis(self):
+        report = self.source("_student_learning_report")
+        self.assertIn("'knowledge_analysis': _student_knowledge_analysis(profile)", report)
+
+    def test_school_assignment_publish_preserves_safe_knowledge_tags(self):
+        publish = self.source("teacher_assignment_publish")
+        self.assertIn("'knowledge_point', 'knowledge_points'", publish)
+        self.assertIn("'topic'", publish)
+
     def test_student_mistake_review_only_uses_reviewed_own_school_class_submissions(self):
         review = self.source("_student_mistake_review")
         self.assertIn("school_id=profile.school_id, class_id=profile.class_id", review)
@@ -137,14 +156,16 @@ class SchoolStudentBusinessTests(unittest.TestCase):
     def test_publishing_separates_student_questions_from_answer_key(self):
         publish = self.source("teacher_assignment_publish")
         self.assertIn("class_id=classroom.id", publish)
-        self.assertIn("('number', 'type', 'stem', 'options', 'points')", publish)
+        self.assertIn("('number', 'type', 'stem', 'options', 'points', 'topic', 'knowledge_point', 'knowledge_points')", publish)
         self.assertIn("answer_key_json=json.dumps", publish)
         self.assertNotIn("question.items() if k not in", publish)
+        self.assertNotIn("'answer'", publish.split('visible.append', 1)[1].split('points =', 1)[0])
+        self.assertNotIn("'explanation'", publish.split('visible.append', 1)[1].split('points =', 1)[0])
         self.assertIn("homeroom_teacher_id=current_user.id", publish)
 
     def test_published_student_questions_use_strict_allowlist(self):
         publish = self.source("teacher_assignment_publish")
-        self.assertIn("('number', 'type', 'stem', 'options', 'points')", publish)
+        self.assertIn("('number', 'type', 'stem', 'options', 'points', 'topic', 'knowledge_point', 'knowledge_points')", publish)
         self.assertIn("Allowlist student-facing fields", publish)
         self.assertNotIn("question.items() if k not in", publish)
 
