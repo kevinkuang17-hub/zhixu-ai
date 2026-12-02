@@ -1398,6 +1398,30 @@ class ZhixuSchoolNoticeRead(db.Model):
     parent = db.relationship('User', foreign_keys=[parent_user_id])
 
 
+class ZhixuSchoolAttendance(db.Model):
+    """School-recorded daily attendance, visible only to approved guardians of that student."""
+    __tablename__ = 'zhixu_school_attendance'
+    __table_args__ = (
+        db.UniqueConstraint('student_id', 'attendance_date', 'session_name',
+                            name='uq_school_student_attendance_session'),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    school_id = db.Column(db.Integer, db.ForeignKey('zhixu_school.id'), nullable=False, index=True)
+    class_id = db.Column(db.Integer, db.ForeignKey('zhixu_school_class.id'), nullable=False, index=True)
+    student_id = db.Column(db.Integer, db.ForeignKey('zhixu_school_student.id'), nullable=False, index=True)
+    attendance_date = db.Column(db.Date, nullable=False, index=True)
+    session_name = db.Column(db.String(16), nullable=False, default='full_day')
+    status = db.Column(db.String(16), nullable=False, index=True)
+    remark = db.Column(db.String(500), nullable=False, default='')
+    marked_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False, index=True)
+    marked_at = db.Column(db.DateTime, nullable=False, default=local_now)
+    updated_at = db.Column(db.DateTime, nullable=False, default=local_now)
+    school = db.relationship('ZhixuSchool', foreign_keys=[school_id])
+    classroom = db.relationship('ZhixuSchoolClass', foreign_keys=[class_id])
+    student = db.relationship('ZhixuSchoolStudent', foreign_keys=[student_id])
+    marker = db.relationship('User', foreign_keys=[marked_by_id])
+
+
 class ZhixuSchemaMigration(db.Model):
     """Version ledger for controlled MySQL schema and one-time data migrations."""
     __tablename__ = 'zhixu_schema_migration'

@@ -29,7 +29,7 @@ import lq_app as A
 import lq_std
 from lq_models import (db, AuditLog, LoginFailLog, LoginTicket, LqNotice, LQ_PERMS, Setting, TrustDevice, User, AiTokenUsage, AiCallLog,
                        LqDevice, LqExam, LqUpdate, UserConsent, GradingApiToken, GradingRecord,
-                       ZhixuClass, ZhixuStudent, ZhixuPointLedger, ZhixuEvaluation, ZhixuShopOrder, TeacherAssignment, TeacherLessonPlan, TeacherQuestionBank, ZhixuSchool, ZhixuSchoolMembership, ZhixuSchoolClass, ZhixuSchoolStudent, ZhixuSchoolAssignment, ZhixuSchoolSubmission, ZhixuParentStudentLink, ZhixuSchoolNotice, ZhixuSchoolNoticeRead)
+                       ZhixuClass, ZhixuStudent, ZhixuPointLedger, ZhixuEvaluation, ZhixuShopOrder, TeacherAssignment, TeacherLessonPlan, TeacherQuestionBank, ZhixuSchool, ZhixuSchoolMembership, ZhixuSchoolClass, ZhixuSchoolStudent, ZhixuSchoolAssignment, ZhixuSchoolSubmission, ZhixuParentStudentLink, ZhixuSchoolNotice, ZhixuSchoolNoticeRead, ZhixuSchoolAttendance)
 from teacher_planner import normalize_lesson_request, build_lesson_prompt
 from teacher_question_generator import normalize_question_request, build_question_prompt, parse_question_response
 from teacher_analytics import build_learning_analytics
@@ -900,6 +900,70 @@ def school_detail(school_id):
             A.audit('update', 'school_student', target=student.student_no, detail='转入班级 %s' % classroom.name)
             flash('学生班级已调整。', 'success')
             return redirect(url_for('school_detail', school_id=school.id))
+        if action == 'mark_attendance':
+            try:
+                student_id = int(request.form.get('attendance_student_id') or 0)
+            except (TypeError, ValueError):
+                abort(400)
+            raw_date = (request.form.get('attendance_date') or '').strip()
+            session_name = (request.form.get('attendance_session') or 'full_day').strip()
+            status = (request.form.get('attendance_status') or '').strip()
+            remark = (request.form.get('attendance_remark') or '').strip()[:500]
+            try:
+                attendance_date = datetime.strptime(raw_date, '%Y-%m-%d').date()
+            except ValueError:
+                flash('考勤日期格式不正确。', 'warning')
+                return redirect(url_for('school_detail', school_id=school.id))
+            today = A.get_local_now().date()
+            if attendance_date > today or attendance_date < today - timedelta(days=90):
+                flash('只能登记今天及最近 90 天内的考勤记录。', 'warning')
+                return redirect(url_for('school_detail', school_id=school.id))
+            if session_name not in ('morning', 'afternoon', 'full_day') or status not in ('present', 'late', 'absent', 'leave'):
+                flash('考勤时段或状态无效。', 'warning')
+                return redirect(url_for('school_detail', school_id=school.id))
+            allowed_classes = ZhixuSchoolClass.query.filter_by(
+                school_id=school.id, status='active')
+            if not is_admin:
+                allowed_classes = allowed_classes.filter_by(homeroom_teacher_id=current_user.id)
+            allowed_ids = [row.id for row in allowed_classes.all()]
+            student = ZhixuSchoolStudent.query.filter_by(
+                id=student_id, school_id=school.id, status='active'
+            ).filter(ZhixuSchoolStudent.class_id.in_(allowed_ids or [-1])).first()
+            if not student:
+                abort(404)
+            classroom = ZhixuSchoolClass.query.filter_by(
+                id=student.class_id, school_id=school.id, status='active'
+            ).first_or_404()
+            if not is_admin and classroom.homeroom_teacher_id != current_user.id:
+                abort(403)
+            row = ZhixuSchoolAttendance.query.filter_by(
+                student_id=student.id, attendance_date=attendance_date,
+                session_name=session_name).first()
+            now = A.get_local_now()
+            action_name = 'update'
+            if row is None:
+                row = ZhixuSchoolAttendance(
+                    school_id=school.id, class_id=classroom.id, student_id=student.id,
+                    attendance_date=attendance_date, session_name=session_name,
+                    status=status, remark=remark, marked_by_id=current_user.id,
+                    marked_at=now, updated_at=now)
+                db.session.add(row)
+                action_name = 'create'
+            else:
+                if row.school_id != school.id:
+                    abort(404)
+                row.class_id = classroom.id
+                row.status = status
+                row.remark = remark
+                row.marked_by_id = current_user.id
+                row.marked_at = now
+                row.updated_at = now
+            db.session.commit()
+            A.audit(action_name, 'school_attendance', target=student.student_no,
+                    detail='%s %s；%s；%s' % (
+                        attendance_date.isoformat(), session_name, status, classroom.name))
+            flash('考勤记录已保存。', 'success')
+            return redirect(url_for('school_detail', school_id=school.id))
         if action == 'create_parent_notice':
             title = (request.form.get('notice_title') or '').strip()[:160]
             content = (request.form.get('notice_content') or '').strip()[:3000]
@@ -1140,6 +1204,11 @@ def school_detail(school_id):
     school_notices = school_notices_query.order_by(
         ZhixuSchoolNotice.published_at.desc()).limit(20).all()
     school_notice_stats = _school_parent_notice_stats(school.id, school_notices)
+    attendance_query = ZhixuSchoolAttendance.query.filter_by(school_id=school.id).filter(
+        ZhixuSchoolAttendance.class_id.in_(class_ids))
+    school_attendance = attendance_query.order_by(
+        ZhixuSchoolAttendance.attendance_date.desc(),
+        ZhixuSchoolAttendance.marked_at.desc()).limit(30).all()
     one_time_parent_invite = session.pop('parent_invite_once', None)
     if one_time_parent_invite and one_time_parent_invite.get('school_id') != school.id:
         one_time_parent_invite = None
@@ -1147,6 +1216,8 @@ def school_detail(school_id):
         classes=classes, members=members, students=students, assignments=assignments,
         school_analytics=school_analytics, is_admin=is_admin, parent_links=parent_links,
         school_notices=school_notices, school_notice_stats=school_notice_stats,
+        school_attendance=school_attendance,
+        attendance_today=A.get_local_now().strftime('%Y-%m-%d'),
         one_time_parent_invite=one_time_parent_invite)
 
 
@@ -1502,6 +1573,19 @@ def _parent_child_overview(parent_user):
             ZhixuSchoolSubmission.student_id == profile.id,
             ZhixuSchoolSubmission.assignment_id.in_([x.id for x in assignments] or [-1])
         ).all()}
+        attendance_since = A.get_local_now().date() - timedelta(days=29)
+        attendance_rows = ZhixuSchoolAttendance.query.filter_by(
+            school_id=link.school_id, student_id=profile.id
+        ).filter(
+            ZhixuSchoolAttendance.attendance_date >= attendance_since
+        ).order_by(
+            ZhixuSchoolAttendance.attendance_date.desc(),
+            ZhixuSchoolAttendance.marked_at.desc()
+        ).limit(100).all()
+        attendance_summary = {'present': 0, 'late': 0, 'absent': 0, 'leave': 0}
+        for attendance in attendance_rows:
+            if attendance.status in attendance_summary:
+                attendance_summary[attendance.status] += 1
         assignment_items = []
         for assignment in assignments:
             submission = submissions.get(assignment.id)
@@ -1517,6 +1601,7 @@ def _parent_child_overview(parent_user):
         children.append({
             'link': link, 'profile': profile, 'school': school, 'classroom': classroom,
             'report': _student_learning_report(profile), 'assignments': assignment_items,
+            'attendance_summary': attendance_summary, 'attendance_records': attendance_rows[:10],
         })
     return children
 

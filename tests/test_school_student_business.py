@@ -321,6 +321,32 @@ class SchoolStudentBusinessTests(unittest.TestCase):
         detail = self.source("school_detail")
         self.assertIn("_school_parent_notice_stats(school.id, school_notices)", detail)
 
+    def test_school_attendance_model_has_unique_student_date_session_constraint(self):
+        node = self.classes["ZhixuSchoolAttendance"]
+        rendered = ast.get_source_segment(self.model_source, node)
+        self.assertIn("__tablename__ = 'zhixu_school_attendance'", rendered)
+        self.assertIn("UniqueConstraint('student_id', 'attendance_date', 'session_name'", rendered)
+        self.assertIn("status = db.Column(db.String(16)", rendered)
+        self.assertIn("marked_by_id", rendered)
+
+    def test_school_attendance_marking_is_school_and_homeroom_scoped_and_date_limited(self):
+        detail = self.source("school_detail")
+        self.assertIn("action == 'mark_attendance'", detail)
+        self.assertIn("attendance_date < today - timedelta(days=90)", detail)
+        self.assertIn("status not in ('present', 'late', 'absent', 'leave')", detail)
+        self.assertIn("id=student_id, school_id=school.id, status='active'", detail)
+        self.assertIn("classroom.homeroom_teacher_id != current_user.id", detail)
+        self.assertIn("ZhixuSchoolAttendance.query.filter_by(", detail)
+        self.assertIn("A.audit(action_name, 'school_attendance'", detail)
+
+    def test_parent_attendance_summary_uses_only_the_linked_child_profile(self):
+        overview = self.source("_parent_child_overview")
+        self.assertIn("school_id=link.school_id, student_id=profile.id", overview)
+        self.assertIn("ZhixuSchoolAttendance.attendance_date >= attendance_since", overview)
+        self.assertIn("'attendance_summary': attendance_summary", overview)
+        self.assertIn("'attendance_records': attendance_rows[:10]", overview)
+        self.assertNotIn("answers_json", overview)
+
     def test_parent_notice_read_route_verifies_visibility_and_records_per_parent_receipt(self):
         route = self.source("parent_notice_read")
         self.assertIn("_parent_can_read_notice(current_user, notice)", route)
