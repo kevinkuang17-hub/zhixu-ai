@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 umask 077
 
-ROOT="${ZHIXU_ROOT:-/root/zhixu-ai}"
+ROOT="${ZHIXU_ROOT:-/opt/zhixu-ai}"
 BACKUP_DIR="$ROOT/data/backups/daily"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 DB_DUMP="$BACKUP_DIR/.zhixu-mysql-$STAMP.sql.gz"
