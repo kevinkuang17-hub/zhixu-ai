@@ -5622,3 +5622,132 @@ def student_api_learning_plan():
     return jsonify(ok=True, learning_plan=_sync_student_learning_plan(profile))
 
 
+
+
+# ═══════ Batch 29：教师班级学情干预建议（匿名聚合） ═══════
+def _teacher_intervention_insights(days=30):
+    """Return class/subject aggregates only; suppress cohorts below five reviewed students."""
+    days = days if days in (7, 30, 90) else 30
+    now = A.get_local_now()
+    start_at = datetime.combine(now.date() - timedelta(days=days - 1), datetime.min.time())
+    assignments = ZhixuSchoolAssignment.query.join(
+        ZhixuSchool, ZhixuSchool.id == ZhixuSchoolAssignment.school_id
+    ).join(
+        ZhixuSchoolClass, ZhixuSchoolClass.id == ZhixuSchoolAssignment.class_id
+    ).filter(
+        ZhixuSchoolAssignment.teacher_id == current_user.id,
+        ZhixuSchoolAssignment.status == 'published',
+        ZhixuSchoolAssignment.published_at >= start_at,
+        ZhixuSchool.status == 'active',
+        ZhixuSchoolClass.status == 'active',
+    ).order_by(ZhixuSchoolAssignment.published_at.desc()).limit(500).all()
+    assignment_by_id = {row.id: row for row in assignments}
+    if not assignment_by_id:
+        return {'days': days, 'cohort_minimum': 5, 'groups': [], 'suppressed_groups': 0}
+    submissions = ZhixuSchoolSubmission.query.join(
+        ZhixuSchoolStudent, ZhixuSchoolStudent.id == ZhixuSchoolSubmission.student_id
+    ).filter(
+        ZhixuSchoolSubmission.assignment_id.in_(list(assignment_by_id)),
+        ZhixuSchoolSubmission.status.in_(('submitted', 'reviewed')),
+        ZhixuSchoolStudent.status == 'active',
+    ).limit(20000).all()
+    buckets = {}
+    for submission in submissions:
+        assignment = assignment_by_id.get(submission.assignment_id)
+        student = submission.student
+        if (not assignment or not student
+                or student.school_id != assignment.school_id
+                or student.class_id != assignment.class_id):
+            continue
+        subject = (assignment.subject or '综合练习').strip()[:80] or '综合练习'
+        key = (assignment.school_id, assignment.class_id, subject)
+        bucket = buckets.setdefault(key, {
+            'school': assignment.school.name if assignment.school else '学校',
+            'classroom': assignment.classroom.name if assignment.classroom else '班级',
+            'subject': subject, 'student_ids': set(), 'scores': [],
+            'pending': 0, 'assignment_ids': set(),
+        })
+        bucket['assignment_ids'].add(assignment.id)
+        if submission.status == 'submitted':
+            bucket['pending'] += 1
+            continue
+        if submission.score is None:
+            continue
+        try:
+            questions = json.loads(assignment.questions_json or '[]')
+            total_points = sum(float(q.get('points') or 1) for q in questions if isinstance(q, dict))
+            score = float(submission.score)
+            if (not __import__('math').isfinite(total_points)
+                    or not __import__('math').isfinite(score) or total_points <= 0):
+                continue
+        except (TypeError, ValueError, AttributeError):
+            continue
+        bucket['student_ids'].add(student.id)
+        bucket['scores'].append(max(0.0, min(100.0, score / total_points * 100)))
+    groups, suppressed = [], 0
+    for bucket in buckets.values():
+        cohort_size = len(bucket['student_ids'])
+        if cohort_size < 5:
+            suppressed += 1
+            continue
+        scores = bucket['scores']
+        average = round(sum(scores) / len(scores), 1) if scores else None
+        if average is None:
+            action = '目前已评分样本不足，先完成批改，再查看班级整体情况。'
+            priority = 3
+        elif average < 60:
+            action = '建议安排一次知识点回顾，并提供分层巩固练习。'
+            priority = 1
+        elif average < 80:
+            action = '建议针对常见失分点开展讲解，并布置短练习检验掌握情况。'
+            priority = 2
+        else:
+            action = '整体表现较稳定，可安排综合应用或拓展练习。'
+            priority = 3
+        if bucket['pending']:
+            action += ' 另有 %s 份提交待批改。' % bucket['pending']
+        groups.append({
+            'school': bucket['school'], 'classroom': bucket['classroom'],
+            'subject': bucket['subject'], 'cohort_size': cohort_size,
+            'reviewed_count': len(scores), 'average_percentage': average,
+            'pending_count': bucket['pending'],
+            'assignment_count': len(bucket['assignment_ids']),
+            'priority': priority, 'recommendation': action,
+        })
+    groups.sort(key=lambda item: (item['priority'],
+                                  item['average_percentage'] if item['average_percentage'] is not None else 101,
+                                  -item['pending_count'], item['classroom'], item['subject']))
+    return {
+        'days': days, 'cohort_minimum': 5, 'groups': groups[:30],
+        'suppressed_groups': suppressed,
+    }
+
+
+@app.route('/teacher/intervention-insights')
+@login_required
+def teacher_intervention_insights():
+    if not current_user.has_perm('teaching.analytics'):
+        abort(403)
+    try:
+        days = int(request.args.get('days', 30))
+    except (TypeError, ValueError):
+        days = 30
+    days = days if days in (7, 30, 90) else 30
+    insights = _teacher_intervention_insights(days)
+    return render_template('teacher_intervention_insights.html',
+        brand=get_brand(), insights=insights, selected_days=days)
+
+
+@app.route('/api/v1/teacher/intervention-insights')
+@login_required
+def teacher_api_intervention_insights():
+    if not current_user.has_perm('teaching.analytics'):
+        return jsonify(ok=False, error='permission_required'), 403
+    try:
+        days = int(request.args.get('days', 30))
+    except (TypeError, ValueError):
+        days = 30
+    days = days if days in (7, 30, 90) else 30
+    return jsonify(ok=True, insights=_teacher_intervention_insights(days))
+
+
