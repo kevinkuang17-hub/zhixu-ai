@@ -573,6 +573,18 @@ def school_detail(school_id):
     is_admin = current_user.role == 'admin' or bool(membership and membership.role == 'school_admin')
     if request.method == 'POST':
         action = (request.form.get('action') or '').strip()
+        if action == 'update_school':
+            if not is_admin:
+                abort(403)
+            name = (request.form.get('name') or '').strip()[:120]
+            if not name:
+                flash('学校名称不能为空。', 'warning')
+            else:
+                school.name = name
+                db.session.commit()
+                A.audit('update', 'school', target=school.code, detail='更新学校名称')
+                flash('学校信息已更新。', 'success')
+            return redirect(url_for('school_detail', school_id=school.id))
         if action == 'create_class':
             if not is_admin:
                 abort(403)
@@ -614,6 +626,23 @@ def school_detail(school_id):
                 db.session.commit()
                 A.audit('update', 'school_class', target=name, detail='班级ID %s' % row.id)
                 flash('班级信息已更新。', 'success')
+            return redirect(url_for('school_detail', school_id=school.id))
+        if action == 'deactivate_class':
+            if not is_admin:
+                abort(403)
+            try:
+                class_id = int(request.form.get('class_id') or 0)
+            except (TypeError, ValueError):
+                abort(400)
+            classroom = ZhixuSchoolClass.query.filter_by(id=class_id, school_id=school.id, status='active').first_or_404()
+            active_students = ZhixuSchoolStudent.query.filter_by(class_id=classroom.id, status='active').count()
+            if active_students:
+                flash('该班仍有在籍学生，请先调整学生班级后再停用。', 'warning')
+            else:
+                classroom.status = 'inactive'
+                db.session.commit()
+                A.audit('disable', 'school_class', target=classroom.name)
+                flash('班级已停用，历史作业与提交保留。', 'success')
             return redirect(url_for('school_detail', school_id=school.id))
         if action == 'add_member':
             if not is_admin:
@@ -792,6 +821,24 @@ def school_assignment_review(assignment_id):
     return render_template('school_assignment_review.html', brand=get_brand(), assignment=row,
         submissions=submissions, answers_by_id=answer_map, questions=json.loads(row.questions_json or '[]'),
         answer_key=key.get('questions', {}), total_points=float(key.get('total_points') or 0))
+
+
+@app.route('/school/assignments/<int:assignment_id>/withdraw', methods=['POST'])
+@login_required
+def school_assignment_withdraw(assignment_id):
+    row = db.session.get(ZhixuSchoolAssignment, assignment_id)
+    if not row:
+        abort(404)
+    school, membership = _school_access(row.school_id)
+    is_admin = current_user.role == 'admin' or bool(membership and membership.role == 'school_admin')
+    if not is_admin and row.teacher_id != current_user.id:
+        abort(403)
+    if row.status == 'published':
+        row.status = 'withdrawn'
+        db.session.commit()
+        A.audit('withdraw', 'school_assignment', target=row.title, detail='作业ID %s' % row.id)
+        flash('作业已撤回；历史提交和评分保留。', 'success')
+    return redirect(url_for('school_detail', school_id=row.school_id))
 
 
 @app.route('/student')
