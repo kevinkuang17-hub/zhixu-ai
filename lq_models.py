@@ -1246,3 +1246,85 @@ class ZhixuSchemaMigration(db.Model):
     description = db.Column(db.String(255), nullable=False, default='')
     applied_at = db.Column(db.DateTime, nullable=False, default=local_now)
     source_sha256 = db.Column(db.String(64))
+
+
+# ═══════ 知序 AI · 学校租户与学生学习平台 V1 ═══════
+class ZhixuSchool(db.Model):
+    __tablename__ = 'zhixu_school'
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(160), nullable=False)
+    code = db.Column(db.String(32), unique=True, nullable=False, index=True)
+    status = db.Column(db.String(16), nullable=False, default='active', index=True)
+    created_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False, index=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=local_now)
+    updated_at = db.Column(db.DateTime, nullable=False, default=local_now)
+
+
+class ZhixuSchoolMembership(db.Model):
+    __tablename__ = 'zhixu_school_membership'
+    __table_args__ = (db.UniqueConstraint('school_id', 'user_id', name='uq_school_member'),)
+    id = db.Column(db.Integer, primary_key=True)
+    school_id = db.Column(db.Integer, db.ForeignKey('zhixu_school.id'), nullable=False, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False, index=True)
+    role = db.Column(db.String(20), nullable=False, default='teacher')
+    status = db.Column(db.String(16), nullable=False, default='active', index=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=local_now)
+
+
+class ZhixuSchoolClass(db.Model):
+    __tablename__ = 'zhixu_school_class'
+    __table_args__ = (db.UniqueConstraint('school_id', 'teacher_class_id', name='uq_school_teacher_class'),)
+    id = db.Column(db.Integer, primary_key=True)
+    school_id = db.Column(db.Integer, db.ForeignKey('zhixu_school.id'), nullable=False, index=True)
+    teacher_class_id = db.Column(db.Integer, db.ForeignKey('zhixu_class.id'), nullable=False, index=True)
+    teacher_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False, index=True)
+    grade = db.Column(db.String(40), default='')
+    name = db.Column(db.String(100), nullable=False)
+    status = db.Column(db.String(16), nullable=False, default='active', index=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=local_now)
+
+
+class ZhixuStudentAccount(db.Model):
+    __tablename__ = 'zhixu_student_account'
+    id = db.Column(db.Integer, primary_key=True)
+    username = db.Column(db.String(80), unique=True, nullable=False, index=True)
+    password_hash = db.Column(db.String(255), nullable=False)
+    school_id = db.Column(db.Integer, db.ForeignKey('zhixu_school.id'), nullable=False, index=True)
+    school_class_id = db.Column(db.Integer, db.ForeignKey('zhixu_school_class.id'), nullable=False, index=True)
+    roster_student_id = db.Column(db.Integer, db.ForeignKey('zhixu_student.id'), nullable=False, unique=True, index=True)
+    display_name = db.Column(db.String(60), nullable=False)
+    status = db.Column(db.String(16), nullable=False, default='active', index=True)
+    guardian_consent_at = db.Column(db.DateTime)
+    guardian_consent_version = db.Column(db.String(30), default='')
+    must_change_password = db.Column(db.Boolean, nullable=False, default=True)
+    session_version = db.Column(db.Integer, nullable=False, default=1)
+    last_login_at = db.Column(db.DateTime)
+    created_at = db.Column(db.DateTime, nullable=False, default=local_now)
+
+
+class ZhixuSchoolPublication(db.Model):
+    __tablename__ = 'zhixu_school_publication'
+    __table_args__ = (db.UniqueConstraint('assignment_id', 'school_class_id', name='uq_assignment_school_class'),)
+    id = db.Column(db.Integer, primary_key=True)
+    school_id = db.Column(db.Integer, db.ForeignKey('zhixu_school.id'), nullable=False, index=True)
+    school_class_id = db.Column(db.Integer, db.ForeignKey('zhixu_school_class.id'), nullable=False, index=True)
+    assignment_id = db.Column(db.Integer, db.ForeignKey('teacher_assignment.id'), nullable=False, index=True)
+    teacher_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False, index=True)
+    status = db.Column(db.String(16), nullable=False, default='published', index=True)
+    published_at = db.Column(db.DateTime, nullable=False, default=local_now)
+    due_at = db.Column(db.DateTime)
+
+
+class ZhixuStudentSubmission(db.Model):
+    __tablename__ = 'zhixu_student_submission'
+    __table_args__ = (db.UniqueConstraint('publication_id', 'student_account_id', name='uq_student_publication_submission'),)
+    id = db.Column(db.Integer, primary_key=True)
+    publication_id = db.Column(db.Integer, db.ForeignKey('zhixu_school_publication.id'), nullable=False, index=True)
+    student_account_id = db.Column(db.Integer, db.ForeignKey('zhixu_student_account.id'), nullable=False, index=True)
+    answers_json = db.Column(db.Text, nullable=False, default='{}')
+    status = db.Column(db.String(16), nullable=False, default='submitted', index=True)
+    submitted_at = db.Column(db.DateTime, nullable=False, default=local_now)
+    score = db.Column(db.Float)
+    teacher_feedback = db.Column(db.String(1000), default='')
+    graded_by_id = db.Column(db.Integer, db.ForeignKey('user.id'))
+    graded_at = db.Column(db.DateTime)
