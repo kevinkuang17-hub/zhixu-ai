@@ -16,7 +16,7 @@ DIFFICULTIES = {"基础", "中等", "提高"}
 
 def _clean(value, limit):
     value = str(value or "")
-    value = "".join(ch for ch in value if ch in "\\n\\t" or ord(ch) >= 32)
+    value = "".join(ch for ch in value if ch in "\n\t" or ord(ch) >= 32)
     return value.strip()[:limit]
 
 
