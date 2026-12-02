@@ -8,7 +8,7 @@
 ## 当前架构
 
 - Flask + SQLAlchemy + PyMySQL，MySQL 8.0 / InnoDB / utf8mb4。
-- 登录后统一进入应用门户 /apps；教师、学习、宠物、阅卷和系统管理使用按业务路由切换的独立侧栏。学校管理与学生门户入口保留但未启用。UI 规范见 docs/APP_PORTAL_AND_UI.md。
+- 登录后统一进入应用门户 /apps；教师、学习、宠物、阅卷、学校协作和系统管理使用按业务路由切换的独立工作区。学校租户和学生独立门户已启用，业务边界见 docs/SCHOOL_STUDENT_V1.md。
 - Docker Compose 使用独立 zhixu-mysql 服务和命名卷 zhixu_mysql_data；3306 不映射到宿主机或公网。
 - 应用只使用 zhixu_app 数据库账号；root 密码仅用于 MySQL 容器初始化。
 - 数据库连接池启用 pool_pre_ping、连接回收及 READ COMMITTED。
@@ -37,8 +37,8 @@
 ## 当前交付边界与上线状态
 
 - 教师端是当前正式交付范围，包含教师工作台、AI 备课/教案库、AI 出题/个人题库、作业中心、教学分析和阅卷人工复核。
-- 学校管理端与学生端按产品决策预留 V1 API 和独立权限，不在本版本开放学校共享数据、学生登录、作业发布或学生提交。接口返回 501 表示功能关闭，不是已上线。
-- 交付验收和生产上线门槛见 [docs/DELIVERY_STATUS.md](docs/DELIVERY_STATUS.md)；学校/学生 API 规范见 [docs/API_CONTRACTS_V1.md](docs/API_CONTRACTS_V1.md)。
+- 学校管理端与学生端 V1 已实现真实网页业务：学校租户、教师成员、班级关联、学生独立账号、监护人授权、密码重置/撤销、学生登录改密、作业发布、学生提交、教师人工评分与反馈。学生账号独立于教师账号；学生会话最长 4 小时并支持版本撤销。历史 /api/v1/school/* 和 /api/v1/student/* JSON 占位路由继续 501，等待未来独立外部 API DTO 与版本化契约。
+- 交付验收和生产上线门槛见 [docs/DELIVERY_STATUS.md](docs/DELIVERY_STATUS.md)；学校/学生业务与安全规范见 [docs/SCHOOL_STUDENT_V1.md](docs/SCHOOL_STUDENT_V1.md)，外部 API 兼容边界见 [docs/API_CONTRACTS_V1.md](docs/API_CONTRACTS_V1.md)。
 - GitHub Actions PR 构建通过不等于生产部署完成。生产部署需要配置并核实 VPS SSH Secrets、完成备份回滚审查并启用双重部署开关。
 - 备份成功不等于恢复成功；上线前必须在隔离环境完成 MySQL、配置和媒体恢复演练。
 - Chrome Web Store 发布需要商店账号凭据及 Google 审核；Windows 代码签名需要证书。未配置时不得声称已上架或已签名。
