@@ -11,7 +11,7 @@ OUT="$BACKUP_DIR/zhixu-backup-$STAMP.tar.gz"
 
 [[ -s "$ROOT/.env" ]] || { echo "Missing application .env" >&2; exit 1; }
 docker inspect zhixu-ai >/dev/null 2>&1 || { echo "Container zhixu-ai is unavailable" >&2; exit 1; }
-mkdir -p "$BACKUP_DIR"
+mkdir -p "$BACKUP_DIR" "$ROOT/data/instance" "$ROOT/data/media" "$ROOT/static/updates" "$ROOT/static/downloads"
 chmod 700 "$ROOT/data" "$ROOT/data/backups" "$BACKUP_DIR"
 
 echo "[知序 AI 备份] 创建 SQLite 一致性快照"
@@ -36,7 +36,7 @@ tar -czf "$OUT.tmp" \
   --exclude='./data/instance/zhixu-ai.db*' \
   -C "$ROOT" .env VERSION data/instance data/media static/updates static/downloads \
   "data/backups/daily/$(basename "$DB_TMP_HOST")"
-tar -tzf "$OUT.tmp" | grep -q "$(basename "$DB_TMP_HOST")" || {
+tar -tzf "$OUT.tmp" | grep "$(basename "$DB_TMP_HOST")" >/dev/null || {
   rm -f "$OUT.tmp" "$DB_TMP_HOST"
   echo "Database snapshot missing from archive" >&2
   exit 1
