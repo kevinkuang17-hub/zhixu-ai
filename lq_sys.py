@@ -29,7 +29,7 @@ import lq_app as A
 import lq_std
 from lq_models import (db, AuditLog, LoginFailLog, LoginTicket, LqNotice, LQ_PERMS, Setting, TrustDevice, User, AiTokenUsage, AiCallLog,
                        LqDevice, LqExam, LqUpdate, UserConsent, GradingApiToken, GradingRecord,
-                       ZhixuClass, ZhixuStudent, ZhixuPointLedger, ZhixuEvaluation, ZhixuShopOrder, TeacherAssignment)
+                       ZhixuClass, ZhixuStudent, ZhixuPointLedger, ZhixuEvaluation, ZhixuShopOrder, TeacherAssignment, TeacherLessonPlan)
 from teacher_planner import normalize_lesson_request, build_lesson_prompt
 from teacher_question_generator import normalize_question_request, build_question_prompt, parse_question_response
 from teacher_analytics import build_learning_analytics
@@ -611,7 +611,7 @@ def zhixu_teacher_workbench():
 @app.route('/teacher/lesson-planner', methods=['GET', 'POST'])
 @login_required
 def teacher_lesson_planner():
-    """Generate an editable lesson-plan draft; raw teacher prompts are not persisted."""
+    """Generate and persist teacher-owned lesson plan drafts."""
     if not current_user.has_perm('teaching.plan'):
         abort(403)
 
@@ -621,6 +621,7 @@ def teacher_lesson_planner():
     }
     plan = ''
     error = ''
+    created_plan_id = None
     if request.method == 'POST':
         values, error = normalize_lesson_request(request.form)
         if not error:
@@ -646,22 +647,84 @@ def teacher_lesson_planner():
                     if not plan:
                         error = 'AI 服务未返回教案内容，请稍后重试。'
                     else:
-                        A.audit(
-                            'generate', 'teacher_planner',
-                            target='AI 教案草稿',
-                            detail='年级：%s；学科：%s' % (values['grade'][:40], values['subject'][:40]),
-                            user=current_user,
+                        row = TeacherLessonPlan(
+                            owner_id=current_user.id,
+                            title=(values['topic'][:140] + ' 教案')[:160],
+                            grade=values['grade'],
+                            subject=values['subject'],
+                            topic=values['topic'],
+                            duration=values['duration'],
+                            class_context=values['class_context'],
+                            objectives=values['objectives'],
+                            content=plan,
+                            status='draft',
                         )
+                        db.session.add(row)
+                        db.session.commit()
+                        created_plan_id = row.id
+                        try:
+                            A.audit(
+                                'create', 'teacher_lesson_plan',
+                                target='AI 教案草稿',
+                                detail='教案ID %s；年级 %s；学科 %s' % (
+                                    row.id, row.grade[:40], row.subject[:40]),
+                                user=current_user,
+                            )
+                        except Exception:
+                            log.exception('lesson plan audit write failed after successful save')
             except Exception:
+                db.session.rollback()
                 log.exception('AI lesson planning failed')
-                error = 'AI 备课服务暂时不可用，请稍后重试。'
+                error = 'AI 备课或保存服务暂时不可用，请稍后重试。'
+
+    plans = TeacherLessonPlan.query.filter_by(
+        owner_id=current_user.id
+    ).order_by(TeacherLessonPlan.created_at.desc()).limit(50).all()
+    history = [{
+        'id': row.id, 'title': row.title, 'grade': row.grade,
+        'subject': row.subject, 'topic': row.topic,
+        'duration': row.duration, 'status': row.status,
+        'created_at': row.created_at.strftime('%Y-%m-%d %H:%M') if row.created_at else '',
+    } for row in plans]
     return render_template(
         'teacher_lesson_planner.html',
         brand=get_brand(),
         values=values,
         plan=plan,
         error=error,
+        created_plan_id=created_plan_id,
+        history=history,
     )
+
+
+@app.route('/teacher/lesson-plans/<int:plan_id>')
+@login_required
+def teacher_lesson_plan_detail(plan_id):
+    if not current_user.has_perm('teaching.plan'):
+        abort(403)
+    row = TeacherLessonPlan.query.filter_by(
+        id=plan_id, owner_id=current_user.id
+    ).first_or_404()
+    return render_template(
+        'teacher_lesson_plan_detail.html',
+        brand=get_brand(), plan=row,
+    )
+
+
+@app.route('/teacher/lesson-plans/<int:plan_id>/archive', methods=['POST'])
+@login_required
+def teacher_lesson_plan_archive(plan_id):
+    if not current_user.has_perm('teaching.plan'):
+        abort(403)
+    row = TeacherLessonPlan.query.filter_by(
+        id=plan_id, owner_id=current_user.id
+    ).first_or_404()
+    row.status = 'archived'
+    row.updated_at = A.get_local_now()
+    db.session.commit()
+    A.audit('update', 'teacher_lesson_plan', target='归档教案', detail='教案ID %s' % row.id)
+    flash('教案已归档。', 'success')
+    return redirect(url_for('teacher_lesson_planner'))
 
 
 @app.route('/teacher/question-generator', methods=['GET', 'POST'])
