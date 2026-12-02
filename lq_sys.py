@@ -5493,6 +5493,7 @@ def _sync_student_learning_plan(profile, knowledge=None):
                 'target_minutes': 20, 'priority': 3,
                 'source_accuracy': None, 'source_attempts': 0,
             })
+    candidates.sort(key=lambda item: (item['priority'], item['subject'], item['knowledge_point']))
     for candidate in candidates[:8]:
         row = ZhixuStudentLearningPlanItem.query.filter_by(
             student_id=profile.id, plan_week=week_key,
@@ -5515,10 +5516,30 @@ def _sync_student_learning_plan(profile, knowledge=None):
         row.source_accuracy = candidate['source_accuracy']
         row.source_attempts = candidate['source_attempts']
         row.due_date = week_end
-    db.session.commit()
+    try:
+        db.session.commit()
+    except IntegrityError:
+        # Concurrent first-page loads may race on the weekly unique key; reload and reconcile.
+        db.session.rollback()
+        for candidate in candidates[:8]:
+            row = ZhixuStudentLearningPlanItem.query.filter_by(
+                student_id=profile.id, plan_week=week_key,
+                source_key=candidate['source_key']
+            ).first()
+            if row is None:
+                continue
+            row.subject = candidate['subject']
+            row.knowledge_point = candidate['knowledge_point']
+            row.title = candidate['title']
+            row.description = candidate['description']
+            row.target_minutes = candidate['target_minutes']
+            row.priority = candidate['priority']
+            row.source_accuracy = candidate['source_accuracy']
+            row.source_attempts = candidate['source_attempts']
+        db.session.commit()
     rows = ZhixuStudentLearningPlanItem.query.filter_by(
         school_id=profile.school_id, student_id=profile.id, plan_week=week_key
-    ).order_by(ZhixuStudentLearningPlanItem.status.asc(),
+    ).order_by(case((ZhixuStudentLearningPlanItem.status == 'todo', 0), else_=1),
                ZhixuStudentLearningPlanItem.priority.asc(),
                ZhixuStudentLearningPlanItem.id.asc()).limit(8).all()
     return {
