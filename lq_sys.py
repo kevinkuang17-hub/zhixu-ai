@@ -23,13 +23,13 @@ from datetime import datetime, timedelta
 from flask import abort, flash, g, jsonify, redirect, render_template, request, send_from_directory, session, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 from werkzeug.security import check_password_hash, generate_password_hash
-from sqlalchemy import func, or_
+from sqlalchemy import and_, func, or_
 
 import lq_app as A
 import lq_std
 from lq_models import (db, AuditLog, LoginFailLog, LoginTicket, LqNotice, LQ_PERMS, Setting, TrustDevice, User, AiTokenUsage, AiCallLog,
                        LqDevice, LqExam, LqUpdate, UserConsent, GradingApiToken, GradingRecord,
-                       ZhixuClass, ZhixuStudent, ZhixuPointLedger, ZhixuEvaluation, ZhixuShopOrder, TeacherAssignment, TeacherLessonPlan, TeacherQuestionBank, ZhixuSchool, ZhixuSchoolMembership, ZhixuSchoolClass, ZhixuSchoolStudent, ZhixuSchoolAssignment, ZhixuSchoolSubmission, ZhixuParentStudentLink)
+                       ZhixuClass, ZhixuStudent, ZhixuPointLedger, ZhixuEvaluation, ZhixuShopOrder, TeacherAssignment, TeacherLessonPlan, TeacherQuestionBank, ZhixuSchool, ZhixuSchoolMembership, ZhixuSchoolClass, ZhixuSchoolStudent, ZhixuSchoolAssignment, ZhixuSchoolSubmission, ZhixuParentStudentLink, ZhixuSchoolNotice, ZhixuSchoolNoticeRead)
 from teacher_planner import normalize_lesson_request, build_lesson_prompt
 from teacher_question_generator import normalize_question_request, build_question_prompt, parse_question_response
 from teacher_analytics import build_learning_analytics
@@ -858,6 +858,50 @@ def school_detail(school_id):
             A.audit('update', 'school_student', target=student.student_no, detail='转入班级 %s' % classroom.name)
             flash('学生班级已调整。', 'success')
             return redirect(url_for('school_detail', school_id=school.id))
+        if action == 'create_parent_notice':
+            title = (request.form.get('notice_title') or '').strip()[:160]
+            content = (request.form.get('notice_content') or '').strip()[:3000]
+            category = (request.form.get('notice_category') or 'general').strip()
+            try:
+                class_id = int(request.form.get('notice_class_id') or 0)
+            except (TypeError, ValueError):
+                class_id = 0
+            classroom = None
+            if class_id:
+                query = ZhixuSchoolClass.query.filter_by(
+                    id=class_id, school_id=school.id, status='active')
+                if not is_admin:
+                    query = query.filter_by(homeroom_teacher_id=current_user.id)
+                classroom = query.first()
+            elif not is_admin:
+                abort(403)
+            raw_expiry = (request.form.get('notice_expires_at') or '').strip()
+            expires_at = None
+            if raw_expiry:
+                try:
+                    expires_at = datetime.strptime(raw_expiry, '%Y-%m-%dT%H:%M')
+                except ValueError:
+                    flash('通知有效期格式不正确。', 'warning')
+                    return redirect(url_for('school_detail', school_id=school.id))
+            if not title or not content or category not in ('general', 'homework', 'event', 'urgent'):
+                flash('请填写通知标题、内容，并选择有效的通知类别。', 'warning')
+            elif class_id and not classroom:
+                flash('所选班级不存在、已停用或不属于你负责的班级。', 'warning')
+            elif expires_at and expires_at <= A.get_local_now():
+                flash('通知有效期必须晚于当前时间。', 'warning')
+            else:
+                notice = ZhixuSchoolNotice(
+                    school_id=school.id, class_id=classroom.id if classroom else None,
+                    author_id=current_user.id, title=title, content=content,
+                    category=category, status='published', published_at=A.get_local_now(),
+                    expires_at=expires_at)
+                db.session.add(notice)
+                db.session.commit()
+                A.audit('publish', 'school_parent_notice', target=title,
+                        detail='学校 %s；范围 %s' % (
+                            school.code, classroom.name if classroom else '全校家长'))
+                flash('家校通知已发布。', 'success')
+            return redirect(url_for('school_detail', school_id=school.id))
         if action == 'create_parent_invite':
             if not is_admin:
                 abort(403)
@@ -1046,13 +1090,20 @@ def school_detail(school_id):
     school_analytics = _school_class_analytics(school.id, classes)
     parent_links = ZhixuParentStudentLink.query.filter_by(school_id=school.id).order_by(
         ZhixuParentStudentLink.created_at.desc()).all() if is_admin else []
+    school_notices_query = ZhixuSchoolNotice.query.filter_by(school_id=school.id)
+    if not is_admin:
+        school_notices_query = school_notices_query.filter(or_(
+            ZhixuSchoolNotice.author_id == current_user.id,
+            ZhixuSchoolNotice.class_id.in_(class_ids)))
+    school_notices = school_notices_query.order_by(
+        ZhixuSchoolNotice.published_at.desc()).limit(20).all()
     one_time_parent_invite = session.pop('parent_invite_once', None)
     if one_time_parent_invite and one_time_parent_invite.get('school_id') != school.id:
         one_time_parent_invite = None
     return render_template('school_detail.html', brand=get_brand(), school=school, counts=counts,
         classes=classes, members=members, students=students, assignments=assignments,
         school_analytics=school_analytics, is_admin=is_admin, parent_links=parent_links,
-        one_time_parent_invite=one_time_parent_invite)
+        school_notices=school_notices, one_time_parent_invite=one_time_parent_invite)
 
 
 def _school_objective_grading_suggestion(questions, answer_key, answers):
@@ -1426,6 +1477,57 @@ def _parent_child_overview(parent_user):
     return children
 
 
+def _parent_notice_feed(parent_user, children, limit=50):
+    if not children:
+        return []
+    scopes = {(child['school'].id, child['classroom'].id) for child in children}
+    visibility = [and_(
+        ZhixuSchoolNotice.school_id == school_id,
+        or_(ZhixuSchoolNotice.class_id.is_(None), ZhixuSchoolNotice.class_id == class_id)
+    ) for school_id, class_id in scopes]
+    now = A.get_local_now()
+    notices = ZhixuSchoolNotice.query.filter(
+        ZhixuSchoolNotice.status == 'published',
+        or_(ZhixuSchoolNotice.expires_at.is_(None), ZhixuSchoolNotice.expires_at >= now),
+        or_(*visibility)
+    ).order_by(ZhixuSchoolNotice.published_at.desc()).limit(max(1, min(int(limit), 100))).all()
+    if not notices:
+        return []
+    receipts = {row.notice_id for row in ZhixuSchoolNoticeRead.query.filter(
+        ZhixuSchoolNoticeRead.parent_user_id == parent_user.id,
+        ZhixuSchoolNoticeRead.notice_id.in_([x.id for x in notices])
+    ).all()}
+    return [{
+        'notice': notice, 'school_name': notice.school.name,
+        'class_name': notice.classroom.name if notice.classroom else '全校家长',
+        'is_read': notice.id in receipts,
+    } for notice in notices]
+
+
+def _parent_can_read_notice(parent_user, notice):
+    if notice.status != 'published' or (notice.expires_at and notice.expires_at < A.get_local_now()):
+        return False
+    links = ZhixuParentStudentLink.query.filter_by(
+        parent_user_id=parent_user.id, school_id=notice.school_id, status='active'
+    ).all()
+    if not links or notice.school.status != 'active':
+        return False
+    for link in links:
+        profile = ZhixuSchoolStudent.query.filter_by(
+            id=link.student_id, school_id=notice.school_id, status='active'
+        ).first()
+        if not profile or profile.guardian_consent_revoked_at is not None:
+            continue
+        if notice.class_id is not None and profile.class_id != notice.class_id:
+            continue
+        classroom = ZhixuSchoolClass.query.filter_by(
+            id=profile.class_id, school_id=notice.school_id, status='active'
+        ).first()
+        if classroom:
+            return True
+    return False
+
+
 @app.route('/parent', methods=['GET'])
 @login_required
 def parent_portal():
@@ -1434,6 +1536,7 @@ def parent_portal():
     if current_user.is_initial_password:
         return redirect(url_for('parent_change_password'))
     children = _parent_child_overview(current_user)
+    notices = _parent_notice_feed(current_user, children)
     pending_links = ZhixuParentStudentLink.query.filter_by(
         parent_user_id=current_user.id, status='pending'
     ).order_by(ZhixuParentStudentLink.requested_at.desc()).all()
@@ -1443,7 +1546,7 @@ def parent_portal():
         and link.student.guardian_consent_revoked_at is None
         and link.school.status == 'active']
     return render_template('parent_portal.html', brand=get_brand(), children=children,
-        pending_links=pending_links)
+        pending_links=pending_links, notices=notices)
 
 
 @app.route('/parent/bind', methods=['POST'])
@@ -1478,6 +1581,28 @@ def parent_bind_invite():
     A.audit('request', 'parent_student_link', target=current_user.username,
             detail='提交学校家长绑定审核；关系ID %s' % link.id, user=current_user)
     flash('绑定申请已提交，学校审核通过后即可查看孩子的学习信息。', 'success')
+    return redirect(url_for('parent_portal'))
+
+
+@app.route('/parent/notices/<int:notice_id>/read', methods=['POST'])
+@login_required
+def parent_notice_read(notice_id):
+    if current_user.role != 'parent' or not current_user.has_perm('parent.portal'):
+        abort(403)
+    if current_user.is_initial_password:
+        return redirect(url_for('parent_change_password'))
+    notice = ZhixuSchoolNotice.query.filter_by(
+        id=notice_id, status='published').first_or_404()
+    if not _parent_can_read_notice(current_user, notice):
+        abort(404)
+    receipt = ZhixuSchoolNoticeRead.query.filter_by(
+        notice_id=notice.id, parent_user_id=current_user.id).first()
+    if receipt is None:
+        db.session.add(ZhixuSchoolNoticeRead(
+            notice_id=notice.id, parent_user_id=current_user.id,
+            read_at=A.get_local_now()))
+        db.session.commit()
+        A.audit('read', 'school_parent_notice', target=str(notice.id), user=current_user)
     return redirect(url_for('parent_portal'))
 
 
@@ -3306,7 +3431,7 @@ def _parent_role_gate():
         session.clear()
         return redirect(url_for('login'))
     allowed = {
-        'parent_portal', 'parent_change_password', 'parent_bind_invite',
+        'parent_portal', 'parent_change_password', 'parent_bind_invite', 'parent_notice_read',
         'login', 'logout', 'session_ping', 'legal_terms', 'legal_privacy',
         'static', 'favicon', 'healthz', 'std_page_js', 'std_head_css', 'std_js', 'std_css',
     }
