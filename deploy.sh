@@ -17,54 +17,86 @@ if ! command -v docker >/dev/null 2>&1; then
 fi
 docker compose version >/dev/null 2>&1 || die "未检测到 Docker Compose 插件，请先安装 docker-compose-plugin"
 
-mkdir -p data/instance data/media data/backups
+mkdir -p data/instance data/media data/backups static/updates static/downloads
 chmod 700 data data/instance data/backups
-
-if [[ ! -f .env ]]; then
-  cp .env.example .env
-  SECRET="$(python3 - <<'PY'
-import secrets
-print(secrets.token_urlsafe(64))
-PY
-)"
-  sed -i "s#^LQ_SECRET_KEY=.*#LQ_SECRET_KEY=${SECRET}#" .env
-  if [[ -n "$DOMAIN" ]]; then
-    sed -i "s#^LQ_PUBLIC_URL=.*#LQ_PUBLIC_URL=https://${DOMAIN}#" .env
-  else
-    IP="$(curl -4 -fsS --max-time 5 https://api.ipify.org 2>/dev/null || hostname -I | awk '{print $1}')"
-    sed -i "s#^LQ_PUBLIC_URL=.*#LQ_PUBLIC_URL=http://${IP}:5098#" .env
-  fi
-  chmod 600 .env
-fi
+if [[ ! -f .env ]]; then cp .env.example .env; fi
 
 if [[ -n "$DOMAIN" ]]; then
-  if ! [[ "$DOMAIN" =~ ^[A-Za-z0-9.-]+\.[A-Za-z]{2,}$ ]]; then die "域名格式不正确：$DOMAIN"; fi
+  [[ "$DOMAIN" =~ ^[A-Za-z0-9.-]+\.[A-Za-z]{2,}$ ]] || die "域名格式不正确：$DOMAIN"
+  python3 - "$DOMAIN" <<'PY'
+import sys
+p = ".env"
+lines = open(p, encoding="utf-8").read().splitlines()
+values = {"LQ_PUBLIC_URL": "https://" + sys.argv[1], "WEB_BIND": "127.0.0.1", "WEB_PORT": "5101", "LQ_COOKIE_SECURE": "1"}
+for key, value in values.items():
+    prefix = key + "="
+    found = False
+    for i, line in enumerate(lines):
+        if line.startswith(prefix):
+            lines[i] = prefix + value
+            found = True
+            break
+    if not found:
+        lines.append(prefix + value)
+open(p, "w", encoding="utf-8").write("\n".join(lines) + "\n")
+PY
   echo "已设置域名：$DOMAIN。请确保 DNS A 记录已指向本 VPS。"
 fi
 
-say "构建并启动知序 AI（全新数据库，不导入 LockQuiz 旧数据）"
-docker compose up -d --build --remove-orphans
+say "安全生成 MySQL 8 凭据"
+bash ops/prepare-mysql.sh .env
+chmod 600 .env
+set -a
+# shellcheck disable=SC1091
+source .env
+set +a
+APP_PORT="${WEB_PORT:-5101}"
 
-say "等待服务健康检查"
-for i in $(seq 1 90); do
-  if curl -fsS http://127.0.0.1:5098/healthz >/dev/null 2>&1; then break; fi
+say "构建知序 AI 应用镜像"
+docker compose build zhixu-web
+docker compose stop zhixu-web >/dev/null 2>&1 || true
+
+say "启动私有 MySQL 8"
+docker compose up -d db
+mysql_ok=0
+for _ in $(seq 1 90); do
+  state="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' zhixu-mysql 2>/dev/null || true)"
+  if [[ "$state" == "healthy" ]]; then mysql_ok=1; break; fi
   sleep 2
 done
-curl -fsS http://127.0.0.1:5098/healthz >/dev/null 2>&1 || {
-  docker compose logs --tail=100
-  die "服务未能启动，请检查上方日志"
-}
+[[ "$mysql_ok" == 1 ]] || { docker compose logs --tail=120 db; die "MySQL 8 启动失败"; }
+
+legacy=""
+for candidate in data/instance/zhixu-ai.db data/instance/lockquiz.db; do
+  if [[ -s "$candidate" ]]; then legacy="$candidate"; break; fi
+done
+if [[ -n "$legacy" ]]; then
+  say "导入旧数据库数据到 MySQL（源文件保留不删除）"
+  docker compose run --rm --no-deps zhixu-web python tools/migrate_legacy_sqlite_to_mysql.py --source "/data/instance/$(basename "$legacy")"
+else
+  say "没有旧数据库文件，将创建全新 MySQL 数据结构"
+fi
+
+say "启动知序 AI 应用"
+docker compose up -d --no-deps zhixu-web
+healthy=0
+for _ in $(seq 1 120); do
+  if curl -fsS "http://127.0.0.1:${APP_PORT}/healthz" >/dev/null 2>&1; then healthy=1; break; fi
+  sleep 2
+done
+[[ "$healthy" == 1 ]] || { docker compose logs --tail=150; die "MySQL 应用健康检查失败"; }
 
 printf '\n============================================\n'
-printf '知序 AI 已启动\n'
+printf '知序 AI 已启动（MySQL 8）\n'
 if [[ -n "$DOMAIN" ]]; then
   printf '应用地址（配置反向代理及 HTTPS 后）：https://%s\n' "$DOMAIN"
 else
-  printf '应用地址：http://服务器公网IP:5098\n'
+  printf '应用本地地址：http://127.0.0.1:%s\n' "$APP_PORT"
 fi
 printf '登录地址：/login\n'
-printf '容器名称：zhixu-ai\n'
-printf '数据库：全新 SQLite，持久化目录 data/instance/\n'
+printf '应用容器：zhixu-ai\n'
+printf '数据库容器：zhixu-mysql（仅 Docker 私有网络，无公网端口）\n'
+printf '持久化卷：zhixu_mysql_data\n'
 printf '============================================\n'
 if [[ -f data/instance/初始管理员密码.txt ]]; then
   printf '\n首次管理员凭据：\n'
@@ -74,6 +106,7 @@ fi
 printf '\n常用命令：\n'
 printf '查看日志：docker compose logs -f --tail=200\n'
 printf '重启服务：docker compose restart\n'
-printf '更新代码：docker compose up -d --build\n'
-printf '停止服务：docker compose down\n'
-printf '健康检查：curl http://127.0.0.1:5098/healthz\n'
+printf '更新代码：sudo bash manage.sh update\n'
+printf '备份数据：sudo bash manage.sh backup\n'
+printf '停止服务：docker compose down（不会删除 MySQL 数据卷）\n'
+printf '健康检查：curl http://127.0.0.1:%s/healthz\n' "$APP_PORT"
