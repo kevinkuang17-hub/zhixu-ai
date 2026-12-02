@@ -909,7 +909,7 @@ def school_detail(school_id):
             except (TypeError, ValueError):
                 abort(400)
             leave_request = ZhixuSchoolLeaveRequest.query.filter_by(
-                id=request_id, school_id=school.id).first_or_404()
+                id=request_id, school_id=school.id).with_for_update().first_or_404()
             classroom = ZhixuSchoolClass.query.filter_by(
                 id=leave_request.class_id, school_id=school.id, status='active',
                 homeroom_teacher_id=current_user.id).first()
@@ -927,7 +927,7 @@ def school_detail(school_id):
                 return redirect(url_for('school_detail', school_id=school.id))
             student = ZhixuSchoolStudent.query.filter_by(
                 id=leave_request.student_id, school_id=school.id, status='active',
-                class_id=classroom.id).first()
+                class_id=classroom.id).with_for_update().first()
             parent_link = ZhixuParentStudentLink.query.filter_by(
                 parent_user_id=leave_request.parent_user_id,
                 student_id=leave_request.student_id, school_id=school.id,
@@ -1853,6 +1853,7 @@ def parent_leave_request_submit():
         return redirect(url_for('parent_portal'))
     today = A.get_local_now().date()
     if (start_date < today or start_date > today + timedelta(days=180)
+            or end_date > today + timedelta(days=180)
             or end_date < start_date or (end_date - start_date).days > 29):
         flash('请假日期须从今天起 180 天内，且单次申请最多 30 天。', 'warning')
         return redirect(url_for('parent_portal'))
@@ -1897,7 +1898,7 @@ def parent_leave_request_cancel(request_id):
     if current_user.is_initial_password:
         return redirect(url_for('parent_change_password'))
     leave_request = ZhixuSchoolLeaveRequest.query.filter_by(
-        id=request_id, parent_user_id=current_user.id).first_or_404()
+        id=request_id, parent_user_id=current_user.id).with_for_update().first_or_404()
     if leave_request.status != 'pending':
         flash('只有待审批的请假申请可以撤回。', 'warning')
     else:
