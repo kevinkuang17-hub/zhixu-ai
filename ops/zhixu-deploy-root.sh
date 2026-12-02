@@ -200,7 +200,7 @@ done
 if [[ -n "$legacy_db" ]]; then
   log "发现旧数据库，执行一次性只读导入到 MySQL（原文件保留）"
   container_db="/data/instance/$(basename "$legacy_db")"
-  docker compose run --rm --no-deps zhixu-web python tools/migrate_legacy_sqlite_to_mysql.py --source "$container_db"
+  docker compose run -T --rm --no-deps --name "zhixu-mysql-migrate-$" zhixu-web python tools/migrate_legacy_sqlite_to_mysql.py --source "$container_db"
 else
   log "未发现旧 SQLite 数据库文件；将创建全新的 MySQL 数据库结构"
 fi
