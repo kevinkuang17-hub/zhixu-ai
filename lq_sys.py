@@ -1081,7 +1081,10 @@ def student_api_assignments():
         ZhixuSchoolSubmission.assignment_id.in_([x.id for x in rows] or [-1])).all()}
     return jsonify(ok=True, assignments=[{'id': x.id, 'title': x.title, 'subject': x.subject,
         'due_at': x.due_at.isoformat() if x.due_at else None,
-        'status': submitted[x.id].status if x.id in submitted else 'not_started'} for x in rows])
+        'status': submitted[x.id].status if x.id in submitted else 'not_started',
+        'score': submitted[x.id].score if x.id in submitted and submitted[x.id].status == 'reviewed' else None,
+        'feedback': submitted[x.id].feedback if x.id in submitted and submitted[x.id].status == 'reviewed' else None}
+        for x in rows])
 
 
 @app.route('/api/v1/student/submissions', methods=['POST'])
