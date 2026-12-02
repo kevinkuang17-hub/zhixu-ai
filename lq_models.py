@@ -1178,3 +1178,12 @@ class GradingRecord(db.Model):
     source = db.Column(db.String(30), default='chrome')
     created_at = db.Column(db.DateTime, default=local_now, nullable=False, index=True)
     owner = db.relationship('User', foreign_keys=[owner_id])
+
+
+class ZhixuSchemaMigration(db.Model):
+    """Version ledger for controlled MySQL schema and one-time data migrations."""
+    __tablename__ = 'zhixu_schema_migration'
+    revision = db.Column(db.String(128), primary_key=True)
+    description = db.Column(db.String(255), nullable=False, default='')
+    applied_at = db.Column(db.DateTime, nullable=False, default=local_now)
+    source_sha256 = db.Column(db.String(64))

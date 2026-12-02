@@ -1,166 +1,93 @@
-# 知序 AI 安装包（基于 LockQuiz 1.4.9 可复用模块）
+# 知序 AI
 
-版本：0.8.2（MySQL 统一数据库、自动备份恢复及 CI/CD）
+版本：0.9.0（MySQL 8 数据底座、统一 CI/CD、智能教师工作台与安全运维）
 
-## 当前包包含
+> **生产数据库要求：MySQL 8.0。应用运行时不支持 SQLite，不会在本地创建 SQLite 数据库。**
+> 若从旧版升级，部署程序会在 MySQL 初始化后，将已存在的旧 SQLite 文件作为一次性迁移源导入 MySQL；源文件保留，不作为新版本运行数据库。
 
-- LockQuiz 1.4.9 中现有的宠物、宠物成长、宠物商城、家庭学习、教材、作业、考试、错题本、学习报告等可复用业务代码。
-- 品牌入口调整为「知序 AI」。
-- 导航名称调整为「智能学习中心」「AI 宠物中心」「宠物管理」「宠物小卖部」。
-- 班级花名册支持全选及批量积分调整，批量操作具备全量校验，任何一名学生余额不足则整批不执行。
-- 小卖部支持商品编辑、复制为未上架草稿、上下架及库存维护。
-- 评价撤回保留原记录，并追加反向积分流水。
-- 独立 Docker Compose 部署，不依赖原项目的 `ot-shared` Docker 网络或 CRM 服务。
-- 生产数据库统一使用 MySQL 8.0，Docker named volume `zhixu_mysql_data` 持久化；不支持 SQLite 作为运行数据库。
-- 不导入 LockQuiz 原用户、积分、宠物、订单、答题等任何旧业务数据。
-- 首次启动自动生成 `admin` 管理员，并将随机密码写入 `data/instance/初始管理员密码.txt`。
+## 当前架构
 
-## 重要范围说明
+- Flask + SQLAlchemy + PyMySQL，MySQL 8.0 / InnoDB / utf8mb4。
+- Docker Compose 使用独立 zhixu-mysql 服务和命名卷 zhixu_mysql_data；3306 不映射到宿主机或公网。
+- 应用只使用 zhixu_app 数据库账号；root 密码仅用于 MySQL 容器初始化。
+- 数据库连接池启用 pool_pre_ping、连接回收及 READ COMMITTED。
+- 启动时执行 MySQL schema 初始化和受控的增量补列，并在 zhixu_schema_migration 记录迁移历史。
+- 用户上传、媒体、密钥及任务锁仍保存在 data/ 文件目录；业务数据保存在 MySQL。
+- 不导入其他 LockQuiz/CRM 系统的历史业务数据库。只允许将本套知序 AI 旧版运行数据库一次性迁入 MySQL。
 
-这是可部署基础包，不应误认为 OUR TEACHER 全站功能已全部完成。上传的 LockQuiz 1.4.9 源码包含家庭宠物/宠物商城及学习业务，但未发现截图中所有班级级别的「宠物周边、排行榜、评价记录、撤回评价、班级货架、批量评价」等功能均已有可直接复用的完整实现。上述功能仍需按用户提供的参考截图继续开发、联调和验收。
+## 智能化与自动化
 
-宠物原始模型、插画和角色资产应使用知序 AI 自有或已获授权素材；本包不会复制 OUR TEACHER 的专有角色美术资源。
+- 教师工作台按登录账号显示真实业务统计和趋势图。
+- 系统健康页检查 MySQL 引擎/版本、连接、磁盘、会话 Cookie、CSRF、客户端发布文件及备份状态。
+- 网站、Windows 客户端和 Chrome 插件使用统一品牌配置。
+- GitHub Actions 对源码、MySQL schema、Windows 安装包和 Chrome 插件执行验证；main 合并后自动生成 Release。
+- Windows 客户端通过 electron-updater 检查并安装更新。
+- VPS 自动部署由受限 SSH 工作流执行；部署前备份，MySQL 健康检查通过后才启动应用。
+- 每日 mysqldump 一致性备份、gzip 与 SHA256 校验，保留 14 天。
 
-## V0.8.0 智能化与自动化能力
+## 首次部署
 
-- 教师工作台按当前登录账号统计班级、学生、积分、有效评价、阅卷和 AI 调用；图表来自数据库实际记录。
-- 系统健康页检查数据库、磁盘、会话 Cookie、CSRF、品牌同步、客户端发布文件完整性和每日备份新鲜度。
-- 网站、桌面客户端和 Chrome 插件使用根目录 branding.json 作为统一品牌来源。
-- GitHub Actions 在 Pull Request 阶段构建 Windows 安装包与 Chrome 插件并校验；合并到 main 后生成 GitHub Release。
-- Windows 客户端通过 electron-updater 自动检查更新；Chrome Web Store 上传为可选流程，仍需 Google 审核。
-- VPS 自动部署默认关闭；启用前需要配置受限 SSH 密钥、已核验 known_hosts、双重部署开关和备份恢复演练。
-- 每日 MySQL `mysqldump --single-transaction` 逻辑备份、SHA256 校验及 14 天保留策略见 ops/CICD.md 和 ops/RESTORE.md。
+推荐 Ubuntu 22.04/24.04、Docker Engine 与 Docker Compose 插件。生产部署建议至少 2 vCPU / 4 GB RAM，启用 OCR、PDF、音视频功能时建议 4 vCPU / 8 GB RAM 及以上。
 
-发布版本记录：CHANGELOG-V0.8.0.md。自动化配置：ops/CICD.md。
+    # 在项目目录执行
+    sudo bash deploy.sh portal.example.com
 
-## MySQL 数据库（V0.8.2 起的强制架构）
+若使用当前 aikstar.com 的 Cloudflare DNS-01 + Nginx 8443 方案：
 
-- 生产运行仅支持 MySQL 8.0；应用启动时拒绝 SQLite URI。
-- MySQL 只加入 Docker 内部网络，不向公网或宿主机发布 3306。
-- 数据存储在 Docker named volume：`zhixu_mysql_data`，容器重建不删除数据。
-- 应用账号与 root 密码由 `.env` 单独生成，应用使用最小权限账号连接。
-- 首次安装/升级会先启动 MySQL，执行一次性旧库导入工具，再启动应用。
-- 旧 SQLite 文件只作为一次性迁移来源；迁移完成前保留在原位置，绝不自动删除。日常运行、备份、恢复均使用 MySQL。
-- 日常备份使用 `mysqldump --single-transaction`，恢复通过 MySQL 客户端导入。
+    sudo bash manage.sh install
 
-推荐首次部署及升级统一执行：
+安装脚本会生成缺失的 MySQL 随机密码并写入 .env（权限 600），启动私有 MySQL，检查是否存在旧版知序 AI 数据库并执行一次性迁移，然后启动应用。MySQL 密码不会显示在终端。
 
-```bash
-cd /root/zhixu-ai
-sudo bash manage.sh update
-```
+## 旧版升级到 MySQL
 
-生产升级前会先建立保护性归档；MySQL 逻辑备份脚本为 `ops/zhixu-backup.sh`。不要使用 `docker compose down -v`。
+    cd /root/zhixu-ai
+    sudo bash manage.sh update
 
-## 从 V0.2.0 升级
+升级步骤：
+1. 先备份当前运行数据、配置和媒体。
+2. 启动 MySQL 8 并等待健康检查通过。
+3. 如发现 data/instance/zhixu-ai.db 或 data/instance/lockquiz.db，将其只读作为迁移源导入 MySQL。
+4. 目标 MySQL 已有业务记录但没有迁移标记时，迁移程序会拒绝覆盖，需先人工核对。
+5. 原数据库文件不会删除；应用切换到 MySQL 后不再连接 SQLite。
 
-先备份 `data/instance`、`data/media` 和 `.env`。将新 ZIP 上传到旧项目目录的上一级目录，解压后进入新目录；确认 `.env` 与数据目录按需复制后再构建。不要在未备份时删除旧目录。
-
-```bash
-# 在新版本目录内执行；已有实例请先将旧 .env 和 data/instance、data/media 复制过来
-docker compose up -d --build --remove-orphans
-docker compose ps
-curl -fsS http://127.0.0.1:5098/healthz
-```
-
-本次只新增页面交互和 API 动作，不要求导入 LockQuiz 旧业务数据。
-
-## VPS 部署
-
-推荐 Ubuntu 22.04/24.04，至少 2 vCPU、4GB RAM；启用 OCR、PDF、音视频处理等功能时建议 4 vCPU、8GB RAM 及以上。
-
-```bash
-# 1. 上传并解压安装包
-unzip zhixu-ai-install-0.3.0.zip
-cd zhixu-ai
-
-# 2. 以 root 安装
-bash deploy.sh
-```
-
-部署后访问：`http://服务器公网IP:5098/login`
-
-## 使用域名
-
-先将域名 DNS A 记录指向 VPS，再执行：
-
-```bash
-bash deploy.sh ai.example.com
-```
-
-脚本会设置应用的公开 URL；生产环境仍需在 VPS 上配置 Nginx/Caddy 反向代理和 HTTPS。不要将管理系统长期以明文 HTTP 暴露在公网。
-
-Nginx 示例（将 `ai.example.com` 替换为自己的域名）：
-
-```nginx
-server {
-    listen 80;
-    server_name ai.example.com;
-    client_max_body_size 800m;
-    location / {
-        proxy_pass http://127.0.0.1:5098;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_read_timeout 300s;
-        proxy_request_buffering off;
-    }
-}
-```
-
-使用 Certbot 为域名签发 HTTPS 证书后，将 `.env` 中 `LQ_COOKIE_SECURE=1`，并设置 `LQ_PUBLIC_URL=https://ai.example.com`，然后：
-
-```bash
-docker compose up -d
-```
+**不要删除 zhixu_mysql_data 卷，不要执行 docker compose down -v。** 这会删除生产数据库。
 
 ## 常用运维命令
 
-```bash
-# 查看状态
-docker compose ps
+    # 状态与日志
+    docker compose ps
+    docker compose logs -f --tail=200
 
-# 查看日志
-docker compose logs -f --tail=200
+    # 备份（MySQL dump + 配置、媒体、发布文件）
+    sudo bash manage.sh backup
 
-# 重启
-docker compose restart
+    # 更新（备份、MySQL 检查、迁移、应用健康检查）
+    sudo bash manage.sh update
 
-# 更新/重建
-docker compose up -d --build
+    # 健康检查（响应中会显示 database.engine=mysql）
+    curl -fsS http://127.0.0.1:5101/healthz
 
-# 备份数据库和文件（在项目目录执行）
-mkdir -p data/backups
-tar czf data/backups/zhixu-backup-$(date +%F-%H%M).tar.gz data/instance data/media
+    # 停止应用但保留 MySQL 数据卷
+    docker compose down
 
-# 停止服务（保留数据）
-docker compose down
-```
+## 数据与安全
 
-## 数据策略
-
-- 本包不包含原 LockQuiz 数据目录。
-- 首次安装创建全新数据库。
-- 后续升级保留 `data/`，不会自动清空知序 AI 新数据。
-- `docker compose down -v` 不建议使用；本项目数据通过 bind mount 保存，但仍应先备份。
-- MySQL 数据位于 Docker named volume `zhixu_mysql_data`；重置前必须完成逻辑备份并核对恢复结果，禁止直接删除该 volume。
+- MySQL 数据持久化在 Docker 命名卷 zhixu_mysql_data，不对公网发布 3306。
+- .env 保存随机数据库密码、root 密码和应用密钥，必须保持 chmod 600，严禁提交 Git。
+- 备份归档包含 MySQL SQL dump、配置、实例附属文件、媒体和客户端发布文件；归档与 SHA256 文件权限为 600。
+- 恢复前必须暂停应用写入，并先对当前状态再做一次备份。
+- 旧版 SQLite 数据文件只在一次性迁移期间读取；迁移完成且恢复演练通过后，管理员可另行归档或安全删除旧文件。
 
 ## 首次登录
 
-用户名：`admin`
-密码：查看 `data/instance/初始管理员密码.txt`
-首次登录后立即修改密码，并删除该文件。
+用户名：admin
+密码：查看 data/instance/初始管理员密码.txt。首次登录后立即修改密码，并删除该文件。
 
-## 已知后续开发项
+## CI/CD 与恢复手册
 
-1. 按参考页面完善班级宠物选择、宠物图鉴和宠物档案。
-2. 完整实现宠物周边、排行榜、小卖部班级货架、宠物商店、兑换记录、宠物主题动画。
-3. 完整实现班级积分、评价记录、撤回评价、快速操作和批量操作。
-4. 完成知序 AI 统一的 AI 宠物聊天界面和模型配置。
-5. 将教师工作台、学校管理端、学生端接入统一账号与组织权限体系。
-6. 用原创或已授权宠物形象替换演示素材。
-
+- 自动发布、VPS SSH 配置及 Secrets：ops/CICD.md
+- MySQL 备份与恢复：ops/RESTORE.md
+- 本版本记录：CHANGELOG-V0.9.0.md
 
 ## V0.3.0 新增：班级宠物积分中心
 

@@ -202,7 +202,11 @@ done
 docker compose build zhixu-web
 # Stop old SQLite-backed workers before taking the one-time import snapshot.
 docker compose stop zhixu-web || true
-docker compose run --rm --no-deps zhixu-web python tools/migrate_sqlite_to_mysql.py --source /data/instance/zhixu-ai.db
+if [[ -s "$APP_DIR/data/instance/zhixu-ai.db" ]]; then
+  docker compose run --rm --no-deps zhixu-web python tools/migrate_legacy_sqlite_to_mysql.py --source /data/instance/zhixu-ai.db
+else
+  log "未发现明确指定的知序 AI 旧数据库，跳过 SQLite 迁移"
+fi
 docker compose up -d --no-deps zhixu-web
 
 log "等待应用 Docker 健康检查"
