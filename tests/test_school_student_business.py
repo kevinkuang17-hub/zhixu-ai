@@ -86,6 +86,11 @@ class SchoolStudentBusinessTests(unittest.TestCase):
         self.assertIn("class_id=profile.class_id", api)
         self.assertIn("student_id=profile.id", api)
 
+    def test_student_assignment_page_never_loads_teacher_answer_key(self):
+        page = self.source("student_assignment")
+        self.assertNotIn("answer_key_json", page)
+        self.assertIn("total_points = sum", page)
+
     def test_student_response_does_not_expose_answer_key_or_other_students(self):
         api = self.source("student_api_assignments")
         self.assertNotIn("answer_key_json", api)
