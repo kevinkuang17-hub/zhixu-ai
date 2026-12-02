@@ -4,6 +4,7 @@
 {% block content %}
 <div class="container-fluid py-3" style="max-width:1100px">
   <div class="row g-3">
+    {% if current_user.has_perm('grading.use') or current_user.role == 'admin' %}
     <div class="col-12 col-lg-7">
       <div class="card border-0 shadow-sm rounded-4 p-4">
         <h5>Chrome 插件连接</h5>
@@ -13,6 +14,7 @@
         <div class="small text-muted mt-3">API 地址：{{ public_url }}/api/grade<br>成绩上传：{{ public_url }}/api/scores</div>
       </div>
     </div>
+    {% endif %}
     <div class="col-12 col-lg-5">
       <div class="card border-0 shadow-sm rounded-4 p-4">
         <h5>阅卷运行状态</h5>
@@ -29,12 +31,19 @@
   </div>
 </div>
 <script>
-document.getElementById('makeToken').onclick=async()=>{
+const makeToken=document.getElementById('makeToken');
+if(makeToken)makeToken.onclick=async()=>{
  const r=await fetch('/api/grading/token',{method:'POST',headers:{'Content-Type':'application/json'}});
- const j=await r.json(); document.getElementById('tokenResult').innerHTML=j.token?'<div class="alert alert-warning"><b>请立即复制，关闭页面后无法再次查看</b><input class="form-control mt-2" readonly></div>':'<div class="alert alert-danger">'+(j.error||'生成失败')+'</div>';
- const i=document.querySelector('#tokenResult input'); if(i)i.value=j.token;
+ const j=await r.json(); const result=document.getElementById('tokenResult');result.textContent='';
+ if(j.token){
+  const box=document.createElement('div');box.className='alert alert-warning';
+  const label=document.createElement('b');label.textContent='请立即复制，关闭页面后无法再次查看';
+  const input=document.createElement('input');input.className='form-control mt-2';input.readOnly=true;input.value=j.token;
+  box.append(label,input);result.appendChild(box);
+ }else{const box=document.createElement('div');box.className='alert alert-danger';box.textContent=j.error||'生成失败';result.appendChild(box);}
 };
-document.getElementById('revokeToken').onclick=async()=>{if(confirm('确认撤销当前令牌？')){await fetch('/api/grading/token/revoke',{method:'POST'});alert('已撤销');}};
+const revokeToken=document.getElementById('revokeToken');
+if(revokeToken)revokeToken.onclick=async()=>{if(confirm('确认撤销当前令牌？')){await fetch('/api/grading/token/revoke',{method:'POST'});alert('已撤销');}};
 async function loadGradingRecords(){
  const tb=document.querySelector('#records tbody'); tb.textContent='';
  try{
