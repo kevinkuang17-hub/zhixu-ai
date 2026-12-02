@@ -1722,6 +1722,9 @@ def ensure_schema():
     """MySQL-only schema bootstrap with tracked additive migrations; never creates a local database."""
     if db.engine.dialect.name != 'mysql':
         raise RuntimeError('知序 AI 生产数据库必须为 MySQL；检测到非 MySQL 数据库，拒绝启动')
+    server_version = str(db.session.execute(db.text('SELECT VERSION()')).scalar() or '')
+    if 'mariadb' in server_version.lower() or not server_version.startswith('8.'):
+        raise RuntimeError(f'知序 AI 仅支持 MySQL 8.0；当前数据库版本不受支持：{server_version}')
     from sqlalchemy import inspect as _insp
     from lq_models import ZhixuSchemaMigration
 
