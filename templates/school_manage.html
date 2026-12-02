@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}学校管理中心 · {{ brand }}{% endblock %}
+{% block page_title %}学校管理中心{% endblock %}
+{% block content %}
+<div class="container-fluid py-3" style="max-width:1320px">
+  <div class="p-4 rounded-4 border mb-4" style="background:var(--primary-soft);border-color:var(--border)!important">
+    <div class="small fw-bold text-primary">ZHIXU AI · SCHOOL ADMINISTRATION</div>
+    <h2 class="h4 fw-bold mt-2">学校组织与学生账号</h2>
+    <p class="mb-0 text-secondary">学校数据按租户隔离。先创建学校，再加入教师、关联教师班级，并在确认监护人授权后创建学生独立账号。</p>
+  </div>
+  {% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
+  {% if issued_credentials %}
+  <div class="alert alert-success">
+    <h3 class="h6 fw-bold">学生初始登录凭据（仅显示本次）</h3>
+    <p class="mb-1">学生：{{ issued_credentials.name }}</p>
+    <p class="mb-1">账号：<code>{{ issued_credentials.username }}</code></p>
+    <p class="mb-2">初始密码：<code>{{ issued_credentials.password }}</code></p>
+    <p class="small mb-0">请通过学校认可的安全渠道交付。学生首次登录必须修改密码。离开此页面后不会再次显示。</p>
+  </div>
+  {% endif %}
+  <div class="row g-3">
+    <div class="col-lg-4">
+      <div class="card border-0 shadow-sm rounded-4 p-3 h-100">
+        <h3 class="h6 fw-bold">学校租户</h3>
+        {% if schools %}
+          {% for school in schools %}
+          <a class="d-flex justify-content-between align-items-center border rounded-3 p-3 mb-2 text-decoration-none" href="{{ url_for('zhixu_school_manage',school_id=school.id) }}">
+            <span><strong class="d-block text-body">{{ school.name }}</strong><small class="text-secondary">{{ school.code }} · {{ school.status }}</small></span><i class="bi bi-chevron-right"></i>
+          </a>
+          {% endfor %}
+        {% else %}<p class="small text-secondary">还没有可管理的学校。</p>{% endif %}
+        {% if has_perm('school.manage') %}
+        <hr><form method="post"><input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}"><input type="hidden" name="action" value="create_school">
+          <label class="form-label small fw-semibold">创建学校</label><input class="form-control mb-2" name="name" maxlength="160" required placeholder="例如：知序实验学校">
+          <button class="btn btn-primary w-100">创建学校</button>
+        </form>{% endif %}
+      </div>
+    </div>
+    <div class="col-lg-8">
+      {% if selected %}
+      <div class="card border-0 shadow-sm rounded-4 p-3 mb-3">
+        <div class="d-flex justify-content-between flex-wrap gap-2"><div><h3 class="h5 fw-bold mb-1">{{ selected.name }}</h3><div class="small text-secondary">学校代码：{{ selected.code }}</div></div><span class="badge text-bg-success align-self-start">租户运行中</span></div>
+        <hr><h4 class="h6 fw-bold">教师成员</h4>
+        <div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>账号</th><th>姓名</th><th>角色</th><th>状态</th></tr></thead><tbody>
+        {% for member,user in teachers %}<tr><td>{{ user.username }}</td><td>{{ user.label }}</td><td>{{ member.role }}</td><td>{{ member.status }}</td></tr>{% else %}<tr><td colspan="4" class="text-secondary">尚未添加教师</td></tr>{% endfor %}
+        </tbody></table></div>
+        <form method="post" class="row g-2 align-items-end"><input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}"><input type="hidden" name="action" value="add_teacher"><input type="hidden" name="school_id" value="{{ selected.id }}">
+          <div class="col-md-8"><label class="form-label small">添加已有教师账号</label><select class="form-select" name="username" required><option value="">选择教师账号</option>{% for u in available_teachers %}<option value="{{ u.username }}">{{ u.label }}（{{ u.username }}）</option>{% endfor %}</select></div><div class="col-md-4"><button class="btn btn-outline-primary w-100">添加教师</button></div>
+        </form>
+      </div>
+      <div class="card border-0 shadow-sm rounded-4 p-3 mb-3">
+        <h4 class="h6 fw-bold">学校班级</h4>
+        <div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>班级</th><th>年级</th><th>任课教师</th><th>学生数</th></tr></thead><tbody>
+        {% for link,user in classes %}<tr><td>{{ link.name }}</td><td>{{ link.grade }}</td><td>{{ user.label }}</td><td>{{ (link.teacher_class_id|string) }}</td></tr>{% else %}<tr><td colspan="4" class="text-secondary">尚未关联教师班级</td></tr>{% endfor %}
+        </tbody></table></div>
+        <form method="post" class="row g-2 align-items-end"><input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}"><input type="hidden" name="action" value="link_class"><input type="hidden" name="school_id" value="{{ selected.id }}">
+          <div class="col-md-5"><label class="form-label small">学校教师</label><select class="form-select" name="teacher_id" required><option value="">选择教师</option>{% for member,user in teachers if member.status == 'active' %}<option value="{{ user.id }}">{{ user.label }}（{{ user.username }}）</option>{% endfor %}</select></div>
+          <div class="col-md-5"><label class="form-label small">该教师的班级</label><select class="form-select" name="teacher_class_id" required><option value="">选择教师班级</option>{% for cls in available_teacher_classes %}<option value="{{ cls.id }}">{{ cls.name }} · {{ cls.grade }} · {{ cls.owner_id }}</option>{% endfor %}</select></div><div class="col-md-2"><button class="btn btn-outline-primary w-100">关联</button></div>
+        </form>
+        <p class="small text-secondary mb-0 mt-2">关联时服务端会再次核实班级确实归属于所选教师，不能通过填写其他人的班级 ID 越权。</p>
+      </div>
+      <div class="card border-0 shadow-sm rounded-4 p-3">
+        <h4 class="h6 fw-bold">学生账号与监护人授权</h4>
+        <div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>学生</th><th>登录账号</th><th>状态</th><th>操作</th></tr></thead><tbody>
+        {% for a in accounts %}<tr><td>{{ a.display_name }}</td><td><code>{{ a.username }}</code></td><td>{{ a.status }}{% if not a.guardian_consent_at %} · 无授权{% endif %}</td><td><form method="post" class="d-inline"><input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}"><input type="hidden" name="action" value="reset_student_password"><input type="hidden" name="school_id" value="{{ selected.id }}"><input type="hidden" name="account_id" value="{{ a.id }}"><button class="btn btn-sm btn-outline-primary">重置密码</button></form> <form method="post" class="d-inline" onsubmit="return confirm('确认撤销授权并停用此学生账号？')"><input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}"><input type="hidden" name="action" value="revoke_consent"><input type="hidden" name="school_id" value="{{ selected.id }}"><input type="hidden" name="account_id" value="{{ a.id }}"><button class="btn btn-sm btn-outline-danger">停用</button></form></td></tr>{% else %}<tr><td colspan="4" class="text-secondary">暂无学生账号</td></tr>{% endfor %}
+        </tbody></table></div>
+        <form method="post" class="row g-2 align-items-end"><input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}"><input type="hidden" name="action" value="create_student"><input type="hidden" name="school_id" value="{{ selected.id }}">
+          <div class="col-md-5"><label class="form-label small">学生花名册</label><select class="form-select" name="roster_student_id" required><option value="">选择学生</option>{% for link,student in student_rows %}<option value="{{ student.id }}">{{ link.name }} · {{ student.name }}（ID {{ student.id }}）</option>{% endfor %}</select></div>
+          <div class="col-md-4"><label class="form-label small">学校班级</label><select class="form-select" name="school_class_id" required><option value="">选择班级</option>{% for link,user in classes %}<option value="{{ link.id }}">{{ link.name }} · {{ user.label }}</option>{% endfor %}</select></div>
+          <div class="col-md-3"><button class="btn btn-primary w-100">创建学生账号</button></div>
+          <div class="col-12"><label class="form-check small"><input class="form-check-input" type="checkbox" name="guardian_consent" value="yes" required> 学校已依适用法律及校方流程取得监护人对学生账号和在线学习功能的有效授权，并已留存校内证明。平台仅记录授权版本与时间，不收集监护人联系方式。</label></div>
+        </form>
+      </div>
+      {% else %}
+      <div class="card border-0 shadow-sm rounded-4 p-5 text-center"><i class="bi bi-buildings display-5 text-primary"></i><h3 class="h5 fw-bold mt-3">选择学校或创建学校租户</h3><p class="text-secondary mb-0">学校管理端支持教师成员、班级关联、学生账号、授权撤销与密码重置。</p></div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
