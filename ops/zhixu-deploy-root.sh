@@ -21,14 +21,61 @@ fail(){ printf '\n[知序 AI CI/CD] ERROR: %s\n' "$*" >&2; exit 1; }
 [[ -s "$ASSET_ARCHIVE" ]] || fail "缺少 assets.tar.gz"
 command -v docker >/dev/null 2>&1 || fail "未安装 Docker"
 docker compose version >/dev/null 2>&1 || fail "未安装 Docker Compose"
-command -v rsync >/dev/null 2>&1 || fail "缺少 rsync；请先执行部署环境初始化"
-
 exec 9>/run/lock/zhixu-deploy.lock
 flock -n 9 || fail "已有部署任务正在执行"
 
 mkdir -p "$BACKUP_ROOT" "$APP_DIR/static/updates/windows" "$APP_DIR/static/updates/chrome" \
   "$APP_DIR/static/downloads" "$APP_DIR/data/backups"
 chmod 700 "$BACKUP_ROOT" "$APP_DIR/data" "$APP_DIR/data/backups"
+
+sync_tree() {
+  python3 - "$1" "$2" <<'PY'
+import pathlib, shutil, sys
+src = pathlib.Path(sys.argv[1])
+dst = pathlib.Path(sys.argv[2])
+protected = (".env", ".git", "data", "static/updates", "static/downloads")
+
+def keep(rel):
+    value = rel.as_posix()
+    return any(value == item or value.startswith(item + "/") for item in protected)
+
+def remove(path):
+    if path.is_symlink() or path.is_file():
+        path.unlink()
+    elif path.exists():
+        shutil.rmtree(path)
+
+def sync_dir(source, target, rel=pathlib.PurePosixPath(".")):
+    target.mkdir(parents=True, exist_ok=True)
+    source_items = {p.name: p for p in source.iterdir()}
+    for old in list(target.iterdir()):
+        child_rel = pathlib.PurePosixPath(old.name) if str(rel) == "." else rel / old.name
+        if keep(child_rel):
+            continue
+        if old.name not in source_items:
+            remove(old)
+    for name, item in source_items.items():
+        child_rel = pathlib.PurePosixPath(name) if str(rel) == "." else rel / name
+        if keep(child_rel):
+            continue
+        if item.is_symlink():
+            raise SystemExit("refusing to sync a symbolic link")
+        dest = target / name
+        if item.is_dir():
+            if dest.exists() and not dest.is_dir():
+                remove(dest)
+            sync_dir(item, dest, child_rel)
+        elif item.is_file():
+            if dest.exists() and dest.is_dir():
+                remove(dest)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(item, dest)
+        else:
+            raise SystemExit("refusing to sync a special file")
+
+sync_dir(src, dst)
+PY
+}
 
 validate_archive() {
   python3 - "$1" "$2" <<'PY'
@@ -75,10 +122,7 @@ rollback() {
   log "部署失败，正在恢复上一版代码、运行数据和发布文件"
   mkdir -p "$STAGE/rollback-code"
   tar -xzf "$CODE_BACKUP" -C "$STAGE/rollback-code"
-  rsync -a --delete \
-    --exclude='.env' --exclude='/data/' --exclude='/static/updates/' \
-    --exclude='/static/downloads/' --exclude='/.git/' \
-    "$STAGE/rollback-code/" "$APP_DIR/" || true
+  sync_tree "$STAGE/rollback-code" "$APP_DIR" || true
   tar -xzf "$RUNTIME_BACKUP" -C "$APP_DIR" || true
   cd "$APP_DIR"
   docker compose build zhixu-web || true
@@ -101,10 +145,7 @@ log "验证 Windows 安装包、Chrome 插件、版本及 SHA256/SHA512"
 python3 "$STAGE/source/tools/release_manifest.py" "$INCOMING/assets" --verify
 
 log "安装新版本代码（保护 .env、data、发布目录及用户上传文件）"
-rsync -a --delete \
-  --exclude='.env' --exclude='/data/' --exclude='/static/updates/' \
-  --exclude='/static/downloads/' --exclude='/.git/' \
-  "$STAGE/source/" "$APP_DIR/"
+sync_tree "$STAGE/source" "$APP_DIR"
 
 mkdir -p "$APP_DIR/static/updates/windows" "$APP_DIR/static/updates/chrome" "$APP_DIR/static/downloads"
 cp -f "$INCOMING/assets/release.json" "$APP_DIR/static/updates/release.json"
