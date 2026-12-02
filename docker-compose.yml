@@ -72,6 +72,7 @@ services:
       start_period: 120s
     networks:
       - zhixu-private
+      - zhixu-egress
 
 volumes:
   zhixu_mysql_data:
@@ -80,4 +81,7 @@ volumes:
 networks:
   zhixu-private:
     name: zhixu-private
-    internal: false
+    internal: true
+  zhixu-egress:
+    name: zhixu-egress
+    driver: bridge
