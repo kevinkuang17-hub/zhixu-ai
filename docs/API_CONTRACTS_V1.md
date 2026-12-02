@@ -1,73 +1,53 @@
-# 知序 AI V1 API 契约：学校管理与学生端预留接口
+# 知序 AI V1 学校管理与学生门户接口边界
 
-版本：V1（接口边界已建立；业务功能默认关闭）
+## 当前状态
 
-## 设计原则
+学校管理端与学生端真实网页业务已在 V1 分支实现。业务流程与权限模型见 SCHOOL_STUDENT_V1.md。
 
-- 教师端先交付。学校管理端、学生端仅预留稳定 API 边界，不在本版本开放数据读写。
-- 预留接口必须先经过登录态与独立权限检查；未登录返回 401，无权限返回 403，已授权但业务尚未启用返回 501。
-- 501 响应统一使用 JSON，包含 `error=capability_not_enabled`、`capability` 和文档位置。
-- 预留接口不查询、不返回教师、班级、学生、作业或成绩数据；POST 不创建任何业务记录。
-- Cookie 会话的 POST 必须通过 CSRF 校验，提交 `X-CSRF-Token` 请求头或表单 `_csrf_token`。只有使用独立哈希令牌校验的阅卷插件接口可以走 Bearer 令牌通道。
-- 不得将教师账号直接当成学生账号，也不得仅凭 URL 中的班级/学生 ID 访问数据。
+## 真实网页路由
 
-## 当前已注册路由
-
-| 方法 | 路径 | 权限 | 当前行为 |
+| 方法 | 路径 | 访问身份 | 作用 |
 |---|---|---|---|
-| GET | `/api/v1/school/overview` | `school.manage` | 501，未开放 |
-| POST | `/api/v1/school/classes` | `school.manage` | 501，不创建数据 |
-| GET | `/api/v1/student/me` | `student.portal` | 501，未开放 |
-| GET | `/api/v1/student/assignments` | `student.portal` | 501，不读取作业 |
-| POST | `/api/v1/student/submissions` | `student.portal` | 501，不接收/保存提交 |
+| GET/POST | /school/manage | 平台管理员、学校所有者/管理员 | 学校、教师成员、班级关联、学生账号与授权 |
+| GET | /school/health | 平台管理员、学校所有者/管理员 | 当前可管理租户的聚合健康统计 |
+| GET/POST | /teacher/school-delivery | 学校教师 | 发布本人已审核作业 |
+| GET/POST | /teacher/school-delivery/{publication_id}/submissions | 发布作业的教师 | 查看本次提交、人工评分与反馈 |
+| GET/POST | /student/login | 学生独立账号 | 学生身份登录 |
+| GET | /student | 学生独立会话 | 个人作业和成绩 |
+| GET/POST | /student/assignment/{publication_id} | 学生独立会话 | 查看本班作业并提交一次 |
+| GET/POST | /student/change-password | 学生独立会话 | 首次登录改密 |
+| POST | /student/logout | 学生独立会话 | 退出 |
 
-## 响应示例
+## 兼容 JSON 路由
 
-未登录：
+以下旧接口继续保持 501，避免把网页工作流误当成已经稳定的外部 API：
 
-```json
-{"ok": false, "error": "authentication_required"}
-```
+| 方法 | 路径 | 当前状态 |
+|---|---|---|
+| GET | /api/v1/school/overview | 501，等待独立 DTO/API 版本化 |
+| POST | /api/v1/school/classes | 501，网页端通过学校租户表创建关联 |
+| GET | /api/v1/student/me | 501，学生网页会话已独立实现 |
+| GET | /api/v1/student/assignments | 501，网页端学生作业列表已实现 |
+| POST | /api/v1/student/submissions | 501，网页端提交流程已实现 |
 
-已登录但无对应权限：
+## 身份、权限和数据隔离
 
-```json
-{"ok": false, "error": "permission_required"}
-```
+- 教师和管理员继续使用 Flask-Login User。
+- 学生使用 ZhixuStudentAccount，不复用教师凭据。
+- 学校所有者/管理员仅能管理其 membership 所属学校；平台管理员拥有平台级支持能力。
+- 教师只能发布自己的 TeacherAssignment，并且只能发布到本人任课且已关联的学校班级。
+- 学生只能查询本人 school_class_id 的发布；提交唯一约束为 publication_id + student_account_id。
+- 学生 DTO 必须剔除答案、解析和评分规则。
+- 学生 POST 使用独立 CSRF token；密码哈希、失败限流、4 小时会话和 session_version 撤销机制均在服务端执行。
+- 学校管理员需确认监护人授权后方可创建学生账号；撤销授权会停用账号并撤销会话。平台不收集监护人联系方式。
 
-已登录且有权限，但功能尚未启用：
+## 错误语义
 
-```json
-{
-  "ok": false,
-  "error": "capability_not_enabled",
-  "capability": "student_portal",
-  "status": "reserved",
-  "message": "该接口已预留，当前版本尚未启用对应业务和数据访问。",
-  "documentation": "https://github.com/kevinkuang17-hub/zhixu-ai/blob/main/docs/API_CONTRACTS_V1.md"
-}
-```
+- 未登录的教师/管理员页面遵循 Flask-Login 行为。
+- 学生未登录跳转至 /student/login。
+- 跨租户或跨教师对象访问返回 403/404，不返回其他租户数据。
+- 重复提交返回 409；过期作业提交返回 403；CSRF 失败返回 400。
 
-## 权限
+## 未来外部 API
 
-- `school.manage`：学校管理端预留权限。
-- `student.portal`：学生端预留权限。
-
-两个权限不会自动授予普通教师。超级管理员可在统一权限中心查看/管理权限，但授予权限不会绕过 501 关闭状态。
-
-## 启用前置条件（不可跳过）
-
-1. 明确学校、校区、班级、教师、学生和监护人之间的数据归属及授权关系。
-2. 建立独立的学校租户与成员关系；不能把现有 `ZhixuClass.owner_id` 教师私有数据直接提升为学校共享数据。
-3. 建立学生身份验证、监护人同意、账号恢复、会话过期和撤销机制；学生身份不能复用教师登录凭据。
-4. 建立学校管理员、教师、学生、监护人角色矩阵和对象级访问控制。
-5. 明确作业发布、撤回、截止时间、提交版本、迟交、评分可见性和教师复核规则。
-6. 完成跨学校 IDOR、越权、CSRF、会话固定、速率限制、数据导出和删除测试。
-7. 完成隐私政策、数据保留、删除与导出流程审查，再通过独立开关启用功能。
-
-## 后续兼容约定
-
-- API 前缀固定为 `/api/v1`；破坏性字段/语义变更必须升主版本。
-- 时间使用带时区的 ISO 8601；分页使用 `limit` 与 `cursor`，服务端设置上限。
-- 写请求应支持幂等键；错误响应提供稳定机器码。
-- 学生端响应默认最小化字段，绝不向学生返回教师内部备注、评分规则草稿或其他学生信息。
+若开放 JSON API，应新增单独的 schema/DTO、幂等键、分页上限、速率限制和 OpenAPI 文档。不得把 HTML form 路由或历史 501 占位接口当成外部 API 契约。
