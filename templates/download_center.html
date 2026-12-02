@@ -14,7 +14,7 @@
           <div class="rounded-3 p-3 bg-primary-subtle text-primary"><i class="bi bi-windows fs-2"></i></div>
           <div><h5 class="mb-1">Windows 桌面客户端</h5><span class="badge text-bg-primary">Windows 10 / 11</span></div>
         </div>
-        <div class="fs-4 fw-bold mb-1">{% if win_ready %}V{{ win_version }}{% else %}自动发布版本{% endif %}</div>
+        <div class="fs-4 fw-bold mb-1">{% if win_ready %}V{{ win_version }}{% else %}尚未发布{% endif %}</div>
         <div class="text-muted small mb-3">{{ win_notes or '知序 AI 官方桌面客户端' }}</div>
         {% if win_ready %}
           <div class="small text-muted mb-3">文件：{{ win_name }} · {{ (win_size / 1048576)|round(1) }} MB</div>
@@ -28,10 +28,10 @@
       <div class="card border-0 shadow-sm rounded-4 h-100 p-4">
         <div class="d-flex align-items-center gap-3 mb-3">
           <div class="rounded-3 p-3 bg-success-subtle text-success"><i class="bi bi-puzzle fs-2"></i></div>
-          <div><h5 class="mb-1">Chrome AI 智能阅卷插件</h5><span class="badge text-bg-success">Chrome Manifest V3</span></div>
+          <div><h5 class="mb-1">{{ brand }} 智能阅卷插件</h5><span class="badge text-bg-success">Chrome Manifest V3</span></div>
         </div>
-        <div class="fs-4 fw-bold mb-1">V{{ chrome_version }}</div>
-        <div class="text-muted small mb-3">独立浏览器扩展，阅卷记录统一保存至知序 AI 后台。</div>
+        <div class="fs-4 fw-bold mb-1">{% if chrome_ready %}V{{ chrome_version }}{% else %}尚未发布{% endif %}</div>
+        <div class="text-muted small mb-3">独立浏览器扩展，阅卷记录统一保存至 {{ brand }} 后台。</div>
         {% if chrome_ready %}
           <div class="small text-muted mb-3">ZIP 文件 · {{ (chrome_size / 1024)|round(0)|int }} KB</div>
           <a download class="btn btn-success w-100" href="{{ url_for('download_chrome_extension') }}"><i class="bi bi-download me-2"></i>下载 Chrome 插件</a>
