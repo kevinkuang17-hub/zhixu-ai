@@ -77,7 +77,7 @@ LQ_PERMS = [
     ('lockquiz.view', '家庭答题 · 查看'), ('lockquiz.edit', '家庭答题 · 设置 / 设备'), ('lockquiz.reward', '家庭答题 · 奖励设置'),
     ('lockquiz.redeem', '家庭答题 · 兑换'), ('lockquiz.face_review', '家庭答题 · 人脸复核'), ('lockquiz.global_cfg', '家庭答题 · 全局设置'),
     ('lockquiz.all_family', '家庭答题 · 查看全部家庭'), ('lqfam.view', '家庭打卡 · 查看'), ('lqfam.report', '家庭打卡 · 报表'),
-    ('lqfam.pet', '家庭打卡 · 宠物设置'), ('lqfam.shop', '家庭打卡 · 商城'), ('netmon.view', '远程开机 · 选路由器'), ('grading.use', 'AI 智能阅卷 · 使用'), ('grading.review', 'AI 智能阅卷 · 复核'), ('grading.export', 'AI 智能阅卷 · 导出'), ('teaching.plan', 'AI 智能备课 · 生成教案'), ('teaching.questions', 'AI 智能出题 · 生成试题'), ('teaching.analytics', '教学数据 · 学情分析'), ('teaching.assignments', '教师作业 · 创建与管理'), ('teaching.question_bank', '教师题库 · 管理题目'), ('school.manage', '学校管理 · 预留接口'), ('student.portal', '学生端 · 预留接口'),
+    ('lqfam.pet', '家庭打卡 · 宠物设置'), ('lqfam.shop', '家庭打卡 · 商城'), ('netmon.view', '远程开机 · 选路由器'), ('grading.use', 'AI 智能阅卷 · 使用'), ('grading.review', 'AI 智能阅卷 · 复核'), ('grading.export', 'AI 智能阅卷 · 导出'), ('teaching.plan', 'AI 智能备课 · 生成教案'), ('teaching.questions', 'AI 智能出题 · 生成试题'), ('teaching.analytics', '教学数据 · 学情分析'), ('teaching.assignments', '教师作业 · 创建与管理'), ('teaching.question_bank', '教师题库 · 管理题目'), ('school.manage', '学校管理 · 租户与成员管理'), ('student.portal', '学生端 · 学习门户'),
 ]
 
 
@@ -1205,6 +1205,107 @@ class TeacherAssignment(db.Model):
     status = db.Column(db.String(16), nullable=False, default='draft', index=True)
     created_at = db.Column(db.DateTime, default=local_now, nullable=False, index=True)
     updated_at = db.Column(db.DateTime, default=local_now, nullable=False)
+
+
+# ═══════ 知序 AI V1 · 学校租户与学生门户真实业务 ═══════
+class ZhixuSchool(db.Model):
+    __tablename__ = 'zhixu_school'
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(120), nullable=False, index=True)
+    code = db.Column(db.String(24), nullable=False, unique=True, index=True)
+    status = db.Column(db.String(16), nullable=False, default='active', index=True)
+    created_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False, index=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=local_now)
+
+
+class ZhixuSchoolMembership(db.Model):
+    __tablename__ = 'zhixu_school_membership'
+    __table_args__ = (db.UniqueConstraint('school_id', 'user_id', name='uq_school_member'),)
+    id = db.Column(db.Integer, primary_key=True)
+    school_id = db.Column(db.Integer, db.ForeignKey('zhixu_school.id'), nullable=False, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False, index=True)
+    role = db.Column(db.String(20), nullable=False, default='teacher')
+    status = db.Column(db.String(16), nullable=False, default='active', index=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=local_now)
+    user = db.relationship('User', foreign_keys=[user_id])
+    school = db.relationship('ZhixuSchool', foreign_keys=[school_id])
+
+
+class ZhixuSchoolClass(db.Model):
+    __tablename__ = 'zhixu_school_class'
+    __table_args__ = (db.UniqueConstraint('school_id', 'name', name='uq_school_class_name'),)
+    id = db.Column(db.Integer, primary_key=True)
+    school_id = db.Column(db.Integer, db.ForeignKey('zhixu_school.id'), nullable=False, index=True)
+    name = db.Column(db.String(80), nullable=False)
+    grade = db.Column(db.String(40), nullable=False, default='')
+    homeroom_teacher_id = db.Column(db.Integer, db.ForeignKey('user.id'), index=True)
+    status = db.Column(db.String(16), nullable=False, default='active', index=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=local_now)
+    school = db.relationship('ZhixuSchool', foreign_keys=[school_id])
+    homeroom_teacher = db.relationship('User', foreign_keys=[homeroom_teacher_id])
+
+
+class ZhixuSchoolStudent(db.Model):
+    __tablename__ = 'zhixu_school_student'
+    __table_args__ = (
+        db.UniqueConstraint('school_id', 'student_no', name='uq_school_student_no'),
+        db.UniqueConstraint('user_id', name='uq_school_student_user'),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    school_id = db.Column(db.Integer, db.ForeignKey('zhixu_school.id'), nullable=False, index=True)
+    class_id = db.Column(db.Integer, db.ForeignKey('zhixu_school_class.id'), nullable=False, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False, index=True)
+    student_no = db.Column(db.String(40), nullable=False)
+    display_name = db.Column(db.String(80), nullable=False)
+    status = db.Column(db.String(16), nullable=False, default='active', index=True)
+    guardian_consent_verified_at = db.Column(db.DateTime, nullable=False)
+    guardian_consent_verified_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    guardian_consent_reference = db.Column(db.String(80), nullable=False)
+    guardian_consent_revoked_at = db.Column(db.DateTime)
+    created_at = db.Column(db.DateTime, nullable=False, default=local_now)
+    user = db.relationship('User', foreign_keys=[user_id])
+    school = db.relationship('ZhixuSchool', foreign_keys=[school_id])
+    classroom = db.relationship('ZhixuSchoolClass', foreign_keys=[class_id])
+    consent_verifier = db.relationship('User', foreign_keys=[guardian_consent_verified_by_id])
+
+
+class ZhixuSchoolAssignment(db.Model):
+    __tablename__ = 'zhixu_school_assignment'
+    id = db.Column(db.Integer, primary_key=True)
+    school_id = db.Column(db.Integer, db.ForeignKey('zhixu_school.id'), nullable=False, index=True)
+    class_id = db.Column(db.Integer, db.ForeignKey('zhixu_school_class.id'), nullable=False, index=True)
+    teacher_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False, index=True)
+    source_assignment_id = db.Column(db.Integer, db.ForeignKey('teacher_assignment.id'), index=True)
+    title = db.Column(db.String(160), nullable=False)
+    subject = db.Column(db.String(80), default='')
+    instructions = db.Column(db.String(1000), default='')
+    questions_json = db.Column(db.Text, nullable=False, default='[]')
+    answer_key_json = db.Column(db.Text, nullable=False, default='{}')
+    due_at = db.Column(db.DateTime, index=True)
+    status = db.Column(db.String(16), nullable=False, default='published', index=True)
+    published_at = db.Column(db.DateTime, nullable=False, default=local_now)
+    created_at = db.Column(db.DateTime, nullable=False, default=local_now)
+    school = db.relationship('ZhixuSchool', foreign_keys=[school_id])
+    classroom = db.relationship('ZhixuSchoolClass', foreign_keys=[class_id])
+    teacher = db.relationship('User', foreign_keys=[teacher_id])
+
+
+class ZhixuSchoolSubmission(db.Model):
+    __tablename__ = 'zhixu_school_submission'
+    __table_args__ = (db.UniqueConstraint('assignment_id', 'student_id', name='uq_assignment_student_submission'),)
+    id = db.Column(db.Integer, primary_key=True)
+    assignment_id = db.Column(db.Integer, db.ForeignKey('zhixu_school_assignment.id'), nullable=False, index=True)
+    student_id = db.Column(db.Integer, db.ForeignKey('zhixu_school_student.id'), nullable=False, index=True)
+    answers_json = db.Column(db.Text, nullable=False, default='{}')
+    status = db.Column(db.String(16), nullable=False, default='submitted', index=True)
+    submitted_at = db.Column(db.DateTime, nullable=False, default=local_now, index=True)
+    score = db.Column(db.Float)
+    feedback = db.Column(db.String(1000), default='')
+    reviewed_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), index=True)
+    reviewed_at = db.Column(db.DateTime)
+    assignment = db.relationship('ZhixuSchoolAssignment', foreign_keys=[assignment_id])
+    student = db.relationship('ZhixuSchoolStudent', foreign_keys=[student_id])
+    reviewer = db.relationship('User', foreign_keys=[reviewed_by_id])
 
 
 # ═══════ 知序 AI · AI 阅卷中心 ═══════

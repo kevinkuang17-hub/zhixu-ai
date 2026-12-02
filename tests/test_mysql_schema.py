@@ -23,6 +23,8 @@ class MySQLSchemaSmokeTests(unittest.TestCase):
                 "user", "setting", "audit_log", "user_consent",
                 "zhixu_class", "zhixu_student", "zhixu_point_ledger",
                 "zhixu_evaluation", "zhixu_shop_item", "zhixu_shop_order",
+                "zhixu_school", "zhixu_school_membership", "zhixu_school_class",
+                "zhixu_school_student", "zhixu_school_assignment", "zhixu_school_submission",
             ):
                 self.assertIn(required, names)
         finally:
