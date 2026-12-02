@@ -1848,7 +1848,7 @@ def teacher_assignment_publish(assignment_id):
             (source.subject or '综合练习').strip()[:80] or '综合练习',
             (' 截止时间：' + due_at.strftime('%Y-%m-%d %H:%M') + '。') if due_at else ''),
         category='homework', status='published', published_at=now,
-        expires_at=due_at if due_at and due_at > now else None)
+        expires_at=due_at if due_at and due_at > now else now + timedelta(days=30))
     db.session.add(homework_notice)
     source.status = 'published'
     source.updated_at = now
