@@ -16,16 +16,20 @@ import struct
 import threading
 import time
 import traceback
-from datetime import timedelta
+import urllib.error
+import urllib.request
+from datetime import datetime, timedelta
 
 from flask import abort, flash, g, jsonify, redirect, render_template, request, send_from_directory, session, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 from werkzeug.security import check_password_hash, generate_password_hash
+from sqlalchemy import func
 
 import lq_app as A
 import lq_std
 from lq_models import (db, AuditLog, LoginFailLog, LoginTicket, LqNotice, LQ_PERMS, Setting, TrustDevice, User, AiTokenUsage, AiCallLog,
-                       LqDevice, LqExam, LqUpdate, UserConsent, GradingApiToken, GradingRecord)
+                       LqDevice, LqExam, LqUpdate, UserConsent, GradingApiToken, GradingRecord,
+                       ZhixuClass, ZhixuStudent, ZhixuPointLedger, ZhixuEvaluation, ZhixuShopOrder)
 
 app = A.app
 log = A.log
@@ -215,6 +219,78 @@ def _idle_gate():
         r.headers['X-OT-Relogin'] = '1'
         return r
     return None
+
+
+def _csrf_value():
+    token = session.get('_zhixu_csrf_token')
+    if not token:
+        token = secrets.token_urlsafe(32)
+        session['_zhixu_csrf_token'] = token
+    return token
+
+
+@app.context_processor
+def _csrf_template_context():
+    if not getattr(current_user, 'is_authenticated', False):
+        return {'csrf_token_value': ''}
+    return {'csrf_token_value': _csrf_value()}
+
+
+@app.before_request
+def _zhixu_csrf_guard():
+    """Protect cookie-authenticated unsafe requests; API bearer tokens remain independent."""
+    if request.method in ('GET', 'HEAD', 'OPTIONS', 'TRACE'):
+        return None
+    if not getattr(current_user, 'is_authenticated', False):
+        return None
+    if (request.headers.get('Authorization') or '').lower().startswith('bearer '):
+        return None
+    expected = session.get('_zhixu_csrf_token') or ''
+    supplied = request.headers.get('X-CSRF-Token') or request.form.get('_csrf_token') or ''
+    if not expected or not supplied or not hmac.compare_digest(str(expected), str(supplied)):
+        abort(400, description='CSRF 校验失败，请刷新页面后重试')
+    return None
+
+
+def _persist_brand_config_to_github(brand_name):
+    """Persist admin-edited brand settings so the normal main-branch pipeline rebuilds clients."""
+    token = (os.environ.get('ZHIXU_GITHUB_TOKEN') or '').strip()
+    repository = (os.environ.get('ZHIXU_GITHUB_REPOSITORY') or 'kevinkuang17-hub/zhixu-ai').strip()
+    if not token:
+        return False, '未配置仓库写入凭据；网站已即时更新，客户端/插件待配置后同步'
+    if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repository):
+        return False, 'GitHub 仓库配置格式不正确'
+    api = 'https://api.github.com/repos/%s/contents/branding.json' % repository
+    headers = {
+        'Accept': 'application/vnd.github+json',
+        'Authorization': 'Bearer ' + token,
+        'X-GitHub-Api-Version': '2022-11-28',
+        'User-Agent': 'Zhixu-AI-Brand-Sync',
+    }
+    try:
+        req = urllib.request.Request(api + '?ref=main', headers=headers, method='GET')
+        with urllib.request.urlopen(req, timeout=12) as response:
+            current = json.loads(response.read().decode('utf-8'))
+        config = json.loads(base64.b64decode(current.get('content', '')).decode('utf-8'))
+        if config.get('name') == brand_name:
+            return True, '品牌配置已与 GitHub 一致'
+        config['name'] = brand_name
+        body = json.dumps({
+            'message': 'chore: sync product brand from admin settings',
+            'content': base64.b64encode((json.dumps(config, ensure_ascii=False, indent=2) + '\n').encode()).decode(),
+            'sha': current['sha'],
+            'branch': 'main',
+        }).encode()
+        req = urllib.request.Request(api, data=body, headers={**headers, 'Content-Type': 'application/json'}, method='PUT')
+        with urllib.request.urlopen(req, timeout=15) as response:
+            result = json.loads(response.read().decode('utf-8'))
+        if not result.get('commit', {}).get('sha'):
+            return False, 'GitHub 未确认品牌配置提交'
+        return True, '品牌配置已提交，自动构建与发布已触发'
+    except Exception:
+        # Never log or return request headers, tokens, raw API errors, or user-provided secrets.
+        log.warning('GitHub brand sync failed; check repository token permissions and branch policy')
+        return False, 'GitHub 自动同步未成功；请检查仓库令牌权限及 main 分支保护设置'
 
 
 
