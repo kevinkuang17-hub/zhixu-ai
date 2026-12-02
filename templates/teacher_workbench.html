@@ -81,8 +81,8 @@
       {% for notice in notices %}<div class="tw-alert"><i class="bi bi-lightbulb me-1 text-primary"></i>{{ notice }}</div>{% endfor %}
       <div class="tw-actions">
         <a class="tw-primary" href="{{ url_for('zhixu_class_pets') }}">班级与积分</a>
-        <a class="tw-secondary" href="{{ url_for('grading_center') }}">AI 智能阅卷</a>
-        <a class="tw-secondary" href="{{ url_for('lq_report') }}">学习报表</a>
+        {% if current_user.has_perm('grading.use') %}<a class="tw-secondary" href="{{ url_for('grading_center') }}">AI 智能阅卷</a>{% endif %}
+        {% if current_user.has_perm('lockquiz.view') %}<a class="tw-secondary" href="{{ url_for('lq_report') }}">学习报表</a>{% endif %}
       </div>
     </div>
   </section>
