@@ -1327,6 +1327,39 @@ class ZhixuStudentMistake(db.Model):
     assignment = db.relationship('ZhixuSchoolAssignment', foreign_keys=[assignment_id])
 
 
+
+
+class ZhixuStudentLearningPlanItem(db.Model):
+    """A student's weekly, reproducible learning-plan task with explicit completion state."""
+    __tablename__ = 'zhixu_student_learning_plan_item'
+    __table_args__ = (
+        db.UniqueConstraint('student_id', 'plan_week', 'source_key',
+                            name='uq_student_learning_plan_week_source'),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    school_id = db.Column(db.Integer, db.ForeignKey('zhixu_school.id'), nullable=False, index=True)
+    class_id = db.Column(db.Integer, db.ForeignKey('zhixu_school_class.id'), nullable=False, index=True)
+    student_id = db.Column(db.Integer, db.ForeignKey('zhixu_school_student.id'), nullable=False, index=True)
+    plan_week = db.Column(db.String(10), nullable=False, index=True)
+    source_key = db.Column(db.String(64), nullable=False)
+    subject = db.Column(db.String(80), nullable=False, default='')
+    knowledge_point = db.Column(db.String(120), nullable=False, default='')
+    title = db.Column(db.String(180), nullable=False)
+    description = db.Column(db.String(1000), nullable=False, default='')
+    target_minutes = db.Column(db.Integer, nullable=False, default=20)
+    priority = db.Column(db.Integer, nullable=False, default=3, index=True)
+    status = db.Column(db.String(16), nullable=False, default='todo', index=True)
+    source_accuracy = db.Column(db.Float)
+    source_attempts = db.Column(db.Integer, nullable=False, default=0)
+    due_date = db.Column(db.Date, nullable=False, index=True)
+    completed_at = db.Column(db.DateTime)
+    created_at = db.Column(db.DateTime, nullable=False, default=local_now)
+    updated_at = db.Column(db.DateTime, nullable=False, default=local_now, onupdate=local_now)
+    school = db.relationship('ZhixuSchool', foreign_keys=[school_id])
+    classroom = db.relationship('ZhixuSchoolClass', foreign_keys=[class_id])
+    student = db.relationship('ZhixuSchoolStudent', foreign_keys=[student_id])
+
+
 class ZhixuSchoolSubmission(db.Model):
     __tablename__ = 'zhixu_school_submission'
     __table_args__ = (db.UniqueConstraint('assignment_id', 'student_id', name='uq_assignment_student_submission'),)
