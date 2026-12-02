@@ -978,7 +978,7 @@ def teacher_assignment_publish(assignment_id):
     for idx, question in enumerate(questions):
         if not isinstance(question, dict):
             continue
-        visible.append({k: v for k, v in question.items() if k not in ('answer', 'explanation', 'analysis', 'correct_answer')})
+        visible.append({k: v for k, v in question.items() if k not in ('answer', 'explanation', 'analysis', 'correct_answer', 'rubric', 'grading_criteria', 'score_guide', 'teacher_note', 'teacher_feedback')})
         points = float(question.get('points') or 1)
         answer_key[str(idx)] = {'answer': question.get('answer', ''), 'explanation': question.get('explanation', ''), 'points': points}
         total += points
