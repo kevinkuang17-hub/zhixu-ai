@@ -30,6 +30,9 @@ def main():
 
     target = create_engine(target_uri, pool_pre_ping=True, pool_recycle=1800)
     source_path = Path(args.source)
+    if not source_path.is_file():
+        candidates = [Path("/data/instance/lockquiz.db"), Path("/data/instance/zhixu-ai.db")]
+        source_path = next((p for p in candidates if p.is_file() and p.stat().st_size), source_path)
     source = None
     if source_path.is_file() and source_path.stat().st_size:
         source = create_engine("sqlite:///" + str(source_path.resolve()))
@@ -53,36 +56,36 @@ def main():
         if source is not None:
             source_meta = MetaData()
             source_meta.reflect(bind=source)
-            with target.connect() as conn:
-                conn.exec_driver_sql("SET FOREIGN_KEY_CHECKS=0")
             try:
-                with target.begin() as conn:
-                    for target_table in db.metadata.sorted_tables:
-                        source_table = source_meta.tables.get(target_table.name)
-                        if source_table is None:
-                            continue
-                        target_cols = {col.name for col in target_table.columns}
-                        common = [col.name for col in source_table.columns if col.name in target_cols]
-                        if not common:
-                            continue
-                        rows = source.connect().execute(
-                            select(*(source_table.c[name] for name in common))
-                        )
-                        batch = []
-                        count = 0
-                        for row in rows:
-                            batch.append({name: row._mapping[name] for name in common})
-                            if len(batch) >= 500:
+                with target.connect() as conn:
+                    conn.exec_driver_sql("SET FOREIGN_KEY_CHECKS=0")
+                    conn.commit()
+                    with conn.begin():
+                        for target_table in db.metadata.sorted_tables:
+                            source_table = source_meta.tables.get(target_table.name)
+                            if source_table is None:
+                                continue
+                            target_cols = {col.name for col in target_table.columns}
+                            common = [col.name for col in source_table.columns if col.name in target_cols]
+                            if not common:
+                                continue
+                            rows = source.connect().execute(
+                                select(*(source_table.c[name] for name in common))
+                            )
+                            batch = []
+                            count = 0
+                            for row in rows:
+                                batch.append({name: row._mapping[name] for name in common})
+                                if len(batch) >= 500:
+                                    conn.execute(insert(target_table), batch)
+                                    count += len(batch)
+                                    batch.clear()
+                            if batch:
                                 conn.execute(insert(target_table), batch)
                                 count += len(batch)
-                                batch.clear()
-                        if batch:
-                            conn.execute(insert(target_table), batch)
-                            count += len(batch)
-                        imported[target_table.name] = count
-            finally:
-                with target.connect() as conn:
-                    conn.exec_driver_sql("SET FOREIGN_KEY_CHECKS=1")
+                            imported[target_table.name] = count
+                        conn.exec_driver_sql("SET FOREIGN_KEY_CHECKS=1")
+                    conn.commit()
         marker.parent.mkdir(parents=True, exist_ok=True)
         marker.write_text("mysql-only\n", encoding="utf-8")
         print("MySQL schema ready. Imported rows: " + repr(imported))
