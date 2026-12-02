@@ -68,7 +68,9 @@ jobs:
           test -s tools/publish_chrome_store.py
       - name: Validate operational shell scripts
         run: bash -n ops/zhixu-deploy-root.sh ops/setup-github-deploy.sh ops/zhixu-backup.sh manage.sh
-      - name: Run release manifest unit tests
+      - name: Install MySQL schema test dependencies
+        run: pip install "SQLAlchemy>=2,<3" "Flask-SQLAlchemy>=3,<4" Flask-Login PyMySQL
+      - name: Run release manifest and MySQL schema tests
         run: python -m unittest discover -s tests -v
       - name: Check desktop JavaScript syntax
         run: node --check desktop/main.js
