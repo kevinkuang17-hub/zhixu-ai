@@ -48,6 +48,8 @@ class SchoolExamBatch23Tests(unittest.TestCase):
         self.assertIn("starts_at < exam.starts_at", route)
         self.assertIn("ends_at > exam.ends_at", route)
         self.assertIn("duration_minutes", route)
+        self.assertIn("schedule_conflict", route)
+        self.assertIn("ZhixuSchoolExamSubject.ends_at > starts_at", route)
 
     def test_subject_teacher_and_student_must_belong_to_same_school(self):
         route = self.route_source()
@@ -62,6 +64,7 @@ class SchoolExamBatch23Tests(unittest.TestCase):
         self.assertIn("seat_number > room.capacity", route)
         self.assertIn("uq_school_exam_seat", self.model_source("ZhixuSchoolExamCandidate"))
         self.assertIn("occupied", route)
+        self.assertIn(".with_for_update().first()", route)
 
     def test_exam_publication_requires_subject_schedule(self):
         route = self.route_source()
