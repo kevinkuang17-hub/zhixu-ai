@@ -54,10 +54,29 @@ def generate(root):
     return dict(windows=info(win, version), chrome=info(chrome, cv))
 
 
+def verify(root):
+    root = Path(root)
+    manifest_path = root / 'release.json'
+    try:
+        stored = json.loads(manifest_path.read_text(encoding='utf-8'))
+    except (OSError, ValueError) as exc:
+        raise ValueError('Missing or invalid release.json') from exc
+    actual = generate(root)
+    if stored != actual:
+        raise ValueError('Release manifest does not match the build artifacts')
+    return True
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('root', type=Path)
+    parser.add_argument('--verify', action='store_true')
     args = parser.parse_args()
-    report = generate(args.root)
-    path = args.root / 'release.json'
-    path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    if args.verify:
+        verify(args.root)
+        print('Release manifest and all artifact hashes verified.')
+    else:
+        report = generate(args.root)
+        path = args.root / 'release.json'
+        path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+        print(path)
