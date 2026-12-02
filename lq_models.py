@@ -1534,6 +1534,97 @@ class ZhixuSchoolTimetableSlot(db.Model):
     creator = db.relationship('User', foreign_keys=[created_by_id])
 
 
+
+
+class ZhixuSchoolExam(db.Model):
+    """A school-owned examination event."""
+    __tablename__ = 'zhixu_school_exam'
+    __table_args__ = (db.UniqueConstraint('school_id', 'title', 'starts_at', name='uq_school_exam_title_start'),)
+    id = db.Column(db.Integer, primary_key=True)
+    school_id = db.Column(db.Integer, db.ForeignKey('zhixu_school.id'), nullable=False, index=True)
+    term_id = db.Column(db.Integer, db.ForeignKey('zhixu_school_term.id'), nullable=False, index=True)
+    title = db.Column(db.String(160), nullable=False)
+    exam_type = db.Column(db.String(40), nullable=False, default='期中考试')
+    starts_at = db.Column(db.DateTime, nullable=False, index=True)
+    ends_at = db.Column(db.DateTime, nullable=False, index=True)
+    status = db.Column(db.String(16), nullable=False, default='draft', index=True)
+    created_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=local_now)
+    school = db.relationship('ZhixuSchool', foreign_keys=[school_id])
+    term = db.relationship('ZhixuSchoolTerm', foreign_keys=[term_id])
+    creator = db.relationship('User', foreign_keys=[created_by_id])
+
+
+class ZhixuSchoolExamSubject(db.Model):
+    """A scheduled subject paper for a class within an exam."""
+    __tablename__ = 'zhixu_school_exam_subject'
+    __table_args__ = (
+        db.UniqueConstraint('exam_id', 'class_id', 'subject_id', name='uq_school_exam_class_subject'),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    school_id = db.Column(db.Integer, db.ForeignKey('zhixu_school.id'), nullable=False, index=True)
+    exam_id = db.Column(db.Integer, db.ForeignKey('zhixu_school_exam.id'), nullable=False, index=True)
+    class_id = db.Column(db.Integer, db.ForeignKey('zhixu_school_class.id'), nullable=False, index=True)
+    subject_id = db.Column(db.Integer, db.ForeignKey('zhixu_school_subject.id'), nullable=False, index=True)
+    teacher_id = db.Column(db.Integer, db.ForeignKey('user.id'), index=True)
+    starts_at = db.Column(db.DateTime, nullable=False, index=True)
+    ends_at = db.Column(db.DateTime, nullable=False)
+    duration_minutes = db.Column(db.Integer, nullable=False, default=60)
+    max_score = db.Column(db.Float, nullable=False, default=100)
+    status = db.Column(db.String(16), nullable=False, default='scheduled', index=True)
+    created_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=local_now)
+    school = db.relationship('ZhixuSchool', foreign_keys=[school_id])
+    exam = db.relationship('ZhixuSchoolExam', foreign_keys=[exam_id])
+    classroom = db.relationship('ZhixuSchoolClass', foreign_keys=[class_id])
+    subject = db.relationship('ZhixuSchoolSubject', foreign_keys=[subject_id])
+    teacher = db.relationship('User', foreign_keys=[teacher_id])
+    creator = db.relationship('User', foreign_keys=[created_by_id])
+
+
+class ZhixuSchoolExamRoom(db.Model):
+    """An examination room and its seat capacity for one exam."""
+    __tablename__ = 'zhixu_school_exam_room'
+    __table_args__ = (db.UniqueConstraint('exam_id', 'room_name', name='uq_school_exam_room_name'),)
+    id = db.Column(db.Integer, primary_key=True)
+    school_id = db.Column(db.Integer, db.ForeignKey('zhixu_school.id'), nullable=False, index=True)
+    exam_id = db.Column(db.Integer, db.ForeignKey('zhixu_school_exam.id'), nullable=False, index=True)
+    room_name = db.Column(db.String(80), nullable=False)
+    location = db.Column(db.String(160), nullable=False, default='')
+    capacity = db.Column(db.Integer, nullable=False, default=30)
+    status = db.Column(db.String(16), nullable=False, default='active', index=True)
+    created_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=local_now)
+    school = db.relationship('ZhixuSchool', foreign_keys=[school_id])
+    exam = db.relationship('ZhixuSchoolExam', foreign_keys=[exam_id])
+    creator = db.relationship('User', foreign_keys=[created_by_id])
+
+
+class ZhixuSchoolExamCandidate(db.Model):
+    """A student roster and seat assignment scoped to an exam."""
+    __tablename__ = 'zhixu_school_exam_candidate'
+    __table_args__ = (
+        db.UniqueConstraint('exam_id', 'student_id', name='uq_school_exam_candidate'),
+        db.UniqueConstraint('exam_id', 'room_id', 'seat_number', name='uq_school_exam_seat'),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    school_id = db.Column(db.Integer, db.ForeignKey('zhixu_school.id'), nullable=False, index=True)
+    exam_id = db.Column(db.Integer, db.ForeignKey('zhixu_school_exam.id'), nullable=False, index=True)
+    student_id = db.Column(db.Integer, db.ForeignKey('zhixu_school_student.id'), nullable=False, index=True)
+    class_id = db.Column(db.Integer, db.ForeignKey('zhixu_school_class.id'), nullable=False, index=True)
+    room_id = db.Column(db.Integer, db.ForeignKey('zhixu_school_exam_room.id'), nullable=False, index=True)
+    seat_number = db.Column(db.Integer, nullable=False)
+    status = db.Column(db.String(16), nullable=False, default='assigned', index=True)
+    created_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=local_now)
+    school = db.relationship('ZhixuSchool', foreign_keys=[school_id])
+    exam = db.relationship('ZhixuSchoolExam', foreign_keys=[exam_id])
+    student = db.relationship('ZhixuSchoolStudent', foreign_keys=[student_id])
+    classroom = db.relationship('ZhixuSchoolClass', foreign_keys=[class_id])
+    room = db.relationship('ZhixuSchoolExamRoom', foreign_keys=[room_id])
+    creator = db.relationship('User', foreign_keys=[created_by_id])
+
+
 class ZhixuSchemaMigration(db.Model):
     """Version ledger for controlled MySQL schema and one-time data migrations."""
     __tablename__ = 'zhixu_schema_migration'
