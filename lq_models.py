@@ -1508,8 +1508,8 @@ class ZhixuSchoolTimetableSlot(db.Model):
     """A weekly timetable slot; class and teacher cannot be double-booked."""
     __tablename__ = 'zhixu_school_timetable_slot'
     __table_args__ = (
-        db.UniqueConstraint('school_id', 'class_id', 'weekday', 'period_no', name='uq_school_class_timetable_period'),
-        db.UniqueConstraint('school_id', 'teacher_id', 'weekday', 'period_no', name='uq_school_teacher_timetable_period'),
+        db.UniqueConstraint('school_id', 'class_id', 'weekday', 'period_no', 'active_slot_key', name='uq_school_class_timetable_period'),
+        db.UniqueConstraint('school_id', 'teacher_id', 'weekday', 'period_no', 'active_slot_key', name='uq_school_teacher_timetable_period'),
     )
     id = db.Column(db.Integer, primary_key=True)
     school_id = db.Column(db.Integer, db.ForeignKey('zhixu_school.id'), nullable=False, index=True)
@@ -1522,6 +1522,7 @@ class ZhixuSchoolTimetableSlot(db.Model):
     ends_at = db.Column(db.String(5), nullable=False)
     room = db.Column(db.String(60), nullable=False, default='')
     status = db.Column(db.String(16), nullable=False, default='active', index=True)
+    active_slot_key = db.Column(db.Integer, nullable=True, default=1)
     created_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
     created_at = db.Column(db.DateTime, nullable=False, default=local_now)
     school = db.relationship('ZhixuSchool', foreign_keys=[school_id])
