@@ -297,7 +297,7 @@ jobs:
             artifact: zhixu-macos-build
           - os: ubuntu-latest
             platform: linux
-            target: AppImage deb
+            target: AppImage
             artifact: zhixu-linux-build
     runs-on: ${{ matrix.os }}
     defaults:
@@ -334,7 +334,6 @@ jobs:
             test -n "$(find dist -maxdepth 1 -name '*.dmg' -print -quit)"
           else
             test -n "$(find dist -maxdepth 1 -name '*.AppImage' -print -quit)"
-            test -n "$(find dist -maxdepth 1 -name '*.deb' -print -quit)"
           fi
           find dist -maxdepth 1 -type f -printf '%f %s bytes\n' || true
       - name: Upload platform build
