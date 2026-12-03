@@ -287,3 +287,13 @@
 - 新增隔离 Chromium Worker：MySQL `FOR UPDATE SKIP LOCKED` 领取、180 秒租约心跳、3 次退避重试、DNS 公网校验与 IP pinning、robots.txt 和同源/路径拦截、协作取消、页面元数据/指纹/截图索引入库。
 - 新增管理员结果页、截图预览和 JSON manifest 下载；独立 Dockerfile/Compose Worker 服务已接入。PR CI 待最终核验；未部署 VPS、未执行生产数据库迁移、未进行 OurTeacher 实站采集。
 
+
+
+## Batch 59 — 家长端宠物成长周报 / 月报（开发 PR）
+
+- 家长宠物页为每个已审核绑定、在籍且监护授权有效的孩子增加本周/本月成长汇总。
+- 汇总指标：真实成长事件数、有记录天数、新增经验、自愿问候数、教师鼓励数。
+- 时间窗口由服务端按本地日期计算；SQL 同时限制 student_id + school_id 和半开区间，避免跨学生、跨学校、跨月统计。
+- 复用 build_growth_report 与 MySQL 事件账本；不新增表、不迁移、不使用 SQLite。
+- 家长端仍然只读，不提供经验/等级/昵称修改入口；监护授权撤回后由现有子女关系过滤停止展示。
+- 更新家长宠物契约测试和模板；CI 待 PR 运行，浏览器端 E2E 与 VPS 部署待后续。

@@ -13,6 +13,15 @@
 .pp-progress{height:11px;border-radius:99px;background:#e8edf5;overflow:hidden}
 .pp-progress span{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#60a5fa,#8b7cf6)}
 .pp-event{padding:12px 0;border-top:1px solid var(--border)}
+.pp-reports{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:16px}
+.pp-report{padding:14px;border:1px solid var(--border);border-radius:14px;background:var(--primary-soft)}
+.pp-report h5{margin:0;font-size:14px;font-weight:850}
+.pp-report small{display:block;margin-top:3px;color:var(--ink-soft);font-size:11px}
+.pp-report-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:12px}
+.pp-report-stat{padding:9px 5px;border-radius:10px;background:var(--surface);text-align:center}
+.pp-report-stat strong{display:block;font-size:19px;font-weight:900}
+.pp-report-stat span{display:block;margin-top:2px;color:var(--ink-soft);font-size:10px}
+@media(max-width:760px){.pp-reports{grid-template-columns:1fr}}
 @media(max-width:760px){.pp-wrap{padding:14px}.pp-grid{grid-template-columns:1fr}.pp-mascot{height:210px;font-size:80px}}
 </style>
 <div class="pp-wrap">
@@ -47,6 +56,23 @@
             </div>
           </div>
         </div>
+        <section class="pp-reports" aria-label="宠物成长周报和月报">
+          {% for report in [child.pet_weekly_report, child.pet_monthly_report] %}
+            {% if report %}
+              <article class="pp-report">
+                <h5>{{ report.label }}</h5>
+                <small>{{ report.range_label }} · 仅供家庭了解成长过程</small>
+                <div class="pp-report-stats">
+                  <div class="pp-report-stat"><strong>{{ report.event_count }}</strong><span>成长记录</span></div>
+                  <div class="pp-report-stat"><strong>{{ report.active_days }}</strong><span>有记录天数</span></div>
+                  <div class="pp-report-stat"><strong>{{ report.experience }}</strong><span>新增经验</span></div>
+                </div>
+                <small>自愿问候 {{ report.greeting_count }} 次 · 教师鼓励 {{ report.teacher_encouragement_count }} 次</small>
+              </article>
+            {% endif %}
+          {% endfor %}
+        </section>
+        <p class="pp-muted mt-2 mb-0">报告仅汇总学校真实成长事件；不进行排名、不要求连续互动，休息或请假不会受到惩罚。</p>
         <div class="mt-3"><h4 class="fw-bold">最近成长记录</h4>
           {% for event in child.pet_events %}
             <div class="pp-event d-flex flex-wrap justify-content-between gap-2"><div><b>{{ event.description or '宠物成长互动' }}</b><div class="pp-muted">{{ event.created_at.strftime('%Y-%m-%d %H:%M') if event.created_at else '' }}</div></div><span class="text-success fw-semibold">+{{ event.experience_delta }} 经验</span></div>
