@@ -35,7 +35,7 @@
 .sp-portrait:before{content:"";position:absolute;inset:7px;border:2px solid #f8d78b;border-radius:14px;pointer-events:none;z-index:2}
 .sp-portrait:after{content:"✦  ✧  ✦";position:absolute;top:24%;left:0;right:0;text-align:center;color:#ffedb3;font-size:19px;letter-spacing:22px;opacity:.85;pointer-events:none}
 .sp-portrait-head{position:absolute;z-index:3;top:17px;left:15px;max-width:78%;padding:7px 13px;border:1px solid #e6c16c;border-radius:9px;background:linear-gradient(110deg,#2c4960,#182f48);color:#ffe3a1;font-weight:900;box-shadow:0 3px 7px #241b143d}
-.sp-portrait-art{position:absolute;inset:48px 13px 48px;display:grid;place-items:center}
+.sp-portrait-art{position:absolute;inset:48px 13px 48px;display:grid;place-items:center}.sp-3d-stage{width:100%;height:100%;min-height:230px}.sp-static-preview{position:absolute;inset:0;display:grid;place-items:center}.sp-static-preview[hidden]{display:none}
 .sp-portrait-art img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 9px 10px #202a2d44)}
 .sp-portrait-emoji{font-size:112px;filter:drop-shadow(0 9px 10px #202a2d44)}
 .sp-portrait-foot{position:absolute;z-index:3;bottom:17px;left:50%;transform:translateX(-50%);white-space:nowrap;padding:7px 17px;border:1px solid #e6c16c;border-radius:999px;background:linear-gradient(110deg,#304f68,#1c334b);color:#ffe5a6;font-size:14px;font-weight:900}
@@ -91,6 +91,7 @@
                         data-pet-code="{{ code }}" data-pet-name="{{ choice[0] }}"
                         data-pet-emoji="{{ choice[1] }}"
                         data-pet-image="{% if image_code %}{{ url_for('static', filename='pets/' ~ image_code ~ '/lv1.webp') }}{% endif %}"
+                        data-pet-look='{{ pet_preview_looks.get(code, {})|tojson|forceescape }}'
                         aria-pressed="{{ 'true' if pet.pet_code==code else 'false' }}">
                   <span class="sp-check" aria-hidden="true">✓</span>
                   <span class="sp-pet-art">
@@ -108,9 +109,14 @@
         <div class="sp-portrait">
           <div class="sp-portrait-head" id="sp-selected-title">{{ pet_choice[0] }}</div>
           <div class="sp-portrait-art">
-            <img id="sp-selected-image" src="{% if pet_image_code %}{{ url_for('static', filename='pets/' ~ pet_image_code ~ '/lv1.webp') }}{% endif %}"
-                 alt="{{ pet_choice[0] }}" {% if not pet_image_code %}hidden{% endif %}>
-            <span class="sp-portrait-emoji" id="sp-selected-emoji" {% if pet_image_code %}hidden{% endif %}>{{ pet_choice[1] }}</span>
+            <div id="student-pet-3d" class="sp-3d-stage" role="img"
+                 aria-label="{{ pet.pet_name }} 的 3D 宠物形象"
+                 data-look='{{ pet_look3d|tojson|forceescape }}'></div>
+            <div id="sp-static-preview" class="sp-static-preview" hidden>
+              <img id="sp-selected-image" src="{% if pet_image_code %}{{ url_for('static', filename='pets/' ~ pet_image_code ~ '/lv1.webp') }}{% endif %}"
+                   alt="{{ pet_choice[0] }}" {% if not pet_image_code %}hidden{% endif %}>
+              <span class="sp-portrait-emoji" id="sp-selected-emoji" {% if pet_image_code %}hidden{% endif %}>{{ pet_choice[1] }}</span>
+            </div>
           </div>
           <div class="sp-portrait-foot">Lv.{{ pet.level }} · 学习伙伴</div>
         </div>
@@ -141,6 +147,8 @@
     {% else %}<div class="sp-empty">还没有成长记录。可以先和宠物打个招呼，开启第一条温暖的记录。</div>{% endfor %}
   </section>
 </div>
+<script src="{{ url_for('static', filename='vendor/three/three.min.js') }}?v=149"></script>
+<script src="{{ url_for('static', filename='pet3d.js') }}?v=3110"></script>
 <script>
 (function(){
   'use strict';
@@ -152,6 +160,28 @@
   var title=document.getElementById('sp-selected-title');
   var image=document.getElementById('sp-selected-image');
   var emoji=document.getElementById('sp-selected-emoji');
+  var stage=document.getElementById('student-pet-3d');
+  var staticPreview=document.getElementById('sp-static-preview');
+  var previewHandle=null;
+  function showStatic(src,em,label){
+    stage.hidden=true;staticPreview.hidden=false;
+    if(src){image.src=src;image.alt=label||'宠物形象';image.hidden=false;emoji.hidden=true;}
+    else{image.removeAttribute('src');image.hidden=true;emoji.textContent=em||'🐾';emoji.hidden=false;}
+  }
+  function mountPreview(look,src,em,label){
+    if(previewHandle){previewHandle.destroy();previewHandle=null;}
+    stage.innerHTML='';
+    var parsed=look;
+    if(typeof parsed==='string'){try{parsed=JSON.parse(parsed);}catch(e){parsed={};}}
+    if(window.Pet3D&&Pet3D.ok()&&parsed&&parsed.sp){
+      try{
+        stage.hidden=false;
+        previewHandle=Pet3D.mount(stage,parsed,{zoom:1.08,drag:true,sway:true,onTap:function(){if(previewHandle)previewHandle.play('happy');}});
+        if(previewHandle){staticPreview.hidden=true;previewHandle.play('happy');return;}
+      }catch(e){previewHandle=null;}
+    }
+    showStatic(src,em,label);
+  }
   function selectCategory(code){
     tabs.forEach(function(tab){var active=tab.dataset.petTab===code;tab.classList.toggle('active',active);tab.setAttribute('aria-pressed',active?'true':'false');});
     panels.forEach(function(panel){panel.hidden=panel.dataset.petPanel!==code;});
@@ -161,14 +191,15 @@
     var code=card.dataset.petCode;
     cards.forEach(function(item){var active=item.dataset.petCode===code;item.classList.toggle('selected',active);item.setAttribute('aria-pressed',active?'true':'false');});
     codeInput.value=code;nameInput.value=card.dataset.petName||'小伙伴';title.textContent=card.dataset.petName||'学习伙伴';
-    var src=card.dataset.petImage||'';
-    if(src){image.src=src;image.alt=card.dataset.petName||'宠物形象';image.hidden=false;emoji.hidden=true;}
-    else{image.removeAttribute('src');image.hidden=true;emoji.textContent=card.dataset.petEmoji||'🐾';emoji.hidden=false;}
+    mountPreview(card.dataset.petLook||'{}',card.dataset.petImage||'',
+      card.dataset.petEmoji||'🐾',card.dataset.petName||'宠物形象');
   }
   tabs.forEach(function(tab){tab.addEventListener('click',function(){selectCategory(tab.dataset.petTab);});});
   cards.forEach(function(card){card.addEventListener('click',function(){selectPet(card);});});
   var selected=cards.find(function(card){return card.dataset.petCode===codeInput.value;});
   if(selected)selectPet(selected);
+  else mountPreview(stage.dataset.look||'{}','','🐾','宠物形象');
+  window.addEventListener('pagehide',function(){if(previewHandle){previewHandle.destroy();previewHandle=null;}});
 })();
 </script>
 {% endblock %}
