@@ -148,6 +148,7 @@
     if (!el || el.nodeType !== 1) return;
     if (el.closest && el.closest('[data-i18n-skip],script,style,textarea,pre,code,[contenteditable="true"]')) return;
     var attrs = ['title','placeholder','aria-label','alt'];
+    if (el.tagName === 'INPUT' && /^(button|submit|reset)$/i.test(el.type)) attrs.push('value');
     var saved = originalAttrs.get(el) || {};
     attrs.forEach(function (attr) {
       if (!el.hasAttribute(attr)) return;
@@ -168,6 +169,8 @@
   function apply(locale) {
     locale = locale === 'en' ? 'en' : 'zh';
     document.documentElement.lang = locale === 'en' ? 'en' : 'zh-CN';
+    if (typeof window.__zhixuOriginalTitle === 'undefined') window.__zhixuOriginalTitle = document.title;
+    document.title = translate(window.__zhixuOriginalTitle, locale);
     translateElement(document.body, locale);
     document.querySelectorAll('[data-zhixu-language]').forEach(function (select) { select.value = locale; });
     window.zhixuLocale = locale;
