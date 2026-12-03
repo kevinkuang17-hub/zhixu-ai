@@ -188,7 +188,7 @@
     </div>
     <div class="spa-forms-grid" id="spa-forms-grid">
       {% for form in pet_growth_forms %}
-        <article class="spa-form-card{% if pet.level >= form.level %} reached{% endif %}{% if form.tier == (pet_growth_forms|selectattr('level', 'le', pet.level)|map(attribute='tier')|list|max if pet_growth_forms|selectattr('level', 'le', pet.level)|list else 1) %} current{% endif %}" data-growth-form="{{ form.tier }}">
+        <article class="spa-form-card{% if pet.level >= form.level %} reached{% endif %}{% if form.tier == pet_current_form %} current{% endif %}" data-growth-form="{{ form.tier }}">
           <div class="spa-form-art" data-growth-art data-look='{{ form.look|tojson|forceescape }}'><span aria-hidden="true">🐾</span></div>
           <div class="spa-form-meta"><b>{{ form.name }}</b><small>成长等级 Lv.{{ form.level }}</small><span class="spa-form-state">{% if pet.level >= form.level %}已达到{% else %}成长预览{% endif %}</span></div>
         </article>

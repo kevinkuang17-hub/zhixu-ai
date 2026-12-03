@@ -2770,6 +2770,7 @@ def student_pet_archive():
             pet.level or 1, True, False, '', {}, 'happy'),
         pet_growth_forms=A.LQP2.forms3d(
             STUDENT_PET_3D_CODES.get(pet.pet_code, 'ragdoll')),
+        pet_current_form=A.LQP2.art_tier(pet.level or 1),
         progress_percent=(100 if pet.level >= 50 else (pet.experience % 10) * 10),
         experience_to_next=(0 if pet.level >= 50 else 10 - (pet.experience % 10))
     )
