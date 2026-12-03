@@ -1,5 +1,5 @@
 {% extends "auth_base.html" %}
-{% block title %}家长登录{% endblock %}
+{% block title %}统一登录{% endblock %}
 {% block head_extra %}
 <style>
 :root{--login-primary:#2563eb;--login-primary-dark:#1d4ed8;--login-bg:#f3f6fb;--login-card:#fff;--login-ink:#172033;--login-muted:#64748b;--login-line:#e5eaf2;--login-tint:#eff6ff}
@@ -47,33 +47,33 @@ html[data-zhixu-theme="dark"] .login-card .alert{background:#422b20;color:#ffdfc
   <section class="login-brand" aria-label="知序 AI">
     <div class="login-brand-head">
       <img class="login-logo" src="{{ url_for('static', filename='zhixu-logo.svg') }}" alt="知序 AI">
-      <div><div class="login-brand-name">{{ APP_NAME }}</div><div class="login-brand-tag">智慧教育 · 家庭学习管理平台</div></div>
+      <div><div class="login-brand-name">{{ APP_NAME }}</div><div class="login-brand-tag">智慧教育 · 教学管理 · 家校协同平台</div></div>
     </div>
-    <div class="login-eyebrow">ZHIXU AI · LEARNING & GROWTH</div>
-    <h2 class="login-headline">让学习进度清晰可见，让家校协作更简单。</h2>
-    <p class="login-description">在一个家庭学习空间中，了解孩子的学习进展、作业安排、成长记录与学校通知。</p>
+    <div class="login-eyebrow">ZHIXU AI · SMART EDUCATION PLATFORM</div>
+    <h2 class="login-headline">连接教学、学习与家校协同，让教育管理更简单。</h2>
+    <p class="login-description">一个账号，根据您的身份进入教师工作台、学校管理中心、学生学习中心或家长中心。</p>
     <div class="login-features">
-      <div class="login-feature"><div class="login-feature-icon">↗</div><strong>学习进度</strong><span>作业、成绩与学习记录</span></div>
-      <div class="login-feature"><div class="login-feature-icon">⌂</div><strong>家校协同</strong><span>通知、考勤与请假信息</span></div>
-      <div class="login-feature"><div class="login-feature-icon">✦</div><strong>成长记录</strong><span>打卡、积分与成长激励</span></div>
+      <div class="login-feature"><div class="login-feature-icon">↗</div><strong>智能教学</strong><span>备课、出题与教学分析</span></div>
+      <div class="login-feature"><div class="login-feature-icon">⌂</div><strong>智慧学习</strong><span>答题、作业与成长记录</span></div>
+      <div class="login-feature"><div class="login-feature-icon">✦</div><strong>家校协同</strong><span>通知、反馈与学习进展</span></div>
     </div>
   </section>
   <section class="login-card" aria-labelledby="loginTitle">
-    <h1 id="loginTitle">家长登录</h1>
-    <p class="sub">登录后进入家长中心，查看已授权绑定孩子的学习与成长信息。</p>
+    <h1 id="loginTitle">统一登录</h1>
+    <p class="sub">使用您的账号登录，系统将根据账号角色自动进入对应工作空间。</p>
     {% if err %}<div class="alert alert-warning py-2 small" role="alert">{{ err }}</div>{% endif %}
     <form method="post" autocomplete="on" id="lgForm">
-      <label class="form-label" for="parentUsername">家长账号</label>
-      <input id="parentUsername" name="username" class="form-control mb-3" value="{{ request.form.get('username', '') }}" autofocus required autocomplete="username">
+      <label class="form-label" for="loginUsername">账号</label>
+      <input id="loginUsername" name="username" class="form-control mb-3" value="{{ request.form.get('username', '') }}" autofocus required autocomplete="username">
       <label class="form-label" for="parentPassword">密码</label>
       <input id="parentPassword" name="password" type="password" class="form-control mb-3" required autocomplete="current-password">
       <div class="form-check mb-3">
         <input class="form-check-input" type="checkbox" name="agree" value="1" id="agreeChk">
         <label class="form-check-label" for="agreeChk">我已阅读并同意<a href="{{ url_for('legal_terms') }}" target="_blank" rel="noopener">《用户协议》</a>和<a href="{{ url_for('legal_privacy') }}" target="_blank" rel="noopener">《隐私政策》</a>。知序 AI 仅用于家庭学习管理；孩子照片按本政策用于本系统功能，不用于广告或公开展示。</label>
       </div>
-      <div id="btnWrap"><button type="submit" class="login-submit" id="lgBtn" disabled>进入家长中心</button></div>
+      <div id="btnWrap"><button type="submit" class="login-submit" id="lgBtn" disabled>登录知序 AI</button></div>
     </form>
-    <div class="login-help">忘记密码：请家里的管理员在「系统 → 账号管理」里重设。</div>
+    <div class="login-help">忘记密码：请联系所在学校管理员或知序 AI 系统管理员。</div>
   </section>
 </main>
 <footer class="login-footer">© {{ year }} {{ site_copyright or APP_NAME }} · v{{ VERSION }} · <a href="{{ url_for('legal_terms') }}">用户协议</a> · <a href="{{ url_for('legal_privacy') }}">隐私政策</a>{% if site_icp %} · <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">{{ site_icp }}</a>{% endif %}</footer>
