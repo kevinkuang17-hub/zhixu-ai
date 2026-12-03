@@ -2057,10 +2057,11 @@ def parent_pets():
             device = LqDevice.query.filter_by(
                 id=binding.device_id, owner_id=current_user.id
             ).first_or_404()
+            member_name = binding.member_name
             db.session.delete(binding)
             db.session.commit()
             A.audit('delete', 'student_pet_device_binding',
-                    target='device:%s/member:%s' % (device.id, binding.member_name),
+                    target='device:%s/member:%s' % (device.id, member_name),
                     detail='家长解除电脑成员与学校学生宠物的展示绑定',
                     user=current_user)
             flash('电脑宠物展示绑定已解除。', 'success')
