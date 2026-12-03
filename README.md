@@ -40,6 +40,9 @@
 - 网站、Windows 客户端和 Chrome 插件使用统一品牌配置。
 - GitHub Actions 对源码、MySQL schema、Windows 安装包和 Chrome 插件执行验证；main 合并后自动生成 Release。
 - Windows 客户端通过 electron-updater 检查并安装更新。
+- 知序 AI Electron 桌面客户端启动后进入 /desktop 角色工作台；学生、家长、教师、学校和管理员入口仍由服务端角色/租户权限路由控制。桌面端使用独立持久化 session partition，preload 只暴露平台和运行时版本，不暴露文件系统或任意 IPC。
+- 学生 AI 宠物、教师班级鼓励活动、家长只读成长页面统一读取服务端 MySQL 宠物档案与事件流水；桌面 WebView 不建立本地宠物等级/经验副本。
+- 原生 LockQuiz Windows 打卡/锁屏代理与 Electron 桌面助手是两个不同交付物；其学校学生宠物关联需在验证家长授权的设备—学生绑定后实施，不能根据家庭设备归属或 Windows 用户名猜测学生身份。
 - VPS 自动部署由受限 SSH 工作流执行；部署前备份，MySQL 健康检查通过后才启动应用。
 - 每日 mysqldump 一致性备份、gzip 与 SHA256 校验，保留 14 天。
 
