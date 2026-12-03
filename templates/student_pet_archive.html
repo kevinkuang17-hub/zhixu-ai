@@ -143,7 +143,7 @@
             </a>
           {% else %}
             <div class="spa-day{% if cell.is_today %} today{% endif %}{% if cell.is_future %} future{% endif %}"
-                 role="gridcell" aria-label="{{ cell.date }}，暂无可查看记录">
+                 aria-label="{{ cell.date }}，暂无可查看记录">
               <span class="spa-day-number">{{ cell.day }}</span>
               {% if cell.event_count %}<span class="spa-day-count">{{ cell.event_count }} 条记录</span>{% endif %}
             </div>
