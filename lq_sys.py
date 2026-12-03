@@ -24,7 +24,7 @@ import zhixu_github_sync as ZGS
 import zhixu_job_lease as ZJL
 from datetime import datetime, timedelta
 
-from flask import abort, flash, g, jsonify, redirect, render_template, request, send_from_directory, session, url_for
+from flask import abort, flash, g, jsonify, redirect, render_template, request, send_file, send_from_directory, session, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 from werkzeug.security import check_password_hash, generate_password_hash
 from sqlalchemy import and_, case, func, or_, text
@@ -3753,7 +3753,57 @@ def website_intelligence_artifact_api(job_id, page_id):
     return response
 
 
-
+@app.route('/admin/website-intelligence/jobs/<int:job_id>/pages/<int:page_id>/visual-diff')
+@login_required
+def website_intelligence_visual_diff_api(job_id, page_id):
+    """Return an on-demand pixel-difference PNG against the previous successful capture."""
+    if current_user.role != 'admin':
+        abort(403)
+    from io import BytesIO
+    from PIL import Image, ImageChops, ImageStat
+    current_job = db.session.get(ZhixuWebsiteCaptureJob, job_id)
+    if current_job is None:
+        abort(404)
+    current_page = ZhixuWebsiteCapturePage.query.filter_by(id=page_id, job_id=job_id).first()
+    if current_page is None or not current_page.screenshot_key:
+        abort(404)
+    previous_page = ZhixuWebsiteCapturePage.query.join(ZhixuWebsiteCaptureJob, ZhixuWebsiteCaptureJob.id == ZhixuWebsiteCapturePage.job_id).filter(
+        ZhixuWebsiteCaptureJob.target_id == current_job.target_id,
+        ZhixuWebsiteCaptureJob.id < current_job.id,
+        ZhixuWebsiteCaptureJob.status == 'succeeded',
+        ZhixuWebsiteCapturePage.source_url_hash == current_page.source_url_hash,
+        ZhixuWebsiteCapturePage.screenshot_key.isnot(None),
+        ZhixuWebsiteCapturePage.access_status == 'captured',
+    ).order_by(ZhixuWebsiteCaptureJob.id.desc()).first()
+    if previous_page is None:
+        abort(404)
+    current_artifact = _wsi_artifact_file(current_page.screenshot_key)
+    previous_artifact = _wsi_artifact_file(previous_page.screenshot_key)
+    if not current_artifact or not previous_artifact:
+        abort(404)
+    try:
+        with Image.open(os.path.join(previous_artifact[0], previous_artifact[1])) as image: old_image = image.convert('RGB')
+        with Image.open(os.path.join(current_artifact[0], current_artifact[1])) as image: new_image = image.convert('RGB')
+        width, height = max(old_image.width, new_image.width), max(old_image.height, new_image.height)
+        old_canvas = Image.new('RGB', (width, height), 'white'); old_canvas.paste(old_image, (0, 0))
+        new_canvas = Image.new('RGB', (width, height), 'white'); new_canvas.paste(new_image, (0, 0))
+        difference = ImageChops.difference(old_canvas, new_canvas)
+        mean_delta = sum(ImageStat.Stat(difference).mean) / 3
+        mask = difference.convert('L').point(lambda value: 255 if value > 24 else 0)
+        changed_pixels = sum(1 for value in mask.getdata() if value)
+        changed_percent = changed_pixels * 100.0 / max(1, width * height)
+        highlight = Image.new('RGB', (width, height), (255, 40, 40))
+        visual = Image.composite(highlight, new_canvas, mask)
+        output = BytesIO(); visual.save(output, format='PNG', optimize=True); output.seek(0)
+    except (OSError, ValueError):
+        abort(422)
+    response = send_file(output, mimetype='image/png', download_name='website-visual-diff.png')
+    response.headers['Cache-Control'] = 'private, no-store'
+    response.headers['X-Visual-Changed-Percent'] = '%.3f' % changed_percent
+    response.headers['X-Visual-Mean-Delta'] = '%.3f' % mean_delta
+    response.headers['X-Visual-Baseline-Job'] = str(previous_page.job_id)
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    return response
 @app.route('/api/admin/engineering/tasks', methods=['GET', 'POST'])
 @login_required
 def engineering_tasks_api():

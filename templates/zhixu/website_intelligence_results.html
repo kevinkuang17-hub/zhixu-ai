@@ -62,6 +62,7 @@
           <div class="wsi-empty">未保存截图（默认关闭）</div>
         {% endif %}
         <div class="wsi-result-muted" style="margin-top:7px">页面指纹：<code>{{ page.fingerprint or '—' }}</code></div>
+        <div class="wsi-result-muted" style="margin-top:7px"><a class="btn btn-sm btn-outline-primary" href="{{ url_for('website_intelligence_visual_diff_api', job_id=job.id, page_id=page.id) }}" target="_blank" rel="noopener noreferrer">查看与上次采集的视觉差异</a> <span>仅在存在同一授权站点的历史截图时可用</span></div>
       </div>
       <div>
         <div class="wsi-section-title">页面标题与结构</div>
