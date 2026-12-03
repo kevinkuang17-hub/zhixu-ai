@@ -32,7 +32,7 @@ import lq_app as A
 import lq_std
 from lq_models import (db, AuditLog, LoginFailLog, LoginTicket, LqNotice, LQ_PERMS, Setting, TrustDevice, User, AiTokenUsage, AiCallLog,
                        LqDevice, LqExam, LqUpdate, UserConsent, GradingApiToken, GradingRecord,
-                       ZhixuClass, ZhixuStudent, ZhixuPointLedger, ZhixuEvaluation, ZhixuShopOrder, TeacherAssignment, TeacherLessonPlan, TeacherQuestionBank, ZhixuSchool, ZhixuSchoolMembership, ZhixuSchoolClass, ZhixuSchoolStudent, ZhixuSchoolAssignment, ZhixuSchoolSubmission, ZhixuParentStudentLink, ZhixuSchoolNotice, ZhixuSchoolNoticeRead, ZhixuSchoolAttendance, ZhixuSchoolLeaveRequest, ZhixuSchoolTerm, ZhixuSchoolSubject, ZhixuSchoolCourse, ZhixuSchoolTimetableSlot, ZhixuSchoolExam, ZhixuSchoolExamSubject, ZhixuSchoolExamRoom, ZhixuSchoolExamCandidate, ZhixuSchoolExamGrade, ZhixuSchoolExamGradeAudit, ZhixuStudentMistake, ZhixuStudentLearningPlanItem, ZhixuStudentPetProfile, ZhixuStudentPetEvent)
+                       ZhixuClass, ZhixuStudent, ZhixuPointLedger, ZhixuEvaluation, ZhixuShopOrder, TeacherAssignment, TeacherLessonPlan, TeacherQuestionBank, ZhixuSchool, ZhixuSchoolMembership, ZhixuSchoolClass, ZhixuSchoolStudent, ZhixuSchoolAssignment, ZhixuSchoolSubmission, ZhixuParentStudentLink, ZhixuSchoolNotice, ZhixuSchoolNoticeRead, ZhixuSchoolAttendance, ZhixuSchoolLeaveRequest, ZhixuSchoolTerm, ZhixuSchoolSubject, ZhixuSchoolCourse, ZhixuSchoolTimetableSlot, ZhixuSchoolExam, ZhixuSchoolExamSubject, ZhixuSchoolExamRoom, ZhixuSchoolExamCandidate, ZhixuSchoolExamGrade, ZhixuSchoolExamGradeAudit, ZhixuStudentMistake, ZhixuStudentLearningPlanItem, ZhixuStudentPetProfile, ZhixuStudentPetEvent, ZhixuStudentPetActivity)
 from teacher_planner import normalize_lesson_request, build_lesson_prompt
 from teacher_question_generator import normalize_question_request, build_question_prompt, parse_question_response
 from teacher_analytics import build_learning_analytics
@@ -2273,6 +2273,153 @@ def student_pet():
         experience_to_next=10 - (pet.experience % 10),
         pet_look3d=A.LQP2.look3d(STUDENT_PET_3D_CODES.get(pet.pet_code, 'ragdoll'),
             pet.level or 1, True, False, '', {}, 'happy'))
+
+
+
+# ═══════ 学校教师 · 班级宠物活动（Batch 32-B）═══════
+def _school_pet_visible_classes(school, membership):
+    query = ZhixuSchoolClass.query.filter_by(school_id=school.id, status='active')
+    if current_user.role == 'admin' or (membership and membership.role == 'school_admin'):
+        return query.order_by(ZhixuSchoolClass.grade, ZhixuSchoolClass.name).all()
+    taught_ids = [row[0] for row in db.session.query(
+        ZhixuSchoolCourse.class_id
+    ).filter_by(school_id=school.id, teacher_id=current_user.id, status='active').distinct().all()]
+    scope = [ZhixuSchoolClass.homeroom_teacher_id == current_user.id]
+    if taught_ids:
+        scope.append(ZhixuSchoolClass.id.in_(taught_ids))
+    return query.filter(or_(*scope)).order_by(
+        ZhixuSchoolClass.grade, ZhixuSchoolClass.name).all()
+
+
+@app.route('/school/<int:school_id>/pets', methods=['GET', 'POST'])
+@login_required
+def school_pets(school_id):
+    school, membership = _school_access(school_id, roles=('teacher', 'school_admin'))
+    classes = _school_pet_visible_classes(school, membership)
+    if not classes:
+        abort(403)
+    if request.method == 'POST':
+        try:
+            class_id = int(request.form.get('class_id') or 0)
+        except (TypeError, ValueError):
+            abort(400)
+        classroom = next((row for row in classes if row.id == class_id), None)
+        if classroom is None:
+            abort(403)
+        nonce = (request.form.get('activity_nonce') or '').strip()
+        nonce_map = session.get('zhixu_student_pet_activity_nonces') or {}
+        expected_nonce = nonce_map.get(str(classroom.id), '')
+        if not nonce or not expected_nonce or not hmac.compare_digest(nonce, expected_nonce):
+            abort(400, description='活动表单已过期，请刷新页面后重试')
+        idempotency_key = hashlib.sha256(
+            ('%s:%s:%s:%s' % (current_user.id, school.id, classroom.id, nonce)).encode('utf-8')
+        ).hexdigest()
+        existing_activity = ZhixuStudentPetActivity.query.filter_by(
+            idempotency_key=idempotency_key).first()
+        if existing_activity:
+            nonce_map.pop(str(classroom.id), None)
+            session['zhixu_student_pet_activity_nonces'] = nonce_map
+            flash('这次班级鼓励活动已经记录过了，没有重复发放经验。', 'info')
+            return redirect(url_for('school_pets', school_id=school.id, class_id=classroom.id))
+        title = (request.form.get('title') or '').strip()[:100]
+        description = (request.form.get('description') or '').strip()[:240]
+        try:
+            reward = int(request.form.get('experience_reward') or 1)
+            raw_ids = request.form.getlist('student_ids')
+            student_ids = list(dict.fromkeys(int(value) for value in raw_ids))
+        except (TypeError, ValueError):
+            abort(400)
+        if not title or len(title) < 2:
+            flash('请填写至少 2 个字的鼓励活动名称。', 'warning')
+            return redirect(url_for('school_pets', school_id=school.id, class_id=classroom.id))
+        if reward not in (1, 2, 3):
+            flash('每位学生本次只能获得 1 至 3 点成长经验。', 'warning')
+            return redirect(url_for('school_pets', school_id=school.id, class_id=classroom.id))
+        if not student_ids or len(student_ids) > 100:
+            flash('请选择 1 至 100 名本班学生。', 'warning')
+            return redirect(url_for('school_pets', school_id=school.id, class_id=classroom.id))
+        students = ZhixuSchoolStudent.query.filter(
+            ZhixuSchoolStudent.school_id == school.id,
+            ZhixuSchoolStudent.class_id == classroom.id,
+            ZhixuSchoolStudent.status == 'active',
+            ZhixuSchoolStudent.guardian_consent_revoked_at.is_(None),
+            ZhixuSchoolStudent.id.in_(student_ids)
+        ).all()
+        if len(students) != len(student_ids):
+            abort(403)
+        activity = ZhixuStudentPetActivity(
+            school_id=school.id, class_id=classroom.id, teacher_id=current_user.id,
+            title=title, description=description, experience_reward=reward,
+            student_count=len(students), idempotency_key=idempotency_key,
+            created_at=A.get_local_now())
+        db.session.add(activity)
+        db.session.flush()
+        now = A.get_local_now()
+        for student in students:
+            pet = ZhixuStudentPetProfile.query.filter_by(
+                student_id=student.id).with_for_update().first()
+            if pet is None:
+                pet = ZhixuStudentPetProfile(
+                    school_id=school.id, class_id=classroom.id,
+                    student_id=student.id, pet_code='cat', pet_name='奶油猫',
+                    level=1, experience=0, appearance_json='{}')
+                db.session.add(pet)
+                db.session.flush()
+            else:
+                pet.school_id, pet.class_id = school.id, classroom.id
+            pet.experience = max(0, int(pet.experience or 0)) + reward
+            pet.level = min(50, 1 + pet.experience // 10)
+            pet.updated_at = now
+            db.session.add(ZhixuStudentPetEvent(
+                school_id=school.id, class_id=classroom.id, student_id=student.id,
+                source_type='teacher_activity', source_id=str(activity.id),
+                event_type='teacher_encouragement', experience_delta=reward,
+                description=title, created_by_id=current_user.id, created_at=now))
+        try:
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+            existing_activity = ZhixuStudentPetActivity.query.filter_by(
+                idempotency_key=idempotency_key).first()
+            if existing_activity:
+                nonce_map.pop(str(classroom.id), None)
+                session['zhixu_student_pet_activity_nonces'] = nonce_map
+                flash('这次活动已成功记录，没有重复发放经验。', 'info')
+            else:
+                flash('活动保存遇到数据冲突，请刷新后重试；未部分发放经验。', 'warning')
+            return redirect(url_for('school_pets', school_id=school.id, class_id=classroom.id))
+        nonce_map.pop(str(classroom.id), None)
+        session['zhixu_student_pet_activity_nonces'] = nonce_map
+        A.audit('create', 'student_pet_activity', target=str(activity.id),
+                detail='学校 %s；班级 %s；参与 %s 人；每人 +%s 经验' % (
+                    school.code, classroom.name, len(students), reward))
+        flash('班级鼓励活动已记录，为 %s 名学生的宠物增加了成长经验。' % len(students), 'success')
+        return redirect(url_for('school_pets', school_id=school.id, class_id=classroom.id))
+    selected_id = request.args.get('class_id', type=int) or classes[0].id
+    classroom = next((row for row in classes if row.id == selected_id), None)
+    if classroom is None:
+        abort(403)
+    nonce_map = session.get('zhixu_student_pet_activity_nonces') or {}
+    nonce = secrets.token_urlsafe(24)
+    nonce_map[str(classroom.id)] = nonce
+    session['zhixu_student_pet_activity_nonces'] = nonce_map
+    students = ZhixuSchoolStudent.query.filter_by(
+        school_id=school.id, class_id=classroom.id, status='active'
+    ).filter(ZhixuSchoolStudent.guardian_consent_revoked_at.is_(None)).order_by(
+        ZhixuSchoolStudent.display_name).all()
+    profiles = ZhixuStudentPetProfile.query.filter(
+        ZhixuStudentPetProfile.school_id == school.id,
+        ZhixuStudentPetProfile.class_id == classroom.id,
+        ZhixuStudentPetProfile.student_id.in_([row.id for row in students] or [-1])
+    ).all()
+    pet_by_student = {row.student_id: row for row in profiles}
+    activities = ZhixuStudentPetActivity.query.filter_by(
+        school_id=school.id, class_id=classroom.id
+    ).order_by(ZhixuStudentPetActivity.created_at.desc()).limit(30).all()
+    return render_template('school_pets.html', brand=get_brand(), school=school,
+        classes=classes, selected=classroom, students=students,
+        pet_by_student=pet_by_student, activities=activities,
+        activity_nonce=nonce, pet_choices=STUDENT_PET_CHOICES)
 
 
 @app.route('/student/change-password', methods=['GET', 'POST'])
