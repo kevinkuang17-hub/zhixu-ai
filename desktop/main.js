@@ -118,6 +118,8 @@ function createMainWindow(url, locale = 'zh', theme = 'blue') {
     }
   });
   const cookies = win.webContents.session.cookies;
+  let trustedOrigin = '';
+  try { trustedOrigin = new URL(url).origin; } catch (_) {}
   Promise.all([
     cookies.set({ url, name: 'zhixu_locale', value: locale === 'en' ? 'en' : 'zh', path: '/', secure: url.startsWith('https://'), sameSite: 'lax' }),
     cookies.get({ url, name: 'zhixu_theme' }),
@@ -139,6 +141,20 @@ function createMainWindow(url, locale = 'zh', theme = 'blue') {
   }).catch((error) => {
     console.warn('[Zhixu AI preference cookies]', error && error.message ? error.message : 'unavailable');
     if (win && !win.isDestroyed()) win.loadURL(desktopHomeUrl(url));
+  });
+  win.webContents.on('will-navigate', (event, target) => {
+    let destination;
+    try { destination = new URL(target); } catch (_) {
+      event.preventDefault();
+      return;
+    }
+    if (destination.origin === trustedOrigin) return;
+    event.preventDefault();
+    if (destination.protocol === 'https:') {
+      shell.openExternal(destination.toString()).catch((error) => {
+        console.warn('[Zhixu AI external navigation]', error && error.message ? error.message : 'unavailable');
+      });
+    }
   });
   win.webContents.setWindowOpenHandler(({ url: target }) => {
     if (target.startsWith('https://')) shell.openExternal(target);
