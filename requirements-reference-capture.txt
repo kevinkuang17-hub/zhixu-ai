@@ -1,0 +1,3 @@
+# Optional developer-only dependency set for authorized reference-site inventory.
+# Install separately; the production web image does not need a browser runtime.
+playwright>=1.48,<2

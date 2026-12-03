@@ -1,0 +1,725 @@
+"""Authorized reference-site inventory for the Zhixu AI Website Intelligence Center."""
+from __future__ import annotations
+
+import argparse
+import asyncio
+import hashlib
+import json
+import re
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
+from urllib.robotparser import RobotFileParser
+
+MAX_URL_LENGTH = 2048
+SENSITIVE_KEY = re.compile(
+    r"(password|passwd|token|secret|authorization|cookie|session|email|phone|"
+    r"student|parent|teacher|guardian|csrf|credential|account|user_id|(?:^id$|_id$|_id_))", re.I
+)
+EMAIL_RE = re.compile(r"\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b", re.I)
+PHONE_RE = re.compile(r"(?<!\w)(?:\+?\d[\d ()-]{7,}\d)(?!\w)")
+PATH_ID_RE = re.compile(r"/(?:\d{3,}|[0-9a-f]{8}-[0-9a-f-]{27,})(?=/|$)", re.I)
+DANGEROUS_ACTION = re.compile(
+    r"(购买|下单|兑换(?!记录)|支付|付款|充值|删除|移除|清空|提交|保存|发布|发送|上传|"
+    r"登录|退出|注销|授权|绑定|解绑|确认|开始游戏|开始挑战|开始对战|开始.?pk|"
+    r"purchase|checkout|redeem|pay|delete|remove|clear|submit|save|publish|send|"
+    r"upload|logout|sign.?out|authorize|confirm|start.?game|start.?challenge)", re.I
+)
+SAFE_ACTION_HINT = re.compile(
+    r"(详情|查看|更多|展开|收起|筛选|过滤|菜单|标签|图鉴|记录|预览|切换|"
+    r"宠物|商城|装扮|tab|menu|filter|detail|more|expand|collapse|preview)", re.I
+)
+INTERACTIVE_SELECTOR = (
+    "button, [role='tab'], [aria-haspopup], [aria-controls], [aria-expanded], "
+    "[data-bs-toggle='modal'], [data-bs-toggle='collapse'], "
+    "[data-bs-toggle='dropdown'], [data-bs-toggle='tab'], [data-toggle='modal']"
+)
+
+
+def normalize_url(url: str) -> str:
+    if not isinstance(url, str) or not url or len(url) > MAX_URL_LENGTH:
+        raise ValueError("URL is empty or too long")
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        raise ValueError("Only absolute HTTP(S) URLs are permitted")
+    if parsed.username or parsed.password:
+        raise ValueError("Credentials in URLs are not permitted")
+    clean_query = [
+        (key, value) for key, value in parse_qsl(parsed.query, keep_blank_values=True)
+        if not SENSITIVE_KEY.search(key)
+    ]
+    return urlunparse(parsed._replace(query=urlencode(clean_query, doseq=True), fragment=""))
+
+
+
+def redact_route_url(url: str) -> str:
+    """Keep route shape while masking likely record IDs in persisted metadata."""
+    clean = normalize_url(url)
+    parsed = urlparse(clean)
+    return urlunparse(parsed._replace(path=PATH_ID_RE.sub("/{id}", parsed.path)))
+
+def origin(url: str) -> str:
+    parsed = urlparse(url)
+    host = (parsed.hostname or "").lower()
+    port = parsed.port
+    default_port = (parsed.scheme == "https" and port == 443) or (
+        parsed.scheme == "http" and port == 80
+    )
+    return f"{parsed.scheme.lower()}://{host}" + (f":{port}" if port and not default_port else "")
+
+
+def allowed_url(url: str, allowed_origins: set[str], path_prefixes: tuple[str, ...]) -> bool:
+    try:
+        clean = normalize_url(url)
+    except ValueError:
+        return False
+    if origin(clean) not in allowed_origins:
+        return False
+    path = urlparse(clean).path or "/"
+    return not path_prefixes or any(
+        path == prefix or path.startswith(prefix.rstrip("/") + "/")
+        for prefix in path_prefixes
+    )
+
+
+def safe_filename(url: str) -> str:
+    parsed = urlparse(url)
+    raw = re.sub(
+        r"[^a-zA-Z0-9_.-]+", "_",
+        parsed.path.strip("/").replace("/", "__") or "index"
+    )
+    suffix = hashlib.sha256(url.encode("utf-8")).hexdigest()[:12]
+    return f"{raw[:72]}-{suffix}"
+
+
+def redact_text(value: str) -> str:
+    value = EMAIL_RE.sub("[redacted-email]", value)
+    value = PHONE_RE.sub("[redacted-phone]", value)
+    return value[:500]
+
+
+def redact_metadata(value):
+    """Drop likely private fields and redact common direct identifiers."""
+    if isinstance(value, dict):
+        return {
+            key: redact_metadata(item)
+            for key, item in value.items()
+            if not SENSITIVE_KEY.search(str(key))
+        }
+    if isinstance(value, list):
+        return [redact_metadata(item) for item in value]
+    if isinstance(value, str):
+        return redact_text(value)
+    return value
+
+
+def classify_interaction(item: dict) -> tuple[bool, str]:
+    """Allow only low-risk disclosure/navigation UI; never submit business actions."""
+    label = (item.get("label") or "").strip()
+    tag = (item.get("tag") or "").lower()
+    role = (item.get("role") or "").lower()
+    kind = (item.get("type") or "").lower()
+    toggle = (item.get("toggle") or "").lower()
+    if item.get("disabled"):
+        return False, "disabled"
+    if item.get("inside_form"):
+        return False, "inside_form"
+    if kind in ("submit", "reset"):
+        return False, "form_action"
+    if DANGEROUS_ACTION.search(label):
+        return False, "potential_business_side_effect"
+    if toggle in ("modal", "collapse", "dropdown", "tab"):
+        return True, "declared_ui_toggle"
+    if role == "tab":
+        return True, "semantic_tab"
+    if tag == "a":
+        return False, "navigation_link_recorded_separately"
+    if re.search(r"(?:PK|对战|挑战)", label, re.I) and not item.get("has_popup") and not item.get("controls"):
+        return False, "game_action_manual_review"
+    if item.get("has_popup") or item.get("controls") or item.get("expanded") is not None:
+        return True, "accessible_disclosure_control"
+    if tag == "button" and SAFE_ACTION_HINT.search(label):
+        return True, "allowlisted_read_only_label"
+    return False, "manual_review_required"
+
+
+def _fingerprint(record: dict) -> str:
+    projection = {
+        "title": record.get("title"),
+        "sections": [
+            (section.get("tag"), section.get("heading"))
+            for section in record.get("sections", [])
+        ],
+        "controls": [
+            (control.get("tag"), control.get("role"), control.get("label"))
+            for control in record.get("controls", [])
+        ],
+        "links": [
+            (link.get("label"), urlparse(link.get("href", "")).path)
+            for link in record.get("links", [])
+        ],
+        "assets": sorted(
+            (asset.get("kind"), asset.get("url"), asset.get("width"), asset.get("height"))
+            for asset in record.get("asset_metadata", [])
+        ),
+        "states": sorted(state.get("state_key", "") for state in record.get("captured_states", [])),
+    }
+    return hashlib.sha256(
+        json.dumps(projection, ensure_ascii=False, sort_keys=True).encode("utf-8")
+    ).hexdigest()
+
+
+def compare_manifests(current: dict, previous: dict) -> dict:
+    old = {item.get("source_url"): item for item in previous.get("records", []) if item.get("source_url")}
+    new = {item.get("source_url"): item for item in current.get("records", []) if item.get("source_url")}
+    added, removed, changed, unchanged = [], [], [], []
+    for url in sorted(set(new) | set(old)):
+        if url not in old:
+            added.append({"source_url": url, "change": "added"})
+        elif url not in new:
+            removed.append({"source_url": url, "change": "removed"})
+        elif _fingerprint(new[url]) != _fingerprint(old[url]):
+            old_controls = {x.get("label") for x in old[url].get("controls", [])}
+            new_controls = {x.get("label") for x in new[url].get("controls", [])}
+            old_headings = {x.get("heading") for x in old[url].get("sections", []) if x.get("heading")}
+            new_headings = {x.get("heading") for x in new[url].get("sections", []) if x.get("heading")}
+            changed.append({
+                "source_url": url, "change": "changed",
+                "added_controls": sorted(x for x in new_controls - old_controls if x),
+                "removed_controls": sorted(x for x in old_controls - new_controls if x),
+                "added_headings": sorted(x for x in new_headings - old_headings if x),
+                "removed_headings": sorted(x for x in old_headings - new_headings if x),
+            })
+        else:
+            unchanged.append({"source_url": url, "change": "unchanged"})
+    return {
+        "compared_at": datetime.now(timezone.utc).isoformat(),
+        "previous_created_at": previous.get("created_at"),
+        "current_created_at": current.get("created_at"),
+        "summary": {
+            "added": len(added), "removed": len(removed),
+            "changed": len(changed), "unchanged": len(unchanged),
+        },
+        "added": added, "removed": removed, "changed": changed, "unchanged": unchanged,
+    }
+
+
+def generate_development_tasks(
+    source_manifest: dict, target_manifest: dict | None = None, mapping: list | None = None
+) -> dict:
+    """Create reviewable mapping tasks; never writes application code automatically."""
+    mapping = mapping or []
+    source_by_url = {
+        item.get("source_url"): item for item in source_manifest.get("records", [])
+        if item.get("source_url")
+    }
+    target_by_url = {
+        item.get("source_url"): item for item in (target_manifest or {}).get("records", [])
+        if item.get("source_url")
+    }
+    mapping_by_source = {
+        item.get("source_url"): item for item in mapping if item.get("source_url")
+    }
+    tasks = []
+    for source_url, source in sorted(source_by_url.items()):
+        mapped = mapping_by_source.get(source_url, {})
+        target_url = mapped.get("target_url")
+        target = target_by_url.get(target_url) if target_url else None
+        gaps = []
+        if not target_url:
+            gaps.append("target_route_not_mapped")
+        elif target is None:
+            gaps.append("target_page_not_captured")
+        elif target.get("access_status") != "captured":
+            gaps.append("target_page_not_accessible")
+        else:
+            target_headings = {
+                section.get("heading") for section in target.get("sections", [])
+                if section.get("heading")
+            }
+            source_headings = {
+                section.get("heading") for section in source.get("sections", [])
+                if section.get("heading")
+            }
+            target_controls = {item.get("label") for item in target.get("controls", [])}
+            source_controls = {item.get("label") for item in source.get("controls", [])}
+            if source_headings - target_headings:
+                gaps.append("section_mapping_review")
+            if source_controls - target_controls:
+                gaps.append("interaction_mapping_review")
+        if source.get("access_status") != "captured":
+            gaps.append("source_page_not_captured")
+        if source.get("asset_metadata"):
+            gaps.append("asset_license_and_original_replacement_review")
+        digest = hashlib.sha256(
+            (source_url + "|" + str(target_url or "")).encode("utf-8")
+        ).hexdigest()[:12]
+        tasks.append({
+            "task_id": f"WSI-{digest.upper()}",
+            "title": f"Review Zhixu AI mapping: {source.get('title') or source_url}",
+            "source_url": source_url, "source_title": source.get("title"),
+            "target_url": target_url, "target_route": mapped.get("target_route"),
+            "gaps": gaps,
+            "status": "needs_review" if gaps else "ready_for_acceptance",
+            "evidence": {
+                "source_access_status": source.get("access_status"),
+                "target_access_status": target.get("access_status") if target else "not_mapped",
+                "source_screenshot": source.get("screenshot_reference"),
+                "target_screenshot": target.get("screenshot_reference") if target else None,
+            },
+        })
+    return {
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "source_page_count": len(source_by_url),
+        "target_page_count": len(target_by_url),
+        "task_count": len(tasks), "tasks": tasks,
+        "notice": "Tasks are proposals for human review; no source code or third-party asset is copied.",
+    }
+
+
+async def _state_snapshot(page, label: str, state_key: str) -> dict:
+    return await page.evaluate("""({label, stateKey}) => {
+      const visible = el => !!(el.getClientRects().length &&
+        getComputedStyle(el).visibility !== 'hidden' &&
+        getComputedStyle(el).display !== 'none');
+      const text = el => ((el.innerText || el.getAttribute('aria-label') ||
+        el.getAttribute('title') || '').trim()).slice(0, 120);
+      const dialogs = [...document.querySelectorAll(
+        '[role="dialog"],[aria-modal="true"],.modal.show,[data-state="open"]'
+      )].filter(visible).slice(0, 20).map(el => ({
+        role: el.getAttribute('role'),
+        heading: text(el.querySelector('h1,h2,h3,[role="heading"]')),
+      }));
+      const tabs = [...document.querySelectorAll('[role="tab"][aria-selected="true"]')]
+        .filter(visible).map(text).slice(0, 30);
+      const expanded = [...document.querySelectorAll('[aria-expanded="true"]')]
+        .filter(visible).map(text).slice(0, 30);
+      const headings = [...document.querySelectorAll('h1,h2,h3,[role="heading"]')]
+        .filter(visible).map(el => text(el)).filter(Boolean).slice(0, 100);
+      const links = [...document.querySelectorAll('a[href]')].filter(visible).slice(0,100).map(a => ({href:a.href,label:text(a)}));
+      return {state_label:label,state_key:stateKey,url:location.href,
+        dialogs,tabs,expanded,headings,links};
+    }""", {"label": label, "stateKey": state_key})
+
+
+async def _scroll_page(page, max_steps: int, delay_ms: int) -> dict:
+    """Scroll in bounded viewport increments to trigger lazy-loaded sections/assets."""
+    metrics = await page.evaluate(
+        "() => ({height:document.documentElement.scrollHeight, viewport:innerHeight})"
+    )
+    height = max(0, int(metrics.get("height") or 0))
+    viewport = max(1, int(metrics.get("viewport") or 1))
+    positions = []
+    for step in range(max_steps):
+        current_height = await page.evaluate("() => document.documentElement.scrollHeight")
+        max_y = max(0, int(current_height) - viewport)
+        y = min(step * viewport, max_y)
+        if positions and y == positions[-1]:
+            break
+        await page.evaluate("(y) => window.scrollTo(0, y)", y)
+        await page.wait_for_timeout(delay_ms)
+        positions.append(y)
+        if y >= max_y:
+            break
+    final_height = int(await page.evaluate("() => document.documentElement.scrollHeight"))
+    await page.evaluate("() => window.scrollTo(0, 0)")
+    return {
+        "initial_document_height": height,
+        "final_document_height": final_height,
+        "viewport_height": viewport,
+        "scroll_positions": positions,
+        "steps": len(positions),
+        "bottom_reached": bool(positions and positions[-1] >= max(0, final_height - viewport)),
+    }
+
+
+async def _page_inventory(page, url: str, allow: set[str], prefixes: tuple[str, ...]) -> dict:
+    observed = await page.evaluate("""() => {
+      const visible = el => !!(el.getClientRects().length &&
+        getComputedStyle(el).visibility !== 'hidden' &&
+        getComputedStyle(el).display !== 'none');
+      const text = el => ((el.innerText || el.getAttribute('aria-label') ||
+        el.getAttribute('title') || '').trim()).slice(0, 160);
+      const heading = el => text(el.querySelector('h1,h2,h3,h4,[role="heading"]'));
+      const sections = [...document.querySelectorAll(
+        'header,nav,main,aside,footer,section,article,[role="dialog"]'
+      )].filter(visible).slice(0, 120).map(el => ({
+        tag:el.tagName.toLowerCase(),role:el.getAttribute('role'),
+        heading:heading(el),class_hint:String(el.className || '').slice(0,100)
+      }));
+      const links = [...document.querySelectorAll('a[href]')].filter(visible).slice(0,400).map(a => ({
+        href:a.href,label:text(a),role:a.getAttribute('role')
+      }));
+      const controls = [...document.querySelectorAll(
+        'button,[role="button"],[role="tab"],input,select,textarea'
+      )].filter(visible).slice(0,250).map(el => ({
+        tag:el.tagName.toLowerCase(),role:el.getAttribute('role'),
+        label:(el.getAttribute('aria-label') || el.innerText ||
+          el.getAttribute('placeholder') || el.getAttribute('title') || '').trim().slice(0,120),
+        type:el.getAttribute('type'),disabled:!!el.disabled
+      }));
+      const assetMap = new Map();
+      const addAsset = (url, kind, width, height, alt) => {
+        if (!url) return;
+        const item = assetMap.get(url) || {
+          url,kind,width:width||0,height:height||0,alt:alt||'',reference_count:0
+        };
+        item.reference_count += 1;
+        if (!item.width && width) item.width = width;
+        if (!item.height && height) item.height = height;
+        if (!item.alt && alt) item.alt = alt;
+        assetMap.set(url,item);
+      };
+      document.querySelectorAll('img').forEach(el => addAsset(
+        el.currentSrc || el.src,'image',el.naturalWidth,el.naturalHeight,el.alt
+      ));
+      document.querySelectorAll('video').forEach(el => addAsset(
+        el.currentSrc || el.src,'video',el.videoWidth,el.videoHeight,el.getAttribute('aria-label')
+      ));
+      document.querySelectorAll('video source, picture source').forEach(el => addAsset(
+        el.src || el.srcset,'media_source',0,0,el.getAttribute('type')
+      ));
+      const root = document.documentElement;
+      const body = getComputedStyle(document.body);
+      const main = document.querySelector('main') || document.body;
+      const mainStyle = getComputedStyle(main);
+      const cssTokens = {};
+      for (const name of ['--primary','--primary-color','--brand-primary','--surface',
+        '--background','--border','--radius','--spacing']) {
+        const value = getComputedStyle(root).getPropertyValue(name).trim();
+        if (value) cssTokens[name] = value.slice(0,80);
+      }
+      return {
+        title:document.title,
+        headings:[...document.querySelectorAll('h1,h2,h3,h4,[role="heading"]')]
+          .filter(visible).map(text).filter(Boolean).slice(0,120),
+        sections,links,controls,design_tokens:{
+          body_font:body.fontFamily,body_size:body.fontSize,body_color:body.color,
+          body_background:body.backgroundColor,main_background:mainStyle.backgroundColor,
+          main_width:main.getBoundingClientRect().width,css_variables:cssTokens,
+          root_background:getComputedStyle(root).backgroundColor
+        },
+        asset_metadata:[...assetMap.values()].slice(0,500),
+        viewport:{width:innerWidth,height:innerHeight},
+        document_height:root.scrollHeight
+      };
+    }""")
+    raw_links = [
+        {**item, "href": normalize_url(item["href"])}
+        for item in observed["links"]
+        if allowed_url(item["href"], allow, prefixes)
+    ]
+    observed["_queue_links"] = [item["href"] for item in raw_links]
+    observed["links"] = [
+        {**item, "href": redact_route_url(item["href"])} for item in raw_links
+    ]
+    observed["asset_metadata"] = [
+        {**item, "url": redact_route_url(item["url"])}
+        for item in observed["asset_metadata"]
+        if allowed_url(item["url"], allow, prefixes)
+    ]
+    for key in ("sections", "headings", "links", "controls", "asset_metadata", "design_tokens"):
+        observed[key] = redact_metadata(observed[key])
+    observed.update({
+        "source_url": redact_route_url(url),
+        "captured_at": datetime.now(timezone.utc).isoformat(),
+        "access_status": "captured",
+        "capture_scope": "visible_semantic_structure_and_allowlisted_resource_metadata",
+    })
+    return observed
+
+
+async def collect(args):
+    try:
+        from playwright.async_api import async_playwright
+    except ImportError as exc:
+        raise RuntimeError(
+            "Install optional dependencies: pip install -r requirements-reference-capture.txt"
+        ) from exc
+
+    start = normalize_url(args.start_url)
+    allow = {origin(normalize_url(value)) for value in args.allow_origin}
+    allow.add(origin(start))
+    prefixes = tuple(args.path_prefix)
+    out = Path(args.output).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    robots_cache = {}
+
+    async def robots_permits(url):
+        base = origin(url)
+        if base not in robots_cache:
+            parser = RobotFileParser()
+            parser.set_url(base + "/robots.txt")
+            try:
+                parser.read()
+                robots_cache[base] = parser
+            except Exception:
+                robots_cache[base] = None
+        parser = robots_cache[base]
+        return bool(parser and parser.can_fetch(args.user_agent, url))
+
+    queue = [(start, 0)]
+    visited = set()
+    records = []
+    async with async_playwright() as p:
+        browser = await p.chromium.launch(headless=not args.headed)
+        context = await browser.new_context(
+            viewport={"width": args.width, "height": args.height},
+            user_agent=args.user_agent, accept_downloads=False,
+        )
+        page = await context.new_page()
+
+        async def route_guard(route):
+            request_url = route.request.url
+            if request_url.startswith(("data:", "blob:")):
+                await route.continue_()
+                return
+            if not allowed_url(request_url, allow, prefixes):
+                await route.abort()
+                return
+            await route.continue_()
+        await page.route("**/*", route_guard)
+
+        if args.wait_for_manual_login:
+            if not args.headed:
+                raise ValueError("--wait-for-manual-login requires --headed")
+            await page.goto(start, wait_until="domcontentloaded", timeout=args.timeout_ms)
+            print(
+                "请在打开的浏览器中自行完成正常登录。不要提供或导出密码、Cookie、验证码或令牌。"
+                "遇到访问拒绝或 CAPTCHA 时请停止，不要尝试绕过。完成后回到终端按 Enter。",
+                file=sys.stderr,
+            )
+            input()
+
+        while queue and len(visited) < args.max_pages:
+            url, depth = queue.pop(0)
+            url = normalize_url(url)
+            if url in visited or not allowed_url(url, allow, prefixes):
+                continue
+            visited.add(url)
+            if not await robots_permits(url):
+                records.append({"source_url": redact_route_url(url), "access_status": "robots_disallowed"})
+                continue
+            try:
+                response = await page.goto(
+                    url, wait_until="domcontentloaded", timeout=args.timeout_ms
+                )
+                if response is None or response.status >= 400:
+                    records.append({
+                        "source_url": redact_route_url(url), "access_status": "http_error",
+                        "http_status": response.status if response else None,
+                    })
+                    continue
+                await page.wait_for_timeout(min(args.settle_ms, 3000))
+                scroll_capture = await _scroll_page(page, args.max_scroll_steps, args.scroll_step_delay_ms)
+                observed = await _page_inventory(page, url, allow, prefixes)
+                observed["scroll_capture"] = scroll_capture
+                filename = safe_filename(url)
+                if args.demo_data_confirmed:
+                    screenshot = f"{filename}.png"
+                    await page.screenshot(
+                        path=str(out / screenshot), full_page=True,
+                        animations="disabled", timeout=args.timeout_ms,
+                    )
+                    observed["screenshot_reference"] = screenshot
+                else:
+                    observed["screenshot_reference"] = None
+                    observed["screenshot_skipped_reason"] = (
+                        "Set --demo-data-confirmed only when the authorized page contains "
+                        "synthetic/demo data and no real student, parent or teacher records."
+                    )
+
+                interaction_candidates = await page.locator(INTERACTIVE_SELECTOR).evaluate_all(
+                    """els => els.filter(el => el.getClientRects().length).slice(0,100).map(el => ({
+                      dom_index:els.indexOf(el),
+                      tag:el.tagName.toLowerCase(),role:el.getAttribute('role'),
+                      label:(el.getAttribute('aria-label') || el.innerText ||
+                        el.getAttribute('title') || '').trim().slice(0,120),
+                      type:el.getAttribute('type'),disabled:!!el.disabled,
+                      inside_form:!!el.closest('form'),
+                      has_popup:!!el.getAttribute('aria-haspopup'),
+                      controls:el.getAttribute('aria-controls'),
+                      expanded:el.hasAttribute('aria-expanded') ? el.getAttribute('aria-expanded') : null,
+                      toggle:el.getAttribute('data-bs-toggle') || el.getAttribute('data-toggle') || ''
+                    }))"""
+                )
+                inventory = []
+                for candidate in interaction_candidates:
+                    safe, reason = classify_interaction(candidate)
+                    candidate["safe_to_probe"] = safe
+                    candidate["decision"] = reason
+                    inventory.append(candidate)
+                observed["interaction_inventory"] = redact_metadata(inventory)
+                observed["captured_states"] = []
+
+                if args.probe_interactions:
+                    safe_items = [item for item in inventory if item.get("safe_to_probe")]
+                    for candidate in safe_items[:args.max_interactions]:
+                        locator = page.locator(INTERACTIVE_SELECTOR).nth(candidate["dom_index"])
+                        try:
+                            if not await locator.is_visible() or not await locator.is_enabled():
+                                candidate["probe_result"] = "not_visible_or_disabled"
+                                continue
+                            await locator.click(timeout=1500)
+                            await page.wait_for_timeout(min(args.interaction_settle_ms, 1500))
+                            current_url = normalize_url(page.url)
+                            if not allowed_url(current_url, allow, prefixes):
+                                candidate["probe_result"] = "blocked_external_navigation"
+                                await page.goto(url, wait_until="domcontentloaded", timeout=args.timeout_ms)
+                                continue
+                            if current_url != url and depth < args.max_depth and current_url not in visited:
+                                queue.append((current_url, depth + 1))
+                            state_key = hashlib.sha256(
+                                f"{url}|{candidate['dom_index']}|{candidate.get('label','')}".encode("utf-8")
+                            ).hexdigest()[:10]
+                            state = await _state_snapshot(
+                                page, candidate.get("label") or f"control-{candidate['dom_index']}", state_key
+                            )
+                            state["trigger"] = {
+                                "tag": candidate.get("tag"), "role": candidate.get("role"),
+                                "label": redact_text(candidate.get("label") or ""),
+                                "decision": candidate.get("decision"),
+                            }
+                            if args.demo_data_confirmed:
+                                state_image = f"{filename}-state-{state_key}.png"
+                                await page.screenshot(
+                                    path=str(out / state_image), full_page=True,
+                                    animations="disabled", timeout=args.timeout_ms,
+                                )
+                                state["screenshot_reference"] = state_image
+                            else:
+                                state["screenshot_reference"] = None
+                            state_links = []
+                            for link in state.get("links", []):
+                                try:
+                                    href = normalize_url(link.get("href", ""))
+                                except ValueError:
+                                    continue
+                                if allowed_url(href, allow, prefixes):
+                                    state_links.append({"href": redact_route_url(href), "label": redact_text(link.get("label", ""))})
+                                    if depth < args.max_depth and href not in visited:
+                                        queue.append((href, depth + 1))
+                            state["links"] = state_links
+                            state["url"] = redact_route_url(current_url)
+                            observed["captured_states"].append(redact_metadata(state))
+                            candidate["probe_result"] = "captured"
+                            await page.goto(url, wait_until="domcontentloaded", timeout=args.timeout_ms)
+                            await page.wait_for_timeout(min(args.settle_ms, 1000))
+                        except Exception as exc:
+                            candidate["probe_result"] = f"failed:{type(exc).__name__}"
+                            try:
+                                await page.goto(url, wait_until="domcontentloaded", timeout=args.timeout_ms)
+                            except Exception:
+                                pass
+
+                observed["interaction_inventory"] = redact_metadata(inventory)
+                (out / f"{filename}.json").write_text(
+                    json.dumps(observed, ensure_ascii=False, indent=2), encoding="utf-8"
+                )
+                discovered_links = observed.pop("_queue_links", [])
+                records.append(observed)
+                if depth < args.max_depth:
+                    for target in discovered_links:
+                        if target not in visited:
+                            queue.append((target, depth + 1))
+            except Exception as exc:
+                records.append({
+                    "source_url": redact_route_url(url), "access_status": "capture_failed",
+                    "failure_type": type(exc).__name__,
+                })
+        await context.close()
+        await browser.close()
+
+    manifest = {
+        "schema_version": 2,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "start_url": redact_route_url(start), "allowed_origins": sorted(allow),
+        "page_count": len(records),
+        "capture_options": {
+            "probe_interactions": bool(args.probe_interactions),
+            "max_interactions": args.max_interactions,
+            "max_scroll_steps": args.max_scroll_steps,
+            "screenshots_enabled": bool(args.demo_data_confirmed),
+        },
+        "records": records,
+        "notes": [
+            "This inventory is not a source-code or asset download.",
+            "Only visible semantic structure and allow-listed resource metadata are recorded.",
+            "Safe UI probing is limited to tabs, disclosure controls and declared modal/dropdown toggles.",
+            "Potential business actions are never clicked; they are listed for manual review.",
+            "Screenshots require explicit demo-data confirmation and must not contain real student data.",
+            "Inaccessible, robots-disallowed and unvisited pages are not represented as captured.",
+            "Review licenses before using third-party visual assets; prefer original Zhixu AI assets.",
+        ],
+    }
+    (out / "manifest.json").write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    if args.compare_to:
+        previous = json.loads(Path(args.compare_to).resolve().read_text(encoding="utf-8"))
+        diff = compare_manifests(manifest, previous)
+        (out / "version_diff.json").write_text(
+            json.dumps(diff, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+    if args.target_manifest:
+        target = json.loads(Path(args.target_manifest).resolve().read_text(encoding="utf-8"))
+        mapping = []
+        if args.mapping_file:
+            mapping = json.loads(Path(args.mapping_file).resolve().read_text(encoding="utf-8"))
+            if not isinstance(mapping, list):
+                raise ValueError("Mapping file must contain a JSON array")
+        tasks = generate_development_tasks(manifest, target, mapping)
+        (out / "development_tasks.json").write_text(
+            json.dumps(tasks, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+    return manifest
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Authorized page discovery and interaction inventory for Zhixu AI"
+    )
+    parser.add_argument("--start-url", required=True)
+    parser.add_argument("--allow-origin", action="append", default=[])
+    parser.add_argument("--path-prefix", action="append", default=[])
+    parser.add_argument("--output", default="reference-capture")
+    parser.add_argument("--max-pages", type=int, default=30)
+    parser.add_argument("--max-depth", type=int, default=2)
+    parser.add_argument("--width", type=int, default=1440)
+    parser.add_argument("--height", type=int, default=1000)
+    parser.add_argument("--timeout-ms", type=int, default=20000)
+    parser.add_argument("--settle-ms", type=int, default=700)
+    parser.add_argument("--user-agent", default="ZhixuWebsiteIntelligence/1.0 (authorized inventory)")
+    parser.add_argument("--headed", action="store_true")
+    parser.add_argument("--wait-for-manual-login", action="store_true")
+    parser.add_argument("--probe-interactions", action="store_true")
+    parser.add_argument("--max-interactions", type=int, default=8)
+    parser.add_argument("--interaction-settle-ms", type=int, default=350)
+    parser.add_argument("--max-scroll-steps", type=int, default=12)
+    parser.add_argument("--scroll-step-delay-ms", type=int, default=120)
+    parser.add_argument("--demo-data-confirmed", action="store_true")
+    parser.add_argument("--compare-to")
+    parser.add_argument("--target-manifest")
+    parser.add_argument("--mapping-file")
+    args = parser.parse_args()
+    if not 1 <= args.max_pages <= 100 or not 0 <= args.max_depth <= 5:
+        parser.error("--max-pages must be 1..100 and --max-depth must be 0..5")
+    if not 640 <= args.width <= 2560 or not 480 <= args.height <= 1800:
+        parser.error("viewport is outside safe bounds")
+    if not 0 <= args.max_interactions <= 20:
+        parser.error("--max-interactions must be 0..20")
+    if not 1 <= args.max_scroll_steps <= 30 or not 50 <= args.scroll_step_delay_ms <= 1000:
+        parser.error("--max-scroll-steps must be 1..30 and --scroll-step-delay-ms must be 50..1000")
+    if args.wait_for_manual_login and not args.headed:
+        parser.error("--wait-for-manual-login requires --headed")
+    result = asyncio.run(collect(args))
+    print(json.dumps({
+        "page_count": result["page_count"],
+        "output": str(Path(args.output).resolve()),
+        "screenshots_enabled": bool(args.demo_data_confirmed),
+    }))
+
+
+if __name__ == "__main__":
+    main()
