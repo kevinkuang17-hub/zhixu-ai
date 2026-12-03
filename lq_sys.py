@@ -3219,20 +3219,7 @@ def engineering_task_sync_github_api(task_id):
         return jsonify(ok=False, error='invalid_github_repo'), 400
     token = (os.environ.get('ZHIXU_GITHUB_TOKEN') or '').strip()
     try:
-        pr_data = ZGS.fetch_github_json(repo, '/pulls/%d' % int(pr_number), token)
-        head_sha = str(((pr_data.get('head') or {}).get('sha')) or '') if isinstance(pr_data, dict) else ''
-        if not re.fullmatch(r'[0-9a-fA-F]{40,64}', head_sha):
-            return jsonify(ok=False, error='invalid_github_pr_response'), 502
-        workflow_data = ZGS.fetch_github_json(
-            repo, '/actions/runs?head_sha=%s&per_page=10' % head_sha, token
-        )
-        snapshot = ZGS.build_sync_snapshot(pr_data, workflow_data)
-        row.github_pr_state = snapshot['github_pr_state']
-        row.github_head_sha = snapshot['github_head_sha']
-        row.github_pr_updated_at = snapshot['github_pr_updated_at'].astimezone().replace(tzinfo=None) if snapshot['github_pr_updated_at'] else None
-        row.github_ci_status = snapshot['github_ci_status']
-        row.github_ci_url = snapshot['github_ci_url'] or row.github_ci_url
-        row.github_synced_at = A.get_local_now()
+        snapshot = ZGS.sync_task_metadata(row, token=token, now=A.get_local_now())
         row.updated_by = current_user.id
         row.updated_at = A.get_local_now()
         db.session.commit()
