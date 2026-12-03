@@ -39,7 +39,8 @@ from teacher_planner import normalize_lesson_request, build_lesson_prompt
 from teacher_question_generator import normalize_question_request, build_question_prompt, parse_question_response
 from teacher_analytics import build_learning_analytics
 from grading_review import normalize_review_score
-from zhixu_pet_archive import (build_growth_badges, build_month_calendar,\n                               parse_archive_day, parse_archive_month)
+from zhixu_pet_archive import (build_growth_badges, build_month_calendar,
+                               parse_archive_day, parse_archive_month)
 
 app = A.app
 log = A.log
