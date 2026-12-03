@@ -80,6 +80,19 @@
 .spa-badge-progress{height:7px;margin-top:6px;overflow:hidden;border-radius:999px;background:#dfc9aa}
 .spa-badge-progress span{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#6b9ed4,#e4a64c)}
 .spa-badge-card.unlocked .spa-badge-progress span{background:#65a66c}
+.spa-reports{margin-top:14px;padding:20px;border:1px solid #dfc19e;border-radius:18px;background:#f3e0c8}
+.spa-reports-head{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap;margin-bottom:13px}
+.spa-reports-head h3{margin:0;color:#55371f;font-size:17px;font-weight:900}
+.spa-report-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.spa-report-card{min-width:0;padding:14px;border:1px solid #dfc19e;border-radius:15px;background:#f9ecd9}
+.spa-report-title{color:#5a3b23;font-size:14px;font-weight:900}
+.spa-report-range{margin-top:3px;color:#92765a;font-size:11px}
+.spa-report-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:12px}
+.spa-report-stat{min-width:0;padding:9px 6px;border-radius:10px;background:#efdfc8;text-align:center}
+.spa-report-stat strong{display:block;color:#513a26;font-size:18px;font-weight:900}
+.spa-report-stat small{display:block;margin-top:3px;color:#92765a;font-size:10px;line-height:1.35}
+@media(max-width:760px){.spa-report-grid{grid-template-columns:1fr}.spa-report-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
 
 @media(max-width:760px){.spa-calendar{padding:13px}.spa-day,.spa-day-empty{min-height:55px;padding:5px 2px}.spa-day-count,.spa-day-exp{font-size:9px}.spa-month-stats{gap:6px}.spa-month-stat{padding:9px}.spa-month-stat b{font-size:17px}}
 @media(max-width:760px){.spa-wrap{padding:12px}.spa-nav{flex-wrap:nowrap;overflow-x:auto}.spa-head{padding:15px;align-items:flex-start}.spa-title{font-size:18px}.spa-hero{grid-template-columns:1fr}.spa-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.spa-event{grid-template-columns:14px minmax(0,1fr) auto;gap:8px}}
@@ -149,6 +162,30 @@
           <div class="spa-badge-progress" role="progressbar" aria-label="{{ badge.title }}进度"
                aria-valuenow="{{ badge.progress }}" aria-valuemin="0" aria-valuemax="{{ badge.target }}">
             <span style="width:{{ badge.progress_percent }}%"></span>
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="spa-reports" aria-labelledby="spa-reports-title">
+    <div class="spa-reports-head">
+      <div>
+        <h3 id="spa-reports-title">成长周报 / 月报</h3>
+        <p class="spa-muted mb-0 mt-1">只统计真实成长事件；不进行排名，也不要求连续互动。</p>
+      </div>
+    </div>
+    <div class="spa-report-grid">
+      {% for report in [weekly_report, monthly_report] %}
+        <article class="spa-report-card">
+          <div class="spa-report-title">{{ report.label }}</div>
+          <div class="spa-report-range">{{ report.range_label }}</div>
+          <div class="spa-report-stats">
+            <div class="spa-report-stat"><strong>{{ report.event_count }}</strong><small>成长记录</small></div>
+            <div class="spa-report-stat"><strong>{{ report.active_days }}</strong><small>有记录的日子</small></div>
+            <div class="spa-report-stat"><strong>{{ report.experience }}</strong><small>获得经验</small></div>
+            <div class="spa-report-stat"><strong>{{ report.greeting_count }}</strong><small>自愿问候</small></div>
+            <div class="spa-report-stat"><strong>{{ report.teacher_encouragement_count }}</strong><small>老师鼓励</small></div>
           </div>
         </article>
       {% endfor %}
