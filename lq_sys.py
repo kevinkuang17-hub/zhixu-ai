@@ -3273,7 +3273,6 @@ def teacher_assignment_archive(assignment_id):
 
 
 @app.route('/downloads')
-@login_required
 def download_center():
     clients = _published_clients()
     w = clients.get('windows')
@@ -3283,30 +3282,31 @@ def download_center():
     win_path = os.path.join(_DOWNLOAD_DIR, os.path.basename(win_name)) if win_name else ''
     chrome_path = os.path.join(_DOWNLOAD_DIR, chrome_name)
     allow_legacy = not _has_release_manifest()
-    return render_template('download_center.html',
+    return render_template('zhixu/downloads.html',
         brand=get_brand(), published=clients,
         win_ready=bool(w or (allow_legacy and win_name and os.path.isfile(win_path))),
         win_name=w['file'] if w else (win_name if allow_legacy else ''),
         win_version=w['version'] if w else (_download_meta('windows_version', '0.8.0') if allow_legacy and win_name and os.path.isfile(win_path) else ''),
-        win_notes=_download_meta('windows_notes', '官方 Windows 桌面客户端'),
+        win_notes=_download_meta('windows_notes', '知序 AI 电脑学习助手'),
         win_size=w['size'] if w else (os.path.getsize(win_path) if allow_legacy and win_name and os.path.isfile(win_path) else 0),
+        win_sha256=w['sha256'] if w else '',
         chrome_ready=bool(c or (allow_legacy and os.path.isfile(chrome_path))),
         chrome_version=c['version'] if c else ('1.1.0' if allow_legacy and os.path.isfile(chrome_path) else ''),
         chrome_size=c['size'] if c else (os.path.getsize(chrome_path) if allow_legacy and os.path.isfile(chrome_path) else 0),
-        is_admin=current_user.role == 'admin')
+        is_admin=bool(getattr(current_user, 'is_authenticated', False) and current_user.role == 'admin'))
 
 
 def _download_published(kind):
     item = _published_clients().get(kind)
     if not item:
         return None
-    A.audit('download', 'release', target=kind + ' ' + item['file'])
+    if getattr(current_user, 'is_authenticated', False):
+        A.audit('download', 'release', target=kind + ' ' + item['file'])
     return send_from_directory(os.path.join(A.BASE_DIR, 'static', 'updates', kind),
                                item['file'], as_attachment=True)
 
 
 @app.route('/downloads/windows')
-@login_required
 def download_windows_client():
     response = _download_published('windows')
     if response is not None:
@@ -3318,12 +3318,12 @@ def download_windows_client():
     name = secure_filename(name)
     if not name or not os.path.isfile(os.path.join(_DOWNLOAD_DIR, name)):
         abort(404)
-    A.audit('download', 'release', target='Windows ' + name)
+    if getattr(current_user, 'is_authenticated', False):
+        A.audit('download', 'release', target='Windows ' + name)
     return send_from_directory(_DOWNLOAD_DIR, name, as_attachment=True)
 
 
 @app.route('/downloads/chrome-extension')
-@login_required
 def download_chrome_extension():
     response = _download_published('chrome')
     if response is not None:
@@ -3333,7 +3333,8 @@ def download_chrome_extension():
     name = 'zhixu-ai-chrome-extension-v1.1.0.zip'
     if not os.path.isfile(os.path.join(_DOWNLOAD_DIR, name)):
         abort(404)
-    A.audit('download', 'release', target='Chrome ' + name)
+    if getattr(current_user, 'is_authenticated', False):
+        A.audit('download', 'release', target='Chrome ' + name)
     return send_from_directory(_DOWNLOAD_DIR, name, as_attachment=True)
 
 
