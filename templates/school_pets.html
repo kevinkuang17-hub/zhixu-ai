@@ -8,7 +8,7 @@
 .spw-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .spw-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:15px}
 .spw-muted{font-size:12px;color:var(--ink-soft)}
-.spw-pet{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;background:#edf4ff;font-size:32px;flex:0 0 auto}
+.spw-pet{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;background:#edf4ff;font-size:32px;flex:0 0 auto}.spw-pet img{width:100%;height:100%;object-fit:contain;padding:4px}
 .spw-roster{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .spw-student{display:flex;align-items:center;gap:10px;border:1px solid var(--border);border-radius:14px;padding:11px}
 .spw-student label{display:flex;align-items:center;gap:10px;width:100%;cursor:pointer}
@@ -56,7 +56,11 @@
             <label>
               <input type="checkbox" class="pet-student-check" name="student_ids" value="{{ student.id }}">
               <span class="spw-pet">
-                {% if pet and pet.pet_code=='cat' %}🐱{% elif pet and pet.pet_code=='fox' %}🦊{% elif pet and pet.pet_code=='panda' %}🐼{% elif pet and pet.pet_code=='rabbit' %}🐰{% elif pet and pet.pet_code=='unicorn' %}🦄{% elif pet and pet.pet_code=='whale' %}🐳{% elif pet and pet.pet_code=='dragon' %}🐉{% elif pet and pet.pet_code=='deer' %}🦌{% else %}🥚{% endif %}
+                {% if pet and pet_image_codes.get(pet.pet_code) %}
+                  <img src="{{ url_for('static', filename='pets/' ~ pet_image_codes.get(pet.pet_code) ~ '/lv1.webp') }}" alt="{{ pet.pet_name }}" loading="lazy">
+                {% elif pet and pet_choices.get(pet.pet_code) %}
+                  {{ pet_choices[pet.pet_code][1] }}
+                {% else %}🥚{% endif %}
               </span>
               <span class="flex-grow-1"><b>{{ student.display_name }}</b><span class="spw-muted d-block">{% if pet %}{{ pet.pet_name }} · Lv.{{ pet.level }} · {{ pet.experience }} 经验{% else %}尚未开启宠物 · 将自动创建伙伴{% endif %}</span></span>
             </label>
