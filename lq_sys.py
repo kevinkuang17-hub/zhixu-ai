@@ -3129,6 +3129,31 @@ def engineering_governance_dashboard():
         'blocked': sum(1 for item in modules if item.get('assessment_status') == 'blocked'),
     }
     integrated_metrics = sum(1 for item in metrics if item.get('integration_status') == 'integrated')
+    # Live operational counts come only from MySQL; failures remain visibly unavailable.
+    try:
+        task_total = ZhixuEngineeringTask.query.count()
+        task_status_counts = {
+            status: ZhixuEngineeringTask.query.filter_by(status=status).count()
+            for status in ('proposed', 'ready', 'in_progress', 'in_review', 'ci_passed',
+                           'merged', 'released', 'deployed', 'accepted', 'blocked', 'deferred')
+        }
+        overdue_tasks = ZhixuEngineeringTask.query.filter(
+            ZhixuEngineeringTask.due_at.isnot(None),
+            ZhixuEngineeringTask.due_at < A.get_local_now(),
+            ~ZhixuEngineeringTask.status.in_(('accepted', 'deferred'))
+        ).count()
+        open_risks = ZhixuEngineeringRisk.query.filter(
+            ZhixuEngineeringRisk.status.in_(('open', 'mitigating', 'monitoring'))
+        ).count()
+        high_risks = ZhixuEngineeringRisk.query.filter(
+            ZhixuEngineeringRisk.status.in_(('open', 'mitigating', 'monitoring')),
+            (ZhixuEngineeringRisk.probability * ZhixuEngineeringRisk.impact) >= 15
+        ).count()
+        operational_data_available = True
+    except Exception:  # noqa: BLE001
+        db.session.rollback()
+        task_total, task_status_counts, overdue_tasks = 0, {}, 0
+        open_risks, high_risks, operational_data_available = 0, 0, False
     return render_template(
         'zhixu/engineering_governance.html',
         brand=get_brand(),
@@ -3139,6 +3164,9 @@ def engineering_governance_dashboard():
         status_counts=status_counts,
         integrated_metrics=integrated_metrics,
         data_loaded=bool(standard and maturity_levels and modules and metrics),
+        task_total=task_total, task_status_counts=task_status_counts,
+        overdue_tasks=overdue_tasks, open_risks=open_risks, high_risks=high_risks,
+        operational_data_available=operational_data_available,
     ), 200, {'Cache-Control': 'no-store'}
 
 
