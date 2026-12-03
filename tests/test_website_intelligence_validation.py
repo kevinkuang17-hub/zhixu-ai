@@ -26,7 +26,7 @@ class WebsiteIntelligenceValidationTests(unittest.TestCase):
         self.assertEqual(normalize_path_prefixes(["/pet/", "/archive", "/pet"]), ("/pet", "/archive"))
         self.assertTrue(path_is_allowed("/pet/archive", ("/pet",)))
         self.assertFalse(path_is_allowed("/pets", ("/pet",)))
-        for value in ([], ["pet"], ["/pet/../admin"], ["/pet?x=1"], ["/pet#x"], ["/pet\\admin"]):
+        for value in ([], ["pet"], ["/pet/../admin"], ["/pet/12345"], ["/pet?x=1"], ["/pet#x"], ["/pet\\admin"]):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 normalize_path_prefixes(value)
 
