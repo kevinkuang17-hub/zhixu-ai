@@ -44,5 +44,34 @@ class AppPortalContractTests(unittest.TestCase):
         self.assertIn("应用运行时不支持 SQLite", readme)
 
 
+    def test_admin_permission_editor_preserves_student_and_parent_roles(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        models = (ROOT / "lq_models.py").read_text(encoding="utf-8")
+        template = (ROOT / "templates" / "admin_permissions.html").read_text(encoding="utf-8")
+        self.assertIn("allowed_roles = {'admin', 'user', 'student', 'parent'}", source)
+        self.assertIn("if role not in allowed_roles:", source)
+        self.assertIn("target.role = role", source)
+        self.assertIn("('parent.portal', '家长中心 · 授权子女信息查看')", models)
+        for role in ("user", "student", "parent", "admin"):
+            self.assertIn('value="' + role + '"', template)
+
+    def test_parent_and_student_are_explicitly_denied_teacher_and_grading_routes(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        teacher_start = source.index("def zhixu_teacher_workbench():")
+        teacher_end = source.index("@app.route", teacher_start)
+        teacher = source[teacher_start:teacher_end]
+        self.assertIn("current_user.role in ('student', 'parent')", teacher)
+        grading_start = source.index("def grading_center():")
+        grading_end = source.index("@app.route", grading_start)
+        grading = source[grading_start:grading_end]
+        self.assertIn("current_user.role in ('student', 'parent')", grading)
+
+    def test_parent_portal_permission_is_assignable_from_permission_catalog(self):
+        source = (ROOT / "lq_models.py").read_text(encoding="utf-8")
+        route = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        self.assertIn("('parent.portal', '家长中心 · 授权子女信息查看')", source)
+        self.assertIn("current_user.role != 'parent' or not current_user.has_perm('parent.portal')", route)
+
+
 if __name__ == "__main__":
     unittest.main()
