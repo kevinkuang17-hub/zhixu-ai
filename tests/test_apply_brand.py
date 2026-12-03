@@ -51,7 +51,7 @@ class ApplyBrandTests(unittest.TestCase):
 
     def test_brand_build_preserves_manifest_localization_and_updates_both_locales(self):
         with patch.object(apply_brand, "ROOT", self.root):
-            apply_brand.apply_brand(build_number=123)
+            apply_brand.apply_brand(root=self.root, build_number=123)
 
         ext = self.root / "chrome-extension" / "ai-grading-extension"
         manifest = self.read_json(ext / "manifest.json")
@@ -70,7 +70,7 @@ class ApplyBrandTests(unittest.TestCase):
 
     def test_custom_brand_name_is_validated_and_synced(self):
         with patch.object(apply_brand, "ROOT", self.root):
-            apply_brand.apply_brand(name="知序教育")
+            apply_brand.apply_brand(root=self.root, name="知序教育")
         desktop = self.read_json(self.root / "desktop" / "brand-config.json")
         zh = self.read_json(
             self.root / "chrome-extension" / "ai-grading-extension" / "_locales" / "zh_CN" / "messages.json"
@@ -81,8 +81,8 @@ class ApplyBrandTests(unittest.TestCase):
     def test_invalid_build_number_is_rejected(self):
         with patch.object(apply_brand, "ROOT", self.root):
             with self.assertRaises(ValueError):
-                apply_brand.apply_brand(build_number=-1)
+                apply_brand.apply_brand(root=self.root, build_number=-1)
 
 
-if __process__ == "__main__":
+if __name__ == "__main__":
     unittest.main()
