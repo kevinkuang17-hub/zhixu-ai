@@ -43,6 +43,27 @@
   </section>
 
   <section class="eg-panel">
+    <h3>工程任务与风险（MySQL 实时数据）</h3>
+    {% if operational_data_available %}
+    <div class="eg-grid">
+      <div class="eg-stat"><small>工程任务总数</small><strong>{{ task_total }}</strong></div>
+      <div class="eg-stat"><small>逾期任务</small><strong>{{ overdue_tasks }}</strong></div>
+      <div class="eg-stat"><small>未关闭风险</small><strong>{{ open_risks }}</strong></div>
+      <div class="eg-stat"><small>高风险（分值 ≥ 15）</small><strong>{{ high_risks }}</strong></div>
+    </div>
+    <div class="table-responsive"><table class="eg-table">
+      <thead><tr><th>状态</th><th>任务数</th></tr></thead><tbody>
+      {% for status, count in task_status_counts.items() %}
+      <tr><td>{{ status }}</td><td>{{ count }}</td></tr>
+      {% else %}<tr><td colspan="2" class="eg-muted">暂无工程任务记录。</td></tr>{% endfor %}
+      </tbody></table></div>
+    {% else %}
+    <p class="eg-note">MySQL 工程任务/风险数据暂不可用。不会以演示数字代替真实数据。</p>
+    {% endif %}
+    <p class="eg-note">任务 API：/api/admin/engineering/tasks；风险 API：/api/admin/engineering/risks。仅平台管理员可访问，写操作要求登录会话及 CSRF。</p>
+  </section>
+
+  <section class="eg-panel">
     <h3>工程管理六化</h3>
     <div class="eg-dimensions">
       {% for item in dimensions %}

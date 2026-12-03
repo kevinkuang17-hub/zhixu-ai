@@ -1,0 +1,60 @@
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class EngineeringManagementContractTests(unittest.TestCase):
+    def test_mysql_models_define_task_and_risk_registers(self):
+        source = (ROOT / "lq_models.py").read_text(encoding="utf-8")
+        self.assertIn("class ZhixuEngineeringTask(db.Model):", source)
+        self.assertIn("class ZhixuEngineeringRisk(db.Model):", source)
+        self.assertIn("__tablename__ = 'zhixu_engineering_task'", source)
+        self.assertIn("__tablename__ = 'zhixu_engineering_risk'", source)
+        self.assertIn("unique=True", source)
+        self.assertIn("def risk_score(self):", source)
+        self.assertIn("db.CheckConstraint('probability >= 1 AND probability <= 5'", source)
+        self.assertIn("db.CheckConstraint('impact >= 1 AND impact <= 5'", source)
+
+    def test_task_and_risk_apis_are_admin_only_and_csrf_protected(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        for route in ("engineering_tasks_api", "engineering_task_transition_api", "engineering_risks_api"):
+            start = source.index("def " + route + "(")
+            end = source.find("\n\n@app.route", start)
+            block = source[start:end if end >= 0 else len(source)]
+            self.assertIn("@login_required", source[max(0, start - 100):start])
+            self.assertIn("if current_user.role != 'admin':", block)
+        self.assertIn("def _zhixu_csrf_guard():", source)
+        self.assertIn("X-CSRF-Token", source)
+        self.assertIn("request.form.get('_csrf_token')", source)
+
+    def test_task_transition_requires_evidence_for_deployment_and_acceptance(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        start = source.index("def engineering_task_transition_api(")
+        end = source.index("\n\n@app.route", start)
+        block = source[start:end]
+        self.assertIn("allowed = {", block)
+        self.assertIn("'accepted': set()", block)
+        self.assertIn("target in ('accepted', 'deployed')", block)
+        self.assertIn("evidence_required", block)
+        self.assertIn("invalid_state_transition", block)
+
+    def test_duplicate_task_and_risk_creation_is_idempotent(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        self.assertIn("duplicate=True", source)
+        self.assertIn("filter_by(task_key=task_key)", source)
+        self.assertIn("filter_by(risk_key=risk_key)", source)
+
+    def test_dashboard_uses_live_database_counts_and_never_fabricates_on_error(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        template = (ROOT / "templates" / "zhixu" / "engineering_governance.html").read_text(encoding="utf-8")
+        self.assertIn("ZhixuEngineeringTask.query.count()", source)
+        self.assertIn("ZhixuEngineeringRisk.query.filter(", source)
+        self.assertIn("operational_data_available", source)
+        self.assertIn("不会以演示数字代替真实数据", template)
+        self.assertIn("task_total", template)
+        self.assertIn("high_risks", template)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -32,7 +32,7 @@ import lq_app as A
 import lq_std
 from lq_models import (db, AuditLog, LoginFailLog, LoginTicket, LqNotice, LQ_PERMS, Setting, TrustDevice, User, AiTokenUsage, AiCallLog,
                        LqDevice, LqExam, LqUpdate, UserConsent, GradingApiToken, GradingRecord,
-                       ZhixuClass, ZhixuStudent, ZhixuPointLedger, ZhixuEvaluation, ZhixuShopOrder, TeacherAssignment, TeacherLessonPlan, TeacherQuestionBank, ZhixuSchool, ZhixuSchoolMembership, ZhixuSchoolClass, ZhixuSchoolStudent, ZhixuSchoolAssignment, ZhixuSchoolSubmission, ZhixuParentStudentLink, ZhixuSchoolNotice, ZhixuSchoolNoticeRead, ZhixuSchoolAttendance, ZhixuSchoolLeaveRequest, ZhixuSchoolTerm, ZhixuSchoolSubject, ZhixuSchoolCourse, ZhixuSchoolTimetableSlot, ZhixuSchoolExam, ZhixuSchoolExamSubject, ZhixuSchoolExamRoom, ZhixuSchoolExamCandidate, ZhixuSchoolExamGrade, ZhixuSchoolExamGradeAudit, ZhixuStudentMistake, ZhixuStudentLearningPlanItem, ZhixuStudentPetProfile, ZhixuStudentPetEvent, ZhixuStudentPetActivity, ZhixuStudentPetDeviceBinding)
+                       ZhixuClass, ZhixuStudent, ZhixuPointLedger, ZhixuEvaluation, ZhixuShopOrder, TeacherAssignment, TeacherLessonPlan, TeacherQuestionBank, ZhixuSchool, ZhixuSchoolMembership, ZhixuSchoolClass, ZhixuSchoolStudent, ZhixuSchoolAssignment, ZhixuSchoolSubmission, ZhixuParentStudentLink, ZhixuSchoolNotice, ZhixuSchoolNoticeRead, ZhixuSchoolAttendance, ZhixuSchoolLeaveRequest, ZhixuSchoolTerm, ZhixuSchoolSubject, ZhixuSchoolCourse, ZhixuSchoolTimetableSlot, ZhixuSchoolExam, ZhixuSchoolExamSubject, ZhixuSchoolExamRoom, ZhixuSchoolExamCandidate, ZhixuSchoolExamGrade, ZhixuSchoolExamGradeAudit, ZhixuStudentMistake, ZhixuStudentLearningPlanItem, ZhixuStudentPetProfile, ZhixuStudentPetEvent, ZhixuStudentPetActivity, ZhixuStudentPetDeviceBinding, ZhixuEngineeringTask, ZhixuEngineeringRisk)
 from teacher_planner import normalize_lesson_request, build_lesson_prompt
 from teacher_question_generator import normalize_question_request, build_question_prompt, parse_question_response
 from teacher_analytics import build_learning_analytics
@@ -2958,6 +2958,144 @@ def admin_system_center():
     return render_template('admin_system_center.html', brand=get_brand())
 
 
+@app.route('/api/admin/engineering/tasks', methods=['GET', 'POST'])
+@login_required
+def engineering_tasks_api():
+    """MySQL-backed engineering task register; platform-admin only."""
+    if current_user.role != 'admin':
+        abort(403)
+    if request.method == 'GET':
+        rows = ZhixuEngineeringTask.query.order_by(
+            ZhixuEngineeringTask.updated_at.desc(), ZhixuEngineeringTask.id.desc()
+        ).limit(200).all()
+        return jsonify(ok=True, tasks=[{
+            'id': row.id, 'task_key': row.task_key, 'title': row.title,
+            'module_id': row.module_id, 'priority': row.priority, 'status': row.status,
+            'owner_user_id': row.owner_user_id, 'due_at': row.due_at.isoformat() if row.due_at else None,
+            'evidence_url': row.evidence_url, 'updated_at': row.updated_at.isoformat() if row.updated_at else None,
+        } for row in rows])
+    data = request.get_json(silent=True) or {}
+    task_key = str(data.get('task_key') or '').strip()
+    title = str(data.get('title') or '').strip()
+    priority = str(data.get('priority') or 'P2').upper()
+    if not re.fullmatch(r'[A-Z0-9][A-Z0-9._-]{1,39}', task_key) or not title or priority not in ('P0', 'P1', 'P2', 'P3'):
+        return jsonify(ok=False, error='invalid_task_fields'), 400
+    row = ZhixuEngineeringTask.query.filter_by(task_key=task_key).first()
+    if row:
+        return jsonify(ok=True, task_id=row.id, task_key=row.task_key, duplicate=True), 200
+    row = ZhixuEngineeringTask(
+        task_key=task_key, title=title[:180],
+        description=str(data.get('description') or '')[:8000],
+        module_id=str(data.get('module_id') or 'platform')[:64],
+        priority=priority, status='proposed',
+        acceptance_criteria=str(data.get('acceptance_criteria') or '')[:8000],
+        created_by=current_user.id, updated_by=current_user.id,
+    )
+    db.session.add(row)
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        existing = ZhixuEngineeringTask.query.filter_by(task_key=task_key).first()
+        if existing:
+            return jsonify(ok=True, task_id=existing.id, task_key=existing.task_key, duplicate=True), 200
+        raise
+    A.audit('create', 'engineering', target=task_key, detail='创建工程任务')
+    return jsonify(ok=True, task_id=row.id, task_key=row.task_key, status=row.status), 201
+
+
+@app.route('/api/admin/engineering/tasks/<int:task_id>/transition', methods=['POST'])
+@login_required
+def engineering_task_transition_api(task_id):
+    if current_user.role != 'admin':
+        abort(403)
+    row = db.session.get(ZhixuEngineeringTask, task_id)
+    if row is None:
+        abort(404)
+    data = request.get_json(silent=True) or {}
+    target = str(data.get('status') or '').strip()
+    allowed = {
+        'proposed': {'ready', 'deferred', 'blocked'},
+        'ready': {'in_progress', 'deferred', 'blocked'},
+        'in_progress': {'in_review', 'deferred', 'blocked'},
+        'in_review': {'ci_passed', 'in_progress', 'blocked'},
+        'ci_passed': {'merged', 'in_review', 'blocked'},
+        'merged': {'released', 'deployed', 'accepted', 'blocked'},
+        'released': {'deployed', 'accepted', 'blocked'},
+        'deployed': {'accepted', 'blocked'},
+        'blocked': {'ready', 'in_progress', 'deferred'},
+        'deferred': {'proposed', 'ready'},
+        'accepted': set(),
+    }
+    if target not in allowed.get(row.status, set()):
+        return jsonify(ok=False, error='invalid_state_transition', current_status=row.status), 409
+    evidence = str(data.get('evidence_url') or '').strip()
+    if target in ('accepted', 'deployed') and not evidence.startswith(('https://', 'http://')):
+        return jsonify(ok=False, error='evidence_required'), 400
+    before = row.status
+    row.status = target
+    if evidence:
+        row.evidence_url = evidence[:512]
+    row.updated_by = current_user.id
+    row.updated_at = A.get_local_now()
+    db.session.commit()
+    A.audit('transition', 'engineering', target=row.task_key,
+            detail='任务状态 %s -> %s；证据 %s' % (before, target, '已关联' if evidence else '沿用已有'))
+    return jsonify(ok=True, task_key=row.task_key, previous_status=before, status=target)
+
+
+@app.route('/api/admin/engineering/risks', methods=['GET', 'POST'])
+@login_required
+def engineering_risks_api():
+    if current_user.role != 'admin':
+        abort(403)
+    if request.method == 'GET':
+        rows = ZhixuEngineeringRisk.query.order_by(
+            ZhixuEngineeringRisk.updated_at.desc(), ZhixuEngineeringRisk.id.desc()
+        ).limit(200).all()
+        return jsonify(ok=True, risks=[{
+            'id': row.id, 'risk_key': row.risk_key, 'title': row.title,
+            'probability': row.probability, 'impact': row.impact, 'risk_score': row.risk_score,
+            'status': row.status, 'linked_task_key': row.linked_task_key,
+            'updated_at': row.updated_at.isoformat() if row.updated_at else None,
+        } for row in rows])
+    data = request.get_json(silent=True) or {}
+    risk_key = str(data.get('risk_key') or '').strip()
+    title = str(data.get('title') or '').strip()
+    try:
+        probability, impact = int(data.get('probability')), int(data.get('impact'))
+    except (TypeError, ValueError):
+        return jsonify(ok=False, error='invalid_risk_score'), 400
+    if not re.fullmatch(r'[A-Z0-9][A-Z0-9._-]{1,39}', risk_key) or not title or not (1 <= probability <= 5 and 1 <= impact <= 5):
+        return jsonify(ok=False, error='invalid_risk_fields'), 400
+    existing = ZhixuEngineeringRisk.query.filter_by(risk_key=risk_key).first()
+    if existing:
+        return jsonify(ok=True, risk_id=existing.id, risk_key=existing.risk_key, duplicate=True), 200
+    linked_key = str(data.get('linked_task_key') or '').strip() or None
+    if linked_key and not ZhixuEngineeringTask.query.filter_by(task_key=linked_key).first():
+        return jsonify(ok=False, error='linked_task_not_found'), 400
+    row = ZhixuEngineeringRisk(
+        risk_key=risk_key, title=title[:180],
+        description=str(data.get('description') or '')[:8000],
+        probability=probability, impact=impact,
+        mitigation=str(data.get('mitigation') or '')[:8000],
+        trigger_condition=str(data.get('trigger_condition') or '')[:4000],
+        linked_task_key=linked_key, status='open',
+        created_by=current_user.id, updated_by=current_user.id,
+    )
+    db.session.add(row)
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        existing = ZhixuEngineeringRisk.query.filter_by(risk_key=risk_key).first()
+        if existing:
+            return jsonify(ok=True, risk_id=existing.id, risk_key=existing.risk_key, duplicate=True), 200
+        raise
+    A.audit('create', 'engineering', target=risk_key, detail='创建工程风险；服务端风险分值 %s' % row.risk_score)
+    return jsonify(ok=True, risk_id=row.id, risk_key=row.risk_key, risk_score=row.risk_score), 201
+
+
 @app.route('/admin/engineering-governance')
 @login_required
 def engineering_governance_dashboard():
@@ -2991,6 +3129,31 @@ def engineering_governance_dashboard():
         'blocked': sum(1 for item in modules if item.get('assessment_status') == 'blocked'),
     }
     integrated_metrics = sum(1 for item in metrics if item.get('integration_status') == 'integrated')
+    # Live operational counts come only from MySQL; failures remain visibly unavailable.
+    try:
+        task_total = ZhixuEngineeringTask.query.count()
+        task_status_counts = {
+            status: ZhixuEngineeringTask.query.filter_by(status=status).count()
+            for status in ('proposed', 'ready', 'in_progress', 'in_review', 'ci_passed',
+                           'merged', 'released', 'deployed', 'accepted', 'blocked', 'deferred')
+        }
+        overdue_tasks = ZhixuEngineeringTask.query.filter(
+            ZhixuEngineeringTask.due_at.isnot(None),
+            ZhixuEngineeringTask.due_at < A.get_local_now(),
+            ~ZhixuEngineeringTask.status.in_(('accepted', 'deferred'))
+        ).count()
+        open_risks = ZhixuEngineeringRisk.query.filter(
+            ZhixuEngineeringRisk.status.in_(('open', 'mitigating', 'monitoring'))
+        ).count()
+        high_risks = ZhixuEngineeringRisk.query.filter(
+            ZhixuEngineeringRisk.status.in_(('open', 'mitigating', 'monitoring')),
+            (ZhixuEngineeringRisk.probability * ZhixuEngineeringRisk.impact) >= 15
+        ).count()
+        operational_data_available = True
+    except Exception:  # noqa: BLE001
+        db.session.rollback()
+        task_total, task_status_counts, overdue_tasks = 0, {}, 0
+        open_risks, high_risks, operational_data_available = 0, 0, False
     return render_template(
         'zhixu/engineering_governance.html',
         brand=get_brand(),
@@ -3001,6 +3164,9 @@ def engineering_governance_dashboard():
         status_counts=status_counts,
         integrated_metrics=integrated_metrics,
         data_loaded=bool(standard and maturity_levels and modules and metrics),
+        task_total=task_total, task_status_counts=task_status_counts,
+        overdue_tasks=overdue_tasks, open_risks=open_risks, high_risks=high_risks,
+        operational_data_available=operational_data_available,
     ), 200, {'Cache-Control': 'no-store'}
 
 
