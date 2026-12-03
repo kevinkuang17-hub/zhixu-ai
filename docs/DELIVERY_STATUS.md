@@ -8,7 +8,14 @@
 - Run #357 的 VPS 部署 job 为 skipped；生产 VPS 未因本次合并而升级。
 - 当前最新 GitHub Release：`v0.9.332`，包含 Windows x64 安装包、macOS DMG、Linux AppImage、Chrome 扩展 ZIP、更新元数据及 SHA256 清单。
 - PR #66 仅更新长期任务台账，已合并；不改变应用代码和生产状态。
-- PR #67 正在补强 2FA：若用户通过密码验证后、完成 TOTP 前密码被重置/修改，旧二次验证挑战将失效。其 CI 尚未全部完成，不能标记为已合并。
+- PR #67 已合并（提交 `8d93bb63bf9267be9c59d5c4a982102edd8c40ad`）：待完成 TOTP 前若密码被重置/修改，旧二次验证挑战将失效；Run #360 源码、MySQL 8 与多平台构建通过。
+
+## 2026-12-03 Batch 33 学生端宠物 3D 初始化修复（PR #69，CI 进行中）
+
+- 发现 `student_pet.html` 将 Three.js 和 `Pet3D.mount()` 放在 `{% block title %}` 内；基础模板把该块输出到 HTML `<title>`，脚本无法按预期执行。
+- 修正为纯文本标题，将 3D 库和初始化代码放在学生宠物页面内容末尾，确保 DOM 节点存在后再挂载。
+- 保留拖动、轻摆、点击动作、异常回退与 Emoji 兜底；新增回归测试检查脚本不在 title 区域且初始化位于宠物节点之后。
+- PR #69 截至本次记录源码/Jinja、MySQL 8 检查通过；Windows/macOS/Linux 构建仍在执行；未合并、未发布、未部署。
 
 ## 本轮继续开发：中英文业务页面覆盖与验收
 
