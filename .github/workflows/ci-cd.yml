@@ -218,7 +218,9 @@ jobs:
               conn.exec_driver_sql(
                   "ALTER TABLE zhixu_engineering_task DROP COLUMN github_ci_status, "
                   "DROP COLUMN github_ci_url, DROP COLUMN github_pr_number, "
-                  "DROP COLUMN github_repo, DROP COLUMN blocked_reason"
+                  "DROP COLUMN github_repo, DROP COLUMN blocked_reason, "
+                  "DROP COLUMN github_pr_state, DROP COLUMN github_head_sha, "
+                  "DROP COLUMN github_pr_updated_at, DROP COLUMN github_synced_at"
               )
           import importlib.util
           migration_spec = importlib.util.spec_from_file_location(
@@ -230,7 +232,7 @@ jobs:
           migration_module.upgrade(engine)
           migrated_task_columns = {c["name"] for c in inspect(engine).get_columns("zhixu_engineering_task")}
           migrated_risk_columns = {c["name"] for c in inspect(engine).get_columns("zhixu_engineering_risk")}
-          assert {"blocked_reason", "github_repo", "github_pr_number", "github_ci_url", "github_ci_status"} <= migrated_task_columns
+          assert {"blocked_reason", "github_repo", "github_pr_number", "github_ci_url", "github_ci_status", "github_pr_state", "github_head_sha", "github_pr_updated_at", "github_synced_at"} <= migrated_task_columns
           assert {"resolution", "resolved_at", "resolved_by"} <= migrated_risk_columns
           assert any(fk.get("name") == "fk_zhixu_eng_risk_resolved_by"
                      for fk in inspect(engine).get_foreign_keys("zhixu_engineering_risk"))

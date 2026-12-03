@@ -2975,6 +2975,9 @@ def engineering_tasks_api():
             'evidence_url': row.evidence_url, 'blocked_reason': row.blocked_reason,
             'github_repo': row.github_repo, 'github_pr_number': row.github_pr_number,
             'github_ci_url': row.github_ci_url, 'github_ci_status': row.github_ci_status,
+            'github_pr_state': row.github_pr_state, 'github_head_sha': row.github_head_sha,
+            'github_pr_updated_at': row.github_pr_updated_at.isoformat() if row.github_pr_updated_at else None,
+            'github_synced_at': row.github_synced_at.isoformat() if row.github_synced_at else None,
             'is_overdue': bool(row.due_at and row.due_at < A.get_local_now() and row.status not in ('accepted', 'deferred')),
             'description': row.description, 'acceptance_criteria': row.acceptance_criteria,
             'updated_at': row.updated_at.isoformat() if row.updated_at else None,
@@ -3196,6 +3199,87 @@ def engineering_task_update_api(task_id):
     db.session.commit()
     A.audit('update', 'engineering', target=row.task_key, detail='更新工程任务字段：' + ','.join(sorted(data.keys())))
     return jsonify(ok=True, task_key=row.task_key, updated_fields=sorted(data.keys()))
+
+
+@app.route('/api/admin/engineering/tasks/<int:task_id>/sync-github', methods=['POST'])
+@login_required
+def engineering_task_sync_github_api(task_id):
+    """Fetch a linked public GitHub PR and its latest Actions run; never auto-advance task state."""
+    if current_user.role != 'admin':
+        abort(403)
+    row = db.session.get(ZhixuEngineeringTask, task_id)
+    if row is None:
+        abort(404)
+    repo = (row.github_repo or '').strip()
+    pr_number = row.github_pr_number
+    if not repo or not pr_number:
+        return jsonify(ok=False, error='github_repo_and_pr_required'), 400
+    if not re.fullmatch(r'[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}', repo):
+        return jsonify(ok=False, error='invalid_github_repo'), 400
+    token = (os.environ.get('ZHIXU_GITHUB_TOKEN') or '').strip()
+    headers = {'Accept': 'application/vnd.github+json', 'User-Agent': 'Zhixu-AI-Engineering-Governance',
+               'X-GitHub-Api-Version': '2022-11-28'}
+    if token:
+        headers['Authorization'] = 'Bearer ' + token
+
+    def _github_json(path):
+        url = 'https://api.github.com/repos/' + repo + path
+        req = urllib.request.Request(url, headers=headers, method='GET')
+        with urllib.request.urlopen(req, timeout=8) as response:
+            raw = response.read(1024 * 1024 + 1)
+            if len(raw) > 1024 * 1024:
+                raise ValueError('github_response_too_large')
+            return json.loads(raw.decode('utf-8'))
+
+    try:
+        pr_data = _github_json('/pulls/%d' % int(pr_number))
+        if not isinstance(pr_data, dict):
+            raise ValueError('invalid_github_pr_response')
+        head_sha = str(((pr_data.get('head') or {}).get('sha')) or '')
+        if not re.fullmatch(r'[0-9a-fA-F]{40,64}', head_sha):
+            return jsonify(ok=False, error='invalid_github_pr_response'), 502
+        pr_state = 'merged' if pr_data.get('merged') else str(pr_data.get('state') or 'unknown')
+        pr_updated = pr_data.get('updated_at')
+        workflow_data = _github_json('/actions/runs?head_sha=%s&per_page=10' % head_sha)
+        workflow_runs = workflow_data.get('workflow_runs') if isinstance(workflow_data, dict) else []
+        latest = workflow_runs[0] if isinstance(workflow_runs, list) and workflow_runs and isinstance(workflow_runs[0], dict) else {}
+        run_status = str(latest.get('status') or 'unknown')
+        conclusion = str(latest.get('conclusion') or '').lower()
+        if run_status in ('queued', 'in_progress'):
+            ci_status = run_status
+        elif run_status == 'completed' and conclusion in ('success', 'failure', 'cancelled', 'skipped'):
+            ci_status = conclusion
+        else:
+            ci_status = 'unknown'
+        ci_url = str(latest.get('html_url') or '')
+        if ci_url and not ci_url.startswith('https://github.com/'):
+            ci_url = ''
+        row.github_pr_state = pr_state[:24]
+        row.github_head_sha = head_sha.lower()
+        row.github_pr_updated_at = datetime.fromisoformat(pr_updated.replace('Z', '+00:00')).astimezone().replace(tzinfo=None) if pr_updated else None
+        row.github_ci_status = ci_status
+        row.github_ci_url = ci_url[:512] or row.github_ci_url
+        row.github_synced_at = A.get_local_now()
+        row.updated_by = current_user.id
+        row.updated_at = A.get_local_now()
+        db.session.commit()
+    except urllib.error.HTTPError as exc:
+        db.session.rollback()
+        status_code = 404 if exc.code == 404 else (429 if exc.code == 403 else 502)
+        error_code = 'github_pr_not_found' if exc.code == 404 else ('github_rate_limited_or_forbidden' if exc.code == 403 else 'github_api_error')
+        return jsonify(ok=False, error=error_code), status_code
+    except (urllib.error.URLError, TimeoutError):
+        db.session.rollback()
+        return jsonify(ok=False, error='github_api_unavailable'), 503
+    except (ValueError, KeyError, TypeError):
+        db.session.rollback()
+        return jsonify(ok=False, error='github_response_invalid'), 502
+    A.audit('sync', 'engineering', target=row.task_key,
+            detail='同步 GitHub PR/Actions：PR=%s，CI=%s' % (row.github_pr_state, row.github_ci_status))
+    return jsonify(ok=True, task_key=row.task_key, github_repo=repo,
+                   github_pr_number=pr_number, github_pr_state=row.github_pr_state,
+                   github_head_sha=row.github_head_sha, github_ci_status=row.github_ci_status,
+                   github_ci_url=row.github_ci_url, github_synced_at=row.github_synced_at.isoformat())
 
 
 @app.route('/api/admin/engineering/risks/<int:risk_id>', methods=['PATCH'])

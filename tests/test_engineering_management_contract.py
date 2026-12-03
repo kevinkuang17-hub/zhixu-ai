@@ -95,5 +95,26 @@ class EngineeringManagementContractTests(unittest.TestCase):
 
 
 
+    def test_github_sync_is_admin_only_bounded_and_does_not_advance_task_state(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        models = (ROOT / "lq_models.py").read_text(encoding="utf-8")
+        template = (ROOT / "templates" / "zhixu" / "engineering_governance.html").read_text(encoding="utf-8")
+        start = source.index("def engineering_task_sync_github_api(")
+        end = source.index("\n\n@app.route", start)
+        block = source[start:end]
+        self.assertIn("@login_required", source[max(0, start - 120):start])
+        self.assertIn("if current_user.role != 'admin':", block)
+        self.assertIn("https://api.github.com/repos/", block)
+        self.assertIn("timeout=8", block)
+        self.assertIn("ZHIXU_GITHUB_TOKEN", block)
+        self.assertNotIn("row.status =", block)
+        for field in ("github_pr_state", "github_head_sha", "github_pr_updated_at", "github_synced_at"):
+            self.assertIn(field, models)
+            self.assertIn(field, source)
+        self.assertIn("data-task-sync", template)
+        self.assertIn("sync-github", template)
+
+
+
 if __name__ == "__main__":
     unittest.main()

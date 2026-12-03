@@ -11,6 +11,10 @@ COLUMNS = {
         "github_pr_number": "INT NULL",
         "github_ci_url": "VARCHAR(512) NULL",
         "github_ci_status": "VARCHAR(24) NOT NULL DEFAULT 'unknown'",
+        "github_pr_state": "VARCHAR(24) NOT NULL DEFAULT 'unknown'",
+        "github_head_sha": "VARCHAR(64) NULL",
+        "github_pr_updated_at": "DATETIME(6) NULL",
+        "github_synced_at": "DATETIME(6) NULL",
     },
     "zhixu_engineering_risk": {
         "resolution": "TEXT NULL",
