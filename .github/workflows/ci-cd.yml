@@ -114,6 +114,14 @@ jobs:
           assert "LQ_DB_URI" not in env
           print("MySQL environment and Compose configuration OK; secrets hidden.")
           PY
+      - name: Validate deployment shell and Docker Compose configuration
+        env:
+          MYSQL_ROOT_PASSWORD: "ci-root-password-012345678901234567890123456789"
+          MYSQL_PASSWORD: "ci-app-password-012345678901234567890123456789"
+          LQ_SECRET_KEY: "ci-secret-key-012345678901234567890123456789"
+        run: |
+          bash -n ops/zhixu-deploy-root.sh
+          docker compose config --quiet
       - name: Validate global engineering governance baseline
         run: python tools/validate_governance.py
       - name: Run release manifest unit tests
