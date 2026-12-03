@@ -12,6 +12,8 @@ class ParentPetReadOnlyBatch32CTests(unittest.TestCase):
         cls.portal_source = (ROOT / "templates" / "parent_portal.html").read_text(encoding="utf-8")
         cls.template_source = (ROOT / "templates" / "parent_pets.html").read_text(encoding="utf-8")
         cls.workflow_source = (ROOT / ".github" / "workflows" / "ci-cd.yml").read_text(encoding="utf-8")
+        cls.desktop_source = (ROOT / "desktop" / "main.js").read_text(encoding="utf-8")
+        cls.desktop_readme = (ROOT / "desktop" / "README.md").read_text(encoding="utf-8")
         cls.tree = ast.parse(cls.sys_source)
         cls.functions = {n.name: n for n in ast.walk(cls.tree)
                          if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
@@ -66,6 +68,17 @@ class ParentPetReadOnlyBatch32CTests(unittest.TestCase):
         self.assertIn("最近成长记录", self.template_source)
         self.assertNotIn("<form", self.template_source)
         self.assertNotIn("name=\"action\"", self.template_source)
+
+    def test_desktop_uses_shared_authenticated_web_session_and_safe_renderer(self):
+        self.assertIn("win.loadURL(url)", self.desktop_source)
+        self.assertIn("win.webContents.session.cookies", self.desktop_source)
+        self.assertIn("contextIsolation: true", self.desktop_source)
+        self.assertIn("nodeIntegration: false", self.desktop_source)
+        self.assertIn("sandbox: true", self.desktop_source)
+        self.assertIn("MySQL", self.desktop_readme)
+        self.assertIn("不保存独立的宠物等级", self.desktop_readme)
+        self.assertIn("家长端只读取", self.desktop_readme)
+        self.assertIn("不得把家长/学生账号密码", self.desktop_readme)
 
     def test_ci_validates_parent_pet_template(self):
         self.assertIn('Path("templates/parent_pets.html")', self.workflow_source)
