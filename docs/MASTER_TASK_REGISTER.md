@@ -58,8 +58,8 @@
 - PR68：交付状态文档修订；合并提交 `ad520a73f30380be994f5713d42f7cd5aede2254`；Run #362 全部检查通过。
 - PR69：修复学生宠物 3D 初始化脚本被放入 HTML title 区域的问题；截至本次更新源码和 MySQL 8 检查通过，Windows/macOS/Linux 构建仍在执行；未合并。
 - PR67 合并后的 main Run #363：源码、MySQL 8、Windows、macOS、Linux、Chrome 构建、Chrome Web Store 提交动作和 GitHub Release 发布成功；VPS 部署 skipped。Chrome 提交成功不代表 Google 审核通过。
-- PR68 合并后的 main Run #364：截至本次更新仍在执行，不能把 Release 或 VPS 部署标记为完成。
-- 最新可核实 GitHub Release 仍为 `v0.9.332`；当前生产 VPS 未部署本批变更。
+- PR68 合并后的 main Run #364：源码、MySQL 8、Windows/macOS/Linux、Chrome 构建及 GitHub Release 发布均成功；Chrome Web Store 提交动作成功；VPS 部署 skipped。
+- 最新可核实 GitHub Release 为 `v0.9.363`；当前生产 VPS 未部署本批变更。
 - PR37 文档分支已过期（落后 main 111 个提交且仅领先 1 个文档提交），不得直接合并；历史 Batch 21 内容已在当前主线文档重新整理。
 - PR63/Batch 32-F 的 LockQuiz 2.99 代码已合并并通过 CI，但 Windows 10/11 实机回归、设备解绑与监护撤销后的真实客户端行为仍待现场验收。
 
