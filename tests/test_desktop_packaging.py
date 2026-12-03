@@ -92,5 +92,26 @@ class DesktopPackagingTests(unittest.TestCase):
         self.assertIn("chrome.storage.local.set({ locale: extLocale }", source)
         self.assertIn("translatePanel()", source)
 
+    def test_bilingual_dictionary_covers_core_role_workflows_and_page_titles(self):
+        source = (ROOT / "static/zhixu_i18n.js").read_text(encoding="utf-8")
+        required_phrases = [
+            "Teacher Workspace · Zhixu AI",
+            "学校管理中心 · 知序 AI",
+            "学生学习空间 · 知序 AI",
+            "家长中心 · 知序 AI",
+            "系统管理中心 · 知序 AI",
+            "创建考试", "成绩区间分布", "每周课表",
+            "发布到学校班级", "保存评分", "AI 优化教案",
+            "家长请假审批与记录", "学生考勤登记",
+            "账号与权限中心", "数据备份", "安全审计日志",
+            "首次登录，请修改初始密码", "验证并登录",
+        ]
+        for phrase in required_phrases:
+            with self.subTest(phrase=phrase):
+                self.assertIn("'" + phrase + "'", source)
+        self.assertIn("data-i18n-skip", source)
+        self.assertIn("SameSite=Lax", source)
+        self.assertIn("Max-Age=31536000", source)
+
 if __name__ == "__main__":
     unittest.main()
