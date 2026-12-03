@@ -47,7 +47,7 @@ class DesktopPackagingTests(unittest.TestCase):
         self.assertIn("if (fs.existsSync(ICON_PNG))", source)
         self.assertIn("const logoMarkup = logo ?", source)
         self.assertIn("brand-fallback", source)
-        self.assertIn("dialog.showErrorBox('知序 AI 启动失败'", source)
+        self.assertIn("dialog.showErrorBox(readConfig().locale === 'en' ? 'Zhixu AI failed to start' : '知序 AI 启动失败'", source)
 
     def test_all_desktop_platform_builds_are_in_release_workflow(self):
         workflow = (ROOT / ".github/workflows/ci-cd.yml").read_text(encoding="utf-8")
