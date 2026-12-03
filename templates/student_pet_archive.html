@@ -9,6 +9,23 @@
   catch(e){}
 })();
 </script>
+
+<script src="{{ url_for('static', filename='vendor/three/three.min.js') }}?v=149"></script>
+<script src="{{ url_for('static', filename='pet3d.js') }}?v=3110"></script>
+<script>
+(function(){
+  if(!window.Pet3D||!Pet3D.ok())return;
+  var cards=Array.prototype.slice.call(document.querySelectorAll('[data-growth-art]'));
+  function render(card){
+    if(!card||card.dataset.rendered==='1')return;
+    try{var look=JSON.parse(card.getAttribute('data-look')||'{}');var shot=Pet3D.snap(look,220,{zoom:1.08});if(!shot)return;var img=document.createElement('img');img.src=shot;img.alt=(card.parentNode.querySelector('.spa-form-meta b')||{}).textContent||'宠物成长形态';card.replaceChildren(img);card.dataset.rendered='1';}catch(e){}
+  }
+  if('IntersectionObserver' in window){
+    var observer=new IntersectionObserver(function(entries){entries.forEach(function(entry){if(entry.isIntersecting){render(entry.target);observer.unobserve(entry.target);}});},{rootMargin:'160px'});
+    cards.forEach(function(card){observer.observe(card);});
+  }else{cards.forEach(render);}
+})();
+</script>
 {% endblock %}
 {% block page_title %}宠物成长档案{% endblock %}
 {% block content %}
@@ -106,6 +123,22 @@
 
 @media(max-width:760px){.spa-calendar{padding:13px}.spa-day,.spa-day-empty{min-height:55px;padding:5px 2px}.spa-day-count,.spa-day-exp{font-size:9px}.spa-month-stats{gap:6px}.spa-month-stat{padding:9px}.spa-month-stat b{font-size:17px}}
 @media(max-width:760px){.spa-wrap{padding:12px}.spa-nav{flex-wrap:nowrap;overflow-x:auto}.spa-head{padding:15px;align-items:flex-start}.spa-title{font-size:18px}.spa-hero{grid-template-columns:1fr}.spa-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.spa-event{grid-template-columns:14px minmax(0,1fr) auto;gap:8px}}
+
+.spa-forms{margin-top:14px;padding:20px;border:1px solid #dfc19e;border-radius:18px;background:#f1d9bb}
+.spa-forms-head{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap;margin-bottom:13px}
+.spa-forms-head h3{margin:0;color:#55371f;font-size:17px;font-weight:900}
+.spa-forms-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.spa-form-card{min-width:0;overflow:hidden;border:1px solid #dfc19e;border-radius:15px;background:#f8ead7;text-align:center}
+.spa-form-card.current{border:2px solid #2f5f9f;box-shadow:0 0 0 2px #2f5f9f20}
+.spa-form-art{height:130px;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,#fff4dc,#e1c6a4)}
+.spa-form-art img{width:100%;height:100%;object-fit:contain;padding:8px}
+.spa-form-art span{font-size:46px}
+.spa-form-meta{padding:9px 7px 11px}
+.spa-form-meta b{display:block;color:#593b23;font-size:13px}
+.spa-form-meta small{display:block;margin-top:3px;color:#92765a;font-size:10px}
+.spa-form-state{display:inline-block;margin-top:6px;padding:3px 8px;border-radius:999px;background:#e5edf9;color:#315b91;font-size:10px;font-weight:900}
+.spa-form-card.reached .spa-form-state{background:#e0efdc;color:#397447}
+@media(max-width:760px){.spa-forms-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.spa-form-art{height:112px}}
 </style>
 <div class="spa-wrap">
   <nav class="spa-nav" aria-label="宠物中心导航">
@@ -146,6 +179,21 @@
       <div class="spa-muted mt-4">伙伴建立时间：{{ pet.created_at.strftime('%Y-%m-%d') if pet.created_at else '—' }}</div>
       <div class="spa-muted mt-1">最近更新：{{ pet.updated_at.strftime('%Y-%m-%d %H:%M') if pet.updated_at else '—' }}</div>
     </article>
+  </section>
+
+  <section class="spa-forms" aria-labelledby="spa-forms-title">
+    <div class="spa-forms-head">
+      <div><h3 id="spa-forms-title">八阶段成长形态</h3><p class="spa-muted mb-0 mt-1">同一只伙伴随成长逐步展现新装扮与形态。未达到的阶段仅供预览，不会提前解锁。</p></div>
+      <span class="spa-muted">当前 Lv.{{ pet.level }}</span>
+    </div>
+    <div class="spa-forms-grid" id="spa-forms-grid">
+      {% for form in pet_growth_forms %}
+        <article class="spa-form-card{% if pet.level >= form.level %} reached{% endif %}{% if form.tier == (pet_growth_forms|selectattr('level', 'le', pet.level)|map(attribute='tier')|list|max if pet_growth_forms|selectattr('level', 'le', pet.level)|list else 1) %} current{% endif %}" data-growth-form="{{ form.tier }}">
+          <div class="spa-form-art" data-growth-art data-look='{{ form.look|tojson|forceescape }}'><span aria-hidden="true">🐾</span></div>
+          <div class="spa-form-meta"><b>{{ form.name }}</b><small>成长等级 Lv.{{ form.level }}</small><span class="spa-form-state">{% if pet.level >= form.level %}已达到{% else %}成长预览{% endif %}</span></div>
+        </article>
+      {% endfor %}
+    </div>
   </section>
 
   <section class="spa-badges" aria-labelledby="spa-badges-title">
