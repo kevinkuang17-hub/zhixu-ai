@@ -18,7 +18,7 @@ class DesktopSessionSyncSecurityBatch53Tests(unittest.TestCase):
     def test_password_or_security_revision_change_invalidates_desktop_web_session(self):
         source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
         start = source.index("def _idle_gate():")
-        end = source.index("\n\n@app.before_request", start)
+        end = source.index("\n\n@app.", start)
         gate = source[start:end]
         for marker in (
             "current_user.password_changed_at",
