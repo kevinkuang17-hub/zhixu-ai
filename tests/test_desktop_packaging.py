@@ -148,5 +148,25 @@ class DesktopPackagingTests(unittest.TestCase):
         self.assertIn("SameSite=Lax", source)
         self.assertIn("Max-Age=31536000", source)
 
+
+    def test_download_center_uses_ourteacher_inspired_product_layout_and_truthful_release_states(self):
+        template = (ROOT / "templates" / "download_center.html").read_text(encoding="utf-8")
+        self.assertIn("知序 AI 电脑学习助手", template)
+        self.assertIn("zhixu-logo.svg", template)
+        self.assertIn("选择你的设备", template)
+        self.assertIn("学习打卡", template)
+        self.assertIn("AI 宠物成长", template)
+        self.assertIn("正式安装包尚未发布", template)
+        self.assertIn("暂未开放下载", template)
+        self.assertIn("download_windows_client", template)
+        self.assertIn("download_chrome_extension", template)
+
+    def test_desktop_installer_uses_full_desktop_assistant_product_name(self):
+        package = json.loads((ROOT / "desktop/package.json").read_text(encoding="utf-8"))
+        self.assertEqual(package["productName"], "知序 AI 电脑学习助手")
+        self.assertEqual(package["build"]["productName"], "知序 AI 电脑学习助手")
+        self.assertEqual(package["build"]["nsis"]["shortcutName"], "知序 AI 电脑学习助手")
+        self.assertEqual(package["build"]["nsis"]["uninstallDisplayName"], "知序 AI 电脑学习助手")
+
 if __name__ == "__main__":
     unittest.main()
