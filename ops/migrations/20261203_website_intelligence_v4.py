@@ -33,6 +33,7 @@ TABLES = {
             max_depth SMALLINT NOT NULL DEFAULT 2,
             probe_interactions BOOLEAN NOT NULL DEFAULT FALSE,
             screenshots_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+            demo_data_confirmed BOOLEAN NOT NULL DEFAULT FALSE,
             status VARCHAR(24) NOT NULL DEFAULT 'queued',
             progress_total SMALLINT NOT NULL DEFAULT 0,
             progress_completed SMALLINT NOT NULL DEFAULT 0,
@@ -96,7 +97,7 @@ REQUIRED_COLUMNS = {
     "zhixu_website_capture_job": {
         "id", "job_key", "target_id", "created_by_id", "start_url",
         "path_prefixes_json", "max_pages", "max_depth", "probe_interactions",
-        "screenshots_enabled", "status", "progress_total", "progress_completed",
+        "screenshots_enabled", "demo_data_confirmed", "status", "progress_total", "progress_completed",
         "current_url", "attempt_count", "worker_id", "lease_expires_at",
         "manifest_key", "error_code", "error_summary", "cancel_requested_at",
         "started_at", "finished_at", "created_at", "updated_at",
