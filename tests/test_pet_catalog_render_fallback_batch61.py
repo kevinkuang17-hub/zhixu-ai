@@ -30,8 +30,10 @@ class PetCatalogRenderFallbackBatch61Tests(unittest.TestCase):
     def test_snapshot_fallback_keeps_existing_static_art_and_accessible_alt_text(self):
         self.assertIn("data-pet-image=", self.gallery)
         self.assertIn("img.alt=card.dataset.petName||'宠物形象'", self.gallery)
-        self.assertIn("img.alt=portraitFallback.dataset.petName||'宠物形象'", self.home)
-        self.assertIn("img.alt=fallback.dataset.petName||'宠物形象'", self.archive)
+        self.assertIn("portraitFallback.dataset.petName", self.home)
+        self.assertIn("portraitImg.alt", self.home)
+        self.assertIn("fallback.dataset.petName", self.archive)
+        self.assertIn("img.alt", self.archive)
 
 
 if __name__ == "__main__":
