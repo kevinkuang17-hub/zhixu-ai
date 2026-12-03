@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}社区成长档案 · {{ brand }}{% endblock %}
+{% block page_title %}社区成长档案{% endblock %}
+{% block content %}
+<style>
+.pca-wrap{max-width:1280px;margin:0 auto;padding:20px;color:var(--ink)}
+.pca-nav{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 18px;padding:10px;border:1px solid #dcc5a6;border-radius:16px;background:#f3e2cc}
+.pca-nav a{padding:8px 14px;border-radius:999px;color:#6e573f;text-decoration:none;font-size:13px;font-weight:800}
+.pca-nav a.active{background:#2f5f9f;color:white}
+.pca-head{text-align:center;margin:8px auto 22px;max-width:780px}
+.pca-title{font-size:30px;font-weight:950;color:#273b58;margin:0}
+.pca-title span{color:#9a7b5b}
+.pca-notice{margin:14px auto 18px;padding:13px 18px;border:1px solid #dfc6a6;border-radius:14px;background:#f5e5d2;color:#745b43;font-size:12px;line-height:1.7}
+.pca-tools{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 18px}
+.pca-search{width:min(100%,330px);border:1px solid #dca15f;border-radius:999px;padding:11px 16px;background:#f8ead8;color:#4e3927}
+.pca-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
+.pca-card{overflow:hidden;border:1px solid #d8bea0;border-radius:22px;background:#ecd5b8;box-shadow:0 5px 14px #72512d12}
+.pca-art{height:170px;display:grid;place-items:center;border-radius:18px 18px 0 0;margin:10px 10px 0;background:linear-gradient(145deg,#e6c9a6,#d9b995)}
+.pca-art img{width:132px;height:132px;object-fit:contain;filter:drop-shadow(0 8px 8px #49351e25)}
+.pca-body{padding:13px 16px 16px}
+.pca-kind{font-size:11px;color:#8b7057}
+.pca-name{font-size:18px;font-weight:900;color:#34271d;margin:4px 0 8px}
+.pca-detail{color:#745d46;font-size:12px;line-height:1.65}
+.pca-detail summary{cursor:pointer;color:#315f9b;font-weight:800;list-style:none}
+.pca-detail summary::-webkit-details-marker{display:none}
+.pca-detail[open] summary{margin-bottom:6px}
+.pca-empty{display:none;grid-column:1/-1;padding:30px;text-align:center;color:#92765a;border:1px dashed #d5b48d;border-radius:18px}
+@media(max-width:1050px){.pca-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:720px){.pca-wrap{padding:10px}.pca-head{text-align:left}.pca-title{font-size:23px}.pca-tools{align-items:stretch;flex-direction:column}.pca-search{width:100%}.pca-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pca-art{height:130px}.pca-art img{width:104px;height:104px}.pca-body{padding:11px}}
+@media(max-width:420px){.pca-grid{grid-template-columns:1fr}}
+</style>
+<div class="pca-wrap">
+  <nav class="pca-nav" aria-label="宠物成长档案导航">
+    <a href="{{ url_for('student_pet_archive') }}">宠物成长档案</a>
+    <a class="active" href="{{ url_for('student_pet_community_archive') }}" aria-current="page">社区成长档案</a>
+    <a href="{{ url_for('student_pet_home') }}">返回我的宠物</a>
+  </nav>
+  <header class="pca-head">
+    <h2 class="pca-title">宠物成长档案 <span>/</span> 社区成长档案</h2>
+    <div class="pca-notice"><strong>社区主题说明</strong><br>这里展示知序 AI 原创社区场景图鉴。场景卡片用于认识社区主题，不代表已经解锁、到访或获得奖励。</div>
+  </header>
+  <div class="pca-tools">
+    <div><b>{{ buildings|length }} 个社区主题</b><div class="ph-muted">{{ school.name }} · {{ classroom.grade }} {{ classroom.name }}</div></div>
+    <input class="pca-search" id="pca-search" type="search" placeholder="搜索社区场景…" aria-label="搜索社区场景">
+  </div>
+  <section class="pca-grid" id="pca-grid" aria-label="社区成长档案场景列表">
+    {% for item in buildings %}
+      <article class="pca-card" data-search="{{ (item.name ~ ' ' ~ item.category ~ ' ' ~ item.description)|lower }}">
+        <div class="pca-art"><img src="{{ url_for('static', filename='icons3d/' ~ item.image) }}" alt="{{ item.name }}" loading="lazy"></div>
+        <div class="pca-body">
+          <div class="pca-kind">社区成长档案 · {{ item.category }}</div>
+          <h3 class="pca-name">{{ item.name }}</h3>
+          <details class="pca-detail"><summary>查看场景介绍</summary><div>{{ item.description }}</div></details>
+        </div>
+      </article>
+    {% endfor %}
+    <div class="pca-empty" id="pca-empty">没有找到匹配的社区场景。</div>
+  </section>
+</div>
+<script>
+(function(){
+  var input=document.getElementById('pca-search');
+  var cards=Array.prototype.slice.call(document.querySelectorAll('.pca-card'));
+  var empty=document.getElementById('pca-empty');
+  if(!input)return;
+  input.addEventListener('input',function(){
+    var q=(input.value||'').trim().toLowerCase(),visible=0;
+    cards.forEach(function(card){var hit=!q||(card.getAttribute('data-search')||'').toLowerCase().indexOf(q)!==-1;card.hidden=!hit;if(hit)visible++;});
+    if(empty)empty.style.display=visible?'none':'block';
+  });
+})();
+</script>
+{% endblock %}
