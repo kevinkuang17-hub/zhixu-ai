@@ -70,7 +70,7 @@ class ParentPetReadOnlyBatch32CTests(unittest.TestCase):
         self.assertNotIn("name=\"action\"", self.template_source)
 
     def test_desktop_uses_shared_authenticated_web_session_and_safe_renderer(self):
-        self.assertIn("win.loadURL(url)", self.desktop_source)
+        self.assertIn("win.loadURL(desktopHomeUrl(url))", self.desktop_source)
         self.assertIn("win.webContents.session.cookies", self.desktop_source)
         self.assertIn("contextIsolation: true", self.desktop_source)
         self.assertIn("nodeIntegration: false", self.desktop_source)
