@@ -2353,29 +2353,29 @@ def school_pets(school_id):
             student_count=len(students), idempotency_key=idempotency_key,
             created_at=A.get_local_now())
         db.session.add(activity)
-        db.session.flush()
         now = A.get_local_now()
-        for student in students:
-            pet = ZhixuStudentPetProfile.query.filter_by(
-                student_id=student.id).with_for_update().first()
-            if pet is None:
-                pet = ZhixuStudentPetProfile(
-                    school_id=school.id, class_id=classroom.id,
-                    student_id=student.id, pet_code='cat', pet_name='奶油猫',
-                    level=1, experience=0, appearance_json='{}')
-                db.session.add(pet)
-                db.session.flush()
-            else:
-                pet.school_id, pet.class_id = school.id, classroom.id
-            pet.experience = max(0, int(pet.experience or 0)) + reward
-            pet.level = min(50, 1 + pet.experience // 10)
-            pet.updated_at = now
-            db.session.add(ZhixuStudentPetEvent(
-                school_id=school.id, class_id=classroom.id, student_id=student.id,
-                source_type='teacher_activity', source_id=str(activity.id),
-                event_type='teacher_encouragement', experience_delta=reward,
-                description=title, created_by_id=current_user.id, created_at=now))
         try:
+            db.session.flush()
+            for student in students:
+                pet = ZhixuStudentPetProfile.query.filter_by(
+                    student_id=student.id).with_for_update().first()
+                if pet is None:
+                    pet = ZhixuStudentPetProfile(
+                        school_id=school.id, class_id=classroom.id,
+                        student_id=student.id, pet_code='cat', pet_name='奶油猫',
+                        level=1, experience=0, appearance_json='{}')
+                    db.session.add(pet)
+                    db.session.flush()
+                else:
+                    pet.school_id, pet.class_id = school.id, classroom.id
+                pet.experience = max(0, int(pet.experience or 0)) + reward
+                pet.level = min(50, 1 + pet.experience // 10)
+                pet.updated_at = now
+                db.session.add(ZhixuStudentPetEvent(
+                    school_id=school.id, class_id=classroom.id, student_id=student.id,
+                    source_type='teacher_activity', source_id=str(activity.id),
+                    event_type='teacher_encouragement', experience_delta=reward,
+                    description=title, created_by_id=current_user.id, created_at=now))
             db.session.commit()
         except IntegrityError:
             db.session.rollback()
