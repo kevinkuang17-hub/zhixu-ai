@@ -7,7 +7,7 @@ from urllib.parse import parse_qsl, urlencode, unquote, urlsplit, urlunsplit
 
 
 SENSITIVE_QUERY_KEY = re.compile(
-    r"(password|passwd|token|secret|authorization|cookie|session|email|phone|"
+    r"(password|passwd|token|secret|authorization|cookie|session|email|phone|user|uid|child|"
     r"student|parent|teacher|guardian|csrf|credential|account|user_id|(?:^id$|_id$))",
     re.I,
 )
@@ -24,7 +24,7 @@ def _public_host(host: str) -> bool:
         address = ipaddress.ip_address(host)
     except ValueError:
         return bool(re.fullmatch(r"(?=.{1,253}$)[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?", host))
-    return bool(address.is_global)
+    return False
 
 
 def normalize_origin(value: str) -> str:
