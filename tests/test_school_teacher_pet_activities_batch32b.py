@@ -36,8 +36,7 @@ class SchoolTeacherPetActivitiesBatch32BTests(unittest.TestCase):
         source = self.source("_school_pet_visible_classes")
         self.assertIn("membership.role == 'school_admin'", source)
         self.assertIn("ZhixuSchoolClass.homeroom_teacher_id == current_user.id", source)
-        self.assertIn("ZhixuSchoolCourse.teacher_id == current_user.id", source)
-        self.assertIn("ZhixuSchoolCourse.status == 'active'", source)
+        self.assertIn("teacher_id=current_user.id, status='active'", source)
         self.assertIn("school_id=school.id", source)
 
     def test_route_requires_active_school_membership_and_visible_class(self):
