@@ -63,6 +63,14 @@ class WebsiteIntelligenceAdminContractTests(unittest.TestCase):
             self.assertIn(token, block)
         self.assertIn("notice='任务已进入 MySQL 队列；当前版本尚未连接浏览器 Worker。'", block)
 
+    def test_revoked_or_expired_target_requires_renewed_authorization_before_reactivation(self):
+        block = function_source(self.sys_source, "website_intelligence_targets_api")
+        self.assertIn("was_expired", block)
+        self.assertIn("not existing.is_active", block)
+        self.assertIn("existing.authorization_note = authorization_note", block)
+        self.assertIn("existing.is_active = True", block)
+        self.assertIn("reactivate", block)
+
     def test_revocation_cancels_queued_jobs_and_refuses_running_jobs(self):
         block = function_source(self.sys_source, "website_intelligence_deactivate_target_api")
         self.assertIn("status='running'", block)
