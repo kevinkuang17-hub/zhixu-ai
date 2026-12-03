@@ -8,6 +8,7 @@ from tools.reference_site_capture import (
     normalize_url,
     origin,
     redact_metadata,
+    redact_route_url,
     safe_filename,
 )
 
@@ -15,12 +16,18 @@ from tools.reference_site_capture import (
 class WebsiteIntelligencePolicyTests(unittest.TestCase):
     def test_url_normalization_and_secret_query_removal(self):
         self.assertEqual(
-            normalize_url("https://EXAMPLE.com/pet?tab=gallery&session_token=secret#top"),
+            normalize_url("https://EXAMPLE.com/pet?tab=gallery&session_token=secret&student_id=42#top"),
             "https://EXAMPLE.com/pet?tab=gallery",
         )
         for value in ("file:///etc/passwd", "javascript:alert(1)", "https://user:pass@example.com"):
             with self.assertRaises(ValueError):
                 normalize_url(value)
+
+    def test_route_metadata_masks_record_ids(self):
+        self.assertEqual(
+            redact_route_url("https://example.com/student/12345/pet?class_id=8&tab=gallery"),
+            "https://example.com/student/{id}/pet?tab=gallery",
+        )
 
     def test_origin_and_path_allowlist(self):
         allowed = {origin("https://example.com")}
