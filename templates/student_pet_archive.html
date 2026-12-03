@@ -1,5 +1,15 @@
 {% extends "base.html" %}
-{% block title %}宠物成长档案 · {{ brand }}{% endblock %}
+{% block title %}宠物成长档案 · {{ brand }}<script src="{{ url_for('static', filename='vendor/three/three.min.js') }}?v=149"></script>
+<script src="{{ url_for('static', filename='pet3d.js') }}?v=3110"></script>
+<script>
+(function(){
+  var fallback=document.querySelector('[data-pet-snapshot]');
+  if(!fallback||!window.Pet3D||!Pet3D.ok())return;
+  try{var look=JSON.parse(fallback.getAttribute('data-pet-snapshot')||'{}');var shot=Pet3D.snap(look,300,{zoom:1.08});if(shot){var img=document.createElement('img');img.src=shot;img.alt=fallback.dataset.petName||'宠物形象';fallback.replaceWith(img);}}
+  catch(e){}
+})();
+</script>
+{% endblock %}
 {% block page_title %}宠物成长档案{% endblock %}
 {% block content %}
 <style>
@@ -116,7 +126,7 @@
         {% if pet_image_code %}
           <img src="{{ url_for('static', filename='pets/' ~ pet_image_code ~ '/lv1.webp') }}" alt="{{ pet_choice[0] }}">
         {% else %}
-          <span class="spa-pet-emoji" aria-hidden="true">{{ pet_choice[1] }}</span>
+          <span class="spa-pet-emoji" data-pet-snapshot='{{ pet_look3d|tojson|forceescape }}' data-pet-name="{{ pet_choice[0] }}" aria-hidden="true">{{ pet_choice[1] }}</span>
         {% endif %}
         <div class="spa-pet-name">{{ pet.pet_name }}</div>
         <div class="spa-pet-level">{{ pet_choice[0] }} · Lv.{{ pet.level }}</div>

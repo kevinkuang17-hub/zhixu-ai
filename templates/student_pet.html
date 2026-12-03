@@ -106,7 +106,7 @@
                   <span class="sp-check" aria-hidden="true">✓</span>
                   <span class="sp-pet-art">
                     {% if image_code %}<img src="{{ url_for('static', filename='pets/' ~ image_code ~ '/lv1.webp') }}" alt="{{ choice[0] }}" loading="lazy">
-                    {% else %}<span class="sp-pet-emoji" aria-hidden="true">{{ choice[1] }}</span>{% endif %}
+                    {% else %}<span class="sp-pet-emoji" data-pet-thumbnail="true" aria-hidden="true">{{ choice[1] }}</span>{% endif %}
                   </span>
                   <span class="sp-pet-name">{{ choice[0] }}</span>
                 </button>
@@ -190,11 +190,33 @@
         if(previewHandle){staticPreview.hidden=true;previewHandle.play('happy');return;}
       }catch(e){previewHandle=null;}
     }
+    if(window.Pet3D&&Pet3D.ok()&&parsed&&parsed.sp){
+      try{var shot=Pet3D.snap(parsed,300,{zoom:1.08});if(shot){showStatic(shot,em,label);return;}}catch(e){}
+    }
     showStatic(src,em,label);
+  }
+  function hydrateCardThumbnail(card){
+    if(!card||!window.Pet3D||!Pet3D.ok())return;
+    var placeholder=card.querySelector('[data-pet-thumbnail]');
+    if(!placeholder)return;
+    try{
+      var look=JSON.parse(card.dataset.petLook||'{}');
+      if(!look||!look.sp)return;
+      var src=Pet3D.snap(look,180,{zoom:1.08});
+      if(!src)return;
+      var img=document.createElement('img');img.src=src;img.alt=card.dataset.petName||'宠物形象';img.loading='lazy';
+      placeholder.replaceWith(img);
+    }catch(e){}
+  }
+  function hydrateVisiblePanel(code){
+    var panel=panels.find(function(item){return item.dataset.petPanel===code;});
+    if(!panel)return;
+    Array.prototype.forEach.call(panel.querySelectorAll('[data-pet-code]'),hydrateCardThumbnail);
   }
   function selectCategory(code){
     tabs.forEach(function(tab){var active=tab.dataset.petTab===code;tab.classList.toggle('active',active);tab.setAttribute('aria-pressed',active?'true':'false');});
     panels.forEach(function(panel){panel.hidden=panel.dataset.petPanel!==code;});
+    hydrateVisiblePanel(code);
   }
   function selectPet(card){
     if(!card)return;
@@ -209,6 +231,8 @@
   var selected=cards.find(function(card){return card.dataset.petCode===codeInput.value;});
   if(selected)selectPet(selected);
   else mountPreview(stage.dataset.look||'{}','','🐾','宠物形象');
+  var initialPanel=document.querySelector('[data-pet-panel]:not([hidden])');
+  if(initialPanel)hydrateVisiblePanel(initialPanel.dataset.petPanel);
   window.addEventListener('pagehide',function(){if(previewHandle){previewHandle.destroy();previewHandle=null;}});
 })();
 </script>

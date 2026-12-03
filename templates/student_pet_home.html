@@ -47,7 +47,7 @@
     <article class="ph-panel ph-profile">
       <div class="ph-pet-art">
         {% if pet_image_code %}<img src="{{ url_for('static', filename='pets/' ~ pet_image_code ~ '/lv1.webp') }}" alt="{{ pet_choice[0] }}">
-        {% else %}<span class="ph-pet-fallback" aria-hidden="true">{{ pet_choice[1] }}</span>{% endif %}
+        {% else %}<span class="ph-pet-fallback" data-pet-snapshot='{{ pet_look3d|tojson|forceescape }}' data-pet-name="{{ pet_choice[0] }}" aria-hidden="true">{{ pet_choice[1] }}</span>{% endif %}
       </div>
       <h3 class="ph-pet-name">{{ pet.pet_name }}</h3>
       <div class="ph-muted">{{ pet_choice[0] }} · 专属学习伙伴</div>
@@ -94,6 +94,10 @@
 <script src="{{ url_for('static', filename='pet3d.js') }}?v=3110"></script>
 <script>
 (function(){
+  var portraitFallback=document.querySelector('[data-pet-snapshot]');
+  if(portraitFallback&&window.Pet3D&&Pet3D.ok()){
+    try{var portraitLook=JSON.parse(portraitFallback.getAttribute('data-pet-snapshot')||'{}');var portraitShot=Pet3D.snap(portraitLook,300,{zoom:1.08});if(portraitShot){var portraitImg=document.createElement('img');portraitImg.src=portraitShot;portraitImg.alt=portraitFallback.dataset.petName||'宠物形象';portraitFallback.replaceWith(portraitImg);}}catch(e){}
+  }
   var stage=document.getElementById('pet-home-stage');
   if(!stage||!window.Pet3D||!Pet3D.ok())return;
   var fallback=stage.innerHTML,handle=null;
