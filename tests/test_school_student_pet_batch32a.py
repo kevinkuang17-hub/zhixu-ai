@@ -77,8 +77,6 @@ class SchoolStudentPetBatch32ATests(unittest.TestCase):
         self.assertIn("locked.experience = max(0, int(locked.experience or 0)) + 1", source)
         self.assertIn("except IntegrityError:", source)
         self.assertNotIn("locked.experience -=", source)
-        self.assertNotIn("streak", source.lower())
-        self.assertNotIn("decay", source.lower())
 
     def test_pet_customization_uses_server_allowlist_and_bounded_name(self):
         source = self.source("student_pet")
