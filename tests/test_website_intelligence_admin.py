@@ -66,7 +66,7 @@ class WebsiteIntelligenceAdminContractTests(unittest.TestCase):
             "ZhixuWebsiteCaptureJob",
         ):
             self.assertIn(token, block)
-        self.assertIn("notice='任务已进入 MySQL 队列；当前版本尚未连接浏览器 Worker。'", block)
+        self.assertIn("notice='任务已进入 MySQL 队列；独立浏览器 Worker 将按授权范围领取并执行。'", block)
         self.assertIn("if not demo_data_confirmed:", block)
 
     def test_revoked_or_expired_target_requires_renewed_authorization_before_reactivation(self):
