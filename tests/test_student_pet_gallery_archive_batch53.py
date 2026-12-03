@@ -52,6 +52,7 @@ class StudentPetGalleryArchiveBatch53Tests(unittest.TestCase):
                 self.assertIn(code, self.choices)
                 category_codes.add(code)
         self.assertGreaterEqual(len(category_codes), 50)
+        self.assertLessEqual(set(self.choices), category_codes)
 
     def test_legacy_species_codes_keep_render_mapping(self):
         self.assertIn("'cat': 'ragdoll'", self.sys_source)
