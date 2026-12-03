@@ -87,3 +87,14 @@
 | G01 | 全局工程管理六化与企业进化七级 | Batch 47：PR #74 已合并，commit `b6ef60ee840c803eac6df6860856984b244952a7`；Run #382 源码、MySQL 8、Windows/macOS/Linux、Chrome 和 Windows/Chrome 产物检查全部通过 | 已进入 main；VPS 未部署；各模块成熟度评估持续待办 |
 
 | G02 | 六化管理落地与工程治理驾驶舱 | Batch 48：PR #76 已合并，commit `eac975cf882904f153d81a9c8f86e9763805c545`；Run #385 源码、MySQL 8、Windows/macOS/Linux、Chrome 和四平台产物验证全部通过 | 已进入 main；VPS 未部署；指标仍未接入生产数据源 |
+
+
+## Batch 49 — 工程任务与风险管理真实业务（PR #79 已合并，持续开发中）
+
+- PR #77：数据模型设计已合并；main commit `0a66ce8e964693b4fb5c81974a236c9c8ab68ee4`。
+- PR #79：首批运行时代码已合并；main commit `c9db60b7d95a6d3b768504a0cc695a03b4d7eb94`。
+- 已实现：MySQL 工程任务/风险模型、唯一编号、查询索引、责任人删除时置空、概率/影响范围约束、管理员任务/风险列表与创建 API、重复编号幂等、服务端任务状态流转、部署/验收证据门槛、治理驾驶舱 MySQL 实时汇总、MySQL 8 建表迁移 SQL。
+- PR Run #47078682480：238 项单元/契约测试通过；MySQL 8.0.46 schema 创建成功（96 张表）；Windows/macOS/Linux/Chrome 构建和产物 manifest 校验通过。
+- GitHub Release、Chrome Web Store 提交及 VPS 部署在 PR 工作流中按门控跳过；PR 合并后的 main Run #47079249667 正在执行，不能提前标记完成。
+- 未完成：风险更新/关闭生命周期 API、任务/风险交互管理 UI、迁移版本台账与真实重复执行测试、运行时 API 集成测试、生产迁移及验收。
+- 生产状态：未部署。迁移 SQL 尚未在 VPS 执行；必须先备份、隔离演练并取得环境所有者授权。
