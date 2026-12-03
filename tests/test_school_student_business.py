@@ -250,7 +250,7 @@ class SchoolStudentBusinessTests(unittest.TestCase):
         self.assertIn("school_pending_grading=school_pending_grading", workbench)
 
     def test_teacher_and_student_workspaces_are_role_separated(self):
-        self.assertIn("if current_user.role == 'student':", self.source("zhixu_teacher_workbench"))
+        self.assertIn("if current_user.role in ('student', 'parent'):", self.source("zhixu_teacher_workbench"))
         self.assertIn("if current_user.role == 'student':", self.source("school_center"))
         self.assertIn("current_user.role != 'student'", self.source("student_portal"))
 
