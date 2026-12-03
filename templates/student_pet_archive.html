@@ -127,15 +127,15 @@
       <div class="spa-month-stat"><b>{{ calendar.active_days }}</b><small>有记录的日子</small></div>
       <div class="spa-month-stat"><b>{{ calendar.experience }}</b><small>本月获得经验</small></div>
     </div>
-    <div class="spa-calendar-grid" role="grid" aria-label="{{ calendar.month_label }}宠物成长日历">
+    <div class="spa-calendar-grid" role="group" aria-label="{{ calendar.month_label }}宠物成长日历">
       {% for weekday in calendar.weekdays %}
-        <div class="spa-weekday" role="columnheader">{{ weekday }}</div>
+        <div class="spa-weekday">{{ weekday }}</div>
       {% endfor %}
       {% for cell in calendar.cells %}
         {% if cell.day %}
           {% if cell.event_count and not cell.is_future %}
             <a class="spa-day has-events{% if cell.is_today %} today{% endif %}{% if cell.is_selected %} selected{% endif %}"
-               role="gridcell" href="{{ url_for('student_pet_archive', month=calendar.month_key, day=cell.date) }}"
+               href="{{ url_for('student_pet_archive', month=calendar.month_key, day=cell.date) }}"
                aria-label="{{ cell.date }}，{{ cell.event_count }} 条成长记录，{{ cell.experience }} 点经验">
               <span class="spa-day-number">{{ cell.day }}</span>
               <span class="spa-day-count">{{ cell.event_count }} 条记录</span>
@@ -149,7 +149,7 @@
             </div>
           {% endif %}
         {% else %}
-          <div class="spa-day-empty" role="presentation"></div>
+          <div class="spa-day-empty" aria-hidden="true"></div>
         {% endif %}
       {% endfor %}
     </div>
