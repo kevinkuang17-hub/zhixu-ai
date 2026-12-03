@@ -41,5 +41,7 @@ NSIS 安装向导展示 `build/license.rtf`（RTF Unicode 编码，避免 NSIS �
 ## 多平台客户端构建与启动稳定性
 - Windows 使用 NSIS RTF Unicode 安装协议；保留 `build/license.txt` 原始 UTF-8 文本供审阅。
 - Electron 运行时明确打包首次启动确认页所需的 `build/icon.png`；图标缺失时使用文字标识，不因可选品牌资源缺失而闪退。
-- GitHub Actions 同时构建 Windows x64、macOS DMG、Linux AppImage/DEB 与 Chrome 扩展；平台产物分别上传并进入 GitHub Release。
+- GitHub Actions 同时构建 Windows x64、macOS DMG、Linux AppImage 与 Chrome 扩展；平台产物分别上传并进入 GitHub Release。
 - macOS/Linux 未配置签名/公证时，首次启动可能显示操作系统安全提示；不宣称已签名或已公证。
+
+- Linux DEB 包暂不发布：electron-builder 要求真实维护者邮箱；在运营方确认正式联系邮箱前，不填入猜测地址。
