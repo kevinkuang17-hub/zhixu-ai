@@ -65,6 +65,22 @@
 .spa-filter-note{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;padding:9px 12px;border:1px solid #d7c5a9;border-radius:12px;background:#f8ead7;color:#6f5338;font-size:12px}
 .spa-filter-note a{color:#2f5f9f;font-weight:900;text-decoration:none}
 .spa-empty-filter{padding:20px 0;color:#92765a;font-size:13px;text-align:center}
+.spa-badges{margin-top:14px;padding:20px;border:1px solid #dfc19e;border-radius:18px;background:#f1d9bb}
+.spa-badges-head{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap;margin-bottom:13px}
+.spa-badges-head h3{margin:0;color:#55371f;font-size:17px;font-weight:900}
+.spa-badge-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:10px}
+.spa-badge-card{min-width:0;padding:13px;border:1px solid #dfc19e;border-radius:14px;background:#f8ead7}
+.spa-badge-card.unlocked{border-color:#9bbd9e;background:#f0f5e9}
+.spa-badge-top{display:flex;align-items:center;gap:10px}
+.spa-badge-icon{width:42px;height:42px;flex:0 0 auto;display:grid;place-items:center;border-radius:13px;background:#ead9f5;font-size:23px}
+.spa-badge-card.unlocked .spa-badge-icon{background:#dcebd8}
+.spa-badge-title{color:#593b23;font-size:13px;font-weight:900}
+.spa-badge-description{margin-top:3px;color:#92765a;font-size:11px;line-height:1.5}
+.spa-badge-meta{display:flex;justify-content:space-between;gap:8px;margin-top:11px;color:#805f40;font-size:11px;font-weight:800}
+.spa-badge-progress{height:7px;margin-top:6px;overflow:hidden;border-radius:999px;background:#dfc9aa}
+.spa-badge-progress span{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#6b9ed4,#e4a64c)}
+.spa-badge-card.unlocked .spa-badge-progress span{background:#65a66c}
+
 @media(max-width:760px){.spa-calendar{padding:13px}.spa-day,.spa-day-empty{min-height:55px;padding:5px 2px}.spa-day-count,.spa-day-exp{font-size:9px}.spa-month-stats{gap:6px}.spa-month-stat{padding:9px}.spa-month-stat b{font-size:17px}}
 @media(max-width:760px){.spa-wrap{padding:12px}.spa-nav{flex-wrap:nowrap;overflow-x:auto}.spa-head{padding:15px;align-items:flex-start}.spa-title{font-size:18px}.spa-hero{grid-template-columns:1fr}.spa-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.spa-event{grid-template-columns:14px minmax(0,1fr) auto;gap:8px}}
 </style>
@@ -107,6 +123,36 @@
       <div class="spa-muted mt-4">伙伴建立时间：{{ pet.created_at.strftime('%Y-%m-%d') if pet.created_at else '—' }}</div>
       <div class="spa-muted mt-1">最近更新：{{ pet.updated_at.strftime('%Y-%m-%d %H:%M') if pet.updated_at else '—' }}</div>
     </article>
+  </section>
+
+  <section class="spa-badges" aria-labelledby="spa-badges-title">
+    <div class="spa-badges-head">
+      <div>
+        <h3 id="spa-badges-title">成长徽章</h3>
+        <p class="spa-muted mb-0 mt-1">根据真实成长记录自动展示；徽章仅作纪念，不额外发放经验。</p>
+      </div>
+    </div>
+    <div class="spa-badge-grid">
+      {% for badge in growth_badges %}
+        <article class="spa-badge-card{% if badge.unlocked %} unlocked{% endif %}">
+          <div class="spa-badge-top">
+            <span class="spa-badge-icon" aria-hidden="true">{{ badge.icon }}</span>
+            <div>
+              <div class="spa-badge-title">{{ badge.title }}</div>
+              <div class="spa-badge-description">{{ badge.description }}</div>
+            </div>
+          </div>
+          <div class="spa-badge-meta">
+            <span>{{ badge.progress_label }}</span>
+            <span>{{ '已获得' if badge.unlocked else '成长中' }}</span>
+          </div>
+          <div class="spa-badge-progress" role="progressbar" aria-label="{{ badge.title }}进度"
+               aria-valuenow="{{ badge.progress }}" aria-valuemin="0" aria-valuemax="{{ badge.target }}">
+            <span style="width:{{ badge.progress_percent }}%"></span>
+          </div>
+        </article>
+      {% endfor %}
+    </div>
   </section>
 
   <section class="spa-calendar" aria-labelledby="spa-calendar-title">
