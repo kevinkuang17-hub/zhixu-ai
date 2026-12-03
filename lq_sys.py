@@ -63,7 +63,8 @@ def _nav():
                 'active': (ep == ep_) or bool(match and any(ep.startswith(m) for m in match.split('|')))}
 
     portal = {'key': 'portal', 'group': False, 'links': [
-        it('app_portal', '应用门户', 'bi-grid-1x2-fill')
+        it('app_portal', '应用门户', 'bi-grid-1x2-fill'),
+        it('desktop_home', '电脑学习助手', 'bi-pc-display')
     ]}
     teacher_eps = {'zhixu_teacher_workbench', 'teacher_lesson_planner', 'teacher_question_generator',
                    'teacher_question_bank', 'teacher_assignment_center', 'teacher_learning_analytics'}
@@ -4055,6 +4056,88 @@ def healthz():
         return jsonify(ok=False, app='zhixu-ai', database='mysql', error='mysql_8_required'), 503
     return jsonify(ok=True, version=A.VERSION, app='zhixu-ai',
                    database={'engine': 'mysql', 'version': version})
+
+
+@app.route('/desktop', methods=['GET'])
+@login_required
+def desktop_home():
+    """Role-aware desktop learning hub; every destination remains protected by its own route."""
+    if current_user.is_initial_password:
+        if current_user.role == 'parent':
+            return redirect(url_for('parent_change_password'))
+        if current_user.role == 'student':
+            return redirect(url_for('student_change_password'))
+
+    cards = []
+    notices = []
+    def add_card(title, description, endpoint, icon, **kwargs):
+        try:
+            cards.append({'title': title, 'description': description,
+                          'url': url_for(endpoint, **kwargs), 'icon': icon})
+        except Exception:
+            return
+
+    if current_user.role == 'student':
+        student = ZhixuSchoolStudent.query.filter_by(
+            user_id=current_user.id, status='active'
+        ).first()
+        if student and student.guardian_consent_revoked_at is None:
+            school = ZhixuSchool.query.filter_by(id=student.school_id, status='active').first()
+            classroom = ZhixuSchoolClass.query.filter_by(
+                id=student.class_id, school_id=student.school_id, status='active'
+            ).first()
+            if school and classroom:
+                add_card('我的学习空间', '查看学习任务、作业与个人学习记录。',
+                         'student_portal', 'bi-backpack2-fill')
+                add_card('我的 AI 宠物', '查看宠物形象、成长等级与互动记录。',
+                         'student_pet', 'bi-emoji-smile')
+            else:
+                notices.append('学校或班级状态暂不可用，请联系学校管理员。')
+        else:
+            notices.append('当前账号尚未完成有效的学校学生关联，AI 宠物和学生学习数据暂不可用。')
+
+    elif current_user.role == 'parent':
+        children = _parent_child_overview(current_user)
+        add_card('家庭学习总览', '查看学校通知、孩子学习情况与家校事项。',
+                 'parent_portal', 'bi-people-fill')
+        add_card('孩子的 AI 宠物', '只读查看已审核绑定孩子的宠物成长。',
+                 'parent_pets', 'bi-emoji-smile')
+        if not children:
+            notices.append('目前没有已审核且监护授权有效的孩子关联。')
+
+    else:
+        if current_user.role in ('teacher', 'school_admin', 'admin'):
+            add_card('教师工作台', '进入备课、作业与教学数据工作区。',
+                     'zhixu_teacher_workbench', 'bi-mortarboard-fill')
+            if current_user.role == 'admin':
+                schools = ZhixuSchool.query.filter_by(status='active').order_by(ZhixuSchool.name).all()
+            else:
+                memberships = ZhixuSchoolMembership.query.filter_by(
+                    user_id=current_user.id, status='active'
+                ).all()
+                schools = [membership.school for membership in memberships
+                           if membership.school and membership.school.status == 'active'
+                           and membership.role in ('teacher', 'school_admin')]
+            for school in schools[:30]:
+                membership = None if current_user.role == 'admin' else next(
+                    (row for row in memberships if row.school_id == school.id), None)
+                if current_user.role == 'admin' or _school_pet_visible_classes(school, membership):
+                    add_card('%s · AI 宠物中心' % school.name,
+                             '进入有权限的班级宠物管理与正向鼓励活动。',
+                             'school_pets', 'bi-stars', school_id=school.id)
+        if current_user.has_perm('lockquiz.view'):
+            add_card('电脑学习助手管理', '查看已配对电脑、打卡状态与学习设置。',
+                     'lq_home', 'bi-pc-display')
+        if current_user.role == 'admin':
+            add_card('系统管理中心', '查看系统运行、安全、版本与发布管理。',
+                     'admin_system_center', 'bi-shield-check')
+        if not cards:
+            add_card('应用门户', '查看当前账号已开通的应用。',
+                     'app_portal', 'bi-grid-1x2-fill')
+
+    return render_template('desktop_home.html', brand=get_brand(),
+                           cards=cards, notices=notices,
+                           desktop_role=current_user.role)
 
 
 @app.route('/apps')
