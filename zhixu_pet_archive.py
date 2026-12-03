@@ -114,3 +114,83 @@ def build_month_calendar(
         "event_count": month_event_count,
         "experience": month_experience,
     }
+
+
+GROWTH_BADGE_DEFINITIONS = (
+    {
+        "code": "first_footprint",
+        "title": "初次相遇",
+        "description": "留下第一条真实成长记录",
+        "icon": "🐾",
+        "metric": "event_count",
+        "target": 1,
+    },
+    {
+        "code": "warm_greetings",
+        "title": "温暖问候",
+        "description": "累计完成 5 次自愿问候",
+        "icon": "💛",
+        "metric": "greeting_count",
+        "target": 5,
+    },
+    {
+        "code": "teacher_encouragement",
+        "title": "收到鼓励",
+        "description": "记录一次来自老师的正向鼓励",
+        "icon": "🌟",
+        "metric": "encouragement_count",
+        "target": 1,
+    },
+    {
+        "code": "growth_companion",
+        "title": "成长伙伴",
+        "description": "累计留下 10 条成长记录",
+        "icon": "📖",
+        "metric": "event_count",
+        "target": 10,
+    },
+    {
+        "code": "experience_collector",
+        "title": "经验收藏家",
+        "description": "累计获得 50 点成长经验",
+        "icon": "✨",
+        "metric": "experience_total",
+        "target": 50,
+    },
+)
+
+
+def _nonnegative_int(value) -> int:
+    try:
+        return max(0, int(value or 0))
+    except (TypeError, ValueError, OverflowError):
+        return 0
+
+
+def build_growth_badges(
+    event_count=0,
+    experience_total=0,
+    greeting_count=0,
+    encouragement_count=0,
+) -> list[dict]:
+    """Derive non-rewarding growth badges only from the student's real ledger/profile."""
+    metrics = {
+        "event_count": _nonnegative_int(event_count),
+        "experience_total": _nonnegative_int(experience_total),
+        "greeting_count": _nonnegative_int(greeting_count),
+        "encouragement_count": _nonnegative_int(encouragement_count),
+    }
+    badges = []
+    for definition in GROWTH_BADGE_DEFINITIONS:
+        current = metrics[definition["metric"]]
+        target = definition["target"]
+        progress = min(current, target)
+        badges.append({
+            **definition,
+            "current": current,
+            "progress": progress,
+            "progress_percent": int(progress * 100 / target),
+            "progress_label": f"{progress}/{target}",
+            "unlocked": current >= target,
+        })
+    return badges
