@@ -412,8 +412,11 @@ def admin_permissions():
         if target.id == current_user.id and target.role == 'admin':
             flash('不能在此页面移除当前超级管理员权限', 'warning')
             return redirect(url_for('admin_permissions'))
-        role = request.form.get('role', 'user')
-        target.role = 'admin' if role == 'admin' else 'user'
+        role = (request.form.get('role') or '').strip()
+        allowed_roles = {'admin', 'user', 'student', 'parent'}
+        if role not in allowed_roles:
+            abort(400)
+        target.role = role
         allowed = {x[0] for x in LQ_PERMS}
         selected = [x for x in request.form.getlist('permissions') if x in allowed]
         target.permissions = ','.join(sorted(set(selected)))
@@ -2475,7 +2478,7 @@ def zhixu_release_status():
 @login_required
 def zhixu_teacher_workbench():
     """Private teacher dashboard; every metric is scoped to the signed-in owner."""
-    if current_user.role == 'student':
+    if current_user.role in ('student', 'parent'):
         abort(403)
     owner_id = int(current_user.id)
     now = A.get_local_now()
@@ -3380,6 +3383,8 @@ def admin_downloads():
 @app.route('/grading')
 @login_required
 def grading_center():
+    if current_user.role in ('student', 'parent'):
+        abort(403)
     if not (current_user.has_perm('grading.use') or current_user.has_perm('grading.review')) and current_user.role != 'admin':
         abort(403)
     return render_template('grading_center.html', public_url=(os.environ.get('LQ_PUBLIC_URL') or 'https://portal.aikstar.com').rstrip('/'))
