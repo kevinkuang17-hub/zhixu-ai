@@ -3384,7 +3384,8 @@ def _wsi_job_payload(row):
         'created_at': row.created_at.isoformat() if row.created_at else None,
         'started_at': row.started_at.isoformat() if row.started_at else None,
         'finished_at': row.finished_at.isoformat() if row.finished_at else None,
-        'can_cancel': row.status == 'queued',
+        'next_attempt_at': row.next_attempt_at.isoformat() if row.next_attempt_at else None,
+        'can_cancel': row.status in ('queued', 'running'),
     }
 
 
@@ -3460,23 +3461,26 @@ def website_intelligence_deactivate_target_api(target_id):
     target = db.session.get(ZhixuWebsiteCaptureTarget, target_id)
     if target is None:
         abort(404)
-    running = ZhixuWebsiteCaptureJob.query.filter_by(
-        target_id=target.id, status='running').count()
-    if running:
-        return jsonify(ok=False, error='target_has_running_jobs'), 409
     now = A.get_local_now()
     queued = ZhixuWebsiteCaptureJob.query.filter_by(
         target_id=target.id, status='queued').all()
+    running = ZhixuWebsiteCaptureJob.query.filter_by(
+        target_id=target.id, status='running').all()
     for job in queued:
         job.status = 'cancelled'
         job.finished_at = now
+        job.updated_at = now
+        job.next_attempt_at = None
+    for job in running:
+        job.cancel_requested_at = now
         job.updated_at = now
     target.is_active = False
     target.updated_at = now
     db.session.commit()
     A.audit('deactivate', 'website_capture_target', target=target.origin,
-            detail='撤销参考站点授权；取消排队任务 %s 个' % len(queued))
+            detail='撤销参考站点授权；取消排队任务 %s 个；请求停止执行中任务 %s 个' % (len(queued), len(running)))
     return jsonify(ok=True, cancelled_jobs=len(queued),
+                   cancel_requested_jobs=len(running),
                    target=_wsi_target_payload(target))
 
 
@@ -3543,14 +3547,21 @@ def website_intelligence_cancel_job_api(job_id):
     row = db.session.get(ZhixuWebsiteCaptureJob, job_id)
     if row is None:
         abort(404)
-    if row.status != 'queued':
-        return jsonify(ok=False, error='only_queued_jobs_can_be_cancelled'), 409
-    row.status = 'cancelled'
-    row.finished_at = A.get_local_now()
-    row.updated_at = row.finished_at
+    now = A.get_local_now()
+    if row.status == 'queued':
+        row.status = 'cancelled'
+        row.finished_at = now
+        row.updated_at = now
+        row.next_attempt_at = None
+        detail = '管理员取消尚未执行的采集任务'
+    elif row.status == 'running':
+        row.cancel_requested_at = now
+        row.updated_at = now
+        detail = '管理员请求停止正在执行的采集任务；Worker 将在安全检查点停止'
+    else:
+        return jsonify(ok=False, error='job_not_cancellable'), 409
     db.session.commit()
-    A.audit('cancel', 'website_capture_job', target=row.job_key,
-            detail='管理员取消尚未执行的采集任务')
+    A.audit('cancel', 'website_capture_job', target=row.job_key, detail=detail)
     return jsonify(ok=True, job=_wsi_job_payload(row))
 
 
