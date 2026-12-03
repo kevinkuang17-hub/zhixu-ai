@@ -11,6 +11,8 @@ class AppPortalContractTests(unittest.TestCase):
         self.assertIn("def app_portal():", source)
         self.assertIn("if current_user.role == 'student':", source)
         self.assertIn("return redirect(url_for('student_portal'))", source)
+        self.assertIn("if current_user.role == 'parent':", source)
+        self.assertIn("return redirect(url_for('parent_portal'))", source)
         self.assertIn("return redirect(url_for('app_portal'))", source)
 
     def test_school_and_student_apps_are_real_business_routes(self):
@@ -71,6 +73,17 @@ class AppPortalContractTests(unittest.TestCase):
         route = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
         self.assertIn("('parent.portal', '家长中心 · 授权子女信息查看')", source)
         self.assertIn("current_user.role != 'parent' or not current_user.has_perm('parent.portal')", route)
+
+
+    def test_unified_login_branding_is_role_neutral(self):
+        template = (ROOT / "templates" / "login.html").read_text(encoding="utf-8")
+        self.assertIn("{% block title %}统一登录{% endblock %}", template)
+        self.assertIn("统一登录", template)
+        self.assertIn("登录知序 AI", template)
+        self.assertIn("根据您的身份进入教师工作台、学校管理中心、学生学习中心或家长中心", template)
+        self.assertNotIn("家长登录", template)
+        self.assertNotIn("进入家长中心", template)
+        self.assertNotIn("家长账号", template)
 
 
 if __name__ == "__main__":
