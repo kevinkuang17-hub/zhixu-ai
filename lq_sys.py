@@ -3735,6 +3735,8 @@ def healthz():
 @login_required
 def app_portal():
     """Unified app launcher with role-aware school and student workspaces."""
+    if current_user.role == 'parent':
+        return redirect(url_for('parent_portal'))
     if current_user.role == 'student':
         return redirect(url_for('student_portal'))
     can_learning = current_user.has_perm('lockquiz.view')
@@ -3969,7 +3971,7 @@ def _parent_role_gate():
         session.clear()
         return redirect(url_for('login'))
     allowed = {
-        'parent_portal', 'parent_change_password', 'parent_bind_invite', 'parent_notice_read',
+        'parent_portal', 'parent_change_password', 'parent_bind_invite', 'parent_notice_read', 'app_portal',
         'parent_leave_request_submit', 'parent_leave_request_cancel',
         'login', 'logout', 'session_ping', 'legal_terms', 'legal_privacy',
         'static', 'favicon', 'healthz', 'std_page_js', 'std_head_css', 'std_js', 'std_css',
