@@ -21,12 +21,13 @@ import traceback
 import urllib.error
 import urllib.request
 import zhixu_github_sync as ZGS
+import zhixu_job_lease as ZJL
 from datetime import datetime, timedelta
 
 from flask import abort, flash, g, jsonify, redirect, render_template, request, send_from_directory, session, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 from werkzeug.security import check_password_hash, generate_password_hash
-from sqlalchemy import and_, case, func, or_
+from sqlalchemy import and_, case, func, or_, text
 from sqlalchemy.exc import IntegrityError
 
 import lq_app as A
@@ -3311,6 +3312,50 @@ def engineering_github_sync_batch_api():
                    results=results), (429 if rate_limited else 200)
 
 
+@app.route('/api/admin/engineering/github-sync/status', methods=['GET'])
+@login_required
+def engineering_github_sync_status_api():
+    if current_user.role != 'admin':
+        abort(403)
+    now = A.get_local_now()
+    linked = ZhixuEngineeringTask.query.filter(
+        ZhixuEngineeringTask.github_repo.isnot(None),
+        ZhixuEngineeringTask.github_pr_number.isnot(None))
+    total = linked.count()
+    retry_waiting = linked.filter(ZhixuEngineeringTask.github_sync_next_retry_at > now).count()
+    failed = linked.filter(ZhixuEngineeringTask.github_sync_failures > 0).count()
+    last_sync = db.session.query(func.max(ZhixuEngineeringTask.github_synced_at)).scalar()
+    lease = db.session.execute(
+        text("SELECT expires_at FROM zhixu_job_lease WHERE lease_key = :key"),
+        {"key": "engineering-github-sync"},
+    ).scalar_one_or_none()
+    return jsonify(ok=True, enabled=os.environ.get('ZHIXU_GITHUB_SYNC_ENABLED') == '1',
+                   interval_seconds=max(60, min(3600, int(os.environ.get('ZHIXU_GITHUB_SYNC_INTERVAL', '300') or 300))),
+                   linked_tasks=total, retry_waiting=retry_waiting, failed_tasks=failed,
+                   last_successful_sync=last_sync.isoformat() if last_sync else None,
+                   lease_expires_at=lease.isoformat() if lease else None)
+
+
+@app.route('/api/admin/engineering/tasks/<int:task_id>/retry-github-sync', methods=['POST'])
+@login_required
+def engineering_task_retry_github_sync_api(task_id):
+    if current_user.role != 'admin':
+        abort(403)
+    row = db.session.get(ZhixuEngineeringTask, task_id)
+    if row is None:
+        abort(404)
+    if not row.github_repo or not row.github_pr_number:
+        return jsonify(ok=False, error='github_repo_and_pr_required'), 400
+    row.github_sync_failures = 0
+    row.github_sync_next_retry_at = A.get_local_now()
+    row.updated_by = current_user.id
+    row.updated_at = A.get_local_now()
+    db.session.commit()
+    A.audit('retry_sync', 'engineering', target=row.task_key,
+            detail='管理员手动重新排队 GitHub 同步')
+    return jsonify(ok=True, task_key=row.task_key, retry_queued=True)
+
+
 @app.route('/api/admin/engineering/risks/<int:risk_id>', methods=['PATCH'])
 @login_required
 def engineering_risk_update_api(risk_id):
@@ -5766,6 +5811,80 @@ def jobs_leader():
         return False
 
 
+def _engineering_github_sync_loop():
+    """Opt-in scheduler; MySQL lease prevents duplicate runs across hosts."""
+    time.sleep(30)
+    try:
+        configured_interval = int(os.environ.get('ZHIXU_GITHUB_SYNC_INTERVAL', '300') or 300)
+    except (TypeError, ValueError):
+        configured_interval = 300
+    interval = max(60, min(3600, configured_interval))
+    while True:
+        try:
+            if os.environ.get('ZHIXU_GITHUB_SYNC_ENABLED') == '1':
+                with app.app_context():
+                    now = A.get_local_now()
+                    owner_token = secrets.token_hex(24)
+                    lease_key = 'engineering-github-sync'
+                    acquired = ZJL.acquire_lease(db.session, lease_key, owner_token, now, ttl_seconds=240)
+                    if acquired:
+                        try:
+                            token = (os.environ.get('ZHIXU_GITHUB_TOKEN') or '').strip()
+                            rows = (ZhixuEngineeringTask.query
+                                    .filter(ZhixuEngineeringTask.github_repo.isnot(None),
+                                            ZhixuEngineeringTask.github_pr_number.isnot(None),
+                                            or_(ZhixuEngineeringTask.github_sync_next_retry_at.is_(None),
+                                                ZhixuEngineeringTask.github_sync_next_retry_at <= now))
+                                    .order_by(ZhixuEngineeringTask.github_synced_at.asc(),
+                                              ZhixuEngineeringTask.id.asc())
+                                    .limit(10).all())
+                            succeeded = failed = 0
+                            for row in rows:
+                                if not ZJL.renew_lease(db.session, lease_key, owner_token,
+                                                       A.get_local_now(), ttl_seconds=240):
+                                    log.warning('[工程管理] GitHub 同步租约已丢失，停止当前批次')
+                                    break
+                                try:
+                                    ZGS.sync_task_metadata(row, token=token, now=A.get_local_now())
+                                    row.github_sync_failures = 0
+                                    row.github_sync_next_retry_at = None
+                                    row.updated_at = A.get_local_now()
+                                    db.session.commit()
+                                    succeeded += 1
+                                except urllib.error.HTTPError as exc:
+                                    db.session.rollback()
+                                    current = db.session.get(ZhixuEngineeringTask, row.id)
+                                    if current is not None:
+                                        current.github_sync_failures = int(current.github_sync_failures or 0) + 1
+                                        delay = 900 if exc.code in (403, 429) else min(3600, 60 * (2 ** min(current.github_sync_failures - 1, 6)))
+                                        current.github_sync_next_retry_at = A.get_local_now() + timedelta(seconds=delay)
+                                        db.session.commit()
+                                    failed += 1
+                                    log.warning('[工程管理] GitHub 同步 HTTP 失败 task=%s status=%s', row.task_key, exc.code)
+                                    if exc.code in (403, 429):
+                                        break
+                                except Exception as exc:
+                                    db.session.rollback()
+                                    current = db.session.get(ZhixuEngineeringTask, row.id)
+                                    if current is not None:
+                                        current.github_sync_failures = int(current.github_sync_failures or 0) + 1
+                                        delay = min(3600, 60 * (2 ** min(current.github_sync_failures - 1, 6)))
+                                        current.github_sync_next_retry_at = A.get_local_now() + timedelta(seconds=delay)
+                                        db.session.commit()
+                                    failed += 1
+                                    log.warning('[工程管理] GitHub 同步失败 task=%s type=%s', row.task_key, type(exc).__name__)
+                            log.info('[工程管理] GitHub 自动同步批次结束 succeeded=%d failed=%d', succeeded, failed)
+                        finally:
+                            ZJL.release_lease(db.session, lease_key, owner_token)
+        except Exception as exc:
+            try:
+                db.session.rollback()
+            except Exception:
+                pass
+            log.warning('[工程管理] GitHub 自动同步调度异常：%s', type(exc).__name__)
+        time.sleep(interval)
+
+
 def _weekly_loop():
     time.sleep(240)
     while True:
@@ -5783,6 +5902,11 @@ def start_jobs():
     A.start_lq_daily_scheduler()
     A.start_lqpet_scheduler()
     threading.Thread(target=_weekly_loop, daemon=True, name='lq-weekly').start()
+    if os.environ.get('ZHIXU_GITHUB_SYNC_ENABLED') == '1':
+        threading.Thread(target=_engineering_github_sync_loop, daemon=True, name='zhixu-github-sync').start()
+        log.info('[工程管理] GitHub 自动同步已启用（MySQL 分布式租约）')
+    else:
+        log.info('[工程管理] GitHub 自动同步保持关闭；设置 ZHIXU_GITHUB_SYNC_ENABLED=1 后启用')
     log.info('[后台任务] 本进程负责后台任务（每日 AI 老师课 / 家庭打卡结算 / 周报）')
     return True
 

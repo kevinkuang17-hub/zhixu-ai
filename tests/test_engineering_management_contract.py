@@ -149,5 +149,31 @@ class EngineeringManagementContractTests(unittest.TestCase):
 
 
 
+    def test_mysql_lease_scheduler_is_opt_in_and_uses_distributed_lock(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        helper = (ROOT / "zhixu_job_lease.py").read_text(encoding="utf-8")
+        migration = (ROOT / "ops" / "migrations" / "20261203_engineering_management_v3.py").read_text(encoding="utf-8")
+        self.assertIn("ZHIXU_GITHUB_SYNC_ENABLED') == '1'", source)
+        self.assertIn("ZJL.acquire_lease", source)
+        self.assertIn("ZJL.renew_lease", source)
+        self.assertIn("ZJL.release_lease", source)
+        self.assertIn("github_sync_failures", source)
+        self.assertIn("github_sync_next_retry_at", source)
+        self.assertIn("min(3600, 60 * (2 ** min", source)
+        self.assertIn("CREATE TABLE IF NOT EXISTS zhixu_job_lease", migration)
+        self.assertIn("expires_at <= :now OR owner_token = :owner_token", helper)
+
+    def test_github_sync_status_and_manual_retry_are_admin_only(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        for name in ("engineering_github_sync_status_api", "engineering_task_retry_github_sync_api"):
+            start = source.index("def " + name + "(")
+            end = source.index("\n\n@app.route", start)
+            route = source[start:end]
+            self.assertIn("if current_user.role != 'admin':", route)
+        self.assertIn("retry_queued=True", source)
+        self.assertIn("last_successful_sync", source)
+
+
+
 if __name__ == "__main__":
     unittest.main()

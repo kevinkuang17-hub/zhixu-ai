@@ -22,6 +22,9 @@ class MySQLSchemaSmokeTests(unittest.TestCase):
             names = set(inspector.get_table_names())
             user_columns = {column['name'] for column in inspector.get_columns('user')}
             device_columns = {column['name'] for column in inspector.get_columns('lq_device')}
+            task_columns = {column['name'] for column in inspector.get_columns('zhixu_engineering_task')}
+            self.assertIn('github_sync_failures', task_columns)
+            self.assertIn('github_sync_next_retry_at', task_columns)
             self.assertIn('sync_revision', user_columns)
             self.assertIn('security_revision', user_columns)
             self.assertIn('owner_security_revision', device_columns)
@@ -35,7 +38,7 @@ class MySQLSchemaSmokeTests(unittest.TestCase):
                 "zhixu_school_course", "zhixu_school_timetable_slot",
                 "zhixu_school_exam", "zhixu_school_exam_subject",
                 "zhixu_school_exam_room", "zhixu_school_exam_candidate",
-                "zhixu_school_exam_grade", "zhixu_school_exam_grade_audit", "zhixu_student_mistake", "zhixu_student_learning_plan_item", "zhixu_engineering_task", "zhixu_engineering_risk",
+                "zhixu_school_exam_grade", "zhixu_school_exam_grade_audit", "zhixu_student_mistake", "zhixu_student_learning_plan_item", "zhixu_engineering_task", "zhixu_engineering_risk", "zhixu_job_lease",
             ):
                 self.assertIn(required, names)
         finally:
