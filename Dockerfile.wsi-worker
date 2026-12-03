@@ -1,6 +1,6 @@
 # Isolated Website Intelligence browser worker.
 ARG BASE=python:3.11-slim
-FROM \${BASE}
+FROM ${BASE}
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 TZ=Asia/Shanghai \
     PLAYWRIGHT_BROWSERS_PATH=/ms-playwright \
     WSI_ARTIFACT_DIR=/data/wsi WSI_WORKER_POLL_SECONDS=5
