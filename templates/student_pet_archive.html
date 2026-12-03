@@ -39,6 +39,49 @@
 .spa-pages{display:flex;justify-content:center;align-items:center;gap:12px;margin-top:15px;color:#805d3e;font-size:12px}
 .spa-pages a{padding:7px 12px;border:1px solid #d4ad82;border-radius:999px;background:#f5dfc3;color:#805019;text-decoration:none;font-weight:800}
 .spa-pages a[aria-disabled="true"]{opacity:.45;pointer-events:none}
+.spa-calendar{margin-top:14px;padding:20px;border:1px solid #dfc19e;border-radius:18px;background:#f1d9bb}
+.spa-calendar-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.spa-calendar-head h3{margin:0;color:#55371f;font-size:17px;font-weight:900}
+.spa-month-switch{display:flex;align-items:center;gap:10px}
+.spa-month-switch a,.spa-month-switch span{padding:7px 11px;border:1px solid #d4ad82;border-radius:999px;background:#f5dfc3;color:#805019;text-decoration:none;font-size:12px;font-weight:800}
+.spa-month-switch span[aria-disabled="true"]{opacity:.4}
+.spa-month-label{min-width:104px;text-align:center;color:#603d20;font-weight:900}
+.spa-month-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:14px 0}
+.spa-month-stat{padding:12px;border:1px solid #dfc19e;border-radius:13px;background:#f8ead7}
+.spa-month-stat b{display:block;color:#603d20;font-size:20px;font-weight:900}
+.spa-month-stat small{color:#8b7057;font-size:11px}
+.spa-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.spa-weekday{text-align:center;padding:7px 2px;color:#8b7057;font-size:11px;font-weight:900}
+.spa-day{min-height:68px;padding:7px 5px;border:1px solid #e0c7a6;border-radius:11px;background:#f8ead7;color:#63482e;text-align:center;text-decoration:none;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px}
+.spa-day-empty{min-height:68px;border:1px solid transparent}
+.spa-day.has-events{border-color:#d99a55;background:#fff0d8;cursor:pointer}
+.spa-day.selected{outline:2px solid #2f5f9f;background:#e5edf9}
+.spa-day.today{box-shadow:inset 0 0 0 1px #2f5f9f}
+.spa-day.future{opacity:.48}
+.spa-day-number{font-size:13px;font-weight:900}
+.spa-day-count{font-size:10px;color:#94612d;font-weight:800}
+.spa-day-exp{font-size:10px;color:#25824e;font-weight:800}
+.spa-calendar-note{margin-top:10px;color:#8b7057;font-size:11px}
+.spa-filter-note{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;padding:9px 12px;border:1px solid #d7c5a9;border-radius:12px;background:#f8ead7;color:#6f5338;font-size:12px}
+.spa-filter-note a{color:#2f5f9f;font-weight:900;text-decoration:none}
+.spa-empty-filter{padding:20px 0;color:#92765a;font-size:13px;text-align:center}
+.spa-badges{margin-top:14px;padding:20px;border:1px solid #dfc19e;border-radius:18px;background:#f1d9bb}
+.spa-badges-head{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap;margin-bottom:13px}
+.spa-badges-head h3{margin:0;color:#55371f;font-size:17px;font-weight:900}
+.spa-badge-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:10px}
+.spa-badge-card{min-width:0;padding:13px;border:1px solid #dfc19e;border-radius:14px;background:#f8ead7}
+.spa-badge-card.unlocked{border-color:#9bbd9e;background:#f0f5e9}
+.spa-badge-top{display:flex;align-items:center;gap:10px}
+.spa-badge-icon{width:42px;height:42px;flex:0 0 auto;display:grid;place-items:center;border-radius:13px;background:#ead9f5;font-size:23px}
+.spa-badge-card.unlocked .spa-badge-icon{background:#dcebd8}
+.spa-badge-title{color:#593b23;font-size:13px;font-weight:900}
+.spa-badge-description{margin-top:3px;color:#92765a;font-size:11px;line-height:1.5}
+.spa-badge-meta{display:flex;justify-content:space-between;gap:8px;margin-top:11px;color:#805f40;font-size:11px;font-weight:800}
+.spa-badge-progress{height:7px;margin-top:6px;overflow:hidden;border-radius:999px;background:#dfc9aa}
+.spa-badge-progress span{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#6b9ed4,#e4a64c)}
+.spa-badge-card.unlocked .spa-badge-progress span{background:#65a66c}
+
+@media(max-width:760px){.spa-calendar{padding:13px}.spa-day,.spa-day-empty{min-height:55px;padding:5px 2px}.spa-day-count,.spa-day-exp{font-size:9px}.spa-month-stats{gap:6px}.spa-month-stat{padding:9px}.spa-month-stat b{font-size:17px}}
 @media(max-width:760px){.spa-wrap{padding:12px}.spa-nav{flex-wrap:nowrap;overflow-x:auto}.spa-head{padding:15px;align-items:flex-start}.spa-title{font-size:18px}.spa-hero{grid-template-columns:1fr}.spa-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.spa-event{grid-template-columns:14px minmax(0,1fr) auto;gap:8px}}
 </style>
 <div class="spa-wrap">
@@ -72,38 +115,123 @@
       <div class="spa-stats">
         <div class="spa-stat"><small>当前等级</small><strong>Lv.{{ pet.level }}</strong></div>
         <div class="spa-stat"><small>累计成长经验</small><strong>{{ pet.experience }}</strong></div>
-        <div class="spa-stat"><small>成长记录</small><strong>{{ record_count }}</strong></div>
+        <div class="spa-stat"><small>成长记录</small><strong>{{ total_record_count }}</strong></div>
       </div>
-      <div class="d-flex justify-content-between align-items-center mt-4"><b>下一等级成长进度</b><span class="spa-muted">{{ (pet.experience % 10) * 10 }}%</span></div>
-      <div class="spa-progress"><span style="width:{{ (pet.experience % 10) * 10 }}%"></span></div>
-      <div class="spa-progress-note">距离下一级还需要 {{ 10 - (pet.experience % 10) }} 点经验</div>
+      <div class="d-flex justify-content-between align-items-center mt-4"><b>下一等级成长进度</b><span class="spa-muted">{{ progress_percent }}%</span></div>
+      <div class="spa-progress"><span style="width:{{ progress_percent }}%"></span></div>
+      <div class="spa-progress-note">{% if pet.level >= 50 %}已达到最高成长等级{% else %}距离下一级还需要 {{ experience_to_next }} 点经验{% endif %}</div>
       <div class="spa-muted mt-4">伙伴建立时间：{{ pet.created_at.strftime('%Y-%m-%d') if pet.created_at else '—' }}</div>
       <div class="spa-muted mt-1">最近更新：{{ pet.updated_at.strftime('%Y-%m-%d %H:%M') if pet.updated_at else '—' }}</div>
     </article>
   </section>
 
+  <section class="spa-badges" aria-labelledby="spa-badges-title">
+    <div class="spa-badges-head">
+      <div>
+        <h3 id="spa-badges-title">成长徽章</h3>
+        <p class="spa-muted mb-0 mt-1">根据真实成长记录自动展示；徽章仅作纪念，不额外发放经验。</p>
+      </div>
+    </div>
+    <div class="spa-badge-grid">
+      {% for badge in growth_badges %}
+        <article class="spa-badge-card{% if badge.unlocked %} unlocked{% endif %}">
+          <div class="spa-badge-top">
+            <span class="spa-badge-icon" aria-hidden="true">{{ badge.icon }}</span>
+            <div>
+              <div class="spa-badge-title">{{ badge.title }}</div>
+              <div class="spa-badge-description">{{ badge.description }}</div>
+            </div>
+          </div>
+          <div class="spa-badge-meta">
+            <span>{{ badge.progress_label }}</span>
+            <span>{{ '已获得' if badge.unlocked else '成长中' }}</span>
+          </div>
+          <div class="spa-badge-progress" role="progressbar" aria-label="{{ badge.title }}进度"
+               aria-valuenow="{{ badge.progress }}" aria-valuemin="0" aria-valuemax="{{ badge.target }}">
+            <span style="width:{{ badge.progress_percent }}%"></span>
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="spa-calendar" aria-labelledby="spa-calendar-title">
+    <div class="spa-calendar-head">
+      <h3 id="spa-calendar-title">成长日历</h3>
+      <div class="spa-month-switch" aria-label="切换月份">
+        <a href="{{ url_for('student_pet_archive', month=calendar.previous_month) }}" aria-label="上个月">‹ 上个月</a>
+        <strong class="spa-month-label">{{ calendar.month_label }}</strong>
+        {% if calendar.next_month %}
+          <a href="{{ url_for('student_pet_archive', month=calendar.next_month) }}" aria-label="下个月">下个月 ›</a>
+        {% else %}
+          <span aria-disabled="true">下个月 ›</span>
+        {% endif %}
+      </div>
+    </div>
+    <div class="spa-month-stats">
+      <div class="spa-month-stat"><b>{{ calendar.event_count }}</b><small>本月真实成长记录</small></div>
+      <div class="spa-month-stat"><b>{{ calendar.active_days }}</b><small>有记录的日子</small></div>
+      <div class="spa-month-stat"><b>{{ calendar.experience }}</b><small>本月获得经验</small></div>
+    </div>
+    <div class="spa-calendar-grid" role="group" aria-label="{{ calendar.month_label }}宠物成长日历">
+      {% for weekday in calendar.weekdays %}
+        <div class="spa-weekday">{{ weekday }}</div>
+      {% endfor %}
+      {% for cell in calendar.cells %}
+        {% if cell.day %}
+          {% if cell.event_count and not cell.is_future %}
+            <a class="spa-day has-events{% if cell.is_today %} today{% endif %}{% if cell.is_selected %} selected{% endif %}"
+               href="{{ url_for('student_pet_archive', month=calendar.month_key, day=cell.date) }}"
+               aria-label="{{ cell.date }}，{{ cell.event_count }} 条成长记录，{{ cell.experience }} 点经验">
+              <span class="spa-day-number">{{ cell.day }}</span>
+              <span class="spa-day-count">{{ cell.event_count }} 条记录</span>
+              {% if cell.experience %}<span class="spa-day-exp">+{{ cell.experience }} EXP</span>{% endif %}
+            </a>
+          {% else %}
+            <div class="spa-day{% if cell.is_today %} today{% endif %}{% if cell.is_future %} future{% endif %}"
+                 aria-label="{{ cell.date }}，暂无可查看记录">
+              <span class="spa-day-number">{{ cell.day }}</span>
+              {% if cell.event_count %}<span class="spa-day-count">{{ cell.event_count }} 条记录</span>{% endif %}
+            </div>
+          {% endif %}
+        {% else %}
+          <div class="spa-day-empty" aria-hidden="true"></div>
+        {% endif %}
+      {% endfor %}
+    </div>
+    <p class="spa-calendar-note mb-0">日历只展示已经记录的真实成长活动；没有记录的日期不代表失败或落后，休息不会扣减经验。</p>
+  </section>
+
   <section class="spa-timeline">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
-      <h3>成长历程</h3>
-      <span class="spa-muted">按时间倒序 · 每页 20 条</span>
+      <div>
+        <h3>{% if selected_day_label %}{{ selected_day_label }} 成长记录{% else %}成长历程{% endif %}</h3>
+        <span class="spa-muted">{% if selected_day_label %}当天记录{% else %}按时间倒序 · 每页 20 条{% endif %}</span>
+      </div>
+      <span class="spa-muted">{% if selected_day %}{{ record_count }} 条{% else %}累计 {{ total_record_count }} 条{% endif %}</span>
     </div>
+    {% if selected_day %}
+      <div class="spa-filter-note">正在查看 {{ selected_day_label }} 的成长记录。<a href="{{ clear_day_url }}">查看全部成长历程</a></div>
+    {% endif %}
     {% for event in events %}
       <article class="spa-event">
         <span class="spa-dot" aria-hidden="true"></span>
         <div>
           <b>{{ event.description or '宠物成长互动' }}</b>
-          <small>{{ event.created_at.strftime('%Y-%m-%d %H:%M:%S') if event.created_at else '' }} · {{ event.event_type }}</small>
+          <small>{{ event.created_at.strftime('%Y-%m-%d %H:%M:%S') if event.created_at else '' }} · {{ event_type_labels.get(event.event_type, event.event_type) }}</small>
         </div>
         <strong class="spa-exp">{% if event.experience_delta %}+{{ event.experience_delta }} 经验{% else %}成长记录{% endif %}</strong>
       </article>
     {% else %}
-      <div class="spa-empty">还没有成长记录。回到宠物中心，和伙伴进行一次轻松互动吧。</div>
+      <div class="{% if selected_day %}spa-empty-filter{% else %}spa-empty{% endif %}">
+        {% if selected_day %}这一天还没有成长记录。{% else %}还没有成长记录。回到宠物中心，和伙伴进行一次轻松互动吧。{% endif %}
+      </div>
     {% endfor %}
     {% if total_pages > 1 %}
       <nav class="spa-pages" aria-label="成长档案分页">
-        <a href="{{ url_for('student_pet_archive', page=page-1) }}" aria-disabled="{{ 'true' if page<=1 else 'false' }}">上一页</a>
+        <a href="{{ previous_page_url }}" aria-disabled="{{ 'true' if page<=1 else 'false' }}">上一页</a>
         <span>第 {{ page }} / {{ total_pages }} 页</span>
-        <a href="{{ url_for('student_pet_archive', page=page+1) }}" aria-disabled="{{ 'true' if page>=total_pages else 'false' }}">下一页</a>
+        <a href="{{ next_page_url }}" aria-disabled="{{ 'true' if page>=total_pages else 'false' }}">下一页</a>
       </nav>
     {% endif %}
   </section>
