@@ -69,15 +69,15 @@ class NativeSchoolPetBridgeBatch32FTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)
             files = {
-                "remote.py": 'def make_view(js):\\n    return {\\n            "pet": js.get("pet") or {},\\n    }\\n',
+                "remote.py": 'def make_view(js):\n    return {\n            "pet": js.get("pet") or {},\n    }\n',
                 "lockscreen.py": '''def draw(self, cands, view_):
     for m in cands:
             pk = (view_.get("pet") or {}).get(m["name"]) or {}
             tk.Label(nm, text=m.get("grade") or "", bg=CARD2, fg=SUB, font=(FONT, self.fs - 2), anchor="w").pack(fill="x")
             if has_mat:                                  # ★ 2.45 点开在受控窗口里看（翻页 / 放大 / 横竖版自动排），不下载
                 pass''',
-                "config.py": 'APP_VERSION = "2.98"\\n',
-                "lqmain.py": 'APP_NAME = "LockQuiz"\\n',
+                "config.py": 'APP_VERSION = "2.98"\n',
+                "lqmain.py": 'APP_NAME = "LockQuiz"\n',
             }
             manifest = {"version": "2.98", "min_bootstrap": 1,
                         "files": {n: hashlib.sha256(v.encode()).hexdigest() for n, v in files.items()}}
