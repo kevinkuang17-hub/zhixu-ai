@@ -20,7 +20,7 @@ SENSITIVE_KEY = re.compile(
 EMAIL_RE = re.compile(r"\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b", re.I)
 PHONE_RE = re.compile(r"(?<!\w)(?:\+?\d[\d ()-]{7,}\d)(?!\w)")
 DANGEROUS_ACTION = re.compile(
-    r"(购买|下单|兑换|支付|付款|充值|删除|移除|清空|提交|保存|发布|发送|上传|"
+    r"(购买|下单|兑换(?!记录)|支付|付款|充值|删除|移除|清空|提交|保存|发布|发送|上传|"
     r"登录|退出|注销|授权|绑定|解绑|确认|开始游戏|开始挑战|开始对战|开始.?pk|"
     r"purchase|checkout|redeem|pay|delete|remove|clear|submit|save|publish|send|"
     r"upload|logout|sign.?out|authorize|confirm|start.?game|start.?challenge)", re.I
@@ -123,6 +123,8 @@ def classify_interaction(item: dict) -> tuple[bool, str]:
         return False, "potential_business_side_effect"
     if tag == "a":
         return False, "navigation_link_recorded_separately"
+    if re.search(r"(?:\\bpk\\b|对战|挑战)", label, re.I) and role != "tab" and toggle not in ("modal", "collapse", "dropdown") and not item.get("has_popup") and not item.get("controls"):
+        return False, "game_action_manual_review"
     if toggle in ("modal", "collapse", "dropdown"):
         return True, "declared_ui_toggle"
     if role == "tab":
