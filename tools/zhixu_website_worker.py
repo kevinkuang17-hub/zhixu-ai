@@ -30,7 +30,6 @@ from zhixu_website_intelligence import (
     normalize_capture_url,
     normalize_origin,
     normalize_path_prefixes,
-    path_is_allowed,
     validate_job_limits,
 )
 
