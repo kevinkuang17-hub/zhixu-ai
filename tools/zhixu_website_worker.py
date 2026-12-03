@@ -436,16 +436,17 @@ def run_job(engine, job, worker_id, artifact_root: Path):
 
     target_origin = normalize_origin(job["target_origin"])
     target_host = urlsplit(target_origin).hostname
-    prefixes = normalize_path_prefixes(
+    target_prefixes = normalize_path_prefixes(
         _json_object(job["target_path_prefixes_json"], "target_path_prefixes")
         if isinstance(job["target_path_prefixes_json"], str)
         else job["target_path_prefixes_json"]
     )
-    normalize_path_prefixes(
+    job_prefixes = normalize_path_prefixes(
         _json_object(job["job_path_prefixes_json"], "job_path_prefixes")
         if isinstance(job["job_path_prefixes_json"], str)
         else job["job_path_prefixes_json"]
     )
+    prefixes = intersect_path_prefixes(job_prefixes, target_prefixes)
     start_url = normalize_capture_url(job["start_url"], target_origin, prefixes)
     max_pages, max_depth = validate_job_limits(job["max_pages"], job["max_depth"])
     pinned_ip = resolve_public_ipv4(target_host)
