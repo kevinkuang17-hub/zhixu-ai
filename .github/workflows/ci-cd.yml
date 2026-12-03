@@ -220,9 +220,14 @@ jobs:
                   "DROP COLUMN github_ci_url, DROP COLUMN github_pr_number, "
                   "DROP COLUMN github_repo, DROP COLUMN blocked_reason"
               )
-          from ops.migrations.20261203_engineering_management_v2 import upgrade
-          upgrade(engine)
-          upgrade(engine)
+          import importlib.util
+          migration_spec = importlib.util.spec_from_file_location(
+              'zhixu_b49_v2_migration', 'ops/migrations/20261203_engineering_management_v2.py'
+          )
+          migration_module = importlib.util.module_from_spec(migration_spec)
+          migration_spec.loader.exec_module(migration_module)
+          migration_module.upgrade(engine)
+          migration_module.upgrade(engine)
           migrated_task_columns = {c["name"] for c in inspect(engine).get_columns("zhixu_engineering_task")}
           migrated_risk_columns = {c["name"] for c in inspect(engine).get_columns("zhixu_engineering_risk")}
           assert {"blocked_reason", "github_repo", "github_pr_number", "github_ci_url", "github_ci_status"} <= migrated_task_columns
