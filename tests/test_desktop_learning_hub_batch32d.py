@@ -1,5 +1,4 @@
 import ast
-import json
 import unittest
 from pathlib import Path
 
@@ -34,6 +33,7 @@ class DesktopLearningHubBatch32DTests(unittest.TestCase):
         self.assertIn("school_pets", rendered)
         self.assertIn("lq_home", rendered)
         self.assertIn("render_template('desktop_home.html'", rendered)
+        self.assertNotIn("url_for('change_password')", rendered)
         self.assertNotIn("request.form", rendered)
         self.assertNotIn("db.session.commit()", rendered)
 
