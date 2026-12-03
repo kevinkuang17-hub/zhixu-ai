@@ -242,3 +242,17 @@
 - Chrome Web Store 提交、正式 GitHub Release 和 VPS 部署在 PR Run #385 中为 skipped；PR 合并后的 main Run #386 正在执行发布流程，VPS 部署仍保持 skipped。
 - 工程治理驾驶舱已进入 main；当前只展示治理登记基线，不冒充实时项目/CI/部署指标，也不提供成熟度等级写入。
 - PR #75 因包含已合并治理提交而关闭为 superseded；其有效 Batch 48 改动已在 PR #76 基于最新 main 重建，无功能范围丢失。
+
+
+## 2026-12-03 Batch 49 首批运行时实现（PR #79，已合并 main）
+
+- 数据模型设计 PR #77 已合并，commit `0a66ce8e964693b4fb5c81974a236c9c8ab68ee4`。
+- 首批运行时代码 PR #79 已 squash 合并，commit `c9db60b7d95a6d3b768504a0cc695a03b4d7eb94`。
+- 新增 MySQL 模型：`zhixu_engineering_task`、`zhixu_engineering_risk`；包含唯一编号、状态/优先级/模块/责任人/截止时间索引、概率与影响约束、服务端风险分值。
+- 新增平台管理员 API：工程任务列表/创建、任务状态流转、风险列表/创建；写操作受全局 Cookie CSRF 保护；重复编号幂等；不提供物理删除。
+- `deployed` 与 `accepted` 状态转换必须提供 HTTP(S) 证据链接；非法状态跳转拒绝并返回冲突状态。
+- 工程治理驾驶舱增加 MySQL 实时任务、逾期任务、未关闭风险和高风险统计；数据库不可用时明确显示不可用，不伪造演示数值。
+- 新增 `ops/migrations/20261203_engineering_management.sql`。该脚本仅提供受控 MySQL 8 建表操作，不会由请求自动执行，也尚未在生产运行。
+- PR Run #47078682480：源码与 238 项单元/契约测试通过；MySQL 8.0.46 schema 创建成功（96 张表）；Windows、macOS、Linux、Chrome 构建及产物清单验证通过。
+- PR 阶段 Chrome Web Store 提交、GitHub Release 和 VPS 部署均为 skipped；合并后 main Run #47079249667 的发布流程仍需核验。
+- 后续仍需：风险更新/关闭 API、任务与风险完整交互 UI、迁移 ledger/重复执行集成测试、真实 API 集成测试、生产备份恢复演练和现场验收。此批不代表生产已部署。
