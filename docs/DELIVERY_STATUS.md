@@ -3,9 +3,9 @@
 - 安装截图确认 NSIS 协议正文存在中文乱码；改用 RTF Unicode 安装协议，原 UTF-8 文本保留供审阅。
 - 修复 Electron 打包清单漏含首次启动确认页图标的风险；运行时图标缺失降级为文字标识，不再因可选品牌资源读取失败直接退出。
 - 增加启动异常可见提示，避免启动失败无提示闪退。
-- 增加 macOS DMG 与 Linux AppImage/DEB 构建矩阵；Windows、macOS、Linux 和 Chrome 扩展均纳入 PR/Release 构建。
+- 增加 macOS DMG 与 Linux AppImage 构建矩阵；Windows、macOS、Linux 和 Chrome 扩展均纳入 PR/Release 构建。
 - 仍需 CI 构建通过，并在 Windows 10/11、macOS、主流 Linux 桌面环境做真实安装/启动/升级/卸载验证；本提交不代表真实机器测试已完成。
-- 不自动部署 VPS，不覆盖现有客户端更新源。
+- Linux DEB 构建因缺少经确认的维护者邮箱而暂缓；不虚构发布者联系方式。\n- 不自动部署 VPS，不覆盖现有客户端更新源。
 
 # 知序 AI 交付状态与上线门槛
 
