@@ -24,13 +24,16 @@ class ParentPetReadOnlyBatch32CTests(unittest.TestCase):
     def test_parent_route_is_authenticated_role_scoped_get_only(self):
         node = self.functions["parent_pets"]
         rendered = ast.get_source_segment(self.sys_source, node)
-        self.assertIn("@app.route('/parent/pets', methods=['GET'])", self.sys_source)
+        self.assertIn("@app.route('/parent/pets', methods=['GET', 'POST'])", self.sys_source)
         self.assertIn("current_user.role != 'parent'", rendered)
         self.assertIn("current_user.has_perm('parent.portal')", rendered)
         self.assertIn("_parent_child_overview(current_user)", rendered)
-        self.assertNotIn("request.form", rendered)
-        self.assertNotIn("db.session.add(", rendered)
-        self.assertNotIn("db.session.commit()", rendered)
+        self.assertIn("ZhixuStudentPetDeviceBinding", rendered)
+        self.assertNotIn("pet.experience =", rendered)
+        self.assertNotIn("pet.level =", rendered)
+        self.assertNotIn("pet.pet_code =", rendered)
+        self.assertNotIn("pet.pet_name =", rendered)
+        self.assertNotIn("ZhixuStudentPetEvent(", rendered)
 
     def test_only_approved_active_consent_valid_guardians_are_in_parent_overview(self):
         source = self.source("_parent_child_overview")
@@ -66,8 +69,10 @@ class ParentPetReadOnlyBatch32CTests(unittest.TestCase):
         self.assertIn("只读查看", self.template_source)
         self.assertIn("不会扣除经验或降低等级", self.template_source)
         self.assertIn("最近成长记录", self.template_source)
-        self.assertNotIn("<form", self.template_source)
-        self.assertNotIn("name=\"action\"", self.template_source)
+        self.assertIn('name="action" value="bind_device"', self.template_source)
+        self.assertIn('name="action" value="unbind_device"', self.template_source)
+        self.assertNotIn('name="experience"', self.template_source)
+        self.assertNotIn('name="pet_code"', self.template_source)
 
     def test_desktop_uses_shared_authenticated_web_session_and_safe_renderer(self):
         self.assertIn("win.loadURL(desktopHomeUrl(url))", self.desktop_source)

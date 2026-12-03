@@ -293,3 +293,16 @@
 - 不覆盖由已批准家长请假申请生成的考勤记录；数据库写入失败时回滚整批。
 - 写入后记录班级级别审计事件及新增/更新数量；不记录学生敏感原因。
 - 复用 MySQL 表 `zhixu_school_attendance`，不新增表；所有写请求继续要求 CSRF。
+
+
+## LockQuiz 电脑与学校学生 AI 宠物只读同步（Batch 32-E）
+
+- 家长页面：GET/POST /parent/pets；只有 parent.portal 家长账号可管理本人名下已启用的 LockQuiz PC 设备成员绑定。
+- 绑定对象必须同时满足：设备 owner_id 等于当前家长账号、设备 kind=pc 且 active、成员名存在于该设备当前配置、学生存在于家长已审核且监护授权未撤销的关联列表。
+- MySQL 表 zhixu_student_pet_device_binding：device_id + member_name 唯一；device_id + student_id 唯一；绑定同时保存 owner_user_id、school_id、student_id。
+- 设备同步：POST /api/lockquiz/sync 继续使用 X-LQ-Device + X-LQ-Key 设备密钥；响应新增 school_pets_version=1 与 school_pets 字典，按 LockQuiz 配置成员名返回宠物昵称、形象代码、等级、经验和更新时间。
+- 每次同步都重新核验设备启用状态、设备所有者仍为有效 parent 账号、家长—学生 active 关联、学生 active、监护授权未撤销、学校/班级 active；任一条件失效即不下发。
+- 响应不包含学生学号、学校内部编号、姓名、作业/成绩/考勤或宠物事件详情；不向设备开放宠物写接口，不接受客户端经验、等级或事件回传。
+- 家长可解除绑定；解绑后下一次同步不再下发该成员的学校宠物数据。未绑定成员继续使用原有 LockQuiz 功能。
+- 兼容性：旧版客户端忽略新增 JSON 字段即可继续使用；原生 Windows 客户端的宠物 UI 消费与离线恢复仍需在对应源码包中完成并实机验收。
+- 该桥接仅用于显示已授权的学习伙伴信息；不用于监控儿童行为、判断学习表现或实施惩罚性锁定。

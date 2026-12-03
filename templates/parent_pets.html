@@ -61,6 +61,52 @@
   {% else %}
     <section class="pp-card mt-3 text-center"><div style="font-size:48px">👨‍👩‍👧</div><h3 class="fw-bold mt-2">暂未找到已审核绑定的孩子</h3><p class="pp-muted mb-0">请先在家庭学习总览提交学校发放的邀请码并完成审核。</p></section>
   {% endfor %}
+  <section class="pp-card mt-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div><h3 class="fw-bold mb-1">电脑学习助手 · 宠物同步</h3><p class="pp-muted mb-0">将已配对的 LockQuiz 电脑成员明确绑定到学校审核通过的孩子。电脑只读取宠物信息，不会发放经验或修改成长记录。</p></div>
+      <span class="badge text-bg-light">家长授权 · 只读同步</span>
+    </div>
+    {% for item in pet_devices %}
+      <div class="border rounded-3 p-3 mt-3">
+        <div class="fw-semibold">{{ item.device.name or '家庭电脑' }} <span class="pp-muted">· {{ item.device.hostname or '尚未上报主机名' }}</span></div>
+        {% for member in item.members %}
+          <div class="d-flex flex-wrap align-items-center gap-2 mt-3 pt-3 border-top">
+            <div class="me-auto"><b>电脑成员：{{ member.name }}</b>
+              {% if member.child %}<div class="pp-muted">已绑定：{{ member.child.profile.display_name }} · {{ member.child.school.name }}</div>
+              {% elif member.stale %}<div class="pp-muted text-warning">原绑定的学校监护授权已失效；电脑同步将停止下发该宠物数据。</div>
+              {% else %}<div class="pp-muted">尚未绑定学校学生档案</div>{% endif %}
+            </div>
+            {% if children %}
+              <form method="post" class="d-flex flex-wrap gap-2 align-items-center">
+                <input type="hidden" name="action" value="bind_device">
+                <input type="hidden" name="device_id" value="{{ item.device.id }}">
+                <input type="hidden" name="member_name" value="{{ member.name }}">
+                <select name="student_id" class="form-select form-select-sm" style="min-width:190px" required aria-label="选择要绑定的孩子">
+                  <option value="">选择孩子</option>
+                  {% for child in children %}
+                    <option value="{{ child.profile.id }}" {% if member.binding and member.binding.student_id == child.profile.id %}selected{% endif %}>{{ child.profile.display_name }} · {{ child.school.name }}</option>
+                  {% endfor %}
+                </select>
+                <button class="btn btn-sm btn-primary" type="submit">保存绑定</button>
+              </form>
+            {% endif %}
+            {% if member.binding %}
+              <form method="post" onsubmit="return confirm('确定解除这台电脑成员的宠物展示绑定吗？')">
+                <input type="hidden" name="action" value="unbind_device">
+                <input type="hidden" name="binding_id" value="{{ member.binding.id }}">
+                <button class="btn btn-sm btn-outline-secondary" type="submit">解除绑定</button>
+              </form>
+            {% endif %}
+          </div>
+        {% else %}
+          <p class="pp-muted mt-2 mb-0">这台电脑尚未配置答题成员。请先在电脑管理页配置成员，再回来绑定孩子。</p>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="pp-muted mt-3">当前家长账号没有可绑定的 LockQuiz Windows 电脑。请先使用同一账号完成电脑配对。</div>
+    {% endfor %}
+    <p class="pp-muted mt-3 mb-0">隐私保护：只有你本人名下的已启用电脑、配置过的成员名，以及学校审核通过且监护授权有效的孩子可以建立绑定。撤销监护授权、停用账号或解除绑定后，服务端将停止下发该孩子的宠物数据。</p>
+  </section>
 </div>
 <script src="{{ url_for('static', filename='vendor/three/three.min.js') }}?v=149"></script>
 <script src="{{ url_for('static', filename='pet3d.js') }}?v=3110"></script>

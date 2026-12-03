@@ -32,7 +32,7 @@ import lq_app as A
 import lq_std
 from lq_models import (db, AuditLog, LoginFailLog, LoginTicket, LqNotice, LQ_PERMS, Setting, TrustDevice, User, AiTokenUsage, AiCallLog,
                        LqDevice, LqExam, LqUpdate, UserConsent, GradingApiToken, GradingRecord,
-                       ZhixuClass, ZhixuStudent, ZhixuPointLedger, ZhixuEvaluation, ZhixuShopOrder, TeacherAssignment, TeacherLessonPlan, TeacherQuestionBank, ZhixuSchool, ZhixuSchoolMembership, ZhixuSchoolClass, ZhixuSchoolStudent, ZhixuSchoolAssignment, ZhixuSchoolSubmission, ZhixuParentStudentLink, ZhixuSchoolNotice, ZhixuSchoolNoticeRead, ZhixuSchoolAttendance, ZhixuSchoolLeaveRequest, ZhixuSchoolTerm, ZhixuSchoolSubject, ZhixuSchoolCourse, ZhixuSchoolTimetableSlot, ZhixuSchoolExam, ZhixuSchoolExamSubject, ZhixuSchoolExamRoom, ZhixuSchoolExamCandidate, ZhixuSchoolExamGrade, ZhixuSchoolExamGradeAudit, ZhixuStudentMistake, ZhixuStudentLearningPlanItem, ZhixuStudentPetProfile, ZhixuStudentPetEvent, ZhixuStudentPetActivity)
+                       ZhixuClass, ZhixuStudent, ZhixuPointLedger, ZhixuEvaluation, ZhixuShopOrder, TeacherAssignment, TeacherLessonPlan, TeacherQuestionBank, ZhixuSchool, ZhixuSchoolMembership, ZhixuSchoolClass, ZhixuSchoolStudent, ZhixuSchoolAssignment, ZhixuSchoolSubmission, ZhixuParentStudentLink, ZhixuSchoolNotice, ZhixuSchoolNoticeRead, ZhixuSchoolAttendance, ZhixuSchoolLeaveRequest, ZhixuSchoolTerm, ZhixuSchoolSubject, ZhixuSchoolCourse, ZhixuSchoolTimetableSlot, ZhixuSchoolExam, ZhixuSchoolExamSubject, ZhixuSchoolExamRoom, ZhixuSchoolExamCandidate, ZhixuSchoolExamGrade, ZhixuSchoolExamGradeAudit, ZhixuStudentMistake, ZhixuStudentLearningPlanItem, ZhixuStudentPetProfile, ZhixuStudentPetEvent, ZhixuStudentPetActivity, ZhixuStudentPetDeviceBinding)
 from teacher_planner import normalize_lesson_request, build_lesson_prompt
 from teacher_question_generator import normalize_question_request, build_question_prompt, parse_question_response
 from teacher_analytics import build_learning_analytics
@@ -1939,15 +1939,135 @@ def parent_portal():
         leave_max_date=(A.get_local_now().date() + timedelta(days=180)).isoformat())
 
 
-@app.route('/parent/pets', methods=['GET'])
+def _parent_pet_device_options(parent_user, children):
+    """Return only PCs owned by this parent and member names configured on those PCs."""
+    child_ids = {child['profile'].id for child in children}
+    devices = LqDevice.query.filter_by(
+        owner_id=parent_user.id, is_active=True, kind='pc'
+    ).order_by(LqDevice.id).all()
+    result = []
+    for device in devices[:30]:
+        try:
+            config = json.loads(device.config_json or '{}') or {}
+        except (TypeError, ValueError):
+            config = {}
+        raw_members = config.get('members') if isinstance(config, dict) else []
+        names = []
+        for item in raw_members or []:
+            if not isinstance(item, dict):
+                continue
+            name = str(item.get('name') or '').strip()[:40]
+            if name and name not in names:
+                names.append(name)
+        bindings = {
+            row.member_name: row for row in ZhixuStudentPetDeviceBinding.query.filter_by(
+                device_id=device.id, owner_user_id=parent_user.id
+            ).all()
+        }
+        result.append({
+            'device': device,
+            'members': [{
+                'name': name,
+                'binding': bindings.get(name),
+                'child': next((child for child in children
+                               if bindings.get(name) and child['profile'].id == bindings[name].student_id), None),
+                'stale': bool(bindings.get(name) and bindings[name].student_id not in child_ids),
+            } for name in names],
+        })
+    return result
+
+
+@app.route('/parent/pets', methods=['GET', 'POST'])
 @login_required
 def parent_pets():
-    """Read-only pet progress for children with an active, approved guardian link."""
+    """Parent pet progress is read-only; this route only manages an explicit PC-to-child display binding."""
     if current_user.role != 'parent' or not current_user.has_perm('parent.portal'):
         abort(403)
     if current_user.is_initial_password:
         return redirect(url_for('parent_change_password'))
     children = _parent_child_overview(current_user)
+    if request.method == 'POST':
+        action = (request.form.get('action') or '').strip()
+        if action == 'bind_device':
+            try:
+                device_id = int(request.form.get('device_id') or 0)
+                student_id = int(request.form.get('student_id') or 0)
+            except (TypeError, ValueError):
+                abort(400)
+            member_name = (request.form.get('member_name') or '').strip()[:40]
+            device = LqDevice.query.filter_by(
+                id=device_id, owner_id=current_user.id, is_active=True, kind='pc'
+            ).first_or_404()
+            child = next((row for row in children if row['profile'].id == student_id), None)
+            if child is None or not member_name:
+                abort(403)
+            try:
+                config = json.loads(device.config_json or '{}') or {}
+            except (TypeError, ValueError):
+                config = {}
+            configured_names = {
+                str(item.get('name') or '').strip()[:40]
+                for item in (config.get('members') or [])
+                if isinstance(item, dict) and str(item.get('name') or '').strip()
+            } if isinstance(config, dict) else set()
+            if member_name not in configured_names:
+                abort(403)
+            profile, school, classroom = child['profile'], child['school'], child['classroom']
+            link = ZhixuParentStudentLink.query.filter_by(
+                parent_user_id=current_user.id, school_id=school.id,
+                student_id=profile.id, status='active'
+            ).first()
+            if (not link or link.parent.role != 'parent' or not link.parent.is_active
+                    or profile.status != 'active' or profile.guardian_consent_revoked_at is not None
+                    or school.status != 'active' or classroom.status != 'active'):
+                abort(403)
+            binding = ZhixuStudentPetDeviceBinding.query.filter_by(
+                device_id=device.id, member_name=member_name
+            ).first()
+            if binding and binding.owner_user_id != current_user.id:
+                abort(403)
+            if binding is None:
+                binding = ZhixuStudentPetDeviceBinding(
+                    device_id=device.id, owner_user_id=current_user.id,
+                    school_id=school.id, student_id=profile.id, member_name=member_name)
+                db.session.add(binding)
+            else:
+                binding.school_id, binding.student_id = school.id, profile.id
+                binding.updated_at = A.get_local_now()
+            try:
+                db.session.commit()
+            except IntegrityError:
+                db.session.rollback()
+                flash('这台电脑的该成员或孩子已经绑定，请检查后重试。', 'warning')
+                return redirect(url_for('parent_pets'))
+            A.audit('update', 'student_pet_device_binding',
+                    target='device:%s/member:%s' % (device.id, member_name),
+                    detail='家长为学校学生 %s 设置只读宠物展示绑定' % profile.id,
+                    user=current_user)
+            flash('电脑成员与孩子的 AI 宠物已绑定。电脑只读取成长信息，不会修改宠物数据。', 'success')
+            return redirect(url_for('parent_pets'))
+        if action == 'unbind_device':
+            try:
+                binding_id = int(request.form.get('binding_id') or 0)
+            except (TypeError, ValueError):
+                abort(400)
+            binding = ZhixuStudentPetDeviceBinding.query.filter_by(
+                id=binding_id, owner_user_id=current_user.id
+            ).first_or_404()
+            device = LqDevice.query.filter_by(
+                id=binding.device_id, owner_id=current_user.id
+            ).first_or_404()
+            member_name = binding.member_name
+            db.session.delete(binding)
+            db.session.commit()
+            A.audit('delete', 'student_pet_device_binding',
+                    target='device:%s/member:%s' % (device.id, member_name),
+                    detail='家长解除电脑成员与学校学生宠物的展示绑定',
+                    user=current_user)
+            flash('电脑宠物展示绑定已解除。', 'success')
+            return redirect(url_for('parent_pets'))
+        abort(400)
+
     for child in children:
         profile = child['profile']
         pet = ZhixuStudentPetProfile.query.filter_by(
@@ -1965,7 +2085,8 @@ def parent_pets():
         child['pet_look3d'] = (A.LQP2.look3d(
             STUDENT_PET_3D_CODES.get(pet.pet_code, 'ragdoll'),
             pet.level or 1, True, False, '', {}, 'happy') if pet else {})
-    return render_template('parent_pets.html', brand=get_brand(), children=children)
+    return render_template('parent_pets.html', brand=get_brand(), children=children,
+                           pet_devices=_parent_pet_device_options(current_user, children))
 
 
 @app.route('/parent/bind', methods=['POST'])

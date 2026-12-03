@@ -2439,7 +2439,7 @@ def _ship_dec(token):
 # ═══════════════════════════════════════════════════════════════════════════════
 import hmac as _lq_hmac
 import lockquiz_rules as LQR
-from lq_models import LqDevice, LqRecord, LqKid, LqPointLog, LqPrize, LqRedeem, LqFamilySetting, LqPhoto, LqVideo, LqUpdate, LqWebSession, LqBook, LqWrong, LqHomework, LqTask, LqCheckin, LqBoot
+from lq_models import (LqDevice, LqRecord, LqKid, LqPointLog, LqPrize, LqRedeem, LqFamilySetting, LqPhoto, LqVideo, LqUpdate, LqWebSession, LqBook, LqWrong, LqHomework, LqTask, LqCheckin, LqBoot, ZhixuStudentPetDeviceBinding, ZhixuParentStudentLink, ZhixuSchoolStudent, ZhixuSchool, ZhixuSchoolClass, ZhixuStudentPetProfile)
 LQ_MEDIA_DIR = os.path.join(app.instance_path, 'lq_media')      # 照片/视频：私有目录，不在公开的 static 下
 # ★ 2026-09-28 现场：「拉取的平台目录、下载记录，每次都没了」—— 发版闸门在线上容器里跑 _regress.py，instance/ 就是线上真目录，
 #   回归里好几批用完就 rmtree(LQ_SE_DIR / LQ_BOOK_DIR / LQ_BOOK_DRAFTS / LQ_MODEL_DIR)，每发一次版就把平台目录、下载记录、
@@ -2978,6 +2978,61 @@ def _lq_device_auth():
     if dev.prev_key_hash and _lq_hmac.compare_digest(dev.prev_key_hash, _h):
         return dev
     return None
+
+
+def _lq_school_pet_snapshot(dev):
+    """Read-only school pet snapshot for parent-authorized PC members; never mutates pet state."""
+    if not dev or not dev.is_active or dev.kind != 'pc':
+        return {}
+    owner = db.session.get(User, dev.owner_id) if dev.owner_id else None
+    if not owner or owner.role != 'parent' or not owner.is_active:
+        return {}
+    configured_names = {
+        str(member.get('name') or '').strip()[:40]
+        for member in (_lq_cfg(dev).get('members') or [])
+        if isinstance(member, dict) and str(member.get('name') or '').strip()
+    }
+    if not configured_names:
+        return {}
+    bindings = ZhixuStudentPetDeviceBinding.query.filter_by(
+        device_id=dev.id, owner_user_id=dev.owner_id
+    ).all()
+    result = {}
+    for binding in bindings:
+        if binding.member_name not in configured_names:
+            continue
+        link = ZhixuParentStudentLink.query.filter_by(
+            parent_user_id=dev.owner_id, school_id=binding.school_id,
+            student_id=binding.student_id, status='active'
+        ).first()
+        if not link or not link.parent or link.parent.role != 'parent' or not link.parent.is_active:
+            continue
+        student = ZhixuSchoolStudent.query.filter_by(
+            id=binding.student_id, school_id=binding.school_id, status='active'
+        ).first()
+        if not student or student.guardian_consent_revoked_at is not None:
+            continue
+        school = ZhixuSchool.query.filter_by(
+            id=binding.school_id, status='active'
+        ).first()
+        classroom = ZhixuSchoolClass.query.filter_by(
+            id=student.class_id, school_id=binding.school_id, status='active'
+        ).first()
+        if not school or not classroom:
+            continue
+        pet = ZhixuStudentPetProfile.query.filter_by(
+            student_id=student.id, school_id=school.id
+        ).first()
+        if not pet:
+            continue
+        result[binding.member_name] = {
+            'pet_name': str(pet.pet_name or '小伙伴')[:40],
+            'pet_code': str(pet.pet_code or 'cat')[:24],
+            'level': max(1, min(50, int(pet.level or 1))),
+            'experience': max(0, int(pet.experience or 0)),
+            'updated_at': pet.updated_at.isoformat() if pet.updated_at else '',
+        }
+    return result
 
 
 # ─────────── 英语视频课：跟读检测 + 真人老师视频（2026-09-29 现场）───────────
@@ -4135,6 +4190,14 @@ def lq_api_sync():
                         'grades': [g for g in (v.grades or '').split(',') if g], 'sha256': v.sha256, 'size': v.size,
                         'ext': os.path.splitext(v.path or '')[1] or '.mp4'}
                        for v in LqVideo.query.filter_by(owner_id=dev.owner_id, is_active=True).order_by(LqVideo.id).all()]}
+    try:
+        _out['school_pets'] = _lq_school_pet_snapshot(dev)
+    except Exception as _pet_sync_error:             # Pet sync is additive; never break learning sync.
+        db.session.rollback()
+        app.logger.warning('[LockQuiz] school pet snapshot skipped for device %s: %s',
+                           dev.id, _pet_sync_error)
+        _out['school_pets'] = {}
+    _out['school_pets_version'] = 1
     _out['books'] = _lq_load_books()                 # 后台导入的其他版本课本（电脑端按页码出题要用）
     _out['wrongbook'] = {m.get('name'): _lq_wrong_due(dev.owner_id, m.get('name'))            # 错题重练（每人最多 40 道）
                          for m in (_lq_cfg(dev).get('members') or []) if m.get('name')}
