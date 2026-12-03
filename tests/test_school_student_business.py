@@ -503,6 +503,27 @@ class SchoolStudentBusinessTests(unittest.TestCase):
         self.assertIn("UniqueConstraint('assignment_id', 'student_id'", rendered)
 
 
+    def test_account_gate_revokes_sessions_after_deactivation_or_global_role_change(self):
+        gate = self.source("_idle_gate")
+        finish = self.source("_finish_login")
+        self.assertIn("not current_user.is_active", gate)
+        self.assertIn("session.get('zhixu_account_role')", gate)
+        self.assertIn("hmac.compare_digest(str(expected_role), actual_role)", gate)
+        self.assertIn("logout_user()", gate)
+        self.assertIn("session.clear()", gate)
+        self.assertIn("session['zhixu_account_role'] = str(u.role or '')", finish)
+        self.assertIn("response.status_code = 401", gate)
+        self.assertIn("redirect(url_for('login'))", gate)
+
+    def test_school_access_requires_active_membership_in_requested_tenant(self):
+        access = self.source("_school_access")
+        self.assertIn("school.status != 'active'", access)
+        self.assertIn("school_id=school.id, user_id=current_user.id, status='active'", access)
+        self.assertIn("if not membership or (roles and membership.role not in roles):", access)
+        self.assertIn("return school, membership", access)
+
+
+
 if __name__ == "__main__":
     unittest.main()
 
