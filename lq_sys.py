@@ -2146,6 +2146,11 @@ STUDENT_PET_CHOICES = {
     'unicorn': ('彩虹独角兽', '🦄'), 'whale': ('泡泡鲸', '🐳'),
     'dragon': ('小祥云', '🐉'), 'deer': ('森林鹿', '🦌'),
 }
+STUDENT_PET_3D_CODES = {
+    'cat': 'ragdoll', 'fox': 'fox', 'panda': 'panda',
+    'rabbit': 'bunny', 'unicorn': 'unicorn', 'whale': 'dolphin',
+    'dragon': 'azure', 'deer': 'fawn',
+}
 
 
 def _student_pet_context():
@@ -2265,7 +2270,9 @@ def student_pet():
         student=student, school=school, classroom=classroom, pet=pet,
         pet_choices=STUDENT_PET_CHOICES, events=events,
         today_cared=today_cared, progress_percent=(pet.experience % 10) * 10,
-        experience_to_next=10 - (pet.experience % 10))
+        experience_to_next=10 - (pet.experience % 10),
+        pet_look3d=A.LQP2.look3d(STUDENT_PET_3D_CODES.get(pet.pet_code, 'ragdoll'),
+            pet.level or 1, True, False, '', {}, 'happy'))
 
 
 @app.route('/student/change-password', methods=['GET', 'POST'])
