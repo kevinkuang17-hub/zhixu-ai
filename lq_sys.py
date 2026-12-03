@@ -39,7 +39,8 @@ from teacher_planner import normalize_lesson_request, build_lesson_prompt
 from teacher_question_generator import normalize_question_request, build_question_prompt, parse_question_response
 from teacher_analytics import build_learning_analytics
 from grading_review import normalize_review_score
-from zhixu_pet_archive import build_month_calendar, parse_archive_day, parse_archive_month
+from zhixu_pet_archive import (build_growth_badges, build_month_calendar,
+                               parse_archive_day, parse_archive_month)
 
 app = A.app
 log = A.log
@@ -2631,6 +2632,14 @@ def student_pet_archive():
         )
 
     total_record_count = base_query.count()
+    greeting_count = base_query.filter_by(event_type='greeting').count()
+    encouragement_count = base_query.filter_by(event_type='teacher_encouragement').count()
+    growth_badges = build_growth_badges(
+        event_count=total_record_count,
+        experience_total=pet.experience,
+        greeting_count=greeting_count,
+        encouragement_count=encouragement_count,
+    )
     record_count = event_query.count()
     total_pages = max(1, (record_count + 19) // 20)
     try:
@@ -2651,6 +2660,7 @@ def student_pet_archive():
         'student_pet_archive.html', brand=get_brand(), student=student,
         school=school, classroom=classroom, pet=pet, events=events,
         record_count=record_count, total_record_count=total_record_count,
+        growth_badges=growth_badges,
         page=page, total_pages=total_pages, first_event=first_event,
         calendar=calendar, selected_day=selected_day,
         selected_day_label=selected_day_label,
