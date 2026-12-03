@@ -1,60 +1,52 @@
-# 知序 AI Windows 桌面客户端 V0.8.0
+# 知序 AI 电脑学习助手
 
-## 品牌与安装体验
-- 产品名称：知序 AI
-- 英文标识：Zhixu AI
-- 产品描述：家庭学习管理平台
-- 默认服务器：https://portal.aikstar.com
-- 安装程序：`ZhixuAI-Setup-0.8.0-x64.exe`
-- Windows 安装图标、安装向导侧边品牌图、桌面快捷方式、开始菜单和卸载图标统一使用 `build/icon.ico` / `build/installer-sidebar.bmp`。
+## 产品定位
 
-## 安装时协议确认
-NSIS 安装向导展示 `build/license.rtf`（RTF Unicode 编码，避免 NSIS 在不同 Windows 系统代码页下出现中文乱码），要求用户接受后继续安装。随安装资源同时提供：
-- `build/terms.txt`
-- `build/privacy.txt`
+知序 AI 电脑学习助手是知序 AI 统一智慧教育平台的桌面入口。它与网站共用账号和服务端业务数据，不创建独立学生账号、宠物积分或学习记录数据库。
 
-协议在线地址：
-- https://portal.aikstar.com/legal/terms
-- https://portal.aikstar.com/legal/privacy
+## 品牌标准
 
-## 首次启动确认
-首次启动及协议版本变化后，显示独立的知序 AI 欢迎确认页。用户必须分别勾选《用户协议》和《隐私政策》才能继续。确认时间和协议版本保存在当前 Windows 用户配置目录；登录网页版时仍会执行服务端协议确认及同意记录。
+- 中文产品名：知序 AI 电脑学习助手
+- 英文产品名：Zhixu AI Desktop Assistant
+- 应用 ID：`cc.zhixu.ai`（保持稳定，升级时不得随意变更）
+- 默认服务地址：`https://portal.aikstar.com`
+- Windows 安装包命名：`ZhixuAI-Setup-<version>-x64.exe`
+- 图标、安装向导图、桌面快捷方式、开始菜单和卸载项统一使用 `build/icon.ico`、`build/icon.png` 与品牌资源。
 
-## 构建 Windows 安装包
-本项目需要 Windows GitHub Actions Runner：
-1. 将代码推送至 GitHub。
-2. 打开 Actions，运行 `Build Zhixu AI Windows Installer`，或推送 `desktop-v0.8.0` 标签。
-3. 下载 Actions Artifact 中的 `.exe`。
-4. 登录知序 AI，打开 `/admin/downloads`，上传以 `ZhixuAI` 开头的 `.exe`，填写版本与更新说明。
-5. 普通登录用户在 `/downloads` 下载。
+## 安装与语言
 
-## 说明
-- 当前源码包包含安装品牌资源、安装协议、首次启动同意页及自动构建工作流。
-- 当前交付环境不是 Windows，尚未在本次会话生成真实 `.exe`；需要运行 Windows 工作流后再上传发布。
-- 本构建尚未配置代码签名证书。正式广泛分发前，建议配置可信代码签名证书并在 Windows 10/11 上测试安装、升级和卸载。
+- Windows 使用 NSIS 辅助安装向导，允许用户选择安装位置。
+- 安装程序必须自动创建产品专属目录，不要求用户手动新建文件夹。
+- 安装语言支持简体中文和英文。
+- 安装和卸载默认保留用户配置及数据；清理用户数据必须由用户明确选择。
+- 协议文件采用 Unicode 兼容格式，避免不同 Windows 代码页造成乱码。
+- 首次启动展示品牌欢迎页及用户协议、隐私政策确认。
 
+## 构建
 
-## 自动版本发布
-正式构建由 GitHub Actions 按运行序号生成 0.8.x 版本；部署包中的 VERSION 与 Windows 安装包版本保持一致。Chrome 扩展版本也会在每次正式构建时递增。Windows 自动升级使用稳定 appId，品牌显示名从统一品牌配置读取。
+在仓库 `desktop/` 目录运行：
 
+```bash
+npm ci
+npm run dist
+```
 
-## 多平台客户端构建与启动稳定性
-- Windows 使用 NSIS RTF Unicode 安装协议；保留 `build/license.txt` 原始 UTF-8 文本供审阅。
-- Electron 运行时明确打包首次启动确认页所需的 `build/icon.png`；图标缺失时使用文字标识，不因可选品牌资源缺失而闪退。
-- GitHub Actions 同时构建 Windows x64、macOS DMG、Linux AppImage 与 Chrome 扩展；平台产物分别上传并进入 GitHub Release。
-- macOS/Linux 未配置签名/公证时，首次启动可能显示操作系统安全提示；不宣称已签名或已公证。
+正式 Windows 包由 GitHub Actions Windows runner 构建。构建产物必须通过版本、文件名、大小、SHA-256 和更新元数据校验后，才可进入正式下载目录。
 
-- Linux DEB 包暂不发布：electron-builder 要求真实维护者邮箱；在运营方确认正式联系邮箱前，不填入猜测地址。
+## 自动更新与安全
 
-## 统一教育平台与电脑学习助手同步
+- 保持稳定的 appId 和用户数据目录。
+- 更新包必须校验版本与完整性；正式公开分发应配置可信代码签名证书。
+- 更新失败应可恢复到可用版本，不得删除用户数据。
+- 不从非官方地址加载可执行更新包。
+- 设备管理、锁屏学习和家长设置必须尊重明确授权，保留清晰的退出、暂停与系统安全操作路径。
 
-- 桌面壳应用通过安全 WebView 加载知序 AI 统一平台；教师、学校、学生、家长工作空间及 AI 宠物中心的网页功能以服务端为准，使用同一账号和业务数据。
-- 桌面端不得另建宠物、积分、打卡或学生账号数据库；宠物成长、打卡任务、完成记录和奖励流水均以服务端 MySQL 8 为唯一事实来源。
-- 桌面端需提供适配电脑屏幕的学生学习入口：今日任务、打卡状态、宠物形象/成长状态、奖励反馈和家长设置的电脑使用规则。
-- 在线状态、打卡结果与奖励必须通过认证 API 同步；断网时显示明确的离线状态，不伪造完成结果，不重复发放奖励；恢复网络后按唯一任务/提交 ID 幂等补传。
-- 宠物视觉资源使用服务端发布的版本化 manifest；网页和桌面端按同一 asset_version 加载，资源缺失时回退到静态图，不影响打卡和电脑放行逻辑。
-- 桌面更新应与网页版发布保持兼容：先发布向后兼容 API，再发布桌面端；保留稳定 appId、用户配置和原有数据。不得在卸载/升级时删除用户数据。
-- 电脑端打卡/锁屏代理的原生源码和构建工程需独立纳入版本管理，并覆盖 Windows 自动更新、中文/英文、异常恢复、摄像头权限提示、家长解锁和离线安全行为的验收。
+## 与 LockQuiz 原生 Windows 模块的集成状态
 
-### 当前仓库范围说明
-当前 desktop/ 是 Electron 桌面壳，加载统一平台网页；templates/lockquiz/checkin.html 是服务端打卡管理页面。当前仓库树中没有发现独立 Windows 锁屏打卡代理的原生源码工程。因此，本次桌面品牌元数据更新不等于已完成原生打卡客户端升级；该代理需要纳入仓库或明确其独立仓库后，才能安全修改、构建和发布。
+用户提供的 `lockquiz-system-1.4.9.zip` 内含 `bundled_updates/LockQuiz-update-2.98.zip`，其中包含 28 个 Python 模块和 manifest。该源码目前已完成结构盘点并列入迁移计划，但尚未全部纳入本 Electron 安装工程，也未完成统一进程管理、IPC/API、安装打包和 Windows 实机验收。不能将当前 Electron WebView 桌面壳描述为已经集成完整 LockQuiz 原生客户端。
+
+## 发布状态
+
+- 下载中心只展示通过正式发布清单校验的安装包。
+- 尚未发布或校验失败时，网站必须明确显示“暂未发布”，不能生成虚假下载按钮。
+- 代码签名证书、Windows 10/11 实机安装升级测试、macOS/Linux 正式构建均需单独验收。
