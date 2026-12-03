@@ -4498,6 +4498,7 @@ def _set_session_security_stamp(u):
 
 def _finish_login(u, remember=False):
     login_user(u, remember=remember)
+    session['zhixu_account_role'] = str(u.role or '')
     _set_session_security_stamp(u)
     session.permanent = True
     if u.role == 'student':
