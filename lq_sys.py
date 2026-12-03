@@ -4541,7 +4541,7 @@ def _student_role_gate():
     allowed = {
         'student_portal', 'student_pet', 'student_change_password', 'student_assignment',
         'student_mistakes', 'student_exam_results', 'student_learning_plan',
-        'client_sync', 'student_api_me', 'student_api_assignments', 'student_api_submit',
+        'client_account_sync', 'student_api_me', 'student_api_assignments', 'student_api_submit',
         'student_api_learning_report', 'student_api_mistakes', 'student_api_learning_plan',
         'login', 'logout', 'index', 'app_portal', 'session_ping',
         'legal_terms', 'legal_privacy', 'static', 'favicon', 'healthz', 'std_page_js', 'std_head_css', 'std_js', 'std_css',
