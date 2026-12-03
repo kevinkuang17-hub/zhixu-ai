@@ -79,9 +79,7 @@ def apply_brand(root=ROOT, name=None, build_number=None):
         {
             "extName": f"{english_name} Grading Assistant",
             "extShortName": english_name[:12],
-            "extDescription": {
-                "message": f"Official {english_name} grading extension. Grading records are securely synchronized with {english_name}."
-            },
+            "extDescription": f"Official {english_name} grading extension. Grading records are securely synchronized with {english_name}.",
         },
     )
 
