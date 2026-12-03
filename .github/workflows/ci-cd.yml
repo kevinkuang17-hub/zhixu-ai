@@ -62,6 +62,7 @@ jobs:
               Path("templates/teacher_assignment_detail.html"),
               Path("templates/teacher_intervention_insights.html"),
               Path("templates/teacher_lesson_plan_detail.html"),
+              Path("templates/zhixu/engineering_governance.html"),
           ]
           for path in files:
               env.parse(path.read_text(encoding="utf-8"))
@@ -203,6 +204,33 @@ jobs:
               raise SystemExit("MySQL 8 required, got: " + version)
           print(f"MySQL schema OK: {len(tables)} tables on MySQL {version}")
 
+          # Simulate the pre-Batch-49-v2 schema, then run the additive migration twice.
+          with engine.begin() as conn:
+              for fk in inspect(conn).get_foreign_keys("zhixu_engineering_risk"):
+                  if fk.get("constrained_columns") == ["resolved_by"] and fk.get("name"):
+                      conn.exec_driver_sql(
+                          "ALTER TABLE zhixu_engineering_risk DROP FOREIGN KEY `" + fk["name"] + "`"
+                      )
+              conn.exec_driver_sql(
+                  "ALTER TABLE zhixu_engineering_risk DROP COLUMN resolved_by, "
+                  "DROP COLUMN resolved_at, DROP COLUMN resolution"
+              )
+              conn.exec_driver_sql(
+                  "ALTER TABLE zhixu_engineering_task DROP COLUMN github_ci_status, "
+                  "DROP COLUMN github_ci_url, DROP COLUMN github_pr_number, "
+                  "DROP COLUMN github_repo, DROP COLUMN blocked_reason"
+              )
+          from ops.migrations.20261203_engineering_management_v2 import upgrade
+          upgrade(engine)
+          upgrade(engine)
+          migrated_task_columns = {c["name"] for c in inspect(engine).get_columns("zhixu_engineering_task")}
+          migrated_risk_columns = {c["name"] for c in inspect(engine).get_columns("zhixu_engineering_risk")}
+          assert {"blocked_reason", "github_repo", "github_pr_number", "github_ci_url", "github_ci_status"} <= migrated_task_columns
+          assert {"resolution", "resolved_at", "resolved_by"} <= migrated_risk_columns
+          assert any(fk.get("name") == "fk_zhixu_eng_risk_resolved_by"
+                     for fk in inspect(engine).get_foreign_keys("zhixu_engineering_risk"))
+          print("Batch 49 v2 additive migration OK; two consecutive runs are idempotent.")
+          
           # Exercise the one-time compatibility importer using a disposable legacy fixture.
           fd, legacy_path = tempfile.mkstemp(suffix=".db")
           os.close(fd)
