@@ -2972,7 +2972,12 @@ def engineering_tasks_api():
             'id': row.id, 'task_key': row.task_key, 'title': row.title,
             'module_id': row.module_id, 'priority': row.priority, 'status': row.status,
             'owner_user_id': row.owner_user_id, 'due_at': row.due_at.isoformat() if row.due_at else None,
-            'evidence_url': row.evidence_url, 'updated_at': row.updated_at.isoformat() if row.updated_at else None,
+            'evidence_url': row.evidence_url, 'blocked_reason': row.blocked_reason,
+            'github_repo': row.github_repo, 'github_pr_number': row.github_pr_number,
+            'github_ci_url': row.github_ci_url, 'github_ci_status': row.github_ci_status,
+            'is_overdue': bool(row.due_at and row.due_at < A.get_local_now() and row.status not in ('accepted', 'deferred')),
+            'description': row.description, 'acceptance_criteria': row.acceptance_criteria,
+            'updated_at': row.updated_at.isoformat() if row.updated_at else None,
         } for row in rows])
     data = request.get_json(silent=True) or {}
     task_key = str(data.get('task_key') or '').strip()
@@ -3029,6 +3034,8 @@ def engineering_task_transition_api(task_id):
     }
     if target not in allowed.get(row.status, set()):
         return jsonify(ok=False, error='invalid_state_transition', current_status=row.status), 409
+    if target == 'blocked' and not str(data.get('blocked_reason') or '').strip():
+        return jsonify(ok=False, error='blocked_reason_required'), 400
     evidence = str(data.get('evidence_url') or '').strip()
     if target in ('accepted', 'deployed') and not evidence.startswith(('https://', 'http://')):
         return jsonify(ok=False, error='evidence_required'), 400
@@ -3036,6 +3043,10 @@ def engineering_task_transition_api(task_id):
     row.status = target
     if evidence:
         row.evidence_url = evidence[:512]
+    if target == 'blocked':
+        row.blocked_reason = str(data.get('blocked_reason') or '').strip()[:1000]
+    elif before == 'blocked':
+        row.blocked_reason = ''
     row.updated_by = current_user.id
     row.updated_at = A.get_local_now()
     db.session.commit()
@@ -3055,8 +3066,11 @@ def engineering_risks_api():
         ).limit(200).all()
         return jsonify(ok=True, risks=[{
             'id': row.id, 'risk_key': row.risk_key, 'title': row.title,
-            'probability': row.probability, 'impact': row.impact, 'risk_score': row.risk_score,
+            'probability': row.probability, 'impact': row.impact, 'risk_score': row.risk_score, 'risk_level': 'high' if row.risk_score >= 15 else ('medium' if row.risk_score >= 8 else 'low'),
             'status': row.status, 'linked_task_key': row.linked_task_key,
+            'description': row.description, 'mitigation': row.mitigation, 'trigger_condition': row.trigger_condition,
+            'owner_user_id': row.owner_user_id,
+            'resolution': row.resolution or '', 'resolved_at': row.resolved_at.isoformat() if row.resolved_at else None,
             'updated_at': row.updated_at.isoformat() if row.updated_at else None,
         } for row in rows])
     data = request.get_json(silent=True) or {}
@@ -3094,6 +3108,179 @@ def engineering_risks_api():
         raise
     A.audit('create', 'engineering', target=risk_key, detail='创建工程风险；服务端风险分值 %s' % row.risk_score)
     return jsonify(ok=True, risk_id=row.id, risk_key=row.risk_key, risk_score=row.risk_score), 201
+
+
+@app.route('/api/admin/engineering/tasks/<int:task_id>', methods=['PATCH'])
+@login_required
+def engineering_task_update_api(task_id):
+    if current_user.role != 'admin':
+        abort(403)
+    row = db.session.get(ZhixuEngineeringTask, task_id)
+    if row is None:
+        abort(404)
+    data = request.get_json(silent=True) or {}
+    allowed_fields = {'title', 'description', 'module_id', 'priority', 'owner_user_id',
+                      'due_at', 'acceptance_criteria', 'blocked_reason', 'github_repo',
+                      'github_pr_number', 'github_ci_url', 'github_ci_status'}
+    unknown = set(data) - allowed_fields
+    if unknown:
+        return jsonify(ok=False, error='unknown_fields', fields=sorted(unknown)), 400
+    if 'title' in data:
+        title = str(data.get('title') or '').strip()
+        if not title:
+            return jsonify(ok=False, error='title_required'), 400
+        row.title = title[:180]
+    for field, limit in (('description', 8000), ('module_id', 64),
+                         ('acceptance_criteria', 8000), ('blocked_reason', 1000)):
+        if field in data:
+            value = str(data.get(field) or '').strip()
+            if field == 'module_id' and not value:
+                return jsonify(ok=False, error='module_id_required'), 400
+            setattr(row, field, value[:limit])
+    if 'priority' in data:
+        priority = str(data.get('priority') or '').upper()
+        if priority not in ('P0', 'P1', 'P2', 'P3'):
+            return jsonify(ok=False, error='invalid_priority'), 400
+        row.priority = priority
+    if 'owner_user_id' in data:
+        raw_owner = data.get('owner_user_id')
+        if raw_owner in (None, ''):
+            row.owner_user_id = None
+        else:
+            try:
+                owner_id = int(raw_owner)
+            except (TypeError, ValueError):
+                return jsonify(ok=False, error='invalid_owner'), 400
+            owner = db.session.get(User, owner_id)
+            if owner is None or not owner.is_active:
+                return jsonify(ok=False, error='owner_not_active'), 400
+            row.owner_user_id = owner.id
+    if 'due_at' in data:
+        raw_due = str(data.get('due_at') or '').strip()
+        if not raw_due:
+            row.due_at = None
+        else:
+            try:
+                parsed_due = datetime.fromisoformat(raw_due.replace('Z', '+00:00'))
+                row.due_at = parsed_due.astimezone().replace(tzinfo=None) if parsed_due.tzinfo else parsed_due
+            except ValueError:
+                return jsonify(ok=False, error='invalid_due_at'), 400
+    if 'github_repo' in data:
+        repo_value = str(data.get('github_repo') or '').strip()
+        if repo_value and not re.fullmatch(r'[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}', repo_value):
+            return jsonify(ok=False, error='invalid_github_repo'), 400
+        row.github_repo = repo_value or None
+    if 'github_pr_number' in data:
+        raw_pr = data.get('github_pr_number')
+        try:
+            pr_number = int(raw_pr) if raw_pr not in (None, '') else None
+        except (TypeError, ValueError):
+            return jsonify(ok=False, error='invalid_github_pr'), 400
+        if pr_number is not None and pr_number < 1:
+            return jsonify(ok=False, error='invalid_github_pr'), 400
+        row.github_pr_number = pr_number
+    if 'github_ci_url' in data:
+        ci_url = str(data.get('github_ci_url') or '').strip()
+        if ci_url and (not ci_url.startswith('https://github.com/') or len(ci_url) > 512):
+            return jsonify(ok=False, error='invalid_github_ci_url'), 400
+        row.github_ci_url = ci_url or None
+    if 'github_ci_status' in data:
+        ci_status = str(data.get('github_ci_status') or 'unknown').lower()
+        if ci_status not in ('unknown', 'queued', 'in_progress', 'success', 'failure', 'cancelled', 'skipped'):
+            return jsonify(ok=False, error='invalid_github_ci_status'), 400
+        row.github_ci_status = ci_status
+    if row.status == 'blocked' and not row.blocked_reason:
+        return jsonify(ok=False, error='blocked_reason_required'), 400
+    row.updated_by = current_user.id
+    row.updated_at = A.get_local_now()
+    db.session.commit()
+    A.audit('update', 'engineering', target=row.task_key, detail='更新工程任务字段：' + ','.join(sorted(data.keys())))
+    return jsonify(ok=True, task_key=row.task_key, updated_fields=sorted(data.keys()))
+
+
+@app.route('/api/admin/engineering/risks/<int:risk_id>', methods=['PATCH'])
+@login_required
+def engineering_risk_update_api(risk_id):
+    if current_user.role != 'admin':
+        abort(403)
+    row = db.session.get(ZhixuEngineeringRisk, risk_id)
+    if row is None:
+        abort(404)
+    data = request.get_json(silent=True) or {}
+    allowed_fields = {'title', 'description', 'probability', 'impact', 'mitigation',
+                      'trigger_condition', 'owner_user_id', 'linked_task_key', 'status',
+                      'resolution', 'reopen_reason'}
+    unknown = set(data) - allowed_fields
+    if unknown:
+        return jsonify(ok=False, error='unknown_fields', fields=sorted(unknown)), 400
+    if 'title' in data:
+        title = str(data.get('title') or '').strip()
+        if not title:
+            return jsonify(ok=False, error='title_required'), 400
+        row.title = title[:180]
+    for field, limit in (('description', 8000), ('mitigation', 8000), ('trigger_condition', 4000)):
+        if field in data:
+            setattr(row, field, str(data.get(field) or '').strip()[:limit])
+    for field in ('probability', 'impact'):
+        if field in data:
+            try:
+                value = int(data[field])
+            except (TypeError, ValueError):
+                return jsonify(ok=False, error='invalid_risk_score'), 400
+            if not 1 <= value <= 5:
+                return jsonify(ok=False, error='invalid_risk_score'), 400
+            setattr(row, field, value)
+    if 'owner_user_id' in data:
+        raw_owner = data.get('owner_user_id')
+        if raw_owner in (None, ''):
+            row.owner_user_id = None
+        else:
+            try:
+                owner = db.session.get(User, int(raw_owner))
+            except (TypeError, ValueError):
+                owner = None
+            if owner is None or not owner.is_active:
+                return jsonify(ok=False, error='owner_not_active'), 400
+            row.owner_user_id = owner.id
+    if 'linked_task_key' in data:
+        linked_key = str(data.get('linked_task_key') or '').strip() or None
+        if linked_key and not ZhixuEngineeringTask.query.filter_by(task_key=linked_key).first():
+            return jsonify(ok=False, error='linked_task_not_found'), 400
+        row.linked_task_key = linked_key
+    target = str(data.get('status') or row.status).lower()
+    transitions = {
+        'open': {'mitigating', 'monitoring', 'closed'},
+        'mitigating': {'open', 'monitoring', 'closed'},
+        'monitoring': {'open', 'mitigating', 'closed'},
+        'closed': {'open'},
+    }
+    if target != row.status and target not in transitions.get(row.status, set()):
+        return jsonify(ok=False, error='invalid_risk_transition', current_status=row.status), 409
+    if target == 'closed' and row.status != 'closed':
+        resolution = str(data.get('resolution') or '').strip()
+        if len(resolution) < 4:
+            return jsonify(ok=False, error='resolution_required'), 400
+        row.resolution = resolution[:4000]
+        row.resolved_at = A.get_local_now()
+        row.resolved_by = current_user.id
+    elif row.status == 'closed' and target == 'open':
+        reopen_reason = str(data.get('reopen_reason') or '').strip()
+        if len(reopen_reason) < 4:
+            return jsonify(ok=False, error='reopen_reason_required'), 400
+        row.resolution = (row.resolution + '\\n重新开启：' + reopen_reason)[:8000]
+        row.resolved_at = None
+        row.resolved_by = None
+    elif 'resolution' in data and target != 'closed':
+        return jsonify(ok=False, error='resolution_only_when_closing'), 400
+    before = row.status
+    row.status = target
+    row.updated_by = current_user.id
+    row.updated_at = A.get_local_now()
+    db.session.commit()
+    A.audit('transition' if before != target else 'update', 'engineering', target=row.risk_key,
+            detail='风险状态 %s -> %s；字段 %s' % (before, target, ','.join(sorted(data.keys()))))
+    return jsonify(ok=True, risk_key=row.risk_key, previous_status=before, status=target,
+                   risk_score=row.risk_score)
 
 
 @app.route('/admin/engineering-governance')

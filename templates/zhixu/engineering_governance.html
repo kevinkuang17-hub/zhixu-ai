@@ -23,12 +23,12 @@
 .eg-note{font-size:12px;color:var(--ink-muted);line-height:1.6}
 @media(max-width:900px){.eg-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.eg-dimensions{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.eg-wrap{padding:12px}.eg-grid,.eg-dimensions{grid-template-columns:1fr}.eg-hero{padding:18px}.eg-table{min-width:700px}}
-</style>
+.eg-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.eg-form{border:1px solid var(--border);border-radius:12px;padding:14px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.eg-form h4{grid-column:1/-1;font-size:13px;font-weight:800;margin:0;color:var(--ink)}.eg-form label{font-size:12px;color:var(--ink-soft);display:grid;gap:4px}.eg-form input,.eg-form select,.eg-form textarea{width:100%;min-width:0;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--ink);padding:8px;font:inherit}.eg-form textarea{min-height:64px}.eg-form .wide{grid-column:1/-1}.eg-toolbar{display:flex;align-items:center;justify-content:space-between;margin:16px 0 8px;color:var(--ink)}.eg-toolbar strong{font-size:14px}.eg-action{display:flex;gap:5px;flex-wrap:wrap}.eg-action button{font-size:11px;padding:4px 7px}.eg-ci{font-size:11px;color:var(--ink-soft)}.eg-form button{justify-self:start}@media(max-width:760px){.eg-form-grid{grid-template-columns:1fr}.eg-form{grid-template-columns:1fr}}</style>
 <div class="eg-wrap">
   <header class="eg-hero">
     <div class="eg-kicker">ZHIXU AI · ENGINEERING GOVERNANCE</div>
     <h2>全局工程治理驾驶舱</h2>
-    <p>以六化管理标准和七级企业进化模型管理全部产品、业务工作空间、客户端、数据与 AI 工程。当前页面读取版本化治理登记文件；不代表生产业务指标已接入。</p>
+    <p>以六化管理标准和七级企业进化模型管理全部产品、业务工作空间、客户端、数据与 AI 工程。治理标准读取版本化登记文件，任务与风险读取 MySQL 实时记录。</p>
   </header>
 
   {% if not data_loaded %}
@@ -133,11 +133,93 @@
     </div>
   </section>
 
-  <p class="eg-note mt-3">本页为只读治理视图。模块评估、指标接入、任务风险和发布状态仍须通过相应的责任人、证据和审计流程更新。生产部署、权限变更及高影响教育业务操作不在本页自动执行。</p>
+  <p class="eg-note mt-3">六化标准、成熟度和指标目录为只读基线；工程任务与风险通过本页受权限、CSRF、状态机和审计约束的管理接口维护。GitHub 关联字段由管理员登记，不代表自动同步。生产部署、权限变更及高影响教育业务操作不在本页自动执行。</p>
   <div class="mt-3 d-flex gap-2 flex-wrap">
     <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('admin_system_center') }}">返回系统管理中心</a>
     <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('zhixu_system_health') }}">系统健康检查</a>
     <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('zhixu_release_status') }}">发布状态</a>
   </div>
 </div>
+{% if operational_data_available %}
+<script>
+(function(){
+  const root=document.getElementById('eg-workbench'); if(!root)return;
+  const csrf={{ csrf_token_value|tojson }};
+  const msg=document.getElementById('eg-message');
+  const taskBody=document.getElementById('eg-task-rows');
+  const riskBody=document.getElementById('eg-risk-rows');
+  const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  async function api(url,method='GET',data){
+    const opt={method,headers:{'Accept':'application/json'}};
+    if(data!==undefined){opt.headers['Content-Type']='application/json';opt.headers['X-CSRF-Token']=csrf;opt.body=JSON.stringify(data);}
+    const res=await fetch(url,opt);let body={};try{body=await res.json()}catch(_){}
+    if(!res.ok||body.ok===false)throw new Error(body.error||('HTTP '+res.status));return body;
+  }
+  function say(s,bad){msg.textContent=s;msg.style.color=bad?'#b42318':'';}
+  async function refresh(){
+    try{
+      const [tasks,risks]=await Promise.all([api('/api/admin/engineering/tasks'),api('/api/admin/engineering/risks')]);
+      document.getElementById('eg-task-total').textContent=tasks.tasks.length;
+      taskBody.innerHTML=tasks.tasks.map(t=>'<tr><td><b>'+esc(t.task_key)+'</b><br>'+esc(t.title)+'</td><td>'+esc(t.priority)+'</td><td>'+esc(t.status)+(t.is_overdue?' · <b>逾期</b>':'')+(t.blocked_reason?'<br>'+esc(t.blocked_reason):'')+'</td><td>'+esc(t.owner_user_id||'未分配')+'</td><td>'+esc(t.due_at||'未设置')+'</td><td><span class="eg-ci">'+(t.github_repo?'<a target="_blank" rel="noopener" href="https://github.com/'+esc(t.github_repo)+'">'+esc(t.github_repo)+'</a>':'未关联')+(t.github_pr_number&&t.github_repo?' <a target="_blank" rel="noopener" href="https://github.com/'+esc(t.github_repo)+'/pull/'+esc(t.github_pr_number)+'">#'+esc(t.github_pr_number)+'</a>':'')+'<br>'+(t.github_ci_url?'<a target="_blank" rel="noopener" href="'+esc(t.github_ci_url)+'">'+esc(t.github_ci_status||'unknown')+'</a>':esc(t.github_ci_status||'unknown'))+'</span></td><td><div class="eg-action"><button class="btn btn-outline-secondary" data-task-edit="'+t.id+'" data-title="'+esc(t.title)+'" data-priority="'+esc(t.priority)+'" data-owner="'+esc(t.owner_user_id||'')+'" data-due="'+esc(t.due_at||'')+'" data-description="'+esc(t.description||'')+'" data-acceptance="'+esc(t.acceptance_criteria||'')+'" data-repo="'+esc(t.github_repo||'')+'" data-pr="'+esc(t.github_pr_number||'')+'" data-ci-url="'+esc(t.github_ci_url||'')+'" data-ci-status="'+esc(t.github_ci_status||'unknown')+'">编辑</button><button class="btn btn-outline-secondary" data-task-next="'+t.id+'" data-status="'+esc(t.status)+'">推进状态</button></div></td></tr>').join('')||'<tr><td colspan="7">暂无任务记录</td></tr>';
+      riskBody.innerHTML=risks.risks.map(r=>'<tr><td><b>'+esc(r.risk_key)+'</b><br>'+esc(r.title)+'</td><td>'+esc(r.probability)+' × '+esc(r.impact)+'</td><td>'+esc(r.risk_score)+' · '+esc(r.risk_level)+'</td><td>'+esc(r.status)+'</td><td>'+esc(r.linked_task_key||'未关联')+'</td><td>'+esc(r.resolution||'暂无')+'</td><td><div class="eg-action"><button class="btn btn-outline-secondary" data-risk-edit="'+r.id+'" data-status="'+esc(r.status)+'" data-probability="'+r.probability+'" data-impact="'+r.impact+'" data-title="'+esc(r.title)+'" data-mitigation="'+esc(r.mitigation||'')+'">编辑/处置</button></div></td></tr>').join('')||'<tr><td colspan="7">暂无风险记录</td></tr>';
+      say('已从 MySQL 刷新 '+tasks.tasks.length+' 项任务、'+risks.risks.length+' 项风险。',false);
+    }catch(e){say('读取失败：'+e.message,true);}
+  }
+  function formData(form){return Object.fromEntries(new FormData(form).entries());}
+  document.getElementById('eg-task-create').addEventListener('submit',async e=>{
+    e.preventDefault();const d=formData(e.currentTarget);try{const r=await api('/api/admin/engineering/tasks','POST',d);e.currentTarget.reset();say('任务已创建：'+r.task_key,false);await refresh()}catch(x){say('创建失败：'+x.message,true)}
+  });
+  document.getElementById('eg-risk-create').addEventListener('submit',async e=>{
+    e.preventDefault();const d=formData(e.currentTarget);d.probability=Number(d.probability);d.impact=Number(d.impact);try{const r=await api('/api/admin/engineering/risks','POST',d);e.currentTarget.reset();say('风险已创建：'+r.risk_key+'，分值 '+r.risk_score,false);await refresh()}catch(x){say('创建失败：'+x.message,true)}
+  });
+  document.getElementById('eg-refresh').addEventListener('click',refresh);
+  root.addEventListener('click',async e=>{
+    const edit=e.target.closest('[data-task-edit],[data-task-next],[data-risk-edit]');if(!edit)return;
+    try{
+      if(edit.dataset.taskEdit){
+        const id=edit.dataset.taskEdit;
+        const title=prompt('任务名称',edit.dataset.title||'');if(title===null)return;
+        const priority=prompt('优先级：P0 / P1 / P2 / P3',edit.dataset.priority||'P2');if(priority===null)return;
+        const owner=prompt('责任人用户 ID；留空表示不分配',edit.dataset.owner||'');if(owner===null)return;
+        const due=prompt('截止时间 ISO 格式；留空清除',edit.dataset.due||'');if(due===null)return;
+        const description=prompt('任务描述（可留空）',edit.dataset.description||'');if(description===null)return;
+        const acceptance_criteria=prompt('验收标准（可留空）',edit.dataset.acceptance||'');if(acceptance_criteria===null)return;
+        const repo=prompt('GitHub 仓库 owner/repo（仅关联，不自动同步）',edit.dataset.repo||'');if(repo===null)return;
+        const pr=prompt('GitHub PR 编号',edit.dataset.pr||'');if(pr===null)return;
+        const github_ci_url=prompt('GitHub Actions 运行链接（可留空）',edit.dataset.ciUrl||'');if(github_ci_url===null)return;
+        const github_ci_status=prompt('CI 状态：unknown / queued / in_progress / success / failure / cancelled / skipped',edit.dataset.ciStatus||'unknown');if(github_ci_status===null)return;
+        await api('/api/admin/engineering/tasks/'+id,'PATCH',{title,priority,owner_user_id:owner,due_at:due,description,acceptance_criteria,github_repo:repo,github_pr_number:pr,github_ci_url,github_ci_status});say('任务已更新。',false);
+      }else if(edit.dataset.taskNext){
+        const current=edit.dataset.status;
+        const allowed={proposed:['ready','deferred','blocked'],ready:['in_progress','deferred','blocked'],in_progress:['in_review','deferred','blocked'],in_review:['ci_passed','in_progress','blocked'],ci_passed:['merged','in_review','blocked'],merged:['released','deployed','accepted','blocked'],released:['deployed','accepted','blocked'],deployed:['accepted','blocked'],blocked:['ready','in_progress','deferred'],deferred:['proposed','ready'],accepted:[]};
+        const choices=allowed[current]||[];if(!choices.length){say('该任务已验收，当前没有允许的后续状态。',true);return}
+        const defaults={proposed:'ready',ready:'in_progress',in_progress:'in_review',in_review:'ci_passed',ci_passed:'merged',merged:'released',released:'deployed',blocked:'in_progress',deferred:'ready'};
+        const next=prompt('允许的目标状态：'+choices.join(' / '),defaults[current]||choices[0]);if(!next)return;
+        if(!choices.includes(next)){say('目标状态不在允许的状态流转范围内。',true);return}
+        const payload={status:next};
+        if(next==='blocked'){payload.blocked_reason=prompt('请填写阻塞原因（必填）','');if(!payload.blocked_reason)return}
+        if(next==='deployed'||next==='accepted'){payload.evidence_url=prompt('请填写部署/验收证据 HTTP(S) URL');if(!payload.evidence_url)return}
+        await api('/api/admin/engineering/tasks/'+edit.dataset.taskNext+'/transition','POST',payload);say('任务状态已更新为 '+next,false);
+      }else if(edit.dataset.riskEdit){
+        const status=edit.dataset.status;let target=status;
+        const title=prompt('风险名称',edit.dataset.title||'');if(title===null)return;
+        const probability=Number(prompt('发生概率 1–5',edit.dataset.probability||'3'));if(!Number.isInteger(probability)||probability<1||probability>5)return;
+        const impact=Number(prompt('影响程度 1–5',edit.dataset.impact||'3'));if(!Number.isInteger(impact)||impact<1||impact>5)return;
+        const mitigation=prompt('缓解措施（可留空）',edit.dataset.mitigation||'');if(mitigation===null)return;
+        if(status==='open')target=prompt('风险状态：mitigating / monitoring / closed','mitigating');
+        else if(status==='mitigating')target=prompt('风险状态：open / monitoring / closed','monitoring');
+        else if(status==='monitoring')target=prompt('风险状态：open / mitigating / closed','closed');
+        else target='open';
+        if(!target)return;const payload={status:target,title,probability,impact,mitigation};
+        if(target==='closed'){payload.resolution=prompt('关闭原因及处置结果（至少4字）','');if(!payload.resolution)return}
+        if(status==='closed'&&target==='open'){payload.reopen_reason=prompt('重新开启原因（至少4字）','');if(!payload.reopen_reason)return}
+        await api('/api/admin/engineering/risks/'+edit.dataset.riskEdit,'PATCH',payload);say('风险状态已更新。',false);
+      }
+      await refresh();
+    }catch(x){say('操作失败：'+x.message,true)}
+  });
+  refresh();
+})();
+</script>
+{% endif %}
 {% endblock %}
