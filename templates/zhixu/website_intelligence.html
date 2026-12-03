@@ -78,7 +78,7 @@
   </div>
   <section class="wsi-panel mt-3">
     <div class="wsi-bottom"><div><h3>③ 已登记站点</h3><p class="wsi-help mb-0">只有有效且未过期的授权站点可以创建任务。</p></div><span class="wsi-muted" id="wsi-target-count">0 个站点</span></div>
-    <div class="wsi-table-wrap"><table class="wsi-table"><thead><tr><th>网站源</th><th>允许路径</th><th>授权依据</th><th>有效期</th><th>状态</th></tr></thead><tbody id="wsi-target-rows"><tr><td colspan="5" class="wsi-muted">正在读取…</td></tr></tbody></table></div>
+    <div class="wsi-table-wrap"><table class="wsi-table"><thead><tr><th>网站源</th><th>允许路径</th><th>授权依据</th><th>有效期</th><th>状态</th><th>操作</th></tr></thead><tbody id="wsi-target-rows"><tr><td colspan="6" class="wsi-muted">正在读取…</td></tr></tbody></table></div>
   </section>
   <section class="wsi-panel mt-3">
     <div class="wsi-bottom"><div><h3>④ 采集任务队列</h3><p class="wsi-help mb-0">状态来自 MySQL 持久化记录，不使用演示数字。</p></div><span class="wsi-muted" id="wsi-job-count">0 个任务</span></div>
@@ -152,6 +152,13 @@
     }catch(error){say('创建失败：'+error.message,true);}
   });
   document.getElementById('wsi-refresh').addEventListener('click',refresh);
+  targetBody.addEventListener('click',async event=>{
+    const button=event.target.closest('[data-disable-target]');if(!button)return;
+    if(!window.confirm('撤销该站点授权，并取消所有尚未执行的排队任务？'))return;
+    button.disabled=true;
+    try{const result=await api('/api/admin/website-intelligence/targets/'+button.dataset.disableTarget+'/deactivate','POST',{});say('授权已撤销，取消排队任务 '+result.cancelled_jobs+' 个。',false);await refresh();}
+    catch(error){say('撤销失败：'+error.message,true);button.disabled=false;}
+  });
   jobBody.addEventListener('click',async event=>{
     const button=event.target.closest('[data-cancel]');if(!button)return;
     button.disabled=true;
