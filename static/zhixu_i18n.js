@@ -419,7 +419,24 @@
     '可以直接修改教案；保存后仅更新当前教师自己的草稿。':'You can edit the lesson plan directly. Saving updates only your own teacher draft.',
     '保存修改':'Save Changes','满分 · 学生答案仅对本班任课教师开放':'Maximum Score · Student answers are visible only to the class teacher',
     '学生答案仅对本班任课教师开放':'Student answers are visible only to the class teacher',
-    '评分（0–）':'Score (0–)','教师反馈':'Teacher Feedback','暂时还没有学生提交。':'There are no student submissions yet.'
+    '评分（0–）':'Score (0–)','教师反馈':'Teacher Feedback','暂时还没有学生提交。':'There are no student submissions yet.',
+    'FAMILY QUIZ · 锁屏答题 · 每日打卡':'FAMILY QUIZ · Focus Mode · Daily Check-ins',
+    '🔒 答完题才能用电脑':'🔒 Complete your questions before using the computer',
+    '三年级上册 · 乘法口诀':'Grade 3 · Multiplication Tables','🔥 连续打卡 12 天':'🔥 12-day check-in streak',
+    '⭐ 这周 +180 积分':'⭐ +180 points this week','答对啦！':'Correct!',
+    '+5 积分':'+5 points','📋 今天的打卡':'📋 Today’s Check-ins','☑ 锁屏答题':'☑ Focus Mode Questions',
+    '☑ 英语跟读':'☑ English Reading Practice','3 课':'3 lessons',
+    '☐ 语文默写（晚上做）':'☐ Chinese Dictation (tonight)','🎁 换了一支冰淇淋':'🎁 Redeemed an ice cream',
+    '《用户协议》':'Terms of Service','《隐私政策》':'Privacy Policy',
+    '。知序 AI 仅用于家庭学习管理；孩子照片按本政策用于本系统功能，不用于广告或公开展示。':'. Zhixu AI is for family learning management only. Children’s photos are used for system features under this policy, not for advertising or public display.',
+    '首次登录，请修改密码':'First Sign-in: Change Your Password',
+    '学校管理员创建的初始密码仅用于首次登录。设置新密码后才能进入学生学习空间。':'The temporary password created by the school administrator is for first sign-in only. Set a new password to enter the student learning space.',
+    '至少 12 位，包含字母和数字。':'At least 12 characters, including letters and numbers.',
+    '当前初始密码':'Current Temporary Password','初始密码':'Temporary Password',
+    '保存新密码并进入学习空间':'Save New Password and Open Learning Space',
+    '忘记密码：请家里的管理员在「系统 → 账号管理」里重设。':'Forgot your password? Ask your family administrator to reset it under System → Account Management.',
+    '看看孩子今天答了几题、打了哪些卡、宠物饿没饿 👀':'See how many questions your child answered, which check-ins they completed, and how their learning pet is doing.',
+    '爸爸妈妈登录':'Parent Sign-in','进入家庭答题':'Enter Family Learning'
 
   };
   var originalText = new WeakMap();
