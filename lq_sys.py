@@ -2169,7 +2169,7 @@ def _student_pet_context():
 def _student_pet_ensure_profile(student):
     """Create a default companion lazily; a unique student key makes concurrent first visits safe."""
     pet = ZhixuStudentPetProfile.query.filter_by(
-        student_id=student.id, school_id=student.school_id).first()
+        student_id=student.id).first()
     if pet:
         if pet.class_id != student.class_id:
             pet.class_id = student.class_id
@@ -2187,7 +2187,7 @@ def _student_pet_ensure_profile(student):
     except IntegrityError:
         db.session.rollback()
         pet = ZhixuStudentPetProfile.query.filter_by(
-            student_id=student.id, school_id=student.school_id).first()
+            student_id=student.id).first()
         if pet:
             return pet
         raise
