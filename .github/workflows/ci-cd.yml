@@ -106,8 +106,11 @@ jobs:
           PY
       - name: Run release manifest unit tests
         run: python -m unittest discover -s tests -v
-      - name: Check desktop JavaScript syntax
-        run: node --check desktop/main.js
+      - name: Check desktop and bilingual JavaScript syntax
+        run: |
+          node --check desktop/main.js
+          node --check static/zhixu_i18n.js
+          node --check chrome-extension/ai-grading-extension/content.js
       - name: Smoke-test synchronized branding
         run: |
           python tools/apply_brand.py --build-number 123
