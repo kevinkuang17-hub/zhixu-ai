@@ -138,7 +138,7 @@ function createMainWindow(url, locale = 'zh', theme = 'blue') {
     if (win && !win.isDestroyed()) win.loadURL(desktopHomeUrl(url));
   }).catch((error) => {
     console.warn('[Zhixu AI preference cookies]', error && error.message ? error.message : 'unavailable');
-    if (win && !win.isDestroyed()) win.loadURL(url);
+    if (win && !win.isDestroyed()) win.loadURL(desktopHomeUrl(url));
   });
   win.webContents.setWindowOpenHandler(({ url: target }) => {
     if (target.startsWith('https://')) shell.openExternal(target);
