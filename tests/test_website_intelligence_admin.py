@@ -36,6 +36,8 @@ class WebsiteIntelligenceAdminContractTests(unittest.TestCase):
         self.assertIn("ck_zhixu_wsi_job_pages", self.model_source)
         self.assertIn("ck_zhixu_wsi_job_depth", self.model_source)
         self.assertIn("ck_zhixu_wsi_job_status", self.model_source)
+        self.assertIn("ix_zhixu_wsi_job_queue_ready", self.model_source)
+        self.assertIn("next_attempt_at", self.migration)
 
     def test_all_admin_page_and_api_routes_require_platform_admin(self):
         for name in (
