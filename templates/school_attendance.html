@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}考勤与请假 · {{ school.name }}{% endblock %}
+{% block page_title %}考勤与请假{% endblock %}
+{% block content %}
+<style>
+.sa-wrap{max-width:1250px;margin:auto;padding:22px}.sa-hero,.sa-panel{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:18px;margin-bottom:14px}.sa-hero{background:linear-gradient(120deg,var(--primary-soft),var(--surface))}.sa-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.sa-table{width:100%;border-collapse:collapse;font-size:13px}.sa-table th,.sa-table td{padding:9px;border-bottom:1px solid var(--border);text-align:left;vertical-align:middle}.sa-muted{font-size:12px;color:var(--ink-soft)}.sa-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:end}.sa-controls label{font-size:12px;color:var(--ink-soft)}.sa-controls select,.sa-controls input{min-width:130px}@media(max-width:800px){.sa-grid{grid-template-columns:1fr}.sa-wrap{padding:12px}.sa-table{min-width:680px}}
+</style>
+<div class="sa-wrap">
+  <header class="sa-hero">
+    <div class="small text-primary fw-bold">SCHOOL OPERATIONS</div>
+    <h2 class="fw-bold mt-2">{{ school.name }} · 考勤与请假</h2>
+    <p class="sa-muted mb-2">考勤记录和请假审批仅限本校授权管理人员及对应班主任访问。</p>
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('school_detail', school_id=school.id) }}">返回学校管理</a>
+  </header>
+
+  <section class="sa-panel">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div><h3 class="h5 fw-bold mb-1">班级考勤登记</h3><p class="sa-muted mb-0">每名学生可选择出勤、缺勤、迟到或已批准请假；未选择的学生不会被修改。</p></div>
+      <span class="badge text-bg-primary">{{ students|length }} 名在册学生</span>
+    </div>
+    <form method="get" class="sa-controls mt-3">
+      <div><label for="sa-class">班级</label><select id="sa-class" class="form-select form-select-sm" name="class_id">{% for cls in classes %}<option value="{{ cls.id }}" {% if cls.id==selected_class_id %}selected{% endif %}>{{ cls.grade }} · {{ cls.name }}</option>{% endfor %}</select></div>
+      <div><label for="sa-date">日期</label><input id="sa-date" class="form-control form-control-sm" type="date" name="date" value="{{ selected_date }}"></div>
+      <div><label for="sa-session">时段</label><select id="sa-session" class="form-select form-select-sm" name="session"><option value="full_day" {% if session_name=='full_day' %}selected{% endif %}>全天</option><option value="morning" {% if session_name=='morning' %}selected{% endif %}>上午</option><option value="afternoon" {% if session_name=='afternoon' %}selected{% endif %}>下午</option></select></div>
+      <button class="btn btn-sm btn-outline-primary">查询</button>
+    </form>
+    <form method="post" class="mt-3">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
+      <input type="hidden" name="action" value="mark_attendance">
+      <input type="hidden" name="class_id" value="{{ selected_class_id }}">
+      <input type="hidden" name="attendance_date" value="{{ selected_date }}">
+      <input type="hidden" name="session_name" value="{{ session_name }}">
+      <div class="table-responsive">
+        <table class="sa-table">
+          <thead><tr><th>学生</th><th>学号</th><th>考勤状态</th><th>备注</th></tr></thead>
+          <tbody>
+          {% for student in students %}
+            {% set record=attendance_map.get(student.id) %}
+            <tr>
+              <td>{{ student.display_name }}</td><td>{{ student.student_no }}</td>
+              <td><select class="form-select form-select-sm" name="status_{{ student.id }}"><option value="">未选择（不修改）</option><option value="present" {% if record and record.status=='present' %}selected{% endif %}>出勤</option><option value="absent" {% if record and record.status=='absent' %}selected{% endif %}>缺勤</option><option value="late" {% if record and record.status=='late' %}selected{% endif %}>迟到</option><option value="excused" {% if record and record.status=='excused' %}selected{% endif %}>已批准请假</option></select></td>
+              <td><input class="form-control form-control-sm" name="remark_{{ student.id }}" maxlength="500" value="{{ record.remark if record else '' }}" placeholder="选填"></td>
+            </tr>
+          {% else %}<tr><td colspan="4" class="text-muted">该班级暂无已完成监护人授权的在册学生。</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if students %}<button class="btn btn-primary btn-sm mt-3">保存本次考勤</button>{% endif %}
+    </form>
+  </section>
+
+  <section class="sa-panel">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2"><div><h3 class="h5 fw-bold mb-1">待审批请假申请</h3><p class="sa-muted mb-0">只显示本校可管理班级的待审批申请；审批操作会记录处理人和时间。</p></div><span class="badge text-bg-warning">{{ leave_requests|length }} 条待处理</span></div>
+    {% for item in leave_requests %}
+      <article class="border-top py-3 mt-2">
+        <div class="d-flex justify-content-between flex-wrap gap-2">
+          <div><strong>{{ item.student.display_name }}</strong><span class="sa-muted ms-2">{{ item.classroom.grade }} · {{ item.classroom.name }} · {{ item.student.student_no }}</span>
+            <div class="sa-muted mt-1">{{ item.start_date.isoformat() }} 至 {{ item.end_date.isoformat() }} · {{ {'morning':'上午','afternoon':'下午','full_day':'全天'}.get(item.session_name,'全天') }} · {{ {'sick':'病假','personal':'事假','family':'家庭事务','other':'其他'}.get(item.leave_type,'其他') }}</div>
+            <div class="mt-1">{{ item.reason }}</div>
+          </div>
+          <span class="sa-muted">申请于 {{ item.requested_at.strftime('%Y-%m-%d %H:%M') if item.requested_at else '' }}</span>
+        </div>
+        <form method="post" class="sa-controls mt-2">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}"><input type="hidden" name="action" value="review_leave"><input type="hidden" name="request_id" value="{{ item.id }}">
+          <input class="form-control form-control-sm" name="review_note" maxlength="500" placeholder="审批意见（选填）">
+          <button class="btn btn-sm btn-success" name="decision" value="approved">批准</button>
+          <button class="btn btn-sm btn-outline-danger" name="decision" value="rejected">驳回</button>
+        </form>
+      </article>
+    {% else %}<p class="sa-muted py-3 mb-0">目前没有待审批请假申请。</p>{% endfor %}
+  </section>
+</div>
+{% endblock %}
