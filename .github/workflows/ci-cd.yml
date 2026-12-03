@@ -29,7 +29,7 @@ jobs:
         run: python -m pip install --disable-pip-version-check Flask-SQLAlchemy Flask-Login PyMySQL
       - name: Python syntax check
         run: |
-          python -m py_compile zhixu_github_sync.py
+          python -m py_compile zhixu_github_sync.py zhixu_job_lease.py ops/migrations/20261203_engineering_management_v3.py
           python -m compileall -q lq_app.py ai_balance.py lockquiz_rules.py lq_*.py teacher_planner.py teacher_question_generator.py teacher_analytics.py grading_review.py zhixu_health.py tools crm_std ops
       - name: Validate Jinja templates
         run: |
@@ -238,6 +238,27 @@ jobs:
           assert any(fk.get("name") == "fk_zhixu_eng_risk_resolved_by"
                      for fk in inspect(engine).get_foreign_keys("zhixu_engineering_risk"))
           print("Batch 49 v2 additive migration OK; two consecutive runs are idempotent.")
+          
+          # Simulate a pre-Batch-50 database and verify the lease/retry migration twice.
+          with engine.begin() as conn:
+              conn.exec_driver_sql(
+                  "ALTER TABLE zhixu_engineering_task DROP COLUMN github_sync_failures, "
+                  "DROP COLUMN github_sync_next_retry_at"
+              )
+              conn.exec_driver_sql("DROP TABLE IF EXISTS zhixu_job_lease")
+          migration_v3_spec = importlib.util.spec_from_file_location(
+              'zhixu_b50_v3_migration', 'ops/migrations/20261203_engineering_management_v3.py'
+          )
+          migration_v3_module = importlib.util.module_from_spec(migration_v3_spec)
+          migration_v3_spec.loader.exec_module(migration_v3_module)
+          migration_v3_module.upgrade(engine)
+          migration_v3_module.upgrade(engine)
+          lease_columns = {c["name"] for c in inspect(engine).get_columns("zhixu_job_lease")}
+          task_columns_v3 = {c["name"] for c in inspect(engine).get_columns("zhixu_engineering_task")}
+          assert {"lease_key", "owner_token", "expires_at", "updated_at"} <= lease_columns
+          assert {"github_sync_failures", "github_sync_next_retry_at"} <= task_columns_v3
+          print("Batch 50 MySQL lease/retry migration OK; two consecutive runs are idempotent.")
+
           
           # Exercise the one-time compatibility importer using a disposable legacy fixture.
           fd, legacy_path = tempfile.mkstemp(suffix=".db")
