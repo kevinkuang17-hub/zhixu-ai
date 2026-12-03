@@ -129,7 +129,7 @@
 
 - PR #52 下载中心：当前 CI run #284 正在/待完成验证；此前 run #283 有 1 项家长登录测试断言与实际角色专属登录页不一致，已更新测试，须以新 CI 结果为准。
 - PR #51 家长/教师入口分离：已关闭为 superseded；其独有的 docs/WORKSPACE_ARCHITECTURE.md 已保留到 main，分支中已演进并进入 main 的登录、入口隔离、下载中心改动不再从旧分支合并。
-- PR #50 桌面与网页主题同步：需检查与主线/其他 PR 的重叠后再验收。
+- PR #50 桌面与网页主题同步：已关闭为 superseded；其功能已重新实现并增强后提交 main，等待最新 CI 验收。
 - PR #37 交付状态文档：需判断是否过时或与主线文档重复。
 - 生产 VPS 的 MySQL 8 切换、旧数据迁移、HTTPS、隔离恢复演练仍无现场完成证据。
 - Chrome Web Store 审核、Windows 代码签名和各操作系统真实安装测试均不能仅凭 CI 构建成功标记完成。
@@ -165,3 +165,12 @@
 - Run #299（commit 00cff2c）源码检查和 MySQL 8 schema 检查成功；其余桌面构建在后续主线提交后被 GitHub Actions 并发策略排队/取消，不能标记整轮完成。
 - Run #303（commit 0c1d4249）为当前待执行验证；以该轮结果确认最新主线状态。
 - Batch 32 仍未关闭：跨租户/跨班级/跨学生 IDOR 的浏览器端集成测试与生产环境验收未完成。
+
+
+## 2026-12-03 继续执行记录（Batch 32 与桌面主题同步）
+
+- Run #299（commit 00cff2c）全套 CI 成功：源码测试、MySQL 8 schema、Windows 安装包、macOS DMG、Linux AppImage、Chrome 扩展和 GitHub Release 均通过。VPS 自动部署与下载产物验证步骤为 skipped，不代表生产部署/产物现场验收完成。
+- 账号停用和全局角色变更后的旧会话撤销已通过 Run #299。
+- PR #50 已关闭为 superseded；主题同步已在 main 重做：首次启动主题选择、WebView Cookie、Web端 localStorage/Cookie 双写、时间戳冲突处理及持久 Cookie（1 年）。
+- 最新主题同步 CI Run #312（commit 133a098）等待执行；此前 Run #308/309 的失败来自当时旧版本主题脚本/断言不一致，后续已修正，必须以 #312 结果为准。
+- Batch 32 仍有跨租户/跨班级/跨学生浏览器端集成测试和生产环境验收待完成。
