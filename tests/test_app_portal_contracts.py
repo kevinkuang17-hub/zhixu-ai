@@ -75,6 +75,17 @@ class AppPortalContractTests(unittest.TestCase):
         self.assertIn("current_user.role != 'parent' or not current_user.has_perm('parent.portal')", route)
 
 
+    def test_two_factor_login_rechecks_account_is_active_after_password_step(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        start = source.index("def login_2fa():")
+        end = source.index("\n\n@app.route('/logout')", start)
+        route = source[start:end]
+        self.assertIn("u = db.session.get(User, uid)", route)
+        self.assertIn("if not u or not u.is_active:", route)
+        self.assertIn("session.pop('lq_pre2fa', None)", route)
+        self.assertIn("session.pop('lq_pre2fa_at', None)", route)
+        self.assertLess(route.index("if not u or not u.is_active:"), route.index("_finish_login(u)"))
+
     def test_unified_login_branding_is_role_neutral(self):
         template = (ROOT / "templates" / "login.html").read_text(encoding="utf-8")
         self.assertIn("{% block title %}统一登录{% endblock %}", template)

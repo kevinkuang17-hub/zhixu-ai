@@ -4574,7 +4574,11 @@ def login_2fa():
         session.pop('lq_pre2fa', None)
         return redirect(url_for('login'))
     u = db.session.get(User, uid)
-    if not u:
+    if not u or not u.is_active:
+        # Re-check account state after the password step: an administrator may
+        # disable the account while the user is completing the second factor.
+        session.pop('lq_pre2fa', None)
+        session.pop('lq_pre2fa_at', None)
         return redirect(url_for('login'))
     err = ''
     if request.method == 'POST':
