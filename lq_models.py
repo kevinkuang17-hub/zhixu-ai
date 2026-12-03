@@ -1954,7 +1954,8 @@ def _sync_student_profile_update(mapper, connection, target):
         'guardian_consent_verified_at', 'guardian_consent_revoked_at',
     }))
     _bump_account_sync(connection, ids, security=security)
-    _bump_account_sync(connection, _parent_account_ids(connection, [target.id]), security=False)
+    parent_security = bool(changed.intersection({'school_id', 'status', 'guardian_consent_verified_at', 'guardian_consent_revoked_at'}))
+    _bump_account_sync(connection, _parent_account_ids(connection, [target.id]), security=parent_security)
 
 
 @_sa_event.listens_for(ZhixuSchoolMembership, 'after_insert')
