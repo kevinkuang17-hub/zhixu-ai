@@ -1,79 +1,5 @@
 {% extends "base.html" %}
-{% block title %}工程治理驾驶舱 · {{ brand }}{% if operational_data_available %}
-<script>
-(function(){
-  const root=document.getElementById('eg-workbench'); if(!root)return;
-  const csrf={{ csrf_token_value|tojson }};
-  const msg=document.getElementById('eg-message');
-  const taskBody=document.getElementById('eg-task-rows');
-  const riskBody=document.getElementById('eg-risk-rows');
-  const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  async function api(url,method='GET',data){
-    const opt={method,headers:{'Accept':'application/json'}};
-    if(data!==undefined){opt.headers['Content-Type']='application/json';opt.headers['X-CSRF-Token']=csrf;opt.body=JSON.stringify(data);}
-    const res=await fetch(url,opt);let body={};try{body=await res.json()}catch(_){}
-    if(!res.ok||body.ok===false)throw new Error(body.error||('HTTP '+res.status));return body;
-  }
-  function say(s,bad){msg.textContent=s;msg.style.color=bad?'#b42318':'';}
-  async function refresh(){
-    try{
-      const [tasks,risks]=await Promise.all([api('/api/admin/engineering/tasks'),api('/api/admin/engineering/risks')]);
-      document.getElementById('eg-task-total').textContent=tasks.tasks.length;
-      taskBody.innerHTML=tasks.tasks.map(t=>'<tr><td><b>'+esc(t.task_key)+'</b><br>'+esc(t.title)+'</td><td>'+esc(t.priority)+'</td><td>'+esc(t.status)+'</td><td>'+esc(t.owner_user_id||'未分配')+'</td><td>'+esc(t.due_at||'未设置')+'</td><td><span class="eg-ci">'+esc(t.github_repo||'未关联')+(t.github_pr_number?' #'+esc(t.github_pr_number):'')+'<br>'+esc(t.github_ci_status||'unknown')+'</span></td><td><div class="eg-action"><button class="btn btn-outline-secondary" data-task-edit="'+t.id+'">编辑</button><button class="btn btn-outline-secondary" data-task-next="'+t.id+'" data-status="'+esc(t.status)+'">推进状态</button></div></td></tr>').join('')||'<tr><td colspan="7">暂无任务记录</td></tr>';
-      riskBody.innerHTML=risks.risks.map(r=>'<tr><td><b>'+esc(r.risk_key)+'</b><br>'+esc(r.title)+'</td><td>'+esc(r.probability)+' × '+esc(r.impact)+'</td><td>'+esc(r.risk_score)+'</td><td>'+esc(r.status)+'</td><td>'+esc(r.linked_task_key||'未关联')+'</td><td>'+esc(r.resolution||'暂无')+'</td><td><div class="eg-action"><button class="btn btn-outline-secondary" data-risk-edit="'+r.id+'" data-status="'+esc(r.status)+'">处置</button></div></td></tr>').join('')||'<tr><td colspan="7">暂无风险记录</td></tr>';
-      say('已从 MySQL 刷新 '+tasks.tasks.length+' 项任务、'+risks.risks.length+' 项风险。',false);
-    }catch(e){say('读取失败：'+e.message,true);}
-  }
-  function formData(form){return Object.fromEntries(new FormData(form).entries());}
-  document.getElementById('eg-task-create').addEventListener('submit',async e=>{
-    e.preventDefault();const d=formData(e.currentTarget);try{const r=await api('/api/admin/engineering/tasks','POST',d);e.currentTarget.reset();say('任务已创建：'+r.task_key,false);await refresh()}catch(x){say('创建失败：'+x.message,true)}
-  });
-  document.getElementById('eg-risk-create').addEventListener('submit',async e=>{
-    e.preventDefault();const d=formData(e.currentTarget);d.probability=Number(d.probability);d.impact=Number(d.impact);try{const r=await api('/api/admin/engineering/risks','POST',d);e.currentTarget.reset();say('风险已创建：'+r.risk_key+'，分值 '+r.risk_score,false);await refresh()}catch(x){say('创建失败：'+x.message,true)}
-  });
-  document.getElementById('eg-refresh').addEventListener('click',refresh);
-  root.addEventListener('click',async e=>{
-    const edit=e.target.closest('[data-task-edit],[data-task-next],[data-risk-edit]');if(!edit)return;
-    try{
-      if(edit.dataset.taskEdit){
-        const id=edit.dataset.taskEdit;
-        const title=prompt('任务名称（取消保持不变）');if(title===null)return;
-        const priority=prompt('优先级：P0 / P1 / P2 / P3','P2');if(priority===null)return;
-        const owner=prompt('责任人用户 ID；留空表示不分配','');if(owner===null)return;
-        const due=prompt('截止时间 ISO 格式；留空清除','');if(due===null)return;
-        const repo=prompt('GitHub 仓库 owner/repo（仅关联，不自动同步）','');if(repo===null)return;
-        const pr=prompt('GitHub PR 编号','');if(pr===null)return;
-        await api('/api/admin/engineering/tasks/'+id,'PATCH',{title,priority,owner_user_id:owner,due_at:due,github_repo:repo,github_pr_number:pr});say('任务已更新。',false);
-      }else if(edit.dataset.taskNext){
-        const current=edit.dataset.status;
-        const allowed={proposed:['ready','deferred','blocked'],ready:['in_progress','deferred','blocked'],in_progress:['in_review','deferred','blocked'],in_review:['ci_passed','in_progress','blocked'],ci_passed:['merged','in_review','blocked'],merged:['released','deployed','accepted','blocked'],released:['deployed','accepted','blocked'],deployed:['accepted','blocked'],blocked:['ready','in_progress','deferred'],deferred:['proposed','ready'],accepted:[]};
-        const choices=allowed[current]||[];if(!choices.length){say('该任务已验收，当前没有允许的后续状态。',true);return}
-        const defaults={proposed:'ready',ready:'in_progress',in_progress:'in_review',in_review:'ci_passed',ci_passed:'merged',merged:'released',released:'deployed',blocked:'in_progress',deferred:'ready'};
-        const next=prompt('允许的目标状态：'+choices.join(' / '),defaults[current]||choices[0]);if(!next)return;
-        if(!choices.includes(next)){say('目标状态不在允许的状态流转范围内。',true);return}
-        const payload={status:next};
-        if(next==='blocked'){payload.blocked_reason=prompt('请填写阻塞原因（必填）','');if(!payload.blocked_reason)return}
-        if(next==='deployed'||next==='accepted'){payload.evidence_url=prompt('请填写部署/验收证据 HTTP(S) URL');if(!payload.evidence_url)return}
-        await api('/api/admin/engineering/tasks/'+edit.dataset.taskNext+'/transition','POST',payload);say('任务状态已更新为 '+next,false);
-      }else if(edit.dataset.riskEdit){
-        const status=edit.dataset.status;let target=status;
-        if(status==='open')target=prompt('风险状态：mitigating / monitoring / closed','mitigating');
-        else if(status==='mitigating')target=prompt('风险状态：open / monitoring / closed','monitoring');
-        else if(status==='monitoring')target=prompt('风险状态：open / mitigating / closed','closed');
-        else target='open';
-        if(!target)return;const payload={status:target};
-        if(target==='closed'){payload.resolution=prompt('关闭原因及处置结果（至少4字）','');if(!payload.resolution)return}
-        if(status==='closed'&&target==='open'){payload.reopen_reason=prompt('重新开启原因（至少4字）','');if(!payload.reopen_reason)return}
-        await api('/api/admin/engineering/risks/'+edit.dataset.riskEdit,'PATCH',payload);say('风险状态已更新。',false);
-      }
-      await refresh();
-    }catch(x){say('操作失败：'+x.message,true)}
-  });
-  refresh();
-})();
-</script>
-{% endif %}
-\n{% endblock %}
+{% block title %}工程治理驾驶舱 · {{ brand }}{% endblock %}
 {% block page_title %}工程治理驾驶舱{% endblock %}
 {% block content %}
 <style>
@@ -214,4 +140,78 @@
     <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('zhixu_release_status') }}">发布状态</a>
   </div>
 </div>
+{% if operational_data_available %}
+<script>
+(function(){
+  const root=document.getElementById('eg-workbench'); if(!root)return;
+  const csrf={{ csrf_token_value|tojson }};
+  const msg=document.getElementById('eg-message');
+  const taskBody=document.getElementById('eg-task-rows');
+  const riskBody=document.getElementById('eg-risk-rows');
+  const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  async function api(url,method='GET',data){
+    const opt={method,headers:{'Accept':'application/json'}};
+    if(data!==undefined){opt.headers['Content-Type']='application/json';opt.headers['X-CSRF-Token']=csrf;opt.body=JSON.stringify(data);}
+    const res=await fetch(url,opt);let body={};try{body=await res.json()}catch(_){}
+    if(!res.ok||body.ok===false)throw new Error(body.error||('HTTP '+res.status));return body;
+  }
+  function say(s,bad){msg.textContent=s;msg.style.color=bad?'#b42318':'';}
+  async function refresh(){
+    try{
+      const [tasks,risks]=await Promise.all([api('/api/admin/engineering/tasks'),api('/api/admin/engineering/risks')]);
+      document.getElementById('eg-task-total').textContent=tasks.tasks.length;
+      taskBody.innerHTML=tasks.tasks.map(t=>'<tr><td><b>'+esc(t.task_key)+'</b><br>'+esc(t.title)+'</td><td>'+esc(t.priority)+'</td><td>'+esc(t.status)+'</td><td>'+esc(t.owner_user_id||'未分配')+'</td><td>'+esc(t.due_at||'未设置')+'</td><td><span class="eg-ci">'+esc(t.github_repo||'未关联')+(t.github_pr_number?' #'+esc(t.github_pr_number):'')+'<br>'+esc(t.github_ci_status||'unknown')+'</span></td><td><div class="eg-action"><button class="btn btn-outline-secondary" data-task-edit="'+t.id+'">编辑</button><button class="btn btn-outline-secondary" data-task-next="'+t.id+'" data-status="'+esc(t.status)+'">推进状态</button></div></td></tr>').join('')||'<tr><td colspan="7">暂无任务记录</td></tr>';
+      riskBody.innerHTML=risks.risks.map(r=>'<tr><td><b>'+esc(r.risk_key)+'</b><br>'+esc(r.title)+'</td><td>'+esc(r.probability)+' × '+esc(r.impact)+'</td><td>'+esc(r.risk_score)+'</td><td>'+esc(r.status)+'</td><td>'+esc(r.linked_task_key||'未关联')+'</td><td>'+esc(r.resolution||'暂无')+'</td><td><div class="eg-action"><button class="btn btn-outline-secondary" data-risk-edit="'+r.id+'" data-status="'+esc(r.status)+'">处置</button></div></td></tr>').join('')||'<tr><td colspan="7">暂无风险记录</td></tr>';
+      say('已从 MySQL 刷新 '+tasks.tasks.length+' 项任务、'+risks.risks.length+' 项风险。',false);
+    }catch(e){say('读取失败：'+e.message,true);}
+  }
+  function formData(form){return Object.fromEntries(new FormData(form).entries());}
+  document.getElementById('eg-task-create').addEventListener('submit',async e=>{
+    e.preventDefault();const d=formData(e.currentTarget);try{const r=await api('/api/admin/engineering/tasks','POST',d);e.currentTarget.reset();say('任务已创建：'+r.task_key,false);await refresh()}catch(x){say('创建失败：'+x.message,true)}
+  });
+  document.getElementById('eg-risk-create').addEventListener('submit',async e=>{
+    e.preventDefault();const d=formData(e.currentTarget);d.probability=Number(d.probability);d.impact=Number(d.impact);try{const r=await api('/api/admin/engineering/risks','POST',d);e.currentTarget.reset();say('风险已创建：'+r.risk_key+'，分值 '+r.risk_score,false);await refresh()}catch(x){say('创建失败：'+x.message,true)}
+  });
+  document.getElementById('eg-refresh').addEventListener('click',refresh);
+  root.addEventListener('click',async e=>{
+    const edit=e.target.closest('[data-task-edit],[data-task-next],[data-risk-edit]');if(!edit)return;
+    try{
+      if(edit.dataset.taskEdit){
+        const id=edit.dataset.taskEdit;
+        const title=prompt('任务名称（取消保持不变）');if(title===null)return;
+        const priority=prompt('优先级：P0 / P1 / P2 / P3','P2');if(priority===null)return;
+        const owner=prompt('责任人用户 ID；留空表示不分配','');if(owner===null)return;
+        const due=prompt('截止时间 ISO 格式；留空清除','');if(due===null)return;
+        const repo=prompt('GitHub 仓库 owner/repo（仅关联，不自动同步）','');if(repo===null)return;
+        const pr=prompt('GitHub PR 编号','');if(pr===null)return;
+        await api('/api/admin/engineering/tasks/'+id,'PATCH',{title,priority,owner_user_id:owner,due_at:due,github_repo:repo,github_pr_number:pr});say('任务已更新。',false);
+      }else if(edit.dataset.taskNext){
+        const current=edit.dataset.status;
+        const allowed={proposed:['ready','deferred','blocked'],ready:['in_progress','deferred','blocked'],in_progress:['in_review','deferred','blocked'],in_review:['ci_passed','in_progress','blocked'],ci_passed:['merged','in_review','blocked'],merged:['released','deployed','accepted','blocked'],released:['deployed','accepted','blocked'],deployed:['accepted','blocked'],blocked:['ready','in_progress','deferred'],deferred:['proposed','ready'],accepted:[]};
+        const choices=allowed[current]||[];if(!choices.length){say('该任务已验收，当前没有允许的后续状态。',true);return}
+        const defaults={proposed:'ready',ready:'in_progress',in_progress:'in_review',in_review:'ci_passed',ci_passed:'merged',merged:'released',released:'deployed',blocked:'in_progress',deferred:'ready'};
+        const next=prompt('允许的目标状态：'+choices.join(' / '),defaults[current]||choices[0]);if(!next)return;
+        if(!choices.includes(next)){say('目标状态不在允许的状态流转范围内。',true);return}
+        const payload={status:next};
+        if(next==='blocked'){payload.blocked_reason=prompt('请填写阻塞原因（必填）','');if(!payload.blocked_reason)return}
+        if(next==='deployed'||next==='accepted'){payload.evidence_url=prompt('请填写部署/验收证据 HTTP(S) URL');if(!payload.evidence_url)return}
+        await api('/api/admin/engineering/tasks/'+edit.dataset.taskNext+'/transition','POST',payload);say('任务状态已更新为 '+next,false);
+      }else if(edit.dataset.riskEdit){
+        const status=edit.dataset.status;let target=status;
+        if(status==='open')target=prompt('风险状态：mitigating / monitoring / closed','mitigating');
+        else if(status==='mitigating')target=prompt('风险状态：open / monitoring / closed','monitoring');
+        else if(status==='monitoring')target=prompt('风险状态：open / mitigating / closed','closed');
+        else target='open';
+        if(!target)return;const payload={status:target};
+        if(target==='closed'){payload.resolution=prompt('关闭原因及处置结果（至少4字）','');if(!payload.resolution)return}
+        if(status==='closed'&&target==='open'){payload.reopen_reason=prompt('重新开启原因（至少4字）','');if(!payload.reopen_reason)return}
+        await api('/api/admin/engineering/risks/'+edit.dataset.riskEdit,'PATCH',payload);say('风险状态已更新。',false);
+      }
+      await refresh();
+    }catch(x){say('操作失败：'+x.message,true)}
+  });
+  refresh();
+})();
+</script>
+{% endif %}
 {% endblock %}
