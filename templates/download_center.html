@@ -1,50 +1,87 @@
 {% extends "base.html" %}
-{% block title %}客户端下载中心 · 知序 AI{% endblock %}
-{% block page_title %}客户端下载中心{% endblock %}
+{% block title %}知序 AI 电脑学习助手 · 官方下载{% endblock %}
+{% block page_title %}知序 AI 电脑学习助手{% endblock %}
 {% block content %}
-<div class="container-fluid py-3" style="max-width:1100px">
-  <div class="mb-4">
-    <h4 class="fw-bold mb-1">{{ brand }} 官方客户端下载</h4>
-    <div class="text-muted">请从此页面获取官方发布版本。安装前请确认下载来源及版本信息。</div>
-  </div>
-  <div class="row g-3">
-    <div class="col-12 col-lg-6">
-      <div class="card border-0 shadow-sm rounded-4 h-100 p-4">
-        <div class="d-flex align-items-center gap-3 mb-3">
-          <div class="rounded-3 p-3 bg-primary-subtle text-primary"><i class="bi bi-windows fs-2"></i></div>
-          <div><h5 class="mb-1">Windows 桌面客户端</h5><span class="badge text-bg-primary">Windows 10 / 11</span></div>
-        </div>
-        <div class="fs-4 fw-bold mb-1">{% if win_ready %}V{{ win_version }}{% else %}尚未发布{% endif %}</div>
-        <div class="text-muted small mb-3">{{ win_notes or '知序 AI 官方桌面客户端' }}</div>
-        {% if win_ready %}
-          <div class="small text-muted mb-3">文件：{{ win_name }} · {{ (win_size / 1048576)|round(1) }} MB</div>
-          <a download class="btn btn-primary w-100" href="{{ url_for('download_windows_client') }}"><i class="bi bi-download me-2"></i>下载 Windows 安装包</a>
-        {% else %}
-          <div class="alert alert-warning mb-0">尚无已验证的安装包，发布成功后自动开放下载。</div>
-        {% endif %}
-      </div>
+<style>
+.zhixu-download{max-width:1180px;margin:0 auto;padding:24px 18px 48px;color:var(--bs-body-color)}
+.zhixu-download .hero{position:relative;overflow:hidden;border-radius:26px;padding:clamp(24px,4vw,48px);background:linear-gradient(120deg,#eff6ff 0%,#f5f7ff 55%,#eef8ff 100%);border:1px solid #dbeafe}
+.zhixu-download .hero:after{content:"";position:absolute;width:260px;height:260px;border-radius:50%;right:-70px;top:-95px;background:rgba(59,130,246,.10)}
+.zhixu-download .brand-lockup{display:flex;align-items:center;gap:14px;position:relative;z-index:1}
+.zhixu-download .brand-lockup img{width:58px;height:58px;object-fit:contain}
+.zhixu-download .eyebrow{font-size:12px;letter-spacing:.12em;font-weight:800;color:#2563eb}
+.zhixu-download h1{font-size:clamp(28px,4vw,42px);font-weight:850;letter-spacing:-.04em;margin:18px 0 10px;color:#102a56}
+.zhixu-download .lead{max-width:760px;color:#49617f;font-size:16px;line-height:1.8}
+.zhixu-download .hero-pills{display:flex;gap:9px;flex-wrap:wrap;margin-top:22px}
+.zhixu-download .hero-pills span{border:1px solid #d4e2f7;background:rgba(255,255,255,.8);padding:7px 12px;border-radius:999px;font-size:12px;color:#31547f}
+.zhixu-download .section-head{display:flex;justify-content:space-between;align-items:end;gap:14px;margin:34px 0 16px}
+.zhixu-download .section-head h2{font-size:22px;font-weight:800;margin:0}
+.zhixu-download .section-head p{margin:5px 0 0;color:var(--bs-secondary-color);font-size:13px}
+.zhixu-download .product-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.zhixu-download .product-card{background:var(--bs-body-bg);border:1px solid var(--bs-border-color);border-radius:20px;padding:22px;display:flex;flex-direction:column;min-height:270px;box-shadow:0 8px 24px rgba(15,35,70,.045)}
+.zhixu-download .product-card.primary{border:1.5px solid #93baf7;box-shadow:0 12px 30px rgba(37,99,235,.09)}
+.zhixu-download .product-icon{width:48px;height:48px;border-radius:15px;display:grid;place-items:center;background:#eff6ff;color:#2563eb;font-size:24px}
+.zhixu-download .product-card h3{font-size:18px;font-weight:800;margin:16px 0 6px}
+.zhixu-download .meta{font-size:12px;color:var(--bs-secondary-color)}
+.zhixu-download .version{font-size:24px;font-weight:850;margin:15px 0 3px}
+.zhixu-download .notes{font-size:13px;color:var(--bs-secondary-color);line-height:1.6;min-height:42px}
+.zhixu-download .action{display:block;text-align:center;margin-top:auto;border-radius:12px;padding:12px 14px;background:#2563eb;color:#fff;text-decoration:none;font-weight:750}
+.zhixu-download .action:hover{background:#1d4ed8;color:#fff}
+.zhixu-download .action.disabled{background:#e9eef6;color:#718096;pointer-events:none}
+.zhixu-download .feature-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.zhixu-download .feature{border:1px solid var(--bs-border-color);border-radius:16px;padding:18px;background:var(--bs-body-bg)}
+.zhixu-download .feature i{font-size:21px;color:#2563eb}
+.zhixu-download .feature strong{display:block;margin:9px 0 4px}
+.zhixu-download .feature p{font-size:13px;color:var(--bs-secondary-color);margin:0;line-height:1.65}
+.zhixu-download .steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.zhixu-download .step{display:flex;gap:12px;padding:16px;border-radius:16px;background:var(--bs-tertiary-bg)}
+.zhixu-download .step b{width:28px;height:28px;flex:none;display:grid;place-items:center;border-radius:50%;background:#dbeafe;color:#1d4ed8}
+.zhixu-download .step span{font-size:13px;color:var(--bs-secondary-color);line-height:1.6}
+.zhixu-download .integrity{border:1px solid var(--bs-border-color);border-radius:16px;padding:16px;font-size:12px;color:var(--bs-secondary-color);overflow-wrap:anywhere}
+@media(max-width:850px){.zhixu-download .product-grid,.zhixu-download .feature-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:560px){.zhixu-download{padding:14px 10px 32px}.zhixu-download .product-grid,.zhixu-download .feature-grid,.zhixu-download .steps{grid-template-columns:1fr}.zhixu-download .product-card{min-height:0}}
+</style>
+<div class="zhixu-download">
+  <section class="hero">
+    <div class="brand-lockup">
+      <img src="{{ url_for('static', filename='zhixu-logo.svg') }}" alt="知序 AI Logo">
+      <div><div class="eyebrow">ZHIXU AI · OFFICIAL DESKTOP</div><div class="fw-bold fs-5 text-dark">知序 AI · 统一智慧教育平台</div></div>
     </div>
-    <div class="col-12 col-lg-6">
-      <div class="card border-0 shadow-sm rounded-4 h-100 p-4">
-        <div class="d-flex align-items-center gap-3 mb-3">
-          <div class="rounded-3 p-3 bg-success-subtle text-success"><i class="bi bi-puzzle fs-2"></i></div>
-          <div><h5 class="mb-1">{{ brand }} 智能阅卷插件</h5><span class="badge text-bg-success">Chrome Manifest V3</span></div>
-        </div>
-        <div class="fs-4 fw-bold mb-1">{% if chrome_ready %}V{{ chrome_version }}{% else %}尚未发布{% endif %}</div>
-        <div class="text-muted small mb-3">独立浏览器扩展，阅卷记录统一保存至 {{ brand }} 后台。</div>
-        {% if chrome_ready %}
-          <div class="small text-muted mb-3">ZIP 文件 · {{ (chrome_size / 1024)|round(0)|int }} KB</div>
-          <a download class="btn btn-success w-100" href="{{ url_for('download_chrome_extension') }}"><i class="bi bi-download me-2"></i>下载 Chrome 插件</a>
-        {% else %}
-          <div class="alert alert-warning small mb-0">插件发布包暂不可用，请联系管理员。</div>
-        {% endif %}
-        <div class="small text-muted mt-3">安装：解压 ZIP → 打开 chrome://extensions → 开启开发者模式 → 加载已解压的扩展程序。</div>
-      </div>
-    </div>
+    <h1>知序 AI 电脑学习助手</h1>
+    <p class="lead">把学习任务、每日打卡、AI 宠物成长和家校协同带到电脑桌面。使用统一知序 AI 账号，与网页版共享学习进度和成长记录。</p>
+    <div class="hero-pills"><span>统一账号</span><span>中英文界面</span><span>主题可切换</span><span>官方安全下载</span></div>
+  </section>
+  <div class="section-head"><div><h2>选择你的设备</h2><p>优先下载与你的操作系统匹配的官方安装包。</p></div><span class="small text-muted">所有发布信息以经过校验的版本清单为准</span></div>
+  <div class="product-grid">
+    <article class="product-card primary">
+      <div class="product-icon"><i class="bi bi-windows"></i></div><h3>Windows 电脑客户端</h3><div class="meta">Windows 10 / 11 · x64</div>
+      <div class="version">{% if win_ready %}V{{ win_version }}{% else %}准备中{% endif %}</div>
+      <div class="notes">{{ win_notes or '知序 AI 电脑学习助手，统一桌面入口。' }}{% if win_ready %}<br>{{ win_name }} · {{ (win_size / 1048576)|round(1) }} MB{% endif %}</div>
+      {% if win_ready %}<a class="action" href="{{ url_for('download_windows_client') }}"><i class="bi bi-download me-2"></i>下载 Windows 安装包</a>{% else %}<span class="action disabled">正式安装包尚未发布</span>{% endif %}
+    </article>
+    <article class="product-card"><div class="product-icon"><i class="bi bi-apple"></i></div><h3>macOS 电脑客户端</h3><div class="meta">Apple silicon / Intel · DMG</div><div class="version">规划中</div><div class="notes">完成 macOS 安装、权限提示、自动更新及实机兼容测试后开放。</div><span class="action disabled">暂未开放下载</span></article>
+    <article class="product-card"><div class="product-icon"><i class="bi bi-ubuntu"></i></div><h3>Linux 电脑客户端</h3><div class="meta">AppImage / DEB</div><div class="version">规划中</div><div class="notes">完成主流发行版安装、桌面集成和更新测试后开放。</div><span class="action disabled">暂未开放下载</span></article>
   </div>
-  {% if is_admin %}
-  <a class="btn btn-outline-primary mt-3" href="{{ url_for('zhixu_release_status') }}">智能发布中心</a>
-  <div class="text-end mt-3"><a class="btn btn-outline-secondary btn-sm" href="{{ url_for('admin_downloads') }}"><i class="bi bi-gear me-1"></i>管理发布版本</a></div>
+  <div class="section-head"><div><h2>电脑学习助手能做什么</h2><p>统一桌面体验，学习与成长数据在授权范围内同步。</p></div></div>
+  <div class="feature-grid">
+    <div class="feature"><i class="bi bi-calendar2-check"></i><strong>学习打卡</strong><p>查看每日任务、打卡状态和学习安排，完成情况同步到账号。</p></div>
+    <div class="feature"><i class="bi bi-stars"></i><strong>AI 宠物成长</strong><p>查看专属宠物、成长阶段、徽章与奖励，网页和桌面端使用同一份记录。</p></div>
+    <div class="feature"><i class="bi bi-journal-check"></i><strong>学习与答题</strong><p>进入学习任务、课程和答题活动，学习进度与成绩按权限同步。</p></div>
+    <div class="feature"><i class="bi bi-people"></i><strong>家校协同</strong><p>教师发布任务，家长查看授权孩子的学习进展与成长反馈。</p></div>
+    <div class="feature"><i class="bi bi-translate"></i><strong>中英文切换</strong><p>支持简体中文和英文界面，语言偏好在桌面端保持一致。</p></div>
+    <div class="feature"><i class="bi bi-shield-check"></i><strong>官方更新</strong><p>仅使用知序 AI 官方发布的安装包，发布文件经过完整性校验。</p></div>
+  </div>
+  <div class="section-head"><div><h2>安装与开始使用</h2><p>三步完成安装，使用已有知序 AI 账号登录。</p></div></div>
+  <div class="steps">
+    <div class="step"><b>1</b><span><strong class="d-block text-body">下载官方安装包</strong>确认系统版本与安装包信息。</span></div>
+    <div class="step"><b>2</b><span><strong class="d-block text-body">安装知序 AI</strong>按安装向导选择目录，程序自动创建应用文件夹。</span></div>
+    <div class="step"><b>3</b><span><strong class="d-block text-body">登录并同步</strong>使用统一账号登录，按身份进入对应学习空间。</span></div>
+  </div>
+  {% if chrome_ready %}
+  <div class="section-head"><div><h2>浏览器扩展</h2><p>为教师提供独立的 Chrome 智能阅卷扩展。</p></div></div>
+  <article class="product-card" style="min-height:0;max-width:520px"><div class="product-icon"><i class="bi bi-puzzle"></i></div><h3>知序 AI 智能阅卷助手</h3><div class="meta">Chrome Manifest V3 · V{{ chrome_version }} · {{ (chrome_size / 1024)|round(0)|int }} KB</div><p class="notes">安装后登录知序 AI，阅卷记录按账号权限保存。</p><a class="action" href="{{ url_for('download_chrome_extension') }}"><i class="bi bi-download me-2"></i>下载 Chrome 扩展</a><p class="small text-muted mt-3 mb-0">安装：解压 ZIP → 打开 chrome://extensions → 开启开发者模式 → 加载已解压的扩展程序。</p></article>
   {% endif %}
+  {% if win_sha256 %}<div class="section-head"><div><h2>下载完整性信息</h2><p>可用于核对下载文件是否与服务器发布版本一致。</p></div></div><div class="integrity">Windows SHA-256：{{ win_sha256 }}</div>{% endif %}
+  <p class="small text-muted mt-4 mb-0">请仅从知序 AI 官方网站下载。客户端当前以在线服务为主；具体功能开放情况以正式发布版本说明为准。</p>
+  {% if is_admin %}<div class="mt-4 d-flex gap-2"><a class="btn btn-outline-primary" href="{{ url_for('zhixu_release_status') }}">智能发布中心</a><a class="btn btn-outline-secondary" href="{{ url_for('admin_downloads') }}">管理发布版本</a></div>{% endif %}
 </div>
 {% endblock %}
