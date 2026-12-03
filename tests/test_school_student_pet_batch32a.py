@@ -26,6 +26,8 @@ class SchoolStudentPetBatch32ATests(unittest.TestCase):
         rendered = ast.get_source_segment(self.model_source, node)
         self.assertIn("__tablename__ = 'zhixu_student_pet_profile'", rendered)
         self.assertIn("UniqueConstraint('student_id'", rendered)
+        self.assertIn("CheckConstraint('experience >= 0'", rendered)
+        self.assertIn("CheckConstraint('level >= 1 AND level <= 50'", rendered)
         for field in ("school_id", "class_id", "student_id", "pet_code",
                       "pet_name", "level", "experience", "appearance_json"):
             self.assertIn(field, rendered)
@@ -39,6 +41,7 @@ class SchoolStudentPetBatch32ATests(unittest.TestCase):
         self.assertIn("__tablename__ = 'zhixu_student_pet_event'", rendered)
         self.assertIn("UniqueConstraint('student_id', 'source_type', 'source_id'", rendered)
         self.assertIn("experience_delta = db.Column(db.Integer, nullable=False, default=0)", rendered)
+        self.assertIn("CheckConstraint('experience_delta >= 0'", rendered)
         self.assertIn("created_by_id = db.Column(db.Integer", rendered)
 
     def test_student_pet_context_checks_identity_school_class_and_consent(self):
