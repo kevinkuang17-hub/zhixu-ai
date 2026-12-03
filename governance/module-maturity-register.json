@@ -1,0 +1,159 @@
+{
+  "standard_id": "ZHIXU-GOV-001",
+  "version": "1.0.0",
+  "updated_date": "2026-12-03",
+  "assessment_policy": "No module maturity level is claimed until evidence is reviewed. null current_level means not assessed.",
+  "statuses": [
+    "not_assessed",
+    "in_progress",
+    "evidence_pending",
+    "passed",
+    "blocked"
+  ],
+  "modules": [
+    {
+      "module_id": "teacher_workspace",
+      "name": "教师工作台",
+      "current_level": null,
+      "target_level": 1,
+      "assessment_status": "not_assessed",
+      "six_dimension_evidence_status": "not_assessed",
+      "owner": null,
+      "last_assessed_at": null,
+      "next_action": "完成基线盘点并附可复核证据",
+      "evidence": []
+    },
+    {
+      "module_id": "school_workspace",
+      "name": "学校管理中心",
+      "current_level": null,
+      "target_level": 1,
+      "assessment_status": "not_assessed",
+      "six_dimension_evidence_status": "not_assessed",
+      "owner": null,
+      "last_assessed_at": null,
+      "next_action": "完成基线盘点并附可复核证据",
+      "evidence": []
+    },
+    {
+      "module_id": "academic_workspace",
+      "name": "教务中心",
+      "current_level": null,
+      "target_level": 1,
+      "assessment_status": "not_assessed",
+      "six_dimension_evidence_status": "not_assessed",
+      "owner": null,
+      "last_assessed_at": null,
+      "next_action": "完成基线盘点并附可复核证据",
+      "evidence": []
+    },
+    {
+      "module_id": "regional_workspace",
+      "name": "区域教育管理中心",
+      "current_level": null,
+      "target_level": 1,
+      "assessment_status": "not_assessed",
+      "six_dimension_evidence_status": "not_assessed",
+      "owner": null,
+      "last_assessed_at": null,
+      "next_action": "完成基线盘点并附可复核证据",
+      "evidence": []
+    },
+    {
+      "module_id": "student_workspace",
+      "name": "学生学习中心",
+      "current_level": null,
+      "target_level": 1,
+      "assessment_status": "not_assessed",
+      "six_dimension_evidence_status": "not_assessed",
+      "owner": null,
+      "last_assessed_at": null,
+      "next_action": "完成基线盘点并附可复核证据",
+      "evidence": []
+    },
+    {
+      "module_id": "parent_workspace",
+      "name": "家长中心",
+      "current_level": null,
+      "target_level": 1,
+      "assessment_status": "not_assessed",
+      "six_dimension_evidence_status": "not_assessed",
+      "owner": null,
+      "last_assessed_at": null,
+      "next_action": "完成基线盘点并附可复核证据",
+      "evidence": []
+    },
+    {
+      "module_id": "ai_pet",
+      "name": "AI 宠物中心",
+      "current_level": null,
+      "target_level": 1,
+      "assessment_status": "not_assessed",
+      "six_dimension_evidence_status": "not_assessed",
+      "owner": null,
+      "last_assessed_at": null,
+      "next_action": "完成基线盘点并附可复核证据",
+      "evidence": []
+    },
+    {
+      "module_id": "electron_desktop",
+      "name": "知序 AI 桌面助手",
+      "current_level": null,
+      "target_level": 1,
+      "assessment_status": "not_assessed",
+      "six_dimension_evidence_status": "not_assessed",
+      "owner": null,
+      "last_assessed_at": null,
+      "next_action": "完成基线盘点并附可复核证据",
+      "evidence": []
+    },
+    {
+      "module_id": "windows_lockquiz_agent",
+      "name": "Windows LockQuiz",
+      "current_level": null,
+      "target_level": 1,
+      "assessment_status": "not_assessed",
+      "six_dimension_evidence_status": "not_assessed",
+      "owner": null,
+      "last_assessed_at": null,
+      "next_action": "完成基线盘点并附可复核证据",
+      "evidence": []
+    },
+    {
+      "module_id": "chrome_extension",
+      "name": "Chrome 扩展",
+      "current_level": null,
+      "target_level": 1,
+      "assessment_status": "not_assessed",
+      "six_dimension_evidence_status": "not_assessed",
+      "owner": null,
+      "last_assessed_at": null,
+      "next_action": "完成基线盘点并附可复核证据",
+      "evidence": []
+    },
+    {
+      "module_id": "data_ai_platform",
+      "name": "数据与 AI 运营",
+      "current_level": null,
+      "target_level": 1,
+      "assessment_status": "not_assessed",
+      "six_dimension_evidence_status": "not_assessed",
+      "owner": null,
+      "last_assessed_at": null,
+      "next_action": "完成基线盘点并附可复核证据",
+      "evidence": []
+    },
+    {
+      "module_id": "devops_security",
+      "name": "DevOps 与安全运维",
+      "current_level": null,
+      "target_level": 1,
+      "assessment_status": "not_assessed",
+      "six_dimension_evidence_status": "not_assessed",
+      "owner": null,
+      "last_assessed_at": null,
+      "next_action": "完成基线盘点并附可复核证据",
+      "evidence": []
+    }
+  ]
+}
