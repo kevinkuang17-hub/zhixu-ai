@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}宠物成长档案 · {{ brand }}{% endblock %}
+{% block page_title %}宠物成长档案{% endblock %}
+{% block content %}
+<style>
+.spa-wrap{max-width:1180px;margin:0 auto;padding:22px;color:var(--ink)}
+.spa-head{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:20px 22px;border:1px solid #d8b58f;border-radius:20px;background:linear-gradient(120deg,#f1d7b8,#e9c59f)}
+.spa-title{margin:0;color:#55371f;font-size:22px;font-weight:900}
+.spa-muted{color:#8b7057;font-size:12px}
+.spa-link{border:1px solid #d58d37;border-radius:999px;padding:9px 14px;background:#f6dfc2;color:#805019;text-decoration:none;font-size:13px;font-weight:800}
+.spa-hero{display:grid;grid-template-columns:minmax(250px,.85fr) minmax(0,1.5fr);gap:14px;margin-top:14px}
+.spa-card{border:1px solid #dfc19e;border-radius:18px;background:#f1d9bb;padding:18px}
+.spa-pet{min-height:280px;display:flex;flex-direction:column;align-items:center;justify-content:center;border:1px solid #d8b68c;border-radius:15px;background:radial-gradient(circle at 50% 35%,#fff1d8,#d9c09d 72%);overflow:hidden}
+.spa-pet img{width:100%;height:220px;object-fit:contain;padding:16px;filter:drop-shadow(0 8px 8px #4d39251f)}
+.spa-pet-emoji{font-size:100px;line-height:1.3}
+.spa-pet-name{margin-top:6px;color:#55371f;font-size:20px;font-weight:900}
+.spa-pet-level{margin-top:4px;color:#866547;font-size:12px}
+.spa-info h3{margin:0 0 6px;color:#55371f;font-size:18px;font-weight:900}
+.spa-info p{margin:0;color:#8b7057;font-size:12px}
+.spa-progress{height:11px;margin-top:16px;overflow:hidden;border-radius:999px;background:#d6b58e}
+.spa-progress span{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#ffbd4d,#e96d18)}
+.spa-progress-note{margin-top:7px;color:#866547;font-size:12px}
+.spa-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+.spa-stat{padding:15px;border:1px solid #dfc19e;border-radius:14px;background:#f5e1c7}
+.spa-stat small{display:block;color:#8b7057;font-size:11px}
+.spa-stat strong{display:block;margin-top:5px;color:#603d20;font-size:22px;font-weight:900}
+.spa-timeline{margin-top:14px;padding:20px;border:1px solid #dfc19e;border-radius:18px;background:#f1d9bb}
+.spa-timeline h3{margin:0;color:#55371f;font-size:17px;font-weight:900}
+.spa-event{position:relative;display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:12px;padding:15px 0;border-top:1px solid #dec09b}
+.spa-event:first-of-type{margin-top:12px}
+.spa-dot{width:11px;height:11px;margin:4px auto 0;border-radius:50%;background:#e87922;box-shadow:0 0 0 4px #f7c996}
+.spa-event b{color:#593b23;font-size:14px}
+.spa-event small{display:block;margin-top:4px;color:#92765a;font-size:11px}
+.spa-exp{color:#25824e;font-size:13px;font-weight:900;white-space:nowrap}
+.spa-empty{padding:25px 0;color:#92765a;font-size:13px;text-align:center}
+.spa-pages{display:flex;justify-content:center;align-items:center;gap:12px;margin-top:15px;color:#805d3e;font-size:12px}
+.spa-pages a{padding:7px 12px;border:1px solid #d4ad82;border-radius:999px;background:#f5dfc3;color:#805019;text-decoration:none;font-weight:800}
+.spa-pages a[aria-disabled="true"]{opacity:.45;pointer-events:none}
+@media(max-width:760px){.spa-wrap{padding:12px}.spa-head{padding:15px;align-items:flex-start}.spa-title{font-size:18px}.spa-hero{grid-template-columns:1fr}.spa-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.spa-event{grid-template-columns:14px minmax(0,1fr) auto;gap:8px}}
+</style>
+<div class="spa-wrap">
+  <header class="spa-head">
+    <div><h2 class="spa-title">宠物成长档案</h2><p class="spa-muted mt-1 mb-0">{{ student.display_name }} · {{ school.name }} · {{ classroom.grade }} {{ classroom.name }}</p></div>
+    <a class="spa-link" href="{{ url_for('student_pet') }}">← 返回宠物中心</a>
+  </header>
+
+  <section class="spa-hero">
+    <article class="spa-card">
+      <div class="spa-pet">
+        {% if pet_image_code %}
+          <img src="{{ url_for('static', filename='pets/' ~ pet_image_code ~ '/lv1.webp') }}" alt="{{ pet_choice[0] }}">
+        {% else %}
+          <span class="spa-pet-emoji" aria-hidden="true">{{ pet_choice[1] }}</span>
+        {% endif %}
+        <div class="spa-pet-name">{{ pet.pet_name }}</div>
+        <div class="spa-pet-level">{{ pet_choice[0] }} · Lv.{{ pet.level }}</div>
+      </div>
+    </article>
+    <article class="spa-card spa-info">
+      <h3>专属伙伴成长概况</h3>
+      <p>这份档案记录宠物与学习伙伴之间的积极互动。成长只增不减，不因休息、请假或暂时离开而受到惩罚。</p>
+      <div class="spa-stats">
+        <div class="spa-stat"><small>当前等级</small><strong>Lv.{{ pet.level }}</strong></div>
+        <div class="spa-stat"><small>累计成长经验</small><strong>{{ pet.experience }}</strong></div>
+        <div class="spa-stat"><small>成长记录</small><strong>{{ record_count }}</strong></div>
+      </div>
+      <div class="d-flex justify-content-between align-items-center mt-4"><b>下一等级成长进度</b><span class="spa-muted">{{ (pet.experience % 10) * 10 }}%</span></div>
+      <div class="spa-progress"><span style="width:{{ (pet.experience % 10) * 10 }}%"></span></div>
+      <div class="spa-progress-note">距离下一级还需要 {{ 10 - (pet.experience % 10) }} 点经验</div>
+      <div class="spa-muted mt-4">伙伴建立时间：{{ pet.created_at.strftime('%Y-%m-%d') if pet.created_at else '—' }}</div>
+      <div class="spa-muted mt-1">最近更新：{{ pet.updated_at.strftime('%Y-%m-%d %H:%M') if pet.updated_at else '—' }}</div>
+    </article>
+  </section>
+
+  <section class="spa-timeline">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <h3>成长历程</h3>
+      <span class="spa-muted">按时间倒序 · 每页 20 条</span>
+    </div>
+    {% for event in events %}
+      <article class="spa-event">
+        <span class="spa-dot" aria-hidden="true"></span>
+        <div>
+          <b>{{ event.description or '宠物成长互动' }}</b>
+          <small>{{ event.created_at.strftime('%Y-%m-%d %H:%M:%S') if event.created_at else '' }} · {{ event.event_type }}</small>
+        </div>
+        <strong class="spa-exp">{% if event.experience_delta %}+{{ event.experience_delta }} 经验{% else %}成长记录{% endif %}</strong>
+      </article>
+    {% else %}
+      <div class="spa-empty">还没有成长记录。回到宠物中心，和伙伴进行一次轻松互动吧。</div>
+    {% endfor %}
+    {% if total_pages > 1 %}
+      <nav class="spa-pages" aria-label="成长档案分页">
+        <a href="{{ url_for('student_pet_archive', page=page-1) }}" aria-disabled="{{ 'true' if page<=1 else 'false' }}">上一页</a>
+        <span>第 {{ page }} / {{ total_pages }} 页</span>
+        <a href="{{ url_for('student_pet_archive', page=page+1) }}" aria-disabled="{{ 'true' if page>=total_pages else 'false' }}">下一页</a>
+      </nav>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

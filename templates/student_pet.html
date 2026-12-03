@@ -1,99 +1,205 @@
 {% extends "base.html" %}
-{% block title %}我的 AI 宠物 · {{ brand }}{% endblock %}
-{% block page_title %}我的 AI 宠物{% endblock %}
+{% block title %}守护宠物中心 · {{ brand }}{% endblock %}
+{% block page_title %}守护宠物中心{% endblock %}
 {% block content %}
 <style>
-.sp-wrap{max-width:1120px;margin:auto;padding:24px;color:var(--ink)}
-.sp-hero{border:1px solid #d8e5fa;border-radius:24px;padding:24px;background:linear-gradient(125deg,#edf5ff,#f7f1ff 58%,#fff)}
-.sp-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(280px,.9fr);gap:16px;margin-top:16px}
-.sp-card{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:20px}
-.sp-stage{min-height:300px;display:grid;place-items:center;text-align:center;border-radius:20px;background:radial-gradient(circle at 50% 42%,#fff 0,#eef5ff 48%,#e8edff 100%);border:1px solid #d9e5fb}
-.sp-mascot{font-size:104px;line-height:1.4;filter:drop-shadow(0 10px 10px #52658b22);width:min(340px,76vw);height:270px;margin:auto;display:grid;place-items:center;touch-action:pan-y}
-.sp-muted{font-size:13px;color:var(--ink-soft)}
-.sp-progress{height:12px;border-radius:99px;background:#e8edf5;overflow:hidden}
-.sp-progress>span{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#60a5fa,#8b7cf6)}
-.sp-button{border:0;border-radius:999px;padding:10px 20px;background:#356fd6;color:white;font-weight:700}
-.sp-button:disabled{opacity:.55;cursor:not-allowed}
-.sp-select{border:1px solid var(--border);border-radius:10px;padding:9px;background:var(--surface);color:var(--ink);width:100%}
-.sp-event{border-top:1px solid var(--border);padding:12px 0}
-@media(max-width:760px){.sp-wrap{padding:14px}.sp-grid{grid-template-columns:1fr}.sp-hero{padding:18px}.sp-mascot{font-size:82px;height:245px}}
+.sp-shell{max-width:1480px;margin:0 auto;padding:16px 18px 28px;color:var(--ink)}
+.sp-window{overflow:hidden;border:1px solid #d7b28b;border-radius:24px;background:#e8c7a4;box-shadow:0 14px 40px rgba(87,57,34,.16)}
+.sp-head{min-height:78px;padding:15px 22px;display:flex;align-items:center;gap:14px;border-bottom:1px solid rgba(145,94,53,.16);background:linear-gradient(110deg,#f0d2b2,#e7c29c)}
+.sp-brand-icon{width:48px;height:48px;display:grid;place-items:center;flex:0 0 auto;border-radius:15px;background:linear-gradient(145deg,#ff9b24,#e76b0d);color:#fff;font-size:25px;box-shadow:0 5px 12px #a65b2433}
+.sp-head h2{margin:0;font-size:21px;font-weight:900;color:#4b2a17}
+.sp-sub{margin:3px 0 0;color:#866b55;font-size:13px}
+.sp-head-actions{margin-left:auto;display:flex;align-items:center;gap:10px}
+.sp-outline{border:1px solid #d99032;border-radius:999px;padding:9px 15px;background:#f2d6b5;color:#81440e;font-weight:800;text-decoration:none;white-space:nowrap}
+.sp-close{width:34px;height:34px;display:grid;place-items:center;border:0;background:transparent;color:#8d735d;font-size:28px;text-decoration:none}
+.sp-tabs{display:flex;gap:8px;flex-wrap:wrap;padding:13px 18px;background:#e9c8a6;border-bottom:1px solid rgba(145,94,53,.16)}
+.sp-tab{border:1px solid #d5b38e;border-radius:999px;padding:8px 13px;background:#edcfad;color:#68472e;font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap}
+.sp-tab.active{border-color:#d58bba;background:#f1d2e2;color:#8b2670;box-shadow:0 3px 10px #8c4a681c}
+.sp-tab small{font-size:11px;opacity:.78}
+.sp-main{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(300px,.9fr);min-height:640px}
+.sp-gallery{padding:16px 18px 18px;min-width:0}
+.sp-gallery-note{display:flex;justify-content:space-between;gap:12px;align-items:center;margin:0 2px 12px;color:#876b53;font-size:12px}
+.sp-pet-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;max-height:630px;overflow:auto;padding:2px 7px 8px 2px;scrollbar-color:#a78664 transparent;scrollbar-width:thin}
+.sp-pet-grid[hidden]{display:none}
+.sp-pet-card{position:relative;min-width:0;overflow:hidden;border:1px solid #c9c18c;border-radius:18px;padding:0;background:#e5d0ad;color:#3c291b;cursor:pointer;transition:transform .15s,border-color .15s,box-shadow .15s}
+.sp-pet-card:hover{transform:translateY(-2px);box-shadow:0 8px 18px #76532c1f}
+.sp-pet-card.selected{border:2px solid #e66c1d;box-shadow:0 0 0 2px #f9a75a44}
+.sp-pet-art{height:174px;display:grid;place-items:center;background:linear-gradient(145deg,#ecd7b8,#dfc49f)}
+.sp-pet-art img{width:100%;height:100%;object-fit:contain;padding:12px;filter:drop-shadow(0 7px 7px #58432c22)}
+.sp-pet-emoji{font-size:72px;line-height:1}
+.sp-pet-name{display:block;padding:10px 6px 11px;background:#e8cba7;font-size:15px;font-weight:900;text-align:center}
+.sp-check{position:absolute;right:9px;top:9px;width:25px;height:25px;display:none;place-items:center;border-radius:50%;background:#e96a16;color:#fff;font-weight:900;box-shadow:0 2px 6px #6e381d33}
+.sp-pet-card.selected .sp-check{display:grid}
+.sp-detail{border-left:1px solid rgba(145,94,53,.2);padding:18px 20px 22px;display:flex;flex-direction:column;align-items:center;background:linear-gradient(160deg,#e9c8a6,#e3bc95)}
+.sp-portrait{position:relative;width:min(100%,310px);aspect-ratio:.66;overflow:hidden;border:7px solid #bd8539;border-radius:23px;background:radial-gradient(circle at 50% 35%,#f9e7bc,#b2c4b4 54%,#536d72);box-shadow:0 7px 16px #5b3d292b,inset 0 0 0 2px #ffe4a4}
+.sp-portrait:before{content:"";position:absolute;inset:7px;border:2px solid #f8d78b;border-radius:14px;pointer-events:none;z-index:2}
+.sp-portrait:after{content:"✦  ✧  ✦";position:absolute;top:24%;left:0;right:0;text-align:center;color:#ffedb3;font-size:19px;letter-spacing:22px;opacity:.85;pointer-events:none}
+.sp-portrait-head{position:absolute;z-index:3;top:17px;left:15px;max-width:78%;padding:7px 13px;border:1px solid #e6c16c;border-radius:9px;background:linear-gradient(110deg,#2c4960,#182f48);color:#ffe3a1;font-weight:900;box-shadow:0 3px 7px #241b143d}
+.sp-portrait-art{position:absolute;inset:48px 13px 48px;display:grid;place-items:center}.sp-3d-stage{width:100%;height:100%;min-height:230px}.sp-static-preview{position:absolute;inset:0;display:grid;place-items:center}.sp-static-preview[hidden]{display:none}
+.sp-portrait-art img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 9px 10px #202a2d44)}
+.sp-portrait-emoji{font-size:112px;filter:drop-shadow(0 9px 10px #202a2d44)}
+.sp-portrait-foot{position:absolute;z-index:3;bottom:17px;left:50%;transform:translateX(-50%);white-space:nowrap;padding:7px 17px;border:1px solid #e6c16c;border-radius:999px;background:linear-gradient(110deg,#304f68,#1c334b);color:#ffe5a6;font-size:14px;font-weight:900}
+.sp-level{width:min(100%,310px);margin:14px 0 7px;display:flex;justify-content:space-between;gap:10px;color:#714927;font-size:13px;font-weight:900}
+.sp-progress{width:min(100%,310px);height:9px;overflow:hidden;border-radius:999px;background:#c9a47f}
+.sp-progress span{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#ffbd4d,#ed7118)}
+.sp-progress-note{width:min(100%,310px);margin-top:6px;color:#896a50;font-size:11px;text-align:right}
+.sp-edit{width:min(100%,310px);margin-top:15px}
+.sp-edit label{display:block;margin:0 0 6px;color:#68452c;font-size:12px;font-weight:800}
+.sp-name-input{width:100%;border:1px solid #c99b6d;border-radius:11px;padding:10px 12px;background:#f4dfc3;color:#54351e}
+.sp-primary{width:min(100%,310px);margin-top:10px;border:0;border-radius:14px;padding:13px 15px;background:linear-gradient(100deg,#f28a1d,#e45a08);color:#fff;font-size:16px;font-weight:900;box-shadow:0 5px 12px #9c4e1f2c}
+.sp-primary:disabled{opacity:.55;cursor:not-allowed}
+.sp-care-note{width:min(100%,310px);margin:8px 0 0;color:#84664b;font-size:11px;text-align:center}
+.sp-recent{margin-top:14px;padding:18px 20px;border:1px solid #d9b891;border-radius:18px;background:#f0d7b8}
+.sp-recent-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:7px}
+.sp-recent h3{margin:0;color:#5d3c22;font-size:16px;font-weight:900}
+.sp-recent a{color:#98500f;font-size:12px;font-weight:800;text-decoration:none}
+.sp-event{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid #d9b891;color:#63472e;font-size:13px}
+.sp-event small{display:block;margin-top:3px;color:#92765a}
+.sp-event b{color:#3d2a1c}
+.sp-empty{padding:14px 0;color:#92765a;font-size:13px}
+@media(max-width:980px){.sp-main{grid-template-columns:minmax(0,1.4fr) minmax(270px,.9fr)}.sp-pet-art{height:145px}}
+@media(max-width:720px){.sp-shell{padding:8px}.sp-window{border-radius:16px}.sp-head{padding:12px}.sp-head h2{font-size:17px}.sp-head-actions{gap:5px}.sp-outline{padding:7px 10px;font-size:12px}.sp-tabs{flex-wrap:nowrap;overflow-x:auto}.sp-main{grid-template-columns:1fr}.sp-gallery{padding:12px}.sp-pet-grid{grid-template-columns:repeat(2,minmax(0,1fr));max-height:460px}.sp-detail{border-left:0;border-top:1px solid #d4ae87}.sp-portrait{width:min(78%,290px)}}
 </style>
-<div class="sp-wrap">
-  <header class="sp-hero d-flex flex-wrap justify-content-between align-items-center gap-3">
-    <div><div class="small fw-bold text-primary">ZHIXU AI · MY PET WORLD</div><h2 class="fw-bold mt-2 mb-1">你的专属学习伙伴</h2><p class="sp-muted mb-0">{{ school.name }} · {{ classroom.grade }} {{ classroom.name }}</p></div>
-    <a class="btn btn-sm btn-outline-primary" href="{{ url_for('student_portal') }}">返回学习空间</a>
-  </header>
-  <div class="sp-grid">
-    <section class="sp-card">
-      <div class="sp-stage">
-        <div><div class="sp-mascot" id="student-pet-3d" aria-label="{{ pet.pet_name }}宠物形象" role="img" data-look='{{ pet_look3d|tojson|forceescape }}'>
-          {% if pet.pet_code=='cat' %}🐱{% elif pet.pet_code=='fox' %}🦊{% elif pet.pet_code=='panda' %}🐼{% elif pet.pet_code=='rabbit' %}🐰{% elif pet.pet_code=='unicorn' %}🦄{% elif pet.pet_code=='whale' %}🐳{% elif pet.pet_code=='dragon' %}🐉{% elif pet.pet_code=='deer' %}🦌{% else %}🐾{% endif %}
-        </div><h3 class="fw-bold mt-2 mb-1">{{ pet.pet_name }}</h3><div class="sp-muted">可以拖动宠物，看看它的正面、侧面和背面</div><div class="sp-muted">一直陪伴你学习和探索</div></div>
+<div class="sp-shell">
+  <section class="sp-window" aria-label="守护宠物中心">
+    <header class="sp-head">
+      <div class="sp-brand-icon" aria-hidden="true">😊</div>
+      <div><h2>为 {{ student.display_name }} 选择守护宠物</h2><p class="sp-sub">选择一个宠物陪伴学习成长</p></div>
+      <div class="sp-head-actions">
+        <a class="sp-outline" href="{{ url_for('student_pet_archive') }}">▣ 宠物成长档案</a>
+        <a class="sp-close" href="{{ url_for('student_portal') }}" aria-label="返回学习空间">×</a>
       </div>
-      <div class="d-flex justify-content-between align-items-center mt-3"><b>成长等级 Lv.{{ pet.level }}</b><span class="sp-muted">{{ pet.experience }} 成长经验</span></div>
-      <div class="sp-progress mt-2" role="progressbar" aria-label="距离下一级的成长进度" aria-valuenow="{{ progress_percent }}" aria-valuemin="0" aria-valuemax="100"><span style="width:{{ progress_percent }}%"></span></div>
-      <div class="sp-muted mt-2">距离下一级还需要 {{ experience_to_next }} 点经验。宠物不会因休息、请假或未完成任务而衰减或失去成长。</div>
-      <form method="post" class="mt-3">
-        <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
-        <input type="hidden" name="action" value="care">
-        <button class="sp-button w-100" type="submit" {% if today_cared %}disabled{% endif %}>{{ '今天已经打过招呼啦 ✨' if today_cared else '👋 和宠物打个招呼 · 成长 +1' }}</button>
-      </form>
-      <p class="sp-muted mt-2 mb-0">每天一次自愿互动，不设置连续签到压力，也不会扣除经验。</p>
-    </section>
-    <section class="sp-card">
-      <h3 class="fw-bold mb-1">装扮你的伙伴</h3><p class="sp-muted">选择喜欢的原创宠物形象，并给它取一个名字。</p>
-      <form method="post" class="mt-3">
-        <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
-        <input type="hidden" name="action" value="customize">
-        <label class="form-label fw-semibold" for="pet-code">宠物形象</label>
-        <select class="sp-select mb-3" id="pet-code" name="pet_code">
-          {% for code, choice in pet_choices.items() %}<option value="{{ code }}" {% if pet.pet_code==code %}selected{% endif %}>{{ choice[1] }} {{ choice[0] }}</option>{% endfor %}
-        </select>
-        <label class="form-label fw-semibold" for="pet-name">宠物昵称</label>
-        <input class="form-control" id="pet-name" name="pet_name" maxlength="20" minlength="1" required value="{{ pet.pet_name }}">
-        <button class="btn btn-outline-primary w-100 mt-3" type="submit">保存宠物设置</button>
-      </form>
-      <div class="mt-4 p-3 rounded-3" style="background:var(--primary-soft)">
-        <b>成长小约定</b><p class="sp-muted mb-0 mt-1">学习有节奏，休息也重要。宠物只记录积极互动，不用排名比较，也不会因为暂时离开而受到惩罚。</p>
-      </div>
-    </section>
-  </div>
-  <section class="sp-card mt-3">
-    <h3 class="fw-bold mb-2">最近的陪伴记录</h3>
-    {% for event in events %}
-      <div class="sp-event d-flex justify-content-between gap-3"><div><b>{{ event.description }}</b><div class="sp-muted">{{ event.created_at.strftime('%Y-%m-%d %H:%M') if event.created_at else '' }}</div></div><span class="text-success fw-semibold">+{{ event.experience_delta }} 经验</span></div>
-    {% else %}
-      <p class="sp-muted mb-0">还没有互动记录。你可以先和宠物打个招呼。</p>
-    {% endfor %}
+    </header>
+    <nav class="sp-tabs" aria-label="宠物分类">
+      {% for category in pet_categories %}
+        <button type="button" class="sp-tab{% if category.code==active_pet_category %} active{% endif %}"
+                data-pet-tab="{{ category.code }}" aria-pressed="{{ 'true' if category.code==active_pet_category else 'false' }}">
+          <span aria-hidden="true">{{ category.icon }}</span> {{ category.name }} <small>({{ category.codes|length }})</small>
+        </button>
+      {% endfor %}
+    </nav>
+    <div class="sp-main">
+      <section class="sp-gallery" aria-label="宠物图鉴">
+        <div class="sp-gallery-note"><span>挑选喜欢的伙伴，右侧可以预览专属形象</span><span>原创形象持续扩充 · 分类浏览</span></div>
+        {% for category in pet_categories %}
+          <div class="sp-pet-grid" data-pet-panel="{{ category.code }}" {% if category.code!=active_pet_category %}hidden{% endif %}>
+            {% for code in category.codes %}
+              {% set choice=pet_choices.get(code) %}
+              {% if choice %}
+                {% set image_code=pet_image_codes.get(code) %}
+                <button type="button" class="sp-pet-card{% if pet.pet_code==code %} selected{% endif %}"
+                        data-pet-code="{{ code }}" data-pet-name="{{ choice[0] }}"
+                        data-pet-emoji="{{ choice[1] }}"
+                        data-pet-image="{% if image_code %}{{ url_for('static', filename='pets/' ~ image_code ~ '/lv1.webp') }}{% endif %}"
+                        data-pet-look='{{ pet_preview_looks.get(code, {})|tojson|forceescape }}'
+                        aria-pressed="{{ 'true' if pet.pet_code==code else 'false' }}">
+                  <span class="sp-check" aria-hidden="true">✓</span>
+                  <span class="sp-pet-art">
+                    {% if image_code %}<img src="{{ url_for('static', filename='pets/' ~ image_code ~ '/lv1.webp') }}" alt="{{ choice[0] }}" loading="lazy">
+                    {% else %}<span class="sp-pet-emoji" aria-hidden="true">{{ choice[1] }}</span>{% endif %}
+                  </span>
+                  <span class="sp-pet-name">{{ choice[0] }}</span>
+                </button>
+              {% endif %}
+            {% endfor %}
+          </div>
+        {% endfor %}
+      </section>
+      <aside class="sp-detail" aria-label="当前宠物预览">
+        <div class="sp-portrait">
+          <div class="sp-portrait-head" id="sp-selected-title">{{ pet_choice[0] }}</div>
+          <div class="sp-portrait-art">
+            <div id="student-pet-3d" class="sp-3d-stage" role="img"
+                 aria-label="{{ pet.pet_name }} 的 3D 宠物形象"
+                 data-look='{{ pet_look3d|tojson|forceescape }}'></div>
+            <div id="sp-static-preview" class="sp-static-preview" hidden>
+              <img id="sp-selected-image" src="{% if pet_image_code %}{{ url_for('static', filename='pets/' ~ pet_image_code ~ '/lv1.webp') }}{% endif %}"
+                   alt="{{ pet_choice[0] }}" {% if not pet_image_code %}hidden{% endif %}>
+              <span class="sp-portrait-emoji" id="sp-selected-emoji" {% if pet_image_code %}hidden{% endif %}>{{ pet_choice[1] }}</span>
+            </div>
+          </div>
+          <div class="sp-portrait-foot">Lv.{{ pet.level }} · 学习伙伴</div>
+        </div>
+        <div class="sp-level"><span>成长等级 Lv.{{ pet.level }}</span><span>{{ pet.experience }} 经验</span></div>
+        <div class="sp-progress" role="progressbar" aria-label="宠物成长进度" aria-valuenow="{{ progress_percent }}" aria-valuemin="0" aria-valuemax="100"><span style="width:{{ progress_percent }}%"></span></div>
+        <div class="sp-progress-note">距离下一级还需要 {{ experience_to_next }} 点经验</div>
+        <form method="post" class="sp-edit" id="sp-customize-form">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
+          <input type="hidden" name="action" value="customize">
+          <input type="hidden" id="sp-selected-code" name="pet_code" value="{{ pet.pet_code }}">
+          <label for="sp-pet-name">给伙伴取一个喜欢的名字</label>
+          <input class="sp-name-input" id="sp-pet-name" name="pet_name" maxlength="20" minlength="1" required value="{{ pet.pet_name }}">
+          <button class="sp-primary" type="submit">确认选择并保存</button>
+        </form>
+        <form method="post" class="sp-edit">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
+          <input type="hidden" name="action" value="care">
+          <button class="sp-primary" type="submit" {% if today_cared %}disabled{% endif %}>{% if today_cared %}✓ 今天已经打过招呼啦{% else %}✧ 开始喂养 · 打个招呼{% endif %}</button>
+        </form>
+        <p class="sp-care-note">轻松互动就好。宠物不会因休息、请假或未完成任务而衰减或失去成长。</p>
+      </aside>
+    </div>
+  </section>
+  <section class="sp-recent">
+    <div class="sp-recent-head"><h3>最近的陪伴记录</h3><a href="{{ url_for('student_pet_archive') }}">查看完整成长档案 →</a></div>
+    {% for event in events[:5] %}
+      <div class="sp-event"><div><b>{{ event.description or '宠物成长互动' }}</b><small>{{ event.created_at.strftime('%Y-%m-%d %H:%M') if event.created_at else '' }}</small></div><strong style="color:#23834d">+{{ event.experience_delta }} 经验</strong></div>
+    {% else %}<div class="sp-empty">还没有成长记录。可以先和宠物打个招呼，开启第一条温暖的记录。</div>{% endfor %}
   </section>
 </div>
-
 <script src="{{ url_for('static', filename='vendor/three/three.min.js') }}?v=149"></script>
 <script src="{{ url_for('static', filename='pet3d.js') }}?v=3110"></script>
 <script>
-(function () {
-  var el = document.getElementById('student-pet-3d');
-  if (!el || !window.Pet3D || !Pet3D.ok()) return;
-  var fallback = el.textContent;
-  var handle = null;
-  try {
-    var look = JSON.parse(el.getAttribute('data-look') || '{}');
-    el.textContent = '';
-    handle = Pet3D.mount(el, look, {
-      zoom: 1.08,
-      drag: true,
-      sway: true,
-      onTap: function () { if (handle) handle.play('happy'); }
-    });
-    if (!handle) el.textContent = fallback;
-    else handle.play('happy');
-  } catch (e) {
-    el.textContent = fallback;
+(function(){
+  'use strict';
+  var tabs=Array.prototype.slice.call(document.querySelectorAll('[data-pet-tab]'));
+  var panels=Array.prototype.slice.call(document.querySelectorAll('[data-pet-panel]'));
+  var cards=Array.prototype.slice.call(document.querySelectorAll('[data-pet-code]'));
+  var codeInput=document.getElementById('sp-selected-code');
+  var nameInput=document.getElementById('sp-pet-name');
+  var title=document.getElementById('sp-selected-title');
+  var image=document.getElementById('sp-selected-image');
+  var emoji=document.getElementById('sp-selected-emoji');
+  var stage=document.getElementById('student-pet-3d');
+  var staticPreview=document.getElementById('sp-static-preview');
+  var previewHandle=null;
+  function showStatic(src,em,label){
+    stage.hidden=true;staticPreview.hidden=false;
+    if(src){image.src=src;image.alt=label||'宠物形象';image.hidden=false;emoji.hidden=true;}
+    else{image.removeAttribute('src');image.hidden=true;emoji.textContent=em||'🐾';emoji.hidden=false;}
   }
-  window.addEventListener('pagehide', function () {
-    if (handle) handle.destroy();
-    handle = null;
-  });
+  function mountPreview(look,src,em,label){
+    if(previewHandle){previewHandle.destroy();previewHandle=null;}
+    stage.innerHTML='';
+    var parsed=look;
+    if(typeof parsed==='string'){try{parsed=JSON.parse(parsed);}catch(e){parsed={};}}
+    if(window.Pet3D&&Pet3D.ok()&&parsed&&parsed.sp){
+      try{
+        stage.hidden=false;
+        previewHandle=Pet3D.mount(stage,parsed,{zoom:1.08,drag:true,sway:true,onTap:function(){if(previewHandle)previewHandle.play('happy');}});
+        if(previewHandle){staticPreview.hidden=true;previewHandle.play('happy');return;}
+      }catch(e){previewHandle=null;}
+    }
+    showStatic(src,em,label);
+  }
+  function selectCategory(code){
+    tabs.forEach(function(tab){var active=tab.dataset.petTab===code;tab.classList.toggle('active',active);tab.setAttribute('aria-pressed',active?'true':'false');});
+    panels.forEach(function(panel){panel.hidden=panel.dataset.petPanel!==code;});
+  }
+  function selectPet(card){
+    if(!card)return;
+    var code=card.dataset.petCode;
+    cards.forEach(function(item){var active=item.dataset.petCode===code;item.classList.toggle('selected',active);item.setAttribute('aria-pressed',active?'true':'false');});
+    codeInput.value=code;nameInput.value=card.dataset.petName||'小伙伴';title.textContent=card.dataset.petName||'学习伙伴';
+    mountPreview(card.dataset.petLook||'{}',card.dataset.petImage||'',
+      card.dataset.petEmoji||'🐾',card.dataset.petName||'宠物形象');
+  }
+  tabs.forEach(function(tab){tab.addEventListener('click',function(){selectCategory(tab.dataset.petTab);});});
+  cards.forEach(function(card){card.addEventListener('click',function(){selectPet(card);});});
+  var selected=cards.find(function(card){return card.dataset.petCode===codeInput.value;});
+  if(selected)selectPet(selected);
+  else mountPreview(stage.dataset.look||'{}','','🐾','宠物形象');
+  window.addEventListener('pagehide',function(){if(previewHandle){previewHandle.destroy();previewHandle=null;}});
 })();
 </script>
 {% endblock %}
