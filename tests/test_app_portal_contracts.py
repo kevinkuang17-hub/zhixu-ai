@@ -72,6 +72,18 @@ class AppPortalContractTests(unittest.TestCase):
         self.assertIn("{% if current_user.role not in ('parent', 'student') %}", template)
         self.assertIn("{% endif %}", template)
 
+
+    def test_unified_login_branding_is_role_neutral(self):
+        template = (ROOT / "templates" / "login.html").read_text(encoding="utf-8")
+        self.assertIn("{% block title %}统一登录{% endblock %}", template)
+        self.assertIn("<h1 id=\"loginTitle\">统一登录</h1>", template)
+        self.assertIn("登录知序 AI", template)
+        self.assertIn("系统将根据账号角色自动进入对应工作空间", template)
+        self.assertIn("ZHIXU AI · SMART EDUCATION PLATFORM", template)
+        self.assertNotIn("家长登录", template)
+        self.assertNotIn("进入家长中心", template)
+        self.assertNotIn("家长账号", template)
+
     def test_mysql_is_the_only_runtime_database(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         self.assertIn("生产数据库要求：MySQL 8.0", readme)
