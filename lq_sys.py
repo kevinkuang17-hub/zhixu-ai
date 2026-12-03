@@ -2641,9 +2641,11 @@ def student_pet_home():
         pet.school_id, pet.class_id = student.school_id, student.class_id
         pet.updated_at = A.get_local_now()
         db.session.commit()
-    events = ZhixuStudentPetEvent.query.filter_by(
+    event_query = ZhixuStudentPetEvent.query.filter_by(
         student_id=student.id, school_id=school.id
-    ).order_by(
+    )
+    event_count = event_query.count()
+    events = event_query.order_by(
         ZhixuStudentPetEvent.created_at.desc(), ZhixuStudentPetEvent.id.desc()
     ).limit(6).all()
     today_cared = ZhixuStudentPetEvent.query.filter_by(
@@ -2658,8 +2660,9 @@ def student_pet_home():
         pet_look3d=A.LQP2.look3d(
             STUDENT_PET_3D_CODES.get(pet.pet_code, 'ragdoll'),
             pet.level or 1, True, False, '', {}, 'happy'),
-        progress_percent=(pet.experience % 10) * 10,
-        experience_to_next=10 - (pet.experience % 10),
+        progress_percent=(100 if pet.level >= 50 else (pet.experience % 10) * 10),
+        experience_to_next=(0 if pet.level >= 50 else 10 - (pet.experience % 10)),
+        event_count=event_count,
         today_cared=today_cared
     )
 
