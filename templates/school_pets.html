@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}班级 AI 宠物活动 · {{ school.name }}{% endblock %}
+{% block page_title %}班级 AI 宠物活动{% endblock %}
+{% block content %}
+<style>
+.spw-wrap{max-width:1250px;margin:auto;padding:24px;color:var(--ink)}
+.spw-hero{padding:22px;border-radius:20px;border:1px solid var(--border);background:linear-gradient(120deg,var(--primary-soft),var(--surface))}
+.spw-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.spw-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:15px}
+.spw-muted{font-size:12px;color:var(--ink-soft)}
+.spw-pet{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;background:#edf4ff;font-size:32px;flex:0 0 auto}
+.spw-roster{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.spw-student{display:flex;align-items:center;gap:10px;border:1px solid var(--border);border-radius:14px;padding:11px}
+.spw-student label{display:flex;align-items:center;gap:10px;width:100%;cursor:pointer}
+.spw-input{border:1px solid var(--border);border-radius:10px;padding:9px;background:var(--surface);color:var(--ink);width:100%}
+.spw-log{border-top:1px solid var(--border);padding:12px 0}
+@media(max-width:800px){.spw-wrap{padding:14px}.spw-grid,.spw-roster{grid-template-columns:1fr}}
+</style>
+<div class="spw-wrap">
+  <header class="spw-hero d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <div><div class="small fw-bold text-primary">ZHIXU AI · CLASS PET STUDIO</div><h2 class="fw-bold mt-2 mb-1">班级 AI 宠物活动</h2><p class="spw-muted mb-0">{{ school.name }} · {{ selected.grade }} · {{ selected.name }}</p></div>
+    <a class="btn btn-sm btn-outline-primary" href="{{ url_for('school_detail', school_id=school.id) }}">返回学校工作台</a>
+  </header>
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3">
+    <div><b>选择班级</b><div class="spw-muted">教师仅能查看自己担任班主任或任课教师的班级</div></div>
+    <form method="get" class="d-flex gap-2">
+      <select class="form-select" name="class_id" onchange="this.form.submit()">
+        {% for cls in classes %}<option value="{{ cls.id }}" {% if cls.id==selected.id %}selected{% endif %}>{{ cls.grade }} · {{ cls.name }}</option>{% endfor %}
+      </select>
+      <noscript><button class="btn btn-outline-primary">切换</button></noscript>
+    </form>
+  </div>
+  <section class="spw-card mt-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+      <div><h3 class="fw-bold mb-1">给学生的宠物伙伴送上鼓励</h3><p class="spw-muted mb-0">选择参与学生，记录积极表现；每人获得 1–3 点成长经验。</p></div>
+      <span class="badge text-bg-light">{{ students|length }} 名在籍学生</span>
+    </div>
+    <form method="post" id="pet-activity-form">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
+      <input type="hidden" name="activity_nonce" value="{{ activity_nonce }}">
+      <input type="hidden" name="class_id" value="{{ selected.id }}">
+      <div class="d-flex flex-wrap gap-2 align-items-end mb-3">
+        <div style="flex:1 1 240px"><label class="form-label fw-semibold" for="activity-title">活动名称</label><input class="spw-input" id="activity-title" name="title" maxlength="100" minlength="2" required placeholder="例如：小组合作、课堂互助、勇敢尝试"></div>
+        <div style="flex:0 0 180px"><label class="form-label fw-semibold" for="activity-exp">每人经验</label><select class="spw-input" id="activity-exp" name="experience_reward"><option value="1">+1 成长经验</option><option value="2">+2 成长经验</option><option value="3">+3 成长经验</option></select></div>
+      </div>
+      <label class="form-label fw-semibold" for="activity-desc">活动说明（选填）</label>
+      <input class="spw-input mb-3" id="activity-desc" name="description" maxlength="240" placeholder="记录本次活动的积极表现，不写学生隐私信息">
+      <div class="d-flex justify-content-between flex-wrap gap-2 align-items-center mb-2">
+        <b>选择参与学生</b>
+        <label class="spw-muted"><input type="checkbox" id="select-all-pets"> 全选本班</label>
+      </div>
+      <div class="spw-roster">
+        {% for student in students %}
+          {% set pet=pet_by_student.get(student.id) %}
+          <div class="spw-student">
+            <label>
+              <input type="checkbox" class="pet-student-check" name="student_ids" value="{{ student.id }}">
+              <span class="spw-pet">
+                {% if pet and pet.pet_code=='cat' %}🐱{% elif pet and pet.pet_code=='fox' %}🦊{% elif pet and pet.pet_code=='panda' %}🐼{% elif pet and pet.pet_code=='rabbit' %}🐰{% elif pet and pet.pet_code=='unicorn' %}🦄{% elif pet and pet.pet_code=='whale' %}🐳{% elif pet and pet.pet_code=='dragon' %}🐉{% elif pet and pet.pet_code=='deer' %}🦌{% else %}🥚{% endif %}
+              </span>
+              <span class="flex-grow-1"><b>{{ student.display_name }}</b><span class="spw-muted d-block">{% if pet %}{{ pet.pet_name }} · Lv.{{ pet.level }} · {{ pet.experience }} 经验{% else %}尚未开启宠物 · 将自动创建伙伴{% endif %}</span></span>
+            </label>
+          </div>
+        {% else %}
+          <p class="spw-muted">本班目前没有符合条件的在籍学生。</p>
+        {% endfor %}
+      </div>
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
+        <span class="spw-muted">活动只增加成长经验，不扣分、不设排名，不因休息或请假惩罚学生。</span>
+        <button class="btn btn-primary" type="submit" {% if not students %}disabled{% endif %}>记录鼓励活动并发放经验</button>
+      </div>
+    </form>
+  </section>
+  <section class="spw-card mt-3">
+    <h3 class="fw-bold mb-2">本班最近的宠物活动</h3>
+    {% for activity in activities %}
+      <div class="spw-log d-flex flex-wrap justify-content-between gap-2"><div><b>{{ activity.title }}</b><div class="spw-muted">{{ activity.description or '班级鼓励活动' }} · {{ activity.created_at.strftime('%Y-%m-%d %H:%M') if activity.created_at else '' }}</div></div><div class="text-end"><b class="text-success">每人 +{{ activity.experience_reward }} 经验</b><div class="spw-muted">{{ activity.student_count }} 名学生参与</div></div></div>
+    {% else %}
+      <p class="spw-muted mb-0">还没有班级宠物活动记录。</p>
+    {% endfor %}
+  </section>
+</div>
+<script>
+(function(){
+  var all=document.getElementById('select-all-pets');
+  if(all)all.addEventListener('change',function(){document.querySelectorAll('.pet-student-check').forEach(function(x){x.checked=all.checked;});});
+  var form=document.getElementById('pet-activity-form');
+  if(form)form.addEventListener('submit',function(e){
+    var chosen=document.querySelectorAll('.pet-student-check:checked').length;
+    if(!chosen){e.preventDefault();alert('请至少选择一名参与学生。');return;}
+    if(chosen>100){e.preventDefault();alert('一次最多选择 100 名学生。');return;}
+    if(!window.confirm('确认记录本次鼓励活动，并为 '+chosen+' 名学生发放成长经验？'))e.preventDefault();
+  });
+})();
+</script>
+{% endblock %}

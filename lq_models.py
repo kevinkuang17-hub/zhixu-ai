@@ -1296,6 +1296,33 @@ class ZhixuStudentPetProfile(db.Model):
     student = db.relationship('ZhixuSchoolStudent', foreign_keys=[student_id])
 
 
+
+
+class ZhixuStudentPetActivity(db.Model):
+    """Teacher-created positive class activity that awards bounded, auditable pet experience."""
+    __tablename__ = 'zhixu_student_pet_activity'
+    __table_args__ = (
+        db.UniqueConstraint('idempotency_key', name='uq_zhixu_student_pet_activity_request'),
+        db.CheckConstraint('experience_reward >= 1 AND experience_reward <= 3',
+                           name='ck_zhixu_student_pet_activity_reward'),
+        db.CheckConstraint('student_count >= 1 AND student_count <= 100',
+                           name='ck_zhixu_student_pet_activity_count'),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    school_id = db.Column(db.Integer, db.ForeignKey('zhixu_school.id'), nullable=False, index=True)
+    class_id = db.Column(db.Integer, db.ForeignKey('zhixu_school_class.id'), nullable=False, index=True)
+    teacher_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False, index=True)
+    title = db.Column(db.String(100), nullable=False)
+    description = db.Column(db.String(240), nullable=False, default='')
+    experience_reward = db.Column(db.Integer, nullable=False, default=1)
+    student_count = db.Column(db.Integer, nullable=False, default=1)
+    idempotency_key = db.Column(db.String(64), nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=local_now, index=True)
+    school = db.relationship('ZhixuSchool', foreign_keys=[school_id])
+    classroom = db.relationship('ZhixuSchoolClass', foreign_keys=[class_id])
+    teacher = db.relationship('User', foreign_keys=[teacher_id])
+
+
 class ZhixuStudentPetEvent(db.Model):
     """Append-only, idempotent school pet activity ledger; no punitive decay events."""
     __tablename__ = 'zhixu_student_pet_event'
