@@ -38,7 +38,7 @@ class WebsiteIntelligenceValidationTests(unittest.TestCase):
         self.assertEqual(url, "https://example.com/pet/archive?tab=history")
         for value in (
             "https://evil.example/pet", "http://example.com/pet",
-            "https://example.com/admin", "https://example.com/pet/../admin",
+            "https://example.com/admin", "https://example.com/pet/../admin", "https://example.com/student/12345/pet",
             "https://user@example.com/pet",
         ):
             with self.subTest(value=value), self.assertRaises(ValueError):
