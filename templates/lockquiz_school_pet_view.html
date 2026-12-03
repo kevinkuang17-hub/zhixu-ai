@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<title>知序 AI · 学校宠物</title>
+<style>
+:root{color-scheme:light;font-family:"Microsoft YaHei UI","PingFang SC",system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 50% 35%,#fff 0,#eff6ff 48%,#e7edff 100%);color:#1e293b}
+.wrap{width:min(760px,100%);text-align:center}
+.kicker{font-size:12px;letter-spacing:.18em;font-weight:800;color:#356fd6}
+h1{font-size:clamp(24px,4vw,36px);margin:10px 0 4px}
+.sub{color:#64748b;font-size:14px}
+.stage{margin:24px auto 18px;width:min(460px,82vw);height:min(430px,70vh);min-height:280px;border:1px solid #dce7fa;border-radius:32px;background:radial-gradient(circle at 50% 42%,#fff 0,#f1f6ff 54%,#e8edff 100%);box-shadow:0 24px 65px #4f70a51c;display:grid;place-items:center;overflow:hidden}
+.mascot{width:100%;height:100%;display:grid;place-items:center;font-size:112px;touch-action:pan-y}
+.stats{display:flex;justify-content:center;gap:12px;flex-wrap:wrap}
+.pill{border:1px solid #dce7fa;background:#fff;border-radius:999px;padding:10px 16px;font-weight:700;color:#315b9e}
+.note{margin:18px auto 0;max-width:560px;color:#64748b;font-size:13px;line-height:1.8}
+</style>
+<script src="{{ url_for('static', filename='vendor/three/three.min.js') }}?v=149"></script>
+<script src="{{ url_for('static', filename='pet3d.js') }}?v=3110"></script>
+</head>
+<body>
+<main class="wrap">
+  <div class="kicker">ZHIXU AI · SCHOOL PET COMPANION</div>
+  <h1>{{ pet_name }}</h1>
+  <div class="sub">你的学习伙伴 · 电脑端只读展示</div>
+  <section class="stage">
+    <div class="mascot" id="school-pet-3d" role="img" aria-label="{{ pet_name }}" data-look='{{ pet_look3d|tojson|forceescape }}'>{{ pet_emoji }}</div>
+  </section>
+  <div class="stats">
+    <span class="pill">成长等级 Lv.{{ pet_level }}</span>
+    <span class="pill">{{ pet_experience }} 成长经验</span>
+  </div>
+  <p class="note">宠物形象、等级和经验来自知序 AI 服务端 MySQL。此页面仅展示，不提供经验修改、喂养或奖励操作。学习与休息保持平衡，宠物会一直陪伴你。</p>
+</main>
+<script>
+(function(){
+  var el=document.getElementById('school-pet-3d');
+  if(!el||!window.Pet3D||!Pet3D.ok())return;
+  var fallback=el.textContent,handle=null;
+  try{
+    var look=JSON.parse(el.getAttribute('data-look')||'{}');
+    el.textContent='';
+    handle=Pet3D.mount(el,look,{zoom:1.12,drag:true,sway:true});
+    if(!handle)el.textContent=fallback;else handle.play('happy');
+  }catch(e){el.textContent=fallback}
+  window.addEventListener('pagehide',function(){if(handle)handle.destroy();handle=null});
+})();
+</script>
+</body>
+</html>
