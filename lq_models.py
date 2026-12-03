@@ -179,6 +179,8 @@ class ZhixuEngineeringTask(db.Model):
     github_head_sha = db.Column(db.String(64))
     github_pr_updated_at = db.Column(db.DateTime)
     github_synced_at = db.Column(db.DateTime)
+    github_sync_failures = db.Column(db.Integer, nullable=False, default=0)
+    github_sync_next_retry_at = db.Column(db.DateTime)
     created_by = db.Column(db.Integer, nullable=False)
     updated_by = db.Column(db.Integer, nullable=False)
     created_at = db.Column(db.DateTime, nullable=False, default=local_now)
@@ -221,6 +223,15 @@ class ZhixuEngineeringRisk(db.Model):
     @property
     def risk_score(self):
         return int(self.probability or 0) * int(self.impact or 0)
+
+
+class ZhixuJobLease(db.Model):
+    """MySQL-backed distributed lease for cross-process and cross-host jobs."""
+    __tablename__ = 'zhixu_job_lease'
+    lease_key = db.Column(db.String(100), primary_key=True)
+    owner_token = db.Column(db.String(64), nullable=False)
+    expires_at = db.Column(db.DateTime, nullable=False, index=True)
+    updated_at = db.Column(db.DateTime, nullable=False)
 
 
 class LoginTicket(db.Model):
