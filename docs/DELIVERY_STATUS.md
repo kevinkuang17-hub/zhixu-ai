@@ -233,3 +233,12 @@
 - 数据来自版本化 JSON 登记文件；12 个模块初始为未评估，10 项指标当前未接入真实数据源，因此数值为空。
 - 新增应用门户契约测试，验证管理员边界、登记文件读取、未评估与暂无数据提示。
 - 本批只读，不修改业务记录、学校/学生数据或生产设置；尚未部署。
+
+
+## Batch 48 合并状态更新（2026-12-03）
+
+- PR #76 已 squash 合并至 main，提交 `eac975cf882904f153d81a9c8f86e9763805c545`。
+- PR Run #385 的源码检查、治理/应用契约测试、MySQL 8、Windows/macOS/Linux、Chrome 构建及 Windows/Chrome 产物清单验证全部通过。
+- Chrome Web Store 提交、正式 GitHub Release 和 VPS 部署在 PR Run #385 中为 skipped；PR 合并后的 main Run #386 正在执行发布流程，VPS 部署仍保持 skipped。
+- 工程治理驾驶舱已进入 main；当前只展示治理登记基线，不冒充实时项目/CI/部署指标，也不提供成熟度等级写入。
+- PR #75 因包含已合并治理提交而关闭为 superseded；其有效 Batch 48 改动已在 PR #76 基于最新 main 重建，无功能范围丢失。
