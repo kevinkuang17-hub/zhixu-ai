@@ -56,5 +56,44 @@ class EngineeringManagementContractTests(unittest.TestCase):
         self.assertIn("high_risks", template)
 
 
+    def test_task_and_risk_lifecycle_updates_validate_owners_dates_and_github_links(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        models = (ROOT / "lq_models.py").read_text(encoding="utf-8")
+        for marker in ("engineering_task_update_api", "engineering_risk_update_api"):
+            self.assertIn("def " + marker + "(", source)
+        for field in ("github_repo", "github_pr_number", "github_ci_url", "github_ci_status", "blocked_reason"):
+            self.assertIn(field, models)
+            self.assertIn(field, source)
+        self.assertIn("owner_not_active", source)
+        self.assertIn("invalid_due_at", source)
+        self.assertIn("invalid_github_ci_url", source)
+
+    def test_risk_close_and_reopen_require_auditable_reasons(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        self.assertIn("resolution_required", source)
+        self.assertIn("reopen_reason_required", source)
+        self.assertIn("resolved_at", source)
+        self.assertIn("resolved_by", source)
+        self.assertIn("invalid_risk_transition", source)
+
+    def test_governance_dashboard_has_csrf_protected_operational_forms(self):
+        template = (ROOT / "templates" / "zhixu" / "engineering_governance.html").read_text(encoding="utf-8")
+        self.assertIn("eg-task-create", template)
+        self.assertIn("eg-risk-create", template)
+        self.assertIn("X-CSRF-Token", template)
+        self.assertIn("api('/api/admin/engineering/tasks'", template)
+        self.assertIn("api('/api/admin/engineering/risks'", template)
+        self.assertIn("不代表已自动从 GitHub 拉取实时状态", template)
+
+    def test_blocked_task_requires_a_reason_and_reopening_clears_it(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        start = source.index("def engineering_task_transition_api(")
+        end = source.index("\n\n@app.route", start)
+        block = source[start:end]
+        self.assertIn("blocked_reason_required", block)
+        self.assertIn("row.blocked_reason = ''", block)
+
+
+
 if __name__ == "__main__":
     unittest.main()
