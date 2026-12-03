@@ -1,7 +1,9 @@
 {
   "name": "知序 AI",
-  "tagline": "智慧教育 · 家庭学习管理平台",
+  "tagline": "统一智慧教育平台",
   "extensionSuffix": "智能阅卷助手",
   "websiteUrl": "https://portal.aikstar.com",
-  "appId": "cc.zhixu.ai"
+  "appId": "cc.zhixu.ai",
+  "desktopProduct": "知序 AI 电脑学习助手",
+  "desktopProductEn": "Zhixu AI Desktop Assistant"
 }
