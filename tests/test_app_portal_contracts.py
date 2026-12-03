@@ -40,6 +40,22 @@ class AppPortalContractTests(unittest.TestCase):
         template = (ROOT / "templates" / "admin_system_center.html").read_text(encoding="utf-8")
         self.assertIn("url_for('school_center')", template)
 
+    def test_engineering_governance_dashboard_is_admin_only_and_evidence_first(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        start = source.index("def engineering_governance_dashboard():")
+        end = source.index("@app.route", start)
+        route = source[start:end]
+        self.assertIn("@app.route('/admin/engineering-governance')", source)
+        self.assertIn("if current_user.role != 'admin':", route)
+        self.assertIn("module-maturity-register.json", route)
+        self.assertIn("metric-catalog.json", route)
+        self.assertIn("Cache-Control", route)
+        template = (ROOT / "templates" / "zhixu" / "engineering_governance.html").read_text(encoding="utf-8")
+        self.assertIn("未评估", template)
+        self.assertIn("暂无真实数据", template)
+        self.assertIn("六化", template)
+        self.assertIn("七级", template)
+
     def test_mysql_is_the_only_runtime_database(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         self.assertIn("生产数据库要求：MySQL 8.0", readme)
