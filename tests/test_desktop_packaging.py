@@ -96,6 +96,28 @@ class DesktopPackagingTests(unittest.TestCase):
         self.assertIn("Terms of Service", source)
         self.assertIn("Privacy Policy", source)
 
+    def test_desktop_onboarding_persists_theme_and_shares_it_with_webview(self):
+        source = (ROOT / "desktop/main.js").read_text(encoding="utf-8")
+        self.assertIn("function validTheme(value)", source)
+        self.assertIn("id=\"theme\"", source)
+        self.assertIn("zhixu-consent://theme", source)
+        self.assertIn("saveConfig({ ...cfg, theme: selected })", source)
+        self.assertIn("name: 'zhixu_theme'", source)
+        self.assertIn("theme: validTheme(cfg.theme || theme)", source)
+        self.assertIn("createMainWindow(url, locale, cfg.theme)", source)
+        for mode in ("blue", "eye", "dark", "system"):
+            with self.subTest(mode=mode):
+                self.assertIn("'" + mode + "'", source)
+
+    def test_web_theme_reads_desktop_cookie_fallback_and_persists_both_preferences(self):
+        source = (ROOT / "static/zhixu_theme.js").read_text(encoding="utf-8")
+        self.assertIn('var storageKey = "zhixu-theme"', source)
+        self.assertIn('var cookieKey = "zhixu_theme"', source)
+        self.assertIn("function readCookie()", source)
+        self.assertIn("localStorage.getItem(storageKey)", source)
+        self.assertIn("document.cookie = cookieKey", source)
+        self.assertIn("window.zhixuSetTheme", source)
+
     def test_chrome_extension_has_localized_metadata_and_language_selector(self):
         root = ROOT / "chrome-extension/ai-grading-extension"
         manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
