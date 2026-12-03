@@ -84,8 +84,10 @@ class WebsiteIntelligenceWorkerTests(unittest.TestCase):
         dockerfile = (root / "Dockerfile.wsi-worker").read_text(encoding="utf-8")
         requirements = (root / "requirements-wsi-worker.txt").read_text(encoding="utf-8")
         self.assertIn("zhixu-wsi-worker:", compose)
-        self.assertIn("zhixu_wsi_data:/data/wsi", compose)
+        self.assertIn("./data/website-intelligence:/data/wsi", compose)
         self.assertIn("Dockerfile.wsi-worker", compose)
+        self.assertIn("--healthcheck", compose)
+        self.assertIn("cap_add:", compose)
         self.assertIn("playwright install --with-deps chromium", dockerfile)
         self.assertIn("playwright", requirements)
         self.assertNotIn("ports:", compose[compose.index("zhixu-wsi-worker:"):compose.index("zhixu-web:")])
@@ -97,6 +99,16 @@ class WebsiteIntelligenceWorkerTests(unittest.TestCase):
         self.assertIn("demo_data_confirmation_required", source)
         self.assertNotIn("storage_state", source)
         self.assertNotIn("cookies()", source)
+
+    def test_production_deploy_builds_starts_and_health_checks_the_worker(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        deploy = (root / "ops" / "zhixu-deploy-root.sh").read_text(encoding="utf-8")
+        self.assertIn("docker compose build zhixu-web zhixu-wsi-worker", deploy)
+        self.assertIn("docker compose up -d --no-deps zhixu-wsi-worker", deploy)
+        self.assertIn("worker_healthy", deploy)
+        self.assertIn("data/website-intelligence", deploy)
+        self.assertIn("docker compose stop zhixu-wsi-worker", deploy)
 
 
 if __name__ == "__main__":
