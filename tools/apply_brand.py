@@ -69,16 +69,16 @@ def apply_brand(root=ROOT, name=None, build_number=None):
     update_locale(
         extension_root / "_locales" / "zh_CN" / "messages.json",
         {
-            "extName": {"message": f"{product_name} {suffix}"},
-            "extShortName": {"message": product_name[:12]},
-            "extDescription": {"message": f"{product_name} 官方阅卷扩展；阅卷记录统一保存至 {product_name}。"},
+            "extName": f"{product_name} {suffix}",
+            "extShortName": product_name[:12],
+            "extDescription": f"{product_name} 官方阅卷扩展；阅卷记录统一保存至 {product_name}。",
         },
     )
     update_locale(
         extension_root / "_locales" / "en" / "messages.json",
         {
-            "extName": {"message": f"{english_name} Grading Assistant"},
-            "extShortName": {"message": english_name[:12]},
+            "extName": f"{english_name} Grading Assistant",
+            "extShortName": english_name[:12],
             "extDescription": {
                 "message": f"Official {english_name} grading extension. Grading records are securely synchronized with {english_name}."
             },
