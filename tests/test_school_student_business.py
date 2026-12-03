@@ -250,7 +250,7 @@ class SchoolStudentBusinessTests(unittest.TestCase):
         self.assertIn("school_pending_grading=school_pending_grading", workbench)
 
     def test_teacher_and_student_workspaces_are_role_separated(self):
-        self.assertIn("if current_user.role == 'student':", self.source("zhixu_teacher_workbench"))
+        self.assertIn("if current_user.role in ('student', 'parent'):", self.source("zhixu_teacher_workbench"))
         self.assertIn("if current_user.role == 'student':", self.source("school_center"))
         self.assertIn("current_user.role != 'student'", self.source("student_portal"))
 
@@ -446,7 +446,7 @@ class SchoolStudentBusinessTests(unittest.TestCase):
         self.assertIn("zhixu_parent_auth_stamp", gate)
         self.assertIn("'parent_portal', 'parent_change_password', 'parent_bind_invite'", gate)
         self.assertIn("abort(403)", gate)
-        self.assertNotIn("'app_portal'", gate)
+        self.assertIn("'app_portal'", gate)
         self.assertIn("'std_js'", gate)
         self.assertIn("'std_css'", gate)
         change = self.source("parent_change_password")
