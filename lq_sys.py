@@ -3359,6 +3359,8 @@ def _wsi_target_payload(row):
         'authorization_expires_at': row.authorization_expires_at.isoformat()
             if row.authorization_expires_at else None,
         'is_active': bool(row.is_active),
+        'is_expired': bool(row.authorization_expires_at and row.authorization_expires_at < A.get_local_now()),
+        'is_usable': bool(row.is_active and (not row.authorization_expires_at or row.authorization_expires_at >= A.get_local_now())),
         'created_at': row.created_at.isoformat() if row.created_at else None,
     }
 
@@ -3400,7 +3402,7 @@ def website_intelligence_targets_api():
     data = request.get_json(silent=True) or {}
     try:
         origin = normalize_origin(data.get('origin'))
-        prefixes = normalize_path_prefixes(data.get('path_prefixes') or ['/'])
+        prefixes = normalize_path_prefixes(data.get('path_prefixes'))
     except ValueError as exc:
         return jsonify(ok=False, error=str(exc)), 400
     authorization_note = str(data.get('authorization_note') or '').strip()
@@ -3501,7 +3503,7 @@ def website_intelligence_jobs_api():
     if target.authorization_expires_at and target.authorization_expires_at < now:
         return jsonify(ok=False, error='authorization_expired'), 403
     try:
-        prefixes = normalize_path_prefixes(json.loads(target.path_prefixes_json or '["/"]'))
+        prefixes = normalize_path_prefixes(json.loads(target.path_prefixes_json or '[]'))
         start_url = normalize_capture_url(data.get('start_url'), target.origin, prefixes)
         max_pages, max_depth = validate_job_limits(
             data.get('max_pages', 30), data.get('max_depth', 2))
