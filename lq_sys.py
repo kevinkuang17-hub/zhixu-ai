@@ -39,8 +39,8 @@ from teacher_planner import normalize_lesson_request, build_lesson_prompt
 from teacher_question_generator import normalize_question_request, build_question_prompt, parse_question_response
 from teacher_analytics import build_learning_analytics
 from grading_review import normalize_review_score
-from zhixu_pet_archive import (build_growth_badges, build_month_calendar,
-                               parse_archive_day, parse_archive_month)
+from zhixu_pet_archive import (build_growth_badges, build_growth_report,
+                               build_month_calendar, parse_archive_day, parse_archive_month)
 
 app = A.app
 log = A.log
@@ -2622,6 +2622,40 @@ def student_pet_archive():
         ZhixuStudentPetEvent.created_at >= month_start_dt,
         ZhixuStudentPetEvent.created_at < next_month_start_dt
     ).group_by(func.date(ZhixuStudentPetEvent.created_at)).all()
+
+    week_start = today - timedelta(days=today.weekday())
+    week_end = today + timedelta(days=1)
+    week_start_dt = datetime(week_start.year, week_start.month, week_start.day)
+    week_end_dt = datetime(week_end.year, week_end.month, week_end.day)
+    weekly_daily_rows = db.session.query(
+        func.date(ZhixuStudentPetEvent.created_at),
+        func.count(ZhixuStudentPetEvent.id),
+        func.coalesce(func.sum(ZhixuStudentPetEvent.experience_delta), 0)
+    ).filter(
+        ZhixuStudentPetEvent.student_id == student.id,
+        ZhixuStudentPetEvent.school_id == school.id,
+        ZhixuStudentPetEvent.created_at >= week_start_dt,
+        ZhixuStudentPetEvent.created_at < week_end_dt
+    ).group_by(func.date(ZhixuStudentPetEvent.created_at)).all()
+
+    def event_type_counts(period_start_dt, period_end_dt):
+        return base_query.filter(
+            ZhixuStudentPetEvent.created_at >= period_start_dt,
+            ZhixuStudentPetEvent.created_at < period_end_dt
+        ).with_entities(
+            ZhixuStudentPetEvent.event_type,
+            func.count(ZhixuStudentPetEvent.id)
+        ).group_by(ZhixuStudentPetEvent.event_type).all()
+
+    weekly_report = build_growth_report(
+        week_start, week_end, weekly_daily_rows,
+        event_type_counts(week_start_dt, week_end_dt), today, "本周成长报告"
+    )
+    monthly_report = build_growth_report(
+        month_start, next_month_start, daily_rows,
+        event_type_counts(month_start_dt, next_month_start_dt), today, "本月成长报告"
+    )
+
     selected_day = parse_archive_day(request.args.get('day'), month_start, today)
     event_query = base_query
     if selected_day:
@@ -2661,6 +2695,7 @@ def student_pet_archive():
         school=school, classroom=classroom, pet=pet, events=events,
         record_count=record_count, total_record_count=total_record_count,
         growth_badges=growth_badges,
+        weekly_report=weekly_report, monthly_report=monthly_report,
         page=page, total_pages=total_pages, first_event=first_event,
         calendar=calendar, selected_day=selected_day,
         selected_day_label=selected_day_label,
