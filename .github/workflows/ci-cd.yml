@@ -281,7 +281,7 @@ jobs:
           }
           assert wsi_tables <= set(inspect(engine).get_table_names())
           wsi_job_columns = {c["name"] for c in inspect(engine).get_columns("zhixu_website_capture_job")}
-          assert {"job_key", "target_id", "status", "lease_expires_at", "manifest_key", "demo_data_confirmed"} <= wsi_job_columns
+          assert {"job_key", "target_id", "status", "lease_expires_at", "next_attempt_at", "manifest_key", "demo_data_confirmed"} <= wsi_job_columns
           print("Website Intelligence MySQL 8 v4 migration OK; two consecutive runs are idempotent.")
 
 
