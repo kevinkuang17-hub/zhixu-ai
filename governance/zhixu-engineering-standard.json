@@ -1,0 +1,191 @@
+{
+  "standard_id": "ZHIXU-GOV-001",
+  "version": "1.0.0",
+  "effective_date": "2026-12-03",
+  "scope": [
+    "product",
+    "web",
+    "api",
+    "database",
+    "teacher_workspace",
+    "school_workspace",
+    "regional_workspace",
+    "academic_workspace",
+    "student_workspace",
+    "parent_workspace",
+    "ai_pet",
+    "electron_desktop",
+    "windows_lockquiz_agent",
+    "chrome_extension",
+    "devops",
+    "security",
+    "data",
+    "ai_operations",
+    "support"
+  ],
+  "principles": [
+    "single_source_of_truth",
+    "evidence_over_claims",
+    "secure_by_default",
+    "privacy_by_design",
+    "human_oversight_for_education_decisions",
+    "backward_compatible_migrations",
+    "no_production_change_without_authorization"
+  ],
+  "six_dimensions": [
+    {
+      "id": "standardization",
+      "name": "标准化",
+      "required_evidence": [
+        "architecture_or_module_spec",
+        "api_and_data_contract",
+        "coding_and_ui_conventions",
+        "versioned_documentation"
+      ]
+    },
+    {
+      "id": "normalization",
+      "name": "规范化",
+      "required_evidence": [
+        "workflow_and_state_transitions",
+        "role_and_approval_rules",
+        "audit_and_exception_handling",
+        "definition_of_ready_and_done"
+      ]
+    },
+    {
+      "id": "refinement",
+      "name": "精细化",
+      "required_evidence": [
+        "work_breakdown_and_owner",
+        "acceptance_criteria",
+        "risk_and_dependency_register",
+        "quality_and_cost_measurement_definition"
+      ]
+    },
+    {
+      "id": "informatization",
+      "name": "信息化",
+      "required_evidence": [
+        "authoritative_data_source",
+        "identity_and_permission_scope",
+        "event_or_audit_trace",
+        "integration_contract"
+      ]
+    },
+    {
+      "id": "visualization",
+      "name": "可视化",
+      "required_evidence": [
+        "real_data_source",
+        "metric_definition_and_owner",
+        "refresh_time_and_sample_size",
+        "role_scoped_dashboard_or_report"
+      ]
+    },
+    {
+      "id": "intelligence",
+      "name": "智能化",
+      "required_evidence": [
+        "explainable_rule_or_model",
+        "confidence_or_limitation",
+        "human_override_and_feedback",
+        "monitoring_and_safe_fallback"
+      ]
+    }
+  ],
+  "maturity_levels": [
+    {
+      "level": 1,
+      "name": "标准化",
+      "exit_gate": [
+        "approved_baseline_standards",
+        "versioned_templates_and_contracts",
+        "critical_assets_have_owners"
+      ]
+    },
+    {
+      "level": 2,
+      "name": "流程化",
+      "exit_gate": [
+        "key_workflows_have_states_and_owners",
+        "approval_and_exception_paths_are_tested",
+        "audit_trail_is_available"
+      ]
+    },
+    {
+      "level": 3,
+      "name": "信息化",
+      "exit_gate": [
+        "core_workflows_run_in_authoritative_systems",
+        "identity_and_scope_checks_are_enforced_server_side",
+        "integrations_have_versioned_contracts"
+      ]
+    },
+    {
+      "level": 4,
+      "name": "数字化",
+      "exit_gate": [
+        "metrics_have_formula_owner_source_and_refresh_sla",
+        "data_quality_and_lineage_are_measured",
+        "dashboards_are_role_scoped_and_privacy_safe"
+      ]
+    },
+    {
+      "level": 5,
+      "name": "数智化",
+      "exit_gate": [
+        "analytics_join_business_context_and_governed_data",
+        "recommendations_show_evidence_and_limitations",
+        "decision_outcomes_are_reviewed"
+      ]
+    },
+    {
+      "level": 6,
+      "name": "智能化",
+      "exit_gate": [
+        "automations_have_guardrails_and_kill_switches",
+        "alerts_have_owner_and_response_sla",
+        "automation_quality_and_failure_rates_are_monitored"
+      ]
+    },
+    {
+      "level": 7,
+      "name": "AI化",
+      "exit_gate": [
+        "ai_workflows_have_eval_and_versioning",
+        "sensitive_actions_require_authorized_human_approval",
+        "model_cost_privacy_security_and_rollback_are_governed"
+      ]
+    }
+  ],
+  "delivery_states": [
+    "proposed",
+    "ready",
+    "in_progress",
+    "in_review",
+    "ci_passed",
+    "merged",
+    "released",
+    "deployed",
+    "accepted",
+    "blocked",
+    "deferred"
+  ],
+  "release_gates": [
+    "automated_tests_pass",
+    "mysql8_schema_pass",
+    "authorization_and_privacy_review",
+    "migration_and_rollback_review",
+    "artifact_integrity_verified",
+    "release_notes_and_task_register_updated",
+    "production_deployment_explicitly_authorized"
+  ],
+  "prohibited_claims": [
+    "ci_passed_is_not_production_accepted",
+    "release_created_is_not_production_deployed",
+    "build_succeeded_is_not_real_device_tested",
+    "ai_generated_is_not_human_approved",
+    "missing_data_must_not_be_replaced_with_fake_metrics"
+  ]
+}

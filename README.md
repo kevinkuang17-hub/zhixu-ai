@@ -25,6 +25,13 @@
 - 翻译层只处理系统界面文案，不翻译用户姓名、学校名称、题目、作业内容、消息正文等业务数据。
 - 双语验收需覆盖教师、学校管理员、学生、家长、系统管理员各角色的导航、表单、弹窗、验证消息、报表和空状态；未纳入词典的页面文案不得视为已完成翻译。
  
+## 全局工程管理与企业进化
+
+- 工程管理统一执行六化：标准化、规范化、精细化、信息化、可视化、智能化；适用于教师、学校、教务、区域、学生、家长、AI 宠物、Electron、Windows LockQuiz、Chrome、数据、AI 和运维。
+- 企业能力按七级进化：标准化 → 流程化 → 信息化 → 数字化 → 数智化 → 智能化 → AI 化；按模块评估、凭证据晋级，不将单个模块进度外推为全平台成熟度。
+- 全局规范：[docs/GLOBAL_ENGINEERING_GOVERNANCE.md](docs/GLOBAL_ENGINEERING_GOVERNANCE.md)；七级模型：[docs/ENTERPRISE_EVOLUTION_MODEL.md](docs/ENTERPRISE_EVOLUTION_MODEL.md)；项目运营机制：[docs/PROJECT_OPERATING_SYSTEM.md](docs/PROJECT_OPERATING_SYSTEM.md)。
+- 机器可读规则：`governance/zhixu-engineering-standard.json`；CI 运行 `python tools/validate_governance.py` 并执行治理测试。新 PR 必须按六化逐项说明证据或 N/A 原因。
+
 ## 智能化与自动化
 
 - 教师工作台按登录账号显示真实业务统计和趋势图。

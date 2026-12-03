@@ -109,6 +109,8 @@ jobs:
           assert "LQ_DB_URI" not in env
           print("MySQL environment and Compose configuration OK; secrets hidden.")
           PY
+      - name: Validate global engineering governance baseline
+        run: python tools/validate_governance.py
       - name: Run release manifest unit tests
         run: python -m unittest discover -s tests -v
       - name: Check desktop and bilingual JavaScript syntax
