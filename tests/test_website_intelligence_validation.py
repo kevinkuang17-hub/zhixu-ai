@@ -17,7 +17,7 @@ class WebsiteIntelligenceValidationTests(unittest.TestCase):
             "http://example.com", "https://example.com/path",
             "https://example.com?token=x", "https://user:pass@example.com",
             "https://localhost", "https://127.0.0.1", "https://192.168.1.10",
-            "https://example.local", "https://example.com:8443", "https://8.8.8.8",
+            "https://example.local", "https://example.com:8443", "https://8.8.8.8", "https://bad..host.com", "https://-bad.example.com",
         ):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 normalize_origin(value)
