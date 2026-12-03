@@ -38,6 +38,40 @@ class AppPortalContractTests(unittest.TestCase):
         template = (ROOT / "templates" / "admin_system_center.html").read_text(encoding="utf-8")
         self.assertIn("url_for('school_center')", template)
 
+
+    def test_parent_login_enters_only_parent_center_not_general_app_launcher(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        portal_start = source.index("def app_portal():")
+        portal_end = source.index("\n\n@app.route('/')", portal_start)
+        portal_route = source[portal_start:portal_end]
+        self.assertIn("if current_user.role == 'parent':", portal_route)
+        self.assertIn("return redirect(url_for('parent_portal'))", portal_route)
+        parent_start = source.index("def parent_portal():")
+        parent_end = source.index("\n\n@app.route('/parent/bind'", parent_start)
+        parent_route = source[parent_start:parent_end]
+        self.assertIn("current_user.role != 'parent'", parent_route)
+        self.assertIn("render_template('parent_portal.html'", parent_route)
+        template = (ROOT / "templates" / "parent_portal.html").read_text(encoding="utf-8")
+        self.assertIn("教师评语", template)
+        self.assertNotIn("进入教师工作台", template)
+        self.assertNotIn("AI 智能阅卷", template)
+
+    def test_parent_and_student_cannot_open_teacher_workspace_or_grading_center(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        teacher_start = source.index("def zhixu_teacher_workbench():")
+        teacher_end = source.index("\n\n@app.route(", teacher_start)
+        teacher_route = source[teacher_start:teacher_end]
+        self.assertIn("if current_user.role in ('student', 'parent'):", teacher_route)
+        grading_start = source.index("def grading_center():")
+        grading_end = source.index("\n\n@app.route(", grading_start)
+        grading_route = source[grading_start:grading_end]
+        self.assertIn("if current_user.role in ('student', 'parent'):", grading_route)
+
+    def test_app_launcher_hides_teacher_workspace_from_parent_and_student(self):
+        template = (ROOT / "templates" / "app_portal.html").read_text(encoding="utf-8")
+        self.assertIn("{% if current_user.role not in ('parent', 'student') %}", template)
+        self.assertIn("{% endif %}", template)
+
     def test_mysql_is_the_only_runtime_database(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         self.assertIn("生产数据库要求：MySQL 8.0", readme)
