@@ -17,7 +17,7 @@ class WebsiteIntelligenceValidationTests(unittest.TestCase):
             "http://example.com", "https://example.com/path",
             "https://example.com?token=x", "https://user:pass@example.com",
             "https://localhost", "https://127.0.0.1", "https://192.168.1.10",
-            "https://example.local", "https://example.com:8443",
+            "https://example.local", "https://example.com:8443", "https://8.8.8.8",
         ):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 normalize_origin(value)
@@ -32,7 +32,7 @@ class WebsiteIntelligenceValidationTests(unittest.TestCase):
 
     def test_start_url_is_same_origin_and_inside_allowlisted_path(self):
         url = normalize_capture_url(
-            "https://example.com/pet/archive?tab=history&session_token=secret&student_id=123#top",
+            "https://example.com/pet/archive?tab=history&session_token=secret&student_id=123&user=alice#top",
             "https://example.com", ("/pet",)
         )
         self.assertEqual(url, "https://example.com/pet/archive?tab=history")
