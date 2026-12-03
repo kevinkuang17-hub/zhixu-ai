@@ -51,7 +51,7 @@
       <p class="wsi-help">登记前确认你有权访问并分析该站点。路径范围采用精确前缀匹配；不要登记不需要采集的后台或个人资料路径。</p>
       <form id="wsi-target-form" class="wsi-form">
         <label>HTTPS 网站源（Origin）<input name="origin" type="url" placeholder="https://example.com" required maxlength="512"></label>
-        <label>允许路径前缀（逗号分隔）<input name="path_prefixes" type="text" value="/" placeholder="/pet,/archive" maxlength="1000"></label>
+        <label>允许路径前缀（逗号分隔）<input name="path_prefixes" type="text" value="" placeholder="/pet,/archive" maxlength="1000" required></label>
         <label>授权依据说明<textarea name="authorization_note" minlength="10" maxlength="500" required placeholder="说明授权来源、账号权限范围或站点所有权依据"></textarea></label>
         <label>授权有效期至（可选）<input name="authorization_expires_at" type="date"></label>
         <div class="wsi-actions">
@@ -116,9 +116,9 @@
       document.getElementById('wsi-target-count').textContent=targets.targets.length+' 个站点';
       document.getElementById('wsi-job-count').textContent=jobs.jobs.length+' 个任务';
       const current=targetSelect.value;
-      targetSelect.innerHTML='<option value="">请选择授权站点</option>'+targets.targets.filter(t=>t.is_active).map(t=>'<option value="'+t.id+'">'+esc(t.origin)+'</option>').join('');
+      targetSelect.innerHTML='<option value="">请选择授权站点</option>'+targets.targets.filter(t=>t.is_usable).map(t=>'<option value="'+t.id+'">'+esc(t.origin)+'</option>').join('');
       if(current)targetSelect.value=current;
-      targetBody.innerHTML=targets.targets.map(t=>'<tr><td><b>'+esc(t.origin)+'</b></td><td>'+esc((t.path_prefixes||[]).join(', '))+'</td><td>'+esc(t.authorization_note)+'</td><td>'+esc(t.authorization_expires_at||'未设置')+'</td><td><span class="wsi-pill">'+(t.is_active?'已登记':'已停用')+'</span></td><td>'+(t.is_active?'<button class="btn btn-outline-danger btn-sm" data-disable-target="'+t.id+'">撤销授权</button>':'—')+'</td></tr>').join('')||'<tr><td colspan="6" class="wsi-muted">尚未登记授权站点</td></tr>';
+      targetBody.innerHTML=targets.targets.map(t=>'<tr><td><b>'+esc(t.origin)+'</b></td><td>'+esc((t.path_prefixes||[]).join(', '))+'</td><td>'+esc(t.authorization_note)+'</td><td>'+esc(t.authorization_expires_at||'未设置')+'</td><td><span class="wsi-pill">'+(t.is_usable?'可创建任务':(t.is_expired?'授权已过期':'已停用'))+'</span></td><td>'+(t.is_active?'<button class="btn btn-outline-danger btn-sm" data-disable-target="'+t.id+'">撤销授权</button>':'—')+'</td></tr>').join('')||'<tr><td colspan="6" class="wsi-muted">尚未登记授权站点</td></tr>';
       jobBody.innerHTML=jobs.jobs.map(j=>{
         const total=Math.max(0,Number(j.progress_total||0)),done=Math.max(0,Number(j.progress_completed||0));
         const percent=total?Math.min(100,Math.round(done/total*100)):0;
@@ -135,7 +135,7 @@
         authorization_note:data.get('authorization_note'),
         authorization_expires_at:data.get('authorization_expires_at')
       });
-      say(result.duplicate?'该网站源已登记。':'授权站点登记成功。',false);form.reset();form.elements.path_prefixes.value='/';await refresh();
+      say(result.duplicate?'该网站源已登记。':'授权站点登记成功。',false);form.reset();form.elements.path_prefixes.value='';await refresh();
     }catch(error){say('登记失败：'+error.message,true);}
   });
   document.getElementById('wsi-job-form').addEventListener('submit',async event=>{
