@@ -1934,7 +1934,9 @@ def _parent_account_ids(connection, student_ids):
 @_sa_event.listens_for(ZhixuSchoolStudent, 'after_insert')
 @_sa_event.listens_for(ZhixuSchoolStudent, 'after_delete')
 def _sync_student_profile_insert_delete(mapper, connection, target):
+    parent_users = _parent_account_ids(connection, [target.id])
     _bump_account_sync(connection, [target.user_id], security=True)
+    _bump_account_sync(connection, parent_users, security=True)
 
 
 @_sa_event.listens_for(ZhixuSchoolStudent, 'after_update')
@@ -1948,9 +1950,11 @@ def _sync_student_profile_update(mapper, connection, target):
     history = _sa_inspect(target).attrs.user_id.history
     ids = {target.user_id, *history.deleted, *history.added}
     security = bool(changed.intersection({
-        'status', 'guardian_consent_verified_at', 'guardian_consent_revoked_at',
+        'school_id', 'class_id', 'user_id', 'status',
+        'guardian_consent_verified_at', 'guardian_consent_revoked_at',
     }))
     _bump_account_sync(connection, ids, security=security)
+    _bump_account_sync(connection, _parent_account_ids(connection, [target.id]), security=False)
 
 
 @_sa_event.listens_for(ZhixuSchoolMembership, 'after_insert')
@@ -1995,17 +1999,21 @@ def _sync_parent_link_update(mapper, connection, target):
 @_sa_event.listens_for(ZhixuSchoolClass, 'after_update')
 def _sync_school_class_update(mapper, connection, target):
     changed = _sync_changed_fields(target)
-    if not changed.intersection({'name', 'grade', 'status', 'school_id'}):
+    if not changed.intersection({'name', 'grade', 'status', 'school_id', 'homeroom_teacher_id'}):
         return
-    ids = connection.execute(
-        _sa_select(ZhixuSchoolStudent.user_id).where(
+    student_ids = connection.execute(
+        _sa_select(ZhixuSchoolStudent.id).where(
             ZhixuSchoolStudent.class_id == target.id,
             ZhixuSchoolStudent.school_id == target.school_id,
         )
     ).scalars().all()
-    if target.homeroom_teacher_id:
-        ids = list(ids) + [target.homeroom_teacher_id]
-    _bump_account_sync(connection, ids, security='status' in changed)
+    ids = _student_account_ids(connection, student_ids)
+    teacher_history = _sa_inspect(target).attrs.homeroom_teacher_id.history
+    teacher_ids = {target.homeroom_teacher_id, *teacher_history.deleted, *teacher_history.added}
+    ids.update(teacher_ids)
+    security = bool(changed.intersection({'status', 'homeroom_teacher_id', 'school_id'}))
+    _bump_account_sync(connection, ids, security=security)
+    _bump_account_sync(connection, _parent_account_ids(connection, student_ids), security=False)
 
 
 @_sa_event.listens_for(ZhixuSchool, 'after_update')
@@ -2020,11 +2028,15 @@ def _sync_school_update(mapper, connection, target):
         )
     ).scalars().all()
     student_ids = connection.execute(
-        _sa_select(ZhixuSchoolStudent.user_id).where(
+        _sa_select(ZhixuSchoolStudent.id).where(
             ZhixuSchoolStudent.school_id == target.id,
         )
     ).scalars().all()
-    _bump_account_sync(connection, {*member_ids, *student_ids}, security='status' in changed)
+    student_users = _student_account_ids(connection, student_ids)
+    parent_users = _parent_account_ids(connection, student_ids)
+    security = 'status' in changed
+    _bump_account_sync(connection, {*member_ids, *student_users}, security=security)
+    _bump_account_sync(connection, parent_users, security=security)
 
 
 @_sa_event.listens_for(ZhixuStudentPetProfile, 'after_insert')
@@ -2041,4 +2053,6 @@ def _sync_pet_profile_change(mapper, connection, target):
 @_sa_event.listens_for(ZhixuStudentLearningPlanItem, 'after_delete')
 def _sync_learning_plan_change(mapper, connection, target):
     student_users = _student_account_ids(connection, [target.student_id])
+    parent_users = _parent_account_ids(connection, [target.student_id])
     _bump_account_sync(connection, student_users, security=False)
+    _bump_account_sync(connection, parent_users, security=False)
