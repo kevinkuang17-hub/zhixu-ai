@@ -1,3 +1,4 @@
+import ast
 import hashlib
 import json
 import sys
@@ -91,6 +92,20 @@ class NativeAccountSyncPatchTests(unittest.TestCase):
                     archive.writestr(name, data)
             with self.assertRaisesRegex(RuntimeError, "version 2.99"):
                 native_patch.build(source, root / "should-not-exist.zip")
+
+    def test_device_auth_returns_machine_readable_repair_reason_after_security_change(self):
+        app_source = (ROOT / "lq_app.py").read_text(encoding="utf-8")
+        tree = ast.parse(app_source)
+        functions = {node.name: node for node in ast.walk(tree)
+                     if isinstance(node, ast.FunctionDef)}
+        auth = ast.get_source_segment(app_source, functions["_lq_device_auth"])
+        api_error = ast.get_source_segment(app_source, functions["_lq_api_err"])
+        self.assertIn("owner_security_revision", auth)
+        self.assertIn("g.lq_reauth_required = True", auth)
+        self.assertIn("account_security_changed", auth)
+        self.assertIn("reauth_required", api_error)
+        self.assertIn("next_action", api_error)
+        self.assertNotIn("key_hash", api_error)
 
 
 if __name__ == "__main__":
