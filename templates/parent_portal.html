@@ -12,7 +12,7 @@
 {% if pending_links %}<section class="pa-card mt-3"><h3>等待学校审核</h3>{% for link in pending_links %}<div class="pa-row"><b>{{ link.student.display_name }}</b><div class="pa-muted">{{ link.school.name }} · {{ link.student.classroom.grade }} {{ link.student.classroom.name }} · 已提交绑定申请</div></div>{% endfor %}</section>{% endif %}
 {% for child in children %}
 <section class="pa-card mt-3">
-<div class="d-flex flex-wrap justify-content-between gap-2 align-items-start"><div><div class="small fw-bold text-primary">已授权孩子</div><h3 class="mt-2 mb-1">{{ child.profile.display_name }}</h3><div class="pa-muted">{{ child.school.name }} · {{ child.classroom.grade }} {{ child.classroom.name }} · 学号 {{ child.profile.student_no }}</div></div><span class="pa-state">学校已审核</span></div>
+<div class="d-flex flex-wrap justify-content-between gap-2 align-items-start"><div><div class="small fw-bold text-primary">已授权孩子</div><h3 class="mt-2 mb-1">{{ child.profile.display_name }}</h3><div class="pa-muted">{{ child.school.name }} · {{ child.classroom.grade }} {{ child.classroom.name }} · 学号 {{ child.profile.student_no }}</div></div><div class="d-flex flex-wrap align-items-center gap-2"><span class="pa-state">学校已审核</span><a class="btn btn-sm btn-outline-primary" href="{{ url_for('parent_pets') }}">查看 AI 宠物成长</a></div></div>
 
 <div class="mt-3"><h3>考试成绩报告</h3><p class="pa-muted">只展示学校正式发布的成绩；每名孩子的成绩仅对已审核绑定的家长账号开放。</p><a class="btn btn-sm btn-outline-primary" href="{{ url_for('parent_exam_results') }}">查看已发布考试成绩</a></div>
 <div class="pa-grid">
