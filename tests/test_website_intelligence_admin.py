@@ -46,6 +46,9 @@ class WebsiteIntelligenceAdminContractTests(unittest.TestCase):
             "website_intelligence_deactivate_target_api",
             "website_intelligence_jobs_api",
             "website_intelligence_cancel_job_api",
+            "website_intelligence_results_page",
+            "website_intelligence_manifest_download",
+            "website_intelligence_artifact_api",
         ):
             block = function_source(self.sys_source, name)
             self.assertIn("if current_user.role != 'admin':", block)
@@ -96,6 +99,23 @@ class WebsiteIntelligenceAdminContractTests(unittest.TestCase):
             self.assertIn(token, self.template)
         self.assertIn("zhixu_website_intelligence_center", self.admin_home)
         self.assertIn("网站智能采集中心", self.admin_home)
+        self.assertIn("查看结果", self.template)
+        results_template = (ROOT / "templates" / "zhixu" / "website_intelligence_results.html").read_text(encoding="utf-8")
+        self.assertIn("下载采集清单", results_template)
+        self.assertIn("页面截图", results_template)
+        self.assertIn("不下载或复制第三方资源文件", results_template)
+
+    def test_artifact_routes_are_admin_only_and_path_confined(self):
+        helper = function_source(self.sys_source, "_wsi_artifact_file")
+        self.assertIn("os.path.commonpath", helper)
+        self.assertIn("part in ('', '.', '..')", helper)
+        for name in ("website_intelligence_manifest_download", "website_intelligence_artifact_api"):
+            block = function_source(self.sys_source, name)
+            self.assertIn("if current_user.role != 'admin':", block)
+            self.assertIn("private, no-store", block)
+        page = function_source(self.sys_source, "website_intelligence_results_page")
+        self.assertIn("ZhixuWebsiteCapturePage.query", page)
+        self.assertIn("manifest_available", page)
 
     def test_mysql_v4_migration_is_mysql_only_idempotent_and_checked_in_ci(self):
         self.assertIn('engine.dialect.name != "mysql"', self.migration)
