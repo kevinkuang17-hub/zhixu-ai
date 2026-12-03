@@ -59,9 +59,10 @@
       "installerHeaderIcon": "build/icon.ico",
       "license": "build/license.rtf",
       "installerLanguages": [
+        "en_US",
         "zh_CN"
       ],
-      "displayLanguageSelector": false,
+      "displayLanguageSelector": true,
       "runAfterFinish": true,
       "deleteAppDataOnUninstall": false,
       "installerSidebar": "build/installer-sidebar.bmp",
