@@ -50,6 +50,10 @@ class WebsiteIntelligencePolicyTests(unittest.TestCase):
         self.assertEqual(reason, "allowlisted_read_only_label")
         safe_history, _ = classify_interaction({"tag": "button", "label": "兑换记录", "type": "button"})
         self.assertTrue(safe_history)
+        safe_tab, _ = classify_interaction({"tag": "a", "role": "tab", "label": "成长档案"})
+        self.assertTrue(safe_tab)
+        safe_modal, _ = classify_interaction({"tag": "a", "label": "更多", "toggle": "modal"})
+        self.assertTrue(safe_modal)
         for item in (
             {"tag": "button", "label": "确认兑换", "type": "button"},
             {"tag": "button", "label": "开始 PK", "type": "button"},
