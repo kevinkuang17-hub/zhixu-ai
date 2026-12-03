@@ -2552,6 +2552,11 @@ def student_pet():
         student=student, school=school, classroom=classroom, pet=pet,
         pet_choices=STUDENT_PET_CHOICES, pet_categories=STUDENT_PET_CATEGORIES,
         pet_image_codes=STUDENT_PET_IMAGE_CODES, events=events,
+        pet_preview_looks={
+            code: A.LQP2.look3d(STUDENT_PET_3D_CODES.get(code, 'ragdoll'),
+                1, True, False, '', {}, 'happy')
+            for code in STUDENT_PET_CHOICES
+        },
         active_pet_category=next((category['code'] for category in STUDENT_PET_CATEGORIES
                                   if pet.pet_code in category['codes']), 'green'),
         today_cared=today_cared, progress_percent=(pet.experience % 10) * 10,
