@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}我的 AI 宠物 · {{ brand }}{% endblock %}
+{% block page_title %}我的 AI 宠物{% endblock %}
+{% block content %}
+<style>
+.sp-wrap{max-width:1120px;margin:auto;padding:24px;color:var(--ink)}
+.sp-hero{border:1px solid #d8e5fa;border-radius:24px;padding:24px;background:linear-gradient(125deg,#edf5ff,#f7f1ff 58%,#fff)}
+.sp-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(280px,.9fr);gap:16px;margin-top:16px}
+.sp-card{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:20px}
+.sp-stage{min-height:300px;display:grid;place-items:center;text-align:center;border-radius:20px;background:radial-gradient(circle at 50% 42%,#fff 0,#eef5ff 48%,#e8edff 100%);border:1px solid #d9e5fb}
+.sp-mascot{font-size:104px;line-height:1.4;filter:drop-shadow(0 10px 10px #52658b22)}
+.sp-muted{font-size:13px;color:var(--ink-soft)}
+.sp-progress{height:12px;border-radius:99px;background:#e8edf5;overflow:hidden}
+.sp-progress>span{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#60a5fa,#8b7cf6)}
+.sp-button{border:0;border-radius:999px;padding:10px 20px;background:#356fd6;color:white;font-weight:700}
+.sp-button:disabled{opacity:.55;cursor:not-allowed}
+.sp-select{border:1px solid var(--border);border-radius:10px;padding:9px;background:var(--surface);color:var(--ink);width:100%}
+.sp-event{border-top:1px solid var(--border);padding:12px 0}
+@media(max-width:760px){.sp-wrap{padding:14px}.sp-grid{grid-template-columns:1fr}.sp-hero{padding:18px}.sp-mascot{font-size:82px}}
+</style>
+<div class="sp-wrap">
+  <header class="sp-hero d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <div><div class="small fw-bold text-primary">ZHIXU AI · MY PET WORLD</div><h2 class="fw-bold mt-2 mb-1">你的专属学习伙伴</h2><p class="sp-muted mb-0">{{ school.name }} · {{ classroom.grade }} {{ classroom.name }}</p></div>
+    <a class="btn btn-sm btn-outline-primary" href="{{ url_for('student_portal') }}">返回学习空间</a>
+  </header>
+  <div class="sp-grid">
+    <section class="sp-card">
+      <div class="sp-stage">
+        <div><div class="sp-mascot" aria-label="{{ pet.pet_name }}宠物形象" role="img">
+          {% if pet.pet_code=='cat' %}🐱{% elif pet.pet_code=='fox' %}🦊{% elif pet.pet_code=='panda' %}🐼{% elif pet.pet_code=='rabbit' %}🐰{% elif pet.pet_code=='unicorn' %}🦄{% elif pet.pet_code=='whale' %}🐳{% elif pet.pet_code=='dragon' %}🐉{% elif pet.pet_code=='deer' %}🦌{% else %}🐾{% endif %}
+        </div><h3 class="fw-bold mt-2 mb-1">{{ pet.pet_name }}</h3><div class="sp-muted">一直陪伴你学习和探索</div></div>
+      </div>
+      <div class="d-flex justify-content-between align-items-center mt-3"><b>成长等级 Lv.{{ pet.level }}</b><span class="sp-muted">{{ pet.experience }} 成长经验</span></div>
+      <div class="sp-progress mt-2" role="progressbar" aria-label="距离下一级的成长进度" aria-valuenow="{{ progress_percent }}" aria-valuemin="0" aria-valuemax="100"><span style="width:{{ progress_percent }}%"></span></div>
+      <div class="sp-muted mt-2">距离下一级还需要 {{ experience_to_next }} 点经验。宠物不会因休息、请假或未完成任务而衰减或失去成长。</div>
+      <form method="post" class="mt-3">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
+        <input type="hidden" name="action" value="care">
+        <button class="sp-button w-100" type="submit" {% if today_cared %}disabled{% endif %}>{{ '今天已经打过招呼啦 ✨' if today_cared else '👋 和宠物打个招呼 · 成长 +1' }}</button>
+      </form>
+      <p class="sp-muted mt-2 mb-0">每天一次自愿互动，不设置连续签到压力，也不会扣除经验。</p>
+    </section>
+    <section class="sp-card">
+      <h3 class="fw-bold mb-1">装扮你的伙伴</h3><p class="sp-muted">选择喜欢的原创宠物形象，并给它取一个名字。</p>
+      <form method="post" class="mt-3">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
+        <input type="hidden" name="action" value="customize">
+        <label class="form-label fw-semibold" for="pet-code">宠物形象</label>
+        <select class="sp-select mb-3" id="pet-code" name="pet_code">
+          {% for code, choice in pet_choices.items() %}<option value="{{ code }}" {% if pet.pet_code==code %}selected{% endif %}>{{ choice[1] }} {{ choice[0] }}</option>{% endfor %}
+        </select>
+        <label class="form-label fw-semibold" for="pet-name">宠物昵称</label>
+        <input class="form-control" id="pet-name" name="pet_name" maxlength="20" minlength="1" required value="{{ pet.pet_name }}">
+        <button class="btn btn-outline-primary w-100 mt-3" type="submit">保存宠物设置</button>
+      </form>
+      <div class="mt-4 p-3 rounded-3" style="background:var(--primary-soft)">
+        <b>成长小约定</b><p class="sp-muted mb-0 mt-1">学习有节奏，休息也重要。宠物只记录积极互动，不用排名比较，也不会因为暂时离开而受到惩罚。</p>
+      </div>
+    </section>
+  </div>
+  <section class="sp-card mt-3">
+    <h3 class="fw-bold mb-2">最近的陪伴记录</h3>
+    {% for event in events %}
+      <div class="sp-event d-flex justify-content-between gap-3"><div><b>{{ event.description }}</b><div class="sp-muted">{{ event.created_at.strftime('%Y-%m-%d %H:%M') if event.created_at else '' }}</div></div><span class="text-success fw-semibold">+{{ event.experience_delta }} 经验</span></div>
+    {% else %}
+      <p class="sp-muted mb-0">还没有互动记录。你可以先和宠物打个招呼。</p>
+    {% endfor %}
+  </section>
+</div>
+{% endblock %}
