@@ -99,5 +99,49 @@ class GitHubSyncHelperTests(unittest.TestCase):
         self.assertIsNone(result["github_ci_url"])
 
 
+    def test_sync_task_metadata_updates_only_github_metadata(self):
+        class Task:
+            github_repo = "owner/repo"
+            github_pr_number = 17
+            github_pr_state = "unknown"
+            github_head_sha = None
+            github_pr_updated_at = None
+            github_ci_status = "unknown"
+            github_ci_url = None
+            github_synced_at = None
+            status = "in_progress"
+
+        calls = []
+        def fake_fetch(repo, path, token):
+            calls.append((repo, path, token))
+            if path.startswith("/pulls/"):
+                return {"head": {"sha": "e" * 40}, "state": "closed",
+                        "merged": True, "updated_at": "2026-12-03T10:00:00Z"}
+            return {"workflow_runs": [{"created_at": "2026-12-03T10:01:00Z",
+                    "status": "completed", "conclusion": "success",
+                    "html_url": "https://github.com/owner/repo/actions/runs/17"}]}
+
+        task = Task()
+        before_state = task.status
+        result = sync.sync_task_metadata(
+            task, token="secret", now=datetime(2026, 12, 3, 12, 0),
+            fetch_json=fake_fetch,
+        )
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(calls[0], ("owner/repo", "/pulls/17", "secret"))
+        self.assertEqual(task.github_pr_state, "merged")
+        self.assertEqual(task.github_ci_status, "success")
+        self.assertEqual(task.status, before_state)
+        self.assertEqual(result["github_pr_number"], 17)
+        self.assertIsNotNone(task.github_synced_at)
+
+    def test_sync_task_metadata_rejects_unlinked_or_invalid_task(self):
+        class Task:
+            github_repo = ""
+            github_pr_number = None
+        with self.assertRaisesRegex(ValueError, "github_repo_and_pr_required"):
+            sync.sync_task_metadata(Task(), fetch_json=lambda *_: self.fail("no network"))
+
+
 if __name__ == "__main__":
     unittest.main()
