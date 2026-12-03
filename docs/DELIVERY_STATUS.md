@@ -256,3 +256,16 @@
 - PR Run #47078682480：源码与 238 项单元/契约测试通过；MySQL 8.0.46 schema 创建成功（96 张表）；Windows、macOS、Linux、Chrome 构建及产物清单验证通过。
 - PR 阶段 Chrome Web Store 提交、GitHub Release 和 VPS 部署均为 skipped；合并后 main Run #47079249667 的发布流程仍需核验。
 - 后续仍需：风险更新/关闭 API、任务与风险完整交互 UI、迁移 ledger/重复执行集成测试、真实 API 集成测试、生产备份恢复演练和现场验收。此批不代表生产已部署。
+
+
+## 2026-12-03 Batch 49 第二阶段（PR #80 已合并 main）
+
+- 合并提交：`40cd3b6ca4b25868eeeb30883f93edbcf06cff3c`。
+- 工程任务 API 支持编辑名称、描述、模块、优先级、有效责任人、截止时间、验收标准、阻塞原因和 GitHub PR/CI 手工关联字段。
+- 工程风险 API 支持更新描述、概率、影响、缓解措施、触发条件、责任人、关联任务和状态；关闭需填写处置结论并记录处理人/时间，重新开启需填写原因。
+- 工程驾驶舱提供创建任务/风险、任务编辑、状态推进、风险处置/关闭/重开及逾期/风险等级显示；使用既有 session CSRF 和管理员权限门控。
+- GitHub 仓库、PR、Actions URL/状态当前为管理员人工登记，不是自动 GitHub 同步；未声称实时状态集成已完成。
+- 新增 MySQL 8 增量迁移脚本 `ops/migrations/20261203_engineering_management_v2.py`。CI 模拟旧 schema 并连续运行两次，验证字段与外键均存在。
+- PR Run #47087024707 全部通过：源码/242 项测试、MySQL 8.0.46 schema、增量迁移幂等性、Windows/macOS/Linux/Chrome 构建、跨平台产物清单。
+- PR 工作流的 VPS 部署、Chrome Web Store 提交和 GitHub Release 均 skipped。main 合并后 CI 需单独核验；生产服务器未升级，生产数据库未迁移。
+- 待办：GitHub webhook/API 自动同步、责任人可搜索选择器、API/浏览器端到端测试、生产备份与恢复演练、现场部署和管理员验收。
