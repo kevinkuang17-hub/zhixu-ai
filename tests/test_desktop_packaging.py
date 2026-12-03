@@ -123,7 +123,7 @@ class DesktopPackagingTests(unittest.TestCase):
         self.assertIn('id="zhixuLoginTheme"', auth)
         self.assertIn('localStorage.getItem("zhixu-theme")', auth)
         self.assertIn("window.zhixuSetTheme", auth)
-        self.assertIn("学习进度", login)
+        self.assertIn("智慧学习", login)
         self.assertIn("家校协同", login)
         self.assertIn("成长记录", login)
 
