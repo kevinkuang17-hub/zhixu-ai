@@ -2980,6 +2980,8 @@ def engineering_tasks_api():
             'github_pr_state': row.github_pr_state, 'github_head_sha': row.github_head_sha,
             'github_pr_updated_at': row.github_pr_updated_at.isoformat() if row.github_pr_updated_at else None,
             'github_synced_at': row.github_synced_at.isoformat() if row.github_synced_at else None,
+            'github_sync_failures': int(row.github_sync_failures or 0),
+            'github_sync_next_retry_at': row.github_sync_next_retry_at.isoformat() if row.github_sync_next_retry_at else None,
             'is_overdue': bool(row.due_at and row.due_at < A.get_local_now() and row.status not in ('accepted', 'deferred')),
             'description': row.description, 'acceptance_criteria': row.acceptance_criteria,
             'updated_at': row.updated_at.isoformat() if row.updated_at else None,
@@ -3329,8 +3331,12 @@ def engineering_github_sync_status_api():
         text("SELECT expires_at FROM zhixu_job_lease WHERE lease_key = :key"),
         {"key": "engineering-github-sync"},
     ).scalar_one_or_none()
+    try:
+        configured_interval = int(os.environ.get('ZHIXU_GITHUB_SYNC_INTERVAL', '300') or 300)
+    except (TypeError, ValueError):
+        configured_interval = 300
     return jsonify(ok=True, enabled=os.environ.get('ZHIXU_GITHUB_SYNC_ENABLED') == '1',
-                   interval_seconds=max(60, min(3600, int(os.environ.get('ZHIXU_GITHUB_SYNC_INTERVAL', '300') or 300))),
+                   interval_seconds=max(60, min(3600, configured_interval)),
                    linked_tasks=total, retry_waiting=retry_waiting, failed_tasks=failed,
                    last_successful_sync=last_sync.isoformat() if last_sync else None,
                    lease_expires_at=lease.isoformat() if lease else None)
