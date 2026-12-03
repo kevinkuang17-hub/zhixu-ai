@@ -30,6 +30,7 @@ from zhixu_website_intelligence import (
     normalize_capture_url,
     normalize_origin,
     normalize_path_prefixes,
+    path_is_allowed,
     validate_job_limits,
 )
 
@@ -93,6 +94,30 @@ def resolve_public_ipv4(host: str) -> str:
     ):
         raise ValueError("target_dns_resolved_to_non_public_address")
     return addresses[0]
+
+
+def intersect_path_prefixes(job_prefixes, target_prefixes):
+    """Return the narrower intersection of job-time and currently authorized paths."""
+    result = []
+    for job_prefix in job_prefixes:
+        for target_prefix in target_prefixes:
+            if job_prefix == "/":
+                candidate = target_prefix
+            elif target_prefix == "/":
+                candidate = job_prefix
+            elif job_prefix == target_prefix:
+                candidate = job_prefix
+            elif job_prefix.startswith(target_prefix.rstrip("/") + "/"):
+                candidate = job_prefix
+            elif target_prefix.startswith(job_prefix.rstrip("/") + "/"):
+                candidate = target_prefix
+            else:
+                continue
+            if candidate not in result:
+                result.append(candidate)
+    if not result:
+        raise ValueError("job_path_scope_no_longer_authorized")
+    return tuple(result)
 
 
 def _json_object(raw, field_name):
