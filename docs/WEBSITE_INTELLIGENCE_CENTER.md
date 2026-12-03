@@ -11,10 +11,10 @@
 
 ## 2. V1 能力范围
 
-- 自动发现页面：从已登记入口按站内链接逐层发现，严格限制域名、路径、页面数和深度。
+- 自动发现页面：从已登记入口按站内链接逐层发现，严格限制域名、路径、页面数和深度；按视口分段滚动触发懒加载，并发现安全探测状态中出现的站内链接。
 - 结构采集：页面标题、标题层级、语义区块、导航链接、控件标签、视口与页面尺寸。
 - 资源清单：图片/视频/媒体来源 URL、类型、尺寸、alt、引用次数；只登记元数据，不下载或镜像素材。
-- 交互目录：记录按钮、标签、筛选器、菜单、折叠区、弹窗触发器及安全探测结果。
+- 交互目录：记录按钮、标签、筛选器、菜单、折叠区、弹窗触发器及安全探测结果；记录滚动位置、页面高度和弹窗内可访问链接。
 - 安全状态探测：只探测语义 Tab、ARIA disclosure、声明式 modal/collapse/dropdown 等低风险 UI 控件；业务提交、购买、兑换、删除、发布、保存等操作一律不自动点击。
 - 版本差异：通过 --compare-to 比较两次采集的页面增删改、标题和控件变化。
 - 开发任务建议：结合 --target-manifest 与映射 JSON，生成目标页面缺失、区块/交互待核对、素材授权审查等任务；只生成待审任务，不自动修改应用代码。
@@ -29,7 +29,7 @@
 
 仅采集明确获授权的站点与路径：
 
-    python tools/reference_site_capture.py --start-url 'https://example.com/pet/' --allow-origin 'https://example.com' --path-prefix '/pet' --max-pages 30 --max-depth 2 --probe-interactions --max-interactions 8 --output ./artifacts/reference-pet
+    python tools/reference_site_capture.py --start-url 'https://example.com/pet/' --allow-origin 'https://example.com' --path-prefix '/pet' --max-pages 30 --max-depth 2 --probe-interactions --max-interactions 8 --max-scroll-steps 12 --output ./artifacts/reference-pet
 
 如页面需要登录，由管理员自行在可见浏览器窗口完成正常登录：
 
