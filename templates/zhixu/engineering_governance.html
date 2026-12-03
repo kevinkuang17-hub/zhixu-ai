@@ -46,10 +46,15 @@
         await api('/api/admin/engineering/tasks/'+id,'PATCH',{title,priority,owner_user_id:owner,due_at:due,github_repo:repo,github_pr_number:pr});say('任务已更新。',false);
       }else if(edit.dataset.taskNext){
         const current=edit.dataset.status;
-        const map={proposed:'ready',ready:'in_progress',in_progress:'in_review',in_review:'ci_passed',ci_passed:'merged',merged:'released',released:'deployed',deployed:'accepted',blocked:'in_progress',deferred:'ready'};
-        const next=map[current];if(!next){say('该状态无默认下一步，请使用任务规则处理。',true);return}
-        let evidence='';if(next==='deployed'||next==='accepted'){evidence=prompt('请填写部署/验收证据 HTTP(S) URL');if(!evidence)return}
-        await api('/api/admin/engineering/tasks/'+edit.dataset.taskNext+'/transition','POST',{status:next,evidence_url:evidence});say('任务状态已更新为 '+next,false);
+        const allowed={proposed:['ready','deferred','blocked'],ready:['in_progress','deferred','blocked'],in_progress:['in_review','deferred','blocked'],in_review:['ci_passed','in_progress','blocked'],ci_passed:['merged','in_review','blocked'],merged:['released','deployed','accepted','blocked'],released:['deployed','accepted','blocked'],deployed:['accepted','blocked'],blocked:['ready','in_progress','deferred'],deferred:['proposed','ready'],accepted:[]};
+        const choices=allowed[current]||[];if(!choices.length){say('该任务已验收，当前没有允许的后续状态。',true);return}
+        const defaults={proposed:'ready',ready:'in_progress',in_progress:'in_review',in_review:'ci_passed',ci_passed:'merged',merged:'released',released:'deployed',blocked:'in_progress',deferred:'ready'};
+        const next=prompt('允许的目标状态：'+choices.join(' / '),defaults[current]||choices[0]);if(!next)return;
+        if(!choices.includes(next)){say('目标状态不在允许的状态流转范围内。',true);return}
+        const payload={status:next};
+        if(next==='blocked'){payload.blocked_reason=prompt('请填写阻塞原因（必填）','');if(!payload.blocked_reason)return}
+        if(next==='deployed'||next==='accepted'){payload.evidence_url=prompt('请填写部署/验收证据 HTTP(S) URL');if(!payload.evidence_url)return}
+        await api('/api/admin/engineering/tasks/'+edit.dataset.taskNext+'/transition','POST',payload);say('任务状态已更新为 '+next,false);
       }else if(edit.dataset.riskEdit){
         const status=edit.dataset.status;let target=status;
         if(status==='open')target=prompt('风险状态：mitigating / monitoring / closed','mitigating');
@@ -97,7 +102,7 @@
   <header class="eg-hero">
     <div class="eg-kicker">ZHIXU AI · ENGINEERING GOVERNANCE</div>
     <h2>全局工程治理驾驶舱</h2>
-    <p>以六化管理标准和七级企业进化模型管理全部产品、业务工作空间、客户端、数据与 AI 工程。当前页面读取版本化治理登记文件；不代表生产业务指标已接入。</p>
+    <p>以六化管理标准和七级企业进化模型管理全部产品、业务工作空间、客户端、数据与 AI 工程。治理标准读取版本化登记文件，任务与风险读取 MySQL 实时记录。</p>
   </header>
 
   {% if not data_loaded %}
@@ -202,7 +207,7 @@
     </div>
   </section>
 
-  <p class="eg-note mt-3">本页为只读治理视图。模块评估、指标接入、任务风险和发布状态仍须通过相应的责任人、证据和审计流程更新。生产部署、权限变更及高影响教育业务操作不在本页自动执行。</p>
+  <p class="eg-note mt-3">六化标准、成熟度和指标目录为只读基线；工程任务与风险通过本页受权限、CSRF、状态机和审计约束的管理接口维护。GitHub 关联字段由管理员登记，不代表自动同步。生产部署、权限变更及高影响教育业务操作不在本页自动执行。</p>
   <div class="mt-3 d-flex gap-2 flex-wrap">
     <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('admin_system_center') }}">返回系统管理中心</a>
     <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('zhixu_system_health') }}">系统健康检查</a>
