@@ -269,3 +269,15 @@
 - PR Run #47087024707 全部通过：源码/242 项测试、MySQL 8.0.46 schema、增量迁移幂等性、Windows/macOS/Linux/Chrome 构建、跨平台产物清单。
 - PR 工作流的 VPS 部署、Chrome Web Store 提交和 GitHub Release 均 skipped。main 合并后 CI 需单独核验；生产服务器未升级，生产数据库未迁移。
 - 待办：GitHub webhook/API 自动同步、责任人可搜索选择器、API/浏览器端到端测试、生产备份与恢复演练、现场部署和管理员验收。
+
+
+## 2026-12-03 Batch 49 第三阶段（PR #81 已合并 main）
+
+- 合并提交：`eb3381df25edd58d0f592143710a26dca20714c7`。
+- 工程任务新增管理员手动触发的 GitHub PR/Actions 同步 API；按已登记 owner/repo 与 PR 编号调用 GitHub REST API，读取 PR open/closed/merged 状态、head SHA、更新时间及对应 head SHA 的最新 Actions 状态/URL。
+- 通过服务端固定 GitHub API 域名、owner/repo 正则校验、整数 PR 编号、8 秒请求超时、1 MiB 响应限制降低 SSRF/资源消耗风险；可选环境变量 `ZHIXU_GITHUB_TOKEN` 供私有仓库访问。
+- MySQL 保存 PR 状态、head SHA、PR 更新时间和最后同步时间。同步不自动改变工程任务状态；CI 成功不等于部署，PR 合并不等于验收。
+- 工作台增加“同步 GitHub”按钮并展示同步时间、PR/CI 状态。
+- PR Run #47088711339 全绿：源码/测试、MySQL 8.0.46 schema、旧表结构增量迁移两次、Windows/macOS/Linux/Chrome 构建和产物清单验证。
+- GitHub Release、Chrome Web Store 提交和 VPS 部署均 skipped；生产未部署。
+- 后续待办：私有仓库密钥配置与验证、定时/事件触发同步、API/浏览器 E2E、生产备份恢复演练及授权部署。
