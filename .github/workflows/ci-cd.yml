@@ -66,6 +66,7 @@ jobs:
               Path("templates/teacher_lesson_plan_detail.html"),
               Path("templates/zhixu/engineering_governance.html"),
               Path("templates/zhixu/website_intelligence.html"),
+              Path("templates/zhixu/website_intelligence_results.html"),
           ]
           for path in files:
               env.parse(path.read_text(encoding="utf-8"))
