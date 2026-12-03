@@ -82,10 +82,13 @@ def build_sync_snapshot(pr_data, workflow_data):
     if not isinstance(runs, list):
         raise ValueError("invalid_github_workflow_response")
     valid_runs = [run for run in runs if isinstance(run, dict)]
-    valid_runs.sort(
-        key=lambda run: _parse_timestamp(run.get("created_at")) or datetime.min.replace(tzinfo=None),
-        reverse=True,
-    )
+    def _run_sort_key(run):
+        created_at = _parse_timestamp(run.get("created_at"))
+        if created_at is None:
+            return float("-inf")
+        return created_at.timestamp()
+
+    valid_runs.sort(key=_run_sort_key, reverse=True)
     latest = valid_runs[0] if valid_runs else {}
     run_status = str(latest.get("status") or "unknown").lower()
     conclusion = str(latest.get("conclusion") or "").lower()
