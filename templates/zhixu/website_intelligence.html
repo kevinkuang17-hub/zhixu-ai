@@ -123,7 +123,7 @@
       jobBody.innerHTML=jobs.jobs.map(j=>{
         const total=Math.max(0,Number(j.progress_total||0)),done=Math.max(0,Number(j.progress_completed||0));
         const percent=total?Math.min(100,Math.round(done/total*100)):0;
-        return '<tr><td><b>'+esc(j.job_key)+'</b><br><span class="wsi-muted">'+esc(j.max_pages)+' 页 · 深度 '+esc(j.max_depth)+'</span></td><td>'+esc(j.origin)+'<br><span class="wsi-muted">'+esc(j.start_url)+'</span></td><td><span class="wsi-pill">'+esc(statusLabel[j.status]||j.status)+'</span>'+(j.error_summary?'<br><span class="text-danger">'+esc(j.error_summary)+'</span>':'')+'</td><td>'+done+' / '+total+'<div class="wsi-progress"><span style="width:'+percent+'%"></span></div></td><td>'+esc(j.created_at||'')+'</td><td>'+(j.can_cancel?'<button class="btn btn-outline-danger btn-sm" data-cancel="'+j.id+'">取消排队</button>':'—')+'</td></tr>';
+        return '<tr><td><b>'+esc(j.job_key)+'</b><br><span class="wsi-muted">'+esc(j.max_pages)+' 页 · 深度 '+esc(j.max_depth)+'</span></td><td>'+esc(j.origin)+'<br><span class="wsi-muted">'+esc(j.start_url)+'</span></td><td><span class="wsi-pill">'+esc(statusLabel[j.status]||j.status)+'</span>'+(j.cancel_requested?'<br><span class="text-warning">正在停止</span>':'')+(j.error_summary?'<br><span class="text-danger">'+esc(j.error_summary)+'</span>':'')+(j.next_attempt_at?'<br><span class="wsi-muted">下次重试：'+esc(j.next_attempt_at)+'</span>':'')+'</td><td>'+done+' / '+total+'<div class="wsi-progress"><span style="width:'+percent+'%"></span></div></td><td>'+esc(j.created_at||'')+'</td><td>'+(j.can_cancel?'<button class="btn btn-outline-danger btn-sm" data-cancel="'+j.id+'">'+(j.status==='running'?'请求停止':'取消排队')+'</button>':'—')+'</td></tr>';
       }).join('')||'<tr><td colspan="6" class="wsi-muted">暂无采集任务</td></tr>';
     }catch(error){say('读取失败：'+error.message,true);}
   }
@@ -156,9 +156,9 @@
   document.getElementById('wsi-refresh').addEventListener('click',refresh);
   targetBody.addEventListener('click',async event=>{
     const button=event.target.closest('[data-disable-target]');if(!button)return;
-    if(!window.confirm('撤销该站点授权，并取消所有尚未执行的排队任务？'))return;
+    if(!window.confirm('撤销该站点授权，取消排队任务，并请求正在执行的任务安全停止？'))return;
     button.disabled=true;
-    try{const result=await api('/api/admin/website-intelligence/targets/'+button.dataset.disableTarget+'/deactivate','POST',{});say('授权已撤销，取消排队任务 '+result.cancelled_jobs+' 个。',false);await refresh();}
+    try{const result=await api('/api/admin/website-intelligence/targets/'+button.dataset.disableTarget+'/deactivate','POST',{});say('授权已撤销，取消排队任务 '+result.cancelled_jobs+' 个；请求停止执行中任务 '+(result.cancel_requested_jobs||0)+' 个。',false);await refresh();}
     catch(error){say('撤销失败：'+error.message,true);button.disabled=false;}
   });
   targetBody.addEventListener('click',async event=>{
@@ -171,7 +171,7 @@
   jobBody.addEventListener('click',async event=>{
     const button=event.target.closest('[data-cancel]');if(!button)return;
     button.disabled=true;
-    try{await api('/api/admin/website-intelligence/jobs/'+button.dataset.cancel+'/cancel','POST',{});say('已取消排队任务。',false);await refresh();}
+    try{const result=await api('/api/admin/website-intelligence/jobs/'+button.dataset.cancel+'/cancel','POST',{});say(result.job.status==='running'?'已请求 Worker 停止该任务。':'已取消排队任务。',false);await refresh();}
     catch(error){say('取消失败：'+error.message,true);button.disabled=false;}
   });
   refresh();
