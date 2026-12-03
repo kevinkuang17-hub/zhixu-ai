@@ -62,6 +62,7 @@ class WebsiteIntelligenceAdminContractTests(unittest.TestCase):
         ):
             self.assertIn(token, block)
         self.assertIn("notice='任务已进入 MySQL 队列；当前版本尚未连接浏览器 Worker。'", block)
+        self.assertIn("if not demo_data_confirmed:", block)
 
     def test_revoked_or_expired_target_requires_renewed_authorization_before_reactivation(self):
         block = function_source(self.sys_source, "website_intelligence_targets_api")
@@ -84,7 +85,7 @@ class WebsiteIntelligenceAdminContractTests(unittest.TestCase):
             "wsi-target-form", "wsi-job-form", "wsi-target-rows", "wsi-job-rows",
             "X-CSRF-Token", "/api/admin/website-intelligence/targets",
             "/api/admin/website-intelligence/jobs", "data-disable-target",
-            "demo_data_confirmed", "不含真实学生、家长或教师个人信息",
+            "demo_data_confirmed", "screenshots_enabled", "不含真实学生、家长或教师个人信息",
             "尚未连接浏览器 Worker", "取消排队",
         ):
             self.assertIn(token, self.template)
