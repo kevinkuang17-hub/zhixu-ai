@@ -28,7 +28,7 @@ CALL zhixu_b49_add_column_if_missing('zhixu_engineering_task','github_ci_url','V
 CALL zhixu_b49_add_column_if_missing('zhixu_engineering_task','github_ci_status',
     "VARCHAR(24) NOT NULL DEFAULT 'unknown'");
 CALL zhixu_b49_add_column_if_missing('zhixu_engineering_risk','resolution',
-    "TEXT NOT NULL");
+    "TEXT NULL");
 CALL zhixu_b49_add_column_if_missing('zhixu_engineering_risk','resolved_at','DATETIME(6) NULL');
 CALL zhixu_b49_add_column_if_missing('zhixu_engineering_risk','resolved_by','INT NULL');
 
