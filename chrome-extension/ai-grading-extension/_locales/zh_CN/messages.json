@@ -1,0 +1,11 @@
+{
+  "extName": {
+    "message": "知序 AI 智能阅卷助手"
+  },
+  "extDescription": {
+    "message": "知序 AI 官方阅卷扩展；阅卷记录安全同步至知序 AI。"
+  },
+  "actionTitle": {
+    "message": "打开或收起阅卷面板"
+  }
+}
