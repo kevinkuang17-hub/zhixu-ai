@@ -51,7 +51,7 @@ services:
       WSI_LOG_LEVEL: ${WSI_LOG_LEVEL:-INFO}
       TZ: Asia/Shanghai
     volumes:
-      - zhixu_wsi_data:/data/wsi
+      - ./data/website-intelligence:/data/wsi
     networks: [zhixu-internal, zhixu-egress]
     security_opt:
       - no-new-privileges:true
@@ -82,7 +82,7 @@ services:
       - ./data/media:/data/media
       - ./data/backups:/data/backups
       - ./static/updates:/app/static/updates:ro
-      - zhixu_wsi_data:/data/wsi:ro
+      - ./data/website-intelligence:/data/wsi:ro
     environment:
       LQ_INSTANCE: /data/instance
       LQ_MEDIA_DIR: /data/media
@@ -113,7 +113,6 @@ services:
 
 volumes:
   zhixu_mysql_data:
-  zhixu_wsi_data:
 
 networks:
   zhixu-internal:
