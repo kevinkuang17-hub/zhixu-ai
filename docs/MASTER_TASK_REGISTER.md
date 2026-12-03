@@ -146,3 +146,16 @@
 3. 增加同步审计和管理员可视化：上次运行、下次运行、成功/失败/跳过数、错误分类、重试入口；Token 只从环境密钥读取，不回显。
 4. 为 GitHub API helper、批量服务、锁/重试策略补充确定性单元测试和 MySQL 8 集成测试。
 5. 完成后再做浏览器端到端验证；VPS cron/调度与生产密钥需经备份、权限及上线门控核验。
+
+
+## Batch 49 第五阶段 — GitHub 批量同步 API（PR #83 已合并）
+
+- PR #83 已 squash 合并；main commit `83e442344cf5dd2a52d2348894ee9a81132868b6`。
+- 新增可复用 `sync_task_metadata`，单条和批量同步共用同一套 PR/Actions 数据校验；仅更新 GitHub 元数据，不改变工程任务状态。
+- 新增管理员专用 `POST /api/admin/engineering/github-sync`；批量上限 20、默认 10，优先同步从未同步/最久未同步的关联任务。
+- 每条任务独立事务；单条异常不终止整批；GitHub 403/429 时停止批次并返回成功/失败/跳过统计；写入逐条及批次审计。
+- PR Run #47094004935：254 项测试通过（1 项按环境条件跳过）；MySQL 8 schema、Windows/macOS/Linux/Chrome 构建及 Windows/Chrome 产物校验通过。
+- PR 工作流中的 GitHub Release、Chrome Web Store 提交和 VPS 部署为 skipped；PR 合并后的 main Run #47094626235 正在排队/待运行，必须另行核验。
+- 未完成：MySQL 分布式租约锁、定时/周期同步、退避重试与失败队列、同步运行状态/重试 UI、Webhook、浏览器端到端测试、生产密钥配置和生产上线。
+- 调度器未启用：当前项目后台任务 leader 使用本地文件锁，不可据此宣称多容器/多主机安全。先实现 MySQL 原子租约锁和过期回收，再启用自动调度。
+- 生产 VPS 未部署；未运行生产数据库迁移；GitHub 合并与 PR CI 通过不等于生产上线或业务验收。
