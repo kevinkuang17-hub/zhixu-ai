@@ -81,7 +81,7 @@ async function syncBrandFromServer(baseUrl) {
     clearTimeout(timeout);
   }
 }
-function createMainWindow(url) {
+function createMainWindow(url, locale = 'zh') {
   const windowIcon = fs.existsSync(WINDOW_ICON) ? WINDOW_ICON : undefined;
   win = new BrowserWindow({
     width: 1440, height: 920, minWidth: 1024, minHeight: 680,
@@ -96,14 +96,17 @@ function createMainWindow(url) {
       preload: path.join(__dirname, 'preload.js')
     }
   });
-  win.loadURL(url);
+  win.webContents.session.cookies.set({ url, name: 'zhixu_locale', value: locale === 'en' ? 'en' : 'zh', path: '/', secure: url.startsWith('https://'), sameSite: 'lax' })
+    .catch((error) => console.warn('[Zhixu AI locale cookie]', error && error.message ? error.message : 'unavailable'))
+    .finally(() => { if (win && !win.isDestroyed()) win.loadURL(url); });
   win.webContents.setWindowOpenHandler(({ url: target }) => {
     if (target.startsWith('https://')) shell.openExternal(target);
     return { action: 'deny' };
   });
   win.on('closed', () => { win = null; });
 }
-function createConsentWindow() {
+function createConsentWindow(locale = 'zh') {
+  locale = locale === 'en' ? 'en' : 'zh';
   // Missing optional branding assets must never prevent the app from starting.
   let logo = '';
   try {
@@ -128,21 +131,39 @@ a{color:#1d4ed8;text-decoration:none}a:hover{text-decoration:underline}
 button{border:0;border-radius:10px;padding:12px 24px;background:#2563eb;color:white;font-weight:600;font-size:15px;cursor:pointer}
 button:disabled{background:#a8b7d2;cursor:not-allowed}.foot{font-size:12px;color:#94a3b8;margin-top:17px;line-height:1.6}
 </style></head><body><main>
-<div class="brand">${logoMarkup}<div><h1>知序 AI</h1><div class="sub">家庭学习管理平台 · Windows 桌面客户端</div></div></div>
-<h2>欢迎使用知序 AI</h2>
-<p class="intro">桌面客户端与知序 AI 网页版使用同一账号和在线数据。首次使用前，请阅读并确认以下协议与隐私事项。</p>
-<div class="notice"><b>儿童隐私说明</b><br>孩子照片仅用于家长或监护人主动使用的家庭学习管理功能，不用于广告、公开展示或出售。照片可能保存在系统部署的存储及必要的数据备份中。启用第三方 AI 或云服务时，应以系统公布的隐私政策及专项告知为准。</div>
+<div class="brand">${logoMarkup}<div><h1>知序 AI</h1><div class="sub" id="subtitle">家庭学习管理平台 · 桌面客户端</div></div><label class="locale">Language <select id="language"><option value="zh">简体中文</option><option value="en">English</option></select></label></div>
+<h2 id="welcome">欢迎使用知序 AI</h2>
+<p class="intro" id="intro">桌面客户端与知序 AI 网页版使用同一账号和在线数据。首次使用前，请阅读并确认以下协议与隐私事项。</p>
+<div class="notice"><b id="privacyTitle">儿童隐私说明</b><br><span id="privacyText">孩子照片仅用于家长或监护人主动使用的家庭学习管理功能，不用于广告、公开展示或出售。照片可能保存在系统部署的存储及必要的数据备份中。启用第三方 AI 或云服务时，应以系统公布的隐私政策及专项告知为准。</span></div>
 <div class="checks">
-<label class="check"><input id="terms" type="checkbox"><span>我已阅读并同意 <a href="${TERMS_URL}" target="_blank">《用户协议》</a></span></label>
-<label class="check"><input id="privacy" type="checkbox"><span>我已阅读并同意 <a href="${PRIVACY_URL}" target="_blank">《隐私政策》</a>，并知悉儿童照片及个人信息的处理说明。</span></label>
+<label class="check"><input id="terms" type="checkbox"><span id="termsText">我已阅读并同意 <a href="${TERMS_URL}" target="_blank">《用户协议》</a></span></label>
+<label class="check"><input id="privacy" type="checkbox"><span id="privacyConsentText">我已阅读并同意 <a href="${PRIVACY_URL}" target="_blank">《隐私政策》</a>，并知悉儿童照片及个人信息的处理说明。</span></label>
 </div>
 <div class="actions"><span class="version">知序 AI V${PRODUCT_VERSION} · 协议版本 ${TERMS_VERSION}</span><button id="continue" disabled>同意并继续</button></div>
-<div class="foot">如不同意以上协议，请关闭本程序。你也可以随时在登录页面重新查阅协议。首次启动确认保存在当前 Windows 用户配置中；登录后仍需按网页端要求完成账号协议确认。</div>
+<div class="foot" id="foot">如不同意以上协议，请关闭本程序。你也可以随时在登录页面重新查阅协议。首次启动确认保存在当前桌面用户配置中；登录后仍需按网页端要求完成账号协议确认。</div>
 </main><script>
-const t=document.getElementById('terms'),p=document.getElementById('privacy'),b=document.getElementById('continue');
+const t=document.getElementById('terms'),p=document.getElementById('privacy'),b=document.getElementById('continue'),language=document.getElementById('language');
+const copy={
+en:{subtitle:'Family Learning Platform · Desktop Client',welcome:'Welcome to Zhixu AI',intro:'The desktop app and web version share the same account and online data. Please review and accept the following agreements before first use.',privacyTitle:'Children’s privacy',privacyText:'Children’s photos are used only for family learning features actively initiated by a parent or guardian. They are not used for advertising, public display, or sale. Photos may be stored on the deployed system and in necessary backups. Any third-party AI or cloud processing must follow the published privacy notice.',termsLead:'I have read and agree to the ',termsLink:'Terms of Service',privacyLead:'I have read and agree to the ',privacyLink:'Privacy Policy',privacyTail:' and understand how children’s photos and personal information are handled.',continue:'Agree and continue',foot:'If you do not agree, close this application. You can review the agreements again from the sign-in page. This confirmation is stored for the current desktop user; the web app may require a separate account-level confirmation.'},
+zh:{subtitle:'家庭学习管理平台 · 桌面客户端',welcome:'欢迎使用知序 AI',intro:'桌面客户端与知序 AI 网页版使用同一账号和在线数据。首次使用前，请阅读并确认以下协议与隐私事项。',privacyTitle:'儿童隐私说明',privacyText:'孩子照片仅用于家长或监护人主动使用的家庭学习管理功能，不用于广告、公开展示或出售。照片可能保存在系统部署的存储及必要的数据备份中。启用第三方 AI 或云服务时，应以系统公布的隐私政策及专项告知为准。',termsLead:'我已阅读并同意 ',termsLink:'《用户协议》',privacyLead:'我已阅读并同意 ',privacyLink:'《隐私政策》',privacyTail:'，并知悉儿童照片及个人信息的处理说明。',continue:'同意并继续',foot:'如不同意以上协议，请关闭本程序。你也可以随时在登录页面重新查阅协议。首次启动确认保存在当前桌面用户配置中；登录后仍需按网页端要求完成账号协议确认。'}
+};
+function applyLocale(value){
+ const x=copy[value==='en'?'en':'zh'];
+ document.documentElement.lang=value==='en'?'en':'zh-CN';
+ ['subtitle','welcome','intro','privacyTitle','privacyText','foot'].forEach(k=>{document.getElementById(k).textContent=x[k]});
+ document.getElementById('termsText').firstChild.textContent=x.termsLead;
+ document.querySelector('#termsText a').textContent=x.termsLink;
+ document.getElementById('privacyConsentText').firstChild.textContent=x.privacyLead;
+ document.querySelector('#privacyConsentText a').textContent=x.privacyLink;
+ document.getElementById('privacyConsentText').lastChild.textContent=x.privacyTail;
+ b.textContent=x.continue;
+}
+language.value=\${JSON.stringify(locale)};
+applyLocale(language.value);
+language.addEventListener('change',()=>location.href='zhixu-consent://locale?lang='+encodeURIComponent(language.value));
 function update(){b.disabled=!(t.checked&&p.checked)}
 t.addEventListener('change',update);p.addEventListener('change',update);
-b.addEventListener('click',()=>{if(t.checked&&p.checked)location.href='zhixu-consent://accept?terms=1&privacy=1'});
+b.addEventListener('click',()=>{if(t.checked&&p.checked)location.href='zhixu-consent://accept?terms=1&privacy=1&lang='+encodeURIComponent(language.value)});
 </script></body></html>`;
   const consentWindow = new BrowserWindow({
     width: 780, height: 760, minWidth: 700, minHeight: 680,
@@ -157,17 +178,33 @@ b.addEventListener('click',()=>{if(t.checked&&p.checked)location.href='zhixu-con
     return { action: 'deny' };
   });
   consentWindow.webContents.on('will-navigate', (event, target) => {
-    if (!target.startsWith('zhixu-consent://accept')) return;
+    if (!target.startsWith('zhixu-consent://')) return;
     event.preventDefault();
+    if (target.startsWith('zhixu-consent://locale')) {
+      try {
+        const selected = new URL(target).searchParams.get('lang');
+        if (selected === 'en' || selected === 'zh') {
+          const cfg = readConfig();
+          saveConfig({ ...cfg, locale: selected });
+          win = null;
+          consentWindow.close();
+          createConsentWindow(selected);
+        }
+      } catch (_) {}
+      return;
+    }
+    if (!target.startsWith('zhixu-consent://accept')) return;
     let accepted = false;
     try {
       const u = new URL(target);
       accepted = u.searchParams.get('terms') === '1' && u.searchParams.get('privacy') === '1';
+      var acceptedLocale = u.searchParams.get('lang') === 'en' ? 'en' : 'zh';
     } catch (_) {}
     if (!accepted) return;
     const cfg = readConfig();
     saveConfig({
       ...cfg,
+      locale: acceptedLocale || locale,
       acceptedTermsVersion: TERMS_VERSION,
       acceptedPrivacyVersion: PRIVACY_VERSION,
       consentAcceptedAt: new Date().toISOString(),
@@ -176,7 +213,7 @@ b.addEventListener('click',()=>{if(t.checked&&p.checked)location.href='zhixu-con
     const serverUrl = validBaseUrl(cfg.serverUrl) ? cfg.serverUrl.replace(/\/$/, '') : DEFAULT_URL;
     win = null;
     consentWindow.close();
-    createMainWindow(serverUrl);
+    createMainWindow(serverUrl, readConfig().locale || locale);
   });
   consentWindow.on('closed', () => {
     if (win === consentWindow) win = null;
@@ -263,8 +300,9 @@ async function openApplication() {
   const cfg = readConfig();
   const url = validBaseUrl(cfg.serverUrl) ? cfg.serverUrl.replace(/\/$/, '') : DEFAULT_URL;
   await syncBrandFromServer(url);
-  if (!consentIsCurrent(cfg)) createConsentWindow();
-  else createMainWindow(url);
+  const locale = cfg.locale === 'en' || cfg.locale === 'zh' ? cfg.locale : (/^en(?:-|$)/i.test(app.getLocale()) ? 'en' : 'zh');
+  if (!consentIsCurrent(cfg)) createConsentWindow(locale);
+  else createMainWindow(url, locale);
 }
 app.whenReady().then(async () => {
   try {
