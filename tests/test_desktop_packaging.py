@@ -104,7 +104,8 @@ class DesktopPackagingTests(unittest.TestCase):
             "发布到学校班级", "保存评分", "AI 优化教案",
             "家长请假审批与记录", "学生考勤登记",
             "账号与权限中心", "数据备份", "安全审计日志",
-            "首次登录，请修改初始密码", "验证并登录",
+            "首次登录，请修改初始密码", "验证并登录", "FAMILY QUIZ · 锁屏答题 · 每日打卡",
+            "《用户协议》", "《隐私政策》", "爸爸妈妈登录", "保存新密码并进入学习空间",
         ]
         for phrase in required_phrases:
             with self.subTest(phrase=phrase):
