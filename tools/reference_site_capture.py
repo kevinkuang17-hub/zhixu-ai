@@ -77,6 +77,8 @@ def allowed_url(url: str, allowed_origins: set[str], path_prefixes: tuple[str, .
     if origin(clean) not in allowed_origins:
         return False
     path = urlparse(clean).path or "/"
+    if PATH_ID_RE.search(path):
+        return False
     return not path_prefixes or any(
         path == prefix or path.startswith(prefix.rstrip("/") + "/")
         for prefix in path_prefixes
@@ -446,14 +448,27 @@ async def collect(args):
     out.mkdir(parents=True, exist_ok=True)
     robots_cache = {}
 
-    async def robots_permits(url):
+    async def robots_permits(url, context):
         base = origin(url)
         if base not in robots_cache:
             parser = RobotFileParser()
-            parser.set_url(base + "/robots.txt")
             try:
-                parser.read()
-                robots_cache[base] = parser
+                robots_page = await context.new_page()
+                response = await robots_page.goto(
+                    base + "/robots.txt", wait_until="domcontentloaded",
+                    timeout=args.timeout_ms
+                )
+                if response is None or response.status >= 500 or response.status in (401, 403):
+                    robots_cache[base] = None
+                elif response.status == 404:
+                    parser.parse([])
+                    robots_cache[base] = parser
+                elif response.status >= 400:
+                    robots_cache[base] = None
+                else:
+                    parser.parse((await response.text()).splitlines())
+                    robots_cache[base] = parser
+                await robots_page.close()
             except Exception:
                 robots_cache[base] = None
         parser = robots_cache[base]
@@ -462,12 +477,62 @@ async def collect(args):
     queue = [(start, 0)]
     visited = set()
     records = []
+
+    class CaptureCancelled(RuntimeError):
+        pass
+
+    def report_progress(url):
+        callback = getattr(args, "progress_callback", None)
+        if callable(callback):
+            callback(len(records), redact_route_url(url))
+        cancel_check = getattr(args, "cancel_check", None)
+        if callable(cancel_check) and cancel_check():
+            raise CaptureCancelled("capture_cancelled")
+
     async with async_playwright() as p:
-        browser = await p.chromium.launch(headless=not args.headed)
+        launch_args = []
+        resolver_host = getattr(args, "resolved_host_host", None)
+        resolver_ip = getattr(args, "resolved_host_ip", None)
+        if resolver_host or resolver_ip:
+            import ipaddress
+            parsed_host = urlparse(start).hostname
+            try:
+                address = ipaddress.ip_address(resolver_ip or "")
+            except ValueError as exc:
+                raise ValueError("invalid_pinned_dns_address") from exc
+            if (
+                not resolver_host or resolver_host.lower() != (parsed_host or "").lower()
+                or not address.is_global
+            ):
+                raise ValueError("invalid_pinned_dns_mapping")
+            launch_args.append(
+                f"--host-resolver-rules=MAP {resolver_host} {address.compressed},EXCLUDE localhost"
+            )
+        browser = await p.chromium.launch(headless=not args.headed, args=launch_args)
         context = await browser.new_context(
             viewport={"width": args.width, "height": args.height},
             user_agent=args.user_agent, accept_downloads=False,
+            service_workers="block",
         )
+
+        async def route_guard(route):
+            request_url = route.request.url
+            if request_url.startswith(("data:", "blob:")):
+                await route.continue_()
+                return
+            try:
+                parsed_request = urlparse(normalize_url(request_url))
+                is_robots = (
+                    origin(request_url) in allow
+                    and parsed_request.path == "/robots.txt"
+                )
+            except ValueError:
+                is_robots = False
+            if not is_robots and not allowed_url(request_url, allow, prefixes):
+                await route.abort()
+                return
+            await route.continue_()
+        await context.route("**/*", route_guard)
         page = await context.new_page()
 
         async def route_guard(route):
@@ -498,8 +563,9 @@ async def collect(args):
             if url in visited or not allowed_url(url, allow, prefixes):
                 continue
             visited.add(url)
-            if not await robots_permits(url):
+            if not await robots_permits(url, context):
                 records.append({"source_url": redact_route_url(url), "access_status": "robots_disallowed"})
+                report_progress(url)
                 continue
             try:
                 response = await page.goto(
@@ -510,6 +576,7 @@ async def collect(args):
                         "source_url": redact_route_url(url), "access_status": "http_error",
                         "http_status": response.status if response else None,
                     })
+                    report_progress(url)
                     continue
                 await page.wait_for_timeout(min(args.settle_ms, 3000))
                 scroll_capture = await _scroll_page(page, args.max_scroll_steps, args.scroll_step_delay_ms)
@@ -619,15 +686,19 @@ async def collect(args):
                 )
                 discovered_links = observed.pop("_queue_links", [])
                 records.append(observed)
+                report_progress(url)
                 if depth < args.max_depth:
                     for target in discovered_links:
                         if target not in visited:
                             queue.append((target, depth + 1))
+            except CaptureCancelled:
+                raise
             except Exception as exc:
                 records.append({
                     "source_url": redact_route_url(url), "access_status": "capture_failed",
                     "failure_type": type(exc).__name__,
                 })
+                report_progress(url)
         await context.close()
         await browser.close()
 
