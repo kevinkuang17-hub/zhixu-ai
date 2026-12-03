@@ -261,6 +261,7 @@ class ZhixuWebsiteCaptureJob(db.Model):
         ),
         db.Index('ix_zhixu_wsi_job_status_created', 'status', 'created_at'),
         db.Index('ix_zhixu_wsi_job_target_created', 'target_id', 'created_at'),
+        db.Index('ix_zhixu_wsi_job_queue_ready', 'status', 'next_attempt_at', 'created_at'),
     )
     id = db.Column(db.BigInteger, primary_key=True)
     job_key = db.Column(db.String(40), nullable=False, unique=True)
@@ -281,7 +282,7 @@ class ZhixuWebsiteCaptureJob(db.Model):
     attempt_count = db.Column(db.SmallInteger, nullable=False, default=0)
     worker_id = db.Column(db.String(80))
     lease_expires_at = db.Column(db.DateTime)
-    next_attempt_at = db.Column(db.DateTime, index=True)
+    next_attempt_at = db.Column(db.DateTime)
     manifest_key = db.Column(db.String(512))
     error_code = db.Column(db.String(64))
     error_summary = db.Column(db.String(1000), nullable=False, default='')
