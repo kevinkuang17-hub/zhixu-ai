@@ -1,14 +1,25 @@
 # 知序 AI 当前交付状态（2026-12-03）
 
-## 2026-12-03 最新主线验收（PR #65 / main Run #357）
+## 2026-12-03 最新主线与跨客户端同步状态
 
-- PR #65「二次验证前复核账号启用状态」已合并，合并提交：`d5b5394ad5b7cd8809d1971ff91af7ae3c18d9bc`。
-- PR #65 对应 Run #356：源码、MySQL 8、Windows、macOS、Linux、Chrome 与 Windows/Chrome 产物验证全部成功；PR 阶段的 Release、Chrome 商店提交和 VPS 部署为 skipped。
-- 合并后的 main Run #357（提交 `d5b5394ad5b7cd8809d1971ff91af7ae3c18d9bc`）源码、MySQL 8、Windows、macOS、Linux、Chrome 构建和 GitHub Release 发布均成功；Chrome Web Store 自动提交步骤成功，仅表示提交动作完成，不代表 Google 审核通过或已上架。
-- Run #357 的 VPS 部署 job 为 skipped；生产 VPS 未因本次合并而升级。
-- 当前最新 GitHub Release：`v0.9.332`，包含 Windows x64 安装包、macOS DMG、Linux AppImage、Chrome 扩展 ZIP、更新元数据及 SHA256 清单。
-- PR #66 仅更新长期任务台账，已合并；不改变应用代码和生产状态。
-- PR #67 正在补强 2FA：若用户通过密码验证后、完成 TOTP 前密码被重置/修改，旧二次验证挑战将失效。其 CI 尚未全部完成，不能标记为已合并。
+- main 当前提交：`6d36e6eaf2efc0905861c1f6e80c0ab7dd6dde57`；main Run #368 源码、MySQL 8、Windows/macOS/Linux/Chrome 构建和 GitHub Release 发布均成功。
+- 最新 GitHub Release：`v0.9.368`；Chrome Web Store 自动提交成功仅代表提交动作，不代表 Google 审核通过；VPS 部署步骤 skipped，生产服务器未升级。
+- PR69/Batch 33 学生宠物 3D 初始化修复已合并；PR Run #365 的源码、MySQL、四平台构建与 Windows/Chrome 产物验证通过。
+- PR71/SYNC01 跨客户端账号同步开发分支提交：`c6b260ace767a76816df8f982ffe4b7a05567bcf`；Run #374 的源码/全量测试、MySQL 8、Windows、macOS、Linux、Chrome 构建和 Windows/Chrome 产物验证全部成功。PR 尚未合并、未发布、未部署。
+- 已实现用户资料/安全版本、学校成员/学生/家长绑定/班级/学校/宠物/学习计划变更追踪；新增 cookie 与 bearer 同步 API；网页/Electron 自动轮询；Chrome 扩展后台轮询；LockQuiz 服务端设备安全版本绑定。
+- 密码、账号停用、角色/权限、二次验证或监护关系安全范围变化时，不同步密码：撤销旧网页会话、可信设备和 Chrome 阅卷 API 令牌；LockQuiz 设备需重新配对。普通资料变化只触发刷新。
+- 原生 LockQuiz Windows 2.99 客户端仍需消费新 `account_sync` 字段、提供清晰的重新授权提示，并完成 Windows 10/11 实机回归；本次服务端接口和 Electron/Chrome 轮询通过不代表原生客户端端到端已验收。
+- 老版网页会话首次升级后需要重新登录一次；Chrome 密码变更后需在网页重新生成阅卷扩展令牌并更新扩展配置。
+
+## 2026-12-03 Batch 34 跨客户端账号与资料同步（PR #71，CI 全部通过，待合并）
+
+- MySQL 8 用户表增加 `sync_revision`、`security_revision`；LockQuiz 设备增加 `owner_security_revision`，由现有 `ensure_schema()` 执行加列迁移。
+- 用户资料、密码、角色、权限、启停用、2FA、学校成员、学生档案、监护绑定、学校/班级、宠物档案、学习计划变化自动推进相关账号同步版本。
+- 安全变更撤销可信设备和 Chrome 阅卷令牌；旧浏览器会话安全版本不匹配时要求重新登录；LockQuiz 设备安全版本不匹配时拒绝继续同步并要求重新配对。
+- 新增 `/api/v1/client/sync`（网页/Electron Cookie 会话）与 `/api/grading/client-sync`（Chrome Bearer 令牌）接口；返回安全账号资料，不包含密码哈希、TOTP 密钥或令牌哈希。
+- 网页和 Electron WebView 每 45 秒检查资料版本，变化后重新加载；Chrome 扩展每分钟检查一次，显示资料更新或令牌撤销提示；LockQuiz 服务端心跳/同步响应带回 account_sync revision 与账号摘要。
+- PR #71 Run #374：源码/全量单测、MySQL 8 schema、Windows、macOS、Linux、Chrome 构建、Windows/Chrome 产物校验均成功；PR 尚未合并。
+- 不自动发布、不部署 VPS。原生 LockQuiz 2.99 对 account_sync 字段的客户端消费与 Windows 10/11 实机验收保留为后续独立任务。
 
 ## 本轮继续开发：中英文业务页面覆盖与验收
 
