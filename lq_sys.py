@@ -1893,8 +1893,9 @@ def _parent_child_overview(parent_user):
         ).limit(100).all()
         attendance_summary = {'present': 0, 'late': 0, 'absent': 0, 'leave': 0}
         for attendance in attendance_rows:
-            if attendance.status in attendance_summary:
-                attendance_summary[attendance.status] += 1
+            summary_key = 'leave' if attendance.status in ('leave', 'excused') else attendance.status
+            if summary_key in attendance_summary:
+                attendance_summary[summary_key] += 1
         leave_requests = ZhixuSchoolLeaveRequest.query.filter_by(
             school_id=link.school_id, student_id=profile.id,
             parent_user_id=parent_user.id
@@ -2599,10 +2600,14 @@ def school_attendance(school_id):
                 ZhixuSchoolLeaveRequest.class_id.in_(visible_class_ids),
                 ZhixuSchoolLeaveRequest.status == 'pending'
             ).with_for_update().first_or_404()
+            review_note = (request.form.get('review_note') or '').strip()[:500]
+            if decision == 'rejected' and len(review_note) < 2:
+                flash('驳回请假申请时必须填写至少 2 个字的说明。', 'warning')
+                return redirect(url_for('school_attendance', school_id=school.id))
             leave.status = decision
             leave.reviewed_by_id = current_user.id
             leave.reviewed_at = A.get_local_now()
-            leave.review_note = (request.form.get('review_note') or '').strip()[:500]
+            leave.review_note = review_note
             db.session.commit()
             A.audit('review', 'school_parent_leave', target=str(leave.id),
                     detail='审批结果 %s；学生 %s' % (decision, leave.student.student_no),
