@@ -3068,6 +3068,9 @@ def engineering_risks_api():
             'id': row.id, 'risk_key': row.risk_key, 'title': row.title,
             'probability': row.probability, 'impact': row.impact, 'risk_score': row.risk_score, 'risk_level': 'high' if row.risk_score >= 15 else ('medium' if row.risk_score >= 8 else 'low'),
             'status': row.status, 'linked_task_key': row.linked_task_key,
+            'description': row.description, 'mitigation': row.mitigation, 'trigger_condition': row.trigger_condition,
+            'owner_user_id': row.owner_user_id,
+            'resolution': row.resolution or '', 'resolved_at': row.resolved_at.isoformat() if row.resolved_at else None,
             'updated_at': row.updated_at.isoformat() if row.updated_at else None,
         } for row in rows])
     data = request.get_json(silent=True) or {}
