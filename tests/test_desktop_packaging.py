@@ -149,5 +149,31 @@ class DesktopPackagingTests(unittest.TestCase):
         self.assertIn("SameSite=Lax", source)
         self.assertIn("Max-Age=31536000", source)
 
+    def test_desktop_onboarding_persists_theme_and_shares_it_with_webview(self):
+        source = (ROOT / "desktop/main.js").read_text(encoding="utf-8")
+        self.assertIn("function validTheme(value)", source)
+        self.assertIn('id="theme"', source)
+        self.assertIn("zhixu-consent://theme", source)
+        self.assertIn("themeUpdatedAt: updatedAt", source)
+        self.assertIn("name: 'zhixu_theme'", source)
+        self.assertIn("name: 'zhixu_theme_updated'", source)
+        self.assertIn("cookies.get({ url, name: 'zhixu_theme' })", source)
+        self.assertIn("cookieUpdatedAt > configUpdatedAt", source)
+        self.assertIn("createMainWindow(url, locale, cfg.theme)", source)
+        for mode in ("blue", "eye", "dark", "system"):
+            with self.subTest(mode=mode):
+                self.assertIn("'" + mode + "'", source)
+
+    def test_web_theme_reads_desktop_cookie_and_persists_timestamped_preference(self):
+        source = (ROOT / "static/zhixu_theme.js").read_text(encoding="utf-8")
+        self.assertIn('var storageKey = "zhixu-theme"', source)
+        self.assertIn('var cookieKey = "zhixu_theme"', source)
+        self.assertIn('var updatedKey = "zhixu_theme_updated"', source)
+        self.assertIn("function readCookie()", source)
+        self.assertIn("var preference = readCookie()", source)
+        self.assertIn("localStorage.getItem(storageKey)", source)
+        self.assertIn("String(Date.now())", source)
+        self.assertIn("window.zhixuSetTheme", source)
+
 if __name__ == "__main__":
     unittest.main()
