@@ -89,7 +89,7 @@ class AppPortalContractTests(unittest.TestCase):
     def test_two_factor_challenge_is_invalidated_when_password_changes_mid_flow(self):
         source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
         login_start = source.index("def login():")
-        login_end = source.index("\n\n@app.route('/login/2fa')", login_start)
+        login_end = source.index("def login_2fa():", login_start)
         login = source[login_start:login_end]
         self.assertIn("session['lq_pre2fa_password_stamp'] = u.password_changed_at.isoformat() if u.password_changed_at else ''", login)
         start = source.index("def login_2fa():")
