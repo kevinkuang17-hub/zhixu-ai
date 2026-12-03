@@ -69,7 +69,7 @@
       <h3 class="fw-bold mb-1" style="font-size:17px;color:#553a22">成长进度</h3>
       <div class="d-flex justify-content-between mt-3 mb-2"><b>Lv.{{ pet.level }}</b><span class="ph-muted">{{ pet.experience }} EXP</span></div>
       <div class="ph-progress" role="progressbar" aria-label="宠物成长进度" aria-valuenow="{{ progress_percent }}" aria-valuemin="0" aria-valuemax="100"><span style="width:{{ progress_percent }}%"></span></div>
-      <p class="ph-muted mt-2 mb-3">距离下一级还需要 {{ experience_to_next }} 点经验</p>
+      <p class="ph-muted mt-2 mb-3">{% if pet.level >= 50 %}已达到最高成长等级{% else %}距离下一级还需要 {{ experience_to_next }} 点经验{% endif %}</p>
       <form method="post" action="{{ url_for('student_pet') }}">
         <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
         <input type="hidden" name="action" value="care">
