@@ -79,6 +79,8 @@ def normalize_path_prefixes(values) -> tuple[str, ...]:
         decoded = unquote(value)
         if any(part in (".", "..") for part in decoded.split("/")):
             raise ValueError("path_traversal_not_allowed")
+        if PATH_RECORD_ID.search(decoded):
+            raise ValueError("record_id_path_not_allowed")
         normalized = value.rstrip("/") or "/"
         if normalized not in result:
             result.append(normalized)
