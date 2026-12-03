@@ -34,13 +34,14 @@ import lq_app as A
 import lq_std
 from lq_models import (db, AuditLog, LoginFailLog, LoginTicket, LqNotice, LQ_PERMS, Setting, TrustDevice, User, AiTokenUsage, AiCallLog,
                        LqDevice, LqExam, LqUpdate, UserConsent, GradingApiToken, GradingRecord,
-                       ZhixuClass, ZhixuStudent, ZhixuPointLedger, ZhixuEvaluation, ZhixuShopOrder, TeacherAssignment, TeacherLessonPlan, TeacherQuestionBank, ZhixuSchool, ZhixuSchoolMembership, ZhixuSchoolClass, ZhixuSchoolStudent, ZhixuSchoolAssignment, ZhixuSchoolSubmission, ZhixuParentStudentLink, ZhixuSchoolNotice, ZhixuSchoolNoticeRead, ZhixuSchoolAttendance, ZhixuSchoolLeaveRequest, ZhixuSchoolTerm, ZhixuSchoolSubject, ZhixuSchoolCourse, ZhixuSchoolTimetableSlot, ZhixuSchoolExam, ZhixuSchoolExamSubject, ZhixuSchoolExamRoom, ZhixuSchoolExamCandidate, ZhixuSchoolExamGrade, ZhixuSchoolExamGradeAudit, ZhixuStudentMistake, ZhixuStudentLearningPlanItem, ZhixuStudentPetProfile, ZhixuStudentPetEvent, ZhixuStudentPetActivity, ZhixuStudentPetDeviceBinding, ZhixuEngineeringTask, ZhixuEngineeringRisk)
+                       ZhixuClass, ZhixuStudent, ZhixuPointLedger, ZhixuEvaluation, ZhixuShopOrder, TeacherAssignment, TeacherLessonPlan, TeacherQuestionBank, ZhixuSchool, ZhixuSchoolMembership, ZhixuSchoolClass, ZhixuSchoolStudent, ZhixuSchoolAssignment, ZhixuSchoolSubmission, ZhixuParentStudentLink, ZhixuSchoolNotice, ZhixuSchoolNoticeRead, ZhixuSchoolAttendance, ZhixuSchoolLeaveRequest, ZhixuSchoolTerm, ZhixuSchoolSubject, ZhixuSchoolCourse, ZhixuSchoolTimetableSlot, ZhixuSchoolExam, ZhixuSchoolExamSubject, ZhixuSchoolExamRoom, ZhixuSchoolExamCandidate, ZhixuSchoolExamGrade, ZhixuSchoolExamGradeAudit, ZhixuStudentMistake, ZhixuStudentLearningPlanItem, ZhixuStudentPetProfile, ZhixuStudentPetEvent, ZhixuStudentPetActivity, ZhixuStudentPetDeviceBinding, ZhixuEngineeringTask, ZhixuEngineeringRisk, ZhixuWebsiteCaptureTarget, ZhixuWebsiteCaptureJob, ZhixuWebsiteCapturePage)
 from teacher_planner import normalize_lesson_request, build_lesson_prompt
 from teacher_question_generator import normalize_question_request, build_question_prompt, parse_question_response
 from teacher_analytics import build_learning_analytics
 from grading_review import normalize_review_score
 from zhixu_pet_archive import (build_growth_badges, build_growth_report,
                                build_month_calendar, parse_archive_day, parse_archive_month)
+from zhixu_website_intelligence import normalize_origin, normalize_path_prefixes, normalize_capture_url, validate_job_limits
 
 app = A.app
 log = A.log
@@ -79,7 +80,7 @@ def _nav():
     grading_eps = {'grading_center'}
     system_eps = {'notices', 'security', 'users', 'sys_settings', 'admin_system_settings',
                   'admin_permissions', 'admin_downloads', 'zhixu_release_status',
-                  'zhixu_system_health', 'aiusage_page', 'oplog', 'download_center', 'admin_system_center'}
+                  'zhixu_system_health', 'zhixu_website_intelligence_center', 'aiusage_page', 'oplog', 'download_center', 'admin_system_center'}
 
     groups = []
     if ep in {'student_portal', 'student_pet_home', 'student_pet', 'student_pet_archive', 'student_pet_community_archive', 'student_assignment', 'student_change_password', 'student_exam_results', 'student_mistakes'}:
@@ -144,6 +145,7 @@ def _nav():
             it('admin_downloads', '下载发布管理', 'bi-cloud-arrow-up', '_admin'),
             it('zhixu_release_status', '智能发布中心', 'bi-activity', '_admin'),
             it('zhixu_system_health', '系统健康与安全', 'bi-shield-check', '_admin'),
+            it('zhixu_website_intelligence_center', '网站智能采集中心', 'bi-window-stack', '_admin'),
             it('aiusage_page', 'AI 用量与费用', 'bi-cpu', '_admin'),
             it('oplog', '操作日志', 'bi-journal-text', '_admin'),
             it('download_center', '客户端下载', 'bi-download'),
@@ -3425,6 +3427,331 @@ def admin_system_center():
     if current_user.role != 'admin':
         abort(403)
     return render_template('admin_system_center.html', brand=get_brand())
+
+
+@app.route('/admin/website-intelligence')
+@login_required
+def zhixu_website_intelligence_center():
+    """Admin-only control plane for explicitly authorized reference-site capture jobs."""
+    if current_user.role != 'admin':
+        abort(403)
+    return render_template('zhixu/website_intelligence.html', brand=get_brand())
+
+
+def _wsi_target_payload(row):
+    try:
+        prefixes = json.loads(row.path_prefixes_json or '["/"]')
+    except (TypeError, ValueError):
+        prefixes = []
+    return {
+        'id': row.id, 'origin': row.origin, 'path_prefixes': prefixes,
+        'authorization_note': row.authorization_note,
+        'authorization_expires_at': row.authorization_expires_at.isoformat()
+            if row.authorization_expires_at else None,
+        'is_active': bool(row.is_active),
+        'is_expired': bool(row.authorization_expires_at and row.authorization_expires_at < A.get_local_now()),
+        'is_usable': bool(row.is_active and (not row.authorization_expires_at or row.authorization_expires_at >= A.get_local_now())),
+        'created_at': row.created_at.isoformat() if row.created_at else None,
+    }
+
+
+def _wsi_job_payload(row):
+    return {
+        'id': row.id, 'job_key': row.job_key, 'target_id': row.target_id,
+        'origin': row.target.origin if row.target else '',
+        'start_url': row.start_url, 'status': row.status,
+        'max_pages': int(row.max_pages or 0), 'max_depth': int(row.max_depth or 0),
+        'probe_interactions': bool(row.probe_interactions),
+        'screenshots_enabled': bool(row.screenshots_enabled),
+        'demo_data_confirmed': bool(row.demo_data_confirmed),
+        'progress_total': int(row.progress_total or 0),
+        'progress_completed': int(row.progress_completed or 0),
+        'current_url': row.current_url or '',
+        'attempt_count': int(row.attempt_count or 0),
+        'manifest_key': row.manifest_key or '',
+        'error_code': row.error_code or '',
+        'error_summary': row.error_summary or '',
+        'created_at': row.created_at.isoformat() if row.created_at else None,
+        'started_at': row.started_at.isoformat() if row.started_at else None,
+        'finished_at': row.finished_at.isoformat() if row.finished_at else None,
+        'next_attempt_at': row.next_attempt_at.isoformat() if row.next_attempt_at else None,
+        'cancel_requested': bool(row.cancel_requested_at),
+        'can_cancel': row.status in ('queued', 'running'),
+    }
+
+
+@app.route('/api/admin/website-intelligence/targets', methods=['GET', 'POST'])
+@login_required
+def website_intelligence_targets_api():
+    if current_user.role != 'admin':
+        abort(403)
+    if request.method == 'GET':
+        rows = ZhixuWebsiteCaptureTarget.query.order_by(
+            ZhixuWebsiteCaptureTarget.created_at.desc(),
+            ZhixuWebsiteCaptureTarget.id.desc()
+        ).limit(100).all()
+        return jsonify(ok=True, targets=[_wsi_target_payload(row) for row in rows])
+
+    data = request.get_json(silent=True) or {}
+    try:
+        origin = normalize_origin(data.get('origin'))
+        prefixes = normalize_path_prefixes(data.get('path_prefixes'))
+    except ValueError as exc:
+        return jsonify(ok=False, error=str(exc)), 400
+    authorization_note = str(data.get('authorization_note') or '').strip()
+    if not 10 <= len(authorization_note) <= 500:
+        return jsonify(ok=False, error='authorization_note_required'), 400
+    expiry = None
+    expiry_raw = str(data.get('authorization_expires_at') or '').strip()
+    if expiry_raw:
+        try:
+            expiry = datetime.strptime(expiry_raw, '%Y-%m-%d') + timedelta(days=1) - timedelta(microseconds=1)
+        except ValueError:
+            return jsonify(ok=False, error='invalid_authorization_expiry'), 400
+        if expiry.date() < A.get_local_now().date():
+            return jsonify(ok=False, error='authorization_expired'), 400
+    existing = ZhixuWebsiteCaptureTarget.query.filter_by(origin=origin).first()
+    if existing:
+        was_expired = bool(existing.authorization_expires_at and existing.authorization_expires_at < A.get_local_now())
+        if not existing.is_active or was_expired:
+            existing.path_prefixes_json = json.dumps(prefixes, ensure_ascii=False)
+            existing.authorization_note = authorization_note
+            existing.authorization_expires_at = expiry
+            existing.is_active = True
+            existing.updated_at = A.get_local_now()
+            db.session.commit()
+            A.audit('reactivate', 'website_capture_target', target=origin,
+                    detail='重新确认授权并启用参考站点；路径范围 %s' % ','.join(prefixes))
+            return jsonify(ok=True, reactivated=True, target=_wsi_target_payload(existing)), 200
+        return jsonify(ok=True, duplicate=True, target=_wsi_target_payload(existing)), 200
+    row = ZhixuWebsiteCaptureTarget(
+        origin=origin, path_prefixes_json=json.dumps(prefixes, ensure_ascii=False),
+        authorization_note=authorization_note, authorization_expires_at=expiry,
+        is_active=True, created_by_id=current_user.id,
+        created_at=A.get_local_now(), updated_at=A.get_local_now()
+    )
+    db.session.add(row)
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        existing = ZhixuWebsiteCaptureTarget.query.filter_by(origin=origin).first()
+        if existing:
+            return jsonify(ok=True, duplicate=True, target=_wsi_target_payload(existing)), 200
+        raise
+    A.audit('create', 'website_capture_target', target=origin,
+            detail='登记授权参考站点；路径范围 %s' % ','.join(prefixes))
+    return jsonify(ok=True, target=_wsi_target_payload(row)), 201
+
+
+@app.route('/api/admin/website-intelligence/targets/<int:target_id>/deactivate', methods=['POST'])
+@login_required
+def website_intelligence_deactivate_target_api(target_id):
+    if current_user.role != 'admin':
+        abort(403)
+    target = db.session.get(ZhixuWebsiteCaptureTarget, target_id)
+    if target is None:
+        abort(404)
+    now = A.get_local_now()
+    queued = ZhixuWebsiteCaptureJob.query.filter_by(
+        target_id=target.id, status='queued').all()
+    running = ZhixuWebsiteCaptureJob.query.filter_by(
+        target_id=target.id, status='running').all()
+    for job in queued:
+        job.status = 'cancelled'
+        job.finished_at = now
+        job.updated_at = now
+        job.next_attempt_at = None
+    for job in running:
+        job.cancel_requested_at = now
+        job.updated_at = now
+    target.is_active = False
+    target.updated_at = now
+    db.session.commit()
+    A.audit('deactivate', 'website_capture_target', target=target.origin,
+            detail='撤销参考站点授权；取消排队任务 %s 个；请求停止执行中任务 %s 个' % (len(queued), len(running)))
+    return jsonify(ok=True, cancelled_jobs=len(queued),
+                   cancel_requested_jobs=len(running),
+                   target=_wsi_target_payload(target))
+
+
+@app.route('/api/admin/website-intelligence/jobs', methods=['GET', 'POST'])
+@login_required
+def website_intelligence_jobs_api():
+    if current_user.role != 'admin':
+        abort(403)
+    if request.method == 'GET':
+        rows = ZhixuWebsiteCaptureJob.query.order_by(
+            ZhixuWebsiteCaptureJob.created_at.desc(),
+            ZhixuWebsiteCaptureJob.id.desc()
+        ).limit(100).all()
+        return jsonify(ok=True, jobs=[_wsi_job_payload(row) for row in rows])
+
+    data = request.get_json(silent=True) or {}
+    try:
+        target_id = int(data.get('target_id') or 0)
+    except (TypeError, ValueError):
+        return jsonify(ok=False, error='invalid_target_id'), 400
+    target = db.session.get(ZhixuWebsiteCaptureTarget, target_id)
+    now = A.get_local_now()
+    if not target or not target.is_active:
+        return jsonify(ok=False, error='target_not_active'), 403
+    if target.authorization_expires_at and target.authorization_expires_at < now:
+        return jsonify(ok=False, error='authorization_expired'), 403
+    try:
+        prefixes = normalize_path_prefixes(json.loads(target.path_prefixes_json or '[]'))
+        start_url = normalize_capture_url(data.get('start_url'), target.origin, prefixes)
+        max_pages, max_depth = validate_job_limits(
+            data.get('max_pages', 30), data.get('max_depth', 2))
+    except (ValueError, TypeError) as exc:
+        return jsonify(ok=False, error=str(exc)), 400
+
+    screenshots_enabled = data.get('screenshots_enabled') is True
+    demo_data_confirmed = data.get('demo_data_confirmed') is True
+    if not demo_data_confirmed:
+        return jsonify(ok=False, error='demo_data_confirmation_required'), 400
+    row = ZhixuWebsiteCaptureJob(
+        job_key='WSI-' + secrets.token_hex(8).upper(),
+        target_id=target.id, created_by_id=current_user.id,
+        start_url=start_url,
+        path_prefixes_json=json.dumps(prefixes, ensure_ascii=False),
+        max_pages=max_pages, max_depth=max_depth,
+        probe_interactions=data.get('probe_interactions') is True,
+        screenshots_enabled=screenshots_enabled,
+        demo_data_confirmed=demo_data_confirmed,
+        status='queued', progress_total=0, progress_completed=0,
+        attempt_count=0, created_at=now, updated_at=now
+    )
+    db.session.add(row)
+    db.session.commit()
+    A.audit('create', 'website_capture_job', target=row.job_key,
+            detail='创建授权参考站点采集任务；目标 %s；最多 %s 页；交互探测 %s；截图 %s（演示数据确认）' % (target.origin, max_pages, '启用' if row.probe_interactions else '关闭', '启用' if row.screenshots_enabled else '关闭'))
+    return jsonify(ok=True, job=_wsi_job_payload(row),
+                   notice='任务已进入 MySQL 队列；独立浏览器 Worker 将按授权范围领取并执行。'), 201
+
+
+@app.route('/api/admin/website-intelligence/jobs/<int:job_id>/cancel', methods=['POST'])
+@login_required
+def website_intelligence_cancel_job_api(job_id):
+    if current_user.role != 'admin':
+        abort(403)
+    row = db.session.get(ZhixuWebsiteCaptureJob, job_id)
+    if row is None:
+        abort(404)
+    now = A.get_local_now()
+    if row.status == 'queued':
+        row.status = 'cancelled'
+        row.finished_at = now
+        row.updated_at = now
+        row.next_attempt_at = None
+        detail = '管理员取消尚未执行的采集任务'
+    elif row.status == 'running':
+        row.cancel_requested_at = now
+        row.updated_at = now
+        detail = '管理员请求停止正在执行的采集任务；Worker 将在安全检查点停止'
+    else:
+        return jsonify(ok=False, error='job_not_cancellable'), 409
+    db.session.commit()
+    A.audit('cancel', 'website_capture_job', target=row.job_key, detail=detail)
+    return jsonify(ok=True, job=_wsi_job_payload(row))
+
+
+def _wsi_artifact_file(key):
+    if not isinstance(key, str) or not key or key.startswith('/'):
+        return None
+    parts = key.replace('\\', '/').split('/')
+    if any(part in ('', '.', '..') for part in parts):
+        return None
+    root = os.path.realpath(os.environ.get('WSI_ARTIFACT_DIR') or '/data/wsi')
+    candidate = os.path.realpath(os.path.join(root, *parts))
+    try:
+        if os.path.commonpath([root, candidate]) != root or not os.path.isfile(candidate):
+            return None
+    except (ValueError, OSError):
+        return None
+    return root, '/'.join(parts)
+
+
+@app.route('/admin/website-intelligence/jobs/<int:job_id>/results')
+@login_required
+def website_intelligence_results_page(job_id):
+    if current_user.role != 'admin':
+        abort(403)
+    job = db.session.get(ZhixuWebsiteCaptureJob, job_id)
+    if job is None:
+        abort(404)
+    rows = ZhixuWebsiteCapturePage.query.filter_by(job_id=job.id).order_by(
+        ZhixuWebsiteCapturePage.id.asc()
+    ).limit(100).all()
+    pages = []
+    for row in rows:
+        try:
+            metadata = json.loads(row.metadata_json or '{}')
+            if not isinstance(metadata, dict):
+                metadata = {}
+        except (TypeError, ValueError):
+            metadata = {}
+        screenshot_url = None
+        if row.screenshot_key and _wsi_artifact_file(row.screenshot_key):
+            screenshot_url = url_for(
+                'website_intelligence_artifact_api', job_id=job.id, page_id=row.id
+            )
+        pages.append({
+            'id': row.id, 'source_url': row.source_url,
+            'page_title': row.page_title, 'access_status': row.access_status,
+            'fingerprint': row.fingerprint, 'metadata': metadata,
+            'screenshot_url': screenshot_url,
+            'captured_at': row.captured_at.isoformat() if row.captured_at else None,
+        })
+    manifest_available = bool(job.manifest_key and _wsi_artifact_file(job.manifest_key))
+    return render_template(
+        'zhixu/website_intelligence_results.html',
+        brand=get_brand(), job=_wsi_job_payload(job), pages=pages,
+        manifest_available=manifest_available,
+    )
+
+
+@app.route('/admin/website-intelligence/jobs/<int:job_id>/manifest')
+@login_required
+def website_intelligence_manifest_download(job_id):
+    if current_user.role != 'admin':
+        abort(403)
+    job = db.session.get(ZhixuWebsiteCaptureJob, job_id)
+    if job is None or not job.manifest_key:
+        abort(404)
+    artifact = _wsi_artifact_file(job.manifest_key)
+    if not artifact:
+        abort(404)
+    response = send_from_directory(
+        artifact[0], artifact[1], mimetype='application/json',
+        as_attachment=True, download_name=job.job_key + '-manifest.json', max_age=0
+    )
+    response.headers['Cache-Control'] = 'private, no-store'
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    return response
+
+
+@app.route('/admin/website-intelligence/jobs/<int:job_id>/pages/<int:page_id>/screenshot')
+@login_required
+def website_intelligence_artifact_api(job_id, page_id):
+    if current_user.role != 'admin':
+        abort(403)
+    page = ZhixuWebsiteCapturePage.query.filter_by(
+        id=page_id, job_id=job_id
+    ).first()
+    if page is None or not page.screenshot_key:
+        abort(404)
+    artifact = _wsi_artifact_file(page.screenshot_key)
+    if not artifact or not artifact[1].lower().endswith('.png'):
+        abort(404)
+    response = send_from_directory(
+        artifact[0], artifact[1], mimetype='image/png',
+        as_attachment=False, max_age=0
+    )
+    response.headers['Cache-Control'] = 'private, no-store'
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    return response
+
 
 
 @app.route('/api/admin/engineering/tasks', methods=['GET', 'POST'])

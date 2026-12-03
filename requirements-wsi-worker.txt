@@ -1,0 +1,4 @@
+# Isolated browser worker dependencies; excludes the web app and OCR stack.
+SQLAlchemy>=2.0,<3
+PyMySQL>=1.1,<2
+playwright>=1.48,<2

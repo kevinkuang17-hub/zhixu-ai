@@ -29,7 +29,7 @@ jobs:
         run: python -m pip install --disable-pip-version-check Flask-SQLAlchemy Flask-Login PyMySQL
       - name: Python syntax check
         run: |
-          python -m py_compile zhixu_github_sync.py zhixu_job_lease.py ops/migrations/20261203_engineering_management_v3.py
+          python -m py_compile zhixu_github_sync.py zhixu_job_lease.py zhixu_website_intelligence.py ops/migrations/20261203_engineering_management_v3.py ops/migrations/20261203_website_intelligence_v4.py
           python -m compileall -q lq_app.py ai_balance.py lockquiz_rules.py lq_*.py teacher_planner.py teacher_question_generator.py teacher_analytics.py grading_review.py zhixu_health.py tools crm_std ops
       - name: Validate Jinja templates
         run: |
@@ -65,6 +65,8 @@ jobs:
               Path("templates/teacher_intervention_insights.html"),
               Path("templates/teacher_lesson_plan_detail.html"),
               Path("templates/zhixu/engineering_governance.html"),
+              Path("templates/zhixu/website_intelligence.html"),
+              Path("templates/zhixu/website_intelligence_results.html"),
           ]
           for path in files:
               env.parse(path.read_text(encoding="utf-8"))
@@ -112,6 +114,14 @@ jobs:
           assert "LQ_DB_URI" not in env
           print("MySQL environment and Compose configuration OK; secrets hidden.")
           PY
+      - name: Validate deployment shell and Docker Compose configuration
+        env:
+          MYSQL_ROOT_PASSWORD: "ci-root-password-012345678901234567890123456789"
+          MYSQL_PASSWORD: "ci-app-password-012345678901234567890123456789"
+          LQ_SECRET_KEY: "ci-secret-key-012345678901234567890123456789"
+        run: |
+          bash -n ops/zhixu-deploy-root.sh
+          docker compose config --quiet
       - name: Validate global engineering governance baseline
         run: python tools/validate_governance.py
       - name: Run release manifest unit tests
@@ -196,6 +206,8 @@ jobs:
               "zhixu_school_exam_grade", "zhixu_school_exam_grade_audit",
               "zhixu_student_pet_profile", "zhixu_student_pet_event",
               "zhixu_student_pet_activity",
+              "zhixu_website_capture_target", "zhixu_website_capture_job",
+              "zhixu_website_capture_page",
           }
           missing = sorted(required - tables)
           if missing:
@@ -259,6 +271,28 @@ jobs:
           assert {"lease_key", "owner_token", "expires_at", "updated_at"} <= lease_columns
           assert {"github_sync_failures", "github_sync_next_retry_at"} <= task_columns_v3
           print("Batch 50 MySQL lease/retry migration OK; two consecutive runs are idempotent.")
+
+          # Simulate a pre-Batch-WSI-v4 database and verify the capture queue migration twice.
+          with engine.begin() as conn:
+              conn.exec_driver_sql("DROP TABLE IF EXISTS zhixu_website_capture_page")
+              conn.exec_driver_sql("DROP TABLE IF EXISTS zhixu_website_capture_job")
+              conn.exec_driver_sql("DROP TABLE IF EXISTS zhixu_website_capture_target")
+          migration_v4_spec = importlib.util.spec_from_file_location(
+              'zhixu_wsi_v4_migration', 'ops/migrations/20261203_website_intelligence_v4.py'
+          )
+          migration_v4_module = importlib.util.module_from_spec(migration_v4_spec)
+          migration_v4_spec.loader.exec_module(migration_v4_module)
+          migration_v4_module.upgrade(engine)
+          migration_v4_module.upgrade(engine)
+          wsi_tables = {
+              "zhixu_website_capture_target", "zhixu_website_capture_job",
+              "zhixu_website_capture_page",
+          }
+          assert wsi_tables <= set(inspect(engine).get_table_names())
+          wsi_job_columns = {c["name"] for c in inspect(engine).get_columns("zhixu_website_capture_job")}
+          assert {"job_key", "target_id", "status", "lease_expires_at", "next_attempt_at", "manifest_key", "demo_data_confirmed"} <= wsi_job_columns
+          print("Website Intelligence MySQL 8 v4 migration OK; two consecutive runs are idempotent.")
+
 
           
           # Exercise the one-time compatibility importer using a disposable legacy fixture.

@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+{% block title %}网站智能采集中心 · {{ brand }}{% endblock %}
+{% block page_title %}网站智能采集中心{% endblock %}
+{% block content %}
+<style>
+.wsi-wrap{max-width:1440px;margin:0 auto;padding:22px;color:var(--ink)}
+.wsi-hero{padding:22px 24px;border:1px solid var(--border);border-radius:18px;background:linear-gradient(120deg,var(--primary-soft),var(--surface))}
+.wsi-kicker{font-size:11px;letter-spacing:.12em;font-weight:800;color:var(--primary)}
+.wsi-hero h2{font-size:23px;font-weight:850;margin:8px 0;color:var(--ink)}
+.wsi-hero p{margin:0;color:var(--ink-soft);font-size:13px;line-height:1.6}
+.wsi-status{margin-top:14px;padding:12px 14px;border:1px solid #e5c58c;border-radius:12px;background:#fff8e9;color:#805b21;font-size:12px;line-height:1.6}
+.wsi-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px}
+.wsi-panel{min-width:0;padding:17px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
+.wsi-panel h3{margin:0 0 6px;font-size:15px;font-weight:850;color:var(--ink)}
+.wsi-help{margin:0 0 14px;color:var(--ink-muted);font-size:12px;line-height:1.55}
+.wsi-form{display:grid;gap:10px}
+.wsi-form label{display:grid;gap:5px;color:var(--ink-soft);font-size:12px;font-weight:700}
+.wsi-form input,.wsi-form select,.wsi-form textarea{width:100%;min-width:0;padding:9px 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--ink);font:inherit;font-size:13px}
+.wsi-form textarea{min-height:72px;resize:vertical}
+.wsi-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.wsi-check{display:flex!important;align-items:flex-start;gap:8px!important;font-weight:600!important;line-height:1.5}
+.wsi-check input{width:auto;margin-top:3px}
+.wsi-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.wsi-table-wrap{overflow-x:auto}
+.wsi-table{width:100%;border-collapse:collapse;font-size:12px;min-width:650px}
+.wsi-table th,.wsi-table td{padding:10px 9px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}
+.wsi-table th{color:var(--ink-muted);font-weight:750;white-space:nowrap}
+.wsi-table td{color:var(--ink)}
+.wsi-muted{color:var(--ink-muted)}
+.wsi-pill{display:inline-block;padding:3px 8px;border:1px solid var(--border);border-radius:999px;font-size:11px;white-space:nowrap}
+.wsi-progress{height:7px;min-width:90px;overflow:hidden;border-radius:999px;background:var(--border);margin-top:5px}
+.wsi-progress span{display:block;height:100%;background:var(--primary);border-radius:999px}
+.wsi-message{min-height:20px;margin:10px 0 0;color:var(--ink-soft);font-size:12px}
+.wsi-bottom{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:16px 0 8px}
+@media(max-width:850px){.wsi-grid{grid-template-columns:1fr}}
+@media(max-width:600px){.wsi-wrap{padding:12px}.wsi-hero{padding:17px}.wsi-row{grid-template-columns:1fr}}
+</style>
+<div class="wsi-wrap">
+  <header class="wsi-hero">
+    <div class="wsi-kicker">ZHIXU AI · WEBSITE INTELLIGENCE</div>
+    <h2>网站智能采集中心</h2>
+    <p>登记已获授权的参考网站，限定域名与路径，创建可审计的页面采集任务。采集结果用于页面结构分析、资源元数据盘点、差异检查和知序 AI 研发任务映射。</p>
+  </header>
+  <div class="wsi-status" role="status">
+    <b>当前执行状态：</b>MySQL 8 目标登记和任务队列已接入。本版本尚未连接浏览器 Worker，因此新任务只会进入队列，不会自动启动浏览器或声称已采集。Worker 将在下一阶段接入。
+    <br>仅允许管理员登记明确授权的 HTTPS 公网站点；不绕过登录、验证码或访问限制，不复制第三方源代码和未授权素材。
+  </div>
+  <div class="wsi-grid">
+    <section class="wsi-panel">
+      <h3>① 授权参考站点登记</h3>
+      <p class="wsi-help">登记前确认你有权访问并分析该站点。路径范围采用精确前缀匹配；不要登记不需要采集的后台或个人资料路径。</p>
+      <form id="wsi-target-form" class="wsi-form">
+        <label>HTTPS 网站源（Origin）<input name="origin" type="url" placeholder="https://example.com" required maxlength="512"></label>
+        <label>允许路径前缀（逗号分隔）<input name="path_prefixes" type="text" value="" placeholder="/pet,/archive" maxlength="1000" required></label>
+        <label>授权依据说明<textarea name="authorization_note" minlength="10" maxlength="500" required placeholder="说明授权来源、账号权限范围或站点所有权依据"></textarea></label>
+        <label>授权有效期至（可选）<input name="authorization_expires_at" type="date"></label>
+        <div class="wsi-actions">
+          <button class="btn btn-primary btn-sm" type="submit">登记授权站点</button>
+          <button class="btn btn-outline-secondary btn-sm" type="button" id="wsi-refresh">刷新状态</button>
+        </div>
+      </form>
+    </section>
+    <section class="wsi-panel">
+      <h3>② 创建页面采集任务</h3>
+      <p class="wsi-help">任务仅可使用已登记站点的路径白名单。页面数最多 100、深度最多 5；交互探测只允许低风险标签页和展开控件。</p>
+      <form id="wsi-job-form" class="wsi-form">
+        <label>授权站点<select name="target_id" id="wsi-target-select" required><option value="">请先登记授权站点</option></select></label>
+        <label>起始页面 URL<input name="start_url" type="url" placeholder="https://example.com/pet/" required maxlength="2048"></label>
+        <div class="wsi-row">
+          <label>最大页面数<input name="max_pages" type="number" min="1" max="100" value="30" required></label>
+          <label>发现深度<input name="max_depth" type="number" min="0" max="5" value="2" required></label>
+        </div>
+        <label class="wsi-check"><input name="probe_interactions" type="checkbox"><span>探测低风险交互状态（标签页、折叠、声明式弹窗）；不会自动点击购买、兑换、提交、删除或游戏操作。</span></label>
+        <label class="wsi-check"><input name="demo_data_confirmed" type="checkbox" required><span>必选：我确认采集范围仅包含测试/演示数据，不含真实学生、家长或教师个人信息。未确认不得创建采集任务。</span></label>
+        <label class="wsi-check"><input name="screenshots_enabled" type="checkbox"><span>保存页面截图（仅对已确认的测试/演示数据生效）。</span></label>
+        <div class="wsi-actions"><button class="btn btn-primary btn-sm" type="submit">创建采集任务</button></div>
+      </form>
+    </section>
+  </div>
+  <section class="wsi-panel mt-3">
+    <div class="wsi-bottom"><div><h3>③ 已登记站点</h3><p class="wsi-help mb-0">只有有效且未过期的授权站点可以创建任务。</p></div><span class="wsi-muted" id="wsi-target-count">0 个站点</span></div>
+    <div class="wsi-table-wrap"><table class="wsi-table"><thead><tr><th>网站源</th><th>允许路径</th><th>授权依据</th><th>有效期</th><th>状态</th><th>操作</th></tr></thead><tbody id="wsi-target-rows"><tr><td colspan="6" class="wsi-muted">正在读取…</td></tr></tbody></table></div>
+  </section>
+  <section class="wsi-panel mt-3">
+    <div class="wsi-bottom"><div><h3>④ 采集任务队列</h3><p class="wsi-help mb-0">状态来自 MySQL 持久化记录，不使用演示数字。</p></div><span class="wsi-muted" id="wsi-job-count">0 个任务</span></div>
+    <div class="wsi-table-wrap"><table class="wsi-table"><thead><tr><th>任务</th><th>站点 / 起始页</th><th>状态</th><th>进度</th><th>创建时间</th><th>操作</th></tr></thead><tbody id="wsi-job-rows"><tr><td colspan="6" class="wsi-muted">正在读取…</td></tr></tbody></table></div>
+  </section>
+  <p class="wsi-message" id="wsi-message" aria-live="polite"></p>
+  <div class="wsi-actions mt-2">
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('admin_system_center') }}">返回系统管理中心</a>
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('engineering_governance_dashboard') }}">工程治理驾驶舱</a>
+  </div>
+</div>
+<script>
+(function(){
+  const csrf={{ csrf_token_value|tojson }};
+  const targetBody=document.getElementById('wsi-target-rows');
+  const jobBody=document.getElementById('wsi-job-rows');
+  const targetSelect=document.getElementById('wsi-target-select');
+  const message=document.getElementById('wsi-message');
+  const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const say=(value,bad)=>{message.textContent=value;message.style.color=bad?'#b42318':'';};
+  async function api(url,method='GET',data){
+    const options={method,headers:{'Accept':'application/json'}};
+    if(data!==undefined){options.headers['Content-Type']='application/json';options.headers['X-CSRF-Token']=csrf;options.body=JSON.stringify(data);}
+    const response=await fetch(url,options);let body={};try{body=await response.json()}catch(_){}
+    if(!response.ok||body.ok===false)throw new Error(body.error||('HTTP '+response.status));
+    return body;
+  }
+  const statusLabel={queued:'排队中（等待 Worker）',running:'执行中',succeeded:'采集完成',failed:'失败',cancelled:'已取消'};
+  async function refresh(){
+    try{
+      const [targets,jobs]=await Promise.all([
+        api('/api/admin/website-intelligence/targets'),
+        api('/api/admin/website-intelligence/jobs')
+      ]);
+      document.getElementById('wsi-target-count').textContent=targets.targets.length+' 个站点';
+      document.getElementById('wsi-job-count').textContent=jobs.jobs.length+' 个任务';
+      const current=targetSelect.value;
+      targetSelect.innerHTML='<option value="">请选择授权站点</option>'+targets.targets.filter(t=>t.is_usable).map(t=>'<option value="'+t.id+'">'+esc(t.origin)+'</option>').join('');
+      if(current)targetSelect.value=current;
+      targetBody.innerHTML=targets.targets.map(t=>'<tr><td><b>'+esc(t.origin)+'</b></td><td>'+esc((t.path_prefixes||[]).join(', '))+'</td><td>'+esc(t.authorization_note)+'</td><td>'+esc(t.authorization_expires_at||'未设置')+'</td><td><span class="wsi-pill">'+(t.is_usable?'可创建任务':(t.is_expired?'授权已过期':'已停用'))+'</span></td><td>'+(t.is_active?'<button class="btn btn-outline-danger btn-sm" data-disable-target="'+t.id+'">撤销授权</button>':'—')+'</td></tr>').join('')||'<tr><td colspan="6" class="wsi-muted">尚未登记授权站点</td></tr>';
+      jobBody.innerHTML=jobs.jobs.map(j=>{
+        const total=Math.max(0,Number(j.progress_total||0)),done=Math.max(0,Number(j.progress_completed||0));
+        const percent=total?Math.min(100,Math.round(done/total*100)):0;
+        return '<tr><td><b>'+esc(j.job_key)+'</b><br><span class="wsi-muted">'+esc(j.max_pages)+' 页 · 深度 '+esc(j.max_depth)+'</span></td><td>'+esc(j.origin)+'<br><span class="wsi-muted">'+esc(j.start_url)+'</span></td><td><span class="wsi-pill">'+esc(statusLabel[j.status]||j.status)+'</span>'+(j.cancel_requested?'<br><span class="text-warning">正在停止</span>':'')+(j.error_summary?'<br><span class="text-danger">'+esc(j.error_summary)+'</span>':'')+(j.next_attempt_at?'<br><span class="wsi-muted">下次重试：'+esc(j.next_attempt_at)+'</span>':'')+'</td><td>'+done+' / '+total+'<div class="wsi-progress"><span style="width:'+percent+'%"></span></div></td><td>'+esc(j.created_at||'')+'</td><td>'+(j.manifest_key?'<a class="btn btn-outline-primary btn-sm" href="/admin/website-intelligence/jobs/'+j.id+'/results">查看结果</a>':'')+(j.can_cancel?'<button class="btn btn-outline-danger btn-sm" data-cancel="'+j.id+'">'+(j.status==='running'?'请求停止':'取消排队')+'</button>':'—')+'</td></tr>';
+      }).join('')||'<tr><td colspan="6" class="wsi-muted">暂无采集任务</td></tr>';
+    }catch(error){say('读取失败：'+error.message,true);}
+  }
+  document.getElementById('wsi-target-form').addEventListener('submit',async event=>{
+    event.preventDefault();const form=event.currentTarget;const data=new FormData(form);
+    const prefixes=String(data.get('path_prefixes')||'/').split(',').map(x=>x.trim()).filter(Boolean);
+    try{
+      const result=await api('/api/admin/website-intelligence/targets','POST',{
+        origin:data.get('origin'),path_prefixes:prefixes,
+        authorization_note:data.get('authorization_note'),
+        authorization_expires_at:data.get('authorization_expires_at')
+      });
+      say(result.duplicate?'该网站源已登记。':'授权站点登记成功。',false);form.reset();form.elements.path_prefixes.value='';await refresh();
+    }catch(error){say('登记失败：'+error.message,true);}
+  });
+  document.getElementById('wsi-job-form').addEventListener('submit',async event=>{
+    event.preventDefault();const form=event.currentTarget;const data=new FormData(form);
+    const demo=data.get('demo_data_confirmed')==='on';
+    const screenshots=data.get('screenshots_enabled')==='on';
+    try{
+      const result=await api('/api/admin/website-intelligence/jobs','POST',{
+        target_id:data.get('target_id'),start_url:data.get('start_url'),
+        max_pages:data.get('max_pages'),max_depth:data.get('max_depth'),
+        probe_interactions:data.get('probe_interactions')==='on',
+        screenshots_enabled:screenshots,demo_data_confirmed:demo
+      });
+      say(result.notice||('任务已创建：'+result.job.job_key),false);form.reset();await refresh();
+    }catch(error){say('创建失败：'+error.message,true);}
+  });
+  document.getElementById('wsi-refresh').addEventListener('click',refresh);
+  targetBody.addEventListener('click',async event=>{
+    const button=event.target.closest('[data-disable-target]');if(!button)return;
+    if(!window.confirm('撤销该站点授权，取消排队任务，并请求正在执行的任务安全停止？'))return;
+    button.disabled=true;
+    try{const result=await api('/api/admin/website-intelligence/targets/'+button.dataset.disableTarget+'/deactivate','POST',{});say('授权已撤销，取消排队任务 '+result.cancelled_jobs+' 个；请求停止执行中任务 '+(result.cancel_requested_jobs||0)+' 个。',false);await refresh();}
+    catch(error){say('撤销失败：'+error.message,true);button.disabled=false;}
+  });
+  targetBody.addEventListener('click',async event=>{
+    const button=event.target.closest('[data-disable-target]');if(!button)return;
+    if(!window.confirm('撤销该站点授权，并取消所有尚未执行的排队任务？'))return;
+    button.disabled=true;
+    try{const result=await api('/api/admin/website-intelligence/targets/'+button.dataset.disableTarget+'/deactivate','POST',{});say('授权已撤销，取消排队任务 '+result.cancelled_jobs+' 个。',false);await refresh();}
+    catch(error){say('撤销失败：'+error.message,true);button.disabled=false;}
+  });
+  jobBody.addEventListener('click',async event=>{
+    const button=event.target.closest('[data-cancel]');if(!button)return;
+    button.disabled=true;
+    try{const result=await api('/api/admin/website-intelligence/jobs/'+button.dataset.cancel+'/cancel','POST',{});say(result.job.status==='running'?'已请求 Worker 停止该任务。':'已取消排队任务。',false);await refresh();}
+    catch(error){say('取消失败：'+error.message,true);button.disabled=false;}
+  });
+  refresh();
+})();
+</script>
+{% endblock %}

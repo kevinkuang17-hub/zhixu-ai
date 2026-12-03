@@ -27,6 +27,49 @@ services:
     security_opt:
       - no-new-privileges:true
 
+  zhixu-wsi-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.wsi-worker
+      args:
+        BASE: ${PYTHON_BASE_IMAGE:-python:3.11-slim}
+    image: zhixu-ai-wsi-worker:0.9.0
+    container_name: zhixu-wsi-worker
+    restart: unless-stopped
+    init: true
+    depends_on:
+      zhixu-mysql:
+        condition: service_healthy
+    environment:
+      MYSQL_HOST: zhixu-mysql
+      MYSQL_PORT: "3306"
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-zhixu_ai}
+      MYSQL_USER: ${MYSQL_USER:-zhixu_app}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
+      WSI_ARTIFACT_DIR: /data/wsi
+      WSI_WORKER_POLL_SECONDS: ${WSI_WORKER_POLL_SECONDS:-5}
+      WSI_LOG_LEVEL: ${WSI_LOG_LEVEL:-INFO}
+      TZ: Asia/Shanghai
+    volumes:
+      - ./data/website-intelligence:/data/wsi
+    networks: [zhixu-internal, zhixu-egress]
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETUID
+      - SETGID
+    pids_limit: 256
+    shm_size: 512mb
+    healthcheck:
+      test: ["CMD", "python", "-m", "tools.zhixu_website_worker", "--healthcheck"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 45s
+
   zhixu-web:
     build:
       context: .
@@ -45,6 +88,7 @@ services:
       - ./data/media:/data/media
       - ./data/backups:/data/backups
       - ./static/updates:/app/static/updates:ro
+      - ./data/website-intelligence:/data/wsi:ro
     environment:
       LQ_INSTANCE: /data/instance
       LQ_MEDIA_DIR: /data/media
