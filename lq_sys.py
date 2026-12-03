@@ -3616,7 +3616,7 @@ def website_intelligence_results_page(job_id):
     manifest_available = bool(job.manifest_key and _wsi_artifact_file(job.manifest_key))
     return render_template(
         'zhixu/website_intelligence_results.html',
-        job=_wsi_job_payload(job), pages=pages,
+        brand=get_brand(), job=_wsi_job_payload(job), pages=pages,
         manifest_available=manifest_available,
     )
 
