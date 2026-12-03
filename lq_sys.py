@@ -5814,7 +5814,11 @@ def jobs_leader():
 def _engineering_github_sync_loop():
     """Opt-in scheduler; MySQL lease prevents duplicate runs across hosts."""
     time.sleep(30)
-    interval = max(60, min(3600, int(os.environ.get('ZHIXU_GITHUB_SYNC_INTERVAL', '300') or 300)))
+    try:
+        configured_interval = int(os.environ.get('ZHIXU_GITHUB_SYNC_INTERVAL', '300') or 300)
+    except (TypeError, ValueError):
+        configured_interval = 300
+    interval = max(60, min(3600, configured_interval))
     while True:
         try:
             if os.environ.get('ZHIXU_GITHUB_SYNC_ENABLED') == '1':
