@@ -32,7 +32,7 @@ SAFE_ACTION_HINT = re.compile(
 INTERACTIVE_SELECTOR = (
     "button, [role='tab'], [aria-haspopup], [aria-controls], [aria-expanded], "
     "[data-bs-toggle='modal'], [data-bs-toggle='collapse'], "
-    "[data-bs-toggle='dropdown'], [data-toggle='modal']"
+    "[data-bs-toggle='dropdown'], [data-bs-toggle='tab'], [data-toggle='modal']"
 )
 
 
