@@ -194,3 +194,55 @@ def build_growth_badges(
             "unlocked": current >= target,
         })
     return badges
+
+
+def build_growth_report(
+    period_start,
+    period_end,
+    daily_rows,
+    event_type_rows,
+    today,
+    label="成长报告",
+) -> dict:
+    """Summarize real event aggregates for a bounded period without streaks or ranking."""
+    start = _as_date(period_start)
+    end = _as_date(period_end)
+    today_value = _as_date(today)
+    if start is None or end is None or today_value is None or end <= start:
+        raise ValueError("valid period dates and today are required")
+
+    event_count = 0
+    experience = 0
+    active_days = 0
+    for row in daily_rows or ():
+        if len(row) < 3:
+            continue
+        event_day = _as_date(row[0])
+        if event_day is None or event_day < start or event_day >= end:
+            continue
+        count = _nonnegative_int(row[1])
+        event_count += count
+        experience += _nonnegative_int(row[2])
+        if count > 0:
+            active_days += 1
+
+    event_types = {}
+    for row in event_type_rows or ():
+        if len(row) < 2:
+            continue
+        event_type = str(row[0] or "").strip()
+        if event_type:
+            event_types[event_type] = _nonnegative_int(row[1])
+
+    range_end = min(end - timedelta(days=1), today_value)
+    if range_end < start:
+        range_end = start
+    return {
+        "label": str(label or "成长报告"),
+        "range_label": f"{start.isoformat()} — {range_end.isoformat()}",
+        "event_count": event_count,
+        "active_days": active_days,
+        "experience": experience,
+        "greeting_count": event_types.get("greeting", 0),
+        "teacher_encouragement_count": event_types.get("teacher_encouragement", 0),
+    }
