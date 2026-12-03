@@ -444,7 +444,7 @@ class SchoolStudentBusinessTests(unittest.TestCase):
         gate = self.source("_parent_role_gate")
         self.assertIn("current_user.role != 'parent'", gate)
         self.assertIn("zhixu_parent_auth_stamp", gate)
-        self.assertIn("'parent_portal', 'parent_change_password', 'parent_bind_invite'", gate)
+        self.assertIn("'parent_portal', 'parent_pets', 'parent_change_password', 'parent_bind_invite'", gate)
         self.assertIn("abort(403)", gate)
         self.assertIn("'app_portal'", gate)
         self.assertIn("'std_js'", gate)
