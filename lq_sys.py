@@ -3410,7 +3410,7 @@ def website_intelligence_targets_api():
     expiry_raw = str(data.get('authorization_expires_at') or '').strip()
     if expiry_raw:
         try:
-            expiry = datetime.strptime(expiry_raw, '%Y-%m-%d')
+            expiry = datetime.strptime(expiry_raw, '%Y-%m-%d') + timedelta(days=1) - timedelta(microseconds=1)
         except ValueError:
             return jsonify(ok=False, error='invalid_authorization_expiry'), 400
         if expiry.date() < A.get_local_now().date():
