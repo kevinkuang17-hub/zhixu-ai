@@ -105,6 +105,7 @@ class NativeAccountSyncPatchTests(unittest.TestCase):
         self.assertIn("account_security_changed", auth)
         self.assertIn("reauth_required", api_error)
         self.assertIn("next_action", api_error)
+        self.assertIn("contact_admin", api_error)
         self.assertNotIn("key_hash", api_error)
 
 
