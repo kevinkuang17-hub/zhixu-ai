@@ -80,7 +80,7 @@
     </nav>
     <div class="sp-main">
       <section class="sp-gallery" aria-label="宠物图鉴">
-        <div class="sp-gallery-note"><span>挑选喜欢的伙伴，右侧可以预览专属形象</span><span>共 {{ pet_choices|length }} 款原创形象</span></div>
+        <div class="sp-gallery-note"><span>挑选喜欢的伙伴，右侧可以预览专属形象</span><span>原创形象持续扩充 · 分类浏览</span></div>
         {% for category in pet_categories %}
           <div class="sp-pet-grid" data-pet-panel="{{ category.code }}" {% if category.code!=active_pet_category %}hidden{% endif %}>
             {% for code in category.codes %}
