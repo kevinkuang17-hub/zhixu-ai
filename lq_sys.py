@@ -2151,6 +2151,48 @@ def parent_pets():
             ).limit(12).all()
         child['pet'] = pet
         child['pet_events'] = events
+        if pet:
+            now = A.get_local_now()
+            today = now.date()
+            week_start = today - timedelta(days=today.weekday())
+            week_end = today + timedelta(days=1)
+            month_start = today.replace(day=1)
+            next_month_start = (month_start.replace(day=28) + timedelta(days=4)).replace(day=1)
+            week_start_dt = datetime(week_start.year, week_start.month, week_start.day)
+            week_end_dt = datetime(week_end.year, week_end.month, week_end.day)
+            month_start_dt = datetime(month_start.year, month_start.month, 1)
+            next_month_start_dt = datetime(next_month_start.year, next_month_start.month, 1)
+            pet_events_query = ZhixuStudentPetEvent.query.filter_by(
+                student_id=profile.id, school_id=child['school'].id)
+            def pet_daily_rows(start_dt, end_dt):
+                return db.session.query(
+                    func.date(ZhixuStudentPetEvent.created_at),
+                    func.count(ZhixuStudentPetEvent.id),
+                    func.coalesce(func.sum(ZhixuStudentPetEvent.experience_delta), 0)
+                ).filter(
+                    ZhixuStudentPetEvent.student_id == profile.id,
+                    ZhixuStudentPetEvent.school_id == child['school'].id,
+                    ZhixuStudentPetEvent.created_at >= start_dt,
+                    ZhixuStudentPetEvent.created_at < end_dt
+                ).group_by(func.date(ZhixuStudentPetEvent.created_at)).all()
+            def pet_event_type_counts(start_dt, end_dt):
+                return pet_events_query.filter(
+                    ZhixuStudentPetEvent.created_at >= start_dt,
+                    ZhixuStudentPetEvent.created_at < end_dt
+                ).with_entities(
+                    ZhixuStudentPetEvent.event_type,
+                    func.count(ZhixuStudentPetEvent.id)
+                ).group_by(ZhixuStudentPetEvent.event_type).all()
+            child['pet_weekly_report'] = build_growth_report(
+                week_start, week_end, pet_daily_rows(week_start_dt, week_end_dt),
+                pet_event_type_counts(week_start_dt, week_end_dt), today, '本周成长报告')
+            child['pet_monthly_report'] = build_growth_report(
+                month_start, next_month_start,
+                pet_daily_rows(month_start_dt, next_month_start_dt),
+                pet_event_type_counts(month_start_dt, next_month_start_dt), today, '本月成长报告')
+        else:
+            child['pet_weekly_report'] = None
+            child['pet_monthly_report'] = None
         child['pet_look3d'] = (A.LQP2.look3d(
             STUDENT_PET_3D_CODES.get(pet.pet_code, 'ragdoll'),
             pet.level or 1, True, False, '', {}, 'happy') if pet else {})
@@ -3097,12 +3139,37 @@ def school_pets(school_id):
         ZhixuStudentPetProfile.student_id.in_([row.id for row in students] or [-1])
     ).all()
     pet_by_student = {row.student_id: row for row in profiles}
+    # Class-level, non-ranking overview. All aggregates are restricted to the
+    # teacher-visible roster above and the active school/class tenant.
+    student_ids = [row.id for row in students]
+    pet_experience_total = sum(max(0, int(row.experience or 0)) for row in profiles)
+    pet_level_total = sum(max(1, int(row.level or 1)) for row in profiles)
+    pet_profile_count = len(profiles)
+    pet_average_level = round(pet_level_total / pet_profile_count, 1) if pet_profile_count else 0
+    week_start = A.get_local_now().date() - timedelta(days=A.get_local_now().date().weekday())
+    week_start_dt = datetime(week_start.year, week_start.month, week_start.day)
+    week_end_dt = week_start_dt + timedelta(days=7)
+    week_event_count, week_experience_total = db.session.query(
+        func.count(ZhixuStudentPetEvent.id),
+        func.coalesce(func.sum(ZhixuStudentPetEvent.experience_delta), 0)
+    ).filter(
+        ZhixuStudentPetEvent.school_id == school.id,
+        ZhixuStudentPetEvent.class_id == classroom.id,
+        ZhixuStudentPetEvent.student_id.in_(student_ids or [-1]),
+        ZhixuStudentPetEvent.created_at >= week_start_dt,
+        ZhixuStudentPetEvent.created_at < week_end_dt
+    ).one()
     activities = ZhixuStudentPetActivity.query.filter_by(
         school_id=school.id, class_id=classroom.id
     ).order_by(ZhixuStudentPetActivity.created_at.desc()).limit(30).all()
     return render_template('school_pets.html', brand=get_brand(), school=school,
         classes=classes, selected=classroom, students=students,
         pet_by_student=pet_by_student, activities=activities,
+        pet_profile_count=pet_profile_count,
+        pet_experience_total=pet_experience_total,
+        pet_average_level=pet_average_level,
+        week_event_count=week_event_count,
+        week_experience_total=week_experience_total,
         activity_nonce=nonce, pet_choices=STUDENT_PET_CHOICES,
         pet_image_codes=STUDENT_PET_IMAGE_CODES)
 
