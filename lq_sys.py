@@ -3385,6 +3385,7 @@ def _wsi_job_payload(row):
         'started_at': row.started_at.isoformat() if row.started_at else None,
         'finished_at': row.finished_at.isoformat() if row.finished_at else None,
         'next_attempt_at': row.next_attempt_at.isoformat() if row.next_attempt_at else None,
+        'cancel_requested': bool(row.cancel_requested_at),
         'can_cancel': row.status in ('queued', 'running'),
     }
 
