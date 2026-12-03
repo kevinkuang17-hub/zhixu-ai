@@ -2549,6 +2549,14 @@ def school_attendance(school_id):
                 attendance_date=attendance_date, session_name=session_name
             ).all()
             by_student = {item.student_id: item for item in existing}
+            approved_leave_rows = ZhixuSchoolLeaveRequest.query.filter(
+                ZhixuSchoolLeaveRequest.school_id == school.id,
+                ZhixuSchoolLeaveRequest.class_id == class_id,
+                ZhixuSchoolLeaveRequest.status == 'approved',
+                ZhixuSchoolLeaveRequest.start_date <= attendance_date,
+                ZhixuSchoolLeaveRequest.end_date >= attendance_date
+            ).all()
+            approved_leave_keys = {(item.student_id, item.session_name) for item in approved_leave_rows}
             allowed_statuses = {'present', 'absent', 'late', 'excused'}
             changed = 0
             for student in students:
@@ -2557,6 +2565,18 @@ def school_attendance(school_id):
                     continue
                 if status not in allowed_statuses:
                     abort(400)
+                if status == 'excused':
+                    has_approved_leave = (student.id, 'full_day') in approved_leave_keys
+                    if session_name == 'full_day':
+                        has_approved_leave = has_approved_leave or (student.id, 'full_day') in approved_leave_keys
+                    else:
+                        has_approved_leave = has_approved_leave or (student.id, session_name) in approved_leave_keys
+                    if not has_approved_leave:
+                        db.session.rollback()
+                        flash('只有存在覆盖所选日期和时段的已批准请假申请，才能登记为已批准请假。', 'warning')
+                        return redirect(url_for('school_attendance', school_id=school.id,
+                                                 class_id=class_id, date=attendance_date.isoformat(),
+                                                 session=session_name))
                 remark = (request.form.get('remark_%s' % student.id) or '').strip()[:500]
                 row = by_student.get(student.id)
                 if row is None:
