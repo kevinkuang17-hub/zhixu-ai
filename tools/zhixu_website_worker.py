@@ -569,9 +569,24 @@ def worker_loop(engine, *, poll_seconds=5, once=False):
             return
 
 
+def healthcheck():
+    engine = create_database_engine()
+    try:
+        with engine.connect() as conn:
+            version = str(conn.execute(text("SELECT VERSION()")).scalar_one())
+            if "mariadb" in version.lower() or not version.startswith("8."):
+                raise RuntimeError("mysql_8_required")
+            conn.execute(text("SELECT id FROM zhixu_website_capture_job LIMIT 0"))
+            conn.execute(text("SELECT id FROM zhixu_website_capture_target LIMIT 0"))
+            conn.execute(text("SELECT id FROM zhixu_website_capture_page LIMIT 0"))
+    finally:
+        engine.dispose()
+
+
 def main():
     parser = argparse.ArgumentParser(description="Zhixu AI Website Intelligence MySQL worker")
     parser.add_argument("--once", action="store_true", help="claim at most one job then exit")
+    parser.add_argument("--healthcheck", action="store_true", help="verify MySQL 8 and capture schema")
     parser.add_argument(
         "--poll-seconds", type=float,
         default=float(os.environ.get("WSI_WORKER_POLL_SECONDS", "5")),
@@ -581,6 +596,9 @@ def main():
         level=os.environ.get("WSI_LOG_LEVEL", "INFO").upper(),
         format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
     )
+    if args.healthcheck:
+        healthcheck()
+        return
     engine = create_database_engine()
     stopping = threading.Event()
 
