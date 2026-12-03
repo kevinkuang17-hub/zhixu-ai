@@ -53,8 +53,6 @@ def normalize_origin(value: str) -> str:
 
 
 def normalize_path_prefixes(values) -> tuple[str, ...]:
-    if values is None:
-        values = ["/"]
     if not isinstance(values, (list, tuple)) or not 1 <= len(values) <= 20:
         raise ValueError("invalid_path_prefixes")
     result = []
