@@ -81,7 +81,7 @@ def _nav():
 
     groups = []
     if ep in {'student_portal', 'student_pet_home', 'student_pet', 'student_pet_archive', 'student_pet_community_archive', 'student_assignment', 'student_change_password', 'student_exam_results', 'student_mistakes'}:
-        links = [it('student_portal', '我的学习空间', 'bi-backpack2-fill'), it('student_pet_home', '我的 AI 宠物', 'bi-emoji-smile'), it('student_pet', '宠物图鉴', 'bi-grid-3x3-gap'), it('student_pet_archive', '成长档案', 'bi-journal-bookmark'), it('student_pet_community_archive', '社区成长档案', 'bi-buildings')]
+        links = [it('student_portal', '我的学习空间', 'bi-backpack2-fill'), it('student_pet_home', '宠物首页', 'bi-house-heart'), it('student_pet', '我的 AI 宠物', 'bi-emoji-smile'), it('student_pet_archive', '宠物成长档案', 'bi-journal-bookmark'), it('student_pet_community_archive', '社区成长档案', 'bi-buildings')]
         groups.append({'key':'student','group':True,'label':'学生学习空间','icon':'bi-backpack2-fill','links':[x for x in links if x],'open':True})
     elif ep in {'parent_portal', 'parent_pets', 'parent_change_password', 'parent_bind_invite', 'parent_leave_request_submit', 'parent_leave_request_cancel', 'parent_exam_results'}:
         links = [it('parent_portal', '家庭学习总览', 'bi-people-fill'), it('parent_pets', '孩子的 AI 宠物', 'bi-emoji-smile')]
