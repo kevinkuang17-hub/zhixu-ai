@@ -83,7 +83,7 @@ class EngineeringManagementContractTests(unittest.TestCase):
         self.assertIn("X-CSRF-Token", template)
         self.assertIn("api('/api/admin/engineering/tasks'", template)
         self.assertIn("api('/api/admin/engineering/risks'", template)
-        self.assertIn("不代表已自动从 GitHub 拉取实时状态", template)
+        self.assertIn("GitHub 关联字段由管理员登记，不代表自动同步", template)
 
     def test_blocked_task_requires_a_reason_and_reopening_clears_it(self):
         source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
