@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}电脑学习助手 · {{ brand }}{% endblock %}
+{% block page_title %}电脑学习助手{% endblock %}
+{% block topbar_actions %}
+<a href="{{ url_for('app_portal') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-grid"></i> 应用门户</a>
+{% endblock %}
+{% block content %}
+<style>
+.dh-wrap{max-width:1180px;margin:auto;padding:8px 0 28px}
+.dh-hero{position:relative;overflow:hidden;padding:28px;border-radius:22px;background:linear-gradient(125deg,#123b83,#2563eb 58%,#60a5fa);color:#fff;box-shadow:0 14px 34px rgba(37,99,235,.16)}
+.dh-hero:after{content:"";position:absolute;width:240px;height:240px;right:-45px;top:-105px;border-radius:50%;background:rgba(255,255,255,.10)}
+.dh-kicker{font-size:11px;letter-spacing:.16em;font-weight:800;opacity:.82}
+.dh-hero h2{font-size:clamp(24px,3vw,34px);font-weight:800;margin:10px 0 8px}
+.dh-hero p{max-width:680px;margin:0;color:rgba(255,255,255,.85);line-height:1.7}
+.dh-pill{display:inline-flex;align-items:center;gap:7px;border:1px solid rgba(255,255,255,.28);border-radius:99px;padding:7px 11px;font-size:12px;background:rgba(255,255,255,.10);margin-top:17px}
+.dh-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(235px,1fr));gap:15px;margin-top:20px}
+.dh-card{display:flex;flex-direction:column;min-height:178px;padding:20px;border:1px solid var(--card-border,rgba(15,23,42,.09));border-radius:17px;background:var(--card-bg,#fff);color:var(--ink,#172033);text-decoration:none;transition:transform .16s ease,box-shadow .16s ease}
+.dh-card:hover{transform:translateY(-2px);box-shadow:0 12px 28px rgba(15,23,42,.09);color:var(--ink,#172033);text-decoration:none}
+.dh-icon{width:44px;height:44px;display:grid;place-items:center;border-radius:13px;background:#eaf2ff;color:#245bc3;font-size:21px}
+.dh-card h3{font-size:17px;font-weight:750;margin:15px 0 6px}
+.dh-card p{font-size:13px;line-height:1.65;color:var(--muted,#64748b);margin:0}
+.dh-arrow{margin-top:auto;padding-top:14px;color:#2563eb;font-size:12px;font-weight:700}
+.dh-note{padding:13px 16px;border-radius:12px;background:var(--surface-soft,#f5f7fb);border:1px solid var(--card-border,rgba(15,23,42,.08));font-size:13px;color:var(--muted,#64748b);margin-top:14px}
+.dh-foot{font-size:12px;color:var(--muted,#64748b);margin-top:18px;line-height:1.7}
+@media(max-width:640px){.dh-hero{padding:22px}.dh-card{min-height:160px}}
+</style>
+<div class="dh-wrap">
+  <section class="dh-hero">
+    <div class="dh-kicker">ZHIXU AI · DESKTOP LEARNING ASSISTANT</div>
+    <h2>让学习、成长与家校协同在一个工作台完成</h2>
+    <p>电脑客户端与网页版使用同一登录身份、同一权限体系和服务端数据。根据当前账号展示可访问的学习入口，不在电脑本地另建学生档案或宠物成长数据。</p>
+    <div class="dh-pill"><i class="bi bi-shield-check"></i> 安全登录 · 权限隔离 · MySQL 统一数据</div>
+    <div class="dh-pill ms-1" id="desktopRuntime"><i class="bi bi-globe2"></i> 网页访问</div>
+  </section>
+  {% for notice in notices %}
+    <div class="dh-note"><i class="bi bi-info-circle me-1"></i>{{ notice }}</div>
+  {% endfor %}
+  <section class="dh-grid" aria-label="可用学习应用">
+    {% for card in cards %}
+      <a class="dh-card" href="{{ card.url }}">
+        <span class="dh-icon"><i class="bi {{ card.icon }}"></i></span>
+        <h3>{{ card.title }}</h3>
+        <p>{{ card.description }}</p>
+        <span class="dh-arrow">进入工作区 <i class="bi bi-arrow-right"></i></span>
+      </a>
+    {% else %}
+      <div class="dh-note">当前账号暂未开通可用的学习工作区，请联系学校或系统管理员。</div>
+    {% endfor %}
+  </section>
+  <p class="dh-foot">数据同步说明：宠物形象、等级、经验和成长事件以服务端 MySQL 为准。客户端断网时不自行生成成长经验；重新联网后以服务端最新状态为准。家长查看范围以学校审核通过且监护授权有效的关联为准。</p>
+</div>
+<script>
+(function(){
+  var runtime=document.getElementById('desktopRuntime');
+  if(window.zhixuDesktop){
+    runtime.innerHTML='<i class="bi bi-pc-display"></i> 知序 AI 电脑客户端 · '+String(window.zhixuDesktop.platform||'desktop');
+  }
+})();
+</script>
+{% endblock %}
