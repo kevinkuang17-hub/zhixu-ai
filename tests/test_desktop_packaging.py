@@ -32,15 +32,15 @@ class DesktopPackagingTests(unittest.TestCase):
         source = (ROOT / "desktop/build/license.txt").read_text(encoding="utf-8")
         self.assertIn("版本：随安装包版本", source)
         self.assertNotIn("V0.7.0", source)
-        body = rtf.split(r"\\viewkind4\\lang2052\\f0\\fs20\\sa120", 1)[1]
+        body = rtf.split(r"\viewkind4\lang2052\f0\fs20\sa120", 1)[1]
         decoded = re.sub(
-            r"\\\\u(-?\\d+)\\\\?",
+            r"\\u(-?\d+)\?",
             lambda match: chr(int(match.group(1)) % 65536),
             body,
         )
-        decoded = re.sub(r"\\\\[a-zA-Z]+-?\\d* ?", "", decoded)
-        decoded = re.sub(r"[{}\\s]", "", decoded)
-        self.assertEqual(decoded, re.sub(r"\\s", "", source))
+        decoded = re.sub(r"\\[a-zA-Z]+-?\d* ?", "", decoded)
+        decoded = re.sub(r"[{}\s]", "", decoded)
+        self.assertEqual(decoded, re.sub(r"\s", "", source))
 
     def test_optional_icon_failure_does_not_crash_consent_window(self):
         source = (ROOT / "desktop/main.js").read_text(encoding="utf-8")
