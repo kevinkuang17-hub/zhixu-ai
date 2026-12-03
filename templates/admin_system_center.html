@@ -27,6 +27,7 @@
     <article class="sc-card"><div class="sc-icon"><i class="bi bi-cpu"></i></div><div><h3>AI 服务与用量</h3><p>查看模型调用量、Token 消耗、服务来源与费用统计。</p><a href="{{ url_for('aiusage_page') }}">查看 AI 用量 →</a></div></article>
     <article class="sc-card"><div class="sc-icon"><i class="bi bi-cloud-arrow-up"></i></div><div><h3>客户端与发布管理</h3><p>管理发布说明、Windows 与 Chrome 客户端发布文件状态。</p><a href="{{ url_for('admin_downloads') }}">管理客户端发布 →</a> · <a href="{{ url_for('zhixu_release_status') }}">查看发布状态 →</a></div></article>
     <article class="sc-card"><div class="sc-icon"><i class="bi bi-heart-pulse"></i></div><div><h3>系统健康与安全</h3><p>检查数据库连接、运行环境、会话安全、客户端文件与备份状态。</p><a href="{{ url_for('zhixu_system_health') }}">查看健康报告 →</a></div></article>
+    <article class="sc-card"><div class="sc-icon"><i class="bi bi-diagram-3"></i></div><div><h3>工程治理驾驶舱</h3><p>查看全局六化标准、七级成熟度、模块评估台账与统一指标接入情况。</p><a href="{{ url_for('engineering_governance_dashboard') }}">查看工程治理 →</a></div></article>
     <article class="sc-card"><div class="sc-icon"><i class="bi bi-journal-text"></i></div><div><h3>安全审计日志</h3><p>查询管理员与用户关键操作记录，支持关键词检索。</p><a href="{{ url_for('oplog') }}">查看操作日志 →</a></div></article>
     <article class="sc-card"><div class="sc-icon"><i class="bi bi-bell"></i></div><div><h3>通知与待办</h3><p>查看系统提醒、待处理事项和业务通知。</p><a href="{{ url_for('notices') }}">查看提醒 →</a></div></article>
   </section>
