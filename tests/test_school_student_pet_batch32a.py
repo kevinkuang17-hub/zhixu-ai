@@ -52,8 +52,8 @@ class SchoolStudentPetBatch32ATests(unittest.TestCase):
 
     def test_default_pet_creation_is_unique_race_safe_and_keeps_class_transfer(self):
         source = self.source("_student_pet_ensure_profile")
-        self.assertIn("student_id=student.id, school_id=student.school_id", source)
-        self.assertIn("pet.class_id = student.class_id", source)
+        self.assertIn("student_id=student.id).first()", source)
+        self.assertIn("pet.school_id, pet.class_id = student.school_id, student.class_id", source)
         self.assertIn("except IntegrityError:", source)
         self.assertIn("db.session.rollback()", source)
         self.assertIn("pet_code='cat'", source)
