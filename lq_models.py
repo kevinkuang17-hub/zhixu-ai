@@ -234,6 +234,86 @@ class ZhixuJobLease(db.Model):
     updated_at = db.Column(db.DateTime, nullable=False)
 
 
+class ZhixuWebsiteCaptureTarget(db.Model):
+    """Admin-approved public HTTPS origin and its explicit path allowlist."""
+    __tablename__ = 'zhixu_website_capture_target'
+    id = db.Column(db.BigInteger, primary_key=True)
+    origin = db.Column(db.String(255), nullable=False, unique=True)
+    path_prefixes_json = db.Column(db.Text, nullable=False, default='["/"]')
+    authorization_note = db.Column(db.String(500), nullable=False)
+    authorization_expires_at = db.Column(db.DateTime)
+    is_active = db.Column(db.Boolean, nullable=False, default=True, index=True)
+    created_by_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='RESTRICT'), nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=local_now)
+    updated_at = db.Column(db.DateTime, nullable=False, default=local_now, onupdate=local_now)
+    created_by = db.relationship('User', foreign_keys=[created_by_id])
+
+
+class ZhixuWebsiteCaptureJob(db.Model):
+    """MySQL-backed authorized capture queue; browser execution is performed by a separate worker."""
+    __tablename__ = 'zhixu_website_capture_job'
+    __table_args__ = (
+        db.CheckConstraint('max_pages >= 1 AND max_pages <= 100', name='ck_zhixu_wsi_job_pages'),
+        db.CheckConstraint('max_depth >= 0 AND max_depth <= 5', name='ck_zhixu_wsi_job_depth'),
+        db.CheckConstraint(
+            "status IN ('queued','running','succeeded','failed','cancelled')",
+            name='ck_zhixu_wsi_job_status'
+        ),
+        db.Index('ix_zhixu_wsi_job_status_created', 'status', 'created_at'),
+        db.Index('ix_zhixu_wsi_job_target_created', 'target_id', 'created_at'),
+    )
+    id = db.Column(db.BigInteger, primary_key=True)
+    job_key = db.Column(db.String(40), nullable=False, unique=True)
+    target_id = db.Column(db.BigInteger, db.ForeignKey(
+        'zhixu_website_capture_target.id', ondelete='RESTRICT'), nullable=False, index=True)
+    created_by_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='RESTRICT'), nullable=False)
+    start_url = db.Column(db.Text, nullable=False)
+    path_prefixes_json = db.Column(db.Text, nullable=False, default='["/"]')
+    max_pages = db.Column(db.SmallInteger, nullable=False, default=30)
+    max_depth = db.Column(db.SmallInteger, nullable=False, default=2)
+    probe_interactions = db.Column(db.Boolean, nullable=False, default=False)
+    screenshots_enabled = db.Column(db.Boolean, nullable=False, default=False)
+    status = db.Column(db.String(24), nullable=False, default='queued', index=True)
+    progress_total = db.Column(db.SmallInteger, nullable=False, default=0)
+    progress_completed = db.Column(db.SmallInteger, nullable=False, default=0)
+    current_url = db.Column(db.Text)
+    attempt_count = db.Column(db.SmallInteger, nullable=False, default=0)
+    worker_id = db.Column(db.String(80))
+    lease_expires_at = db.Column(db.DateTime)
+    manifest_key = db.Column(db.String(512))
+    error_code = db.Column(db.String(64))
+    error_summary = db.Column(db.String(1000), nullable=False, default='')
+    cancel_requested_at = db.Column(db.DateTime)
+    started_at = db.Column(db.DateTime)
+    finished_at = db.Column(db.DateTime)
+    created_at = db.Column(db.DateTime, nullable=False, default=local_now, index=True)
+    updated_at = db.Column(db.DateTime, nullable=False, default=local_now, onupdate=local_now)
+    target = db.relationship('ZhixuWebsiteCaptureTarget', foreign_keys=[target_id])
+    created_by = db.relationship('User', foreign_keys=[created_by_id])
+
+
+class ZhixuWebsiteCapturePage(db.Model):
+    """A redacted page inventory record; never stores credentials or copied third-party source."""
+    __tablename__ = 'zhixu_website_capture_page'
+    __table_args__ = (
+        db.UniqueConstraint('job_id', 'source_url_hash', name='uq_zhixu_wsi_page_url'),
+        db.Index('ix_zhixu_wsi_page_job_status', 'job_id', 'access_status'),
+    )
+    id = db.Column(db.BigInteger, primary_key=True)
+    job_id = db.Column(db.BigInteger, db.ForeignKey(
+        'zhixu_website_capture_job.id', ondelete='CASCADE'), nullable=False, index=True)
+    source_url = db.Column(db.Text, nullable=False)
+    source_url_hash = db.Column(db.String(64), nullable=False)
+    page_title = db.Column(db.String(255), nullable=False, default='')
+    access_status = db.Column(db.String(32), nullable=False, default='pending')
+    fingerprint = db.Column(db.String(64))
+    metadata_json = db.Column(db.Text, nullable=False, default='{}')
+    screenshot_key = db.Column(db.String(512))
+    captured_at = db.Column(db.DateTime)
+    created_at = db.Column(db.DateTime, nullable=False, default=local_now)
+    job = db.relationship('ZhixuWebsiteCaptureJob', foreign_keys=[job_id])
+
+
 class LoginTicket(db.Model):
     """CRM 一键进入的一次性票据（5 分钟、用一次就作废）。"""
     __tablename__ = 'lq_login_ticket'
