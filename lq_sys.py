@@ -3373,6 +3373,7 @@ def _wsi_job_payload(row):
         'max_pages': int(row.max_pages or 0), 'max_depth': int(row.max_depth or 0),
         'probe_interactions': bool(row.probe_interactions),
         'screenshots_enabled': bool(row.screenshots_enabled),
+        'demo_data_confirmed': bool(row.demo_data_confirmed),
         'progress_total': int(row.progress_total or 0),
         'progress_completed': int(row.progress_completed or 0),
         'current_url': row.current_url or '',
@@ -3512,7 +3513,7 @@ def website_intelligence_jobs_api():
 
     screenshots_enabled = data.get('screenshots_enabled') is True
     demo_data_confirmed = data.get('demo_data_confirmed') is True
-    if screenshots_enabled and not demo_data_confirmed:
+    if not demo_data_confirmed:
         return jsonify(ok=False, error='demo_data_confirmation_required'), 400
     row = ZhixuWebsiteCaptureJob(
         job_key='WSI-' + secrets.token_hex(8).upper(),
@@ -3522,6 +3523,7 @@ def website_intelligence_jobs_api():
         max_pages=max_pages, max_depth=max_depth,
         probe_interactions=data.get('probe_interactions') is True,
         screenshots_enabled=screenshots_enabled,
+        demo_data_confirmed=demo_data_confirmed,
         status='queued', progress_total=0, progress_completed=0,
         attempt_count=0, created_at=now, updated_at=now
     )
