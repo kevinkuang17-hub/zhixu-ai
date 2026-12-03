@@ -24,7 +24,7 @@ class DesktopPackagingTests(unittest.TestCase):
         # immediately before installation when directory selection is enabled.
         self.assertFalse(nsis["oneClick"])
         self.assertTrue(nsis["allowToChangeInstallationDirectory"])
-        self.assertEqual(build["productName"], "知序 AI")
+        self.assertEqual(build["productName"], "知序 AI 电脑学习助手")
         self.assertFalse(nsis["perMachine"])
         self.assertTrue(nsis["createDesktopShortcut"])
         self.assertTrue(nsis["createStartMenuShortcut"])
