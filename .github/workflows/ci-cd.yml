@@ -56,6 +56,7 @@ jobs:
               Path("templates/school_assignment_review.html"),
               Path("templates/teacher_assignment_detail.html"),
               Path("templates/teacher_intervention_insights.html"),
+              Path("templates/teacher_lesson_plan_detail.html"),
           ]
           for path in files:
               env.parse(path.read_text(encoding="utf-8"))
