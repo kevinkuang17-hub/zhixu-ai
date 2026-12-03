@@ -39,7 +39,7 @@ class DesktopSessionSyncSecurityBatch53Tests(unittest.TestCase):
             ("_parent_role_gate", "zhixu_parent_auth_stamp"),
         ):
             start = source.index("def " + name + "(")
-            end = source.index("\n\n@app.before_request", start)
+            end = source.index("\n\n@app.", start)
             gate = source[start:end]
             self.assertIn(stamp, gate)
             self.assertIn("current_user.password_changed_at", gate)
