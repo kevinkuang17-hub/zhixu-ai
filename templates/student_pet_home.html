@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}AI 宠物中心 · {{ brand }}{% endblock %}
+{% block page_title %}AI 宠物中心{% endblock %}
+{% block content %}
+<style>
+.ph-wrap{max-width:1440px;margin:0 auto;padding:18px;color:var(--ink)}
+.ph-head{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 24px;border:1px solid #d7c7ae;border-radius:22px;background:linear-gradient(115deg,#edf4ff,#f7eadb 72%,#f5dfc5)}
+.ph-head h2{margin:0;font-size:24px;font-weight:900;color:#253d61}.ph-muted{color:#806f5e;font-size:12px}
+.ph-nav,.sp-nav,.spa-nav{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0;padding:10px;border:1px solid #d9c8ae;border-radius:16px;background:#f4e5d1}
+.ph-nav a,.sp-nav a,.spa-nav a{padding:8px 14px;border:1px solid transparent;border-radius:999px;color:#6e573f;text-decoration:none;font-size:13px;font-weight:800}
+.ph-nav a.active,.sp-nav a.active,.spa-nav a.active{background:#2f5f9f;color:#fff;box-shadow:0 3px 10px #315b8a2c}
+.ph-hero{display:grid;grid-template-columns:minmax(240px,.78fr) minmax(340px,1.45fr) minmax(250px,.85fr);gap:14px;align-items:stretch}
+.ph-panel{min-width:0;padding:18px;border:1px solid #dfc8a9;border-radius:20px;background:linear-gradient(155deg,#f8ead8,#efddc5);box-shadow:0 8px 22px #60472b12}
+.ph-profile{text-align:center}.ph-pet-art{height:250px;display:grid;place-items:center;border-radius:16px;background:radial-gradient(circle at 50% 42%,#fff7e7,#dfc7a7 72%);overflow:hidden}
+.ph-pet-art img{width:100%;height:100%;object-fit:contain;padding:16px;filter:drop-shadow(0 10px 10px #49351e33)}
+.ph-pet-fallback{font-size:104px}.ph-pet-name{margin:12px 0 3px;font-size:22px;font-weight:900;color:#50351f}
+.ph-tag{display:inline-flex;padding:5px 10px;border-radius:999px;background:#e7edf8;color:#315b91;font-size:11px;font-weight:800}
+.ph-stage{position:relative;min-height:390px;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at 50% 44%,#fff4d9 0,#e9d4b7 48%,#d8c4a8 100%)}
+.ph-stage:before{content:"";position:absolute;left:10%;right:10%;bottom:12%;height:22px;border-radius:50%;background:#8d775c24;filter:blur(12px)}
+.ph-stage-inner{position:relative;width:100%;height:100%;min-height:350px;display:grid;place-items:center}
+.ph-stage-inner img{width:min(78%,390px);height:330px;object-fit:contain;filter:drop-shadow(0 16px 12px #45331f40)}
+.ph-quick{display:grid;gap:10px}.ph-action{display:flex;align-items:center;gap:12px;padding:13px;border:1px solid #dec5a5;border-radius:15px;background:#f8ead7;color:#563d25;text-decoration:none}
+.ph-action .ico{width:42px;height:42px;display:grid;place-items:center;border-radius:13px;background:#e5edf9;font-size:22px}
+.ph-action strong{display:block;font-size:13px}.ph-action small{display:block;margin-top:2px;color:#8b755d;font-size:11px}
+.ph-primary{width:100%;border:0;border-radius:14px;padding:13px;background:linear-gradient(100deg,#346cae,#28558e);color:#fff;font-weight:900}
+.ph-primary:disabled{opacity:.55;cursor:not-allowed}
+.ph-progress{height:10px;overflow:hidden;border-radius:999px;background:#d9c2a2}.ph-progress span{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#5d9fe5,#edaa51)}
+.ph-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.ph-stat{padding:11px;border:1px solid #e0c7a6;border-radius:13px;background:#f8ead7}.ph-stat small{display:block;color:#89745e;font-size:10px}.ph-stat b{display:block;margin-top:4px;color:#4b3927;font-size:19px}
+.ph-events{margin-top:14px;padding:18px;border:1px solid #dfc8a9;border-radius:18px;background:#f5e5d1}
+.ph-event{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid #e0c9a9}.ph-event b{font-size:13px;color:#5b4129}.ph-event small{display:block;margin-top:3px;color:#90785e;font-size:11px}
+@media(max-width:1050px){.ph-hero{grid-template-columns:minmax(220px,.8fr) minmax(300px,1.2fr)}.ph-quick{grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.ph-wrap{padding:10px}.ph-head{padding:15px;align-items:flex-start}.ph-head h2{font-size:19px}.ph-nav{flex-wrap:nowrap;overflow-x:auto}.ph-hero{grid-template-columns:1fr}.ph-stage{min-height:290px}.ph-stage-inner{min-height:280px}.ph-quick{grid-template-columns:1fr}.ph-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style>
+<div class="ph-wrap">
+  <header class="ph-head">
+    <div><div class="small fw-bold text-primary">ZHIXU AI · PET WORLD</div><h2 class="mt-1">我的 AI 宠物伙伴</h2><p class="ph-muted mt-1 mb-0">{{ school.name }} · {{ classroom.grade }} {{ classroom.name }} · 让成长留下温暖记录</p></div>
+    <span class="ph-tag">学生专属 · 服务端记录</span>
+  </header>
+  <nav class="ph-nav" aria-label="宠物中心导航">
+    <a class="active" href="{{ url_for('student_pet_home') }}" aria-current="page">我的宠物</a>
+    <a href="{{ url_for('student_pet') }}">宠物图鉴</a>
+    <a href="{{ url_for('student_pet_archive') }}">成长档案</a>
+    <a href="{{ url_for('student_pet_community_archive') }}">社区成长档案</a>
+  </nav>
+  <section class="ph-hero">
+    <article class="ph-panel ph-profile">
+      <div class="ph-pet-art">
+        {% if pet_image_code %}<img src="{{ url_for('static', filename='pets/' ~ pet_image_code ~ '/lv1.webp') }}" alt="{{ pet_choice[0] }}">
+        {% else %}<span class="ph-pet-fallback" aria-hidden="true">{{ pet_choice[1] }}</span>{% endif %}
+      </div>
+      <h3 class="ph-pet-name">{{ pet.pet_name }}</h3>
+      <div class="ph-muted">{{ pet_choice[0] }} · 专属学习伙伴</div>
+      <div class="mt-3"><span class="ph-tag">成长等级 Lv.{{ pet.level }}</span></div>
+      <div class="ph-stats">
+        <div class="ph-stat"><small>累计经验</small><b>{{ pet.experience }}</b></div>
+        <div class="ph-stat"><small>最近记录</small><b>{{ events|length }}</b></div>
+        <div class="ph-stat"><small>当前等级</small><b>{{ pet.level }}</b></div>
+      </div>
+      <a class="btn btn-sm btn-outline-primary w-100 mt-3" href="{{ url_for('student_pet') }}">更换宠物形象</a>
+    </article>
+    <article class="ph-panel ph-stage">
+      <div class="ph-stage-inner" id="pet-home-stage" data-look='{{ pet_look3d|tojson|forceescape }}'>
+        {% if pet_image_code %}<img src="{{ url_for('static', filename='pets/' ~ pet_image_code ~ '/lv1.webp') }}" alt="{{ pet.pet_name }} 3D 预览降级图">
+        {% else %}<span class="ph-pet-fallback" aria-hidden="true">{{ pet_choice[1] }}</span>{% endif %}
+      </div>
+    </article>
+    <aside class="ph-panel">
+      <h3 class="fw-bold mb-1" style="font-size:17px;color:#553a22">成长进度</h3>
+      <div class="d-flex justify-content-between mt-3 mb-2"><b>Lv.{{ pet.level }}</b><span class="ph-muted">{{ pet.experience }} EXP</span></div>
+      <div class="ph-progress" role="progressbar" aria-label="宠物成长进度" aria-valuenow="{{ progress_percent }}" aria-valuemin="0" aria-valuemax="100"><span style="width:{{ progress_percent }}%"></span></div>
+      <p class="ph-muted mt-2 mb-3">{% if pet.level >= 50 %}已达到最高成长等级{% else %}距离下一级还需要 {{ experience_to_next }} 点经验{% endif %}</p>
+      <form method="post" action="{{ url_for('student_pet') }}">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
+        <input type="hidden" name="action" value="care">
+        <input type="hidden" name="return_to" value="home">
+        <button class="ph-primary" type="submit" {% if today_cared %}disabled{% endif %}>{% if today_cared %}✓ 今天已经打过招呼{% else %}✧ 和宠物打个招呼{% endif %}</button>
+      </form>
+      <p class="ph-muted mt-2 mb-0">互动完全自愿。休息、请假或暂时离开，不会让宠物失去经验或降低等级。</p>
+      <div class="ph-quick mt-3">
+        <a class="ph-action" href="{{ url_for('student_pet_archive') }}"><span class="ico">📖</span><span><strong>成长档案</strong><small>查看成长历程与记录</small></span></a>
+        <a class="ph-action" href="{{ url_for('student_pet_community_archive') }}"><span class="ico">🏘️</span><span><strong>社区成长档案</strong><small>探索宠物社区主题场景</small></span></a>
+      </div>
+    </aside>
+  </section>
+  <section class="ph-events">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2"><h3 class="fw-bold mb-0" style="font-size:17px;color:#553a22">最近的成长记录</h3><a class="small fw-bold text-primary" href="{{ url_for('student_pet_archive') }}">查看全部 →</a></div>
+    {% for event in events %}
+      <article class="ph-event"><div><b>{{ event.description or '宠物成长互动' }}</b><small>{{ event.created_at.strftime('%Y-%m-%d %H:%M') if event.created_at else '' }}</small></div><strong class="text-success">+{{ event.experience_delta }} EXP</strong></article>
+    {% else %}<div class="ph-muted py-3">这里会记录你和宠物一起成长的时刻。</div>{% endfor %}
+  </section>
+</div>
+<script src="{{ url_for('static', filename='vendor/three/three.min.js') }}?v=149"></script>
+<script src="{{ url_for('static', filename='pet3d.js') }}?v=3110"></script>
+<script>
+(function(){
+  var stage=document.getElementById('pet-home-stage');
+  if(!stage||!window.Pet3D||!Pet3D.ok())return;
+  var fallback=stage.innerHTML,handle=null;
+  try{
+    var look=JSON.parse(stage.getAttribute('data-look')||'{}');
+    stage.innerHTML='';
+    handle=Pet3D.mount(stage,look,{zoom:1.08,drag:true,sway:true,onTap:function(){if(handle)handle.play('happy');}});
+    if(handle)handle.play('happy');else stage.innerHTML=fallback;
+  }catch(e){stage.innerHTML=fallback;}
+  window.addEventListener('pagehide',function(){if(handle){handle.destroy();handle=null;}});
+})();
+</script>
+{% endblock %}

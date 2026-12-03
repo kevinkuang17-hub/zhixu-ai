@@ -4,6 +4,9 @@
 {% block content %}
 <style>
 .spa-wrap{max-width:1180px;margin:0 auto;padding:22px;color:var(--ink)}
+.spa-nav{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px;padding:10px;border:1px solid #dcc5a6;border-radius:16px;background:#f3e2cc}
+.spa-nav a{padding:8px 14px;border-radius:999px;color:#6e573f;text-decoration:none;font-size:13px;font-weight:800}
+.spa-nav a.active{background:#2f5f9f;color:#fff}
 .spa-head{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:20px 22px;border:1px solid #d8b58f;border-radius:20px;background:linear-gradient(120deg,#f1d7b8,#e9c59f)}
 .spa-title{margin:0;color:#55371f;font-size:22px;font-weight:900}
 .spa-muted{color:#8b7057;font-size:12px}
@@ -36,9 +39,16 @@
 .spa-pages{display:flex;justify-content:center;align-items:center;gap:12px;margin-top:15px;color:#805d3e;font-size:12px}
 .spa-pages a{padding:7px 12px;border:1px solid #d4ad82;border-radius:999px;background:#f5dfc3;color:#805019;text-decoration:none;font-weight:800}
 .spa-pages a[aria-disabled="true"]{opacity:.45;pointer-events:none}
-@media(max-width:760px){.spa-wrap{padding:12px}.spa-head{padding:15px;align-items:flex-start}.spa-title{font-size:18px}.spa-hero{grid-template-columns:1fr}.spa-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.spa-event{grid-template-columns:14px minmax(0,1fr) auto;gap:8px}}
+@media(max-width:760px){.spa-wrap{padding:12px}.spa-nav{flex-wrap:nowrap;overflow-x:auto}.spa-head{padding:15px;align-items:flex-start}.spa-title{font-size:18px}.spa-hero{grid-template-columns:1fr}.spa-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.spa-event{grid-template-columns:14px minmax(0,1fr) auto;gap:8px}}
 </style>
 <div class="spa-wrap">
+  <nav class="spa-nav" aria-label="宠物中心导航">
+  <a href="{{ url_for('student_pet_home') }}">我的宠物</a>
+  <a href="{{ url_for('student_pet') }}">宠物图鉴</a>
+  <a class="active" href="{{ url_for('student_pet_archive') }}" aria-current="page">成长档案</a>
+  <a href="{{ url_for('student_pet_community_archive') }}">社区成长档案</a>
+</nav>
+
   <header class="spa-head">
     <div><h2 class="spa-title">宠物成长档案</h2><p class="spa-muted mt-1 mb-0">{{ student.display_name }} · {{ school.name }} · {{ classroom.grade }} {{ classroom.name }}</p></div>
     <a class="spa-link" href="{{ url_for('student_pet') }}">← 返回宠物中心</a>

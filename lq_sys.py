@@ -80,8 +80,8 @@ def _nav():
                   'zhixu_system_health', 'aiusage_page', 'oplog', 'download_center', 'admin_system_center'}
 
     groups = []
-    if ep in {'student_portal', 'student_pet', 'student_pet_archive', 'student_assignment', 'student_change_password', 'student_exam_results', 'student_mistakes'}:
-        links = [it('student_portal', '我的学习空间', 'bi-backpack2-fill'), it('student_pet', '我的 AI 宠物', 'bi-emoji-smile'), it('student_pet_archive', '宠物成长档案', 'bi-journal-bookmark')]
+    if ep in {'student_portal', 'student_pet_home', 'student_pet', 'student_pet_archive', 'student_pet_community_archive', 'student_assignment', 'student_change_password', 'student_exam_results', 'student_mistakes'}:
+        links = [it('student_portal', '我的学习空间', 'bi-backpack2-fill'), it('student_pet_home', '宠物首页', 'bi-house-heart'), it('student_pet', '我的 AI 宠物', 'bi-emoji-smile'), it('student_pet_archive', '宠物成长档案', 'bi-journal-bookmark'), it('student_pet_community_archive', '社区成长档案', 'bi-buildings')]
         groups.append({'key':'student','group':True,'label':'学生学习空间','icon':'bi-backpack2-fill','links':[x for x in links if x],'open':True})
     elif ep in {'parent_portal', 'parent_pets', 'parent_change_password', 'parent_bind_invite', 'parent_leave_request_submit', 'parent_leave_request_cancel', 'parent_exam_results'}:
         links = [it('parent_portal', '家庭学习总览', 'bi-people-fill'), it('parent_pets', '孩子的 AI 宠物', 'bi-emoji-smile')]
@@ -2435,6 +2435,28 @@ STUDENT_PET_CATEGORIES = [
 ]
 
 
+
+# Original community growth-archive locations. These are catalogue entries,
+# not claims that a student has unlocked or visited a location.
+STUDENT_PET_COMMUNITY_BUILDINGS = [
+    {'code': 'supermarket', 'name': '超市', 'category': '生活', 'image': 'shop.webp',
+     'description': '认识日常生活中的商品分类、整理与友好服务。'},
+    {'code': 'library', 'name': '图书馆', 'category': '学习', 'image': 'book.webp',
+     'description': '在阅读、分享和探索中积累知识与好奇心。'},
+    {'code': 'burger_shop', 'name': '汉堡店', 'category': '生活', 'image': 'cup-hot.webp',
+     'description': '了解食物、分工合作和有礼貌的交流。'},
+    {'code': 'dessert_shop', 'name': '甜品店', 'category': '生活', 'image': 'gift.webp',
+     'description': '用创意认识颜色、形状与节日主题。'},
+    {'code': 'flower_shop', 'name': '花店', 'category': '自然', 'image': 'activity.webp',
+     'description': '认识花草与季节，发现照顾自然的小行动。'},
+    {'code': 'post_office', 'name': '邮局', 'category': '生活', 'image': 'mailbox.webp',
+     'description': '了解信件、表达感谢和传递友善。'},
+    {'code': 'school', 'name': '学校', 'category': '学习', 'image': 'mortarboard.webp',
+     'description': '记录班级共同学习、合作与成长的场景。'},
+    {'code': 'train_station', 'name': '火车站', 'category': '探索', 'image': 'train-front.webp',
+     'description': '从交通与旅行主题认识方向、规则和新地方。'},
+]
+
 def _student_pet_context():
     """Resolve the authenticated student's active, consent-valid school identity."""
     if (current_user.role != 'student'
@@ -2541,7 +2563,8 @@ def student_pet():
                 flash('宠物形象和昵称已保存。', 'success')
         else:
             abort(400)
-        return redirect(url_for('student_pet'))
+        return_to = (request.form.get('return_to') or '').strip()
+        return redirect(url_for('student_pet_home' if return_to == 'home' else 'student_pet'))
     events = ZhixuStudentPetEvent.query.filter_by(
         student_id=student.id, school_id=school.id
     ).order_by(ZhixuStudentPetEvent.created_at.desc()).limit(20).all()
@@ -2603,6 +2626,58 @@ def student_pet_archive():
         pet_look3d=A.LQP2.look3d(
             STUDENT_PET_3D_CODES.get(pet.pet_code, 'ragdoll'),
             pet.level or 1, True, False, '', {}, 'happy')
+    )
+
+
+@app.route('/student/pet/home', methods=['GET'])
+@login_required
+def student_pet_home():
+    """Unified student pet-center landing page using the authenticated school identity."""
+    if current_user.is_initial_password:
+        return redirect(url_for('student_change_password'))
+    student, school, classroom = _student_pet_context()
+    pet = _student_pet_ensure_profile(student)
+    if pet.school_id != student.school_id or pet.class_id != student.class_id:
+        pet.school_id, pet.class_id = student.school_id, student.class_id
+        pet.updated_at = A.get_local_now()
+        db.session.commit()
+    event_query = ZhixuStudentPetEvent.query.filter_by(
+        student_id=student.id, school_id=school.id
+    )
+    event_count = event_query.count()
+    events = event_query.order_by(
+        ZhixuStudentPetEvent.created_at.desc(), ZhixuStudentPetEvent.id.desc()
+    ).limit(6).all()
+    today_cared = ZhixuStudentPetEvent.query.filter_by(
+        student_id=student.id, source_type='student_daily_care',
+        source_id=A.get_local_now().date().isoformat()
+    ).first() is not None
+    return render_template(
+        'student_pet_home.html', brand=get_brand(), student=student,
+        school=school, classroom=classroom, pet=pet, events=events,
+        pet_choice=STUDENT_PET_CHOICES.get(pet.pet_code, ('小伙伴', '🐾')),
+        pet_image_code=STUDENT_PET_IMAGE_CODES.get(pet.pet_code, ''),
+        pet_look3d=A.LQP2.look3d(
+            STUDENT_PET_3D_CODES.get(pet.pet_code, 'ragdoll'),
+            pet.level or 1, True, False, '', {}, 'happy'),
+        progress_percent=(100 if pet.level >= 50 else (pet.experience % 10) * 10),
+        experience_to_next=(0 if pet.level >= 50 else 10 - (pet.experience % 10)),
+        event_count=event_count,
+        today_cared=today_cared
+    )
+
+
+@app.route('/student/pet/community-archive', methods=['GET'])
+@login_required
+def student_pet_community_archive():
+    """Student-scoped catalogue of community growth locations; no unlocked state is fabricated."""
+    if current_user.is_initial_password:
+        return redirect(url_for('student_change_password'))
+    student, school, classroom = _student_pet_context()
+    return render_template(
+        'student_pet_community_archive.html', brand=get_brand(),
+        student=student, school=school, classroom=classroom,
+        buildings=STUDENT_PET_COMMUNITY_BUILDINGS
     )
 
 
@@ -5427,7 +5502,7 @@ def _student_role_gate():
         session.clear()
         return redirect(url_for('login'))
     allowed = {
-        'student_portal', 'student_pet', 'student_pet_archive', 'student_change_password', 'student_assignment',
+        'student_portal', 'student_pet_home', 'student_pet', 'student_pet_archive', 'student_pet_community_archive', 'student_change_password', 'student_assignment',
         'student_mistakes', 'student_exam_results', 'student_learning_plan',
         'client_account_sync', 'student_api_me', 'student_api_assignments', 'student_api_submit',
         'student_api_learning_report', 'student_api_mistakes', 'student_api_learning_plan',

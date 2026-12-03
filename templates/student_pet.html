@@ -4,6 +4,9 @@
 {% block content %}
 <style>
 .sp-shell{max-width:1480px;margin:0 auto;padding:16px 18px 28px;color:var(--ink)}
+.sp-nav{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px;padding:10px;border:1px solid #d9c8ae;border-radius:16px;background:#f4e5d1}
+.sp-nav a{padding:8px 14px;border-radius:999px;color:#6e573f;text-decoration:none;font-size:13px;font-weight:800}
+.sp-nav a.active{background:#2f5f9f;color:#fff}
 .sp-window{overflow:hidden;border:1px solid #d7b28b;border-radius:24px;background:#e8c7a4;box-shadow:0 14px 40px rgba(87,57,34,.16)}
 .sp-head{min-height:78px;padding:15px 22px;display:flex;align-items:center;gap:14px;border-bottom:1px solid rgba(145,94,53,.16);background:linear-gradient(110deg,#f0d2b2,#e7c29c)}
 .sp-brand-icon{width:48px;height:48px;display:grid;place-items:center;flex:0 0 auto;border-radius:15px;background:linear-gradient(145deg,#ff9b24,#e76b0d);color:#fff;font-size:25px;box-shadow:0 5px 12px #a65b2433}
@@ -58,9 +61,16 @@
 .sp-event b{color:#3d2a1c}
 .sp-empty{padding:14px 0;color:#92765a;font-size:13px}
 @media(max-width:980px){.sp-main{grid-template-columns:minmax(0,1.4fr) minmax(270px,.9fr)}.sp-pet-art{height:145px}}
-@media(max-width:720px){.sp-shell{padding:8px}.sp-window{border-radius:16px}.sp-head{padding:12px}.sp-head h2{font-size:17px}.sp-head-actions{gap:5px}.sp-outline{padding:7px 10px;font-size:12px}.sp-tabs{flex-wrap:nowrap;overflow-x:auto}.sp-main{grid-template-columns:1fr}.sp-gallery{padding:12px}.sp-pet-grid{grid-template-columns:repeat(2,minmax(0,1fr));max-height:460px}.sp-detail{border-left:0;border-top:1px solid #d4ae87}.sp-portrait{width:min(78%,290px)}}
+@media(max-width:720px){.sp-shell{padding:8px}.sp-nav{flex-wrap:nowrap;overflow-x:auto}.sp-window{border-radius:16px}.sp-head{padding:12px}.sp-head h2{font-size:17px}.sp-head-actions{gap:5px}.sp-outline{padding:7px 10px;font-size:12px}.sp-tabs{flex-wrap:nowrap;overflow-x:auto}.sp-main{grid-template-columns:1fr}.sp-gallery{padding:12px}.sp-pet-grid{grid-template-columns:repeat(2,minmax(0,1fr));max-height:460px}.sp-detail{border-left:0;border-top:1px solid #d4ae87}.sp-portrait{width:min(78%,290px)}}
 </style>
 <div class="sp-shell">
+  <nav class="sp-nav" aria-label="宠物中心导航">
+  <a href="{{ url_for('student_pet_home') }}">我的宠物</a>
+  <a class="active" href="{{ url_for('student_pet') }}" aria-current="page">宠物图鉴</a>
+  <a href="{{ url_for('student_pet_archive') }}">成长档案</a>
+  <a href="{{ url_for('student_pet_community_archive') }}">社区成长档案</a>
+</nav>
+
   <section class="sp-window" aria-label="守护宠物中心">
     <header class="sp-head">
       <div class="sp-brand-icon" aria-hidden="true">😊</div>
