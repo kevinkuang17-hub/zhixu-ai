@@ -39,7 +39,7 @@ class WebsiteIntelligencePolicyTests(unittest.TestCase):
         cleaned = redact_metadata(source)
         self.assertEqual(cleaned, {
             "title": "Pet Center",
-            "controls": [{"label": "Search", "email_hint": "[redacted-email]"}],
+            "controls": [{"label": "Search"}],
         })
 
     def test_only_low_risk_ui_controls_are_probeable(self):
