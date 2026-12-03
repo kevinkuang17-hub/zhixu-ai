@@ -125,8 +125,8 @@ class EngineeringManagementContractTests(unittest.TestCase):
         end = source.index("\n\n@app.route", start)
         route = source[start:end]
         self.assertIn("ZGS.sync_task_metadata", route)
-        self.assertIn("def sync_task_metadata(", route)
-        self.assertIn("task.github_ci_status", route)
+        self.assertIn("def sync_task_metadata(", helper)
+        self.assertIn("github_ci_status", helper)
         self.assertNotIn("row.status =", route)
         self.assertIn("REQUEST_TIMEOUT_SECONDS = 8", helper)
         self.assertIn("MAX_RESPONSE_BYTES = 1024 * 1024", helper)
