@@ -2647,8 +2647,7 @@ def school_attendance(school_id):
         classes=classes, selected_class_id=selected_class_id,
         selected_date=selected_date.isoformat(), session_name=session_name,
         students=students, attendance_map=attendance_map,
-        leave_requests=leave_requests, is_admin=is_admin,
-        csrf_token_value=A.csrf_token_value() if hasattr(A, 'csrf_token_value') else ''
+        leave_requests=leave_requests, is_admin=is_admin
     )
 
 
