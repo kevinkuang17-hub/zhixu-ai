@@ -51,6 +51,8 @@ TABLES = {
             PRIMARY KEY (id),
             UNIQUE KEY uq_zhixu_wsi_job_key (job_key),
             KEY ix_zhixu_website_capture_job_target_id (target_id),
+            KEY ix_zhixu_website_capture_job_status (status),
+            KEY ix_zhixu_website_capture_job_created_at (created_at),
             KEY ix_zhixu_wsi_job_status_created (status, created_at),
             KEY ix_zhixu_wsi_job_target_created (target_id, created_at),
             CONSTRAINT ck_zhixu_wsi_job_pages CHECK (max_pages >= 1 AND max_pages <= 100),
