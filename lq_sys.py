@@ -2171,8 +2171,8 @@ def _student_pet_ensure_profile(student):
     pet = ZhixuStudentPetProfile.query.filter_by(
         student_id=student.id).first()
     if pet:
-        if pet.class_id != student.class_id:
-            pet.class_id = student.class_id
+        if pet.school_id != student.school_id or pet.class_id != student.class_id:
+            pet.school_id, pet.class_id = student.school_id, student.class_id
             pet.updated_at = A.get_local_now()
             db.session.commit()
         return pet
@@ -2189,6 +2189,8 @@ def _student_pet_ensure_profile(student):
         pet = ZhixuStudentPetProfile.query.filter_by(
             student_id=student.id).first()
         if pet:
+            pet.school_id, pet.class_id = student.school_id, student.class_id
+            db.session.commit()
             return pet
         raise
 
