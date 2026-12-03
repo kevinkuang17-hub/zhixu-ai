@@ -1,0 +1,96 @@
+import json
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class DesktopPackagingTests(unittest.TestCase):
+    def test_runtime_icon_is_included_in_electron_package(self):
+        package = json.loads((ROOT / "desktop/package.json").read_text(encoding="utf-8"))
+        files = package["build"]["files"]
+        self.assertIn("build/icon.png", files)
+        self.assertIn("build/icon.ico", files)
+        self.assertTrue((ROOT / "desktop/build/icon.ico").is_file())
+        self.assertTrue((ROOT / "desktop/build/icon.png").is_file())
+
+    def test_nsis_uses_unicode_rtf_license(self):
+        package = json.loads((ROOT / "desktop/package.json").read_text(encoding="utf-8"))
+        license_path = package["build"]["nsis"]["license"]
+        self.assertEqual(license_path, "build/license.rtf")
+        rtf = (ROOT / "desktop" / license_path).read_text(encoding="ascii")
+        self.assertTrue(rtf.startswith(r"{\rtf1"))
+        self.assertIn(r"\u", rtf)
+        self.assertIn(r"\fcharset134", rtf)
+        self.assertNotRegex(rtf, r"[\x80-\uffff]")
+
+    def test_unicode_rtf_matches_utf8_license_text_and_has_no_stale_version(self):
+        package = json.loads((ROOT / "desktop/package.json").read_text(encoding="utf-8"))
+        license_path = package["build"]["nsis"]["license"]
+        rtf = (ROOT / "desktop" / license_path).read_text(encoding="ascii")
+        source = (ROOT / "desktop/build/license.txt").read_text(encoding="utf-8")
+        self.assertIn("版本：随安装包版本", source)
+        self.assertNotIn("V0.7.0", source)
+        body = rtf.split(r"\viewkind4\lang2052\f0\fs20\sa120", 1)[1]
+        decoded = re.sub(
+            r"\\u(-?\d+)\?",
+            lambda match: chr(int(match.group(1)) % 65536),
+            body,
+        )
+        decoded = re.sub(r"\\[a-zA-Z]+-?\d* ?", "", decoded)
+        decoded = re.sub(r"[{}\s]", "", decoded)
+        self.assertEqual(decoded, re.sub(r"\s", "", source))
+
+    def test_optional_icon_failure_does_not_crash_consent_window(self):
+        source = (ROOT / "desktop/main.js").read_text(encoding="utf-8")
+        self.assertIn("if (fs.existsSync(ICON_PNG))", source)
+        self.assertIn("const logoMarkup = logo ?", source)
+        self.assertIn("brand-fallback", source)
+        self.assertIn("dialog.showErrorBox(readConfig().locale === 'en' ? 'Zhixu AI failed to start' : '知序 AI 启动失败'", source)
+
+    def test_all_desktop_platform_builds_are_in_release_workflow(self):
+        workflow = (ROOT / ".github/workflows/ci-cd.yml").read_text(encoding="utf-8")
+        self.assertIn("build-desktop-other:", workflow)
+        self.assertIn("platform: mac", workflow)
+        self.assertIn("platform: linux", workflow)
+        self.assertIn("release/macos/*", workflow)
+        self.assertIn("release/linux/*", workflow)
+
+
+    def test_web_templates_load_bilingual_language_switcher(self):
+        base = (ROOT / "templates/base.html").read_text(encoding="utf-8")
+        auth = (ROOT / "templates/auth_base.html").read_text(encoding="utf-8")
+        i18n = (ROOT / "static/zhixu_i18n.js").read_text(encoding="utf-8")
+        self.assertIn("data-zhixu-language", base)
+        self.assertIn("data-zhixu-language", auth)
+        self.assertIn("zhixu_i18n.js", base)
+        self.assertIn("zhixu_i18n.js", auth)
+        self.assertIn("zhixu_locale", i18n)
+        self.assertIn("navigator.language", i18n)
+        self.assertIn("'Teacher Workspace'", i18n)
+
+    def test_desktop_onboarding_persists_locale_and_shares_it_with_webview(self):
+        source = (ROOT / "desktop/main.js").read_text(encoding="utf-8")
+        self.assertIn("function createConsentWindow(locale = 'zh')", source)
+        self.assertIn("zhixu-consent://locale", source)
+        self.assertIn("locale: acceptedLocale || locale", source)
+        self.assertIn("name: 'zhixu_locale'", source)
+        self.assertIn("app.getLocale()", source)
+        self.assertIn("Terms of Service", source)
+        self.assertIn("Privacy Policy", source)
+
+    def test_chrome_extension_has_localized_metadata_and_language_selector(self):
+        root = ROOT / "chrome-extension/ai-grading-extension"
+        manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(manifest["default_locale"], "zh_CN")
+        self.assertEqual(manifest["name"], "__MSG_extName__")
+        self.assertTrue((root / "_locales/en/messages.json").is_file())
+        self.assertTrue((root / "_locales/zh_CN/messages.json").is_file())
+        source = (root / "content.js").read_text(encoding="utf-8")
+        self.assertIn('id="gradeLang"', source)
+        self.assertIn("chrome.storage.local.set({ locale: extLocale }", source)
+        self.assertIn("translatePanel()", source)
+
+if __name__ == "__main__":
+    unittest.main()

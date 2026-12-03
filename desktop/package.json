@@ -24,7 +24,9 @@
       "main.js",
       "preload.js",
       "package.json",
-      "brand-config.json"
+      "brand-config.json",
+      "build/icon.png",
+      "build/icon.ico"
     ],
     "win": {
       "target": [
@@ -55,7 +57,7 @@
       "installerIcon": "build/icon.ico",
       "uninstallerIcon": "build/icon.ico",
       "installerHeaderIcon": "build/icon.ico",
-      "license": "build/license.txt",
+      "license": "build/license.rtf",
       "installerLanguages": [
         "zh_CN"
       ],
@@ -71,14 +73,21 @@
       "target": [
         "dmg"
       ],
-      "icon": "build/icon.png"
+      "icon": "build/icon.png",
+      "category": "public.app-category.education"
     },
     "linux": {
       "target": [
         "AppImage",
         "deb"
       ],
-      "icon": "build/icon.png"
+      "icon": "build/icon.png",
+      "category": "Education",
+      "desktop": {
+        "Name": "知序 AI",
+        "Comment": "家庭学习管理平台",
+        "Categories": "Education;Utility;"
+      }
     },
     "artifactName": "ZhixuAI-Setup-${version}-${arch}.${ext}",
     "publish": [

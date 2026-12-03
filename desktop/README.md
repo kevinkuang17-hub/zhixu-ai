@@ -9,7 +9,7 @@
 - Windows 安装图标、安装向导侧边品牌图、桌面快捷方式、开始菜单和卸载图标统一使用 `build/icon.ico` / `build/installer-sidebar.bmp`。
 
 ## 安装时协议确认
-NSIS 安装向导展示 `build/license.txt`，要求用户接受后继续安装。随安装资源同时提供：
+NSIS 安装向导展示 `build/license.rtf`（RTF Unicode 编码，避免 NSIS 在不同 Windows 系统代码页下出现中文乱码），要求用户接受后继续安装。随安装资源同时提供：
 - `build/terms.txt`
 - `build/privacy.txt`
 
@@ -36,3 +36,12 @@ NSIS 安装向导展示 `build/license.txt`，要求用户接受后继续安装�
 
 ## 自动版本发布
 正式构建由 GitHub Actions 按运行序号生成 0.8.x 版本；部署包中的 VERSION 与 Windows 安装包版本保持一致。Chrome 扩展版本也会在每次正式构建时递增。Windows 自动升级使用稳定 appId，品牌显示名从统一品牌配置读取。
+
+
+## 多平台客户端构建与启动稳定性
+- Windows 使用 NSIS RTF Unicode 安装协议；保留 `build/license.txt` 原始 UTF-8 文本供审阅。
+- Electron 运行时明确打包首次启动确认页所需的 `build/icon.png`；图标缺失时使用文字标识，不因可选品牌资源缺失而闪退。
+- GitHub Actions 同时构建 Windows x64、macOS DMG、Linux AppImage 与 Chrome 扩展；平台产物分别上传并进入 GitHub Release。
+- macOS/Linux 未配置签名/公证时，首次启动可能显示操作系统安全提示；不宣称已签名或已公证。
+
+- Linux DEB 包暂不发布：electron-builder 要求真实维护者邮箱；在运营方确认正式联系邮箱前，不填入猜测地址。

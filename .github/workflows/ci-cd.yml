@@ -106,8 +106,11 @@ jobs:
           PY
       - name: Run release manifest unit tests
         run: python -m unittest discover -s tests -v
-      - name: Check desktop JavaScript syntax
-        run: node --check desktop/main.js
+      - name: Check desktop and bilingual JavaScript syntax
+        run: |
+          node --check desktop/main.js
+          node --check static/zhixu_i18n.js
+          node --check chrome-extension/ai-grading-extension/content.js
       - name: Smoke-test synchronized branding
         run: |
           python tools/apply_brand.py --build-number 123
@@ -283,6 +286,67 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  build-desktop-other:
+    name: Build macOS and Linux desktop clients
+    needs: [validate, mysql-schema]
+    if: github.event_name == 'push' || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            platform: mac
+            target: dmg
+            artifact: zhixu-macos-build
+          - os: ubuntu-latest
+            platform: linux
+            target: AppImage
+            artifact: zhixu-linux-build
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Apply synchronized product branding
+        run: python ../tools/apply_brand.py --build-number ${{ github.run_number }}
+      - name: Align platform version with Windows build
+        shell: bash
+        run: |
+          BASE="$(node -p "require('./package.json').version")"
+          MAJOR_MINOR="$(echo "$BASE" | cut -d. -f1,2)"
+          npm version "$MAJOR_MINOR.${{ github.run_number }}" --no-git-tag-version
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Build platform installer
+        run: npm run dist -- --${{ matrix.platform }} ${{ matrix.target }} --x64 --publish never
+      - name: Verify platform package
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ matrix.platform }}" = "mac" ]; then
+            test -n "$(find dist -maxdepth 1 -name '*.dmg' -print -quit)"
+          else
+            test -n "$(find dist -maxdepth 1 -name '*.AppImage' -print -quit)"
+          fi
+          find dist -maxdepth 1 -type f -printf '%f %s bytes\n' || true
+      - name: Upload platform build
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: desktop/dist/*
+          if-no-files-found: error
+          retention-days: 30
+
   build-chrome:
     name: Package Chrome extension
     needs: [validate, mysql-schema]
@@ -313,7 +377,7 @@ jobs:
 
   verify-pull-request-builds:
     name: Verify Windows and Chrome build artifacts
-    needs: [build-windows, build-chrome]
+    needs: [build-windows, build-chrome, build-desktop-other]
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
@@ -333,6 +397,16 @@ jobs:
         with:
           name: zhixu-chrome-build
           path: release/chrome
+      - name: Download macOS build
+        uses: actions/download-artifact@v4
+        with:
+          name: zhixu-macos-build
+          path: release/macos
+      - name: Download Linux build
+        uses: actions/download-artifact@v4
+        with:
+          name: zhixu-linux-build
+          path: release/linux
       - name: Generate and verify build manifest
         run: |
           python tools/release_manifest.py release
@@ -340,7 +414,7 @@ jobs:
 
   release:
     name: Publish GitHub Release
-    needs: [build-windows, build-chrome]
+    needs: [build-windows, build-chrome, build-desktop-other]
     if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     permissions:
@@ -358,6 +432,16 @@ jobs:
         with:
           name: zhixu-chrome-build
           path: release/chrome
+      - name: Download macOS build
+        uses: actions/download-artifact@v4
+        with:
+          name: zhixu-macos-build
+          path: release/macos
+      - name: Download Linux build
+        uses: actions/download-artifact@v4
+        with:
+          name: zhixu-linux-build
+          path: release/linux
       - name: Generate release manifest
         run: python tools/release_manifest.py release
       - name: Create versioned release
@@ -371,6 +455,8 @@ jobs:
           files: |
             release/windows/*
             release/chrome/*
+            release/macos/*
+            release/linux/*
             release/release.json
           fail_on_unmatched_files: true
 
