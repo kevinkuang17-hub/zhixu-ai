@@ -1,7 +1,7 @@
 {
   "name": "zhixu-ai-desktop",
   "version": "0.9.0",
-  "description": "知序 AI 家庭学习管理平台桌面客户端",
+  "description": "知序 AI 统一智慧教育平台桌面客户端",
   "main": "main.js",
   "author": "知序 AI",
   "license": "UNLICENSED",
@@ -85,7 +85,7 @@
       "category": "Education",
       "desktop": {
         "Name": "知序 AI",
-        "Comment": "家庭学习管理平台",
+        "Comment": "统一智慧教育平台：教师、学校、学生与家长协同",
         "Categories": "Education;Utility;"
       }
     },
