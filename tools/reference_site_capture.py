@@ -556,6 +556,8 @@ async def collect(args):
                                 candidate["probe_result"] = "blocked_external_navigation"
                                 await page.goto(url, wait_until="domcontentloaded", timeout=args.timeout_ms)
                                 continue
+                            if current_url != url and depth < args.max_depth and current_url not in visited:
+                                queue.append((current_url, depth + 1))
                             state_key = hashlib.sha256(
                                 f"{url}|{candidate['dom_index']}|{candidate.get('label','')}".encode("utf-8")
                             ).hexdigest()[:10]
