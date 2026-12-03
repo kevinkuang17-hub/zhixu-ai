@@ -186,9 +186,7 @@ b.addEventListener('click',()=>{if(t.checked&&p.checked)location.href='zhixu-con
         if (selected === 'en' || selected === 'zh') {
           const cfg = readConfig();
           saveConfig({ ...cfg, locale: selected });
-          win = null;
-          consentWindow.close();
-          createConsentWindow(selected);
+          consentWindow.webContents.executeJavaScript("language.value='" + selected + "'; applyLocale('" + selected + "');").catch(() => {});
         }
       } catch (_) {}
       return;
