@@ -27,7 +27,7 @@ from datetime import datetime, timedelta
 from flask import abort, flash, g, jsonify, redirect, render_template, request, send_from_directory, session, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 from werkzeug.security import check_password_hash, generate_password_hash
-from sqlalchemy import and_, case, func, or_
+from sqlalchemy import and_, case, func, or_, text
 from sqlalchemy.exc import IntegrityError
 
 import lq_app as A
@@ -3326,7 +3326,7 @@ def engineering_github_sync_status_api():
     failed = linked.filter(ZhixuEngineeringTask.github_sync_failures > 0).count()
     last_sync = db.session.query(func.max(ZhixuEngineeringTask.github_synced_at)).scalar()
     lease = db.session.execute(
-        db.text("SELECT expires_at FROM zhixu_job_lease WHERE lease_key = :key"),
+        text("SELECT expires_at FROM zhixu_job_lease WHERE lease_key = :key"),
         {"key": "engineering-github-sync"},
     ).scalar_one_or_none()
     return jsonify(ok=True, enabled=os.environ.get('ZHIXU_GITHUB_SYNC_ENABLED') == '1',
