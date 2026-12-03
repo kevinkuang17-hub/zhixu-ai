@@ -982,6 +982,93 @@ def school_detail(school_id):
                         leave_request.end_date.isoformat(), leave_request.status))
             flash(flash_message, 'success')
             return redirect(url_for('school_detail', school_id=school.id))
+        if action == 'mark_attendance_bulk':
+            try:
+                class_id = int(request.form.get('attendance_class_id') or 0)
+                attendance_date = datetime.strptime(
+                    (request.form.get('attendance_date') or '').strip(), '%Y-%m-%d'
+                ).date()
+            except (TypeError, ValueError):
+                flash('班级或考勤日期无效。', 'warning')
+                return redirect(url_for('school_detail', school_id=school.id))
+            session_name = (request.form.get('attendance_session') or 'full_day').strip()
+            today = A.get_local_now().date()
+            if (attendance_date > today or attendance_date < today - timedelta(days=90)
+                    or session_name not in ('morning', 'afternoon', 'full_day')):
+                flash('考勤日期或时段无效；只能登记今天及最近 90 天内的记录。', 'warning')
+                return redirect(url_for('school_detail', school_id=school.id))
+            classroom_query = ZhixuSchoolClass.query.filter_by(
+                id=class_id, school_id=school.id, status='active')
+            if not is_admin:
+                classroom_query = classroom_query.filter_by(homeroom_teacher_id=current_user.id)
+            classroom = classroom_query.first()
+            if not classroom:
+                abort(404)
+            roster = ZhixuSchoolStudent.query.filter_by(
+                school_id=school.id, class_id=classroom.id, status='active'
+            ).order_by(ZhixuSchoolStudent.id.asc()).limit(101).all()
+            if not roster or len(roster) > 100:
+                flash('批量考勤要求班级有 1–100 名在籍学生；请调整班级人数后重试。', 'warning')
+                return redirect(url_for('school_detail', school_id=school.id))
+            updates = []
+            for student in roster:
+                status = (request.form.get('attendance_status_%s' % student.id) or '').strip()
+                if status not in ('present', 'late', 'absent', 'leave'):
+                    flash('学生考勤状态无效；本批次未保存任何记录。', 'warning')
+                    return redirect(url_for('school_detail', school_id=school.id))
+                approved_leave = ZhixuSchoolLeaveRequest.query.filter_by(
+                    school_id=school.id, student_id=student.id, status='approved'
+                ).filter(
+                    ZhixuSchoolLeaveRequest.start_date <= attendance_date,
+                    ZhixuSchoolLeaveRequest.end_date >= attendance_date
+                ).first()
+                if approved_leave and (
+                        approved_leave.session_name == 'full_day'
+                        or session_name == 'full_day'
+                        or approved_leave.session_name == session_name):
+                    flash('班级中有学生存在已批准且时段冲突的请假申请；本批次未保存，请先核对。', 'warning')
+                    return redirect(url_for('school_detail', school_id=school.id))
+                row = ZhixuSchoolAttendance.query.filter_by(
+                    school_id=school.id, student_id=student.id,
+                    attendance_date=attendance_date, session_name=session_name
+                ).first()
+                if row and row.status == 'leave' and row.remark.startswith('家长请假申请 #'):
+                    flash('班级中有学生的考勤由已批准的家长请假申请生成；本批次未保存，请先核对。', 'warning')
+                    return redirect(url_for('school_detail', school_id=school.id))
+                updates.append((student, row, status))
+            now = A.get_local_now()
+            created_count = 0
+            updated_count = 0
+            try:
+                for student, row, status in updates:
+                    if row is None:
+                        row = ZhixuSchoolAttendance(
+                            school_id=school.id, class_id=classroom.id, student_id=student.id,
+                            attendance_date=attendance_date, session_name=session_name,
+                            status=status, remark='班级批量考勤', marked_by_id=current_user.id,
+                            marked_at=now, updated_at=now)
+                        db.session.add(row)
+                        created_count += 1
+                    else:
+                        if row.school_id != school.id or row.class_id != classroom.id:
+                            raise ValueError('attendance tenant mismatch')
+                        row.status = status
+                        row.remark = '班级批量考勤'
+                        row.marked_by_id = current_user.id
+                        row.marked_at = now
+                        row.updated_at = now
+                        updated_count += 1
+                db.session.commit()
+            except Exception:
+                db.session.rollback()
+                flash('批量考勤保存失败，未提交部分记录；请刷新后重试。', 'warning')
+                return redirect(url_for('school_detail', school_id=school.id))
+            A.audit('bulk_upsert', 'school_attendance', target=str(classroom.id),
+                    detail='%s %s；新增 %s；更新 %s' % (
+                        attendance_date.isoformat(), session_name, created_count, updated_count))
+            flash('班级考勤已保存：新增 %s 条，更新 %s 条。' % (
+                created_count, updated_count), 'success')
+            return redirect(url_for('school_detail', school_id=school.id))
         if action == 'mark_attendance':
             try:
                 student_id = int(request.form.get('attendance_student_id') or 0)

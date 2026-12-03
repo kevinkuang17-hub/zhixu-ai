@@ -505,3 +505,24 @@ class SchoolStudentBusinessTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_bulk_attendance_is_class_scoped_bounded_and_all_or_nothing(self):
+        detail = self.source("school_detail")
+        self.assertIn("action == 'mark_attendance_bulk'", detail)
+        bulk = detail[detail.index("if action == 'mark_attendance_bulk':"):
+                      detail.index("if action == 'mark_attendance':")]
+        self.assertIn("homeroom_teacher_id=current_user.id", bulk)
+        self.assertIn(".limit(101).all()", bulk)
+        self.assertIn("len(roster) > 100", bulk)
+        self.assertIn("approved_leave.session_name == session_name", bulk)
+        self.assertIn("row.remark.startswith('家长请假申请 #')", bulk)
+        self.assertIn("db.session.rollback()", bulk)
+        self.assertIn("db.session.commit()", bulk)
+        self.assertIn("A.audit('bulk_upsert', 'school_attendance'", bulk)
+
+    def test_bulk_attendance_ui_posts_csrf_and_one_status_per_roster_student(self):
+        template = (ROOT / "templates/school_detail.html").read_text(encoding="utf-8")
+        self.assertIn('name="action" value="mark_attendance_bulk"', template)
+        self.assertIn('name="attendance_class_id"', template)
+        self.assertIn('name="attendance_status_{{ student.id }}"', template)
+        self.assertIn('name="_csrf_token"', template)
