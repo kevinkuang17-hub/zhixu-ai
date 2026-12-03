@@ -113,3 +113,44 @@ def build_sync_snapshot(pr_data, workflow_data):
         "github_ci_status": ci_status,
         "github_ci_url": ci_url or None,
     }
+
+
+def sync_task_metadata(task, token="", now=None, fetch_json=None):
+    """Refresh PR/Actions metadata on a task-like record without changing its workflow state."""
+    fetch = fetch_json or fetch_github_json
+    repository = str(getattr(task, "github_repo", "") or "").strip()
+    pull_number = getattr(task, "github_pr_number", None)
+    if not repository or not pull_number:
+        raise ValueError("github_repo_and_pr_required")
+    if not _REPOSITORY.fullmatch(repository):
+        raise ValueError("invalid_github_repo")
+    if isinstance(pull_number, bool) or int(pull_number) < 1:
+        raise ValueError("invalid_github_pr_number")
+
+    pr_data = fetch(repository, "/pulls/%d" % int(pull_number), token)
+    head = pr_data.get("head") if isinstance(pr_data, dict) else None
+    head_sha = str((head or {}).get("sha") or "") if isinstance(head, dict) else ""
+    if not _SHA.fullmatch(head_sha):
+        raise ValueError("invalid_github_pr_response")
+    workflow_data = fetch(
+        repository, "/actions/runs?head_sha=%s&per_page=10" % head_sha, token
+    )
+    snapshot = build_sync_snapshot(pr_data, workflow_data)
+
+    task.github_pr_state = snapshot["github_pr_state"]
+    task.github_head_sha = snapshot["github_head_sha"]
+    updated_at = snapshot["github_pr_updated_at"]
+    task.github_pr_updated_at = updated_at.astimezone().replace(tzinfo=None) if updated_at else None
+    task.github_ci_status = snapshot["github_ci_status"]
+    if snapshot["github_ci_url"]:
+        task.github_ci_url = snapshot["github_ci_url"]
+    if now is not None:
+        task.github_synced_at = now
+    return {
+        "github_repo": repository,
+        "github_pr_number": int(pull_number),
+        "github_pr_state": task.github_pr_state,
+        "github_head_sha": task.github_head_sha,
+        "github_ci_status": task.github_ci_status,
+        "github_ci_url": task.github_ci_url,
+    }

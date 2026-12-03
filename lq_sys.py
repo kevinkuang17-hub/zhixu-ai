@@ -3219,20 +3219,7 @@ def engineering_task_sync_github_api(task_id):
         return jsonify(ok=False, error='invalid_github_repo'), 400
     token = (os.environ.get('ZHIXU_GITHUB_TOKEN') or '').strip()
     try:
-        pr_data = ZGS.fetch_github_json(repo, '/pulls/%d' % int(pr_number), token)
-        head_sha = str(((pr_data.get('head') or {}).get('sha')) or '') if isinstance(pr_data, dict) else ''
-        if not re.fullmatch(r'[0-9a-fA-F]{40,64}', head_sha):
-            return jsonify(ok=False, error='invalid_github_pr_response'), 502
-        workflow_data = ZGS.fetch_github_json(
-            repo, '/actions/runs?head_sha=%s&per_page=10' % head_sha, token
-        )
-        snapshot = ZGS.build_sync_snapshot(pr_data, workflow_data)
-        row.github_pr_state = snapshot['github_pr_state']
-        row.github_head_sha = snapshot['github_head_sha']
-        row.github_pr_updated_at = snapshot['github_pr_updated_at'].astimezone().replace(tzinfo=None) if snapshot['github_pr_updated_at'] else None
-        row.github_ci_status = snapshot['github_ci_status']
-        row.github_ci_url = snapshot['github_ci_url'] or row.github_ci_url
-        row.github_synced_at = A.get_local_now()
+        snapshot = ZGS.sync_task_metadata(row, token=token, now=A.get_local_now())
         row.updated_by = current_user.id
         row.updated_at = A.get_local_now()
         db.session.commit()
@@ -3253,6 +3240,75 @@ def engineering_task_sync_github_api(task_id):
                    github_pr_number=pr_number, github_pr_state=row.github_pr_state,
                    github_head_sha=row.github_head_sha, github_ci_status=row.github_ci_status,
                    github_ci_url=row.github_ci_url, github_synced_at=row.github_synced_at.isoformat())
+
+
+@app.route('/api/admin/engineering/github-sync', methods=['POST'])
+@login_required
+def engineering_github_sync_batch_api():
+    """Sync a bounded batch of linked PRs; failures are isolated per task."""
+    if current_user.role != 'admin':
+        abort(403)
+    data = request.get_json(silent=True) or {}
+    try:
+        limit = int(data.get('limit', 10))
+    except (TypeError, ValueError):
+        return jsonify(ok=False, error='invalid_limit'), 400
+    if limit < 1 or limit > 20:
+        return jsonify(ok=False, error='limit_out_of_range', maximum=20), 400
+
+    rows = (ZhixuEngineeringTask.query
+            .filter(ZhixuEngineeringTask.github_repo.isnot(None),
+                    ZhixuEngineeringTask.github_pr_number.isnot(None))
+            .order_by(ZhixuEngineeringTask.github_synced_at.asc(),
+                      ZhixuEngineeringTask.id.asc())
+            .limit(limit).all())
+    token = (os.environ.get('ZHIXU_GITHUB_TOKEN') or '').strip()
+    results = []
+    succeeded = failed = 0
+    rate_limited = False
+    for row in rows:
+        try:
+            snapshot = ZGS.sync_task_metadata(row, token=token, now=A.get_local_now())
+            row.updated_by = current_user.id
+            row.updated_at = A.get_local_now()
+            succeeded += 1
+            results.append(dict(ok=True, task_key=row.task_key, **snapshot))
+            A.audit('sync', 'engineering', target=row.task_key,
+                    detail='批量同步 GitHub PR/Actions：PR=%s，CI=%s' %
+                    (row.github_pr_state, row.github_ci_status))
+            db.session.commit()
+        except urllib.error.HTTPError as exc:
+            db.session.rollback()
+            failed += 1
+            code = 'github_rate_limited_or_forbidden' if exc.code in (403, 429) else (
+                'github_pr_not_found' if exc.code == 404 else 'github_api_error')
+            results.append({'ok': False, 'task_key': row.task_key, 'error': code})
+            if exc.code in (403, 429):
+                rate_limited = True
+                break
+        except (urllib.error.URLError, TimeoutError):
+            db.session.rollback()
+            failed += 1
+            results.append({'ok': False, 'task_key': row.task_key, 'error': 'github_api_unavailable'})
+        except (ValueError, KeyError, TypeError):
+            db.session.rollback()
+            failed += 1
+            results.append({'ok': False, 'task_key': row.task_key, 'error': 'github_response_invalid'})
+        except Exception:
+            db.session.rollback()
+            failed += 1
+            log.exception('[工程管理] GitHub 批量同步任务失败：%s', row.task_key)
+            results.append({'ok': False, 'task_key': row.task_key, 'error': 'github_sync_internal_error'})
+
+    attempted = len(results)
+    remaining = max(0, len(rows) - attempted)
+    A.audit('sync_batch', 'engineering', target='github',
+            detail='批量同步结束：成功=%d，失败=%d，未尝试=%d' %
+            (succeeded, failed, remaining))
+    db.session.commit()
+    return jsonify(ok=(failed == 0), attempted=attempted, succeeded=succeeded,
+                   failed=failed, skipped=remaining, rate_limited=rate_limited,
+                   results=results), (429 if rate_limited else 200)
 
 
 @app.route('/api/admin/engineering/risks/<int:risk_id>', methods=['PATCH'])

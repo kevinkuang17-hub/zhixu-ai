@@ -105,7 +105,7 @@ class EngineeringManagementContractTests(unittest.TestCase):
         self.assertIn("@login_required", source[max(0, start - 120):start])
         self.assertIn("if current_user.role != 'admin':", block)
         helper = (ROOT / "zhixu_github_sync.py").read_text(encoding="utf-8")
-        self.assertIn("ZGS.fetch_github_json", block)
+        self.assertIn("ZGS.sync_task_metadata", block)
         self.assertIn("REQUEST_TIMEOUT_SECONDS = 8", helper)
         self.assertIn("https://api.github.com/repos/", helper)
         self.assertIn("ZHIXU_GITHUB_TOKEN", block)
@@ -124,13 +124,28 @@ class EngineeringManagementContractTests(unittest.TestCase):
         start = source.index("def engineering_task_sync_github_api(")
         end = source.index("\n\n@app.route", start)
         route = source[start:end]
-        self.assertIn("ZGS.fetch_github_json", route)
-        self.assertIn("ZGS.build_sync_snapshot", route)
-        self.assertIn("snapshot['github_ci_status']", route)
+        self.assertIn("ZGS.sync_task_metadata", route)
+        self.assertIn("def sync_task_metadata(", helper)
+        self.assertIn("github_ci_status", helper)
         self.assertNotIn("row.status =", route)
         self.assertIn("REQUEST_TIMEOUT_SECONDS = 8", helper)
         self.assertIn("MAX_RESPONSE_BYTES = 1024 * 1024", helper)
         self.assertIn("parsed_url.hostname != \"github.com\"", helper)
+
+
+
+    def test_github_batch_sync_is_admin_only_bounded_and_failure_isolated(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        start = source.index("def engineering_github_sync_batch_api(")
+        end = source.index("\n\n@app.route", start)
+        route = source[start:end]
+        self.assertIn("if current_user.role != 'admin':", route)
+        self.assertIn("if limit < 1 or limit > 20:", route)
+        self.assertIn("ZGS.sync_task_metadata", route)
+        self.assertIn("github_rate_limited_or_forbidden", route)
+        self.assertIn("db.session.rollback()", route)
+        self.assertIn("skipped=remaining", route)
+        self.assertNotIn("row.status =", route)
 
 
 
