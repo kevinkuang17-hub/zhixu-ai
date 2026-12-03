@@ -55,6 +55,7 @@ jobs:
               Path("templates/desktop_home.html"),
               Path("templates/student_portal.html"),
               Path("templates/student_pet.html"),
+              Path("templates/lockquiz_school_pet_view.html"),
               Path("templates/student_assignment.html"),
               Path("templates/student_change_password.html"),
               Path("templates/school_assignment_review.html"),
