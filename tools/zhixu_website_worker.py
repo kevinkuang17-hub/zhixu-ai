@@ -300,7 +300,7 @@ def ingest_manifest(engine, job, attempt_dir: Path, manifest: dict):
                 ):
                     screenshot_key = str(candidate.relative_to(Path(os.environ.get(
                         "WSI_ARTIFACT_DIR", "/data/wsi"
-                    ).resolve()))
+                    )).resolve())
             metadata_json = _bounded_metadata(record)
             conn.execute(text("""
                 INSERT INTO zhixu_website_capture_page
