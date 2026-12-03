@@ -6,6 +6,8 @@
 
 - 所有模块遵循 `ZHIXU-GOV-001` 六化标准和企业进化七级模型；完整规则见 `docs/GLOBAL_ENGINEERING_GOVERNANCE.md`、`docs/ENTERPRISE_EVOLUTION_MODEL.md`。
 - 本批先完成治理制度、机器可读规则、PR 模板和 CI 强制检查；后续按模块盘点成熟度，不因制度发布而宣称业务能力已全部达标。
+- 模块初始登记覆盖教师、学校、教务、区域、学生、家长、AI 宠物、Electron、Windows LockQuiz、Chrome、数据/AI、DevOps 安全运维；所有模块初始为 not_assessed。
+- 指标目录先登记交付、质量、安全、数据、运维和 AI 指标定义，尚未接入真实数据源的 value 必须为 null。
 - 下一阶段优先把统一任务台账、风险登记、指标字典和成熟度证据接入管理驾驶舱；指标未接入真实数据源时明确显示暂无数据。
 
 ## 项目交付原则
