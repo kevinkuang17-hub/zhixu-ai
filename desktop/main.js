@@ -158,7 +158,7 @@ function applyLocale(value){
  document.getElementById('privacyConsentText').lastChild.textContent=x.privacyTail;
  b.textContent=x.continue;
 }
-language.value=\${JSON.stringify(locale)};
+language.value='${locale}';
 applyLocale(language.value);
 language.addEventListener('change',()=>location.href='zhixu-consent://locale?lang='+encodeURIComponent(language.value));
 function update(){b.disabled=!(t.checked&&p.checked)}
