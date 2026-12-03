@@ -19,7 +19,8 @@
 | B30 | 教案二次优化 | PR46，PR检查通过 | 待验收 |
 | B31 | 批量考勤 | main，最新CI待核验 | 待验收 |
 | I18 | 学生答案隔离、成绩释放、教师评分权限 | PR18/19/21/22，CI通过 | 待验收 |
-| I23 | 学校成员恢复 | 历史文档冲突，待核验 | 待验收 |
+| I23 | 学校成员恢复 | PR23 已于 2026-12-02 合并，提交 4c6dfffd65ca161245cb10cd7c217a94e9a1d9e9 | 待验收 |
+| I24 | 登录二次验证账号状态复核 | PR65 已合并；Run #356 源码、MySQL 8、Windows/macOS/Linux、Chrome 和产物验证均通过；合并提交 d5b5394ad5b7cd8809d1971ff91af7ae3c18d9bc | 未部署 |
 | T01 | 教师工作台、教案库、题库、作业草稿、阅卷与分析 | main，详见交付文档 | 待验收 |
 | S01 | 学校、班级、成员、学生、作业发布提交评分 | main，详见交付文档 | 待验收 |
 | L01 | 中英文公共框架及核心业务词条 | main，最新覆盖测试待核验 | 待验收 |
@@ -34,7 +35,8 @@
 | B32-B | 教师班级宠物正向鼓励活动、经验上限、幂等请求、事务更新、租户/授权校验 | PR56 已合并；CI源码/MySQL/四平台构建检查通过 | 未部署 |
 | B32-C | 家长宠物成长只读页、已审核监护关系过滤、学校/学生双重范围、最近成长记录 | PR59 已合并；CI源码、Jinja、MySQL 8、Windows/macOS/Linux/Chrome构建及四平台产物校验通过 | 未部署 |
 | B32-D | 知序 AI 电脑学习助手工作台、角色入口、Electron持久化安全会话、服务端数据单一来源 | PR60 已合并；CI源码、Jinja、全量200项单测、MySQL 8、Windows/macOS/Linux/Chrome构建及四平台产物校验通过 | 未部署；PR60 main push发版流程待核验 |
-| B32-E | LockQuiz Windows打卡/锁屏客户端与学校学生宠物的安全关联、按Windows成员只读展示、断网后重新拉取服务端状态 | 后端桥接 PR62 已合并；家长授权设备—学生绑定、同步只读快照、监护撤销后停止下发已完成；原生客户端消费转入 B32-F | 未部署 |\n| B32-F | LockQuiz 原生 Windows 2.99 客户端接入知序 AI 学校宠物 | PR63 已合并（93a5262937a3067a1c237cf62bd97ac5f34a1788）；源码、211 项单测、MySQL 8、Windows/macOS/Linux/Chrome 构建及产物校验通过；生成并验证 LockQuiz-update-2.99.zip（28 模块）；锁屏卡片显示学校伙伴并可打开短时签名 3D 只读页 | 未部署；等待 Windows 10/11 实机回归和家长设备解绑/监护撤销测试 |
+| B32-E | LockQuiz Windows打卡/锁屏客户端与学校学生宠物的安全关联、按Windows成员只读展示、断网后重新拉取服务端状态 | 后端桥接 PR62 已合并；家长授权设备—学生绑定、同步只读快照、监护撤销后停止下发已完成；原生客户端消费转入 B32-F | 未部署 |
+| B32-F | LockQuiz 原生 Windows 2.99 客户端接入知序 AI 学校宠物 | PR63 已合并（93a5262937a3067a1c237cf62bd97ac5f34a1788）；源码、211 项单测、MySQL 8、Windows/macOS/Linux/Chrome 构建及产物校验通过；生成并验证 LockQuiz-update-2.99.zip（28 模块）；锁屏卡片显示学校伙伴并可打开短时签名 3D 只读页 | 未部署；等待 Windows 10/11 实机回归和家长设备解绑/监护撤销测试 |
 
 ## 最新主分支状态（2026-12-03）
 - PR56（B32-B）合并提交：9a0c1bc2d0c5226d057d66047fa92c1c4689e10d。
@@ -45,6 +47,15 @@
 - /desktop 是 Electron 桌面助手入口；LockQuiz 原生 Windows 锁屏/打卡代理仍是独立客户端，不能把 Electron WebView 构建成功等同于 LockQuiz 客户端已完成同步。
 
 - PR63（B32-F）合并提交：93a5262937a3067a1c237cf62bd97ac5f34a1788；PR CI 源码、MySQL 8、Windows/macOS/Linux/Chrome 构建与产物校验全部通过；main push 后续验收中，VPS 部署未执行。
+
+
+## 最新主线安全修复（2026-12-03）
+- PR65：二次验证完成前重新确认账号仍存在且处于启用状态；账号被停用时清除待验证会话并返回登录页。
+- PR65 合并提交：`d5b5394ad5b7cd8809d1971ff91af7ae3c18d9bc`。
+- PR65 检查 Run #356：源码、MySQL 8、Windows、macOS、Linux、Chrome 和 Windows/Chrome 产物验证均成功；Chrome Web Store 提交、Release、VPS 部署步骤为 skipped。
+- 合并后的 main push Run #357：源码与 MySQL 8 已成功；Windows/macOS/Linux 构建正在执行，Chrome 商店步骤等待中；截至本次台账更新尚未完成。
+- PR37 文档分支落后 main 111 个提交且仅领先 1 个文档提交；不得直接合并。若需保留其 Batch 21 记录，应在当前 main 上重新整理后单独提交。
+- PR63/Batch 32-F 的 LockQuiz 2.99 代码已合并并通过 CI，但 Windows 10/11 实机回归、设备解绑与监护撤销后的真实客户端行为仍待现场验收。
 
 ## 持续需求（均保留，具体实现状态以代码及测试核验为准）
 | ID | 模块 | 任务范围 | 状态 |
