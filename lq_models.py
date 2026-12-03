@@ -156,6 +156,61 @@ class AuditLog(db.Model):
     created_at = db.Column(db.DateTime, default=local_now, index=True)
 
 
+class ZhixuEngineeringTask(db.Model):
+    """Auditable engineering task; operational state is stored in MySQL."""
+    __tablename__ = 'zhixu_engineering_task'
+    id = db.Column(db.BigInteger, primary_key=True)
+    task_key = db.Column(db.String(40), unique=True, nullable=False)
+    title = db.Column(db.String(180), nullable=False)
+    description = db.Column(db.Text, nullable=False, default='')
+    module_id = db.Column(db.String(64), nullable=False, default='platform')
+    priority = db.Column(db.String(8), nullable=False, default='P2')
+    status = db.Column(db.String(24), nullable=False, default='proposed', index=True)
+    owner_user_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='SET NULL'), nullable=True, index=True)
+    due_at = db.Column(db.DateTime)
+    acceptance_criteria = db.Column(db.Text, nullable=False, default='')
+    evidence_url = db.Column(db.String(512))
+    created_by = db.Column(db.Integer, nullable=False)
+    updated_by = db.Column(db.Integer, nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=local_now)
+    updated_at = db.Column(db.DateTime, nullable=False, default=local_now, onupdate=local_now)
+    __table_args__ = (
+        db.Index('ix_zhixu_eng_task_status_priority', 'status', 'priority'),
+        db.Index('ix_zhixu_eng_task_module_status', 'module_id', 'status'),
+        db.Index('ix_zhixu_eng_task_owner_status', 'owner_user_id', 'status'),
+        db.Index('ix_zhixu_eng_task_due_at', 'due_at'),
+    )
+
+
+class ZhixuEngineeringRisk(db.Model):
+    """Engineering risk register; risk score is derived server-side."""
+    __tablename__ = 'zhixu_engineering_risk'
+    id = db.Column(db.BigInteger, primary_key=True)
+    risk_key = db.Column(db.String(40), unique=True, nullable=False)
+    title = db.Column(db.String(180), nullable=False)
+    description = db.Column(db.Text, nullable=False, default='')
+    probability = db.Column(db.SmallInteger, nullable=False)
+    impact = db.Column(db.SmallInteger, nullable=False)
+    mitigation = db.Column(db.Text, nullable=False, default='')
+    trigger_condition = db.Column(db.Text, nullable=False, default='')
+    owner_user_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='SET NULL'), nullable=True, index=True)
+    status = db.Column(db.String(24), nullable=False, default='open', index=True)
+    linked_task_key = db.Column(db.String(40), db.ForeignKey('zhixu_engineering_task.task_key', ondelete='SET NULL'), nullable=True)
+    created_by = db.Column(db.Integer, nullable=False)
+    updated_by = db.Column(db.Integer, nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=local_now)
+    updated_at = db.Column(db.DateTime, nullable=False, default=local_now, onupdate=local_now)
+    __table_args__ = (
+        db.CheckConstraint('probability >= 1 AND probability <= 5', name='ck_zhixu_eng_risk_probability'),
+        db.CheckConstraint('impact >= 1 AND impact <= 5', name='ck_zhixu_eng_risk_impact'),
+        db.Index('ix_zhixu_eng_risk_status_score', 'status', 'probability', 'impact'),
+    )
+
+    @property
+    def risk_score(self):
+        return int(self.probability or 0) * int(self.impact or 0)
+
+
 class LoginTicket(db.Model):
     """CRM 一键进入的一次性票据（5 分钟、用一次就作废）。"""
     __tablename__ = 'lq_login_ticket'
