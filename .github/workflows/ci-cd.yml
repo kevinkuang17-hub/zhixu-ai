@@ -52,6 +52,7 @@ jobs:
               Path("templates/parent_exam_results.html"),
               Path("templates/parent_portal.html"),
               Path("templates/parent_pets.html"),
+              Path("templates/desktop_home.html"),
               Path("templates/student_portal.html"),
               Path("templates/student_pet.html"),
               Path("templates/student_assignment.html"),
