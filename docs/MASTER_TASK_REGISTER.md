@@ -98,3 +98,18 @@
 - GitHub Release、Chrome Web Store 提交及 VPS 部署在 PR 工作流中按门控跳过；PR 合并后的 main Run #47079249667 正在执行，不能提前标记完成。
 - 未完成：风险更新/关闭生命周期 API、任务/风险交互管理 UI、迁移版本台账与真实重复执行测试、运行时 API 集成测试、生产迁移及验收。
 - 生产状态：未部署。迁移 SQL 尚未在 VPS 执行；必须先备份、隔离演练并取得环境所有者授权。
+
+
+## Batch 49 第二阶段 — 工程任务与风险管理交互闭环（PR #80 已合并）
+
+- PR #80 已 squash 合并 main，commit `40cd3b6ca4b25868eeeb30883f93edbcf06cff3c`。
+- 新增任务编辑 API：任务名称/描述/模块/优先级/责任人/截止日期/验收标准/阻塞原因/GitHub 仓库/PR/CI URL/CI 状态。
+- 责任人必须为有效启用账号；截止日期校验 ISO 格式；GitHub 仓库、PR 编号、Actions URL 和 CI 状态均做服务端校验。
+- 阻塞状态必须填写原因；解除阻塞时清除当前阻塞原因。部署和验收状态仍要求证据 URL。
+- 新增风险编辑与状态生命周期 API：open、mitigating、monitoring、closed；关闭必须填写处置结论并记录责任人/时间；重新开启必须记录原因。
+- 工程治理驾驶舱新增任务/风险创建、编辑、状态推进、风险关闭/重新开启、逾期与风险等级显示；写操作带会话 CSRF。
+- GitHub 仓库/PR/CI 为人工关联字段，尚未实现 GitHub webhook/API 自动同步；页面明确不把人工登记伪装成实时同步。
+- 新增 MySQL 8 可重复执行的 Python 增量迁移；CI 在 MySQL 8.0.46 上模拟旧表结构并连续执行两次，新增字段和外键核验通过。
+- PR Run #47087024707：源码与 242 项单测/契约测试通过；MySQL 8 schema 96 张表通过；增量迁移双次执行通过；Windows/macOS/Linux/Chrome 构建和跨平台产物清单验证通过。
+- 生产 VPS 未部署；迁移未在生产数据库执行；GitHub Release、Chrome Web Store 提交和 VPS 部署步骤均为 skipped。
+- 仍未完成：GitHub PR/CI 自动同步、责任人姓名/选择器优化、真实 API/浏览器端到端测试、迁移前备份恢复演练、生产升级和管理员验收。
