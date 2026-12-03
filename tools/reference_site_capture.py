@@ -282,7 +282,6 @@ async def _state_snapshot(page, label: str, state_key: str) -> dict:
       )].filter(visible).slice(0, 20).map(el => ({
         role: el.getAttribute('role'),
         heading: text(el.querySelector('h1,h2,h3,[role="heading"]')),
-        label: text(el)
       }));
       const tabs = [...document.querySelectorAll('[role="tab"][aria-selected="true"]')]
         .filter(visible).map(text).slice(0, 30);
