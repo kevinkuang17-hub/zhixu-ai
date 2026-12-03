@@ -1,0 +1,22 @@
+# Isolated Website Intelligence browser worker.
+ARG BASE=python:3.11-slim
+FROM \${BASE}
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 TZ=Asia/Shanghai \
+    PLAYWRIGHT_BROWSERS_PATH=/ms-playwright \
+    WSI_ARTIFACT_DIR=/data/wsi WSI_WORKER_POLL_SECONDS=5
+RUN (sed -i 's#deb.debian.org#mirrors.aliyun.com#g' /etc/apt/sources.list.d/*.sources 2>/dev/null || true) \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates tzdata gosu \
+    && ln -snf /usr/share/zoneinfo/$TZ /etc/localtime \
+    && echo $TZ > /etc/timezone \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY requirements-wsi-worker.txt .
+RUN pip install --no-cache-dir -i https://mirrors.aliyun.com/pypi/simple/ -r requirements-wsi-worker.txt \
+    || pip install --no-cache-dir -r requirements-wsi-worker.txt
+RUN python -m playwright install --with-deps chromium
+COPY . /app
+RUN useradd --create-home --uid 10001 --shell /usr/sbin/nologin zhixu \
+    && mkdir -p /data/wsi \
+    && chown -R zhixu:zhixu /ms-playwright /home/zhixu /data/wsi
+CMD ["sh", "-c", "mkdir -p \"$WSI_ARTIFACT_DIR\" && chown zhixu:zhixu \"$WSI_ARTIFACT_DIR\" && exec gosu zhixu python -m tools.zhixu_website_worker"]
