@@ -3271,12 +3271,12 @@ def engineering_github_sync_batch_api():
             snapshot = ZGS.sync_task_metadata(row, token=token, now=A.get_local_now())
             row.updated_by = current_user.id
             row.updated_at = A.get_local_now()
-            db.session.commit()
             succeeded += 1
             results.append(dict(ok=True, task_key=row.task_key, **snapshot))
             A.audit('sync', 'engineering', target=row.task_key,
                     detail='批量同步 GitHub PR/Actions：PR=%s，CI=%s' %
                     (row.github_pr_state, row.github_ci_status))
+            db.session.commit()
         except urllib.error.HTTPError as exc:
             db.session.rollback()
             failed += 1
