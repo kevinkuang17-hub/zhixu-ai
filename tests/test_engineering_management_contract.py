@@ -134,5 +134,20 @@ class EngineeringManagementContractTests(unittest.TestCase):
 
 
 
+    def test_github_batch_sync_is_admin_only_bounded_and_failure_isolated(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        start = source.index("def engineering_github_sync_batch_api(")
+        end = source.index("\n\n@app.route", start)
+        route = source[start:end]
+        self.assertIn("if current_user.role != 'admin':", route)
+        self.assertIn("if limit < 1 or limit > 20:", route)
+        self.assertIn("ZGS.sync_task_metadata", route)
+        self.assertIn("github_rate_limited_or_forbidden", route)
+        self.assertIn("db.session.rollback()", route)
+        self.assertIn("skipped=remaining", route)
+        self.assertNotIn("row.status =", route)
+
+
+
 if __name__ == "__main__":
     unittest.main()
