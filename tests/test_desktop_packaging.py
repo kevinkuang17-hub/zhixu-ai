@@ -58,5 +58,39 @@ class DesktopPackagingTests(unittest.TestCase):
         self.assertIn("release/linux/*", workflow)
 
 
+    def test_web_templates_load_bilingual_language_switcher(self):
+        base = (ROOT / "templates/base.html").read_text(encoding="utf-8")
+        auth = (ROOT / "templates/auth_base.html").read_text(encoding="utf-8")
+        i18n = (ROOT / "static/zhixu_i18n.js").read_text(encoding="utf-8")
+        self.assertIn("data-zhixu-language", base)
+        self.assertIn("data-zhixu-language", auth)
+        self.assertIn("zhixu_i18n.js", base)
+        self.assertIn("zhixu_i18n.js", auth)
+        self.assertIn("zhixu_locale", i18n)
+        self.assertIn("navigator.language", i18n)
+        self.assertIn("'Teacher Workspace'", i18n)
+
+    def test_desktop_onboarding_persists_locale_and_shares_it_with_webview(self):
+        source = (ROOT / "desktop/main.js").read_text(encoding="utf-8")
+        self.assertIn("function createConsentWindow(locale = 'zh')", source)
+        self.assertIn("zhixu-consent://locale", source)
+        self.assertIn("locale: acceptedLocale || locale", source)
+        self.assertIn("name: 'zhixu_locale'", source)
+        self.assertIn("app.getLocale()", source)
+        self.assertIn("Terms of Service", source)
+        self.assertIn("Privacy Policy", source)
+
+    def test_chrome_extension_has_localized_metadata_and_language_selector(self):
+        root = ROOT / "chrome-extension/ai-grading-extension"
+        manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(manifest["default_locale"], "zh_CN")
+        self.assertEqual(manifest["name"], "__MSG_extName__")
+        self.assertTrue((root / "_locales/en/messages.json").is_file())
+        self.assertTrue((root / "_locales/zh_CN/messages.json").is_file())
+        source = (root / "content.js").read_text(encoding="utf-8")
+        self.assertIn('id="gradeLang"', source)
+        self.assertIn("chrome.storage.local.set({ locale: extLocale }", source)
+        self.assertIn("translatePanel()", source)
+
 if __name__ == "__main__":
     unittest.main()
