@@ -18,10 +18,10 @@ class DesktopPackagingTests(unittest.TestCase):
         license_path = package["build"]["nsis"]["license"]
         self.assertEqual(license_path, "build/license.rtf")
         rtf = (ROOT / "desktop" / license_path).read_text(encoding="ascii")
-        self.assertTrue(rtf.startswith(r"{\\rtf1"))
-        self.assertIn(r"\\u", rtf)
-        self.assertIn(r"\\fcharset134", rtf)
-        self.assertNotRegex(rtf, r"[\\x80-\\uffff]")
+        self.assertTrue(rtf.startswith(r"{\rtf1"))
+        self.assertIn(r"\u", rtf)
+        self.assertIn(r"\fcharset134", rtf)
+        self.assertNotRegex(rtf, r"[\x80-\uffff]")
 
     def test_optional_icon_failure_does_not_crash_consent_window(self):
         source = (ROOT / "desktop/main.js").read_text(encoding="utf-8")
