@@ -21,6 +21,7 @@
 | I18 | 学生答案隔离、成绩释放、教师评分权限 | PR18/19/21/22，CI通过 | 待验收 |
 | I23 | 学校成员恢复 | PR23 已于 2026-12-02 合并，提交 4c6dfffd65ca161245cb10cd7c217a94e9a1d9e9 | 待验收 |
 | I24 | 登录二次验证账号状态复核 | PR65 已合并；Run #356 源码、MySQL 8、Windows/macOS/Linux、Chrome 和产物验证均通过；合并提交 d5b5394ad5b7cd8809d1971ff91af7ae3c18d9bc | 未部署 |
+| I25 | 二次验证挑战绑定密码版本 | PR67 已合并；Run #360 源码、MySQL 8 与 Windows/macOS/Linux/Chrome 构建均通过；合并提交 8d93bb63bf9267be9c59d5c4a982102edd8c40ad | 未部署 |
 | T01 | 教师工作台、教案库、题库、作业草稿、阅卷与分析 | main，详见交付文档 | 待验收 |
 | S01 | 学校、班级、成员、学生、作业发布提交评分 | main，详见交付文档 | 待验收 |
 | L01 | 中英文公共框架及核心业务词条 | main，最新覆盖测试待核验 | 待验收 |
@@ -37,25 +38,21 @@
 | B32-D | 知序 AI 电脑学习助手工作台、角色入口、Electron持久化安全会话、服务端数据单一来源 | PR60 已合并；CI源码、Jinja、全量200项单测、MySQL 8、Windows/macOS/Linux/Chrome构建及四平台产物校验通过 | 未部署；PR60 main push发版流程待核验 |
 | B32-E | LockQuiz Windows打卡/锁屏客户端与学校学生宠物的安全关联、按Windows成员只读展示、断网后重新拉取服务端状态 | 后端桥接 PR62 已合并；家长授权设备—学生绑定、同步只读快照、监护撤销后停止下发已完成；原生客户端消费转入 B32-F | 未部署 |
 | B32-F | LockQuiz 原生 Windows 2.99 客户端接入知序 AI 学校宠物 | PR63 已合并（93a5262937a3067a1c237cf62bd97ac5f34a1788）；源码、211 项单测、MySQL 8、Windows/macOS/Linux/Chrome 构建及产物校验通过；生成并验证 LockQuiz-update-2.99.zip（28 模块）；锁屏卡片显示学校伙伴并可打开短时签名 3D 只读页 | 未部署；等待 Windows 10/11 实机回归和家长设备解绑/监护撤销测试 |
+| SYNC01 | 网页、Electron、Chrome、LockQuiz 跨客户端账号与资料同步 | PR71 开发中；MySQL 8、源码/全量单测、Windows/macOS/Linux/Chrome 构建及 Windows/Chrome 产物验证均通过（Run #374）；安全版本、同步 API、WebView 轮询、Chrome 后台轮询、LockQuiz 设备安全版本已实现 | 未合并/未部署；LockQuiz 原生 2.99 对新 account_sync 字段的客户端消费与 Win10/11 实机回归待补 |
+| B33 | 学生端 AI 宠物 3D 渲染初始化修复 | PR69 已合并（main commit 6d36e6eaf2efc0905861c1f6e80c0ab7dd6dde57）；PR Run #365 源码/MySQL/Windows/macOS/Linux/Chrome 与 Windows/Chrome 产物验证通过；main Run #368 发布 v0.9.368 | VPS 未部署；学生端真实浏览器回归待验收 |
 
 ## 最新主分支状态（2026-12-03）
-- PR56（B32-B）合并提交：9a0c1bc2d0c5226d057d66047fa92c1c4689e10d。
-- PR59（B32-C）合并提交：24696ae315f4a9d26f983889f8dda36b9c8c1648。
-- PR60（B32-D）合并提交：4e7e1b0defbd06c1d5a7b0f7adaa8e84214289c7。
-- PR59 对应 main push run 47038782620：源码/MySQL 8、Windows、macOS、Linux、Chrome 构建和 GitHub Release 发布均成功；四个平台构建 artifacts 存在；VPS 部署步骤为 skipped。
-- PR60 对应 main push run 47039768497：截至本次台账更新仍在执行，必须等最终结果后再标记 Release/生产状态。
-- /desktop 是 Electron 桌面助手入口；LockQuiz 原生 Windows 锁屏/打卡代理仍是独立客户端，不能把 Electron WebView 构建成功等同于 LockQuiz 客户端已完成同步。
-
-- PR63（B32-F）合并提交：93a5262937a3067a1c237cf62bd97ac5f34a1788；PR CI 源码、MySQL 8、Windows/macOS/Linux/Chrome 构建与产物校验全部通过；main push 后续验收中，VPS 部署未执行。
-
-
-## 最新主线安全修复（2026-12-03）
-- PR65：二次验证完成前重新确认账号仍存在且处于启用状态；账号被停用时清除待验证会话并返回登录页。
-- PR65 合并提交：`d5b5394ad5b7cd8809d1971ff91af7ae3c18d9bc`。
-- PR65 检查 Run #356：源码、MySQL 8、Windows、macOS、Linux、Chrome 和 Windows/Chrome 产物验证均成功；Chrome Web Store 提交、Release、VPS 部署步骤为 skipped。
-- 合并后的 main push Run #357：源码与 MySQL 8 已成功；Windows/macOS/Linux 构建正在执行，Chrome 商店步骤等待中；截至本次台账更新尚未完成。
-- PR37 文档分支落后 main 111 个提交且仅领先 1 个文档提交；不得直接合并。若需保留其 Batch 21 记录，应在当前 main 上重新整理后单独提交。
-- PR63/Batch 32-F 的 LockQuiz 2.99 代码已合并并通过 CI，但 Windows 10/11 实机回归、设备解绑与监护撤销后的真实客户端行为仍待现场验收。
+- PR65：登录二次验证完成前重新确认账号仍存在且处于启用状态；合并提交 `d5b5394ad5b7cd8809d1971ff91af7ae3c18d9bc`。
+- PR67：待完成 TOTP 前若密码被重置/修改，旧二次验证挑战失效；合并提交 `8d93bb63bf9267be9c59d5c4a982102edd8c40ad`；Run #360 通过。
+- PR68：交付状态文档修订；合并提交 `ad520a73f30380be994f5713d42f7cd5aede2254`；Run #362 通过。
+- PR69（B33）：修复学生端 Pet3D 初始化脚本误放 HTML title 区域；已合并至 main，提交 `6d36e6eaf2efc0905861c1f6e80c0ab7dd6dde57`。PR Run #365 的源码、MySQL 8、Windows/macOS/Linux/Chrome 构建和 Windows/Chrome 产物校验成功。
+- main Run #368：源码、MySQL 8、Windows、macOS、Linux、Chrome 构建及 GitHub Release 发布成功；Chrome Web Store 提交动作成功（不代表 Google 审核通过）；VPS 部署 skipped。
+- 最新已发布 GitHub Release：`v0.9.368`。生产 VPS 尚未部署 PR69/本批之后的任何变更。
+- PR71（SYNC01）：跨客户端账号/资料/安全同步；当前分支提交 `c6b260ace767a76816df8f982ffe4b7a05567bcf`，Run #374 源码、全量测试、MySQL 8、Windows/macOS/Linux/Chrome 构建及 Windows/Chrome 产物验证全部成功；PR 尚未合并、未发布、未部署。
+- PR71 覆盖网页/Electron 45 秒轮询、Chrome 扩展 1 分钟后台轮询、用户/学校/班级/学生/家长关系/宠物/学习计划版本变更、会话与令牌撤销、LockQuiz 服务端设备安全版本校验及 account_sync 响应。
+- LockQuiz 原生 Windows 2.99 的客户端消费新 account_sync 字段、密码变更后友好提示/重新配对流程及 Windows 10/11 实机回归仍需独立完成；不能将服务端 API 完成等同原生客户端同步验收完成。
+- PR70 文档分支仍开着；本 PR 将重新整理当前主线台账，后续以合并后的主线文档为准。
+- PR37 文档分支已过期（落后 main 111 个提交且仅领先 1 个文档提交），不得直接合并。
 
 ## 持续需求（均保留，具体实现状态以代码及测试核验为准）
 | ID | 模块 | 任务范围 | 状态 |
