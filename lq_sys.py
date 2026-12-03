@@ -3573,6 +3573,24 @@ def zhixu_teacher_workbench():
         ZhixuEvaluation.status == 'active'
     ).count()
     pending_orders = ZhixuShopOrder.query.filter_by(owner_id=owner_id, status='pending').count()
+    lesson_plan_drafts = 0
+    recent_lesson_plans = []
+    assignment_drafts = 0
+    recent_assignments = []
+    if current_user.has_perm('teaching.plan'):
+        lesson_plan_drafts = TeacherLessonPlan.query.filter_by(
+            owner_id=owner_id, status='draft'
+        ).count()
+        recent_lesson_plans = TeacherLessonPlan.query.filter_by(
+            owner_id=owner_id
+        ).order_by(TeacherLessonPlan.updated_at.desc(), TeacherLessonPlan.id.desc()).limit(5).all()
+    if current_user.has_perm('teaching.assignments'):
+        assignment_drafts = TeacherAssignment.query.filter_by(
+            owner_id=owner_id, status='draft'
+        ).count()
+        recent_assignments = TeacherAssignment.query.filter_by(
+            owner_id=owner_id
+        ).order_by(TeacherAssignment.updated_at.desc(), TeacherAssignment.id.desc()).limit(5).all()
     school_assignments = ZhixuSchoolAssignment.query.join(
         ZhixuSchool, ZhixuSchool.id == ZhixuSchoolAssignment.school_id
     ).join(
@@ -3708,6 +3726,10 @@ def zhixu_teacher_workbench():
         total_points=int(total_points),
         weekly_evaluations=weekly_evaluations,
         pending_orders=pending_orders,
+        lesson_plan_drafts=lesson_plan_drafts,
+        recent_lesson_plans=recent_lesson_plans,
+        assignment_drafts=assignment_drafts,
+        recent_assignments=recent_assignments,
         school_pending_grading=school_pending_grading,
         school_assignment_queue=school_assignment_queue,
         weekly_grading=weekly_grading,
