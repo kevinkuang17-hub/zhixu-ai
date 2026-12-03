@@ -86,6 +86,20 @@ class AppPortalContractTests(unittest.TestCase):
         self.assertIn("session.pop('lq_pre2fa_at', None)", route)
         self.assertLess(route.index("if not u or not u.is_active:"), route.index("_finish_login(u)"))
 
+    def test_two_factor_challenge_is_invalidated_when_password_changes_mid_flow(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        login_start = source.index("def login():")
+        login_end = source.index("\n\n@app.route('/login/2fa')", login_start)
+        login = source[login_start:login_end]
+        self.assertIn("session['lq_pre2fa_password_stamp'] = u.password_changed_at.isoformat() if u.password_changed_at else ''", login)
+        start = source.index("def login_2fa():")
+        end = source.index("\n\n@app.route('/logout')", start)
+        route = source[start:end]
+        self.assertIn("password_stamp = u.password_changed_at.isoformat() if u.password_changed_at else ''", route)
+        self.assertIn("session.get('lq_pre2fa_password_stamp', '') != password_stamp", route)
+        self.assertLess(route.index("session.get('lq_pre2fa_password_stamp', '') != password_stamp"), route.index("_finish_login(u)"))
+        self.assertIn("session.pop('lq_pre2fa_password_stamp', None)", route)
+
     def test_unified_login_branding_is_role_neutral(self):
         template = (ROOT / "templates" / "login.html").read_text(encoding="utf-8")
         self.assertIn("{% block title %}统一登录{% endblock %}", template)
