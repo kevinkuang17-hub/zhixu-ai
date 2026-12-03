@@ -25,8 +25,8 @@ exec 9>/run/lock/zhixu-deploy.lock
 flock -n 9 || fail "已有部署任务正在执行"
 
 mkdir -p "$BACKUP_ROOT" "$APP_DIR/static/updates/windows" "$APP_DIR/static/updates/chrome" \
-  "$APP_DIR/static/downloads" "$APP_DIR/data/backups"
-chmod 700 "$BACKUP_ROOT" "$APP_DIR/data" "$APP_DIR/data/backups"
+  "$APP_DIR/static/downloads" "$APP_DIR/data/backups" "$APP_DIR/data/website-intelligence"
+chmod 700 "$BACKUP_ROOT" "$APP_DIR/data" "$APP_DIR/data/backups" "$APP_DIR/data/website-intelligence"
 
 sync_tree() {
   python3 - "$1" "$2" <<'PY'
@@ -136,8 +136,11 @@ rollback() {
   sync_tree "$STAGE/rollback-code" "$APP_DIR" || true
   tar -xzf "$RUNTIME_BACKUP" -C "$APP_DIR" || true
   cd "$APP_DIR"
+  docker compose stop zhixu-wsi-worker || true
   docker compose build zhixu-web || true
   docker compose up -d --no-deps zhixu-web || true
+  docker compose build zhixu-wsi-worker || true
+  docker compose up -d --no-deps zhixu-wsi-worker || true
   log "已执行回滚尝试；请检查容器健康状态及日志"
 }
 
@@ -199,7 +202,7 @@ for _ in $(seq 1 90); do
   sleep 2
 done
 [[ "$mysql_ready" == 1 ]] || { docker compose logs --tail=120 zhixu-mysql; fail "MySQL 未达到 healthy"; }
-docker compose build zhixu-web
+docker compose build zhixu-web zhixu-wsi-worker
 # Stop old SQLite-backed workers before taking the one-time import snapshot.
 docker compose stop zhixu-web || true
 if [[ -s "$APP_DIR/data/instance/zhixu-ai.db" ]]; then
@@ -223,7 +226,21 @@ if [[ "$healthy" -ne 1 ]]; then
   fail "容器未在 200 秒内达到 healthy"
 fi
 
-log "应用健康检查通过，更新下一次部署使用的运维程序"
+log "启动网站智能采集 Worker，并验证 MySQL 8 队列健康检查"
+docker compose up -d --no-deps zhixu-wsi-worker
+worker_healthy=0
+for _ in $(seq 1 45); do
+  status="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' zhixu-wsi-worker 2>/dev/null || true)"
+  if [[ "$status" == "healthy" ]]; then worker_healthy=1; break; fi
+  sleep 2
+done
+if [[ "$worker_healthy" -ne 1 ]]; then
+  docker compose ps || true
+  docker compose logs --tail=150 zhixu-wsi-worker || true
+  fail "网站智能采集 Worker 未在 90 秒内达到 healthy"
+fi
+
+log "应用和网站智能采集 Worker 均健康，更新下一次部署使用的运维程序"
 install -m 0755 "$APP_DIR/ops/zhixu-deploy-root.sh" /usr/local/sbin/zhixu-deploy
 install -m 0750 "$APP_DIR/ops/zhixu-backup.sh" /usr/local/sbin/zhixu-backup
 install -m 0644 "$APP_DIR/ops/systemd/zhixu-backup.service" /etc/systemd/system/zhixu-backup.service
