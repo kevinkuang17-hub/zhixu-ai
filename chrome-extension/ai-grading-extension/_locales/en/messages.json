@@ -1,0 +1,11 @@
+{
+  "extName": {
+    "message": "Zhixu AI Grading Assistant"
+  },
+  "extDescription": {
+    "message": "Official Zhixu AI grading extension. Grading records are securely synchronized with Zhixu AI."
+  },
+  "actionTitle": {
+    "message": "Open or close the grading panel"
+  }
+}
