@@ -415,7 +415,7 @@ async def _page_inventory(page, url: str, allow: set[str], prefixes: tuple[str, 
         {**item, "href": redact_route_url(item["href"])} for item in raw_links
     ]
     observed["asset_metadata"] = [
-        {**item, "url": normalize_url(item["url"])}
+        {**item, "url": redact_route_url(item["url"])}
         for item in observed["asset_metadata"]
         if allowed_url(item["url"], allow, prefixes)
     ]
