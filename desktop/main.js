@@ -134,11 +134,11 @@ function createConsentWindow(locale = 'zh') {
 main{max-width:700px;margin:0 auto;background:var(--card-bg);border:1px solid var(--line);border-radius:22px;padding:30px;box-shadow:0 18px 55px #1e3a8a16}
 .brand{display:flex;align-items:center;gap:14px;margin-bottom:20px;flex-wrap:wrap}.locale,.theme{margin-left:auto;font-size:12px;color:var(--muted);white-space:nowrap}.locale select,.theme select{border:1px solid var(--line);border-radius:8px;padding:7px;background:var(--card-bg);color:var(--ink)}.brand img,.brand-fallback{width:62px;height:62px}.brand-fallback{display:grid;place-items:center;border-radius:16px;background:#2563eb;color:#fff;font-size:30px;font-weight:800}.brand h1{font-size:25px;margin:0}.sub{color:#64748b;margin-top:4px}
 h2{font-size:18px;margin:22px 0 8px}.intro{color:#475569;line-height:1.75}
-.notice{background:#eff6ff;border:1px solid #dbeafe;border-radius:12px;padding:13px 15px;line-height:1.7;margin:16px 0}
-.checks{display:grid;gap:13px;margin:20px 0}.check{display:flex;align-items:flex-start;gap:10px;line-height:1.65}.check input{margin-top:5px;width:17px;height:17px;accent-color:#2563eb;flex:none}
-a{color:#1d4ed8;text-decoration:none}a:hover{text-decoration:underline}
+.notice{background:var(--notice-bg);border:1px solid var(--notice-line);border-radius:12px;padding:13px 15px;line-height:1.7;margin:16px 0}
+.checks{display:grid;gap:13px;margin:20px 0}.check{display:flex;align-items:flex-start;gap:10px;line-height:1.65}.check input{margin-top:5px;width:17px;height:17px;accent-color:var(--primary);flex:none}
+a{color:var(--primary);text-decoration:none}a:hover{text-decoration:underline}
 .actions{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:22px}.version{font-size:12px;color:#94a3b8}
-button{border:0;border-radius:10px;padding:12px 24px;background:#2563eb;color:white;font-weight:600;font-size:15px;cursor:pointer}
+button{border:0;border-radius:10px;padding:12px 24px;background:var(--primary);color:white;font-weight:600;font-size:15px;cursor:pointer}
 button:disabled{background:#a8b7d2;cursor:not-allowed}.foot{font-size:12px;color:#94a3b8;margin-top:17px;line-height:1.6}
 </style></head><body><main>
 <div class="brand">${logoMarkup}<div><h1>知序 AI</h1><div class="sub" id="subtitle">家庭学习管理平台 · 桌面客户端</div></div><label class="locale">Language <select id="language"><option value="zh">简体中文</option><option value="en">English</option></select></label><label class="theme">主题 Theme <select id="theme"><option value="blue">经典蓝 / Classic blue</option><option value="eye">护眼绿 / Eye comfort</option><option value="dark">深色模式 / Dark</option><option value="system">跟随系统 / System</option></select></label></div>
