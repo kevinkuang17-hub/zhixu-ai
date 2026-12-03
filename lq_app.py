@@ -2439,7 +2439,7 @@ def _ship_dec(token):
 # ═══════════════════════════════════════════════════════════════════════════════
 import hmac as _lq_hmac
 import lockquiz_rules as LQR
-from lq_models import LqDevice, LqRecord, LqKid, LqPointLog, LqPrize, LqRedeem, LqFamilySetting, LqPhoto, LqVideo, LqUpdate, LqWebSession, LqBook, LqWrong, LqHomework, LqTask, LqCheckin, LqBoot
+from lq_models import (LqDevice, LqRecord, LqKid, LqPointLog, LqPrize, LqRedeem, LqFamilySetting, LqPhoto, LqVideo, LqUpdate, LqWebSession, LqBook, LqWrong, LqHomework, LqTask, LqCheckin, LqBoot, ZhixuStudentPetDeviceBinding, ZhixuParentStudentLink, ZhixuSchoolStudent, ZhixuSchool, ZhixuSchoolClass, ZhixuStudentPetProfile)
 LQ_MEDIA_DIR = os.path.join(app.instance_path, 'lq_media')      # 照片/视频：私有目录，不在公开的 static 下
 # ★ 2026-09-28 现场：「拉取的平台目录、下载记录，每次都没了」—— 发版闸门在线上容器里跑 _regress.py，instance/ 就是线上真目录，
 #   回归里好几批用完就 rmtree(LQ_SE_DIR / LQ_BOOK_DIR / LQ_BOOK_DRAFTS / LQ_MODEL_DIR)，每发一次版就把平台目录、下载记录、
