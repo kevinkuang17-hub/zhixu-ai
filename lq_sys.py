@@ -2974,7 +2974,7 @@ def engineering_tasks_api():
             'owner_user_id': row.owner_user_id, 'due_at': row.due_at.isoformat() if row.due_at else None,
             'evidence_url': row.evidence_url, 'blocked_reason': row.blocked_reason,
             'github_repo': row.github_repo, 'github_pr_number': row.github_pr_number,
-            'github_ci_url': row.github_ci_url, 'github_ci_status': row.github_ci_status,
+            'github_ci_url': row.github_ci_url, 'github_ci_status': row.github_ci_status,\n            'is_overdue': bool(row.due_at and row.due_at < A.get_local_now() and row.status not in ('accepted', 'deferred')),
             'description': row.description, 'acceptance_criteria': row.acceptance_criteria,
             'updated_at': row.updated_at.isoformat() if row.updated_at else None,
         } for row in rows])
@@ -3065,7 +3065,7 @@ def engineering_risks_api():
         ).limit(200).all()
         return jsonify(ok=True, risks=[{
             'id': row.id, 'risk_key': row.risk_key, 'title': row.title,
-            'probability': row.probability, 'impact': row.impact, 'risk_score': row.risk_score,
+            'probability': row.probability, 'impact': row.impact, 'risk_score': row.risk_score, 'risk_level': 'high' if row.risk_score >= 15 else ('medium' if row.risk_score >= 8 else 'low'),
             'status': row.status, 'linked_task_key': row.linked_task_key,
             'updated_at': row.updated_at.isoformat() if row.updated_at else None,
         } for row in rows])
