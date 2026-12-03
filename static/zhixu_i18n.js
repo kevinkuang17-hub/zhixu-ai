@@ -128,7 +128,6 @@
     '错题复习 · 知序 AI':'Mistake Review · Zhixu AI','系统设置 · 知序 AI':'System Settings · Zhixu AI',
     '账号安全 · 知序 AI':'Account Security · Zhixu AI','学校总览 · 知序 AI':'School Overview · Zhixu AI',
     'AI 智能阅卷 · 知序 AI':'AI Grading · Zhixu AI',
-    ,
     '根据年级、学科、主题和课时要求生成可编辑的教案草稿，由教师审核后使用。':'Generate editable lesson plan drafts based on grade, subject, topic, and lesson duration. Teachers review them before use.',
     '教案已保存到我的教案库，编号 #。':'Lesson plan saved to your library. ID #.',
     '教学需求':'Teaching Requirements','隐私提醒：':'Privacy Reminder:',
