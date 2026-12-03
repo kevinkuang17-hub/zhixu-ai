@@ -124,9 +124,33 @@ def upgrade(engine):
             raise RuntimeError("Create the base user table before Website Intelligence migration")
         for table, statement in TABLES.items():
             connection.exec_driver_sql(statement)
+        # Additive compatibility for an earlier v4 rollout: CREATE TABLE IF NOT EXISTS
+        # alone cannot add columns to a table that already exists.
+        additive_columns = {
+            "zhixu_website_capture_job": {
+                "demo_data_confirmed": "BOOLEAN NOT NULL DEFAULT FALSE",
+                "next_attempt_at": "DATETIME(6) NULL",
+            },
+        }
         inspector = inspect(connection)
-        for table, required in REQUIRED_COLUMNS.items():
+        for table, additions in additive_columns.items():
             actual = {column["name"] for column in inspector.get_columns(table)}
+            for column_name, column_sql in additions.items():
+                if column_name not in actual:
+                    connection.exec_driver_sql(
+                        "ALTER TABLE " + table + " ADD COLUMN " + column_name + " " + column_sql
+                    )
+        inspector = inspect(connection)
+        indexes = {
+            item["name"] for item in inspector.get_indexes("zhixu_website_capture_job")
+        }
+        if "ix_zhixu_wsi_job_queue_ready" not in indexes:
+            connection.exec_driver_sql(
+                "ALTER TABLE zhixu_website_capture_job "
+                "ADD INDEX ix_zhixu_wsi_job_queue_ready (status, next_attempt_at, created_at)"
+            )
+        for table, required in REQUIRED_COLUMNS.items():
+            actual = {column["name"] for column in inspect(connection).get_columns(table)}
             if not required <= actual:
                 raise RuntimeError(
                     "Incomplete " + table + " columns: " + ", ".join(sorted(required - actual))
