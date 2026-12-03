@@ -1961,6 +1961,9 @@ def parent_pets():
             ).limit(12).all()
         child['pet'] = pet
         child['pet_events'] = events
+        child['pet_look3d'] = (A.LQP2.look3d(
+            STUDENT_PET_3D_CODES.get(pet.pet_code, 'ragdoll'),
+            pet.level or 1, True, False, '', {}, 'happy') if pet else {})
     return render_template('parent_pets.html', brand=get_brand(), children=children)
 
 
