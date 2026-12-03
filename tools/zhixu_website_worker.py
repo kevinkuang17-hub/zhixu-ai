@@ -237,6 +237,7 @@ def update_progress(engine, job_id: int, worker_id: str, completed: int, current
                SET progress_completed = :completed,
                    current_url = :current_url, updated_at = :now
              WHERE id = :job_id AND status = 'running' AND worker_id = :worker_id
+               AND lease_expires_at > :now
         """), {
             "completed": max(0, int(completed)),
             "current_url": str(current_url or "")[:2048],
@@ -317,13 +318,29 @@ def _bounded_metadata(record: dict) -> str:
     }, ensure_ascii=False, separators=(",", ":"))
 
 
-def ingest_manifest(engine, job, attempt_dir: Path, manifest: dict):
+def ingest_manifest(engine, job, worker_id, attempt_dir: Path, manifest: dict):
     artifact_root = Path(os.environ.get("WSI_ARTIFACT_DIR", "/data/wsi")).resolve()
     records = manifest.get("records")
     if not isinstance(records, list) or len(records) > int(job["max_pages"]):
         raise ValueError("invalid_capture_manifest_records")
     manifest_key = str(attempt_dir.relative_to(artifact_root) / "manifest.json")
     with engine.begin() as conn:
+        control = conn.execute(text("""
+            SELECT j.cancel_requested_at, j.lease_expires_at,
+                   t.is_active, t.authorization_expires_at
+              FROM zhixu_website_capture_job j
+              JOIN zhixu_website_capture_target t ON t.id = j.target_id
+             WHERE j.id = :job_id AND j.status = 'running' AND j.worker_id = :worker_id
+             FOR UPDATE
+        """), {"job_id": job["id"], "worker_id": worker_id}).mappings().first()
+        if control is None or control["lease_expires_at"] <= local_now():
+            raise RuntimeError("worker_lease_lost")
+        if control["cancel_requested_at"] is not None:
+            raise RuntimeError("job_cancel_requested")
+        if not control["is_active"]:
+            raise RuntimeError("target_authorization_revoked")
+        if control["authorization_expires_at"] and control["authorization_expires_at"] < local_now():
+            raise RuntimeError("target_authorization_expired")
         for record in records:
             if not isinstance(record, dict):
                 continue
@@ -387,6 +404,8 @@ def _finalize(engine, job, worker_id, status, *, manifest_key=None,
                    worker_id = NULL, lease_expires_at = NULL,
                    next_attempt_at = NULL
              WHERE id = :job_id AND status = 'running' AND worker_id = :worker_id
+               AND lease_expires_at > :now
+               AND (:status = 'cancelled' OR cancel_requested_at IS NULL)
         """), {
             "status": status, "progress_completed": progress_completed,
             "manifest_key": manifest_key, "error_code": error_code,
@@ -437,6 +456,7 @@ def _schedule_retry(engine, job, worker_id, error_code):
                    error_summary = :error_summary, current_url = '',
                    finished_at = :finished_at, updated_at = :now
              WHERE id = :job_id AND status = 'running' AND worker_id = :worker_id
+               AND lease_expires_at > :now AND cancel_requested_at IS NULL
         """), {
             "status": status, "next_attempt_at": next_attempt,
             "error_code": str(error_code)[:64], "error_summary": summary,
@@ -543,7 +563,7 @@ def run_job(engine, job, worker_id, artifact_root: Path):
         manifest_path = attempt_dir / "manifest.json"
         if not manifest_path.is_file():
             raise RuntimeError("manifest_not_created")
-        manifest_key, captured_count = ingest_manifest(engine, job, attempt_dir, manifest)
+        manifest_key, captured_count = ingest_manifest(engine, job, worker_id, attempt_dir, manifest)
         if captured_count <= 0:
             _finalize(
                 engine, job, worker_id, "failed",
