@@ -271,12 +271,11 @@ def _bounded_metadata(record: dict) -> str:
 
 
 def ingest_manifest(engine, job, attempt_dir: Path, manifest: dict):
+    artifact_root = Path(os.environ.get("WSI_ARTIFACT_DIR", "/data/wsi")).resolve()
     records = manifest.get("records")
     if not isinstance(records, list) or len(records) > int(job["max_pages"]):
         raise ValueError("invalid_capture_manifest_records")
-    manifest_key = str(attempt_dir.relative_to(Path(os.environ.get(
-        "WSI_ARTIFACT_DIR", "/data/wsi"
-    )).resolve()) / "manifest.json")
+    manifest_key = str(attempt_dir.relative_to(artifact_root) / "manifest.json")
     with engine.begin() as conn:
         for record in records:
             if not isinstance(record, dict):
@@ -298,9 +297,7 @@ def ingest_manifest(engine, job, attempt_dir: Path, manifest: dict):
                     filename == screenshot_ref and filename.endswith(".png")
                     and candidate.parent == attempt_dir.resolve() and candidate.is_file()
                 ):
-                    screenshot_key = str(candidate.relative_to(Path(os.environ.get(
-                        "WSI_ARTIFACT_DIR", "/data/wsi"
-                    )).resolve())
+                    screenshot_key = str(candidate.relative_to(artifact_root))
             metadata_json = _bounded_metadata(record)
             conn.execute(text("""
                 INSERT INTO zhixu_website_capture_page
