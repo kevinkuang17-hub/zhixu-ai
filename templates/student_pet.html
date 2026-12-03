@@ -128,9 +128,9 @@
         <form method="post" class="sp-edit">
           <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
           <input type="hidden" name="action" value="care">
-          <button class="sp-primary" type="submit" {% if today_cared %}disabled{% endif %}>{% if today_cared %}✓ 今天已经互动过啦{% else %}✧ 开始喂养 · 打个招呼{% endif %}</button>
+          <button class="sp-primary" type="submit" {% if today_cared %}disabled{% endif %}>{% if today_cared %}✓ 今天已经打过招呼啦{% else %}✧ 开始喂养 · 打个招呼{% endif %}</button>
         </form>
-        <p class="sp-care-note">轻松互动就好。休息或暂时离开不会失去成长进度。</p>
+        <p class="sp-care-note">轻松互动就好。宠物不会因休息、请假或未完成任务而衰减或失去成长。</p>
       </aside>
     </div>
   </section>
