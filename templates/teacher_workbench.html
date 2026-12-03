@@ -77,6 +77,53 @@
     <div class="tw-card"><div class="tw-kpi"><div class="ico"><i class="bi bi-gift"></i></div><div><div class="num">{{ pending_orders }}</div><div class="lbl">待处理兑换</div></div></div></div>
   </section>
 
+  <section class="tw-grid tw-card mt-3" aria-label="教师备课与作业草稿">
+    {% if current_user.has_perm('teaching.plan') %}
+    <div>
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div><h5 class="tw-head">我的教案</h5><div class="tw-sub">仅显示当前教师本人创建的教案</div></div>
+        <span class="badge text-bg-primary">待完善 {{ lesson_plan_drafts }}</span>
+      </div>
+      {% if recent_lesson_plans %}
+      <div class="tw-queue-list">
+        {% for plan in recent_lesson_plans %}
+        <article class="tw-queue-item">
+          <div class="tw-queue-main">
+            <strong>{{ plan.title }}</strong>
+            <div class="tw-sub">{{ plan.grade or '年级未设置' }} · {{ plan.subject or '学科未设置' }} · {{ plan.updated_at.strftime('%Y-%m-%d %H:%M') if plan.updated_at else '' }}</div>
+          </div>
+          <a class="btn btn-sm btn-outline-primary" href="{{ url_for('teacher_lesson_plan_detail', plan_id=plan.id) }}">打开教案</a>
+        </article>
+        {% endfor %}
+      </div>
+      {% else %}<p class="text-muted small py-3 mb-0">还没有教案，使用 AI 智能备课创建第一份草稿。</p>{% endif %}
+      <div class="tw-actions"><a class="tw-secondary" href="{{ url_for('teacher_lesson_planner') }}">进入 AI 智能备课</a></div>
+    </div>
+    {% endif %}
+    {% if current_user.has_perm('teaching.assignments') %}
+    <div>
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div><h5 class="tw-head">我的作业草稿</h5><div class="tw-sub">发布前可继续编辑，发布后进入学校作业流程</div></div>
+        <span class="badge text-bg-primary">待发布 {{ assignment_drafts }}</span>
+      </div>
+      {% if recent_assignments %}
+      <div class="tw-queue-list">
+        {% for assignment in recent_assignments %}
+        <article class="tw-queue-item">
+          <div class="tw-queue-main">
+            <strong>{{ assignment.title }}</strong>
+            <div class="tw-sub">{{ assignment.grade or '年级未设置' }} · {{ assignment.subject or '学科未设置' }} · {{ assignment.updated_at.strftime('%Y-%m-%d %H:%M') if assignment.updated_at else '' }}</div>
+          </div>
+          <a class="btn btn-sm btn-outline-primary" href="{{ url_for('teacher_assignment_center') }}">打开作业中心</a>
+        </article>
+        {% endfor %}
+      </div>
+      {% else %}<p class="text-muted small py-3 mb-0">暂无待发布作业草稿。</p>{% endif %}
+      <div class="tw-actions"><a class="tw-secondary" href="{{ url_for('teacher_assignment_center') }}">进入 AI 作业中心</a></div>
+    </div>
+    {% endif %}
+  </section>
+
   <section class="tw-grid">
     <div class="tw-card">
       <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
