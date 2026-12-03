@@ -4,7 +4,7 @@
 - GitHub `main` 是正式代码基线；PR 是待审变更；Release 是可下载交付物；生产环境状态以部署记录和现场健康检查为准。
 - `docs/MASTER_TASK_REGISTER.md` 是跨会话稳定任务索引；`docs/DELIVERY_STATUS.md` 记录证据和历史；Roadmap 记录依赖与顺序。
 - 每个任务只保留一个稳定 ID。需求新增只追加，不删除历史；重复需求链接到主任务，不复制执行。
-- 项目状态使用治理标准中的状态字典，并记录证据 URL/SHA/run ID。
+- 项目状态使用治理标准中的状态字典，并记录证据 URL/SHA/run ID。模块成熟度以 `governance/module-maturity-register.json` 登记；未评估模块不得填写当前级别。指标定义以 `governance/metric-catalog.json` 为起点；未接入且未验证的数据源不得填写指标值。
 
 ## 2. 任务分解规则
 每项工作必须具备：
