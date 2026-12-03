@@ -122,7 +122,7 @@ function createConsentWindow(locale = 'zh') {
 <style>
 *{box-sizing:border-box}body{margin:0;background:linear-gradient(135deg,#edf4ff,#f8fbff);font:15px -apple-system,BlinkMacSystemFont,"Microsoft YaHei",sans-serif;color:#172033;padding:28px}
 main{max-width:700px;margin:0 auto;background:#fff;border:1px solid #e5eaf3;border-radius:22px;padding:30px;box-shadow:0 18px 55px #1e3a8a16}
-.brand{display:flex;align-items:center;gap:14px;margin-bottom:20px}.brand img,.brand-fallback{width:62px;height:62px}.brand-fallback{display:grid;place-items:center;border-radius:16px;background:#2563eb;color:#fff;font-size:30px;font-weight:800}.brand h1{font-size:25px;margin:0}.sub{color:#64748b;margin-top:4px}
+.brand{display:flex;align-items:center;gap:14px;margin-bottom:20px}.locale{margin-left:auto;font-size:12px;color:#64748b;white-space:nowrap}.locale select{border:1px solid #dbe3ef;border-radius:8px;padding:7px;background:#fff;color:#172033}.brand img,.brand-fallback{width:62px;height:62px}.brand-fallback{display:grid;place-items:center;border-radius:16px;background:#2563eb;color:#fff;font-size:30px;font-weight:800}.brand h1{font-size:25px;margin:0}.sub{color:#64748b;margin-top:4px}
 h2{font-size:18px;margin:22px 0 8px}.intro{color:#475569;line-height:1.75}
 .notice{background:#eff6ff;border:1px solid #dbeafe;border-radius:12px;padding:13px 15px;line-height:1.7;margin:16px 0}
 .checks{display:grid;gap:13px;margin:20px 0}.check{display:flex;align-items:flex-start;gap:10px;line-height:1.65}.check input{margin-top:5px;width:17px;height:17px;accent-color:#2563eb;flex:none}
@@ -167,7 +167,7 @@ b.addEventListener('click',()=>{if(t.checked&&p.checked)location.href='zhixu-con
 </script></body></html>`;
   const consentWindow = new BrowserWindow({
     width: 780, height: 760, minWidth: 700, minHeight: 680,
-    resizable: true, title: `${PRODUCT_NAME} · 首次使用确认`,
+    resizable: true, title: `${PRODUCT_NAME} · ${locale === 'en' ? 'First-use confirmation' : '首次使用确认'}`,
     ...(fs.existsSync(WINDOW_ICON) ? { icon: WINDOW_ICON } : {}), autoHideMenuBar: true,
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
@@ -230,6 +230,7 @@ function configureAutoUpdates() {
   autoUpdater.allowDowngrade = false;
 
   let promptOpen = false;
+  const english = () => readConfig().locale === 'en';
   autoUpdater.on('error', (error) => {
     console.error('[Zhixu AI updater]', error);
     if (win && !win.isDestroyed()) win.setProgressBar(-1);
@@ -241,10 +242,10 @@ function configureAutoUpdates() {
     try {
       const result = await dialog.showMessageBox(win, {
         type: 'info',
-        title: '知序 AI 更新',
-        message: `发现知序 AI 新版本 V${info.version}`,
-        detail: '下载完成后可以立即安装，也可以稍后安装。',
-        buttons: ['下载更新', '稍后'],
+        title: english() ? 'Zhixu AI Update' : '知序 AI 更新',
+        message: english() ? `A new Zhixu AI version is available: V${info.version}` : `发现知序 AI 新版本 V${info.version}`,
+        detail: english() ? 'Install after download or choose to do it later.' : '下载完成后可以立即安装，也可以稍后安装。',
+        buttons: english() ? ['Download update', 'Later'] : ['下载更新', '稍后'],
         defaultId: 0,
         cancelId: 1,
         noLink: true
@@ -268,10 +269,10 @@ function configureAutoUpdates() {
     try {
       const result = await dialog.showMessageBox(win, {
         type: 'info',
-        title: '知序 AI 更新已就绪',
-        message: `V${info.version} 已下载完成`,
-        detail: '现在重启安装，或稍后退出程序时自动安装。',
-        buttons: ['立即重启安装', '稍后安装'],
+        title: english() ? 'Zhixu AI update is ready' : '知序 AI 更新已就绪',
+        message: english() ? `V${info.version} has been downloaded` : `V${info.version} 已下载完成`,
+        detail: english() ? 'Restart now to install, or install automatically when you quit later.' : '现在重启安装，或稍后退出程序时自动安装。',
+        buttons: english() ? ['Restart and install', 'Later'] : ['立即重启安装', '稍后安装'],
         defaultId: 0,
         cancelId: 1,
         noLink: true
@@ -309,7 +310,7 @@ app.whenReady().then(async () => {
     await openApplication();
   } catch (error) {
     console.error('[Zhixu AI startup failure]', error);
-    dialog.showErrorBox('知序 AI 启动失败', '客户端无法正常启动。请重新安装最新版；如果问题持续，请联系管理员并提供启动日志。');
+    dialog.showErrorBox(readConfig().locale === 'en' ? 'Zhixu AI failed to start' : '知序 AI 启动失败', readConfig().locale === 'en' ? 'The desktop app could not start. Reinstall the latest version. If the problem continues, contact your administrator and provide the startup log.' : '客户端无法正常启动。请重新安装最新版；如果问题持续，请联系管理员并提供启动日志。');
     app.quit();
     return;
   }
