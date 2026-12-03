@@ -34,7 +34,7 @@
 | B32-B | 教师班级宠物正向鼓励活动、经验上限、幂等请求、事务更新、租户/授权校验 | PR56 已合并；CI源码/MySQL/四平台构建检查通过 | 未部署 |
 | B32-C | 家长宠物成长只读页、已审核监护关系过滤、学校/学生双重范围、最近成长记录 | PR59 已合并；CI源码、Jinja、MySQL 8、Windows/macOS/Linux/Chrome构建及四平台产物校验通过 | 未部署 |
 | B32-D | 知序 AI 电脑学习助手工作台、角色入口、Electron持久化安全会话、服务端数据单一来源 | PR60 已合并；CI源码、Jinja、全量200项单测、MySQL 8、Windows/macOS/Linux/Chrome构建及四平台产物校验通过 | 未部署；PR60 main push发版流程待核验 |
-| B32-E | LockQuiz Windows打卡/锁屏客户端与学校学生宠物的安全关联、按Windows成员只读展示、断网后重新拉取服务端状态 | 后端桥接 PR62 已合并；家长授权设备—学生绑定、同步只读快照、监护撤销后停止下发已完成；原生客户端消费转入 B32-F | 未部署 |\n| B32-F | LockQuiz 原生 Windows 2.99 客户端接入知序 AI 学校宠物 | 开发中：已从 lockquiz-system-1.4.9 的 2.98 updater bundle 定位 lockscreen.py/remote.py；新增可复现补丁脚本，生成 2.99 更新包；网页端短时签名只读 3D 宠物页待 CI 与实机验收 | 未部署；仅生成更新包，尚未发布到学校设备 |
+| B32-E | LockQuiz Windows打卡/锁屏客户端与学校学生宠物的安全关联、按Windows成员只读展示、断网后重新拉取服务端状态 | 后端桥接 PR62 已合并；家长授权设备—学生绑定、同步只读快照、监护撤销后停止下发已完成；原生客户端消费转入 B32-F | 未部署 |\n| B32-F | LockQuiz 原生 Windows 2.99 客户端接入知序 AI 学校宠物 | PR63 已合并（93a5262937a3067a1c237cf62bd97ac5f34a1788）；源码、211 项单测、MySQL 8、Windows/macOS/Linux/Chrome 构建及产物校验通过；生成并验证 LockQuiz-update-2.99.zip（28 模块）；锁屏卡片显示学校伙伴并可打开短时签名 3D 只读页 | 未部署；等待 Windows 10/11 实机回归和家长设备解绑/监护撤销测试 |
 
 ## 最新主分支状态（2026-12-03）
 - PR56（B32-B）合并提交：9a0c1bc2d0c5226d057d66047fa92c1c4689e10d。
@@ -43,6 +43,8 @@
 - PR59 对应 main push run 47038782620：源码/MySQL 8、Windows、macOS、Linux、Chrome 构建和 GitHub Release 发布均成功；四个平台构建 artifacts 存在；VPS 部署步骤为 skipped。
 - PR60 对应 main push run 47039768497：截至本次台账更新仍在执行，必须等最终结果后再标记 Release/生产状态。
 - /desktop 是 Electron 桌面助手入口；LockQuiz 原生 Windows 锁屏/打卡代理仍是独立客户端，不能把 Electron WebView 构建成功等同于 LockQuiz 客户端已完成同步。
+
+- PR63（B32-F）合并提交：93a5262937a3067a1c237cf62bd97ac5f34a1788；PR CI 源码、MySQL 8、Windows/macOS/Linux/Chrome 构建与产物校验全部通过；main push 后续验收中，VPS 部署未执行。
 
 ## 持续需求（均保留，具体实现状态以代码及测试核验为准）
 | ID | 模块 | 任务范围 | 状态 |
