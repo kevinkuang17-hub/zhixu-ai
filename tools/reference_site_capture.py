@@ -499,7 +499,7 @@ async def collect(args):
                 continue
             visited.add(url)
             if not await robots_permits(url):
-                records.append({"source_url": url, "access_status": "robots_disallowed"})
+                records.append({"source_url": redact_route_url(url), "access_status": "robots_disallowed"})
                 continue
             try:
                 response = await page.goto(
@@ -507,7 +507,7 @@ async def collect(args):
                 )
                 if response is None or response.status >= 400:
                     records.append({
-                        "source_url": url, "access_status": "http_error",
+                        "source_url": redact_route_url(url), "access_status": "http_error",
                         "http_status": response.status if response else None,
                     })
                     continue
@@ -625,7 +625,7 @@ async def collect(args):
                             queue.append((target, depth + 1))
             except Exception as exc:
                 records.append({
-                    "source_url": url, "access_status": "capture_failed",
+                    "source_url": redact_route_url(url), "access_status": "capture_failed",
                     "failure_type": type(exc).__name__,
                 })
         await context.close()
