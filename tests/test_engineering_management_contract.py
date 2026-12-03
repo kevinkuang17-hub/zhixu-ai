@@ -116,5 +116,21 @@ class EngineeringManagementContractTests(unittest.TestCase):
 
 
 
+    def test_github_sync_endpoint_uses_validated_helper_and_preserves_task_state(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        helper = (ROOT / "zhixu_github_sync.py").read_text(encoding="utf-8")
+        start = source.index("def engineering_task_sync_github_api(")
+        end = source.index("\n\n@app.route", start)
+        route = source[start:end]
+        self.assertIn("ZGS.fetch_github_json", route)
+        self.assertIn("ZGS.build_sync_snapshot", route)
+        self.assertIn("snapshot['github_ci_status']", route)
+        self.assertNotIn("row.status =", route)
+        self.assertIn("REQUEST_TIMEOUT_SECONDS = 8", helper)
+        self.assertIn("MAX_RESPONSE_BYTES = 1024 * 1024", helper)
+        self.assertIn("parsed_url.hostname != \"github.com\"", helper)
+
+
+
 if __name__ == "__main__":
     unittest.main()
