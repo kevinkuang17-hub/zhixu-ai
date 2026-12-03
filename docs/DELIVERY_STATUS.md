@@ -226,3 +226,11 @@
 - 数据来自 Batch 47 的版本化 JSON 登记文件；12 个模块初始为未评估，10 项指标当前未接入真实数据源，因此数值为空。
 - 新增应用门户契约测试，验证管理员边界、登记文件读取、未评估与暂无数据提示。
 - 本批只读，不修改业务记录、学校/学生数据或生产设置；尚未部署。
+
+
+## Batch 47 合并状态更新（2026-12-03）
+
+- PR #74 已 squash 合并至 main，提交 `b6ef60ee840c803eac6df6860856984b244952a7`。
+- PR Run #382 源码、治理校验、单元测试、MySQL 8、Windows/macOS/Linux/Chrome 构建及 Windows/Chrome 产物验证全部通过。
+- Chrome Web Store 提交、GitHub Release 发布和 VPS 部署步骤在该 PR Run 中为 skipped；不得视为商店审核、正式 Release 或生产部署已完成。
+- G01 进入 main；模块成熟度实测、指标真实数据接入和 VPS 生产验收仍未完成。
