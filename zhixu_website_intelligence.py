@@ -22,10 +22,17 @@ def _public_host(host: str) -> bool:
     if host.endswith((".localhost", ".local", ".internal", ".test", ".invalid", ".example")):
         return False
     try:
-        address = ipaddress.ip_address(host)
+        ipaddress.ip_address(host)
+        return False
     except ValueError:
-        return bool(re.fullmatch(r"(?=.{1,253}$)[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?", host))
-    return False
+        labels = host.split(".")
+        if len(labels) < 2 or len(host) > 253:
+            return False
+        return all(
+            1 <= len(label) <= 63
+            and re.fullmatch(r"[a-z0-9](?:[a-z0-9-]*[a-z0-9])?", label)
+            for label in labels
+        )
 
 
 def normalize_origin(value: str) -> str:
