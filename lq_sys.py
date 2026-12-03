@@ -3086,12 +3086,37 @@ def school_pets(school_id):
         ZhixuStudentPetProfile.student_id.in_([row.id for row in students] or [-1])
     ).all()
     pet_by_student = {row.student_id: row for row in profiles}
+    # Class-level, non-ranking overview. All aggregates are restricted to the
+    # teacher-visible roster above and the active school/class tenant.
+    student_ids = [row.id for row in students]
+    pet_experience_total = sum(max(0, int(row.experience or 0)) for row in profiles)
+    pet_level_total = sum(max(1, int(row.level or 1)) for row in profiles)
+    pet_profile_count = len(profiles)
+    pet_average_level = round(pet_level_total / pet_profile_count, 1) if pet_profile_count else 0
+    week_start = A.get_local_now().date() - timedelta(days=A.get_local_now().date().weekday())
+    week_start_dt = datetime(week_start.year, week_start.month, week_start.day)
+    week_end_dt = week_start_dt + timedelta(days=7)
+    week_event_count, week_experience_total = db.session.query(
+        func.count(ZhixuStudentPetEvent.id),
+        func.coalesce(func.sum(ZhixuStudentPetEvent.experience_delta), 0)
+    ).filter(
+        ZhixuStudentPetEvent.school_id == school.id,
+        ZhixuStudentPetEvent.class_id == classroom.id,
+        ZhixuStudentPetEvent.student_id.in_(student_ids or [-1]),
+        ZhixuStudentPetEvent.created_at >= week_start_dt,
+        ZhixuStudentPetEvent.created_at < week_end_dt
+    ).one()
     activities = ZhixuStudentPetActivity.query.filter_by(
         school_id=school.id, class_id=classroom.id
     ).order_by(ZhixuStudentPetActivity.created_at.desc()).limit(30).all()
     return render_template('school_pets.html', brand=get_brand(), school=school,
         classes=classes, selected=classroom, students=students,
         pet_by_student=pet_by_student, activities=activities,
+        pet_profile_count=pet_profile_count,
+        pet_experience_total=pet_experience_total,
+        pet_average_level=pet_average_level,
+        week_event_count=week_event_count,
+        week_experience_total=week_experience_total,
         activity_nonce=nonce, pet_choices=STUDENT_PET_CHOICES,
         pet_image_codes=STUDENT_PET_IMAGE_CODES)
 

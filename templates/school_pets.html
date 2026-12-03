@@ -14,6 +14,12 @@
 .spw-student label{display:flex;align-items:center;gap:10px;width:100%;cursor:pointer}
 .spw-input{border:1px solid var(--border);border-radius:10px;padding:9px;background:var(--surface);color:var(--ink);width:100%}
 .spw-log{border-top:1px solid var(--border);padding:12px 0}
+.spw-overview{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:14px}
+.spw-metric{padding:14px;border:1px solid var(--border);border-radius:14px;background:var(--surface)}
+.spw-metric small{display:block;color:var(--ink-soft);font-size:11px}
+.spw-metric strong{display:block;margin-top:5px;color:var(--ink);font-size:22px;font-weight:850}
+.spw-overview-note{margin-top:8px;color:var(--ink-soft);font-size:11px}
+@media(max-width:800px){.spw-overview{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:800px){.spw-wrap{padding:14px}.spw-grid,.spw-roster{grid-template-columns:1fr}}
 </style>
 <div class="spw-wrap">
@@ -21,6 +27,13 @@
     <div><div class="small fw-bold text-primary">ZHIXU AI · CLASS PET STUDIO</div><h2 class="fw-bold mt-2 mb-1">班级 AI 宠物活动</h2><p class="spw-muted mb-0">{{ school.name }} · {{ selected.grade }} · {{ selected.name }}</p></div>
     <a class="btn btn-sm btn-outline-primary" href="{{ url_for('school_detail', school_id=school.id) }}">返回学校工作台</a>
   </header>
+  <section class="spw-overview" aria-label="本班宠物成长概况">
+    <article class="spw-metric"><small>已建立宠物伙伴</small><strong>{{ pet_profile_count }} / {{ students|length }}</strong></article>
+    <article class="spw-metric"><small>宠物累计成长经验</small><strong>{{ pet_experience_total }}</strong></article>
+    <article class="spw-metric"><small>宠物平均等级</small><strong>Lv.{{ pet_average_level }}</strong></article>
+    <article class="spw-metric"><small>本周班级成长记录</small><strong>{{ week_event_count }}</strong></article>
+  </section>
+  <p class="spw-overview-note">本周新增经验：{{ week_experience_total }} · 仅汇总当前教师可管理班级中已获监护人授权的在籍学生；不展示个人排名。</p>
   <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3">
     <div><b>选择班级</b><div class="spw-muted">教师仅能查看自己担任班主任或任课教师的班级</div></div>
     <form method="get" class="d-flex gap-2">
