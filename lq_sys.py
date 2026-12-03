@@ -2974,7 +2974,10 @@ def engineering_tasks_api():
             'owner_user_id': row.owner_user_id, 'due_at': row.due_at.isoformat() if row.due_at else None,
             'evidence_url': row.evidence_url, 'blocked_reason': row.blocked_reason,
             'github_repo': row.github_repo, 'github_pr_number': row.github_pr_number,
-            'github_ci_url': row.github_ci_url, 'github_ci_status': row.github_ci_status,\n            'github_pr_state': row.github_pr_state, 'github_head_sha': row.github_head_sha,\n            'github_pr_updated_at': row.github_pr_updated_at.isoformat() if row.github_pr_updated_at else None,\n            'github_synced_at': row.github_synced_at.isoformat() if row.github_synced_at else None,
+            'github_ci_url': row.github_ci_url, 'github_ci_status': row.github_ci_status,
+            'github_pr_state': row.github_pr_state, 'github_head_sha': row.github_head_sha,
+            'github_pr_updated_at': row.github_pr_updated_at.isoformat() if row.github_pr_updated_at else None,
+            'github_synced_at': row.github_synced_at.isoformat() if row.github_synced_at else None,
             'is_overdue': bool(row.due_at and row.due_at < A.get_local_now() and row.status not in ('accepted', 'deferred')),
             'description': row.description, 'acceptance_criteria': row.acceptance_criteria,
             'updated_at': row.updated_at.isoformat() if row.updated_at else None,
@@ -3230,7 +3233,9 @@ def engineering_task_sync_github_api(task_id):
 
     try:
         pr_data = _github_json('/pulls/%d' % int(pr_number))
-        if not isinstance(pr_data, dict):\n            raise ValueError('invalid_github_pr_response')\n        head_sha = str(((pr_data.get('head') or {}).get('sha')) or '')
+        if not isinstance(pr_data, dict):
+            raise ValueError('invalid_github_pr_response')
+        head_sha = str(((pr_data.get('head') or {}).get('sha')) or '')
         if not re.fullmatch(r'[0-9a-fA-F]{40,64}', head_sha):
             return jsonify(ok=False, error='invalid_github_pr_response'), 502
         pr_state = 'merged' if pr_data.get('merged') else str(pr_data.get('state') or 'unknown')
