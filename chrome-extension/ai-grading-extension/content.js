@@ -337,7 +337,7 @@ function render() {
         Array.from(node.childNodes).forEach(walk);
       }
     };
-    walk(sh);
+    Array.from(sh.childNodes).forEach(walk);
   }
 
   sh.innerHTML = '<style>' + css + '</style><div class="p"><div class="hd"><div class="ttl"><i class="dot ' + (run ? 'on' : '') + '"></i>AI 智能阅卷</div><div class="row"><select id="gradeLang" aria-label="Language" style="max-width:90px;padding:4px;border:1px solid var(--ln);border-radius:6px;background:var(--bg);color:var(--tx)"><option value="zh">中文</option><option value="en">English</option></select><button class="ghost" id="dash">后台看板</button><button class="ghost" id="min" aria-label="收起">收起</button></div></div>'
