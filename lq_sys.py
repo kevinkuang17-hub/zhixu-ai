@@ -590,14 +590,23 @@ def zhixu_brand_api():
 
 # ═══════ 学校管理端与学生端 V1：真实 MySQL 业务 ═══════
 def _school_access(school_id, roles=None):
+    """Resolve one active school tenant and reject non-staff global identities."""
     school = db.session.get(ZhixuSchool, int(school_id))
     if not school or school.status != 'active':
         abort(404)
     if current_user.role == 'admin':
         return school, None
+    # Student and guardian identities must never inherit staff access from a stale or
+    # incorrectly provisioned membership row.
+    if current_user.role in ('student', 'parent'):
+        abort(403)
     membership = ZhixuSchoolMembership.query.filter_by(
         school_id=school.id, user_id=current_user.id, status='active').first()
-    if not membership or (roles and membership.role not in roles):
+    if not membership:
+        abort(403)
+    if membership.role not in ('teacher', 'school_admin'):
+        abort(403)
+    if roles and membership.role not in roles:
         abort(403)
     return school, membership
 
