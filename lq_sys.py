@@ -2958,6 +2958,52 @@ def admin_system_center():
     return render_template('admin_system_center.html', brand=get_brand())
 
 
+@app.route('/admin/engineering-governance')
+@login_required
+def engineering_governance_dashboard():
+    """Read-only, evidence-first engineering governance dashboard for platform admins."""
+    if current_user.role != 'admin':
+        abort(403)
+
+    base_dir = getattr(A, 'BASE_DIR', os.path.dirname(os.path.abspath(__file__)))
+    governance_dir = os.path.join(base_dir, 'governance')
+
+    def _read_governance_json(filename, key):
+        path = os.path.join(governance_dir, filename)
+        try:
+            with open(path, 'r', encoding='utf-8') as handle:
+                payload = json.load(handle)
+            entries = payload.get(key, [])
+            return entries if isinstance(entries, list) else []
+        except (OSError, ValueError, TypeError):
+            return []
+
+    standard = _read_governance_json('zhixu-engineering-standard.json', 'six_dimensions')
+    maturity_levels = _read_governance_json('zhixu-engineering-standard.json', 'maturity_levels')
+    modules = _read_governance_json('module-maturity-register.json', 'modules')
+    metrics = _read_governance_json('metric-catalog.json', 'metrics')
+
+    status_counts = {
+        'not_assessed': sum(1 for item in modules if item.get('assessment_status') == 'not_assessed'),
+        'in_progress': sum(1 for item in modules if item.get('assessment_status') == 'in_progress'),
+        'evidence_pending': sum(1 for item in modules if item.get('assessment_status') == 'evidence_pending'),
+        'passed': sum(1 for item in modules if item.get('assessment_status') == 'passed'),
+        'blocked': sum(1 for item in modules if item.get('assessment_status') == 'blocked'),
+    }
+    integrated_metrics = sum(1 for item in metrics if item.get('integration_status') == 'integrated')
+    return render_template(
+        'zhixu/engineering_governance.html',
+        brand=get_brand(),
+        dimensions=standard,
+        maturity_levels=maturity_levels,
+        modules=modules,
+        metrics=metrics,
+        status_counts=status_counts,
+        integrated_metrics=integrated_metrics,
+        data_loaded=bool(standard and maturity_levels and modules and metrics),
+    ), 200, {'Cache-Control': 'no-store'}
+
+
 @app.route('/admin/system-health')
 @login_required
 def zhixu_system_health():
