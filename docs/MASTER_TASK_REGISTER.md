@@ -38,7 +38,7 @@
 | B32-D | 知序 AI 电脑学习助手工作台、角色入口、Electron持久化安全会话、服务端数据单一来源 | PR60 已合并；CI源码、Jinja、全量200项单测、MySQL 8、Windows/macOS/Linux/Chrome构建及四平台产物校验通过 | 未部署；PR60 main push发版流程待核验 |
 | B32-E | LockQuiz Windows打卡/锁屏客户端与学校学生宠物的安全关联、按Windows成员只读展示、断网后重新拉取服务端状态 | 后端桥接 PR62 已合并；家长授权设备—学生绑定、同步只读快照、监护撤销后停止下发已完成；原生客户端消费转入 B32-F | 未部署 |
 | B32-F | LockQuiz 原生 Windows 2.99 客户端接入知序 AI 学校宠物 | PR63 已合并（93a5262937a3067a1c237cf62bd97ac5f34a1788）；源码、211 项单测、MySQL 8、Windows/macOS/Linux/Chrome 构建及产物校验通过；生成并验证 LockQuiz-update-2.99.zip（28 模块）；锁屏卡片显示学校伙伴并可打开短时签名 3D 只读页 | 未部署；等待 Windows 10/11 实机回归和家长设备解绑/监护撤销测试 |
-| SYNC01 | 网页、Electron、Chrome、LockQuiz 跨客户端账号与资料同步 | PR71 开发中；MySQL 8、源码/全量单测、Windows/macOS/Linux/Chrome 构建及 Windows/Chrome 产物验证均通过（Run #374）；安全版本、同步 API、WebView 轮询、Chrome 后台轮询、LockQuiz 设备安全版本已实现 | 未合并/未部署；LockQuiz 原生 2.99 对新 account_sync 字段的客户端消费与 Win10/11 实机回归待补 |
+| SYNC01 | 网页、Electron、Chrome、LockQuiz 跨客户端账号与资料同步 | PR71（8a9a043229b634d30ec0ef939398330b50df39a0）与 PR72（85528c0b3095bfe1b0a7556e257956bebb5bdd5a）已合并；PR Run #374/#377 源码、MySQL 8、Windows/macOS/Linux/Chrome 构建和产物校验通过；主线 Run #376/#378 发布 v0.9.376/v0.9.378 | VPS 未部署；原生 LockQuiz 2.100 实包生成、错误提示/重新配对 UI 接入及 Win10/11 实机回归待完成 |
 | B33 | 学生端 AI 宠物 3D 渲染初始化修复 | PR69 已合并（main commit 6d36e6eaf2efc0905861c1f6e80c0ab7dd6dde57）；PR Run #365 源码/MySQL/Windows/macOS/Linux/Chrome 与 Windows/Chrome 产物验证通过；main Run #368 发布 v0.9.368 | VPS 未部署；学生端真实浏览器回归待验收 |
 
 ## 最新主分支状态（2026-12-03）
@@ -47,11 +47,12 @@
 - PR68：交付状态文档修订；合并提交 `ad520a73f30380be994f5713d42f7cd5aede2254`；Run #362 通过。
 - PR69（B33）：修复学生端 Pet3D 初始化脚本误放 HTML title 区域；已合并至 main，提交 `6d36e6eaf2efc0905861c1f6e80c0ab7dd6dde57`。PR Run #365 的源码、MySQL 8、Windows/macOS/Linux/Chrome 构建和 Windows/Chrome 产物校验成功。
 - main Run #368：源码、MySQL 8、Windows、macOS、Linux、Chrome 构建及 GitHub Release 发布成功；Chrome Web Store 提交动作成功（不代表 Google 审核通过）；VPS 部署 skipped。
-- 最新已发布 GitHub Release：`v0.9.368`。生产 VPS 尚未部署 PR69/本批之后的任何变更。
-- PR71（SYNC01）：跨客户端账号/资料/安全同步；当前分支提交 `c6b260ace767a76816df8f982ffe4b7a05567bcf`，Run #374 源码、全量测试、MySQL 8、Windows/macOS/Linux/Chrome 构建及 Windows/Chrome 产物验证全部成功；PR 尚未合并、未发布、未部署。
-- PR71 覆盖网页/Electron 45 秒轮询、Chrome 扩展 1 分钟后台轮询、用户/学校/班级/学生/家长关系/宠物/学习计划版本变更、会话与令牌撤销、LockQuiz 服务端设备安全版本校验及 account_sync 响应。
-- LockQuiz 原生 Windows 2.99 的客户端消费新 account_sync 字段、密码变更后友好提示/重新配对流程及 Windows 10/11 实机回归仍需独立完成；不能将服务端 API 完成等同原生客户端同步验收完成。
-- PR70 文档分支仍开着；本 PR 将重新整理当前主线台账，后续以合并后的主线文档为准。
+- 最新已发布 GitHub Release：`v0.9.378`。main Run #378 源码、MySQL 8、Windows/macOS/Linux/Chrome 构建、Chrome Web Store 提交动作和 GitHub Release 发布成功；VPS 部署 skipped。
+- PR71（SYNC01）已合并，提交 `8a9a043229b634d30ec0ef939398330b50df39a0`；Run #374/#375 全部检查通过。网页/Electron 45 秒轮询、Chrome 扩展 1 分钟后台轮询、账号/学校/班级/学生/家长关系/宠物/学习计划版本变更、旧会话/令牌/设备凭证撤销已进入 main。
+- PR72 已合并，提交 `85528c0b3095bfe1b0a7556e257956bebb5bdd5a`；Run #377 源码、MySQL 8、Windows/macOS/Linux/Chrome 构建及产物校验通过；新增 LockQuiz 2.99→2.100 补丁工具、输入/输出 manifest 校验及设备安全版本变化后的机器可读重新配对原因。
+- LockQuiz 原生 Windows 2.100 更新包尚未实际生成；当前工作区没有可读取的原生 2.99 更新 ZIP，故只完成补丁工具和合成包测试。原生客户端错误提示/重新配对 UI 与 Windows 10/11 实机回归仍待完成，不能将服务端 API 完成等同原生客户端端到端验收完成。
+- PR70 文档分支已关闭，记录由 PR71/PR72 主线文档更新替代。
+- 最新生产 VPS 状态：未部署本批变更；不将 GitHub Release 视为线上升级。
 - PR37 文档分支已过期（落后 main 111 个提交且仅领先 1 个文档提交），不得直接合并。
 
 ## 持续需求（均保留，具体实现状态以代码及测试核验为准）
