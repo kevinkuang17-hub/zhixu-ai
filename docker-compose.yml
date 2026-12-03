@@ -32,7 +32,7 @@ services:
       context: .
       dockerfile: Dockerfile.wsi-worker
       args:
-        BASE: \${PYTHON_BASE_IMAGE:-python:3.11-slim}
+        BASE: ${PYTHON_BASE_IMAGE:-python:3.11-slim}
     image: zhixu-ai-wsi-worker:0.9.0
     container_name: zhixu-wsi-worker
     restart: unless-stopped
@@ -43,12 +43,12 @@ services:
     environment:
       MYSQL_HOST: zhixu-mysql
       MYSQL_PORT: "3306"
-      MYSQL_DATABASE: \${MYSQL_DATABASE:-zhixu_ai}
-      MYSQL_USER: \${MYSQL_USER:-zhixu_app}
-      MYSQL_PASSWORD: \${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-zhixu_ai}
+      MYSQL_USER: ${MYSQL_USER:-zhixu_app}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
       WSI_ARTIFACT_DIR: /data/wsi
-      WSI_WORKER_POLL_SECONDS: \${WSI_WORKER_POLL_SECONDS:-5}
-      WSI_LOG_LEVEL: \${WSI_LOG_LEVEL:-INFO}
+      WSI_WORKER_POLL_SECONDS: ${WSI_WORKER_POLL_SECONDS:-5}
+      WSI_LOG_LEVEL: ${WSI_LOG_LEVEL:-INFO}
       TZ: Asia/Shanghai
     volumes:
       - zhixu_wsi_data:/data/wsi
