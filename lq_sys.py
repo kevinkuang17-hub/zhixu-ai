@@ -3312,6 +3312,50 @@ def engineering_github_sync_batch_api():
                    results=results), (429 if rate_limited else 200)
 
 
+@app.route('/api/admin/engineering/github-sync/status', methods=['GET'])
+@login_required
+def engineering_github_sync_status_api():
+    if current_user.role != 'admin':
+        abort(403)
+    now = A.get_local_now()
+    linked = ZhixuEngineeringTask.query.filter(
+        ZhixuEngineeringTask.github_repo.isnot(None),
+        ZhixuEngineeringTask.github_pr_number.isnot(None))
+    total = linked.count()
+    retry_waiting = linked.filter(ZhixuEngineeringTask.github_sync_next_retry_at > now).count()
+    failed = linked.filter(ZhixuEngineeringTask.github_sync_failures > 0).count()
+    last_sync = db.session.query(func.max(ZhixuEngineeringTask.github_synced_at)).scalar()
+    lease = db.session.execute(
+        db.text("SELECT expires_at FROM zhixu_job_lease WHERE lease_key = :key"),
+        {"key": "engineering-github-sync"},
+    ).scalar_one_or_none()
+    return jsonify(ok=True, enabled=os.environ.get('ZHIXU_GITHUB_SYNC_ENABLED') == '1',
+                   interval_seconds=max(60, min(3600, int(os.environ.get('ZHIXU_GITHUB_SYNC_INTERVAL', '300') or 300))),
+                   linked_tasks=total, retry_waiting=retry_waiting, failed_tasks=failed,
+                   last_successful_sync=last_sync.isoformat() if last_sync else None,
+                   lease_expires_at=lease.isoformat() if lease else None)
+
+
+@app.route('/api/admin/engineering/tasks/<int:task_id>/retry-github-sync', methods=['POST'])
+@login_required
+def engineering_task_retry_github_sync_api(task_id):
+    if current_user.role != 'admin':
+        abort(403)
+    row = db.session.get(ZhixuEngineeringTask, task_id)
+    if row is None:
+        abort(404)
+    if not row.github_repo or not row.github_pr_number:
+        return jsonify(ok=False, error='github_repo_and_pr_required'), 400
+    row.github_sync_failures = 0
+    row.github_sync_next_retry_at = A.get_local_now()
+    row.updated_by = current_user.id
+    row.updated_at = A.get_local_now()
+    db.session.commit()
+    A.audit('retry_sync', 'engineering', target=row.task_key,
+            detail='管理员手动重新排队 GitHub 同步')
+    return jsonify(ok=True, task_key=row.task_key, retry_queued=True)
+
+
 @app.route('/api/admin/engineering/risks/<int:risk_id>', methods=['PATCH'])
 @login_required
 def engineering_risk_update_api(risk_id):
