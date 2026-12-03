@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}工程治理驾驶舱 · {{ brand }}{% endblock %}
+{% block page_title %}工程治理驾驶舱{% endblock %}
+{% block content %}
+<style>
+.eg-wrap{max-width:1440px;margin:0 auto;padding:22px}
+.eg-hero{padding:24px;border:1px solid var(--border);border-radius:18px;background:linear-gradient(120deg,var(--primary-soft),var(--surface))}
+.eg-kicker{font-size:11px;letter-spacing:.13em;font-weight:800;color:var(--primary)}
+.eg-hero h2{font-size:24px;font-weight:800;color:var(--ink);margin:8px 0}
+.eg-hero p{color:var(--ink-soft);font-size:13px;margin:0}
+.eg-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0}
+.eg-stat,.eg-panel{background:var(--surface);border:1px solid var(--border);border-radius:15px;padding:16px;min-width:0}
+.eg-stat small{color:var(--ink-muted);font-size:12px}.eg-stat strong{display:block;font-size:27px;color:var(--ink);margin-top:5px}
+.eg-panel{margin-top:14px}.eg-panel h3{font-size:15px;font-weight:800;color:var(--ink);margin:0 0 12px}
+.eg-dimensions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.eg-dimension{border:1px solid var(--border);border-radius:12px;padding:13px}
+.eg-dimension strong{display:block;color:var(--ink);font-size:13px}.eg-dimension span{display:block;color:var(--ink-soft);font-size:12px;margin-top:5px;line-height:1.5}
+.eg-stage{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--border)}
+.eg-stage:last-child{border-bottom:0}.eg-stage b{width:34px;height:34px;display:grid;place-items:center;border-radius:10px;background:var(--primary-soft);color:var(--primary);flex:0 0 34px}
+.eg-stage strong{font-size:13px;color:var(--ink)}.eg-stage p{font-size:12px;color:var(--ink-soft);margin:3px 0 0}
+.eg-table{width:100%;border-collapse:collapse;font-size:12px}.eg-table th,.eg-table td{padding:10px 9px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}.eg-table th{color:var(--ink-muted);font-weight:700}.eg-table td{color:var(--ink)}
+.eg-muted{color:var(--ink-muted)!important}.eg-status{display:inline-block;border:1px solid var(--border);border-radius:99px;padding:3px 8px;font-size:11px;white-space:nowrap}
+.eg-note{font-size:12px;color:var(--ink-muted);line-height:1.6}
+@media(max-width:900px){.eg-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.eg-dimensions{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.eg-wrap{padding:12px}.eg-grid,.eg-dimensions{grid-template-columns:1fr}.eg-hero{padding:18px}.eg-table{min-width:700px}}
+</style>
+<div class="eg-wrap">
+  <header class="eg-hero">
+    <div class="eg-kicker">ZHIXU AI · ENGINEERING GOVERNANCE</div>
+    <h2>全局工程治理驾驶舱</h2>
+    <p>以六化管理标准和七级企业进化模型管理全部产品、业务工作空间、客户端、数据与 AI 工程。当前页面读取版本化治理登记文件；不代表生产业务指标已接入。</p>
+  </header>
+
+  {% if not data_loaded %}
+  <div class="alert alert-warning mt-3" role="status">治理登记文件暂不可读取或内容不完整。当前不展示推测数据，请检查应用发布包是否包含 governance 目录。</div>
+  {% endif %}
+
+  <section class="eg-grid" aria-label="治理基线统计">
+    <div class="eg-stat"><small>纳入治理的模块</small><strong>{{ modules|length }}</strong></div>
+    <div class="eg-stat"><small>尚未完成成熟度评估</small><strong>{{ status_counts.not_assessed }}</strong></div>
+    <div class="eg-stat"><small>七级成熟度阶段</small><strong>{{ maturity_levels|length }}</strong></div>
+    <div class="eg-stat"><small>已接入真实数据源的指标</small><strong>{{ integrated_metrics }} / {{ metrics|length }}</strong></div>
+  </section>
+
+  <section class="eg-panel">
+    <h3>工程管理六化</h3>
+    <div class="eg-dimensions">
+      {% for item in dimensions %}
+      <article class="eg-dimension">
+        <strong>{{ item.name }}</strong>
+        <span>必须证据：{{ item.required_evidence|length }} 项</span>
+      </article>
+      {% else %}
+      <p class="eg-note">暂无六化标准数据。</p>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="eg-panel">
+    <h3>企业进化七级</h3>
+    {% for item in maturity_levels %}
+    <div class="eg-stage">
+      <b>L{{ item.level }}</b>
+      <div><strong>{{ item.name }}</strong><p>晋级门槛：{{ item.exit_gate|length }} 项可复核证据</p></div>
+    </div>
+    {% else %}
+    <p class="eg-note">暂无成熟度阶段数据。</p>
+    {% endfor %}
+  </section>
+
+  <section class="eg-panel">
+    <h3>模块成熟度台账</h3>
+    <p class="eg-note">模块必须经过证据评审后才能登记当前等级。未评估模块不预设等级。</p>
+    <div class="table-responsive">
+      <table class="eg-table">
+        <thead><tr><th>模块</th><th>当前等级</th><th>目标等级</th><th>评估状态</th><th>下一步</th></tr></thead>
+        <tbody>
+        {% for item in modules %}
+        <tr>
+          <td>{{ item.name }}</td>
+          <td>{% if item.current_level is not none %}L{{ item.current_level }}{% else %}<span class="eg-muted">未评估</span>{% endif %}</td>
+          <td>L{{ item.target_level }}</td>
+          <td><span class="eg-status">{{ {'not_assessed':'待评估','in_progress':'建设中','evidence_pending':'证据待验','passed':'已通过','blocked':'受阻'}.get(item.assessment_status, '未知') }}</span></td>
+          <td>{{ item.next_action }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="eg-muted">暂无模块登记。</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="eg-panel">
+    <h3>统一指标目录</h3>
+    <p class="eg-note">指标只有在数据源接入、口径核验和权限检查通过后才显示数值。当前尚未接入的指标统一显示“未接入”，不以 0 代替缺失数据。</p>
+    <div class="table-responsive">
+      <table class="eg-table">
+        <thead><tr><th>指标</th><th>计算口径</th><th>数据源</th><th>刷新频率</th><th>接入状态</th><th>当前值</th></tr></thead>
+        <tbody>
+        {% for item in metrics %}
+        <tr>
+          <td>{{ item.name }}</td><td>{{ item.formula }}</td><td>{{ item.source }}</td><td>{{ item.refresh_frequency }}</td>
+          <td><span class="eg-status">{{ '已接入' if item.integration_status == 'integrated' else '未接入' }}</span></td>
+          <td>{% if item.integration_status == 'integrated' and item.value is not none %}{{ item.value }}{% else %}<span class="eg-muted">暂无真实数据</span>{% endif %}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="eg-muted">暂无指标定义。</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <p class="eg-note mt-3">本页为只读治理视图。模块评估、指标接入、任务风险和发布状态仍须通过相应的责任人、证据和审计流程更新。生产部署、权限变更及高影响教育业务操作不在本页自动执行。</p>
+  <div class="mt-3 d-flex gap-2 flex-wrap">
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('admin_system_center') }}">返回系统管理中心</a>
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('zhixu_system_health') }}">系统健康检查</a>
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('zhixu_release_status') }}">发布状态</a>
+  </div>
+</div>
+{% endblock %}
