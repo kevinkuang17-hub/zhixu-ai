@@ -80,7 +80,7 @@ def _nav():
                   'zhixu_system_health', 'aiusage_page', 'oplog', 'download_center', 'admin_system_center'}
 
     groups = []
-    if ep in {'student_portal', 'student_pet', 'student_assignment', 'student_change_password', 'student_exam_results', 'student_mistakes'}:
+    if ep in {'student_portal', 'student_pet', 'student_pet_archive', 'student_assignment', 'student_change_password', 'student_exam_results', 'student_mistakes'}:
         links = [it('student_portal', '我的学习空间', 'bi-backpack2-fill'), it('student_pet', '我的 AI 宠物', 'bi-emoji-smile')]
         groups.append({'key':'student','group':True,'label':'学生学习空间','icon':'bi-backpack2-fill','links':[x for x in links if x],'open':True})
     elif ep in {'parent_portal', 'parent_pets', 'parent_change_password', 'parent_bind_invite', 'parent_leave_request_submit', 'parent_leave_request_cancel', 'parent_exam_results'}:
@@ -2142,7 +2142,9 @@ def parent_pets():
             STUDENT_PET_3D_CODES.get(pet.pet_code, 'ragdoll'),
             pet.level or 1, True, False, '', {}, 'happy') if pet else {})
     return render_template('parent_pets.html', brand=get_brand(), children=children,
-                           pet_devices=_parent_pet_device_options(current_user, children))
+                           pet_devices=_parent_pet_device_options(current_user, children),
+                           pet_choices=STUDENT_PET_CHOICES,
+                           pet_image_codes=STUDENT_PET_IMAGE_CODES)
 
 
 @app.route('/parent/bind', methods=['POST'])
@@ -2348,17 +2350,89 @@ def student_portal():
 
 
 # ═══════ 学校学生 AI 宠物中心（Batch 32-A）═══════
+# School-pet catalogue: original Zhixu species only. Legacy codes remain selectable
+# so existing student profiles continue to render without a data migration.
 STUDENT_PET_CHOICES = {
     'cat': ('奶油猫', '🐱'), 'fox': ('星星狐', '🦊'),
     'panda': ('竹竹熊', '🐼'), 'rabbit': ('棉花兔', '🐰'),
     'unicorn': ('彩虹独角兽', '🦄'), 'whale': ('泡泡鲸', '🐳'),
     'dragon': ('小祥云', '🐉'), 'deer': ('森林鹿', '🦌'),
+    'ragdoll': ('布偶猫', '🐱'), 'orange': ('橘猫', '🐈'),
+    'samoyed': ('萨摩耶', '🐶'), 'corgi': ('柯基', '🐕'),
+    'shiba': ('柴犬', '🐕'), 'piggy': ('小香猪', '🐷'),
+    'bunny': ('小兔', '🐰'), 'hamster': ('仓鼠', '🐹'),
+    'duck': ('小鸭', '🐤'), 'penguin': ('小企鹅', '🐧'),
+    'redpanda': ('小熊猫', '🦊'), 'koala': ('考拉', '🐨'),
+    'seal': ('小海豹', '🦭'), 'alpaca': ('羊驼', '🦙'),
+    'qilin': ('麒麟', '🦌'), 'phoenix': ('凤凰', '🦅'),
+    'azure': ('青龙', '🐉'), 'whitetiger': ('白虎', '🐯'),
+    'vermilion': ('朱雀', '🐦'), 'xuanwu': ('玄武', '🐢'),
+    'baize': ('白泽', '🐐'), 'pixiu': ('貔貅', '🦁'),
+    'hedgehog': ('小刺猬', '🦔'), 'squirrel': ('小松鼠', '🐿️'),
+    'fawn': ('小鹿', '🦌'), 'monkey': ('小猴', '🐒'),
+    'otter': ('小海獭', '🦦'), 'lion': ('小狮子', '🦁'),
+    'kun': ('鲲', '🐋'), 'jiuwei': ('九尾狐', '🦊'),
+    'capybara': ('卡皮巴拉', '🦫'), 'blackcat': ('小黑猫', '🐈‍⬛'),
+    'owl': ('猫头鹰', '🦉'), 'raccoon': ('小浣熊', '🦝'),
+    'axolotl': ('六角恐龙', '🦎'), 'sloth': ('树懒', '🦥'),
+    'dino': ('小恐龙', '🦖'), 'dolphin': ('小海豚', '🐬'),
+    'nian': ('年兽', '🦁'), 'west_highland': ('西高地', '🐶'),
+    'bichon': ('比熊', '🐩'), 'border_collie': ('边牧', '🐕'),
+    'golden': ('金毛', '🐕'), 'husky': ('哈士奇', '🐺'),
+    'tabby': ('虎斑猫', '🐈'), 'winter_hamster': ('银狐仓鼠', '🐹'),
+    'persian': ('波斯猫', '🐈'), 'angora': ('安哥拉兔', '🐇'),
+    'suanni': ('狻猊', '🦁'), 'succulent': ('多肉精灵', '🌱'),
 }
-STUDENT_PET_3D_CODES = {
-    'cat': 'ragdoll', 'fox': 'fox', 'panda': 'panda',
-    'rabbit': 'bunny', 'unicorn': 'unicorn', 'whale': 'dolphin',
+
+STUDENT_PET_3D_CODES = {code: code for code in STUDENT_PET_CHOICES}
+STUDENT_PET_3D_CODES.update({
+    'cat': 'ragdoll', 'rabbit': 'bunny', 'whale': 'dolphin',
     'dragon': 'azure', 'deer': 'fawn',
+})
+
+# Art files are owned by Zhixu and live in static/pets/<species>/lv1.webp.
+STUDENT_PET_IMAGE_CODES = {
+    code: code for code in (
+        'alpaca', 'angora', 'azure', 'bichon', 'border_collie', 'bunny',
+        'corgi', 'duck', 'golden', 'hamster', 'husky', 'orange', 'persian',
+        'pixiu', 'ragdoll', 'redpanda', 'samoyed', 'shiba', 'suanni',
+        'succulent', 'tabby', 'unicorn', 'vermilion', 'west_highland',
+        'whitetiger', 'winter_hamster'
+    )
 }
+STUDENT_PET_IMAGE_CODES.update({
+    'cat': 'ragdoll', 'rabbit': 'bunny', 'dragon': 'azure',
+})
+
+# The themed collections intentionally overlap (e.g. a seal belongs to both
+# Shanhai and Water). Counts are calculated from the actual catalogue entries.
+STUDENT_PET_CATEGORIES = [
+    {'code': 'blindbox', 'name': '盲盒/隐藏款', 'icon': '🎁',
+     'codes': ['nian', 'suanni', 'succulent', 'pixiu']},
+    {'code': 'myth', 'name': '国风神兽', 'icon': '🐉',
+     'codes': ['qilin', 'phoenix', 'azure', 'whitetiger', 'vermilion', 'xuanwu', 'baize', 'dragon']},
+    {'code': 'green', 'name': '绿野部落', 'icon': '🌳',
+     'codes': ['hedgehog', 'squirrel', 'fawn', 'monkey', 'capybara', 'panda',
+               'blackcat', 'owl', 'raccoon', 'sloth', 'dino', 'west_highland',
+               'bichon', 'border_collie', 'golden', 'husky', 'tabby',
+               'winter_hamster', 'ragdoll', 'orange', 'samoyed', 'corgi',
+               'shiba', 'piggy', 'bunny', 'hamster', 'duck', 'penguin',
+               'redpanda', 'koala', 'lion', 'deer']},
+    {'code': 'dogs', 'name': '萌犬天团', 'icon': '🐕',
+     'codes': ['samoyed', 'corgi', 'shiba', 'west_highland', 'bichon',
+               'border_collie', 'golden', 'husky']},
+    {'code': 'cats', 'name': '软萌喵星', 'icon': '🐈',
+     'codes': ['ragdoll', 'orange', 'blackcat', 'tabby', 'persian', 'cat']},
+    {'code': 'shanhai', 'name': '山海灵宠', 'icon': '🏞️',
+     'codes': ['redpanda', 'fox', 'koala', 'seal', 'alpaca', 'otter',
+               'jiuwei', 'angora', 'unicorn']},
+    {'code': 'zodiac', 'name': '生肖萌宝', 'icon': '🐭',
+     'codes': ['piggy', 'bunny', 'hamster', 'duck', 'penguin', 'squirrel',
+               'fawn', 'monkey', 'capybara', 'panda', 'owl', 'raccoon', 'rabbit']},
+    {'code': 'water', 'name': '水中伙伴', 'icon': '🌊',
+     'codes': ['seal', 'otter', 'kun', 'dolphin', 'axolotl', 'xuanwu',
+               'whale', 'penguin']},
+]
 
 
 def _student_pet_context():
@@ -2476,11 +2550,55 @@ def student_pet():
         source_id=A.get_local_now().date().isoformat()).first() is not None
     return render_template('student_pet.html', brand=get_brand(),
         student=student, school=school, classroom=classroom, pet=pet,
-        pet_choices=STUDENT_PET_CHOICES, events=events,
+        pet_choices=STUDENT_PET_CHOICES, pet_categories=STUDENT_PET_CATEGORIES,
+        pet_image_codes=STUDENT_PET_IMAGE_CODES, events=events,
+        active_pet_category=next((category['code'] for category in STUDENT_PET_CATEGORIES
+                                  if pet.pet_code in category['codes']), 'green'),
         today_cared=today_cared, progress_percent=(pet.experience % 10) * 10,
         experience_to_next=10 - (pet.experience % 10),
         pet_look3d=A.LQP2.look3d(STUDENT_PET_3D_CODES.get(pet.pet_code, 'ragdoll'),
             pet.level or 1, True, False, '', {}, 'happy'))
+
+
+@app.route('/student/pet/archive', methods=['GET'])
+@login_required
+def student_pet_archive():
+    """Read-only, paginated growth archive for the authenticated school student."""
+    if current_user.is_initial_password:
+        return redirect(url_for('student_change_password'))
+    student, school, classroom = _student_pet_context()
+    pet = _student_pet_ensure_profile(student)
+    if pet.school_id != student.school_id or pet.class_id != student.class_id:
+        pet.school_id, pet.class_id = student.school_id, student.class_id
+        db.session.commit()
+    try:
+        page = max(1, min(500, int(request.args.get('page') or 1)))
+    except (TypeError, ValueError):
+        page = 1
+    base_query = ZhixuStudentPetEvent.query.filter_by(
+        student_id=student.id, school_id=school.id)
+    record_count = base_query.count()
+    total_pages = max(1, (record_count + 19) // 20)
+    page = min(page, total_pages)
+    events = base_query.order_by(
+        ZhixuStudentPetEvent.created_at.desc(),
+        ZhixuStudentPetEvent.id.desc()
+    ).offset((page - 1) * 20).limit(20).all()
+    first_event = base_query.order_by(
+        ZhixuStudentPetEvent.created_at.asc(),
+        ZhixuStudentPetEvent.id.asc()
+    ).first()
+    return render_template(
+        'student_pet_archive.html', brand=get_brand(), student=student,
+        school=school, classroom=classroom, pet=pet, events=events,
+        record_count=record_count, page=page, total_pages=total_pages,
+        first_event=first_event,
+        pet_choice=STUDENT_PET_CHOICES.get(pet.pet_code, ('小伙伴', '🐾')),
+        pet_image_code=STUDENT_PET_IMAGE_CODES.get(pet.pet_code, ''),
+        pet_look3d=A.LQP2.look3d(
+            STUDENT_PET_3D_CODES.get(pet.pet_code, 'ragdoll'),
+            pet.level or 1, True, False, '', {}, 'happy')
+    )
 
 
 
@@ -2804,7 +2922,8 @@ def school_pets(school_id):
     return render_template('school_pets.html', brand=get_brand(), school=school,
         classes=classes, selected=classroom, students=students,
         pet_by_student=pet_by_student, activities=activities,
-        activity_nonce=nonce, pet_choices=STUDENT_PET_CHOICES)
+        activity_nonce=nonce, pet_choices=STUDENT_PET_CHOICES,
+        pet_image_codes=STUDENT_PET_IMAGE_CODES)
 
 
 @app.route('/student/change-password', methods=['GET', 'POST'])
@@ -5303,7 +5422,7 @@ def _student_role_gate():
         session.clear()
         return redirect(url_for('login'))
     allowed = {
-        'student_portal', 'student_pet', 'student_change_password', 'student_assignment',
+        'student_portal', 'student_pet', 'student_pet_archive', 'student_change_password', 'student_assignment',
         'student_mistakes', 'student_exam_results', 'student_learning_plan',
         'client_account_sync', 'student_api_me', 'student_api_assignments', 'student_api_submit',
         'student_api_learning_report', 'student_api_mistakes', 'student_api_learning_plan',
