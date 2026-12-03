@@ -201,7 +201,7 @@ class ZhixuEngineeringRisk(db.Model):
     owner_user_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='SET NULL'), nullable=True, index=True)
     status = db.Column(db.String(24), nullable=False, default='open', index=True)
     linked_task_key = db.Column(db.String(40), db.ForeignKey('zhixu_engineering_task.task_key', ondelete='SET NULL'), nullable=True)
-    resolution = db.Column(db.Text, nullable=False, default='')
+    resolution = db.Column(db.Text, nullable=True, default='')
     resolved_at = db.Column(db.DateTime)
     resolved_by = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
     created_by = db.Column(db.Integer, nullable=False)
