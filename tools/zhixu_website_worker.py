@@ -147,6 +147,28 @@ def claim_next_job(engine, worker_id: str, now: datetime | None = None):
                     (t.authorization_expires_at IS NOT NULL AND t.authorization_expires_at < :now))
         """), {"now": now})
         conn.execute(text("""
+            UPDATE zhixu_website_capture_job j
+            JOIN zhixu_website_capture_target t ON t.id = j.target_id
+               SET j.status = 'cancelled',
+                   j.error_code = 'authorization_unavailable',
+                   j.error_summary = '参考站点授权已撤销或过期，任务已停止。',
+                   j.finished_at = :now, j.updated_at = :now,
+                   j.worker_id = NULL, j.lease_expires_at = NULL
+             WHERE j.status = 'running' AND j.lease_expires_at <= :now
+               AND (t.is_active = 0 OR
+                    (t.authorization_expires_at IS NOT NULL AND t.authorization_expires_at < :now))
+        """), {"now": now})
+        conn.execute(text("""
+            UPDATE zhixu_website_capture_job
+               SET status = 'cancelled',
+                   error_code = 'cancelled_after_worker_loss',
+                   error_summary = '管理员已请求停止，工作进程租约到期后自动结束。',
+                   finished_at = :now, updated_at = :now,
+                   worker_id = NULL, lease_expires_at = NULL
+             WHERE status = 'running' AND lease_expires_at <= :now
+               AND cancel_requested_at IS NOT NULL
+        """), {"now": now})
+        conn.execute(text("""
             UPDATE zhixu_website_capture_job
                SET status = 'failed',
                    error_code = 'worker_attempts_exhausted',
