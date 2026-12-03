@@ -63,7 +63,8 @@ def _nav():
                 'active': (ep == ep_) or bool(match and any(ep.startswith(m) for m in match.split('|')))}
 
     portal = {'key': 'portal', 'group': False, 'links': [
-        it('app_portal', '应用门户', 'bi-grid-1x2-fill')
+        it('app_portal', '应用门户', 'bi-grid-1x2-fill'),
+        it('desktop_home', '电脑学习助手', 'bi-pc-display')
     ]}
     teacher_eps = {'zhixu_teacher_workbench', 'teacher_lesson_planner', 'teacher_question_generator',
                    'teacher_question_bank', 'teacher_assignment_center', 'teacher_learning_analytics'}
