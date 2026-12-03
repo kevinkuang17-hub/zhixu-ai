@@ -2475,7 +2475,7 @@ def zhixu_release_status():
 @login_required
 def zhixu_teacher_workbench():
     """Private teacher dashboard; every metric is scoped to the signed-in owner."""
-    if current_user.role == 'student':
+    if current_user.role in ('student', 'parent'):
         abort(403)
     owner_id = int(current_user.id)
     now = A.get_local_now()
@@ -3379,6 +3379,8 @@ def admin_downloads():
 @app.route('/grading')
 @login_required
 def grading_center():
+    if current_user.role in ('student', 'parent'):
+        abort(403)
     if not (current_user.has_perm('grading.use') or current_user.has_perm('grading.review')) and current_user.role != 'admin':
         abort(403)
     return render_template('grading_center.html', public_url=(os.environ.get('LQ_PUBLIC_URL') or 'https://portal.aikstar.com').rstrip('/'))
@@ -3731,6 +3733,8 @@ def app_portal():
     """Unified app launcher with role-aware school and student workspaces."""
     if current_user.role == 'student':
         return redirect(url_for('student_portal'))
+    if current_user.role == 'parent':
+        return redirect(url_for('parent_portal'))
     can_learning = current_user.has_perm('lockquiz.view')
     can_pets = current_user.has_perm('lqfam.view') or current_user.has_perm('lockquiz.view') or current_user.role == 'admin'
     can_grading = current_user.has_perm('grading.use') or current_user.role == 'admin'
