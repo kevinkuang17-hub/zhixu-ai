@@ -273,6 +273,7 @@ class ZhixuWebsiteCaptureJob(db.Model):
     max_depth = db.Column(db.SmallInteger, nullable=False, default=2)
     probe_interactions = db.Column(db.Boolean, nullable=False, default=False)
     screenshots_enabled = db.Column(db.Boolean, nullable=False, default=False)
+    demo_data_confirmed = db.Column(db.Boolean, nullable=False, default=False)
     status = db.Column(db.String(24), nullable=False, default='queued', index=True)
     progress_total = db.Column(db.SmallInteger, nullable=False, default=0)
     progress_completed = db.Column(db.SmallInteger, nullable=False, default=0)
