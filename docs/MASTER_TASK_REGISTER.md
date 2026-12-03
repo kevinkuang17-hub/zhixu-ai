@@ -287,3 +287,13 @@
 - 新增隔离 Chromium Worker：MySQL `FOR UPDATE SKIP LOCKED` 领取、180 秒租约心跳、3 次退避重试、DNS 公网校验与 IP pinning、robots.txt 和同源/路径拦截、协作取消、页面元数据/指纹/截图索引入库。
 - 新增管理员结果页、截图预览和 JSON manifest 下载；独立 Dockerfile/Compose Worker 服务已接入。PR CI 待最终核验；未部署 VPS、未执行生产数据库迁移、未进行 OurTeacher 实站采集。
 
+
+
+## Batch 57 — 统一业务系统租户权限边界加固（开发 PR）
+
+- 对统一学校访问入口 `_school_access` 增加全局身份与学校成员身份双重校验。
+- 即使学生/家长账号存在错误或历史遗留的 active membership，也不得继承教师/学校管理员工作区权限。
+- 非平台管理员必须具备当前学校 active membership；成员角色仅允许 teacher / school_admin；调用方指定 roles 时继续执行最小权限约束。
+- 平台 admin 保留跨学校管理入口；无效/停用学校仍返回 404；未授权成员返回 403。
+- 更新学校业务契约测试；复用现有 MySQL membership 表，无新表、无 SQLite、无迁移。
+- CI 与合并前验证待执行；生产 VPS 未部署。

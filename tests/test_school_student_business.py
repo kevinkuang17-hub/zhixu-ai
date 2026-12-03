@@ -519,7 +519,9 @@ class SchoolStudentBusinessTests(unittest.TestCase):
         access = self.source("_school_access")
         self.assertIn("school.status != 'active'", access)
         self.assertIn("school_id=school.id, user_id=current_user.id, status='active'", access)
-        self.assertIn("if not membership or (roles and membership.role not in roles):", access)
+        self.assertIn("if current_user.role in ('student', 'parent'):", access)
+        self.assertIn("membership.role not in ('teacher', 'school_admin')", access)
+        self.assertIn("if roles and membership.role not in roles:", access)
         self.assertIn("return school, membership", access)
 
 
