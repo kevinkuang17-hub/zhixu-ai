@@ -7,6 +7,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = ROOT / "governance" / "zhixu-engineering-standard.json"
+MATURITY_REGISTER = ROOT / "governance" / "module-maturity-register.json"
+METRIC_CATALOG = ROOT / "governance" / "metric-catalog.json"
 DOCS = {
     "global": ROOT / "docs" / "GLOBAL_ENGINEERING_GOVERNANCE.md",
     "maturity": ROOT / "docs" / "ENTERPRISE_EVOLUTION_MODEL.md",
@@ -42,6 +44,27 @@ def validate() -> list[str]:
     if any(not item.get("exit_gate") for item in levels if isinstance(item, dict)):
         errors.append("every maturity level must have at least one exit gate")
 
+    for path, key in ((MATURITY_REGISTER, "modules"), (METRIC_CATALOG, "metrics")):
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+            entries = payload.get(key, [])
+            ids = [item.get("module_id" if key == "modules" else "metric_id") for item in entries]
+            if not entries or any(not value for value in ids) or len(ids) != len(set(ids)):
+                errors.append(f"{path.name} must contain non-empty entries with unique IDs")
+            if key == "modules":
+                allowed = {"not_assessed", "in_progress", "evidence_pending", "passed", "blocked"}
+                for item in entries:
+                    if item.get("assessment_status") not in allowed:
+                        errors.append(f"invalid maturity status for {item.get('module_id')}")
+                    if item.get("assessment_status") == "not_assessed" and item.get("current_level") is not None:
+                        errors.append(f"unassessed module cannot claim current_level: {item.get('module_id')}")
+            else:
+                for item in entries:
+                    if item.get("integration_status") != "integrated" and item.get("value") is not None:
+                        errors.append(f"unintegrated metric cannot claim a value: {item.get('metric_id')}")
+        except Exception as exc:
+            errors.append(f"invalid {path.name}: {exc}")
+
     for name, path in DOCS.items():
         if not path.is_file() or not path.read_text(encoding="utf-8").strip():
             errors.append(f"missing or empty governance artifact: {path.relative_to(ROOT)}")
@@ -73,4 +96,4 @@ if __name__ == "__main__":
         for failure in failures:
             print("FAIL:", failure)
         raise SystemExit(1)
-    print("Global engineering governance baseline: OK (six dimensions, seven maturity levels, required artifacts).")
+    print("Global engineering governance baseline: OK (six dimensions, seven maturity levels, module register, metric catalog, required artifacts).")
