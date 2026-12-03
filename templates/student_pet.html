@@ -1,34 +1,5 @@
 {% extends "base.html" %}
-{% block title %}我的 AI 宠物 · {{ brand }}
-<script src="{{ url_for('static', filename='vendor/three/three.min.js') }}?v=149"></script>
-<script src="{{ url_for('static', filename='pet3d.js') }}?v=3110"></script>
-<script>
-(function () {
-  var el = document.getElementById('student-pet-3d');
-  if (!el || !window.Pet3D || !Pet3D.ok()) return;
-  var fallback = el.textContent;
-  var handle = null;
-  try {
-    var look = JSON.parse(el.getAttribute('data-look') || '{}');
-    el.textContent = '';
-    handle = Pet3D.mount(el, look, {
-      zoom: 1.08,
-      drag: true,
-      sway: true,
-      onTap: function () { if (handle) handle.play('happy'); }
-    });
-    if (!handle) el.textContent = fallback;
-    else handle.play('happy');
-  } catch (e) {
-    el.textContent = fallback;
-  }
-  window.addEventListener('pagehide', function () {
-    if (handle) handle.destroy();
-    handle = null;
-  });
-})();
-</script>
-{% endblock %}
+{% block title %}我的 AI 宠物 · {{ brand }}{% endblock %}
 {% block page_title %}我的 AI 宠物{% endblock %}
 {% block content %}
 <style>
@@ -96,4 +67,33 @@
     {% endfor %}
   </section>
 </div>
+
+<script src="{{ url_for('static', filename='vendor/three/three.min.js') }}?v=149"></script>
+<script src="{{ url_for('static', filename='pet3d.js') }}?v=3110"></script>
+<script>
+(function () {
+  var el = document.getElementById('student-pet-3d');
+  if (!el || !window.Pet3D || !Pet3D.ok()) return;
+  var fallback = el.textContent;
+  var handle = null;
+  try {
+    var look = JSON.parse(el.getAttribute('data-look') || '{}');
+    el.textContent = '';
+    handle = Pet3D.mount(el, look, {
+      zoom: 1.08,
+      drag: true,
+      sway: true,
+      onTap: function () { if (handle) handle.play('happy'); }
+    });
+    if (!handle) el.textContent = fallback;
+    else handle.play('happy');
+  } catch (e) {
+    el.textContent = fallback;
+  }
+  window.addEventListener('pagehide', function () {
+    if (handle) handle.destroy();
+    handle = null;
+  });
+})();
+</script>
 {% endblock %}
