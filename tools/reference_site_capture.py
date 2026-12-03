@@ -289,9 +289,41 @@ async def _state_snapshot(page, label: str, state_key: str) -> dict:
         .filter(visible).map(text).slice(0, 30);
       const headings = [...document.querySelectorAll('h1,h2,h3,[role="heading"]')]
         .filter(visible).map(el => text(el)).filter(Boolean).slice(0, 100);
+      const links = [...document.querySelectorAll('a[href]')].filter(visible).slice(0,100).map(a => ({href:a.href,label:text(a)}));
       return {state_label:label,state_key:stateKey,url:location.href,
-        dialogs,tabs,expanded,headings};
+        dialogs,tabs,expanded,headings,links};
     }""", {"label": label, "stateKey": state_key})
+
+
+async def _scroll_page(page, max_steps: int, delay_ms: int) -> dict:
+    """Scroll in bounded viewport increments to trigger lazy-loaded sections/assets."""
+    metrics = await page.evaluate(
+        "() => ({height:document.documentElement.scrollHeight, viewport:innerHeight})"
+    )
+    height = max(0, int(metrics.get("height") or 0))
+    viewport = max(1, int(metrics.get("viewport") or 1))
+    positions = []
+    for step in range(max_steps):
+        current_height = await page.evaluate("() => document.documentElement.scrollHeight")
+        max_y = max(0, int(current_height) - viewport)
+        y = min(step * viewport, max_y)
+        if positions and y == positions[-1]:
+            break
+        await page.evaluate("(y) => window.scrollTo(0, y)", y)
+        await page.wait_for_timeout(delay_ms)
+        positions.append(y)
+        if y >= max_y:
+            break
+    final_height = int(await page.evaluate("() => document.documentElement.scrollHeight"))
+    await page.evaluate("() => window.scrollTo(0, 0)")
+    return {
+        "initial_document_height": height,
+        "final_document_height": final_height,
+        "viewport_height": viewport,
+        "scroll_positions": positions,
+        "steps": len(positions),
+        "bottom_reached": bool(positions and positions[-1] >= max(0, final_height - viewport)),
+    }
 
 
 async def _page_inventory(page, url: str, allow: set[str], prefixes: tuple[str, ...]) -> dict:
@@ -468,7 +500,9 @@ async def collect(args):
                     })
                     continue
                 await page.wait_for_timeout(min(args.settle_ms, 3000))
+                scroll_capture = await _scroll_page(page, args.max_scroll_steps, args.scroll_step_delay_ms)
                 observed = await _page_inventory(page, url, allow, prefixes)
+                observed["scroll_capture"] = scroll_capture
                 filename = safe_filename(url)
                 if args.demo_data_confirmed:
                     screenshot = f"{filename}.png"
@@ -542,6 +576,17 @@ async def collect(args):
                                 state["screenshot_reference"] = state_image
                             else:
                                 state["screenshot_reference"] = None
+                            state_links = []
+                            for link in state.get("links", []):
+                                try:
+                                    href = normalize_url(link.get("href", ""))
+                                except ValueError:
+                                    continue
+                                if allowed_url(href, allow, prefixes):
+                                    state_links.append({"href": href, "label": redact_text(link.get("label", ""))})
+                                    if depth < args.max_depth and href not in visited:
+                                        queue.append((href, depth + 1))
+                            state["links"] = state_links
                             observed["captured_states"].append(redact_metadata(state))
                             candidate["probe_result"] = "captured"
                             await page.goto(url, wait_until="domcontentloaded", timeout=args.timeout_ms)
@@ -579,6 +624,7 @@ async def collect(args):
         "capture_options": {
             "probe_interactions": bool(args.probe_interactions),
             "max_interactions": args.max_interactions,
+            "max_scroll_steps": args.max_scroll_steps,
             "screenshots_enabled": bool(args.demo_data_confirmed),
         },
         "records": records,
@@ -635,6 +681,8 @@ def main():
     parser.add_argument("--probe-interactions", action="store_true")
     parser.add_argument("--max-interactions", type=int, default=8)
     parser.add_argument("--interaction-settle-ms", type=int, default=350)
+    parser.add_argument("--max-scroll-steps", type=int, default=12)
+    parser.add_argument("--scroll-step-delay-ms", type=int, default=120)
     parser.add_argument("--demo-data-confirmed", action="store_true")
     parser.add_argument("--compare-to")
     parser.add_argument("--target-manifest")
@@ -646,6 +694,8 @@ def main():
         parser.error("viewport is outside safe bounds")
     if not 0 <= args.max_interactions <= 20:
         parser.error("--max-interactions must be 0..20")
+    if not 1 <= args.max_scroll_steps <= 30 or not 50 <= args.scroll_step_delay_ms <= 1000:
+        parser.error("--max-scroll-steps must be 1..30 and --scroll-step-delay-ms must be 50..1000")
     if args.wait_for_manual_login and not args.headed:
         parser.error("--wait-for-manual-login requires --headed")
     result = asyncio.run(collect(args))
