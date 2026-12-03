@@ -11,7 +11,9 @@
       <div class="fw-bold">{{ u.display_name or u.username }}</div>
       <span class="text-muted small">{{ u.username }} · ID {{ u.id }}</span>
       <select class="form-select" name="role" style="max-width:190px">
-        <option value="user" {% if u.role!='admin' %}selected{% endif %}>普通账号</option>
+        <option value="user" {% if u.role=='user' %}selected{% endif %}>普通账号</option>
+        <option value="student" {% if u.role=='student' %}selected{% endif %}>学生账号</option>
+        <option value="parent" {% if u.role=='parent' %}selected{% endif %}>家长账号</option>
         <option value="admin" {% if u.role=='admin' %}selected{% endif %}>超级管理员</option>
       </select>
       <label class="form-check"><input class="form-check-input" type="checkbox" name="login_disabled" value="1" {% if u.login_disabled %}checked{% endif %}> 禁止登录</label>
