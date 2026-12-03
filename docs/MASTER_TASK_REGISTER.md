@@ -219,3 +219,15 @@
 - PR Run #47102681584：269 项测试通过，MySQL 8 schema 通过，Windows/Linux/Chrome 构建通过；macOS 构建任务当时处于排队状态。此前同一代码变更的 Run #47102109090 中 macOS 构建和跨平台产物验证通过；该次运行没有包含最后追加的测试文件。
 - 合并后 main CI 待核验；VPS 未部署。
 - 后续待办：考勤真实浏览器端到端测试、审批通知推送、按日期范围导出、批量考勤操作审计和学校端汇总分析。
+
+
+
+## PET02 — 授权参考网站采集器（首个 CLI 实现）
+
+- 当前分支：`feat/ai-pet-center-experience`；PR #89（draft，base main）。
+- 已新增 `tools/reference_site_capture.py`：Playwright Chromium 只读采集 CLI；显式 origin 白名单、可选路径前缀、页面数/深度/视口/超时上限；拦截白名单外请求；尊重 robots.txt，无法读取时失败关闭。
+- 输出 manifest、逐页 JSON、截图；提取可见 DOM 区块、导航链接、控件标签、基础视觉 token、允许来源资源元数据；不读取表单值、Cookie、LocalStorage、SessionStorage，不接收认证凭据。
+- 已新增安全策略单测 `tests/test_reference_site_capture.py`、独立可选依赖 `requirements-reference-capture.txt` 和使用文档 `docs/REFERENCE_SITE_CAPTURE.md`。生产 Docker 镜像未引入 Playwright/Chromium。
+- 状态：源码已提交到 PR 分支；尚未运行 CI/本地浏览器测试，不能标记测试通过；尚未连接 OurTeacher 实站，也未采集其真实页面。
+- 后续：检查 CI；修复测试问题；获得参考域名与页面路径的访问授权后进行小范围采集；审核采集清单；再开发管理后台任务、资源许可登记、页面映射及视觉差异报告。
+- 限制：不绕过登录/验证码/付费墙/反爬与访问控制；不复制第三方专有源代码或未授权素材。采集器不是任意 URL 代理。
