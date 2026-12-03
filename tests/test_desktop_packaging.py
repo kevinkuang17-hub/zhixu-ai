@@ -24,7 +24,7 @@ class DesktopPackagingTests(unittest.TestCase):
         # immediately before installation when directory selection is enabled.
         self.assertFalse(nsis["oneClick"])
         self.assertTrue(nsis["allowToChangeInstallationDirectory"])
-        self.assertEqual(build["productName"], "知序 AI")
+        self.assertEqual(build["productName"], "知序 AI 电脑学习助手")
         self.assertFalse(nsis["perMachine"])
         self.assertTrue(nsis["createDesktopShortcut"])
         self.assertTrue(nsis["createStartMenuShortcut"])
@@ -108,13 +108,12 @@ class DesktopPackagingTests(unittest.TestCase):
         self.assertIn("chrome.storage.local.set({ locale: extLocale }", source)
         self.assertIn("translatePanel()", source)
 
-    def test_parent_login_uses_unified_brand_and_shared_theme_selector(self):
+    def test_parent_login_uses_zhixu_brand_and_shared_theme_selector(self):
         login = (ROOT / "templates/login.html").read_text(encoding="utf-8")
         auth = (ROOT / "templates/auth_base.html").read_text(encoding="utf-8")
         self.assertIn("zhixu-logo.svg", login)
-        self.assertIn("统一登录", login)
-        self.assertIn("登录知序 AI", login)
-        self.assertNotIn("家长登录", login)
+        self.assertIn("{{ APP_NAME }}", login)
+        self.assertIn("家长登录", login)
         self.assertIn("进入家长中心", login)
         self.assertNotIn("进入家庭答题", login)
         self.assertIn("zhixu_themes.css", auth)

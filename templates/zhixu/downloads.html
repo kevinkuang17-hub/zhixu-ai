@@ -1,11 +1,39 @@
 {% extends "base.html" %}
-{% block title %}下载知序 AI 桌面客户端{% endblock %}
+{% block title %}知序 AI 电脑学习助手 · 官方下载{% endblock %}
 {% block content %}
-<style>.dl-wrap{max-width:980px;margin:28px auto;padding:24px}.dl-hero{background:linear-gradient(135deg,#eff6ff,#f5f3ff);border:1px solid #dbeafe;border-radius:24px;padding:32px}.dl-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-top:22px}.dl-card{background:white;border:1px solid #e5e7eb;border-radius:18px;padding:22px}.dl-btn{display:inline-block;background:#2563eb;color:white!important;padding:11px 18px;border-radius:12px;text-decoration:none;font-weight:700}.dl-muted{color:#64748b;font-size:13px}</style>
-<div class="dl-wrap"><section class="dl-hero"><div style="font-size:42px">📚🐾</div><h1>知序 AI 桌面客户端</h1><p>在电脑上使用独立窗口访问知序 AI。客户端连接同一套在线服务，网页端更新后无需重新安装即可使用最新功能。首次启动时输入你的知序 AI 网站地址。</p><span class="dl-muted">版本 0.6.0 · Windows / macOS / Linux</span></section>
-<div class="dl-grid">
-<div class="dl-card"><h3>🪟 Windows</h3><p class="dl-muted">Windows 10 / 11 · x64</p>{% if desktop_files.windows %}<a class="dl-btn" href="{{ url_for('zhixu_desktop_download', filename=desktop_files.windows) }}">下载 Windows 安装包</a>{% else %}<p class="dl-muted">安装包尚未发布，请稍后访问。</p>{% endif %}</div>
-<div class="dl-card"><h3>🍎 macOS</h3><p class="dl-muted">macOS · DMG</p>{% if desktop_files.mac %}<a class="dl-btn" href="{{ url_for('zhixu_desktop_download', filename=desktop_files.mac) }}">下载 macOS 安装包</a>{% else %}<p class="dl-muted">安装包尚未发布，请稍后访问。</p>{% endif %}</div>
-<div class="dl-card"><h3>🐧 Linux</h3><p class="dl-muted">AppImage / DEB</p>{% if desktop_files.linux %}<a class="dl-btn" href="{{ url_for('zhixu_desktop_download', filename=desktop_files.linux) }}">下载 Linux 客户端</a>{% else %}<p class="dl-muted">安装包尚未发布，请稍后访问。</p>{% endif %}</div>
-</div><p class="dl-muted" style="margin-top:20px">提示：桌面客户端是在线服务的桌面入口，需要网络连接及有效账号。请仅从本网站下载官方安装包。</p></div>
+<style>
+.zhixu-download{--zd-blue:#2563eb;--zd-ink:#172554;--zd-muted:#64748b;max-width:1160px;margin:0 auto;padding:26px 22px 64px;color:var(--bs-body-color)}
+.zd-hero{position:relative;overflow:hidden;border:1px solid #dbeafe;border-radius:28px;padding:clamp(26px,5vw,54px);background:radial-gradient(circle at 88% 18%,#bfdbfe 0,transparent 28%),linear-gradient(125deg,#eff6ff,#f8faff 58%,#eef2ff)}
+.zd-brand{display:flex;align-items:center;gap:14px;margin-bottom:26px}.zd-logo{width:58px;height:58px;object-fit:contain;border-radius:16px;background:#fff;padding:5px;box-shadow:0 8px 24px #1e40af18}
+.zd-kicker{font-size:12px;font-weight:800;letter-spacing:.12em;color:#1d4ed8}.zd-hero h1{font-size:clamp(30px,4.8vw,48px);line-height:1.15;letter-spacing:-.04em;color:#172554;font-weight:850;margin:8px 0 14px}.zd-hero p{max-width:720px;color:#475569;font-size:16px;line-height:1.8;margin:0}
+.zd-tags{display:flex;flex-wrap:wrap;gap:9px;margin-top:22px}.zd-tag{background:#ffffffc9;border:1px solid #dbeafe;border-radius:999px;padding:7px 12px;font-size:12px;color:#1e40af;font-weight:650}
+.zd-section{margin-top:34px}.zd-section h2{font-size:23px;font-weight:800;color:var(--zd-ink);margin:0 0 7px}.zd-sub{color:var(--zd-muted);font-size:14px;line-height:1.7;margin:0 0 18px}
+.zd-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.zd-card{height:100%;background:var(--bs-body-bg,#fff);border:1px solid var(--bs-border-color,#e2e8f0);border-radius:20px;padding:22px;box-shadow:0 8px 26px #0f172a08}.zd-card.primary{border:2px solid #93c5fd;box-shadow:0 12px 32px #2563eb12}.zd-card-head{display:flex;align-items:center;gap:12px;margin-bottom:16px}.zd-os{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:#eff6ff;color:#1d4ed8;font-size:23px}.zd-card h3{font-size:18px;font-weight:800;margin:0 0 3px}.zd-meta{font-size:12px;color:var(--zd-muted)}.zd-status{display:inline-flex;border-radius:999px;background:#dcfce7;color:#166534;padding:5px 9px;font-size:11px;font-weight:800;margin:3px 0 12px}.zd-status.pending{background:#f1f5f9;color:#64748b}.zd-dl{display:block;text-align:center;text-decoration:none!important;border-radius:12px;background:#2563eb;color:white!important;font-weight:800;padding:12px 15px;margin-top:15px}.zd-dl.disabled{background:#e2e8f0;color:#64748b!important;pointer-events:none}.zd-facts{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.zd-fact{padding:17px;border:1px solid var(--bs-border-color,#e2e8f0);border-radius:16px}.zd-fact b{display:block;font-size:15px;margin-bottom:4px}.zd-fact span{font-size:12px;color:var(--zd-muted);line-height:1.6}.zd-steps{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.zd-step{padding:17px;border-radius:16px;background:var(--bs-tertiary-bg,#f8fafc)}.zd-num{font-size:12px;color:#2563eb;font-weight:900}.zd-step b{display:block;margin:7px 0 4px}.zd-step span{font-size:12px;color:var(--zd-muted);line-height:1.6}.zd-note{border:1px solid #dbeafe;background:#eff6ff;color:#1e3a8a;border-radius:16px;padding:16px;font-size:13px;line-height:1.75}.zd-faq{border-bottom:1px solid var(--bs-border-color,#e2e8f0);padding:14px 0}.zd-faq b{display:block;margin-bottom:5px}.zd-faq p{margin:0;color:var(--zd-muted);font-size:13px;line-height:1.7}
+@media(max-width:850px){.zd-grid{grid-template-columns:1fr}.zd-facts{grid-template-columns:1fr}.zd-steps{grid-template-columns:repeat(2,1fr)}}@media(max-width:480px){.zhixu-download{padding:12px}.zd-steps{grid-template-columns:1fr}.zd-hero{border-radius:20px}}
+</style>
+<div class="zhixu-download">
+ <section class="zd-hero">
+  <div class="zd-brand"><img class="zd-logo" src="{{ url_for('static', filename='zhixu-logo.svg') }}" alt="知序 AI Logo" onerror="this.style.display='none'"><div><div class="zd-kicker">ZHIXU AI · OFFICIAL DOWNLOAD</div><strong style="font-size:19px;color:#172554">知序 AI</strong><div class="zd-meta">统一智慧教育平台</div></div></div>
+  <div class="zd-kicker">DESKTOP ASSISTANT</div>
+  <h1>知序 AI 电脑学习助手</h1>
+  <p>把学习任务、每日打卡、AI 宠物成长与家校协同带到电脑桌面。使用统一知序 AI 账号，学习记录与网页端同步。</p>
+  <div class="zd-tags"><span class="zd-tag">统一账号</span><span class="zd-tag">学习打卡</span><span class="zd-tag">AI 宠物成长</span><span class="zd-tag">家校协同</span><span class="zd-tag">简体中文 / English</span></div>
+ </section>
+ <section class="zd-section">
+  <h2>选择你的电脑版本</h2><p class="zd-sub">只展示已通过发布清单校验的官方安装包。暂未发布的平台会明确标注，不提供非正式下载。</p>
+  <div class="zd-grid">
+   <article class="zd-card primary"><div class="zd-card-head"><div class="zd-os"><i class="bi bi-windows"></i></div><div><h3>Windows</h3><div class="zd-meta">Windows 10 / 11 · x64</div></div></div>
+    {% if win_ready %}<span class="zd-status">官方版本 · V{{ win_version }}</span><p class="zd-meta">{{ win_notes or '知序 AI 电脑学习助手' }}</p><p class="zd-meta">文件：{{ win_name }} · {{ (win_size / 1048576)|round(1) }} MB</p><a class="zd-dl" href="{{ url_for('download_windows_client') }}"><i class="bi bi-download"></i> 下载 Windows 安装包</a>{% else %}<span class="zd-status pending">安装包准备中</span><p class="zd-meta">Windows 正式安装包尚未发布，完成签名和安装测试后开放下载。</p><span class="zd-dl disabled">暂未开放下载</span>{% endif %}
+   </article>
+   <article class="zd-card"><div class="zd-card-head"><div class="zd-os"><i class="bi bi-apple"></i></div><div><h3>macOS</h3><div class="zd-meta">Apple Silicon / Intel</div></div></div><span class="zd-status pending">规划中</span><p class="zd-meta">完成 macOS 原生适配、签名及安装测试后发布。</p><span class="zd-dl disabled">暂未开放下载</span></article>
+   <article class="zd-card"><div class="zd-card-head"><div class="zd-os"><i class="bi bi-ubuntu"></i></div><div><h3>Linux</h3><div class="zd-meta">AppImage / DEB</div></div></div><span class="zd-status pending">规划中</span><p class="zd-meta">完成主流发行版兼容性验证后发布。</p><span class="zd-dl disabled">暂未开放下载</span></article>
+  </div>
+ </section>
+ <section class="zd-section"><h2>安装只需四步</h2><p class="zd-sub">下载安装、选择目录、完成安装，然后使用知序 AI 账号登录。</p>
+  <div class="zd-steps"><div class="zd-step"><span class="zd-num">STEP 01</span><b>下载安装包</b><span>从知序 AI 官方网站获取当前正式版本。</span></div><div class="zd-step"><span class="zd-num">STEP 02</span><b>选择安装位置</b><span>安装程序自动创建知序 AI 专属目录。</span></div><div class="zd-step"><span class="zd-num">STEP 03</span><b>完成安装</b><span>创建桌面及开始菜单快捷方式。</span></div><div class="zd-step"><span class="zd-num">STEP 04</span><b>登录使用</b><span>使用统一账号进入对应学习空间。</span></div></div>
+ </section>
+ <section class="zd-section"><h2>电脑学习助手能做什么？</h2><div class="zd-facts"><div class="zd-fact"><b>学习任务与打卡</b><span>查看每日任务、完成状态和学习记录。</span></div><div class="zd-fact"><b>AI 宠物成长</b><span>查看宠物形象、成长阶段和学习激励。</span></div><div class="zd-fact"><b>家校数据同步</b><span>在授权范围内同步学生、教师和家长端信息。</span></div></div></section>
+ <section class="zd-section"><div class="zd-note"><b>安全与隐私</b><br>客户端仅从知序 AI 官方渠道获取更新。请在安装前确认发布版本及文件校验信息。电脑学习管理、锁屏和使用时段等功能必须由家长或设备管理者明确配置，并保留正常退出、恢复及系统安全操作途径。</div></section>
+ <section class="zd-section"><h2>常见问题</h2><div class="zd-faq"><b>电脑客户端和网页版是同一个账号吗？</b><p>是。客户端使用知序 AI 统一账号体系，具体可用功能由账号角色和授权范围决定。</p></div><div class="zd-faq"><b>安装时需要自己创建文件夹吗？</b><p>不需要。安装程序会在选择的安装位置下自动创建应用目录。</p></div><div class="zd-faq"><b>macOS 和 Linux 现在可以下载吗？</b><p>尚未开放。只有通过正式构建、签名和兼容性测试的版本才会显示下载入口。</p></div><div class="zd-faq"><b>如何确认安装包来自官方？</b><p>请从本页面下载，并核对发布版本、SHA-256 校验值及数字签名信息。</p></div></section>
+</div>
 {% endblock %}
