@@ -61,6 +61,13 @@
 @media(max-width:720px){.sp-shell{padding:8px}.sp-window{border-radius:16px}.sp-head{padding:12px}.sp-head h2{font-size:17px}.sp-head-actions{gap:5px}.sp-outline{padding:7px 10px;font-size:12px}.sp-tabs{flex-wrap:nowrap;overflow-x:auto}.sp-main{grid-template-columns:1fr}.sp-gallery{padding:12px}.sp-pet-grid{grid-template-columns:repeat(2,minmax(0,1fr));max-height:460px}.sp-detail{border-left:0;border-top:1px solid #d4ae87}.sp-portrait{width:min(78%,290px)}}
 </style>
 <div class="sp-shell">
+  <nav class="sp-nav" aria-label="宠物中心导航">
+  <a href="{{ url_for('student_pet_home') }}">我的宠物</a>
+  <a class="active" href="{{ url_for('student_pet') }}" aria-current="page">宠物图鉴</a>
+  <a href="{{ url_for('student_pet_archive') }}">成长档案</a>
+  <a href="{{ url_for('student_pet_community_archive') }}">社区成长档案</a>
+</nav>
+
   <section class="sp-window" aria-label="守护宠物中心">
     <header class="sp-head">
       <div class="sp-brand-icon" aria-hidden="true">😊</div>
