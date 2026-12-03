@@ -49,6 +49,11 @@ class CrossClientAccountSyncContractTests(unittest.TestCase):
                      "_sync_learning_plan_change"):
             self.assertIn("def " + name, self.models_source)
 
+    def test_guardian_link_changes_refresh_student_without_revoking_student_session(self):
+        listener = self.models_source.split("def _sync_parent_link_insert_delete", 1)[1].split("\n\n", 1)[0]
+        self.assertIn("_bump_account_sync(connection, [target.parent_user_id], security=True)", listener)
+        self.assertIn("_bump_account_sync(connection, student_users, security=False)", listener)
+
     def test_sessions_are_invalidated_by_password_or_security_revision_changes(self):
         finish = self.source(self.sys_source, self.sys_tree, self.sys_functions, "_finish_login")
         gate = self.source(self.sys_source, self.sys_tree, self.sys_functions, "_idle_gate")
