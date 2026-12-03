@@ -306,3 +306,13 @@
 - 家长可解除绑定；解绑后下一次同步不再下发该成员的学校宠物数据。未绑定成员继续使用原有 LockQuiz 功能。
 - 兼容性：旧版客户端忽略新增 JSON 字段即可继续使用；原生 Windows 客户端的宠物 UI 消费与离线恢复仍需在对应源码包中完成并实机验收。
 - 该桥接仅用于显示已授权的学习伙伴信息；不用于监控儿童行为、判断学习表现或实施惩罚性锁定。
+
+
+## LockQuiz 原生客户端学校宠物只读视图（Batch 32-F）
+
+- 同步响应的 school_pets 每个成员对象新增 view_url；该 URL 由 Flask URLSafeTimedSerializer 签名，载荷仅包含 device_id 与 binding_id，不把学生姓名/成员名写入 URL。
+- GET /api/lockquiz/pet-view/<token>：签名有效期 900 秒；每次访问重新核验 PC 设备 active、设备所有者仍为 active parent、设备—学生绑定仍存在、家长监护关联 active、学生/学校/班级 active、监护授权未撤销。
+- 页面仅渲染当前宠物的 3D look 数据、昵称、等级和经验；无 POST 表单、无成长写接口；响应 Cache-Control: no-store, private 与 Referrer-Policy: no-referrer。
+- 原生 LockQuiz 2.99 updater bundle 将 school_pets 独立于既有 family pet 数据存储；锁屏成员卡片显示学校伙伴名称/形象/等级/经验，并提供受控 Edge 只读 3D 页面入口。
+- 旧服务器不返回 school_pets 时按空对象处理；未绑定成员、未授权学生和监护授权撤销后不显示入口；原家庭宠物功能保持不变。
+- 可复现补丁工具：`python tools/patch_lockquiz_native_school_pet.py lockquiz-system-1.4.9.zip LockQuiz-update-2.99.zip`。生成包必须通过 updater manifest SHA256、扁平文件路径与 Python 语法检查；生产部署需另行审核和实机验收。
