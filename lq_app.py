@@ -2855,7 +2855,13 @@ def _lq_online(dev):
 
 # ─────────────── 电脑端接口（设备密钥鉴权，不走登录） ───────────────
 def _lq_api_err(msg, code=400):
-    return jsonify(ok=False, error=msg), code
+    payload = {'ok': False, 'error': msg}
+    if has_request_context() and getattr(g, 'lq_reauth_required', False):
+        reason = str(getattr(g, 'lq_reauth_reason', 'account_security_changed'))
+        payload['reauth_required'] = True
+        payload['reauth_reason'] = reason
+        payload['next_action'] = 'contact_admin' if reason == 'account_disabled' else 're-pair'
+    return jsonify(**payload), code
 
 
 @app.route('/api/lockquiz/pair', methods=['POST'])
@@ -2972,8 +2978,15 @@ def _lq_device_auth():
     if dev is None or not dev.is_active or not _key:
         return None
     owner = db.session.get(User, dev.owner_id) if dev.owner_id else None
-    if (not owner or not owner.is_active
-            or int(dev.owner_security_revision or 1) != int(owner.security_revision or 1)):
+    if not owner:
+        return None
+    if not owner.is_active:
+        g.lq_reauth_required = True
+        g.lq_reauth_reason = 'account_disabled'
+        return None
+    if int(dev.owner_security_revision or 1) != int(owner.security_revision or 1):
+        g.lq_reauth_required = True
+        g.lq_reauth_reason = 'account_security_changed'
         return None
     _h = LQR.key_hash(_key)
     if dev.key_hash and _lq_hmac.compare_digest(dev.key_hash, _h):
