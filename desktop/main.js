@@ -82,10 +82,11 @@ async function syncBrandFromServer(baseUrl) {
   }
 }
 function createMainWindow(url) {
+  const windowIcon = fs.existsSync(WINDOW_ICON) ? WINDOW_ICON : undefined;
   win = new BrowserWindow({
     width: 1440, height: 920, minWidth: 1024, minHeight: 680,
     title: `${PRODUCT_NAME} · V${PRODUCT_VERSION}`,
-    icon: WINDOW_ICON,
+    ...(windowIcon ? { icon: windowIcon } : {}),
     backgroundColor: '#f7f9fc',
     autoHideMenuBar: true,
     webPreferences: {
@@ -103,7 +104,14 @@ function createMainWindow(url) {
   win.on('closed', () => { win = null; });
 }
 function createConsentWindow() {
-  const logo = fs.readFileSync(ICON_PNG).toString('base64');
+  // Missing optional branding assets must never prevent the app from starting.
+  let logo = '';
+  try {
+    if (fs.existsSync(ICON_PNG)) logo = fs.readFileSync(ICON_PNG).toString('base64');
+  } catch (error) {
+    console.warn('[Zhixu AI startup] optional logo unavailable:', error && error.message ? error.message : 'read failed');
+  }
+  const logoMarkup = logo ? `<img src="data:image/png;base64,${logo}" alt="知序 AI Logo">` : '<div class="brand-fallback" aria-hidden="true">知</div>';
   const html = `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -111,7 +119,7 @@ function createConsentWindow() {
 <style>
 *{box-sizing:border-box}body{margin:0;background:linear-gradient(135deg,#edf4ff,#f8fbff);font:15px -apple-system,BlinkMacSystemFont,"Microsoft YaHei",sans-serif;color:#172033;padding:28px}
 main{max-width:700px;margin:0 auto;background:#fff;border:1px solid #e5eaf3;border-radius:22px;padding:30px;box-shadow:0 18px 55px #1e3a8a16}
-.brand{display:flex;align-items:center;gap:14px;margin-bottom:20px}.brand img{width:62px;height:62px}.brand h1{font-size:25px;margin:0}.sub{color:#64748b;margin-top:4px}
+.brand{display:flex;align-items:center;gap:14px;margin-bottom:20px}.brand img,.brand-fallback{width:62px;height:62px}.brand-fallback{display:grid;place-items:center;border-radius:16px;background:#2563eb;color:#fff;font-size:30px;font-weight:800}.brand h1{font-size:25px;margin:0}.sub{color:#64748b;margin-top:4px}
 h2{font-size:18px;margin:22px 0 8px}.intro{color:#475569;line-height:1.75}
 .notice{background:#eff6ff;border:1px solid #dbeafe;border-radius:12px;padding:13px 15px;line-height:1.7;margin:16px 0}
 .checks{display:grid;gap:13px;margin:20px 0}.check{display:flex;align-items:flex-start;gap:10px;line-height:1.65}.check input{margin-top:5px;width:17px;height:17px;accent-color:#2563eb;flex:none}
@@ -120,7 +128,7 @@ a{color:#1d4ed8;text-decoration:none}a:hover{text-decoration:underline}
 button{border:0;border-radius:10px;padding:12px 24px;background:#2563eb;color:white;font-weight:600;font-size:15px;cursor:pointer}
 button:disabled{background:#a8b7d2;cursor:not-allowed}.foot{font-size:12px;color:#94a3b8;margin-top:17px;line-height:1.6}
 </style></head><body><main>
-<div class="brand"><img src="data:image/png;base64,${logo}" alt="知序 AI Logo"><div><h1>知序 AI</h1><div class="sub">家庭学习管理平台 · Windows 桌面客户端</div></div></div>
+<div class="brand">${logoMarkup}<div><h1>知序 AI</h1><div class="sub">家庭学习管理平台 · Windows 桌面客户端</div></div></div>
 <h2>欢迎使用知序 AI</h2>
 <p class="intro">桌面客户端与知序 AI 网页版使用同一账号和在线数据。首次使用前，请阅读并确认以下协议与隐私事项。</p>
 <div class="notice"><b>儿童隐私说明</b><br>孩子照片仅用于家长或监护人主动使用的家庭学习管理功能，不用于广告、公开展示或出售。照片可能保存在系统部署的存储及必要的数据备份中。启用第三方 AI 或云服务时，应以系统公布的隐私政策及专项告知为准。</div>
@@ -139,7 +147,7 @@ b.addEventListener('click',()=>{if(t.checked&&p.checked)location.href='zhixu-con
   const consentWindow = new BrowserWindow({
     width: 780, height: 760, minWidth: 700, minHeight: 680,
     resizable: true, title: `${PRODUCT_NAME} · 首次使用确认`,
-    icon: WINDOW_ICON, autoHideMenuBar: true,
+    ...(fs.existsSync(WINDOW_ICON) ? { icon: WINDOW_ICON } : {}), autoHideMenuBar: true,
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
   win = consentWindow;
@@ -259,7 +267,14 @@ async function openApplication() {
   else createMainWindow(url);
 }
 app.whenReady().then(async () => {
-  await openApplication();
+  try {
+    await openApplication();
+  } catch (error) {
+    console.error('[Zhixu AI startup failure]', error);
+    dialog.showErrorBox('知序 AI 启动失败', '客户端无法正常启动。请重新安装最新版；如果问题持续，请联系管理员并提供启动日志。');
+    app.quit();
+    return;
+  }
   configureAutoUpdates();
   const brandTimer = setInterval(() => {
     const cfg = readConfig();
