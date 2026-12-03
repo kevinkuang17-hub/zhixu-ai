@@ -281,3 +281,16 @@
 - PR Run #47088711339 全绿：源码/测试、MySQL 8.0.46 schema、旧表结构增量迁移两次、Windows/macOS/Linux/Chrome 构建和产物清单验证。
 - GitHub Release、Chrome Web Store 提交和 VPS 部署均 skipped；生产未部署。
 - 后续待办：私有仓库密钥配置与验证、定时/事件触发同步、API/浏览器 E2E、生产备份恢复演练及授权部署。
+
+
+## 2026-12-03 Batch 50 第一阶段（PR #84 已合并 main）
+
+- 合并提交：`cc0d3542e3bcbbba543a4efea945c3a1d806d455`。
+- MySQL 分布式租约：新增 `zhixu_job_lease` 表和 acquire/renew/release 原子操作；所有权由 owner token 校验，释放操作限定当前持有者。
+- GitHub 自动同步调度器：可通过 `ZHIXU_GITHUB_SYNC_ENABLED=1` 显式启用；每轮最多 10 项，间隔 60–3600 秒；每项处理前续租，租约丢失即停止。
+- 自动失败重试：指数退避 60 秒至 1 小时；403/429 限流暂停 15 分钟；成功后清空失败计数。
+- 新增管理员同步状态 API、单任务手动重排 API；不向客户端暴露 GitHub Token。
+- MySQL v3 增量迁移支持幂等执行；CI 将旧结构回退后连续执行两次。
+- PR Run #47096184635：262 项测试通过（1 项环境条件跳过）；MySQL 8、Windows/macOS/Linux/Chrome 构建及 Windows/Chrome 产物验证成功。
+- 合并后 main Run #47096688042 排队待核验；PR 工作流中的 VPS 部署、生产迁移和 Chrome Web Store 审核提交按门控跳过。
+- 生产同步调度默认关闭；未设置生产密钥、未运行生产迁移、未部署 VPS。
