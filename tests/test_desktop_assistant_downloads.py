@@ -11,7 +11,7 @@ class DesktopAssistantDownloadPageTests(unittest.TestCase):
         end = source.index("\ndef _download_published", start)
         route = source[start:end]
         self.assertNotIn("@login_required", route)
-        self.assertIn("templates/zhixu/downloads.html", route)
+        self.assertIn("render_template('zhixu/downloads.html'", route)
         self.assertIn("win_ready", route)
         self.assertIn("chrome_ready", route)
 
