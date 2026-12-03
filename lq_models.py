@@ -1269,6 +1269,55 @@ class ZhixuSchoolStudent(db.Model):
     consent_verifier = db.relationship('User', foreign_keys=[guardian_consent_verified_by_id])
 
 
+
+
+# ═══════ 知序 AI · 学校学生宠物中心（Batch 32-A）═══════
+class ZhixuStudentPetProfile(db.Model):
+    """One school-scoped companion profile per verified school student."""
+    __tablename__ = 'zhixu_student_pet_profile'
+    __table_args__ = (
+        db.UniqueConstraint('student_id', name='uq_zhixu_student_pet_profile_student'),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    school_id = db.Column(db.Integer, db.ForeignKey('zhixu_school.id'), nullable=False, index=True)
+    class_id = db.Column(db.Integer, db.ForeignKey('zhixu_school_class.id'), nullable=False, index=True)
+    student_id = db.Column(db.Integer, db.ForeignKey('zhixu_school_student.id'), nullable=False, index=True)
+    pet_code = db.Column(db.String(24), nullable=False, default='cat')
+    pet_name = db.Column(db.String(40), nullable=False, default='小伙伴')
+    level = db.Column(db.Integer, nullable=False, default=1)
+    experience = db.Column(db.Integer, nullable=False, default=0)
+    appearance_json = db.Column(db.Text, nullable=False, default='{}')
+    created_at = db.Column(db.DateTime, nullable=False, default=local_now)
+    updated_at = db.Column(db.DateTime, nullable=False, default=local_now, onupdate=local_now)
+    school = db.relationship('ZhixuSchool', foreign_keys=[school_id])
+    classroom = db.relationship('ZhixuSchoolClass', foreign_keys=[class_id])
+    student = db.relationship('ZhixuSchoolStudent', foreign_keys=[student_id])
+
+
+class ZhixuStudentPetEvent(db.Model):
+    """Append-only, idempotent school pet activity ledger; no punitive decay events."""
+    __tablename__ = 'zhixu_student_pet_event'
+    __table_args__ = (
+        db.UniqueConstraint('student_id', 'source_type', 'source_id',
+                            name='uq_zhixu_student_pet_event_source'),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    school_id = db.Column(db.Integer, db.ForeignKey('zhixu_school.id'), nullable=False, index=True)
+    class_id = db.Column(db.Integer, db.ForeignKey('zhixu_school_class.id'), nullable=False, index=True)
+    student_id = db.Column(db.Integer, db.ForeignKey('zhixu_school_student.id'), nullable=False, index=True)
+    source_type = db.Column(db.String(32), nullable=False)
+    source_id = db.Column(db.String(80), nullable=False)
+    event_type = db.Column(db.String(32), nullable=False)
+    experience_delta = db.Column(db.Integer, nullable=False, default=0)
+    description = db.Column(db.String(160), nullable=False, default='')
+    created_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True, index=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=local_now, index=True)
+    school = db.relationship('ZhixuSchool', foreign_keys=[school_id])
+    classroom = db.relationship('ZhixuSchoolClass', foreign_keys=[class_id])
+    student = db.relationship('ZhixuSchoolStudent', foreign_keys=[student_id])
+    created_by = db.relationship('User', foreign_keys=[created_by_id])
+
+
 class ZhixuSchoolAssignment(db.Model):
     __tablename__ = 'zhixu_school_assignment'
     id = db.Column(db.Integer, primary_key=True)
