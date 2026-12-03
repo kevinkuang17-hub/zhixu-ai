@@ -3230,14 +3230,14 @@ def engineering_task_sync_github_api(task_id):
 
     try:
         pr_data = _github_json('/pulls/%d' % int(pr_number))
-        head_sha = str(((pr_data.get('head') or {}).get('sha')) or '')
+        if not isinstance(pr_data, dict):\n            raise ValueError('invalid_github_pr_response')\n        head_sha = str(((pr_data.get('head') or {}).get('sha')) or '')
         if not re.fullmatch(r'[0-9a-fA-F]{40,64}', head_sha):
             return jsonify(ok=False, error='invalid_github_pr_response'), 502
         pr_state = 'merged' if pr_data.get('merged') else str(pr_data.get('state') or 'unknown')
         pr_updated = pr_data.get('updated_at')
         workflow_data = _github_json('/actions/runs?head_sha=%s&per_page=10' % head_sha)
         workflow_runs = workflow_data.get('workflow_runs') if isinstance(workflow_data, dict) else []
-        latest = workflow_runs[0] if isinstance(workflow_runs, list) and workflow_runs else {}
+        latest = workflow_runs[0] if isinstance(workflow_runs, list) and workflow_runs and isinstance(workflow_runs[0], dict) else {}
         run_status = str(latest.get('status') or 'unknown')
         conclusion = str(latest.get('conclusion') or '').lower()
         if run_status in ('queued', 'in_progress'):
