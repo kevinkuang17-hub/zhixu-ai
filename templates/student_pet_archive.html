@@ -39,6 +39,13 @@
 @media(max-width:760px){.spa-wrap{padding:12px}.spa-head{padding:15px;align-items:flex-start}.spa-title{font-size:18px}.spa-hero{grid-template-columns:1fr}.spa-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.spa-event{grid-template-columns:14px minmax(0,1fr) auto;gap:8px}}
 </style>
 <div class="spa-wrap">
+  <nav class="spa-nav" aria-label="宠物中心导航">
+  <a href="{{ url_for('student_pet_home') }}">我的宠物</a>
+  <a href="{{ url_for('student_pet') }}">宠物图鉴</a>
+  <a class="active" href="{{ url_for('student_pet_archive') }}" aria-current="page">成长档案</a>
+  <a href="{{ url_for('student_pet_community_archive') }}">社区成长档案</a>
+</nav>
+
   <header class="spa-head">
     <div><h2 class="spa-title">宠物成长档案</h2><p class="spa-muted mt-1 mb-0">{{ student.display_name }} · {{ school.name }} · {{ classroom.grade }} {{ classroom.name }}</p></div>
     <a class="spa-link" href="{{ url_for('student_pet') }}">← 返回宠物中心</a>
