@@ -2857,9 +2857,10 @@ def _lq_online(dev):
 def _lq_api_err(msg, code=400):
     payload = {'ok': False, 'error': msg}
     if has_request_context() and getattr(g, 'lq_reauth_required', False):
+        reason = str(getattr(g, 'lq_reauth_reason', 'account_security_changed'))
         payload['reauth_required'] = True
-        payload['reauth_reason'] = str(getattr(g, 'lq_reauth_reason', 'account_security_changed'))
-        payload['next_action'] = 're-pair'
+        payload['reauth_reason'] = reason
+        payload['next_action'] = 'contact_admin' if reason == 'account_disabled' else 're-pair'
     return jsonify(**payload), code
 
 
