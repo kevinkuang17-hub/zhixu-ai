@@ -113,3 +113,15 @@
 - PR Run #47087024707：源码与 242 项单测/契约测试通过；MySQL 8 schema 96 张表通过；增量迁移双次执行通过；Windows/macOS/Linux/Chrome 构建和跨平台产物清单验证通过。
 - 生产 VPS 未部署；迁移未在生产数据库执行；GitHub Release、Chrome Web Store 提交和 VPS 部署步骤均为 skipped。
 - 仍未完成：GitHub PR/CI 自动同步、责任人姓名/选择器优化、真实 API/浏览器端到端测试、迁移前备份恢复演练、生产升级和管理员验收。
+
+
+## Batch 49 第三阶段 — GitHub PR/Actions 自动同步（PR #81 已合并）
+
+- PR #81 已 squash 合并 main，commit `eb3381df25edd58d0f592143710a26dca20714c7`。
+- 新增管理员专用“同步 GitHub” API 与工作台按钮；根据已登记的 owner/repo + PR 编号访问 GitHub REST API，读取 PR 状态、合并状态、head SHA、PR 更新时间及该 SHA 对应的最新 Actions 运行状态/链接。
+- API 请求限制为 GitHub API 域名、校验仓库和 PR 编号、8 秒超时、响应体上限 1 MiB；可选 `ZHIXU_GITHUB_TOKEN` 支持私有仓库/更高限额。
+- 同步结果写入 MySQL；不自动推进工程任务状态，避免把 PR 合并/CI 成功误判为产品部署或验收。
+- MySQL 8 增量迁移扩展 PR 状态、head SHA、更新时间、最后同步时间字段；CI 旧 schema 模拟迁移连续运行两次。
+- PR Run #47088711339 全部通过：源码/测试、MySQL 8.0.46 schema/迁移、Windows/macOS/Linux/Chrome 构建及产物 manifest 验证。
+- VPS 部署、GitHub Release 和 Chrome Web Store 提交步骤均为 skipped；生产环境未部署。
+- 仍未完成：私有仓库 Token 的生产密钥配置、GitHub 同步实机验证、浏览器端到端测试、Webhook/定时同步（目前为管理员手动点击触发）、生产备份恢复与授权上线。
