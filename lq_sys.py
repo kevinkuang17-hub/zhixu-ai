@@ -3230,7 +3230,7 @@ def engineering_task_sync_github_api(task_id):
         row.github_pr_state = snapshot['github_pr_state']
         row.github_head_sha = snapshot['github_head_sha']
         row.github_pr_updated_at = snapshot['github_pr_updated_at'].astimezone().replace(tzinfo=None) if snapshot['github_pr_updated_at'] else None
-        row.github_ci_status = ci_status
+        row.github_ci_status = snapshot['github_ci_status']
         row.github_ci_url = snapshot['github_ci_url'] or row.github_ci_url
         row.github_synced_at = A.get_local_now()
         row.updated_by = current_user.id
