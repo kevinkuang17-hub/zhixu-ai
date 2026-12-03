@@ -12,6 +12,7 @@ from datetime import datetime, date, timedelta  # noqa: F401
 
 from flask_login import UserMixin
 from flask_sqlalchemy import SQLAlchemy
+from sqlalchemy import event as _sa_event, inspect as _sa_inspect, select as _sa_select
 from sqlalchemy.ext.compiler import compiles as _compiles
 from sqlalchemy.types import DateTime as _SaDT, Float as _SaFloat, LargeBinary as _SaBin, Text as _SaText
 
@@ -103,6 +104,8 @@ class User(db.Model, UserMixin):
     created_at = db.Column(db.DateTime, default=local_now)
     last_login = db.Column(db.DateTime)
     password_changed_at = db.Column(db.DateTime, default=local_now)
+    sync_revision = db.Column(db.Integer, nullable=False, default=1, server_default='1')
+    security_revision = db.Column(db.Integer, nullable=False, default=1, server_default='1')
 
     @property
     def is_active(self):
@@ -288,6 +291,7 @@ class LqDevice(db.Model):
     # 老库的这两列由 app.py 迁移段补。
     kind = db.Column(db.String(10), default='pc')          # pc / web
     web_token = db.Column(db.String(64), index=True)        # 网页答题链接里的口令（重置即作废旧链接）
+    owner_security_revision = db.Column(db.Integer, nullable=False, default=1, server_default='1')
     owner = db.relationship('User', foreign_keys=[owner_id])
 
 
@@ -1858,3 +1862,198 @@ class ZhixuSchemaMigration(db.Model):
     description = db.Column(db.String(255), nullable=False, default='')
     applied_at = db.Column(db.DateTime, nullable=False, default=local_now)
     source_sha256 = db.Column(db.String(64))
+
+
+# ═══════ Cross-client account/data synchronization revisions ═══════
+def _sync_changed_fields(target):
+    state = _sa_inspect(target)
+    return {attr.key for attr in state.attrs if attr.history.has_changes()}
+
+
+def _bump_account_sync(connection, user_ids, security=False):
+    ids = {int(value) for value in user_ids if value}
+    if not ids:
+        return
+    values = {'sync_revision': User.sync_revision + 1}
+    if security:
+        values['security_revision'] = User.security_revision + 1
+    connection.execute(User.__table__.update().where(User.id.in_(ids)).values(**values))
+    if security:
+        now = local_now()
+        connection.execute(TrustDevice.__table__.delete().where(TrustDevice.user_id.in_(ids)))
+        connection.execute(
+            GradingApiToken.__table__.update()
+            .where(GradingApiToken.user_id.in_(ids), GradingApiToken.revoked_at.is_(None))
+            .values(revoked_at=now)
+        )
+
+
+@_sa_event.listens_for(User, 'before_update')
+def _track_user_sync_revision(mapper, connection, target):
+    changed = _sync_changed_fields(target)
+    ignored = {'last_login', 'login_fail_count', 'locked_until', 'sync_revision', 'security_revision'}
+    if not (changed - ignored):
+        return
+    target.sync_revision = int(target.sync_revision or 1) + 1
+    security_fields = {
+        'username', 'password_hash', 'password_changed_at', 'role', 'permissions',
+        'login_disabled', 'is_active_employee', 'login_totp_secret', 'is_initial_password',
+    }
+    if changed & security_fields:
+        target.security_revision = int(target.security_revision or 1) + 1
+        now = local_now()
+        connection.execute(TrustDevice.__table__.delete().where(TrustDevice.user_id == target.id))
+        connection.execute(
+            GradingApiToken.__table__.update()
+            .where(GradingApiToken.user_id == target.id, GradingApiToken.revoked_at.is_(None))
+            .values(revoked_at=now)
+        )
+
+
+def _student_account_ids(connection, student_ids):
+    ids = {int(value) for value in student_ids if value}
+    if not ids:
+        return set()
+    return set(connection.execute(
+        _sa_select(ZhixuSchoolStudent.user_id).where(ZhixuSchoolStudent.id.in_(ids))
+    ).scalars().all())
+
+
+def _parent_account_ids(connection, student_ids):
+    ids = {int(value) for value in student_ids if value}
+    if not ids:
+        return set()
+    return set(connection.execute(
+        _sa_select(ZhixuParentStudentLink.parent_user_id).where(
+            ZhixuParentStudentLink.student_id.in_(ids),
+            ZhixuParentStudentLink.status == 'active',
+        )
+    ).scalars().all())
+
+
+@_sa_event.listens_for(ZhixuSchoolStudent, 'after_insert')
+@_sa_event.listens_for(ZhixuSchoolStudent, 'after_delete')
+def _sync_student_profile_insert_delete(mapper, connection, target):
+    parent_users = _parent_account_ids(connection, [target.id])
+    _bump_account_sync(connection, [target.user_id], security=True)
+    _bump_account_sync(connection, parent_users, security=True)
+
+
+@_sa_event.listens_for(ZhixuSchoolStudent, 'after_update')
+def _sync_student_profile_update(mapper, connection, target):
+    changed = _sync_changed_fields(target)
+    if not changed.intersection({
+        'school_id', 'class_id', 'user_id', 'student_no', 'display_name', 'status',
+        'guardian_consent_verified_at', 'guardian_consent_revoked_at',
+    }):
+        return
+    history = _sa_inspect(target).attrs.user_id.history
+    ids = {target.user_id, *history.deleted, *history.added}
+    security = bool(changed.intersection({
+        'school_id', 'class_id', 'user_id', 'status',
+        'guardian_consent_verified_at', 'guardian_consent_revoked_at',
+    }))
+    _bump_account_sync(connection, ids, security=security)
+    parent_security = bool(changed.intersection({'school_id', 'status', 'guardian_consent_verified_at', 'guardian_consent_revoked_at'}))
+    _bump_account_sync(connection, _parent_account_ids(connection, [target.id]), security=parent_security)
+
+
+@_sa_event.listens_for(ZhixuSchoolMembership, 'after_insert')
+@_sa_event.listens_for(ZhixuSchoolMembership, 'after_delete')
+def _sync_school_membership_insert_delete(mapper, connection, target):
+    _bump_account_sync(connection, [target.user_id], security=True)
+
+
+@_sa_event.listens_for(ZhixuSchoolMembership, 'after_update')
+def _sync_school_membership_update(mapper, connection, target):
+    changed = _sync_changed_fields(target)
+    if not changed.intersection({'school_id', 'user_id', 'role', 'status'}):
+        return
+    history = _sa_inspect(target).attrs.user_id.history
+    ids = {target.user_id, *history.deleted, *history.added}
+    _bump_account_sync(connection, ids, security=bool(changed.intersection({'role', 'status'})))
+
+
+@_sa_event.listens_for(ZhixuParentStudentLink, 'after_insert')
+@_sa_event.listens_for(ZhixuParentStudentLink, 'after_delete')
+def _sync_parent_link_insert_delete(mapper, connection, target):
+    student_users = _student_account_ids(connection, [target.student_id])
+    _bump_account_sync(connection, [target.parent_user_id], security=True)
+    _bump_account_sync(connection, student_users, security=False)
+
+
+@_sa_event.listens_for(ZhixuParentStudentLink, 'after_update')
+def _sync_parent_link_update(mapper, connection, target):
+    changed = _sync_changed_fields(target)
+    if not changed.intersection({'school_id', 'student_id', 'parent_user_id', 'status'}):
+        return
+    state = _sa_inspect(target)
+    parent_ids = {target.parent_user_id, *state.attrs.parent_user_id.history.deleted,
+                  *state.attrs.parent_user_id.history.added}
+    student_ids = {target.student_id, *state.attrs.student_id.history.deleted,
+                   *state.attrs.student_id.history.added}
+    student_users = _student_account_ids(connection, student_ids)
+    _bump_account_sync(connection, parent_ids, security=bool('status' in changed))
+    _bump_account_sync(connection, student_users, security=False)
+
+
+@_sa_event.listens_for(ZhixuSchoolClass, 'after_update')
+def _sync_school_class_update(mapper, connection, target):
+    changed = _sync_changed_fields(target)
+    if not changed.intersection({'name', 'grade', 'status', 'school_id', 'homeroom_teacher_id'}):
+        return
+    student_ids = connection.execute(
+        _sa_select(ZhixuSchoolStudent.id).where(
+            ZhixuSchoolStudent.class_id == target.id,
+            ZhixuSchoolStudent.school_id == target.school_id,
+        )
+    ).scalars().all()
+    ids = _student_account_ids(connection, student_ids)
+    teacher_history = _sa_inspect(target).attrs.homeroom_teacher_id.history
+    teacher_ids = {target.homeroom_teacher_id, *teacher_history.deleted, *teacher_history.added}
+    ids.update(teacher_ids)
+    security = bool(changed.intersection({'status', 'homeroom_teacher_id', 'school_id'}))
+    _bump_account_sync(connection, ids, security=security)
+    _bump_account_sync(connection, _parent_account_ids(connection, student_ids), security=False)
+
+
+@_sa_event.listens_for(ZhixuSchool, 'after_update')
+def _sync_school_update(mapper, connection, target):
+    changed = _sync_changed_fields(target)
+    if not changed.intersection({'name', 'status'}):
+        return
+    member_ids = connection.execute(
+        _sa_select(ZhixuSchoolMembership.user_id).where(
+            ZhixuSchoolMembership.school_id == target.id,
+            ZhixuSchoolMembership.status == 'active',
+        )
+    ).scalars().all()
+    student_ids = connection.execute(
+        _sa_select(ZhixuSchoolStudent.id).where(
+            ZhixuSchoolStudent.school_id == target.id,
+        )
+    ).scalars().all()
+    student_users = _student_account_ids(connection, student_ids)
+    parent_users = _parent_account_ids(connection, student_ids)
+    security = 'status' in changed
+    _bump_account_sync(connection, {*member_ids, *student_users}, security=security)
+    _bump_account_sync(connection, parent_users, security=security)
+
+
+@_sa_event.listens_for(ZhixuStudentPetProfile, 'after_insert')
+@_sa_event.listens_for(ZhixuStudentPetProfile, 'after_update')
+@_sa_event.listens_for(ZhixuStudentPetProfile, 'after_delete')
+def _sync_pet_profile_change(mapper, connection, target):
+    student_users = _student_account_ids(connection, [target.student_id])
+    parent_users = _parent_account_ids(connection, [target.student_id])
+    _bump_account_sync(connection, {*student_users, *parent_users}, security=False)
+
+
+@_sa_event.listens_for(ZhixuStudentLearningPlanItem, 'after_insert')
+@_sa_event.listens_for(ZhixuStudentLearningPlanItem, 'after_update')
+@_sa_event.listens_for(ZhixuStudentLearningPlanItem, 'after_delete')
+def _sync_learning_plan_change(mapper, connection, target):
+    student_users = _student_account_ids(connection, [target.student_id])
+    parent_users = _parent_account_ids(connection, [target.student_id])
+    _bump_account_sync(connection, student_users, security=False)
+    _bump_account_sync(connection, parent_users, security=False)

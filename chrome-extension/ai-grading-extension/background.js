@@ -25,3 +25,60 @@ chrome.runtime.onMessage.addListener((m, s, reply) => {
     return true;
   }
 });
+
+/* Keep Chrome's bearer-token client aligned with the account's server-side revision. */
+async function syncZhixuAccount() {
+  try {
+    const stored = await chrome.storage.local.get(['cfg', 'accountSync']);
+    const cfg = stored.cfg || {};
+    if (!cfg.api || !cfg.token || !/\/api\/grade\/?$/.test(cfg.api)) return;
+    const previous = stored.accountSync || {};
+    const endpoint = cfg.api.replace(/\/api\/grade\/?$/, '/api/grading/client-sync');
+    const url = new URL(endpoint);
+    if (previous.account && previous.account.sync_revision) {
+      url.searchParams.set('since', String(previous.account.sync_revision));
+    }
+    const response = await fetch(url.toString(), {
+      method: 'GET',
+      headers: { 'Accept': 'application/json', 'Authorization': 'Bearer ' + cfg.token },
+      cache: 'no-store'
+    });
+    let payload = {};
+    try { payload = await response.json(); } catch (_) {}
+    if (response.status === 401 || response.status === 403) {
+      await chrome.storage.local.set({
+        accountSync: {
+          status: 'reauth_required',
+          reason: String(payload.error || 'invalid_or_revoked_token'),
+          checkedAt: new Date().toISOString()
+        }
+      });
+      return;
+    }
+    if (!response.ok || !payload.ok || !payload.account) return;
+    const account = payload.account;
+    const changed = Boolean(previous.account &&
+      Number(previous.account.sync_revision) !== Number(account.sync_revision));
+    await chrome.storage.local.set({
+      accountSync: {
+        status: 'ok',
+        account,
+        changed,
+        checkedAt: new Date().toISOString()
+      }
+    });
+  } catch (_) {
+    /* Temporary network failures do not erase the last known account state. */
+  }
+}
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.alarms.create('zhixu-account-sync', { periodInMinutes: 1 });
+  syncZhixuAccount();
+});
+chrome.runtime.onStartup.addListener(() => {
+  chrome.alarms.create('zhixu-account-sync', { periodInMinutes: 1 });
+  syncZhixuAccount();
+});
+chrome.alarms.onAlarm.addListener(alarm => {
+  if (alarm && alarm.name === 'zhixu-account-sync') syncZhixuAccount();
+});

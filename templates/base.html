@@ -445,5 +445,50 @@ function lqTheme(k) {
   }
 })();
 </script>
+
+<script>
+/* Cross-client account/profile sync. The server is authoritative; reload only after a revision change. */
+(function () {
+  if (!{{ current_user.is_authenticated|tojson }} || !window.fetch) return;
+  var revision = 0, busy = false;
+  var loginUrl = '/login?next=' + encodeURIComponent(location.pathname + location.search);
+  async function syncAccount() {
+    if (busy || document.visibilityState === 'hidden') return;
+    busy = true;
+    try {
+      var url = '/api/v1/client/sync' + (revision ? '?since=' + encodeURIComponent(revision) : '');
+      var response = await fetch(url, {
+        method: 'GET', credentials: 'same-origin', cache: 'no-store',
+        headers: { 'Accept': 'application/json' }
+      });
+      if (response.status === 401) {
+        location.replace(loginUrl);
+        return;
+      }
+      if (response.redirected && new URL(response.url).pathname === '/login') {
+        location.replace(loginUrl);
+        return;
+      }
+      if (!response.ok) return;
+      var data = await response.json();
+      var next = Number(data && data.account && data.account.sync_revision) || 0;
+      if (revision && next && next !== revision && data.account.changed) {
+        location.reload();
+        return;
+      }
+      revision = next;
+    } catch (_) {
+      /* Offline: keep the current page; retry on the next interval/visibility change. */
+    } finally {
+      busy = false;
+    }
+  }
+  syncAccount();
+  window.setInterval(syncAccount, 45000);
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') syncAccount();
+  });
+})();
+</script>
 </body>
 </html>

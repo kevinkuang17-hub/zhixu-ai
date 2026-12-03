@@ -13,6 +13,19 @@ const $ = s => sh.querySelector(s), sleep = t => new Promise(r => setTimeout(r, 
 const send = m => new Promise(r => chrome.runtime.sendMessage(m, r));
 let netSid = null, draft = null, outbox = [], upOk = 0, upErr = '', corr = [], rv = null, cdCancel = false;
 const save = () => { if (rows.length > 2000) rows.splice(0, rows.length - 2000); chrome.storage.local.set({ cfg: C, rows, ob: outbox, corr }); };
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'local' || !changes.accountSync) return;
+  const state = changes.accountSync.newValue || {};
+  if (state.status === 'reauth_required') {
+    run = false;
+    msg = '账号安全信息已变更或阅卷令牌已撤销，请登录网页版重新生成访问令牌并更新扩展设置。';
+    render();
+  } else if (state.status === 'ok' && state.changed) {
+    msg = '账号资料已从网页版同步：' + String((state.account && state.account.display_name) || (state.account && state.account.username) || '');
+    render();
+  }
+});
 const upUrl = () => C.api && C.token && C.exam && C.subject ? C.api.replace(/\/api\/grade$/, '/api/scores') : '';
 function readSid() {
   if (C.netKey && netSid && Date.now() - netSid.at < 180000) return { examNo: netSid.examNo, name: netSid.name };
@@ -384,7 +397,7 @@ document.addEventListener('keydown', e => {
   else if (k === 'q') { e.preventDefault(); decide('flag'); }
 }, true);
 chrome.runtime.onMessage.addListener(m => { if (m.type === 'toggle') { open = !open; render(); } });
-chrome.storage.local.get(['cfg', 'rows', 'ob', 'corr', 'locale'], v => {
+chrome.storage.local.get(['cfg', 'rows', 'ob', 'corr', 'locale', 'accountSync'], v => {
   extLocale = v.locale === 'en' || (!v.locale && /^en(?:-|$)/i.test(navigator.language || '')) ? 'en' : 'zh';
   outbox = v.ob || []; corr = v.corr || [];
   if (v.cfg) {
@@ -394,6 +407,7 @@ chrome.storage.local.get(['cfg', 'rows', 'ob', 'corr', 'locale'], v => {
     if (!C.dash) C.dash = DASH;
     if (C.api === '' && o.api === undefined) C.api = D.api;
   }
+  if (v.accountSync && v.accountSync.status === 'reauth_required') msg = '账号安全信息已变更或阅卷令牌已撤销，请登录网页版重新生成访问令牌并更新扩展设置。';
   rows = v.rows || []; cur = rows[rows.length - 1] || null; if (C.pos) host.style.right = C.pos + 'px'; pushCfg(); render(); flush();
 });
 })();
