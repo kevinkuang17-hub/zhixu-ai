@@ -446,6 +446,11 @@ jobs:
         with:
           name: zhixu-linux-build
           path: release/linux
+      - name: Remove duplicate non-release debug metadata
+        run: |
+          # macOS and Linux builders both emit builder-debug.yml; GitHub release assets
+          # share a flat filename namespace, so keep build logs in Actions artifacts only.
+          rm -f release/macos/builder-debug.yml release/linux/builder-debug.yml
       - name: Generate release manifest
         run: python tools/release_manifest.py release
       - name: Create versioned release
