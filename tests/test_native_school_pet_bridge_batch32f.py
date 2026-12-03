@@ -35,7 +35,7 @@ class NativeSchoolPetBridgeBatch32FTests(unittest.TestCase):
         self.assertIn("@app.route('/api/lockquiz/pet-view/<token>'", self.app_source)
         self.assertIn("max_age=900", source)
         for required in ("dev.is_active", "dev.kind != 'pc'", "owner.role != 'parent'",
-                         "binding.owner_user_id", "status='active'",
+                         "owner_user_id=owner.id", "status='active'",
                          "guardian_consent_revoked_at is not None",
                          "ZhixuSchoolClass.query.filter_by",
                          "ZhixuStudentPetProfile.query.filter_by"):
