@@ -66,7 +66,7 @@ class LockQuizPetDeviceBridgeBatch32ETests(unittest.TestCase):
         self.assertIn("owner_user_id=dev.owner_id", helper)
         self.assertIn("status='active'", helper)
         self.assertIn("guardian_consent_revoked_at is not None", helper)
-        self.assertIn("school_id=binding.school_id, status='active'", helper)
+        self.assertIn("id=binding.school_id, status='active'", helper)
         self.assertIn("school_pets", sync)
         self.assertIn("_lq_school_pet_snapshot(dev)", sync)
         self.assertNotIn("pet.experience =", helper)
