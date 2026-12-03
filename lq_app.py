@@ -2870,9 +2870,13 @@ def lq_api_pair():
     dev = LqDevice.query.filter_by(pair_code=code, is_active=True).first()
     if dev is None or not dev.pair_expires or dev.pair_expires < get_local_now():
         return _lq_api_err('配对码不对或已过期：请在网页「家庭答题 → 电脑」里重新生成', 404)
+    owner = db.session.get(User, dev.owner_id) if dev.owner_id else None
+    if not owner or not owner.is_active:
+        return _lq_api_err('所属账号已停用，不能完成设备配对', 403)
     raw = LQR.new_device_key()
     dev.prev_key_hash = dev.key_hash or dev.prev_key_hash        # 旧密钥留到电脑用上新密钥为止（见 _lq_device_auth）
     dev.key_hash, dev.pair_code, dev.pair_expires = LQR.key_hash(raw), None, None
+    dev.owner_security_revision = int(owner.security_revision or 1)
     dev.hostname = (d.get('hostname') or '')[:80]
     dev.client_version = (d.get('client_version') or '')[:20]
     dev.last_seen, dev.last_ip = get_local_now(), request.headers.get('X-Forwarded-For', request.remote_addr)
@@ -2966,6 +2970,10 @@ def _lq_device_auth():
     dev = LqDevice.query.get(_did) if _did else None
     _key = request.headers.get('X-LQ-Key') or ''
     if dev is None or not dev.is_active or not _key:
+        return None
+    owner = db.session.get(User, dev.owner_id) if dev.owner_id else None
+    if (not owner or not owner.is_active
+            or int(dev.owner_security_revision or 1) != int(owner.security_revision or 1)):
         return None
     _h = LQR.key_hash(_key)
     if dev.key_hash and _lq_hmac.compare_digest(dev.key_hash, _h):
@@ -4118,6 +4126,8 @@ def lq_api_ping():
     _rc = {k: _cf9.get(k) for k in ('hard_lock_at', 'open_now_at', 'remote_override_until', 'force_lock_at', 'pause_date', 'face_skip_until',
                                     'face_ok_at')}            # ★ 2026-11-10 人脸复核「是本人」→ 电脑当作答题通过打开
     _rc['v'] = int(dev.config_version or 0)                     # 心跳带回「锁 / 开」开关：电脑 2 秒内照办，不用等 30 秒一次的同步
+    _rc['account_sync_revision'] = int(dev.owner.sync_revision or 1) if dev.owner else 0
+    _rc['account_sync_changed'] = str(d.get('account_sync_revision') or '') != str(_rc['account_sync_revision'])
     _rc['pcmsg_v'] = int(get_setting('lq_pcmsg_v:%d' % dev.owner_id, '0') or 0)   # ★ 2026-11-10 家长留言变了 → 电脑马上同步一次拿到
     try:
         _rc['pet_penalty'] = _pet_penalty_map(dev.owner_id)     # ★ 2026-11-10 奖罚：昨天没完成 → 今天电脑上关掉哪些应用（按孩子）
@@ -4260,6 +4270,14 @@ def lq_api_sync():
                         'grades': [g for g in (v.grades or '').split(',') if g], 'sha256': v.sha256, 'size': v.size,
                         'ext': os.path.splitext(v.path or '')[1] or '.mp4'}
                        for v in LqVideo.query.filter_by(owner_id=dev.owner_id, is_active=True).order_by(LqVideo.id).all()]}
+    owner = db.session.get(User, dev.owner_id) if dev.owner_id else None
+    _out['account_sync'] = ({
+        'username': str(owner.username or ''),
+        'display_name': str(owner.display_name or ''),
+        'role': str(owner.role or ''),
+        'sync_revision': int(owner.sync_revision or 1),
+        'security_revision': int(owner.security_revision or 1),
+    } if owner else {})
     try:
         _out['school_pets'] = _lq_school_pet_snapshot(dev)
     except Exception as _pet_sync_error:             # Pet sync is additive; never break learning sync.
