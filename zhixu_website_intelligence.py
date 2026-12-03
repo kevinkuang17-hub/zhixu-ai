@@ -12,6 +12,7 @@ SENSITIVE_QUERY_KEY = re.compile(
     re.I,
 )
 MAX_URL_LENGTH = 2048
+PATH_RECORD_ID = re.compile(r"/(?:\\d{3,}|[0-9a-f]{8}-[0-9a-f-]{27,})(?=/|$)", re.I)
 
 
 def _public_host(host: str) -> bool:
@@ -110,6 +111,8 @@ def normalize_capture_url(value: str, allowed_origin: str, prefixes) -> str:
     decoded = unquote(parsed.path or "/")
     if "\\" in decoded or any(part in (".", "..") for part in decoded.split("/")):
         raise ValueError("unsafe_start_url_path")
+    if PATH_RECORD_ID.search(decoded):
+        raise ValueError("record_id_path_not_allowed")
     if not path_is_allowed(parsed.path or "/", prefixes):
         raise ValueError("start_url_path_not_allowlisted")
     safe_query = [
