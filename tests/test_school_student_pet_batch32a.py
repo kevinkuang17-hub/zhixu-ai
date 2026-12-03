@@ -84,6 +84,7 @@ class SchoolStudentPetBatch32ATests(unittest.TestCase):
         self.assertIn("len(name) > 20", source)
         self.assertIn("locked.pet_code = code", source)
         self.assertIn("locked.pet_name = name", source)
+        self.assertIn("A.LQP2.look3d", source)
 
     def test_student_route_is_allowed_by_student_role_gate_and_nav(self):
         gate = self.source("_student_role_gate")
@@ -97,6 +98,8 @@ class SchoolStudentPetBatch32ATests(unittest.TestCase):
         self.assertIn('name="action" value="care"', self.template_source)
         self.assertIn('name="action" value="customize"', self.template_source)
         self.assertIn("今天已经打过招呼啦", self.template_source)
+        self.assertIn("Pet3D.mount", self.template_source)
+        self.assertIn("vendor/three/three.min.js", self.template_source)
         self.assertIn("不会因休息、请假或未完成任务而衰减", self.template_source)
 
 
