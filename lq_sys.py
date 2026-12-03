@@ -3566,6 +3566,103 @@ def website_intelligence_cancel_job_api(job_id):
     return jsonify(ok=True, job=_wsi_job_payload(row))
 
 
+def _wsi_artifact_file(key):
+    if not isinstance(key, str) or not key or key.startswith('/'):
+        return None
+    parts = key.replace('\\', '/').split('/')
+    if any(part in ('', '.', '..') for part in parts):
+        return None
+    root = os.path.realpath(os.environ.get('WSI_ARTIFACT_DIR') or '/data/wsi')
+    candidate = os.path.realpath(os.path.join(root, *parts))
+    try:
+        if os.path.commonpath([root, candidate]) != root or not os.path.isfile(candidate):
+            return None
+    except (ValueError, OSError):
+        return None
+    return root, '/'.join(parts)
+
+
+@app.route('/admin/website-intelligence/jobs/<int:job_id>/results')
+@login_required
+def website_intelligence_results_page(job_id):
+    if current_user.role != 'admin':
+        abort(403)
+    job = db.session.get(ZhixuWebsiteCaptureJob, job_id)
+    if job is None:
+        abort(404)
+    rows = ZhixuWebsiteCapturePage.query.filter_by(job_id=job.id).order_by(
+        ZhixuWebsiteCapturePage.id.asc()
+    ).limit(100).all()
+    pages = []
+    for row in rows:
+        try:
+            metadata = json.loads(row.metadata_json or '{}')
+            if not isinstance(metadata, dict):
+                metadata = {}
+        except (TypeError, ValueError):
+            metadata = {}
+        screenshot_url = None
+        if row.screenshot_key and _wsi_artifact_file(row.screenshot_key):
+            screenshot_url = url_for(
+                'website_intelligence_artifact_api', job_id=job.id, page_id=row.id
+            )
+        pages.append({
+            'id': row.id, 'source_url': row.source_url,
+            'page_title': row.page_title, 'access_status': row.access_status,
+            'fingerprint': row.fingerprint, 'metadata': metadata,
+            'screenshot_url': screenshot_url,
+            'captured_at': row.captured_at.isoformat() if row.captured_at else None,
+        })
+    manifest_available = bool(job.manifest_key and _wsi_artifact_file(job.manifest_key))
+    return render_template(
+        'zhixu/website_intelligence_results.html',
+        job=_wsi_job_payload(job), pages=pages,
+        manifest_available=manifest_available,
+    )
+
+
+@app.route('/admin/website-intelligence/jobs/<int:job_id>/manifest')
+@login_required
+def website_intelligence_manifest_download(job_id):
+    if current_user.role != 'admin':
+        abort(403)
+    job = db.session.get(ZhixuWebsiteCaptureJob, job_id)
+    if job is None or not job.manifest_key:
+        abort(404)
+    artifact = _wsi_artifact_file(job.manifest_key)
+    if not artifact:
+        abort(404)
+    response = send_from_directory(
+        artifact[0], artifact[1], mimetype='application/json',
+        as_attachment=True, download_name=job.job_key + '-manifest.json', max_age=0
+    )
+    response.headers['Cache-Control'] = 'private, no-store'
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    return response
+
+
+@app.route('/admin/website-intelligence/jobs/<int:job_id>/pages/<int:page_id>/screenshot')
+@login_required
+def website_intelligence_artifact_api(job_id, page_id):
+    if current_user.role != 'admin':
+        abort(403)
+    page = ZhixuWebsiteCapturePage.query.filter_by(
+        id=page_id, job_id=job_id
+    ).first()
+    if page is None or not page.screenshot_key:
+        abort(404)
+    artifact = _wsi_artifact_file(page.screenshot_key)
+    if not artifact or not artifact[1].lower().endswith('.png'):
+        abort(404)
+    response = send_from_directory(
+        artifact[0], artifact[1], mimetype='image/png',
+        as_attachment=False, max_age=0
+    )
+    response.headers['Cache-Control'] = 'private, no-store'
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    return response
+
+
 @app.route('/api/admin/engineering/tasks', methods=['GET', 'POST'])
 @login_required
 def engineering_tasks_api():
