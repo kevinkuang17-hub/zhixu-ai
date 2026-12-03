@@ -84,6 +84,22 @@ async function syncBrandFromServer(baseUrl) {
     clearTimeout(timeout);
   }
 }
+const DESKTOP_SESSION_PARTITION = 'persist:zhixu-ai-desktop';
+
+function desktopHomeUrl(baseUrl) {
+  try {
+    const target = new URL(baseUrl);
+    if (target.pathname === '/' || target.pathname === '') {
+      target.pathname = '/desktop';
+      target.search = '';
+      target.hash = '';
+    }
+    return target.toString();
+  } catch (_) {
+    return baseUrl;
+  }
+}
+
 function createMainWindow(url, locale = 'zh', theme = 'blue') {
   theme = validTheme(theme);
   const windowIcon = fs.existsSync(WINDOW_ICON) ? WINDOW_ICON : undefined;
@@ -94,6 +110,7 @@ function createMainWindow(url, locale = 'zh', theme = 'blue') {
     backgroundColor: '#f7f9fc',
     autoHideMenuBar: true,
     webPreferences: {
+      partition: DESKTOP_SESSION_PARTITION,
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -118,7 +135,7 @@ function createMainWindow(url, locale = 'zh', theme = 'blue') {
       cookies.set({ url, name: 'zhixu_theme', value: selectedTheme, path: '/', expirationDate: themeCookieExpiry, secure: url.startsWith('https://'), sameSite: 'lax' }),
       cookies.set({ url, name: 'zhixu_theme_updated', value: String(updatedAt), path: '/', expirationDate: themeCookieExpiry, secure: url.startsWith('https://'), sameSite: 'lax' })
     ]);
-    if (win && !win.isDestroyed()) win.loadURL(url);
+    if (win && !win.isDestroyed()) win.loadURL(desktopHomeUrl(url));
   }).catch((error) => {
     console.warn('[Zhixu AI preference cookies]', error && error.message ? error.message : 'unavailable');
     if (win && !win.isDestroyed()) win.loadURL(url);
