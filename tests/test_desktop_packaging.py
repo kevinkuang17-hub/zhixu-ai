@@ -159,6 +159,7 @@ class DesktopPackagingTests(unittest.TestCase):
         self.assertIn("name: 'zhixu_theme_updated'", source)
         self.assertIn("cookies.get({ url, name: 'zhixu_theme' })", source)
         self.assertIn("cookieUpdatedAt > configUpdatedAt", source)
+        self.assertIn("expirationDate: themeCookieExpiry", source)
         self.assertIn("createMainWindow(url, locale, cfg.theme)", source)
         for mode in ("blue", "eye", "dark", "system"):
             with self.subTest(mode=mode):
