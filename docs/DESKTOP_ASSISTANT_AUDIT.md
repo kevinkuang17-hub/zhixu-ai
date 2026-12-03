@@ -31,11 +31,13 @@
 
 用户提供的压缩包内部包含 `LockQuiz-update-2.98.zip`，其 manifest 列出 28 个 Python 模块及 SHA-256 文件清单：`admin.py`、`audio.py`、`bank.py`、`camera.py`、`config.py`、`kidtheme.py`、`lockscreen.py`、`lqmain.py`、`matpush.py`、`matview.py`、`parentqr.py`、`pcmsg.py`、`petlink.py`、`phonics.py`、`pinyin_ime.py`、`pinyin_ime_data.py`、`questions.py`、`remote.py`、`schedule.py`、`skin.py`、`textbooks.py`、`updater.py`、`video.py`、`videolesson.py`、`watchdog.py`、`winguard.py`、`wordpics.py`、`wxshare.py`。
 
-- [ ] 解包并将原始 28 模块纳入独立、可测试的原生客户端工程。
-- [ ] 校验 manifest 中每个文件 SHA-256，保存原版基线和迁移差异。
+- [x] 已在 LockQuiz 2.99 更新包中保留原 28 模块结构，并通过 patcher 对 `remote.py`、`lockscreen.py`、`config.py` 做定点变更；包内 manifest 重新计算 SHA-256 并校验 Python 语法（PR63/Batch 32-F）。
+- [ ] 将原始 28 模块逐模块迁移为独立、可维护的工程；当前仍基于原生更新包定点补丁，不等于完整重构。
+- [x] LockQuiz 2.99 更新包的 manifest 文件清单与 SHA-256 校验已在构建脚本和测试中验证；原始归档的独立基线/差异归档仍待完善。
 - [ ] 逐模块梳理依赖、配置格式、服务端接口、数据文件和 Windows API。
 - [ ] 定义 Electron 与 Python 辅助程序之间的本机 IPC 协议、鉴权和最小权限。
-- [ ] 保留必要的锁屏答题、计划安排、设备配对、题库、课程、宠物连接和更新能力。
+- [x] 已接入学校宠物只读展示、家长授权设备成员绑定、短时签名查看链接及服务端撤权复核（PR62/63）。
+- [ ] 对锁屏答题、计划安排、设备配对、题库、课程、宠物连接和更新能力完成逐模块回归与安全审查。
 - [ ] 对锁屏/使用时段功能提供家长明确授权、紧急退出、系统安全界面可用、故障恢复和可卸载机制；不得阻断系统安全操作。
 - [ ] 禁止客户端自行发放权威积分；奖励由服务端验证任务和幂等请求后记账。
 - [ ] Windows 10/11 实机回归、断网/恢复、异常退出和升级回滚测试。
@@ -74,4 +76,4 @@
 
 ## G. 当前状态说明
 
-本分支 PR #52 目前只包含官网公开下载页、公开下载路由、Electron 产品元数据和基础回归测试。它不包含原生 LockQuiz 模块迁移，不代表已生成新安装包、完成代码签名、实机测试或生产发布。所有未勾选项目均须以代码、CI、安装包和实机结果验收后才能标记完成。
+PR #52 建立了官网公开下载页、下载路由与 Electron 产品元数据。后续 PR #62/#63 已加入原生 LockQuiz 2.99 学校宠物只读桥接和更新包定点补丁；这不等于完整原生客户端重构，也不代表已完成 Windows 10/11 实机测试、代码签名或生产部署。所有未勾选项目均须以代码、CI、安装包和实机结果验收后才能标记完成。
