@@ -1,0 +1,115 @@
+import socket
+import unittest
+from unittest.mock import patch
+
+from tools import reference_site_capture as capture
+from tools import zhixu_website_worker as worker
+
+
+class WebsiteIntelligenceWorkerTests(unittest.TestCase):
+    def test_dns_pinning_accepts_only_public_ipv4_answers(self):
+        public = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))]
+        with patch.object(worker.socket, "getaddrinfo", return_value=public):
+            self.assertEqual(worker.resolve_public_ipv4("example.com"), "93.184.216.34")
+
+    def test_dns_pinning_rejects_private_or_mixed_answers(self):
+        private = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("10.0.0.5", 443))]
+        with patch.object(worker.socket, "getaddrinfo", return_value=private):
+            with self.assertRaisesRegex(ValueError, "non_public"):
+                worker.resolve_public_ipv4("example.com")
+        mixed = [
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443)),
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", 443)),
+        ]
+        with patch.object(worker.socket, "getaddrinfo", return_value=mixed):
+            with self.assertRaisesRegex(ValueError, "non_public"):
+                worker.resolve_public_ipv4("example.com")
+
+    def test_worker_metadata_is_redacted_and_bounded(self):
+        record = {
+            "title": "Demo class — teacher@example.com",
+            "controls": [{"label": "Open pet gallery", "access_token": "secret"}],
+            "asset_metadata": [{"url": "https://example.com/pet/image.png", "alt": "demo"}] * 500,
+            "captured_states": [{"state_label": "Demo", "cookie": "session-secret"}] * 100,
+        }
+        encoded = worker._bounded_metadata(record)
+        self.assertLessEqual(len(encoded.encode("utf-8")), worker.METADATA_LIMIT)
+        self.assertNotIn("teacher@example.com", encoded)
+        self.assertNotIn("session-secret", encoded)
+        self.assertNotIn("access_token", encoded)
+
+    def test_job_path_scope_is_intersected_with_live_target_scope(self):
+        self.assertEqual(
+            worker.intersect_path_prefixes(("/",), ("/pet",)),
+            ("/pet",),
+        )
+        self.assertEqual(
+            worker.intersect_path_prefixes(("/pet",), ("/pet/archive",)),
+            ("/pet/archive",),
+        )
+        self.assertEqual(
+            worker.intersect_path_prefixes(("/pet/archive",), ("/pet",)),
+            ("/pet/archive",),
+        )
+        with self.assertRaisesRegex(ValueError, "no_longer_authorized"):
+            worker.intersect_path_prefixes(("/pet",), ("/teacher",))
+
+    def test_capture_policy_blocks_record_id_routes(self):
+        allow = {"https://example.com"}
+        self.assertTrue(capture.allowed_url("https://example.com/pet/archive", allow, ("/pet",)))
+        self.assertFalse(capture.allowed_url("https://example.com/pet/12345", allow, ("/pet",)))
+        self.assertFalse(capture.allowed_url("https://example.com/pet/550e8400-e29b-41d4-a716-446655440000", allow, ("/pet",)))
+
+    def test_capture_worker_contract_uses_mysql_skip_locked_and_lease(self):
+        import inspect
+        source = inspect.getsource(worker.claim_next_job)
+        self.assertIn("FOR UPDATE SKIP LOCKED", source)
+        self.assertIn("lease_expires_at", source)
+        self.assertIn("next_attempt_at", source)
+        self.assertIn("attempt_count", source)
+
+    def test_browser_capture_uses_pinned_dns_context_routes_and_progress(self):
+        import inspect
+        source = inspect.getsource(capture.collect)
+        self.assertIn("--host-resolver-rules=MAP", source)
+        self.assertIn("await context.route", source)
+        self.assertIn("progress_callback", source)
+        self.assertIn("cancel_check", source)
+        self.assertIn("service_workers=\"block\"", source)
+
+    def test_worker_deployment_is_separate_and_uses_shared_artifacts(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        compose = (root / "docker-compose.yml").read_text(encoding="utf-8")
+        dockerfile = (root / "Dockerfile.wsi-worker").read_text(encoding="utf-8")
+        requirements = (root / "requirements-wsi-worker.txt").read_text(encoding="utf-8")
+        self.assertIn("zhixu-wsi-worker:", compose)
+        self.assertIn("./data/website-intelligence:/data/wsi", compose)
+        self.assertIn("Dockerfile.wsi-worker", compose)
+        self.assertIn("--healthcheck", compose)
+        self.assertIn("cap_add:", compose)
+        self.assertIn("playwright install --with-deps chromium", dockerfile)
+        self.assertIn("playwright", requirements)
+        self.assertNotIn("ports:", compose[compose.index("zhixu-wsi-worker:"):compose.index("zhixu-web:")])
+
+    def test_worker_source_has_no_manual_login_or_cookie_import(self):
+        import inspect
+        source = inspect.getsource(worker.run_job)
+        self.assertIn("wait_for_manual_login=False", source)
+        self.assertIn("demo_data_confirmation_required", source)
+        self.assertNotIn("storage_state", source)
+        self.assertNotIn("cookies()", source)
+
+    def test_production_deploy_builds_starts_and_health_checks_the_worker(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        deploy = (root / "ops" / "zhixu-deploy-root.sh").read_text(encoding="utf-8")
+        self.assertIn("docker compose build zhixu-web zhixu-wsi-worker", deploy)
+        self.assertIn("docker compose up -d --no-deps zhixu-wsi-worker", deploy)
+        self.assertIn("worker_healthy", deploy)
+        self.assertIn("data/website-intelligence", deploy)
+        self.assertIn("docker compose stop zhixu-wsi-worker", deploy)
+
+
+if __name__ == "__main__":
+    unittest.main()
