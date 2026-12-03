@@ -253,7 +253,20 @@ def _ctx_idle():
 
 @app.before_request
 def _idle_gate():
-    """页面请求带 X-OT-Idle（多少秒没人操作）：超过设定的无操作时长就退出登录（自动刷新不续命，同 CRM）。"""
+    """Invalidate stale sessions after account deactivation or a global role change."""
+    if getattr(current_user, 'is_authenticated', False):
+        expected_role = session.get('zhixu_account_role')
+        actual_role = str(current_user.role or '')
+        if (not current_user.is_active or not expected_role
+                or not hmac.compare_digest(str(expected_role), actual_role)):
+            logout_user()
+            session.clear()
+            if request.path.startswith('/api/') or request.is_json:
+                response = jsonify(ok=False, error='账号状态或角色已变更，请重新登录')
+                response.status_code = 401
+                response.headers['X-OT-Relogin'] = '1'
+                return response
+            return redirect(url_for('login'))
     try:
         idle = int(request.headers.get('X-OT-Idle') or 0)
     except ValueError:
@@ -3907,6 +3920,7 @@ def legal_privacy():
 
 def _finish_login(u, remember=False):
     login_user(u, remember=remember)
+    session['zhixu_account_role'] = str(u.role or '')
     session.permanent = True
     if u.role == 'student':
         session['zhixu_student_auth_stamp'] = u.password_changed_at.isoformat() if u.password_changed_at else ''
