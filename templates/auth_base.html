@@ -7,6 +7,8 @@
 <link rel="icon" href="{{ url_for('favicon') }}">
 <link href="{{ url_for('static', filename='vendor/bootstrap.min.css') }}" rel="stylesheet">
 <link href="{{ url_for('static', filename='vendor/bootstrap-icons.min.css') }}" rel="stylesheet">
+<link href="{{ url_for('static', filename='zhixu_themes.css') }}?v={{ BUILD_STAMP }}" rel="stylesheet">
+<script src="{{ url_for('static', filename='zhixu_theme.js') }}?v={{ BUILD_STAMP }}" defer></script>
 <script src="{{ url_for('static', filename='vendor/bootstrap.bundle.min.js') }}"></script>
 <script src="{{ url_for('static', filename='ot_dialogs.js') }}?v={{ BUILD_STAMP }}"></script>
 <style>
@@ -18,7 +20,9 @@ pre.detail{max-height:260px;overflow:auto;font-size:12px;background:#f6f7f9;bord
 {% block head_extra %}{% endblock %}
 </head>
 <body>
-<label class="zhixu-auth-language" style="position:fixed;right:20px;top:18px;z-index:10;display:flex;align-items:center;gap:6px;color:#64748b;font-size:13px"><span>Language</span><select data-zhixu-language aria-label="Language" style="border:1px solid #dbe3ef;border-radius:8px;padding:6px 8px;background:#fff"><option value="zh">简体中文</option><option value="en">English</option></select></label>
+<div class="zhixu-auth-controls" style="position:fixed;right:20px;top:16px;z-index:10;display:flex;align-items:center;gap:10px;color:#64748b;font-size:12px">
+<label style="display:flex;align-items:center;gap:6px">语言<select data-zhixu-language aria-label="Language" style="border:1px solid var(--border,#dbe3ef);border-radius:8px;padding:7px 9px;background:var(--surface,#fff);color:var(--ink,#172033)"><option value="zh">简体中文</option><option value="en">English</option></select></label>
+<label style="display:flex;align-items:center;gap:6px">主题<select id="zhixuLoginTheme" aria-label="主题" style="border:1px solid var(--border,#dbe3ef);border-radius:8px;padding:7px 9px;background:var(--surface,#fff);color:var(--ink,#172033)"><option value="blue">经典蓝</option><option value="eye">护眼绿</option><option value="dark">深色模式</option><option value="system">跟随系统</option></select></label></div>
 {% block page %}
 <div class="card auth-card"><div class="card-body p-4">
 {% block body %}{% endblock %}
@@ -94,5 +98,6 @@ pre.detail{max-height:260px;overflow:auto;font-size:12px;background:#f6f7f9;bord
 })();
 </script>
 <script src="{{ url_for('static', filename='zhixu_i18n.js') }}?v={{ VERSION }}" defer></script>
+<script>(function(){var s=document.getElementById("zhixuLoginTheme");if(!s)return;try{s.value=localStorage.getItem("zhixu-theme")||"blue"}catch(e){}s.addEventListener("change",function(){if(window.zhixuSetTheme)window.zhixuSetTheme(s.value)})})();</script>
 </body>
 </html>
