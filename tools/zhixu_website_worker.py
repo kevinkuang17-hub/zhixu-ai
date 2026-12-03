@@ -35,6 +35,7 @@ from zhixu_website_intelligence import (
 
 
 LOG = logging.getLogger("zhixu.wsi.worker")
+SHUTDOWN_EVENT = threading.Event()
 MAX_ATTEMPTS = 3
 LEASE_SECONDS = 180
 RETRY_DELAYS = (30, 120, 300)
@@ -395,6 +396,27 @@ def _finalize(engine, job, worker_id, status, *, manifest_key=None,
         return result.rowcount == 1
 
 
+def release_job_for_shutdown(engine, job, worker_id):
+    """Return a live job to the queue without consuming a retry attempt during deploy."""
+    now = local_now()
+    with engine.begin() as conn:
+        result = conn.execute(text("""
+            UPDATE zhixu_website_capture_job
+               SET status = 'queued', worker_id = NULL, lease_expires_at = NULL,
+                   next_attempt_at = :next_attempt_at,
+                   attempt_count = GREATEST(attempt_count - 1, 0),
+                   current_url = '', error_code = 'worker_shutdown',
+                   error_summary = '系统维护期间工作进程正常退出，任务已重新排队。',
+                   finished_at = NULL, updated_at = :now
+             WHERE id = :job_id AND status = 'running' AND worker_id = :worker_id
+               AND cancel_requested_at IS NULL
+        """), {
+            "next_attempt_at": now + timedelta(seconds=5),
+            "now": now, "job_id": job["id"], "worker_id": worker_id,
+        })
+        return result.rowcount == 1
+
+
 def _schedule_retry(engine, job, worker_id, error_code):
     attempt = int(job["attempt_count"])
     now = local_now()
@@ -471,6 +493,12 @@ def run_job(engine, job, worker_id, artifact_root: Path):
             state["reason"] = "lease_lost"
             cancel_event.set()
 
+    def cancel_check():
+        if SHUTDOWN_EVENT.is_set() and not cancel_event.is_set():
+            state["reason"] = "worker_shutdown"
+            cancel_event.set()
+        return cancel_event.is_set()
+
     args = SimpleNamespace(
         start_url=start_url,
         allow_origin=[target_origin],
@@ -497,13 +525,15 @@ def run_job(engine, job, worker_id, artifact_root: Path):
         resolved_host_host=target_host,
         resolved_host_ip=pinned_ip,
         progress_callback=progress_callback,
-        cancel_check=cancel_event.is_set,
+        cancel_check=cancel_check,
     )
     try:
         manifest = asyncio.run(capture.collect(args))
         if cancel_event.is_set():
             reason = state.get("reason") or "cancelled"
-            if reason != "lease_lost":
+            if reason == "worker_shutdown":
+                release_job_for_shutdown(engine, job, worker_id)
+            elif reason != "lease_lost":
                 _finalize(
                     engine, job, worker_id, "cancelled",
                     error_code=reason,
@@ -532,7 +562,9 @@ def run_job(engine, job, worker_id, artifact_root: Path):
     except Exception as exc:
         reason = state.get("reason") or ""
         if cancel_event.is_set():
-            if reason != "lease_lost":
+            if reason == "worker_shutdown":
+                release_job_for_shutdown(engine, job, worker_id)
+            elif reason != "lease_lost":
                 _finalize(
                     engine, job, worker_id, "cancelled",
                     error_code=reason or "cancelled",
@@ -604,6 +636,7 @@ def main():
 
     def stop(_signum, _frame):
         stopping.set()
+        SHUTDOWN_EVENT.set()
 
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
