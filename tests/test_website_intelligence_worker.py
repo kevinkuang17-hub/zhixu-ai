@@ -38,6 +38,22 @@ class WebsiteIntelligenceWorkerTests(unittest.TestCase):
         self.assertNotIn("session-secret", encoded)
         self.assertNotIn("access_token", encoded)
 
+    def test_job_path_scope_is_intersected_with_live_target_scope(self):
+        self.assertEqual(
+            worker.intersect_path_prefixes(("/",), ("/pet",)),
+            ("/pet",),
+        )
+        self.assertEqual(
+            worker.intersect_path_prefixes(("/pet",), ("/pet/archive",)),
+            ("/pet/archive",),
+        )
+        self.assertEqual(
+            worker.intersect_path_prefixes(("/pet/archive",), ("/pet",)),
+            ("/pet/archive",),
+        )
+        with self.assertRaisesRegex(ValueError, "no_longer_authorized"):
+            worker.intersect_path_prefixes(("/pet",), ("/teacher",))
+
     def test_capture_policy_blocks_record_id_routes(self):
         allow = {"https://example.com"}
         self.assertTrue(capture.allowed_url("https://example.com/pet/archive", allow, ("/pet",)))
