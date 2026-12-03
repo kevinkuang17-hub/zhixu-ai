@@ -1893,8 +1893,9 @@ def _parent_child_overview(parent_user):
         ).limit(100).all()
         attendance_summary = {'present': 0, 'late': 0, 'absent': 0, 'leave': 0}
         for attendance in attendance_rows:
-            if attendance.status in attendance_summary:
-                attendance_summary[attendance.status] += 1
+            summary_key = 'leave' if attendance.status in ('leave', 'excused') else attendance.status
+            if summary_key in attendance_summary:
+                attendance_summary[summary_key] += 1
         leave_requests = ZhixuSchoolLeaveRequest.query.filter_by(
             school_id=link.school_id, student_id=profile.id,
             parent_user_id=parent_user.id
@@ -2496,6 +2497,183 @@ def _school_pet_visible_classes(school, membership):
         scope.append(ZhixuSchoolClass.id.in_(taught_ids))
     return query.filter(or_(*scope)).order_by(
         ZhixuSchoolClass.grade, ZhixuSchoolClass.name).all()
+
+
+@app.route('/school/<int:school_id>/attendance', methods=['GET', 'POST'])
+@login_required
+def school_attendance(school_id):
+    """School-scoped attendance register and guardian leave approval queue."""
+    if current_user.role in ('student', 'parent'):
+        abort(403)
+    school, membership = _school_access(school_id)
+    is_admin = current_user.role == 'admin' or bool(
+        membership and membership.role == 'school_admin')
+    classes_query = ZhixuSchoolClass.query.filter_by(
+        school_id=school.id, status='active')
+    if not is_admin:
+        if not membership or membership.role != 'teacher':
+            abort(403)
+        classes_query = classes_query.filter_by(homeroom_teacher_id=current_user.id)
+    classes = classes_query.order_by(
+        ZhixuSchoolClass.grade, ZhixuSchoolClass.name).all()
+    visible_class_ids = [item.id for item in classes]
+    if not visible_class_ids:
+        flash('当前账号没有可管理的班级。', 'warning')
+        return redirect(url_for('school_detail', school_id=school.id))
+
+    if request.method == 'POST':
+        action = (request.form.get('action') or '').strip()
+        if action == 'mark_attendance':
+            try:
+                class_id = int(request.form.get('class_id') or 0)
+                attendance_date = datetime.strptime(
+                    (request.form.get('attendance_date') or '').strip(),
+                    '%Y-%m-%d').date()
+            except (TypeError, ValueError):
+                abort(400)
+            session_name = (request.form.get('session_name') or 'full_day').strip()
+            if class_id not in visible_class_ids or session_name not in (
+                    'morning', 'afternoon', 'full_day'):
+                abort(403)
+            if attendance_date > A.get_local_now().date() or (
+                    A.get_local_now().date() - attendance_date).days > 31:
+                flash('考勤日期只能选择最近 31 天内且不能晚于今天。', 'warning')
+                return redirect(url_for('school_attendance', school_id=school.id,
+                                         class_id=class_id, date=attendance_date.isoformat(),
+                                         session=session_name))
+            students = ZhixuSchoolStudent.query.filter_by(
+                school_id=school.id, class_id=class_id, status='active'
+            ).filter(ZhixuSchoolStudent.guardian_consent_revoked_at.is_(None)).all()
+            existing = ZhixuSchoolAttendance.query.filter_by(
+                school_id=school.id, class_id=class_id,
+                attendance_date=attendance_date, session_name=session_name
+            ).all()
+            by_student = {item.student_id: item for item in existing}
+            approved_leave_rows = ZhixuSchoolLeaveRequest.query.filter(
+                ZhixuSchoolLeaveRequest.school_id == school.id,
+                ZhixuSchoolLeaveRequest.class_id == class_id,
+                ZhixuSchoolLeaveRequest.status == 'approved',
+                ZhixuSchoolLeaveRequest.start_date <= attendance_date,
+                ZhixuSchoolLeaveRequest.end_date >= attendance_date
+            ).all()
+            approved_leave_keys = {(item.student_id, item.session_name) for item in approved_leave_rows}
+            allowed_statuses = {'present', 'absent', 'late', 'excused'}
+            changed = 0
+            for student in students:
+                status = (request.form.get('status_%s' % student.id) or '').strip()
+                if not status:
+                    continue
+                if status not in allowed_statuses:
+                    abort(400)
+                if status == 'excused':
+                    has_approved_leave = (student.id, 'full_day') in approved_leave_keys
+                    if session_name == 'full_day':
+                        has_approved_leave = has_approved_leave or (student.id, 'full_day') in approved_leave_keys
+                    else:
+                        has_approved_leave = has_approved_leave or (student.id, session_name) in approved_leave_keys
+                    if not has_approved_leave:
+                        db.session.rollback()
+                        flash('只有存在覆盖所选日期和时段的已批准请假申请，才能登记为已批准请假。', 'warning')
+                        return redirect(url_for('school_attendance', school_id=school.id,
+                                                 class_id=class_id, date=attendance_date.isoformat(),
+                                                 session=session_name))
+                remark = (request.form.get('remark_%s' % student.id) or '').strip()[:500]
+                row = by_student.get(student.id)
+                if row is None:
+                    row = ZhixuSchoolAttendance(
+                        school_id=school.id, class_id=class_id, student_id=student.id,
+                        attendance_date=attendance_date, session_name=session_name,
+                        status=status, remark=remark, marked_by_id=current_user.id,
+                        marked_at=A.get_local_now(), updated_at=A.get_local_now())
+                    db.session.add(row)
+                else:
+                    row.status = status
+                    row.remark = remark
+                    row.marked_by_id = current_user.id
+                    row.updated_at = A.get_local_now()
+                changed += 1
+            try:
+                db.session.commit()
+            except IntegrityError:
+                db.session.rollback()
+                flash('考勤记录发生并发冲突，请刷新后重新保存。', 'warning')
+            else:
+                A.audit('upsert', 'school_attendance',
+                        target='%s/%s/%s' % (school.code, class_id, attendance_date.isoformat()),
+                        detail='时段 %s；更新 %s 名学生' % (session_name, changed),
+                        user=current_user)
+                flash('考勤已保存：更新 %s 名学生。' % changed, 'success')
+            return redirect(url_for('school_attendance', school_id=school.id,
+                                     class_id=class_id, date=attendance_date.isoformat(),
+                                     session=session_name))
+        if action == 'review_leave':
+            try:
+                request_id = int(request.form.get('request_id') or 0)
+            except (TypeError, ValueError):
+                abort(400)
+            decision = (request.form.get('decision') or '').strip()
+            if decision not in ('approved', 'rejected'):
+                abort(400)
+            leave = ZhixuSchoolLeaveRequest.query.filter(
+                ZhixuSchoolLeaveRequest.id == request_id,
+                ZhixuSchoolLeaveRequest.school_id == school.id,
+                ZhixuSchoolLeaveRequest.class_id.in_(visible_class_ids),
+                ZhixuSchoolLeaveRequest.status == 'pending'
+            ).with_for_update().first_or_404()
+            review_note = (request.form.get('review_note') or '').strip()[:500]
+            if decision == 'rejected' and len(review_note) < 2:
+                flash('驳回请假申请时必须填写至少 2 个字的说明。', 'warning')
+                return redirect(url_for('school_attendance', school_id=school.id))
+            leave.status = decision
+            leave.reviewed_by_id = current_user.id
+            leave.reviewed_at = A.get_local_now()
+            leave.review_note = review_note
+            db.session.commit()
+            A.audit('review', 'school_parent_leave', target=str(leave.id),
+                    detail='审批结果 %s；学生 %s' % (decision, leave.student.student_no),
+                    user=current_user)
+            flash('请假申请已%s。' % ('批准' if decision == 'approved' else '驳回'), 'success')
+            return redirect(url_for('school_attendance', school_id=school.id))
+
+        abort(400)
+
+    try:
+        selected_class_id = int(request.args.get('class_id') or visible_class_ids[0])
+    except (TypeError, ValueError):
+        abort(400)
+    if selected_class_id not in visible_class_ids:
+        abort(404)
+    try:
+        selected_date = datetime.strptime(
+            (request.args.get('date') or A.get_local_now().date().isoformat()),
+            '%Y-%m-%d').date()
+    except ValueError:
+        abort(400)
+    session_name = (request.args.get('session') or 'full_day').strip()
+    if session_name not in ('morning', 'afternoon', 'full_day'):
+        abort(400)
+    students = ZhixuSchoolStudent.query.filter_by(
+        school_id=school.id, class_id=selected_class_id, status='active'
+    ).filter(
+        ZhixuSchoolStudent.guardian_consent_revoked_at.is_(None)
+    ).order_by(ZhixuSchoolStudent.student_no, ZhixuSchoolStudent.id).all()
+    attendance_rows = ZhixuSchoolAttendance.query.filter_by(
+        school_id=school.id, class_id=selected_class_id,
+        attendance_date=selected_date, session_name=session_name
+    ).all()
+    attendance_map = {item.student_id: item for item in attendance_rows}
+    leave_requests = ZhixuSchoolLeaveRequest.query.filter(
+        ZhixuSchoolLeaveRequest.school_id == school.id,
+        ZhixuSchoolLeaveRequest.class_id.in_(visible_class_ids),
+        ZhixuSchoolLeaveRequest.status == 'pending'
+    ).order_by(ZhixuSchoolLeaveRequest.requested_at.asc()).limit(100).all()
+    return render_template(
+        'school_attendance.html', brand=get_brand(), school=school,
+        classes=classes, selected_class_id=selected_class_id,
+        selected_date=selected_date.isoformat(), session_name=session_name,
+        students=students, attendance_map=attendance_map,
+        leave_requests=leave_requests, is_admin=is_admin
+    )
 
 
 @app.route('/school/<int:school_id>/pets', methods=['GET', 'POST'])
