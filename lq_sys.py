@@ -3438,6 +3438,34 @@ def website_intelligence_targets_api():
     return jsonify(ok=True, target=_wsi_target_payload(row)), 201
 
 
+@app.route('/api/admin/website-intelligence/targets/<int:target_id>/deactivate', methods=['POST'])
+@login_required
+def website_intelligence_deactivate_target_api(target_id):
+    if current_user.role != 'admin':
+        abort(403)
+    target = db.session.get(ZhixuWebsiteCaptureTarget, target_id)
+    if target is None:
+        abort(404)
+    running = ZhixuWebsiteCaptureJob.query.filter_by(
+        target_id=target.id, status='running').count()
+    if running:
+        return jsonify(ok=False, error='target_has_running_jobs'), 409
+    now = A.get_local_now()
+    queued = ZhixuWebsiteCaptureJob.query.filter_by(
+        target_id=target.id, status='queued').all()
+    for job in queued:
+        job.status = 'cancelled'
+        job.finished_at = now
+        job.updated_at = now
+    target.is_active = False
+    target.updated_at = now
+    db.session.commit()
+    A.audit('deactivate', 'website_capture_target', target=target.origin,
+            detail='撤销参考站点授权；取消排队任务 %s 个' % len(queued))
+    return jsonify(ok=True, cancelled_jobs=len(queued),
+                   target=_wsi_target_payload(target))
+
+
 @app.route('/api/admin/website-intelligence/jobs', methods=['GET', 'POST'])
 @login_required
 def website_intelligence_jobs_api():
@@ -3487,7 +3515,7 @@ def website_intelligence_jobs_api():
     db.session.add(row)
     db.session.commit()
     A.audit('create', 'website_capture_job', target=row.job_key,
-            detail='创建授权参考站点采集任务；目标 %s；最多 %s 页' % (target.origin, max_pages))
+            detail='创建授权参考站点采集任务；目标 %s；最多 %s 页；交互探测 %s；截图 %s（演示数据确认）' % (target.origin, max_pages, '启用' if row.probe_interactions else '关闭', '启用' if row.screenshots_enabled else '关闭'))
     return jsonify(ok=True, job=_wsi_job_payload(row),
                    notice='任务已进入 MySQL 队列；当前版本尚未连接浏览器 Worker。'), 201
 
