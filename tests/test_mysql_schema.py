@@ -18,7 +18,13 @@ class MySQLSchemaSmokeTests(unittest.TestCase):
                 version = conn.execute(text("SELECT VERSION()")).scalar_one()
                 self.assertTrue(str(version))
             db.metadata.create_all(engine)
-            names = set(inspect(engine).get_table_names())
+            inspector = inspect(engine)
+            names = set(inspector.get_table_names())
+            user_columns = {column['name'] for column in inspector.get_columns('user')}
+            device_columns = {column['name'] for column in inspector.get_columns('lq_device')}
+            self.assertIn('sync_revision', user_columns)
+            self.assertIn('security_revision', user_columns)
+            self.assertIn('owner_security_revision', device_columns)
             for required in (
                 "user", "setting", "audit_log", "user_consent",
                 "zhixu_class", "zhixu_student", "zhixu_point_ledger",
