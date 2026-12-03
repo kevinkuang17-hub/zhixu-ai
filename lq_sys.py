@@ -80,8 +80,8 @@ def _nav():
     if ep in {'student_portal', 'student_pet', 'student_assignment', 'student_change_password', 'student_exam_results', 'student_mistakes'}:
         links = [it('student_portal', '我的学习空间', 'bi-backpack2-fill'), it('student_pet', '我的 AI 宠物', 'bi-emoji-smile')]
         groups.append({'key':'student','group':True,'label':'学生学习空间','icon':'bi-backpack2-fill','links':[x for x in links if x],'open':True})
-    elif ep in {'parent_portal', 'parent_change_password', 'parent_bind_invite', 'parent_leave_request_submit', 'parent_leave_request_cancel', 'parent_exam_results'}:
-        links = [it('parent_portal', '家庭学习总览', 'bi-people-fill')]
+    elif ep in {'parent_portal', 'parent_pets', 'parent_change_password', 'parent_bind_invite', 'parent_leave_request_submit', 'parent_leave_request_cancel', 'parent_exam_results'}:
+        links = [it('parent_portal', '家庭学习总览', 'bi-people-fill'), it('parent_pets', '孩子的 AI 宠物', 'bi-emoji-smile')]
         groups.append({'key':'parent','group':True,'label':'家长中心','icon':'bi-people-fill','links':[x for x in links if x],'open':True})
     elif ep in {'school_center', 'school_detail', 'school_assignment_review'} or ep.startswith('school_'):
         links = [it('school_center', '学校总览', 'bi-buildings')]
@@ -1936,6 +1936,35 @@ def parent_portal():
         pending_links=pending_links, notices=notices,
         leave_today=A.get_local_now().date().isoformat(),
         leave_max_date=(A.get_local_now().date() + timedelta(days=180)).isoformat())
+
+
+@app.route('/parent/pets', methods=['GET'])
+@login_required
+def parent_pets():
+    """Read-only pet progress for children with an active, approved guardian link."""
+    if current_user.role != 'parent' or not current_user.has_perm('parent.portal'):
+        abort(403)
+    if current_user.is_initial_password:
+        return redirect(url_for('parent_change_password'))
+    children = _parent_child_overview(current_user)
+    for child in children:
+        profile = child['profile']
+        pet = ZhixuStudentPetProfile.query.filter_by(
+            student_id=profile.id, school_id=child['school'].id
+        ).first()
+        events = []
+        if pet:
+            events = ZhixuStudentPetEvent.query.filter_by(
+                student_id=profile.id, school_id=child['school'].id
+            ).order_by(
+                ZhixuStudentPetEvent.created_at.desc()
+            ).limit(12).all()
+        child['pet'] = pet
+        child['pet_events'] = events
+        child['pet_look3d'] = (A.LQP2.look3d(
+            STUDENT_PET_3D_CODES.get(pet.pet_code, 'ragdoll'),
+            pet.level or 1, True, False, '', {}, 'happy') if pet else {})
+    return render_template('parent_pets.html', brand=get_brand(), children=children)
 
 
 @app.route('/parent/bind', methods=['POST'])
@@ -4269,7 +4298,7 @@ def _parent_role_gate():
         session.clear()
         return redirect(url_for('login'))
     allowed = {
-        'parent_portal', 'parent_change_password', 'parent_bind_invite', 'parent_notice_read', 'app_portal',
+        'parent_portal', 'parent_pets', 'parent_change_password', 'parent_bind_invite', 'parent_notice_read', 'app_portal',
         'parent_leave_request_submit', 'parent_leave_request_cancel',
         'login', 'logout', 'session_ping', 'legal_terms', 'legal_privacy',
         'static', 'favicon', 'healthz', 'std_page_js', 'std_head_css', 'std_js', 'std_css',
