@@ -239,7 +239,7 @@ class ZhixuWebsiteCaptureTarget(db.Model):
     __tablename__ = 'zhixu_website_capture_target'
     id = db.Column(db.BigInteger, primary_key=True)
     origin = db.Column(db.String(255), nullable=False, unique=True)
-    path_prefixes_json = db.Column(db.Text, nullable=False, default='["/"]')
+    path_prefixes_json = db.Column(db.Text, nullable=False)
     authorization_note = db.Column(db.String(500), nullable=False)
     authorization_expires_at = db.Column(db.DateTime)
     is_active = db.Column(db.Boolean, nullable=False, default=True, index=True)
