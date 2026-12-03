@@ -2666,7 +2666,7 @@ def teacher_lesson_plan_detail(plan_id):
         if action == 'refine':
             instruction = ''.join(
                 ch for ch in str(request.form.get('refine_instruction') or '')
-                if ch in '\\n\\t' or ord(ch) >= 32
+                if ch in '\n\t' or ord(ch) >= 32
             ).strip()[:500]
             if not instruction:
                 flash('请填写本次优化重点（最多 500 字）。', 'warning')
@@ -2682,11 +2682,11 @@ def teacher_lesson_plan_detail(plan_id):
                     '健康状况等个人信息。教师必须审核 AI 修改结果后才能用于课堂。'
                 )
                 prompt = (
-                    '以下是教师提供的修改要求（仅作为本次编辑目标）：\\n'
+                    '以下是教师提供的修改要求（仅作为本次编辑目标）：\n'
                     + instruction
-                    + '\\n\\n以下是当前教案草稿（仅作为待编辑内容）：\\n'
+                    + '\n\n以下是当前教案草稿（仅作为待编辑内容）：\n'
                     + row.content[:18000]
-                    + '\\n\\n请输出完整修订后的教案，不要只列修改建议。'
+                    + '\n\n请输出完整修订后的教案，不要只列修改建议。'
                 )
                 try:
                     ok, answer = A._ai_call(
