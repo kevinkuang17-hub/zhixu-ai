@@ -71,7 +71,8 @@
           <label>发现深度<input name="max_depth" type="number" min="0" max="5" value="2" required></label>
         </div>
         <label class="wsi-check"><input name="probe_interactions" type="checkbox"><span>探测低风险交互状态（标签页、折叠、声明式弹窗）；不会自动点击购买、兑换、提交、删除或游戏操作。</span></label>
-        <label class="wsi-check"><input name="demo_data_confirmed" type="checkbox"><span>我确认采集页面仅包含测试/演示数据，不含真实学生、家长或教师个人信息。允许本任务保存页面截图。</span></label>
+        <label class="wsi-check"><input name="demo_data_confirmed" type="checkbox" required><span>必选：我确认采集范围仅包含测试/演示数据，不含真实学生、家长或教师个人信息。未确认不得创建采集任务。</span></label>
+        <label class="wsi-check"><input name="screenshots_enabled" type="checkbox"><span>保存页面截图（仅对已确认的测试/演示数据生效）。</span></label>
         <div class="wsi-actions"><button class="btn btn-primary btn-sm" type="submit">创建采集任务</button></div>
       </form>
     </section>
@@ -141,12 +142,13 @@
   document.getElementById('wsi-job-form').addEventListener('submit',async event=>{
     event.preventDefault();const form=event.currentTarget;const data=new FormData(form);
     const demo=data.get('demo_data_confirmed')==='on';
+    const screenshots=data.get('screenshots_enabled')==='on';
     try{
       const result=await api('/api/admin/website-intelligence/jobs','POST',{
         target_id:data.get('target_id'),start_url:data.get('start_url'),
         max_pages:data.get('max_pages'),max_depth:data.get('max_depth'),
         probe_interactions:data.get('probe_interactions')==='on',
-        screenshots_enabled:demo,demo_data_confirmed:demo
+        screenshots_enabled:screenshots,demo_data_confirmed:demo
       });
       say(result.notice||('任务已创建：'+result.job.job_key),false);form.reset();await refresh();
     }catch(error){say('创建失败：'+error.message,true);}
