@@ -102,6 +102,13 @@ class SchoolStudentPetBatch32ATests(unittest.TestCase):
         self.assertIn('name="action" value="customize"', self.template_source)
         self.assertIn("今天已经打过招呼啦", self.template_source)
         self.assertIn("Pet3D.mount", self.template_source)
+        title_block = self.template_source.split("{% block title %}", 1)[1].split("{% endblock %}", 1)[0]
+        self.assertNotIn("<script", title_block)
+        content_start = self.template_source.index("{% block content %}")
+        pet_element = self.template_source.index('id="student-pet-3d"', content_start)
+        renderer_script = self.template_source.index("Pet3D.mount", content_start)
+        self.assertGreater(renderer_script, pet_element)
+        self.assertGreater(self.template_source.index("vendor/three/three.min.js", content_start), pet_element)
         self.assertIn("vendor/three/three.min.js", self.template_source)
         self.assertIn("不会因休息、请假或未完成任务而衰减", self.template_source)
 
