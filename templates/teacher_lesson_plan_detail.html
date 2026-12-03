@@ -26,7 +26,19 @@
       <h3 class="fw-bold mb-0">教案内容</h3>
       <div class="d-flex gap-2"><button class="btn btn-sm btn-outline-primary" onclick="window.print()">打印</button><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('teacher_lesson_planner') }}">返回教案库</a></div>
     </div>
+    <form method="post" action="{{ url_for('teacher_lesson_plan_detail', plan_id=plan.id) }}" class="pd-actions border rounded-3 p-3 mb-3">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
+      <input type="hidden" name="action" value="refine">
+      <label for="refine_instruction" class="form-label fw-semibold">AI 优化教案</label>
+      <textarea class="form-control mb-2" id="refine_instruction" name="refine_instruction" rows="2" maxlength="500" placeholder="例如：增加课堂互动和形成性评价，优化时间分配；保留原有年级、主题与课时约束。"></textarea>
+      <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap">
+        <small class="text-muted">AI 会生成完整修订草稿并覆盖当前草稿；失败时保留原内容。请勿输入学生个人信息。</small>
+        <button class="btn btn-outline-primary btn-sm" type="submit" {% if plan.status == 'archived' %}disabled{% endif %}>AI 优化当前教案</button>
+      </div>
+    </form>
     <form method="post" action="{{ url_for('teacher_lesson_plan_detail', plan_id=plan.id) }}">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
+      <input type="hidden" name="action" value="save">
       <textarea class="form-control" name="content" rows="28" maxlength="18000" required aria-label="教案内容">{{ plan.content }}</textarea>
       <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap mt-2 pd-actions">
         <small class="text-muted">可以直接修改教案；保存后仅更新当前教师自己的草稿。</small>
