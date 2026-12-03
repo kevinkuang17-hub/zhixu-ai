@@ -104,8 +104,10 @@ class EngineeringManagementContractTests(unittest.TestCase):
         block = source[start:end]
         self.assertIn("@login_required", source[max(0, start - 120):start])
         self.assertIn("if current_user.role != 'admin':", block)
-        self.assertIn("https://api.github.com/repos/", block)
-        self.assertIn("timeout=8", block)
+        helper = (ROOT / "zhixu_github_sync.py").read_text(encoding="utf-8")
+        self.assertIn("ZGS.fetch_github_json", block)
+        self.assertIn("REQUEST_TIMEOUT_SECONDS = 8", helper)
+        self.assertIn("https://api.github.com/repos/", helper)
         self.assertIn("ZHIXU_GITHUB_TOKEN", block)
         self.assertNotIn("row.status =", block)
         for field in ("github_pr_state", "github_head_sha", "github_pr_updated_at", "github_synced_at"):
