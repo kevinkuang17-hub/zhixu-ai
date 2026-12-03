@@ -4560,6 +4560,7 @@ def login():
             elif (u.login_totp_secret or '').strip() and not _trusted(u):
                 session['lq_pre2fa'] = u.id
                 session['lq_pre2fa_at'] = time.time()
+                session['lq_pre2fa_password_stamp'] = u.password_changed_at.isoformat() if u.password_changed_at else ''
                 return redirect(url_for('login_2fa'))
             else:
                 return _finish_login(u)
@@ -4572,6 +4573,8 @@ def login_2fa():
     uid = session.get('lq_pre2fa')
     if not uid or time.time() - float(session.get('lq_pre2fa_at') or 0) > 300:
         session.pop('lq_pre2fa', None)
+        session.pop('lq_pre2fa_at', None)
+        session.pop('lq_pre2fa_password_stamp', None)
         return redirect(url_for('login'))
     u = db.session.get(User, uid)
     if not u or not u.is_active:
@@ -4579,11 +4582,21 @@ def login_2fa():
         # disable the account while the user is completing the second factor.
         session.pop('lq_pre2fa', None)
         session.pop('lq_pre2fa_at', None)
+        session.pop('lq_pre2fa_password_stamp', None)
+        return redirect(url_for('login'))
+    password_stamp = u.password_changed_at.isoformat() if u.password_changed_at else ''
+    if session.get('lq_pre2fa_password_stamp', '') != password_stamp:
+        # A password reset/change after the first factor invalidates this challenge.
+        session.pop('lq_pre2fa', None)
+        session.pop('lq_pre2fa_at', None)
+        session.pop('lq_pre2fa_password_stamp', None)
         return redirect(url_for('login'))
     err = ''
     if request.method == 'POST':
         if totp_verify(u.login_totp_secret, request.form.get('code'), who='u%d' % u.id):
             session.pop('lq_pre2fa', None)
+            session.pop('lq_pre2fa_at', None)
+            session.pop('lq_pre2fa_password_stamp', None)
             resp = _finish_login(u)
             if request.form.get('trust') == '1':
                 tok = secrets.token_urlsafe(32)
