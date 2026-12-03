@@ -3417,6 +3417,17 @@ def website_intelligence_targets_api():
             return jsonify(ok=False, error='authorization_expired'), 400
     existing = ZhixuWebsiteCaptureTarget.query.filter_by(origin=origin).first()
     if existing:
+        was_expired = bool(existing.authorization_expires_at and existing.authorization_expires_at < A.get_local_now())
+        if not existing.is_active or was_expired:
+            existing.path_prefixes_json = json.dumps(prefixes, ensure_ascii=False)
+            existing.authorization_note = authorization_note
+            existing.authorization_expires_at = expiry
+            existing.is_active = True
+            existing.updated_at = A.get_local_now()
+            db.session.commit()
+            A.audit('reactivate', 'website_capture_target', target=origin,
+                    detail='重新确认授权并启用参考站点；路径范围 %s' % ','.join(prefixes))
+            return jsonify(ok=True, reactivated=True, target=_wsi_target_payload(existing)), 200
         return jsonify(ok=True, duplicate=True, target=_wsi_target_payload(existing)), 200
     row = ZhixuWebsiteCaptureTarget(
         origin=origin, path_prefixes_json=json.dumps(prefixes, ensure_ascii=False),
