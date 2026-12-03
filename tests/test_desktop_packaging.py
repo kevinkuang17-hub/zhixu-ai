@@ -108,6 +108,22 @@ class DesktopPackagingTests(unittest.TestCase):
         self.assertIn("chrome.storage.local.set({ locale: extLocale }", source)
         self.assertIn("translatePanel()", source)
 
+    def test_parent_login_uses_unified_brand_and_shared_theme_selector(self):
+        login = (ROOT / "templates/login.html").read_text(encoding="utf-8")
+        auth = (ROOT / "templates/auth_base.html").read_text(encoding="utf-8")
+        self.assertIn("zhixu-logo.svg", login)
+        self.assertIn("家长登录", login)
+        self.assertIn("进入家长中心", login)
+        self.assertNotIn("进入家庭答题", login)
+        self.assertIn("zhixu_themes.css", auth)
+        self.assertIn("zhixu_theme.js", auth)
+        self.assertIn('id="zhixuLoginTheme"', auth)
+        self.assertIn('localStorage.getItem("zhixu-theme")', auth)
+        self.assertIn("window.zhixuSetTheme", auth)
+        self.assertIn("学习进度", login)
+        self.assertIn("家校协同", login)
+        self.assertIn("成长记录", login)
+
     def test_bilingual_dictionary_covers_core_role_workflows_and_page_titles(self):
         source = (ROOT / "static/zhixu_i18n.js").read_text(encoding="utf-8")
         required_phrases = [
