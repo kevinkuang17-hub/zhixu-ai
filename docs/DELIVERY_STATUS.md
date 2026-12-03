@@ -1,5 +1,15 @@
 # 知序 AI 当前交付状态（2026-12-03）
 
+## 2026-12-03 最新主线验收（PR #65 / main Run #357）
+
+- PR #65「二次验证前复核账号启用状态」已合并，合并提交：`d5b5394ad5b7cd8809d1971ff91af7ae3c18d9bc`。
+- PR #65 对应 Run #356：源码、MySQL 8、Windows、macOS、Linux、Chrome 与 Windows/Chrome 产物验证全部成功；PR 阶段的 Release、Chrome 商店提交和 VPS 部署为 skipped。
+- 合并后的 main Run #357（提交 `d5b5394ad5b7cd8809d1971ff91af7ae3c18d9bc`）源码、MySQL 8、Windows、macOS、Linux、Chrome 构建和 GitHub Release 发布均成功；Chrome Web Store 自动提交步骤成功，仅表示提交动作完成，不代表 Google 审核通过或已上架。
+- Run #357 的 VPS 部署 job 为 skipped；生产 VPS 未因本次合并而升级。
+- 当前最新 GitHub Release：`v0.9.332`，包含 Windows x64 安装包、macOS DMG、Linux AppImage、Chrome 扩展 ZIP、更新元数据及 SHA256 清单。
+- PR #66 仅更新长期任务台账，已合并；不改变应用代码和生产状态。
+- PR #67 正在补强 2FA：若用户通过密码验证后、完成 TOTP 前密码被重置/修改，旧二次验证挑战将失效。其 CI 尚未全部完成，不能标记为已合并。
+
 ## 本轮继续开发：中英文业务页面覆盖与验收
 
 - 当前双语业务覆盖代码提交：`768b80390bf544625bbb5aec86afe89615ca4a10`（随后状态文档提交会更新 main HEAD）。
@@ -127,7 +137,7 @@
 - 隐私门槛：学生账号建档必须由学校管理员确认监护人同意并记录学校内部编号、核验时间和核验人；不在平台收集监护人身份证件、家庭地址或私人联系方式。
 - 安全边界：学生账号不继承教师权限；教师仅访问其被分配班级；学生作业查询和提交按学校、班级、学生档案范围校验；学生 API 不返回答案/解析；Cookie 写请求继续要求 CSRF。
 - 停用学生同步禁用登录，但保留历史提交和评分；学校至少保留一名有效学校管理员。
-- 已有学校/学生模板、API 契约文档与 MySQL schema / Jinja / AST 契约测试；PR #18、#19、#21、#22 已合并，相关 CI 均通过。PR #23（学校成员重新启用）仍在 CI，尚未合并。
+- 已有学校/学生模板、API 契约文档与 MySQL schema / Jinja / AST 契约测试；PR #18、#19、#21、#22 已合并，相关 CI 均通过。PR #23（学校成员重新启用）已于 2026-12-02 合并，提交 `4c6dfffd65ca161245cb10cd7c217a94e9a1d9e9`。
 - 生产 VPS 尚未部署本轮学校/学生业务；PR 合并会触发 main 的 GitHub Release 构建，但 VPS 部署 job 当前为 skipped。必须完成跨学校/跨学生 IDOR、CSRF、答案泄露、账号初始密码、截止时间、端到端发布-提交-评分-查看结果演练和隔离恢复演练后，才授权统一生产升级。
 
 
@@ -137,7 +147,7 @@
 - PR #19：学生作业列表仅在本人提交状态为 `reviewed` 时返回成绩与评语；CI 通过并合并。
 - PR #21：补充学生成绩反馈 API 契约与示例；CI 通过并合并。
 - PR #22：教师阅卷列表和评分提交同时校验作业、学校、班级及学生提交归属；CI 通过并合并。
-- PR #23：学校成员停用后可安全恢复原成员记录；CI 运行中，未合并。
+- PR #23：学校成员停用后可安全恢复原成员记录；已于 2026-12-02 合并（提交 `4c6dfffd65ca161245cb10cd7c217a94e9a1d9e9`）。
 - 最近一次可核实 main 工作流已发布 GitHub Release `v0.9.159`，Windows x64 安装包与 Chrome 扩展 ZIP 均有发布资产；Chrome Web Store 提交步骤成功不等于 Google 已审核上架。
 - 同一 main 工作流的 VPS 部署 job 为 skipped；没有证据证明生产 VPS 已升级。GitHub Release 仅代表发布资产生成，不代表生产部署。
 
