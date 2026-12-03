@@ -32,7 +32,7 @@ import lq_app as A
 import lq_std
 from lq_models import (db, AuditLog, LoginFailLog, LoginTicket, LqNotice, LQ_PERMS, Setting, TrustDevice, User, AiTokenUsage, AiCallLog,
                        LqDevice, LqExam, LqUpdate, UserConsent, GradingApiToken, GradingRecord,
-                       ZhixuClass, ZhixuStudent, ZhixuPointLedger, ZhixuEvaluation, ZhixuShopOrder, TeacherAssignment, TeacherLessonPlan, TeacherQuestionBank, ZhixuSchool, ZhixuSchoolMembership, ZhixuSchoolClass, ZhixuSchoolStudent, ZhixuSchoolAssignment, ZhixuSchoolSubmission, ZhixuParentStudentLink, ZhixuSchoolNotice, ZhixuSchoolNoticeRead, ZhixuSchoolAttendance, ZhixuSchoolLeaveRequest, ZhixuSchoolTerm, ZhixuSchoolSubject, ZhixuSchoolCourse, ZhixuSchoolTimetableSlot, ZhixuSchoolExam, ZhixuSchoolExamSubject, ZhixuSchoolExamRoom, ZhixuSchoolExamCandidate, ZhixuSchoolExamGrade, ZhixuSchoolExamGradeAudit, ZhixuStudentMistake, ZhixuStudentLearningPlanItem)
+                       ZhixuClass, ZhixuStudent, ZhixuPointLedger, ZhixuEvaluation, ZhixuShopOrder, TeacherAssignment, TeacherLessonPlan, TeacherQuestionBank, ZhixuSchool, ZhixuSchoolMembership, ZhixuSchoolClass, ZhixuSchoolStudent, ZhixuSchoolAssignment, ZhixuSchoolSubmission, ZhixuParentStudentLink, ZhixuSchoolNotice, ZhixuSchoolNoticeRead, ZhixuSchoolAttendance, ZhixuSchoolLeaveRequest, ZhixuSchoolTerm, ZhixuSchoolSubject, ZhixuSchoolCourse, ZhixuSchoolTimetableSlot, ZhixuSchoolExam, ZhixuSchoolExamSubject, ZhixuSchoolExamRoom, ZhixuSchoolExamCandidate, ZhixuSchoolExamGrade, ZhixuSchoolExamGradeAudit, ZhixuStudentMistake, ZhixuStudentLearningPlanItem, ZhixuStudentPetProfile, ZhixuStudentPetEvent)
 from teacher_planner import normalize_lesson_request, build_lesson_prompt
 from teacher_question_generator import normalize_question_request, build_question_prompt, parse_question_response
 from teacher_analytics import build_learning_analytics
@@ -78,7 +78,7 @@ def _nav():
 
     groups = []
     if ep in {'student_portal', 'student_assignment', 'student_change_password', 'student_exam_results', 'student_mistakes'}:
-        links = [it('student_portal', '我的学习空间', 'bi-backpack2-fill')]
+        links = [it('student_portal', '我的学习空间', 'bi-backpack2-fill'), it('student_pet', '我的 AI 宠物', 'bi-emoji-smile')]
         groups.append({'key':'student','group':True,'label':'学生学习空间','icon':'bi-backpack2-fill','links':[x for x in links if x],'open':True})
     elif ep in {'parent_portal', 'parent_change_password', 'parent_bind_invite', 'parent_leave_request_submit', 'parent_leave_request_cancel', 'parent_exam_results'}:
         links = [it('parent_portal', '家庭学习总览', 'bi-people-fill')]
@@ -2138,6 +2138,132 @@ def student_portal():
         learning_plan=_sync_student_learning_plan(profile, learning_report.get('knowledge_analysis')))
 
 
+
+# ═══════ 学校学生 AI 宠物中心（Batch 32-A）═══════
+STUDENT_PET_CHOICES = {
+    'cat': ('奶油猫', '🐱'), 'fox': ('星星狐', '🦊'),
+    'panda': ('竹竹熊', '🐼'), 'rabbit': ('棉花兔', '🐰'),
+    'unicorn': ('彩虹独角兽', '🦄'), 'whale': ('泡泡鲸', '🐳'),
+    'dragon': ('小祥云', '🐉'), 'deer': ('森林鹿', '🦌'),
+}
+
+
+def _student_pet_context():
+    """Resolve the authenticated student's active, consent-valid school identity."""
+    if (current_user.role != 'student'
+            or not current_user.has_perm('student.portal')):
+        abort(403)
+    profile = ZhixuSchoolStudent.query.filter_by(
+        user_id=current_user.id, status='active').first_or_404()
+    if profile.guardian_consent_revoked_at is not None:
+        abort(403)
+    school = ZhixuSchool.query.filter_by(
+        id=profile.school_id, status='active').first()
+    classroom = ZhixuSchoolClass.query.filter_by(
+        id=profile.class_id, school_id=profile.school_id, status='active').first()
+    if not school or not classroom:
+        abort(403)
+    return profile, school, classroom
+
+
+def _student_pet_ensure_profile(student):
+    """Create a default companion lazily; a unique student key makes concurrent first visits safe."""
+    pet = ZhixuStudentPetProfile.query.filter_by(
+        student_id=student.id, school_id=student.school_id,
+        class_id=student.class_id).first()
+    if pet:
+        return pet
+    pet = ZhixuStudentPetProfile(
+        school_id=student.school_id, class_id=student.class_id,
+        student_id=student.id, pet_code='cat', pet_name='奶油猫',
+        level=1, experience=0, appearance_json='{}')
+    db.session.add(pet)
+    try:
+        db.session.commit()
+        return pet
+    except IntegrityError:
+        db.session.rollback()
+        pet = ZhixuStudentPetProfile.query.filter_by(
+            student_id=student.id, school_id=student.school_id,
+            class_id=student.class_id).first()
+        if pet:
+            return pet
+        raise
+
+
+@app.route('/student/pet', methods=['GET', 'POST'])
+@login_required
+def student_pet():
+    if current_user.is_initial_password:
+        return redirect(url_for('student_change_password'))
+    student, school, classroom = _student_pet_context()
+    pet = _student_pet_ensure_profile(student)
+    if pet.school_id != student.school_id or pet.class_id != student.class_id:
+        # Keep the pet with the student's current class after a school-approved class transfer.
+        pet.school_id, pet.class_id = student.school_id, student.class_id
+        db.session.commit()
+    if request.method == 'POST':
+        action = (request.form.get('action') or '').strip()
+        if action == 'care':
+            now = A.get_local_now()
+            day_key = now.date().isoformat()
+            locked = ZhixuStudentPetProfile.query.filter_by(
+                id=pet.id, student_id=student.id, school_id=school.id
+            ).with_for_update().first_or_404()
+            existing = ZhixuStudentPetEvent.query.filter_by(
+                student_id=student.id, source_type='student_daily_care',
+                source_id=day_key).first()
+            if existing:
+                flash('今天已经和宠物打过招呼啦，明天再来看看它的新变化。', 'info')
+            else:
+                # One gentle, optional interaction per day. No streak, decay, penalty or loss.
+                locked.experience = max(0, int(locked.experience or 0)) + 1
+                locked.level = min(50, 1 + locked.experience // 10)
+                locked.updated_at = now
+                db.session.add(ZhixuStudentPetEvent(
+                    school_id=school.id, class_id=classroom.id,
+                    student_id=student.id, source_type='student_daily_care',
+                    source_id=day_key, event_type='greeting',
+                    experience_delta=1, description='和宠物打招呼',
+                    created_by_id=current_user.id, created_at=now))
+                try:
+                    db.session.commit()
+                    flash('宠物收到你的问候啦，成长经验 +1！', 'success')
+                except IntegrityError:
+                    db.session.rollback()
+                    flash('今天已经完成过这次互动啦。', 'info')
+        elif action == 'customize':
+            code = (request.form.get('pet_code') or '').strip()
+            name = (request.form.get('pet_name') or '').strip()
+            if code not in STUDENT_PET_CHOICES:
+                flash('请选择有效的宠物形象。', 'warning')
+            elif not name or len(name) > 20:
+                flash('宠物昵称请填写 1 至 20 个字。', 'warning')
+            else:
+                locked = ZhixuStudentPetProfile.query.filter_by(
+                    id=pet.id, student_id=student.id, school_id=school.id
+                ).with_for_update().first_or_404()
+                locked.pet_code = code
+                locked.pet_name = name
+                locked.updated_at = A.get_local_now()
+                db.session.commit()
+                flash('宠物形象和昵称已保存。', 'success')
+        else:
+            abort(400)
+        return redirect(url_for('student_pet'))
+    events = ZhixuStudentPetEvent.query.filter_by(
+        student_id=student.id, school_id=school.id
+    ).order_by(ZhixuStudentPetEvent.created_at.desc()).limit(20).all()
+    today_cared = ZhixuStudentPetEvent.query.filter_by(
+        student_id=student.id, source_type='student_daily_care',
+        source_id=A.get_local_now().date().isoformat()).first() is not None
+    return render_template('student_pet.html', brand=get_brand(),
+        student=student, school=school, classroom=classroom, pet=pet,
+        pet_choices=STUDENT_PET_CHOICES, events=events,
+        today_cared=today_cared, progress_percent=(pet.experience % 10) * 10,
+        experience_to_next=10 - (pet.experience % 10))
+
+
 @app.route('/student/change-password', methods=['GET', 'POST'])
 @login_required
 def student_change_password():
@@ -3961,7 +4087,7 @@ def _student_role_gate():
         session.clear()
         return redirect(url_for('login'))
     allowed = {
-        'student_portal', 'student_change_password', 'student_assignment',
+        'student_portal', 'student_pet', 'student_change_password', 'student_assignment',
         'student_mistakes', 'student_exam_results', 'student_learning_plan',
         'student_api_me', 'student_api_assignments', 'student_api_submit',
         'student_api_learning_report', 'student_api_mistakes', 'student_api_learning_plan',
