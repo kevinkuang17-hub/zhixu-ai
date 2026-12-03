@@ -112,10 +112,11 @@ function createMainWindow(url, locale = 'zh', theme = 'blue') {
     const configUpdatedAt = Number(cfg.themeUpdatedAt) || 0;
     const selectedTheme = cookieUpdatedAt > configUpdatedAt ? cookieTheme : theme;
     const updatedAt = Math.max(cookieUpdatedAt, configUpdatedAt) || Date.now();
+    const themeCookieExpiry = Math.floor(Date.now() / 1000) + 31536000;
     saveConfig({ ...cfg, theme: selectedTheme, themeUpdatedAt: updatedAt });
     await Promise.all([
-      cookies.set({ url, name: 'zhixu_theme', value: selectedTheme, path: '/', secure: url.startsWith('https://'), sameSite: 'lax' }),
-      cookies.set({ url, name: 'zhixu_theme_updated', value: String(updatedAt), path: '/', secure: url.startsWith('https://'), sameSite: 'lax' })
+      cookies.set({ url, name: 'zhixu_theme', value: selectedTheme, path: '/', expirationDate: themeCookieExpiry, secure: url.startsWith('https://'), sameSite: 'lax' }),
+      cookies.set({ url, name: 'zhixu_theme_updated', value: String(updatedAt), path: '/', expirationDate: themeCookieExpiry, secure: url.startsWith('https://'), sameSite: 'lax' })
     ]);
     if (win && !win.isDestroyed()) win.loadURL(url);
   }).catch((error) => {
