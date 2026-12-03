@@ -1277,6 +1277,8 @@ class ZhixuStudentPetProfile(db.Model):
     __tablename__ = 'zhixu_student_pet_profile'
     __table_args__ = (
         db.UniqueConstraint('student_id', name='uq_zhixu_student_pet_profile_student'),
+        db.CheckConstraint('level >= 1 AND level <= 50', name='ck_zhixu_student_pet_level'),
+        db.CheckConstraint('experience >= 0', name='ck_zhixu_student_pet_experience'),
     )
     id = db.Column(db.Integer, primary_key=True)
     school_id = db.Column(db.Integer, db.ForeignKey('zhixu_school.id'), nullable=False, index=True)
@@ -1300,6 +1302,7 @@ class ZhixuStudentPetEvent(db.Model):
     __table_args__ = (
         db.UniqueConstraint('student_id', 'source_type', 'source_id',
                             name='uq_zhixu_student_pet_event_source'),
+        db.CheckConstraint('experience_delta >= 0', name='ck_zhixu_student_pet_event_exp_nonnegative'),
     )
     id = db.Column(db.Integer, primary_key=True)
     school_id = db.Column(db.Integer, db.ForeignKey('zhixu_school.id'), nullable=False, index=True)
