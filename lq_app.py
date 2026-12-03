@@ -3034,7 +3034,7 @@ def _lq_school_pet_snapshot(dev):
         if not pet:
             continue
         view_token = _school_pet_view_serializer().dumps({
-            'device_id': int(dev.id), 'member_name': str(binding.member_name)[:40]})
+            'device_id': int(dev.id), 'binding_id': int(binding.id)})
         result[binding.member_name] = {
             'pet_name': str(pet.pet_name or '小伙伴')[:40],
             'pet_code': str(pet.pet_code or 'cat')[:24],
@@ -3052,10 +3052,10 @@ def lq_api_school_pet_view(token):
     try:
         claims = _school_pet_view_serializer().loads(token, max_age=900)
         device_id = int(claims.get('device_id') or 0)
-        member_name = str(claims.get('member_name') or '').strip()[:40]
+        binding_id = int(claims.get('binding_id') or 0)
     except (BadSignature, TypeError, ValueError):
         abort(403)
-    if not device_id or not member_name:
+    if not device_id or not binding_id:
         abort(403)
     dev = db.session.get(LqDevice, device_id)
     if not dev or not dev.is_active or dev.kind != 'pc':
@@ -3064,7 +3064,7 @@ def lq_api_school_pet_view(token):
     if not owner or owner.role != 'parent' or not owner.is_active:
         abort(403)
     binding = ZhixuStudentPetDeviceBinding.query.filter_by(
-        device_id=dev.id, owner_user_id=owner.id, member_name=member_name
+        id=binding_id, device_id=dev.id, owner_user_id=owner.id
     ).first()
     if not binding:
         abort(403)
@@ -3095,11 +3095,14 @@ def lq_api_school_pet_view(token):
                        max(1, min(50, int(pet.level or 1))), True, False, '', {}, 'happy')
     emoji_map = {'cat': '🐱', 'fox': '🦊', 'panda': '🐼', 'rabbit': '🐰',
                  'unicorn': '🦄', 'whale': '🐳', 'dragon': '🐉', 'deer': '🦌'}
-    return render_template('lockquiz_school_pet_view.html',
+    response = make_response(render_template('lockquiz_school_pet_view.html',
         pet_name=str(pet.pet_name or '小伙伴')[:40],
         pet_code=pet.pet_code, pet_level=max(1, min(50, int(pet.level or 1))),
         pet_experience=max(0, int(pet.experience or 0)),
-        pet_emoji=emoji_map.get(pet.pet_code, '🐾'), pet_look3d=look)
+        pet_emoji=emoji_map.get(pet.pet_code, '🐾'), pet_look3d=look))
+    response.headers['Cache-Control'] = 'no-store, private'
+    response.headers['Referrer-Policy'] = 'no-referrer'
+    return response
 
 
 # ─────────── 英语视频课：跟读检测 + 真人老师视频（2026-09-29 现场）───────────
