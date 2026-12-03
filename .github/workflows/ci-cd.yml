@@ -116,6 +116,7 @@ jobs:
           node --check desktop/main.js
           node --check static/zhixu_i18n.js
           node --check chrome-extension/ai-grading-extension/content.js
+          node --check chrome-extension/ai-grading-extension/background.js
       - name: Smoke-test synchronized branding
         run: |
           python tools/apply_brand.py --build-number 123
