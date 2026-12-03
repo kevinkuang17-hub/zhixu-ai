@@ -11,6 +11,8 @@ class DesktopPackagingTests(unittest.TestCase):
         package = json.loads((ROOT / "desktop/package.json").read_text(encoding="utf-8"))
         files = package["build"]["files"]
         self.assertIn("build/icon.png", files)
+        self.assertIn("build/icon.ico", files)
+        self.assertTrue((ROOT / "desktop/build/icon.ico").is_file())
         self.assertTrue((ROOT / "desktop/build/icon.png").is_file())
 
     def test_nsis_uses_unicode_rtf_license(self):
