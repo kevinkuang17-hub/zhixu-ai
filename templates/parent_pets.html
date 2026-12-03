@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}孩子的 AI 宠物 · {{ brand }}{% endblock %}
+{% block page_title %}孩子的 AI 宠物{% endblock %}
+{% block content %}
+<style>
+.pp-wrap{max-width:1120px;margin:auto;padding:24px;color:var(--ink)}
+.pp-hero{padding:24px;border:1px solid var(--border);border-radius:22px;background:linear-gradient(120deg,var(--primary-soft),var(--surface))}
+.pp-card{padding:20px;border:1px solid var(--border);border-radius:18px;background:var(--surface)}
+.pp-stage{min-height:250px;display:grid;place-items:center;text-align:center;border-radius:18px;background:radial-gradient(circle at 50% 42%,#fff 0,#eef5ff 50%,#e8edff 100%);border:1px solid #d9e5fb}
+.pp-mascot{width:min(320px,72vw);height:230px;margin:auto;display:grid;place-items:center;font-size:94px;touch-action:pan-y}
+.pp-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,.8fr);gap:14px;margin-top:14px}
+.pp-muted{font-size:12px;color:var(--ink-soft)}
+.pp-progress{height:11px;border-radius:99px;background:#e8edf5;overflow:hidden}
+.pp-progress span{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#60a5fa,#8b7cf6)}
+.pp-event{padding:12px 0;border-top:1px solid var(--border)}
+@media(max-width:760px){.pp-wrap{padding:14px}.pp-grid{grid-template-columns:1fr}.pp-mascot{height:210px;font-size:80px}}
+</style>
+<div class="pp-wrap">
+  <header class="pp-hero d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <div><div class="small fw-bold text-primary">ZHIXU AI · FAMILY PET VIEW</div><h2 class="fw-bold mt-2 mb-1">孩子的 AI 宠物成长</h2><p class="pp-muted mb-0">仅展示学校已审核绑定且监护人授权有效的孩子信息</p></div>
+    <a class="btn btn-sm btn-outline-primary" href="{{ url_for('parent_portal') }}">返回家庭学习总览</a>
+  </header>
+  {% for child in children %}
+    <section class="pp-card mt-3">
+      <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+        <div><div class="small fw-bold text-primary">已审核监护关系</div><h3 class="fw-bold mt-1 mb-1">{{ child.profile.display_name }}</h3><div class="pp-muted">{{ child.school.name }} · {{ child.classroom.grade }} {{ child.classroom.name }}</div></div>
+        <span class="badge text-bg-light">只读查看</span>
+      </div>
+      {% if child.pet %}
+        <div class="pp-grid">
+          <div class="pp-stage">
+            <div>
+              <div class="pp-mascot" id="parent-pet-{{ child.profile.id }}" role="img" aria-label="{{ child.pet.pet_name }}宠物形象" data-look='{{ child.pet_look3d|tojson|forceescape }}'>
+                {% if child.pet.pet_code=='cat' %}🐱{% elif child.pet.pet_code=='fox' %}🦊{% elif child.pet.pet_code=='panda' %}🐼{% elif child.pet.pet_code=='rabbit' %}🐰{% elif child.pet.pet_code=='unicorn' %}🦄{% elif child.pet.pet_code=='whale' %}🐳{% elif child.pet.pet_code=='dragon' %}🐉{% elif child.pet.pet_code=='deer' %}🦌{% else %}🐾{% endif %}
+              </div>
+              <h3 class="fw-bold mt-2 mb-1">{{ child.pet.pet_name }}</h3>
+              <div class="pp-muted">孩子的专属学习伙伴 · 可拖动查看</div>
+            </div>
+          </div>
+          <div>
+            <div class="pp-card h-100">
+              <div class="d-flex justify-content-between align-items-center"><b>成长等级</b><strong>Lv.{{ child.pet.level }}</strong></div>
+              <div class="d-flex justify-content-between align-items-center mt-3"><span class="pp-muted">累计成长经验</span><b>{{ child.pet.experience }}</b></div>
+              <div class="pp-progress mt-2" role="progressbar" aria-label="宠物成长进度" aria-valuenow="{{ (child.pet.experience % 10) * 10 }}" aria-valuemin="0" aria-valuemax="100"><span style="width:{{ (child.pet.experience % 10) * 10 }}%"></span></div>
+              <p class="pp-muted mt-2">距离下一级还需要 {{ 10 - (child.pet.experience % 10) }} 点经验。</p>
+              <div class="mt-4 p-3 rounded-3" style="background:var(--primary-soft)"><b>温馨提示</b><p class="pp-muted mb-0 mt-1">宠物成长记录用于鼓励学习与积极互动。休息、请假或暂时不使用，不会扣除经验或降低等级。</p></div>
+            </div>
+          </div>
+        </div>
+        <div class="mt-3"><h4 class="fw-bold">最近成长记录</h4>
+          {% for event in child.pet_events %}
+            <div class="pp-event d-flex flex-wrap justify-content-between gap-2"><div><b>{{ event.description or '宠物成长互动' }}</b><div class="pp-muted">{{ event.created_at.strftime('%Y-%m-%d %H:%M') if event.created_at else '' }}</div></div><span class="text-success fw-semibold">+{{ event.experience_delta }} 经验</span></div>
+          {% else %}
+            <p class="pp-muted">暂时还没有成长记录。</p>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="p-4 rounded-3 text-center" style="background:var(--primary-soft)"><div style="font-size:48px">🐾</div><b>孩子还没有开启 AI 宠物</b><p class="pp-muted mb-0 mt-1">孩子可以在自己的学习空间自愿开启宠物伙伴。</p></div>
+      {% endif %}
+    </section>
+  {% else %}
+    <section class="pp-card mt-3 text-center"><div style="font-size:48px">👨‍👩‍👧</div><h3 class="fw-bold mt-2">暂未找到已审核绑定的孩子</h3><p class="pp-muted mb-0">请先在家庭学习总览提交学校发放的邀请码并完成审核。</p></section>
+  {% endfor %}
+</div>
+<script src="{{ url_for('static', filename='vendor/three/three.min.js') }}?v=149"></script>
+<script src="{{ url_for('static', filename='pet3d.js') }}?v=3110"></script>
+<script>
+(function(){
+  if(!window.Pet3D || !Pet3D.ok()) return;
+  var handles=[];
+  document.querySelectorAll('.pp-mascot[data-look]').forEach(function(el){
+    var fallback=el.textContent;
+    try{
+      var look=JSON.parse(el.getAttribute('data-look')||'{}');
+      el.textContent='';
+      var handle=Pet3D.mount(el,look,{zoom:1.02,drag:true,sway:true});
+      if(handle){handles.push(handle);handle.play('happy');}
+      else el.textContent=fallback;
+    }catch(e){el.textContent=fallback;}
+  });
+  window.addEventListener('pagehide',function(){handles.forEach(function(h){h.destroy();});handles=[];});
+})();
+</script>
+{% endblock %}
