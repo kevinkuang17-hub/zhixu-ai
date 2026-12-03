@@ -3,7 +3,7 @@ try { if (window.__aiGradeHost) window.__aiGradeHost.remove(); } catch (e) {}
 window.__aiGrade = 1;
 const DASH = 'https://portal.aikstar.com';
 const D = { delay: 3, batch: 0, full: 8, api: DASH + '/api/grade', token: '', thr: 0.8, spot: 10, mode: 'manual', dash: DASH, question: '', rubric: 'P1:2:第一个得分点\nP2:2:第二个得分点\nP3:2:第三个得分点\nP4:2:第四个得分点', sel: { area: '', score: '', submit: '', next: '', sid: '', q: '' }, exam: '', subject: '', qname: '', netKey: '', netNo: '', netName: '', keepImg: false, upImg: false, qlevel: 'normal', hist: [], pos: 0 };
-let t0 = 0, t1 = 0, stage = '', imgData = '';
+let t0 = 0, t1 = 0, stage = '', imgData = '', extLocale = 'zh';
 let C = { ...D, sel: { ...D.sel } }, rows = [], run = false, msg = '未开始', pick = null, open = true, tab = 'run', cur = null;
 const host = document.createElement('div');
 host.style.cssText = 'all:initial;position:fixed;top:0;right:0;z-index:2147483647';
@@ -287,10 +287,65 @@ function tabLog(s) {
 function render() {
   if (!open) { sh.innerHTML = '<style>' + css + '</style><button class="pill" id="pill">AI 阅卷' + (run ? ' ●' : '') + '</button>'; $('#pill').onclick = () => { open = true; render(); }; return; }
   const s = stats(), T = [['run', '阅卷'], ['rub', '细则'], ['ad', '适配'], ['log', '记录']];
-  sh.innerHTML = '<style>' + css + '</style><div class="p"><div class="hd"><div class="ttl"><i class="dot ' + (run ? 'on' : '') + '"></i>AI 智能阅卷</div><div class="row"><button class="ghost" id="dash">后台看板</button><button class="ghost" id="min" aria-label="收起">收起</button></div></div>'
+
+  const panelDict = {
+    'AI 阅卷':'AI Grading','AI 智能阅卷':'AI Grading','后台看板':'Dashboard','收起':'Collapse',
+    '阅卷':'Grading','细则':'Rubric','适配':'Setup','记录':'Records','暂无记录。':'No records yet.',
+    '暂无记录':'No records','未开始':'Not started','开始':'Start','暂停':'Pause','继续':'Resume',
+    '停止':'Stop','保存':'Save','取消':'Cancel','确定':'Confirm','删除':'Delete','清空':'Clear',
+    '导出':'Export','上传':'Upload','下载':'Download','刷新':'Refresh','设置':'Settings',
+    '题目':'Question','科目':'Subject','考试':'Exam','试卷':'Exam paper','学生':'Student',
+    '考号':'Student ID','姓名':'Name','分数':'Score','总分':'Total score','满分':'Maximum score',
+    '得分':'Score','状态':'Status','操作':'Actions','待复核':'Pending review','待确认':'Pending confirmation',
+    '已确认':'Confirmed','存疑':'Flagged','陪跑已记录':'Shadow record','待上传':'Pending upload',
+    '无学生信息':'No student information','未识别到学生考号/姓名，成绩没有上传（请在“适配”页录制学生信息位置）':'Student ID or name was not detected. Scores were not uploaded. Configure the student information selector in Setup.',
+    '与上一张是同一个学生':'Same student as the previous paper',
+    '请在页面上点击对应的元素…':'Click the matching element on the page…',
+    '已录制，可继续录制其他控件':'Recorded. You can configure another field.',
+    '请选择':'Please select','请输入':'Please enter','自动':'Automatic','手动':'Manual',
+    '自动阅卷':'Automatic grading','人工复核':'Manual review','智能阅卷':'AI grading',
+    '置信度':'Confidence','阈值':'Threshold','延迟':'Delay','批量':'Batch size',
+    '评分细则':'Scoring rubric','添加得分点':'Add scoring point','得分点':'Scoring point',
+    '运行中':'Running','已停止':'Stopped','成功':'Success','失败':'Failed',
+    '上传成功':'Uploaded successfully','上传失败':'Upload failed','等待上传':'Waiting to upload',
+    '配置':'Configuration','接口地址':'API endpoint','接口令牌':'API token','测试':'Test',
+    '录制':'Capture','录制控件':'Capture field','学生信息':'Student information',
+    '页面适配':'Page setup','后台连接':'Dashboard connection','成绩上传':'Score upload',
+    '阅卷记录':'Grading records','清空记录':'Clear records','确认清空全部记录？':'Clear all records?',
+    '确定清空':'Confirm clear','已载入':'Loaded','加载失败':'Failed to load',
+    '上传中…':'Uploading…','处理中…':'Processing…','等待中…':'Waiting…',
+    '请先填写':'Please enter first','分':'points','张':'papers','条':'records',
+    'AI 智能阅卷助手':'AI Grading Assistant'
+  };
+  function translatePanel() {
+    if (extLocale !== 'en') return;
+    const walk = node => {
+      if (node.nodeType === 3) {
+        const raw = node.__zhixuRawText || node.nodeValue;
+        node.__zhixuRawText = raw;
+        const key = raw.replace(/\s+/g, ' ').trim();
+        if (panelDict[key]) node.nodeValue = raw.replace(key, panelDict[key]);
+      } else if (node.nodeType === 1 && !/^(SCRIPT|STYLE|TEXTAREA|INPUT|SELECT|OPTION)$/.test(node.tagName)) {
+        ['title','aria-label','placeholder'].forEach(a => {
+          if (node.hasAttribute(a)) {
+            node.__zhixuRawAttrs = node.__zhixuRawAttrs || {};
+            if (!(a in node.__zhixuRawAttrs)) node.__zhixuRawAttrs[a] = node.getAttribute(a);
+            const key = node.__zhixuRawAttrs[a].replace(/\s+/g, ' ').trim();
+            if (panelDict[key]) node.setAttribute(a, panelDict[key]);
+          }
+        });
+        Array.from(node.childNodes).forEach(walk);
+      }
+    };
+    walk(sh);
+  }
+
+  sh.innerHTML = '<style>' + css + '</style><div class="p"><div class="hd"><div class="ttl"><i class="dot ' + (run ? 'on' : '') + '"></i>AI 智能阅卷</div><div class="row"><select id="gradeLang" aria-label="Language" style="max-width:90px;padding:4px;border:1px solid var(--ln);border-radius:6px;background:var(--bg);color:var(--tx)"><option value="zh">中文</option><option value="en">English</option></select><button class="ghost" id="dash">后台看板</button><button class="ghost" id="min" aria-label="收起">收起</button></div></div>'
     + '<div class="tabs" role="tablist">' + T.map(t => '<button role="tab" data-t="' + t[0] + '" class="' + (tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>').join('') + '</div>'
     + '<div class="bd">' + (tab === 'run' ? tabRun(s) : tab === 'rub' ? tabRubric() : tab === 'ad' ? tabAdapt() : tabLog(s)) + '</div>'
     + '<div class="ft"><span>' + esc(msg) + '</span><span>' + s.n + ' 张</span></div></div>';
+  translatePanel();
+  const langSelect = $('#gradeLang'); if (langSelect) { langSelect.value = extLocale; langSelect.onchange = () => { extLocale = langSelect.value === 'en' ? 'en' : 'zh'; chrome.storage.local.set({ locale: extLocale }, render); }; }
   { const hd = sh.querySelector('.hd'); if (hd) hd.onpointerdown = e => { if (e.target.closest('button')) return; const sx = e.clientX, r0 = parseFloat(host.style.right) || 0; hd.setPointerCapture(e.pointerId); hd.style.cursor = 'grabbing';
       hd.onpointermove = m => { host.style.right = Math.max(0, Math.min(innerWidth - 380, r0 - (m.clientX - sx))) + 'px'; };
       hd.onpointerup = () => { hd.onpointermove = null; hd.onpointerup = null; hd.style.cursor = ''; C.pos = parseFloat(host.style.right) || 0; save(); }; }; }
@@ -329,7 +384,8 @@ document.addEventListener('keydown', e => {
   else if (k === 'q') { e.preventDefault(); decide('flag'); }
 }, true);
 chrome.runtime.onMessage.addListener(m => { if (m.type === 'toggle') { open = !open; render(); } });
-chrome.storage.local.get(['cfg', 'rows', 'ob', 'corr'], v => {
+chrome.storage.local.get(['cfg', 'rows', 'ob', 'corr', 'locale'], v => {
+  extLocale = v.locale === 'en' ? 'en' : 'zh';
   outbox = v.ob || []; corr = v.corr || [];
   if (v.cfg) {
     const o = v.cfg;
