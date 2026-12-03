@@ -84,6 +84,13 @@ class EngineeringManagementContractTests(unittest.TestCase):
         self.assertIn("api('/api/admin/engineering/tasks'", template)
         self.assertIn("api('/api/admin/engineering/risks'", template)
         self.assertIn("GitHub 关联字段由管理员登记，不代表自动同步", template)
+        for element_id in ("eg-workbench", "eg-sync-linked", "eg-sync-enabled", "eg-sync-waiting",
+                           "eg-sync-failed", "eg-sync-batch", "eg-task-rows", "eg-risk-rows",
+                           "eg-task-create", "eg-risk-create"):
+            self.assertIn('id="' + element_id + '"', template)
+        self.assertIn("retry-github-sync", template)
+        self.assertIn("/api/admin/engineering/github-sync/status", template)
+
 
     def test_blocked_task_requires_a_reason_and_reopening_clears_it(self):
         source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
