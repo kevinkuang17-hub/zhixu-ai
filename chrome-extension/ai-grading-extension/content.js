@@ -385,7 +385,7 @@ document.addEventListener('keydown', e => {
 }, true);
 chrome.runtime.onMessage.addListener(m => { if (m.type === 'toggle') { open = !open; render(); } });
 chrome.storage.local.get(['cfg', 'rows', 'ob', 'corr', 'locale'], v => {
-  extLocale = v.locale === 'en' ? 'en' : 'zh';
+  extLocale = v.locale === 'en' || (!v.locale && /^en(?:-|$)/i.test(navigator.language || '')) ? 'en' : 'zh';
   outbox = v.ob || []; corr = v.corr || [];
   if (v.cfg) {
     const o = v.cfg;
