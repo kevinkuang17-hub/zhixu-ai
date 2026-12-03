@@ -3042,6 +3042,10 @@ def engineering_task_transition_api(task_id):
     row.status = target
     if evidence:
         row.evidence_url = evidence[:512]
+    if target == 'blocked':
+        row.blocked_reason = str(data.get('blocked_reason') or '').strip()[:1000]
+    elif before == 'blocked':
+        row.blocked_reason = ''
     row.updated_by = current_user.id
     row.updated_at = A.get_local_now()
     db.session.commit()
