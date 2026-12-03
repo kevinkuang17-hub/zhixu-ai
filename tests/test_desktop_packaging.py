@@ -15,6 +15,22 @@ class DesktopPackagingTests(unittest.TestCase):
         self.assertTrue((ROOT / "desktop/build/icon.ico").is_file())
         self.assertTrue((ROOT / "desktop/build/icon.png").is_file())
 
+    def test_nsis_directory_page_uses_product_subfolder_and_preserves_user_data(self):
+        package = json.loads((ROOT / "desktop/package.json").read_text(encoding="utf-8"))
+        build = package["build"]
+        nsis = build["nsis"]
+
+        # electron-builder's assisted NSIS directory page appends APP_FILENAME
+        # immediately before installation when directory selection is enabled.
+        self.assertFalse(nsis["oneClick"])
+        self.assertTrue(nsis["allowToChangeInstallationDirectory"])
+        self.assertEqual(build["productName"], "知序 AI")
+        self.assertFalse(nsis["perMachine"])
+        self.assertTrue(nsis["createDesktopShortcut"])
+        self.assertTrue(nsis["createStartMenuShortcut"])
+        self.assertFalse(nsis["deleteAppDataOnUninstall"])
+        self.assertEqual(build["appId"], "cc.zhixu.ai")
+
     def test_nsis_uses_unicode_rtf_license(self):
         package = json.loads((ROOT / "desktop/package.json").read_text(encoding="utf-8"))
         license_path = package["build"]["nsis"]["license"]
