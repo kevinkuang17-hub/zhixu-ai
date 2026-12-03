@@ -12,7 +12,7 @@ SENSITIVE_QUERY_KEY = re.compile(
     re.I,
 )
 MAX_URL_LENGTH = 2048
-PATH_RECORD_ID = re.compile(r"/(?:\\d{3,}|[0-9a-f]{8}-[0-9a-f-]{27,})(?=/|$)", re.I)
+PATH_RECORD_ID = re.compile(r"/(?:\d{3,}|[0-9a-f]{8}-[0-9a-f-]{27,})(?=/|$)", re.I)
 
 
 def _public_host(host: str) -> bool:
