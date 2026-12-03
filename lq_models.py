@@ -1348,6 +1348,28 @@ class ZhixuStudentPetEvent(db.Model):
     created_by = db.relationship('User', foreign_keys=[created_by_id])
 
 
+class ZhixuStudentPetDeviceBinding(db.Model):
+    """A parent-authorized mapping from one configured LockQuiz PC member to one school student."""
+    __tablename__ = 'zhixu_student_pet_device_binding'
+    __table_args__ = (
+        db.UniqueConstraint('device_id', 'member_name', name='uq_pet_device_member'),
+        db.UniqueConstraint('device_id', 'student_id', name='uq_pet_device_student'),
+        db.CheckConstraint('length(member_name) >= 1', name='ck_pet_device_member_nonempty'),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    device_id = db.Column(db.Integer, db.ForeignKey('lq_device.id'), nullable=False, index=True)
+    owner_user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False, index=True)
+    school_id = db.Column(db.Integer, db.ForeignKey('zhixu_school.id'), nullable=False, index=True)
+    student_id = db.Column(db.Integer, db.ForeignKey('zhixu_school_student.id'), nullable=False, index=True)
+    member_name = db.Column(db.String(40), nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=local_now)
+    updated_at = db.Column(db.DateTime, nullable=False, default=local_now, onupdate=local_now)
+    device = db.relationship('LqDevice', foreign_keys=[device_id])
+    owner = db.relationship('User', foreign_keys=[owner_user_id])
+    school = db.relationship('ZhixuSchool', foreign_keys=[school_id])
+    student = db.relationship('ZhixuSchoolStudent', foreign_keys=[student_id])
+
+
 class ZhixuSchoolAssignment(db.Model):
     __tablename__ = 'zhixu_school_assignment'
     id = db.Column(db.Integer, primary_key=True)
