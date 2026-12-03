@@ -125,3 +125,24 @@
 - PR Run #47088711339 全部通过：源码/测试、MySQL 8.0.46 schema/迁移、Windows/macOS/Linux/Chrome 构建及产物 manifest 验证。
 - VPS 部署、GitHub Release 和 Chrome Web Store 提交步骤均为 skipped；生产环境未部署。
 - 仍未完成：私有仓库 Token 的生产密钥配置、GitHub 同步实机验证、浏览器端到端测试、Webhook/定时同步（目前为管理员手动点击触发）、生产备份恢复与授权上线。
+
+
+## Batch 49 第四阶段 — GitHub 同步边界加固（PR #82 已合并）
+
+- PR #82 已通过全部 PR 检查并 squash 合并；main commit `2b9c6e0c53cf9c73f4caa244fb9ec4fe8658f13e`。
+- 新增 `zhixu_github_sync.py`，将 GitHub REST 请求和 PR/Actions 响应校验从 Flask 路由中独立出来。
+- 固定请求目标为 `api.github.com`；仓库名和 API path 输入校验；8 秒超时；1 MiB 响应体上限；校验 JSON 结构、PR state、head SHA 和 Actions runs 结构。
+- Actions 运行记录按 `created_at` 排序选择最新记录；CI 状态仅取有效枚举；外链必须是 HTTPS 且 hostname 精确为 `github.com`，拒绝相似域名。
+- 同步接口仍只更新 PR/CI 元数据，不自动推进任务状态；API 失败回滚事务并返回机器可读错误。
+- 新增 GitHub helper 单元测试，覆盖 API 域名/超时/Token、路径注入、超大响应、最新 Actions 记录、queued/empty runs、非法 SHA/结构和伪造外链。
+- PR Run #47091120254：251 项测试通过（1 项按环境条件跳过）；MySQL 8、Windows、macOS、Linux、Chrome 构建及 Windows/Chrome 产物验证全部通过。
+- PR #82 已合并；main Run #47093107312 已启动，合并后生产发布与 VPS 部署仍需单独门控验证。
+- 生产 VPS 未部署；未运行生产数据库迁移；未把 GitHub 合并或 CI 成功当作线上发布完成。
+
+## Batch 49 第五阶段 — 自动同步与运维闭环（待开发）
+
+1. 设计受控的批量同步服务：分页/批量上限、逐任务隔离、限流退避、失败计数、最后成功同步时间；不能因单条 PR 异常中断整批任务。
+2. 采用可观测的调度入口（优先复用项目现有后台任务生命周期）；多 Gunicorn worker 下必须有 MySQL 分布式锁或独立调度器，禁止每个 worker 重复执行。
+3. 增加同步审计和管理员可视化：上次运行、下次运行、成功/失败/跳过数、错误分类、重试入口；Token 只从环境密钥读取，不回显。
+4. 为 GitHub API helper、批量服务、锁/重试策略补充确定性单元测试和 MySQL 8 集成测试。
+5. 完成后再做浏览器端到端验证；VPS cron/调度与生产密钥需经备份、权限及上线门控核验。
