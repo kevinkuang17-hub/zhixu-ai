@@ -15,10 +15,11 @@ from urllib.robotparser import RobotFileParser
 MAX_URL_LENGTH = 2048
 SENSITIVE_KEY = re.compile(
     r"(password|passwd|token|secret|authorization|cookie|session|email|phone|"
-    r"student|parent|teacher|guardian|csrf|credential|account|user_id)", re.I
+    r"student|parent|teacher|guardian|csrf|credential|account|user_id|(?:^id$|_id$|_id_))", re.I
 )
 EMAIL_RE = re.compile(r"\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b", re.I)
 PHONE_RE = re.compile(r"(?<!\w)(?:\+?\d[\d ()-]{7,}\d)(?!\w)")
+PATH_ID_RE = re.compile(r"/(?:\d{3,}|[0-9a-f]{8}-[0-9a-f-]{27,})(?=/|$)", re.I)
 DANGEROUS_ACTION = re.compile(
     r"(购买|下单|兑换(?!记录)|支付|付款|充值|删除|移除|清空|提交|保存|发布|发送|上传|"
     r"登录|退出|注销|授权|绑定|解绑|确认|开始游戏|开始挑战|开始对战|开始.?pk|"
@@ -50,6 +51,13 @@ def normalize_url(url: str) -> str:
     ]
     return urlunparse(parsed._replace(query=urlencode(clean_query, doseq=True), fragment=""))
 
+
+
+def redact_route_url(url: str) -> str:
+    """Keep route shape while masking likely record IDs in persisted metadata."""
+    clean = normalize_url(url)
+    parsed = urlparse(clean)
+    return urlunparse(parsed._replace(path=PATH_ID_RE.sub("/{id}", parsed.path)))
 
 def origin(url: str) -> str:
     parsed = urlparse(url)
@@ -397,10 +405,14 @@ async def _page_inventory(page, url: str, allow: set[str], prefixes: tuple[str, 
         document_height:root.scrollHeight
       };
     }""")
-    observed["links"] = [
+    raw_links = [
         {**item, "href": normalize_url(item["href"])}
         for item in observed["links"]
         if allowed_url(item["href"], allow, prefixes)
+    ]
+    observed["_queue_links"] = [item["href"] for item in raw_links]
+    observed["links"] = [
+        {**item, "href": redact_route_url(item["href"])} for item in raw_links
     ]
     observed["asset_metadata"] = [
         {**item, "url": normalize_url(item["url"])}
@@ -410,7 +422,7 @@ async def _page_inventory(page, url: str, allow: set[str], prefixes: tuple[str, 
     for key in ("sections", "headings", "links", "controls", "asset_metadata", "design_tokens"):
         observed[key] = redact_metadata(observed[key])
     observed.update({
-        "source_url": url,
+        "source_url": redact_route_url(url),
         "captured_at": datetime.now(timezone.utc).isoformat(),
         "access_status": "captured",
         "capture_scope": "visible_semantic_structure_and_allowlisted_resource_metadata",
@@ -585,10 +597,11 @@ async def collect(args):
                                 except ValueError:
                                     continue
                                 if allowed_url(href, allow, prefixes):
-                                    state_links.append({"href": href, "label": redact_text(link.get("label", ""))})
+                                    state_links.append({"href": redact_route_url(href), "label": redact_text(link.get("label", ""))})
                                     if depth < args.max_depth and href not in visited:
                                         queue.append((href, depth + 1))
                             state["links"] = state_links
+                            state["url"] = redact_route_url(current_url)
                             observed["captured_states"].append(redact_metadata(state))
                             candidate["probe_result"] = "captured"
                             await page.goto(url, wait_until="domcontentloaded", timeout=args.timeout_ms)
@@ -604,10 +617,10 @@ async def collect(args):
                 (out / f"{filename}.json").write_text(
                     json.dumps(observed, ensure_ascii=False, indent=2), encoding="utf-8"
                 )
+                discovered_links = observed.pop("_queue_links", [])
                 records.append(observed)
                 if depth < args.max_depth:
-                    for link in observed["links"]:
-                        target = link["href"]
+                    for target in discovered_links:
                         if target not in visited:
                             queue.append((target, depth + 1))
             except Exception as exc:
@@ -621,7 +634,7 @@ async def collect(args):
     manifest = {
         "schema_version": 2,
         "created_at": datetime.now(timezone.utc).isoformat(),
-        "start_url": start, "allowed_origins": sorted(allow),
+        "start_url": redact_route_url(start), "allowed_origins": sorted(allow),
         "page_count": len(records),
         "capture_options": {
             "probe_interactions": bool(args.probe_interactions),
