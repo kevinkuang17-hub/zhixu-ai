@@ -45,6 +45,7 @@ from sqlalchemy.exc import IntegrityError
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash  # noqa: F401
 from werkzeug.utils import secure_filename  # noqa: F401
+from itsdangerous import BadSignature, URLSafeTimedSerializer
 
 from lq_models import *  # noqa: F401,F403
 from lq_models import db, set_local_now_provider, User, Setting, AuditLog, LqNotice
@@ -2980,6 +2981,13 @@ def _lq_device_auth():
     return None
 
 
+_SCHOOL_PET_VIEW_SALT = 'zhixu-lockquiz-school-pet-view-v1'
+
+
+def _school_pet_view_serializer():
+    return URLSafeTimedSerializer(app.secret_key, salt=_SCHOOL_PET_VIEW_SALT)
+
+
 def _lq_school_pet_snapshot(dev):
     """Read-only school pet snapshot for parent-authorized PC members; never mutates pet state."""
     if not dev or not dev.is_active or dev.kind != 'pc':
@@ -3025,14 +3033,73 @@ def _lq_school_pet_snapshot(dev):
         ).first()
         if not pet:
             continue
+        view_token = _school_pet_view_serializer().dumps({
+            'device_id': int(dev.id), 'member_name': str(binding.member_name)[:40]})
         result[binding.member_name] = {
             'pet_name': str(pet.pet_name or '小伙伴')[:40],
             'pet_code': str(pet.pet_code or 'cat')[:24],
             'level': max(1, min(50, int(pet.level or 1))),
             'experience': max(0, int(pet.experience or 0)),
             'updated_at': pet.updated_at.isoformat() if pet.updated_at else '',
+            'view_url': url_for('lq_api_school_pet_view', token=view_token, _external=True),
         }
     return result
+
+
+@app.route('/api/lockquiz/pet-view/<token>', methods=['GET'])
+def lq_api_school_pet_view(token):
+    """Short-lived, read-only 3D companion view for an explicitly parent-authorized LockQuiz PC member."""
+    try:
+        claims = _school_pet_view_serializer().loads(token, max_age=900)
+        device_id = int(claims.get('device_id') or 0)
+        member_name = str(claims.get('member_name') or '').strip()[:40]
+    except (BadSignature, TypeError, ValueError):
+        abort(403)
+    if not device_id or not member_name:
+        abort(403)
+    dev = db.session.get(LqDevice, device_id)
+    if not dev or not dev.is_active or dev.kind != 'pc':
+        abort(403)
+    owner = db.session.get(User, dev.owner_id) if dev.owner_id else None
+    if not owner or owner.role != 'parent' or not owner.is_active:
+        abort(403)
+    binding = ZhixuStudentPetDeviceBinding.query.filter_by(
+        device_id=dev.id, owner_user_id=owner.id, member_name=member_name
+    ).first()
+    if not binding:
+        abort(403)
+    link = ZhixuParentStudentLink.query.filter_by(
+        parent_user_id=owner.id, school_id=binding.school_id,
+        student_id=binding.student_id, status='active'
+    ).first()
+    if not link or not link.parent or link.parent.role != 'parent' or not link.parent.is_active:
+        abort(403)
+    student = ZhixuSchoolStudent.query.filter_by(
+        id=binding.student_id, school_id=binding.school_id, status='active'
+    ).first()
+    if not student or student.guardian_consent_revoked_at is not None:
+        abort(403)
+    school = ZhixuSchool.query.filter_by(id=binding.school_id, status='active').first()
+    classroom = ZhixuSchoolClass.query.filter_by(
+        id=student.class_id, school_id=binding.school_id, status='active'
+    ).first()
+    if not school or not classroom:
+        abort(403)
+    pet = ZhixuStudentPetProfile.query.filter_by(
+        student_id=student.id, school_id=school.id
+    ).first_or_404()
+    code_map = {'cat': 'ragdoll', 'fox': 'fox', 'panda': 'panda',
+                'rabbit': 'bunny', 'unicorn': 'unicorn', 'whale': 'dolphin',
+                'dragon': 'azure', 'deer': 'fawn'}
+    look = LQP2.look3d(code_map.get(pet.pet_code, 'ragdoll'),
+                       max(1, min(50, int(pet.level or 1))), True, False, '', {}, 'happy')
+    emoji_map = {'cat': '🐱', 'fox': '🦊', 'panda': '🐼', 'rabbit': '🐰',
+                 'unicorn': '🦄', 'whale': '🐳', 'dragon': '🐉', 'deer': '🦌'}
+    return render_template('lockquiz_school_pet_view.html',
+        pet_name=str(pet.pet_name or '小伙伴')[:40],
+        pet_code=pet.pet_code, pet_level=max(1, min(50, int(pet.level or 1))),
+        pet_experience=max(0, int(pet.experience or 0)),
+        pet_emoji=emoji_map.get(pet.pet_code, '🐾'), pet_look3d=look)
 
 
 # ─────────── 英语视频课：跟读检测 + 真人老师视频（2026-09-29 现场）───────────
