@@ -72,13 +72,16 @@ class WebsiteIntelligenceAdminContractTests(unittest.TestCase):
         self.assertIn("existing.is_active = True", block)
         self.assertIn("reactivate", block)
 
-    def test_revocation_cancels_queued_jobs_and_refuses_running_jobs(self):
+    def test_revocation_cancels_queued_jobs_and_requests_running_job_stop(self):
         block = function_source(self.sys_source, "website_intelligence_deactivate_target_api")
         self.assertIn("status='running'", block)
-        self.assertIn("target_has_running_jobs", block)
         self.assertIn("status='queued'", block)
         self.assertIn("job.status = 'cancelled'", block)
+        self.assertIn("job.cancel_requested_at = now", block)
         self.assertIn("target.is_active = False", block)
+        cancel_block = function_source(self.sys_source, "website_intelligence_cancel_job_api")
+        self.assertIn("row.cancel_requested_at = now", cancel_block)
+        self.assertIn("row.status == 'running'", cancel_block)
 
     def test_admin_ui_exposes_target_registration_queue_and_worker_limitation(self):
         for token in (
