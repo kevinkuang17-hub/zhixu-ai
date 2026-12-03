@@ -3033,6 +3033,8 @@ def engineering_task_transition_api(task_id):
     }
     if target not in allowed.get(row.status, set()):
         return jsonify(ok=False, error='invalid_state_transition', current_status=row.status), 409
+    if target == 'blocked' and not str(data.get('blocked_reason') or '').strip():
+        return jsonify(ok=False, error='blocked_reason_required'), 400
     evidence = str(data.get('evidence_url') or '').strip()
     if target in ('accepted', 'deployed') and not evidence.startswith(('https://', 'http://')):
         return jsonify(ok=False, error='evidence_required'), 400
