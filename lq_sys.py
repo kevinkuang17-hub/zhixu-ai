@@ -39,6 +39,7 @@ from teacher_planner import normalize_lesson_request, build_lesson_prompt
 from teacher_question_generator import normalize_question_request, build_question_prompt, parse_question_response
 from teacher_analytics import build_learning_analytics
 from grading_review import normalize_review_score
+from zhixu_pet_archive import build_month_calendar, parse_archive_day, parse_archive_month
 
 app = A.app
 log = A.log
@@ -2591,24 +2592,52 @@ def student_pet():
 @app.route('/student/pet/archive', methods=['GET'])
 @login_required
 def student_pet_archive():
-    """Read-only, paginated growth archive for the authenticated school student."""
+    """Read-only, student-scoped growth timeline and real-event monthly calendar."""
     if current_user.is_initial_password:
         return redirect(url_for('student_change_password'))
     student, school, classroom = _student_pet_context()
     pet = _student_pet_ensure_profile(student)
     if pet.school_id != student.school_id or pet.class_id != student.class_id:
         pet.school_id, pet.class_id = student.school_id, student.class_id
+        pet.updated_at = A.get_local_now()
         db.session.commit()
-    try:
-        page = max(1, min(500, int(request.args.get('page') or 1)))
-    except (TypeError, ValueError):
-        page = 1
+
+    now = A.get_local_now()
+    today = now.date()
+    month_start = parse_archive_month(request.args.get('month'), today)
+    next_month_start = (month_start.replace(day=28) + timedelta(days=4)).replace(day=1)
+    month_start_dt = datetime(month_start.year, month_start.month, 1)
+    next_month_start_dt = datetime(next_month_start.year, next_month_start.month, 1)
+
     base_query = ZhixuStudentPetEvent.query.filter_by(
         student_id=student.id, school_id=school.id)
-    record_count = base_query.count()
+    daily_rows = db.session.query(
+        func.date(ZhixuStudentPetEvent.created_at),
+        func.count(ZhixuStudentPetEvent.id),
+        func.coalesce(func.sum(ZhixuStudentPetEvent.experience_delta), 0)
+    ).filter(
+        ZhixuStudentPetEvent.student_id == student.id,
+        ZhixuStudentPetEvent.school_id == school.id,
+        ZhixuStudentPetEvent.created_at >= month_start_dt,
+        ZhixuStudentPetEvent.created_at < next_month_start_dt
+    ).group_by(func.date(ZhixuStudentPetEvent.created_at)).all()
+    selected_day = parse_archive_day(request.args.get('day'), month_start, today)
+    event_query = base_query
+    if selected_day:
+        day_start = datetime(selected_day.year, selected_day.month, selected_day.day)
+        event_query = event_query.filter(
+            ZhixuStudentPetEvent.created_at >= day_start,
+            ZhixuStudentPetEvent.created_at < day_start + timedelta(days=1)
+        )
+
+    total_record_count = base_query.count()
+    record_count = event_query.count()
     total_pages = max(1, (record_count + 19) // 20)
-    page = min(page, total_pages)
-    events = base_query.order_by(
+    try:
+        page = max(1, min(total_pages, int(request.args.get('page') or 1)))
+    except (TypeError, ValueError):
+        page = 1
+    events = event_query.order_by(
         ZhixuStudentPetEvent.created_at.desc(),
         ZhixuStudentPetEvent.id.desc()
     ).offset((page - 1) * 20).limit(20).all()
@@ -2616,18 +2645,34 @@ def student_pet_archive():
         ZhixuStudentPetEvent.created_at.asc(),
         ZhixuStudentPetEvent.id.asc()
     ).first()
+    calendar = build_month_calendar(month_start, daily_rows, today, selected_day)
+    selected_day_label = selected_day.strftime('%Y年%m月%d日') if selected_day else ''
     return render_template(
         'student_pet_archive.html', brand=get_brand(), student=student,
         school=school, classroom=classroom, pet=pet, events=events,
-        record_count=record_count, page=page, total_pages=total_pages,
-        first_event=first_event,
+        record_count=record_count, total_record_count=total_record_count,
+        page=page, total_pages=total_pages, first_event=first_event,
+        calendar=calendar, selected_day=selected_day,
+        selected_day_label=selected_day_label,
+        clear_day_url=url_for('student_pet_archive', month=calendar['month_key']),
+        previous_page_url=url_for(
+            'student_pet_archive', month=calendar['month_key'],
+            day=selected_day.isoformat() if selected_day else None, page=max(1, page - 1)),
+        next_page_url=url_for(
+            'student_pet_archive', month=calendar['month_key'],
+            day=selected_day.isoformat() if selected_day else None, page=min(total_pages, page + 1)),
+        event_type_labels={
+            'greeting': '日常问候',
+            'teacher_encouragement': '教师鼓励',
+        },
         pet_choice=STUDENT_PET_CHOICES.get(pet.pet_code, ('小伙伴', '🐾')),
         pet_image_code=STUDENT_PET_IMAGE_CODES.get(pet.pet_code, ''),
         pet_look3d=A.LQP2.look3d(
             STUDENT_PET_3D_CODES.get(pet.pet_code, 'ragdoll'),
-            pet.level or 1, True, False, '', {}, 'happy')
+            pet.level or 1, True, False, '', {}, 'happy'),
+        progress_percent=(100 if pet.level >= 50 else (pet.experience % 10) * 10),
+        experience_to_next=(0 if pet.level >= 50 else 10 - (pet.experience % 10))
     )
-
 
 @app.route('/student/pet/home', methods=['GET'])
 @login_required
