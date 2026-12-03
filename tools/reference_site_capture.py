@@ -121,14 +121,14 @@ def classify_interaction(item: dict) -> tuple[bool, str]:
         return False, "form_action"
     if DANGEROUS_ACTION.search(label):
         return False, "potential_business_side_effect"
-    if tag == "a":
-        return False, "navigation_link_recorded_separately"
-    if re.search(r"(?:PK|对战|挑战)", label, re.I) and role != "tab" and toggle not in ("modal", "collapse", "dropdown") and not item.get("has_popup") and not item.get("controls"):
-        return False, "game_action_manual_review"
-    if toggle in ("modal", "collapse", "dropdown"):
+    if toggle in ("modal", "collapse", "dropdown", "tab"):
         return True, "declared_ui_toggle"
     if role == "tab":
         return True, "semantic_tab"
+    if tag == "a":
+        return False, "navigation_link_recorded_separately"
+    if re.search(r"(?:PK|对战|挑战)", label, re.I) and not item.get("has_popup") and not item.get("controls"):
+        return False, "game_action_manual_review"
     if item.get("has_popup") or item.get("controls") or item.get("expanded") is not None:
         return True, "accessible_disclosure_control"
     if tag == "button" and SAFE_ACTION_HINT.search(label):
