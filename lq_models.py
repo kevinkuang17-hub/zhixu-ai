@@ -1973,7 +1973,8 @@ def _sync_school_membership_update(mapper, connection, target):
 @_sa_event.listens_for(ZhixuParentStudentLink, 'after_delete')
 def _sync_parent_link_insert_delete(mapper, connection, target):
     student_users = _student_account_ids(connection, [target.student_id])
-    _bump_account_sync(connection, {target.parent_user_id, *student_users}, security=True)
+    _bump_account_sync(connection, [target.parent_user_id], security=True)
+    _bump_account_sync(connection, student_users, security=False)
 
 
 @_sa_event.listens_for(ZhixuParentStudentLink, 'after_update')
