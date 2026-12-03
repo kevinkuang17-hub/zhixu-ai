@@ -4067,7 +4067,6 @@ def desktop_home():
             return redirect(url_for('parent_change_password'))
         if current_user.role == 'student':
             return redirect(url_for('student_change_password'))
-        return redirect(url_for('change_password'))
 
     cards = []
     notices = []
