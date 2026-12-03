@@ -258,8 +258,13 @@ def _idle_gate():
     if getattr(current_user, 'is_authenticated', False):
         expected_role = session.get('zhixu_account_role')
         actual_role = str(current_user.role or '')
+        expected_password_stamp = current_user.password_changed_at.isoformat() if current_user.password_changed_at else ''
+        expected_security_revision = int(current_user.security_revision or 1)
         if (not current_user.is_active or not expected_role
-                or not hmac.compare_digest(str(expected_role), actual_role)):
+                or not hmac.compare_digest(str(expected_role), actual_role)
+                or not session.get('zhixu_password_stamp')
+                or not hmac.compare_digest(str(session.get('zhixu_password_stamp')), expected_password_stamp)
+                or int(session.get('zhixu_security_revision') or 0) != expected_security_revision):
             logout_user()
             session.clear()
             if request.path.startswith('/api/') or request.is_json:
@@ -457,6 +462,54 @@ def _grading_user():
     tok.last_used_at = A.get_local_now()
     db.session.commit()
     return tok.user
+
+
+def _account_sync_payload(user):
+    return {
+        'id': int(user.id),
+        'username': str(user.username or ''),
+        'display_name': str(user.display_name or ''),
+        'role': str(user.role or ''),
+        'phone': str(user.phone or ''),
+        'email': str(user.email or ''),
+        'permissions': sorted(user.perm_set()),
+        'is_active': bool(user.is_active),
+        'is_initial_password': bool(user.is_initial_password),
+        'sync_revision': int(user.sync_revision or 1),
+        'security_revision': int(user.security_revision or 1),
+    }
+
+
+@app.route('/api/v1/client/sync')
+@login_required
+def client_account_sync():
+    """Cookie-authenticated account/profile snapshot for web and Electron clients."""
+    user = current_user._get_current_object()
+    payload = _account_sync_payload(user)
+    since = request.args.get('since', type=int) or 0
+    payload['changed'] = bool(since and since != payload['sync_revision'])
+    payload['server_time'] = A.get_local_now().isoformat()
+    response = jsonify(ok=True, account=payload)
+    response.headers['Cache-Control'] = 'private, no-store, no-cache, max-age=0'
+    response.headers['Vary'] = 'Cookie'
+    return response
+
+
+@app.route('/api/grading/client-sync')
+def grading_client_account_sync():
+    """Bearer-token account snapshot for the Chrome grading extension."""
+    user = _grading_user()
+    if not user:
+        return jsonify(ok=False, error='invalid_or_revoked_token', reauth_required=True), 401
+    if not user.has_perm('grading.use') and user.role != 'admin':
+        return jsonify(ok=False, error='grading_permission_required', reauth_required=True), 403
+    payload = _account_sync_payload(user)
+    since = request.args.get('since', type=int) or 0
+    payload['changed'] = bool(since and since != payload['sync_revision'])
+    payload['server_time'] = A.get_local_now().isoformat()
+    response = jsonify(ok=True, account=payload)
+    response.headers['Cache-Control'] = 'no-store'
+    return response
 
 
 
@@ -2258,6 +2311,7 @@ def parent_change_password():
             current_user.password_changed_at = A.get_local_now()
             session['zhixu_parent_auth_stamp'] = current_user.password_changed_at.isoformat()
             db.session.commit()
+            _set_session_security_stamp(current_user)
             A.audit('password_change', 'parent_account', target=current_user.username, user=current_user)
             flash('家长账号密码修改成功。', 'success')
             return redirect(url_for('parent_portal'))
@@ -2595,6 +2649,7 @@ def student_change_password():
             current_user.password_changed_at = A.get_local_now()
             session['zhixu_student_auth_stamp'] = current_user.password_changed_at.isoformat()
             db.session.commit()
+            _set_session_security_stamp(current_user)
             A.audit('password_change', 'student_account', target=current_user.username, user=current_user)
             flash('密码修改成功。', 'success')
             return redirect(url_for('student_portal'))
@@ -4435,9 +4490,15 @@ def legal_privacy():
                            title='知序 AI 隐私政策', version=A.get_setting('privacy_version', PRIVACY_VERSION) or PRIVACY_VERSION)
 
 
+def _set_session_security_stamp(u):
+    session['zhixu_account_role'] = str(u.role or '')
+    session['zhixu_password_stamp'] = u.password_changed_at.isoformat() if u.password_changed_at else ''
+    session['zhixu_security_revision'] = int(u.security_revision or 1)
+
+
 def _finish_login(u, remember=False):
     login_user(u, remember=remember)
-    session['zhixu_account_role'] = str(u.role or '')
+    _set_session_security_stamp(u)
     session.permanent = True
     if u.role == 'student':
         session['zhixu_student_auth_stamp'] = u.password_changed_at.isoformat() if u.password_changed_at else ''
@@ -4480,7 +4541,7 @@ def _student_role_gate():
     allowed = {
         'student_portal', 'student_pet', 'student_change_password', 'student_assignment',
         'student_mistakes', 'student_exam_results', 'student_learning_plan',
-        'student_api_me', 'student_api_assignments', 'student_api_submit',
+        'client_sync', 'student_api_me', 'student_api_assignments', 'student_api_submit',
         'student_api_learning_report', 'student_api_mistakes', 'student_api_learning_plan',
         'login', 'logout', 'index', 'app_portal', 'session_ping',
         'legal_terms', 'legal_privacy', 'static', 'favicon', 'healthz', 'std_page_js', 'std_head_css', 'std_js', 'std_css',
@@ -4657,6 +4718,7 @@ def security():
                 u.password_changed_at = A.get_local_now()
                 TrustDevice.query.filter_by(user_id=u.id).delete()
                 db.session.commit()
+                _set_session_security_stamp(u)
                 A.audit('edit', 'system', target=u.username, detail='修改密码')
                 flash('密码已修改', 'success')
         elif act == '2fa_start':
@@ -4667,6 +4729,7 @@ def security():
                 u.login_totp_secret = sec
                 session.pop('lq_totp_pending', None)
                 db.session.commit()
+                _set_session_security_stamp(u)
                 A.audit('edit', 'system', target=u.username, detail='开启二次认证')
                 flash('已开启二次认证：以后登录要输认证器上的 6 位码', 'success')
             else:
@@ -4676,6 +4739,7 @@ def security():
                 u.login_totp_secret = None
                 TrustDevice.query.filter_by(user_id=u.id).delete()
                 db.session.commit()
+                _set_session_security_stamp(u)
                 A.audit('edit', 'system', target=u.username, detail='关闭二次认证')
                 flash('已关闭二次认证', 'success')
             else:
