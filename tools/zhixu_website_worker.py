@@ -1,0 +1,684 @@
+"""Isolated MySQL-backed browser worker for authorized Website Intelligence jobs.
+
+The worker never accepts arbitrary URLs: it revalidates the stored target, explicit
+path allowlist, public DNS result and job consent before launching Chromium.
+"""
+from __future__ import annotations
+
+import argparse
+import asyncio
+import hashlib
+import ipaddress
+import json
+import logging
+import os
+import signal
+import socket
+import threading
+import time
+import uuid
+from datetime import datetime, timedelta
+from pathlib import Path
+from types import SimpleNamespace
+from urllib.parse import urlsplit
+
+from sqlalchemy import create_engine, text
+from sqlalchemy.engine import URL
+
+from tools import reference_site_capture as capture
+from zhixu_website_intelligence import (
+    normalize_capture_url,
+    normalize_origin,
+    normalize_path_prefixes,
+    validate_job_limits,
+)
+
+
+LOG = logging.getLogger("zhixu.wsi.worker")
+SHUTDOWN_EVENT = threading.Event()
+MAX_ATTEMPTS = 3
+LEASE_SECONDS = 180
+RETRY_DELAYS = (30, 120, 300)
+METADATA_LIMIT = 58000
+METADATA_FIELDS = (
+    "title", "headings", "sections", "links", "controls", "design_tokens",
+    "asset_metadata", "viewport", "document_height", "scroll_capture",
+    "interaction_inventory", "captured_states", "capture_scope",
+    "screenshot_reference", "screenshot_skipped_reason",
+)
+
+
+def local_now() -> datetime:
+    return datetime.now().astimezone().replace(tzinfo=None)
+
+
+def create_database_engine():
+    required = ("MYSQL_USER", "MYSQL_PASSWORD", "MYSQL_DATABASE")
+    missing = [key for key in required if not os.environ.get(key)]
+    if missing:
+        raise RuntimeError("missing_mysql_environment:" + ",".join(missing))
+    url = URL.create(
+        "mysql+pymysql",
+        username=os.environ["MYSQL_USER"],
+        password=os.environ["MYSQL_PASSWORD"],
+        host=os.environ.get("MYSQL_HOST", "zhixu-mysql"),
+        port=int(os.environ.get("MYSQL_PORT", "3306")),
+        database=os.environ["MYSQL_DATABASE"],
+        query={"charset": "utf8mb4"},
+    )
+    return create_engine(
+        url, pool_pre_ping=True, pool_recycle=1800,
+        pool_size=2, max_overflow=2, pool_timeout=20,
+    )
+
+
+def resolve_public_ipv4(host: str) -> str:
+    """Resolve once and reject mixed/private DNS answers before Chromium is started."""
+    if not isinstance(host, str) or not host or len(host) > 253:
+        raise ValueError("invalid_target_hostname")
+    try:
+        results = socket.getaddrinfo(
+            host, 443, family=socket.AF_INET, type=socket.SOCK_STREAM
+        )
+    except OSError as exc:
+        raise ValueError("target_dns_resolution_failed") from exc
+    addresses = sorted({item[4][0] for item in results})
+    if not addresses:
+        raise ValueError("target_dns_no_ipv4_address")
+    parsed = [ipaddress.ip_address(item) for item in addresses]
+    if any(
+        not address.is_global or address.is_private or address.is_loopback
+        or address.is_link_local or address.is_multicast or address.is_reserved
+        or address.is_unspecified
+        for address in parsed
+    ):
+        raise ValueError("target_dns_resolved_to_non_public_address")
+    return addresses[0]
+
+
+def intersect_path_prefixes(job_prefixes, target_prefixes):
+    """Return the narrower intersection of job-time and currently authorized paths."""
+    result = []
+    for job_prefix in job_prefixes:
+        for target_prefix in target_prefixes:
+            if job_prefix == "/":
+                candidate = target_prefix
+            elif target_prefix == "/":
+                candidate = job_prefix
+            elif job_prefix == target_prefix:
+                candidate = job_prefix
+            elif job_prefix.startswith(target_prefix.rstrip("/") + "/"):
+                candidate = job_prefix
+            elif target_prefix.startswith(job_prefix.rstrip("/") + "/"):
+                candidate = target_prefix
+            else:
+                continue
+            if candidate not in result:
+                result.append(candidate)
+    if not result:
+        raise ValueError("job_path_scope_no_longer_authorized")
+    return tuple(result)
+
+
+def _json_object(raw, field_name):
+    try:
+        value = json.loads(raw or "")
+    except (TypeError, ValueError) as exc:
+        raise ValueError("invalid_" + field_name) from exc
+    if not isinstance(value, (dict, list)):
+        raise ValueError("invalid_" + field_name)
+    return value
+
+
+def claim_next_job(engine, worker_id: str, now: datetime | None = None):
+    """Claim one ready job atomically; MySQL 8 SKIP LOCKED permits multiple workers."""
+    now = now or local_now()
+    with engine.begin() as conn:
+        conn.execute(text("""
+            UPDATE zhixu_website_capture_job j
+            JOIN zhixu_website_capture_target t ON t.id = j.target_id
+               SET j.status = 'cancelled',
+                   j.error_code = 'authorization_unavailable',
+                   j.error_summary = '参考站点授权已撤销或过期，任务已取消。',
+                   j.finished_at = :now, j.updated_at = :now,
+                   j.worker_id = NULL, j.lease_expires_at = NULL
+             WHERE j.status = 'queued'
+               AND (t.is_active = 0 OR
+                    (t.authorization_expires_at IS NOT NULL AND t.authorization_expires_at < :now))
+        """), {"now": now})
+        conn.execute(text("""
+            UPDATE zhixu_website_capture_job j
+            JOIN zhixu_website_capture_target t ON t.id = j.target_id
+               SET j.status = 'cancelled',
+                   j.error_code = 'authorization_unavailable',
+                   j.error_summary = '参考站点授权已撤销或过期，任务已停止。',
+                   j.finished_at = :now, j.updated_at = :now,
+                   j.worker_id = NULL, j.lease_expires_at = NULL
+             WHERE j.status = 'running' AND j.lease_expires_at <= :now
+               AND (t.is_active = 0 OR
+                    (t.authorization_expires_at IS NOT NULL AND t.authorization_expires_at < :now))
+        """), {"now": now})
+        conn.execute(text("""
+            UPDATE zhixu_website_capture_job
+               SET status = 'cancelled',
+                   error_code = 'cancelled_after_worker_loss',
+                   error_summary = '管理员已请求停止，工作进程租约到期后自动结束。',
+                   finished_at = :now, updated_at = :now,
+                   worker_id = NULL, lease_expires_at = NULL
+             WHERE status = 'running' AND lease_expires_at <= :now
+               AND cancel_requested_at IS NOT NULL
+        """), {"now": now})
+        conn.execute(text("""
+            UPDATE zhixu_website_capture_job
+               SET status = 'failed',
+                   error_code = 'worker_attempts_exhausted',
+                   error_summary = '工作进程多次中断，任务已停止；请检查后重新创建。',
+                   finished_at = :now, updated_at = :now,
+                   worker_id = NULL, lease_expires_at = NULL
+             WHERE status = 'running' AND lease_expires_at <= :now
+               AND attempt_count >= :max_attempts
+        """), {"now": now, "max_attempts": MAX_ATTEMPTS})
+        row = conn.execute(text("""
+            SELECT
+                j.id, j.job_key, j.target_id, j.start_url,
+                j.path_prefixes_json AS job_path_prefixes_json,
+                j.max_pages, j.max_depth, j.probe_interactions,
+                j.screenshots_enabled, j.demo_data_confirmed,
+                j.attempt_count, j.created_by_id,
+                t.origin AS target_origin,
+                t.path_prefixes_json AS target_path_prefixes_json,
+                t.is_active AS target_is_active,
+                t.authorization_expires_at
+              FROM zhixu_website_capture_job j
+              JOIN zhixu_website_capture_target t ON t.id = j.target_id
+             WHERE (
+                    (j.status = 'queued' AND
+                     (j.next_attempt_at IS NULL OR j.next_attempt_at <= :now))
+                    OR
+                    (j.status = 'running' AND j.lease_expires_at <= :now)
+                   )
+               AND j.attempt_count < :max_attempts
+               AND j.cancel_requested_at IS NULL
+               AND t.is_active = 1
+               AND (t.authorization_expires_at IS NULL OR t.authorization_expires_at >= :now)
+             ORDER BY j.created_at ASC, j.id ASC
+             LIMIT 1 FOR UPDATE SKIP LOCKED
+        """), {"now": now, "max_attempts": MAX_ATTEMPTS}).mappings().first()
+        if row is None:
+            return None
+        row = dict(row)
+        result = conn.execute(text("""
+            UPDATE zhixu_website_capture_job
+               SET status = 'running', worker_id = :worker_id,
+                   lease_expires_at = :lease_until, next_attempt_at = NULL,
+                   attempt_count = attempt_count + 1,
+                   progress_total = max_pages, progress_completed = 0,
+                   current_url = '', error_code = NULL, error_summary = '',
+                   started_at = COALESCE(started_at, :now), updated_at = :now
+             WHERE id = :job_id
+               AND (
+                    status = 'queued'
+                    OR (status = 'running' AND lease_expires_at <= :now)
+               )
+        """), {
+            "worker_id": worker_id, "lease_until": now + timedelta(seconds=LEASE_SECONDS),
+            "job_id": row["id"], "now": now,
+        })
+        if result.rowcount != 1:
+            return None
+        row["attempt_count"] = int(row["attempt_count"] or 0) + 1
+        return row
+
+
+def update_progress(engine, job_id: int, worker_id: str, completed: int, current_url: str):
+    with engine.begin() as conn:
+        result = conn.execute(text("""
+            UPDATE zhixu_website_capture_job
+               SET progress_completed = :completed,
+                   current_url = :current_url, updated_at = :now
+             WHERE id = :job_id AND status = 'running' AND worker_id = :worker_id
+               AND lease_expires_at > :now
+        """), {
+            "completed": max(0, int(completed)),
+            "current_url": str(current_url or "")[:2048],
+            "now": local_now(), "job_id": job_id, "worker_id": worker_id,
+        })
+        return result.rowcount == 1
+
+
+def heartbeat_loop(engine, job, worker_id, stop_event, cancel_event, state):
+    interval = max(5, LEASE_SECONDS // 3)
+    while not stop_event.wait(interval):
+        now = local_now()
+        try:
+            with engine.begin() as conn:
+                row = conn.execute(text("""
+                    SELECT j.cancel_requested_at, t.is_active, t.authorization_expires_at
+                      FROM zhixu_website_capture_job j
+                      JOIN zhixu_website_capture_target t ON t.id = j.target_id
+                     WHERE j.id = :job_id AND j.status = 'running'
+                       AND j.worker_id = :worker_id
+                """), {"job_id": job["id"], "worker_id": worker_id}).mappings().first()
+                if row is None:
+                    state["reason"] = "lease_lost"
+                    cancel_event.set()
+                    return
+                if row["cancel_requested_at"] is not None:
+                    state["reason"] = "cancelled"
+                    cancel_event.set()
+                    return
+                if not row["is_active"]:
+                    state["reason"] = "authorization_revoked"
+                    cancel_event.set()
+                    return
+                if row["authorization_expires_at"] and row["authorization_expires_at"] < now:
+                    state["reason"] = "authorization_expired"
+                    cancel_event.set()
+                    return
+                result = conn.execute(text("""
+                    UPDATE zhixu_website_capture_job
+                       SET lease_expires_at = :lease_until, updated_at = :now
+                     WHERE id = :job_id AND status = 'running' AND worker_id = :worker_id
+                """), {
+                    "lease_until": now + timedelta(seconds=LEASE_SECONDS),
+                    "now": now, "job_id": job["id"], "worker_id": worker_id,
+                })
+                if result.rowcount != 1:
+                    state["reason"] = "lease_lost"
+                    cancel_event.set()
+                    return
+        except Exception:
+            LOG.exception("Worker heartbeat failed for job %s", job["job_key"])
+            state["reason"] = "lease_lost"
+            cancel_event.set()
+            return
+
+
+def _bounded_metadata(record: dict) -> str:
+    safe = capture.redact_metadata(record if isinstance(record, dict) else {})
+    safe.pop("_queue_links", None)
+    projection = {key: safe[key] for key in METADATA_FIELDS if key in safe}
+    for key in ("links", "asset_metadata", "controls", "sections", "headings",
+                "interaction_inventory", "captured_states"):
+        if isinstance(projection.get(key), list):
+            projection[key] = projection[key][:80]
+    encoded = json.dumps(projection, ensure_ascii=False, separators=(",", ":"))
+    if len(encoded.encode("utf-8")) <= METADATA_LIMIT:
+        return encoded
+    for key in ("captured_states", "asset_metadata", "links", "controls", "sections", "headings"):
+        if isinstance(projection.get(key), list):
+            projection[key] = projection[key][:10]
+            encoded = json.dumps(projection, ensure_ascii=False, separators=(",", ":"))
+            if len(encoded.encode("utf-8")) <= METADATA_LIMIT:
+                return encoded
+    return json.dumps({
+        "title": capture.redact_text(str(record.get("title") or "")),
+        "metadata_truncated": True,
+        "capture_scope": "visible_semantic_structure_and_allowlisted_resource_metadata",
+    }, ensure_ascii=False, separators=(",", ":"))
+
+
+def ingest_manifest(engine, job, worker_id, attempt_dir: Path, manifest: dict):
+    artifact_root = Path(os.environ.get("WSI_ARTIFACT_DIR", "/data/wsi")).resolve()
+    records = manifest.get("records")
+    if not isinstance(records, list) or len(records) > int(job["max_pages"]):
+        raise ValueError("invalid_capture_manifest_records")
+    manifest_key = str(attempt_dir.relative_to(artifact_root) / "manifest.json")
+    with engine.begin() as conn:
+        control = conn.execute(text("""
+            SELECT j.cancel_requested_at, j.lease_expires_at,
+                   t.is_active, t.authorization_expires_at
+              FROM zhixu_website_capture_job j
+              JOIN zhixu_website_capture_target t ON t.id = j.target_id
+             WHERE j.id = :job_id AND j.status = 'running' AND j.worker_id = :worker_id
+             FOR UPDATE
+        """), {"job_id": job["id"], "worker_id": worker_id}).mappings().first()
+        if control is None or control["lease_expires_at"] <= local_now():
+            raise RuntimeError("worker_lease_lost")
+        if control["cancel_requested_at"] is not None:
+            raise RuntimeError("job_cancel_requested")
+        if not control["is_active"]:
+            raise RuntimeError("target_authorization_revoked")
+        if control["authorization_expires_at"] and control["authorization_expires_at"] < local_now():
+            raise RuntimeError("target_authorization_expired")
+        for record in records:
+            if not isinstance(record, dict):
+                continue
+            raw_url = record.get("source_url") or job["start_url"]
+            source_url = capture.redact_route_url(str(raw_url))
+            source_hash = hashlib.sha256(source_url.encode("utf-8")).hexdigest()
+            title = capture.redact_text(str(record.get("title") or ""))[:255]
+            access_status = str(record.get("access_status") or "capture_failed")
+            if access_status not in {"captured", "http_error", "robots_disallowed", "capture_failed"}:
+                access_status = "capture_failed"
+            fingerprint = capture._fingerprint(record) if access_status == "captured" else None
+            screenshot_key = None
+            screenshot_ref = record.get("screenshot_reference")
+            if job["screenshots_enabled"] and isinstance(screenshot_ref, str):
+                filename = Path(screenshot_ref).name
+                candidate = (attempt_dir / filename).resolve()
+                if (
+                    filename == screenshot_ref and filename.endswith(".png")
+                    and candidate.parent == attempt_dir.resolve() and candidate.is_file()
+                ):
+                    screenshot_key = str(candidate.relative_to(artifact_root))
+            metadata_json = _bounded_metadata(record)
+            conn.execute(text("""
+                INSERT INTO zhixu_website_capture_page
+                    (job_id, source_url, source_url_hash, page_title, access_status,
+                     fingerprint, metadata_json, screenshot_key, captured_at, created_at)
+                VALUES
+                    (:job_id, :source_url, :source_hash, :title, :access_status,
+                     :fingerprint, :metadata_json, :screenshot_key, :now, :now)
+                ON DUPLICATE KEY UPDATE
+                    source_url = VALUES(source_url),
+                    page_title = VALUES(page_title),
+                    access_status = VALUES(access_status),
+                    fingerprint = VALUES(fingerprint),
+                    metadata_json = VALUES(metadata_json),
+                    screenshot_key = VALUES(screenshot_key),
+                    captured_at = VALUES(captured_at)
+            """), {
+                "job_id": job["id"], "source_url": source_url, "source_hash": source_hash,
+                "title": title, "access_status": access_status,
+                "fingerprint": fingerprint, "metadata_json": metadata_json,
+                "screenshot_key": screenshot_key, "now": local_now(),
+            })
+    return manifest_key, sum(
+        1 for item in records
+        if isinstance(item, dict) and item.get("access_status") == "captured"
+    )
+
+
+def _finalize(engine, job, worker_id, status, *, manifest_key=None,
+              progress_completed=None, error_code=None, error_summary=""):
+    now = local_now()
+    with engine.begin() as conn:
+        result = conn.execute(text("""
+            UPDATE zhixu_website_capture_job
+               SET status = :status,
+                   progress_completed = COALESCE(:progress_completed, progress_completed),
+                   current_url = '', manifest_key = COALESCE(:manifest_key, manifest_key),
+                   error_code = :error_code, error_summary = :error_summary,
+                   finished_at = :now, updated_at = :now,
+                   worker_id = NULL, lease_expires_at = NULL,
+                   next_attempt_at = NULL
+             WHERE id = :job_id AND status = 'running' AND worker_id = :worker_id
+               AND lease_expires_at > :now
+               AND (:status = 'cancelled' OR cancel_requested_at IS NULL)
+        """), {
+            "status": status, "progress_completed": progress_completed,
+            "manifest_key": manifest_key, "error_code": error_code,
+            "error_summary": str(error_summary or "")[:1000],
+            "now": now, "job_id": job["id"], "worker_id": worker_id,
+        })
+        return result.rowcount == 1
+
+
+def release_job_for_shutdown(engine, job, worker_id):
+    """Return a live job to the queue without consuming a retry attempt during deploy."""
+    now = local_now()
+    with engine.begin() as conn:
+        result = conn.execute(text("""
+            UPDATE zhixu_website_capture_job
+               SET status = 'queued', worker_id = NULL, lease_expires_at = NULL,
+                   next_attempt_at = :next_attempt_at,
+                   attempt_count = GREATEST(attempt_count - 1, 0),
+                   current_url = '', error_code = 'worker_shutdown',
+                   error_summary = '系统维护期间工作进程正常退出，任务已重新排队。',
+                   finished_at = NULL, updated_at = :now
+             WHERE id = :job_id AND status = 'running' AND worker_id = :worker_id
+               AND cancel_requested_at IS NULL
+        """), {
+            "next_attempt_at": now + timedelta(seconds=5),
+            "now": now, "job_id": job["id"], "worker_id": worker_id,
+        })
+        return result.rowcount == 1
+
+
+def _schedule_retry(engine, job, worker_id, error_code):
+    attempt = int(job["attempt_count"])
+    now = local_now()
+    if attempt < MAX_ATTEMPTS:
+        delay = RETRY_DELAYS[min(attempt - 1, len(RETRY_DELAYS) - 1)]
+        status = "queued"
+        next_attempt = now + timedelta(seconds=delay)
+        summary = "采集执行暂时失败，系统已安排自动重试。"
+    else:
+        status = "failed"
+        next_attempt = None
+        summary = "采集执行多次失败，任务已停止；请检查授权与站点可访问性。"
+    with engine.begin() as conn:
+        result = conn.execute(text("""
+            UPDATE zhixu_website_capture_job
+               SET status = :status, worker_id = NULL, lease_expires_at = NULL,
+                   next_attempt_at = :next_attempt_at, error_code = :error_code,
+                   error_summary = :error_summary, current_url = '',
+                   finished_at = :finished_at, updated_at = :now
+             WHERE id = :job_id AND status = 'running' AND worker_id = :worker_id
+               AND lease_expires_at > :now AND cancel_requested_at IS NULL
+        """), {
+            "status": status, "next_attempt_at": next_attempt,
+            "error_code": str(error_code)[:64], "error_summary": summary,
+            "finished_at": now if status == "failed" else None,
+            "now": now, "job_id": job["id"], "worker_id": worker_id,
+        })
+        return result.rowcount == 1
+
+
+def run_job(engine, job, worker_id, artifact_root: Path):
+    job_key = str(job.get("job_key") or "")
+    if not job_key.startswith("WSI-") or not job_key.replace("WSI-", "").isalnum():
+        raise ValueError("invalid_job_key")
+    if not bool(job.get("demo_data_confirmed")):
+        raise ValueError("demo_data_confirmation_required")
+    if bool(job.get("screenshots_enabled")) and not bool(job.get("demo_data_confirmed")):
+        raise ValueError("screenshot_consent_required")
+
+    target_origin = normalize_origin(job["target_origin"])
+    target_host = urlsplit(target_origin).hostname
+    target_prefixes = normalize_path_prefixes(
+        _json_object(job["target_path_prefixes_json"], "target_path_prefixes")
+        if isinstance(job["target_path_prefixes_json"], str)
+        else job["target_path_prefixes_json"]
+    )
+    job_prefixes = normalize_path_prefixes(
+        _json_object(job["job_path_prefixes_json"], "job_path_prefixes")
+        if isinstance(job["job_path_prefixes_json"], str)
+        else job["job_path_prefixes_json"]
+    )
+    prefixes = intersect_path_prefixes(job_prefixes, target_prefixes)
+    start_url = normalize_capture_url(job["start_url"], target_origin, prefixes)
+    max_pages, max_depth = validate_job_limits(job["max_pages"], job["max_depth"])
+    pinned_ip = resolve_public_ipv4(target_host)
+
+    attempt_dir = (artifact_root / job_key / ("attempt-%s" % int(job["attempt_count"]))).resolve()
+    if artifact_root.resolve() not in attempt_dir.parents:
+        raise ValueError("artifact_path_outside_root")
+    attempt_dir.mkdir(parents=True, exist_ok=True)
+
+    cancel_event = threading.Event()
+    stop_heartbeat = threading.Event()
+    state = {"reason": ""}
+    heartbeat = threading.Thread(
+        target=heartbeat_loop,
+        args=(engine, job, worker_id, stop_heartbeat, cancel_event, state),
+        daemon=True,
+        name="wsi-heartbeat-" + str(job["id"]),
+    )
+    heartbeat.start()
+
+    def progress_callback(completed, current_url):
+        if not update_progress(engine, job["id"], worker_id, completed, current_url):
+            state["reason"] = "lease_lost"
+            cancel_event.set()
+
+    def cancel_check():
+        if SHUTDOWN_EVENT.is_set() and not cancel_event.is_set():
+            state["reason"] = "worker_shutdown"
+            cancel_event.set()
+        return cancel_event.is_set()
+
+    args = SimpleNamespace(
+        start_url=start_url,
+        allow_origin=[target_origin],
+        path_prefix=list(prefixes),
+        output=str(attempt_dir),
+        max_pages=max_pages,
+        max_depth=max_depth,
+        width=1440,
+        height=1000,
+        timeout_ms=20000,
+        settle_ms=500,
+        user_agent="ZhixuWebsiteIntelligence/2.0 (authorized inventory; contact administrator)",
+        headed=False,
+        wait_for_manual_login=False,
+        probe_interactions=bool(job["probe_interactions"]),
+        max_interactions=8,
+        interaction_settle_ms=250,
+        max_scroll_steps=8,
+        scroll_step_delay_ms=100,
+        demo_data_confirmed=bool(job["screenshots_enabled"]),
+        compare_to=None,
+        target_manifest=None,
+        mapping_file=None,
+        resolved_host_host=target_host,
+        resolved_host_ip=pinned_ip,
+        progress_callback=progress_callback,
+        cancel_check=cancel_check,
+    )
+    try:
+        manifest = asyncio.run(capture.collect(args))
+        if cancel_event.is_set():
+            reason = state.get("reason") or "cancelled"
+            if reason == "worker_shutdown":
+                release_job_for_shutdown(engine, job, worker_id)
+            elif reason != "lease_lost":
+                _finalize(
+                    engine, job, worker_id, "cancelled",
+                    error_code=reason,
+                    error_summary="任务已停止；授权撤销、授权过期或管理员取消。",
+                )
+            return
+        manifest_path = attempt_dir / "manifest.json"
+        if not manifest_path.is_file():
+            raise RuntimeError("manifest_not_created")
+        manifest_key, captured_count = ingest_manifest(engine, job, worker_id, attempt_dir, manifest)
+        if captured_count <= 0:
+            _finalize(
+                engine, job, worker_id, "failed",
+                manifest_key=manifest_key,
+                progress_completed=len(manifest.get("records") or []),
+                error_code="no_pages_captured",
+                error_summary="没有页面成功采集；请检查授权范围、robots.txt 和站点可访问性。",
+            )
+            return
+        _finalize(
+            engine, job, worker_id, "succeeded",
+            manifest_key=manifest_key,
+            progress_completed=len(manifest.get("records") or []),
+        )
+        LOG.info("Completed %s: %s captured page(s)", job_key, captured_count)
+    except Exception as exc:
+        reason = state.get("reason") or ""
+        if cancel_event.is_set():
+            if reason == "worker_shutdown":
+                release_job_for_shutdown(engine, job, worker_id)
+            elif reason != "lease_lost":
+                _finalize(
+                    engine, job, worker_id, "cancelled",
+                    error_code=reason or "cancelled",
+                    error_summary="任务已停止；授权撤销、授权过期或管理员取消。",
+                )
+            return
+        error_code = type(exc).__name__.lower()[:64]
+        LOG.exception("Capture failed for %s (%s)", job_key, error_code)
+        _schedule_retry(engine, job, worker_id, error_code)
+    finally:
+        stop_heartbeat.set()
+        heartbeat.join(timeout=3)
+
+
+def worker_loop(engine, *, poll_seconds=5, once=False):
+    worker_id = (os.environ.get("WSI_WORKER_ID") or
+                 "wsi-" + uuid.uuid4().hex[:24])
+    artifact_root = Path(os.environ.get("WSI_ARTIFACT_DIR", "/data/wsi")).resolve()
+    artifact_root.mkdir(parents=True, exist_ok=True)
+    LOG.info("Website Intelligence worker started: %s", worker_id)
+    while True:
+        job = claim_next_job(engine, worker_id)
+        if job is None:
+            if once:
+                return
+            time.sleep(max(1, poll_seconds))
+            continue
+        try:
+            run_job(engine, job, worker_id, artifact_root)
+        except Exception as exc:
+            LOG.exception("Could not start capture job %s (%s)", job.get("job_key"), type(exc).__name__)
+            _schedule_retry(engine, job, worker_id, type(exc).__name__.lower())
+        if once:
+            return
+
+
+def healthcheck():
+    engine = create_database_engine()
+    try:
+        with engine.connect() as conn:
+            version = str(conn.execute(text("SELECT VERSION()")).scalar_one())
+            if "mariadb" in version.lower() or not version.startswith("8."):
+                raise RuntimeError("mysql_8_required")
+            conn.execute(text("SELECT id FROM zhixu_website_capture_job LIMIT 0"))
+            conn.execute(text("SELECT id FROM zhixu_website_capture_target LIMIT 0"))
+            conn.execute(text("SELECT id FROM zhixu_website_capture_page LIMIT 0"))
+    finally:
+        engine.dispose()
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Zhixu AI Website Intelligence MySQL worker")
+    parser.add_argument("--once", action="store_true", help="claim at most one job then exit")
+    parser.add_argument("--healthcheck", action="store_true", help="verify MySQL 8 and capture schema")
+    parser.add_argument(
+        "--poll-seconds", type=float,
+        default=float(os.environ.get("WSI_WORKER_POLL_SECONDS", "5")),
+    )
+    args = parser.parse_args()
+    logging.basicConfig(
+        level=os.environ.get("WSI_LOG_LEVEL", "INFO").upper(),
+        format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    )
+    if args.healthcheck:
+        healthcheck()
+        return
+    engine = create_database_engine()
+    stopping = threading.Event()
+
+    def stop(_signum, _frame):
+        stopping.set()
+        SHUTDOWN_EVENT.set()
+
+    signal.signal(signal.SIGTERM, stop)
+    signal.signal(signal.SIGINT, stop)
+    if args.once:
+        worker_loop(engine, poll_seconds=args.poll_seconds, once=True)
+        return
+    worker_id = (os.environ.get("WSI_WORKER_ID") or "wsi-" + uuid.uuid4().hex[:24])
+    artifact_root = Path(os.environ.get("WSI_ARTIFACT_DIR", "/data/wsi")).resolve()
+    artifact_root.mkdir(parents=True, exist_ok=True)
+    LOG.info("Website Intelligence worker started: %s", worker_id)
+    while not stopping.is_set():
+        job = claim_next_job(engine, worker_id)
+        if job is None:
+            stopping.wait(max(1, args.poll_seconds))
+            continue
+        try:
+            run_job(engine, job, worker_id, artifact_root)
+        except Exception as exc:
+            LOG.exception("Could not start capture job %s (%s)", job.get("job_key"), type(exc).__name__)
+            _schedule_retry(engine, job, worker_id, type(exc).__name__.lower())
+    engine.dispose()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}采集结果 · {{ brand }}{% endblock %}
+{% block page_title %}网站智能采集结果{% endblock %}
+{% block content %}
+<style>
+.wsi-result{max-width:1320px;margin:0 auto;padding:22px;color:var(--ink)}
+.wsi-result-hero{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;padding:20px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
+.wsi-result-hero h2{font-size:21px;font-weight:850;margin:0 0 8px}
+.wsi-result-muted{font-size:12px;color:var(--ink-muted);line-height:1.6;overflow-wrap:anywhere}
+.wsi-result-actions{display:flex;gap:8px;flex-wrap:wrap}
+.wsi-page{margin-top:14px;padding:17px;border:1px solid var(--border);border-radius:14px;background:var(--surface)}
+.wsi-page-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.wsi-page h3{font-size:15px;font-weight:800;margin:0 0 5px}
+.wsi-pill{display:inline-block;padding:3px 8px;border:1px solid var(--border);border-radius:999px;font-size:11px;white-space:nowrap}
+.wsi-page-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:16px;margin-top:12px}
+.wsi-shot{width:100%;height:auto;max-height:620px;object-fit:contain;object-position:top;border:1px solid var(--border);border-radius:10px;background:var(--surface-raised,var(--surface))}
+.wsi-section-title{font-size:12px;font-weight:800;margin:12px 0 6px}
+.wsi-chip-list{display:flex;gap:6px;flex-wrap:wrap}
+.wsi-chip{padding:4px 7px;border-radius:7px;background:var(--surface-raised,var(--border));font-size:11px;max-width:100%;overflow-wrap:anywhere}
+.wsi-list{margin:0;padding-left:18px;font-size:12px;line-height:1.7;color:var(--ink-soft)}
+.wsi-list li{overflow-wrap:anywhere}
+.wsi-details{margin-top:12px;border-top:1px solid var(--border);padding-top:10px}
+.wsi-details summary{cursor:pointer;font-size:12px;font-weight:750}
+.wsi-empty{padding:30px;text-align:center;color:var(--ink-muted);border:1px dashed var(--border);border-radius:12px;margin-top:14px}
+@media(max-width:850px){.wsi-page-grid{grid-template-columns:1fr}.wsi-result-hero{flex-direction:column}}
+</style>
+<div class="wsi-result">
+  <section class="wsi-result-hero">
+    <div>
+      <div class="wsi-result-muted">ZHIXU AI · WEBSITE INTELLIGENCE</div>
+      <h2>采集任务 {{ job.job_key }}</h2>
+      <div class="wsi-result-muted">{{ job.origin }}<br>{{ job.start_url }}</div>
+      <div class="wsi-result-muted">状态：{{ {'queued':'排队中','running':'执行中','succeeded':'采集完成','failed':'失败','cancelled':'已取消'}.get(job.status, job.status) }} · 页面记录 {{ pages|length }} 条 · 进度 {{ job.progress_completed }}/{{ job.progress_total }}</div>
+      {% if job.error_summary %}<div class="wsi-result-muted" style="color:#b42318;margin-top:6px">{{ job.error_summary }}</div>{% endif %}
+    </div>
+    <div class="wsi-result-actions">
+      {% if manifest_available %}<a class="btn btn-primary btn-sm" href="{{ url_for('website_intelligence_manifest_download', job_id=job.id) }}">下载采集清单</a>{% endif %}
+      <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('zhixu_website_intelligence_center') }}">返回采集中心</a>
+    </div>
+  </section>
+
+  {% if not pages %}
+    <div class="wsi-empty">当前没有可展示的页面记录。任务可能仍在排队/执行，或采集尚未成功。</div>
+  {% endif %}
+
+  {% for page in pages %}
+  <article class="wsi-page">
+    <div class="wsi-page-head">
+      <div>
+        <h3>{{ page.page_title or '未命名页面' }}</h3>
+        <div class="wsi-result-muted"><a href="{{ page.source_url }}" target="_blank" rel="noopener noreferrer">{{ page.source_url }}</a></div>
+      </div>
+      <span class="wsi-pill">{{ {'captured':'已采集','http_error':'HTTP 错误','robots_disallowed':'robots 禁止','capture_failed':'采集失败'}.get(page.access_status, page.access_status) }}</span>
+    </div>
+    <div class="wsi-page-grid">
+      <div>
+        {% if page.screenshot_url %}
+          <a href="{{ page.screenshot_url }}" target="_blank" rel="noopener noreferrer">
+            <img class="wsi-shot" src="{{ page.screenshot_url }}" alt="{{ page.page_title }} 页面截图" loading="lazy">
+          </a>
+        {% else %}
+          <div class="wsi-empty">未保存截图（默认关闭）</div>
+        {% endif %}
+        <div class="wsi-result-muted" style="margin-top:7px">页面指纹：<code>{{ page.fingerprint or '—' }}</code></div>
+      </div>
+      <div>
+        <div class="wsi-section-title">页面标题与结构</div>
+        <div class="wsi-chip-list">
+          {% for heading in page.metadata.get('headings', [])[:30] %}<span class="wsi-chip">{{ heading }}</span>{% endfor %}
+          {% if not page.metadata.get('headings') %}<span class="wsi-result-muted">没有提取到可见标题</span>{% endif %}
+        </div>
+        <div class="wsi-section-title">语义区域</div>
+        <ul class="wsi-list">
+          {% for section in page.metadata.get('sections', [])[:25] %}
+            <li>{{ section.get('tag','') }}{% if section.get('role') %} · {{ section.get('role') }}{% endif %}{% if section.get('heading') %} · {{ section.get('heading') }}{% endif %}</li>
+          {% endfor %}
+        </ul>
+        <div class="wsi-section-title">交互控件</div>
+        <div class="wsi-chip-list">
+          {% for control in page.metadata.get('controls', [])[:40] %}
+            <span class="wsi-chip">{{ control.get('label') or control.get('role') or control.get('tag') }}</span>
+          {% endfor %}
+          {% if not page.metadata.get('controls') %}<span class="wsi-result-muted">没有提取到可见控件</span>{% endif %}
+        </div>
+        <div class="wsi-section-title">资源元数据</div>
+        <div class="wsi-result-muted">图片 / 视频资源：{{ page.metadata.get('asset_metadata', [])|length }} 项；不下载或复制第三方资源文件。</div>
+      </div>
+    </div>
+    <details class="wsi-details">
+      <summary>查看资源、链接与设计参数</summary>
+      <div class="wsi-section-title">站内链接</div>
+      <ul class="wsi-list">
+        {% for link in page.metadata.get('links', [])[:60] %}
+          <li>{{ link.get('label') or '页面链接' }} — {{ link.get('href','') }}</li>
+        {% endfor %}
+      </ul>
+      <div class="wsi-section-title">资源清单</div>
+      <ul class="wsi-list">
+        {% for asset in page.metadata.get('asset_metadata', [])[:80] %}
+          <li>{{ asset.get('kind','asset') }} · {{ asset.get('width',0) }}×{{ asset.get('height',0) }} · {{ asset.get('alt','') }} · {{ asset.get('url','') }}</li>
+        {% endfor %}
+      </ul>
+      <div class="wsi-section-title">设计参数</div>
+      <pre style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px">{{ page.metadata.get('design_tokens', {})|tojson(indent=2) }}</pre>
+      {% if page.metadata.get('captured_states') %}
+        <div class="wsi-section-title">低风险交互状态</div>
+        <ul class="wsi-list">
+          {% for state in page.metadata.get('captured_states', [])[:30] %}
+            <li>{{ state.get('state_label','状态') }} · {{ state.get('state_key','') }} · {{ state.get('trigger',{}).get('decision','') }}</li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    </details>
+  </article>
+  {% endfor %}
+</div>
+{% endblock %}

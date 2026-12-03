@@ -275,3 +275,15 @@
 - 数据范围由登录会话确定，只读取本人及当前学校数据；不接受客户端 student_id/school_id。
 - 复用现有 MySQL 事件账本，不新增表、SQLite 或迁移；新增 helper、路由契约和模板测试。
 - CI 待 PR 创建后执行；浏览器端 E2E、截图验收、照片/动画相册和周/月成长报告仍待后续开发。
+
+
+## WSI02 — 网站智能采集中心 V2 管理后台与 MySQL 队列（开发分支）
+
+- 分支：`feat/website-intelligence-admin-v2`。
+- 新增管理员入口和授权目标登记 UI；仅允许 HTTPS 公网 origin、精确路径白名单、授权依据与有效期。
+- 新增 MySQL 8 目标、采集任务和页面快照模型及 v4 幂等迁移。
+- 新增管理员 API：登记/列出/撤销目标，创建/列出/取消排队任务、请求停止运行中任务；撤销授权时自动取消 queued 任务并请求 running Worker 停止。
+- 起始 URL 必须同源且匹配路径白名单；限制页面数 1–100、深度 0–5；敏感 query 过滤；所有采集任务必须明确确认演示数据；截图为单独可选项且只能在确认后启用。
+- 新增隔离 Chromium Worker：MySQL `FOR UPDATE SKIP LOCKED` 领取、180 秒租约心跳、3 次退避重试、DNS 公网校验与 IP pinning、robots.txt 和同源/路径拦截、协作取消、页面元数据/指纹/截图索引入库。
+- 新增管理员结果页、截图预览和 JSON manifest 下载；独立 Dockerfile/Compose Worker 服务已接入。PR CI 待最终核验；未部署 VPS、未执行生产数据库迁移、未进行 OurTeacher 实站采集。
+
