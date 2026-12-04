@@ -32,7 +32,7 @@ SAFE_ACTION_HINT = re.compile(
     r"tab|menu|filter|detail|more|expand|collapse|preview|next page|previous page|pagination)", re.I
 )
 PAGINATION_HINT = re.compile(
-    r"(下一页|上一页|前一页|翻页|页码|第\s*\d+\s*页|next page|previous page|pagination|page\s*\d+)", re.I
+    r"(下一页|上一页|前一页|翻页|页码|第\s*\d+\s*页|next page|previous page|pagination|page\s*\d+|^(next|prev|older|newer|[›»‹«])$)", re.I
 )
 INTERACTIVE_SELECTOR = (
     "button, [role='tab'], [aria-haspopup], [aria-controls], [aria-expanded], "
@@ -495,7 +495,7 @@ async def _page_inventory(
       const links = [...document.querySelectorAll('a[href]')].filter(visible).slice(0,400).map(a => ({
         href:a.href,label:text(a),role:a.getAttribute('role'),
         rel:a.getAttribute('rel') || '',class_hint:String(a.className || '').slice(0,100),
-        pagination:!!(/(下一页|上一页|前一页|翻页|页码|next page|previous page|pagination)/i.test(text(a)) || /next|prev|pagination|page-link/i.test(String(a.className || '') + ' ' + (a.getAttribute('rel') || '')))
+        pagination:!!(/(下一页|上一页|前一页|翻页|页码|next page|previous page|pagination|^(next|prev|older|newer|[›»‹«])$)/i.test(text(a)) || /next|prev|pagination|page-link/i.test(String(a.className || '') + ' ' + (a.getAttribute('rel') || '')))
       }));
       const navigation = [...document.querySelectorAll('nav,[role="navigation"],header nav,aside nav')]
         .filter(visible).slice(0,40).map((nav,index)=>({
