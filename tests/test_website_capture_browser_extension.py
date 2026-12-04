@@ -103,6 +103,20 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         ):
             self.assertIn(token, source)
 
+    def test_capture_discovers_authorized_spa_data_href_navigation(self):
+        source = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
+        self.assertIn("const linkSelector = 'a[href],[role=\"link\"][href],[role=\"link\"][data-href],[data-href]'", source)
+        self.assertIn("new URL(raw, document.baseURI).href", source)
+        self.assertIn("href_source", source)
+
+    def test_worker_reports_page_level_capture_quality_reasons(self):
+        source = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")
+        self.assertIn("def summarize_capture_diagnostics(records)", source)
+        self.assertIn("robots.txt 不允许采集", source)
+        self.assertIn("页面已打开，但未达到结构质量标准", source)
+        self.assertIn("error_summary=summarize_capture_diagnostics(manifest.get(\"records\") or [])", source)
+        self.assertIn('item["quality"].get("level")', source)
+
     def test_ci_validates_and_packages_the_new_extension(self):
         workflow = (ROOT / ".github" / "workflows" / "ci-cd.yml").read_text(encoding="utf-8")
         self.assertIn("chrome-extension/website-intelligence/manifest.json", workflow)
