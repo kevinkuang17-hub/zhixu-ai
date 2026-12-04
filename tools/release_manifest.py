@@ -95,5 +95,5 @@ if __name__ == '__main__':
     else:
         report = generate(args.root)
         path = args.root / 'release.json'
-        path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\\n', encoding='utf-8')
+        path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
         print(path)
