@@ -3920,10 +3920,18 @@ def website_intelligence_results_page(job_id):
         (job.manifest_key and _wsi_artifact_file(job.manifest_key))
         or job.worker_id == 'chrome-extension'
     )
+    development_tasks_key = (
+        job.manifest_key.rsplit('/', 1)[0] + '/development_tasks.json'
+        if job.manifest_key and '/' in job.manifest_key else ''
+    )
+    development_tasks_available = bool(
+        development_tasks_key and _wsi_artifact_file(development_tasks_key)
+    )
     return render_template(
         'zhixu/website_intelligence_results.html',
         brand=get_brand(), job=_wsi_job_payload(job), pages=pages,
         manifest_available=manifest_available,
+        development_tasks_available=development_tasks_available,
     )
 
 
@@ -3975,6 +3983,30 @@ def website_intelligence_manifest_download(job_id):
     response = send_from_directory(
         artifact[0], artifact[1], mimetype='application/json',
         as_attachment=True, download_name=job.job_key + '-manifest.json', max_age=0
+    )
+    response.headers['Cache-Control'] = 'private, no-store'
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    return response
+
+
+@app.route('/admin/website-intelligence/jobs/<int:job_id>/development-tasks')
+@login_required
+def website_intelligence_development_tasks_download(job_id):
+    if current_user.role != 'admin':
+        abort(403)
+    job = db.session.get(ZhixuWebsiteCaptureJob, job_id)
+    if job is None:
+        abort(404)
+    if not job.manifest_key or '/' not in job.manifest_key:
+        abort(404)
+    task_key = job.manifest_key.rsplit('/', 1)[0] + '/development_tasks.json'
+    artifact = _wsi_artifact_file(task_key)
+    if not artifact:
+        abort(404)
+    response = send_from_directory(
+        artifact[0], artifact[1], mimetype='application/json',
+        as_attachment=True, download_name=job.job_key + '-development-tasks.json',
+        max_age=0
     )
     response.headers['Cache-Control'] = 'private, no-store'
     response.headers['X-Content-Type-Options'] = 'nosniff'
