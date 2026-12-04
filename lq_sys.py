@@ -8067,3 +8067,179 @@ def teacher_api_intervention_insights():
     return jsonify(ok=True, insights=_teacher_intervention_insights(days))
 
 
+
+
+# ═══════ Chrome 浏览器扩展：当前页面安全采集 ═══════
+_WSI_EXT_SENSITIVE = re.compile(
+    r"(password|passwd|token|secret|authorization|cookie|session|email|phone|"
+    r"student|parent|teacher|guardian|csrf|credential|account|user_id|(?:^id$|_id$))",
+    re.I,
+)
+_WSI_EXT_EMAIL = re.compile(r"\\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}\\b", re.I)
+_WSI_EXT_PHONE = re.compile(r"(?<!\\w)(?:\\+?\\d[\\d ()-]{7,}\\d)(?!\\w)")
+_WSI_EXT_LONG_NUMBER = re.compile(r"\\b\\d{6,}\\b")
+
+
+def _wsi_ext_redact(value, depth=0):
+    if depth > 8:
+        return None
+    if isinstance(value, dict):
+        return {
+            str(key)[:80]: _wsi_ext_redact(item, depth + 1)
+            for key, item in list(value.items())[:250]
+            if not _WSI_EXT_SENSITIVE.search(str(key))
+        }
+    if isinstance(value, list):
+        return [_wsi_ext_redact(item, depth + 1) for item in value[:250]]
+    if isinstance(value, str):
+        value = _WSI_EXT_EMAIL.sub("[redacted-email]", value)
+        value = _WSI_EXT_PHONE.sub("[redacted-phone]", value)
+        value = _WSI_EXT_LONG_NUMBER.sub("[redacted-number]", value)
+        return value[:500]
+    if value is None or isinstance(value, (bool, int, float)):
+        return value
+    return str(value)[:200]
+
+
+@app.route('/api/admin/website-intelligence/browser-captures', methods=['POST'])
+@login_required
+def website_intelligence_browser_capture_api():
+    """Persist one current-page inventory submitted by the dedicated Chrome extension."""
+    if current_user.role != 'admin':
+        abort(403)
+    if request.content_length and request.content_length > 512 * 1024:
+        return jsonify(ok=False, error='capture_payload_too_large'), 413
+    data = request.get_json(silent=True) or {}
+    if data.get('demo_data_confirmed') is not True:
+        return jsonify(ok=False, error='demo_data_confirmation_required'), 400
+    if data.get('authorization_confirmed') is not True:
+        return jsonify(ok=False, error='authorization_confirmation_required'), 400
+    page = data.get('page')
+    if not isinstance(page, dict):
+        return jsonify(ok=False, error='page_payload_required'), 400
+    raw_url = page.get('source_url')
+    if not isinstance(raw_url, str) or len(raw_url) > 2048:
+        return jsonify(ok=False, error='invalid_source_url'), 400
+    parsed = urllib.parse.urlsplit(raw_url)
+    origin_value = 'https://' + (parsed.hostname or '')
+    target = ZhixuWebsiteCaptureTarget.query.filter_by(origin=origin_value, is_active=True).first()
+    if target is None:
+        return jsonify(ok=False, error='reference_origin_not_registered'), 403
+    now = A.get_local_now()
+    if target.authorization_expires_at and target.authorization_expires_at < now:
+        return jsonify(ok=False, error='reference_authorization_expired'), 403
+    try:
+        prefixes = normalize_path_prefixes(json.loads(target.path_prefixes_json or '[]'))
+        source_url = normalize_capture_url(raw_url, target.origin, prefixes)
+    except (ValueError, TypeError):
+        return jsonify(ok=False, error='source_url_outside_authorized_scope'), 403
+
+    allowed_fields = (
+        'headings', 'sections', 'controls', 'links', 'asset_metadata',
+        'viewport', 'document_height', 'design_tokens', 'capture_scope',
+    )
+    metadata = {
+        field: page.get(field)
+        for field in allowed_fields
+        if field in page
+    }
+    metadata = _wsi_ext_redact(metadata)
+    if not isinstance(metadata, dict):
+        return jsonify(ok=False, error='invalid_page_metadata'), 400
+    for field in ('headings', 'sections', 'controls', 'links', 'asset_metadata'):
+        if field in metadata and not isinstance(metadata[field], list):
+            return jsonify(ok=False, error='invalid_' + field), 400
+
+    # Retain only same-origin links and assets inside the administrator-approved path scope.
+    for field in ('links', 'asset_metadata'):
+        safe_items = []
+        for item in metadata.get(field, [])[:200]:
+            if not isinstance(item, dict):
+                continue
+            raw = item.get('href') if field == 'links' else item.get('url')
+            if not isinstance(raw, str):
+                continue
+            try:
+                clean = normalize_capture_url(raw, target.origin, prefixes)
+            except (ValueError, TypeError):
+                continue
+            item['href' if field == 'links' else 'url'] = clean
+            safe_items.append(item)
+        metadata[field] = safe_items
+
+    title = str(metadata.get('title') or page.get('title') or '')[:255]
+    # Do not store arbitrary page body text, form values, cookies, browser storage or screenshots.
+    metadata['capture_source'] = 'zhixu_ai_chrome_extension'
+    metadata['screenshots_saved'] = False
+    metadata['screenshot_skipped_reason'] = 'browser_extension_capture_metadata_only'
+
+    row = ZhixuWebsiteCaptureJob(
+        job_key='WSI-BROWSER-' + secrets.token_hex(6).upper(),
+        target_id=target.id, created_by_id=current_user.id,
+        start_url=source_url, path_prefixes_json=json.dumps(prefixes, ensure_ascii=False),
+        max_pages=1, max_depth=0, probe_interactions=False,
+        screenshots_enabled=False, demo_data_confirmed=True,
+        status='succeeded', progress_total=1, progress_completed=1,
+        attempt_count=0, started_at=now, finished_at=now,
+        created_at=now, updated_at=now,
+    )
+    db.session.add(row)
+    try:
+        db.session.flush()
+        page_json = {
+            'schema_version': 1,
+            'source': 'zhixu_ai_chrome_extension',
+            'created_at': now.isoformat(),
+            'records': [{
+                'source_url': source_url, 'title': title,
+                'access_status': 'captured', **metadata,
+            }],
+            'notes': [
+                'Captured from the administrator-authorized active browser tab.',
+                'Only redacted semantic metadata is stored; no screenshots, form values, cookies, passwords or browser storage.',
+                'Only same-origin links and assets inside the registered path scope are retained.',
+            ],
+        }
+        artifact_root = os.path.realpath(os.environ.get('WSI_ARTIFACT_DIR') or '/data/wsi')
+        relative_dir = os.path.join('browser-captures', row.job_key.lower())
+        destination_dir = os.path.realpath(os.path.join(artifact_root, relative_dir))
+        if os.path.commonpath([artifact_root, destination_dir]) != artifact_root:
+            raise ValueError('invalid_artifact_path')
+        os.makedirs(destination_dir, mode=0o700, exist_ok=True)
+        manifest_path = os.path.join(destination_dir, 'manifest.json')
+        temp_path = manifest_path + '.tmp'
+        with open(temp_path, 'w', encoding='utf-8') as handle:
+            json.dump(page_json, handle, ensure_ascii=False, indent=2)
+        os.replace(temp_path, manifest_path)
+        row.manifest_key = relative_dir.replace(os.sep, '/') + '/manifest.json'
+        page_row = ZhixuWebsiteCapturePage(
+            job_id=row.id, source_url=source_url,
+            source_url_hash=hashlib.sha256(source_url.encode('utf-8')).hexdigest(),
+            page_title=title, access_status='captured',
+            fingerprint=hashlib.sha256(
+                json.dumps(metadata, ensure_ascii=False, sort_keys=True).encode('utf-8')
+            ).hexdigest(),
+            metadata_json=json.dumps(metadata, ensure_ascii=False),
+            screenshot_key=None, captured_at=now, created_at=now,
+        )
+        db.session.add(page_row)
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        try:
+            if 'manifest_path' in locals() and os.path.exists(manifest_path):
+                os.remove(manifest_path)
+        except OSError:
+            pass
+        log.exception('Website Intelligence browser capture persistence failed')
+        return jsonify(ok=False, error='capture_persistence_failed'), 500
+
+    A.audit(
+        'browser_capture', 'website_capture_job', target=row.job_key,
+        detail='Chrome 扩展提交当前页面脱敏结构元数据；不含截图、表单值、Cookie 或浏览器存储'
+    )
+    return jsonify(
+        ok=True, job_id=row.id, job_key=row.job_key,
+        page_count=1, status=row.status,
+        results_url=url_for('website_intelligence_results_page', job_id=row.id),
+    ), 201
