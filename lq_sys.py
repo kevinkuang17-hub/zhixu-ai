@@ -8113,9 +8113,9 @@ _WSI_EXT_SENSITIVE = re.compile(
     r"student|parent|teacher|guardian|csrf|credential|account|user_id|(?:^id$|_id$))",
     re.I,
 )
-_WSI_EXT_EMAIL = re.compile(r"\\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}\\b", re.I)
-_WSI_EXT_PHONE = re.compile(r"(?<!\\w)(?:\\+?\\d[\\d ()-]{7,}\\d)(?!\\w)")
-_WSI_EXT_LONG_NUMBER = re.compile(r"\\b\\d{6,}\\b")
+_WSI_EXT_EMAIL = re.compile(r"\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b", re.I)
+_WSI_EXT_PHONE = re.compile(r"(?<!\w)(?:\+?\d[\d ()-]{7,}\d)(?!\w)")
+_WSI_EXT_LONG_NUMBER = re.compile(r"\b\d{6,}\b")
 
 
 def _wsi_ext_redact(value, depth=0):
