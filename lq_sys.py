@@ -3920,6 +3920,13 @@ def website_intelligence_results_page(job_id):
         (job.manifest_key and _wsi_artifact_file(job.manifest_key))
         or job.worker_id == 'chrome-extension'
     )
+    capture_report_key = (
+        job.manifest_key.rsplit('/', 1)[0] + '/capture_report.json'
+        if job.manifest_key and '/' in job.manifest_key else ''
+    )
+    capture_report_available = bool(
+        capture_report_key and _wsi_artifact_file(capture_report_key)
+    )
     development_tasks_key = (
         job.manifest_key.rsplit('/', 1)[0] + '/development_tasks.json'
         if job.manifest_key and '/' in job.manifest_key else ''
@@ -3965,9 +3972,31 @@ def website_intelligence_results_page(job_id):
         manifest_available=manifest_available,
         development_tasks_available=development_tasks_available,
         feature_gap_available=feature_gap_available,
+        capture_report_available=capture_report_available,
         version_diff=version_diff,
         comparison_jobs=comparison_jobs,
     )
+
+
+@app.route('/admin/website-intelligence/jobs/<int:job_id>/capture-report')
+@login_required
+def website_intelligence_capture_report_download(job_id):
+    if current_user.role != 'admin':
+        abort(403)
+    job = db.session.get(ZhixuWebsiteCaptureJob, job_id)
+    if job is None or not job.manifest_key or '/' not in job.manifest_key:
+        abort(404)
+    report_key = job.manifest_key.rsplit('/', 1)[0] + '/capture_report.json'
+    artifact = _wsi_artifact_file(report_key)
+    if not artifact:
+        abort(404)
+    response = send_from_directory(
+        artifact[0], artifact[1], mimetype='application/json',
+        as_attachment=True, download_name=job.job_key + '-capture-report.json', max_age=0
+    )
+    response.headers['Cache-Control'] = 'private, no-store'
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    return response
 
 
 @app.route('/admin/website-intelligence/jobs/<int:job_id>/manifest')
