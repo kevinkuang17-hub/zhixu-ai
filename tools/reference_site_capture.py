@@ -495,7 +495,7 @@ async def _page_inventory(
       const links = [...document.querySelectorAll('a[href]')].filter(visible).slice(0,400).map(a => ({
         href:a.href,label:text(a),role:a.getAttribute('role'),
         rel:a.getAttribute('rel') || '',class_hint:String(a.className || '').slice(0,100),
-        pagination:!!(PAGINATION_HINT.test(text(a)) || /next|prev|pagination|page-link/i.test(String(a.className || '') + ' ' + (a.getAttribute('rel') || '')))
+        pagination:!!(/(下一页|上一页|前一页|翻页|页码|next page|previous page|pagination)/i.test(text(a)) || /next|prev|pagination|page-link/i.test(String(a.className || '') + ' ' + (a.getAttribute('rel') || '')))
       }));
       const navigation = [...document.querySelectorAll('nav,[role="navigation"],header nav,aside nav')]
         .filter(visible).slice(0,40).map((nav,index)=>({
