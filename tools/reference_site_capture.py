@@ -6,6 +6,7 @@ import asyncio
 import hashlib
 import json
 import re
+import shutil
 import sys
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
@@ -138,6 +139,124 @@ def redact_metadata(value):
     if isinstance(value, str):
         return redact_text(value)
     return value
+
+
+def _capture_checkpoint_scope(args, start, allow, prefixes):
+    modules = getattr(args, "capture_modules", ["auto"]) or ["auto"]
+    if not isinstance(modules, list):
+        modules = [str(modules)]
+    return {
+        "schema_version": 1,
+        "start_url": normalize_url(start),
+        "allowed_origins": sorted(allow),
+        "path_prefixes": list(prefixes),
+        "max_pages": int(args.max_pages),
+        "max_depth": int(args.max_depth),
+        "capture_modules": modules,
+        "probe_interactions": bool(getattr(args, "probe_interactions", False)),
+        "screenshots_enabled": bool(getattr(args, "demo_data_confirmed", False)),
+    }
+
+
+def _load_capture_checkpoint(path, expected_scope, allow, prefixes, max_pages, max_depth):
+    """Load only a checkpoint matching this exact authorized crawl configuration."""
+    checkpoint_path = Path(path)
+    if not checkpoint_path.is_file():
+        return None
+    try:
+        if checkpoint_path.stat().st_size > 100 * 1024 * 1024:
+            return None
+        payload = json.loads(checkpoint_path.read_text(encoding="utf-8"))
+        if payload.get("schema_version") != 1 or payload.get("scope") != expected_scope:
+            return None
+        visited = set()
+        for value in payload.get("visited", []):
+            try:
+                url = normalize_url(value)
+            except (TypeError, ValueError):
+                continue
+            if allowed_url(url, allow, prefixes):
+                visited.add(url)
+        queue = []
+        for item in payload.get("queue", []):
+            if not isinstance(item, (list, tuple)) or len(item) != 3:
+                continue
+            try:
+                url = normalize_url(item[0])
+                depth = int(item[1])
+                parent = normalize_url(item[2]) if item[2] else ""
+            except (TypeError, ValueError):
+                continue
+            if (
+                not allowed_url(url, allow, prefixes)
+                or (parent and not allowed_url(parent, allow, prefixes))
+                or depth < 0 or depth > max_depth
+                or url in visited or len(queue) >= max_pages
+            ):
+                continue
+            queue.append((url, depth, parent))
+        records = [
+            item for item in payload.get("records", [])
+            if isinstance(item, dict)
+        ][:max_pages]
+        queued = set(visited)
+        queued.update(item[0] for item in queue)
+        return {
+            "queue": queue,
+            "visited": visited,
+            "queued": queued,
+            "records": records,
+        }
+    except (OSError, TypeError, ValueError, json.JSONDecodeError):
+        return None
+
+
+def _save_capture_checkpoint(path, scope, queue, visited, queued, records):
+    """Atomically persist the crawl frontier and completed page inventory."""
+    checkpoint_path = Path(path)
+    checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
+    temporary_path = checkpoint_path.with_name(checkpoint_path.name + ".tmp")
+    payload = {
+        "schema_version": 1,
+        "scope": scope,
+        "queue": [[url, depth, parent] for url, depth, parent in queue],
+        "visited": sorted(visited),
+        "queued": sorted(queued),
+        "records": records,
+        "saved_at": datetime.now(timezone.utc).isoformat(),
+    }
+    temporary_path.write_text(
+        json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
+        encoding="utf-8",
+    )
+    temporary_path.replace(checkpoint_path)
+
+
+def _restore_checkpoint_screenshots(records, output_dir):
+    """Copy screenshots referenced by resumed records from their prior attempt folders."""
+    output_dir = Path(output_dir).resolve()
+    job_dir = output_dir.parent
+    references = []
+    for record in records:
+        if not isinstance(record, dict):
+            continue
+        references.append(record.get("screenshot_reference"))
+        for state in record.get("captured_states") or []:
+            if isinstance(state, dict):
+                references.append(state.get("screenshot_reference"))
+    for reference in references:
+        if not isinstance(reference, str) or not reference or Path(reference).name != reference:
+            continue
+        destination = output_dir / reference
+        if destination.is_file():
+            continue
+        for previous_dir in sorted(job_dir.glob("attempt-*"), reverse=True):
+            if previous_dir.resolve() == output_dir:
+                continue
+            source = previous_dir / reference
+            if source.is_file() and source.resolve().parent == previous_dir.resolve():
+                shutil.copy2(source, destination)
+                break
 
 
 def classify_interaction(item: dict) -> tuple[bool, str]:
