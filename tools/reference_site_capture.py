@@ -876,11 +876,12 @@ async def _page_inventory(
       const pagination = [...document.querySelectorAll(
         'a[rel="next"],a[rel="prev"],[aria-label*="next" i],[aria-label*="previous" i],'
         + '[aria-label*="下一页"],[aria-label*="上一页"],.pagination a,.page-link,'
+        + '[aria-label*="page" i],[aria-label*="页"],[data-page][data-href],'
         + 'button[aria-label*="下一页"],button[aria-label*="上一页"]'
-      )].filter(visible).slice(0,100).map(el=>({
-        tag:el.tagName.toLowerCase(),label:text(el),href:el.href || '',
+      )].filter(visible).slice(0,160).map(el=>({
+        tag:el.tagName.toLowerCase(),label:text(el),href:el.href || el.getAttribute('data-href') || '',
         disabled:!!el.disabled || el.getAttribute('aria-disabled')==='true',
-        current:el.getAttribute('aria-current') || '',rel:el.getAttribute('rel') || ''
+        current:el.getAttribute('aria-current') || '',rel:el.getAttribute('rel') || '',page:el.getAttribute('data-page') || ''
       }));
       const controlSelector = [
         'button','[role="button"]','[role="tab"]','input','select','textarea',
