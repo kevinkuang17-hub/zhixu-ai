@@ -268,9 +268,9 @@
     const selected=filter.value;
     let visible=0;
     cards.forEach(function(card){
-      let categories=[];
-      try{categories=JSON.parse(card.dataset.categories||'[]');}catch(_){categories=[];}
-      const matches=selected==='all'||(selected==='uncategorized'?!categories.length:categories.includes(selected));
+      let modules=[];
+      try{modules=JSON.parse(card.dataset.contentModules||'[]');}catch(_){modules=[];}
+      const matches=selected==='all'||(selected==='uncategorized'?!modules.length:modules.includes(selected));
       card.hidden=!matches;
       if(matches)visible++;
     });
