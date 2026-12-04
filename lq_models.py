@@ -243,6 +243,7 @@ class ZhixuWebsiteCaptureTarget(db.Model):
     authorization_note = db.Column(db.String(500), nullable=False)
     authorization_expires_at = db.Column(db.DateTime)
     is_active = db.Column(db.Boolean, nullable=False, default=True, index=True)
+    is_deleted = db.Column(db.Boolean, nullable=False, default=False, index=True)
     created_by_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='RESTRICT'), nullable=False)
     created_at = db.Column(db.DateTime, nullable=False, default=local_now)
     updated_at = db.Column(db.DateTime, nullable=False, default=local_now, onupdate=local_now)
