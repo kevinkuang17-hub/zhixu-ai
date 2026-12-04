@@ -1,0 +1,106 @@
+import importlib.util
+import unittest
+from pathlib import Path
+
+MODULE_PATH = Path(__file__).resolve().parents[1] / "tools" / "reference_site_capture.py"
+SPEC = importlib.util.spec_from_file_location("reference_site_capture", MODULE_PATH)
+CAPTURE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(CAPTURE)
+
+
+class ReferenceSiteCaptureSafetyTests(unittest.TestCase):
+    def test_normalize_url_removes_sensitive_query_parameters(self):
+        clean = CAPTURE.normalize_url(
+            "https://example.test/pet?tab=archive&session=secret&student_id=123#section"
+        )
+        self.assertEqual("https://example.test/pet?tab=archive", clean)
+
+    def test_normalize_url_rejects_credentials_and_non_http_schemes(self):
+        for value in (
+            "https://user:password@example.test/pet",
+            "javascript:alert(1)",
+            "file:///etc/passwd",
+        ):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                CAPTURE.normalize_url(value)
+
+    def test_allowed_url_requires_explicit_origin_and_safe_path(self):
+        allowed = {"https://example.test", "https://cdn.example.test"}
+        prefixes = ("/pet", "/assets")
+        self.assertTrue(CAPTURE.allowed_url("https://example.test/pet/home", allowed, prefixes))
+        self.assertTrue(CAPTURE.allowed_url("https://cdn.example.test/assets/pet.png", allowed, prefixes))
+        self.assertFalse(CAPTURE.allowed_url("https://other.test/pet/home", allowed, prefixes))
+        self.assertFalse(CAPTURE.allowed_url("https://example.test/admin/users/12345", allowed, prefixes))
+        self.assertFalse(CAPTURE.allowed_url("https://example.test/account", allowed, prefixes))
+
+    def test_interaction_classifier_never_probes_business_side_effects(self):
+        unsafe = [
+            {"tag": "button", "label": "购买", "toggle": "modal"},
+            {"tag": "button", "label": "兑换", "has_popup": True},
+            {"tag": "button", "label": "删除记录"},
+            {"tag": "button", "label": "保存", "inside_form": True},
+            {"tag": "button", "label": "提交", "type": "submit"},
+        ]
+        for item in unsafe:
+            with self.subTest(item=item):
+                self.assertFalse(CAPTURE.classify_interaction(item)[0])
+
+    def test_interaction_classifier_allows_read_only_tabs_and_disclosures(self):
+        safe = [
+            {"tag": "button", "label": "成长档案", "role": "tab"},
+            {"tag": "button", "label": "更多详情", "has_popup": True},
+            {"tag": "button", "label": "图鉴", "toggle": "tab"},
+        ]
+        for item in safe:
+            with self.subTest(item=item):
+                self.assertTrue(CAPTURE.classify_interaction(item)[0])
+
+    def test_metadata_redaction_drops_sensitive_keys_and_masks_contacts(self):
+        value = CAPTURE.redact_metadata({
+            "title": "Student contact test@example.com",
+            "session_token": "secret",
+            "phone": "12345678901",
+            "safe_label": "Pet archive",
+        })
+        self.assertNotIn("session_token", value)
+        self.assertNotIn("phone", value)
+        self.assertIn("[redacted-email]", value["title"])
+        self.assertEqual("Pet archive", value["safe_label"])
+
+    def test_manifest_diff_detects_added_and_changed_pages(self):
+        previous = {"records": [{
+            "source_url": "https://example.test/pet",
+            "title": "Pet", "sections": [], "controls": [], "links": [],
+            "asset_metadata": [], "captured_states": [],
+        }]}
+        current = {"records": [
+            {
+                "source_url": "https://example.test/pet",
+                "title": "Pet", "sections": [{"tag": "main", "heading": "My Pet"}],
+                "controls": [], "links": [], "asset_metadata": [], "captured_states": [],
+            },
+            {
+                "source_url": "https://example.test/archive",
+                "title": "Archive", "sections": [], "controls": [], "links": [],
+                "asset_metadata": [], "captured_states": [],
+            },
+        ]}
+        diff = CAPTURE.compare_manifests(current, previous)
+        self.assertEqual(1, diff["summary"]["added"])
+        self.assertEqual(1, diff["summary"]["changed"])
+        self.assertEqual("https://example.test/archive", diff["added"][0]["source_url"])
+
+    def test_task_generation_marks_uncaptured_reference_as_not_ready(self):
+        manifest = {"records": [{
+            "source_url": "https://example.test/pet",
+            "title": "Pet", "access_status": "http_error",
+            "sections": [], "controls": [], "asset_metadata": [],
+        }]}
+        tasks = CAPTURE.generate_development_tasks(manifest)
+        self.assertEqual(1, tasks["task_count"])
+        self.assertEqual("needs_review", tasks["tasks"][0]["status"])
+        self.assertIn("source_page_not_captured", tasks["tasks"][0]["gaps"])
+
+
+if __name__ == "__main__":
+    unittest.main()
