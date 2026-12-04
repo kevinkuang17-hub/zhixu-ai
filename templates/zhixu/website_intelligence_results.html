@@ -71,6 +71,7 @@
           质量：{{ '达到标准' if quality.get('level') == 'usable' else '未达到标准' }}；
           标题 {{ counts.get('headings', 0) }} 项 · 区域 {{ counts.get('sections', 0) }} 项 ·
           控件 {{ counts.get('controls', 0) }} 项 · 资源 {{ counts.get('assets', 0) }} 项 ·
+          文本块 {{ counts.get('text_blocks', 0) }} 项 · DOM 元素 {{ counts.get('dom_elements', 0) }} 项 ·
           正文字符 {{ quality.get('body_text_length', 0) }}
         </div>
         {% if quality.get('reason') %}<div class="wsi-result-muted" style="color:#b42318">{{ quality.get('reason') }}</div>{% endif %}
@@ -96,8 +97,26 @@
         <div class="wsi-result-muted">图片 / 视频资源：{{ page.metadata.get('asset_metadata', [])|length }} 项；不下载或复制第三方资源文件。</div>
       </div>
     </div>
+    {% if page.metadata.get('text_blocks') %}
+      <div class="wsi-details">
+        <div class="wsi-section-title">页面可见文本（前 40 项）</div>
+        <ul class="wsi-list">
+          {% for block in page.metadata.get('text_blocks', [])[:40] %}
+            <li>{{ block }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+    {% endif %}
     <details class="wsi-details">
-      <summary>查看资源、链接与设计参数</summary>
+      <summary>查看 DOM 元素、资源、链接与设计参数</summary>
+      {% if page.metadata.get('dom_elements') %}
+        <div class="wsi-section-title">自定义 DOM / 交互元素</div>
+        <ul class="wsi-list">
+          {% for element in page.metadata.get('dom_elements', [])[:80] %}
+            <li>{{ element.get('tag','') }}{% if element.get('role') %} · {{ element.get('role') }}{% endif %}{% if element.get('label') %} · {{ element.get('label') }}{% endif %}{% if element.get('text') %} · {{ element.get('text') }}{% endif %}{% if element.get('interactive') %} · 可交互候选{% endif %}</li>
+          {% endfor %}
+        </ul>
+      {% endif %}
       <div class="wsi-section-title">站内链接</div>
       <ul class="wsi-list">
         {% for link in page.metadata.get('links', [])[:60] %}
