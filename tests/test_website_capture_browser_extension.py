@@ -112,6 +112,14 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         ):
             self.assertIn(token, source)
 
+    def test_worker_supports_bounded_configurable_concurrency(self):
+        source = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")
+        self.assertIn("from concurrent.futures import ThreadPoolExecutor", source)
+        self.assertIn('os.environ.get("WSI_MAX_CONCURRENT_JOBS", "1")', source)
+        self.assertIn("min(4, int(os.environ.get", source)
+        self.assertIn("worker_id=base_worker_id + \"-\" + str(index + 1)", source)
+        self.assertIn("while not SHUTDOWN_EVENT.is_set()", source)
+
     def test_results_page_renders_modal_text_and_control_details(self):
         source = (ROOT / "templates" / "zhixu" / "website_intelligence_results.html").read_text(encoding="utf-8")
         self.assertIn("弹窗：", source)
