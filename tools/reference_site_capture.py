@@ -428,6 +428,32 @@ def _classify_page(record: dict, url: str) -> list[str]:
     return labels or ["其他页面"]
 
 
+def _derive_content_modules(record: dict) -> list[str]:
+    """Derive module names from this site's own headings, section titles and navigation labels."""
+    candidates = []
+    title = str(record.get('title') or '').strip()
+    if title:
+        candidates.append(title[:100])
+    candidates.extend(str(value).strip() for value in (record.get('headings') or [])[:40])
+    candidates.extend(str(item.get('heading') or '').strip() for item in (record.get('sections') or [])[:60] if isinstance(item, dict))
+    candidates.extend(str(item.get('label') or '').strip() for item in (record.get('links') or [])[:80] if isinstance(item, dict))
+    ignored = {'首页', '返回', '更多', '查看详情', '了解更多', '登录', '注册', '退出', 'home', 'back', 'more', 'next', 'previous'}
+    result = []
+    seen = set()
+    for value in candidates:
+        clean = re.sub(r'\\s+', ' ', value).strip(' -|·:：')
+        key = clean.casefold()
+        if len(clean) < 2 or key in seen or key in ignored:
+            continue
+        if clean.startswith(('http://', 'https://', 'javascript:')):
+            continue
+        seen.add(key)
+        result.append(clean[:100])
+        if len(result) >= 30:
+            break
+    return result
+
+
 def _apply_capture_module_selection(record: dict, selected_modules: list[str]) -> dict:
     """Keep full inventory only for selected page categories; retain safe link graph for discovery."""
     selected = set(selected_modules or ['全站页面结构'])
@@ -948,7 +974,7 @@ async def collect(args):
                                 if allowed_url(href, allow, prefixes):
                                     state_links.append({"href": redact_route_url(href), "label": redact_text(link.get("label", ""))})
                                     if depth < args.max_depth and href not in visited:
-                                        enqueue_discovered(href, depth + 1)
+                                        enqueue_discovered(href, depth + 1, url)
                             state["links"] = state_links
                             state["url"] = redact_route_url(current_url)
                             observed["captured_states"].append(redact_metadata(state))
@@ -968,6 +994,7 @@ async def collect(args):
                 )
                 discovered_links = observed.pop("_queue_links", [])
                 observed['selected_capture_modules'] = ['auto_detected_from_site_content']
+                observed['content_modules'] = _derive_content_modules(observed)
                 records.append(observed)
                 report_progress(url)
                 if depth < args.max_depth:
@@ -987,20 +1014,24 @@ async def collect(args):
 
     detected_modules = {}
     for item in records:
-        if item.get("access_status") not in ("captured", "capture_incomplete"):
+        if item.get('access_status') not in ('captured', 'capture_incomplete'):
             continue
-        labels = item.get("page_categories") or ["未分类"]
-        for label in labels:
-            entry = detected_modules.setdefault(label, {"page_count": 0, "examples": []})
-            entry["page_count"] += 1
-            if len(entry["examples"]) < 5 and item.get("source_url"):
-                entry["examples"].append({"title": item.get("title") or "", "url": item["source_url"]})
+        for label in item.get('content_modules') or []:
+            entry = detected_modules.setdefault(label, {'page_count': 0, 'examples': []})
+            entry['page_count'] += 1
+            if len(entry['examples']) < 5 and item.get('source_url'):
+                entry['examples'].append({'title': item.get('title') or '', 'url': item['source_url']})
+    detected_categories = {}
+    for item in records:
+        for label in item.get('page_categories') or ['未分类']:
+            detected_categories[label] = detected_categories.get(label, 0) + 1
     hierarchy = [{
-        "url": item.get("source_url", ""), "title": item.get("title", ""),
-        "level": item.get("site_level", 1), "parent_url": item.get("parent_url", ""),
-        "categories": item.get("page_categories", []),
-        "discovery_source": item.get("discovery_source", "unknown"),
-    } for item in records if item.get("source_url")]
+        'url': item.get('source_url', ''), 'title': item.get('title', ''),
+        'level': item.get('site_level', 1), 'parent_url': item.get('parent_url', ''),
+        'categories': item.get('page_categories', []),
+        'content_modules': item.get('content_modules', []),
+        'discovery_source': item.get('discovery_source', 'unknown'),
+    } for item in records if item.get('source_url')]
 
     manifest = {
         "schema_version": 2,
@@ -1009,6 +1040,7 @@ async def collect(args):
         "page_count": len(records),
         "site_hierarchy": hierarchy,
         "detected_modules": detected_modules,
+        "detected_categories": detected_categories,
         "hierarchy_summary": {"max_level": max([item.get("site_level", 1) for item in records] or [0]), "module_count": len(detected_modules)},
         "capture_options": {
             "probe_interactions": bool(args.probe_interactions),
