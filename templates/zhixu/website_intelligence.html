@@ -116,6 +116,7 @@
       <label>批量页面上限<input id="wsi-batch-pages" type="number" min="1" max="100" value="30" style="width:90px"></label>
       <label>发现深度<input id="wsi-batch-depth" type="number" min="0" max="5" value="2" style="width:75px"></label>
       <label class="wsi-check"><input type="checkbox" id="wsi-batch-demo"><span>确认仅采集测试/演示数据</span></label>
+      <label class="wsi-check"><input type="checkbox" id="wsi-batch-screenshots"><span>同时保存页面截图（仅限演示数据）</span></label>
       <button class="btn btn-primary btn-sm" type="button" id="wsi-batch-create">为所选站点批量创建任务</button>
     </div>
     <div class="wsi-table-wrap"><table class="wsi-table"><thead><tr><th>选择</th><th>网站源</th><th>允许路径</th><th>授权依据</th><th>有效期</th><th>状态</th><th>操作</th></tr></thead><tbody id="wsi-target-rows"><tr><td colspan="7" class="wsi-muted">正在读取…</td></tr></tbody></table></div>
@@ -262,7 +263,7 @@
         max_depth:document.getElementById('wsi-batch-depth').value,
         demo_data_confirmed:true,
         probe_interactions:false,
-        screenshots_enabled:false
+        screenshots_enabled:document.getElementById('wsi-batch-screenshots').checked
       });
       const failures=(result.rejected||[]).map(item=>(item.origin||('站点 '+item.target_id))+'：'+item.reason).join('；');
       say('批量创建完成：成功 '+result.created_count+' 个，失败 '+result.rejected_count+' 个。'+(failures?'失败原因：'+failures:''),result.rejected_count>0);
