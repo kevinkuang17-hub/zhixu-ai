@@ -72,6 +72,29 @@ def create_database_engine():
     )
 
 
+def load_authorized_resource_scopes(engine, primary_origin: str) -> dict[str, tuple[str, ...]]:
+    """Load only currently active, explicitly registered origins for static assets."""
+    scopes = {}
+    now = local_now()
+    with engine.connect() as conn:
+        rows = conn.execute(text("""
+            SELECT origin, path_prefixes_json
+              FROM zhixu_website_capture_target
+             WHERE is_active = 1
+               AND (authorization_expires_at IS NULL OR authorization_expires_at >= :now)
+        """), {"now": now}).mappings().all()
+    for row in rows:
+        registered_origin = normalize_origin(row["origin"])
+        if registered_origin == primary_origin:
+            continue
+        try:
+            raw_prefixes = json.loads(row["path_prefixes_json"] or "[]")
+            scopes[registered_origin] = normalize_path_prefixes(raw_prefixes)
+        except (TypeError, ValueError):
+            LOG.warning("Ignoring invalid resource authorization scope for %s", registered_origin)
+    return scopes
+
+
 def resolve_public_ipv4(host: str) -> str:
     """Resolve once and reject mixed/private DNS answers before Chromium is started."""
     if not isinstance(host, str) or not host or len(host) > 253:
@@ -499,6 +522,7 @@ def run_job(engine, job, worker_id, artifact_root: Path):
     start_url = normalize_capture_url(job["start_url"], target_origin, prefixes)
     max_pages, max_depth = validate_job_limits(job["max_pages"], job["max_depth"])
     pinned_ip = resolve_public_ipv4(target_host)
+    resource_scopes = load_authorized_resource_scopes(engine, target_origin)
 
     attempt_dir = (artifact_root / job_key / ("attempt-%s" % int(job["attempt_count"]))).resolve()
     if artifact_root.resolve() not in attempt_dir.parents:
@@ -531,6 +555,7 @@ def run_job(engine, job, worker_id, artifact_root: Path):
         start_url=start_url,
         allow_origin=[target_origin],
         path_prefix=list(prefixes),
+        resource_scopes=resource_scopes,
         output=str(attempt_dir),
         max_pages=max_pages,
         max_depth=max_depth,
