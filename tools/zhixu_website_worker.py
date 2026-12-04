@@ -568,6 +568,61 @@ def summarize_capture_diagnostics(records):
     return summary[:950]
 
 
+def build_capture_report(job: dict, manifest: dict) -> dict:
+    """Build a compact, privacy-conscious summary for administrators."""
+    records = [item for item in (manifest.get("records") or []) if isinstance(item, dict)]
+    status_counts = {}
+    category_counts = {}
+    module_counts = {}
+    usable = incomplete = failed = 0
+    for item in records:
+        status = str(item.get("access_status") or "unknown")
+        status_counts[status] = status_counts.get(status, 0) + 1
+        if status == "captured":
+            usable += 1
+        elif status == "capture_incomplete":
+            incomplete += 1
+        else:
+            failed += 1
+        for category in item.get("page_categories") or []:
+            key = str(category)[:80]
+            category_counts[key] = category_counts.get(key, 0) + 1
+        for module in item.get("content_modules") or []:
+            key = str(module)[:100]
+            module_counts[key] = module_counts.get(key, 0) + 1
+    assets = manifest.get("asset_summary") or {}
+    hierarchy = manifest.get("hierarchy_summary") or {}
+    diff = manifest.get("version_diff_summary") or {"available": False}
+    return {
+        "schema_version": 1,
+        "report_type": "website_capture_summary",
+        "job_key": str(job.get("job_key") or ""),
+        "target_origin": str(job.get("target_origin") or ""),
+        "generated_at": manifest.get("created_at"),
+        "result": {
+            "page_count": len(records), "usable_pages": usable,
+            "incomplete_pages": incomplete, "failed_pages": failed,
+            "status_counts": status_counts,
+        },
+        "site_structure": {
+            "max_level": int(hierarchy.get("max_level") or 0),
+            "module_count": int(hierarchy.get("module_count") or 0),
+            "hierarchy_node_count": len(manifest.get("site_hierarchy") or []),
+            "category_counts": category_counts, "module_counts": module_counts,
+        },
+        "assets": {
+            "unique_asset_count": int(assets.get("unique_asset_count") or 0),
+            "type_count": int(assets.get("type_count") or 0),
+            "by_type": manifest.get("asset_inventory") or {},
+        },
+        "version_diff": diff,
+        "quality": {
+            "usable_ratio": round(usable / len(records), 4) if records else 0,
+            "partial": bool(incomplete or failed),
+        },
+    }
+
+
 def _attach_previous_version_diff(engine, job, artifact_root: Path, attempt_dir: Path, manifest: dict):
     """Compare this successful capture with the latest successful run for the same authorized target."""
     with engine.connect() as conn:
@@ -707,6 +762,10 @@ def run_job(engine, job, worker_id, artifact_root: Path):
         if not manifest_path.is_file():
             raise RuntimeError("manifest_not_created")
         _attach_previous_version_diff(engine, job, artifact_root, attempt_dir, manifest)
+        report = build_capture_report(job, manifest)
+        report_path = attempt_dir / "capture_report.json"
+        report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+        manifest["capture_report_file"] = "capture_report.json"
         manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
         manifest_key, usable_count, incomplete_count = ingest_manifest(
             engine, job, worker_id, attempt_dir, manifest
