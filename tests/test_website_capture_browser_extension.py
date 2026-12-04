@@ -1,6 +1,7 @@
 import json
 import re
 import unittest
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -118,6 +119,91 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("website_intelligence_capture_report_download", backend)
         self.assertIn("capture_report_available=capture_report_available", backend)
         self.assertIn("下载采集质量报告", template)
+
+    def test_capture_checkpoint_round_trip_and_scope_validation(self):
+        from tools import reference_site_capture as capture
+        allowed = {"https://example.test"}
+        prefixes = ("/docs",)
+        scope = {
+            "schema_version": 1,
+            "start_url": "https://example.test/docs",
+            "allowed_origins": ["https://example.test"],
+            "path_prefixes": ["/docs"],
+            "max_pages": 5,
+            "max_depth": 2,
+            "capture_modules": ["auto"],
+            "probe_interactions": False,
+            "screenshots_enabled": False,
+        }
+        pending_url = "https://example.test/docs/next"
+        completed_url = "https://example.test/docs"
+        with tempfile.TemporaryDirectory() as directory:
+            checkpoint_path = Path(directory) / "WSI-TEST" / "checkpoint.json"
+            capture._save_capture_checkpoint(
+                checkpoint_path, scope,
+                [(pending_url, 1, completed_url)],
+                {completed_url},
+                {completed_url, pending_url},
+                [{"source_url": completed_url, "access_status": "captured"}],
+            )
+            loaded = capture._load_capture_checkpoint(
+                checkpoint_path, scope, allowed, prefixes, 5, 2
+            )
+            self.assertIsNotNone(loaded)
+            self.assertEqual([(pending_url, 1, completed_url)], loaded["queue"])
+            self.assertEqual({completed_url}, loaded["visited"])
+            self.assertEqual(1, len(loaded["records"]))
+            mismatched_scope = dict(scope, max_pages=6)
+            self.assertIsNone(capture._load_capture_checkpoint(
+                checkpoint_path, mismatched_scope, allowed, prefixes, 6, 2
+            ))
+
+    def test_capture_checkpoint_rejects_out_of_scope_urls_and_restores_screenshots(self):
+        from tools import reference_site_capture as capture
+        allowed = {"https://example.test"}
+        prefixes = ("/docs",)
+        scope = {
+            "schema_version": 1,
+            "start_url": "https://example.test/docs",
+            "allowed_origins": ["https://example.test"],
+            "path_prefixes": ["/docs"],
+            "max_pages": 5,
+            "max_depth": 2,
+            "capture_modules": ["auto"],
+            "probe_interactions": False,
+            "screenshots_enabled": True,
+        }
+        safe_url = "https://example.test/docs/next"
+        with tempfile.TemporaryDirectory() as directory:
+            job_dir = Path(directory) / "WSI-TEST"
+            old_attempt = job_dir / "attempt-1"
+            new_attempt = job_dir / "attempt-2"
+            old_attempt.mkdir(parents=True)
+            new_attempt.mkdir(parents=True)
+            (old_attempt / "page.png").write_bytes(b"png")
+            checkpoint_path = job_dir / "checkpoint.json"
+            capture._save_capture_checkpoint(
+                checkpoint_path, scope,
+                [
+                    (safe_url, 1, "https://example.test/docs"),
+                    ("https://outside.test/private", 1, "https://example.test/docs"),
+                ],
+                {"https://example.test/docs"},
+                {"https://example.test/docs", safe_url},
+                [{
+                    "source_url": "https://example.test/docs",
+                    "access_status": "captured",
+                    "screenshot_reference": "page.png",
+                    "captured_states": [{"screenshot_reference": "page.png"}],
+                }],
+            )
+            loaded = capture._load_capture_checkpoint(
+                checkpoint_path, scope, allowed, prefixes, 5, 2
+            )
+            self.assertEqual(1, len(loaded["queue"]))
+            self.assertEqual(safe_url, loaded["queue"][0][0])
+            capture._restore_checkpoint_screenshots(loaded["records"], new_attempt)
+            self.assertEqual(b"png", (new_attempt / "page.png").read_bytes())
 
     def test_capture_report_builder_counts_real_manifest_evidence(self):
         from tools.zhixu_website_worker import build_capture_report
