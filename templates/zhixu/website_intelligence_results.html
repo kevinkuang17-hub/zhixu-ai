@@ -49,6 +49,35 @@
     </div>
   </section>
 
+  {% if job.status == 'succeeded' and comparison_jobs %}
+  <section class="wsi-page">
+    <h3>与另一份已完成采集任务进行自动对比</h3>
+    <p class="wsi-result-muted">选择另一份参考网站或知序 AI 目标网站的已完成任务。系统直接读取两份采集证据，生成逐页面栏目、控件和模块差异报告；不会自动访问新网站，也不会把相似标题直接判定为已实现。</p>
+    <form method="post" action="{{ url_for('website_intelligence_compare_jobs', job_id=job.id, target_job_id=0) }}" id="wsi-compare-form" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <select id="wsi-compare-job" class="form-select form-select-sm" style="min-width:min(100%,360px);max-width:100%" required>
+        <option value="">选择另一份已完成任务</option>
+        {% for item in comparison_jobs %}
+        <option value="{{ item.id }}">{{ item.origin }} · {{ item.job_key }} · {{ item.start_url }}</option>
+        {% endfor %}
+      </select>
+      <button class="btn btn-outline-primary btn-sm" type="submit">生成两站功能差异报告</button>
+    </form>
+    <script>
+    (function(){
+      const form=document.getElementById('wsi-compare-form');
+      const select=document.getElementById('wsi-compare-job');
+      if(!form||!select)return;
+      form.addEventListener('submit',function(event){
+        const id=Number(select.value);
+        if(!Number.isInteger(id)||id<=0){event.preventDefault();return;}
+        form.action=form.action.replace(/\/0$/, '/'+id);
+      });
+    })();
+    </script>
+  </section>
+  {% endif %}
+
   {% if feature_gap_available %}
   <section class="wsi-page">
     <div class="wsi-page-head">
