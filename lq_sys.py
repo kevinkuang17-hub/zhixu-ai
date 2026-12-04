@@ -19,12 +19,13 @@ import threading
 import time
 import traceback
 import urllib.error
+import urllib.parse
 import urllib.request
 import zhixu_github_sync as ZGS
 import zhixu_job_lease as ZJL
 from datetime import datetime, timedelta
 
-from flask import abort, flash, g, jsonify, redirect, render_template, request, send_from_directory, session, url_for
+from flask import abort, flash, g, jsonify, make_response, redirect, render_template, request, send_from_directory, session, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 from werkzeug.security import check_password_hash, generate_password_hash
 from sqlalchemy import and_, case, func, or_, text
