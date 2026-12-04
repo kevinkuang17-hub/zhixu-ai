@@ -8188,7 +8188,8 @@ def website_intelligence_browser_capture_api():
         if field in metadata and not isinstance(metadata[field], list):
             return jsonify(ok=False, error='invalid_' + field), 400
 
-    # Retain only same-origin links and assets inside the administrator-approved path scope.
+    # Links remain same-origin. Assets may use another separately registered,
+    # active CDN origin, but must still match that origin's own path allowlist.
     for field in ('links', 'asset_metadata'):
         safe_items = []
         for item in metadata.get(field, [])[:200]:
@@ -8198,7 +8199,22 @@ def website_intelligence_browser_capture_api():
             if not isinstance(raw, str):
                 continue
             try:
-                clean = normalize_capture_url(raw, target.origin, prefixes)
+                if field == 'links':
+                    clean = normalize_capture_url(raw, target.origin, prefixes)
+                else:
+                    parsed_asset = urllib.parse.urlsplit(raw)
+                    asset_origin = 'https://' + (parsed_asset.hostname or '')
+                    asset_target = ZhixuWebsiteCaptureTarget.query.filter_by(
+                        origin=asset_origin, is_active=True
+                    ).first()
+                    if asset_target is None:
+                        continue
+                    asset_prefixes = normalize_path_prefixes(
+                        json.loads(asset_target.path_prefixes_json or '[]')
+                    )
+                    if asset_target.authorization_expires_at and asset_target.authorization_expires_at < now:
+                        continue
+                    clean = normalize_capture_url(raw, asset_target.origin, asset_prefixes)
             except (ValueError, TypeError):
                 continue
             item['href' if field == 'links' else 'url'] = clean
