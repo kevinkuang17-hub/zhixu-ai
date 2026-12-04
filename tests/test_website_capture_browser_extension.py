@@ -103,6 +103,14 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         ):
             self.assertIn(token, source)
 
+    def test_safe_interaction_capture_records_tab_panels_with_stable_targets(self):
+        source = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
+        self.assertIn("tab_panels:tabPanels", source)
+        self.assertIn("role=\"tabpanel\"", source)
+        self.assertIn("data-zhixu-probe-id", source)
+        self.assertIn("probe_id:probeId", source)
+        self.assertIn("'[data-zhixu-probe-id=\"%s\"]' % candidate[\"probe_id\"]", source)
+
     def test_capture_discovers_authorized_robots_sitemaps(self):
         source = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
         self.assertIn("import xml.etree.ElementTree as ET", source)
