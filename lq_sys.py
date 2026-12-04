@@ -3934,6 +3934,20 @@ def website_intelligence_results_page(job_id):
     feature_gap_available = bool(
         feature_gap_key and _wsi_artifact_file(feature_gap_key)
     )
+    version_diff = None
+    version_diff_key = (
+        job.manifest_key.rsplit('/', 1)[0] + '/version_diff.json'
+        if job.manifest_key and '/' in job.manifest_key else ''
+    )
+    version_diff_artifact = _wsi_artifact_file(version_diff_key) if version_diff_key else None
+    if version_diff_artifact:
+        try:
+            with open(os.path.join(version_diff_artifact[0], version_diff_artifact[1]), 'r', encoding='utf-8') as handle:
+                candidate_diff = json.load(handle)
+            if isinstance(candidate_diff, dict) and isinstance(candidate_diff.get('summary'), dict):
+                version_diff = candidate_diff
+        except (OSError, TypeError, ValueError):
+            version_diff = None
     comparison_jobs = []
     if job.status == 'succeeded' and manifest_available:
         candidates = ZhixuWebsiteCaptureJob.query.filter(
@@ -3951,6 +3965,7 @@ def website_intelligence_results_page(job_id):
         manifest_available=manifest_available,
         development_tasks_available=development_tasks_available,
         feature_gap_available=feature_gap_available,
+        version_diff=version_diff,
         comparison_jobs=comparison_jobs,
     )
 
