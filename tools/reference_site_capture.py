@@ -620,11 +620,19 @@ async def _state_snapshot(page, label: str, state_key: str) -> dict:
         .filter(visible).map(text).slice(0, 30);
       const expanded = [...document.querySelectorAll('[aria-expanded="true"]')]
         .filter(visible).map(text).slice(0, 30);
+      const tabPanels = [...document.querySelectorAll('[role="tabpanel"]')]
+        .filter(visible).slice(0, 40).map(el => ({
+          label: (el.getAttribute('aria-label') || '').slice(0, 120),
+          labelled_by: (el.getAttribute('aria-labelledby') || '').slice(0, 120),
+          heading: text(el.querySelector('h1,h2,h3,h4,[role="heading"]')),
+          child_count: el.children.length,
+          text_length: (el.innerText || '').trim().length,
+        }));
       const headings = [...document.querySelectorAll('h1,h2,h3,[role="heading"]')]
         .filter(visible).map(el => text(el)).filter(Boolean).slice(0, 100);
       const links = [...document.querySelectorAll('a[href]')].filter(visible).slice(0,100).map(a => ({href:a.href,label:text(a)}));
       return {state_label:label,state_key:stateKey,url:location.href,
-        dialogs,tabs,expanded,headings,links};
+        dialogs,tabs,tab_panels:tabPanels,expanded,headings,links};
     }""", {"label": label, "stateKey": state_key})
 
 
@@ -1336,8 +1344,11 @@ async def collect(args):
                     )
 
                 interaction_candidates = await page.locator(INTERACTIVE_SELECTOR).evaluate_all(
-                    """els => els.filter(el => el.getClientRects().length).slice(0,100).map(el => ({
-                      dom_index:els.indexOf(el),
+                    """els => els.filter(el => el.getClientRects().length).slice(0,100).map((el, visibleIndex) => {
+                      const probeId = 'zhixu-probe-' + visibleIndex;
+                      el.setAttribute('data-zhixu-probe-id', probeId);
+                      return {
+                      probe_id:probeId, dom_index:els.indexOf(el),
                       tag:el.tagName.toLowerCase(),role:el.getAttribute('role'),
                       label:(el.getAttribute('aria-label') || el.innerText ||
                         el.getAttribute('title') || '').trim().slice(0,120),
@@ -1347,7 +1358,8 @@ async def collect(args):
                       controls:el.getAttribute('aria-controls'),
                       expanded:el.hasAttribute('aria-expanded') ? el.getAttribute('aria-expanded') : null,
                       toggle:el.getAttribute('data-bs-toggle') || el.getAttribute('data-toggle') || ''
-                    }))"""
+                    };
+                    })"""
                 )
                 inventory = []
                 for candidate in interaction_candidates:
@@ -1361,7 +1373,9 @@ async def collect(args):
                 if args.probe_interactions:
                     safe_items = [item for item in inventory if item.get("safe_to_probe")]
                     for candidate in safe_items[:args.max_interactions]:
-                        locator = page.locator(INTERACTIVE_SELECTOR).nth(candidate["dom_index"])
+                        locator = page.locator(
+                            '[data-zhixu-probe-id="%s"]' % candidate["probe_id"]
+                        )
                         try:
                             if not await locator.is_visible() or not await locator.is_enabled():
                                 candidate["probe_result"] = "not_visible_or_disabled"
