@@ -610,11 +610,23 @@ async def _page_inventory(
         try { return new URL(String(value || '').trim(), document.baseURI).href; }
         catch (_) { return ''; }
       };
+      const assetType = (assetUrl, kind) => {
+        const path = (() => { try { return new URL(assetUrl).pathname.toLowerCase(); } catch (_) { return ''; } })();
+        const ext = (path.match(/\\.([a-z0-9]{2,5})$/) || [,''])[1];
+        if (kind === 'media' || kind === 'media_source' || /\\.(mp4|webm|mov|mp3|wav|ogg|m4a)$/i.test(path)) return 'audio_video';
+        if (kind === 'svg_image' || ext === 'svg') return 'vector_icon';
+        if (/\\.(woff2?|ttf|otf|eot)$/i.test(path)) return 'font';
+        if (kind === 'background_image') return 'background';
+        if (/\\.(png|jpe?g|gif|webp|avif|bmp|ico)$/i.test(path) || kind === 'image') return 'image';
+        return 'other';
+      };
       const addAsset = (rawUrl, kind, width, height, alt) => {
         const assetUrl = absoluteUrl(rawUrl);
         if (!assetUrl || /^(data|blob):/i.test(assetUrl)) return;
         const item = assetMap.get(assetUrl) || {
-          url:assetUrl,kind,width:width||0,height:height||0,
+          url:assetUrl,kind,asset_type:assetType(assetUrl, kind),
+          extension:((new URL(assetUrl).pathname.toLowerCase().match(/\\.([a-z0-9]{2,5})$/) || [,''])[1]),
+          width:width||0,height:height||0,
           alt:alt||'',reference_count:0
         };
         item.reference_count += 1;
@@ -1068,6 +1080,23 @@ async def collect(args):
             })
         item["template_group"] = signature
 
+    asset_inventory = {}
+    for item in records:
+        if item.get("access_status") not in ("captured", "capture_incomplete"):
+            continue
+        for asset in item.get("asset_metadata") or []:
+            asset_type = asset.get("asset_type") or "other"
+            entry = asset_inventory.setdefault(asset_type, {"count": 0, "examples": []})
+            entry["count"] += 1
+            if len(entry["examples"]) < 12:
+                entry["examples"].append({
+                    "url": asset.get("url", ""),
+                    "extension": asset.get("extension", ""),
+                    "width": asset.get("width", 0),
+                    "height": asset.get("height", 0),
+                    "alt": asset.get("alt", ""),
+                })
+
     detected_modules = {}
     for item in records:
         if item.get('access_status') not in ('captured', 'capture_incomplete'):
@@ -1094,6 +1123,11 @@ async def collect(args):
         "created_at": datetime.now(timezone.utc).isoformat(),
         "start_url": redact_route_url(start), "allowed_origins": sorted(allow),
         "page_count": len(records),
+        "asset_inventory": asset_inventory,
+        "asset_summary": {
+            "unique_asset_count": sum(group["count"] for group in asset_inventory.values()),
+            "type_count": len(asset_inventory),
+        },
         "template_groups": template_groups,
         "template_summary": {
             "template_count": len(template_groups),
