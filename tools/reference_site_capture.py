@@ -332,34 +332,84 @@ async def _state_snapshot(page, label: str, state_key: str) -> dict:
 
 
 async def _scroll_page(page, max_steps: int, delay_ms: int) -> dict:
-    """Scroll in bounded viewport increments to trigger lazy-loaded sections/assets."""
-    metrics = await page.evaluate(
-        "() => ({height:document.documentElement.scrollHeight, viewport:innerHeight})"
-    )
-    height = max(0, int(metrics.get("height") or 0))
-    viewport = max(1, int(metrics.get("viewport") or 1))
-    positions = []
+    """Scroll in bounded increments and measure lazy-loaded text, images and document growth."""
+    initial = await page.evaluate("""() => ({
+      height:document.documentElement.scrollHeight, viewport:innerHeight,
+      text:(document.body?.innerText || '').length, images:document.images.length,
+      loaded:[...document.images].filter(i=>i.complete && i.naturalWidth>0).length
+    })""")
+    height = max(0, int(initial.get("height") or 0))
+    viewport = max(1, int(initial.get("viewport") or 1))
+    positions, samples = [], []
     for step in range(max_steps):
-        current_height = await page.evaluate("() => document.documentElement.scrollHeight")
-        max_y = max(0, int(current_height) - viewport)
+        current_height = int(await page.evaluate("() => document.documentElement.scrollHeight"))
+        max_y = max(0, current_height - viewport)
         y = min(step * viewport, max_y)
         if positions and y == positions[-1]:
             break
         await page.evaluate("(y) => window.scrollTo(0, y)", y)
         await page.wait_for_timeout(delay_ms)
+        sample = await page.evaluate("""() => ({
+          height:document.documentElement.scrollHeight,
+          text:(document.body?.innerText || '').length,
+          images:document.images.length,
+          loaded:[...document.images].filter(i=>i.complete && i.naturalWidth>0).length
+        })""")
         positions.append(y)
-        if y >= max_y:
-            break
-    final_height = int(await page.evaluate("() => document.documentElement.scrollHeight"))
+        samples.append({k:int(v or 0) for k,v in sample.items()})
+        if y >= max(0, int(sample.get("height") or 0) - viewport):
+            # One additional settle pass can reveal content appended at the bottom.
+            await page.wait_for_timeout(delay_ms)
+            next_height = int(await page.evaluate("() => document.documentElement.scrollHeight"))
+            if next_height <= int(sample.get("height") or 0):
+                break
+    final = await page.evaluate("""() => ({
+      height:document.documentElement.scrollHeight,
+      text:(document.body?.innerText || '').length,
+      images:document.images.length,
+      loaded:[...document.images].filter(i=>i.complete && i.naturalWidth>0).length
+    })""")
     await page.evaluate("() => window.scrollTo(0, 0)")
     return {
         "initial_document_height": height,
-        "final_document_height": final_height,
+        "final_document_height": int(final.get("height") or 0),
         "viewport_height": viewport,
         "scroll_positions": positions,
         "steps": len(positions),
-        "bottom_reached": bool(positions and positions[-1] >= max(0, final_height - viewport)),
+        "bottom_reached": bool(positions and positions[-1] >= max(0, int(final.get("height") or 0) - viewport)),
+        "initial_text_length": int(initial.get("text") or 0),
+        "final_text_length": int(final.get("text") or 0),
+        "text_growth": max(0, int(final.get("text") or 0) - int(initial.get("text") or 0)),
+        "initial_image_count": int(initial.get("images") or 0),
+        "final_image_count": int(final.get("images") or 0),
+        "loaded_image_count": int(final.get("loaded") or 0),
+        "samples": samples[:30],
+        "lazy_content_detected": bool(
+            int(final.get("height") or 0) > height
+            or int(final.get("text") or 0) > int(initial.get("text") or 0)
+            or int(final.get("images") or 0) > int(initial.get("images") or 0)
+        ),
     }
+
+
+def _layout_signature(record: dict) -> str:
+    """Hash structural layout hints only; exclude page text and personal content."""
+    projection = {
+        "sections": sorted({
+            (str(x.get("tag") or ""), str(x.get("role") or ""), str(x.get("class_hint") or "")[:80])
+            for x in (record.get("sections") or []) if isinstance(x, dict)
+        }),
+        "elements": sorted({
+            (str(x.get("tag") or ""), str(x.get("role") or ""), str(x.get("class_hint") or "")[:80])
+            for x in (record.get("dom_elements") or []) if isinstance(x, dict)
+        }),
+        "design": {
+            key: (record.get("design_tokens") or {}).get(key)
+            for key in ("body_font", "body_size", "body_background", "main_width")
+        },
+    }
+    raw = json.dumps(projection, ensure_ascii=False, sort_keys=True)
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
 
 
 async def _wait_for_page_ready(page, settle_ms: int, timeout_ms: int) -> dict:
@@ -986,6 +1036,7 @@ async def collect(args):
                 discovered_links = observed.pop("_queue_links", [])
                 observed['selected_capture_modules'] = ['auto_detected_from_site_content']
                 observed['content_modules'] = _derive_content_modules(observed)
+                observed['layout_signature'] = _layout_signature(observed)
                 records.append(observed)
                 report_progress(url)
                 if depth < args.max_depth:
@@ -1002,6 +1053,20 @@ async def collect(args):
                 report_progress(url)
         await context.close()
         await browser.close()
+
+    template_groups = {}
+    for item in records:
+        if item.get("access_status") not in ("captured", "capture_incomplete"):
+            continue
+        signature = item.get("layout_signature") or _layout_signature(item)
+        group = template_groups.setdefault(signature, {"page_count": 0, "examples": []})
+        group["page_count"] += 1
+        if len(group["examples"]) < 8:
+            group["examples"].append({
+                "title": item.get("title") or "",
+                "url": item.get("source_url") or "",
+            })
+        item["template_group"] = signature
 
     detected_modules = {}
     for item in records:
@@ -1029,6 +1094,11 @@ async def collect(args):
         "created_at": datetime.now(timezone.utc).isoformat(),
         "start_url": redact_route_url(start), "allowed_origins": sorted(allow),
         "page_count": len(records),
+        "template_groups": template_groups,
+        "template_summary": {
+            "template_count": len(template_groups),
+            "reused_page_count": sum(max(0, group["page_count"] - 1) for group in template_groups.values()),
+        },
         "site_hierarchy": hierarchy,
         "detected_modules": detected_modules,
         "detected_categories": detected_categories,
