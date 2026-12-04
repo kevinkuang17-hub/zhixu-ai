@@ -119,6 +119,32 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("capture_report_available=capture_report_available", backend)
         self.assertIn("下载采集质量报告", template)
 
+    def test_capture_report_builder_counts_real_manifest_evidence(self):
+        from tools.zhixu_website_worker import build_capture_report
+        job = {"job_key": "WSI-TEST123", "target_origin": "https://example.test"}
+        manifest = {
+            "created_at": "2026-12-05T00:00:00+00:00",
+            "records": [
+                {"access_status": "captured", "page_categories": ["宠物"], "content_modules": ["成长档案"]},
+                {"access_status": "capture_incomplete", "page_categories": ["宠物"], "content_modules": []},
+                {"access_status": "http_error", "page_categories": [], "content_modules": []},
+            ],
+            "asset_summary": {"unique_asset_count": 4, "type_count": 2},
+            "asset_inventory": {"image": {"count": 4, "examples": []}},
+            "hierarchy_summary": {"max_level": 3, "module_count": 1},
+            "site_hierarchy": [{"url": "/"}],
+            "version_diff_summary": {"available": True, "added": 2},
+        }
+        report = build_capture_report(job, manifest)
+        self.assertEqual(3, report["result"]["page_count"])
+        self.assertEqual(1, report["result"]["usable_pages"])
+        self.assertEqual(1, report["result"]["incomplete_pages"])
+        self.assertEqual(1, report["result"]["failed_pages"])
+        self.assertEqual(3, report["site_structure"]["max_level"])
+        self.assertEqual(1, report["site_structure"]["module_counts"]["成长档案"])
+        self.assertEqual(4, report["assets"]["unique_asset_count"])
+        self.assertTrue(report["version_diff"]["available"])
+
     def test_worker_generates_structured_capture_report(self):
         source = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")
         for token in (
