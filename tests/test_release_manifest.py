@@ -2,6 +2,8 @@ import base64
 import hashlib
 import json
 import tempfile
+import subprocess
+import sys
 import unittest
 import zipfile
 from pathlib import Path
@@ -23,9 +25,11 @@ class ReleaseManifestTests(unittest.TestCase):
             encoding="utf-8",
         )
         self.zip_path = self.root / "chrome" / "zhixu-ai-chrome-extension-v1.1.9.zip"
-        with zipfile.ZipFile(self.zip_path, "w") as z:
-            z.writestr("manifest.json", json.dumps({"manifest_version": 3, "version": "1.1.9"}))
-            z.writestr("background.js", "/* test */")
+        self.wsi_zip_path = self.root / "chrome" / "zhixu-ai-website-intelligence-extension-v1.0.0.zip"
+        for archive, version in ((self.zip_path, "1.1.9"), (self.wsi_zip_path, "1.0.0")):
+            with zipfile.ZipFile(archive, "w") as z:
+                z.writestr("manifest.json", json.dumps({"manifest_version": 3, "version": version}))
+                z.writestr("background.js", "/* test */")
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -33,6 +37,16 @@ class ReleaseManifestTests(unittest.TestCase):
     def test_generate_and_verify(self):
         report = generate(self.root)
         (self.root / "release.json").write_text(json.dumps(report), encoding="utf-8")
+        self.assertTrue(verify(self.root))
+        self.assertEqual("1.0.0", report["website_intelligence"]["version"])
+
+    def test_cli_writes_parseable_manifest(self):
+        subprocess.run(
+            [sys.executable, str(Path(__file__).resolve().parents[1] / "tools" / "release_manifest.py"), str(self.root)],
+            check=True,
+        )
+        stored = json.loads((self.root / "release.json").read_text(encoding="utf-8"))
+        self.assertEqual("1.0.0", stored["website_intelligence"]["version"])
         self.assertTrue(verify(self.root))
 
     def test_reject_tampered_windows_installer(self):

@@ -7,7 +7,19 @@ if [[ "$EUID" -ne 0 ]]; then
   exit 1
 fi
 
-APP_DIR="/opt/zhixu-ai"
+APP_DIR="${ZHIXU_APP_DIR:-}"
+if [[ -z "$APP_DIR" ]]; then
+  for candidate in /opt/zhixu-ai/app /opt/zhixu-ai; do
+    if [[ -s "$candidate/docker-compose.yml" && -s "$candidate/.env" ]]; then
+      APP_DIR="$candidate"
+      break
+    fi
+  done
+fi
+[[ -n "$APP_DIR" && -s "$APP_DIR/docker-compose.yml" && -s "$APP_DIR/.env" ]] || {
+  echo "找不到包含 docker-compose.yml 和 .env 的知序 AI 部署目录（已检查 /opt/zhixu-ai/app 与 /opt/zhixu-ai）" >&2
+  exit 1
+}
 DEPLOY_USER="zhixu-deploy"
 KEY="/root/.ssh/zhixu-actions-deploy"
 
