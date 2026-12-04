@@ -3753,6 +3753,83 @@ def website_intelligence_jobs_api():
                    notice='任务已进入 MySQL 队列；独立浏览器 Worker 将按授权范围领取并执行。'), 201
 
 
+@app.route('/api/admin/website-intelligence/jobs/batch', methods=['POST'])
+@login_required
+def website_intelligence_jobs_batch_api():
+    """Create one queued capture job for each explicitly selected, currently authorized target."""
+    if current_user.role != 'admin':
+        abort(403)
+    data = request.get_json(silent=True) or {}
+    raw_ids = data.get('target_ids')
+    if not isinstance(raw_ids, list) or not raw_ids or len(raw_ids) > 50:
+        return jsonify(ok=False, error='请至少选择一个站点，单次最多批量创建 50 个任务。'), 400
+    try:
+        target_ids = list(dict.fromkeys(int(value) for value in raw_ids))
+        max_pages, max_depth = validate_job_limits(
+            data.get('max_pages', 30), data.get('max_depth', 2))
+    except (TypeError, ValueError) as exc:
+        return jsonify(ok=False, error=str(exc)), 400
+    if data.get('demo_data_confirmed') is not True:
+        return jsonify(ok=False, error='必须确认采集范围仅包含测试/演示数据。'), 400
+
+    now = A.get_local_now()
+    targets = ZhixuWebsiteCaptureTarget.query.filter(
+        ZhixuWebsiteCaptureTarget.id.in_(target_ids),
+        ZhixuWebsiteCaptureTarget.is_deleted.is_(False)
+    ).all()
+    by_id = {row.id: row for row in targets}
+    created = []
+    rejected = []
+    for target_id in target_ids:
+        target = by_id.get(target_id)
+        if target is None:
+            rejected.append({'target_id': target_id, 'reason': '站点不存在或已删除'})
+            continue
+        if not target.is_active:
+            rejected.append({'target_id': target_id, 'origin': target.origin, 'reason': '授权已停用'})
+            continue
+        if target.authorization_expires_at and target.authorization_expires_at < now:
+            rejected.append({'target_id': target_id, 'origin': target.origin, 'reason': '授权已过期'})
+            continue
+        try:
+            prefixes = normalize_path_prefixes(json.loads(target.path_prefixes_json or '[]'))
+            first_prefix = prefixes[0] if prefixes else '/'
+            start_url = normalize_capture_url(
+                target.origin.rstrip('/') + (first_prefix if first_prefix.startswith('/') else '/' + first_prefix),
+                target.origin, prefixes)
+        except (ValueError, TypeError) as exc:
+            rejected.append({'target_id': target_id, 'origin': target.origin, 'reason': '授权路径配置无效：' + str(exc)})
+            continue
+        row = ZhixuWebsiteCaptureJob(
+            job_key='WSI-' + secrets.token_hex(8).upper(),
+            target_id=target.id, created_by_id=current_user.id,
+            start_url=start_url,
+            path_prefixes_json=json.dumps(prefixes, ensure_ascii=False),
+            max_pages=max_pages, max_depth=max_depth,
+            probe_interactions=data.get('probe_interactions') is True,
+            screenshots_enabled=data.get('screenshots_enabled') is True,
+            demo_data_confirmed=True,
+            status='queued', progress_total=0, progress_completed=0,
+            attempt_count=0, created_at=now, updated_at=now
+        )
+        db.session.add(row)
+        created.append((row, target.origin))
+    if created:
+        db.session.commit()
+        for row, origin_value in created:
+            A.audit('create', 'website_capture_job', target=row.job_key,
+                    detail='批量创建授权网站采集任务；目标 %s；最多 %s 页；发现深度 %s' %
+                    (origin_value, max_pages, max_depth))
+    return jsonify(
+        ok=True,
+        created=[_wsi_job_payload(row) for row, _ in created],
+        rejected=rejected,
+        created_count=len(created),
+        rejected_count=len(rejected),
+        notice='批量任务已进入 MySQL 队列，Worker 将自动调度执行。' if created else '没有创建任务，请检查逐站点失败原因。'
+    ), 201 if created else 400
+
+
 @app.route('/api/admin/website-intelligence/jobs/<int:job_id>/cancel', methods=['POST'])
 @login_required
 def website_intelligence_cancel_job_api(job_id):
