@@ -83,6 +83,9 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("node --check chrome-extension/website-intelligence/popup.js", workflow)
         self.assertIn("node --check chrome-extension/website-intelligence/background.js", workflow)
         self.assertIn("Package website intelligence Chrome extension", workflow)
+        self.assertIn('WSI_DIR="chrome-extension/website-intelligence"', workflow)
+        self.assertIn('zhixu-ai-website-intelligence-extension-v${WSI_VERSION}.zip', workflow)
+        self.assertIn("zhixu-ai-chrome-extension-v*.zip", workflow)
         self.assertIn("actions/upload-artifact@v4", workflow)
 
 
