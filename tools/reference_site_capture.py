@@ -402,6 +402,32 @@ async def _wait_for_page_ready(page, settle_ms: int, timeout_ms: int) -> dict:
     }
 
 
+def _classify_page(record: dict, url: str) -> list[str]:
+    """Provide transparent keyword-based page labels; this is classification, not an AI claim."""
+    parsed = urlparse(url)
+    haystack = " ".join([
+        str(record.get("title", "")), parsed.path,
+        " ".join(str(x) for x in record.get("headings", [])[:80]),
+        " ".join(str(x) for x in record.get("text_blocks", [])[:80]),
+        " ".join(str(x.get("label", "")) for x in record.get("controls", [])[:100]),
+        " ".join(str(x.get("label", "")) for x in record.get("links", [])[:100]),
+    ]).lower()
+    rules = [
+        ("宠物与成长", ("宠物", "成长档案", "pet", "growth")),
+        ("商城与商品", ("商城", "小卖部", "商品", "购物", "shop", "store", "product", "cart")),
+        ("排行榜与竞赛", ("排行榜", "排名", "排行", "leaderboard", "ranking", "competition")),
+        ("社区与互动", ("社区", "动态", "评论", "评价", "community", "feed", "comment")),
+        ("教师与班级管理", ("教师", "老师", "班级", "阅卷", "teacher", "classroom", "grading")),
+        ("学生与学习任务", ("学生", "作业", "学习任务", "student", "assignment", "lesson")),
+        ("家长与家庭管理", ("家长", "家庭", "parent", "family")),
+        ("帮助与文档", ("帮助", "文档", "教程", "常见问题", "help", "documentation", "guide", "faq")),
+        ("账户与设置", ("登录", "注册", "个人中心", "设置", "账户", "login", "sign-in", "profile", "settings")),
+        ("产品与营销页面", ("产品", "方案", "价格", "product", "solution", "pricing", "features")),
+    ]
+    labels = [label for label, terms in rules if any(term in haystack for term in terms)]
+    return labels or ["其他页面"]
+
+
 async def _page_inventory(
     page, url: str, allow: set[str], prefixes: tuple[str, ...],
     resource_scopes: dict[str, tuple[str, ...]],
@@ -593,6 +619,8 @@ async def _page_inventory(
         "captured_at": datetime.now(timezone.utc).isoformat(),
         "access_status": "captured",
         "capture_scope": "visible_text_custom_dom_and_allowlisted_resource_metadata",
+        "page_categories": _classify_page(observed, url),
+        "classification_method": "keyword_rules_v1",
     })
     return observed
 
