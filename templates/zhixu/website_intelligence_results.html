@@ -68,13 +68,16 @@
     {% endfor %}
   {% endfor %}
   {% if pages %}
-  {% set overview = namespace(levels={}, module_pages={}, links=0, controls=0, assets=0, incomplete=0) %}
+  {% set overview = namespace(levels={}, module_pages={}, templates={}, links=0, controls=0, assets=0, incomplete=0, lazy=0) %}
   {% for page in pages %}
     {% set level = page.metadata.get('site_level', 1)|int %}
     {% set _ = overview.levels.update({level: overview.levels.get(level, 0) + 1}) %}
     {% set overview.links = overview.links + (page.metadata.get('links', [])|length) %}
     {% set overview.controls = overview.controls + (page.metadata.get('controls', [])|length) %}
     {% set overview.assets = overview.assets + (page.metadata.get('asset_metadata', [])|length) %}
+    {% set template_id = page.metadata.get('template_group', page.metadata.get('layout_signature', '')) %}
+    {% if template_id %}{% set _ = overview.templates.update({template_id: overview.templates.get(template_id, 0) + 1}) %}{% endif %}
+    {% if page.metadata.get('scroll_capture', {}).get('lazy_content_detected') %}{% set overview.lazy = overview.lazy + 1 %}{% endif %}
     {% if page.access_status != 'captured' %}{% set overview.incomplete = overview.incomplete + 1 %}{% endif %}
     {% for module_name in page.metadata.get('content_modules', []) %}
       {% set _ = overview.module_pages.update({module_name: overview.module_pages.get(module_name, 0) + 1}) %}
@@ -91,6 +94,8 @@
       <span class="wsi-chip">可见链接 {{ overview.links }}</span>
       <span class="wsi-chip">交互控件 {{ overview.controls }}</span>
       <span class="wsi-chip">资源 {{ overview.assets }}</span>
+      <span class="wsi-chip">页面模板 {{ overview.templates|length }}</span>
+      <span class="wsi-chip">发现懒加载内容 {{ overview.lazy }} 页</span>
       <span class="wsi-chip">未完整采集 {{ overview.incomplete }}</span>
     </div>
     <div class="wsi-section-title">各层级页面数量</div>
@@ -99,6 +104,13 @@
         <span class="wsi-chip">第 {{ level }} 级：{{ total }} 页</span>
       {% endfor %}
     </div>
+    <div class="wsi-section-title">页面模板复用分析</div>
+    <ul class="wsi-list">
+      {% for template_id, total in overview.templates|dictsort %}
+        <li>模板 {{ template_id }} · {{ total }} 个页面{% if total > 1 %} · 可复用布局{% endif %}</li>
+      {% endfor %}
+      {% if not overview.templates %}<li>尚未生成页面模板签名；旧版采集记录可能没有该字段。</li>{% endif %}
+    </ul>
     <div class="wsi-section-title">网站实际识别的栏目及覆盖页面</div>
     <ul class="wsi-list">
       {% for module_name, total in overview.module_pages|dictsort %}
@@ -192,6 +204,18 @@
           {% endif %}
         </div>
         <div class="wsi-result-muted">分类方式：{{ '关键词规则初步识别' if page.metadata.get('classification_method') == 'keyword_rules_v1' else '旧版记录 / 未分类' }}；分类仅用于整理页面目录，建议人工复核。</div>
+        <div class="wsi-section-title">动态加载诊断</div>
+        {% set scroll = page.metadata.get('scroll_capture', {}) %}
+        <div class="wsi-result-muted">
+          页面高度：{{ scroll.get('initial_document_height', 0) }} → {{ scroll.get('final_document_height', 0) }}；
+          文本增长：{{ scroll.get('text_growth', 0) }} 字符；
+          图片：{{ scroll.get('initial_image_count', 0) }} → {{ scroll.get('final_image_count', 0) }}；
+          已加载图片 {{ scroll.get('loaded_image_count', 0) }}；
+          {% if scroll.get('lazy_content_detected') %}发现滚动后新增内容{% else %}未观察到明显滚动新增内容{% endif %}
+        </div>
+        {% if page.metadata.get('template_group') or page.metadata.get('layout_signature') %}
+          <div class="wsi-result-muted">页面模板组：<code>{{ page.metadata.get('template_group', page.metadata.get('layout_signature')) }}</code></div>
+        {% endif %}
         <div class="wsi-section-title">采集质量</div>
         {% set quality = page.metadata.get('quality', {}) %}
         {% set counts = quality.get('counts', {}) %}
