@@ -120,6 +120,10 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("worker_id=base_worker_id + \"-\" + str(index + 1)", source)
         self.assertIn("while not SHUTDOWN_EVENT.is_set()", source)
 
+    def test_compose_exposes_worker_concurrency_setting(self):
+        source = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+        self.assertIn("WSI_MAX_CONCURRENT_JOBS: ${WSI_MAX_CONCURRENT_JOBS:-1}", source)
+
     def test_results_page_renders_modal_text_and_control_details(self):
         source = (ROOT / "templates" / "zhixu" / "website_intelligence_results.html").read_text(encoding="utf-8")
         self.assertIn("弹窗：", source)
