@@ -5,11 +5,13 @@ function safeText(value,max=160){
 async function portalPost(page){
   const tab=await chrome.tabs.create({url:PORTAL+"/admin/website-intelligence",active:false});
   try{
-    await new Promise((resolve,reject)=>{
-      const timer=setTimeout(()=>{chrome.tabs.onUpdated.removeListener(listener);reject(new Error("知序 AI 登录页面加载超时"))},20000);
-      function listener(id,info){if(id===tab.id&&info.status==="complete"){clearTimeout(timer);chrome.tabs.onUpdated.removeListener(listener);resolve()}}
-      chrome.tabs.onUpdated.addListener(listener);
-    });
+    if(tab.status!=="complete"){
+      await new Promise((resolve,reject)=>{
+        const timer=setTimeout(()=>{chrome.tabs.onUpdated.removeListener(listener);reject(new Error("知序 AI 登录页面加载超时"))},20000);
+        function listener(id,info){if(id===tab.id&&info.status==="complete"){clearTimeout(timer);chrome.tabs.onUpdated.removeListener(listener);resolve()}}
+        chrome.tabs.onUpdated.addListener(listener);
+      });
+    }
     const [response]=await chrome.scripting.executeScript({
       target:{tabId:tab.id},
       args:[page],
