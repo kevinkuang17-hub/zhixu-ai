@@ -1313,6 +1313,28 @@ async def collect(args):
     visited = set()
     queued = {start}
     records = []
+    checkpoint_path = getattr(args, "resume_state_path", None)
+    checkpoint_scope = _capture_checkpoint_scope(args, start, allow, prefixes)
+    resumed = False
+    if checkpoint_path:
+        checkpoint = _load_capture_checkpoint(
+            checkpoint_path, checkpoint_scope, allow, prefixes,
+            int(args.max_pages), int(args.max_depth),
+        )
+        if checkpoint is not None:
+            queue = checkpoint["queue"]
+            visited = checkpoint["visited"]
+            queued = checkpoint["queued"]
+            records = checkpoint["records"]
+            resumed = True
+            _restore_checkpoint_screenshots(records, out)
+    resumed_pages = len(records) if resumed else 0
+
+    def save_checkpoint():
+        if checkpoint_path:
+            _save_capture_checkpoint(
+                checkpoint_path, checkpoint_scope, queue, visited, queued, records
+            )
 
     def enqueue_discovered(candidate_url: str, depth: int, parent_url: str = "") -> bool:
         """Add one canonical, authorized URL once; bound pending work to prevent queue floods."""
@@ -1334,6 +1356,7 @@ async def collect(args):
         pass
 
     def report_progress(url):
+        save_checkpoint()
         callback = getattr(args, "progress_callback", None)
         if callable(callback):
             callback(len(records), redact_route_url(url))
@@ -1412,54 +1435,55 @@ async def collect(args):
             )
             input()
 
-        # Load robots.txt first so its Sitemap directives are available before
-        # constructing the discovery queue. The crawl loop reuses this cached policy.
+        # Load robots.txt first; the cached policy is reused for each resumed URL.
         await robots_permits(start, context)
-        # Discover public sitemap URLs declared by robots.txt, plus the conventional
-        # same-origin sitemap endpoint. Only explicitly authorized URLs are visited.
-        sitemap_candidates.append(origin(start) + "/sitemap.xml")
-        sitemap_seen = set()
-        sitemap_queue = list(sitemap_candidates)
-        sitemap_page = await context.new_page()
-        while sitemap_queue and len(visited) + len(queue) < args.max_pages:
-            sitemap_url = sitemap_queue.pop(0)
-            try:
-                sitemap_url = normalize_url(sitemap_url)
-            except ValueError:
-                continue
-            if sitemap_url in sitemap_seen or not allowed_url(sitemap_url, allow, prefixes):
-                continue
-            sitemap_seen.add(sitemap_url)
-            try:
-                sitemap_response = await sitemap_page.goto(
-                    sitemap_url, wait_until="domcontentloaded", timeout=args.timeout_ms
-                )
-                if sitemap_response is None or sitemap_response.status >= 400:
+        # Sitemap discovery runs once. A valid checkpoint already contains the
+        # remaining frontier, so re-fetching sitemaps would waste time on resume.
+        if not resumed:
+            sitemap_candidates.append(origin(start) + "/sitemap.xml")
+            sitemap_seen = set()
+            sitemap_queue = list(sitemap_candidates)
+            sitemap_page = await context.new_page()
+            while sitemap_queue and len(visited) + len(queue) < args.max_pages:
+                sitemap_url = sitemap_queue.pop(0)
+                try:
+                    sitemap_url = normalize_url(sitemap_url)
+                except ValueError:
                     continue
-                xml_text = await sitemap_response.text()
-                if len(xml_text.encode("utf-8")) > 2_000_000:
+                if sitemap_url in sitemap_seen or not allowed_url(sitemap_url, allow, prefixes):
                     continue
-                root = ET.fromstring(xml_text)
-                for element in root.iter():
-                    if element.tag.rsplit("}", 1)[-1].lower() not in ("loc",):
+                sitemap_seen.add(sitemap_url)
+                try:
+                    sitemap_response = await sitemap_page.goto(
+                        sitemap_url, wait_until="domcontentloaded", timeout=args.timeout_ms
+                    )
+                    if sitemap_response is None or sitemap_response.status >= 400:
                         continue
-                    loc = (element.text or "").strip()
-                    if not loc:
+                    xml_text = await sitemap_response.text()
+                    if len(xml_text.encode("utf-8")) > 2_000_000:
                         continue
-                    try:
-                        loc = normalize_url(loc)
-                    except ValueError:
-                        continue
-                    if not allowed_url(loc, allow, prefixes):
-                        continue
-                    if urlparse(loc).path.lower().endswith(".xml"):
-                        if len(sitemap_seen) + len(sitemap_queue) < 20:
-                            sitemap_queue.append(loc)
-                    else:
-                        enqueue_discovered(loc, 1, start)
-            except Exception:
-                continue
-        await sitemap_page.close()
+                    root = ET.fromstring(xml_text)
+                    for element in root.iter():
+                        if element.tag.rsplit("}", 1)[-1].lower() not in ("loc",):
+                            continue
+                        loc = (element.text or "").strip()
+                        if not loc:
+                            continue
+                        try:
+                            loc = normalize_url(loc)
+                        except ValueError:
+                            continue
+                        if not allowed_url(loc, allow, prefixes):
+                            continue
+                        if urlparse(loc).path.lower().endswith(".xml"):
+                            if len(sitemap_seen) + len(sitemap_queue) < 20:
+                                sitemap_queue.append(loc)
+                        else:
+                            enqueue_discovered(loc, 1, start)
+                except Exception:
+                    continue
+            await sitemap_page.close()
+            save_checkpoint()
 
         while queue and len(visited) < args.max_pages:
             url, depth, parent_url = queue.pop(0)
@@ -1635,6 +1659,7 @@ async def collect(args):
                     for target in discovered_links:
                         if target not in visited:
                             enqueue_discovered(target, depth + 1, url)
+                save_checkpoint()
             except CaptureCancelled:
                 raise
             except Exception as exc:
@@ -1704,6 +1729,12 @@ async def collect(args):
         "created_at": datetime.now(timezone.utc).isoformat(),
         "start_url": redact_route_url(start), "allowed_origins": sorted(allow),
         "page_count": len(records),
+        "resume_summary": {
+            "enabled": bool(checkpoint_path),
+            "resumed": resumed,
+            "previously_completed_pages": resumed_pages,
+            "remaining_queue_at_manifest": len(queue),
+        },
         "asset_inventory": asset_inventory,
         "asset_summary": {
             "unique_asset_count": sum(group["count"] for group in asset_inventory.values()),
