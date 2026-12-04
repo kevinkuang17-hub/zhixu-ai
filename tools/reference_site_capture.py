@@ -1008,6 +1008,8 @@ async def collect(args):
         "detected_categories": detected_categories,
         "hierarchy_summary": {"max_level": max([item.get("site_level", 1) for item in records] or [0]), "module_count": len(detected_modules)},
         "capture_options": {
+            "module_discovery": "automatic_from_page_titles_headings_sections_and_navigation",
+            "hierarchy_discovery": "automatic_from_internal_link_parentage_and_crawl_depth",
             "probe_interactions": bool(args.probe_interactions),
             "max_interactions": args.max_interactions,
             "max_scroll_steps": args.max_scroll_steps,
@@ -1017,6 +1019,8 @@ async def collect(args):
         "notes": [
             "This inventory is not a source-code or asset download.",
             "Only visible semantic structure and allow-listed resource metadata are recorded.",
+            "Site-specific modules are derived from observed page titles, headings, sections and navigation labels; no fixed module catalog is imposed.",
+            "Hierarchy levels reflect the observed authorized internal-link discovery path and configured crawl depth.",
             "Safe UI probing is limited to tabs, disclosure controls and declared modal/dropdown toggles.",
             "Potential business actions are never clicked; they are listed for manual review.",
             "Screenshots require explicit demo-data confirmation and must not contain real student data.",
