@@ -23,6 +23,17 @@
 .spa-progress{height:11px;margin-top:16px;overflow:hidden;border-radius:999px;background:#d6b58e}
 .spa-progress span{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#ffbd4d,#e96d18)}
 .spa-progress-note{margin-top:7px;color:#866547;font-size:12px}
+.pet-tier{margin-top:15px;padding:13px;border:1px solid #dfc8a9;border-radius:14px;background:#fff8ec}
+.pet-tier-head{display:flex;justify-content:space-between;gap:8px;align-items:center;color:#62462b;font-size:12px;font-weight:900}
+.pet-tier-head small{color:#92765a;font-size:11px;font-weight:700}
+.pet-tier-track{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;margin-top:12px}
+.pet-tier-step{min-width:0;text-align:center;color:#9b856c;font-size:10px}
+.pet-tier-dot{width:17px;height:17px;margin:0 auto 5px;border:2px solid #d8c5a8;border-radius:50%;background:#fff}
+.pet-tier-step.reached{color:#47734c;font-weight:900}.pet-tier-step.reached .pet-tier-dot{border-color:#70a879;background:#70a879;box-shadow:inset 0 0 0 3px #fff}
+.pet-tier-step.current{color:#285b95}.pet-tier-step.current .pet-tier-dot{border-color:#326eae;background:#326eae;box-shadow:0 0 0 3px #dceafb}
+.pet-tier-next{margin-top:10px;color:#80694f;font-size:11px;line-height:1.5}
+@media(max-width:420px){.pet-tier{padding:10px 8px}.pet-tier-step{font-size:9px}.pet-tier-track{gap:2px}}
+
 .spa-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
 .spa-stat{padding:15px;border:1px solid #dfc19e;border-radius:14px;background:#f5e1c7}
 .spa-stat small{display:block;color:#8b7057;font-size:11px}
@@ -98,6 +109,11 @@
 @media(max-width:760px){.spa-wrap{padding:12px}.spa-nav{flex-wrap:nowrap;overflow-x:auto}.spa-head{padding:15px;align-items:flex-start}.spa-title{font-size:18px}.spa-hero{grid-template-columns:1fr}.spa-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.spa-event{grid-template-columns:14px minmax(0,1fr) auto;gap:8px}}
 </style>
 <div class="spa-wrap">
+  {% set art_tiers = [(1, '初生'), (3, '成长'), (6, '优秀'), (9, '进阶'), (13, '稀有'), (18, '精英'), (23, '史诗'), (28, '传说')] %}
+  {% set tier_state = namespace(current=art_tiers[0], next=None) %}
+  {% for tier in art_tiers %}{% if pet.level >= tier[0] %}{% set tier_state.current = tier %}{% elif tier_state.next is none %}{% set tier_state.next = tier %}{% endif %}{% endfor %}
+  {% if tier_state.next %}{% set tier_progress = (((pet.level - tier_state.current[0]) / (tier_state.next[0] - tier_state.current[0])) * 100)|int %}{% else %}{% set tier_progress = 100 %}{% endif %}
+
   <nav class="spa-nav" aria-label="宠物中心导航">
   <a href="{{ url_for('student_pet_home') }}">我的宠物</a>
   <a href="{{ url_for('student_pet') }}">宠物图鉴</a>
@@ -133,6 +149,14 @@
       <div class="d-flex justify-content-between align-items-center mt-4"><b>下一等级成长进度</b><span class="spa-muted">{{ progress_percent }}%</span></div>
       <div class="spa-progress"><span style="width:{{ progress_percent }}%"></span></div>
       <div class="spa-progress-note">{% if pet.level >= 50 %}已达到最高成长等级{% else %}距离下一级还需要 {{ experience_to_next }} 点经验{% endif %}</div>
+      <section class="pet-tier" aria-label="宠物八阶成长形态">
+        <div class="pet-tier-head"><span>八阶成长形态</span><small>当前：{{ tier_state.current[1] }} · Lv.{{ tier_state.current[0] }}+</small></div>
+        <div class="pet-tier-track">
+          {% for tier in art_tiers %}<div class="pet-tier-step{% if pet.level >= tier[0] %} reached{% endif %}{% if tier == tier_state.current %} current{% endif %}" aria-label="{{ tier[1] }}，{{ '已解锁' if pet.level >= tier[0] else '未解锁' }}"><span class="pet-tier-dot" aria-hidden="true"></span><span>{{ tier[1] }}</span></div>{% endfor %}
+        </div>
+        <div class="pet-tier-next">{% if tier_state.next %}下一形态：{{ tier_state.next[1] }} · Lv.{{ tier_state.next[0] }} 解锁（还需 {{ tier_state.next[0] - pet.level }} 级）{% else %}已解锁全部八阶形态，传说形态已开放{% endif %}</div>
+        <div class="spa-progress mt-2" role="progressbar" aria-label="下一宠物形态解锁进度" aria-valuenow="{{ tier_progress }}" aria-valuemin="0" aria-valuemax="100"><span style="width:{{ tier_progress }}%"></span></div>
+      </section>
       <div class="spa-muted mt-4">伙伴建立时间：{{ pet.created_at.strftime('%Y-%m-%d') if pet.created_at else '—' }}</div>
       <div class="spa-muted mt-1">最近更新：{{ pet.updated_at.strftime('%Y-%m-%d %H:%M') if pet.updated_at else '—' }}</div>
     </article>
