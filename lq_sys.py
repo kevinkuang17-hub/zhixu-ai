@@ -3934,12 +3934,24 @@ def website_intelligence_results_page(job_id):
     feature_gap_available = bool(
         feature_gap_key and _wsi_artifact_file(feature_gap_key)
     )
+    comparison_jobs = []
+    if job.status == 'succeeded' and manifest_available:
+        candidates = ZhixuWebsiteCaptureJob.query.filter(
+            ZhixuWebsiteCaptureJob.status == 'succeeded',
+            ZhixuWebsiteCaptureJob.id != job.id,
+            ZhixuWebsiteCaptureJob.manifest_key.isnot(None),
+        ).order_by(
+            ZhixuWebsiteCaptureJob.finished_at.desc(),
+            ZhixuWebsiteCaptureJob.id.desc()
+        ).limit(30).all()
+        comparison_jobs = [_wsi_job_payload(item) for item in candidates]
     return render_template(
         'zhixu/website_intelligence_results.html',
         brand=get_brand(), job=_wsi_job_payload(job), pages=pages,
         manifest_available=manifest_available,
         development_tasks_available=development_tasks_available,
         feature_gap_available=feature_gap_available,
+        comparison_jobs=comparison_jobs,
     )
 
 
@@ -3995,6 +4007,62 @@ def website_intelligence_manifest_download(job_id):
     response.headers['Cache-Control'] = 'private, no-store'
     response.headers['X-Content-Type-Options'] = 'nosniff'
     return response
+
+
+@app.route('/admin/website-intelligence/jobs/<int:job_id>/compare/<int:target_job_id>', methods=['POST'])
+@login_required
+def website_intelligence_compare_jobs(job_id, target_job_id):
+    if current_user.role != 'admin':
+        abort(403)
+    source_job = db.session.get(ZhixuWebsiteCaptureJob, job_id)
+    target_job = db.session.get(ZhixuWebsiteCaptureJob, target_job_id)
+    if source_job is None or target_job is None or source_job.id == target_job.id:
+        abort(404)
+    if source_job.status != 'succeeded' or target_job.status != 'succeeded':
+        flash('只有两份均已完成的采集任务才能比较。', 'warning')
+        return redirect(url_for('website_intelligence_results_page', job_id=job_id))
+    if not source_job.manifest_key or not target_job.manifest_key:
+        flash('其中一份任务没有可用采集清单。', 'warning')
+        return redirect(url_for('website_intelligence_results_page', job_id=job_id))
+    source_artifact = _wsi_artifact_file(source_job.manifest_key)
+    target_artifact = _wsi_artifact_file(target_job.manifest_key)
+    if not source_artifact or not target_artifact:
+        flash('采集清单文件不存在，无法生成差异报告。', 'warning')
+        return redirect(url_for('website_intelligence_results_page', job_id=job_id))
+    try:
+        with open(os.path.join(source_artifact[0], source_artifact[1]), 'r', encoding='utf-8') as handle:
+            source_manifest = json.load(handle)
+        with open(os.path.join(target_artifact[0], target_artifact[1]), 'r', encoding='utf-8') as handle:
+            target_manifest = json.load(handle)
+        if not isinstance(source_manifest, dict) or not isinstance(target_manifest, dict):
+            raise ValueError('invalid_manifest')
+        from tools.reference_site_capture import compare_site_features
+        report = compare_site_features(source_manifest, target_manifest)
+        report['comparison'] = {
+            'source_job_key': source_job.job_key,
+            'source_origin': source_job.target.origin if source_job.target else '',
+            'target_job_key': target_job.job_key,
+            'target_origin': target_job.target.origin if target_job.target else '',
+        }
+        report_dir = os.path.dirname(os.path.join(source_artifact[0], source_artifact[1]))
+        report_path = os.path.join(report_dir, 'feature_gap_report.json')
+        temp_path = report_path + '.tmp'
+        with open(temp_path, 'w', encoding='utf-8') as handle:
+            json.dump(report, handle, ensure_ascii=False, indent=2)
+        os.replace(temp_path, report_path)
+    except (OSError, ValueError, TypeError, KeyError) as exc:
+        log.exception('Website feature comparison failed for %s and %s', source_job.job_key, target_job.job_key)
+        flash('差异分析失败：' + type(exc).__name__, 'danger')
+        return redirect(url_for('website_intelligence_results_page', job_id=job_id))
+    A.audit(
+        'compare', 'website_capture_job', target=source_job.job_key,
+        detail='与采集任务 %s 比较；参考页面 %s，目标页面 %s' % (
+            target_job.job_key, report.get('source_page_count', 0),
+            report.get('target_page_count', 0)
+        )
+    )
+    flash('差异报告已生成。匹配覆盖率仅反映本次采集证据，请人工复核相似页面。', 'success')
+    return redirect(url_for('website_intelligence_results_page', job_id=job_id))
 
 
 @app.route('/admin/website-intelligence/jobs/<int:job_id>/feature-gap-report')
