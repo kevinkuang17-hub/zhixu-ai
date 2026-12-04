@@ -3779,7 +3779,10 @@ def website_intelligence_results_page(job_id):
             'screenshot_url': screenshot_url,
             'captured_at': row.captured_at.isoformat() if row.captured_at else None,
         })
-    manifest_available = bool(job.manifest_key and _wsi_artifact_file(job.manifest_key))
+    manifest_available = bool(
+        (job.manifest_key and _wsi_artifact_file(job.manifest_key))
+        or job.worker_id == 'chrome-extension'
+    )
     return render_template(
         'zhixu/website_intelligence_results.html',
         brand=get_brand(), job=_wsi_job_payload(job), pages=pages,
@@ -3793,7 +3796,41 @@ def website_intelligence_manifest_download(job_id):
     if current_user.role != 'admin':
         abort(403)
     job = db.session.get(ZhixuWebsiteCaptureJob, job_id)
-    if job is None or not job.manifest_key:
+    if job is None:
+        abort(404)
+    if job.worker_id == 'chrome-extension':
+        rows = ZhixuWebsiteCapturePage.query.filter_by(job_id=job.id).order_by(
+            ZhixuWebsiteCapturePage.id.asc()
+        ).limit(100).all()
+        records = []
+        for row in rows:
+            try:
+                metadata = json.loads(row.metadata_json or '{}')
+                if not isinstance(metadata, dict):
+                    metadata = {}
+            except (TypeError, ValueError):
+                metadata = {}
+            records.append({
+                'source_url': row.source_url, 'title': row.page_title,
+                'access_status': row.access_status, **metadata,
+            })
+        manifest = {
+            'schema_version': 1, 'source': 'zhixu_ai_chrome_extension',
+            'created_at': job.created_at.isoformat() if job.created_at else None,
+            'page_count': len(records), 'records': records,
+            'notes': [
+                'Captured from the administrator-authorized active browser tab.',
+                'Only redacted semantic metadata is stored; no screenshots, form values, cookies, passwords or browser storage.',
+                'No third-party source code or media files were downloaded.',
+            ],
+        }
+        response = make_response(json.dumps(manifest, ensure_ascii=False, indent=2))
+        response.headers['Content-Type'] = 'application/json; charset=utf-8'
+        response.headers['Content-Disposition'] = 'attachment; filename="' + job.job_key + '-manifest.json"'
+        response.headers['Cache-Control'] = 'private, no-store'
+        response.headers['X-Content-Type-Options'] = 'nosniff'
+        return response
+    if not job.manifest_key:
         abort(404)
     artifact = _wsi_artifact_file(job.manifest_key)
     if not artifact:
@@ -8186,32 +8223,10 @@ def website_intelligence_browser_capture_api():
     db.session.add(row)
     try:
         db.session.flush()
-        page_json = {
-            'schema_version': 1,
-            'source': 'zhixu_ai_chrome_extension',
-            'created_at': now.isoformat(),
-            'records': [{
-                'source_url': source_url, 'title': title,
-                'access_status': 'captured', **metadata,
-            }],
-            'notes': [
-                'Captured from the administrator-authorized active browser tab.',
-                'Only redacted semantic metadata is stored; no screenshots, form values, cookies, passwords or browser storage.',
-                'Only same-origin links and assets inside the registered path scope are retained.',
-            ],
-        }
-        artifact_root = os.path.realpath(os.environ.get('WSI_ARTIFACT_DIR') or '/data/wsi')
-        relative_dir = os.path.join('browser-captures', row.job_key.lower())
-        destination_dir = os.path.realpath(os.path.join(artifact_root, relative_dir))
-        if os.path.commonpath([artifact_root, destination_dir]) != artifact_root:
-            raise ValueError('invalid_artifact_path')
-        os.makedirs(destination_dir, mode=0o700, exist_ok=True)
-        manifest_path = os.path.join(destination_dir, 'manifest.json')
-        temp_path = manifest_path + '.tmp'
-        with open(temp_path, 'w', encoding='utf-8') as handle:
-            json.dump(page_json, handle, ensure_ascii=False, indent=2)
-        os.replace(temp_path, manifest_path)
-        row.manifest_key = relative_dir.replace(os.sep, '/') + '/manifest.json'
+        # The web container mounts the Worker artifact directory read-only. Browser
+        # extension inventories therefore remain in MySQL and the manifest is
+        # reconstructed from the authorized page rows when downloaded.
+        row.worker_id = 'chrome-extension'
         page_row = ZhixuWebsiteCapturePage(
             job_id=row.id, source_url=source_url,
             source_url_hash=hashlib.sha256(source_url.encode('utf-8')).hexdigest(),
@@ -8226,11 +8241,6 @@ def website_intelligence_browser_capture_api():
         db.session.commit()
     except Exception:
         db.session.rollback()
-        try:
-            if 'manifest_path' in locals() and os.path.exists(manifest_path):
-                os.remove(manifest_path)
-        except OSError:
-            pass
         log.exception('Website Intelligence browser capture persistence failed')
         return jsonify(ok=False, error='capture_persistence_failed'), 500
 
