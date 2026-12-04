@@ -103,6 +103,15 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         ):
             self.assertIn(token, source)
 
+    def test_capture_discovers_authorized_robots_sitemaps(self):
+        source = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
+        self.assertIn("import xml.etree.ElementTree as ET", source)
+        self.assertIn('re.match(r"\\s*sitemap\\s*:\\s*(\\S+)", line, re.I)', source)
+        self.assertIn('origin(start) + "/sitemap.xml"', source)
+        self.assertIn("ET.fromstring(xml_text)", source)
+        self.assertIn("if not allowed_url(loc, allow, prefixes)", source)
+        self.assertIn('"robots_sitemap_directives"', source)
+
     def test_capture_discovers_authorized_spa_data_href_navigation(self):
         source = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
         self.assertIn("const linkSelector = 'a[href],[role=\"link\"][href],[role=\"link\"][data-href],[data-href]'", source)
