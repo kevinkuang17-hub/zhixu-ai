@@ -1215,6 +1215,9 @@ async def collect(args):
             )
             input()
 
+        # Load robots.txt first so its Sitemap directives are available before
+        # constructing the discovery queue. The crawl loop reuses this cached policy.
+        await robots_permits(start, context)
         # Discover public sitemap URLs declared by robots.txt, plus the conventional
         # same-origin sitemap endpoint. Only explicitly authorized URLs are visited.
         sitemap_candidates.append(origin(start) + "/sitemap.xml")
