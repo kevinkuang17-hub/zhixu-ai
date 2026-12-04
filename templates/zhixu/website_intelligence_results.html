@@ -59,12 +59,29 @@
   </section>
   {% endif %}
 
+  {% if pages %}
+  <section class="wsi-page" id="wsi-page-filter-panel">
+    <div class="wsi-page-head">
+      <div><h3>页面模块筛选</h3><div class="wsi-result-muted">按自动识别的页面类型筛选本次采集结果；分类为关键词规则初步识别，可人工复核。</div></div>
+      <label class="wsi-result-muted">显示类别
+        <select id="wsi-category-filter" style="min-width:190px;padding:7px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--ink)">
+          <option value="all">全部页面</option>
+          {% for category in ['宠物与成长','商城与商品','排行榜与竞赛','社区与互动','教师与班级管理','学生与学习任务','家长与家庭管理','帮助与文档','账户与设置','产品与营销页面','其他页面'] %}
+          <option value="{{ category }}">{{ category }}</option>
+          {% endfor %}
+          <option value="uncategorized">尚未分类</option>
+        </select>
+      </label>
+    </div>
+    <div class="wsi-result-muted" id="wsi-filter-count" style="margin-top:8px">共 {{ pages|length }} 个页面</div>
+  </section>
+  {% endif %}
   {% if not pages %}
     <div class="wsi-empty">当前没有可展示的页面记录。任务可能仍在排队/执行，或采集尚未成功。</div>
   {% endif %}
 
   {% for page in pages %}
-  <article class="wsi-page">
+  <article class="wsi-page wsi-capture-page" data-categories="{{ page.metadata.get('page_categories', [])|tojson|forceescape }}">
     <div class="wsi-page-head">
       <div>
         <h3>{{ page.page_title or '未命名页面' }}</h3>
@@ -172,4 +189,26 @@
   </article>
   {% endfor %}
 </div>
+{% if pages %}
+<script>
+(function(){
+  const filter=document.getElementById('wsi-category-filter');
+  const count=document.getElementById('wsi-filter-count');
+  const cards=[...document.querySelectorAll('.wsi-capture-page')];
+  if(!filter||!count)return;
+  filter.addEventListener('change',function(){
+    const selected=filter.value;
+    let visible=0;
+    cards.forEach(function(card){
+      let categories=[];
+      try{categories=JSON.parse(card.dataset.categories||'[]');}catch(_){categories=[];}
+      const matches=selected==='all'||(selected==='uncategorized'?!categories.length:categories.includes(selected));
+      card.hidden=!matches;
+      if(matches)visible++;
+    });
+    count.textContent='当前显示 '+visible+' / '+cards.length+' 个页面';
+  });
+})();
+</script>
+{% endif %}
 {% endblock %}
