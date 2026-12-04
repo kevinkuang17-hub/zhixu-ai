@@ -1033,6 +1033,14 @@ async def collect(args):
         "detected_modules": detected_modules,
         "detected_categories": detected_categories,
         "hierarchy_summary": {"max_level": max([item.get("site_level", 1) for item in records] or [0]), "module_count": len(detected_modules)},
+        "navigation_summary": {
+            "landmark_count": sum(len(item.get("navigation") or []) for item in records),
+            "link_count": sum(sum(len(nav.get("links") or []) for nav in item.get("navigation") or []) for item in records),
+        },
+        "pagination_summary": {
+            "candidate_count": sum(len(item.get("pagination") or []) for item in records),
+            "link_count": sum(len(item.get("pagination_links") or []) for item in records),
+        },
         "capture_options": {
             "module_discovery": "automatic_from_page_titles_headings_sections_and_navigation",
             "hierarchy_discovery": "automatic_from_internal_link_parentage_and_crawl_depth",
