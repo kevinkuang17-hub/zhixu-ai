@@ -470,18 +470,37 @@ def release_job_for_shutdown(engine, job, worker_id):
         return result.rowcount == 1
 
 
+def _friendly_capture_error(error_code):
+    """Translate technical exception names into actionable, non-sensitive operator guidance."""
+    code = str(error_code or "").lower()
+    known = {
+        "timeouterror": ("page_timeout", "页面加载超时。请检查目标网站响应速度、网络连通性，必要时降低页面上限后重试。"),
+        "targetclosederror": ("browser_closed", "浏览器页面或上下文提前关闭。请检查 Worker 内存、浏览器进程和容器资源后重试。"),
+        "browsererror": ("browser_error", "浏览器启动或执行失败。请检查 Chromium 依赖、Worker 日志及容器资源。"),
+        "connectionerror": ("network_connection_error", "连接目标网站失败。请检查 DNS、网络出口、目标站点状态及防火墙规则。"),
+        "connecterror": ("network_connection_error", "无法连接目标网站。请检查 DNS、网络出口和目标站点可用性。"),
+        "sslerror": ("tls_error", "HTTPS/TLS 握手失败。请检查目标站点证书链、TLS 配置及系统 CA 证书。"),
+        "httperror": ("http_error", "目标网站返回 HTTP 错误。请检查页面状态码、访问限制及授权路径。"),
+        "valueerror": ("capture_configuration_error", "采集参数或授权范围配置无效。请检查起始 URL、域名和允许路径。"),
+        "runtimeerror": ("capture_runtime_error", "采集运行过程发生异常。请结合本任务 Worker 日志和采集清单定位具体页面。"),
+    }
+    return known.get(code, (code[:64] or "capture_error",
+                            "采集执行遇到未分类异常。请查看 Worker 日志中的异常类型和任务清单，再决定是否重试。"))
+
+
 def _schedule_retry(engine, job, worker_id, error_code):
     attempt = int(job["attempt_count"])
     now = local_now()
+    friendly_code, friendly_summary = _friendly_capture_error(error_code)
     if attempt < MAX_ATTEMPTS:
         delay = RETRY_DELAYS[min(attempt - 1, len(RETRY_DELAYS) - 1)]
         status = "queued"
         next_attempt = now + timedelta(seconds=delay)
-        summary = "采集执行暂时失败，系统已安排自动重试。"
+        summary = friendly_summary + " 系统已安排自动重试。"
     else:
         status = "failed"
         next_attempt = None
-        summary = "采集执行多次失败，任务已停止；请检查授权与站点可访问性。"
+        summary = friendly_summary + " 已达到最大重试次数，任务停止。"
     with engine.begin() as conn:
         result = conn.execute(text("""
             UPDATE zhixu_website_capture_job
@@ -493,7 +512,7 @@ def _schedule_retry(engine, job, worker_id, error_code):
                AND lease_expires_at > :now AND cancel_requested_at IS NULL
         """), {
             "status": status, "next_attempt_at": next_attempt,
-            "error_code": str(error_code)[:64], "error_summary": summary,
+            "error_code": friendly_code, "error_summary": summary,
             "finished_at": now if status == "failed" else None,
             "now": now, "job_id": job["id"], "worker_id": worker_id,
         })
