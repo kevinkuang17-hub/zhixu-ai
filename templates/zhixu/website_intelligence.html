@@ -47,13 +47,13 @@
   </div>
   <section class="wsi-panel mt-3">
     <h3>自然语言采集需求</h3>
-    <p class="wsi-help">描述你希望了解的网站内容。此处根据入口域名和需求关键词生成初步采集计划；实际页面清单须由后续浏览器发现引擎读取页面链接后生成，任务仍须使用已登记且授权有效的站点，系统不会因发现链接而自动扩大授权范围。</p>
+    <p class="wsi-help">无需预先选择固定业务模块。系统先读取已授权入口页的导航、标题、栏目、链接和可见内容，再自动识别该网站自己的一级、二级、三级及更深层级，生成动态模块目录；你可设置最大层级与页面数量。新发现的外部域名不会自动获得授权。</p>
     <form id="wsi-plan-form" class="wsi-form">
       <label>目标网站入口 URL<input name="site_url" type="url" placeholder="https://www.example.com/" required maxlength="2048"></label>
       <label>采集需求<textarea name="request" maxlength="2000" placeholder="例如：全面了解这个网站的产品分类、功能页面、帮助文档、页面布局、导航和公开资源。重点分析产品功能与页面交互。" required></textarea></label>
       <div class="wsi-row">
         <label>计划页面上限<input name="max_pages" type="number" min="1" max="100" value="30" required></label>
-        <label>发现深度<input name="max_depth" type="number" min="0" max="5" value="2" required></label>
+        <label>最大网站层级（入口为第 1 级）<input name="max_depth" type="number" min="0" max="5" value="3" required></label>
       </div>
       <div class="wsi-actions"><button class="btn btn-outline-primary btn-sm" type="submit">整理采集计划</button></div>
       <div id="wsi-plan-result" class="wsi-help" aria-live="polite"></div>
@@ -79,13 +79,13 @@
     </section>
     <section class="wsi-panel">
       <h3>② 创建页面采集任务</h3>
-      <p class="wsi-help">任务仅可使用已登记站点的路径白名单。页面数最多 100、深度最多 5；交互探测只允许低风险标签页和展开控件。</p>
+      <p class="wsi-help">系统自动识别目标网站的实际栏目和内容模块，不使用固定模块清单。入口页为第 1 级；最大层级决定向下发现的深度。仅在已授权域名及路径白名单内递归采集。</p>
       <form id="wsi-job-form" class="wsi-form">
         <label>授权站点<select name="target_id" id="wsi-target-select" required><option value="">请先登记授权站点</option></select></label>
         <label>起始页面 URL<input name="start_url" type="url" placeholder="https://example.com/pet/" required maxlength="2048"></label>
         <div class="wsi-row">
           <label>最大页面数<input name="max_pages" type="number" min="1" max="100" value="30" required></label>
-          <label>发现深度<input name="max_depth" type="number" min="0" max="5" value="2" required></label>
+          <label>最大网站层级（入口为第 1 级）<input name="max_depth" type="number" min="0" max="5" value="3" required></label>
         </div>
         <label class="wsi-check"><input name="probe_interactions" type="checkbox"><span>探测低风险交互状态（标签页、折叠、声明式弹窗）；不会自动点击购买、兑换、提交、删除或游戏操作。</span></label>
         <label class="wsi-check"><input name="demo_data_confirmed" type="checkbox" required><span>必选：我确认采集范围仅包含测试/演示数据，不含真实学生、家长或教师个人信息。未确认不得创建采集任务。</span></label>
@@ -114,7 +114,7 @@
     <div class="wsi-actions mb-2">
       <label class="wsi-check"><input type="checkbox" id="wsi-select-all-targets"><span>选择全部有效授权站点</span></label>
       <label>批量页面上限<input id="wsi-batch-pages" type="number" min="1" max="100" value="30" style="width:90px"></label>
-      <label>发现深度<input id="wsi-batch-depth" type="number" min="0" max="5" value="2" style="width:75px"></label>
+      <label>最大网站层级<input id="wsi-batch-depth" type="number" min="0" max="5" value="3" style="width:75px"></label>
       <label class="wsi-check"><input type="checkbox" id="wsi-batch-demo"><span>确认仅采集测试/演示数据</span></label>
       <label class="wsi-check"><input type="checkbox" id="wsi-batch-screenshots"><span>同时保存页面截图（仅限演示数据）</span></label>
       <button class="btn btn-primary btn-sm" type="button" id="wsi-batch-create">为所选站点批量创建任务</button>
