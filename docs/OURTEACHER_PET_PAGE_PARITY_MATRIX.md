@@ -56,3 +56,31 @@
 - 不得将教师端商城等同于学生端小卖部已完成。
 - 不得把未访问页面的推测写成已采集事实。
 - 不得将静态截图当作真实交互功能。
+
+
+## 6. 同视口截图比对工具
+
+PR #120 新增 `tools/pet_visual_compare.py`。它只处理本地截图，不访问 OurTeacher，也不会修改原始图片。
+
+安装依赖（项目 CI 已安装 Pillow）：
+```bash
+python -m pip install Pillow
+```
+
+采集两张相同视口、相同滚动位置、相同交互状态的 PNG 后执行：
+```bash
+python tools/pet_visual_compare.py \
+  --reference evidence/ourteacher/pet-home-1440x900.png \
+  --target evidence/zhixu/pet-home-1440x900.png \
+  --output evidence/review/pet-home-1440x900-comparison.png
+```
+
+输出：
+- `*-comparison.png`：从左到右为 OurTeacher 原图、知序 AI 页面、增强差异图。
+- `*-comparison.json`：视口、RGB 平均差异、差异像素比例和计数。
+
+注意：
+- 两张图尺寸不一致时工具会拒绝运行，不自动缩放。
+- 像素差异数值只用于定位，不是自动通过门槛；动态内容、字体抗锯齿、动画帧和滚动位置都会影响数值。
+- 页面通过仍需人工核对主布局、宠物主体、字体、组件和交互状态。
+- 不得将参考站的个人信息、学生姓名、头像或会话参数放进仓库；提交前使用合成数据或脱敏截图。
