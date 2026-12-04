@@ -141,15 +141,20 @@ def redact_metadata(value):
     return value
 
 
-def _capture_checkpoint_scope(args, start, allow, prefixes):
+def _capture_checkpoint_scope(args, start, allow, prefixes, resource_scopes=None):
     modules = getattr(args, "capture_modules", ["auto"]) or ["auto"]
     if not isinstance(modules, list):
         modules = [str(modules)]
+    resource_scope_snapshot = {
+        str(key): list(value)
+        for key, value in sorted((resource_scopes or {}).items())
+    }
     return {
         "schema_version": 1,
         "start_url": normalize_url(start),
         "allowed_origins": sorted(allow),
         "path_prefixes": list(prefixes),
+        "resource_scopes": resource_scope_snapshot,
         "max_pages": int(args.max_pages),
         "max_depth": int(args.max_depth),
         "capture_modules": modules,
@@ -1314,7 +1319,7 @@ async def collect(args):
     queued = {start}
     records = []
     checkpoint_path = getattr(args, "resume_state_path", None)
-    checkpoint_scope = _capture_checkpoint_scope(args, start, allow, prefixes)
+    checkpoint_scope = _capture_checkpoint_scope(args, start, allow, prefixes, resource_scopes)
     resumed = False
     if checkpoint_path:
         checkpoint = _load_capture_checkpoint(
