@@ -85,13 +85,23 @@ def allowed_url(url: str, allowed_origins: set[str], path_prefixes: tuple[str, .
     )
 
 
-def allowed_resource_url(url: str, allowed_origins: set[str]) -> bool:
-    """Allow static resources only from explicitly authorized origins."""
+def allowed_resource_url(
+    url: str, primary_origin: str, authorized_resource_scopes: dict[str, tuple[str, ...]]
+) -> bool:
+    """Allow same-origin static assets, or assets inside another registered origin's path scope."""
     try:
         clean = normalize_url(url)
     except ValueError:
         return False
-    return origin(clean) in allowed_origins
+    resource_origin = origin(clean)
+    if resource_origin == primary_origin:
+        return True
+    prefixes = authorized_resource_scopes.get(resource_origin, ())
+    path = urlparse(clean).path or "/"
+    return bool(prefixes) and any(
+        path == prefix or path.startswith(prefix.rstrip("/") + "/")
+        for prefix in prefixes
+    )
 
 
 def safe_filename(url: str) -> str:
@@ -391,7 +401,10 @@ async def _wait_for_page_ready(page, settle_ms: int, timeout_ms: int) -> dict:
     }
 
 
-async def _page_inventory(page, url: str, allow: set[str], prefixes: tuple[str, ...]) -> dict:
+async def _page_inventory(
+    page, url: str, allow: set[str], prefixes: tuple[str, ...],
+    resource_scopes: dict[str, tuple[str, ...]],
+) -> dict:
     observed = await page.evaluate("""() => {
       const visible = el => !!(el.getClientRects().length &&
         getComputedStyle(el).visibility !== 'hidden' &&
@@ -474,7 +487,7 @@ async def _page_inventory(page, url: str, allow: set[str], prefixes: tuple[str, 
     observed["asset_metadata"] = [
         {**item, "url": redact_route_url(item["url"])}
         for item in observed["asset_metadata"]
-        if allowed_resource_url(item["url"], allow)
+        if allowed_resource_url(item["url"], origin(url), resource_scopes)
     ]
     for key in ("sections", "headings", "links", "controls", "asset_metadata", "design_tokens"):
         observed[key] = redact_metadata(observed[key])
@@ -499,6 +512,10 @@ async def collect(args):
     allow = {origin(normalize_url(value)) for value in args.allow_origin}
     allow.add(origin(start))
     prefixes = tuple(args.path_prefix)
+    resource_scopes = {
+        str(key): tuple(value)
+        for key, value in (getattr(args, "resource_scopes", {}) or {}).items()
+    }
     out = Path(args.output).resolve()
     out.mkdir(parents=True, exist_ok=True)
     robots_cache = {}
@@ -592,7 +609,7 @@ async def collect(args):
             if request.is_navigation_request():
                 permitted = allowed_url(request_url, allow, prefixes)
             elif request.resource_type in {"script", "stylesheet", "image", "font", "media"}:
-                permitted = allowed_resource_url(request_url, allow)
+                permitted = allowed_resource_url(request_url, origin(start), resource_scopes)
             else:
                 permitted = allowed_url(request_url, allow, prefixes)
 
@@ -638,7 +655,7 @@ async def collect(args):
                     continue
                 readiness = await _wait_for_page_ready(page, args.settle_ms, args.timeout_ms)
                 scroll_capture = await _scroll_page(page, args.max_scroll_steps, args.scroll_step_delay_ms)
-                observed = await _page_inventory(page, url, allow, prefixes)
+                observed = await _page_inventory(page, url, allow, prefixes, resource_scopes)
                 observed["readiness"] = readiness
                 observed["scroll_capture"] = scroll_capture
                 structure_counts = {
