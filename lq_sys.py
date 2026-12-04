@@ -4024,18 +4024,45 @@ def website_intelligence_compare_jobs(job_id, target_job_id):
     if not source_job.manifest_key or not target_job.manifest_key:
         flash('其中一份任务没有可用采集清单。', 'warning')
         return redirect(url_for('website_intelligence_results_page', job_id=job_id))
-    source_artifact = _wsi_artifact_file(source_job.manifest_key)
-    target_artifact = _wsi_artifact_file(target_job.manifest_key)
-    if not source_artifact or not target_artifact:
-        flash('采集清单文件不存在，无法生成差异报告。', 'warning')
-        return redirect(url_for('website_intelligence_results_page', job_id=job_id))
-    try:
-        with open(os.path.join(source_artifact[0], source_artifact[1]), 'r', encoding='utf-8') as handle:
-            source_manifest = json.load(handle)
-        with open(os.path.join(target_artifact[0], target_artifact[1]), 'r', encoding='utf-8') as handle:
-            target_manifest = json.load(handle)
-        if not isinstance(source_manifest, dict) or not isinstance(target_manifest, dict):
+    def load_job_manifest(capture_job):
+        if capture_job.worker_id == 'chrome-extension':
+            page_rows = ZhixuWebsiteCapturePage.query.filter_by(
+                job_id=capture_job.id
+            ).order_by(ZhixuWebsiteCapturePage.id.asc()).limit(
+                int(capture_job.max_pages or 100)
+            ).all()
+            records = []
+            for page_row in page_rows:
+                try:
+                    metadata = json.loads(page_row.metadata_json or '{}')
+                    if not isinstance(metadata, dict):
+                        metadata = {}
+                except (TypeError, ValueError):
+                    metadata = {}
+                records.append({
+                    'source_url': page_row.source_url,
+                    'title': page_row.page_title,
+                    'access_status': page_row.access_status,
+                    **metadata,
+                })
+            return {
+                'schema_version': 1,
+                'source': 'zhixu_ai_chrome_extension',
+                'created_at': capture_job.created_at.isoformat() if capture_job.created_at else None,
+                'page_count': len(records),
+                'records': records,
+            }
+        artifact = _wsi_artifact_file(capture_job.manifest_key)
+        if not artifact:
+            raise FileNotFoundError('capture_manifest_missing')
+        with open(os.path.join(artifact[0], artifact[1]), 'r', encoding='utf-8') as handle:
+            payload = json.load(handle)
+        if not isinstance(payload, dict) or not isinstance(payload.get('records'), list):
             raise ValueError('invalid_manifest')
+        return payload
+    try:
+        source_manifest = load_job_manifest(source_job)
+        target_manifest = load_job_manifest(target_job)
         from tools.reference_site_capture import compare_site_features
         report = compare_site_features(source_manifest, target_manifest)
         report['comparison'] = {
