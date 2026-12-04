@@ -417,7 +417,12 @@ def ingest_manifest(engine, job, worker_id, attempt_dir: Path, manifest: dict):
             })
     usable_count = sum(
         1 for item in records
-        if isinstance(item, dict) and item.get("access_status") == "captured"
+        if isinstance(item, dict)
+        and item.get("access_status") == "captured"
+        and (
+            not isinstance(item.get("quality"), dict)
+            or item["quality"].get("level") not in ("incomplete", "poor", "failed", "capture_incomplete")
+        )
     )
     incomplete_count = sum(
         1 for item in records
@@ -522,6 +527,44 @@ def _schedule_retry(engine, job, worker_id, error_code):
             "now": now, "job_id": job["id"], "worker_id": worker_id,
         })
         return result.rowcount == 1
+
+
+def summarize_capture_diagnostics(records):
+    """Produce actionable, privacy-safe reasons when no page is structurally usable."""
+    records = [item for item in (records or []) if isinstance(item, dict)]
+    if not records:
+        return "没有生成任何页面记录。请检查入口 URL、授权路径范围、robots 规则和 Worker 网络连接。"
+    counts = {}
+    examples = []
+    for item in records:
+        status = str(item.get("access_status") or "unknown")
+        counts[status] = counts.get(status, 0) + 1
+        if len(examples) >= 4:
+            continue
+        title = capture.redact_text(str(item.get("title") or ""))[:80]
+        quality = item.get("quality") if isinstance(item.get("quality"), dict) else {}
+        reason = str(quality.get("reason") or item.get("failure_type") or "")
+        http_status = item.get("http_status")
+        if status == "http_error":
+            detail = "HTTP " + str(http_status or "响应错误")
+        elif status == "robots_disallowed":
+            detail = "robots.txt 不允许采集"
+        elif status == "capture_incomplete":
+            detail = reason or "页面已打开，但未达到结构质量标准"
+        elif status == "capture_failed":
+            detail = str(item.get("failure_type") or "页面采集异常")
+        else:
+            detail = reason or status
+        examples.append((title or str(item.get("source_url") or "页面")[:100], detail[:180]))
+    summary = "页面结果：" + "、".join(
+        "%s %s 个" % (name, count) for name, count in sorted(counts.items())
+    ) + "。"
+    if examples:
+        summary += " 诊断：" + "；".join(
+            "%s：%s" % (title, reason) for title, reason in examples
+        )
+    summary += " 请核对入口 URL 是否有多余空格/字符、允许路径前缀是否覆盖页面，以及页面是否需要登录或依赖客户端脚本。"
+    return summary[:950]
 
 
 def run_job(engine, job, worker_id, artifact_root: Path):
@@ -634,10 +677,7 @@ def run_job(engine, job, worker_id, artifact_root: Path):
                 manifest_key=manifest_key,
                 progress_completed=processed_count,
                 error_code="capture_quality_too_low",
-                error_summary=(
-                    "页面访问已发生，但没有任何页面达到有效结构采集标准；"
-                    "请检查页面脚本、资源请求和授权范围后重新采集。"
-                ),
+                error_summary=summarize_capture_diagnostics(manifest.get("records") or []),
             )
             return
         partial = incomplete_count > 0
