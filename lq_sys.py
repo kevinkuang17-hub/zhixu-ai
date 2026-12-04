@@ -3550,7 +3550,7 @@ def _wsi_job_payload(row):
         'probe_interactions': bool(row.probe_interactions),
         'screenshots_enabled': bool(row.screenshots_enabled),
         'demo_data_confirmed': bool(row.demo_data_confirmed),
-        'capture_modules': json.loads(row.capture_modules_json or '["全站页面结构"]'),
+        'capture_modules': json.loads(row.capture_modules_json or '["auto"]'),
         'progress_total': int(row.progress_total or 0),
         'progress_completed': int(row.progress_completed or 0),
         'current_url': row.current_url or '',
