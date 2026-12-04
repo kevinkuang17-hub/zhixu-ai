@@ -134,7 +134,7 @@
       const current=targetSelect.value;
       targetSelect.innerHTML='<option value="">请选择授权站点</option>'+targets.targets.filter(t=>t.is_usable).map(t=>'<option value="'+t.id+'">'+esc(t.origin)+'</option>').join('');
       if(current)targetSelect.value=current;
-      targetBody.innerHTML=targets.targets.map(t=>'<tr><td><b>'+esc(t.origin)+'</b></td><td>'+esc((t.path_prefixes||[]).join(', '))+'</td><td>'+esc(t.authorization_note)+'</td><td>'+esc(t.authorization_expires_at||'未设置')+'</td><td><span class="wsi-pill">'+(t.is_usable?'可创建任务':(t.is_expired?'授权已过期':'已停用'))+'</span></td><td>'+(t.is_active?'<button class="btn btn-outline-danger btn-sm" data-disable-target="'+t.id+'">撤销授权</button>':'—')+'</td></tr>').join('')||'<tr><td colspan="6" class="wsi-muted">尚未登记授权站点</td></tr>';
+      targetBody.innerHTML=targets.targets.map(t=>'<tr><td><b>'+esc(t.origin)+'</b></td><td>'+esc((t.path_prefixes||[]).join(', '))+'</td><td>'+esc(t.authorization_note)+'</td><td>'+esc(t.authorization_expires_at||'未设置')+'</td><td><span class="wsi-pill">'+(t.is_usable?'可创建任务':(t.is_expired?'授权已过期':'已停用'))+'</span></td><td>'+(t.is_active?'<button class="btn btn-outline-danger btn-sm" data-disable-target="'+t.id+'">撤销授权</button>':'')+' <button class="btn btn-danger btn-sm" data-delete-target="'+t.id+'">删除</button></td></tr>').join('')||'<tr><td colspan="6" class="wsi-muted">尚未登记授权站点</td></tr>';
       jobBody.innerHTML=jobs.jobs.map(j=>{
         const total=Math.max(0,Number(j.progress_total||0)),done=Math.max(0,Number(j.progress_completed||0));
         const percent=total?Math.min(100,Math.round(done/total*100)):0;
@@ -170,18 +170,26 @@
   });
   document.getElementById('wsi-refresh').addEventListener('click',refresh);
   targetBody.addEventListener('click',async event=>{
-    const button=event.target.closest('[data-disable-target]');if(!button)return;
+    const deleteButton=event.target.closest('[data-delete-target]');
+    if(deleteButton){
+      if(!window.confirm('删除后该站点将从登记列表移除。历史采集任务和结果会保留；排队任务会取消，正在执行的任务会收到停止请求。确认删除？'))return;
+      deleteButton.disabled=true;
+      try{
+        const result=await api('/api/admin/website-intelligence/targets/'+deleteButton.dataset.deleteTarget,'DELETE',{});
+        say('站点已删除；历史任务和结果保留。取消排队任务 '+result.cancelled_jobs+' 个；请求停止执行中任务 '+result.cancel_requested_jobs+' 个。',false);
+        await refresh();
+      }catch(error){say('删除失败：'+error.message,true);deleteButton.disabled=false;}
+      return;
+    }
+    const button=event.target.closest('[data-disable-target]');
+    if(!button)return;
     if(!window.confirm('撤销该站点授权，取消排队任务，并请求正在执行的任务安全停止？'))return;
     button.disabled=true;
-    try{const result=await api('/api/admin/website-intelligence/targets/'+button.dataset.disableTarget+'/deactivate','POST',{});say('授权已撤销，取消排队任务 '+result.cancelled_jobs+' 个；请求停止执行中任务 '+(result.cancel_requested_jobs||0)+' 个。',false);await refresh();}
-    catch(error){say('撤销失败：'+error.message,true);button.disabled=false;}
-  });
-  targetBody.addEventListener('click',async event=>{
-    const button=event.target.closest('[data-disable-target]');if(!button)return;
-    if(!window.confirm('撤销该站点授权，并取消所有尚未执行的排队任务？'))return;
-    button.disabled=true;
-    try{const result=await api('/api/admin/website-intelligence/targets/'+button.dataset.disableTarget+'/deactivate','POST',{});say('授权已撤销，取消排队任务 '+result.cancelled_jobs+' 个。',false);await refresh();}
-    catch(error){say('撤销失败：'+error.message,true);button.disabled=false;}
+    try{
+      const result=await api('/api/admin/website-intelligence/targets/'+button.dataset.disableTarget+'/deactivate','POST',{});
+      say('授权已撤销，取消排队任务 '+result.cancelled_jobs+' 个；请求停止执行中任务 '+(result.cancel_requested_jobs||0)+' 个。',false);
+      await refresh();
+    }catch(error){say('撤销失败：'+error.message,true);button.disabled=false;}
   });
   jobBody.addEventListener('click',async event=>{
     const button=event.target.closest('[data-cancel]');if(!button)return;
