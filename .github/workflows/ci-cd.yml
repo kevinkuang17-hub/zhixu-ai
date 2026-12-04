@@ -78,7 +78,7 @@ jobs:
         run: |
           python - <<'PY'
           import json
-          for path in ("desktop/package.json", "chrome-extension/ai-grading-extension/manifest.json"):
+          for path in ("desktop/package.json", "chrome-extension/ai-grading-extension/manifest.json", "chrome-extension/website-intelligence/manifest.json"):
               with open(path, encoding="utf-8") as f:
                   json.load(f)
               print("OK:", path)
@@ -91,6 +91,10 @@ jobs:
           test -s desktop/main.js
           test -s desktop/package.json
           test -s chrome-extension/ai-grading-extension/manifest.json
+          test -s chrome-extension/website-intelligence/manifest.json
+          test -s chrome-extension/website-intelligence/popup.html
+          test -s chrome-extension/website-intelligence/popup.js
+          test -s chrome-extension/website-intelligence/background.js
           test -s branding.json
           test -s tools/apply_brand.py
           test -s tools/release_manifest.py
@@ -134,6 +138,22 @@ jobs:
           node --check static/zhixu_i18n.js
           node --check chrome-extension/ai-grading-extension/content.js
           node --check chrome-extension/ai-grading-extension/background.js
+          node --check chrome-extension/website-intelligence/popup.js
+          node --check chrome-extension/website-intelligence/background.js
+      - name: Package website intelligence Chrome extension
+        run: |
+          mkdir -p dist
+          cd chrome-extension/website-intelligence
+          zip -qr ../../dist/zhixu-ai-website-intelligence-extension-v1.0.0.zip .
+          cd ../..
+          unzip -t dist/zhixu-ai-website-intelligence-extension-v1.0.0.zip
+      - name: Upload website intelligence extension package
+        uses: actions/upload-artifact@v4
+        with:
+          name: zhixu-ai-website-intelligence-extension-v1.0.0
+          path: dist/zhixu-ai-website-intelligence-extension-v1.0.0.zip
+          if-no-files-found: error
+          retention-days: 30
       - name: Smoke-test synchronized branding
         run: |
           python tools/apply_brand.py --build-number 123

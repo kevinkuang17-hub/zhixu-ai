@@ -101,3 +101,27 @@
 - API 全部平台管理员限定，写操作要求登录会话和 CSRF；支持取消 queued 任务、请求停止 running 任务；页面元数据入库后提供管理员结果页、截图和 JSON 清单下载。
 - 独立 Worker 使用 MySQL `FOR UPDATE SKIP LOCKED` 领取任务，具备 180 秒租约心跳、3 次退避重试、任务进度、DNS 公网地址校验与 Chromium host resolver pinning；只允许同源白名单请求，服务 Worker 被禁用。
 - Worker 独立 Docker 镜像，Compose 共享只读 Web / 可写 Worker 的采集卷；浏览器 Worker 未在 VPS 启动，生产迁移、真实站点采集、截图视觉对比和验收均未完成。
+
+
+## 10. Chrome 浏览器当前页采集（独立扩展 v1.0.0）
+
+独立扩展源码位于 `chrome-extension/website-intelligence/`，不修改现有阅卷扩展。
+
+当前工作流：
+1. 管理员在采集中心登记参考站点 origin 与路径白名单。
+2. 管理员正常登录知序 AI 和 OurTeacher。
+3. 在 OurTeacher 目标页面点击扩展，明确勾选演示数据与授权确认。
+4. 扩展只读取当前页面可见语义元数据：标题、标题层级、语义区域、控件标签、同源链接、已单独登记 CDN 的资源元数据、视口及基础设计参数。
+5. 扩展在临时后台标签页中使用知序 AI 第一方登录会话和 CSRF token 提交；不导出或读取 Cookie、密码、表单值、LocalStorage、SessionStorage 或令牌。
+6. 后端再次检查管理员角色、站点授权有效期、HTTPS origin、路径白名单和数据大小；对文本字段脱敏后将页面记录和清单存入 MySQL。
+7. 结果页从 MySQL 还原 JSON 清单；网页容器不需要对 Worker 共享目录写权限。
+
+当前 v1.0.0 限制：
+- 每次只采集当前浏览器标签页；首页与成长档案需分别打开、分别点击。
+- 不自动翻页、不自动点击弹窗、不自动展开菜单、不保存截图。
+- 不下载图片、字体、CSS、JS 或第三方源代码；只保存已授权 origin/path 范围内的资源元数据。
+- 需要在采集中心分别登记 `https://www.ourteacher.cc` 的 `/next/chat`，以及 `https://otf-pub-cdn.ourteacher.cc` 的 `/uploads/pet_view_0713`。若首页引用其他 CDN 资源，必须先单独登记其 origin 和最窄必要路径。
+- 扩展目前通过 CI 生成 ZIP artifact；尚未发布到 Chrome Web Store，也尚未同步到生产下载中心。
+- 采集结果只证明当前页面结构已读取，不等于 OurTeacher 一比一复刻完成。
+
+CI 在每次验证时打包 `zhixu-ai-website-intelligence-extension-v1.0.0.zip` 并上传为 30 天构建 artifact。
