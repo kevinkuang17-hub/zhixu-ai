@@ -374,17 +374,46 @@ def _feature_values(record: dict, field: str) -> set[str]:
             for x in record.get("sections", [])
             if isinstance(x, dict) and str(x.get("heading") or "").strip()
         )
+    elif field == "sections":
+        for item in record.get("sections", []):
+            if not isinstance(item, dict):
+                continue
+            heading = re.sub(r"\\s+", " ", str(item.get("heading") or "")).strip()
+            role = str(item.get("role") or "").strip().casefold()
+            tag = str(item.get("tag") or "").strip().casefold()
+            class_hint = re.sub(r"\\s+", " ", str(item.get("class_hint") or "")).strip().casefold()
+            signature = "|".join(value for value in (heading.casefold(), role, tag, class_hint) if value)
+            if signature:
+                values.add(signature)
     elif field == "controls":
         values.update(
             str(x.get("label") or "").strip()
             for x in record.get("controls", [])
             if isinstance(x, dict) and str(x.get("label") or "").strip()
         )
+    elif field == "navigation":
+        for nav in record.get("navigation", []):
+            if isinstance(nav, dict):
+                label = re.sub(r"\\s+", " ", str(nav.get("label") or "")).strip()
+                if label:
+                    values.add(label.casefold())
+                for link in nav.get("links", []):
+                    if isinstance(link, dict):
+                        link_label = re.sub(r"\\s+", " ", str(link.get("label") or "")).strip()
+                        if link_label:
+                            values.add(link_label.casefold())
+    elif field == "assets":
+        for item in record.get("asset_metadata", []):
+            if not isinstance(item, dict):
+                continue
+            kind = str(item.get("kind") or "").strip().casefold()
+            alt = re.sub(r"\\s+", " ", str(item.get("alt") or "")).strip().casefold()
+            if kind or alt:
+                values.add("|".join(value for value in (kind, alt) if value))
     elif field == "modules":
         for key in ("content_modules", "page_categories"):
             values.update(str(x).strip() for x in record.get(key, []) if str(x).strip())
     return values
-
 
 def _feature_match_score(source: dict, target: dict) -> tuple[float, str]:
     source_path = urlparse(source.get("source_url") or "").path.rstrip("/") or "/"
@@ -416,9 +445,8 @@ def compare_site_features(source_manifest: dict, target_manifest: dict) -> dict:
     ]
     used_targets = set()
     page_results = []
-    totals = {"headings": {"source": 0, "matched": 0, "missing": 0},
-              "controls": {"source": 0, "matched": 0, "missing": 0},
-              "modules": {"source": 0, "matched": 0, "missing": 0}}
+    fields = ("headings", "sections", "navigation", "controls", "assets", "modules")
+    totals = {field: {"source": 0, "matched": 0, "missing": 0} for field in fields}
     for source in source_records:
         candidates = []
         for index, target in enumerate(target_records):
@@ -432,7 +460,15 @@ def compare_site_features(source_manifest: dict, target_manifest: dict) -> dict:
         target = target_records[match[1]] if match else None
         confidence = match[0] if match else 0.0
         match_reason = match[2] if match else "unmatched"
-        if target and confidence >= 0.80:
+        target_quality = target.get("quality", {}) if target else {}
+        target_incomplete = bool(
+            target and (
+                target.get("access_status") != "captured"
+                or target.get("capture_incomplete")
+                or target_quality.get("level") in ("poor", "failed", "capture_incomplete")
+            )
+        )
+        if target and confidence >= 0.80 and not target_incomplete:
             used_targets.add(match[1])
             page_status = "matched"
         elif target:
@@ -440,7 +476,7 @@ def compare_site_features(source_manifest: dict, target_manifest: dict) -> dict:
         else:
             page_status = "missing_target_page"
         feature_gaps = {}
-        for field in ("headings", "controls", "modules"):
+        for field in fields:
             source_values = _feature_values(source, field)
             target_values = _feature_values(target, field) if target and page_status == "matched" else set()
             missing = sorted(source_values - target_values)
