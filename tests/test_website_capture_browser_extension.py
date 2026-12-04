@@ -220,6 +220,11 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
             "hierarchy_summary": {"max_level": 3, "module_count": 1},
             "site_hierarchy": [{"url": "/"}],
             "version_diff_summary": {"available": True, "added": 2},
+            "resume_summary": {
+                "enabled": True, "resumed": True,
+                "previously_completed_pages": 7,
+                "remaining_queue_at_manifest": 1,
+            },
         }
         report = build_capture_report(job, manifest)
         self.assertEqual(3, report["result"]["page_count"])
@@ -230,6 +235,13 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertEqual(1, report["site_structure"]["module_counts"]["成长档案"])
         self.assertEqual(4, report["assets"]["unique_asset_count"])
         self.assertTrue(report["version_diff"]["available"])
+        self.assertTrue(report["resume"]["resumed"])
+        self.assertEqual(7, report["resume"]["previously_completed_pages"])
+
+    def test_worker_uses_per_job_checkpoint_path(self):
+        source = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")
+        self.assertIn('resume_state_path=str((artifact_root / job_key / "checkpoint.json").resolve())', source)
+        self.assertIn('"resume": manifest.get("resume_summary")', source)
 
     def test_worker_generates_structured_capture_report(self):
         source = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")
