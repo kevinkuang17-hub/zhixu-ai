@@ -59,7 +59,27 @@
   </section>
   {% endif %}
 
+  {% set module_index = namespace(items=[]) %}
+  {% for page in pages %}
+    {% for module_name in page.metadata.get('content_modules', []) %}
+      {% if module_name and module_name not in module_index.items %}
+        {% set _ = module_index.items.append(module_name) %}
+      {% endif %}
+    {% endfor %}
+  {% endfor %}
   {% if pages %}
+  <section class="wsi-page" id="wsi-site-hierarchy">
+    <div class="wsi-page-head">
+      <div><h3>自动识别的网站层级</h3><div class="wsi-result-muted">层级由入口页及实际发现的站内链接关系计算；模块名称取自网站真实页面标题、栏目标题和导航文字，不使用固定业务模块清单。</div></div>
+      <span class="wsi-pill">{{ module_index.items|length }} 个动态模块</span>
+    </div>
+    <div class="wsi-chip-list" style="margin-top:10px">
+      {% for module_name in module_index.items %}
+        <span class="wsi-chip">{{ module_name }}</span>
+      {% endfor %}
+    </div>
+    <div class="wsi-result-muted" style="margin-top:8px">各页面的一级、二级、三级及更深层级见下方页面目录；实际深度取决于本次发现深度设置和授权路径范围。</div>
+  </section>
   <section class="wsi-page" id="wsi-page-graph">
     <div class="wsi-page-head">
       <div><h3>页面关系与发现清单</h3><div class="wsi-result-muted">根据已采集页面中的站内链接构建关系索引。仅展示已采集页面之间的关系及尚未采集的链接线索，不代表所有链接都已访问。</div></div>
@@ -69,14 +89,14 @@
   </section>
   <section class="wsi-page" id="wsi-page-filter-panel">
     <div class="wsi-page-head">
-      <div><h3>页面模块筛选</h3><div class="wsi-result-muted">按自动识别的页面类型筛选本次采集结果；分类为关键词规则初步识别，可人工复核。</div></div>
+      <div><h3>页面模块筛选</h3><div class="wsi-result-muted">按本网站实际采集到的标题、栏目和导航名称筛选；每个网站的模块列表都可以不同。</div></div>
       <label class="wsi-result-muted">显示类别
         <select id="wsi-category-filter" style="min-width:190px;padding:7px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--ink)">
           <option value="all">全部页面</option>
-          {% for category in ['宠物与成长','商城与商品','排行榜与竞赛','社区与互动','教师与班级管理','学生与学习任务','家长与家庭管理','帮助与文档','账户与设置','产品与营销页面','其他页面'] %}
-          <option value="{{ category }}">{{ category }}</option>
+          {% for module_name in module_index.items|sort %}
+          <option value="{{ module_name|e }}">{{ module_name }}</option>
           {% endfor %}
-          <option value="uncategorized">尚未分类</option>
+          <option value="uncategorized">尚未识别到栏目名称</option>
         </select>
       </label>
     </div>
@@ -88,11 +108,12 @@
   {% endif %}
 
   {% for page in pages %}
-  <article class="wsi-page wsi-capture-page" data-categories="{{ page.metadata.get('page_categories', [])|tojson|forceescape }}" data-source-url="{{ page.source_url|forceescape }}" data-links="{{ page.metadata.get('links', [])|tojson|forceescape }}">
+  <article class="wsi-page wsi-capture-page" data-categories="{{ page.metadata.get('page_categories', [])|tojson|forceescape }}" data-content-modules="{{ page.metadata.get('content_modules', [])|tojson|forceescape }}" data-level="{{ page.metadata.get('site_level', 1) }}" data-parent-url="{{ page.metadata.get('parent_url', '')|forceescape }}" data-source-url="{{ page.source_url|forceescape }}" data-links="{{ page.metadata.get('links', [])|tojson|forceescape }}">
     <div class="wsi-page-head">
       <div>
         <h3>{{ page.page_title or '未命名页面' }}</h3>
         <div class="wsi-result-muted"><a href="{{ page.source_url }}" target="_blank" rel="noopener noreferrer">{{ page.source_url }}</a></div>
+        <div class="wsi-result-muted">网站层级：第 {{ page.metadata.get('site_level', 1) }} 级{% if page.metadata.get('parent_url') %} · 上级页面：{{ page.metadata.get('parent_url') }}{% else %} · 入口页面{% endif %}</div>
       </div>
       <span class="wsi-pill">{{ {'captured':'有效采集','capture_incomplete':'采集不完整','http_error':'HTTP 错误','robots_disallowed':'robots 禁止','capture_failed':'采集失败'}.get(page.access_status, page.access_status) }}</span>
     </div>
@@ -108,7 +129,7 @@
         <div class="wsi-result-muted" style="margin-top:7px">页面指纹：<code>{{ page.fingerprint or '—' }}</code></div>
       </div>
       <div>
-        <div class="wsi-section-title">页面模块分类</div>
+        <div class="wsi-section-title">本网站自动识别的栏目 / 模块</div>
         <div class="wsi-chip-list">
           {% for category in page.metadata.get('page_categories', ['尚未分类']) %}
             <span class="wsi-chip">{{ category }}</span>
