@@ -1659,12 +1659,12 @@ async def collect(args):
                 observed['content_modules'] = _derive_content_modules(observed)
                 observed['layout_signature'] = _layout_signature(observed)
                 records.append(observed)
-                report_progress(url)
                 if depth < args.max_depth:
                     for target in discovered_links:
                         if target not in visited:
                             enqueue_discovered(target, depth + 1, url)
-                save_checkpoint()
+                # Persist the page record and all links it discovered as one checkpoint.
+                report_progress(url)
             except CaptureCancelled:
                 raise
             except Exception as exc:
