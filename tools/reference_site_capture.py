@@ -168,6 +168,7 @@ def classify_interaction(item: dict) -> tuple[bool, str]:
 def _fingerprint(record: dict) -> str:
     projection = {
         "title": record.get("title"),
+        "text_blocks": [str(item)[:160] for item in record.get("text_blocks", [])[:40]],
         "sections": [
             (section.get("tag"), section.get("heading"))
             for section in record.get("sections", [])
@@ -405,51 +406,125 @@ async def _page_inventory(
     page, url: str, allow: set[str], prefixes: tuple[str, ...],
     resource_scopes: dict[str, tuple[str, ...]],
 ) -> dict:
+    """Inventory visible text, semantic and custom DOM, controls, and authorized asset metadata."""
     observed = await page.evaluate("""() => {
-      const visible = el => !!(el.getClientRects().length &&
-        getComputedStyle(el).visibility !== 'hidden' &&
-        getComputedStyle(el).display !== 'none');
-      const text = el => ((el.innerText || el.getAttribute('aria-label') ||
-        el.getAttribute('title') || '').trim()).slice(0, 160);
-      const heading = el => text(el.querySelector('h1,h2,h3,h4,[role="heading"]'));
-      const sections = [...document.querySelectorAll(
-        'header,nav,main,aside,footer,section,article,[role="dialog"]'
-      )].filter(visible).slice(0, 120).map(el => ({
-        tag:el.tagName.toLowerCase(),role:el.getAttribute('role'),
-        heading:heading(el),class_hint:String(el.className || '').slice(0,100)
-      }));
+      const visible = el => {
+        if (!el || !el.getClientRects().length) return false;
+        const style = getComputedStyle(el);
+        return style.visibility !== 'hidden' && style.display !== 'none' &&
+          Number(style.opacity || 1) > 0;
+      };
+      const clean = value => String(value || '').replace(/\\s+/g, ' ').trim();
+      const text = el => clean(
+        el?.innerText || el?.getAttribute?.('aria-label') ||
+        el?.getAttribute?.('title') || el?.getAttribute?.('alt') || ''
+      ).slice(0, 160);
+      const heading = el => text(el.querySelector(
+        'h1,h2,h3,h4,[role="heading"],[class*="title"],[class*="heading"]'
+      ));
+      const semanticSections = [...document.querySelectorAll(
+        'header,nav,main,aside,footer,section,article,[role="dialog"],[aria-modal="true"]'
+      )];
+      const customSections = [...document.querySelectorAll(
+        '[data-section],[class*="section"],[class*="panel"],[class*="card"]'
+      )];
+      const sections = [...new Set([...semanticSections, ...customSections])]
+        .filter(visible).slice(0, 160).map(el => ({
+          tag:el.tagName.toLowerCase(),role:el.getAttribute('role'),
+          heading:heading(el),class_hint:String(el.className || '').slice(0,100),
+          text_preview:clean(el.innerText || '').slice(0,180)
+        }));
       const links = [...document.querySelectorAll('a[href]')].filter(visible).slice(0,400).map(a => ({
         href:a.href,label:text(a),role:a.getAttribute('role')
       }));
-      const controls = [...document.querySelectorAll(
-        'button,[role="button"],[role="tab"],input,select,textarea'
-      )].filter(visible).slice(0,250).map(el => ({
-        tag:el.tagName.toLowerCase(),role:el.getAttribute('role'),
-        label:(el.getAttribute('aria-label') || el.innerText ||
-          el.getAttribute('placeholder') || el.getAttribute('title') || '').trim().slice(0,120),
-        type:el.getAttribute('type'),disabled:!!el.disabled
-      }));
+      const controlSelector = [
+        'button','[role="button"]','[role="tab"]','input','select','textarea',
+        '[tabindex]:not([tabindex="-1"])','[aria-haspopup]','[aria-expanded]','[onclick]'
+      ].join(',');
+      const controls = [...document.querySelectorAll(controlSelector)]
+        .filter(visible).slice(0,300).map(el => ({
+          tag:el.tagName.toLowerCase(),role:el.getAttribute('role'),
+          label:clean(el.getAttribute('aria-label') || el.innerText ||
+            el.getAttribute('placeholder') || el.getAttribute('title') ||
+            el.getAttribute('alt') || '').slice(0,120),
+          type:el.getAttribute('type'),disabled:!!el.disabled,
+          tabindex:el.getAttribute('tabindex'),
+          expanded:el.hasAttribute('aria-expanded') ? el.getAttribute('aria-expanded') : null
+        }));
+      const rawLines = (document.body?.innerText || '')
+        .replace(/\\r/g, '').split(/\\n+/).map(clean).filter(line => line.length > 1);
+      const textBlocks = rawLines.slice(0,120).map(line => line.slice(0,320));
+
+      const directText = el => [...el.childNodes]
+        .filter(node => node.nodeType === Node.TEXT_NODE)
+        .map(node => node.nodeValue || '').join(' ');
+      const domElements = [...document.querySelectorAll('body *')]
+        .filter(visible).slice(0,1400).map(el => {
+          const direct = clean(directText(el));
+          const role = el.getAttribute('role') || '';
+          const aria = el.getAttribute('aria-label') || el.getAttribute('title') || '';
+          const style = getComputedStyle(el);
+          const rect = el.getBoundingClientRect();
+          const interactive = ['pointer','grab'].includes(style.cursor) ||
+            ['button','tab','menuitem','link'].includes(role) ||
+            el.hasAttribute('onclick') || el.hasAttribute('tabindex');
+          return {
+            tag:el.tagName.toLowerCase(),role,
+            text:direct.slice(0,180),label:clean(aria).slice(0,120),
+            class_hint:String(el.className?.baseVal || el.className || '').slice(0,100),
+            interactive,
+            bounds:{
+              x:Math.round(rect.x),y:Math.round(rect.y),
+              width:Math.round(rect.width),height:Math.round(rect.height)
+            }
+          };
+        }).filter(item => item.text.length > 1 || item.label || item.role || item.interactive)
+        .slice(0,180);
+
       const assetMap = new Map();
-      const addAsset = (url, kind, width, height, alt) => {
-        if (!url) return;
-        const item = assetMap.get(url) || {
-          url,kind,width:width||0,height:height||0,alt:alt||'',reference_count:0
+      const absoluteUrl = value => {
+        try { return new URL(String(value || '').trim(), document.baseURI).href; }
+        catch (_) { return ''; }
+      };
+      const addAsset = (rawUrl, kind, width, height, alt) => {
+        const assetUrl = absoluteUrl(rawUrl);
+        if (!assetUrl || /^(data|blob):/i.test(assetUrl)) return;
+        const item = assetMap.get(assetUrl) || {
+          url:assetUrl,kind,width:width||0,height:height||0,
+          alt:alt||'',reference_count:0
         };
         item.reference_count += 1;
         if (!item.width && width) item.width = width;
         if (!item.height && height) item.height = height;
         if (!item.alt && alt) item.alt = alt;
-        assetMap.set(url,item);
+        assetMap.set(assetUrl,item);
       };
       document.querySelectorAll('img').forEach(el => addAsset(
-        el.currentSrc || el.src,'image',el.naturalWidth,el.naturalHeight,el.alt
+        el.currentSrc || el.src || el.getAttribute('src'),
+        'image',el.naturalWidth,el.naturalHeight,el.alt
       ));
-      document.querySelectorAll('video').forEach(el => addAsset(
-        el.currentSrc || el.src,'video',el.videoWidth,el.videoHeight,el.getAttribute('aria-label')
+      document.querySelectorAll('video,audio').forEach(el => addAsset(
+        el.currentSrc || el.src,'media',el.videoWidth || 0,el.videoHeight || 0,
+        el.getAttribute('aria-label') || ''
       ));
-      document.querySelectorAll('video source, picture source').forEach(el => addAsset(
-        el.src || el.srcset,'media_source',0,0,el.getAttribute('type')
+      document.querySelectorAll('video source,audio source,picture source').forEach(el => {
+        const srcset = (el.getAttribute('srcset') || '').split(',')[0].trim().split(/\\s+/)[0];
+        addAsset(el.getAttribute('src') || el.src || srcset,'media_source',0,0,el.getAttribute('type'));
+      });
+      document.querySelectorAll('svg image').forEach(el => addAsset(
+        el.getAttribute('href') || el.getAttribute('xlink:href') || '',
+        'svg_image',0,0,el.getAttribute('aria-label') || ''
       ));
+      const urlPattern = /url\\((?:"|')?(.*?)(?:"|')?\\)/g;
+      [...document.querySelectorAll('body *')].filter(visible).slice(0,1400).forEach(el => {
+        const background = getComputedStyle(el).backgroundImage || '';
+        let match;
+        while ((match = urlPattern.exec(background)) !== null) {
+          addAsset(match[1],'background_image',0,0,'');
+        }
+        urlPattern.lastIndex = 0;
+      });
+
       const root = document.documentElement;
       const body = getComputedStyle(document.body);
       const main = document.querySelector('main') || document.body;
@@ -462,8 +537,10 @@ async def _page_inventory(
       }
       return {
         title:document.title,
-        headings:[...document.querySelectorAll('h1,h2,h3,h4,[role="heading"]')]
-          .filter(visible).map(text).filter(Boolean).slice(0,120),
+        headings:[...document.querySelectorAll(
+          'h1,h2,h3,h4,[role="heading"],[class*="title"],[class*="Title"],[class*="heading"],[class*="Heading"]'
+        )].filter(visible).map(text).filter(Boolean).slice(0,140),
+        text_blocks:textBlocks,dom_elements:domElements,
         sections,links,controls,design_tokens:{
           body_font:body.fontFamily,body_size:body.fontSize,body_color:body.color,
           body_background:body.backgroundColor,main_background:mainStyle.backgroundColor,
@@ -489,16 +566,18 @@ async def _page_inventory(
         for item in observed["asset_metadata"]
         if allowed_resource_url(item["url"], origin(url), resource_scopes)
     ]
-    for key in ("sections", "headings", "links", "controls", "asset_metadata", "design_tokens"):
+    for key in (
+        "sections", "headings", "links", "controls", "asset_metadata",
+        "design_tokens", "text_blocks", "dom_elements"
+    ):
         observed[key] = redact_metadata(observed[key])
     observed.update({
         "source_url": redact_route_url(url),
         "captured_at": datetime.now(timezone.utc).isoformat(),
         "access_status": "captured",
-        "capture_scope": "visible_semantic_structure_and_allowlisted_resource_metadata",
+        "capture_scope": "visible_text_custom_dom_and_allowlisted_resource_metadata",
     })
     return observed
-
 
 async def collect(args):
     try:
@@ -664,6 +743,8 @@ async def collect(args):
                     "controls": len(observed.get("controls") or []),
                     "assets": len(observed.get("asset_metadata") or []),
                     "links": len(observed.get("links") or []),
+                    "text_blocks": len(observed.get("text_blocks") or []),
+                    "dom_elements": len(observed.get("dom_elements") or []),
                 }
                 body_text_length = int(readiness.get("body_text_length") or 0)
                 substantive = (
@@ -671,13 +752,14 @@ async def collect(args):
                     or structure_counts["sections"] >= 2
                     or structure_counts["controls"] >= 2
                     or structure_counts["assets"] >= 2
-                    or body_text_length >= 160
+                    or structure_counts["links"] >= 1
+                    or (structure_counts["text_blocks"] >= 1 and body_text_length >= 80)
                 )
                 observed["quality"] = {
                     "level": "usable" if substantive else "incomplete",
                     "counts": structure_counts,
                     "body_text_length": body_text_length,
-                    "reason": "" if substantive else "页面仅有标题或空 DOM，未达到有效结构采集标准",
+                    "reason": "" if substantive else "页面加载后仍未提取到可用文本块、结构、控件或资源；请检查渲染方式和资源访问权限。",
                 }
                 if not substantive:
                     observed["access_status"] = "capture_incomplete"
