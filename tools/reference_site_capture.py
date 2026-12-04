@@ -672,7 +672,24 @@ async def collect(args):
 
     queue = [(start, 0)]
     visited = set()
+    queued = {start}
     records = []
+
+    def enqueue_discovered(candidate_url: str, depth: int) -> bool:
+        """Add one canonical, authorized URL once; bound pending work to prevent queue floods."""
+        if depth > args.max_depth or len(visited) + len(queue) >= args.max_pages:
+            return False
+        try:
+            canonical = normalize_url(candidate_url)
+        except ValueError:
+            return False
+        if canonical in visited or canonical in queued:
+            return False
+        if not allowed_url(canonical, allow, prefixes):
+            return False
+        queued.add(canonical)
+        queue.append((canonical, depth))
+        return True
 
     class CaptureCancelled(RuntimeError):
         pass
@@ -862,7 +879,7 @@ async def collect(args):
                                 await page.goto(url, wait_until="domcontentloaded", timeout=args.timeout_ms)
                                 continue
                             if current_url != url and depth < args.max_depth and current_url not in visited:
-                                queue.append((current_url, depth + 1))
+                                enqueue_discovered(current_url, depth + 1)
                             state_key = hashlib.sha256(
                                 f"{url}|{candidate['dom_index']}|{candidate.get('label','')}".encode("utf-8")
                             ).hexdigest()[:10]
@@ -892,7 +909,7 @@ async def collect(args):
                                 if allowed_url(href, allow, prefixes):
                                     state_links.append({"href": redact_route_url(href), "label": redact_text(link.get("label", ""))})
                                     if depth < args.max_depth and href not in visited:
-                                        queue.append((href, depth + 1))
+                                        enqueue_discovered(href, depth + 1)
                             state["links"] = state_links
                             state["url"] = redact_route_url(current_url)
                             observed["captured_states"].append(redact_metadata(state))
@@ -916,7 +933,7 @@ async def collect(args):
                 if depth < args.max_depth:
                     for target in discovered_links:
                         if target not in visited:
-                            queue.append((target, depth + 1))
+                            enqueue_discovered(target, depth + 1)
             except CaptureCancelled:
                 raise
             except Exception as exc:
