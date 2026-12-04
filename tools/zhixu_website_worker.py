@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import ipaddress
 import json
@@ -715,18 +716,19 @@ def run_job(engine, job, worker_id, artifact_root: Path):
         heartbeat.join(timeout=3)
 
 
-def worker_loop(engine, *, poll_seconds=5, once=False):
-    worker_id = (os.environ.get("WSI_WORKER_ID") or
-                 "wsi-" + uuid.uuid4().hex[:24])
+def worker_loop(engine, *, poll_seconds=5, once=False, worker_id=None):
+    worker_id = worker_id or (os.environ.get("WSI_WORKER_ID") or
+                              "wsi-" + uuid.uuid4().hex[:24])
     artifact_root = Path(os.environ.get("WSI_ARTIFACT_DIR", "/data/wsi")).resolve()
     artifact_root.mkdir(parents=True, exist_ok=True)
     LOG.info("Website Intelligence worker started: %s", worker_id)
-    while True:
+    while not SHUTDOWN_EVENT.is_set():
         job = claim_next_job(engine, worker_id)
         if job is None:
             if once:
                 return
-            time.sleep(max(1, poll_seconds))
+            if SHUTDOWN_EVENT.wait(max(1, poll_seconds)):
+                return
             continue
         try:
             run_job(engine, job, worker_id, artifact_root)
@@ -778,22 +780,28 @@ def main():
     signal.signal(signal.SIGINT, stop)
     if args.once:
         worker_loop(engine, poll_seconds=args.poll_seconds, once=True)
+        engine.dispose()
         return
-    worker_id = (os.environ.get("WSI_WORKER_ID") or "wsi-" + uuid.uuid4().hex[:24])
-    artifact_root = Path(os.environ.get("WSI_ARTIFACT_DIR", "/data/wsi")).resolve()
-    artifact_root.mkdir(parents=True, exist_ok=True)
-    LOG.info("Website Intelligence worker started: %s", worker_id)
-    while not stopping.is_set():
-        job = claim_next_job(engine, worker_id)
-        if job is None:
-            stopping.wait(max(1, args.poll_seconds))
-            continue
-        try:
-            run_job(engine, job, worker_id, artifact_root)
-        except Exception as exc:
-            LOG.exception("Could not start capture job %s (%s)", job.get("job_key"), type(exc).__name__)
-            _schedule_retry(engine, job, worker_id, type(exc).__name__.lower())
-    engine.dispose()
+    try:
+        max_workers = max(1, min(4, int(os.environ.get("WSI_MAX_CONCURRENT_JOBS", "1"))))
+    except (TypeError, ValueError):
+        max_workers = 1
+    base_worker_id = os.environ.get("WSI_WORKER_ID") or "wsi-" + uuid.uuid4().hex[:16]
+    LOG.info("Website Intelligence worker pool starting: concurrency=%s", max_workers)
+    try:
+        with ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="wsi-worker") as pool:
+            futures = [
+                pool.submit(
+                    worker_loop, engine, poll_seconds=args.poll_seconds, once=False,
+                    worker_id=base_worker_id + "-" + str(index + 1),
+                )
+                for index in range(max_workers)
+            ]
+            for future in futures:
+                future.result()
+    finally:
+        SHUTDOWN_EVENT.set()
+        engine.dispose()
 
 
 if __name__ == "__main__":
