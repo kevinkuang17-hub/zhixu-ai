@@ -52,8 +52,11 @@
       <form id="wsi-target-form" class="wsi-form">
         <label>HTTPS 网站源（Origin）<input name="origin" type="url" placeholder="https://example.com" required maxlength="512"></label>
         <label>允许路径前缀（逗号分隔）<input name="path_prefixes" type="text" value="" placeholder="/pet,/archive" maxlength="1000" required></label>
+        <label>首次采集起始页面 URL<input name="initial_start_url" type="url" placeholder="https://example.com/pet/" required maxlength="2048"></label>
         <label>授权依据说明<textarea name="authorization_note" minlength="10" maxlength="500" required placeholder="说明授权来源、账号权限范围或站点所有权依据"></textarea></label>
         <label>授权有效期至（可选）<input name="authorization_expires_at" type="date"></label>
+        <label class="wsi-check"><input name="auto_capture" type="checkbox" checked required><span>登记成功后自动创建首次采集任务（1 页、深度 0），并由 Worker 自动执行。</span></label>
+        <label class="wsi-check"><input name="demo_data_confirmed" type="checkbox" required><span>必选：我确认首次采集页面仅包含测试/演示数据，不含真实学生、家长或教师个人信息。</span></label>
         <div class="wsi-actions">
           <button class="btn btn-primary btn-sm" type="submit">登记授权站点</button>
           <button class="btn btn-outline-secondary btn-sm" type="button" id="wsi-refresh">刷新状态</button>
@@ -145,13 +148,32 @@
   document.getElementById('wsi-target-form').addEventListener('submit',async event=>{
     event.preventDefault();const form=event.currentTarget;const data=new FormData(form);
     const prefixes=String(data.get('path_prefixes')||'/').split(',').map(x=>x.trim()).filter(Boolean);
+    const startUrl=String(data.get('initial_start_url')||'').trim();
+    const origin=String(data.get('origin')||'').trim();
     try{
+      if(!startUrl || /\\s/.test(startUrl)) throw new Error('起始 URL 含有空格或换行，请删除多余字符后重试。');
+      const parsed=new URL(startUrl);
+      const normalizedOrigin=new URL(origin).origin;
+      if(parsed.protocol!=='https:' || parsed.origin!==normalizedOrigin) throw new Error('起始 URL 必须使用登记的 HTTPS 网站源。');
+      if(data.get('auto_capture')!=='on' || data.get('demo_data_confirmed')!=='on') throw new Error('请确认自动创建首次采集任务及测试/演示数据范围。');
       const result=await api('/api/admin/website-intelligence/targets','POST',{
-        origin:data.get('origin'),path_prefixes:prefixes,
+        origin,path_prefixes:prefixes,
         authorization_note:data.get('authorization_note'),
         authorization_expires_at:data.get('authorization_expires_at')
       });
-      say(result.duplicate?'该网站源已登记。':'授权站点登记成功。',false);form.reset();form.elements.path_prefixes.value='';await refresh();
+      const targetId=result.target&&result.target.id;
+      if(!targetId) throw new Error('授权登记已提交，但未返回站点编号；请刷新列表确认登记状态。');
+      try{
+        const created=await api('/api/admin/website-intelligence/jobs','POST',{
+          target_id:targetId,start_url:startUrl,max_pages:1,max_depth:0,
+          probe_interactions:false,screenshots_enabled:false,demo_data_confirmed:true
+        });
+        say('授权站点登记成功，首次采集任务已自动创建：'+created.job.job_key+'。Worker 将自动执行。',false);
+        form.reset();form.elements.path_prefixes.value='';await refresh();
+      }catch(jobError){
+        say('授权站点已登记，但首次任务创建失败：'+jobError.message+'。授权记录已保留，请检查后在②手动重试。',true);
+        await refresh();
+      }
     }catch(error){say('登记失败：'+error.message,true);}
   });
   document.getElementById('wsi-job-form').addEventListener('submit',async event=>{
