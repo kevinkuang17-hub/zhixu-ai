@@ -3927,11 +3927,19 @@ def website_intelligence_results_page(job_id):
     development_tasks_available = bool(
         development_tasks_key and _wsi_artifact_file(development_tasks_key)
     )
+    feature_gap_key = (
+        job.manifest_key.rsplit('/', 1)[0] + '/feature_gap_report.json'
+        if job.manifest_key and '/' in job.manifest_key else ''
+    )
+    feature_gap_available = bool(
+        feature_gap_key and _wsi_artifact_file(feature_gap_key)
+    )
     return render_template(
         'zhixu/website_intelligence_results.html',
         brand=get_brand(), job=_wsi_job_payload(job), pages=pages,
         manifest_available=manifest_available,
         development_tasks_available=development_tasks_available,
+        feature_gap_available=feature_gap_available,
     )
 
 
@@ -3983,6 +3991,30 @@ def website_intelligence_manifest_download(job_id):
     response = send_from_directory(
         artifact[0], artifact[1], mimetype='application/json',
         as_attachment=True, download_name=job.job_key + '-manifest.json', max_age=0
+    )
+    response.headers['Cache-Control'] = 'private, no-store'
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    return response
+
+
+@app.route('/admin/website-intelligence/jobs/<int:job_id>/feature-gap-report')
+@login_required
+def website_intelligence_feature_gap_download(job_id):
+    if current_user.role != 'admin':
+        abort(403)
+    job = db.session.get(ZhixuWebsiteCaptureJob, job_id)
+    if job is None:
+        abort(404)
+    if not job.manifest_key or '/' not in job.manifest_key:
+        abort(404)
+    report_key = job.manifest_key.rsplit('/', 1)[0] + '/feature_gap_report.json'
+    artifact = _wsi_artifact_file(report_key)
+    if not artifact:
+        abort(404)
+    response = send_from_directory(
+        artifact[0], artifact[1], mimetype='application/json',
+        as_attachment=True, download_name=job.job_key + '-feature-gap-report.json',
+        max_age=0
     )
     response.headers['Cache-Control'] = 'private, no-store'
     response.headers['X-Content-Type-Options'] = 'nosniff'
