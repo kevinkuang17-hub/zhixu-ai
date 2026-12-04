@@ -365,6 +365,133 @@ def generate_site_feature_backlog(manifest: dict) -> dict:
     }
 
 
+def _feature_values(record: dict, field: str) -> set[str]:
+    values = set()
+    if field == "headings":
+        values.update(str(x).strip() for x in record.get("headings", []) if str(x).strip())
+        values.update(
+            str(x.get("heading") or "").strip()
+            for x in record.get("sections", [])
+            if isinstance(x, dict) and str(x.get("heading") or "").strip()
+        )
+    elif field == "controls":
+        values.update(
+            str(x.get("label") or "").strip()
+            for x in record.get("controls", [])
+            if isinstance(x, dict) and str(x.get("label") or "").strip()
+        )
+    elif field == "modules":
+        for key in ("content_modules", "page_categories"):
+            values.update(str(x).strip() for x in record.get(key, []) if str(x).strip())
+    return values
+
+
+def _feature_match_score(source: dict, target: dict) -> tuple[float, str]:
+    source_path = urlparse(source.get("source_url") or "").path.rstrip("/") or "/"
+    target_path = urlparse(target.get("source_url") or "").path.rstrip("/") or "/"
+    source_title = re.sub(r"\\s+", " ", str(source.get("title") or "")).strip().casefold()
+    target_title = re.sub(r"\\s+", " ", str(target.get("title") or "")).strip().casefold()
+    if source_path == target_path and source_path != "/":
+        return 0.96, "same_path"
+    if source_title and source_title == target_title:
+        return 0.92, "same_title"
+    def tokens(value):
+        return {x for x in re.findall(r"[a-z0-9\\u4e00-\\u9fff]+", value.casefold()) if len(x) > 1}
+    left, right = tokens(source_title), tokens(target_title)
+    title_score = len(left & right) / len(left | right) if left and right else 0.0
+    if title_score >= 0.45:
+        return min(0.85, title_score), "similar_title"
+    return 0.0, "unmatched"
+
+
+def compare_site_features(source_manifest: dict, target_manifest: dict) -> dict:
+    """Compare observed reference features with observed target evidence using conservative page matching."""
+    source_records = [
+        x for x in source_manifest.get("records", [])
+        if isinstance(x, dict) and x.get("source_url")
+    ]
+    target_records = [
+        x for x in target_manifest.get("records", [])
+        if isinstance(x, dict) and x.get("source_url")
+    ]
+    used_targets = set()
+    page_results = []
+    totals = {"headings": {"source": 0, "matched": 0, "missing": 0},
+              "controls": {"source": 0, "matched": 0, "missing": 0},
+              "modules": {"source": 0, "matched": 0, "missing": 0}}
+    for source in source_records:
+        candidates = []
+        for index, target in enumerate(target_records):
+            if index in used_targets:
+                continue
+            score, reason = _feature_match_score(source, target)
+            if score:
+                candidates.append((score, index, reason))
+        candidates.sort(reverse=True)
+        match = candidates[0] if candidates else None
+        target = target_records[match[1]] if match else None
+        confidence = match[0] if match else 0.0
+        match_reason = match[2] if match else "unmatched"
+        if target and confidence >= 0.80:
+            used_targets.add(match[1])
+            page_status = "matched"
+        elif target:
+            page_status = "needs_review"
+        else:
+            page_status = "missing_target_page"
+        feature_gaps = {}
+        for field in ("headings", "controls", "modules"):
+            source_values = _feature_values(source, field)
+            target_values = _feature_values(target, field) if target and page_status == "matched" else set()
+            missing = sorted(source_values - target_values)
+            totals[field]["source"] += len(source_values)
+            totals[field]["matched"] += len(source_values & target_values)
+            totals[field]["missing"] += len(missing)
+            feature_gaps[field] = {
+                "source_count": len(source_values),
+                "matched_count": len(source_values & target_values),
+                "missing": missing[:200],
+            }
+        page_results.append({
+            "source_url": source.get("source_url"),
+            "source_title": source.get("title"),
+            "target_url": target.get("source_url") if target else None,
+            "target_title": target.get("title") if target else None,
+            "match_confidence": round(confidence, 3),
+            "match_reason": match_reason,
+            "status": page_status,
+            "feature_gaps": feature_gaps,
+        })
+    unmatched_target = [
+        {"target_url": target.get("source_url"), "target_title": target.get("title")}
+        for index, target in enumerate(target_records) if index not in used_targets
+    ]
+    for field, values in totals.items():
+        values["coverage_percent"] = round(
+            values["matched"] * 100 / values["source"] , 1
+        ) if values["source"] else None
+    matched_pages = sum(1 for item in page_results if item["status"] == "matched")
+    missing_pages = sum(1 for item in page_results if item["status"] == "missing_target_page")
+    review_pages = sum(1 for item in page_results if item["status"] == "needs_review")
+    return {
+        "schema_version": 1,
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "source_page_count": len(source_records),
+        "target_page_count": len(target_records),
+        "summary": {
+            "matched_pages": matched_pages,
+            "missing_target_pages": missing_pages,
+            "needs_review_pages": review_pages,
+            "unmatched_target_pages": len(unmatched_target),
+            "page_coverage_percent": round(matched_pages * 100 / len(source_records), 1) if source_records else None,
+            "feature_coverage": totals,
+        },
+        "pages": page_results,
+        "unmatched_target_pages": unmatched_target,
+        "notice": "仅比较两次采集到的可见结构证据；未采集或低质量页面不视为已实现。相似标题匹配需人工确认，覆盖率不是产品完成率。",
+    }
+
+
 def generate_development_tasks(
     source_manifest: dict, target_manifest: dict | None = None, mapping: list | None = None
 ) -> dict:
@@ -1331,6 +1458,10 @@ async def collect(args):
             mapping = json.loads(Path(args.mapping_file).resolve().read_text(encoding="utf-8"))
             if not isinstance(mapping, list):
                 raise ValueError("Mapping file must contain a JSON array")
+        feature_report = compare_site_features(manifest, target)
+        (out / "feature_gap_report.json").write_text(
+            json.dumps(feature_report, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
         tasks = generate_development_tasks(manifest, target, mapping)
         (out / "development_mapping_tasks.json").write_text(
             json.dumps(tasks, ensure_ascii=False, indent=2), encoding="utf-8"
