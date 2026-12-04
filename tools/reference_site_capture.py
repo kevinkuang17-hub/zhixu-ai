@@ -963,11 +963,13 @@ async def _page_inventory(
         });
       };
       document.querySelectorAll('img').forEach(el => {
-        addAsset(el.currentSrc || el.src || el.getAttribute('src') ||
-          el.getAttribute('data-src') || el.getAttribute('data-original') ||
-          el.getAttribute('data-lazy-src'), 'image', el.naturalWidth, el.naturalHeight, el.alt);
-        addSrcset(el.getAttribute('srcset') || el.getAttribute('data-srcset') ||
-          el.getAttribute('data-lazy-srcset'), 'image_srcset', el.alt);
+        addAsset(el.currentSrc || el.src || el.getAttribute('src'),
+          'image', el.naturalWidth, el.naturalHeight, el.alt);
+        addAsset(el.getAttribute('data-src') || el.getAttribute('data-original') ||
+          el.getAttribute('data-lazy-src'), 'lazy_data_attribute', 0, 0, el.alt);
+        addSrcset(el.getAttribute('srcset'), 'image_srcset', el.alt);
+        addSrcset(el.getAttribute('data-srcset') || el.getAttribute('data-lazy-srcset'),
+          'lazy_srcset', el.alt);
       });
       document.querySelectorAll('video,audio').forEach(el => {
         addAsset(el.currentSrc || el.src, 'media', el.videoWidth || 0, el.videoHeight || 0,
