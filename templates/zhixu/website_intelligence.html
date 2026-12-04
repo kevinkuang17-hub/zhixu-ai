@@ -42,8 +42,8 @@
     <p>登记已获授权的参考网站，限定域名与路径，创建可审计的页面采集任务。采集结果用于页面结构分析、资源元数据盘点、差异检查和知序 AI 研发任务映射。</p>
   </header>
   <div class="wsi-status" role="status">
-    <b>当前执行状态：</b>MySQL 8 目标登记和任务队列已接入。本版本尚未连接浏览器 Worker，因此新任务只会进入队列，不会自动启动浏览器或声称已采集。Worker 将在下一阶段接入。
-    <br>仅允许管理员登记明确授权的 HTTPS 公网站点；不绕过登录、验证码或访问限制，不复制第三方源代码和未授权素材。
+    <b>当前执行方式：</b>支持两种采集路径：① 独立 Worker 对无需登录的公开页面执行受限采集；② 知序 AI Chrome 扩展在你正常登录参考网站后，采集当前页面的脱敏结构元数据并写入 MySQL。扩展不读取表单值、Cookie、密码或浏览器存储，不保存截图，也不会自动点击业务操作。
+    <br>仅允许管理员登记明确授权的 HTTPS 公网站点和路径；不绕过登录、验证码或访问限制，不下载第三方源代码或素材文件。
   </div>
   <div class="wsi-grid">
     <section class="wsi-panel">
@@ -77,6 +77,21 @@
       </form>
     </section>
   </div>
+  <section class="wsi-panel mt-3">
+    <h3>Chrome 浏览器一键采集助手</h3>
+    <p class="wsi-help">适用于需要你正常登录后才能访问的参考页面。安装独立扩展后，在 OurTeacher 当前页面点击扩展图标即可采集；首页和成长档案分别打开、分别采集。扩展会通过知序 AI 已登录的管理员会话提交数据。</p>
+    <ol class="wsi-help">
+      <li>在 Chrome 打开 <code>chrome://extensions</code>，开启开发者模式。</li>
+      <li>选择「加载已解压的扩展程序」，指向仓库 <code>chrome-extension/website-intelligence</code> 目录。</li>
+      <li>先在本页登记 <code>https://www.ourteacher.cc</code> 的授权路径 <code>/next/chat</code>，以及 <code>https://otf-pub-cdn.ourteacher.cc</code> 的授权路径 <code>/uploads/pet_view_0713</code>。</li>
+      <li>登录 OurTeacher，打开宠物首页，点击扩展采集；再打开成长档案，重复采集。</li>
+      <li>回到本页的任务列表，打开对应结果并下载 JSON 清单。</li>
+    </ol>
+    <p class="wsi-help mb-0">当前版本采集页面结构、标题、控件、同源链接、图片/视频元数据和基础设计参数。截图、弹窗自动探测、整站自动翻页发现仍在后续批次开发。</p>
+    <div class="wsi-actions mt-2">
+      <a class="btn btn-outline-primary btn-sm" href="https://github.com/kevinkuang17-hub/zhixu-ai/tree/main/chrome-extension/website-intelligence" target="_blank" rel="noopener noreferrer">查看扩展源码与安装说明</a>
+    </div>
+  </section>
   <section class="wsi-panel mt-3">
     <div class="wsi-bottom"><div><h3>③ 已登记站点</h3><p class="wsi-help mb-0">只有有效且未过期的授权站点可以创建任务。</p></div><span class="wsi-muted" id="wsi-target-count">0 个站点</span></div>
     <div class="wsi-table-wrap"><table class="wsi-table"><thead><tr><th>网站源</th><th>允许路径</th><th>授权依据</th><th>有效期</th><th>状态</th><th>操作</th></tr></thead><tbody id="wsi-target-rows"><tr><td colspan="6" class="wsi-muted">正在读取…</td></tr></tbody></table></div>
