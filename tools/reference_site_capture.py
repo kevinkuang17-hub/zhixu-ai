@@ -1332,7 +1332,7 @@ async def collect(args):
             if not isinstance(mapping, list):
                 raise ValueError("Mapping file must contain a JSON array")
         tasks = generate_development_tasks(manifest, target, mapping)
-        (out / "development_tasks.json").write_text(
+        (out / "development_mapping_tasks.json").write_text(
             json.dumps(tasks, ensure_ascii=False, indent=2), encoding="utf-8"
         )
     return manifest
