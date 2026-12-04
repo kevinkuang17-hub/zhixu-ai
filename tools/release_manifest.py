@@ -38,7 +38,7 @@ def extension_info(path, label):
             raise ValueError(f'Corrupted {label} ZIP')
         manifest = json.loads(archive.read('manifest.json'))
     version = manifest.get('version', '')
-    if not isinstance(version, str) or not re.fullmatch(r'\\d+(?:\\.\\d+){2,3}', version):
+    if not isinstance(version, str) or not re.fullmatch(r'\d+(?:\.\\d+){2,3}', version):
         raise ValueError(f'Invalid {label} version')
     return file_info(path, version)
 
@@ -58,7 +58,7 @@ def generate(root):
                 raise ValueError('Duplicate update metadata field')
             fields[match[1]] = match[2]
     version = fields.get('version', '')
-    if not re.fullmatch(r'\\d+\\.\\d+\\.\\d+', version):
+    if not re.fullmatch(r'\d+\.\\d+\.\\d+', version):
         raise ValueError('Invalid Windows version')
     if fields.get('path') != win.name or win.name != f'ZhixuAI-Setup-{version}-x64.exe':
         raise ValueError('Installer filename mismatch')
