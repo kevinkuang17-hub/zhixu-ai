@@ -42,8 +42,8 @@ RETRY_DELAYS = (30, 120, 300)
 METADATA_LIMIT = 58000
 METADATA_FIELDS = (
     "title", "headings", "sections", "links", "controls", "design_tokens",
-    "asset_metadata", "viewport", "document_height", "scroll_capture",
-    "interaction_inventory", "captured_states", "capture_scope",
+    "text_blocks", "dom_elements", "asset_metadata", "viewport", "document_height",
+    "scroll_capture", "interaction_inventory", "captured_states", "capture_scope",
     "readiness", "quality", "screenshot_reference", "screenshot_skipped_reason",
 )
 
@@ -322,13 +322,16 @@ def _bounded_metadata(record: dict) -> str:
     safe.pop("_queue_links", None)
     projection = {key: safe[key] for key in METADATA_FIELDS if key in safe}
     for key in ("links", "asset_metadata", "controls", "sections", "headings",
-                "interaction_inventory", "captured_states"):
+                "interaction_inventory", "captured_states", "text_blocks", "dom_elements"):
         if isinstance(projection.get(key), list):
             projection[key] = projection[key][:80]
     encoded = json.dumps(projection, ensure_ascii=False, separators=(",", ":"))
     if len(encoded.encode("utf-8")) <= METADATA_LIMIT:
         return encoded
-    for key in ("captured_states", "asset_metadata", "links", "controls", "sections", "headings"):
+    for key in (
+        "captured_states", "dom_elements", "asset_metadata", "links",
+        "controls", "sections", "headings", "text_blocks"
+    ):
         if isinstance(projection.get(key), list):
             projection[key] = projection[key][:10]
             encoded = json.dumps(projection, ensure_ascii=False, separators=(",", ":"))
