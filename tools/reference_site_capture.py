@@ -989,13 +989,6 @@ async def _page_inventory(
       document.querySelectorAll('link[rel~="icon"],link[rel="preload"][as="image"]').forEach(el =>
         addAsset(el.href || el.getAttribute('href'), 'document_resource_hint', 0, 0, el.getAttribute('rel') || '')
       );
-        el.currentSrc || el.src,'media',el.videoWidth || 0,el.videoHeight || 0,
-        el.getAttribute('aria-label') || ''
-      ));
-      document.querySelectorAll('video source,audio source,picture source').forEach(el => {
-        const srcset = (el.getAttribute('srcset') || '').split(',')[0].trim().split(/\\s+/)[0];
-        addAsset(el.getAttribute('src') || el.src || srcset,'media_source',0,0,el.getAttribute('type'));
-      });
       document.querySelectorAll('svg image').forEach(el => addAsset(
         el.getAttribute('href') || el.getAttribute('xlink:href') || '',
         'svg_image',0,0,el.getAttribute('aria-label') || ''
