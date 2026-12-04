@@ -723,6 +723,15 @@ async def _page_inventory(
         for item in observed["asset_metadata"]
         if allowed_resource_url(item["url"], origin(url), resource_scopes)
     ]
+    asset_type_counts = {}
+    for asset in observed.get("asset_metadata", []):
+        asset_type = asset.get("asset_type") or "other"
+        asset_type_counts[asset_type] = asset_type_counts.get(asset_type, 0) + 1
+    observed["asset_summary"] = {
+        "total": len(observed.get("asset_metadata", [])),
+        "type_counts": asset_type_counts,
+        "unique_urls": len({item.get("url") for item in observed.get("asset_metadata", []) if item.get("url")}),
+    }
     for key in (
         "sections", "headings", "links", "navigation", "pagination", "controls", "asset_metadata",
         "design_tokens", "text_blocks", "dom_elements"
