@@ -85,6 +85,15 @@ def allowed_url(url: str, allowed_origins: set[str], path_prefixes: tuple[str, .
     )
 
 
+def allowed_resource_url(url: str, allowed_origins: set[str]) -> bool:
+    """Allow static resources only from explicitly authorized origins."""
+    try:
+        clean = normalize_url(url)
+    except ValueError:
+        return False
+    return origin(clean) in allowed_origins
+
+
 def safe_filename(url: str) -> str:
     parsed = urlparse(url)
     raw = re.sub(
@@ -336,6 +345,52 @@ async def _scroll_page(page, max_steps: int, delay_ms: int) -> dict:
     }
 
 
+async def _wait_for_page_ready(page, settle_ms: int, timeout_ms: int) -> dict:
+    """Wait for SPA hydration and a stable DOM without requiring network-idle forever."""
+    network_idle_waited = False
+    try:
+        await page.wait_for_load_state("networkidle", timeout=min(timeout_ms, 5000))
+        network_idle_waited = True
+    except Exception:
+        pass
+
+    deadline = asyncio.get_running_loop().time() + min(max(timeout_ms / 1000, 5), 10)
+    previous = None
+    stable_samples = 0
+    samples = 0
+    while asyncio.get_running_loop().time() < deadline:
+        try:
+            current = await page.evaluate("""() => ({
+              ready: document.readyState,
+              text: (document.body?.innerText || '').trim().length,
+              height: document.documentElement?.scrollHeight || 0,
+              images: document.images?.length || 0,
+              loadedImages: [...(document.images || [])].filter(i => i.complete && i.naturalWidth > 0).length
+            })""")
+        except Exception:
+            break
+        samples += 1
+        if current == previous and (current["ready"] == "complete" or current["text"] > 0):
+            stable_samples += 1
+        else:
+            stable_samples = 0
+        previous = current
+        if stable_samples >= 3:
+            break
+        await page.wait_for_timeout(350)
+
+    await page.wait_for_timeout(min(max(int(settle_ms), 1000), 3000))
+    return {
+        "network_idle": network_idle_waited,
+        "stability_samples": samples,
+        "dom_stable": stable_samples >= 3,
+        "body_text_length": int((previous or {}).get("text") or 0),
+        "document_height": int((previous or {}).get("height") or 0),
+        "image_count": int((previous or {}).get("images") or 0),
+        "loaded_image_count": int((previous or {}).get("loadedImages") or 0),
+    }
+
+
 async def _page_inventory(page, url: str, allow: set[str], prefixes: tuple[str, ...]) -> dict:
     observed = await page.evaluate("""() => {
       const visible = el => !!(el.getClientRects().length &&
@@ -419,7 +474,7 @@ async def _page_inventory(page, url: str, allow: set[str], prefixes: tuple[str, 
     observed["asset_metadata"] = [
         {**item, "url": redact_route_url(item["url"])}
         for item in observed["asset_metadata"]
-        if allowed_url(item["url"], allow, prefixes)
+        if allowed_resource_url(item["url"], allow)
     ]
     for key in ("sections", "headings", "links", "controls", "asset_metadata", "design_tokens"):
         observed[key] = redact_metadata(observed[key])
@@ -516,7 +571,8 @@ async def collect(args):
         )
 
         async def route_guard(route):
-            request_url = route.request.url
+            request = route.request
+            request_url = request.url
             if request_url.startswith(("data:", "blob:")):
                 await route.continue_()
                 return
@@ -528,23 +584,25 @@ async def collect(args):
                 )
             except ValueError:
                 is_robots = False
-            if not is_robots and not allowed_url(request_url, allow, prefixes):
-                await route.abort()
-                return
-            await route.continue_()
-        await context.route("**/*", route_guard)
-        page = await context.new_page()
 
-        async def route_guard(route):
-            request_url = route.request.url
-            if request_url.startswith(("data:", "blob:")):
+            if is_robots:
                 await route.continue_()
                 return
-            if not allowed_url(request_url, allow, prefixes):
+
+            if request.is_navigation_request():
+                permitted = allowed_url(request_url, allow, prefixes)
+            elif request.resource_type in {"script", "stylesheet", "image", "font", "media"}:
+                permitted = allowed_resource_url(request_url, allow)
+            else:
+                permitted = allowed_url(request_url, allow, prefixes)
+
+            if not permitted:
                 await route.abort()
                 return
             await route.continue_()
-        await page.route("**/*", route_guard)
+
+        await context.route("**/*", route_guard)
+        page = await context.new_page()
 
         if args.wait_for_manual_login:
             if not args.headed:
@@ -578,10 +636,34 @@ async def collect(args):
                     })
                     report_progress(url)
                     continue
-                await page.wait_for_timeout(min(args.settle_ms, 3000))
+                readiness = await _wait_for_page_ready(page, args.settle_ms, args.timeout_ms)
                 scroll_capture = await _scroll_page(page, args.max_scroll_steps, args.scroll_step_delay_ms)
                 observed = await _page_inventory(page, url, allow, prefixes)
+                observed["readiness"] = readiness
                 observed["scroll_capture"] = scroll_capture
+                structure_counts = {
+                    "headings": len(observed.get("headings") or []),
+                    "sections": len(observed.get("sections") or []),
+                    "controls": len(observed.get("controls") or []),
+                    "assets": len(observed.get("asset_metadata") or []),
+                    "links": len(observed.get("links") or []),
+                }
+                body_text_length = int(readiness.get("body_text_length") or 0)
+                substantive = (
+                    structure_counts["headings"] >= 1
+                    or structure_counts["sections"] >= 2
+                    or structure_counts["controls"] >= 2
+                    or structure_counts["assets"] >= 2
+                    or body_text_length >= 160
+                )
+                observed["quality"] = {
+                    "level": "usable" if substantive else "incomplete",
+                    "counts": structure_counts,
+                    "body_text_length": body_text_length,
+                    "reason": "" if substantive else "页面仅有标题或空 DOM，未达到有效结构采集标准",
+                }
+                if not substantive:
+                    observed["access_status"] = "capture_incomplete"
                 filename = safe_filename(url)
                 if args.demo_data_confirmed:
                     screenshot = f"{filename}.png"
