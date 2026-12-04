@@ -39,16 +39,30 @@
   <header class="wsi-hero">
     <div class="wsi-kicker">ZHIXU AI · WEBSITE INTELLIGENCE</div>
     <h2>网站智能采集中心</h2>
-    <p>登记已获授权的参考网站，限定域名与路径，创建可审计的页面采集任务。采集结果用于页面结构分析、资源元数据盘点、差异检查和知序 AI 研发任务映射。</p>
+    <p>支持 OurTeacher 及其他经授权的网站。输入任意公开 HTTPS 网站入口，按域名和路径登记授权，再对允许范围内的页面进行结构采集、资源元数据盘点、差异检查和研发任务映射。</p>
   </header>
   <div class="wsi-status" role="status">
     <b>当前执行方式：</b>支持两种采集路径：① 独立 Worker 对无需登录的公开页面执行受限采集；② 知序 AI Chrome 扩展在你正常登录参考网站后，采集当前页面的脱敏结构元数据并写入 MySQL。扩展不读取表单值、Cookie、密码或浏览器存储，不保存截图，也不会自动点击业务操作。
     <br>仅允许管理员登记明确授权的 HTTPS 公网站点和路径；不绕过登录、验证码或访问限制，不下载第三方源代码或素材文件。
   </div>
+  <section class="wsi-panel mt-3">
+    <h3>自然语言采集需求</h3>
+    <p class="wsi-help">描述你希望了解的网站内容。此处用于整理采集范围；实际任务仍须选择已登记且授权有效的站点，系统不会因发现链接而自动扩大授权范围。</p>
+    <form id="wsi-plan-form" class="wsi-form">
+      <label>目标网站入口 URL<input name="site_url" type="url" placeholder="https://www.example.com/" required maxlength="2048"></label>
+      <label>采集需求<textarea name="request" maxlength="2000" placeholder="例如：全面了解这个网站的产品分类、功能页面、帮助文档、页面布局、导航和公开资源。重点分析产品功能与页面交互。" required></textarea></label>
+      <div class="wsi-row">
+        <label>计划页面上限<input name="max_pages" type="number" min="1" max="100" value="30" required></label>
+        <label>发现深度<input name="max_depth" type="number" min="0" max="5" value="2" required></label>
+      </div>
+      <div class="wsi-actions"><button class="btn btn-outline-primary btn-sm" type="submit">整理采集计划</button></div>
+      <div id="wsi-plan-result" class="wsi-help" aria-live="polite"></div>
+    </form>
+  </section>
   <div class="wsi-grid">
     <section class="wsi-panel">
       <h3>① 授权参考站点登记</h3>
-      <p class="wsi-help">登记前确认你有权访问并分析该站点。路径范围采用精确前缀匹配；不要登记不需要采集的后台或个人资料路径。</p>
+      <p class="wsi-help">支持 OurTeacher、教育平台、产品官网、文档站、企业网站等公开 HTTPS 网站。每个域名单独登记授权，路径范围采用精确前缀匹配；不要登记后台或个人资料路径。</p>
       <form id="wsi-target-form" class="wsi-form">
         <label>HTTPS 网站源（Origin）<input name="origin" type="url" placeholder="https://example.com" required maxlength="512"></label>
         <label>允许路径前缀（逗号分隔）<input name="path_prefixes" type="text" value="" placeholder="/pet,/archive" maxlength="1000" required></label>
@@ -82,15 +96,15 @@
   </div>
   <section class="wsi-panel mt-3">
     <h3>Chrome 浏览器一键采集助手</h3>
-    <p class="wsi-help">适用于需要你正常登录后才能访问的参考页面。安装独立扩展后，在 OurTeacher 当前页面点击扩展图标即可采集；首页和成长档案分别打开、分别采集。扩展会通过知序 AI 已登录的管理员会话提交数据。</p>
+    <p class="wsi-help">适用于需要你正常登录后才能访问、且你有权分析的其他参考网站。先登记对应域名和页面路径，再在目标页面使用扩展采集；扩展会通过知序 AI 已登录的管理员会话提交脱敏结构数据。</p>
     <ol class="wsi-help">
       <li>在 Chrome 打开 <code>chrome://extensions</code>，开启开发者模式。</li>
       <li>选择「加载已解压的扩展程序」，指向仓库 <code>chrome-extension/website-intelligence</code> 目录。</li>
-      <li>先在本页登记 <code>https://www.ourteacher.cc</code> 的授权路径 <code>/next/chat</code>，以及 <code>https://otf-pub-cdn.ourteacher.cc</code> 的授权路径 <code>/uploads/pet_view_0713</code>。</li>
+      <li>先在本页登记目标网站的 HTTPS 域名及允许路径。每个不同域名都必须单独登记授权。</li>
       <li>登录 OurTeacher，打开宠物首页，点击扩展采集；再打开成长档案，重复采集。</li>
       <li>回到本页的任务列表，打开对应结果并下载 JSON 清单。</li>
     </ol>
-    <p class="wsi-help mb-0">当前版本采集页面结构、标题、控件、同源链接、图片/视频元数据和基础设计参数。截图、弹窗自动探测、整站自动翻页发现仍在后续批次开发。</p>
+    <p class="wsi-help mb-0">采集范围受已登记域名和路径白名单限制。不同域名不会因页面链接或图片引用而自动获得授权；发现的新域名需单独登记。</p>
     <div class="wsi-actions mt-2">
       <a class="btn btn-outline-primary btn-sm" href="https://github.com/kevinkuang17-hub/zhixu-ai/tree/main/chrome-extension/website-intelligence" target="_blank" rel="noopener noreferrer">查看扩展源码与安装说明</a>
     </div>
@@ -145,6 +159,29 @@
       }).join('')||'<tr><td colspan="6" class="wsi-muted">暂无采集任务</td></tr>';
     }catch(error){say('读取失败：'+error.message,true);}
   }
+  document.getElementById('wsi-plan-form').addEventListener('submit',event=>{
+    event.preventDefault();
+    const data=new FormData(event.currentTarget);
+    const raw=String(data.get('site_url')||'').trim();
+    const result=document.getElementById('wsi-plan-result');
+    try{
+      if(!raw || /\\s/.test(raw)) throw new Error('网站入口 URL 含有空格或换行。');
+      const url=new URL(raw);
+      if(url.protocol!=='https:' || url.username || url.password) throw new Error('仅支持公开 HTTPS 网站入口，不接受 URL 内嵌账号密码。');
+      const origin=url.origin;
+      const registered=[...targetSelect.options].some(option=>option.value && option.textContent===origin);
+      const pages=Math.max(1,Math.min(100,Number(data.get('max_pages')||30)));
+      const depth=Math.max(0,Math.min(5,Number(data.get('max_depth')||2)));
+      result.textContent='采集计划：网站源 '+origin+'；入口路径 '+(url.pathname||'/')+'；页面上限 '+pages+'；发现深度 '+depth+'。'+(registered?'该网站已登记，可在②选择站点创建任务。':'该域名尚未登记：请先在①完成授权登记，并将入口路径加入允许路径前缀。')+' 页面发现仅限同一已授权域名及路径范围；跨域链接列为待授权站点。';
+      if(!registered){
+        document.querySelector('#wsi-target-form [name="origin"]').value=origin;
+        document.querySelector('#wsi-target-form [name="path_prefixes"]').value=url.pathname && url.pathname!=='/'?url.pathname:'/';
+        document.querySelector('#wsi-target-form [name="initial_start_url"]').value=url.href;
+      }
+      const match=[...targetSelect.options].find(option=>option.value && option.textContent===origin);
+      if(match){targetSelect.value=match.value;document.querySelector('#wsi-job-form [name="start_url"]').value=url.href;document.querySelector('#wsi-job-form [name="max_pages"]').value=pages;document.querySelector('#wsi-job-form [name="max_depth"]').value=depth;}
+    }catch(error){result.textContent='无法生成计划：'+error.message;}
+  });
   document.getElementById('wsi-target-form').addEventListener('submit',async event=>{
     event.preventDefault();const form=event.currentTarget;const data=new FormData(form);
     const prefixes=String(data.get('path_prefixes')||'/').split(',').map(x=>x.trim()).filter(Boolean);
@@ -154,7 +191,7 @@
       if(!startUrl || /\\s/.test(startUrl)) throw new Error('起始 URL 含有空格或换行，请删除多余字符后重试。');
       const parsed=new URL(startUrl);
       const normalizedOrigin=new URL(origin).origin;
-      if(parsed.protocol!=='https:' || parsed.origin!==normalizedOrigin) throw new Error('起始 URL 必须使用登记的 HTTPS 网站源。');
+      if(parsed.protocol!=='https:' || parsed.origin!==normalizedOrigin || parsed.username || parsed.password) throw new Error('起始 URL 必须使用登记的 HTTPS 网站源。');
       if(data.get('auto_capture')!=='on' || data.get('demo_data_confirmed')!=='on') throw new Error('请确认自动创建首次采集任务及测试/演示数据范围。');
       const result=await api('/api/admin/website-intelligence/targets','POST',{
         origin,path_prefixes:prefixes,
