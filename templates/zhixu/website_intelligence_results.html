@@ -39,6 +39,26 @@
     </div>
   </section>
 
+  {% set discovered = namespace(items=[]) %}
+  {% for page in pages %}
+    {% for item in page.metadata.get('external_links', []) %}
+      {% if item.get('origin') and item.get('origin') not in discovered.items %}
+        {% set _ = discovered.items.append(item.get('origin')) %}
+      {% endif %}
+    {% endfor %}
+  {% endfor %}
+  {% if discovered.items %}
+  <section class="wsi-page">
+    <h3>发现的关联网站（待授权）</h3>
+    <p class="wsi-result-muted">这些域名来自已采集页面中的外部链接，仅作为线索展示。不会自动访问或授权；请确认你有权分析该网站后，再逐个登记其域名与允许路径。</p>
+    <ul class="wsi-list">
+      {% for origin in discovered.items %}
+      <li><b>{{ origin }}</b> · <a href="{{ url_for('zhixu_website_intelligence_center', suggest_origin=origin, suggest_path='/') }}">填写授权登记</a></li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
   {% if not pages %}
     <div class="wsi-empty">当前没有可展示的页面记录。任务可能仍在排队/执行，或采集尚未成功。</div>
   {% endif %}
