@@ -47,7 +47,7 @@
   </div>
   <section class="wsi-panel mt-3">
     <h3>自然语言采集需求</h3>
-    <p class="wsi-help">描述你希望了解的网站内容。此处用于整理采集范围；实际任务仍须选择已登记且授权有效的站点，系统不会因发现链接而自动扩大授权范围。</p>
+    <p class="wsi-help">描述你希望了解的网站内容。此处根据入口域名和需求关键词生成初步采集计划；实际页面清单须由后续浏览器发现引擎读取页面链接后生成，任务仍须使用已登记且授权有效的站点，系统不会因发现链接而自动扩大授权范围。</p>
     <form id="wsi-plan-form" class="wsi-form">
       <label>目标网站入口 URL<input name="site_url" type="url" placeholder="https://www.example.com/" required maxlength="2048"></label>
       <label>采集需求<textarea name="request" maxlength="2000" placeholder="例如：全面了解这个网站的产品分类、功能页面、帮助文档、页面布局、导航和公开资源。重点分析产品功能与页面交互。" required></textarea></label>
@@ -165,14 +165,14 @@
     const raw=String(data.get('site_url')||'').trim();
     const result=document.getElementById('wsi-plan-result');
     try{
-      if(!raw || /\\s/.test(raw)) throw new Error('网站入口 URL 含有空格或换行。');
+      if(!raw || /\s/.test(raw)) throw new Error('网站入口 URL 含有空格或换行。');
       const url=new URL(raw);
       if(url.protocol!=='https:' || url.username || url.password) throw new Error('仅支持公开 HTTPS 网站入口，不接受 URL 内嵌账号密码。');
       const origin=url.origin;
       const registered=[...targetSelect.options].some(option=>option.value && option.textContent===origin);
       const pages=Math.max(1,Math.min(100,Number(data.get('max_pages')||30)));
       const depth=Math.max(0,Math.min(5,Number(data.get('max_depth')||2)));
-      result.textContent='采集计划：网站源 '+origin+'；入口路径 '+(url.pathname||'/')+'；页面上限 '+pages+'；发现深度 '+depth+'。'+(registered?'该网站已登记，可在②选择站点创建任务。':'该域名尚未登记：请先在①完成授权登记，并将入口路径加入允许路径前缀。')+' 页面发现仅限同一已授权域名及路径范围；跨域链接列为待授权站点。';
+      const request=String(data.get('request')||'').toLowerCase();\n      const categories=[['产品与功能',['产品','功能','product','feature']],['帮助与文档',['帮助','文档','教程','help','docs','guide']],['导航与页面结构',['全部','全站','页面','导航','结构','site','all']],['媒体与资源',['图片','视频','素材','资源','image','media','asset']],['交互与表单',['交互','控件','弹窗','表单','interaction','ui']]];\n      const selected=categories.filter(item=>item[1].some(keyword=>request.includes(keyword))).map(item=>item[0]);\n      result.textContent='采集计划：网站源 '+origin+'；入口路径 '+(url.pathname||'/')+'；页面上限 '+pages+'；发现深度 '+depth+'；需求分类 '+(selected.join('、')||'通用页面结构')+'。'+(registered?'该网站已登记，可在②选择站点创建任务。':'该域名尚未登记：请先在①完成授权登记，并将入口路径加入允许路径前缀。')+' 实际页面清单将在浏览器发现引擎运行后生成；仅采集同一已授权域名和路径范围，跨域链接列为待授权站点。';
       if(!registered){
         document.querySelector('#wsi-target-form [name="origin"]').value=origin;
         document.querySelector('#wsi-target-form [name="path_prefixes"]').value=url.pathname && url.pathname!=='/'?url.pathname:'/';
@@ -188,7 +188,7 @@
     const startUrl=String(data.get('initial_start_url')||'').trim();
     const origin=String(data.get('origin')||'').trim();
     try{
-      if(!startUrl || /\\s/.test(startUrl)) throw new Error('起始 URL 含有空格或换行，请删除多余字符后重试。');
+      if(!startUrl || /\s/.test(startUrl)) throw new Error('起始 URL 含有空格或换行，请删除多余字符后重试。');
       const parsed=new URL(startUrl);
       const normalizedOrigin=new URL(origin).origin;
       if(parsed.protocol!=='https:' || parsed.origin!==normalizedOrigin || parsed.username || parsed.password) throw new Error('起始 URL 必须使用登记的 HTTPS 网站源。');
