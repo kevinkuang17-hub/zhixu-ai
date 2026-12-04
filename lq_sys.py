@@ -3928,8 +3928,8 @@ def website_intelligence_results_page(job_id):
         development_tasks_key and _wsi_artifact_file(development_tasks_key)
     )
     feature_gap_key = (
-        job.manifest_key.rsplit('/', 1)[0] + '/feature_gap_report.json'
-        if job.manifest_key and '/' in job.manifest_key else ''
+        'comparisons/' + job.job_key + '/feature_gap_report.json'
+        if job.manifest_key else ''
     )
     feature_gap_available = bool(
         feature_gap_key and _wsi_artifact_file(feature_gap_key)
@@ -4071,7 +4071,16 @@ def website_intelligence_compare_jobs(job_id, target_job_id):
             'target_job_key': target_job.job_key,
             'target_origin': target_job.target.origin if target_job.target else '',
         }
-        report_dir = os.path.dirname(os.path.join(source_artifact[0], source_artifact[1]))
+        artifact_root = os.path.realpath(os.environ.get('WSI_ARTIFACT_DIR') or '/data/wsi')
+        report_dir = os.path.realpath(os.path.join(
+            artifact_root, 'comparisons', source_job.job_key
+        ))
+        if os.path.commonpath([artifact_root, report_dir]) != artifact_root:
+            raise ValueError('invalid_report_directory')
+        os.makedirs(report_dir, mode=0o700, exist_ok=True)
+        report_dir = os.path.realpath(report_dir)
+        if os.path.commonpath([artifact_root, report_dir]) != artifact_root:
+            raise ValueError('invalid_report_directory')
         report_path = os.path.join(report_dir, 'feature_gap_report.json')
         temp_path = report_path + '.tmp'
         with open(temp_path, 'w', encoding='utf-8') as handle:
@@ -4100,9 +4109,9 @@ def website_intelligence_feature_gap_download(job_id):
     job = db.session.get(ZhixuWebsiteCaptureJob, job_id)
     if job is None:
         abort(404)
-    if not job.manifest_key or '/' not in job.manifest_key:
+    if not job.manifest_key:
         abort(404)
-    report_key = job.manifest_key.rsplit('/', 1)[0] + '/feature_gap_report.json'
+    report_key = 'comparisons/' + job.job_key + '/feature_gap_report.json'
     artifact = _wsi_artifact_file(report_key)
     if not artifact:
         abort(404)
