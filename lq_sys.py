@@ -4013,6 +4013,91 @@ def website_intelligence_development_tasks_download(job_id):
     return response
 
 
+@app.route('/admin/website-intelligence/jobs/<int:job_id>/sync-development-tasks', methods=['POST'])
+@login_required
+def website_intelligence_sync_development_tasks(job_id):
+    """Import evidence-backed capture proposals into the MySQL engineering task register."""
+    if current_user.role != 'admin':
+        abort(403)
+    job = db.session.get(ZhixuWebsiteCaptureJob, job_id)
+    if job is None:
+        abort(404)
+    if not job.manifest_key or '/' not in job.manifest_key:
+        flash('该采集任务没有可导入的研发任务清单。', 'warning')
+        return redirect(url_for('website_intelligence_results_page', job_id=job_id))
+    task_key = job.manifest_key.rsplit('/', 1)[0] + '/development_tasks.json'
+    artifact = _wsi_artifact_file(task_key)
+    if not artifact:
+        flash('研发任务文件不存在，请重新执行采集任务。', 'warning')
+        return redirect(url_for('website_intelligence_results_page', job_id=job_id))
+    try:
+        with open(os.path.join(artifact[0], artifact[1]), 'r', encoding='utf-8') as handle:
+            payload = json.load(handle)
+        proposals = payload.get('tasks') if isinstance(payload, dict) else None
+        if not isinstance(proposals, list) or len(proposals) > 500:
+            raise ValueError('invalid_task_list')
+    except (OSError, ValueError, TypeError):
+        flash('研发任务文件格式无效，未导入任何任务。', 'danger')
+        return redirect(url_for('website_intelligence_results_page', job_id=job_id))
+
+    created, skipped, invalid = 0, 0, 0
+    for proposal in proposals:
+        if not isinstance(proposal, dict):
+            invalid += 1
+            continue
+        proposed_key = str(proposal.get('task_id') or '').strip()
+        title = str(proposal.get('title') or '').strip()
+        if not re.fullmatch(r'[A-Z0-9][A-Z0-9._-]{1,39}', proposed_key) or not title:
+            invalid += 1
+            continue
+        if ZhixuEngineeringTask.query.filter_by(task_key=proposed_key).first():
+            skipped += 1
+            continue
+        evidence = proposal.get('evidence') if isinstance(proposal.get('evidence'), dict) else {}
+        criteria = proposal.get('acceptance_criteria')
+        if not isinstance(criteria, list):
+            criteria = []
+        criteria_text = '\n'.join(
+            '- ' + str(item).strip()[:500] for item in criteria if str(item).strip()
+        )[:8000]
+        description = '\n'.join([
+            '来源：网站智能采集中心',
+            '采集任务：' + str(job.job_key),
+            '来源页面：' + str(proposal.get('source_url') or '')[:1000],
+            '页面层级：' + str(proposal.get('site_level') or 1),
+            '任务类型：' + str(proposal.get('task_type') or 'manual_review'),
+            '问题依据：' + str(proposal.get('reason') or '')[:2000],
+            '采集证据：' + json.dumps(evidence, ensure_ascii=False)[:3000],
+        ])[:8000]
+        priority = str(proposal.get('priority') or 'P2').upper()
+        if priority not in ('P0', 'P1', 'P2', 'P3'):
+            priority = 'P2'
+        db.session.add(ZhixuEngineeringTask(
+            task_key=proposed_key,
+            title=title[:180],
+            description=description,
+            module_id='website_intelligence',
+            priority=priority,
+            status='proposed',
+            acceptance_criteria=criteria_text,
+            created_by=current_user.id,
+            updated_by=current_user.id,
+        ))
+        created += 1
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        flash('导入时发生并发重复，请刷新任务中心后重试；本次事务已回滚。', 'warning')
+        return redirect(url_for('website_intelligence_results_page', job_id=job_id))
+    A.audit(
+        'import', 'engineering', target=job.job_key,
+        detail='网站采集研发任务导入：新增 %s，重复跳过 %s，无效 %s' % (created, skipped, invalid)
+    )
+    flash('研发任务同步完成：新增 %s 项，重复跳过 %s 项，无效 %s 项。' % (created, skipped, invalid), 'success')
+    return redirect(url_for('website_intelligence_results_page', job_id=job_id))
+
+
 @app.route('/admin/website-intelligence/jobs/<int:job_id>/pages/<int:page_id>/screenshot')
 @login_required
 def website_intelligence_artifact_api(job_id, page_id):
