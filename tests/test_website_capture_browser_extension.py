@@ -112,6 +112,18 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         ):
             self.assertIn(token, source)
 
+    def test_worker_generates_structured_capture_report(self):
+        source = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")
+        for token in (
+            "def build_capture_report(job: dict, manifest: dict)",
+            '"usable_pages": usable', '"incomplete_pages": incomplete',
+            '"status_counts": status_counts', '"category_counts": category_counts',
+            '"module_counts": module_counts', '"version_diff": diff',
+            'report_path = attempt_dir / "capture_report.json"',
+            'manifest["capture_report_file"] = "capture_report.json"',
+        ):
+            self.assertIn(token, source)
+
     def test_worker_supports_bounded_configurable_concurrency(self):
         source = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")
         self.assertIn("from concurrent.futures import ThreadPoolExecutor", source)
