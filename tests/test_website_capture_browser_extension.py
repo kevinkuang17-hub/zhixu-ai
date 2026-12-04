@@ -1,0 +1,90 @@
+import json
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
+    def test_extension_manifest_is_minimal_and_mv3(self):
+        path = ROOT / "chrome-extension" / "website-intelligence" / "manifest.json"
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(3, manifest["manifest_version"])
+        self.assertIn("activeTab", manifest["permissions"])
+        self.assertIn("scripting", manifest["permissions"])
+        self.assertEqual(["https://portal.aikstar.com/*"], manifest["host_permissions"])
+        self.assertEqual("background.js", manifest["background"]["service_worker"])
+
+    def test_extension_captures_semantic_metadata_only(self):
+        popup = (ROOT / "chrome-extension" / "website-intelligence" / "popup.js").read_text(encoding="utf-8")
+        for token in (
+            "document.querySelectorAll", "headings", "sections", "controls",
+            "links", "asset_metadata", "design_tokens", "cleanUrl",
+            "inside_form", "naturalWidth", "devicePixelRatio",
+        ):
+            self.assertIn(token, popup)
+        for forbidden in ("document.cookie", "localStorage", "sessionStorage", ".value", "captureVisibleTab"):
+            self.assertNotIn(forbidden, popup)
+
+    def test_extension_requires_explicit_authorization_and_demo_confirmation(self):
+        popup = (ROOT / "chrome-extension" / "website-intelligence" / "popup.html").read_text(encoding="utf-8")
+        self.assertIn('id="demo"', popup)
+        self.assertIn('id="authorize"', popup)
+        script = (ROOT / "chrome-extension" / "website-intelligence" / "popup.js").read_text(encoding="utf-8")
+        self.assertIn('if(!$("demo").checked||!$("authorize").checked)', script)
+
+    def test_background_uses_logged_in_first_party_admin_session_and_csrf(self):
+        source = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
+        self.assertIn('active:false', source)
+        self.assertIn('credentials:"same-origin"', source)
+        self.assertIn('X-CSRF-Token', source)
+        self.assertIn('/api/admin/website-intelligence/browser-captures', source)
+        self.assertIn('chrome.tabs.remove(tab.id)', source)
+        self.assertNotIn("chrome.cookies", source)
+        self.assertNotIn("storage_state", source)
+
+    def test_backend_route_requires_admin_csrf_authorization_and_target_scope(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        tree = __import__("ast").parse(source)
+        node = next(
+            item for item in __import__("ast").walk(tree)
+            if isinstance(item, __import__("ast").FunctionDef)
+            and item.name == "website_intelligence_browser_capture_api"
+        )
+        block = __import__("ast").get_source_segment(source, node)
+        for token in (
+            "current_user.role != 'admin'", "demo_data_confirmed",
+            "authorization_confirmed", "ZhixuWebsiteCaptureTarget",
+            "normalize_capture_url", "ZhixuWebsiteCaptureJob",
+            "ZhixuWebsiteCapturePage", "status='succeeded'",
+            "worker_id = 'chrome-extension'", "metadata_json",
+        ):
+            self.assertIn(token, block)
+
+    def test_extension_capture_manifest_is_reconstructed_from_mysql(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        self.assertIn("job.worker_id == 'chrome-extension'", source)
+        self.assertIn("zhixu_ai_chrome_extension", source)
+        self.assertIn("private, no-store", source)
+
+    def test_admin_ui_documents_extension_install_and_two_reference_origins(self):
+        source = (ROOT / "templates" / "zhixu" / "website_intelligence.html").read_text(encoding="utf-8")
+        for token in (
+            "Chrome 浏览器一键采集助手", "chrome://extensions",
+            "chrome-extension/website-intelligence", "/next/chat",
+            "/uploads/pet_view_0713", "截图、弹窗自动探测",
+        ):
+            self.assertIn(token, source)
+
+    def test_ci_validates_and_packages_the_new_extension(self):
+        workflow = (ROOT / ".github" / "workflows" / "ci-cd.yml").read_text(encoding="utf-8")
+        self.assertIn("chrome-extension/website-intelligence/manifest.json", workflow)
+        self.assertIn("node --check chrome-extension/website-intelligence/popup.js", workflow)
+        self.assertIn("node --check chrome-extension/website-intelligence/background.js", workflow)
+        self.assertIn("Package website intelligence Chrome extension", workflow)
+        self.assertIn("actions/upload-artifact@v4", workflow)
+
+
+if __name__ == "__main__":
+    unittest.main()
