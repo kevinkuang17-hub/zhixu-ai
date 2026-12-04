@@ -838,15 +838,31 @@ async def _page_inventory(
           heading:heading(el),class_hint:String(el.className || '').slice(0,100),
           text_preview:clean(el.innerText || '').slice(0,180)
         }));
-      const links = [...document.querySelectorAll('a[href]')].filter(visible).slice(0,400).map(a => ({
-        href:a.href,label:text(a),role:a.getAttribute('role'),
-        rel:a.getAttribute('rel') || '',class_hint:String(a.className || '').slice(0,100),
-        pagination:!!(/(下一页|上一页|前一页|翻页|页码|next page|previous page|pagination|^(next|prev|older|newer|[›»‹«])$)/i.test(text(a)) || /next|prev|pagination|page-link/i.test(String(a.className || '') + ' ' + (a.getAttribute('rel') || '')))
-      }));
+      const linkMap = new Map();
+      const linkSelector = 'a[href],[role="link"][href],[role="link"][data-href],[data-href]';
+      [...document.querySelectorAll(linkSelector)].filter(visible).slice(0,600).forEach(el => {
+        const raw = el.getAttribute('href') || el.getAttribute('data-href') || '';
+        let href = '';
+        try { href = new URL(raw, document.baseURI).href; } catch (_) {}
+        if (!href || linkMap.has(href)) return;
+        const label = text(el);
+        linkMap.set(href, {
+          href,label,role:el.getAttribute('role'),
+          rel:el.getAttribute('rel') || '',class_hint:String(el.className || '').slice(0,100),
+          href_source:el.hasAttribute('href') ? 'href' : 'data-href',
+          pagination:!!(/(下一页|上一页|前一页|翻页|页码|next page|previous page|pagination|^(next|prev|older|newer|[›»‹«])$)/i.test(label) || /next|prev|pagination|page-link/i.test(String(el.className || '') + ' ' + (el.getAttribute('rel') || '')))
+        });
+      });
+      const links = [...linkMap.values()].slice(0,400);
       const navigation = [...document.querySelectorAll('nav,[role="navigation"],header nav,aside nav')]
         .filter(visible).slice(0,40).map((nav,index)=>({
           index, label:clean(nav.getAttribute('aria-label') || nav.innerText || '').slice(0,500),
-          links:[...nav.querySelectorAll('a[href]')].filter(visible).slice(0,80).map(a=>({label:text(a),href:a.href}))
+          links:[...nav.querySelectorAll('a[href],[role="link"][href],[role="link"][data-href],[data-href]')]
+            .filter(visible).slice(0,80).map(el=>{
+              const raw=el.getAttribute('href') || el.getAttribute('data-href') || '';
+              let href='';try{href=new URL(raw,document.baseURI).href;}catch(_){}
+              return {label:text(el),href};
+            }).filter(item=>item.href)
         }));
       const pagination = [...document.querySelectorAll(
         'a[rel="next"],a[rel="prev"],[aria-label*="next" i],[aria-label*="previous" i],'
