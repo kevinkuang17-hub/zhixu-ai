@@ -28,7 +28,11 @@ DANGEROUS_ACTION = re.compile(
 )
 SAFE_ACTION_HINT = re.compile(
     r"(详情|查看|更多|展开|收起|筛选|过滤|菜单|标签|图鉴|记录|预览|切换|"
-    r"宠物|商城|装扮|tab|menu|filter|detail|more|expand|collapse|preview)", re.I
+    r"宠物|商城|装扮|下一页|上一页|前一页|翻页|页码|"
+    r"tab|menu|filter|detail|more|expand|collapse|preview|next page|previous page|pagination)", re.I
+)
+PAGINATION_HINT = re.compile(
+    r"(下一页|上一页|前一页|翻页|页码|第\s*\d+\s*页|next page|previous page|pagination|page\s*\d+)", re.I
 )
 INTERACTIVE_SELECTOR = (
     "button, [role='tab'], [aria-haspopup], [aria-controls], [aria-expanded], "
@@ -152,6 +156,8 @@ def classify_interaction(item: dict) -> tuple[bool, str]:
         return False, "potential_business_side_effect"
     if toggle in ("modal", "collapse", "dropdown", "tab"):
         return True, "declared_ui_toggle"
+    if PAGINATION_HINT.search(label) and tag in ("button", "a") and not item.get("inside_form"):
+        return True, "read_only_pagination_navigation"
     if role == "tab":
         return True, "semantic_tab"
     if tag == "a":
@@ -487,7 +493,23 @@ async def _page_inventory(
           text_preview:clean(el.innerText || '').slice(0,180)
         }));
       const links = [...document.querySelectorAll('a[href]')].filter(visible).slice(0,400).map(a => ({
-        href:a.href,label:text(a),role:a.getAttribute('role')
+        href:a.href,label:text(a),role:a.getAttribute('role'),
+        rel:a.getAttribute('rel') || '',class_hint:String(a.className || '').slice(0,100),
+        pagination:!!(PAGINATION_HINT.test(text(a)) || /next|prev|pagination|page-link/i.test(String(a.className || '') + ' ' + (a.getAttribute('rel') || '')))
+      }));
+      const navigation = [...document.querySelectorAll('nav,[role="navigation"],header nav,aside nav')]
+        .filter(visible).slice(0,40).map((nav,index)=>({
+          index, label:clean(nav.getAttribute('aria-label') || nav.innerText || '').slice(0,500),
+          links:[...nav.querySelectorAll('a[href]')].filter(visible).slice(0,80).map(a=>({label:text(a),href:a.href}))
+        }));
+      const pagination = [...document.querySelectorAll(
+        'a[rel="next"],a[rel="prev"],[aria-label*="next" i],[aria-label*="previous" i],'
+        + '[aria-label*="下一页"],[aria-label*="上一页"],.pagination a,.page-link,'
+        + 'button[aria-label*="下一页"],button[aria-label*="上一页"]'
+      )].filter(visible).slice(0,100).map(el=>({
+        tag:el.tagName.toLowerCase(),label:text(el),href:el.href || '',
+        disabled:!!el.disabled || el.getAttribute('aria-disabled')==='true',
+        current:el.getAttribute('aria-current') || '',rel:el.getAttribute('rel') || ''
       }));
       const controlSelector = [
         'button','[role="button"]','[role="tab"]','input','select','textarea',
@@ -593,7 +615,7 @@ async def _page_inventory(
           'h1,h2,h3,h4,[role="heading"],[class*="title"],[class*="Title"],[class*="heading"],[class*="Heading"]'
         )].filter(visible).map(text).filter(Boolean).slice(0,140),
         text_blocks:textBlocks,dom_elements:domElements,
-        sections,links,controls,design_tokens:{
+        sections,links,navigation,pagination,controls,design_tokens:{
           body_font:body.fontFamily,body_size:body.fontSize,body_color:body.color,
           body_background:body.backgroundColor,main_background:mainStyle.backgroundColor,
           main_width:main.getBoundingClientRect().width,css_variables:cssTokens,
@@ -624,6 +646,10 @@ async def _page_inventory(
                 })
     raw_links = normalized_links
     observed["_queue_links"] = [item["href"] for item in raw_links]
+    observed["pagination_links"] = [
+        {"href": item["href"], "label": item.get("label", "")}
+        for item in raw_links if item.get("pagination")
+    ]
     observed["links"] = [
         {**item, "href": redact_route_url(item["href"])} for item in raw_links
     ]
@@ -636,7 +662,7 @@ async def _page_inventory(
         if allowed_resource_url(item["url"], origin(url), resource_scopes)
     ]
     for key in (
-        "sections", "headings", "links", "controls", "asset_metadata",
+        "sections", "headings", "links", "navigation", "pagination", "controls", "asset_metadata",
         "design_tokens", "text_blocks", "dom_elements"
     ):
         observed[key] = redact_metadata(observed[key])
