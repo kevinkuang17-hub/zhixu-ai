@@ -2,6 +2,8 @@ import base64
 import hashlib
 import json
 import tempfile
+import subprocess
+import sys
 import unittest
 import zipfile
 from pathlib import Path
@@ -37,6 +39,15 @@ class ReleaseManifestTests(unittest.TestCase):
         (self.root / "release.json").write_text(json.dumps(report), encoding="utf-8")
         self.assertTrue(verify(self.root))
         self.assertEqual("1.0.0", report["website_intelligence"]["version"])
+
+    def test_cli_writes_parseable_manifest(self):
+        subprocess.run(
+            [sys.executable, str(Path(__file__).resolve().parents[1] / "tools" / "release_manifest.py"), str(self.root)],
+            check=True,
+        )
+        stored = json.loads((self.root / "release.json").read_text(encoding="utf-8"))
+        self.assertEqual("1.0.0", stored["website_intelligence"]["version"])
+        self.assertTrue(verify(self.root))
 
     def test_reject_tampered_windows_installer(self):
         report = generate(self.root)
