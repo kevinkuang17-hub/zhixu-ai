@@ -10,6 +10,13 @@ async function portalPost(page){
         const timer=setTimeout(()=>{chrome.tabs.onUpdated.removeListener(listener);reject(new Error("知序 AI 登录页面加载超时"))},20000);
         function listener(id,info){if(id===tab.id&&info.status==="complete"){clearTimeout(timer);chrome.tabs.onUpdated.removeListener(listener);resolve()}}
         chrome.tabs.onUpdated.addListener(listener);
+        chrome.tabs.get(tab.id).then(current=>{
+          if(current.status==="complete"){
+            clearTimeout(timer);
+            chrome.tabs.onUpdated.removeListener(listener);
+            resolve();
+          }
+        }).catch(()=>{});
       });
     }
     const [response]=await chrome.scripting.executeScript({
