@@ -53,7 +53,7 @@
       <label>采集需求<textarea name="request" maxlength="2000" placeholder="例如：全面了解这个网站的产品分类、功能页面、帮助文档、页面布局、导航和公开资源。重点分析产品功能与页面交互。" required></textarea></label>
       <div class="wsi-row">
         <label>计划页面上限<input name="max_pages" type="number" min="1" max="100" value="30" required></label>
-        <label>最大网站层级（入口为第 1 级）<input name="max_depth" type="number" min="0" max="5" value="3" required></label>
+        <label>发现深度（入口页为第 1 级，0=仅入口）<input name="max_depth" type="number" min="0" max="5" value="3" required></label>
       </div>
       <div class="wsi-actions"><button class="btn btn-outline-primary btn-sm" type="submit">整理采集计划</button></div>
       <div id="wsi-plan-result" class="wsi-help" aria-live="polite"></div>
@@ -114,7 +114,7 @@
     <div class="wsi-actions mb-2">
       <label class="wsi-check"><input type="checkbox" id="wsi-select-all-targets"><span>选择全部有效授权站点</span></label>
       <label>批量页面上限<input id="wsi-batch-pages" type="number" min="1" max="100" value="30" style="width:90px"></label>
-      <label>最大网站层级<input id="wsi-batch-depth" type="number" min="0" max="5" value="3" style="width:75px"></label>
+      <label>发现深度<input id="wsi-batch-depth" type="number" min="0" max="5" value="3" style="width:75px"></label>
       <label class="wsi-check"><input type="checkbox" id="wsi-batch-demo"><span>确认仅采集测试/演示数据</span></label>
       <label class="wsi-check"><input type="checkbox" id="wsi-batch-screenshots"><span>同时保存页面截图（仅限演示数据）</span></label>
       <button class="btn btn-primary btn-sm" type="button" id="wsi-batch-create">为所选站点批量创建任务</button>
