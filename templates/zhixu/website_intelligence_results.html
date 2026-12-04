@@ -107,6 +107,18 @@
       {% if not overview.module_pages %}<li>当前没有识别到有效栏目标题；请检查页面是否完成渲染或增加授权范围。</li>{% endif %}
     </ul>
     <div class="wsi-result-muted" style="margin-top:8px">注意：链接数量是各页面可见站内链接的累计数，可能包含重复链接；栏目覆盖数按页面计数，不等同于独立功能数。</div>
+    <div class="wsi-section-title">需要复核的页面</div>
+    <ul class="wsi-list">
+      {% set review = namespace(total=0) %}
+      {% for page in pages %}
+        {% set quality = page.metadata.get("quality", {}) %}
+        {% if page.access_status != "captured" or quality.get("level") != "usable" or not page.metadata.get("content_modules") %}
+          {% set review.total = review.total + 1 %}
+          <li>{{ page.page_title or page.source_url }} · {{ page.access_status }}{% if quality.get("reason") %} · {{ quality.get("reason") }}{% elif not page.metadata.get("content_modules") %} · 未提取到明确栏目标题，建议人工复核{% endif %}</li>
+        {% endif %}
+      {% endfor %}
+      {% if review.total == 0 %}<li>本次已采集页面没有发现明显的结构缺失项。</li>{% endif %}
+    </ul>
   </section>
   <section class="wsi-page" id="wsi-site-hierarchy">
     <div class="wsi-page-head">
