@@ -3533,6 +3533,27 @@ def _wsi_target_payload(row):
     }
 
 
+WSI_CAPTURE_MODULES = (
+    '全站页面结构', '宠物与成长档案', '商城与商品', '排行榜与竞赛',
+    '社区与互动', '教师与班级管理', '学生与学习任务', '家长与家庭管理',
+    '帮助与文档', '图片及媒体素材', '交互控件与弹窗', '页面设计参数',
+)
+
+
+def _wsi_capture_modules(value):
+    if value is None:
+        return ['全站页面结构']
+    if not isinstance(value, list) or not value:
+        raise ValueError('请至少选择一个采集模块。')
+    selected = list(dict.fromkeys(str(item).strip() for item in value))
+    unknown = [item for item in selected if item not in WSI_CAPTURE_MODULES]
+    if unknown:
+        raise ValueError('存在不支持的采集模块：' + '、'.join(unknown))
+    if '全站页面结构' in selected:
+        return ['全站页面结构']
+    return selected
+
+
 def _wsi_job_payload(row):
     return {
         'id': row.id, 'job_key': row.job_key, 'target_id': row.target_id,
@@ -3542,6 +3563,7 @@ def _wsi_job_payload(row):
         'probe_interactions': bool(row.probe_interactions),
         'screenshots_enabled': bool(row.screenshots_enabled),
         'demo_data_confirmed': bool(row.demo_data_confirmed),
+        'capture_modules': json.loads(row.capture_modules_json or '["全站页面结构"]'),
         'progress_total': int(row.progress_total or 0),
         'progress_completed': int(row.progress_completed or 0),
         'current_url': row.current_url or '',
@@ -3726,6 +3748,7 @@ def website_intelligence_jobs_api():
         start_url = normalize_capture_url(data.get('start_url'), target.origin, prefixes)
         max_pages, max_depth = validate_job_limits(
             data.get('max_pages', 30), data.get('max_depth', 2))
+        capture_modules = _wsi_capture_modules(data.get('capture_modules'))
     except (ValueError, TypeError) as exc:
         return jsonify(ok=False, error=str(exc)), 400
 
@@ -3742,6 +3765,7 @@ def website_intelligence_jobs_api():
         probe_interactions=data.get('probe_interactions') is True,
         screenshots_enabled=screenshots_enabled,
         demo_data_confirmed=demo_data_confirmed,
+        capture_modules_json=json.dumps(capture_modules, ensure_ascii=False),
         status='queued', progress_total=0, progress_completed=0,
         attempt_count=0, created_at=now, updated_at=now
     )
@@ -3767,6 +3791,7 @@ def website_intelligence_jobs_batch_api():
         target_ids = list(dict.fromkeys(int(value) for value in raw_ids))
         max_pages, max_depth = validate_job_limits(
             data.get('max_pages', 30), data.get('max_depth', 2))
+        capture_modules = _wsi_capture_modules(data.get('capture_modules'))
     except (TypeError, ValueError) as exc:
         return jsonify(ok=False, error=str(exc)), 400
     if data.get('demo_data_confirmed') is not True:
@@ -3809,6 +3834,7 @@ def website_intelligence_jobs_batch_api():
             probe_interactions=data.get('probe_interactions') is True,
             screenshots_enabled=data.get('screenshots_enabled') is True,
             demo_data_confirmed=True,
+            capture_modules_json=json.dumps(capture_modules, ensure_ascii=False),
             status='queued', progress_total=0, progress_completed=0,
             attempt_count=0, created_at=now, updated_at=now
         )
