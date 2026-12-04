@@ -112,6 +112,13 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         ):
             self.assertIn(token, source)
 
+    def test_capture_report_is_downloadable_from_admin_results_page(self):
+        backend = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        template = (ROOT / "templates" / "zhixu" / "website_intelligence_results.html").read_text(encoding="utf-8")
+        self.assertIn("website_intelligence_capture_report_download", backend)
+        self.assertIn("capture_report_available=capture_report_available", backend)
+        self.assertIn("下载采集质量报告", template)
+
     def test_worker_generates_structured_capture_report(self):
         source = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")
         for token in (
