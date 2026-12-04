@@ -7,6 +7,7 @@ import hashlib
 import json
 import re
 import sys
+import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
@@ -1078,6 +1079,7 @@ async def collect(args):
     out = Path(args.output).resolve()
     out.mkdir(parents=True, exist_ok=True)
     robots_cache = {}
+    sitemap_candidates = []
 
     async def robots_permits(url, context):
         base = origin(url)
@@ -1097,7 +1099,12 @@ async def collect(args):
                 elif response.status >= 400:
                     robots_cache[base] = None
                 else:
-                    parser.parse((await response.text()).splitlines())
+                    robots_text = await response.text()
+                    parser.parse(robots_text.splitlines())
+                    for line in robots_text.splitlines():
+                        match = re.match(r"\s*sitemap\s*:\s*(\S+)", line, re.I)
+                        if match:
+                            sitemap_candidates.append(match.group(1).strip())
                     robots_cache[base] = parser
                 await robots_page.close()
             except Exception:
@@ -1207,6 +1214,52 @@ async def collect(args):
                 file=sys.stderr,
             )
             input()
+
+        # Discover public sitemap URLs declared by robots.txt, plus the conventional
+        # same-origin sitemap endpoint. Only explicitly authorized URLs are visited.
+        sitemap_candidates.append(origin(start) + "/sitemap.xml")
+        sitemap_seen = set()
+        sitemap_queue = list(sitemap_candidates)
+        sitemap_page = await context.new_page()
+        while sitemap_queue and len(visited) + len(queue) < args.max_pages:
+            sitemap_url = sitemap_queue.pop(0)
+            try:
+                sitemap_url = normalize_url(sitemap_url)
+            except ValueError:
+                continue
+            if sitemap_url in sitemap_seen or not allowed_url(sitemap_url, allow, prefixes):
+                continue
+            sitemap_seen.add(sitemap_url)
+            try:
+                sitemap_response = await sitemap_page.goto(
+                    sitemap_url, wait_until="domcontentloaded", timeout=args.timeout_ms
+                )
+                if sitemap_response is None or sitemap_response.status >= 400:
+                    continue
+                xml_text = await sitemap_response.text()
+                if len(xml_text.encode("utf-8")) > 2_000_000:
+                    continue
+                root = ET.fromstring(xml_text)
+                for element in root.iter():
+                    if element.tag.rsplit("}", 1)[-1].lower() not in ("loc",):
+                        continue
+                    loc = (element.text or "").strip()
+                    if not loc:
+                        continue
+                    try:
+                        loc = normalize_url(loc)
+                    except ValueError:
+                        continue
+                    if not allowed_url(loc, allow, prefixes):
+                        continue
+                    if urlparse(loc).path.lower().endswith(".xml"):
+                        if len(sitemap_seen) + len(sitemap_queue) < 20:
+                            sitemap_queue.append(loc)
+                    else:
+                        enqueue_discovered(loc, 1, start)
+            except Exception:
+                continue
+        await sitemap_page.close()
 
         while queue and len(visited) < args.max_pages:
             url, depth, parent_url = queue.pop(0)
@@ -1465,6 +1518,11 @@ async def collect(args):
         "pagination_summary": {
             "candidate_count": sum(len(item.get("pagination") or []) for item in records),
             "link_count": sum(len(item.get("pagination_links") or []) for item in records),
+        },
+        "discovery_summary": {
+            "sitemap_candidates_checked": len(sitemap_seen),
+            "queued_pages_from_sitemaps_and_navigation": len(queued),
+            "discovery_methods": ["robots_sitemap_directives", "same_origin_sitemap_xml", "visible_navigation_links"],
         },
         "capture_options": {
             "module_discovery": "automatic_from_page_titles_headings_sections_and_navigation",
