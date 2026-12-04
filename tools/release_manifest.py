@@ -25,7 +25,8 @@ def one(root, pattern):
 
 def generate(root):
     win = one(root / 'windows', 'ZhixuAI-Setup-*-x64.exe')
-    chrome = one(root / 'chrome', '*.zip')
+    chrome = one(root / 'chrome', 'zhixu-ai-chrome-extension-v*.zip')
+    website_intelligence = one(root / 'chrome', 'zhixu-ai-website-intelligence-extension-v*.zip')
     metadata = (root / 'windows' / 'latest.yml').read_text(encoding='utf-8')
     # electron-builder emits these top-level fields; fail closed on other formats.
     fields = {}
@@ -53,7 +54,11 @@ def generate(root):
         raise ValueError('Invalid Chrome version')
     def info(p, v):
         return dict(file=p.name, version=v, size=p.stat().st_size, sha256=digest(p, 'sha256').hexdigest())
-    return dict(windows=info(win, version), chrome=info(chrome, cv))
+    return dict(
+        windows=info(win, version),
+        chrome=extension_info(chrome, 'Chrome grading extension'),
+        website_intelligence=extension_info(website_intelligence, 'Website Intelligence extension'),
+    )
 
 
 def verify(root):
