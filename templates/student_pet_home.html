@@ -25,6 +25,17 @@
 .ph-primary{width:100%;border:0;border-radius:14px;padding:13px;background:linear-gradient(100deg,#346cae,#28558e);color:#fff;font-weight:900}
 .ph-primary:disabled{opacity:.55;cursor:not-allowed}
 .ph-progress{height:10px;overflow:hidden;border-radius:999px;background:#d9c2a2}.ph-progress span{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#5d9fe5,#edaa51)}
+.pet-tier{margin-top:15px;padding:13px;border:1px solid #dfc8a9;border-radius:14px;background:#fff8ec}
+.pet-tier-head{display:flex;justify-content:space-between;gap:8px;align-items:center;color:#62462b;font-size:12px;font-weight:900}
+.pet-tier-head small{color:#92765a;font-size:11px;font-weight:700}
+.pet-tier-track{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;margin-top:12px}
+.pet-tier-step{min-width:0;text-align:center;color:#9b856c;font-size:10px}
+.pet-tier-dot{width:17px;height:17px;margin:0 auto 5px;border:2px solid #d8c5a8;border-radius:50%;background:#fff}
+.pet-tier-step.reached{color:#47734c;font-weight:900}.pet-tier-step.reached .pet-tier-dot{border-color:#70a879;background:#70a879;box-shadow:inset 0 0 0 3px #fff}
+.pet-tier-step.current{color:#285b95}.pet-tier-step.current .pet-tier-dot{border-color:#326eae;background:#326eae;box-shadow:0 0 0 3px #dceafb}
+.pet-tier-next{margin-top:10px;color:#80694f;font-size:11px;line-height:1.5}
+@media(max-width:420px){.pet-tier{padding:10px 8px}.pet-tier-step{font-size:9px}.pet-tier-track{gap:2px}}
+
 .ph-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
 .ph-stat{padding:11px;border:1px solid #e0c7a6;border-radius:13px;background:#f8ead7}.ph-stat small{display:block;color:#89745e;font-size:10px}.ph-stat b{display:block;margin-top:4px;color:#4b3927;font-size:19px}
 .ph-events{margin-top:14px;padding:18px;border:1px solid #dfc8a9;border-radius:18px;background:#f5e5d1}
@@ -33,6 +44,11 @@
 @media(max-width:700px){.ph-wrap{padding:10px}.ph-head{padding:15px;align-items:flex-start}.ph-head h2{font-size:19px}.ph-nav{flex-wrap:nowrap;overflow-x:auto}.ph-hero{grid-template-columns:1fr}.ph-stage{min-height:290px}.ph-stage-inner{min-height:280px}.ph-quick{grid-template-columns:1fr}.ph-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style>
 <div class="ph-wrap">
+  {% set art_tiers = [(1, '初生'), (3, '成长'), (6, '优秀'), (9, '进阶'), (13, '稀有'), (18, '精英'), (23, '史诗'), (28, '传说')] %}
+  {% set tier_state = namespace(current=art_tiers[0], next=None) %}
+  {% for tier in art_tiers %}{% if pet.level >= tier[0] %}{% set tier_state.current = tier %}{% elif tier_state.next is none %}{% set tier_state.next = tier %}{% endif %}{% endfor %}
+  {% if tier_state.next %}{% set tier_progress = (((pet.level - tier_state.current[0]) / (tier_state.next[0] - tier_state.current[0])) * 100)|int %}{% else %}{% set tier_progress = 100 %}{% endif %}
+
   <header class="ph-head">
     <div><div class="small fw-bold text-primary">ZHIXU AI · PET WORLD</div><h2 class="mt-1">我的 AI 宠物伙伴</h2><p class="ph-muted mt-1 mb-0">{{ school.name }} · {{ classroom.grade }} {{ classroom.name }} · 让成长留下温暖记录</p></div>
     <span class="ph-tag">学生专属 · 服务端记录</span>
@@ -70,6 +86,14 @@
       <div class="d-flex justify-content-between mt-3 mb-2"><b>Lv.{{ pet.level }}</b><span class="ph-muted">{{ pet.experience }} EXP</span></div>
       <div class="ph-progress" role="progressbar" aria-label="宠物成长进度" aria-valuenow="{{ progress_percent }}" aria-valuemin="0" aria-valuemax="100"><span style="width:{{ progress_percent }}%"></span></div>
       <p class="ph-muted mt-2 mb-3">{% if pet.level >= 50 %}已达到最高成长等级{% else %}距离下一级还需要 {{ experience_to_next }} 点经验{% endif %}</p>
+      <section class="pet-tier" aria-label="宠物八阶成长形态">
+        <div class="pet-tier-head"><span>八阶成长形态</span><small>当前：{{ tier_state.current[1] }} · Lv.{{ tier_state.current[0] }}+</small></div>
+        <div class="pet-tier-track">
+          {% for tier in art_tiers %}<div class="pet-tier-step{% if pet.level >= tier[0] %} reached{% endif %}{% if tier == tier_state.current %} current{% endif %}" aria-label="{{ tier[1] }}，{{ '已解锁' if pet.level >= tier[0] else '未解锁' }}"><span class="pet-tier-dot" aria-hidden="true"></span><span>{{ tier[1] }}</span></div>{% endfor %}
+        </div>
+        <div class="pet-tier-next">{% if tier_state.next %}下一形态：{{ tier_state.next[1] }} · Lv.{{ tier_state.next[0] }} 解锁（还需 {{ tier_state.next[0] - pet.level }} 级）{% else %}已解锁全部八阶形态，传说形态已开放{% endif %}</div>
+        <div class="ph-progress mt-2" role="progressbar" aria-label="下一宠物形态解锁进度" aria-valuenow="{{ tier_progress }}" aria-valuemin="0" aria-valuemax="100"><span style="width:{{ tier_progress }}%"></span></div>
+      </section>
       <form method="post" action="{{ url_for('student_pet') }}">
         <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
         <input type="hidden" name="action" value="care">
