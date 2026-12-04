@@ -233,6 +233,138 @@ def compare_manifests(current: dict, previous: dict) -> dict:
     }
 
 
+def generate_site_feature_backlog(manifest: dict) -> dict:
+    """Turn observed page evidence into a reviewable implementation backlog."""
+    tasks = []
+    records = [
+        item for item in manifest.get("records", [])
+        if item.get("source_url")
+    ]
+    for record in records:
+        url = record.get("source_url") or ""
+        title = record.get("title") or url
+        sections = record.get("sections") or []
+        headings = record.get("headings") or []
+        controls = record.get("controls") or []
+        assets = record.get("asset_metadata") or []
+        modules = record.get("content_modules") or []
+        categories = record.get("page_categories") or []
+        quality = record.get("quality") or {}
+        scroll = record.get("scroll_capture") or {}
+        page_evidence = {
+            "access_status": record.get("access_status"),
+            "site_level": record.get("site_level", 1),
+            "parent_url": record.get("parent_url"),
+            "module_names": modules[:30],
+            "category_names": categories[:20],
+            "heading_count": len(headings),
+            "section_count": len(sections),
+            "control_count": len(controls),
+            "asset_count": len(assets),
+            "quality_level": quality.get("level"),
+            "lazy_content_detected": bool(scroll.get("lazy_content_detected")),
+        }
+        actions = []
+        if record.get("access_status") != "captured" or quality.get("level") != "usable":
+            actions.append({
+                "type": "capture_quality",
+                "title": "复核页面采集质量",
+                "reason": quality.get("reason") or record.get("access_status") or "页面质量尚未确认",
+                "acceptance_criteria": [
+                    "页面在已授权范围内可正常访问",
+                    "页面标题、可见正文及主要结构已采集",
+                    "采集质量达到可用标准，或记录明确的不可访问原因",
+                ],
+            })
+        if modules or headings or sections:
+            actions.append({
+                "type": "page_structure",
+                "title": "整理页面栏目与内容结构",
+                "reason": "根据实际发现的栏目、标题和页面区域整理页面结构",
+                "acceptance_criteria": [
+                    "页面栏目和主要区域均有对应的结构说明",
+                    "栏目层级与页面父子关系经过复核",
+                    "未将未访问页面标记为已实现或已采集",
+                ],
+            })
+        if controls:
+            labels = list(dict.fromkeys(
+                str(item.get("label") or item.get("role") or item.get("tag") or "未命名控件")
+                for item in controls
+            ))[:30]
+            actions.append({
+                "type": "interaction_review",
+                "title": "复核页面交互控件",
+                "reason": "发现控件：" + "、".join(labels),
+                "acceptance_criteria": [
+                    "每个可见控件均有用途、状态和交互说明",
+                    "可能产生业务副作用的操作需人工确认，不自动执行",
+                    "只读展示、导航和低风险交互有明确验收结果",
+                ],
+            })
+        if assets:
+            types = sorted({str(item.get("asset_type") or item.get("kind") or "other") for item in assets})
+            actions.append({
+                "type": "asset_review",
+                "title": "复核页面素材及授权",
+                "reason": "发现资源类型：" + "、".join(types),
+                "acceptance_criteria": [
+                    "资源类型、引用页面和尺寸信息已整理",
+                    "确认素材使用许可或制定原创替代方案",
+                    "不直接复制未获授权的第三方素材",
+                ],
+            })
+        if scroll.get("lazy_content_detected"):
+            actions.append({
+                "type": "dynamic_content_review",
+                "title": "复核滚动加载内容",
+                "reason": "滚动过程中观察到页面内容增长",
+                "acceptance_criteria": [
+                    "记录滚动加载区域及触发方式",
+                    "确认新增内容已纳入页面结构清单",
+                    "明确采集步数上限内仍未覆盖的区域",
+                ],
+            })
+        if not actions:
+            actions.append({
+                "type": "manual_review",
+                "title": "人工确认页面功能范围",
+                "reason": "当前采集证据不足以生成更具体的功能任务",
+                "acceptance_criteria": [
+                    "确认页面用途和所属栏目",
+                    "补充必要的页面结构或交互说明",
+                ],
+            })
+        digest = hashlib.sha256(url.encode("utf-8")).hexdigest()[:12].upper()
+        for index, action in enumerate(actions, 1):
+            tasks.append({
+                "task_id": f"WSI-F-{digest}-{index:02d}",
+                "title": f"{action['title']}：{title[:100]}",
+                "task_type": action["type"],
+                "priority": "P1" if action["type"] == "capture_quality" else "P2",
+                "status": "needs_review",
+                "source_url": url,
+                "source_title": title,
+                "site_level": record.get("site_level", 1),
+                "parent_url": record.get("parent_url"),
+                "reason": action["reason"],
+                "acceptance_criteria": action["acceptance_criteria"],
+                "evidence": page_evidence,
+            })
+    counts = {}
+    for task in tasks:
+        counts[task["task_type"]] = counts.get(task["task_type"], 0) + 1
+    return {
+        "schema_version": 1,
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "source_page_count": len(records),
+        "task_count": len(tasks),
+        "task_type_counts": counts,
+        "tasks": tasks,
+        "notice": "根据本次已采集证据自动生成的待复核研发建议；不代表功能已经实现，也不会自动修改业务代码。",
+    }
+
+
 def generate_development_tasks(
     source_manifest: dict, target_manifest: dict | None = None, mapping: list | None = None
 ) -> dict:
@@ -1175,8 +1307,16 @@ async def collect(args):
             "Review licenses before using third-party visual assets; prefer original Zhixu AI assets.",
         ],
     }
+    development_backlog = generate_site_feature_backlog(manifest)
+    manifest["development_backlog_summary"] = {
+        "task_count": development_backlog["task_count"],
+        "task_type_counts": development_backlog["task_type_counts"],
+    }
     (out / "manifest.json").write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    (out / "development_tasks.json").write_text(
+        json.dumps(development_backlog, ensure_ascii=False, indent=2), encoding="utf-8"
     )
     if args.compare_to:
         previous = json.loads(Path(args.compare_to).resolve().read_text(encoding="utf-8"))
