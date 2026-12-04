@@ -77,6 +77,20 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         ):
             self.assertIn(token, source)
 
+    def test_completed_capture_jobs_support_one_click_feature_comparison(self):
+        app_source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        results_source = (ROOT / "templates" / "zhixu" / "website_intelligence_results.html").read_text(encoding="utf-8")
+        capture_source = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
+        self.assertIn("def website_intelligence_compare_jobs", app_source)
+        self.assertIn("def load_job_manifest(capture_job)", app_source)
+        self.assertIn("compare_site_features(source_manifest, target_manifest)", app_source)
+        self.assertIn("capture_job.worker_id == 'chrome-extension'", app_source)
+        self.assertIn("comparison_jobs=comparison_jobs", app_source)
+        self.assertIn("生成两站功能差异报告", results_source)
+        self.assertIn("csrf_token()", results_source)
+        self.assertIn("def compare_site_features(source_manifest: dict, target_manifest: dict)", capture_source)
+        self.assertIn("feature_gap_report.json", app_source)
+
     def test_ci_validates_and_packages_the_new_extension(self):
         workflow = (ROOT / ".github" / "workflows" / "ci-cd.yml").read_text(encoding="utf-8")
         self.assertIn("chrome-extension/website-intelligence/manifest.json", workflow)
