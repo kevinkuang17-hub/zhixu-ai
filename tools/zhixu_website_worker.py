@@ -46,7 +46,7 @@ METADATA_FIELDS = (
     "site_level", "parent_url", "hierarchy_path", "discovery_source",
     "content_modules", "selected_capture_modules",
     "navigation", "pagination", "pagination_links",
-    "navigation_summary", "pagination_summary",
+    "navigation_summary", "pagination_summary", "asset_summary",
     "layout_signature", "template_group",
     "scroll_capture", "interaction_inventory", "captured_states", "capture_scope",
     "readiness", "quality", "screenshot_reference", "screenshot_skipped_reason",
