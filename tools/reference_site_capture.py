@@ -705,12 +705,12 @@ async def collect(args):
         parser = robots_cache[base]
         return bool(parser and parser.can_fetch(args.user_agent, url))
 
-    queue = [(start, 0)]
+    queue = [(start, 0, "")]
     visited = set()
     queued = {start}
     records = []
 
-    def enqueue_discovered(candidate_url: str, depth: int) -> bool:
+    def enqueue_discovered(candidate_url: str, depth: int, parent_url: str = "") -> bool:
         """Add one canonical, authorized URL once; bound pending work to prevent queue floods."""
         if depth > args.max_depth or len(visited) + len(queue) >= args.max_pages:
             return False
@@ -723,7 +723,7 @@ async def collect(args):
         if not allowed_url(canonical, allow, prefixes):
             return False
         queued.add(canonical)
-        queue.append((canonical, depth))
+        queue.append((canonical, depth, parent_url))
         return True
 
     class CaptureCancelled(RuntimeError):
@@ -809,7 +809,7 @@ async def collect(args):
             input()
 
         while queue and len(visited) < args.max_pages:
-            url, depth = queue.pop(0)
+            url, depth, parent_url = queue.pop(0)
             url = normalize_url(url)
             if url in visited or not allowed_url(url, allow, prefixes):
                 continue
@@ -834,6 +834,10 @@ async def collect(args):
                 observed = await _page_inventory(page, url, allow, prefixes, resource_scopes)
                 observed["readiness"] = readiness
                 observed["scroll_capture"] = scroll_capture
+                observed["site_level"] = depth + 1
+                observed["parent_url"] = redact_route_url(parent_url) if parent_url else ""
+                observed["hierarchy_path"] = [redact_route_url(parent_url), redact_route_url(url)] if parent_url else [redact_route_url(url)]
+                observed["discovery_source"] = "start_url" if not parent_url else "internal_link_or_safe_interaction"
                 structure_counts = {
                     "headings": len(observed.get("headings") or []),
                     "sections": len(observed.get("sections") or []),
@@ -914,7 +918,7 @@ async def collect(args):
                                 await page.goto(url, wait_until="domcontentloaded", timeout=args.timeout_ms)
                                 continue
                             if current_url != url and depth < args.max_depth and current_url not in visited:
-                                enqueue_discovered(current_url, depth + 1)
+                                enqueue_discovered(current_url, depth + 1, url)
                             state_key = hashlib.sha256(
                                 f"{url}|{candidate['dom_index']}|{candidate.get('label','')}".encode("utf-8")
                             ).hexdigest()[:10]
@@ -963,13 +967,13 @@ async def collect(args):
                     json.dumps(observed, ensure_ascii=False, indent=2), encoding="utf-8"
                 )
                 discovered_links = observed.pop("_queue_links", [])
-                observed = _apply_capture_module_selection(observed, list(getattr(args, 'capture_modules', None) or ['全站页面结构']))
+                observed['selected_capture_modules'] = ['auto_detected_from_site_content']
                 records.append(observed)
                 report_progress(url)
                 if depth < args.max_depth:
                     for target in discovered_links:
                         if target not in visited:
-                            enqueue_discovered(target, depth + 1)
+                            enqueue_discovered(target, depth + 1, url)
             except CaptureCancelled:
                 raise
             except Exception as exc:
@@ -981,11 +985,31 @@ async def collect(args):
         await context.close()
         await browser.close()
 
+    detected_modules = {}
+    for item in records:
+        if item.get("access_status") not in ("captured", "capture_incomplete"):
+            continue
+        labels = item.get("page_categories") or ["未分类"]
+        for label in labels:
+            entry = detected_modules.setdefault(label, {"page_count": 0, "examples": []})
+            entry["page_count"] += 1
+            if len(entry["examples"]) < 5 and item.get("source_url"):
+                entry["examples"].append({"title": item.get("title") or "", "url": item["source_url"]})
+    hierarchy = [{
+        "url": item.get("source_url", ""), "title": item.get("title", ""),
+        "level": item.get("site_level", 1), "parent_url": item.get("parent_url", ""),
+        "categories": item.get("page_categories", []),
+        "discovery_source": item.get("discovery_source", "unknown"),
+    } for item in records if item.get("source_url")]
+
     manifest = {
         "schema_version": 2,
         "created_at": datetime.now(timezone.utc).isoformat(),
         "start_url": redact_route_url(start), "allowed_origins": sorted(allow),
         "page_count": len(records),
+        "site_hierarchy": hierarchy,
+        "detected_modules": detected_modules,
+        "hierarchy_summary": {"max_level": max([item.get("site_level", 1) for item in records] or [0]), "module_count": len(detected_modules)},
         "capture_options": {
             "probe_interactions": bool(args.probe_interactions),
             "max_interactions": args.max_interactions,
