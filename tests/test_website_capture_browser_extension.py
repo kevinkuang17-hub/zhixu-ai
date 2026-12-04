@@ -106,7 +106,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
     def test_pagination_inventory_covers_numbered_and_data_href_controls(self):
         source = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
         for token in (
-            "[aria-label*=\\\"page\\\" i]", "[data-page][data-href]",
+            "pagination = [...document.querySelectorAll(", "[data-page][data-href]",
             "el.getAttribute('data-href')", "page:el.getAttribute('data-page')",
             "slice(0,160).map(el=>({",
         ):
