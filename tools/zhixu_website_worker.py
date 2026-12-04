@@ -45,6 +45,8 @@ METADATA_FIELDS = (
     "text_blocks", "dom_elements", "asset_metadata", "viewport", "document_height",
     "site_level", "parent_url", "hierarchy_path", "discovery_source",
     "content_modules", "selected_capture_modules",
+    "navigation", "pagination", "pagination_links",
+    "navigation_summary", "pagination_summary",
     "scroll_capture", "interaction_inventory", "captured_states", "capture_scope",
     "readiness", "quality", "screenshot_reference", "screenshot_skipped_reason",
 )
