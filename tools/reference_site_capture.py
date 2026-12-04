@@ -176,6 +176,8 @@ def _load_capture_checkpoint(path, expected_scope, allow, prefixes, max_pages, m
             return None
         visited = set()
         for value in payload.get("visited", []):
+            if len(visited) >= max_pages:
+                break
             try:
                 url = normalize_url(value)
             except (TypeError, ValueError):
@@ -183,6 +185,7 @@ def _load_capture_checkpoint(path, expected_scope, allow, prefixes, max_pages, m
             if allowed_url(url, allow, prefixes):
                 visited.add(url)
         queue = []
+        pending_urls = set()
         for item in payload.get("queue", []):
             if not isinstance(item, (list, tuple)) or len(item) != 3:
                 continue
@@ -196,10 +199,12 @@ def _load_capture_checkpoint(path, expected_scope, allow, prefixes, max_pages, m
                 not allowed_url(url, allow, prefixes)
                 or (parent and not allowed_url(parent, allow, prefixes))
                 or depth < 0 or depth > max_depth
-                or url in visited or len(queue) >= max_pages
+                or url in visited or url in pending_urls
+                or len(visited) + len(queue) >= max_pages
             ):
                 continue
             queue.append((url, depth, parent))
+            pending_urls.add(url)
         records = [
             item for item in payload.get("records", [])
             if isinstance(item, dict)
