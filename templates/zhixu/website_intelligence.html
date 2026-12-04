@@ -172,7 +172,9 @@
       const registered=[...targetSelect.options].some(option=>option.value && option.textContent===origin);
       const pages=Math.max(1,Math.min(100,Number(data.get('max_pages')||30)));
       const depth=Math.max(0,Math.min(5,Number(data.get('max_depth')||2)));
-      const request=String(data.get('request')||'').toLowerCase();\n      const categories=[['产品与功能',['产品','功能','product','feature']],['帮助与文档',['帮助','文档','教程','help','docs','guide']],['导航与页面结构',['全部','全站','页面','导航','结构','site','all']],['媒体与资源',['图片','视频','素材','资源','image','media','asset']],['交互与表单',['交互','控件','弹窗','表单','interaction','ui']]];\n      const selected=categories.filter(item=>item[1].some(keyword=>request.includes(keyword))).map(item=>item[0]);\n      result.textContent='采集计划：网站源 '+origin+'；入口路径 '+(url.pathname||'/')+'；页面上限 '+pages+'；发现深度 '+depth+'；需求分类 '+(selected.join('、')||'通用页面结构')+'。'+(registered?'该网站已登记，可在②选择站点创建任务。':'该域名尚未登记：请先在①完成授权登记，并将入口路径加入允许路径前缀。')+' 实际页面清单将在浏览器发现引擎运行后生成；仅采集同一已授权域名和路径范围，跨域链接列为待授权站点。';
+      const request=String(data.get('request')||'').toLowerCase();
+      const categories=[['产品与功能',['产品','功能','product','feature']],['帮助与文档',['帮助','文档','教程','help','docs','guide']],['导航与页面结构',['全部','全站','页面','导航','结构','site','all']],['媒体与资源',['图片','视频','素材','资源','image','media','asset']],['交互与表单',['交互','控件','弹窗','表单','interaction','ui']]];
+      const selected=categories.filter(item=>item[1].some(keyword=>request.includes(keyword))).map(item=>item[0]);\n      result.textContent='采集计划：网站源 '+origin+'；入口路径 '+(url.pathname||'/')+'；页面上限 '+pages+'；发现深度 '+depth+'；需求分类 '+(selected.join('、')||'通用页面结构')+'。'+(registered?'该网站已登记，可在②选择站点创建任务。':'该域名尚未登记：请先在①完成授权登记，并将入口路径加入允许路径前缀。')+' 实际页面清单将在浏览器发现引擎运行后生成；仅采集同一已授权域名和路径范围，跨域链接列为待授权站点。';
       if(!registered){
         document.querySelector('#wsi-target-form [name="origin"]').value=origin;
         document.querySelector('#wsi-target-form [name="path_prefixes"]').value=url.pathname && url.pathname!=='/'?url.pathname:'/';
