@@ -84,6 +84,13 @@
         <div class="wsi-result-muted" style="margin-top:7px">页面指纹：<code>{{ page.fingerprint or '—' }}</code></div>
       </div>
       <div>
+        <div class="wsi-section-title">页面模块分类</div>
+        <div class="wsi-chip-list">
+          {% for category in page.metadata.get('page_categories', ['尚未分类']) %}
+            <span class="wsi-chip">{{ category }}</span>
+          {% endfor %}
+        </div>
+        <div class="wsi-result-muted">分类方式：{{ '关键词规则初步识别' if page.metadata.get('classification_method') == 'keyword_rules_v1' else '旧版记录 / 未分类' }}；分类仅用于整理页面目录，建议人工复核。</div>
         <div class="wsi-section-title">采集质量</div>
         {% set quality = page.metadata.get('quality', {}) %}
         {% set counts = quality.get('counts', {}) %}
