@@ -120,6 +120,17 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("capture_report_available=capture_report_available", backend)
         self.assertIn("下载采集质量报告", template)
 
+    def test_checkpoint_saves_discovered_frontier_after_page_inventory(self):
+        source = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
+        start = source.index("records.append(observed)")
+        end = source.index("except CaptureCancelled:", start)
+        page_block = source[start:end]
+        self.assertLess(
+            page_block.index("enqueue_discovered(target"),
+            page_block.index("report_progress(url)"),
+        )
+        self.assertIn("temporary_path.replace(checkpoint_path)", source)
+
     def test_capture_checkpoint_round_trip_and_scope_validation(self):
         from tools import reference_site_capture as capture
         allowed = {"https://example.test"}
