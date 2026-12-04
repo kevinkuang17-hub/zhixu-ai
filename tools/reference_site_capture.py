@@ -454,41 +454,6 @@ def _derive_content_modules(record: dict) -> list[str]:
     return result
 
 
-def _apply_capture_module_selection(record: dict, selected_modules: list[str]) -> dict:
-    """Keep full inventory only for selected page categories; retain safe link graph for discovery."""
-    selected = set(selected_modules or ['全站页面结构'])
-    if '全站页面结构' in selected:
-        record['selected_capture_modules'] = ['全站页面结构']
-        return record
-    category_map = {
-        '宠物与成长档案': '宠物与成长', '商城与商品': '商城与商品',
-        '排行榜与竞赛': '排行榜与竞赛', '社区与互动': '社区与互动',
-        '教师与班级管理': '教师与班级管理', '学生与学习任务': '学生与学习任务',
-        '家长与家庭管理': '家长与家庭管理', '帮助与文档': '帮助与文档',
-    }
-    matched = any(category_map.get(module) in (record.get('page_categories') or []) for module in selected if module in category_map)
-    base = {'title', 'source_url', 'captured_at', 'access_status', 'capture_scope',
-            'page_categories', 'classification_method', 'quality', 'readiness',
-            'links', 'external_links', 'selected_capture_modules'}
-    detail = set()
-    if matched:
-        detail.update({'headings', 'sections', 'controls', 'design_tokens', 'text_blocks',
-                       'dom_elements', 'asset_metadata', 'viewport', 'document_height',
-                       'scroll_capture', 'interaction_inventory', 'captured_states',
-                       'screenshot_reference', 'screenshot_skipped_reason'})
-    if '图片及媒体素材' in selected:
-        detail.add('asset_metadata')
-    if '交互控件与弹窗' in selected:
-        detail.update({'controls', 'interaction_inventory', 'captured_states'})
-    if '页面设计参数' in selected:
-        detail.update({'design_tokens', 'viewport', 'document_height'})
-    allowed = base | detail
-    filtered = {key: value for key, value in record.items() if key in allowed}
-    filtered['selected_capture_modules'] = sorted(selected)
-    filtered['module_detail_included'] = bool(detail)
-    return filtered
-
-
 async def _page_inventory(
     page, url: str, allow: set[str], prefixes: tuple[str, ...],
     resource_scopes: dict[str, tuple[str, ...]],
