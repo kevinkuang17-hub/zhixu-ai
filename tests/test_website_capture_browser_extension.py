@@ -91,6 +91,18 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("def compare_site_features(source_manifest: dict, target_manifest: dict)", capture_source)
         self.assertIn("feature_gap_report.json", app_source)
 
+    def test_feature_gap_comparison_covers_structure_navigation_assets_and_quality(self):
+        source = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
+        for token in (
+            'fields = ("headings", "sections", "navigation", "controls", "assets", "modules")',
+            'elif field == "sections":',
+            'elif field == "navigation":',
+            'elif field == "assets":',
+            '"target_capture_incomplete": target_incomplete',
+            'target_quality.get("level")',
+        ):
+            self.assertIn(token, source)
+
     def test_ci_validates_and_packages_the_new_extension(self):
         workflow = (ROOT / ".github" / "workflows" / "ci-cd.yml").read_text(encoding="utf-8")
         self.assertIn("chrome-extension/website-intelligence/manifest.json", workflow)
