@@ -1,0 +1,55 @@
+const $=id=>document.getElementById(id);
+let activeTab=null;
+async function init(){
+  const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
+  activeTab=tab;
+  const u=new URL(tab.url||"about:blank");
+  $("page").textContent=u.protocol==="https:"?u.origin+u.pathname:"当前页面不支持采集";
+  $("capture").disabled=!/^https:$/.test(u.protocol);
+}
+$("capture").addEventListener("click",async()=>{
+  if(!$("demo").checked||!$("authorize").checked){$("status").textContent="请先确认演示数据和访问授权。";return;}
+  $("capture").disabled=true;$("status").textContent="正在读取页面结构…";
+  try{
+    const result=await chrome.scripting.executeScript({
+      target:{tabId:activeTab.id},
+      func:()=>{
+        const redact=s=>String(s||"").replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi,"[redacted-email]").replace(/(?<!\w)\+?\d[\d ()-]{7,}\d(?!\w)/g,"[redacted-phone]").replace(/\b\d{6,}\b/g,"[redacted-number]").slice(0,160);
+        const cleanUrl=(raw)=>{
+          try{
+            const u=new URL(raw,location.href);
+            if(u.origin!==location.origin||u.protocol!=="https:")return null;
+            [...u.searchParams.keys()].forEach(k=>{if(/password|token|secret|authorization|cookie|session|email|phone|student|parent|teacher|user|account|csrf|credential|(^id$|_id$)/i.test(k))u.searchParams.delete(k)});
+            u.hash="";
+            u.pathname=u.pathname.replace(/\/(?:\d{3,}|[0-9a-f]{8}-[0-9a-f-]{27,})(?=\/|$)/ig,"/{id}");
+            return u.toString();
+          }catch(_){return null}
+        };
+        const visible=e=>!!(e.getClientRects().length&&getComputedStyle(e).visibility!=="hidden"&&getComputedStyle(e).display!=="none");
+        const label=e=>redact(e.getAttribute("aria-label")||e.getAttribute("title")||e.innerText||e.textContent||"");
+        const headings=[...document.querySelectorAll("h1,h2,h3,[role=heading]")].filter(visible).slice(0,100).map(label).filter(Boolean);
+        const sections=[...document.querySelectorAll("main,header,nav,aside,section,article,[role=main],[role=region]")].filter(visible).slice(0,100).map(e=>({tag:e.tagName.toLowerCase(),role:e.getAttribute("role")||"",heading:label(e.querySelector("h1,h2,h3,[role=heading]"))}));
+        const controls=[...document.querySelectorAll("button,[role=button],[role=tab],[aria-haspopup],[aria-controls],[aria-expanded]")].filter(visible).slice(0,150).map(e=>({tag:e.tagName.toLowerCase(),role:e.getAttribute("role")||"",label:label(e),type:e.getAttribute("type")||"",disabled:!!e.disabled,inside_form:!!e.closest("form"),has_popup:!!e.getAttribute("aria-haspopup"),controls:e.getAttribute("aria-controls")||"",expanded:e.getAttribute("aria-expanded")}));
+        const links=[...document.querySelectorAll("a[href]")].filter(visible).slice(0,150).map(e=>({href:cleanUrl(e.href),label:label(e)})).filter(e=>e.href);
+        const assets=[...document.querySelectorAll("img,video,source")].filter(visible).slice(0,200).map(e=>{const raw=e.currentSrc||e.src||e.getAttribute("src")||"";let u=null;try{const x=new URL(raw,location.href);if(x.protocol==="https:")u=x.origin===location.origin?cleanUrl(x.href):x.origin}catch(_){}return {kind:e.tagName.toLowerCase(),url:u,origin:u?new URL(u).origin:"",width:e.naturalWidth||e.videoWidth||e.width||0,height:e.naturalHeight||e.videoHeight||e.height||0,alt:redact(e.getAttribute("alt")||"")}}).filter(x=>x.url);
+        const style=getComputedStyle(document.body);
+        return {
+          source_url:cleanUrl(location.href),title:redact(document.title),
+          headings,sections,controls,links,asset_metadata:assets,
+          viewport:{width:innerWidth,height:innerHeight,device_scale_factor:devicePixelRatio},
+          document_height:document.documentElement.scrollHeight,
+          design_tokens:{body_font_family:style.fontFamily,body_font_size:style.fontSize,body_background_color:style.backgroundColor,body_text_color:style.color},
+          capture_scope:"visible_semantic_metadata_only"
+        };
+      }
+    });
+    const page=result&&result[0]&&result[0].result;
+    if(!page||!page.source_url)throw new Error("页面读取失败或页面路径不在安全范围内");
+    $("status").textContent="页面结构已读取，正在安全提交到知序 AI…";
+    const saved=await chrome.runtime.sendMessage({type:"zhixu-wsi-upload",page});
+    if(!saved||!saved.ok)throw new Error(saved&&saved.error||"提交失败");
+    $("status").textContent="采集完成！\n任务："+saved.job_key+"\n已保存 "+saved.page_count+" 个页面记录。";
+  }catch(e){$("status").textContent="采集失败："+(e&&e.message||String(e));}
+  finally{$("capture").disabled=false;}
+});
+init().catch(e=>{$("page").textContent="无法读取当前页面";$("status").textContent=String(e)});
