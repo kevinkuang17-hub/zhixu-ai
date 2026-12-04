@@ -73,6 +73,7 @@
       <div><h3>自动识别的网站层级</h3><div class="wsi-result-muted">层级由入口页及实际发现的站内链接关系计算；模块名称取自网站真实页面标题、栏目标题和导航文字，不使用固定业务模块清单。</div></div>
       <span class="wsi-pill">{{ module_index.items|length }} 个动态模块</span>
     </div>
+    <div id="wsi-hierarchy-tree" class="wsi-list" style="margin-top:12px"></div>
     <div class="wsi-chip-list" style="margin-top:10px">
       {% for module_name in module_index.items %}
         <span class="wsi-chip">{{ module_name }}</span>
@@ -131,9 +132,12 @@
       <div>
         <div class="wsi-section-title">本网站自动识别的栏目 / 模块</div>
         <div class="wsi-chip-list">
-          {% for category in page.metadata.get('page_categories', ['尚未分类']) %}
-            <span class="wsi-chip">{{ category }}</span>
+          {% for module_name in page.metadata.get('content_modules', []) %}
+            <span class="wsi-chip">{{ module_name }}</span>
           {% endfor %}
+          {% if not page.metadata.get('content_modules') %}
+            <span class="wsi-chip">尚未提取到栏目名称</span>
+          {% endif %}
         </div>
         <div class="wsi-result-muted">分类方式：{{ '关键词规则初步识别' if page.metadata.get('classification_method') == 'keyword_rules_v1' else '旧版记录 / 未分类' }}；分类仅用于整理页面目录，建议人工复核。</div>
         <div class="wsi-section-title">采集质量</div>
@@ -224,6 +228,32 @@
   const count=document.getElementById('wsi-filter-count');
   const cards=[...document.querySelectorAll('.wsi-capture-page')];
   const graph=document.getElementById('wsi-graph-content');
+  const hierarchyTree=document.getElementById('wsi-hierarchy-tree');
+  if(hierarchyTree){
+    const nodes=new Map();
+    cards.forEach(function(card){
+      const url=card.dataset.sourceUrl||'';
+      if(!url)return;
+      let modules=[];try{modules=JSON.parse(card.dataset.contentModules||'[]');}catch(_){modules=[];}
+      nodes.set(url,{url:url,title:card.querySelector('h3')?.textContent||url,parent:card.dataset.parentUrl||'',level:Number(card.dataset.level||1),modules:modules,children:[]});
+    });
+    const roots=[];
+    nodes.forEach(function(node){const parent=nodes.get(node.parent);if(parent&&parent.url!==node.url)parent.children.push(node);else roots.push(node);});
+    const renderNode=function(node,trail){
+      const li=document.createElement('li');li.style.margin='5px 0';
+      const row=document.createElement('div');row.style.display='flex';row.style.flexWrap='wrap';row.style.gap='7px';row.style.alignItems='center';
+      const level=document.createElement('span');level.className='wsi-chip';level.textContent='L'+node.level;
+      const title=document.createElement('strong');title.textContent=node.title;
+      const modules=document.createElement('span');modules.className='wsi-result-muted';modules.textContent=node.modules.slice(0,3).join(' · ');
+      const link=document.createElement('a');link.href=node.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='打开页面';
+      row.append(level,title,modules,link);li.appendChild(row);
+      if(node.children.length){const ul=document.createElement('ul');ul.className='wsi-list';node.children.forEach(function(child){if(!trail.has(child.url))ul.appendChild(renderNode(child,new Set([...trail,child.url])));});li.appendChild(ul);}
+      return li;
+    };
+    if(!roots.length&&nodes.size){hierarchyTree.textContent='页面之间存在循环或父级缺失，以下层级无法完整展示。';}
+    else{const list=document.createElement('ul');list.className='wsi-list';roots.forEach(function(node){list.appendChild(renderNode(node,new Set([node.url])));});hierarchyTree.appendChild(list);}
+    if(!nodes.size)hierarchyTree.textContent='暂无已采集页面层级数据。';
+  }
   const graphSummary=document.getElementById('wsi-graph-summary');
   if(graph&&graphSummary){
     const captured=new Map();
