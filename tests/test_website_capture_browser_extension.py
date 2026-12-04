@@ -103,6 +103,22 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         ):
             self.assertIn(token, source)
 
+    def test_modal_snapshots_capture_dialog_content_and_control_inventory(self):
+        source = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
+        for token in (
+            "[data-radix-dialog-content]", "text_preview:",
+            "link_count:", "bounds:", "controls:",
+            "aria-labelledby",
+        ):
+            self.assertIn(token, source)
+
+    def test_manifest_builds_nested_hierarchy_tree_from_observed_parent_urls(self):
+        source = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
+        self.assertIn("def _build_site_hierarchy(records: list[dict])", source)
+        self.assertIn("parent = nodes.get(parent_url)", source)
+        self.assertIn('"children": []', source)
+        self.assertIn('"site_hierarchy_tree": hierarchy_tree', source)
+
     def test_pagination_inventory_covers_numbered_and_data_href_controls(self):
         source = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
         for token in (
