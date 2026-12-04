@@ -493,7 +493,7 @@ jobs:
           (cd "$EXT_DIR" && zip -qr "../../dist/zhixu-ai-chrome-extension-v${VERSION}.zip" .)
           (cd "$WSI_DIR" && zip -qr "../../dist/zhixu-ai-website-intelligence-extension-v${WSI_VERSION}.zip" .)
           sha256sum dist/*.zip > dist/SHA256SUMS.txt
-          unzip -t dist/*.zip
+          for archive in dist/*.zip; do unzip -t "$archive"; done
       - name: Upload Chrome extension build
         uses: actions/upload-artifact@v4
         with:
