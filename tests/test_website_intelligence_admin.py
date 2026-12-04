@@ -49,6 +49,7 @@ class WebsiteIntelligenceAdminContractTests(unittest.TestCase):
             "website_intelligence_results_page",
             "website_intelligence_manifest_download",
             "website_intelligence_artifact_api",
+            "website_intelligence_browser_capture_api",
         ):
             block = function_source(self.sys_source, name)
             self.assertIn("if current_user.role != 'admin':", block)
@@ -94,7 +95,7 @@ class WebsiteIntelligenceAdminContractTests(unittest.TestCase):
             "X-CSRF-Token", "/api/admin/website-intelligence/targets",
             "/api/admin/website-intelligence/jobs", "data-disable-target",
             "demo_data_confirmed", "screenshots_enabled", "不含真实学生、家长或教师个人信息",
-            "尚未连接浏览器 Worker", "取消排队",
+            "Chrome 扩展在你正常登录参考网站后", "取消排队",
         ):
             self.assertIn(token, self.template)
         self.assertIn("zhixu_website_intelligence_center", self.admin_home)
