@@ -8234,7 +8234,9 @@ def website_intelligence_browser_capture_api():
         max_pages=1, max_depth=0, probe_interactions=False,
         screenshots_enabled=False, demo_data_confirmed=True,
         status='succeeded', progress_total=1, progress_completed=1,
-        attempt_count=0, started_at=now, finished_at=now,
+        attempt_count=0, worker_id='chrome-extension',
+        manifest_key='mysql:browser-capture',
+        started_at=now, finished_at=now,
         created_at=now, updated_at=now,
     )
     db.session.add(row)
