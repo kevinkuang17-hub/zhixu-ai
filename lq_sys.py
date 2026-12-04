@@ -3526,6 +3526,7 @@ def _wsi_target_payload(row):
         'authorization_expires_at': row.authorization_expires_at.isoformat()
             if row.authorization_expires_at else None,
         'is_active': bool(row.is_active),
+        'is_deleted': bool(getattr(row, 'is_deleted', False)),
         'is_expired': bool(row.authorization_expires_at and row.authorization_expires_at < A.get_local_now()),
         'is_usable': bool(row.is_active and (not row.authorization_expires_at or row.authorization_expires_at >= A.get_local_now())),
         'created_at': row.created_at.isoformat() if row.created_at else None,
@@ -3563,7 +3564,7 @@ def website_intelligence_targets_api():
     if current_user.role != 'admin':
         abort(403)
     if request.method == 'GET':
-        rows = ZhixuWebsiteCaptureTarget.query.order_by(
+        rows = ZhixuWebsiteCaptureTarget.query.filter_by(is_deleted=False).order_by(
             ZhixuWebsiteCaptureTarget.created_at.desc(),
             ZhixuWebsiteCaptureTarget.id.desc()
         ).limit(100).all()
@@ -3589,22 +3590,25 @@ def website_intelligence_targets_api():
             return jsonify(ok=False, error='authorization_expired'), 400
     existing = ZhixuWebsiteCaptureTarget.query.filter_by(origin=origin).first()
     if existing:
+        was_deleted = bool(getattr(existing, 'is_deleted', False))
         was_expired = bool(existing.authorization_expires_at and existing.authorization_expires_at < A.get_local_now())
-        if not existing.is_active or was_expired:
+        if was_deleted or not existing.is_active or was_expired:
             existing.path_prefixes_json = json.dumps(prefixes, ensure_ascii=False)
             existing.authorization_note = authorization_note
             existing.authorization_expires_at = expiry
             existing.is_active = True
+            existing.is_deleted = False
             existing.updated_at = A.get_local_now()
             db.session.commit()
-            A.audit('reactivate', 'website_capture_target', target=origin,
+            A.audit('restore' if was_deleted else 'reactivate', 'website_capture_target', target=origin,
                     detail='重新确认授权并启用参考站点；路径范围 %s' % ','.join(prefixes))
-            return jsonify(ok=True, reactivated=True, target=_wsi_target_payload(existing)), 200
+            return jsonify(ok=True, reactivated=True, restored=was_deleted,
+                           target=_wsi_target_payload(existing)), 200
         return jsonify(ok=True, duplicate=True, target=_wsi_target_payload(existing)), 200
     row = ZhixuWebsiteCaptureTarget(
         origin=origin, path_prefixes_json=json.dumps(prefixes, ensure_ascii=False),
         authorization_note=authorization_note, authorization_expires_at=expiry,
-        is_active=True, created_by_id=current_user.id,
+        is_active=True, is_deleted=False, created_by_id=current_user.id,
         created_at=A.get_local_now(), updated_at=A.get_local_now()
     )
     db.session.add(row)
@@ -3650,6 +3654,48 @@ def website_intelligence_deactivate_target_api(target_id):
     return jsonify(ok=True, cancelled_jobs=len(queued),
                    cancel_requested_jobs=len(running),
                    target=_wsi_target_payload(target))
+
+
+@app.route('/api/admin/website-intelligence/targets/<int:target_id>', methods=['DELETE'])
+@login_required
+def website_intelligence_delete_target_api(target_id):
+    """Hide an authorized target while retaining historical jobs and capture results."""
+    if current_user.role != 'admin':
+        abort(403)
+    target = ZhixuWebsiteCaptureTarget.query.filter_by(
+        id=target_id, is_deleted=False
+    ).with_for_update().first()
+    if target is None:
+        abort(404)
+
+    now = A.get_local_now()
+    queued = ZhixuWebsiteCaptureJob.query.filter_by(
+        target_id=target.id, status='queued').all()
+    running = ZhixuWebsiteCaptureJob.query.filter_by(
+        target_id=target.id, status='running').all()
+    for job in queued:
+        job.status = 'cancelled'
+        job.error_code = 'target_deleted'
+        job.error_summary = '授权站点已从登记列表删除，排队任务已取消。'
+        job.finished_at = now
+        job.updated_at = now
+        job.next_attempt_at = None
+        job.worker_id = None
+        job.lease_expires_at = None
+    for job in running:
+        job.cancel_requested_at = now
+        job.updated_at = now
+
+    target.is_active = False
+    target.is_deleted = True
+    target.updated_at = now
+    db.session.commit()
+    A.audit('delete', 'website_capture_target', target=target.origin,
+            detail='逻辑删除授权站点；历史任务和结果保留；取消排队任务 %s 个；请求停止执行中任务 %s 个' % (len(queued), len(running)))
+    return jsonify(
+        ok=True, deleted=True, historical_jobs_retained=True,
+        cancelled_jobs=len(queued), cancel_requested_jobs=len(running),
+    )
 
 
 @app.route('/api/admin/website-intelligence/jobs', methods=['GET', 'POST'])
