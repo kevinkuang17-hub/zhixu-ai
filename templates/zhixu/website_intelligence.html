@@ -130,6 +130,15 @@
   const jobBody=document.getElementById('wsi-job-rows');
   const targetSelect=document.getElementById('wsi-target-select');
   const message=document.getElementById('wsi-message');
+  const suggestedOrigin=new URLSearchParams(location.search).get('suggest_origin');
+  const suggestedPath=new URLSearchParams(location.search).get('suggest_path');
+  if(suggestedOrigin){
+    document.querySelector('#wsi-target-form [name="origin"]').value=suggestedOrigin;
+    document.querySelector('#wsi-target-form [name="path_prefixes"]').value=suggestedPath||'/';
+    document.querySelector('#wsi-target-form [name="initial_start_url"]').value=suggestedOrigin+(suggestedPath&&suggestedPath!=='/'?suggestedPath:'/');
+    document.querySelector('#wsi-target-form [name="authorization_note"]').focus();
+    say('已填入发现的关联网站。请核实授权依据、路径范围和测试数据声明后，手动提交登记。',false);
+  }
   const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const say=(value,bad)=>{message.textContent=value;message.style.color=bad?'#b42318':'';};
   async function api(url,method='GET',data){
