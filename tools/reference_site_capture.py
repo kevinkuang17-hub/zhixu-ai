@@ -441,7 +441,7 @@ def _derive_content_modules(record: dict) -> list[str]:
     result = []
     seen = set()
     for value in candidates:
-        clean = re.sub(r'\\s+', ' ', value).strip(' -|·:：')
+        clean = re.sub(r'\s+', ' ', value).strip(' -|·:：')
         key = clean.casefold()
         if len(clean) < 2 or key in seen or key in ignored:
             continue
