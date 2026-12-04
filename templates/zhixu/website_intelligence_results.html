@@ -214,6 +214,26 @@
             <li>{{ section.get('tag','') }}{% if section.get('role') %} · {{ section.get('role') }}{% endif %}{% if section.get('heading') %} · {{ section.get('heading') }}{% endif %}</li>
           {% endfor %}
         </ul>
+        <div class="wsi-section-title">网站导航结构</div>
+        <div class="wsi-result-muted">识别导航区域 {{ page.metadata.get('navigation_summary', {}).get('landmark_count', page.metadata.get('navigation', [])|length) }} 个；导航链接 {{ page.metadata.get('navigation_summary', {}).get('link_count', 0) }} 条。</div>
+        <ul class="wsi-list">
+          {% for nav in page.metadata.get('navigation', [])[:20] %}
+            <li>{{ nav.get('label') or ('导航区域 ' ~ loop.index) }}
+              {% if nav.get('links') %}
+                — {% for item in nav.get('links', [])[:12] %}{{ item.get('label') or '未命名链接' }}{% if not loop.last %}、{% endif %}{% endfor %}
+              {% endif %}
+            </li>
+          {% endfor %}
+          {% if not page.metadata.get('navigation') %}<li>没有识别到语义导航区域。</li>{% endif %}
+        </ul>
+        <div class="wsi-section-title">分页与列表翻页</div>
+        <div class="wsi-result-muted">发现分页候选 {{ page.metadata.get('pagination_summary', {}).get('candidate_count', page.metadata.get('pagination', [])|length) }} 个；可跟进的分页链接 {{ page.metadata.get('pagination_summary', {}).get('link_count', page.metadata.get('pagination_links', [])|length) }} 条。</div>
+        <ul class="wsi-list">
+          {% for item in page.metadata.get('pagination', [])[:30] %}
+            <li>{{ item.get('label') or item.get('rel') or '分页控件' }}{% if item.get('current') %} · 当前页{% endif %}{% if item.get('disabled') %} · 已禁用{% endif %}</li>
+          {% endfor %}
+          {% if not page.metadata.get('pagination') %}<li>未识别到标准分页控件；自定义加载更多可能需要人工复核。</li>{% endif %}
+        </ul>
         <div class="wsi-section-title">交互控件</div>
         <div class="wsi-chip-list">
           {% for control in page.metadata.get('controls', [])[:40] %}
