@@ -3533,26 +3533,13 @@ def _wsi_target_payload(row):
     }
 
 
-WSI_CAPTURE_MODULES = (
-    '全站页面结构', '宠物与成长档案', '商城与商品', '排行榜与竞赛',
-    '社区与互动', '教师与班级管理', '学生与学习任务', '家长与家庭管理',
-    '帮助与文档', '图片及媒体素材', '交互控件与弹窗', '页面设计参数',
-)
-
-
 def _wsi_capture_modules(value):
-    if value is None:
-        return ['全站页面结构']
-    if not isinstance(value, list) or not value:
-        raise ValueError('请至少选择一个采集模块。')
-    selected = list(dict.fromkeys(str(item).strip() for item in value))
-    unknown = [item for item in selected if item not in WSI_CAPTURE_MODULES]
-    if unknown:
-        raise ValueError('存在不支持的采集模块：' + '、'.join(unknown))
-    if '全站页面结构' in selected:
-        return ['全站页面结构']
-    return selected
-
+    """Modules are discovered from the target site's actual content, never from a fixed catalog."""
+    if value in (None, [], ['auto'], 'auto', 'all'):
+        return ['auto']
+    if isinstance(value, list) and all(str(item).strip() == 'auto' for item in value):
+        return ['auto']
+    raise ValueError('采集模块由系统根据网站实际导航、页面标题、栏目和内容自动识别；请使用自动识别模式。')
 
 def _wsi_job_payload(row):
     return {
