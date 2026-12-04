@@ -611,10 +611,24 @@ async def _state_snapshot(page, label: str, state_key: str) -> dict:
       const text = el => ((el.innerText || el.getAttribute('aria-label') ||
         el.getAttribute('title') || '').trim()).slice(0, 120);
       const dialogs = [...document.querySelectorAll(
-        '[role="dialog"],[aria-modal="true"],.modal.show,[data-state="open"]'
+        '[role="dialog"],[aria-modal="true"],.modal.show,[data-state="open"],'
+        '[data-radix-dialog-content],[data-state="open"][role="menu"],'
+        '[aria-modal="true"] [role="document"]'
       )].filter(visible).slice(0, 20).map(el => ({
         role: el.getAttribute('role'),
-        heading: text(el.querySelector('h1,h2,h3,[role="heading"]')),
+        heading: text(el.querySelector('h1,h2,h3,h4,[role="heading"]')),
+        label: (el.getAttribute('aria-label') || el.getAttribute('aria-labelledby') || '').slice(0,120),
+        text_preview: (el.innerText || '').replace(/\\s+/g, ' ').trim().slice(0,500),
+        controls: [...el.querySelectorAll('button,[role="button"],[role="tab"],input,select,textarea')]
+          .filter(visible).slice(0,40).map(control => ({
+            tag:control.tagName.toLowerCase(),role:control.getAttribute('role'),
+            label:text(control),type:control.getAttribute('type'),
+            disabled:!!control.disabled,expanded:control.getAttribute('aria-expanded')
+          })),
+        link_count: el.querySelectorAll('a[href],[role="link"]').length,
+        bounds: (() => { const r=el.getBoundingClientRect(); return {
+          x:Math.round(r.x),y:Math.round(r.y),width:Math.round(r.width),height:Math.round(r.height)
+        }; })()
       }));
       const tabs = [...document.querySelectorAll('[role="tab"][aria-selected="true"]')]
         .filter(visible).map(text).slice(0, 30);
@@ -695,6 +709,38 @@ async def _scroll_page(page, max_steps: int, delay_ms: int) -> dict:
             or int(final.get("images") or 0) > int(initial.get("images") or 0)
         ),
     }
+
+
+def _build_site_hierarchy(records: list[dict]) -> list[dict]:
+    """Build a nested tree from observed parent URLs; keep orphan pages visible as roots."""
+    nodes = {}
+    for record in records:
+        url = str(record.get("source_url") or "")
+        if not url or url in nodes:
+            continue
+        nodes[url] = {
+            "url": url, "title": record.get("title") or url,
+            "level": int(record.get("site_level") or 1),
+            "parent_url": str(record.get("parent_url") or ""),
+            "categories": list(record.get("page_categories") or []),
+            "content_modules": list(record.get("content_modules") or []),
+            "discovery_source": record.get("discovery_source") or "unknown",
+            "children": [],
+        }
+    roots = []
+    for url, node in nodes.items():
+        parent_url = node["parent_url"]
+        parent = nodes.get(parent_url) if parent_url != url else None
+        if parent is not None:
+            parent["children"].append(node)
+        else:
+            roots.append(node)
+    def sort_nodes(items):
+        items.sort(key=lambda item: (item["level"], item["title"], item["url"]))
+        for item in items:
+            sort_nodes(item["children"])
+    sort_nodes(roots)
+    return roots
 
 
 def _layout_signature(record: dict) -> str:
@@ -1532,6 +1578,7 @@ async def collect(args):
         'content_modules': item.get('content_modules', []),
         'discovery_source': item.get('discovery_source', 'unknown'),
     } for item in records if item.get('source_url')]
+    hierarchy_tree = _build_site_hierarchy(records)
 
     manifest = {
         "schema_version": 2,
@@ -1549,6 +1596,7 @@ async def collect(args):
             "reused_page_count": sum(max(0, group["page_count"] - 1) for group in template_groups.values()),
         },
         "site_hierarchy": hierarchy,
+        "site_hierarchy_tree": hierarchy_tree,
         "detected_modules": detected_modules,
         "detected_categories": detected_categories,
         "hierarchy_summary": {"max_level": max([item.get("site_level", 1) for item in records] or [0]), "module_count": len(detected_modules)},
