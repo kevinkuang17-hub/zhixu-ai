@@ -956,11 +956,39 @@ async def _page_inventory(
         if (!item.alt && alt) item.alt = alt;
         assetMap.set(assetUrl,item);
       };
-      document.querySelectorAll('img').forEach(el => addAsset(
-        el.currentSrc || el.src || el.getAttribute('src'),
-        'image',el.naturalWidth,el.naturalHeight,el.alt
-      ));
-      document.querySelectorAll('video,audio').forEach(el => addAsset(
+      const addSrcset = (value, kind, alt) => {
+        String(value || '').split(',').slice(0, 30).forEach(candidate => {
+          const raw = candidate.trim().split(/\\s+/)[0];
+          if (raw) addAsset(raw, kind, 0, 0, alt || '');
+        });
+      };
+      document.querySelectorAll('img').forEach(el => {
+        addAsset(el.currentSrc || el.src || el.getAttribute('src') ||
+          el.getAttribute('data-src') || el.getAttribute('data-original') ||
+          el.getAttribute('data-lazy-src'), 'image', el.naturalWidth, el.naturalHeight, el.alt);
+        addSrcset(el.getAttribute('srcset') || el.getAttribute('data-srcset') ||
+          el.getAttribute('data-lazy-srcset'), 'image_srcset', el.alt);
+      });
+      document.querySelectorAll('video,audio').forEach(el => {
+        addAsset(el.currentSrc || el.src, 'media', el.videoWidth || 0, el.videoHeight || 0,
+          el.getAttribute('aria-label') || '');
+        if (el.tagName.toLowerCase() === 'video')
+          addAsset(el.getAttribute('poster'), 'video_poster', 0, 0, el.getAttribute('aria-label') || '');
+      });
+      document.querySelectorAll('video source,audio source,picture source').forEach(el => {
+        addAsset(el.getAttribute('src') || el.src, 'media_source', 0, 0, el.getAttribute('type'));
+        addSrcset(el.getAttribute('srcset'), 'media_srcset', el.getAttribute('type'));
+      });
+      document.querySelectorAll('[data-src],[data-original],[data-lazy-src],[data-background]').forEach(el => {
+        const raw = el.getAttribute('data-src') || el.getAttribute('data-original') ||
+          el.getAttribute('data-lazy-src') || el.getAttribute('data-background');
+        addAsset(raw, 'lazy_data_attribute', 0, 0, el.getAttribute('alt') || el.getAttribute('aria-label') || '');
+        addSrcset(el.getAttribute('data-srcset') || el.getAttribute('data-lazy-srcset'),
+          'lazy_srcset', el.getAttribute('alt') || '');
+      });
+      document.querySelectorAll('link[rel~="icon"],link[rel="preload"][as="image"]').forEach(el =>
+        addAsset(el.href || el.getAttribute('href'), 'document_resource_hint', 0, 0, el.getAttribute('rel') || '')
+      );
         el.currentSrc || el.src,'media',el.videoWidth || 0,el.videoHeight || 0,
         el.getAttribute('aria-label') || ''
       ));
