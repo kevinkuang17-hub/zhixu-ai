@@ -6,7 +6,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 TZ=Asia/Shanghai \
     WSI_ARTIFACT_DIR=/data/wsi WSI_WORKER_POLL_SECONDS=5
 RUN (sed -i 's#deb.debian.org#mirrors.aliyun.com#g' /etc/apt/sources.list.d/*.sources 2>/dev/null || true) \
     && apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates tzdata gosu \
+    && apt-get install -y --no-install-recommends ca-certificates tzdata gosu libatomic1 \
     && ln -snf /usr/share/zoneinfo/$TZ /etc/localtime \
     && echo $TZ > /etc/timezone \
     && rm -rf /var/lib/apt/lists/*
