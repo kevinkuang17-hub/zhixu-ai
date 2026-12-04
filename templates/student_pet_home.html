@@ -24,6 +24,8 @@
 .ph-action strong{display:block;font-size:13px}.ph-action small{display:block;margin-top:2px;color:#8b755d;font-size:11px}
 .ph-primary{width:100%;border:0;border-radius:14px;padding:13px;background:linear-gradient(100deg,#346cae,#28558e);color:#fff;font-weight:900}
 .ph-primary:disabled{opacity:.55;cursor:not-allowed}
+.ph-interactions{position:relative;z-index:1;width:min(100%,520px);margin:0 auto;padding:0 14px 14px}.ph-interaction-title{margin:0 0 8px;color:#5b432d;font-size:12px;font-weight:900;text-align:center}.ph-action-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}.ph-action-btn{min-width:0;border:1px solid #d2b58f;border-radius:12px;padding:9px 5px;background:#fff7e9;color:#60462d;font-size:12px;font-weight:800;cursor:pointer;transition:transform .15s,background .15s,border-color .15s}.ph-action-btn:hover{transform:translateY(-2px);border-color:#8daed6;background:#edf4ff}.ph-action-btn:focus-visible{outline:3px solid #326eae;outline-offset:2px}.ph-action-btn span{display:block;margin-bottom:3px;font-size:19px}.ph-action-status{min-height:18px;margin:8px 0 0;color:#765d42;font-size:11px;text-align:center}@media(max-width:420px){.ph-action-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(prefers-reduced-motion:reduce){.ph-action-btn{transition:none}.ph-action-btn:hover{transform:none}}
+
 .ph-progress{height:10px;overflow:hidden;border-radius:999px;background:#d9c2a2}.ph-progress span{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#5d9fe5,#edaa51)}
 .pet-tier{margin-top:15px;padding:13px;border:1px solid #dfc8a9;border-radius:14px;background:#fff8ec}
 .pet-tier-head{display:flex;justify-content:space-between;gap:8px;align-items:center;color:#62462b;font-size:12px;font-weight:900}
@@ -80,6 +82,16 @@
         {% if pet_image_code %}<img src="{{ url_for('static', filename='pets/' ~ pet_image_code ~ '/lv1.webp') }}" alt="{{ pet.pet_name }} 3D 预览降级图">
         {% else %}<span class="ph-pet-fallback" aria-hidden="true">{{ pet_choice[1] }}</span>{% endif %}
       </div>
+      <section class="ph-interactions" aria-label="宠物互动动作">
+        <h3 class="ph-interaction-title">和宠物玩一会儿</h3>
+        <div class="ph-action-grid">
+          <button class="ph-action-btn" type="button" data-pet-action="happy"><span aria-hidden="true">💖</span>开心</button>
+          <button class="ph-action-btn" type="button" data-pet-action="hop"><span aria-hidden="true">🐾</span>跳跃</button>
+          <button class="ph-action-btn" type="button" data-pet-action="spin"><span aria-hidden="true">🌀</span>转圈</button>
+          <button class="ph-action-btn" type="button" data-pet-action="dance"><span aria-hidden="true">🎵</span>跳舞</button>
+        </div>
+        <p class="ph-action-status" id="pet-action-status" role="status" aria-live="polite">选择一个动作，看看宠物的回应吧。</p>
+      </section>
     </article>
     <aside class="ph-panel">
       <h3 class="fw-bold mb-1" style="font-size:17px;color:#553a22">成长进度</h3>
@@ -123,14 +135,25 @@
     try{var portraitLook=JSON.parse(portraitFallback.getAttribute('data-pet-snapshot')||'{}');var portraitShot=Pet3D.snap(portraitLook,300,{zoom:1.08});if(portraitShot){var portraitImg=document.createElement('img');portraitImg.src=portraitShot;portraitImg.alt=portraitFallback.dataset.petName||'宠物形象';portraitFallback.replaceWith(portraitImg);}}catch(e){}
   }
   var stage=document.getElementById('pet-home-stage');
-  if(!stage||!window.Pet3D||!Pet3D.ok())return;
-  var fallback=stage.innerHTML,handle=null;
-  try{
-    var look=JSON.parse(stage.getAttribute('data-look')||'{}');
-    stage.innerHTML='';
-    handle=Pet3D.mount(stage,look,{zoom:1.08,drag:true,sway:true,onTap:function(){if(handle)handle.play('happy');}});
-    if(handle)handle.play('happy');else stage.innerHTML=fallback;
-  }catch(e){stage.innerHTML=fallback;}
+  var status=document.getElementById('pet-action-status');
+  var buttons=Array.prototype.slice.call(document.querySelectorAll('[data-pet-action]'));
+  var fallback=stage?stage.innerHTML:'',handle=null;
+  var reduced=!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  function announce(message){if(status)status.textContent=message;}
+  function playAction(action){
+    var labels={happy:'宠物开心地回应你！',hop:'宠物轻快地跳了一下！',spin:'宠物转了一个圈！',dance:'宠物开始跳舞啦！'};
+    if(reduced){announce('设备已启用减少动态效果设置，已为你保留静态互动。');return;}
+    if(!handle){announce('当前设备暂不支持 3D 动作，可以继续查看宠物形象。');return;}
+    handle.play(action);announce(labels[action]||'宠物回应了你！');
+  }
+  buttons.forEach(function(button){button.addEventListener('click',function(){playAction(button.getAttribute('data-pet-action'));});});
+  if(stage&&window.Pet3D&&Pet3D.ok()){
+    try{
+      var look=JSON.parse(stage.getAttribute('data-look')||'{}');stage.innerHTML='';
+      handle=Pet3D.mount(stage,look,{zoom:1.08,drag:true,sway:!reduced,onTap:function(){if(!reduced&&handle){handle.play('happy');announce('宠物开心地回应你！');}}});
+      if(handle&&!reduced){handle.play('happy');}else if(!handle){stage.innerHTML=fallback;}
+    }catch(e){stage.innerHTML=fallback;handle=null;}
+  }
   window.addEventListener('pagehide',function(){if(handle){handle.destroy();handle=null;}});
 })();
 </script>
