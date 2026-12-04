@@ -112,6 +112,12 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         ):
             self.assertIn(token, source)
 
+    def test_results_page_renders_modal_text_and_control_details(self):
+        source = (ROOT / "templates" / "zhixu" / "website_intelligence_results.html").read_text(encoding="utf-8")
+        self.assertIn("弹窗：", source)
+        self.assertIn("dialog.get('text_preview'", source)
+        self.assertIn("dialog.get('controls'", source)
+
     def test_manifest_builds_nested_hierarchy_tree_from_observed_parent_urls(self):
         source = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
         self.assertIn("def _build_site_hierarchy(records: list[dict])", source)
