@@ -552,15 +552,32 @@ async def _page_inventory(
         document_height:root.scrollHeight
       };
     }""")
-    raw_links = [
-        {**item, "href": normalize_url(item["href"])}
-        for item in observed["links"]
-        if allowed_url(item["href"], allow, prefixes)
-    ]
+    normalized_links = []
+    external_links = []
+    for item in observed["links"]:
+        try:
+            href = normalize_url(item.get("href", ""))
+        except ValueError:
+            continue
+        if origin(href) in allow:
+            if allowed_url(href, allow, prefixes):
+                normalized_links.append({**item, "href": href})
+        else:
+            parsed_href = urlparse(href)
+            if parsed_href.scheme in {"http", "https"} and parsed_href.hostname:
+                external_links.append({
+                    "url": redact_route_url(href),
+                    "origin": origin(href),
+                    "label": redact_text(item.get("label", ""))[:120],
+                })
+    raw_links = normalized_links
     observed["_queue_links"] = [item["href"] for item in raw_links]
     observed["links"] = [
         {**item, "href": redact_route_url(item["href"])} for item in raw_links
     ]
+    observed["external_links"] = list({
+        item["url"]: item for item in external_links
+    }.values())[:100]
     observed["asset_metadata"] = [
         {**item, "url": redact_route_url(item["url"])}
         for item in observed["asset_metadata"]
