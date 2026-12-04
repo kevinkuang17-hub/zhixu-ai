@@ -378,10 +378,10 @@ def _feature_values(record: dict, field: str) -> set[str]:
         for item in record.get("sections", []):
             if not isinstance(item, dict):
                 continue
-            heading = re.sub(r"\\s+", " ", str(item.get("heading") or "")).strip()
+            heading = re.sub(r"\s+", " ", str(item.get("heading") or "")).strip()
             role = str(item.get("role") or "").strip().casefold()
             tag = str(item.get("tag") or "").strip().casefold()
-            class_hint = re.sub(r"\\s+", " ", str(item.get("class_hint") or "")).strip().casefold()
+            class_hint = re.sub(r"\s+", " ", str(item.get("class_hint") or "")).strip().casefold()
             signature = "|".join(value for value in (heading.casefold(), role, tag, class_hint) if value)
             if signature:
                 values.add(signature)
@@ -394,12 +394,12 @@ def _feature_values(record: dict, field: str) -> set[str]:
     elif field == "navigation":
         for nav in record.get("navigation", []):
             if isinstance(nav, dict):
-                label = re.sub(r"\\s+", " ", str(nav.get("label") or "")).strip()
+                label = re.sub(r"\s+", " ", str(nav.get("label") or "")).strip()
                 if label:
                     values.add(label.casefold())
                 for link in nav.get("links", []):
                     if isinstance(link, dict):
-                        link_label = re.sub(r"\\s+", " ", str(link.get("label") or "")).strip()
+                        link_label = re.sub(r"\s+", " ", str(link.get("label") or "")).strip()
                         if link_label:
                             values.add(link_label.casefold())
     elif field == "assets":
@@ -407,7 +407,7 @@ def _feature_values(record: dict, field: str) -> set[str]:
             if not isinstance(item, dict):
                 continue
             kind = str(item.get("kind") or "").strip().casefold()
-            alt = re.sub(r"\\s+", " ", str(item.get("alt") or "")).strip().casefold()
+            alt = re.sub(r"\s+", " ", str(item.get("alt") or "")).strip().casefold()
             if kind or alt:
                 values.add("|".join(value for value in (kind, alt) if value))
     elif field == "modules":
@@ -496,6 +496,7 @@ def compare_site_features(source_manifest: dict, target_manifest: dict) -> dict:
             "match_confidence": round(confidence, 3),
             "match_reason": match_reason,
             "status": page_status,
+            "target_capture_incomplete": target_incomplete,
             "feature_gaps": feature_gaps,
         })
     unmatched_target = [
