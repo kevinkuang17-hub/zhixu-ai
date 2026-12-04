@@ -568,6 +568,44 @@ def summarize_capture_diagnostics(records):
     return summary[:950]
 
 
+def _attach_previous_version_diff(engine, job, artifact_root: Path, attempt_dir: Path, manifest: dict):
+    """Compare this successful capture with the latest successful run for the same authorized target."""
+    with engine.connect() as conn:
+        previous = conn.execute(text("""
+            SELECT manifest_key FROM zhixu_website_capture_job
+             WHERE target_id = :target_id AND id != :job_id
+               AND status = 'succeeded' AND manifest_key IS NOT NULL
+             ORDER BY finished_at DESC, id DESC LIMIT 1
+        """), {"target_id": job["target_id"], "job_id": job["id"]}).mappings().first()
+    if not previous:
+        manifest["version_diff_summary"] = {"available": False, "reason": "no_previous_successful_capture"}
+        return None
+    key = str(previous.get("manifest_key") or "")
+    previous_path = (artifact_root / key).resolve()
+    if artifact_root.resolve() not in previous_path.parents or not previous_path.is_file():
+        manifest["version_diff_summary"] = {"available": False, "reason": "previous_manifest_missing"}
+        return None
+    try:
+        old_manifest = json.loads(previous_path.read_text(encoding="utf-8"))
+        diff = capture.compare_manifests(manifest, old_manifest)
+    except (OSError, TypeError, ValueError, KeyError) as exc:
+        LOG.warning("Could not compare previous WSI manifest for %s: %s", job.get("job_key"), type(exc).__name__)
+        manifest["version_diff_summary"] = {"available": False, "reason": "previous_manifest_invalid"}
+        return None
+    diff_path = attempt_dir / "version_diff.json"
+    diff_path.write_text(json.dumps(diff, ensure_ascii=False, indent=2), encoding="utf-8")
+    summary = dict(diff.get("summary") or {})
+    manifest["version_diff_summary"] = {
+        "available": True, "previous_manifest_key": key,
+        "added": int(summary.get("added", 0)),
+        "removed": int(summary.get("removed", 0)),
+        "changed": int(summary.get("changed", 0)),
+        "unchanged": int(summary.get("unchanged", 0)),
+        "report_file": "version_diff.json",
+    }
+    return diff
+
+
 def run_job(engine, job, worker_id, artifact_root: Path):
     job_key = str(job.get("job_key") or "")
     if not job_key.startswith("WSI-") or not job_key.replace("WSI-", "").isalnum():
@@ -668,6 +706,8 @@ def run_job(engine, job, worker_id, artifact_root: Path):
         manifest_path = attempt_dir / "manifest.json"
         if not manifest_path.is_file():
             raise RuntimeError("manifest_not_created")
+        _attach_previous_version_diff(engine, job, artifact_root, attempt_dir, manifest)
+        manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
         manifest_key, usable_count, incomplete_count = ingest_manifest(
             engine, job, worker_id, attempt_dir, manifest
         )
