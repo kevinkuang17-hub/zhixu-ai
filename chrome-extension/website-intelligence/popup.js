@@ -31,7 +31,7 @@ $("capture").addEventListener("click",async()=>{
             if(u.protocol!=="https:")return null;
             [...u.searchParams.keys()].forEach(k=>{if(/password|token|secret|authorization|cookie|session|email|phone|student|parent|teacher|user|account|csrf|credential|(^id$|_id$)/i.test(k))u.searchParams.delete(k)});
             u.hash="";
-            u.pathname=u.pathname.replace(/\\/(?:\\d{3,}|[0-9a-f]{8}-[0-9a-f-]{27,})(?=\\/|$)/ig,"/{id}");
+            u.pathname=u.pathname.replace(/\/(?:\d{3,}|[0-9a-f]{8}-[0-9a-f-]{27,})(?=\/|$)/ig,"/{id}");
             return u.toString();
           }catch(_){return null}
         };
