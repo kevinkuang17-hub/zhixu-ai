@@ -79,7 +79,7 @@
     </section>
     <section class="wsi-panel">
       <h3>② 创建页面采集任务</h3>
-      <p class="wsi-help">系统自动识别目标网站的实际栏目和内容模块，不使用固定模块清单。入口页为第 1 级；最大层级决定向下发现的深度。仅在已授权域名及路径白名单内递归采集。</p>
+      <p class="wsi-help">系统自动识别目标网站的实际栏目和内容模块，不使用固定模块清单。入口页为第 1 级；发现深度表示从入口继续跟随的链接层数，例如深度 2 最多覆盖 3 级。仅在已授权域名及路径白名单内递归采集。</p>
       <form id="wsi-job-form" class="wsi-form">
         <label>授权站点<select name="target_id" id="wsi-target-select" required><option value="">请先登记授权站点</option></select></label>
         <label>起始页面 URL<input name="start_url" type="url" placeholder="https://example.com/pet/" required maxlength="2048"></label>
