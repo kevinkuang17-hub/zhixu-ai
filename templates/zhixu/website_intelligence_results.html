@@ -35,9 +35,23 @@
     </div>
     <div class="wsi-result-actions">
       {% if manifest_available %}<a class="btn btn-primary btn-sm" href="{{ url_for('website_intelligence_manifest_download', job_id=job.id) }}">下载采集清单</a>{% endif %}
+      {% if development_tasks_available %}<a class="btn btn-primary btn-sm" href="{{ url_for('website_intelligence_development_tasks_download', job_id=job.id) }}">下载自动研发任务</a>{% endif %}
       <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('zhixu_website_intelligence_center') }}">返回采集中心</a>
     </div>
   </section>
+
+  {% if development_tasks_available %}
+  <section class="wsi-page">
+    <div class="wsi-page-head">
+      <div>
+        <h3>自动生成的研发任务清单</h3>
+        <div class="wsi-result-muted">系统已根据本次实际采集到的页面结构、交互控件、素材及采集质量生成待复核任务。任务包含来源页面、问题依据和验收标准，可下载 JSON 后导入研发流程。</div>
+      </div>
+      <span class="wsi-pill">待人工确认</span>
+    </div>
+    <div class="wsi-result-muted" style="margin-top:8px">这些任务是基于采集证据形成的研发建议，不代表知序 AI 已实现对应功能；不会自动修改业务代码，也不会复制未经授权的第三方素材。</div>
+  </section>
+  {% endif %}
 
   {% set discovered = namespace(items=[]) %}
   {% for page in pages %}
