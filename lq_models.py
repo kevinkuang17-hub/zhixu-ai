@@ -276,7 +276,7 @@ class ZhixuWebsiteCaptureJob(db.Model):
     probe_interactions = db.Column(db.Boolean, nullable=False, default=False)
     screenshots_enabled = db.Column(db.Boolean, nullable=False, default=False)
     demo_data_confirmed = db.Column(db.Boolean, nullable=False, default=False)
-    capture_modules_json = db.Column(db.Text, nullable=False, default='["全站页面结构"]')
+    capture_modules_json = db.Column(db.Text, nullable=False, default='["auto"]')
     status = db.Column(db.String(24), nullable=False, default='queued', index=True)
     progress_total = db.Column(db.SmallInteger, nullable=False, default=0)
     progress_completed = db.Column(db.SmallInteger, nullable=False, default=0)
