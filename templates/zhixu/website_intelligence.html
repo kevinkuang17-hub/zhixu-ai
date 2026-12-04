@@ -48,6 +48,7 @@
   <section class="wsi-panel mt-3">
     <h3>自然语言采集需求</h3>
     <p class="wsi-help">无需预先选择固定业务模块。系统先读取已授权入口页的导航、标题、栏目、链接和可见内容，再自动识别该网站自己的一级、二级、三级及更深层级，生成动态模块目录；你可设置最大层级与页面数量。新发现的外部域名不会自动获得授权。</p>
+    <p class="wsi-help">OurTeacher 参考入口示例：<code>/next/chat</code>；宠物成长档案示例：<code>/uploads/pet_view_0713</code>。Chrome 浏览器一键采集助手支持在明确授权后对当前页面采集脱敏结构；截图、弹窗自动探测仅在已授权测试/演示环境中按需启用。</p>
     <form id="wsi-plan-form" class="wsi-form">
       <label>目标网站入口 URL<input name="site_url" type="url" placeholder="https://www.example.com/" required maxlength="2048"></label>
       <label>采集需求<textarea name="request" maxlength="2000" placeholder="例如：全面了解这个网站的产品分类、功能页面、帮助文档、页面布局、导航和公开资源。重点分析产品功能与页面交互。" required></textarea></label>
