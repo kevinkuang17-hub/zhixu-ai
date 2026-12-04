@@ -43,6 +43,8 @@ METADATA_LIMIT = 58000
 METADATA_FIELDS = (
     "title", "headings", "sections", "links", "external_links", "page_categories", "classification_method", "controls", "design_tokens",
     "text_blocks", "dom_elements", "asset_metadata", "viewport", "document_height",
+    "site_level", "parent_url", "hierarchy_path", "discovery_source",
+    "content_modules", "selected_capture_modules",
     "scroll_capture", "interaction_inventory", "captured_states", "capture_scope",
     "readiness", "quality", "screenshot_reference", "screenshot_skipped_reason",
 )
