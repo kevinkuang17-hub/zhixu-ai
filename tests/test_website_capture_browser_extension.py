@@ -103,6 +103,15 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         ):
             self.assertIn(token, source)
 
+    def test_asset_inventory_covers_lazy_images_srcset_and_video_posters(self):
+        source = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
+        for token in (
+            "data-src", "data-original", "data-lazy-src", "data-srcset",
+            "const addSrcset =", "image_srcset", "lazy_srcset",
+            "video_poster", "document_resource_hint",
+        ):
+            self.assertIn(token, source)
+
     def test_safe_interaction_capture_records_tab_panels_with_stable_targets(self):
         source = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
         self.assertIn("tab_panels:tabPanels", source)
