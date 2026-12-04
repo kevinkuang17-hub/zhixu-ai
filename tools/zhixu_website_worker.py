@@ -44,7 +44,7 @@ METADATA_FIELDS = (
     "title", "headings", "sections", "links", "controls", "design_tokens",
     "asset_metadata", "viewport", "document_height", "scroll_capture",
     "interaction_inventory", "captured_states", "capture_scope",
-    "screenshot_reference", "screenshot_skipped_reason",
+    "readiness", "quality", "screenshot_reference", "screenshot_skipped_reason",
 )
 
 
@@ -349,7 +349,7 @@ def ingest_manifest(engine, job, worker_id, attempt_dir: Path, manifest: dict):
             source_hash = hashlib.sha256(source_url.encode("utf-8")).hexdigest()
             title = capture.redact_text(str(record.get("title") or ""))[:255]
             access_status = str(record.get("access_status") or "capture_failed")
-            if access_status not in {"captured", "http_error", "robots_disallowed", "capture_failed"}:
+            if access_status not in {"captured", "capture_incomplete", "http_error", "robots_disallowed", "capture_failed"}:
                 access_status = "capture_failed"
             fingerprint = capture._fingerprint(record) if access_status == "captured" else None
             screenshot_key = None
@@ -384,10 +384,15 @@ def ingest_manifest(engine, job, worker_id, attempt_dir: Path, manifest: dict):
                 "fingerprint": fingerprint, "metadata_json": metadata_json,
                 "screenshot_key": screenshot_key, "now": local_now(),
             })
-    return manifest_key, sum(
+    usable_count = sum(
         1 for item in records
         if isinstance(item, dict) and item.get("access_status") == "captured"
     )
+    incomplete_count = sum(
+        1 for item in records
+        if isinstance(item, dict) and item.get("access_status") == "capture_incomplete"
+    )
+    return manifest_key, usable_count, incomplete_count
 
 
 def _finalize(engine, job, worker_id, status, *, manifest_key=None,
@@ -400,6 +405,9 @@ def _finalize(engine, job, worker_id, status, *, manifest_key=None,
                    progress_completed = COALESCE(:progress_completed, progress_completed),
                    current_url = '', manifest_key = COALESCE(:manifest_key, manifest_key),
                    error_code = :error_code, error_summary = :error_summary,
+                   progress_total = CASE
+                       WHEN :status IN ('succeeded','failed') AND :progress_completed IS NOT NULL
+                       THEN :progress_completed ELSE progress_total END,
                    finished_at = :now, updated_at = :now,
                    worker_id = NULL, lease_expires_at = NULL,
                    next_attempt_at = NULL
@@ -529,7 +537,7 @@ def run_job(engine, job, worker_id, artifact_root: Path):
         width=1440,
         height=1000,
         timeout_ms=20000,
-        settle_ms=500,
+        settle_ms=1800,
         user_agent="ZhixuWebsiteIntelligence/2.0 (authorized inventory; contact administrator)",
         headed=False,
         wait_for_manual_login=False,
@@ -563,22 +571,37 @@ def run_job(engine, job, worker_id, artifact_root: Path):
         manifest_path = attempt_dir / "manifest.json"
         if not manifest_path.is_file():
             raise RuntimeError("manifest_not_created")
-        manifest_key, captured_count = ingest_manifest(engine, job, worker_id, attempt_dir, manifest)
-        if captured_count <= 0:
+        manifest_key, usable_count, incomplete_count = ingest_manifest(
+            engine, job, worker_id, attempt_dir, manifest
+        )
+        processed_count = len(manifest.get("records") or [])
+        if usable_count <= 0:
             _finalize(
                 engine, job, worker_id, "failed",
                 manifest_key=manifest_key,
-                progress_completed=len(manifest.get("records") or []),
-                error_code="no_pages_captured",
-                error_summary="没有页面成功采集；请检查授权范围、robots.txt 和站点可访问性。",
+                progress_completed=processed_count,
+                error_code="capture_quality_too_low",
+                error_summary=(
+                    "页面访问已发生，但没有任何页面达到有效结构采集标准；"
+                    "请检查页面脚本、资源请求和授权范围后重新采集。"
+                ),
             )
             return
+        partial = incomplete_count > 0
         _finalize(
             engine, job, worker_id, "succeeded",
             manifest_key=manifest_key,
-            progress_completed=len(manifest.get("records") or []),
+            progress_completed=processed_count,
+            error_code="partial_capture_quality" if partial else None,
+            error_summary=(
+                f"有 {incomplete_count} 个页面未达到结构质量标准，其余 {usable_count} 个页面有效。"
+                if partial else ""
+            ),
         )
-        LOG.info("Completed %s: %s captured page(s)", job_key, captured_count)
+        LOG.info(
+            "Completed %s: %s usable page(s), %s incomplete page(s)",
+            job_key, usable_count, incomplete_count,
+        )
     except Exception as exc:
         reason = state.get("reason") or ""
         if cancel_event.is_set():
