@@ -68,6 +68,46 @@
     {% endfor %}
   {% endfor %}
   {% if pages %}
+  {% set overview = namespace(levels={}, module_pages={}, links=0, controls=0, assets=0, incomplete=0) %}
+  {% for page in pages %}
+    {% set level = page.metadata.get('site_level', 1)|int %}
+    {% set _ = overview.levels.update({level: overview.levels.get(level, 0) + 1}) %}
+    {% set overview.links = overview.links + (page.metadata.get('links', [])|length) %}
+    {% set overview.controls = overview.controls + (page.metadata.get('controls', [])|length) %}
+    {% set overview.assets = overview.assets + (page.metadata.get('asset_metadata', [])|length) %}
+    {% if page.access_status != 'captured' %}{% set overview.incomplete = overview.incomplete + 1 %}{% endif %}
+    {% for module_name in page.metadata.get('content_modules', []) %}
+      {% set _ = overview.module_pages.update({module_name: overview.module_pages.get(module_name, 0) + 1}) %}
+    {% endfor %}
+  {% endfor %}
+  <section class="wsi-page" id="wsi-site-inventory">
+    <div class="wsi-page-head">
+      <div><h3>自动生成的网站结构与功能清单</h3><div class="wsi-result-muted">以下统计来自本次实际采集页面，不代表未访问页面的完整功能；外链和授权范围外页面不会被自动访问。</div></div>
+      <span class="wsi-pill">实际采集统计</span>
+    </div>
+    <div class="wsi-chip-list" style="margin-top:10px">
+      <span class="wsi-chip">页面 {{ pages|length }}</span>
+      <span class="wsi-chip">层级 {{ overview.levels|length }}</span>
+      <span class="wsi-chip">可见链接 {{ overview.links }}</span>
+      <span class="wsi-chip">交互控件 {{ overview.controls }}</span>
+      <span class="wsi-chip">资源 {{ overview.assets }}</span>
+      <span class="wsi-chip">未完整采集 {{ overview.incomplete }}</span>
+    </div>
+    <div class="wsi-section-title">各层级页面数量</div>
+    <div class="wsi-chip-list">
+      {% for level, total in overview.levels|dictsort %}
+        <span class="wsi-chip">第 {{ level }} 级：{{ total }} 页</span>
+      {% endfor %}
+    </div>
+    <div class="wsi-section-title">网站实际识别的栏目及覆盖页面</div>
+    <ul class="wsi-list">
+      {% for module_name, total in overview.module_pages|dictsort %}
+        <li>{{ module_name }} · 出现在 {{ total }} 个页面</li>
+      {% endfor %}
+      {% if not overview.module_pages %}<li>当前没有识别到有效栏目标题；请检查页面是否完成渲染或增加授权范围。</li>{% endif %}
+    </ul>
+    <div class="wsi-result-muted" style="margin-top:8px">注意：链接数量是各页面可见站内链接的累计数，可能包含重复链接；栏目覆盖数按页面计数，不等同于独立功能数。</div>
+  </section>
   <section class="wsi-page" id="wsi-site-hierarchy">
     <div class="wsi-page-head">
       <div><h3>自动识别的网站层级</h3><div class="wsi-result-muted">层级由入口页及实际发现的站内链接关系计算；模块名称取自网站真实页面标题、栏目标题和导航文字，不使用固定业务模块清单。</div></div>
