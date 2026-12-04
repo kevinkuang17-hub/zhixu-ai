@@ -381,7 +381,19 @@
         <div class="wsi-section-title">低风险交互状态</div>
         <ul class="wsi-list">
           {% for state in page.metadata.get('captured_states', [])[:30] %}
-            <li>{{ state.get('state_label','状态') }} · {{ state.get('state_key','') }} · {{ state.get('trigger',{}).get('decision','') }}</li>
+            <li>
+              <strong>{{ state.get('state_label','状态') }}</strong> · {{ state.get('state_key','') }} · {{ state.get('trigger',{}).get('decision','') }}
+              {% for dialog in state.get('dialogs', [])[:5] %}
+                <div class="wsi-result-muted" style="margin:5px 0 5px 12px">弹窗：{{ dialog.get('heading') or dialog.get('label') or dialog.get('role') or '未命名弹窗' }} · {{ dialog.get('text_preview','')[:260] }}</div>
+                {% if dialog.get('controls') %}
+                  <div class="wsi-chip-list" style="margin:4px 0 8px 12px">
+                    {% for control in dialog.get('controls', [])[:15] %}
+                      <span class="wsi-chip">{{ control.get('label') or control.get('role') or control.get('tag') }}{% if control.get('disabled') %}（禁用）{% endif %}</span>
+                    {% endfor %}
+                  </div>
+                {% endif %}
+              {% endfor %}
+            </li>
           {% endfor %}
         </ul>
       {% endif %}
