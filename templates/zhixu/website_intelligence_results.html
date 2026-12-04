@@ -35,7 +35,13 @@
     </div>
     <div class="wsi-result-actions">
       {% if manifest_available %}<a class="btn btn-primary btn-sm" href="{{ url_for('website_intelligence_manifest_download', job_id=job.id) }}">下载采集清单</a>{% endif %}
-      {% if development_tasks_available %}<a class="btn btn-primary btn-sm" href="{{ url_for('website_intelligence_development_tasks_download', job_id=job.id) }}">下载自动研发任务</a>{% endif %}
+      {% if development_tasks_available %}
+        <a class="btn btn-primary btn-sm" href="{{ url_for('website_intelligence_development_tasks_download', job_id=job.id) }}">下载自动研发任务</a>
+        <form method="post" action="{{ url_for('website_intelligence_sync_development_tasks', job_id=job.id) }}" style="display:inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-success btn-sm" type="submit" onclick="return confirm('将本次采集生成的待复核任务导入统一工程任务中心，是否继续？')">同步到工程任务中心</button>
+        </form>
+      {% endif %}
       <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('zhixu_website_intelligence_center') }}">返回采集中心</a>
     </div>
   </section>
@@ -49,7 +55,7 @@
       </div>
       <span class="wsi-pill">待人工确认</span>
     </div>
-    <div class="wsi-result-muted" style="margin-top:8px">这些任务是基于采集证据形成的研发建议，不代表知序 AI 已实现对应功能；不会自动修改业务代码，也不会复制未经授权的第三方素材。</div>
+    <div class="wsi-result-muted" style="margin-top:8px">这些任务是基于采集证据形成的研发建议，不代表知序 AI 已实现对应功能；不会自动修改业务代码，也不会复制未经授权的第三方素材。导入后默认进入“待提出/待评审”状态，仍需在工程任务中心分配负责人、排期并验收。</div>
   </section>
   {% endif %}
 
