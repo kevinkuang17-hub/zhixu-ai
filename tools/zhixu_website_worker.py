@@ -594,7 +594,7 @@ def run_job(engine, job, worker_id, artifact_root: Path):
         max_scroll_steps=8,
         scroll_step_delay_ms=100,
         demo_data_confirmed=bool(job["screenshots_enabled"]),
-        capture_modules=_json_object(job.get("capture_modules_json"), "capture_modules") if isinstance(job.get("capture_modules_json"), str) else (job.get("capture_modules_json") or ["全站页面结构"]),
+        capture_modules=_json_object(job.get("capture_modules_json"), "capture_modules") if isinstance(job.get("capture_modules_json"), str) else (job.get("capture_modules_json") or ["auto"]),
         compare_to=None,
         target_manifest=None,
         mapping_file=None,
