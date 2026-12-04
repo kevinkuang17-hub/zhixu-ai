@@ -616,6 +616,7 @@ def build_capture_report(job: dict, manifest: dict) -> dict:
             "by_type": manifest.get("asset_inventory") or {},
         },
         "version_diff": diff,
+        "resume": manifest.get("resume_summary") or {"enabled": False, "resumed": False},
         "quality": {
             "usable_ratio": round(usable / len(records), 4) if records else 0,
             "partial": bool(incomplete or failed),
@@ -721,6 +722,7 @@ def run_job(engine, job, worker_id, artifact_root: Path):
         path_prefix=list(prefixes),
         resource_scopes=resource_scopes,
         output=str(attempt_dir),
+        resume_state_path=str((artifact_root / job_key / "checkpoint.json").resolve()),
         max_pages=max_pages,
         max_depth=max_depth,
         width=1440,
