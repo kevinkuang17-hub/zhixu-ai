@@ -26,7 +26,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install Python dependencies for database tests
-        run: python -m pip install --disable-pip-version-check Flask-SQLAlchemy Flask-Login PyMySQL
+        run: python -m pip install --disable-pip-version-check Flask-SQLAlchemy Flask-Login PyMySQL Pillow
       - name: Python syntax check
         run: |
           python -m py_compile zhixu_github_sync.py zhixu_job_lease.py zhixu_website_intelligence.py ops/migrations/20261203_engineering_management_v3.py ops/migrations/20261203_website_intelligence_v4.py
@@ -56,6 +56,8 @@ jobs:
               Path("templates/desktop_home.html"),
               Path("templates/student_portal.html"),
               Path("templates/student_pet.html"),
+              Path("templates/student_pet_home.html"),
+              Path("templates/student_pet_community_archive.html"),
               Path("templates/student_pet_archive.html"),
               Path("templates/lockquiz_school_pet_view.html"),
               Path("templates/student_assignment.html"),
