@@ -266,7 +266,14 @@
           {% if not page.metadata.get('controls') %}<span class="wsi-result-muted">没有提取到可见控件</span>{% endif %}
         </div>
         <div class="wsi-section-title">资源元数据</div>
-        <div class="wsi-result-muted">图片 / 视频资源：{{ page.metadata.get('asset_metadata', [])|length }} 项；不下载或复制第三方资源文件。</div>
+        {% set asset_summary = page.metadata.get('asset_summary', {}) %}
+        <div class="wsi-result-muted">发现资源 {{ asset_summary.get('total', page.metadata.get('asset_metadata', [])|length) }} 项；独立资源地址 {{ asset_summary.get('unique_urls', page.metadata.get('asset_metadata', [])|length) }} 个。仅登记元数据，不下载或复制第三方资源文件。</div>
+        <div class="wsi-chip-list">
+          {% for asset_type, total in asset_summary.get('type_counts', {}).items() %}
+            <span class="wsi-chip">{{ {'image':'图片','vector_icon':'矢量图标','background':'背景图','font':'字体','audio_video':'音视频','other':'其他资源'}.get(asset_type, asset_type) }} · {{ total }}</span>
+          {% endfor %}
+          {% if not asset_summary.get('type_counts') %}<span class="wsi-result-muted">旧版记录或未发现资源分类数据</span>{% endif %}
+        </div>
       </div>
     </div>
     {% if page.metadata.get('text_blocks') %}
