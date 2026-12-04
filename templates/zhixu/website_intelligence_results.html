@@ -60,6 +60,13 @@
   {% endif %}
 
   {% if pages %}
+  <section class="wsi-page" id="wsi-page-graph">
+    <div class="wsi-page-head">
+      <div><h3>页面关系与发现清单</h3><div class="wsi-result-muted">根据已采集页面中的站内链接构建关系索引。仅展示已采集页面之间的关系及尚未采集的链接线索，不代表所有链接都已访问。</div></div>
+      <span class="wsi-pill" id="wsi-graph-summary">正在整理</span>
+    </div>
+    <div id="wsi-graph-content" class="wsi-list" style="margin-top:10px"></div>
+  </section>
   <section class="wsi-page" id="wsi-page-filter-panel">
     <div class="wsi-page-head">
       <div><h3>页面模块筛选</h3><div class="wsi-result-muted">按自动识别的页面类型筛选本次采集结果；分类为关键词规则初步识别，可人工复核。</div></div>
@@ -81,7 +88,7 @@
   {% endif %}
 
   {% for page in pages %}
-  <article class="wsi-page wsi-capture-page" data-categories="{{ page.metadata.get('page_categories', [])|tojson|forceescape }}">
+  <article class="wsi-page wsi-capture-page" data-categories="{{ page.metadata.get('page_categories', [])|tojson|forceescape }}" data-source-url="{{ page.source_url|forceescape }}" data-links="{{ page.metadata.get('links', [])|tojson|forceescape }}">
     <div class="wsi-page-head">
       <div>
         <h3>{{ page.page_title or '未命名页面' }}</h3>
@@ -195,6 +202,46 @@
   const filter=document.getElementById('wsi-category-filter');
   const count=document.getElementById('wsi-filter-count');
   const cards=[...document.querySelectorAll('.wsi-capture-page')];
+  const graph=document.getElementById('wsi-graph-content');
+  const graphSummary=document.getElementById('wsi-graph-summary');
+  if(graph&&graphSummary){
+    const captured=new Map();
+    cards.forEach(function(card){captured.set(card.dataset.sourceUrl||'',card.querySelector('h3')?.textContent||'未命名页面');});
+    const edges=[];
+    const discovered=new Map();
+    cards.forEach(function(card){
+      let links=[];
+      try{links=JSON.parse(card.dataset.links||'[]');}catch(_){links=[];}
+      links.forEach(function(link){
+        const href=String(link.href||'').trim();
+        if(!href)return;
+        if(captured.has(href)){edges.push({from:card.dataset.sourceUrl,to:href,label:link.label||'站内链接',known:true});}
+        else if(!discovered.has(href)){discovered.set(href,{from:card.dataset.sourceUrl,label:link.label||'未采集链接'});}
+      });
+    });
+    graphSummary.textContent=captured.size+' 个已采集页面 · '+edges.length+' 条已确认页面关系 · '+discovered.size+' 个待发现页面';
+    if(!edges.length&&!discovered.size){
+      graph.textContent='当前采集结果没有可用的站内链接关系。可增加发现深度或检查目标页面是否由脚本动态生成链接。';
+    }else{
+      const groups=document.createElement('div');
+      groups.style.display='grid';groups.style.gap='10px';
+      cards.forEach(function(card){
+        const source=card.dataset.sourceUrl||'';
+        const outgoing=edges.filter(edge=>edge.from===source);
+        const pending=[...discovered.entries()].filter(entry=>entry[1].from===source);
+        const item=document.createElement('div');
+        item.style.padding='10px';item.style.border='1px solid var(--border)';item.style.borderRadius='9px';
+        const heading=document.createElement('div');heading.style.fontWeight='750';heading.textContent=card.querySelector('h3')?.textContent||source;item.appendChild(heading);
+        const url=document.createElement('div');url.className='wsi-result-muted';url.textContent=source;item.appendChild(url);
+        const list=document.createElement('ul');list.className='wsi-list';
+        outgoing.forEach(function(edge){const li=document.createElement('li');li.textContent='已采集页面 → '+(captured.get(edge.to)||edge.to)+'（'+edge.label+'）';list.appendChild(li);});
+        pending.forEach(function(entry){const li=document.createElement('li');li.textContent='待发现 → '+entry[0]+'（'+entry[1].label+'）';list.appendChild(li);});
+        if(!outgoing.length&&!pending.length){const li=document.createElement('li');li.textContent='未提取到站内链接';list.appendChild(li);}
+        item.appendChild(list);groups.appendChild(item);
+      });
+      graph.appendChild(groups);
+    }
+  }
   if(!filter||!count)return;
   filter.addEventListener('change',function(){
     const selected=filter.value;
