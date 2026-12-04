@@ -389,14 +389,14 @@ def _feature_values(record: dict, field: str) -> set[str]:
 def _feature_match_score(source: dict, target: dict) -> tuple[float, str]:
     source_path = urlparse(source.get("source_url") or "").path.rstrip("/") or "/"
     target_path = urlparse(target.get("source_url") or "").path.rstrip("/") or "/"
-    source_title = re.sub(r"\\s+", " ", str(source.get("title") or "")).strip().casefold()
-    target_title = re.sub(r"\\s+", " ", str(target.get("title") or "")).strip().casefold()
+    source_title = re.sub(r"\s+", " ", str(source.get("title") or "")).strip().casefold()
+    target_title = re.sub(r"\s+", " ", str(target.get("title") or "")).strip().casefold()
     if source_path == target_path and source_path != "/":
         return 0.96, "same_path"
     if source_title and source_title == target_title:
         return 0.92, "same_title"
     def tokens(value):
-        return {x for x in re.findall(r"[a-z0-9\\u4e00-\\u9fff]+", value.casefold()) if len(x) > 1}
+        return {x for x in re.findall(r"[a-z0-9\u4e00-\u9fff]+", value.casefold()) if len(x) > 1}
     left, right = tokens(source_title), tokens(target_title)
     title_score = len(left & right) / len(left | right) if left and right else 0.0
     if title_score >= 0.45:
