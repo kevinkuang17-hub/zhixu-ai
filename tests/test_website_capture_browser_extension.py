@@ -551,6 +551,38 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("dialog.get('text_preview'", source)
         self.assertIn("dialog.get('controls'", source)
 
+    def test_site_hierarchy_keeps_orphans_and_breaks_cycles(self):
+        from tools.reference_site_capture import _build_site_hierarchy, _hierarchy_integrity_summary
+        records = [
+            {"source_url": "https://example.test/a", "title": "A", "site_level": 1, "parent_url": "https://example.test/b"},
+            {"source_url": "https://example.test/b", "title": "B", "site_level": 2, "parent_url": "https://example.test/a"},
+            {"source_url": "https://example.test/c", "title": "C", "site_level": 3, "parent_url": "https://example.test/missing"},
+            {"source_url": "https://example.test/d", "title": "D", "site_level": 2, "parent_url": "https://example.test/a"},
+            {"source_url": "https://example.test/e", "title": "E", "site_level": 3, "parent_url": "https://example.test/b"},
+        ]
+        tree = _build_site_hierarchy(records)
+        def flatten(nodes):
+            result = []
+            for node in nodes:
+                result.append(node)
+                result.extend(flatten(node["children"]))
+            return result
+        nodes = {node["url"]: node for node in flatten(tree)}
+        self.assertEqual(len(records), len(nodes))
+        self.assertEqual("root", nodes["https://example.test/a"]["relationship_status"])
+        self.assertEqual("invalid_parent_order", nodes["https://example.test/b"]["relationship_status"])
+        self.assertEqual("missing_parent", nodes["https://example.test/c"]["relationship_status"])
+        self.assertEqual("linked", nodes["https://example.test/d"]["relationship_status"])
+        self.assertEqual("linked", nodes["https://example.test/e"]["relationship_status"])
+        summary = _hierarchy_integrity_summary(records)
+        self.assertEqual(len(records), summary["page_count"])
+        self.assertEqual(2, summary["detached_page_count"])
+        self.assertEqual(2, summary["relationship_counts"]["linked"])
+
+    def test_capture_report_exposes_hierarchy_integrity_summary(self):
+        source = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")
+        self.assertIn('"hierarchy_integrity": manifest.get("hierarchy_integrity_summary")', source)
+
     def test_manifest_builds_nested_hierarchy_tree_from_observed_parent_urls(self):
         source = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
         self.assertIn("def _build_site_hierarchy(records: list[dict])", source)
