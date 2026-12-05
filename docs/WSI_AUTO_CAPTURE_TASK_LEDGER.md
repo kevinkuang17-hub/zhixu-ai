@@ -384,3 +384,12 @@ The user should not have to write a natural-language collection brief for ordina
 - Include integrity summary in the downloadable capture report; no schema change.
 - Add regression coverage for cycles, missing parents, valid descendants and total node preservation.
 - CI and authorized multi-site runtime acceptance pending.
+
+
+## WSI-28 batch — dynamic interaction coverage accounting (2026-12-05)
+
+- Aggregate safe/unsafe interaction candidates, attempted probes, captured states, failed probes, blocked external navigation and unattempted candidates.
+- Publish bounded aggregate ratios in the manifest and downloadable capture report; do not persist control labels or user-entered content in the summary.
+- Keep existing interaction allow/deny rules unchanged; this batch measures coverage rather than expanding actions.
+- Add tests distinguishing safe candidates from attempted probes and successful state capture.
+- CI and authorized-site runtime acceptance pending.
