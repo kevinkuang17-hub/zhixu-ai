@@ -662,6 +662,51 @@ def _feature_match_score(source: dict, target: dict) -> tuple[float, str]:
     return 0.0, "unmatched"
 
 
+def _asset_component_evidence(record: dict | None) -> list[dict]:
+    """Return bounded, URL-free evidence of asset usage by semantic page component."""
+    if not isinstance(record, dict):
+        return []
+    index = {}
+    for asset in record.get("asset_metadata") or []:
+        if not isinstance(asset, dict):
+            continue
+        asset_type = re.sub(r"\\s+", " ", str(asset.get("asset_type") or "other")).strip().casefold()
+        extension = re.sub(r"\\s+", " ", str(asset.get("extension") or "")).strip().casefold()
+        for component in asset.get("component_refs") or []:
+            if not isinstance(component, dict):
+                continue
+            component_type = re.sub(
+                r"\\s+", " ", str(component.get("component_type") or "unknown")
+            ).strip().casefold()
+            label = re.sub(
+                r"\\s+", " ", str(component.get("component_label") or "")
+            ).strip()[:120]
+            heading = re.sub(
+                r"\\s+", " ", str(component.get("component_heading") or "")
+            ).strip()[:120]
+            identity = (asset_type, component_type, (heading or label).casefold())
+            entry = index.setdefault(identity, {
+                "asset_type": asset_type, "extension": extension,
+                "component_type": component_type,
+                "component_label": label, "component_heading": heading,
+                "asset_count": 0, "reference_count": 0,
+            })
+            entry["asset_count"] += 1
+            try:
+                entry["reference_count"] += max(1, min(1000, int(component.get("reference_count") or 1)))
+            except (TypeError, ValueError, OverflowError):
+                entry["reference_count"] += 1
+            if not entry["extension"] and extension:
+                entry["extension"] = extension
+    return sorted(
+        index.values(),
+        key=lambda item: (
+            item["asset_type"], item["component_type"],
+            (item["component_heading"] or item["component_label"]).casefold(),
+        ),
+    )[:100]
+
+
 def compare_site_features(source_manifest: dict, target_manifest: dict) -> dict:
     """Compare observed reference features with observed target evidence using conservative page matching."""
     source_records = [
@@ -717,6 +762,30 @@ def compare_site_features(source_manifest: dict, target_manifest: dict) -> dict:
                 "matched_count": len(source_values & target_values),
                 "missing": missing[:200],
             }
+        source_component_evidence = _asset_component_evidence(source)
+        target_component_evidence = (
+            _asset_component_evidence(target)
+            if target and page_status == "matched" else []
+        )
+        target_component_keys = {
+            (
+                item["asset_type"], item["component_type"],
+                (item["component_heading"] or item["component_label"]).casefold(),
+            )
+            for item in target_component_evidence
+        }
+        missing_component_evidence = [
+            item for item in source_component_evidence
+            if (
+                item["asset_type"], item["component_type"],
+                (item["component_heading"] or item["component_label"]).casefold(),
+            ) not in target_component_keys
+        ]
+        feature_gaps["assets"]["component_evidence"] = {
+            "source": source_component_evidence,
+            "target": target_component_evidence,
+            "missing": missing_component_evidence,
+        }
         page_results.append({
             "source_url": source.get("source_url"),
             "source_title": source.get("title"),
@@ -819,6 +888,11 @@ def generate_feature_gap_tasks(
                 page_actions.append({
                     "field": field,
                     "expected": expected,
+                    "component_evidence": (
+                        detail.get("component_evidence", {}).get("missing", [])[:25]
+                        if field == "assets" and isinstance(detail.get("component_evidence"), dict)
+                        else []
+                    ),
                     "reason": "参考页面与目标页面在 %s 维度存在 %s 项可见差异。" % (field, len(missing)),
                     "priority": "P2",
                     "requires_mapping_confirmation": match_reason != "same_path",
@@ -845,6 +919,17 @@ def generate_feature_gap_tasks(
                 criteria.append("先人工确认目标路由；未确认映射前不得启动自动部署复验。")
             if action.get("requires_mapping_confirmation"):
                 criteria.append("在任务描述中将“页面映射已人工确认：否”改为“页面映射已人工确认：是”，并核对目标页面地址。")
+            task_evidence = {
+                **evidence,
+                "expected_feature_count": len(action["expected"]),
+                "requires_mapping_confirmation": bool(action.get("requires_mapping_confirmation")),
+                "expected_features_truncated": (
+                    field != "page_mapping"
+                    and len((page.get("feature_gaps", {}).get(field, {}).get("missing", []) or [])) > 25
+                ),
+            }
+            if field == "assets":
+                task_evidence["asset_component_evidence"] = action.get("component_evidence") or []
             tasks.append({
                 "task_id": "WSI-G-" + digest,
                 "title": (
@@ -866,15 +951,7 @@ def generate_feature_gap_tasks(
                 "match_reason": match_reason,
                 "reason": action["reason"],
                 "acceptance_criteria": criteria,
-                "evidence": {
-                    **evidence,
-                    "expected_feature_count": len(action["expected"]),
-                    "requires_mapping_confirmation": bool(action.get("requires_mapping_confirmation")),
-                    "expected_features_truncated": (
-                        field != "page_mapping"
-                        and len((page.get("feature_gaps", {}).get(field, {}).get("missing", []) or [])) > 25
-                    ),
-                },
+                "evidence": task_evidence,
             })
 
     counts = {}
