@@ -370,5 +370,7 @@ The user should not have to write a natural-language collection brief for ordina
 - Count discovered URL candidates by source (sitemap, navigation, safe interaction) and decision (queued, depth limit, page limit, invalid URL, duplicate, out of authorized scope).
 - Include explicit max-page and max-depth limits in the manifest so administrators can distinguish undiscovered pages from pages intentionally excluded by limits.
 - Never persist rejected URLs or query strings in the audit; keep counters only.
-- Add deterministic helper tests and include the discovery audit in the downloadable capture report. No schema change.
+- Persist bounded counters in the existing atomic crawl checkpoint and restore them on resume, so interrupted crawls do not lose discovery history.
+- Include the discovery audit in the downloadable capture report. No schema change.
+- Add deterministic helper and checkpoint round-trip tests.
 - CI and authorized-site runtime acceptance pending.
