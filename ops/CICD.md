@@ -3,10 +3,10 @@
 ## 自动化行为
 
 - Pull Request：运行 Python 编译检查、发布清单单元测试、桌面端 JavaScript 语法检查；不部署生产、不发布正式版本。
-- 每次推送到 main：构建 Windows x64 NSIS 安装包、构建 Chrome 插件 ZIP、校验 SHA256/SHA512 和版本元数据、生成 GitHub Release。
+- 每次推送到 main：构建 Windows x64 NSIS 安装包、阅卷 Chrome 扩展 ZIP 和网站智能采集 Chrome 扩展 ZIP，校验 SHA256/SHA512 与版本元数据，并生成 GitHub Release。
 - Windows 客户端使用 electron-updater 从 https://portal.aikstar.com/static/updates/windows/latest.yml 检查更新。更新包下载完成后，用户可以立即安装或稍后退出时安装。
-- Chrome ZIP 与 release.json 自动同步到 VPS 的 static/updates/chrome/ 和 static/updates/release.json。下载中心以经过校验的清单为准。
-- 若配置 Chrome Web Store 凭据，工作流会通过官方 API v2 上传并提交审核。Google 仍会执行审核；CI 不会绕过商店审核。
+- 两套 Chrome ZIP 与 release.json 在生产部署门禁通过后同步到 VPS 的 static/updates/chrome/ 和 static/updates/release.json；下载中心只提供经过校验的正式包。
+- Chrome 扩展采用知序 AI 官方 ZIP 独立分发，不依赖 Google Chrome Web Store、OAuth 凭据或商店审核；安装和升级由用户在开发者模式下手动完成。
 - 桌面客户端保留稳定 appId 和安装产品身份；窗口标题、开始菜单快捷方式、卸载显示名及 Chrome 插件 manifest 名称由同一品牌配置生成。
 
 

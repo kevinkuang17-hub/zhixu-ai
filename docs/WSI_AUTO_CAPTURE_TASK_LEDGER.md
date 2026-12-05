@@ -1,0 +1,241 @@
+# Website Intelligence — Historical Task Ledger and Auto-Capture Closure
+
+Last reconciled: 2026-12-05
+Branch: `feat/wsi-background-crawl-resume`
+Base: `main`
+
+## Product decision (preserve; do not re-plan)
+
+Website Intelligence is a **general-purpose authorized website capture and analysis engine**. OurTeacher is the first reference/acceptance target, not a hard-coded product scope. The same engine must support other authorized HTTPS websites with different structures, navigation, page types, and modules. Do not hard-code OurTeacher page categories or a fixed business-module catalog.
+
+The intended user flow is: enter a website URL -> identify the site and its real content -> derive a capture plan from observed pages -> discover pages recursively within the authorized scope -> capture structure/assets/interaction states -> compare versions and reference/target pages -> create page-level engineering tasks -> re-capture and verify completed work.
+
+The user should not have to write a natural-language collection brief for ordinary site discovery. Optional human notes may refine scope, but cannot be a prerequisite for URL recognition or plan generation.
+
+## Recovered historical decisions
+
+- 2026-12-03: define Website Intelligence as shared long-term infrastructure for the Pet Center and future modules; discover pages automatically, inspect safe dialogs/states, inventory assets, compare reference and Zhixu pages, convert gaps into engineering tasks, and detect site-version changes.
+- 2026-12-04: use an independent Chrome extension plus the Zhixu backend; avoid a PowerShell-dependent manual workflow. Use an isolated Chromium Worker for public authorized pages and a normal logged-in browser session/extension for pages requiring sign-in.
+- Maintain strict authorization boundaries: no login/CAPTCHA/robots/access-control bypass, no credential/cookie/browser-storage export, no third-party source-code or unlicensed asset copying, and no automatic business-changing actions (purchase, redeem, submit, delete, publish, etc.).
+- OurTeacher reference paths include `/next/chat` and `/uploads/pet_view_0713`; these are acceptance examples, not exclusive supported paths.
+- Historical delivery order: release/deployment wiring -> authenticated same-origin page discovery and recursive capture -> OurTeacher home and growth archive -> screenshot side-by-side and visual diff -> asset inventory -> page/component mapping and engineering tasks -> production deployment and end-to-end acceptance.
+- User repeatedly required preserving completed work and the existing task ledger; do not rebuild already merged or deployed capabilities.
+
+## Existing implementation — preserve and reuse
+
+- PR #93: V1 authorized Playwright capture CLI; page discovery, lazy-load scrolling, safe interaction probing, semantic page structure, navigation, controls, image/video metadata, version diff, target-page mapping and engineering suggestions.
+- PR #101: V2 admin control plane, authorization target registry/path allowlists, MySQL 8 jobs/pages, isolated Chromium Worker, lease/heartbeat/retry/cancellation, DNS/public-IP and robots/path scope checks, results/manifest endpoints, deployment wiring.
+- PR #103: on-demand screenshot visual diff endpoint (verify current merge/base status before changing).
+- PR #125: dedicated Manifest V3 Chrome extension for current-tab semantic capture on normally logged-in pages. V1 limitation: current tab only; user opens pages separately; no automatic navigation, modal probing, or screenshots.
+- PR #126: package/publish extension in product release workflow.
+- Current production report supplied by user on 2026-12-05: MySQL 8.0.46 migration completed; `zhixu-ai`, `zhixu-mysql`, and `zhixu-wsi-worker` healthy; 34 WSI tests passed. This confirms deployed infrastructure and those tests, not successful live-site capture or complete feature acceptance.
+- Main currently has periodic monitoring controls and Worker scheduling/change-alert persistence. The user subsequently deployed the WSI build and reported the 34-test pass.
+
+## Known gaps — work only on these; update statuses with evidence
+
+1. **URL-first UI and queue connection**: current page still contains a required `request` textarea and a front-end keyword-only planner. Replace this with URL-first behavior. For an already authorized target/path, create a real MySQL capture job directly. For a new target, prefill authorization details and retain the selected page/depth plan until the user confirms authorization; then create the full job. Do not silently widen an existing path allowlist.
+2. **Actual site-derived plan and dynamic module inventory**: plan/module catalog must be produced from captured page evidence, not keyword guesses or a fixed OurTeacher taxonomy. Clearly distinguish preliminary URL normalization from evidence-backed analysis.
+3. **Logged-in multi-page traversal**: extend the current-tab Chrome extension flow into an explicitly authorized, same-origin/path-scoped continuation workflow. Do not export credentials or browser storage; use the user's normal logged-in browser context.
+4. **Safe interaction/state coverage**: improve tabs, disclosures, declared dialogs and page-state inventory only. Destructive, transactional, personal-data-changing and game actions remain manual.
+5. **Assets and visual evidence**: complete resource inventory and authorized demo-data screenshots; keep screenshots disabled for real personal/student data. Finish side-by-side comparison and pixel/semantic diff.
+6. **Reference-to-product page mapping**: map observed reference pages and components to Zhixu pages; identify missing/unmatched pages and components.
+7. **Engineering task closure**: convert verified differences into deduplicated page-level tasks with priority, evidence, source/target mapping, acceptance checks and status; after implementation re-capture and verify.
+8. **Version monitoring/alerts**: validate baseline, schedule, persisted change records and central alert UI on production; keep authorization expiry/revocation cancellation behavior.
+9. **End-to-end acceptance**: run OurTeacher home and growth-archive captures as the first reference acceptance, then run at least one unrelated authorized site to prove generality. Verify MySQL records, manifests, page hierarchy, asset inventory, result quality, retries, and no false-success rows.
+
+## Current branch change
+
+- Replaced the required natural-language collection brief with URL-first capture controls.
+- For an already registered, usable origin and path, the URL form submits a real capture job to the existing MySQL jobs API.
+- For a new origin, it pre-fills the existing authorization form and carries the selected page/depth/interaction settings into the first full capture job after explicit authorization.
+- Existing authorization scope is never expanded automatically; a URL outside the registered path prefix is rejected with an actionable message.
+- Existing manual job creation, batch creation, monitoring, target management, result pages, and Chrome extension remain in place.
+- Added a contract test for the URL-to-job behavior.
+- This branch change is **not yet CI-verified, merged, deployed, or live-site accepted**.
+
+## WSI-02 batch — evidence-derived structural understanding
+
+- Added generic structural page archetypes derived from the observed DOM inventory: navigation hubs, form workflows, data tables/grids, media-rich pages, sectioned content, semantic articles, and visible dialog states.
+- Each archetype carries a bounded confidence score and compact evidence signals/counts; the output does not copy page body text into the classification evidence.
+- Preserved the legacy `page_categories` and `classification_method=keyword_rules_v1` for compatibility. New fields are additive: `understanding_method`, `page_archetypes`, `classification_evidence`, and `understanding_confidence`.
+- Added these fields to the existing Worker metadata allowlist so they persist with the existing MySQL page metadata.
+- Added a visible per-page evidence panel to the existing results view, including archetype labels, confidence, and structural evidence counts.
+- Corrected URL whitespace validation to use the intended whitespace regular expression; added a UI contract assertion for the validator and result panel.
+- Added generic-site regression tests proving the structural labels come from observed page structure and do not require OurTeacher-specific categories.
+- This batch is **not yet CI-verified, merged, deployed, or live-site accepted**. The labels are deterministic structural heuristics, not an LLM or semantic understanding claim.
+
+## WSI-03 batch — authorized Chrome multi-page traversal
+
+- Added an admin-only scope lookup endpoint that returns only an active, unexpired target's registered path prefixes for the requested HTTPS origin.
+- The extension retrieves that scope through the existing first-party administrator session; it does not read or export cookies, browser storage, passwords, or tokens.
+- Reworked the extension flow into a bounded breadth-first traversal of visible same-origin links, with a user-selectable page cap of 5, 10, or 20.
+- Every candidate URL is checked against the server-returned path prefixes before navigation. Cross-origin URLs and identifier-like path segments are skipped; query parameters associated with sensitive data are removed.
+- Each page is submitted through the existing server-side capture endpoint, which independently revalidates authorization and persists a separate MySQL page/job record.
+- The traversal uses the user's current tab and attempts to restore its original URL at the end. Keep the extension popup open during the run.
+- Added tests for admin-only scope lookup, bounded traversal, origin/path checks, no browser storage access, and page-limit UI.
+- This batch is **not yet CI-verified, merged, deployed, or live-site accepted**. Same-origin activeTab permission behavior, popup lifetime during longer crawls, runtime restoration and per-page MySQL persistence require Chrome end-to-end validation.
+
+## WSI-04 batch — persistent background crawl and checkpoints
+
+- Moved the multi-page crawl orchestration out of the popup into the Manifest V3 background service worker.
+- Added durable crawl state in `chrome.storage.local`: origin, server-approved path prefixes, active tab, original URL, frontier queue, visited URLs, per-page saved job keys, current URL, status, timestamps and last error.
+- Added a background alarm to resume queued work after each page and after browser startup/extension installation.
+- Popup is now a start/status/stop control panel; closing the popup no longer owns the crawl loop.
+- Added pause-on-error behavior and an explicit stop control. Each page is checkpointed after its existing server-side upload succeeds.
+- Existing server-side authorization is rechecked for scope lookup and every page upload; no cookie or browser storage export was introduced.
+- Added contract tests for storage, alarms, resume, status and stop wiring.
+- Updated CI concurrency so a newer pull-request validation does not cancel an in-progress WSI acceptance run; the prior run was cancelled before a complete result could be recorded.
+- This batch is **not yet CI-verified, merged, deployed, or Chrome-runtime accepted**. MV3 alarm timing, service-worker suspension, activeTab permission across navigation, browser restart recovery and actual MySQL page persistence must be validated in Chrome before claiming production readiness.
+
+## WSI-05 batch — extension dialog, tab and disclosure inventory
+
+- Extended the existing Chrome extension semantic DOM capture to record visible dialog/modal containers, visible tabs, active tab panels and expanded disclosure controls.
+- Records bounded labels, headings, accessibility relationships and child/text counts; it does not collect form values or invoke controls.
+- Kept the existing server upload route and MySQL persistence path; the new fields are additive to the page metadata payload.
+- Added regression coverage for the new inventory fields and observational-only behavior.
+- The server-side Playwright capture already has a separate safe-interaction classification/probing pipeline. This extension batch adds the missing visible-state inventory to the browser-session capture path rather than duplicating that pipeline.
+- This batch is **not yet CI-verified, merged, deployed, or browser-session accepted**. Verify returned metadata and results UI rendering in a real authorized Chrome session before marking complete.
+
+## WSI-05 validation correction
+
+- CI exposed one brittle test assertion: the selector strings are embedded in a JavaScript function string and therefore escaped in the source file. Updated the assertion to check the escaped selector representation rather than changing runtime behavior.
+- Re-run CI is required; do not mark WSI-05 accepted until it passes.
+
+## WSI-06 batch — expanded page asset inventory
+
+- Extended the existing extension asset inventory without replacing the established capture/upload pipeline.
+- Added bounded extraction for image and picture sources, srcset candidates, video posters, audio/video sources, SVG image references, icon/preload/stylesheet links and CSS background-image URLs.
+- Asset URLs are normalized through the existing HTTPS URL sanitizer; query parameters matching sensitive-key rules are removed. Duplicate kind+URL pairs are collapsed.
+- Added regression coverage for the new asset inventory categories.
+- Added source-page association to each asset record and exposed source-page/srcset evidence in the existing results page; the worker already allows `asset_metadata` through its bounded metadata field list.
+- This batch is **not yet CI-verified, merged, deployed, or browser-session accepted**. Validate actual source-set resolution, CSS URL parsing, resource counts, metadata persistence and results-page rendering in an authorized Chrome session.
+
+## WSI-06 batch — asset load quality and deduplication diagnostics
+
+- Reused the existing Playwright asset inventory and MySQL `asset_metadata` / `asset_summary` persistence path; no parallel asset subsystem or schema was introduced.
+- Image elements now record browser-observed load status (`loaded`, `failed`, `pending`) using completion and natural dimensions.
+- Audio/video elements record readiness-based load status.
+- Asset records retain source page URL and reference count, allowing cross-element duplicate references to be reported without duplicating URL records.
+- Per-page asset summary now includes status counts, duplicate references, image dimension gaps and a bounded failed-resource list.
+- Results UI displays the quality summary and failed-resource examples.
+- Added regression coverage for load status and quality diagnostics.
+- Browser-observed status is not a universal HTTP availability test: CSS backgrounds, srcset candidates not selected by the browser, fonts and linked stylesheets may remain `unknown`. A full authorized network-response audit is still a later acceptance item.
+- This batch is **not yet CI-verified, merged, deployed, or Chrome-session accepted**.
+
+## WSI-06 batch — authorized network response audit
+
+- Added Playwright page-level response and request-failure listeners for image, media, font, stylesheet and script resource types.
+- Audit records are bounded (up to 1,000 responses and 500 failures per page), retain HTTP status / resource type / failure reason, and normalize/redact URLs before persistence.
+- Resource audit only records URLs accepted by the existing explicit resource-origin authorization policy; the request route guard remains unchanged and continues blocking out-of-scope requests.
+- Added `network_resource_audit` to the existing worker metadata allow-list so records persist through the established MySQL page metadata path.
+- Results page now shows observed response counts, failed requests and HTTP error examples.
+- Added regression contract coverage for bounded collection, event wiring, metadata persistence and UI display.
+- This is browser-observed network evidence for the main Playwright capture page, not a full browser-wide proxy log. Service-worker internals and browser cache semantics can affect observed events. It remains **not CI-verified, not deployed, and not real-site accepted** until CI and authorized browser tests pass.
+
+## WSI-07 existing capability audit — avoid duplicate implementation
+
+- Re-read the existing task implementation before adding new code. The repository already contains `compare_site_features`, conservative page matching, heading/section/navigation/control/asset/module gap calculations, target-capture-quality review, and JSON feature-gap report generation.
+- The admin workflow already supports selecting another completed capture job, loading either Playwright manifests or Chrome-extension page rows from MySQL, generating a feature-gap report, auditing the comparison action, and downloading the report.
+- The results page already exposes the two-job comparison form and feature-gap report status. This is existing functionality and is **not reimplemented**.
+- The same existing pipeline already generates evidence-backed development task JSON and provides an admin action to import reviewed tasks into the unified engineering task center.
+- Remaining WSI-07 work is validation and coverage of real reference/target captures, especially route/page matching confidence, incomplete target handling, asset/navigation gaps, and report persistence/download under an authorized admin session.
+- WSI-08 task generation/import is likewise existing code; remaining work is validating deduplication, task lifecycle and links back to source capture evidence rather than building a second task generator.
+
+## WSI-09 batch — centralized version-change alert panel
+
+- Reused the existing authorized-target API fields populated by the Worker: `monitor_last_change_detected`, `monitor_last_change_summary`, `monitor_last_at`, and `monitor_last_job_id`.
+- Added a central alert panel to the existing Website Intelligence admin page. It lists targets whose latest monitor run detected a change and links directly to the persisted capture result.
+- The panel is hidden when there are no active change flags and is refreshed from the existing MySQL-backed target API; no duplicate alert table or parallel notification store was introduced.
+- Added UI contract assertions for the central panel, alert rows, evidence link, and target filtering.
+- This is a latest-state summary, not a full historical notification inbox or read/acknowledgement workflow. Historical alert retention, acknowledgement, and runtime verification remain open.
+- CI for the preceding network-audit/test-fix batch passed in run 755 (source validation, MySQL schema validation, Chrome packaging, desktop builds, and artifact checks). Deployment and release publication were skipped; production state is unchanged.
+- This batch is **not yet CI-verified, deployed, or browser-session accepted** until its own CI and authorized admin runtime checks pass.
+
+## WSI-09 batch — monitoring history from existing capture jobs
+
+- Added a dedicated monitoring-history view to the existing admin center.
+- History is sourced from the existing MySQL-backed jobs API and filtered by `trigger_type=monitor`; it reuses persisted job status, origin, start URL, creation time, error summary, and manifest link.
+- Shows the latest 50 monitoring jobs returned by the existing jobs endpoint. It does not create a duplicate history table or alter job persistence.
+- Added regression assertions for history panel, monitor-job filtering, and evidence links.
+- Historical acknowledgement/read state is not implemented; this view is an auditable run history, while the central panel remains the latest detected-change summary.
+- CI run 758 passed all required source, MySQL schema, extension, desktop build and artifact verification jobs. Deployment and release publication were skipped.
+- This history UI batch remains **not CI-verified, not deployed, and not admin-browser accepted** pending its own CI and runtime verification.
+
+## WSI-08 batch — engineering task evidence backlink
+
+- Reused the existing `website_intelligence_sync_development_tasks` import route and `ZhixuEngineeringTask.evidence_url` field.
+- Imported WSI proposals now store a direct link to the originating capture-results page, while the existing description continues to retain capture job key, source page URL, page level, task type, reason and evidence summary.
+- Existing deterministic WSI task IDs and task-key uniqueness checks remain the deduplication mechanism; duplicate proposals are skipped and concurrent uniqueness conflicts roll back the import transaction.
+- Added regression coverage for deduplication and source-capture backlink behavior.
+- No new task table, task generator, or alternate engineering workflow was introduced.
+- CI run 761 for the prior monitoring-history batch is still reported pending by GitHub; do not treat it as passed. This source change is not yet CI-verified, deployed, or validated through an authenticated admin browser session.
+
+## WSI-08/10 batch — queue a verification recapture when an imported task is accepted
+
+- Extended the existing engineering-task transition endpoint; no new scheduler, task table, or capture queue was introduced.
+- When an administrator transitions an imported `website_intelligence` task to `accepted`, the endpoint extracts its source capture job key and exact source page URL from the existing evidence-backed task description.
+- It checks that the source capture succeeded and the original target authorization is still active and unexpired, then revalidates the exact URL against the stored origin/path allowlist.
+- It creates one deterministic `task_verify` capture job per engineering task, reusing the original target, bounded page/depth limits and capture modules. Screenshots remain disabled for this verification run.
+- Repeated attempts cannot create a second verification job because the job key is deterministic and checked in MySQL.
+- The Worker still performs its own target, scope and DNS checks before browser execution. No authorization is expanded automatically.
+- API response reports whether a verification job was queued. This batch does **not yet compare the new result to the original gap or auto-accept the task**; result-to-task linkage and automatic gap resolution remain open.
+- Regression test added for authorization checks, exact source-page URL, deterministic job identity and queued verification metadata.
+- Historical CI state has since been superseded by run 769 on commit `98c524f`, which completed successfully. That validates the source/test/build checks in that run, but does not prove this subsequent deployment-trigger correction is covered or deployed.
+
+## WSI verification transition correction
+
+- Corrected the trigger point: the bounded verification recapture is queued when the engineering task transitions to `deployed`, not when it transitions to `accepted`.
+- The task therefore remains in `deployed` while the verification capture runs. `accepted` remains the separate final human approval after evidence review.
+- This avoids marking a task accepted before its post-deployment verification has even completed.
+- Updated the regression test to assert the deployment transition.
+- The existing queueing logic still requires the original capture to have succeeded, the target authorization to be active and unexpired, and the exact source page URL to remain within the authorized path scope.
+- Automatic comparison, result-to-task persistence, and automatic gap-resolution status are still outstanding.
+
+
+## CI status correction — deployment-trigger batch
+
+- Run 769 for commit `98c524f` completed successfully (GitHub Actions conclusion: success).
+- Run 772 for the deployment-trigger correction at commit `41ab0c3` is queued/pending; the source-validation and MySQL-schema jobs have not started at the latest check.
+- The PR remains open and mergeable. No production deployment has been performed.
+
+## WSI deployment verification gate hardening
+
+- Tightened the existing deployment transition for `website_intelligence` engineering tasks.
+- Deployment is now rejected (transaction rolled back) if the source capture job reference is absent, the source capture did not succeed, the source target is unavailable/revoked/expired, or the exact source page cannot be normalized within the authorized path prefixes.
+- Existing deterministic verification jobs are reused, so retrying the deployment transition does not create duplicate verification jobs.
+- The API returns a specific conflict code and operator-facing message rather than silently allowing a WSI task to deploy without a verification run.
+- Added regression assertions for each rejection condition and idempotent job lookup.
+- This hardening does not yet implement automatic comparison or task result persistence; those remain the next WSI-10 items.
+- CI run 773 for the prior ledger update was queued at the last check. This batch is not yet CI-verified or deployed.
+
+## WSI-10 batch — automatic verification comparison and evidence persistence
+
+- The Worker now recognizes deterministic `task_verify` jobs and finds the matching deployed engineering task by the verification key derived from its task key.
+- It resolves the original successful capture from the source job key recorded in the task description, validates both manifest paths remain inside the configured artifact root, and compares the original and verification manifests using the existing `compare_manifests` engine.
+- It writes an atomic JSON evidence report under `task-verifications/<task_key>/`, including source/verification job keys, both manifest references, change counts and an explicit human-review requirement.
+- It appends a concise result to the original MySQL engineering task description, guarded against duplicate persistence.
+- Automated comparison does not accept or close a task. Administrator review remains mandatory.
+- Fixed source-page URL extraction to use a whitespace-safe URL pattern.
+- Added regression tests for comparison, task evidence persistence, artifact-root confinement and the no-auto-accept rule.
+- This batch is committed to the feature branch; CI, deployment and live MySQL/Worker verification are still pending.
+
+## WSI-10 follow-up — administrator report access
+
+- Added an admin-only download route for the per-task verification comparison JSON.
+- The route resolves the deterministic verification key from the task key, requires a website_intelligence task with persisted verification evidence, and serves only the report inside the WSI artifact root.
+- The task evidence line now includes the report route for direct access from the engineering task record.
+- Added regression coverage for administrator-only access, task-module scoping and private/no-store response headers.
+- A source syntax correction was applied to the report URL concatenation before validation.
+- All changes remain on the feature branch; CI and runtime verification are pending.
+
+## Acceptance gates
+
+- No manual natural-language requirement is required.
+- A generic authorized URL can be entered; no OurTeacher-specific module assumptions.
+- Existing target + in-scope URL -> real MySQL job created and Worker consumes it.
+- New target -> explicit authorization first, then selected full job created automatically.
+- Out-of-scope URL -> blocked; no automatic authorization expansion.
+- Capture result includes observed page hierarchy, modules, links, controls, assets and quality diagnostics.
+- Logged-in traversal remains within the explicitly authorized same-origin/path scope.
+- OurTeacher and one unrelated authorized site both pass end-to-end.
+- Do not mark any capability complete from source presence or unit tests alone; require deployed and runtime evidence.

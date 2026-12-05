@@ -60,7 +60,7 @@ class WebsiteIntelligenceAdminContractTests(unittest.TestCase):
     def test_first_authorized_capture_uses_configured_crawl_limits_not_single_page_probe(self):
         self.assertIn('name="initial_max_pages" type="number" min="1" max="100" value="30"', self.template)
         self.assertIn('name="initial_max_depth" type="number" min="0" max="5" value="3"', self.template)
-        self.assertIn("max_pages:data.get('initial_max_pages'),max_depth:data.get('initial_max_depth')", self.template)
+        self.assertIn("max_pages:plan?plan.max_pages:data.get('initial_max_pages'),max_depth:plan?plan.max_depth:data.get('initial_max_depth')", self.template)
         self.assertNotIn("max_pages:1,max_depth:0", self.template)
         self.assertIn("demo_data_confirmed", self.template)
 

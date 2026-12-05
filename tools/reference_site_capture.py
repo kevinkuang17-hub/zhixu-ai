@@ -1012,6 +1012,70 @@ def _derive_content_modules(record: dict) -> list[str]:
     return result
 
 
+def _derive_structural_understanding(record: dict, url: str) -> dict:
+    """Describe page archetypes from observed structure, never from a site-specific taxonomy."""
+    sections = [item for item in (record.get("sections") or []) if isinstance(item, dict)]
+    controls = [item for item in (record.get("controls") or []) if isinstance(item, dict)]
+    links = [item for item in (record.get("links") or []) if isinstance(item, dict)]
+    navigation = [item for item in (record.get("navigation") or []) if isinstance(item, dict)]
+    assets = [item for item in (record.get("asset_metadata") or []) if isinstance(item, dict)]
+    elements = [item for item in (record.get("dom_elements") or []) if isinstance(item, dict)]
+    headings = [str(item).strip() for item in (record.get("headings") or []) if str(item).strip()]
+    tags = [str(item.get("tag") or "").casefold() for item in elements]
+    roles = [str(item.get("role") or "").casefold() for item in sections + elements]
+    classes = " ".join(str(item.get("class_hint") or "").casefold() for item in sections + elements)
+    path_parts = [part for part in urlparse(url).path.split("/") if part]
+    form_count = tags.count("form")
+    table_count = tags.count("table") + sum(1 for item in elements if "grid" in str(item.get("role") or "").casefold())
+    image_count = sum(1 for item in assets if str(item.get("asset_type") or "").casefold() in ("image", "img"))
+    evidence = {
+        "heading_count": len(headings),
+        "section_count": len(sections),
+        "navigation_landmark_count": len(navigation),
+        "navigation_link_count": sum(len(item.get("links") or []) for item in navigation),
+        "link_count": len(links),
+        "control_count": len(controls),
+        "form_count": form_count,
+        "table_or_grid_count": table_count,
+        "image_asset_count": image_count,
+        "path_segment_count": len(path_parts),
+        "semantic_roles": sorted(set(role for role in roles if role)),
+    }
+    archetypes = []
+
+    def add(label: str, confidence: float, basis: list[str]):
+        if basis:
+            archetypes.append({
+                "label": label,
+                "confidence": round(min(0.99, max(0.35, confidence)), 2),
+                "evidence": basis[:5],
+            })
+
+    nav_links = evidence["navigation_link_count"]
+    if nav_links >= 3:
+        add("navigation_hub", 0.55 + min(nav_links, 20) / 50, [f"navigation_links:{nav_links}"])
+    if form_count or sum(1 for item in controls if item.get("inside_form")) >= 2:
+        add("form_workflow", 0.62 + min(form_count, 3) * 0.08, [f"forms:{form_count}", f"controls:{len(controls)}"])
+    if table_count:
+        add("data_table_or_grid", 0.7, [f"tables_or_grids:{table_count}"])
+    if image_count >= 3:
+        add("media_rich_page", 0.58 + min(image_count, 12) / 40, [f"image_assets:{image_count}"])
+    if len(sections) >= 3 and len(headings) >= 2:
+        add("sectioned_content", 0.6 + min(len(sections), 12) / 40, [f"sections:{len(sections)}", f"headings:{len(headings)}"])
+    if any("article" in role for role in roles) or "article" in tags:
+        add("article_content", 0.78, ["semantic_article"])
+    if any("dialog" in role for role in roles):
+        add("dialog_state_present", 0.75, ["visible_dialog_role"])
+    if not archetypes and (headings or sections or links or controls):
+        add("general_content_page", 0.45, ["observed_page_structure"])
+    return {
+        "understanding_method": "structural_evidence_v1",
+        "page_archetypes": archetypes,
+        "classification_evidence": evidence,
+        "understanding_confidence": round(max((item["confidence"] for item in archetypes), default=0.0), 2),
+    }
+
+
 async def _page_inventory(
     page, url: str, allow: set[str], prefixes: tuple[str, ...],
     resource_scopes: dict[str, tuple[str, ...]],
@@ -1139,16 +1203,18 @@ async def _page_inventory(
         if (/\\.(png|jpe?g|gif|webp|avif|bmp|ico)$/i.test(path) || kind === 'image') return 'image';
         return 'other';
       };
-      const addAsset = (rawUrl, kind, width, height, alt) => {
+      const addAsset = (rawUrl, kind, width, height, alt, loadStatus='unknown') => {
         const assetUrl = absoluteUrl(rawUrl);
         if (!assetUrl || /^(data|blob):/i.test(assetUrl)) return;
         const item = assetMap.get(assetUrl) || {
           url:assetUrl,kind,asset_type:assetType(assetUrl, kind),
           extension:((new URL(assetUrl).pathname.toLowerCase().match(/\\.([a-z0-9]{2,5})$/) || [,''])[1]),
           width:width||0,height:height||0,
-          alt:alt||'',reference_count:0
+          alt:alt||'',reference_count:0,load_status:loadStatus,
+          source_page_url:location.href
         };
         item.reference_count += 1;
+        if (item.load_status === 'unknown' && loadStatus !== 'unknown') item.load_status = loadStatus;
         if (!item.width && width) item.width = width;
         if (!item.height && height) item.height = height;
         if (!item.alt && alt) item.alt = alt;
@@ -1162,7 +1228,8 @@ async def _page_inventory(
       };
       document.querySelectorAll('img').forEach(el => {
         addAsset(el.currentSrc || el.src || el.getAttribute('src'),
-          'image', el.naturalWidth, el.naturalHeight, el.alt);
+          'image', el.naturalWidth, el.naturalHeight, el.alt,
+          el.complete ? (el.naturalWidth > 0 ? 'loaded' : 'failed') : 'pending');
         addAsset(el.getAttribute('data-src') || el.getAttribute('data-original') ||
           el.getAttribute('data-lazy-src'), 'lazy_data_attribute', 0, 0, el.alt);
         addSrcset(el.getAttribute('srcset'), 'image_srcset', el.alt);
@@ -1171,7 +1238,8 @@ async def _page_inventory(
       });
       document.querySelectorAll('video,audio').forEach(el => {
         addAsset(el.currentSrc || el.src, 'media', el.videoWidth || 0, el.videoHeight || 0,
-          el.getAttribute('aria-label') || '');
+          el.getAttribute('aria-label') || '',
+          el.readyState >= 2 ? 'loaded' : (el.error ? 'failed' : 'pending'));
         if (el.tagName.toLowerCase() === 'video')
           addAsset(el.getAttribute('poster'), 'video_poster', 0, 0, el.getAttribute('aria-label') || '');
       });
@@ -1269,10 +1337,27 @@ async def _page_inventory(
     for asset in observed.get("asset_metadata", []):
         asset_type = asset.get("asset_type") or "other"
         asset_type_counts[asset_type] = asset_type_counts.get(asset_type, 0) + 1
+    assets = observed.get("asset_metadata", [])
+    load_counts = {"loaded": 0, "failed": 0, "pending": 0, "unknown": 0}
+    duplicate_references = 0
+    missing_dimensions = 0
+    for asset in assets:
+        status = str(asset.get("load_status") or "unknown")
+        load_counts[status if status in load_counts else "unknown"] += 1
+        duplicate_references += max(0, int(asset.get("reference_count") or 1) - 1)
+        if asset.get("asset_type") == "image" and not (asset.get("width") and asset.get("height")):
+            missing_dimensions += 1
     observed["asset_summary"] = {
-        "total": len(observed.get("asset_metadata", [])),
+        "total": len(assets),
         "type_counts": asset_type_counts,
-        "unique_urls": len({item.get("url") for item in observed.get("asset_metadata", []) if item.get("url")}),
+        "unique_urls": len({item.get("url") for item in assets if item.get("url")}),
+        "load_status_counts": load_counts,
+        "duplicate_references": duplicate_references,
+        "images_missing_dimensions": missing_dimensions,
+        "failed_assets": [
+            {"url": item.get("url", ""), "kind": item.get("kind", ""), "asset_type": item.get("asset_type", "")}
+            for item in assets if item.get("load_status") == "failed"
+        ][:100],
     }
     for key in (
         "sections", "headings", "links", "navigation", "pagination", "controls", "asset_metadata",
@@ -1455,6 +1540,51 @@ async def collect(args):
 
         await context.route("**/*", route_guard)
         page = await context.new_page()
+        network_audit = {"responses": [], "failures": []}
+
+        def audit_allowed_resource(request_url):
+            try:
+                return allowed_resource_url(request_url, origin(start), resource_scopes)
+            except (TypeError, ValueError):
+                return False
+
+        def record_resource_response(response):
+            request = response.request
+            if request.resource_type not in {"image", "media", "font", "stylesheet", "script"}:
+                return
+            if not audit_allowed_resource(response.url):
+                return
+            if len(network_audit["responses"]) >= 1000:
+                return
+            try:
+                safe_url = redact_route_url(normalize_url(response.url))
+            except ValueError:
+                return
+            network_audit["responses"].append({
+                "url": safe_url,
+                "resource_type": request.resource_type,
+                "status": int(response.status),
+                "ok": bool(response.ok),
+                "from_service_worker": bool(response.from_service_worker),
+            })
+
+        def record_resource_failure(request):
+            if request.resource_type not in {"image", "media", "font", "stylesheet", "script"}:
+                return
+            if not audit_allowed_resource(request.url) or len(network_audit["failures"]) >= 500:
+                return
+            try:
+                safe_url = redact_route_url(normalize_url(request.url))
+            except ValueError:
+                return
+            network_audit["failures"].append({
+                "url": safe_url,
+                "resource_type": request.resource_type,
+                "failure": str(request.failure or "request_failed")[:160],
+            })
+
+        page.on("response", record_resource_response)
+        page.on("requestfailed", record_resource_failure)
 
         if args.wait_for_manual_login:
             if not args.headed:
@@ -1528,6 +1658,8 @@ async def collect(args):
                 report_progress(url)
                 continue
             try:
+                network_audit["responses"].clear()
+                network_audit["failures"].clear()
                 response = await page.goto(
                     url, wait_until="domcontentloaded", timeout=args.timeout_ms
                 )
@@ -1542,6 +1674,13 @@ async def collect(args):
                 scroll_capture = await _scroll_page(page, args.max_scroll_steps, args.scroll_step_delay_ms)
                 observed = await _page_inventory(page, url, allow, prefixes, resource_scopes)
                 observed["readiness"] = readiness
+                observed["network_resource_audit"] = {
+                    "response_count": len(network_audit["responses"]),
+                    "failure_count": len(network_audit["failures"]),
+                    "http_error_count": sum(1 for item in network_audit["responses"] if item["status"] >= 400),
+                    "responses": list(network_audit["responses"]),
+                    "failures": list(network_audit["failures"]),
+                }
                 observed["scroll_capture"] = scroll_capture
                 observed["site_level"] = depth + 1
                 observed["parent_url"] = redact_route_url(parent_url) if parent_url else ""
@@ -1681,6 +1820,7 @@ async def collect(args):
                 discovered_links = observed.pop("_queue_links", [])
                 observed['selected_capture_modules'] = ['auto_detected_from_site_content']
                 observed['content_modules'] = _derive_content_modules(observed)
+                observed.update(_derive_structural_understanding(observed, url))
                 observed['layout_signature'] = _layout_signature(observed)
                 # Keep the per-page JSON artifact identical to the enriched manifest record.
                 # Internal crawl frontier URLs are deliberately excluded from persisted output.
