@@ -381,7 +381,7 @@ The user should not have to write a natural-language collection brief for ordina
 - Build page trees only from observed parent URLs with strictly decreasing crawl depth.
 - Keep missing-parent, self-parent, same-level and cyclic/inconsistent links visible as detached roots instead of silently losing pages.
 - Add relationship status per page and integrity counters (root, linked, missing parent, invalid parent order).
-- Include integrity summary in the downloadable capture report; no schema change.
+- Include integrity summary in the downloadable capture report; the results UI also preserves detached pages as standalone nodes and labels their relationship status. No schema change.
 - Add regression coverage for cycles, missing parents, valid descendants and total node preservation.
 - CI and authorized multi-site runtime acceptance pending.
 
