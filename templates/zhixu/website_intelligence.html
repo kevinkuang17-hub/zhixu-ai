@@ -111,6 +111,10 @@
       <a class="btn btn-outline-primary btn-sm" href="https://github.com/kevinkuang17-hub/zhixu-ai/tree/main/chrome-extension/website-intelligence" target="_blank" rel="noopener noreferrer">查看扩展源码与安装说明</a>
     </div>
   </section>
+  <section class="wsi-panel mt-3" id="wsi-monitor-alert-panel" hidden>
+    <div class="wsi-bottom"><div><h3>网站版本变化提醒</h3><p class="wsi-help mb-0">来自已授权站点最近一次监测结果；提醒链接回到对应采集证据。</p></div><span class="wsi-pill" id="wsi-monitor-alert-count">0 条</span></div>
+    <div class="wsi-table-wrap"><table class="wsi-table"><thead><tr><th>网站</th><th>变化摘要</th><th>最近检测</th><th>证据</th></tr></thead><tbody id="wsi-monitor-alert-rows"></tbody></table></div>
+  </section>
   <section class="wsi-panel mt-3">
     <div class="wsi-bottom"><div><h3>③ 已登记站点</h3><p class="wsi-help mb-0">只有有效且未过期的授权站点可以创建任务。可为已完成首次成功采集的站点开启定时版本监测，系统自动复采并比较页面变化；授权撤销或过期后自动停止。</p></div><span class="wsi-muted" id="wsi-target-count">0 个站点</span></div>
     <div class="wsi-actions mb-2">
@@ -169,6 +173,12 @@
       ]);
       targetRecords=targets.targets||[];
       document.getElementById('wsi-target-count').textContent=targets.targets.length+' 个站点';
+      const changedTargets=targetRecords.filter(t=>t.monitor_last_change_detected);
+      const alertPanel=document.getElementById('wsi-monitor-alert-panel');
+      const alertRows=document.getElementById('wsi-monitor-alert-rows');
+      document.getElementById('wsi-monitor-alert-count').textContent=changedTargets.length+' 条';
+      alertPanel.hidden=changedTargets.length===0;
+      alertRows.innerHTML=changedTargets.map(t=>'<tr><td><b>'+esc(t.origin)+'</b></td><td>'+esc(t.monitor_last_change_summary||'检测到网站结构变化，请查看采集证据。')+'</td><td>'+esc(t.monitor_last_at||'')+'</td><td>'+(t.monitor_last_job_id?'<a class="btn btn-outline-primary btn-sm" href="/admin/website-intelligence/jobs/'+t.monitor_last_job_id+'/results">查看监测证据</a>':'暂无结果链接')+'</td></tr>').join('');
       document.getElementById('wsi-job-count').textContent=jobs.jobs.length+' 个任务';
       const current=targetSelect.value;
       targetSelect.innerHTML='<option value="">请选择授权站点</option>'+targets.targets.filter(t=>t.is_usable).map(t=>'<option value="'+t.id+'">'+esc(t.origin)+'</option>').join('');
