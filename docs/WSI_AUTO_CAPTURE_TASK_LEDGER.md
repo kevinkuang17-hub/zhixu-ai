@@ -340,3 +340,12 @@ The user should not have to write a natural-language collection brief for ordina
 - DOM paths are positional hints for comparison, not stable cross-version IDs; heading/context and URL provenance remain separate evidence.
 - Keep the existing 1,000 media-node and six-ancestor bounds. Metadata only: no downloads, clicks, form reads or authorization expansion.
 - CI and authorized-browser runtime acceptance pending.
+
+
+## WSI-22 batch — structural capture completeness scoring (2026-12-05)
+
+- Score captured pages from observed title, headings, sections, links, text blocks, DOM elements, assets and body-text length; HTTP success or a title alone is insufficient.
+- Persist weak pages as `capture_incomplete` and exclude them from usable-page counts. Preserve explicit pre-existing poor/incomplete quality findings.
+- Keep the existing MySQL page table and metadata allowlist; no schema change or parallel quality subsystem.
+- Added positive, negative and prior-finding-preservation regression tests.
+- This batch requires CI and authorized-site runtime acceptance before production use.
