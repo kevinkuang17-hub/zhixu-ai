@@ -212,6 +212,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("发现网站结构变化", block)
         self.assertIn("monitor_last_change_detected", block)
         self.assertIn("monitor_last_change_summary", block)
+        self.assertIn("monitor_last_at = :now", block)
         self.assertIn("record_monitor_result(engine, job, manifest)", source)
         self.assertIn("record_monitor_result(engine, job, error_summary=summary)", source)
 
