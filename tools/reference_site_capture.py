@@ -205,10 +205,32 @@ def _load_capture_checkpoint(path, expected_scope, allow, prefixes, max_pages, m
                 continue
             queue.append((url, depth, parent))
             pending_urls.add(url)
-        records = [
-            item for item in payload.get("records", [])
-            if isinstance(item, dict)
-        ][:max_pages]
+        records = []
+        recorded_urls = set()
+        for item in payload.get("records", []):
+            if not isinstance(item, dict) or len(records) >= max_pages:
+                continue
+            try:
+                raw_source = item.get("source_url")
+                source_url = normalize_url(raw_source)
+            except (TypeError, ValueError):
+                continue
+            if not allowed_url(source_url, allow, prefixes) or source_url in recorded_urls:
+                continue
+            safe_record = redact_metadata(item)
+            safe_record["source_url"] = redact_route_url(source_url)
+            status = str(safe_record.get("access_status") or "capture_failed")
+            if status not in {"captured", "capture_incomplete", "http_error", "robots_disallowed", "capture_failed"}:
+                safe_record["access_status"] = "capture_failed"
+            safe_record.pop("_queue_links", None)
+            try:
+                encoded_record = json.dumps(safe_record, ensure_ascii=False, separators=(",", ":"))
+            except (TypeError, ValueError):
+                continue
+            if len(encoded_record.encode("utf-8")) > 1024 * 1024:
+                continue
+            records.append(safe_record)
+            recorded_urls.add(source_url)
         queued = set(visited)
         queued.update(item[0] for item in queue)
         return {

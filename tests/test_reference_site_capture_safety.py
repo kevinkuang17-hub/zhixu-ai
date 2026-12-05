@@ -33,6 +33,47 @@ class ReferenceSiteCaptureSafetyTests(unittest.TestCase):
         self.assertFalse(CAPTURE.allowed_url("https://example.test/admin/users/12345", allowed, prefixes))
         self.assertFalse(CAPTURE.allowed_url("https://example.test/account", allowed, prefixes))
 
+    def test_checkpoint_restore_discards_out_of_scope_and_duplicate_records_and_redacts_data(self):
+        import tempfile
+        from pathlib import Path
+        scope = {
+            "schema_version": 1,
+            "start_url": "https://example.test/pet",
+            "allowed_origins": ["https://example.test"],
+            "path_prefixes": ["/pet"],
+            "resource_scopes": {},
+            "max_pages": 5,
+            "max_depth": 2,
+            "capture_modules": ["auto"],
+            "probe_interactions": False,
+            "screenshots_enabled": False,
+        }
+        payload = {
+            "schema_version": 1,
+            "scope": scope,
+            "queue": [],
+            "visited": ["https://example.test/pet"],
+            "queued": [],
+            "records": [
+                {"source_url": "https://evil.test/pet", "title": "outside"},
+                {"source_url": "https://example.test/admin", "title": "out of scope"},
+                {"source_url": "https://example.test/pet", "title": "Contact test@example.com", "session_token": "secret", "_queue_links": ["https://evil.test/"]},
+                {"source_url": "https://example.test/pet", "title": "duplicate"},
+            ],
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "checkpoint.json"
+            path.write_text(__import__("json").dumps(payload), encoding="utf-8")
+            restored = CAPTURE._load_capture_checkpoint(
+                path, scope, {"https://example.test"}, ("/pet",), 5, 2
+            )
+        self.assertEqual(1, len(restored["records"]))
+        record = restored["records"][0]
+        self.assertEqual("https://example.test/pet", record["source_url"])
+        self.assertNotIn("session_token", record)
+        self.assertNotIn("_queue_links", record)
+        self.assertIn("[redacted-email]", record["title"])
+
     def test_interaction_classifier_never_probes_business_side_effects(self):
         unsafe = [
             {"tag": "button", "label": "购买", "toggle": "modal"},
