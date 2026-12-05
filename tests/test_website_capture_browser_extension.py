@@ -1004,5 +1004,17 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
 
 
 
+    def test_authenticated_extension_inventories_offscreen_lazy_assets_without_clicking(self):
+        source = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
+        self.assertIn('document.querySelectorAll("img,picture source,video,video source,audio,audio source,source")].slice(0,1000)', source)
+        self.assertIn('visibility_status:visible(e)?"visible":"offscreen_or_hidden"', source)
+        self.assertIn('in_viewport:', source)
+        self.assertIn('const lazyAttrs=["data-src","data-original","data-lazy-src","data-srcset"]', source)
+        self.assertIn('document.querySelectorAll("body *")].slice(0,1200)', source)
+        self.assertNotIn(".click(", source)
+        self.assertNotIn("dispatchEvent(", source)
+
+
+
 if __name__ == "__main__":
     unittest.main()
