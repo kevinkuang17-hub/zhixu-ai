@@ -631,7 +631,9 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("页面已打开，但未达到结构质量标准", source)
         self.assertIn("failure_summary = summarize_capture_diagnostics(manifest.get(\"records\") or [])", source)
         self.assertIn("error_summary=failure_summary", source)
-        self.assertIn('item["quality"].get("level")', source)
+        self.assertIn('quality = item.get("quality") if isinstance(item.get("quality"), dict) else {}', source)
+        self.assertIn('reason = str(quality.get("reason") or item.get("failure_type") or "")', source)
+        self.assertIn('elif status == "capture_incomplete":', source)
 
     def test_ci_validates_and_packages_the_new_extension(self):
         workflow = (ROOT / ".github" / "workflows" / "ci-cd.yml").read_text(encoding="utf-8")
