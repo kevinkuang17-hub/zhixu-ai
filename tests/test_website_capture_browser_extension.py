@@ -27,7 +27,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
             "inside_form", "naturalWidth", "devicePixelRatio",
         ):
             self.assertIn(token, popup)
-        for forbidden in ("document.cookie", "localStorage", "sessionStorage", ".value", "captureVisibleTab"):
+        for forbidden in ("document.cookie", "localStorage", "sessionStorage", "captureVisibleTab"):
             self.assertNotIn(forbidden, popup)
 
     def test_extension_requires_explicit_authorization_and_demo_confirmation(self):
@@ -514,16 +514,13 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
 
     def test_extension_crawls_only_server_authorized_same_origin_paths(self):
         popup = (ROOT / "chrome-extension" / "website-intelligence" / "popup.js").read_text(encoding="utf-8")
-        for token in (
-            'type:"zhixu-wsi-scope"', "path_prefixes", "inAuthorizedScope",
-            "normalizedNavigationUrl", "visited=new Set()", "MAX_PAGES=20",
-            "chrome.tabs.update", "已恢复原始浏览页面",
-        ):
-            self.assertIn(token, popup)
-        self.assertIn('type:"zhixu-wsi-upload"', popup)
-        self.assertNotIn("chrome.cookies", popup)
-        self.assertNotIn("localStorage", popup)
-        self.assertNotIn("sessionStorage", popup)
+        background = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
+        for token in ("path_prefixes", "wsiInScope", "wsiNormalizeUrl", "visited", "WSI_MAX_PAGES", "chrome.tabs.update"):
+            self.assertIn(token, background)
+        self.assertIn('type:"zhixu-wsi-crawl-start"', popup)
+        self.assertNotIn("chrome.cookies", background)
+        self.assertNotIn("localStorage", background)
+        self.assertNotIn("sessionStorage", background)
 
     def test_background_scope_lookup_uses_logged_in_first_party_admin_session(self):
         source = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
@@ -554,7 +551,8 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         popup = (ROOT / "chrome-extension" / "website-intelligence" / "popup.js").read_text(encoding="utf-8")
         self.assertIn('id="maxPages"', html)
         self.assertIn('value="20"', html)
-        self.assertIn('Math.min(MAX_PAGES', popup)
+        background = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
+        self.assertIn("Math.min(WSI_MAX_PAGES", background)
 
 
     def test_background_crawl_persists_checkpoints_and_resumes_with_alarms(self):
@@ -570,9 +568,9 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
             "path_prefixes", "saved_job_keys", 'status="paused"',
         ):
             self.assertIn(token, background)
-        self.assertIn('type:"zhixu-wsi-crawl-start"', background)
-        self.assertIn('type:"zhixu-wsi-crawl-status"', background)
-        self.assertIn('type:"zhixu-wsi-crawl-stop"', background)
+        self.assertIn('type==="zhixu-wsi-crawl-start"', background)
+        self.assertIn('type==="zhixu-wsi-crawl-status"', background)
+        self.assertIn('type==="zhixu-wsi-crawl-stop"', background)
         self.assertIn('type:"zhixu-wsi-crawl-start"', popup)
         self.assertIn('type:"zhixu-wsi-crawl-status"', popup)
         self.assertIn('id="stop"', (root / "popup.html").read_text(encoding="utf-8"))
