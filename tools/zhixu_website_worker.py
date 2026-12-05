@@ -737,6 +737,7 @@ def build_capture_report(job: dict, manifest: dict) -> dict:
         "report_type": "website_capture_summary",
         "job_key": str(job.get("job_key") or ""),
         "target_origin": str(job.get("target_origin") or ""),
+        "trigger_type": str(job.get("trigger_type") or "manual"),
         "generated_at": manifest.get("created_at"),
         "result": {
             "page_count": len(records), "usable_pages": usable,
