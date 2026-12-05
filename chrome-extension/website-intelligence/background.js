@@ -181,7 +181,14 @@ async function wsiReadPage(tabId){
         source_attribute:index===0?"currentSrc":index===1?"src":(["src","data-src","data-original","data-lazy-src"][Math.max(0,index-2)]||"src"),
         load_status:(tag==="img"?(e.complete?(e.naturalWidth>0?"loaded":"failed"):"pending"):(e.readyState>=2?"loaded":"unknown")),
         visibility_status:visible(e)?"visible":"offscreen_or_hidden",
-        in_viewport:(()=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&r.bottom>0&&r.right>0&&r.top<innerHeight&&r.left<innerWidth})()
+        in_viewport:(()=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&r.bottom>0&&r.right>0&&r.top<innerHeight&&r.left<innerWidth})(),
+        declared_width:Number(e.getAttribute("width"))||null,
+        declared_height:Number(e.getAttribute("height"))||null,
+        intrinsic_width:Number(e.naturalWidth||e.videoWidth)||null,
+        intrinsic_height:Number(e.naturalHeight||e.videoHeight)||null,
+        loading_hint:e.getAttribute("loading")||"",
+        decoding_hint:e.getAttribute("decoding")||"",
+        media_type_hint:e.getAttribute("type")||""
       }));
       const srcset=e.getAttribute("srcset")||e.getAttribute("data-srcset")||"";
       if(srcset){

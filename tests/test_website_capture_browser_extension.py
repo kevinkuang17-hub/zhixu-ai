@@ -1016,5 +1016,16 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
 
 
 
+    def test_authenticated_extension_asset_inventory_records_dimensions_and_hints(self):
+        source = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
+        for field in ("declared_width:", "declared_height:", "intrinsic_width:", "intrinsic_height:", "loading_hint:", "decoding_hint:", "media_type_hint:"):
+            self.assertIn(field, source)
+        self.assertIn('source_attribute:index===0?"currentSrc"', source)
+        self.assertIn('visibility_status:visible(e)?"visible":"offscreen_or_hidden"', source)
+        self.assertNotIn(".click(", source)
+        self.assertNotIn("dispatchEvent(", source)
+
+
+
 if __name__ == "__main__":
     unittest.main()
