@@ -1137,7 +1137,7 @@ def _detect_authentication_wall(
         for item in visible_controls
     )
     auth_copy = re.compile(
-        r"\b(?:sign\s*in|log\s*in|login|authenticate|password|one[- ]time\s+code)\b"
+        r"\b(?:sign\s*in|log\s*in|login|authenticate|one[- ]time\s+code)\b"
         r"|登录|登入|验证身份|输入密码|账号密码",
         re.I,
     )
