@@ -73,6 +73,8 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         start = backend.index("def website_intelligence_browser_capture_api")
         end = backend.index("idempotency_key = str(data.get('idempotency_key')", start + 20)
         block = backend[start:end]
+        self.assertIn("_asset_component_summary", block)
+        self.assertIn("metadata['asset_component_summary']", block)
         self.assertIn("_derive_content_modules(metadata)", block)
         self.assertIn("_derive_structural_understanding(metadata, source_url)", block)
         self.assertIn("'navigation'", block)
