@@ -160,7 +160,8 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("auto_crawl:options.auto_crawl===true", source)
         self.assertIn("max_pages:options.max_pages", source)
         self.assertIn("max_depth:options.max_depth", source)
-        self.assertIn("max_pages:message.max_pages,max_depth:message.max_depth", source)
+        self.assertIn("const maxPages=Number(message.max_pages),maxDepth=Number(message.max_depth);", source)
+        self.assertIn("portalPost(page,{auto_crawl:autoCrawl,max_pages:maxPages,max_depth:maxDepth})", source)
 
     def test_background_uses_logged_in_first_party_admin_session_and_csrf(self):
         source = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
