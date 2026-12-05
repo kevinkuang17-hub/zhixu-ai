@@ -53,13 +53,13 @@
     {% else %}<p class="wsi-muted">没有记录仍缺失的预期项目。</p>{% endif %}
   </section>
   <section class="wsi-card">
-    <h3 style="font-size:15px;font-weight:800">目标页面版本指纹变化摘要</h3>
+    <h3 style="font-size:15px;font-weight:800">{% if report.comparison_scope == 'target_page' %}目标页面版本指纹变化摘要{% else %}采集清单版本变化摘要{% endif %}</h3>
     <div class="wsi-grid">
       <div class="wsi-metric"><strong>{{ report_summary.added or 0 }}</strong><span class="wsi-muted">页面新增</span></div>
       <div class="wsi-metric"><strong>{{ report_summary.removed or 0 }}</strong><span class="wsi-muted">页面删除</span></div>
       <div class="wsi-metric"><strong>{{ report_summary.changed or 0 }}</strong><span class="wsi-muted">页面变更</span></div><div class="wsi-metric"><strong>{{ report_summary.unchanged or 0 }}</strong><span class="wsi-muted">页面未变更</span></div>
     </div>
-    <p class="wsi-muted" style="margin-top:8px">以上只比较本次任务对应的目标页面与该页面基线，不把单页复验误算成整个网站的页面增删。</p>
+    <p class="wsi-muted" style="margin-top:8px">{% if report.comparison_scope == 'target_page' %}以上只比较本次任务对应的目标页面与该页面基线，不把单页复验误算成整个网站的页面增删。{% else %}该历史任务按整份采集清单进行版本比较。{% endif %}</p>
   </section>
   <section class="wsi-card">
     <h3 style="font-size:15px;font-weight:800">人工验收要求</h3>
