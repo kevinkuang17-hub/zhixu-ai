@@ -85,6 +85,55 @@ class FeatureGapTaskGenerationTests(unittest.TestCase):
         self.assertEqual(result["task_count"], 1)
         self.assertFalse(result["tasks"][0]["requires_mapping_confirmation"])
 
+    def test_asset_feature_values_include_component_level_relationships(self):
+        from tools.reference_site_capture import _feature_values
+        source = {
+            "asset_metadata": [{
+                "asset_type": "image",
+                "component_refs": [{
+                    "component_id": "component-1",
+                    "component_type": "section",
+                    "component_label": "Featured products",
+                    "component_heading": "Featured products",
+                    "reference_count": 2,
+                }],
+            }],
+        }
+        values = _feature_values(source, "assets")
+        self.assertIn("component_type|section", values)
+        self.assertIn("component_label|featured products", values)
+        self.assertIn("component_heading|featured products", values)
+        self.assertIn(
+            "component_context|image|section|featured products",
+            values,
+        )
+
+    def test_generated_asset_gap_task_requires_component_placement_review(self):
+        report = {
+            "source_page_count": 1,
+            "target_page_count": 1,
+            "pages": [{
+                "source_url": "https://reference.example/catalog",
+                "source_title": "Catalog",
+                "target_url": "https://zhixu.example/catalog",
+                "target_title": "Catalog",
+                "match_confidence": 0.96,
+                "match_reason": "same_path",
+                "status": "matched",
+                "feature_gaps": {
+                    "assets": {
+                        "missing": [
+                            "component_context|image|section|featured products"
+                        ]
+                    }
+                },
+            }],
+        }
+        result = generate_feature_gap_tasks(report, "WSI-SOURCE-01", "WSI-TARGET-01")
+        task = next(item for item in result["tasks"] if item["gap_field"] == "assets")
+        self.assertTrue(any("对应页面组件" in item for item in task["acceptance_criteria"]))
+        self.assertIn("component_context|image|section|featured products", task["expected_features"])
+
     def test_invalid_job_key_is_rejected(self):
         with self.assertRaises(ValueError):
             generate_feature_gap_tasks(self.report, "../bad", "WSI-TARGET-01")
