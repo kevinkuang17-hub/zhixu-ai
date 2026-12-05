@@ -969,5 +969,19 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertNotIn("dispatchEvent(", block)
 
 
+    def test_spa_navigation_routes_are_queued_only_within_authorized_scope(self):
+        source = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
+        start = source.index("# SPA router controls are navigation evidence too")
+        end = source.index('observed["pagination_links"]', start)
+        block = source[start:end]
+        self.assertIn('for landmark in observed.get("navigation") or []', block)
+        self.assertIn('origin(route_url) != origin(url)', block)
+        self.assertIn('allowed_url(route_url, allow, prefixes)', block)
+        self.assertIn('"discovery_source": "semantic_navigation_route"', block)
+        self.assertIn('observed["_queue_links"]', block)
+        self.assertNotIn(".click(", block)
+        self.assertNotIn("dispatchEvent(", block)
+
+
 if __name__ == "__main__":
     unittest.main()
