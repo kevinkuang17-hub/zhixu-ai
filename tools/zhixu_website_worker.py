@@ -42,7 +42,7 @@ LEASE_SECONDS = 180
 RETRY_DELAYS = (30, 120, 300)
 METADATA_LIMIT = 58000
 METADATA_FIELDS = (
-    "title", "headings", "sections", "links", "external_links", "page_categories", "classification_method", "controls", "design_tokens",
+    "title", "headings", "sections", "links", "external_links", "page_categories", "classification_method", "understanding_method", "page_archetypes", "classification_evidence", "understanding_confidence", "controls", "design_tokens",
     "text_blocks", "dom_elements", "asset_metadata", "viewport", "document_height",
     "site_level", "parent_url", "hierarchy_path", "discovery_source",
     "content_modules", "selected_capture_modules",
