@@ -118,8 +118,9 @@ class WebsiteIntelligenceAdminContractTests(unittest.TestCase):
         self.assertIn("@app.context_processor", self.sys_source)
         self.assertIn("def _csrf_template_context():", self.sys_source)
         self.assertIn("return {'csrf_token_value': _csrf_value()}", self.sys_source)
-        self.assertNotIn("csrf_token()", self.results_template)
-        self.assertIn('name="_csrf_token" value="{{ csrf_token_value }}"', self.results_template)
+        results_template = (ROOT / "templates" / "zhixu" / "website_intelligence_results.html").read_text(encoding="utf-8")
+        self.assertNotIn("csrf_token()", results_template)
+        self.assertIn('name="_csrf_token" value="{{ csrf_token_value }}"', results_template)
         self.assertIn("website_intelligence_results.html", page)
 
     def test_artifact_routes_are_admin_only_and_path_confined(self):
