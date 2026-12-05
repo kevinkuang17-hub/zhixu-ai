@@ -132,6 +132,15 @@ The user should not have to write a natural-language collection brief for ordina
 - Added regression contract coverage for bounded collection, event wiring, metadata persistence and UI display.
 - This is browser-observed network evidence for the main Playwright capture page, not a full browser-wide proxy log. Service-worker internals and browser cache semantics can affect observed events. It remains **not CI-verified, not deployed, and not real-site accepted** until CI and authorized browser tests pass.
 
+## WSI-07 existing capability audit — avoid duplicate implementation
+
+- Re-read the existing task implementation before adding new code. The repository already contains `compare_site_features`, conservative page matching, heading/section/navigation/control/asset/module gap calculations, target-capture-quality review, and JSON feature-gap report generation.
+- The admin workflow already supports selecting another completed capture job, loading either Playwright manifests or Chrome-extension page rows from MySQL, generating a feature-gap report, auditing the comparison action, and downloading the report.
+- The results page already exposes the two-job comparison form and feature-gap report status. This is existing functionality and is **not reimplemented**.
+- The same existing pipeline already generates evidence-backed development task JSON and provides an admin action to import reviewed tasks into the unified engineering task center.
+- Remaining WSI-07 work is validation and coverage of real reference/target captures, especially route/page matching confidence, incomplete target handling, asset/navigation gaps, and report persistence/download under an authorized admin session.
+- WSI-08 task generation/import is likewise existing code; remaining work is validating deduplication, task lifecycle and links back to source capture evidence rather than building a second task generator.
+
 ## Acceptance gates
 
 - No manual natural-language requirement is required.
