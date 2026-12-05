@@ -1,6 +1,6 @@
 import unittest
 
-from tools.zhixu_website_worker import evaluate_feature_gap_resolution
+from tools.zhixu_website_worker import evaluate_feature_gap_resolution, evaluate_page_mapping_resolution
 
 
 def manifest_record(url, *, quality="usable", access="captured", controls=None):
@@ -51,6 +51,34 @@ class FeatureGapResolutionTests(unittest.TestCase):
             self.reference, verification,
             "https://reference.example/learn", "https://zhixu.example/study",
             "controls", ["开始学习", "提交作业"],
+        )
+        self.assertEqual(result["status"], "inconclusive")
+
+    def test_manually_confirmed_target_route_is_candidate_resolved_when_usable(self):
+        verification = {
+            "records": [{
+                "source_url": "https://zhixu.example/community",
+                "title": "成长社区",
+                "access_status": "captured",
+                "quality": {"level": "usable"},
+            }]
+        }
+        result = evaluate_page_mapping_resolution(
+            verification, "https://zhixu.example/community"
+        )
+        self.assertEqual(result["status"], "candidate_resolved")
+        self.assertEqual(result["found_count"], 1)
+
+    def test_target_route_with_poor_quality_is_inconclusive(self):
+        verification = {
+            "records": [{
+                "source_url": "https://zhixu.example/community",
+                "access_status": "captured",
+                "quality": {"level": "poor"},
+            }]
+        }
+        result = evaluate_page_mapping_resolution(
+            verification, "https://zhixu.example/community"
         )
         self.assertEqual(result["status"], "inconclusive")
 
