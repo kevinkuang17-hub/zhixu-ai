@@ -551,6 +551,38 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("dialog.get('text_preview'", source)
         self.assertIn("dialog.get('controls'", source)
 
+    def test_interaction_coverage_summary_distinguishes_safe_attempted_and_captured(self):
+        from tools.reference_site_capture import _interaction_coverage_summary
+        records = [
+            {
+                "interaction_inventory": [
+                    {"safe_to_probe": True, "probe_result": "captured"},
+                    {"safe_to_probe": True, "probe_result": "failed:TimeoutError"},
+                    {"safe_to_probe": True},
+                    {"safe_to_probe": False, "decision": "form_submission"},
+                ],
+                "captured_states": [{"state_key": "s1"}, {"state_key": "s2"}],
+            },
+            {
+                "interaction_inventory": [{"safe_to_probe": True, "probe_result": "blocked_external_navigation"}],
+                "captured_states": [],
+            },
+        ]
+        summary = _interaction_coverage_summary(records)
+        self.assertEqual(2, summary["page_count"])
+        self.assertEqual(4, summary["safe_candidates"])
+        self.assertEqual(1, summary["unsafe_candidates"])
+        self.assertEqual(3, summary["attempted_candidates"])
+        self.assertEqual(2, summary["captured_states"])
+        self.assertEqual(1, summary["failed_probes"])
+        self.assertEqual(1, summary["blocked_external_navigation"])
+        self.assertEqual(1, summary["unattempted_safe_candidates"])
+        self.assertEqual(0.75, summary["probe_coverage_ratio"])
+
+    def test_capture_report_exposes_dynamic_interaction_coverage(self):
+        source = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")
+        self.assertIn('"interaction_coverage": manifest.get("interaction_coverage_summary")', source)
+
     def test_site_hierarchy_keeps_orphans_and_breaks_cycles(self):
         from tools.reference_site_capture import _build_site_hierarchy, _hierarchy_integrity_summary
         records = [
