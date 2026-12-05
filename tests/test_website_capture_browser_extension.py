@@ -593,6 +593,12 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertEqual(1, summary["status_counts"]["unknown"])
         self.assertEqual(0.3333, summary["login_wall_rate"])
 
+    def test_worker_persists_authentication_required_as_reviewable_page_status(self):
+        source = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")
+        self.assertIn('"authentication_required"', source)
+        self.assertIn('item.get("access_status") in {"capture_incomplete", "authentication_required"}', source)
+        self.assertIn('fingerprint = capture._fingerprint(record) if access_status == "captured" else None', source)
+
     def test_capture_report_exposes_authentication_coverage(self):
         source = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")
         self.assertIn('"authentication_coverage": manifest.get("authentication_coverage_summary")', source)
