@@ -1327,11 +1327,13 @@ async def _page_inventory(
       const navigation = [...document.querySelectorAll('nav,[role="navigation"],header nav,aside nav')]
         .filter(visible).slice(0,40).map((nav,index)=>({
           index, label:clean(nav.getAttribute('aria-label') || nav.innerText || '').slice(0,500),
-          links:[...nav.querySelectorAll('a[href],[role="link"][href],[role="link"][data-href],[data-href]')]
+          links:[...nav.querySelectorAll('a[href],[role="link"][href],[role="link"][data-href],[data-href],button[data-route],[role="button"][data-route],[data-to],router-link[to],[routerlink]')]
             .filter(visible).slice(0,80).map(el=>{
-              const raw=el.getAttribute('href') || el.getAttribute('data-href') || '';
+              const routeAttributes=['href','data-href','data-route','data-to','routerlink','to'];
+              const hrefSource=routeAttributes.find(name=>el.hasAttribute(name) && el.getAttribute(name));
+              const raw=hrefSource ? el.getAttribute(hrefSource) : '';
               let href='';try{href=new URL(raw,document.baseURI).href;}catch(_){}
-              return {label:text(el),href};
+              return {label:text(el),href,href_source:hrefSource || 'unknown'};
             }).filter(item=>item.href)
         }));
       const pagination = [...document.querySelectorAll(
