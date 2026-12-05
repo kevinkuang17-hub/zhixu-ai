@@ -8,6 +8,7 @@ from sqlalchemy.engine import URL
 
 
 TARGET_COLUMNS = {
+    "is_deleted": "BOOLEAN NOT NULL DEFAULT FALSE",
     "monitor_enabled": "BOOLEAN NOT NULL DEFAULT FALSE",
     "monitor_interval_hours": "SMALLINT NOT NULL DEFAULT 24",
     "monitor_next_at": "DATETIME(6) NULL",
@@ -18,6 +19,7 @@ TARGET_COLUMNS = {
 }
 
 JOB_COLUMNS = {
+    "capture_modules_json": "TEXT NULL",
     "trigger_type": "VARCHAR(20) NOT NULL DEFAULT 'manual'",
 }
 
@@ -46,6 +48,15 @@ def upgrade(engine):
                     connection.exec_driver_sql(
                         "ALTER TABLE " + table + " ADD COLUMN " + column_name + " " + column_sql
                     )
+        connection.exec_driver_sql(
+            "UPDATE zhixu_website_capture_job "
+            "SET capture_modules_json = '[\"auto\"]' "
+            "WHERE capture_modules_json IS NULL OR capture_modules_json = ''"
+        )
+        connection.exec_driver_sql(
+            "ALTER TABLE zhixu_website_capture_job "
+            "MODIFY COLUMN capture_modules_json TEXT NOT NULL"
+        )
         indexes = {
             item["name"] for item in inspect(connection).get_indexes("zhixu_website_capture_target")
         }
