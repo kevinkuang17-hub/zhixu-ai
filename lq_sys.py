@@ -4494,11 +4494,11 @@ def engineering_task_transition_api(task_id):
     row.updated_by = current_user.id
     row.updated_at = A.get_local_now()
 
-    # WSI verification loop: accepting an imported capture task queues a fresh,
-    # bounded capture of its original URL, but only while the original target
-    # authorization is still active. The worker revalidates scope/DNS at runtime.
+    # WSI verification loop: deployment queues a fresh bounded capture.
+    # Keep the engineering task in "deployed" until the recapture is reviewed;
+    # "accepted" remains a separate final human-approval transition.
     verification_job = None
-    if target == 'accepted' and row.module_id == 'website_intelligence':
+    if target == 'deployed' and row.module_id == 'website_intelligence':
         source_match = re.search(r'采集任务：([A-Z0-9][A-Z0-9._-]{1,39})', row.description or '')
         source_job = (
             ZhixuWebsiteCaptureJob.query.filter_by(job_key=source_match.group(1)).first()
