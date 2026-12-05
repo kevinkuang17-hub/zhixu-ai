@@ -9632,7 +9632,7 @@ def website_intelligence_browser_capture_api():
 
     allowed_fields = (
         'headings', 'sections', 'controls', 'links', 'asset_metadata', 'dialogs', 'tabs', 'tab_panels', 'expanded',
-        'viewport', 'document_height', 'design_tokens', 'capture_scope',
+        'viewport', 'document_height', 'scroll_capture', 'design_tokens', 'capture_scope',
     )
     metadata = {
         field: page.get(field)
@@ -9645,6 +9645,8 @@ def website_intelligence_browser_capture_api():
     for field in ('headings', 'sections', 'controls', 'links', 'asset_metadata', 'dialogs', 'tabs', 'tab_panels', 'expanded'):
         if field in metadata and not isinstance(metadata[field], list):
             return jsonify(ok=False, error='invalid_' + field), 400
+    if 'scroll_capture' in metadata and not isinstance(metadata['scroll_capture'], dict):
+        return jsonify(ok=False, error='invalid_scroll_capture'), 400
 
     # Links remain same-origin. Assets may use another separately registered,
     # active CDN origin, but must still match that origin's own path allowlist.
