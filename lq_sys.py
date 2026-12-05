@@ -4494,49 +4494,58 @@ def engineering_task_transition_api(task_id):
     row.updated_by = current_user.id
     row.updated_at = A.get_local_now()
 
-    # WSI verification loop: deployment queues a fresh bounded capture.
-    # Keep the engineering task in "deployed" until the recapture is reviewed;
-    # "accepted" remains a separate final human-approval transition.
+    # WSI verification gate: a WSI task cannot be marked deployed unless its
+    # source evidence is resolvable and an authorized verification run exists.
     verification_job = None
     if target == 'deployed' and row.module_id == 'website_intelligence':
         source_match = re.search(r'采集任务：([A-Z0-9][A-Z0-9._-]{1,39})', row.description or '')
-        source_job = (
-            ZhixuWebsiteCaptureJob.query.filter_by(job_key=source_match.group(1)).first()
-            if source_match else None
-        )
-        if source_job and source_job.status == 'succeeded' and source_job.target:
-            source_target = source_job.target
-            now = A.get_local_now()
-            if (source_target.is_active and not getattr(source_target, 'is_deleted', False)
-                    and (not source_target.authorization_expires_at or source_target.authorization_expires_at >= now)):
-                verify_key = 'WSI-V-' + hashlib.sha256(row.task_key.encode('utf-8')).hexdigest()[:16].upper()
-                existing_verify = ZhixuWebsiteCaptureJob.query.filter_by(job_key=verify_key).first()
-                if not existing_verify:
-                    try:
-                        allowed_prefixes = normalize_path_prefixes(json.loads(source_job.path_prefixes_json or '[]'))
-                        source_page_match = re.search(r'来源页面：(https?://[^\s]+)', row.description or '')
-                        requested_url = source_page_match.group(1) if source_page_match else source_job.start_url
-                        verify_url = normalize_capture_url(requested_url, source_target.origin, allowed_prefixes)
-                    except (TypeError, ValueError):
-                        verify_url = None
-                    if verify_url:
-                        verification_job = ZhixuWebsiteCaptureJob(
-                            job_key=verify_key,
-                            target_id=source_target.id,
-                            created_by_id=current_user.id,
-                            start_url=verify_url,
-                            path_prefixes_json=json.dumps(allowed_prefixes, ensure_ascii=False),
-                            max_pages=int(source_job.max_pages or 30),
-                            max_depth=int(source_job.max_depth or 2),
-                            probe_interactions=bool(source_job.probe_interactions),
-                            screenshots_enabled=False,
-                            demo_data_confirmed=True,
-                            capture_modules_json=source_job.capture_modules_json or '["auto"]',
-                            trigger_type='task_verify',
-                            status='queued', progress_total=0, progress_completed=0,
-                            attempt_count=0, created_at=now, updated_at=now
-                        )
-                        db.session.add(verification_job)
+        if not source_match:
+            db.session.rollback()
+            return jsonify(ok=False, error='wsi_source_capture_reference_missing',
+                           message='缺少原始采集任务编号，不能启动自动复验。'), 409
+        source_job = ZhixuWebsiteCaptureJob.query.filter_by(job_key=source_match.group(1)).first()
+        if source_job is None or source_job.status != 'succeeded' or source_job.target is None:
+            db.session.rollback()
+            return jsonify(ok=False, error='wsi_source_capture_unavailable',
+                           message='原始采集任务不存在或未成功，不能部署并跳过复验。'), 409
+        source_target = source_job.target
+        now = A.get_local_now()
+        if (not source_target.is_active or getattr(source_target, 'is_deleted', False)
+                or (source_target.authorization_expires_at and source_target.authorization_expires_at < now)):
+            db.session.rollback()
+            return jsonify(ok=False, error='wsi_target_authorization_unavailable',
+                           message='原网站授权已撤销或过期，请重新取得授权后复验。'), 409
+        verify_key = 'WSI-V-' + hashlib.sha256(row.task_key.encode('utf-8')).hexdigest()[:16].upper()
+        verification_job = ZhixuWebsiteCaptureJob.query.filter_by(job_key=verify_key).first()
+        if verification_job is None:
+            try:
+                allowed_prefixes = normalize_path_prefixes(json.loads(source_job.path_prefixes_json or '[]'))
+                source_page_match = re.search(r'来源页面：(https?://[^\\s]+)', row.description or '')
+                requested_url = source_page_match.group(1) if source_page_match else source_job.start_url
+                verify_url = normalize_capture_url(requested_url, source_target.origin, allowed_prefixes)
+            except (TypeError, ValueError):
+                verify_url = None
+            if not verify_url:
+                db.session.rollback()
+                return jsonify(ok=False, error='wsi_source_page_out_of_scope',
+                               message='原始来源页面不在当前授权路径范围内，不能自动复验。'), 409
+            verification_job = ZhixuWebsiteCaptureJob(
+                job_key=verify_key,
+                target_id=source_target.id,
+                created_by_id=current_user.id,
+                start_url=verify_url,
+                path_prefixes_json=json.dumps(allowed_prefixes, ensure_ascii=False),
+                max_pages=int(source_job.max_pages or 30),
+                max_depth=int(source_job.max_depth or 2),
+                probe_interactions=bool(source_job.probe_interactions),
+                screenshots_enabled=False,
+                demo_data_confirmed=True,
+                capture_modules_json=source_job.capture_modules_json or '["auto"]',
+                trigger_type='task_verify',
+                status='queued', progress_total=0, progress_completed=0,
+                attempt_count=0, created_at=now, updated_at=now
+            )
+            db.session.add(verification_job)
     db.session.commit()
     A.audit('transition', 'engineering', target=row.task_key,
             detail='任务状态 %s -> %s；证据 %s%s' % (
