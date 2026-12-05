@@ -984,7 +984,7 @@ def evaluate_feature_gap_resolution(
         status = "partially_resolved"
     else:
         status = "still_missing"
-    return {
+    result = {
         "status": status,
         "gap_field": gap_field,
         "expected_count": len(expected),
@@ -995,6 +995,18 @@ def evaluate_feature_gap_resolution(
         "verification_quality": verification_quality.get("level"),
         "reason": "Automated evidence comparison only; administrator acceptance is still required.",
     }
+    if gap_field == "assets":
+        expected_component = [item for item in expected if item.startswith("component_context|")]
+        found_component = [item for item in found if item.startswith("component_context|")]
+        remaining_component = [item for item in remaining if item.startswith("component_context|")]
+        result["component_asset_verification"] = {
+            "expected_count": len(expected_component),
+            "found_count": len(found_component),
+            "remaining_count": len(remaining_component),
+            "found_evidence": found_component,
+            "remaining_evidence": remaining_component,
+        }
+    return result
 
 
 def evaluate_page_mapping_resolution(verification_manifest: dict, target_url: str) -> dict:
