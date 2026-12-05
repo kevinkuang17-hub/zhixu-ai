@@ -64,7 +64,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
     def test_browser_session_capture_derives_generic_modules_and_page_archetypes(self):
         background = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
         for token in (
-            'document.querySelectorAll("nav,[role=navigation]")',
+            'document.querySelectorAll("nav,[role=navigation],header nav,aside nav")',
             'document.querySelectorAll("form,table,[role=grid],article,[role=article]")',
             "const navigation=", "const dom_elements=", "asset_type",
         ):
