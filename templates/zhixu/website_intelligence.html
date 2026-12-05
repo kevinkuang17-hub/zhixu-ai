@@ -190,7 +190,7 @@
     const result=document.getElementById('wsi-plan-result');
     const button=form.querySelector('button[type="submit"]');
     try{
-      if(!raw || /\\s/.test(raw)) throw new Error('网站入口 URL 含有空格或换行。');
+      if(!raw || /\s/.test(raw)) throw new Error('网站入口 URL 含有空格或换行。');
       const url=new URL(raw);
       if(url.protocol!=='https:' || url.username || url.password) throw new Error('仅支持 HTTPS 网站入口，不接受 URL 内嵌账号密码。');
       if(data.get('demo_data_confirmed')!=='on') throw new Error('请先确认本次授权采集范围不包含真实学生、家长或教师个人信息。');
