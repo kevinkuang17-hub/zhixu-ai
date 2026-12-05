@@ -69,17 +69,17 @@ $("capture").addEventListener("click",async()=>{
         type:"zhixu-wsi-session-crawl",tab_id:activeTab.id,page,max_pages:maxPages,max_depth:maxDepth
       });
       if(!saved||!saved.ok)throw new Error(saved&&saved.error||"登录态采集失败");
-      $("status").textContent="登录态采集完成。\\n已保存页面："+saved.page_count+
-        "\\n采集任务："+(saved.job_keys||[]).join("、")+
-        "\\n未处理发现队列："+(saved.remaining_discovered||0);
+      $("status").textContent="登录态采集完成。\n已保存页面："+saved.page_count+
+        "\n采集任务："+(saved.job_keys||[]).join("、")+
+        "\n未处理发现队列："+(saved.remaining_discovered||0);
     }else{
       const saved=await chrome.runtime.sendMessage({
         type:"zhixu-wsi-upload",page,auto_crawl:autoCrawl,max_pages:maxPages,max_depth:maxDepth
       });
       if(!saved||!saved.ok)throw new Error(saved&&saved.error||"提交失败");
-      $("status").textContent="当前页面已保存：\\n"+saved.job_key+
-        (saved.crawl_job_key?"\\n公开页面 Worker 已排队："+saved.crawl_job_key+"\\n页数上限："+(saved.crawl_job_max_pages||maxPages)+"，发现深度："+(saved.crawl_job_max_depth??maxDepth):
-        "\\n未启动公开页面 Worker 递归采集。");
+      $("status").textContent="当前页面已保存：\n"+saved.job_key+
+        (saved.crawl_job_key?"\n公开页面 Worker 已排队："+saved.crawl_job_key+"\n页数上限："+(saved.crawl_job_max_pages||maxPages)+"，发现深度："+(saved.crawl_job_max_depth??maxDepth):
+        "\n未启动公开页面 Worker 递归采集。");
     }
   }catch(e){$("status").textContent="采集失败："+(e&&e.message||String(e));}
   finally{$("capture").disabled=false;}
