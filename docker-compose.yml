@@ -33,7 +33,7 @@ services:
       dockerfile: Dockerfile.wsi-worker
       args:
         BASE: ${PYTHON_BASE_IMAGE:-python:3.11-slim}
-    image: zhixu-ai-wsi-worker:0.9.0
+    image: zhixu-ai-wsi-worker:${ZHIXU_VERSION:-0.9.1}
     container_name: zhixu-wsi-worker
     restart: unless-stopped
     init: true
@@ -76,7 +76,7 @@ services:
       context: .
       args:
         BASE: ${PYTHON_BASE_IMAGE:-python:3.11-slim}
-    image: zhixu-ai:0.9.0
+    image: zhixu-ai:${ZHIXU_VERSION:-0.9.1}
     container_name: zhixu-ai
     restart: unless-stopped
     depends_on:
