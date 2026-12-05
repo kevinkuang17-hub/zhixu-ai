@@ -24,14 +24,15 @@ a{color:#176b87}
   <div id="page">正在读取当前页面…</div>
   <label><input id="demo" type="checkbox">我确认当前页面仅含演示/测试数据，不含真实学生、家长或教师个人信息。</label>
   <label><input id="authorize" type="checkbox">我拥有该网站的访问及页面分析授权，并确认遵守其使用规则。</label>
-  <label><input id="autoCrawl" type="checkbox" checked>保存当前页后，自动创建递归采集任务（仅限后台已登记的授权域名和路径）。</label>
+  <label><input id="sessionCrawl" type="checkbox">在当前已登录浏览器会话内自动采集同源授权页面（会临时导航当前标签页，结束后恢复）。</label>
+  <label><input id="autoCrawl" type="checkbox">另行创建公开页面 Worker 递归任务（Worker 不继承浏览器登录状态）。</label>
   <div style="display:flex;gap:10px;margin-top:10px">
-    <label style="flex:1;display:block">页面上限<input id="maxPages" type="number" min="1" max="100" value="30" style="width:100%"></label>
+    <label style="flex:1;display:block">页面上限<input id="maxPages" type="number" min="1" max="100" value="20" style="width:100%"></label>
     <label style="flex:1;display:block">发现深度<input id="maxDepth" type="number" min="0" max="5" value="3" style="width:100%"></label>
   </div>
-  <button id="capture" disabled>采集当前页并自动发现</button>
+  <button id="capture" disabled>采集当前页并按所选模式继续</button>
   <div id="status" role="status" aria-live="polite"></div>
-  <div class="small">默认只采集页面结构、可见控件、站内链接和资源元数据。不读取表单输入值，不保存 Cookie、密码或浏览器令牌，不自动点击业务按钮，不截图。</div>
+  <div class="small">默认只采集页面结构、可见控件、站内链接和资源元数据。登录态递归仅限当前 HTTPS 同源且后端返回的授权链接，最多 20 页；不读取表单输入值，不保存 Cookie、密码或浏览器令牌，不自动点击业务按钮，不截图。</div>
 </div>
 <p class="small"><a href="https://portal.aikstar.com/admin/website-intelligence" target="_blank">打开知序 AI 网站智能采集中心</a></p>
 <script src="popup.js"></script>

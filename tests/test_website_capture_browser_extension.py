@@ -34,8 +34,11 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
     def test_extension_offers_bounded_automatic_recursive_capture_for_any_authorized_site(self):
         popup = (ROOT / "chrome-extension" / "website-intelligence" / "popup.html").read_text(encoding="utf-8")
         script = (ROOT / "chrome-extension" / "website-intelligence" / "popup.js").read_text(encoding="utf-8")
-        self.assertIn('id="autoCrawl" type="checkbox" checked', popup)
-        self.assertIn('id="maxPages" type="number" min="1" max="100" value="30"', popup)
+        self.assertIn('id="autoCrawl" type="checkbox"', popup)
+        self.assertIn('id="sessionCrawl" type="checkbox"', popup)
+        self.assertIn('id="maxPages" type="number" min="1" max="100" value="20"', popup)
+        self.assertNotIn('id="autoCrawl" type="checkbox" checked', popup)
+        self.assertIn('id="maxPages" type="number" min="1" max="100" value="20"', popup)
         self.assertIn('id="maxDepth" type="number" min="0" max="5" value="3"', popup)
         self.assertIn('auto_crawl:autoCrawl,max_pages:maxPages,max_depth:maxDepth', script)
         self.assertNotIn("OurTeacher 页面", popup)
@@ -62,6 +65,30 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         ):
             self.assertIn(token, block)
         self.assertIn("if crawl_job is None:", block)
+
+    def test_backend_returns_only_server_validated_authorized_links_for_session_crawl(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        self.assertIn("next_urls=[", source)
+        self.assertIn("item.get('href') for item in metadata.get('links', [])", source)
+        self.assertIn("][:100]", source)
+
+    def test_logged_in_session_crawl_is_bounded_same_origin_and_restores_original_tab(self):
+        background = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
+        popup = (ROOT / "chrome-extension" / "website-intelligence" / "popup.js").read_text(encoding="utf-8")
+        html = (ROOT / "chrome-extension" / "website-intelligence" / "popup.html").read_text(encoding="utf-8")
+        self.assertIn('id="sessionCrawl" type="checkbox"', html)
+        self.assertIn('type:"zhixu-wsi-session-crawl"', popup)
+        self.assertIn("maxPages>20||maxDepth>3", popup)
+        self.assertIn("async function crawlLoggedInSession", background)
+        self.assertIn("maxPages>20", background)
+        self.assertIn("pageUrl.origin!==originalOrigin", background)
+        self.assertIn("next.origin!==originalOrigin", background)
+        self.assertIn("await chrome.tabs.update(tabId,{url:originalUrl})", background)
+        self.assertIn("const originalTab=await chrome.tabs.get(tabId)", background)
+        self.assertIn("new URL(originalUrl).origin!==originalOrigin", background)
+        self.assertIn("portalPost(page,{auto_crawl:false})", background)
+        self.assertNotIn("chrome.cookies", background)
+        self.assertNotIn("storage_state", background)
 
     def test_extension_requires_explicit_authorization_and_demo_confirmation(self):
         popup = (ROOT / "chrome-extension" / "website-intelligence" / "popup.html").read_text(encoding="utf-8")

@@ -62,13 +62,25 @@ $("capture").addEventListener("click",async()=>{
     if(autoCrawl&&(!Number.isInteger(maxPages)||maxPages<1||maxPages>100||!Number.isInteger(maxDepth)||maxDepth<0||maxDepth>5)){
       throw new Error("自动采集页数须为 1–100，发现深度须为 0–5。");
     }
-    const saved=await chrome.runtime.sendMessage({
-      type:"zhixu-wsi-upload",page,auto_crawl:autoCrawl,max_pages:maxPages,max_depth:maxDepth
-    });
-    if(!saved||!saved.ok)throw new Error(saved&&saved.error||"提交失败");
-    $("status").textContent="当前页面已保存：\n"+saved.job_key+
-      (saved.crawl_job_key?"\n自动采集已排队："+saved.crawl_job_key+"\n页数上限："+(saved.crawl_job_max_pages||maxPages)+"，发现深度："+(saved.crawl_job_max_depth??maxDepth):
-      "\n仅保存当前页面，未启动自动递归采集。");
+    if($("sessionCrawl").checked){
+      if(maxPages>20||maxDepth>3)throw new Error("登录态自动采集限制为 1–20 页、0–3 层。");
+      $("status").textContent="正在当前登录会话内逐页采集；结束后会恢复原页面…";
+      const saved=await chrome.runtime.sendMessage({
+        type:"zhixu-wsi-session-crawl",tab_id:activeTab.id,page,max_pages:maxPages,max_depth:maxDepth
+      });
+      if(!saved||!saved.ok)throw new Error(saved&&saved.error||"登录态采集失败");
+      $("status").textContent="登录态采集完成。\n已保存页面："+saved.page_count+
+        "\n采集任务："+(saved.job_keys||[]).join("、")+
+        "\n未处理发现队列："+(saved.remaining_discovered||0);
+    }else{
+      const saved=await chrome.runtime.sendMessage({
+        type:"zhixu-wsi-upload",page,auto_crawl:autoCrawl,max_pages:maxPages,max_depth:maxDepth
+      });
+      if(!saved||!saved.ok)throw new Error(saved&&saved.error||"提交失败");
+      $("status").textContent="当前页面已保存：\n"+saved.job_key+
+        (saved.crawl_job_key?"\n公开页面 Worker 已排队："+saved.crawl_job_key+"\n页数上限："+(saved.crawl_job_max_pages||maxPages)+"，发现深度："+(saved.crawl_job_max_depth??maxDepth):
+        "\n未启动公开页面 Worker 递归采集。");
+    }
   }catch(e){$("status").textContent="采集失败："+(e&&e.message||String(e));}
   finally{$("capture").disabled=false;}
 });
