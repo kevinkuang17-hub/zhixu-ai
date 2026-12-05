@@ -880,7 +880,8 @@ def persist_task_verification_result(engine, job, artifact_root: Path, verificat
             "\n[WSI复验结果] 复验任务：" + verify_key
             + "；原始任务：" + str(source["job_key"])
             + f"；新增 {added}、删除 {removed}、变更 {changed}、未变更 {unchanged}"
-            + "；报告地址：/admin/engineering/tasks/" + str(task["task_key"]) + "/wsi-verification-report"\n            + "；自动比对仅提供证据，必须由管理员人工验收。"
+            + "；报告地址：/admin/engineering/tasks/" + str(task["task_key"]) + "/wsi-verification-report"
+            + "；自动比对仅提供证据，必须由管理员人工验收。"
         )
         with engine.begin() as conn:
             updated = conn.execute(text("""
