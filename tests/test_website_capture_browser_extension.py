@@ -590,6 +590,14 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertNotIn(".click(", block)
         self.assertNotIn("dispatchEvent(", block)
 
+    def test_results_show_asset_semantic_context_and_load_provenance(self):
+        template = (ROOT / "templates" / "zhixu" / "website_intelligence_results.html").read_text(encoding="utf-8")
+        start = template.index("{% for asset in page.metadata.get('asset_metadata', [])[:80] %}")
+        end = template.index("{% endfor %}", start)
+        block = template[start:end]
+        for token in ("asset_type", "intrinsic_width", "load_status", "visibility_status", "parent_heading", "parent_role", "element_path", "source_attribute"):
+            self.assertIn(token, block)
+
     def test_structural_quality_rejects_title_only_capture(self):
         from tools.zhixu_website_worker import assess_page_structural_quality
         result = assess_page_structural_quality({"title": "成长档案", "metadata": {"title": "成长档案"}})
@@ -1063,6 +1071,15 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertNotIn("dispatchEvent(", source)
 
 
+
+    def test_cross_site_asset_comparison_uses_semantic_context_not_positional_dom_path(self):
+        source = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
+        start = source.index('    elif field == "assets":', source.index("def _feature_values"))
+        end = source.index('    elif field == "modules":', start)
+        block = source[start:end]
+        for token in ("parent_heading", "parent_role", "asset_type", '"context|"', '"context_role|"'):
+            self.assertIn(token, block)
+        self.assertNotIn("element_path", block)
 
     def test_asset_inventory_binds_media_to_bounded_dom_context(self):
         source = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
