@@ -551,6 +551,52 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("dialog.get('text_preview'", source)
         self.assertIn("dialog.get('controls'", source)
 
+    def test_authentication_wall_requires_password_field_and_auth_context(self):
+        from tools.reference_site_capture import _detect_authentication_wall
+        login = _detect_authentication_wall(
+            "https://example.test/account/sign-in",
+            "Welcome back",
+            ["Please sign in"],
+            ["Enter your password to continue"],
+            [{"type": "password", "label": "Password"}],
+        )
+        self.assertEqual("login_required", login["status"])
+        self.assertTrue(login["login_wall_detected"])
+        self.assertIn("visible_password_field", login["evidence"])
+        self.assertFalse(login["credentials_collected"])
+        ordinary = _detect_authentication_wall(
+            "https://example.test/help/login-options",
+            "Login options explained",
+            ["How account login works"],
+            ["Contact support for help"],
+            [{"type": "text", "label": "Search"}],
+        )
+        self.assertEqual("not_detected", ordinary["status"])
+        password_only = _detect_authentication_wall(
+            "https://example.test/profile",
+            "Profile",
+            ["Profile details"],
+            ["Update your account"],
+            [{"type": "password", "label": "Current password"}],
+        )
+        self.assertEqual("not_detected", password_only["status"])
+
+    def test_authentication_coverage_summary_counts_login_walls(self):
+        from tools.reference_site_capture import _authentication_coverage_summary
+        summary = _authentication_coverage_summary([
+            {"authentication": {"status": "login_required"}},
+            {"authentication": {"status": "not_detected"}},
+            {},
+        ])
+        self.assertEqual(3, summary["page_count"])
+        self.assertEqual(1, summary["login_required_pages"])
+        self.assertEqual(1, summary["status_counts"]["unknown"])
+        self.assertEqual(0.3333, summary["login_wall_rate"])
+
+    def test_capture_report_exposes_authentication_coverage(self):
+        source = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")
+        self.assertIn('"authentication_coverage": manifest.get("authentication_coverage_summary")', source)
+
     def test_interaction_coverage_summary_distinguishes_safe_attempted_and_captured(self):
         from tools.reference_site_capture import _interaction_coverage_summary
         records = [
