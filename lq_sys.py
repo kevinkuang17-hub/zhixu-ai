@@ -5037,22 +5037,22 @@ def engineering_task_transition_api(task_id):
             and baseline_job.screenshots_enabled and baseline_job.demo_data_confirmed
         )
         verification_job = ZhixuWebsiteCaptureJob(
-                job_key=verify_key,
-                target_id=source_target.id,
-                created_by_id=current_user.id,
-                start_url=verify_url,
-                path_prefixes_json=json.dumps(allowed_prefixes, ensure_ascii=False),
-                max_pages=1 if target_job_match else int(baseline_job.max_pages or 30),
-                max_depth=0 if target_job_match else int(baseline_job.max_depth or 2),
-                probe_interactions=bool(baseline_job.probe_interactions),
-                screenshots_enabled=False,
-                demo_data_confirmed=True,
-                capture_modules_json=baseline_job.capture_modules_json or '["auto"]',
-                trigger_type='task_verify',
-                status='queued', progress_total=0, progress_completed=0,
-                attempt_count=0, created_at=now, updated_at=now
-            )
-            db.session.add(verification_job)
+            job_key=verify_key,
+            target_id=source_target.id,
+            created_by_id=current_user.id,
+            start_url=verify_url,
+            path_prefixes_json=json.dumps(allowed_prefixes, ensure_ascii=False),
+            max_pages=1 if target_job_match else int(baseline_job.max_pages or 30),
+            max_depth=0 if target_job_match else int(baseline_job.max_depth or 2),
+            probe_interactions=bool(baseline_job.probe_interactions),
+            screenshots_enabled=verification_screenshots_enabled,
+            demo_data_confirmed=verification_screenshots_enabled,
+            capture_modules_json=baseline_job.capture_modules_json or '["auto"]',
+            trigger_type='task_verify',
+            status='queued', progress_total=0, progress_completed=0,
+            attempt_count=0, created_at=now, updated_at=now
+        )
+        db.session.add(verification_job)
     db.session.commit()
     A.audit('transition', 'engineering', target=row.task_key,
             detail='任务状态 %s -> %s；证据 %s%s' % (
