@@ -1685,6 +1685,7 @@ async def collect(args):
     out.mkdir(parents=True, exist_ok=True)
     robots_cache = {}
     sitemap_candidates = []
+    sitemap_seen = set()
 
     async def robots_permits(url, context):
         base = origin(url)
@@ -1923,7 +1924,6 @@ async def collect(args):
         # remaining frontier, so re-fetching sitemaps would waste time on resume.
         if not resumed:
             sitemap_candidates.append(origin(start) + "/sitemap.xml")
-            sitemap_seen = set()
             sitemap_queue = list(sitemap_candidates)
             sitemap_page = await context.new_page()
             while sitemap_queue and len(visited) + len(queue) < args.max_pages:
