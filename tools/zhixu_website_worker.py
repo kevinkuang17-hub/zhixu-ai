@@ -877,7 +877,7 @@ def persist_task_verification_result(engine, job, artifact_root: Path, verificat
         temp_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
         os.replace(temp_path, report_path)
         result_line = (
-            "\\n[WSI复验结果] 复验任务：" + verify_key
+            "\n[WSI复验结果] 复验任务：" + verify_key
             + "；原始任务：" + str(source["job_key"])
             + f"；新增 {added}、删除 {removed}、变更 {changed}、未变更 {unchanged}"
             + "；自动比对仅提供证据，必须由管理员人工验收。"
