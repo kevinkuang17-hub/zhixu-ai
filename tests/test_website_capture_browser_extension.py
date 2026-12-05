@@ -1027,5 +1027,16 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
 
 
 
+    def test_authenticated_extension_inventories_dialog_and_disclosure_states_without_interaction(self):
+        source = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
+        self.assertIn('const dialogCandidates=[...document.querySelectorAll', source)
+        for field in ("hidden_attribute:", "display_none:", "state,", "expanded:", "open:isDetails?e.open:null", "control_count:"):
+            self.assertIn(field, source)
+        self.assertIn('details', source)
+        self.assertNotIn(".click(", source)
+        self.assertNotIn("dispatchEvent(", source)
+
+
+
 if __name__ == "__main__":
     unittest.main()
