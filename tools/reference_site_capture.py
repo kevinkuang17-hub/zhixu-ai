@@ -1518,6 +1518,51 @@ async def collect(args):
 
         await context.route("**/*", route_guard)
         page = await context.new_page()
+        network_audit = {"responses": [], "failures": []}
+
+        def audit_allowed_resource(request_url):
+            try:
+                return allowed_resource_url(request_url, origin(start), resource_scopes)
+            except (TypeError, ValueError):
+                return False
+
+        def record_resource_response(response):
+            request = response.request
+            if request.resource_type not in {"image", "media", "font", "stylesheet", "script"}:
+                return
+            if not audit_allowed_resource(response.url):
+                return
+            if len(network_audit["responses"]) >= 1000:
+                return
+            try:
+                safe_url = redact_route_url(normalize_url(response.url))
+            except ValueError:
+                return
+            network_audit["responses"].append({
+                "url": safe_url,
+                "resource_type": request.resource_type,
+                "status": int(response.status),
+                "ok": bool(response.ok),
+                "from_service_worker": bool(response.from_service_worker),
+            })
+
+        def record_resource_failure(request):
+            if request.resource_type not in {"image", "media", "font", "stylesheet", "script"}:
+                return
+            if not audit_allowed_resource(request.url) or len(network_audit["failures"]) >= 500:
+                return
+            try:
+                safe_url = redact_route_url(normalize_url(request.url))
+            except ValueError:
+                return
+            network_audit["failures"].append({
+                "url": safe_url,
+                "resource_type": request.resource_type,
+                "failure": str(request.failure or "request_failed")[:160],
+            })
+
+        page.on("response", record_resource_response)
+        page.on("requestfailed", record_resource_failure)
 
         if args.wait_for_manual_login:
             if not args.headed:
@@ -1591,6 +1636,8 @@ async def collect(args):
                 report_progress(url)
                 continue
             try:
+                network_audit["responses"].clear()
+                network_audit["failures"].clear()
                 response = await page.goto(
                     url, wait_until="domcontentloaded", timeout=args.timeout_ms
                 )
@@ -1605,6 +1652,13 @@ async def collect(args):
                 scroll_capture = await _scroll_page(page, args.max_scroll_steps, args.scroll_step_delay_ms)
                 observed = await _page_inventory(page, url, allow, prefixes, resource_scopes)
                 observed["readiness"] = readiness
+                observed["network_resource_audit"] = {
+                    "response_count": len(network_audit["responses"]),
+                    "failure_count": len(network_audit["failures"]),
+                    "http_error_count": sum(1 for item in network_audit["responses"] if item["status"] >= 400),
+                    "responses": list(network_audit["responses"]),
+                    "failures": list(network_audit["failures"]),
+                }
                 observed["scroll_capture"] = scroll_capture
                 observed["site_level"] = depth + 1
                 observed["parent_url"] = redact_route_url(parent_url) if parent_url else ""
