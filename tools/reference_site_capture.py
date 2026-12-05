@@ -620,13 +620,13 @@ def _feature_values(record: dict, field: str) -> set[str]:
                 if not isinstance(component, dict):
                     continue
                 component_type = re.sub(
-                    r"\\s+", " ", str(component.get("component_type") or "")
+                    r"\s+", " ", str(component.get("component_type") or "")
                 ).strip().casefold()
                 component_label = re.sub(
-                    r"\\s+", " ", str(component.get("component_label") or "")
+                    r"\s+", " ", str(component.get("component_label") or "")
                 ).strip().casefold()
                 component_heading = re.sub(
-                    r"\\s+", " ", str(component.get("component_heading") or "")
+                    r"\s+", " ", str(component.get("component_heading") or "")
                 ).strip().casefold()
                 if component_type:
                     values.add("component_type|" + component_type)
