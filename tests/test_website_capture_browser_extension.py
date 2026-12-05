@@ -626,6 +626,12 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertNotIn("12345", redacted)
         self.assertNotIn("secret", redacted)
 
+    def test_hashbang_routes_preserve_bang_marker(self):
+        from tools.reference_site_capture import normalize_discovery_url, redact_route_url
+        route = normalize_discovery_url("https://example.test/#!/dashboard")
+        self.assertEqual("https://example.test/#!/dashboard", route)
+        self.assertEqual("https://example.test/#!/dashboard", redact_route_url(route))
+
     def test_non_route_anchor_fragments_are_not_crawled_as_distinct_pages(self):
         from tools.reference_site_capture import normalize_discovery_url
         self.assertEqual(
