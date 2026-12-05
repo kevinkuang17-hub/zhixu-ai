@@ -3686,6 +3686,22 @@ def website_intelligence_monitor_target_api(target_id):
         target.monitor_next_at = now + timedelta(hours=interval_hours)
         target.monitor_last_change_summary = '自动监测已启用，等待首次定时检查。'
     else:
+        queued_monitor_jobs = ZhixuWebsiteCaptureJob.query.filter_by(
+            target_id=target.id, trigger_type='monitor', status='queued'
+        ).all()
+        running_monitor_jobs = ZhixuWebsiteCaptureJob.query.filter_by(
+            target_id=target.id, trigger_type='monitor', status='running'
+        ).all()
+        for job in queued_monitor_jobs:
+            job.status = 'cancelled'
+            job.error_code = 'monitor_disabled'
+            job.error_summary = '管理员已关闭该站点的自动版本监测，排队任务已取消。'
+            job.finished_at = now
+            job.updated_at = now
+            job.next_attempt_at = None
+        for job in running_monitor_jobs:
+            job.cancel_requested_at = now
+            job.updated_at = now
         target.monitor_enabled = False
         target.monitor_next_at = None
         target.monitor_last_change_summary = '自动监测已关闭。'
@@ -3696,9 +3712,15 @@ def website_intelligence_monitor_target_api(target_id):
         'website_capture_monitor',
         target=target.origin,
         detail=('启用自动版本监测，周期 %s 小时' % target.monitor_interval_hours)
-            if enabled else '关闭自动版本监测',
+            if enabled else '关闭自动版本监测；取消排队任务 %s 个；请求停止执行中任务 %s 个' % (
+                len(queued_monitor_jobs), len(running_monitor_jobs)
+            ),
     )
-    return jsonify(ok=True, target=_wsi_target_payload(target))
+    return jsonify(
+        ok=True, target=_wsi_target_payload(target),
+        cancelled_jobs=len(queued_monitor_jobs) if not enabled else 0,
+        cancel_requested_jobs=len(running_monitor_jobs) if not enabled else 0,
+    )
 
 
 @app.route('/api/admin/website-intelligence/targets/<int:target_id>/deactivate', methods=['POST'])
