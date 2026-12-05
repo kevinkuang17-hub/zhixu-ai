@@ -692,6 +692,12 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("overview.authentication_required = overview.authentication_required + 1", source)
         self.assertIn("需要登录验证 {{ overview.authentication_required }}", source)
 
+    def test_results_ui_shows_per_page_spa_runtime_diagnostics(self):
+        source = (ROOT / "templates" / "zhixu" / "website_intelligence_results.html").read_text(encoding="utf-8")
+        self.assertIn("前端运行诊断：框架", source)
+        self.assertIn("spa.get('routing_mode')", source)
+        self.assertIn("spa.get('client_route_link_count', 0)", source)
+
     def test_results_ui_labels_authentication_required_pages(self):
         source = (ROOT / "templates" / "zhixu" / "website_intelligence_results.html").read_text(encoding="utf-8")
         self.assertIn("'authentication_required':'需要登录验证'", source)
