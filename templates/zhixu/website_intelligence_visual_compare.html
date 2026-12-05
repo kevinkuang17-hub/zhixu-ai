@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}页面截图对照 · {{ brand }}{% endblock %}
+{% block page_title %}页面截图对照{% endblock %}
+{% block content %}
+<style>
+.wsi-visual{max-width:1320px;margin:0 auto;padding:22px;color:var(--ink)}
+.wsi-panel{margin-top:14px;padding:17px;border:1px solid var(--border);border-radius:14px;background:var(--surface)}
+.wsi-muted{font-size:12px;color:var(--ink-muted);line-height:1.6;overflow-wrap:anywhere}
+.wsi-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.wsi-grid label{display:grid;gap:6px;font-size:12px;font-weight:700;color:var(--ink-soft)}
+.wsi-grid select{width:100%;min-width:0;padding:9px;border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--ink)}
+.wsi-shot{width:100%;height:auto;max-height:620px;object-fit:contain;object-position:top;border:1px solid var(--border);border-radius:10px;background:var(--surface-raised,var(--surface))}
+.wsi-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
+@media(max-width:800px){.wsi-grid{grid-template-columns:1fr}}
+</style>
+<div class="wsi-visual">
+  <section class="wsi-panel">
+    <div class="wsi-muted">ZHIXU AI · WEBSITE INTELLIGENCE</div>
+    <h2 style="font-size:20px;font-weight:850;margin:6px 0">跨网站页面截图对照</h2>
+    <div class="wsi-muted">参考任务：{{ source_job.job_key }} · {{ source_job.origin }}</div>
+    <div class="wsi-actions">
+      <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('website_intelligence_results_page', job_id=source_job.id) }}">返回采集结果</a>
+    </div>
+  </section>
+
+  <section class="wsi-panel">
+    <h3 style="font-size:14px;font-weight:800">第一步：选择目标采集任务</h3>
+    <form method="get" action="{{ url_for('website_intelligence_visual_compare_page', source_job_id=source_job.id) }}" class="wsi-actions">
+      <select name="target_job_id" required style="min-width:min(100%,520px);padding:9px;border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--ink)">
+        <option value="">选择另一份已完成截图任务</option>
+        {% for item in target_jobs %}
+        <option value="{{ item.id }}" {% if target_job and target_job.id == item.id %}selected{% endif %}>{{ item.origin }} · {{ item.job_key }} · {{ item.start_url }}</option>
+        {% endfor %}
+      </select>
+      <button class="btn btn-primary btn-sm" type="submit">加载目标页面</button>
+    </form>
+    {% if not target_jobs %}
+      <p class="wsi-muted" style="margin-top:10px">目前没有其他同时满足“采集成功、启用截图、确认演示数据”的任务。请先完成另一份演示数据采集。</p>
+    {% endif %}
+  </section>
+
+  {% if target_job %}
+  <section class="wsi-panel">
+    <h3 style="font-size:14px;font-weight:800">第二步：手动配对要比较的页面</h3>
+    <p class="wsi-muted">页面标题和路径仅用于辅助选择。跨网站页面不会自动按标题认定为同一页面，请人工选择正确的对应关系。</p>
+    <form method="get" action="{{ url_for('website_intelligence_visual_compare_page', source_job_id=source_job.id) }}">
+      <input type="hidden" name="target_job_id" value="{{ target_job.id }}">
+      <div class="wsi-grid">
+        <label>参考网站页面
+          <select name="source_page_id" required>
+            <option value="">选择参考页面</option>
+            {% for page in source_pages %}
+            <option value="{{ page.id }}" {% if selected_source_page and selected_source_page.id == page.id %}selected{% endif %}>{{ page.page_title or '未命名页面' }} · {{ page.source_url }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>目标网站页面
+          <select name="target_page_id" required>
+            <option value="">选择目标页面</option>
+            {% for page in target_pages %}
+            <option value="{{ page.id }}" {% if selected_target_page and selected_target_page.id == page.id %}selected{% endif %}>{{ page.page_title or '未命名页面' }} · {{ page.source_url }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      </div>
+      <div class="wsi-actions">
+        <button class="btn btn-primary btn-sm" type="submit">生成并排对照与像素差异</button>
+      </div>
+    </form>
+  </section>
+  {% endif %}
+
+  {% if selected_source_page and selected_target_page and visual_diff_url %}
+  <section class="wsi-panel">
+    <div class="wsi-grid">
+      <div>
+        <h3 style="font-size:14px;font-weight:800">参考页面</h3>
+        <p class="wsi-muted">{{ selected_source_page.page_title }}<br>{{ selected_source_page.source_url }}</p>
+        <img class="wsi-shot" src="{{ selected_source_page.screenshot_url }}" alt="参考网站页面截图">
+      </div>
+      <div>
+        <h3 style="font-size:14px;font-weight:800">目标页面</h3>
+        <p class="wsi-muted">{{ selected_target_page.page_title }}<br>{{ selected_target_page.source_url }}</p>
+        <img class="wsi-shot" src="{{ selected_target_page.screenshot_url }}" alt="目标网站页面截图">
+      </div>
+    </div>
+    <div style="margin-top:18px">
+      <h3 style="font-size:14px;font-weight:800">像素差异图</h3>
+      <p class="wsi-muted">红色区域表示像素变化；差异比例是本次两张截图的图像对比指标，不等同于功能完成率。截图尺寸不同或页面状态不同也会影响结果。</p>
+      <img class="wsi-shot" src="{{ visual_diff_url }}" alt="两张页面截图的像素差异图">
+    </div>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}
