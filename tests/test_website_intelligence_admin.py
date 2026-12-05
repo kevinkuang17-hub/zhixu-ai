@@ -57,6 +57,13 @@ class WebsiteIntelligenceAdminContractTests(unittest.TestCase):
             start = self.sys_source.index(marker)
             self.assertIn("@login_required", self.sys_source[max(0, start - 120):start])
 
+    def test_first_authorized_capture_uses_configured_crawl_limits_not_single_page_probe(self):
+        self.assertIn('name="initial_max_pages" type="number" min="1" max="100" value="30"', self.template)
+        self.assertIn('name="initial_max_depth" type="number" min="0" max="5" value="3"', self.template)
+        self.assertIn("max_pages:data.get('initial_max_pages'),max_depth:data.get('initial_max_depth')", self.template)
+        self.assertNotIn("max_pages:1,max_depth:0", self.template)
+        self.assertIn("demo_data_confirmed", self.template)
+
     def test_job_creation_enforces_allowlist_limits_and_demo_screenshot_confirmation(self):
         block = function_source(self.sys_source, "website_intelligence_jobs_api")
         for token in (

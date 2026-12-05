@@ -70,7 +70,12 @@
         <label>首次采集起始页面 URL<input name="initial_start_url" type="url" placeholder="https://example.com/pet/" required maxlength="2048"></label>
         <label>授权依据说明<textarea name="authorization_note" minlength="10" maxlength="500" required placeholder="说明授权来源、账号权限范围或站点所有权依据"></textarea></label>
         <label>授权有效期至（可选）<input name="authorization_expires_at" type="date"></label>
-        <label class="wsi-check"><input name="auto_capture" type="checkbox" checked required><span>登记成功后自动创建首次采集任务（1 页、深度 0），并由 Worker 自动执行。</span></label>
+        <label class="wsi-check"><input name="auto_capture" type="checkbox" checked required><span>登记成功后自动创建首次采集任务，并由 Worker 自动执行。</span></label>
+        <div class="wsi-row">
+          <label>首次自动采集页面上限<input name="initial_max_pages" type="number" min="1" max="100" value="30" required></label>
+          <label>首次自动发现深度<input name="initial_max_depth" type="number" min="0" max="5" value="3" required></label>
+        </div>
+        <p class="wsi-help">首次采集默认覆盖最多 30 页、发现深度 3；可按授权范围调整。系统仍会严格执行域名/路径白名单、页面数量上限和演示数据确认。</p>
         <label class="wsi-check"><input name="demo_data_confirmed" type="checkbox" required><span>必选：我确认首次采集页面仅包含测试/演示数据，不含真实学生、家长或教师个人信息。</span></label>
         <div class="wsi-actions">
           <button class="btn btn-primary btn-sm" type="submit">登记授权站点</button>
@@ -224,7 +229,8 @@
       if(!targetId) throw new Error('授权登记已提交，但未返回站点编号；请刷新列表确认登记状态。');
       try{
         const created=await api('/api/admin/website-intelligence/jobs','POST',{
-          target_id:targetId,start_url:startUrl,max_pages:1,max_depth:0,
+          target_id:targetId,start_url:startUrl,
+          max_pages:data.get('initial_max_pages'),max_depth:data.get('initial_max_depth'),
           probe_interactions:false,screenshots_enabled:false,demo_data_confirmed:true
         });
         say('授权站点登记成功，首次采集任务已自动创建：'+created.job.job_key+'。Worker 将自动执行。',false);
