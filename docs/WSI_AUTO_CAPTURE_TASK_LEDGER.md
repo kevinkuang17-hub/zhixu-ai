@@ -331,3 +331,11 @@ The user should not have to write a natural-language collection brief for ordina
 - Inventory visible and hidden dialog/modal/menu containers and native details disclosures, without activating controls.
 - Record visibility, hidden/display state, framework state, expanded/open state, heading/label and control counts; bounded to 100 candidates.
 - Closed states are not opened automatically. Regression coverage added. Authorized browser runtime acceptance pending.
+
+
+## WSI-22 batch — structural integrity scoring (2026-12-05)
+
+- Add a deterministic evidence score for captured pages using title, headings, sections, links, text blocks, DOM elements, assets and body-text length.
+- A title or HTTP 200 alone cannot qualify as a usable capture. Weak captures are persisted as `capture_incomplete` and excluded from successful-page counts.
+- Preserve explicit existing poor/incomplete quality findings. Add positive and negative regression tests.
+- Production acceptance remains pending after merge and deployment.
