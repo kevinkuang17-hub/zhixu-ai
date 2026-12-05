@@ -316,3 +316,10 @@ The user should not have to write a natural-language collection brief for ordina
 - CSS background image metadata is inspected across a bounded 1,200 body descendants, including offscreen sections.
 - Metadata only: no third-party asset downloads, control clicks, synthetic events, or authorization-scope expansion.
 - Regression coverage added; runtime acceptance still requires an authorized site with below-the-fold lazy media.
+
+
+## WSI-21 batch — dialog and disclosure state inventory (2026-12-05)
+
+- Inventory visible and hidden dialog/modal/menu containers, plus native details disclosures, without activating controls.
+- Record visibility, hidden/display state, framework state, expanded/open state, heading/label and control counts; bounded to 100 candidates.
+- This captures the currently observable state only; closed states are not opened automatically. Regression coverage added. Authorized browser runtime acceptance pending.
