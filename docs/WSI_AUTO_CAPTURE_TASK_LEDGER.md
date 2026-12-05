@@ -393,3 +393,13 @@ The user should not have to write a natural-language collection brief for ordina
 - Keep existing interaction allow/deny rules unchanged; this batch measures coverage rather than expanding actions.
 - Add tests distinguishing safe candidates from attempted probes and successful state capture.
 - CI and authorized-site runtime acceptance pending.
+
+
+## WSI-29 batch — login-wall detection and authenticated-capture quality (2026-12-05)
+
+- Detect login walls only with strong combined evidence: a visible password field plus an authentication route or authentication language.
+- Mark such pages as `authentication_required`, not successful business-page captures; retain a clear remediation hint to sign in through the authorized browser and recapture.
+- Publish aggregate login-wall counts/rates in the manifest and worker report.
+- Never read input values, cookies, local/session storage, passwords, OTPs or credential payloads; only inspect visible control type and bounded labels/headings.
+- Add positive and negative tests to avoid classifying generic help pages or ordinary profile password controls as login walls.
+- CI and authorized logged-in-site runtime acceptance pending.
