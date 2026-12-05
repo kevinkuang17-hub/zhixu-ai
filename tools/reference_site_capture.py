@@ -1164,6 +1164,62 @@ def _detect_authentication_wall(
     }
 
 
+def _asset_component_summary(records: list[dict]) -> dict:
+    """Summarize which semantic page components reference each discovered asset."""
+    component_index = {}
+    asset_count = associated_asset_count = unassociated_asset_count = 0
+    asset_type_counts = {}
+    for record in records:
+        if not isinstance(record, dict):
+            continue
+        page_url = str(record.get("source_url") or "")
+        page_assets = record.get("asset_metadata") or []
+        for asset in page_assets:
+            if not isinstance(asset, dict):
+                continue
+            asset_count += 1
+            asset_type = str(asset.get("asset_type") or "other")[:40]
+            asset_type_counts[asset_type] = asset_type_counts.get(asset_type, 0) + 1
+            refs = [ref for ref in (asset.get("component_refs") or []) if isinstance(ref, dict)]
+            if refs:
+                associated_asset_count += 1
+            else:
+                unassociated_asset_count += 1
+            for ref in refs[:12]:
+                component_id = str(ref.get("component_id") or "")[:80]
+                if not component_id:
+                    continue
+                key = (page_url, component_id)
+                entry = component_index.setdefault(key, {
+                    "source_url": page_url,
+                    "component_id": component_id,
+                    "component_type": str(ref.get("component_type") or "unknown")[:40],
+                    "component_label": str(ref.get("component_label") or "")[:120],
+                    "component_heading": str(ref.get("component_heading") or "")[:120],
+                    "asset_count": 0, "reference_count": 0, "asset_types": {},
+                })
+                entry["asset_count"] += 1
+                try:
+                    entry["reference_count"] += max(1, min(1000, int(ref.get("reference_count") or 1)))
+                except (TypeError, ValueError, OverflowError):
+                    entry["reference_count"] += 1
+                entry["asset_types"][asset_type] = entry["asset_types"].get(asset_type, 0) + 1
+    components = sorted(
+        component_index.values(),
+        key=lambda item: (-item["asset_count"], item["source_url"], item["component_id"]),
+    )
+    return {
+        "page_count": len(records),
+        "asset_count": asset_count,
+        "associated_asset_count": associated_asset_count,
+        "unassociated_asset_count": unassociated_asset_count,
+        "association_rate": round(associated_asset_count / asset_count, 4) if asset_count else 0,
+        "component_count": len(component_index),
+        "asset_type_counts": asset_type_counts,
+        "components": components[:100],
+    }
+
+
 def _spa_runtime_summary(records: list[dict]) -> dict:
     """Aggregate observed client-rendering and routing hints without assuming a framework."""
     frameworks = {}
@@ -1629,7 +1685,28 @@ async def _page_inventory(
         if (/\\.(png|jpe?g|gif|webp|avif|bmp|ico)$/i.test(path) || kind === 'image') return 'image';
         return 'other';
       };
-      const addAsset = (rawUrl, kind, width, height, alt, loadStatus='unknown') => {
+      const componentIds = new WeakMap();
+      let nextComponentId = 0;
+      const componentContext = element => {
+        if (!element || element.nodeType !== 1) return null;
+        const scope = element.closest(
+          'figure,section,article,main,header,footer,nav,aside,[role="region"],' +
+          '[role="main"],[role="complementary"],[role="tabpanel"],[role="list"],[role="group"]'
+        ) || element.parentElement || document.body;
+        if (!scope) return null;
+        if (!componentIds.has(scope)) componentIds.set(scope, 'component-' + (++nextComponentId));
+        const heading = scope.querySelector('h1,h2,h3,h4,h5,h6,[role="heading"]');
+        const label = clean(scope.getAttribute('aria-label') ||
+          (heading ? (heading.innerText || heading.textContent || '') : '') ||
+          scope.getAttribute('title') || '').slice(0,120);
+        return {
+          component_id:componentIds.get(scope),
+          component_type:clean(scope.getAttribute('role') || scope.tagName.toLowerCase()).slice(0,40),
+          component_label:label,
+          component_heading:heading ? clean(heading.innerText || heading.textContent || '').slice(0,120) : ''
+        };
+      };
+      const addAsset = (rawUrl, kind, width, height, alt, loadStatus='unknown', ownerElement=null) => {
         const assetUrl = absoluteUrl(rawUrl);
         if (!assetUrl || /^(data|blob):/i.test(assetUrl)) return;
         const item = assetMap.get(assetUrl) || {
@@ -1637,62 +1714,68 @@ async def _page_inventory(
           extension:((new URL(assetUrl).pathname.toLowerCase().match(/\\.([a-z0-9]{2,5})$/) || [,''])[1]),
           width:width||0,height:height||0,
           alt:alt||'',reference_count:0,load_status:loadStatus,
-          source_page_url:location.href
+          source_page_url:location.href,component_refs:[]
         };
         item.reference_count += 1;
         if (item.load_status === 'unknown' && loadStatus !== 'unknown') item.load_status = loadStatus;
         if (!item.width && width) item.width = width;
         if (!item.height && height) item.height = height;
         if (!item.alt && alt) item.alt = alt;
+        const component = componentContext(ownerElement);
+        if (component) {
+          const existing = item.component_refs.find(ref => ref.component_id === component.component_id);
+          if (existing) existing.reference_count += 1;
+          else if (item.component_refs.length < 12) item.component_refs.push({...component,reference_count:1});
+        }
         assetMap.set(assetUrl,item);
       };
-      const addSrcset = (value, kind, alt) => {
+      const addSrcset = (value, kind, alt, ownerElement=null) => {
         String(value || '').split(',').slice(0, 30).forEach(candidate => {
           const raw = candidate.trim().split(/\\s+/)[0];
-          if (raw) addAsset(raw, kind, 0, 0, alt || '');
+          if (raw) addAsset(raw, kind, 0, 0, alt || '', 'unknown', ownerElement);
         });
       };
       document.querySelectorAll('img').forEach(el => {
         addAsset(el.currentSrc || el.src || el.getAttribute('src'),
           'image', el.naturalWidth, el.naturalHeight, el.alt,
-          el.complete ? (el.naturalWidth > 0 ? 'loaded' : 'failed') : 'pending');
+          el.complete ? (el.naturalWidth > 0 ? 'loaded' : 'failed') : 'pending', el);
         addAsset(el.getAttribute('data-src') || el.getAttribute('data-original') ||
-          el.getAttribute('data-lazy-src'), 'lazy_data_attribute', 0, 0, el.alt);
-        addSrcset(el.getAttribute('srcset'), 'image_srcset', el.alt);
+          el.getAttribute('data-lazy-src'), 'lazy_data_attribute', 0, 0, el.alt, 'unknown', el);
+        addSrcset(el.getAttribute('srcset'), 'image_srcset', el.alt, el);
         addSrcset(el.getAttribute('data-srcset') || el.getAttribute('data-lazy-srcset'),
-          'lazy_srcset', el.alt);
+          'lazy_srcset', el.alt, el);
       });
       document.querySelectorAll('video,audio').forEach(el => {
         addAsset(el.currentSrc || el.src, 'media', el.videoWidth || 0, el.videoHeight || 0,
           el.getAttribute('aria-label') || '',
-          el.readyState >= 2 ? 'loaded' : (el.error ? 'failed' : 'pending'));
+          el.readyState >= 2 ? 'loaded' : (el.error ? 'failed' : 'pending'), el);
         if (el.tagName.toLowerCase() === 'video')
-          addAsset(el.getAttribute('poster'), 'video_poster', 0, 0, el.getAttribute('aria-label') || '');
+          addAsset(el.getAttribute('poster'), 'video_poster', 0, 0, el.getAttribute('aria-label') || '', 'unknown', el);
       });
       document.querySelectorAll('video source,audio source,picture source').forEach(el => {
-        addAsset(el.getAttribute('src') || el.src, 'media_source', 0, 0, el.getAttribute('type'));
-        addSrcset(el.getAttribute('srcset'), 'media_srcset', el.getAttribute('type'));
+        addAsset(el.getAttribute('src') || el.src, 'media_source', 0, 0, el.getAttribute('type'), 'unknown', el.parentElement || el);
+        addSrcset(el.getAttribute('srcset'), 'media_srcset', el.getAttribute('type'), el.parentElement || el);
       });
       document.querySelectorAll('[data-src],[data-original],[data-lazy-src],[data-background]').forEach(el => {
         const raw = el.getAttribute('data-src') || el.getAttribute('data-original') ||
           el.getAttribute('data-lazy-src') || el.getAttribute('data-background');
-        addAsset(raw, 'lazy_data_attribute', 0, 0, el.getAttribute('alt') || el.getAttribute('aria-label') || '');
+        addAsset(raw, 'lazy_data_attribute', 0, 0, el.getAttribute('alt') || el.getAttribute('aria-label') || '', 'unknown', el);
         addSrcset(el.getAttribute('data-srcset') || el.getAttribute('data-lazy-srcset'),
-          'lazy_srcset', el.getAttribute('alt') || '');
+          'lazy_srcset', el.getAttribute('alt') || '', el);
       });
       document.querySelectorAll('link[rel~="icon"],link[rel="preload"][as="image"]').forEach(el =>
-        addAsset(el.href || el.getAttribute('href'), 'document_resource_hint', 0, 0, el.getAttribute('rel') || '')
+        addAsset(el.href || el.getAttribute('href'), 'document_resource_hint', 0, 0, el.getAttribute('rel') || '', 'unknown', el)
       );
       document.querySelectorAll('svg image').forEach(el => addAsset(
         el.getAttribute('href') || el.getAttribute('xlink:href') || '',
-        'svg_image',0,0,el.getAttribute('aria-label') || ''
+        'svg_image',0,0,el.getAttribute('aria-label') || '', 'unknown', el
       ));
       const urlPattern = /url\\((?:"|')?(.*?)(?:"|')?\\)/g;
       [...document.querySelectorAll('body *')].filter(visible).slice(0,1400).forEach(el => {
         const background = getComputedStyle(el).backgroundImage || '';
         let match;
         while ((match = urlPattern.exec(background)) !== null) {
-          addAsset(match[1],'background_image',0,0,'');
+          addAsset(match[1],'background_image',0,0,'','unknown',el);
         }
         urlPattern.lastIndex = 0;
       });
@@ -1847,6 +1930,7 @@ async def _page_inventory(
         "page_categories": _classify_page(observed, url),
         "classification_method": "keyword_rules_v1",
     })
+    observed["asset_component_summary"] = _asset_component_summary([observed])
     return observed
 
 async def collect(args):
@@ -2454,6 +2538,7 @@ async def collect(args):
             "unique_asset_count": sum(group["count"] for group in asset_inventory.values()),
             "type_count": len(asset_inventory),
         },
+        "asset_component_summary": _asset_component_summary(records),
         "template_groups": template_groups,
         "template_summary": {
             "template_count": len(template_groups),
