@@ -4065,6 +4065,35 @@ def website_intelligence_results_page(job_id):
             ZhixuWebsiteCaptureJob.id.desc()
         ).limit(30).all()
         comparison_jobs = [_wsi_job_payload(item) for item in candidates]
+    source_screenshot_available = any(
+        row.screenshot_key and row.access_status == 'captured'
+        and _wsi_artifact_file(row.screenshot_key)
+        for row in rows
+    )
+    visual_compare_available = bool(
+        job.status == 'succeeded'
+        and job.screenshots_enabled
+        and job.demo_data_confirmed
+        and source_screenshot_available
+    )
+    visual_comparison_jobs = []
+    if visual_compare_available:
+        candidates = ZhixuWebsiteCaptureJob.query.join(
+            ZhixuWebsiteCapturePage,
+            ZhixuWebsiteCapturePage.job_id == ZhixuWebsiteCaptureJob.id
+        ).filter(
+            ZhixuWebsiteCaptureJob.status == 'succeeded',
+            ZhixuWebsiteCaptureJob.id != job.id,
+            ZhixuWebsiteCaptureJob.screenshots_enabled.is_(True),
+            ZhixuWebsiteCaptureJob.demo_data_confirmed.is_(True),
+            ZhixuWebsiteCapturePage.access_status == 'captured',
+            ZhixuWebsiteCapturePage.screenshot_key.isnot(None),
+        ).distinct().order_by(
+            ZhixuWebsiteCaptureJob.finished_at.desc(),
+            ZhixuWebsiteCaptureJob.id.desc()
+        ).limit(30).all()
+        visual_comparison_jobs = [_wsi_job_payload(item) for item in candidates]
+
     return render_template(
         'zhixu/website_intelligence_results.html',
         brand=get_brand(), job=_wsi_job_payload(job), pages=pages,
@@ -4074,6 +4103,8 @@ def website_intelligence_results_page(job_id):
         capture_report_available=capture_report_available,
         version_diff=version_diff,
         comparison_jobs=comparison_jobs,
+        visual_compare_available=visual_compare_available,
+        visual_comparison_jobs=visual_comparison_jobs,
     )
 
 
@@ -4266,6 +4297,218 @@ def engineering_task_wsi_verification_report(task_key):
     )
     response.headers['Cache-Control'] = 'private, no-store'
     response.headers['X-Content-Type-Options'] = 'nosniff'
+    return response
+
+
+
+@app.route('/admin/website-intelligence/jobs/<int:source_job_id>/visual-compare', methods=['GET'])
+@login_required
+def website_intelligence_visual_compare_page(source_job_id):
+    if current_user.role != 'admin':
+        abort(403)
+    source_job = db.session.get(ZhixuWebsiteCaptureJob, source_job_id)
+    if (
+        source_job is None or source_job.status != 'succeeded'
+        or not source_job.screenshots_enabled or not source_job.demo_data_confirmed
+    ):
+        abort(404)
+
+    def screenshot_pages(capture_job):
+        rows = ZhixuWebsiteCapturePage.query.filter_by(
+            job_id=capture_job.id
+        ).filter(
+            ZhixuWebsiteCapturePage.access_status == 'captured',
+            ZhixuWebsiteCapturePage.screenshot_key.isnot(None),
+        ).order_by(
+            ZhixuWebsiteCapturePage.id.asc()
+        ).limit(100).all()
+        items = []
+        for row in rows:
+            artifact = _wsi_artifact_file(row.screenshot_key)
+            if not artifact or not artifact[1].lower().endswith('.png'):
+                continue
+            items.append({
+                'id': row.id,
+                'page_title': row.page_title,
+                'source_url': row.source_url,
+                'screenshot_url': url_for(
+                    'website_intelligence_artifact_api',
+                    job_id=capture_job.id,
+                    page_id=row.id,
+                ),
+            })
+        return items
+
+    source_pages = screenshot_pages(source_job)
+    if not source_pages:
+        abort(404)
+
+    target_jobs = ZhixuWebsiteCaptureJob.query.join(
+        ZhixuWebsiteCapturePage,
+        ZhixuWebsiteCapturePage.job_id == ZhixuWebsiteCaptureJob.id
+    ).filter(
+        ZhixuWebsiteCaptureJob.status == 'succeeded',
+        ZhixuWebsiteCaptureJob.id != source_job.id,
+        ZhixuWebsiteCaptureJob.screenshots_enabled.is_(True),
+        ZhixuWebsiteCaptureJob.demo_data_confirmed.is_(True),
+        ZhixuWebsiteCapturePage.access_status == 'captured',
+        ZhixuWebsiteCapturePage.screenshot_key.isnot(None),
+    ).distinct().order_by(
+        ZhixuWebsiteCaptureJob.finished_at.desc(),
+        ZhixuWebsiteCaptureJob.id.desc()
+    ).limit(30).all()
+
+    target_job = None
+    target_pages = []
+    target_job_id = request.args.get('target_job_id', type=int)
+    if target_job_id:
+        target_job = db.session.get(ZhixuWebsiteCaptureJob, target_job_id)
+        if (
+            target_job is None or target_job.id == source_job.id
+            or target_job.status != 'succeeded'
+            or not target_job.screenshots_enabled
+            or not target_job.demo_data_confirmed
+        ):
+            abort(404)
+        target_pages = screenshot_pages(target_job)
+        if not target_pages:
+            abort(404)
+
+    source_page_id = request.args.get('source_page_id', type=int)
+    target_page_id = request.args.get('target_page_id', type=int)
+    selected_source_page = next(
+        (item for item in source_pages if item['id'] == source_page_id), None
+    )
+    selected_target_page = next(
+        (item for item in target_pages if item['id'] == target_page_id), None
+    )
+    visual_diff_url = None
+    if selected_source_page and selected_target_page and target_job:
+        visual_diff_url = url_for(
+            'website_intelligence_visual_compare_diff_api',
+            source_job_id=source_job.id,
+            target_job_id=target_job.id,
+            source_page_id=selected_source_page['id'],
+            target_page_id=selected_target_page['id'],
+        )
+
+    return render_template(
+        'zhixu/website_intelligence_visual_compare.html',
+        brand=get_brand(),
+        source_job=_wsi_job_payload(source_job),
+        target_jobs=[_wsi_job_payload(item) for item in target_jobs],
+        target_job=_wsi_job_payload(target_job) if target_job else None,
+        source_pages=source_pages,
+        target_pages=target_pages,
+        selected_source_page=selected_source_page,
+        selected_target_page=selected_target_page,
+        visual_diff_url=visual_diff_url,
+    )
+
+
+@app.route('/admin/website-intelligence/jobs/<int:source_job_id>/visual-compare/<int:target_job_id>/<int:source_page_id>/<int:target_page_id>/diff')
+@login_required
+def website_intelligence_visual_compare_diff_api(
+    source_job_id, target_job_id, source_page_id, target_page_id
+):
+    if current_user.role != 'admin':
+        abort(403)
+    source_job = db.session.get(ZhixuWebsiteCaptureJob, source_job_id)
+    target_job = db.session.get(ZhixuWebsiteCaptureJob, target_job_id)
+    if (
+        source_job is None or target_job is None or source_job.id == target_job.id
+        or source_job.status != 'succeeded' or target_job.status != 'succeeded'
+        or not source_job.screenshots_enabled or not source_job.demo_data_confirmed
+        or not target_job.screenshots_enabled or not target_job.demo_data_confirmed
+    ):
+        abort(404)
+
+    source_page = ZhixuWebsiteCapturePage.query.filter_by(
+        id=source_page_id, job_id=source_job.id
+    ).first()
+    target_page = ZhixuWebsiteCapturePage.query.filter_by(
+        id=target_page_id, job_id=target_job.id
+    ).first()
+    if (
+        source_page is None or target_page is None
+        or source_page.access_status != 'captured'
+        or target_page.access_status != 'captured'
+        or not source_page.screenshot_key or not target_page.screenshot_key
+    ):
+        abort(404)
+
+    source_artifact = _wsi_artifact_file(source_page.screenshot_key)
+    target_artifact = _wsi_artifact_file(target_page.screenshot_key)
+    if (
+        not source_artifact or not target_artifact
+        or not source_artifact[1].lower().endswith('.png')
+        or not target_artifact[1].lower().endswith('.png')
+    ):
+        abort(404)
+
+    from io import BytesIO
+    from flask import send_file
+    from PIL import Image, ImageChops, ImageStat
+
+    source_path = os.path.join(source_artifact[0], source_artifact[1])
+    target_path = os.path.join(target_artifact[0], target_artifact[1])
+    try:
+        if os.path.getsize(source_path) > 25 * 1024 * 1024:
+            abort(422)
+        if os.path.getsize(target_path) > 25 * 1024 * 1024:
+            abort(422)
+        with Image.open(source_path) as opened:
+            source_dimensions = opened.size
+            if (
+                opened.width < 1 or opened.height < 1
+                or opened.width > 12000 or opened.height > 12000
+                or opened.width * opened.height > 20000000
+            ):
+                abort(422)
+            source_image = opened.convert('RGB')
+        with Image.open(target_path) as opened:
+            target_dimensions = opened.size
+            if (
+                opened.width < 1 or opened.height < 1
+                or opened.width > 12000 or opened.height > 12000
+                or opened.width * opened.height > 20000000
+            ):
+                abort(422)
+            target_image = opened.convert('RGB')
+
+        resample = Image.Resampling.LANCZOS if hasattr(Image, 'Resampling') else Image.LANCZOS
+        source_image.thumbnail((1600, 1200), resample)
+        target_image.thumbnail((1600, 1200), resample)
+        width = max(source_image.width, target_image.width)
+        height = max(source_image.height, target_image.height)
+        source_canvas = Image.new('RGB', (width, height), 'white')
+        target_canvas = Image.new('RGB', (width, height), 'white')
+        source_canvas.paste(source_image, (0, 0))
+        target_canvas.paste(target_image, (0, 0))
+
+        difference = ImageChops.difference(source_canvas, target_canvas)
+        mean_delta = sum(ImageStat.Stat(difference).mean) / 3
+        mask = difference.convert('L').point(lambda value: 255 if value > 24 else 0)
+        changed_pixels = sum(mask.histogram()[1:])
+        changed_percent = changed_pixels * 100.0 / max(1, width * height)
+        highlight = Image.new('RGB', (width, height), (255, 45, 45))
+        visual = Image.composite(highlight, target_canvas, mask)
+        output = BytesIO()
+        visual.save(output, format='PNG', optimize=True)
+        output.seek(0)
+    except (OSError, ValueError, Image.DecompressionBombError):
+        abort(422)
+
+    response = send_file(
+        output, mimetype='image/png',
+        download_name='zhixu-ai-website-visual-diff.png', max_age=0
+    )
+    response.headers['Cache-Control'] = 'private, no-store'
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    response.headers['X-Visual-Changed-Percent'] = '%.3f' % changed_percent
+    response.headers['X-Visual-Mean-Delta'] = '%.3f' % mean_delta
+    response.headers['X-Visual-Source-Dimensions'] = '%sx%s' % source_dimensions
+    response.headers['X-Visual-Target-Dimensions'] = '%sx%s' % target_dimensions
     return response
 
 
