@@ -803,6 +803,103 @@ def _attach_previous_version_diff(engine, job, artifact_root: Path, attempt_dir:
     return diff
 
 
+
+def persist_task_verification_result(engine, job, artifact_root: Path, verification_manifest: dict):
+    """Compare a task's original capture with its deterministic verification run and persist evidence."""
+    if str(job.get("trigger_type") or "") != "task_verify":
+        return 0
+    verify_key = str(job.get("job_key") or "")
+    if not verify_key.startswith("WSI-V-"):
+        return 0
+    with engine.connect() as conn:
+        tasks = conn.execute(text("""
+            SELECT id, task_key, description, status
+              FROM zhixu_engineering_task
+             WHERE module_id = 'website_intelligence'
+               AND status = 'deployed'
+               AND description LIKE '%采集任务：%'
+             ORDER BY id ASC
+        """)).mappings().all()
+        sources = conn.execute(text("""
+            SELECT id, job_key, manifest_key
+              FROM zhixu_website_capture_job
+             WHERE status = 'succeeded' AND manifest_key IS NOT NULL
+        """)).mappings().all()
+    source_by_key = {str(item["job_key"]): item for item in sources}
+    persisted = 0
+    for task in tasks:
+        expected_key = "WSI-V-" + hashlib.sha256(
+            str(task["task_key"]).encode("utf-8")
+        ).hexdigest()[:16].upper()
+        if expected_key != verify_key:
+            continue
+        if "[WSI复验结果]" in str(task["description"] or ""):
+            continue
+        match = re.search(r"采集任务：([A-Z0-9][A-Z0-9._-]{1,39})", str(task["description"] or ""))
+        source = source_by_key.get(match.group(1)) if match else None
+        if source is None:
+            continue
+        source_path = (artifact_root / str(source["manifest_key"])).resolve()
+        if artifact_root.resolve() not in source_path.parents or not source_path.is_file():
+            continue
+        try:
+            original_manifest = json.loads(source_path.read_text(encoding="utf-8"))
+            if not isinstance(original_manifest, dict) or not isinstance(original_manifest.get("records"), list):
+                continue
+            diff = capture.compare_manifests(verification_manifest, original_manifest)
+        except (OSError, TypeError, ValueError, KeyError):
+            LOG.exception("Could not compare WSI verification %s with source %s",
+                          verify_key, source["job_key"])
+            continue
+        summary = diff.get("summary") if isinstance(diff.get("summary"), dict) else {}
+        added = int(summary.get("added", 0) or 0)
+        removed = int(summary.get("removed", 0) or 0)
+        changed = int(summary.get("changed", 0) or 0)
+        unchanged = int(summary.get("unchanged", 0) or 0)
+        report_dir = (artifact_root / "task-verifications" / str(task["task_key"])).resolve()
+        if artifact_root.resolve() not in report_dir.parents:
+            continue
+        report_dir.mkdir(parents=True, exist_ok=True)
+        report_path = report_dir / (verify_key + ".json")
+        payload = {
+            "schema_version": 1,
+            "task_key": str(task["task_key"]),
+            "source_job_key": str(source["job_key"]),
+            "verification_job_key": verify_key,
+            "source_manifest_key": str(source["manifest_key"]),
+            "verification_manifest_key": str(job.get("manifest_key") or ""),
+            "summary": {"added": added, "removed": removed, "changed": changed, "unchanged": unchanged},
+            "review_required": True,
+            "automated_acceptance": False,
+            "comparison": diff,
+        }
+        temp_path = report_path.with_suffix(".json.tmp")
+        temp_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+        os.replace(temp_path, report_path)
+        result_line = (
+            "\\n[WSI复验结果] 复验任务：" + verify_key
+            + "；原始任务：" + str(source["job_key"])
+            + f"；新增 {added}、删除 {removed}、变更 {changed}、未变更 {unchanged}"
+            + "；自动比对仅提供证据，必须由管理员人工验收。"
+        )
+        with engine.begin() as conn:
+            updated = conn.execute(text("""
+                UPDATE zhixu_engineering_task
+                   SET description = CONCAT(description, :result_line),
+                       updated_at = :now
+                 WHERE id = :task_id AND status = 'deployed'
+                   AND description NOT LIKE '%[WSI复验结果]%'
+            """), {
+                "result_line": result_line,
+                "now": local_now(),
+                "task_id": task["id"],
+            })
+            if updated.rowcount == 1:
+                persisted += 1
+                LOG.info("Persisted WSI verification evidence for task %s", task["task_key"])
+    return persisted
+
+
 def run_job(engine, job, worker_id, artifact_root: Path):
     job_key = str(job.get("job_key") or "")
     if not job_key.startswith("WSI-") or not job_key.replace("WSI-", "").isalnum():
@@ -914,6 +1011,9 @@ def run_job(engine, job, worker_id, artifact_root: Path):
             engine, job, worker_id, attempt_dir, manifest
         )
         processed_count = len(manifest.get("records") or [])
+        job["manifest_key"] = manifest_key
+        if str(job.get("trigger_type") or "") == "task_verify":
+            persist_task_verification_result(engine, job, artifact_root, manifest)
         if usable_count <= 0:
             failure_summary = summarize_capture_diagnostics(manifest.get("records") or [])
             record_monitor_result(engine, job, error_summary=failure_summary)
