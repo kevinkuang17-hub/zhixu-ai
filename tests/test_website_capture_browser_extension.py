@@ -590,5 +590,15 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertNotIn("form.submit()", background)
 
 
+    def test_extension_asset_inventory_covers_srcset_posters_css_backgrounds_and_linked_assets(self):
+        background = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
+        for token in (
+            "const assetMap=new Map()", "picture source", "srcset",
+            "video_poster", "css_background", "link[rel~='icon']",
+            "link[rel='preload']", "svg image[href]", "asset_metadata",
+        ):
+            self.assertIn(token, background)
+
+
 if __name__ == "__main__":
     unittest.main()
