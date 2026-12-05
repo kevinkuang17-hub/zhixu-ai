@@ -1850,6 +1850,7 @@ async def collect(args):
             try:
                 network_audit["responses"].clear()
                 network_audit["failures"].clear()
+                network_audit["blocked"].clear()
                 response = await page.goto(
                     url, wait_until="domcontentloaded", timeout=args.timeout_ms
                 )
