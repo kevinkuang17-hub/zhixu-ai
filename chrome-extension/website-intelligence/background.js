@@ -124,9 +124,15 @@ async function wsiReadPage(tabId){
 
     const headings=[...document.querySelectorAll("h1,h2,h3,[role=heading]")].filter(visible).slice(0,100).map(label).filter(Boolean);
     const sections=[...document.querySelectorAll("main,header,nav,aside,section,article,[role=main],[role=region]")].filter(visible).slice(0,100).map(e=>({tag:e.tagName.toLowerCase(),role:e.getAttribute("role")||"",heading:label(e.querySelector("h1,h2,h3,[role=heading]")||e),class_hint:redact(typeof e.className==="string"?e.className:"",80)}));
-    const navigation=[...document.querySelectorAll("nav,[role=navigation]")].filter(visible).slice(0,30).map(e=>({
+    const navigation=[...document.querySelectorAll("nav,[role=navigation],header nav,aside nav")].filter(visible).slice(0,30).map(e=>({
       label:label(e.querySelector("h1,h2,h3,[role=heading]")||e),
-      links:[...e.querySelectorAll('a[href],[role="link"]')].filter(visible).slice(0,40).map(link=>({label:label(link)})).filter(item=>item.label)
+      links:[...e.querySelectorAll('a[href],[role="link"][href],[role="link"][data-href],[data-href],button[data-route],[role="button"][data-route],[data-to],router-link[to],[routerlink]')]
+        .filter(visible).slice(0,60).map(link=>{
+          const attributes=["href","data-href","data-route","data-to","routerlink","to"];
+          const hrefSource=attributes.find(name=>link.getAttribute(name));
+          const href=hrefSource?safeUrl(link.getAttribute(hrefSource)):"";
+          return {label:label(link),href,href_source:hrefSource||"unknown"};
+        }).filter(item=>item.label||item.href)
     }));
     const dom_elements=[...document.querySelectorAll("form,table,[role=grid],article,[role=article]")].filter(visible).slice(0,120).map(e=>({
       tag:e.tagName.toLowerCase(),role:e.getAttribute("role")||"",
@@ -277,7 +283,9 @@ async function wsiProcessNext(){
     const saved=await portalPost(page,{idempotency_key:state.current_capture_key});
     state=await wsiGetState();if(!state||state.status==="stopped")return;
     state.visited.push(next.url);state.saved_job_keys=[...(state.saved_job_keys||[]),saved.job_key].filter(Boolean);
-    const discovered=Array.isArray(saved.next_urls)?saved.next_urls:(page.links||[]).map(link=>link&&link.href).filter(Boolean);
+    const navigationRoutes=(page.navigation||[]).flatMap(item=>Array.isArray(item&&item.links)?item.links:[]);
+    const discovered=[...(Array.isArray(saved.next_urls)?saved.next_urls:[]),...(page.links||[]),...navigationRoutes]
+      .map(link=>link&&typeof link==="object"?link.href:link).filter(Boolean);
     for(const raw of discovered){
       const url=wsiNormalizeUrl(typeof raw==="string"?raw:raw&&raw.href,state.origin),depth=Number(next.depth||0)+1;
       if(url&&depth<=state.max_depth&&wsiInScope(url,state.origin,state.path_prefixes)&&!state.visited.includes(url)&&!state.queue.some(item=>(typeof item==="string"?item:item.url)===url)&&state.queue.length<WSI_MAX_PAGES*10)state.queue.push({url,depth});
