@@ -59,7 +59,7 @@ async function portalGetCaptureScope(origin){
       target:{tabId:tab.id},args:[origin],
       func:async(requestedOrigin)=>{
         const html=document.documentElement.innerHTML;
-        const match=html.match(/const\\s+csrf\\s*=\\s*("(?:\\\\.|[^"\\\\])*")\\s*;/);
+        const match=html.match(/const\s+csrf\s*=\s*("(?:\\.|[^"\\])*")\s*;/);
         if(!match)throw new Error("请先在知序 AI 登录管理员账号");
         const csrf=JSON.parse(match[1]);
         const url="/api/admin/website-intelligence/browser-capture-scope?origin="+encodeURIComponent(requestedOrigin);
