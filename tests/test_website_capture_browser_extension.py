@@ -577,5 +577,18 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertNotIn("while(queue.length", popup)
 
 
+    def test_extension_capture_inventories_visible_dialog_tabs_and_expanded_panels(self):
+        background = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
+        for token in (
+            "const dialogs=", "const tabs=", "const tab_panels=", "const expanded=",
+            "'[role=\"dialog\"]'", "'[role=\"tab\"]'", "'[aria-expanded=\"true\"]'",
+            "dialogs,tabs,tab_panels,expanded",
+        ):
+            self.assertIn(token, background)
+        # Inventory is observational: no click or form submission is performed by this capture path.
+        self.assertNotIn("element.click()", background)
+        self.assertNotIn("form.submit()", background)
+
+
 if __name__ == "__main__":
     unittest.main()
