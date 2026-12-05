@@ -121,7 +121,7 @@ async function wsiReadPage(tabId){
     const expanded=[...document.querySelectorAll('[aria-expanded="true"]')].filter(visible).slice(0,80).map(e=>({label:label(e),controls:e.getAttribute("aria-controls")||"",role:e.getAttribute("role")||""}));
     const links=[...document.querySelectorAll("a[href],[data-href]")].filter(visible).slice(0,250).map(e=>({href:safeUrl(e.href||e.getAttribute("data-href")||""),label:label(e)})).filter(x=>x.href);
     const assetMap=new Map();
-    const addAsset=(kind,raw,meta={})=>{const url=safeUrl(raw,true);if(!url)return;const key=kind+"|"+url;if(!assetMap.has(key))assetMap.set(key,{kind,url,...meta})};
+    const addAsset=(kind,raw,meta={})=>{const url=safeUrl(raw,true);if(!url)return;const key=kind+"|"+url;if(!assetMap.has(key))assetMap.set(key,{kind,url,source_page_url:safeUrl(location.href),...meta})};
     [...document.querySelectorAll("img,picture source,video,video source,audio,audio source,source")].filter(visible).slice(0,500).forEach(e=>{
       const tag=e.tagName.toLowerCase();addAsset(tag,e.currentSrc||e.src||e.getAttribute("src")||"",{alt:redact(e.getAttribute("alt")||""),poster:safeUrl(e.poster||e.getAttribute("poster")||"",true),srcset:redact(e.getAttribute("srcset")||"",160)});
       const srcset=e.getAttribute("srcset")||"";srcset.split(",").slice(0,12).forEach(item=>addAsset("srcset",item.trim().split(/\\s+/)[0]||""));
