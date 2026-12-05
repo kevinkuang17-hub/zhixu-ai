@@ -1138,12 +1138,12 @@ def _looks_like_source_payload(value: str) -> bool:
     if len(sample) < 240:
         return False
     signals = (
-        r"\\b(?:const|let|var)\\s+[$\\w]+\\s*=",
-        r"\\bfunction\\s*[$\\w]*\\s*\\(",
-        r"\\bdocument\\.(?:querySelector|addEventListener|createElement)",
-        r"\\bwindow\\.(?:location|addEventListener|__)",
-        r"\\b(?:import|export)\\s+(?:default|[$\\w*{])",
-        r"=>\\s*[{(]",
+        r"\b(?:const|let|var)\s+[$\w]+\s*=",
+        r"\bfunction\s*[$\w]*\s*\(",
+        r"\bdocument\.(?:querySelector|addEventListener|createElement)",
+        r"\bwindow\.(?:location|addEventListener|__)",
+        r"\b(?:import|export)\s+(?:default|[$\w*{])",
+        r"=>\s*[{(]",
     )
     hits = sum(1 for pattern in signals if re.search(pattern, sample))
     code_markers = sum(sample.count(token) for token in ("{", "}", ";", "=>", "})();", "</script>"))
