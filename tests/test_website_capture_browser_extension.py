@@ -648,12 +648,12 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("'来源页面：' + str(proposal.get('source_url') or '')", block)
 
 
-    def test_accepting_wsi_task_queues_authorized_verification_capture(self):
+    def test_deploying_wsi_task_queues_authorized_verification_capture(self):
         source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
         start = source.index("def engineering_task_transition_api")
         end = source.index("@app.route('/api/admin/engineering/risks'", start)
         block = source[start:end]
-        self.assertIn("target == 'accepted' and row.module_id == 'website_intelligence'", block)
+        self.assertIn("target == 'deployed' and row.module_id == 'website_intelligence'", block)
         self.assertIn("采集任务：([A-Z0-9][A-Z0-9._-]{1,39})", block)
         self.assertIn("source_target.is_active", block)
         self.assertIn("source_target.authorization_expires_at", block)
