@@ -36,6 +36,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         script = (ROOT / "chrome-extension" / "website-intelligence" / "popup.js").read_text(encoding="utf-8")
         self.assertIn('id="autoCrawl" type="checkbox"', popup)
         self.assertIn('id="sessionCrawl" type="checkbox"', popup)
+        self.assertIn('id="maxPages" type="number" min="1" max="100" value="20"', popup)
         self.assertNotIn('id="autoCrawl" type="checkbox" checked', popup)
         self.assertIn('id="maxPages" type="number" min="1" max="100" value="30"', popup)
         self.assertIn('id="maxDepth" type="number" min="0" max="5" value="3"', popup)

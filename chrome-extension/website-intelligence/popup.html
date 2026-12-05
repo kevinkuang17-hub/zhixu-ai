@@ -27,7 +27,7 @@ a{color:#176b87}
   <label><input id="sessionCrawl" type="checkbox">在当前已登录浏览器会话内自动采集同源授权页面（会临时导航当前标签页，结束后恢复）。</label>
   <label><input id="autoCrawl" type="checkbox">另行创建公开页面 Worker 递归任务（Worker 不继承浏览器登录状态）。</label>
   <div style="display:flex;gap:10px;margin-top:10px">
-    <label style="flex:1;display:block">页面上限<input id="maxPages" type="number" min="1" max="100" value="30" style="width:100%"></label>
+    <label style="flex:1;display:block">页面上限<input id="maxPages" type="number" min="1" max="100" value="20" style="width:100%"></label>
     <label style="flex:1;display:block">发现深度<input id="maxDepth" type="number" min="0" max="5" value="3" style="width:100%"></label>
   </div>
   <button id="capture" disabled>采集当前页并按所选模式继续</button>
