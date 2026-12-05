@@ -25,6 +25,36 @@ class WebsiteIntelligenceWorkerTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "non_public"):
                 worker.resolve_public_ipv4("example.com")
 
+    def test_capture_diagnostics_explain_robots_block_without_suggesting_bypass(self):
+        summary = worker.summarize_capture_diagnostics([{
+            "source_url": "https://example.com/pet",
+            "access_status": "robots_disallowed",
+        }])
+        self.assertIn("robots.txt", summary)
+        self.assertIn("不会绕过", summary)
+        self.assertIn("联系站点管理员", summary)
+        self.assertNotIn("扩大授权路径", summary)
+
+    def test_capture_diagnostics_explain_http_errors_with_status_and_exact_url_check(self):
+        summary = worker.summarize_capture_diagnostics([{
+            "source_url": "https://example.com/pet.html",
+            "access_status": "http_error",
+            "http_status": 404,
+        }])
+        self.assertIn("HTTP 404", summary)
+        self.assertIn("完整页面 URL", summary)
+        self.assertIn("文件名", summary)
+
+    def test_capture_diagnostics_distinguish_rendering_quality_from_access_denial(self):
+        summary = worker.summarize_capture_diagnostics([{
+            "source_url": "https://example.com/app",
+            "access_status": "capture_incomplete",
+            "quality": {"reason": "页面正文未完成渲染"},
+        }])
+        self.assertIn("页面正文未完成渲染", summary)
+        self.assertIn("客户端渲染", summary)
+        self.assertNotIn("robots.txt 明确禁止", summary)
+
     def test_worker_metadata_is_redacted_and_bounded(self):
         record = {
             "title": "Demo class — teacher@example.com",
