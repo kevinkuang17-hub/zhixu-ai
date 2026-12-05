@@ -669,5 +669,39 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("if verification_job is None:", block)
 
 
+    def test_wsi_verification_worker_compares_original_and_new_capture(self):
+        source = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")
+        start = source.index("def persist_task_verification_result")
+        end = source.index("\ndef run_job", start)
+        block = source[start:end]
+        for token in (
+            "trigger_type", "task_verify", "zhixu_engineering_task",
+            "status = 'deployed'", "hashlib.sha256", "compare_manifests",
+            "source_manifest_key", "verification_manifest_key",
+            "review_required", "automated_acceptance",
+            "UPDATE zhixu_engineering_task", "[WSI复验结果]",
+        ):
+            self.assertIn(token, block)
+        self.assertIn("persist_task_verification_result(engine, job, artifact_root, manifest)", source)
+
+    def test_wsi_verification_does_not_auto_accept_engineering_task(self):
+        source = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")
+        start = source.index("def persist_task_verification_result")
+        end = source.index("\ndef run_job", start)
+        block = source[start:end]
+        self.assertIn('"automated_acceptance": False', block)
+        self.assertIn("SET description = CONCAT(description, :result_line)", block)
+        self.assertNotIn("SET status = 'accepted'", block)
+
+    def test_wsi_verification_report_is_confined_to_artifact_root(self):
+        source = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")
+        start = source.index("def persist_task_verification_result")
+        end = source.index("\ndef run_job", start)
+        block = source[start:end]
+        self.assertIn("artifact_root.resolve() not in source_path.parents", block)
+        self.assertIn("artifact_root.resolve() not in report_dir.parents", block)
+        self.assertIn("os.replace(temp_path, report_path)", block)
+
+
 if __name__ == "__main__":
     unittest.main()
