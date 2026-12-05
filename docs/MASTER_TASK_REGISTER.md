@@ -351,3 +351,11 @@
 - Backend reuses the shared evidence engine to derive site-native module labels, generic page archetypes, confidence and classification evidence.
 - Removed the duplicate legacy extension capture channel; one shared background extractor now serves current-page and recursive session capture.
 - Runtime acceptance still requires an authorized browser session; source and CI checks alone do not mark live-site capture complete.
+
+
+## 2026-12-05 — WSI-18 URL preflight and authorization-state clarity
+
+- Replaced the misleading natural-language capture label with a URL-first capture plan.
+- Added origin/path/page-limit/depth preview and explicit new, expired, out-of-scope and authorized states.
+- Prevents duplicate registration confusion for expired/disabled origins and never auto-expands path authorization.
+- Sanitizes sensitive query keys before creating the task; no pre-authorization target fetch.
