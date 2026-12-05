@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}网站智能采集复验报告 · {{ brand }}{% endblock %}
+{% block page_title %}网站智能采集复验报告{% endblock %}
+{% block content %}
+<style>
+.wsi-report{max-width:1180px;margin:0 auto;padding:22px;color:var(--ink)}
+.wsi-card{margin-top:14px;padding:18px;border:1px solid var(--border);border-radius:14px;background:var(--surface)}
+.wsi-muted{color:var(--ink-muted);font-size:12px;line-height:1.65;overflow-wrap:anywhere}
+.wsi-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.wsi-metric{padding:13px;border:1px solid var(--border);border-radius:10px;background:var(--surface-raised,var(--surface))}
+.wsi-metric strong{display:block;font-size:22px;font-weight:850}
+.wsi-list{margin:8px 0 0;padding-left:20px;line-height:1.7}
+.wsi-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.wsi-url{overflow-wrap:anywhere;word-break:break-word}
+@media(max-width:760px){.wsi-grid{grid-template-columns:1fr}}
+</style>
+<div class="wsi-report">
+  <section class="wsi-card">
+    <div class="wsi-muted">ZHIXU AI · WEBSITE INTELLIGENCE · VERIFICATION</div>
+    <h2 style="font-size:21px;font-weight:850;margin:7px 0">差异复验报告</h2>
+    <div style="font-weight:750">{{ task.task_key }} · {{ task.title }}</div>
+    <div class="wsi-muted">工程任务状态：{{ task.status }} · 复验任务：{{ report.verification_job_key }}</div>
+    <div class="wsi-actions">
+      <a class="btn btn-primary btn-sm" href="{{ json_download_url }}">下载原始 JSON</a>
+      {% if source_results_url %}<a class="btn btn-outline-secondary btn-sm" href="{{ source_results_url }}">查看参考采集结果</a>{% endif %}
+      {% if visual_compare_url %}<a class="btn btn-outline-primary btn-sm" href="{{ visual_compare_url }}">对照参考截图与复验截图</a>{% endif %}
+    </div>
+  </section>
+  <section class="wsi-card">
+    <h3 style="font-size:15px;font-weight:800">差异复验结论</h3>
+    <div style="font-size:18px;font-weight:850;margin:8px 0">{{ status_label }}</div>
+    <div class="wsi-grid">
+      <div class="wsi-metric"><strong>{{ gap_resolution.expected_count or 0 }}</strong><span class="wsi-muted">预期项目</span></div>
+      <div class="wsi-metric"><strong>{{ gap_resolution.found_count or 0 }}</strong><span class="wsi-muted">已找到</span></div>
+      <div class="wsi-metric"><strong>{{ gap_resolution.remaining_count or 0 }}</strong><span class="wsi-muted">仍缺失</span></div>
+    </div>
+    <p class="wsi-muted" style="margin-top:10px">{{ gap_resolution.reason or '暂无额外说明。' }}</p>
+  </section>
+  <section class="wsi-card">
+    <h3 style="font-size:15px;font-weight:800">参考页面与目标页面</h3>
+    <p class="wsi-muted">参考采集任务：{{ report.source_job_key }}</p>
+    <p class="wsi-url">{{ report.source_page_url or '未记录参考页面地址' }}</p>
+    <p class="wsi-muted">目标网站基线任务：{{ report.baseline_job_key }}</p>
+    <p class="wsi-url">{{ report.target_page_url or '未记录目标页面地址' }}</p>
+    <p class="wsi-muted">复验采集任务：{{ report.verification_job_key }}</p>
+  </section>
+  <section class="wsi-card">
+    <h3 style="font-size:15px;font-weight:800">已出现的预期项目</h3>
+    {% if gap_resolution.found_features %}<ul class="wsi-list">{% for item in gap_resolution.found_features %}<li>{{ item }}</li>{% endfor %}</ul>
+    {% else %}<p class="wsi-muted">没有可确认已出现的项目，或该任务没有机器可比对的项目清单。</p>{% endif %}
+    <h3 style="font-size:15px;font-weight:800;margin-top:16px">仍然缺失的项目</h3>
+    {% if gap_resolution.remaining_features %}<ul class="wsi-list">{% for item in gap_resolution.remaining_features %}<li>{{ item }}</li>{% endfor %}</ul>
+    {% else %}<p class="wsi-muted">没有记录仍缺失的预期项目。</p>{% endif %}
+  </section>
+  <section class="wsi-card">
+    <h3 style="font-size:15px;font-weight:800">目标网站版本变化摘要</h3>
+    <div class="wsi-grid">
+      <div class="wsi-metric"><strong>{{ report_summary.added or 0 }}</strong><span class="wsi-muted">新增页面</span></div>
+      <div class="wsi-metric"><strong>{{ report_summary.removed or 0 }}</strong><span class="wsi-muted">减少页面</span></div>
+      <div class="wsi-metric"><strong>{{ report_summary.changed or 0 }}</strong><span class="wsi-muted">发生变化</span></div>
+    </div>
+    <p class="wsi-muted" style="margin-top:8px">以上是目标网站复验与目标网站基线之间的采集变化，不是与参考网站的整体相似度。</p>
+  </section>
+  <section class="wsi-card">
+    <h3 style="font-size:15px;font-weight:800">人工验收要求</h3>
+    <p class="wsi-muted">机器判断只核对采集到的页面结构和预期项目，不代表真实交互、权限、业务数据、安全性和素材许可均已通过验收。即使显示“候选已解决”，工程任务也不会自动变成 accepted。</p>
+  </section>
+</div>
+{% endblock %}
