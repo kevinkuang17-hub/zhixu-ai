@@ -113,6 +113,28 @@ class ReferenceSiteCaptureSafetyTests(unittest.TestCase):
         self.assertEqual(500, len(restored["records"][1]["text_blocks"][0]))
         self.assertEqual("https://example.test/pet/three", restored["records"][2]["source_url"])
 
+    def test_html_content_type_guard_rejects_script_and_api_responses(self):
+        self.assertTrue(CAPTURE._is_html_document_content_type("text/html; charset=utf-8"))
+        self.assertTrue(CAPTURE._is_html_document_content_type("application/xhtml+xml"))
+        self.assertTrue(CAPTURE._is_html_document_content_type(""))
+        for content_type in ("text/plain", "application/javascript", "application/json", "application/octet-stream"):
+            with self.subTest(content_type=content_type):
+                self.assertFalse(CAPTURE._is_html_document_content_type(content_type))
+
+    def test_source_payload_detector_rejects_javascript_dump_not_normal_page_copy(self):
+        source = """
+        const app = document.querySelector('#app');
+        window.addEventListener('load', () => {
+          const state = { ready: true };
+          document.querySelectorAll('.pet').forEach((item) => {
+            item.addEventListener('click', function () { app.textContent = state.ready; });
+          });
+        });
+        """ * 3
+        prose = "宠物成长档案记录了成长等级、获得的装扮和每日学习成果。" * 20
+        self.assertTrue(CAPTURE._looks_like_source_payload(source))
+        self.assertFalse(CAPTURE._looks_like_source_payload(prose))
+
     def test_interaction_classifier_never_probes_business_side_effects(self):
         unsafe = [
             {"tag": "button", "label": "购买", "toggle": "modal"},

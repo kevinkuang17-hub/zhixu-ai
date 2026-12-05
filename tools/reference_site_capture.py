@@ -1124,6 +1124,32 @@ async def _wait_for_page_ready(page, settle_ms: int, timeout_ms: int) -> dict:
     }
 
 
+def _is_html_document_content_type(content_type: str) -> bool:
+    """Reject API/script payloads masquerading as successfully captured web pages."""
+    value = str(content_type or "").split(";", 1)[0].strip().lower()
+    if not value:
+        return True  # Some valid origins omit Content-Type; DOM evidence still applies.
+    return value in {"text/html", "application/xhtml+xml"}
+
+
+def _looks_like_source_payload(value: str) -> bool:
+    """Detect a source-code dump rendered as page text, without treating ordinary prose as code."""
+    sample = str(value or "")[:12000]
+    if len(sample) < 240:
+        return False
+    signals = (
+        r"\b(?:const|let|var)\s+[$\w]+\s*=",
+        r"\bfunction\s*[$\w]*\s*\(",
+        r"\bdocument\.(?:querySelector|addEventListener|createElement)",
+        r"\bwindow\.(?:location|addEventListener|__)",
+        r"\b(?:import|export)\s+(?:default|[$\w*{])",
+        r"=>\s*[{(]",
+    )
+    hits = sum(1 for pattern in signals if re.search(pattern, sample))
+    code_markers = sum(sample.count(token) for token in ("{", "}", ";", "=>", "})();", "</script>"))
+    return hits >= 3 and code_markers >= 8
+
+
 def _classify_page(record: dict, url: str) -> list[str]:
     """Provide transparent keyword-based page labels; this is classification, not an AI claim."""
     parsed = urlparse(url)
@@ -1890,23 +1916,40 @@ async def collect(args):
                 }
                 body_text_length = int(readiness.get("body_text_length") or 0)
                 body_visible = bool(observed.get("body_visible"))
+                response_content_type = str((response.headers or {}).get("content-type") or "")
+                text_evidence = " ".join(str(item) for item in (observed.get("text_blocks") or []))
+                source_payload = _looks_like_source_payload(text_evidence)
+                html_document = _is_html_document_content_type(response_content_type)
+                observed["response_content_type"] = response_content_type[:160]
+                observed["content_validation"] = {
+                    "html_document": html_document,
+                    "source_payload_suspected": source_payload,
+                }
                 substantive = body_visible and (
-                    structure_counts["headings"] >= 1
-                    or structure_counts["sections"] >= 2
-                    or structure_counts["controls"] >= 2
-                    or structure_counts["assets"] >= 2
-                    or structure_counts["links"] >= 1
-                    or (structure_counts["text_blocks"] >= 1 and body_text_length >= 80)
+                    html_document and not source_payload and (
+                        structure_counts["headings"] >= 1
+                        or structure_counts["sections"] >= 2
+                        or structure_counts["controls"] >= 2
+                        or structure_counts["assets"] >= 2
+                        or structure_counts["links"] >= 1
+                        or (structure_counts["text_blocks"] >= 1 and body_text_length >= 80)
+                    )
                 )
+                if substantive:
+                    quality_reason = ""
+                elif not body_visible:
+                    quality_reason = "页面主体仍被隐藏或未完成渲染；请检查 cloak 属性、跨域脚本/样式依赖及其明确授权范围。"
+                elif not html_document:
+                    quality_reason = "响应不是 HTML 页面（Content-Type: %s）；可能采集到了脚本、JSON 或其他接口响应。" % (response_content_type or "missing")
+                elif source_payload:
+                    quality_reason = "页面正文疑似为 JavaScript/源代码文本，而非已渲染的网页内容；不能计为成功采集。"
+                else:
+                    quality_reason = "页面加载后仍未提取到可用文本块、结构、控件或资源；请检查渲染方式和资源访问权限。"
                 observed["quality"] = {
                     "level": "usable" if substantive else "incomplete",
                     "counts": structure_counts,
                     "body_text_length": body_text_length,
-                    "reason": "" if substantive else (
-                        "页面主体仍被隐藏或未完成渲染；请检查 cloak 属性、跨域脚本/样式依赖及其明确授权范围。"
-                        if not body_visible else
-                        "页面加载后仍未提取到可用文本块、结构、控件或资源；请检查渲染方式和资源访问权限。"
-                    ),
+                    "reason": quality_reason,
                 }
                 if not substantive:
                     observed["access_status"] = "capture_incomplete"
