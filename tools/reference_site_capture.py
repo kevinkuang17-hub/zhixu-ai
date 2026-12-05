@@ -1678,13 +1678,15 @@ async def collect(args):
                                 pass
 
                 observed["interaction_inventory"] = redact_metadata(inventory)
-                (out / f"{filename}.json").write_text(
-                    json.dumps(observed, ensure_ascii=False, indent=2), encoding="utf-8"
-                )
                 discovered_links = observed.pop("_queue_links", [])
                 observed['selected_capture_modules'] = ['auto_detected_from_site_content']
                 observed['content_modules'] = _derive_content_modules(observed)
                 observed['layout_signature'] = _layout_signature(observed)
+                # Keep the per-page JSON artifact identical to the enriched manifest record.
+                # Internal crawl frontier URLs are deliberately excluded from persisted output.
+                (out / f"{filename}.json").write_text(
+                    json.dumps(observed, ensure_ascii=False, indent=2), encoding="utf-8"
+                )
                 records.append(observed)
                 if depth < args.max_depth:
                     for target in discovered_links:
