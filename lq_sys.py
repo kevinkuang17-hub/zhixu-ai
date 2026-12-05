@@ -4240,6 +4240,31 @@ def website_intelligence_compare_jobs(job_id, target_job_id):
     return redirect(url_for('website_intelligence_results_page', job_id=job_id))
 
 
+@app.route('/admin/engineering/tasks/<task_key>/wsi-verification-report')
+@login_required
+def engineering_task_wsi_verification_report(task_key):
+    if current_user.role != 'admin':
+        abort(403)
+    task = ZhixuEngineeringTask.query.filter_by(
+        task_key=task_key, module_id='website_intelligence'
+    ).first()
+    if task is None or '[WSI复验结果]' not in str(task.description or ''):
+        abort(404)
+    verify_key = 'WSI-V-' + hashlib.sha256(task.task_key.encode('utf-8')).hexdigest()[:16].upper()
+    report_key = 'task-verifications/' + task.task_key + '/' + verify_key + '.json'
+    artifact = _wsi_artifact_file(report_key)
+    if not artifact:
+        abort(404)
+    response = send_from_directory(
+        artifact[0], artifact[1], mimetype='application/json',
+        as_attachment=True, download_name=task.task_key + '-verification-report.json',
+        max_age=0
+    )
+    response.headers['Cache-Control'] = 'private, no-store'
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    return response
+
+
 @app.route('/admin/website-intelligence/jobs/<int:job_id>/feature-gap-report')
 @login_required
 def website_intelligence_feature_gap_download(job_id):
