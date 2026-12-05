@@ -3527,6 +3527,13 @@ def _wsi_target_payload(row):
             if row.authorization_expires_at else None,
         'is_active': bool(row.is_active),
         'is_deleted': bool(getattr(row, 'is_deleted', False)),
+        'monitor_enabled': bool(getattr(row, 'monitor_enabled', False)),
+        'monitor_interval_hours': int(getattr(row, 'monitor_interval_hours', 24) or 24),
+        'monitor_next_at': row.monitor_next_at.isoformat() if getattr(row, 'monitor_next_at', None) else None,
+        'monitor_last_at': row.monitor_last_at.isoformat() if getattr(row, 'monitor_last_at', None) else None,
+        'monitor_last_job_id': getattr(row, 'monitor_last_job_id', None),
+        'monitor_last_change_detected': bool(getattr(row, 'monitor_last_change_detected', False)),
+        'monitor_last_change_summary': getattr(row, 'monitor_last_change_summary', '') or '',
         'is_expired': bool(row.authorization_expires_at and row.authorization_expires_at < A.get_local_now()),
         'is_usable': bool(row.is_active and (not row.authorization_expires_at or row.authorization_expires_at >= A.get_local_now())),
         'created_at': row.created_at.isoformat() if row.created_at else None,
@@ -3551,6 +3558,7 @@ def _wsi_job_payload(row):
         'screenshots_enabled': bool(row.screenshots_enabled),
         'demo_data_confirmed': bool(row.demo_data_confirmed),
         'capture_modules': json.loads(row.capture_modules_json or '["auto"]'),
+        'trigger_type': getattr(row, 'trigger_type', 'manual') or 'manual',
         'progress_total': int(row.progress_total or 0),
         'progress_completed': int(row.progress_completed or 0),
         'current_url': row.current_url or '',
@@ -3607,6 +3615,9 @@ def website_intelligence_targets_api():
             existing.authorization_expires_at = expiry
             existing.is_active = True
             existing.is_deleted = False
+            existing.monitor_enabled = False
+            existing.monitor_next_at = None
+            existing.monitor_last_change_summary = '授权已重新确认；请重新启用自动监测。'
             existing.updated_at = A.get_local_now()
             db.session.commit()
             A.audit('restore' if was_deleted else 'reactivate', 'website_capture_target', target=origin,
@@ -3634,6 +3645,62 @@ def website_intelligence_targets_api():
     return jsonify(ok=True, target=_wsi_target_payload(row)), 201
 
 
+@app.route('/api/admin/website-intelligence/targets/<int:target_id>/monitor', methods=['POST'])
+@login_required
+def website_intelligence_monitor_target_api(target_id):
+    """Enable or disable scheduled version monitoring for a currently authorized site."""
+    if current_user.role != 'admin':
+        abort(403)
+    target = ZhixuWebsiteCaptureTarget.query.filter_by(
+        id=target_id, is_deleted=False
+    ).with_for_update().first()
+    if target is None:
+        abort(404)
+    data = request.get_json(silent=True) or {}
+    enabled = data.get('enabled') is True
+    now = A.get_local_now()
+    if enabled:
+        if not target.is_active:
+            return jsonify(ok=False, error='站点授权已撤销，不能启用自动监测。'), 403
+        if target.authorization_expires_at and target.authorization_expires_at < now:
+            return jsonify(ok=False, error='站点授权已过期，不能启用自动监测。请重新登记授权。'), 403
+        try:
+            interval_hours = int(data.get('interval_hours', 24))
+        except (TypeError, ValueError):
+            return jsonify(ok=False, error='监测周期必须为整数小时。'), 400
+        if not 1 <= interval_hours <= 720:
+            return jsonify(ok=False, error='监测周期范围为 1 至 720 小时。'), 400
+        baseline = ZhixuWebsiteCaptureJob.query.filter_by(
+            target_id=target.id, status='succeeded', demo_data_confirmed=True
+        ).order_by(
+            ZhixuWebsiteCaptureJob.finished_at.desc(),
+            ZhixuWebsiteCaptureJob.id.desc()
+        ).first()
+        if baseline is None:
+            return jsonify(
+                ok=False,
+                error='该站点尚无成功的授权采集记录。请先完成一次采集，再启用自动版本监测。'
+            ), 409
+        target.monitor_enabled = True
+        target.monitor_interval_hours = interval_hours
+        target.monitor_next_at = now + timedelta(hours=interval_hours)
+        target.monitor_last_change_summary = '自动监测已启用，等待首次定时检查。'
+    else:
+        target.monitor_enabled = False
+        target.monitor_next_at = None
+        target.monitor_last_change_summary = '自动监测已关闭。'
+    target.updated_at = now
+    db.session.commit()
+    A.audit(
+        'enable' if enabled else 'disable',
+        'website_capture_monitor',
+        target=target.origin,
+        detail=('启用自动版本监测，周期 %s 小时' % target.monitor_interval_hours)
+            if enabled else '关闭自动版本监测',
+    )
+    return jsonify(ok=True, target=_wsi_target_payload(target))
+
+
 @app.route('/api/admin/website-intelligence/targets/<int:target_id>/deactivate', methods=['POST'])
 @login_required
 def website_intelligence_deactivate_target_api(target_id):
@@ -3656,6 +3723,9 @@ def website_intelligence_deactivate_target_api(target_id):
         job.cancel_requested_at = now
         job.updated_at = now
     target.is_active = False
+    target.monitor_enabled = False
+    target.monitor_next_at = None
+    target.monitor_last_change_summary = '授权已撤销；自动监测已停止。'
     target.updated_at = now
     db.session.commit()
     A.audit('deactivate', 'website_capture_target', target=target.origin,
@@ -3697,6 +3767,9 @@ def website_intelligence_delete_target_api(target_id):
 
     target.is_active = False
     target.is_deleted = True
+    target.monitor_enabled = False
+    target.monitor_next_at = None
+    target.monitor_last_change_summary = '站点已删除；自动监测已停止。'
     target.updated_at = now
     db.session.commit()
     A.audit('delete', 'website_capture_target', target=target.origin,
