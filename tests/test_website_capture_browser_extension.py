@@ -84,6 +84,8 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("pageUrl.origin!==originalOrigin", background)
         self.assertIn("next.origin!==originalOrigin", background)
         self.assertIn("await chrome.tabs.update(tabId,{url:originalUrl})", background)
+        self.assertIn("const originalTab=await chrome.tabs.get(tabId)", background)
+        self.assertIn("new URL(originalUrl).origin!==originalOrigin", background)
         self.assertIn("portalPost(page,{auto_crawl:false})", background)
         self.assertNotIn("chrome.cookies", background)
         self.assertNotIn("storage_state", background)

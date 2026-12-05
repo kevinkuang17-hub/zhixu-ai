@@ -105,8 +105,12 @@ function waitForTabComplete(tabId, timeoutMs=18000){
   });
 }
 async function crawlLoggedInSession(tabId, initialPage, maxPages, maxDepth){
-  const originalUrl=initialPage.source_url;
-  const originalOrigin=new URL(originalUrl).origin;
+  const originalTab=await chrome.tabs.get(tabId);
+  const originalUrl=originalTab.url;
+  const originalOrigin=new URL(initialPage.source_url).origin;
+  if(!originalUrl||new URL(originalUrl).origin!==originalOrigin){
+    throw new Error("当前标签页已离开原授权网站，已停止采集");
+  }
   const queue=[{page:initialPage,depth:0}];
   const queued=new Set([originalUrl]);
   const visited=new Set();
