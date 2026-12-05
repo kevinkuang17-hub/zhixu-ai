@@ -283,7 +283,9 @@ async function wsiProcessNext(){
     const saved=await portalPost(page,{idempotency_key:state.current_capture_key});
     state=await wsiGetState();if(!state||state.status==="stopped")return;
     state.visited.push(next.url);state.saved_job_keys=[...(state.saved_job_keys||[]),saved.job_key].filter(Boolean);
-    const discovered=Array.isArray(saved.next_urls)?saved.next_urls:(page.links||[]).map(link=>link&&link.href).filter(Boolean);
+    const navigationRoutes=(page.navigation||[]).flatMap(item=>Array.isArray(item&&item.links)?item.links:[]);
+    const discovered=Array.isArray(saved.next_urls)&&saved.next_urls.length
+      ?saved.next_urls:[...(page.links||[]),...navigationRoutes].map(link=>link&&link.href).filter(Boolean);
     for(const raw of discovered){
       const url=wsiNormalizeUrl(typeof raw==="string"?raw:raw&&raw.href,state.origin),depth=Number(next.depth||0)+1;
       if(url&&depth<=state.max_depth&&wsiInScope(url,state.origin,state.path_prefixes)&&!state.visited.includes(url)&&!state.queue.some(item=>(typeof item==="string"?item:item.url)===url)&&state.queue.length<WSI_MAX_PAGES*10)state.queue.push({url,depth});
