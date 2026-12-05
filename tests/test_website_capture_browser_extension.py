@@ -609,7 +609,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         summary = _hierarchy_integrity_summary(records)
         self.assertEqual(len(records), summary["page_count"])
         self.assertEqual(2, summary["detached_page_count"])
-        self.assertEqual(2, summary["relationship_counts"]["linked"])
+        self.assertEqual(3, summary["relationship_counts"]["linked"])
 
     def test_capture_report_exposes_hierarchy_integrity_summary(self):
         source = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")
