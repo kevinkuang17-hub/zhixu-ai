@@ -828,6 +828,10 @@ def build_capture_report(job: dict, manifest: dict) -> dict:
             "max_level": int(hierarchy.get("max_level") or 0),
             "module_count": int(hierarchy.get("module_count") or 0),
             "hierarchy_node_count": len(manifest.get("site_hierarchy") or []),
+            "hierarchy_integrity": manifest.get("hierarchy_integrity_summary") or {
+                "page_count": len(manifest.get("site_hierarchy") or []),
+                "relationship_counts": {}, "detached_page_count": 0,
+            },
             "category_counts": category_counts, "module_counts": module_counts,
         },
         "assets": {
