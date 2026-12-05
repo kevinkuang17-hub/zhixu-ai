@@ -47,6 +47,24 @@ class DesktopAssistantDownloadPageTests(unittest.TestCase):
         source = (ROOT / "ops" / "sync-github-release.py").read_text(encoding="utf-8")
         self.assertIn('manifest["website_intelligence"]["file"]', source)
 
+    def test_independent_wsi_release_uses_unique_run_number_version(self):
+        workflow = (ROOT / ".github" / "workflows" / "ci-cd.yml").read_text(encoding="utf-8")
+        self.assertIn("WSI_BASE_VERSION", workflow)
+        self.assertIn("github.run_number", workflow)
+        self.assertIn('manifest["version"] = version', workflow)
+        readme = (ROOT / "chrome-extension" / "website-intelligence" / "README.md").read_text(encoding="utf-8")
+        self.assertIn("官方 ZIP 安装与手动更新", readme)
+        self.assertIn("点击扩展卡片上的“重新加载”", readme)
+
+    def test_independent_distribution_does_not_require_web_store_credentials(self):
+        docs = (ROOT / "ops" / "CICD.md").read_text(encoding="utf-8")
+        self.assertIn("Chrome 扩展独立分发（方案 A）", docs)
+        self.assertNotIn("CHROME_CLIENT_ID", docs)
+        self.assertNotIn("CHROME_REFRESH_TOKEN", docs)
+        self.assertNotIn("ENABLE_CHROME_STORE_PUBLISH", docs)
+        template = (ROOT / "templates" / "zhixu" / "downloads.html").read_text(encoding="utf-8")
+        self.assertIn("点击扩展卡片的“重新加载”", template)
+
     def test_desktop_installer_product_identity(self):
         import json
         package = json.loads((ROOT / "desktop" / "package.json").read_text(encoding="utf-8"))
