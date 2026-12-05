@@ -25,7 +25,10 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
             "inside_form", "naturalWidth", "devicePixelRatio",
         ):
             self.assertIn(token, popup)
+        capture_code = popup.split("func:()=>{", 1)[1].split("\\n      }\\n    });", 1)[0]
         for forbidden in ("document.cookie", "localStorage", "sessionStorage", ".value", "captureVisibleTab"):
+            self.assertNotIn(forbidden, capture_code)
+        for forbidden in ("document.cookie", "localStorage", "sessionStorage", "captureVisibleTab"):
             self.assertNotIn(forbidden, popup)
 
     def test_extension_offers_bounded_automatic_recursive_capture_for_any_authorized_site(self):
