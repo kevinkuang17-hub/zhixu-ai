@@ -325,3 +325,12 @@
 - Worker 不继承浏览器登录态；登录后才能访问的页面仍需在授权浏览器会话内逐页采集。不得导出 Cookie、密码或令牌。
 - 新发现问题：每页 JSON 曾在 content_modules/layout_signature 派生前写盘，导致单页 JSON 与 manifest 记录不一致；本批修复并加入回归测试。
 - 真实 OurTeacher 实站采集、浏览器会话多页发现、并排截图/像素差异、宠物页面映射与生产部署仍未完成。
+
+
+## Batch 62 — 学生宠物八阶段成长形态预览（mainline rebase）
+
+- 成长档案新增 8 个官方形态阶段卡片，复用 lqpet.py 的 ART_TIER_LEVELS / forms3d，不另造等级阈值。
+- 服务端按当前学生 pet_code 生成 8 个 Pet3D look；前端通过 Pet3D.snap 与 IntersectionObserver 懒渲染。
+- 当前已达到阶段明确标识；未达到阶段仅为预览，不提前解锁、不修改经验、不写入成长账本。
+- 继续使用现有 student_id + school_id 认证作用域；无新表、无 SQLite、无迁移。
+- 视觉一比一验收仍需 OurTeacher 同视口授权截图；此批只交付八阶段成长形态功能与渲染，不宣称像素级一致。
