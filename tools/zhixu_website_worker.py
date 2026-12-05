@@ -836,6 +836,10 @@ def build_capture_report(job: dict, manifest: dict) -> dict:
                 "page_count": len(records), "safe_candidates": 0,
                 "attempted_candidates": 0, "captured_states": 0,
             },
+            "authentication_coverage": manifest.get("authentication_coverage_summary") or {
+                "page_count": len(records), "login_required_pages": 0,
+                "status_counts": {"unknown": len(records)},
+            },
             "category_counts": category_counts, "module_counts": module_counts,
         },
         "assets": {
