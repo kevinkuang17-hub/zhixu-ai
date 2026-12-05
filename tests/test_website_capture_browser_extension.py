@@ -495,6 +495,18 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertTrue(report["version_diff"]["available"])
         self.assertTrue(report["resume"]["resumed"])
         self.assertEqual(7, report["resume"]["previously_completed_pages"])
+        manifest["discovery_summary"] = {
+            "frontier_audit": {
+                "candidate_count": 8, "queued_count": 5,
+                "rejected": {"out_of_scope": 2, "duplicate": 1},
+                "by_source": {"sitemap": 3, "navigation": 5},
+            },
+            "limits": {"max_pages": 100, "max_depth": 4},
+        }
+        report = build_capture_report(job, manifest)
+        self.assertEqual(8, report["discovery"]["frontier_audit"]["candidate_count"])
+        self.assertEqual(2, report["discovery"]["frontier_audit"]["rejected"]["out_of_scope"])
+        self.assertEqual(100, report["discovery"]["limits"]["max_pages"])
 
     def test_worker_uses_per_job_checkpoint_path(self):
         source = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")
