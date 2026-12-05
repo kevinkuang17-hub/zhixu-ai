@@ -5020,39 +5020,29 @@ def engineering_task_transition_api(task_id):
         verify_key = 'WSI-V-' + hashlib.sha256(row.task_key.encode('utf-8')).hexdigest()[:16].upper()
         verification_job = ZhixuWebsiteCaptureJob.query.filter_by(job_key=verify_key).first()
         if verification_job is None:
-            try:
-                allowed_prefixes = normalize_path_prefixes(json.loads(source_job.path_prefixes_json or '[]'))
-                source_page_match = re.search(r'来源页面：(https?://\S+)', row.description or '')
-                requested_url = source_page_match.group(1) if source_page_match else source_job.start_url
-                verify_url = normalize_capture_url(requested_url, source_target.origin, allowed_prefixes)
-            except (TypeError, ValueError):
-                verify_url = None
-            if not verify_url:
-                db.session.rollback()
-                return jsonify(ok=False, error='wsi_source_page_out_of_scope',
-                               message='原始来源页面不在当前授权路径范围内，不能自动复验。'), 409
             verification_screenshots_enabled = bool(
-            target_job_match
-            and source_job.screenshots_enabled and source_job.demo_data_confirmed
-            and baseline_job.screenshots_enabled and baseline_job.demo_data_confirmed
-        )
-        verification_job = ZhixuWebsiteCaptureJob(
-            job_key=verify_key,
-            target_id=source_target.id,
-            created_by_id=current_user.id,
-            start_url=verify_url,
-            path_prefixes_json=json.dumps(allowed_prefixes, ensure_ascii=False),
-            max_pages=1 if target_job_match else int(baseline_job.max_pages or 30),
-            max_depth=0 if target_job_match else int(baseline_job.max_depth or 2),
-            probe_interactions=bool(baseline_job.probe_interactions),
-            screenshots_enabled=verification_screenshots_enabled,
-            demo_data_confirmed=verification_screenshots_enabled,
-            capture_modules_json=baseline_job.capture_modules_json or '["auto"]',
-            trigger_type='task_verify',
-            status='queued', progress_total=0, progress_completed=0,
-            attempt_count=0, created_at=now, updated_at=now
-        )
-        db.session.add(verification_job)
+                target_job_match
+                and source_job.screenshots_enabled and source_job.demo_data_confirmed
+                and baseline_job.screenshots_enabled and baseline_job.demo_data_confirmed
+            )
+            verification_job = ZhixuWebsiteCaptureJob(
+                job_key=verify_key,
+                target_id=source_target.id,
+                created_by_id=current_user.id,
+                start_url=verify_url,
+                path_prefixes_json=json.dumps(allowed_prefixes, ensure_ascii=False),
+                max_pages=1 if target_job_match else int(baseline_job.max_pages or 30),
+                max_depth=0 if target_job_match else int(baseline_job.max_depth or 2),
+                probe_interactions=bool(baseline_job.probe_interactions),
+                screenshots_enabled=verification_screenshots_enabled,
+                demo_data_confirmed=verification_screenshots_enabled,
+                capture_modules_json=baseline_job.capture_modules_json or '["auto"]',
+                trigger_type='task_verify',
+                status='queued', progress_total=0, progress_completed=0,
+                attempt_count=0, created_at=now, updated_at=now
+            )
+            db.session.add(verification_job)
+
     db.session.commit()
     A.audit('transition', 'engineering', target=row.task_key,
             detail='任务状态 %s -> %s；证据 %s%s' % (
