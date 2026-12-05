@@ -36,21 +36,7 @@
     <div class="wsi-result-actions">
       {% if manifest_available %}<a class="btn btn-primary btn-sm" href="{{ url_for('website_intelligence_manifest_download', job_id=job.id) }}">下载采集清单</a>{% endif %}
       {% if capture_report_available %}<a class="btn btn-success btn-sm" href="{{ url_for('website_intelligence_capture_report_download', job_id=job.id) }}">下载采集质量报告</a>{% endif %}
-      {% if visual_compare_available and visual_comparison_jobs %}
-  <section class="wsi-page">
-    <h3>跨网站页面截图对照</h3>
-    <p class="wsi-result-muted">选择另一份已完成且明确确认演示数据的截图任务，再手动配对两边页面。系统提供并排预览和像素差异图；不会自动把相似页面认定为同一功能。</p>
-    <form method="get" action="{{ url_for('website_intelligence_visual_compare_page', source_job_id=job.id) }}" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-      <select name="target_job_id" class="form-select form-select-sm" style="min-width:min(100%,360px);max-width:100%" required>
-        <option value="">选择目标网站截图任务</option>
-        {% for item in visual_comparison_jobs %}
-        <option value="{{ item.id }}">{{ item.origin }} · {{ item.job_key }} · {{ item.start_url }}</option>
-        {% endfor %}
-      </select>
-      <button class="btn btn-outline-primary btn-sm" type="submit">选择页面进行视觉对照</button>
-    </form>
-  </section>
-  {% endif %}
+    
 
   {% if feature_gap_available %}
         <a class="btn btn-primary btn-sm" href="{{ url_for('website_intelligence_feature_gap_download', job_id=job.id) }}">下载功能差异报告</a>
@@ -92,6 +78,22 @@
       });
     })();
     </script>
+  </section>
+  {% endif %}
+
+  {% if visual_compare_available and visual_comparison_jobs %}
+  <section class="wsi-page">
+    <h3>跨网站页面截图对照</h3>
+    <p class="wsi-result-muted">选择另一份已完成且明确确认演示数据的截图任务，再手动配对两边页面。系统提供并排预览和像素差异图；不会自动把相似页面认定为同一功能。</p>
+    <form method="get" action="{{ url_for('website_intelligence_visual_compare_page', source_job_id=job.id) }}" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <select name="target_job_id" class="form-select form-select-sm" style="min-width:min(100%,360px);max-width:100%" required>
+        <option value="">选择目标网站截图任务</option>
+        {% for item in visual_comparison_jobs %}
+        <option value="{{ item.id }}">{{ item.origin }} · {{ item.job_key }} · {{ item.start_url }}</option>
+        {% endfor %}
+      </select>
+      <button class="btn btn-outline-primary btn-sm" type="submit">选择页面进行视觉对照</button>
+    </form>
   </section>
   {% endif %}
 
