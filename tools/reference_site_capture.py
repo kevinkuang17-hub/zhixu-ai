@@ -726,6 +726,7 @@ def generate_feature_gap_tasks(
                     "页面匹配置信度不足或目标页面采集质量不完整，需要人工确认映射。"
                 ),
                 "priority": "P1",
+                "requires_mapping_confirmation": True,
             })
         else:
             feature_gaps = page.get("feature_gaps") if isinstance(page.get("feature_gaps"), dict) else {}
@@ -743,6 +744,7 @@ def generate_feature_gap_tasks(
                     "expected": expected,
                     "reason": "参考页面与目标页面在 %s 维度存在 %s 项可见差异。" % (field, len(missing)),
                     "priority": "P2",
+                    "requires_mapping_confirmation": match_reason != "same_path",
                 })
 
         for action in page_actions:
@@ -763,6 +765,8 @@ def generate_feature_gap_tasks(
                 criteria.append("确认素材具有使用许可或采用原创替代，不复制未经授权的第三方素材。")
             elif field == "page_mapping":
                 criteria.append("先人工确认目标路由；未确认映射前不得启动自动部署复验。")
+            if action.get("requires_mapping_confirmation"):
+                criteria.append("在任务描述中将“页面映射已人工确认：否”改为“页面映射已人工确认：是”，并核对目标页面地址。")
             tasks.append({
                 "task_id": "WSI-G-" + digest,
                 "title": (
@@ -779,6 +783,7 @@ def generate_feature_gap_tasks(
                 "target_url": target_url,
                 "gap_field": field,
                 "expected_features": action["expected"],
+                "requires_mapping_confirmation": bool(action.get("requires_mapping_confirmation")),
                 "match_confidence": round(confidence, 3),
                 "match_reason": match_reason,
                 "reason": action["reason"],
@@ -786,6 +791,7 @@ def generate_feature_gap_tasks(
                 "evidence": {
                     **evidence,
                     "expected_feature_count": len(action["expected"]),
+                    "requires_mapping_confirmation": bool(action.get("requires_mapping_confirmation")),
                     "expected_features_truncated": (
                         field != "page_mapping"
                         and len((page.get("feature_gaps", {}).get(field, {}).get("missing", []) or [])) > 25
