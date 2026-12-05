@@ -457,3 +457,12 @@ The user should not have to write a natural-language collection brief for ordina
 - Preserve candidate-resolved / partially-resolved / still-missing / inconclusive states and keep administrator acceptance mandatory.
 - Add regression coverage for correct-region resolution versus wrong-region false positives.
 - CI and authorized two-site end-to-end verification pending.
+
+
+## WSI-34 batch — asset placement in version-difference detection (2026-12-05)
+
+- Include semantic component placement in page fingerprints so moving an existing image from one page region to another is recognized as a page change.
+- Version-difference reports now identify added and removed asset/component relationships without disclosing resource URLs.
+- Keep asset-license and authorization constraints unchanged; this is metadata comparison only.
+- Add regression coverage for the same image moving between two semantic components.
+- CI and live reference-site version-change acceptance pending.
