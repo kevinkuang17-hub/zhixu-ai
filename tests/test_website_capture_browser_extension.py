@@ -551,7 +551,24 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("dialog.get('text_preview'", source)
         self.assertIn("dialog.get('controls'", source)
 
-    def test_authentication_wall_requires_password_field_and_auth_context(self):
+    def test_spa_runtime_summary_aggregates_framework_and_router_evidence(self):
+        from tools.reference_site_capture import _spa_runtime_summary
+        summary = _spa_runtime_summary([
+            {"spa_runtime": {"framework": "react", "routing_mode": "history_or_attribute_router", "app_mount_detected": True, "client_route_link_count": 4}},
+            {"spa_runtime": {"framework": "vue", "routing_mode": "hash_router", "app_mount_detected": True, "client_route_link_count": 3}},
+            {"spa_runtime": {"framework": "unknown", "routing_mode": "standard_or_unknown", "app_mount_detected": False, "client_route_link_count": 0}},
+        ])
+        self.assertEqual(3, summary["diagnosed_page_count"])
+        self.assertEqual({"react": 1, "vue": 1, "unknown": 1}, summary["framework_counts"])
+        self.assertEqual(2, summary["app_mount_pages"])
+        self.assertEqual(7, summary["client_route_link_count"])
+
+    def test_capture_inventory_includes_generic_spa_runtime_diagnostics(self):
+        source = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
+        for token in ("spa_runtime:spaRuntime", "hash_router", "history_or_attribute_router", "framework_evidence", "app_mount_detected"):
+            self.assertIn(token, source)
+
+
         from tools.reference_site_capture import _detect_authentication_wall
         login = _detect_authentication_wall(
             "https://example.test/account/sign-in",
