@@ -37,3 +37,8 @@
 2. 打开 chrome://extensions，启用开发者模式，选择“加载已解压的扩展程序”，指向解压目录。
 3. 更新时下载新 ZIP，将新文件覆盖到同一个目录（不要移动或重命名目录），再回到 chrome://extensions 点击扩展卡片上的“重新加载”。
 4. 此独立分发方式不会通过 Chrome Web Store 自动更新；每次更新请从知序 AI 官方下载中心获取新 ZIP。
+
+
+## Dialog and disclosure state inventory
+
+The authenticated page inventory records visible and hidden dialog/modal/menu containers and native `details` disclosure elements, including observed state, visibility, heading/label and control counts. This is observational only: the extension does not click controls, open dialogs, submit forms or trigger business actions. Closed states are not claimed as captured until naturally opened by the authorized user.
