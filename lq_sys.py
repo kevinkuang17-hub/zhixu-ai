@@ -4493,10 +4493,59 @@ def engineering_task_transition_api(task_id):
         row.blocked_reason = ''
     row.updated_by = current_user.id
     row.updated_at = A.get_local_now()
+
+    # WSI verification loop: accepting an imported capture task queues a fresh,
+    # bounded capture of its original URL, but only while the original target
+    # authorization is still active. The worker revalidates scope/DNS at runtime.
+    verification_job = None
+    if target == 'accepted' and row.module_id == 'website_intelligence':
+        source_match = re.search(r'采集任务：([A-Z0-9][A-Z0-9._-]{1,39})', row.description or '')
+        source_job = (
+            ZhixuWebsiteCaptureJob.query.filter_by(job_key=source_match.group(1)).first()
+            if source_match else None
+        )
+        if source_job and source_job.status == 'succeeded' and source_job.target:
+            source_target = source_job.target
+            now = A.get_local_now()
+            if (source_target.is_active and not getattr(source_target, 'is_deleted', False)
+                    and (not source_target.authorization_expires_at or source_target.authorization_expires_at >= now)):
+                verify_key = 'WSI-V-' + hashlib.sha256(row.task_key.encode('utf-8')).hexdigest()[:16].upper()
+                existing_verify = ZhixuWebsiteCaptureJob.query.filter_by(job_key=verify_key).first()
+                if not existing_verify:
+                    try:
+                        allowed_prefixes = normalize_path_prefixes(json.loads(source_job.path_prefixes_json or '[]'))
+                        verify_url = normalize_capture_url(source_job.start_url, source_target.origin, allowed_prefixes)
+                    except (TypeError, ValueError):
+                        verify_url = None
+                    if verify_url:
+                        verification_job = ZhixuWebsiteCaptureJob(
+                            job_key=verify_key,
+                            target_id=source_target.id,
+                            created_by_id=current_user.id,
+                            start_url=verify_url,
+                            path_prefixes_json=json.dumps(allowed_prefixes, ensure_ascii=False),
+                            max_pages=int(source_job.max_pages or 30),
+                            max_depth=int(source_job.max_depth or 2),
+                            probe_interactions=bool(source_job.probe_interactions),
+                            screenshots_enabled=False,
+                            demo_data_confirmed=True,
+                            capture_modules_json=source_job.capture_modules_json or '["auto"]',
+                            trigger_type='task_verify',
+                            status='queued', progress_total=0, progress_completed=0,
+                            attempt_count=0, created_at=now, updated_at=now
+                        )
+                        db.session.add(verification_job)
     db.session.commit()
     A.audit('transition', 'engineering', target=row.task_key,
-            detail='任务状态 %s -> %s；证据 %s' % (before, target, '已关联' if evidence else '沿用已有'))
-    return jsonify(ok=True, task_key=row.task_key, previous_status=before, status=target)
+            detail='任务状态 %s -> %s；证据 %s%s' % (
+                before, target, '已关联' if evidence else '沿用已有',
+                '；已排队网站复验 ' + verification_job.job_key if verification_job else ''
+            ))
+    return jsonify(
+        ok=True, task_key=row.task_key, previous_status=before, status=target,
+        verification_job=_wsi_job_payload(verification_job) if verification_job else None,
+        verification_queued=bool(verification_job),
+    )
 
 
 @app.route('/api/admin/engineering/risks', methods=['GET', 'POST'])
