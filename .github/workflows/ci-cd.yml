@@ -332,6 +332,69 @@ jobs:
           assert any(index["name"] == "ix_zhixu_wsi_job_trigger"
                      for index in inspect(engine).get_indexes("zhixu_website_capture_job"))
           print("Website Intelligence MySQL 8 v5 monitoring migration OK; two consecutive runs are idempotent.")
+          # Exercise the real recurring scheduler and change-alert writer against MySQL 8.
+          from datetime import datetime, timedelta
+          from tools.zhixu_website_worker import schedule_due_monitor_jobs, record_monitor_result
+          with engine.begin() as conn:
+              user_result = conn.execute(lq_models.User.__table__.insert().values(
+                  username="wsi-monitor-ci", password_hash="ci-monitor-test-hash"
+              ))
+              monitor_user_id = int(user_result.inserted_primary_key[0])
+              monitor_now = datetime.now().astimezone().replace(tzinfo=None)
+              target_result = conn.execute(text("""
+                  INSERT INTO zhixu_website_capture_target (
+                      origin, path_prefixes_json, authorization_note, authorization_expires_at,
+                      is_active, is_deleted, monitor_enabled, monitor_interval_hours,
+                      monitor_next_at, created_by_id, created_at, updated_at
+                  ) VALUES (
+                      'https://monitor-ci.example', '["/docs"]',
+                      'CI synthetic site owner authorization', NULL,
+                      1, 0, 1, 24, :due_at, :user_id, :now, :now
+                  )
+              """), {"due_at": monitor_now - timedelta(minutes=1),
+                     "user_id": monitor_user_id, "now": monitor_now})
+              monitor_target_id = int(target_result.lastrowid)
+              conn.execute(text("""
+                  INSERT INTO zhixu_website_capture_job (
+                      job_key, target_id, created_by_id, start_url, path_prefixes_json,
+                      max_pages, max_depth, probe_interactions, screenshots_enabled,
+                      demo_data_confirmed, capture_modules_json, trigger_type, status,
+                      progress_total, progress_completed, attempt_count, finished_at,
+                      created_at, updated_at
+                  ) VALUES (
+                      'WSI-MONITOR-CI-BASE', :target_id, :user_id,
+                      'https://monitor-ci.example/docs', '["/docs"]',
+                      10, 2, 0, 0, 1, '["auto"]', 'manual', 'succeeded',
+                      1, 1, 1, :finished_at, :now, :now
+                  )
+              """), {"target_id": monitor_target_id, "user_id": monitor_user_id,
+                     "finished_at": monitor_now - timedelta(hours=2), "now": monitor_now})
+          scheduled_keys = schedule_due_monitor_jobs(engine, limit=1, now=monitor_now)
+          assert len(scheduled_keys) == 1, "Due authorized monitor was not scheduled"
+          assert schedule_due_monitor_jobs(engine, limit=1, now=monitor_now) == [], "Duplicate monitor job was scheduled"
+          with engine.connect() as conn:
+              monitor_job = conn.execute(text("""
+                  SELECT id, status, trigger_type, probe_interactions, screenshots_enabled,
+                         demo_data_confirmed
+                    FROM zhixu_website_capture_job WHERE job_key = :job_key
+              """), {"job_key": scheduled_keys[0]}).mappings().one()
+          assert monitor_job["status"] == "queued" and monitor_job["trigger_type"] == "monitor"
+          assert not monitor_job["probe_interactions"] and not monitor_job["screenshots_enabled"]
+          assert monitor_job["demo_data_confirmed"]
+          record_monitor_result(
+              engine,
+              {"trigger_type": "monitor", "target_id": monitor_target_id},
+              {"version_diff_summary": {"available": True, "added": 2, "removed": 1, "changed": 3}},
+          )
+          with engine.connect() as conn:
+              monitor_target = conn.execute(text("""
+                  SELECT monitor_last_change_detected, monitor_last_change_summary
+                    FROM zhixu_website_capture_target WHERE id = :target_id
+              """), {"target_id": monitor_target_id}).mappings().one()
+          assert monitor_target["monitor_last_change_detected"]
+          assert "新增 2" in monitor_target["monitor_last_change_summary"]
+          print("Website Intelligence recurring scheduler and change alert passed on MySQL 8.")
+
 
 
 
