@@ -340,3 +340,35 @@ The user should not have to write a natural-language collection brief for ordina
 - DOM paths are positional hints for comparison, not stable cross-version IDs; heading/context and URL provenance remain separate evidence.
 - Keep the existing 1,000 media-node and six-ancestor bounds. Metadata only: no downloads, clicks, form reads or authorization expansion.
 - CI and authorized-browser runtime acceptance pending.
+
+
+## WSI-22 batch — structural capture completeness scoring (2026-12-05)
+
+- Score captured pages from observed title, headings, sections, links, text blocks, DOM elements, assets and body-text length; HTTP success or a title alone is insufficient.
+- Persist weak pages as `capture_incomplete` and exclude them from usable-page counts. Preserve explicit pre-existing poor/incomplete quality findings.
+- Keep the existing MySQL page table and metadata allowlist; no schema change or parallel quality subsystem.
+- Added positive, negative and prior-finding-preservation regression tests.
+- This batch requires CI and authorized-site runtime acceptance before production use.
+
+
+## WSI-24 batch — semantic asset comparison across sites (2026-12-05)
+
+- Compare captured assets using asset type, alt label, nearest semantic heading and parent role; add context signatures for matching equivalent assets with different URLs or filenames.
+- Exclude positional DOM paths from cross-site matching because they are page-local hints, not stable identifiers.
+- Reuse the existing feature-gap comparison engine; no schema change or new table.
+- Regression coverage added. Cross-site authorized-site acceptance remains pending.
+
+## WSI-25 batch — asset context review UI (2026-12-05)
+
+- Display asset type, intrinsic dimensions, load/visibility status, alt text, nearest semantic heading/role, bounded DOM path hint and source attribute in capture results.
+- Keep review metadata-only; no asset preview, binary download or third-party asset copying.
+- Regression coverage added. Production admin UI acceptance remains pending.
+
+
+## WSI-26 batch — crawl frontier discovery audit (2026-12-05)
+
+- Count discovered URL candidates by source (sitemap, navigation, safe interaction) and decision (queued, depth limit, page limit, invalid URL, duplicate, out of authorized scope).
+- Include explicit max-page and max-depth limits in the manifest so administrators can distinguish undiscovered pages from pages intentionally excluded by limits.
+- Never persist rejected URLs or query strings in the audit; keep counters only.
+- Add deterministic helper tests and include the discovery audit in the downloadable capture report. No schema change.
+- CI and authorized-site runtime acceptance pending.

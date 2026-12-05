@@ -402,6 +402,11 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
                 {completed_url},
                 {completed_url, pending_url},
                 [{"source_url": completed_url, "access_status": "captured"}],
+                frontier_audit={
+                    "candidate_count": 3, "queued_count": 1,
+                    "by_source": {"sitemap": 2, "navigation": 1},
+                    "rejected": {"duplicate": 1, "unexpected": 99},
+                },
             )
             loaded = capture._load_capture_checkpoint(
                 checkpoint_path, scope, allowed, prefixes, 5, 2
@@ -410,6 +415,9 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
             self.assertEqual([(pending_url, 1, completed_url)], loaded["queue"])
             self.assertEqual({completed_url}, loaded["visited"])
             self.assertEqual(1, len(loaded["records"]))
+            self.assertEqual(3, loaded["frontier_audit"]["candidate_count"])
+            self.assertEqual(2, loaded["frontier_audit"]["by_source"]["sitemap"])
+            self.assertNotIn("unexpected", loaded["frontier_audit"]["rejected"])
             mismatched_scope = dict(scope, max_pages=6)
             self.assertIsNone(capture._load_capture_checkpoint(
                 checkpoint_path, mismatched_scope, allowed, prefixes, 6, 2
@@ -495,6 +503,18 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertTrue(report["version_diff"]["available"])
         self.assertTrue(report["resume"]["resumed"])
         self.assertEqual(7, report["resume"]["previously_completed_pages"])
+        manifest["discovery_summary"] = {
+            "frontier_audit": {
+                "candidate_count": 8, "queued_count": 5,
+                "rejected": {"out_of_scope": 2, "duplicate": 1},
+                "by_source": {"sitemap": 3, "navigation": 5},
+            },
+            "limits": {"max_pages": 100, "max_depth": 4},
+        }
+        report = build_capture_report(job, manifest)
+        self.assertEqual(8, report["discovery"]["frontier_audit"]["candidate_count"])
+        self.assertEqual(2, report["discovery"]["frontier_audit"]["rejected"]["out_of_scope"])
+        self.assertEqual(100, report["discovery"]["limits"]["max_pages"])
 
     def test_worker_uses_per_job_checkpoint_path(self):
         source = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")
@@ -590,6 +610,59 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertNotIn(".click(", block)
         self.assertNotIn("dispatchEvent(", block)
 
+    def test_results_show_asset_semantic_context_and_load_provenance(self):
+        template = (ROOT / "templates" / "zhixu" / "website_intelligence_results.html").read_text(encoding="utf-8")
+        start = template.index("{% for asset in page.metadata.get('asset_metadata', [])[:80] %}")
+        end = template.index("{% endfor %}", start)
+        block = template[start:end]
+        for token in ("asset_type", "intrinsic_width", "load_status", "visibility_status", "parent_heading", "parent_role", "element_path", "source_attribute"):
+            self.assertIn(token, block)
+
+    def test_frontier_audit_counts_queued_and_rejected_discovery_without_urls(self):
+        from tools.reference_site_capture import _record_frontier_decision
+        audit = {"candidate_count": 0, "queued_count": 0, "rejected": {}, "by_source": {}}
+        _record_frontier_decision(audit, "queued", "sitemap")
+        _record_frontier_decision(audit, "out_of_scope", "navigation")
+        _record_frontier_decision(audit, "depth_limit", "interaction")
+        self.assertEqual(audit["candidate_count"], 3)
+        self.assertEqual(audit["queued_count"], 1)
+        self.assertEqual(audit["rejected"]["out_of_scope"], 1)
+        self.assertEqual(audit["by_source"]["sitemap"], 1)
+        self.assertNotIn("urls", audit)
+
+    def test_discovery_frontier_records_bounded_reason_counters(self):
+        source = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
+        for reason in ("depth_limit", "page_limit", "invalid_url", "duplicate", "out_of_scope"):
+            self.assertIn('"' + reason + '"', source)
+        self.assertIn('"frontier_audit": frontier_audit', source)
+        self.assertIn('"max_pages": int(args.max_pages)', source)
+
+    def test_structural_quality_rejects_title_only_capture(self):
+        from tools.zhixu_website_worker import assess_page_structural_quality
+        result = assess_page_structural_quality({"title": "成长档案", "metadata": {"title": "成长档案"}})
+        self.assertEqual(result["level"], "incomplete")
+        self.assertLess(result["score"], 25)
+
+    def test_structural_quality_accepts_meaningful_page_evidence(self):
+        from tools.zhixu_website_worker import assess_page_structural_quality
+        result = assess_page_structural_quality({
+            "title": "成长档案",
+            "metadata": {"headings": ["成长"], "sections": ["成长档案"],
+                         "text_blocks": ["介绍", "等级", "成长记录"]}
+        })
+        self.assertEqual(result["level"], "usable")
+        self.assertGreaterEqual(result["score"], 25)
+
+    def test_worker_persists_structural_quality_status_on_manifest_record(self):
+        source = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")
+        self.assertIn('record["access_status"] = access_status', source)
+        self.assertIn('if record["quality"]["level"] != "usable":', source)
+
+    def test_structural_quality_preserves_existing_incomplete_finding(self):
+        from tools.zhixu_website_worker import assess_page_structural_quality
+        record = {"title": "页面", "quality": {"level": "poor", "reason": "页面未渲染"}}
+        self.assertEqual(assess_page_structural_quality(record)["reason"], "页面未渲染")
+
     def test_worker_reports_page_level_capture_quality_reasons(self):
         source = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")
         self.assertIn("def summarize_capture_diagnostics(records)", source)
@@ -597,7 +670,9 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("页面已打开，但未达到结构质量标准", source)
         self.assertIn("failure_summary = summarize_capture_diagnostics(manifest.get(\"records\") or [])", source)
         self.assertIn("error_summary=failure_summary", source)
-        self.assertIn('item["quality"].get("level")', source)
+        self.assertIn('quality = item.get("quality") if isinstance(item.get("quality"), dict) else {}', source)
+        self.assertIn('reason = str(quality.get("reason") or item.get("failure_type") or "")', source)
+        self.assertIn('elif status == "capture_incomplete":', source)
 
     def test_ci_validates_and_packages_the_new_extension(self):
         workflow = (ROOT / ".github" / "workflows" / "ci-cd.yml").read_text(encoding="utf-8")
@@ -1037,6 +1112,15 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertNotIn("dispatchEvent(", source)
 
 
+
+    def test_cross_site_asset_comparison_uses_semantic_context_not_positional_dom_path(self):
+        source = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
+        start = source.index('    elif field == "assets":', source.index("def _feature_values"))
+        end = source.index('    elif field == "modules":', start)
+        block = source[start:end]
+        for token in ("parent_heading", "parent_role", "asset_type", '"context|"', '"context_role|"'):
+            self.assertIn(token, block)
+        self.assertNotIn("element_path", block)
 
     def test_asset_inventory_binds_media_to_bounded_dom_context(self):
         source = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
