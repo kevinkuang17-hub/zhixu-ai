@@ -382,7 +382,7 @@
       <div class="wsi-section-title">资源清单</div>
       <ul class="wsi-list">
         {% for asset in page.metadata.get('asset_metadata', [])[:80] %}
-          <li>{{ asset.get('kind','asset') }} · {{ asset.get('width',0) }}×{{ asset.get('height',0) }} · {{ asset.get('alt','') }} · {{ asset.get('url','') }}</li>
+          <li>{{ asset.get('kind','asset') }} · {{ asset.get('width',0) }}×{{ asset.get('height',0) }} · {{ asset.get('alt','') }} · {{ asset.get('url','') }}{% if asset.get('source_page_url') %} · 来源页面：{{ asset.get('source_page_url') }}{% endif %}{% if asset.get('srcset') %} · srcset：{{ asset.get('srcset') }}{% endif %}</li>
         {% endfor %}
       </ul>
       <div class="wsi-section-title">页面加载诊断</div>
