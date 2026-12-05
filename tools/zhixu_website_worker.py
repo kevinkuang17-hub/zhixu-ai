@@ -832,6 +832,10 @@ def build_capture_report(job: dict, manifest: dict) -> dict:
                 "page_count": len(manifest.get("site_hierarchy") or []),
                 "relationship_counts": {}, "detached_page_count": 0,
             },
+            "interaction_coverage": manifest.get("interaction_coverage_summary") or {
+                "page_count": len(records), "safe_candidates": 0,
+                "attempted_candidates": 0, "captured_states": 0,
+            },
             "category_counts": category_counts, "module_counts": module_counts,
         },
         "assets": {
