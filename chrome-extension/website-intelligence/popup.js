@@ -31,7 +31,6 @@ function waitForTabComplete(tabId,timeoutMs=25000){
     const timer=setTimeout(()=>finish(new Error("页面加载超时")),timeoutMs);
     function listener(id,info){if(id===tabId&&info.status==="complete")finish()}
     chrome.tabs.onUpdated.addListener(listener);
-    chrome.tabs.get(tabId).then(tab=>{if(tab.status==="complete")finish()}).catch(()=>{});
   });
 }
 async function navigateTab(url){
