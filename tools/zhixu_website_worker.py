@@ -487,6 +487,52 @@ def _bounded_metadata(record: dict) -> str:
     }, ensure_ascii=False, separators=(",", ":"))
 
 
+
+def assess_page_structural_quality(record):
+    """Score actual page evidence; HTTP success or a title alone is never sufficient."""
+    if not isinstance(record, dict):
+        return {"level": "incomplete", "score": 0, "reason": "页面记录格式无效", "evidence": {}}
+    existing = record.get("quality")
+    if isinstance(existing, dict) and existing.get("level") in {
+        "incomplete", "poor", "failed", "capture_incomplete"
+    }:
+        return existing
+    metadata = record.get("metadata") if isinstance(record.get("metadata"), dict) else record
+    def items(name):
+        value = metadata.get(name)
+        return value if isinstance(value, list) else []
+    headings, sections = items("headings"), items("sections")
+    links, text_blocks = items("links"), items("text_blocks")
+    dom, assets = items("dom_elements"), items("asset_metadata")
+    title = str(record.get("title") or metadata.get("title") or "").strip()
+    try:
+        body_length = max(0, min(10_000_000, int(metadata.get("body_text_length") or metadata.get("text_length") or 0)))
+    except (TypeError, ValueError, OverflowError):
+        body_length = 0
+    evidence = {
+        "title": bool(title), "headings": len(headings), "sections": len(sections),
+        "links": len(links), "text_blocks": len(text_blocks), "dom_elements": len(dom),
+        "assets": len(assets), "body_text_length": body_length,
+    }
+    score = min(100, (20 if title else 0) + min(20, len(headings) * 5)
+                + min(15, len(sections) * 5) + min(10, len(links) * 2)
+                + min(20, len(text_blocks) * 4) + min(10, len(dom))
+                + min(5, len(assets)) + (10 if body_length >= 160 else 0))
+    meaningful = bool(
+        len(headings) + len(sections) + len(links) + len(dom) >= 2
+        or len(text_blocks) >= 3 or body_length >= 160 or len(assets) >= 2
+    )
+    usable = bool(title and meaningful and score >= 25)
+    result = {
+        "level": "usable" if usable else "incomplete",
+        "score": score,
+        "reason": "" if usable else "页面访问成功，但缺少足够的标题、结构、正文或资源证据",
+        "evidence": evidence,
+        "assessment_version": "structural_evidence_v1",
+    }
+    record["quality"] = result
+    return result
+
 def ingest_manifest(engine, job, worker_id, attempt_dir: Path, manifest: dict):
     artifact_root = Path(os.environ.get("WSI_ARTIFACT_DIR", "/data/wsi")).resolve()
     records = manifest.get("records")
@@ -520,6 +566,10 @@ def ingest_manifest(engine, job, worker_id, attempt_dir: Path, manifest: dict):
             access_status = str(record.get("access_status") or "capture_failed")
             if access_status not in {"captured", "capture_incomplete", "http_error", "robots_disallowed", "capture_failed"}:
                 access_status = "capture_failed"
+            if access_status == "captured":
+                assess_page_structural_quality(record)
+                if record["quality"]["level"] != "usable":
+                    access_status = "capture_incomplete"
             fingerprint = capture._fingerprint(record) if access_status == "captured" else None
             screenshot_key = None
             screenshot_ref = record.get("screenshot_reference")
@@ -555,16 +605,15 @@ def ingest_manifest(engine, job, worker_id, attempt_dir: Path, manifest: dict):
             })
     usable_count = sum(
         1 for item in records
-        if isinstance(item, dict)
-        and item.get("access_status") == "captured"
-        and (
-            not isinstance(item.get("quality"), dict)
-            or item["quality"].get("level") not in ("incomplete", "poor", "failed", "capture_incomplete")
-        )
+        if isinstance(item, dict) and item.get("access_status") == "captured"
+        and assess_page_structural_quality(item).get("level") == "usable"
     )
     incomplete_count = sum(
-        1 for item in records
-        if isinstance(item, dict) and item.get("access_status") == "capture_incomplete"
+        1 for item in records if isinstance(item, dict) and (
+            item.get("access_status") == "capture_incomplete"
+            or (item.get("access_status") == "captured"
+                and assess_page_structural_quality(item).get("level") != "usable")
+        )
     )
     return manifest_key, usable_count, incomplete_count
 
