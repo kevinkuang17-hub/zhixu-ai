@@ -1002,7 +1002,7 @@ def _derive_structural_understanding(record: dict, url: str) -> dict:
     tags = [str(item.get("tag") or "").casefold() for item in elements]
     roles = [str(item.get("role") or "").casefold() for item in sections + elements]
     classes = " ".join(str(item.get("class_hint") or "").casefold() for item in sections + elements)
-    path_parts = [part for part in urlsplit(url).path.split("/") if part]
+    path_parts = [part for part in urlparse(url).path.split("/") if part]
     form_count = tags.count("form")
     table_count = tags.count("table") + sum(1 for item in elements if "grid" in str(item.get("role") or "").casefold())
     image_count = sum(1 for item in assets if str(item.get("asset_type") or "").casefold() in ("image", "img"))
