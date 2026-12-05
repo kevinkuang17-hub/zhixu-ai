@@ -4410,7 +4410,6 @@ def website_intelligence_sync_development_tasks(job_id):
             module_id='website_intelligence',
             priority=priority,
             status='proposed',
-            evidence_url=url_for('website_intelligence_results_page', job_id=job_id),
             acceptance_criteria=criteria_text,
             evidence_url=url_for('website_intelligence_results_page', job_id=job_id),
             created_by=current_user.id,
