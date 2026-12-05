@@ -24,6 +24,8 @@ class WebsiteIntelligenceVerificationReportUITests(unittest.TestCase):
         self.assertIn("_wsi_artifact_file", block)
         self.assertIn("engineering_task_wsi_verification_report", block)
         self.assertIn("website_intelligence_visual_compare_page", block)
+        self.assertIn("source_page_id=source_page.id", block)
+        self.assertIn("target_page_id=verification_page.id", block)
         self.assertIn("private, no-store", block)
 
     def test_acceptance_report_is_scoped_to_both_capture_job_keys(self):
