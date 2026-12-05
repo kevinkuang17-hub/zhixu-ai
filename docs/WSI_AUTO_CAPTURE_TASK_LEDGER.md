@@ -122,6 +122,16 @@ The user should not have to write a natural-language collection brief for ordina
 - Browser-observed status is not a universal HTTP availability test: CSS backgrounds, srcset candidates not selected by the browser, fonts and linked stylesheets may remain `unknown`. A full authorized network-response audit is still a later acceptance item.
 - This batch is **not yet CI-verified, merged, deployed, or Chrome-session accepted**.
 
+## WSI-06 batch — authorized network response audit
+
+- Added Playwright page-level response and request-failure listeners for image, media, font, stylesheet and script resource types.
+- Audit records are bounded (up to 1,000 responses and 500 failures per page), retain HTTP status / resource type / failure reason, and normalize/redact URLs before persistence.
+- Resource audit only records URLs accepted by the existing explicit resource-origin authorization policy; the request route guard remains unchanged and continues blocking out-of-scope requests.
+- Added `network_resource_audit` to the existing worker metadata allow-list so records persist through the established MySQL page metadata path.
+- Results page now shows observed response counts, failed requests and HTTP error examples.
+- Added regression contract coverage for bounded collection, event wiring, metadata persistence and UI display.
+- This is browser-observed network evidence for the main Playwright capture page, not a full browser-wide proxy log. Service-worker internals and browser cache semantics can affect observed events. It remains **not CI-verified, not deployed, and not real-site accepted** until CI and authorized browser tests pass.
+
 ## Acceptance gates
 
 - No manual natural-language requirement is required.
