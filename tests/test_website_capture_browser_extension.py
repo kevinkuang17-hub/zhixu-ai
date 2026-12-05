@@ -402,6 +402,11 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
                 {completed_url},
                 {completed_url, pending_url},
                 [{"source_url": completed_url, "access_status": "captured"}],
+                frontier_audit={
+                    "candidate_count": 3, "queued_count": 1,
+                    "by_source": {"sitemap": 2, "navigation": 1},
+                    "rejected": {"duplicate": 1, "unexpected": 99},
+                },
             )
             loaded = capture._load_capture_checkpoint(
                 checkpoint_path, scope, allowed, prefixes, 5, 2
@@ -410,6 +415,9 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
             self.assertEqual([(pending_url, 1, completed_url)], loaded["queue"])
             self.assertEqual({completed_url}, loaded["visited"])
             self.assertEqual(1, len(loaded["records"]))
+            self.assertEqual(3, loaded["frontier_audit"]["candidate_count"])
+            self.assertEqual(2, loaded["frontier_audit"]["by_source"]["sitemap"])
+            self.assertNotIn("unexpected", loaded["frontier_audit"]["rejected"])
             mismatched_scope = dict(scope, max_pages=6)
             self.assertIsNone(capture._load_capture_checkpoint(
                 checkpoint_path, mismatched_scope, allowed, prefixes, 6, 2
