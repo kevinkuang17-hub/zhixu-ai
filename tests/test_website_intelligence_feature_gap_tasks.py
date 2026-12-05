@@ -134,6 +134,65 @@ class FeatureGapTaskGenerationTests(unittest.TestCase):
         self.assertTrue(any("对应页面组件" in item for item in task["acceptance_criteria"]))
         self.assertIn("component_context|image|section|featured products", task["expected_features"])
 
+    def test_asset_component_comparison_exposes_structured_source_and_target_evidence(self):
+        from tools.reference_site_capture import compare_site_features
+        source = {
+            "source_url": "https://reference.example/catalog",
+            "title": "Catalog",
+            "asset_metadata": [{
+                "asset_type": "image", "extension": "webp",
+                "component_refs": [{
+                    "component_type": "section", "component_label": "Hero",
+                    "component_heading": "Featured collection", "reference_count": 2,
+                }],
+            }],
+        }
+        target = {
+            "source_url": "https://zhixu.example/catalog",
+            "title": "Catalog",
+            "asset_metadata": [{
+                "asset_type": "image", "extension": "png",
+                "component_refs": [{
+                    "component_type": "section", "component_label": "Products",
+                    "component_heading": "Product grid", "reference_count": 1,
+                }],
+            }],
+        }
+        report = compare_site_features({"records": [source]}, {"records": [target]})
+        evidence = report["pages"][0]["feature_gaps"]["assets"]["component_evidence"]
+        self.assertEqual("Featured collection", evidence["source"][0]["component_heading"])
+        self.assertEqual("Product grid", evidence["target"][0]["component_heading"])
+        self.assertEqual("Featured collection", evidence["missing"][0]["component_heading"])
+
+    def test_asset_gap_task_carries_structured_component_evidence(self):
+        from tools.reference_site_capture import compare_site_features
+        source = {
+            "source_url": "https://reference.example/catalog",
+            "title": "Catalog",
+            "asset_metadata": [{
+                "asset_type": "image",
+                "component_refs": [{
+                    "component_type": "section", "component_label": "Hero",
+                    "component_heading": "Featured collection", "reference_count": 2,
+                }],
+            }],
+        }
+        target = {
+            "source_url": "https://zhixu.example/catalog",
+            "title": "Catalog",
+            "asset_metadata": [{
+                "asset_type": "image",
+                "component_refs": [{
+                    "component_type": "section", "component_label": "Products",
+                    "component_heading": "Product grid", "reference_count": 1,
+                }],
+            }],
+        }
+        report = compare_site_features({"records": [source]}, {"records": [target]})
+        tasks = generate_feature_gap_tasks(report, "WSI-SOURCE-01", "WSI-TARGET-01")
+        task = next(item for item in tasks["tasks"] if item["gap_field"] == "assets")
+        self.assertEqual("Featured collection", task["evidence"]["asset_component_evidence"][0]["component_heading"])
+
     def test_invalid_job_key_is_rejected(self):
         with self.assertRaises(ValueError):
             generate_feature_gap_tasks(self.report, "../bad", "WSI-TARGET-01")
