@@ -1,7 +1,7 @@
 # Website Intelligence — Historical Task Ledger and Auto-Capture Closure
 
 Last reconciled: 2026-12-05
-Branch: `feat/wsi-auto-url-capture-loop`
+Branch: `feat/wsi-background-crawl-resume`
 Base: `main`
 
 ## Product decision (preserve; do not re-plan)
@@ -140,6 +140,16 @@ The user should not have to write a natural-language collection brief for ordina
 - The same existing pipeline already generates evidence-backed development task JSON and provides an admin action to import reviewed tasks into the unified engineering task center.
 - Remaining WSI-07 work is validation and coverage of real reference/target captures, especially route/page matching confidence, incomplete target handling, asset/navigation gaps, and report persistence/download under an authorized admin session.
 - WSI-08 task generation/import is likewise existing code; remaining work is validating deduplication, task lifecycle and links back to source capture evidence rather than building a second task generator.
+
+## WSI-09 batch — centralized version-change alert panel
+
+- Reused the existing authorized-target API fields populated by the Worker: `monitor_last_change_detected`, `monitor_last_change_summary`, `monitor_last_at`, and `monitor_last_job_id`.
+- Added a central alert panel to the existing Website Intelligence admin page. It lists targets whose latest monitor run detected a change and links directly to the persisted capture result.
+- The panel is hidden when there are no active change flags and is refreshed from the existing MySQL-backed target API; no duplicate alert table or parallel notification store was introduced.
+- Added UI contract assertions for the central panel, alert rows, evidence link, and target filtering.
+- This is a latest-state summary, not a full historical notification inbox or read/acknowledgement workflow. Historical alert retention, acknowledgement, and runtime verification remain open.
+- CI for the preceding network-audit/test-fix batch passed in run 755 (source validation, MySQL schema validation, Chrome packaging, desktop builds, and artifact checks). Deployment and release publication were skipped; production state is unchanged.
+- This batch is **not yet CI-verified, deployed, or browser-session accepted** until its own CI and authorized admin runtime checks pass.
 
 ## Acceptance gates
 
