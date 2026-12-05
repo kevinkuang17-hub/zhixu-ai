@@ -1073,35 +1073,66 @@ async def _scroll_page(page, max_steps: int, delay_ms: int) -> dict:
 
 
 def _build_site_hierarchy(records: list[dict]) -> list[dict]:
-    """Build a nested tree from observed parent URLs; keep orphan pages visible as roots."""
+    """Build a cycle-safe tree; invalid or missing parent links remain visible as roots."""
     nodes = {}
     for record in records:
         url = str(record.get("source_url") or "")
         if not url or url in nodes:
             continue
+        try:
+            level = max(1, min(1000, int(record.get("site_level") or 1)))
+        except (TypeError, ValueError, OverflowError):
+            level = 1
         nodes[url] = {
             "url": url, "title": record.get("title") or url,
-            "level": int(record.get("site_level") or 1),
+            "level": level,
             "parent_url": str(record.get("parent_url") or ""),
             "categories": list(record.get("page_categories") or []),
             "content_modules": list(record.get("content_modules") or []),
             "discovery_source": record.get("discovery_source") or "unknown",
+            "relationship_status": "root",
             "children": [],
         }
     roots = []
     for url, node in nodes.items():
         parent_url = node["parent_url"]
-        parent = nodes.get(parent_url) if parent_url != url else None
-        if parent is not None:
-            parent["children"].append(node)
-        else:
+        if not parent_url:
             roots.append(node)
+            continue
+        parent = nodes.get(parent_url)
+        if parent is None:
+            node["relationship_status"] = "missing_parent"
+            roots.append(node)
+            continue
+        # Crawl depth must strictly decrease along parent edges. This prevents
+        # self-links, cycles and inconsistent same-level parentage from hiding nodes.
+        if parent_url == url or parent["level"] >= node["level"]:
+            node["relationship_status"] = "invalid_parent_order"
+            roots.append(node)
+            continue
+        node["relationship_status"] = "linked"
+        parent["children"].append(node)
+
     def sort_nodes(items):
         items.sort(key=lambda item: (item["level"], item["title"], item["url"]))
         for item in items:
             sort_nodes(item["children"])
     sort_nodes(roots)
     return roots
+
+
+def _hierarchy_integrity_summary(records: list[dict]) -> dict:
+    """Summarize linked, root and detached pages using the same conservative rules as the tree."""
+    tree = _build_site_hierarchy(records)
+    counts = {"root": 0, "linked": 0, "missing_parent": 0, "invalid_parent_order": 0}
+    def visit(nodes):
+        for node in nodes:
+            status = node.get("relationship_status", "root")
+            counts[status] = counts.get(status, 0) + 1
+            visit(node.get("children") or [])
+    visit(tree)
+    return {"page_count": sum(counts.values()), "relationship_counts": counts,
+            "detached_page_count": counts["missing_parent"] + counts["invalid_parent_order"]}
 
 
 def _layout_signature(record: dict) -> str:
@@ -2266,6 +2297,7 @@ async def collect(args):
         },
         "site_hierarchy": hierarchy,
         "site_hierarchy_tree": hierarchy_tree,
+        "hierarchy_integrity_summary": _hierarchy_integrity_summary(records),
         "detected_modules": detected_modules,
         "detected_categories": detected_categories,
         "hierarchy_summary": {"max_level": max([item.get("site_level", 1) for item in records] or [0]), "module_count": len(detected_modules)},
