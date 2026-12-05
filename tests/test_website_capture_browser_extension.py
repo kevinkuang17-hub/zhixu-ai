@@ -615,6 +615,13 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         source = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")
         self.assertIn('"hierarchy_integrity": manifest.get("hierarchy_integrity_summary")', source)
 
+    def test_results_hierarchy_ui_keeps_detached_pages_visible(self):
+        source = (ROOT / "templates" / "zhixu" / "website_intelligence_results.html").read_text(encoding="utf-8")
+        self.assertIn("parent.level>=node.level", source)
+        self.assertIn("node.relationship='missing_parent'", source)
+        self.assertIn("node.relationship='invalid_parent_order'", source)
+        self.assertIn("已作为独立节点保留", source)
+
     def test_manifest_builds_nested_hierarchy_tree_from_observed_parent_urls(self):
         source = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
         self.assertIn("def _build_site_hierarchy(records: list[dict])", source)
