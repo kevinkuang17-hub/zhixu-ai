@@ -545,7 +545,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         for token in (
             "current_user.role != 'admin'", "ZhixuWebsiteCaptureTarget",
             "is_active=True", "authorization_expires_at",
-            "normalize_path_prefixes", "'path_prefixes': prefixes",
+            "normalize_path_prefixes", "path_prefixes=prefixes",
         ):
             self.assertIn(token, block)
 
