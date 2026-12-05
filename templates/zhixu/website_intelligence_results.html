@@ -474,6 +474,8 @@
             {% if asset.get('alt') %} · 替代文本：{{ asset.get('alt') }}{% endif %}
             {% if asset.get('parent_heading') %} · 所属区域：{{ asset.get('parent_heading') }}{% endif %}
             {% if asset.get('parent_role') %} · 区域角色：{{ asset.get('parent_role') }}{% endif %}
+            {% if asset.get('element_path') %} · DOM 路径：{{ asset.get('element_path') }}{% endif %}
+            {% if asset.get('source_attribute') %} · 来源属性：{{ asset.get('source_attribute') }}{% endif %}
             {% if asset.get('component_refs') %}
               <div class="wsi-result-muted">关联页面组件：
                 {% for component in asset.get('component_refs', [])[:8] %}
