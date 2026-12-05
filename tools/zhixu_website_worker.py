@@ -1011,12 +1011,31 @@ def persist_task_verification_result(engine, job, artifact_root: Path, verificat
         if target_match and target_row is None:
             continue
         baseline_row = target_row or source_row
+        source_url_match = re.search(r"来源页面：([^\r\n]+)", description)
+        target_url_match = re.search(r"目标页面：([^\r\n]+)", description)
+        source_url = source_url_match.group(1).strip() if source_url_match else ""
+        target_url = target_url_match.group(1).strip() if target_url_match else ""
         try:
             reference_manifest = load_manifest(source_row)
             baseline_manifest = load_manifest(baseline_row)
             if reference_manifest is None or baseline_manifest is None:
                 continue
-            diff = capture.compare_manifests(verification_manifest, baseline_manifest)
+            if target_row and target_url:
+                baseline_page_records = [
+                    item for item in (baseline_manifest.get("records") or [])
+                    if isinstance(item, dict) and item.get("source_url") == target_url
+                ]
+                verification_page_records = [
+                    item for item in (verification_manifest.get("records") or [])
+                    if isinstance(item, dict) and item.get("source_url") == target_url
+                ]
+                baseline_page_manifest = {**baseline_manifest, "records": baseline_page_records}
+                verification_page_manifest = {**verification_manifest, "records": verification_page_records}
+                diff = capture.compare_manifests(
+                    verification_page_manifest, baseline_page_manifest
+                )
+            else:
+                diff = capture.compare_manifests(verification_manifest, baseline_manifest)
         except (OSError, TypeError, ValueError, KeyError):
             LOG.exception("Could not compare WSI verification %s with task %s",
                           verify_key, task["task_key"])
@@ -1027,12 +1046,8 @@ def persist_task_verification_result(engine, job, artifact_root: Path, verificat
         removed = int(summary.get("removed", 0) or 0)
         changed = int(summary.get("changed", 0) or 0)
         unchanged = int(summary.get("unchanged", 0) or 0)
-        source_url_match = re.search(r"来源页面：([^\r\n]+)", description)
-        target_url_match = re.search(r"目标页面：([^\r\n]+)", description)
         field_match = re.search(r"差异字段：([a-z_]+)", description)
         expected_match = re.search(r"预期差异：([^\r\n]+)", description)
-        source_url = source_url_match.group(1).strip() if source_url_match else ""
-        target_url = target_url_match.group(1).strip() if target_url_match else ""
         gap_field = field_match.group(1).strip() if field_match else ""
         try:
             expected_features = json.loads(expected_match.group(1)) if expected_match else []
@@ -1075,7 +1090,8 @@ def persist_task_verification_result(engine, job, artifact_root: Path, verificat
             "verification_manifest_key": str(job.get("manifest_key") or ""),
             "source_page_url": source_url,
             "target_page_url": target_url,
-            "summary": {"added": added, "removed": removed, "changed": changed, "unchanged": unchanged},
+            "comparison_scope": "target_page" if target_row and target_url else "full_manifest",
+        "summary": {"added": added, "removed": removed, "changed": changed, "unchanged": unchanged},
             "gap_resolution": gap_resolution,
             "review_required": True,
             "automated_acceptance": False,
@@ -1091,7 +1107,7 @@ def persist_task_verification_result(engine, job, artifact_root: Path, verificat
             + f"；新增 {added}、删除 {removed}、变更 {changed}、未变更 {unchanged}"
             + "；差异复验：" + str(gap_resolution.get("status") or "inconclusive")
             + f"（匹配 {int(gap_resolution.get('found_count') or 0)}/{int(gap_resolution.get('expected_count') or 0)}）"
-            + "；报告地址：/admin/engineering/tasks/" + str(task["task_key"]) + "/wsi-verification-report"
+            + "；报告地址：/admin/engineering/tasks/" + str(task["task_key"]) + "/wsi-verification-report/view"
             + "；自动比对仅提供证据，必须由管理员人工验收。"
         )
         with engine.begin() as conn:

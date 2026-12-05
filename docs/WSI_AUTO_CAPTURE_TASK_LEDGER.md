@@ -260,5 +260,15 @@ The user should not have to write a natural-language collection brief for ordina
 - Deployment verification for these tasks is bound to the target capture job and target page URL, not the reference website. Missing target-page mapping or unconfirmed low-confidence page mapping blocks automatic verification.
 - Verification reports compare the target page after deployment against the reference page's expected features and classify evidence as candidate_resolved, partially_resolved, still_missing or inconclusive.
 - A candidate-resolved result does not change the engineering task to accepted; administrator review remains mandatory. Legacy single-site verification remains supported.
-- This batch is on feat/wsi-feature-gap-task-loop; CI, merge, VPS deployment and OurTeacher/second-site runtime acceptance remain pending.
+- Merged to main as a076cba4; CI passed with 465 tests, MySQL schema validation, Windows/macOS/Linux builds, Chrome packaging and artifact verification. VPS deployment and OurTeacher/second-site runtime acceptance remain pending.
+
+
+
+## WSI-14/15 batch — verification report UI and final acceptance review
+
+- Added an HTML verification report showing candidate resolution, expected/found/remaining features, source and target URLs, and target-baseline change summary; raw JSON download remains available.
+- Added a final acceptance review report per reference/target job pair, aggregating imported engineering tasks, engineering states, verification states and per-task report links.
+- Candidate-resolved remains distinct from accepted. The aggregate report only states accepted when every associated engineering task has been manually marked accepted and has acceptable verification evidence.
+- Screenshots and visual comparison links appear only when both reference and verification jobs explicitly enable screenshots and confirm demo data.
+- This batch is on feat/wsi-verification-acceptance-reports; CI, merge, VPS deployment and live OurTeacher/second-site acceptance remain pending.
 

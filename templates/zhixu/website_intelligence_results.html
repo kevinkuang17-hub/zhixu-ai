@@ -116,6 +116,9 @@
         </form>
       </div>
       <div class="wsi-result-muted" style="margin-top:7px">导入后任务默认待评审。系统会把参考采集任务、目标采集任务和对应页面地址一起保存，部署复验只会访问目标网站已授权范围。</div>
+      <div class="wsi-result-actions" style="margin-top:10px">
+        <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('website_intelligence_final_acceptance_report', source_job_id=job.id, target_job_id=feature_gap_target_job_id) }}">查看最终验收复核报告</a>
+      </div>
     {% endif %}
   </section>
   {% endif %}

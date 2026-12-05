@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}网站智能采集验收复核报告 · {{ brand }}{% endblock %}
+{% block page_title %}网站智能采集验收复核报告{% endblock %}
+{% block content %}
+<style>
+.wsi-accept{max-width:1320px;margin:0 auto;padding:22px;color:var(--ink)}
+.wsi-card{margin-top:14px;padding:18px;border:1px solid var(--border);border-radius:14px;background:var(--surface)}
+.wsi-muted{color:var(--ink-muted);font-size:12px;line-height:1.6;overflow-wrap:anywhere}
+.wsi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.wsi-metric{padding:13px;border:1px solid var(--border);border-radius:10px;background:var(--surface-raised,var(--surface))}
+.wsi-metric strong{display:block;font-size:22px;font-weight:850}
+.wsi-table-wrap{overflow-x:auto}
+.wsi-table{width:100%;border-collapse:collapse;font-size:12px}
+.wsi-table th,.wsi-table td{padding:10px 8px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}
+.wsi-table th{color:var(--ink-muted);font-weight:750}
+.wsi-title{font-weight:800}
+@media(max-width:900px){.wsi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.wsi-grid{grid-template-columns:1fr}}
+</style>
+<div class="wsi-accept">
+  <section class="wsi-card">
+    <div class="wsi-muted">ZHIXU AI · WEBSITE INTELLIGENCE · ACCEPTANCE REVIEW</div>
+    <h2 style="font-size:21px;font-weight:850;margin:7px 0">两站功能差异验收复核报告</h2>
+    <p class="wsi-title">参考：{{ source_job.job_key }} · {{ source_job.target.origin if source_job.target else '' }}</p>
+    <p class="wsi-title">目标：{{ target_job.job_key }} · {{ target_job.target.origin if target_job.target else '' }}</p>
+    <p style="font-size:16px;font-weight:850;margin-top:10px">{{ report.overall_label }}</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <a class="btn btn-primary btn-sm" href="{{ json_download_url }}">下载验收复核 JSON</a>
+      <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('website_intelligence_results_page', job_id=source_job.id) }}">返回采集结果</a>
+    </div>
+  </section>
+  <section class="wsi-card">
+    <h3 style="font-size:15px;font-weight:800">任务总体情况</h3>
+    <div class="wsi-grid">
+      <div class="wsi-metric"><strong>{{ report.task_summary.total }}</strong><span class="wsi-muted">关联研发任务</span></div>
+      <div class="wsi-metric"><strong>{{ report.task_summary.accepted }}</strong><span class="wsi-muted">人工验收通过</span></div>
+      <div class="wsi-metric"><strong>{{ report.task_summary.candidate_resolved }}</strong><span class="wsi-muted">候选已解决</span></div>
+      <div class="wsi-metric"><strong>{{ report.task_summary.pending }}</strong><span class="wsi-muted">尚无复验结果</span></div>
+    </div>
+    <div class="wsi-muted" style="margin-top:10px">功能差异任务文件共 {{ report.feature_gap_task_count }} 项。报告生成时间：{{ report.generated_at }}</div>
+  </section>
+  {% if report.comparison_summary %}
+  <section class="wsi-card">
+    <h3 style="font-size:15px;font-weight:800">页面与功能覆盖情况</h3>
+    <div class="wsi-grid">
+      <div class="wsi-metric"><strong>{{ report.comparison_summary.matched_pages or 0 }}</strong><span class="wsi-muted">已匹配页面</span></div>
+      <div class="wsi-metric"><strong>{{ report.comparison_summary.missing_target_pages or 0 }}</strong><span class="wsi-muted">目标缺失页面</span></div>
+      <div class="wsi-metric"><strong>{{ report.comparison_summary.needs_review_pages or 0 }}</strong><span class="wsi-muted">待确认页面</span></div>
+      <div class="wsi-metric"><strong>{{ report.comparison_summary.unmatched_target_pages or 0 }}</strong><span class="wsi-muted">目标多出页面</span></div>
+    </div>
+    <p class="wsi-muted" style="margin-top:10px">参考页面覆盖率：{% if report.comparison_summary.page_coverage_percent is not none %}{{ report.comparison_summary.page_coverage_percent }}%{% else %}暂无可计算数据{% endif %}</p>
+    {% if report.comparison_summary.feature_coverage %}
+    <div class="wsi-table-wrap">
+      <table class="wsi-table">
+        <thead><tr><th>功能维度</th><th>覆盖率</th><th>已匹配 / 参考项</th><th>缺失项</th></tr></thead>
+        <tbody>
+        {% for field, item in report.comparison_summary.feature_coverage.items() %}
+          <tr>
+            <td>{{ field }}</td>
+            <td>{% if item.coverage_percent is not none %}{{ item.coverage_percent }}%{% else %}—{% endif %}</td>
+            <td>{{ item.matched }} / {{ item.source }}</td>
+            <td>{{ item.missing }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+  </section>
+  {% endif %}
+  <section class="wsi-card">
+    <h3 style="font-size:15px;font-weight:800">逐项研发任务与复验状态</h3>
+    {% if report.tasks %}
+    <div class="wsi-table-wrap">
+      <table class="wsi-table">
+        <thead><tr><th>任务</th><th>优先级</th><th>工程状态</th><th>复验状态</th><th>找到 / 预期</th><th>报告</th></tr></thead>
+        <tbody>
+        {% for item in report.tasks %}
+          <tr>
+            <td><div class="wsi-title">{{ item.title }}</div><div class="wsi-muted">{{ item.task_key }}</div></td>
+            <td>{{ item.priority }}</td><td>{{ item.task_status }}</td><td>{{ item.gap_status }}</td>
+            <td>{{ item.found_count }} / {{ item.expected_count }}<div class="wsi-muted">仍缺 {{ item.remaining_count }}</div></td>
+            <td>{% if item.report_url %}<a href="{{ item.report_url }}">查看复验报告</a>{% else %}<span class="wsi-muted">尚未复验</span>{% endif %}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}<p class="wsi-muted">尚未将这组参考网站与目标网站的差异任务导入工程任务中心。</p>{% endif %}
+  </section>
+  <section class="wsi-card">
+    <h3 style="font-size:15px;font-weight:800">验收说明</h3>
+    <p class="wsi-muted">{{ report.note }}</p>
+    <p class="wsi-muted">本报告是证据汇总，不代替人工验收。请逐项检查页面真实交互、数据权限、隐私保护、素材授权和教师/学生业务闭环。</p>
+  </section>
+</div>
+{% endblock %}

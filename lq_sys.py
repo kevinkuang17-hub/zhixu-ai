@@ -4320,6 +4320,100 @@ def website_intelligence_compare_jobs(job_id, target_job_id):
     return redirect(url_for('website_intelligence_results_page', job_id=job_id))
 
 
+
+@app.route('/admin/engineering/tasks/<task_key>/wsi-verification-report/view')
+@login_required
+def engineering_task_wsi_verification_report_view(task_key):
+    if current_user.role != 'admin':
+        abort(403)
+    task = ZhixuEngineeringTask.query.filter_by(
+        task_key=task_key, module_id='website_intelligence'
+    ).first()
+    if task is None or '[WSI复验结果]' not in str(task.description or ''):
+        abort(404)
+    verify_key = 'WSI-V-' + hashlib.sha256(task.task_key.encode('utf-8')).hexdigest()[:16].upper()
+    report_key = 'task-verifications/' + task.task_key + '/' + verify_key + '.json'
+    artifact = _wsi_artifact_file(report_key)
+    if not artifact:
+        abort(404)
+    try:
+        with open(os.path.join(artifact[0], artifact[1]), 'r', encoding='utf-8') as handle:
+            report = json.load(handle)
+        if not isinstance(report, dict):
+            abort(404)
+    except (OSError, TypeError, ValueError):
+        abort(404)
+
+    gap_resolution = report.get('gap_resolution') if isinstance(report.get('gap_resolution'), dict) else {}
+    report_summary = report.get('summary') if isinstance(report.get('summary'), dict) else {}
+    source_job = ZhixuWebsiteCaptureJob.query.filter_by(
+        job_key=str(report.get('source_job_key') or '')
+    ).first()
+    verification_job = ZhixuWebsiteCaptureJob.query.filter_by(
+        job_key=str(report.get('verification_job_key') or '')
+    ).first()
+    visual_compare_url = None
+    if (
+        source_job is not None and verification_job is not None
+        and source_job.status == 'succeeded' and verification_job.status == 'succeeded'
+        and source_job.screenshots_enabled and source_job.demo_data_confirmed
+        and verification_job.screenshots_enabled and verification_job.demo_data_confirmed
+    ):
+        source_page = ZhixuWebsiteCapturePage.query.filter_by(
+            job_id=source_job.id, source_url=str(report.get('source_page_url') or '')
+        ).first()
+        verification_page = ZhixuWebsiteCapturePage.query.filter_by(
+            job_id=verification_job.id, source_url=str(report.get('target_page_url') or '')
+        ).first()
+        source_image = _wsi_artifact_file(source_page.screenshot_key) if source_page and source_page.screenshot_key else None
+        verification_image = _wsi_artifact_file(verification_page.screenshot_key) if verification_page and verification_page.screenshot_key else None
+        if (
+            source_page is not None and verification_page is not None
+            and source_page.access_status == 'captured'
+            and verification_page.access_status == 'captured'
+            and source_image and verification_image
+            and source_image[1].lower().endswith('.png')
+            and verification_image[1].lower().endswith('.png')
+        ):
+            visual_compare_url = url_for(
+                'website_intelligence_visual_compare_page',
+                source_job_id=source_job.id,
+                target_job_id=verification_job.id,
+                source_page_id=source_page.id,
+                target_page_id=verification_page.id,
+            )
+
+    status_labels = {
+        'candidate_resolved': '候选已解决，等待管理员验收',
+        'partially_resolved': '部分解决，仍有差异',
+        'still_missing': '仍然缺失',
+        'inconclusive': '证据不足，无法判断',
+        'manual_mapping_required': '需要人工确认页面映射',
+        'not_applicable': '历史任务没有逐项差异清单',
+    }
+    gap_status = str(gap_resolution.get('status') or 'inconclusive')
+    response = make_response(render_template(
+        'zhixu/engineering_task_wsi_verification_report.html',
+        brand=get_brand(),
+        task=task,
+        report=report,
+        gap_resolution=gap_resolution,
+        report_summary=report_summary,
+        status_label=status_labels.get(gap_status, gap_status),
+        json_download_url=url_for(
+            'engineering_task_wsi_verification_report', task_key=task.task_key
+        ),
+        source_results_url=(
+            url_for('website_intelligence_results_page', job_id=source_job.id)
+            if source_job is not None else None
+        ),
+        visual_compare_url=visual_compare_url,
+    ))
+    response.headers['Cache-Control'] = 'private, no-store'
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    return response
+
+
 @app.route('/admin/engineering/tasks/<task_key>/wsi-verification-report')
 @login_required
 def engineering_task_wsi_verification_report(task_key):
@@ -4344,6 +4438,169 @@ def engineering_task_wsi_verification_report(task_key):
     response.headers['X-Content-Type-Options'] = 'nosniff'
     return response
 
+
+
+
+@app.route('/admin/website-intelligence/jobs/<int:source_job_id>/compare/<int:target_job_id>/acceptance-report')
+@login_required
+def website_intelligence_final_acceptance_report(source_job_id, target_job_id):
+    if current_user.role != 'admin':
+        abort(403)
+    source_job = db.session.get(ZhixuWebsiteCaptureJob, source_job_id)
+    target_job = db.session.get(ZhixuWebsiteCaptureJob, target_job_id)
+    if (
+        source_job is None or target_job is None or source_job.id == target_job.id
+        or source_job.status != 'succeeded' or target_job.status != 'succeeded'
+    ):
+        abort(404)
+
+    comparison_summary = {}
+    comparison_key = 'comparisons/' + source_job.job_key + '/feature_gap_report.json'
+    comparison_artifact = _wsi_artifact_file(comparison_key)
+    if comparison_artifact:
+        try:
+            with open(os.path.join(comparison_artifact[0], comparison_artifact[1]), 'r', encoding='utf-8') as handle:
+                comparison_report = json.load(handle)
+            comparison_meta = comparison_report.get('comparison') if isinstance(comparison_report, dict) else {}
+            if isinstance(comparison_meta, dict) and comparison_meta.get('target_job_key') == target_job.job_key:
+                summary = comparison_report.get('summary')
+                if isinstance(summary, dict):
+                    comparison_summary = summary
+        except (OSError, TypeError, ValueError):
+            comparison_summary = {}
+
+    gap_tasks_count = 0
+    gap_tasks_key = (
+        'comparisons/' + source_job.job_key
+        + '/feature_gap_tasks_' + target_job.job_key + '.json'
+    )
+    gap_tasks_artifact = _wsi_artifact_file(gap_tasks_key)
+    if gap_tasks_artifact:
+        try:
+            with open(os.path.join(gap_tasks_artifact[0], gap_tasks_artifact[1]), 'r', encoding='utf-8') as handle:
+                gap_tasks_payload = json.load(handle)
+            if isinstance(gap_tasks_payload, dict) and gap_tasks_payload.get('source_job_key') == source_job.job_key and gap_tasks_payload.get('target_job_key') == target_job.job_key:
+                gap_tasks_count = len(gap_tasks_payload.get('tasks') or [])
+        except (OSError, TypeError, ValueError):
+            gap_tasks_count = 0
+
+    source_marker = '采集任务：' + source_job.job_key
+    target_marker = '目标采集任务：' + target_job.job_key
+    all_tasks = ZhixuEngineeringTask.query.filter_by(
+        module_id='website_intelligence'
+    ).order_by(ZhixuEngineeringTask.id.asc()).all()
+    matched_tasks = [
+        item for item in all_tasks
+        if source_marker in str(item.description or '')
+        and target_marker in str(item.description or '')
+    ]
+
+    task_rows = []
+    for task in matched_tasks:
+        verify_key = 'WSI-V-' + hashlib.sha256(
+            task.task_key.encode('utf-8')
+        ).hexdigest()[:16].upper()
+        report_key = 'task-verifications/' + task.task_key + '/' + verify_key + '.json'
+        artifact = _wsi_artifact_file(report_key)
+        verification = {}
+        if artifact:
+            try:
+                with open(os.path.join(artifact[0], artifact[1]), 'r', encoding='utf-8') as handle:
+                    verification = json.load(handle)
+                if not isinstance(verification, dict):
+                    verification = {}
+            except (OSError, TypeError, ValueError):
+                verification = {}
+        gap = verification.get('gap_resolution') if isinstance(verification.get('gap_resolution'), dict) else {}
+        gap_status = str(gap.get('status') or 'pending')
+        task_rows.append({
+            'task_key': task.task_key,
+            'title': task.title,
+            'priority': task.priority,
+            'task_status': task.status,
+            'gap_status': gap_status,
+            'expected_count': int(gap.get('expected_count') or 0),
+            'found_count': int(gap.get('found_count') or 0),
+            'remaining_count': int(gap.get('remaining_count') or 0),
+            'report_url': (
+                url_for('engineering_task_wsi_verification_report_view', task_key=task.task_key)
+                if artifact else None
+            ),
+        })
+
+    gap_status_counts = {}
+    task_status_counts = {}
+    for item in task_rows:
+        gap_status_counts[item['gap_status']] = gap_status_counts.get(item['gap_status'], 0) + 1
+        task_status_counts[item['task_status']] = task_status_counts.get(item['task_status'], 0) + 1
+    accepted_count = task_status_counts.get('accepted', 0)
+    candidate_count = gap_status_counts.get('candidate_resolved', 0)
+    overall_status = 'no_tasks' if not task_rows else 'awaiting_review'
+    if task_rows and accepted_count == len(task_rows) and all(
+        item['gap_status'] in ('candidate_resolved', 'not_applicable')
+        for item in task_rows
+    ):
+        overall_status = 'accepted'
+    overall_labels = {
+        'no_tasks': '尚无已导入的差异研发任务',
+        'awaiting_review': '待研发复验或管理员验收',
+        'accepted': '所有关联任务均已人工验收',
+    }
+    report_payload = {
+        'schema_version': 1,
+        'generated_at': A.get_local_now().isoformat(),
+        'source_job_key': source_job.job_key,
+        'source_origin': source_job.target.origin if source_job.target else '',
+        'target_job_key': target_job.job_key,
+        'target_origin': target_job.target.origin if target_job.target else '',
+        'overall_status': overall_status,
+        'overall_label': overall_labels[overall_status],
+        'human_acceptance_required': overall_status != 'accepted',
+        'feature_gap_task_count': gap_tasks_count,
+        'task_summary': {
+            'total': len(task_rows),
+            'accepted': accepted_count,
+            'candidate_resolved': candidate_count,
+            'partially_resolved': gap_status_counts.get('partially_resolved', 0),
+            'still_missing': gap_status_counts.get('still_missing', 0),
+            'inconclusive': gap_status_counts.get('inconclusive', 0),
+            'manual_mapping_required': gap_status_counts.get('manual_mapping_required', 0),
+            'pending': gap_status_counts.get('pending', 0),
+        },
+        'task_status_counts': task_status_counts,
+        'gap_status_counts': gap_status_counts,
+        'comparison_summary': comparison_summary,
+        'tasks': task_rows,
+        'note': (
+            '本报告汇总采集与复验的机器证据。候选已解决不等于业务功能已验收；'
+            '管理员仍需核验实际交互、权限、数据安全和素材许可后，才能将任务标记为 accepted。'
+        ),
+    }
+    if request.args.get('format') == 'json':
+        response = jsonify(report_payload)
+        response.headers['Content-Disposition'] = (
+            'attachment; filename="' + source_job.job_key + '-' +
+            target_job.job_key + '-acceptance-review.json"'
+        )
+        response.headers['Cache-Control'] = 'private, no-store'
+        response.headers['X-Content-Type-Options'] = 'nosniff'
+        return response
+    response = make_response(render_template(
+        'zhixu/website_intelligence_acceptance_report.html',
+        brand=get_brand(),
+        report=report_payload,
+        source_job=source_job,
+        target_job=target_job,
+        json_download_url=url_for(
+            'website_intelligence_final_acceptance_report',
+            source_job_id=source_job.id,
+            target_job_id=target_job.id,
+            format='json',
+        ),
+    ))
+    response.headers['Cache-Control'] = 'private, no-store'
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    return response
 
 
 @app.route('/admin/website-intelligence/jobs/<int:source_job_id>/visual-compare', methods=['GET'])
