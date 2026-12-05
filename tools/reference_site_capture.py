@@ -1121,6 +1121,50 @@ def _build_site_hierarchy(records: list[dict]) -> list[dict]:
     return roots
 
 
+def _interaction_coverage_summary(records: list[dict]) -> dict:
+    """Aggregate safe interaction inventory and captured dynamic-state evidence without labels."""
+    totals = {
+        "page_count": len(records), "pages_with_interactions": 0,
+        "pages_with_captured_states": 0, "safe_candidates": 0,
+        "unsafe_candidates": 0, "attempted_candidates": 0,
+        "captured_states": 0, "failed_probes": 0,
+        "blocked_external_navigation": 0, "not_visible_or_disabled": 0,
+        "unattempted_safe_candidates": 0,
+    }
+    for record in records:
+        inventory = [item for item in (record.get("interaction_inventory") or []) if isinstance(item, dict)]
+        states = [item for item in (record.get("captured_states") or []) if isinstance(item, dict)]
+        if inventory:
+            totals["pages_with_interactions"] += 1
+        if states:
+            totals["pages_with_captured_states"] += 1
+        totals["safe_candidates"] += sum(bool(item.get("safe_to_probe")) for item in inventory)
+        totals["unsafe_candidates"] += sum(not bool(item.get("safe_to_probe")) for item in inventory)
+        for item in inventory:
+            result = str(item.get("probe_result") or "")
+            if result:
+                totals["attempted_candidates"] += 1
+            if result == "captured":
+                pass
+            elif result.startswith("failed:"):
+                totals["failed_probes"] += 1
+            elif result == "blocked_external_navigation":
+                totals["blocked_external_navigation"] += 1
+            elif result == "not_visible_or_disabled":
+                totals["not_visible_or_disabled"] += 1
+        totals["captured_states"] += len(states)
+    totals["unattempted_safe_candidates"] = max(
+        0, totals["safe_candidates"] - totals["attempted_candidates"]
+    )
+    totals["probe_coverage_ratio"] = round(
+        totals["attempted_candidates"] / totals["safe_candidates"], 4
+    ) if totals["safe_candidates"] else 0
+    totals["state_capture_ratio"] = round(
+        totals["captured_states"] / totals["attempted_candidates"], 4
+    ) if totals["attempted_candidates"] else 0
+    return totals
+
+
 def _hierarchy_integrity_summary(records: list[dict]) -> dict:
     """Summarize linked, root and detached pages using the same conservative rules as the tree."""
     tree = _build_site_hierarchy(records)
@@ -2298,6 +2342,7 @@ async def collect(args):
         "site_hierarchy": hierarchy,
         "site_hierarchy_tree": hierarchy_tree,
         "hierarchy_integrity_summary": _hierarchy_integrity_summary(records),
+        "interaction_coverage_summary": _interaction_coverage_summary(records),
         "detected_modules": detected_modules,
         "detected_categories": detected_categories,
         "hierarchy_summary": {"max_level": max([item.get("site_level", 1) for item in records] or [0]), "module_count": len(detected_modules)},
