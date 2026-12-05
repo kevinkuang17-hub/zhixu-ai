@@ -831,7 +831,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
                 if not (
                     isinstance(func, __import__("ast").Attribute)
                     and func.attr == "route"
-                    and isinstance(func.value, __import__("ast").Name")
+                    and isinstance(func.value, __import__("ast").Name)
                     and func.value.id == "app"
                 ):
                     continue
