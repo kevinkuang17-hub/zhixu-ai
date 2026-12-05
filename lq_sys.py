@@ -4355,6 +4355,7 @@ def website_intelligence_sync_development_tasks(job_id):
             priority=priority,
             status='proposed',
             acceptance_criteria=criteria_text,
+            evidence_url=url_for('website_intelligence_results_page', job_id=job_id),
             created_by=current_user.id,
             updated_by=current_user.id,
         ))
