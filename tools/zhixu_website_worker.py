@@ -159,6 +159,142 @@ def _json_object(raw, field_name):
     return value
 
 
+def schedule_due_monitor_jobs(engine, *, limit=4, now=None):
+    """Queue periodic recaptures only for active, unexpired, explicitly authorized targets."""
+    now = now or local_now()
+    limit = max(1, min(10, int(limit)))
+    created = []
+    with engine.begin() as conn:
+        rows = conn.execute(text("""
+            SELECT
+                t.id AS target_id, t.origin, t.path_prefixes_json AS target_path_prefixes_json,
+                t.created_by_id, t.monitor_interval_hours,
+                j.start_url, j.path_prefixes_json AS job_path_prefixes_json,
+                j.max_pages, j.max_depth, j.capture_modules_json
+              FROM zhixu_website_capture_target t
+              JOIN zhixu_website_capture_job j
+                ON j.id = (
+                    SELECT j2.id
+                      FROM zhixu_website_capture_job j2
+                     WHERE j2.target_id = t.id
+                       AND j2.status = 'succeeded'
+                       AND j2.demo_data_confirmed = 1
+                     ORDER BY j2.finished_at DESC, j2.id DESC
+                     LIMIT 1
+                )
+             WHERE t.monitor_enabled = 1
+               AND t.is_active = 1
+               AND (t.authorization_expires_at IS NULL OR t.authorization_expires_at >= :now)
+               AND t.monitor_next_at IS NOT NULL
+               AND t.monitor_next_at <= :now
+               AND NOT EXISTS (
+                    SELECT 1 FROM zhixu_website_capture_job active_job
+                     WHERE active_job.target_id = t.id
+                       AND active_job.status IN ('queued', 'running')
+               )
+             ORDER BY t.monitor_next_at ASC, t.id ASC
+             LIMIT :limit FOR UPDATE SKIP LOCKED
+        """), {"now": now, "limit": limit}).mappings().all()
+        for row in rows:
+            target_id = int(row["target_id"])
+            try:
+                target_prefixes = normalize_path_prefixes(
+                    json.loads(row["target_path_prefixes_json"] or "[]")
+                )
+                start_url = normalize_capture_url(
+                    row["start_url"], row["origin"], target_prefixes
+                )
+                job_prefixes = normalize_path_prefixes(
+                    json.loads(row["job_path_prefixes_json"] or "[]")
+                )
+                max_pages, max_depth = validate_job_limits(
+                    row["max_pages"], row["max_depth"]
+                )
+                modules = json.loads(row["capture_modules_json"] or '["auto"]')
+                if not isinstance(modules, list) or not modules:
+                    modules = ["auto"]
+                modules_json = json.dumps(modules, ensure_ascii=False)
+            except (TypeError, ValueError, json.JSONDecodeError) as exc:
+                LOG.warning(
+                    "Skipping scheduled monitor for target %s due to invalid stored scope (%s)",
+                    target_id, type(exc).__name__,
+                )
+                conn.execute(text("""
+                    UPDATE zhixu_website_capture_target
+                       SET monitor_next_at = DATE_ADD(:now, INTERVAL monitor_interval_hours HOUR),
+                           monitor_last_change_summary = '自动监测未创建：授权路径或采集配置无效，请检查站点登记。',
+                           updated_at = :now
+                     WHERE id = :target_id AND monitor_enabled = 1
+                """), {"now": now, "target_id": target_id})
+                continue
+            job_key = "WSI-" + uuid.uuid4().hex[:16].upper()
+            inserted = conn.execute(text("""
+                INSERT INTO zhixu_website_capture_job (
+                    job_key, target_id, created_by_id, start_url, path_prefixes_json,
+                    max_pages, max_depth, probe_interactions, screenshots_enabled,
+                    demo_data_confirmed, capture_modules_json, trigger_type, status,
+                    progress_total, progress_completed, attempt_count, created_at, updated_at
+                ) VALUES (
+                    :job_key, :target_id, :created_by_id, :start_url, :path_prefixes_json,
+                    :max_pages, :max_depth, 0, 0, 1, :capture_modules_json, 'monitor',
+                    'queued', 0, 0, 0, :now, :now
+                )
+            """), {
+                "job_key": job_key, "target_id": target_id,
+                "created_by_id": row["created_by_id"],
+                "start_url": start_url,
+                "path_prefixes_json": json.dumps(job_prefixes, ensure_ascii=False),
+                "max_pages": max_pages, "max_depth": max_depth,
+                "capture_modules_json": modules_json, "now": now,
+            })
+            job_id = int(inserted.lastrowid)
+            conn.execute(text("""
+                UPDATE zhixu_website_capture_target
+                   SET monitor_last_at = :now, monitor_last_job_id = :job_id,
+                       monitor_next_at = DATE_ADD(:now, INTERVAL monitor_interval_hours HOUR),
+                       monitor_last_change_summary = '定期采集任务已排队，等待版本比较。',
+                       updated_at = :now
+                 WHERE id = :target_id AND monitor_enabled = 1
+            """), {"now": now, "job_id": job_id, "target_id": target_id})
+            created.append(job_key)
+    return created
+
+
+def record_monitor_result(engine, job, manifest=None, *, error_summary=""):
+    """Persist a concise change alert for the target after an automatic monitoring run."""
+    if str(job.get("trigger_type") or "") != "monitor":
+        return
+    target_id = int(job["target_id"])
+    now = local_now()
+    detected = False
+    if error_summary:
+        summary_text = "自动监测失败：" + str(error_summary)
+    else:
+        diff = (manifest or {}).get("version_diff_summary") or {}
+        if not diff.get("available"):
+            summary_text = "自动检查完成，但没有可用的历史成功基线。"
+        else:
+            added = max(0, int(diff.get("added", 0)))
+            removed = max(0, int(diff.get("removed", 0)))
+            changed = max(0, int(diff.get("changed", 0)))
+            detected = bool(added or removed or changed)
+            summary_text = (
+                f"发现网站结构变化：新增 {added}、删除 {removed}、变更 {changed}。"
+                if detected else "本次自动检查未发现页面结构变化。"
+            )
+    with engine.begin() as conn:
+        conn.execute(text("""
+            UPDATE zhixu_website_capture_target
+               SET monitor_last_change_detected = :detected,
+                   monitor_last_change_summary = :summary,
+                   updated_at = :now
+             WHERE id = :target_id
+        """), {
+            "detected": detected, "summary": summary_text[:500],
+            "now": now, "target_id": target_id,
+        })
+
+
 def claim_next_job(engine, worker_id: str, now: datetime | None = None):
     """Claim one ready job atomically; MySQL 8 SKIP LOCKED permits multiple workers."""
     now = now or local_now()
@@ -213,7 +349,7 @@ def claim_next_job(engine, worker_id: str, now: datetime | None = None):
                 j.path_prefixes_json AS job_path_prefixes_json,
                 j.max_pages, j.max_depth, j.probe_interactions,
                 j.screenshots_enabled, j.demo_data_confirmed, j.capture_modules_json,
-                j.attempt_count, j.created_by_id,
+                j.attempt_count, j.created_by_id, j.trigger_type,
                 t.origin AS target_origin,
                 t.path_prefixes_json AS target_path_prefixes_json,
                 t.is_active AS target_is_active,
@@ -527,7 +663,10 @@ def _schedule_retry(engine, job, worker_id, error_code):
             "finished_at": now if status == "failed" else None,
             "now": now, "job_id": job["id"], "worker_id": worker_id,
         })
-        return result.rowcount == 1
+        updated = result.rowcount == 1
+    if updated and status == "failed":
+        record_monitor_result(engine, job, error_summary=summary)
+    return updated
 
 
 def summarize_capture_diagnostics(records):
@@ -774,15 +913,18 @@ def run_job(engine, job, worker_id, artifact_root: Path):
         )
         processed_count = len(manifest.get("records") or [])
         if usable_count <= 0:
+            failure_summary = summarize_capture_diagnostics(manifest.get("records") or [])
+            record_monitor_result(engine, job, error_summary=failure_summary)
             _finalize(
                 engine, job, worker_id, "failed",
                 manifest_key=manifest_key,
                 progress_completed=processed_count,
                 error_code="capture_quality_too_low",
-                error_summary=summarize_capture_diagnostics(manifest.get("records") or []),
+                error_summary=failure_summary,
             )
             return
         partial = incomplete_count > 0
+        record_monitor_result(engine, job, manifest)
         _finalize(
             engine, job, worker_id, "succeeded",
             manifest_key=manifest_key,
@@ -824,6 +966,12 @@ def worker_loop(engine, *, poll_seconds=5, once=False, worker_id=None):
     artifact_root.mkdir(parents=True, exist_ok=True)
     LOG.info("Website Intelligence worker started: %s", worker_id)
     while not SHUTDOWN_EVENT.is_set():
+        try:
+            scheduled = schedule_due_monitor_jobs(engine, limit=2)
+            if scheduled:
+                LOG.info("Scheduled %s periodic website monitor job(s)", len(scheduled))
+        except Exception:
+            LOG.exception("Could not schedule due website monitoring jobs")
         job = claim_next_job(engine, worker_id)
         if job is None:
             if once:
@@ -850,6 +998,12 @@ def healthcheck():
             conn.execute(text("SELECT id FROM zhixu_website_capture_job LIMIT 0"))
             conn.execute(text("SELECT id FROM zhixu_website_capture_target LIMIT 0"))
             conn.execute(text("SELECT id FROM zhixu_website_capture_page LIMIT 0"))
+            conn.execute(text(
+                "SELECT monitor_enabled, monitor_interval_hours, monitor_next_at, "
+                "monitor_last_at, monitor_last_job_id, monitor_last_change_detected, "
+                "monitor_last_change_summary FROM zhixu_website_capture_target LIMIT 0"
+            ))
+            conn.execute(text("SELECT trigger_type FROM zhixu_website_capture_job LIMIT 0"))
     finally:
         engine.dispose()
 
