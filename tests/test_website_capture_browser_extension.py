@@ -816,5 +816,34 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
 
 
 
+
+    def test_wsi_admin_route_endpoint_names_are_unique(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        tree = __import__("ast").parse(source)
+        endpoints = {}
+        for node in tree.body:
+            if not isinstance(node, (__import__("ast").FunctionDef, __import__("ast").AsyncFunctionDef)):
+                continue
+            for decorator in node.decorator_list:
+                if not isinstance(decorator, __import__("ast").Call):
+                    continue
+                func = decorator.func
+                if not (
+                    isinstance(func, __import__("ast").Attribute)
+                    and func.attr == "route"
+                    and isinstance(func.value, __import__("ast").Name")
+                    and func.value.id == "app"
+                ):
+                    continue
+                endpoint = node.name
+                self.assertNotIn(
+                    endpoint, endpoints,
+                    f"Duplicate Flask endpoint {endpoint}: lines {endpoints.get(endpoint)} and {node.lineno}",
+                )
+                endpoints[endpoint] = node.lineno
+        self.assertIn("engineering_task_wsi_verification_report", endpoints)
+        self.assertIn("website_intelligence_browser_capture_scope_api", endpoints)
+
+
 if __name__ == "__main__":
     unittest.main()
