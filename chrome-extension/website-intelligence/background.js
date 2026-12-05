@@ -345,3 +345,10 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
   if(message&&message.type==="zhixu-wsi-crawl-stop"){(async()=>{const state=await wsiGetState();if(state){state.status="stopped";state.processing_until=0;state.updated_at=Date.now();await wsiSaveState(state)}await chrome.alarms.clear(WSI_CRAWL_ALARM);return {ok:true,state}})().then(reply,error=>reply({ok:false,error:safeText(error.message||error,240)}));return true}
   if(message&&message.type==="zhixu-wsi-crawl-resume"){wsiResumeCrawl(Number(message.tab_id)).then(state=>reply({ok:true,state}),error=>reply({ok:false,error:safeText(error.message||error,240)}));return true}
 });
+
+chrome.runtime.onMessage.addListener((message,sender,reply)=>{
+  if(message&&message.type==="zhixu-wsi-scope"){
+    portalGetCaptureScope(String(message.origin||"")).then(scope=>reply({ok:true,...scope}),error=>reply({ok:false,error:safeText(error.message||error,240)}));
+    return true;
+  }
+});

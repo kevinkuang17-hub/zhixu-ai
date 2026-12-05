@@ -268,7 +268,7 @@
         const plan=pendingAutoPlan&&pendingAutoPlan.url===startUrl?pendingAutoPlan:null;
         const created=await api('/api/admin/website-intelligence/jobs','POST',{
           target_id:targetId,start_url:startUrl,
-          max_pages:plan?plan.max_pages:1,max_depth:plan?plan.max_depth:0,
+          max_pages:plan?plan.max_pages:data.get('initial_max_pages'),max_depth:plan?plan.max_depth:data.get('initial_max_depth'),
           probe_interactions:plan?plan.probe_interactions:false,
           screenshots_enabled:false,demo_data_confirmed:true
         });
