@@ -293,6 +293,17 @@
           正文字符 {{ quality.get('body_text_length', 0) }}
         </div>
         {% if quality.get('reason') %}<div class="wsi-result-muted" style="color:#b42318">{{ quality.get('reason') }}</div>{% endif %}
+        {% if page.metadata.get('understanding_method') %}
+          <div class="wsi-section-title">页面结构智能识别（结构证据版）</div>
+          <div class="wsi-result-muted">方法：{{ page.metadata.get('understanding_method') }} · 置信度：{{ page.metadata.get('understanding_confidence', 0) }}</div>
+          <div class="wsi-chip-list">
+            {% for archetype in page.metadata.get('page_archetypes', []) %}
+              <span class="wsi-chip">{{ archetype.get('label') }} · {{ archetype.get('confidence') }}</span>
+            {% endfor %}
+            {% if not page.metadata.get('page_archetypes') %}<span class="wsi-result-muted">当前页面证据不足，未生成结构类型判断</span>{% endif %}
+          </div>
+          <pre style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px">{{ page.metadata.get('classification_evidence', {})|tojson(indent=2) }}</pre>
+        {% endif %}
         <div class="wsi-section-title">页面标题与结构</div>
         <div class="wsi-chip-list">
           {% for heading in page.metadata.get('headings', [])[:30] %}<span class="wsi-chip">{{ heading }}</span>{% endfor %}
