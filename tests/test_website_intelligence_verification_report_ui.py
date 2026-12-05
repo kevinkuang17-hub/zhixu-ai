@@ -55,6 +55,13 @@ class WebsiteIntelligenceVerificationReportUITests(unittest.TestCase):
         ):
             self.assertIn(token, self.verification_template)
 
+    def test_capture_content_validation_is_persisted_and_visible_to_admin(self):
+        self.assertIn('"content_validation", "response_content_type"', self.worker)
+        self.assertIn("page.metadata.get('content_validation', {})", self.results)
+        self.assertIn("page.metadata.get('response_content_type')", self.results)
+        self.assertIn("source_payload_suspected", self.results)
+        self.assertIn("html_document", self.results)
+
     def test_final_report_shows_per_task_status_and_never_confuses_candidate_with_acceptance(self):
         for token in (
             "report.task_summary.total",
