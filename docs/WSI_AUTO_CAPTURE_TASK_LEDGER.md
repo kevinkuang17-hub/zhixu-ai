@@ -180,7 +180,7 @@ The user should not have to write a natural-language collection brief for ordina
 - The Worker still performs its own target, scope and DNS checks before browser execution. No authorization is expanded automatically.
 - API response reports whether a verification job was queued. This batch does **not yet compare the new result to the original gap or auto-accept the task**; result-to-task linkage and automatic gap resolution remain open.
 - Regression test added for authorization checks, exact source-page URL, deterministic job identity and queued verification metadata.
-- CI for commit `eb794de` (run 764) was pending at last check. This batch is not CI-verified, deployed, or runtime accepted.
+- Historical CI state has since been superseded by run 769 on commit `98c524f`, which completed successfully. That validates the source/test/build checks in that run, but does not prove this subsequent deployment-trigger correction is covered or deployed.
 
 ## WSI verification transition correction
 
@@ -190,6 +190,13 @@ The user should not have to write a natural-language collection brief for ordina
 - Updated the regression test to assert the deployment transition.
 - The existing queueing logic still requires the original capture to have succeeded, the target authorization to be active and unexpired, and the exact source page URL to remain within the authorized path scope.
 - Automatic comparison, result-to-task persistence, and automatic gap-resolution status are still outstanding.
+
+
+## CI status correction — deployment-trigger batch
+
+- Run 769 for commit `98c524f` completed successfully (GitHub Actions conclusion: success).
+- Run 772 for the deployment-trigger correction at commit `41ab0c3` is queued/pending; the source-validation and MySQL-schema jobs have not started at the latest check.
+- The PR remains open and mergeable. No production deployment has been performed.
 
 ## Acceptance gates
 
