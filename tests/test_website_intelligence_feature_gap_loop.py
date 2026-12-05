@@ -18,6 +18,7 @@ class WebsiteIntelligenceFeatureGapLoopTests(unittest.TestCase):
         self.assertIn("website_intelligence_feature_gap_tasks_download", self.source)
         self.assertIn("website_intelligence_sync_feature_gap_tasks", self.source)
         self.assertIn("目标采集任务：", self.source)
+        self.assertIn("requires_mapping_confirmation", self.source)
         self.assertIn("预期差异：", self.source)
         self.assertIn("同步差异任务到工程任务中心", self.template)
 
