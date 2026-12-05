@@ -219,6 +219,15 @@ The user should not have to write a natural-language collection brief for ordina
 - Added regression tests for comparison, task evidence persistence, artifact-root confinement and the no-auto-accept rule.
 - This batch is committed to the feature branch; CI, deployment and live MySQL/Worker verification are still pending.
 
+## WSI-10 follow-up — administrator report access
+
+- Added an admin-only download route for the per-task verification comparison JSON.
+- The route resolves the deterministic verification key from the task key, requires a website_intelligence task with persisted verification evidence, and serves only the report inside the WSI artifact root.
+- The task evidence line now includes the report route for direct access from the engineering task record.
+- Added regression coverage for administrator-only access, task-module scoping and private/no-store response headers.
+- A source syntax correction was applied to the report URL concatenation before validation.
+- All changes remain on the feature branch; CI and runtime verification are pending.
+
 ## Acceptance gates
 
 - No manual natural-language requirement is required.
