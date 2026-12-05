@@ -590,6 +590,27 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertNotIn(".click(", block)
         self.assertNotIn("dispatchEvent(", block)
 
+    def test_structural_quality_rejects_title_only_capture(self):
+        from tools.zhixu_website_worker import assess_page_structural_quality
+        result = assess_page_structural_quality({"title": "成长档案", "metadata": {"title": "成长档案"}})
+        self.assertEqual(result["level"], "incomplete")
+        self.assertLess(result["score"], 25)
+
+    def test_structural_quality_accepts_meaningful_page_evidence(self):
+        from tools.zhixu_website_worker import assess_page_structural_quality
+        result = assess_page_structural_quality({
+            "title": "成长档案",
+            "metadata": {"headings": ["成长"], "sections": ["成长档案"],
+                         "text_blocks": ["介绍", "等级", "成长记录"]}
+        })
+        self.assertEqual(result["level"], "usable")
+        self.assertGreaterEqual(result["score"], 25)
+
+    def test_structural_quality_preserves_existing_incomplete_finding(self):
+        from tools.zhixu_website_worker import assess_page_structural_quality
+        record = {"title": "页面", "quality": {"level": "poor", "reason": "页面未渲染"}}
+        self.assertEqual(assess_page_structural_quality(record)["reason"], "页面未渲染")
+
     def test_worker_reports_page_level_capture_quality_reasons(self):
         source = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")
         self.assertIn("def summarize_capture_diagnostics(records)", source)
