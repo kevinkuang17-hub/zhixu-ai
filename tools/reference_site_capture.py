@@ -1530,6 +1530,30 @@ async def _page_inventory(
                     "label": redact_text(item.get("label", ""))[:120],
                 })
     raw_links = normalized_links
+    # SPA router controls are navigation evidence too: queue only explicit route
+    # attributes discovered inside semantic navigation landmarks, never click them.
+    route_links = []
+    for landmark in observed.get("navigation") or []:
+        for item in landmark.get("links") or []:
+            raw_route = item.get("href") or ""
+            try:
+                route_url = normalize_url(raw_route)
+            except ValueError:
+                continue
+            if origin(route_url) != origin(url) or not allowed_url(route_url, allow, prefixes):
+                continue
+            route_links.append({
+                "href": route_url,
+                "label": redact_text(item.get("label") or "")[:120],
+                "role": "navigation_route",
+                "href_source": item.get("href_source") or "unknown",
+                "pagination": False,
+                "discovery_source": "semantic_navigation_route",
+            })
+    merged_links = {item["href"]: item for item in raw_links}
+    for item in route_links:
+        merged_links.setdefault(item["href"], item)
+    raw_links = list(merged_links.values())[:500]
     observed["_queue_links"] = [item["href"] for item in raw_links]
     observed["pagination_links"] = [
         {"href": item["href"], "label": item.get("label", "")}
