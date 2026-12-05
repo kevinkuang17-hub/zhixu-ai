@@ -1925,13 +1925,15 @@ async def collect(args):
                     "html_document": html_document,
                     "source_payload_suspected": source_payload,
                 }
-                substantive = body_visible and html_document and not source_payload and (
-                    structure_counts["headings"] >= 1
-                    or structure_counts["sections"] >= 2
-                    or structure_counts["controls"] >= 2
-                    or structure_counts["assets"] >= 2
-                    or structure_counts["links"] >= 1
-                    or (structure_counts["text_blocks"] >= 1 and body_text_length >= 80)
+                substantive = body_visible and (
+                    html_document and not source_payload and (
+                        structure_counts["headings"] >= 1
+                        or structure_counts["sections"] >= 2
+                        or structure_counts["controls"] >= 2
+                        or structure_counts["assets"] >= 2
+                        or structure_counts["links"] >= 1
+                        or (structure_counts["text_blocks"] >= 1 and body_text_length >= 80)
+                    )
                 )
                 if substantive:
                     quality_reason = ""
