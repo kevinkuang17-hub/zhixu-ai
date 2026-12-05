@@ -331,3 +331,12 @@ The user should not have to write a natural-language collection brief for ordina
 - Inventory visible and hidden dialog/modal/menu containers and native details disclosures, without activating controls.
 - Record visibility, hidden/display state, framework state, expanded/open state, heading/label and control counts; bounded to 100 candidates.
 - Closed states are not opened automatically. Regression coverage added. Authorized browser runtime acceptance pending.
+
+
+## WSI-23 batch — page asset-to-DOM association (2026-12-05)
+
+- Associate each observed image/video/audio/source element and CSS background with a bounded, page-local DOM path and nearest semantic container context.
+- Record parent tag, role and nearby heading to help distinguish repeated images, decorative assets and pet/item media belonging to a section.
+- DOM paths are positional hints for comparison, not stable cross-version IDs; heading/context and URL provenance remain separate evidence.
+- Keep the existing 1,000 media-node and six-ancestor bounds. Metadata only: no downloads, clicks, form reads or authorization expansion.
+- CI and authorized-browser runtime acceptance pending.

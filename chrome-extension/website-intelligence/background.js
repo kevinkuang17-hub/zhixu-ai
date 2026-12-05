@@ -171,6 +171,28 @@ async function wsiReadPage(tabId){
       if(!assetMap.has(key))assetMap.set(key,{kind,asset_type:assetType,url,source_page_url:safeUrl(location.href),...meta});
     };
     const srcsetCandidates=raw=>String(raw||"").split(",").slice(0,12).map(item=>item.trim().split(/\s+/)[0]).filter(Boolean);
+    const assetElementPath=e=>{
+      const parts=[];let node=e;
+      while(node&&node.nodeType===1&&node!==document.documentElement&&parts.length<6){
+        const tag=node.tagName.toLowerCase();
+        let index=1,prev=node.previousElementSibling;
+        while(prev){if(prev.tagName===node.tagName)index++;prev=prev.previousElementSibling}
+        parts.unshift(tag+":nth-of-type("+index+")");
+        node=node.parentElement;
+      }
+      return parts.join(" > ").slice(0,240);
+    };
+    const assetContext=e=>{
+      const scope=e.closest("figure,section,article,[role='region'],li")||e.parentElement;
+      const heading=scope&&scope.querySelector("h1,h2,h3,h4,h5,h6,[role='heading']");
+      const role=scope&&scope.getAttribute("role")||"";
+      return {
+        element_path:assetElementPath(e),
+        parent_tag:scope?scope.tagName.toLowerCase():"",
+        parent_role:redact(role),
+        parent_heading:redact(heading?label(heading):"").slice(0,120)
+      };
+    };
     const assetNodes=[...document.querySelectorAll("img,picture source,video,video source,audio,audio source,source")].slice(0,1000);
     let lazyCandidateCount=0;
     assetNodes.forEach(e=>{
@@ -193,7 +215,8 @@ async function wsiReadPage(tabId){
         intrinsic_height:Number(e.naturalHeight||e.videoHeight)||null,
         loading_hint:e.getAttribute("loading")||"",
         decoding_hint:e.getAttribute("decoding")||"",
-        media_type_hint:e.getAttribute("type")||""
+        media_type_hint:e.getAttribute("type")||"",
+        ...assetContext(e)
       }));
       const srcset=e.getAttribute("srcset")||e.getAttribute("data-srcset")||"";
       if(srcset){
@@ -208,7 +231,7 @@ async function wsiReadPage(tabId){
     [...document.querySelectorAll("body *")].slice(0,1200).forEach(e=>{
       const bg=getComputedStyle(e).backgroundImage||"";
       for(const match of bg.matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/g)){
-        addAsset("css_background",match[1],{asset_type:"image",element:e.tagName.toLowerCase(),selector_hint:redact(e.id||e.className||"",80),source_attribute:"background-image"});
+        addAsset("css_background",match[1],{asset_type:"image",element:e.tagName.toLowerCase(),selector_hint:redact(e.id||e.className||"",80),source_attribute:"background-image",...assetContext(e)});
       }
     });
     const asset_metadata=[...assetMap.values()].slice(0,500);
