@@ -213,6 +213,45 @@ class ReferenceSiteCaptureSafetyTests(unittest.TestCase):
         self.assertEqual(1, diff["summary"]["changed"])
         self.assertEqual("https://example.test/archive", diff["added"][0]["source_url"])
 
+    def test_manifest_diff_detects_asset_moved_between_semantic_components(self):
+        previous = {"records": [{
+            "source_url": "https://example.test/catalog",
+            "title": "Catalog", "sections": [], "controls": [], "links": [],
+            "captured_states": [],
+            "asset_metadata": [{
+                "kind": "image", "asset_type": "image",
+                "url": "https://cdn.example.test/assets/hero.webp",
+                "width": 1200, "height": 600,
+                "component_refs": [{
+                    "component_type": "section",
+                    "component_heading": "Hero banner",
+                    "component_label": "Hero",
+                    "reference_count": 1,
+                }],
+            }],
+        }]}
+        current = {"records": [{
+            "source_url": "https://example.test/catalog",
+            "title": "Catalog", "sections": [], "controls": [], "links": [],
+            "captured_states": [],
+            "asset_metadata": [{
+                "kind": "image", "asset_type": "image",
+                "url": "https://cdn.example.test/assets/hero.webp",
+                "width": 1200, "height": 600,
+                "component_refs": [{
+                    "component_type": "section",
+                    "component_heading": "Footer promotion",
+                    "component_label": "Footer",
+                    "reference_count": 1,
+                }],
+            }],
+        }]}
+        diff = CAPTURE.compare_manifests(current, previous)
+        self.assertEqual(1, diff["summary"]["changed"])
+        changed = diff["changed"][0]
+        self.assertEqual("Footer promotion", changed["added_asset_components"][0]["component_heading"])
+        self.assertEqual("Hero banner", changed["removed_asset_components"][0]["component_heading"])
+
     def test_task_generation_marks_uncaptured_reference_as_not_ready(self):
         manifest = {"records": [{
             "source_url": "https://example.test/pet",
