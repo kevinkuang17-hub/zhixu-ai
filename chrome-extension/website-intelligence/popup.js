@@ -35,7 +35,8 @@ function waitForTabComplete(tabId,timeoutMs=25000){
 }
 async function navigateTab(url){
   const pending=waitForTabComplete(activeTab.id);
-  await chrome.tabs.update(activeTab.id,{url,active:false});
+  try{await chrome.tabs.update(activeTab.id,{url,active:false});}
+  catch(error){pending.catch(()=>{});throw error;}
   await pending;
 }
 async function captureCurrentPage(){
