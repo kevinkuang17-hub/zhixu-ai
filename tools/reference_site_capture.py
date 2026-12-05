@@ -163,6 +163,26 @@ def _capture_checkpoint_scope(args, start, allow, prefixes, resource_scopes=None
     }
 
 
+def _normalize_frontier_audit(value):
+    """Validate and bound persisted crawl-frontier counters before resuming."""
+    allowed_sources = {"sitemap", "navigation", "interaction", "start_url", "unknown"}
+    allowed_reasons = {"depth_limit", "page_limit", "invalid_url", "duplicate", "out_of_scope"}
+    value = value if isinstance(value, dict) else {}
+    def count(raw):
+        try:
+            return max(0, min(10_000_000, int(raw)))
+        except (TypeError, ValueError, OverflowError):
+            return 0
+    raw_sources = value.get("by_source") if isinstance(value.get("by_source"), dict) else {}
+    raw_rejected = value.get("rejected") if isinstance(value.get("rejected"), dict) else {}
+    return {
+        "candidate_count": count(value.get("candidate_count")),
+        "queued_count": count(value.get("queued_count")),
+        "by_source": {key: count(raw_sources.get(key)) for key in allowed_sources if key in raw_sources},
+        "rejected": {key: count(raw_rejected.get(key)) for key in allowed_reasons if key in raw_rejected},
+    }
+
+
 def _load_capture_checkpoint(path, expected_scope, allow, prefixes, max_pages, max_depth):
     """Load only a checkpoint matching this exact authorized crawl configuration."""
     checkpoint_path = Path(path)
@@ -238,6 +258,7 @@ def _load_capture_checkpoint(path, expected_scope, allow, prefixes, max_pages, m
             "visited": visited,
             "queued": queued,
             "records": records,
+            "frontier_audit": _normalize_frontier_audit(payload.get("frontier_audit")),
         }
     except (OSError, TypeError, ValueError, json.JSONDecodeError):
         return None
@@ -260,7 +281,7 @@ def _record_frontier_decision(audit: dict, decision: str, source: str) -> None:
         rejected[decision] = int(rejected.get(decision, 0)) + 1
 
 
-def _save_capture_checkpoint(path, scope, queue, visited, queued, records):
+def _save_capture_checkpoint(path, scope, queue, visited, queued, records, frontier_audit=None):
     """Atomically persist the crawl frontier and completed page inventory."""
     checkpoint_path = Path(path)
     checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
@@ -272,6 +293,7 @@ def _save_capture_checkpoint(path, scope, queue, visited, queued, records):
         "visited": sorted(visited),
         "queued": sorted(queued),
         "records": records,
+        "frontier_audit": _normalize_frontier_audit(frontier_audit),
         "saved_at": datetime.now(timezone.utc).isoformat(),
     }
     temporary_path.write_text(
@@ -1716,6 +1738,7 @@ async def collect(args):
             visited = checkpoint["visited"]
             queued = checkpoint["queued"]
             records = checkpoint["records"]
+            frontier_audit = checkpoint.get("frontier_audit") or frontier_audit
             resumed = True
             _restore_checkpoint_screenshots(records, out)
     resumed_pages = len(records) if resumed else 0
@@ -1723,7 +1746,8 @@ async def collect(args):
     def save_checkpoint():
         if checkpoint_path:
             _save_capture_checkpoint(
-                checkpoint_path, checkpoint_scope, queue, visited, queued, records
+                checkpoint_path, checkpoint_scope, queue, visited, queued, records,
+                frontier_audit=frontier_audit,
             )
 
     def enqueue_discovered(candidate_url: str, depth: int, parent_url: str = "", source: str = "navigation") -> bool:
