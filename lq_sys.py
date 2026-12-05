@@ -46,6 +46,17 @@ from zhixu_website_intelligence import normalize_origin, normalize_path_prefixes
 
 app = A.app
 log = A.log
+
+@app.route('/api/version', methods=['GET'])
+def zhixu_version_api():
+    """Expose the running application version for release and deployment verification."""
+    return jsonify(
+        ok=True,
+        name='知序 AI',
+        version=str(getattr(A, 'VERSION', 'dev')),
+        git_commit=os.environ.get('ZHIXU_GIT_COMMIT', ''),
+    )
+
 # 回归 / 老代码按 A.xxx 找这几个登录相关函数（在 CRM 里它们和业务代码在同一个模块）
 
 APP_NAME = '知序 AI'
