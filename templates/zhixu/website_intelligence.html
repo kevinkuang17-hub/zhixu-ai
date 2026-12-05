@@ -31,6 +31,15 @@
 .wsi-progress{height:7px;min-width:90px;overflow:hidden;border-radius:999px;background:var(--border);margin-top:5px}
 .wsi-progress span{display:block;height:100%;background:var(--primary);border-radius:999px}
 .wsi-message{min-height:20px;margin:10px 0 0;color:var(--ink-soft);font-size:12px}
+.wsi-preflight{margin-top:10px;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+.wsi-preflight[hidden]{display:none!important}
+.wsi-preflight-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.wsi-preflight-head b{font-size:12px;color:var(--ink)}
+.wsi-preflight-state{display:inline-block;padding:3px 8px;border-radius:999px;background:var(--primary-soft);color:var(--primary);font-size:11px;font-weight:800}
+.wsi-preflight-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 12px}
+.wsi-preflight-item{min-width:0;font-size:11px;line-height:1.5;color:var(--ink-soft);overflow-wrap:anywhere}
+.wsi-preflight-item b{display:block;color:var(--ink-muted);font-size:10px;font-weight:700}
+@media(max-width:600px){.wsi-preflight-grid{grid-template-columns:1fr}}
 .wsi-bottom{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:16px 0 8px}
 @media(max-width:850px){.wsi-grid{grid-template-columns:1fr}}
 @media(max-width:600px){.wsi-wrap{padding:12px}.wsi-hero{padding:17px}.wsi-row{grid-template-columns:1fr}}
@@ -46,8 +55,8 @@
     <br>仅允许管理员登记明确授权的 HTTPS 公网站点和路径；不绕过登录、验证码或访问限制，不下载第三方源代码或素材文件。
   </div>
   <section class="wsi-panel mt-3">
-    <h3>自然语言采集需求（自动识别）</h3>
-    <p class="wsi-help">输入任意经授权网站的入口 URL 即可。系统根据实际页面内容自动识别栏目、功能模块、导航、页面层级和资源，不需要填写采集需求，也不使用 OurTeacher 固定模块模板。仅采集已登记授权的 HTTPS 域名与路径范围。</p>
+    <h3>URL 自动识别与采集计划</h3>
+    <p class="wsi-help">输入网站入口 URL，系统先解析域名、路径并核对授权登记和路径白名单；授权通过后才创建采集任务。页面栏目、功能模块、导航、页面层级和资源清单会在实际采集后根据页面证据自动生成，不需要填写自然语言需求，也不使用 OurTeacher 固定模块模板。</p>
     <p class="wsi-help">首批验收参考入口：OurTeacher 宠物首页 <code>/next/chat</code>、成长档案 <code>/uploads/pet_view_0713</code>。这些仅是验收样例；其他网站同样使用本引擎，按各自页面内容动态识别。</p>
     <form id="wsi-plan-form" class="wsi-form">
       <label>目标网站入口 URL<input name="site_url" type="url" placeholder="https://www.example.com/" required maxlength="2048"></label>
@@ -59,6 +68,7 @@
       <label class="wsi-check"><input name="demo_data_confirmed" type="checkbox" required><span>确认本次授权采集范围不包含真实学生、家长或教师个人信息；截图默认关闭。</span></label>
       <div class="wsi-actions"><button class="btn btn-primary btn-sm" type="submit">自动识别并开始采集</button></div>
       <div id="wsi-plan-result" class="wsi-help" aria-live="polite"></div>
+      <div id="wsi-url-preflight" class="wsi-preflight" role="status" aria-live="polite" hidden></div>
     </form>
   </section>
   <div class="wsi-grid">
@@ -165,6 +175,28 @@
     say('已填入发现的关联网站。请核实授权依据、路径范围和测试数据声明后，手动提交登记。',false);
   }
   const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  function renderUrlPreflight(url,state,detail,pages,depth){
+    const panel=document.getElementById('wsi-url-preflight');
+    const safeAddress=url.origin+url.pathname;
+    panel.hidden=false;
+    panel.innerHTML='<div class="wsi-preflight-head"><b>URL 识别与授权预检</b><span class="wsi-preflight-state">'+esc(state)+'</span></div>'+
+      '<div class="wsi-preflight-grid">'+
+      '<div class="wsi-preflight-item"><b>识别的网站源</b>'+esc(url.origin)+'</div>'+
+      '<div class="wsi-preflight-item"><b>入口路径</b>'+esc(url.pathname||'/')+'</div>'+
+      '<div class="wsi-preflight-item"><b>采集入口</b>'+esc(safeAddress)+'</div>'+
+      '<div class="wsi-preflight-item"><b>计划上限</b>'+esc(pages)+' 页 · 深度 '+esc(depth)+'</div>'+
+      '<div class="wsi-preflight-item"><b>执行方式</b>公开页面使用独立 Worker；需要登录时使用 Chrome 登录态扩展</div>'+
+      '<div class="wsi-preflight-item"><b>授权规则</b>仅使用已登记 origin 与路径前缀，不自动扩大范围</div>'+
+      '</div><p class="wsi-help mt-2 mb-0">'+esc(detail)+'</p>';
+  }
+  function safePlanUrl(url){
+    const clean=new URL(url.href);
+    [...clean.searchParams.keys()].forEach(key=>{
+      if(/password|passwd|token|secret|authorization|cookie|session|email|phone|student|parent|teacher|guardian|csrf|credential|account|user_id|(^id$|_id$)/i.test(key))clean.searchParams.delete(key);
+    });
+    clean.hash='';
+    return clean.href;
+  }
   const say=(value,bad)=>{message.textContent=value;message.style.color=bad?'#b42318':'';};
   async function api(url,method='GET',data){
     const options={method,headers:{'Accept':'application/json'}};
@@ -213,29 +245,45 @@
     const button=form.querySelector('button[type="submit"]');
     try{
       if(!raw || /\s/.test(raw)) throw new Error('网站入口 URL 含有空格或换行。');
-      const url=new URL(raw);
-      if(url.protocol!=='https:' || url.username || url.password) throw new Error('仅支持 HTTPS 网站入口，不接受 URL 内嵌账号密码。');
+      const parsed=new URL(raw);
+      if(parsed.protocol!=='https:' || parsed.username || parsed.password) throw new Error('仅支持 HTTPS 网站入口，不接受 URL 内嵌账号密码。');
       if(data.get('demo_data_confirmed')!=='on') throw new Error('请先确认本次授权采集范围不包含真实学生、家长或教师个人信息。');
+      const url=new URL(safePlanUrl(parsed));
       const pages=Math.max(1,Math.min(100,Number(data.get('max_pages')||30)));
       const depth=Math.max(0,Math.min(5,Number(data.get('max_depth')||3)));
-      const target=targetRecords.find(item=>item.origin===url.origin && item.is_usable);
+      const existingTarget=targetRecords.find(item=>item.origin===url.origin);
+      const target=existingTarget&&existingTarget.is_usable?existingTarget:null;
       const pathAllowed=target&&(target.path_prefixes||[]).some(prefix=>prefix==='/' || url.pathname===prefix || url.pathname.startsWith(prefix.endsWith('/')?prefix:prefix+'/'));
-      if(!target){
+      if(existingTarget&&!existingTarget.is_usable){
         pendingAutoPlan={url:url.href,max_pages:pages,max_depth:depth,probe_interactions:data.get('probe_interactions')==='on'};
         document.querySelector('#wsi-target-form [name="origin"]').value=url.origin;
         document.querySelector('#wsi-target-form [name="path_prefixes"]').value=url.pathname&&url.pathname!=='/'?url.pathname:'/';
         document.querySelector('#wsi-target-form [name="initial_start_url"]').value=url.href;
         document.querySelector('#wsi-target-form [name="demo_data_confirmed"]').checked=true;
         document.querySelector('#wsi-target-form [name="authorization_note"]').focus();
-        result.textContent='已识别网站入口：'+url.origin+'。这是新站点，需要先完成授权登记；提交授权依据后，系统会按刚才的页面上限和发现深度自动创建完整采集任务。';
+        renderUrlPreflight(url,'已登记 · 需重新授权','该域名已有登记记录，但当前授权已过期或停用。请重新核实授权依据与路径范围；提交后系统会恢复该登记并创建首次任务。',pages,depth);
+        result.textContent='该站点不是新站点；需要重新确认授权后才能继续。';
+        return;
+      }
+      if(!existingTarget){
+        pendingAutoPlan={url:url.href,max_pages:pages,max_depth:depth,probe_interactions:data.get('probe_interactions')==='on'};
+        document.querySelector('#wsi-target-form [name="origin"]').value=url.origin;
+        document.querySelector('#wsi-target-form [name="path_prefixes"]').value=url.pathname&&url.pathname!=='/'?url.pathname:'/';
+        document.querySelector('#wsi-target-form [name="initial_start_url"]').value=url.href;
+        document.querySelector('#wsi-target-form [name="demo_data_confirmed"]').checked=true;
+        document.querySelector('#wsi-target-form [name="authorization_note"]').focus();
+        renderUrlPreflight(url,'新站点 · 需授权登记','这是尚未登记的 origin。系统不会先访问该网站；请先提供授权依据并确认路径范围，登记成功后才会创建采集任务。',pages,depth);
+        result.textContent='已识别新网站入口：'+url.origin+'。请先完成授权登记，之后自动创建采集任务。';
         return;
       }
       if(!pathAllowed){
         pendingAutoPlan=null;
+        renderUrlPreflight(url,'已登记 · 路径超出授权范围','该域名已登记，但入口路径不在允许前缀内。请由管理员明确扩展授权路径后重新提交；系统不会自动扩大范围。',pages,depth);
         throw new Error('该域名已登记，但当前 URL 不在已授权路径范围内。请先由管理员扩展该站点的授权路径，再重新采集；系统不会自动扩大授权范围。');
       }
+      renderUrlPreflight(url,'已授权 · 可以创建任务','URL 已通过 origin 与路径前缀检查。系统将按本计划创建公开页面 Worker 任务；若页面必须登录，请使用 Chrome 扩展的登录态采集模式。',pages,depth);
       button.disabled=true;
-      result.textContent='已识别 '+url.href+'，正在创建自动采集任务……';
+      result.textContent='已识别 '+url.origin+url.pathname+'，正在创建自动采集任务……';
       const created=await api('/api/admin/website-intelligence/jobs','POST',{
         target_id:target.id,start_url:url.href,max_pages:pages,max_depth:depth,
         probe_interactions:data.get('probe_interactions')==='on',
