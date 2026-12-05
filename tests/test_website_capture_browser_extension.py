@@ -569,8 +569,8 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
             return result
         nodes = {node["url"]: node for node in flatten(tree)}
         self.assertEqual(len(records), len(nodes))
-        self.assertEqual("root", nodes["https://example.test/a"]["relationship_status"])
-        self.assertEqual("invalid_parent_order", nodes["https://example.test/b"]["relationship_status"])
+        self.assertEqual("invalid_parent_order", nodes["https://example.test/a"]["relationship_status"])
+        self.assertEqual("linked", nodes["https://example.test/b"]["relationship_status"])
         self.assertEqual("missing_parent", nodes["https://example.test/c"]["relationship_status"])
         self.assertEqual("linked", nodes["https://example.test/d"]["relationship_status"])
         self.assertEqual("linked", nodes["https://example.test/e"]["relationship_status"])
