@@ -64,6 +64,17 @@ The user should not have to write a natural-language collection brief for ordina
 - Added generic-site regression tests proving the structural labels come from observed page structure and do not require OurTeacher-specific categories.
 - This batch is **not yet CI-verified, merged, deployed, or live-site accepted**. The labels are deterministic structural heuristics, not an LLM or semantic understanding claim.
 
+## WSI-03 batch — authorized Chrome multi-page traversal
+
+- Added an admin-only scope lookup endpoint that returns only an active, unexpired target's registered path prefixes for the requested HTTPS origin.
+- The extension retrieves that scope through the existing first-party administrator session; it does not read or export cookies, browser storage, passwords, or tokens.
+- Reworked the extension flow into a bounded breadth-first traversal of visible same-origin links, with a user-selectable page cap of 5, 10, or 20.
+- Every candidate URL is checked against the server-returned path prefixes before navigation. Cross-origin URLs and identifier-like path segments are skipped; query parameters associated with sensitive data are removed.
+- Each page is submitted through the existing server-side capture endpoint, which independently revalidates authorization and persists a separate MySQL page/job record.
+- The traversal uses the user's current tab and attempts to restore its original URL at the end. Keep the extension popup open during the run.
+- Added tests for admin-only scope lookup, bounded traversal, origin/path checks, no browser storage access, and page-limit UI.
+- This batch is **not yet CI-verified, merged, deployed, or live-site accepted**. Same-origin activeTab permission behavior, popup lifetime during longer crawls, runtime restoration and per-page MySQL persistence require Chrome end-to-end validation.
+
 ## Acceptance gates
 
 - No manual natural-language requirement is required.
