@@ -363,3 +363,12 @@ The user should not have to write a natural-language collection brief for ordina
 - Display asset type, intrinsic dimensions, load/visibility status, alt text, nearest semantic heading/role, bounded DOM path hint and source attribute in capture results.
 - Keep review metadata-only; no asset preview, binary download or third-party asset copying.
 - Regression coverage added. Production admin UI acceptance remains pending.
+
+
+## WSI-26 batch — crawl frontier discovery audit (2026-12-05)
+
+- Count discovered URL candidates by source (sitemap, navigation, safe interaction) and decision (queued, depth limit, page limit, invalid URL, duplicate, out of authorized scope).
+- Include explicit max-page and max-depth limits in the manifest so administrators can distinguish undiscovered pages from pages intentionally excluded by limits.
+- Never persist rejected URLs or query strings in the audit; keep counters only.
+- Add deterministic helper tests. No schema change.
+- CI and authorized-site runtime acceptance pending.
