@@ -84,6 +84,7 @@ The user should not have to write a natural-language collection brief for ordina
 - Added pause-on-error behavior and an explicit stop control. Each page is checkpointed after its existing server-side upload succeeds.
 - Existing server-side authorization is rechecked for scope lookup and every page upload; no cookie or browser storage export was introduced.
 - Added contract tests for storage, alarms, resume, status and stop wiring.
+- Updated CI concurrency so a newer pull-request validation does not cancel an in-progress WSI acceptance run; the prior run was cancelled before a complete result could be recorded.
 - This batch is **not yet CI-verified, merged, deployed, or Chrome-runtime accepted**. MV3 alarm timing, service-worker suspension, activeTab permission across navigation, browser restart recovery and actual MySQL page persistence must be validated in Chrome before claiming production readiness.
 
 ## Acceptance gates
