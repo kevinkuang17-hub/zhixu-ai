@@ -4040,6 +4040,35 @@ def website_intelligence_results_page(job_id):
     feature_gap_available = bool(
         feature_gap_key and _wsi_artifact_file(feature_gap_key)
     )
+    feature_gap_tasks_available = False
+    feature_gap_target_job_id = None
+    feature_gap_task_count = 0
+    if feature_gap_available:
+        try:
+            report_artifact = _wsi_artifact_file(feature_gap_key)
+            with open(os.path.join(report_artifact[0], report_artifact[1]), 'r', encoding='utf-8') as handle:
+                gap_report = json.load(handle)
+            comparison = gap_report.get('comparison') if isinstance(gap_report, dict) else {}
+            target_job_key = str((comparison or {}).get('target_job_key') or '')
+            if re.fullmatch(r'[A-Z0-9][A-Z0-9._-]{1,39}', target_job_key):
+                target_job = ZhixuWebsiteCaptureJob.query.filter_by(job_key=target_job_key).first()
+                if target_job is not None and target_job.status == 'succeeded':
+                    gap_tasks_key = (
+                        'comparisons/' + job.job_key
+                        + '/feature_gap_tasks_' + target_job.job_key + '.json'
+                    )
+                    gap_tasks_artifact = _wsi_artifact_file(gap_tasks_key)
+                    if gap_tasks_artifact:
+                        with open(os.path.join(gap_tasks_artifact[0], gap_tasks_artifact[1]), 'r', encoding='utf-8') as handle:
+                            gap_tasks_payload = json.load(handle)
+                        if isinstance(gap_tasks_payload, dict) and isinstance(gap_tasks_payload.get('tasks'), list):
+                            feature_gap_tasks_available = True
+                            feature_gap_target_job_id = target_job.id
+                            feature_gap_task_count = len(gap_tasks_payload['tasks'])
+        except (OSError, TypeError, ValueError):
+            feature_gap_tasks_available = False
+
+
     version_diff = None
     version_diff_key = (
         job.manifest_key.rsplit('/', 1)[0] + '/version_diff.json'
@@ -4100,6 +4129,9 @@ def website_intelligence_results_page(job_id):
         manifest_available=manifest_available,
         development_tasks_available=development_tasks_available,
         feature_gap_available=feature_gap_available,
+        feature_gap_tasks_available=feature_gap_tasks_available,
+        feature_gap_target_job_id=feature_gap_target_job_id,
+        feature_gap_task_count=feature_gap_task_count,
         capture_report_available=capture_report_available,
         version_diff=version_diff,
         comparison_jobs=comparison_jobs,
@@ -4237,13 +4269,21 @@ def website_intelligence_compare_jobs(job_id, target_job_id):
     try:
         source_manifest = load_job_manifest(source_job)
         target_manifest = load_job_manifest(target_job)
-        from tools.reference_site_capture import compare_site_features
+        from tools.reference_site_capture import compare_site_features, generate_feature_gap_tasks
         report = compare_site_features(source_manifest, target_manifest)
         report['comparison'] = {
             'source_job_key': source_job.job_key,
             'source_origin': source_job.target.origin if source_job.target else '',
             'target_job_key': target_job.job_key,
             'target_origin': target_job.target.origin if target_job.target else '',
+        }
+        gap_tasks_payload = generate_feature_gap_tasks(
+            report, source_job.job_key, target_job.job_key
+        )
+        gap_tasks_filename = 'feature_gap_tasks_' + target_job.job_key + '.json'
+        report['development_tasks'] = {
+            'task_count': gap_tasks_payload.get('task_count', 0),
+            'task_file': gap_tasks_filename,
         }
         artifact_root = os.path.realpath(os.environ.get('WSI_ARTIFACT_DIR') or '/data/wsi')
         report_dir = os.path.realpath(os.path.join(
@@ -4255,6 +4295,11 @@ def website_intelligence_compare_jobs(job_id, target_job_id):
         report_dir = os.path.realpath(report_dir)
         if os.path.commonpath([artifact_root, report_dir]) != artifact_root:
             raise ValueError('invalid_report_directory')
+        gap_tasks_path = os.path.join(report_dir, gap_tasks_filename)
+        gap_tasks_temp_path = gap_tasks_path + '.tmp'
+        with open(gap_tasks_temp_path, 'w', encoding='utf-8') as handle:
+            json.dump(gap_tasks_payload, handle, ensure_ascii=False, indent=2)
+        os.replace(gap_tasks_temp_path, gap_tasks_path)
         report_path = os.path.join(report_dir, 'feature_gap_report.json')
         temp_path = report_path + '.tmp'
         with open(temp_path, 'w', encoding='utf-8') as handle:
@@ -4536,6 +4581,153 @@ def website_intelligence_feature_gap_download(job_id):
     return response
 
 
+
+@app.route('/admin/website-intelligence/jobs/<int:source_job_id>/compare/<int:target_job_id>/feature-gap-tasks')
+@login_required
+def website_intelligence_feature_gap_tasks_download(source_job_id, target_job_id):
+    if current_user.role != 'admin':
+        abort(403)
+    source_job = db.session.get(ZhixuWebsiteCaptureJob, source_job_id)
+    target_job = db.session.get(ZhixuWebsiteCaptureJob, target_job_id)
+    if (
+        source_job is None or target_job is None or source_job.id == target_job.id
+        or source_job.status != 'succeeded' or target_job.status != 'succeeded'
+    ):
+        abort(404)
+    task_key = (
+        'comparisons/' + source_job.job_key
+        + '/feature_gap_tasks_' + target_job.job_key + '.json'
+    )
+    artifact = _wsi_artifact_file(task_key)
+    if not artifact:
+        abort(404)
+    response = send_from_directory(
+        artifact[0], artifact[1], mimetype='application/json',
+        as_attachment=True,
+        download_name=source_job.job_key + '-' + target_job.job_key + '-feature-gap-tasks.json',
+        max_age=0
+    )
+    response.headers['Cache-Control'] = 'private, no-store'
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    return response
+
+
+@app.route('/admin/website-intelligence/jobs/<int:source_job_id>/compare/<int:target_job_id>/sync-feature-gap-tasks', methods=['POST'])
+@login_required
+def website_intelligence_sync_feature_gap_tasks(source_job_id, target_job_id):
+    if current_user.role != 'admin':
+        abort(403)
+    source_job = db.session.get(ZhixuWebsiteCaptureJob, source_job_id)
+    target_job = db.session.get(ZhixuWebsiteCaptureJob, target_job_id)
+    if (
+        source_job is None or target_job is None or source_job.id == target_job.id
+        or source_job.status != 'succeeded' or target_job.status != 'succeeded'
+    ):
+        abort(404)
+    task_key = (
+        'comparisons/' + source_job.job_key
+        + '/feature_gap_tasks_' + target_job.job_key + '.json'
+    )
+    artifact = _wsi_artifact_file(task_key)
+    if not artifact:
+        flash('两站功能差异研发任务文件不存在，请先重新执行对比。', 'warning')
+        return redirect(url_for('website_intelligence_results_page', job_id=source_job.id))
+    try:
+        with open(os.path.join(artifact[0], artifact[1]), 'r', encoding='utf-8') as handle:
+            payload = json.load(handle)
+        proposals = payload.get('tasks') if isinstance(payload, dict) else None
+        if (
+            not isinstance(proposals, list) or len(proposals) > 500
+            or payload.get('source_job_key') != source_job.job_key
+            or payload.get('target_job_key') != target_job.job_key
+        ):
+            raise ValueError('invalid_feature_gap_task_list')
+    except (OSError, TypeError, ValueError):
+        flash('两站功能差异研发任务文件无效，未导入任何任务。', 'danger')
+        return redirect(url_for('website_intelligence_results_page', job_id=source_job.id))
+
+    created, skipped, invalid = 0, 0, 0
+    allowed_fields = {'page_mapping', 'headings', 'sections', 'navigation', 'controls', 'assets', 'modules'}
+    for proposal in proposals:
+        if not isinstance(proposal, dict):
+            invalid += 1
+            continue
+        proposed_key = str(proposal.get('task_id') or '').strip()
+        title = str(proposal.get('title') or '').strip()
+        source_url = str(proposal.get('source_url') or '').strip()
+        target_url = str(proposal.get('target_url') or '').strip()
+        gap_field = str(proposal.get('gap_field') or '').strip()
+        if (
+            not re.fullmatch(r'[A-Z0-9][A-Z0-9._-]{1,39}', proposed_key)
+            or not title or not source_url.startswith(('http://', 'https://'))
+            or (target_url and not target_url.startswith(('http://', 'https://')))
+            or gap_field not in allowed_fields
+        ):
+            invalid += 1
+            continue
+        if ZhixuEngineeringTask.query.filter_by(task_key=proposed_key).first():
+            skipped += 1
+            continue
+        expected_features = proposal.get('expected_features')
+        if not isinstance(expected_features, list):
+            expected_features = []
+        expected_features = list(dict.fromkeys(
+            str(item).strip()[:200] for item in expected_features
+            if isinstance(item, str) and item.strip()
+        ))[:25]
+        evidence = proposal.get('evidence') if isinstance(proposal.get('evidence'), dict) else {}
+        criteria = proposal.get('acceptance_criteria')
+        if not isinstance(criteria, list):
+            criteria = []
+        criteria_text = '\n'.join(
+            '- ' + str(item).strip()[:500] for item in criteria if str(item).strip()
+        )[:8000]
+        description = '\n'.join([
+            '来源：网站智能采集中心两站差异分析',
+            '采集任务：' + source_job.job_key,
+            '目标采集任务：' + target_job.job_key,
+            '来源页面：' + source_url[:1000],
+            '目标页面：' + target_url[:1000],
+            '差异字段：' + gap_field,
+            '预期差异：' + json.dumps(expected_features, ensure_ascii=False, separators=(',', ':')),
+            '匹配置信度：' + str(proposal.get('match_confidence') or 0),
+            '问题依据：' + str(proposal.get('reason') or '')[:1500],
+            '差异证据：' + json.dumps(evidence, ensure_ascii=False)[:2500],
+        ])[:8000]
+        priority = str(proposal.get('priority') or 'P2').upper()
+        if priority not in ('P0', 'P1', 'P2', 'P3'):
+            priority = 'P2'
+        db.session.add(ZhixuEngineeringTask(
+            task_key=proposed_key,
+            title=title[:180],
+            description=description,
+            module_id='website_intelligence',
+            priority=priority,
+            status='proposed',
+            acceptance_criteria=criteria_text,
+            evidence_url=url_for('website_intelligence_results_page', job_id=source_job.id),
+            created_by=current_user.id,
+            updated_by=current_user.id,
+        ))
+        created += 1
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        flash('导入时发生并发重复，请刷新工程任务中心后重试；本次事务已回滚。', 'warning')
+        return redirect(url_for('website_intelligence_results_page', job_id=source_job.id))
+    A.audit(
+        'import', 'engineering', target=source_job.job_key,
+        detail='两站差异研发任务导入：目标 %s；新增 %s，重复跳过 %s，无效 %s' % (
+            target_job.job_key, created, skipped, invalid
+        )
+    )
+    flash('两站差异任务同步完成：新增 %s 项，重复跳过 %s 项，无效 %s 项。' % (
+        created, skipped, invalid
+    ), 'success')
+    return redirect(url_for('website_intelligence_results_page', job_id=source_job.id))
+
+
 @app.route('/admin/website-intelligence/jobs/<int:job_id>/development-tasks')
 @login_required
 def website_intelligence_development_tasks_download(job_id):
@@ -4779,14 +4971,51 @@ def engineering_task_transition_api(task_id):
         if source_job is None or source_job.status != 'succeeded' or source_job.target is None:
             db.session.rollback()
             return jsonify(ok=False, error='wsi_source_capture_unavailable',
-                           message='原始采集任务不存在或未成功，不能部署并跳过复验。'), 409
-        source_target = source_job.target
+                           message='原始参考采集任务不存在或未成功，不能启动自动复验。'), 409
+
+        target_job_match = re.search(r'目标采集任务：([A-Z0-9][A-Z0-9._-]{1,39})', row.description or '')
+        baseline_job = source_job
+        requested_url = ''
+        if target_job_match:
+            baseline_job = ZhixuWebsiteCaptureJob.query.filter_by(
+                job_key=target_job_match.group(1)
+            ).first()
+            if baseline_job is None or baseline_job.status != 'succeeded' or baseline_job.target is None:
+                db.session.rollback()
+                return jsonify(ok=False, error='wsi_target_capture_unavailable',
+                               message='目标网站基线采集不存在或未成功，不能启动复验。'), 409
+            field_match = re.search(r'差异字段：([a-z_]+)', row.description or '')
+            gap_field = field_match.group(1) if field_match else ''
+            if gap_field == 'page_mapping' and '页面映射已人工确认：是' not in (row.description or ''):
+                db.session.rollback()
+                return jsonify(ok=False, error='wsi_page_mapping_review_required',
+                               message='该任务的目标页面映射尚未由管理员人工确认。'), 409
+            target_page_match = re.search(r'目标页面：(https?://\\S+)', row.description or '')
+            if not target_page_match:
+                db.session.rollback()
+                return jsonify(ok=False, error='wsi_target_page_mapping_required',
+                               message='缺少明确的目标页面地址，不能对参考网站页面进行错误复验。'), 409
+            requested_url = target_page_match.group(1)
+        else:
+            source_page_match = re.search(r'来源页面：(https?://\\S+)', row.description or '')
+            requested_url = source_page_match.group(1) if source_page_match else source_job.start_url
+
+        source_target = baseline_job.target
         now = A.get_local_now()
         if (not source_target.is_active or getattr(source_target, 'is_deleted', False)
                 or (source_target.authorization_expires_at and source_target.authorization_expires_at < now)):
             db.session.rollback()
             return jsonify(ok=False, error='wsi_target_authorization_unavailable',
-                           message='原网站授权已撤销或过期，请重新取得授权后复验。'), 409
+                           message='待复验目标网站授权已撤销或过期，请重新取得授权后复验。'), 409
+        try:
+            allowed_prefixes = normalize_path_prefixes(json.loads(baseline_job.path_prefixes_json or '[]'))
+            verify_url = normalize_capture_url(requested_url, source_target.origin, allowed_prefixes)
+        except (TypeError, ValueError):
+            verify_url = None
+        if not verify_url:
+            db.session.rollback()
+            return jsonify(ok=False, error='wsi_source_page_out_of_scope',
+                           message='待复验页面不在目标网站当前授权路径范围内，不能自动复验。'), 409
         verify_key = 'WSI-V-' + hashlib.sha256(row.task_key.encode('utf-8')).hexdigest()[:16].upper()
         verification_job = ZhixuWebsiteCaptureJob.query.filter_by(job_key=verify_key).first()
         if verification_job is None:
@@ -4807,12 +5036,12 @@ def engineering_task_transition_api(task_id):
                 created_by_id=current_user.id,
                 start_url=verify_url,
                 path_prefixes_json=json.dumps(allowed_prefixes, ensure_ascii=False),
-                max_pages=int(source_job.max_pages or 30),
-                max_depth=int(source_job.max_depth or 2),
-                probe_interactions=bool(source_job.probe_interactions),
+                max_pages=int(baseline_job.max_pages or 30),
+                max_depth=int(baseline_job.max_depth or 2),
+                probe_interactions=bool(baseline_job.probe_interactions),
                 screenshots_enabled=False,
                 demo_data_confirmed=True,
-                capture_modules_json=source_job.capture_modules_json or '["auto"]',
+                capture_modules_json=baseline_job.capture_modules_json or '["auto"]',
                 trigger_type='task_verify',
                 status='queued', progress_total=0, progress_completed=0,
                 attempt_count=0, created_at=now, updated_at=now
