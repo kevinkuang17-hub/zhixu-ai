@@ -439,3 +439,12 @@ The user should not have to write a natural-language collection brief for ordina
 - Asset licensing/original-substitute review remains mandatory; comparison does not copy or deploy third-party resources.
 - Add regression tests for component-aware feature values and generated acceptance criteria.
 - CI and cross-site live verification pending.
+
+
+## WSI-32 batch — structured component evidence in feature-gap tasks (2026-12-05)
+
+- Cross-site feature comparison now returns structured source/target/missing asset-component evidence (asset type, component type, label/heading and reference counts) without exposing asset URLs.
+- Generated asset-gap tasks retain the structured component evidence so engineering review can identify the exact missing page region, not only a text token.
+- Browser-extension component boundaries now include main/header/footer/navigation/aside/tab/list/group landmarks for parity with Playwright capture.
+- Add tests for source/target component comparison and evidence propagation into task payloads.
+- CI and end-to-end comparison acceptance pending.
