@@ -61,6 +61,8 @@ class WebsiteIntelligenceVerificationReportUITests(unittest.TestCase):
             "report.task_summary.accepted",
             "report.task_summary.candidate_resolved",
             "report.tasks",
+            "report.comparison_summary.matched_pages",
+            "report.comparison_summary.feature_coverage.items()",
             "item.gap_status",
             "item.task_status",
             "人工验收",
