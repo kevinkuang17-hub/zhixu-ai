@@ -618,6 +618,14 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         for token in ("asset_type", "intrinsic_width", "load_status", "visibility_status", "parent_heading", "parent_role", "element_path", "source_attribute"):
             self.assertIn(token, block)
 
+    def test_resumed_crawl_initializes_sitemap_audit_before_optional_discovery(self):
+        source = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
+        init = source.index("    sitemap_seen = set()")
+        resume_gate = source.index("        if not resumed:", init)
+        sitemap_use = source.index('"sitemap_candidates_checked": len(sitemap_seen)', resume_gate)
+        self.assertLess(init, resume_gate)
+        self.assertLess(resume_gate, sitemap_use)
+
     def test_frontier_audit_counts_queued_and_rejected_discovery_without_urls(self):
         from tools.reference_site_capture import _record_frontier_decision
         audit = {"candidate_count": 0, "queued_count": 0, "rejected": {}, "by_source": {}}
