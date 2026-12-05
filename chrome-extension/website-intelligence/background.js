@@ -209,11 +209,51 @@ async function portalGetCaptureScope(origin){
 
 
 async function wsiReadPage(tabId){
-  const [result]=await chrome.scripting.executeScript({target:{tabId},func:()=>{
+  const [result]=await chrome.scripting.executeScript({target:{tabId},func:async()=>{
     const redact=s=>String(s||"").replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi,"[redacted-email]").replace(/(?<!\w)\+?\d[\d ()-]{7,}\d(?!\w)/g,"[redacted-phone]").replace(/\b\d{6,}\b/g,"[redacted-number]").slice(0,160);
-    const safeUrl=(raw,asset=false)=>{try{const u=new URL(raw,location.href);if(u.protocol!=="https:"||(!asset&&u.origin!==location.origin))return null;[...u.searchParams.keys()].forEach(k=>{if(/password|token|secret|authorization|cookie|session|email|phone|student|parent|teacher|user|account|csrf|credential|(^id$|_id$)/i.test(k))u.searchParams.delete(k)});u.hash="";return u.toString()}catch(_){return null}};
+    const safeUrl=(raw,asset=false)=>{
+      try{
+        const u=new URL(raw,location.href);
+        if(u.protocol!=="https:"||(!asset&&u.origin!==location.origin))return null;
+        [...u.searchParams.keys()].forEach(k=>{if(/password|token|secret|authorization|cookie|session|email|phone|student|parent|teacher|user|account|csrf|credential|(^id$|_id$)/i.test(k))u.searchParams.delete(k)});
+        u.hash="";
+        u.pathname=u.pathname.replace(/\/(?:\d{3,}|[0-9a-f]{8}-[0-9a-f-]{27,})(?=\/|$)/ig,"/{id}");
+        return u.toString();
+      }catch(_){return null}
+    };
     const visible=e=>!!(e.getClientRects().length&&getComputedStyle(e).visibility!=="hidden"&&getComputedStyle(e).display!=="none");
     const label=e=>redact(e.getAttribute("aria-label")||e.getAttribute("title")||e.innerText||e.textContent||"");
+    const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+    const originalScrollX=window.scrollX,originalScrollY=window.scrollY;
+    const root=document.documentElement;
+    const originalScrollBehavior=root.style.scrollBehavior;
+    const initialHeight=Math.max(root.scrollHeight,document.body?document.body.scrollHeight:0);
+    const viewportHeight=Math.max(320,window.innerHeight||768);
+    const maxScrollSteps=8;
+    const scrollPositions=[];
+    let maxScrollY=0,observedHeight=initialHeight;
+    try{
+      root.style.scrollBehavior="auto";
+      window.scrollTo(0,0);
+      await delay(160);
+      scrollPositions.push(Math.round(window.scrollY));
+      for(let step=1;step<=maxScrollSteps;step++){
+        observedHeight=Math.max(observedHeight,root.scrollHeight,document.body?document.body.scrollHeight:0);
+        const stepSize=Math.max(320,Math.floor(viewportHeight*0.82));
+        const targetY=Math.min(12000,Math.max(0,observedHeight-viewportHeight),step*stepSize);
+        if(targetY<=maxScrollY)break;
+        window.scrollTo(0,targetY);
+        await delay(180);
+        maxScrollY=Math.max(maxScrollY,Math.round(window.scrollY));
+        scrollPositions.push(maxScrollY);
+      }
+      observedHeight=Math.max(observedHeight,root.scrollHeight,document.body?document.body.scrollHeight:0);
+    }finally{
+      window.scrollTo(originalScrollX,originalScrollY);
+      root.style.scrollBehavior=originalScrollBehavior;
+      await delay(80);
+    }
+
     const headings=[...document.querySelectorAll("h1,h2,h3,[role=heading]")].filter(visible).slice(0,100).map(label).filter(Boolean);
     const sections=[...document.querySelectorAll("main,header,nav,aside,section,article,[role=main],[role=region]")].filter(visible).slice(0,100).map(e=>({tag:e.tagName.toLowerCase(),role:e.getAttribute("role")||"",heading:label(e.querySelector("h1,h2,h3,[role=heading]")||e)}));
     const controls=[...document.querySelectorAll("button,[role=button],[role=tab],[aria-haspopup],[aria-controls],[aria-expanded]")].filter(visible).slice(0,150).map(e=>({tag:e.tagName.toLowerCase(),role:e.getAttribute("role")||"",label:label(e),type:e.getAttribute("type")||"",disabled:!!e.disabled,inside_form:!!e.closest("form"),has_popup:!!e.getAttribute("aria-haspopup"),controls:e.getAttribute("aria-controls")||"",expanded:e.getAttribute("aria-expanded")}));
@@ -221,27 +261,72 @@ async function wsiReadPage(tabId){
     const tabs=[...document.querySelectorAll('[role="tab"],[data-bs-toggle="tab"],[data-toggle="tab"]')].filter(visible).slice(0,80).map(e=>({label:label(e),role:e.getAttribute("role")||"",selected:e.getAttribute("aria-selected")==="true",controls:e.getAttribute("aria-controls")||e.getAttribute("data-bs-target")||e.getAttribute("href")||""}));
     const tab_panels=[...document.querySelectorAll('[role="tabpanel"],.tab-pane.active,[data-state="active"][role="tabpanel"]')].filter(visible).slice(0,60).map(e=>({label:redact(e.getAttribute("aria-label")||""),labelled_by:e.getAttribute("aria-labelledby")||"",heading:label(e.querySelector("h1,h2,h3,h4,[role=heading]")||e),child_count:e.children.length,text_length:(e.innerText||"").trim().length}));
     const expanded=[...document.querySelectorAll('[aria-expanded="true"]')].filter(visible).slice(0,80).map(e=>({label:label(e),controls:e.getAttribute("aria-controls")||"",role:e.getAttribute("role")||""}));
-    const links=[...document.querySelectorAll("a[href],[data-href]")].filter(visible).slice(0,250).map(e=>({href:safeUrl(e.href||e.getAttribute("data-href")||""),label:label(e)})).filter(x=>x.href);
+    const links=[...document.querySelectorAll('a[href],[role="link"][href],[role="link"][data-href],[data-href]')].filter(visible).slice(0,250).map(e=>({href:safeUrl(e.href||e.getAttribute("data-href")||""),label:label(e)})).filter(x=>x.href);
+
     const assetMap=new Map();
-    const addAsset=(kind,raw,meta={})=>{const url=safeUrl(raw,true);if(!url)return;const key=kind+"|"+url;if(!assetMap.has(key))assetMap.set(key,{kind,url,source_page_url:safeUrl(location.href),...meta})};
-    [...document.querySelectorAll("img,picture source,video,video source,audio,audio source,source")].filter(visible).slice(0,500).forEach(e=>{
-      const tag=e.tagName.toLowerCase();addAsset(tag,e.currentSrc||e.src||e.getAttribute("src")||"",{alt:redact(e.getAttribute("alt")||""),poster:safeUrl(e.poster||e.getAttribute("poster")||"",true),srcset:redact(e.getAttribute("srcset")||"",160)});
-      const srcset=e.getAttribute("srcset")||"";srcset.split(",").slice(0,12).forEach(item=>addAsset("srcset",item.trim().split(/\\s+/)[0]||""));
-      if(e.poster)addAsset("video_poster",e.poster);
+    const addAsset=(kind,raw,meta={})=>{
+      const url=safeUrl(raw,true);if(!url)return;
+      const key=kind+"|"+url;
+      if(!assetMap.has(key))assetMap.set(key,{kind,url,source_page_url:safeUrl(location.href),...meta});
+    };
+    const srcsetCandidates=raw=>String(raw||"").split(",").slice(0,12).map(item=>item.trim().split(/\s+/)[0]).filter(Boolean);
+    const assetNodes=[...document.querySelectorAll("img,picture source,video,video source,audio,audio source,source")].filter(visible).slice(0,500);
+    let lazyCandidateCount=0;
+    assetNodes.forEach(e=>{
+      const tag=e.tagName.toLowerCase();
+      const lazyAttrs=["data-src","data-original","data-lazy-src","data-srcset"];
+      if(lazyAttrs.some(name=>!!e.getAttribute(name)))lazyCandidateCount++;
+      const rawCandidates=[e.currentSrc,e.src,e.getAttribute("src"),e.getAttribute("data-src"),e.getAttribute("data-original"),e.getAttribute("data-lazy-src")];
+      rawCandidates.filter(Boolean).slice(0,6).forEach((raw,index)=>addAsset(tag,raw,{
+        alt:redact(e.getAttribute("alt")||""),
+        source_attribute:index===0?"currentSrc":index===1?"src":(["src","data-src","data-original","data-lazy-src"][Math.max(0,index-2)]||"src"),
+        load_status:(tag==="img"?(e.complete?(e.naturalWidth>0?"loaded":"failed"):"pending"):(e.readyState>=2?"loaded":"unknown"))
+      }));
+      const srcset=e.getAttribute("srcset")||e.getAttribute("data-srcset")||"";
+      if(srcset){
+        srcsetCandidates(srcset).forEach(candidate=>addAsset("srcset_candidate",candidate,{srcset:redact(srcset,160),source_attribute:e.hasAttribute("data-srcset")?"data-srcset":"srcset"}));
+      }
+      const poster=e.poster||e.getAttribute("poster")||"";
+      if(poster)addAsset("video_poster",poster,{source_attribute:"poster"});
     });
-    [...document.querySelectorAll("svg image[href],svg image[xlink\\:href],link[rel~='icon'],link[rel='preload'],link[rel='stylesheet']")].slice(0,300).forEach(e=>addAsset(e.tagName.toLowerCase(),e.href||e.getAttribute("href")||e.getAttribute("xlink:href")||""));
-    [...document.querySelectorAll("body *")].filter(visible).slice(0,250).forEach(e=>{
+    [...document.querySelectorAll("svg image[href],svg image[xlink\\:href],link[rel~='icon'],link[rel='preload'],link[rel='stylesheet']")].slice(0,300).forEach(e=>{
+      addAsset(e.tagName.toLowerCase(),e.href||e.getAttribute("href")||e.getAttribute("xlink:href")||"",{source_attribute:"href"});
+    });
+    [...document.querySelectorAll("body *")].filter(visible).slice(0,600).forEach(e=>{
       const bg=getComputedStyle(e).backgroundImage||"";
-      for(const match of bg.matchAll(/url\\(["']?(.*?)["']?\\)/g))addAsset("css_background",match[1],{element:e.tagName.toLowerCase(),selector_hint:redact(e.id||e.className||"",80)});
+      for(const match of bg.matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/g)){
+        addAsset("css_background",match[1],{element:e.tagName.toLowerCase(),selector_hint:redact(e.id||e.className||"",80),source_attribute:"background-image"});
+      }
     });
     const asset_metadata=[...assetMap.values()].slice(0,500);
-    const style=getComputedStyle(document.body);
-    return {source_url:safeUrl(location.href),title:redact(document.title),headings,sections,controls,dialogs,tabs,tab_panels,expanded,links,asset_metadata,viewport:{width:innerWidth,height:innerHeight,device_scale_factor:devicePixelRatio},document_height:document.documentElement.scrollHeight,design_tokens:{body_font_family:style.fontFamily,body_font_size:style.fontSize,body_background_color:style.backgroundColor,body_text_color:style.color},capture_scope:"visible_semantic_metadata_only"};
+    const style=getComputedStyle(document.body||root);
+    const finalHeight=Math.max(root.scrollHeight,document.body?document.body.scrollHeight:0);
+    const maxAllowedScroll=Math.min(12000,Math.max(0,observedHeight-viewportHeight));
+    return {
+      source_url:safeUrl(location.href),title:redact(document.title),
+      headings,sections,controls,dialogs,tabs,tab_panels,expanded,links,asset_metadata,
+      viewport:{width:innerWidth,height:innerHeight,device_scale_factor:devicePixelRatio},
+      document_height:finalHeight,
+      scroll_capture:{
+        strategy:"bounded_window_scroll_lazy_load",
+        steps:scrollPositions.length,
+        positions:scrollPositions.slice(0,9),
+        viewport_height:viewportHeight,
+        initial_document_height:initialHeight,
+        observed_document_height:observedHeight,
+        max_scroll_y:maxScrollY,
+        restored_scroll_y:Math.round(originalScrollY),
+        lazy_candidate_count:lazyCandidateCount,
+        asset_count:asset_metadata.length,
+        limit_reached:maxScrollY<maxAllowedScroll
+      },
+      design_tokens:{body_font_family:style.fontFamily,body_font_size:style.fontSize,body_background_color:style.backgroundColor,body_text_color:style.color},
+      capture_scope:"visible_semantic_metadata_and_bounded_lazy_load_scroll"
+    };
   }});
   if(!result||!result.result||!result.result.source_url)throw new Error("页面结构读取失败");
   return result.result;
 }
-
 
 
 const WSI_CRAWL_KEY="zhixuWsiCrawlV1";
@@ -278,6 +363,7 @@ async function wsiRestoreOriginalTab(state){
 async function wsiScheduleResume(){await chrome.alarms.create(WSI_CRAWL_ALARM,{delayInMinutes:0.5,periodInMinutes:0.5})}
 async function wsiProcessNext(){
   let state=await wsiGetState();if(!state||!["queued","running"].includes(state.status))return;
+  if(state.demo_data_confirmed!==true||state.authorization_confirmed!==true){state.status="paused";state.processing_until=0;state.error="继续采集前需要重新确认授权与演示数据范围。";await wsiSaveState(state);await chrome.alarms.clear(WSI_CRAWL_ALARM);return;}
   if(Number(state.processing_until||0)>Date.now())return;
   state.processing_until=Date.now()+180000;state.status="running";
   let next=null;
@@ -311,21 +397,23 @@ async function wsiProcessNext(){
     state.status="paused";state.error=safeText(error.message||error,240);state.processing_until=0;state.updated_at=Date.now();await wsiSaveState(state);await chrome.alarms.clear(WSI_CRAWL_ALARM);
   }
 }
-async function wsiStartCrawl(tabId,maxPages,maxDepth){
+async function wsiStartCrawl(tabId,maxPages,maxDepth,consent){
+  if(!consent||consent.demo_data_confirmed!==true||consent.authorization_confirmed!==true)throw new Error("请先确认网站访问授权与演示数据范围");
   const tab=await chrome.tabs.get(tabId),parsed=new URL(tab.url);
   if(parsed.protocol!=="https:")throw new Error("仅支持 HTTPS 网站");
   const origin=parsed.origin,scope=await portalGetCaptureScope(origin),start=wsiNormalizeUrl(tab.url,origin);
   if(!start||!wsiInScope(start,origin,scope.path_prefixes||[]))throw new Error("当前入口不在已登记的授权路径范围内");
   const old=await wsiGetState();if(old&&["queued","running"].includes(old.status))throw new Error("已有采集任务正在运行");
   const pages=Math.max(1,Math.min(WSI_MAX_PAGES,Number(maxPages)||10)),depth=Math.max(0,Math.min(WSI_MAX_DEPTH,Number(maxDepth)||0));
-  const state={status:"queued",origin,path_prefixes:scope.path_prefixes||[],tab_id:tabId,original_url:tab.url,queue:[{url:start,depth:0}],visited:[],saved_job_keys:[],max_pages:pages,max_depth:depth,current_url:null,current_depth:null,current_capture_key:null,processing_until:0,created_at:Date.now(),updated_at:Date.now()};
+  const state={status:"queued",origin,path_prefixes:scope.path_prefixes||[],demo_data_confirmed:true,authorization_confirmed:true,consent_at:Date.now(),tab_id:tabId,original_url:tab.url,queue:[{url:start,depth:0}],visited:[],saved_job_keys:[],max_pages:pages,max_depth:depth,current_url:null,current_depth:null,current_capture_key:null,processing_until:0,created_at:Date.now(),updated_at:Date.now()};
   await wsiSaveState(state);await wsiScheduleResume();await wsiProcessNext();return await wsiGetState();
 }
-async function wsiResumeCrawl(tabId){
+async function wsiResumeCrawl(tabId,consent){
+  if(!consent||consent.demo_data_confirmed!==true||consent.authorization_confirmed!==true)throw new Error("继续前请重新确认网站访问授权与演示数据范围");
   let state=await wsiGetState();if(!state||!["paused","queued","running"].includes(state.status))throw new Error("没有可继续的后台采集任务");
   const tab=await chrome.tabs.get(tabId),activeUrl=tab.url&&wsiNormalizeUrl(tab.url,state.origin);if(!activeUrl||!wsiInScope(activeUrl,state.origin,state.path_prefixes))throw new Error("请先打开原授权网站的已授权路径页面，再继续采集");
   if(state.current_url&&!state.visited.includes(state.current_url)&&!state.queue.some(item=>(typeof item==="string"?item:item.url)===state.current_url))state.queue.unshift({url:state.current_url,depth:Number(state.current_depth||0)});
-  state.tab_id=tabId;state.status="queued";state.processing_until=0;state.error=null;state.updated_at=Date.now();
+  state.tab_id=tabId;state.status="queued";state.demo_data_confirmed=true;state.authorization_confirmed=true;state.consent_at=Date.now();state.processing_until=0;state.error=null;state.updated_at=Date.now();
   await wsiSaveState(state);await wsiScheduleResume();await wsiProcessNext();return await wsiGetState();
 }
 async function wsiRecoverAfterLifecycle(){
@@ -340,10 +428,24 @@ chrome.alarms.onAlarm.addListener(alarm=>{if(alarm.name===WSI_CRAWL_ALARM)wsiPro
 chrome.runtime.onStartup.addListener(()=>wsiRecoverAfterLifecycle());
 chrome.runtime.onInstalled.addListener(()=>wsiRecoverAfterLifecycle());
 chrome.runtime.onMessage.addListener((message,sender,reply)=>{
-  if(message&&message.type==="zhixu-wsi-crawl-start"){wsiStartCrawl(Number(message.tab_id),message.max_pages,message.max_depth).then(state=>reply({ok:true,state}),error=>reply({ok:false,error:safeText(error.message||error,240)}));return true}
+  if(message&&message.type==="zhixu-wsi-capture-current"){
+    (async()=>{
+      if(message.demo_data_confirmed!==true||message.authorization_confirmed!==true)throw new Error("请先确认网站访问授权与演示数据范围");
+      const tabId=Number(message.tab_id),tab=await chrome.tabs.get(tabId);
+      if(!tab.url||new URL(tab.url).protocol!=="https:")throw new Error("仅支持 HTTPS 当前页面");
+      const page=await wsiReadPage(tabId);
+      if(!page||!page.source_url||new URL(page.source_url).origin!==new URL(tab.url).origin)throw new Error("页面实际地址发生变化，已停止采集");
+      const autoCrawl=message.auto_crawl===true;
+      const maxPages=Number(message.max_pages),maxDepth=Number(message.max_depth);
+      if(autoCrawl&&(!Number.isInteger(maxPages)||maxPages<1||maxPages>100||!Number.isInteger(maxDepth)||maxDepth<0||maxDepth>5))throw new Error("公开页面 Worker 限制为 1–100 页、0–5 层");
+      return await portalPost(page,{auto_crawl:autoCrawl,max_pages:maxPages,max_depth:maxDepth});
+    })().then(data=>reply({ok:true,...data}),error=>reply({ok:false,error:safeText(error.message||error,240)}));
+    return true;
+  }
+  if(message&&message.type==="zhixu-wsi-crawl-start"){wsiStartCrawl(Number(message.tab_id),message.max_pages,message.max_depth,{demo_data_confirmed:message.demo_data_confirmed,authorization_confirmed:message.authorization_confirmed}).then(state=>reply({ok:true,state}),error=>reply({ok:false,error:safeText(error.message||error,240)}));return true}
   if(message&&message.type==="zhixu-wsi-crawl-status"){wsiGetState().then(state=>reply({ok:true,state}),error=>reply({ok:false,error:safeText(error.message||error,240)}));return true}
   if(message&&message.type==="zhixu-wsi-crawl-stop"){(async()=>{const state=await wsiGetState();if(state){state.status="stopped";state.processing_until=0;state.updated_at=Date.now();await wsiSaveState(state)}await chrome.alarms.clear(WSI_CRAWL_ALARM);return {ok:true,state}})().then(reply,error=>reply({ok:false,error:safeText(error.message||error,240)}));return true}
-  if(message&&message.type==="zhixu-wsi-crawl-resume"){wsiResumeCrawl(Number(message.tab_id)).then(state=>reply({ok:true,state}),error=>reply({ok:false,error:safeText(error.message||error,240)}));return true}
+  if(message&&message.type==="zhixu-wsi-crawl-resume"){wsiResumeCrawl(Number(message.tab_id),{demo_data_confirmed:message.demo_data_confirmed,authorization_confirmed:message.authorization_confirmed}).then(state=>reply({ok:true,state}),error=>reply({ok:false,error:safeText(error.message||error,240)}));return true}
 });
 
 chrome.runtime.onMessage.addListener((message,sender,reply)=>{
