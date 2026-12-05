@@ -658,6 +658,8 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("source_target.is_active", block)
         self.assertIn("source_target.authorization_expires_at", block)
         self.assertIn("trigger_type='task_verify'", block)
+        self.assertIn("requested_url", block)
+        self.assertIn("source_page_match", block)
         self.assertIn("verification_queued=bool(verification_job)", block)
         self.assertIn("WSI-V-", block)
 
