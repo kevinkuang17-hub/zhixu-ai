@@ -703,5 +703,19 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("os.replace(temp_path, report_path)", block)
 
 
+    def test_wsi_verification_report_download_is_admin_scoped(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        start = source.index("def engineering_task_wsi_verification_report")
+        end = source.index("@app.route('/admin/website-intelligence/jobs/<int:job_id>/feature-gap-report')", start)
+        block = source[start:end]
+        for token in (
+            "current_user.role != 'admin'", "module_id='website_intelligence'",
+            "'[WSI复验结果]'", "task-verifications/", "wsi-verification-report",
+            "Cache-Control", "X-Content-Type-Options",
+        ):
+            self.assertIn(token, block)
+
+
+
 if __name__ == "__main__":
     unittest.main()
