@@ -70,6 +70,7 @@ class WebsiteIntelligenceVerificationReportUITests(unittest.TestCase):
             self.assertIn(token, self.acceptance_template)
 
     def test_worker_links_to_html_report_while_json_download_remains_available(self):
+        self.assertIn('"comparison_scope": "target_page" if target_row and target_url else "full_manifest"', self.worker)
         self.assertIn("baseline_page_records", self.worker)
         self.assertIn("verification_page_records", self.worker)
         self.assertIn("/wsi-verification-report/view", self.worker)
