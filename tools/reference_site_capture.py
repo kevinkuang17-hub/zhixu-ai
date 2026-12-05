@@ -616,6 +616,29 @@ def _feature_values(record: dict, field: str) -> set[str]:
                 values.add("context|" + asset_type + "|" + heading)
             if asset_type and role:
                 values.add("context_role|" + asset_type + "|" + role)
+            for component in item.get("component_refs", []):
+                if not isinstance(component, dict):
+                    continue
+                component_type = re.sub(
+                    r"\\s+", " ", str(component.get("component_type") or "")
+                ).strip().casefold()
+                component_label = re.sub(
+                    r"\\s+", " ", str(component.get("component_label") or "")
+                ).strip().casefold()
+                component_heading = re.sub(
+                    r"\\s+", " ", str(component.get("component_heading") or "")
+                ).strip().casefold()
+                if component_type:
+                    values.add("component_type|" + component_type)
+                if component_label:
+                    values.add("component_label|" + component_label)
+                if component_heading:
+                    values.add("component_heading|" + component_heading)
+                component_name = component_heading or component_label
+                if asset_type and component_type and component_name:
+                    values.add(
+                        "component_context|" + asset_type + "|" + component_type + "|" + component_name
+                    )
     elif field == "modules":
         for key in ("content_modules", "page_categories"):
             values.update(str(x).strip() for x in record.get(key, []) if str(x).strip())
@@ -817,6 +840,7 @@ def generate_feature_gap_tasks(
                 criteria.append("验证控件真实交互和业务副作用，不以控件标签存在作为唯一依据。")
             elif field == "assets":
                 criteria.append("确认素材具有使用许可或采用原创替代，不复制未经授权的第三方素材。")
+                criteria.append("核对素材与对应页面组件的关联位置；不得仅以全站存在相同资源类型判定组件素材已完成。")
             elif field == "page_mapping":
                 criteria.append("先人工确认目标路由；未确认映射前不得启动自动部署复验。")
             if action.get("requires_mapping_confirmation"):
