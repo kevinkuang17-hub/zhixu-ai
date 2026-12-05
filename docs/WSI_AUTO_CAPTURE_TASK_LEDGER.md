@@ -331,3 +331,12 @@ The user should not have to write a natural-language collection brief for ordina
 - Inventory visible and hidden dialog/modal/menu containers and native details disclosures, without activating controls.
 - Record visibility, hidden/display state, framework state, expanded/open state, heading/label and control counts; bounded to 100 candidates.
 - Closed states are not opened automatically. Regression coverage added. Authorized browser runtime acceptance pending.
+
+
+## WSI-24 batch — semantic asset comparison across sites (2026-12-05)
+
+- Extend the existing cross-site feature-gap engine to compare observed assets by asset type, alt label, nearest semantic heading and parent role.
+- Add context signatures (asset type + section heading/role) so different asset URLs can still be compared when reference and target use different hosting or filenames.
+- Keep the positional DOM path out of cross-site matching because it is only a page-local hint and may change between implementations.
+- Preserve existing asset kind/alt evidence and the existing six-field comparison report; no schema migration or new table.
+- Add regression coverage. CI and authorized-site comparison acceptance pending.

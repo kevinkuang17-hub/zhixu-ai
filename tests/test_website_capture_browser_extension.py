@@ -1038,5 +1038,17 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
 
 
 
+    def test_cross_site_asset_comparison_uses_semantic_context_not_positional_dom_path(self):
+        source = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
+        start = source.index('    elif field == "assets":', source.index("def _feature_values"))
+        end = source.index('    elif field == "modules":', start)
+        block = source[start:end]
+        for token in ("parent_heading", "parent_role", "asset_type", '"context|"', '"context_role|"'):
+            self.assertIn(token, block)
+        self.assertNotIn("element_path", block)
+        self.assertIn('fields = ("headings", "sections", "navigation", "controls", "assets", "modules")', source)
+
+
+
 if __name__ == "__main__":
     unittest.main()
