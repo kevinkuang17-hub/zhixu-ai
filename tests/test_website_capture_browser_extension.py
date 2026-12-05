@@ -512,5 +512,50 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertNotIn("教师与班级管理", labels)
 
 
+    def test_extension_crawls_only_server_authorized_same_origin_paths(self):
+        popup = (ROOT / "chrome-extension" / "website-intelligence" / "popup.js").read_text(encoding="utf-8")
+        for token in (
+            'type:"zhixu-wsi-scope"', "path_prefixes", "inAuthorizedScope",
+            "normalizedNavigationUrl", "visited=new Set()", "MAX_PAGES=20",
+            "chrome.tabs.update", "已恢复原始浏览页面",
+        ):
+            self.assertIn(token, popup)
+        self.assertIn('type:"zhixu-wsi-upload"', popup)
+        self.assertNotIn("chrome.cookies", popup)
+        self.assertNotIn("localStorage", popup)
+        self.assertNotIn("sessionStorage", popup)
+
+    def test_background_scope_lookup_uses_logged_in_first_party_admin_session(self):
+        source = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
+        self.assertIn("browser-capture-scope?origin=", source)
+        self.assertIn('credentials:"same-origin"', source)
+        self.assertIn("type===\"zhixu-wsi-scope\"", source)
+        self.assertIn("chrome.tabs.remove(tab.id)", source)
+        self.assertNotIn("chrome.cookies", source)
+
+    def test_backend_scope_endpoint_returns_only_registered_active_authorization(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        tree = __import__("ast").parse(source)
+        node = next(
+            item for item in __import__("ast").walk(tree)
+            if isinstance(item, __import__("ast").FunctionDef)
+            and item.name == "website_intelligence_browser_capture_scope_api"
+        )
+        block = __import__("ast").get_source_segment(source, node)
+        for token in (
+            "current_user.role != 'admin'", "ZhixuWebsiteCaptureTarget",
+            "is_active=True", "authorization_expires_at",
+            "normalize_path_prefixes", "'path_prefixes': prefixes",
+        ):
+            self.assertIn(token, block)
+
+    def test_extension_popup_exposes_a_bounded_page_limit(self):
+        html = (ROOT / "chrome-extension" / "website-intelligence" / "popup.html").read_text(encoding="utf-8")
+        popup = (ROOT / "chrome-extension" / "website-intelligence" / "popup.js").read_text(encoding="utf-8")
+        self.assertIn('id="maxPages"', html)
+        self.assertIn('value="20"', html)
+        self.assertIn('Math.min(MAX_PAGES', popup)
+
+
 if __name__ == "__main__":
     unittest.main()
