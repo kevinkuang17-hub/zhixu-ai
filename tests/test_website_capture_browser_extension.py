@@ -4,6 +4,8 @@ import unittest
 import tempfile
 from pathlib import Path
 
+from tools import reference_site_capture as capture
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -463,6 +465,46 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("max_pages:plan?plan.max_pages:1", template)
         self.assertIn("max_depth:plan?plan.max_depth:0", template)
         self.assertIn("系统不会自动扩大授权范围", template)
+
+
+    def test_structural_page_understanding_uses_observed_evidence_not_site_names(self):
+        record = {
+            "title": "Overview",
+            "headings": ["Overview", "Recent activity"],
+            "sections": [
+                {"tag": "main", "role": "main", "heading": "Overview"},
+                {"tag": "section", "role": "", "heading": "Recent activity"},
+                {"tag": "article", "role": "article", "heading": "Update"},
+            ],
+            "navigation": [{"links": [{"href": "/a"}, {"href": "/b"}, {"href": "/c"}]}],
+            "links": [{"label": "Open"}, {"label": "Details"}],
+            "controls": [{"inside_form": True}, {"inside_form": True}],
+            "asset_metadata": [{"asset_type": "image"}, {"asset_type": "image"}, {"asset_type": "image"}],
+            "dom_elements": [{"tag": "form"}, {"tag": "table"}, {"tag": "article", "role": "article"}],
+        }
+        result = capture._derive_structural_understanding(record, "https://example.org/overview")
+        labels = {item["label"] for item in result["page_archetypes"]}
+        self.assertEqual("structural_evidence_v1", result["understanding_method"])
+        self.assertTrue({"navigation_hub", "form_workflow", "data_table_or_grid", "media_rich_page", "article_content"} <= labels)
+        self.assertEqual(3, result["classification_evidence"]["image_asset_count"])
+        self.assertGreater(result["understanding_confidence"], 0)
+
+    def test_structural_page_understanding_does_not_hardcode_ourteacher_modules(self):
+        record = {
+            "title": "Workspace",
+            "headings": ["Workspace"],
+            "sections": [{"tag": "main", "role": "main", "heading": "Workspace"}],
+            "navigation": [],
+            "links": [],
+            "controls": [],
+            "asset_metadata": [],
+            "dom_elements": [],
+        }
+        result = capture._derive_structural_understanding(record, "https://another-site.example/workspace")
+        labels = {item["label"] for item in result["page_archetypes"]}
+        self.assertEqual({"general_content_page"}, labels)
+        self.assertNotIn("宠物与成长", labels)
+        self.assertNotIn("教师与班级管理", labels)
 
 
 if __name__ == "__main__":
