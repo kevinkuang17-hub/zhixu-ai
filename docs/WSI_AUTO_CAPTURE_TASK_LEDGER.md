@@ -182,6 +182,15 @@ The user should not have to write a natural-language collection brief for ordina
 - Regression test added for authorization checks, exact source-page URL, deterministic job identity and queued verification metadata.
 - CI for commit `eb794de` (run 764) was pending at last check. This batch is not CI-verified, deployed, or runtime accepted.
 
+## WSI verification transition correction
+
+- Corrected the trigger point: the bounded verification recapture is queued when the engineering task transitions to `deployed`, not when it transitions to `accepted`.
+- The task therefore remains in `deployed` while the verification capture runs. `accepted` remains the separate final human approval after evidence review.
+- This avoids marking a task accepted before its post-deployment verification has even completed.
+- Updated the regression test to assert the deployment transition.
+- The existing queueing logic still requires the original capture to have succeeded, the target authorization to be active and unexpired, and the exact source page URL to remain within the authorized path scope.
+- Automatic comparison, result-to-task persistence, and automatic gap-resolution status are still outstanding.
+
 ## Acceptance gates
 
 - No manual natural-language requirement is required.
