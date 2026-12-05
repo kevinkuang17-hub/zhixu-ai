@@ -402,5 +402,6 @@ The user should not have to write a natural-language collection brief for ordina
 - Publish aggregate login-wall counts/rates in the manifest and worker report; label affected pages explicitly in the results UI and review queue.
 - Persist `authentication_required` as a distinct page status in MySQL (rather than coercing it to generic failure), count it in incomplete/review totals, and exclude it from usable fingerprints.
 - Never read input values, cookies, local/session storage, passwords, OTPs or credential payloads; only inspect visible control type and bounded labels/headings.
+- Add a dashboard counter for login-required pages alongside the per-page status and review queue.
 - Add positive and negative tests to avoid classifying generic help pages or ordinary profile password controls as login walls.
 - CI and authorized logged-in-site runtime acceptance pending.
