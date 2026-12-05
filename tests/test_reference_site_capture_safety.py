@@ -108,9 +108,10 @@ class ReferenceSiteCaptureSafetyTests(unittest.TestCase):
             restored = CAPTURE._load_capture_checkpoint(
                 path, scope, {"https://example.test"}, ("/pet",), 5, 2
             )
-        self.assertEqual(2, len(restored["records"]))
+        self.assertEqual(3, len(restored["records"]))
         self.assertEqual("capture_failed", restored["records"][0]["access_status"])
-        self.assertEqual("https://example.test/pet/three", restored["records"][1]["source_url"])
+        self.assertEqual(500, len(restored["records"][1]["text_blocks"][0]))
+        self.assertEqual("https://example.test/pet/three", restored["records"][2]["source_url"])
 
     def test_interaction_classifier_never_probes_business_side_effects(self):
         unsafe = [
