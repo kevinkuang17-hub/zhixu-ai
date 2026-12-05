@@ -465,6 +465,11 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("max_pages:plan?plan.max_pages:1", template)
         self.assertIn("max_depth:plan?plan.max_depth:0", template)
         self.assertIn("系统不会自动扩大授权范围", template)
+        self.assertIn("/\\s/.test(raw)", template)
+        result_template = (ROOT / "templates" / "zhixu" / "website_intelligence_results.html").read_text(encoding="utf-8")
+        self.assertIn("understanding_method", result_template)
+        self.assertIn("page_archetypes", result_template)
+        self.assertIn("classification_evidence", result_template)
 
 
     def test_structural_page_understanding_uses_observed_evidence_not_site_names(self):
