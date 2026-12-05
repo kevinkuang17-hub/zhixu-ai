@@ -46,17 +46,17 @@
     <br>仅允许管理员登记明确授权的 HTTPS 公网站点和路径；不绕过登录、验证码或访问限制，不下载第三方源代码或素材文件。
   </div>
   <section class="wsi-panel mt-3">
-    <h3>自然语言采集需求</h3>
-    <p class="wsi-help">无需预先选择固定业务模块。系统先读取已授权入口页的导航、标题、栏目、链接和可见内容，再自动识别该网站自己的一级、二级、三级及更深层级，生成动态模块目录；你可设置最大层级与页面数量。新发现的外部域名不会自动获得授权。</p>
-    <p class="wsi-help">OurTeacher 参考入口示例：<code>/next/chat</code>；宠物成长档案示例：<code>/uploads/pet_view_0713</code>。Chrome 浏览器一键采集助手支持在明确授权后对当前页面采集脱敏结构；截图、弹窗自动探测仅在已授权测试/演示环境中按需启用。</p>
+    <h3>自然语言采集需求（自动识别）</h3>
+    <p class="wsi-help">输入任意经授权网站的入口 URL 即可。系统根据实际页面内容自动识别栏目、功能模块、导航、页面层级和资源，不需要填写采集需求，也不使用 OurTeacher 固定模块模板。仅采集已登记授权的 HTTPS 域名与路径范围。</p>
     <form id="wsi-plan-form" class="wsi-form">
       <label>目标网站入口 URL<input name="site_url" type="url" placeholder="https://www.example.com/" required maxlength="2048"></label>
-      <label>采集需求<textarea name="request" maxlength="2000" placeholder="例如：全面了解这个网站的产品分类、功能页面、帮助文档、页面布局、导航和公开资源。重点分析产品功能与页面交互。" required></textarea></label>
       <div class="wsi-row">
         <label>计划页面上限<input name="max_pages" type="number" min="1" max="100" value="30" required></label>
         <label>发现深度（入口页为第 1 级，0=仅入口）<input name="max_depth" type="number" min="0" max="5" value="3" required></label>
       </div>
-      <div class="wsi-actions"><button class="btn btn-outline-primary btn-sm" type="submit">整理采集计划</button></div>
+      <label class="wsi-check"><input name="probe_interactions" type="checkbox"><span>授权测试环境中探测低风险交互状态（标签页、折叠、声明式弹窗）。不会执行购买、兑换、提交、删除或游戏操作。</span></label>
+      <label class="wsi-check"><input name="demo_data_confirmed" type="checkbox" required><span>确认本次授权采集范围不包含真实学生、家长或教师个人信息；截图默认关闭。</span></label>
+      <div class="wsi-actions"><button class="btn btn-primary btn-sm" type="submit">自动识别并开始采集</button></div>
       <div id="wsi-plan-result" class="wsi-help" aria-live="polite"></div>
     </form>
   </section>
@@ -141,6 +141,8 @@
   const message=document.getElementById('wsi-message');
   const suggestedOrigin=new URLSearchParams(location.search).get('suggest_origin');
   const suggestedPath=new URLSearchParams(location.search).get('suggest_path');
+  let targetRecords=[];
+  let pendingAutoPlan=null;
   if(suggestedOrigin){
     document.querySelector('#wsi-target-form [name="origin"]').value=suggestedOrigin;
     document.querySelector('#wsi-target-form [name="path_prefixes"]').value=suggestedPath||'/';
@@ -164,6 +166,7 @@
         api('/api/admin/website-intelligence/targets'),
         api('/api/admin/website-intelligence/jobs')
       ]);
+      targetRecords=targets.targets||[];
       document.getElementById('wsi-target-count').textContent=targets.targets.length+' 个站点';
       document.getElementById('wsi-job-count').textContent=jobs.jobs.length+' 个任务';
       const current=targetSelect.value;
@@ -178,31 +181,46 @@
       }).join('')||'<tr><td colspan="6" class="wsi-muted">暂无采集任务</td></tr>';
     }catch(error){say('读取失败：'+error.message,true);}
   }
-  document.getElementById('wsi-plan-form').addEventListener('submit',event=>{
+  document.getElementById('wsi-plan-form').addEventListener('submit',async event=>{
     event.preventDefault();
-    const data=new FormData(event.currentTarget);
+    const form=event.currentTarget;
+    const data=new FormData(form);
     const raw=String(data.get('site_url')||'').trim();
     const result=document.getElementById('wsi-plan-result');
+    const button=form.querySelector('button[type="submit"]');
     try{
-      if(!raw || /\s/.test(raw)) throw new Error('网站入口 URL 含有空格或换行。');
+      if(!raw || /\\s/.test(raw)) throw new Error('网站入口 URL 含有空格或换行。');
       const url=new URL(raw);
-      if(url.protocol!=='https:' || url.username || url.password) throw new Error('仅支持公开 HTTPS 网站入口，不接受 URL 内嵌账号密码。');
-      const origin=url.origin;
-      const registered=[...targetSelect.options].some(option=>option.value && option.textContent===origin);
+      if(url.protocol!=='https:' || url.username || url.password) throw new Error('仅支持 HTTPS 网站入口，不接受 URL 内嵌账号密码。');
+      if(data.get('demo_data_confirmed')!=='on') throw new Error('请先确认本次授权采集范围不包含真实学生、家长或教师个人信息。');
       const pages=Math.max(1,Math.min(100,Number(data.get('max_pages')||30)));
-      const depth=Math.max(0,Math.min(5,Number(data.get('max_depth')||2)));
-      const request=String(data.get('request')||'').toLowerCase();
-      const categories=[['产品与功能',['产品','功能','product','feature']],['帮助与文档',['帮助','文档','教程','help','docs','guide']],['导航与页面结构',['全部','全站','页面','导航','结构','site','all']],['媒体与资源',['图片','视频','素材','资源','image','media','asset']],['交互与表单',['交互','控件','弹窗','表单','interaction','ui']]];
-      const selected=categories.filter(item=>item[1].some(keyword=>request.includes(keyword))).map(item=>item[0]);
-      result.textContent='采集计划：网站源 '+origin+'；入口路径 '+(url.pathname||'/')+'；页面上限 '+pages+'；发现深度 '+depth+'；需求分类 '+(selected.join('、')||'通用页面结构')+'。'+(registered?'该网站已登记，可在②选择站点创建任务。':'该域名尚未登记：请先在①完成授权登记，并将入口路径加入允许路径前缀。')+' 实际页面清单将在浏览器发现引擎运行后生成；仅采集同一已授权域名和路径范围，跨域链接列为待授权站点。';
-      if(!registered){
-        document.querySelector('#wsi-target-form [name="origin"]').value=origin;
-        document.querySelector('#wsi-target-form [name="path_prefixes"]').value=url.pathname && url.pathname!=='/'?url.pathname:'/';
+      const depth=Math.max(0,Math.min(5,Number(data.get('max_depth')||3)));
+      const target=targetRecords.find(item=>item.origin===url.origin && item.is_usable);
+      const pathAllowed=target&&(target.path_prefixes||[]).some(prefix=>prefix==='/' || url.pathname===prefix || url.pathname.startsWith(prefix.endsWith('/')?prefix:prefix+'/'));
+      if(!target){
+        pendingAutoPlan={url:url.href,max_pages:pages,max_depth:depth,probe_interactions:data.get('probe_interactions')==='on'};
+        document.querySelector('#wsi-target-form [name="origin"]').value=url.origin;
+        document.querySelector('#wsi-target-form [name="path_prefixes"]').value=url.pathname&&url.pathname!=='/'?url.pathname:'/';
         document.querySelector('#wsi-target-form [name="initial_start_url"]').value=url.href;
+        document.querySelector('#wsi-target-form [name="authorization_note"]').focus();
+        result.textContent='已识别网站入口：'+url.origin+'。这是新站点，需要先完成授权登记；提交授权依据后，系统会按刚才的页面上限和发现深度自动创建完整采集任务。';
+        return;
       }
-      const match=[...targetSelect.options].find(option=>option.value && option.textContent===origin);
-      if(match){targetSelect.value=match.value;document.querySelector('#wsi-job-form [name="start_url"]').value=url.href;document.querySelector('#wsi-job-form [name="max_pages"]').value=pages;document.querySelector('#wsi-job-form [name="max_depth"]').value=depth;}
-    }catch(error){result.textContent='无法生成计划：'+error.message;}
+      if(!pathAllowed){
+        pendingAutoPlan=null;
+        throw new Error('该域名已登记，但当前 URL 不在已授权路径范围内。请先由管理员扩展该站点的授权路径，再重新采集；系统不会自动扩大授权范围。');
+      }
+      button.disabled=true;
+      result.textContent='已识别 '+url.href+'，正在创建自动采集任务……';
+      const created=await api('/api/admin/website-intelligence/jobs','POST',{
+        target_id:target.id,start_url:url.href,max_pages:pages,max_depth:depth,
+        probe_interactions:data.get('probe_interactions')==='on',
+        screenshots_enabled:false,demo_data_confirmed:true
+      });
+      result.textContent='采集任务已创建：'+created.job.job_key+'。页面层级、功能模块、导航、交互目录和资源清单将由采集引擎根据实际页面内容生成。';
+      await refresh();
+    }catch(error){result.textContent='无法开始自动采集：'+error.message;}
+    finally{button.disabled=false;}
   });
   document.getElementById('wsi-target-form').addEventListener('submit',async event=>{
     event.preventDefault();const form=event.currentTarget;const data=new FormData(form);
@@ -223,12 +241,15 @@
       const targetId=result.target&&result.target.id;
       if(!targetId) throw new Error('授权登记已提交，但未返回站点编号；请刷新列表确认登记状态。');
       try{
+        const plan=pendingAutoPlan&&pendingAutoPlan.url===startUrl?pendingAutoPlan:null;
         const created=await api('/api/admin/website-intelligence/jobs','POST',{
-          target_id:targetId,start_url:startUrl,max_pages:1,max_depth:0,
-          probe_interactions:false,screenshots_enabled:false,demo_data_confirmed:true
+          target_id:targetId,start_url:startUrl,
+          max_pages:plan?plan.max_pages:1,max_depth:plan?plan.max_depth:0,
+          probe_interactions:plan?plan.probe_interactions:false,
+          screenshots_enabled:false,demo_data_confirmed:true
         });
-        say('授权站点登记成功，首次采集任务已自动创建：'+created.job.job_key+'。Worker 将自动执行。',false);
-        form.reset();form.elements.path_prefixes.value='';await refresh();
+        say('授权站点登记成功，自动采集任务已创建：'+created.job.job_key+'。'+(plan?'已按识别计划采集最多 '+plan.max_pages+' 页、发现深度 '+plan.max_depth+'。':'Worker 将自动执行首次入口采集。'),false);
+        pendingAutoPlan=null;form.reset();form.elements.path_prefixes.value='';await refresh();
       }catch(jobError){
         say('授权站点已登记，但首次任务创建失败：'+jobError.message+'。授权记录已保留，请检查后在②手动重试。',true);
         await refresh();
