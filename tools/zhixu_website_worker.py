@@ -898,7 +898,7 @@ def _build_next_capture_plan(records, manifest, status_counts, usable, incomplet
         plan_status = "no_usable_pages"
     elif needs_follow_up:
         plan_status = "needs_follow_up"
-    elif recommendations:
+    elif any(item["code"] in {"respect_robots_policy", "review_authorized_scope"} for item in recommendations):
         plan_status = "scope_limited"
     else:
         plan_status = "ready_for_comparison"
