@@ -606,6 +606,11 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertEqual(result["level"], "usable")
         self.assertGreaterEqual(result["score"], 25)
 
+    def test_worker_persists_structural_quality_status_on_manifest_record(self):
+        source = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")
+        self.assertIn('record["access_status"] = access_status', source)
+        self.assertIn('if record["quality"]["level"] != "usable":', source)
+
     def test_structural_quality_preserves_existing_incomplete_finding(self):
         from tools.zhixu_website_worker import assess_page_structural_quality
         record = {"title": "页面", "quality": {"level": "poor", "reason": "页面未渲染"}}
