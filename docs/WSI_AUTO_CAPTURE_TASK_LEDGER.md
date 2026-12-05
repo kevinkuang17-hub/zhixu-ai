@@ -294,7 +294,7 @@ The user should not have to write a natural-language collection brief for ordina
 - Added consistent asset_type metadata so image-rich page archetypes work for authenticated captures.
 - Removed the superseded duplicate popup DOM extractor and legacy one-off session-crawl/upload message channel. Current-page and persistent crawl now use one shared background capture path.
 - No new tables, schema migration, SQLite, business-action clicking, screenshots, credential export or third-party asset downloads.
-- CI and authorized-browser runtime validation pending.
+- Merged to main in commit `bf7537369b713869d617947e724456998013a951`; main CI run #859 completed successfully. Authorized-browser runtime validation and real-site capture remain pending.
 
 
 ## WSI-18 batch — URL preflight and authorization-state clarity (2026-12-05)
