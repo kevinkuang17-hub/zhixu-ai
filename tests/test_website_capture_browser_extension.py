@@ -598,6 +598,25 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         for token in ("asset_type", "intrinsic_width", "load_status", "visibility_status", "parent_heading", "parent_role", "element_path", "source_attribute"):
             self.assertIn(token, block)
 
+    def test_frontier_audit_counts_queued_and_rejected_discovery_without_urls(self):
+        from tools.reference_site_capture import _record_frontier_decision
+        audit = {"candidate_count": 0, "queued_count": 0, "rejected": {}, "by_source": {}}
+        _record_frontier_decision(audit, "queued", "sitemap")
+        _record_frontier_decision(audit, "out_of_scope", "navigation")
+        _record_frontier_decision(audit, "depth_limit", "interaction")
+        self.assertEqual(audit["candidate_count"], 3)
+        self.assertEqual(audit["queued_count"], 1)
+        self.assertEqual(audit["rejected"]["out_of_scope"], 1)
+        self.assertEqual(audit["by_source"]["sitemap"], 1)
+        self.assertNotIn("urls", audit)
+
+    def test_discovery_frontier_records_bounded_reason_counters(self):
+        source = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
+        for reason in ("depth_limit", "page_limit", "invalid_url", "duplicate", "out_of_scope"):
+            self.assertIn('"' + reason + '"', source)
+        self.assertIn('"frontier_audit": frontier_audit', source)
+        self.assertIn('"max_pages": int(args.max_pages)', source)
+
     def test_structural_quality_rejects_title_only_capture(self):
         from tools.zhixu_website_worker import assess_page_structural_quality
         result = assess_page_structural_quality({"title": "成长档案", "metadata": {"title": "成长档案"}})
