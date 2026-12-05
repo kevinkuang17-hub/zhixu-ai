@@ -466,3 +466,12 @@ The user should not have to write a natural-language collection brief for ordina
 - Keep asset-license and authorization constraints unchanged; this is metadata comparison only.
 - Add regression coverage for the same image moving between two semantic components.
 - CI and live reference-site version-change acceptance pending.
+
+
+## WSI-31 batch — visible asset/component relationship review (2026-12-05)
+
+- Expose the existing semantic component references directly beside each asset in the capture results page.
+- Show component label/heading, component type and reference count; explicitly mark assets without a reliable component association for manual review.
+- Preserve existing per-page and site-wide association metrics; do not download or duplicate third-party media.
+- Add template regression coverage for linked and unassociated asset presentation.
+- CI and real-site visual acceptance pending.
