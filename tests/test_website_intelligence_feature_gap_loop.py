@@ -32,6 +32,9 @@ class WebsiteIntelligenceFeatureGapLoopTests(unittest.TestCase):
             "wsi_target_page_mapping_required",
             "wsi_page_mapping_review_required",
             "baseline_job.path_prefixes_json",
+            "max_pages=1 if target_job_match",
+            "max_depth=0 if target_job_match",
+            "verification_screenshots_enabled",
             "source_target.origin",
         ):
             self.assertIn(token, block)
