@@ -198,6 +198,16 @@ The user should not have to write a natural-language collection brief for ordina
 - Run 772 for the deployment-trigger correction at commit `41ab0c3` is queued/pending; the source-validation and MySQL-schema jobs have not started at the latest check.
 - The PR remains open and mergeable. No production deployment has been performed.
 
+## WSI deployment verification gate hardening
+
+- Tightened the existing deployment transition for `website_intelligence` engineering tasks.
+- Deployment is now rejected (transaction rolled back) if the source capture job reference is absent, the source capture did not succeed, the source target is unavailable/revoked/expired, or the exact source page cannot be normalized within the authorized path prefixes.
+- Existing deterministic verification jobs are reused, so retrying the deployment transition does not create duplicate verification jobs.
+- The API returns a specific conflict code and operator-facing message rather than silently allowing a WSI task to deploy without a verification run.
+- Added regression assertions for each rejection condition and idempotent job lookup.
+- This hardening does not yet implement automatic comparison or task result persistence; those remain the next WSI-10 items.
+- CI run 773 for the prior ledger update was queued at the last check. This batch is not yet CI-verified or deployed.
+
 ## Acceptance gates
 
 - No manual natural-language requirement is required.
