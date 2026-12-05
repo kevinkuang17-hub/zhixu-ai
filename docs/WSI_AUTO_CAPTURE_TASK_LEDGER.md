@@ -374,3 +374,13 @@ The user should not have to write a natural-language collection brief for ordina
 - Include the discovery audit in the downloadable capture report. No schema change.
 - Add deterministic helper and checkpoint round-trip tests.
 - CI and authorized-site runtime acceptance pending.
+
+
+## WSI-27 batch — cycle-safe page hierarchy integrity (2026-12-05)
+
+- Build page trees only from observed parent URLs with strictly decreasing crawl depth.
+- Keep missing-parent, self-parent, same-level and cyclic/inconsistent links visible as detached roots instead of silently losing pages.
+- Add relationship status per page and integrity counters (root, linked, missing parent, invalid parent order).
+- Include integrity summary in the downloadable capture report; no schema change.
+- Add regression coverage for cycles, missing parents, valid descendants and total node preservation.
+- CI and authorized multi-site runtime acceptance pending.
