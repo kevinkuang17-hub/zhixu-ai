@@ -324,3 +324,10 @@ The user should not have to write a natural-language collection brief for ordina
 - Preserve source-attribute provenance, load status, visibility and viewport intersection so image variants and placeholders can be distinguished during asset review.
 - Metadata only; no binary downloads, clicks, synthetic events or authorization expansion. Regression test added.
 - Runtime acceptance remains pending against an authorized browser session.
+
+
+## WSI-21 batch — dialog and disclosure state inventory (2026-12-05)
+
+- Inventory visible and hidden dialog/modal/menu containers and native details disclosures, without activating controls.
+- Record visibility, hidden/display state, framework state, expanded/open state, heading/label and control counts; bounded to 100 candidates.
+- Closed states are not opened automatically. Regression coverage added. Authorized browser runtime acceptance pending.
