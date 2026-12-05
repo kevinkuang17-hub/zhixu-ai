@@ -8755,6 +8755,36 @@ def website_intelligence_browser_capture_api():
     metadata['screenshots_saved'] = False
     metadata['screenshot_skipped_reason'] = 'browser_extension_capture_metadata_only'
 
+    crawl_job = None
+    crawl_job_created = False
+    crawl_max_pages = crawl_max_depth = None
+    if data.get('auto_crawl') is True:
+        try:
+            crawl_max_pages, crawl_max_depth = validate_job_limits(
+                data.get('max_pages', 30), data.get('max_depth', 3)
+            )
+        except ValueError:
+            return jsonify(ok=False, error='invalid_auto_crawl_limits'), 400
+        crawl_job = ZhixuWebsiteCaptureJob.query.filter(
+            ZhixuWebsiteCaptureJob.target_id == target.id,
+            ZhixuWebsiteCaptureJob.start_url == source_url,
+            ZhixuWebsiteCaptureJob.status.in_(['queued', 'running']),
+        ).order_by(ZhixuWebsiteCaptureJob.created_at.desc()).first()
+        if crawl_job is None:
+            crawl_job = ZhixuWebsiteCaptureJob(
+                job_key='WSI-EXT' + secrets.token_hex(8).upper(),
+                target_id=target.id, created_by_id=current_user.id,
+                start_url=source_url, path_prefixes_json=json.dumps(prefixes, ensure_ascii=False),
+                max_pages=crawl_max_pages, max_depth=crawl_max_depth,
+                probe_interactions=False, screenshots_enabled=False,
+                demo_data_confirmed=True, trigger_type='extension',
+                status='queued', progress_total=crawl_max_pages,
+                progress_completed=0, attempt_count=0,
+                created_at=now, updated_at=now,
+            )
+            db.session.add(crawl_job)
+            crawl_job_created = True
+
     row = ZhixuWebsiteCaptureJob(
         job_key='WSI-BROWSER-' + secrets.token_hex(6).upper(),
         target_id=target.id, created_by_id=current_user.id,
@@ -8799,4 +8829,14 @@ def website_intelligence_browser_capture_api():
         ok=True, job_id=row.id, job_key=row.job_key,
         page_count=1, status=row.status,
         results_url=url_for('website_intelligence_results_page', job_id=row.id),
+        crawl_job_id=crawl_job.id if crawl_job else None,
+        crawl_job_key=crawl_job.job_key if crawl_job else None,
+        crawl_job_status=crawl_job.status if crawl_job else None,
+        crawl_job_created=crawl_job_created,
+        crawl_job_max_pages=crawl_job.max_pages if crawl_job else None,
+        crawl_job_max_depth=crawl_job.max_depth if crawl_job else None,
+        crawl_results_url=(
+            url_for('website_intelligence_results_page', job_id=crawl_job.id)
+            if crawl_job else None
+        ),
     ), 201
