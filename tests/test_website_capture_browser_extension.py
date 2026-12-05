@@ -76,8 +76,8 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("args:[page,crawlOptions]", source)
         self.assertIn("func:async(payload,options)=>", source)
         self.assertIn("auto_crawl:options.auto_crawl===true", source)
-        self.assertIn("max_pages:crawlOptions.max_pages", source)
-        self.assertIn("max_depth:crawlOptions.max_depth", source)
+        self.assertIn("max_pages:options.max_pages", source)
+        self.assertIn("max_depth:options.max_depth", source)
         self.assertIn("max_pages:message.max_pages,max_depth:message.max_depth", source)
 
     def test_background_uses_logged_in_first_party_admin_session_and_csrf(self):
