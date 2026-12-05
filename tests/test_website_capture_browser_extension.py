@@ -435,7 +435,8 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("def summarize_capture_diagnostics(records)", source)
         self.assertIn("robots.txt 不允许采集", source)
         self.assertIn("页面已打开，但未达到结构质量标准", source)
-        self.assertIn("error_summary=summarize_capture_diagnostics(manifest.get(\"records\") or [])", source)
+        self.assertIn("failure_summary = summarize_capture_diagnostics(manifest.get(\"records\") or [])", source)
+        self.assertIn("error_summary=failure_summary", source)
         self.assertIn('item["quality"].get("level")', source)
 
     def test_ci_validates_and_packages_the_new_extension(self):
