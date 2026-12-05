@@ -44,7 +44,7 @@
       {% if development_tasks_available %}
         <a class="btn btn-primary btn-sm" href="{{ url_for('website_intelligence_development_tasks_download', job_id=job.id) }}">下载自动研发任务</a>
         <form method="post" action="{{ url_for('website_intelligence_sync_development_tasks', job_id=job.id) }}" style="display:inline">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
           <button class="btn btn-success btn-sm" type="submit" onclick="return confirm('将本次采集生成的待复核任务导入统一工程任务中心，是否继续？')">同步到工程任务中心</button>
         </form>
       {% endif %}
@@ -57,7 +57,7 @@
     <h3>与另一份已完成采集任务进行自动对比</h3>
     <p class="wsi-result-muted">选择另一份参考网站或知序 AI 目标网站的已完成任务。系统直接读取两份采集证据，生成逐页面栏目、控件和模块差异报告；不会自动访问新网站，也不会把相似标题直接判定为已实现。</p>
     <form method="post" action="{{ url_for('website_intelligence_compare_jobs', job_id=job.id, target_job_id=0) }}" id="wsi-compare-form" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
       <select id="wsi-compare-job" class="form-select form-select-sm" style="min-width:min(100%,360px);max-width:100%" required>
         <option value="">选择另一份已完成任务</option>
         {% for item in comparison_jobs %}
@@ -111,7 +111,7 @@
       <div class="wsi-result-actions" style="margin-top:10px">
         <a class="btn btn-primary btn-sm" href="{{ url_for('website_intelligence_feature_gap_tasks_download', source_job_id=job.id, target_job_id=feature_gap_target_job_id) }}">下载差异研发任务（{{ feature_gap_task_count }}）</a>
         <form method="post" action="{{ url_for('website_intelligence_sync_feature_gap_tasks', source_job_id=job.id, target_job_id=feature_gap_target_job_id) }}" style="display:inline">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
           <button class="btn btn-success btn-sm" type="submit" onclick="return confirm('将两站差异任务导入统一工程任务中心，是否继续？')">同步差异任务到工程任务中心</button>
         </form>
       </div>
