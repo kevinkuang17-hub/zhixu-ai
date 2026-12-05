@@ -417,3 +417,13 @@ The user should not have to write a natural-language collection brief for ordina
 - CI and authorized multi-site runtime acceptance pending.
 
 - Results page now shows per-page framework evidence, routing-mode classification, app-mount detection and route-hint counts so operators can inspect unknown/mixed framework cases rather than relying only on site-wide totals.
+
+
+## WSI-31 batch — asset-to-component relationship inventory (2026-12-05)
+
+- Associate image, SVG, background, lazy-loaded, srcset, media and document resource references with their nearest semantic page component (section/article/navigation/landmark).
+- Preserve multiple component references when the same resource is reused in multiple page areas.
+- Add per-page and site-wide component association summaries with linked/unlinked asset counts, association rate and component-level asset usage.
+- Extend both Playwright capture and authorized Chrome-session capture; persist bounded per-page summaries in MySQL metadata and include aggregate results in the capture report.
+- Add result-page visibility and regression tests for multi-page/multi-component reuse.
+- CI and authorized live-site acceptance pending.
