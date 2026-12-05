@@ -8839,4 +8839,8 @@ def website_intelligence_browser_capture_api():
             url_for('website_intelligence_results_page', job_id=crawl_job.id)
             if crawl_job else None
         ),
+        next_urls=[
+            item.get('href') for item in metadata.get('links', [])
+            if isinstance(item, dict) and item.get('href')
+        ][:100],
     ), 201

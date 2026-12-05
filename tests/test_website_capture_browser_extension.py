@@ -63,6 +63,28 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
             self.assertIn(token, block)
         self.assertIn("if crawl_job is None:", block)
 
+    def test_backend_returns_only_server_validated_authorized_links_for_session_crawl(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        self.assertIn("next_urls=[", source)
+        self.assertIn("item.get('href') for item in metadata.get('links', [])", source)
+        self.assertIn("][:100]", source)
+
+    def test_logged_in_session_crawl_is_bounded_same_origin_and_restores_original_tab(self):
+        background = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
+        popup = (ROOT / "chrome-extension" / "website-intelligence" / "popup.js").read_text(encoding="utf-8")
+        html = (ROOT / "chrome-extension" / "website-intelligence" / "popup.html").read_text(encoding="utf-8")
+        self.assertIn('id="sessionCrawl" type="checkbox"', html)
+        self.assertIn('type:"zhixu-wsi-session-crawl"', popup)
+        self.assertIn("maxPages>20||maxDepth>3", popup)
+        self.assertIn("async function crawlLoggedInSession", background)
+        self.assertIn("maxPages>20", background)
+        self.assertIn("pageUrl.origin!==originalOrigin", background)
+        self.assertIn("next.origin!==originalOrigin", background)
+        self.assertIn("await chrome.tabs.update(tabId,{url:originalUrl})", background)
+        self.assertIn("portalPost(page,{auto_crawl:false})", background)
+        self.assertNotIn("chrome.cookies", background)
+        self.assertNotIn("storage_state", background)
+
     def test_extension_requires_explicit_authorization_and_demo_confirmation(self):
         popup = (ROOT / "chrome-extension" / "website-intelligence" / "popup.html").read_text(encoding="utf-8")
         self.assertIn('id="demo"', popup)
