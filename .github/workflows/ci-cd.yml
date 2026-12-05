@@ -592,7 +592,24 @@ jobs:
           EXT_DIR="chrome-extension/ai-grading-extension"
           VERSION="$(python -c 'import json; print(json.load(open("chrome-extension/ai-grading-extension/manifest.json", encoding="utf-8"))["version"])')"
           WSI_DIR="chrome-extension/website-intelligence"
-          WSI_VERSION="$(python -c 'import json; print(json.load(open("chrome-extension/website-intelligence/manifest.json", encoding="utf-8"))["version"])')"
+          WSI_BASE_VERSION="$(python -c 'import json; print(json.load(open("chrome-extension/website-intelligence/manifest.json", encoding="utf-8"))["version"])')"
+          WSI_VERSION="$(python -c 'import sys; p=sys.argv[1].split("."); assert len(p)>=2; print(".".join([p[0],p[1],sys.argv[2]]))' "$WSI_BASE_VERSION" "${{ github.run_number }}")"
+          python - "$WSI_DIR/manifest.json" "$WSI_DIR/README.md" "$WSI_VERSION" <<'PY'
+          import json, sys
+          manifest_path, readme_path, version = sys.argv[1:]
+          with open(manifest_path, encoding="utf-8") as f:
+              manifest = json.load(f)
+          manifest["version"] = version
+          with open(manifest_path, "w", encoding="utf-8") as f:
+              json.dump(manifest, f, ensure_ascii=False, indent=2)
+              f.write("\\n")
+          with open(readme_path, encoding="utf-8") as f:
+              lines = f.read().splitlines()
+          if lines:
+              lines[0] = f"# 知序 AI 网站智能采集助手 v{version}"
+          with open(readme_path, "w", encoding="utf-8") as f:
+              f.write("\\n".join(lines) + "\\n")
+          PY
           mkdir -p dist
           (cd "$EXT_DIR" && zip -qr "../../dist/zhixu-ai-chrome-extension-v${VERSION}.zip" .)
           (cd "$WSI_DIR" && zip -qr "../../dist/zhixu-ai-website-intelligence-extension-v${WSI_VERSION}.zip" .)

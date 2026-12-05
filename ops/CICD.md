@@ -56,11 +56,6 @@
 | VPS_SSH_KNOWN_HOSTS | 必填；经可信方式核实的 SSH host key 记录 |
 | WINDOWS_CSC_LINK | 可选；Windows 代码签名 PFX 的安全文件/URL |
 | WINDOWS_CSC_KEY_PASSWORD | 可选；PFX 密码 |
-| CHROME_CLIENT_ID | 可选；Google OAuth 客户端 ID |
-| CHROME_CLIENT_SECRET | 可选；Google OAuth 客户端密钥 |
-| CHROME_REFRESH_TOKEN | 可选；包含 chromewebstore scope 的刷新令牌 |
-| CHROME_PUBLISHER_ID | 可选；Chrome Web Store Publisher ID |
-| CHROME_EXTENSION_ID | 可选；已在商店创建的扩展 ID |
 
 VPS_SSH_KNOWN_HOSTS 不应直接信任未经核实的 ssh-keyscan 输出。请先通过 VPS 控制台或其他可信渠道核对主机指纹，再保存到 Secret。
 
@@ -72,7 +67,6 @@ VPS_SSH_KNOWN_HOSTS 不应直接信任未经核实的 ssh-keyscan 输出。请�
 |---|---|---|
 | ENABLE_VPS_DEPLOY | true | 允许自动部署生产 VPS |
 | DEPLOY_SECURITY_REVIEWED | true | 完成 SSH、备份、回滚及源站检查后才开启 |
-| ENABLE_CHROME_STORE_PUBLISH | true | 可选的商店发布总开关（未配置凭据时仍会跳过） |
 
 生产部署默认关闭。不要在 VPS 初始化、密钥尚未设置或回滚未验证时开启。HTTPS 正式环境还应在 VPS .env 设置 LQ_COOKIE_SECURE=1，并在系统健康页确认 Secure、HttpOnly、SameSite 与 CSRF 检查状态。
 
@@ -98,6 +92,7 @@ VPS 受限部署脚本在部署前验证 release.json、Windows latest.yml、EXE
 - static/updates/windows/latest.yml
 - static/updates/windows/ZhixuAI-Setup-<version>-x64.exe
 - static/updates/chrome/zhixu-ai-chrome-extension-<version>.zip
+- static/updates/chrome/zhixu-ai-website-intelligence-extension-<version>.zip
 
 Compose 将宿主机 static/updates 以只读方式挂载进容器。宿主机部署脚本负责写入，应用容器只负责提供下载，不需要新增 Nginx 监听端口，也不改变现有 Cloudflare 8443 源站转发。
 
@@ -111,14 +106,14 @@ Compose 将宿主机 static/updates 以只读方式挂载进容器。宿主机�
 
 配置 WINDOWS_CSC_LINK 和 WINDOWS_CSC_KEY_PASSWORD 后，electron-builder 会使用证书签名 Windows 安装包。没有证书时仍可构建，但 Windows 可能显示未知发布者提示；不要把未签名包描述为已通过签名验证。
 
-## Chrome Web Store
+## Chrome 扩展独立分发（方案 A）
 
-首次发布必须先在 Chrome Web Store Developer Dashboard 创建扩展、完成商店信息与隐私声明。后续工作流通过 API v2 上传新版本并提交审核。版本号按 GitHub Actions run number 递增；Google 的审核和正式上架时间不由 CI 控制。
-
-官方文档：
-- https://developer.chrome.com/docs/webstore/using-api/
-- https://developer.chrome.com/docs/webstore/api/reference/rest/
-
+- CI 将阅卷扩展和网站智能采集扩展分别打包为 ZIP，并附带 SHA256 校验及 release.json。
+- GitHub Release 是版本归档源；生产部署启用时，发布包会同步到 static/updates/chrome/，知序 AI 官方下载中心按 release.json 校验后提供下载。
+- 不需要 Google 开发者账号、Chrome Web Store Publisher ID、OAuth Client ID、Refresh Token 或任何商店发布密钥。
+- 安装：从知序 AI 官方下载中心下载网站智能采集扩展 ZIP，解压到固定目录；打开 chrome://extensions，启用开发者模式，选择“加载已解压的扩展程序”。
+- 更新：下载新版本 ZIP，覆盖原扩展目录中的文件（保持目录位置不变），在 chrome://extensions 对应扩展卡片点击“重新加载”。此独立分发方式不会通过 Chrome Web Store 自动更新。
+- 不要把扩展加载目录移走或改名，否则 Chrome 可能为未打包扩展生成不同 ID；如发生 ID 变化，需要重新加载并重新确认后台授权。
 
 ## 每日自动备份
 
