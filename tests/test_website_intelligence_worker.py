@@ -7,6 +7,30 @@ from tools import zhixu_website_worker as worker
 
 
 class WebsiteIntelligenceWorkerTests(unittest.TestCase):
+    def test_capture_report_counts_login_wall_as_incomplete_and_includes_asset_component_map(self):
+        report = worker.build_capture_report(
+            {"job_key": "WSI-TEST", "target_origin": "https://example.test"},
+            {
+                "records": [
+                    {"access_status": "captured", "content_modules": ["Home"]},
+                    {"access_status": "authentication_required"},
+                    {"access_status": "capture_failed"},
+                ],
+                "asset_summary": {"unique_asset_count": 2, "type_count": 1},
+                "asset_inventory": {"image": {"count": 2, "examples": []}},
+                "asset_component_summary": {
+                    "asset_count": 2, "associated_asset_count": 1,
+                    "unassociated_asset_count": 1, "association_rate": 0.5,
+                    "component_count": 1, "components": [{"component_label": "Hero", "asset_count": 1}],
+                },
+            },
+        )
+        self.assertEqual(1, report["result"]["usable_pages"])
+        self.assertEqual(1, report["result"]["incomplete_pages"])
+        self.assertEqual(1, report["result"]["failed_pages"])
+        self.assertEqual(0.5, report["assets"]["component_association"]["association_rate"])
+        self.assertEqual("Hero", report["assets"]["component_association"]["components"][0]["component_label"])
+
     def test_dns_pinning_accepts_only_public_ipv4_answers(self):
         public = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))]
         with patch.object(worker.socket, "getaddrinfo", return_value=public):
