@@ -170,6 +170,18 @@ The user should not have to write a natural-language collection brief for ordina
 - No new task table, task generator, or alternate engineering workflow was introduced.
 - CI run 761 for the prior monitoring-history batch is still reported pending by GitHub; do not treat it as passed. This source change is not yet CI-verified, deployed, or validated through an authenticated admin browser session.
 
+## WSI-08/10 batch — queue a verification recapture when an imported task is accepted
+
+- Extended the existing engineering-task transition endpoint; no new scheduler, task table, or capture queue was introduced.
+- When an administrator transitions an imported `website_intelligence` task to `accepted`, the endpoint extracts its source capture job key and exact source page URL from the existing evidence-backed task description.
+- It checks that the source capture succeeded and the original target authorization is still active and unexpired, then revalidates the exact URL against the stored origin/path allowlist.
+- It creates one deterministic `task_verify` capture job per engineering task, reusing the original target, bounded page/depth limits and capture modules. Screenshots remain disabled for this verification run.
+- Repeated attempts cannot create a second verification job because the job key is deterministic and checked in MySQL.
+- The Worker still performs its own target, scope and DNS checks before browser execution. No authorization is expanded automatically.
+- API response reports whether a verification job was queued. This batch does **not yet compare the new result to the original gap or auto-accept the task**; result-to-task linkage and automatic gap resolution remain open.
+- Regression test added for authorization checks, exact source-page URL, deterministic job identity and queued verification metadata.
+- CI for commit `eb794de` (run 764) was pending at last check. This batch is not CI-verified, deployed, or runtime accepted.
+
 ## Acceptance gates
 
 - No manual natural-language requirement is required.
