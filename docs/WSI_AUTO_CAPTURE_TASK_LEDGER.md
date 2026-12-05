@@ -270,7 +270,7 @@ The user should not have to write a natural-language collection brief for ordina
 - Added a final acceptance review report per reference/target job pair, aggregating imported engineering tasks, engineering states, verification states and per-task report links.
 - Candidate-resolved remains distinct from accepted. The aggregate report only states accepted when every associated engineering task has been manually marked accepted and has acceptable verification evidence.
 - Screenshots and visual comparison links appear only when both reference and verification jobs explicitly enable screenshots and confirm demo data.
-- This batch is on feat/wsi-verification-acceptance-reports; CI, merge, VPS deployment and live OurTeacher/second-site acceptance remain pending.
+- Merged to main via PR #145 as commit 9ba5918e; CI passed. VPS deployment and live OurTeacher/second-site acceptance remain pending.
 
 
 
@@ -283,4 +283,15 @@ The user should not have to write a natural-language collection brief for ordina
 - Persists scroll strategy, step positions, document heights, maximum scroll position, lazy candidate count and asset count through the existing MySQL page metadata allowlist; displays a concise diagnostic in the results view.
 - Background crawl start/resume now require explicit authorization and demo-data confirmation and persist that consent with the local checkpoint. Existing target/path checks and server-side authorization checks remain mandatory.
 - No schema change, no SQLite, no new table, and no third-party asset download; metadata only.
-- CI and Chrome runtime acceptance are pending. Real OurTeacher capture remains unverified until an authorized browser session produces successful page records.
+- CI passed in PR #148 (482 tests, MySQL 8, Windows/macOS/Linux builds, Chrome package and artifact verification). Authorized-browser runtime acceptance remains pending; real OurTeacher capture is not yet verified.
+
+
+## WSI-17 batch — evidence-derived browser page understanding (2026-12-05)
+
+- Added navigation landmark inventory and DOM hints for forms, tables, grids and article structures to the authenticated Chrome page extractor.
+- Reused the same generic evidence engine as the public Worker to derive site-native content module labels, page archetypes, confidence and classification evidence.
+- Module names are derived from observed page title, headings, semantic section headings and navigation labels; no OurTeacher-specific taxonomy is hard-coded.
+- Added consistent asset_type metadata so image-rich page archetypes work for authenticated captures.
+- Removed the superseded duplicate popup DOM extractor and legacy one-off session-crawl/upload message channel. Current-page and persistent crawl now use one shared background capture path.
+- No new tables, schema migration, SQLite, business-action clicking, screenshots, credential export or third-party asset downloads.
+- CI and authorized-browser runtime validation pending.

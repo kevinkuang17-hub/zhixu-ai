@@ -9631,7 +9631,7 @@ def website_intelligence_browser_capture_api():
         return jsonify(ok=False, error='source_url_outside_authorized_scope'), 403
 
     allowed_fields = (
-        'headings', 'sections', 'controls', 'links', 'asset_metadata', 'dialogs', 'tabs', 'tab_panels', 'expanded',
+        'headings', 'sections', 'navigation', 'dom_elements', 'controls', 'links', 'asset_metadata', 'dialogs', 'tabs', 'tab_panels', 'expanded',
         'viewport', 'document_height', 'scroll_capture', 'design_tokens', 'capture_scope',
     )
     metadata = {
@@ -9642,7 +9642,7 @@ def website_intelligence_browser_capture_api():
     metadata = _wsi_ext_redact(metadata)
     if not isinstance(metadata, dict):
         return jsonify(ok=False, error='invalid_page_metadata'), 400
-    for field in ('headings', 'sections', 'controls', 'links', 'asset_metadata', 'dialogs', 'tabs', 'tab_panels', 'expanded'):
+    for field in ('headings', 'sections', 'navigation', 'dom_elements', 'controls', 'links', 'asset_metadata', 'dialogs', 'tabs', 'tab_panels', 'expanded'):
         if field in metadata and not isinstance(metadata[field], list):
             return jsonify(ok=False, error='invalid_' + field), 400
     if 'scroll_capture' in metadata and not isinstance(metadata['scroll_capture'], dict):
@@ -9680,6 +9680,12 @@ def website_intelligence_browser_capture_api():
             item['href' if field == 'links' else 'url'] = clean
             safe_items.append(item)
         metadata[field] = safe_items
+
+    # Reuse the public Worker evidence engine so browser-session pages are classified
+    # from observed structure and site-native labels, not a hard-coded site taxonomy.
+    from tools.reference_site_capture import _derive_content_modules, _derive_structural_understanding
+    metadata['content_modules'] = _derive_content_modules(metadata)
+    metadata.update(_derive_structural_understanding(metadata, source_url))
 
     idempotency_key = str(data.get('idempotency_key') or '').strip()
     browser_job_key = None
