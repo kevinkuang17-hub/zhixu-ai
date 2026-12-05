@@ -71,7 +71,9 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
     def test_background_forwards_recursive_capture_limits_to_authorized_backend(self):
         source = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
         self.assertIn("async function portalPost(page,crawlOptions={})", source)
-        self.assertIn("auto_crawl:crawlOptions.auto_crawl===true", source)
+        self.assertIn("args:[page,crawlOptions]", source)
+        self.assertIn("func:async(payload,options)=>", source)
+        self.assertIn("auto_crawl:options.auto_crawl===true", source)
         self.assertIn("max_pages:crawlOptions.max_pages", source)
         self.assertIn("max_depth:crawlOptions.max_depth", source)
         self.assertIn("max_pages:message.max_pages,max_depth:message.max_depth", source)

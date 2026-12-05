@@ -21,8 +21,8 @@ async function portalPost(page,crawlOptions={}){
     }
     const [response]=await chrome.scripting.executeScript({
       target:{tabId:tab.id},
-      args:[page],
-      func:async(payload)=>{
+      args:[page,crawlOptions],
+      func:async(payload,options)=>{
         const html=document.documentElement.innerHTML;
         const match=html.match(/const\s+csrf\s*=\s*("(?:\\.|[^"\\])*")\s*;/);
         if(!match)throw new Error("请先在知序 AI 登录管理员账号，并打开网站智能采集中心");
@@ -30,7 +30,7 @@ async function portalPost(page,crawlOptions={}){
         const result=await fetch("/api/admin/website-intelligence/browser-captures",{
           method:"POST",credentials:"same-origin",
           headers:{"Content-Type":"application/json","Accept":"application/json","X-CSRF-Token":csrf},
-          body:JSON.stringify({page:payload,demo_data_confirmed:true,authorization_confirmed:true,auto_crawl:crawlOptions.auto_crawl===true,max_pages:crawlOptions.max_pages,max_depth:crawlOptions.max_depth})
+          body:JSON.stringify({page:payload,demo_data_confirmed:true,authorization_confirmed:true,auto_crawl:options.auto_crawl===true,max_pages:options.max_pages,max_depth:options.max_depth})
         });
         let body={};try{body=await result.json()}catch(_){}
         if(!result.ok||!body.ok)throw new Error(body.error||("HTTP "+result.status));
