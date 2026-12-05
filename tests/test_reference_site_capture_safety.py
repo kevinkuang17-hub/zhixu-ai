@@ -74,6 +74,44 @@ class ReferenceSiteCaptureSafetyTests(unittest.TestCase):
         self.assertNotIn("_queue_links", record)
         self.assertIn("[redacted-email]", record["title"])
 
+    def test_checkpoint_restore_normalizes_unknown_status_and_rejects_oversized_records(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        scope = {
+            "schema_version": 1,
+            "start_url": "https://example.test/pet",
+            "allowed_origins": ["https://example.test"],
+            "path_prefixes": ["/pet"],
+            "resource_scopes": {},
+            "max_pages": 5,
+            "max_depth": 2,
+            "capture_modules": ["auto"],
+            "probe_interactions": False,
+            "screenshots_enabled": False,
+        }
+        payload = {
+            "schema_version": 1,
+            "scope": scope,
+            "queue": [],
+            "visited": [],
+            "records": [
+                {"source_url": "https://example.test/pet/one", "access_status": "unexpected_state", "title": "valid url"},
+                {"source_url": "https://example.test/pet/two", "access_status": "captured", "text_blocks": ["x" * (1024 * 1024 + 1)]},
+                {"source_url": "javascript:alert(1)", "access_status": "captured"},
+                {"source_url": "https://example.test/pet/three", "access_status": "captured", "title": "valid"},
+            ],
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "checkpoint.json"
+            path.write_text(json.dumps(payload), encoding="utf-8")
+            restored = CAPTURE._load_capture_checkpoint(
+                path, scope, {"https://example.test"}, ("/pet",), 5, 2
+            )
+        self.assertEqual(2, len(restored["records"]))
+        self.assertEqual("capture_failed", restored["records"][0]["access_status"])
+        self.assertEqual("https://example.test/pet/three", restored["records"][1]["source_url"])
+
     def test_interaction_classifier_never_probes_business_side_effects(self):
         unsafe = [
             {"tag": "button", "label": "购买", "toggle": "modal"},
