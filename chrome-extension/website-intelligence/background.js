@@ -176,3 +176,34 @@ async function wsiProcessNext(){
 chrome.alarms.onAlarm.addListener(alarm=>{if(alarm.name===WSI_CRAWL_ALARM)wsiProcessNext()});
 chrome.runtime.onStartup.addListener(async()=>{const s=await wsiGetState();if(s&&["queued","running"].includes(s.status)){s.status="queued";await wsiSaveState(s);await chrome.alarms.create(WSI_CRAWL_ALARM,{delayInMinutes:0.1})}});
 chrome.runtime.onInstalled.addListener(async()=>{const s=await wsiGetState();if(s&&["queued","running"].includes(s.status)){s.status="queued";await wsiSaveState(s);await chrome.alarms.create(WSI_CRAWL_ALARM,{delayInMinutes:0.1})}});
+
+async function wsiStartCrawl(tabId,maxPages){
+  const tab=await chrome.tabs.get(tabId);
+  const parsed=new URL(tab.url);
+  if(parsed.protocol!=="https:")throw new Error("仅支持 HTTPS 网站");
+  const origin=parsed.origin;
+  const scope=await portalGetCaptureScope(origin);
+  const start=wsiNormalizeUrl(tab.url,origin);
+  if(!start||!wsiInScope(start,origin,scope.path_prefixes||[]))throw new Error("当前入口不在已登记的授权路径范围内");
+  const old=await wsiGetState();
+  if(old&&["queued","running"].includes(old.status))throw new Error("已有采集任务正在运行");
+  const state={status:"queued",origin,path_prefixes:scope.path_prefixes||[],tab_id:tabId,original_url:tab.url,queue:[start],visited:[],saved_job_keys:[],max_pages:Math.max(1,Math.min(WSI_MAX_PAGES,Number(maxPages)||10)),created_at:Date.now(),updated_at:Date.now()};
+  await wsiSaveState(state);
+  await chrome.alarms.create(WSI_CRAWL_ALARM,{delayInMinutes:0.1});
+  await wsiProcessNext();
+  return await wsiGetState();
+}
+chrome.runtime.onMessage.addListener((message,sender,reply)=>{
+  if(message&&message.type==="zhixu-wsi-crawl-start"){
+    wsiStartCrawl(message.tab_id,message.max_pages).then(state=>reply({ok:true,state}),error=>reply({ok:false,error:safeText(error.message||error,240)}));
+    return true;
+  }
+  if(message&&message.type==="zhixu-wsi-crawl-status"){
+    wsiGetState().then(state=>reply({ok:true,state}),error=>reply({ok:false,error:safeText(error.message||error,240)}));
+    return true;
+  }
+  if(message&&message.type==="zhixu-wsi-crawl-stop"){
+    (async()=>{const state=await wsiGetState();if(state){state.status="stopped";state.updated_at=Date.now();await wsiSaveState(state)}await chrome.alarms.clear(WSI_CRAWL_ALARM);return {ok:true,state}})().then(reply,error=>reply({ok:false,error:safeText(error.message||error,240)}));
+    return true;
+  }
+});
