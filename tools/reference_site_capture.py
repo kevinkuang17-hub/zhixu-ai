@@ -1124,6 +1124,14 @@ async def _wait_for_page_ready(page, settle_ms: int, timeout_ms: int) -> dict:
     }
 
 
+def _response_content_type(response) -> str:
+    """Read the main document MIME type safely, including navigation without a response."""
+    headers = getattr(response, "headers", None) or {}
+    if not isinstance(headers, dict):
+        return ""
+    return str(headers.get("content-type") or headers.get("Content-Type") or "")[:160]
+
+
 def _is_html_document_content_type(content_type: str) -> bool:
     """Reject API/script payloads masquerading as successfully captured web pages."""
     value = str(content_type or "").split(";", 1)[0].strip().lower()
@@ -1916,7 +1924,7 @@ async def collect(args):
                 }
                 body_text_length = int(readiness.get("body_text_length") or 0)
                 body_visible = bool(observed.get("body_visible"))
-                response_content_type = str((response.headers or {}).get("content-type") or "")
+                response_content_type = _response_content_type(response)
                 text_evidence = " ".join(str(item) for item in (observed.get("text_blocks") or []))
                 source_payload = _looks_like_source_payload(text_evidence)
                 html_document = _is_html_document_content_type(response_content_type)
