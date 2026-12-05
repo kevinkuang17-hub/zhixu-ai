@@ -23,7 +23,7 @@ def main():
     try:
         fetch(assets["release.json"],stage/"release.json")
         manifest=json.loads((stage/"release.json").read_text(encoding="utf-8"))
-        required={"windows":[manifest["windows"]["file"],"latest.yml"],"chrome":[manifest["chrome"]["file"]]}
+        required={"windows":[manifest["windows"]["file"],"latest.yml"],"chrome":[manifest["chrome"]["file"],manifest["website_intelligence"]["file"]]}
         for kind,names in required.items():
             for name in names:
                 if not isinstance(name,str) or Path(name).name!=name or not assets.get(name): raise RuntimeError("Missing or unsafe release asset: "+str(name))

@@ -32,6 +32,20 @@ class DesktopAssistantDownloadPageTests(unittest.TestCase):
         self.assertIn("暂未开放下载", template)
         self.assertIn("win_ready", template)
 
+    def test_website_intelligence_extension_is_published_from_verified_release_manifest(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        self.assertIn("('website_intelligence', '.zip', 'chrome')", source)
+        self.assertIn("@app.route('/downloads/website-intelligence-extension')", source)
+        self.assertIn("_download_published('website_intelligence')", source)
+        template = (ROOT / "templates" / "zhixu" / "downloads.html").read_text(encoding="utf-8")
+        self.assertIn("网站智能采集助手", template)
+        self.assertIn("website_intelligence_ready", template)
+        self.assertIn("download_website_intelligence_extension", template)
+
+    def test_release_sync_requires_website_intelligence_zip(self):
+        source = (ROOT / "ops" / "sync-github-release.py").read_text(encoding="utf-8")
+        self.assertIn('manifest["website_intelligence"]["file"]', source)
+
     def test_desktop_installer_product_identity(self):
         import json
         package = json.loads((ROOT / "desktop" / "package.json").read_text(encoding="utf-8"))

@@ -566,7 +566,11 @@ def _published_clients():
     try:
         with open(os.path.join(root, 'release.json'), encoding='utf-8') as f:
             manifest = json.load(f)
-        for kind, suffix in (('windows', '.exe'), ('chrome', '.zip')):
+        for kind, suffix, directory in (
+            ('windows', '.exe', 'windows'),
+            ('chrome', '.zip', 'chrome'),
+            ('website_intelligence', '.zip', 'chrome'),
+        ):
             item = manifest.get(kind, {})
             name = item.get('file', '')
             version = item.get('version', '')
@@ -575,7 +579,7 @@ def _published_clients():
                 continue
             if not re.fullmatch(r'[0-9]+(?:\.[0-9]+){2,3}', version) or not re.fullmatch(r'[a-f0-9]{64}', digest):
                 continue
-            path = os.path.join(root, kind, name)
+            path = os.path.join(root, directory, name)
             if (os.path.isfile(path) and os.path.getsize(path) == item.get('size')
                     and _release_hash_matches(path, digest)):
                 result[kind] = dict(file=name, version=version, sha256=digest, size=item['size'])
@@ -5804,6 +5808,7 @@ def download_center():
     clients = _published_clients()
     w = clients.get('windows')
     c = clients.get('chrome')
+    wsi = clients.get('website_intelligence')
     win_name = _download_meta('windows_file', '')
     chrome_name = 'zhixu-ai-chrome-extension-v1.1.0.zip'
     win_path = os.path.join(_DOWNLOAD_DIR, os.path.basename(win_name)) if win_name else ''
@@ -5820,6 +5825,10 @@ def download_center():
         chrome_ready=bool(c or (allow_legacy and os.path.isfile(chrome_path))),
         chrome_version=c['version'] if c else ('1.1.0' if allow_legacy and os.path.isfile(chrome_path) else ''),
         chrome_size=c['size'] if c else (os.path.getsize(chrome_path) if allow_legacy and os.path.isfile(chrome_path) else 0),
+        website_intelligence_ready=bool(wsi),
+        website_intelligence_name=wsi['file'] if wsi else '',
+        website_intelligence_version=wsi['version'] if wsi else '',
+        website_intelligence_size=wsi['size'] if wsi else 0,
         is_admin=bool(getattr(current_user, 'is_authenticated', False) and current_user.role == 'admin'))
 
 
@@ -5863,6 +5872,16 @@ def download_chrome_extension():
     if getattr(current_user, 'is_authenticated', False):
         A.audit('download', 'release', target='Chrome ' + name)
     return send_from_directory(_DOWNLOAD_DIR, name, as_attachment=True)
+
+
+@app.route('/downloads/website-intelligence-extension')
+def download_website_intelligence_extension():
+    response = _download_published('website_intelligence')
+    if response is not None:
+        return response
+    if _has_release_manifest():
+        abort(503, description='正式网站智能采集扩展发布文件校验失败，请联系管理员')
+    abort(404)
 
 
 @app.route('/admin/downloads', methods=['GET', 'POST'])
