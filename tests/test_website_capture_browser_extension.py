@@ -956,5 +956,18 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("website_intelligence_browser_capture_scope_api", endpoints)
 
 
+    def test_navigation_landmarks_include_spa_router_attributes(self):
+        source = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
+        start = source.index("const navigation = [...document.querySelectorAll")
+        end = source.index("const pagination =", start)
+        block = source[start:end]
+        for token in ("button[data-route]", "[data-to]", "router-link[to]", "[routerlink]"):
+            self.assertIn(token, block)
+        self.assertIn("href_source:hrefSource || 'unknown'", block)
+        self.assertIn("new URL(raw,document.baseURI).href", block)
+        self.assertNotIn(".click(", block)
+        self.assertNotIn("dispatchEvent(", block)
+
+
 if __name__ == "__main__":
     unittest.main()
