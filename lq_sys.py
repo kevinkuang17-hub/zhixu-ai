@@ -8667,6 +8667,46 @@ def _wsi_ext_redact(value, depth=0):
     return str(value)[:200]
 
 
+@app.route('/api/admin/website-intelligence/browser-capture-scope', methods=['GET'])
+@login_required
+def website_intelligence_browser_capture_scope_api():
+    """Return only the current admin's active path scope for a single HTTPS origin."""
+    if current_user.role != 'admin':
+        abort(403)
+    raw_origin = str(request.args.get('origin') or '').strip()
+    try:
+        parsed = urllib.parse.urlsplit(raw_origin)
+        if (
+            parsed.scheme != 'https' or not parsed.hostname or parsed.username or
+            parsed.password or parsed.path not in ('', '/') or parsed.query or
+            parsed.fragment or parsed.port not in (None, 443)
+        ):
+            raise ValueError('invalid_origin')
+        origin_value = 'https://' + parsed.hostname.lower()
+    except (ValueError, TypeError):
+        return jsonify(ok=False, error='invalid_origin'), 400
+    target = ZhixuWebsiteCaptureTarget.query.filter_by(
+        origin=origin_value, is_active=True
+    ).first()
+    if target is None:
+        return jsonify(ok=False, error='reference_origin_not_registered'), 404
+    now = A.get_local_now()
+    if target.authorization_expires_at and target.authorization_expires_at < now:
+        return jsonify(ok=False, error='reference_authorization_expired'), 403
+    try:
+        prefixes = normalize_path_prefixes(json.loads(target.path_prefixes_json or '[]'))
+    except (ValueError, TypeError):
+        return jsonify(ok=False, error='invalid_authorized_path_scope'), 500
+    return jsonify(
+        ok=True, origin=origin_value, path_prefixes=prefixes,
+        authorization_expires_at=(
+            target.authorization_expires_at.isoformat()
+            if target.authorization_expires_at else None
+        ),
+        max_pages=20,
+    ), 200
+
+
 @app.route('/api/admin/website-intelligence/browser-captures', methods=['POST'])
 @login_required
 def website_intelligence_browser_capture_api():
