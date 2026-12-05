@@ -2605,6 +2605,42 @@ def student_pet():
                 except IntegrityError:
                     db.session.rollback()
                     flash('今天已经完成过这次互动啦。', 'info')
+        elif action == 'interaction':
+            interaction_type = (request.form.get('interaction_type') or '').strip()
+            interaction_labels = {
+                'feeding': ('喂食互动', '宠物开心地吃了一口。'),
+                'playing': ('玩耍互动', '宠物和你轻松地玩了一会儿。'),
+                'cleaning': ('清洁互动', '宠物整理好自己，变得清爽啦。'),
+                'chat': ('聊天互动', '宠物回应你：谢谢你愿意和我聊聊天！'),
+            }
+            if interaction_type not in interaction_labels:
+                abort(400)
+            now = A.get_local_now()
+            day_key = now.date().isoformat()
+            source_id = day_key + ':' + interaction_type
+            ZhixuStudentPetProfile.query.filter_by(
+                id=pet.id, student_id=student.id, school_id=school.id
+            ).with_for_update().first_or_404()
+            existing = ZhixuStudentPetEvent.query.filter_by(
+                student_id=student.id, school_id=school.id,
+                source_type='student_pet_interaction', source_id=source_id
+            ).first()
+            if existing:
+                flash('今天已经完成这项互动啦，明天还可以再来。', 'info')
+            else:
+                description, reply = interaction_labels[interaction_type]
+                db.session.add(ZhixuStudentPetEvent(
+                    school_id=school.id, class_id=classroom.id,
+                    student_id=student.id, source_type='student_pet_interaction',
+                    source_id=source_id, event_type=interaction_type,
+                    experience_delta=0, description=description,
+                    created_by_id=current_user.id, created_at=now))
+                try:
+                    db.session.commit()
+                    flash(reply + '这次互动不会扣除或兑换经验。', 'success')
+                except IntegrityError:
+                    db.session.rollback()
+                    flash('这项互动今天已经记录过啦。', 'info')
         elif action == 'customize':
             code = (request.form.get('pet_code') or '').strip()
             name = (request.form.get('pet_name') or '').strip()
@@ -2767,6 +2803,10 @@ def student_pet_archive():
         event_type_labels={
             'greeting': '日常问候',
             'teacher_encouragement': '教师鼓励',
+            'feeding': '喂食互动',
+            'playing': '玩耍互动',
+            'cleaning': '清洁互动',
+            'chat': '聊天互动',
         },
         pet_choice=STUDENT_PET_CHOICES.get(pet.pet_code, ('小伙伴', '🐾')),
         pet_image_code=STUDENT_PET_IMAGE_CODES.get(pet.pet_code, ''),
@@ -2803,6 +2843,12 @@ def student_pet_home():
         student_id=student.id, source_type='student_daily_care',
         source_id=A.get_local_now().date().isoformat()
     ).first() is not None
+    today_key = A.get_local_now().date().isoformat()
+    today_interaction_rows = ZhixuStudentPetEvent.query.filter_by(
+        student_id=student.id, school_id=school.id,
+        source_type='student_pet_interaction'
+    ).filter(ZhixuStudentPetEvent.source_id.like(today_key + ':%')).all()
+    today_interactions = {row.event_type: True for row in today_interaction_rows}
     return render_template(
         'student_pet_home.html', brand=get_brand(), student=student,
         school=school, classroom=classroom, pet=pet, events=events,
@@ -2814,7 +2860,8 @@ def student_pet_home():
         progress_percent=(100 if pet.level >= 50 else (pet.experience % 10) * 10),
         experience_to_next=(0 if pet.level >= 50 else 10 - (pet.experience % 10)),
         event_count=event_count,
-        today_cared=today_cared
+        today_cared=today_cared,
+        today_interactions=today_interactions
     )
 
 
