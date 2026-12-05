@@ -243,6 +243,23 @@ def _load_capture_checkpoint(path, expected_scope, allow, prefixes, max_pages, m
         return None
 
 
+
+def _record_frontier_decision(audit: dict, decision: str, source: str) -> None:
+    """Count crawl discovery decisions without persisting rejected URLs or sensitive query strings."""
+    if not isinstance(audit, dict):
+        return
+    allowed_sources = {"sitemap", "navigation", "interaction", "start_url", "unknown"}
+    source_key = source if source in allowed_sources else "unknown"
+    audit["candidate_count"] = int(audit.get("candidate_count", 0)) + 1
+    by_source = audit.setdefault("by_source", {})
+    by_source[source_key] = int(by_source.get(source_key, 0)) + 1
+    if decision == "queued":
+        audit["queued_count"] = int(audit.get("queued_count", 0)) + 1
+    else:
+        rejected = audit.setdefault("rejected", {})
+        rejected[decision] = int(rejected.get(decision, 0)) + 1
+
+
 def _save_capture_checkpoint(path, scope, queue, visited, queued, records):
     """Atomically persist the crawl frontier and completed page inventory."""
     checkpoint_path = Path(path)
@@ -1682,6 +1699,10 @@ async def collect(args):
     visited = set()
     queued = {start}
     records = []
+    frontier_audit = {
+        "candidate_count": 0, "queued_count": 0,
+        "rejected": {}, "by_source": {},
+    }
     checkpoint_path = getattr(args, "resume_state_path", None)
     checkpoint_scope = _capture_checkpoint_scope(args, start, allow, prefixes, resource_scopes)
     resumed = False
@@ -1705,20 +1726,28 @@ async def collect(args):
                 checkpoint_path, checkpoint_scope, queue, visited, queued, records
             )
 
-    def enqueue_discovered(candidate_url: str, depth: int, parent_url: str = "") -> bool:
-        """Add one canonical, authorized URL once; bound pending work to prevent queue floods."""
-        if depth > args.max_depth or len(visited) + len(queue) >= args.max_pages:
+    def enqueue_discovered(candidate_url: str, depth: int, parent_url: str = "", source: str = "navigation") -> bool:
+        """Add one canonical, authorized URL once; audit bounded frontier decisions."""
+        if depth > args.max_depth:
+            _record_frontier_decision(frontier_audit, "depth_limit", source)
+            return False
+        if len(visited) + len(queue) >= args.max_pages:
+            _record_frontier_decision(frontier_audit, "page_limit", source)
             return False
         try:
             canonical = normalize_url(candidate_url)
         except ValueError:
+            _record_frontier_decision(frontier_audit, "invalid_url", source)
             return False
         if canonical in visited or canonical in queued:
+            _record_frontier_decision(frontier_audit, "duplicate", source)
             return False
         if not allowed_url(canonical, allow, prefixes):
+            _record_frontier_decision(frontier_audit, "out_of_scope", source)
             return False
         queued.add(canonical)
         queue.append((canonical, depth, parent_url))
+        _record_frontier_decision(frontier_audit, "queued", source)
         return True
 
     class CaptureCancelled(RuntimeError):
@@ -1908,7 +1937,7 @@ async def collect(args):
                             if len(sitemap_seen) + len(sitemap_queue) < 20:
                                 sitemap_queue.append(loc)
                         else:
-                            enqueue_discovered(loc, 1, start)
+                            enqueue_discovered(loc, 1, start, "sitemap")
                 except Exception:
                     continue
             await sitemap_page.close()
@@ -2064,7 +2093,7 @@ async def collect(args):
                                 await page.goto(url, wait_until="domcontentloaded", timeout=args.timeout_ms)
                                 continue
                             if current_url != url and depth < args.max_depth and current_url not in visited:
-                                enqueue_discovered(current_url, depth + 1, url)
+                                enqueue_discovered(current_url, depth + 1, url, "interaction")
                             state_key = hashlib.sha256(
                                 f"{url}|{candidate['dom_index']}|{candidate.get('label','')}".encode("utf-8")
                             ).hexdigest()[:10]
@@ -2094,7 +2123,7 @@ async def collect(args):
                                 if allowed_url(href, allow, prefixes):
                                     state_links.append({"href": redact_route_url(href), "label": redact_text(link.get("label", ""))})
                                     if depth < args.max_depth and href not in visited:
-                                        enqueue_discovered(href, depth + 1, url)
+                                        enqueue_discovered(href, depth + 1, url, "interaction")
                             state["links"] = state_links
                             state["url"] = redact_route_url(current_url)
                             observed["captured_states"].append(redact_metadata(state))
@@ -2227,7 +2256,9 @@ async def collect(args):
         "discovery_summary": {
             "sitemap_candidates_checked": len(sitemap_seen),
             "queued_pages_from_sitemaps_and_navigation": len(queued),
-            "discovery_methods": ["robots_sitemap_directives", "same_origin_sitemap_xml", "visible_navigation_links"],
+            "frontier_audit": frontier_audit,
+            "discovery_methods": ["robots_sitemap_directives", "same_origin_sitemap_xml", "visible_navigation_links", "safe_interaction_navigation"],
+            "limits": {"max_pages": int(args.max_pages), "max_depth": int(args.max_depth)},
         },
         "capture_options": {
             "module_discovery": "automatic_from_page_titles_headings_sections_and_navigation",
