@@ -138,7 +138,7 @@ class FeatureGapTaskGenerationTests(unittest.TestCase):
         from tools.reference_site_capture import compare_site_features
         source = {
             "source_url": "https://reference.example/catalog",
-            "title": "Catalog",
+            "title": "Catalog", "access_status": "captured",
             "asset_metadata": [{
                 "asset_type": "image", "extension": "webp",
                 "component_refs": [{
@@ -149,7 +149,7 @@ class FeatureGapTaskGenerationTests(unittest.TestCase):
         }
         target = {
             "source_url": "https://zhixu.example/catalog",
-            "title": "Catalog",
+            "title": "Catalog", "access_status": "captured",
             "asset_metadata": [{
                 "asset_type": "image", "extension": "png",
                 "component_refs": [{
@@ -168,7 +168,7 @@ class FeatureGapTaskGenerationTests(unittest.TestCase):
         from tools.reference_site_capture import compare_site_features
         source = {
             "source_url": "https://reference.example/catalog",
-            "title": "Catalog",
+            "title": "Catalog", "access_status": "captured",
             "asset_metadata": [{
                 "asset_type": "image",
                 "component_refs": [{
@@ -179,7 +179,7 @@ class FeatureGapTaskGenerationTests(unittest.TestCase):
         }
         target = {
             "source_url": "https://zhixu.example/catalog",
-            "title": "Catalog",
+            "title": "Catalog", "access_status": "captured",
             "asset_metadata": [{
                 "asset_type": "image",
                 "component_refs": [{
