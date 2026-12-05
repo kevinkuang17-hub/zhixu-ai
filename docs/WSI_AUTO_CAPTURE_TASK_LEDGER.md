@@ -486,3 +486,5 @@ The user should not have to write a natural-language collection brief for ordina
 - Redact likely record IDs in persisted hash-route paths and retain route shape for page hierarchy and version comparison.
 - Add tests for distinct hash routes, sensitive route parameters, redaction and ordinary anchors.
 - CI and authorized SPA runtime acceptance pending.
+
+- Preserve the original `!` marker for hashbang routers (`#!/route`) so the browser application receives its expected route syntax.
