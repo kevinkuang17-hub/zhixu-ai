@@ -475,3 +475,14 @@ The user should not have to write a natural-language collection brief for ordina
 - Preserve existing per-page and site-wide association metrics; do not download or duplicate third-party media.
 - Add template regression coverage for linked and unassociated asset presentation.
 - CI and real-site visual acceptance pending.
+
+
+## WSI-30 batch — preserve SPA hash-route crawl identity (2026-12-05)
+
+- Preserve safe `#/route` and `#!/route` fragments as distinct crawl identities instead of collapsing all hash-routed pages to the same document URL.
+- Continue removing ordinary in-page anchors so they do not create duplicate page captures.
+- Strip sensitive query keys inside both the normal query string and hash-route query string.
+- Keep origin and path-prefix authorization checks based on the underlying HTTP(S) document URL; hash routes do not expand host scope.
+- Redact likely record IDs in persisted hash-route paths and retain route shape for page hierarchy and version comparison.
+- Add tests for distinct hash routes, sensitive route parameters, redaction and ordinary anchors.
+- CI and authorized SPA runtime acceptance pending.
