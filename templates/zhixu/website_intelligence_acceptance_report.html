@@ -39,6 +39,35 @@
     </div>
     <div class="wsi-muted" style="margin-top:10px">功能差异任务文件共 {{ report.feature_gap_task_count }} 项。报告生成时间：{{ report.generated_at }}</div>
   </section>
+  {% if report.comparison_summary %}
+  <section class="wsi-card">
+    <h3 style="font-size:15px;font-weight:800">页面与功能覆盖情况</h3>
+    <div class="wsi-grid">
+      <div class="wsi-metric"><strong>{{ report.comparison_summary.matched_pages or 0 }}</strong><span class="wsi-muted">已匹配页面</span></div>
+      <div class="wsi-metric"><strong>{{ report.comparison_summary.missing_target_pages or 0 }}</strong><span class="wsi-muted">目标缺失页面</span></div>
+      <div class="wsi-metric"><strong>{{ report.comparison_summary.needs_review_pages or 0 }}</strong><span class="wsi-muted">待确认页面</span></div>
+      <div class="wsi-metric"><strong>{{ report.comparison_summary.unmatched_target_pages or 0 }}</strong><span class="wsi-muted">目标多出页面</span></div>
+    </div>
+    <p class="wsi-muted" style="margin-top:10px">参考页面覆盖率：{% if report.comparison_summary.page_coverage_percent is not none %}{{ report.comparison_summary.page_coverage_percent }}%{% else %}暂无可计算数据{% endif %}</p>
+    {% if report.comparison_summary.feature_coverage %}
+    <div class="wsi-table-wrap">
+      <table class="wsi-table">
+        <thead><tr><th>功能维度</th><th>覆盖率</th><th>已匹配 / 参考项</th><th>缺失项</th></tr></thead>
+        <tbody>
+        {% for field, item in report.comparison_summary.feature_coverage.items() %}
+          <tr>
+            <td>{{ field }}</td>
+            <td>{% if item.coverage_percent is not none %}{{ item.coverage_percent }}%{% else %}—{% endif %}</td>
+            <td>{{ item.matched }} / {{ item.source }}</td>
+            <td>{{ item.missing }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+  </section>
+  {% endif %}
   <section class="wsi-card">
     <h3 style="font-size:15px;font-weight:800">逐项研发任务与复验状态</h3>
     {% if report.tasks %}
