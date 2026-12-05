@@ -557,5 +557,27 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn('Math.min(MAX_PAGES', popup)
 
 
+    def test_background_crawl_persists_checkpoints_and_resumes_with_alarms(self):
+        root = ROOT / "chrome-extension" / "website-intelligence"
+        manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+        background = (root / "background.js").read_text(encoding="utf-8")
+        popup = (root / "popup.js").read_text(encoding="utf-8")
+        self.assertIn("storage", manifest["permissions"])
+        self.assertIn("alarms", manifest["permissions"])
+        for token in (
+            "chrome.storage.local", "WSI_CRAWL_KEY", "chrome.alarms.onAlarm",
+            "chrome.runtime.onStartup", "wsiProcessNext", "visited",
+            "path_prefixes", "saved_job_keys", 'status="paused"',
+        ):
+            self.assertIn(token, background)
+        self.assertIn('type:"zhixu-wsi-crawl-start"', background)
+        self.assertIn('type:"zhixu-wsi-crawl-status"', background)
+        self.assertIn('type:"zhixu-wsi-crawl-stop"', background)
+        self.assertIn('type:"zhixu-wsi-crawl-start"', popup)
+        self.assertIn('type:"zhixu-wsi-crawl-status"', popup)
+        self.assertIn('id="stop"', (root / "popup.html").read_text(encoding="utf-8"))
+        self.assertNotIn("while(queue.length", popup)
+
+
 if __name__ == "__main__":
     unittest.main()
