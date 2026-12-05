@@ -263,6 +263,7 @@ function wsiInScope(url,origin,prefixes){
 }
 async function wsiSaveState(state){await chrome.storage.local.set({[WSI_CRAWL_KEY]:state})}
 async function wsiGetState(){const data=await chrome.storage.local.get(WSI_CRAWL_KEY);return data[WSI_CRAWL_KEY]||null}
+function wsiNewCaptureKey(){if(crypto.randomUUID)return crypto.randomUUID().replace(/-/g,"").toUpperCase();const bytes=new Uint8Array(16);crypto.getRandomValues(bytes);return Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("").toUpperCase()}
 function wsiWaitForTabComplete(tabId,timeoutMs=25000){
   return new Promise((resolve,reject)=>{
     let settled=false;const finish=error=>{if(settled)return;settled=true;clearTimeout(timer);chrome.tabs.onUpdated.removeListener(listener);error?reject(error):resolve()};
@@ -286,7 +287,7 @@ async function wsiProcessNext(){
   }
   if(!next){state.status="completed";state.completed_at=Date.now();state.current_url=null;state.processing_until=0;await wsiSaveState(state);await chrome.alarms.clear(WSI_CRAWL_ALARM);await wsiRestoreOriginalTab(state);return}
   state.current_url=next.url;state.current_depth=next.depth;state.updated_at=Date.now();
-  if(!state.current_capture_key)state.current_capture_key=(crypto.randomUUID?crypto.randomUUID().replace(/-/g,""):String(Date.now())+Math.random().toString(16).slice(2)).toUpperCase();
+  if(!state.current_capture_key)state.current_capture_key=wsiNewCaptureKey();
   await wsiSaveState(state);
   try{
     const tab=await chrome.tabs.get(state.tab_id);
@@ -297,8 +298,9 @@ async function wsiProcessNext(){
     const saved=await portalPost(page,{idempotency_key:state.current_capture_key});
     state=await wsiGetState();if(!state||state.status==="stopped")return;
     state.visited.push(next.url);state.saved_job_keys=[...(state.saved_job_keys||[]),saved.job_key].filter(Boolean);
-    for(const link of page.links||[]){
-      const url=wsiNormalizeUrl(link.href,state.origin),depth=Number(next.depth||0)+1;
+    const discovered=Array.isArray(saved.next_urls)?saved.next_urls:(page.links||[]).map(link=>link&&link.href).filter(Boolean);
+    for(const raw of discovered){
+      const url=wsiNormalizeUrl(typeof raw==="string"?raw:raw&&raw.href,state.origin),depth=Number(next.depth||0)+1;
       if(url&&depth<=state.max_depth&&wsiInScope(url,state.origin,state.path_prefixes)&&!state.visited.includes(url)&&!state.queue.some(item=>(typeof item==="string"?item:item.url)===url)&&state.queue.length<WSI_MAX_PAGES*10)state.queue.push({url,depth});
     }
     state.current_url=null;state.current_depth=null;state.current_capture_key=null;state.processing_until=0;state.error=null;state.updated_at=Date.now();
@@ -321,14 +323,14 @@ async function wsiStartCrawl(tabId,maxPages,maxDepth){
 }
 async function wsiResumeCrawl(tabId){
   let state=await wsiGetState();if(!state||!["paused","queued","running"].includes(state.status))throw new Error("没有可继续的后台采集任务");
-  const tab=await chrome.tabs.get(tabId);if(!tab.url||new URL(tab.url).origin!==state.origin)throw new Error("请先打开原授权网站的页面，再继续采集");
+  const tab=await chrome.tabs.get(tabId),activeUrl=tab.url&&wsiNormalizeUrl(tab.url,state.origin);if(!activeUrl||!wsiInScope(activeUrl,state.origin,state.path_prefixes))throw new Error("请先打开原授权网站的已授权路径页面，再继续采集");
   if(state.current_url&&!state.visited.includes(state.current_url)&&!state.queue.some(item=>(typeof item==="string"?item:item.url)===state.current_url))state.queue.unshift({url:state.current_url,depth:Number(state.current_depth||0)});
   state.tab_id=tabId;state.status="queued";state.processing_until=0;state.error=null;state.updated_at=Date.now();
   await wsiSaveState(state);await wsiScheduleResume();await wsiProcessNext();return await wsiGetState();
 }
 async function wsiRecoverAfterLifecycle(){
   let state=await wsiGetState();if(!state||!["queued","running"].includes(state.status))return;
-  const tabs=await chrome.tabs.query({}),match=tabs.find(tab=>tab.url&&(tab.url===state.current_url||tab.url===state.original_url));
+  const tabs=await chrome.tabs.query({}),exact=tabs.find(tab=>tab.url&&(tab.url===state.current_url||tab.url===state.original_url)),candidates=tabs.filter(tab=>{const url=tab.url&&wsiNormalizeUrl(tab.url,state.origin);return url&&wsiInScope(url,state.origin,state.path_prefixes)}),match=exact||(candidates.length===1?candidates[0]:null);
   if(!match){state.status="paused";state.processing_until=0;state.error="浏览器恢复后未找到原采集标签页。请打开原授权网站页面，再点击继续采集。";state.updated_at=Date.now();await wsiSaveState(state);await chrome.alarms.clear(WSI_CRAWL_ALARM);return}
   state.tab_id=match.id;state.status="queued";state.processing_until=0;state.updated_at=Date.now();
   if(state.current_url&&!state.visited.includes(state.current_url)&&!state.queue.some(item=>(typeof item==="string"?item:item.url)===state.current_url))state.queue.unshift({url:state.current_url,depth:Number(state.current_depth||0)});
