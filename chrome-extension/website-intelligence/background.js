@@ -137,7 +137,20 @@ async function wsiReadPage(tabId){
     const tabs=[...document.querySelectorAll('[role="tab"],[data-bs-toggle="tab"],[data-toggle="tab"]')].filter(visible).slice(0,80).map(e=>({label:label(e),role:e.getAttribute("role")||"",selected:e.getAttribute("aria-selected")==="true",controls:e.getAttribute("aria-controls")||e.getAttribute("data-bs-target")||e.getAttribute("href")||""}));
     const tab_panels=[...document.querySelectorAll('[role="tabpanel"],.tab-pane.active,[data-state="active"][role="tabpanel"]')].filter(visible).slice(0,60).map(e=>({label:redact(e.getAttribute("aria-label")||""),labelled_by:e.getAttribute("aria-labelledby")||"",heading:label(e.querySelector("h1,h2,h3,h4,[role=heading]")||e),child_count:e.children.length,text_length:(e.innerText||"").trim().length}));
     const expanded=[...document.querySelectorAll('[aria-expanded="true"]')].filter(visible).slice(0,80).map(e=>({label:label(e),controls:e.getAttribute("aria-controls")||"",role:e.getAttribute("role")||""}));
-    const links=[...document.querySelectorAll('a[href],[role="link"][href],[role="link"][data-href],[data-href]')].filter(visible).slice(0,250).map(e=>({href:safeUrl(e.href||e.getAttribute("data-href")||""),label:label(e)})).filter(x=>x.href);
+    // Discover ordinary anchors plus common SPA router attributes without clicking controls.
+    // Only normalized same-origin HTTPS destinations are retained by safeUrl().
+    const linkSelector='a[href],[role="link"][href],[role="link"][data-href],[data-href],button[data-route],[role="button"][data-route],[data-to],router-link[to],[routerlink]';
+    const linkCandidates=[...document.querySelectorAll(linkSelector)].filter(visible).slice(0,400);
+    const linkMap=new Map();
+    linkCandidates.forEach(e=>{
+      const attributes=["href","data-href","data-route","data-to","routerlink","to"];
+      const hrefSource=attributes.find(name=>e.getAttribute(name));
+      if(!hrefSource)return;
+      const href=safeUrl(e.getAttribute(hrefSource));
+      if(!href)return;
+      if(!linkMap.has(href))linkMap.set(href,{href,label:label(e),href_source:hrefSource});
+    });
+    const links=[...linkMap.values()].slice(0,250);
 
     const assetMap=new Map();
     const addAsset=(kind,raw,meta={})=>{

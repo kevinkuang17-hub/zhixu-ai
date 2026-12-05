@@ -46,6 +46,21 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("restored_scroll_y", capture_code)
         self.assertIn("visible_semantic_metadata_and_bounded_lazy_load_scroll", capture_code)
 
+    def test_browser_extension_discovers_spa_router_destinations_without_clicking(self):
+        background = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
+        start = background.index("async function wsiReadPage(tabId)")
+        end = background.index("const WSI_CRAWL_KEY", start)
+        block = background[start:end]
+        for token in (
+            "button[data-route]", '[role="button"][data-route]',
+            "[data-to]", "router-link[to]", "[routerlink]",
+            "href_source", "linkMap", "safeUrl(e.getAttribute(hrefSource))",
+        ):
+            self.assertIn(token, block)
+        self.assertIn("const links=[...linkMap.values()].slice(0,250)", block)
+        self.assertNotIn("e.click()", block)
+        self.assertNotIn("dispatchEvent", block)
+
     def test_browser_session_capture_derives_generic_modules_and_page_archetypes(self):
         background = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
         for token in (
