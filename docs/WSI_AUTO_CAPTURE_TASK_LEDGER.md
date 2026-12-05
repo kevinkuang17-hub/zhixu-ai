@@ -307,3 +307,12 @@ The user should not have to write a natural-language collection brief for ordina
 - Sanitizes sensitive query parameters and URL fragments before retaining the plan; screenshots remain disabled.
 - Preflight checks local URL and authorization metadata only; it does not fetch an unregistered site before authorization.
 - PR #150 已 squash 合并至 main，merge commit `f7de4cc4e85762b6c0ab36172155ce1eb06a9c90`；PR 检查（源码、MySQL 8、回归测试及构建检查）全部通过。该批次仍需在生产管理后台进行 URL 预检交互验收；未授权站点不会被预先访问。
+
+
+## WSI-19 batch — offscreen and lazy asset inventory (2026-12-05)
+
+- Authenticated Chrome capture inventories up to 1,000 image, picture/source, video and audio nodes across the DOM, including offscreen and hidden lazy-load candidates.
+- Each asset records visibility status and viewport intersection; existing source attribute, load status, srcset, poster and URL sanitization remain in place.
+- CSS background image metadata is inspected across a bounded 1,200 body descendants, including offscreen sections.
+- Metadata only: no third-party asset downloads, control clicks, synthetic events, or authorization-scope expansion.
+- Regression coverage added; runtime acceptance still requires an authorized site with below-the-fold lazy media.

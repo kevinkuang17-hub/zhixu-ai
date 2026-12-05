@@ -166,7 +166,7 @@ async function wsiReadPage(tabId){
       if(!assetMap.has(key))assetMap.set(key,{kind,asset_type:assetType,url,source_page_url:safeUrl(location.href),...meta});
     };
     const srcsetCandidates=raw=>String(raw||"").split(",").slice(0,12).map(item=>item.trim().split(/\s+/)[0]).filter(Boolean);
-    const assetNodes=[...document.querySelectorAll("img,picture source,video,video source,audio,audio source,source")].filter(visible).slice(0,500);
+    const assetNodes=[...document.querySelectorAll("img,picture source,video,video source,audio,audio source,source")].slice(0,1000);
     let lazyCandidateCount=0;
     assetNodes.forEach(e=>{
       const tag=e.tagName.toLowerCase();
@@ -179,7 +179,9 @@ async function wsiReadPage(tabId){
         asset_type:assetType,
         alt:redact(e.getAttribute("alt")||""),
         source_attribute:index===0?"currentSrc":index===1?"src":(["src","data-src","data-original","data-lazy-src"][Math.max(0,index-2)]||"src"),
-        load_status:(tag==="img"?(e.complete?(e.naturalWidth>0?"loaded":"failed"):"pending"):(e.readyState>=2?"loaded":"unknown"))
+        load_status:(tag==="img"?(e.complete?(e.naturalWidth>0?"loaded":"failed"):"pending"):(e.readyState>=2?"loaded":"unknown")),
+        visibility_status:visible(e)?"visible":"offscreen_or_hidden",
+        in_viewport:(()=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&r.bottom>0&&r.right>0&&r.top<innerHeight&&r.left<innerWidth})()
       }));
       const srcset=e.getAttribute("srcset")||e.getAttribute("data-srcset")||"";
       if(srcset){
@@ -191,7 +193,7 @@ async function wsiReadPage(tabId){
     [...document.querySelectorAll("svg image[href],svg image[xlink\\:href],link[rel~='icon'],link[rel='preload'],link[rel='stylesheet']")].slice(0,300).forEach(e=>{
       addAsset(e.tagName.toLowerCase(),e.href||e.getAttribute("href")||e.getAttribute("xlink:href")||"",{source_attribute:"href"});
     });
-    [...document.querySelectorAll("body *")].filter(visible).slice(0,600).forEach(e=>{
+    [...document.querySelectorAll("body *")].slice(0,1200).forEach(e=>{
       const bg=getComputedStyle(e).backgroundImage||"";
       for(const match of bg.matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/g)){
         addAsset("css_background",match[1],{asset_type:"image",element:e.tagName.toLowerCase(),selector_hint:redact(e.id||e.className||"",80),source_attribute:"background-image"});
