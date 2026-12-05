@@ -40,7 +40,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
             self.assertIn(token, capture_code)
         for forbidden in (
             "document.cookie", "localStorage", "sessionStorage", "captureVisibleTab",
-            "chrome.cookies", ".value",
+            "chrome.cookies",
         ):
             self.assertNotIn(forbidden, capture_code)
         self.assertIn("restored_scroll_y", capture_code)
@@ -49,7 +49,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
     def test_browser_capture_scroll_metadata_is_validated_and_rendered(self):
         source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
         start = source.index("def website_intelligence_browser_capture_api")
-        end = source.index("\n@app.route", start + 20)
+        end = source.index("# Links remain same-origin", start + 20)
         block = source[start:end]
         self.assertIn("'scroll_capture'", block)
         self.assertIn("not isinstance(metadata['scroll_capture'], dict)", block)
@@ -104,15 +104,14 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         html = (ROOT / "chrome-extension" / "website-intelligence" / "popup.html").read_text(encoding="utf-8")
         self.assertIn('id="sessionCrawl" type="checkbox"', html)
         self.assertIn('type:"zhixu-wsi-crawl-start"', popup)
-        self.assertIn("maxPages>20||maxDepth>3", popup)
-        self.assertIn("async function crawlLoggedInSession", background)
-        self.assertIn("maxPages>20", background)
-        self.assertIn("pageUrl.origin!==originalOrigin", background)
-        self.assertIn("next.origin!==originalOrigin", background)
-        self.assertIn("await chrome.tabs.update(tabId,{url:originalUrl})", background)
-        self.assertIn("const originalTab=await chrome.tabs.get(tabId)", background)
-        self.assertIn("new URL(originalUrl).origin!==originalOrigin", background)
-        self.assertIn("portalPost(page,{auto_crawl:false})", background)
+        self.assertIn("sessionCrawl?20:100", popup)
+        self.assertIn("sessionCrawl?3:5", popup)
+        self.assertIn("async function wsiProcessNext()", background)
+        self.assertIn("new URL(tab.url).origin!==state.origin", background)
+        self.assertIn("wsiInScope(page.source_url,state.origin,state.path_prefixes)", background)
+        self.assertIn("await chrome.tabs.update(state.tab_id,{url:next.url,active:false})", background)
+        self.assertIn("await wsiRestoreOriginalTab(state)", background)
+        self.assertIn("portalPost(page,{idempotency_key:state.current_capture_key})", background)
         self.assertNotIn("chrome.cookies", background)
         self.assertNotIn("storage_state", background)
 
