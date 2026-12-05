@@ -111,6 +111,11 @@ class WebsiteIntelligencePolicyTests(unittest.TestCase):
         self.assertIn("screenshots_enabled:false", template)
         self.assertNotIn("fetch(url.href", template)
 
+    def test_capture_results_template_uses_application_csrf_context(self):
+        template = (ROOT / "templates" / "zhixu" / "website_intelligence_results.html").read_text(encoding="utf-8")
+        self.assertEqual(template.count('name="_csrf_token" value="{{ csrf_token_value }}"'), 3)
+        self.assertNotIn("csrf_token()", template)
+
     def test_development_tasks_are_reviewable_not_automatic(self):
         source = {"records": [{
             "source_url": "https://example.com/pet", "title": "Pet",
