@@ -96,6 +96,19 @@ The user should not have to write a natural-language collection brief for ordina
 - The server-side Playwright capture already has a separate safe-interaction classification/probing pipeline. This extension batch adds the missing visible-state inventory to the browser-session capture path rather than duplicating that pipeline.
 - This batch is **not yet CI-verified, merged, deployed, or browser-session accepted**. Verify returned metadata and results UI rendering in a real authorized Chrome session before marking complete.
 
+## WSI-05 validation correction
+
+- CI exposed one brittle test assertion: the selector strings are embedded in a JavaScript function string and therefore escaped in the source file. Updated the assertion to check the escaped selector representation rather than changing runtime behavior.
+- Re-run CI is required; do not mark WSI-05 accepted until it passes.
+
+## WSI-06 batch — expanded page asset inventory
+
+- Extended the existing extension asset inventory without replacing the established capture/upload pipeline.
+- Added bounded extraction for image and picture sources, srcset candidates, video posters, audio/video sources, SVG image references, icon/preload/stylesheet links and CSS background-image URLs.
+- Asset URLs are normalized through the existing HTTPS URL sanitizer; query parameters matching sensitive-key rules are removed. Duplicate kind+URL pairs are collapsed.
+- Added regression coverage for the new asset inventory categories.
+- This batch is **not yet CI-verified, merged, deployed, or browser-session accepted**. Validate actual source-set resolution, CSS URL parsing, resource counts, metadata persistence and results-page rendering in an authorized Chrome session.
+
 ## Acceptance gates
 
 - No manual natural-language requirement is required.
