@@ -604,7 +604,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
     def test_reference_capture_reports_asset_load_quality_and_duplicate_references(self):
         source = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
         for token in (
-            "load_status='unknown'", "source_page_url:location.href",
+            "loadStatus='unknown'", "load_status:loadStatus", "source_page_url:location.href",
             "el.complete ? (el.naturalWidth > 0 ? 'loaded' : 'failed') : 'pending'",
             "el.readyState >= 2", '"load_status_counts"',
             '"duplicate_references"', '"images_missing_dimensions"',
