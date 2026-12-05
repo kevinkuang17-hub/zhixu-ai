@@ -449,7 +449,18 @@
       <div class="wsi-section-title">资源清单</div>
       <ul class="wsi-list">
         {% for asset in page.metadata.get('asset_metadata', [])[:80] %}
-          <li>{{ asset.get('kind','asset') }} · {{ asset.get('width',0) }}×{{ asset.get('height',0) }} · {{ asset.get('alt','') }} · {{ asset.get('url','') }}{% if asset.get('source_page_url') %} · 来源页面：{{ asset.get('source_page_url') }}{% endif %}{% if asset.get('srcset') %} · srcset：{{ asset.get('srcset') }}{% endif %}</li>
+          <li>
+            <strong>{{ asset.get('asset_type') or asset.get('kind','asset') }}</strong>
+            · {{ asset.get('intrinsic_width') or asset.get('width',0) }}×{{ asset.get('intrinsic_height') or asset.get('height',0) }}
+            · {{ asset.get('load_status','unknown') }} · {{ asset.get('visibility_status','unknown') }}
+            {% if asset.get('alt') %} · 替代文本：{{ asset.get('alt') }}{% endif %}
+            {% if asset.get('parent_heading') %} · 所属区域：{{ asset.get('parent_heading') }}{% endif %}
+            {% if asset.get('parent_role') %} · 区域角色：{{ asset.get('parent_role') }}{% endif %}
+            {% if asset.get('element_path') %}<div class="wsi-result-muted">DOM 位置提示：{{ asset.get('element_path') }}</div>{% endif %}
+            <div class="wsi-result-muted">{{ asset.get('url','') }}{% if asset.get('source_attribute') %} · 来源属性：{{ asset.get('source_attribute') }}{% endif %}</div>
+            {% if asset.get('source_page_url') %}<div class="wsi-result-muted">来源页面：{{ asset.get('source_page_url') }}</div>{% endif %}
+            {% if asset.get('srcset') %}<div class="wsi-result-muted">srcset：{{ asset.get('srcset') }}</div>{% endif %}
+          </li>
         {% endfor %}
       </ul>
       {% if page.metadata.get('scroll_capture') %}
