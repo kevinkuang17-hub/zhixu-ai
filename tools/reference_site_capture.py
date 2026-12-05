@@ -1703,19 +1703,34 @@ async def collect(args):
 
             if request.is_navigation_request():
                 permitted = allowed_url(request_url, allow, prefixes)
-            elif request.resource_type in {"script", "stylesheet", "image", "font", "media"}:
-                permitted = allowed_resource_url(request_url, origin(start), resource_scopes)
             else:
-                permitted = allowed_url(request_url, allow, prefixes)
+                # Cross-origin scripts, styles, images, fonts, media and fetch/XHR
+                # are allowed only inside separately registered resource scopes.
+                permitted = (
+                    allowed_url(request_url, allow, prefixes)
+                    or allowed_resource_url(request_url, origin(start), resource_scopes)
+                )
 
             if not permitted:
+                if request.resource_type in {"script", "stylesheet", "image", "font", "media", "xhr", "fetch"}:
+                    blocked = network_audit["blocked"]
+                    if len(blocked) < 500:
+                        try:
+                            safe_url = redact_route_url(normalize_url(request_url))
+                        except ValueError:
+                            safe_url = origin(request_url)
+                        blocked.append({
+                            "url": safe_url,
+                            "resource_type": request.resource_type,
+                            "reason": "not_in_authorized_resource_scope",
+                        })
                 await route.abort()
                 return
             await route.continue_()
 
         await context.route("**/*", route_guard)
         page = await context.new_page()
-        network_audit = {"responses": [], "failures": []}
+        network_audit = {"responses": [], "failures": [], "blocked": []}
 
         def audit_allowed_resource(request_url):
             try:
@@ -1852,9 +1867,11 @@ async def collect(args):
                 observed["network_resource_audit"] = {
                     "response_count": len(network_audit["responses"]),
                     "failure_count": len(network_audit["failures"]),
+                    "blocked_request_count": len(network_audit["blocked"]),
                     "http_error_count": sum(1 for item in network_audit["responses"] if item["status"] >= 400),
                     "responses": list(network_audit["responses"]),
                     "failures": list(network_audit["failures"]),
+                    "blocked_requests": list(network_audit["blocked"]),
                 }
                 observed["scroll_capture"] = scroll_capture
                 observed["site_level"] = depth + 1
