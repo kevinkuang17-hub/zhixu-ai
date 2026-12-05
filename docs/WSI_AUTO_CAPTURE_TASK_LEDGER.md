@@ -110,6 +110,18 @@ The user should not have to write a natural-language collection brief for ordina
 - Added source-page association to each asset record and exposed source-page/srcset evidence in the existing results page; the worker already allows `asset_metadata` through its bounded metadata field list.
 - This batch is **not yet CI-verified, merged, deployed, or browser-session accepted**. Validate actual source-set resolution, CSS URL parsing, resource counts, metadata persistence and results-page rendering in an authorized Chrome session.
 
+## WSI-06 batch — asset load quality and deduplication diagnostics
+
+- Reused the existing Playwright asset inventory and MySQL `asset_metadata` / `asset_summary` persistence path; no parallel asset subsystem or schema was introduced.
+- Image elements now record browser-observed load status (`loaded`, `failed`, `pending`) using completion and natural dimensions.
+- Audio/video elements record readiness-based load status.
+- Asset records retain source page URL and reference count, allowing cross-element duplicate references to be reported without duplicating URL records.
+- Per-page asset summary now includes status counts, duplicate references, image dimension gaps and a bounded failed-resource list.
+- Results UI displays the quality summary and failed-resource examples.
+- Added regression coverage for load status and quality diagnostics.
+- Browser-observed status is not a universal HTTP availability test: CSS backgrounds, srcset candidates not selected by the browser, fonts and linked stylesheets may remain `unknown`. A full authorized network-response audit is still a later acceptance item.
+- This batch is **not yet CI-verified, merged, deployed, or Chrome-session accepted**.
+
 ## Acceptance gates
 
 - No manual natural-language requirement is required.
