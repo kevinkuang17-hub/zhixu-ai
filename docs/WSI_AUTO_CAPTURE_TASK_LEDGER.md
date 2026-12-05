@@ -1,0 +1,66 @@
+# Website Intelligence — Historical Task Ledger and Auto-Capture Closure
+
+Last reconciled: 2026-12-05
+Branch: `feat/wsi-auto-url-capture-loop`
+Base: `main`
+
+## Product decision (preserve; do not re-plan)
+
+Website Intelligence is a **general-purpose authorized website capture and analysis engine**. OurTeacher is the first reference/acceptance target, not a hard-coded product scope. The same engine must support other authorized HTTPS websites with different structures, navigation, page types, and modules. Do not hard-code OurTeacher page categories or a fixed business-module catalog.
+
+The intended user flow is: enter a website URL -> identify the site and its real content -> derive a capture plan from observed pages -> discover pages recursively within the authorized scope -> capture structure/assets/interaction states -> compare versions and reference/target pages -> create page-level engineering tasks -> re-capture and verify completed work.
+
+The user should not have to write a natural-language collection brief for ordinary site discovery. Optional human notes may refine scope, but cannot be a prerequisite for URL recognition or plan generation.
+
+## Recovered historical decisions
+
+- 2026-12-03: define Website Intelligence as shared long-term infrastructure for the Pet Center and future modules; discover pages automatically, inspect safe dialogs/states, inventory assets, compare reference and Zhixu pages, convert gaps into engineering tasks, and detect site-version changes.
+- 2026-12-04: use an independent Chrome extension plus the Zhixu backend; avoid a PowerShell-dependent manual workflow. Use an isolated Chromium Worker for public authorized pages and a normal logged-in browser session/extension for pages requiring sign-in.
+- Maintain strict authorization boundaries: no login/CAPTCHA/robots/access-control bypass, no credential/cookie/browser-storage export, no third-party source-code or unlicensed asset copying, and no automatic business-changing actions (purchase, redeem, submit, delete, publish, etc.).
+- OurTeacher reference paths include `/next/chat` and `/uploads/pet_view_0713`; these are acceptance examples, not exclusive supported paths.
+- Historical delivery order: release/deployment wiring -> authenticated same-origin page discovery and recursive capture -> OurTeacher home and growth archive -> screenshot side-by-side and visual diff -> asset inventory -> page/component mapping and engineering tasks -> production deployment and end-to-end acceptance.
+- User repeatedly required preserving completed work and the existing task ledger; do not rebuild already merged or deployed capabilities.
+
+## Existing implementation — preserve and reuse
+
+- PR #93: V1 authorized Playwright capture CLI; page discovery, lazy-load scrolling, safe interaction probing, semantic page structure, navigation, controls, image/video metadata, version diff, target-page mapping and engineering suggestions.
+- PR #101: V2 admin control plane, authorization target registry/path allowlists, MySQL 8 jobs/pages, isolated Chromium Worker, lease/heartbeat/retry/cancellation, DNS/public-IP and robots/path scope checks, results/manifest endpoints, deployment wiring.
+- PR #103: on-demand screenshot visual diff endpoint (verify current merge/base status before changing).
+- PR #125: dedicated Manifest V3 Chrome extension for current-tab semantic capture on normally logged-in pages. V1 limitation: current tab only; user opens pages separately; no automatic navigation, modal probing, or screenshots.
+- PR #126: package/publish extension in product release workflow.
+- Current production report supplied by user on 2026-12-05: MySQL 8.0.46 migration completed; `zhixu-ai`, `zhixu-mysql`, and `zhixu-wsi-worker` healthy; 34 WSI tests passed. This confirms deployed infrastructure and those tests, not successful live-site capture or complete feature acceptance.
+- Main currently has periodic monitoring controls and Worker scheduling/change-alert persistence. The user subsequently deployed the WSI build and reported the 34-test pass.
+
+## Known gaps — work only on these; update statuses with evidence
+
+1. **URL-first UI and queue connection**: current page still contains a required `request` textarea and a front-end keyword-only planner. Replace this with URL-first behavior. For an already authorized target/path, create a real MySQL capture job directly. For a new target, prefill authorization details and retain the selected page/depth plan until the user confirms authorization; then create the full job. Do not silently widen an existing path allowlist.
+2. **Actual site-derived plan and dynamic module inventory**: plan/module catalog must be produced from captured page evidence, not keyword guesses or a fixed OurTeacher taxonomy. Clearly distinguish preliminary URL normalization from evidence-backed analysis.
+3. **Logged-in multi-page traversal**: extend the current-tab Chrome extension flow into an explicitly authorized, same-origin/path-scoped continuation workflow. Do not export credentials or browser storage; use the user's normal logged-in browser context.
+4. **Safe interaction/state coverage**: improve tabs, disclosures, declared dialogs and page-state inventory only. Destructive, transactional, personal-data-changing and game actions remain manual.
+5. **Assets and visual evidence**: complete resource inventory and authorized demo-data screenshots; keep screenshots disabled for real personal/student data. Finish side-by-side comparison and pixel/semantic diff.
+6. **Reference-to-product page mapping**: map observed reference pages and components to Zhixu pages; identify missing/unmatched pages and components.
+7. **Engineering task closure**: convert verified differences into deduplicated page-level tasks with priority, evidence, source/target mapping, acceptance checks and status; after implementation re-capture and verify.
+8. **Version monitoring/alerts**: validate baseline, schedule, persisted change records and central alert UI on production; keep authorization expiry/revocation cancellation behavior.
+9. **End-to-end acceptance**: run OurTeacher home and growth-archive captures as the first reference acceptance, then run at least one unrelated authorized site to prove generality. Verify MySQL records, manifests, page hierarchy, asset inventory, result quality, retries, and no false-success rows.
+
+## Current branch change
+
+- Replaced the required natural-language collection brief with URL-first capture controls.
+- For an already registered, usable origin and path, the URL form submits a real capture job to the existing MySQL jobs API.
+- For a new origin, it pre-fills the existing authorization form and carries the selected page/depth/interaction settings into the first full capture job after explicit authorization.
+- Existing authorization scope is never expanded automatically; a URL outside the registered path prefix is rejected with an actionable message.
+- Existing manual job creation, batch creation, monitoring, target management, result pages, and Chrome extension remain in place.
+- Added a contract test for the URL-to-job behavior.
+- This branch change is **not yet CI-verified, merged, deployed, or live-site accepted**.
+
+## Acceptance gates
+
+- No manual natural-language requirement is required.
+- A generic authorized URL can be entered; no OurTeacher-specific module assumptions.
+- Existing target + in-scope URL -> real MySQL job created and Worker consumes it.
+- New target -> explicit authorization first, then selected full job created automatically.
+- Out-of-scope URL -> blocked; no automatic authorization expansion.
+- Capture result includes observed page hierarchy, modules, links, controls, assets and quality diagnostics.
+- Logged-in traversal remains within the explicitly authorized same-origin/path scope.
+- OurTeacher and one unrelated authorized site both pass end-to-end.
+- Do not mark any capability complete from source presence or unit tests alone; require deployed and runtime evidence.
