@@ -208,6 +208,17 @@ The user should not have to write a natural-language collection brief for ordina
 - This hardening does not yet implement automatic comparison or task result persistence; those remain the next WSI-10 items.
 - CI run 773 for the prior ledger update was queued at the last check. This batch is not yet CI-verified or deployed.
 
+## WSI-10 batch — automatic verification comparison and evidence persistence
+
+- The Worker now recognizes deterministic `task_verify` jobs and finds the matching deployed engineering task by the verification key derived from its task key.
+- It resolves the original successful capture from the source job key recorded in the task description, validates both manifest paths remain inside the configured artifact root, and compares the original and verification manifests using the existing `compare_manifests` engine.
+- It writes an atomic JSON evidence report under `task-verifications/<task_key>/`, including source/verification job keys, both manifest references, change counts and an explicit human-review requirement.
+- It appends a concise result to the original MySQL engineering task description, guarded against duplicate persistence.
+- Automated comparison does not accept or close a task. Administrator review remains mandatory.
+- Fixed source-page URL extraction to use a whitespace-safe URL pattern.
+- Added regression tests for comparison, task evidence persistence, artifact-root confinement and the no-auto-accept rule.
+- This batch is committed to the feature branch; CI, deployment and live MySQL/Worker verification are still pending.
+
 ## Acceptance gates
 
 - No manual natural-language requirement is required.
