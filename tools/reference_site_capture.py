@@ -941,11 +941,17 @@ async def _state_snapshot(page, label: str, state_key: str) -> dict:
 
 async def _scroll_page(page, max_steps: int, delay_ms: int) -> dict:
     """Scroll in bounded increments and measure lazy-loaded text, images and document growth."""
-    initial = await page.evaluate("""() => ({
-      height:document.documentElement.scrollHeight, viewport:innerHeight,
-      text:(document.body?.innerText || '').length, images:document.images.length,
-      loaded:[...document.images].filter(i=>i.complete && i.naturalWidth>0).length
-    })""")
+    initial = await page.evaluate("""() => {
+      const body = document.body, style = body ? getComputedStyle(body) : null;
+      const bodyVisible = !!(body && body.getClientRects().length &&
+        style.display !== 'none' && style.visibility !== 'hidden' &&
+        Number(style.opacity || 1) > 0);
+      return {
+        height:document.documentElement.scrollHeight, viewport:innerHeight, bodyVisible,
+        text:bodyVisible ? (body.innerText || '').length : 0, images:document.images.length,
+        loaded:[...document.images].filter(i=>i.complete && i.naturalWidth>0).length
+      };
+    }""")
     height = max(0, int(initial.get("height") or 0))
     viewport = max(1, int(initial.get("viewport") or 1))
     positions, samples = [], []
@@ -957,12 +963,18 @@ async def _scroll_page(page, max_steps: int, delay_ms: int) -> dict:
             break
         await page.evaluate("(y) => window.scrollTo(0, y)", y)
         await page.wait_for_timeout(delay_ms)
-        sample = await page.evaluate("""() => ({
-          height:document.documentElement.scrollHeight,
-          text:(document.body?.innerText || '').length,
-          images:document.images.length,
-          loaded:[...document.images].filter(i=>i.complete && i.naturalWidth>0).length
-        })""")
+        sample = await page.evaluate("""() => {
+          const body = document.body, style = body ? getComputedStyle(body) : null;
+          const bodyVisible = !!(body && body.getClientRects().length &&
+            style.display !== 'none' && style.visibility !== 'hidden' &&
+            Number(style.opacity || 1) > 0);
+          return {
+            height:document.documentElement.scrollHeight, bodyVisible,
+            text:bodyVisible ? (body.innerText || '').length : 0,
+            images:document.images.length,
+            loaded:[...document.images].filter(i=>i.complete && i.naturalWidth>0).length
+          };
+        }""")
         positions.append(y)
         samples.append({k:int(v or 0) for k,v in sample.items()})
         if y >= max(0, int(sample.get("height") or 0) - viewport):
@@ -971,12 +983,18 @@ async def _scroll_page(page, max_steps: int, delay_ms: int) -> dict:
             next_height = int(await page.evaluate("() => document.documentElement.scrollHeight"))
             if next_height <= int(sample.get("height") or 0):
                 break
-    final = await page.evaluate("""() => ({
-      height:document.documentElement.scrollHeight,
-      text:(document.body?.innerText || '').length,
-      images:document.images.length,
-      loaded:[...document.images].filter(i=>i.complete && i.naturalWidth>0).length
-    })""")
+    final = await page.evaluate("""() => {
+      const body = document.body, style = body ? getComputedStyle(body) : null;
+      const bodyVisible = !!(body && body.getClientRects().length &&
+        style.display !== 'none' && style.visibility !== 'hidden' &&
+        Number(style.opacity || 1) > 0);
+      return {
+        height:document.documentElement.scrollHeight, bodyVisible,
+        text:bodyVisible ? (body.innerText || '').length : 0,
+        images:document.images.length,
+        loaded:[...document.images].filter(i=>i.complete && i.naturalWidth>0).length
+      };
+    }""")
     await page.evaluate("() => window.scrollTo(0, 0)")
     return {
         "initial_document_height": height,
@@ -1067,13 +1085,21 @@ async def _wait_for_page_ready(page, settle_ms: int, timeout_ms: int) -> dict:
     samples = 0
     while asyncio.get_running_loop().time() < deadline:
         try:
-            current = await page.evaluate("""() => ({
-              ready: document.readyState,
-              text: (document.body?.innerText || '').trim().length,
-              height: document.documentElement?.scrollHeight || 0,
-              images: document.images?.length || 0,
-              loadedImages: [...(document.images || [])].filter(i => i.complete && i.naturalWidth > 0).length
-            })""")
+            current = await page.evaluate("""() => {
+              const body = document.body;
+              const style = body ? getComputedStyle(body) : null;
+              const bodyVisible = !!(body && body.getClientRects().length &&
+                style.display !== 'none' && style.visibility !== 'hidden' &&
+                Number(style.opacity || 1) > 0);
+              return {
+                ready: document.readyState,
+                bodyVisible,
+                text: bodyVisible ? (body.innerText || '').trim().length : 0,
+                height: document.documentElement?.scrollHeight || 0,
+                images: document.images?.length || 0,
+                loadedImages: [...(document.images || [])].filter(i => i.complete && i.naturalWidth > 0).length
+              };
+            }""")
         except Exception:
             break
         samples += 1
@@ -1296,7 +1322,15 @@ async def _page_inventory(
           tabindex:el.getAttribute('tabindex'),
           expanded:el.hasAttribute('aria-expanded') ? el.getAttribute('aria-expanded') : null
         }));
-      const rawLines = (document.body?.innerText || '')
+      const bodyElement = document.body;
+      const bodyStyle = bodyElement ? getComputedStyle(bodyElement) : null;
+      const bodyVisible = !!(bodyElement && bodyElement.getClientRects().length &&
+        bodyStyle.display !== 'none' && bodyStyle.visibility !== 'hidden' &&
+        Number(bodyStyle.opacity || 1) > 0);
+      const cloakAttributes = ['un-cloak','v-cloak','x-cloak','data-cloak']
+        .filter(name => bodyElement?.hasAttribute(name));
+      const rawBodyText = bodyVisible ? (bodyElement.innerText || '') : '';
+      const rawLines = rawBodyText
         .replace(/\\r/g, '').split(/\\n+/).map(clean).filter(line => line.length > 1);
       const textBlocks = rawLines.slice(0,120).map(line => line.slice(0,320));
 
@@ -1421,6 +1455,9 @@ async def _page_inventory(
       }
       return {
         title:document.title,
+        body_visible:bodyVisible,
+        body_visibility_reason:bodyVisible ? '' : 'body_hidden_or_not_rendered',
+        cloak_attributes:cloakAttributes,
         headings:[...document.querySelectorAll(
           'h1,h2,h3,h4,[role="heading"],[class*="title"],[class*="Title"],[class*="heading"],[class*="Heading"]'
         )].filter(visible).map(text).filter(Boolean).slice(0,140),
@@ -1834,7 +1871,8 @@ async def collect(args):
                     "dom_elements": len(observed.get("dom_elements") or []),
                 }
                 body_text_length = int(readiness.get("body_text_length") or 0)
-                substantive = (
+                body_visible = bool(observed.get("body_visible"))
+                substantive = body_visible and (
                     structure_counts["headings"] >= 1
                     or structure_counts["sections"] >= 2
                     or structure_counts["controls"] >= 2
@@ -1846,7 +1884,11 @@ async def collect(args):
                     "level": "usable" if substantive else "incomplete",
                     "counts": structure_counts,
                     "body_text_length": body_text_length,
-                    "reason": "" if substantive else "页面加载后仍未提取到可用文本块、结构、控件或资源；请检查渲染方式和资源访问权限。",
+                    "reason": "" if substantive else (
+                        "页面主体仍被隐藏或未完成渲染；请检查 cloak 属性、跨域脚本/样式依赖及其明确授权范围。"
+                        if not body_visible else
+                        "页面加载后仍未提取到可用文本块、结构、控件或资源；请检查渲染方式和资源访问权限。"
+                    ),
                 }
                 if not substantive:
                     observed["access_status"] = "capture_incomplete"
