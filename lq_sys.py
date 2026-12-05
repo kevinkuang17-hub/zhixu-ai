@@ -5031,14 +5031,19 @@ def engineering_task_transition_api(task_id):
                 db.session.rollback()
                 return jsonify(ok=False, error='wsi_source_page_out_of_scope',
                                message='原始来源页面不在当前授权路径范围内，不能自动复验。'), 409
-            verification_job = ZhixuWebsiteCaptureJob(
+            verification_screenshots_enabled = bool(
+            target_job_match
+            and source_job.screenshots_enabled and source_job.demo_data_confirmed
+            and baseline_job.screenshots_enabled and baseline_job.demo_data_confirmed
+        )
+        verification_job = ZhixuWebsiteCaptureJob(
                 job_key=verify_key,
                 target_id=source_target.id,
                 created_by_id=current_user.id,
                 start_url=verify_url,
                 path_prefixes_json=json.dumps(allowed_prefixes, ensure_ascii=False),
-                max_pages=int(baseline_job.max_pages or 30),
-                max_depth=int(baseline_job.max_depth or 2),
+                max_pages=1 if target_job_match else int(baseline_job.max_pages or 30),
+                max_depth=0 if target_job_match else int(baseline_job.max_depth or 2),
                 probe_interactions=bool(baseline_job.probe_interactions),
                 screenshots_enabled=False,
                 demo_data_confirmed=True,
