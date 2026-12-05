@@ -780,6 +780,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
         start = source.index("def engineering_task_wsi_verification_report")
         end = source.index("@app.route('/admin/website-intelligence/jobs/<int:job_id>/feature-gap-report')", start)
+        self.assertIn("@app.route('/admin/engineering/tasks/<task_key>/wsi-verification-report')", source)
         block = source[start:end]
         for token in (
             "current_user.role != 'admin'", "module_id='website_intelligence'",

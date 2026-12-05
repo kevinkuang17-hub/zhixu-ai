@@ -82,7 +82,7 @@ $("capture").addEventListener("click",async()=>{
       if(!saved||!saved.ok)throw new Error(saved&&saved.error||"后台采集启动失败");
       $("status").textContent="后台采集已启动。关闭弹窗不会停止任务；浏览器会按授权范围逐页采集。";
       await refreshCrawlStatus();
-    }}else{
+    }else{
       const saved=await chrome.runtime.sendMessage({
         type:"zhixu-wsi-upload",page,auto_crawl:autoCrawl,max_pages:maxPages,max_depth:maxDepth
       });
