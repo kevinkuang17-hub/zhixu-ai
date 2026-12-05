@@ -343,3 +343,11 @@
 - 打招呼沿用现有每日 +1 成长经验规则；喂食、玩耍、清洁、聊天仅写入零经验陪伴事件，不增加可兑换积分。
 - 首页和成长档案将零经验陪伴事件显示为“陪伴记录”，不显示为奖励。
 - 不设置连续签到、惩罚、衰减、负经验或扣除；无需新增表，继续使用 MySQL 现有事件账本。
+
+
+## 2026-12-05 — WSI-17 evidence-derived browser page understanding
+
+- Chrome session capture now records navigation landmarks and structural DOM hints for forms, tables, grids and article content.
+- Backend reuses the shared evidence engine to derive site-native module labels, generic page archetypes, confidence and classification evidence.
+- Removed the duplicate legacy extension capture channel; one shared background extractor now serves current-page and recursive session capture.
+- Runtime acceptance still requires an authorized browser session; source and CI checks alone do not mark live-site capture complete.
