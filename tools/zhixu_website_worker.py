@@ -787,6 +787,150 @@ def summarize_capture_diagnostics(records):
     return summary[:950]
 
 
+def _build_next_capture_plan(records, manifest, status_counts, usable, incomplete, failed):
+    """Recommend a safe next capture step from observed statuses and crawl-frontier evidence."""
+    def bounded_count(value):
+        try:
+            return max(0, min(10_000_000, int(value or 0)))
+        except (TypeError, ValueError, OverflowError):
+            return 0
+
+    discovery = manifest.get("discovery_summary") or {}
+    discovery = discovery if isinstance(discovery, dict) else {}
+    frontier = discovery.get("frontier_audit") or {}
+    frontier = frontier if isinstance(frontier, dict) else {}
+    rejected = frontier.get("rejected") or {}
+    rejected = rejected if isinstance(rejected, dict) else {}
+    limits = discovery.get("limits") or {}
+    limits = limits if isinstance(limits, dict) else {}
+    resume = manifest.get("resume_summary") or {}
+    resume = resume if isinstance(resume, dict) else {}
+
+    page_limit_hits = bounded_count(rejected.get("page_limit"))
+    depth_limit_hits = bounded_count(rejected.get("depth_limit"))
+    out_of_scope_hits = bounded_count(rejected.get("out_of_scope"))
+    remaining_frontier = bounded_count(resume.get("remaining_queue_at_manifest"))
+    max_pages = min(100, bounded_count(limits.get("max_pages")))
+    max_depth = min(5, bounded_count(limits.get("max_depth")))
+    auth_required = bounded_count(status_counts.get("authentication_required"))
+    robots_blocked = bounded_count(status_counts.get("robots_disallowed"))
+    incomplete_pages = bounded_count(status_counts.get("capture_incomplete"))
+    http_errors = bounded_count(status_counts.get("http_error"))
+    runtime_failures = bounded_count(status_counts.get("capture_failed"))
+
+    recommendations = []
+
+    def add(code, priority, title, reason, action):
+        recommendations.append({
+            "code": code,
+            "priority": priority,
+            "title": title,
+            "reason": reason,
+            "action": action,
+        })
+
+    if auth_required:
+        add(
+            "authorized_session_required", "high", "对需要登录的页面使用正常授权会话",
+            f"发现 {auth_required} 个页面需要登录验证；这些页面不能计入有效业务页面。",
+            "由有权访问该站点的管理员在自己的 Chrome 正常登录会话中启动授权采集；不要导出密码、Cookie 或浏览器存储，也不要绕过验证码或访问控制。",
+        )
+    if incomplete_pages:
+        add(
+            "recapture_incomplete_pages", "high", "复采结构不完整的页面",
+            f"有 {incomplete_pages} 个页面访问成功但结构证据不足，不能按完整页面验收。",
+            "先查看页面质量原因，再在相同授权范围内重新采集；必要时检查客户端渲染、页面稳定时间和懒加载资源。",
+        )
+    if http_errors or runtime_failures:
+        add(
+            "review_failed_pages", "medium", "检查失败页面后再决定是否重试",
+            f"发现 HTTP 错误 {http_errors} 个、采集运行失败 {runtime_failures} 个。",
+            "先核对完整页面 URL、HTTP 状态和 Worker 日志；仅对确认属于临时故障的页面安排重试，不要重复请求明确拒绝访问的页面。",
+        )
+    if robots_blocked:
+        add(
+            "respect_robots_policy", "info", "处理 robots.txt 禁止访问的页面",
+            f"有 {robots_blocked} 个页面被 robots.txt 规则禁止。",
+            "保持跳过状态；如确需采集，请联系站点管理员确认许可及规则，不要绕过 robots.txt。",
+        )
+    if page_limit_hits or remaining_frontier:
+        suggested_pages = min(100, max(max_pages + 10, max_pages * 2)) if max_pages else None
+        if max_pages >= 100:
+            action = "已达到单任务 100 页上限；可将授权范围内不同入口拆分为多个任务，逐个确认起始 URL 和路径白名单。"
+        else:
+            action = f"确认仍有待处理页面后，可将下一轮页面上限调整为 {suggested_pages}；任务仍受原 origin、路径白名单和系统 100 页上限约束。"
+        add(
+            "increase_page_limit", "medium", "处理页面数量上限造成的未采集队列",
+            f"页面上限拒绝候选 {page_limit_hits} 个，结束时仍排队 {remaining_frontier} 个；这不代表这些页面已采集。",
+            action,
+        )
+    if depth_limit_hits:
+        if max_depth >= 5:
+            action = "已达到系统最大发现深度 5；如需继续，可在现有授权路径内选择更深层的具体页面作为新入口，不能自动扩大授权路径。"
+        else:
+            action = f"确认深层页面仍属于已授权路径后，可将下一轮发现深度从 {max_depth} 调整为 {max_depth + 1}。"
+        add(
+            "increase_discovery_depth", "medium", "处理发现深度限制",
+            f"有 {depth_limit_hits} 个候选页面因超过当前发现深度而未入队。",
+            action,
+        )
+    if out_of_scope_hits:
+        add(
+            "review_authorized_scope", "info", "人工复核授权范围外的页面线索",
+            f"发现 {out_of_scope_hits} 个候选链接超出当前 origin 或路径白名单，系统已跳过。",
+            "只有在取得明确授权后，管理员才可单独登记相应 origin 或调整路径白名单；系统不会自动扩展授权。",
+        )
+    if not recommendations and usable:
+        add(
+            "compare_or_monitor_baseline", "info", "进入跨站对比或建立版本基线",
+            "本轮未发现需要立即复采的失败页面、未处理队列或范围限制证据。",
+            "可将本次结果作为待审核基线，与另一份已授权网站采集结果进行页面/组件差异比较，或启用定期版本监测。",
+        )
+    if not usable and not recommendations:
+        add(
+            "inspect_capture_setup", "high", "检查入口和采集配置",
+            "本轮没有可用页面，也没有足够的状态证据自动确定原因。",
+            "检查入口 URL、授权 origin 与路径前缀、Worker 健康状态和任务日志；修正后再手动重试。",
+        )
+
+    needs_follow_up = any(item["priority"] in {"high", "medium"} for item in recommendations)
+    if not usable:
+        plan_status = "no_usable_pages"
+    elif needs_follow_up:
+        plan_status = "needs_follow_up"
+    elif recommendations:
+        plan_status = "scope_limited"
+    else:
+        plan_status = "ready_for_comparison"
+
+    return {
+        "status": plan_status,
+        "summary": {
+            "no_usable_pages": "本轮没有可用于验收的完整页面，需要先处理采集问题。",
+            "needs_follow_up": "本轮发现未完成项，建议按下列顺序继续采集。",
+            "scope_limited": "本轮存在授权或访问边界限制，需要人工确认，系统不会自动扩大范围。",
+            "ready_for_comparison": "本轮采集质量达到当前证据标准，可以进入跨站比较或版本监测。",
+        }[plan_status],
+        "evidence": {
+            "page_count": len(records),
+            "usable_pages": bounded_count(usable),
+            "incomplete_pages": bounded_count(incomplete),
+            "failed_pages": bounded_count(failed),
+            "remaining_frontier": remaining_frontier,
+            "page_limit_rejections": page_limit_hits,
+            "depth_limit_rejections": depth_limit_hits,
+            "out_of_scope_candidates": out_of_scope_hits,
+        },
+        "suggested_next_run": {
+            "max_pages": min(100, max(max_pages + 10, max_pages * 2)) if (page_limit_hits or remaining_frontier) and max_pages and max_pages < 100 else None,
+            "max_depth": max_depth + 1 if depth_limit_hits and max_depth < 5 else None,
+        },
+        "recommendations": recommendations[:8],
+        "automatic_actions_taken": [],
+        "authorization_scope_changed": False,
+    }
+
+
 def build_capture_report(job: dict, manifest: dict) -> dict:
     """Build a compact, privacy-conscious summary for administrators."""
     records = [item for item in (manifest.get("records") or []) if isinstance(item, dict)]
@@ -863,6 +1007,9 @@ def build_capture_report(job: dict, manifest: dict) -> dict:
             "frontier_audit": {"candidate_count": 0, "queued_count": 0, "rejected": {}, "by_source": {}},
             "limits": {},
         },
+        "next_capture_plan": _build_next_capture_plan(
+            records, manifest, status_counts, usable, incomplete, failed
+        ),
         "quality": {
             "usable_ratio": round(usable / len(records), 4) if records else 0,
             "partial": bool(incomplete or failed),
