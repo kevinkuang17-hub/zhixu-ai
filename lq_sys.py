@@ -4269,33 +4269,6 @@ def engineering_task_wsi_verification_report(task_key):
     return response
 
 
-@app.route('/admin/engineering/tasks/<task_key>/wsi-verification-report')
-@login_required
-def engineering_task_wsi_verification_report(task_key):
-    if current_user.role != 'admin':
-        abort(403)
-    task = ZhixuEngineeringTask.query.filter_by(
-        task_key=task_key, module_id='website_intelligence'
-    ).first()
-    if task is None or '[WSI复验结果]' not in str(task.description or ''):
-        abort(404)
-    verify_key = 'WSI-V-' + hashlib.sha256(task.task_key.encode('utf-8')).hexdigest()[:16].upper()
-    report_key = 'task-verifications/' + task.task_key + '/' + verify_key + '.json'
-    artifact = _wsi_artifact_file(report_key)
-    if not artifact:
-        abort(404)
-    response = send_from_directory(
-        artifact[0], artifact[1], mimetype='application/json',
-        as_attachment=True, download_name=task.task_key + '-verification-report.json',
-        max_age=0
-    )
-    response.headers['Cache-Control'] = 'private, no-store'
-    response.headers['X-Content-Type-Options'] = 'nosniff'
-    return response
-
-
-
-
 @app.route('/admin/website-intelligence/jobs/<int:job_id>/feature-gap-report')
 @login_required
 def website_intelligence_feature_gap_download(job_id):
@@ -8838,48 +8811,6 @@ def website_intelligence_browser_capture_scope_api():
         ),
         max_pages=20,
     ), 200
-
-
-@app.route('/api/admin/website-intelligence/browser-capture-scope', methods=['GET'])
-@login_required
-def website_intelligence_browser_capture_scope_api():
-    """Return only the current admin's active path scope for a single HTTPS origin."""
-    if current_user.role != 'admin':
-        abort(403)
-    raw_origin = str(request.args.get('origin') or '').strip()
-    try:
-        parsed = urllib.parse.urlsplit(raw_origin)
-        if (
-            parsed.scheme != 'https' or not parsed.hostname or parsed.username or
-            parsed.password or parsed.path not in ('', '/') or parsed.query or
-            parsed.fragment or parsed.port not in (None, 443)
-        ):
-            raise ValueError('invalid_origin')
-        origin_value = 'https://' + parsed.hostname.lower()
-    except (ValueError, TypeError):
-        return jsonify(ok=False, error='invalid_origin'), 400
-    target = ZhixuWebsiteCaptureTarget.query.filter_by(
-        origin=origin_value, is_active=True
-    ).first()
-    if target is None:
-        return jsonify(ok=False, error='reference_origin_not_registered'), 404
-    now = A.get_local_now()
-    if target.authorization_expires_at and target.authorization_expires_at < now:
-        return jsonify(ok=False, error='reference_authorization_expired'), 403
-    try:
-        prefixes = normalize_path_prefixes(json.loads(target.path_prefixes_json or '[]'))
-    except (ValueError, TypeError):
-        return jsonify(ok=False, error='invalid_authorized_path_scope'), 500
-    return jsonify(
-        ok=True, origin=origin_value, path_prefixes=prefixes,
-        authorization_expires_at=(
-            target.authorization_expires_at.isoformat()
-            if target.authorization_expires_at else None
-        ),
-        max_pages=20,
-    ), 200
-
-
 
 
 @app.route('/api/admin/website-intelligence/browser-captures', methods=['POST'])
