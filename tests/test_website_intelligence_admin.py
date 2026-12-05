@@ -113,6 +113,16 @@ class WebsiteIntelligenceAdminContractTests(unittest.TestCase):
         self.assertIn("页面截图", results_template)
         self.assertIn("不下载或复制第三方资源文件", results_template)
 
+    def test_results_forms_use_registered_csrf_context_value(self):
+        page = function_source(self.sys_source, "website_intelligence_results_page")
+        self.assertIn("@app.context_processor", self.sys_source)
+        self.assertIn("def _csrf_template_context():", self.sys_source)
+        self.assertIn("return {'csrf_token_value': _csrf_value()}", self.sys_source)
+        results_template = (ROOT / "templates" / "zhixu" / "website_intelligence_results.html").read_text(encoding="utf-8")
+        self.assertNotIn("csrf_token()", results_template)
+        self.assertIn('name="_csrf_token" value="{{ csrf_token_value }}"', results_template)
+        self.assertIn("website_intelligence_results.html", page)
+
     def test_artifact_routes_are_admin_only_and_path_confined(self):
         helper = function_source(self.sys_source, "_wsi_artifact_file")
         self.assertIn("os.path.commonpath", helper)

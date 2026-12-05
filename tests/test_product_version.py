@@ -22,6 +22,20 @@ class ProductVersionTests(unittest.TestCase):
         self.assertIn("@app.route('/api/version', methods=['GET'])", source)
         self.assertIn("str(getattr(A, 'VERSION', 'dev'))", source)
 
+    def test_version_and_health_endpoints_disable_caching(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        version_start = source.index("def zhixu_version_api():")
+        version_end = source.index("@app.route(", version_start)
+        version_block = source[version_start:version_end]
+        self.assertIn("Cache-Control", version_block)
+        self.assertIn("no-store, max-age=0", version_block)
+        health_start = source.index("def healthz():")
+        health_end = source.index("@app.route(", health_start)
+        health_block = source[health_start:health_end]
+        self.assertIn("Cache-Control", health_block)
+        self.assertIn("no-store, max-age=0", health_block)
+
+
 
 if __name__ == "__main__":
     unittest.main()

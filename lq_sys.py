@@ -50,12 +50,14 @@ log = A.log
 @app.route('/api/version', methods=['GET'])
 def zhixu_version_api():
     """Expose the running application version for release and deployment verification."""
-    return jsonify(
+    response = jsonify(
         ok=True,
         name='知序 AI',
         version=str(getattr(A, 'VERSION', 'dev')),
         git_commit=os.environ.get('ZHIXU_GIT_COMMIT', ''),
     )
+    response.headers['Cache-Control'] = 'no-store, max-age=0'
+    return response
 
 # 回归 / 老代码按 A.xxx 找这几个登录相关函数（在 CRM 里它们和业务代码在同一个模块）
 
@@ -7148,12 +7150,18 @@ def std_css():
 @app.route('/healthz')
 def healthz():
     if db.engine.dialect.name != 'mysql':
-        return jsonify(ok=False, app='zhixu-ai', error='mysql_required'), 503
-    version = str(db.session.execute(db.text('SELECT VERSION()')).scalar() or '')
-    if 'mariadb' in version.lower() or not version.startswith('8.'):
-        return jsonify(ok=False, app='zhixu-ai', database='mysql', error='mysql_8_required'), 503
-    return jsonify(ok=True, version=A.VERSION, app='zhixu-ai',
-                   database={'engine': 'mysql', 'version': version})
+        response = jsonify(ok=False, app='zhixu-ai', error='mysql_required')
+        response.status_code = 503
+    else:
+        version = str(db.session.execute(db.text('SELECT VERSION()')).scalar() or '')
+        if 'mariadb' in version.lower() or not version.startswith('8.'):
+            response = jsonify(ok=False, app='zhixu-ai', database='mysql', error='mysql_8_required')
+            response.status_code = 503
+        else:
+            response = jsonify(ok=True, version=A.VERSION, app='zhixu-ai',
+                               database={'engine': 'mysql', 'version': version})
+    response.headers['Cache-Control'] = 'no-store, max-age=0'
+    return response
 
 
 @app.route('/desktop', methods=['GET'])

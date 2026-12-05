@@ -1,4 +1,27 @@
-# 知序 AI 当前交付状态（2026-12-03）
+# 2026-12-05 当前交付状态（以 GitHub 实际结果为准）
+
+## 最新发布与网站智能采集修复
+
+- main：`3041a46282f02dc4630bac6acbea33c82ed4e792`。
+- 最新已发布 GitHub Release：`v0.9.881`；包含 Windows x64、macOS DMG、Linux AppImage、Chrome 阅卷扩展、网站智能采集扩展、`release.json` 与 `SHA256SUMS.txt`。
+- PR #151 已合并；PR CI #880 全部通过。修复采集质量判定，防止把 JavaScript/源代码文本误报为成功网页采集。
+- PR #152 已合并；PR CI #882 全部通过。增加缺失导航响应与 Content-Type 大小写兼容处理，并检查采集质量字段在 MySQL worker allowlist 与管理员结果页间传递。
+- PR #153 开发中：`/api/version` 与 `/healthz` 增加 `Cache-Control: no-store`，防止客户端/代理复用旧版本或健康状态；增加网站采集结果页 CSRF 模板上下文回归测试。该 PR 的 CI #884 正在执行，尚未合并。
+- 版本说明：仓库源代码的默认 `VERSION` 为 `0.9.1`，正式桌面发布版本由 CI 构建号生成（当前 `0.9.881`）。生产部署包会将发布版本写入源代码归档中的 `VERSION`；不能仅凭仓库默认文件推断 VPS 当前运行版本。
+- 生产 VPS：尚无本轮部署成功证据。CI 的 `deploy-vps` job 因 `ENABLE_VPS_DEPLOY` 与 `DEPLOY_SECURITY_REVIEWED` 门控未启用而跳过。备份、隔离恢复演练、SSH 主机指纹和生产切换验收必须由 VPS 所有者现场完成；不得把 GitHub Release 当作生产已升级。
+- OurTeacher 真实采集：成长档案静态 HTML 曾返回 HTTP 200，数据库历史记录含中文页面标题（UTF-8 正常），但早期采集结果将源代码文本识别为页面正文且 DOM/资源清单为空。当前质量保护已拒绝将此类结果计为 usable；尚未完成通过授权浏览器会话的真实页面结构、图片资源与交互状态验收。
+- 宠物中心一比一重建：等待两入口真实采集证据和素材授权/原创替代清单；不得把静态文件 HTTP 200 或采集任务 succeeded 等同于宠物页面已完整采集。
+
+## 当前生产阻塞项
+
+1. 按 `ops/PRODUCTION_CUTOVER.md` 完成只读现场核验、MySQL 8 备份、隔离恢复演练、SSH 主机指纹核验和回滚准备。
+2. 由 VPS 所有者在 GitHub 仓库 Variables/Secrets 中完成受控部署配置；私钥、Token、密码不得贴入聊天或提交仓库。
+3. 部署后核验 `/healthz` 的 MySQL 8 状态与 `/api/version` 的实际运行版本，再确认门户登录、CSRF 和历史数据。
+4. 在用户本人授权的浏览器会话中采集 OurTeacher 宠物首页和成长档案；遇到登录限制、验证码或访问拒绝即停止，不绕过访问控制。
+5. 只有采集质量达到 usable 且页面/素材/交互清单经过人工核验后，才进入宠物中心逐页实现和对照验收。
+
+---
+
 
 ## 2026-12-03 最新主线与跨客户端同步状态
 
