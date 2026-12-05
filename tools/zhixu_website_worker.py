@@ -948,7 +948,7 @@ def persist_task_verification_result(engine, job, artifact_root: Path, verificat
              ORDER BY id ASC
         """)).mappings().all()
         sources = conn.execute(text("""
-            SELECT id, job_key, manifest_key
+            SELECT id, job_key, manifest_key, worker_id
               FROM zhixu_website_capture_job
              WHERE status = 'succeeded' AND manifest_key IS NOT NULL
         """)).mappings().all()
@@ -956,6 +956,35 @@ def persist_task_verification_result(engine, job, artifact_root: Path, verificat
     persisted = 0
 
     def load_manifest(source_row):
+        if str(source_row["worker_id"] or "") == "chrome-extension":
+            with engine.connect() as conn:
+                page_rows = conn.execute(text("""
+                    SELECT source_url, page_title, access_status, metadata_json
+                      FROM zhixu_website_capture_page
+                     WHERE job_id = :job_id
+                     ORDER BY id ASC
+                     LIMIT 500
+                """), {"job_id": source_row["id"]}).mappings().all()
+            records = []
+            for page_row in page_rows:
+                try:
+                    metadata = json.loads(page_row["metadata_json"] or "{}")
+                    if not isinstance(metadata, dict):
+                        metadata = {}
+                except (TypeError, ValueError):
+                    metadata = {}
+                records.append({
+                    "source_url": page_row["source_url"],
+                    "title": page_row["page_title"],
+                    "access_status": page_row["access_status"],
+                    **metadata,
+                })
+            return {
+                "schema_version": 1,
+                "source": "zhixu_ai_chrome_extension",
+                "page_count": len(records),
+                "records": records,
+            }
         source_path = (artifact_root / str(source_row["manifest_key"])).resolve()
         if artifact_root.resolve() not in source_path.parents or not source_path.is_file():
             return None
