@@ -147,6 +147,16 @@ class ReferenceSiteCaptureSafetyTests(unittest.TestCase):
         self.assertIn("[redacted-email]", value["title"])
         self.assertEqual("Pet archive", value["safe_label"])
 
+    def test_page_json_is_written_after_module_and_layout_enrichment(self):
+        source = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
+        start = source.index('observed["interaction_inventory"] = redact_metadata(inventory)')
+        end = source.index("records.append(observed)", start)
+        block = source[start:end]
+        self.assertLess(block.index('observed.pop("_queue_links", [])'), block.index("_derive_content_modules(observed)"))
+        self.assertLess(block.index("_derive_content_modules(observed)"), block.index('(out / f"{filename}.json").write_text'))
+        self.assertLess(block.index("_layout_signature(observed)"), block.index('(out / f"{filename}.json").write_text'))
+        self.assertNotIn("_queue_links", block[block.index('(out / f"{filename}.json").write_text'):])
+
     def test_manifest_diff_detects_added_and_changed_pages(self):
         previous = {"records": [{
             "source_url": "https://example.test/pet",
