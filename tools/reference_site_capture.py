@@ -64,7 +64,8 @@ def normalize_discovery_url(url: str) -> str:
     clean = normalize_url(url)
     parsed = urlparse(url)
     fragment = parsed.fragment or ""
-    route_fragment = fragment[1:] if fragment.startswith("!") else fragment
+    hashbang_prefix = "!" if fragment.startswith("!/") else ""
+    route_fragment = fragment[1:] if hashbang_prefix else fragment
     if not route_fragment.startswith("/"):
         return clean
     route = urlparse(route_fragment)
@@ -73,7 +74,7 @@ def normalize_discovery_url(url: str) -> str:
         if not SENSITIVE_KEY.search(key)
     ]
     safe_route = urlunparse(("", "", route.path or "/", "", urlencode(clean_route_query, doseq=True), ""))
-    return clean + "#" + safe_route
+    return clean + "#" + hashbang_prefix + safe_route
 
 
 def redact_route_url(url: str) -> str:
@@ -82,12 +83,14 @@ def redact_route_url(url: str) -> str:
     parsed = urlparse(clean)
     fragment = parsed.fragment
     if fragment:
-        route = urlparse(fragment)
+        hashbang_prefix = "!" if fragment.startswith("!/") else ""
+        route_fragment = fragment[1:] if hashbang_prefix else fragment
+        route = urlparse(route_fragment)
         safe_route = urlunparse((
             "", "", PATH_ID_RE.sub("/{id}", route.path or "/"), "",
             route.query, ""
         ))
-        fragment = safe_route
+        fragment = hashbang_prefix + safe_route
     return urlunparse(parsed._replace(
         path=PATH_ID_RE.sub("/{id}", parsed.path), fragment=fragment
     ))
