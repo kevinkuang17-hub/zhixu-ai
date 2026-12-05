@@ -148,7 +148,7 @@ class ReferenceSiteCaptureSafetyTests(unittest.TestCase):
         self.assertEqual("Pet archive", value["safe_label"])
 
     def test_page_json_is_written_after_module_and_layout_enrichment(self):
-        source = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
+        source = MODULE_PATH.read_text(encoding="utf-8")
         start = source.index('observed["interaction_inventory"] = redact_metadata(inventory)')
         end = source.index("records.append(observed)", start)
         block = source[start:end]
