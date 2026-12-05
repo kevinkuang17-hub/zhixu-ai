@@ -832,9 +832,9 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
     def test_results_show_asset_semantic_context_and_load_provenance(self):
         template = (ROOT / "templates" / "zhixu" / "website_intelligence_results.html").read_text(encoding="utf-8")
         start = template.index("{% for asset in page.metadata.get('asset_metadata', [])[:80] %}")
-        end = template.index("{% endfor %}", start)
+        end = template.index("</ul>", start)
         block = template[start:end]
-        for token in ("asset_type", "intrinsic_width", "load_status", "visibility_status", "parent_heading", "parent_role", "element_path", "source_attribute"):
+        for token in ("asset_type", "intrinsic_width", "load_status", "visibility_status", "parent_heading", "parent_role", "element_path", "source_attribute", "component_refs"):
             self.assertIn(token, block)
 
     def test_resumed_crawl_initializes_sitemap_audit_before_optional_discovery(self):
