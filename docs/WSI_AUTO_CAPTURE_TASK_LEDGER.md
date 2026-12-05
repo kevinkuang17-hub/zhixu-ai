@@ -316,3 +316,11 @@ The user should not have to write a natural-language collection brief for ordina
 - CSS background image metadata is inspected across a bounded 1,200 body descendants, including offscreen sections.
 - Metadata only: no third-party asset downloads, control clicks, synthetic events, or authorization-scope expansion.
 - Regression coverage added; runtime acceptance still requires an authorized site with below-the-fold lazy media.
+
+
+## WSI-20 batch — asset dimensions and provenance metadata (2026-12-05)
+
+- Extend authenticated browser asset inventory with declared and intrinsic dimensions, lazy loading and decoding hints, and media type hints.
+- Preserve source-attribute provenance, load status, visibility and viewport intersection so image variants and placeholders can be distinguished during asset review.
+- Metadata only; no binary downloads, clicks, synthetic events or authorization expansion. Regression test added.
+- Runtime acceptance remains pending against an authorized browser session.
