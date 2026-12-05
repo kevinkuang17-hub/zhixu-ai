@@ -293,6 +293,17 @@
           正文字符 {{ quality.get('body_text_length', 0) }}
         </div>
         {% if quality.get('reason') %}<div class="wsi-result-muted" style="color:#b42318">{{ quality.get('reason') }}</div>{% endif %}
+        {% if page.metadata.get('understanding_method') %}
+          <div class="wsi-section-title">页面结构智能识别（结构证据版）</div>
+          <div class="wsi-result-muted">方法：{{ page.metadata.get('understanding_method') }} · 置信度：{{ page.metadata.get('understanding_confidence', 0) }}</div>
+          <div class="wsi-chip-list">
+            {% for archetype in page.metadata.get('page_archetypes', []) %}
+              <span class="wsi-chip">{{ archetype.get('label') }} · {{ archetype.get('confidence') }}</span>
+            {% endfor %}
+            {% if not page.metadata.get('page_archetypes') %}<span class="wsi-result-muted">当前页面证据不足，未生成结构类型判断</span>{% endif %}
+          </div>
+          <pre style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px">{{ page.metadata.get('classification_evidence', {})|tojson(indent=2) }}</pre>
+        {% endif %}
         <div class="wsi-section-title">页面标题与结构</div>
         <div class="wsi-chip-list">
           {% for heading in page.metadata.get('headings', [])[:30] %}<span class="wsi-chip">{{ heading }}</span>{% endfor %}
@@ -368,10 +379,38 @@
           <li>{{ link.get('label') or '页面链接' }} — {{ link.get('href','') }}</li>
         {% endfor %}
       </ul>
+      <div class="wsi-section-title">资源质量诊断</div>
+      {% set asset_summary = page.metadata.get('asset_summary', {}) %}
+      <div class="wsi-result-muted">资源总数：{{ asset_summary.get('total', 0) }} · 唯一 URL：{{ asset_summary.get('unique_urls', 0) }} · 重复引用：{{ asset_summary.get('duplicate_references', 0) }} · 图片尺寸缺失：{{ asset_summary.get('images_missing_dimensions', 0) }}</div>
+      <div class="wsi-result-muted">加载状态：{{ asset_summary.get('load_status_counts', {})|tojson }}</div>
+      {% if asset_summary.get('failed_assets') %}
+        <ul class="wsi-list">
+          {% for asset in asset_summary.get('failed_assets', [])[:30] %}
+            <li>加载失败 · {{ asset.get('kind', 'asset') }} · {{ asset.get('url', '') }}</li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+      {% set network_audit = page.metadata.get('network_resource_audit', {}) %}
+      <div class="wsi-section-title">网络资源响应审计</div>
+      <div class="wsi-result-muted">已观察响应：{{ network_audit.get('response_count', 0) }} · 请求失败：{{ network_audit.get('failure_count', 0) }} · HTTP 错误：{{ network_audit.get('http_error_count', 0) }}</div>
+      {% if network_audit.get('responses') %}
+        <ul class="wsi-list">
+          {% for item in network_audit.get('responses', []) if item.get('status', 0) >= 400 %}
+            <li>HTTP {{ item.get('status') }} · {{ item.get('resource_type') }} · {{ item.get('url') }}</li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+      {% if network_audit.get('failures') %}
+        <ul class="wsi-list">
+          {% for item in network_audit.get('failures', [])[:30] %}
+            <li>请求失败 · {{ item.get('resource_type') }} · {{ item.get('failure') }} · {{ item.get('url') }}</li>
+          {% endfor %}
+        </ul>
+      {% endif %}
       <div class="wsi-section-title">资源清单</div>
       <ul class="wsi-list">
         {% for asset in page.metadata.get('asset_metadata', [])[:80] %}
-          <li>{{ asset.get('kind','asset') }} · {{ asset.get('width',0) }}×{{ asset.get('height',0) }} · {{ asset.get('alt','') }} · {{ asset.get('url','') }}</li>
+          <li>{{ asset.get('kind','asset') }} · {{ asset.get('width',0) }}×{{ asset.get('height',0) }} · {{ asset.get('alt','') }} · {{ asset.get('url','') }}{% if asset.get('source_page_url') %} · 来源页面：{{ asset.get('source_page_url') }}{% endif %}{% if asset.get('srcset') %} · srcset：{{ asset.get('srcset') }}{% endif %}</li>
         {% endfor %}
       </ul>
       <div class="wsi-section-title">页面加载诊断</div>

@@ -4,6 +4,8 @@ import unittest
 import tempfile
 from pathlib import Path
 
+from tools import reference_site_capture as capture
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -260,6 +262,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         start = source.index("def schedule_due_monitor_jobs")
         end = source.index("def record_monitor_result", start)
         block = source[start:end]
+        self.assertIn("@app.route('/admin/engineering/tasks/<task_key>/wsi-verification-report')", source)
         for token in (
             "t.monitor_enabled = 1",
             "t.is_active = 1",
@@ -295,6 +298,11 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         for token in (
             "自动版本监测", "data-monitor-enabled", "data-monitor-interval",
             "data-save-monitor", "/monitor", "monitor_last_change_summary",
+            "wsi-monitor-alert-panel", "wsi-monitor-alert-rows",
+            "查看监测证据", "changedTargets=targetRecords.filter",
+            "wsi-monitor-history-panel", "wsi-monitor-history-rows",
+            "monitorJobs=(jobs.jobs||[]).filter(j=>j.trigger_type==='monitor')",
+            "查看监测结果",
         ):
             self.assertIn(token, ui)
         self.assertIn("python ops/migrations/20261205_website_intelligence_v5.py", deploy)
@@ -522,6 +530,296 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn('zhixu-ai-website-intelligence-extension-v${WSI_VERSION}.zip', workflow)
         self.assertIn("zhixu-ai-chrome-extension-v*.zip", workflow)
         self.assertIn("actions/upload-artifact@v4", workflow)
+
+
+    def test_auto_url_capture_needs_no_manual_natural_language_request(self):
+        template = (ROOT / "templates" / "zhixu" / "website_intelligence.html").read_text(encoding="utf-8")
+        self.assertIn('name="site_url"', template)
+        self.assertNotIn('name="request"', template)
+        self.assertIn("targetRecords.find(item=>item.origin===url.origin && item.is_usable)", template)
+        self.assertIn("path_prefixes", template)
+        self.assertIn("api('/api/admin/website-intelligence/jobs','POST'", template)
+        self.assertIn("pendingAutoPlan", template)
+        self.assertIn("max_pages:plan?plan.max_pages:1", template)
+        self.assertIn("max_depth:plan?plan.max_depth:0", template)
+        self.assertIn("系统不会自动扩大授权范围", template)
+        self.assertIn("/\\s/.test(raw)", template)
+        result_template = (ROOT / "templates" / "zhixu" / "website_intelligence_results.html").read_text(encoding="utf-8")
+        self.assertIn("understanding_method", result_template)
+        self.assertIn("page_archetypes", result_template)
+        self.assertIn("classification_evidence", result_template)
+
+
+    def test_structural_page_understanding_uses_observed_evidence_not_site_names(self):
+        record = {
+            "title": "Overview",
+            "headings": ["Overview", "Recent activity"],
+            "sections": [
+                {"tag": "main", "role": "main", "heading": "Overview"},
+                {"tag": "section", "role": "", "heading": "Recent activity"},
+                {"tag": "article", "role": "article", "heading": "Update"},
+            ],
+            "navigation": [{"links": [{"href": "/a"}, {"href": "/b"}, {"href": "/c"}]}],
+            "links": [{"label": "Open"}, {"label": "Details"}],
+            "controls": [{"inside_form": True}, {"inside_form": True}],
+            "asset_metadata": [{"asset_type": "image"}, {"asset_type": "image"}, {"asset_type": "image"}],
+            "dom_elements": [{"tag": "form"}, {"tag": "table"}, {"tag": "article", "role": "article"}],
+        }
+        result = capture._derive_structural_understanding(record, "https://example.org/overview")
+        labels = {item["label"] for item in result["page_archetypes"]}
+        self.assertEqual("structural_evidence_v1", result["understanding_method"])
+        self.assertTrue({"navigation_hub", "form_workflow", "data_table_or_grid", "media_rich_page", "article_content"} <= labels)
+        self.assertEqual(3, result["classification_evidence"]["image_asset_count"])
+        self.assertGreater(result["understanding_confidence"], 0)
+
+    def test_structural_page_understanding_does_not_hardcode_ourteacher_modules(self):
+        record = {
+            "title": "Workspace",
+            "headings": ["Workspace"],
+            "sections": [{"tag": "main", "role": "main", "heading": "Workspace"}],
+            "navigation": [],
+            "links": [],
+            "controls": [],
+            "asset_metadata": [],
+            "dom_elements": [],
+        }
+        result = capture._derive_structural_understanding(record, "https://another-site.example/workspace")
+        labels = {item["label"] for item in result["page_archetypes"]}
+        self.assertEqual({"general_content_page"}, labels)
+        self.assertNotIn("宠物与成长", labels)
+        self.assertNotIn("教师与班级管理", labels)
+
+
+    def test_extension_crawls_only_server_authorized_same_origin_paths(self):
+        popup = (ROOT / "chrome-extension" / "website-intelligence" / "popup.js").read_text(encoding="utf-8")
+        background = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
+        for token in ("path_prefixes", "wsiInScope", "wsiNormalizeUrl", "visited", "WSI_MAX_PAGES", "chrome.tabs.update"):
+            self.assertIn(token, background)
+        self.assertIn('type:"zhixu-wsi-crawl-start"', popup)
+        self.assertNotIn("chrome.cookies", background)
+        self.assertNotIn("localStorage", background)
+        self.assertNotIn("sessionStorage", background)
+
+    def test_background_scope_lookup_uses_logged_in_first_party_admin_session(self):
+        source = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
+        self.assertIn("browser-capture-scope?origin=", source)
+        self.assertIn('credentials:"same-origin"', source)
+        self.assertIn("type===\"zhixu-wsi-scope\"", source)
+        self.assertIn("chrome.tabs.remove(tab.id)", source)
+        self.assertNotIn("chrome.cookies", source)
+
+    def test_backend_scope_endpoint_returns_only_registered_active_authorization(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        tree = __import__("ast").parse(source)
+        node = next(
+            item for item in __import__("ast").walk(tree)
+            if isinstance(item, __import__("ast").FunctionDef)
+            and item.name == "website_intelligence_browser_capture_scope_api"
+        )
+        block = __import__("ast").get_source_segment(source, node)
+        for token in (
+            "current_user.role != 'admin'", "ZhixuWebsiteCaptureTarget",
+            "is_active=True", "authorization_expires_at",
+            "normalize_path_prefixes", "path_prefixes=prefixes",
+        ):
+            self.assertIn(token, block)
+
+    def test_extension_popup_exposes_a_bounded_page_limit(self):
+        html = (ROOT / "chrome-extension" / "website-intelligence" / "popup.html").read_text(encoding="utf-8")
+        popup = (ROOT / "chrome-extension" / "website-intelligence" / "popup.js").read_text(encoding="utf-8")
+        self.assertIn('id="maxPages"', html)
+        self.assertIn('value="20"', html)
+        background = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
+        self.assertIn("Math.min(WSI_MAX_PAGES", background)
+
+
+    def test_background_crawl_persists_checkpoints_and_resumes_with_alarms(self):
+        root = ROOT / "chrome-extension" / "website-intelligence"
+        manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+        background = (root / "background.js").read_text(encoding="utf-8")
+        popup = (root / "popup.js").read_text(encoding="utf-8")
+        self.assertIn("storage", manifest["permissions"])
+        self.assertIn("alarms", manifest["permissions"])
+        for token in (
+            "chrome.storage.local", "WSI_CRAWL_KEY", "chrome.alarms.onAlarm",
+            "chrome.runtime.onStartup", "wsiProcessNext", "visited",
+            "path_prefixes", "saved_job_keys", 'status="paused"',
+        ):
+            self.assertIn(token, background)
+        self.assertIn('type==="zhixu-wsi-crawl-start"', background)
+        self.assertIn('type==="zhixu-wsi-crawl-status"', background)
+        self.assertIn('type==="zhixu-wsi-crawl-stop"', background)
+        self.assertIn('type:"zhixu-wsi-crawl-start"', popup)
+        self.assertIn('type:"zhixu-wsi-crawl-status"', popup)
+        self.assertIn('id="stop"', (root / "popup.html").read_text(encoding="utf-8"))
+        self.assertNotIn("while(queue.length", popup)
+
+
+    def test_extension_capture_inventories_visible_dialog_tabs_and_expanded_panels(self):
+        background = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
+        for token in (
+            "const dialogs=", "const tabs=", "const tab_panels=", "const expanded=",
+            "const dialogs=", "const tabs=", "const tab_panels=", "const expanded=",
+            "dialogs,tabs,tab_panels,expanded",
+        ):
+            self.assertIn(token, background)
+        # Inventory is observational: no click or form submission is performed by this capture path.
+        self.assertNotIn("element.click()", background)
+        self.assertNotIn("form.submit()", background)
+
+
+    def test_extension_asset_inventory_covers_srcset_posters_css_backgrounds_and_linked_assets(self):
+        background = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
+        for token in (
+            "const assetMap=new Map()", "picture source", "srcset",
+            "video_poster", "css_background", "link[rel~='icon']",
+            "link[rel='preload']", "svg image[href]", "asset_metadata",
+            "source_page_url:safeUrl(location.href)",
+        ):
+            self.assertIn(token, background)
+
+
+    def test_reference_capture_reports_asset_load_quality_and_duplicate_references(self):
+        source = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
+        for token in (
+            "loadStatus='unknown'", "load_status:loadStatus", "source_page_url:location.href",
+            "el.complete ? (el.naturalWidth > 0 ? 'loaded' : 'failed') : 'pending'",
+            "el.readyState >= 2", '"load_status_counts"',
+            '"duplicate_references"', '"images_missing_dimensions"',
+            '"failed_assets"',
+        ):
+            self.assertIn(token, source)
+
+
+    def test_network_resource_audit_is_scoped_bounded_and_persisted(self):
+        capture = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
+        worker = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")
+        results = (ROOT / "templates" / "zhixu" / "website_intelligence_results.html").read_text(encoding="utf-8")
+        for token in (
+            'page.on("response", record_resource_response)',
+            'page.on("requestfailed", record_resource_failure)',
+            'len(network_audit["responses"]) >= 1000',
+            'len(network_audit["failures"]) >= 500',
+            '"http_error_count"',
+            '"network_resource_audit"',
+        ):
+            self.assertIn(token, capture)
+        self.assertIn('"network_resource_audit"', worker)
+        self.assertIn("网络资源响应审计", results)
+        self.assertIn("HTTP {{ item.get('status') }}", results)
+
+
+    def test_imported_wsi_engineering_tasks_link_back_to_capture_evidence(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        start = source.index("def website_intelligence_sync_development_tasks")
+        end = source.index("@app.route('/admin/website-intelligence/jobs/<int:job_id>/pages/", start)
+        block = source[start:end]
+        self.assertIn("ZhixuEngineeringTask.query.filter_by(task_key=proposed_key).first()", block)
+        self.assertIn("evidence_url=url_for('website_intelligence_results_page', job_id=job_id)", block)
+        self.assertIn("'来源：网站智能采集中心'", block)
+        self.assertIn("'采集任务：' + str(job.job_key)", block)
+        self.assertIn("'来源页面：' + str(proposal.get('source_url') or '')", block)
+
+
+    def test_deploying_wsi_task_queues_authorized_verification_capture(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        start = source.index("def engineering_task_transition_api")
+        end = source.index("@app.route('/api/admin/engineering/risks'", start)
+        block = source[start:end]
+        self.assertIn("target == 'deployed' and row.module_id == 'website_intelligence'", block)
+        self.assertIn("采集任务：([A-Z0-9][A-Z0-9._-]{1,39})", block)
+        self.assertIn("source_target.is_active", block)
+        self.assertIn("source_target.authorization_expires_at", block)
+        self.assertIn("trigger_type='task_verify'", block)
+        self.assertIn("requested_url", block)
+        self.assertIn("source_page_match", block)
+        self.assertIn("verification_queued=bool(verification_job)", block)
+        self.assertIn("WSI-V-", block)
+        self.assertIn("wsi_source_capture_reference_missing", block)
+        self.assertIn("wsi_source_capture_unavailable", block)
+        self.assertIn("wsi_target_authorization_unavailable", block)
+        self.assertIn("wsi_source_page_out_of_scope", block)
+        self.assertIn("if verification_job is None:", block)
+
+
+    def test_wsi_verification_worker_compares_original_and_new_capture(self):
+        source = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")
+        start = source.index("def persist_task_verification_result")
+        end = source.index("\ndef run_job", start)
+        block = source[start:end]
+        for token in (
+            "trigger_type", "task_verify", "zhixu_engineering_task",
+            "status = 'deployed'", "hashlib.sha256", "compare_manifests",
+            "source_manifest_key", "verification_manifest_key",
+            "review_required", "automated_acceptance",
+            "UPDATE zhixu_engineering_task", "[WSI复验结果]",
+        ):
+            self.assertIn(token, block)
+        self.assertIn("persist_task_verification_result(engine, job, artifact_root, manifest)", source)
+
+    def test_wsi_verification_does_not_auto_accept_engineering_task(self):
+        source = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")
+        start = source.index("def persist_task_verification_result")
+        end = source.index("\ndef run_job", start)
+        block = source[start:end]
+        self.assertIn('"automated_acceptance": False', block)
+        self.assertIn("SET description = CONCAT(description, :result_line)", block)
+        self.assertNotIn("SET status = 'accepted'", block)
+
+    def test_wsi_verification_report_is_confined_to_artifact_root(self):
+        source = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")
+        start = source.index("def persist_task_verification_result")
+        end = source.index("\ndef run_job", start)
+        block = source[start:end]
+        self.assertIn("artifact_root.resolve() not in source_path.parents", block)
+        self.assertIn("artifact_root.resolve() not in report_dir.parents", block)
+        self.assertIn("os.replace(temp_path, report_path)", block)
+
+
+    def test_wsi_verification_report_download_is_admin_scoped(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        start = source.index("def engineering_task_wsi_verification_report")
+        end = source.index("@app.route('/admin/website-intelligence/jobs/<int:job_id>/feature-gap-report')", start)
+        block = source[start:end]
+        for token in (
+            "current_user.role != 'admin'", "module_id='website_intelligence'",
+            "'[WSI复验结果]'", "task-verifications/",
+            "Cache-Control", "X-Content-Type-Options",
+        ):
+            self.assertIn(token, block)
+
+
+
+
+    def test_browser_capture_idempotency_key_prevents_duplicate_page_jobs(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        start = source.index("def website_intelligence_browser_capture_api")
+        end = source.index("\n\n@app.route", start)
+        block = source[start:end]
+        for token in ("idempotency_key", "idempotent_replay=True", "idempotency_key_conflict"):
+            self.assertIn(token, block)
+
+    def test_background_crawl_uses_persisted_depth_and_periodic_resume_watchdog(self):
+        background = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
+        for token in ("chrome.storage.local", "chrome.alarms", "periodInMinutes:0.5", "processing_until", "current_capture_key", "max_depth", "zhixu-wsi-crawl-resume"):
+            self.assertIn(token, background)
+
+    def test_extension_browser_capture_persists_dialog_and_tab_inventories(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        start = source.index("def website_intelligence_browser_capture_api")
+        end = source.index("\n\n@app.route", start)
+        block = source[start:end]
+        for token in ("'dialogs'", "'tabs'", "'tab_panels'", "'expanded'"):
+            self.assertIn(token, block)
+
+    def test_structural_understanding_is_derived_from_observed_evidence(self):
+        capture = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
+        worker = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")
+        self.assertIn("def _derive_structural_understanding", capture)
+        self.assertIn("structural_evidence_v1", capture)
+        self.assertIn('"page_archetypes"', worker)
+        self.assertIn('"classification_evidence"', worker)
+
 
 
 if __name__ == "__main__":
