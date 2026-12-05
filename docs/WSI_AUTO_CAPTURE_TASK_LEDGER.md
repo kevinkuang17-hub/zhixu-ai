@@ -383,7 +383,7 @@ The user should not have to write a natural-language collection brief for ordina
 - Add relationship status per page and integrity counters (root, linked, missing parent, invalid parent order).
 - Include integrity summary in the downloadable capture report; the results UI also preserves detached pages as standalone nodes and labels their relationship status. No schema change.
 - Add regression coverage for cycles, missing parents, valid descendants and total node preservation.
-- CI and authorized multi-site runtime acceptance pending.
+- CI passed: 540 source tests, MySQL 8 schema, Chrome extension, Windows installer, macOS DMG, Linux AppImage and Windows/Chrome artifact verification. Authorized multi-site runtime acceptance remains pending.
 
 
 ## WSI-28 batch — dynamic interaction coverage accounting (2026-12-05)
@@ -438,7 +438,7 @@ The user should not have to write a natural-language collection brief for ordina
 - Missing component placement becomes a reviewable asset-gap task with explicit acceptance criteria to verify the resource appears in the correct page region.
 - Asset licensing/original-substitute review remains mandatory; comparison does not copy or deploy third-party resources.
 - Add regression tests for component-aware feature values and generated acceptance criteria.
-- CI and cross-site live verification pending.
+- CI passed: 542 source tests, MySQL 8 schema, Chrome extension, Windows installer, macOS DMG, Linux AppImage and Windows/Chrome artifact verification. Cross-site live verification remains pending; production deployment was skipped.
 
 
 ## WSI-32 batch — structured component evidence in feature-gap tasks (2026-12-05)
@@ -447,4 +447,4 @@ The user should not have to write a natural-language collection brief for ordina
 - Generated asset-gap tasks retain the structured component evidence so engineering review can identify the exact missing page region, not only a text token.
 - Browser-extension component boundaries now include main/header/footer/navigation/aside/tab/list/group landmarks for parity with Playwright capture.
 - Add tests for source/target component comparison and evidence propagation into task payloads.
-- CI and end-to-end comparison acceptance pending.
+- CI passed: 542 source tests, MySQL 8 schema, Chrome extension, Windows installer, macOS DMG, Linux AppImage and Windows/Chrome artifact verification. End-to-end comparison acceptance on two authorized live sites remains pending.
