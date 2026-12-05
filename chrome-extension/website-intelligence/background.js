@@ -84,3 +84,95 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
     return true;
   }
 });
+
+
+const WSI_CRAWL_KEY="zhixuWsiCrawlV1";
+const WSI_CRAWL_ALARM="zhixuWsiCrawlResume";
+const WSI_MAX_PAGES=20;
+const WSI_SENSITIVE_KEY=/(password|token|secret|authorization|cookie|session|email|phone|student|parent|teacher|user|account|csrf|credential|(^id$|_id$))/i;
+function wsiNormalizeUrl(raw,origin){
+  try{
+    const u=new URL(raw,origin);
+    if(u.protocol!=="https:"||u.origin!==origin||u.username||u.password)return null;
+    if(u.pathname.split("/").some(part=>/^\\d{3,}$/.test(part)||/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(part)))return null;
+    [...u.searchParams.keys()].forEach(key=>{if(WSI_SENSITIVE_KEY.test(key))u.searchParams.delete(key)});
+    u.hash="";
+    return u.toString();
+  }catch(_){return null}
+}
+function wsiInScope(url,origin,prefixes){
+  try{
+    const u=new URL(url);if(u.origin!==origin)return false;
+    return (prefixes||[]).some(prefix=>{const p=String(prefix||"/");return p==="/"||u.pathname===p||u.pathname.startsWith(p.endsWith("/")?p:p+"/")});
+  }catch(_){return false}
+}
+async function wsiReadPage(tabId){
+  const [result]=await chrome.scripting.executeScript({target:{tabId},func:()=>{
+    const redact=s=>String(s||"").replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi,"[redacted-email]").replace(/(?<!\\w)\\+?\\d[\\d ()-]{7,}\\d(?!\\w)/g,"[redacted-phone]").replace(/\\b\\d{6,}\\b/g,"[redacted-number]").slice(0,160);
+    const safeUrl=(raw,asset=false)=>{try{const u=new URL(raw,location.href);if(u.protocol!=="https:"||(!asset&&u.origin!==location.origin))return null;[...u.searchParams.keys()].forEach(k=>{if(/password|token|secret|authorization|cookie|session|email|phone|student|parent|teacher|user|account|csrf|credential|(^id$|_id$)/i.test(k))u.searchParams.delete(k)});u.hash="";return u.toString()}catch(_){return null}};
+    const visible=e=>!!(e.getClientRects().length&&getComputedStyle(e).visibility!=="hidden"&&getComputedStyle(e).display!=="none");
+    const label=e=>redact(e.getAttribute("aria-label")||e.getAttribute("title")||e.innerText||e.textContent||"");
+    const headings=[...document.querySelectorAll("h1,h2,h3,[role=heading]")].filter(visible).slice(0,100).map(label).filter(Boolean);
+    const sections=[...document.querySelectorAll("main,header,nav,aside,section,article,[role=main],[role=region]")].filter(visible).slice(0,100).map(e=>({tag:e.tagName.toLowerCase(),role:e.getAttribute("role")||"",heading:label(e.querySelector("h1,h2,h3,[role=heading]")||e)}));
+    const controls=[...document.querySelectorAll("button,[role=button],[role=tab],[aria-haspopup],[aria-controls],[aria-expanded]")].filter(visible).slice(0,150).map(e=>({tag:e.tagName.toLowerCase(),role:e.getAttribute("role")||"",label:label(e),type:e.getAttribute("type")||"",disabled:!!e.disabled,inside_form:!!e.closest("form"),has_popup:!!e.getAttribute("aria-haspopup"),controls:e.getAttribute("aria-controls")||"",expanded:e.getAttribute("aria-expanded")}));
+    const links=[...document.querySelectorAll("a[href],[data-href]")].filter(visible).slice(0,250).map(e=>({href:safeUrl(e.href||e.getAttribute("data-href")||""),label:label(e)})).filter(x=>x.href);
+    const asset_metadata=[...document.querySelectorAll("img,video,source")].filter(visible).slice(0,200).map(e=>({kind:e.tagName.toLowerCase(),url:safeUrl(e.currentSrc||e.src||e.getAttribute("src")||"",true),alt:redact(e.getAttribute("alt")||"")})).filter(x=>x.url);
+    const style=getComputedStyle(document.body);
+    return {source_url:safeUrl(location.href),title:redact(document.title),headings,sections,controls,links,asset_metadata,viewport:{width:innerWidth,height:innerHeight,device_scale_factor:devicePixelRatio},document_height:document.documentElement.scrollHeight,design_tokens:{body_font_family:style.fontFamily,body_font_size:style.fontSize,body_background_color:style.backgroundColor,body_text_color:style.color},capture_scope:"visible_semantic_metadata_only"};
+  }});
+  if(!result||!result.result||!result.result.source_url)throw new Error("页面结构读取失败");
+  return result.result;
+}
+async function wsiSaveState(state){await chrome.storage.local.set({[WSI_CRAWL_KEY]:state})}
+async function wsiGetState(){const data=await chrome.storage.local.get(WSI_CRAWL_KEY);return data[WSI_CRAWL_KEY]||null}
+async function wsiSetStatus(status,error){
+  const state=await wsiGetState();if(!state)return;
+  state.status=status;if(error)state.error=safeText(error,240);
+  state.updated_at=Date.now();await wsiSaveState(state);
+}
+async function wsiProcessNext(){
+  let state=await wsiGetState();
+  if(!state||!["queued","running"].includes(state.status))return;
+  if(state.visited.length>=state.max_pages||!state.queue.length){
+    state.status="completed";state.completed_at=Date.now();await wsiSaveState(state);await chrome.alarms.clear(WSI_CRAWL_ALARM);return;
+  }
+  state.status="running";
+  let next=null;
+  while(state.queue.length&&!next){
+    const candidate=state.queue.shift();
+    if(!state.visited.includes(candidate)&&wsiInScope(candidate,state.origin,state.path_prefixes))next=candidate;
+  }
+  if(!next){state.status="completed";state.completed_at=Date.now();await wsiSaveState(state);await chrome.alarms.clear(WSI_CRAWL_ALARM);return}
+  state.current_url=next;state.updated_at=Date.now();await wsiSaveState(state);
+  try{
+    const tab=await chrome.tabs.get(state.tab_id);
+    if(!tab||!tab.url||new URL(tab.url).origin!==state.origin)throw new Error("原浏览器标签已关闭或离开授权网站");
+    if(wsiNormalizeUrl(tab.url,state.origin)!==next){
+      await new Promise((resolve,reject)=>{
+        const timer=setTimeout(()=>{chrome.tabs.onUpdated.removeListener(listener);reject(new Error("页面导航超时"))},25000);
+        const listener=(id,info)=>{if(id===state.tab_id&&info.status==="complete"){clearTimeout(timer);chrome.tabs.onUpdated.removeListener(listener);resolve()}};
+        chrome.tabs.onUpdated.addListener(listener);
+        chrome.tabs.update(state.tab_id,{url:next,active:false}).catch(error=>{clearTimeout(timer);chrome.tabs.onUpdated.removeListener(listener);reject(error)});
+      });
+    }
+    const page=await wsiReadPage(state.tab_id);
+    if(!wsiInScope(page.source_url,state.origin,state.path_prefixes))throw new Error("页面实际地址超出授权范围");
+    const saved=await portalPost(page);
+    state=await wsiGetState();if(!state||state.status==="stopped")return;
+    state.visited.push(next);state.saved_job_keys=[...(state.saved_job_keys||[]),saved.job_key].filter(Boolean);
+    for(const link of page.links||[]){
+      const url=wsiNormalizeUrl(link.href,state.origin);
+      if(url&&wsiInScope(url,state.origin,state.path_prefixes)&&!state.visited.includes(url)&&!state.queue.includes(url)&&state.queue.length<WSI_MAX_PAGES*10)state.queue.push(url);
+    }
+    state.current_url=null;state.error=null;state.updated_at=Date.now();
+    if(state.visited.length>=state.max_pages||!state.queue.length){state.status="completed";state.completed_at=Date.now();await wsiSaveState(state);await chrome.alarms.clear(WSI_CRAWL_ALARM);return}
+    state.status="queued";await wsiSaveState(state);
+    await chrome.alarms.create(WSI_CRAWL_ALARM,{delayInMinutes:0.5});
+  }catch(error){
+    state=await wsiGetState();if(!state)return;
+    state.status="paused";state.error=safeText(error.message||error,240);state.updated_at=Date.now();await wsiSaveState(state);await chrome.alarms.clear(WSI_CRAWL_ALARM);
+  }
+}
+chrome.alarms.onAlarm.addListener(alarm=>{if(alarm.name===WSI_CRAWL_ALARM)wsiProcessNext()});
+chrome.runtime.onStartup.addListener(async()=>{const s=await wsiGetState();if(s&&["queued","running"].includes(s.status)){s.status="queued";await wsiSaveState(s);await chrome.alarms.create(WSI_CRAWL_ALARM,{delayInMinutes:0.1})}});
+chrome.runtime.onInstalled.addListener(async()=>{const s=await wsiGetState();if(s&&["queued","running"].includes(s.status)){s.status="queued";await wsiSaveState(s);await chrome.alarms.create(WSI_CRAWL_ALARM,{delayInMinutes:0.1})}});
