@@ -892,6 +892,45 @@ def evaluate_feature_gap_resolution(
     }
 
 
+def evaluate_page_mapping_resolution(verification_manifest: dict, target_url: str) -> dict:
+    """Confirm that a manually mapped target route is reachable and captured with usable quality."""
+    records = [
+        item for item in (verification_manifest.get("records") or [])
+        if isinstance(item, dict) and item.get("source_url")
+    ]
+    page = next((item for item in records if item.get("source_url") == target_url), None)
+    if page is None:
+        return {
+            "status": "inconclusive",
+            "gap_field": "page_mapping",
+            "expected_count": 1,
+            "found_count": 0,
+            "remaining_count": 1,
+            "reason": "The manually mapped target URL was not captured.",
+        }
+    quality = page.get("quality") if isinstance(page.get("quality"), dict) else {}
+    if page.get("access_status") != "captured" or quality.get("level") != "usable":
+        return {
+            "status": "inconclusive",
+            "gap_field": "page_mapping",
+            "expected_count": 1,
+            "found_count": 0,
+            "remaining_count": 1,
+            "verification_quality": quality.get("level"),
+            "reason": "The manually mapped target page is not captured at usable quality.",
+        }
+    return {
+        "status": "candidate_resolved",
+        "gap_field": "page_mapping",
+        "expected_count": 1,
+        "found_count": 1,
+        "remaining_count": 0,
+        "target_page_title": str(page.get("title") or "")[:180],
+        "verification_quality": quality.get("level"),
+        "reason": "The manually confirmed target route was captured with usable quality; administrator acceptance is still required.",
+    }
+
+
 def persist_task_verification_result(engine, job, artifact_root: Path, verification_manifest: dict):
     """Compare a deployed task against its reference and target baselines, then persist review evidence."""
     if str(job.get("trigger_type") or "") != "task_verify":
@@ -979,14 +1018,9 @@ def persist_task_verification_result(engine, job, artifact_root: Path, verificat
                 source_url, target_url, gap_field, expected_features,
             )
         elif target_row and gap_field == "page_mapping":
-            gap_resolution = {
-                "status": "manual_mapping_required",
-                "gap_field": gap_field,
-                "expected_count": 0,
-                "found_count": 0,
-                "remaining_count": 0,
-                "reason": "Page mapping must be confirmed manually before feature verification.",
-            }
+            gap_resolution = evaluate_page_mapping_resolution(
+                verification_manifest, target_url
+            )
         else:
             gap_resolution = {
                 "status": "not_applicable",
