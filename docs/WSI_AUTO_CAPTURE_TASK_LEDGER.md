@@ -295,3 +295,15 @@ The user should not have to write a natural-language collection brief for ordina
 - Removed the superseded duplicate popup DOM extractor and legacy one-off session-crawl/upload message channel. Current-page and persistent crawl now use one shared background capture path.
 - No new tables, schema migration, SQLite, business-action clicking, screenshots, credential export or third-party asset downloads.
 - CI and authorized-browser runtime validation pending.
+
+
+## WSI-18 batch — URL preflight and authorization-state clarity (2026-12-05)
+
+- Renamed the misleading natural-language request panel to URL auto-recognition and capture plan.
+- Added a visible preflight card showing origin, entry path, page limit, discovery depth, execution mode and authorization result.
+- Distinguishes new origin, registered-but-expired/disabled origin, authorized path and out-of-scope path.
+- Existing expired/disabled registrations are re-confirmed/reactivated instead of being mislabeled as new sites; no duplicate target is created.
+- Never expands a registered path allowlist automatically; requires an explicit admin update.
+- Sanitizes sensitive query parameters and URL fragments before retaining the plan; screenshots remain disabled.
+- Preflight checks local URL and authorization metadata only; it does not fetch an unregistered site before authorization.
+- CI pending.
