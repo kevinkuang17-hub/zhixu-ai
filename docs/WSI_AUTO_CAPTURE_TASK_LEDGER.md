@@ -405,3 +405,13 @@ The user should not have to write a natural-language collection brief for ordina
 - Add a dashboard counter for login-required pages alongside the per-page status and review queue.
 - Add positive and negative tests to avoid classifying generic help pages or ordinary profile password controls as login walls.
 - CI and authorized logged-in-site runtime acceptance pending.
+
+
+## WSI-30 batch — generic SPA runtime diagnostics (2026-12-05)
+
+- Inspect visible DOM and script URL hints to identify common framework evidence (React, Vue, Angular, Svelte, Ember) without requiring site-specific selectors.
+- Detect application mount roots, hash-router links and common history/attribute-router route hints; unknown sites remain explicitly classified as unknown rather than guessed.
+- Aggregate per-site framework, routing-mode, mount-root and client-route-link coverage into the manifest and downloadable report.
+- Keep diagnostics read-only: no synthetic clicks, form submissions, credential access, storage reads or arbitrary page-script execution.
+- Add regression coverage for mixed React/Vue/unknown sites and summary aggregation.
+- CI and authorized multi-site runtime acceptance pending.
