@@ -454,10 +454,8 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
 
     def test_auto_url_capture_needs_no_manual_natural_language_request(self):
         template = (ROOT / "templates" / "zhixu" / "website_intelligence.html").read_text(encoding="utf-8")
-        planner = template[template.index("wsi-plan-form").__str__():] if "wsi-plan-form" in template else ""
         self.assertIn('name="site_url"', template)
         self.assertNotIn('name="request"', template)
-        self.assertNotIn('name="request"', planner)
         self.assertIn("targetRecords.find(item=>item.origin===url.origin && item.is_usable)", template)
         self.assertIn("path_prefixes", template)
         self.assertIn("api('/api/admin/website-intelligence/jobs','POST'", template)
