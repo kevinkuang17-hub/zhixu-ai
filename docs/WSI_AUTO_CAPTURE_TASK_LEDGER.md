@@ -427,3 +427,6 @@ The user should not have to write a natural-language collection brief for ordina
 - Extend both Playwright capture and authorized Chrome-session capture; persist bounded per-page summaries in MySQL metadata and include aggregate results in the capture report.
 - Add result-page visibility and regression tests for multi-page/multi-component reuse.
 - CI and authorized live-site acceptance pending.
+
+- Browser-extension submissions now recompute and persist the same per-page asset/component summary server-side after URL allowlist validation; the extension cannot supply trusted summary counters.
+- Capture-report totals now classify `authentication_required` pages as incomplete/review-required rather than failed, keeping login-gated pages distinct from runtime failures.
