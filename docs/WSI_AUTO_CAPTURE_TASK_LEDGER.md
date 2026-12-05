@@ -488,3 +488,15 @@ The user should not have to write a natural-language collection brief for ordina
 - CI and authorized SPA runtime acceptance pending.
 
 - Preserve the original `!` marker for hashbang routers (`#!/route`) so the browser application receives its expected route syntax.
+
+
+## WSI-36 batch — evidence-based next-capture planning (2026-12-05)
+
+- Turn the existing crawl-frontier audit and page access/quality statuses into a bounded next-capture plan in the Worker quality report.
+- Recommend normal authorized Chrome-session capture for login-required pages; incomplete-page recapture after reviewing quality reasons; selective retry only after diagnosing HTTP/runtime failures; and strict respect for robots rules.
+- Use page-limit/depth-limit rejection counters and remaining queue length to suggest next-run limits within the existing 100-page / depth-5 system caps.
+- Keep out-of-scope links as manual authorization review items. Never auto-expand origin/path allowlists, auto-retry, bypass robots/access controls or execute business actions.
+- Load the validated report in the admin results route and display the evidence counts, recommendation priority and suggested next-run settings.
+- Add worker-plan tests for mixed failures, clean captures, authorization/robots boundaries and system maximums, plus admin results UI contract coverage.
+- No schema change, new table, external URL fetch or third-party asset download.
+- CI and authorized live-site acceptance pending.
