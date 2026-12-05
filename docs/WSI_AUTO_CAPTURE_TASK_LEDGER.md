@@ -53,6 +53,15 @@ The user should not have to write a natural-language collection brief for ordina
 - Added a contract test for the URL-to-job behavior.
 - This branch change is **not yet CI-verified, merged, deployed, or live-site accepted**.
 
+## WSI-02 batch — evidence-derived structural understanding
+
+- Added generic structural page archetypes derived from the observed DOM inventory: navigation hubs, form workflows, data tables/grids, media-rich pages, sectioned content, semantic articles, and visible dialog states.
+- Each archetype carries a bounded confidence score and compact evidence signals/counts; the output does not copy page body text into the classification evidence.
+- Preserved the legacy `page_categories` and `classification_method=keyword_rules_v1` for compatibility. New fields are additive: `understanding_method`, `page_archetypes`, `classification_evidence`, and `understanding_confidence`.
+- Added these fields to the existing Worker metadata allowlist so they persist with the existing MySQL page metadata.
+- Added generic-site regression tests proving the structural labels come from observed page structure and do not require OurTeacher-specific categories.
+- This batch is **not yet CI-verified, merged, deployed, or live-site accepted**. The labels are deterministic structural heuristics, not an LLM or semantic understanding claim.
+
 ## Acceptance gates
 
 - No manual natural-language requirement is required.
