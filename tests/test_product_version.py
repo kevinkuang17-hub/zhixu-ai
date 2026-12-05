@@ -15,7 +15,7 @@ class ProductVersionTests(unittest.TestCase):
         compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
         self.assertIn("image: zhixu-ai:${ZHIXU_VERSION:-0.9.1}", compose)
         self.assertIn("image: zhixu-ai-wsi-worker:${ZHIXU_VERSION:-0.9.1}", compose)
-        self.assertNotRegex(compose, r"image:\\s+zhixu-ai(?:-wsi-worker)?:0\\.9\\.0")
+        self.assertNotRegex(compose, r"image:\s+zhixu-ai(?:-wsi-worker)?:0\.9\.0")
 
     def test_version_api_reads_application_version(self):
         source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
