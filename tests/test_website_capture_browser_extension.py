@@ -551,6 +551,53 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("dialog.get('text_preview'", source)
         self.assertIn("dialog.get('controls'", source)
 
+    def test_asset_component_summary_maps_assets_to_semantic_components(self):
+        summary = capture._asset_component_summary([
+            {
+                "source_url": "https://example.test/catalog",
+                "asset_metadata": [
+                    {"asset_type": "image", "component_refs": [
+                        {"component_id": "component-1", "component_type": "section", "component_label": "Featured", "reference_count": 2}
+                    ]},
+                    {"asset_type": "vector_icon", "component_refs": [
+                        {"component_id": "component-1", "component_type": "section", "component_label": "Featured", "reference_count": 1},
+                        {"component_id": "component-2", "component_type": "nav", "component_label": "Main menu", "reference_count": 1}
+                    ]},
+                    {"asset_type": "font", "component_refs": []},
+                ],
+            },
+            {
+                "source_url": "https://example.test/about",
+                "asset_metadata": [
+                    {"asset_type": "image", "component_refs": [
+                        {"component_id": "component-3", "component_type": "article", "component_label": "About", "reference_count": 1}
+                    ]},
+                ],
+            },
+        ])
+        self.assertEqual(4, summary["asset_count"])
+        self.assertEqual(3, summary["associated_asset_count"])
+        self.assertEqual(1, summary["unassociated_asset_count"])
+        self.assertEqual(0.75, summary["association_rate"])
+        self.assertEqual(3, summary["component_count"])
+        featured = next(item for item in summary["components"] if item["component_label"] == "Featured")
+        self.assertEqual(2, featured["asset_count"])
+        self.assertEqual(3, featured["reference_count"])
+
+    def test_playwright_asset_inventory_attaches_semantic_component_references(self):
+        source = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
+        for token in ("componentContext", "component_refs", "component_heading", "_asset_component_summary(records)"):
+            self.assertIn(token, source)
+
+    def test_browser_extension_asset_inventory_attaches_component_references(self):
+        source = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
+        for token in ("component_ref", "component_refs", "component_id", "...assetContext(e)"):
+            self.assertIn(token, source)
+
+    def test_capture_report_exposes_asset_component_association(self):
+        source = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")
+        self.assertIn('"component_association": manifest.get("asset_component_summary")', source)
+
     def test_spa_runtime_summary_aggregates_framework_and_router_evidence(self):
         from tools.reference_site_capture import _spa_runtime_summary
         summary = _spa_runtime_summary([
@@ -691,6 +738,12 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("SPA 诊断页面 {{ overview.spa_pages }}", source)
         self.assertIn("overview.authentication_required = overview.authentication_required + 1", source)
         self.assertIn("需要登录验证 {{ overview.authentication_required }}", source)
+
+    def test_results_ui_shows_asset_component_associations(self):
+        source = (ROOT / "templates" / "zhixu" / "website_intelligence_results.html").read_text(encoding="utf-8")
+        self.assertIn("素材组件关联：已关联", source)
+        self.assertIn("component_assets.get('components', [])", source)
+        self.assertIn("关联率", source)
 
     def test_results_ui_shows_per_page_spa_runtime_diagnostics(self):
         source = (ROOT / "templates" / "zhixu" / "website_intelligence_results.html").read_text(encoding="utf-8")
