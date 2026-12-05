@@ -131,6 +131,102 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         )
         self.assertIn("temporary_path.replace(checkpoint_path)", source)
 
+    def test_monitoring_migration_adds_target_job_fields_and_indexes(self):
+        source = (ROOT / "ops" / "migrations" / "20261205_website_intelligence_v5.py").read_text(encoding="utf-8")
+        for token in (
+            '"monitor_enabled": "BOOLEAN NOT NULL DEFAULT FALSE"',
+            '"monitor_interval_hours": "SMALLINT NOT NULL DEFAULT 24"',
+            '"monitor_next_at": "DATETIME(6) NULL"',
+            '"monitor_last_change_detected": "BOOLEAN NOT NULL DEFAULT FALSE"',
+            '"monitor_last_change_summary": "VARCHAR(500) NOT NULL DEFAULT \'\'"',
+            '"trigger_type": "VARCHAR(20) NOT NULL DEFAULT \'manual\'"',
+            "ix_zhixu_wsi_target_monitor_due",
+            "ix_zhixu_wsi_job_trigger",
+            "def upgrade(engine)",
+            "def main()",
+        ):
+            self.assertIn(token, source)
+
+    def test_admin_monitor_api_requires_admin_active_authorization_and_baseline(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        tree = __import__("ast").parse(source)
+        node = next(
+            item for item in __import__("ast").walk(tree)
+            if isinstance(item, __import__("ast").FunctionDef)
+            and item.name == "website_intelligence_monitor_target_api"
+        )
+        block = __import__("ast").get_source_segment(source, node)
+        for token in (
+            "current_user.role != 'admin'",
+            "target.is_active",
+            "authorization_expires_at",
+            "interval_hours",
+            "ZhixuWebsiteCaptureJob",
+            "status='succeeded'",
+            "demo_data_confirmed=True",
+            "monitor_next_at",
+            "A.audit",
+        ):
+            self.assertIn(token, block)
+
+    def test_monitor_disable_cancels_queued_and_stops_running_monitor_jobs(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        tree = __import__("ast").parse(source)
+        node = next(
+            item for item in __import__("ast").walk(tree)
+            if isinstance(item, __import__("ast").FunctionDef)
+            and item.name == "website_intelligence_monitor_target_api"
+        )
+        block = __import__("ast").get_source_segment(source, node)
+        self.assertIn("trigger_type='monitor', status='queued'", block)
+        self.assertIn("trigger_type='monitor', status='running'", block)
+        self.assertIn("job.status = 'cancelled'", block)
+        self.assertIn("job.cancel_requested_at = now", block)
+
+    def test_worker_schedules_periodic_jobs_only_for_authorized_sites(self):
+        source = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")
+        start = source.index("def schedule_due_monitor_jobs")
+        end = source.index("def record_monitor_result", start)
+        block = source[start:end]
+        for token in (
+            "t.monitor_enabled = 1",
+            "t.is_active = 1",
+            "t.authorization_expires_at >= :now",
+            "j2.status = 'succeeded'",
+            "j2.demo_data_confirmed = 1",
+            "active_job.status IN ('queued', 'running')",
+            "FOR UPDATE SKIP LOCKED",
+            "'monitor'",
+            "probe_interactions, screenshots_enabled",
+            "0, 0, 1",
+        ):
+            self.assertIn(token, block)
+        self.assertIn("schedule_due_monitor_jobs(engine, limit=2)", source)
+
+    def test_worker_persists_automatic_monitor_change_alerts(self):
+        source = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")
+        start = source.index("def record_monitor_result")
+        end = source.index("def claim_next_job", start)
+        block = source[start:end]
+        self.assertIn("version_diff_summary", block)
+        self.assertIn("发现网站结构变化", block)
+        self.assertIn("monitor_last_change_detected", block)
+        self.assertIn("monitor_last_change_summary", block)
+        self.assertIn("record_monitor_result(engine, job, manifest)", source)
+        self.assertIn("record_monitor_result(engine, job, error_summary=summary)", source)
+
+    def test_monitoring_controls_and_deployment_migration_are_wired(self):
+        ui = (ROOT / "templates" / "zhixu" / "website_intelligence.html").read_text(encoding="utf-8")
+        deploy = (ROOT / "ops" / "zhixu-deploy-root.sh").read_text(encoding="utf-8")
+        workflow = (ROOT / ".github" / "workflows" / "ci-cd.yml").read_text(encoding="utf-8")
+        for token in (
+            "自动版本监测", "data-monitor-enabled", "data-monitor-interval",
+            "data-save-monitor", "/monitor", "monitor_last_change_summary",
+        ):
+            self.assertIn(token, ui)
+        self.assertIn("python ops/migrations/20261205_website_intelligence_v5.py", deploy)
+        self.assertIn("20261205_website_intelligence_v5.py", workflow)
+
     def test_capture_checkpoint_round_trip_and_scope_validation(self):
         from tools import reference_site_capture as capture
         allowed = {"https://example.test"}
