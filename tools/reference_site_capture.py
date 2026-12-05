@@ -1121,6 +1121,65 @@ def _build_site_hierarchy(records: list[dict]) -> list[dict]:
     return roots
 
 
+def _detect_authentication_wall(
+    url: str, title: str = "", headings: list | None = None,
+    text_blocks: list | None = None, controls: list | None = None,
+) -> dict:
+    """Detect strong login-wall evidence without retaining credentials or page text."""
+    parsed = urlparse(str(url or ""))
+    login_path = bool(re.search(
+        r"(?:^|/)(?:login|log-in|signin|sign-in|authenticate|sso)(?:/|$)",
+        parsed.path or "", re.I,
+    ))
+    visible_controls = [item for item in (controls or []) if isinstance(item, dict)]
+    password_field = any(
+        str(item.get("type") or "").strip().lower() == "password"
+        for item in visible_controls
+    )
+    auth_copy = re.compile(
+        r"\\b(?:sign\\s*in|log\\s*in|login|authenticate|password|one[- ]time\\s+code)\\b"
+        r"|登录|登入|验证身份|输入密码|账号密码",
+        re.I,
+    )
+    evidence_text = " ".join(
+        [str(title or "")]
+        + [str(item) for item in (headings or [])[:12]]
+        + [str(item) for item in (text_blocks or [])[:8]]
+        + [str(item.get("label") or "") for item in visible_controls[:30]]
+    )[:5000]
+    auth_language = bool(auth_copy.search(evidence_text))
+    required = password_field and (login_path or auth_language)
+    evidence = []
+    if password_field:
+        evidence.append("visible_password_field")
+    if login_path:
+        evidence.append("authentication_route")
+    if auth_language:
+        evidence.append("authentication_language")
+    return {
+        "status": "login_required" if required else "not_detected",
+        "login_wall_detected": required,
+        "evidence": evidence,
+        "credentials_collected": False,
+    }
+
+
+def _authentication_coverage_summary(records: list[dict]) -> dict:
+    """Count authentication walls separately from usable page captures."""
+    counts = {"login_required": 0, "not_detected": 0, "unknown": 0}
+    for record in records:
+        auth = record.get("authentication")
+        status = str(auth.get("status") or "unknown") if isinstance(auth, dict) else "unknown"
+        counts[status if status in counts else "unknown"] += 1
+    total = len(records)
+    return {
+        "page_count": total,
+        "status_counts": counts,
+        "login_required_pages": counts["login_required"],
+        "login_wall_rate": round(counts["login_required"] / total, 4) if total else 0,
+    }
+
+
 def _interaction_coverage_summary(records: list[dict]) -> dict:
     """Aggregate safe interaction inventory and captured dynamic-state evidence without labels."""
     totals = {
@@ -2070,6 +2129,12 @@ async def collect(args):
                 scroll_capture = await _scroll_page(page, args.max_scroll_steps, args.scroll_step_delay_ms)
                 observed = await _page_inventory(page, url, allow, prefixes, resource_scopes)
                 observed["readiness"] = readiness
+                observed["authentication"] = _detect_authentication_wall(
+                    url, observed.get("title") or "",
+                    observed.get("headings") or [],
+                    observed.get("text_blocks") or [],
+                    observed.get("controls") or [],
+                )
                 observed["network_resource_audit"] = {
                     "response_count": len(network_audit["responses"]),
                     "failure_count": len(network_audit["failures"]),
@@ -2114,7 +2179,10 @@ async def collect(args):
                         or (structure_counts["text_blocks"] >= 1 and body_text_length >= 80)
                     )
                 )
-                if substantive:
+                if observed["authentication"]["login_wall_detected"]:
+                    substantive = False
+                    quality_reason = "检测到登录验证页面；当前页面不能作为已登录业务页面的有效采集结果。请在授权浏览器中完成登录后重新采集。"
+                elif substantive:
                     quality_reason = ""
                 elif not body_visible:
                     quality_reason = "页面主体仍被隐藏或未完成渲染；请检查 cloak 属性、跨域脚本/样式依赖及其明确授权范围。"
@@ -2130,7 +2198,9 @@ async def collect(args):
                     "body_text_length": body_text_length,
                     "reason": quality_reason,
                 }
-                if not substantive:
+                if observed["authentication"]["login_wall_detected"]:
+                    observed["access_status"] = "authentication_required"
+                elif not substantive:
                     observed["access_status"] = "capture_incomplete"
                 filename = safe_filename(url)
                 if args.demo_data_confirmed:
@@ -2343,6 +2413,7 @@ async def collect(args):
         "site_hierarchy_tree": hierarchy_tree,
         "hierarchy_integrity_summary": _hierarchy_integrity_summary(records),
         "interaction_coverage_summary": _interaction_coverage_summary(records),
+        "authentication_coverage_summary": _authentication_coverage_summary(records),
         "detected_modules": detected_modules,
         "detected_categories": detected_categories,
         "hierarchy_summary": {"max_level": max([item.get("site_level", 1) for item in records] or [0]), "module_count": len(detected_modules)},
