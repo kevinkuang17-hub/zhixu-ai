@@ -379,6 +379,17 @@
           <li>{{ link.get('label') or '页面链接' }} — {{ link.get('href','') }}</li>
         {% endfor %}
       </ul>
+      <div class="wsi-section-title">资源质量诊断</div>
+      {% set asset_summary = page.metadata.get('asset_summary', {}) %}
+      <div class="wsi-result-muted">资源总数：{{ asset_summary.get('total', 0) }} · 唯一 URL：{{ asset_summary.get('unique_urls', 0) }} · 重复引用：{{ asset_summary.get('duplicate_references', 0) }} · 图片尺寸缺失：{{ asset_summary.get('images_missing_dimensions', 0) }}</div>
+      <div class="wsi-result-muted">加载状态：{{ asset_summary.get('load_status_counts', {})|tojson }}</div>
+      {% if asset_summary.get('failed_assets') %}
+        <ul class="wsi-list">
+          {% for asset in asset_summary.get('failed_assets', [])[:30] %}
+            <li>加载失败 · {{ asset.get('kind', 'asset') }} · {{ asset.get('url', '') }}</li>
+          {% endfor %}
+        </ul>
+      {% endif %}
       <div class="wsi-section-title">资源清单</div>
       <ul class="wsi-list">
         {% for asset in page.metadata.get('asset_metadata', [])[:80] %}
