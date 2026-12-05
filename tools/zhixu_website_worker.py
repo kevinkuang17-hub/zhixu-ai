@@ -704,7 +704,36 @@ def summarize_capture_diagnostics(records):
         summary += " 诊断：" + "；".join(
             "%s：%s" % (title, reason) for title, reason in examples
         )
-    summary += " 请核对入口 URL 是否有多余空格/字符、允许路径前缀是否覆盖页面，以及页面是否需要登录或依赖客户端脚本。"
+    statuses = set(counts)
+    if statuses == {"robots_disallowed"}:
+        summary += (
+            " 处理建议：目标站点 robots.txt 明确禁止自动采集；本任务不会绕过该规则。"
+            "请联系站点管理员取得允许采集的入口或正式授权后，再按其提供的范围重新登记。"
+        )
+    elif statuses == {"http_error"}:
+        codes = sorted({str(item.get("http_status") or "") for item in records if item.get("http_status")})
+        summary += (
+            " 处理建议：核对完整页面 URL（包括文件名、大小写和路径），"
+            "并确认页面当前可公开访问；HTTP 错误不会通过扩大授权路径自动修复。"
+        )
+        if codes:
+            summary += " HTTP 状态：" + "、".join(codes[:5]) + "。"
+    elif statuses <= {"capture_incomplete", "captured"}:
+        summary += (
+            " 处理建议：页面已响应，但结构证据不足；检查页面是否依赖客户端渲染、"
+            "是否需要在正常登录的浏览器中由扩展采集，以及是否触发了懒加载。"
+        )
+    elif "robots_disallowed" in statuses:
+        summary += (
+            " 处理建议：部分页面被 robots.txt 禁止；不会尝试绕过。"
+            "请联系站点管理员确认可采集路径，并仅重新登记明确允许的范围。"
+        )
+    else:
+        summary += (
+            " 请核对入口 URL 是否有多余空格/字符、允许路径前缀是否覆盖页面、"
+            "Worker 网络连接及页面是否依赖客户端脚本。需要登录的页面请使用正常登录的授权浏览器会话；"
+            "不得绕过验证码、访问限制或 robots 规则。"
+        )
     return summary[:950]
 
 
