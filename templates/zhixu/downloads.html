@@ -29,6 +29,13 @@
    <article class="zd-card"><div class="zd-card-head"><div class="zd-os"><i class="bi bi-ubuntu"></i></div><div><h3>Linux</h3><div class="zd-meta">AppImage / DEB</div></div></div><span class="zd-status pending">规划中</span><p class="zd-meta">完成主流发行版兼容性验证后发布。</p><span class="zd-dl disabled">暂未开放下载</span></article>
   </div>
  </section>
+ <section class="zd-section"><h2>浏览器扩展</h2><p class="zd-sub">独立发布，无需 Google 商店账号。使用知序 AI 官方下载包安装和升级。</p>
+  <div class="zd-grid"><article class="zd-card">
+   <div class="zd-card-head"><div class="zd-os"><i class="bi bi-search"></i></div><div><h3>网站智能采集助手</h3><div class="zd-meta">Chrome Manifest V3</div></div></div>
+   {% if website_intelligence_ready %}<span class="zd-status">官方版本 · V{{ website_intelligence_version }}</span><p class="zd-meta">文件：{{ website_intelligence_name }} · {{ (website_intelligence_size / 1024)|round(0)|int }} KB</p><a class="zd-dl" href="{{ url_for('download_website_intelligence_extension') }}"><i class="bi bi-download"></i> 下载网站智能采集扩展</a>{% else %}<span class="zd-status pending">正式包准备中</span><p class="zd-meta">扩展正式发布并通过完整性校验后开放下载。</p><span class="zd-dl disabled">暂未开放下载</span>{% endif %}
+   <p class="zd-meta" style="margin-top:12px">安装：解压 ZIP → chrome://extensions → 开启开发者模式 → 加载已解压的扩展程序。</p>
+  </article></div>
+ </section>
  <section class="zd-section"><h2>安装只需四步</h2><p class="zd-sub">下载安装、选择目录、完成安装，然后使用知序 AI 账号登录。</p>
   <div class="zd-steps"><div class="zd-step"><span class="zd-num">STEP 01</span><b>下载安装包</b><span>从知序 AI 官方网站获取当前正式版本。</span></div><div class="zd-step"><span class="zd-num">STEP 02</span><b>选择安装位置</b><span>安装程序自动创建知序 AI 专属目录。</span></div><div class="zd-step"><span class="zd-num">STEP 03</span><b>完成安装</b><span>创建桌面及开始菜单快捷方式。</span></div><div class="zd-step"><span class="zd-num">STEP 04</span><b>登录使用</b><span>使用统一账号进入对应学习空间。</span></div></div>
  </section>

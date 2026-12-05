@@ -574,6 +574,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  # Compatibility: keep publishing zhixu-ai-chrome-extension-v*.zip for the grading extension.
   build-chrome:
     name: Package Chrome extension
     needs: [validate, mysql-schema]
@@ -695,40 +696,8 @@ jobs:
             release/release.json
           fail_on_unmatched_files: true
 
-  publish-chrome-store:
-    name: Submit Chrome extension to Web Store review
-    needs: [build-chrome]
-    if: needs.build-chrome.result == 'success' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout source
-        uses: actions/checkout@v4
-      - name: Download Chrome extension
-        uses: actions/download-artifact@v4
-        with:
-          name: zhixu-chrome-build
-          path: release/chrome
-      - name: Upload and submit for review when credentials are configured
-        env:
-          CHROME_CLIENT_ID: ${{ secrets.CHROME_CLIENT_ID }}
-          CHROME_CLIENT_SECRET: ${{ secrets.CHROME_CLIENT_SECRET }}
-          CHROME_REFRESH_TOKEN: ${{ secrets.CHROME_REFRESH_TOKEN }}
-          CHROME_PUBLISHER_ID: ${{ secrets.CHROME_PUBLISHER_ID }}
-          CHROME_EXTENSION_ID: ${{ secrets.CHROME_EXTENSION_ID }}
-          ENABLE_CHROME_STORE_PUBLISH: ${{ vars.ENABLE_CHROME_STORE_PUBLISH }}
-        run: |
-          set -euo pipefail
-          if [ "$ENABLE_CHROME_STORE_PUBLISH" != "true" ]; then
-            echo "::notice::Chrome Web Store publishing is disabled by repository variable."
-            exit 0
-          fi
-          if [ -z "$CHROME_CLIENT_ID" ] || [ -z "$CHROME_CLIENT_SECRET" ] || [ -z "$CHROME_REFRESH_TOKEN" ] || [ -z "$CHROME_PUBLISHER_ID" ] || [ -z "$CHROME_EXTENSION_ID" ]; then
-            echo "::notice::Chrome Web Store credentials are not configured; ZIP is still published to GitHub and the VPS."
-            exit 0
-          fi
-          ZIP="$(find release/chrome -maxdepth 1 -type f -name 'zhixu-ai-chrome-extension-v*.zip' -print -quit)"
-          test -n "$ZIP"
-          python tools/publish_chrome_store.py "$ZIP"
+  # Independent distribution: Chrome extensions are delivered through GitHub Release
+  # and the official Zhixu AI download center. No Google OAuth or Web Store credentials required.
 
   deploy-vps:
     name: Deploy application and client updates to VPS
