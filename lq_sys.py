@@ -4359,11 +4359,29 @@ def engineering_task_wsi_verification_report_view(task_key):
         and source_job.screenshots_enabled and source_job.demo_data_confirmed
         and verification_job.screenshots_enabled and verification_job.demo_data_confirmed
     ):
-        visual_compare_url = url_for(
-            'website_intelligence_visual_compare_page',
-            source_job_id=source_job.id,
-            target_job_id=verification_job.id,
-        )
+        source_page = ZhixuWebsiteCapturePage.query.filter_by(
+            job_id=source_job.id, source_url=str(report.get('source_page_url') or '')
+        ).first()
+        verification_page = ZhixuWebsiteCapturePage.query.filter_by(
+            job_id=verification_job.id, source_url=str(report.get('target_page_url') or '')
+        ).first()
+        source_image = _wsi_artifact_file(source_page.screenshot_key) if source_page and source_page.screenshot_key else None
+        verification_image = _wsi_artifact_file(verification_page.screenshot_key) if verification_page and verification_page.screenshot_key else None
+        if (
+            source_page is not None and verification_page is not None
+            and source_page.access_status == 'captured'
+            and verification_page.access_status == 'captured'
+            and source_image and verification_image
+            and source_image[1].lower().endswith('.png')
+            and verification_image[1].lower().endswith('.png')
+        ):
+            visual_compare_url = url_for(
+                'website_intelligence_visual_compare_page',
+                source_job_id=source_job.id,
+                target_job_id=verification_job.id,
+                source_page_id=source_page.id,
+                target_page_id=verification_page.id,
+            )
 
     status_labels = {
         'candidate_resolved': '候选已解决，等待管理员验收',
