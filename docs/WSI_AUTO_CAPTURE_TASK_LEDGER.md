@@ -161,6 +161,15 @@ The user should not have to write a natural-language collection brief for ordina
 - CI run 758 passed all required source, MySQL schema, extension, desktop build and artifact verification jobs. Deployment and release publication were skipped.
 - This history UI batch remains **not CI-verified, not deployed, and not admin-browser accepted** pending its own CI and runtime verification.
 
+## WSI-08 batch — engineering task evidence backlink
+
+- Reused the existing `website_intelligence_sync_development_tasks` import route and `ZhixuEngineeringTask.evidence_url` field.
+- Imported WSI proposals now store a direct link to the originating capture-results page, while the existing description continues to retain capture job key, source page URL, page level, task type, reason and evidence summary.
+- Existing deterministic WSI task IDs and task-key uniqueness checks remain the deduplication mechanism; duplicate proposals are skipped and concurrent uniqueness conflicts roll back the import transaction.
+- Added regression coverage for deduplication and source-capture backlink behavior.
+- No new task table, task generator, or alternate engineering workflow was introduced.
+- CI run 761 for the prior monitoring-history batch is still reported pending by GitHub; do not treat it as passed. This source change is not yet CI-verified, deployed, or validated through an authenticated admin browser session.
+
 ## Acceptance gates
 
 - No manual natural-language requirement is required.
