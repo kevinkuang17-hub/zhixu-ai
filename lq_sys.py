@@ -4689,6 +4689,7 @@ def website_intelligence_sync_feature_gap_tasks(source_job_id, target_job_id):
             '来源页面：' + source_url[:1000],
             '目标页面：' + target_url[:1000],
             '差异字段：' + gap_field,
+            *(['页面映射已人工确认：否'] if gap_field == 'page_mapping' else []),
             '预期差异：' + json.dumps(expected_features, ensure_ascii=False, separators=(',', ':')),
             '匹配置信度：' + str(proposal.get('match_confidence') or 0),
             '问题依据：' + str(proposal.get('reason') or '')[:1500],
