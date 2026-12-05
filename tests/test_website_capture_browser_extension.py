@@ -64,7 +64,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
     def test_browser_session_capture_derives_generic_modules_and_page_archetypes(self):
         background = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
         for token in (
-            'document.querySelectorAll("nav,[role=navigation]")',
+            'document.querySelectorAll("nav,[role=navigation],header nav,aside nav")',
             'document.querySelectorAll("form,table,[role=grid],article,[role=article]")',
             "const navigation=", "const dom_elements=", "asset_type",
         ):
@@ -981,6 +981,27 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn('observed["_queue_links"]', block)
         self.assertNotIn(".click(", block)
         self.assertNotIn("dispatchEvent(", block)
+
+
+    def test_authenticated_extension_navigation_records_spa_route_attributes(self):
+        source = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
+        start = source.index("const navigation=")
+        end = source.index("const dom_elements=", start)
+        block = source[start:end]
+        for token in ('button[data-route]', '[data-to]', 'router-link[to]', '[routerlink]'):
+            self.assertIn(token, block)
+        self.assertIn("href_source:hrefSource||\"unknown\"", block)
+        self.assertIn("safeUrl(link.getAttribute(hrefSource))", block)
+        self.assertNotIn(".click(", block)
+        self.assertNotIn("dispatchEvent(", block)
+
+    def test_authenticated_extension_crawl_queues_navigation_landmark_routes(self):
+        source = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
+        self.assertIn("const navigationRoutes=(page.navigation||[]).flatMap", source)
+        self.assertIn("...navigationRoutes", source)
+        self.assertIn("wsiNormalizeUrl", source)
+        self.assertIn("wsiInScope(url,state.origin,state.path_prefixes)", source)
+
 
 
 if __name__ == "__main__":
