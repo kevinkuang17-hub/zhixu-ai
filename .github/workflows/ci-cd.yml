@@ -602,13 +602,13 @@ jobs:
           manifest["version"] = version
           with open(manifest_path, "w", encoding="utf-8") as f:
               json.dump(manifest, f, ensure_ascii=False, indent=2)
-              f.write("\\n")
+              f.write("\n")
           with open(readme_path, encoding="utf-8") as f:
               lines = f.read().splitlines()
           if lines:
               lines[0] = f"# 知序 AI 网站智能采集助手 v{version}"
           with open(readme_path, "w", encoding="utf-8") as f:
-              f.write("\\n".join(lines) + "\\n")
+              f.write("\n".join(lines) + "\n")
           PY
           mkdir -p dist
           (cd "$EXT_DIR" && zip -qr "../../dist/zhixu-ai-chrome-extension-v${VERSION}.zip" .)
