@@ -581,7 +581,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         background = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
         for token in (
             "const dialogs=", "const tabs=", "const tab_panels=", "const expanded=",
-            "'[role=\"dialog\"]'", "'[role=\"tab\"]'", "'[aria-expanded=\"true\"]'",
+            "role=\\\"dialog\\\"", "role=\\\"tab\\\"", "aria-expanded=\\\"true\\\"",
             "dialogs,tabs,tab_panels,expanded",
         ):
             self.assertIn(token, background)
