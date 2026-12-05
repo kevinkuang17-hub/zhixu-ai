@@ -52,6 +52,47 @@
     </div>
   </section>
 
+  {% set next_plan = (capture_report or {}).get('next_capture_plan', {}) %}
+  {% if next_plan %}
+  <section class="wsi-page">
+    <div class="wsi-page-head">
+      <div>
+        <h3>下一轮采集建议</h3>
+        <div class="wsi-result-muted">{{ next_plan.get('summary', '根据本轮采集证据生成的后续建议。') }}</div>
+      </div>
+      <span class="wsi-pill">{{ {'needs_follow_up':'需要继续处理','scope_limited':'存在访问/授权边界','no_usable_pages':'没有可用页面','ready_for_comparison':'可以进入对比'}.get(next_plan.get('status'), '采集建议') }}</span>
+    </div>
+    {% set evidence = next_plan.get('evidence', {}) %}
+    <div class="wsi-result-muted" style="margin-top:8px">
+      本轮证据：有效页面 {{ evidence.get('usable_pages', 0) }} · 不完整页面 {{ evidence.get('incomplete_pages', 0) }} · 失败页面 {{ evidence.get('failed_pages', 0) }} · 待处理队列 {{ evidence.get('remaining_frontier', 0) }} · 页面上限拒绝 {{ evidence.get('page_limit_rejections', 0) }} · 深度限制拒绝 {{ evidence.get('depth_limit_rejections', 0) }}
+    </div>
+    {% if next_plan.get('recommendations') %}
+    <ol class="wsi-list" style="margin-top:10px">
+      {% for item in next_plan.get('recommendations', [])[:8] %}
+      <li>
+        <b>{{ item.get('title', '待复核事项') }}</b>
+        <span class="wsi-pill">{{ {'high':'优先处理','medium':'建议处理','info':'人工确认'}.get(item.get('priority'), '提示') }}</span>
+        <div class="wsi-result-muted">{{ item.get('reason', '') }}</div>
+        <div class="wsi-result-muted">建议：{{ item.get('action', '') }}</div>
+      </li>
+      {% endfor %}
+    </ol>
+    {% endif %}
+    {% set next_run = next_plan.get('suggested_next_run', {}) %}
+    {% if next_run.get('max_pages') or next_run.get('max_depth') %}
+    <div class="wsi-result-muted" style="margin-top:8px">
+      建议下轮参数：
+      {% if next_run.get('max_pages') %}页面上限 {{ next_run.get('max_pages') }}{% endif %}
+      {% if next_run.get('max_pages') and next_run.get('max_depth') %} · {% endif %}
+      {% if next_run.get('max_depth') %}发现深度 {{ next_run.get('max_depth') }}{% endif %}
+    </div>
+    {% endif %}
+    <div class="wsi-result-muted" style="margin-top:8px">
+      以上为基于采集证据生成的建议，不会自动重试、扩大授权路径或执行任何业务操作；下一轮任务仍需管理员确认授权范围和参数。
+    </div>
+  </section>
+  {% endif %}
+
   {% if job.status == 'succeeded' and comparison_jobs %}
   <section class="wsi-page">
     <h3>与另一份已完成采集任务进行自动对比</h3>
