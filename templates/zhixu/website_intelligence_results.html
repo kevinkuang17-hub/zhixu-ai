@@ -318,6 +318,7 @@
         {% set counts = quality.get('counts', {}) %}
         <div class="wsi-result-muted">
           质量：{{ '达到标准' if quality.get('level') == 'usable' else '未达到标准' }}；
+          {% if quality.get('assessment_version') %}结构评分 {{ quality.get('score', 0) }}/100（{{ quality.get('assessment_version') }}）；{% endif %}
           标题 {{ counts.get('headings', 0) }} 项 · 区域 {{ counts.get('sections', 0) }} 项 ·
           控件 {{ counts.get('controls', 0) }} 项 · 资源 {{ counts.get('assets', 0) }} 项 ·
           文本块 {{ counts.get('text_blocks', 0) }} 项 · DOM 元素 {{ counts.get('dom_elements', 0) }} 项 ·
