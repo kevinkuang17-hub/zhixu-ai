@@ -613,5 +613,23 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
             self.assertIn(token, source)
 
 
+    def test_network_resource_audit_is_scoped_bounded_and_persisted(self):
+        capture = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
+        worker = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")
+        results = (ROOT / "templates" / "zhixu" / "website_intelligence_results.html").read_text(encoding="utf-8")
+        for token in (
+            'page.on("response", record_resource_response)',
+            'page.on("requestfailed", record_resource_failure)',
+            'len(network_audit["responses"]) >= 1000',
+            'len(network_audit["failures"]) >= 500',
+            '"http_error_count"',
+            '"network_resource_audit"',
+        ):
+            self.assertIn(token, capture)
+        self.assertIn('"network_resource_audit"', worker)
+        self.assertIn("网络资源响应审计", results)
+        self.assertIn("HTTP {{ item.get('status') }}", results)
+
+
 if __name__ == "__main__":
     unittest.main()
