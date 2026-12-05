@@ -331,3 +331,11 @@ The user should not have to write a natural-language collection brief for ordina
 - Inventory visible and hidden dialog/modal/menu containers and native details disclosures, without activating controls.
 - Record visibility, hidden/display state, framework state, expanded/open state, heading/label and control counts; bounded to 100 candidates.
 - Closed states are not opened automatically. Regression coverage added. Authorized browser runtime acceptance pending.
+
+
+## WSI-25 batch — asset context review UI (2026-12-05)
+
+- Extend the capture results asset inventory to display asset type, intrinsic dimensions, load status, visibility, alt text, nearest semantic heading/role, bounded DOM path hint and source attribute.
+- Preserve the existing read-only metadata workflow; no image previews, binary downloads or third-party asset copying are introduced.
+- Add a template contract regression test and update the task ledger.
+- CI and production admin UI acceptance pending.
