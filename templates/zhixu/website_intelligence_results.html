@@ -280,6 +280,10 @@
         <h3>{{ page.page_title or '未命名页面' }}</h3>
         <div class="wsi-result-muted"><a href="{{ page.source_url }}" target="_blank" rel="noopener noreferrer">{{ page.source_url }}</a></div>
         <div class="wsi-result-muted">网站层级：第 {{ page.metadata.get('site_level', 1) }} 级{% if page.metadata.get('parent_url') %} · 上级页面：{{ page.metadata.get('parent_url') }}{% else %} · 入口页面{% endif %}</div>
+      {% set spa = page.metadata.get('spa_runtime', {}) %}
+      {% if spa %}
+      <div class="wsi-result-muted">前端运行诊断：框架 {{ spa.get('framework', 'unknown') }} · 路由 {{ {'hash_router':'Hash 路由','history_or_attribute_router':'History / 属性路由','standard_or_unknown':'标准路由或未识别'}.get(spa.get('routing_mode'), spa.get('routing_mode', '未识别')) }} · 应用挂载节点 {{ '已发现' if spa.get('app_mount_detected') else '未发现' }} · 客户端路由线索 {{ spa.get('client_route_link_count', 0) }} 条</div>
+      {% endif %}
       </div>
       <span class="wsi-pill">{{ {'captured':'有效采集','capture_incomplete':'采集不完整','authentication_required':'需要登录验证','http_error':'HTTP 错误','robots_disallowed':'robots 禁止','capture_failed':'采集失败'}.get(page.access_status, page.access_status) }}</span>
     </div>
