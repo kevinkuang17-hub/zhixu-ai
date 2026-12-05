@@ -662,6 +662,11 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("source_page_match", block)
         self.assertIn("verification_queued=bool(verification_job)", block)
         self.assertIn("WSI-V-", block)
+        self.assertIn("wsi_source_capture_reference_missing", block)
+        self.assertIn("wsi_source_capture_unavailable", block)
+        self.assertIn("wsi_target_authorization_unavailable", block)
+        self.assertIn("wsi_source_page_out_of_scope", block)
+        self.assertIn("if verification_job is None:", block)
 
 
 if __name__ == "__main__":
