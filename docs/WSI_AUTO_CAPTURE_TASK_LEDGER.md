@@ -107,6 +107,7 @@ The user should not have to write a natural-language collection brief for ordina
 - Added bounded extraction for image and picture sources, srcset candidates, video posters, audio/video sources, SVG image references, icon/preload/stylesheet links and CSS background-image URLs.
 - Asset URLs are normalized through the existing HTTPS URL sanitizer; query parameters matching sensitive-key rules are removed. Duplicate kind+URL pairs are collapsed.
 - Added regression coverage for the new asset inventory categories.
+- Added source-page association to each asset record and exposed source-page/srcset evidence in the existing results page; the worker already allows `asset_metadata` through its bounded metadata field list.
 - This batch is **not yet CI-verified, merged, deployed, or browser-session accepted**. Validate actual source-set resolution, CSS URL parsing, resource counts, metadata persistence and results-page rendering in an authorized Chrome session.
 
 ## Acceptance gates
