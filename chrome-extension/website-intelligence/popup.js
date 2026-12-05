@@ -85,53 +85,29 @@ async function init(){
   $("page").textContent=u.protocol==="https:"?u.origin+u.pathname:"当前页面不支持采集";
   $("capture").disabled=!/^https:$/.test(u.protocol);
 }
+async function refreshCrawlStatus(){
+  const response=await chrome.runtime.sendMessage({type:"zhixu-wsi-crawl-status"});
+  if(!response||!response.ok||!response.state)return;
+  const s=response.state;
+  const status=$("status");
+  const label=s.status==="completed"?"采集完成":s.status==="paused"?"采集已暂停":s.status==="stopped"?"采集已停止":s.status==="running"?"正在采集":"等待后台继续";
+  status.textContent=label+"\\n已完成："+(s.visited||[]).length+"/"+s.max_pages+" 页\\n待采集："+(s.queue||[]).length+" 页"+(s.current_url?"\\n当前："+s.current_url:"")+(s.error?"\\n原因："+s.error:"");
+  $("stop").hidden=!["queued","running","paused"].includes(s.status);
+}
 $("capture").addEventListener("click",async()=>{
   if(!$("demo").checked||!$("authorize").checked){$("status").textContent="请先确认演示数据和访问授权。";return;}
   $("capture").disabled=true;
-  const originalUrl=activeTab.url;
-  let restored=false;
   try{
-    const start=new URL(originalUrl);
-    const origin=start.origin;
-    $("status").textContent="正在向知序 AI 核验该网站的授权路径…";
-    const scope=await chrome.runtime.sendMessage({type:"zhixu-wsi-scope",origin});
-    if(!scope||!scope.ok)throw new Error(scope&&scope.error||"无法读取已登记的网站授权范围");
-    const prefixes=scope.path_prefixes||[];
-    const startUrl=normalizedNavigationUrl(originalUrl,origin);
-    if(!startUrl||!inAuthorizedScope(startUrl,origin,prefixes))throw new Error("当前入口 URL 不在已登记的授权路径范围内");
-    const requested=Math.max(1,Math.min(MAX_PAGES,Number($("maxPages").value)||5));
-    const queue=[startUrl],queued=new Set(queue),visited=new Set();
-    const savedJobs=[];
-    while(queue.length&&visited.size<requested){
-      const url=queue.shift();
-      if(visited.has(url)||!inAuthorizedScope(url,origin,prefixes))continue;
-      $("status").textContent="正在采集 "+(visited.size+1)+"/"+requested+"：\n"+url;
-      const current=new URL(activeTab.url||"about:blank").href;
-      if(normalizedNavigationUrl(current,origin)!==url)await navigateTab(url);
-      const page=await captureCurrentPage();
-      const saved=await chrome.runtime.sendMessage({type:"zhixu-wsi-upload",page});
-      if(!saved||!saved.ok)throw new Error(saved&&saved.error||"页面提交失败："+url);
-      visited.add(url);
-      savedJobs.push(saved.job_key);
-      for(const link of page.links||[]){
-        const next=normalizedNavigationUrl(link.href,origin);
-        if(next&&inAuthorizedScope(next,origin,prefixes)&&!queued.has(next)&&!visited.has(next)&&queued.size<MAX_PAGES*10){
-          queued.add(next);queue.push(next);
-        }
-      }
-    }
-    $("status").textContent="多页面采集完成！\n已保存 "+visited.size+" 个页面。\n任务："+savedJobs.join("、")+"\n尚有 "+queue.length+" 个页面在本次页数上限外，未继续访问。";
-  }catch(e){
-    $("status").textContent="采集停止："+(e&&e.message||String(e));
-  }finally{
-    try{
-      if(originalUrl&&activeTab&&activeTab.id!==undefined){
-        const current=await chrome.tabs.get(activeTab.id);
-        if(current.url!==originalUrl){await navigateTab(originalUrl);restored=true;}
-      }
-    }catch(_){}
-    $("capture").disabled=false;
-    if(restored)$("status").textContent+="\n已恢复原始浏览页面。";
-  }
+    const result=await chrome.runtime.sendMessage({type:"zhixu-wsi-crawl-start",tab_id:activeTab.id,max_pages:Number($("maxPages").value)||10});
+    if(!result||!result.ok)throw new Error(result&&result.error||"无法启动后台采集");
+    $("status").textContent="后台采集任务已启动。关闭此窗口不会清除已保存的采集检查点。";
+    await refreshCrawlStatus();
+  }catch(error){$("status").textContent="启动失败："+(error.message||String(error))}
+  finally{$("capture").disabled=false}
 });
-init().catch(e=>{$("page").textContent="无法读取当前页面";$("status").textContent=String(e)});
+$("stop").addEventListener("click",async()=>{
+  const result=await chrome.runtime.sendMessage({type:"zhixu-wsi-crawl-stop"});
+  if(!result||!result.ok)$("status").textContent="停止任务失败";
+  else await refreshCrawlStatus();
+});
+init().then(refreshCrawlStatus).catch(e=>{$("page").textContent="无法读取当前页面";$("status").textContent=String(e)});
