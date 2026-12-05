@@ -50,7 +50,7 @@ METADATA_FIELDS = (
     "navigation_summary", "pagination_summary", "asset_summary",
     "layout_signature", "template_group",
     "scroll_capture", "interaction_inventory", "captured_states", "capture_scope",
-    "readiness", "quality", "screenshot_reference", "screenshot_skipped_reason",
+    "readiness", "quality", "network_resource_audit", "screenshot_reference", "screenshot_skipped_reason",
 )
 
 
