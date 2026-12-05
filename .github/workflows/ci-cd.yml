@@ -140,6 +140,20 @@ jobs:
           node --check chrome-extension/ai-grading-extension/background.js
           node --check chrome-extension/website-intelligence/popup.js
           node --check chrome-extension/website-intelligence/background.js
+          python - <<'PY'
+          import re
+          from pathlib import Path
+          source = Path("templates/zhixu/website_intelligence.html").read_text(encoding="utf-8")
+          match = re.search(r"<script\b[^>]*>([\s\S]*?)</script>", source)
+          if not match:
+              raise SystemExit("Website Intelligence admin inline script is missing")
+          script = match.group(1).replace(
+              "const csrf={{ csrf_token_value|tojson }};",
+              'const csrf="ci-token";',
+          )
+          Path("/tmp/zhixu-wsi-admin.js").write_text(script, encoding="utf-8")
+          PY
+          node --check /tmp/zhixu-wsi-admin.js
       - name: Package website intelligence Chrome extension
         run: |
           mkdir -p dist
