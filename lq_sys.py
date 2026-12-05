@@ -8833,6 +8833,8 @@ def website_intelligence_browser_capture_api():
         crawl_job_key=crawl_job.job_key if crawl_job else None,
         crawl_job_status=crawl_job.status if crawl_job else None,
         crawl_job_created=crawl_job_created,
+        crawl_job_max_pages=crawl_job.max_pages if crawl_job else None,
+        crawl_job_max_depth=crawl_job.max_depth if crawl_job else None,
         crawl_results_url=(
             url_for('website_intelligence_results_page', job_id=crawl_job.id)
             if crawl_job else None

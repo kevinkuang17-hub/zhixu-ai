@@ -56,6 +56,8 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
             "trigger_type='extension'",
             "status='queued'",
             "crawl_job_key=crawl_job.job_key if crawl_job else None",
+            "crawl_job_max_pages=crawl_job.max_pages if crawl_job else None",
+            "crawl_job_max_depth=crawl_job.max_depth if crawl_job else None",
             "max_pages=crawl_max_pages, max_depth=crawl_max_depth",
         ):
             self.assertIn(token, block)
