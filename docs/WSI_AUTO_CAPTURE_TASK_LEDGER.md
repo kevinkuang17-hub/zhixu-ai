@@ -87,6 +87,15 @@ The user should not have to write a natural-language collection brief for ordina
 - Updated CI concurrency so a newer pull-request validation does not cancel an in-progress WSI acceptance run; the prior run was cancelled before a complete result could be recorded.
 - This batch is **not yet CI-verified, merged, deployed, or Chrome-runtime accepted**. MV3 alarm timing, service-worker suspension, activeTab permission across navigation, browser restart recovery and actual MySQL page persistence must be validated in Chrome before claiming production readiness.
 
+## WSI-05 batch — extension dialog, tab and disclosure inventory
+
+- Extended the existing Chrome extension semantic DOM capture to record visible dialog/modal containers, visible tabs, active tab panels and expanded disclosure controls.
+- Records bounded labels, headings, accessibility relationships and child/text counts; it does not collect form values or invoke controls.
+- Kept the existing server upload route and MySQL persistence path; the new fields are additive to the page metadata payload.
+- Added regression coverage for the new inventory fields and observational-only behavior.
+- The server-side Playwright capture already has a separate safe-interaction classification/probing pipeline. This extension batch adds the missing visible-state inventory to the browser-session capture path rather than duplicating that pipeline.
+- This batch is **not yet CI-verified, merged, deployed, or browser-session accepted**. Verify returned metadata and results UI rendering in a real authorized Chrome session before marking complete.
+
 ## Acceptance gates
 
 - No manual natural-language requirement is required.
