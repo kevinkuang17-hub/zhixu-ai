@@ -50,6 +50,7 @@ class FeatureGapTaskGenerationTests(unittest.TestCase):
         self.assertEqual(feature["target_job_key"], "WSI-TARGET-01")
         self.assertEqual(feature["target_url"], "https://zhixu.example/study")
         self.assertEqual(feature["status"], "needs_review")
+        self.assertTrue(feature["requires_mapping_confirmation"])
 
     def test_missing_target_page_becomes_manual_mapping_task_not_a_false_feature_gap(self):
         result = generate_feature_gap_tasks(self.report, "WSI-SOURCE-01", "WSI-TARGET-01")
@@ -57,6 +58,7 @@ class FeatureGapTaskGenerationTests(unittest.TestCase):
         self.assertEqual(mapping["task_type"], "page_mapping_review")
         self.assertEqual(mapping["target_url"], "")
         self.assertEqual(mapping["expected_features"], [])
+        self.assertTrue(mapping["requires_mapping_confirmation"])
         self.assertIn("人工确认", mapping["acceptance_criteria"][-1])
 
     def test_task_keys_are_deterministic_and_change_with_target_job(self):
@@ -65,6 +67,23 @@ class FeatureGapTaskGenerationTests(unittest.TestCase):
         other = generate_feature_gap_tasks(self.report, "WSI-SOURCE-01", "WSI-TARGET-02")
         self.assertEqual([x["task_id"] for x in first["tasks"]], [x["task_id"] for x in again["tasks"]])
         self.assertNotEqual([x["task_id"] for x in first["tasks"]], [x["task_id"] for x in other["tasks"]])
+
+    def test_same_path_match_does_not_require_manual_mapping_confirmation(self):
+        report = {
+            "pages": [{
+                "source_url": "https://reference.example/study",
+                "source_title": "学习中心",
+                "target_url": "https://zhixu.example/study",
+                "target_title": "学习中心",
+                "match_confidence": 0.96,
+                "match_reason": "same_path",
+                "status": "matched",
+                "feature_gaps": {"controls": {"missing": ["开始学习"]}},
+            }]
+        }
+        result = generate_feature_gap_tasks(report, "WSI-SOURCE-01", "WSI-TARGET-01")
+        self.assertEqual(result["task_count"], 1)
+        self.assertFalse(result["tasks"][0]["requires_mapping_confirmation"])
 
     def test_invalid_job_key_is_rejected(self):
         with self.assertRaises(ValueError):
