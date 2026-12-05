@@ -93,6 +93,21 @@ class WebsiteIntelligencePolicyTests(unittest.TestCase):
         self.assertEqual(diff["changed"][0]["added_controls"], ["Archive"])
         self.assertEqual(diff["changed"][0]["removed_headings"], ["My pet"])
 
+    def test_url_first_preflight_distinguishes_new_expired_and_out_of_scope_targets(self):
+        template = (ROOT / "templates" / "zhixu" / "website_intelligence.html").read_text(encoding="utf-8")
+        self.assertIn("URL 自动识别与采集计划", template)
+        self.assertIn('id="wsi-url-preflight"', template)
+        self.assertIn("function renderUrlPreflight", template)
+        self.assertIn("const existingTarget=targetRecords.find(item=>item.origin===url.origin)", template)
+        self.assertIn("已登记 · 需重新授权", template)
+        self.assertIn("新站点 · 需授权登记", template)
+        self.assertIn("已登记 · 路径超出授权范围", template)
+        self.assertIn("不会自动扩大范围", template)
+        self.assertIn("function safePlanUrl", template)
+        self.assertIn("clean.searchParams.delete(key)", template)
+        self.assertIn("screenshots_enabled:false", template)
+        self.assertNotIn("fetch(url.href", template)
+
     def test_development_tasks_are_reviewable_not_automatic(self):
         source = {"records": [{
             "source_url": "https://example.com/pet", "title": "Pet",
