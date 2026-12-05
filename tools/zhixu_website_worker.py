@@ -840,6 +840,11 @@ def build_capture_report(job: dict, manifest: dict) -> dict:
                 "page_count": len(records), "login_required_pages": 0,
                 "status_counts": {"unknown": len(records)},
             },
+            "spa_runtime": manifest.get("spa_runtime_summary") or {
+                "page_count": len(records), "diagnosed_page_count": 0,
+                "framework_counts": {}, "routing_mode_counts": {},
+                "app_mount_pages": 0, "client_route_link_count": 0,
+            },
             "category_counts": category_counts, "module_counts": module_counts,
         },
         "assets": {
