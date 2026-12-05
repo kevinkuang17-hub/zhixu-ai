@@ -1,4 +1,7 @@
 import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
 
 from tools.reference_site_capture import (
     allowed_url,
