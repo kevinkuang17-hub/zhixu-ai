@@ -686,7 +686,9 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
 
     def test_results_ui_summarizes_authentication_required_pages(self):
         source = (ROOT / "templates" / "zhixu" / "website_intelligence_results.html").read_text(encoding="utf-8")
-        self.assertIn("authentication_required=0", source)
+        self.assertIn("authentication_required=0, spa_pages=0", source)
+        self.assertIn("overview.spa_pages = overview.spa_pages + 1", source)
+        self.assertIn("SPA 诊断页面 {{ overview.spa_pages }}", source)
         self.assertIn("overview.authentication_required = overview.authentication_required + 1", source)
         self.assertIn("需要登录验证 {{ overview.authentication_required }}", source)
 
