@@ -250,7 +250,7 @@ def schedule_due_monitor_jobs(engine, *, limit=4, now=None):
             job_id = int(inserted.lastrowid)
             conn.execute(text("""
                 UPDATE zhixu_website_capture_target
-                   SET monitor_last_at = :now, monitor_last_job_id = :job_id,
+                   SET monitor_last_job_id = :job_id,
                        monitor_next_at = DATE_ADD(:now, INTERVAL monitor_interval_hours HOUR),
                        monitor_last_change_summary = '定期采集任务已排队，等待版本比较。',
                        updated_at = :now
@@ -285,7 +285,8 @@ def record_monitor_result(engine, job, manifest=None, *, error_summary=""):
     with engine.begin() as conn:
         conn.execute(text("""
             UPDATE zhixu_website_capture_target
-               SET monitor_last_change_detected = :detected,
+               SET monitor_last_at = :now,
+                   monitor_last_change_detected = :detected,
                    monitor_last_change_summary = :summary,
                    updated_at = :now
              WHERE id = :target_id
