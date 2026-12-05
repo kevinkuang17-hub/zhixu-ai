@@ -3,7 +3,7 @@
   "name": "知序 AI 网站智能采集助手",
   "version": "1.0.0",
   "description": "在已授权的参考网站中采集脱敏页面结构与资源元数据，并提交到知序 AI 网站智能采集中心。",
-  "permissions": ["activeTab", "scripting", "tabs"],
+  "permissions": ["activeTab", "scripting", "tabs", "storage", "alarms"],
   "host_permissions": ["https://portal.aikstar.com/*"],
   "background": {"service_worker": "background.js"},
   "action": {"default_title": "知序 AI 网站智能采集", "default_popup": "popup.html"},
