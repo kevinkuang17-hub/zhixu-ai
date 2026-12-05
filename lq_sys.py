@@ -4990,14 +4990,14 @@ def engineering_task_transition_api(task_id):
                 db.session.rollback()
                 return jsonify(ok=False, error='wsi_page_mapping_review_required',
                                message='该任务的目标页面映射尚未由管理员人工确认。'), 409
-            target_page_match = re.search(r'目标页面：(https?://\\S+)', row.description or '')
+            target_page_match = re.search(r'目标页面：(https?://\S+)', row.description or '')
             if not target_page_match:
                 db.session.rollback()
                 return jsonify(ok=False, error='wsi_target_page_mapping_required',
                                message='缺少明确的目标页面地址，不能对参考网站页面进行错误复验。'), 409
             requested_url = target_page_match.group(1)
         else:
-            source_page_match = re.search(r'来源页面：(https?://\\S+)', row.description or '')
+            source_page_match = re.search(r'来源页面：(https?://\S+)', row.description or '')
             requested_url = source_page_match.group(1) if source_page_match else source_job.start_url
 
         source_target = baseline_job.target
