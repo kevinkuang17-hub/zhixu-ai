@@ -1164,6 +1164,34 @@ def _detect_authentication_wall(
     }
 
 
+def _spa_runtime_summary(records: list[dict]) -> dict:
+    """Aggregate observed client-rendering and routing hints without assuming a framework."""
+    frameworks = {}
+    routing_modes = {}
+    mounted_pages = 0
+    route_link_count = 0
+    diagnosed_pages = 0
+    for record in records:
+        info = record.get("spa_runtime")
+        if not isinstance(info, dict):
+            continue
+        diagnosed_pages += 1
+        framework = str(info.get("framework") or "unknown")[:40]
+        mode = str(info.get("routing_mode") or "unknown")[:40]
+        frameworks[framework] = frameworks.get(framework, 0) + 1
+        routing_modes[mode] = routing_modes.get(mode, 0) + 1
+        mounted_pages += bool(info.get("app_mount_detected"))
+        route_link_count += max(0, min(int(info.get("client_route_link_count") or 0), 500))
+    return {
+        "page_count": len(records),
+        "diagnosed_page_count": diagnosed_pages,
+        "framework_counts": frameworks,
+        "routing_mode_counts": routing_modes,
+        "app_mount_pages": mounted_pages,
+        "client_route_link_count": route_link_count,
+    }
+
+
 def _authentication_coverage_summary(records: list[dict]) -> dict:
     """Count authentication walls separately from usable page captures."""
     counts = {"login_required": 0, "not_detected": 0, "unknown": 0}
@@ -1670,6 +1698,27 @@ async def _page_inventory(
       });
 
       const root = document.documentElement;
+      const scriptSources = [...document.scripts].map(script => script.src || '').filter(Boolean);
+      const frameworkEvidence = [];
+      if (scriptSources.some(src => /react|next\\.js/i.test(src)) || document.querySelector('[data-reactroot],#__next')) frameworkEvidence.push('react');
+      if (scriptSources.some(src => /vue/i.test(src)) || document.querySelector('[data-v-app],#app[data-v-app]')) frameworkEvidence.push('vue');
+      if (scriptSources.some(src => /angular/i.test(src)) || document.querySelector('[ng-version],[ng-app]')) frameworkEvidence.push('angular');
+      if (scriptSources.some(src => /svelte/i.test(src)) || document.querySelector('[class*="svelte-"]')) frameworkEvidence.push('svelte');
+      if (scriptSources.some(src => /ember/i.test(src)) || document.querySelector('.ember-view')) frameworkEvidence.push('ember');
+      const appMount = document.querySelector('#app,#root,#__next,[data-reactroot],[data-v-app],[ng-version],main,[role="main"]');
+      const hashRouteCount = [...document.querySelectorAll('a[href]')].filter(a => /^#\\//.test(a.getAttribute('href') || '')).length;
+      const historyRouteCount = [...document.querySelectorAll('[data-route],[data-href],[data-to],router-link[to],[routerlink]')].filter(visible).length;
+      const routingMode = hashRouteCount ? 'hash_router' : (historyRouteCount ? 'history_or_attribute_router' : 'standard_or_unknown');
+      const spaRuntime = {
+        framework: frameworkEvidence.length ? frameworkEvidence.join('+') : 'unknown',
+        framework_evidence: frameworkEvidence,
+        routing_mode: routingMode,
+        app_mount_detected: !!appMount,
+        app_mount_tag: appMount ? appMount.tagName.toLowerCase() : '',
+        client_route_link_count: hashRouteCount + historyRouteCount,
+        script_count: scriptSources.length,
+        script_framework_hints: scriptSources.filter(src => /react|vue|angular|svelte|ember|next\\.js/i.test(src)).length
+      };
       const body = getComputedStyle(document.body);
       const main = document.querySelector('main') || document.body;
       const mainStyle = getComputedStyle(main);
@@ -1695,6 +1744,7 @@ async def _page_inventory(
           root_background:getComputedStyle(root).backgroundColor
         },
         asset_metadata:[...assetMap.values()].slice(0,500),
+        spa_runtime:spaRuntime,
         viewport:{width:innerWidth,height:innerHeight},
         document_height:root.scrollHeight
       };
@@ -2414,6 +2464,7 @@ async def collect(args):
         "hierarchy_integrity_summary": _hierarchy_integrity_summary(records),
         "interaction_coverage_summary": _interaction_coverage_summary(records),
         "authentication_coverage_summary": _authentication_coverage_summary(records),
+        "spa_runtime_summary": _spa_runtime_summary(records),
         "detected_modules": detected_modules,
         "detected_categories": detected_categories,
         "hierarchy_summary": {"max_level": max([item.get("site_level", 1) for item in records] or [0]), "module_count": len(detected_modules)},
