@@ -41,6 +41,7 @@ class WebsiteIntelligenceFeatureGapLoopTests(unittest.TestCase):
         end = self.worker.index("\n\ndef run_job(", start)
         block = self.worker[start:end]
         self.assertIn("evaluate_feature_gap_resolution", block)
+        self.assertIn("evaluate_page_mapping_resolution", block)
         self.assertIn("candidate_resolved", block)
         self.assertIn("partially_resolved", block)
         self.assertIn("still_missing", block)
