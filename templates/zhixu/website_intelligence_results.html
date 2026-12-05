@@ -324,6 +324,14 @@
           正文字符 {{ quality.get('body_text_length', 0) }}
         </div>
         {% if quality.get('reason') %}<div class="wsi-result-muted" style="color:#b42318">{{ quality.get('reason') }}</div>{% endif %}
+        {% set content_validation = page.metadata.get('content_validation', {}) %}
+        {% if page.metadata.get('response_content_type') or content_validation %}
+          <div class="wsi-result-muted">
+            响应类型：{{ page.metadata.get('response_content_type') or '未提供' }}；
+            HTML 页面：{{ '是' if content_validation.get('html_document') else '否/未确认' }}；
+            源代码文本疑似：{{ '是' if content_validation.get('source_payload_suspected') else '否' }}
+          </div>
+        {% endif %}
         {% if page.metadata.get('understanding_method') %}
           <div class="wsi-section-title">页面结构智能识别（结构证据版）</div>
           <div class="wsi-result-muted">方法：{{ page.metadata.get('understanding_method') }} · 置信度：{{ page.metadata.get('understanding_confidence', 0) }}</div>
