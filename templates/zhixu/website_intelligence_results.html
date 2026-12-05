@@ -444,6 +444,12 @@
           <li>{{ asset.get('kind','asset') }} · {{ asset.get('width',0) }}×{{ asset.get('height',0) }} · {{ asset.get('alt','') }} · {{ asset.get('url','') }}{% if asset.get('source_page_url') %} · 来源页面：{{ asset.get('source_page_url') }}{% endif %}{% if asset.get('srcset') %} · srcset：{{ asset.get('srcset') }}{% endif %}</li>
         {% endfor %}
       </ul>
+      {% if page.metadata.get('scroll_capture') %}
+        {% set scroll_capture = page.metadata.get('scroll_capture', {}) %}
+        <div class="wsi-section-title">登录态页面滚动与懒加载采集</div>
+        <div class="wsi-result-muted">策略：{{ scroll_capture.get('strategy', 'bounded') }} · 滚动步数：{{ scroll_capture.get('steps', 0) }} · 初始高度：{{ scroll_capture.get('initial_document_height', 0) }} px · 观察高度：{{ scroll_capture.get('observed_document_height', 0) }} px · 最大滚动：{{ scroll_capture.get('max_scroll_y', 0) }} px · 懒加载候选：{{ scroll_capture.get('lazy_candidate_count', 0) }} · 资源记录：{{ scroll_capture.get('asset_count', 0) }}</div>
+        {% if scroll_capture.get('limit_reached') %}<div class="wsi-result-muted">已达到本次安全滚动上限；页面更长的部分可能仍有未触发内容。</div>{% endif %}
+      {% endif %}
       <div class="wsi-section-title">页面加载诊断</div>
       <pre style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px">{{ page.metadata.get('readiness', {})|tojson(indent=2) }}</pre>
       <div class="wsi-section-title">设计参数</div>

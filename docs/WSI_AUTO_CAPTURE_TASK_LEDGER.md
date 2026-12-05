@@ -272,3 +272,15 @@ The user should not have to write a natural-language collection brief for ordina
 - Screenshots and visual comparison links appear only when both reference and verification jobs explicitly enable screenshots and confirm demo data.
 - This batch is on feat/wsi-verification-acceptance-reports; CI, merge, VPS deployment and live OurTeacher/second-site acceptance remain pending.
 
+
+
+## WSI-16 batch — authenticated-session lazy-load and asset coverage (2026-12-05)
+
+- Unified one-page Chrome capture and persistent logged-in recursive capture on the same background wsiReadPage inventory implementation.
+- Added bounded read-only window scrolling (maximum 8 steps and 12,000 px) to trigger lazy content; restores the user's original scroll position before returning.
+- Added lazy asset candidates from data-src, data-original, data-lazy-src, data-srcset, responsive srcset, video posters and CSS background images.
+- Retains dialog, tab, active panel and expanded-disclosure inventories; no business control is clicked, no form values are read, and no screenshot is saved.
+- Persists scroll strategy, step positions, document heights, maximum scroll position, lazy candidate count and asset count through the existing MySQL page metadata allowlist; displays a concise diagnostic in the results view.
+- Background crawl start/resume now require explicit authorization and demo-data confirmation and persist that consent with the local checkpoint. Existing target/path checks and server-side authorization checks remain mandatory.
+- No schema change, no SQLite, no new table, and no third-party asset download; metadata only.
+- CI and Chrome runtime acceptance are pending. Real OurTeacher capture remains unverified until an authorized browser session produces successful page records.

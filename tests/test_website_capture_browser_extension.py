@@ -19,19 +19,43 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertEqual(["https://portal.aikstar.com/*"], manifest["host_permissions"])
         self.assertEqual("background.js", manifest["background"]["service_worker"])
 
-    def test_extension_captures_semantic_metadata_only(self):
+    def test_extension_uses_shared_bounded_background_capture_for_semantic_and_lazy_assets(self):
         popup = (ROOT / "chrome-extension" / "website-intelligence" / "popup.js").read_text(encoding="utf-8")
+        background = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
         for token in (
-            "document.querySelectorAll", "headings", "sections", "controls",
-            "links", "asset_metadata", "design_tokens", "cleanUrl",
-            "inside_form", "naturalWidth", "devicePixelRatio",
+            "zhixu-wsi-capture-current", "demo_data_confirmed:true",
+            "authorization_confirmed:true", "zhixu-wsi-crawl-start",
         ):
             self.assertIn(token, popup)
-        capture_code = popup.split("const page=result", 1)[0]
-        for forbidden in ("document.cookie", "localStorage", "sessionStorage", ".value", "captureVisibleTab"):
+        start = background.index("async function wsiReadPage(tabId)")
+        end = background.index("const WSI_CRAWL_KEY", start)
+        capture_code = background[start:end]
+        for token in (
+            "document.querySelectorAll", "headings", "sections", "controls", "links",
+            "asset_metadata", "design_tokens", "dialogs", "tabs", "tab_panels", "expanded",
+            "scroll_capture", "maxScrollSteps=8", "window.scrollTo",
+            "data-src", "data-original", "data-lazy-src", "data-srcset",
+            "srcsetCandidates", "css_background", "naturalWidth", "devicePixelRatio",
+        ):
+            self.assertIn(token, capture_code)
+        for forbidden in (
+            "document.cookie", "localStorage", "sessionStorage", "captureVisibleTab",
+            "chrome.cookies",
+        ):
             self.assertNotIn(forbidden, capture_code)
-        for forbidden in ("document.cookie", "localStorage", "sessionStorage", "captureVisibleTab"):
-            self.assertNotIn(forbidden, popup)
+        self.assertIn("restored_scroll_y", capture_code)
+        self.assertIn("visible_semantic_metadata_and_bounded_lazy_load_scroll", capture_code)
+
+    def test_browser_capture_scroll_metadata_is_validated_and_rendered(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        start = source.index("def website_intelligence_browser_capture_api")
+        end = source.index("# Links remain same-origin", start + 20)
+        block = source[start:end]
+        self.assertIn("'scroll_capture'", block)
+        self.assertIn("not isinstance(metadata['scroll_capture'], dict)", block)
+        results = (ROOT / "templates" / "zhixu" / "website_intelligence_results.html").read_text(encoding="utf-8")
+        self.assertIn("登录态页面滚动与懒加载采集", results)
+        self.assertIn("lazy_candidate_count", results)
 
     def test_extension_offers_bounded_automatic_recursive_capture_for_any_authorized_site(self):
         popup = (ROOT / "chrome-extension" / "website-intelligence" / "popup.html").read_text(encoding="utf-8")
@@ -80,15 +104,14 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         html = (ROOT / "chrome-extension" / "website-intelligence" / "popup.html").read_text(encoding="utf-8")
         self.assertIn('id="sessionCrawl" type="checkbox"', html)
         self.assertIn('type:"zhixu-wsi-crawl-start"', popup)
-        self.assertIn("maxPages>20||maxDepth>3", popup)
-        self.assertIn("async function crawlLoggedInSession", background)
-        self.assertIn("maxPages>20", background)
-        self.assertIn("pageUrl.origin!==originalOrigin", background)
-        self.assertIn("next.origin!==originalOrigin", background)
-        self.assertIn("await chrome.tabs.update(tabId,{url:originalUrl})", background)
-        self.assertIn("const originalTab=await chrome.tabs.get(tabId)", background)
-        self.assertIn("new URL(originalUrl).origin!==originalOrigin", background)
-        self.assertIn("portalPost(page,{auto_crawl:false})", background)
+        self.assertIn("sessionCrawl?20:100", popup)
+        self.assertIn("sessionCrawl?3:5", popup)
+        self.assertIn("async function wsiProcessNext()", background)
+        self.assertIn("new URL(tab.url).origin!==state.origin", background)
+        self.assertIn("wsiInScope(page.source_url,state.origin,state.path_prefixes)", background)
+        self.assertIn("await chrome.tabs.update(state.tab_id,{url:next.url,active:false})", background)
+        self.assertIn("await wsiRestoreOriginalTab(state)", background)
+        self.assertIn("portalPost(page,{idempotency_key:state.current_capture_key})", background)
         self.assertNotIn("chrome.cookies", background)
         self.assertNotIn("storage_state", background)
 
@@ -795,6 +818,13 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
         for token in ("idempotency_key", "idempotent_replay=True", "idempotency_key_conflict"):
             self.assertIn(token, source)
+
+    def test_background_crawl_start_and_resume_require_explicit_consent(self):
+        background = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
+        self.assertIn("consent.demo_data_confirmed!==true", background)
+        self.assertIn("consent.authorization_confirmed!==true", background)
+        self.assertIn("demo_data_confirmed:true,authorization_confirmed:true,consent_at:Date.now()", background)
+        self.assertIn("state.demo_data_confirmed!==true||state.authorization_confirmed!==true", background)
 
     def test_background_crawl_uses_persisted_depth_and_periodic_resume_watchdog(self):
         background = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
