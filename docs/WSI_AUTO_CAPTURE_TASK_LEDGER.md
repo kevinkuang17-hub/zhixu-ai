@@ -151,6 +151,16 @@ The user should not have to write a natural-language collection brief for ordina
 - CI for the preceding network-audit/test-fix batch passed in run 755 (source validation, MySQL schema validation, Chrome packaging, desktop builds, and artifact checks). Deployment and release publication were skipped; production state is unchanged.
 - This batch is **not yet CI-verified, deployed, or browser-session accepted** until its own CI and authorized admin runtime checks pass.
 
+## WSI-09 batch — monitoring history from existing capture jobs
+
+- Added a dedicated monitoring-history view to the existing admin center.
+- History is sourced from the existing MySQL-backed jobs API and filtered by `trigger_type=monitor`; it reuses persisted job status, origin, start URL, creation time, error summary, and manifest link.
+- Shows the latest 50 monitoring jobs returned by the existing jobs endpoint. It does not create a duplicate history table or alter job persistence.
+- Added regression assertions for history panel, monitor-job filtering, and evidence links.
+- Historical acknowledgement/read state is not implemented; this view is an auditable run history, while the central panel remains the latest detected-change summary.
+- CI run 758 passed all required source, MySQL schema, extension, desktop build and artifact verification jobs. Deployment and release publication were skipped.
+- This history UI batch remains **not CI-verified, not deployed, and not admin-browser accepted** pending its own CI and runtime verification.
+
 ## Acceptance gates
 
 - No manual natural-language requirement is required.
