@@ -227,6 +227,9 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
             "data-save-monitor", "/monitor", "monitor_last_change_summary",
             "wsi-monitor-alert-panel", "wsi-monitor-alert-rows",
             "查看监测证据", "changedTargets=targetRecords.filter",
+            "wsi-monitor-history-panel", "wsi-monitor-history-rows",
+            "monitorJobs=(jobs.jobs||[]).filter(j=>j.trigger_type==='monitor')",
+            "查看监测结果",
         ):
             self.assertIn(token, ui)
         self.assertIn("python ops/migrations/20261205_website_intelligence_v5.py", deploy)
