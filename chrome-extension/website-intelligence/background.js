@@ -42,138 +42,6 @@ async function portalPost(page,crawlOptions={}){
     try{await chrome.tabs.remove(tab.id)}catch(_){}
   }
 }
-async function captureTabPage(tabId){
-  const [response]=await chrome.scripting.executeScript({
-    target:{tabId},
-    func:()=>{
-        const redact=s=>String(s||"").replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi,"[redacted-email]").replace(/(?<!\w)\+?\d[\d ()-]{7,}\d(?!\w)/g,"[redacted-phone]").replace(/\b\d{6,}\b/g,"[redacted-number]").slice(0,160);
-        const cleanUrl=(raw)=>{
-          try{
-            const u=new URL(raw,location.href);
-            if(u.origin!==location.origin||u.protocol!=="https:")return null;
-            [...u.searchParams.keys()].forEach(k=>{if(/password|token|secret|authorization|cookie|session|email|phone|student|parent|teacher|user|account|csrf|credential|(^id$|_id$)/i.test(k))u.searchParams.delete(k)});
-            u.hash="";
-            u.pathname=u.pathname.replace(/\/(?:\d{3,}|[0-9a-f]{8}-[0-9a-f-]{27,})(?=\/|$)/ig,"/{id}");
-            return u.toString();
-          }catch(_){return null}
-        };
-        const safeAssetUrl=(raw)=>{
-          try{
-            const u=new URL(raw,location.href);
-            if(u.protocol!=="https:")return null;
-            [...u.searchParams.keys()].forEach(k=>{if(/password|token|secret|authorization|cookie|session|email|phone|student|parent|teacher|user|account|csrf|credential|(^id$|_id$)/i.test(k))u.searchParams.delete(k)});
-            u.hash="";
-            u.pathname=u.pathname.replace(/\/(?:\d{3,}|[0-9a-f]{8}-[0-9a-f-]{27,})(?=\/|$)/ig,"/{id}");
-            return u.toString();
-          }catch(_){return null}
-        };
-        const visible=e=>!!(e.getClientRects().length&&getComputedStyle(e).visibility!=="hidden"&&getComputedStyle(e).display!=="none");
-        const label=e=>e?redact(e.getAttribute("aria-label")||e.getAttribute("title")||e.innerText||e.textContent||""):"";
-        const headings=[...document.querySelectorAll("h1,h2,h3,[role=heading]")].filter(visible).slice(0,100).map(label).filter(Boolean);
-        const sections=[...document.querySelectorAll("main,header,nav,aside,section,article,[role=main],[role=region]")].filter(visible).slice(0,100).map(e=>({tag:e.tagName.toLowerCase(),role:e.getAttribute("role")||"",heading:label(e.querySelector("h1,h2,h3,[role=heading]"))}));
-        const controls=[...document.querySelectorAll("button,[role=button],[role=tab],[aria-haspopup],[aria-controls],[aria-expanded]")].filter(visible).slice(0,150).map(e=>({tag:e.tagName.toLowerCase(),role:e.getAttribute("role")||"",label:label(e),type:e.getAttribute("type")||"",disabled:!!e.disabled,inside_form:!!e.closest("form"),has_popup:!!e.getAttribute("aria-haspopup"),controls:e.getAttribute("aria-controls")||"",expanded:e.getAttribute("aria-expanded")}));
-        const links=[...document.querySelectorAll("a[href]")].filter(visible).slice(0,150).map(e=>({href:cleanUrl(e.href),label:label(e)})).filter(e=>e.href);
-        const assets=[...document.querySelectorAll("img,video,source")].filter(visible).slice(0,200).map(e=>{const raw=e.currentSrc||e.src||e.getAttribute("src")||"";let u=null;try{const x=new URL(raw,location.href);if(x.protocol==="https:")u=safeAssetUrl(x.href)}catch(_){}return {kind:e.tagName.toLowerCase(),url:u,origin:u?new URL(u).origin:"",width:e.naturalWidth||e.videoWidth||e.width||0,height:e.naturalHeight||e.videoHeight||e.height||0,alt:redact(e.getAttribute("alt")||"")}}).filter(x=>x.url);
-        const style=getComputedStyle(document.body);
-        return {
-          source_url:cleanUrl(location.href),title:redact(document.title),
-          headings,sections,controls,links,asset_metadata:assets,
-          viewport:{width:innerWidth,height:innerHeight,device_scale_factor:devicePixelRatio},
-          document_height:document.documentElement.scrollHeight,
-          design_tokens:{body_font_family:style.fontFamily,body_font_size:style.fontSize,body_background_color:style.backgroundColor,body_text_color:style.color},
-          capture_scope:"visible_semantic_metadata_only"
-        };
-    }
-  });
-  const page=response&&response.result;
-  if(!page||!page.source_url)throw new Error("页面读取失败");
-  return page;
-}
-function waitForTabComplete(tabId, timeoutMs=18000){
-  return new Promise((resolve,reject)=>{
-    let settled=false;
-    const finish=(error)=>{
-      if(settled)return;
-      settled=true;
-      clearTimeout(timer);
-      chrome.tabs.onUpdated.removeListener(listener);
-      if(error)reject(error);else resolve();
-    };
-    const timer=setTimeout(()=>finish(new Error("参考页面加载超时")),timeoutMs);
-    const listener=(id,info)=>{if(id===tabId&&info.status==="complete")finish()};
-    chrome.tabs.onUpdated.addListener(listener);
-  });
-}
-async function crawlLoggedInSession(tabId, initialPage, maxPages, maxDepth){
-  const originalTab=await chrome.tabs.get(tabId);
-  const originalUrl=originalTab.url;
-  const originalOrigin=new URL(initialPage.source_url).origin;
-  if(!originalUrl||new URL(originalUrl).origin!==originalOrigin){
-    throw new Error("当前标签页已离开原授权网站，已停止采集");
-  }
-  const queue=[{page:initialPage,depth:0}];
-  const queued=new Set([originalUrl]);
-  const visited=new Set();
-  const jobKeys=[];
-  let savedCount=0;
-  try{
-    while(queue.length&&savedCount<maxPages){
-      const current=queue.shift();
-      let page=current.page;
-      if(!page){
-        const wait=waitForTabComplete(tabId);
-        await chrome.tabs.update(tabId,{url:current.url});
-        await wait;
-        page=await captureTabPage(tabId);
-      }
-      let pageUrl;
-      try{pageUrl=new URL(page.source_url)}catch(_){continue}
-      if(pageUrl.protocol!=="https:"||pageUrl.origin!==originalOrigin||visited.has(page.source_url))continue;
-      visited.add(page.source_url);
-      const saved=await portalPost(page,{auto_crawl:false});
-      if(!saved||!saved.job_key)throw new Error("页面保存失败："+safeText(page.source_url,120));
-      jobKeys.push(saved.job_key);
-      savedCount++;
-      if(current.depth>=maxDepth||savedCount>=maxPages)continue;
-      for(const raw of (Array.isArray(saved.next_urls)?saved.next_urls:[])){
-        let next;
-        try{next=new URL(raw);next.hash=""}catch(_){continue}
-        const normalized=next.toString();
-        if(next.protocol!=="https:"||next.origin!==originalOrigin||visited.has(normalized)||queued.has(normalized))continue;
-        if(queued.size>=maxPages*4)break;
-        queued.add(normalized);
-        queue.push({url:normalized,depth:current.depth+1});
-      }
-    }
-  }finally{
-    try{
-      const current=await chrome.tabs.get(tabId);
-      if(current.url!==originalUrl){
-        const wait=waitForTabComplete(tabId);
-        await chrome.tabs.update(tabId,{url:originalUrl});
-        await wait;
-      }
-    }catch(_){}
-  }
-  return {page_count:savedCount,job_keys:jobKeys,remaining_discovered:queue.length};
-}
-chrome.runtime.onMessage.addListener((message,sender,reply)=>{
-  if(message&&message.type==="zhixu-wsi-session-crawl"){
-    const maxPages=Number(message.max_pages), maxDepth=Number(message.max_depth);
-    if(!Number.isInteger(maxPages)||maxPages<1||maxPages>20||!Number.isInteger(maxDepth)||maxDepth<0||maxDepth>3){
-      reply({ok:false,error:"登录态采集限制为 1–20 页、0–3 层"});
-      return false;
-    }
-    crawlLoggedInSession(Number(message.tab_id),message.page,maxPages,maxDepth)
-      .then(result=>reply({ok:true,...result}),error=>reply({ok:false,error:safeText(error.message||error,240)}));
-    return true;
-  }
-  if(message&&message.type==="zhixu-wsi-upload"){
-    portalPost(message.page,{auto_crawl:message.auto_crawl,max_pages:message.max_pages,max_depth:message.max_depth}).then(data=>reply({ok:true,...data}),error=>reply({ok:false,error:safeText(error.message||error,240)}));
-    return true;
-  }
-});
-
 async function portalGetCaptureScope(origin){
   const tab=await chrome.tabs.create({url:PORTAL+"/admin/website-intelligence",active:false});
   try{
@@ -255,7 +123,15 @@ async function wsiReadPage(tabId){
     }
 
     const headings=[...document.querySelectorAll("h1,h2,h3,[role=heading]")].filter(visible).slice(0,100).map(label).filter(Boolean);
-    const sections=[...document.querySelectorAll("main,header,nav,aside,section,article,[role=main],[role=region]")].filter(visible).slice(0,100).map(e=>({tag:e.tagName.toLowerCase(),role:e.getAttribute("role")||"",heading:label(e.querySelector("h1,h2,h3,[role=heading]")||e)}));
+    const sections=[...document.querySelectorAll("main,header,nav,aside,section,article,[role=main],[role=region]")].filter(visible).slice(0,100).map(e=>({tag:e.tagName.toLowerCase(),role:e.getAttribute("role")||"",heading:label(e.querySelector("h1,h2,h3,[role=heading]")||e),class_hint:redact(typeof e.className==="string"?e.className:"",80)}));
+    const navigation=[...document.querySelectorAll("nav,[role=navigation]")].filter(visible).slice(0,30).map(e=>({
+      label:label(e.querySelector("h1,h2,h3,[role=heading]")||e),
+      links:[...e.querySelectorAll('a[href],[role="link"]')].filter(visible).slice(0,40).map(link=>({label:label(link)})).filter(item=>item.label)
+    }));
+    const dom_elements=[...document.querySelectorAll("form,table,[role=grid],article,[role=article]")].filter(visible).slice(0,120).map(e=>({
+      tag:e.tagName.toLowerCase(),role:e.getAttribute("role")||"",
+      class_hint:redact(typeof e.className==="string"?e.className:"",80)
+    }));
     const controls=[...document.querySelectorAll("button,[role=button],[role=tab],[aria-haspopup],[aria-controls],[aria-expanded]")].filter(visible).slice(0,150).map(e=>({tag:e.tagName.toLowerCase(),role:e.getAttribute("role")||"",label:label(e),type:e.getAttribute("type")||"",disabled:!!e.disabled,inside_form:!!e.closest("form"),has_popup:!!e.getAttribute("aria-haspopup"),controls:e.getAttribute("aria-controls")||"",expanded:e.getAttribute("aria-expanded")}));
     const dialogs=[...document.querySelectorAll('[role="dialog"],[aria-modal="true"],.modal.show,[data-radix-dialog-content],[data-state="open"][role="menu"]')].filter(visible).slice(0,40).map(e=>({role:e.getAttribute("role")||"",label:redact(e.getAttribute("aria-label")||e.getAttribute("aria-labelledby")||""),heading:label(e.querySelector("h1,h2,h3,h4,[role=heading]")||e),modal:e.getAttribute("aria-modal")==="true",visible:true,controls:[...e.querySelectorAll("button,[role=button]")].filter(visible).slice(0,30).map(label)}));
     const tabs=[...document.querySelectorAll('[role="tab"],[data-bs-toggle="tab"],[data-toggle="tab"]')].filter(visible).slice(0,80).map(e=>({label:label(e),role:e.getAttribute("role")||"",selected:e.getAttribute("aria-selected")==="true",controls:e.getAttribute("aria-controls")||e.getAttribute("data-bs-target")||e.getAttribute("href")||""}));
@@ -267,7 +143,8 @@ async function wsiReadPage(tabId){
     const addAsset=(kind,raw,meta={})=>{
       const url=safeUrl(raw,true);if(!url)return;
       const key=kind+"|"+url;
-      if(!assetMap.has(key))assetMap.set(key,{kind,url,source_page_url:safeUrl(location.href),...meta});
+      const assetType=meta.asset_type||(kind==="img"||kind==="srcset_candidate"||kind==="video_poster"||kind==="css_background"?"image":kind==="video"?"video":kind==="audio"?"audio":"resource");
+      if(!assetMap.has(key))assetMap.set(key,{kind,asset_type:assetType,url,source_page_url:safeUrl(location.href),...meta});
     };
     const srcsetCandidates=raw=>String(raw||"").split(",").slice(0,12).map(item=>item.trim().split(/\s+/)[0]).filter(Boolean);
     const assetNodes=[...document.querySelectorAll("img,picture source,video,video source,audio,audio source,source")].filter(visible).slice(0,500);
@@ -277,17 +154,20 @@ async function wsiReadPage(tabId){
       const lazyAttrs=["data-src","data-original","data-lazy-src","data-srcset"];
       if(lazyAttrs.some(name=>!!e.getAttribute(name)))lazyCandidateCount++;
       const rawCandidates=[e.currentSrc,e.src,e.getAttribute("src"),e.getAttribute("data-src"),e.getAttribute("data-original"),e.getAttribute("data-lazy-src")];
+      const parentPicture=!!e.closest("picture"),parentVideo=!!e.closest("video"),parentAudio=!!e.closest("audio");
+      const assetType=tag==="img"||parentPicture?"image":tag==="video"||parentVideo?"video":tag==="audio"||parentAudio?"audio":"resource";
       rawCandidates.filter(Boolean).slice(0,6).forEach((raw,index)=>addAsset(tag,raw,{
+        asset_type:assetType,
         alt:redact(e.getAttribute("alt")||""),
         source_attribute:index===0?"currentSrc":index===1?"src":(["src","data-src","data-original","data-lazy-src"][Math.max(0,index-2)]||"src"),
         load_status:(tag==="img"?(e.complete?(e.naturalWidth>0?"loaded":"failed"):"pending"):(e.readyState>=2?"loaded":"unknown"))
       }));
       const srcset=e.getAttribute("srcset")||e.getAttribute("data-srcset")||"";
       if(srcset){
-        srcsetCandidates(srcset).forEach(candidate=>addAsset("srcset_candidate",candidate,{srcset:redact(srcset,160),source_attribute:e.hasAttribute("data-srcset")?"data-srcset":"srcset"}));
+        srcsetCandidates(srcset).forEach(candidate=>addAsset("srcset_candidate",candidate,{asset_type:assetType==="image"?"image":"resource",srcset:redact(srcset,160),source_attribute:e.hasAttribute("data-srcset")?"data-srcset":"srcset"}));
       }
       const poster=e.poster||e.getAttribute("poster")||"";
-      if(poster)addAsset("video_poster",poster,{source_attribute:"poster"});
+      if(poster)addAsset("video_poster",poster,{asset_type:"image",source_attribute:"poster"});
     });
     [...document.querySelectorAll("svg image[href],svg image[xlink\\:href],link[rel~='icon'],link[rel='preload'],link[rel='stylesheet']")].slice(0,300).forEach(e=>{
       addAsset(e.tagName.toLowerCase(),e.href||e.getAttribute("href")||e.getAttribute("xlink:href")||"",{source_attribute:"href"});
@@ -295,7 +175,7 @@ async function wsiReadPage(tabId){
     [...document.querySelectorAll("body *")].filter(visible).slice(0,600).forEach(e=>{
       const bg=getComputedStyle(e).backgroundImage||"";
       for(const match of bg.matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/g)){
-        addAsset("css_background",match[1],{element:e.tagName.toLowerCase(),selector_hint:redact(e.id||e.className||"",80),source_attribute:"background-image"});
+        addAsset("css_background",match[1],{asset_type:"image",element:e.tagName.toLowerCase(),selector_hint:redact(e.id||e.className||"",80),source_attribute:"background-image"});
       }
     });
     const asset_metadata=[...assetMap.values()].slice(0,500);
@@ -304,7 +184,7 @@ async function wsiReadPage(tabId){
     const maxAllowedScroll=Math.min(12000,Math.max(0,observedHeight-viewportHeight));
     return {
       source_url:safeUrl(location.href),title:redact(document.title),
-      headings,sections,controls,dialogs,tabs,tab_panels,expanded,links,asset_metadata,
+      headings,sections,navigation,dom_elements,controls,dialogs,tabs,tab_panels,expanded,links,asset_metadata,
       viewport:{width:innerWidth,height:innerHeight,device_scale_factor:devicePixelRatio},
       document_height:finalHeight,
       scroll_capture:{
