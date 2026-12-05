@@ -558,10 +558,25 @@ def _feature_values(record: dict, field: str) -> set[str]:
         for item in record.get("asset_metadata", []):
             if not isinstance(item, dict):
                 continue
-            kind = str(item.get("kind") or "").strip().casefold()
+            kind = re.sub(r"\s+", " ", str(item.get("kind") or "")).strip().casefold()
+            asset_type = re.sub(r"\s+", " ", str(item.get("asset_type") or "")).strip().casefold()
             alt = re.sub(r"\s+", " ", str(item.get("alt") or "")).strip().casefold()
-            if kind or alt:
-                values.add("|".join(value for value in (kind, alt) if value))
+            heading = re.sub(r"\s+", " ", str(item.get("parent_heading") or "")).strip().casefold()
+            role = re.sub(r"\s+", " ", str(item.get("parent_role") or "")).strip().casefold()
+            if kind:
+                values.add("kind|" + kind)
+            if asset_type:
+                values.add("type|" + asset_type)
+            if alt:
+                values.add("alt|" + alt)
+            if heading:
+                values.add("heading|" + heading)
+            if role:
+                values.add("role|" + role)
+            if asset_type and heading:
+                values.add("context|" + asset_type + "|" + heading)
+            if asset_type and role:
+                values.add("context_role|" + asset_type + "|" + role)
     elif field == "modules":
         for key in ("content_modules", "page_categories"):
             values.update(str(x).strip() for x in record.get(key, []) if str(x).strip())
