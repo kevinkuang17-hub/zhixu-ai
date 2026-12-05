@@ -59,11 +59,38 @@ def normalize_url(url: str) -> str:
 
 
 
-def redact_route_url(url: str) -> str:
-    """Keep route shape while masking likely record IDs in persisted metadata."""
+def normalize_discovery_url(url: str) -> str:
+    """Normalize a discovered URL while preserving safe SPA hash routes as crawl identities."""
     clean = normalize_url(url)
+    parsed = urlparse(url)
+    fragment = parsed.fragment or ""
+    route_fragment = fragment[1:] if fragment.startswith("!") else fragment
+    if not route_fragment.startswith("/"):
+        return clean
+    route = urlparse(route_fragment)
+    clean_route_query = [
+        (key, value) for key, value in parse_qsl(route.query, keep_blank_values=True)
+        if not SENSITIVE_KEY.search(key)
+    ]
+    safe_route = urlunparse(("", "", route.path or "/", "", urlencode(clean_route_query, doseq=True), ""))
+    return clean + "#" + safe_route
+
+
+def redact_route_url(url: str) -> str:
+    """Keep safe SPA route shape while masking likely record IDs and sensitive parameters."""
+    clean = normalize_discovery_url(url)
     parsed = urlparse(clean)
-    return urlunparse(parsed._replace(path=PATH_ID_RE.sub("/{id}", parsed.path)))
+    fragment = parsed.fragment
+    if fragment:
+        route = urlparse(fragment)
+        safe_route = urlunparse((
+            "", "", PATH_ID_RE.sub("/{id}", route.path or "/"), "",
+            route.query, ""
+        ))
+        fragment = safe_route
+    return urlunparse(parsed._replace(
+        path=PATH_ID_RE.sub("/{id}", parsed.path), fragment=fragment
+    ))
 
 def origin(url: str) -> str:
     parsed = urlparse(url)
@@ -151,7 +178,7 @@ def _capture_checkpoint_scope(args, start, allow, prefixes, resource_scopes=None
     }
     return {
         "schema_version": 1,
-        "start_url": normalize_url(start),
+        "start_url": normalize_discovery_url(start),
         "allowed_origins": sorted(allow),
         "path_prefixes": list(prefixes),
         "resource_scopes": resource_scope_snapshot,
@@ -1987,7 +2014,7 @@ async def _page_inventory(
     external_links = []
     for item in observed["links"]:
         try:
-            href = normalize_url(item.get("href", ""))
+            href = normalize_discovery_url(item.get("href", ""))
         except ValueError:
             continue
         if origin(href) in allow:
@@ -2009,7 +2036,7 @@ async def _page_inventory(
         for item in landmark.get("links") or []:
             raw_route = item.get("href") or ""
             try:
-                route_url = normalize_url(raw_route)
+                route_url = normalize_discovery_url(raw_route)
             except ValueError:
                 continue
             if origin(route_url) != origin(url) or not allowed_url(route_url, allow, prefixes):
@@ -2092,7 +2119,7 @@ async def collect(args):
             "Install optional dependencies: pip install -r requirements-reference-capture.txt"
         ) from exc
 
-    start = normalize_url(args.start_url)
+    start = normalize_discovery_url(args.start_url)
     allow = {origin(normalize_url(value)) for value in args.allow_origin}
     allow.add(origin(start))
     prefixes = tuple(args.path_prefix)
@@ -2179,7 +2206,7 @@ async def collect(args):
             _record_frontier_decision(frontier_audit, "page_limit", source)
             return False
         try:
-            canonical = normalize_url(candidate_url)
+            canonical = normalize_discovery_url(candidate_url)
         except ValueError:
             _record_frontier_decision(frontier_audit, "invalid_url", source)
             return False
@@ -2388,7 +2415,7 @@ async def collect(args):
 
         while queue and len(visited) < args.max_pages:
             url, depth, parent_url = queue.pop(0)
-            url = normalize_url(url)
+            url = normalize_discovery_url(url)
             if url in visited or not allowed_url(url, allow, prefixes):
                 continue
             visited.add(url)
@@ -2541,7 +2568,7 @@ async def collect(args):
                                 continue
                             await locator.click(timeout=1500)
                             await page.wait_for_timeout(min(args.interaction_settle_ms, 1500))
-                            current_url = normalize_url(page.url)
+                            current_url = normalize_discovery_url(page.url)
                             if not allowed_url(current_url, allow, prefixes):
                                 candidate["probe_result"] = "blocked_external_navigation"
                                 await page.goto(url, wait_until="domcontentloaded", timeout=args.timeout_ms)
@@ -2571,7 +2598,7 @@ async def collect(args):
                             state_links = []
                             for link in state.get("links", []):
                                 try:
-                                    href = normalize_url(link.get("href", ""))
+                                    href = normalize_discovery_url(link.get("href", ""))
                                 except ValueError:
                                     continue
                                 if allowed_url(href, allow, prefixes):
