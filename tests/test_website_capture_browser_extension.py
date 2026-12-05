@@ -34,7 +34,9 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
     def test_extension_offers_bounded_automatic_recursive_capture_for_any_authorized_site(self):
         popup = (ROOT / "chrome-extension" / "website-intelligence" / "popup.html").read_text(encoding="utf-8")
         script = (ROOT / "chrome-extension" / "website-intelligence" / "popup.js").read_text(encoding="utf-8")
-        self.assertIn('id="autoCrawl" type="checkbox" checked', popup)
+        self.assertIn('id="autoCrawl" type="checkbox"', popup)
+        self.assertIn('id="sessionCrawl" type="checkbox"', popup)
+        self.assertNotIn('id="autoCrawl" type="checkbox" checked', popup)
         self.assertIn('id="maxPages" type="number" min="1" max="100" value="30"', popup)
         self.assertIn('id="maxDepth" type="number" min="0" max="5" value="3"', popup)
         self.assertIn('auto_crawl:autoCrawl,max_pages:maxPages,max_depth:maxDepth', script)
