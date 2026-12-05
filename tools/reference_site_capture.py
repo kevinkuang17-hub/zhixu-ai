@@ -990,6 +990,70 @@ def _derive_content_modules(record: dict) -> list[str]:
     return result
 
 
+def _derive_structural_understanding(record: dict, url: str) -> dict:
+    """Describe page archetypes from observed structure, never from a site-specific taxonomy."""
+    sections = [item for item in (record.get("sections") or []) if isinstance(item, dict)]
+    controls = [item for item in (record.get("controls") or []) if isinstance(item, dict)]
+    links = [item for item in (record.get("links") or []) if isinstance(item, dict)]
+    navigation = [item for item in (record.get("navigation") or []) if isinstance(item, dict)]
+    assets = [item for item in (record.get("asset_metadata") or []) if isinstance(item, dict)]
+    elements = [item for item in (record.get("dom_elements") or []) if isinstance(item, dict)]
+    headings = [str(item).strip() for item in (record.get("headings") or []) if str(item).strip()]
+    tags = [str(item.get("tag") or "").casefold() for item in elements]
+    roles = [str(item.get("role") or "").casefold() for item in sections + elements]
+    classes = " ".join(str(item.get("class_hint") or "").casefold() for item in sections + elements)
+    path_parts = [part for part in urlsplit(url).path.split("/") if part]
+    form_count = tags.count("form")
+    table_count = tags.count("table") + sum(1 for item in elements if "grid" in str(item.get("role") or "").casefold())
+    image_count = sum(1 for item in assets if str(item.get("asset_type") or "").casefold() in ("image", "img"))
+    evidence = {
+        "heading_count": len(headings),
+        "section_count": len(sections),
+        "navigation_landmark_count": len(navigation),
+        "navigation_link_count": sum(len(item.get("links") or []) for item in navigation),
+        "link_count": len(links),
+        "control_count": len(controls),
+        "form_count": form_count,
+        "table_or_grid_count": table_count,
+        "image_asset_count": image_count,
+        "path_segment_count": len(path_parts),
+        "semantic_roles": sorted(set(role for role in roles if role)),
+    }
+    archetypes = []
+
+    def add(label: str, confidence: float, basis: list[str]):
+        if basis:
+            archetypes.append({
+                "label": label,
+                "confidence": round(min(0.99, max(0.35, confidence)), 2),
+                "evidence": basis[:5],
+            })
+
+    nav_links = evidence["navigation_link_count"]
+    if nav_links >= 3:
+        add("navigation_hub", 0.55 + min(nav_links, 20) / 50, [f"navigation_links:{nav_links}"])
+    if form_count or sum(1 for item in controls if item.get("inside_form")) >= 2:
+        add("form_workflow", 0.62 + min(form_count, 3) * 0.08, [f"forms:{form_count}", f"controls:{len(controls)}"])
+    if table_count:
+        add("data_table_or_grid", 0.7, [f"tables_or_grids:{table_count}"])
+    if image_count >= 3:
+        add("media_rich_page", 0.58 + min(image_count, 12) / 40, [f"image_assets:{image_count}"])
+    if len(sections) >= 3 and len(headings) >= 2:
+        add("sectioned_content", 0.6 + min(len(sections), 12) / 40, [f"sections:{len(sections)}", f"headings:{len(headings)}"])
+    if any("article" in role for role in roles) or "article" in tags:
+        add("article_content", 0.78, ["semantic_article"])
+    if any("dialog" in role for role in roles):
+        add("dialog_state_present", 0.75, ["visible_dialog_role"])
+    if not archetypes and (headings or sections or links or controls):
+        add("general_content_page", 0.45, ["observed_page_structure"])
+    return {
+        "understanding_method": "structural_evidence_v1",
+        "page_archetypes": archetypes,
+        "classification_evidence": evidence,
+        "understanding_confidence": round(max((item["confidence"] for item in archetypes), default=0.0), 2),
+    }
+
+
 async def _page_inventory(
     page, url: str, allow: set[str], prefixes: tuple[str, ...],
     resource_scopes: dict[str, tuple[str, ...]],
@@ -1662,6 +1726,7 @@ async def collect(args):
                 discovered_links = observed.pop("_queue_links", [])
                 observed['selected_capture_modules'] = ['auto_detected_from_site_content']
                 observed['content_modules'] = _derive_content_modules(observed)
+                observed.update(_derive_structural_understanding(observed, url))
                 observed['layout_signature'] = _layout_signature(observed)
                 records.append(observed)
                 if depth < args.max_depth:
