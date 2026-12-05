@@ -4514,7 +4514,9 @@ def engineering_task_transition_api(task_id):
                 if not existing_verify:
                     try:
                         allowed_prefixes = normalize_path_prefixes(json.loads(source_job.path_prefixes_json or '[]'))
-                        verify_url = normalize_capture_url(source_job.start_url, source_target.origin, allowed_prefixes)
+                        source_page_match = re.search(r'来源页面：(https?://[^\s]+)', row.description or '')
+                        requested_url = source_page_match.group(1) if source_page_match else source_job.start_url
+                        verify_url = normalize_capture_url(requested_url, source_target.origin, allowed_prefixes)
                     except (TypeError, ValueError):
                         verify_url = None
                     if verify_url:
