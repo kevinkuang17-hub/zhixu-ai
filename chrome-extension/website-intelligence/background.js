@@ -2,7 +2,7 @@ const PORTAL="https://portal.aikstar.com";
 function safeText(value,max=160){
   return String(value||"").replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi,"[redacted-email]").replace(/(?<!\w)\+?\d[\d ()-]{7,}\d(?!\w)/g,"[redacted-phone]").slice(0,max);
 }
-async function portalPost(page){
+async function portalPost(page,crawlOptions={}){
   const tab=await chrome.tabs.create({url:PORTAL+"/admin/website-intelligence",active:false});
   try{
     if(tab.status!=="complete"){
@@ -30,7 +30,7 @@ async function portalPost(page){
         const result=await fetch("/api/admin/website-intelligence/browser-captures",{
           method:"POST",credentials:"same-origin",
           headers:{"Content-Type":"application/json","Accept":"application/json","X-CSRF-Token":csrf},
-          body:JSON.stringify({page:payload,demo_data_confirmed:true,authorization_confirmed:true})
+          body:JSON.stringify({page:payload,demo_data_confirmed:true,authorization_confirmed:true,auto_crawl:crawlOptions.auto_crawl===true,max_pages:crawlOptions.max_pages,max_depth:crawlOptions.max_depth})
         });
         let body={};try{body=await result.json()}catch(_){}
         if(!result.ok||!body.ok)throw new Error(body.error||("HTTP "+result.status));
@@ -44,7 +44,7 @@ async function portalPost(page){
 }
 chrome.runtime.onMessage.addListener((message,sender,reply)=>{
   if(message&&message.type==="zhixu-wsi-upload"){
-    portalPost(message.page).then(data=>reply({ok:true,...data}),error=>reply({ok:false,error:safeText(error.message||error,240)}));
+    portalPost(message.page,{auto_crawl:message.auto_crawl,max_pages:message.max_pages,max_depth:message.max_depth}).then(data=>reply({ok:true,...data}),error=>reply({ok:false,error:safeText(error.message||error,240)}));
     return true;
   }
 });

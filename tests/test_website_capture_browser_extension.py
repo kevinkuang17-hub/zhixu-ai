@@ -65,6 +65,14 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         script = (ROOT / "chrome-extension" / "website-intelligence" / "popup.js").read_text(encoding="utf-8")
         self.assertIn('if(!$("demo").checked||!$("authorize").checked)', script)
 
+    def test_background_forwards_recursive_capture_limits_to_authorized_backend(self):
+        source = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
+        self.assertIn("async function portalPost(page,crawlOptions={})", source)
+        self.assertIn("auto_crawl:crawlOptions.auto_crawl===true", source)
+        self.assertIn("max_pages:crawlOptions.max_pages", source)
+        self.assertIn("max_depth:crawlOptions.max_depth", source)
+        self.assertIn("max_pages:message.max_pages,max_depth:message.max_depth", source)
+
     def test_background_uses_logged_in_first_party_admin_session_and_csrf(self):
         source = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
         self.assertIn('active:false', source)

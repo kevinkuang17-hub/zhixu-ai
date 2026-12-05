@@ -66,7 +66,9 @@ $("capture").addEventListener("click",async()=>{
       type:"zhixu-wsi-upload",page,auto_crawl:autoCrawl,max_pages:maxPages,max_depth:maxDepth
     });
     if(!saved||!saved.ok)throw new Error(saved&&saved.error||"提交失败");
-    $("status").textContent="采集完成！\n任务："+saved.job_key+"\n已保存 "+saved.page_count+" 个页面记录。";
+    $("status").textContent="当前页面已保存：\\n"+saved.job_key+
+      (saved.crawl_job_key?"\\n自动采集已排队："+saved.crawl_job_key+"\\n页数上限："+maxPages+"，发现深度："+maxDepth:
+      "\\n仅保存当前页面，未启动自动递归采集。");
   }catch(e){$("status").textContent="采集失败："+(e&&e.message||String(e));}
   finally{$("capture").disabled=false;}
 });
