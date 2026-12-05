@@ -512,23 +512,31 @@
       const url=card.dataset.sourceUrl||'';
       if(!url)return;
       let modules=[];try{modules=JSON.parse(card.dataset.contentModules||'[]');}catch(_){modules=[];}
-      nodes.set(url,{url:url,title:card.querySelector('h3')?.textContent||url,parent:card.dataset.parentUrl||'',level:Number(card.dataset.level||1),modules:modules,children:[]});
+      nodes.set(url,{url:url,title:card.querySelector('h3')?.textContent||url,parent:card.dataset.parentUrl||'',level:Number(card.dataset.level||1),modules:modules,children:[],relationship:'root'});
     });
     const roots=[];
-    nodes.forEach(function(node){const parent=nodes.get(node.parent);if(parent&&parent.url!==node.url)parent.children.push(node);else roots.push(node);});
+    let detached=0;
+    nodes.forEach(function(node){
+      if(!node.parent){roots.push(node);return;}
+      const parent=nodes.get(node.parent);
+      if(!parent){node.relationship='missing_parent';roots.push(node);detached++;return;}
+      if(parent.url===node.url||parent.level>=node.level){node.relationship='invalid_parent_order';roots.push(node);detached++;return;}
+      node.relationship='linked';parent.children.push(node);
+    });
     const renderNode=function(node,trail){
       const li=document.createElement('li');li.style.margin='5px 0';
       const row=document.createElement('div');row.style.display='flex';row.style.flexWrap='wrap';row.style.gap='7px';row.style.alignItems='center';
       const level=document.createElement('span');level.className='wsi-chip';level.textContent='L'+node.level;
       const title=document.createElement('strong');title.textContent=node.title;
       const modules=document.createElement('span');modules.className='wsi-result-muted';modules.textContent=node.modules.slice(0,3).join(' · ');
+      const relation=document.createElement('span');relation.className='wsi-chip';relation.textContent=node.relationship==='missing_parent'?'父级未采集':(node.relationship==='invalid_parent_order'?'父级关系待复核':'');
       const link=document.createElement('a');link.href=node.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='打开页面';
-      row.append(level,title,modules,link);li.appendChild(row);
+      row.append(level,title,modules);if(relation.textContent)row.append(relation);row.append(link);li.appendChild(row);
       if(node.children.length){const ul=document.createElement('ul');ul.className='wsi-list';node.children.forEach(function(child){if(!trail.has(child.url))ul.appendChild(renderNode(child,new Set([...trail,child.url])));});li.appendChild(ul);}
       return li;
     };
-    if(!roots.length&&nodes.size){hierarchyTree.textContent='页面之间存在循环或父级缺失，以下层级无法完整展示。';}
-    else{const list=document.createElement('ul');list.className='wsi-list';roots.forEach(function(node){list.appendChild(renderNode(node,new Set([node.url])));});hierarchyTree.appendChild(list);}
+    if(roots.length){const list=document.createElement('ul');list.className='wsi-list';roots.forEach(function(node){list.appendChild(renderNode(node,new Set([node.url])));});hierarchyTree.appendChild(list);}
+    if(detached){const note=document.createElement('div');note.className='wsi-result-muted';note.textContent=detached+' 个页面的父级关系未能验证，已作为独立节点保留。';hierarchyTree.appendChild(note);}
     if(!nodes.size)hierarchyTree.textContent='暂无已采集页面层级数据。';
   }
   const graphSummary=document.getElementById('wsi-graph-summary');
