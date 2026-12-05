@@ -681,6 +681,138 @@ def compare_site_features(source_manifest: dict, target_manifest: dict) -> dict:
     }
 
 
+def generate_feature_gap_tasks(
+    comparison_report: dict, source_job_key: str, target_job_key: str
+) -> dict:
+    """Create deterministic, reviewable engineering tasks from observed cross-site gaps."""
+    if not isinstance(comparison_report, dict) or not isinstance(comparison_report.get("pages"), list):
+        raise ValueError("invalid_feature_gap_report")
+    if not re.fullmatch(r"[A-Z0-9][A-Z0-9._-]{1,39}", str(source_job_key or "")):
+        raise ValueError("invalid_source_job_key")
+    if not re.fullmatch(r"[A-Z0-9][A-Z0-9._-]{1,39}", str(target_job_key or "")):
+        raise ValueError("invalid_target_job_key")
+
+    fields = ("headings", "sections", "navigation", "controls", "assets", "modules")
+    tasks = []
+    for page in comparison_report.get("pages", []):
+        if not isinstance(page, dict):
+            continue
+        source_url = str(page.get("source_url") or "").strip()
+        target_url = str(page.get("target_url") or "").strip()
+        if not source_url.startswith(("http://", "https://")):
+            continue
+        page_status = str(page.get("status") or "needs_review")
+        source_title = str(page.get("source_title") or source_url)[:180]
+        target_title = str(page.get("target_title") or "")[:180]
+        confidence = float(page.get("match_confidence") or 0)
+        match_reason = str(page.get("match_reason") or "unmatched")
+        evidence = {
+            "page_status": page_status,
+            "match_confidence": round(confidence, 3),
+            "match_reason": match_reason,
+            "target_capture_incomplete": bool(page.get("target_capture_incomplete")),
+            "source_title": source_title,
+            "target_title": target_title,
+        }
+
+        page_actions = []
+        if page_status != "matched" or not target_url:
+            page_actions.append({
+                "field": "page_mapping",
+                "expected": [],
+                "reason": (
+                    "目标页面未找到，需要先建立明确路由映射。"
+                    if not target_url else
+                    "页面匹配置信度不足或目标页面采集质量不完整，需要人工确认映射。"
+                ),
+                "priority": "P1",
+            })
+        else:
+            feature_gaps = page.get("feature_gaps") if isinstance(page.get("feature_gaps"), dict) else {}
+            for field in fields:
+                detail = feature_gaps.get(field) if isinstance(feature_gaps.get(field), dict) else {}
+                missing = detail.get("missing") if isinstance(detail.get("missing"), list) else []
+                expected = list(dict.fromkeys(
+                    str(item).strip()[:200] for item in missing
+                    if isinstance(item, str) and item.strip()
+                ))[:25]
+                if not expected:
+                    continue
+                page_actions.append({
+                    "field": field,
+                    "expected": expected,
+                    "reason": "参考页面与目标页面在 %s 维度存在 %s 项可见差异。" % (field, len(missing)),
+                    "priority": "P2",
+                })
+
+        for action in page_actions:
+            field = action["field"]
+            identity = "|".join((
+                str(source_job_key), str(target_job_key), source_url,
+                target_url, field, ",".join(action["expected"]),
+            ))
+            digest = hashlib.sha256(identity.encode("utf-8")).hexdigest()[:16].upper()
+            criteria = [
+                "确认参考页面与目标页面的映射关系正确。",
+                "目标页面在授权范围内可访问，复验采集质量达到可用标准。",
+                "复验报告逐项显示预期差异已出现，并由管理员人工验收。",
+            ]
+            if field == "controls":
+                criteria.append("验证控件真实交互和业务副作用，不以控件标签存在作为唯一依据。")
+            elif field == "assets":
+                criteria.append("确认素材具有使用许可或采用原创替代，不复制未经授权的第三方素材。")
+            elif field == "page_mapping":
+                criteria.append("先人工确认目标路由；未确认映射前不得启动自动部署复验。")
+            tasks.append({
+                "task_id": "WSI-G-" + digest,
+                "title": (
+                    "确认页面映射：%s" % source_title
+                    if field == "page_mapping"
+                    else "补齐页面%s差异：%s" % (field, source_title)
+                )[:180],
+                "task_type": "page_mapping_review" if field == "page_mapping" else "feature_gap_" + field,
+                "priority": action["priority"],
+                "status": "needs_review",
+                "source_job_key": str(source_job_key),
+                "target_job_key": str(target_job_key),
+                "source_url": source_url,
+                "target_url": target_url,
+                "gap_field": field,
+                "expected_features": action["expected"],
+                "match_confidence": round(confidence, 3),
+                "match_reason": match_reason,
+                "reason": action["reason"],
+                "acceptance_criteria": criteria,
+                "evidence": {
+                    **evidence,
+                    "expected_feature_count": len(action["expected"]),
+                    "expected_features_truncated": (
+                        field != "page_mapping"
+                        and len((page.get("feature_gaps", {}).get(field, {}).get("missing", []) or [])) > 25
+                    ),
+                },
+            })
+
+    counts = {}
+    for task in tasks:
+        counts[task["task_type"]] = counts.get(task["task_type"], 0) + 1
+    return {
+        "schema_version": 1,
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "source_job_key": str(source_job_key),
+        "target_job_key": str(target_job_key),
+        "source_page_count": int(comparison_report.get("source_page_count") or 0),
+        "target_page_count": int(comparison_report.get("target_page_count") or 0),
+        "task_count": len(tasks),
+        "task_type_counts": counts,
+        "tasks": tasks,
+        "notice": (
+            "由两份已授权采集清单的可见证据生成；仅作为待复核研发建议。"
+            "目标页面映射、功能行为和素材许可均需人工确认；不会自动修改业务代码或自动验收。"
+        ),
+    }
+
+
 def generate_development_tasks(
     source_manifest: dict, target_manifest: dict | None = None, mapping: list | None = None
 ) -> dict:
