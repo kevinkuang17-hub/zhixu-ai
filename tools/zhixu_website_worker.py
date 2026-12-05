@@ -837,6 +837,10 @@ def build_capture_report(job: dict, manifest: dict) -> dict:
         },
         "version_diff": diff,
         "resume": manifest.get("resume_summary") or {"enabled": False, "resumed": False},
+        "discovery": manifest.get("discovery_summary") or {
+            "frontier_audit": {"candidate_count": 0, "queued_count": 0, "rejected": {}, "by_source": {}},
+            "limits": {},
+        },
         "quality": {
             "usable_ratio": round(usable / len(records), 4) if records else 0,
             "partial": bool(incomplete or failed),
