@@ -606,6 +606,33 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         source = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")
         self.assertIn('"component_association": manifest.get("asset_component_summary")', source)
 
+    def test_hash_router_urls_remain_distinct_crawl_identities(self):
+        from tools.reference_site_capture import normalize_discovery_url, allowed_url
+        first = normalize_discovery_url("https://example.test/#/pets")
+        second = normalize_discovery_url("https://example.test/#/shop")
+        self.assertNotEqual(first, second)
+        self.assertEqual("https://example.test/#/pets", first)
+        self.assertTrue(allowed_url(first, {"https://example.test"}, ()))
+
+    def test_hash_router_normalization_removes_sensitive_fragment_parameters(self):
+        from tools.reference_site_capture import normalize_discovery_url, redact_route_url
+        normalized = normalize_discovery_url(
+            "https://example.test/#/users/12345?tab=profile&access_token=secret"
+        )
+        self.assertIn("#/users/12345?tab=profile", normalized)
+        self.assertNotIn("secret", normalized)
+        redacted = redact_route_url(normalized)
+        self.assertIn("#/users/", redacted)
+        self.assertNotIn("12345", redacted)
+        self.assertNotIn("secret", redacted)
+
+    def test_non_route_anchor_fragments_are_not_crawled_as_distinct_pages(self):
+        from tools.reference_site_capture import normalize_discovery_url
+        self.assertEqual(
+            "https://example.test/help",
+            normalize_discovery_url("https://example.test/help#faq"),
+        )
+
     def test_spa_runtime_summary_aggregates_framework_and_router_evidence(self):
         from tools.reference_site_capture import _spa_runtime_summary
         summary = _spa_runtime_summary([
