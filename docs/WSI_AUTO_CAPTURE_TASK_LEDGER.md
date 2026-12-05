@@ -324,3 +324,11 @@ The user should not have to write a natural-language collection brief for ordina
 - Preserve source-attribute provenance, load status, visibility and viewport intersection so image variants and placeholders can be distinguished during asset review.
 - Metadata only; no binary downloads, clicks, synthetic events or authorization expansion. Regression test added.
 - Runtime acceptance remains pending against an authorized browser session.
+
+
+## WSI-22 batch — structural integrity scoring (2026-12-05)
+
+- Add a deterministic evidence score for captured pages using title, headings, sections, links, text blocks, DOM elements, assets and body-text length.
+- A title or HTTP 200 alone cannot qualify as a usable capture. Weak captures are persisted as `capture_incomplete` and excluded from successful-page counts.
+- Preserve explicit existing poor/incomplete quality findings. Add positive and negative regression tests.
+- Production acceptance remains pending after merge and deployment.
