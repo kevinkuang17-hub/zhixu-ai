@@ -4374,7 +4374,7 @@ def engineering_task_wsi_verification_report_view(task_key):
         'not_applicable': '历史任务没有逐项差异清单',
     }
     gap_status = str(gap_resolution.get('status') or 'inconclusive')
-    return render_template(
+    response = make_response(render_template(
         'zhixu/engineering_task_wsi_verification_report.html',
         brand=get_brand(),
         task=task,
@@ -4390,7 +4390,10 @@ def engineering_task_wsi_verification_report_view(task_key):
             if source_job is not None else None
         ),
         visual_compare_url=visual_compare_url,
-    )
+    ))
+    response.headers['Cache-Control'] = 'private, no-store'
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    return response
 
 
 @app.route('/admin/engineering/tasks/<task_key>/wsi-verification-report')
@@ -4564,7 +4567,7 @@ def website_intelligence_final_acceptance_report(source_job_id, target_job_id):
         response.headers['Cache-Control'] = 'private, no-store'
         response.headers['X-Content-Type-Options'] = 'nosniff'
         return response
-    return render_template(
+    response = make_response(render_template(
         'zhixu/website_intelligence_acceptance_report.html',
         brand=get_brand(),
         report=report_payload,
@@ -4576,7 +4579,10 @@ def website_intelligence_final_acceptance_report(source_job_id, target_job_id):
             target_job_id=target_job.id,
             format='json',
         ),
-    )
+    ))
+    response.headers['Cache-Control'] = 'private, no-store'
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    return response
 
 
 @app.route('/admin/website-intelligence/jobs/<int:source_job_id>/visual-compare', methods=['GET'])
