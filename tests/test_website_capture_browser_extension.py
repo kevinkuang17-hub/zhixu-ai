@@ -46,6 +46,36 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("restored_scroll_y", capture_code)
         self.assertIn("visible_semantic_metadata_and_bounded_lazy_load_scroll", capture_code)
 
+    def test_browser_session_capture_derives_generic_modules_and_page_archetypes(self):
+        background = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
+        for token in (
+            'document.querySelectorAll("nav,[role=navigation]")',
+            'document.querySelectorAll("form,table,[role=grid],article,[role=article]")',
+            "const navigation=", "const dom_elements=", "asset_type",
+        ):
+            self.assertIn(token, background)
+        backend = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        start = backend.index("def website_intelligence_browser_capture_api")
+        end = backend.index("# Links remain same-origin", start + 20)
+        block = backend[start:end]
+        self.assertIn("_derive_content_modules(metadata)", block)
+        self.assertIn("_derive_structural_understanding(metadata, source_url)", block)
+        self.assertIn("'navigation'", block)
+        self.assertIn("'dom_elements'", block)
+        self.assertNotIn("ourteacher", block.casefold())
+        results = (ROOT / "templates" / "zhixu" / "website_intelligence_results.html").read_text(encoding="utf-8")
+        self.assertIn("page_archetypes", results)
+        self.assertIn("content_modules", results)
+
+    def test_extension_has_one_shared_capture_channel_without_legacy_duplicate(self):
+        background = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
+        popup = (ROOT / "chrome-extension" / "website-intelligence" / "popup.js").read_text(encoding="utf-8")
+        self.assertIn("zhixu-wsi-capture-current", background)
+        self.assertIn("wsiReadPage(tabId)", background)
+        self.assertIn("zhixu-wsi-capture-current", popup)
+        for legacy in ("captureTabPage", "crawlLoggedInSession", "zhixu-wsi-session-crawl", "zhixu-wsi-upload"):
+            self.assertNotIn(legacy, background)
+
     def test_browser_capture_scroll_metadata_is_validated_and_rendered(self):
         source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
         start = source.index("def website_intelligence_browser_capture_api")
