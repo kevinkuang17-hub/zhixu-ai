@@ -636,5 +636,17 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("HTTP {{ item.get('status') }}", results)
 
 
+    def test_imported_wsi_engineering_tasks_link_back_to_capture_evidence(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        start = source.index("def website_intelligence_sync_development_tasks")
+        end = source.index("@app.route('/admin/website-intelligence/jobs/<int:job_id>/pages/", start)
+        block = source[start:end]
+        self.assertIn("ZhixuEngineeringTask.query.filter_by(task_key=proposed_key).first()", block)
+        self.assertIn("evidence_url=url_for('website_intelligence_results_page', job_id=job_id)", block)
+        self.assertIn("'来源：网站智能采集中心'", block)
+        self.assertIn("'采集任务：' + str(job.job_key)", block)
+        self.assertIn("'来源页面：' + str(proposal.get('source_url') or '')", block)
+
+
 if __name__ == "__main__":
     unittest.main()
