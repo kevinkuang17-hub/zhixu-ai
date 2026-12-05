@@ -1917,7 +1917,7 @@ async def collect(args):
                 body_text_length = int(readiness.get("body_text_length") or 0)
                 body_visible = bool(observed.get("body_visible"))
                 response_content_type = str((response.headers or {}).get("content-type") or "")
-                text_evidence = "\\n".join(str(item) for item in (observed.get("text_blocks") or []))
+                text_evidence = " ".join(str(item) for item in (observed.get("text_blocks") or []))
                 source_payload = _looks_like_source_payload(text_evidence)
                 html_document = _is_html_document_content_type(response_content_type)
                 observed["response_content_type"] = response_content_type[:160]
