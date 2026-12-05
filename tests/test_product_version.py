@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 class ProductVersionTests(unittest.TestCase):
     def test_product_version_is_semver(self):
         version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
-        self.assertRegex(version, r"^\\d+\\.\\d+\\.\\d+$")
+        self.assertRegex(version, r"^\d+\.\d+\.\d+$")
 
     def test_compose_web_and_worker_tags_use_same_version_variable(self):
         compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
