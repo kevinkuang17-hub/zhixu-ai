@@ -239,3 +239,15 @@ The user should not have to write a natural-language collection brief for ordina
 - Logged-in traversal remains within the explicitly authorized same-origin/path scope.
 - OurTeacher and one unrelated authorized site both pass end-to-end.
 - Do not mark any capability complete from source presence or unit tests alone; require deployed and runtime evidence.
+
+
+## WSI-11 batch — cross-job screenshot visual comparison
+
+- Added an administrator-only page for comparing screenshots from two separate successful capture jobs, including different authorized origins such as a reference site and a Zhixu target site.
+- Both jobs must have screenshots enabled and explicit demo-data confirmation; only successfully captured PNG page artifacts are selectable.
+- The administrator explicitly pairs the source and target page. Page-title similarity is not treated as proof of equivalence.
+- Added side-by-side screenshot preview and an on-demand pixel-difference image with changed-pixel percentage and mean-delta response headers.
+- Image reads use the existing artifact-root confinement helper; each page ID is checked against its owning job. Image size and pixel-count limits prevent unbounded processing.
+- No database schema change, SQLite, screenshot mirroring, or automatic business action was introduced.
+- This batch is on feat/wsi-cross-job-visual-compare; CI, merge, VPS deployment, and real-site acceptance remain pending. Screenshots remain unavailable for real personal/student data.
+
