@@ -217,7 +217,7 @@ done
 docker compose build zhixu-web zhixu-wsi-worker
 
 log "应用网站智能采集中心自动版本监测数据库迁移"
-docker compose run --rm --no-deps zhixu-wsi-worker \
+docker compose run --rm --no-deps --name zhixu-wsi-migrate zhixu-wsi-worker \
   python ops/migrations/20261205_website_intelligence_v5.py
 
 # Stop old SQLite-backed workers before taking the one-time import snapshot.
