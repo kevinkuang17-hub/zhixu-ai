@@ -314,6 +314,25 @@ jobs:
           wsi_job_columns = {c["name"] for c in inspect(engine).get_columns("zhixu_website_capture_job")}
           assert {"job_key", "target_id", "status", "lease_expires_at", "next_attempt_at", "manifest_key", "demo_data_confirmed"} <= wsi_job_columns
           print("Website Intelligence MySQL 8 v4 migration OK; two consecutive runs are idempotent.")
+          migration_v5_spec = importlib.util.spec_from_file_location(
+              'zhixu_wsi_v5_migration', 'ops/migrations/20261205_website_intelligence_v5.py'
+          )
+          migration_v5_module = importlib.util.module_from_spec(migration_v5_spec)
+          migration_v5_spec.loader.exec_module(migration_v5_module)
+          migration_v5_module.upgrade(engine)
+          migration_v5_module.upgrade(engine)
+          wsi_target_columns = {c["name"] for c in inspect(engine).get_columns("zhixu_website_capture_target")}
+          wsi_job_columns = {c["name"] for c in inspect(engine).get_columns("zhixu_website_capture_job")}
+          assert {"is_deleted", "monitor_enabled", "monitor_interval_hours", "monitor_next_at",
+                  "monitor_last_at", "monitor_last_job_id", "monitor_last_change_detected",
+                  "monitor_last_change_summary"} <= wsi_target_columns
+          assert {"capture_modules_json", "trigger_type"} <= wsi_job_columns
+          assert any(index["name"] == "ix_zhixu_wsi_target_monitor_due"
+                     for index in inspect(engine).get_indexes("zhixu_website_capture_target"))
+          assert any(index["name"] == "ix_zhixu_wsi_job_trigger"
+                     for index in inspect(engine).get_indexes("zhixu_website_capture_job"))
+          print("Website Intelligence MySQL 8 v5 monitoring migration OK; two consecutive runs are idempotent.")
+
 
 
           
