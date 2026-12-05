@@ -37,7 +37,7 @@ class WebsiteIntelligenceFeatureGapLoopTests(unittest.TestCase):
             self.assertIn(token, block)
 
     def test_verification_report_classifies_gap_and_never_auto_accepts(self):
-        start = self.worker.index("def persist_task_verification_result(")
+        start = self.worker.index("def evaluate_feature_gap_resolution(")
         end = self.worker.index("\n\ndef run_job(", start)
         block = self.worker[start:end]
         self.assertIn("evaluate_feature_gap_resolution", block)
