@@ -196,6 +196,7 @@
       <span class="wsi-chip">发现懒加载内容 {{ overview.lazy }} 页</span>
       <span class="wsi-chip">未完整采集 {{ overview.incomplete }}</span>
       <span class="wsi-chip">需要登录验证 {{ overview.authentication_required }}</span>
+      <span class="wsi-chip">SPA 诊断页面 {{ (report.site_structure.spa_runtime.diagnosed_page_count if report and report.site_structure and report.site_structure.spa_runtime else 0) }}</span>
     </div>
     <div class="wsi-section-title">各层级页面数量</div>
     <div class="wsi-chip-list">
