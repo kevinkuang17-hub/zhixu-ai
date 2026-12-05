@@ -225,6 +225,8 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         for token in (
             "自动版本监测", "data-monitor-enabled", "data-monitor-interval",
             "data-save-monitor", "/monitor", "monitor_last_change_summary",
+            "wsi-monitor-alert-panel", "wsi-monitor-alert-rows",
+            "查看监测证据", "changedTargets=targetRecords.filter",
         ):
             self.assertIn(token, ui)
         self.assertIn("python ops/migrations/20261205_website_intelligence_v5.py", deploy)
