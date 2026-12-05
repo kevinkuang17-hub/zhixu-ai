@@ -94,7 +94,7 @@ function wsiNormalizeUrl(raw,origin){
   try{
     const u=new URL(raw,origin);
     if(u.protocol!=="https:"||u.origin!==origin||u.username||u.password)return null;
-    if(u.pathname.split("/").some(part=>/^\\d{3,}$/.test(part)||/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(part)))return null;
+    if(u.pathname.split("/").some(part=>/^\d{3,}$/.test(part)||/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(part)))return null;
     [...u.searchParams.keys()].forEach(key=>{if(WSI_SENSITIVE_KEY.test(key))u.searchParams.delete(key)});
     u.hash="";
     return u.toString();
@@ -108,7 +108,7 @@ function wsiInScope(url,origin,prefixes){
 }
 async function wsiReadPage(tabId){
   const [result]=await chrome.scripting.executeScript({target:{tabId},func:()=>{
-    const redact=s=>String(s||"").replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi,"[redacted-email]").replace(/(?<!\\w)\\+?\\d[\\d ()-]{7,}\\d(?!\\w)/g,"[redacted-phone]").replace(/\\b\\d{6,}\\b/g,"[redacted-number]").slice(0,160);
+    const redact=s=>String(s||"").replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi,"[redacted-email]").replace(/(?<!\w)\+?\d[\d ()-]{7,}\d(?!\w)/g,"[redacted-phone]").replace(/\b\d{6,}\b/g,"[redacted-number]").slice(0,160);
     const safeUrl=(raw,asset=false)=>{try{const u=new URL(raw,location.href);if(u.protocol!=="https:"||(!asset&&u.origin!==location.origin))return null;[...u.searchParams.keys()].forEach(k=>{if(/password|token|secret|authorization|cookie|session|email|phone|student|parent|teacher|user|account|csrf|credential|(^id$|_id$)/i.test(k))u.searchParams.delete(k)});u.hash="";return u.toString()}catch(_){return null}};
     const visible=e=>!!(e.getClientRects().length&&getComputedStyle(e).visibility!=="hidden"&&getComputedStyle(e).display!=="none");
     const label=e=>redact(e.getAttribute("aria-label")||e.getAttribute("title")||e.innerText||e.textContent||"");
