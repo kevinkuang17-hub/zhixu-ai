@@ -362,6 +362,39 @@ def classify_interaction(item: dict) -> tuple[bool, str]:
     return False, "manual_review_required"
 
 
+def _asset_component_signatures(record: dict) -> list[dict]:
+    """Describe asset placement changes without exposing asset URLs."""
+    signatures = {}
+    for asset in record.get("asset_metadata") or []:
+        if not isinstance(asset, dict):
+            continue
+        asset_type = str(asset.get("asset_type") or "other").strip().casefold()
+        for component in asset.get("component_refs") or []:
+            if not isinstance(component, dict):
+                continue
+            component_type = str(component.get("component_type") or "unknown").strip().casefold()
+            heading = re.sub(r"\s+", " ", str(component.get("component_heading") or "")).strip()
+            label = re.sub(r"\s+", " ", str(component.get("component_label") or "")).strip()
+            name = heading or label
+            key = (asset_type, component_type, name.casefold())
+            entry = signatures.setdefault(key, {
+                "asset_type": asset_type,
+                "component_type": component_type,
+                "component_heading": heading[:120],
+                "component_label": label[:120],
+                "reference_count": 0,
+            })
+            try:
+                entry["reference_count"] += max(1, min(1000, int(component.get("reference_count") or 1)))
+            except (TypeError, ValueError, OverflowError):
+                entry["reference_count"] += 1
+    return sorted(
+        signatures.values(),
+        key=lambda item: (item["asset_type"], item["component_type"],
+                          (item["component_heading"] or item["component_label"]).casefold()),
+    )[:100]
+
+
 def _fingerprint(record: dict) -> str:
     projection = {
         "title": record.get("title"),
@@ -382,6 +415,7 @@ def _fingerprint(record: dict) -> str:
             (asset.get("kind"), asset.get("url"), asset.get("width"), asset.get("height"))
             for asset in record.get("asset_metadata", [])
         ),
+        "asset_components": _asset_component_signatures(record),
         "states": sorted(state.get("state_key", "") for state in record.get("captured_states", [])),
     }
     return hashlib.sha256(
@@ -403,12 +437,28 @@ def compare_manifests(current: dict, previous: dict) -> dict:
             new_controls = {x.get("label") for x in new[url].get("controls", [])}
             old_headings = {x.get("heading") for x in old[url].get("sections", []) if x.get("heading")}
             new_headings = {x.get("heading") for x in new[url].get("sections", []) if x.get("heading")}
+            old_asset_components = {
+                (item["asset_type"], item["component_type"],
+                 (item["component_heading"] or item["component_label"]).casefold()): item
+                for item in _asset_component_signatures(old[url])
+            }
+            new_asset_components = {
+                (item["asset_type"], item["component_type"],
+                 (item["component_heading"] or item["component_label"]).casefold()): item
+                for item in _asset_component_signatures(new[url])
+            }
             changed.append({
                 "source_url": url, "change": "changed",
                 "added_controls": sorted(x for x in new_controls - old_controls if x),
                 "removed_controls": sorted(x for x in old_controls - new_controls if x),
                 "added_headings": sorted(x for x in new_headings - old_headings if x),
                 "removed_headings": sorted(x for x in old_headings - new_headings if x),
+                "added_asset_components": [
+                    new_asset_components[key] for key in sorted(set(new_asset_components) - set(old_asset_components))
+                ],
+                "removed_asset_components": [
+                    old_asset_components[key] for key in sorted(set(old_asset_components) - set(new_asset_components))
+                ],
             })
         else:
             unchanged.append({"source_url": url, "change": "unchanged"})
