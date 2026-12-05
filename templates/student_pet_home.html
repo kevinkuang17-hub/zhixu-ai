@@ -24,7 +24,14 @@
 .ph-action strong{display:block;font-size:13px}.ph-action small{display:block;margin-top:2px;color:#8b755d;font-size:11px}
 .ph-primary{width:100%;border:0;border-radius:14px;padding:13px;background:linear-gradient(100deg,#346cae,#28558e);color:#fff;font-weight:900}
 .ph-primary:disabled{opacity:.55;cursor:not-allowed}
-.ph-interactions{position:relative;z-index:1;width:min(100%,520px);margin:0 auto;padding:0 14px 14px}.ph-interaction-title{margin:0 0 8px;color:#5b432d;font-size:12px;font-weight:900;text-align:center}.ph-action-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}.ph-action-btn{min-width:0;border:1px solid #d2b58f;border-radius:12px;padding:9px 5px;background:#fff7e9;color:#60462d;font-size:12px;font-weight:800;cursor:pointer;transition:transform .15s,background .15s,border-color .15s}.ph-action-btn:hover{transform:translateY(-2px);border-color:#8daed6;background:#edf4ff}.ph-action-btn:focus-visible{outline:3px solid #326eae;outline-offset:2px}.ph-action-btn span{display:block;margin-bottom:3px;font-size:19px}.ph-action-status{min-height:18px;margin:8px 0 0;color:#765d42;font-size:11px;text-align:center}@media(max-width:420px){.ph-action-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(prefers-reduced-motion:reduce){.ph-action-btn{transition:none}.ph-action-btn:hover{transform:none}}
+.ph-interactions{position:relative;z-index:1;width:min(100%,520px);margin:0 auto;padding:0 14px 14px}.ph-interaction-title{margin:0 0 8px;color:#5b432d;font-size:12px;font-weight:900;text-align:center}.ph-action-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}.ph-action-btn{min-width:0;border:1px solid #d2b58f;border-radius:12px;padding:9px 5px;background:#fff7e9;color:#60462d;font-size:12px;font-weight:800;cursor:pointer;transition:transform .15s,background .15s,border-color .15s}.ph-action-btn:hover{transform:translateY(-2px);border-color:#8daed6;background:#edf4ff}.ph-action-btn:focus-visible{outline:3px solid #326eae;outline-offset:2px}.ph-action-btn span{display:block;margin-bottom:3px;font-size:19px}.ph-care-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:12px}
+.ph-care-form{margin:0;min-width:0}
+.ph-care-btn{width:100%;min-height:54px;padding:7px 5px;border:1px solid #d9bf9d;border-radius:12px;background:#fff8ed;color:#61452c;font-size:11px;font-weight:800;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+.ph-care-btn span{font-size:18px}
+.ph-care-btn:disabled{opacity:.58;cursor:not-allowed;background:#eee5d9}
+.ph-care-note{margin:8px 0 0;color:#89745e;font-size:10px;line-height:1.5}
+@media(max-width:700px){.ph-care-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ph-action-status{min-height:18px;margin:8px 0 0;color:#765d42;font-size:11px;text-align:center}@media(max-width:420px){.ph-action-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(prefers-reduced-motion:reduce){.ph-action-btn{transition:none}.ph-action-btn:hover{transform:none}}
 
 .ph-progress{height:10px;overflow:hidden;border-radius:999px;background:#d9c2a2}.ph-progress span{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#5d9fe5,#edaa51)}
 .pet-tier{margin-top:15px;padding:13px;border:1px solid #dfc8a9;border-radius:14px;background:#fff8ec}
@@ -91,6 +98,43 @@
           <button class="ph-action-btn" type="button" data-pet-action="dance"><span aria-hidden="true">🎵</span>跳舞</button>
         </div>
         <p class="ph-action-status" id="pet-action-status" role="status" aria-live="polite">选择一个动作，看看宠物的回应吧。</p>
+        <div class="ph-care-grid" aria-label="自愿照料互动">
+          <form method="post" action="{{ url_for('student_pet') }}" class="ph-care-form">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
+            <input type="hidden" name="action" value="care">
+            <input type="hidden" name="return_to" value="home">
+            <button class="ph-care-btn" type="submit" {% if today_cared %}disabled{% endif %}><span aria-hidden="true">💬</span>{% if today_cared %}今日已问候{% else %}打招呼 · +1 EXP{% endif %}</button>
+          </form>
+          <form method="post" action="{{ url_for('student_pet') }}" class="ph-care-form">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
+            <input type="hidden" name="action" value="interaction">
+            <input type="hidden" name="interaction_type" value="feeding">
+            <input type="hidden" name="return_to" value="home">
+            <button class="ph-care-btn" type="submit" {% if today_interactions.get('feeding') %}disabled{% endif %}><span aria-hidden="true">🍎</span>{% if today_interactions.get('feeding') %}今日已喂食{% else %}喂食{% endif %}</button>
+          </form>
+          <form method="post" action="{{ url_for('student_pet') }}" class="ph-care-form">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
+            <input type="hidden" name="action" value="interaction">
+            <input type="hidden" name="interaction_type" value="playing">
+            <input type="hidden" name="return_to" value="home">
+            <button class="ph-care-btn" type="submit" {% if today_interactions.get('playing') %}disabled{% endif %}><span aria-hidden="true">🎾</span>{% if today_interactions.get('playing') %}今日已玩耍{% else %}玩耍{% endif %}</button>
+          </form>
+          <form method="post" action="{{ url_for('student_pet') }}" class="ph-care-form">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
+            <input type="hidden" name="action" value="interaction">
+            <input type="hidden" name="interaction_type" value="cleaning">
+            <input type="hidden" name="return_to" value="home">
+            <button class="ph-care-btn" type="submit" {% if today_interactions.get('cleaning') %}disabled{% endif %}><span aria-hidden="true">🧼</span>{% if today_interactions.get('cleaning') %}今日已清洁{% else %}清洁{% endif %}</button>
+          </form>
+          <form method="post" action="{{ url_for('student_pet') }}" class="ph-care-form">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
+            <input type="hidden" name="action" value="interaction">
+            <input type="hidden" name="interaction_type" value="chat">
+            <input type="hidden" name="return_to" value="home">
+            <button class="ph-care-btn" type="submit" {% if today_interactions.get('chat') %}disabled{% endif %}><span aria-hidden="true">💭</span>{% if today_interactions.get('chat') %}今日已聊天{% else %}聊天{% endif %}</button>
+          </form>
+        </div>
+        <p class="ph-care-note">这些互动都是自愿的：每种照料互动每天最多记录一次。打招呼可获得 1 点成长经验；喂食、玩耍、清洁和聊天只留下陪伴记录，不增加经验或兑换积分，也没有连续签到或惩罚。</p>
       </section>
     </article>
     <aside class="ph-panel">
@@ -122,7 +166,7 @@
   <section class="ph-events">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2"><h3 class="fw-bold mb-0" style="font-size:17px;color:#553a22">最近的成长记录</h3><a class="small fw-bold text-primary" href="{{ url_for('student_pet_archive') }}">查看全部 →</a></div>
     {% for event in events %}
-      <article class="ph-event"><div><b>{{ event.description or '宠物成长互动' }}</b><small>{{ event.created_at.strftime('%Y-%m-%d %H:%M') if event.created_at else '' }}</small></div><strong class="text-success">+{{ event.experience_delta }} EXP</strong></article>
+      <article class="ph-event"><div><b>{{ event.description or '宠物成长互动' }}</b><small>{{ event.created_at.strftime('%Y-%m-%d %H:%M') if event.created_at else '' }}</small></div><strong class="text-success">{% if event.experience_delta %}+{{ event.experience_delta }} EXP{% else %}陪伴记录{% endif %}</strong></article>
     {% else %}<div class="ph-muted py-3">这里会记录你和宠物一起成长的时刻。</div>{% endfor %}
   </section>
 </div>
