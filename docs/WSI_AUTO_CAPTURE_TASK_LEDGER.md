@@ -448,3 +448,12 @@ The user should not have to write a natural-language collection brief for ordina
 - Browser-extension component boundaries now include main/header/footer/navigation/aside/tab/list/group landmarks for parity with Playwright capture.
 - Add tests for source/target component comparison and evidence propagation into task payloads.
 - CI passed: 542 source tests, MySQL 8 schema, Chrome extension, Windows installer, macOS DMG, Linux AppImage and Windows/Chrome artifact verification. End-to-end comparison acceptance on two authorized live sites remains pending.
+
+
+## WSI-33 batch — component-level asset re-verification (2026-12-05)
+
+- Extend post-development verification reports with a dedicated component-asset evidence breakdown.
+- A matching asset type elsewhere on the page no longer satisfies a missing component placement; the expected asset/component context must be observed in the fresh target capture.
+- Preserve candidate-resolved / partially-resolved / still-missing / inconclusive states and keep administrator acceptance mandatory.
+- Add regression coverage for correct-region resolution versus wrong-region false positives.
+- CI and authorized two-site end-to-end verification pending.
