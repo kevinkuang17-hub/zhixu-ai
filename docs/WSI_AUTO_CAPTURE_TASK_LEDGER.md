@@ -75,6 +75,17 @@ The user should not have to write a natural-language collection brief for ordina
 - Added tests for admin-only scope lookup, bounded traversal, origin/path checks, no browser storage access, and page-limit UI.
 - This batch is **not yet CI-verified, merged, deployed, or live-site accepted**. Same-origin activeTab permission behavior, popup lifetime during longer crawls, runtime restoration and per-page MySQL persistence require Chrome end-to-end validation.
 
+## WSI-04 batch — persistent background crawl and checkpoints
+
+- Moved the multi-page crawl orchestration out of the popup into the Manifest V3 background service worker.
+- Added durable crawl state in `chrome.storage.local`: origin, server-approved path prefixes, active tab, original URL, frontier queue, visited URLs, per-page saved job keys, current URL, status, timestamps and last error.
+- Added a background alarm to resume queued work after each page and after browser startup/extension installation.
+- Popup is now a start/status/stop control panel; closing the popup no longer owns the crawl loop.
+- Added pause-on-error behavior and an explicit stop control. Each page is checkpointed after its existing server-side upload succeeds.
+- Existing server-side authorization is rechecked for scope lookup and every page upload; no cookie or browser storage export was introduced.
+- Added contract tests for storage, alarms, resume, status and stop wiring.
+- This batch is **not yet CI-verified, merged, deployed, or Chrome-runtime accepted**. MV3 alarm timing, service-worker suspension, activeTab permission across navigation, browser restart recovery and actual MySQL page persistence must be validated in Chrome before claiming production readiness.
+
 ## Acceptance gates
 
 - No manual natural-language requirement is required.
