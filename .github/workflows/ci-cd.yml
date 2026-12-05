@@ -29,7 +29,7 @@ jobs:
         run: python -m pip install --disable-pip-version-check Flask-SQLAlchemy Flask-Login PyMySQL Pillow
       - name: Python syntax check
         run: |
-          python -m py_compile zhixu_github_sync.py zhixu_job_lease.py zhixu_website_intelligence.py ops/migrations/20261203_engineering_management_v3.py ops/migrations/20261203_website_intelligence_v4.py
+          python -m py_compile zhixu_github_sync.py zhixu_job_lease.py zhixu_website_intelligence.py ops/migrations/20261203_engineering_management_v3.py ops/migrations/20261203_website_intelligence_v4.py ops/migrations/20261205_website_intelligence_v5.py
           python -m compileall -q lq_app.py ai_balance.py lockquiz_rules.py lq_*.py teacher_planner.py teacher_question_generator.py teacher_analytics.py grading_review.py zhixu_health.py tools crm_std ops
       - name: Validate Jinja templates
         run: |
