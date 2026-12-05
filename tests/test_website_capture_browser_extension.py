@@ -56,7 +56,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
             self.assertIn(token, background)
         backend = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
         start = backend.index("def website_intelligence_browser_capture_api")
-        end = backend.index("# Links remain same-origin", start + 20)
+        end = backend.index("idempotency_key = str(data.get('idempotency_key')", start + 20)
         block = backend[start:end]
         self.assertIn("_derive_content_modules(metadata)", block)
         self.assertIn("_derive_structural_understanding(metadata, source_url)", block)
