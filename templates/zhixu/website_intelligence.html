@@ -202,6 +202,7 @@
         document.querySelector('#wsi-target-form [name="origin"]').value=url.origin;
         document.querySelector('#wsi-target-form [name="path_prefixes"]').value=url.pathname&&url.pathname!=='/'?url.pathname:'/';
         document.querySelector('#wsi-target-form [name="initial_start_url"]').value=url.href;
+        document.querySelector('#wsi-target-form [name="demo_data_confirmed"]').checked=true;
         document.querySelector('#wsi-target-form [name="authorization_note"]').focus();
         result.textContent='已识别网站入口：'+url.origin+'。这是新站点，需要先完成授权登记；提交授权依据后，系统会按刚才的页面上限和发现深度自动创建完整采集任务。';
         return;
