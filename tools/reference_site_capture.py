@@ -670,19 +670,19 @@ def _asset_component_evidence(record: dict | None) -> list[dict]:
     for asset in record.get("asset_metadata") or []:
         if not isinstance(asset, dict):
             continue
-        asset_type = re.sub(r"\\s+", " ", str(asset.get("asset_type") or "other")).strip().casefold()
-        extension = re.sub(r"\\s+", " ", str(asset.get("extension") or "")).strip().casefold()
+        asset_type = re.sub(r"\s+", " ", str(asset.get("asset_type") or "other")).strip().casefold()
+        extension = re.sub(r"\s+", " ", str(asset.get("extension") or "")).strip().casefold()
         for component in asset.get("component_refs") or []:
             if not isinstance(component, dict):
                 continue
             component_type = re.sub(
-                r"\\s+", " ", str(component.get("component_type") or "unknown")
+                r"\s+", " ", str(component.get("component_type") or "unknown")
             ).strip().casefold()
             label = re.sub(
-                r"\\s+", " ", str(component.get("component_label") or "")
+                r"\s+", " ", str(component.get("component_label") or "")
             ).strip()[:120]
             heading = re.sub(
-                r"\\s+", " ", str(component.get("component_heading") or "")
+                r"\s+", " ", str(component.get("component_heading") or "")
             ).strip()[:120]
             identity = (asset_type, component_type, (heading or label).casefold())
             entry = index.setdefault(identity, {
