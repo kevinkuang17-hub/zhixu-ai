@@ -745,6 +745,29 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
             self.assertIn(token, source)
 
 
+    def test_reference_capture_never_treats_hidden_cloak_source_as_visible_page_text(self):
+        source = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
+        for token in (
+            "bodyVisible = !!(body && body.getClientRects().length",
+            "body_visible:bodyVisible",
+            "body_visibility_reason:bodyVisible ? '' : 'body_hidden_or_not_rendered'",
+            "['un-cloak','v-cloak','x-cloak','data-cloak']",
+            "const rawBodyText = bodyVisible ? (bodyElement.innerText || '') : '';",
+            "substantive = body_visible and (",
+            "页面主体仍被隐藏或未完成渲染",
+        ):
+            self.assertIn(token, source)
+        self.assertIn("bodyVisible ? (body.innerText || '').trim().length : 0", source)
+
+    def test_cross_origin_page_dependencies_require_registered_resource_scopes_and_are_audited(self):
+        source = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
+        self.assertIn("allowed_resource_url(request_url, origin(start), resource_scopes)", source)
+        self.assertIn('"not_in_authorized_resource_scope"', source)
+        self.assertIn('"blocked_request_count": len(network_audit["blocked"])', source)
+        self.assertIn('"blocked_requests": list(network_audit["blocked"])', source)
+        worker = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")
+        self.assertIn("load_authorized_resource_scopes(engine, target_origin)", worker)
+
     def test_network_resource_audit_is_scoped_bounded_and_persisted(self):
         capture = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
         worker = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")
