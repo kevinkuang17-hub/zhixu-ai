@@ -113,6 +113,17 @@ class ReferenceSiteCaptureSafetyTests(unittest.TestCase):
         self.assertEqual(500, len(restored["records"][1]["text_blocks"][0]))
         self.assertEqual("https://example.test/pet/three", restored["records"][2]["source_url"])
 
+    def test_response_content_type_handles_missing_response_and_header_casing(self):
+        from types import SimpleNamespace
+        self.assertEqual("", CAPTURE._response_content_type(None))
+        self.assertEqual("", CAPTURE._response_content_type(SimpleNamespace(headers=None)))
+        self.assertEqual("text/html; charset=utf-8", CAPTURE._response_content_type(
+            SimpleNamespace(headers={"Content-Type": "text/html; charset=utf-8"})
+        ))
+        self.assertEqual("application/json", CAPTURE._response_content_type(
+            SimpleNamespace(headers={"content-type": "application/json"})
+        ))
+
     def test_html_content_type_guard_rejects_script_and_api_responses(self):
         self.assertTrue(CAPTURE._is_html_document_content_type("text/html; charset=utf-8"))
         self.assertTrue(CAPTURE._is_html_document_content_type("application/xhtml+xml"))
