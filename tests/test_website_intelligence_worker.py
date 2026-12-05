@@ -87,7 +87,8 @@ class WebsiteIntelligenceWorkerTests(unittest.TestCase):
         self.assertIn("robots.txt", plan_text)
         self.assertIn("不会绕过", plan_text)
         self.assertIn("不会自动扩大授权", plan_text)
-        self.assertNotIn("绕过 robots", plan_text.lower())
+        self.assertIn("不会绕过 robots.txt", plan_text)
+        self.assertNotIn("自动绕过", plan_text)
 
     def test_capture_plan_marks_clean_capture_ready_for_comparison(self):
         report = worker.build_capture_report(
