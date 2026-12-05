@@ -969,5 +969,18 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertNotIn("dispatchEvent(", block)
 
 
+    def test_authenticated_extension_navigation_records_spa_route_attributes(self):
+        source = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
+        start = source.index('const navigation=[...document.querySelectorAll')
+        end = source.index('const dom_elements=', start)
+        block = source[start:end]
+        for token in ('button[data-route]', '[data-to]', 'router-link[to]', '[routerlink]'):
+            self.assertIn(token, block)
+        self.assertIn('href_source:hrefSource||"unknown"', block)
+        self.assertIn('safeUrl(link.getAttribute(hrefSource))', block)
+        self.assertNotIn('.click(', block)
+        self.assertNotIn('dispatchEvent(', block)
+
+
 if __name__ == "__main__":
     unittest.main()
