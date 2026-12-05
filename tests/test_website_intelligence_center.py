@@ -139,5 +139,19 @@ class WebsiteIntelligencePolicyTests(unittest.TestCase):
         self.assertEqual(tasks["tasks"][0]["status"], "needs_review")
 
 
+    def test_structural_quality_rejects_title_only_capture(self):
+        from tools.zhixu_website_worker import assess_page_structural_quality
+        result = assess_page_structural_quality({"title": "宠物成长档案", "metadata": {"title": "宠物成长档案", "headings": [], "sections": [], "links": [], "text_blocks": [], "dom_elements": [], "asset_metadata": []}})
+        self.assertEqual(result["level"], "incomplete")
+        self.assertLess(result["score"], 25)
+
+    def test_structural_quality_accepts_meaningful_page_evidence(self):
+        from tools.zhixu_website_worker import assess_page_structural_quality
+        result = assess_page_structural_quality({"title": "宠物成长档案", "metadata": {"title": "宠物成长档案", "headings": ["宠物成长"], "sections": ["成长档案"], "text_blocks": ["介绍", "等级", "成长记录"]}})
+        self.assertEqual(result["level"], "usable")
+        self.assertGreaterEqual(result["score"], 25)
+
+
+
 if __name__ == "__main__":
     unittest.main()
