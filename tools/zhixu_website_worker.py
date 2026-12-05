@@ -851,7 +851,7 @@ def _build_next_capture_plan(records, manifest, status_counts, usable, incomplet
         add(
             "respect_robots_policy", "info", "处理 robots.txt 禁止访问的页面",
             f"有 {robots_blocked} 个页面被 robots.txt 规则禁止。",
-            "保持跳过状态；如确需采集，请联系站点管理员确认许可及规则，不要绕过 robots.txt。",
+            "系统不会绕过 robots.txt；保持跳过状态。如确需采集，请联系站点管理员确认许可及规则。",
         )
     if page_limit_hits or remaining_frontier:
         suggested_pages = min(100, max(max_pages + 10, max_pages * 2)) if max_pages else None
