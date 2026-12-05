@@ -596,6 +596,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
             "const assetMap=new Map()", "picture source", "srcset",
             "video_poster", "css_background", "link[rel~='icon']",
             "link[rel='preload']", "svg image[href]", "asset_metadata",
+            "source_page_url:safeUrl(location.href)",
         ):
             self.assertIn(token, background)
 
