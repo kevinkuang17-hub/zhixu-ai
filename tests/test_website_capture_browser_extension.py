@@ -1038,5 +1038,16 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
 
 
 
+    def test_asset_inventory_binds_media_to_bounded_dom_context(self):
+        source = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
+        self.assertIn("const assetElementPath=e=>", source)
+        self.assertIn("element_path:assetElementPath(e)", source)
+        self.assertIn("parent_heading:redact(heading?label(heading):" + '""' + ")", source)
+        self.assertIn("...assetContext(e)", source)
+        self.assertIn("parts.length<6", source)
+        self.assertIn(".slice(0,1000)", source)
+
+
+
 if __name__ == "__main__":
     unittest.main()
