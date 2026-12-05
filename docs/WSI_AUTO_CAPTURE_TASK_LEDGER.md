@@ -399,7 +399,7 @@ The user should not have to write a natural-language collection brief for ordina
 
 - Detect login walls only with strong combined evidence: a visible password field plus an authentication route or authentication language.
 - Mark such pages as `authentication_required`, not successful business-page captures; retain a clear remediation hint to sign in through the authorized browser and recapture.
-- Publish aggregate login-wall counts/rates in the manifest and worker report.
+- Publish aggregate login-wall counts/rates in the manifest and worker report; label affected pages explicitly in the results UI and review queue.
 - Never read input values, cookies, local/session storage, passwords, OTPs or credential payloads; only inspect visible control type and bounded labels/headings.
 - Add positive and negative tests to avoid classifying generic help pages or ordinary profile password controls as login walls.
 - CI and authorized logged-in-site runtime acceptance pending.
