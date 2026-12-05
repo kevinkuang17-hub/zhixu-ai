@@ -107,6 +107,16 @@
       <span class="wsi-pill">采集证据对比</span>
     </div>
     <div class="wsi-result-muted" style="margin-top:8px">功能差异报告已生成，可下载 JSON 查看逐页面匹配置信度、缺失栏目、缺失控件及目标站点未匹配页面。覆盖率仅代表本次采集证据，不代表产品实际完成率。</div>
+    {% if feature_gap_tasks_available and feature_gap_target_job_id %}
+      <div class="wsi-result-actions" style="margin-top:10px">
+        <a class="btn btn-primary btn-sm" href="{{ url_for('website_intelligence_feature_gap_tasks_download', source_job_id=job.id, target_job_id=feature_gap_target_job_id) }}">下载差异研发任务（{{ feature_gap_task_count }}）</a>
+        <form method="post" action="{{ url_for('website_intelligence_sync_feature_gap_tasks', source_job_id=job.id, target_job_id=feature_gap_target_job_id) }}" style="display:inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-success btn-sm" type="submit" onclick="return confirm('将两站差异任务导入统一工程任务中心，是否继续？')">同步差异任务到工程任务中心</button>
+        </form>
+      </div>
+      <div class="wsi-result-muted" style="margin-top:7px">导入后任务默认待评审。系统会把参考采集任务、目标采集任务和对应页面地址一起保存，部署复验只会访问目标网站已授权范围。</div>
+    {% endif %}
   </section>
   {% endif %}
 

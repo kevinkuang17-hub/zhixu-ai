@@ -1,0 +1,94 @@
+import unittest
+
+from tools.reference_site_capture import generate_feature_gap_tasks
+
+
+class FeatureGapTaskGenerationTests(unittest.TestCase):
+    def setUp(self):
+        self.report = {
+            "source_page_count": 2,
+            "target_page_count": 1,
+            "pages": [
+                {
+                    "source_url": "https://reference.example/learn",
+                    "source_title": "学习中心",
+                    "target_url": "https://zhixu.example/study",
+                    "target_title": "学习中心",
+                    "match_confidence": 0.92,
+                    "match_reason": "same_title",
+                    "status": "matched",
+                    "target_capture_incomplete": False,
+                    "feature_gaps": {
+                        "headings": {"missing": []},
+                        "sections": {"missing": []},
+                        "navigation": {"missing": []},
+                        "controls": {"missing": ["开始学习", "提交作业"]},
+                        "assets": {"missing": []},
+                        "modules": {"missing": []},
+                    },
+                },
+                {
+                    "source_url": "https://reference.example/community",
+                    "source_title": "成长社区",
+                    "target_url": None,
+                    "target_title": None,
+                    "match_confidence": 0,
+                    "match_reason": "unmatched",
+                    "status": "missing_target_page",
+                    "target_capture_incomplete": False,
+                    "feature_gaps": {},
+                },
+            ],
+        }
+
+    def test_matched_page_creates_only_the_missing_feature_field_task(self):
+        result = generate_feature_gap_tasks(self.report, "WSI-SOURCE-01", "WSI-TARGET-01")
+        self.assertEqual(result["task_count"], 2)
+        feature = next(item for item in result["tasks"] if item["gap_field"] == "controls")
+        self.assertEqual(feature["expected_features"], ["开始学习", "提交作业"])
+        self.assertEqual(feature["source_job_key"], "WSI-SOURCE-01")
+        self.assertEqual(feature["target_job_key"], "WSI-TARGET-01")
+        self.assertEqual(feature["target_url"], "https://zhixu.example/study")
+        self.assertEqual(feature["status"], "needs_review")
+        self.assertTrue(feature["requires_mapping_confirmation"])
+
+    def test_missing_target_page_becomes_manual_mapping_task_not_a_false_feature_gap(self):
+        result = generate_feature_gap_tasks(self.report, "WSI-SOURCE-01", "WSI-TARGET-01")
+        mapping = next(item for item in result["tasks"] if item["gap_field"] == "page_mapping")
+        self.assertEqual(mapping["task_type"], "page_mapping_review")
+        self.assertEqual(mapping["target_url"], "")
+        self.assertEqual(mapping["expected_features"], [])
+        self.assertTrue(mapping["requires_mapping_confirmation"])
+        self.assertIn("人工确认", mapping["acceptance_criteria"][-1])
+
+    def test_task_keys_are_deterministic_and_change_with_target_job(self):
+        first = generate_feature_gap_tasks(self.report, "WSI-SOURCE-01", "WSI-TARGET-01")
+        again = generate_feature_gap_tasks(self.report, "WSI-SOURCE-01", "WSI-TARGET-01")
+        other = generate_feature_gap_tasks(self.report, "WSI-SOURCE-01", "WSI-TARGET-02")
+        self.assertEqual([x["task_id"] for x in first["tasks"]], [x["task_id"] for x in again["tasks"]])
+        self.assertNotEqual([x["task_id"] for x in first["tasks"]], [x["task_id"] for x in other["tasks"]])
+
+    def test_same_path_match_does_not_require_manual_mapping_confirmation(self):
+        report = {
+            "pages": [{
+                "source_url": "https://reference.example/study",
+                "source_title": "学习中心",
+                "target_url": "https://zhixu.example/study",
+                "target_title": "学习中心",
+                "match_confidence": 0.96,
+                "match_reason": "same_path",
+                "status": "matched",
+                "feature_gaps": {"controls": {"missing": ["开始学习"]}},
+            }]
+        }
+        result = generate_feature_gap_tasks(report, "WSI-SOURCE-01", "WSI-TARGET-01")
+        self.assertEqual(result["task_count"], 1)
+        self.assertFalse(result["tasks"][0]["requires_mapping_confirmation"])
+
+    def test_invalid_job_key_is_rejected(self):
+        with self.assertRaises(ValueError):
+            generate_feature_gap_tasks(self.report, "../bad", "WSI-TARGET-01")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -804,8 +804,135 @@ def _attach_previous_version_diff(engine, job, artifact_root: Path, attempt_dir:
 
 
 
+def evaluate_feature_gap_resolution(
+    reference_manifest: dict,
+    verification_manifest: dict,
+    source_url: str,
+    target_url: str,
+    gap_field: str,
+    expected_features: list,
+) -> dict:
+    """Assess whether previously observed target gaps now appear in a fresh target capture."""
+    supported_fields = {"headings", "sections", "navigation", "controls", "assets", "modules"}
+    expected = list(dict.fromkeys(
+        str(item).strip()[:200] for item in (expected_features or [])
+        if isinstance(item, str) and item.strip()
+    ))[:25]
+    if gap_field not in supported_fields or not expected:
+        return {
+            "status": "not_applicable",
+            "gap_field": gap_field,
+            "expected_count": len(expected),
+            "found_count": 0,
+            "remaining_count": len(expected),
+            "reason": "No machine-checkable feature list is attached to this task.",
+        }
+
+    reference_records = [
+        item for item in (reference_manifest.get("records") or [])
+        if isinstance(item, dict) and item.get("source_url")
+    ]
+    verification_records = [
+        item for item in (verification_manifest.get("records") or [])
+        if isinstance(item, dict) and item.get("source_url")
+    ]
+    reference_page = next(
+        (item for item in reference_records if item.get("source_url") == source_url), None
+    )
+    verification_page = next(
+        (item for item in verification_records if item.get("source_url") == target_url), None
+    )
+    if reference_page is None or verification_page is None:
+        return {
+            "status": "inconclusive",
+            "gap_field": gap_field,
+            "expected_count": len(expected),
+            "found_count": 0,
+            "remaining_count": len(expected),
+            "reason": "Reference page or target verification page was not captured at the expected URL.",
+        }
+
+    reference_quality = reference_page.get("quality") if isinstance(reference_page.get("quality"), dict) else {}
+    verification_quality = verification_page.get("quality") if isinstance(verification_page.get("quality"), dict) else {}
+    if (
+        reference_page.get("access_status") != "captured"
+        or verification_page.get("access_status") != "captured"
+        or reference_quality.get("level") != "usable"
+        or verification_quality.get("level") != "usable"
+    ):
+        return {
+            "status": "inconclusive",
+            "gap_field": gap_field,
+            "expected_count": len(expected),
+            "found_count": 0,
+            "remaining_count": len(expected),
+            "reason": "Reference or verification page quality is not usable.",
+            "verification_quality": verification_quality.get("level"),
+        }
+
+    observed = capture._feature_values(verification_page, gap_field)
+    found = sorted(set(expected) & observed)
+    remaining = sorted(set(expected) - observed)
+    if not remaining:
+        status = "candidate_resolved"
+    elif found:
+        status = "partially_resolved"
+    else:
+        status = "still_missing"
+    return {
+        "status": status,
+        "gap_field": gap_field,
+        "expected_count": len(expected),
+        "found_count": len(found),
+        "remaining_count": len(remaining),
+        "found_features": found,
+        "remaining_features": remaining,
+        "verification_quality": verification_quality.get("level"),
+        "reason": "Automated evidence comparison only; administrator acceptance is still required.",
+    }
+
+
+def evaluate_page_mapping_resolution(verification_manifest: dict, target_url: str) -> dict:
+    """Confirm that a manually mapped target route is reachable and captured with usable quality."""
+    records = [
+        item for item in (verification_manifest.get("records") or [])
+        if isinstance(item, dict) and item.get("source_url")
+    ]
+    page = next((item for item in records if item.get("source_url") == target_url), None)
+    if page is None:
+        return {
+            "status": "inconclusive",
+            "gap_field": "page_mapping",
+            "expected_count": 1,
+            "found_count": 0,
+            "remaining_count": 1,
+            "reason": "The manually mapped target URL was not captured.",
+        }
+    quality = page.get("quality") if isinstance(page.get("quality"), dict) else {}
+    if page.get("access_status") != "captured" or quality.get("level") != "usable":
+        return {
+            "status": "inconclusive",
+            "gap_field": "page_mapping",
+            "expected_count": 1,
+            "found_count": 0,
+            "remaining_count": 1,
+            "verification_quality": quality.get("level"),
+            "reason": "The manually mapped target page is not captured at usable quality.",
+        }
+    return {
+        "status": "candidate_resolved",
+        "gap_field": "page_mapping",
+        "expected_count": 1,
+        "found_count": 1,
+        "remaining_count": 0,
+        "target_page_title": str(page.get("title") or "")[:180],
+        "verification_quality": quality.get("level"),
+        "reason": "The manually confirmed target route was captured with usable quality; administrator acceptance is still required.",
+    }
+
+
 def persist_task_verification_result(engine, job, artifact_root: Path, verification_manifest: dict):
-    """Compare a task's original capture with its deterministic verification run and persist evidence."""
+    """Compare a deployed task against its reference and target baselines, then persist review evidence."""
     if str(job.get("trigger_type") or "") != "task_verify":
         return 0
     verify_key = str(job.get("job_key") or "")
@@ -821,12 +948,51 @@ def persist_task_verification_result(engine, job, artifact_root: Path, verificat
              ORDER BY id ASC
         """)).mappings().all()
         sources = conn.execute(text("""
-            SELECT id, job_key, manifest_key
+            SELECT id, job_key, manifest_key, worker_id
               FROM zhixu_website_capture_job
              WHERE status = 'succeeded' AND manifest_key IS NOT NULL
         """)).mappings().all()
     source_by_key = {str(item["job_key"]): item for item in sources}
     persisted = 0
+
+    def load_manifest(source_row):
+        if str(source_row["worker_id"] or "") == "chrome-extension":
+            with engine.connect() as conn:
+                page_rows = conn.execute(text("""
+                    SELECT source_url, page_title, access_status, metadata_json
+                      FROM zhixu_website_capture_page
+                     WHERE job_id = :job_id
+                     ORDER BY id ASC
+                     LIMIT 500
+                """), {"job_id": source_row["id"]}).mappings().all()
+            records = []
+            for page_row in page_rows:
+                try:
+                    metadata = json.loads(page_row["metadata_json"] or "{}")
+                    if not isinstance(metadata, dict):
+                        metadata = {}
+                except (TypeError, ValueError):
+                    metadata = {}
+                records.append({
+                    "source_url": page_row["source_url"],
+                    "title": page_row["page_title"],
+                    "access_status": page_row["access_status"],
+                    **metadata,
+                })
+            return {
+                "schema_version": 1,
+                "source": "zhixu_ai_chrome_extension",
+                "page_count": len(records),
+                "records": records,
+            }
+        source_path = (artifact_root / str(source_row["manifest_key"])).resolve()
+        if artifact_root.resolve() not in source_path.parents or not source_path.is_file():
+            return None
+        payload = json.loads(source_path.read_text(encoding="utf-8"))
+        if not isinstance(payload, dict) or not isinstance(payload.get("records"), list):
+            return None
+        return payload
+
     for task in tasks:
         expected_key = "WSI-V-" + hashlib.sha256(
             str(task["task_key"]).encode("utf-8")
@@ -835,40 +1001,82 @@ def persist_task_verification_result(engine, job, artifact_root: Path, verificat
             continue
         if "[WSI复验结果]" in str(task["description"] or ""):
             continue
-        match = re.search(r"采集任务：([A-Z0-9][A-Z0-9._-]{1,39})", str(task["description"] or ""))
-        source = source_by_key.get(match.group(1)) if match else None
-        if source is None:
+        description = str(task["description"] or "")
+        source_match = re.search(r"采集任务：([A-Z0-9][A-Z0-9._-]{1,39})", description)
+        source_row = source_by_key.get(source_match.group(1)) if source_match else None
+        if source_row is None:
             continue
-        source_path = (artifact_root / str(source["manifest_key"])).resolve()
-        if artifact_root.resolve() not in source_path.parents or not source_path.is_file():
+        target_match = re.search(r"目标采集任务：([A-Z0-9][A-Z0-9._-]{1,39})", description)
+        target_row = source_by_key.get(target_match.group(1)) if target_match else None
+        if target_match and target_row is None:
             continue
+        baseline_row = target_row or source_row
         try:
-            original_manifest = json.loads(source_path.read_text(encoding="utf-8"))
-            if not isinstance(original_manifest, dict) or not isinstance(original_manifest.get("records"), list):
+            reference_manifest = load_manifest(source_row)
+            baseline_manifest = load_manifest(baseline_row)
+            if reference_manifest is None or baseline_manifest is None:
                 continue
-            diff = capture.compare_manifests(verification_manifest, original_manifest)
+            diff = capture.compare_manifests(verification_manifest, baseline_manifest)
         except (OSError, TypeError, ValueError, KeyError):
-            LOG.exception("Could not compare WSI verification %s with source %s",
-                          verify_key, source["job_key"])
+            LOG.exception("Could not compare WSI verification %s with task %s",
+                          verify_key, task["task_key"])
             continue
+
         summary = diff.get("summary") if isinstance(diff.get("summary"), dict) else {}
         added = int(summary.get("added", 0) or 0)
         removed = int(summary.get("removed", 0) or 0)
         changed = int(summary.get("changed", 0) or 0)
         unchanged = int(summary.get("unchanged", 0) or 0)
+        source_url_match = re.search(r"来源页面：([^\r\n]+)", description)
+        target_url_match = re.search(r"目标页面：([^\r\n]+)", description)
+        field_match = re.search(r"差异字段：([a-z_]+)", description)
+        expected_match = re.search(r"预期差异：([^\r\n]+)", description)
+        source_url = source_url_match.group(1).strip() if source_url_match else ""
+        target_url = target_url_match.group(1).strip() if target_url_match else ""
+        gap_field = field_match.group(1).strip() if field_match else ""
+        try:
+            expected_features = json.loads(expected_match.group(1)) if expected_match else []
+        except (TypeError, ValueError):
+            expected_features = []
+        if not isinstance(expected_features, list):
+            expected_features = []
+
+        if target_row and gap_field != "page_mapping":
+            gap_resolution = evaluate_feature_gap_resolution(
+                reference_manifest, verification_manifest,
+                source_url, target_url, gap_field, expected_features,
+            )
+        elif target_row and gap_field == "page_mapping":
+            gap_resolution = evaluate_page_mapping_resolution(
+                verification_manifest, target_url
+            )
+        else:
+            gap_resolution = {
+                "status": "not_applicable",
+                "expected_count": 0,
+                "found_count": 0,
+                "remaining_count": 0,
+                "reason": "Legacy capture task has no cross-site expected-feature mapping.",
+            }
+
         report_dir = (artifact_root / "task-verifications" / str(task["task_key"])).resolve()
         if artifact_root.resolve() not in report_dir.parents:
             continue
         report_dir.mkdir(parents=True, exist_ok=True)
         report_path = report_dir / (verify_key + ".json")
         payload = {
-            "schema_version": 1,
+            "schema_version": 2,
             "task_key": str(task["task_key"]),
-            "source_job_key": str(source["job_key"]),
+            "source_job_key": str(source_row["job_key"]),
+            "baseline_job_key": str(baseline_row["job_key"]),
             "verification_job_key": verify_key,
-            "source_manifest_key": str(source["manifest_key"]),
+            "source_manifest_key": str(source_row["manifest_key"]),
+            "baseline_manifest_key": str(baseline_row["manifest_key"]),
             "verification_manifest_key": str(job.get("manifest_key") or ""),
+            "source_page_url": source_url,
+            "target_page_url": target_url,
             "summary": {"added": added, "removed": removed, "changed": changed, "unchanged": unchanged},
+            "gap_resolution": gap_resolution,
             "review_required": True,
             "automated_acceptance": False,
             "comparison": diff,
@@ -878,8 +1086,11 @@ def persist_task_verification_result(engine, job, artifact_root: Path, verificat
         os.replace(temp_path, report_path)
         result_line = (
             "\n[WSI复验结果] 复验任务：" + verify_key
-            + "；原始任务：" + str(source["job_key"])
+            + "；原始任务：" + str(source_row["job_key"])
+            + "；目标基线：" + str(baseline_row["job_key"])
             + f"；新增 {added}、删除 {removed}、变更 {changed}、未变更 {unchanged}"
+            + "；差异复验：" + str(gap_resolution.get("status") or "inconclusive")
+            + f"（匹配 {int(gap_resolution.get('found_count') or 0)}/{int(gap_resolution.get('expected_count') or 0)}）"
             + "；报告地址：/admin/engineering/tasks/" + str(task["task_key"]) + "/wsi-verification-report"
             + "；自动比对仅提供证据，必须由管理员人工验收。"
         )

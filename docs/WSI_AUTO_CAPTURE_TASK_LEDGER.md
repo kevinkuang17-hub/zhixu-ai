@@ -249,5 +249,16 @@ The user should not have to write a natural-language collection brief for ordina
 - Added side-by-side screenshot preview and an on-demand pixel-difference image with changed-pixel percentage and mean-delta response headers.
 - Image reads use the existing artifact-root confinement helper; each page ID is checked against its owning job. Image size and pixel-count limits prevent unbounded processing.
 - No database schema change, SQLite, screenshot mirroring, or automatic business action was introduced.
-- This batch is on feat/wsi-cross-job-visual-compare; CI, merge, VPS deployment, and real-site acceptance remain pending. Screenshots remain unavailable for real personal/student data.
+- Merged to main as da0d9330; PR validation passed, including source, MySQL schema, Windows, macOS/Linux, Chrome package and artifact verification. VPS deployment and real-site acceptance remain pending. Screenshots remain unavailable for real personal/student data.
+
+
+
+## WSI-12/13 batch — feature-gap task loop and target-aware verification
+
+- Cross-site feature comparison now produces deterministic, page/feature-level engineering tasks for missing headings, sections, navigation, controls, assets and modules; uncertain or missing page matches become manual mapping tasks.
+- Comparison tasks retain both reference and target capture job keys, source URL, target URL, gap field, expected features and evidence. The result page can download or import them into the MySQL engineering task register.
+- Deployment verification for these tasks is bound to the target capture job and target page URL, not the reference website. Missing target-page mapping or unconfirmed low-confidence page mapping blocks automatic verification.
+- Verification reports compare the target page after deployment against the reference page's expected features and classify evidence as candidate_resolved, partially_resolved, still_missing or inconclusive.
+- A candidate-resolved result does not change the engineering task to accepted; administrator review remains mandatory. Legacy single-site verification remains supported.
+- This batch is on feat/wsi-feature-gap-task-loop; CI, merge, VPS deployment and OurTeacher/second-site runtime acceptance remain pending.
 
