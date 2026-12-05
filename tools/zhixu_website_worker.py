@@ -799,7 +799,7 @@ def build_capture_report(job: dict, manifest: dict) -> dict:
         status_counts[status] = status_counts.get(status, 0) + 1
         if status == "captured":
             usable += 1
-        elif status == "capture_incomplete":
+        elif status in {"capture_incomplete", "authentication_required"}:
             incomplete += 1
         else:
             failed += 1
