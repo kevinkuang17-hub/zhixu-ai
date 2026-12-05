@@ -165,7 +165,7 @@
     {% endfor %}
   {% endfor %}
   {% if pages %}
-  {% set overview = namespace(levels={}, module_pages={}, templates={}, links=0, controls=0, assets=0, incomplete=0, lazy=0) %}
+  {% set overview = namespace(levels={}, module_pages={}, templates={}, links=0, controls=0, assets=0, incomplete=0, authentication_required=0, lazy=0) %}
   {% for page in pages %}
     {% set level = page.metadata.get('site_level', 1)|int %}
     {% set _ = overview.levels.update({level: overview.levels.get(level, 0) + 1}) %}
@@ -176,6 +176,7 @@
     {% if template_id %}{% set _ = overview.templates.update({template_id: overview.templates.get(template_id, 0) + 1}) %}{% endif %}
     {% if page.metadata.get('scroll_capture', {}).get('lazy_content_detected') %}{% set overview.lazy = overview.lazy + 1 %}{% endif %}
     {% if page.access_status != 'captured' %}{% set overview.incomplete = overview.incomplete + 1 %}{% endif %}
+    {% if page.access_status == 'authentication_required' %}{% set overview.authentication_required = overview.authentication_required + 1 %}{% endif %}
     {% for module_name in page.metadata.get('content_modules', []) %}
       {% set _ = overview.module_pages.update({module_name: overview.module_pages.get(module_name, 0) + 1}) %}
     {% endfor %}
@@ -194,6 +195,7 @@
       <span class="wsi-chip">页面模板 {{ overview.templates|length }}</span>
       <span class="wsi-chip">发现懒加载内容 {{ overview.lazy }} 页</span>
       <span class="wsi-chip">未完整采集 {{ overview.incomplete }}</span>
+      <span class="wsi-chip">需要登录验证 {{ overview.authentication_required }}</span>
     </div>
     <div class="wsi-section-title">各层级页面数量</div>
     <div class="wsi-chip-list">
