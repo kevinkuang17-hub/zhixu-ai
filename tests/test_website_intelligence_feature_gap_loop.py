@@ -45,6 +45,9 @@ class WebsiteIntelligenceFeatureGapLoopTests(unittest.TestCase):
         block = self.worker[start:end]
         self.assertIn("evaluate_feature_gap_resolution", block)
         self.assertIn("evaluate_page_mapping_resolution", block)
+        self.assertIn("worker_id", block)
+        self.assertIn("chrome-extension", block)
+        self.assertIn("zhixu_website_capture_page", block)
         self.assertIn("candidate_resolved", block)
         self.assertIn("partially_resolved", block)
         self.assertIn("still_missing", block)
