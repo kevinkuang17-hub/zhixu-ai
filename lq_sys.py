@@ -4089,6 +4089,20 @@ def website_intelligence_results_page(job_id):
     capture_report_available = bool(
         capture_report_key and _wsi_artifact_file(capture_report_key)
     )
+    capture_report = None
+    if capture_report_available:
+        try:
+            capture_report_artifact = _wsi_artifact_file(capture_report_key)
+            with open(os.path.join(capture_report_artifact[0], capture_report_artifact[1]), 'r', encoding='utf-8') as handle:
+                candidate_report = json.load(handle)
+            if (
+                isinstance(candidate_report, dict)
+                and candidate_report.get('report_type') == 'website_capture_summary'
+                and isinstance(candidate_report.get('next_capture_plan'), dict)
+            ):
+                capture_report = candidate_report
+        except (OSError, TypeError, ValueError):
+            capture_report = None
     development_tasks_key = (
         job.manifest_key.rsplit('/', 1)[0] + '/development_tasks.json'
         if job.manifest_key and '/' in job.manifest_key else ''
@@ -4196,6 +4210,7 @@ def website_intelligence_results_page(job_id):
         feature_gap_target_job_id=feature_gap_target_job_id,
         feature_gap_task_count=feature_gap_task_count,
         capture_report_available=capture_report_available,
+        capture_report=capture_report,
         version_diff=version_diff,
         comparison_jobs=comparison_jobs,
         visual_compare_available=visual_compare_available,
