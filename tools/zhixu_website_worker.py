@@ -1091,7 +1091,7 @@ def persist_task_verification_result(engine, job, artifact_root: Path, verificat
             + f"；新增 {added}、删除 {removed}、变更 {changed}、未变更 {unchanged}"
             + "；差异复验：" + str(gap_resolution.get("status") or "inconclusive")
             + f"（匹配 {int(gap_resolution.get('found_count') or 0)}/{int(gap_resolution.get('expected_count') or 0)}）"
-            + "；报告地址：/admin/engineering/tasks/" + str(task["task_key"]) + "/wsi-verification-report"
+            + "；报告地址：/admin/engineering/tasks/" + str(task["task_key"]) + "/wsi-verification-report/view"
             + "；自动比对仅提供证据，必须由管理员人工验收。"
         )
         with engine.begin() as conn:
