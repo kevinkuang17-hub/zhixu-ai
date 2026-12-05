@@ -37,6 +37,7 @@ class DesktopAssistantDownloadPageTests(unittest.TestCase):
         self.assertIn("('website_intelligence', '.zip', 'chrome')", source)
         self.assertIn("@app.route('/downloads/website-intelligence-extension')", source)
         self.assertIn("_download_published('website_intelligence')", source)
+        self.assertIn("directory = 'chrome' if kind == 'website_intelligence' else kind", source)
         template = (ROOT / "templates" / "zhixu" / "downloads.html").read_text(encoding="utf-8")
         self.assertIn("网站智能采集助手", template)
         self.assertIn("website_intelligence_ready", template)

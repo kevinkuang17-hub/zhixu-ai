@@ -5838,7 +5838,8 @@ def _download_published(kind):
         return None
     if getattr(current_user, 'is_authenticated', False):
         A.audit('download', 'release', target=kind + ' ' + item['file'])
-    return send_from_directory(os.path.join(A.BASE_DIR, 'static', 'updates', kind),
+    directory = 'chrome' if kind == 'website_intelligence' else kind
+    return send_from_directory(os.path.join(A.BASE_DIR, 'static', 'updates', directory),
                                item['file'], as_attachment=True)
 
 
