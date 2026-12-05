@@ -430,3 +430,12 @@ The user should not have to write a natural-language collection brief for ordina
 
 - Browser-extension submissions now recompute and persist the same per-page asset/component summary server-side after URL allowlist validation; the extension cannot supply trusted summary counters.
 - Capture-report totals now classify `authentication_required` pages as incomplete/review-required rather than failed, keeping login-gated pages distinct from runtime failures.
+
+
+## WSI-32 batch — component-aware asset gap tasks (2026-12-05)
+
+- Feature comparison now includes asset-to-component evidence (component type, label, heading and asset/component context), not only global asset types or alt text.
+- Missing component placement becomes a reviewable asset-gap task with explicit acceptance criteria to verify the resource appears in the correct page region.
+- Asset licensing/original-substitute review remains mandatory; comparison does not copy or deploy third-party resources.
+- Add regression tests for component-aware feature values and generated acceptance criteria.
+- CI and cross-site live verification pending.
