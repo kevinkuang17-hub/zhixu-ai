@@ -575,9 +575,20 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
 
     def test_capture_discovers_authorized_spa_data_href_navigation(self):
         source = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
-        self.assertIn("const linkSelector = 'a[href],[role=\"link\"][href],[role=\"link\"][data-href],[data-href]'", source)
+        self.assertIn("const linkSelector = 'a[href],[role=\"link\"][href],[role=\"link\"][data-href],[data-href],button[data-route],[role=\"button\"][data-route],[data-to],router-link[to],[routerlink]'", source)
         self.assertIn("new URL(raw, document.baseURI).href", source)
-        self.assertIn("href_source", source)
+        self.assertIn("href_source:hrefSource || 'unknown'", source)
+        self.assertIn("const routeAttributes = ['href','data-href','data-route','data-to','routerlink','to']", source)
+
+    def test_headless_spa_route_discovery_does_not_execute_controls(self):
+        source = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
+        start = source.index("const linkMap = new Map();")
+        end = source.index("const links = [...linkMap.values()]", start)
+        block = source[start:end]
+        for token in ("button[data-route]", "[data-to]", "router-link[to]", "[routerlink]", "new URL(raw, document.baseURI).href"):
+            self.assertIn(token, block)
+        self.assertNotIn(".click(", block)
+        self.assertNotIn("dispatchEvent(", block)
 
     def test_worker_reports_page_level_capture_quality_reasons(self):
         source = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")

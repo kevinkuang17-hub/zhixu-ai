@@ -1307,9 +1307,11 @@ async def _page_inventory(
           text_preview:clean(el.innerText || '').slice(0,180)
         }));
       const linkMap = new Map();
-      const linkSelector = 'a[href],[role="link"][href],[role="link"][data-href],[data-href]';
-      [...document.querySelectorAll(linkSelector)].filter(visible).slice(0,600).forEach(el => {
-        const raw = el.getAttribute('href') || el.getAttribute('data-href') || '';
+      const linkSelector = 'a[href],[role="link"][href],[role="link"][data-href],[data-href],button[data-route],[role="button"][data-route],[data-to],router-link[to],[routerlink]';
+      [...document.querySelectorAll(linkSelector)].filter(visible).slice(0,800).forEach(el => {
+        const routeAttributes = ['href','data-href','data-route','data-to','routerlink','to'];
+        const hrefSource = routeAttributes.find(name => el.hasAttribute(name) && el.getAttribute(name));
+        const raw = hrefSource ? el.getAttribute(hrefSource) : '';
         let href = '';
         try { href = new URL(raw, document.baseURI).href; } catch (_) {}
         if (!href || linkMap.has(href)) return;
@@ -1317,7 +1319,7 @@ async def _page_inventory(
         linkMap.set(href, {
           href,label,role:el.getAttribute('role'),
           rel:el.getAttribute('rel') || '',class_hint:String(el.className || '').slice(0,100),
-          href_source:el.hasAttribute('href') ? 'href' : 'data-href',
+          href_source:hrefSource || 'unknown',
           pagination:!!(/(下一页|上一页|前一页|翻页|页码|next page|previous page|pagination|^(next|prev|older|newer|[›»‹«])$)/i.test(label) || /next|prev|pagination|page-link/i.test(String(el.className || '') + ' ' + (el.getAttribute('rel') || '')))
         });
       });
