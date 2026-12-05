@@ -474,6 +474,16 @@
             {% if asset.get('alt') %} · 替代文本：{{ asset.get('alt') }}{% endif %}
             {% if asset.get('parent_heading') %} · 所属区域：{{ asset.get('parent_heading') }}{% endif %}
             {% if asset.get('parent_role') %} · 区域角色：{{ asset.get('parent_role') }}{% endif %}
+            {% if asset.get('component_refs') %}
+              <div class="wsi-result-muted">关联页面组件：
+                {% for component in asset.get('component_refs', [])[:8] %}
+                  {{ component.get('component_label') or component.get('component_heading') or component.get('component_type', '组件') }}
+                  （{{ component.get('component_type', 'unknown') }} · 引用 {{ component.get('reference_count', 1) }} 次）{% if not loop.last %}；{% endif %}
+                {% endfor %}
+              </div>
+            {% else %}
+              <div class="wsi-result-muted">组件关联：未识别到明确的语义组件归属</div>
+            {% endif %}
             {% if asset.get('element_path') %}<div class="wsi-result-muted">DOM 位置提示：{{ asset.get('element_path') }}</div>{% endif %}
             <div class="wsi-result-muted">{{ asset.get('url','') }}{% if asset.get('source_attribute') %} · 来源属性：{{ asset.get('source_attribute') }}{% endif %}</div>
             {% if asset.get('source_page_url') %}<div class="wsi-result-muted">来源页面：{{ asset.get('source_page_url') }}</div>{% endif %}
