@@ -56,7 +56,15 @@ $("capture").addEventListener("click",async()=>{
     const page=result&&result[0]&&result[0].result;
     if(!page||!page.source_url)throw new Error("页面读取失败或页面路径不在安全范围内");
     $("status").textContent="页面结构已读取，正在安全提交到知序 AI…";
-    const saved=await chrome.runtime.sendMessage({type:"zhixu-wsi-upload",page});
+    const autoCrawl=$("autoCrawl").checked;
+    const maxPages=Number($("maxPages").value);
+    const maxDepth=Number($("maxDepth").value);
+    if(autoCrawl&&(!Number.isInteger(maxPages)||maxPages<1||maxPages>100||!Number.isInteger(maxDepth)||maxDepth<0||maxDepth>5)){
+      throw new Error("自动采集页数须为 1–100，发现深度须为 0–5。");
+    }
+    const saved=await chrome.runtime.sendMessage({
+      type:"zhixu-wsi-upload",page,auto_crawl:autoCrawl,max_pages:maxPages,max_depth:maxDepth
+    });
     if(!saved||!saved.ok)throw new Error(saved&&saved.error||"提交失败");
     $("status").textContent="采集完成！\n任务："+saved.job_key+"\n已保存 "+saved.page_count+" 个页面记录。";
   }catch(e){$("status").textContent="采集失败："+(e&&e.message||String(e));}

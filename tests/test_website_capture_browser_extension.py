@@ -28,6 +28,36 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         for forbidden in ("document.cookie", "localStorage", "sessionStorage", ".value", "captureVisibleTab"):
             self.assertNotIn(forbidden, popup)
 
+    def test_extension_offers_bounded_automatic_recursive_capture_for_any_authorized_site(self):
+        popup = (ROOT / "chrome-extension" / "website-intelligence" / "popup.html").read_text(encoding="utf-8")
+        script = (ROOT / "chrome-extension" / "website-intelligence" / "popup.js").read_text(encoding="utf-8")
+        self.assertIn('id="autoCrawl" type="checkbox" checked', popup)
+        self.assertIn('id="maxPages" type="number" min="1" max="100" value="30"', popup)
+        self.assertIn('id="maxDepth" type="number" min="0" max="5" value="3"', popup)
+        self.assertIn('auto_crawl:autoCrawl,max_pages:maxPages,max_depth:maxDepth', script)
+        self.assertNotIn("OurTeacher 页面", popup)
+
+    def test_browser_capture_can_queue_an_authorized_recursive_worker_job(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        tree = __import__("ast").parse(source)
+        node = next(
+            item for item in __import__("ast").walk(tree)
+            if isinstance(item, __import__("ast").FunctionDef)
+            and item.name == "website_intelligence_browser_capture_api"
+        )
+        block = __import__("ast").get_source_segment(source, node)
+        for token in (
+            "data.get('auto_crawl') is True",
+            "validate_job_limits(",
+            "ZhixuWebsiteCaptureJob.status.in_(['queued', 'running'])",
+            "trigger_type='extension'",
+            "status='queued'",
+            "crawl_job_key=crawl_job.job_key if crawl_job else None",
+            "max_pages=crawl_max_pages, max_depth=crawl_max_depth",
+        ):
+            self.assertIn(token, block)
+        self.assertIn("if crawl_job is None:", block)
+
     def test_extension_requires_explicit_authorization_and_demo_confirmation(self):
         popup = (ROOT / "chrome-extension" / "website-intelligence" / "popup.html").read_text(encoding="utf-8")
         self.assertIn('id="demo"', popup)
