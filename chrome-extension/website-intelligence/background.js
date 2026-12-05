@@ -168,7 +168,19 @@ async function wsiReadPage(tabId){
       const url=safeUrl(raw,true);if(!url)return;
       const key=kind+"|"+url;
       const assetType=meta.asset_type||(kind==="img"||kind==="srcset_candidate"||kind==="video_poster"||kind==="css_background"?"image":kind==="video"?"video":kind==="audio"?"audio":"resource");
-      if(!assetMap.has(key))assetMap.set(key,{kind,asset_type:assetType,url,source_page_url:safeUrl(location.href),...meta});
+      const componentRef=meta.component_ref||null;
+      const existing=assetMap.get(key);
+      if(existing){
+        existing.reference_count=(existing.reference_count||1)+1;
+        if(componentRef&&componentRef.component_id){
+          const prior=existing.component_refs.find(item=>item.component_id===componentRef.component_id);
+          if(prior)prior.reference_count+=1;
+          else if(existing.component_refs.length<12)existing.component_refs.push({...componentRef,reference_count:1});
+        }
+        return;
+      }
+      assetMap.set(key,{kind,asset_type:assetType,url,source_page_url:safeUrl(location.href),
+        reference_count:1,component_refs:componentRef&&componentRef.component_id?[{...componentRef,reference_count:1}]:[],...meta});
     };
     const srcsetCandidates=raw=>String(raw||"").split(",").slice(0,12).map(item=>item.trim().split(/\s+/)[0]).filter(Boolean);
     const assetElementPath=e=>{
@@ -186,11 +198,20 @@ async function wsiReadPage(tabId){
       const scope=e.closest("figure,section,article,[role='region'],li")||e.parentElement;
       const heading=scope&&scope.querySelector("h1,h2,h3,h4,h5,h6,[role='heading']");
       const role=scope&&scope.getAttribute("role")||"";
+      const componentId=scope?"component-"+assetElementPath(scope):"";
+      const componentType=scope?(role||scope.tagName.toLowerCase()):"unknown";
+      const componentLabel=redact((scope&&scope.getAttribute("aria-label"))||(heading?label(heading):"")).slice(0,120);
       return {
         element_path:assetElementPath(e),
         parent_tag:scope?scope.tagName.toLowerCase():"",
         parent_role:redact(role),
-        parent_heading:redact(heading?label(heading):"").slice(0,120)
+        parent_heading:redact(heading?label(heading):"").slice(0,120),
+        component_ref:componentId?{
+          component_id:componentId.slice(0,120),
+          component_type:redact(componentType).slice(0,40),
+          component_label:componentLabel,
+          component_heading:redact(heading?label(heading):"").slice(0,120)
+        }:null
       };
     };
     const assetNodes=[...document.querySelectorAll("img,picture source,video,video source,audio,audio source,source")].slice(0,1000);
@@ -220,13 +241,13 @@ async function wsiReadPage(tabId){
       }));
       const srcset=e.getAttribute("srcset")||e.getAttribute("data-srcset")||"";
       if(srcset){
-        srcsetCandidates(srcset).forEach(candidate=>addAsset("srcset_candidate",candidate,{asset_type:assetType==="image"?"image":"resource",srcset:redact(srcset,160),source_attribute:e.hasAttribute("data-srcset")?"data-srcset":"srcset"}));
+        srcsetCandidates(srcset).forEach(candidate=>addAsset("srcset_candidate",candidate,{asset_type:assetType==="image"?"image":"resource",srcset:redact(srcset,160),source_attribute:e.hasAttribute("data-srcset")?"data-srcset":"srcset",...assetContext(e)}));
       }
       const poster=e.poster||e.getAttribute("poster")||"";
-      if(poster)addAsset("video_poster",poster,{asset_type:"image",source_attribute:"poster"});
+      if(poster)addAsset("video_poster",poster,{asset_type:"image",source_attribute:"poster",...assetContext(e)});
     });
     [...document.querySelectorAll("svg image[href],svg image[xlink\\:href],link[rel~='icon'],link[rel='preload'],link[rel='stylesheet']")].slice(0,300).forEach(e=>{
-      addAsset(e.tagName.toLowerCase(),e.href||e.getAttribute("href")||e.getAttribute("xlink:href")||"",{source_attribute:"href"});
+      addAsset(e.tagName.toLowerCase(),e.href||e.getAttribute("href")||e.getAttribute("xlink:href")||"",{source_attribute:"href",...assetContext(e)});
     });
     [...document.querySelectorAll("body *")].slice(0,1200).forEach(e=>{
       const bg=getComputedStyle(e).backgroundImage||"";
