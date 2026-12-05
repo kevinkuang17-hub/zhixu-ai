@@ -667,6 +667,12 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         source = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")
         self.assertIn('"hierarchy_integrity": manifest.get("hierarchy_integrity_summary")', source)
 
+    def test_results_ui_summarizes_authentication_required_pages(self):
+        source = (ROOT / "templates" / "zhixu" / "website_intelligence_results.html").read_text(encoding="utf-8")
+        self.assertIn("authentication_required=0", source)
+        self.assertIn("overview.authentication_required = overview.authentication_required + 1", source)
+        self.assertIn("需要登录验证 {{ overview.authentication_required }}", source)
+
     def test_results_ui_labels_authentication_required_pages(self):
         source = (ROOT / "templates" / "zhixu" / "website_intelligence_results.html").read_text(encoding="utf-8")
         self.assertIn("'authentication_required':'需要登录验证'", source)
