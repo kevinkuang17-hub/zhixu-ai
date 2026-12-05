@@ -570,6 +570,7 @@ def ingest_manifest(engine, job, worker_id, attempt_dir: Path, manifest: dict):
                 assess_page_structural_quality(record)
                 if record["quality"]["level"] != "usable":
                     access_status = "capture_incomplete"
+            record["access_status"] = access_status
             fingerprint = capture._fingerprint(record) if access_status == "captured" else None
             screenshot_key = None
             screenshot_ref = record.get("screenshot_reference")
