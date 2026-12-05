@@ -1181,16 +1181,18 @@ async def _page_inventory(
         if (/\\.(png|jpe?g|gif|webp|avif|bmp|ico)$/i.test(path) || kind === 'image') return 'image';
         return 'other';
       };
-      const addAsset = (rawUrl, kind, width, height, alt) => {
+      const addAsset = (rawUrl, kind, width, height, alt, loadStatus='unknown') => {
         const assetUrl = absoluteUrl(rawUrl);
         if (!assetUrl || /^(data|blob):/i.test(assetUrl)) return;
         const item = assetMap.get(assetUrl) || {
           url:assetUrl,kind,asset_type:assetType(assetUrl, kind),
           extension:((new URL(assetUrl).pathname.toLowerCase().match(/\\.([a-z0-9]{2,5})$/) || [,''])[1]),
           width:width||0,height:height||0,
-          alt:alt||'',reference_count:0
+          alt:alt||'',reference_count:0,load_status:loadStatus,
+          source_page_url:location.href
         };
         item.reference_count += 1;
+        if (item.load_status === 'unknown' && loadStatus !== 'unknown') item.load_status = loadStatus;
         if (!item.width && width) item.width = width;
         if (!item.height && height) item.height = height;
         if (!item.alt && alt) item.alt = alt;
@@ -1204,7 +1206,8 @@ async def _page_inventory(
       };
       document.querySelectorAll('img').forEach(el => {
         addAsset(el.currentSrc || el.src || el.getAttribute('src'),
-          'image', el.naturalWidth, el.naturalHeight, el.alt);
+          'image', el.naturalWidth, el.naturalHeight, el.alt,
+          el.complete ? (el.naturalWidth > 0 ? 'loaded' : 'failed') : 'pending');
         addAsset(el.getAttribute('data-src') || el.getAttribute('data-original') ||
           el.getAttribute('data-lazy-src'), 'lazy_data_attribute', 0, 0, el.alt);
         addSrcset(el.getAttribute('srcset'), 'image_srcset', el.alt);
@@ -1213,7 +1216,8 @@ async def _page_inventory(
       });
       document.querySelectorAll('video,audio').forEach(el => {
         addAsset(el.currentSrc || el.src, 'media', el.videoWidth || 0, el.videoHeight || 0,
-          el.getAttribute('aria-label') || '');
+          el.getAttribute('aria-label') || '',
+          el.readyState >= 2 ? 'loaded' : (el.error ? 'failed' : 'pending'));
         if (el.tagName.toLowerCase() === 'video')
           addAsset(el.getAttribute('poster'), 'video_poster', 0, 0, el.getAttribute('aria-label') || '');
       });
@@ -1311,10 +1315,27 @@ async def _page_inventory(
     for asset in observed.get("asset_metadata", []):
         asset_type = asset.get("asset_type") or "other"
         asset_type_counts[asset_type] = asset_type_counts.get(asset_type, 0) + 1
+    assets = observed.get("asset_metadata", [])
+    load_counts = {"loaded": 0, "failed": 0, "pending": 0, "unknown": 0}
+    duplicate_references = 0
+    missing_dimensions = 0
+    for asset in assets:
+        status = str(asset.get("load_status") or "unknown")
+        load_counts[status if status in load_counts else "unknown"] += 1
+        duplicate_references += max(0, int(asset.get("reference_count") or 1) - 1)
+        if asset.get("asset_type") == "image" and not (asset.get("width") and asset.get("height")):
+            missing_dimensions += 1
     observed["asset_summary"] = {
-        "total": len(observed.get("asset_metadata", [])),
+        "total": len(assets),
         "type_counts": asset_type_counts,
-        "unique_urls": len({item.get("url") for item in observed.get("asset_metadata", []) if item.get("url")}),
+        "unique_urls": len({item.get("url") for item in assets if item.get("url")}),
+        "load_status_counts": load_counts,
+        "duplicate_references": duplicate_references,
+        "images_missing_dimensions": missing_dimensions,
+        "failed_assets": [
+            {"url": item.get("url", ""), "kind": item.get("kind", ""), "asset_type": item.get("asset_type", "")}
+            for item in assets if item.get("load_status") == "failed"
+        ][:100],
     }
     for key in (
         "sections", "headings", "links", "navigation", "pagination", "controls", "asset_metadata",
