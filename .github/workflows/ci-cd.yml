@@ -347,7 +347,7 @@ jobs:
                       is_active, is_deleted, monitor_enabled, monitor_interval_hours,
                       monitor_next_at, created_by_id, created_at, updated_at
                   ) VALUES (
-                      'https://monitor-ci.example', '["/docs"]',
+                      'https://monitor-ci.example.com', '["/docs"]',
                       'CI synthetic site owner authorization', NULL,
                       1, 0, 1, 24, :due_at, :user_id, :now, :now
                   )
@@ -363,7 +363,7 @@ jobs:
                       created_at, updated_at
                   ) VALUES (
                       'WSI-MONITOR-CI-BASE', :target_id, :user_id,
-                      'https://monitor-ci.example/docs', '["/docs"]',
+                      'https://monitor-ci.example.com/docs', '["/docs"]',
                       10, 2, 0, 0, 1, '["auto"]', 'manual', 'succeeded',
                       1, 1, 1, :finished_at, :now, :now
                   )
