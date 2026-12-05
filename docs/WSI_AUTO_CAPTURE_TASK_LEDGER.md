@@ -349,3 +349,17 @@ The user should not have to write a natural-language collection brief for ordina
 - Keep the existing MySQL page table and metadata allowlist; no schema change or parallel quality subsystem.
 - Added positive, negative and prior-finding-preservation regression tests.
 - This batch requires CI and authorized-site runtime acceptance before production use.
+
+
+## WSI-24 batch — semantic asset comparison across sites (2026-12-05)
+
+- Compare captured assets using asset type, alt label, nearest semantic heading and parent role; add context signatures for matching equivalent assets with different URLs or filenames.
+- Exclude positional DOM paths from cross-site matching because they are page-local hints, not stable identifiers.
+- Reuse the existing feature-gap comparison engine; no schema change or new table.
+- Regression coverage added. Cross-site authorized-site acceptance remains pending.
+
+## WSI-25 batch — asset context review UI (2026-12-05)
+
+- Display asset type, intrinsic dimensions, load/visibility status, alt text, nearest semantic heading/role, bounded DOM path hint and source attribute in capture results.
+- Keep review metadata-only; no asset preview, binary download or third-party asset copying.
+- Regression coverage added. Production admin UI acceptance remains pending.
