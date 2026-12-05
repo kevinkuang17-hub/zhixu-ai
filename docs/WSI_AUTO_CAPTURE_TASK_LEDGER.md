@@ -306,4 +306,4 @@ The user should not have to write a natural-language collection brief for ordina
 - Never expands a registered path allowlist automatically; requires an explicit admin update.
 - Sanitizes sensitive query parameters and URL fragments before retaining the plan; screenshots remain disabled.
 - Preflight checks local URL and authorization metadata only; it does not fetch an unregistered site before authorization.
-- CI pending.
+- PR #150 已 squash 合并至 main，merge commit `f7de4cc4e85762b6c0ab36172155ce1eb06a9c90`；PR 检查（源码、MySQL 8、回归测试及构建检查）全部通过。该批次仍需在生产管理后台进行 URL 预检交互验收；未授权站点不会被预先访问。
