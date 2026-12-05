@@ -4244,6 +4244,58 @@ def website_intelligence_compare_jobs(job_id, target_job_id):
     return redirect(url_for('website_intelligence_results_page', job_id=job_id))
 
 
+@app.route('/admin/engineering/tasks/<task_key>/wsi-verification-report')
+@login_required
+def engineering_task_wsi_verification_report(task_key):
+    if current_user.role != 'admin':
+        abort(403)
+    task = ZhixuEngineeringTask.query.filter_by(
+        task_key=task_key, module_id='website_intelligence'
+    ).first()
+    if task is None or '[WSI复验结果]' not in str(task.description or ''):
+        abort(404)
+    verify_key = 'WSI-V-' + hashlib.sha256(task.task_key.encode('utf-8')).hexdigest()[:16].upper()
+    report_key = 'task-verifications/' + task.task_key + '/' + verify_key + '.json'
+    artifact = _wsi_artifact_file(report_key)
+    if not artifact:
+        abort(404)
+    response = send_from_directory(
+        artifact[0], artifact[1], mimetype='application/json',
+        as_attachment=True, download_name=task.task_key + '-verification-report.json',
+        max_age=0
+    )
+    response.headers['Cache-Control'] = 'private, no-store'
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    return response
+
+
+@app.route('/admin/engineering/tasks/<task_key>/wsi-verification-report')
+@login_required
+def engineering_task_wsi_verification_report(task_key):
+    if current_user.role != 'admin':
+        abort(403)
+    task = ZhixuEngineeringTask.query.filter_by(
+        task_key=task_key, module_id='website_intelligence'
+    ).first()
+    if task is None or '[WSI复验结果]' not in str(task.description or ''):
+        abort(404)
+    verify_key = 'WSI-V-' + hashlib.sha256(task.task_key.encode('utf-8')).hexdigest()[:16].upper()
+    report_key = 'task-verifications/' + task.task_key + '/' + verify_key + '.json'
+    artifact = _wsi_artifact_file(report_key)
+    if not artifact:
+        abort(404)
+    response = send_from_directory(
+        artifact[0], artifact[1], mimetype='application/json',
+        as_attachment=True, download_name=task.task_key + '-verification-report.json',
+        max_age=0
+    )
+    response.headers['Cache-Control'] = 'private, no-store'
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    return response
+
+
+
+
 @app.route('/admin/website-intelligence/jobs/<int:job_id>/feature-gap-report')
 @login_required
 def website_intelligence_feature_gap_download(job_id):
@@ -4358,7 +4410,9 @@ def website_intelligence_sync_development_tasks(job_id):
             module_id='website_intelligence',
             priority=priority,
             status='proposed',
+            evidence_url=url_for('website_intelligence_results_page', job_id=job_id),
             acceptance_criteria=criteria_text,
+            evidence_url=url_for('website_intelligence_results_page', job_id=job_id),
             created_by=current_user.id,
             updated_by=current_user.id,
         ))
@@ -4496,10 +4550,70 @@ def engineering_task_transition_api(task_id):
         row.blocked_reason = ''
     row.updated_by = current_user.id
     row.updated_at = A.get_local_now()
+
+    # WSI verification gate: a WSI task cannot be marked deployed unless its
+    # source evidence is resolvable and an authorized verification run exists.
+    verification_job = None
+    if target == 'deployed' and row.module_id == 'website_intelligence':
+        source_match = re.search(r'采集任务：([A-Z0-9][A-Z0-9._-]{1,39})', row.description or '')
+        if not source_match:
+            db.session.rollback()
+            return jsonify(ok=False, error='wsi_source_capture_reference_missing',
+                           message='缺少原始采集任务编号，不能启动自动复验。'), 409
+        source_job = ZhixuWebsiteCaptureJob.query.filter_by(job_key=source_match.group(1)).first()
+        if source_job is None or source_job.status != 'succeeded' or source_job.target is None:
+            db.session.rollback()
+            return jsonify(ok=False, error='wsi_source_capture_unavailable',
+                           message='原始采集任务不存在或未成功，不能部署并跳过复验。'), 409
+        source_target = source_job.target
+        now = A.get_local_now()
+        if (not source_target.is_active or getattr(source_target, 'is_deleted', False)
+                or (source_target.authorization_expires_at and source_target.authorization_expires_at < now)):
+            db.session.rollback()
+            return jsonify(ok=False, error='wsi_target_authorization_unavailable',
+                           message='原网站授权已撤销或过期，请重新取得授权后复验。'), 409
+        verify_key = 'WSI-V-' + hashlib.sha256(row.task_key.encode('utf-8')).hexdigest()[:16].upper()
+        verification_job = ZhixuWebsiteCaptureJob.query.filter_by(job_key=verify_key).first()
+        if verification_job is None:
+            try:
+                allowed_prefixes = normalize_path_prefixes(json.loads(source_job.path_prefixes_json or '[]'))
+                source_page_match = re.search(r'来源页面：(https?://\S+)', row.description or '')
+                requested_url = source_page_match.group(1) if source_page_match else source_job.start_url
+                verify_url = normalize_capture_url(requested_url, source_target.origin, allowed_prefixes)
+            except (TypeError, ValueError):
+                verify_url = None
+            if not verify_url:
+                db.session.rollback()
+                return jsonify(ok=False, error='wsi_source_page_out_of_scope',
+                               message='原始来源页面不在当前授权路径范围内，不能自动复验。'), 409
+            verification_job = ZhixuWebsiteCaptureJob(
+                job_key=verify_key,
+                target_id=source_target.id,
+                created_by_id=current_user.id,
+                start_url=verify_url,
+                path_prefixes_json=json.dumps(allowed_prefixes, ensure_ascii=False),
+                max_pages=int(source_job.max_pages or 30),
+                max_depth=int(source_job.max_depth or 2),
+                probe_interactions=bool(source_job.probe_interactions),
+                screenshots_enabled=False,
+                demo_data_confirmed=True,
+                capture_modules_json=source_job.capture_modules_json or '["auto"]',
+                trigger_type='task_verify',
+                status='queued', progress_total=0, progress_completed=0,
+                attempt_count=0, created_at=now, updated_at=now
+            )
+            db.session.add(verification_job)
     db.session.commit()
     A.audit('transition', 'engineering', target=row.task_key,
-            detail='任务状态 %s -> %s；证据 %s' % (before, target, '已关联' if evidence else '沿用已有'))
-    return jsonify(ok=True, task_key=row.task_key, previous_status=before, status=target)
+            detail='任务状态 %s -> %s；证据 %s%s' % (
+                before, target, '已关联' if evidence else '沿用已有',
+                '；已排队网站复验 ' + verification_job.job_key if verification_job else ''
+            ))
+    return jsonify(
+        ok=True, task_key=row.task_key, previous_status=before, status=target,
+        verification_job=_wsi_job_payload(verification_job) if verification_job else None,
+        verification_queued=bool(verification_job),
+    )
 
 
 @app.route('/api/admin/engineering/risks', methods=['GET', 'POST'])
@@ -8687,6 +8801,88 @@ def _wsi_ext_redact(value, depth=0):
     return str(value)[:200]
 
 
+@app.route('/api/admin/website-intelligence/browser-capture-scope', methods=['GET'])
+@login_required
+def website_intelligence_browser_capture_scope_api():
+    """Return only the current admin's active path scope for a single HTTPS origin."""
+    if current_user.role != 'admin':
+        abort(403)
+    raw_origin = str(request.args.get('origin') or '').strip()
+    try:
+        parsed = urllib.parse.urlsplit(raw_origin)
+        if (
+            parsed.scheme != 'https' or not parsed.hostname or parsed.username or
+            parsed.password or parsed.path not in ('', '/') or parsed.query or
+            parsed.fragment or parsed.port not in (None, 443)
+        ):
+            raise ValueError('invalid_origin')
+        origin_value = 'https://' + parsed.hostname.lower()
+    except (ValueError, TypeError):
+        return jsonify(ok=False, error='invalid_origin'), 400
+    target = ZhixuWebsiteCaptureTarget.query.filter_by(
+        origin=origin_value, is_active=True
+    ).first()
+    if target is None:
+        return jsonify(ok=False, error='reference_origin_not_registered'), 404
+    now = A.get_local_now()
+    if target.authorization_expires_at and target.authorization_expires_at < now:
+        return jsonify(ok=False, error='reference_authorization_expired'), 403
+    try:
+        prefixes = normalize_path_prefixes(json.loads(target.path_prefixes_json or '[]'))
+    except (ValueError, TypeError):
+        return jsonify(ok=False, error='invalid_authorized_path_scope'), 500
+    return jsonify(
+        ok=True, origin=origin_value, path_prefixes=prefixes,
+        authorization_expires_at=(
+            target.authorization_expires_at.isoformat()
+            if target.authorization_expires_at else None
+        ),
+        max_pages=20,
+    ), 200
+
+
+@app.route('/api/admin/website-intelligence/browser-capture-scope', methods=['GET'])
+@login_required
+def website_intelligence_browser_capture_scope_api():
+    """Return only the current admin's active path scope for a single HTTPS origin."""
+    if current_user.role != 'admin':
+        abort(403)
+    raw_origin = str(request.args.get('origin') or '').strip()
+    try:
+        parsed = urllib.parse.urlsplit(raw_origin)
+        if (
+            parsed.scheme != 'https' or not parsed.hostname or parsed.username or
+            parsed.password or parsed.path not in ('', '/') or parsed.query or
+            parsed.fragment or parsed.port not in (None, 443)
+        ):
+            raise ValueError('invalid_origin')
+        origin_value = 'https://' + parsed.hostname.lower()
+    except (ValueError, TypeError):
+        return jsonify(ok=False, error='invalid_origin'), 400
+    target = ZhixuWebsiteCaptureTarget.query.filter_by(
+        origin=origin_value, is_active=True
+    ).first()
+    if target is None:
+        return jsonify(ok=False, error='reference_origin_not_registered'), 404
+    now = A.get_local_now()
+    if target.authorization_expires_at and target.authorization_expires_at < now:
+        return jsonify(ok=False, error='reference_authorization_expired'), 403
+    try:
+        prefixes = normalize_path_prefixes(json.loads(target.path_prefixes_json or '[]'))
+    except (ValueError, TypeError):
+        return jsonify(ok=False, error='invalid_authorized_path_scope'), 500
+    return jsonify(
+        ok=True, origin=origin_value, path_prefixes=prefixes,
+        authorization_expires_at=(
+            target.authorization_expires_at.isoformat()
+            if target.authorization_expires_at else None
+        ),
+        max_pages=20,
+    ), 200
+
+
+
+
 @app.route('/api/admin/website-intelligence/browser-captures', methods=['POST'])
 @login_required
 def website_intelligence_browser_capture_api():
@@ -8721,7 +8917,7 @@ def website_intelligence_browser_capture_api():
         return jsonify(ok=False, error='source_url_outside_authorized_scope'), 403
 
     allowed_fields = (
-        'headings', 'sections', 'controls', 'links', 'asset_metadata',
+        'headings', 'sections', 'controls', 'links', 'asset_metadata', 'dialogs', 'tabs', 'tab_panels', 'expanded',
         'viewport', 'document_height', 'design_tokens', 'capture_scope',
     )
     metadata = {
@@ -8732,7 +8928,7 @@ def website_intelligence_browser_capture_api():
     metadata = _wsi_ext_redact(metadata)
     if not isinstance(metadata, dict):
         return jsonify(ok=False, error='invalid_page_metadata'), 400
-    for field in ('headings', 'sections', 'controls', 'links', 'asset_metadata'):
+    for field in ('headings', 'sections', 'controls', 'links', 'asset_metadata', 'dialogs', 'tabs', 'tab_panels', 'expanded'):
         if field in metadata and not isinstance(metadata[field], list):
             return jsonify(ok=False, error='invalid_' + field), 400
 
@@ -8768,6 +8964,36 @@ def website_intelligence_browser_capture_api():
             item['href' if field == 'links' else 'url'] = clean
             safe_items.append(item)
         metadata[field] = safe_items
+
+    idempotency_key = str(data.get('idempotency_key') or '').strip()
+    browser_job_key = None
+    if idempotency_key:
+        if not re.fullmatch(r'[A-Fa-f0-9]{32}', idempotency_key):
+            return jsonify(ok=False, error='invalid_idempotency_key'), 400
+        browser_job_key = 'WSI-BROWSER-' + hashlib.sha256(
+            idempotency_key.encode('ascii')
+        ).hexdigest()[:20].upper()
+        existing = ZhixuWebsiteCaptureJob.query.filter_by(job_key=browser_job_key).first()
+        if existing is not None:
+            existing_page = ZhixuWebsiteCapturePage.query.filter_by(job_id=existing.id).first()
+            expected_hash = hashlib.sha256(source_url.encode('utf-8')).hexdigest()
+            if (existing.target_id != target.id or existing_page is None
+                    or existing_page.source_url_hash != expected_hash):
+                return jsonify(ok=False, error='idempotency_key_conflict'), 409
+            try:
+                existing_metadata = json.loads(existing_page.metadata_json or '{}')
+            except (TypeError, ValueError):
+                existing_metadata = {}
+            return jsonify(
+                ok=True, job_id=existing.id, job_key=existing.job_key,
+                page_count=1, status=existing.status,
+                results_url=url_for('website_intelligence_results_page', job_id=existing.id),
+                next_urls=[
+                    item.get('href') for item in existing_metadata.get('links', [])
+                    if isinstance(item, dict) and item.get('href')
+                ][:100],
+                idempotent_replay=True,
+            ), 200
 
     title = str(metadata.get('title') or page.get('title') or '')[:255]
     # Do not store arbitrary page body text, form values, cookies, browser storage or screenshots.
@@ -8806,7 +9032,7 @@ def website_intelligence_browser_capture_api():
             crawl_job_created = True
 
     row = ZhixuWebsiteCaptureJob(
-        job_key='WSI-BROWSER-' + secrets.token_hex(6).upper(),
+        job_key=browser_job_key or ('WSI-BROWSER-' + secrets.token_hex(6).upper()),
         target_id=target.id, created_by_id=current_user.id,
         start_url=source_url, path_prefixes_json=json.dumps(prefixes, ensure_ascii=False),
         max_pages=1, max_depth=0, probe_interactions=False,
