@@ -215,6 +215,11 @@ for _ in $(seq 1 90); do
 done
 [[ "$mysql_ready" == 1 ]] || { docker compose logs --tail=120 zhixu-mysql; fail "MySQL 未达到 healthy"; }
 docker compose build zhixu-web zhixu-wsi-worker
+
+log "应用网站智能采集中心自动版本监测数据库迁移"
+docker compose run --rm --no-deps zhixu-wsi-worker \
+  python ops/migrations/20261205_website_intelligence_v5.py
+
 # Stop old SQLite-backed workers before taking the one-time import snapshot.
 docker compose stop zhixu-web || true
 if [[ -s "$APP_DIR/data/instance/zhixu-ai.db" ]]; then
