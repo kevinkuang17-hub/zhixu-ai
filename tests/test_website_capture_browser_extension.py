@@ -982,5 +982,13 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertNotIn('dispatchEvent(', block)
 
 
+    def test_authenticated_extension_crawl_queues_navigation_landmark_routes(self):
+        source = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
+        self.assertIn("const navigationRoutes=(page.navigation||[]).flatMap", source)
+        self.assertIn("[...(page.links||[]),...navigationRoutes]", source)
+        self.assertIn("wsiNormalizeUrl", source)
+        self.assertIn("wsiInScope(url,state.origin,state.path_prefixes)", source)
+
+
 if __name__ == "__main__":
     unittest.main()
