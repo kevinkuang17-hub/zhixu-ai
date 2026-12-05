@@ -38,7 +38,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn('id="sessionCrawl" type="checkbox"', popup)
         self.assertIn('id="maxPages" type="number" min="1" max="100" value="20"', popup)
         self.assertNotIn('id="autoCrawl" type="checkbox" checked', popup)
-        self.assertIn('id="maxPages" type="number" min="1" max="100" value="30"', popup)
+        self.assertIn('id="maxPages" type="number" min="1" max="100" value="20"', popup)
         self.assertIn('id="maxDepth" type="number" min="0" max="5" value="3"', popup)
         self.assertIn('auto_crawl:autoCrawl,max_pages:maxPages,max_depth:maxDepth', script)
         self.assertNotIn("OurTeacher 页面", popup)
