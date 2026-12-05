@@ -574,6 +574,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  # Compatibility: keep publishing zhixu-ai-chrome-extension-v*.zip for the grading extension.
   build-chrome:
     name: Package Chrome extension
     needs: [validate, mysql-schema]
