@@ -20,9 +20,11 @@ class WebsiteIntelligenceVerificationReportUITests(unittest.TestCase):
         block = self.source[start:end]
         self.assertIn("@login_required", self.source[max(0, start - 140):start])
         self.assertIn("current_user.role != 'admin'", block)
+        self.assertIn("private, no-store", block)
         self.assertIn("_wsi_artifact_file", block)
         self.assertIn("engineering_task_wsi_verification_report", block)
         self.assertIn("website_intelligence_visual_compare_page", block)
+        self.assertIn("private, no-store", block)
 
     def test_acceptance_report_is_scoped_to_both_capture_job_keys(self):
         start = self.source.index("def website_intelligence_final_acceptance_report(")
