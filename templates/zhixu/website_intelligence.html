@@ -285,7 +285,7 @@
         const result=await api('/api/admin/website-intelligence/targets/'+targetId+'/monitor','POST',{
           enabled,interval_hours:intervalHours
         });
-        say(enabled?'自动版本监测已启用；首次检查将在 '+intervalHours+' 小时后执行。':'自动版本监测已关闭。',false);
+        say(enabled?'自动版本监测已启用；首次检查将在 '+intervalHours+' 小时后执行。':'自动版本监测已关闭；取消排队任务 '+(result.cancelled_jobs||0)+' 个，正在停止 '+(result.cancel_requested_jobs||0)+' 个执行中任务。',false);
         await refresh();
       }catch(error){say('保存监测设置失败：'+error.message,true);monitorButton.disabled=false;}
       return;
