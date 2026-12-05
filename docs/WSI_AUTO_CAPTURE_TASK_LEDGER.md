@@ -415,3 +415,5 @@ The user should not have to write a natural-language collection brief for ordina
 - Keep diagnostics read-only: no synthetic clicks, form submissions, credential access, storage reads or arbitrary page-script execution.
 - Add regression coverage for mixed React/Vue/unknown sites and summary aggregation.
 - CI and authorized multi-site runtime acceptance pending.
+
+- Results page now shows per-page framework evidence, routing-mode classification, app-mount detection and route-hint counts so operators can inspect unknown/mixed framework cases rather than relying only on site-wide totals.
