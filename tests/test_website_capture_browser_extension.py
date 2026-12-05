@@ -596,6 +596,12 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         for token in ("component_ref", "component_refs", "component_id", "...assetContext(e)"):
             self.assertIn(token, source)
 
+    def test_results_ui_displays_asset_to_component_relationships(self):
+        source = (ROOT / "templates" / "zhixu" / "website_intelligence_results.html").read_text(encoding="utf-8")
+        self.assertIn("关联页面组件：", source)
+        self.assertIn("asset.get('component_refs', [])[:8]", source)
+        self.assertIn("组件关联：未识别到明确的语义组件归属", source)
+
     def test_capture_report_exposes_asset_component_association(self):
         source = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")
         self.assertIn('"component_association": manifest.get("asset_component_summary")', source)
