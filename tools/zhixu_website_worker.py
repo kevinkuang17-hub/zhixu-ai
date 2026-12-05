@@ -564,7 +564,7 @@ def ingest_manifest(engine, job, worker_id, attempt_dir: Path, manifest: dict):
             source_hash = hashlib.sha256(source_url.encode("utf-8")).hexdigest()
             title = capture.redact_text(str(record.get("title") or ""))[:255]
             access_status = str(record.get("access_status") or "capture_failed")
-            if access_status not in {"captured", "capture_incomplete", "http_error", "robots_disallowed", "capture_failed"}:
+            if access_status not in {"captured", "capture_incomplete", "authentication_required", "http_error", "robots_disallowed", "capture_failed"}:
                 access_status = "capture_failed"
             if access_status == "captured":
                 assess_page_structural_quality(record)
@@ -611,7 +611,7 @@ def ingest_manifest(engine, job, worker_id, attempt_dir: Path, manifest: dict):
     )
     incomplete_count = sum(
         1 for item in records if isinstance(item, dict) and (
-            item.get("access_status") == "capture_incomplete"
+            item.get("access_status") in {"capture_incomplete", "authentication_required"}
             or (item.get("access_status") == "captured"
                 and assess_page_structural_quality(item).get("level") != "usable")
         )
