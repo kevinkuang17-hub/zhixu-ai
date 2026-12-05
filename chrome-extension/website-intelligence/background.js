@@ -195,7 +195,7 @@ async function wsiReadPage(tabId){
       return parts.join(" > ").slice(0,240);
     };
     const assetContext=e=>{
-      const scope=e.closest("figure,section,article,[role='region'],li")||e.parentElement;
+      const scope=e.closest("figure,section,article,main,header,footer,nav,aside,[role='region'],[role='main'],[role='complementary'],[role='tabpanel'],[role='list'],[role='group'],li")||e.parentElement;
       const heading=scope&&scope.querySelector("h1,h2,h3,h4,h5,h6,[role='heading']");
       const role=scope&&scope.getAttribute("role")||"";
       const componentId=scope?"component-"+assetElementPath(scope):"";
