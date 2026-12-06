@@ -1353,6 +1353,18 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         for token in ("idempotency_key", "idempotent_replay=True", "idempotency_key_conflict"):
             self.assertIn(token, source)
 
+    def test_browser_capture_concurrent_idempotency_race_returns_replay_not_server_error(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        start = source.index("def website_intelligence_browser_capture_api")
+        end = source.index("@app.route('/admin/website-intelligence", start)
+        block = source[start:end]
+        self.assertIn("except IntegrityError:", block)
+        self.assertIn("db.session.rollback()", block)
+        self.assertIn("raced_job = ZhixuWebsiteCaptureJob.query.filter_by(", block)
+        self.assertIn("raced_page.source_url_hash == expected_hash", block)
+        self.assertIn("idempotent_replay=True", block)
+        self.assertIn("capture_persistence_conflict", block)
+
 
 
     def test_extension_browser_capture_persists_dialog_and_tab_inventories(self):
