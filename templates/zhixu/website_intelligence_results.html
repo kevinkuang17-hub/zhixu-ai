@@ -114,7 +114,7 @@
           try{
             const response=await fetch(button.dataset.endpoint,{
               method:'POST',
-              headers:{'Content-Type':'application/json','X-CSRFToken':button.dataset.csrf},
+              headers:{'Content-Type':'application/json','X-CSRF-Token':button.dataset.csrf},
               credentials:'same-origin',
               body:JSON.stringify({url:button.dataset.url})
             });
