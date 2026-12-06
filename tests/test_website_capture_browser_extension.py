@@ -167,6 +167,9 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         block = source[start:end]
         self.assertIn("ZhixuWebsiteCaptureJob(", block)
         self.assertIn("ZhixuWebsiteCapturePage(", block)
+        self.assertIn("'crawl_context'", block)
+        self.assertIn("normalize_capture_url(parent_url, target.origin, prefixes)", block)
+        self.assertIn("'crawl_group': crawl_group", block)
         self.assertIn("engineering_task_key = 'WSI-DATA-'", block)
         self.assertIn("engineering_task_created = False", block)
         self.assertNotIn("crawl_job", block)
