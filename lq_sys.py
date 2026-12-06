@@ -3870,6 +3870,76 @@ def website_intelligence_delete_target_api(target_id):
     )
 
 
+@app.route('/api/admin/website-intelligence/intake', methods=['POST'])
+@login_required
+def website_intelligence_url_intake_api():
+    """Resolve an input URL against existing authorization and enqueue capture without client target IDs."""
+    if current_user.role != 'admin':
+        abort(403)
+    data = request.get_json(silent=True) or {}
+    raw_url = str(data.get('url') or '').strip()
+    if not raw_url or len(raw_url) > 2048 or any(ch.isspace() for ch in raw_url):
+        return jsonify(ok=False, error='invalid_url'), 400
+    try:
+        parsed = urllib.parse.urlsplit(raw_url)
+        if (parsed.scheme != 'https' or not parsed.hostname or parsed.username or
+                parsed.password or parsed.port not in (None, 443)):
+            raise ValueError('只支持 HTTPS 公网站点 URL。')
+        origin = normalize_origin('https://' + parsed.hostname.lower())
+        target = ZhixuWebsiteCaptureTarget.query.filter_by(
+            origin=origin, is_deleted=False
+        ).first()
+        if target is None:
+            return jsonify(ok=False, error='authorization_required',
+                           notice='该网站尚未登记授权。请先由管理员确认站点所有权/访问授权及路径范围。'), 409
+        if not target.is_active:
+            return jsonify(ok=False, error='target_not_active'), 403
+        now = A.get_local_now()
+        if target.authorization_expires_at and target.authorization_expires_at < now:
+            return jsonify(ok=False, error='authorization_expired'), 403
+        prefixes = normalize_path_prefixes(json.loads(target.path_prefixes_json or '[]'))
+        start_url = normalize_capture_url(raw_url, target.origin, prefixes)
+        max_pages, max_depth = validate_job_limits(
+            data.get('max_pages', 100), data.get('max_depth', 5))
+        capture_modules = _wsi_capture_modules(data.get('capture_modules'))
+    except (ValueError, TypeError) as exc:
+        return jsonify(ok=False, error=str(exc)), 400
+    if data.get('demo_data_confirmed') is not True:
+        return jsonify(ok=False, error='demo_data_confirmation_required'), 400
+
+    # Idempotent intake: repeated submits while the same URL is queued/running
+    # return the existing job instead of flooding the MySQL worker queue.
+    existing = ZhixuWebsiteCaptureJob.query.filter(
+        ZhixuWebsiteCaptureJob.target_id == target.id,
+        ZhixuWebsiteCaptureJob.start_url == start_url,
+        ZhixuWebsiteCaptureJob.status.in_(('queued', 'running')),
+    ).order_by(ZhixuWebsiteCaptureJob.id.desc()).first()
+    if existing:
+        return jsonify(ok=True, reused=True, job=_wsi_job_payload(existing),
+                       notice='相同入口已有任务正在排队或执行，已复用现有任务。'), 200
+
+    row = ZhixuWebsiteCaptureJob(
+        job_key='WSI-' + secrets.token_hex(8).upper(),
+        target_id=target.id, created_by_id=current_user.id,
+        start_url=start_url,
+        path_prefixes_json=json.dumps(prefixes, ensure_ascii=False),
+        max_pages=max_pages, max_depth=max_depth,
+        probe_interactions=data.get('probe_interactions') is True,
+        screenshots_enabled=data.get('screenshots_enabled') is True,
+        demo_data_confirmed=True,
+        capture_modules_json=json.dumps(capture_modules, ensure_ascii=False),
+        status='queued', progress_total=0, progress_completed=0,
+        attempt_count=0, created_at=now, updated_at=now,
+    )
+    db.session.add(row)
+    db.session.commit()
+    A.audit('create', 'website_capture_job', target=row.job_key,
+            detail='URL 自动识别入口创建采集任务；目标 %s；最多 %s 页；发现深度 %s' %
+            (target.origin, max_pages, max_depth))
+    return jsonify(ok=True, reused=False, job=_wsi_job_payload(row),
+                   notice='URL 已匹配系统授权范围，任务已进入 MySQL 队列，由 Worker 自动执行。'), 201
+
+
 @app.route('/api/admin/website-intelligence/jobs', methods=['GET', 'POST'])
 @login_required
 def website_intelligence_jobs_api():
