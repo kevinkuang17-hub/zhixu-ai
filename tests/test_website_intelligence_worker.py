@@ -27,7 +27,7 @@ class WebsiteIntelligenceWorkerTests(unittest.TestCase):
                         "asset_metadata": [{"asset_type": "image"}, {"asset_type": "font"}],
                     },
                     {
-                        "source_url": "https://example.test/archive",
+                        "source_url": "https://example.test/archive?access_token=secret-value",
                         "title": "Archive",
                         "access_status": "authentication_required",
                     },
@@ -299,6 +299,7 @@ class WebsiteIntelligenceWorkerTests(unittest.TestCase):
         self.assertFalse(plan["authorization_scope_changed"])
         self.assertEqual([], plan["automatic_actions_taken"])
         self.assertNotIn("private", str(gaps))
+        self.assertNotIn("secret-value", str(gaps))
 
     def test_capture_plan_never_recommends_bypassing_robots_or_authorization_scope(self):
         report = worker.build_capture_report(
