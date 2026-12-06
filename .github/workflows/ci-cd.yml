@@ -106,7 +106,7 @@ jobs:
           test -s tools/migrate_legacy_sqlite_to_mysql.py
           test -s ops/prepare-mysql.sh
       - name: Validate operational shell scripts
-        run: bash -n ops/zhixu-deploy-root.sh ops/setup-github-deploy.sh ops/zhixu-backup.sh ops/prepare-mysql.sh
+        run: bash -n ops/zhixu-deploy-root.sh ops/setup-github-deploy.sh ops/zhixu-backup.sh ops/prepare-mysql.sh ops/verify-wsi-production.sh
       - name: Validate MySQL Compose configuration
         run: |
           cp .env.example .env
