@@ -39,7 +39,7 @@ class _FixtureHandler(BaseHTTPRequestHandler):
             self._send(200, "image/svg+xml", b'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><rect width="24" height="24" fill="blue"/></svg>')
             return
         if path == "/":
-            html = f"""<!doctype html><html><head><title>Reference Home</title>
+            html = """<!doctype html><html><head><title>Reference Home</title>
               <meta name="viewport" content="width=device-width, initial-scale=1">
               <style>body{font-family:Arial} .wide{width:1200px} @media(max-width:600px){.wide{width:100%}}</style>
               <script>
@@ -62,9 +62,10 @@ class _FixtureHandler(BaseHTTPRequestHandler):
                 <h2>Growth details</h2><p>Observed dialog content.</p></section>
               <a href="/pets/">Pets</a>
               <a href="/sitemap-only/">Sitemap page</a>
-              <a href="{second_origin}/catalog/">Second authorized site</a>
+              <a href="__SECOND_ORIGIN__/catalog/">Second authorized site</a>
               <a href="http://example.org/not-authorized/">Out of scope</a>
               </main></body></html>"""
+            html = html.replace("__SECOND_ORIGIN__", self.second_origin)
             self._send(200, "text/html; charset=utf-8", html.encode())
             return
         if path in ("/pets/", "/sitemap-only/", "/spa-route/"):
