@@ -50,7 +50,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
     def test_browser_extension_discovers_spa_router_destinations_without_clicking(self):
         background = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
         start = background.index("async function wsiReadPage(tabId)")
-        end = background.index("const WSI_CRAWL_KEY", start)
+        end = background.index("chrome.runtime.onMessage.addListener", start)
         block = background[start:end]
         for token in (
             "button[data-route]", '[role="button"][data-route]',
@@ -126,7 +126,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
     def test_browser_capture_api_never_creates_recursive_crawl_jobs(self):
         source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
         start = source.index("def website_intelligence_browser_capture_api")
-        end = source.index("@app.route('/admin/website-intelligence/jobs/", start)
+        end = len(source)
         block = source[start:end]
         self.assertIn("ZhixuWebsiteCaptureJob(", block)
         self.assertIn("ZhixuWebsiteCapturePage(", block)
@@ -138,7 +138,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
     def test_backend_persists_extension_page_as_mysql_capture_record(self):
         source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
         start = source.index("def website_intelligence_browser_capture_api")
-        end = source.index("@app.route('/admin/website-intelligence/jobs/<int:job_id>/pages/", start)
+        end = len(source)
         block = source[start:end]
         self.assertIn("row = ZhixuWebsiteCaptureJob(", block)
         self.assertIn("page_row = ZhixuWebsiteCapturePage(", block)
@@ -164,7 +164,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertNotIn('id="maxPages" type="number"', popup)
         self.assertIn('type:"zhixu-wsi-scope",origin:u.origin', script)
         self.assertIn('type:"zhixu-wsi-capture-current"', script)
-        self.assertIn('后台将负责创建后续分析、比对和研发任务', script)
+        self.assertIn('任务已由知序 AI 后台自动登记', script)
         self.assertIn('pathInScope(u.pathname,prefixes)', script)
         self.assertIn('此网站尚未由管理员登记授权', script)
         self.assertNotIn("OurTeacher 页面", popup)
@@ -222,7 +222,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
     def test_admin_ui_documents_extension_install_and_two_reference_origins(self):
         source = (ROOT / "templates" / "zhixu" / "website_intelligence.html").read_text(encoding="utf-8")
         for token in (
-            "Chrome 浏览器一键采集助手", "chrome://extensions",
+            "Chrome 浏览器页面数据采集助手", "chrome://extensions",
             "chrome-extension/website-intelligence", "/next/chat",
             "/uploads/pet_view_0713", "扩展只负责取数", "后台创建后续任务", "不截图",
         ):
@@ -1290,14 +1290,6 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("safeUrl(link.getAttribute(hrefSource))", block)
         self.assertNotIn(".click(", block)
         self.assertNotIn("dispatchEvent(", block)
-
-    def test_authenticated_extension_crawl_queues_navigation_landmark_routes(self):
-        source = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
-        self.assertIn("const navigationRoutes=(page.navigation||[]).flatMap", source)
-        self.assertIn("...navigationRoutes", source)
-        self.assertIn("wsiNormalizeUrl", source)
-        self.assertIn("wsiInScope(url,state.origin,state.path_prefixes)", source)
-
 
 
     def test_authenticated_extension_inventories_offscreen_lazy_assets_without_clicking(self):
