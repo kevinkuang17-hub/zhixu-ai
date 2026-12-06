@@ -1428,6 +1428,11 @@ def _asset_component_summary(records: list[dict]) -> dict:
                 entry = component_index.setdefault(key, {
                     "source_url": page_url,
                     "component_id": component_id,
+                    "component_node_index": ref.get("component_node_index"),
+                    "component_tag": str(ref.get("component_tag") or "")[:40],
+                    "component_role": str(ref.get("component_role") or "")[:40],
+                    "component_class_hint": str(ref.get("component_class_hint") or "")[:100],
+                    "component_bounds": ref.get("component_bounds") if isinstance(ref.get("component_bounds"), dict) else {},
                     "component_type": str(ref.get("component_type") or "unknown")[:40],
                     "component_label": str(ref.get("component_label") or "")[:120],
                     "component_heading": str(ref.get("component_heading") or "")[:120],
