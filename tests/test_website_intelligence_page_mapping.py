@@ -24,6 +24,7 @@ class WebsiteIntelligencePageMappingTests(unittest.TestCase):
             {
                 "source_url": "https://zhixu.example/student/pet",
                 "title": "Student pet",
+                "access_status": "captured",
                 "headings": [{"text": "Student pet"}],
             },
         ]}
@@ -131,7 +132,7 @@ class WebsiteIntelligencePageMappingTests(unittest.TestCase):
         self.assertIn('engine.dialect.name != "mysql"', migration)
         self.assertIn('not version.startswith("8.")', migration)
         self.assertIn("migration_v6_module.upgrade(engine)", workflow)
-        self.assertIn("ZhixuWebsiteCaptureMapping)", source.split("from lq_models import (", 1)[1].split(")", 1)[0])
+        self.assertIn("ZhixuWebsiteCaptureMapping", source.split("from lq_models import (", 1)[1].split(")", 1)[0])
         self.assertIn("website_intelligence_page_mapping_page", results)
         self.assertIn("ops/migrations/20261206_website_intelligence_v6.py", deploy)
         self.assertIn("ops/migrations/20261206_website_intelligence_v6.py", manage)
