@@ -4411,7 +4411,8 @@ def website_intelligence_results_page(job_id):
             'headings': 'headings', 'sections': 'sections',
             'navigation': 'navigation', 'controls': 'controls',
             'assets': 'asset_metadata', 'links': 'links',
-            'design_tokens': 'design_tokens', 'content_modules': 'content_modules',
+            'design_tokens': 'design_tokens', 'layout_tree': 'layout_tree',
+            'content_modules': 'content_modules',
         }
         for original_page in rows:
             recaptured_page = latest_by_hash.get(original_page.source_url_hash)
