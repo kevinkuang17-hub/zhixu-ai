@@ -251,3 +251,8 @@ Track each feature independently as `coded`, `CI passed`, `merged`, `deployed`, 
 ### 2026-12-06 WSI-38 — explainable page mapping
 
 The page mapping view now displays up to three deterministic path/title candidates for each unmapped source page. It displays the match basis and score, but does not persist any suggestion automatically. An administrator must explicitly confirm a candidate through the existing CSRF-protected route; the existing MySQL one-to-one constraints and audit log remain authoritative. Manual mapping is still available for ambiguous or semantically different routes.
+
+
+### 2026-12-06 WSI-39 — SPA route identity correctness
+
+The extension waits for the exact expected URL to remain stable for 1.2 seconds before reading a page, including same-document hash navigation. The backend retains safe `#/route` and `#!/route` values as distinct page identities after validating the outer HTTPS page against the registered origin and path prefixes. Ordinary anchors are dropped; sensitive route query parameters, traversal paths and likely record-ID routes are rejected. Cross-site matching now distinguishes different SPA routes.
