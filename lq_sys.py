@@ -4073,8 +4073,6 @@ def website_intelligence_recapture_gap_api(job_id):
         target_prefixes = normalize_path_prefixes(json.loads(target.path_prefixes_json or '[]'))
         normalize_capture_url(requested_normalized, target.origin, target_prefixes)
         source_prefixes = normalize_path_prefixes(json.loads(source_job.path_prefixes_json or '[]'))
-        if not set(source_prefixes).issubset(set(target_prefixes)):
-            return jsonify(ok=False, error='source_scope_exceeds_current_target_scope'), 403
         modules = _wsi_capture_modules(json.loads(source_job.capture_modules_json or '["auto"]'))
     except (TypeError, ValueError, json.JSONDecodeError) as exc:
         return jsonify(ok=False, error='invalid_current_authorization_scope'), 403
