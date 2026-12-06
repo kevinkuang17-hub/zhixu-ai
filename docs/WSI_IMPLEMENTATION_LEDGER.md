@@ -114,3 +114,9 @@
 - 需要验证 MySQL 8 并发领取、租约过期恢复、重复提交幂等、授权撤销、取消和失败重试。
 - 只有部署、健康检查、真实任务/页面记录和授权站点采集全部有证据，才允许标记“最终交付完成”。
 
+### SPA 路由发现补强（2026-12-06）
+- 已将观察到的同源 SPA History 路由转移纳入常规递归采集 frontier，统一经过 URL 规范化、授权 origin/path、最大深度、页面上限和去重检查；不符合范围的路由不会派发。
+- 页面报告记录 `queued_route_count`，页面 JSON 与 manifest 保持一致。
+- 新增测试 `test_reference_capture_queues_observed_spa_routes_through_authorized_frontier`。
+- 相关提交：`f6d7f3b37cb2437eade032824f63190825effc4f`、`ff854d9432d384fb6c82db099a22b88cb8ffe120`、`671109e7665d088db5b74d4719511a430fb28fec`；等待最新 CI 完成后更新验收状态。
+
