@@ -170,7 +170,11 @@ class ReferenceSiteCaptureBrowserE2ETests(unittest.TestCase):
                         for dialog in state.get("dialogs", [])
                     )
                     for state in root.get("captured_states") or []
-                )
+                ),
+                json.dumps({
+                    "interaction_inventory": root.get("interaction_inventory"),
+                    "captured_states": root.get("captured_states"),
+                }, ensure_ascii=False),
             )
             self.assertGreaterEqual(
                 manifest["discovery_summary"]["frontier_audit"]["rejected"].get("out_of_scope", 0),
