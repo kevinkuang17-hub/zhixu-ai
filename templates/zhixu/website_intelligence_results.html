@@ -53,6 +53,33 @@
     </div>
   </section>
 
+  {% if parent_job or child_jobs %}
+  <section class="wsi-page" id="wsi-recapture-lineage">
+    <div class="wsi-page-head">
+      <div>
+        <h3>定向补采任务关联</h3>
+        <div class="wsi-result-muted">保留原始采集与后续单页补采之间的来源关系；补采结果不会覆盖原始快照。</div>
+      </div>
+      <span class="wsi-pill">来源链路</span>
+    </div>
+    {% if parent_job %}
+    <div class="wsi-result-muted" style="margin-top:8px">本任务来源于：<a href="{{ url_for('website_intelligence_results_page', job_id=parent_job.id) }}">{{ parent_job.job_key }}</a> · {{ parent_job.status }}</div>
+    {% endif %}
+    {% if child_jobs %}
+    <div class="wsi-section-title">由本任务创建的补采任务（{{ child_jobs|length }}）</div>
+    <ul class="wsi-list">
+      {% for child in child_jobs %}
+      <li>
+        <a href="{{ url_for('website_intelligence_results_page', job_id=child.id) }}">{{ child.job_key }}</a>
+        <span class="wsi-pill">{{ {'queued':'排队中','running':'执行中','succeeded':'已完成','failed':'失败','cancelled':'已取消'}.get(child.status, child.status) }}</span>
+        <span class="wsi-result-muted">{{ child.start_url }} · {{ child.created_at or '' }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </section>
+  {% endif %}
+
   {% set next_plan = (capture_report or {}).get('next_capture_plan', {}) %}
   {% if next_plan %}
   <section class="wsi-page">
