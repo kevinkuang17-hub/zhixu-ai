@@ -207,12 +207,16 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("metadata['asset_component_summary']", block)
         self.assertIn("_derive_content_modules(metadata)", block)
         self.assertIn("_derive_structural_understanding(metadata, source_url)", block)
+        self.assertIn("_derive_layout_tree(metadata)", block)
+        self.assertIn("metadata['layout_tree']", block)
         self.assertIn("'navigation'", block)
         self.assertIn("'dom_elements'", block)
         self.assertNotIn("ourteacher", block.casefold())
         results = (ROOT / "templates" / "zhixu" / "website_intelligence_results.html").read_text(encoding="utf-8")
         self.assertIn("page_archetypes", results)
         self.assertIn("content_modules", results)
+        self.assertIn("页面布局树与计算样式", results)
+        self.assertIn("visible_dom_layout_tree_v1", (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8"))
 
     def test_extension_has_one_shared_capture_channel_without_legacy_duplicate(self):
         background = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
