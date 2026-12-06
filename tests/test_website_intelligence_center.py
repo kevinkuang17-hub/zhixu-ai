@@ -108,8 +108,19 @@ class WebsiteIntelligencePolicyTests(unittest.TestCase):
         self.assertIn("不会自动扩大范围", template)
         self.assertIn("function safePlanUrl", template)
         self.assertIn("clean.searchParams.delete(key)", template)
-        self.assertIn("screenshots_enabled:false", template)
+        self.assertIn('name="screenshots_enabled" type="checkbox"', template)
+        self.assertIn("screenshots_enabled:data.get('screenshots_enabled')==='on'", template)
+        self.assertIn("max_pages:pages,max_depth:depth", template)
+        self.assertIn("value='/'", template)
         self.assertNotIn("fetch(url.href", template)
+
+    def test_url_first_plan_defaults_to_full_origin_and_bounded_deep_discovery(self):
+        template = (ROOT / "templates" / "zhixu" / "website_intelligence.html").read_text(encoding="utf-8")
+        self.assertIn('name="max_pages" type="number" min="1" max="100" value="100"', template)
+        self.assertIn('name="max_depth" type="number" min="0" max="5" value="5"', template)
+        self.assertIn("value='/';", template)
+        self.assertIn("不同子域名需分别登记授权", template)
+        self.assertIn("不会把部分采集伪装成全站完成", template)
 
     def test_capture_results_template_uses_application_csrf_context(self):
         template = (ROOT / "templates" / "zhixu" / "website_intelligence_results.html").read_text(encoding="utf-8")
