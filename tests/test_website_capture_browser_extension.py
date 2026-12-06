@@ -19,6 +19,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("scripting", manifest["permissions"])
         self.assertIn("storage", manifest["permissions"])
         self.assertIn("alarms", manifest["permissions"])
+        self.assertEqual(["https://*/*"], manifest["optional_host_permissions"])
         self.assertEqual(["https://portal.aikstar.com/*"], manifest["host_permissions"])
         self.assertEqual("background.js", manifest["background"]["service_worker"])
 
@@ -36,6 +37,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
             "portalGetCaptureScope(state.scope.origin)",
             "wsiUrlAllowed(item.url,liveScope)",
             "wsiIdempotencyKey", "zhixu-wsi-start-crawl",
+            "chrome.permissions.request",
         ):
             self.assertIn(token, background)
         for token in ("zhixu-wsi-start-crawl", "demo_data_confirmed:true", "authorization_confirmed:true"):
