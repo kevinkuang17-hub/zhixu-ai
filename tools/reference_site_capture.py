@@ -1599,6 +1599,26 @@ def _layout_signature(record: dict) -> str:
             key: (record.get("design_tokens") or {}).get(key)
             for key in ("body_font", "body_size", "body_background", "main_width")
         },
+        "responsive_layout": [
+            {
+                "width": (item.get("viewport") or {}).get("width"),
+                "height": (item.get("viewport") or {}).get("height"),
+                "horizontal_overflow": bool(item.get("horizontal_overflow")),
+                "components": [
+                    {
+                        key: component.get(key)
+                        for key in (
+                            "tag", "role", "class_hint", "display", "flex_direction",
+                            "grid_template_columns", "gap",
+                        )
+                    }
+                    for component in (item.get("components") or [])[:100]
+                    if isinstance(component, dict)
+                ],
+            }
+            for item in ((record.get("responsive_layout") or {}).get("snapshots") or [])[:3]
+            if isinstance(item, dict)
+        ],
     }
     raw = json.dumps(projection, ensure_ascii=False, sort_keys=True)
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
