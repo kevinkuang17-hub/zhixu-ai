@@ -79,7 +79,9 @@ def normalize_discovery_url(url: str) -> str:
 
 def spa_route_event_url(base_url: str, route_event: dict) -> str:
     """Convert one observed same-origin SPA route event into a canonical crawl URL."""
-    route_path = str((route_event or {}).get("to") or "").strip()
+    if not isinstance(route_event, dict):
+        raise ValueError("invalid_spa_route_event")
+    route_path = str(route_event.get("to") or "").strip()
     if (
         not route_path.startswith("/")
         or route_path.startswith("//")
