@@ -126,7 +126,7 @@ class WebsiteIntelligenceWorkerTests(unittest.TestCase):
             checkpoint_dir = Path(temp) / job["job_key"]
             checkpoint_dir.mkdir()
             (checkpoint_dir / "checkpoint.json").write_text(json.dumps({
-                "scope": {"start_url": "https://example.test/", "max_pages": 100, "max_depth": 5},
+                "scope": {"start_url": "https://example.test/", "allowed_origins": ["https://example.test"], "path_prefixes": ["/"], "max_pages": 100, "max_depth": 5},
                 "queue": [["https://example.test/next", 2, "https://example.test/"]],
                 "frontier_audit": {"candidate_count": 1, "queued_count": 1},
             }), encoding="utf-8")
