@@ -1520,3 +1520,43 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
             "row.lease_expires_at = None",
         ):
             self.assertIn(token, block)
+
+
+    def test_backend_browser_queue_derives_bounded_authorized_child_tasks(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        self.assertIn("def website_intelligence_browser_capture_task_next_api", source)
+        start = source.index("def website_intelligence_browser_capture_api")
+        end = source.index("engineering_task_key = 'WSI-DATA-'", start)
+        block = source[start:end]
+        for token in (
+            "context = metadata.get('crawl_context')",
+            "'max_pages': 1, 'max_depth': 0, 'referrer_url': ''",
+            "group_prefix = 'X' + context['crawl_group'] + '-'",
+            "created_count < context['max_pages'] - 1",
+            "trigger_type='browser_extension'",
+            "parent_job_id=row.id",
+            "data.get('task_key')",
+            "row.status = 'succeeded'",
+        ):
+            self.assertIn(token, block)
+
+    def test_extension_consumes_backend_queue_instead_of_discovering_links(self):
+        source = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
+        self.assertIn("async function portalClaimBrowserTask(crawlGroup)", source)
+        self.assertIn("/api/admin/website-intelligence/browser-capture-tasks/next?crawl_group=", source)
+        start = source.index("async function wsiProcessNextCrawlPage")
+        end = source.index("async function wsiStopAuthenticatedCrawl", start)
+        block = source[start:end]
+        self.assertIn("await portalClaimBrowserTask(state.session_id)", block)
+        self.assertIn("task_key:task.job_key", block)
+        self.assertNotIn("state.queue.push", block)
+        self.assertNotIn("page.links", block)
+
+    def test_worker_does_not_claim_browser_extension_tasks(self):
+        source = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")
+        start = source.index("def claim_next_job")
+        end = source.index("def update_progress", start)
+        self.assertIn("COALESCE(j.trigger_type, 'manual') <> 'browser_extension'", source[start:end])
+
+if __name__ == "__main__":
+    unittest.main()
