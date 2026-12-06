@@ -70,7 +70,8 @@ chrome.runtime.sendMessage({type:"zhixu-wsi-crawl-status"}).then(result=>{
   const state=result&&result.state;
   if(!state){$("crawlStatus").textContent="暂无递归采集任务";$("stop").disabled=true;return;}
   $("crawlStatus").textContent="最近任务："+state.status+"；已提交 "+state.processed+"/"+state.max_pages+
-    " 页；待采集 "+state.queue_count+" 页"+(state.error?"；"+state.error:"");
+    " 页；待采集 "+state.queue_count+" 页；自动重试 "+(state.retry_count||0)+" 次"+
+    (state.last_error?"；最近错误："+state.last_error:"")+(state.error?"；"+state.error:"");
   $("stop").disabled=state.status!=="running";
 }).catch(()=>{$("crawlStatus").textContent="暂时无法读取递归任务状态";$("stop").disabled=true;});
 
