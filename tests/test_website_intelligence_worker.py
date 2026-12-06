@@ -252,6 +252,52 @@ class WebsiteIntelligenceWorkerTests(unittest.TestCase):
         self.assertEqual([], plan["automatic_actions_taken"])
         self.assertNotIn("https://", str(plan))
 
+    def test_capture_plan_lists_page_level_missing_evidence_and_preserves_scope(self):
+        report = worker.build_capture_report(
+            {"job_key": "WSI-GAPS", "target_origin": "https://example.test"},
+            {
+                "records": [
+                    {
+                        "access_status": "captured",
+                        "source_url": "https://example.test/home",
+                        "title": "Home",
+                        "headings": ["Home"],
+                        "sections": [{"heading": "Hero"}],
+                        "navigation": [],
+                        "controls": [],
+                        "asset_metadata": [{"kind": "image"}],
+                        "links": [],
+                        "design_tokens": {},
+                        "content_modules": ["Home"],
+                    },
+                    {
+                        "access_status": "captured",
+                        "source_url": "https://example.test/archive",
+                        "title": "Archive",
+                        "headings": [],
+                        "sections": [],
+                        "navigation": [],
+                        "controls": [],
+                        "asset_metadata": [],
+                        "links": [],
+                        "design_tokens": {},
+                        "content_modules": [],
+                    },
+                    {"access_status": "authentication_required", "source_url": "https://example.test/private"},
+                ],
+            },
+        )
+        plan = report["next_capture_plan"]
+        gaps = plan["evidence_gap_pages"]
+        self.assertEqual(1, plan["evidence"]["pages_with_evidence_gaps"])
+        self.assertEqual(1, plan["evidence"]["missing_evidence_counts"]["headings"])
+        self.assertEqual(1, len(gaps))
+        self.assertEqual("https://example.test/archive", gaps[0]["url"])
+        self.assertIn("fill_evidence_gaps", {item["code"] for item in plan["recommendations"]})
+        self.assertFalse(plan["authorization_scope_changed"])
+        self.assertEqual([], plan["automatic_actions_taken"])
+        self.assertNotIn("private", str(gaps))
+
     def test_capture_plan_never_recommends_bypassing_robots_or_authorization_scope(self):
         report = worker.build_capture_report(
             {"job_key": "WSI-SCOPE", "target_origin": "https://example.test"},
@@ -277,7 +323,7 @@ class WebsiteIntelligenceWorkerTests(unittest.TestCase):
         report = worker.build_capture_report(
             {"job_key": "WSI-CLEAN", "target_origin": "https://example.test"},
             {
-                "records": [{"access_status": "captured"}],
+                "records": [{"access_status": "captured", "headings": ["Home"], "sections": [{"heading": "Hero"}], "navigation": ["Main"], "controls": ["Open"], "asset_metadata": [{"kind": "image"}], "links": ["/archive"], "design_tokens": {"font": "system"}, "content_modules": ["Home"]}],
                 "discovery_summary": {
                     "frontier_audit": {"candidate_count": 1, "queued_count": 1, "rejected": {}},
                     "limits": {"max_pages": 30, "max_depth": 2},
