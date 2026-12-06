@@ -77,6 +77,27 @@ def normalize_discovery_url(url: str) -> str:
     return clean + "#" + hashbang_prefix + safe_route
 
 
+def spa_route_event_url(base_url: str, route_event: dict) -> str:
+    """Convert one observed same-origin SPA route event into a canonical crawl URL."""
+    route_path = str((route_event or {}).get("to") or "").strip()
+    if (
+        not route_path.startswith("/")
+        or route_path.startswith("//")
+        or len(route_path) > 500
+        or any(ord(char) < 32 for char in route_path)
+        or "\\\\" in route_path
+    ):
+        raise ValueError("invalid_spa_route_path")
+    base = urlparse(base_url)
+    if base.scheme not in ("http", "https") or not base.netloc:
+        raise ValueError("invalid_spa_route_base")
+    candidate = urlunparse((base.scheme, base.netloc, route_path, "", "", ""))
+    canonical = normalize_discovery_url(candidate)
+    if origin(canonical) != origin(base_url):
+        raise ValueError("cross_origin_spa_route")
+    return canonical
+
+
 def redact_route_url(url: str) -> str:
     """Keep safe SPA route shape while masking likely record IDs and sensitive parameters."""
     clean = normalize_discovery_url(url)
