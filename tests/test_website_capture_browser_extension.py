@@ -851,6 +851,22 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("url.hash.split('?')[0]", source)
         self.assertNotIn("document.querySelector('button').click()", source)
 
+    def test_reference_capture_queues_observed_spa_routes_through_authorized_frontier(self):
+        source = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
+        for token in (
+            'observed.get("spa_route_transitions", {}).get("events")',
+            'route_event.get("to")',
+            'route_path.startswith("/")',
+            'route_path.startswith("//")',
+            'urlunparse((\n                        route_base.scheme, route_base.netloc, route_path',
+            'discovered_links.append({',
+            '"source": "spa_runtime"',
+            'enqueue_discovered(\n                            target, depth + 1, url, source',
+            '"queued_route_count"',
+            'json.dumps(observed, ensure_ascii=False, indent=2)',
+        ):
+            self.assertIn(token, source)
+
 
         from tools.reference_site_capture import _detect_authentication_wall
         login = _detect_authentication_wall(
