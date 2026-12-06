@@ -56,13 +56,13 @@
   </div>
   <section class="wsi-panel mt-3">
     <h3>URL 自动识别与采集计划</h3>
-    <p class="wsi-help">输入网站入口 URL，系统先解析域名、路径并核对授权登记和路径白名单；授权通过后才创建采集任务。页面栏目、功能模块、导航、页面层级和资源清单会在实际采集后根据页面证据自动生成，不需要填写自然语言需求，也不使用 OurTeacher 固定模块模板。</p>
+    <p class="wsi-help">输入一个网站入口 URL，系统在授权后自动读取 sitemap、导航和站内链接，逐层发现同源页面，并提取页面版式、布局结构、字体/颜色/尺寸设计参数、组件、导航、控件、弹窗状态及资源清单。无需逐页输入 URL，也无需填写自然语言采集需求。单次任务最多采集 100 页、发现深度最多 5；系统会报告页面上限、深度边界和未完成页面，不会把部分采集伪装成全站完成。不同子域名需分别登记授权。</p>
     <p class="wsi-help">首批验收参考入口：OurTeacher 宠物首页 <code>/next/chat</code>、成长档案 <code>/uploads/pet_view_0713</code>。这些仅是验收样例；其他网站同样使用本引擎，按各自页面内容动态识别。</p>
     <form id="wsi-plan-form" class="wsi-form">
       <label>目标网站入口 URL<input name="site_url" type="url" placeholder="https://www.example.com/" required maxlength="2048"></label>
       <div class="wsi-row">
-        <label>计划页面上限<input name="max_pages" type="number" min="1" max="100" value="30" required></label>
-        <label>发现深度（入口页为第 1 级，0=仅入口）<input name="max_depth" type="number" min="0" max="5" value="3" required></label>
+        <label>计划页面上限<input name="max_pages" type="number" min="1" max="100" value="100" required></label>
+        <label>发现深度（入口页为第 1 级，0=仅入口）<input name="max_depth" type="number" min="0" max="5" value="5" required></label>
       </div>
       <label class="wsi-check"><input name="probe_interactions" type="checkbox"><span>授权测试环境中探测低风险交互状态（标签页、折叠、声明式弹窗）。不会执行购买、兑换、提交、删除或游戏操作。</span></label>
       <label class="wsi-check"><input name="demo_data_confirmed" type="checkbox" required><span>确认本次授权采集范围不包含真实学生、家长或教师个人信息；截图默认关闭。</span></label>
@@ -268,11 +268,13 @@
       if(!existingTarget){
         pendingAutoPlan={url:url.href,max_pages:pages,max_depth:depth,probe_interactions:data.get('probe_interactions')==='on'};
         document.querySelector('#wsi-target-form [name="origin"]').value=url.origin;
-        document.querySelector('#wsi-target-form [name="path_prefixes"]').value=url.pathname&&url.pathname!=='/'?url.pathname:'/';
+        // New-site full-domain crawl is opt-in through the authorization form below.
+        // Existing registrations are never widened automatically.
+        document.querySelector('#wsi-target-form [name="path_prefixes"]').value='/';
         document.querySelector('#wsi-target-form [name="initial_start_url"]').value=url.href;
         document.querySelector('#wsi-target-form [name="demo_data_confirmed"]').checked=true;
         document.querySelector('#wsi-target-form [name="authorization_note"]').focus();
-        renderUrlPreflight(url,'新站点 · 需授权登记','这是尚未登记的 origin。系统不会先访问该网站；请先提供授权依据并确认路径范围，登记成功后才会创建采集任务。',pages,depth);
+        renderUrlPreflight(url,'新站点 · 需授权登记','这是尚未登记的 origin。系统不会先访问该网站；默认建议授权该 HTTPS 域名的全站路径（/），请确认你有权采集该站点全部公开页面。登记成功后后台自动创建最多 100 页、深度 5 的采集任务。',pages,depth);
         result.textContent='已识别新网站入口：'+url.origin+'。请先完成授权登记，之后自动创建采集任务。';
         return;
       }
@@ -289,7 +291,7 @@
         probe_interactions:data.get('probe_interactions')==='on',
         screenshots_enabled:false,demo_data_confirmed:true
       });
-      result.textContent='采集任务已创建：'+created.job.job_key+'。页面层级、功能模块、导航、交互目录和资源清单将由采集引擎根据实际页面内容生成。';
+      result.textContent='采集任务已创建：'+created.job.job_key+'。页面地图、版式/设计参数、组件目录、导航、交互状态和资源清单将由后台采集引擎自动生成；达到页面或深度上限时会标明未覆盖范围。';
       await refresh();
     }catch(error){result.textContent='无法开始自动采集：'+error.message;}
     finally{button.disabled=false;}
