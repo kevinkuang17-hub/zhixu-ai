@@ -500,3 +500,14 @@ The user should not have to write a natural-language collection brief for ordina
 - Add worker-plan tests for mixed failures, clean captures, authorization/robots boundaries and system maximums, plus admin results UI contract coverage.
 - No schema change, new table, external URL fetch or third-party asset download.
 - CI and authorized live-site acceptance pending.
+
+
+## WSI-24 batch — persistent administrator-confirmed page mapping (2026-12-06)
+
+- Added a MySQL 8 page-mapping table linking one captured reference page to one captured target page within a specific pair of successful jobs.
+- Added an administrator-only mapping review page that works without screenshots; it reads only captured page records already stored in MySQL and never contacts either website.
+- Mapping writes validate that both page IDs belong to their respective jobs and are captured; a one-to-one unique constraint prevents a target page from being silently assigned to multiple source pages.
+- Confirmed mappings are audited and take precedence over automatic path/title similarity during subsequent feature comparisons.
+- Mapping confirmation does not override capture-quality checks: incomplete target pages remain needs_review and cannot be counted as implemented.
+- Added MySQL 8 idempotent migration, regression coverage for manual mapping precedence and incomplete captures, and CI schema validation.
+- This batch remains subject to PR CI, VPS migration/deployment, and authorized live-site acceptance.

@@ -35,7 +35,7 @@ import lq_app as A
 import lq_std
 from lq_models import (db, AuditLog, LoginFailLog, LoginTicket, LqNotice, LQ_PERMS, Setting, TrustDevice, User, AiTokenUsage, AiCallLog,
                        LqDevice, LqExam, LqUpdate, UserConsent, GradingApiToken, GradingRecord,
-                       ZhixuClass, ZhixuStudent, ZhixuPointLedger, ZhixuEvaluation, ZhixuShopOrder, TeacherAssignment, TeacherLessonPlan, TeacherQuestionBank, ZhixuSchool, ZhixuSchoolMembership, ZhixuSchoolClass, ZhixuSchoolStudent, ZhixuSchoolAssignment, ZhixuSchoolSubmission, ZhixuParentStudentLink, ZhixuSchoolNotice, ZhixuSchoolNoticeRead, ZhixuSchoolAttendance, ZhixuSchoolLeaveRequest, ZhixuSchoolTerm, ZhixuSchoolSubject, ZhixuSchoolCourse, ZhixuSchoolTimetableSlot, ZhixuSchoolExam, ZhixuSchoolExamSubject, ZhixuSchoolExamRoom, ZhixuSchoolExamCandidate, ZhixuSchoolExamGrade, ZhixuSchoolExamGradeAudit, ZhixuStudentMistake, ZhixuStudentLearningPlanItem, ZhixuStudentPetProfile, ZhixuStudentPetEvent, ZhixuStudentPetActivity, ZhixuStudentPetDeviceBinding, ZhixuEngineeringTask, ZhixuEngineeringRisk, ZhixuWebsiteCaptureTarget, ZhixuWebsiteCaptureJob, ZhixuWebsiteCapturePage)
+                       ZhixuClass, ZhixuStudent, ZhixuPointLedger, ZhixuEvaluation, ZhixuShopOrder, TeacherAssignment, TeacherLessonPlan, TeacherQuestionBank, ZhixuSchool, ZhixuSchoolMembership, ZhixuSchoolClass, ZhixuSchoolStudent, ZhixuSchoolAssignment, ZhixuSchoolSubmission, ZhixuParentStudentLink, ZhixuSchoolNotice, ZhixuSchoolNoticeRead, ZhixuSchoolAttendance, ZhixuSchoolLeaveRequest, ZhixuSchoolTerm, ZhixuSchoolSubject, ZhixuSchoolCourse, ZhixuSchoolTimetableSlot, ZhixuSchoolExam, ZhixuSchoolExamSubject, ZhixuSchoolExamRoom, ZhixuSchoolExamCandidate, ZhixuSchoolExamGrade, ZhixuSchoolExamGradeAudit, ZhixuStudentMistake, ZhixuStudentLearningPlanItem, ZhixuStudentPetProfile, ZhixuStudentPetEvent, ZhixuStudentPetActivity, ZhixuStudentPetDeviceBinding, ZhixuEngineeringTask, ZhixuEngineeringRisk, ZhixuWebsiteCaptureTarget, ZhixuWebsiteCaptureJob, ZhixuWebsiteCapturePage, ZhixuWebsiteCaptureMapping)
 from teacher_planner import normalize_lesson_request, build_lesson_prompt
 from teacher_question_generator import normalize_question_request, build_question_prompt, parse_question_response
 from teacher_analytics import build_learning_analytics
@@ -4293,6 +4293,142 @@ def website_intelligence_manifest_download(job_id):
     return response
 
 
+@app.route('/admin/website-intelligence/jobs/<int:source_job_id>/page-mapping', methods=['GET', 'POST'])
+@login_required
+def website_intelligence_page_mapping_page(source_job_id):
+    if current_user.role != 'admin':
+        abort(403)
+    source_job = db.session.get(ZhixuWebsiteCaptureJob, source_job_id)
+    if source_job is None or source_job.status != 'succeeded':
+        abort(404)
+
+    target_jobs = ZhixuWebsiteCaptureJob.query.join(
+        ZhixuWebsiteCapturePage,
+        ZhixuWebsiteCapturePage.job_id == ZhixuWebsiteCaptureJob.id
+    ).filter(
+        ZhixuWebsiteCaptureJob.status == 'succeeded',
+        ZhixuWebsiteCaptureJob.id != source_job.id,
+        ZhixuWebsiteCapturePage.access_status == 'captured',
+    ).distinct().order_by(
+        ZhixuWebsiteCaptureJob.finished_at.desc(),
+        ZhixuWebsiteCaptureJob.id.desc()
+    ).limit(50).all()
+
+    target_job_id = request.values.get('target_job_id', type=int)
+    target_job = None
+    source_pages = ZhixuWebsiteCapturePage.query.filter_by(
+        job_id=source_job.id, access_status='captured'
+    ).order_by(ZhixuWebsiteCapturePage.id.asc()).limit(100).all()
+    target_pages = []
+    mappings = []
+    if target_job_id:
+        target_job = db.session.get(ZhixuWebsiteCaptureJob, target_job_id)
+        if (
+            target_job is None or target_job.id == source_job.id
+            or target_job.status != 'succeeded'
+        ):
+            abort(404)
+        target_pages = ZhixuWebsiteCapturePage.query.filter_by(
+            job_id=target_job.id, access_status='captured'
+        ).order_by(ZhixuWebsiteCapturePage.id.asc()).limit(100).all()
+        if not target_pages:
+            abort(404)
+
+    if request.method == 'POST':
+        if target_job is None:
+            abort(400)
+        source_page_id = request.form.get('source_page_id', type=int)
+        target_page_id = request.form.get('target_page_id', type=int)
+        if not source_page_id or not target_page_id:
+            abort(400)
+        source_page = db.session.get(ZhixuWebsiteCapturePage, source_page_id)
+        target_page = db.session.get(ZhixuWebsiteCapturePage, target_page_id)
+        if (
+            source_page is None or source_page.job_id != source_job.id
+            or source_page.access_status != 'captured'
+            or target_page is None or target_page.job_id != target_job.id
+            or target_page.access_status != 'captured'
+        ):
+            abort(404)
+        collision = ZhixuWebsiteCaptureMapping.query.filter_by(
+            source_job_id=source_job.id,
+            target_job_id=target_job.id,
+            target_page_id=target_page.id,
+        ).filter(
+            ZhixuWebsiteCaptureMapping.source_page_id != source_page.id
+        ).first()
+        if collision:
+            flash('该目标页面已经映射到另一参考页面。请先调整现有映射，保持一对一关系。', 'warning')
+            return redirect(url_for(
+                'website_intelligence_page_mapping_page',
+                source_job_id=source_job.id, target_job_id=target_job.id
+            ))
+        row = ZhixuWebsiteCaptureMapping.query.filter_by(
+            source_job_id=source_job.id,
+            target_job_id=target_job.id,
+            source_page_id=source_page.id,
+        ).first()
+        note = re.sub(r'[\x00-\x1f\x7f]+', ' ', str(request.form.get('note') or '')).strip()[:500]
+        now = A.get_local_now()
+        if row is None:
+            row = ZhixuWebsiteCaptureMapping(
+                source_job_id=source_job.id,
+                target_job_id=target_job.id,
+                source_page_id=source_page.id,
+                target_page_id=target_page.id,
+                note=note,
+                created_by_id=current_user.id,
+                updated_by_id=current_user.id,
+                created_at=now,
+                updated_at=now,
+            )
+            db.session.add(row)
+        else:
+            row.target_page_id = target_page.id
+            row.note = note
+            row.updated_by_id = current_user.id
+            row.updated_at = now
+        try:
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+            flash('保存页面映射时发生并发冲突，请刷新后重试。', 'warning')
+            return redirect(url_for(
+                'website_intelligence_page_mapping_page',
+                source_job_id=source_job.id, target_job_id=target_job.id
+            ))
+        A.audit(
+            'confirm', 'website_capture_page_mapping',
+            target=source_job.job_key,
+            detail='管理员确认页面映射：%s -> %s；目标任务 %s' % (
+                source_page.source_url[:400], target_page.source_url[:400],
+                target_job.job_key
+            )
+        )
+        flash('页面映射已保存到 MySQL；后续两站差异分析将优先使用该映射。', 'success')
+        return redirect(url_for(
+            'website_intelligence_page_mapping_page',
+            source_job_id=source_job.id,
+            target_job_id=target_job.id,
+        ))
+
+    if target_job:
+        mappings = ZhixuWebsiteCaptureMapping.query.filter_by(
+            source_job_id=source_job.id, target_job_id=target_job.id
+        ).order_by(ZhixuWebsiteCaptureMapping.id.asc()).all()
+    return render_template(
+        'zhixu/website_intelligence_page_mapping.html',
+        brand=get_brand(),
+        source_job=_wsi_job_payload(source_job),
+        target_jobs=[_wsi_job_payload(item) for item in target_jobs],
+        target_job=_wsi_job_payload(target_job) if target_job else None,
+        source_pages=source_pages,
+        target_pages=target_pages,
+        mappings=mappings,
+        csrf_token_value=_csrf_value(),
+    )
+
+
 @app.route('/admin/website-intelligence/jobs/<int:job_id>/compare/<int:target_job_id>', methods=['POST'])
 @login_required
 def website_intelligence_compare_jobs(job_id, target_job_id):
@@ -4348,7 +4484,28 @@ def website_intelligence_compare_jobs(job_id, target_job_id):
         source_manifest = load_job_manifest(source_job)
         target_manifest = load_job_manifest(target_job)
         from tools.reference_site_capture import compare_site_features, generate_feature_gap_tasks
-        report = compare_site_features(source_manifest, target_manifest)
+        mapping_rows = ZhixuWebsiteCaptureMapping.query.filter_by(
+            source_job_id=source_job.id, target_job_id=target_job.id
+        ).all()
+        manual_mappings = []
+        for mapping_row in mapping_rows:
+            source_page = db.session.get(ZhixuWebsiteCapturePage, mapping_row.source_page_id)
+            target_page = db.session.get(ZhixuWebsiteCapturePage, mapping_row.target_page_id)
+            if (
+                source_page is not None and target_page is not None
+                and source_page.job_id == source_job.id
+                and target_page.job_id == target_job.id
+                and source_page.access_status == 'captured'
+                and target_page.access_status == 'captured'
+            ):
+                manual_mappings.append({
+                    'source_url': source_page.source_url,
+                    'target_url': target_page.source_url,
+                })
+        report = compare_site_features(
+            source_manifest, target_manifest, manual_mappings=manual_mappings
+        )
+        report['manual_mapping_count'] = len(manual_mappings)
         report['comparison'] = {
             'source_job_key': source_job.job_key,
             'source_origin': source_job.target.origin if source_job.target else '',
