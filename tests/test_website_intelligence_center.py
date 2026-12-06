@@ -121,6 +121,8 @@ class WebsiteIntelligencePolicyTests(unittest.TestCase):
         self.assertIn("value='/';", template)
         self.assertIn("不同子域名需分别登记授权", template)
         self.assertIn("不会把部分采集伪装成全站完成", template)
+        self.assertIn("最多连续 20 批（约 2,000 页）", template)
+        self.assertIn("后台会在授权有效且范围不变时自动创建续采批次", template)
 
     def test_capture_results_template_uses_application_csrf_context(self):
         template = (ROOT / "templates" / "zhixu" / "website_intelligence_results.html").read_text(encoding="utf-8")
