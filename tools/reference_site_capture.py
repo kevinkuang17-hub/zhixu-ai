@@ -505,6 +505,7 @@ def compare_manifests(current: dict, previous: dict) -> dict:
         "summary": {
             "added": len(added), "removed": len(removed),
             "changed": len(changed), "unchanged": len(unchanged),
+            "layout_changed": sum(1 for item in changed if item.get("layout_changed")),
         },
         "added": added, "removed": removed, "changed": changed, "unchanged": unchanged,
     }
