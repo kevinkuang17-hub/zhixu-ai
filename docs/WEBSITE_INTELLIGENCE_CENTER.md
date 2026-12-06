@@ -368,3 +368,47 @@ Retry alarms are one-shot. This preserves the intended 30/60/120-second bounded 
 - The site asset-component index preserves this linkage so a discovered image/icon/media item can be traced to a node in the page layout tree instead of only a textual component label.
 - Capture results show the linked DOM node index, observed component dimensions, and class hint for each summarized asset-bearing component.
 - Tests cover the DOM identity/geometry fields and the result-template contract. This is structural traceability, not a guarantee that every asset has a unique visual owner; shared backgrounds and reused assets may reference multiple components.
+
+
+
+### 2026-12-06 WSI-54 — 后台主导采集架构与扩展职责边界（架构基线，待实现验收）
+
+本批次明确下一阶段必须遵守的系统边界；本节是开发约束，不代表功能已经实现或已部署。
+
+#### 目标流程
+
+1. 管理员在知序 AI 网站智能采集中心提交一个 HTTPS 网站 URL，并确认其拥有访问/采集授权；后台规范化 origin、路径和 URL。
+2. 后台匹配已登记且仍有效的站点授权策略；未登记、授权过期或超出路径范围时停止并给出明确原因，不得自动绕过授权。
+3. 后台在 MySQL 中幂等创建站点采集任务、任务批次和初始页面队列项；用户不需要填写自然语言采集需求，也不需要手工创建每一页的子任务。
+4. WSI Worker 负责领取任务、页面发现、优先级排序、页面任务派生、限流、重试、续租、取消、结果归档和后续复采调度。
+5. 对无需登录的页面，Worker 在授权范围内直接采集；需要登录态的页面，后台向已登录且已获授权的扩展分发短时、限定 origin/path 的数据采集请求。
+6. Chrome 扩展只作为浏览器数据采集适配器：接收后台签发的采集请求、读取当前授权页面的脱敏 DOM/布局/资源/交互元数据并回传结果。扩展不得创建、分类、排队、重试或决定业务任务，不得自行扩展授权范围。
+7. 后台校验扩展回传数据与任务 nonce、origin、path、有效期、页面身份及幂等键的绑定关系，再写入 MySQL 页面证据；未经校验的数据不能推进任务状态。
+8. 后台基于已采集证据自动分类页面、聚合资源关系、执行版本比较并生成带证据引用的开发建议；建议与自动接受/自动部署必须分离。
+
+#### 任务状态与数据约束
+
+- 站点任务和页面任务必须具有稳定的 task_key/page_key、父子关系、crawl_group、来源、尝试次数、租约、下次重试时间、取消原因及最终状态。
+- 任务创建必须幂等：同一站点、规范化起始 URL、采集配置和有效时间窗口的重复提交不得产生重复批次；显式复采必须建立新的批次并保留 parent_job_key。
+- Worker 是唯一任务状态机写入者；扩展回传只提交页面证据，不得直接将任务标记为 completed/failed。
+- 页面发现必须记录 discovered/queued/rejected/visited 计数和原因；跨域链接只能作为待授权引用，不得自动访问。
+- 所有网络访问继续执行 HTTPS、公网 DNS/IP 校验、同源/路径白名单、robots 策略、页面数/深度/资源大小上限和敏感参数脱敏。
+- 扩展不得读取 Cookie、浏览器存储、密码、表单输入值或认证凭据。登录态由浏览器已有会话提供，不导出、不上传。
+- 系统策略、允许的站点、默认采集模式和页面/深度上限由管理员统一配置；普通使用者不能修改扩展策略。涉及真实站点访问或登录态采集时，必须保留明确授权与适用的数据确认，不能用默认勾选代替同意。
+- 任何页面、弹窗或资源未实际观察到时必须标记未访问/未观察；不得用推断内容冒充采集结果。
+
+#### 分阶段实施与验收
+
+- WSI-54A：后台 URL intake 服务，授权匹配、规范化、幂等创建 MySQL 站点任务与页面队列；单测覆盖非法 URL、越权路径、过期授权、重复提交和复采父子关系。
+- WSI-54B：Worker 统一负责页面发现与队列派生；扩展递归调度职责逐步下线，保留受控登录态数据采集适配。
+- WSI-54C：扩展任务拉取/回传协议，短时 nonce、签名/CSRF 校验、回传幂等和过期任务拒绝；后台统一记录审计事件。
+- WSI-54D：后台结果流水线自动分类、资源关联、页面映射、差异分析和证据化开发任务生成。
+- WSI-54E：在已授权测试站点完成无登录与登录态两条端到端链路；核验 MySQL 任务状态、页面数量、重试、取消、权限隔离和重复提交。
+- 只有代码、CI、生产部署、真实授权站点端到端验收分别通过后，才可将对应阶段标记为完成。扩展 ZIP 构建不代表已发布商店或生产下载中心。
+
+#### 当前实现差距（按现有 main 代码核对）
+
+- 已有：管理员登记授权目标、MySQL capture job/page、独立 Worker、租约/重试、浏览器扩展页面证据回传、后台派生研发建议、授权范围校验。
+- 尚需收敛：扩展目前仍维护本地递归 crawl state 并调度逐页访问；浏览器页面回传 API 负责记录页面证据，但不创建统一的递归站点任务。此职责与“后台唯一任务调度中心”目标不一致。
+- 尚需实现：后台 URL intake 的统一批次模型/幂等入口、Worker 统一发现队列、后台派发登录态页面请求、扩展仅回传证据的协议，以及两种采集模式的端到端验收。
+- 生产状态：不得据此文档声称上述差距已修复；VPS 部署、扩展分发、OurTeacher 与第二个独立授权站点验收仍需分别核实。
