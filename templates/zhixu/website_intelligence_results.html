@@ -94,6 +94,35 @@
   </section>
   {% endif %}
 
+  {% set quality_summary = (capture_report or {}).get('quality', {}) %}
+  {% set evidence_coverage = quality_summary.get('evidence_coverage', {}) %}
+  {% if evidence_coverage %}
+  <section class="wsi-page" id="wsi-evidence-coverage">
+    <div class="wsi-page-head">
+      <div>
+        <h3>页面结构证据覆盖率</h3>
+        <div class="wsi-result-muted">仅以成功读取的页面为分母，展示每类证据实际出现的页面比例。</div>
+      </div>
+      <span class="wsi-pill">有效页面 {{ evidence_coverage.get('headings', {}).get('usable_page_denominator', 0) }} 页</span>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:9px;margin-top:12px">
+      {% for field, item in evidence_coverage|dictsort %}
+      {% set percent = (item.get('coverage_ratio', 0) * 100)|round(0)|int %}
+      <div style="padding:10px;border:1px solid var(--border);border-radius:10px">
+        <div style="font-size:11px;color:var(--ink-muted)">{{ {'headings':'标题','sections':'页面区块','navigation':'导航','controls':'交互控件','dialogs':'弹窗/状态','assets':'媒体资源','links':'站内链接','design_tokens':'设计参数','readiness':'加载诊断','scroll_capture':'滚动采集','content_modules':'内容模块'}.get(field, field) }}</div>
+        <div style="font-size:19px;font-weight:850;margin-top:3px">{{ percent }}%</div>
+        <div class="wsi-result-muted">{{ item.get('pages_with_evidence', 0) }} / {{ item.get('usable_page_denominator', 0) }} 页</div>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="wsi-result-muted" style="margin-top:10px">
+      质量级别记录：{% for level, total in quality_summary.get('quality_level_counts', {})|dictsort %}{{ level }} {{ total }} 页{% if not loop.last %} · {% endif %}{% else %}暂无{% endfor %}。
+      缺少标题、区块和内容模块等核心结构证据的成功页面：{{ quality_summary.get('pages_without_core_structure', 0) }} 页。
+    </div>
+    <div class="wsi-result-muted" style="margin-top:6px">{{ quality_summary.get('coverage_notice', '覆盖率是证据存在情况，不等于页面完整度。') }}</div>
+  </section>
+  {% endif %}
+
   {% if job.status == 'succeeded' and comparison_jobs %}
   <section class="wsi-page">
     <h3>与另一份已完成采集任务进行自动对比</h3>
