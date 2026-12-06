@@ -679,6 +679,24 @@ jobs:
           engine.dispose()
           PY
 
+  wsi-browser-e2e:
+    name: Real Chromium authorized-site capture E2E
+    needs: [validate]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install isolated browser capture dependencies
+        run: |
+          python -m pip install --disable-pip-version-check -r requirements-reference-capture.txt Pillow
+          python -m playwright install --with-deps chromium
+      - name: Run real Chromium multi-origin capture acceptance
+        run: python -m unittest discover -s tests -p 'test_reference_site_capture_browser_e2e.py' -v
+
   build-windows:
     name: Build Windows desktop installer
     needs: [validate, mysql-schema]
@@ -858,7 +876,7 @@ jobs:
 
   verify-pull-request-builds:
     name: Verify Windows and Chrome build artifacts
-    needs: [build-windows, build-chrome, build-desktop-other]
+    needs: [build-windows, build-chrome, build-desktop-other, wsi-browser-e2e]
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
@@ -951,7 +969,7 @@ jobs:
 
   deploy-vps:
     name: Deploy application and client updates to VPS
-    needs: [build-windows, build-chrome]
+    needs: [build-windows, build-chrome, wsi-browser-e2e]
     if: vars.ENABLE_VPS_DEPLOY == 'true' && vars.DEPLOY_SECURITY_REVIEWED == 'true' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     steps:
