@@ -4011,6 +4011,7 @@ def website_intelligence_recapture_gap_api(job_id):
     """Queue a one-page recapture only for a gap URL in this job's report and existing authorization."""
     if current_user.role != 'admin':
         abort(403)
+    from tools.reference_site_capture import redact_route_url
     source_job = db.session.get(ZhixuWebsiteCaptureJob, job_id)
     if source_job is None or source_job.status != 'succeeded':
         abort(404)
@@ -4054,7 +4055,7 @@ def website_intelligence_recapture_gap_api(job_id):
             item for item in raw_records
             if isinstance(item, dict)
             and str(item.get('access_status') or '') == 'captured'
-            and capture.redact_route_url(str(item.get('source_url') or item.get('url') or '')) == requested_url
+            and redact_route_url(str(item.get('source_url') or item.get('url') or '')) == requested_url
         ), None)
         if matching_record is None:
             return jsonify(ok=False, error='gap_source_page_not_found'), 409
