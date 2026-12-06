@@ -1007,6 +1007,16 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertNotIn("教师与班级管理", labels)
 
 
+    def test_authenticated_extension_waits_for_spa_route_transition_before_reading_page(self):
+        source = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
+        self.assertIn("async function wsiWaitForTabUrl(tabId,expectedUrl,origin,timeoutMs=30000)", source)
+        self.assertIn("Date.now()-matchedSince>=1200", source)
+        crawl = source[source.index("async function wsiProcessNext()"):source.index("async function wsiStartCrawl(")]
+        self.assertIn("await wsiWaitForTabUrl(state.tab_id,next.url,state.origin)", crawl)
+        self.assertLess(crawl.index("await wsiWaitForTabUrl"), crawl.index("const page=await wsiReadPage"))
+        restore = source[source.index("async function wsiRestoreOriginalTab("):source.index("async function wsiScheduleResume(")]
+        self.assertIn("await wsiWaitForTabUrl(state.tab_id,expected,state.origin)", restore)
+
     def test_authenticated_extension_preserves_safe_spa_hash_routes(self):
         background = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
         sensitive = re.search(r"const WSI_SENSITIVE_KEY=.*?;", background).group(0)
