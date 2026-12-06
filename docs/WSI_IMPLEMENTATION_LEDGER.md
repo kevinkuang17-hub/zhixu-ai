@@ -137,3 +137,11 @@
 - 新增测试：`test_auto_engineering_tasks_are_evidence_backed_and_deterministic`、`test_feature_gap_resolution_requires_usable_evidence_and_reports_partial_state`。
 - 提交：`6a9785d5290f1e7114d1783e7c1c3155b1d7199f`、`a0d953d39458e17081a374a1dd516fbffcdc0ab6`。CI run `47656449237` 正在执行，待最终结果确认。
 
+### 2026-12-06 第三阶段证据链回归补强
+- 新增安全断点续采纯函数测试：仅保留授权 origin/path 下的 frontier URL；重复 URL 去重；非法深度、越权父页面、站外 URL 与协议相对 URL 不进入续采队列。
+- 新增页面映射验收测试：目标 URL 必须精确匹配且页面质量为 usable 才能形成 candidate_resolved；缺页或低质量页面均为 inconclusive，并保留剩余数量。
+- MySQL 8 集成流水线增加真实租约所有权验证：并发领取后只有实际 worker owner 可更新进度；非 owner 被拒绝；租约过期后旧 owner 更新被拒绝；随后由新 worker 恢复任务。
+- 新增测试：`test_frontier_continuation_keeps_only_deduplicated_authorized_urls`、`test_page_mapping_resolution_requires_exact_usable_target_page`。
+- MySQL CI 扩展验证：使用实际 MySQL 8 与并发线程执行 worker claim/progress/recovery，不再仅依赖静态 SQL 字符串断言。
+- 代码提交：`db7daf3d953d08b5a162002c3456ed739542c38d`、`a8a0f75591953959438a7ec1fab089231844f428`、`0220d922e0440c0949265feb4dd32f00f70af99c`；等待新 CI 完整结果。
+
