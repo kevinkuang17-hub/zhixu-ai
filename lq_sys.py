@@ -9849,7 +9849,7 @@ def website_intelligence_browser_capture_api():
             sequence = int(context.get('sequence'))
             max_pages = int(context.get('max_pages'))
             max_depth = int(context.get('max_depth'))
-            parent_url = str(context.get('parent_url') or '')
+            parent_url = str(context.get('referrer_url') or '')
             if (
                 not re.fullmatch(r'[A-F0-9]{32}', crawl_group)
                 or depth < 0 or depth > 3
@@ -9866,7 +9866,7 @@ def website_intelligence_browser_capture_api():
             metadata['crawl_context'] = {
                 'crawl_group': crawl_group, 'depth': depth,
                 'sequence': sequence, 'max_pages': max_pages,
-                'max_depth': max_depth, 'parent_url': parent_url,
+                'max_depth': max_depth, 'referrer_url': parent_url,
             }
         except (TypeError, ValueError, OverflowError):
             return jsonify(ok=False, error='invalid_crawl_context'), 400
