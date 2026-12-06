@@ -275,3 +275,8 @@ The extension popup now exposes a manual stop action while a recursive capture i
 - Retry count and the latest sanitized error summary are persisted in local crawl state and exposed in the extension popup.
 - Previously submitted pages and the remaining queue are retained. After the retry ceiling, the crawl is marked failed rather than silently claiming completion.
 - This is a source/package capability; Chrome-session behavior and MySQL idempotent replay still require live authorized acceptance.
+
+
+### 2026-12-06 WSI-43 — one-shot retry backoff correction
+
+Retry alarms are one-shot. This preserves the intended 30/60/120-second bounded backoff; a repeating alarm would otherwise wake every 30 seconds and invalidate later backoff intervals. The extension package version is 1.0.993. CI and live browser acceptance remain separate gates.
