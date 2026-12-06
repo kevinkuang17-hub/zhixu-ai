@@ -4018,6 +4018,15 @@ def website_intelligence_recapture_gap_api(job_id):
     requested_url = str(data.get('url') or '').strip()
     if not requested_url or len(requested_url) > 2048:
         return jsonify(ok=False, error='invalid_gap_url'), 400
+    target = ZhixuWebsiteCaptureTarget.query.filter_by(
+        id=source_job.target_id, is_deleted=False
+    ).with_for_update().first()
+    now = A.get_local_now()
+    if (
+        target is None or not target.is_active
+        or (target.authorization_expires_at and target.authorization_expires_at < now)
+    ):
+        return jsonify(ok=False, error='target_authorization_inactive_or_expired'), 403
     if not source_job.manifest_key or '/' not in source_job.manifest_key:
         return jsonify(ok=False, error='capture_report_unavailable'), 409
     report_key = source_job.manifest_key.rsplit('/', 1)[0] + '/capture_report.json'
@@ -4035,22 +4044,13 @@ def website_intelligence_recapture_gap_api(job_id):
         }
         requested_normalized = normalize_capture_url(
             requested_url,
-            source_job.target.origin,
+            target.origin,
             normalize_path_prefixes(json.loads(source_job.path_prefixes_json or '[]')),
         )
     except (OSError, TypeError, ValueError, json.JSONDecodeError):
         return jsonify(ok=False, error='invalid_capture_report_or_scope'), 409
     if requested_url not in allowed_gap_urls:
         return jsonify(ok=False, error='url_not_in_evidence_gap_inventory'), 403
-    target = ZhixuWebsiteCaptureTarget.query.filter_by(
-        id=source_job.target_id, is_deleted=False
-    ).with_for_update().first()
-    now = A.get_local_now()
-    if (
-        target is None or not target.is_active
-        or (target.authorization_expires_at and target.authorization_expires_at < now)
-    ):
-        return jsonify(ok=False, error='target_authorization_inactive_or_expired'), 403
     try:
         target_prefixes = normalize_path_prefixes(json.loads(target.path_prefixes_json or '[]'))
         normalize_capture_url(requested_normalized, target.origin, target_prefixes)
