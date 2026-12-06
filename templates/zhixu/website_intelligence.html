@@ -65,7 +65,8 @@
         <label>发现深度（入口页为第 1 级，0=仅入口）<input name="max_depth" type="number" min="0" max="5" value="5" required></label>
       </div>
       <label class="wsi-check"><input name="probe_interactions" type="checkbox"><span>授权测试环境中探测低风险交互状态（标签页、折叠、声明式弹窗）。不会执行购买、兑换、提交、删除或游戏操作。</span></label>
-      <label class="wsi-check"><input name="demo_data_confirmed" type="checkbox" required><span>确认本次授权采集范围不包含真实学生、家长或教师个人信息；截图默认关闭。</span></label>
+      <label class="wsi-check"><input name="screenshots_enabled" type="checkbox"><span>同时保存页面截图，用于后续并排视觉比对（仅限明确授权且不含个人信息的测试/演示页面；默认关闭）。</span></label>
+      <label class="wsi-check"><input name="demo_data_confirmed" type="checkbox" required><span>确认本次授权采集范围不包含真实学生、家长或教师个人信息。</span></label>
       <div class="wsi-actions"><button class="btn btn-primary btn-sm" type="submit">自动识别并开始采集</button></div>
       <div id="wsi-plan-result" class="wsi-help" aria-live="polite"></div>
       <div id="wsi-url-preflight" class="wsi-preflight" role="status" aria-live="polite" hidden></div>
@@ -255,7 +256,7 @@
       const target=existingTarget&&existingTarget.is_usable?existingTarget:null;
       const pathAllowed=target&&(target.path_prefixes||[]).some(prefix=>prefix==='/' || url.pathname===prefix || url.pathname.startsWith(prefix.endsWith('/')?prefix:prefix+'/'));
       if(existingTarget&&!existingTarget.is_usable){
-        pendingAutoPlan={url:url.href,max_pages:pages,max_depth:depth,probe_interactions:data.get('probe_interactions')==='on'};
+        pendingAutoPlan={url:url.href,max_pages:pages,max_depth:depth,probe_interactions:data.get('probe_interactions')==='on',screenshots_enabled:data.get('screenshots_enabled')==='on'};
         document.querySelector('#wsi-target-form [name="origin"]').value=url.origin;
         document.querySelector('#wsi-target-form [name="path_prefixes"]').value=url.pathname&&url.pathname!=='/'?url.pathname:'/';
         document.querySelector('#wsi-target-form [name="initial_start_url"]').value=url.href;
@@ -289,7 +290,7 @@
       const created=await api('/api/admin/website-intelligence/jobs','POST',{
         target_id:target.id,start_url:url.href,max_pages:pages,max_depth:depth,
         probe_interactions:data.get('probe_interactions')==='on',
-        screenshots_enabled:false,demo_data_confirmed:true
+        screenshots_enabled:data.get('screenshots_enabled')==='on',demo_data_confirmed:true
       });
       result.textContent='采集任务已创建：'+created.job.job_key+'。页面地图、版式/设计参数、组件目录、导航、交互状态和资源清单将由后台采集引擎自动生成；达到页面或深度上限时会标明未覆盖范围。';
       await refresh();
@@ -320,7 +321,7 @@
           target_id:targetId,start_url:startUrl,
           max_pages:plan?plan.max_pages:data.get('initial_max_pages'),max_depth:plan?plan.max_depth:data.get('initial_max_depth'),
           probe_interactions:plan?plan.probe_interactions:false,
-          screenshots_enabled:false,demo_data_confirmed:true
+          screenshots_enabled:plan?plan.screenshots_enabled:false,demo_data_confirmed:true
         });
         say('授权站点登记成功，自动采集任务已创建：'+created.job.job_key+'。'+(plan?'已按识别计划采集最多 '+plan.max_pages+' 页、发现深度 '+plan.max_depth+'。':'Worker 将自动执行首次入口采集。'),false);
         pendingAutoPlan=null;form.reset();form.elements.path_prefixes.value='';await refresh();
