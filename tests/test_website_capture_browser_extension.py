@@ -141,8 +141,18 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
             "ZhixuWebsiteCaptureJob.worker_id == 'chrome-extension'",
             "context.get('crawl_group') != crawl_group",
             "pages.sort(key=lambda item: (item['sequence'], item['depth'], item['id']))",
+            "_evidence_count('sections')",
+            "_evidence_count('controls')",
+            "_evidence_count('dialogs')",
+            "_evidence_count('asset_metadata')",
+            "evidence_totals =",
+            "status_counts =",
         ):
             self.assertIn(token, route)
+        for token in ("page.evidence.sections", "page.evidence.controls", "page.evidence.dialogs",
+                      "page.evidence.assets", "evidence_totals.get('scroll_steps', 0)",
+                      "不等于页面完整度或视觉验收通过"):
+            self.assertIn(token, template)
         self.assertIn("page.referrer_url", template)
         self.assertIn("page.depth", template)
         self.assertIn("page.job_key", template)
