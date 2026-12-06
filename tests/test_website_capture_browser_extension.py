@@ -39,6 +39,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
             "wsiIdempotencyKey", "zhixu-wsi-start-crawl",
             "state.inflight=item", "if(state.inflight)", "chrome.runtime.onStartup",
             "const startUrl=startPage&&startPage.source_url",
+            "chrome.runtime.onStartup", "chrome.tabs.create({url:\"about:blank\",active:false})",
         ):
             self.assertIn(token, background)
         for token in ("zhixu-wsi-start-crawl", "demo_data_confirmed:true", "authorization_confirmed:true"):
