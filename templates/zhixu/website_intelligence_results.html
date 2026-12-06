@@ -650,6 +650,36 @@
           {% endfor %}
         </ul>
       {% endif %}
+      {% set responsive_layout = page.metadata.get('responsive_layout', {}) %}
+      {% if responsive_layout.get('snapshots') %}
+        <div class="wsi-section-title">桌面 / 平板 / 手机响应式布局观察</div>
+        {% set responsive_summary = responsive_layout.get('summary', {}) %}
+        <div class="wsi-result-muted">
+          观察视口：{{ responsive_summary.get('observed_widths', [])|join(' / ') }} px
+          · 横向溢出：{% if responsive_summary.get('overflow_detected') %}检测到（{{ responsive_summary.get('horizontal_overflow_widths', [])|join(' / ') }} px）{% else %}未检测到{% endif %}
+          · 布局变化组件：{{ responsive_summary.get('layout_change_component_count', 0) }}
+        </div>
+        <ul class="wsi-list">
+          {% for snapshot in responsive_layout.get('snapshots', [])[:3] %}
+            <li>
+              <strong>{{ snapshot.get('viewport', {}).get('width', 0) }} × {{ snapshot.get('viewport', {}).get('height', 0) }}</strong>
+              · 可见节点 {{ snapshot.get('visible_node_count', 0) }}
+              · Grid {{ snapshot.get('grid_node_count', 0) }}
+              · Flex {{ snapshot.get('flex_node_count', 0) }}
+              · 文档宽度 {{ snapshot.get('document', {}).get('width', 0) }}
+              {% if snapshot.get('horizontal_overflow') %} · 存在横向溢出{% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+        {% if responsive_summary.get('components_with_layout_changes') %}
+          <div class="wsi-result-muted">跨视口发生布局变化的组件（最多 20 项）：</div>
+          <ul class="wsi-list">
+            {% for component in responsive_summary.get('components_with_layout_changes', [])[:20] %}
+              <li>{{ component.get('tag', '') }}{% if component.get('role') %} · {{ component.get('role') }}{% endif %}{% if component.get('class_hint') %} · {{ component.get('class_hint') }}{% endif %} · {{ component.get('observed_widths', [])|join(' / ') }} px</li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+      {% endif %}
       {% if page.metadata.get('structural_understanding') %}
         {% set structure = page.metadata.get('structural_understanding', {}) %}
         <div class="wsi-section-title">页面类型与结构判断</div>
