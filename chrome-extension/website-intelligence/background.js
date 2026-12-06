@@ -329,7 +329,7 @@ function wsiWaitForTab(tabId,expectedUrl,timeoutMs=30000){
     }
     chrome.tabs.onUpdated.addListener(listener);
     chrome.tabs.get(tabId).then(tab=>{
-      if(tab.status==="complete"&&tab.url&&new URL(tab.url).origin===new URL(expectedUrl).origin)finish();
+      if(tab.status==="complete"&&tab.url===expectedUrl)finish();
     }).catch(error=>finish(error));
   });
 }
@@ -364,7 +364,7 @@ async function wsiProcessNextCrawlPage(){
     const item=state.queue.shift();
     await wsiSaveCrawl(state);
     if(!item||!wsiUrlAllowed(item.url,state.scope)||state.visited.includes(item.url)){
-      await chrome.alarms.create(WSI_CRAWL_ALARM,{delayInMinutes:0.1,periodInMinutes:0.5});
+      await chrome.alarms.create(WSI_CRAWL_ALARM,{delayInMinutes:0.5,periodInMinutes:0.5});
       return;
     }
     const liveScope=await portalGetCaptureScope(state.scope.origin);
@@ -435,7 +435,7 @@ async function wsiStartAuthenticatedCrawl(tabId){
   state.tab_id=crawlTab.id;
   await wsiSaveCrawl(state);
   await chrome.alarms.create(WSI_CRAWL_ALARM,{delayInMinutes:0.1,periodInMinutes:0.5});
-  await wsiProcessNextCrawlPage();
+  void wsiProcessNextCrawlPage();
   return {ok:true,status:"running",max_pages:state.max_pages,max_depth:state.max_depth};
 }
 chrome.alarms.onAlarm.addListener(alarm=>{
