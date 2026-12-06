@@ -827,6 +827,7 @@ def _build_next_capture_plan(records, manifest, status_counts, usable, incomplet
         "assets": "媒体资源",
         "links": "站内链接",
         "design_tokens": "设计参数",
+        "layout_tree": "页面布局树",
         "content_modules": "内容模块",
     }
     missing_evidence = {}
@@ -1014,6 +1015,7 @@ def build_capture_report(job: dict, manifest: dict) -> dict:
         "readiness": lambda item: item.get("readiness"),
         "scroll_capture": lambda item: item.get("scroll_capture"),
         "content_modules": lambda item: item.get("content_modules"),
+        "layout_tree": lambda item: item.get("layout_tree", {}).get("nodes") if isinstance(item.get("layout_tree"), dict) else None,
     }
     evidence_coverage = {}
     for field, getter in evidence_fields.items():
@@ -1023,6 +1025,30 @@ def build_capture_report(job: dict, manifest: dict) -> dict:
             "usable_page_denominator": len(usable_records),
             "coverage_ratio": round(observed / len(usable_records), 4) if usable_records else 0,
         }
+    layout_summary = {
+        "pages_with_layout_tree": 0,
+        "node_count": 0,
+        "grid_node_count": 0,
+        "flex_node_count": 0,
+        "interactive_node_count": 0,
+    }
+    for item in usable_records:
+        tree = item.get("layout_tree") if isinstance(item.get("layout_tree"), dict) else {}
+        roots = tree.get("nodes") if isinstance(tree.get("nodes"), list) else []
+        if roots:
+            layout_summary["pages_with_layout_tree"] += 1
+        stack = list(roots[:40])
+        while stack and layout_summary["node_count"] < 100000:
+            node = stack.pop()
+            if not isinstance(node, dict):
+                continue
+            layout_summary["node_count"] += 1
+            layout = node.get("layout") if isinstance(node.get("layout"), dict) else {}
+            display = str(layout.get("display") or "").casefold()
+            layout_summary["grid_node_count"] += display == "grid"
+            layout_summary["flex_node_count"] += display in {"flex", "inline-flex"}
+            layout_summary["interactive_node_count"] += bool(node.get("interactive"))
+            stack.extend((node.get("children") or [])[:180])
     quality_levels = {}
     pages_without_core_structure = 0
     for item in records:
@@ -1066,6 +1092,7 @@ def build_capture_report(job: dict, manifest: dict) -> dict:
                 "framework_counts": {}, "routing_mode_counts": {},
                 "app_mount_pages": 0, "client_route_link_count": 0,
             },
+            "layout_summary": layout_summary,
             "category_counts": category_counts, "module_counts": module_counts,
         },
         "assets": {
