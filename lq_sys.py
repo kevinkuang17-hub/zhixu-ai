@@ -4067,8 +4067,6 @@ def website_intelligence_recapture_gap_api(job_id):
         )
     except (OSError, TypeError, ValueError, json.JSONDecodeError):
         return jsonify(ok=False, error='invalid_capture_report_or_scope'), 409
-    if requested_url not in allowed_gap_urls:
-        return jsonify(ok=False, error='url_not_in_evidence_gap_inventory'), 403
     try:
         target_prefixes = normalize_path_prefixes(json.loads(target.path_prefixes_json or '[]'))
         normalize_capture_url(requested_normalized, target.origin, target_prefixes)
