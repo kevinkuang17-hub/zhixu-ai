@@ -6,6 +6,7 @@ import tempfile
 from pathlib import Path
 
 from tools import reference_site_capture as capture
+from tools import zhixu_website_worker as wsi_worker
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -704,6 +705,79 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         source = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")
         self.assertIn('resume_state_path=str((artifact_root / job_key / "checkpoint.json").resolve())', source)
         self.assertIn('"resume": manifest.get("resume_summary")', source)
+
+    def test_auto_engineering_tasks_are_evidence_backed_and_deterministic(self):
+        job = {
+            "job_key": "WSI-ABC123",
+            "target_origin": "https://reference.example",
+            "start_url": "https://reference.example/home",
+        }
+        manifest = {
+            "records": [
+                {
+                    "access_status": "captured",
+                    "page_archetypes": [{"label": "landing"}],
+                    "content_modules": ["hero", "navigation"],
+                    "layout_signature": "layout-a",
+                    "asset_metadata": [{"asset_type": "image"}],
+                    "source_url": "https://reference.example/home",
+                    "title": "Home",
+                },
+                {
+                    "access_status": "authentication_required",
+                    "source_url": "https://reference.example/account",
+                    "title": "Account",
+                },
+            ],
+            "discovery_summary": {
+                "frontier_audit": {
+                    "candidate_count": 4,
+                    "queued_count": 1,
+                    "rejected": {"page_limit": 2, "depth_limit": 0},
+                }
+            },
+            "resume_summary": {"remaining_queue_at_manifest": 1},
+        }
+        first = wsi_worker.build_auto_engineering_tasks(job, manifest)
+        second = wsi_worker.build_auto_engineering_tasks(job, manifest)
+        self.assertEqual(first, second)
+        self.assertEqual(["WSI-SITE-BAE2A6A4D3C1E5F4A2F8", "WSI-COVER-BAE2A6A4D3C1E5F4"], [x["task_key"] for x in first])
+        self.assertIn("不得将参考站点存在的功能直接认定为知序 AI 缺失", first[0]["description"])
+        self.assertIn("authentication_required", first[1]["description"])
+        self.assertIn("frontier_queued", first[0]["description"])
+
+    def test_feature_gap_resolution_requires_usable_evidence_and_reports_partial_state(self):
+        reference = {
+            "records": [{
+                "source_url": "https://reference.example/home",
+                "access_status": "captured",
+                "quality": {"level": "usable"},
+                "headings": ["Overview", "Rewards"],
+            }]
+        }
+        target = {
+            "records": [{
+                "source_url": "https://zhixu.example/home",
+                "access_status": "captured",
+                "quality": {"level": "usable"},
+                "headings": ["Overview"],
+            }]
+        }
+        result = wsi_worker.evaluate_feature_gap_resolution(
+            reference, target,
+            "https://reference.example/home", "https://zhixu.example/home",
+            "headings", ["Overview", "Rewards"],
+        )
+        self.assertEqual("partially_resolved", result["status"])
+        self.assertEqual(["Overview"], result["found_features"])
+        self.assertEqual(["Rewards"], result["remaining_features"])
+        target["records"][0]["quality"]["level"] = "insufficient"
+        blocked = wsi_worker.evaluate_feature_gap_resolution(
+            reference, target,
+            "https://reference.example/home", "https://zhixu.example/home",
+            "headings", ["Overview", "Rewards"],
+        )
+        self.assertEqual("inconclusive", blocked["status"])
 
     def test_worker_generates_structured_capture_report(self):
         source = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")
