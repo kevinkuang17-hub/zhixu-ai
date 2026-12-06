@@ -256,3 +256,8 @@ The page mapping view now displays up to three deterministic path/title candidat
 ### 2026-12-06 WSI-39 — SPA route identity correctness
 
 The extension waits for the exact expected URL to remain stable for 1.2 seconds before reading a page, including same-document hash navigation. The backend retains safe `#/route` and `#!/route` values as distinct page identities after validating the outer HTTPS page against the registered origin and path prefixes. Ordinary anchors are dropped; sensitive route query parameters, traversal paths and likely record-ID routes are rejected. Cross-site matching now distinguishes different SPA routes.
+
+
+### 2026-12-06 WSI-40 — grouped recursive crawl results
+
+The admin interface now aggregates the extension's per-page MySQL evidence records into a read-only recursive page tree, grouped by crawl group and ordered by discovery sequence/depth with referrer relationships. Each row links to its original capture result. The report does not revisit the reference site and does not change authorization scope or existing one-page job records.
