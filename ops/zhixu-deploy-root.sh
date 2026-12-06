@@ -27,6 +27,16 @@ RUNTIME_BACKUP="$BACKUP_ROOT/$STAMP-runtime.tar.gz"
 log(){ printf '\n[知序 AI CI/CD] %s\n' "$*"; }
 fail(){ printf '\n[知序 AI CI/CD] ERROR: %s\n' "$*" >&2; exit 1; }
 
+# Replace only the named WSI worker container. Its bind-mounted data directory is preserved.
+replace_wsi_worker() {
+  docker compose stop zhixu-wsi-worker || true
+  docker compose rm -f zhixu-wsi-worker || true
+  if docker container inspect zhixu-wsi-worker >/dev/null 2>&1; then
+    docker rm -f zhixu-wsi-worker
+  fi
+  docker compose up -d --no-deps zhixu-wsi-worker
+}
+
 [[ -d "$APP_DIR" ]] || fail "应用目录不存在：$APP_DIR"
 [[ -s "$APP_DIR/.env" ]] || fail "缺少 $APP_DIR/.env，拒绝部署"
 [[ -s "$SOURCE_ARCHIVE" ]] || fail "缺少 source.tar.gz"
@@ -152,7 +162,7 @@ rollback() {
   docker compose build zhixu-web || true
   docker compose up -d --no-deps zhixu-web || true
   docker compose build zhixu-wsi-worker || true
-  docker compose up -d --no-deps zhixu-wsi-worker || true
+  replace_wsi_worker || true
   log "已执行回滚尝试；请检查容器健康状态及日志"
 }
 
@@ -252,7 +262,7 @@ if [[ "$healthy" -ne 1 ]]; then
 fi
 
 log "启动网站智能采集 Worker，并验证 MySQL 8 队列健康检查"
-docker compose up -d --no-deps zhixu-wsi-worker
+replace_wsi_worker
 worker_healthy=0
 for _ in $(seq 1 45); do
   status="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' zhixu-wsi-worker 2>/dev/null || true)"
