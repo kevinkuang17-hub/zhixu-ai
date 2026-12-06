@@ -247,3 +247,7 @@ This section supersedes earlier historical statements in sections 7, 9, 10, 11, 
 ### Status vocabulary
 
 Track each feature independently as `coded`, `CI passed`, `merged`, `deployed`, `live capture verified`, or `accepted`. Current repository evidence supports code/merge states for the listed mainline capabilities; it does not establish deployment, live-capture, or acceptance states.
+
+### 2026-12-06 WSI-38 — explainable page mapping
+
+The page mapping view now displays up to three deterministic path/title candidates for each unmapped source page. It displays the match basis and score, but does not persist any suggestion automatically. An administrator must explicitly confirm a candidate through the existing CSRF-protected route; the existing MySQL one-to-one constraints and audit log remain authoritative. Manual mapping is still available for ambiguous or semantically different routes.
