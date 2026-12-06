@@ -297,7 +297,8 @@ class WebsiteIntelligenceWorkerTests(unittest.TestCase):
         template = (Path(__file__).resolve().parents[1] / "templates" / "zhixu" / "website_intelligence_results.html").read_text(encoding="utf-8")
         for token in ("wsi-evidence-coverage", "页面结构证据覆盖率", "coverage_ratio",
                       "pages_without_core_structure", "coverage_notice",
-                      "evidence_gap_pages", "结构证据缺口页面", "missing_fields"):
+                      "evidence_gap_pages", "结构证据缺口页面", "missing_fields",
+                      "布局/样式变化", "layout_tree"):
             self.assertIn(token, template)
 
     def test_capture_report_recommends_next_run_from_frontier_and_page_quality(self):
