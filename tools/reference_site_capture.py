@@ -446,6 +446,7 @@ def _fingerprint(record: dict) -> str:
             for asset in record.get("asset_metadata", [])
         ),
         "asset_components": _asset_component_signatures(record),
+        "layout_signature": _layout_signature(record),
         "states": sorted(state.get("state_key", "") for state in record.get("captured_states", [])),
     }
     return hashlib.sha256(
