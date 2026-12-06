@@ -151,10 +151,38 @@ async function wsiReadPage(tabId){
           return {label:label(link),href,href_source:hrefSource||"unknown"};
         }).filter(item=>item.label||item.href)
     }));
-    const dom_elements=[...document.querySelectorAll("form,table,[role=grid],article,[role=article]")].filter(visible).slice(0,120).map(e=>({
-      tag:e.tagName.toLowerCase(),role:e.getAttribute("role")||"",
-      class_hint:redact(typeof e.className==="string"?e.className:"",80)
-    }));
+    const visibleDomElements=[...document.querySelectorAll("body *")].filter(visible).slice(0,180);
+    const visibleDomIndex=new Map(visibleDomElements.map((element,index)=>[element,index]));
+    const dom_elements=visibleDomElements.map((e,index)=>{
+      const style=getComputedStyle(e),rect=e.getBoundingClientRect();
+      const role=e.getAttribute("role")||"";
+      const interactive=["button","tab","menuitem","link"].includes(role)||
+        e.hasAttribute("onclick")||e.hasAttribute("tabindex")||
+        ["pointer","grab"].includes(style.cursor);
+      const parent=visibleDomIndex.has(e.parentElement)?visibleDomIndex.get(e.parentElement):-1;
+      return {
+        node_index:index,parent_index:parent,
+        tag:e.tagName.toLowerCase(),role,
+        text:redact([...e.childNodes].filter(n=>n.nodeType===Node.TEXT_NODE).map(n=>n.nodeValue||"").join(" ")),
+        label:redact(e.getAttribute("aria-label")||e.getAttribute("title")||""),
+        class_hint:redact(typeof e.className==="string"?e.className:"",80),
+        interactive,
+        bounds:{x:Math.round(rect.x),y:Math.round(rect.y),width:Math.round(rect.width),height:Math.round(rect.height)},
+        layout:{
+          display:style.display,position:style.position,flex_direction:style.flexDirection,
+          flex_wrap:style.flexWrap,grid_template_columns:style.gridTemplateColumns,
+          grid_template_rows:style.gridTemplateRows,gap:style.gap,padding:style.padding,
+          margin:style.margin,align_items:style.alignItems,
+          justify_content:style.justifyContent,overflow:style.overflow
+        },
+        visual:{
+          color:style.color,background_color:style.backgroundColor,
+          font_family:style.fontFamily,font_size:style.fontSize,font_weight:style.fontWeight,
+          line_height:style.lineHeight,border_radius:style.borderRadius,
+          border:style.border,box_shadow:style.boxShadow
+        }
+      };
+    });
     const controls=[...document.querySelectorAll("button,[role=button],[role=tab],[aria-haspopup],[aria-controls],[aria-expanded]")].filter(visible).slice(0,150).map(e=>({tag:e.tagName.toLowerCase(),role:e.getAttribute("role")||"",label:label(e),type:e.getAttribute("type")||"",disabled:!!e.disabled,inside_form:!!e.closest("form"),has_popup:!!e.getAttribute("aria-haspopup"),controls:e.getAttribute("aria-controls")||"",expanded:e.getAttribute("aria-expanded")}));
     const dialogCandidates=[...document.querySelectorAll('[role="dialog"],[aria-modal="true"],.modal,[data-radix-dialog-content],[data-state][role="menu"],details')].slice(0,100);
     const dialogs=dialogCandidates.map(e=>{
