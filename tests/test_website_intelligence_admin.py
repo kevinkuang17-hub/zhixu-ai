@@ -102,7 +102,7 @@ class WebsiteIntelligenceAdminContractTests(unittest.TestCase):
             "X-CSRF-Token", "/api/admin/website-intelligence/targets",
             "/api/admin/website-intelligence/jobs", "data-disable-target",
             "demo_data_confirmed", "screenshots_enabled", "不含真实学生、家长或教师个人信息",
-            "Chrome 扩展在你正常登录参考网站后", "取消排队",
+            "扩展只读取当前页面", "取消排队",
         ):
             self.assertIn(token, self.template)
         self.assertIn("zhixu_website_intelligence_center", self.admin_home)
