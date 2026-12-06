@@ -839,8 +839,13 @@ def _build_next_capture_plan(records, manifest, status_counts, usable, incomplet
             if not record.get(field)
         ]
         if missing:
+            raw_url = str(record.get("source_url") or record.get("url") or "")
+            try:
+                safe_url = capture.redact_route_url(raw_url)[:500] if raw_url else ""
+            except ValueError:
+                safe_url = ""
             pages_with_evidence_gaps.append({
-                "url": capture.redact_route_url(str(record.get("source_url") or record.get("url") or ""))[:500],
+                "url": safe_url,
                 "title": capture.redact_text(str(record.get("title") or ""))[:100],
                 "missing_fields": missing,
             })
