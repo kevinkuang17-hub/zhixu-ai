@@ -1013,7 +1013,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         start = background.index("function wsiHasRecordIdPath(")
         end = background.index("\nfunction wsiInScope", start)
         normalizer = background[start:end]
-        script = sensitive + "\\n" + normalizer + "\\n" + """
+        script = sensitive + "\n" + normalizer + "\n" + """
 const origin = "https://example.test";
 const inputs = [
   "https://example.test/#/pets",
