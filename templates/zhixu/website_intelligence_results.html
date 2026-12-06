@@ -34,6 +34,7 @@
       {% if job.error_summary %}<div class="wsi-result-muted" style="color:#b42318;margin-top:6px">{{ job.error_summary }}</div>{% endif %}
     </div>
     <div class="wsi-result-actions">
+      {% if crawl_group %}<a class="btn btn-outline-primary btn-sm" href="{{ url_for('website_intelligence_crawl_group_page', crawl_group=crawl_group) }}">查看整组递归页面树</a>{% endif %}
       {% if manifest_available %}<a class="btn btn-primary btn-sm" href="{{ url_for('website_intelligence_manifest_download', job_id=job.id) }}">下载采集清单</a>{% endif %}
       {% if capture_report_available %}<a class="btn btn-success btn-sm" href="{{ url_for('website_intelligence_capture_report_download', job_id=job.id) }}">下载采集质量报告</a>{% endif %}
     
