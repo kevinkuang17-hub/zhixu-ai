@@ -79,13 +79,30 @@ async function portalGetCaptureScope(origin){
 async function wsiReadPage(tabId){
   const [result]=await chrome.scripting.executeScript({target:{tabId},func:async()=>{
     const redact=s=>String(s||"").replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi,"[redacted-email]").replace(/(?<!\w)\+?\d[\d ()-]{7,}\d(?!\w)/g,"[redacted-phone]").replace(/\b\d{6,}\b/g,"[redacted-number]").slice(0,160);
-    const safeUrl=(raw,asset=false)=>{
+    const safeUrl=(raw,asset=false,preserveSpaHash=true)=>{
       try{
         const u=new URL(raw,location.href);
         if(u.protocol!=="https:"||(!asset&&u.origin!==location.origin))return null;
-        [...u.searchParams.keys()].forEach(k=>{if(/password|token|secret|authorization|cookie|session|email|phone|student|parent|teacher|user|account|csrf|credential|(^id$|_id$)/i.test(k))u.searchParams.delete(k)});
-        u.hash="";
-        u.pathname=u.pathname.replace(/\/(?:\d{3,}|[0-9a-f]{8}-[0-9a-f-]{27,})(?=\/|$)/ig,"/{id}");
+        const sensitive=/password|token|secret|authorization|cookie|session|email|phone|student|parent|teacher|user|account|csrf|credential|(^id$|_id$)/i;
+        [...u.searchParams.keys()].forEach(k=>{if(sensitive.test(k))u.searchParams.delete(k)});
+        const normalizePath=path=>path.replace(/\\/(?:\\d{3,}|[0-9a-f]{8}-[0-9a-f-]{27,})(?=\\/|$)/ig,"/{id}");
+        if(preserveSpaHash){
+          const fragment=u.hash.slice(1);
+          const hashbang=fragment.startsWith("!/");
+          const route=hashbang?fragment.slice(1):fragment;
+          if(route.startsWith("/")&&!route.startsWith("//")){
+            const routeUrl=new URL(route,u.origin);
+            if(routeUrl.origin!==u.origin||routeUrl.username||routeUrl.password)return null;
+            [...routeUrl.searchParams.keys()].forEach(k=>{if(sensitive.test(k))routeUrl.searchParams.delete(k)});
+            u.hash=(hashbang?"#!":"#")+normalizePath(routeUrl.pathname)+routeUrl.search;
+          }else{
+            // Ordinary in-page anchors are not independent SPA route identities.
+            u.hash="";
+          }
+        }else{
+          u.hash="";
+        }
+        u.pathname=normalizePath(u.pathname);
         return u.toString();
       }catch(_){return null}
     };
@@ -165,7 +182,7 @@ async function wsiReadPage(tabId){
 
     const assetMap=new Map();
     const addAsset=(kind,raw,meta={})=>{
-      const url=safeUrl(raw,true);if(!url)return;
+      const url=safeUrl(raw,true,false);if(!url)return;
       const key=kind+"|"+url;
       const assetType=meta.asset_type||(kind==="img"||kind==="srcset_candidate"||kind==="video_poster"||kind==="css_background"?"image":kind==="video"?"video":kind==="audio"?"audio":"resource");
       const componentRef=meta.component_ref||null;
