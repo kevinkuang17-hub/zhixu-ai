@@ -42,22 +42,13 @@ class _FixtureHandler(BaseHTTPRequestHandler):
             html = """<!doctype html><html><head><title>Reference Home</title>
               <meta name="viewport" content="width=device-width, initial-scale=1">
               <style>body{font-family:Arial} .wide{width:1200px} @media(max-width:600px){.wide{width:100%}}</style>
-              <script>
-                history.pushState({}, '', '/spa-route/');
-                document.addEventListener('DOMContentLoaded', () => {
-                  const button=document.querySelector('#details-toggle');
-                  button.addEventListener('click', () => {
-                    const dialog=document.querySelector('#pet-dialog');
-                    dialog.hidden=!dialog.hidden;
-                    button.setAttribute('aria-expanded', String(!dialog.hidden));
-                  });
-                });
-              </script></head><body><main><h1>Pet Center</h1>
+              <script>history.pushState({}, '', '/spa-route/');</script></head><body><main><h1>Pet Center</h1>
               <p>Reference landing page with useful visible content.</p>
               <div class="wide">Responsive content region</div>
               <img src="/asset.svg" alt="Pet icon">
               <button id="details-toggle" aria-controls="pet-dialog" aria-haspopup="dialog"
-                aria-expanded="false" data-bs-toggle="modal">View details</button>
+                aria-expanded="false" data-bs-toggle="modal"
+                onclick="document.querySelector('#pet-dialog').hidden=false;this.setAttribute('aria-expanded','true')">View details</button>
               <section id="pet-dialog" role="dialog" aria-label="Pet details" hidden>
                 <h2>Growth details</h2><p>Observed dialog content.</p></section>
               <a href="/pets/">Pets</a>
