@@ -267,7 +267,7 @@
         return;
       }
       if(!existingTarget){
-        pendingAutoPlan={url:url.href,max_pages:pages,max_depth:depth,probe_interactions:data.get('probe_interactions')==='on'};
+        pendingAutoPlan={url:url.href,max_pages:pages,max_depth:depth,probe_interactions:data.get('probe_interactions')==='on',screenshots_enabled:data.get('screenshots_enabled')==='on'};
         document.querySelector('#wsi-target-form [name="origin"]').value=url.origin;
         // New-site full-domain crawl is opt-in through the authorization form below.
         // Existing registrations are never widened automatically.
