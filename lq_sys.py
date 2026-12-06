@@ -3626,6 +3626,8 @@ def _wsi_job_payload(row):
         'demo_data_confirmed': bool(row.demo_data_confirmed),
         'capture_modules': json.loads(row.capture_modules_json or '["auto"]'),
         'trigger_type': getattr(row, 'trigger_type', 'manual') or 'manual',
+        'parent_job_id': getattr(row, 'parent_job_id', None),
+        'parent_job_key': row.parent_job.job_key if getattr(row, 'parent_job', None) else '',
         'progress_total': int(row.progress_total or 0),
         'progress_completed': int(row.progress_completed or 0),
         'current_url': row.current_url or '',
@@ -4083,6 +4085,7 @@ def website_intelligence_recapture_gap_api(job_id):
         probe_interactions=False, screenshots_enabled=False,
         demo_data_confirmed=bool(source_job.demo_data_confirmed),
         capture_modules_json=json.dumps(modules, ensure_ascii=False),
+        trigger_type='recapture', parent_job_id=source_job.id,
         status='queued', progress_total=0, progress_completed=0,
         attempt_count=0, created_at=now, updated_at=now,
     )
