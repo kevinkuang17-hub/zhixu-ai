@@ -9915,6 +9915,7 @@ def website_intelligence_browser_capture_api():
             ), 200
 
     title = str(metadata.get('title') or page.get('title') or '')[:255]
+    engineering_task_created = False
     # Do not store arbitrary page body text, form values, cookies, browser storage or screenshots.
     metadata['capture_source'] = 'zhixu_ai_chrome_extension'
     metadata['screenshots_saved'] = False
