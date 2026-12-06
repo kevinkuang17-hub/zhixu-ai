@@ -603,6 +603,45 @@
     {% endif %}
     <details class="wsi-details">
       <summary>查看 DOM 元素、资源、链接与设计参数</summary>
+      {% set layout_tree = page.metadata.get('layout_tree', {}) %}
+      {% if layout_tree.get('nodes') %}
+        <div class="wsi-section-title">页面布局树与计算样式</div>
+        <div class="wsi-result-muted">结构节点 {{ layout_tree.get('node_count', 0) }} · 根节点 {{ layout_tree.get('root_count', 0) }} · 版本 {{ layout_tree.get('schema', '') }}{% if layout_tree.get('truncated') %} · 当前为前 180 个可见节点的有限快照{% endif %}</div>
+        <ul class="wsi-list">
+          {% for node in layout_tree.get('nodes', [])[:40] %}
+            <li>
+              <strong>{{ node.get('tag', '') }}</strong>
+              {% if node.get('role') %} · {{ node.get('role') }}{% endif %}
+              {% if node.get('label') %} · {{ node.get('label') }}{% endif %}
+              <div class="wsi-result-muted">
+                {{ node.get('layout', {}).get('display', 'display 未知') }}
+                {% if node.get('layout', {}).get('grid_template_columns') %} · Grid 列：{{ node.get('layout', {}).get('grid_template_columns') }}{% endif %}
+                {% if node.get('layout', {}).get('flex_direction') %} · Flex 方向：{{ node.get('layout', {}).get('flex_direction') }}{% endif %}
+                {% if node.get('layout', {}).get('gap') %} · 间距：{{ node.get('layout', {}).get('gap') }}{% endif %}
+                {% if node.get('visual', {}).get('background_color') %} · 背景：{{ node.get('visual', {}).get('background_color') }}{% endif %}
+                {% if node.get('visual', {}).get('font_family') %} · 字体：{{ node.get('visual', {}).get('font_family') }}{% endif %}
+              </div>
+              {% if node.get('children') %}
+                <ul class="wsi-list">
+                  {% for child in node.get('children', [])[:20] %}
+                    <li>{{ child.get('tag', '') }}{% if child.get('role') %} · {{ child.get('role') }}{% endif %}{% if child.get('label') %} · {{ child.get('label') }}{% endif %} · {{ child.get('layout', {}).get('display', 'display 未知') }} · {{ child.get('bounds', {}).get('width', 0) }}×{{ child.get('bounds', {}).get('height', 0) }}</li>
+                  {% endfor %}
+                </ul>
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+      {% if page.metadata.get('structural_understanding') %}
+        {% set structure = page.metadata.get('structural_understanding', {}) %}
+        <div class="wsi-section-title">页面类型与结构判断</div>
+        <div class="wsi-result-muted">理解方法：{{ structure.get('understanding_method', '') }} · 置信度：{{ structure.get('understanding_confidence', 0) }}</div>
+        <ul class="wsi-list">
+          {% for archetype in structure.get('page_archetypes', []) %}
+            <li>{{ archetype.get('label', '') }} · 置信度 {{ archetype.get('confidence', 0) }} · 依据 {{ archetype.get('evidence', [])|join('、') }}</li>
+          {% endfor %}
+        </ul>
+      {% endif %}
       {% if page.metadata.get('dom_elements') %}
         <div class="wsi-section-title">自定义 DOM / 交互元素</div>
         <ul class="wsi-list">
