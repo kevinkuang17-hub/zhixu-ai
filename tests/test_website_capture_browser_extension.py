@@ -145,6 +145,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
             "_evidence_count('controls')",
             "_evidence_count('dialogs')",
             "_evidence_count('asset_metadata')",
+            "(metadata.get('scroll_capture') or {}).get('steps', 0)",
             "evidence_totals =",
             "status_counts =",
         ):
