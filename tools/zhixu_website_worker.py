@@ -1523,6 +1523,152 @@ def persist_auto_engineering_tasks(engine, job, manifest):
     return created
 
 
+
+def prepare_frontier_continuation(job, checkpoint_payload):
+    """Create a clean, bounded checkpoint batch from the remaining authorized frontier."""
+    if not isinstance(checkpoint_payload, dict):
+        return None
+    scope = checkpoint_payload.get("scope")
+    queue = checkpoint_payload.get("queue")
+    if not isinstance(scope, dict) or not isinstance(queue, list) or not queue:
+        return None
+    if len(queue) > 100:
+        queue = queue[:100]
+    safe_queue = []
+    seen = set()
+    for item in queue:
+        if not isinstance(item, (list, tuple)) or len(item) != 3:
+            continue
+        url, depth, parent = item
+        if not isinstance(url, str) or len(url) > 2048:
+            continue
+        try:
+            depth = int(depth)
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if depth < 0 or depth > 5 or url in seen:
+            continue
+        if parent is not None and (not isinstance(parent, str) or len(parent) > 2048):
+            continue
+        safe_queue.append([url, depth, parent or ""])
+        seen.add(url)
+    if not safe_queue:
+        return None
+    return {
+        "schema_version": 1,
+        "scope": scope,
+        "queue": safe_queue,
+        "visited": [],
+        "queued": [item[0] for item in safe_queue],
+        "records": [],
+        "frontier_audit": capture._normalize_frontier_audit(
+            checkpoint_payload.get("frontier_audit")
+        ),
+        "saved_at": datetime.now(timezone.utc).isoformat(),
+    }
+
+
+def schedule_frontier_continuation(engine, job, artifact_root: Path):
+    """Queue one idempotent continuation job for the remaining frontier, within the same authorization."""
+    source_key = str(job.get("job_key") or "")
+    match = re.match(r"^WSI-C-([A-F0-9]{10})-", source_key)
+    root_digest = match.group(1) if match else hashlib.sha256(source_key.encode("utf-8")).hexdigest()[:10].upper()
+    checkpoint_path = (Path(artifact_root) / source_key / "checkpoint.json").resolve()
+    root = Path(artifact_root).resolve()
+    if root not in checkpoint_path.parents or not checkpoint_path.is_file():
+        return None
+    try:
+        if checkpoint_path.stat().st_size > 100 * 1024 * 1024:
+            return None
+        payload = json.loads(checkpoint_path.read_text(encoding="utf-8"))
+    except (OSError, TypeError, ValueError, json.JSONDecodeError):
+        LOG.warning("Cannot read continuation checkpoint for %s", source_key)
+        return None
+    continuation = prepare_frontier_continuation(job, payload)
+    if continuation is None:
+        return None
+    queue_digest = hashlib.sha256(
+        json.dumps(continuation["queue"], ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()[:8].upper()
+    continuation_key = "WSI-C-%s-%08X-%s" % (
+        root_digest, int(job["id"]), queue_digest
+    )
+    now = local_now()
+    continuation_dir = (root / continuation_key).resolve()
+    if root not in continuation_dir.parents:
+        raise ValueError("continuation_artifact_path_outside_root")
+    continuation_dir.mkdir(parents=True, exist_ok=True)
+    checkpoint_out = continuation_dir / "checkpoint.json"
+    temporary = checkpoint_out.with_name("checkpoint.json.tmp")
+    temporary.write_text(
+        json.dumps(continuation, ensure_ascii=False, separators=(",", ":")),
+        encoding="utf-8",
+    )
+    temporary.replace(checkpoint_out)
+    with engine.begin() as conn:
+        target = conn.execute(text("""
+            SELECT id, is_active, authorization_expires_at
+              FROM zhixu_website_capture_target
+             WHERE id = :target_id
+             FOR UPDATE
+        """), {"target_id": int(job["target_id"])}).mappings().first()
+        if (
+            target is None or not target["is_active"]
+            or (target["authorization_expires_at"] and target["authorization_expires_at"] < now)
+        ):
+            checkpoint_out.unlink(missing_ok=True)
+            return None
+        existing = conn.execute(text("""
+            SELECT id FROM zhixu_website_capture_job WHERE job_key = :job_key
+        """), {"job_key": continuation_key}).first()
+        if existing:
+            return continuation_key
+        chain_count = conn.execute(text("""
+            SELECT COUNT(*) FROM zhixu_website_capture_job
+             WHERE job_key LIKE :prefix
+        """), {"prefix": "WSI-C-%s-%%" % root_digest}).scalar() or 0
+        if int(chain_count) >= 20:
+            checkpoint_out.unlink(missing_ok=True)
+            LOG.warning("Continuation cap reached for %s; remaining pages require admin review", root_digest)
+            return None
+        conn.execute(text("""
+            INSERT INTO zhixu_website_capture_job (
+                job_key, target_id, created_by_id, start_url, path_prefixes_json,
+                max_pages, max_depth, probe_interactions, screenshots_enabled,
+                demo_data_confirmed, capture_modules_json, trigger_type, status,
+                progress_total, progress_completed, attempt_count, created_at, updated_at
+            ) VALUES (
+                :job_key, :target_id, :created_by_id, :start_url, :path_prefixes_json,
+                :max_pages, :max_depth, :probe_interactions, :screenshots_enabled,
+                :demo_data_confirmed, :capture_modules_json, 'continuation', 'queued',
+                :max_pages, 0, 0, :now, :now
+            )
+        """), {
+            "job_key": continuation_key,
+            "target_id": int(job["target_id"]),
+            "created_by_id": int(job["created_by_id"]),
+            "start_url": str(job["start_url"]),
+            "path_prefixes_json": json.dumps(
+                _json_object(job["job_path_prefixes_json"], "job_path_prefixes")
+                if isinstance(job.get("job_path_prefixes_json"), str)
+                else job["job_path_prefixes_json"], ensure_ascii=False
+            ),
+            "max_pages": min(100, max(1, int(job["max_pages"]))),
+            "max_depth": min(5, max(0, int(job["max_depth"]))),
+            "probe_interactions": bool(job.get("probe_interactions")),
+            "screenshots_enabled": bool(job.get("screenshots_enabled")),
+            "demo_data_confirmed": bool(job.get("demo_data_confirmed")),
+            "capture_modules_json": (
+                job.get("capture_modules_json") if isinstance(job.get("capture_modules_json"), str)
+                else json.dumps(job.get("capture_modules_json") or ["auto"], ensure_ascii=False)
+            ),
+            "now": now,
+        })
+    LOG.info("Queued authorized continuation %s for %s (%s pending URL(s))",
+             continuation_key, source_key, len(continuation["queue"]))
+    return continuation_key
+
+
 def run_job(engine, job, worker_id, artifact_root: Path):
     job_key = str(job.get("job_key") or "")
     if not job_key.startswith("WSI-") or not job_key.replace("WSI-", "").isalnum():
@@ -1639,6 +1785,9 @@ def run_job(engine, job, worker_id, artifact_root: Path):
             LOG.info("Created %s backend engineering review task(s) for %s",
                      engineering_tasks_created, job_key)
         processed_count = len(manifest.get("records") or [])
+        continuation_key = None
+        if usable_count > 0 and str(job.get("trigger_type") or "") not in ("monitor", "task_verify"):
+            continuation_key = schedule_frontier_continuation(engine, job, artifact_root)
         job["manifest_key"] = manifest_key
         if str(job.get("trigger_type") or "") == "task_verify":
             persist_task_verification_result(engine, job, artifact_root, manifest)
@@ -1660,10 +1809,10 @@ def run_job(engine, job, worker_id, artifact_root: Path):
             manifest_key=manifest_key,
             progress_completed=processed_count,
             error_code="partial_capture_quality" if partial else None,
-            error_summary=(
-                f"有 {incomplete_count} 个页面未达到结构质量标准，其余 {usable_count} 个页面有效。"
-                if partial else ""
-            ),
+            error_summary="；".join(filter(None, [
+                (f"有 {incomplete_count} 个页面未达到结构质量标准，其余 {usable_count} 个页面有效。" if partial else ""),
+                ("剩余发现队列已自动安排续采任务：" + continuation_key if continuation_key else ""),
+            ])),
         )
         LOG.info(
             "Completed %s: %s usable page(s), %s incomplete page(s)",
