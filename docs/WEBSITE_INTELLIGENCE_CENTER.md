@@ -266,3 +266,12 @@ The admin interface now aggregates the extension's per-page MySQL evidence recor
 ### 2026-12-06 WSI-41 — manual stop control
 
 The extension popup now exposes a manual stop action while a recursive capture is running. It marks the local crawl as stopped, clears its alarm and closes the hidden tab. Previously submitted MySQL page evidence is retained. The popup's responsibility text now accurately describes the authorized recursive workflow.
+
+
+### 2026-12-06 WSI-42 — bounded authenticated capture retries
+
+- Authenticated extension crawl retries a failed in-flight page up to three times with bounded 30/60/120-second backoff.
+- Retry reuses the same session-and-URL idempotency key; the backend's existing idempotency check prevents duplicate MySQL page/job records when a response is lost after persistence.
+- Retry count and the latest sanitized error summary are persisted in local crawl state and exposed in the extension popup.
+- Previously submitted pages and the remaining queue are retained. After the retry ceiling, the crawl is marked failed rather than silently claiming completion.
+- This is a source/package capability; Chrome-session behavior and MySQL idempotent replay still require live authorized acceptance.
