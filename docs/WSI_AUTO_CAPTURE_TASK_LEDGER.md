@@ -513,7 +513,7 @@ The user should not have to write a natural-language collection brief for ordina
 - This batch remains subject to PR CI, VPS migration/deployment, and authorized live-site acceptance.
 
 
-## WSI-25 batch — authenticated Chrome SPA hash-route parity (2026-12-06)
+## WSI-37 batch — authenticated Chrome SPA hash-route parity (2026-12-06)
 
 - Align the logged-in Chrome extension crawler with the public crawler's SPA route identity rules: preserve safe `#/route` and `#!/route` paths as distinct pages, while dropping ordinary in-page anchors.
 - Remove sensitive query parameters from both the document URL and hash-route query; reject likely numeric/UUID record-ID paths before they enter the extension's persistent crawl queue.
