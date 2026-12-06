@@ -423,10 +423,13 @@ async function wsiStartAuthenticatedCrawl(tabId){
   if(!tab.url||new URL(tab.url).protocol!=="https:")throw new Error("仅支持 HTTPS 授权参考页面");
   const scope=await portalGetCaptureScope(new URL(tab.url).origin);
   if(!scope||scope.ok!==true||!wsiUrlAllowed(tab.url,scope))throw new Error("当前页面不在有效授权范围内");
+  const startPage=await wsiReadPage(Number(tabId));
+  const startUrl=startPage&&startPage.source_url;
+  if(!startUrl||!wsiUrlAllowed(startUrl,scope))throw new Error("当前页面脱敏后的地址不在授权范围内");
   const state={
     schema_version:1,session_id:crypto.randomUUID(),origin:scope.origin,
     scope:{origin:scope.origin,path_prefixes:scope.path_prefixes||[]},
-    queue:[{url:tab.url,depth:0,parent:""}],visited:[],processed:0,
+    queue:[{url:startUrl,depth:0,parent:""}],visited:[],processed:0,
     max_pages:Math.min(20,Math.max(1,Number(scope.max_pages)||20)),max_depth:3,
     status:"running",running:true,tab_id:null,started_at:new Date().toISOString(),
     updated_at:new Date().toISOString(),error:""
