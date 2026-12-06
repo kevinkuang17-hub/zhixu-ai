@@ -68,6 +68,47 @@ class WebsiteIntelligenceWorkerTests(unittest.TestCase):
         self.assertEqual(1, len(tasks))
         self.assertTrue(tasks[0]["task_key"].startswith("WSI-SITE-"))
 
+    def test_frontier_continuation_checkpoint_preserves_depth_and_authorization_scope(self):
+        payload = {
+            "scope": {
+                "start_url": "https://example.test/",
+                "allowed_origins": ["https://example.test"],
+                "path_prefixes": ["/"],
+                "max_pages": 100,
+                "max_depth": 5,
+            },
+            "queue": [
+                ["https://example.test/a", 2, "https://example.test/"],
+                ["https://example.test/b", 5, "https://example.test/a"],
+                ["https://outside.test/no", 1, "https://example.test/"],
+                ["https://example.test/a", 2, "https://example.test/"],
+                ["https://example.test/invalid", 9, "https://example.test/"],
+            ],
+            "frontier_audit": {"candidate_count": 5, "queued_count": 2},
+            "visited": ["https://example.test/"],
+            "records": [{"source_url": "https://example.test/"}],
+        }
+        result = worker.prepare_frontier_continuation(
+            {"max_pages": 100, "max_depth": 5}, payload
+        )
+        self.assertIsNotNone(result)
+        self.assertEqual(payload["scope"], result["scope"])
+        self.assertEqual([
+            ["https://example.test/a", 2, "https://example.test/"],
+            ["https://example.test/b", 5, "https://example.test/a"],
+        ], result["queue"])
+        self.assertEqual([], result["visited"])
+        self.assertEqual([], result["records"])
+        self.assertEqual(2, len(result["queued"]))
+
+    def test_frontier_continuation_checkpoint_rejects_empty_or_malformed_frontier(self):
+        self.assertIsNone(worker.prepare_frontier_continuation(
+            {}, {"scope": {}, "queue": []}
+        ))
+        self.assertIsNone(worker.prepare_frontier_continuation(
+            {}, {"scope": {}, "queue": [["bad"]]}
+        ))
+
     def test_capture_report_counts_login_wall_as_incomplete_and_includes_asset_component_map(self):
         report = worker.build_capture_report(
             {"job_key": "WSI-TEST", "target_origin": "https://example.test"},
