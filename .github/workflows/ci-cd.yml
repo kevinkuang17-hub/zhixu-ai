@@ -435,7 +435,7 @@ jobs:
                            {"user_id": monitor_user_id})
           # Exercise real MySQL 8 worker claims with concurrent sessions and lease recovery.
           from concurrent.futures import ThreadPoolExecutor
-          from tools.zhixu_website_worker import claim_next_job
+          from tools.zhixu_website_worker import claim_next_job, update_progress
           queue_now = datetime.now().astimezone().replace(tzinfo=None)
           with engine.begin() as conn:
               queue_user_result = conn.execute(lq_models.User.__table__.insert().values(
@@ -479,12 +479,24 @@ jobs:
           claimed_job = successful_claims[0]
           assert claimed_job["job_key"] == "WSI-MYSQL-CLAIM-CI"
           assert claimed_job["attempt_count"] == 1
+          assert not update_progress(
+              engine, claimed_job["id"], "mysql-worker-not-owner", 1,
+              "https://queue-ci.example.com/unauthorized-worker",
+          ), "A non-owner worker must not update another worker's live job"
+          assert update_progress(
+              engine, claimed_job["id"], claimed_job["worker_id"], 1,
+              "https://queue-ci.example.com/",
+          ), "The current lease owner must be able to update progress"
           with engine.begin() as conn:
               conn.execute(text("""
                   UPDATE zhixu_website_capture_job
                      SET lease_expires_at = :expired_at
                    WHERE job_key = 'WSI-MYSQL-CLAIM-CI'
               """), {"expired_at": queue_now - timedelta(seconds=1)})
+          assert not update_progress(
+              engine, claimed_job["id"], claimed_job["worker_id"], 2,
+              "https://queue-ci.example.com/stale-lease",
+          ), "An expired worker lease must not update job progress"
           recovered = claim_next_job(engine, "mysql-worker-recovery", queue_now + timedelta(minutes=1))
           assert recovered is not None and recovered["job_key"] == "WSI-MYSQL-CLAIM-CI", (
               "Expired running lease must be recoverable by another MySQL worker"
