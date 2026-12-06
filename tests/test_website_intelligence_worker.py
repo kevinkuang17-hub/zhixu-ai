@@ -51,6 +51,7 @@ class WebsiteIntelligenceWorkerTests(unittest.TestCase):
         }
         diff = capture.compare_manifests(new, old)
         self.assertEqual(1, diff["summary"]["changed"])
+        self.assertEqual(1, diff["summary"]["layout_changed"])
         self.assertTrue(diff["changed"][0]["layout_changed"])
         self.assertNotEqual(diff["changed"][0]["old_layout_signature"], diff["changed"][0]["new_layout_signature"])
 
