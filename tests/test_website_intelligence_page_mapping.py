@@ -2,7 +2,7 @@ import ast
 import unittest
 from pathlib import Path
 
-from tools.reference_site_capture import compare_site_features, generate_feature_gap_tasks
+from tools.reference_site_capture import compare_site_features, generate_feature_gap_tasks, _feature_match_score
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -99,6 +99,31 @@ class WebsiteIntelligencePageMappingTests(unittest.TestCase):
         self.assertEqual(task["task_type"], "page_quality_review")
         self.assertFalse(task["requires_mapping_confirmation"])
         self.assertIn("采集质量", task["title"])
+
+    def test_mapping_candidates_reuse_comparison_scoring_without_auto_confirming(self):
+        same_path = _feature_match_score(
+            {"source_url": "https://reference.example/student/pet", "title": "Pet home"},
+            {"source_url": "https://zhixu.example/student/pet", "title": "Different title"},
+        )
+        same_title = _feature_match_score(
+            {"source_url": "https://reference.example/pet", "title": "Student Pet Center"},
+            {"source_url": "https://zhixu.example/pets", "title": "Student Pet Center"},
+        )
+        self.assertEqual((0.96, "same_path"), same_path)
+        self.assertEqual((0.92, "same_title"), same_title)
+
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        template = (ROOT / "templates" / "zhixu" / "website_intelligence_page_mapping.html").read_text(encoding="utf-8")
+        start = source.index("def website_intelligence_page_mapping_page(")
+        end = source.index("\\n\\n@app.route('/admin/website-intelligence/jobs/", start)
+        route = source[start:end]
+        self.assertIn("from tools.reference_site_capture import _feature_match_score", route)
+        self.assertIn("mapping_suggestions.append", route)
+        self.assertIn("occupied_target_ids", route)
+        self.assertIn("mapping_suggestions=mapping_suggestions", route)
+        self.assertIn("自动匹配候选（仅建议，不会自动确认）", template)
+        self.assertIn("管理员确认自动匹配候选", template)
+        self.assertIn("确认此映射", template)
 
     def test_mapping_model_route_template_and_migration_are_admin_scoped_and_mysql_only(self):
         models = (ROOT / "lq_models.py").read_text(encoding="utf-8")
