@@ -54,6 +54,7 @@ async function portalClaimBrowserTask(crawlGroup){
     const [response]=await chrome.scripting.executeScript({
       target:{tabId:tab.id},args:[crawlGroup],
       func:async(group)=>{
+        const html=document.documentElement.innerHTML;
         const match=html.match(/const\s+csrf\s*=\s*("(?:\\.|[^"\\])*")\s*;/);
         if(!match)throw new Error("请先登录知序 AI 管理员账号");
         const csrf=JSON.parse(match[1]);
