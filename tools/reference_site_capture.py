@@ -3005,6 +3005,7 @@ async def collect(args):
                             await page.wait_for_timeout(min(args.settle_ms, 1000))
                         except Exception as exc:
                             candidate["probe_result"] = f"failed:{type(exc).__name__}"
+                            candidate["probe_error"] = redact_text(str(exc))[:180]
                             try:
                                 await page.goto(url, wait_until="domcontentloaded", timeout=args.timeout_ms)
                             except Exception:
