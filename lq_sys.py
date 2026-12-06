@@ -4105,7 +4105,7 @@ def website_intelligence_crawl_group_page(crawl_group):
                 'links': _evidence_count('links'),
                 'dom_elements': _evidence_count('dom_elements'),
                 'scroll_steps': int(
-                    (metadata.get('scroll_capture') or {}).get('steps_completed', 0)
+                    (metadata.get('scroll_capture') or {}).get('steps', 0)
                 ) if isinstance(metadata.get('scroll_capture'), dict) else 0,
             },
         })
