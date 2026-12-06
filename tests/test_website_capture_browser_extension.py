@@ -227,6 +227,9 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         capture_source = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
         self.assertIn("visible_dom_layout_tree_v1", capture_source)
         self.assertIn("responsive_layout_observation_v1", capture_source)
+        self.assertIn("component_node_index:indexedScope ? visibleDomIndex.get(indexedScope) : null", capture_source)
+        self.assertIn('"component_bounds": ref.get("component_bounds")', capture_source)
+        self.assertIn("DOM 节点 #", results)
         self.assertIn("_responsive_layout_snapshot(page, viewport_width, viewport_height)", capture_source)
         self.assertIn("window.scrollTo(0, scrollY)", capture_source)
 
