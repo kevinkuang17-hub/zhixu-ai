@@ -160,6 +160,8 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
             "batch_overall_status = 'partial'",
             "batch_overall_status = 'failed'",
             "batch_overall_status = 'cancelled'",
+            "batch_unclassified = max(",
+            "batch_overall_status = 'partial'",
             "batch_overall_status = 'succeeded'",
             "'overall_status': batch_overall_status",
             "batch_summary=batch_summary",
