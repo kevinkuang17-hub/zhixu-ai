@@ -2569,6 +2569,39 @@ async def collect(args):
             user_agent=args.user_agent, accept_downloads=False,
             service_workers="block",
         )
+        # Observe client-side route transitions without clicking controls or
+        # collecting query strings that may contain identifiers or secrets.
+        await context.add_init_script("""(() => {
+          if (window.__zhixuWsiRouteObserverInstalled) return;
+          Object.defineProperty(window, '__zhixuWsiRouteObserverInstalled', {value:true});
+          const events = [];
+          const safePath = value => {
+            try {
+              const url = new URL(value, location.href);
+              if (url.origin !== location.origin) return '';
+              let path = url.pathname;
+              if (/^#\\/!?/.test(url.hash || '')) path += url.hash.split('?')[0];
+              return path.slice(0, 500);
+            } catch (_) { return ''; }
+          };
+          const record = (kind, from, to) => {
+            const destination = safePath(to);
+            if (!destination || events.length >= 100) return;
+            events.push({kind, from:safePath(from), to:destination});
+          };
+          for (const method of ['pushState', 'replaceState']) {
+            const original = history[method];
+            history[method] = function(state, title, url) {
+              const from = location.href;
+              const result = original.apply(this, arguments);
+              record(method, from, url == null ? location.href : url);
+              return result;
+            };
+          }
+          addEventListener('popstate', () => record('popstate', '', location.href));
+          addEventListener('hashchange', event => record('hashchange', event.oldURL, event.newURL));
+          Object.defineProperty(window, '__zhixuWsiRouteEvents', {value:events});
+        })();""")
 
         async def route_guard(route):
             request = route.request
@@ -2751,6 +2784,10 @@ async def collect(args):
                 readiness = await _wait_for_page_ready(page, args.settle_ms, args.timeout_ms)
                 scroll_capture = await _scroll_page(page, args.max_scroll_steps, args.scroll_step_delay_ms)
                 observed = await _page_inventory(page, url, allow, prefixes, resource_scopes)
+                observed["spa_route_transitions"] = await page.evaluate(
+                    "() => ({observed:!!window.__zhixuWsiRouteObserverInstalled, "
+                    "events:(window.__zhixuWsiRouteEvents || []).slice(0,100)})"
+                )
                 base_width, base_height = int(args.width), int(args.height)
                 viewport_specs = []
                 for width, height in ((base_width, base_height), (768, 1024), (390, 844)):
