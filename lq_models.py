@@ -327,6 +327,51 @@ class ZhixuWebsiteCapturePage(db.Model):
     job = db.relationship('ZhixuWebsiteCaptureJob', foreign_keys=[job_id])
 
 
+class ZhixuWebsiteCaptureMapping(db.Model):
+    """Administrator-confirmed one-to-one page mapping between two completed capture jobs."""
+    __tablename__ = 'zhixu_website_capture_mapping'
+    __table_args__ = (
+        db.CheckConstraint('source_job_id <> target_job_id', name='ck_zhixu_wsi_mapping_distinct_jobs'),
+        db.UniqueConstraint(
+            'source_job_id', 'target_job_id', 'source_page_id',
+            name='uq_zhixu_wsi_mapping_source_page'
+        ),
+        db.UniqueConstraint(
+            'source_job_id', 'target_job_id', 'target_page_id',
+            name='uq_zhixu_wsi_mapping_target_page'
+        ),
+        db.Index('ix_zhixu_wsi_mapping_jobs', 'source_job_id', 'target_job_id'),
+    )
+    id = db.Column(db.BigInteger, primary_key=True)
+    source_job_id = db.Column(
+        db.BigInteger, db.ForeignKey('zhixu_website_capture_job.id', ondelete='CASCADE'),
+        nullable=False
+    )
+    target_job_id = db.Column(
+        db.BigInteger, db.ForeignKey('zhixu_website_capture_job.id', ondelete='CASCADE'),
+        nullable=False
+    )
+    source_page_id = db.Column(
+        db.BigInteger, db.ForeignKey('zhixu_website_capture_page.id', ondelete='CASCADE'),
+        nullable=False
+    )
+    target_page_id = db.Column(
+        db.BigInteger, db.ForeignKey('zhixu_website_capture_page.id', ondelete='CASCADE'),
+        nullable=False
+    )
+    note = db.Column(db.String(500), nullable=False, default='')
+    created_by_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='RESTRICT'), nullable=False)
+    updated_by_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='RESTRICT'), nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=local_now)
+    updated_at = db.Column(db.DateTime, nullable=False, default=local_now, onupdate=local_now)
+    source_job = db.relationship('ZhixuWebsiteCaptureJob', foreign_keys=[source_job_id])
+    target_job = db.relationship('ZhixuWebsiteCaptureJob', foreign_keys=[target_job_id])
+    source_page = db.relationship('ZhixuWebsiteCapturePage', foreign_keys=[source_page_id])
+    target_page = db.relationship('ZhixuWebsiteCapturePage', foreign_keys=[target_page_id])
+    created_by = db.relationship('User', foreign_keys=[created_by_id])
+    updated_by = db.relationship('User', foreign_keys=[updated_by_id])
+
+
 class LoginTicket(db.Model):
     """CRM 一键进入的一次性票据（5 分钟、用一次就作废）。"""
     __tablename__ = 'lq_login_ticket'
