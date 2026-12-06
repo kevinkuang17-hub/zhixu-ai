@@ -29,12 +29,12 @@ fail(){ printf '\n[知序 AI CI/CD] ERROR: %s\n' "$*" >&2; exit 1; }
 
 # Replace only the named WSI worker container. Its bind-mounted data directory is preserved.
 replace_wsi_worker() {
-  docker compose stop zhixu-wsi-worker || true
-  docker compose rm -f zhixu-wsi-worker || true
+  docker compose -p zhixu-ai stop zhixu-wsi-worker || true
+  docker compose -p zhixu-ai rm -f zhixu-wsi-worker || true
   if docker container inspect zhixu-wsi-worker >/dev/null 2>&1; then
     docker rm -f zhixu-wsi-worker
   fi
-  docker compose up -d --no-deps zhixu-wsi-worker
+  docker compose -p zhixu-ai up -d --no-deps zhixu-wsi-worker
 }
 
 [[ -d "$APP_DIR" ]] || fail "应用目录不存在：$APP_DIR"
@@ -42,7 +42,7 @@ replace_wsi_worker() {
 [[ -s "$SOURCE_ARCHIVE" ]] || fail "缺少 source.tar.gz"
 [[ -s "$ASSET_ARCHIVE" ]] || fail "缺少 assets.tar.gz"
 command -v docker >/dev/null 2>&1 || fail "未安装 Docker"
-docker compose version >/dev/null 2>&1 || fail "未安装 Docker Compose"
+docker compose -p zhixu-ai version >/dev/null 2>&1 || fail "未安装 Docker Compose"
 exec 9>/run/lock/zhixu-deploy.lock
 flock -n 9 || fail "已有部署任务正在执行"
 
@@ -158,10 +158,10 @@ rollback() {
   sync_tree "$STAGE/rollback-code" "$APP_DIR" || true
   tar -xzf "$RUNTIME_BACKUP" -C "$APP_DIR" || true
   cd "$APP_DIR"
-  docker compose stop zhixu-wsi-worker || true
-  docker compose build zhixu-web || true
-  docker compose up -d --no-deps zhixu-web || true
-  docker compose build zhixu-wsi-worker || true
+  docker compose -p zhixu-ai stop zhixu-wsi-worker || true
+  docker compose -p zhixu-ai build zhixu-web || true
+  docker compose -p zhixu-ai up -d --no-deps zhixu-web || true
+  docker compose -p zhixu-ai build zhixu-wsi-worker || true
   replace_wsi_worker || true
   log "已执行回滚尝试；请检查容器健康状态及日志"
 }
@@ -216,36 +216,36 @@ open(path,"w",encoding="utf-8").write("\n".join(lines)+"\n")
 PY
 chmod 600 "$APP_DIR/.env"
 cd "$APP_DIR"
-docker compose up -d zhixu-mysql
+docker compose -p zhixu-ai up -d zhixu-mysql
 mysql_ready=0
 for _ in $(seq 1 90); do
   status="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{end}}' zhixu-mysql 2>/dev/null || true)"
   if [[ "$status" == "healthy" ]]; then mysql_ready=1; break; fi
   sleep 2
 done
-[[ "$mysql_ready" == 1 ]] || { docker compose logs --tail=120 zhixu-mysql; fail "MySQL 未达到 healthy"; }
-docker compose build zhixu-web zhixu-wsi-worker
+[[ "$mysql_ready" == 1 ]] || { docker compose -p zhixu-ai logs --tail=120 zhixu-mysql; fail "MySQL 未达到 healthy"; }
+docker compose -p zhixu-ai build zhixu-web zhixu-wsi-worker
 
 log "应用网站智能采集中心自动版本监测数据库迁移"
-docker compose run --rm --no-deps --name zhixu-wsi-migrate zhixu-wsi-worker \
+docker compose -p zhixu-ai run --rm --no-deps --name zhixu-wsi-migrate zhixu-wsi-worker \
   python ops/migrations/20261205_website_intelligence_v5.py
 
 log "应用网站智能采集中心人工页面映射数据库迁移"
-docker compose run --rm --no-deps --name zhixu-wsi-mapping-migrate zhixu-wsi-worker \
+docker compose -p zhixu-ai run --rm --no-deps --name zhixu-wsi-mapping-migrate zhixu-wsi-worker \
   python ops/migrations/20261206_website_intelligence_v6.py
 
 log "应用网站智能采集中心定向补采来源链路数据库迁移"
-docker compose run --rm --no-deps --name zhixu-wsi-lineage-migrate zhixu-wsi-worker \
+docker compose -p zhixu-ai run --rm --no-deps --name zhixu-wsi-lineage-migrate zhixu-wsi-worker \
   python ops/migrations/20261206_website_intelligence_v7.py
 
 # Stop old SQLite-backed workers before taking the one-time import snapshot.
-docker compose stop zhixu-web || true
+docker compose -p zhixu-ai stop zhixu-web || true
 if [[ -s "$APP_DIR/data/instance/zhixu-ai.db" ]]; then
-  docker compose run --rm --no-deps zhixu-web python tools/migrate_legacy_sqlite_to_mysql.py --source /data/instance/zhixu-ai.db
+  docker compose -p zhixu-ai run --rm --no-deps zhixu-web python tools/migrate_legacy_sqlite_to_mysql.py --source /data/instance/zhixu-ai.db
 else
   log "未发现明确指定的知序 AI 旧数据库，跳过 SQLite 迁移"
 fi
-docker compose up -d --no-deps zhixu-web
+docker compose -p zhixu-ai up -d --no-deps zhixu-web
 
 log "等待应用 Docker 健康检查"
 healthy=0
@@ -256,8 +256,8 @@ for _ in $(seq 1 100); do
 done
 
 if [[ "$healthy" -ne 1 ]]; then
-  docker compose ps || true
-  docker compose logs --tail=150 zhixu-web || true
+  docker compose -p zhixu-ai ps || true
+  docker compose -p zhixu-ai logs --tail=150 zhixu-web || true
   fail "容器未在 200 秒内达到 healthy"
 fi
 
@@ -270,8 +270,8 @@ for _ in $(seq 1 45); do
   sleep 2
 done
 if [[ "$worker_healthy" -ne 1 ]]; then
-  docker compose ps || true
-  docker compose logs --tail=150 zhixu-wsi-worker || true
+  docker compose -p zhixu-ai ps || true
+  docker compose -p zhixu-ai logs --tail=150 zhixu-wsi-worker || true
   fail "网站智能采集 Worker 未在 90 秒内达到 healthy"
 fi
 
@@ -285,7 +285,7 @@ systemctl enable --now zhixu-backup.timer
 
 printf '\n部署成功\n版本：'
 cat "$APP_DIR/VERSION" 2>/dev/null || true
-docker compose ps
+docker compose -p zhixu-ai ps
 
 rm -rf "$INCOMING/assets" "$STAGE"
 rm -f "$SOURCE_ARCHIVE" "$ASSET_ARCHIVE"
