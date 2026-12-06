@@ -9765,6 +9765,35 @@ def teacher_api_intervention_insights():
 
 
 # ═══════ Chrome 浏览器扩展：当前页面安全采集 ═══════
+def _wsi_browser_page_identity_url(raw_url, allowed_origin, prefixes):
+    """Keep safe SPA hash routes as distinct page identities without retaining ordinary anchors."""
+    canonical = normalize_capture_url(raw_url, allowed_origin, prefixes)
+    parsed = urllib.parse.urlsplit(raw_url)
+    fragment = parsed.fragment or ''
+    hashbang = fragment.startswith('!/')
+    route = fragment[1:] if hashbang else fragment
+    if not route.startswith('/') or route.startswith('//'):
+        return canonical
+    route_parts = urllib.parse.urlsplit(route)
+    if route_parts.scheme or route_parts.netloc or route_parts.username or route_parts.password:
+        raise ValueError('invalid_spa_route')
+    decoded_path = urllib.parse.unquote(route_parts.path or '/')
+    if (
+        '\\' in decoded_path
+        or any(part in ('.', '..') for part in decoded_path.split('/'))
+        or re.search(r'(?:^|/)(?:\d{3,}|[0-9a-f]{8}-[0-9a-f-]{27,})(?=/|$)', decoded_path, re.I)
+    ):
+        raise ValueError('unsafe_spa_route')
+    safe_query = [
+        (key, value)
+        for key, value in urllib.parse.parse_qsl(route_parts.query, keep_blank_values=True)
+        if not _WSI_EXT_SENSITIVE.search(key)
+    ]
+    safe_path = urllib.parse.quote(decoded_path, safe="/-._~")
+    safe_route = safe_path + (('?' + urllib.parse.urlencode(safe_query, doseq=True)) if safe_query else '')
+    return canonical + '#' + ('!' if hashbang else '') + safe_route
+
+
 _WSI_EXT_SENSITIVE = re.compile(
     r"(password|passwd|token|secret|authorization|cookie|session|email|phone|"
     r"student|parent|teacher|guardian|csrf|credential|account|user_id|(?:^id$|_id$))",
@@ -9865,7 +9894,7 @@ def website_intelligence_browser_capture_api():
         return jsonify(ok=False, error='reference_authorization_expired'), 403
     try:
         prefixes = normalize_path_prefixes(json.loads(target.path_prefixes_json or '[]'))
-        source_url = normalize_capture_url(raw_url, target.origin, prefixes)
+        source_url = _wsi_browser_page_identity_url(raw_url, target.origin, prefixes)
     except (ValueError, TypeError):
         return jsonify(ok=False, error='source_url_outside_authorized_scope'), 403
 
@@ -9910,7 +9939,7 @@ def website_intelligence_browser_capture_api():
             ):
                 raise ValueError('invalid_crawl_context')
             if parent_url:
-                parent_url = normalize_capture_url(parent_url, target.origin, prefixes)
+                parent_url = _wsi_browser_page_identity_url(parent_url, target.origin, prefixes)
             metadata['crawl_context'] = {
                 'crawl_group': crawl_group, 'depth': depth,
                 'sequence': sequence, 'max_pages': max_pages,
