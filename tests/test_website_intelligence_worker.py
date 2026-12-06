@@ -7,6 +7,66 @@ from tools import zhixu_website_worker as worker
 
 
 class WebsiteIntelligenceWorkerTests(unittest.TestCase):
+    def test_worker_generates_site_mapping_and_coverage_tasks_from_full_site_evidence(self):
+        tasks = worker.build_auto_engineering_tasks(
+            {
+                "id": 77, "job_key": "WSI-EXAMPLE77",
+                "target_origin": "https://example.test",
+                "start_url": "https://example.test/home",
+            },
+            {
+                "records": [
+                    {
+                        "source_url": "https://example.test/home",
+                        "title": "Home",
+                        "access_status": "captured",
+                        "page_archetypes": [{"label": "navigation_hub"}],
+                        "content_modules": ["Header", "Pet Center"],
+                        "layout_signature": "layout-a",
+                        "asset_metadata": [{"asset_type": "image"}, {"asset_type": "font"}],
+                    },
+                    {
+                        "source_url": "https://example.test/archive",
+                        "title": "Archive",
+                        "access_status": "authentication_required",
+                    },
+                ],
+                "discovery_summary": {
+                    "frontier_audit": {
+                        "candidate_count": 8, "queued_count": 2,
+                        "rejected": {"page_limit": 1, "depth_limit": 1},
+                    }
+                },
+            },
+        )
+        self.assertEqual(2, len(tasks))
+        self.assertTrue(tasks[0]["task_key"].startswith("WSI-SITE-"))
+        self.assertTrue(tasks[1]["task_key"].startswith("WSI-COVER-"))
+        self.assertIn("布局、版式、字体、颜色、间距", tasks[0]["acceptance_criteria"])
+        self.assertIn("navigation_hub", tasks[0]["description"])
+        self.assertIn("Pet Center", tasks[0]["description"])
+        self.assertIn("authentication_required", tasks[1]["description"])
+        self.assertIn("不得将参考站点存在的功能直接认定为知序 AI 缺失", tasks[0]["description"])
+
+    def test_worker_creates_only_site_review_task_when_coverage_is_complete(self):
+        tasks = worker.build_auto_engineering_tasks(
+            {
+                "id": 78, "job_key": "WSI-CLEAN78",
+                "target_origin": "https://example.test",
+                "start_url": "https://example.test/",
+            },
+            {
+                "records": [{"source_url": "https://example.test/", "access_status": "captured"}],
+                "discovery_summary": {
+                    "frontier_audit": {
+                        "candidate_count": 1, "queued_count": 1, "rejected": {}
+                    }
+                },
+            },
+        )
+        self.assertEqual(1, len(tasks))
+        self.assertTrue(tasks[0]["task_key"].startswith("WSI-SITE-"))
+
     def test_capture_report_counts_login_wall_as_incomplete_and_includes_asset_component_map(self):
         report = worker.build_capture_report(
             {"job_key": "WSI-TEST", "target_origin": "https://example.test"},
