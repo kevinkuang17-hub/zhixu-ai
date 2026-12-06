@@ -100,6 +100,25 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("safeUrl(raw,true,false)", block)
         self.assertIn("Ordinary in-page anchors are not independent SPA route identities", block)
 
+    def test_backend_preserves_safe_spa_route_identity_and_filters_sensitive_route_query(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        start = source.index("def _wsi_browser_page_identity_url(")
+        end = source.index("_WSI_EXT_SENSITIVE = re.compile(", start)
+        block = source[start:end]
+        self.assertIn("normalize_capture_url(raw_url, allowed_origin, prefixes)", block)
+        self.assertIn("fragment.startswith('!/')", block)
+        self.assertIn("route.startswith('/')", block)
+        self.assertIn("route.startswith('//')", block)
+        self.assertIn("unsafe_spa_route", block)
+        self.assertIn("urllib.parse.parse_qsl", block)
+        self.assertIn("_WSI_EXT_SENSITIVE.search(key)", block)
+        self.assertIn("return canonical + '#' + ('!' if hashbang else '') + safe_route", block)
+        api_start = source.index("def website_intelligence_browser_capture_api(")
+        api_end = source.index("idempotency_key = str(data.get('idempotency_key')", api_start)
+        api = source[api_start:api_end]
+        self.assertIn("_wsi_browser_page_identity_url(raw_url, target.origin, prefixes)", api)
+        self.assertIn("_wsi_browser_page_identity_url(parent_url, target.origin, prefixes)", api)
+
     def test_authenticated_extension_waits_for_stable_spa_route_before_capture(self):
         source = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
         start = source.index("function wsiWaitForTab(")
