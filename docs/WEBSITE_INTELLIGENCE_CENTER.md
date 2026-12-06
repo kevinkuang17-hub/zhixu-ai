@@ -289,3 +289,11 @@ Retry alarms are one-shot. This preserves the intended 30/60/120-second bounded 
 - These are evidence counts, not a completeness score or acceptance decision. Hidden dialogs are not claimed as captured unless naturally opened by the authorized user; zero counts must be interpreted in the context of the page type.
 - Scroll evidence reads the actual `scroll_capture.steps` field emitted by the extension.
 - Historical page rows are read-only; no existing capture evidence is rewritten.
+
+### 2026-12-06 WSI-45 — per-dimension evidence coverage
+
+- Capture reports now count how many successfully captured pages contain each evidence dimension: headings, sections, navigation, controls, dialog/state snapshots, assets, links, design tokens, readiness diagnostics, scroll capture and content modules.
+- Coverage ratios explicitly use successfully captured pages as the denominator. Login walls, blocked pages and failed pages are reported separately and are not silently treated as missing evidence on a successfully loaded page.
+- The report also counts quality labels and captured pages with no core structural evidence (headings, sections or content modules).
+- The results page renders the coverage dimensions and denominator. No single weighted completeness score is invented; page archetypes legitimately expose different evidence types.
+- Existing artifacts and MySQL capture rows are not rewritten. New report fields are generated for new capture jobs.
