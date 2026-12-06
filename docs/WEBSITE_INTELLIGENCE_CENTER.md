@@ -360,3 +360,11 @@ Retry alarms are one-shot. This preserves the intended 30/60/120-second bounded 
 - Responsive observations are included in the content-free page layout fingerprint so responsive-only changes can appear in version comparisons.
 - Tests cover viewport summary aggregation, overflow detection, responsive-only fingerprint changes, and report coverage. Real authorized-site acceptance and CI remain pending.
 - Scope note: this is bounded viewport sampling, not exhaustive browser/device emulation. It does not claim pixel-perfect screenshots or verify every breakpoint defined by the source site's CSS.
+
+
+### 2026-12-06 WSI-53 — asset-to-DOM component traceability
+
+- Asset component references now retain the nearest visible DOM node index, semantic tag/role, bounded class hint, and rendered bounds alongside the existing component label and heading.
+- The site asset-component index preserves this linkage so a discovered image/icon/media item can be traced to a node in the page layout tree instead of only a textual component label.
+- Capture results show the linked DOM node index, observed component dimensions, and class hint for each summarized asset-bearing component.
+- Tests cover the DOM identity/geometry fields and the result-template contract. This is structural traceability, not a guarantee that every asset has a unique visual owner; shared backgrounds and reused assets may reference multiple components.
