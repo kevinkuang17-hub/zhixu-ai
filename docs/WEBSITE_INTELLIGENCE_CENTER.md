@@ -198,3 +198,40 @@ CI 在每次验证时打包 `zhixu-ai-website-intelligence-extension-v1.0.0.zip`
 - 新站点和失效站点必须人工确认授权依据；路径越权时不自动扩大白名单。
 - 预检仅检查 URL 与本地授权登记，不会在授权前请求目标网站；页面模块识别发生在授权采集之后。
 - 计划 URL 删除敏感 query 参数并移除 fragment；截图默认关闭。
+
+---
+
+## 16. Mainline reconciliation — 2026-12-06
+
+This section supersedes earlier historical statements in sections 7, 9, 10, 11, 13 and 15 where those statements describe the then-current development state. Earlier sections are retained as implementation history, not as a current capability inventory.
+
+### Current mainline capabilities verified in source/merged history
+
+- MySQL administrator-confirmed page mappings are persisted and prioritized during comparison; mapping and incomplete-quality states remain distinguishable.
+- Capture completeness scoring, semantic asset context comparison, DOM-component asset associations, component-aware asset gap tasks, and per-page verification evidence are implemented.
+- Bounded crawl-frontier decisions are audited and preserved across resumed jobs; hierarchy reporting handles orphaned/cyclic relationships without dropping detached pages.
+- Dynamic interaction coverage, dialog/disclosure state inventory, login-wall detection, per-page authentication status, and generic SPA runtime diagnostics are reported.
+- Authorized Chrome-session capture discovers same-origin SPA route attributes and hash routes, queues eligible routes, performs bounded read-only lazy-load scrolling, and restores the user's original scroll position.
+- Page mappings, capture manifests, result UI, and worker-side MySQL persistence are present on main. These code capabilities do not prove a live browser session has been run successfully.
+
+### Current production and acceptance blockers
+
+1. **VPS deployment not evidenced:** the latest recorded mainline CI workflow had its VPS deployment job skipped. No current container/image/version/healthcheck evidence is available in this repository record.
+2. **Authenticated reference-site run not evidenced:** the OurTeacher `/next/chat` and independent CDN growth-archive routes still require an authorized Chrome session run. No credentials, cookies, tokens, or browser storage may be exported.
+3. **Database result verification not evidenced:** after a live run, an administrator must verify expected page rows, mapping decisions, capture-quality states, hierarchy relationships, asset-component associations, and audit trail in MySQL.
+4. **Visual comparison not accepted:** same-viewport comparison and screenshot diffs require explicit demo-data confirmation. Third-party media is metadata-only until its reuse license is separately confirmed.
+5. **Generic-site acceptance not evidenced:** repeat the workflow against a second independently authorized site to confirm it is not hard-coded to OurTeacher.
+6. **Extension distribution not complete:** a CI ZIP artifact is not the same as Chrome Web Store approval or a verified production download-center package.
+
+### Safe acceptance sequence
+
+- Register each origin and narrow path prefix separately. The OurTeacher app origin and CDN archive origin are different authorization targets.
+- Confirm demo/test data before enabling screenshots. Keep screenshots off otherwise.
+- Run bounded capture in the already-authenticated browser session. Do not transfer browser authentication state to the headless Worker.
+- Confirm results and mapping decisions in the admin UI and MySQL; mark inaccessible or ambiguous pages `needs_review`.
+- Repeat with a second authorized site; only then request administrator acceptance.
+- Deploy and release only through the approved deployment workflow after its required checks. Never infer deployment success from a merged commit or green build alone.
+
+### Status vocabulary
+
+Track each feature independently as `coded`, `CI passed`, `merged`, `deployed`, `live capture verified`, or `accepted`. Current repository evidence supports code/merge states for the listed mainline capabilities; it does not establish deployment, live-capture, or acceptance states.
