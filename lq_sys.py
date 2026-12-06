@@ -10792,6 +10792,37 @@ def website_intelligence_browser_capture_api():
                 updated_by=current_user.id,
             ))
         db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        # Concurrent retries can both pass the initial idempotency lookup.
+        # The unique job key is the final arbiter; turn that race into the
+        # same successful replay response instead of leaking a 500 to Chrome.
+        if browser_job_key:
+            raced_job = ZhixuWebsiteCaptureJob.query.filter_by(
+                job_key=browser_job_key
+            ).first()
+            if raced_job is not None and raced_job.target_id == target.id:
+                raced_page = ZhixuWebsiteCapturePage.query.filter_by(
+                    job_id=raced_job.id
+                ).first()
+                expected_hash = hashlib.sha256(source_url.encode('utf-8')).hexdigest()
+                if raced_page is not None and raced_page.source_url_hash == expected_hash:
+                    try:
+                        raced_metadata = json.loads(raced_page.metadata_json or '{}')
+                    except (TypeError, ValueError):
+                        raced_metadata = {}
+                    return jsonify(
+                        ok=True, job_id=raced_job.id, job_key=raced_job.job_key,
+                        page_count=1, status=raced_job.status,
+                        results_url=url_for('website_intelligence_results_page', job_id=raced_job.id),
+                        next_urls=[
+                            item.get('href') for item in raced_metadata.get('links', [])
+                            if isinstance(item, dict) and item.get('href')
+                        ][:100],
+                        idempotent_replay=True,
+                    ), 200
+        log.exception('Website Intelligence browser capture integrity failure')
+        return jsonify(ok=False, error='capture_persistence_conflict'), 409
     except Exception:
         db.session.rollback()
         log.exception('Website Intelligence browser capture persistence failed')
