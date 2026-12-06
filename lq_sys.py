@@ -10263,6 +10263,7 @@ def website_intelligence_browser_capture_api():
     from tools.reference_site_capture import (
         _asset_component_summary, _derive_content_modules,
         _derive_layout_tree, _derive_structural_understanding,
+        _layout_signature,
     )
     metadata['asset_component_summary'] = _asset_component_summary([{
         'source_url': source_url,
@@ -10273,6 +10274,7 @@ def website_intelligence_browser_capture_api():
     # Rebuild hierarchy and computed-style summary on the server; never trust a
     # client-supplied derived tree as authoritative evidence.
     metadata['layout_tree'] = _derive_layout_tree(metadata)
+    metadata['layout_signature'] = _layout_signature(metadata)
 
     idempotency_key = str(data.get('idempotency_key') or '').strip()
     browser_job_key = None
