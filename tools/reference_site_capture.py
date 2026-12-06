@@ -1745,11 +1745,24 @@ def _derive_content_modules(record: dict) -> list[str]:
 
 def _derive_layout_tree(record: dict) -> dict:
     """Build a bounded, evidence-backed DOM/layout tree from visible element observations."""
-    elements = [
-        item for item in (record.get("dom_elements") or [])
-        if isinstance(item, dict) and isinstance(item.get("node_index"), int)
-    ][:180]
+    elements = []
+    seen_indexes = set()
+    for item in (record.get("dom_elements") or []):
+        if not isinstance(item, dict):
+            continue
+        index = item.get("node_index")
+        if not isinstance(index, int) or isinstance(index, bool) or index < 0 or index >= 180 or index in seen_indexes:
+            continue
+        seen_indexes.add(index)
+        elements.append(item)
+        if len(elements) >= 180:
+            break
     by_index = {item["node_index"]: item for item in elements}
+    def bounded_int(value):
+        try:
+            return max(-100000, min(100000, int(value or 0)))
+        except (TypeError, ValueError, OverflowError):
+            return 0
     nodes = {}
     roots = []
     for item in elements:
@@ -1765,7 +1778,7 @@ def _derive_layout_tree(record: dict) -> dict:
             "class_hint": str(item.get("class_hint") or "")[:100],
             "interactive": bool(item.get("interactive")),
             "bounds": {
-                key: max(-100000, min(100000, int(bounds.get(key) or 0)))
+                key: bounded_int(bounds.get(key))
                 for key in ("x", "y", "width", "height")
             },
             "layout": {
