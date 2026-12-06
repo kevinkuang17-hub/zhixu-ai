@@ -55,6 +55,37 @@ class WebsiteIntelligenceWorkerTests(unittest.TestCase):
         self.assertTrue(diff["changed"][0]["layout_changed"])
         self.assertNotEqual(diff["changed"][0]["old_layout_signature"], diff["changed"][0]["new_layout_signature"])
 
+    def test_layout_signature_includes_responsive_viewport_behavior(self):
+        base = {
+            "dom_elements": [],
+            "responsive_layout": {
+                "snapshots": [{
+                    "viewport": {"width": 390, "height": 844},
+                    "horizontal_overflow": False,
+                    "components": [{
+                        "tag": "main", "role": "", "class_hint": "page-shell",
+                        "display": "block", "flex_direction": "column",
+                        "grid_template_columns": "none", "gap": "12px",
+                    }],
+                }]
+            },
+        }
+        changed = {
+            "dom_elements": [],
+            "responsive_layout": {
+                "snapshots": [{
+                    "viewport": {"width": 390, "height": 844},
+                    "horizontal_overflow": True,
+                    "components": [{
+                        "tag": "main", "role": "", "class_hint": "page-shell",
+                        "display": "grid", "flex_direction": "row",
+                        "grid_template_columns": "240px 1fr", "gap": "24px",
+                    }],
+                }]
+            },
+        }
+        self.assertNotEqual(capture._layout_signature(base), capture._layout_signature(changed))
+
     def test_responsive_layout_summary_detects_overflow_and_cross_viewport_changes(self):
         snapshots = [
             {
