@@ -2739,14 +2739,17 @@ async def collect(args):
                     if width not in {item[0] for item in viewport_specs}:
                         viewport_specs.append((width, height))
                 responsive_snapshots = []
+                original_scroll_y = await page.evaluate("() => window.scrollY")
                 try:
                     for viewport_width, viewport_height in viewport_specs:
+                        await page.evaluate("() => window.scrollTo(0, 0)")
                         responsive_snapshots.append(
                             await _responsive_layout_snapshot(page, viewport_width, viewport_height)
                         )
                 finally:
                     await page.set_viewport_size({"width": base_width, "height": base_height})
                     await page.wait_for_timeout(80)
+                    await page.evaluate("(scrollY) => window.scrollTo(0, scrollY)", original_scroll_y)
                 observed["responsive_layout"] = {
                     "snapshots": responsive_snapshots,
                     "summary": _summarize_responsive_snapshots(responsive_snapshots),
