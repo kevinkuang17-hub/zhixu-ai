@@ -1598,5 +1598,11 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertNotIn("自动发现站内链接与 SPA 路由", html)
         self.assertNotIn("断点状态保存在扩展本地", html)
 
+
+    def test_popup_does_not_report_local_queue_as_backend_pending_count(self):
+        popup = (ROOT / "chrome-extension" / "website-intelligence" / "popup.js").read_text(encoding="utf-8")
+        self.assertIn("页面队列由后台 MySQL 管理", popup)
+        self.assertNotIn("state.queue_count", popup)
+
 if __name__ == "__main__":
     unittest.main()
