@@ -970,16 +970,19 @@ def generate_feature_gap_tasks(
 
         page_actions = []
         if page_status != "matched" or not target_url:
+            mapping_already_confirmed = bool(page.get("mapping_confirmed") and target_url)
             page_actions.append({
                 "field": "page_mapping",
                 "expected": [],
                 "reason": (
+                    "页面映射已由管理员确认，但目标页面采集质量不完整，需要重新采集并检查质量。"
+                    if mapping_already_confirmed else
                     "目标页面未找到，需要先建立明确路由映射。"
                     if not target_url else
                     "页面匹配置信度不足或目标页面采集质量不完整，需要人工确认映射。"
                 ),
                 "priority": "P1",
-                "requires_mapping_confirmation": True,
+                "requires_mapping_confirmation": not mapping_already_confirmed,
             })
         else:
             feature_gaps = page.get("feature_gaps") if isinstance(page.get("feature_gaps"), dict) else {}
@@ -1023,7 +1026,10 @@ def generate_feature_gap_tasks(
                 criteria.append("确认素材具有使用许可或采用原创替代，不复制未经授权的第三方素材。")
                 criteria.append("核对素材与对应页面组件的关联位置；不得仅以全站存在相同资源类型判定组件素材已完成。")
             elif field == "page_mapping":
-                criteria.append("先人工确认目标路由；未确认映射前不得启动自动部署复验。")
+                if page.get("mapping_confirmed"):
+                    criteria.append("页面映射已由管理员确认；重新采集目标页面并确保采集质量达到可用标准。")
+                else:
+                    criteria.append("先人工确认目标路由；未确认映射前不得启动自动部署复验。")
             if action.get("requires_mapping_confirmation"):
                 criteria.append("在任务描述中将“页面映射已人工确认：否”改为“页面映射已人工确认：是”，并核对目标页面地址。")
             task_evidence = {
@@ -1040,11 +1046,15 @@ def generate_feature_gap_tasks(
             tasks.append({
                 "task_id": "WSI-G-" + digest,
                 "title": (
-                    "确认页面映射：%s" % source_title
+                    ("复核目标页面采集质量：%s" if page.get("mapping_confirmed") else "确认页面映射：%s") % source_title
                     if field == "page_mapping"
                     else "补齐页面%s差异：%s" % (field, source_title)
                 )[:180],
-                "task_type": "page_mapping_review" if field == "page_mapping" else "feature_gap_" + field,
+                "task_type": (
+                    "page_quality_review" if field == "page_mapping" and page.get("mapping_confirmed")
+                    else "page_mapping_review" if field == "page_mapping"
+                    else "feature_gap_" + field
+                ),
                 "priority": action["priority"],
                 "status": "needs_review",
                 "source_job_key": str(source_job_key),
