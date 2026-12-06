@@ -45,6 +45,38 @@
   {% if target_job %}
   <section class="wsi-map-card">
     <h3 style="font-size:14px;font-weight:800">第二步：确认页面对应关系</h3>
+    <div class="wsi-map-card" style="margin:12px 0;background:var(--surface-soft, var(--surface))">
+      <h4 style="font-size:13px;font-weight:800;margin:0 0 8px">自动匹配候选（仅建议，不会自动确认）</h4>
+      <p class="wsi-map-muted">系统使用页面路径和标题相似度给出候选。请核对业务含义后再确认；低置信度候选不会自动计入完成率。</p>
+      {% if mapping_suggestions %}
+      <div class="wsi-map-table-wrap" style="overflow-x:auto">
+        <table class="wsi-map-table">
+          <thead><tr><th>参考页面</th><th>建议目标页面</th><th>匹配依据</th><th>置信度</th><th>操作</th></tr></thead>
+          <tbody>
+          {% for item in mapping_suggestions %}
+            <tr>
+              <td><strong>{{ item.source_page.page_title or '未命名页面' }}</strong><div class="wsi-map-muted">{{ item.source_page.source_url }}</div></td>
+              <td><strong>{{ item.target_page.page_title or '未命名页面' }}</strong><div class="wsi-map-muted">{{ item.target_page.source_url }}</div></td>
+              <td>{{ {'same_path':'路径一致','same_title':'标题一致','similar_title':'标题相似'}.get(item.reason, item.reason) }}</td>
+              <td>{{ (item.score * 100)|round(0)|int }}%</td>
+              <td>
+                <form method="post" action="{{ url_for('website_intelligence_page_mapping_page', source_job_id=source_job.id, target_job_id=target_job.id) }}">
+                  <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
+                  <input type="hidden" name="source_page_id" value="{{ item.source_page.id }}">
+                  <input type="hidden" name="target_page_id" value="{{ item.target_page.id }}">
+                  <input type="hidden" name="note" value="管理员确认自动匹配候选；依据={{ item.reason }}；候选置信度={{ item.score }}">
+                  <button class="btn btn-outline-primary btn-sm" type="submit">确认此映射</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+        <p class="wsi-map-muted">当前没有尚未映射且达到候选阈值的页面。可使用下方手动映射。</p>
+      {% endif %}
+    </div>
     <form method="post" action="{{ url_for('website_intelligence_page_mapping_page', source_job_id=source_job.id, target_job_id=target_job.id) }}">
       <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
       <div class="wsi-map-grid">
