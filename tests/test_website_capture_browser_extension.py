@@ -111,16 +111,21 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("登录态页面滚动与懒加载采集", results)
         self.assertIn("lazy_candidate_count", results)
 
-    def test_extension_offers_bounded_automatic_recursive_capture_for_any_authorized_site(self):
+    def test_extension_uses_system_managed_site_scope_and_default_capture_mode(self):
         popup = (ROOT / "chrome-extension" / "website-intelligence" / "popup.html").read_text(encoding="utf-8")
         script = (ROOT / "chrome-extension" / "website-intelligence" / "popup.js").read_text(encoding="utf-8")
-        self.assertIn('id="autoCrawl" type="checkbox"', popup)
-        self.assertIn('id="sessionCrawl" type="checkbox"', popup)
-        self.assertIn('id="maxPages" type="number" min="1" max="100" value="20"', popup)
-        self.assertNotIn('id="autoCrawl" type="checkbox" checked', popup)
-        self.assertIn('id="maxPages" type="number" min="1" max="100" value="20"', popup)
-        self.assertIn('id="maxDepth" type="number" min="0" max="5" value="3"', popup)
-        self.assertIn('auto_crawl:autoCrawl,max_pages:maxPages,max_depth:maxDepth', script)
+        self.assertIn('id="sessionCrawl" type="checkbox" checked disabled', popup)
+        self.assertIn('id="demo" type="checkbox"', popup)
+        self.assertIn('id="authorize" type="checkbox"', popup)
+        self.assertNotIn('id="demo" type="checkbox" checked', popup)
+        self.assertNotIn('id="authorize" type="checkbox" checked', popup)
+        self.assertNotIn('id="autoCrawl"', popup)
+        self.assertNotIn('id="maxPages" type="number"', popup)
+        self.assertIn('type:"zhixu-wsi-scope",origin:activeOrigin', script)
+        self.assertIn('const SYSTEM_MAX_PAGES=20,SYSTEM_MAX_DEPTH=3', script)
+        self.assertIn('type:"zhixu-wsi-crawl-start"', script)
+        self.assertIn('pathInScope(u.pathname,prefixes)', script)
+        self.assertIn('此网站尚未由管理员登记授权', script)
         self.assertNotIn("OurTeacher 页面", popup)
 
     def test_browser_capture_can_queue_an_authorized_recursive_worker_job(self):
