@@ -10187,6 +10187,27 @@ def website_intelligence_browser_capture_task_next_api():
     if not re.fullmatch(r'[A-F0-9]{32}', crawl_group):
         return jsonify(ok=False, error='invalid_crawl_group'), 400
     group_prefix = 'X' + crawl_group + '-'
+    unavailable_targets = ZhixuWebsiteCaptureTarget.query.filter(
+        ZhixuWebsiteCaptureTarget.id == ZhixuWebsiteCaptureJob.target_id,
+    ).filter(
+        ZhixuWebsiteCaptureJob.job_key.like(group_prefix + '%'),
+        or_(
+            ZhixuWebsiteCaptureTarget.is_active.is_(False),
+            and_(
+                ZhixuWebsiteCaptureTarget.authorization_expires_at.isnot(None),
+                ZhixuWebsiteCaptureTarget.authorization_expires_at < now,
+            ),
+        ),
+    ).with_entities(ZhixuWebsiteCaptureJob).all()
+    for unavailable_job in unavailable_targets:
+        if unavailable_job.status in ('queued', 'running'):
+            unavailable_job.status = 'cancelled'
+            unavailable_job.error_code = 'authorization_unavailable'
+            unavailable_job.error_summary = '参考站点授权已撤销或过期，浏览器任务已取消。'
+            unavailable_job.finished_at = now
+            unavailable_job.lease_expires_at = None
+            unavailable_job.updated_at = now
+    db.session.flush()
     ZhixuWebsiteCaptureJob.query.filter(
         ZhixuWebsiteCaptureJob.job_key.like(group_prefix + '%'),
         ZhixuWebsiteCaptureJob.trigger_type == 'browser_extension',
