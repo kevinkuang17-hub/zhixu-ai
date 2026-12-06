@@ -10248,7 +10248,15 @@ def website_intelligence_browser_capture_task_next_api():
             ZhixuWebsiteCaptureJob.trigger_type == 'browser_extension',
             ZhixuWebsiteCaptureJob.status.in_(('queued', 'running')),
         ).count()
-        return jsonify(ok=True, task=None, pending_count=pending_count), 200
+        failed_count = ZhixuWebsiteCaptureJob.query.filter(
+            ZhixuWebsiteCaptureJob.job_key.like(group_prefix + '%'),
+            ZhixuWebsiteCaptureJob.trigger_type == 'browser_extension',
+            ZhixuWebsiteCaptureJob.status == 'failed',
+        ).count()
+        return jsonify(
+            ok=True, task=None, pending_count=pending_count,
+            failed_count=failed_count,
+        ), 200
     parent_page = None
     if job.parent_job_id:
         parent_page = ZhixuWebsiteCapturePage.query.filter_by(

@@ -452,7 +452,11 @@ async function wsiProcessNextCrawlPage(){
     const claimed=await portalClaimBrowserTask(state.session_id);
     if(!claimed.task){
       if(Number(claimed.pending_count||0)<=0){
-        await wsiFinishCrawl(state,"completed","");
+        const failures=Number(claimed.failed_count||0);
+        await wsiFinishCrawl(
+          state,failures>0?"partial":"completed",
+          failures>0?("有 "+failures+" 个页面任务未能完成，请在采集结果中查看错误记录。"):""
+        );
         return;
       }
       await chrome.alarms.create(WSI_CRAWL_ALARM,{delayInMinutes:0.25});

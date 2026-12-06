@@ -1530,5 +1530,14 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("ZhixuWebsiteCaptureTarget.is_active.is_(False)", block)
         self.assertIn("ZhixuWebsiteCaptureTarget.authorization_expires_at < now", block)
         self.assertIn("unavailable_job.status = 'cancelled'", block)
+
+    def test_backend_queue_reports_failed_child_count_when_no_task_is_claimable(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        start = source.index("def website_intelligence_browser_capture_task_next_api")
+        end = source.index("@app.route('/api/admin/website-intelligence/browser-captures'", start)
+        block = source[start:end]
+        self.assertIn("failed_count = ZhixuWebsiteCaptureJob.query.filter", block)
+        self.assertIn("failed_count=failed_count", block)
+
 if __name__ == "__main__":
     unittest.main()
