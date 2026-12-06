@@ -47,7 +47,8 @@ METADATA_FIELDS = (
     "text_blocks", "dom_elements", "asset_metadata", "viewport", "document_height",
     "site_level", "parent_url", "hierarchy_path", "discovery_source",
     "content_modules", "selected_capture_modules",
-    "navigation", "pagination", "pagination_links",
+    "navigation", "pagination", "pagination_links", "spa_runtime", "layout_tree",
+    "structural_understanding",
     "navigation_summary", "pagination_summary", "asset_summary", "asset_component_summary",
     "layout_signature", "template_group",
     "scroll_capture", "interaction_inventory", "captured_states", "capture_scope",
@@ -490,7 +491,7 @@ def _bounded_metadata(record: dict) -> str:
 
 
 def assess_page_structural_quality(record):
-    """Score actual page evidence; HTTP success or a title alone is never sufficient."""
+    """Require rendered structural evidence; long source-code text is not a usable page."""
     if not isinstance(record, dict):
         return {"level": "incomplete", "score": 0, "reason": "页面记录格式无效", "evidence": {}}
     existing = record.get("quality")
@@ -499,37 +500,87 @@ def assess_page_structural_quality(record):
     }:
         return existing
     metadata = record.get("metadata") if isinstance(record.get("metadata"), dict) else record
+
     def items(name):
         value = metadata.get(name)
         return value if isinstance(value, list) else []
-    headings, sections = items("headings"), items("sections")
-    links, text_blocks = items("links"), items("text_blocks")
-    dom, assets = items("dom_elements"), items("asset_metadata")
+
+    headings = items("headings")
+    sections = items("sections")
+    links = items("links")
+    text_blocks = items("text_blocks")
+    dom = items("dom_elements")
+    assets = items("asset_metadata")
+    controls = items("controls")
+    navigation = items("navigation")
+    pagination = items("pagination")
     title = str(record.get("title") or metadata.get("title") or "").strip()
+    readiness = metadata.get("readiness") if isinstance(metadata.get("readiness"), dict) else {}
     try:
-        body_length = max(0, min(10_000_000, int(metadata.get("body_text_length") or metadata.get("text_length") or 0)))
+        body_length = max(0, min(10_000_000, int(
+            readiness.get("body_text_length")
+            or metadata.get("body_text_length")
+            or metadata.get("text_length")
+            or sum(len(str(item)) for item in text_blocks)
+        )))
     except (TypeError, ValueError, OverflowError):
         body_length = 0
-    evidence = {
-        "title": bool(title), "headings": len(headings), "sections": len(sections),
-        "links": len(links), "text_blocks": len(text_blocks), "dom_elements": len(dom),
-        "assets": len(assets), "body_text_length": body_length,
-    }
-    score = min(100, (20 if title else 0) + min(20, len(headings) * 5)
-                + min(15, len(sections) * 5) + min(10, len(links) * 2)
-                + min(20, len(text_blocks) * 4) + min(10, len(dom))
-                + min(5, len(assets)) + (10 if body_length >= 160 else 0))
-    meaningful = bool(
-        len(headings) + len(sections) + len(links) + len(dom) >= 2
-        or len(text_blocks) >= 3 or body_length >= 160 or len(assets) >= 2
+
+    structural_count = (
+        len(headings) + len(sections) + len(links) + len(dom)
+        + len(controls) + len(navigation) + len(pagination)
     )
-    usable = bool(title and meaningful and score >= 25)
+    source_sample = "\\n".join(str(item) for item in text_blocks[:40])
+    source_payload = bool(capture._looks_like_source_payload(source_sample))
+    visible_content = len(text_blocks) >= 3 and body_length >= 160
+    asset_evidence = len(assets) >= 2
+    evidence = {
+        "title": bool(title),
+        "headings": len(headings),
+        "sections": len(sections),
+        "links": len(links),
+        "text_blocks": len(text_blocks),
+        "dom_elements": len(dom),
+        "controls": len(controls),
+        "navigation": len(navigation),
+        "pagination": len(pagination),
+        "assets": len(assets),
+        "structural_count": structural_count,
+        "body_text_length": body_length,
+        "source_payload_detected": source_payload,
+    }
+    score = min(
+        100,
+        (15 if title else 0)
+        + min(15, len(headings) * 3)
+        + min(15, len(sections) * 2)
+        + min(10, len(links))
+        + min(20, len(dom) // 2)
+        + min(10, len(controls) * 2)
+        + min(10, len(text_blocks))
+        + min(5, len(assets))
+    )
+    reasons = []
+    if not title:
+        reasons.append("缺少有效页面标题")
+    if structural_count < 2:
+        reasons.append("缺少可验证的 DOM、栏目、链接或交互结构")
+    if not visible_content and not asset_evidence:
+        reasons.append("缺少足够的可见正文或素材证据")
+    if source_payload:
+        reasons.append("页面正文疑似脚本或源代码文本，不能作为页面内容验收")
+    usable = bool(
+        title and structural_count >= 2
+        and (visible_content or asset_evidence)
+        and not source_payload
+        and score >= 25
+    )
     result = {
         "level": "usable" if usable else "incomplete",
         "score": score,
-        "reason": "" if usable else "页面访问成功，但缺少足够的标题、结构、正文或资源证据",
+        "reason": "" if usable else "；".join(reasons),
         "evidence": evidence,
-        "assessment_version": "structural_evidence_v1",
+        "assessment_version": "structural_evidence_v2",
     }
     record["quality"] = result
     return result
