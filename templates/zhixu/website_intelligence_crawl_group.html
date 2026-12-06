@@ -28,6 +28,13 @@
     <p class="wsi-crawl-muted">已保存页面 {{ page_count }} 条 · 最大发现深度 {{ depth_count }} · 页面记录来自 MySQL，不会在打开本报告时重新访问参考网站。</p>
     <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('zhixu_website_intelligence_center') }}">返回网站智能采集中心</a>
     <div class="wsi-crawl-metrics">
+      <div class="wsi-crawl-metric"><strong>{{ batch_summary.total }}</strong><span>批次发现任务</span></div>
+      <div class="wsi-crawl-metric"><strong>{{ batch_summary.queued }}</strong><span>等待派发</span></div>
+      <div class="wsi-crawl-metric"><strong>{{ batch_summary.running }}</strong><span>正在采集</span></div>
+      <div class="wsi-crawl-metric"><strong>{{ batch_summary.succeeded }}</strong><span>采集成功任务</span></div>
+      <div class="wsi-crawl-metric"><strong>{{ batch_summary.failed }}</strong><span>失败任务</span></div>
+      <div class="wsi-crawl-metric"><strong>{{ batch_summary.cancelled }}</strong><span>已取消任务</span></div>
+      <div class="wsi-crawl-metric"><strong>{{ batch_summary.pending }}</strong><span>尚未完成</span></div>
       <div class="wsi-crawl-metric"><strong>{{ page_count }}</strong><span>已保存页面</span></div>
       <div class="wsi-crawl-metric"><strong>{{ status_counts.get('captured', 0) }}</strong><span>成功采集</span></div>
       <div class="wsi-crawl-metric"><strong>{{ evidence_totals.get('sections', 0) }}</strong><span>页面区块</span></div>
