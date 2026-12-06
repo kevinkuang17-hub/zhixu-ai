@@ -27,6 +27,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         manifest = json.loads((ROOT / "chrome-extension/website-intelligence/manifest.json").read_text(encoding="utf-8"))
         background = (ROOT / "chrome-extension/website-intelligence/background.js").read_text(encoding="utf-8")
         popup = (ROOT / "chrome-extension/website-intelligence/popup.js").read_text(encoding="utf-8")
+        popup_html = (ROOT / "chrome-extension/website-intelligence/popup.html").read_text(encoding="utf-8")
         readme = (ROOT / "chrome-extension/website-intelligence/README.md").read_text(encoding="utf-8")
         self.assertIn("storage", manifest["permissions"])
         self.assertIn("alarms", manifest["permissions"])
@@ -37,6 +38,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
             "portalGetCaptureScope(state.scope.origin)",
             "wsiUrlAllowed(item.url,liveScope)",
             "wsiIdempotencyKey", "zhixu-wsi-start-crawl",
+            "wsiStopAuthenticatedCrawl", "zhixu-wsi-stop-crawl",
             "state.inflight=item", "if(state.inflight)", "chrome.runtime.onStartup",
             "const startUrl=startPage&&startPage.source_url",
             "chrome.runtime.onStartup", "chrome.tabs.create({url:\"about:blank\",active:false})",
@@ -45,7 +47,9 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         for token in ("zhixu-wsi-start-crawl", "demo_data_confirmed:true", "authorization_confirmed:true"):
             self.assertIn(token, popup)
         self.assertIn("chrome.permissions.request", popup)
-        self.assertIn("登录态递归采集 v1.0.990", readme)
+        self.assertIn("停止递归采集", popup_html)
+        self.assertIn("zhixu-wsi-stop-crawl", popup)
+        self.assertIn("登录态递归采集 v1.0.991", readme)
         self.assertIn("每一页开始前重新查询授权状态", readme)
         self.assertNotIn("chrome.cookies", background)
         self.assertNotIn("document.cookie", background)
