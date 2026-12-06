@@ -1356,7 +1356,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
     def test_browser_capture_concurrent_idempotency_race_returns_replay_not_server_error(self):
         source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
         start = source.index("def website_intelligence_browser_capture_api")
-        end = source.find("\\n@app.route(", start)
+        end = source.find("\\ndef ", start + len("def website_intelligence_browser_capture_api"))
         self.assertGreater(end, start)
         block = source[start:end]
         self.assertIn("except IntegrityError:", block)
