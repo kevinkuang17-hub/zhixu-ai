@@ -31,7 +31,8 @@ class _FixtureHandler(BaseHTTPRequestHandler):
             self.send_error(404)
             return
         if path == "/sitemap.xml":
-            body = b'<?xml version="1.0"?><urlset><url><loc>/sitemap-only/</loc></url></urlset>'
+            sitemap_url = "http://127.0.0.1:%s/sitemap-only/" % self.server.server_port
+            body = ('<?xml version="1.0"?><urlset><url><loc>%s</loc></url></urlset>' % sitemap_url).encode()
             self._send(200, "application/xml", body)
             return
         if path == "/asset.svg":
@@ -162,8 +163,13 @@ class ReferenceSiteCaptureBrowserE2ETests(unittest.TestCase):
             self.assertTrue(root["responsive_layout"]["summary"]["complete"])
             self.assertGreaterEqual(len(root.get("asset_metadata") or []), 1)
             self.assertTrue(
-                any(state.get("text") and "Growth details" in state.get("text", "")
-                    for state in root.get("captured_states") or [])
+                any(
+                    "Growth details" in " ".join(
+                        dialog.get("text_preview", "")
+                        for dialog in state.get("dialogs", [])
+                    )
+                    for state in root.get("captured_states") or []
+                )
             )
             self.assertGreaterEqual(
                 manifest["discovery_summary"]["frontier_audit"]["rejected"].get("out_of_scope", 0),
