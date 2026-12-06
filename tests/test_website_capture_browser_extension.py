@@ -123,6 +123,18 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertNotIn("chrome.alarms", background)
         self.assertIn("所有采集任务和研发任务均由知序 AI 后台创建及调度", html)
 
+    def test_browser_capture_api_never_creates_recursive_crawl_jobs(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        start = source.index("def website_intelligence_browser_capture_api")
+        end = source.index("@app.route('/admin/website-intelligence/jobs/", start)
+        block = source[start:end]
+        self.assertIn("ZhixuWebsiteCaptureJob(", block)
+        self.assertIn("ZhixuWebsiteCapturePage(", block)
+        self.assertIn("engineering_task_key = 'WSI-DATA-'", block)
+        self.assertNotIn("crawl_job", block)
+        self.assertNotIn("auto_crawl", block)
+        self.assertNotIn("validate_job_limits", block)
+
     def test_backend_persists_extension_page_as_mysql_capture_record(self):
         source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
         start = source.index("def website_intelligence_browser_capture_api")
@@ -157,28 +169,6 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn('此网站尚未由管理员登记授权', script)
         self.assertNotIn("OurTeacher 页面", popup)
 
-    def test_browser_capture_can_queue_an_authorized_recursive_worker_job(self):
-        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
-        tree = __import__("ast").parse(source)
-        node = next(
-            item for item in __import__("ast").walk(tree)
-            if isinstance(item, __import__("ast").FunctionDef)
-            and item.name == "website_intelligence_browser_capture_api"
-        )
-        block = __import__("ast").get_source_segment(source, node)
-        for token in (
-            "data.get('auto_crawl') is True",
-            "validate_job_limits(",
-            "ZhixuWebsiteCaptureJob.status.in_(['queued', 'running'])",
-            "trigger_type='extension'",
-            "status='queued'",
-            "crawl_job_key=crawl_job.job_key if crawl_job else None",
-            "crawl_job_max_pages=crawl_job.max_pages if crawl_job else None",
-            "crawl_job_max_depth=crawl_job.max_depth if crawl_job else None",
-            "max_pages=crawl_max_pages, max_depth=crawl_max_depth",
-        ):
-            self.assertIn(token, block)
-        self.assertIn("if crawl_job is None:", block)
 
     def test_backend_returns_only_server_validated_authorized_links_for_session_crawl(self):
         source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
