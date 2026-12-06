@@ -9823,7 +9823,7 @@ def website_intelligence_browser_capture_api():
 
     allowed_fields = (
         'headings', 'sections', 'navigation', 'dom_elements', 'controls', 'links', 'asset_metadata', 'dialogs', 'tabs', 'tab_panels', 'expanded',
-        'viewport', 'document_height', 'scroll_capture', 'design_tokens', 'capture_scope',
+        'viewport', 'document_height', 'scroll_capture', 'design_tokens', 'capture_scope', 'crawl_context',
     )
     metadata = {
         field: page.get(field)
@@ -9838,6 +9838,38 @@ def website_intelligence_browser_capture_api():
             return jsonify(ok=False, error='invalid_' + field), 400
     if 'scroll_capture' in metadata and not isinstance(metadata['scroll_capture'], dict):
         return jsonify(ok=False, error='invalid_scroll_capture'), 400
+
+    if 'crawl_context' in metadata:
+        context = metadata.get('crawl_context')
+        if not isinstance(context, dict):
+            return jsonify(ok=False, error='invalid_crawl_context'), 400
+        try:
+            session_id = str(context.get('session_id') or '').upper()
+            depth = int(context.get('depth'))
+            sequence = int(context.get('sequence'))
+            max_pages = int(context.get('max_pages'))
+            max_depth = int(context.get('max_depth'))
+            parent_url = str(context.get('parent_url') or '')
+            if (
+                not re.fullmatch(r'[A-F0-9]{32}', session_id)
+                or depth < 0 or depth > 3
+                or sequence < 1 or sequence > 20
+                or max_pages < 1 or max_pages > 20
+                or max_depth < 0 or max_depth > 3
+                or depth > max_depth
+                or (depth == 0 and parent_url)
+                or (depth > 0 and not parent_url)
+            ):
+                raise ValueError('invalid_crawl_context')
+            if parent_url:
+                parent_url = normalize_capture_url(parent_url, target.origin, prefixes)
+            metadata['crawl_context'] = {
+                'session_id': session_id, 'depth': depth,
+                'sequence': sequence, 'max_pages': max_pages,
+                'max_depth': max_depth, 'parent_url': parent_url,
+            }
+        except (TypeError, ValueError, OverflowError):
+            return jsonify(ok=False, error='invalid_crawl_context'), 400
 
     # Links remain same-origin. Assets may use another separately registered,
     # active CDN origin, but must still match that origin's own path allowlist.
