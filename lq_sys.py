@@ -10176,6 +10176,89 @@ def website_intelligence_browser_capture_scope_api():
     ), 200
 
 
+@app.route('/api/admin/website-intelligence/browser-capture-tasks/next', methods=['GET'])
+@login_required
+def website_intelligence_browser_capture_task_next_api():
+    """Claim one backend-created authenticated-page task for the logged-in extension."""
+    if current_user.role != 'admin':
+        abort(403)
+    now = A.get_local_now()
+    job = ZhixuWebsiteCaptureJob.query.join(
+        ZhixuWebsiteCaptureTarget,
+        ZhixuWebsiteCaptureTarget.id == ZhixuWebsiteCaptureJob.target_id,
+    ).filter(
+        ZhixuWebsiteCaptureJob.trigger_type == 'browser_extension',
+        ZhixuWebsiteCaptureJob.status.in_(('queued', 'running')),
+        db.or_(
+            ZhixuWebsiteCaptureJob.status == 'queued',
+            ZhixuWebsiteCaptureJob.lease_expires_at <= now,
+        ),
+        ZhixuWebsiteCaptureJob.attempt_count < 3,
+        ZhixuWebsiteCaptureJob.cancel_requested_at.is_(None),
+        ZhixuWebsiteCaptureTarget.is_active.is_(True),
+        db.or_(
+            ZhixuWebsiteCaptureTarget.authorization_expires_at.is_(None),
+            ZhixuWebsiteCaptureTarget.authorization_expires_at >= now,
+        ),
+    ).order_by(
+        ZhixuWebsiteCaptureJob.created_at.asc(),
+        ZhixuWebsiteCaptureJob.id.asc(),
+    ).with_for_update(skip_locked=True).first()
+    if job is None:
+        return jsonify(ok=True, task=None), 200
+    parent_page = None
+    if job.parent_job_id:
+        parent_page = ZhixuWebsiteCapturePage.query.filter_by(
+            job_id=job.parent_job_id
+        ).order_by(ZhixuWebsiteCapturePage.id.asc()).first()
+    try:
+        parent_metadata = json.loads(parent_page.metadata_json or '{}') if parent_page else {}
+    except (TypeError, ValueError):
+        parent_metadata = {}
+    parent_context = parent_metadata.get('crawl_context') if isinstance(parent_metadata, dict) else {}
+    if not isinstance(parent_context, dict):
+        parent_context = {}
+    try:
+        prefixes = normalize_path_prefixes(json.loads(job.path_prefixes_json or '[]'))
+        task_url = normalize_capture_url(job.start_url, job.target.origin, prefixes)
+        depth = int(job.max_depth or 0)
+        max_pages = max(1, min(20, int(job.max_pages or 20)))
+        max_depth = max(0, min(3, int(parent_context.get('max_depth', 3) or 3)))
+        crawl_group = str(parent_context.get('crawl_group') or '').upper()
+        if not re.fullmatch(r'[A-F0-9]{32}', crawl_group) or depth > max_depth:
+            raise ValueError('invalid_browser_task_context')
+    except (TypeError, ValueError, json.JSONDecodeError):
+        job.status = 'failed'
+        job.error_code = 'invalid_browser_task_scope'
+        job.error_summary = '后台扩展任务的授权路径或采集上下文无效。'
+        job.finished_at = now
+        job.updated_at = now
+        db.session.commit()
+        return jsonify(ok=True, task=None, rejected=True), 200
+    job.status = 'running'
+    job.worker_id = 'chrome-extension'
+    job.lease_expires_at = now + timedelta(seconds=120)
+    job.attempt_count = int(job.attempt_count or 0) + 1
+    job.started_at = job.started_at or now
+    job.current_url = task_url
+    job.updated_at = now
+    db.session.commit()
+    A.audit('claim', 'website_capture_job', target=job.job_key,
+            detail='已由管理员登录的 Chrome 扩展领取后台派发页面任务。')
+    return jsonify(ok=True, task={
+        'job_key': job.job_key,
+        'url': task_url,
+        'origin': job.target.origin,
+        'path_prefixes': prefixes,
+        'depth': depth,
+        'max_pages': max_pages,
+        'max_depth': max_depth,
+        'crawl_group': crawl_group,
+        'referrer_url': parent_page.source_url if parent_page else '',
+        'sequence': job.attempt_count,
+    }), 200
+
+
 @app.route('/api/admin/website-intelligence/browser-captures', methods=['POST'])
 @login_required
 def website_intelligence_browser_capture_api():

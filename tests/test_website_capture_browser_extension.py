@@ -1509,6 +1509,27 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("row = ZhixuWebsiteCaptureJob(", block)
         self.assertLess(block.index("duplicate=True"), block.index("row = ZhixuWebsiteCaptureJob("))
 
+def test_browser_extension_page_tasks_are_backend_claimed_and_not_worker_claimed(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        start = source.index("def website_intelligence_browser_capture_task_next_api")
+        end = source.index("@app.route('/api/admin/website-intelligence/browser-captures'", start)
+        block = source[start:end]
+        for token in (
+            "trigger_type == 'browser_extension'",
+            "lease_expires_at <= now",
+            "with_for_update(skip_locked=True)",
+            "ZhixuWebsiteCaptureTarget.is_active.is_(True)",
+            "authorization_expires_at >= now",
+            "worker_id = 'chrome-extension'",
+            "crawl_group",
+            "path_prefixes",
+        ):
+            self.assertIn(token, block)
+        worker = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")
+        claim = worker[worker.index("def claim_next_job"):worker.index("def update_progress")]
+        self.assertIn("COALESCE(j.trigger_type, 'manual') <> 'browser_extension'", claim)
+
+
 
 
 if __name__ == "__main__":
