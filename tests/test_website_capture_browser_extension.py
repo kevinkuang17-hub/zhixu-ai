@@ -45,7 +45,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         for token in ("zhixu-wsi-start-crawl", "demo_data_confirmed:true", "authorization_confirmed:true"):
             self.assertIn(token, popup)
         self.assertIn("chrome.permissions.request", popup)
-        self.assertIn("登录态递归采集 v1.0.989", readme)
+        self.assertIn("登录态递归采集 v1.0.990", readme)
         self.assertIn("每一页开始前重新查询授权状态", readme)
         self.assertNotIn("chrome.cookies", background)
         self.assertNotIn("document.cookie", background)
