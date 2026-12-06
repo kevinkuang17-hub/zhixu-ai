@@ -10478,6 +10478,8 @@ def website_intelligence_browser_capture_api():
             or task_row.worker_id != 'chrome-extension'
             or task_row.status != 'running'
             or not task_row.lease_expires_at or task_row.lease_expires_at < now
+            or not task_row.job_key.startswith('X' + metadata['crawl_context']['crawl_group'] + '-')
+            or int(task_row.max_depth or 0) != int(metadata['crawl_context']['depth'])
             or _wsi_browser_page_identity_url(task_row.start_url, target.origin, prefixes) != source_url
         ):
             return jsonify(ok=False, error='browser_task_lease_or_scope_invalid'), 409
