@@ -4036,14 +4036,31 @@ def website_intelligence_recapture_gap_api(job_id):
     try:
         with open(os.path.join(artifact[0], artifact[1]), 'r', encoding='utf-8') as handle:
             report = json.load(handle)
+        manifest_artifact = _wsi_artifact_file(source_job.manifest_key)
+        if not manifest_artifact:
+            return jsonify(ok=False, error='capture_manifest_unavailable'), 404
+        with open(os.path.join(manifest_artifact[0], manifest_artifact[1]), 'r', encoding='utf-8') as handle:
+            manifest = json.load(handle)
         plan = report.get('next_capture_plan') if isinstance(report, dict) else {}
         gaps = plan.get('evidence_gap_pages', []) if isinstance(plan, dict) else []
-        allowed_gap_urls = {
-            str(item.get('url') or '').strip()
-            for item in gaps if isinstance(item, dict) and item.get('url')
-        }
+        matching_gap = next((
+            item for item in gaps
+            if isinstance(item, dict) and str(item.get('url') or '').strip() == requested_url
+        ), None)
+        if matching_gap is None:
+            return jsonify(ok=False, error='url_not_in_evidence_gap_inventory'), 403
+        raw_records = manifest.get('records', []) if isinstance(manifest, dict) else []
+        matching_record = next((
+            item for item in raw_records
+            if isinstance(item, dict)
+            and str(item.get('access_status') or '') == 'captured'
+            and capture.redact_route_url(str(item.get('source_url') or item.get('url') or '')) == requested_url
+        ), None)
+        if matching_record is None:
+            return jsonify(ok=False, error='gap_source_page_not_found'), 409
+        actual_url = str(matching_record.get('source_url') or matching_record.get('url') or '')
         requested_normalized = normalize_capture_url(
-            requested_url,
+            actual_url,
             target.origin,
             normalize_path_prefixes(json.loads(source_job.path_prefixes_json or '[]')),
         )
