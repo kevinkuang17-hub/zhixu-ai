@@ -4079,6 +4079,10 @@ def website_intelligence_crawl_group_page(crawl_group):
         context = metadata.get('crawl_context')
         if not isinstance(context, dict) or context.get('crawl_group') != crawl_group:
             continue
+        def _evidence_count(field):
+            value = metadata.get(field)
+            return len(value) if isinstance(value, list) else 0
+
         pages.append({
             'id': page_row.id,
             'title': page_row.page_title or '未命名页面',
@@ -4090,15 +4094,42 @@ def website_intelligence_crawl_group_page(crawl_group):
             'job_key': capture_job.job_key,
             'job_id': capture_job.id,
             'captured_at': page_row.captured_at,
+            'evidence': {
+                'headings': _evidence_count('headings'),
+                'sections': _evidence_count('sections'),
+                'navigation': _evidence_count('navigation'),
+                'controls': _evidence_count('controls'),
+                'dialogs': _evidence_count('dialogs'),
+                'tabs': _evidence_count('tabs'),
+                'assets': _evidence_count('asset_metadata'),
+                'links': _evidence_count('links'),
+                'dom_elements': _evidence_count('dom_elements'),
+                'scroll_steps': int(
+                    (metadata.get('scroll_capture') or {}).get('steps_completed', 0)
+                ) if isinstance(metadata.get('scroll_capture'), dict) else 0,
+            },
         })
     pages.sort(key=lambda item: (item['sequence'], item['depth'], item['id']))
     if not pages:
         abort(404)
+    evidence_totals = {
+        key: sum(page['evidence'][key] for page in pages)
+        for key in (
+            'headings', 'sections', 'navigation', 'controls', 'dialogs',
+            'tabs', 'assets', 'links', 'dom_elements', 'scroll_steps',
+        )
+    }
+    status_counts = {}
+    for page in pages:
+        status = str(page.get('status') or 'unknown')
+        status_counts[status] = status_counts.get(status, 0) + 1
     return render_template(
         'zhixu/website_intelligence_crawl_group.html',
         brand=get_brand(), crawl_group=crawl_group, pages=pages,
         page_count=len(pages),
         depth_count=max((item['depth'] for item in pages), default=0),
+        evidence_totals=evidence_totals,
+        status_counts=status_counts,
     )
 
 
