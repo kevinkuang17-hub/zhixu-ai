@@ -35,6 +35,10 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertEqual(["https://*/*"], manifest["optional_host_permissions"])
         self.assertEqual(["https://portal.aikstar.com/*"], manifest["host_permissions"])
         self.assertEqual("background.js", manifest["background"]["service_worker"])
+        workflow = (ROOT / ".github" / "workflows" / "ci-cd.yml").read_text(encoding="utf-8")
+        package_version = manifest["version"]
+        self.assertIn("zhixu-ai-website-intelligence-extension-v" + package_version + ".zip", workflow)
+        self.assertNotIn("zhixu-ai-website-intelligence-extension-v1.0.987.zip", workflow)
 
     def test_authenticated_recursive_capture_is_bounded_scoped_and_resumable(self):
         manifest = json.loads((ROOT / "chrome-extension/website-intelligence/manifest.json").read_text(encoding="utf-8"))
