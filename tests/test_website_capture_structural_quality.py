@@ -9,10 +9,10 @@ class WebsiteCaptureStructuralQualityTests(unittest.TestCase):
         record = {
             "title": "宠物成长档案 / 社区成长档案",
             "text_blocks": [
-                "const PET_RESOURCES_URL = 'https://example.invalid/api'",
-                "function renderPets() {",
-                "document.querySelector('#pets-grid').innerHTML = items.map(x => x.name)",
-                "};",
+                "const PET_RESOURCES_URL = 'https://example.invalid/api'; const state = {};",
+                "function renderPets() { const root = document.querySelector('#pets-grid');",
+                "root.innerHTML = items.map((item) => { return {name: item.name}; });",
+                "return state; };",
             ],
             "dom_elements": [],
             "sections": [],
