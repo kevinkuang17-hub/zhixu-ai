@@ -291,13 +291,32 @@ const WSI_CRAWL_ALARM="zhixuWsiCrawlResume";
 const WSI_MAX_PAGES=20;
 const WSI_MAX_DEPTH=3;
 const WSI_SENSITIVE_KEY=/(password|token|secret|authorization|cookie|session|email|phone|student|parent|teacher|user|account|csrf|credential|(^id$|_id$))/i;
+function wsiHasRecordIdPath(pathname){
+  return String(pathname||"/").split("/").some(part=>{
+    let decoded="";
+    try{decoded=decodeURIComponent(part)}catch(_){return true}
+    return /^\d{3,}$/.test(decoded)||/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(decoded);
+  });
+}
 function wsiNormalizeUrl(raw,origin){
   try{
     const u=new URL(raw,origin);
     if(u.protocol!=="https:"||u.origin!==origin||u.username||u.password)return null;
-    if(u.pathname.split("/").some(part=>/^\d{3,}$/.test(part)||/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(part)))return null;
+    if(wsiHasRecordIdPath(u.pathname))return null;
     [...u.searchParams.keys()].forEach(key=>{if(WSI_SENSITIVE_KEY.test(key))u.searchParams.delete(key)});
-    u.hash="";return u.toString();
+    const fragment=u.hash.slice(1);
+    const hashbang=fragment.startsWith("!/");
+    const route=hashbang?fragment.slice(1):fragment;
+    if(route.startsWith("/")&&!route.startsWith("//")){
+      const routeUrl=new URL(route,u.origin);
+      if(routeUrl.origin!==origin||routeUrl.username||routeUrl.password||wsiHasRecordIdPath(routeUrl.pathname))return null;
+      [...routeUrl.searchParams.keys()].forEach(key=>{if(WSI_SENSITIVE_KEY.test(key))routeUrl.searchParams.delete(key)});
+      u.hash=(hashbang?"#!":"#")+routeUrl.pathname+routeUrl.search;
+    }else{
+      // Ordinary in-page anchors are not separate crawl identities.
+      u.hash="";
+    }
+    return u.toString();
   }catch(_){return null}
 }
 function wsiInScope(url,origin,prefixes){
