@@ -216,12 +216,18 @@
       {% for field, item in evidence_coverage|dictsort %}
       {% set percent = (item.get('coverage_ratio', 0) * 100)|round(0)|int %}
       <div style="padding:10px;border:1px solid var(--border);border-radius:10px">
-        <div style="font-size:11px;color:var(--ink-muted)">{{ {'headings':'标题','sections':'页面区块','navigation':'导航','controls':'交互控件','dialogs':'弹窗/状态','assets':'媒体资源','links':'站内链接','design_tokens':'设计参数','readiness':'加载诊断','scroll_capture':'滚动采集','content_modules':'内容模块'}.get(field, field) }}</div>
+        <div style="font-size:11px;color:var(--ink-muted)">{{ {'headings':'标题','sections':'页面区块','navigation':'导航','controls':'交互控件','dialogs':'弹窗/状态','assets':'媒体资源','links':'站内链接','design_tokens':'设计参数','readiness':'加载诊断','scroll_capture':'滚动采集','content_modules':'内容模块','layout_tree':'页面布局树'}.get(field, field) }}</div>
         <div style="font-size:19px;font-weight:850;margin-top:3px">{{ percent }}%</div>
         <div class="wsi-result-muted">{{ item.get('pages_with_evidence', 0) }} / {{ item.get('usable_page_denominator', 0) }} 页</div>
       </div>
       {% endfor %}
     </div>
+    {% set layout_summary = (capture_report or {}).get('site_structure', {}).get('layout_summary', {}) %}
+    {% if layout_summary %}
+    <div class="wsi-result-muted" style="margin-top:10px">
+      布局分析：具备布局树 {{ layout_summary.get('pages_with_layout_tree', 0) }} 页 · 可见节点 {{ layout_summary.get('node_count', 0) }} · Grid 节点 {{ layout_summary.get('grid_node_count', 0) }} · Flex 节点 {{ layout_summary.get('flex_node_count', 0) }} · 交互候选 {{ layout_summary.get('interactive_node_count', 0) }}
+    </div>
+    {% endif %}
     <div class="wsi-result-muted" style="margin-top:10px">
       质量级别记录：{% for level, total in quality_summary.get('quality_level_counts', {})|dictsort %}{{ level }} {{ total }} 页{% if not loop.last %} · {% endif %}{% else %}暂无{% endfor %}。
       缺少标题、区块和内容模块等核心结构证据的成功页面：{{ quality_summary.get('pages_without_core_structure', 0) }} 页。
