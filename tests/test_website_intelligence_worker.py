@@ -55,6 +55,32 @@ class WebsiteIntelligenceWorkerTests(unittest.TestCase):
         self.assertTrue(diff["changed"][0]["layout_changed"])
         self.assertNotEqual(diff["changed"][0]["old_layout_signature"], diff["changed"][0]["new_layout_signature"])
 
+    def test_asset_component_summary_links_assets_to_dom_node_geometry(self):
+        summary = capture._asset_component_summary([{
+            "source_url": "https://example.test/home",
+            "asset_metadata": [{
+                "asset_type": "image",
+                "component_refs": [{
+                    "component_id": "component-1",
+                    "component_node_index": 7,
+                    "component_tag": "section",
+                    "component_role": "region",
+                    "component_class_hint": "pet-hero",
+                    "component_bounds": {"x": 10, "y": 20, "width": 600, "height": 300},
+                    "component_type": "region",
+                    "component_label": "宠物展示",
+                    "component_heading": "我的宠物",
+                    "reference_count": 2,
+                }],
+            }],
+        }])
+        component = summary["components"][0]
+        self.assertEqual(7, component["component_node_index"])
+        self.assertEqual("section", component["component_tag"])
+        self.assertEqual("pet-hero", component["component_class_hint"])
+        self.assertEqual(600, component["component_bounds"]["width"])
+        self.assertEqual(2, component["reference_count"])
+
     def test_layout_signature_includes_responsive_viewport_behavior(self):
         base = {
             "dom_elements": [],
