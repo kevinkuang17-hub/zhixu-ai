@@ -10620,8 +10620,20 @@ def website_intelligence_browser_capture_api():
                     continue
                 if created_count >= context['max_pages'] - 1:
                     break
-                child_key = group_prefix + hashlib.sha256(href.encode('utf-8')).hexdigest()[:6].upper()
-                if ZhixuWebsiteCaptureJob.query.filter_by(job_key=child_key).first() is not None:
+                child_digest = hashlib.sha256(href.encode('utf-8')).hexdigest().upper()
+                child_key = group_prefix + child_digest[:6]
+                existing_child = ZhixuWebsiteCaptureJob.query.filter_by(job_key=child_key).first()
+                collision_salt = 0
+                while existing_child is not None and existing_child.start_url != href:
+                    # job_key is VARCHAR(40): resolve rare 24-bit suffix collisions
+                    # instead of silently dropping a distinct page URL.
+                    collision_salt += 1
+                    collision_digest = hashlib.sha256(
+                        (href + ':' + str(collision_salt)).encode('utf-8')
+                    ).hexdigest().upper()
+                    child_key = group_prefix + collision_digest[:6]
+                    existing_child = ZhixuWebsiteCaptureJob.query.filter_by(job_key=child_key).first()
+                if existing_child is not None:
                     known_urls.add(href)
                     continue
                 db.session.add(ZhixuWebsiteCaptureJob(

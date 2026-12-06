@@ -1572,5 +1572,15 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         block = source[start:end]
         self.assertIn("await portalRenewBrowserTask(task)", block)
 
+
+    def test_backend_child_task_key_collision_does_not_drop_distinct_page_url(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        start = source.index("def website_intelligence_browser_capture_api")
+        end = source.index("engineering_task_key = 'WSI-DATA-'", start)
+        block = source[start:end]
+        self.assertIn("while existing_child is not None and existing_child.start_url != href", block)
+        self.assertIn("collision_salt += 1", block)
+        self.assertIn("child_key = group_prefix + collision_digest[:6]", block)
+
 if __name__ == "__main__":
     unittest.main()

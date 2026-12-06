@@ -1,0 +1,86 @@
+# 知序 AI 网站智能采集中心实施总台账
+
+> 唯一当前状态台账。历史计划仅供追溯，不得复制成新任务。代码已提交不等于功能已交付。
+
+## 状态定义
+- **已有基线**：仓库已有实现，禁止重复开发。
+- **分支已提交**：代码在 PR #173，尚未合并/部署。
+- **待验证**：需 CI、MySQL 集成或真实网站验收。
+- **未完成**：确实缺少的能力。
+- **生产已验收**：CI、部署、健康检查及授权站点验收全部有证据。
+
+## A. 已有基线（禁止重新开发）
+
+| 能力 | 代码证据 | 后续动作 |
+|---|---|---|
+| 管理员站点授权登记、启停及路径前缀 | lq_sys.py targets API | 只补授权缺陷 |
+| MySQL 采集任务与页面记录 | ZhixuWebsiteCaptureJob/Page | 只补字段/索引缺口 |
+| 常规 Playwright Worker | tools/zhixu_website_worker.py | 与扩展统一职责 |
+| Worker 租约、心跳、重试、取消 | heartbeat_loop/claim_next_job/_schedule_retry | 复用 |
+| Manifest、质量诊断、采集报告 | ingest_manifest/build_capture_report | 补证据覆盖 |
+| DOM、语义区块、导航、控件采集 | tools/reference_site_capture.py、扩展 wsiReadPage | 补覆盖率 |
+| 页面布局树、结构理解、布局签名 | _derive_layout_tree/_derive_structural_understanding/_layout_signature | 不重写 |
+| 图片、懒加载、srcset、媒体资源清单 | 扩展资产清单及测试 | 补资源关系 |
+| 资源与 DOM 上下文关联 | asset_component_summary/assetContext | 补共享资源识别 |
+| 页面映射、结构比较、视觉比较入口 | lq_sys.py page-mapping/compare/visual-compare | 做端到端验收 |
+| Feature gap 与工程任务入口 | feature-gap-tasks/development-tasks、Worker 自动任务生成 | 验证证据关联 |
+| 站点监控调度基础 | schedule_due_monitor_jobs/record_monitor_result | 补变化触发复采 |
+| 浏览器采集扩展与授权检查 | chrome-extension/website-intelligence | 只调整协议 |
+
+## B. PR #173 分支已提交（不重复开发，继续验收）
+
+| 能力 | 批次 | 状态 |
+|---|---|---|
+| 同站点活动任务幂等 | WSI-54A | 待 MySQL 并发验证 |
+| 后台派生同源页面子任务 | WSI-55 | 待集成验证 |
+| 后台领取页面任务 | browser-capture-tasks/next | 待并发验证 |
+| 扩展按后台 URL 导航并回传 task_key | portalClaimBrowserTask | 待真实浏览器验证 |
+| 常规 Worker 排除扩展专属任务 | trigger_type 过滤 | 待集成验证 |
+| 授权撤销/过期和管理员取消 | 领取端取消、回传端校验 | 待集成验证 |
+| 失败页面计数与部分完成状态 | failed_count/partial | 待 UI 验证 |
+| 浏览器任务租约续期 | WSI-56 | 最新提交，CI 待验证 |
+
+## C. 真正未完成的能力
+
+### P0 自动采集闭环
+1. 通用 URL intake：URL 规范化、匹配已授权站点；未知 origin 不自动越权登记；匹配成功自动创建批次和入口任务。
+2. 统一批次模型：统一关联 Playwright 与登录态扩展页面任务，记录 discovered/queued/running/succeeded/failed/rejected 计数。
+3. 统一调度器：Worker 作为业务状态机唯一写入者；扩展只领取浏览器请求并回传证据。
+4. 可靠租约：续租、过期回收、并发领取、重复回传幂等、中断恢复。
+5. 页面发现：同源链接、SPA 路由、分页、懒加载入口；未观察页面明确标记。
+6. 登录态与无登录态统一编排。
+7. 交互状态覆盖：安全只读探索，不触发购买、提交、删除等动作。
+8. 多视口采集：桌面、平板、手机形成可比较证据。
+9. 跨域待授权引用：授权前不访问，授权后按独立 target/path scope 纳入批次。
+10. 自动复采：变化触发新批次，保留版本关系并比较页面、布局、素材和交互状态。
+
+### P0 分析与验收闭环
+11. 页面分类与导航关系聚合，输出完整页面树。
+12. 参考页与知序 AI 目标页自动候选映射并允许人工确认。
+13. 结构、布局、资源、视觉差异报告均引用证据。
+14. 开发任务去重、优先级排序，附验收标准及证据链接。
+15. 开发后自动复采并比较；未通过项关联原任务，不生成重复任务。
+
+### P1 运行治理
+16. 多站点并行调度、站点级限流、失败隔离和配额。
+17. 采集质量看板：覆盖率、成功率、失败原因、未观察项、资源完整性。
+18. 历史版本和素材资源索引。
+19. 授权、安全审计和数据保留策略。
+20. 定时监控、变化触发复采、暂停恢复和通知。
+
+## D. 验收门槛
+- 代码：改动已提交 PR。
+- CI：Python、扩展、模板、单测、MySQL schema 检查通过。
+- 集成：MySQL 8 并发领取、租约续期/过期、重复回传、授权撤销、取消和重试通过。
+- 浏览器：已登录管理员会话下完成真实授权网站采集。
+- 多站点：至少两个不同 origin 授权测试站点验证，越权站点被拒绝。
+- 生产：部署后检查容器、健康接口、任务/页面记录和扩展下载版本。
+- 只有全部门槛通过才标记生产已验收。
+
+## E. 最近批次
+- WSI-54A：单站点活动任务幂等。
+- WSI-55：后台派生页面队列、扩展领取、task_key 回传、授权取消和失败计数。
+- WSI-56：浏览器任务租约续期。
+- PR：https://github.com/kevinkuang17-hub/zhixu-ai/pull/173
+- 分支：feat/wsi-backend-orchestrated-capture-b54
+- PR 合并、VPS 部署和授权站点验收尚未完成。
