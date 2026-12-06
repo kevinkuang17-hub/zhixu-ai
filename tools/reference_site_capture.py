@@ -1879,6 +1879,102 @@ def _derive_structural_understanding(record: dict, url: str) -> dict:
     }
 
 
+async def _responsive_layout_snapshot(page, width: int, height: int) -> dict:
+    """Measure rendered layout at one viewport without clicking controls or collecting form values."""
+    await page.set_viewport_size({"width": int(width), "height": int(height)})
+    await page.wait_for_timeout(120)
+    result = await page.evaluate("""() => {
+      const visible = el => {
+        if (!el || !el.getClientRects().length) return false;
+        const style = getComputedStyle(el);
+        return style.display !== 'none' && style.visibility !== 'hidden' &&
+          Number(style.opacity || 1) > 0;
+      };
+      const nodes = [...document.querySelectorAll('body *')].filter(visible).slice(0, 100);
+      const components = nodes.map((el, index) => {
+        const style = getComputedStyle(el), rect = el.getBoundingClientRect();
+        return {
+          node_index: index,
+          tag: el.tagName.toLowerCase(),
+          role: el.getAttribute('role') || '',
+          class_hint: String(el.className?.baseVal || el.className || '').slice(0, 80),
+          bounds: {
+            x: Math.round(rect.x), y: Math.round(rect.y),
+            width: Math.round(rect.width), height: Math.round(rect.height)
+          },
+          display: style.display, position: style.position,
+          flex_direction: style.flexDirection,
+          grid_template_columns: style.gridTemplateColumns,
+          gap: style.gap, font_size: style.fontSize,
+          visible: rect.width > 0 && rect.height > 0
+        };
+      });
+      return {
+        viewport: {width: window.innerWidth, height: window.innerHeight},
+        document: {
+          width: Math.max(document.documentElement.scrollWidth, document.body?.scrollWidth || 0),
+          height: Math.max(document.documentElement.scrollHeight, document.body?.scrollHeight || 0)
+        },
+        horizontal_overflow: Math.max(document.documentElement.scrollWidth, document.body?.scrollWidth || 0) > window.innerWidth + 2,
+        visible_node_count: nodes.length,
+        grid_node_count: components.filter(item => item.display === 'grid' || item.display === 'inline-grid').length,
+        flex_node_count: components.filter(item => item.display === 'flex' || item.display === 'inline-flex').length,
+        components
+      };
+    }""")
+    result["viewport"]["requested_width"] = int(width)
+    result["viewport"]["requested_height"] = int(height)
+    return result
+
+
+def _summarize_responsive_snapshots(snapshots: list[dict]) -> dict:
+    """Compare bounded responsive observations by stable per-snapshot component descriptors."""
+    valid = [item for item in snapshots if isinstance(item, dict) and isinstance(item.get("viewport"), dict)]
+    widths = [int(item["viewport"].get("width") or 0) for item in valid]
+    overflow_widths = [
+        int(item["viewport"].get("width") or 0)
+        for item in valid if item.get("horizontal_overflow")
+    ]
+    layout_keys = {}
+    for snapshot in valid:
+        width = int(snapshot["viewport"].get("width") or 0)
+        for component in snapshot.get("components", [])[:100]:
+            if not isinstance(component, dict):
+                continue
+            key = (
+                str(component.get("tag") or ""),
+                str(component.get("role") or ""),
+                str(component.get("class_hint") or ""),
+                int(component.get("node_index") or 0),
+            )
+            layout = {
+                name: component.get(name)
+                for name in ("display", "flex_direction", "grid_template_columns", "gap")
+            }
+            layout_keys.setdefault(key, {})[width] = layout
+    changed_components = []
+    for key, observations in layout_keys.items():
+        signatures = {
+            json.dumps(value, ensure_ascii=False, sort_keys=True)
+            for value in observations.values()
+        }
+        if len(signatures) > 1:
+            changed_components.append({
+                "tag": key[0], "role": key[1], "class_hint": key[2],
+                "observed_widths": sorted(observations),
+            })
+    return {
+        "schema": "responsive_layout_observation_v1",
+        "viewport_count": len(valid),
+        "observed_widths": sorted(set(widths)),
+        "horizontal_overflow_widths": sorted(set(overflow_widths)),
+        "overflow_detected": bool(overflow_widths),
+        "components_with_layout_changes": changed_components[:60],
+        "layout_change_component_count": len(changed_components),
+        "complete": len(valid) >= 2,
+    }
+
+
 async def _page_inventory(
     page, url: str, allow: set[str], prefixes: tuple[str, ...],
     resource_scopes: dict[str, tuple[str, ...]],
@@ -2617,6 +2713,24 @@ async def collect(args):
                 readiness = await _wait_for_page_ready(page, args.settle_ms, args.timeout_ms)
                 scroll_capture = await _scroll_page(page, args.max_scroll_steps, args.scroll_step_delay_ms)
                 observed = await _page_inventory(page, url, allow, prefixes, resource_scopes)
+                base_width, base_height = int(args.width), int(args.height)
+                viewport_specs = []
+                for width, height in ((base_width, base_height), (768, 1024), (390, 844)):
+                    if width not in {item[0] for item in viewport_specs}:
+                        viewport_specs.append((width, height))
+                responsive_snapshots = []
+                try:
+                    for viewport_width, viewport_height in viewport_specs:
+                        responsive_snapshots.append(
+                            await _responsive_layout_snapshot(page, viewport_width, viewport_height)
+                        )
+                finally:
+                    await page.set_viewport_size({"width": base_width, "height": base_height})
+                    await page.wait_for_timeout(80)
+                observed["responsive_layout"] = {
+                    "snapshots": responsive_snapshots,
+                    "summary": _summarize_responsive_snapshots(responsive_snapshots),
+                }
                 observed["readiness"] = readiness
                 observed["authentication"] = _detect_authentication_wall(
                     url, observed.get("title") or "",
