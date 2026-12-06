@@ -124,3 +124,10 @@
 - CI run `47655372414`：MySQL 8 schema 通过；源码测试 590 项中 589 项通过、1 项失败（1 项跳过）。唯一失败为断点续采测试仍查找旧的 `enqueue_discovered(target)` 字符串，与新的来源标记入队逻辑不一致。
 - 已提交 `a4300bf846b556aad0c2d6050dbaf8ff3d3cddbd`，将断点测试改为验证通用入队调用、来源标记及 SPA 路由队列证据；最新 CI run `47655607437` 正在执行，尚未宣告通过。
 
+### 2026-12-06 SPA 路由入队安全补强
+- 新增纯函数 `spa_route_event_url`：只接受字典事件和绝对站内路径，拒绝协议相对 URL、外部绝对 URL、反斜杠及控制字符；统一通过 `normalize_discovery_url` 清理敏感查询参数，并核验 origin 一致。
+- 递归采集器现在通过该函数构造 SPA 路由目标，再统一交给 `enqueue_discovered` 执行授权路径、深度、页面上限和去重检查。
+- 新增测试 `test_spa_route_event_targets_are_canonicalized_and_reject_unsafe_paths`，覆盖 hash 路由、敏感参数清理和恶意路径拒绝。
+- 相关提交：`e0f71bd102ca81b4a04212f0dcde564bec544ff9`、`fc369c3aa1b2001d94f7e27742d36ca66b962517`、`8a0e950c4084e9ef08c1f8d878f2a0a55b97355f`、`46c5acc9ca27a26dc1e6991c8db7afb10a9c9fa7`。
+- CI run `47655970264` 对应测试提交 `8a0e950c4084e9ef08c1f8d878f2a0a55b97355f`，当前正在运行；类型守卫追加提交后仍需以其最新 CI 结果为准。
+
