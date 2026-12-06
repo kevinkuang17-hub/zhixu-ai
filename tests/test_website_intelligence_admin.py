@@ -57,6 +57,29 @@ class WebsiteIntelligenceAdminContractTests(unittest.TestCase):
             start = self.sys_source.index(marker)
             self.assertIn("@login_required", self.sys_source[max(0, start - 120):start])
 
+    def test_page_evidence_gap_recapture_is_admin_only_scoped_and_single_page(self):
+        block = function_source(self.sys_source, "website_intelligence_recapture_gap_api")
+        for token in (
+            "if current_user.role != 'admin':",
+            "source_job.status != 'succeeded'",
+            "evidence_gap_pages",
+            "url_not_in_evidence_gap_inventory",
+            "target.authorization_expires_at",
+            "target.is_active",
+            "normalize_capture_url",
+            "normalize_path_prefixes",
+            "max_pages=1, max_depth=0",
+            "probe_interactions=False, screenshots_enabled=False",
+            "status='queued'",
+            "db.session.commit()",
+            "A.audit(",
+        ):
+            self.assertIn(token, block)
+        self.assertIn("def website_intelligence_recapture_gap_api", self.sys_source)
+        self.assertIn("wsi-gap-recapture", self.results_template)
+        self.assertIn("website_intelligence_recapture_gap_api", self.results_template)
+        self.assertIn("url_not_in_evidence_gap_inventory", block)
+
     def test_first_authorized_capture_uses_configured_crawl_limits_not_single_page_probe(self):
         self.assertIn('name="initial_max_pages" type="number" min="1" max="100" value="30"', self.template)
         self.assertIn('name="initial_max_depth" type="number" min="0" max="5" value="3"', self.template)
