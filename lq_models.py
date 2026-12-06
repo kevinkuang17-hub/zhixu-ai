@@ -285,6 +285,14 @@ class ZhixuWebsiteCaptureJob(db.Model):
     demo_data_confirmed = db.Column(db.Boolean, nullable=False, default=False)
     capture_modules_json = db.Column(db.Text, nullable=False, default='["auto"]')
     trigger_type = db.Column(db.String(20), nullable=False, default='manual', index=True)
+    parent_job_id = db.Column(
+        db.BigInteger, db.ForeignKey('zhixu_website_capture_job.id', ondelete='SET NULL'),
+        nullable=True, index=True
+    )
+    parent_job = db.relationship(
+        'ZhixuWebsiteCaptureJob', remote_side='ZhixuWebsiteCaptureJob.id',
+        foreign_keys=[parent_job_id], backref=db.backref('child_jobs', lazy='dynamic')
+    )
     status = db.Column(db.String(24), nullable=False, default='queued', index=True)
     progress_total = db.Column(db.SmallInteger, nullable=False, default=0)
     progress_completed = db.Column(db.SmallInteger, nullable=False, default=0)
