@@ -4047,6 +4047,61 @@ def _wsi_artifact_file(key):
     return root, '/'.join(parts)
 
 
+@app.route('/admin/website-intelligence/crawls/<crawl_group>')
+@login_required
+def website_intelligence_crawl_group_page(crawl_group):
+    if current_user.role != 'admin':
+        abort(403)
+    crawl_group = str(crawl_group or '').upper()
+    if not re.fullmatch(r'[A-F0-9]{32}', crawl_group):
+        abort(404)
+    marker = '"crawl_group": "' + crawl_group + '"'
+    rows = db.session.query(
+        ZhixuWebsiteCapturePage, ZhixuWebsiteCaptureJob
+    ).join(
+        ZhixuWebsiteCaptureJob,
+        ZhixuWebsiteCapturePage.job_id == ZhixuWebsiteCaptureJob.id
+    ).filter(
+        ZhixuWebsiteCaptureJob.worker_id == 'chrome-extension',
+        ZhixuWebsiteCapturePage.metadata_json.like('%' + marker + '%'),
+    ).order_by(
+        ZhixuWebsiteCapturePage.created_at.asc(),
+        ZhixuWebsiteCapturePage.id.asc()
+    ).limit(100).all()
+    pages = []
+    for page_row, capture_job in rows:
+        try:
+            metadata = json.loads(page_row.metadata_json or '{}')
+            if not isinstance(metadata, dict):
+                metadata = {}
+        except (TypeError, ValueError):
+            metadata = {}
+        context = metadata.get('crawl_context')
+        if not isinstance(context, dict) or context.get('crawl_group') != crawl_group:
+            continue
+        pages.append({
+            'id': page_row.id,
+            'title': page_row.page_title or '未命名页面',
+            'url': page_row.source_url,
+            'status': page_row.access_status,
+            'depth': int(context.get('depth') or 0),
+            'sequence': int(context.get('sequence') or 0),
+            'referrer_url': str(context.get('referrer_url') or ''),
+            'job_key': capture_job.job_key,
+            'job_id': capture_job.id,
+            'captured_at': page_row.captured_at,
+        })
+    pages.sort(key=lambda item: (item['sequence'], item['depth'], item['id']))
+    if not pages:
+        abort(404)
+    return render_template(
+        'zhixu/website_intelligence_crawl_group.html',
+        brand=get_brand(), crawl_group=crawl_group, pages=pages,
+        page_count=len(pages),
+        depth_count=max((item['depth'] for item in pages), default=0),
+    )
+
+
 @app.route('/admin/website-intelligence/jobs/<int:job_id>/results')
 @login_required
 def website_intelligence_results_page(job_id):
@@ -4078,6 +4133,12 @@ def website_intelligence_results_page(job_id):
             'screenshot_url': screenshot_url,
             'captured_at': row.captured_at.isoformat() if row.captured_at else None,
         })
+    crawl_group = next((
+        str((item.get('metadata') or {}).get('crawl_context', {}).get('crawl_group') or '')
+        for item in pages
+        if isinstance((item.get('metadata') or {}).get('crawl_context'), dict)
+        and (item.get('metadata') or {}).get('crawl_context', {}).get('crawl_group')
+    ), '')
     manifest_available = bool(
         (job.manifest_key and _wsi_artifact_file(job.manifest_key))
         or job.worker_id == 'chrome-extension'
@@ -4215,6 +4276,7 @@ def website_intelligence_results_page(job_id):
         comparison_jobs=comparison_jobs,
         visual_compare_available=visual_compare_available,
         visual_comparison_jobs=visual_comparison_jobs,
+        crawl_group=crawl_group,
     )
 
 
