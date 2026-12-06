@@ -145,3 +145,8 @@
 - MySQL CI 扩展验证：使用实际 MySQL 8 与并发线程执行 worker claim/progress/recovery，不再仅依赖静态 SQL 字符串断言。
 - 代码提交：`db7daf3d953d08b5a162002c3456ed739542c38d`、`a8a0f75591953959438a7ec1fab089231844f428`、`0220d922e0440c0949265feb4dd32f00f70af99c`；等待新 CI 完整结果。
 
+### 2026-12-06 MySQL 8 重试状态机集成验收补强
+- 在 MySQL 8 真实集成步骤中扩展任务状态验证：第 2 次尝试失败后进入 queued 并写入 page_timeout 与 next_attempt_at；同一已释放租约不得重复安排重试；到达第 3 次尝试后必须转为 failed 并写入 finished_at。
+- 覆盖真实数据库中的 worker claim → retry backoff → re-claim → attempts exhausted 状态迁移。
+- 提交：`f80c3251b0ee29e9c76b824fe376dc3e356ffea4`；待 CI 完成。
+
