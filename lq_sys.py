@@ -10310,37 +10310,42 @@ def website_intelligence_browser_capture_api():
     if 'scroll_capture' in metadata and not isinstance(metadata['scroll_capture'], dict):
         return jsonify(ok=False, error='invalid_scroll_capture'), 400
 
-    if 'crawl_context' in metadata:
-        context = metadata.get('crawl_context')
-        if not isinstance(context, dict):
-            return jsonify(ok=False, error='invalid_crawl_context'), 400
-        try:
-            crawl_group = str(context.get('crawl_group') or '').upper()
-            depth = int(context.get('depth'))
-            sequence = int(context.get('sequence'))
-            max_pages = int(context.get('max_pages'))
-            max_depth = int(context.get('max_depth'))
-            parent_url = str(context.get('referrer_url') or '')
-            if (
-                not re.fullmatch(r'[A-F0-9]{32}', crawl_group)
-                or depth < 0 or depth > 3
-                or sequence < 1 or sequence > 20
-                or max_pages < 1 or max_pages > 20
-                or max_depth < 0 or max_depth > 3
-                or depth > max_depth
-                or (depth == 0 and parent_url)
-                or (depth > 0 and not parent_url)
-            ):
-                raise ValueError('invalid_crawl_context')
-            if parent_url:
-                parent_url = _wsi_browser_page_identity_url(parent_url, target.origin, prefixes)
-            metadata['crawl_context'] = {
-                'crawl_group': crawl_group, 'depth': depth,
-                'sequence': sequence, 'max_pages': max_pages,
-                'max_depth': max_depth, 'referrer_url': parent_url,
-            }
-        except (TypeError, ValueError, OverflowError):
-            return jsonify(ok=False, error='invalid_crawl_context'), 400
+    context = metadata.get('crawl_context')
+    if context is None:
+        context = {
+            'crawl_group': secrets.token_hex(16).upper(),
+            'depth': 0, 'sequence': 1,
+            'max_pages': 20, 'max_depth': 3, 'referrer_url': '',
+        }
+    if not isinstance(context, dict):
+        return jsonify(ok=False, error='invalid_crawl_context'), 400
+    try:
+        crawl_group = str(context.get('crawl_group') or '').upper()
+        depth = int(context.get('depth'))
+        sequence = int(context.get('sequence'))
+        max_pages = int(context.get('max_pages'))
+        max_depth = int(context.get('max_depth'))
+        parent_url = str(context.get('referrer_url') or '')
+        if (
+            not re.fullmatch(r'[A-F0-9]{32}', crawl_group)
+            or depth < 0 or depth > 3
+            or sequence < 1 or sequence > 20
+            or max_pages < 1 or max_pages > 20
+            or max_depth < 0 or max_depth > 3
+            or depth > max_depth
+            or (depth == 0 and parent_url)
+            or (depth > 0 and not parent_url)
+        ):
+            raise ValueError('invalid_crawl_context')
+        if parent_url:
+            parent_url = _wsi_browser_page_identity_url(parent_url, target.origin, prefixes)
+        metadata['crawl_context'] = {
+            'crawl_group': crawl_group, 'depth': depth,
+            'sequence': sequence, 'max_pages': max_pages,
+            'max_depth': max_depth, 'referrer_url': parent_url,
+        }
+    except (TypeError, ValueError, OverflowError):
+        return jsonify(ok=False, error='invalid_crawl_context'), 400
 
     # Links remain same-origin. Assets may use another separately registered,
     # active CDN origin, but must still match that origin's own path allowlist.
@@ -10462,6 +10467,47 @@ def website_intelligence_browser_capture_api():
             screenshot_key=None, captured_at=now, created_at=now,
         )
         db.session.add(page_row)
+
+        # Backend-owned breadth-first frontier: the extension never chooses or
+        # submits child URLs. Only same-origin links already normalized against
+        # this target's active path allowlist become queued browser tasks.
+        context = metadata['crawl_context']
+        group_prefix = 'X' + context['crawl_group'] + '-'
+        pending_count = ZhixuWebsiteCaptureJob.query.filter(
+            ZhixuWebsiteCaptureJob.job_key.like(group_prefix + '%'),
+            ZhixuWebsiteCaptureJob.status.in_(('queued', 'running')),
+        ).count()
+        if context['depth'] < context['max_depth'] and pending_count < context['max_pages']:
+            known_urls = {
+                item.start_url for item in ZhixuWebsiteCaptureJob.query.filter(
+                    ZhixuWebsiteCaptureJob.job_key.like(group_prefix + '%')
+                ).all()
+            }
+            known_urls.add(source_url)
+            for link in metadata.get('links', [])[:200]:
+                href = link.get('href') if isinstance(link, dict) else None
+                if not isinstance(href, str) or href in known_urls:
+                    continue
+                if pending_count >= context['max_pages']:
+                    break
+                child_key = group_prefix + hashlib.sha256(href.encode('utf-8')).hexdigest()[:6].upper()
+                existing_child = ZhixuWebsiteCaptureJob.query.filter_by(job_key=child_key).first()
+                if existing_child is not None:
+                    known_urls.add(href)
+                    continue
+                db.session.add(ZhixuWebsiteCaptureJob(
+                    job_key=child_key, target_id=target.id,
+                    created_by_id=current_user.id, start_url=href,
+                    path_prefixes_json=json.dumps(prefixes, ensure_ascii=False),
+                    max_pages=context['max_pages'], max_depth=context['depth'] + 1,
+                    probe_interactions=False, screenshots_enabled=False,
+                    demo_data_confirmed=True, capture_modules_json='["auto"]',
+                    trigger_type='browser_extension', parent_job_id=row.id,
+                    status='queued', progress_total=1, progress_completed=0,
+                    attempt_count=0, created_at=now, updated_at=now,
+                ))
+                known_urls.add(href)
+                pending_count += 1
 
         # The extension is data-only. The backend creates the follow-up engineering
         # review task from persisted evidence; the client never submits task fields.
