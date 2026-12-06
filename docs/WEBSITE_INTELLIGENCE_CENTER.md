@@ -280,3 +280,12 @@ The extension popup now exposes a manual stop action while a recursive capture i
 ### 2026-12-06 WSI-43 — one-shot retry backoff correction
 
 Retry alarms are one-shot. This preserves the intended 30/60/120-second bounded backoff; a repeating alarm would otherwise wake every 30 seconds and invalidate later backoff intervals. The extension package version is 1.0.993. CI and live browser acceptance remain separate gates.
+
+
+### 2026-12-06 WSI-44 — recursive crawl evidence quality summary
+
+- The MySQL-backed recursive crawl group view now aggregates observed counts per page for headings, sections, navigation, controls, dialogs, tabs, media assets, links, DOM elements and bounded scroll steps.
+- Group-level totals and page-level evidence counts are displayed alongside the discovery depth and referrer lineage.
+- These are evidence counts, not a completeness score or acceptance decision. Hidden dialogs are not claimed as captured unless naturally opened by the authorized user; zero counts must be interpreted in the context of the page type.
+- Scroll evidence reads the actual `scroll_capture.steps` field emitted by the extension.
+- Historical page rows are read-only; no existing capture evidence is rewritten.
