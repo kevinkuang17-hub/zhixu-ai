@@ -796,6 +796,28 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertEqual("https://example.test/#/pets", first)
         self.assertTrue(allowed_url(first, {"https://example.test"}, ()))
 
+    def test_spa_route_event_targets_are_canonicalized_and_reject_unsafe_paths(self):
+        from tools.reference_site_capture import spa_route_event_url
+        base = "https://example.test/app"
+        self.assertEqual(
+            "https://example.test/#/pets",
+            spa_route_event_url(base, {"to": "/#/pets?student_id=123"}),
+        )
+        self.assertEqual(
+            "https://example.test/settings",
+            spa_route_event_url(base, {"to": "/settings?token=private"}),
+        )
+        for invalid in (
+            "//outside.example/path",
+            "https://outside.example/path",
+            "/\\\\outside.example/path",
+            "/bad\\\\path",
+            "",
+        ):
+            with self.subTest(route=invalid):
+                with self.assertRaises(ValueError):
+                    spa_route_event_url(base, {"to": invalid})
+
     def test_hash_router_normalization_removes_sensitive_fragment_parameters(self):
         from tools.reference_site_capture import normalize_discovery_url, redact_route_url
         normalized = normalize_discovery_url(
