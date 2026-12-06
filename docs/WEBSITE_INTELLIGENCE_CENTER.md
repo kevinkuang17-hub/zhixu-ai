@@ -305,3 +305,12 @@ Retry alarms are one-shot. This preserves the intended 30/60/120-second bounded 
 - The results page displays the inventory as an administrator review list. It does not automatically request those URLs or create an expanded crawl scope.
 - A medium-priority recommendation directs administrators to review page archetypes and arrange a targeted recapture under the existing origin and path allowlist.
 - Authentication-required, blocked and failed pages remain separate from structural evidence gaps. The feature does not bypass login, robots rules, authorization or interaction safety limits.
+
+### 2026-12-06 WSI-47 — targeted recapture queue from evidence gaps
+
+- Added an administrator-only action beside each page in the evidence-gap inventory to create a one-page recapture job in the existing MySQL queue.
+- The endpoint requires the requested route to match the current report's gap inventory, then resolves the redacted route back to its source manifest record. The actual URL is never exposed in the results list.
+- Before queueing, the endpoint rechecks the target is active and unexpired, validates the URL against both the source job's original path prefixes and the target's current authorization prefixes, and requires the original explicit demo-data confirmation.
+- The queued job is constrained to one page and depth zero, with interaction probing and screenshots disabled. It does not expand origin or path scope.
+- The results UI uses the registered CSRF header and requires an administrator confirmation click. Queue creation is audited.
+- Follow-up validation includes route-level contract tests and CI; live deployment smoke testing remains outstanding.
