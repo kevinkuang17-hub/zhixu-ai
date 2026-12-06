@@ -209,6 +209,8 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("_derive_structural_understanding(metadata, source_url)", block)
         self.assertIn("_derive_layout_tree(metadata)", block)
         self.assertIn("metadata['layout_tree']", block)
+        self.assertIn("_layout_signature", block)
+        self.assertIn("metadata['layout_signature']", block)
         self.assertIn("'navigation'", block)
         self.assertIn("'dom_elements'", block)
         self.assertNotIn("ourteacher", block.casefold())
