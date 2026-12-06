@@ -448,6 +448,24 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
     portalGetCaptureScope(String(message.origin||"")).then(scope=>reply({ok:true,...scope}),error=>reply({ok:false,error:safeText(error.message||error,240)}));
     return true;
   }
+  if(message&&message.type==="zhixu-wsi-start-crawl"){
+    (async()=>{
+      if(message.demo_data_confirmed!==true||message.authorization_confirmed!==true)throw new Error("请先确认演示/测试数据范围与网站访问授权");
+      return await wsiStartAuthenticatedCrawl(message.tab_id);
+    })().then(data=>reply(data),error=>reply({ok:false,error:safeText(error.message||error,240)}));
+    return true;
+  }
+  if(message&&message.type==="zhixu-wsi-crawl-status"){
+    chrome.storage.local.get(WSI_CRAWL_STATE_KEY).then(stored=>{
+      const state=stored[WSI_CRAWL_STATE_KEY];
+      reply({ok:true,state:state?{
+        status:state.status,processed:state.processed,max_pages:state.max_pages,
+        queue_count:(state.queue||[]).length,last_url:state.last_url||"",
+        error:state.error||"",origin:state.origin||""
+      }:null});
+    },error=>reply({ok:false,error:safeText(error&&error.message||error,160)}));
+    return true;
+  }
   if(message&&message.type==="zhixu-wsi-capture-current"){
     (async()=>{
       if(message.demo_data_confirmed!==true||message.authorization_confirmed!==true)throw new Error("请先确认网站访问授权与演示数据范围");
