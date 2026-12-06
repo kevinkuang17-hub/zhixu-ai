@@ -303,6 +303,146 @@ async function wsiReadPage(tabId){
 }
 
 
+
+const WSI_CRAWL_STATE_KEY="zhixuWsiAuthenticatedCrawl";
+const WSI_CRAWL_ALARM="zhixu-wsi-authenticated-crawl";
+let wsiCrawlProcessing=false;
+
+function wsiPathAllowed(path,prefixes){
+  return (prefixes||[]).some(prefix=>prefix==="/"||path===prefix||path.startsWith(prefix.endsWith("/")?prefix:prefix+"/"));
+}
+function wsiUrlAllowed(raw,scope){
+  try{
+    const url=new URL(raw);
+    return url.protocol==="https:"&&url.origin===scope.origin&&wsiPathAllowed(url.pathname,scope.path_prefixes);
+  }catch(_){return false;}
+}
+function wsiWaitForTab(tabId,expectedUrl,timeoutMs=30000){
+  return new Promise((resolve,reject)=>{
+    let settled=false;
+    const finish=(error)=>{if(settled)return;settled=true;clearTimeout(timer);chrome.tabs.onUpdated.removeListener(listener);error?reject(error):resolve();};
+    const timer=setTimeout(()=>finish(new Error("参考页面加载超时："+safeText(expectedUrl,120))),timeoutMs);
+    function listener(id,change,tab){
+      if(id!==tabId)return;
+      if(change.status==="loading")return;
+      if(change.status==="complete"&&(!tab.url||tab.url===expectedUrl||new URL(tab.url).origin===new URL(expectedUrl).origin))finish();
+    }
+    chrome.tabs.onUpdated.addListener(listener);
+    chrome.tabs.get(tabId).then(tab=>{
+      if(tab.status==="complete"&&tab.url&&new URL(tab.url).origin===new URL(expectedUrl).origin)finish();
+    }).catch(error=>finish(error));
+  });
+}
+async function wsiIdempotencyKey(sessionId,url){
+  const bytes=new TextEncoder().encode(sessionId+"\n"+url);
+  const digest=await crypto.subtle.digest("SHA-256",bytes);
+  return [...new Uint8Array(digest)].slice(0,16).map(value=>value.toString(16).padStart(2,"0")).join("");
+}
+async function wsiSaveCrawl(state){
+  await chrome.storage.local.set({[WSI_CRAWL_STATE_KEY]:state});
+}
+async function wsiFinishCrawl(state,status,error){
+  state.status=status;
+  state.running=false;
+  state.error=error?safeText(error,240):"";
+  state.finished_at=new Date().toISOString();
+  await wsiSaveCrawl(state);
+  await chrome.alarms.clear(WSI_CRAWL_ALARM);
+  if(state.tab_id){try{await chrome.tabs.remove(state.tab_id);}catch(_){}}
+}
+async function wsiProcessNextCrawlPage(){
+  if(wsiCrawlProcessing)return;
+  wsiCrawlProcessing=true;
+  try{
+    const stored=await chrome.storage.local.get(WSI_CRAWL_STATE_KEY);
+    const state=stored[WSI_CRAWL_STATE_KEY];
+    if(!state||!state.running)return;
+    if(state.processed>=state.max_pages||!state.queue.length){
+      await wsiFinishCrawl(state,"completed","");
+      return;
+    }
+    const item=state.queue.shift();
+    await wsiSaveCrawl(state);
+    if(!item||!wsiUrlAllowed(item.url,state.scope)||state.visited.includes(item.url)){
+      await chrome.alarms.create(WSI_CRAWL_ALARM,{delayInMinutes:0.1,periodInMinutes:0.5});
+      return;
+    }
+    const liveScope=await portalGetCaptureScope(state.scope.origin);
+    if(!liveScope||liveScope.ok!==true||liveScope.origin!==state.scope.origin||
+       !wsiUrlAllowed(item.url,liveScope)){
+      await wsiFinishCrawl(state,"stopped","授权已撤销、过期或当前页面超出授权路径，采集已停止。");
+      return;
+    }
+    let tab;
+    try{tab=await chrome.tabs.get(state.tab_id);}
+    catch(_){await wsiFinishCrawl(state,"stopped","采集标签页已关闭，任务停止。");return;}
+    await chrome.tabs.update(tab.id,{url:item.url,active:false});
+    await wsiWaitForTab(tab.id,item.url);
+    tab=await chrome.tabs.get(tab.id);
+    if(!tab.url||!wsiUrlAllowed(tab.url,liveScope)){
+      await wsiFinishCrawl(state,"stopped","页面发生跨域或路径越权跳转，已停止采集。");
+      return;
+    }
+    const page=await wsiReadPage(tab.id);
+    if(!page||!page.source_url||!wsiUrlAllowed(page.source_url,liveScope)){
+      await wsiFinishCrawl(state,"stopped","页面实际地址不在授权范围，已停止采集。");
+      return;
+    }
+    const key=await wsiIdempotencyKey(state.session_id,page.source_url);
+    await portalPost(page,{idempotency_key:key});
+    state.visited.push(item.url);
+    if(!state.visited.includes(page.source_url))state.visited.push(page.source_url);
+    state.processed+=1;
+    state.last_url=page.source_url;
+    state.last_title=safeText(page.title,120);
+    if(item.depth<state.max_depth){
+      const known=new Set(state.visited.concat(state.queue.map(entry=>entry.url)));
+      for(const link of (Array.isArray(page.links)?page.links:[])){
+        const href=link&&typeof link.href==="string"?link.href:"";
+        if(!href||!wsiUrlAllowed(href,liveScope)||known.has(href))continue;
+        if(state.processed+state.queue.length>=state.max_pages)break;
+        state.queue.push({url:href,depth:item.depth+1,parent:page.source_url});
+        known.add(href);
+      }
+    }
+    state.updated_at=new Date().toISOString();
+    await wsiSaveCrawl(state);
+    if(state.processed>=state.max_pages||!state.queue.length){
+      await wsiFinishCrawl(state,"completed","");
+      return;
+    }
+    await chrome.alarms.create(WSI_CRAWL_ALARM,{delayInMinutes:0.1,periodInMinutes:0.5});
+  }catch(error){
+    const stored=await chrome.storage.local.get(WSI_CRAWL_STATE_KEY);
+    const state=stored[WSI_CRAWL_STATE_KEY];
+    if(state&&state.running)await wsiFinishCrawl(state,"failed",error&&error.message||String(error));
+  }finally{wsiCrawlProcessing=false;}
+}
+async function wsiStartAuthenticatedCrawl(tabId){
+  const tab=await chrome.tabs.get(Number(tabId));
+  if(!tab.url||new URL(tab.url).protocol!=="https:")throw new Error("仅支持 HTTPS 授权参考页面");
+  const scope=await portalGetCaptureScope(new URL(tab.url).origin);
+  if(!scope||scope.ok!==true||!wsiUrlAllowed(tab.url,scope))throw new Error("当前页面不在有效授权范围内");
+  const state={
+    schema_version:1,session_id:crypto.randomUUID(),origin:scope.origin,
+    scope:{origin:scope.origin,path_prefixes:scope.path_prefixes||[]},
+    queue:[{url:tab.url,depth:0,parent:""}],visited:[],processed:0,
+    max_pages:Math.min(20,Math.max(1,Number(scope.max_pages)||20)),max_depth:3,
+    status:"running",running:true,tab_id:null,started_at:new Date().toISOString(),
+    updated_at:new Date().toISOString(),error:""
+  };
+  const crawlTab=await chrome.tabs.create({url:"about:blank",active:false});
+  state.tab_id=crawlTab.id;
+  await wsiSaveCrawl(state);
+  await chrome.alarms.create(WSI_CRAWL_ALARM,{delayInMinutes:0.1,periodInMinutes:0.5});
+  await wsiProcessNextCrawlPage();
+  return {ok:true,status:"running",max_pages:state.max_pages,max_depth:state.max_depth};
+}
+chrome.alarms.onAlarm.addListener(alarm=>{
+  if(alarm&&alarm.name===WSI_CRAWL_ALARM)wsiProcessNextCrawlPage();
+});
+
+
 chrome.runtime.onMessage.addListener((message,sender,reply)=>{
   if(message&&message.type==="zhixu-wsi-scope"){
     portalGetCaptureScope(String(message.origin||"")).then(scope=>reply({ok:true,...scope}),error=>reply({ok:false,error:safeText(error.message||error,240)}));
