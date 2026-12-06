@@ -131,6 +131,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("ZhixuWebsiteCaptureJob(", block)
         self.assertIn("ZhixuWebsiteCapturePage(", block)
         self.assertIn("engineering_task_key = 'WSI-DATA-'", block)
+        self.assertIn("engineering_task_created = False", block)
         self.assertNotIn("crawl_job", block)
         self.assertNotIn("auto_crawl", block)
         self.assertNotIn("validate_job_limits", block)
