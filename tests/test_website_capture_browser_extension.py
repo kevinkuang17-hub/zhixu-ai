@@ -25,11 +25,11 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         background = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
         for token in (
             "zhixu-wsi-capture-current", "demo_data_confirmed:true",
-            "authorization_confirmed:true", "zhixu-wsi-crawl-start",
+            "authorization_confirmed:true",
         ):
             self.assertIn(token, popup)
         start = background.index("async function wsiReadPage(tabId)")
-        end = background.index("const WSI_CRAWL_KEY", start)
+        end = background.index("chrome.runtime.onMessage.addListener", start)
         capture_code = background[start:end]
         for token in (
             "document.querySelectorAll", "headings", "sections", "controls", "links",
@@ -114,16 +114,16 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
     def test_extension_uses_system_managed_site_scope_and_default_capture_mode(self):
         popup = (ROOT / "chrome-extension" / "website-intelligence" / "popup.html").read_text(encoding="utf-8")
         script = (ROOT / "chrome-extension" / "website-intelligence" / "popup.js").read_text(encoding="utf-8")
-        self.assertIn('id="sessionCrawl" type="checkbox" checked disabled', popup)
+        self.assertNotIn('id="sessionCrawl"', popup)
         self.assertIn('id="demo" type="checkbox"', popup)
         self.assertIn('id="authorize" type="checkbox"', popup)
         self.assertNotIn('id="demo" type="checkbox" checked', popup)
         self.assertNotIn('id="authorize" type="checkbox" checked', popup)
         self.assertNotIn('id="autoCrawl"', popup)
         self.assertNotIn('id="maxPages" type="number"', popup)
-        self.assertIn('type:"zhixu-wsi-scope",origin:activeOrigin', script)
-        self.assertIn('const SYSTEM_MAX_PAGES=20,SYSTEM_MAX_DEPTH=3', script)
-        self.assertIn('type:"zhixu-wsi-crawl-start"', script)
+        self.assertIn('type:"zhixu-wsi-scope",origin:u.origin', script)
+        self.assertIn('type:"zhixu-wsi-capture-current"', script)
+        self.assertIn('后台将负责创建后续分析、比对和研发任务', script)
         self.assertIn('pathInScope(u.pathname,prefixes)', script)
         self.assertIn('此网站尚未由管理员登记授权', script)
         self.assertNotIn("OurTeacher 页面", popup)
@@ -157,22 +157,6 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("item.get('href') for item in metadata.get('links', [])", source)
         self.assertIn("][:100]", source)
 
-    def test_logged_in_session_crawl_is_bounded_same_origin_and_restores_original_tab(self):
-        background = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
-        popup = (ROOT / "chrome-extension" / "website-intelligence" / "popup.js").read_text(encoding="utf-8")
-        html = (ROOT / "chrome-extension" / "website-intelligence" / "popup.html").read_text(encoding="utf-8")
-        self.assertIn('id="sessionCrawl" type="checkbox"', html)
-        self.assertIn('type:"zhixu-wsi-crawl-start"', popup)
-        self.assertIn("const SYSTEM_MAX_PAGES=20,SYSTEM_MAX_DEPTH=3", popup)
-        self.assertIn("type:\"zhixu-wsi-crawl-start\"", popup)
-        self.assertIn("async function wsiProcessNext()", background)
-        self.assertIn("new URL(tab.url).origin!==state.origin", background)
-        self.assertIn("wsiInScope(page.source_url,state.origin,state.path_prefixes)", background)
-        self.assertIn("await chrome.tabs.update(state.tab_id,{url:next.url,active:false})", background)
-        self.assertIn("await wsiRestoreOriginalTab(state)", background)
-        self.assertIn("portalPost(page,{idempotency_key:state.current_capture_key})", background)
-        self.assertNotIn("chrome.cookies", background)
-        self.assertNotIn("storage_state", background)
 
     def test_extension_requires_explicit_authorization_and_demo_confirmation(self):
         popup = (ROOT / "chrome-extension" / "website-intelligence" / "popup.html").read_text(encoding="utf-8")
@@ -181,16 +165,6 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         script = (ROOT / "chrome-extension" / "website-intelligence" / "popup.js").read_text(encoding="utf-8")
         self.assertIn('if(!$("demo").checked||!$("authorize").checked)', script)
 
-    def test_background_forwards_recursive_capture_limits_to_authorized_backend(self):
-        source = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
-        self.assertIn("async function portalPost(page,crawlOptions={})", source)
-        self.assertIn("args:[page,crawlOptions]", source)
-        self.assertIn("func:async(payload,options)=>", source)
-        self.assertIn("auto_crawl:options.auto_crawl===true", source)
-        self.assertIn("max_pages:options.max_pages", source)
-        self.assertIn("max_depth:options.max_depth", source)
-        self.assertIn("const maxPages=Number(message.max_pages),maxDepth=Number(message.max_depth);", source)
-        self.assertIn("portalPost(page,{auto_crawl:autoCrawl,max_pages:maxPages,max_depth:maxDepth})", source)
 
     def test_background_uses_logged_in_first_party_admin_session_and_csrf(self):
         source = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
@@ -1018,64 +992,9 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertNotIn("教师与班级管理", labels)
 
 
-    def test_authenticated_extension_waits_for_spa_route_transition_before_reading_page(self):
-        source = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
-        self.assertIn("async function wsiWaitForTabUrl(tabId,expectedUrl,origin,timeoutMs=30000)", source)
-        self.assertIn("Date.now()-matchedSince>=1200", source)
-        crawl = source[source.index("async function wsiProcessNext()"):source.index("async function wsiStartCrawl(")]
-        self.assertIn("await wsiWaitForTabUrl(state.tab_id,next.url,state.origin)", crawl)
-        self.assertLess(crawl.index("await wsiWaitForTabUrl"), crawl.index("const page=await wsiReadPage"))
-        restore = source[source.index("async function wsiRestoreOriginalTab("):source.index("async function wsiScheduleResume(")]
-        self.assertIn("await wsiWaitForTabUrl(state.tab_id,expected,state.origin)", restore)
 
-    def test_authenticated_extension_preserves_safe_spa_hash_routes(self):
-        background = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
-        sensitive = re.search(r"const WSI_SENSITIVE_KEY=.*?;", background).group(0)
-        start = background.index("function wsiHasRecordIdPath(")
-        end = background.index("\nfunction wsiInScope", start)
-        normalizer = background[start:end]
-        script = sensitive + "\n" + normalizer + "\n" + """
-const origin = "https://example.test";
-const inputs = [
-  "https://example.test/#/pets",
-  "https://example.test/#/shop",
-  "https://example.test/#!/dashboard",
-  "https://example.test/#/pets?tab=gallery&access_token=secret",
-  "https://example.test/help#faq",
-  "https://example.test/#/users/12345",
-  "https://example.test/app?session=secret#/pets?tab=archive&csrf=hidden"
-];
-console.log(JSON.stringify(inputs.map(value => wsiNormalizeUrl(value, origin))));
-"""
-        result = subprocess.run(["node", "-e", script], check=True, capture_output=True, text=True)
-        normalized = json.loads(result.stdout)
-        self.assertEqual("https://example.test/#/pets", normalized[0])
-        self.assertEqual("https://example.test/#/shop", normalized[1])
-        self.assertEqual("https://example.test/#!/dashboard", normalized[2])
-        self.assertEqual("https://example.test/#/pets?tab=gallery", normalized[3])
-        self.assertEqual("https://example.test/help", normalized[4])
-        self.assertIsNone(normalized[5])
-        self.assertEqual("https://example.test/app#/pets?tab=archive", normalized[6])
-        self.assertNotIn("secret", result.stdout)
-        self.assertNotIn("hidden", result.stdout)
 
-    def test_extension_admin_instructions_describe_login_session_multi_page_capture(self):
-        source = (ROOT / "templates" / "zhixu" / "website_intelligence.html").read_text(encoding="utf-8")
-        self.assertIn("登录态后台多页面采集", source)
-        self.assertIn("最多 20 页、深度 3", source)
-        self.assertNotIn("当前扩展版本采集当前标签页", source)
-        self.assertNotIn("自动递归导航采集属于后续增强", source)
-        self.assertIn("不截图", source)
 
-    def test_extension_crawls_only_server_authorized_same_origin_paths(self):
-        popup = (ROOT / "chrome-extension" / "website-intelligence" / "popup.js").read_text(encoding="utf-8")
-        background = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
-        for token in ("path_prefixes", "wsiInScope", "wsiNormalizeUrl", "visited", "WSI_MAX_PAGES", "chrome.tabs.update"):
-            self.assertIn(token, background)
-        self.assertIn('type:"zhixu-wsi-crawl-start"', popup)
-        self.assertNotIn("chrome.cookies", background)
-        self.assertNotIn("localStorage", background)
-        self.assertNotIn("sessionStorage", background)
 
     def test_background_scope_lookup_uses_logged_in_first_party_admin_session(self):
         source = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
@@ -1101,35 +1020,6 @@ console.log(JSON.stringify(inputs.map(value => wsiNormalizeUrl(value, origin))))
         ):
             self.assertIn(token, block)
 
-    def test_extension_popup_exposes_a_bounded_page_limit(self):
-        html = (ROOT / "chrome-extension" / "website-intelligence" / "popup.html").read_text(encoding="utf-8")
-        popup = (ROOT / "chrome-extension" / "website-intelligence" / "popup.js").read_text(encoding="utf-8")
-        self.assertNotIn('id="maxPages"', html)
-        self.assertIn('value="20"', html)
-        background = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
-        self.assertIn("Math.min(WSI_MAX_PAGES", background)
-
-
-    def test_background_crawl_persists_checkpoints_and_resumes_with_alarms(self):
-        root = ROOT / "chrome-extension" / "website-intelligence"
-        manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
-        background = (root / "background.js").read_text(encoding="utf-8")
-        popup = (root / "popup.js").read_text(encoding="utf-8")
-        self.assertIn("storage", manifest["permissions"])
-        self.assertIn("alarms", manifest["permissions"])
-        for token in (
-            "chrome.storage.local", "WSI_CRAWL_KEY", "chrome.alarms.onAlarm",
-            "chrome.runtime.onStartup", "wsiProcessNext", "visited",
-            "path_prefixes", "saved_job_keys", 'status="paused"',
-        ):
-            self.assertIn(token, background)
-        self.assertIn('type==="zhixu-wsi-crawl-start"', background)
-        self.assertIn('type==="zhixu-wsi-crawl-status"', background)
-        self.assertIn('type==="zhixu-wsi-crawl-stop"', background)
-        self.assertIn('type:"zhixu-wsi-crawl-start"', popup)
-        self.assertIn('type:"zhixu-wsi-crawl-status"', popup)
-        self.assertIn('id="stop"', (root / "popup.html").read_text(encoding="utf-8"))
-        self.assertNotIn("while(queue.length", popup)
 
 
     def test_extension_capture_inventories_visible_dialog_tabs_and_expanded_panels(self):
@@ -1297,17 +1187,7 @@ console.log(JSON.stringify(inputs.map(value => wsiNormalizeUrl(value, origin))))
         for token in ("idempotency_key", "idempotent_replay=True", "idempotency_key_conflict"):
             self.assertIn(token, source)
 
-    def test_background_crawl_start_and_resume_require_explicit_consent(self):
-        background = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
-        self.assertIn("consent.demo_data_confirmed!==true", background)
-        self.assertIn("consent.authorization_confirmed!==true", background)
-        self.assertIn("demo_data_confirmed:true,authorization_confirmed:true,consent_at:Date.now()", background)
-        self.assertIn("state.demo_data_confirmed!==true||state.authorization_confirmed!==true", background)
 
-    def test_background_crawl_uses_persisted_depth_and_periodic_resume_watchdog(self):
-        background = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
-        for token in ("chrome.storage.local", "chrome.alarms", "periodInMinutes:0.5", "processing_until", "current_capture_key", "max_depth", "zhixu-wsi-crawl-resume"):
-            self.assertIn(token, background)
 
     def test_extension_browser_capture_persists_dialog_and_tab_inventories(self):
         source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
