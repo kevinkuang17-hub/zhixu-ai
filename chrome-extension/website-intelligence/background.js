@@ -85,7 +85,7 @@ async function wsiReadPage(tabId){
         if(u.protocol!=="https:"||(!asset&&u.origin!==location.origin))return null;
         const sensitive=/password|token|secret|authorization|cookie|session|email|phone|student|parent|teacher|user|account|csrf|credential|(^id$|_id$)/i;
         [...u.searchParams.keys()].forEach(k=>{if(sensitive.test(k))u.searchParams.delete(k)});
-        const normalizePath=path=>path.replace(/\\/(?:\\d{3,}|[0-9a-f]{8}-[0-9a-f-]{27,})(?=\\/|$)/ig,"/{id}");
+        const normalizePath=path=>path.replace(/\/(?:\d{3,}|[0-9a-f]{8}-[0-9a-f-]{27,})(?=\/|$)/ig,"/{id}");
         if(preserveSpaHash){
           const fragment=u.hash.slice(1);
           const hashbang=fragment.startsWith("!/");
