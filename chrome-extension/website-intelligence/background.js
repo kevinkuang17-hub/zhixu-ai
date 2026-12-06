@@ -475,9 +475,10 @@ async function wsiProcessNextCrawlPage(){
         await wsiSaveCrawl(state);
         // Retry the same URL with the same session/url idempotency key.
         // Backoff is bounded to 30, 60 and 120 seconds.
+        // A retry is a one-shot alarm: a repeating 30-second alarm would
+        // defeat the 60/120-second backoff on later attempts.
         await chrome.alarms.create(WSI_CRAWL_ALARM,{
-          delayInMinutes:Math.min(2,0.5*Math.pow(2,attempts-1)),
-          periodInMinutes:0.5
+          delayInMinutes:Math.min(2,0.5*Math.pow(2,attempts-1))
         });
       }else{
         await wsiFinishCrawl(state,"failed",message);
