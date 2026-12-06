@@ -10183,11 +10183,16 @@ def website_intelligence_browser_capture_task_next_api():
     if current_user.role != 'admin':
         abort(403)
     now = A.get_local_now()
+    crawl_group = str(request.args.get('crawl_group') or '').upper()
+    if not re.fullmatch(r'[A-F0-9]{32}', crawl_group):
+        return jsonify(ok=False, error='invalid_crawl_group'), 400
+    group_prefix = 'X' + crawl_group + '-'
     job = ZhixuWebsiteCaptureJob.query.join(
         ZhixuWebsiteCaptureTarget,
         ZhixuWebsiteCaptureTarget.id == ZhixuWebsiteCaptureJob.target_id,
     ).filter(
         ZhixuWebsiteCaptureJob.trigger_type == 'browser_extension',
+        ZhixuWebsiteCaptureJob.job_key.like(group_prefix + '%'),
         ZhixuWebsiteCaptureJob.status.in_(('queued', 'running')),
         or_(
             ZhixuWebsiteCaptureJob.status == 'queued',
@@ -10206,7 +10211,7 @@ def website_intelligence_browser_capture_task_next_api():
     ).with_for_update(skip_locked=True).first()
     if job is None:
         pending_count = ZhixuWebsiteCaptureJob.query.filter(
-            ZhixuWebsiteCaptureJob.job_key.like('X%'),
+            ZhixuWebsiteCaptureJob.job_key.like(group_prefix + '%'),
             ZhixuWebsiteCaptureJob.trigger_type == 'browser_extension',
             ZhixuWebsiteCaptureJob.status.in_(('queued', 'running')),
         ).count()
