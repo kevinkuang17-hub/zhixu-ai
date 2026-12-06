@@ -59,7 +59,7 @@ class WebsiteIntelligenceWorkerTests(unittest.TestCase):
                 "records": [{"source_url": "https://example.test/", "access_status": "captured"}],
                 "discovery_summary": {
                     "frontier_audit": {
-                        "candidate_count": 1, "queued_count": 1, "rejected": {}
+                        "candidate_count": 1, "queued_count": 0, "rejected": {}
                     }
                 },
             },
