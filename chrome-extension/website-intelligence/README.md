@@ -1,4 +1,4 @@
-# 知序 AI 网站智能采集助手 v1.0.989
+# 知序 AI 网站智能采集助手 v1.0.990
 
 ## 安装（官方 ZIP）
 1. 在 Chrome 地址栏打开 `chrome://extensions`。
@@ -20,7 +20,7 @@
 当前为开发包，尚未上架 Chrome Web Store。若浏览器无法访问知序 AI 管理员页面，请先登录知序 AI。遇到站点访问限制、验证码或无权限提示，应停止操作。
 
 
-## 扩展职责边界（v1.0.989）
+## 扩展职责边界（v1.0.990）
 
 - Chrome 扩展是只读数据采集终端：读取当前页面的脱敏结构、控件、导航、弹窗/Tab 状态及资源元数据。
 - 扩展只在用户明确确认后启动本地受限递归流程，不创建后台任务或修改业务数据；逐页证据仍由后台完成授权复核和 MySQL 持久化。
@@ -41,7 +41,7 @@
 The authenticated page inventory records visible and hidden dialog/modal/menu containers and native `details` disclosure elements, including observed state, visibility, heading/label and control counts. This is observational only: the extension does not click controls, open dialogs, submit forms or trigger business actions. Closed states are not claimed as captured until naturally opened by the authorized user.
 
 
-## 登录态递归采集 v1.0.989
+## 登录态递归采集 v1.0.990
 
 - 从当前授权页面开始，最多 20 页、深度 3；只跟随同源 HTTPS 且匹配后台 path prefix 的链接/SPA 路由。
 - 使用独立隐藏标签页导航，不覆盖用户当前浏览标签；页面加载后复用统一 wsiReadPage 读取语义结构、资源与交互状态。
