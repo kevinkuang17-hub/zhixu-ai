@@ -4412,10 +4412,57 @@ def website_intelligence_page_mapping_page(source_job_id):
             target_job_id=target_job.id,
         ))
 
+    mapping_suggestions = []
     if target_job:
         mappings = ZhixuWebsiteCaptureMapping.query.filter_by(
             source_job_id=source_job.id, target_job_id=target_job.id
         ).order_by(ZhixuWebsiteCaptureMapping.id.asc()).all()
+        # Suggestions reuse the comparison engine's deterministic path/title
+        # scoring. They are never persisted until an administrator confirms one.
+        from tools.reference_site_capture import _feature_match_score
+        mapped_source_ids = {item.source_page_id for item in mappings}
+        occupied_target_ids = {item.target_page_id for item in mappings}
+        target_evidence = []
+        for target_page in target_pages:
+            try:
+                target_metadata = json.loads(target_page.metadata_json or '{}')
+                if not isinstance(target_metadata, dict):
+                    target_metadata = {}
+            except (TypeError, ValueError):
+                target_metadata = {}
+            target_evidence.append((
+                target_page,
+                {'source_url': target_page.source_url, 'title': target_page.page_title or '', **target_metadata}
+            ))
+        for source_page in source_pages:
+            if source_page.id in mapped_source_ids:
+                continue
+            try:
+                source_metadata = json.loads(source_page.metadata_json or '{}')
+                if not isinstance(source_metadata, dict):
+                    source_metadata = {}
+            except (TypeError, ValueError):
+                source_metadata = {}
+            source_evidence = {
+                'source_url': source_page.source_url,
+                'title': source_page.page_title or '',
+                **source_metadata,
+            }
+            candidates = []
+            for target_page, target_record in target_evidence:
+                if target_page.id in occupied_target_ids:
+                    continue
+                score, reason = _feature_match_score(source_evidence, target_record)
+                if score > 0:
+                    candidates.append((score, target_page.id, reason, target_page))
+            candidates.sort(key=lambda item: (-item[0], item[1]))
+            for score, _target_id, reason, target_page in candidates[:3]:
+                mapping_suggestions.append({
+                    'source_page': source_page,
+                    'target_page': target_page,
+                    'score': round(score, 3),
+                    'reason': reason,
+                })
     return render_template(
         'zhixu/website_intelligence_page_mapping.html',
         brand=get_brand(),
@@ -4425,6 +4472,7 @@ def website_intelligence_page_mapping_page(source_job_id):
         source_pages=source_pages,
         target_pages=target_pages,
         mappings=mappings,
+        mapping_suggestions=mapping_suggestions,
         csrf_token_value=_csrf_value(),
     )
 
