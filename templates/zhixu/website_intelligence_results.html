@@ -222,6 +222,12 @@
       </div>
       {% endfor %}
     </div>
+    {% set responsive_summary = (capture_report or {}).get('site_structure', {}).get('responsive_layout_summary', {}) %}
+    {% if responsive_summary %}
+    <div class="wsi-result-muted" style="margin-top:10px">
+      响应式布局：完成多视口观察 {{ responsive_summary.get('pages_with_responsive_observations', 0) }} 页 · 视口样本 {{ responsive_summary.get('viewport_observation_count', 0) }} 组 · 横向溢出页面 {{ responsive_summary.get('pages_with_horizontal_overflow', 0) }} 页 · 布局变化组件 {{ responsive_summary.get('layout_change_component_count', 0) }} 个 · 观察宽度 {{ responsive_summary.get('observed_widths', [])|join(' / ') }} px
+    </div>
+    {% endif %}
     {% set version_diff_summary = (capture_report or {}).get('version_diff', {}) %}
     {% if version_diff_summary.get('available') %}
     <div class="wsi-result-muted" style="margin-top:10px">
