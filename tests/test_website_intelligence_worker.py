@@ -7,6 +7,126 @@ from tools import zhixu_website_worker as worker
 
 
 class WebsiteIntelligenceWorkerTests(unittest.TestCase):
+    def test_capture_report_counts_login_wall_as_incomplete_and_includes_asset_component_map(self):
+        report = worker.build_capture_report(
+            {"job_key": "WSI-TEST", "target_origin": "https://example.test"},
+            {
+                "records": [
+                    {"access_status": "captured", "content_modules": ["Home"]},
+                    {"access_status": "authentication_required"},
+                    {"access_status": "capture_failed"},
+                ],
+                "asset_summary": {"unique_asset_count": 2, "type_count": 1},
+                "asset_inventory": {"image": {"count": 2, "examples": []}},
+                "asset_component_summary": {
+                    "asset_count": 2, "associated_asset_count": 1,
+                    "unassociated_asset_count": 1, "association_rate": 0.5,
+                    "component_count": 1, "components": [{"component_label": "Hero", "asset_count": 1}],
+                },
+            },
+        )
+        self.assertEqual(1, report["result"]["usable_pages"])
+        self.assertEqual(1, report["result"]["incomplete_pages"])
+        self.assertEqual(1, report["result"]["failed_pages"])
+        self.assertEqual(0.5, report["assets"]["component_association"]["association_rate"])
+        self.assertEqual("Hero", report["assets"]["component_association"]["components"][0]["component_label"])
+
+    def test_capture_report_recommends_next_run_from_frontier_and_page_quality(self):
+        manifest = {
+            "records": [
+                {"access_status": "captured"},
+                {"access_status": "authentication_required"},
+                {"access_status": "capture_incomplete"},
+                {"access_status": "robots_disallowed"},
+                {"access_status": "http_error"},
+            ],
+            "discovery_summary": {
+                "frontier_audit": {
+                    "candidate_count": 12,
+                    "queued_count": 5,
+                    "rejected": {"page_limit": 2, "depth_limit": 3, "out_of_scope": 1},
+                    "by_source": {"navigation": 8, "sitemap": 4},
+                },
+                "limits": {"max_pages": 30, "max_depth": 2},
+            },
+            "resume_summary": {"remaining_queue_at_manifest": 4},
+        }
+        report = worker.build_capture_report(
+            {"job_key": "WSI-PLAN", "target_origin": "https://example.test"},
+            manifest,
+        )
+        plan = report["next_capture_plan"]
+        codes = {item["code"] for item in plan["recommendations"]}
+        self.assertEqual("needs_follow_up", plan["status"])
+        self.assertTrue({
+            "authorized_session_required", "recapture_incomplete_pages",
+            "respect_robots_policy", "review_failed_pages",
+            "increase_page_limit", "increase_discovery_depth",
+            "review_authorized_scope",
+        }.issubset(codes))
+        self.assertEqual({"max_pages": 60, "max_depth": 3}, plan["suggested_next_run"])
+        self.assertFalse(plan["authorization_scope_changed"])
+        self.assertEqual([], plan["automatic_actions_taken"])
+        self.assertNotIn("https://", str(plan))
+
+    def test_capture_plan_never_recommends_bypassing_robots_or_authorization_scope(self):
+        report = worker.build_capture_report(
+            {"job_key": "WSI-SCOPE", "target_origin": "https://example.test"},
+            {
+                "records": [{"access_status": "robots_disallowed"}],
+                "discovery_summary": {
+                    "frontier_audit": {
+                        "candidate_count": 2, "queued_count": 1,
+                        "rejected": {"out_of_scope": 1},
+                    },
+                    "limits": {"max_pages": 30, "max_depth": 2},
+                },
+            },
+        )
+        plan_text = str(report["next_capture_plan"])
+        self.assertIn("robots.txt", plan_text)
+        self.assertIn("不会绕过", plan_text)
+        self.assertIn("不会自动扩展授权", plan_text)
+        self.assertIn("不会绕过 robots.txt", plan_text)
+        self.assertNotIn("自动绕过", plan_text)
+
+    def test_capture_plan_marks_clean_capture_ready_for_comparison(self):
+        report = worker.build_capture_report(
+            {"job_key": "WSI-CLEAN", "target_origin": "https://example.test"},
+            {
+                "records": [{"access_status": "captured"}],
+                "discovery_summary": {
+                    "frontier_audit": {"candidate_count": 1, "queued_count": 1, "rejected": {}},
+                    "limits": {"max_pages": 30, "max_depth": 2},
+                },
+                "resume_summary": {"remaining_queue_at_manifest": 0},
+            },
+        )
+        plan = report["next_capture_plan"]
+        self.assertEqual("ready_for_comparison", plan["status"])
+        self.assertEqual("compare_or_monitor_baseline", plan["recommendations"][0]["code"])
+
+    def test_capture_plan_respects_system_maximums_for_next_run_settings(self):
+        report = worker.build_capture_report(
+            {"job_key": "WSI-MAX", "target_origin": "https://example.test"},
+            {
+                "records": [{"access_status": "captured"}],
+                "discovery_summary": {
+                    "frontier_audit": {
+                        "candidate_count": 3, "queued_count": 1,
+                        "rejected": {"page_limit": 1, "depth_limit": 1},
+                    },
+                    "limits": {"max_pages": 100, "max_depth": 5},
+                },
+                "resume_summary": {"remaining_queue_at_manifest": 1},
+            },
+        )
+        plan = report["next_capture_plan"]
+        self.assertIsNone(plan["suggested_next_run"]["max_pages"])
+        self.assertIsNone(plan["suggested_next_run"]["max_depth"])
+        self.assertIn("100 页上限", str(plan))
+        self.assertIn("最大发现深度 5", str(plan))
+
     def test_dns_pinning_accepts_only_public_ipv4_answers(self):
         public = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))]
         with patch.object(worker.socket, "getaddrinfo", return_value=public):

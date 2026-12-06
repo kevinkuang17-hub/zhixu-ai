@@ -340,3 +340,163 @@ The user should not have to write a natural-language collection brief for ordina
 - DOM paths are positional hints for comparison, not stable cross-version IDs; heading/context and URL provenance remain separate evidence.
 - Keep the existing 1,000 media-node and six-ancestor bounds. Metadata only: no downloads, clicks, form reads or authorization expansion.
 - CI and authorized-browser runtime acceptance pending.
+
+
+## WSI-22 batch — structural capture completeness scoring (2026-12-05)
+
+- Score captured pages from observed title, headings, sections, links, text blocks, DOM elements, assets and body-text length; HTTP success or a title alone is insufficient.
+- Persist weak pages as `capture_incomplete` and exclude them from usable-page counts. Preserve explicit pre-existing poor/incomplete quality findings.
+- Keep the existing MySQL page table and metadata allowlist; no schema change or parallel quality subsystem.
+- Added positive, negative and prior-finding-preservation regression tests.
+- This batch requires CI and authorized-site runtime acceptance before production use.
+
+
+## WSI-24 batch — semantic asset comparison across sites (2026-12-05)
+
+- Compare captured assets using asset type, alt label, nearest semantic heading and parent role; add context signatures for matching equivalent assets with different URLs or filenames.
+- Exclude positional DOM paths from cross-site matching because they are page-local hints, not stable identifiers.
+- Reuse the existing feature-gap comparison engine; no schema change or new table.
+- Regression coverage added. Cross-site authorized-site acceptance remains pending.
+
+## WSI-25 batch — asset context review UI (2026-12-05)
+
+- Display asset type, intrinsic dimensions, load/visibility status, alt text, nearest semantic heading/role, bounded DOM path hint and source attribute in capture results.
+- Keep review metadata-only; no asset preview, binary download or third-party asset copying.
+- Regression coverage added. Production admin UI acceptance remains pending.
+
+
+## WSI-26 batch — crawl frontier discovery audit (2026-12-05)
+
+- Count discovered URL candidates by source (sitemap, navigation, safe interaction) and decision (queued, depth limit, page limit, invalid URL, duplicate, out of authorized scope).
+- Include explicit max-page and max-depth limits in the manifest so administrators can distinguish undiscovered pages from pages intentionally excluded by limits.
+- Never persist rejected URLs or query strings in the audit; keep counters only.
+- Persist bounded counters in the existing atomic crawl checkpoint and restore them on resume, so interrupted crawls do not lose discovery history.
+- Include the discovery audit in the downloadable capture report. No schema change.
+- Add deterministic helper and checkpoint round-trip tests.
+- CI and authorized-site runtime acceptance pending.
+
+
+## WSI-27 batch — cycle-safe page hierarchy integrity (2026-12-05)
+
+- Build page trees only from observed parent URLs with strictly decreasing crawl depth.
+- Keep missing-parent, self-parent, same-level and cyclic/inconsistent links visible as detached roots instead of silently losing pages.
+- Add relationship status per page and integrity counters (root, linked, missing parent, invalid parent order).
+- Include integrity summary in the downloadable capture report; the results UI also preserves detached pages as standalone nodes and labels their relationship status. No schema change.
+- Add regression coverage for cycles, missing parents, valid descendants and total node preservation.
+- CI passed: 540 source tests, MySQL 8 schema, Chrome extension, Windows installer, macOS DMG, Linux AppImage and Windows/Chrome artifact verification. Authorized multi-site runtime acceptance remains pending.
+
+
+## WSI-28 batch — dynamic interaction coverage accounting (2026-12-05)
+
+- Aggregate safe/unsafe interaction candidates, attempted probes, captured states, failed probes, blocked external navigation and unattempted candidates.
+- Publish bounded aggregate ratios in the manifest and downloadable capture report; do not persist control labels or user-entered content in the summary.
+- Keep existing interaction allow/deny rules unchanged; this batch measures coverage rather than expanding actions.
+- Add tests distinguishing safe candidates from attempted probes and successful state capture.
+- CI and authorized-site runtime acceptance pending.
+
+
+## WSI-29 batch — login-wall detection and authenticated-capture quality (2026-12-05)
+
+- Detect login walls only with strong combined evidence: a visible password field plus an authentication route or authentication language.
+- Mark such pages as `authentication_required`, not successful business-page captures; retain a clear remediation hint to sign in through the authorized browser and recapture.
+- Publish aggregate login-wall counts/rates in the manifest and worker report; label affected pages explicitly in the results UI and review queue.
+- Persist `authentication_required` as a distinct page status in MySQL (rather than coercing it to generic failure), count it in incomplete/review totals, and exclude it from usable fingerprints.
+- Never read input values, cookies, local/session storage, passwords, OTPs or credential payloads; only inspect visible control type and bounded labels/headings.
+- Add a dashboard counter for login-required pages alongside the per-page status and review queue.
+- Add positive and negative tests to avoid classifying generic help pages or ordinary profile password controls as login walls.
+- CI and authorized logged-in-site runtime acceptance pending.
+
+
+## WSI-30 batch — generic SPA runtime diagnostics (2026-12-05)
+
+- Inspect visible DOM and script URL hints to identify common framework evidence (React, Vue, Angular, Svelte, Ember) without requiring site-specific selectors.
+- Detect application mount roots, hash-router links and common history/attribute-router route hints; unknown sites remain explicitly classified as unknown rather than guessed.
+- Aggregate per-site framework, routing-mode, mount-root and client-route-link coverage into the manifest and downloadable report.
+- Keep diagnostics read-only: no synthetic clicks, form submissions, credential access, storage reads or arbitrary page-script execution.
+- Add regression coverage for mixed React/Vue/unknown sites and summary aggregation.
+- CI and authorized multi-site runtime acceptance pending.
+
+- Results page now shows per-page framework evidence, routing-mode classification, app-mount detection and route-hint counts so operators can inspect unknown/mixed framework cases rather than relying only on site-wide totals.
+
+
+## WSI-31 batch — asset-to-component relationship inventory (2026-12-05)
+
+- Associate image, SVG, background, lazy-loaded, srcset, media and document resource references with their nearest semantic page component (section/article/navigation/landmark).
+- Preserve multiple component references when the same resource is reused in multiple page areas.
+- Add per-page and site-wide component association summaries with linked/unlinked asset counts, association rate and component-level asset usage.
+- Extend both Playwright capture and authorized Chrome-session capture; persist bounded per-page summaries in MySQL metadata and include aggregate results in the capture report.
+- Add result-page visibility and regression tests for multi-page/multi-component reuse.
+- CI and authorized live-site acceptance pending.
+
+- Browser-extension submissions now recompute and persist the same per-page asset/component summary server-side after URL allowlist validation; the extension cannot supply trusted summary counters.
+- Capture-report totals now classify `authentication_required` pages as incomplete/review-required rather than failed, keeping login-gated pages distinct from runtime failures.
+
+
+## WSI-32 batch — component-aware asset gap tasks (2026-12-05)
+
+- Feature comparison now includes asset-to-component evidence (component type, label, heading and asset/component context), not only global asset types or alt text.
+- Missing component placement becomes a reviewable asset-gap task with explicit acceptance criteria to verify the resource appears in the correct page region.
+- Asset licensing/original-substitute review remains mandatory; comparison does not copy or deploy third-party resources.
+- Add regression tests for component-aware feature values and generated acceptance criteria.
+- CI passed: 542 source tests, MySQL 8 schema, Chrome extension, Windows installer, macOS DMG, Linux AppImage and Windows/Chrome artifact verification. Cross-site live verification remains pending; production deployment was skipped.
+
+
+## WSI-32 batch — structured component evidence in feature-gap tasks (2026-12-05)
+
+- Cross-site feature comparison now returns structured source/target/missing asset-component evidence (asset type, component type, label/heading and reference counts) without exposing asset URLs.
+- Generated asset-gap tasks retain the structured component evidence so engineering review can identify the exact missing page region, not only a text token.
+- Browser-extension component boundaries now include main/header/footer/navigation/aside/tab/list/group landmarks for parity with Playwright capture.
+- Add tests for source/target component comparison and evidence propagation into task payloads.
+- CI passed: 542 source tests, MySQL 8 schema, Chrome extension, Windows installer, macOS DMG, Linux AppImage and Windows/Chrome artifact verification. End-to-end comparison acceptance on two authorized live sites remains pending.
+
+
+## WSI-33 batch — component-level asset re-verification (2026-12-05)
+
+- Extend post-development verification reports with a dedicated component-asset evidence breakdown.
+- A matching asset type elsewhere on the page no longer satisfies a missing component placement; the expected asset/component context must be observed in the fresh target capture.
+- Preserve candidate-resolved / partially-resolved / still-missing / inconclusive states and keep administrator acceptance mandatory.
+- Add regression coverage for correct-region resolution versus wrong-region false positives.
+- CI and authorized two-site end-to-end verification pending.
+
+
+## WSI-34 batch — asset placement in version-difference detection (2026-12-05)
+
+- Include semantic component placement in page fingerprints so moving an existing image from one page region to another is recognized as a page change.
+- Version-difference reports now identify added and removed asset/component relationships without disclosing resource URLs.
+- Keep asset-license and authorization constraints unchanged; this is metadata comparison only.
+- Add regression coverage for the same image moving between two semantic components.
+- CI and live reference-site version-change acceptance pending.
+
+
+## WSI-31 batch — visible asset/component relationship review (2026-12-05)
+
+- Expose the existing semantic component references directly beside each asset in the capture results page.
+- Show component label/heading, component type and reference count; explicitly mark assets without a reliable component association for manual review.
+- Preserve existing per-page and site-wide association metrics; do not download or duplicate third-party media.
+- Add template regression coverage for linked and unassociated asset presentation.
+- CI and real-site visual acceptance pending.
+
+
+## WSI-30 batch — preserve SPA hash-route crawl identity (2026-12-05)
+
+- Preserve safe `#/route` and `#!/route` fragments as distinct crawl identities instead of collapsing all hash-routed pages to the same document URL.
+- Continue removing ordinary in-page anchors so they do not create duplicate page captures.
+- Strip sensitive query keys inside both the normal query string and hash-route query string.
+- Keep origin and path-prefix authorization checks based on the underlying HTTP(S) document URL; hash routes do not expand host scope.
+- Redact likely record IDs in persisted hash-route paths and retain route shape for page hierarchy and version comparison.
+- Add tests for distinct hash routes, sensitive route parameters, redaction and ordinary anchors.
+- CI and authorized SPA runtime acceptance pending.
+
+- Preserve the original `!` marker for hashbang routers (`#!/route`) so the browser application receives its expected route syntax.
+
+
+## WSI-36 batch — evidence-based next-capture planning (2026-12-05)
+
+- Turn the existing crawl-frontier audit and page access/quality statuses into a bounded next-capture plan in the Worker quality report.
+- Recommend normal authorized Chrome-session capture for login-required pages; incomplete-page recapture after reviewing quality reasons; selective retry only after diagnosing HTTP/runtime failures; and strict respect for robots rules.
+- Use page-limit/depth-limit rejection counters and remaining queue length to suggest next-run limits within the existing 100-page / depth-5 system caps.
+- Keep out-of-scope links as manual authorization review items. Never auto-expand origin/path allowlists, auto-retry, bypass robots/access controls or execute business actions.
+- Load the validated report in the admin results route and display the evidence counts, recommendation priority and suggested next-run settings.
+- Add worker-plan tests for mixed failures, clean captures, authorization/robots boundaries and system maximums, plus admin results UI contract coverage.
+- No schema change, new table, external URL fetch or third-party asset download.
+- CI and authorized live-site acceptance pending.

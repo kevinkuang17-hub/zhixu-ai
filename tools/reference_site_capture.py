@@ -59,11 +59,41 @@ def normalize_url(url: str) -> str:
 
 
 
-def redact_route_url(url: str) -> str:
-    """Keep route shape while masking likely record IDs in persisted metadata."""
+def normalize_discovery_url(url: str) -> str:
+    """Normalize a discovered URL while preserving safe SPA hash routes as crawl identities."""
     clean = normalize_url(url)
+    parsed = urlparse(url)
+    fragment = parsed.fragment or ""
+    hashbang_prefix = "!" if fragment.startswith("!/") else ""
+    route_fragment = fragment[1:] if hashbang_prefix else fragment
+    if not route_fragment.startswith("/"):
+        return clean
+    route = urlparse(route_fragment)
+    clean_route_query = [
+        (key, value) for key, value in parse_qsl(route.query, keep_blank_values=True)
+        if not SENSITIVE_KEY.search(key)
+    ]
+    safe_route = urlunparse(("", "", route.path or "/", "", urlencode(clean_route_query, doseq=True), ""))
+    return clean + "#" + hashbang_prefix + safe_route
+
+
+def redact_route_url(url: str) -> str:
+    """Keep safe SPA route shape while masking likely record IDs and sensitive parameters."""
+    clean = normalize_discovery_url(url)
     parsed = urlparse(clean)
-    return urlunparse(parsed._replace(path=PATH_ID_RE.sub("/{id}", parsed.path)))
+    fragment = parsed.fragment
+    if fragment:
+        hashbang_prefix = "!" if fragment.startswith("!/") else ""
+        route_fragment = fragment[1:] if hashbang_prefix else fragment
+        route = urlparse(route_fragment)
+        safe_route = urlunparse((
+            "", "", PATH_ID_RE.sub("/{id}", route.path or "/"), "",
+            route.query, ""
+        ))
+        fragment = hashbang_prefix + safe_route
+    return urlunparse(parsed._replace(
+        path=PATH_ID_RE.sub("/{id}", parsed.path), fragment=fragment
+    ))
 
 def origin(url: str) -> str:
     parsed = urlparse(url)
@@ -151,7 +181,7 @@ def _capture_checkpoint_scope(args, start, allow, prefixes, resource_scopes=None
     }
     return {
         "schema_version": 1,
-        "start_url": normalize_url(start),
+        "start_url": normalize_discovery_url(start),
         "allowed_origins": sorted(allow),
         "path_prefixes": list(prefixes),
         "resource_scopes": resource_scope_snapshot,
@@ -160,6 +190,26 @@ def _capture_checkpoint_scope(args, start, allow, prefixes, resource_scopes=None
         "capture_modules": modules,
         "probe_interactions": bool(getattr(args, "probe_interactions", False)),
         "screenshots_enabled": bool(getattr(args, "demo_data_confirmed", False)),
+    }
+
+
+def _normalize_frontier_audit(value):
+    """Validate and bound persisted crawl-frontier counters before resuming."""
+    allowed_sources = {"sitemap", "navigation", "interaction", "start_url", "unknown"}
+    allowed_reasons = {"depth_limit", "page_limit", "invalid_url", "duplicate", "out_of_scope"}
+    value = value if isinstance(value, dict) else {}
+    def count(raw):
+        try:
+            return max(0, min(10_000_000, int(raw)))
+        except (TypeError, ValueError, OverflowError):
+            return 0
+    raw_sources = value.get("by_source") if isinstance(value.get("by_source"), dict) else {}
+    raw_rejected = value.get("rejected") if isinstance(value.get("rejected"), dict) else {}
+    return {
+        "candidate_count": count(value.get("candidate_count")),
+        "queued_count": count(value.get("queued_count")),
+        "by_source": {key: count(raw_sources.get(key)) for key in allowed_sources if key in raw_sources},
+        "rejected": {key: count(raw_rejected.get(key)) for key in allowed_reasons if key in raw_rejected},
     }
 
 
@@ -238,12 +288,30 @@ def _load_capture_checkpoint(path, expected_scope, allow, prefixes, max_pages, m
             "visited": visited,
             "queued": queued,
             "records": records,
+            "frontier_audit": _normalize_frontier_audit(payload.get("frontier_audit")),
         }
     except (OSError, TypeError, ValueError, json.JSONDecodeError):
         return None
 
 
-def _save_capture_checkpoint(path, scope, queue, visited, queued, records):
+
+def _record_frontier_decision(audit: dict, decision: str, source: str) -> None:
+    """Count crawl discovery decisions without persisting rejected URLs or sensitive query strings."""
+    if not isinstance(audit, dict):
+        return
+    allowed_sources = {"sitemap", "navigation", "interaction", "start_url", "unknown"}
+    source_key = source if source in allowed_sources else "unknown"
+    audit["candidate_count"] = int(audit.get("candidate_count", 0)) + 1
+    by_source = audit.setdefault("by_source", {})
+    by_source[source_key] = int(by_source.get(source_key, 0)) + 1
+    if decision == "queued":
+        audit["queued_count"] = int(audit.get("queued_count", 0)) + 1
+    else:
+        rejected = audit.setdefault("rejected", {})
+        rejected[decision] = int(rejected.get(decision, 0)) + 1
+
+
+def _save_capture_checkpoint(path, scope, queue, visited, queued, records, frontier_audit=None):
     """Atomically persist the crawl frontier and completed page inventory."""
     checkpoint_path = Path(path)
     checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
@@ -255,6 +323,7 @@ def _save_capture_checkpoint(path, scope, queue, visited, queued, records):
         "visited": sorted(visited),
         "queued": sorted(queued),
         "records": records,
+        "frontier_audit": _normalize_frontier_audit(frontier_audit),
         "saved_at": datetime.now(timezone.utc).isoformat(),
     }
     temporary_path.write_text(
@@ -323,6 +392,39 @@ def classify_interaction(item: dict) -> tuple[bool, str]:
     return False, "manual_review_required"
 
 
+def _asset_component_signatures(record: dict) -> list[dict]:
+    """Describe asset placement changes without exposing asset URLs."""
+    signatures = {}
+    for asset in record.get("asset_metadata") or []:
+        if not isinstance(asset, dict):
+            continue
+        asset_type = str(asset.get("asset_type") or "other").strip().casefold()
+        for component in asset.get("component_refs") or []:
+            if not isinstance(component, dict):
+                continue
+            component_type = str(component.get("component_type") or "unknown").strip().casefold()
+            heading = re.sub(r"\s+", " ", str(component.get("component_heading") or "")).strip()
+            label = re.sub(r"\s+", " ", str(component.get("component_label") or "")).strip()
+            name = heading or label
+            key = (asset_type, component_type, name.casefold())
+            entry = signatures.setdefault(key, {
+                "asset_type": asset_type,
+                "component_type": component_type,
+                "component_heading": heading[:120],
+                "component_label": label[:120],
+                "reference_count": 0,
+            })
+            try:
+                entry["reference_count"] += max(1, min(1000, int(component.get("reference_count") or 1)))
+            except (TypeError, ValueError, OverflowError):
+                entry["reference_count"] += 1
+    return sorted(
+        signatures.values(),
+        key=lambda item: (item["asset_type"], item["component_type"],
+                          (item["component_heading"] or item["component_label"]).casefold()),
+    )[:100]
+
+
 def _fingerprint(record: dict) -> str:
     projection = {
         "title": record.get("title"),
@@ -343,6 +445,7 @@ def _fingerprint(record: dict) -> str:
             (asset.get("kind"), asset.get("url"), asset.get("width"), asset.get("height"))
             for asset in record.get("asset_metadata", [])
         ),
+        "asset_components": _asset_component_signatures(record),
         "states": sorted(state.get("state_key", "") for state in record.get("captured_states", [])),
     }
     return hashlib.sha256(
@@ -364,12 +467,28 @@ def compare_manifests(current: dict, previous: dict) -> dict:
             new_controls = {x.get("label") for x in new[url].get("controls", [])}
             old_headings = {x.get("heading") for x in old[url].get("sections", []) if x.get("heading")}
             new_headings = {x.get("heading") for x in new[url].get("sections", []) if x.get("heading")}
+            old_asset_components = {
+                (item["asset_type"], item["component_type"],
+                 (item["component_heading"] or item["component_label"]).casefold()): item
+                for item in _asset_component_signatures(old[url])
+            }
+            new_asset_components = {
+                (item["asset_type"], item["component_type"],
+                 (item["component_heading"] or item["component_label"]).casefold()): item
+                for item in _asset_component_signatures(new[url])
+            }
             changed.append({
                 "source_url": url, "change": "changed",
                 "added_controls": sorted(x for x in new_controls - old_controls if x),
                 "removed_controls": sorted(x for x in old_controls - new_controls if x),
                 "added_headings": sorted(x for x in new_headings - old_headings if x),
                 "removed_headings": sorted(x for x in old_headings - new_headings if x),
+                "added_asset_components": [
+                    new_asset_components[key] for key in sorted(set(new_asset_components) - set(old_asset_components))
+                ],
+                "removed_asset_components": [
+                    old_asset_components[key] for key in sorted(set(old_asset_components) - set(new_asset_components))
+                ],
             })
         else:
             unchanged.append({"source_url": url, "change": "unchanged"})
@@ -558,10 +677,48 @@ def _feature_values(record: dict, field: str) -> set[str]:
         for item in record.get("asset_metadata", []):
             if not isinstance(item, dict):
                 continue
-            kind = str(item.get("kind") or "").strip().casefold()
+            kind = re.sub(r"\s+", " ", str(item.get("kind") or "")).strip().casefold()
+            asset_type = re.sub(r"\s+", " ", str(item.get("asset_type") or "")).strip().casefold()
             alt = re.sub(r"\s+", " ", str(item.get("alt") or "")).strip().casefold()
-            if kind or alt:
-                values.add("|".join(value for value in (kind, alt) if value))
+            heading = re.sub(r"\s+", " ", str(item.get("parent_heading") or "")).strip().casefold()
+            role = re.sub(r"\s+", " ", str(item.get("parent_role") or "")).strip().casefold()
+            if kind:
+                values.add("kind|" + kind)
+            if asset_type:
+                values.add("type|" + asset_type)
+            if alt:
+                values.add("alt|" + alt)
+            if heading:
+                values.add("heading|" + heading)
+            if role:
+                values.add("role|" + role)
+            if asset_type and heading:
+                values.add("context|" + asset_type + "|" + heading)
+            if asset_type and role:
+                values.add("context_role|" + asset_type + "|" + role)
+            for component in item.get("component_refs", []):
+                if not isinstance(component, dict):
+                    continue
+                component_type = re.sub(
+                    r"\s+", " ", str(component.get("component_type") or "")
+                ).strip().casefold()
+                component_label = re.sub(
+                    r"\s+", " ", str(component.get("component_label") or "")
+                ).strip().casefold()
+                component_heading = re.sub(
+                    r"\s+", " ", str(component.get("component_heading") or "")
+                ).strip().casefold()
+                if component_type:
+                    values.add("component_type|" + component_type)
+                if component_label:
+                    values.add("component_label|" + component_label)
+                if component_heading:
+                    values.add("component_heading|" + component_heading)
+                component_name = component_heading or component_label
+                if asset_type and component_type and component_name:
+                    values.add(
+                        "component_context|" + asset_type + "|" + component_type + "|" + component_name
+                    )
     elif field == "modules":
         for key in ("content_modules", "page_categories"):
             values.update(str(x).strip() for x in record.get(key, []) if str(x).strip())
@@ -583,6 +740,51 @@ def _feature_match_score(source: dict, target: dict) -> tuple[float, str]:
     if title_score >= 0.45:
         return min(0.85, title_score), "similar_title"
     return 0.0, "unmatched"
+
+
+def _asset_component_evidence(record: dict | None) -> list[dict]:
+    """Return bounded, URL-free evidence of asset usage by semantic page component."""
+    if not isinstance(record, dict):
+        return []
+    index = {}
+    for asset in record.get("asset_metadata") or []:
+        if not isinstance(asset, dict):
+            continue
+        asset_type = re.sub(r"\s+", " ", str(asset.get("asset_type") or "other")).strip().casefold()
+        extension = re.sub(r"\s+", " ", str(asset.get("extension") or "")).strip().casefold()
+        for component in asset.get("component_refs") or []:
+            if not isinstance(component, dict):
+                continue
+            component_type = re.sub(
+                r"\s+", " ", str(component.get("component_type") or "unknown")
+            ).strip().casefold()
+            label = re.sub(
+                r"\s+", " ", str(component.get("component_label") or "")
+            ).strip()[:120]
+            heading = re.sub(
+                r"\s+", " ", str(component.get("component_heading") or "")
+            ).strip()[:120]
+            identity = (asset_type, component_type, (heading or label).casefold())
+            entry = index.setdefault(identity, {
+                "asset_type": asset_type, "extension": extension,
+                "component_type": component_type,
+                "component_label": label, "component_heading": heading,
+                "asset_count": 0, "reference_count": 0,
+            })
+            entry["asset_count"] += 1
+            try:
+                entry["reference_count"] += max(1, min(1000, int(component.get("reference_count") or 1)))
+            except (TypeError, ValueError, OverflowError):
+                entry["reference_count"] += 1
+            if not entry["extension"] and extension:
+                entry["extension"] = extension
+    return sorted(
+        index.values(),
+        key=lambda item: (
+            item["asset_type"], item["component_type"],
+            (item["component_heading"] or item["component_label"]).casefold(),
+        ),
+    )[:100]
 
 
 def compare_site_features(source_manifest: dict, target_manifest: dict) -> dict:
@@ -640,6 +842,30 @@ def compare_site_features(source_manifest: dict, target_manifest: dict) -> dict:
                 "matched_count": len(source_values & target_values),
                 "missing": missing[:200],
             }
+        source_component_evidence = _asset_component_evidence(source)
+        target_component_evidence = (
+            _asset_component_evidence(target)
+            if target and page_status == "matched" else []
+        )
+        target_component_keys = {
+            (
+                item["asset_type"], item["component_type"],
+                (item["component_heading"] or item["component_label"]).casefold(),
+            )
+            for item in target_component_evidence
+        }
+        missing_component_evidence = [
+            item for item in source_component_evidence
+            if (
+                item["asset_type"], item["component_type"],
+                (item["component_heading"] or item["component_label"]).casefold(),
+            ) not in target_component_keys
+        ]
+        feature_gaps["assets"]["component_evidence"] = {
+            "source": source_component_evidence,
+            "target": target_component_evidence,
+            "missing": missing_component_evidence,
+        }
         page_results.append({
             "source_url": source.get("source_url"),
             "source_title": source.get("title"),
@@ -742,6 +968,11 @@ def generate_feature_gap_tasks(
                 page_actions.append({
                     "field": field,
                     "expected": expected,
+                    "component_evidence": (
+                        detail.get("component_evidence", {}).get("missing", [])[:25]
+                        if field == "assets" and isinstance(detail.get("component_evidence"), dict)
+                        else []
+                    ),
                     "reason": "参考页面与目标页面在 %s 维度存在 %s 项可见差异。" % (field, len(missing)),
                     "priority": "P2",
                     "requires_mapping_confirmation": match_reason != "same_path",
@@ -763,10 +994,22 @@ def generate_feature_gap_tasks(
                 criteria.append("验证控件真实交互和业务副作用，不以控件标签存在作为唯一依据。")
             elif field == "assets":
                 criteria.append("确认素材具有使用许可或采用原创替代，不复制未经授权的第三方素材。")
+                criteria.append("核对素材与对应页面组件的关联位置；不得仅以全站存在相同资源类型判定组件素材已完成。")
             elif field == "page_mapping":
                 criteria.append("先人工确认目标路由；未确认映射前不得启动自动部署复验。")
             if action.get("requires_mapping_confirmation"):
                 criteria.append("在任务描述中将“页面映射已人工确认：否”改为“页面映射已人工确认：是”，并核对目标页面地址。")
+            task_evidence = {
+                **evidence,
+                "expected_feature_count": len(action["expected"]),
+                "requires_mapping_confirmation": bool(action.get("requires_mapping_confirmation")),
+                "expected_features_truncated": (
+                    field != "page_mapping"
+                    and len((page.get("feature_gaps", {}).get(field, {}).get("missing", []) or [])) > 25
+                ),
+            }
+            if field == "assets":
+                task_evidence["asset_component_evidence"] = action.get("component_evidence") or []
             tasks.append({
                 "task_id": "WSI-G-" + digest,
                 "title": (
@@ -788,15 +1031,7 @@ def generate_feature_gap_tasks(
                 "match_reason": match_reason,
                 "reason": action["reason"],
                 "acceptance_criteria": criteria,
-                "evidence": {
-                    **evidence,
-                    "expected_feature_count": len(action["expected"]),
-                    "requires_mapping_confirmation": bool(action.get("requires_mapping_confirmation")),
-                    "expected_features_truncated": (
-                        field != "page_mapping"
-                        and len((page.get("feature_gaps", {}).get(field, {}).get("missing", []) or [])) > 25
-                    ),
-                },
+                "evidence": task_evidence,
             })
 
     counts = {}
@@ -1019,35 +1254,253 @@ async def _scroll_page(page, max_steps: int, delay_ms: int) -> dict:
 
 
 def _build_site_hierarchy(records: list[dict]) -> list[dict]:
-    """Build a nested tree from observed parent URLs; keep orphan pages visible as roots."""
+    """Build a cycle-safe tree; invalid or missing parent links remain visible as roots."""
     nodes = {}
     for record in records:
         url = str(record.get("source_url") or "")
         if not url or url in nodes:
             continue
+        try:
+            level = max(1, min(1000, int(record.get("site_level") or 1)))
+        except (TypeError, ValueError, OverflowError):
+            level = 1
         nodes[url] = {
             "url": url, "title": record.get("title") or url,
-            "level": int(record.get("site_level") or 1),
+            "level": level,
             "parent_url": str(record.get("parent_url") or ""),
             "categories": list(record.get("page_categories") or []),
             "content_modules": list(record.get("content_modules") or []),
             "discovery_source": record.get("discovery_source") or "unknown",
+            "relationship_status": "root",
             "children": [],
         }
     roots = []
     for url, node in nodes.items():
         parent_url = node["parent_url"]
-        parent = nodes.get(parent_url) if parent_url != url else None
-        if parent is not None:
-            parent["children"].append(node)
-        else:
+        if not parent_url:
             roots.append(node)
+            continue
+        parent = nodes.get(parent_url)
+        if parent is None:
+            node["relationship_status"] = "missing_parent"
+            roots.append(node)
+            continue
+        # Crawl depth must strictly decrease along parent edges. This prevents
+        # self-links, cycles and inconsistent same-level parentage from hiding nodes.
+        if parent_url == url or parent["level"] >= node["level"]:
+            node["relationship_status"] = "invalid_parent_order"
+            roots.append(node)
+            continue
+        node["relationship_status"] = "linked"
+        parent["children"].append(node)
+
     def sort_nodes(items):
         items.sort(key=lambda item: (item["level"], item["title"], item["url"]))
         for item in items:
             sort_nodes(item["children"])
     sort_nodes(roots)
     return roots
+
+
+def _detect_authentication_wall(
+    url: str, title: str = "", headings: list | None = None,
+    text_blocks: list | None = None, controls: list | None = None,
+) -> dict:
+    """Detect strong login-wall evidence without retaining credentials or page text."""
+    parsed = urlparse(str(url or ""))
+    login_path = bool(re.search(
+        r"(?:^|/)(?:login|log-in|signin|sign-in|authenticate|sso)(?:/|$)",
+        parsed.path or "", re.I,
+    ))
+    visible_controls = [item for item in (controls or []) if isinstance(item, dict)]
+    password_field = any(
+        str(item.get("type") or "").strip().lower() == "password"
+        for item in visible_controls
+    )
+    auth_copy = re.compile(
+        r"\b(?:sign\s*in|log\s*in|login|authenticate|one[- ]time\s+code)\b"
+        r"|登录|登入|验证身份|输入密码|账号密码",
+        re.I,
+    )
+    evidence_text = " ".join(
+        [str(title or "")]
+        + [str(item) for item in (headings or [])[:12]]
+        + [str(item) for item in (text_blocks or [])[:8]]
+        + [str(item.get("label") or "") for item in visible_controls[:30]]
+    )[:5000]
+    auth_language = bool(auth_copy.search(evidence_text))
+    required = password_field and (login_path or auth_language)
+    evidence = []
+    if password_field:
+        evidence.append("visible_password_field")
+    if login_path:
+        evidence.append("authentication_route")
+    if auth_language:
+        evidence.append("authentication_language")
+    return {
+        "status": "login_required" if required else "not_detected",
+        "login_wall_detected": required,
+        "evidence": evidence,
+        "credentials_collected": False,
+    }
+
+
+def _asset_component_summary(records: list[dict]) -> dict:
+    """Summarize which semantic page components reference each discovered asset."""
+    component_index = {}
+    asset_count = associated_asset_count = unassociated_asset_count = 0
+    asset_type_counts = {}
+    for record in records:
+        if not isinstance(record, dict):
+            continue
+        page_url = str(record.get("source_url") or "")
+        page_assets = record.get("asset_metadata") or []
+        for asset in page_assets:
+            if not isinstance(asset, dict):
+                continue
+            asset_count += 1
+            asset_type = str(asset.get("asset_type") or "other")[:40]
+            asset_type_counts[asset_type] = asset_type_counts.get(asset_type, 0) + 1
+            refs = [ref for ref in (asset.get("component_refs") or []) if isinstance(ref, dict)]
+            if refs:
+                associated_asset_count += 1
+            else:
+                unassociated_asset_count += 1
+            for ref in refs[:12]:
+                component_id = str(ref.get("component_id") or "")[:80]
+                if not component_id:
+                    continue
+                key = (page_url, component_id)
+                entry = component_index.setdefault(key, {
+                    "source_url": page_url,
+                    "component_id": component_id,
+                    "component_type": str(ref.get("component_type") or "unknown")[:40],
+                    "component_label": str(ref.get("component_label") or "")[:120],
+                    "component_heading": str(ref.get("component_heading") or "")[:120],
+                    "asset_count": 0, "reference_count": 0, "asset_types": {},
+                })
+                entry["asset_count"] += 1
+                try:
+                    entry["reference_count"] += max(1, min(1000, int(ref.get("reference_count") or 1)))
+                except (TypeError, ValueError, OverflowError):
+                    entry["reference_count"] += 1
+                entry["asset_types"][asset_type] = entry["asset_types"].get(asset_type, 0) + 1
+    components = sorted(
+        component_index.values(),
+        key=lambda item: (-item["asset_count"], item["source_url"], item["component_id"]),
+    )
+    return {
+        "page_count": len(records),
+        "asset_count": asset_count,
+        "associated_asset_count": associated_asset_count,
+        "unassociated_asset_count": unassociated_asset_count,
+        "association_rate": round(associated_asset_count / asset_count, 4) if asset_count else 0,
+        "component_count": len(component_index),
+        "asset_type_counts": asset_type_counts,
+        "components": components[:100],
+    }
+
+
+def _spa_runtime_summary(records: list[dict]) -> dict:
+    """Aggregate observed client-rendering and routing hints without assuming a framework."""
+    frameworks = {}
+    routing_modes = {}
+    mounted_pages = 0
+    route_link_count = 0
+    diagnosed_pages = 0
+    for record in records:
+        info = record.get("spa_runtime")
+        if not isinstance(info, dict):
+            continue
+        diagnosed_pages += 1
+        framework = str(info.get("framework") or "unknown")[:40]
+        mode = str(info.get("routing_mode") or "unknown")[:40]
+        frameworks[framework] = frameworks.get(framework, 0) + 1
+        routing_modes[mode] = routing_modes.get(mode, 0) + 1
+        mounted_pages += bool(info.get("app_mount_detected"))
+        route_link_count += max(0, min(int(info.get("client_route_link_count") or 0), 500))
+    return {
+        "page_count": len(records),
+        "diagnosed_page_count": diagnosed_pages,
+        "framework_counts": frameworks,
+        "routing_mode_counts": routing_modes,
+        "app_mount_pages": mounted_pages,
+        "client_route_link_count": route_link_count,
+    }
+
+
+def _authentication_coverage_summary(records: list[dict]) -> dict:
+    """Count authentication walls separately from usable page captures."""
+    counts = {"login_required": 0, "not_detected": 0, "unknown": 0}
+    for record in records:
+        auth = record.get("authentication")
+        status = str(auth.get("status") or "unknown") if isinstance(auth, dict) else "unknown"
+        counts[status if status in counts else "unknown"] += 1
+    total = len(records)
+    return {
+        "page_count": total,
+        "status_counts": counts,
+        "login_required_pages": counts["login_required"],
+        "login_wall_rate": round(counts["login_required"] / total, 4) if total else 0,
+    }
+
+
+def _interaction_coverage_summary(records: list[dict]) -> dict:
+    """Aggregate safe interaction inventory and captured dynamic-state evidence without labels."""
+    totals = {
+        "page_count": len(records), "pages_with_interactions": 0,
+        "pages_with_captured_states": 0, "safe_candidates": 0,
+        "unsafe_candidates": 0, "attempted_candidates": 0,
+        "captured_states": 0, "failed_probes": 0,
+        "blocked_external_navigation": 0, "not_visible_or_disabled": 0,
+        "unattempted_safe_candidates": 0,
+    }
+    for record in records:
+        inventory = [item for item in (record.get("interaction_inventory") or []) if isinstance(item, dict)]
+        states = [item for item in (record.get("captured_states") or []) if isinstance(item, dict)]
+        if inventory:
+            totals["pages_with_interactions"] += 1
+        if states:
+            totals["pages_with_captured_states"] += 1
+        totals["safe_candidates"] += sum(bool(item.get("safe_to_probe")) for item in inventory)
+        totals["unsafe_candidates"] += sum(not bool(item.get("safe_to_probe")) for item in inventory)
+        for item in inventory:
+            result = str(item.get("probe_result") or "")
+            if result:
+                totals["attempted_candidates"] += 1
+            if result == "captured":
+                pass
+            elif result.startswith("failed:"):
+                totals["failed_probes"] += 1
+            elif result == "blocked_external_navigation":
+                totals["blocked_external_navigation"] += 1
+            elif result == "not_visible_or_disabled":
+                totals["not_visible_or_disabled"] += 1
+        totals["captured_states"] += len(states)
+    totals["unattempted_safe_candidates"] = max(
+        0, totals["safe_candidates"] - totals["attempted_candidates"]
+    )
+    totals["probe_coverage_ratio"] = round(
+        totals["attempted_candidates"] / totals["safe_candidates"], 4
+    ) if totals["safe_candidates"] else 0
+    totals["state_capture_ratio"] = round(
+        totals["captured_states"] / totals["attempted_candidates"], 4
+    ) if totals["attempted_candidates"] else 0
+    return totals
+
+
+def _hierarchy_integrity_summary(records: list[dict]) -> dict:
+    """Summarize linked, root and detached pages using the same conservative rules as the tree."""
+    tree = _build_site_hierarchy(records)
+    counts = {"root": 0, "linked": 0, "missing_parent": 0, "invalid_parent_order": 0}
+    def visit(nodes):
+        for node in nodes:
+            status = node.get("relationship_status", "root")
+            counts[status] = counts.get(status, 0) + 1
+            visit(node.get("children") or [])
+    visit(tree)
+    return {"page_count": sum(counts.values()), "relationship_counts": counts,
+            "detached_page_count": counts["missing_parent"] + counts["invalid_parent_order"]}
 
 
 def _layout_signature(record: dict) -> str:
@@ -1413,7 +1866,28 @@ async def _page_inventory(
         if (/\\.(png|jpe?g|gif|webp|avif|bmp|ico)$/i.test(path) || kind === 'image') return 'image';
         return 'other';
       };
-      const addAsset = (rawUrl, kind, width, height, alt, loadStatus='unknown') => {
+      const componentIds = new WeakMap();
+      let nextComponentId = 0;
+      const componentContext = element => {
+        if (!element || element.nodeType !== 1) return null;
+        const scope = element.closest(
+          'figure,section,article,main,header,footer,nav,aside,[role="region"],' +
+          '[role="main"],[role="complementary"],[role="tabpanel"],[role="list"],[role="group"]'
+        ) || element.parentElement || document.body;
+        if (!scope) return null;
+        if (!componentIds.has(scope)) componentIds.set(scope, 'component-' + (++nextComponentId));
+        const heading = scope.querySelector('h1,h2,h3,h4,h5,h6,[role="heading"]');
+        const label = clean(scope.getAttribute('aria-label') ||
+          (heading ? (heading.innerText || heading.textContent || '') : '') ||
+          scope.getAttribute('title') || '').slice(0,120);
+        return {
+          component_id:componentIds.get(scope),
+          component_type:clean(scope.getAttribute('role') || scope.tagName.toLowerCase()).slice(0,40),
+          component_label:label,
+          component_heading:heading ? clean(heading.innerText || heading.textContent || '').slice(0,120) : ''
+        };
+      };
+      const addAsset = (rawUrl, kind, width, height, alt, loadStatus='unknown', ownerElement=null) => {
         const assetUrl = absoluteUrl(rawUrl);
         if (!assetUrl || /^(data|blob):/i.test(assetUrl)) return;
         const item = assetMap.get(assetUrl) || {
@@ -1421,67 +1895,94 @@ async def _page_inventory(
           extension:((new URL(assetUrl).pathname.toLowerCase().match(/\\.([a-z0-9]{2,5})$/) || [,''])[1]),
           width:width||0,height:height||0,
           alt:alt||'',reference_count:0,load_status:loadStatus,
-          source_page_url:location.href
+          source_page_url:location.href,component_refs:[]
         };
         item.reference_count += 1;
         if (item.load_status === 'unknown' && loadStatus !== 'unknown') item.load_status = loadStatus;
         if (!item.width && width) item.width = width;
         if (!item.height && height) item.height = height;
         if (!item.alt && alt) item.alt = alt;
+        const component = componentContext(ownerElement);
+        if (component) {
+          const existing = item.component_refs.find(ref => ref.component_id === component.component_id);
+          if (existing) existing.reference_count += 1;
+          else if (item.component_refs.length < 12) item.component_refs.push({...component,reference_count:1});
+        }
         assetMap.set(assetUrl,item);
       };
-      const addSrcset = (value, kind, alt) => {
+      const addSrcset = (value, kind, alt, ownerElement=null) => {
         String(value || '').split(',').slice(0, 30).forEach(candidate => {
           const raw = candidate.trim().split(/\\s+/)[0];
-          if (raw) addAsset(raw, kind, 0, 0, alt || '');
+          if (raw) addAsset(raw, kind, 0, 0, alt || '', 'unknown', ownerElement);
         });
       };
       document.querySelectorAll('img').forEach(el => {
         addAsset(el.currentSrc || el.src || el.getAttribute('src'),
           'image', el.naturalWidth, el.naturalHeight, el.alt,
-          el.complete ? (el.naturalWidth > 0 ? 'loaded' : 'failed') : 'pending');
+          el.complete ? (el.naturalWidth > 0 ? 'loaded' : 'failed') : 'pending', el);
         addAsset(el.getAttribute('data-src') || el.getAttribute('data-original') ||
-          el.getAttribute('data-lazy-src'), 'lazy_data_attribute', 0, 0, el.alt);
-        addSrcset(el.getAttribute('srcset'), 'image_srcset', el.alt);
+          el.getAttribute('data-lazy-src'), 'lazy_data_attribute', 0, 0, el.alt, 'unknown', el);
+        addSrcset(el.getAttribute('srcset'), 'image_srcset', el.alt, el);
         addSrcset(el.getAttribute('data-srcset') || el.getAttribute('data-lazy-srcset'),
-          'lazy_srcset', el.alt);
+          'lazy_srcset', el.alt, el);
       });
       document.querySelectorAll('video,audio').forEach(el => {
         addAsset(el.currentSrc || el.src, 'media', el.videoWidth || 0, el.videoHeight || 0,
           el.getAttribute('aria-label') || '',
-          el.readyState >= 2 ? 'loaded' : (el.error ? 'failed' : 'pending'));
+          el.readyState >= 2 ? 'loaded' : (el.error ? 'failed' : 'pending'), el);
         if (el.tagName.toLowerCase() === 'video')
-          addAsset(el.getAttribute('poster'), 'video_poster', 0, 0, el.getAttribute('aria-label') || '');
+          addAsset(el.getAttribute('poster'), 'video_poster', 0, 0, el.getAttribute('aria-label') || '', 'unknown', el);
       });
       document.querySelectorAll('video source,audio source,picture source').forEach(el => {
-        addAsset(el.getAttribute('src') || el.src, 'media_source', 0, 0, el.getAttribute('type'));
-        addSrcset(el.getAttribute('srcset'), 'media_srcset', el.getAttribute('type'));
+        addAsset(el.getAttribute('src') || el.src, 'media_source', 0, 0, el.getAttribute('type'), 'unknown', el.parentElement || el);
+        addSrcset(el.getAttribute('srcset'), 'media_srcset', el.getAttribute('type'), el.parentElement || el);
       });
       document.querySelectorAll('[data-src],[data-original],[data-lazy-src],[data-background]').forEach(el => {
         const raw = el.getAttribute('data-src') || el.getAttribute('data-original') ||
           el.getAttribute('data-lazy-src') || el.getAttribute('data-background');
-        addAsset(raw, 'lazy_data_attribute', 0, 0, el.getAttribute('alt') || el.getAttribute('aria-label') || '');
+        addAsset(raw, 'lazy_data_attribute', 0, 0, el.getAttribute('alt') || el.getAttribute('aria-label') || '', 'unknown', el);
         addSrcset(el.getAttribute('data-srcset') || el.getAttribute('data-lazy-srcset'),
-          'lazy_srcset', el.getAttribute('alt') || '');
+          'lazy_srcset', el.getAttribute('alt') || '', el);
       });
       document.querySelectorAll('link[rel~="icon"],link[rel="preload"][as="image"]').forEach(el =>
-        addAsset(el.href || el.getAttribute('href'), 'document_resource_hint', 0, 0, el.getAttribute('rel') || '')
+        addAsset(el.href || el.getAttribute('href'), 'document_resource_hint', 0, 0, el.getAttribute('rel') || '', 'unknown', el)
       );
       document.querySelectorAll('svg image').forEach(el => addAsset(
         el.getAttribute('href') || el.getAttribute('xlink:href') || '',
-        'svg_image',0,0,el.getAttribute('aria-label') || ''
+        'svg_image',0,0,el.getAttribute('aria-label') || '', 'unknown', el
       ));
       const urlPattern = /url\\((?:"|')?(.*?)(?:"|')?\\)/g;
       [...document.querySelectorAll('body *')].filter(visible).slice(0,1400).forEach(el => {
         const background = getComputedStyle(el).backgroundImage || '';
         let match;
         while ((match = urlPattern.exec(background)) !== null) {
-          addAsset(match[1],'background_image',0,0,'');
+          addAsset(match[1],'background_image',0,0,'','unknown',el);
         }
         urlPattern.lastIndex = 0;
       });
 
       const root = document.documentElement;
+      const scriptSources = [...document.scripts].map(script => script.src || '').filter(Boolean);
+      const frameworkEvidence = [];
+      if (scriptSources.some(src => /react|next\\.js/i.test(src)) || document.querySelector('[data-reactroot],#__next')) frameworkEvidence.push('react');
+      if (scriptSources.some(src => /vue/i.test(src)) || document.querySelector('[data-v-app],#app[data-v-app]')) frameworkEvidence.push('vue');
+      if (scriptSources.some(src => /angular/i.test(src)) || document.querySelector('[ng-version],[ng-app]')) frameworkEvidence.push('angular');
+      if (scriptSources.some(src => /svelte/i.test(src)) || document.querySelector('[class*="svelte-"]')) frameworkEvidence.push('svelte');
+      if (scriptSources.some(src => /ember/i.test(src)) || document.querySelector('.ember-view')) frameworkEvidence.push('ember');
+      const appMount = document.querySelector('#app,#root,#__next,[data-reactroot],[data-v-app],[ng-version],main,[role="main"]');
+      const hashRouteCount = [...document.querySelectorAll('a[href]')].filter(a => /^#\\//.test(a.getAttribute('href') || '')).length;
+      const historyRouteCount = [...document.querySelectorAll('[data-route],[data-href],[data-to],router-link[to],[routerlink]')].filter(visible).length;
+      const routingMode = hashRouteCount ? 'hash_router' : (historyRouteCount ? 'history_or_attribute_router' : 'standard_or_unknown');
+      const spaRuntime = {
+        framework: frameworkEvidence.length ? frameworkEvidence.join('+') : 'unknown',
+        framework_evidence: frameworkEvidence,
+        routing_mode: routingMode,
+        app_mount_detected: !!appMount,
+        app_mount_tag: appMount ? appMount.tagName.toLowerCase() : '',
+        client_route_link_count: hashRouteCount + historyRouteCount,
+        script_count: scriptSources.length,
+        script_framework_hints: scriptSources.filter(src => /react|vue|angular|svelte|ember|next\\.js/i.test(src)).length
+      };
       const body = getComputedStyle(document.body);
       const main = document.querySelector('main') || document.body;
       const mainStyle = getComputedStyle(main);
@@ -1507,6 +2008,7 @@ async def _page_inventory(
           root_background:getComputedStyle(root).backgroundColor
         },
         asset_metadata:[...assetMap.values()].slice(0,500),
+        spa_runtime:spaRuntime,
         viewport:{width:innerWidth,height:innerHeight},
         document_height:root.scrollHeight
       };
@@ -1515,7 +2017,7 @@ async def _page_inventory(
     external_links = []
     for item in observed["links"]:
         try:
-            href = normalize_url(item.get("href", ""))
+            href = normalize_discovery_url(item.get("href", ""))
         except ValueError:
             continue
         if origin(href) in allow:
@@ -1537,7 +2039,7 @@ async def _page_inventory(
         for item in landmark.get("links") or []:
             raw_route = item.get("href") or ""
             try:
-                route_url = normalize_url(raw_route)
+                route_url = normalize_discovery_url(raw_route)
             except ValueError:
                 continue
             if origin(route_url) != origin(url) or not allowed_url(route_url, allow, prefixes):
@@ -1609,6 +2111,7 @@ async def _page_inventory(
         "page_categories": _classify_page(observed, url),
         "classification_method": "keyword_rules_v1",
     })
+    observed["asset_component_summary"] = _asset_component_summary([observed])
     return observed
 
 async def collect(args):
@@ -1619,7 +2122,7 @@ async def collect(args):
             "Install optional dependencies: pip install -r requirements-reference-capture.txt"
         ) from exc
 
-    start = normalize_url(args.start_url)
+    start = normalize_discovery_url(args.start_url)
     allow = {origin(normalize_url(value)) for value in args.allow_origin}
     allow.add(origin(start))
     prefixes = tuple(args.path_prefix)
@@ -1631,6 +2134,7 @@ async def collect(args):
     out.mkdir(parents=True, exist_ok=True)
     robots_cache = {}
     sitemap_candidates = []
+    sitemap_seen = set()
 
     async def robots_permits(url, context):
         base = origin(url)
@@ -1667,6 +2171,10 @@ async def collect(args):
     visited = set()
     queued = {start}
     records = []
+    frontier_audit = {
+        "candidate_count": 0, "queued_count": 0,
+        "rejected": {}, "by_source": {},
+    }
     checkpoint_path = getattr(args, "resume_state_path", None)
     checkpoint_scope = _capture_checkpoint_scope(args, start, allow, prefixes, resource_scopes)
     resumed = False
@@ -1680,6 +2188,7 @@ async def collect(args):
             visited = checkpoint["visited"]
             queued = checkpoint["queued"]
             records = checkpoint["records"]
+            frontier_audit = checkpoint.get("frontier_audit") or frontier_audit
             resumed = True
             _restore_checkpoint_screenshots(records, out)
     resumed_pages = len(records) if resumed else 0
@@ -1687,23 +2196,32 @@ async def collect(args):
     def save_checkpoint():
         if checkpoint_path:
             _save_capture_checkpoint(
-                checkpoint_path, checkpoint_scope, queue, visited, queued, records
+                checkpoint_path, checkpoint_scope, queue, visited, queued, records,
+                frontier_audit=frontier_audit,
             )
 
-    def enqueue_discovered(candidate_url: str, depth: int, parent_url: str = "") -> bool:
-        """Add one canonical, authorized URL once; bound pending work to prevent queue floods."""
-        if depth > args.max_depth or len(visited) + len(queue) >= args.max_pages:
+    def enqueue_discovered(candidate_url: str, depth: int, parent_url: str = "", source: str = "navigation") -> bool:
+        """Add one canonical, authorized URL once; audit bounded frontier decisions."""
+        if depth > args.max_depth:
+            _record_frontier_decision(frontier_audit, "depth_limit", source)
+            return False
+        if len(visited) + len(queue) >= args.max_pages:
+            _record_frontier_decision(frontier_audit, "page_limit", source)
             return False
         try:
-            canonical = normalize_url(candidate_url)
+            canonical = normalize_discovery_url(candidate_url)
         except ValueError:
+            _record_frontier_decision(frontier_audit, "invalid_url", source)
             return False
         if canonical in visited or canonical in queued:
+            _record_frontier_decision(frontier_audit, "duplicate", source)
             return False
         if not allowed_url(canonical, allow, prefixes):
+            _record_frontier_decision(frontier_audit, "out_of_scope", source)
             return False
         queued.add(canonical)
         queue.append((canonical, depth, parent_url))
+        _record_frontier_decision(frontier_audit, "queued", source)
         return True
 
     class CaptureCancelled(RuntimeError):
@@ -1855,7 +2373,6 @@ async def collect(args):
         # remaining frontier, so re-fetching sitemaps would waste time on resume.
         if not resumed:
             sitemap_candidates.append(origin(start) + "/sitemap.xml")
-            sitemap_seen = set()
             sitemap_queue = list(sitemap_candidates)
             sitemap_page = await context.new_page()
             while sitemap_queue and len(visited) + len(queue) < args.max_pages:
@@ -1893,7 +2410,7 @@ async def collect(args):
                             if len(sitemap_seen) + len(sitemap_queue) < 20:
                                 sitemap_queue.append(loc)
                         else:
-                            enqueue_discovered(loc, 1, start)
+                            enqueue_discovered(loc, 1, start, "sitemap")
                 except Exception:
                     continue
             await sitemap_page.close()
@@ -1901,7 +2418,7 @@ async def collect(args):
 
         while queue and len(visited) < args.max_pages:
             url, depth, parent_url = queue.pop(0)
-            url = normalize_url(url)
+            url = normalize_discovery_url(url)
             if url in visited or not allowed_url(url, allow, prefixes):
                 continue
             visited.add(url)
@@ -1927,6 +2444,12 @@ async def collect(args):
                 scroll_capture = await _scroll_page(page, args.max_scroll_steps, args.scroll_step_delay_ms)
                 observed = await _page_inventory(page, url, allow, prefixes, resource_scopes)
                 observed["readiness"] = readiness
+                observed["authentication"] = _detect_authentication_wall(
+                    url, observed.get("title") or "",
+                    observed.get("headings") or [],
+                    observed.get("text_blocks") or [],
+                    observed.get("controls") or [],
+                )
                 observed["network_resource_audit"] = {
                     "response_count": len(network_audit["responses"]),
                     "failure_count": len(network_audit["failures"]),
@@ -1971,7 +2494,10 @@ async def collect(args):
                         or (structure_counts["text_blocks"] >= 1 and body_text_length >= 80)
                     )
                 )
-                if substantive:
+                if observed["authentication"]["login_wall_detected"]:
+                    substantive = False
+                    quality_reason = "检测到登录验证页面；当前页面不能作为已登录业务页面的有效采集结果。请在授权浏览器中完成登录后重新采集。"
+                elif substantive:
                     quality_reason = ""
                 elif not body_visible:
                     quality_reason = "页面主体仍被隐藏或未完成渲染；请检查 cloak 属性、跨域脚本/样式依赖及其明确授权范围。"
@@ -1987,7 +2513,9 @@ async def collect(args):
                     "body_text_length": body_text_length,
                     "reason": quality_reason,
                 }
-                if not substantive:
+                if observed["authentication"]["login_wall_detected"]:
+                    observed["access_status"] = "authentication_required"
+                elif not substantive:
                     observed["access_status"] = "capture_incomplete"
                 filename = safe_filename(url)
                 if args.demo_data_confirmed:
@@ -2043,13 +2571,13 @@ async def collect(args):
                                 continue
                             await locator.click(timeout=1500)
                             await page.wait_for_timeout(min(args.interaction_settle_ms, 1500))
-                            current_url = normalize_url(page.url)
+                            current_url = normalize_discovery_url(page.url)
                             if not allowed_url(current_url, allow, prefixes):
                                 candidate["probe_result"] = "blocked_external_navigation"
                                 await page.goto(url, wait_until="domcontentloaded", timeout=args.timeout_ms)
                                 continue
                             if current_url != url and depth < args.max_depth and current_url not in visited:
-                                enqueue_discovered(current_url, depth + 1, url)
+                                enqueue_discovered(current_url, depth + 1, url, "interaction")
                             state_key = hashlib.sha256(
                                 f"{url}|{candidate['dom_index']}|{candidate.get('label','')}".encode("utf-8")
                             ).hexdigest()[:10]
@@ -2073,13 +2601,13 @@ async def collect(args):
                             state_links = []
                             for link in state.get("links", []):
                                 try:
-                                    href = normalize_url(link.get("href", ""))
+                                    href = normalize_discovery_url(link.get("href", ""))
                                 except ValueError:
                                     continue
                                 if allowed_url(href, allow, prefixes):
                                     state_links.append({"href": redact_route_url(href), "label": redact_text(link.get("label", ""))})
                                     if depth < args.max_depth and href not in visited:
-                                        enqueue_discovered(href, depth + 1, url)
+                                        enqueue_discovered(href, depth + 1, url, "interaction")
                             state["links"] = state_links
                             state["url"] = redact_route_url(current_url)
                             observed["captured_states"].append(redact_metadata(state))
@@ -2191,6 +2719,7 @@ async def collect(args):
             "unique_asset_count": sum(group["count"] for group in asset_inventory.values()),
             "type_count": len(asset_inventory),
         },
+        "asset_component_summary": _asset_component_summary(records),
         "template_groups": template_groups,
         "template_summary": {
             "template_count": len(template_groups),
@@ -2198,6 +2727,10 @@ async def collect(args):
         },
         "site_hierarchy": hierarchy,
         "site_hierarchy_tree": hierarchy_tree,
+        "hierarchy_integrity_summary": _hierarchy_integrity_summary(records),
+        "interaction_coverage_summary": _interaction_coverage_summary(records),
+        "authentication_coverage_summary": _authentication_coverage_summary(records),
+        "spa_runtime_summary": _spa_runtime_summary(records),
         "detected_modules": detected_modules,
         "detected_categories": detected_categories,
         "hierarchy_summary": {"max_level": max([item.get("site_level", 1) for item in records] or [0]), "module_count": len(detected_modules)},
@@ -2212,7 +2745,9 @@ async def collect(args):
         "discovery_summary": {
             "sitemap_candidates_checked": len(sitemap_seen),
             "queued_pages_from_sitemaps_and_navigation": len(queued),
-            "discovery_methods": ["robots_sitemap_directives", "same_origin_sitemap_xml", "visible_navigation_links"],
+            "frontier_audit": frontier_audit,
+            "discovery_methods": ["robots_sitemap_directives", "same_origin_sitemap_xml", "visible_navigation_links", "safe_interaction_navigation"],
+            "limits": {"max_pages": int(args.max_pages), "max_depth": int(args.max_depth)},
         },
         "capture_options": {
             "module_discovery": "automatic_from_page_titles_headings_sections_and_navigation",

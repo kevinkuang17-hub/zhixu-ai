@@ -4089,6 +4089,20 @@ def website_intelligence_results_page(job_id):
     capture_report_available = bool(
         capture_report_key and _wsi_artifact_file(capture_report_key)
     )
+    capture_report = None
+    if capture_report_available:
+        try:
+            capture_report_artifact = _wsi_artifact_file(capture_report_key)
+            with open(os.path.join(capture_report_artifact[0], capture_report_artifact[1]), 'r', encoding='utf-8') as handle:
+                candidate_report = json.load(handle)
+            if (
+                isinstance(candidate_report, dict)
+                and candidate_report.get('report_type') == 'website_capture_summary'
+                and isinstance(candidate_report.get('next_capture_plan'), dict)
+            ):
+                capture_report = candidate_report
+        except (OSError, TypeError, ValueError):
+            capture_report = None
     development_tasks_key = (
         job.manifest_key.rsplit('/', 1)[0] + '/development_tasks.json'
         if job.manifest_key and '/' in job.manifest_key else ''
@@ -4196,6 +4210,7 @@ def website_intelligence_results_page(job_id):
         feature_gap_target_job_id=feature_gap_target_job_id,
         feature_gap_task_count=feature_gap_task_count,
         capture_report_available=capture_report_available,
+        capture_report=capture_report,
         version_diff=version_diff,
         comparison_jobs=comparison_jobs,
         visual_compare_available=visual_compare_available,
@@ -9702,7 +9717,13 @@ def website_intelligence_browser_capture_api():
 
     # Reuse the public Worker evidence engine so browser-session pages are classified
     # from observed structure and site-native labels, not a hard-coded site taxonomy.
-    from tools.reference_site_capture import _derive_content_modules, _derive_structural_understanding
+    from tools.reference_site_capture import (
+        _asset_component_summary, _derive_content_modules, _derive_structural_understanding,
+    )
+    metadata['asset_component_summary'] = _asset_component_summary([{
+        'source_url': source_url,
+        'asset_metadata': metadata.get('asset_metadata') or [],
+    }])
     metadata['content_modules'] = _derive_content_modules(metadata)
     metadata.update(_derive_structural_understanding(metadata, source_url))
 

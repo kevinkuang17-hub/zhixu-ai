@@ -47,7 +47,7 @@ METADATA_FIELDS = (
     "site_level", "parent_url", "hierarchy_path", "discovery_source",
     "content_modules", "selected_capture_modules",
     "navigation", "pagination", "pagination_links",
-    "navigation_summary", "pagination_summary", "asset_summary",
+    "navigation_summary", "pagination_summary", "asset_summary", "asset_component_summary",
     "layout_signature", "template_group",
     "scroll_capture", "interaction_inventory", "captured_states", "capture_scope",
     "readiness", "quality", "content_validation", "response_content_type", "network_resource_audit", "screenshot_reference", "screenshot_skipped_reason",
@@ -487,6 +487,52 @@ def _bounded_metadata(record: dict) -> str:
     }, ensure_ascii=False, separators=(",", ":"))
 
 
+
+def assess_page_structural_quality(record):
+    """Score actual page evidence; HTTP success or a title alone is never sufficient."""
+    if not isinstance(record, dict):
+        return {"level": "incomplete", "score": 0, "reason": "页面记录格式无效", "evidence": {}}
+    existing = record.get("quality")
+    if isinstance(existing, dict) and existing.get("level") in {
+        "incomplete", "poor", "failed", "capture_incomplete"
+    }:
+        return existing
+    metadata = record.get("metadata") if isinstance(record.get("metadata"), dict) else record
+    def items(name):
+        value = metadata.get(name)
+        return value if isinstance(value, list) else []
+    headings, sections = items("headings"), items("sections")
+    links, text_blocks = items("links"), items("text_blocks")
+    dom, assets = items("dom_elements"), items("asset_metadata")
+    title = str(record.get("title") or metadata.get("title") or "").strip()
+    try:
+        body_length = max(0, min(10_000_000, int(metadata.get("body_text_length") or metadata.get("text_length") or 0)))
+    except (TypeError, ValueError, OverflowError):
+        body_length = 0
+    evidence = {
+        "title": bool(title), "headings": len(headings), "sections": len(sections),
+        "links": len(links), "text_blocks": len(text_blocks), "dom_elements": len(dom),
+        "assets": len(assets), "body_text_length": body_length,
+    }
+    score = min(100, (20 if title else 0) + min(20, len(headings) * 5)
+                + min(15, len(sections) * 5) + min(10, len(links) * 2)
+                + min(20, len(text_blocks) * 4) + min(10, len(dom))
+                + min(5, len(assets)) + (10 if body_length >= 160 else 0))
+    meaningful = bool(
+        len(headings) + len(sections) + len(links) + len(dom) >= 2
+        or len(text_blocks) >= 3 or body_length >= 160 or len(assets) >= 2
+    )
+    usable = bool(title and meaningful and score >= 25)
+    result = {
+        "level": "usable" if usable else "incomplete",
+        "score": score,
+        "reason": "" if usable else "页面访问成功，但缺少足够的标题、结构、正文或资源证据",
+        "evidence": evidence,
+        "assessment_version": "structural_evidence_v1",
+    }
+    record["quality"] = result
+    return result
+
 def ingest_manifest(engine, job, worker_id, attempt_dir: Path, manifest: dict):
     artifact_root = Path(os.environ.get("WSI_ARTIFACT_DIR", "/data/wsi")).resolve()
     records = manifest.get("records")
@@ -518,8 +564,13 @@ def ingest_manifest(engine, job, worker_id, attempt_dir: Path, manifest: dict):
             source_hash = hashlib.sha256(source_url.encode("utf-8")).hexdigest()
             title = capture.redact_text(str(record.get("title") or ""))[:255]
             access_status = str(record.get("access_status") or "capture_failed")
-            if access_status not in {"captured", "capture_incomplete", "http_error", "robots_disallowed", "capture_failed"}:
+            if access_status not in {"captured", "capture_incomplete", "authentication_required", "http_error", "robots_disallowed", "capture_failed"}:
                 access_status = "capture_failed"
+            if access_status == "captured":
+                assess_page_structural_quality(record)
+                if record["quality"]["level"] != "usable":
+                    access_status = "capture_incomplete"
+            record["access_status"] = access_status
             fingerprint = capture._fingerprint(record) if access_status == "captured" else None
             screenshot_key = None
             screenshot_ref = record.get("screenshot_reference")
@@ -555,16 +606,15 @@ def ingest_manifest(engine, job, worker_id, attempt_dir: Path, manifest: dict):
             })
     usable_count = sum(
         1 for item in records
-        if isinstance(item, dict)
-        and item.get("access_status") == "captured"
-        and (
-            not isinstance(item.get("quality"), dict)
-            or item["quality"].get("level") not in ("incomplete", "poor", "failed", "capture_incomplete")
-        )
+        if isinstance(item, dict) and item.get("access_status") == "captured"
+        and assess_page_structural_quality(item).get("level") == "usable"
     )
     incomplete_count = sum(
-        1 for item in records
-        if isinstance(item, dict) and item.get("access_status") == "capture_incomplete"
+        1 for item in records if isinstance(item, dict) and (
+            item.get("access_status") in {"capture_incomplete", "authentication_required"}
+            or (item.get("access_status") == "captured"
+                and assess_page_structural_quality(item).get("level") != "usable")
+        )
     )
     return manifest_key, usable_count, incomplete_count
 
@@ -737,6 +787,150 @@ def summarize_capture_diagnostics(records):
     return summary[:950]
 
 
+def _build_next_capture_plan(records, manifest, status_counts, usable, incomplete, failed):
+    """Recommend a safe next capture step from observed statuses and crawl-frontier evidence."""
+    def bounded_count(value):
+        try:
+            return max(0, min(10_000_000, int(value or 0)))
+        except (TypeError, ValueError, OverflowError):
+            return 0
+
+    discovery = manifest.get("discovery_summary") or {}
+    discovery = discovery if isinstance(discovery, dict) else {}
+    frontier = discovery.get("frontier_audit") or {}
+    frontier = frontier if isinstance(frontier, dict) else {}
+    rejected = frontier.get("rejected") or {}
+    rejected = rejected if isinstance(rejected, dict) else {}
+    limits = discovery.get("limits") or {}
+    limits = limits if isinstance(limits, dict) else {}
+    resume = manifest.get("resume_summary") or {}
+    resume = resume if isinstance(resume, dict) else {}
+
+    page_limit_hits = bounded_count(rejected.get("page_limit"))
+    depth_limit_hits = bounded_count(rejected.get("depth_limit"))
+    out_of_scope_hits = bounded_count(rejected.get("out_of_scope"))
+    remaining_frontier = bounded_count(resume.get("remaining_queue_at_manifest"))
+    max_pages = min(100, bounded_count(limits.get("max_pages")))
+    max_depth = min(5, bounded_count(limits.get("max_depth")))
+    auth_required = bounded_count(status_counts.get("authentication_required"))
+    robots_blocked = bounded_count(status_counts.get("robots_disallowed"))
+    incomplete_pages = bounded_count(status_counts.get("capture_incomplete"))
+    http_errors = bounded_count(status_counts.get("http_error"))
+    runtime_failures = bounded_count(status_counts.get("capture_failed"))
+
+    recommendations = []
+
+    def add(code, priority, title, reason, action):
+        recommendations.append({
+            "code": code,
+            "priority": priority,
+            "title": title,
+            "reason": reason,
+            "action": action,
+        })
+
+    if auth_required:
+        add(
+            "authorized_session_required", "high", "对需要登录的页面使用正常授权会话",
+            f"发现 {auth_required} 个页面需要登录验证；这些页面不能计入有效业务页面。",
+            "由有权访问该站点的管理员在自己的 Chrome 正常登录会话中启动授权采集；不要导出密码、Cookie 或浏览器存储，也不要绕过验证码或访问控制。",
+        )
+    if incomplete_pages:
+        add(
+            "recapture_incomplete_pages", "high", "复采结构不完整的页面",
+            f"有 {incomplete_pages} 个页面访问成功但结构证据不足，不能按完整页面验收。",
+            "先查看页面质量原因，再在相同授权范围内重新采集；必要时检查客户端渲染、页面稳定时间和懒加载资源。",
+        )
+    if http_errors or runtime_failures:
+        add(
+            "review_failed_pages", "medium", "检查失败页面后再决定是否重试",
+            f"发现 HTTP 错误 {http_errors} 个、采集运行失败 {runtime_failures} 个。",
+            "先核对完整页面 URL、HTTP 状态和 Worker 日志；仅对确认属于临时故障的页面安排重试，不要重复请求明确拒绝访问的页面。",
+        )
+    if robots_blocked:
+        add(
+            "respect_robots_policy", "info", "处理 robots.txt 禁止访问的页面",
+            f"有 {robots_blocked} 个页面被 robots.txt 规则禁止。",
+            "系统不会绕过 robots.txt；保持跳过状态。如确需采集，请联系站点管理员确认许可及规则。",
+        )
+    if page_limit_hits or remaining_frontier:
+        suggested_pages = min(100, max(max_pages + 10, max_pages * 2)) if max_pages else None
+        if max_pages >= 100:
+            action = "已达到单任务 100 页上限；可将授权范围内不同入口拆分为多个任务，逐个确认起始 URL 和路径白名单。"
+        else:
+            action = f"确认仍有待处理页面后，可将下一轮页面上限调整为 {suggested_pages}；任务仍受原 origin、路径白名单和系统 100 页上限约束。"
+        add(
+            "increase_page_limit", "medium", "处理页面数量上限造成的未采集队列",
+            f"页面上限拒绝候选 {page_limit_hits} 个，结束时仍排队 {remaining_frontier} 个；这不代表这些页面已采集。",
+            action,
+        )
+    if depth_limit_hits:
+        if max_depth >= 5:
+            action = "已达到系统最大发现深度 5；如需继续，可在现有授权路径内选择更深层的具体页面作为新入口，不能自动扩大授权路径。"
+        else:
+            action = f"确认深层页面仍属于已授权路径后，可将下一轮发现深度从 {max_depth} 调整为 {max_depth + 1}。"
+        add(
+            "increase_discovery_depth", "medium", "处理发现深度限制",
+            f"有 {depth_limit_hits} 个候选页面因超过当前发现深度而未入队。",
+            action,
+        )
+    if out_of_scope_hits:
+        add(
+            "review_authorized_scope", "info", "人工复核授权范围外的页面线索",
+            f"发现 {out_of_scope_hits} 个候选链接超出当前 origin 或路径白名单，系统已跳过。",
+            "只有在取得明确授权后，管理员才可单独登记相应 origin 或调整路径白名单；系统不会自动扩展授权。",
+        )
+    if not recommendations and usable:
+        add(
+            "compare_or_monitor_baseline", "info", "进入跨站对比或建立版本基线",
+            "本轮未发现需要立即复采的失败页面、未处理队列或范围限制证据。",
+            "可将本次结果作为待审核基线，与另一份已授权网站采集结果进行页面/组件差异比较，或启用定期版本监测。",
+        )
+    if not usable and not recommendations:
+        add(
+            "inspect_capture_setup", "high", "检查入口和采集配置",
+            "本轮没有可用页面，也没有足够的状态证据自动确定原因。",
+            "检查入口 URL、授权 origin 与路径前缀、Worker 健康状态和任务日志；修正后再手动重试。",
+        )
+
+    needs_follow_up = any(item["priority"] in {"high", "medium"} for item in recommendations)
+    if not usable:
+        plan_status = "no_usable_pages"
+    elif needs_follow_up:
+        plan_status = "needs_follow_up"
+    elif any(item["code"] in {"respect_robots_policy", "review_authorized_scope"} for item in recommendations):
+        plan_status = "scope_limited"
+    else:
+        plan_status = "ready_for_comparison"
+
+    return {
+        "status": plan_status,
+        "summary": {
+            "no_usable_pages": "本轮没有可用于验收的完整页面，需要先处理采集问题。",
+            "needs_follow_up": "本轮发现未完成项，建议按下列顺序继续采集。",
+            "scope_limited": "本轮存在授权或访问边界限制，需要人工确认，系统不会自动扩大范围。",
+            "ready_for_comparison": "本轮采集质量达到当前证据标准，可以进入跨站比较或版本监测。",
+        }[plan_status],
+        "evidence": {
+            "page_count": len(records),
+            "usable_pages": bounded_count(usable),
+            "incomplete_pages": bounded_count(incomplete),
+            "failed_pages": bounded_count(failed),
+            "remaining_frontier": remaining_frontier,
+            "page_limit_rejections": page_limit_hits,
+            "depth_limit_rejections": depth_limit_hits,
+            "out_of_scope_candidates": out_of_scope_hits,
+        },
+        "suggested_next_run": {
+            "max_pages": min(100, max(max_pages + 10, max_pages * 2)) if (page_limit_hits or remaining_frontier) and max_pages and max_pages < 100 else None,
+            "max_depth": max_depth + 1 if depth_limit_hits and max_depth < 5 else None,
+        },
+        "recommendations": recommendations[:8],
+        "automatic_actions_taken": [],
+        "authorization_scope_changed": False,
+    }
+
+
 def build_capture_report(job: dict, manifest: dict) -> dict:
     """Build a compact, privacy-conscious summary for administrators."""
     records = [item for item in (manifest.get("records") or []) if isinstance(item, dict)]
@@ -749,7 +943,7 @@ def build_capture_report(job: dict, manifest: dict) -> dict:
         status_counts[status] = status_counts.get(status, 0) + 1
         if status == "captured":
             usable += 1
-        elif status == "capture_incomplete":
+        elif status in {"capture_incomplete", "authentication_required"}:
             incomplete += 1
         else:
             failed += 1
@@ -778,15 +972,44 @@ def build_capture_report(job: dict, manifest: dict) -> dict:
             "max_level": int(hierarchy.get("max_level") or 0),
             "module_count": int(hierarchy.get("module_count") or 0),
             "hierarchy_node_count": len(manifest.get("site_hierarchy") or []),
+            "hierarchy_integrity": manifest.get("hierarchy_integrity_summary") or {
+                "page_count": len(manifest.get("site_hierarchy") or []),
+                "relationship_counts": {}, "detached_page_count": 0,
+            },
+            "interaction_coverage": manifest.get("interaction_coverage_summary") or {
+                "page_count": len(records), "safe_candidates": 0,
+                "attempted_candidates": 0, "captured_states": 0,
+            },
+            "authentication_coverage": manifest.get("authentication_coverage_summary") or {
+                "page_count": len(records), "login_required_pages": 0,
+                "status_counts": {"unknown": len(records)},
+            },
+            "spa_runtime": manifest.get("spa_runtime_summary") or {
+                "page_count": len(records), "diagnosed_page_count": 0,
+                "framework_counts": {}, "routing_mode_counts": {},
+                "app_mount_pages": 0, "client_route_link_count": 0,
+            },
             "category_counts": category_counts, "module_counts": module_counts,
         },
         "assets": {
             "unique_asset_count": int(assets.get("unique_asset_count") or 0),
             "type_count": int(assets.get("type_count") or 0),
             "by_type": manifest.get("asset_inventory") or {},
+            "component_association": manifest.get("asset_component_summary") or {
+                "asset_count": 0, "associated_asset_count": 0,
+                "unassociated_asset_count": 0, "association_rate": 0,
+                "component_count": 0, "components": [],
+            },
         },
         "version_diff": diff,
         "resume": manifest.get("resume_summary") or {"enabled": False, "resumed": False},
+        "discovery": manifest.get("discovery_summary") or {
+            "frontier_audit": {"candidate_count": 0, "queued_count": 0, "rejected": {}, "by_source": {}},
+            "limits": {},
+        },
+        "next_capture_plan": _build_next_capture_plan(
+            records, manifest, status_counts, usable, incomplete, failed
+        ),
         "quality": {
             "usable_ratio": round(usable / len(records), 4) if records else 0,
             "partial": bool(incomplete or failed),
@@ -908,7 +1131,7 @@ def evaluate_feature_gap_resolution(
         status = "partially_resolved"
     else:
         status = "still_missing"
-    return {
+    result = {
         "status": status,
         "gap_field": gap_field,
         "expected_count": len(expected),
@@ -919,6 +1142,18 @@ def evaluate_feature_gap_resolution(
         "verification_quality": verification_quality.get("level"),
         "reason": "Automated evidence comparison only; administrator acceptance is still required.",
     }
+    if gap_field == "assets":
+        expected_component = [item for item in expected if item.startswith("component_context|")]
+        found_component = [item for item in found if item.startswith("component_context|")]
+        remaining_component = [item for item in remaining if item.startswith("component_context|")]
+        result["component_asset_verification"] = {
+            "expected_count": len(expected_component),
+            "found_count": len(found_component),
+            "remaining_count": len(remaining_component),
+            "found_evidence": found_component,
+            "remaining_evidence": remaining_component,
+        }
+    return result
 
 
 def evaluate_page_mapping_resolution(verification_manifest: dict, target_url: str) -> dict:

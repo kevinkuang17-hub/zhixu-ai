@@ -113,6 +113,20 @@ class WebsiteIntelligenceAdminContractTests(unittest.TestCase):
         self.assertIn("页面截图", results_template)
         self.assertIn("不下载或复制第三方资源文件", results_template)
 
+    def test_results_page_renders_evidence_based_next_capture_plan(self):
+        page = function_source(self.sys_source, "website_intelligence_results_page")
+        for token in (
+            "capture_report_key", "capture_report_artifact",
+            "candidate_report.get('next_capture_plan')",
+            "capture_report=capture_report",
+        ):
+            self.assertIn(token, page)
+        for token in (
+            "下一轮采集建议", "next_plan.get('recommendations')",
+            "suggested_next_run", "不会自动重试、扩大授权路径",
+        ):
+            self.assertIn(token, (ROOT / "templates" / "zhixu" / "website_intelligence_results.html").read_text(encoding="utf-8"))
+
     def test_results_forms_use_registered_csrf_context_value(self):
         page = function_source(self.sys_source, "website_intelligence_results_page")
         self.assertIn("@app.context_processor", self.sys_source)

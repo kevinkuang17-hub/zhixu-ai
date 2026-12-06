@@ -73,6 +73,8 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         start = backend.index("def website_intelligence_browser_capture_api")
         end = backend.index("idempotency_key = str(data.get('idempotency_key')", start + 20)
         block = backend[start:end]
+        self.assertIn("_asset_component_summary", block)
+        self.assertIn("metadata['asset_component_summary']", block)
         self.assertIn("_derive_content_modules(metadata)", block)
         self.assertIn("_derive_structural_understanding(metadata, source_url)", block)
         self.assertIn("'navigation'", block)
@@ -402,6 +404,11 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
                 {completed_url},
                 {completed_url, pending_url},
                 [{"source_url": completed_url, "access_status": "captured"}],
+                frontier_audit={
+                    "candidate_count": 3, "queued_count": 1,
+                    "by_source": {"sitemap": 2, "navigation": 1},
+                    "rejected": {"duplicate": 1, "unexpected": 99},
+                },
             )
             loaded = capture._load_capture_checkpoint(
                 checkpoint_path, scope, allowed, prefixes, 5, 2
@@ -410,6 +417,9 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
             self.assertEqual([(pending_url, 1, completed_url)], loaded["queue"])
             self.assertEqual({completed_url}, loaded["visited"])
             self.assertEqual(1, len(loaded["records"]))
+            self.assertEqual(3, loaded["frontier_audit"]["candidate_count"])
+            self.assertEqual(2, loaded["frontier_audit"]["by_source"]["sitemap"])
+            self.assertNotIn("unexpected", loaded["frontier_audit"]["rejected"])
             mismatched_scope = dict(scope, max_pages=6)
             self.assertIsNone(capture._load_capture_checkpoint(
                 checkpoint_path, mismatched_scope, allowed, prefixes, 6, 2
@@ -495,6 +505,18 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertTrue(report["version_diff"]["available"])
         self.assertTrue(report["resume"]["resumed"])
         self.assertEqual(7, report["resume"]["previously_completed_pages"])
+        manifest["discovery_summary"] = {
+            "frontier_audit": {
+                "candidate_count": 8, "queued_count": 5,
+                "rejected": {"out_of_scope": 2, "duplicate": 1},
+                "by_source": {"sitemap": 3, "navigation": 5},
+            },
+            "limits": {"max_pages": 100, "max_depth": 4},
+        }
+        report = build_capture_report(job, manifest)
+        self.assertEqual(8, report["discovery"]["frontier_audit"]["candidate_count"])
+        self.assertEqual(2, report["discovery"]["frontier_audit"]["rejected"]["out_of_scope"])
+        self.assertEqual(100, report["discovery"]["limits"]["max_pages"])
 
     def test_worker_uses_per_job_checkpoint_path(self):
         source = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")
@@ -530,6 +552,256 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("弹窗：", source)
         self.assertIn("dialog.get('text_preview'", source)
         self.assertIn("dialog.get('controls'", source)
+
+    def test_asset_component_summary_maps_assets_to_semantic_components(self):
+        summary = capture._asset_component_summary([
+            {
+                "source_url": "https://example.test/catalog",
+                "asset_metadata": [
+                    {"asset_type": "image", "component_refs": [
+                        {"component_id": "component-1", "component_type": "section", "component_label": "Featured", "reference_count": 2}
+                    ]},
+                    {"asset_type": "vector_icon", "component_refs": [
+                        {"component_id": "component-1", "component_type": "section", "component_label": "Featured", "reference_count": 1},
+                        {"component_id": "component-2", "component_type": "nav", "component_label": "Main menu", "reference_count": 1}
+                    ]},
+                    {"asset_type": "font", "component_refs": []},
+                ],
+            },
+            {
+                "source_url": "https://example.test/about",
+                "asset_metadata": [
+                    {"asset_type": "image", "component_refs": [
+                        {"component_id": "component-3", "component_type": "article", "component_label": "About", "reference_count": 1}
+                    ]},
+                ],
+            },
+        ])
+        self.assertEqual(4, summary["asset_count"])
+        self.assertEqual(3, summary["associated_asset_count"])
+        self.assertEqual(1, summary["unassociated_asset_count"])
+        self.assertEqual(0.75, summary["association_rate"])
+        self.assertEqual(3, summary["component_count"])
+        featured = next(item for item in summary["components"] if item["component_label"] == "Featured")
+        self.assertEqual(2, featured["asset_count"])
+        self.assertEqual(3, featured["reference_count"])
+
+    def test_playwright_asset_inventory_attaches_semantic_component_references(self):
+        source = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
+        for token in ("componentContext", "component_refs", "component_heading", "_asset_component_summary(records)"):
+            self.assertIn(token, source)
+
+    def test_browser_extension_asset_inventory_attaches_component_references(self):
+        source = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
+        for token in ("component_ref", "component_refs", "component_id", "...assetContext(e)"):
+            self.assertIn(token, source)
+
+    def test_results_ui_displays_asset_to_component_relationships(self):
+        source = (ROOT / "templates" / "zhixu" / "website_intelligence_results.html").read_text(encoding="utf-8")
+        self.assertIn("关联页面组件：", source)
+        self.assertIn("asset.get('component_refs', [])[:8]", source)
+        self.assertIn("组件关联：未识别到明确的语义组件归属", source)
+
+    def test_capture_report_exposes_asset_component_association(self):
+        source = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")
+        self.assertIn('"component_association": manifest.get("asset_component_summary")', source)
+
+    def test_hash_router_urls_remain_distinct_crawl_identities(self):
+        from tools.reference_site_capture import normalize_discovery_url, allowed_url
+        first = normalize_discovery_url("https://example.test/#/pets")
+        second = normalize_discovery_url("https://example.test/#/shop")
+        self.assertNotEqual(first, second)
+        self.assertEqual("https://example.test/#/pets", first)
+        self.assertTrue(allowed_url(first, {"https://example.test"}, ()))
+
+    def test_hash_router_normalization_removes_sensitive_fragment_parameters(self):
+        from tools.reference_site_capture import normalize_discovery_url, redact_route_url
+        normalized = normalize_discovery_url(
+            "https://example.test/#/users/12345?tab=profile&access_token=secret"
+        )
+        self.assertIn("#/users/12345?tab=profile", normalized)
+        self.assertNotIn("secret", normalized)
+        redacted = redact_route_url(normalized)
+        self.assertIn("#/users/", redacted)
+        self.assertNotIn("12345", redacted)
+        self.assertNotIn("secret", redacted)
+
+    def test_hashbang_routes_preserve_bang_marker(self):
+        from tools.reference_site_capture import normalize_discovery_url, redact_route_url
+        route = normalize_discovery_url("https://example.test/#!/dashboard")
+        self.assertEqual("https://example.test/#!/dashboard", route)
+        self.assertEqual("https://example.test/#!/dashboard", redact_route_url(route))
+
+    def test_non_route_anchor_fragments_are_not_crawled_as_distinct_pages(self):
+        from tools.reference_site_capture import normalize_discovery_url
+        self.assertEqual(
+            "https://example.test/help",
+            normalize_discovery_url("https://example.test/help#faq"),
+        )
+
+    def test_spa_runtime_summary_aggregates_framework_and_router_evidence(self):
+        from tools.reference_site_capture import _spa_runtime_summary
+        summary = _spa_runtime_summary([
+            {"spa_runtime": {"framework": "react", "routing_mode": "history_or_attribute_router", "app_mount_detected": True, "client_route_link_count": 4}},
+            {"spa_runtime": {"framework": "vue", "routing_mode": "hash_router", "app_mount_detected": True, "client_route_link_count": 3}},
+            {"spa_runtime": {"framework": "unknown", "routing_mode": "standard_or_unknown", "app_mount_detected": False, "client_route_link_count": 0}},
+        ])
+        self.assertEqual(3, summary["diagnosed_page_count"])
+        self.assertEqual({"react": 1, "vue": 1, "unknown": 1}, summary["framework_counts"])
+        self.assertEqual(2, summary["app_mount_pages"])
+        self.assertEqual(7, summary["client_route_link_count"])
+
+    def test_capture_inventory_includes_generic_spa_runtime_diagnostics(self):
+        source = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
+        for token in ("spa_runtime:spaRuntime", "hash_router", "history_or_attribute_router", "framework_evidence", "app_mount_detected"):
+            self.assertIn(token, source)
+
+
+        from tools.reference_site_capture import _detect_authentication_wall
+        login = _detect_authentication_wall(
+            "https://example.test/account/sign-in",
+            "Welcome back",
+            ["Please sign in"],
+            ["Enter your password to continue"],
+            [{"type": "password", "label": "Password"}],
+        )
+        self.assertEqual("login_required", login["status"])
+        self.assertTrue(login["login_wall_detected"])
+        self.assertIn("visible_password_field", login["evidence"])
+        self.assertFalse(login["credentials_collected"])
+        ordinary = _detect_authentication_wall(
+            "https://example.test/help/login-options",
+            "Login options explained",
+            ["How account login works"],
+            ["Contact support for help"],
+            [{"type": "text", "label": "Search"}],
+        )
+        self.assertEqual("not_detected", ordinary["status"])
+        password_only = _detect_authentication_wall(
+            "https://example.test/profile",
+            "Profile",
+            ["Profile details"],
+            ["Update your account"],
+            [{"type": "password", "label": "Current password"}],
+        )
+        self.assertEqual("not_detected", password_only["status"])
+
+    def test_authentication_coverage_summary_counts_login_walls(self):
+        from tools.reference_site_capture import _authentication_coverage_summary
+        summary = _authentication_coverage_summary([
+            {"authentication": {"status": "login_required"}},
+            {"authentication": {"status": "not_detected"}},
+            {},
+        ])
+        self.assertEqual(3, summary["page_count"])
+        self.assertEqual(1, summary["login_required_pages"])
+        self.assertEqual(1, summary["status_counts"]["unknown"])
+        self.assertEqual(0.3333, summary["login_wall_rate"])
+
+    def test_worker_persists_authentication_required_as_reviewable_page_status(self):
+        source = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")
+        self.assertIn('"authentication_required"', source)
+        self.assertIn('item.get("access_status") in {"capture_incomplete", "authentication_required"}', source)
+        self.assertIn('fingerprint = capture._fingerprint(record) if access_status == "captured" else None', source)
+
+    def test_capture_report_exposes_authentication_coverage(self):
+        source = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")
+        self.assertIn('"authentication_coverage": manifest.get("authentication_coverage_summary")', source)
+
+    def test_interaction_coverage_summary_distinguishes_safe_attempted_and_captured(self):
+        from tools.reference_site_capture import _interaction_coverage_summary
+        records = [
+            {
+                "interaction_inventory": [
+                    {"safe_to_probe": True, "probe_result": "captured"},
+                    {"safe_to_probe": True, "probe_result": "failed:TimeoutError"},
+                    {"safe_to_probe": True},
+                    {"safe_to_probe": False, "decision": "form_submission"},
+                ],
+                "captured_states": [{"state_key": "s1"}, {"state_key": "s2"}],
+            },
+            {
+                "interaction_inventory": [{"safe_to_probe": True, "probe_result": "blocked_external_navigation"}],
+                "captured_states": [],
+            },
+        ]
+        summary = _interaction_coverage_summary(records)
+        self.assertEqual(2, summary["page_count"])
+        self.assertEqual(4, summary["safe_candidates"])
+        self.assertEqual(1, summary["unsafe_candidates"])
+        self.assertEqual(3, summary["attempted_candidates"])
+        self.assertEqual(2, summary["captured_states"])
+        self.assertEqual(1, summary["failed_probes"])
+        self.assertEqual(1, summary["blocked_external_navigation"])
+        self.assertEqual(1, summary["unattempted_safe_candidates"])
+        self.assertEqual(0.75, summary["probe_coverage_ratio"])
+
+    def test_capture_report_exposes_dynamic_interaction_coverage(self):
+        source = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")
+        self.assertIn('"interaction_coverage": manifest.get("interaction_coverage_summary")', source)
+
+    def test_site_hierarchy_keeps_orphans_and_breaks_cycles(self):
+        from tools.reference_site_capture import _build_site_hierarchy, _hierarchy_integrity_summary
+        records = [
+            {"source_url": "https://example.test/a", "title": "A", "site_level": 1, "parent_url": "https://example.test/b"},
+            {"source_url": "https://example.test/b", "title": "B", "site_level": 2, "parent_url": "https://example.test/a"},
+            {"source_url": "https://example.test/c", "title": "C", "site_level": 3, "parent_url": "https://example.test/missing"},
+            {"source_url": "https://example.test/d", "title": "D", "site_level": 2, "parent_url": "https://example.test/a"},
+            {"source_url": "https://example.test/e", "title": "E", "site_level": 3, "parent_url": "https://example.test/b"},
+        ]
+        tree = _build_site_hierarchy(records)
+        def flatten(nodes):
+            result = []
+            for node in nodes:
+                result.append(node)
+                result.extend(flatten(node["children"]))
+            return result
+        nodes = {node["url"]: node for node in flatten(tree)}
+        self.assertEqual(len(records), len(nodes))
+        self.assertEqual("invalid_parent_order", nodes["https://example.test/a"]["relationship_status"])
+        self.assertEqual("linked", nodes["https://example.test/b"]["relationship_status"])
+        self.assertEqual("missing_parent", nodes["https://example.test/c"]["relationship_status"])
+        self.assertEqual("linked", nodes["https://example.test/d"]["relationship_status"])
+        self.assertEqual("linked", nodes["https://example.test/e"]["relationship_status"])
+        summary = _hierarchy_integrity_summary(records)
+        self.assertEqual(len(records), summary["page_count"])
+        self.assertEqual(2, summary["detached_page_count"])
+        self.assertEqual(3, summary["relationship_counts"]["linked"])
+
+    def test_capture_report_exposes_hierarchy_integrity_summary(self):
+        source = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")
+        self.assertIn('"hierarchy_integrity": manifest.get("hierarchy_integrity_summary")', source)
+
+    def test_results_ui_summarizes_authentication_required_pages(self):
+        source = (ROOT / "templates" / "zhixu" / "website_intelligence_results.html").read_text(encoding="utf-8")
+        self.assertIn("authentication_required=0, spa_pages=0", source)
+        self.assertIn("overview.spa_pages = overview.spa_pages + 1", source)
+        self.assertIn("SPA 诊断页面 {{ overview.spa_pages }}", source)
+        self.assertIn("overview.authentication_required = overview.authentication_required + 1", source)
+        self.assertIn("需要登录验证 {{ overview.authentication_required }}", source)
+
+    def test_results_ui_shows_asset_component_associations(self):
+        source = (ROOT / "templates" / "zhixu" / "website_intelligence_results.html").read_text(encoding="utf-8")
+        self.assertIn("素材组件关联：已关联", source)
+        self.assertIn("component_assets.get('components', [])", source)
+        self.assertIn("关联率", source)
+
+    def test_results_ui_shows_per_page_spa_runtime_diagnostics(self):
+        source = (ROOT / "templates" / "zhixu" / "website_intelligence_results.html").read_text(encoding="utf-8")
+        self.assertIn("前端运行诊断：框架", source)
+        self.assertIn("spa.get('routing_mode')", source)
+        self.assertIn("spa.get('client_route_link_count', 0)", source)
+
+    def test_results_ui_labels_authentication_required_pages(self):
+        source = (ROOT / "templates" / "zhixu" / "website_intelligence_results.html").read_text(encoding="utf-8")
+        self.assertIn("'authentication_required':'需要登录验证'", source)
+
+    def test_results_hierarchy_ui_keeps_detached_pages_visible(self):
+        source = (ROOT / "templates" / "zhixu" / "website_intelligence_results.html").read_text(encoding="utf-8")
+        self.assertIn("parent.level>=node.level", source)
+        self.assertIn("node.relationship='missing_parent'", source)
+        self.assertIn("node.relationship='invalid_parent_order'", source)
+        self.assertIn("已作为独立节点保留", source)
 
     def test_manifest_builds_nested_hierarchy_tree_from_observed_parent_urls(self):
         source = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
@@ -590,6 +862,67 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertNotIn(".click(", block)
         self.assertNotIn("dispatchEvent(", block)
 
+    def test_results_show_asset_semantic_context_and_load_provenance(self):
+        template = (ROOT / "templates" / "zhixu" / "website_intelligence_results.html").read_text(encoding="utf-8")
+        start = template.index("{% for asset in page.metadata.get('asset_metadata', [])[:80] %}")
+        end = template.index("</ul>", start)
+        block = template[start:end]
+        for token in ("asset_type", "intrinsic_width", "load_status", "visibility_status", "parent_heading", "parent_role", "element_path", "source_attribute", "component_refs"):
+            self.assertIn(token, block)
+
+    def test_resumed_crawl_initializes_sitemap_audit_before_optional_discovery(self):
+        source = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
+        init = source.index("    sitemap_seen = set()")
+        resume_gate = source.index("        if not resumed:", init)
+        sitemap_use = source.index('"sitemap_candidates_checked": len(sitemap_seen)', resume_gate)
+        self.assertLess(init, resume_gate)
+        self.assertLess(resume_gate, sitemap_use)
+
+    def test_frontier_audit_counts_queued_and_rejected_discovery_without_urls(self):
+        from tools.reference_site_capture import _record_frontier_decision
+        audit = {"candidate_count": 0, "queued_count": 0, "rejected": {}, "by_source": {}}
+        _record_frontier_decision(audit, "queued", "sitemap")
+        _record_frontier_decision(audit, "out_of_scope", "navigation")
+        _record_frontier_decision(audit, "depth_limit", "interaction")
+        self.assertEqual(audit["candidate_count"], 3)
+        self.assertEqual(audit["queued_count"], 1)
+        self.assertEqual(audit["rejected"]["out_of_scope"], 1)
+        self.assertEqual(audit["by_source"]["sitemap"], 1)
+        self.assertNotIn("urls", audit)
+
+    def test_discovery_frontier_records_bounded_reason_counters(self):
+        source = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
+        for reason in ("depth_limit", "page_limit", "invalid_url", "duplicate", "out_of_scope"):
+            self.assertIn('"' + reason + '"', source)
+        self.assertIn('"frontier_audit": frontier_audit', source)
+        self.assertIn('"max_pages": int(args.max_pages)', source)
+
+    def test_structural_quality_rejects_title_only_capture(self):
+        from tools.zhixu_website_worker import assess_page_structural_quality
+        result = assess_page_structural_quality({"title": "成长档案", "metadata": {"title": "成长档案"}})
+        self.assertEqual(result["level"], "incomplete")
+        self.assertLess(result["score"], 25)
+
+    def test_structural_quality_accepts_meaningful_page_evidence(self):
+        from tools.zhixu_website_worker import assess_page_structural_quality
+        result = assess_page_structural_quality({
+            "title": "成长档案",
+            "metadata": {"headings": ["成长"], "sections": ["成长档案"],
+                         "text_blocks": ["介绍", "等级", "成长记录"]}
+        })
+        self.assertEqual(result["level"], "usable")
+        self.assertGreaterEqual(result["score"], 25)
+
+    def test_worker_persists_structural_quality_status_on_manifest_record(self):
+        source = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")
+        self.assertIn('record["access_status"] = access_status', source)
+        self.assertIn('if record["quality"]["level"] != "usable":', source)
+
+    def test_structural_quality_preserves_existing_incomplete_finding(self):
+        from tools.zhixu_website_worker import assess_page_structural_quality
+        record = {"title": "页面", "quality": {"level": "poor", "reason": "页面未渲染"}}
+        self.assertEqual(assess_page_structural_quality(record)["reason"], "页面未渲染")
+
     def test_worker_reports_page_level_capture_quality_reasons(self):
         source = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")
         self.assertIn("def summarize_capture_diagnostics(records)", source)
@@ -597,7 +930,9 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("页面已打开，但未达到结构质量标准", source)
         self.assertIn("failure_summary = summarize_capture_diagnostics(manifest.get(\"records\") or [])", source)
         self.assertIn("error_summary=failure_summary", source)
-        self.assertIn('item["quality"].get("level")', source)
+        self.assertIn('quality = item.get("quality") if isinstance(item.get("quality"), dict) else {}', source)
+        self.assertIn('reason = str(quality.get("reason") or item.get("failure_type") or "")', source)
+        self.assertIn('elif status == "capture_incomplete":', source)
 
     def test_ci_validates_and_packages_the_new_extension(self):
         workflow = (ROOT / ".github" / "workflows" / "ci-cd.yml").read_text(encoding="utf-8")
@@ -1037,6 +1372,15 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertNotIn("dispatchEvent(", source)
 
 
+
+    def test_cross_site_asset_comparison_uses_semantic_context_not_positional_dom_path(self):
+        source = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
+        start = source.index('    elif field == "assets":', source.index("def _feature_values"))
+        end = source.index('    elif field == "modules":', start)
+        block = source[start:end]
+        for token in ("parent_heading", "parent_role", "asset_type", '"context|"', '"context_role|"'):
+            self.assertIn(token, block)
+        self.assertNotIn("element_path", block)
 
     def test_asset_inventory_binds_media_to_bounded_dom_context(self):
         source = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")

@@ -52,6 +52,47 @@
     </div>
   </section>
 
+  {% set next_plan = (capture_report or {}).get('next_capture_plan', {}) %}
+  {% if next_plan %}
+  <section class="wsi-page">
+    <div class="wsi-page-head">
+      <div>
+        <h3>下一轮采集建议</h3>
+        <div class="wsi-result-muted">{{ next_plan.get('summary', '根据本轮采集证据生成的后续建议。') }}</div>
+      </div>
+      <span class="wsi-pill">{{ {'needs_follow_up':'需要继续处理','scope_limited':'存在访问/授权边界','no_usable_pages':'没有可用页面','ready_for_comparison':'可以进入对比'}.get(next_plan.get('status'), '采集建议') }}</span>
+    </div>
+    {% set evidence = next_plan.get('evidence', {}) %}
+    <div class="wsi-result-muted" style="margin-top:8px">
+      本轮证据：有效页面 {{ evidence.get('usable_pages', 0) }} · 不完整页面 {{ evidence.get('incomplete_pages', 0) }} · 失败页面 {{ evidence.get('failed_pages', 0) }} · 待处理队列 {{ evidence.get('remaining_frontier', 0) }} · 页面上限拒绝 {{ evidence.get('page_limit_rejections', 0) }} · 深度限制拒绝 {{ evidence.get('depth_limit_rejections', 0) }}
+    </div>
+    {% if next_plan.get('recommendations') %}
+    <ol class="wsi-list" style="margin-top:10px">
+      {% for item in next_plan.get('recommendations', [])[:8] %}
+      <li>
+        <b>{{ item.get('title', '待复核事项') }}</b>
+        <span class="wsi-pill">{{ {'high':'优先处理','medium':'建议处理','info':'人工确认'}.get(item.get('priority'), '提示') }}</span>
+        <div class="wsi-result-muted">{{ item.get('reason', '') }}</div>
+        <div class="wsi-result-muted">建议：{{ item.get('action', '') }}</div>
+      </li>
+      {% endfor %}
+    </ol>
+    {% endif %}
+    {% set next_run = next_plan.get('suggested_next_run', {}) %}
+    {% if next_run.get('max_pages') or next_run.get('max_depth') %}
+    <div class="wsi-result-muted" style="margin-top:8px">
+      建议下轮参数：
+      {% if next_run.get('max_pages') %}页面上限 {{ next_run.get('max_pages') }}{% endif %}
+      {% if next_run.get('max_pages') and next_run.get('max_depth') %} · {% endif %}
+      {% if next_run.get('max_depth') %}发现深度 {{ next_run.get('max_depth') }}{% endif %}
+    </div>
+    {% endif %}
+    <div class="wsi-result-muted" style="margin-top:8px">
+      以上为基于采集证据生成的建议，不会自动重试、扩大授权路径或执行任何业务操作；下一轮任务仍需管理员确认授权范围和参数。
+    </div>
+  </section>
+  {% endif %}
+
   {% if job.status == 'succeeded' and comparison_jobs %}
   <section class="wsi-page">
     <h3>与另一份已完成采集任务进行自动对比</h3>
@@ -165,7 +206,7 @@
     {% endfor %}
   {% endfor %}
   {% if pages %}
-  {% set overview = namespace(levels={}, module_pages={}, templates={}, links=0, controls=0, assets=0, incomplete=0, lazy=0) %}
+  {% set overview = namespace(levels={}, module_pages={}, templates={}, links=0, controls=0, assets=0, incomplete=0, authentication_required=0, spa_pages=0, lazy=0) %}
   {% for page in pages %}
     {% set level = page.metadata.get('site_level', 1)|int %}
     {% set _ = overview.levels.update({level: overview.levels.get(level, 0) + 1}) %}
@@ -176,6 +217,8 @@
     {% if template_id %}{% set _ = overview.templates.update({template_id: overview.templates.get(template_id, 0) + 1}) %}{% endif %}
     {% if page.metadata.get('scroll_capture', {}).get('lazy_content_detected') %}{% set overview.lazy = overview.lazy + 1 %}{% endif %}
     {% if page.access_status != 'captured' %}{% set overview.incomplete = overview.incomplete + 1 %}{% endif %}
+    {% if page.access_status == 'authentication_required' %}{% set overview.authentication_required = overview.authentication_required + 1 %}{% endif %}
+    {% if page.metadata.get('spa_runtime') %}{% set overview.spa_pages = overview.spa_pages + 1 %}{% endif %}
     {% for module_name in page.metadata.get('content_modules', []) %}
       {% set _ = overview.module_pages.update({module_name: overview.module_pages.get(module_name, 0) + 1}) %}
     {% endfor %}
@@ -194,6 +237,8 @@
       <span class="wsi-chip">页面模板 {{ overview.templates|length }}</span>
       <span class="wsi-chip">发现懒加载内容 {{ overview.lazy }} 页</span>
       <span class="wsi-chip">未完整采集 {{ overview.incomplete }}</span>
+      <span class="wsi-chip">需要登录验证 {{ overview.authentication_required }}</span>
+      <span class="wsi-chip">SPA 诊断页面 {{ overview.spa_pages }}</span>
     </div>
     <div class="wsi-section-title">各层级页面数量</div>
     <div class="wsi-chip-list">
@@ -276,8 +321,12 @@
         <h3>{{ page.page_title or '未命名页面' }}</h3>
         <div class="wsi-result-muted"><a href="{{ page.source_url }}" target="_blank" rel="noopener noreferrer">{{ page.source_url }}</a></div>
         <div class="wsi-result-muted">网站层级：第 {{ page.metadata.get('site_level', 1) }} 级{% if page.metadata.get('parent_url') %} · 上级页面：{{ page.metadata.get('parent_url') }}{% else %} · 入口页面{% endif %}</div>
+      {% set spa = page.metadata.get('spa_runtime', {}) %}
+      {% if spa %}
+      <div class="wsi-result-muted">前端运行诊断：框架 {{ spa.get('framework', 'unknown') }} · 路由 {{ {'hash_router':'Hash 路由','history_or_attribute_router':'History / 属性路由','standard_or_unknown':'标准路由或未识别'}.get(spa.get('routing_mode'), spa.get('routing_mode', '未识别')) }} · 应用挂载节点 {{ '已发现' if spa.get('app_mount_detected') else '未发现' }} · 客户端路由线索 {{ spa.get('client_route_link_count', 0) }} 条</div>
+      {% endif %}
       </div>
-      <span class="wsi-pill">{{ {'captured':'有效采集','capture_incomplete':'采集不完整','http_error':'HTTP 错误','robots_disallowed':'robots 禁止','capture_failed':'采集失败'}.get(page.access_status, page.access_status) }}</span>
+      <span class="wsi-pill">{{ {'captured':'有效采集','capture_incomplete':'采集不完整','authentication_required':'需要登录验证','http_error':'HTTP 错误','robots_disallowed':'robots 禁止','capture_failed':'采集失败'}.get(page.access_status, page.access_status) }}</span>
     </div>
     <div class="wsi-page-grid">
       <div>
@@ -318,6 +367,7 @@
         {% set counts = quality.get('counts', {}) %}
         <div class="wsi-result-muted">
           质量：{{ '达到标准' if quality.get('level') == 'usable' else '未达到标准' }}；
+          {% if quality.get('assessment_version') %}结构评分 {{ quality.get('score', 0) }}/100（{{ quality.get('assessment_version') }}）；{% endif %}
           标题 {{ counts.get('headings', 0) }} 项 · 区域 {{ counts.get('sections', 0) }} 项 ·
           控件 {{ counts.get('controls', 0) }} 项 · 资源 {{ counts.get('assets', 0) }} 项 ·
           文本块 {{ counts.get('text_blocks', 0) }} 项 · DOM 元素 {{ counts.get('dom_elements', 0) }} 项 ·
@@ -384,6 +434,15 @@
         <div class="wsi-section-title">资源元数据</div>
         {% set asset_summary = page.metadata.get('asset_summary', {}) %}
         <div class="wsi-result-muted">发现资源 {{ asset_summary.get('total', page.metadata.get('asset_metadata', [])|length) }} 项；独立资源地址 {{ asset_summary.get('unique_urls', page.metadata.get('asset_metadata', [])|length) }} 个。仅登记元数据，不下载或复制第三方资源文件。</div>
+        {% set component_assets = page.metadata.get('asset_component_summary', {}) %}
+        <div class="wsi-result-muted">素材组件关联：已关联 {{ component_assets.get('associated_asset_count', 0) }} / {{ component_assets.get('asset_count', asset_summary.get('total', 0)) }} 项 · 页面组件 {{ component_assets.get('component_count', 0) }} 个 · 关联率 {{ (component_assets.get('association_rate', 0) * 100)|round(1) }}%</div>
+        {% if component_assets.get('components') %}
+          <ul class="wsi-list">
+            {% for component in component_assets.get('components', [])[:15] %}
+              <li>{{ component.get('component_label') or component.get('component_heading') or component.get('component_type') }} · {{ component.get('asset_count', 0) }} 项素材 · {{ component.get('component_type', 'component') }}</li>
+            {% endfor %}
+          </ul>
+        {% endif %}
         <div class="wsi-chip-list">
           {% for asset_type, total in asset_summary.get('type_counts', {}).items() %}
             <span class="wsi-chip">{{ {'image':'图片','vector_icon':'矢量图标','background':'背景图','font':'字体','audio_video':'音视频','other':'其他资源'}.get(asset_type, asset_type) }} · {{ total }}</span>
@@ -449,7 +508,30 @@
       <div class="wsi-section-title">资源清单</div>
       <ul class="wsi-list">
         {% for asset in page.metadata.get('asset_metadata', [])[:80] %}
-          <li>{{ asset.get('kind','asset') }} · {{ asset.get('width',0) }}×{{ asset.get('height',0) }} · {{ asset.get('alt','') }} · {{ asset.get('url','') }}{% if asset.get('source_page_url') %} · 来源页面：{{ asset.get('source_page_url') }}{% endif %}{% if asset.get('srcset') %} · srcset：{{ asset.get('srcset') }}{% endif %}</li>
+          <li>
+            <strong>{{ asset.get('asset_type') or asset.get('kind','asset') }}</strong>
+            · {{ asset.get('intrinsic_width') or asset.get('width',0) }}×{{ asset.get('intrinsic_height') or asset.get('height',0) }}
+            · {{ asset.get('load_status','unknown') }} · {{ asset.get('visibility_status','unknown') }}
+            {% if asset.get('alt') %} · 替代文本：{{ asset.get('alt') }}{% endif %}
+            {% if asset.get('parent_heading') %} · 所属区域：{{ asset.get('parent_heading') }}{% endif %}
+            {% if asset.get('parent_role') %} · 区域角色：{{ asset.get('parent_role') }}{% endif %}
+            {% if asset.get('element_path') %} · DOM 路径：{{ asset.get('element_path') }}{% endif %}
+            {% if asset.get('source_attribute') %} · 来源属性：{{ asset.get('source_attribute') }}{% endif %}
+            {% if asset.get('component_refs') %}
+              <div class="wsi-result-muted">关联页面组件：
+                {% for component in asset.get('component_refs', [])[:8] %}
+                  {{ component.get('component_label') or component.get('component_heading') or component.get('component_type', '组件') }}
+                  （{{ component.get('component_type', 'unknown') }} · 引用 {{ component.get('reference_count', 1) }} 次）{% if not loop.last %}；{% endif %}
+                {% endfor %}
+              </div>
+            {% else %}
+              <div class="wsi-result-muted">组件关联：未识别到明确的语义组件归属</div>
+            {% endif %}
+            {% if asset.get('element_path') %}<div class="wsi-result-muted">DOM 位置提示：{{ asset.get('element_path') }}</div>{% endif %}
+            <div class="wsi-result-muted">{{ asset.get('url','') }}{% if asset.get('source_attribute') %} · 来源属性：{{ asset.get('source_attribute') }}{% endif %}</div>
+            {% if asset.get('source_page_url') %}<div class="wsi-result-muted">来源页面：{{ asset.get('source_page_url') }}</div>{% endif %}
+            {% if asset.get('srcset') %}<div class="wsi-result-muted">srcset：{{ asset.get('srcset') }}</div>{% endif %}
+          </li>
         {% endfor %}
       </ul>
       {% if page.metadata.get('scroll_capture') %}
@@ -500,23 +582,31 @@
       const url=card.dataset.sourceUrl||'';
       if(!url)return;
       let modules=[];try{modules=JSON.parse(card.dataset.contentModules||'[]');}catch(_){modules=[];}
-      nodes.set(url,{url:url,title:card.querySelector('h3')?.textContent||url,parent:card.dataset.parentUrl||'',level:Number(card.dataset.level||1),modules:modules,children:[]});
+      nodes.set(url,{url:url,title:card.querySelector('h3')?.textContent||url,parent:card.dataset.parentUrl||'',level:Number(card.dataset.level||1),modules:modules,children:[],relationship:'root'});
     });
     const roots=[];
-    nodes.forEach(function(node){const parent=nodes.get(node.parent);if(parent&&parent.url!==node.url)parent.children.push(node);else roots.push(node);});
+    let detached=0;
+    nodes.forEach(function(node){
+      if(!node.parent){roots.push(node);return;}
+      const parent=nodes.get(node.parent);
+      if(!parent){node.relationship='missing_parent';roots.push(node);detached++;return;}
+      if(parent.url===node.url||parent.level>=node.level){node.relationship='invalid_parent_order';roots.push(node);detached++;return;}
+      node.relationship='linked';parent.children.push(node);
+    });
     const renderNode=function(node,trail){
       const li=document.createElement('li');li.style.margin='5px 0';
       const row=document.createElement('div');row.style.display='flex';row.style.flexWrap='wrap';row.style.gap='7px';row.style.alignItems='center';
       const level=document.createElement('span');level.className='wsi-chip';level.textContent='L'+node.level;
       const title=document.createElement('strong');title.textContent=node.title;
       const modules=document.createElement('span');modules.className='wsi-result-muted';modules.textContent=node.modules.slice(0,3).join(' · ');
+      const relation=document.createElement('span');relation.className='wsi-chip';relation.textContent=node.relationship==='missing_parent'?'父级未采集':(node.relationship==='invalid_parent_order'?'父级关系待复核':'');
       const link=document.createElement('a');link.href=node.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='打开页面';
-      row.append(level,title,modules,link);li.appendChild(row);
+      row.append(level,title,modules);if(relation.textContent)row.append(relation);row.append(link);li.appendChild(row);
       if(node.children.length){const ul=document.createElement('ul');ul.className='wsi-list';node.children.forEach(function(child){if(!trail.has(child.url))ul.appendChild(renderNode(child,new Set([...trail,child.url])));});li.appendChild(ul);}
       return li;
     };
-    if(!roots.length&&nodes.size){hierarchyTree.textContent='页面之间存在循环或父级缺失，以下层级无法完整展示。';}
-    else{const list=document.createElement('ul');list.className='wsi-list';roots.forEach(function(node){list.appendChild(renderNode(node,new Set([node.url])));});hierarchyTree.appendChild(list);}
+    if(roots.length){const list=document.createElement('ul');list.className='wsi-list';roots.forEach(function(node){list.appendChild(renderNode(node,new Set([node.url])));});hierarchyTree.appendChild(list);}
+    if(detached){const note=document.createElement('div');note.className='wsi-result-muted';note.textContent=detached+' 个页面的父级关系未能验证，已作为独立节点保留。';hierarchyTree.appendChild(note);}
     if(!nodes.size)hierarchyTree.textContent='暂无已采集页面层级数据。';
   }
   const graphSummary=document.getElementById('wsi-graph-summary');
