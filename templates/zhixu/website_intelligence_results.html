@@ -80,6 +80,35 @@
   </section>
   {% endif %}
 
+  {% if recapture_evidence_summary %}
+  <section class="wsi-page" id="wsi-recapture-evidence">
+    <div class="wsi-page-head">
+      <div>
+        <h3>补采证据合并结果</h3>
+        <div class="wsi-result-muted">按脱敏页面标识关联原始快照与最新补采记录，采用只读合并视图，不覆盖历史数据。</div>
+      </div>
+      <span class="wsi-pill">{{ recapture_evidence_summary|length }} 个页面已关联</span>
+    </div>
+    <ul class="wsi-list" style="margin-top:10px">
+      {% for item in recapture_evidence_summary %}
+      <li>
+        <strong>{{ item.title }}</strong>
+        <div class="wsi-result-muted">{{ item.url }}</div>
+        <div class="wsi-result-muted">
+          补采任务：{% if item.job_id %}<a href="{{ url_for('website_intelligence_results_page', job_id=item.job_id) }}">{{ item.job_key }}</a>{% else %}未关联{% endif %}
+          · 状态 {{ {'queued':'排队中','running':'执行中','succeeded':'已完成','failed':'失败','cancelled':'已取消'}.get(item.job_status, item.job_status) }}
+        </div>
+        <div class="wsi-chip-list" style="margin-top:5px">
+          {% for field in item.resolved %}<span class="wsi-chip">已补齐：{{ {'headings':'标题','sections':'页面区块','navigation':'导航','controls':'交互控件','assets':'媒体资源','links':'站内链接','design_tokens':'设计参数','content_modules':'内容模块'}.get(field, field) }}</span>{% endfor %}
+          {% for field in item.remaining %}<span class="wsi-chip">仍缺失：{{ {'headings':'标题','sections':'页面区块','navigation':'导航','controls':'交互控件','assets':'媒体资源','links':'站内链接','design_tokens':'设计参数','content_modules':'内容模块'}.get(field, field) }}</span>{% endfor %}
+          {% if not item.before_missing %}<span class="wsi-chip">原始页面无结构缺口</span>{% endif %}
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
   {% set next_plan = (capture_report or {}).get('next_capture_plan', {}) %}
   {% if next_plan %}
   <section class="wsi-page">
