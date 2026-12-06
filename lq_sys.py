@@ -10260,7 +10260,8 @@ def website_intelligence_browser_capture_api():
     # Reuse the public Worker evidence engine so browser-session pages are classified
     # from observed structure and site-native labels, not a hard-coded site taxonomy.
     from tools.reference_site_capture import (
-        _asset_component_summary, _derive_content_modules, _derive_structural_understanding,
+        _asset_component_summary, _derive_content_modules,
+        _derive_layout_tree, _derive_structural_understanding,
     )
     metadata['asset_component_summary'] = _asset_component_summary([{
         'source_url': source_url,
@@ -10268,6 +10269,9 @@ def website_intelligence_browser_capture_api():
     }])
     metadata['content_modules'] = _derive_content_modules(metadata)
     metadata.update(_derive_structural_understanding(metadata, source_url))
+    # Rebuild hierarchy and computed-style summary on the server; never trust a
+    # client-supplied derived tree as authoritative evidence.
+    metadata['layout_tree'] = _derive_layout_tree(metadata)
 
     idempotency_key = str(data.get('idempotency_key') or '').strip()
     browser_job_key = None
