@@ -10205,7 +10205,12 @@ def website_intelligence_browser_capture_task_next_api():
         ZhixuWebsiteCaptureJob.id.asc(),
     ).with_for_update(skip_locked=True).first()
     if job is None:
-        return jsonify(ok=True, task=None), 200
+        pending_count = ZhixuWebsiteCaptureJob.query.filter(
+            ZhixuWebsiteCaptureJob.job_key.like('X%'),
+            ZhixuWebsiteCaptureJob.trigger_type == 'browser_extension',
+            ZhixuWebsiteCaptureJob.status.in_(('queued', 'running')),
+        ).count()
+        return jsonify(ok=True, task=None, pending_count=pending_count), 200
     parent_page = None
     if job.parent_job_id:
         parent_page = ZhixuWebsiteCapturePage.query.filter_by(
@@ -10430,14 +10435,27 @@ def website_intelligence_browser_capture_api():
 
     title = str(metadata.get('title') or page.get('title') or '')[:255]
     engineering_task_created = False
+    task_key = str(data.get('task_key') or '').strip()
+    task_row = None
+    if task_key:
+        task_row = ZhixuWebsiteCaptureJob.query.filter_by(job_key=task_key).with_for_update().first()
+        if (
+            task_row is None or task_row.target_id != target.id
+            or task_row.trigger_type != 'browser_extension'
+            or task_row.worker_id != 'chrome-extension'
+            or task_row.status != 'running'
+            or not task_row.lease_expires_at or task_row.lease_expires_at < now
+            or _wsi_browser_page_identity_url(task_row.start_url, target.origin, prefixes) != source_url
+        ):
+            return jsonify(ok=False, error='browser_task_lease_or_scope_invalid'), 409
     # Do not store arbitrary page body text, form values, cookies, browser storage or screenshots.
     metadata['capture_source'] = 'zhixu_ai_chrome_extension'
     metadata['screenshots_saved'] = False
     metadata['screenshot_skipped_reason'] = 'browser_extension_capture_metadata_only'
 
-    # The extension is data-only: it may submit one current-page inventory.
-    # Follow-up crawl, analysis and engineering jobs are created by backend workflows.
-    row = ZhixuWebsiteCaptureJob(
+    # The extension only returns evidence for a backend-created task. The
+    # original current-page capture remains a succeeded evidence record.
+    row = task_row or ZhixuWebsiteCaptureJob(
         job_key=browser_job_key or ('WSI-BROWSER-' + secrets.token_hex(6).upper()),
         target_id=target.id, created_by_id=current_user.id,
         start_url=source_url, path_prefixes_json=json.dumps(prefixes, ensure_ascii=False),
@@ -10449,7 +10467,17 @@ def website_intelligence_browser_capture_api():
         started_at=now, finished_at=now,
         created_at=now, updated_at=now,
     )
-    db.session.add(row)
+    if task_row is None:
+        db.session.add(row)
+    else:
+        row.status = 'succeeded'
+        row.progress_completed = 1
+        row.finished_at = now
+        row.lease_expires_at = None
+        row.error_code = None
+        row.error_summary = ''
+        row.manifest_key = 'mysql:browser-capture'
+        row.updated_at = now
     try:
         db.session.flush()
         # The web container mounts the Worker artifact directory read-only. Browser
