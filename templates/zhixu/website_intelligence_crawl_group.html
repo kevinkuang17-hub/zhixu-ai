@@ -12,6 +12,12 @@
 .wsi-crawl-page{font-weight:800}
 .wsi-crawl-indent{display:inline-block;width:calc(var(--depth) * 18px);min-width:0}
 .wsi-crawl-pill{display:inline-block;padding:3px 8px;border:1px solid var(--border);border-radius:999px;font-size:11px}
+.wsi-crawl-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:9px;margin-top:14px}
+.wsi-crawl-metric{padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--surface-raised,var(--surface))}
+.wsi-crawl-metric strong{display:block;font-size:19px;font-weight:850;font-variant-numeric:tabular-nums}
+.wsi-crawl-metric span{font-size:11px;color:var(--ink-muted)}
+.wsi-crawl-evidence{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+.wsi-crawl-evidence span{padding:2px 6px;border-radius:6px;background:var(--surface-raised,var(--border));font-size:10px;color:var(--ink-soft)}
 @media(max-width:760px){.wsi-crawl-table-wrap{overflow-x:auto}.wsi-crawl-table{min-width:760px}}
 </style>
 <div class="wsi-crawl">
@@ -21,9 +27,19 @@
     <p class="wsi-crawl-muted">采集组：{{ crawl_group }}</p>
     <p class="wsi-crawl-muted">已保存页面 {{ page_count }} 条 · 最大发现深度 {{ depth_count }} · 页面记录来自 MySQL，不会在打开本报告时重新访问参考网站。</p>
     <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('zhixu_website_intelligence_center') }}">返回网站智能采集中心</a>
+    <div class="wsi-crawl-metrics">
+      <div class="wsi-crawl-metric"><strong>{{ page_count }}</strong><span>已保存页面</span></div>
+      <div class="wsi-crawl-metric"><strong>{{ status_counts.get('captured', 0) }}</strong><span>成功采集</span></div>
+      <div class="wsi-crawl-metric"><strong>{{ evidence_totals.get('sections', 0) }}</strong><span>页面区块</span></div>
+      <div class="wsi-crawl-metric"><strong>{{ evidence_totals.get('controls', 0) }}</strong><span>交互控件</span></div>
+      <div class="wsi-crawl-metric"><strong>{{ evidence_totals.get('dialogs', 0) }}</strong><span>弹窗证据</span></div>
+      <div class="wsi-crawl-metric"><strong>{{ evidence_totals.get('assets', 0) }}</strong><span>媒体资源</span></div>
+      <div class="wsi-crawl-metric"><strong>{{ evidence_totals.get('links', 0) }}</strong><span>站内链接</span></div>
+      <div class="wsi-crawl-metric"><strong>{{ evidence_totals.get('scroll_steps', 0) }}</strong><span>滚动采集步数</span></div>
+    </div>
   </section>
   <section class="wsi-crawl-card">
-    <h3 style="font-size:14px;font-weight:850;margin:0 0 12px">页面层级与来源关系</h3>
+    <h3 style="font-size:14px;font-weight:850;margin:0 0 12px">页面层级、来源关系与结构证据</h3>
     <div class="wsi-crawl-table-wrap">
       <table class="wsi-crawl-table">
         <thead><tr><th>序号 / 深度</th><th>页面</th><th>来源页面</th><th>采集状态</th><th>独立记录</th></tr></thead>
@@ -35,6 +51,16 @@
               <div style="padding-left:{{ page.depth * 18 }}px">
                 <div class="wsi-crawl-page">{{ page.title }}</div>
                 <div class="wsi-crawl-muted">{{ page.url }}</div>
+                <div class="wsi-crawl-evidence">
+                  <span>标题 {{ page.evidence.headings }}</span>
+                  <span>区块 {{ page.evidence.sections }}</span>
+                  <span>导航 {{ page.evidence.navigation }}</span>
+                  <span>控件 {{ page.evidence.controls }}</span>
+                  <span>弹窗 {{ page.evidence.dialogs }}</span>
+                  <span>标签页 {{ page.evidence.tabs }}</span>
+                  <span>素材 {{ page.evidence.assets }}</span>
+                  <span>链接 {{ page.evidence.links }}</span>
+                </div>
               </div>
             </td>
             <td>{% if page.referrer_url %}<span class="wsi-crawl-muted">{{ page.referrer_url }}</span>{% else %}<span class="wsi-crawl-muted">起始页面</span>{% endif %}</td>
@@ -47,7 +73,7 @@
     </div>
   </section>
   <section class="wsi-crawl-card">
-    <p class="wsi-crawl-muted">说明：该页面按采集组、深度、序号和来源 URL 汇总扩展逐页提交的独立 MySQL 记录。采集组本身不改变页面授权范围，也不会把候选页面自动视为已验收。</p>
+    <p class="wsi-crawl-muted">说明：指标来自每个页面已保存的脱敏结构元数据，表示观察到的证据数量，不等于页面完整度或视觉验收通过。未自然打开的弹窗不会被算作已采集；缺少某类证据应结合页面类型判断。采集组只汇总 MySQL 记录，不改变授权范围，也不会自动把候选页面视为已验收。</p>
   </section>
 </div>
 {% endblock %}
