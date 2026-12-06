@@ -224,6 +224,10 @@ log "应用网站智能采集中心人工页面映射数据库迁移"
 docker compose run --rm --no-deps --name zhixu-wsi-mapping-migrate zhixu-wsi-worker \
   python ops/migrations/20261206_website_intelligence_v6.py
 
+log "应用网站智能采集中心定向补采来源链路数据库迁移"
+docker compose run --rm --no-deps --name zhixu-wsi-lineage-migrate zhixu-wsi-worker \
+  python ops/migrations/20261206_website_intelligence_v7.py
+
 # Stop old SQLite-backed workers before taking the one-time import snapshot.
 docker compose stop zhixu-web || true
 if [[ -s "$APP_DIR/data/instance/zhixu-ai.db" ]]; then
