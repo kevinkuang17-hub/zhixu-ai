@@ -397,6 +397,11 @@ async function wsiProcessNextCrawlPage(){
       return;
     }
     const key=await wsiIdempotencyKey(state.session_id,page.source_url);
+    page.crawl_context={
+      session_id:state.session_id,depth:item.depth,
+      parent_url:item.parent||"",sequence:state.processed+1,
+      max_pages:state.max_pages,max_depth:state.max_depth
+    };
     await portalPost(page,{idempotency_key:key});
     state.visited.push(item.url);
     if(!state.visited.includes(page.source_url))state.visited.push(page.source_url);
@@ -436,7 +441,7 @@ async function wsiStartAuthenticatedCrawl(tabId){
   const startUrl=startPage&&startPage.source_url;
   if(!startUrl||!wsiUrlAllowed(startUrl,scope))throw new Error("当前页面脱敏后的地址不在授权范围内");
   const state={
-    schema_version:1,session_id:crypto.randomUUID(),origin:scope.origin,
+    schema_version:1,session_id:crypto.randomUUID().replace(/-/g,""),origin:scope.origin,
     scope:{origin:scope.origin,path_prefixes:scope.path_prefixes||[]},
     queue:[{url:startUrl,depth:0,parent:""}],visited:[],processed:0,
     max_pages:Math.min(20,Math.max(1,Number(scope.max_pages)||20)),max_depth:3,
