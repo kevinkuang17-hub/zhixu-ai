@@ -697,11 +697,11 @@ class WebsiteIntelligenceWorkerTests(unittest.TestCase):
         from pathlib import Path
         root = Path(__file__).resolve().parents[1]
         deploy = (root / "ops" / "zhixu-deploy-root.sh").read_text(encoding="utf-8")
-        self.assertIn("docker compose build zhixu-web zhixu-wsi-worker", deploy)
-        self.assertIn("docker compose up -d --no-deps zhixu-wsi-worker", deploy)
+        self.assertIn("docker compose -p zhixu-ai build zhixu-web zhixu-wsi-worker", deploy)
+        self.assertIn("docker compose -p zhixu-ai up -d --no-deps zhixu-wsi-worker", deploy)
         self.assertIn("worker_healthy", deploy)
         self.assertIn("data/website-intelligence", deploy)
-        self.assertIn("docker compose stop zhixu-wsi-worker", deploy)
+        self.assertIn("docker compose -p zhixu-ai stop zhixu-wsi-worker", deploy)
 
 
 if __name__ == "__main__":
