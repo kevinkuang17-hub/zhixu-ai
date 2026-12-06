@@ -79,6 +79,26 @@
       {% endfor %}
     </ol>
     {% endif %}
+    {% set gap_pages = next_plan.get('evidence_gap_pages', []) %}
+    {% if gap_pages %}
+    <details class="wsi-details">
+      <summary>查看结构证据缺口页面（{{ gap_pages|length }} 条，最多展示 100 条）</summary>
+      <ul class="wsi-list" style="margin-top:8px">
+        {% for page in gap_pages[:100] %}
+        <li>
+          <strong>{{ page.get('title') or '未命名页面' }}</strong>
+          <div class="wsi-result-muted">{{ page.get('url', '') }}</div>
+          <div class="wsi-chip-list" style="margin-top:4px">
+            {% for field in page.get('missing_fields', []) %}
+            <span class="wsi-chip">{{ {'headings':'标题','sections':'页面区块','navigation':'导航','controls':'交互控件','assets':'媒体资源','links':'站内链接','design_tokens':'设计参数','content_modules':'内容模块'}.get(field, field) }}缺失</span>
+            {% endfor %}
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+      <div class="wsi-result-muted">清单仅用于管理员复核，不会自动对这些 URL 发起请求；复采必须继续遵守当前站点授权和路径白名单。</div>
+    </details>
+    {% endif %}
     {% set next_run = next_plan.get('suggested_next_run', {}) %}
     {% if next_run.get('max_pages') or next_run.get('max_depth') %}
     <div class="wsi-result-muted" style="margin-top:8px">
