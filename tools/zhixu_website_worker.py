@@ -1447,7 +1447,7 @@ def build_auto_engineering_tasks(job, manifest):
         "task_key": "WSI-SITE-" + digest,
         "title": ("全站页面结构与视觉映射审核：" + (origin or start_url))[:180],
         "priority": "P2",
-        "description": "\\n".join([
+        "description": "\n".join([
             "来源：网站智能采集中心自动生成",
             "采集任务：" + job_key,
             "网站源：" + origin,
@@ -1455,10 +1455,10 @@ def build_auto_engineering_tasks(job, manifest):
             "采集摘要：" + json.dumps(summary, ensure_ascii=False),
             "识别页面类型：" + summary["page_archetypes"],
             "识别内容模块：" + summary["content_modules"],
-            "页面清单（最多展示 60 页）：" + ("\\n".join(page_lines) or "无可用页面"),
+            "页面清单（最多展示 60 页）：" + ("\n".join(page_lines) or "无可用页面"),
             "审核原则：本任务仅表示需要完成页面映射和差异审核；不得将参考站点存在的功能直接认定为知序 AI 缺失。必须关联知序 AI 目标页面并提供差异证据后，才能拆分实际开发任务。",
         ])[:8000],
-        "acceptance_criteria": "\\n".join([
+        "acceptance_criteria": "\n".join([
             "- 核对采集覆盖率、页面层级、未访问页面和发现边界",
             "- 为每个已采集页面建立知序 AI 目标页面映射，无法映射的标记待确认",
             "- 比对布局、版式、字体、颜色、间距、导航、控件及弹窗状态",
@@ -1472,18 +1472,18 @@ def build_auto_engineering_tasks(job, manifest):
             "task_key": "WSI-COVER-" + digest,
             "title": ("全站采集覆盖率与未完成页面复核：" + (origin or start_url))[:180],
             "priority": "P1" if incomplete else "P2",
-            "description": "\\n".join([
+            "description": "\n".join([
                 "来源：网站智能采集中心自动生成",
                 "采集任务：" + job_key,
                 "覆盖摘要：" + json.dumps(summary, ensure_ascii=False),
-                "未完成页面：" + "\\n".join(
+                "未完成页面：" + "\n".join(
                     capture.redact_route_url(str(r.get("source_url") or ""))[:1000]
                     + " [" + str(r.get("access_status") or "unknown")[:40] + "]"
                     for r in incomplete[:40]
                 ),
                 "注意：不得绕过 robots.txt、登录、验证码、访问限制或管理员授权路径。",
             ])[:8000],
-            "acceptance_criteria": "\\n".join([
+            "acceptance_criteria": "\n".join([
                 "- 检查未完成页面的访问状态和采集质量原因",
                 "- 核对页面数量上限、发现深度和剩余发现队列",
                 "- 需要登录的页面转交授权浏览器会话采集",
