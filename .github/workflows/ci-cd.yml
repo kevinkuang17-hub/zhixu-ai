@@ -913,7 +913,7 @@ jobs:
 
   release:
     name: Publish GitHub Release
-    needs: [build-windows, build-chrome, build-desktop-other]
+    needs: [build-windows, build-chrome, build-desktop-other, wsi-browser-e2e]
     if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     permissions:
