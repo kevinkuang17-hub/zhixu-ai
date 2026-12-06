@@ -1573,8 +1573,8 @@ def schedule_frontier_continuation(engine, job, artifact_root: Path):
     source_key = str(job.get("job_key") or "")
     match = re.match(r"^WSI-C-([A-F0-9]{10})-", source_key)
     root_digest = match.group(1) if match else hashlib.sha256(source_key.encode("utf-8")).hexdigest()[:10].upper()
-    checkpoint_path = (Path(artifact_root) / source_key / "checkpoint.json").resolve()
     root = Path(artifact_root).resolve()
+    checkpoint_path = (root / source_key / "checkpoint.json").resolve()
     if root not in checkpoint_path.parents or not checkpoint_path.is_file():
         return None
     try:
@@ -1597,14 +1597,7 @@ def schedule_frontier_continuation(engine, job, artifact_root: Path):
     continuation_dir = (root / continuation_key).resolve()
     if root not in continuation_dir.parents:
         raise ValueError("continuation_artifact_path_outside_root")
-    continuation_dir.mkdir(parents=True, exist_ok=True)
     checkpoint_out = continuation_dir / "checkpoint.json"
-    temporary = checkpoint_out.with_name("checkpoint.json.tmp")
-    temporary.write_text(
-        json.dumps(continuation, ensure_ascii=False, separators=(",", ":")),
-        encoding="utf-8",
-    )
-    temporary.replace(checkpoint_out)
     with engine.begin() as conn:
         target = conn.execute(text("""
             SELECT id, is_active, authorization_expires_at
@@ -1616,7 +1609,6 @@ def schedule_frontier_continuation(engine, job, artifact_root: Path):
             target is None or not target["is_active"]
             or (target["authorization_expires_at"] and target["authorization_expires_at"] < now)
         ):
-            checkpoint_out.unlink(missing_ok=True)
             return None
         existing = conn.execute(text("""
             SELECT id FROM zhixu_website_capture_job WHERE job_key = :job_key
@@ -1628,9 +1620,15 @@ def schedule_frontier_continuation(engine, job, artifact_root: Path):
              WHERE job_key LIKE :prefix
         """), {"prefix": "WSI-C-%s-%%" % root_digest}).scalar() or 0
         if int(chain_count) >= 20:
-            checkpoint_out.unlink(missing_ok=True)
             LOG.warning("Continuation cap reached for %s; remaining pages require admin review", root_digest)
             return None
+        continuation_dir.mkdir(parents=True, exist_ok=True)
+        temporary = checkpoint_out.with_name("checkpoint.json.tmp")
+        temporary.write_text(
+            json.dumps(continuation, ensure_ascii=False, separators=(",", ":")),
+            encoding="utf-8",
+        )
+        temporary.replace(checkpoint_out)
         conn.execute(text("""
             INSERT INTO zhixu_website_capture_job (
                 job_key, target_id, created_by_id, start_url, path_prefixes_json,
