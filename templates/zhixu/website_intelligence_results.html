@@ -88,6 +88,12 @@
         <li>
           <strong>{{ page.get('title') or '未命名页面' }}</strong>
           <div class="wsi-result-muted">{{ page.get('url', '') }}</div>
+          {% if page.get('url') %}
+          <button type="button" class="btn btn-outline-primary btn-sm wsi-gap-recapture"
+                  data-url="{{ page.get('url', '') }}"
+                  data-endpoint="{{ url_for('website_intelligence_recapture_gap_api', job_id=job.id) }}"
+                  data-csrf="{{ csrf_token_value }}">在原授权范围内定向补采</button>
+          {% endif %}
           <div class="wsi-chip-list" style="margin-top:4px">
             {% for field in page.get('missing_fields', []) %}
             <span class="wsi-chip">{{ {'headings':'标题','sections':'页面区块','navigation':'导航','controls':'交互控件','assets':'媒体资源','links':'站内链接','design_tokens':'设计参数','content_modules':'内容模块'}.get(field, field) }}缺失</span>
@@ -96,8 +102,33 @@
         </li>
         {% endfor %}
       </ul>
-      <div class="wsi-result-muted">清单仅用于管理员复核，不会自动对这些 URL 发起请求；复采必须继续遵守当前站点授权和路径白名单。</div>
+      <div class="wsi-result-muted">补采按钮仅为当前清单中的单个页面创建任务；系统会重新校验站点授权、有效期和路径白名单，不启用交互探测或截图。</div>
     </details>
+    <script>
+    (function(){
+      document.querySelectorAll('.wsi-gap-recapture').forEach(function(button){
+        button.addEventListener('click', async function(){
+          if(button.disabled)return;
+          if(!window.confirm('仅在当前有效授权路径内，对这个页面创建一次单页补采任务？'))return;
+          button.disabled=true;
+          try{
+            const response=await fetch(button.dataset.endpoint,{
+              method:'POST',
+              headers:{'Content-Type':'application/json','X-CSRFToken':button.dataset.csrf},
+              credentials:'same-origin',
+              body:JSON.stringify({url:button.dataset.url})
+            });
+            const payload=await response.json();
+            if(!response.ok||!payload.ok)throw new Error(payload.error||'创建补采任务失败');
+            button.textContent='已加入采集队列';
+          }catch(error){
+            window.alert(error.message||'创建补采任务失败');
+            button.disabled=false;
+          }
+        });
+      });
+    })();
+    </script>
     {% endif %}
     {% set next_run = next_plan.get('suggested_next_run', {}) %}
     {% if next_run.get('max_pages') or next_run.get('max_depth') %}
