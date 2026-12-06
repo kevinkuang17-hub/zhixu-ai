@@ -1267,7 +1267,7 @@ async def _state_snapshot(page, label: str, state_key: str) -> dict:
         });
       return {
         state_label: label, state_key: stateKey, url: location.href,
-        dialogs: dialogs, tabs: tabs, tab_panels: tabPanels,
+        dialogs: dialogs, tabs: tabs, tab_panels:tabPanels,
         expanded: expanded, headings: headings, links: links
       };
     }""", {"label": label, "stateKey": state_key})
