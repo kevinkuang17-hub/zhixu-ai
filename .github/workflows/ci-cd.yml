@@ -310,6 +310,7 @@ jobs:
 
           # Simulate a pre-Batch-WSI-v4 database and verify the capture queue migration twice.
           with engine.begin() as conn:
+              conn.exec_driver_sql("DROP TABLE IF EXISTS zhixu_website_capture_mapping")
               conn.exec_driver_sql("DROP TABLE IF EXISTS zhixu_website_capture_page")
               conn.exec_driver_sql("DROP TABLE IF EXISTS zhixu_website_capture_job")
               conn.exec_driver_sql("DROP TABLE IF EXISTS zhixu_website_capture_target")
