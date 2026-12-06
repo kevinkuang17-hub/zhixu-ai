@@ -120,3 +120,7 @@
 - 新增测试 `test_reference_capture_queues_observed_spa_routes_through_authorized_frontier`。
 - 相关提交：`f6d7f3b37cb2437eade032824f63190825effc4f`、`ff854d9432d384fb6c82db099a22b88cb8ffe120`、`671109e7665d088db5b74d4719511a430fb28fec`；等待最新 CI 完成后更新验收状态。
 
+### 2026-12-06 CI 回归处理
+- CI run `47655372414`：MySQL 8 schema 通过；源码测试 590 项中 589 项通过、1 项失败（1 项跳过）。唯一失败为断点续采测试仍查找旧的 `enqueue_discovered(target)` 字符串，与新的来源标记入队逻辑不一致。
+- 已提交 `a4300bf846b556aad0c2d6050dbaf8ff3d3cddbd`，将断点测试改为验证通用入队调用、来源标记及 SPA 路由队列证据；最新 CI run `47655607437` 正在执行，尚未宣告通过。
+
