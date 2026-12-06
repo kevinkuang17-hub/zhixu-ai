@@ -133,6 +133,12 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("db.session.commit()", block)
         self.assertIn("worker_id='chrome-extension'", block)
         self.assertIn("metadata_json=json.dumps(metadata, ensure_ascii=False)", block)
+        self.assertIn("engineering_task_key = 'WSI-DATA-'", block)
+        self.assertIn("ZhixuEngineeringTask.query.filter_by", block)
+        self.assertIn("module_id='website_intelligence'", block)
+        self.assertIn("status='proposed'", block)
+        self.assertIn("db.session.add(ZhixuEngineeringTask(", block)
+        self.assertIn("处理要求：研发人员需在知序 AI 中确认对应目标页面", block)
 
     def test_extension_uses_system_managed_site_scope_and_default_capture_mode(self):
         popup = (ROOT / "chrome-extension" / "website-intelligence" / "popup.html").read_text(encoding="utf-8")
