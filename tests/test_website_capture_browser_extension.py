@@ -1,5 +1,6 @@
 import json
 import re
+import subprocess
 import unittest
 import tempfile
 from pathlib import Path
@@ -1005,6 +1006,45 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertNotIn("宠物与成长", labels)
         self.assertNotIn("教师与班级管理", labels)
 
+
+    def test_authenticated_extension_preserves_safe_spa_hash_routes(self):
+        background = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
+        sensitive = re.search(r"const WSI_SENSITIVE_KEY=.*?;", background).group(0)
+        start = background.index("function wsiHasRecordIdPath(")
+        end = background.index("\nfunction wsiInScope", start)
+        normalizer = background[start:end]
+        script = sensitive + "\\n" + normalizer + "\\n" + """
+const origin = "https://example.test";
+const inputs = [
+  "https://example.test/#/pets",
+  "https://example.test/#/shop",
+  "https://example.test/#!/dashboard",
+  "https://example.test/#/pets?tab=gallery&access_token=secret",
+  "https://example.test/help#faq",
+  "https://example.test/#/users/12345",
+  "https://example.test/app?session=secret#/pets?tab=archive&csrf=hidden"
+];
+console.log(JSON.stringify(inputs.map(value => wsiNormalizeUrl(value, origin))));
+"""
+        result = subprocess.run(["node", "-e", script], check=True, capture_output=True, text=True)
+        normalized = json.loads(result.stdout)
+        self.assertEqual("https://example.test/#/pets", normalized[0])
+        self.assertEqual("https://example.test/#/shop", normalized[1])
+        self.assertEqual("https://example.test/#!/dashboard", normalized[2])
+        self.assertEqual("https://example.test/#/pets?tab=gallery", normalized[3])
+        self.assertEqual("https://example.test/help", normalized[4])
+        self.assertIsNone(normalized[5])
+        self.assertEqual("https://example.test/app#/pets?tab=archive", normalized[6])
+        self.assertNotIn("secret", result.stdout)
+        self.assertNotIn("hidden", result.stdout)
+
+    def test_extension_admin_instructions_describe_login_session_multi_page_capture(self):
+        source = (ROOT / "templates" / "zhixu" / "website_intelligence.html").read_text(encoding="utf-8")
+        self.assertIn("登录态后台多页面采集", source)
+        self.assertIn("最多 20 页、深度 3", source)
+        self.assertNotIn("当前扩展版本采集当前标签页", source)
+        self.assertNotIn("自动递归导航采集属于后续增强", source)
+        self.assertIn("不截图", source)
 
     def test_extension_crawls_only_server_authorized_same_origin_paths(self):
         popup = (ROOT / "chrome-extension" / "website-intelligence" / "popup.js").read_text(encoding="utf-8")
