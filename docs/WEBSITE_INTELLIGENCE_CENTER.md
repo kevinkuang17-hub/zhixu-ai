@@ -324,3 +324,13 @@ Retry alarms are one-shot. This preserves the intended 30/60/120-second bounded 
 - A read-only merged evidence view unions observed list evidence and fills previously absent scalar/dictionary evidence. It reports resolved and remaining evidence dimensions without rewriting either historical MySQL page row or original manifest.
 - The deploy script applies v7 after the existing v4–v6 migrations; CI syntax checks the new migration and contract tests cover lineage, summary rendering, and the prior stale-variable correction.
 - The merge is an evidence aggregation aid, not proof of semantic completeness or design acceptance. Human review and live deployment verification remain required.
+
+
+### 2026-12-06 WSI-49 — visible DOM layout tree and computed style evidence
+
+- Both the reference-site Playwright collector and the logged-in Chrome extension capture a bounded visible DOM inventory with per-snapshot node indexes and parent indexes.
+- Each node includes viewport bounds, display/position, flex/grid configuration, spacing/alignment/overflow, typography, foreground/background, borders, radius and shadow. Text and labels remain redacted and bounded; no form values, cookies, storage, or page scripts are collected.
+- The server reconstructs the hierarchy from validated DOM metadata; for browser-extension captures, the server derives the tree itself rather than trusting a client-provided derived tree.
+- Capture results show page archetypes and a compact layout-tree preview.
+- Node count is capped at 180 per page. This is a structural snapshot, not a full CSS source export or a guarantee that every off-screen/hidden component has been observed.
+- Unit/contract coverage added for hierarchy reconstruction, computed styles, extension metadata, and result rendering. Live deployment and real-site verification remain pending.
