@@ -131,3 +131,9 @@
 - 相关提交：`e0f71bd102ca81b4a04212f0dcde564bec544ff9`、`fc369c3aa1b2001d94f7e27742d36ca66b962517`、`8a0e950c4084e9ef08c1f8d878f2a0a55b97355f`、`46c5acc9ca27a26dc1e6991c8db7afb10a9c9fa7`。
 - CI run `47655970264` 对应测试提交 `8a0e950c4084e9ef08c1f8d878f2a0a55b97355f`，当前正在运行；类型守卫追加提交后仍需以其最新 CI 结果为准。
 
+### 2026-12-06 自动分析闭环单元测试补强
+- 为纯函数 `build_auto_engineering_tasks` 增加确定性与证据边界测试：同一采集输入生成稳定任务键；仅将可用页面用于结构摘要；未完成/需登录页面生成覆盖率复核任务；明确禁止将参考站点功能直接认定为目标产品缺失。
+- 为 `evaluate_feature_gap_resolution` 增加部分解决与证据质量不足测试：只对 reference/target 均为 usable 的页面比较；部分匹配必须返回 found/remaining 清单；低质量页面必须返回 inconclusive，不得误报已解决。
+- 新增测试：`test_auto_engineering_tasks_are_evidence_backed_and_deterministic`、`test_feature_gap_resolution_requires_usable_evidence_and_reports_partial_state`。
+- 提交：`6a9785d5290f1e7114d1783e7c1c3155b1d7199f`、`a0d953d39458e17081a374a1dd516fbffcdc0ab6`。CI run `47656449237` 正在执行，待最终结果确认。
+
