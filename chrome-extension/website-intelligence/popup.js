@@ -37,7 +37,8 @@ $("capture").addEventListener("click",async()=>{
     });
     if(!result||!result.ok)throw new Error(result&&result.error||"页面采集失败");
     $("status").textContent="页面数据已提交后台。\n采集记录："+(result.job_key||"已创建")+
-      "\n后台将负责创建后续分析、比对和研发任务。";
+      (result.engineering_task_key?"\n后台研发待办："+result.engineering_task_key:"")+
+      "\n任务已由知序 AI 后台自动登记。";
   }catch(e){$("status").textContent="采集失败："+(e&&e.message||String(e));}
   finally{$("capture").disabled=false;}
 });
