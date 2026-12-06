@@ -270,6 +270,7 @@ class ZhixuWebsiteCaptureJob(db.Model):
         db.Index('ix_zhixu_wsi_job_status_created', 'status', 'created_at'),
         db.Index('ix_zhixu_wsi_job_target_created', 'target_id', 'created_at'),
         db.Index('ix_zhixu_wsi_job_queue_ready', 'status', 'next_attempt_at', 'created_at'),
+        db.Index('ix_zhixu_wsi_job_parent', 'parent_job_id', 'created_at'),
     )
     id = db.Column(db.BigInteger, primary_key=True)
     job_key = db.Column(db.String(40), nullable=False, unique=True)
@@ -287,7 +288,7 @@ class ZhixuWebsiteCaptureJob(db.Model):
     trigger_type = db.Column(db.String(20), nullable=False, default='manual', index=True)
     parent_job_id = db.Column(
         db.BigInteger, db.ForeignKey('zhixu_website_capture_job.id', ondelete='SET NULL'),
-        nullable=True, index=True
+        nullable=True
     )
     parent_job = db.relationship(
         'ZhixuWebsiteCaptureJob', remote_side='ZhixuWebsiteCaptureJob.id',
