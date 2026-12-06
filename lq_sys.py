@@ -4338,6 +4338,40 @@ def website_intelligence_crawl_group_page(crawl_group):
     pages.sort(key=lambda item: (item['sequence'], item['depth'], item['id']))
     if not pages:
         abort(404)
+
+    # Include both the root capture job (identified by its persisted page
+    # metadata) and every backend-created child task (identified by group key).
+    # This makes the report a batch view, not merely a list of successful pages.
+    group_prefix = 'X' + crawl_group + '-'
+    page_job_ids = db.session.query(
+        ZhixuWebsiteCapturePage.job_id
+    ).filter(
+        ZhixuWebsiteCapturePage.metadata_json.like('%' + marker + '%')
+    ).subquery()
+    batch_job_rows = db.session.query(
+        ZhixuWebsiteCaptureJob.status,
+        func.count(ZhixuWebsiteCaptureJob.id),
+    ).filter(
+        or_(
+            ZhixuWebsiteCaptureJob.job_key.like(group_prefix + '%'),
+            ZhixuWebsiteCaptureJob.id.in_(page_job_ids),
+        )
+    ).group_by(ZhixuWebsiteCaptureJob.status).all()
+    batch_status_counts = {
+        str(status or 'unknown'): int(count or 0)
+        for status, count in batch_job_rows
+    }
+    batch_total = sum(batch_status_counts.values())
+    batch_summary = {
+        'total': batch_total,
+        'discovered': batch_total,
+        'queued': batch_status_counts.get('queued', 0),
+        'running': batch_status_counts.get('running', 0),
+        'succeeded': batch_status_counts.get('succeeded', 0),
+        'failed': batch_status_counts.get('failed', 0),
+        'cancelled': batch_status_counts.get('cancelled', 0),
+        'pending': batch_status_counts.get('queued', 0) + batch_status_counts.get('running', 0),
+    }
     evidence_totals = {
         key: sum(page['evidence'][key] for page in pages)
         for key in (
@@ -4356,6 +4390,7 @@ def website_intelligence_crawl_group_page(crawl_group):
         depth_count=max((item['depth'] for item in pages), default=0),
         evidence_totals=evidence_totals,
         status_counts=status_counts,
+        batch_summary=batch_summary,
     )
 
 
