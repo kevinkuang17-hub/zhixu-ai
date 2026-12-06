@@ -4412,6 +4412,7 @@ def website_intelligence_results_page(job_id):
             'navigation': 'navigation', 'controls': 'controls',
             'assets': 'asset_metadata', 'links': 'links',
             'design_tokens': 'design_tokens', 'layout_tree': 'layout_tree',
+            'responsive_layout': 'responsive_layout',
             'content_modules': 'content_modules',
         }
         for original_page in rows:
