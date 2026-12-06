@@ -1495,12 +1495,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("parts.length<6", source)
         self.assertIn(".slice(0,1000)", source)
 
-
-
-if __name__ == "__main__":
-    unittest.main()
-
-    def test_job_intake_serializes_target_and_reuses_identical_active_request(self):
+def test_job_intake_serializes_target_and_reuses_identical_active_request(self):
         source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
         start = source.index("def website_intelligence_jobs_api")
         end = source.index("@app.route('/api/admin/website-intelligence/jobs/batch'", start)
@@ -1513,3 +1508,8 @@ if __name__ == "__main__":
         self.assertIn("相同采集请求已在队列中或正在执行", block)
         self.assertIn("row = ZhixuWebsiteCaptureJob(", block)
         self.assertLess(block.index("duplicate=True"), block.index("row = ZhixuWebsiteCaptureJob("))
+
+
+
+if __name__ == "__main__":
+    unittest.main()
