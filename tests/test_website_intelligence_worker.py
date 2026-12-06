@@ -8,6 +8,43 @@ from tools import zhixu_website_worker as worker
 
 
 class WebsiteIntelligenceWorkerTests(unittest.TestCase):
+    def test_layout_tree_reconstructs_visible_dom_hierarchy_and_style_evidence(self):
+        tree = capture._derive_layout_tree({
+            "dom_elements": [
+                {
+                    "node_index": 0, "parent_index": -1, "tag": "main",
+                    "class_hint": "page-shell", "bounds": {"x": 0, "y": 0, "width": 1200, "height": 900},
+                    "layout": {"display": "grid", "grid_template_columns": "240px 1fr", "gap": "24px"},
+                    "visual": {"background_color": "rgb(255, 255, 255)", "font_family": "Inter"},
+                },
+                {
+                    "node_index": 1, "parent_index": 0, "tag": "section",
+                    "text": "宠物成长档案", "bounds": {"x": 260, "y": 20, "width": 900, "height": 700},
+                    "layout": {"display": "flex", "flex_direction": "column"},
+                    "visual": {"font_size": "16px"},
+                },
+                {
+                    "node_index": 2, "parent_index": 1, "tag": "button",
+                    "role": "button", "label": "查看记录", "interactive": True,
+                    "bounds": {"x": 300, "y": 80, "width": 120, "height": 40},
+                    "layout": {"display": "inline-flex"},
+                    "visual": {"border_radius": "8px"},
+                },
+            ]
+        })
+        self.assertEqual("visible_dom_layout_tree_v1", tree["schema"])
+        self.assertEqual(3, tree["node_count"])
+        self.assertEqual(1, tree["root_count"])
+        root = tree["nodes"][0]
+        self.assertEqual("main", root["tag"])
+        self.assertEqual("grid", root["layout"]["display"])
+        self.assertEqual("24px", root["layout"]["gap"])
+        self.assertEqual("section", root["children"][0]["tag"])
+        control = root["children"][0]["children"][0]
+        self.assertEqual("查看记录", control["label"])
+        self.assertTrue(control["interactive"])
+        self.assertEqual("8px", control["visual"]["border_radius"])
+
     def test_worker_generates_site_mapping_and_coverage_tasks_from_full_site_evidence(self):
         tasks = worker.build_auto_engineering_tasks(
             {
