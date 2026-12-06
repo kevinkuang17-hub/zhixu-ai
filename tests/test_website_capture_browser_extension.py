@@ -148,11 +148,27 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
             "(metadata.get('scroll_capture') or {}).get('steps', 0)",
             "evidence_totals =",
             "status_counts =",
+            "group_prefix = 'X' + crawl_group + '-'",
+            "page_job_ids = db.session.query(",
+            "ZhixuWebsiteCaptureJob.job_key.like(group_prefix + '%')",
+            "batch_status_counts",
+            "'discovered': batch_total",
+            "'queued': batch_status_counts.get('queued', 0)",
+            "'running': batch_status_counts.get('running', 0)",
+            "'failed': batch_status_counts.get('failed', 0)",
+            "batch_summary=batch_summary",
         ):
             self.assertIn(token, route)
         for token in ("page.evidence.sections", "page.evidence.controls", "page.evidence.dialogs",
                       "page.evidence.assets", "evidence_totals.get('scroll_steps', 0)",
                       "不等于页面完整度或视觉验收通过"):
+            self.assertIn(token, template)
+        for token in (
+            "batch_summary.total", "batch_summary.queued",
+            "batch_summary.running", "batch_summary.succeeded",
+            "batch_summary.failed", "batch_summary.cancelled",
+            "batch_summary.pending",
+        ):
             self.assertIn(token, template)
         self.assertIn("page.referrer_url", template)
         self.assertIn("page.depth", template)
