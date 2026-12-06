@@ -4396,12 +4396,89 @@ def website_intelligence_results_page(job_id):
         ZhixuWebsiteCaptureJob.created_at.desc(),
         ZhixuWebsiteCaptureJob.id.desc()
     ).limit(50).all()
+    recapture_evidence_summary = []
+    if child_jobs and rows:
+        child_by_id = {item.id: item for item in child_jobs}
+        child_pages = ZhixuWebsiteCapturePage.query.filter(
+            ZhixuWebsiteCapturePage.job_id.in_(list(child_by_id))
+        ).order_by(
+            ZhixuWebsiteCapturePage.captured_at.desc(),
+            ZhixuWebsiteCapturePage.id.desc()
+        ).all()
+        latest_by_hash = {}
+        for child_page in child_pages:
+            latest_by_hash.setdefault(child_page.source_url_hash, child_page)
+        evidence_fields = {
+            'headings': 'headings', 'sections': 'sections',
+            'navigation': 'navigation', 'controls': 'controls',
+            'assets': 'asset_metadata', 'links': 'links',
+            'design_tokens': 'design_tokens', 'content_modules': 'content_modules',
+        }
+        for original_page in rows:
+            recaptured_page = latest_by_hash.get(original_page.source_url_hash)
+            if recaptured_page is None:
+                continue
+            try:
+                original_metadata = json.loads(original_page.metadata_json or '{}')
+                if not isinstance(original_metadata, dict):
+                    original_metadata = {}
+            except (TypeError, ValueError):
+                original_metadata = {}
+            try:
+                recaptured_metadata = json.loads(recaptured_page.metadata_json or '{}')
+                if not isinstance(recaptured_metadata, dict):
+                    recaptured_metadata = {}
+            except (TypeError, ValueError):
+                recaptured_metadata = {}
+            merged_metadata = dict(original_metadata)
+            for field, metadata_key in evidence_fields.items():
+                before_value = original_metadata.get(metadata_key)
+                after_value = recaptured_metadata.get(metadata_key)
+                if isinstance(before_value, list) or isinstance(after_value, list):
+                    merged = []
+                    seen = set()
+                    for item in (before_value if isinstance(before_value, list) else []) + (after_value if isinstance(after_value, list) else []):
+                        try:
+                            marker = json.dumps(item, ensure_ascii=False, sort_keys=True)
+                        except (TypeError, ValueError):
+                            continue
+                        if marker not in seen:
+                            seen.add(marker)
+                            merged.append(item)
+                    if merged:
+                        merged_metadata[metadata_key] = merged
+                elif after_value and not before_value:
+                    merged_metadata[metadata_key] = after_value
+            before_missing = [
+                field for field, key in evidence_fields.items()
+                if not original_metadata.get(key)
+            ]
+            after_missing = [
+                field for field, key in evidence_fields.items()
+                if not merged_metadata.get(key)
+            ]
+            child_job = child_by_id.get(recaptured_page.job_id)
+            recapture_evidence_summary.append({
+                'title': original_page.page_title or '未命名页面',
+                'url': original_page.source_url,
+                'job_id': child_job.id if child_job else None,
+                'job_key': child_job.job_key if child_job else '',
+                'job_status': child_job.status if child_job else 'unknown',
+                'before_missing': before_missing,
+                'resolved': [field for field in before_missing if field not in after_missing],
+                'remaining': after_missing,
+                'merged_counts': {
+                    field: len(merged_metadata.get(key) or []) if isinstance(merged_metadata.get(key), list) else (1 if merged_metadata.get(key) else 0)
+                    for field, key in evidence_fields.items()
+                },
+            })
     parent_job_payload = _wsi_job_payload(job.parent_job) if getattr(job, 'parent_job', None) else None
     return render_template(
         'zhixu/website_intelligence_results.html',
         brand=get_brand(), job=_wsi_job_payload(job), pages=pages,
         child_jobs=[_wsi_job_payload(item) for item in child_jobs],
         parent_job=parent_job_payload,
+        recapture_evidence_summary=recapture_evidence_summary,
         manifest_available=manifest_available,
         development_tasks_available=development_tasks_available,
         feature_gap_available=feature_gap_available,
