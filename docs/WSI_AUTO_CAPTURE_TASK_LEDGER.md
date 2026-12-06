@@ -550,3 +550,12 @@ The user should not have to write a natural-language collection brief for ordina
 - Each tree entry links to its original capture result record. The page is read-only and does not revisit the reference site or widen authorization.
 - Individual result pages expose a link to the complete crawl group when crawl lineage metadata is present.
 - Added regression coverage for admin authorization, group scoping, hierarchy ordering and UI links. Live MySQL/admin acceptance remains pending.
+
+
+## WSI-41 batch — explicit recursive capture stop control (2026-12-06)
+
+- Added an explicit stop command to the extension background worker and popup UI.
+- Manual stop marks the local crawl state as stopped, clears the recurring alarm and closes the hidden crawl tab; already submitted MySQL page evidence remains intact.
+- Corrected popup copy to describe the authenticated recursive workflow rather than implying only current-page capture.
+- Updated extension package version to 1.0.991 and added regression checks for stop messaging and UI presence.
+- CI and browser runtime acceptance remain pending.
