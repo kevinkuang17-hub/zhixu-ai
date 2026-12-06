@@ -883,7 +883,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
             'route_event.get("to")',
             'route_path.startswith("/")',
             'route_path.startswith("//")',
-            'urlunparse((\n                        route_base.scheme, route_base.netloc, route_path',
+            'spa_route_event_url(url, route_event)',
             'discovered_links.append({',
             '"source": "spa_runtime"',
             'enqueue_discovered(\n                            target, depth + 1, url, source',
