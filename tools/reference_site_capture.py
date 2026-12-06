@@ -3030,6 +3030,11 @@ async def collect(args):
                             target, depth + 1, url, source
                         ) and source == "spa_runtime":
                             observed["spa_route_transitions"]["queued_route_count"] += 1
+                # Rewrite the page artifact after frontier decisions so it matches
+                # the enriched manifest record, including the queued route count.
+                (out / f"{filename}.json").write_text(
+                    json.dumps(observed, ensure_ascii=False, indent=2), encoding="utf-8"
+                )
                 # Persist the page record and all links it discovered as one checkpoint.
                 report_progress(url)
             except CaptureCancelled:
