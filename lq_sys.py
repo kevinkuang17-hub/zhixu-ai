@@ -4362,15 +4362,32 @@ def website_intelligence_crawl_group_page(crawl_group):
         for status, count in batch_job_rows
     }
     batch_total = sum(batch_status_counts.values())
+    batch_pending = batch_status_counts.get('queued', 0) + batch_status_counts.get('running', 0)
+    batch_succeeded = batch_status_counts.get('succeeded', 0)
+    batch_failed = batch_status_counts.get('failed', 0)
+    batch_cancelled = batch_status_counts.get('cancelled', 0)
+    if batch_pending:
+        batch_overall_status = 'running' if batch_status_counts.get('running', 0) else 'queued'
+    elif batch_failed and (batch_succeeded or batch_cancelled):
+        batch_overall_status = 'partial'
+    elif batch_failed:
+        batch_overall_status = 'failed'
+    elif batch_cancelled and batch_succeeded:
+        batch_overall_status = 'partial'
+    elif batch_cancelled:
+        batch_overall_status = 'cancelled'
+    else:
+        batch_overall_status = 'succeeded'
     batch_summary = {
         'total': batch_total,
         'discovered': batch_total,
         'queued': batch_status_counts.get('queued', 0),
         'running': batch_status_counts.get('running', 0),
-        'succeeded': batch_status_counts.get('succeeded', 0),
-        'failed': batch_status_counts.get('failed', 0),
-        'cancelled': batch_status_counts.get('cancelled', 0),
-        'pending': batch_status_counts.get('queued', 0) + batch_status_counts.get('running', 0),
+        'succeeded': batch_succeeded,
+        'failed': batch_failed,
+        'cancelled': batch_cancelled,
+        'pending': batch_pending,
+        'overall_status': batch_overall_status,
     }
     evidence_totals = {
         key: sum(page['evidence'][key] for page in pages)
