@@ -55,6 +55,44 @@ class WebsiteIntelligenceWorkerTests(unittest.TestCase):
         self.assertTrue(diff["changed"][0]["layout_changed"])
         self.assertNotEqual(diff["changed"][0]["old_layout_signature"], diff["changed"][0]["new_layout_signature"])
 
+    def test_responsive_layout_summary_detects_overflow_and_cross_viewport_changes(self):
+        snapshots = [
+            {
+                "viewport": {"width": 1440, "height": 900},
+                "horizontal_overflow": False,
+                "components": [{
+                    "node_index": 0, "tag": "main", "class_hint": "page-shell",
+                    "display": "grid", "flex_direction": "row",
+                    "grid_template_columns": "240px 1fr", "gap": "24px",
+                }],
+            },
+            {
+                "viewport": {"width": 768, "height": 1024},
+                "horizontal_overflow": False,
+                "components": [{
+                    "node_index": 0, "tag": "main", "class_hint": "page-shell",
+                    "display": "grid", "flex_direction": "row",
+                    "grid_template_columns": "180px 1fr", "gap": "16px",
+                }],
+            },
+            {
+                "viewport": {"width": 390, "height": 844},
+                "horizontal_overflow": True,
+                "components": [{
+                    "node_index": 0, "tag": "main", "class_hint": "page-shell",
+                    "display": "block", "flex_direction": "row",
+                    "grid_template_columns": "none", "gap": "0px",
+                }],
+            },
+        ]
+        summary = capture._summarize_responsive_snapshots(snapshots)
+        self.assertEqual("responsive_layout_observation_v1", summary["schema"])
+        self.assertEqual([390, 768, 1440], summary["observed_widths"])
+        self.assertTrue(summary["overflow_detected"])
+        self.assertEqual([390], summary["horizontal_overflow_widths"])
+        self.assertEqual(1, summary["layout_change_component_count"])
+        self.assertTrue(summary["complete"])
+
     def test_layout_tree_reconstructs_visible_dom_hierarchy_and_style_evidence(self):
         tree = capture._derive_layout_tree({
             "dom_elements": [
@@ -363,6 +401,15 @@ class WebsiteIntelligenceWorkerTests(unittest.TestCase):
                                 "layout": {"display": "flex"}, "children": [],
                             }],
                         }]},
+                        "responsive_layout": {
+                            "snapshots": [{"viewport": {"width": 1440}}, {"viewport": {"width": 390}}],
+                            "summary": {
+                                "overflow_detected": True,
+                                "horizontal_overflow_widths": [390],
+                                "observed_widths": [390, 1440],
+                                "layout_change_component_count": 2,
+                            },
+                        },
                     },
                     {
                         "access_status": "captured",
@@ -400,6 +447,13 @@ class WebsiteIntelligenceWorkerTests(unittest.TestCase):
         self.assertEqual(2, layout_summary["node_count"])
         self.assertEqual(1, layout_summary["grid_node_count"])
         self.assertEqual(1, layout_summary["flex_node_count"])
+        responsive_coverage = report["quality"]["evidence_coverage"]["responsive_layout"]
+        self.assertEqual(1, responsive_coverage["pages_with_evidence"])
+        responsive_summary = report["site_structure"]["responsive_layout_summary"]
+        self.assertEqual(1, responsive_summary["pages_with_responsive_observations"])
+        self.assertEqual(1, responsive_summary["pages_with_horizontal_overflow"])
+        self.assertEqual([390, 1440], responsive_summary["observed_widths"])
+        self.assertEqual(2, responsive_summary["layout_change_component_count"])
 
     def test_capture_plan_never_recommends_bypassing_robots_or_authorization_scope(self):
         report = worker.build_capture_report(
