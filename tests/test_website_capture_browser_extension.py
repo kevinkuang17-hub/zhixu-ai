@@ -835,6 +835,22 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         for token in ("spa_runtime:spaRuntime", "hash_router", "history_or_attribute_router", "framework_evidence", "app_mount_detected"):
             self.assertIn(token, source)
 
+    def test_reference_capture_observes_spa_history_transitions_without_executing_controls(self):
+        source = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
+        for token in (
+            "context.add_init_script",
+            "__zhixuWsiRouteObserverInstalled",
+            "__zhixuWsiRouteEvents",
+            "history[method]",
+            "popstate",
+            "hashchange",
+            "spa_route_transitions",
+            "events:(window.__zhixuWsiRouteEvents || []).slice(0,100)",
+        ):
+            self.assertIn(token, source)
+        self.assertIn("url.hash.split('?')[0]", source)
+        self.assertNotIn("document.querySelector('button').click()", source)
+
 
         from tools.reference_site_capture import _detect_authentication_wall
         login = _detect_authentication_wall(
