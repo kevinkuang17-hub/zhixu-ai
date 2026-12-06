@@ -37,11 +37,11 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
             "portalGetCaptureScope(state.scope.origin)",
             "wsiUrlAllowed(item.url,liveScope)",
             "wsiIdempotencyKey", "zhixu-wsi-start-crawl",
-            "chrome.permissions.request",
         ):
             self.assertIn(token, background)
         for token in ("zhixu-wsi-start-crawl", "demo_data_confirmed:true", "authorization_confirmed:true"):
             self.assertIn(token, popup)
+        self.assertIn("chrome.permissions.request", popup)
         self.assertIn("登录态递归采集 v1.0.988", readme)
         self.assertIn("每一页开始前重新查询授权状态", readme)
         self.assertNotIn("chrome.cookies", background)
