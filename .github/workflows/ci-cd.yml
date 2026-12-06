@@ -490,6 +490,46 @@ jobs:
               "Expired running lease must be recoverable by another MySQL worker"
           )
           assert recovered["attempt_count"] == 2, "Lease recovery must increment attempt_count"
+          # A revoked target must cancel queued work before any worker can claim it.
+          with engine.begin() as conn:
+              revoked_target_result = conn.execute(text("""
+                  INSERT INTO zhixu_website_capture_target (
+                      origin, path_prefixes_json, authorization_note, authorization_expires_at,
+                      is_active, is_deleted, monitor_enabled, created_by_id, created_at, updated_at
+                  ) VALUES (
+                      'https://revoked-ci.example.com', '["/"]',
+                      'CI synthetic site owner authorization', NULL,
+                      0, 0, 0, :user_id, :now, :now
+                  )
+              """), {"user_id": queue_user_id, "now": queue_now})
+              revoked_target_id = int(revoked_target_result.lastrowid)
+              conn.execute(text("""
+                  INSERT INTO zhixu_website_capture_job (
+                      job_key, target_id, created_by_id, start_url, path_prefixes_json,
+                      max_pages, max_depth, probe_interactions, screenshots_enabled,
+                      demo_data_confirmed, capture_modules_json, trigger_type, status,
+                      progress_total, progress_completed, attempt_count, created_at, updated_at
+                  ) VALUES (
+                      'WSI-MYSQL-REVOKED-CI', :target_id, :user_id,
+                      'https://revoked-ci.example.com/', '["/"]',
+                      10, 2, 0, 0, 1, '["auto"]', 'manual', 'queued',
+                      0, 0, 0, :now, :now
+                  )
+              """), {"target_id": revoked_target_id, "user_id": queue_user_id, "now": queue_now})
+          revoked_claim = claim_next_job(engine, "mysql-worker-revoked", queue_now)
+          assert revoked_claim is None, "Worker must not claim a job after target authorization is revoked"
+          with engine.connect() as conn:
+              revoked_job = conn.execute(text("""
+                  SELECT status, error_code FROM zhixu_website_capture_job
+                   WHERE job_key = 'WSI-MYSQL-REVOKED-CI'
+              """)).mappings().one()
+          assert revoked_job["status"] == "cancelled"
+          assert revoked_job["error_code"] == "authorization_unavailable"
+          with engine.begin() as conn:
+              conn.execute(text("DELETE FROM zhixu_website_capture_job WHERE target_id = :target_id"),
+                           {"target_id": revoked_target_id})
+              conn.execute(text("DELETE FROM zhixu_website_capture_target WHERE id = :target_id"),
+                           {"target_id": revoked_target_id})
           with engine.begin() as conn:
               conn.execute(text("DELETE FROM zhixu_website_capture_job WHERE target_id = :target_id"),
                            {"target_id": queue_target_id})
