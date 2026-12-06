@@ -68,3 +68,12 @@ The authenticated page inventory records visible and hidden dialog/modal/menu co
 ### 递归采集退避修正 v1.0.994
 
 重试使用一次性 Chrome alarm，而不是固定周期 alarm，确保第二、第三次失败后的 60 秒与 120 秒退避不会被 30 秒周期唤醒提前打断。
+
+## Backend-owned queue update (WSI-55)
+
+- The extension no longer discovers, sorts, or enqueues child page URLs. It submits the explicitly authorized start page once, then asks the backend for the next page task in the same crawl group.
+- The backend creates bounded child jobs from observed, normalized same-origin links within the registered path allowlist. The extension navigates only to the URL returned by the claim API and submits evidence with the claimed task key.
+- Local extension storage contains session/resume metadata only; its legacy queue field is empty and is not the source of page work. Backend MySQL jobs are authoritative for discovery, deduplication, ordering, retries, and completion.
+- The extension checks the active site scope before processing each claimed task. The server independently validates authorization, task lease, task key, crawl group, depth, and normalized URL on submission.
+- The popup's start/stop controls remain as the explicit user consent and stop mechanism. It cannot add origins or widen administrator path scopes.
+- No screenshot, cookie, browser storage, password, or form input values are submitted by this adapter.

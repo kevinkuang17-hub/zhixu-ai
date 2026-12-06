@@ -40,35 +40,33 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("zhixu-ai-website-intelligence-extension-v" + package_version + ".zip", workflow)
         self.assertNotIn("zhixu-ai-website-intelligence-extension-v1.0.987.zip", workflow)
 
-    def test_authenticated_recursive_capture_is_bounded_scoped_and_resumable(self):
+    def test_authenticated_capture_consumes_backend_owned_bounded_queue(self):
         manifest = json.loads((ROOT / "chrome-extension/website-intelligence/manifest.json").read_text(encoding="utf-8"))
         background = (ROOT / "chrome-extension/website-intelligence/background.js").read_text(encoding="utf-8")
         popup = (ROOT / "chrome-extension/website-intelligence/popup.js").read_text(encoding="utf-8")
         popup_html = (ROOT / "chrome-extension/website-intelligence/popup.html").read_text(encoding="utf-8")
-        readme = (ROOT / "chrome-extension/website-intelligence/README.md").read_text(encoding="utf-8")
         self.assertIn("storage", manifest["permissions"])
         self.assertIn("alarms", manifest["permissions"])
         for token in (
             "wsiStartAuthenticatedCrawl", "wsiProcessNextCrawlPage",
             "chrome.storage.local", "chrome.alarms.onAlarm",
-            "max_pages:Math.min(20", "max_depth:3",
+            "const maxPages=Math.min(20", "const maxDepth=3",
             "portalGetCaptureScope(state.scope.origin)",
-            "wsiUrlAllowed(item.url,liveScope)",
+            "portalClaimBrowserTask(state.session_id)",
+            "task_key:task.job_key", "task.crawl_group",
+            "queue:[],visited:[startUrl]",
+            "await portalPost(startPage,{idempotency_key:",
             "wsiIdempotencyKey", "zhixu-wsi-start-crawl",
             "wsiStopAuthenticatedCrawl", "zhixu-wsi-stop-crawl",
-            "state.inflight=item", "if(state.inflight)", "chrome.runtime.onStartup",
-            "failedItem.attempts", "attempts<=3", "state.retry_count",
-            "Math.min(2,0.5*Math.pow(2,attempts-1))",
-            "same session/url idempotency key",
-            "const startUrl=startPage&&startPage.source_url",
-            "chrome.runtime.onStartup", "chrome.tabs.create({url:\"about:blank\",active:false})",
+            "chrome.runtime.onStartup",
         ):
             self.assertIn(token, background)
-        retry_start = background.index("failedItem.attempts")
-        retry_end = background.index("}else{", retry_start)
-        retry_block = background[retry_start:retry_end]
-        self.assertIn("delayInMinutes:Math.min(2,0.5*Math.pow(2,attempts-1))", retry_block)
-        self.assertNotIn("periodInMinutes", retry_block)
+        process_start = background.index("async function wsiProcessNextCrawlPage")
+        process_end = background.index("async function wsiStopAuthenticatedCrawl", process_start)
+        process_block = background[process_start:process_end]
+        self.assertNotIn("state.queue.push", process_block)
+        self.assertNotIn("page.links", process_block)
+        self.assertNotIn("state.queue.shift", process_block)
         for token in ("zhixu-wsi-start-crawl", "demo_data_confirmed:true", "authorization_confirmed:true"):
             self.assertIn(token, popup)
         self.assertIn("chrome.permissions.request", popup)
@@ -76,8 +74,6 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("zhixu-wsi-stop-crawl", popup)
         self.assertIn("retry_count", popup)
         self.assertIn("last_error", popup)
-        self.assertIn("登录态递归采集 v1.0.994", readme)
-        self.assertIn("每一页开始前重新查询授权状态", readme)
         self.assertNotIn("chrome.cookies", background)
         self.assertNotIn("document.cookie", background)
         self.assertNotIn("localStorage", background)
@@ -291,7 +287,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         start = source.index("def website_intelligence_browser_capture_api")
         end = len(source)
         block = source[start:end]
-        self.assertIn("row = ZhixuWebsiteCaptureJob(", block)
+        self.assertIn("row = task_row or ZhixuWebsiteCaptureJob(", block)
         self.assertIn("page_row = ZhixuWebsiteCapturePage(", block)
         self.assertIn("db.session.commit()", block)
         self.assertIn("worker_id='chrome-extension'", block)
