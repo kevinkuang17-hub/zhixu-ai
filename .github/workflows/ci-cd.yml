@@ -29,7 +29,7 @@ jobs:
         run: python -m pip install --disable-pip-version-check Flask-SQLAlchemy Flask-Login PyMySQL Pillow
       - name: Python syntax check
         run: |
-          python -m py_compile zhixu_github_sync.py zhixu_job_lease.py zhixu_website_intelligence.py ops/migrations/20261203_engineering_management_v3.py ops/migrations/20261203_website_intelligence_v4.py ops/migrations/20261205_website_intelligence_v5.py
+          python -m py_compile zhixu_github_sync.py zhixu_job_lease.py zhixu_website_intelligence.py ops/migrations/20261203_engineering_management_v3.py ops/migrations/20261203_website_intelligence_v4.py ops/migrations/20261205_website_intelligence_v5.py ops/migrations/20261206_website_intelligence_v6.py
           python -m compileall -q lq_app.py ai_balance.py lockquiz_rules.py lq_*.py teacher_planner.py teacher_question_generator.py teacher_analytics.py grading_review.py zhixu_health.py tools crm_std ops
       - name: Validate Jinja templates
         run: |
@@ -346,6 +346,20 @@ jobs:
           assert any(index["name"] == "ix_zhixu_wsi_job_trigger"
                      for index in inspect(engine).get_indexes("zhixu_website_capture_job"))
           print("Website Intelligence MySQL 8 v5 monitoring migration OK; two consecutive runs are idempotent.")
+          migration_v6_spec = importlib.util.spec_from_file_location(
+              'zhixu_wsi_v6_migration', 'ops/migrations/20261206_website_intelligence_v6.py'
+          )
+          migration_v6_module = importlib.util.module_from_spec(migration_v6_spec)
+          migration_v6_spec.loader.exec_module(migration_v6_module)
+          migration_v6_module.upgrade(engine)
+          migration_v6_module.upgrade(engine)
+          wsi_mapping_columns = {c["name"] for c in inspect(engine).get_columns("zhixu_website_capture_mapping")}
+          assert {"source_job_id", "target_job_id", "source_page_id", "target_page_id",
+                  "note", "created_by_id", "updated_by_id"} <= wsi_mapping_columns
+          wsi_mapping_indexes = {i["name"] for i in inspect(engine).get_indexes("zhixu_website_capture_mapping")}
+          assert {"uq_zhixu_wsi_mapping_source_page", "uq_zhixu_wsi_mapping_target_page",
+                  "ix_zhixu_wsi_mapping_jobs"} <= wsi_mapping_indexes
+          print("Website Intelligence MySQL 8 v6 page mapping migration OK; two consecutive runs are idempotent.")
           # Exercise the real recurring scheduler and change-alert writer against MySQL 8.
           from datetime import datetime, timedelta
           from tools.zhixu_website_worker import schedule_due_monitor_jobs, record_monitor_result
