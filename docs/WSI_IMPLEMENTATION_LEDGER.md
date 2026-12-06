@@ -98,6 +98,8 @@
 - 提交 `225d522c7e4d591c87c594136d719fec66f8bca8` 修复批次总体状态测试的过期断言；CI run `47654349548` 全部必需源码、MySQL 8、Chrome、Windows、macOS、Linux 和构建产物检查通过，Release/Deploy 在 PR 检查中按条件跳过。
 - 提交 `d65064fd31cab23c94148883b890d532329b440f` 与 `5ca76402b5a71520a6feeffedce0332512ee1de7`：未知/未来任务状态不再被错误显示为“全部成功”；最新 CI run `47654683252` 的源码单测、MySQL 8、JS、扩展打包步骤已通过，跨平台构建仍在运行。
 - 批次报告只在所有任务状态均为已知且成功时显示“全部任务完成”；未知状态按部分完成处理，避免漏算新状态。
+- 新增 SPA History API 运行时观察：在授权页面加载前安装只读观察器，记录同源 `pushState`/`replaceState`/`popstate`/`hashchange` 路由转移；仅保存路径，不保存查询字符串；不点击控件、不提交表单。观察结果写入页面 `spa_route_transitions` 证据字段。
+- 新增回归测试 `test_reference_capture_observes_spa_history_transitions_without_executing_controls`；提交 `18188ebf0adf91f110a0b27241f1c8b1c27dd4ba`、`48bfb93ed94cc27cfb4bddcfceb7db4aa6fdb328`；待最新 CI 验证。
 
 ### 本次新增的批次报告规则
 - 批次总量同时包含根页面已持久化任务与后台创建的全部子任务。
