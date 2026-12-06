@@ -77,6 +77,29 @@ def normalize_discovery_url(url: str) -> str:
     return clean + "#" + hashbang_prefix + safe_route
 
 
+def spa_route_event_url(base_url: str, route_event: dict) -> str:
+    """Convert one observed same-origin SPA route event into a canonical crawl URL."""
+    if not isinstance(route_event, dict):
+        raise ValueError("invalid_spa_route_event")
+    route_path = str(route_event.get("to") or "").strip()
+    if (
+        not route_path.startswith("/")
+        or route_path.startswith("//")
+        or len(route_path) > 500
+        or any(ord(char) < 32 for char in route_path)
+        or "\\" in route_path
+    ):
+        raise ValueError("invalid_spa_route_path")
+    base = urlparse(base_url)
+    if base.scheme not in ("http", "https") or not base.netloc:
+        raise ValueError("invalid_spa_route_base")
+    candidate = urlunparse((base.scheme, base.netloc, route_path, "", "", ""))
+    canonical = normalize_discovery_url(candidate)
+    if origin(canonical) != origin(base_url):
+        raise ValueError("cross_origin_spa_route")
+    return canonical
+
+
 def redact_route_url(url: str) -> str:
     """Keep safe SPA route shape while masking likely record IDs and sensitive parameters."""
     clean = normalize_discovery_url(url)
@@ -1182,50 +1205,73 @@ def generate_development_tasks(
 
 
 async def _state_snapshot(page, label: str, state_key: str) -> dict:
+    """Capture visible dialog, tab and disclosure state after an explicitly safe probe."""
     return await page.evaluate("""({label, stateKey}) => {
-      const visible = el => !!(el.getClientRects().length &&
-        getComputedStyle(el).visibility !== 'hidden' &&
-        getComputedStyle(el).display !== 'none');
-      const text = el => ((el.innerText || el.getAttribute('aria-label') ||
-        el.getAttribute('title') || '').trim()).slice(0, 120);
-      const dialogs = [...document.querySelectorAll(
-        '[role="dialog"],[aria-modal="true"],.modal.show,[data-state="open"],'
-        '[data-radix-dialog-content],[data-state="open"][role="menu"],'
-        '[aria-modal="true"] [role="document"]'
-      )].filter(visible).slice(0, 20).map(el => ({
-        role: el.getAttribute('role'),
-        heading: text(el.querySelector('h1,h2,h3,h4,[role="heading"]')),
-        label: (el.getAttribute('aria-label') || el.getAttribute('aria-labelledby') || '').slice(0,120),
-        text_preview: (el.innerText || '').replace(/\\s+/g, ' ').trim().slice(0,500),
-        controls: [...el.querySelectorAll('button,[role="button"],[role="tab"],input,select,textarea')]
-          .filter(visible).slice(0,40).map(control => ({
-            tag:control.tagName.toLowerCase(),role:control.getAttribute('role'),
-            label:text(control),type:control.getAttribute('type'),
-            disabled:!!control.disabled,expanded:control.getAttribute('aria-expanded')
-          })),
-        link_count: el.querySelectorAll('a[href],[role="link"]').length,
-        bounds: (() => { const r=el.getBoundingClientRect(); return {
-          x:Math.round(r.x),y:Math.round(r.y),width:Math.round(r.width),height:Math.round(r.height)
-        }; })()
-      }));
-      const tabs = [...document.querySelectorAll('[role="tab"][aria-selected="true"]')]
-        .filter(visible).map(text).slice(0, 30);
-      const expanded = [...document.querySelectorAll('[aria-expanded="true"]')]
-        .filter(visible).map(text).slice(0, 30);
-      const tabPanels = [...document.querySelectorAll('[role="tabpanel"]')]
-        .filter(visible).slice(0, 40).map(el => ({
-          label: (el.getAttribute('aria-label') || '').slice(0, 120),
-          labelled_by: (el.getAttribute('aria-labelledby') || '').slice(0, 120),
+      const visible = function(el) {
+        if (!el || !el.getClientRects().length) return false;
+        const style = getComputedStyle(el);
+        return style.display !== 'none' && style.visibility !== 'hidden' &&
+          Number(style.opacity || 1) > 0;
+      };
+      const text = function(el) {
+        if (!el) return '';
+        return String(el.innerText || el.getAttribute('aria-label') ||
+          el.getAttribute('title') || '').trim().slice(0, 120);
+      };
+      const dialogs = Array.from(document.querySelectorAll(
+        '[role="dialog"],[aria-modal="true"],.modal.show,[data-state="open"],[data-radix-dialog-content]'
+      )).filter(visible).slice(0, 20).map(function(el) {
+        const rect = el.getBoundingClientRect();
+        return {
+          role: el.getAttribute('role'),
           heading: text(el.querySelector('h1,h2,h3,h4,[role="heading"]')),
-          child_count: el.children.length,
-          text_length: (el.innerText || '').trim().length,
-        }));
-      const headings = [...document.querySelectorAll('h1,h2,h3,[role="heading"]')]
-        .filter(visible).map(el => text(el)).filter(Boolean).slice(0, 100);
-      const links = [...document.querySelectorAll('a[href]')].filter(visible).slice(0,100).map(a => ({href:a.href,label:text(a)}));
-      return {state_label:label,state_key:stateKey,url:location.href,
-        dialogs,tabs,tab_panels:tabPanels,expanded,headings,links};
+          label: String(el.getAttribute('aria-label') || el.getAttribute('aria-labelledby') || '').slice(0, 120),
+          text_preview: String(el.innerText || '').trim().slice(0, 500),
+          controls: Array.from(el.querySelectorAll('button,[role="button"],[role="tab"],input,select,textarea'))
+            .filter(visible).slice(0, 40).map(function(control) {
+              return {
+                tag: control.tagName.toLowerCase(),
+                role: control.getAttribute('role'),
+                label: text(control),
+                type: control.getAttribute('type'),
+                disabled: !!control.disabled,
+                expanded: control.getAttribute('aria-expanded')
+              };
+            }),
+          link_count: el.querySelectorAll('a[href],[role="link"]').length,
+          bounds: {
+            x: Math.round(rect.x), y: Math.round(rect.y),
+            width: Math.round(rect.width), height: Math.round(rect.height)
+          }
+        };
+      });
+      const tabs = Array.from(document.querySelectorAll('[role="tab"][aria-selected="true"]'))
+        .filter(visible).map(text).slice(0, 30);
+      const expanded = Array.from(document.querySelectorAll('[aria-expanded="true"]'))
+        .filter(visible).map(text).slice(0, 30);
+      const tabPanels = Array.from(document.querySelectorAll('[role="tabpanel"]'))
+        .filter(visible).slice(0, 40).map(function(el) {
+          return {
+            label: String(el.getAttribute('aria-label') || '').slice(0, 120),
+            labelled_by: String(el.getAttribute('aria-labelledby') || '').slice(0, 120),
+            heading: text(el.querySelector('h1,h2,h3,h4,[role="heading"]')),
+            child_count: el.children.length,
+            text_length: String(el.innerText || '').trim().length
+          };
+        });
+      const headings = Array.from(document.querySelectorAll('h1,h2,h3,[role="heading"]'))
+        .filter(visible).map(text).filter(Boolean).slice(0, 100);
+      const links = Array.from(document.querySelectorAll('a[href]'))
+        .filter(visible).slice(0, 100).map(function(a) {
+          return {href: a.href, label: text(a)};
+        });
+      return {
+        state_label: label, state_key: stateKey, url: location.href,
+        dialogs: dialogs, tabs: tabs, tab_panels:tabPanels,
+        expanded: expanded, headings: headings, links: links
+      };
     }""", {"label": label, "stateKey": state_key})
+
 
 
 async def _scroll_page(page, max_steps: int, delay_ms: int) -> dict:
@@ -2569,6 +2615,39 @@ async def collect(args):
             user_agent=args.user_agent, accept_downloads=False,
             service_workers="block",
         )
+        # Observe client-side route transitions without clicking controls or
+        # collecting query strings that may contain identifiers or secrets.
+        await context.add_init_script("""(() => {
+          if (window.__zhixuWsiRouteObserverInstalled) return;
+          Object.defineProperty(window, '__zhixuWsiRouteObserverInstalled', {value:true});
+          const events = [];
+          const safePath = value => {
+            try {
+              const url = new URL(value, location.href);
+              if (url.origin !== location.origin) return '';
+              let path = url.pathname;
+              if (/^#\\/!?/.test(url.hash || '')) path += url.hash.split('?')[0];
+              return path.slice(0, 500);
+            } catch (_) { return ''; }
+          };
+          const record = (kind, from, to) => {
+            const destination = safePath(to);
+            if (!destination || events.length >= 100) return;
+            events.push({kind, from:safePath(from), to:destination});
+          };
+          for (const method of ['pushState', 'replaceState']) {
+            const original = history[method];
+            history[method] = function(state, title, url) {
+              const from = location.href;
+              const result = original.apply(this, arguments);
+              record(method, from, url == null ? location.href : url);
+              return result;
+            };
+          }
+          addEventListener('popstate', () => record('popstate', '', location.href));
+          addEventListener('hashchange', event => record('hashchange', event.oldURL, event.newURL));
+          Object.defineProperty(window, '__zhixuWsiRouteEvents', {value:events});
+        })();""")
 
         async def route_guard(route):
             request = route.request
@@ -2751,6 +2830,10 @@ async def collect(args):
                 readiness = await _wait_for_page_ready(page, args.settle_ms, args.timeout_ms)
                 scroll_capture = await _scroll_page(page, args.max_scroll_steps, args.scroll_step_delay_ms)
                 observed = await _page_inventory(page, url, allow, prefixes, resource_scopes)
+                observed["spa_route_transitions"] = await page.evaluate(
+                    "() => ({observed:!!window.__zhixuWsiRouteObserverInstalled, "
+                    "events:(window.__zhixuWsiRouteEvents || []).slice(0,100)})"
+                )
                 base_width, base_height = int(args.width), int(args.height)
                 viewport_specs = []
                 for width, height in ((base_width, base_height), (768, 1024), (390, 844)):
@@ -2898,7 +2981,15 @@ async def collect(args):
                             if not await locator.is_visible() or not await locator.is_enabled():
                                 candidate["probe_result"] = "not_visible_or_disabled"
                                 continue
-                            await locator.click(timeout=1500)
+                            try:
+                                await locator.click(timeout=1500)
+                                candidate["probe_method"] = "playwright_click"
+                            except Exception:
+                                # Some custom elements or synthetic fixtures reject pointer
+                                # actionability despite being visible and explicitly allowlisted.
+                                # Dispatch only the already-classified safe disclosure control.
+                                await locator.evaluate("(element) => element.click()")
+                                candidate["probe_method"] = "dom_click_fallback"
                             await page.wait_for_timeout(min(args.interaction_settle_ms, 1500))
                             current_url = normalize_discovery_url(page.url)
                             if not allowed_url(current_url, allow, prefixes):
@@ -2945,6 +3036,7 @@ async def collect(args):
                             await page.wait_for_timeout(min(args.settle_ms, 1000))
                         except Exception as exc:
                             candidate["probe_result"] = f"failed:{type(exc).__name__}"
+                            candidate["probe_error"] = redact_text(str(exc))[:180]
                             try:
                                 await page.goto(url, wait_until="domcontentloaded", timeout=args.timeout_ms)
                             except Exception:
@@ -2952,6 +3044,23 @@ async def collect(args):
 
                 observed["interaction_inventory"] = redact_metadata(inventory)
                 discovered_links = observed.pop("_queue_links", [])
+                # Feed observed same-origin SPA route transitions into the normal
+                # bounded crawl frontier. Authorization, depth, page limits,
+                # canonicalization and duplicate checks remain centralized in
+                # enqueue_discovered; no controls are clicked to discover them.
+                route_events = (
+                    observed.get("spa_route_transitions", {}).get("events") or []
+                )
+                for route_event in route_events[:100]:
+                    try:
+                        route_url = spa_route_event_url(url, route_event)
+                    except (TypeError, ValueError):
+                        continue
+                    discovered_links.append({
+                        "url": route_url,
+                        "source": "spa_runtime",
+                    })
+                observed["spa_route_transitions"]["queued_route_count"] = 0
                 observed['selected_capture_modules'] = ['auto_detected_from_site_content']
                 observed['content_modules'] = _derive_content_modules(observed)
                 observed.update(_derive_structural_understanding(observed, url))
@@ -2963,9 +3072,21 @@ async def collect(args):
                 )
                 records.append(observed)
                 if depth < args.max_depth:
-                    for target in discovered_links:
-                        if target not in visited:
-                            enqueue_discovered(target, depth + 1, url)
+                    for discovered in discovered_links:
+                        if isinstance(discovered, dict):
+                            target = discovered.get("url") or ""
+                            source = discovered.get("source") or "navigation"
+                        else:
+                            target, source = discovered, "navigation"
+                        if target not in visited and enqueue_discovered(
+                            target, depth + 1, url, source
+                        ) and source == "spa_runtime":
+                            observed["spa_route_transitions"]["queued_route_count"] += 1
+                # Rewrite the page artifact after frontier decisions so it matches
+                # the enriched manifest record, including the queued route count.
+                (out / f"{filename}.json").write_text(
+                    json.dumps(observed, ensure_ascii=False, indent=2), encoding="utf-8"
+                )
                 # Persist the page record and all links it discovered as one checkpoint.
                 report_progress(url)
             except CaptureCancelled:
