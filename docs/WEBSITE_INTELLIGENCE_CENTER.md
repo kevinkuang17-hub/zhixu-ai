@@ -314,3 +314,13 @@ Retry alarms are one-shot. This preserves the intended 30/60/120-second bounded 
 - The queued job is constrained to one page and depth zero, with interaction probing and screenshots disabled. It does not expand origin or path scope.
 - The results UI uses the registered CSRF header and requires an administrator confirmation click. Queue creation is audited.
 - Follow-up validation includes route-level contract tests and CI; live deployment smoke testing remains outstanding.
+
+
+### 2026-12-06 WSI-48 — recapture lineage and read-only evidence merge
+
+- Targeted recapture jobs now persist trigger_type=recapture and a nullable parent_job_id; the MySQL v7 migration adds a self-referencing foreign key and parent/time index.
+- The original result page lists child recapture jobs; a recapture result links back to its parent capture.
+- The original page evidence and latest matching recapture page are joined by the existing redacted source_url_hash.
+- A read-only merged evidence view unions observed list evidence and fills previously absent scalar/dictionary evidence. It reports resolved and remaining evidence dimensions without rewriting either historical MySQL page row or original manifest.
+- The deploy script applies v7 after the existing v4–v6 migrations; CI syntax checks the new migration and contract tests cover lineage, summary rendering, and the prior stale-variable correction.
+- The merge is an evidence aggregation aid, not proof of semantic completeness or design acceptance. Human review and live deployment verification remain required.
