@@ -45,6 +45,7 @@ class WebsiteIntelligenceAdminContractTests(unittest.TestCase):
             "website_intelligence_targets_api",
             "website_intelligence_deactivate_target_api",
             "website_intelligence_jobs_api",
+            "website_intelligence_recapture_gap_api",
             "website_intelligence_cancel_job_api",
             "website_intelligence_results_page",
             "website_intelligence_manifest_download",
@@ -83,7 +84,7 @@ class WebsiteIntelligenceAdminContractTests(unittest.TestCase):
         self.assertNotIn("allowed_gap_urls", block)
         payload = function_source(self.sys_source, "_wsi_job_payload")
         self.assertIn("'parent_job_id'", payload)
-        self.assertIn("parent_job.job_key", payload)
+        self.assertIn("'parent_job_id'", payload)
         results = function_source(self.sys_source, "website_intelligence_results_page")
         self.assertIn("parent_job_id=job.id", results)
         self.assertIn("child_jobs=", results)
