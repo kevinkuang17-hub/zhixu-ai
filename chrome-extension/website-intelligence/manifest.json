@@ -20,5 +20,8 @@
     "default_title": "知序 AI 网站智能采集",
     "default_popup": "popup.html"
   },
-  "icons": {}
+  "icons": {},
+  "optional_host_permissions": [
+    "https://*/*"
+  ]
 }
