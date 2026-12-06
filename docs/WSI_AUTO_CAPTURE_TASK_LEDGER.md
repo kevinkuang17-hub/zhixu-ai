@@ -541,3 +541,12 @@ The user should not have to write a natural-language collection brief for ordina
 - SPA route paths reject traversal, backslashes and likely record-ID segments; sensitive route query keys are removed. The crawl referrer uses the same safe route identity normalization.
 - Cross-site page matching now treats distinct SPA hash routes as distinct page paths, while equivalent hash and hashbang route forms can match.
 - Added source-contract regression coverage for stable-route waiting, backend route identity and SPA-aware page matching. Live authenticated SPA acceptance and final CI/deployment remain pending.
+
+
+## WSI-40 batch — grouped recursive crawl result tree (2026-12-06)
+
+- Added an administrator-only crawl-group page that reads persisted MySQL page records and reconstructs the recursive page tree from crawl group, sequence, depth and referrer metadata.
+- Individual browser page captures remain separate one-page evidence jobs; the new view aggregates those records by the validated 32-character crawl group without changing existing job semantics or requiring a schema migration.
+- Each tree entry links to its original capture result record. The page is read-only and does not revisit the reference site or widen authorization.
+- Individual result pages expose a link to the complete crawl group when crawl lineage metadata is present.
+- Added regression coverage for admin authorization, group scoping, hierarchy ordering and UI links. Live MySQL/admin acceptance remains pending.
