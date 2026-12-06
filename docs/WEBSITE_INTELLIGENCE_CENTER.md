@@ -334,3 +334,12 @@ Retry alarms are one-shot. This preserves the intended 30/60/120-second bounded 
 - Capture results show page archetypes and a compact layout-tree preview.
 - Node count is capped at 180 per page. This is a structural snapshot, not a full CSS source export or a guarantee that every off-screen/hidden component has been observed.
 - Unit/contract coverage added for hierarchy reconstruction, computed styles, extension metadata, and result rendering. Live deployment and real-site verification remain pending.
+
+
+### 2026-12-06 WSI-50 — layout-aware version diff and quality coverage
+
+- The page fingerprint now includes a content-free layout signature based on visible DOM parent relationships, node semantics, viewport bounds and computed layout/style properties.
+- Version comparisons can now flag style/layout-only changes even when page titles, text blocks, headings and controls remain unchanged; changed-page records include old/new layout signatures and a layout_changed flag.
+- Capture quality reports now expose layout-tree evidence coverage and aggregate observed Grid/Flex/interactive-node counts. Layout tree remains an optional evidence dimension and does not make otherwise valid legacy pages fail the generic evidence-gap gate.
+- Targeted recapture summaries can report layout-tree evidence as a separately resolved dimension without overwriting historical snapshots.
+- Tests cover hierarchy reconstruction, malformed geometry handling, style-only version changes, and coverage aggregation. CI and live acceptance remain separate verification gates.
