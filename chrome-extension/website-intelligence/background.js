@@ -464,6 +464,13 @@ async function wsiProcessNextCrawlPage(){
     if(state&&state.running)await wsiFinishCrawl(state,"failed",error&&error.message||String(error));
   }finally{wsiCrawlProcessing=false;}
 }
+async function wsiStopAuthenticatedCrawl(){
+  const stored=await chrome.storage.local.get(WSI_CRAWL_STATE_KEY);
+  const state=stored[WSI_CRAWL_STATE_KEY];
+  if(!state||!state.running)return {ok:false,error:"当前没有正在运行的递归采集任务"};
+  await wsiFinishCrawl(state,"stopped","管理员已在扩展中手动停止递归采集。");
+  return {ok:true,status:"stopped",processed:state.processed||0};
+}
 async function wsiStartAuthenticatedCrawl(tabId){
   const tab=await chrome.tabs.get(Number(tabId));
   if(!tab.url||new URL(tab.url).protocol!=="https:")throw new Error("仅支持 HTTPS 授权参考页面");
@@ -516,6 +523,10 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
       if(message.demo_data_confirmed!==true||message.authorization_confirmed!==true)throw new Error("请先确认演示/测试数据范围与网站访问授权");
       return await wsiStartAuthenticatedCrawl(message.tab_id);
     })().then(data=>reply(data),error=>reply({ok:false,error:safeText(error.message||error,240)}));
+    return true;
+  }
+  if(message&&message.type==="zhixu-wsi-stop-crawl"){
+    wsiStopAuthenticatedCrawl().then(data=>reply(data),error=>reply({ok:false,error:safeText(error&&error.message||error,200)}));
     return true;
   }
   if(message&&message.type==="zhixu-wsi-crawl-status"){
