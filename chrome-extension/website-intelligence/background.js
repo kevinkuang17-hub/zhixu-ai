@@ -505,7 +505,7 @@ async function wsiStartAuthenticatedCrawl(tabId){
     scope:{origin:scope.origin,path_prefixes:scope.path_prefixes||[]},
     queue:[{url:startUrl,depth:0,parent:""}],visited:[],processed:0,
     max_pages:Math.min(20,Math.max(1,Number(scope.max_pages)||20)),max_depth:3,
-    status:"running",running:true,inflight:null,tab_id:null,started_at:new Date().toISOString(),
+    status:"running",running:true,inflight:null,retry_count:0,tab_id:null,started_at:new Date().toISOString(),
     updated_at:new Date().toISOString(),error:""
   };
   const crawlTab=await chrome.tabs.create({url:"about:blank",active:false});
@@ -556,6 +556,7 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
       reply({ok:true,state:state?{
         status:state.status,processed:state.processed,max_pages:state.max_pages,
         queue_count:(state.queue||[]).length,last_url:state.last_url||"",
+        retry_count:Number(state.retry_count)||0,last_error:state.last_error||"",
         error:state.error||"",origin:state.origin||""
       }:null});
     },error=>reply({ok:false,error:safeText(error&&error.message||error,160)}));
