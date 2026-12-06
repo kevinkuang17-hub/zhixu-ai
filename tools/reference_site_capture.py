@@ -477,8 +477,13 @@ def compare_manifests(current: dict, previous: dict) -> dict:
                  (item["component_heading"] or item["component_label"]).casefold()): item
                 for item in _asset_component_signatures(new[url])
             }
+            old_layout_signature = _layout_signature(old[url])
+            new_layout_signature = _layout_signature(new[url])
             changed.append({
                 "source_url": url, "change": "changed",
+                "layout_changed": old_layout_signature != new_layout_signature,
+                "old_layout_signature": old_layout_signature,
+                "new_layout_signature": new_layout_signature,
                 "added_controls": sorted(x for x in new_controls - old_controls if x),
                 "removed_controls": sorted(x for x in old_controls - new_controls if x),
                 "added_headings": sorted(x for x in new_headings - old_headings if x),
@@ -1551,16 +1556,43 @@ def _hierarchy_integrity_summary(records: list[dict]) -> dict:
 
 
 def _layout_signature(record: dict) -> str:
-    """Hash structural layout hints only; exclude page text and personal content."""
+    """Hash observed hierarchy and computed layout/style hints, excluding page text."""
+    elements = []
+    for item in (record.get("dom_elements") or [])[:180]:
+        if not isinstance(item, dict):
+            continue
+        bounds = item.get("bounds") if isinstance(item.get("bounds"), dict) else {}
+        layout = item.get("layout") if isinstance(item.get("layout"), dict) else {}
+        visual = item.get("visual") if isinstance(item.get("visual"), dict) else {}
+        elements.append({
+            "node_index": item.get("node_index"),
+            "parent_index": item.get("parent_index"),
+            "tag": str(item.get("tag") or "")[:24],
+            "role": str(item.get("role") or "")[:40],
+            "class_hint": str(item.get("class_hint") or "")[:80],
+            "bounds": {
+                key: bounds.get(key) for key in ("x", "y", "width", "height")
+            },
+            "layout": {
+                key: layout.get(key) for key in (
+                    "display", "position", "flex_direction", "flex_wrap",
+                    "grid_template_columns", "grid_template_rows", "gap",
+                    "padding", "margin", "align_items", "justify_content", "overflow",
+                )
+            },
+            "visual": {
+                key: visual.get(key) for key in (
+                    "color", "background_color", "font_family", "font_size",
+                    "font_weight", "line_height", "border_radius", "border", "box_shadow",
+                )
+            },
+        })
     projection = {
         "sections": sorted({
             (str(x.get("tag") or ""), str(x.get("role") or ""), str(x.get("class_hint") or "")[:80])
             for x in (record.get("sections") or []) if isinstance(x, dict)
         }),
-        "elements": sorted({
-            (str(x.get("tag") or ""), str(x.get("role") or ""), str(x.get("class_hint") or "")[:80])
-            for x in (record.get("dom_elements") or []) if isinstance(x, dict)
-        }),
+        "elements": elements,
         "design": {
             key: (record.get("design_tokens") or {}).get(key)
             for key in ("body_font", "body_size", "body_background", "main_width")
