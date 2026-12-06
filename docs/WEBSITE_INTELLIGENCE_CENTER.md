@@ -350,3 +350,13 @@ Retry alarms are one-shot. This preserves the intended 30/60/120-second bounded 
 - Bumped the dedicated Website Intelligence Chrome extension manifest to 1.0.994 for the DOM hierarchy/layout metadata change.
 - Aligned the CI ZIP artifact filename and artifact name with the manifest version; added a regression contract that compares the package filename to manifest.version so they cannot silently drift.
 - This is a CI artifact version update only. It does not mean the ZIP has been published to Chrome Web Store or deployed to the production download center.
+
+
+### 2026-12-06 WSI-52 — responsive layout sampling and overflow diagnostics
+
+- The reference-site collector now measures each authorized page at the configured desktop viewport plus tablet (768×1024) and mobile (390×844) widths, deduplicating repeated widths and restoring the original viewport after sampling.
+- Each bounded snapshot records viewport/document dimensions, horizontal overflow, visible-node count, Grid/Flex counts, and a compact set of visible component layout descriptors. It does not click controls, read form values, export CSS source, or change page data.
+- Server summaries identify observed viewport widths, widths with horizontal overflow, and components whose display/flex/grid/gap behavior differs between observed widths. Capture quality reports expose responsive evidence coverage and site-level metrics; result pages show both per-page and aggregate diagnostics.
+- Responsive observations are included in the content-free page layout fingerprint so responsive-only changes can appear in version comparisons.
+- Tests cover viewport summary aggregation, overflow detection, responsive-only fingerprint changes, and report coverage. Real authorized-site acceptance and CI remain pending.
+- Scope note: this is bounded viewport sampling, not exhaustive browser/device emulation. It does not claim pixel-perfect screenshots or verify every breakpoint defined by the source site's CSS.
