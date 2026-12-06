@@ -2781,7 +2781,8 @@ async def collect(args):
         },
         "discovery_summary": {
             "sitemap_candidates_checked": len(sitemap_seen),
-            "queued_pages_from_sitemaps_and_navigation": len(queued),
+            "queued_pages_from_sitemaps_and_navigation": int(frontier_audit.get("queued_count") or 0),
+            "start_url_count": 1,
             "frontier_audit": frontier_audit,
             "discovery_methods": ["robots_sitemap_directives", "same_origin_sitemap_xml", "visible_navigation_links", "safe_interaction_navigation"],
             "limits": {"max_pages": int(args.max_pages), "max_depth": int(args.max_depth)},
