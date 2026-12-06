@@ -1158,6 +1158,7 @@ def _attach_previous_version_diff(engine, job, artifact_root: Path, attempt_dir:
         "removed": int(summary.get("removed", 0)),
         "changed": int(summary.get("changed", 0)),
         "unchanged": int(summary.get("unchanged", 0)),
+        "layout_changed": int(summary.get("layout_changed", 0)),
         "report_file": "version_diff.json",
     }
     return diff
