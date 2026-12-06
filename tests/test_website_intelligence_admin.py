@@ -74,10 +74,21 @@ class WebsiteIntelligenceAdminContractTests(unittest.TestCase):
             "max_pages=1, max_depth=0",
             "probe_interactions=False, screenshots_enabled=False",
             "status='queued'",
+            "trigger_type='recapture'",
+            "parent_job_id=source_job.id",
             "db.session.commit()",
             "A.audit(",
         ):
             self.assertIn(token, block)
+        self.assertNotIn("allowed_gap_urls", block)
+        payload = function_source(self.sys_source, "_wsi_job_payload")
+        self.assertIn("'parent_job_id'", payload)
+        self.assertIn("parent_job.job_key", payload)
+        results = function_source(self.sys_source, "website_intelligence_results_page")
+        self.assertIn("parent_job_id=job.id", results)
+        self.assertIn("child_jobs=", results)
+        results_template = (ROOT / "templates" / "zhixu" / "website_intelligence_results.html").read_text(encoding="utf-8")
+        self.assertIn("wsi-recapture-lineage", results_template)
         self.assertIn("def website_intelligence_recapture_gap_api", self.sys_source)
         self.assertIn("wsi-gap-recapture", (ROOT / "templates" / "zhixu" / "website_intelligence_results.html").read_text(encoding="utf-8"))
         results_template = (ROOT / "templates" / "zhixu" / "website_intelligence_results.html").read_text(encoding="utf-8")
@@ -176,6 +187,20 @@ class WebsiteIntelligenceAdminContractTests(unittest.TestCase):
         page = function_source(self.sys_source, "website_intelligence_results_page")
         self.assertIn("ZhixuWebsiteCapturePage.query", page)
         self.assertIn("manifest_available", page)
+
+    def test_recapture_lineage_migration_is_mysql_only_idempotent_and_deployed(self):
+        migration = (ROOT / "ops" / "migrations" / "20261206_website_intelligence_v7.py").read_text(encoding="utf-8")
+        for token in (
+            "parent_job_id",
+            "ix_zhixu_wsi_job_parent",
+            "fk_zhixu_wsi_job_parent",
+            "ON DELETE SET NULL",
+            'engine.dialect.name != "mysql"',
+            'not version.startswith("8.")',
+        ):
+            self.assertIn(token, migration)
+        self.assertIn("20261206_website_intelligence_v7.py", (ROOT / "ops" / "zhixu-deploy-root.sh").read_text(encoding="utf-8"))
+        self.assertIn("20261206_website_intelligence_v7.py", (ROOT / ".github" / "workflows" / "ci-cd.yml").read_text(encoding="utf-8"))
 
     def test_mysql_v4_migration_is_mysql_only_idempotent_and_checked_in_ci(self):
         self.assertIn('engine.dialect.name != "mysql"', self.migration)
