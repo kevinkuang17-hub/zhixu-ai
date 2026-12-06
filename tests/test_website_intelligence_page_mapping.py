@@ -78,6 +78,27 @@ class WebsiteIntelligencePageMappingTests(unittest.TestCase):
         self.assertFalse(task["requires_mapping_confirmation"])
         self.assertTrue(task["evidence"]["mapping_confirmed"])
 
+    def test_incomplete_page_with_confirmed_mapping_creates_quality_review_not_mapping_review(self):
+        report = {
+            "pages": [{
+                "source_url": "https://reference.example/pet",
+                "source_title": "Pet",
+                "target_url": "https://zhixu.example/student/pet",
+                "target_title": "Pet",
+                "match_confidence": 1.0,
+                "match_reason": "admin_confirmed_mapping",
+                "mapping_confirmed": True,
+                "status": "needs_review",
+                "target_capture_incomplete": True,
+                "feature_gaps": {},
+            }]
+        }
+        result = generate_feature_gap_tasks(report, "WSI-SOURCE-01", "WSI-TARGET-01")
+        task = result["tasks"][0]
+        self.assertEqual(task["task_type"], "page_quality_review")
+        self.assertFalse(task["requires_mapping_confirmation"])
+        self.assertIn("采集质量", task["title"])
+
     def test_mapping_model_route_template_and_migration_are_admin_scoped_and_mysql_only(self):
         models = (ROOT / "lq_models.py").read_text(encoding="utf-8")
         source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
