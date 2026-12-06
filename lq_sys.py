@@ -10187,6 +10187,18 @@ def website_intelligence_browser_capture_task_next_api():
     if not re.fullmatch(r'[A-F0-9]{32}', crawl_group):
         return jsonify(ok=False, error='invalid_crawl_group'), 400
     group_prefix = 'X' + crawl_group + '-'
+    ZhixuWebsiteCaptureJob.query.filter(
+        ZhixuWebsiteCaptureJob.job_key.like(group_prefix + '%'),
+        ZhixuWebsiteCaptureJob.trigger_type == 'browser_extension',
+        ZhixuWebsiteCaptureJob.status == 'running',
+        ZhixuWebsiteCaptureJob.lease_expires_at <= now,
+        ZhixuWebsiteCaptureJob.attempt_count >= 3,
+    ).update({
+        'status': 'failed', 'error_code': 'browser_task_attempts_exhausted',
+        'error_summary': '浏览器扩展多次未完成页面任务，任务已停止。',
+        'finished_at': now, 'updated_at': now, 'lease_expires_at': None,
+    }, synchronize_session=False)
+    db.session.flush()
     job = ZhixuWebsiteCaptureJob.query.join(
         ZhixuWebsiteCaptureTarget,
         ZhixuWebsiteCaptureTarget.id == ZhixuWebsiteCaptureJob.target_id,
@@ -10506,22 +10518,22 @@ def website_intelligence_browser_capture_api():
         # this target's active path allowlist become queued browser tasks.
         context = metadata['crawl_context']
         group_prefix = 'X' + context['crawl_group'] + '-'
-        pending_count = ZhixuWebsiteCaptureJob.query.filter(
-            ZhixuWebsiteCaptureJob.job_key.like(group_prefix + '%'),
-            ZhixuWebsiteCaptureJob.status.in_(('queued', 'running')),
-        ).count()
-        if context['depth'] < context['max_depth'] and pending_count < context['max_pages']:
-            known_urls = {
-                item.start_url for item in ZhixuWebsiteCaptureJob.query.filter(
-                    ZhixuWebsiteCaptureJob.job_key.like(group_prefix + '%')
-                ).all()
-            }
-            known_urls.add(source_url)
+        group_jobs = ZhixuWebsiteCaptureJob.query.filter(
+            ZhixuWebsiteCaptureJob.job_key.like(group_prefix + '%')
+        ).all()
+        created_count = len(group_jobs)
+        known_urls = {item.start_url for item in group_jobs}
+        known_pages = ZhixuWebsiteCapturePage.query.filter(
+            ZhixuWebsiteCapturePage.metadata_json.contains(context['crawl_group'])
+        ).all()
+        known_urls.update(item.source_url for item in known_pages)
+        known_urls.add(source_url)
+        if context['depth'] < context['max_depth'] and created_count < context['max_pages'] - 1:
             for link in metadata.get('links', [])[:200]:
                 href = link.get('href') if isinstance(link, dict) else None
                 if not isinstance(href, str) or href in known_urls:
                     continue
-                if pending_count >= context['max_pages']:
+                if created_count >= context['max_pages'] - 1:
                     break
                 child_key = group_prefix + hashlib.sha256(href.encode('utf-8')).hexdigest()[:6].upper()
                 existing_child = ZhixuWebsiteCaptureJob.query.filter_by(job_key=child_key).first()
@@ -10540,7 +10552,7 @@ def website_intelligence_browser_capture_api():
                     attempt_count=0, created_at=now, updated_at=now,
                 ))
                 known_urls.add(href)
-                pending_count += 1
+                created_count += 1
 
         # The extension is data-only. The backend creates the follow-up engineering
         # review task from persisted evidence; the client never submits task fields.
