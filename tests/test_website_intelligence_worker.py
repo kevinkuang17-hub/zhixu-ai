@@ -174,6 +174,42 @@ class WebsiteIntelligenceWorkerTests(unittest.TestCase):
         self.assertEqual(0.5, report["assets"]["component_association"]["association_rate"])
         self.assertEqual("Hero", report["assets"]["component_association"]["components"][0]["component_label"])
 
+    def test_capture_report_exposes_per_dimension_evidence_coverage_without_inventing_score(self):
+        report = worker.build_capture_report(
+            {"job_key": "WSI-EVIDENCE", "target_origin": "https://example.test"},
+            {
+                "records": [
+                    {
+                        "access_status": "captured",
+                        "headings": ["Home"], "sections": [{"heading": "Hero"}],
+                        "navigation": [{"label": "Main"}], "controls": [{"label": "Open"}],
+                        "captured_states": [{"state_key": "dialog-open"}],
+                        "asset_metadata": [{"asset_type": "image"}],
+                        "links": [{"label": "Archive"}], "design_tokens": {"font": "system"},
+                        "readiness": {"state": "ready"}, "scroll_capture": {"steps": 3},
+                        "content_modules": ["Home"], "quality": {"level": "usable"},
+                    },
+                    {
+                        "access_status": "captured",
+                        "headings": [], "sections": [], "navigation": [],
+                        "controls": [], "asset_metadata": [], "links": [],
+                        "quality": {"level": "usable"},
+                    },
+                    {"access_status": "authentication_required", "headings": ["Login"]},
+                ],
+            },
+        )
+        quality = report["quality"]
+        self.assertEqual(2, quality["evidence_coverage"]["headings"]["usable_page_denominator"])
+        self.assertEqual(1, quality["evidence_coverage"]["headings"]["pages_with_evidence"])
+        self.assertEqual(0.5, quality["evidence_coverage"]["headings"]["coverage_ratio"])
+        self.assertEqual(1, quality["evidence_coverage"]["dialogs"]["pages_with_evidence"])
+        self.assertEqual(1, quality["pages_without_core_structure"])
+        self.assertEqual({"usable": 2, "unrated": 1}, quality["quality_level_counts"])
+        self.assertEqual("captured_pages_only", quality["coverage_denominator"])
+        self.assertIn("不代表全站完整度", quality["coverage_notice"])
+        self.assertNotIn("quality_score", quality)
+
     def test_capture_report_recommends_next_run_from_frontier_and_page_quality(self):
         manifest = {
             "records": [
