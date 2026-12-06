@@ -1710,6 +1710,65 @@ def _derive_content_modules(record: dict) -> list[str]:
     return result
 
 
+def _derive_layout_tree(record: dict) -> dict:
+    """Build a bounded, evidence-backed DOM/layout tree from visible element observations."""
+    elements = [
+        item for item in (record.get("dom_elements") or [])
+        if isinstance(item, dict) and isinstance(item.get("node_index"), int)
+    ][:180]
+    by_index = {item["node_index"]: item for item in elements}
+    nodes = {}
+    roots = []
+    for item in elements:
+        index = item["node_index"]
+        bounds = item.get("bounds") if isinstance(item.get("bounds"), dict) else {}
+        layout = item.get("layout") if isinstance(item.get("layout"), dict) else {}
+        visual = item.get("visual") if isinstance(item.get("visual"), dict) else {}
+        node = {
+            "id": "dom-%d" % index,
+            "tag": str(item.get("tag") or "unknown")[:24],
+            "role": str(item.get("role") or "")[:40],
+            "label": str(item.get("label") or item.get("text") or "")[:120],
+            "class_hint": str(item.get("class_hint") or "")[:100],
+            "interactive": bool(item.get("interactive")),
+            "bounds": {
+                key: max(-100000, min(100000, int(bounds.get(key) or 0)))
+                for key in ("x", "y", "width", "height")
+            },
+            "layout": {
+                key: str(layout.get(key) or "")[:160]
+                for key in (
+                    "display", "position", "flex_direction", "flex_wrap",
+                    "grid_template_columns", "grid_template_rows", "gap",
+                    "padding", "margin", "align_items", "justify_content", "overflow",
+                )
+            },
+            "visual": {
+                key: str(visual.get(key) or "")[:160]
+                for key in (
+                    "color", "background_color", "font_family", "font_size",
+                    "font_weight", "line_height", "border_radius", "border", "box_shadow",
+                )
+            },
+            "children": [],
+        }
+        nodes[index] = node
+    for item in elements:
+        index = item["node_index"]
+        parent_index = item.get("parent_index")
+        if isinstance(parent_index, int) and parent_index in nodes and parent_index != index:
+            nodes[parent_index]["children"].append(nodes[index])
+        else:
+            roots.append(nodes[index])
+    return {
+        "schema": "visible_dom_layout_tree_v1",
+        "node_count": len(nodes),
+        "root_count": len(roots),
+        "truncated": len(record.get("dom_elements") or []) >= 180,
+        "nodes": roots[:40],
+    }
+
+
 def _derive_structural_understanding(record: dict, url: str) -> dict:
     """Describe page archetypes from observed structure, never from a site-specific taxonomy."""
     sections = [item for item in (record.get("sections") or []) if isinstance(item, dict)]
@@ -1875,8 +1934,10 @@ async def _page_inventory(
       const directText = el => [...el.childNodes]
         .filter(node => node.nodeType === Node.TEXT_NODE)
         .map(node => node.nodeValue || '').join(' ');
-      const domElements = [...document.querySelectorAll('body *')]
-        .filter(visible).slice(0,1400).map(el => {
+      const visibleDomElements = [...document.querySelectorAll('body *')]
+        .filter(visible).slice(0,180);
+      const visibleDomIndex = new Map(visibleDomElements.map((el,index)=>[el,index]));
+      const domElements = visibleDomElements.map((el,index) => {
           const direct = clean(directText(el));
           const role = el.getAttribute('role') || '';
           const aria = el.getAttribute('aria-label') || el.getAttribute('title') || '';
@@ -1885,7 +1946,10 @@ async def _page_inventory(
           const interactive = ['pointer','grab'].includes(style.cursor) ||
             ['button','tab','menuitem','link'].includes(role) ||
             el.hasAttribute('onclick') || el.hasAttribute('tabindex');
+          const parentIndex = visibleDomIndex.has(el.parentElement)
+            ? visibleDomIndex.get(el.parentElement) : -1;
           return {
+            node_index:index,parent_index:parentIndex,
             tag:el.tagName.toLowerCase(),role,
             text:direct.slice(0,180),label:clean(aria).slice(0,120),
             class_hint:String(el.className?.baseVal || el.className || '').slice(0,100),
@@ -1893,10 +1957,25 @@ async def _page_inventory(
             bounds:{
               x:Math.round(rect.x),y:Math.round(rect.y),
               width:Math.round(rect.width),height:Math.round(rect.height)
+            },
+            layout:{
+              display:style.display,position:style.position,
+              flex_direction:style.flexDirection,flex_wrap:style.flexWrap,
+              grid_template_columns:style.gridTemplateColumns,
+              grid_template_rows:style.gridTemplateRows,
+              gap:style.gap,padding:style.padding,margin:style.margin,
+              align_items:style.alignItems,justify_content:style.justifyContent,
+              overflow:style.overflow
+            },
+            visual:{
+              color:style.color,background_color:style.backgroundColor,
+              font_family:style.fontFamily,font_size:style.fontSize,
+              font_weight:style.fontWeight,line_height:style.lineHeight,
+              border_radius:style.borderRadius,border:style.border,
+              box_shadow:style.boxShadow
             }
           };
-        }).filter(item => item.text.length > 1 || item.label || item.role || item.interactive)
-        .slice(0,180);
+        }).filter(item => item.text.length > 1 || item.label || item.role || item.interactive);
 
       const assetMap = new Map();
       const absoluteUrl = value => {
@@ -2159,6 +2238,8 @@ async def _page_inventory(
         "classification_method": "keyword_rules_v1",
     })
     observed["asset_component_summary"] = _asset_component_summary([observed])
+    observed["layout_tree"] = _derive_layout_tree(observed)
+    observed["structural_understanding"] = _derive_structural_understanding(observed, url)
     return observed
 
 async def collect(args):
