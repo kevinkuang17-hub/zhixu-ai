@@ -53,6 +53,9 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
             "wsiIdempotencyKey", "zhixu-wsi-start-crawl",
             "wsiStopAuthenticatedCrawl", "zhixu-wsi-stop-crawl",
             "state.inflight=item", "if(state.inflight)", "chrome.runtime.onStartup",
+            "failedItem.attempts", "attempts<=3", "state.retry_count",
+            "Math.min(2,0.5*Math.pow(2,attempts-1))",
+            "same session/url idempotency key",
             "const startUrl=startPage&&startPage.source_url",
             "chrome.runtime.onStartup", "chrome.tabs.create({url:\"about:blank\",active:false})",
         ):
@@ -62,6 +65,8 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("chrome.permissions.request", popup)
         self.assertIn("停止递归采集", popup_html)
         self.assertIn("zhixu-wsi-stop-crawl", popup)
+        self.assertIn("retry_count", popup)
+        self.assertIn("last_error", popup)
         self.assertIn("登录态递归采集 v1.0.991", readme)
         self.assertIn("每一页开始前重新查询授权状态", readme)
         self.assertNotIn("chrome.cookies", background)
