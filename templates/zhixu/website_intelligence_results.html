@@ -99,7 +99,7 @@
           · 状态 {{ {'queued':'排队中','running':'执行中','succeeded':'已完成','failed':'失败','cancelled':'已取消'}.get(item.job_status, item.job_status) }}
         </div>
         <div class="wsi-chip-list" style="margin-top:5px">
-          {% for field in item.resolved %}<span class="wsi-chip">已补齐：{{ {'headings':'标题','sections':'页面区块','navigation':'导航','controls':'交互控件','assets':'媒体资源','links':'站内链接','design_tokens':'设计参数','content_modules':'内容模块'}.get(field, field) }}</span>{% endfor %}
+          {% for field in item.resolved %}<span class="wsi-chip">已补齐：{{ {'headings':'标题','sections':'页面区块','navigation':'导航','controls':'交互控件','assets':'媒体资源','links':'站内链接','design_tokens':'设计参数','layout_tree':'页面布局树','content_modules':'内容模块'}.get(field, field) }}</span>{% endfor %}
           {% for field in item.remaining %}<span class="wsi-chip">仍缺失：{{ {'headings':'标题','sections':'页面区块','navigation':'导航','controls':'交互控件','assets':'媒体资源','links':'站内链接','design_tokens':'设计参数','content_modules':'内容模块'}.get(field, field) }}</span>{% endfor %}
           {% if not item.before_missing %}<span class="wsi-chip">原始页面无结构缺口</span>{% endif %}
         </div>
