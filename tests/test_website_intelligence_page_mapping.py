@@ -100,6 +100,18 @@ class WebsiteIntelligencePageMappingTests(unittest.TestCase):
         self.assertFalse(task["requires_mapping_confirmation"])
         self.assertIn("采集质量", task["title"])
 
+    def test_spa_hash_routes_are_distinct_mapping_identities(self):
+        same_route = _feature_match_score(
+            {"source_url": "https://reference.example/app#/student/pet", "title": "Pet"},
+            {"source_url": "https://zhixu.example/app#!/student/pet", "title": "Different"},
+        )
+        different_route = _feature_match_score(
+            {"source_url": "https://reference.example/app#/student/pet", "title": "Pet"},
+            {"source_url": "https://zhixu.example/app#/parent/pets", "title": "Different"},
+        )
+        self.assertEqual((0.96, "same_path"), same_route)
+        self.assertEqual((0.0, "unmatched"), different_route)
+
     def test_mapping_candidates_reuse_comparison_scoring_without_auto_confirming(self):
         same_path = _feature_match_score(
             {"source_url": "https://reference.example/student/pet", "title": "Pet home"},
