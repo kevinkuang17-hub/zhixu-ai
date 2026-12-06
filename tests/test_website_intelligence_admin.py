@@ -228,7 +228,8 @@ class WebsiteIntelligenceAdminContractTests(unittest.TestCase):
         block = function_source(self.sys_source, "website_intelligence_url_intake_api")
         for token in (
             "if current_user.role != 'admin':",
-            "normalize_origin(raw_url)",
+            "url_parts = urllib.parse.urlsplit(raw_url)",
+            "normalize_origin(url_parts.scheme + '://' + url_parts.netloc)",
             "origin=origin, is_deleted=False",
             "with_for_update().first()",
             "target_authorization_required",
