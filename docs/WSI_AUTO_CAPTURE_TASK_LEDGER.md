@@ -519,6 +519,7 @@ The user should not have to write a natural-language collection brief for ordina
 - Remove sensitive query parameters from both the document URL and hash-route query; reject likely numeric/UUID record-ID paths before they enter the extension's persistent crawl queue.
 - Keep authorization checks bound to the registered HTTPS origin and server-provided path prefixes; this change does not add hosts, permissions, or crawl scope.
 - Correct the admin installation instructions: the extension already supports authorized logged-in multi-page traversal (up to 20 pages / depth 3), resumable checkpoints and stop controls; it does not take screenshots.
-- Add executable Node-backed regression coverage for hash routes, hashbang routes, sensitive query redaction, ordinary anchors and record-ID rejection, plus an admin-copy contract test.
+- Wait for the expected tab URL to remain stable for 1.2 seconds after navigation before extracting page metadata; this handles same-document hash changes that do not trigger a fresh document-complete event. Reuse the same route-aware wait when restoring the original tab.
+- Add executable Node-backed regression coverage for hash routes, hashbang routes, sensitive query redaction, ordinary anchors and record-ID rejection, plus source-contract coverage for route-settle ordering and admin-copy accuracy.
 - No schema change, new permission, credential/storage access, screenshot capture, business-action clicking or third-party asset download.
 - PR validation and authorized SPA live-site runtime acceptance remain pending.
