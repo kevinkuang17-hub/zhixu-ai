@@ -4005,6 +4005,87 @@ def website_intelligence_jobs_batch_api():
     ), 201 if created else 400
 
 
+@app.route('/api/admin/website-intelligence/jobs/<int:job_id>/recapture-gap', methods=['POST'])
+@login_required
+def website_intelligence_recapture_gap_api(job_id):
+    """Queue a one-page recapture only for a gap URL in this job's report and existing authorization."""
+    if current_user.role != 'admin':
+        abort(403)
+    source_job = db.session.get(ZhixuWebsiteCaptureJob, job_id)
+    if source_job is None or source_job.status != 'succeeded':
+        abort(404)
+    data = request.get_json(silent=True) or {}
+    requested_url = str(data.get('url') or '').strip()
+    if not requested_url or len(requested_url) > 2048:
+        return jsonify(ok=False, error='invalid_gap_url'), 400
+    if not source_job.manifest_key or '/' not in source_job.manifest_key:
+        return jsonify(ok=False, error='capture_report_unavailable'), 409
+    report_key = source_job.manifest_key.rsplit('/', 1)[0] + '/capture_report.json'
+    artifact = _wsi_artifact_file(report_key)
+    if not artifact:
+        return jsonify(ok=False, error='capture_report_unavailable'), 404
+    try:
+        with open(os.path.join(artifact[0], artifact[1]), 'r', encoding='utf-8') as handle:
+            report = json.load(handle)
+        plan = report.get('next_capture_plan') if isinstance(report, dict) else {}
+        gaps = plan.get('evidence_gap_pages', []) if isinstance(plan, dict) else []
+        allowed_gap_urls = {
+            str(item.get('url') or '').strip()
+            for item in gaps if isinstance(item, dict) and item.get('url')
+        }
+        requested_normalized = normalize_capture_url(
+            requested_url,
+            source_job.target.origin,
+            normalize_path_prefixes(json.loads(source_job.path_prefixes_json or '[]')),
+        )
+    except (OSError, TypeError, ValueError, json.JSONDecodeError):
+        return jsonify(ok=False, error='invalid_capture_report_or_scope'), 409
+    if requested_url not in allowed_gap_urls:
+        return jsonify(ok=False, error='url_not_in_evidence_gap_inventory'), 403
+    target = ZhixuWebsiteCaptureTarget.query.filter_by(
+        id=source_job.target_id, is_deleted=False
+    ).with_for_update().first()
+    now = A.get_local_now()
+    if (
+        target is None or not target.is_active
+        or (target.authorization_expires_at and target.authorization_expires_at < now)
+    ):
+        return jsonify(ok=False, error='target_authorization_inactive_or_expired'), 403
+    try:
+        target_prefixes = normalize_path_prefixes(json.loads(target.path_prefixes_json or '[]'))
+        normalize_capture_url(requested_normalized, target.origin, target_prefixes)
+        source_prefixes = normalize_path_prefixes(json.loads(source_job.path_prefixes_json or '[]'))
+        if not set(source_prefixes).issubset(set(target_prefixes)):
+            return jsonify(ok=False, error='source_scope_exceeds_current_target_scope'), 403
+        modules = _wsi_capture_modules(json.loads(source_job.capture_modules_json or '["auto"]'))
+    except (TypeError, ValueError, json.JSONDecodeError) as exc:
+        return jsonify(ok=False, error='invalid_current_authorization_scope'), 403
+    row = ZhixuWebsiteCaptureJob(
+        job_key='WSI-' + secrets.token_hex(8).upper(),
+        target_id=target.id, created_by_id=current_user.id,
+        start_url=requested_normalized,
+        path_prefixes_json=json.dumps(source_prefixes, ensure_ascii=False),
+        max_pages=1, max_depth=0,
+        probe_interactions=False, screenshots_enabled=False,
+        demo_data_confirmed=bool(source_job.demo_data_confirmed),
+        capture_modules_json=json.dumps(modules, ensure_ascii=False),
+        status='queued', progress_total=0, progress_completed=0,
+        attempt_count=0, created_at=now, updated_at=now,
+    )
+    if not row.demo_data_confirmed:
+        return jsonify(ok=False, error='demo_data_confirmation_required'), 400
+    db.session.add(row)
+    db.session.commit()
+    A.audit(
+        'create', 'website_capture_job', target=row.job_key,
+        detail='根据结构证据缺口创建单页面定向复采；来源任务 %s；沿用原授权路径；不启用交互探测和截图' % source_job.job_key,
+    )
+    return jsonify(
+        ok=True, job=_wsi_job_payload(row),
+        notice='单页面定向复采已进入 MySQL 队列；仅采集已登记缺口 URL。',
+    ), 201
+
+
 @app.route('/api/admin/website-intelligence/jobs/<int:job_id>/cancel', methods=['POST'])
 @login_required
 def website_intelligence_cancel_job_api(job_id):
