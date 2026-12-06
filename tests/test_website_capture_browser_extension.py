@@ -60,6 +60,11 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
             "chrome.runtime.onStartup", "chrome.tabs.create({url:\"about:blank\",active:false})",
         ):
             self.assertIn(token, background)
+        retry_start = background.index("failedItem.attempts")
+        retry_end = background.index("}else{", retry_start)
+        retry_block = background[retry_start:retry_end]
+        self.assertIn("delayInMinutes:Math.min(2,0.5*Math.pow(2,attempts-1))", retry_block)
+        self.assertNotIn("periodInMinutes", retry_block)
         for token in ("zhixu-wsi-start-crawl", "demo_data_confirmed:true", "authorization_confirmed:true"):
             self.assertIn(token, popup)
         self.assertIn("chrome.permissions.request", popup)
