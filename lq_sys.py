@@ -4390,9 +4390,18 @@ def website_intelligence_results_page(job_id):
         ).limit(30).all()
         visual_comparison_jobs = [_wsi_job_payload(item) for item in candidates]
 
+    child_jobs = ZhixuWebsiteCaptureJob.query.filter_by(
+        parent_job_id=job.id
+    ).order_by(
+        ZhixuWebsiteCaptureJob.created_at.desc(),
+        ZhixuWebsiteCaptureJob.id.desc()
+    ).limit(50).all()
+    parent_job_payload = _wsi_job_payload(job.parent_job) if getattr(job, 'parent_job', None) else None
     return render_template(
         'zhixu/website_intelligence_results.html',
         brand=get_brand(), job=_wsi_job_payload(job), pages=pages,
+        child_jobs=[_wsi_job_payload(item) for item in child_jobs],
+        parent_job=parent_job_payload,
         manifest_available=manifest_available,
         development_tasks_available=development_tasks_available,
         feature_gap_available=feature_gap_available,
