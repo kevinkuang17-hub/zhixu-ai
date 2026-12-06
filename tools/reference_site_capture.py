@@ -2168,8 +2168,21 @@ async def _page_inventory(
         const label = clean(scope.getAttribute('aria-label') ||
           (heading ? (heading.innerText || heading.textContent || '') : '') ||
           scope.getAttribute('title') || '').slice(0,120);
+        let indexedScope = scope;
+        while (indexedScope && !visibleDomIndex.has(indexedScope)) {
+          indexedScope = indexedScope.parentElement;
+        }
+        const componentRect = scope.getBoundingClientRect();
         return {
           component_id:componentIds.get(scope),
+          component_node_index:indexedScope ? visibleDomIndex.get(indexedScope) : null,
+          component_tag:scope.tagName.toLowerCase(),
+          component_role:clean(scope.getAttribute('role') || '').slice(0,40),
+          component_class_hint:String(scope.className?.baseVal || scope.className || '').slice(0,100),
+          component_bounds:{
+            x:Math.round(componentRect.x),y:Math.round(componentRect.y),
+            width:Math.round(componentRect.width),height:Math.round(componentRect.height)
+          },
           component_type:clean(scope.getAttribute('role') || scope.tagName.toLowerCase()).slice(0,40),
           component_label:label,
           component_heading:heading ? clean(heading.innerText || heading.textContent || '').slice(0,120) : ''
