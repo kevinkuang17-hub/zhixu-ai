@@ -77,7 +77,9 @@ class WebsiteIntelligenceAdminContractTests(unittest.TestCase):
             self.assertIn(token, block)
         self.assertIn("def website_intelligence_recapture_gap_api", self.sys_source)
         self.assertIn("wsi-gap-recapture", (ROOT / "templates" / "zhixu" / "website_intelligence_results.html").read_text(encoding="utf-8"))
-        self.assertIn("website_intelligence_recapture_gap_api", (ROOT / "templates" / "zhixu" / "website_intelligence_results.html").read_text(encoding="utf-8"))
+        results_template = (ROOT / "templates" / "zhixu" / "website_intelligence_results.html").read_text(encoding="utf-8")
+        self.assertIn("website_intelligence_recapture_gap_api", results_template)
+        self.assertIn("X-CSRF-Token", results_template)
         self.assertIn("url_not_in_evidence_gap_inventory", block)
 
     def test_first_authorized_capture_uses_configured_crawl_limits_not_single_page_probe(self):
