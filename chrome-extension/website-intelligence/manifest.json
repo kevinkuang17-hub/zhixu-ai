@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "知序 AI 网站智能采集助手",
-  "version": "1.0.993",
+  "version": "1.0.994",
   "description": "在已授权的参考网站登录会话中递归采集脱敏页面结构与资源元数据，并提交到知序 AI 网站智能采集中心。",
   "permissions": [
     "activeTab",
