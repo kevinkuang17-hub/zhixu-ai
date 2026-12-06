@@ -171,3 +171,11 @@
 - 该 E2E 使用合成页面，只能证明通用采集器浏览器执行链路；不能代替用户授权的真实网站登录态扩展测试，也不等于生产环境验收。
 - 提交：`5b3fec052740c270e1fc11de4d75108f1ce38180`、`2bf81dec83f28e603d05b79b98fb6853b79cd051`、`75ef896611ca810e301fe8a7945217e04d1fef7a`、`2c7691674a3404a4f46bf224d4f916df79efb6a9`；等待 CI 执行与必要修复。
 
+### 2026-12-06 真实 Chromium 整站采集 E2E 通过
+- CI run `47660402929` 对提交 `187af69209bc62684c4e0b2104005e6b791559ce` 全部必需 job 通过。
+- 源码测试：596 项测试执行，当前流水线通过；MySQL 8 schema/迁移检查通过。
+- 新增独立 Chromium E2E 使用本地合成的两个授权 origin，真实执行 Playwright 页面采集，验证首页/子页、Sitemap、SPA History 路由、弹窗状态、图片素材、响应式视口与外部待授权链接；未访问越权站点。
+- Windows、macOS、Linux 桌面构建，Chrome 扩展打包及 Windows/Chrome/macOS/Linux release manifest 产物完整性校验全部通过。
+- Release 与 VPS deploy job 在 PR 分支按预期跳过；没有生产部署、正式 Release 或真实第三方站点访问。
+- 该 E2E 是合成站点浏览器验收，不替代真实用户授权网站的登录态扩展领取/回传与参考站点/目标站点差异复验。
+
