@@ -10,7 +10,7 @@ async function init(){
   $("page").textContent=u.protocol==="https:"?u.origin+u.pathname:"当前页面不支持采集";
   if(u.protocol!=="https:"){
     $("scope").textContent="当前页面不是 HTTPS，请打开系统已登记的授权网站。";
-    $("capture").disabled=true;return;
+    $("capture").disabled=true;$("crawl").disabled=true;return;
   }
   const scope=await chrome.runtime.sendMessage({type:"zhixu-wsi-scope",origin:u.origin});
   if(!scope||!scope.ok){
@@ -23,6 +23,7 @@ async function init(){
   $("scope").textContent="系统授权站点："+scope.origin+"\n授权路径："+(prefixes.join("、")||"无")+
     "\n当前页面："+(allowed?"在授权范围内":"不在授权路径范围内");
   $("capture").disabled=!allowed;
+  $("crawl").disabled=!allowed;
   if(!allowed)$("status").textContent="当前页面不在系统授权路径内，已阻止采集。";
 }
 $("capture").addEventListener("click",async()=>{
@@ -43,3 +44,27 @@ $("capture").addEventListener("click",async()=>{
   finally{$("capture").disabled=false;}
 });
 init().catch(e=>{$("page").textContent="无法读取当前页面";$("status").textContent=String(e)});
+
+$("crawl").addEventListener("click",async()=>{
+  if(!$("demo").checked||!$("authorize").checked){$("status").textContent="请明确确认演示/测试数据及网站访问授权后再开始。";return;}
+  if(!activeTab||!activeScope){$("status").textContent="未取得系统授权范围，已阻止采集。";return;}
+  $("crawl").disabled=true;
+  $("status").textContent="正在启动授权会话递归采集…";
+  try{
+    const result=await chrome.runtime.sendMessage({
+      type:"zhixu-wsi-start-crawl",tab_id:activeTab.id,
+      demo_data_confirmed:true,authorization_confirmed:true
+    });
+    if(!result||!result.ok)throw new Error(result&&result.error||"无法启动递归采集");
+    $("status").textContent="已启动登录态递归采集。后台将在隐藏标签页中逐页访问授权范围内的页面。";
+    $("crawlStatus").textContent="状态：运行中；上限 "+result.max_pages+" 页，深度 "+result.max_depth;
+  }catch(e){
+    $("status").textContent="启动失败："+(e&&e.message||String(e));
+  }finally{$("crawl").disabled=false;}
+});
+chrome.runtime.sendMessage({type:"zhixu-wsi-crawl-status"}).then(result=>{
+  const state=result&&result.state;
+  if(!state){$("crawlStatus").textContent="暂无递归采集任务";return;}
+  $("crawlStatus").textContent="最近任务："+state.status+"；已提交 "+state.processed+"/"+state.max_pages+
+    " 页；待采集 "+state.queue_count+" 页"+(state.error?"；"+state.error:"");
+}).catch(()=>{$("crawlStatus").textContent="暂时无法读取递归任务状态";});
