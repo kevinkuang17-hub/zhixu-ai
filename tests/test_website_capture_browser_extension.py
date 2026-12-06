@@ -61,6 +61,12 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("const links=[...linkMap.values()].slice(0,250)", block)
         self.assertNotIn("e.click()", block)
         self.assertNotIn("dispatchEvent", block)
+        self.assertIn("preserveSpaHash=true", block)
+        self.assertIn('const hashbang=fragment.startsWith("!/")', block)
+        self.assertIn('u.hash=(hashbang?"#!":"#")+normalizePath(routeUrl.pathname)+routeUrl.search', block)
+        self.assertIn("safeUrl(location.href)", block)
+        self.assertIn("safeUrl(raw,true,false)", block)
+        self.assertIn("Ordinary in-page anchors are not independent SPA route identities", block)
 
     def test_browser_session_capture_derives_generic_modules_and_page_archetypes(self):
         background = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
