@@ -1497,6 +1497,30 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
 
 
 
+
+    def test_single_page_capture_does_not_spawn_recursive_tasks_without_crawl_context(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        start = source.index("def website_intelligence_browser_capture_api")
+        end = source.index("engineering_task_key = 'WSI-DATA-'", start)
+        block = source[start:end]
+        self.assertIn("'max_pages': 1, 'max_depth': 0, 'referrer_url': ''", block)
+        self.assertIn("if context['depth'] < context['max_depth']", block)
+
+    def test_browser_task_submission_validates_and_completes_claimed_lease(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        start = source.index("def website_intelligence_browser_capture_api")
+        end = source.index("engineering_task_key = 'WSI-DATA-'", start)
+        block = source[start:end]
+        for token in (
+            "data.get('task_key')",
+            "task_row.worker_id != 'chrome-extension'",
+            "task_row.status != 'running'",
+            "task_row.lease_expires_at < now",
+            "row.status = 'succeeded'",
+            "row.lease_expires_at = None",
+        ):
+            self.assertIn(token, block)
+
 if __name__ == "__main__":
     unittest.main()
 
