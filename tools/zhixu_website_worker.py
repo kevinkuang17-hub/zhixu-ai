@@ -557,7 +557,7 @@ def assess_page_structural_quality(record):
         + min(10, len(links))
         + min(20, len(dom) // 2)
         + min(10, len(controls) * 2)
-        + min(10, len(text_blocks))
+        + min(20, len(text_blocks) * 4)
         + min(5, len(assets))
     )
     reasons = []
