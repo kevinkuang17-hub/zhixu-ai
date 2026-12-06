@@ -1211,7 +1211,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
 
     def test_safe_interaction_capture_records_tab_panels_with_stable_targets(self):
         source = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
-        self.assertIn("tab_panels:tabPanels", source)
+        self.assertRegex(source, r"tab_panels\s*:\s*tabPanels")
         self.assertIn("role=\"tabpanel\"", source)
         self.assertIn("data-zhixu-probe-id", source)
         self.assertIn("probe_id:probeId", source)
