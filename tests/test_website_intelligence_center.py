@@ -92,7 +92,10 @@ class WebsiteIntelligencePolicyTests(unittest.TestCase):
             "source_url": "https://example.com/shop", "access_status": "captured",
         }]}
         diff = compare_manifests(new, old)
-        self.assertEqual(diff["summary"], {"added": 1, "removed": 0, "changed": 1, "unchanged": 0})
+        self.assertEqual(diff["summary"], {
+            "added": 1, "removed": 0, "changed": 1, "unchanged": 0,
+            "layout_changed": 0,
+        })
         self.assertEqual(diff["changed"][0]["added_controls"], ["Archive"])
         self.assertEqual(diff["changed"][0]["removed_headings"], ["My pet"])
 
