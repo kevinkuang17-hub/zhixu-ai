@@ -597,7 +597,14 @@
         {% if component_assets.get('components') %}
           <ul class="wsi-list">
             {% for component in component_assets.get('components', [])[:15] %}
-              <li>{{ component.get('component_label') or component.get('component_heading') or component.get('component_type') }} · {{ component.get('asset_count', 0) }} 项素材 · {{ component.get('component_type', 'component') }}</li>
+              <li>
+                {{ component.get('component_label') or component.get('component_heading') or component.get('component_type') }}
+                · {{ component.get('asset_count', 0) }} 项素材
+                · {{ component.get('component_type', 'component') }}
+                {% if component.get('component_node_index') is not none %} · DOM 节点 #{{ component.get('component_node_index') }}{% endif %}
+                {% if component.get('component_bounds') %} · {{ component.get('component_bounds', {}).get('width', 0) }}×{{ component.get('component_bounds', {}).get('height', 0) }}{% endif %}
+                {% if component.get('component_class_hint') %}<div class="wsi-result-muted">样式区域：{{ component.get('component_class_hint') }}</div>{% endif %}
+              </li>
             {% endfor %}
           </ul>
         {% endif %}
