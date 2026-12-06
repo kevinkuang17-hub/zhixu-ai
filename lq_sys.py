@@ -4366,6 +4366,10 @@ def website_intelligence_crawl_group_page(crawl_group):
     batch_succeeded = batch_status_counts.get('succeeded', 0)
     batch_failed = batch_status_counts.get('failed', 0)
     batch_cancelled = batch_status_counts.get('cancelled', 0)
+    batch_unclassified = max(
+        0,
+        batch_total - batch_pending - batch_succeeded - batch_failed - batch_cancelled,
+    )
     if batch_pending:
         batch_overall_status = 'running' if batch_status_counts.get('running', 0) else 'queued'
     elif batch_failed and (batch_succeeded or batch_cancelled):
@@ -4376,6 +4380,9 @@ def website_intelligence_crawl_group_page(crawl_group):
         batch_overall_status = 'partial'
     elif batch_cancelled:
         batch_overall_status = 'cancelled'
+    elif batch_unclassified:
+        # Unknown/future states must never be presented as successful completion.
+        batch_overall_status = 'partial'
     else:
         batch_overall_status = 'succeeded'
     batch_summary = {
