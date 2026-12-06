@@ -530,7 +530,7 @@ def assess_page_structural_quality(record):
         len(headings) + len(sections) + len(links) + len(dom)
         + len(controls) + len(navigation) + len(pagination)
     )
-    source_sample = "\\n".join(str(item) for item in text_blocks[:40])
+    source_sample = "\n".join(str(item) for item in text_blocks[:40])
     source_payload = bool(capture._looks_like_source_payload(source_sample))
     visible_content = len(text_blocks) >= 3 and body_length >= 160
     asset_evidence = len(assets) >= 2
