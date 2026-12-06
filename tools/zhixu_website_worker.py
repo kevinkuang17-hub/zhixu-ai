@@ -819,6 +819,34 @@ def _build_next_capture_plan(records, manifest, status_counts, usable, incomplet
     http_errors = bounded_count(status_counts.get("http_error"))
     runtime_failures = bounded_count(status_counts.get("capture_failed"))
 
+    evidence_fields = {
+        "headings": "页面标题",
+        "sections": "页面区块",
+        "navigation": "导航",
+        "controls": "交互控件",
+        "assets": "媒体资源",
+        "links": "站内链接",
+        "design_tokens": "设计参数",
+        "content_modules": "内容模块",
+    }
+    missing_evidence = {}
+    pages_with_evidence_gaps = []
+    for record in records:
+        if not isinstance(record, dict) or record.get("access_status") != "captured":
+            continue
+        missing = [
+            field for field in evidence_fields
+            if not record.get(field)
+        ]
+        if missing:
+            pages_with_evidence_gaps.append({
+                "url": str(record.get("source_url") or record.get("url") or "")[:500],
+                "title": capture.redact_text(str(record.get("title") or ""))[:100],
+                "missing_fields": missing,
+            })
+            for field in missing:
+                missing_evidence[field] = missing_evidence.get(field, 0) + 1
+
     recommendations = []
 
     def add(code, priority, title, reason, action):
@@ -841,6 +869,14 @@ def _build_next_capture_plan(records, manifest, status_counts, usable, incomplet
             "recapture_incomplete_pages", "high", "复采结构不完整的页面",
             f"有 {incomplete_pages} 个页面访问成功但结构证据不足，不能按完整页面验收。",
             "先查看页面质量原因，再在相同授权范围内重新采集；必要时检查客户端渲染、页面稳定时间和懒加载资源。",
+        )
+    if pages_with_evidence_gaps:
+        top_missing = sorted(missing_evidence.items(), key=lambda item: (-item[1], item[0]))[:5]
+        detail = "、".join("%s %s 页" % (evidence_fields[field], count) for field, count in top_missing)
+        add(
+            "fill_evidence_gaps", "medium", "按页面补齐结构证据缺口",
+            f"有 {len(pages_with_evidence_gaps)} 个已成功读取页面缺少部分结构证据；主要缺口：{detail}。不同页面类型可能不包含全部证据，需结合页面用途复核。",
+            "先打开下方缺口页面清单核对页面类型，再在相同 origin 和已授权路径内安排定向复采；不自动扩大路径、不触发高风险业务操作。",
         )
     if http_errors or runtime_failures:
         add(
@@ -921,7 +957,10 @@ def _build_next_capture_plan(records, manifest, status_counts, usable, incomplet
             "page_limit_rejections": page_limit_hits,
             "depth_limit_rejections": depth_limit_hits,
             "out_of_scope_candidates": out_of_scope_hits,
+            "pages_with_evidence_gaps": len(pages_with_evidence_gaps),
+            "missing_evidence_counts": missing_evidence,
         },
+        "evidence_gap_pages": pages_with_evidence_gaps[:100],
         "suggested_next_run": {
             "max_pages": min(100, max(max_pages + 10, max_pages * 2)) if (page_limit_hits or remaining_frontier) and max_pages and max_pages < 100 else None,
             "max_depth": max_depth + 1 if depth_limit_hits and max_depth < 5 else None,
