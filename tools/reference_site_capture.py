@@ -787,8 +787,10 @@ def _asset_component_evidence(record: dict | None) -> list[dict]:
     )[:100]
 
 
-def compare_site_features(source_manifest: dict, target_manifest: dict) -> dict:
-    """Compare observed reference features with observed target evidence using conservative page matching."""
+def compare_site_features(
+    source_manifest: dict, target_manifest: dict, manual_mappings=None
+) -> dict:
+    """Compare observed features, honoring only administrator-confirmed page mappings."""
     source_records = [
         x for x in source_manifest.get("records", [])
         if isinstance(x, dict) and x.get("source_url")
@@ -797,23 +799,42 @@ def compare_site_features(source_manifest: dict, target_manifest: dict) -> dict:
         x for x in target_manifest.get("records", [])
         if isinstance(x, dict) and x.get("source_url")
     ]
+    mapping_by_source = {}
+    for item in manual_mappings or []:
+        if not isinstance(item, dict):
+            continue
+        source_url = str(item.get("source_url") or "").strip()
+        target_url = str(item.get("target_url") or "").strip()
+        if source_url.startswith(("http://", "https://")) and target_url.startswith(("http://", "https://")):
+            mapping_by_source[source_url] = target_url
+
     used_targets = set()
     page_results = []
     fields = ("headings", "sections", "navigation", "controls", "assets", "modules")
     totals = {field: {"source": 0, "matched": 0, "missing": 0} for field in fields}
     for source in source_records:
         candidates = []
-        for index, target in enumerate(target_records):
-            if index in used_targets:
-                continue
-            score, reason = _feature_match_score(source, target)
-            if score:
-                candidates.append((score, index, reason))
-        candidates.sort(reverse=True)
-        match = candidates[0] if candidates else None
+        confirmed_url = mapping_by_source.get(str(source.get("source_url") or "").strip())
+        confirmed_index = next((
+            index for index, target in enumerate(target_records)
+            if index not in used_targets and str(target.get("source_url") or "").strip() == confirmed_url
+        ), None) if confirmed_url else None
+        if confirmed_index is not None:
+            match = (1.0, confirmed_index, "admin_confirmed_mapping")
+        else:
+            for index, target in enumerate(target_records):
+                if index in used_targets:
+                    continue
+                score, reason = _feature_match_score(source, target)
+                if score:
+                    candidates.append((score, index, reason))
+            candidates.sort(reverse=True)
+            match = candidates[0] if candidates else None
+
         target = target_records[match[1]] if match else None
         confidence = match[0] if match else 0.0
         match_reason = match[2] if match else "unmatched"
+        mapping_confirmed = bool(target and match_reason == "admin_confirmed_mapping")
         target_quality = target.get("quality", {}) if target else {}
         target_incomplete = bool(
             target and (
@@ -822,13 +843,17 @@ def compare_site_features(source_manifest: dict, target_manifest: dict) -> dict:
                 or target_quality.get("level") in ("poor", "failed", "capture_incomplete")
             )
         )
-        if target and confidence >= 0.80 and not target_incomplete:
+        if target and mapping_confirmed:
+            used_targets.add(match[1])
+            page_status = "matched" if not target_incomplete else "needs_review"
+        elif target and confidence >= 0.80 and not target_incomplete:
             used_targets.add(match[1])
             page_status = "matched"
         elif target:
             page_status = "needs_review"
         else:
             page_status = "missing_target_page"
+
         feature_gaps = {}
         for field in fields:
             source_values = _feature_values(source, field)
@@ -873,6 +898,7 @@ def compare_site_features(source_manifest: dict, target_manifest: dict) -> dict:
             "target_title": target.get("title") if target else None,
             "match_confidence": round(confidence, 3),
             "match_reason": match_reason,
+            "mapping_confirmed": mapping_confirmed,
             "status": page_status,
             "target_capture_incomplete": target_incomplete,
             "feature_gaps": feature_gaps,
@@ -883,7 +909,7 @@ def compare_site_features(source_manifest: dict, target_manifest: dict) -> dict:
     ]
     for field, values in totals.items():
         values["coverage_percent"] = round(
-            values["matched"] * 100 / values["source"] , 1
+            values["matched"] * 100 / values["source"], 1
         ) if values["source"] else None
     matched_pages = sum(1 for item in page_results if item["status"] == "matched")
     missing_pages = sum(1 for item in page_results if item["status"] == "missing_target_page")
@@ -903,7 +929,7 @@ def compare_site_features(source_manifest: dict, target_manifest: dict) -> dict:
         },
         "pages": page_results,
         "unmatched_target_pages": unmatched_target,
-        "notice": "仅比较两次采集到的可见结构证据；未采集或低质量页面不视为已实现。相似标题匹配需人工确认，覆盖率不是产品完成率。",
+        "notice": "仅比较两次采集到的可见结构证据；已人工确认的页面映射优先于自动相似度匹配；未采集或低质量页面不视为已实现。",
     }
 
 
@@ -936,6 +962,7 @@ def generate_feature_gap_tasks(
             "page_status": page_status,
             "match_confidence": round(confidence, 3),
             "match_reason": match_reason,
+            "mapping_confirmed": bool(page.get("mapping_confirmed")),
             "target_capture_incomplete": bool(page.get("target_capture_incomplete")),
             "source_title": source_title,
             "target_title": target_title,
@@ -975,7 +1002,7 @@ def generate_feature_gap_tasks(
                     ),
                     "reason": "参考页面与目标页面在 %s 维度存在 %s 项可见差异。" % (field, len(missing)),
                     "priority": "P2",
-                    "requires_mapping_confirmation": match_reason != "same_path",
+                    "requires_mapping_confirmation": match_reason not in ("same_path", "admin_confirmed_mapping"),
                 })
 
         for action in page_actions:
