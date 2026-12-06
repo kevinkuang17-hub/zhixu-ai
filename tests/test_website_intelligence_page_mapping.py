@@ -115,7 +115,7 @@ class WebsiteIntelligencePageMappingTests(unittest.TestCase):
         source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
         template = (ROOT / "templates" / "zhixu" / "website_intelligence_page_mapping.html").read_text(encoding="utf-8")
         start = source.index("def website_intelligence_page_mapping_page(")
-        end = source.index("\\n\\n@app.route('/admin/website-intelligence/jobs/", start)
+        end = source.index("\n\n@app.route('/admin/website-intelligence/jobs/", start)
         route = source[start:end]
         self.assertIn("from tools.reference_site_capture import _feature_match_score", route)
         self.assertIn("mapping_suggestions.append", route)
