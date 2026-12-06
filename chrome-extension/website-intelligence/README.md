@@ -1,4 +1,4 @@
-# 知序 AI 网站智能采集助手 v1.0.991
+# 知序 AI 网站智能采集助手 v1.0.992
 
 ## 安装（官方 ZIP）
 1. 在 Chrome 地址栏打开 `chrome://extensions`。
@@ -21,7 +21,7 @@
 当前为开发包，尚未上架 Chrome Web Store。若浏览器无法访问知序 AI 管理员页面，请先登录知序 AI。遇到站点访问限制、验证码或无权限提示，应停止操作。
 
 
-## 扩展职责边界（v1.0.991）
+## 扩展职责边界（v1.0.992）
 
 - Chrome 扩展是只读数据采集终端：读取当前页面的脱敏结构、控件、导航、弹窗/Tab 状态及资源元数据。
 - 扩展只在用户明确确认后启动本地受限递归流程，不创建后台任务或修改业务数据；逐页证据仍由后台完成授权复核和 MySQL 持久化。
@@ -43,7 +43,7 @@
 The authenticated page inventory records visible and hidden dialog/modal/menu containers and native `details` disclosure elements, including observed state, visibility, heading/label and control counts. This is observational only: the extension does not click controls, open dialogs, submit forms or trigger business actions. Closed states are not claimed as captured until naturally opened by the authorized user.
 
 
-## 登录态递归采集 v1.0.991
+## 登录态递归采集 v1.0.992
 
 - 从当前授权页面开始，最多 20 页、深度 3；只跟随同源 HTTPS 且匹配后台 path prefix 的链接/SPA 路由。
 - 使用独立隐藏标签页导航，不覆盖用户当前浏览标签；页面加载后复用统一 wsiReadPage 读取语义结构、资源与交互状态。
@@ -56,3 +56,10 @@ The authenticated page inventory records visible and hidden dialog/modal/menu co
 ## 手动停止递归采集
 
 递归任务运行时，扩展弹窗启用“停止递归采集”。点击后会将本地任务标记为 stopped、清除 chrome.alarms 并关闭隐藏采集标签页；已提交的页面记录仍保留在知序 AI。
+
+## 递归采集自动重试 v1.0.992
+
+- 页面加载、读取或回传遇到临时异常时，当前页面最多自动重试 3 次；退避间隔为 30 秒、60 秒、120 秒。
+- 重试继续使用同一 crawl session 与 URL 派生的幂等键，避免服务工作线程中断或回传响应丢失时重复创建页面记录。
+- 重试次数、最近一次错误摘要会保存在本地采集状态，并在扩展弹窗显示；不会记录页面正文或认证信息。
+- 超过重试上限后任务标记失败，保留已提交页面证据和待处理队列，管理员可检查原因后重新发起。
