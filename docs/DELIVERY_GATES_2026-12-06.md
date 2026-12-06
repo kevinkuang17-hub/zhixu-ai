@@ -4,12 +4,12 @@
 
 ## 当前 main
 
-- HEAD：`d5b1678a59c1d2d6e0de71e3a5271a67912b19e4`（登录态 SPA hash 路由身份与页面稳定等待修复）。
-- 前序批次已包含 MySQL 管理员确认页面映射、结构完整度评分、语义素材比对、动态交互覆盖、页面层级完整性审计、登录墙识别、SPA 运行诊断、组件级素材差异任务。
-- 最新 push workflow run：`47598791480`，结论 success。
+- HEAD：`28262f465a4995d9dcf49b55765cace159fafff8`（交付门禁台账更新）。
+- 最新功能代码：`d5b1678a59c1d2d6e0de71e3a5271a67912b19e4`（登录态 SPA hash 路由身份与页面稳定等待修复）。
+- 功能提交对应 push workflow run `47598791480`：结论 success。
 - 已成功 job：源码校验、MySQL 8 schema、Chrome 扩展打包、Windows 安装包、macOS、Linux、GitHub Release。
 - VPS 部署 job：skipped。不能标记生产部署完成。
-- 当前提交的 PR 验证及授权 SPA 实站运行验收仍需分别核实。
+- 文档提交本身不代表重新运行了完整构建。
 
 ## P0 网站智能采集中心剩余验收
 
@@ -29,7 +29,7 @@
 
 ## 其他未关闭项
 
-- PR #102：桌面端会话导航安全加固，仍为 open；需当前 main CI 后审查合并。
+- PR #102：桌面端会话导航安全加固，仍为 open，head `164fe8082d95312e01c4be4a6207c2e33df7e152`。其 workflow run `47146441331` 的源码、MySQL、Windows、Linux、Chrome 扩展 job 通过；macOS job cancelled，VPS/Release/商店 job skipped，workflow 总结论 failure。PR 当前 mergeable=false，不能直接合并；需基于最新 main 重新同步后重跑完整 CI。
 - Chrome Web Store 上架、VPS 下载中心同步及生产版本核验，不因 ZIP 构建成功而视为完成。
 - 学校/学生真实业务闭环、统一权限中心及客户端正式发布仍需独立验收。
 
