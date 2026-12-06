@@ -10207,6 +10207,16 @@ def website_intelligence_browser_capture_task_next_api():
             unavailable_job.finished_at = now
             unavailable_job.lease_expires_at = None
             unavailable_job.updated_at = now
+    ZhixuWebsiteCaptureJob.query.filter(
+        ZhixuWebsiteCaptureJob.job_key.like(group_prefix + '%'),
+        ZhixuWebsiteCaptureJob.trigger_type == 'browser_extension',
+        ZhixuWebsiteCaptureJob.status.in_(('queued', 'running')),
+        ZhixuWebsiteCaptureJob.cancel_requested_at.isnot(None),
+    ).update({
+        'status': 'cancelled', 'error_code': 'cancelled_by_admin',
+        'error_summary': '管理员已取消浏览器页面任务。',
+        'finished_at': now, 'updated_at': now, 'lease_expires_at': None,
+    }, synchronize_session=False)
     db.session.flush()
     ZhixuWebsiteCaptureJob.query.filter(
         ZhixuWebsiteCaptureJob.job_key.like(group_prefix + '%'),
@@ -10485,6 +10495,7 @@ def website_intelligence_browser_capture_api():
             or task_row.trigger_type != 'browser_extension'
             or task_row.worker_id != 'chrome-extension'
             or task_row.status != 'running'
+            or task_row.cancel_requested_at is not None
             or not task_row.lease_expires_at or task_row.lease_expires_at < now
             or not task_row.job_key.startswith('X' + metadata['crawl_context']['crawl_group'] + '-')
             or int(task_row.max_depth or 0) != int(metadata['crawl_context']['depth'])

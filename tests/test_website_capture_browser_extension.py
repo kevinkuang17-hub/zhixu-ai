@@ -1539,5 +1539,15 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("failed_count = ZhixuWebsiteCaptureJob.query.filter", block)
         self.assertIn("failed_count=failed_count", block)
 
+
+    def test_browser_task_claim_and_submission_honor_admin_cancellation(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        start = source.index("def website_intelligence_browser_capture_task_next_api")
+        end = source.index("@app.route('/api/admin/website-intelligence/browser-captures'", start)
+        self.assertIn("cancel_requested_at.isnot(None)", source[start:end])
+        capture_start = source.index("def website_intelligence_browser_capture_api")
+        capture_end = source.index("engineering_task_key = 'WSI-DATA-'", capture_start)
+        self.assertIn("task_row.cancel_requested_at is not None", source[capture_start:capture_end])
+
 if __name__ == "__main__":
     unittest.main()
