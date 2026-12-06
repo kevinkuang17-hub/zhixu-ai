@@ -511,3 +511,15 @@ The user should not have to write a natural-language collection brief for ordina
 - Mapping confirmation does not override capture-quality checks: incomplete target pages remain needs_review and cannot be counted as implemented.
 - Added MySQL 8 idempotent migration, regression coverage for manual mapping precedence and incomplete captures, and CI schema validation.
 - This batch remains subject to PR CI, VPS migration/deployment, and authorized live-site acceptance.
+
+
+## WSI-37 batch — authenticated Chrome SPA hash-route parity (2026-12-06)
+
+- Align the logged-in Chrome extension crawler with the public crawler's SPA route identity rules: preserve safe `#/route` and `#!/route` paths as distinct pages, while dropping ordinary in-page anchors.
+- Remove sensitive query parameters from both the document URL and hash-route query; reject likely numeric/UUID record-ID paths before they enter the extension's persistent crawl queue.
+- Keep authorization checks bound to the registered HTTPS origin and server-provided path prefixes; this change does not add hosts, permissions, or crawl scope.
+- Correct the admin installation instructions: the extension already supports authorized logged-in multi-page traversal (up to 20 pages / depth 3), resumable checkpoints and stop controls; it does not take screenshots.
+- Wait for the expected tab URL to remain stable for 1.2 seconds after navigation before extracting page metadata; this handles same-document hash changes that do not trigger a fresh document-complete event. Reuse the same route-aware wait when restoring the original tab.
+- Add executable Node-backed regression coverage for hash routes, hashbang routes, sensitive query redaction, ordinary anchors and record-ID rejection, plus source-contract coverage for route-settle ordering and admin-copy accuracy.
+- No schema change, new permission, credential/storage access, screenshot capture, business-action clicking or third-party asset download.
+- PR validation and authorized SPA live-site runtime acceptance remain pending.
