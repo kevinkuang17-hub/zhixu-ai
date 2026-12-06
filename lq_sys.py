@@ -3878,7 +3878,7 @@ def website_intelligence_url_intake_api():
         abort(403)
     data = request.get_json(silent=True) or {}
     raw_url = str(data.get('site_url') or '').strip()
-    if not raw_url or len(raw_url) > 2048 or re.search(r'\\s', raw_url):
+    if not raw_url or len(raw_url) > 2048 or re.search(r'\s', raw_url):
         return jsonify(ok=False, error='invalid_site_url'), 400
     try:
         origin = normalize_origin(raw_url)

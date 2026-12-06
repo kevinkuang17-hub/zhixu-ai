@@ -229,7 +229,7 @@ class WebsiteIntelligenceAdminContractTests(unittest.TestCase):
         for token in (
             "if current_user.role != 'admin':",
             "normalize_origin(raw_url)",
-            "filter_by(\\n        origin=origin, is_deleted=False",
+            "origin=origin, is_deleted=False",
             "with_for_update().first()",
             "target_authorization_required",
             "target.is_active",
