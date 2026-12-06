@@ -1,6 +1,9 @@
 const $=id=>document.getElementById(id);
-let activeTab=null;
-
+let activeTab=null,activeScope=null,activeOrigin=null;
+const SYSTEM_MAX_PAGES=20,SYSTEM_MAX_DEPTH=3;
+function pathInScope(path,prefixes){
+  return (prefixes||[]).some(prefix=>prefix==="/"||path===prefix||path.startsWith(prefix.endsWith("/")?prefix:prefix+"/"));
+}
 async function refreshCrawlStatus(){
   try{
     const response=await chrome.runtime.sendMessage({type:"zhixu-wsi-crawl-status"});
@@ -10,61 +13,55 @@ async function refreshCrawlStatus(){
     $("stop").hidden=!["queued","running"].includes(state.status);$("resume").hidden=state.status!=="paused";
   }catch(_){}
 }
-
 async function init(){
   const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
   activeTab=tab;
-  const u=new URL(tab.url||"about:blank");
+  let u;try{u=new URL(tab.url||"about:blank")}catch(_){u=new URL("about:blank")}
   $("page").textContent=u.protocol==="https:"?u.origin+u.pathname:"当前页面不支持采集";
-  $("capture").disabled=!/^https:$/.test(u.protocol);
+  if(u.protocol!=="https:"){
+    $("scope").textContent="当前页面不是 HTTPS，请打开系统已登记的授权网站。";
+    $("capture").disabled=true;return;
+  }
+  activeOrigin=u.origin;
+  const scope=await chrome.runtime.sendMessage({type:"zhixu-wsi-scope",origin:activeOrigin});
+  if(!scope||!scope.ok){
+    $("scope").textContent="此网站尚未由管理员登记授权，或授权已失效。请联系系统管理员。";
+    $("capture").disabled=true;return;
+  }
+  activeScope=scope;
+  const prefixes=scope.path_prefixes||[];
+  const allowed=pathInScope(u.pathname,prefixes);
+  $("scope").textContent="系统授权站点："+scope.origin+"\n授权路径："+(prefixes.join("、")||"无")+
+    "\n当前页面："+(allowed?"在授权范围内":"不在授权路径范围内");
+  $("capture").disabled=!allowed;
+  if(!allowed)$("status").textContent="当前页面不在系统授权路径内。请从知序 AI 管理端配置的授权入口进入。";
   await refreshCrawlStatus();
 }
 $("capture").addEventListener("click",async()=>{
-  if(!$("demo").checked||!$("authorize").checked){$("status").textContent="请先确认演示数据和访问授权。";return;}
+  if(!$("demo").checked||!$("authorize").checked){$("status").textContent="请明确确认演示/测试数据及网站访问授权后再开始。";return;}
+  if(!activeTab||!activeScope){$("status").textContent="未取得系统授权范围，已阻止采集。";return;}
   $("capture").disabled=true;
   try{
-    const autoCrawl=$("autoCrawl").checked;
-    const sessionCrawl=$("sessionCrawl").checked;
-    if(autoCrawl&&sessionCrawl)throw new Error("请选择一种自动采集方式，不要同时启用登录态后台采集和公开页面 Worker。");
-    const maxPages=Number($("maxPages").value),maxDepth=Number($("maxDepth").value);
-    if((autoCrawl||sessionCrawl)&&(!Number.isInteger(maxPages)||maxPages<1||maxPages>(sessionCrawl?20:100)||!Number.isInteger(maxDepth)||maxDepth<0||maxDepth>(sessionCrawl?3:5))){
-      throw new Error(sessionCrawl?"登录态后台采集限制为 1–20 页、0–3 层。":"公开页面 Worker 限制为 1–100 页、0–5 层。");
-    }
-    if(sessionCrawl){
-      $("status").textContent="正在启动可断点续传的后台采集…";
-      const saved=await chrome.runtime.sendMessage({
-        type:"zhixu-wsi-crawl-start",tab_id:activeTab.id,max_pages:maxPages,max_depth:maxDepth,
-        demo_data_confirmed:true,authorization_confirmed:true
-      });
-      if(!saved||!saved.ok)throw new Error(saved&&saved.error||"后台采集启动失败");
-      $("status").textContent="后台采集已启动。关闭弹窗不会停止任务；系统会在授权范围内滚动加载页面、提取资源并逐页保存。";
-      await refreshCrawlStatus();
-    }else{
-      $("status").textContent="正在对当前页面执行限量滚动、懒加载资源盘点和结构采集…";
-      const saved=await chrome.runtime.sendMessage({
-        type:"zhixu-wsi-capture-current",tab_id:activeTab.id,
-        demo_data_confirmed:true,authorization_confirmed:true,
-        auto_crawl:autoCrawl,max_pages:maxPages,max_depth:maxDepth
-      });
-      if(!saved||!saved.ok)throw new Error(saved&&saved.error||"页面采集失败");
-      $("status").textContent="当前页面已保存："+saved.job_key+
-        (saved.crawl_job_key?"\n公开页面 Worker 已排队："+saved.crawl_job_key+
-          "\n页数上限："+(saved.crawl_job_max_pages||maxPages)+"，发现深度："+(saved.crawl_job_max_depth??maxDepth):
-          "\n未启动公开页面 Worker 递归采集。");
-    }
+    $("status").textContent="正在启动系统默认的登录态递归采集…";
+    const saved=await chrome.runtime.sendMessage({
+      type:"zhixu-wsi-crawl-start",tab_id:activeTab.id,
+      max_pages:SYSTEM_MAX_PAGES,max_depth:SYSTEM_MAX_DEPTH,
+      demo_data_confirmed:true,authorization_confirmed:true
+    });
+    if(!saved||!saved.ok)throw new Error(saved&&saved.error||"后台采集启动失败");
+    $("status").textContent="系统默认采集已启动。\n页面上限："+SYSTEM_MAX_PAGES+" 页；发现深度："+SYSTEM_MAX_DEPTH+" 层。\n只采集管理员登记的授权路径。";
+    await refreshCrawlStatus();
   }catch(e){$("status").textContent="采集失败："+(e&&e.message||String(e));}
   finally{$("capture").disabled=false;}
 });
-
 $("stop").addEventListener("click",async()=>{
   const result=await chrome.runtime.sendMessage({type:"zhixu-wsi-crawl-stop"});
   if(!result||!result.ok)$("status").textContent="停止后台任务失败";else await refreshCrawlStatus();
 });
 $("resume").addEventListener("click",async()=>{
-  if(!$("demo").checked||!$("authorize").checked){$("status").textContent="继续前请重新确认演示数据与网站访问授权。";return;}
+  if(!$("demo").checked||!$("authorize").checked){$("status").textContent="继续前请重新明确确认演示数据与网站访问授权。";return;}
   const result=await chrome.runtime.sendMessage({type:"zhixu-wsi-crawl-resume",tab_id:activeTab&&activeTab.id,demo_data_confirmed:true,authorization_confirmed:true});
   if(!result||!result.ok)$("status").textContent="继续采集失败："+(result&&result.error||"未知错误");else await refreshCrawlStatus();
 });
 setInterval(refreshCrawlStatus,2000);
-
 init().catch(e=>{$("page").textContent="无法读取当前页面";$("status").textContent=String(e)});
