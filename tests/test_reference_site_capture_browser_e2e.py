@@ -167,9 +167,10 @@ class ReferenceSiteCaptureBrowserE2ETests(unittest.TestCase):
                     "captured_states": root.get("captured_states"),
                 }, ensure_ascii=False),
             )
-            self.assertGreaterEqual(
-                manifest["discovery_summary"]["frontier_audit"]["rejected"].get("out_of_scope", 0),
-                1,
+            self.assertTrue(
+                any("example.org" in str(item.get("url") or "")
+                    for item in root.get("external_links") or []),
+                "Out-of-scope links must be listed for review without being crawled",
             )
             persisted = json.loads((Path(temp_dir) / "manifest.json").read_text(encoding="utf-8"))
             self.assertEqual(manifest["page_count"], persisted["page_count"])
