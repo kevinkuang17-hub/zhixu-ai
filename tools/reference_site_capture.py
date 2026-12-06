@@ -1757,7 +1757,6 @@ def _derive_layout_tree(record: dict) -> dict:
         elements.append(item)
         if len(elements) >= 180:
             break
-    by_index = {item["node_index"]: item for item in elements}
     def bounded_int(value):
         try:
             return max(-100000, min(100000, int(value or 0)))
