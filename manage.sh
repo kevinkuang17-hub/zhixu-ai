@@ -343,8 +343,12 @@ update_app(){
   done
   [[ "$mysql_ready" == 1 ]] || { docker compose logs --tail=100 zhixu-mysql; die "MySQL 未达到 healthy，停止升级"; }
 
-  log "构建应用并执行一次性旧数据导入（仅在目标 MySQL 为空时）"
-  docker compose build zhixu-web
+  log "构建应用与网站智能采集 Worker，并执行 WSI MySQL 增量迁移"
+  docker compose build zhixu-web zhixu-wsi-worker
+  docker compose run --rm --no-deps zhixu-wsi-worker python ops/migrations/20261205_website_intelligence_v5.py
+  docker compose run --rm --no-deps zhixu-wsi-worker python ops/migrations/20261206_website_intelligence_v6.py
+
+  log "执行一次性旧数据导入（仅在目标 MySQL 为空时）"
   docker compose stop zhixu-web || true
   if [[ -s "$ROOT/data/instance/zhixu-ai.db" ]]; then
     docker compose run --rm --no-deps zhixu-web python tools/migrate_legacy_sqlite_to_mysql.py --source /data/instance/zhixu-ai.db
