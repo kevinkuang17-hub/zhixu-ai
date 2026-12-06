@@ -284,15 +284,15 @@
         renderUrlPreflight(url,'已登记 · 路径超出授权范围','该域名已登记，但入口路径不在允许前缀内。请由管理员明确扩展授权路径后重新提交；系统不会自动扩大范围。',pages,depth);
         throw new Error('该域名已登记，但当前 URL 不在已授权路径范围内。请先由管理员扩展该站点的授权路径，再重新采集；系统不会自动扩大授权范围。');
       }
-      renderUrlPreflight(url,'已授权 · 可以创建任务','URL 已通过 origin 与路径前缀检查。系统将按本计划创建公开页面 Worker 任务；若页面必须登录，请使用 Chrome 扩展的登录态采集模式。',pages,depth);
+      renderUrlPreflight(url,'已授权 · 后台自动建任务','URL 将由后台再次匹配授权 origin 和路径前缀；匹配成功后自动创建 MySQL 任务。需要登录的页面由后台按规则派发给已授权浏览器扩展。',pages,depth);
       button.disabled=true;
-      result.textContent='已识别 '+url.origin+url.pathname+'，正在创建自动采集任务……';
-      const created=await api('/api/admin/website-intelligence/jobs','POST',{
-        target_id:target.id,start_url:url.href,max_pages:pages,max_depth:depth,
+      result.textContent='已识别 '+url.origin+url.pathname+'，正在由后台识别授权并创建自动采集任务……';
+      const created=await api('/api/admin/website-intelligence/url-intake','POST',{
+        site_url:url.href,max_pages:pages,max_depth:depth,
         probe_interactions:data.get('probe_interactions')==='on',
         screenshots_enabled:data.get('screenshots_enabled')==='on',demo_data_confirmed:true
       });
-      result.textContent='采集任务已创建：'+created.job.job_key+'。页面地图、版式/设计参数、组件目录、导航、交互状态和资源清单将由后台采集引擎自动生成；达到页面或深度上限时会标明未覆盖范围。';
+      result.textContent='采集任务已创建：'+created.job.job_key+'。后台 Worker/浏览器扩展将按授权范围采集页面结构、版式、导航、交互状态和资源清单；达到页面或深度上限时会标明未覆盖范围。';
       await refresh();
     }catch(error){result.textContent='无法开始自动采集：'+error.message;}
     finally{button.disabled=false;}

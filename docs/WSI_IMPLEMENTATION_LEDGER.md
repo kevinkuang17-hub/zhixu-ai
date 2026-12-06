@@ -43,7 +43,7 @@
 ## C. 真正未完成的能力
 
 ### P0 自动采集闭环
-1. 通用 URL intake：URL 规范化、匹配已授权站点；未知 origin 不自动越权登记；匹配成功自动创建批次和入口任务。
+1. **通用 URL intake**：最新分支已新增服务端 `/url-intake`，执行 URL 规范化、授权 origin/path 匹配、任务创建和活动任务幂等；未知 origin 只返回待授权，不自动登记或访问。仍需 CI 和真实多站点验证。
 2. 统一批次模型：统一关联 Playwright 与登录态扩展页面任务，记录 discovered/queued/running/succeeded/failed/rejected 计数。
 3. 统一调度器：Worker 作为业务状态机唯一写入者；扩展只领取浏览器请求并回传证据。
 4. 可靠租约：续租、过期回收、并发领取、重复回传幂等、中断恢复。

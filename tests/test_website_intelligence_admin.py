@@ -223,5 +223,31 @@ class WebsiteIntelligenceAdminContractTests(unittest.TestCase):
             self.assertIn(table, self.workflow)
 
 
+
+    def test_server_url_intake_matches_authorization_and_creates_idempotent_jobs(self):
+        block = function_source(self.sys_source, "website_intelligence_url_intake_api")
+        for token in (
+            "if current_user.role != 'admin':",
+            "normalize_origin(raw_url)",
+            "filter_by(\\n        origin=origin, is_deleted=False",
+            "with_for_update().first()",
+            "target_authorization_required",
+            "target.is_active",
+            "target.authorization_expires_at",
+            "normalize_path_prefixes",
+            "normalize_capture_url(raw_url, target.origin, prefixes)",
+            "validate_job_limits",
+            "demo_data_confirmation_required",
+            "status.in_(('queued', 'running'))",
+            "duplicate=True",
+            "status='queued'",
+            "db.session.commit()",
+            "A.audit(",
+        ):
+            self.assertIn(token, block)
+        self.assertIn("website_intelligence_url_intake_api", self.sys_source)
+        self.assertIn("/api/admin/website-intelligence/url-intake", self.template)
+        self.assertNotIn("target_id:target.id,start_url:url.href", self.template)
+
 if __name__ == "__main__":
     unittest.main()

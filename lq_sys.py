@@ -3870,6 +3870,101 @@ def website_intelligence_delete_target_api(target_id):
     )
 
 
+@app.route('/api/admin/website-intelligence/url-intake', methods=['POST'])
+@login_required
+def website_intelligence_url_intake_api():
+    """Resolve a submitted URL against existing authorization and enqueue it atomically."""
+    if current_user.role != 'admin':
+        abort(403)
+    data = request.get_json(silent=True) or {}
+    raw_url = str(data.get('site_url') or '').strip()
+    if not raw_url or len(raw_url) > 2048 or re.search(r'\\s', raw_url):
+        return jsonify(ok=False, error='invalid_site_url'), 400
+    try:
+        origin = normalize_origin(raw_url)
+    except ValueError as exc:
+        return jsonify(ok=False, error=str(exc)), 400
+
+    now = A.get_local_now()
+    target = ZhixuWebsiteCaptureTarget.query.filter_by(
+        origin=origin, is_deleted=False
+    ).with_for_update().first()
+    if target is None:
+        return jsonify(
+            ok=False, error='target_authorization_required',
+            origin=origin,
+            notice='该网站尚未登记授权。系统未访问该网站；请先完成管理员授权登记。',
+        ), 403
+    if not target.is_active:
+        return jsonify(ok=False, error='target_not_active', origin=origin), 403
+    if target.authorization_expires_at and target.authorization_expires_at < now:
+        return jsonify(ok=False, error='authorization_expired', origin=origin), 403
+    try:
+        prefixes = normalize_path_prefixes(json.loads(target.path_prefixes_json or '[]'))
+        start_url = normalize_capture_url(raw_url, target.origin, prefixes)
+        max_pages, max_depth = validate_job_limits(
+            data.get('max_pages', 100), data.get('max_depth', 5)
+        )
+        capture_modules = _wsi_capture_modules(data.get('capture_modules'))
+    except (ValueError, TypeError, json.JSONDecodeError) as exc:
+        return jsonify(ok=False, error=str(exc)), 400
+
+    if data.get('demo_data_confirmed') is not True:
+        return jsonify(ok=False, error='demo_data_confirmation_required'), 400
+    probe_interactions = data.get('probe_interactions') is True
+    screenshots_enabled = data.get('screenshots_enabled') is True
+    active_candidates = ZhixuWebsiteCaptureJob.query.filter(
+        ZhixuWebsiteCaptureJob.target_id == target.id,
+        ZhixuWebsiteCaptureJob.start_url == start_url,
+        ZhixuWebsiteCaptureJob.status.in_(('queued', 'running')),
+    ).order_by(
+        ZhixuWebsiteCaptureJob.created_at.desc(),
+        ZhixuWebsiteCaptureJob.id.desc(),
+    ).all()
+    for existing_job in active_candidates:
+        try:
+            existing_modules = json.loads(existing_job.capture_modules_json or '["auto"]')
+        except (TypeError, ValueError):
+            existing_modules = []
+        if (
+            int(existing_job.max_pages or 0) == max_pages
+            and int(existing_job.max_depth or 0) == max_depth
+            and bool(existing_job.probe_interactions) == probe_interactions
+            and bool(existing_job.screenshots_enabled) == screenshots_enabled
+            and bool(existing_job.demo_data_confirmed)
+            and existing_modules == capture_modules
+        ):
+            return jsonify(
+                ok=True, duplicate=True, job=_wsi_job_payload(existing_job),
+                notice='相同 URL 的采集任务已在队列中或正在执行，已复用原任务。',
+            ), 200
+
+    row = ZhixuWebsiteCaptureJob(
+        job_key='WSI-' + secrets.token_hex(8).upper(),
+        target_id=target.id, created_by_id=current_user.id,
+        start_url=start_url,
+        path_prefixes_json=json.dumps(prefixes, ensure_ascii=False),
+        max_pages=max_pages, max_depth=max_depth,
+        probe_interactions=probe_interactions,
+        screenshots_enabled=screenshots_enabled,
+        demo_data_confirmed=True,
+        capture_modules_json=json.dumps(capture_modules, ensure_ascii=False),
+        status='queued', progress_total=0, progress_completed=0,
+        attempt_count=0, created_at=now, updated_at=now,
+    )
+    db.session.add(row)
+    db.session.commit()
+    A.audit(
+        'create', 'website_capture_job', target=row.job_key,
+        detail='URL 自动识别并匹配已授权站点；目标 %s；最多 %s 页；发现深度 %s' %
+               (target.origin, max_pages, max_depth),
+    )
+    return jsonify(
+        ok=True, duplicate=False, job=_wsi_job_payload(row),
+        notice='URL 已匹配已授权站点，采集任务已自动进入 MySQL 队列。',
+    ), 201
+
+
 @app.route('/api/admin/website-intelligence/jobs', methods=['GET', 'POST'])
 @login_required
 def website_intelligence_jobs_api():
