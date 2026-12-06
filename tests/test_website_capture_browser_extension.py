@@ -1509,7 +1509,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("row = ZhixuWebsiteCaptureJob(", block)
         self.assertLess(block.index("duplicate=True"), block.index("row = ZhixuWebsiteCaptureJob("))
 
-def test_browser_extension_page_tasks_are_backend_claimed_and_not_worker_claimed(self):
+    def test_browser_extension_page_tasks_are_backend_claimed_and_not_worker_claimed(self):
         source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
         start = source.index("def website_intelligence_browser_capture_task_next_api")
         end = source.index("@app.route('/api/admin/website-intelligence/browser-captures'", start)

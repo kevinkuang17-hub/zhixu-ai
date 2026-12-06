@@ -421,3 +421,11 @@ Retry alarms are one-shot. This preserves the intended 30/60/120-second bounded 
 - 相同请求的浏览器重试不会重复创建 MySQL job；已完成/失败任务不阻止用户发起新的显式复采。
 - 增加静态契约测试，验证目标行锁、活动任务匹配、配置相等和幂等返回顺序。
 - 该保护是入口层并发幂等的第一步；生产环境仍需在 MySQL 上验证事务隔离/锁行为，并评估是否为未来批量入口增加请求幂等键或唯一约束。未完成 CI 和部署前不得标记为生产验收通过。
+
+### 2026-12-06 WSI-54B1 — 登录态页面任务后台领取接口（接口骨架，待扩展接入）
+
+- 新增管理员会话保护的 `/api/admin/website-intelligence/browser-capture-tasks/next`，按 MySQL 行锁与 `SKIP LOCKED` 领取一个待处理的浏览器页面任务，并返回已登记站点、授权路径、页面深度、父页面与 crawl_group 上下文。
+- 领取时重新验证站点仍启用且授权未过期；领取后写入 `worker_id=chrome-extension`、120 秒租约和尝试次数。
+- 独立 Playwright Worker 的常规领取查询显式排除 `trigger_type=browser_extension`，避免两个执行器争抢同一任务。
+- 增加静态契约测试。
+- 当前仅完成后台领取接口和执行器隔离；尚未完成浏览器任务的创建/派生、扩展轮询、任务回传绑定和续租，因此不能称为完整后台派发闭环，也不能部署为已完成能力。

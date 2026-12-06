@@ -10189,14 +10189,14 @@ def website_intelligence_browser_capture_task_next_api():
     ).filter(
         ZhixuWebsiteCaptureJob.trigger_type == 'browser_extension',
         ZhixuWebsiteCaptureJob.status.in_(('queued', 'running')),
-        db.or_(
+        or_(
             ZhixuWebsiteCaptureJob.status == 'queued',
             ZhixuWebsiteCaptureJob.lease_expires_at <= now,
         ),
         ZhixuWebsiteCaptureJob.attempt_count < 3,
         ZhixuWebsiteCaptureJob.cancel_requested_at.is_(None),
         ZhixuWebsiteCaptureTarget.is_active.is_(True),
-        db.or_(
+        or_(
             ZhixuWebsiteCaptureTarget.authorization_expires_at.is_(None),
             ZhixuWebsiteCaptureTarget.authorization_expires_at >= now,
         ),
