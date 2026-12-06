@@ -319,18 +319,50 @@ function wsiUrlAllowed(raw,scope){
 }
 function wsiWaitForTab(tabId,expectedUrl,timeoutMs=30000){
   return new Promise((resolve,reject)=>{
-    let settled=false;
-    const finish=(error)=>{if(settled)return;settled=true;clearTimeout(timer);chrome.tabs.onUpdated.removeListener(listener);error?reject(error):resolve();};
-    const timer=setTimeout(()=>finish(new Error("参考页面加载超时："+safeText(expectedUrl,120))),timeoutMs);
-    function listener(id,change,tab){
+    let settled=false,lastUrl="",stableSince=0,pollTimer=null;
+    const cleanup=()=>{
+      clearTimeout(timeoutTimer);
+      if(pollTimer!==null)clearTimeout(pollTimer);
+      chrome.tabs.onUpdated.removeListener(listener);
+    };
+    const finish=error=>{
+      if(settled)return;
+      settled=true;
+      cleanup();
+      error?reject(error):resolve();
+    };
+    const timeoutTimer=setTimeout(
+      ()=>finish(new Error("参考页面加载或 SPA 路由稳定超时："+safeText(expectedUrl,120))),
+      timeoutMs
+    );
+    const inspect=()=>{
+      if(settled)return;
+      chrome.tabs.get(tabId).then(tab=>{
+        if(settled)return;
+        const currentUrl=String(tab.url||"");
+        if(currentUrl!==expectedUrl){
+          lastUrl=currentUrl;
+          stableSince=0;
+          pollTimer=setTimeout(inspect,120);
+          return;
+        }
+        if(lastUrl!==currentUrl){
+          lastUrl=currentUrl;
+          stableSince=Date.now();
+        }
+        if(tab.status==="complete"&&stableSince&&Date.now()-stableSince>=1200){
+          finish();
+          return;
+        }
+        pollTimer=setTimeout(inspect,120);
+      }).catch(error=>finish(error));
+    };
+    function listener(id,change){
       if(id!==tabId)return;
-      if(change.status==="loading")return;
-      if(change.status==="complete"&&(!tab.url||tab.url===expectedUrl||new URL(tab.url).origin===new URL(expectedUrl).origin))finish();
+      if(change.url||change.status==="complete")inspect();
     }
     chrome.tabs.onUpdated.addListener(listener);
-    chrome.tabs.get(tabId).then(tab=>{
-      if(tab.status==="complete"&&tab.url===expectedUrl)finish();
-    }).catch(error=>finish(error));
+    inspect();
   });
 }
 async function wsiIdempotencyKey(sessionId,url){
