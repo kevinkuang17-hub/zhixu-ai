@@ -37,6 +37,8 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
             "portalGetCaptureScope(state.scope.origin)",
             "wsiUrlAllowed(item.url,liveScope)",
             "wsiIdempotencyKey", "zhixu-wsi-start-crawl",
+            "state.inflight=item", "if(state.inflight)", "chrome.runtime.onStartup",
+            "const startUrl=startPage&&startPage.source_url",
         ):
             self.assertIn(token, background)
         for token in ("zhixu-wsi-start-crawl", "demo_data_confirmed:true", "authorization_confirmed:true"):
