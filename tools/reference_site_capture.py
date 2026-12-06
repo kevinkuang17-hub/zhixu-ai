@@ -725,8 +725,18 @@ def _feature_values(record: dict, field: str) -> set[str]:
     return values
 
 def _feature_match_score(source: dict, target: dict) -> tuple[float, str]:
-    source_path = urlparse(source.get("source_url") or "").path.rstrip("/") or "/"
-    target_path = urlparse(target.get("source_url") or "").path.rstrip("/") or "/"
+    source_parsed = urlparse(source.get("source_url") or "")
+    target_parsed = urlparse(target.get("source_url") or "")
+    source_path = source_parsed.path.rstrip("/") or "/"
+    target_path = target_parsed.path.rstrip("/") or "/"
+    source_fragment = source_parsed.fragment or ""
+    target_fragment = target_parsed.fragment or ""
+    source_route = source_fragment[1:] if source_fragment.startswith("!") else source_fragment
+    target_route = target_fragment[1:] if target_fragment.startswith("!") else target_fragment
+    if source_route.startswith("/"):
+        source_path += "#" + source_route
+    if target_route.startswith("/"):
+        target_path += "#" + target_route
     source_title = re.sub(r"\s+", " ", str(source.get("title") or "")).strip().casefold()
     target_title = re.sub(r"\s+", " ", str(target.get("title") or "")).strip().casefold()
     if source_path == target_path and source_path != "/":
