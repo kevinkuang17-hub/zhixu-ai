@@ -100,6 +100,27 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("safeUrl(raw,true,false)", block)
         self.assertIn("Ordinary in-page anchors are not independent SPA route identities", block)
 
+    def test_recursive_crawl_group_page_tree_aggregates_mysql_page_lineage(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        template = (ROOT / "templates" / "zhixu" / "website_intelligence_crawl_group.html").read_text(encoding="utf-8")
+        results = (ROOT / "templates" / "zhixu" / "website_intelligence_results.html").read_text(encoding="utf-8")
+        start = source.index("def website_intelligence_crawl_group_page(")
+        end = source.index("def website_intelligence_results_page(", start)
+        route = source[start:end]
+        for token in (
+            "current_user.role != 'admin'",
+            "re.fullmatch(r'[A-F0-9]{32}', crawl_group)",
+            "ZhixuWebsiteCapturePage.metadata_json.like",
+            "ZhixuWebsiteCaptureJob.worker_id == 'chrome-extension'",
+            "context.get('crawl_group') != crawl_group",
+            "pages.sort(key=lambda item: (item['sequence'], item['depth'], item['id']))",
+        ):
+            self.assertIn(token, route)
+        self.assertIn("page.referrer_url", template)
+        self.assertIn("page.depth", template)
+        self.assertIn("page.job_key", template)
+        self.assertIn("website_intelligence_crawl_group_page", results)
+
     def test_backend_preserves_safe_spa_route_identity_and_filters_sensitive_route_query(self):
         source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
         start = source.index("def _wsi_browser_page_identity_url(")
