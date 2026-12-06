@@ -261,3 +261,8 @@ The extension waits for the exact expected URL to remain stable for 1.2 seconds 
 ### 2026-12-06 WSI-40 — grouped recursive crawl results
 
 The admin interface now aggregates the extension's per-page MySQL evidence records into a read-only recursive page tree, grouped by crawl group and ordered by discovery sequence/depth with referrer relationships. Each row links to its original capture result. The report does not revisit the reference site and does not change authorization scope or existing one-page job records.
+
+
+### 2026-12-06 WSI-41 — manual stop control
+
+The extension popup now exposes a manual stop action while a recursive capture is running. It marks the local crawl as stopped, clears its alarm and closes the hidden tab. Previously submitted MySQL page evidence is retained. The popup's responsibility text now accurately describes the authorized recursive workflow.
