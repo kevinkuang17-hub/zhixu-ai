@@ -17,8 +17,35 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertEqual(3, manifest["manifest_version"])
         self.assertIn("activeTab", manifest["permissions"])
         self.assertIn("scripting", manifest["permissions"])
+        self.assertIn("storage", manifest["permissions"])
+        self.assertIn("alarms", manifest["permissions"])
         self.assertEqual(["https://portal.aikstar.com/*"], manifest["host_permissions"])
         self.assertEqual("background.js", manifest["background"]["service_worker"])
+
+    def test_authenticated_recursive_capture_is_bounded_scoped_and_resumable(self):
+        manifest = json.loads((ROOT / "chrome-extension/website-intelligence/manifest.json").read_text(encoding="utf-8"))
+        background = (ROOT / "chrome-extension/website-intelligence/background.js").read_text(encoding="utf-8")
+        popup = (ROOT / "chrome-extension/website-intelligence/popup.js").read_text(encoding="utf-8")
+        readme = (ROOT / "chrome-extension/website-intelligence/README.md").read_text(encoding="utf-8")
+        self.assertIn("storage", manifest["permissions"])
+        self.assertIn("alarms", manifest["permissions"])
+        for token in (
+            "wsiStartAuthenticatedCrawl", "wsiProcessNextCrawlPage",
+            "chrome.storage.local", "chrome.alarms.onAlarm",
+            "max_pages:Math.min(20", "max_depth:3",
+            "portalGetCaptureScope(state.scope.origin)",
+            "wsiUrlAllowed(item.url,liveScope)",
+            "wsiIdempotencyKey", "zhixu-wsi-start-crawl",
+        ):
+            self.assertIn(token, background)
+        for token in ("zhixu-wsi-start-crawl", "demo_data_confirmed:true", "authorization_confirmed:true"):
+            self.assertIn(token, popup)
+        self.assertIn("登录态递归采集 v1.0.988", readme)
+        self.assertIn("每一页开始前重新查询授权状态", readme)
+        self.assertNotIn("chrome.cookies", background)
+        self.assertNotIn("document.cookie", background)
+        self.assertNotIn("localStorage", background)
+        self.assertNotIn("sessionStorage", background)
 
     def test_extension_uses_shared_bounded_background_capture_for_semantic_and_lazy_assets(self):
         popup = (ROOT / "chrome-extension" / "website-intelligence" / "popup.js").read_text(encoding="utf-8")
