@@ -111,6 +111,29 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("登录态页面滚动与懒加载采集", results)
         self.assertIn("lazy_candidate_count", results)
 
+    def test_extension_is_data_only_and_never_manages_backend_tasks(self):
+        popup = (ROOT / "chrome-extension" / "website-intelligence" / "popup.js").read_text(encoding="utf-8")
+        background = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
+        html = (ROOT / "chrome-extension" / "website-intelligence" / "popup.html").read_text(encoding="utf-8")
+        self.assertIn("zhixu-wsi-capture-current", popup)
+        self.assertIn("portalPost(page)", background)
+        self.assertNotIn("zhixu-wsi-crawl-start", popup + background)
+        self.assertNotIn("wsiProcessNext", background)
+        self.assertNotIn("chrome.storage.local", background)
+        self.assertNotIn("chrome.alarms", background)
+        self.assertIn("所有采集任务和研发任务均由知序 AI 后台创建及调度", html)
+
+    def test_backend_persists_extension_page_as_mysql_capture_record(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        start = source.index("def website_intelligence_browser_capture_api")
+        end = source.index("@app.route('/admin/website-intelligence/jobs/<int:job_id>/pages/", start)
+        block = source[start:end]
+        self.assertIn("row = ZhixuWebsiteCaptureJob(", block)
+        self.assertIn("page_row = ZhixuWebsiteCapturePage(", block)
+        self.assertIn("db.session.commit()", block)
+        self.assertIn("worker_id='chrome-extension'", block)
+        self.assertIn("metadata_json=json.dumps(metadata, ensure_ascii=False)", block)
+
     def test_extension_uses_system_managed_site_scope_and_default_capture_mode(self):
         popup = (ROOT / "chrome-extension" / "website-intelligence" / "popup.html").read_text(encoding="utf-8")
         script = (ROOT / "chrome-extension" / "website-intelligence" / "popup.js").read_text(encoding="utf-8")
@@ -205,7 +228,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         for token in (
             "Chrome 浏览器一键采集助手", "chrome://extensions",
             "chrome-extension/website-intelligence", "/next/chat",
-            "/uploads/pet_view_0713", "登录态后台多页面采集", "最多 20 页、深度 3", "不截图",
+            "/uploads/pet_view_0713", "扩展只负责取数", "后台创建后续任务", "不截图",
         ):
             self.assertIn(token, source)
 
