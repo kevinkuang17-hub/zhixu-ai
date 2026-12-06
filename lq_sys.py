@@ -9844,14 +9844,14 @@ def website_intelligence_browser_capture_api():
         if not isinstance(context, dict):
             return jsonify(ok=False, error='invalid_crawl_context'), 400
         try:
-            session_id = str(context.get('session_id') or '').upper()
+            crawl_group = str(context.get('crawl_group') or '').upper()
             depth = int(context.get('depth'))
             sequence = int(context.get('sequence'))
             max_pages = int(context.get('max_pages'))
             max_depth = int(context.get('max_depth'))
             parent_url = str(context.get('parent_url') or '')
             if (
-                not re.fullmatch(r'[A-F0-9]{32}', session_id)
+                not re.fullmatch(r'[A-F0-9]{32}', crawl_group)
                 or depth < 0 or depth > 3
                 or sequence < 1 or sequence > 20
                 or max_pages < 1 or max_pages > 20
@@ -9864,7 +9864,7 @@ def website_intelligence_browser_capture_api():
             if parent_url:
                 parent_url = normalize_capture_url(parent_url, target.origin, prefixes)
             metadata['crawl_context'] = {
-                'session_id': session_id, 'depth': depth,
+                'crawl_group': crawl_group, 'depth': depth,
                 'sequence': sequence, 'max_pages': max_pages,
                 'max_depth': max_depth, 'parent_url': parent_url,
             }
