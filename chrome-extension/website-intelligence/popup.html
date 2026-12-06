@@ -17,25 +17,26 @@ input{margin-top:3px}#status{font-size:12px;margin-top:10px;min-height:35px;whit
 </head>
 <body>
 <h1>知序 AI · 网站数据采集</h1>
-<p>在管理员登记授权并由操作者确认后，扩展可复用当前浏览器登录会话递归读取授权范围内页面；页面证据保存到知序 AI。</p>
+<p>页面范围和任务队列由知序 AI 后台统一管理。扩展只访问后台派发的授权页面，读取脱敏证据并回传。</p>
 <div class="card">
   <div id="page">正在读取当前页面…</div>
   <div class="system" id="scope">正在读取系统授权站点…</div>
   <label><input id="demo" type="checkbox">我确认当前页面仅含演示/测试数据，不含真实学生、家长或教师个人信息。</label>
   <label><input id="authorize" type="checkbox">我确认知序 AI 已登记该网站授权，且本次采集符合授权范围及使用规则。</label>
   <div class="system">
-    <strong>扩展职责</strong>
-    <div>① 在当前授权登录会话内逐页读取同源页面</div>
-    <div>② 自动发现站内链接与 SPA 路由，最多 20 页、深度 3</div>
-    <div>③ 脱敏后逐页幂等提交 MySQL，断点状态保存在扩展本地</div>
-    <div>④ 不导出登录态、不点击业务按钮、不跨域、不截图</div>
+    <strong>系统分工</strong>
+    <div>① 后台负责页面发现、任务创建、排队、去重、重试和进度</div>
+    <div>② 扩展只访问后台派发的指定 URL，复用当前授权登录会话</div>
+    <div>③ 扩展读取脱敏页面结构与资源元数据并回传后台</div>
+    <div>④ 页面树、任务状态和采集记录统一保存在 MySQL</div>
+    <div>⑤ 不导出登录态、不点击业务按钮、不跨域、不截图</div>
   </div>
   <button id="capture" disabled>只采集当前页面</button>
-  <button id="crawl" disabled>自动递归采集授权页面（最多 20 页）</button>
-  <button id="stop" disabled style="background:#9b3d3d">停止递归采集</button>
+  <button id="crawl" disabled>启动后台派发采集</button>
+  <button id="stop" disabled style="background:#9b3d3d">停止后台采集会话</button>
   <div class="small" id="crawlStatus">正在读取采集任务状态…</div>
   <div id="status" role="status" aria-live="polite"></div>
-  <div class="small">递归模式首次启动时仅请求当前授权网站的可选访问权限；不读取表单输入值，不保存 Cookie、密码或浏览器令牌，不自动点击业务按钮，不截图。采集范围由系统授权配置控制。</div>
+  <div class="small">首次启动时仅请求当前授权网站的可选访问权限；不读取表单输入值，不保存 Cookie、密码或浏览器令牌，不自动点击业务按钮，不截图。采集范围由系统授权配置控制。</div>
 </div>
 <p class="small"><a href="https://portal.aikstar.com/admin/website-intelligence" target="_blank">打开知序 AI 网站智能采集中心</a></p>
 <script src="popup.js"></script>

@@ -70,7 +70,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         for token in ("zhixu-wsi-start-crawl", "demo_data_confirmed:true", "authorization_confirmed:true"):
             self.assertIn(token, popup)
         self.assertIn("chrome.permissions.request", popup)
-        self.assertIn("停止递归采集", popup_html)
+        self.assertIn("停止后台采集会话", popup_html)
         self.assertIn("zhixu-wsi-stop-crawl", popup)
         self.assertIn("retry_count", popup)
         self.assertIn("last_error", popup)
@@ -259,7 +259,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("wsiProcessNextCrawlPage", background)
         self.assertIn("chrome.storage.local", background)
         self.assertIn("chrome.alarms", background)
-        self.assertIn("自动递归采集授权页面", html)
+        self.assertIn("启动后台派发采集", html)
         self.assertNotIn("chrome.cookies", background)
         self.assertNotIn("document.cookie", background)
         self.assertNotIn("localStorage", background)
@@ -1581,6 +1581,22 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("while existing_child is not None and existing_child.start_url != href", block)
         self.assertIn("collision_salt += 1", block)
         self.assertIn("child_key = group_prefix + collision_digest[:6]", block)
+
+
+    def test_extension_popup_describes_backend_owned_queue_not_local_discovery(self):
+        html = (ROOT / "chrome-extension" / "website-intelligence" / "popup.html").read_text(encoding="utf-8")
+        popup = (ROOT / "chrome-extension" / "website-intelligence" / "popup.js").read_text(encoding="utf-8")
+        for token in (
+            "后台负责页面发现、任务创建、排队、去重、重试和进度",
+            "扩展只访问后台派发的指定 URL",
+            "页面树、任务状态和采集记录统一保存在 MySQL",
+            "启动后台派发采集",
+            "停止后台采集会话",
+        ):
+            self.assertIn(token, html)
+        self.assertIn("后台将决定下一页面任务", popup)
+        self.assertNotIn("自动发现站内链接与 SPA 路由", html)
+        self.assertNotIn("断点状态保存在扩展本地", html)
 
 if __name__ == "__main__":
     unittest.main()

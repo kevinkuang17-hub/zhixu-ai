@@ -53,13 +53,13 @@ $("crawl").addEventListener("click",async()=>{
   try{
     const granted=await chrome.permissions.request({origins:[activeScope.origin+"/*"]});
     if(!granted)throw new Error("未授予该站点的临时访问权限，递归采集未启动");
-    $("status").textContent="正在启动授权会话递归采集…";
+    $("status").textContent="正在启动后台派发采集会话…";
     const result=await chrome.runtime.sendMessage({
       type:"zhixu-wsi-start-crawl",tab_id:activeTab.id,
       demo_data_confirmed:true,authorization_confirmed:true
     });
-    if(!result||!result.ok)throw new Error(result&&result.error||"无法启动递归采集");
-    $("status").textContent="已启动登录态递归采集。后台将在隐藏标签页中逐页访问授权范围内的页面。";
+    if(!result||!result.ok)throw new Error(result&&result.error||"无法启动后台采集");
+    $("status").textContent="已启动后台派发采集。后台将决定下一页面任务；扩展只访问任务指定 URL 并回传数据。";
     $("crawlStatus").textContent="状态：运行中；上限 "+result.max_pages+" 页，深度 "+result.max_depth;
     $("stop").disabled=false;
   }catch(e){
@@ -68,7 +68,7 @@ $("crawl").addEventListener("click",async()=>{
 });
 chrome.runtime.sendMessage({type:"zhixu-wsi-crawl-status"}).then(result=>{
   const state=result&&result.state;
-  if(!state){$("crawlStatus").textContent="暂无递归采集任务";$("stop").disabled=true;return;}
+  if(!state){$("crawlStatus").textContent="暂无后台派发任务";$("stop").disabled=true;return;}
   $("crawlStatus").textContent="最近任务："+state.status+"；已提交 "+state.processed+"/"+state.max_pages+
     " 页；待采集 "+state.queue_count+" 页；自动重试 "+(state.retry_count||0)+" 次"+
     (state.last_error?"；最近错误："+state.last_error:"")+(state.error?"；"+state.error:"");
@@ -81,7 +81,7 @@ $("stop").addEventListener("click",async()=>{
     const result=await chrome.runtime.sendMessage({type:"zhixu-wsi-stop-crawl"});
     if(!result||!result.ok)throw new Error(result&&result.error||"停止采集失败");
     $("crawlStatus").textContent="任务已停止；已提交 "+result.processed+" 页。";
-    $("status").textContent="递归采集已按要求停止，未继续访问后续页面。";
+    $("status").textContent="后台采集会话已停止，不再领取后续页面任务。";
   }catch(e){
     $("status").textContent="停止失败："+(e&&e.message||String(e));
     $("stop").disabled=false;
