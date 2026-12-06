@@ -1,4 +1,4 @@
-# 知序 AI 网站智能采集助手 v1.0.0
+# 知序 AI 网站智能采集助手 v1.0.985
 
 ## 安装（官方 ZIP）
 1. 在 Chrome 地址栏打开 `chrome://extensions`。
