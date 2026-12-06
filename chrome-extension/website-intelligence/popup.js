@@ -15,7 +15,7 @@ async function init(){
   const scope=await chrome.runtime.sendMessage({type:"zhixu-wsi-scope",origin:u.origin});
   if(!scope||!scope.ok){
     $("scope").textContent="此网站尚未由管理员登记授权，或授权已失效。请联系系统管理员。";
-    $("capture").disabled=true;return;
+    $("capture").disabled=true;$("crawl").disabled=true;return;
   }
   activeScope=scope;
   const prefixes=scope.path_prefixes||[];
