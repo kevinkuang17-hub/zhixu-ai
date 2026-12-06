@@ -1392,6 +1392,135 @@ def persist_task_verification_result(engine, job, artifact_root: Path, verificat
     return persisted
 
 
+
+def build_auto_engineering_tasks(job, manifest):
+    """Create evidence-backed review tasks after a whole-site capture; never assert unverified feature gaps."""
+    records = manifest.get("records") if isinstance(manifest.get("records"), list) else []
+    captured = [r for r in records if isinstance(r, dict) and r.get("access_status") == "captured"]
+    incomplete = [r for r in records if isinstance(r, dict) and r.get("access_status") != "captured"]
+    archetypes, modules, layouts, asset_types = {}, {}, {}, {}
+    for record in captured:
+        for item in record.get("page_archetypes") or []:
+            label = str(item.get("label") or item.get("name") or "").strip() if isinstance(item, dict) else str(item).strip()
+            if label:
+                archetypes[label] = archetypes.get(label, 0) + 1
+        for item in record.get("content_modules") or []:
+            label = str(item).strip()
+            if label:
+                modules[label] = modules.get(label, 0) + 1
+        signature = str(record.get("layout_signature") or record.get("template_group") or "").strip()
+        if signature:
+            layouts[signature] = layouts.get(signature, 0) + 1
+        for item in record.get("asset_metadata") or []:
+            if isinstance(item, dict):
+                kind = str(item.get("asset_type") or "other")[:40]
+                asset_types[kind] = asset_types.get(kind, 0) + 1
+    discovery = manifest.get("discovery_summary") if isinstance(manifest.get("discovery_summary"), dict) else {}
+    frontier = discovery.get("frontier_audit") if isinstance(discovery.get("frontier_audit"), dict) else {}
+    rejected = frontier.get("rejected") if isinstance(frontier.get("rejected"), dict) else {}
+    origin = str(job.get("target_origin") or "")[:250]
+    start_url = capture.redact_route_url(str(job.get("start_url") or ""))[:1000]
+    job_key = str(job.get("job_key") or "")
+    digest = hashlib.sha256(job_key.encode("utf-8")).hexdigest()[:20].upper()
+    page_lines = []
+    for record in captured[:60]:
+        url = capture.redact_route_url(str(record.get("source_url") or ""))[:1000]
+        title = capture.redact_text(str(record.get("title") or ""))[:120]
+        if url:
+            page_lines.append((title + " | " + url).strip(" |"))
+    def top_counts(values, limit=16):
+        return "、".join("%s(%s)" % (key, values[key]) for key in sorted(values, key=lambda x: (-values[x], x))[:limit]) or "未识别"
+    summary = {
+        "discovered_pages": len(records),
+        "usable_pages": len(captured),
+        "incomplete_pages": len(incomplete),
+        "page_archetypes": top_counts(archetypes),
+        "content_modules": top_counts(modules),
+        "layout_groups": len(layouts),
+        "asset_types": top_counts(asset_types),
+        "frontier_candidates": int(frontier.get("candidate_count") or 0),
+        "frontier_queued": int(frontier.get("queued_count") or 0),
+        "page_limit_rejected": int(rejected.get("page_limit") or 0),
+        "depth_limit_rejected": int(rejected.get("depth_limit") or 0),
+    }
+    tasks = [{
+        "task_key": "WSI-SITE-" + digest,
+        "title": ("全站页面结构与视觉映射审核：" + (origin or start_url))[:180],
+        "priority": "P2",
+        "description": "\\n".join([
+            "来源：网站智能采集中心自动生成",
+            "采集任务：" + job_key,
+            "网站源：" + origin,
+            "入口页面：" + start_url,
+            "采集摘要：" + json.dumps(summary, ensure_ascii=False),
+            "识别页面类型：" + summary["page_archetypes"],
+            "识别内容模块：" + summary["content_modules"],
+            "页面清单（最多展示 60 页）：" + ("\\n".join(page_lines) or "无可用页面"),
+            "审核原则：本任务仅表示需要完成页面映射和差异审核；不得将参考站点存在的功能直接认定为知序 AI 缺失。必须关联知序 AI 目标页面并提供差异证据后，才能拆分实际开发任务。",
+        ])[:8000],
+        "acceptance_criteria": "\\n".join([
+            "- 核对采集覆盖率、页面层级、未访问页面和发现边界",
+            "- 为每个已采集页面建立知序 AI 目标页面映射，无法映射的标记待确认",
+            "- 比对布局、版式、字体、颜色、间距、导航、控件及弹窗状态",
+            "- 核对图片、图标、字体、背景和其他资源清单及其组件归属",
+            "- 仅将有证据证明的真实差异拆分为独立研发任务",
+            "- 人工审核后再进入开发，不自动修改或验收代码",
+        ]),
+    }]
+    if incomplete or summary["page_limit_rejected"] or summary["depth_limit_rejected"] or summary["frontier_queued"]:
+        tasks.append({
+            "task_key": "WSI-COVER-" + digest,
+            "title": ("全站采集覆盖率与未完成页面复核：" + (origin or start_url))[:180],
+            "priority": "P1" if incomplete else "P2",
+            "description": "\\n".join([
+                "来源：网站智能采集中心自动生成",
+                "采集任务：" + job_key,
+                "覆盖摘要：" + json.dumps(summary, ensure_ascii=False),
+                "未完成页面：" + "\\n".join(
+                    capture.redact_route_url(str(r.get("source_url") or ""))[:1000]
+                    + " [" + str(r.get("access_status") or "unknown")[:40] + "]"
+                    for r in incomplete[:40]
+                ),
+                "注意：不得绕过 robots.txt、登录、验证码、访问限制或管理员授权路径。",
+            ])[:8000],
+            "acceptance_criteria": "\\n".join([
+                "- 检查未完成页面的访问状态和采集质量原因",
+                "- 核对页面数量上限、发现深度和剩余发现队列",
+                "- 需要登录的页面转交授权浏览器会话采集",
+                "- 仅在管理员明确授权后调整路径范围或安排续采",
+                "- 更新全站采集覆盖率报告并保留失败原因",
+            ]),
+        })
+    return tasks
+
+
+def persist_auto_engineering_tasks(engine, job, manifest):
+    """Persist backend-generated WSI review tasks in MySQL, idempotently."""
+    tasks = build_auto_engineering_tasks(job, manifest)
+    now = local_now()
+    created = 0
+    with engine.begin() as conn:
+        for task in tasks:
+            result = conn.execute(text("""
+                INSERT IGNORE INTO zhixu_engineering_task
+                    (task_key, title, description, module_id, priority, status,
+                     acceptance_criteria, evidence_url, created_by, updated_by,
+                     created_at, updated_at)
+                VALUES
+                    (:task_key, :title, :description, 'website_intelligence',
+                     :priority, 'proposed', :acceptance_criteria, :evidence_url,
+                     :created_by, :updated_by, :now, :now)
+            """), {
+                **task,
+                "evidence_url": "/admin/website-intelligence/jobs/%s/results" % int(job["id"]),
+                "created_by": int(job["created_by_id"]),
+                "updated_by": int(job["created_by_id"]),
+                "now": now,
+            })
+            created += max(0, int(result.rowcount or 0))
+    return created
+
+
 def run_job(engine, job, worker_id, artifact_root: Path):
     job_key = str(job.get("job_key") or "")
     if not job_key.startswith("WSI-") or not job_key.replace("WSI-", "").isalnum():
@@ -1502,6 +1631,11 @@ def run_job(engine, job, worker_id, artifact_root: Path):
         manifest_key, usable_count, incomplete_count = ingest_manifest(
             engine, job, worker_id, attempt_dir, manifest
         )
+        engineering_tasks_created = 0
+        if str(job.get("trigger_type") or "") not in ("monitor", "task_verify"):
+            engineering_tasks_created = persist_auto_engineering_tasks(engine, job, manifest)
+            LOG.info("Created %s backend engineering review task(s) for %s",
+                     engineering_tasks_created, job_key)
         processed_count = len(manifest.get("records") or [])
         job["manifest_key"] = manifest_key
         if str(job.get("trigger_type") or "") == "task_verify":
