@@ -72,7 +72,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("zhixu-wsi-stop-crawl", popup)
         self.assertIn("retry_count", popup)
         self.assertIn("last_error", popup)
-        self.assertIn("登录态递归采集 v1.0.993", readme)
+        self.assertIn("登录态递归采集 v1.0.994", readme)
         self.assertIn("每一页开始前重新查询授权状态", readme)
         self.assertNotIn("chrome.cookies", background)
         self.assertNotIn("document.cookie", background)
