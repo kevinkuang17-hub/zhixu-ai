@@ -836,7 +836,7 @@ def _build_next_capture_plan(records, manifest, status_counts, usable, incomplet
             continue
         missing = [
             field for field in evidence_fields
-            if not record.get(field)
+            if not (record.get("asset_metadata") if field == "assets" else record.get(field))
         ]
         if missing:
             raw_url = str(record.get("source_url") or record.get("url") or "")
