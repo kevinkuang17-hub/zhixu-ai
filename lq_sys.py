@@ -3887,7 +3887,11 @@ def website_intelligence_jobs_api():
         target_id = int(data.get('target_id') or 0)
     except (TypeError, ValueError):
         return jsonify(ok=False, error='invalid_target_id'), 400
-    target = db.session.get(ZhixuWebsiteCaptureTarget, target_id)
+    # Serialize submissions per authorized target so concurrent browser retries
+    # cannot enqueue duplicate active jobs for the same normalized request.
+    target = ZhixuWebsiteCaptureTarget.query.filter_by(
+        id=target_id
+    ).with_for_update().first()
     now = A.get_local_now()
     if not target or not target.is_active:
         return jsonify(ok=False, error='target_not_active'), 403
@@ -3906,6 +3910,35 @@ def website_intelligence_jobs_api():
     demo_data_confirmed = data.get('demo_data_confirmed') is True
     if not demo_data_confirmed:
         return jsonify(ok=False, error='demo_data_confirmation_required'), 400
+
+    # Idempotent intake: retries of an identical request reuse its queued/running
+    # job. A deliberate recapture after completion still creates a new job.
+    active_candidates = ZhixuWebsiteCaptureJob.query.filter(
+        ZhixuWebsiteCaptureJob.target_id == target.id,
+        ZhixuWebsiteCaptureJob.start_url == start_url,
+        ZhixuWebsiteCaptureJob.status.in_(('queued', 'running')),
+    ).order_by(
+        ZhixuWebsiteCaptureJob.created_at.desc(),
+        ZhixuWebsiteCaptureJob.id.desc(),
+    ).all()
+    for existing_job in active_candidates:
+        try:
+            existing_modules = json.loads(existing_job.capture_modules_json or '["auto"]')
+        except (TypeError, ValueError):
+            existing_modules = []
+        if (
+            int(existing_job.max_pages or 0) == max_pages
+            and int(existing_job.max_depth or 0) == max_depth
+            and bool(existing_job.probe_interactions) == (data.get('probe_interactions') is True)
+            and bool(existing_job.screenshots_enabled) == screenshots_enabled
+            and bool(existing_job.demo_data_confirmed) == demo_data_confirmed
+            and existing_modules == capture_modules
+        ):
+            return jsonify(
+                ok=True, duplicate=True, job=_wsi_job_payload(existing_job),
+                notice='相同采集请求已在队列中或正在执行，已复用原任务，未重复创建。',
+            ), 200
+
     row = ZhixuWebsiteCaptureJob(
         job_key='WSI-' + secrets.token_hex(8).upper(),
         target_id=target.id, created_by_id=current_user.id,
