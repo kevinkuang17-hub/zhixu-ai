@@ -541,6 +541,64 @@ jobs:
           assert terminal_state["status"] == "failed"
           assert terminal_state["error_code"] == "page_timeout"
           assert terminal_state["finished_at"] is not None
+          # Verify automatic engineering task persistence is idempotent on MySQL 8.
+          from tools.zhixu_website_worker import persist_auto_engineering_tasks
+          auto_task_job = {
+              "id": 900001,
+              "job_key": "WSI-AUTO-TASK-CI",
+              "target_origin": "https://queue-ci.example.com",
+              "start_url": "https://queue-ci.example.com/",
+              "created_by_id": queue_user_id,
+          }
+          auto_task_manifest = {
+              "records": [
+                  {
+                      "source_url": "https://queue-ci.example.com/",
+                      "title": "CI landing",
+                      "access_status": "captured",
+                      "page_archetypes": [{"label": "landing"}],
+                      "content_modules": ["hero"],
+                      "layout_signature": "ci-layout",
+                      "asset_metadata": [{"asset_type": "image"}],
+                  },
+                  {
+                      "source_url": "https://queue-ci.example.com/private",
+                      "title": "CI restricted",
+                      "access_status": "authentication_required",
+                  },
+              ],
+              "discovery_summary": {
+                  "frontier_audit": {
+                      "candidate_count": 2,
+                      "queued_count": 0,
+                      "rejected": {},
+                  }
+              },
+              "resume_summary": {"remaining_queue_at_manifest": 0},
+          }
+          first_task_insert_count = persist_auto_engineering_tasks(
+              engine, auto_task_job, auto_task_manifest
+          )
+          second_task_insert_count = persist_auto_engineering_tasks(
+              engine, auto_task_job, auto_task_manifest
+          )
+          assert first_task_insert_count == 2, (
+              "One site review and one coverage review task should be persisted"
+          )
+          assert second_task_insert_count == 0, (
+              "Repeated processing of the same manifest must not duplicate engineering tasks"
+          )
+          with engine.connect() as conn:
+              auto_task_count = conn.execute(text("""
+                  SELECT COUNT(*) FROM zhixu_engineering_task
+                   WHERE task_key LIKE 'WSI-SITE-%' OR task_key LIKE 'WSI-COVER-%'
+              """)).scalar_one()
+          assert auto_task_count == 2, "Exactly two idempotent WSI review tasks should exist"
+          with engine.begin() as conn:
+              conn.execute(text("""
+                  DELETE FROM zhixu_engineering_task
+                   WHERE task_key LIKE 'WSI-SITE-%' OR task_key LIKE 'WSI-COVER-%'
+              """))
           # A revoked target must cancel queued work before any worker can claim it.
           with engine.begin() as conn:
               revoked_target_result = conn.execute(text("""
