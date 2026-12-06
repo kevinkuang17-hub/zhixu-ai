@@ -164,3 +164,10 @@
 - PR #173 继续保持 Draft；真实授权双站点端到端采集、真实浏览器扩展回传、参考页/目标页复验和生产部署仍是最终验收门槛。
 - 下一步不再增加重复模块：集中完成授权站点端到端验证与受限生产发布准备。
 
+### 2026-12-06 WSI 真实浏览器采集 E2E 验收门禁
+- 新增 `tests/test_reference_site_capture_browser_e2e.py`：使用真实 Chromium + Playwright，对本地合成的两个独立授权 origin 执行整站采集；测试不访问 OurTeacher 或其他真实第三方网站。
+- 覆盖首页/子页面发现、第二授权 origin 页面、Sitemap 页面、SPA History 路由、弹窗安全探测、图片素材清单、三种响应式视口和越权站点拒绝；检查 manifest 落盘与采集记录一致。
+- 新增独立 GitHub Actions job `wsi-browser-e2e`，安装隔离的 Playwright Chromium 并执行真实浏览器测试；GitHub Release 和 VPS deploy 均增加该 job 为硬依赖，避免只有静态契约测试通过就发布。
+- 该 E2E 使用合成页面，只能证明通用采集器浏览器执行链路；不能代替用户授权的真实网站登录态扩展测试，也不等于生产环境验收。
+- 提交：`5b3fec052740c270e1fc11de4d75108f1ce38180`、`2bf81dec83f28e603d05b79b98fb6853b79cd051`、`75ef896611ca810e301fe8a7945217e04d1fef7a`、`2c7691674a3404a4f46bf224d4f916df79efb6a9`；等待 CI 执行与必要修复。
+
