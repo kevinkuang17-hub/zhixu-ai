@@ -3627,7 +3627,6 @@ def _wsi_job_payload(row):
         'capture_modules': json.loads(row.capture_modules_json or '["auto"]'),
         'trigger_type': getattr(row, 'trigger_type', 'manual') or 'manual',
         'parent_job_id': getattr(row, 'parent_job_id', None),
-        'parent_job_key': row.parent_job.job_key if getattr(row, 'parent_job', None) else '',
         'progress_total': int(row.progress_total or 0),
         'progress_completed': int(row.progress_completed or 0),
         'current_url': row.current_url or '',
