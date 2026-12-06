@@ -1520,20 +1520,3 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
             "row.lease_expires_at = None",
         ):
             self.assertIn(token, block)
-
-if __name__ == "__main__":
-    unittest.main()
-
-    def test_job_intake_serializes_target_and_reuses_identical_active_request(self):
-        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
-        start = source.index("def website_intelligence_jobs_api")
-        end = source.index("@app.route('/api/admin/website-intelligence/jobs/batch'", start)
-        block = source[start:end]
-        self.assertIn(").with_for_update().first()", block)
-        self.assertIn("status.in_(('queued', 'running'))", block)
-        self.assertIn("ZhixuWebsiteCaptureJob.start_url == start_url", block)
-        self.assertIn("existing_modules == capture_modules", block)
-        self.assertIn("duplicate=True", block)
-        self.assertIn("相同采集请求已在队列中或正在执行", block)
-        self.assertIn("row = ZhixuWebsiteCaptureJob(", block)
-        self.assertLess(block.index("duplicate=True"), block.index("row = ZhixuWebsiteCaptureJob("))

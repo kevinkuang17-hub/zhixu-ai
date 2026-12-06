@@ -30,7 +30,7 @@ async function portalPost(page,crawlOptions={}){
         const result=await fetch("/api/admin/website-intelligence/browser-captures",{
           method:"POST",credentials:"same-origin",
           headers:{"Content-Type":"application/json","Accept":"application/json","X-CSRF-Token":csrf},
-          body:JSON.stringify({page:payload,demo_data_confirmed:true,authorization_confirmed:true,auto_crawl:options.auto_crawl===true,max_pages:options.max_pages,max_depth:options.max_depth,idempotency_key:options.idempotency_key||null})
+          body:JSON.stringify({page:payload,demo_data_confirmed:true,authorization_confirmed:true,idempotency_key:options.idempotency_key||null,task_key:options.task_key||null})
         });
         let body={};try{body=await result.json()}catch(_){}
         if(!result.ok||!body.ok)throw new Error(body.error||("HTTP "+result.status));
@@ -42,6 +42,33 @@ async function portalPost(page,crawlOptions={}){
     try{await chrome.tabs.remove(tab.id)}catch(_){}
   }
 }
+async function portalClaimBrowserTask(crawlGroup){
+  const tab=await chrome.tabs.create({url:PORTAL+"/admin/website-intelligence",active:false});
+  try{
+    if(tab.status!=="complete")await new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>{chrome.tabs.onUpdated.removeListener(listener);reject(new Error("知序 AI 登录页面加载超时"))},20000);
+      function listener(id,info){if(id===tab.id&&info.status==="complete"){clearTimeout(timer);chrome.tabs.onUpdated.removeListener(listener);resolve()}}
+      chrome.tabs.onUpdated.addListener(listener);
+      chrome.tabs.get(tab.id).then(current=>{if(current.status==="complete"){clearTimeout(timer);chrome.tabs.onUpdated.removeListener(listener);resolve()}}).catch(()=>{});
+    });
+    const [response]=await chrome.scripting.executeScript({
+      target:{tabId:tab.id},args:[crawlGroup],
+      func:async(group)=>{
+        const html=document.documentElement.innerHTML;
+        const match=html.match(/const\s+csrf\s*=\s*("(?:\\.|[^"\\])*")\s*;/);
+        if(!match)throw new Error("请先登录知序 AI 管理员账号");
+        const csrf=JSON.parse(match[1]);
+        const url="/api/admin/website-intelligence/browser-capture-tasks/next?crawl_group="+encodeURIComponent(group);
+        const result=await fetch(url,{credentials:"same-origin",headers:{"Accept":"application/json","X-CSRF-Token":csrf}});
+        let body={};try{body=await result.json()}catch(_){}
+        if(!result.ok||!body.ok)throw new Error(body.error||("HTTP "+result.status));
+        return body;
+      }
+    });
+    return response.result;
+  }finally{try{await chrome.tabs.remove(tab.id)}catch(_){}}
+}
+
 async function portalGetCaptureScope(origin){
   const tab=await chrome.tabs.create({url:PORTAL+"/admin/website-intelligence",active:false});
   try{
@@ -417,35 +444,30 @@ async function wsiProcessNextCrawlPage(){
     const stored=await chrome.storage.local.get(WSI_CRAWL_STATE_KEY);
     const state=stored[WSI_CRAWL_STATE_KEY];
     if(!state||!state.running)return;
-    if(state.inflight){
-      if(!state.visited.includes(state.inflight.url))state.queue.unshift(state.inflight);
-      state.inflight=null;
-      await wsiSaveCrawl(state);
-    }
-    if(state.processed>=state.max_pages||!state.queue.length){
-      await wsiFinishCrawl(state,"completed","");
-      return;
-    }
-    const item=state.queue.shift();
-    state.inflight=item||null;
-    await wsiSaveCrawl(state);
-    if(!item||!wsiUrlAllowed(item.url,state.scope)||state.visited.includes(item.url)){
-      state.inflight=null;
-      await wsiSaveCrawl(state);
-      await chrome.alarms.create(WSI_CRAWL_ALARM,{delayInMinutes:0.5,periodInMinutes:0.5});
-      return;
-    }
     const liveScope=await portalGetCaptureScope(state.scope.origin);
-    if(!liveScope||liveScope.ok!==true||liveScope.origin!==state.scope.origin||
-       !wsiUrlAllowed(item.url,liveScope)){
-      await wsiFinishCrawl(state,"stopped","授权已撤销、过期或当前页面超出授权路径，采集已停止。");
+    if(!liveScope||liveScope.ok!==true||liveScope.origin!==state.scope.origin){
+      await wsiFinishCrawl(state,"stopped","站点授权已撤销或过期，采集停止。");
+      return;
+    }
+    const claimed=await portalClaimBrowserTask(state.session_id);
+    if(!claimed.task){
+      if(Number(claimed.pending_count||0)<=0){
+        await wsiFinishCrawl(state,"completed","");
+        return;
+      }
+      await chrome.alarms.create(WSI_CRAWL_ALARM,{delayInMinutes:0.25});
+      return;
+    }
+    const task=claimed.task;
+    if(!wsiUrlAllowed(task.url,liveScope)){
+      await wsiFinishCrawl(state,"stopped","后台任务超出授权路径范围，采集已停止。");
       return;
     }
     let tab;
     try{tab=await chrome.tabs.get(state.tab_id);}
     catch(_){await wsiFinishCrawl(state,"stopped","采集标签页已关闭，任务停止。");return;}
-    await chrome.tabs.update(tab.id,{url:item.url,active:false});
-    await wsiWaitForTab(tab.id,item.url);
+    await chrome.tabs.update(tab.id,{url:task.url,active:false});
+    await wsiWaitForTab(tab.id,task.url);
     tab=await chrome.tabs.get(tab.id);
     if(!tab.url||!wsiUrlAllowed(tab.url,liveScope)){
       await wsiFinishCrawl(state,"stopped","页面发生跨域或路径越权跳转，已停止采集。");
@@ -456,61 +478,28 @@ async function wsiProcessNextCrawlPage(){
       await wsiFinishCrawl(state,"stopped","页面实际地址不在授权范围，已停止采集。");
       return;
     }
-    const key=await wsiIdempotencyKey(state.session_id,page.source_url);
     page.crawl_context={
-      crawl_group:state.session_id,depth:item.depth,
-      referrer_url:item.parent||"",sequence:state.processed+1,
-      max_pages:state.max_pages,max_depth:state.max_depth
+      crawl_group:task.crawl_group,depth:task.depth,
+      referrer_url:task.referrer_url||"",sequence:task.sequence,
+      max_pages:task.max_pages,max_depth:task.max_depth
     };
-    await portalPost(page,{idempotency_key:key});
-    state.visited.push(item.url);
-    if(!state.visited.includes(page.source_url))state.visited.push(page.source_url);
-    state.processed+=1;
-    state.inflight=null;
+    const key=await wsiIdempotencyKey(state.session_id,page.source_url);
+    await portalPost(page,{idempotency_key:key,task_key:task.job_key});
+    state.processed=(Number(state.processed)||0)+1;
     state.last_url=page.source_url;
     state.last_title=safeText(page.title,120);
-    if(item.depth<state.max_depth){
-      const known=new Set(state.visited.concat(state.queue.map(entry=>entry.url)));
-      for(const link of (Array.isArray(page.links)?page.links:[])){
-        const href=link&&typeof link.href==="string"?link.href:"";
-        if(!href||!wsiUrlAllowed(href,liveScope)||known.has(href))continue;
-        if(state.processed+state.queue.length>=state.max_pages)break;
-        state.queue.push({url:href,depth:item.depth+1,parent:page.source_url});
-        known.add(href);
-      }
-    }
     state.updated_at=new Date().toISOString();
     await wsiSaveCrawl(state);
-    if(state.processed>=state.max_pages||!state.queue.length){
-      await wsiFinishCrawl(state,"completed","");
-      return;
-    }
-    await chrome.alarms.create(WSI_CRAWL_ALARM,{delayInMinutes:0.1,periodInMinutes:0.5});
+    await chrome.alarms.create(WSI_CRAWL_ALARM,{delayInMinutes:0.1});
   }catch(error){
     const stored=await chrome.storage.local.get(WSI_CRAWL_STATE_KEY);
     const state=stored[WSI_CRAWL_STATE_KEY];
     if(state&&state.running){
-      const failedItem=state.inflight;
-      const attempts=Math.max(0,Number(failedItem&&failedItem.attempts)||0)+1;
-      const message=error&&error.message||String(error);
-      if(failedItem&&attempts<=3){
-        failedItem.attempts=attempts;
-        state.inflight=null;
-        state.queue.unshift(failedItem);
-        state.retry_count=(Number(state.retry_count)||0)+1;
-        state.last_error=safeText(message,200);
-        state.updated_at=new Date().toISOString();
-        await wsiSaveCrawl(state);
-        // Retry the same URL with the same session/url idempotency key.
-        // Backoff is bounded to 30, 60 and 120 seconds.
-        // A retry is a one-shot alarm: a repeating 30-second alarm would
-        // defeat the 60/120-second backoff on later attempts.
-        await chrome.alarms.create(WSI_CRAWL_ALARM,{
-          delayInMinutes:Math.min(2,0.5*Math.pow(2,attempts-1))
-        });
-      }else{
-        await wsiFinishCrawl(state,"failed",message);
-      }
+      state.retry_count=(Number(state.retry_count)||0)+1;
+      state.last_error=safeText(error&&error.message||error,200);
+      state.updated_at=new Date().toISOString();
+      await wsiSaveCrawl(state);
+      await chrome.alarms.create(WSI_CRAWL_ALARM,{delayInMinutes:0.5});
     }
   }finally{wsiCrawlProcessing=false;}
 }
@@ -529,11 +518,15 @@ async function wsiStartAuthenticatedCrawl(tabId){
   const startPage=await wsiReadPage(Number(tabId));
   const startUrl=startPage&&startPage.source_url;
   if(!startUrl||!wsiUrlAllowed(startUrl,scope))throw new Error("当前页面脱敏后的地址不在授权范围内");
+  const sessionId=crypto.randomUUID().replace(/-/g,"");
+  const maxPages=Math.min(20,Math.max(1,Number(scope.max_pages)||20));
+  const maxDepth=3;
+  startPage.crawl_context={crawl_group:sessionId,depth:0,referrer_url:"",sequence:1,max_pages:maxPages,max_depth:maxDepth};
+  await portalPost(startPage,{idempotency_key:await wsiIdempotencyKey(sessionId,startUrl)});
   const state={
-    schema_version:1,session_id:crypto.randomUUID().replace(/-/g,""),origin:scope.origin,
+    schema_version:2,session_id:sessionId,origin:scope.origin,
     scope:{origin:scope.origin,path_prefixes:scope.path_prefixes||[]},
-    queue:[{url:startUrl,depth:0,parent:""}],visited:[],processed:0,
-    max_pages:Math.min(20,Math.max(1,Number(scope.max_pages)||20)),max_depth:3,
+    queue:[],visited:[startUrl],processed:1,max_pages:maxPages,max_depth:maxDepth,
     status:"running",running:true,inflight:null,retry_count:0,tab_id:null,started_at:new Date().toISOString(),
     updated_at:new Date().toISOString(),error:""
   };
