@@ -957,6 +957,38 @@ def build_capture_report(job: dict, manifest: dict) -> dict:
     assets = manifest.get("asset_summary") or {}
     hierarchy = manifest.get("hierarchy_summary") or {}
     diff = manifest.get("version_diff_summary") or {"available": False}
+    usable_records = [item for item in records if item.get("access_status") == "captured"]
+    evidence_fields = {
+        "headings": lambda item: item.get("headings"),
+        "sections": lambda item: item.get("sections"),
+        "navigation": lambda item: item.get("navigation"),
+        "controls": lambda item: item.get("controls"),
+        "dialogs": lambda item: item.get("dialogs") or item.get("captured_states"),
+        "assets": lambda item: item.get("asset_metadata"),
+        "links": lambda item: item.get("links"),
+        "design_tokens": lambda item: item.get("design_tokens"),
+        "readiness": lambda item: item.get("readiness"),
+        "scroll_capture": lambda item: item.get("scroll_capture"),
+        "content_modules": lambda item: item.get("content_modules"),
+    }
+    evidence_coverage = {}
+    for field, getter in evidence_fields.items():
+        observed = sum(1 for item in usable_records if getter(item))
+        evidence_coverage[field] = {
+            "pages_with_evidence": observed,
+            "usable_page_denominator": len(usable_records),
+            "coverage_ratio": round(observed / len(usable_records), 4) if usable_records else 0,
+        }
+    quality_levels = {}
+    pages_without_core_structure = 0
+    for item in records:
+        quality = item.get("quality") if isinstance(item.get("quality"), dict) else {}
+        level = str(quality.get("level") or "unrated")[:40]
+        quality_levels[level] = quality_levels.get(level, 0) + 1
+        if item.get("access_status") == "captured" and not (
+            item.get("headings") or item.get("sections") or item.get("content_modules")
+        ):
+            pages_without_core_structure += 1
     return {
         "schema_version": 1,
         "report_type": "website_capture_summary",
@@ -1014,6 +1046,11 @@ def build_capture_report(job: dict, manifest: dict) -> dict:
         "quality": {
             "usable_ratio": round(usable / len(records), 4) if records else 0,
             "partial": bool(incomplete or failed),
+            "quality_level_counts": quality_levels,
+            "pages_without_core_structure": pages_without_core_structure,
+            "evidence_coverage": evidence_coverage,
+            "coverage_denominator": "captured_pages_only",
+            "coverage_notice": "覆盖率表示已采集页面中观察到该类证据的比例；页面类型不同会导致合理差异，不代表全站完整度或视觉验收通过。",
         },
     }
 
