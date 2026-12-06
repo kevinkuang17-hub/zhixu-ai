@@ -112,16 +112,16 @@
     </section>
   </div>
   <section class="wsi-panel mt-3">
-    <h3>Chrome 浏览器一键采集助手（支持截图、弹窗自动探测及后台多页面采集）</h3>
+    <h3>Chrome 浏览器一键采集助手（支持登录态后台多页面采集）</h3>
     <p class="wsi-help">适用于需要你正常登录后才能访问、且你有权分析的其他参考网站。先登记对应域名和页面路径，再在目标页面使用扩展采集；扩展会通过知序 AI 已登录的管理员会话提交脱敏结构数据。</p>
     <ol class="wsi-help">
       <li>在 Chrome 打开 <code>chrome://extensions</code>，开启开发者模式。</li>
       <li>选择「加载已解压的扩展程序」，指向仓库 <code>chrome-extension/website-intelligence</code> 目录。</li>
       <li>先在本页登记目标网站的 HTTPS 域名及允许路径。每个不同域名都必须单独登记授权。</li>
-      <li>登录你已获授权的目标网站，打开需要采集的页面并点击扩展。当前扩展版本采集当前标签页；自动递归导航采集属于后续增强，不要将单页采集误认为整站采集。</li>
-      <li>回到本页的任务列表，打开对应结果并下载 JSON 清单。</li>
+      <li>登录你已获授权的目标网站，打开入口页并点击扩展。选择“登录态后台采集”后，扩展会在当前登录会话内递归发现并采集同源授权页面（最多 20 页、深度 3）；采集期间会临时导航当前标签页，结束后恢复，关闭扩展弹窗后也会保留检查点。</li>
+      <li>回到本页的任务列表，查看扩展为各页面提交的采集结果；如任务中断，可重新打开原授权网站并在扩展中选择“继续采集”。</li>
     </ol>
-    <p class="wsi-help mb-0">采集范围受已登记域名和路径白名单限制。不同域名不会因页面链接或图片引用而自动获得授权；发现的新域名需单独登记。</p>
+    <p class="wsi-help mb-0">登录态扩展仅采集管理员明确授权的 HTTPS 同源路径；不导出登录凭据、不读取表单输入值、不保存 Cookie/浏览器存储、不截图，也不会自动执行购买、兑换、提交、删除等业务操作。不同域名不会因页面链接或图片引用而自动获得授权，发现的新域名需单独登记。</p>
     <div class="wsi-actions mt-2">
       <a class="btn btn-outline-primary btn-sm" href="https://github.com/kevinkuang17-hub/zhixu-ai/tree/main/chrome-extension/website-intelligence" target="_blank" rel="noopener noreferrer">查看扩展源码与安装说明</a>
     </div>
