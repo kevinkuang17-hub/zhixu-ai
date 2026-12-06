@@ -10220,10 +10220,10 @@ def website_intelligence_browser_capture_task_next_api():
         parent_context = {}
     try:
         prefixes = normalize_path_prefixes(json.loads(job.path_prefixes_json or '[]'))
-        task_url = normalize_capture_url(job.start_url, job.target.origin, prefixes)
+        task_url = _wsi_browser_page_identity_url(job.start_url, job.target.origin, prefixes)
         depth = int(job.max_depth or 0)
         max_pages = max(1, min(20, int(job.max_pages or 20)))
-        max_depth = max(0, min(3, int(parent_context.get('max_depth', 3) or 3)))
+        max_depth = max(0, min(3, int(parent_context.get('max_depth', 3))))
         crawl_group = str(parent_context.get('crawl_group') or '').upper()
         if not re.fullmatch(r'[A-F0-9]{32}', crawl_group) or depth > max_depth:
             raise ValueError('invalid_browser_task_context')
@@ -10255,7 +10255,7 @@ def website_intelligence_browser_capture_task_next_api():
         'max_depth': max_depth,
         'crawl_group': crawl_group,
         'referrer_url': parent_page.source_url if parent_page else '',
-        'sequence': job.attempt_count,
+        'sequence': int(parent_context.get('sequence', 0) or 0) + 1,
     }), 200
 
 
