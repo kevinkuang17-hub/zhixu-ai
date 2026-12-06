@@ -138,17 +138,22 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("登录态页面滚动与懒加载采集", results)
         self.assertIn("lazy_candidate_count", results)
 
-    def test_extension_is_data_only_and_never_manages_backend_tasks(self):
+    def test_extension_is_data_only_and_only_manages_bounded_local_crawl_state(self):
         popup = (ROOT / "chrome-extension" / "website-intelligence" / "popup.js").read_text(encoding="utf-8")
         background = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
         html = (ROOT / "chrome-extension" / "website-intelligence" / "popup.html").read_text(encoding="utf-8")
         self.assertIn("zhixu-wsi-capture-current", popup)
-        self.assertIn("portalPost(page)", background)
-        self.assertNotIn("zhixu-wsi-crawl-start", popup + background)
-        self.assertNotIn("wsiProcessNext", background)
-        self.assertNotIn("chrome.storage.local", background)
-        self.assertNotIn("chrome.alarms", background)
-        self.assertIn("所有采集任务和研发任务均由知序 AI 后台创建及调度", html)
+        self.assertIn("zhixu-wsi-start-crawl", popup + background)
+        self.assertIn("portalPost(page", background)
+        self.assertIn("wsiProcessNextCrawlPage", background)
+        self.assertIn("chrome.storage.local", background)
+        self.assertIn("chrome.alarms", background)
+        self.assertIn("自动递归采集授权页面", html)
+        self.assertNotIn("chrome.cookies", background)
+        self.assertNotIn("document.cookie", background)
+        self.assertNotIn("localStorage", background)
+        self.assertNotIn("sessionStorage", background)
+        self.assertNotIn("captureVisibleTab", background)
 
     def test_browser_capture_api_never_creates_recursive_crawl_jobs(self):
         source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
