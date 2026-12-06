@@ -61,13 +61,28 @@ $("crawl").addEventListener("click",async()=>{
     if(!result||!result.ok)throw new Error(result&&result.error||"无法启动递归采集");
     $("status").textContent="已启动登录态递归采集。后台将在隐藏标签页中逐页访问授权范围内的页面。";
     $("crawlStatus").textContent="状态：运行中；上限 "+result.max_pages+" 页，深度 "+result.max_depth;
+    $("stop").disabled=false;
   }catch(e){
     $("status").textContent="启动失败："+(e&&e.message||String(e));
   }finally{$("crawl").disabled=false;}
 });
 chrome.runtime.sendMessage({type:"zhixu-wsi-crawl-status"}).then(result=>{
   const state=result&&result.state;
-  if(!state){$("crawlStatus").textContent="暂无递归采集任务";return;}
+  if(!state){$("crawlStatus").textContent="暂无递归采集任务";$("stop").disabled=true;return;}
   $("crawlStatus").textContent="最近任务："+state.status+"；已提交 "+state.processed+"/"+state.max_pages+
     " 页；待采集 "+state.queue_count+" 页"+(state.error?"；"+state.error:"");
-}).catch(()=>{$("crawlStatus").textContent="暂时无法读取递归任务状态";});
+  $("stop").disabled=state.status!=="running";
+}).catch(()=>{$("crawlStatus").textContent="暂时无法读取递归任务状态";$("stop").disabled=true;});
+
+$("stop").addEventListener("click",async()=>{
+  $("stop").disabled=true;
+  try{
+    const result=await chrome.runtime.sendMessage({type:"zhixu-wsi-stop-crawl"});
+    if(!result||!result.ok)throw new Error(result&&result.error||"停止采集失败");
+    $("crawlStatus").textContent="任务已停止；已提交 "+result.processed+" 页。";
+    $("status").textContent="递归采集已按要求停止，未继续访问后续页面。";
+  }catch(e){
+    $("status").textContent="停止失败："+(e&&e.message||String(e));
+    $("stop").disabled=false;
+  }
+});
