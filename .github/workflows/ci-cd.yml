@@ -435,7 +435,7 @@ jobs:
                            {"user_id": monitor_user_id})
           # Exercise real MySQL 8 worker claims with concurrent sessions and lease recovery.
           from concurrent.futures import ThreadPoolExecutor
-          from tools.zhixu_website_worker import claim_next_job, update_progress
+          from tools.zhixu_website_worker import claim_next_job, update_progress, _schedule_retry
           queue_now = datetime.now().astimezone().replace(tzinfo=None)
           with engine.begin() as conn:
               queue_user_result = conn.execute(lq_models.User.__table__.insert().values(
@@ -509,6 +509,38 @@ jobs:
               "Expired running lease must be recoverable by another MySQL worker"
           )
           assert recovered["attempt_count"] == 2, "Lease recovery must increment attempt_count"
+          assert _schedule_retry(
+              engine, recovered, "mysql-worker-recovery", "TimeoutError"
+          ), "The current live lease owner must be able to schedule a retry"
+          with engine.connect() as conn:
+              retry_state = conn.execute(text("""
+                  SELECT status, error_code, next_attempt_at
+                    FROM zhixu_website_capture_job
+                   WHERE job_key = 'WSI-MYSQL-CLAIM-CI'
+              """)).mappings().one()
+          assert retry_state["status"] == "queued"
+          assert retry_state["error_code"] == "page_timeout"
+          assert retry_state["next_attempt_at"] is not None
+          assert not _schedule_retry(
+              engine, recovered, "mysql-worker-recovery", "TimeoutError"
+          ), "A retry must not be scheduled twice after the lease has been released"
+          terminal_retry = claim_next_job(
+              engine, "mysql-worker-terminal",
+              retry_state["next_attempt_at"] + timedelta(seconds=1),
+          )
+          assert terminal_retry is not None and terminal_retry["attempt_count"] == 3
+          assert _schedule_retry(
+              engine, terminal_retry, "mysql-worker-terminal", "TimeoutError"
+          ), "The final attempt must transition to a terminal failed state"
+          with engine.connect() as conn:
+              terminal_state = conn.execute(text("""
+                  SELECT status, error_code, finished_at
+                    FROM zhixu_website_capture_job
+                   WHERE job_key = 'WSI-MYSQL-CLAIM-CI'
+              """)).mappings().one()
+          assert terminal_state["status"] == "failed"
+          assert terminal_state["error_code"] == "page_timeout"
+          assert terminal_state["finished_at"] is not None
           # A revoked target must cancel queued work before any worker can claim it.
           with engine.begin() as conn:
               revoked_target_result = conn.execute(text("""
