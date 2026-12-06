@@ -357,13 +357,21 @@ async function wsiProcessNextCrawlPage(){
     const stored=await chrome.storage.local.get(WSI_CRAWL_STATE_KEY);
     const state=stored[WSI_CRAWL_STATE_KEY];
     if(!state||!state.running)return;
+    if(state.inflight){
+      if(!state.visited.includes(state.inflight.url))state.queue.unshift(state.inflight);
+      state.inflight=null;
+      await wsiSaveCrawl(state);
+    }
     if(state.processed>=state.max_pages||!state.queue.length){
       await wsiFinishCrawl(state,"completed","");
       return;
     }
     const item=state.queue.shift();
+    state.inflight=item||null;
     await wsiSaveCrawl(state);
     if(!item||!wsiUrlAllowed(item.url,state.scope)||state.visited.includes(item.url)){
+      state.inflight=null;
+      await wsiSaveCrawl(state);
       await chrome.alarms.create(WSI_CRAWL_ALARM,{delayInMinutes:0.5,periodInMinutes:0.5});
       return;
     }
@@ -393,6 +401,7 @@ async function wsiProcessNextCrawlPage(){
     state.visited.push(item.url);
     if(!state.visited.includes(page.source_url))state.visited.push(page.source_url);
     state.processed+=1;
+    state.inflight=null;
     state.last_url=page.source_url;
     state.last_title=safeText(page.title,120);
     if(item.depth<state.max_depth){
@@ -431,7 +440,7 @@ async function wsiStartAuthenticatedCrawl(tabId){
     scope:{origin:scope.origin,path_prefixes:scope.path_prefixes||[]},
     queue:[{url:startUrl,depth:0,parent:""}],visited:[],processed:0,
     max_pages:Math.min(20,Math.max(1,Number(scope.max_pages)||20)),max_depth:3,
-    status:"running",running:true,tab_id:null,started_at:new Date().toISOString(),
+    status:"running",running:true,inflight:null,tab_id:null,started_at:new Date().toISOString(),
     updated_at:new Date().toISOString(),error:""
   };
   const crawlTab=await chrome.tabs.create({url:"about:blank",active:false});
@@ -443,6 +452,12 @@ async function wsiStartAuthenticatedCrawl(tabId){
 }
 chrome.alarms.onAlarm.addListener(alarm=>{
   if(alarm&&alarm.name===WSI_CRAWL_ALARM)wsiProcessNextCrawlPage();
+});
+chrome.runtime.onStartup.addListener(()=>{
+  chrome.storage.local.get(WSI_CRAWL_STATE_KEY).then(stored=>{
+    const state=stored[WSI_CRAWL_STATE_KEY];
+    if(state&&state.running)chrome.alarms.create(WSI_CRAWL_ALARM,{delayInMinutes:0.5,periodInMinutes:0.5});
+  }).catch(()=>{});
 });
 
 
