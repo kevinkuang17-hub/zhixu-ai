@@ -1,5 +1,6 @@
 import socket
 import unittest
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from tools import reference_site_capture as capture
@@ -209,7 +210,7 @@ class WebsiteIntelligenceWorkerTests(unittest.TestCase):
         self.assertEqual("captured_pages_only", quality["coverage_denominator"])
         self.assertIn("不代表全站完整度", quality["coverage_notice"])
         self.assertNotIn("quality_score", quality)
-        template = (ROOT / "templates" / "zhixu" / "website_intelligence_results.html").read_text(encoding="utf-8")
+        template = (Path(__file__).resolve().parents[1] / "templates" / "zhixu" / "website_intelligence_results.html").read_text(encoding="utf-8")
         for token in ("wsi-evidence-coverage", "页面结构证据覆盖率", "coverage_ratio",
                       "pages_without_core_structure", "coverage_notice",
                       "evidence_gap_pages", "结构证据缺口页面", "missing_fields"):
