@@ -1418,6 +1418,7 @@ def build_auto_engineering_tasks(job, manifest):
     discovery = manifest.get("discovery_summary") if isinstance(manifest.get("discovery_summary"), dict) else {}
     frontier = discovery.get("frontier_audit") if isinstance(discovery.get("frontier_audit"), dict) else {}
     rejected = frontier.get("rejected") if isinstance(frontier.get("rejected"), dict) else {}
+    resume = manifest.get("resume_summary") if isinstance(manifest.get("resume_summary"), dict) else {}
     origin = str(job.get("target_origin") or "")[:250]
     start_url = capture.redact_route_url(str(job.get("start_url") or ""))[:1000]
     job_key = str(job.get("job_key") or "")
@@ -1439,7 +1440,8 @@ def build_auto_engineering_tasks(job, manifest):
         "layout_groups": len(layouts),
         "asset_types": top_counts(asset_types),
         "frontier_candidates": int(frontier.get("candidate_count") or 0),
-        "frontier_queued": int(frontier.get("queued_count") or 0),
+        "frontier_queued": int(resume.get("remaining_queue_at_manifest") or 0),
+        "frontier_queued_total": int(frontier.get("queued_count") or 0),
         "page_limit_rejected": int(rejected.get("page_limit") or 0),
         "depth_limit_rejected": int(rejected.get("depth_limit") or 0),
     }
