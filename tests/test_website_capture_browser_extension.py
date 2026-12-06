@@ -195,7 +195,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         background = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
         for token in (
             'document.querySelectorAll("nav,[role=navigation],header nav,aside nav")',
-            'document.querySelectorAll("form,table,[role=grid],article,[role=article]")',
+            'document.querySelectorAll("body *")', "node_index", "parent_index", "grid_template_columns", "background_color",
             "const navigation=", "const dom_elements=", "asset_type",
         ):
             self.assertIn(token, background)
