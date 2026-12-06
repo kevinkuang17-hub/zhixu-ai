@@ -9922,6 +9922,7 @@ def website_intelligence_browser_capture_api():
 
     crawl_job = None
     crawl_job_created = False
+    engineering_task_created = False
     crawl_max_pages = crawl_max_depth = None
     if data.get('auto_crawl') is True:
         try:
@@ -9990,6 +9991,7 @@ def website_intelligence_browser_capture_api():
             task_key=engineering_task_key
         ).first()
         if existing_engineering_task is None:
+            engineering_task_created = True
             evidence_summary = {
                 'headings': len(metadata.get('headings') or []),
                 'sections': len(metadata.get('sections') or []),
@@ -10039,6 +10041,8 @@ def website_intelligence_browser_capture_api():
         ok=True, job_id=row.id, job_key=row.job_key,
         page_count=1, status=row.status,
         results_url=url_for('website_intelligence_results_page', job_id=row.id),
+        engineering_task_key=engineering_task_key,
+        engineering_task_created=engineering_task_created,
         crawl_job_id=crawl_job.id if crawl_job else None,
         crawl_job_key=crawl_job.job_key if crawl_job else None,
         crawl_job_status=crawl_job.status if crawl_job else None,
