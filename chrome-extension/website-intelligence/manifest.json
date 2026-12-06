@@ -6,9 +6,7 @@
   "permissions": [
     "activeTab",
     "scripting",
-    "tabs",
-    "storage",
-    "alarms"
+    "tabs"
   ],
   "host_permissions": [
     "https://portal.aikstar.com/*"
