@@ -454,10 +454,18 @@ chrome.alarms.onAlarm.addListener(alarm=>{
   if(alarm&&alarm.name===WSI_CRAWL_ALARM)wsiProcessNextCrawlPage();
 });
 chrome.runtime.onStartup.addListener(()=>{
-  chrome.storage.local.get(WSI_CRAWL_STATE_KEY).then(stored=>{
+  (async()=>{
+    const stored=await chrome.storage.local.get(WSI_CRAWL_STATE_KEY);
     const state=stored[WSI_CRAWL_STATE_KEY];
-    if(state&&state.running)chrome.alarms.create(WSI_CRAWL_ALARM,{delayInMinutes:0.5,periodInMinutes:0.5});
-  }).catch(()=>{});
+    if(!state||!state.running)return;
+    try{await chrome.tabs.get(state.tab_id);}
+    catch(_){
+      const tab=await chrome.tabs.create({url:"about:blank",active:false});
+      state.tab_id=tab.id;
+      await wsiSaveCrawl(state);
+    }
+    await chrome.alarms.create(WSI_CRAWL_ALARM,{delayInMinutes:0.5,periodInMinutes:0.5});
+  })().catch(()=>{});
 });
 
 
