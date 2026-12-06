@@ -343,3 +343,10 @@ Retry alarms are one-shot. This preserves the intended 30/60/120-second bounded 
 - Capture quality reports now expose layout-tree evidence coverage and aggregate observed Grid/Flex/interactive-node counts. Layout tree remains an optional evidence dimension and does not make otherwise valid legacy pages fail the generic evidence-gap gate.
 - Targeted recapture summaries can report layout-tree evidence as a separately resolved dimension without overwriting historical snapshots.
 - Tests cover hierarchy reconstruction, malformed geometry handling, style-only version changes, and coverage aggregation. CI and live acceptance remain separate verification gates.
+
+
+### 2026-12-06 WSI-51 — extension package version synchronization
+
+- Bumped the dedicated Website Intelligence Chrome extension manifest to 1.0.994 for the DOM hierarchy/layout metadata change.
+- Aligned the CI ZIP artifact filename and artifact name with the manifest version; added a regression contract that compares the package filename to manifest.version so they cannot silently drift.
+- This is a CI artifact version update only. It does not mean the ZIP has been published to Chrome Web Store or deployed to the production download center.
