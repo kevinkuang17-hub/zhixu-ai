@@ -220,7 +220,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         for token in (
             "Chrome 浏览器一键采集助手", "chrome://extensions",
             "chrome-extension/website-intelligence", "/next/chat",
-            "/uploads/pet_view_0713", "截图、弹窗自动探测",
+            "/uploads/pet_view_0713", "登录态后台多页面采集", "最多 20 页、深度 3", "不截图",
         ):
             self.assertIn(token, source)
 
