@@ -168,7 +168,12 @@ rollback() {
 
 trap 'status=$?; if [ "$status" -ne 0 ]; then rollback; fi; rm -rf "$STAGE"; exit "$status"' EXIT
 
-mkdir -p "$STAGE/source" "$INCOMING/assets"
+mkdir -p "$STAGE/source"
+# Each incoming bundle must be verified in a clean directory. Reusing a prior
+# extraction can leave obsolete installers beside the current version and make
+# release_manifest.py correctly reject the directory as ambiguous.
+rm -rf -- "$INCOMING/assets"
+mkdir -p "$INCOMING/assets"
 tar -xzf "$SOURCE_ARCHIVE" --no-same-owner --no-same-permissions -C "$STAGE/source"
 tar -xzf "$ASSET_ARCHIVE" --no-same-owner --no-same-permissions -C "$INCOMING/assets"
 
