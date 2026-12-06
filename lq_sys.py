@@ -10312,7 +10312,59 @@ def website_intelligence_browser_capture_task_next_api():
         'max_depth': max_depth, 'crawl_group': crawl_group,
         'referrer_url': parent_page.source_url if parent_page else '',
         'sequence': int(parent_context.get('sequence', 0) or 0) + 1,
+        'lease_seconds': 180,
     }), 200
+
+
+@app.route('/api/admin/website-intelligence/browser-capture-tasks/<string:job_key>/renew', methods=['POST'])
+@login_required
+def website_intelligence_browser_capture_task_renew_api(job_key):
+    """Renew a live browser-extension page lease without changing task ownership."""
+    if current_user.role != 'admin':
+        abort(403)
+    data = request.get_json(silent=True) or {}
+    crawl_group = str(data.get('crawl_group') or '').upper()
+    if not re.fullmatch(r'[A-F0-9]{32}', crawl_group):
+        return jsonify(ok=False, error='invalid_crawl_group'), 400
+    group_prefix = 'X' + crawl_group + '-'
+    now = A.get_local_now()
+    job = ZhixuWebsiteCaptureJob.query.filter_by(job_key=job_key).with_for_update().first()
+    if (
+        job is None
+        or not job_key.startswith(group_prefix)
+        or job.trigger_type != 'browser_extension'
+        or job.worker_id != 'chrome-extension'
+        or job.status != 'running'
+        or job.cancel_requested_at is not None
+        or not job.lease_expires_at
+        or job.lease_expires_at <= now
+    ):
+        return jsonify(ok=False, error='browser_task_lease_or_scope_invalid'), 409
+    target = db.session.get(ZhixuWebsiteCaptureTarget, job.target_id)
+    if (
+        target is None or not target.is_active
+        or (target.authorization_expires_at and target.authorization_expires_at < now)
+    ):
+        job.status = 'cancelled'
+        job.error_code = 'authorization_unavailable'
+        job.error_summary = '参考站点授权已撤销或过期，浏览器任务已取消。'
+        job.finished_at = now
+        job.lease_expires_at = None
+        job.updated_at = now
+        db.session.commit()
+        return jsonify(ok=False, error='reference_authorization_expired'), 403
+    try:
+        prefixes = normalize_path_prefixes(json.loads(job.path_prefixes_json or '[]'))
+        _wsi_browser_page_identity_url(job.start_url, target.origin, prefixes)
+    except (TypeError, ValueError, json.JSONDecodeError):
+        return jsonify(ok=False, error='browser_task_scope_invalid'), 409
+    job.lease_expires_at = now + timedelta(seconds=180)
+    job.updated_at = now
+    db.session.commit()
+    return jsonify(
+        ok=True, job_key=job.job_key,
+        lease_expires_at=job.lease_expires_at.isoformat(),
+    ), 200
 
 
 @app.route('/api/admin/website-intelligence/browser-captures', methods=['POST'])

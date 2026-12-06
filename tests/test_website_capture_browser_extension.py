@@ -1545,5 +1545,32 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         capture_end = source.index("engineering_task_key = 'WSI-DATA-'", capture_start)
         self.assertIn("task_row.cancel_requested_at is not None", source[capture_start:capture_end])
 
+
+    def test_browser_task_lease_can_be_renewed_only_by_current_authorized_owner(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        start = source.index("def website_intelligence_browser_capture_task_renew_api")
+        end = source.index("@app.route('/api/admin/website-intelligence/browser-captures'", start)
+        block = source[start:end]
+        for token in (
+            "job_key.startswith(group_prefix)",
+            "job.trigger_type != 'browser_extension'",
+            "job.worker_id != 'chrome-extension'",
+            "job.status != 'running'",
+            "job.cancel_requested_at is not None",
+            "job.lease_expires_at <= now",
+            "target.is_active",
+            "job.lease_expires_at = now + timedelta(seconds=180)",
+        ):
+            self.assertIn(token, block)
+
+    def test_extension_renews_claimed_browser_lease_after_navigation(self):
+        source = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
+        self.assertIn("async function portalRenewBrowserTask(task)", source)
+        self.assertIn("/renew", source)
+        start = source.index("async function wsiProcessNextCrawlPage")
+        end = source.index("async function wsiStopAuthenticatedCrawl", start)
+        block = source[start:end]
+        self.assertIn("await portalRenewBrowserTask(task)", block)
+
 if __name__ == "__main__":
     unittest.main()

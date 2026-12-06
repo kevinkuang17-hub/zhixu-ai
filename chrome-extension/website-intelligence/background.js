@@ -69,6 +69,36 @@ async function portalClaimBrowserTask(crawlGroup){
   }finally{try{await chrome.tabs.remove(tab.id)}catch(_){}}
 }
 
+async function portalRenewBrowserTask(task){
+  const tab=await chrome.tabs.create({url:PORTAL+"/admin/website-intelligence",active:false});
+  try{
+    if(tab.status!=="complete")await new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>{chrome.tabs.onUpdated.removeListener(listener);reject(new Error("知序 AI 登录页面加载超时"))},20000);
+      function listener(id,info){if(id===tab.id&&info.status==="complete"){clearTimeout(timer);chrome.tabs.onUpdated.removeListener(listener);resolve()}}
+      chrome.tabs.onUpdated.addListener(listener);
+      chrome.tabs.get(tab.id).then(current=>{if(current.status==="complete"){clearTimeout(timer);chrome.tabs.onUpdated.removeListener(listener);resolve()}}).catch(()=>{});
+    });
+    const [response]=await chrome.scripting.executeScript({
+      target:{tabId:tab.id},args:[task.job_key,task.crawl_group],
+      func:async(jobKey,group)=>{
+        const html=document.documentElement.innerHTML;
+        const match=html.match(/const\s+csrf\s*=\s*("(?:\\.|[^"\\])*")\s*;/);
+        if(!match)throw new Error("请先登录知序 AI 管理员账号");
+        const csrf=JSON.parse(match[1]);
+        const result=await fetch("/api/admin/website-intelligence/browser-capture-tasks/"+encodeURIComponent(jobKey)+"/renew",{
+          method:"POST",credentials:"same-origin",
+          headers:{"Content-Type":"application/json","Accept":"application/json","X-CSRF-Token":csrf},
+          body:JSON.stringify({crawl_group:group})
+        });
+        let body={};try{body=await result.json()}catch(_){}
+        if(!result.ok||!body.ok)throw new Error(body.error||("HTTP "+result.status));
+        return body;
+      }
+    });
+    return response.result;
+  }finally{try{await chrome.tabs.remove(tab.id)}catch(_){}}
+}
+
 async function portalGetCaptureScope(origin){
   const tab=await chrome.tabs.create({url:PORTAL+"/admin/website-intelligence",active:false});
   try{
@@ -473,6 +503,7 @@ async function wsiProcessNextCrawlPage(){
     await chrome.tabs.update(tab.id,{url:task.url,active:false});
     await wsiWaitForTab(tab.id,task.url);
     tab=await chrome.tabs.get(tab.id);
+    await portalRenewBrowserTask(task);
     if(!tab.url||!wsiUrlAllowed(tab.url,liveScope)){
       await wsiFinishCrawl(state,"stopped","页面发生跨域或路径越权跳转，已停止采集。");
       return;
