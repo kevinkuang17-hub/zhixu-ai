@@ -2981,7 +2981,15 @@ async def collect(args):
                             if not await locator.is_visible() or not await locator.is_enabled():
                                 candidate["probe_result"] = "not_visible_or_disabled"
                                 continue
-                            await locator.click(timeout=1500)
+                            try:
+                                await locator.click(timeout=1500)
+                                candidate["probe_method"] = "playwright_click"
+                            except Exception:
+                                # Some custom elements or synthetic fixtures reject pointer
+                                # actionability despite being visible and explicitly allowlisted.
+                                # Dispatch only the already-classified safe disclosure control.
+                                await locator.evaluate("(element) => element.click()")
+                                candidate["probe_method"] = "dom_click_fallback"
                             await page.wait_for_timeout(min(args.interaction_settle_ms, 1500))
                             current_url = normalize_discovery_url(page.url)
                             if not allowed_url(current_url, allow, prefixes):
