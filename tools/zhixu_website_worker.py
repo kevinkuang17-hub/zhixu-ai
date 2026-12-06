@@ -1533,6 +1533,17 @@ def prepare_frontier_continuation(job, checkpoint_payload):
     queue = checkpoint_payload.get("queue")
     if not isinstance(scope, dict) or not isinstance(queue, list) or not queue:
         return None
+    raw_origins = scope.get("allowed_origins")
+    raw_prefixes = scope.get("path_prefixes")
+    if (
+        not isinstance(raw_origins, list) or not raw_origins
+        or not isinstance(raw_prefixes, list)
+    ):
+        return None
+    allowed_origins = {str(value) for value in raw_origins if isinstance(value, str)}
+    path_prefixes = tuple(str(value) for value in raw_prefixes if isinstance(value, str))
+    if not allowed_origins or not path_prefixes:
+        return None
     if len(queue) > 100:
         queue = queue[:100]
     safe_queue = []
@@ -1549,7 +1560,12 @@ def prepare_frontier_continuation(job, checkpoint_payload):
             continue
         if depth < 0 or depth > 5 or url in seen:
             continue
-        if parent is not None and (not isinstance(parent, str) or len(parent) > 2048):
+        if not capture.allowed_url(url, allowed_origins, path_prefixes):
+            continue
+        if parent is not None and (
+            not isinstance(parent, str) or len(parent) > 2048
+            or (parent and not capture.allowed_url(parent, allowed_origins, path_prefixes))
+        ):
             continue
         safe_queue.append([url, depth, parent or ""])
         seen.add(url)
