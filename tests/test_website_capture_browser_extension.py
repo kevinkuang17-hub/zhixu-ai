@@ -155,7 +155,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
             "'discovered': batch_total",
             "'queued': batch_status_counts.get('queued', 0)",
             "'running': batch_status_counts.get('running', 0)",
-            "'failed': batch_status_counts.get('failed', 0)",
+            "'failed': batch_failed",
             "batch_overall_status = 'running' if batch_status_counts.get('running', 0) else 'queued'",
             "batch_overall_status = 'partial'",
             "batch_overall_status = 'failed'",
