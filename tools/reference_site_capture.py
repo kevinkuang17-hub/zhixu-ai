@@ -2989,6 +2989,26 @@ async def collect(args):
 
                 observed["interaction_inventory"] = redact_metadata(inventory)
                 discovered_links = observed.pop("_queue_links", [])
+                # Feed observed same-origin SPA route transitions into the normal
+                # bounded crawl frontier. Authorization, depth, page limits,
+                # canonicalization and duplicate checks remain centralized in
+                # enqueue_discovered; no controls are clicked to discover them.
+                route_events = (
+                    observed.get("spa_route_transitions", {}).get("events") or []
+                )
+                route_base = urlparse(url)
+                for route_event in route_events[:100]:
+                    route_path = str(route_event.get("to") or "")
+                    if not route_path.startswith("/") or route_path.startswith("//"):
+                        continue
+                    route_url = urlunparse((
+                        route_base.scheme, route_base.netloc, route_path, "", "", ""
+                    ))
+                    discovered_links.append({
+                        "url": route_url,
+                        "source": "spa_runtime",
+                    })
+                observed["spa_route_transitions"]["queued_route_count"] = 0
                 observed['selected_capture_modules'] = ['auto_detected_from_site_content']
                 observed['content_modules'] = _derive_content_modules(observed)
                 observed.update(_derive_structural_understanding(observed, url))
@@ -3000,9 +3020,16 @@ async def collect(args):
                 )
                 records.append(observed)
                 if depth < args.max_depth:
-                    for target in discovered_links:
-                        if target not in visited:
-                            enqueue_discovered(target, depth + 1, url)
+                    for discovered in discovered_links:
+                        if isinstance(discovered, dict):
+                            target = discovered.get("url") or ""
+                            source = discovered.get("source") or "navigation"
+                        else:
+                            target, source = discovered, "navigation"
+                        if target not in visited and enqueue_discovered(
+                            target, depth + 1, url, source
+                        ) and source == "spa_runtime":
+                            observed["spa_route_transitions"]["queued_route_count"] += 1
                 # Persist the page record and all links it discovered as one checkpoint.
                 report_progress(url)
             except CaptureCancelled:
