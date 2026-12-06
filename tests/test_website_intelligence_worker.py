@@ -209,6 +209,10 @@ class WebsiteIntelligenceWorkerTests(unittest.TestCase):
         self.assertEqual("captured_pages_only", quality["coverage_denominator"])
         self.assertIn("不代表全站完整度", quality["coverage_notice"])
         self.assertNotIn("quality_score", quality)
+        template = (ROOT / "templates" / "zhixu" / "website_intelligence_results.html").read_text(encoding="utf-8")
+        for token in ("wsi-evidence-coverage", "页面结构证据覆盖率", "coverage_ratio",
+                      "pages_without_core_structure", "coverage_notice"):
+            self.assertIn(token, template)
 
     def test_capture_report_recommends_next_run_from_frontier_and_page_quality(self):
         manifest = {
