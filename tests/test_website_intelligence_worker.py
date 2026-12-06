@@ -1,6 +1,6 @@
 import socket
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from tools import reference_site_capture as capture
 from tools import zhixu_website_worker as worker
@@ -108,6 +108,47 @@ class WebsiteIntelligenceWorkerTests(unittest.TestCase):
         self.assertIsNone(worker.prepare_frontier_continuation(
             {}, {"scope": {}, "queue": [["bad"]]}
         ))
+
+    def test_frontier_continuation_is_queued_idempotently_with_active_authorization(self):
+        import json
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as temp:
+            job = {
+                "id": 91, "job_key": "WSI-ROOT91", "target_id": 7,
+                "created_by_id": 3, "start_url": "https://example.test/",
+                "job_path_prefixes_json": '["/"]',
+                "max_pages": 100, "max_depth": 5,
+                "probe_interactions": False, "screenshots_enabled": False,
+                "demo_data_confirmed": True, "capture_modules_json": '["auto"]',
+            }
+            checkpoint_dir = Path(temp) / job["job_key"]
+            checkpoint_dir.mkdir()
+            (checkpoint_dir / "checkpoint.json").write_text(json.dumps({
+                "scope": {"start_url": "https://example.test/", "max_pages": 100, "max_depth": 5},
+                "queue": [["https://example.test/next", 2, "https://example.test/"]],
+                "frontier_audit": {"candidate_count": 1, "queued_count": 1},
+            }), encoding="utf-8")
+            connection = MagicMock()
+            connection.execute.side_effect = [
+                MagicMock(mappings=MagicMock(return_value=MagicMock(first=MagicMock(return_value={
+                    "id": 7, "is_active": 1, "authorization_expires_at": None
+                })))),
+                MagicMock(first=MagicMock(return_value=None)),
+                MagicMock(scalar=MagicMock(return_value=0)),
+                MagicMock(),
+            ]
+            engine = MagicMock()
+            engine.begin.return_value.__enter__.return_value = connection
+            engine.begin.return_value.__exit__.return_value = False
+            key = worker.schedule_frontier_continuation(engine, job, Path(temp))
+            self.assertTrue(key.startswith("WSI-C-"))
+            self.assertTrue((Path(temp) / key / "checkpoint.json").is_file())
+            self.assertEqual(4, connection.execute.call_count)
+            insert_params = connection.execute.call_args_list[-1].args[1]
+            self.assertEqual(key, insert_params["job_key"])
+            self.assertEqual("https://example.test/", insert_params["start_url"])
 
     def test_capture_report_counts_login_wall_as_incomplete_and_includes_asset_component_map(self):
         report = worker.build_capture_report(
