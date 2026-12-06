@@ -781,6 +781,75 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         )
         self.assertEqual("inconclusive", blocked["status"])
 
+    def test_frontier_continuation_keeps_only_deduplicated_authorized_urls(self):
+        job = {"job_key": "WSI-ROOT"}
+        checkpoint = {
+            "scope": {
+                "allowed_origins": ["https://reference.example"],
+                "path_prefixes": ["/docs"],
+            },
+            "queue": [
+                ["https://reference.example/docs/start", 1, "https://reference.example/docs"],
+                ["https://reference.example/docs/start", 1, "https://reference.example/docs"],
+                ["https://reference.example/admin", 1, "https://reference.example/docs"],
+                ["https://outside.example/docs/other", 1, "https://reference.example/docs"],
+                ["https://reference.example/docs/deep", 6, "https://reference.example/docs"],
+                ["https://reference.example/docs/child", 2, "https://outside.example/"],
+                ["//outside.example/docs", 1, "https://reference.example/docs"],
+            ],
+            "frontier_audit": {"candidate_count": 7, "rejected": {"out_of_scope": 2}},
+        }
+        result = wsi_worker.prepare_frontier_continuation(job, checkpoint)
+        self.assertIsNotNone(result)
+        self.assertEqual(
+            [["https://reference.example/docs/start", 1, "https://reference.example/docs"]],
+            result["queue"],
+        )
+        self.assertEqual(
+            ["https://reference.example/docs/start"],
+            result["queued"],
+        )
+        self.assertEqual([], result["visited"])
+        self.assertEqual([], result["records"])
+        self.assertEqual(2, result["frontier_audit"]["rejected"]["out_of_scope"])
+
+    def test_page_mapping_resolution_requires_exact_usable_target_page(self):
+        verification = {
+            "records": [
+                {
+                    "source_url": "https://zhixu.example/pets/",
+                    "access_status": "captured",
+                    "quality": {"level": "usable"},
+                    "title": "Pet Center",
+                },
+                {
+                    "source_url": "https://zhixu.example/account/",
+                    "access_status": "captured",
+                    "quality": {"level": "insufficient"},
+                    "title": "Account",
+                },
+            ]
+        }
+        resolved = wsi_worker.evaluate_page_mapping_resolution(
+            verification, "https://zhixu.example/pets/"
+        )
+        self.assertEqual("candidate_resolved", resolved["status"])
+        self.assertEqual(0, resolved["remaining_count"])
+        self.assertIn("administrator acceptance", resolved["reason"])
+
+        weak = wsi_worker.evaluate_page_mapping_resolution(
+            verification, "https://zhixu.example/account/"
+        )
+        self.assertEqual("inconclusive", weak["status"])
+        self.assertEqual(1, weak["remaining_count"])
+
+        missing = wsi_worker.evaluate_page_mapping_resolution(
+            verification, "https://zhixu.example/missing/"
+        )
+        self.assertEqual("inconclusive", missing["status"])
+        self.assertEqual(0, missing["found_count"])
+        self.assertEqual(1, missing["remaining_count"])
+
     def test_worker_generates_structured_capture_report(self):
         source = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")
         for token in (
