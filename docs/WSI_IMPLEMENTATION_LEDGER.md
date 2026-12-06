@@ -150,3 +150,8 @@
 - 覆盖真实数据库中的 worker claim → retry backoff → re-claim → attempts exhausted 状态迁移。
 - 提交：`f80c3251b0ee29e9c76b824fe376dc3e356ffea4`；待 CI 完成。
 
+### 2026-12-06 MySQL 8 自动工程任务幂等验收补强
+- 在 MySQL 8 集成步骤中使用真实工程任务表调用 `persist_auto_engineering_tasks` 两次：首次必须生成一条站点映射审核任务和一条覆盖率复核任务；第二次必须新增 0 条；数据库最终只保留两条唯一任务。
+- 验证任务生成与数据库唯一键幂等行为，不以纯函数返回值代替真实持久化。
+- 提交：`15227bd42fd9511494df8859d3f3251a2ba9f9e2`；待 CI 验证。
+
