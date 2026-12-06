@@ -333,8 +333,34 @@ function wsiWaitForTabComplete(tabId,timeoutMs=25000){
     chrome.tabs.onUpdated.addListener(listener);chrome.tabs.get(tabId).then(tab=>{if(tab.status==="complete")finish()}).catch(()=>{});
   });
 }
+async function wsiWaitForTabUrl(tabId,expectedUrl,origin,timeoutMs=30000){
+  const deadline=Date.now()+timeoutMs;
+  let matchedSince=0;
+  while(Date.now()<deadline){
+    const tab=await chrome.tabs.get(tabId);
+    const matches=tab.status==="complete"&&tab.url&&wsiNormalizeUrl(tab.url,origin)===expectedUrl;
+    if(matches){
+      if(!matchedSince)matchedSince=Date.now();
+      // Same-document SPA/hash navigation does not reliably emit a new "complete" event.
+      // Require the expected route to remain active briefly so the client router can render it.
+      if(Date.now()-matchedSince>=1200)return;
+    }else{
+      matchedSince=0;
+    }
+    await new Promise(resolve=>setTimeout(resolve,250));
+  }
+  throw new Error("页面路由切换或客户端渲染等待超时");
+}
 async function wsiRestoreOriginalTab(state){
-  try{const tab=await chrome.tabs.get(state.tab_id);if(tab.url!==state.original_url){const wait=wsiWaitForTabComplete(state.tab_id);await chrome.tabs.update(state.tab_id,{url:state.original_url,active:false});await wait}}catch(_){}
+  try{
+    const tab=await chrome.tabs.get(state.tab_id);
+    if(tab.url!==state.original_url){
+      await chrome.tabs.update(state.tab_id,{url:state.original_url,active:false});
+      const expected=wsiNormalizeUrl(state.original_url,state.origin);
+      if(expected)await wsiWaitForTabUrl(state.tab_id,expected,state.origin);
+      else await wsiWaitForTabComplete(state.tab_id);
+    }
+  }catch(_){}
 }
 async function wsiScheduleResume(){await chrome.alarms.create(WSI_CRAWL_ALARM,{delayInMinutes:0.5,periodInMinutes:0.5})}
 async function wsiProcessNext(){
@@ -354,7 +380,7 @@ async function wsiProcessNext(){
   try{
     const tab=await chrome.tabs.get(state.tab_id);
     if(!tab||!tab.url||new URL(tab.url).origin!==state.origin)throw new Error("原浏览器标签已关闭或离开授权网站");
-    if(wsiNormalizeUrl(tab.url,state.origin)!==next.url){const wait=wsiWaitForTabComplete(state.tab_id);await chrome.tabs.update(state.tab_id,{url:next.url,active:false});await wait}
+    if(wsiNormalizeUrl(tab.url,state.origin)!==next.url){await chrome.tabs.update(state.tab_id,{url:next.url,active:false});await wsiWaitForTabUrl(state.tab_id,next.url,state.origin)}
     const page=await wsiReadPage(state.tab_id);
     if(!wsiInScope(page.source_url,state.origin,state.path_prefixes))throw new Error("页面实际地址超出授权范围");
     const saved=await portalPost(page,{idempotency_key:state.current_capture_key});
