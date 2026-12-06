@@ -49,8 +49,11 @@ $("crawl").addEventListener("click",async()=>{
   if(!$("demo").checked||!$("authorize").checked){$("status").textContent="请明确确认演示/测试数据及网站访问授权后再开始。";return;}
   if(!activeTab||!activeScope){$("status").textContent="未取得系统授权范围，已阻止采集。";return;}
   $("crawl").disabled=true;
-  $("status").textContent="正在启动授权会话递归采集…";
+  $("status").textContent="正在确认当前授权网站的临时浏览权限…";
   try{
+    const granted=await chrome.permissions.request({origins:[activeScope.origin+"/*"]});
+    if(!granted)throw new Error("未授予该站点的临时访问权限，递归采集未启动");
+    $("status").textContent="正在启动授权会话递归采集…";
     const result=await chrome.runtime.sendMessage({
       type:"zhixu-wsi-start-crawl",tab_id:activeTab.id,
       demo_data_confirmed:true,authorization_confirmed:true
