@@ -398,7 +398,7 @@ async function wsiProcessNextCrawlPage(){
     }
     const key=await wsiIdempotencyKey(state.session_id,page.source_url);
     page.crawl_context={
-      session_id:state.session_id,depth:item.depth,
+      crawl_group:state.session_id,depth:item.depth,
       parent_url:item.parent||"",sequence:state.processed+1,
       max_pages:state.max_pages,max_depth:state.max_depth
     };
