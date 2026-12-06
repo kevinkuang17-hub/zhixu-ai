@@ -340,6 +340,13 @@ class WebsiteIntelligenceWorkerTests(unittest.TestCase):
                         "links": [{"href": "/archive"}],
                         "design_tokens": {"font": "system"},
                         "content_modules": ["Home"],
+                        "layout_tree": {"nodes": [{
+                            "tag": "main", "interactive": False,
+                            "layout": {"display": "grid"}, "children": [{
+                                "tag": "section", "interactive": False,
+                                "layout": {"display": "flex"}, "children": [],
+                            }],
+                        }]},
                     },
                     {
                         "access_status": "captured",
@@ -369,6 +376,14 @@ class WebsiteIntelligenceWorkerTests(unittest.TestCase):
         self.assertEqual([], plan["automatic_actions_taken"])
         self.assertNotIn("private", str(gaps))
         self.assertNotIn("secret-value", str(gaps))
+        layout_coverage = report["quality"]["evidence_coverage"]["layout_tree"]
+        self.assertEqual(1, layout_coverage["pages_with_evidence"])
+        self.assertEqual(2, layout_coverage["usable_page_denominator"])
+        layout_summary = report["site_structure"]["layout_summary"]
+        self.assertEqual(1, layout_summary["pages_with_layout_tree"])
+        self.assertEqual(2, layout_summary["node_count"])
+        self.assertEqual(1, layout_summary["grid_node_count"])
+        self.assertEqual(1, layout_summary["flex_node_count"])
 
     def test_capture_plan_never_recommends_bypassing_robots_or_authorization_scope(self):
         report = worker.build_capture_report(
