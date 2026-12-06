@@ -461,7 +461,28 @@ async function wsiProcessNextCrawlPage(){
   }catch(error){
     const stored=await chrome.storage.local.get(WSI_CRAWL_STATE_KEY);
     const state=stored[WSI_CRAWL_STATE_KEY];
-    if(state&&state.running)await wsiFinishCrawl(state,"failed",error&&error.message||String(error));
+    if(state&&state.running){
+      const failedItem=state.inflight;
+      const attempts=Math.max(0,Number(failedItem&&failedItem.attempts)||0)+1;
+      const message=error&&error.message||String(error);
+      if(failedItem&&attempts<=3){
+        failedItem.attempts=attempts;
+        state.inflight=null;
+        state.queue.unshift(failedItem);
+        state.retry_count=(Number(state.retry_count)||0)+1;
+        state.last_error=safeText(message,200);
+        state.updated_at=new Date().toISOString();
+        await wsiSaveCrawl(state);
+        // Retry the same URL with the same session/url idempotency key.
+        // Backoff is bounded to 30, 60 and 120 seconds.
+        await chrome.alarms.create(WSI_CRAWL_ALARM,{
+          delayInMinutes:Math.min(2,0.5*Math.pow(2,attempts-1)),
+          periodInMinutes:0.5
+        });
+      }else{
+        await wsiFinishCrawl(state,"failed",message);
+      }
+    }
   }finally{wsiCrawlProcessing=false;}
 }
 async function wsiStopAuthenticatedCrawl(){
