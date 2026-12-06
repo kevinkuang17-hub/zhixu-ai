@@ -827,7 +827,6 @@ def _build_next_capture_plan(records, manifest, status_counts, usable, incomplet
         "assets": "媒体资源",
         "links": "站内链接",
         "design_tokens": "设计参数",
-        "layout_tree": "页面布局树",
         "content_modules": "内容模块",
     }
     missing_evidence = {}
