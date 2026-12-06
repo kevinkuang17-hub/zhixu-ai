@@ -532,3 +532,12 @@ The user should not have to write a natural-language collection brief for ordina
 - Suggestions are never auto-confirmed and never count toward implementation coverage until an administrator explicitly confirms a one-to-one mapping.
 - Each confirmation uses the existing CSRF-protected mapping route, MySQL uniqueness constraints and audit record. Existing manual mapping remains available when no candidate is suitable.
 - Regression coverage checks the shared scorer and the admin-only confirmation workflow. Live admin UI and database acceptance remain pending CI/deployment.
+
+
+## WSI-39 batch — SPA route identity and settle correctness (2026-12-06)
+
+- The authenticated extension now waits for the exact expected URL to remain stable for 1.2 seconds after the tab is complete, including same-document hash-route changes, before extracting page evidence.
+- Backend browser-capture normalization now preserves only safe `#/route` and `#!/route` identities after the ordinary HTTPS origin/path authorization check. Ordinary anchors remain discarded.
+- SPA route paths reject traversal, backslashes and likely record-ID segments; sensitive route query keys are removed. The crawl referrer uses the same safe route identity normalization.
+- Cross-site page matching now treats distinct SPA hash routes as distinct page paths, while equivalent hash and hashbang route forms can match.
+- Added source-contract regression coverage for stable-route waiting, backend route identity and SPA-aware page matching. Live authenticated SPA acceptance and final CI/deployment remain pending.
