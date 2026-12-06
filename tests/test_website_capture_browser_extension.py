@@ -356,7 +356,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         for token in (
             "Chrome 浏览器页面数据采集助手", "chrome://extensions",
             "chrome-extension/website-intelligence", "/next/chat",
-            "/uploads/pet_view_0713", "扩展只负责取数", 后台负责创建和管理 MySQL 采集记录及后续任务, "不截图",
+            "/uploads/pet_view_0713", "扩展只负责取数", "后台负责创建和管理 MySQL 采集记录及后续任务", "不截图",
         ):
             self.assertIn(token, source)
 
