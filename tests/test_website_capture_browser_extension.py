@@ -100,6 +100,19 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("safeUrl(raw,true,false)", block)
         self.assertIn("Ordinary in-page anchors are not independent SPA route identities", block)
 
+    def test_authenticated_extension_waits_for_stable_spa_route_before_capture(self):
+        source = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
+        start = source.index("function wsiWaitForTab(")
+        end = source.index("async function wsiIdempotencyKey", start)
+        block = source[start:end]
+        self.assertIn("change.url", block)
+        self.assertIn("currentUrl!==expectedUrl", block)
+        self.assertIn('tab.status==="complete"', block)
+        self.assertIn("Date.now()-stableSince>=1200", block)
+        self.assertIn("setTimeout(inspect,120)", block)
+        self.assertNotIn("new URL(tab.url).origin===new URL(expectedUrl).origin", block)
+
+
     def test_browser_session_capture_derives_generic_modules_and_page_archetypes(self):
         background = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
         for token in (
