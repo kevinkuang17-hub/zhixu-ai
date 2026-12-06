@@ -11,6 +11,19 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
+    def test_admin_capture_ui_describes_system_managed_recursive_extension_flow(self):
+        template = (ROOT / "templates" / "zhixu" / "website_intelligence.html").read_text(encoding="utf-8")
+        for token in (
+            "扩展只负责页面读取、受限本地续采和脱敏证据回传",
+            "不允许普通使用者自行添加站点或修改采集范围",
+            "最多 20 页、深度 3",
+            "后台自动登记 MySQL 页面记录并创建后续分析/比对任务",
+            "Chrome 仍可能要求用户授予该站点的可选访问权限",
+        ):
+            self.assertIn(token, template)
+        self.assertNotIn("扩展不递归导航", template)
+        self.assertNotIn("需要采集其他页面时，在授权网站打开对应页面再次提交数据", template)
+
     def test_extension_manifest_is_minimal_and_mv3(self):
         path = ROOT / "chrome-extension" / "website-intelligence" / "manifest.json"
         manifest = json.loads(path.read_text(encoding="utf-8"))
