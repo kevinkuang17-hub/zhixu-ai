@@ -9980,6 +9980,51 @@ def website_intelligence_browser_capture_api():
             screenshot_key=None, captured_at=now, created_at=now,
         )
         db.session.add(page_row)
+
+        # The extension is data-only. The backend creates the follow-up engineering
+        # review task from persisted evidence; the client never submits task fields.
+        engineering_task_key = 'WSI-DATA-' + hashlib.sha256(
+            (source_url + ':' + page_row.fingerprint).encode('utf-8')
+        ).hexdigest()[:16].upper()
+        existing_engineering_task = ZhixuEngineeringTask.query.filter_by(
+            task_key=engineering_task_key
+        ).first()
+        if existing_engineering_task is None:
+            evidence_summary = {
+                'headings': len(metadata.get('headings') or []),
+                'sections': len(metadata.get('sections') or []),
+                'navigation_groups': len(metadata.get('navigation') or []),
+                'controls': len(metadata.get('controls') or []),
+                'dialogs': len(metadata.get('dialogs') or []),
+                'tabs': len(metadata.get('tabs') or []),
+                'assets': len(metadata.get('asset_metadata') or []),
+                'links': len(metadata.get('links') or []),
+            }
+            db.session.add(ZhixuEngineeringTask(
+                task_key=engineering_task_key,
+                title=('审核参考页面并建立知序 AI 页面映射：' + (title or source_url))[:180],
+                description='\\n'.join([
+                    '来源：网站智能采集中心自动生成',
+                    '采集记录：' + str(row.job_key),
+                    '来源页面：' + source_url,
+                    '页面标题：' + (title or '未识别'),
+                    '证据摘要：' + json.dumps(evidence_summary, ensure_ascii=False),
+                    '处理要求：研发人员需在知序 AI 中确认对应目标页面，完成结构、导航、交互和素材差异分析；不得仅凭采集结果自动修改或验收代码。',
+                ])[:8000],
+                module_id='website_intelligence',
+                priority='P2',
+                status='proposed',
+                acceptance_criteria='\\n'.join([
+                    '- 确认来源页面及其授权范围',
+                    '- 建立来源页面与知序 AI 目标页面映射',
+                    '- 核对页面结构、导航、控件、弹窗和资源清单',
+                    '- 形成有证据支撑的差异与后续开发任务',
+                    '- 由人工审核后再进入开发流程',
+                ]),
+                evidence_url=url_for('website_intelligence_results_page', job_id=row.id),
+                created_by=current_user.id,
+                updated_by=current_user.id,
+            ))
         db.session.commit()
     except Exception:
         db.session.rollback()
