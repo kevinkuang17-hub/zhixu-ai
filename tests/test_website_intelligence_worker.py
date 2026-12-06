@@ -8,6 +8,38 @@ from tools import zhixu_website_worker as worker
 
 
 class WebsiteIntelligenceWorkerTests(unittest.TestCase):
+    def test_version_diff_detects_computed_layout_style_only_changes(self):
+        old = {
+            "records": [{
+                "source_url": "https://example.test/page",
+                "title": "Page", "text_blocks": [], "sections": [],
+                "controls": [], "links": [], "asset_metadata": [],
+                "dom_elements": [{
+                    "node_index": 0, "parent_index": -1, "tag": "main",
+                    "class_hint": "page-shell",
+                    "layout": {"display": "grid", "gap": "16px"},
+                    "visual": {"background_color": "rgb(255, 255, 255)", "font_size": "16px"},
+                }],
+            }]
+        }
+        new = {
+            "records": [{
+                "source_url": "https://example.test/page",
+                "title": "Page", "text_blocks": [], "sections": [],
+                "controls": [], "links": [], "asset_metadata": [],
+                "dom_elements": [{
+                    "node_index": 0, "parent_index": -1, "tag": "main",
+                    "class_hint": "page-shell",
+                    "layout": {"display": "grid", "gap": "24px"},
+                    "visual": {"background_color": "rgb(240, 240, 240)", "font_size": "16px"},
+                }],
+            }]
+        }
+        diff = capture.compare_manifests(new, old)
+        self.assertEqual(1, diff["summary"]["changed"])
+        self.assertTrue(diff["changed"][0]["layout_changed"])
+        self.assertNotEqual(diff["changed"][0]["old_layout_signature"], diff["changed"][0]["new_layout_signature"])
+
     def test_layout_tree_reconstructs_visible_dom_hierarchy_and_style_evidence(self):
         tree = capture._derive_layout_tree({
             "dom_elements": [
