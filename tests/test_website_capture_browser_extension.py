@@ -450,9 +450,12 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         end = source.index("except CaptureCancelled:", start)
         page_block = source[start:end]
         self.assertLess(
-            page_block.index("enqueue_discovered(target"),
+            page_block.index("enqueue_discovered("),
             page_block.index("report_progress(url)"),
         )
+        self.assertIn('source = discovered.get("source") or "navigation"', page_block)
+        self.assertIn('"source": "spa_runtime"', source)
+        self.assertIn('"queued_route_count"', source)
         self.assertIn("temporary_path.replace(checkpoint_path)", source)
 
     def test_monitoring_migration_adds_target_job_fields_and_indexes(self):
