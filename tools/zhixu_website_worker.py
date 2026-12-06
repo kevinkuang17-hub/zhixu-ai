@@ -1015,6 +1015,7 @@ def build_capture_report(job: dict, manifest: dict) -> dict:
         "scroll_capture": lambda item: item.get("scroll_capture"),
         "content_modules": lambda item: item.get("content_modules"),
         "layout_tree": lambda item: item.get("layout_tree", {}).get("nodes") if isinstance(item.get("layout_tree"), dict) else None,
+        "responsive_layout": lambda item: item.get("responsive_layout", {}).get("snapshots") if isinstance(item.get("responsive_layout"), dict) else None,
     }
     evidence_coverage = {}
     for field, getter in evidence_fields.items():
@@ -1031,6 +1032,28 @@ def build_capture_report(job: dict, manifest: dict) -> dict:
         "flex_node_count": 0,
         "interactive_node_count": 0,
     }
+    responsive_summary = {
+        "pages_with_responsive_observations": 0,
+        "pages_with_horizontal_overflow": 0,
+        "viewport_observation_count": 0,
+        "layout_change_component_count": 0,
+        "observed_widths": set(),
+        "overflow_widths": set(),
+    }
+    for item in usable_records:
+        responsive = item.get("responsive_layout") if isinstance(item.get("responsive_layout"), dict) else {}
+        snapshots = responsive.get("snapshots") if isinstance(responsive.get("snapshots"), list) else []
+        summary = responsive.get("summary") if isinstance(responsive.get("summary"), dict) else {}
+        if snapshots:
+            responsive_summary["pages_with_responsive_observations"] += 1
+        if summary.get("overflow_detected"):
+            responsive_summary["pages_with_horizontal_overflow"] += 1
+        responsive_summary["viewport_observation_count"] += len(snapshots)
+        responsive_summary["layout_change_component_count"] += int(summary.get("layout_change_component_count") or 0)
+        responsive_summary["observed_widths"].update(summary.get("observed_widths") or [])
+        responsive_summary["overflow_widths"].update(summary.get("horizontal_overflow_widths") or [])
+    responsive_summary["observed_widths"] = sorted(responsive_summary["observed_widths"])
+    responsive_summary["overflow_widths"] = sorted(responsive_summary["overflow_widths"])
     for item in usable_records:
         tree = item.get("layout_tree") if isinstance(item.get("layout_tree"), dict) else {}
         roots = tree.get("nodes") if isinstance(tree.get("nodes"), list) else []
@@ -1092,6 +1115,7 @@ def build_capture_report(job: dict, manifest: dict) -> dict:
                 "app_mount_pages": 0, "client_route_link_count": 0,
             },
             "layout_summary": layout_summary,
+            "responsive_layout_summary": responsive_summary,
             "category_counts": category_counts, "module_counts": module_counts,
         },
         "assets": {
