@@ -14,15 +14,15 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
     def test_admin_capture_ui_describes_system_managed_recursive_extension_flow(self):
         template = (ROOT / "templates" / "zhixu" / "website_intelligence.html").read_text(encoding="utf-8")
         for token in (
-            "扩展只负责页面读取、受限本地续采和脱敏证据回传",
+            "扩展只读取后台指定页面并回传脱敏证据",
             "不允许普通使用者自行添加站点或修改采集范围",
-            "最多 20 页、深度 3",
-            "后台自动登记 MySQL 页面记录并创建后续分析/比对任务",
+            "后台负责发现页面并创建任务",
+            "后台验证任务租约和授权范围",
             "Chrome 仍可能要求用户授予该站点的可选访问权限",
         ):
             self.assertIn(token, template)
-        self.assertNotIn("扩展不递归导航", template)
-        self.assertNotIn("需要采集其他页面时，在授权网站打开对应页面再次提交数据", template)
+        self.assertNotIn("扩展本地只保存断点队列", template)
+        self.assertNotIn("扩展在当前 Chrome 登录会话中按授权范围发现页面", template)
 
     def test_extension_manifest_is_minimal_and_mv3(self):
         path = ROOT / "chrome-extension" / "website-intelligence" / "manifest.json"
@@ -371,7 +371,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         for token in (
             "Chrome 浏览器页面数据采集助手", "chrome://extensions",
             "chrome-extension/website-intelligence", "/next/chat",
-            "/uploads/pet_view_0713", "扩展只负责取数", "后台负责创建和管理 MySQL 采集记录及后续任务", "不截图",
+            "/uploads/pet_view_0713", "扩展只负责取数", "后台验证任务租约和授权范围", "不截图",
         ):
             self.assertIn(token, source)
 
