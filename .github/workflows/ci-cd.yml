@@ -433,6 +433,71 @@ jobs:
                            {"target_id": monitor_target_id})
               conn.execute(text("DELETE FROM user WHERE id = :user_id"),
                            {"user_id": monitor_user_id})
+          # Exercise real MySQL 8 worker claims with concurrent sessions and lease recovery.
+          from concurrent.futures import ThreadPoolExecutor
+          from tools.zhixu_website_worker import claim_next_job
+          queue_now = datetime.now().astimezone().replace(tzinfo=None)
+          with engine.begin() as conn:
+              queue_user_result = conn.execute(lq_models.User.__table__.insert().values(
+                  username="wsi-queue-ci", password_hash="ci-queue-test-hash"
+              ))
+              queue_user_id = int(queue_user_result.inserted_primary_key[0])
+              queue_target_result = conn.execute(text("""
+                  INSERT INTO zhixu_website_capture_target (
+                      origin, path_prefixes_json, authorization_note, authorization_expires_at,
+                      is_active, is_deleted, monitor_enabled, created_by_id, created_at, updated_at
+                  ) VALUES (
+                      'https://queue-ci.example.com', '["/"]',
+                      'CI synthetic site owner authorization', NULL,
+                      1, 0, 0, :user_id, :now, :now
+                  )
+              """), {"user_id": queue_user_id, "now": queue_now})
+              queue_target_id = int(queue_target_result.lastrowid)
+              conn.execute(text("""
+                  INSERT INTO zhixu_website_capture_job (
+                      job_key, target_id, created_by_id, start_url, path_prefixes_json,
+                      max_pages, max_depth, probe_interactions, screenshots_enabled,
+                      demo_data_confirmed, capture_modules_json, trigger_type, status,
+                      progress_total, progress_completed, attempt_count, created_at, updated_at
+                  ) VALUES (
+                      'WSI-MYSQL-CLAIM-CI', :target_id, :user_id,
+                      'https://queue-ci.example.com/', '["/"]',
+                      10, 2, 0, 0, 1, '["auto"]', 'manual', 'queued',
+                      0, 0, 0, :now, :now
+                  )
+              """), {"target_id": queue_target_id, "user_id": queue_user_id, "now": queue_now})
+          with ThreadPoolExecutor(max_workers=2) as pool:
+              claim_futures = [
+                  pool.submit(claim_next_job, engine, "mysql-worker-a", queue_now),
+                  pool.submit(claim_next_job, engine, "mysql-worker-b", queue_now),
+              ]
+              claims = [future.result(timeout=30) for future in claim_futures]
+          successful_claims = [item for item in claims if item is not None]
+          assert len(successful_claims) == 1, (
+              "Concurrent MySQL workers must not claim the same queued job"
+          )
+          claimed_job = successful_claims[0]
+          assert claimed_job["job_key"] == "WSI-MYSQL-CLAIM-CI"
+          assert claimed_job["attempt_count"] == 1
+          with engine.begin() as conn:
+              conn.execute(text("""
+                  UPDATE zhixu_website_capture_job
+                     SET lease_expires_at = :expired_at
+                   WHERE job_key = 'WSI-MYSQL-CLAIM-CI'
+              """), {"expired_at": queue_now - timedelta(seconds=1)})
+          recovered = claim_next_job(engine, "mysql-worker-recovery", queue_now + timedelta(minutes=1))
+          assert recovered is not None and recovered["job_key"] == "WSI-MYSQL-CLAIM-CI", (
+              "Expired running lease must be recoverable by another MySQL worker"
+          )
+          assert recovered["attempt_count"] == 2, "Lease recovery must increment attempt_count"
+          with engine.begin() as conn:
+              conn.execute(text("DELETE FROM zhixu_website_capture_job WHERE target_id = :target_id"),
+                           {"target_id": queue_target_id})
+              conn.execute(text("DELETE FROM zhixu_website_capture_target WHERE id = :target_id"),
+                           {"target_id": queue_target_id})
+              conn.execute(text("DELETE FROM user WHERE id = :user_id"),
+                           {"user_id": queue_user_id})
+          print("Website Intelligence MySQL 8 concurrent claim and expired-lease recovery passed.")
           print("Website Intelligence recurring scheduler and change alert passed on MySQL 8.")
 
 
