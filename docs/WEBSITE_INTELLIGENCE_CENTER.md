@@ -297,3 +297,11 @@ Retry alarms are one-shot. This preserves the intended 30/60/120-second bounded 
 - The report also counts quality labels and captured pages with no core structural evidence (headings, sections or content modules).
 - The results page renders the coverage dimensions and denominator. No single weighted completeness score is invented; page archetypes legitimately expose different evidence types.
 - Existing artifacts and MySQL capture rows are not rewritten. New report fields are generated for new capture jobs.
+
+### 2026-12-06 WSI-46 — page-level evidence gap inventory
+
+- The next-capture plan now inspects each successfully captured page for missing structural evidence across headings, sections, navigation, controls, assets, links, design tokens and content modules.
+- The report groups missing evidence by field and includes a bounded inventory of up to 100 affected page routes, with redaction applied to sensitive route identifiers and query parameters.
+- The results page displays the inventory as an administrator review list. It does not automatically request those URLs or create an expanded crawl scope.
+- A medium-priority recommendation directs administrators to review page archetypes and arrange a targeted recapture under the existing origin and path allowlist.
+- Authentication-required, blocked and failed pages remain separate from structural evidence gaps. The feature does not bypass login, robots rules, authorization or interaction safety limits.
