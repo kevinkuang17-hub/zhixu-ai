@@ -85,7 +85,7 @@ def spa_route_event_url(base_url: str, route_event: dict) -> str:
         or route_path.startswith("//")
         or len(route_path) > 500
         or any(ord(char) < 32 for char in route_path)
-        or "\\\\" in route_path
+        or "\\" in route_path
     ):
         raise ValueError("invalid_spa_route_path")
     base = urlparse(base_url)
@@ -3017,14 +3017,11 @@ async def collect(args):
                 route_events = (
                     observed.get("spa_route_transitions", {}).get("events") or []
                 )
-                route_base = urlparse(url)
                 for route_event in route_events[:100]:
-                    route_path = str(route_event.get("to") or "")
-                    if not route_path.startswith("/") or route_path.startswith("//"):
+                    try:
+                        route_url = spa_route_event_url(url, route_event)
+                    except (TypeError, ValueError):
                         continue
-                    route_url = urlunparse((
-                        route_base.scheme, route_base.netloc, route_path, "", "", ""
-                    ))
                     discovered_links.append({
                         "url": route_url,
                         "source": "spa_runtime",
