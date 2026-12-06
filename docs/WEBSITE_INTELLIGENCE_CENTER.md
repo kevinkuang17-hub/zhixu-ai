@@ -221,6 +221,7 @@ This section supersedes earlier historical statements in sections 7, 9, 10, 11, 
 - A hidden tab in the same Chrome profile navigates through discovered same-origin HTTPS links and SPA routes only, bounded to 20 pages and depth 3. The user's active tab is not repurposed.
 - Before each page, the extension re-queries the administrator scope endpoint. Revoked/expired authorization, cross-origin navigation, or path-prefix escape stops the crawl.
 - Queue, visited URLs, in-flight page, progress and session idempotency identity are persisted in chrome.storage.local. A repeating chrome.alarms wake-up and browser-startup hook resume a suspended MV3 service worker; an in-flight page is retried with the same idempotency key.
+- Each submitted page carries a validated crawl-group, depth, sequence and referrer URL in its MySQL metadata, so the authenticated page tree can be reconstructed without treating a flat URL list as a complete hierarchy.
 - Start URLs are normalized from the shared page reader before local persistence. No Cookie, password, browser storage, token, form value, screenshot or third-party asset file is exported.
 - The extension's crawl queue is local orchestration only. Every page is submitted through the existing administrator-only backend endpoint and persisted as a MySQL page record; backend mapping and engineering-task workflows remain authoritative.
 - CI success proves source/package checks only. Actual authenticated OurTeacher and second-site capture, MySQL row review and admin acceptance remain outstanding.
