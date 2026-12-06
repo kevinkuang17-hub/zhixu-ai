@@ -156,6 +156,12 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
             "'queued': batch_status_counts.get('queued', 0)",
             "'running': batch_status_counts.get('running', 0)",
             "'failed': batch_status_counts.get('failed', 0)",
+            "batch_overall_status = 'running' if batch_status_counts.get('running', 0) else 'queued'",
+            "batch_overall_status = 'partial'",
+            "batch_overall_status = 'failed'",
+            "batch_overall_status = 'cancelled'",
+            "batch_overall_status = 'succeeded'",
+            "'overall_status': batch_overall_status",
             "batch_summary=batch_summary",
         ):
             self.assertIn(token, route)
@@ -167,7 +173,9 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
             "batch_summary.total", "batch_summary.queued",
             "batch_summary.running", "batch_summary.succeeded",
             "batch_summary.failed", "batch_summary.cancelled",
-            "batch_summary.pending",
+            "batch_summary.pending", "batch_summary.overall_status",
+            "全部任务完成", "部分完成，存在失败或取消任务",
+            "全部任务失败", "任务已取消", "正在执行", "等待执行",
         ):
             self.assertIn(token, template)
         self.assertIn("page.referrer_url", template)
