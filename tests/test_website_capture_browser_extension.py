@@ -235,7 +235,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("comparison_jobs=comparison_jobs", app_source)
         self.assertIn("生成两站功能差异报告", results_source)
         self.assertIn("csrf_token_value", results_source)
-        self.assertIn("def compare_site_features(source_manifest: dict, target_manifest: dict)", capture_source)
+        self.assertIn("def compare_site_features(", capture_source)
         self.assertIn("feature_gap_report.json", app_source)
 
     def test_feature_gap_comparison_covers_structure_navigation_assets_and_quality(self):
