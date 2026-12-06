@@ -523,3 +523,12 @@ The user should not have to write a natural-language collection brief for ordina
 - Add executable Node-backed regression coverage for hash routes, hashbang routes, sensitive query redaction, ordinary anchors and record-ID rejection, plus source-contract coverage for route-settle ordering and admin-copy accuracy.
 - No schema change, new permission, credential/storage access, screenshot capture, business-action clicking or third-party asset download.
 - PR validation and authorized SPA live-site runtime acceptance remain pending.
+
+
+## WSI-38 batch — explainable page-mapping suggestions (2026-12-06)
+
+- The administrator page-mapping view now proposes up to three target-page candidates for each unmapped source page, reusing the same deterministic path/title scorer used by the comparison engine.
+- Candidate rows show the reason (same path, same title, similar title) and confidence score; already occupied target pages and already mapped source pages are excluded.
+- Suggestions are never auto-confirmed and never count toward implementation coverage until an administrator explicitly confirms a one-to-one mapping.
+- Each confirmation uses the existing CSRF-protected mapping route, MySQL uniqueness constraints and audit record. Existing manual mapping remains available when no candidate is suitable.
+- Regression coverage checks the shared scorer and the admin-only confirmation workflow. Live admin UI and database acceptance remain pending CI/deployment.
