@@ -8,6 +8,20 @@ from tools import zhixu_website_worker as worker
 
 
 class WebsiteIntelligenceWorkerTests(unittest.TestCase):
+    def test_layout_tree_ignores_invalid_indexes_and_bounds_without_failing(self):
+        tree = capture._derive_layout_tree({
+            "dom_elements": [
+                {"node_index": 0, "parent_index": -1, "tag": "main",
+                 "bounds": {"x": "not-a-number", "y": None, "width": 100, "height": 50}},
+                {"node_index": 0, "parent_index": -1, "tag": "duplicate"},
+                {"node_index": 999, "parent_index": 0, "tag": "out-of-range"},
+                {"node_index": True, "parent_index": 0, "tag": "boolean-index"},
+            ]
+        })
+        self.assertEqual(1, tree["node_count"])
+        self.assertEqual(0, tree["nodes"][0]["bounds"]["x"])
+        self.assertEqual(100, tree["nodes"][0]["bounds"]["width"])
+
     def test_version_diff_detects_computed_layout_style_only_changes(self):
         old = {
             "records": [{
