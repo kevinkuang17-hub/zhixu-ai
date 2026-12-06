@@ -222,7 +222,13 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("page_archetypes", results)
         self.assertIn("content_modules", results)
         self.assertIn("页面布局树与计算样式", results)
-        self.assertIn("visible_dom_layout_tree_v1", (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8"))
+        self.assertIn("桌面 / 平板 / 手机响应式布局观察", results)
+        self.assertIn("响应式布局：", results)
+        capture_source = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
+        self.assertIn("visible_dom_layout_tree_v1", capture_source)
+        self.assertIn("responsive_layout_observation_v1", capture_source)
+        self.assertIn("_responsive_layout_snapshot(page, viewport_width, viewport_height)", capture_source)
+        self.assertIn("window.scrollTo(0, scrollY)", capture_source)
 
     def test_extension_has_one_shared_capture_channel_without_legacy_duplicate(self):
         background = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
