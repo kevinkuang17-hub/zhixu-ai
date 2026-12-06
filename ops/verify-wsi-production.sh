@@ -43,7 +43,7 @@ LOCAL_HEALTH="$(curl -fsS --max-time 8 "http://127.0.0.1:${WEB_PORT}/healthz")" 
 python3 -c 'import json,sys; d=json.loads(sys.argv[1]); assert d.get("ok") is True, d; assert d.get("database_engine") in (None,"mysql"), d; print("[WSI验收] PASS: 本机应用健康，版本=%s，数据库=%s" % (d.get("version","unknown"), d.get("database_engine","unknown")))' "$LOCAL_HEALTH" \
   || fail "本机 /healthz 内容不符合预期"
 
-MYSQL_RESULT="$(docker exec zhixu-mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE" -Nse "SELECT VERSION(), COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN (\047zhixu_website_capture_target\047,\047zhixu_website_capture_job\047,\047zhixu_website_capture_page\047)"' 2>/dev/null)" \
+MYSQL_RESULT="$(docker exec zhixu-mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE" -Nse "SELECT VERSION(), COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN (0x7A686978755F776562736974655F636170747572655F746172676574,0x7A686978755F776562736974655F636170747572655F6A6F62,0x7A686978755F776562736974655F636170747572655F70616765)"' 2>/dev/null)" \\
   || fail "无法读取 MySQL 版本与 WSI 核心表"
 read -r MYSQL_VERSION WSI_TABLE_COUNT <<< "$MYSQL_RESULT"
 [[ "$MYSQL_VERSION" == 8.* ]] || fail "生产数据库不是 MySQL 8：$MYSQL_VERSION"
