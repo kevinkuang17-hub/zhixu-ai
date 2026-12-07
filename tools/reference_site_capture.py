@@ -1400,26 +1400,39 @@ def _detect_authentication_wall(
 
 
 def _asset_component_summary(records: list[dict]) -> dict:
-    """Summarize which semantic page components reference each discovered asset."""
+    """Summarize asset-to-component links with separate reference and unique-asset metrics."""
     component_index = {}
-    asset_count = associated_asset_count = unassociated_asset_count = 0
+    component_asset_keys = set()
+    asset_reference_count = associated_reference_count = 0
+    assets_without_url_count = 0
     asset_type_counts = {}
+    unique_assets = {}
     for record in records:
-        if not isinstance(record, dict):
+        if not isinstance(record, dict) or record.get("access_status") not in ("captured", "capture_incomplete"):
             continue
         page_url = str(record.get("source_url") or "")
         page_assets = record.get("asset_metadata") or []
-        for asset in page_assets:
+        if not isinstance(page_assets, list):
+            continue
+        for asset_index, asset in enumerate(page_assets):
             if not isinstance(asset, dict):
                 continue
-            asset_count += 1
+            asset_reference_count += 1
             asset_type = str(asset.get("asset_type") or "other")[:40]
             asset_type_counts[asset_type] = asset_type_counts.get(asset_type, 0) + 1
+            asset_url = str(asset.get("url") or "").strip()
+            if not asset_url:
+                assets_without_url_count += 1
             refs = [ref for ref in (asset.get("component_refs") or []) if isinstance(ref, dict)]
             if refs:
-                associated_asset_count += 1
-            else:
-                unassociated_asset_count += 1
+                associated_reference_count += 1
+            identity = asset_url or f"__missing_url__:{page_url}:{asset_index}"
+            unique_entry = unique_assets.setdefault(identity, {
+                "asset_type": asset_type, "associated": False,
+            })
+            if refs:
+                unique_entry["associated"] = True
+
             for ref in refs[:12]:
                 component_id = str(ref.get("component_id") or "")[:80]
                 if not component_id:
@@ -1438,27 +1451,40 @@ def _asset_component_summary(records: list[dict]) -> dict:
                     "component_heading": str(ref.get("component_heading") or "")[:120],
                     "asset_count": 0, "reference_count": 0, "asset_types": {},
                 })
-                entry["asset_count"] += 1
-                try:
-                    entry["reference_count"] += max(1, min(1000, int(ref.get("reference_count") or 1)))
-                except (TypeError, ValueError, OverflowError):
-                    entry["reference_count"] += 1
-                entry["asset_types"][asset_type] = entry["asset_types"].get(asset_type, 0) + 1
+                association_key = (page_url, identity, component_id)
+                if association_key not in component_asset_keys:
+                    component_asset_keys.add(association_key)
+                    entry["asset_count"] += 1
+                    entry["asset_types"][asset_type] = entry["asset_types"].get(asset_type, 0) + 1
+                    try:
+                        entry["reference_count"] += max(1, min(1000, int(ref.get("reference_count") or 1)))
+                    except (TypeError, ValueError, OverflowError):
+                        entry["reference_count"] += 1
+
+    unique_asset_count = len(unique_assets)
+    associated_unique_asset_count = sum(bool(item["associated"]) for item in unique_assets.values())
+    unassociated_unique_asset_count = unique_asset_count - associated_unique_asset_count
     components = sorted(
         component_index.values(),
         key=lambda item: (-item["asset_count"], item["source_url"], item["component_id"]),
     )
     return {
         "page_count": len(records),
-        "asset_count": asset_count,
-        "associated_asset_count": associated_asset_count,
-        "unassociated_asset_count": unassociated_asset_count,
-        "association_rate": round(associated_asset_count / asset_count, 4) if asset_count else 0,
+        # Legacy reference counters are retained for existing report consumers.
+        "asset_count": asset_reference_count,
+        "associated_asset_count": associated_reference_count,
+        "unassociated_asset_count": asset_reference_count - associated_reference_count,
+        "association_rate": round(associated_reference_count / asset_reference_count, 4) if asset_reference_count else 0,
+        "asset_reference_count": asset_reference_count,
+        "assets_without_url_count": assets_without_url_count,
+        "unique_asset_count": unique_asset_count,
+        "associated_unique_asset_count": associated_unique_asset_count,
+        "unassociated_unique_asset_count": unassociated_unique_asset_count,
+        "unique_association_rate": round(associated_unique_asset_count / unique_asset_count, 4) if unique_asset_count else 0,
         "component_count": len(component_index),
         "asset_type_counts": asset_type_counts,
         "components": components[:100],
     }
-
 
 def _spa_runtime_summary(records: list[dict]) -> dict:
     """Aggregate observed client-rendering and routing hints without assuming a framework."""
