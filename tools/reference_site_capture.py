@@ -1017,6 +1017,14 @@ def generate_feature_gap_tasks(
 
     fields = ("headings", "sections", "navigation", "controls", "assets", "modules")
     tasks = []
+
+    def bounded_evidence_count(detail, key):
+        try:
+            value = int(detail.get(key) or 0)
+        except (TypeError, ValueError, OverflowError):
+            return 0
+        return max(0, min(value, 1_000_000))
+
     for page in comparison_report.get("pages", []):
         if not isinstance(page, dict):
             continue
@@ -1112,6 +1120,20 @@ def generate_feature_gap_tasks(
                     and len((page.get("feature_gaps", {}).get(field, {}).get("missing", []) or [])) > 25
                 ),
             }
+            if field in fields:
+                dimension = page.get("feature_gaps", {}).get(field, {})
+                if not isinstance(dimension, dict):
+                    dimension = {}
+                task_evidence["comparison_dimension"] = {
+                    "field": field,
+                    "source_count": bounded_evidence_count(dimension, "source_count"),
+                    "matched_count": bounded_evidence_count(dimension, "matched_count"),
+                    "missing_count": len(
+                        dimension.get("missing", [])
+                        if isinstance(dimension.get("missing"), list) else []
+                    ),
+                    "expected_features": action["expected"],
+                }
             if field == "assets":
                 task_evidence["asset_component_evidence"] = action.get("component_evidence") or []
             tasks.append({
