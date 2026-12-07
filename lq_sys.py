@@ -4220,8 +4220,6 @@ def website_intelligence_recapture_gap_api(job_id):
         status='queued', progress_total=0, progress_completed=0,
         attempt_count=0, created_at=now, updated_at=now,
     )
-    if not row.demo_data_confirmed:
-        return jsonify(ok=False, error='demo_data_confirmation_required'), 400
     db.session.add(row)
     db.session.commit()
     A.audit(
