@@ -1382,14 +1382,14 @@ async def _state_snapshot(page, label: str, state_key: str) -> dict:
           text: String(el.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 300),
           bounds: bounds(el)
         })),
-        current_pages: paginationControls.filter(item => item.current === 'page'),
+        current_pages:paginationControls.filter(item => item.current === 'page'),
         controls: paginationControls
       };
       return {
-        state_label: label, state_key: stateKey, url: location.href,
-        dialogs: dialogs, popup_panels: popupPanels, tabs: tabs,
-        tab_panels: tabPanels, expanded: expanded, headings: headings,
-        links: links, pagination: pagination
+        state_label:label,state_key:stateKey,url:location.href,
+        dialogs:dialogs,popup_panels:popupPanels,tabs:tabs,
+        tab_panels:tabPanels,expanded:expanded,headings:headings,
+        links:links,pagination:pagination
       };
     }""", {"label": label, "stateKey": state_key})
 
