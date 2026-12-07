@@ -190,3 +190,11 @@
 - PR #177 的扩展编排测试使用实际 `background.js`，通过确定性的 Chrome/Portal API mock 检查页面领取、导航、续租、证据回传和领取下一任务。它是集成测试，不应标记为真实浏览器扩展登录态验收。
 - **尚未生产验收：** 真实 Chrome 扩展安装、管理员登录态、真实授权双站点采集、生产 MySQL 队列记录、页面/交互/素材证据与目标站点差异复验、VPS 备份回滚和健康检查。
 - **阶段门禁不变：** 上述生产验收未全部通过前，不开始宠物中心完整复刻开发。
+
+
+### 2026-12-07 VPS 只读生产验收与 Run #1452 部署状态
+- 用户在 VPS 执行从最新 main 提取到 /tmp 的 `ops/verify-wsi-production.sh`，只读检查全部通过：Docker Compose 配置；zhixu-mysql、zhixu-ai、zhixu-wsi-worker 均 healthy；本机应用与公网 HTTPS 健康；MySQL 8.0.46 与 3 张 WSI 核心表；MySQL 3306 未发布宿主机；WSI Worker 启动；每日备份定时器 active。
+- 本次检查确认的运行版本仍为 `0.9.1`，不是新发布版本；脚本提示真实授权站点登录态扩展采集、页面差异复验及人工业务验收尚未覆盖。
+- GitHub main 当前提交：`dff785c119ff5257bb7b1db4c60b4c05c76c50a2`。Push CI run `47784491823`（Run #1452）：源码、MySQL 8、Windows/macOS/Linux 构建、Chrome 扩展、合成 Chromium 双 origin E2E 和 GitHub Release 均通过。
+- Run #1452 的 VPS 部署 job 已完成下载 Windows/Chrome 构建、生成并验证 release manifest、准备版本归档、配置受限 SSH、上传部署包；截至记录时 `Deploy with backup and automatic rollback` 正在执行，尚无成功结论。
+- **当前判定：** 基础设施只读生产检查通过；新版本生产部署等待 Run #1452 最终结果；真实登录态扩展闭环及真实双授权 origin 验收未完成；不得标记 WSI 最终交付，也不得启动宠物中心完整复刻。
