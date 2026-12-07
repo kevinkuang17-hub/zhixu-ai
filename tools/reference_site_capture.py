@@ -440,6 +440,34 @@ def _asset_component_signatures(record: dict) -> list[dict]:
     )[:100]
 
 
+def _captured_state_signatures(record: dict) -> dict:
+    """Build stable, bounded signatures for observed UI states, excluding screenshots and volatile URLs."""
+    result = {}
+    for index, state in enumerate(record.get("captured_states") or []):
+        if not isinstance(state, dict):
+            continue
+        state_key = str(state.get("state_key") or f"state-{index}")[:80]
+        projection = {
+            "state_label": str(state.get("state_label") or "")[:120],
+            "trigger": state.get("trigger") if isinstance(state.get("trigger"), dict) else {},
+            "headings": [str(item)[:160] for item in (state.get("headings") or [])[:40]],
+            "tabs": [str(item)[:120] for item in (state.get("tabs") or [])[:30]],
+            "expanded": [str(item)[:120] for item in (state.get("expanded") or [])[:30]],
+            "tab_panels": state.get("tab_panels") if isinstance(state.get("tab_panels"), list) else [],
+            "dialogs": state.get("dialogs") if isinstance(state.get("dialogs"), list) else [],
+            "popup_panels": state.get("popup_panels") if isinstance(state.get("popup_panels"), list) else [],
+            "pagination": state.get("pagination") if isinstance(state.get("pagination"), dict) else {},
+            "links": [
+                {"label": str(item.get("label") or "")[:120],
+                 "path": urlparse(str(item.get("href") or "")).path[:300]}
+                for item in (state.get("links") or [])[:60] if isinstance(item, dict)
+            ],
+        }
+        encoded = json.dumps(projection, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        result[state_key] = hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+    return result
+
+
 def _fingerprint(record: dict) -> str:
     projection = {
         "title": record.get("title"),
@@ -462,7 +490,7 @@ def _fingerprint(record: dict) -> str:
         ),
         "asset_components": _asset_component_signatures(record),
         "layout_signature": _layout_signature(record),
-        "states": sorted(state.get("state_key", "") for state in record.get("captured_states", [])),
+        "states": _captured_state_signatures(record),
     }
     return hashlib.sha256(
         json.dumps(projection, ensure_ascii=False, sort_keys=True).encode("utf-8")
@@ -495,9 +523,17 @@ def compare_manifests(current: dict, previous: dict) -> dict:
             }
             old_layout_signature = _layout_signature(old[url])
             new_layout_signature = _layout_signature(new[url])
+            old_states = _captured_state_signatures(old[url])
+            new_states = _captured_state_signatures(new[url])
             changed.append({
                 "source_url": url, "change": "changed",
                 "layout_changed": old_layout_signature != new_layout_signature,
+                "added_states": sorted(set(new_states) - set(old_states)),
+                "removed_states": sorted(set(old_states) - set(new_states)),
+                "changed_states": sorted(
+                    key for key in set(old_states) & set(new_states)
+                    if old_states[key] != new_states[key]
+                ),
                 "old_layout_signature": old_layout_signature,
                 "new_layout_signature": new_layout_signature,
                 "added_controls": sorted(x for x in new_controls - old_controls if x),
