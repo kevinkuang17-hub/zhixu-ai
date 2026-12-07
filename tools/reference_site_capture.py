@@ -2085,7 +2085,22 @@ async def _page_inventory(
           pagination:!!(/(下一页|上一页|前一页|翻页|页码|next page|previous page|pagination|^(next|prev|older|newer|[›»‹«])$)/i.test(label) || /next|prev|pagination|page-link/i.test(String(el.className || '') + ' ' + (el.getAttribute('rel') || '')))
         });
       });
+      const visibleLinkElements = [...document.querySelectorAll(linkSelector)].filter(visible);
       const links = [...linkMap.values()].slice(0,400);
+      const routerAttributeCandidateCount = visibleLinkElements.filter(el =>
+        ['data-href','data-route','data-to','routerlink','to'].some(name => el.hasAttribute(name) && el.getAttribute(name))
+      ).length;
+      const paginationCandidateCount = [...document.querySelectorAll(
+        'a[rel="next"],a[rel="prev"],[aria-label*="next" i],[aria-label*="previous" i],' +
+        '[aria-label*="下一页"],[aria-label*="上一页"],.pagination a,.page-link,' +
+        '[aria-label*="page" i],[aria-label*="页"],[data-page][data-href],' +
+        'button[aria-label*="下一页"],button[aria-label*="上一页"]'
+      )].filter(visible).length;
+      const visibleDialogCount = [...document.querySelectorAll(
+        '[role="dialog"],[aria-modal="true"],.modal.show,[data-state="open"]'
+      )].filter(visible).length;
+      const visibleTabCount = [...document.querySelectorAll('[role="tab"]')].filter(visible).length;
+      const expandedControlCount = [...document.querySelectorAll('[aria-expanded="true"]')].filter(visible).length;
       const navigation = [...document.querySelectorAll('nav,[role="navigation"],header nav,aside nav')]
         .filter(visible).slice(0,40).map((nav,index)=>({
           index, label:clean(nav.getAttribute('aria-label') || nav.innerText || '').slice(0,500),
@@ -2336,6 +2351,16 @@ async def _page_inventory(
       }
       return {
         title:document.title,
+        _discovery_dom_metrics:{
+          visible_link_candidate_count:visibleLinkElements.length,
+          link_records_truncated:visibleLinkElements.length > 400,
+          router_attribute_candidate_count:routerAttributeCandidateCount,
+          pagination_candidate_count:paginationCandidateCount,
+          navigation_landmark_count:navigation.length,
+          visible_dialog_count:visibleDialogCount,
+          visible_tab_count:visibleTabCount,
+          expanded_control_count:expandedControlCount
+        },
         body_visible:bodyVisible,
         body_visibility_reason:bodyVisible ? '' : 'body_hidden_or_not_rendered',
         cloak_attributes:cloakAttributes,
@@ -2357,14 +2382,21 @@ async def _page_inventory(
     }""")
     normalized_links = []
     external_links = []
+    invalid_link_count = 0
+    same_origin_candidate_count = 0
+    out_of_scope_link_count = 0
     for item in observed["links"]:
         try:
             href = normalize_discovery_url(item.get("href", ""))
         except ValueError:
+            invalid_link_count += 1
             continue
         if origin(href) in allow:
+            same_origin_candidate_count += 1
             if allowed_url(href, allow, prefixes):
                 normalized_links.append({**item, "href": href})
+            else:
+                out_of_scope_link_count += 1
         else:
             parsed_href = urlparse(href)
             if parsed_href.scheme in {"http", "https"} and parsed_href.hostname:
@@ -2398,6 +2430,22 @@ async def _page_inventory(
     for item in route_links:
         merged_links.setdefault(item["href"], item)
     raw_links = list(merged_links.values())[:500]
+    dom_metrics = observed.pop("_discovery_dom_metrics", {})
+    observed["link_discovery_audit"] = {
+        "visible_link_candidate_count": int(dom_metrics.get("visible_link_candidate_count") or 0),
+        "link_records_truncated": bool(dom_metrics.get("link_records_truncated")),
+        "router_attribute_candidate_count": int(dom_metrics.get("router_attribute_candidate_count") or 0),
+        "pagination_candidate_count": int(dom_metrics.get("pagination_candidate_count") or 0),
+        "navigation_landmark_count": int(dom_metrics.get("navigation_landmark_count") or 0),
+        "visible_dialog_count": int(dom_metrics.get("visible_dialog_count") or 0),
+        "visible_tab_count": int(dom_metrics.get("visible_tab_count") or 0),
+        "expanded_control_count": int(dom_metrics.get("expanded_control_count") or 0),
+        "same_origin_candidate_count": same_origin_candidate_count,
+        "authorized_internal_link_count": len(raw_links),
+        "out_of_scope_link_count": out_of_scope_link_count,
+        "external_link_count": len(external_links),
+        "invalid_link_count": invalid_link_count,
+    }
     observed["_queue_links"] = [item["href"] for item in raw_links]
     observed["pagination_links"] = [
         {"href": item["href"], "label": item.get("label", "")}
