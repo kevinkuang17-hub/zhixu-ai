@@ -16,20 +16,10 @@ fi
   exit 1
 }
 INCOMING="/home/zhixu-deploy/incoming"
-BACKUP_ROOT="${ZHIXU_BACKUP_ROOT:-}"
-if [[ -z "$BACKUP_ROOT" ]]; then
-  if [[ -d /data2 ]] && mountpoint -q /data2; then
-    BACKUP_ROOT="/data2/zhixu-ai-cicd-backups"
-  else
-    BACKUP_ROOT="/opt/zhixu-ai-cicd-backups"
-  fi
-fi
 SOURCE_ARCHIVE="$INCOMING/source.tar.gz"
 ASSET_ARCHIVE="$INCOMING/assets.tar.gz"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 STAGE="/tmp/zhixu-deploy-$STAMP"
-CODE_BACKUP="$BACKUP_ROOT/$STAMP-code.tar.gz"
-RUNTIME_BACKUP="$BACKUP_ROOT/$STAMP-runtime.tar.gz"
 
 log(){ printf '\n[知序 AI CI/CD] %s\n' "$*"; }
 fail(){ printf '\n[知序 AI CI/CD] ERROR: %s\n' "$*" >&2; exit 1; }
@@ -53,9 +43,9 @@ docker compose -p zhixu-ai version >/dev/null 2>&1 || fail "未安装 Docker Com
 exec 9>/run/lock/zhixu-deploy.lock
 flock -n 9 || fail "已有部署任务正在执行"
 
-mkdir -p "$BACKUP_ROOT" "$APP_DIR/static/updates/windows" "$APP_DIR/static/updates/chrome" \
-  "$APP_DIR/static/downloads" "$APP_DIR/data/backups" "$APP_DIR/data/website-intelligence"
-chmod 700 "$BACKUP_ROOT" "$APP_DIR/data" "$APP_DIR/data/backups" "$APP_DIR/data/website-intelligence"
+mkdir -p "$APP_DIR/static/updates/windows" "$APP_DIR/static/updates/chrome" \
+  "$APP_DIR/static/downloads" "$APP_DIR/data/website-intelligence"
+chmod 700 "$APP_DIR/data" "$APP_DIR/data/website-intelligence"
 
 sync_tree() {
   python3 - "$1" "$2" <<'PY'
@@ -149,7 +139,7 @@ validate_archive "$ASSET_ARCHIVE" assets || fail "发布归档安全检查失败
 # business backups are not touched by this deployment script.
 log "临时模式：按运维要求跳过部署备份与自动回滚"
 log "本次部署失败时不会自动恢复上一版本；业务数据目录保持原样"
-trap 'status=$?; rm -f "$APP_DIR/data/backups/predeploy-mysql-$STAMP.sql"; rm -rf "$STAGE"; exit "$status"' EXIT
+trap 'status=$?; rm -rf "$STAGE"; exit "$status"' EXIT
 
 mkdir -p "$STAGE/source"
 # Each incoming bundle must be verified in a clean directory. Reusing a prior
@@ -334,11 +324,11 @@ fi
 
 log "应用和网站智能采集 Worker 均健康，更新下一次部署使用的运维程序"
 install -m 0755 "$APP_DIR/ops/zhixu-deploy-root.sh" /usr/local/sbin/zhixu-deploy
-install -m 0750 "$APP_DIR/ops/zhixu-backup.sh" /usr/local/sbin/zhixu-backup
-install -m 0644 "$APP_DIR/ops/systemd/zhixu-backup.service" /etc/systemd/system/zhixu-backup.service
-install -m 0644 "$APP_DIR/ops/systemd/zhixu-backup.timer" /etc/systemd/system/zhixu-backup.timer
-systemctl daemon-reload
-systemctl enable --now zhixu-backup.timer
+# Operator requested a temporary no-backup period. Do not install or enable
+# backup automation during deployment; stop an existing timer if present.
+if command -v systemctl >/dev/null 2>&1; then
+  systemctl disable --now zhixu-backup.timer >/dev/null 2>&1 || true
+fi
 
 printf '\n部署成功\n版本：'
 cat "$APP_DIR/VERSION" 2>/dev/null || true
@@ -346,5 +336,4 @@ docker compose -p zhixu-ai ps
 
 rm -rf "$INCOMING/assets" "$STAGE"
 rm -f "$SOURCE_ARCHIVE" "$ASSET_ARCHIVE"
-find "$BACKUP_ROOT" -type f -mtime +14 -delete 2>/dev/null || true
 trap - EXIT

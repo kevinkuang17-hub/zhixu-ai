@@ -68,13 +68,8 @@ PUBLIC_HEALTH="$(curl -fsS --max-time 15 "$PUBLIC_URL/healthz")" \
 python3 -c 'import json,sys; d=json.loads(sys.argv[1]); assert d.get("ok") is True, d; print("[WSI验收] PASS: 公网 HTTPS 健康，版本=%s" % d.get("version","unknown"))' "$PUBLIC_HEALTH" \
   || fail "公网 /healthz 内容不符合预期"
 
-if command -v systemctl >/dev/null 2>&1; then
-  systemctl is-active --quiet zhixu-backup.timer \
-    || fail "每日备份定时器 zhixu-backup.timer 未处于 active"
-  pass "每日备份定时器 active"
-else
-  fail "无法检查 systemd 每日备份定时器"
-fi
+# Backup scheduling is intentionally excluded while the operator-approved
+# temporary no-backup mode is active.
 
 echo "[WSI验收] 所有只读生产检查通过。"
 echo "[WSI验收] 注意：这不替代真实授权站点的登录态扩展采集、页面差异复验和人工业务验收。"

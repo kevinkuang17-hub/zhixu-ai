@@ -21,7 +21,6 @@ class WsiProductionVerifierTests(unittest.TestCase):
             "0x7A686978755F776562736974655F636170747572655F70616765",
             "Website Intelligence worker started",
             "$PUBLIC_URL/healthz",
-            "zhixu-backup.timer",
         ):
             self.assertIn(token, self.source)
 
@@ -41,6 +40,8 @@ class WsiProductionVerifierTests(unittest.TestCase):
         ):
             self.assertNotIn(forbidden, self.source)
         self.assertIn("never deploys", self.source)
+        self.assertIn("temporary no-backup mode is active", self.source)
+        self.assertNotIn("systemctl is-active --quiet zhixu-backup.timer", self.source)
 
 
 if __name__ == "__main__":
