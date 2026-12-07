@@ -740,5 +740,39 @@ class WebsiteIntelligenceWorkerTests(unittest.TestCase):
         self.assertIn("FINAL_CHROME_FILES:", deploy_script)
 
 
+    def test_capture_failure_codes_distinguish_robots_http_and_quality(self):
+        self.assertEqual(
+            "robots_disallowed",
+            worker.classify_capture_failure([{"access_status": "robots_disallowed"}]),
+        )
+        self.assertEqual(
+            "page_not_found",
+            worker.classify_capture_failure([{"access_status": "http_error", "http_status": 404}]),
+        )
+        self.assertEqual(
+            "page_not_found",
+            worker.classify_capture_failure([{"access_status": "http_error", "http_status": 410}]),
+        )
+        self.assertEqual(
+            "http_error",
+            worker.classify_capture_failure([{"access_status": "http_error", "http_status": 503}]),
+        )
+        self.assertEqual(
+            "authentication_required",
+            worker.classify_capture_failure([{"access_status": "authentication_required"}]),
+        )
+        self.assertEqual(
+            "capture_incomplete",
+            worker.classify_capture_failure([{"access_status": "capture_incomplete"}]),
+        )
+        self.assertEqual(
+            "capture_quality_too_low",
+            worker.classify_capture_failure([
+                {"access_status": "http_error", "http_status": 404},
+                {"access_status": "robots_disallowed"},
+            ]),
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
