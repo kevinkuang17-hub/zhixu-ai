@@ -227,3 +227,13 @@
 - 生产 WSI 历史 8 个任务中 4 个 succeeded、4 个 failed，失败码为 `capture_quality_too_low`。需读取对应 manifest/capture_report，区分正文证据不足、SPA 未渲染、登录态要求、路径范围或页面发现限制，再针对真实原因修复；不得简单降低质量阈值或将失败任务强制改为成功。
 - PR #185 的分支 Worker 已移除所有任务通用的 `demo_data_confirmation_required` 门槛，只保留截图启用时的独立确认；生产 0.9.1 Worker 尚未包含该修复，必须在合并和部署后验证结构任务可以执行且截图仍默认关闭。
 - CI、代码提交、发布产物构建均不等于生产部署或真实站点验收。
+### 2026-12-08 WSI-59 — 历史失败任务根因分类与生产版本证据
+
+- 用户提供的生产报告显示历史 8 个任务中 4 succeeded、4 failed；失败不是统一的结构质量不足。
+- `WSI-2AB5BBFEB1CA8899` 的 manifest 显示 `http_error` / HTTP 404，入口为 `/uploads/pet_view_0713` 目录地址；`WSI-5A37512C0557FEB5` 同为目录地址 HTTP 404；`WSI-55D68E434B92997C` 的入口 URL 尾部含空格及 `4.`，返回 HTTP 404；`WSI-1301083698307FB0` 对应 `robots_disallowed`，必须尊重站点 robots 规则，不可绕过。
+- 历史成功任务 `WSI-C9436FD61FA6636B` 采集到 pet.html 的文本模块，但资源清单、链接、标题结构等证据不完整；任务 succeeded 不能替代完整站点验收。
+- Worker 新增 `classify_capture_failure()`，将全体记录均为 robots 拒绝、HTTP 404/410、其他 HTTP 错误、登录要求、结构不完整分别写入可行动的 error_code；不降低 `assess_page_structural_quality` 阈值，也不把失败改为成功。新增对应回归测试。
+- 生产只读输出证明 `/opt/zhixu-ai/app/ops/zhixu-deploy-root.sh` 与 `/usr/local/sbin/zhixu-deploy` SHA256 完全一致（两者均为 `37aaf3e5d44d1307965a3ee4174ed12651abab82703478b8b398a59be5f16bfe`）。因此“生产系统部署入口与仓库脚本不一致”不是当前已证实根因；之前的推断撤销。仍需根据 Run #1457 完整失败日志及 release archive 内容追查发布文件缺失发生在哪个环节。
+- 生产宿主机与 Worker 容器内 `tools/zhixu_website_worker.py` SHA256 一致（均为 `815f76a9d1ec2b9123195076e2d25f7e27f912045de2c350da2aeacd514d55bc`），但该源码仍包含通用 `demo_data_confirmation_required` hard gate；当前 PR 分支已移除通用 gate，仅在截图启用且未确认时拒绝。文件一致只证明容器与宿主机同步，不代表它们已更新至 PR 修复版本。
+- URL intake 必须继续拒绝含内部空白的 URL；不得静默删除 `4.` 等字符或猜测页面地址。404 任务应提示提交完整可访问页面 URL。robots 拒绝只能由站点方调整 robots/授权范围，或由其允许的正常登录浏览器扩展路径采集，不可绕过。
+- 新代码提交和 CI 通过不等于生产部署；PR 合并、发布文件安装、Worker 规则升级及真实授权站点验收仍分别验证。
