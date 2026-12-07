@@ -1543,39 +1543,62 @@ def _authentication_coverage_summary(records: list[dict]) -> dict:
 
 
 def _interaction_coverage_summary(records: list[dict]) -> dict:
-    """Aggregate safe interaction inventory and captured dynamic-state evidence without labels."""
+    """Aggregate actual safe-probe attempts separately from skipped and capped candidates."""
     totals = {
         "page_count": len(records), "pages_with_interactions": 0,
         "pages_with_captured_states": 0, "safe_candidates": 0,
         "unsafe_candidates": 0, "attempted_candidates": 0,
         "captured_states": 0, "failed_probes": 0,
         "blocked_external_navigation": 0, "not_visible_or_disabled": 0,
-        "unattempted_safe_candidates": 0,
+        "skipped_candidates": 0, "probe_disabled_pages": 0,
+        "pages_at_probe_limit": 0, "unattempted_safe_candidates": 0,
     }
     for record in records:
-        inventory = [item for item in (record.get("interaction_inventory") or []) if isinstance(item, dict)]
-        states = [item for item in (record.get("captured_states") or []) if isinstance(item, dict)]
+        inventory = [
+            item for item in (record.get("interaction_inventory") or [])
+            if isinstance(item, dict)
+        ]
+        states = [
+            item for item in (record.get("captured_states") or [])
+            if isinstance(item, dict)
+        ]
+        probe = record.get("interaction_probe_summary")
+        if not isinstance(probe, dict):
+            probe = {}
         if inventory:
             totals["pages_with_interactions"] += 1
         if states:
             totals["pages_with_captured_states"] += 1
         totals["safe_candidates"] += sum(bool(item.get("safe_to_probe")) for item in inventory)
         totals["unsafe_candidates"] += sum(not bool(item.get("safe_to_probe")) for item in inventory)
+        if probe:
+            totals["attempted_candidates"] += max(0, int(probe.get("attempted") or 0))
+            totals["failed_probes"] += max(0, int(probe.get("failed") or 0))
+            totals["skipped_candidates"] += max(0, int(probe.get("skipped") or 0))
+            if not probe.get("enabled"):
+                totals["probe_disabled_pages"] += 1
+            if probe.get("limit_reached"):
+                totals["pages_at_probe_limit"] += 1
+        else:
+            # Backward-compatible aggregation for page records created before probe summaries.
+            for item in inventory:
+                result = str(item.get("probe_result") or "")
+                if result in ("captured", "blocked_external_navigation", "not_visible_or_disabled") or result.startswith("failed:"):
+                    totals["attempted_candidates"] += 1
+                if result.startswith("failed:"):
+                    totals["failed_probes"] += 1
+                elif result == "blocked_external_navigation":
+                    totals["blocked_external_navigation"] += 1
+                elif result == "not_visible_or_disabled":
+                    totals["not_visible_or_disabled"] += 1
         for item in inventory:
-            result = str(item.get("probe_result") or "")
-            if result:
-                totals["attempted_candidates"] += 1
-            if result == "captured":
-                pass
-            elif result.startswith("failed:"):
-                totals["failed_probes"] += 1
-            elif result == "blocked_external_navigation":
+            if item.get("probe_result") == "blocked_external_navigation":
                 totals["blocked_external_navigation"] += 1
-            elif result == "not_visible_or_disabled":
+            elif item.get("probe_result") == "not_visible_or_disabled":
                 totals["not_visible_or_disabled"] += 1
         totals["captured_states"] += len(states)
     totals["unattempted_safe_candidates"] = max(
-        0, totals["safe_candidates"] - totals["attempted_candidates"]
+        0, totals["safe_candidates"] - totals["attempted_candidates"] - totals["skipped_candidates"]
     )
     totals["probe_coverage_ratio"] = round(
         totals["attempted_candidates"] / totals["safe_candidates"], 4
@@ -1584,7 +1607,6 @@ def _interaction_coverage_summary(records: list[dict]) -> dict:
         totals["captured_states"] / totals["attempted_candidates"], 4
     ) if totals["attempted_candidates"] else 0
     return totals
-
 
 def _hierarchy_integrity_summary(records: list[dict]) -> dict:
     """Summarize linked, root and detached pages using the same conservative rules as the tree."""
