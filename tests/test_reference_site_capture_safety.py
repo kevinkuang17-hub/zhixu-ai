@@ -451,8 +451,8 @@ class ReferenceSiteCaptureSafetyTests(unittest.TestCase):
         source = MODULE_PATH.read_text(encoding="utf-8")
         self.assertIn("controlledPopupIds", source)
         self.assertIn("document.getElementById(id)", source)
-        self.assertIn("'[role="menu"]'", source)
-        self.assertIn("'[role="listbox"]'", source)
+        self.assertIn("""'[role="menu"]'""", source)
+        self.assertIn("""'[role="listbox"]'""", source)
         self.assertIn("popup_panels:popupPanels", source)
 
     def test_asset_inventory_covers_css_masks_border_images_and_pseudo_elements(self):
