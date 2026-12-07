@@ -66,6 +66,21 @@ class WebsiteIntelligenceVerificationReportUITests(unittest.TestCase):
         ):
             self.assertIn(token, self.results)
 
+    def test_results_show_link_discovery_and_missing_page_evidence(self):
+        for token in (
+            "页面发现与漏页诊断证据",
+            "visible_link_candidate_count",
+            "authorized_internal_link_count",
+            "out_of_scope_link_count",
+            "external_link_count",
+            "router_attribute_candidate_count",
+            "pagination_candidate_count",
+            "pages_with_visible_dialogs",
+            "pages_with_tabs",
+            "link_records_truncated",
+        ):
+            self.assertIn(token, self.results)
+
     def test_capture_content_validation_is_persisted_and_visible_to_admin(self):
         self.assertIn('"content_validation", "response_content_type"', self.worker)
         self.assertIn("page.metadata.get('content_validation', {})", self.results)
