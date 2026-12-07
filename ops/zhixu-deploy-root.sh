@@ -16,7 +16,14 @@ fi
   exit 1
 }
 INCOMING="/home/zhixu-deploy/incoming"
-BACKUP_ROOT="/opt/zhixu-ai-cicd-backups"
+BACKUP_ROOT="${ZHIXU_BACKUP_ROOT:-}"
+if [[ -z "$BACKUP_ROOT" ]]; then
+  if [[ -d /data2 ]] && mountpoint -q /data2; then
+    BACKUP_ROOT="/data2/zhixu-ai-cicd-backups"
+  else
+    BACKUP_ROOT="/opt/zhixu-ai-cicd-backups"
+  fi
+fi
 SOURCE_ARCHIVE="$INCOMING/source.tar.gz"
 ASSET_ARCHIVE="$INCOMING/assets.tar.gz"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
@@ -137,17 +144,34 @@ log "验证归档路径，拒绝路径穿越、符号链接及特殊文件"
 validate_archive "$SOURCE_ARCHIVE" source || fail "源码归档安全检查失败"
 validate_archive "$ASSET_ARCHIVE" assets || fail "发布归档安全检查失败"
 
+# Backup failures happen before app mutation: clean partial files, but never roll back from incomplete archives.
+trap 'status=$?; rm -f "$CODE_BACKUP.partial" "$RUNTIME_BACKUP.partial" "$APP_DIR/data/backups/predeploy-mysql-$STAMP.sql"; rm -rf "$STAGE"; exit "$status"' EXIT
+
+mkdir -p "$BACKUP_ROOT"
+chmod 700 "$BACKUP_ROOT"
+log "检查备份磁盘容量：$BACKUP_ROOT"
+APP_BYTES="$(du -sb "$APP_DIR/.env" "$APP_DIR/data" "$APP_DIR/static/updates" "$APP_DIR/static/downloads" 2>/dev/null | awk '{s+=$1} END {print s+0}')"
+CODE_BYTES="$(du -sb --exclude=.git --exclude=.env --exclude=data --exclude=static/updates --exclude=static/downloads "$APP_DIR" 2>/dev/null | awk 'END {print $1+0}')"
+REQUIRED_BYTES="$(( (APP_BYTES + CODE_BYTES) * 11 / 10 + 1073741824 ))"
+AVAILABLE_BYTES="$(df -PB1 --output=avail "$BACKUP_ROOT" | tail -1 | tr -d ' ')"
+log "备份预估字节=$REQUIRED_BYTES，可用字节=$AVAILABLE_BYTES"
+(( AVAILABLE_BYTES >= REQUIRED_BYTES )) || fail "备份空间不足，拒绝开始部署"
+
 log "备份当前代码、运行数据、环境配置和已发布客户端"
-tar -czf "$CODE_BACKUP" \
+tar -czf "$CODE_BACKUP.partial" \
   --exclude='./.git' --exclude='./.env' --exclude='./data' \
   --exclude='./static/updates' --exclude='./static/downloads' \
   -C "$APP_DIR" .
+tar -tzf "$CODE_BACKUP.partial" >/dev/null
+mv "$CODE_BACKUP.partial" "$CODE_BACKUP"
 # If the current deployment already uses MySQL, include a logical dump in the rollback archive.
 if docker inspect zhixu-mysql >/dev/null 2>&1 && [[ "$(docker inspect --format '{{.State.Running}}' zhixu-mysql 2>/dev/null || true)" == "true" ]]; then
   mkdir -p "$APP_DIR/data/backups"
   docker exec zhixu-mysql sh -ec 'exec mysqldump --user=root --password="$MYSQL_ROOT_PASSWORD" --single-transaction --routines --triggers --events --hex-blob "$MYSQL_DATABASE"' > "$APP_DIR/data/backups/predeploy-mysql-$STAMP.sql"
 fi
-tar -czf "$RUNTIME_BACKUP" -C "$APP_DIR" .env data static/updates static/downloads
+tar -czf "$RUNTIME_BACKUP.partial" -C "$APP_DIR" .env data static/updates static/downloads
+tar -tzf "$RUNTIME_BACKUP.partial" >/dev/null
+mv "$RUNTIME_BACKUP.partial" "$RUNTIME_BACKUP"
 rm -f "$APP_DIR/data/backups/predeploy-mysql-$STAMP.sql"
 chmod 600 "$CODE_BACKUP" "$RUNTIME_BACKUP"
 
@@ -166,7 +190,7 @@ rollback() {
   log "已执行回滚尝试；请检查容器健康状态及日志"
 }
 
-trap 'status=$?; if [ "$status" -ne 0 ]; then rollback; fi; rm -rf "$STAGE"; exit "$status"' EXIT
+trap 'status=$?; if [ "$status" -ne 0 ]; then rollback; fi; rm -f "$CODE_BACKUP.partial" "$RUNTIME_BACKUP.partial"; rm -rf "$STAGE"; exit "$status"' EXIT
 
 mkdir -p "$STAGE/source"
 # Each incoming bundle must be verified in a clean directory. Reusing a prior
