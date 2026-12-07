@@ -876,6 +876,9 @@
           {% for state in page.metadata.get('captured_states', [])[:30] %}
             <li>
               <strong>{{ state.get('state_label','状态') }}</strong> · {{ state.get('state_key','') }} · {{ state.get('trigger',{}).get('decision','') }}
+              {% for popup in state.get('popup_panels', [])[:8] %}
+                <div class="wsi-result-muted" style="margin:5px 0 5px 12px">菜单 / 浮层：{{ popup.get('heading') or popup.get('label') or popup.get('role') or '未命名浮层' }} · {{ popup.get('text_preview','')[:260] }} · 控件 {{ popup.get('control_count', 0) }}</div>
+              {% endfor %}
               {% for dialog in state.get('dialogs', [])[:5] %}
                 <div class="wsi-result-muted" style="margin:5px 0 5px 12px">弹窗：{{ dialog.get('heading') or dialog.get('label') or dialog.get('role') or '未命名弹窗' }} · {{ dialog.get('text_preview','')[:260] }}</div>
                 {% if dialog.get('controls') %}
