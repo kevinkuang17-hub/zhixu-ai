@@ -122,7 +122,7 @@ class WebsiteIntelligenceAdminContractTests(unittest.TestCase):
         self.assertIn("notice='任务已进入 MySQL 队列；独立浏览器 Worker 将按授权范围领取并执行。'", block)
         self.assertIn("if screenshots_enabled and not demo_data_confirmed:", block)
         self.assertEqual(self.template.count('<input name="demo_data_confirmed" type="checkbox" required>'), 0)
-        self.assertEqual(self.template.count('<input name="demo_data_confirmed" type="checkbox">'), 2)
+        self.assertEqual(self.template.count('<input name="demo_data_confirmed" type="checkbox">'), 3)
         self.assertIn("demo_data_confirmed:data.get('demo_data_confirmed')==='on'", self.template)
         self.assertIn("if(screenshots&&!demo)", self.template)
 
@@ -150,7 +150,7 @@ class WebsiteIntelligenceAdminContractTests(unittest.TestCase):
             "wsi-target-form", "wsi-job-form", "wsi-target-rows", "wsi-job-rows",
             "X-CSRF-Token", "/api/admin/website-intelligence/targets",
             "/api/admin/website-intelligence/jobs", "data-disable-target",
-            "demo_data_confirmed", "screenshots_enabled", "不含真实学生、家长或教师个人信息",
+            "demo_data_confirmed", "screenshots_enabled", "结构采集不需要此确认", "真实个人信息",
             "扩展只读取后台指定页面", "取消排队",
         ):
             self.assertIn(token, self.template)
