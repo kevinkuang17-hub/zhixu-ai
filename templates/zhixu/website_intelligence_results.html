@@ -231,7 +231,7 @@
     {% set version_diff_summary = (capture_report or {}).get('version_diff', {}) %}
     {% if version_diff_summary.get('available') %}
     <div class="wsi-result-muted" style="margin-top:10px">
-      版本变化：新增 {{ version_diff_summary.get('added', 0) }} 页 · 删除 {{ version_diff_summary.get('removed', 0) }} 页 · 内容/结构变化 {{ version_diff_summary.get('changed', 0) }} 页 · 布局/样式变化 {{ version_diff_summary.get('layout_changed', 0) }} 页 · 未变化 {{ version_diff_summary.get('unchanged', 0) }} 页
+      版本变化：新增 {{ version_diff_summary.get('added', 0) }} 页 · 删除 {{ version_diff_summary.get('removed', 0) }} 页 · 内容/结构变化 {{ version_diff_summary.get('changed', 0) }} 页 · 布局/样式变化 {{ version_diff_summary.get('layout_changed', 0) }} 页 · 交互状态新增 {{ version_diff_summary.get('states_added', 0) }} · 删除 {{ version_diff_summary.get('states_removed', 0) }} · 内容变化 {{ version_diff_summary.get('states_changed', 0) }} · 未变化 {{ version_diff_summary.get('unchanged', 0) }} 页
     </div>
     {% endif %}
     {% set layout_summary = (capture_report or {}).get('site_structure', {}).get('layout_summary', {}) %}
