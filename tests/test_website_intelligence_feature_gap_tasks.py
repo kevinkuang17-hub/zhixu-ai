@@ -22,7 +22,7 @@ class FeatureGapTaskGenerationTests(unittest.TestCase):
                         "headings": {"missing": []},
                         "sections": {"missing": []},
                         "navigation": {"missing": []},
-                        "controls": {"missing": ["开始学习", "提交作业"]},
+                        "controls": {"source_count": 8, "matched_count": 6, "missing": ["开始学习", "提交作业"]},
                         "assets": {"missing": []},
                         "modules": {"missing": []},
                     },
@@ -51,6 +51,13 @@ class FeatureGapTaskGenerationTests(unittest.TestCase):
         self.assertEqual(feature["target_url"], "https://zhixu.example/study")
         self.assertEqual(feature["status"], "needs_review")
         self.assertTrue(feature["requires_mapping_confirmation"])
+        self.assertEqual({
+            "field": "controls",
+            "source_count": 8,
+            "matched_count": 6,
+            "missing_count": 2,
+            "expected_features": ["开始学习", "提交作业"],
+        }, feature["evidence"]["comparison_dimension"])
 
     def test_missing_target_page_becomes_manual_mapping_task_not_a_false_feature_gap(self):
         result = generate_feature_gap_tasks(self.report, "WSI-SOURCE-01", "WSI-TARGET-01")
