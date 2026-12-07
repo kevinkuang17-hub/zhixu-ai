@@ -427,6 +427,16 @@
       <span class="wsi-chip">跳过 {{ interaction_evidence.get('pagination_skipped', 0) }}</span>
       <span class="wsi-chip">发现新页面 {{ interaction_evidence.get('pagination_discovered_pages', 0) }}</span>
     </div>
+    <div class="wsi-section-title">已捕获状态类型汇总</div>
+    <div class="wsi-chip-list">
+      <span class="wsi-chip">弹窗 {{ interaction_evidence.get('captured_dialogs', 0) }}</span>
+      <span class="wsi-chip">浮层/菜单 {{ interaction_evidence.get('captured_popup_panels', 0) }}</span>
+      <span class="wsi-chip">Tab 面板 {{ interaction_evidence.get('captured_tab_panels', 0) }}</span>
+      <span class="wsi-chip">分页快照 {{ interaction_evidence.get('captured_pagination_snapshots', 0) }}</span>
+      <span class="wsi-chip">含弹窗状态 {{ interaction_evidence.get('pages_with_dialog_states', 0) }} 页</span>
+      <span class="wsi-chip">含浮层状态 {{ interaction_evidence.get('pages_with_popup_states', 0) }} 页</span>
+      <span class="wsi-chip">含分页状态 {{ interaction_evidence.get('pages_with_pagination_states', 0) }} 页</span>
+    </div>
     <div class="wsi-result-muted">覆盖率按已识别安全候选控件计算；跳过、超出每页上限或未成功捕获的状态不会计为已覆盖。</div>
     {% endif %}
     {% set link_evidence = (capture_report or {}).get('discovery', {}).get('link_evidence', {}) %}
