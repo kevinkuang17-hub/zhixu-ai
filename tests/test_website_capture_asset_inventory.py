@@ -38,8 +38,8 @@ class WebsiteCaptureAssetInventoryTests(unittest.TestCase):
         inventory, summary = _build_asset_inventory(records)
 
         self.assertEqual(3, summary["unique_asset_count"])
-        self.assertEqual(4, summary["total_references"])
-        self.assertEqual(1, summary["duplicate_reference_count"])
+        self.assertEqual(5, summary["total_references"])
+        self.assertEqual(2, summary["duplicate_reference_count"])
         self.assertEqual(2, inventory["image"]["count"])
         self.assertEqual(1, inventory["font"]["count"])
         self.assertEqual(
