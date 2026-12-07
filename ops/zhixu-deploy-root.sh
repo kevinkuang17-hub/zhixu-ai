@@ -16,7 +16,14 @@ fi
   exit 1
 }
 INCOMING="/home/zhixu-deploy/incoming"
-BACKUP_ROOT="/opt/zhixu-ai-cicd-backups"
+BACKUP_ROOT="${ZHIXU_BACKUP_ROOT:-}"
+if [[ -z "$BACKUP_ROOT" ]]; then
+  if [[ -d /data2 ]] && mountpoint -q /data2; then
+    BACKUP_ROOT="/data2/zhixu-ai-cicd-backups"
+  else
+    BACKUP_ROOT="/opt/zhixu-ai-cicd-backups"
+  fi
+fi
 SOURCE_ARCHIVE="$INCOMING/source.tar.gz"
 ASSET_ARCHIVE="$INCOMING/assets.tar.gz"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
@@ -137,36 +144,12 @@ log "验证归档路径，拒绝路径穿越、符号链接及特殊文件"
 validate_archive "$SOURCE_ARCHIVE" source || fail "源码归档安全检查失败"
 validate_archive "$ASSET_ARCHIVE" assets || fail "发布归档安全检查失败"
 
-log "备份当前代码、运行数据、环境配置和已发布客户端"
-tar -czf "$CODE_BACKUP" \
-  --exclude='./.git' --exclude='./.env' --exclude='./data' \
-  --exclude='./static/updates' --exclude='./static/downloads' \
-  -C "$APP_DIR" .
-# If the current deployment already uses MySQL, include a logical dump in the rollback archive.
-if docker inspect zhixu-mysql >/dev/null 2>&1 && [[ "$(docker inspect --format '{{.State.Running}}' zhixu-mysql 2>/dev/null || true)" == "true" ]]; then
-  mkdir -p "$APP_DIR/data/backups"
-  docker exec zhixu-mysql sh -ec 'exec mysqldump --user=root --password="$MYSQL_ROOT_PASSWORD" --single-transaction --routines --triggers --events --hex-blob "$MYSQL_DATABASE"' > "$APP_DIR/data/backups/predeploy-mysql-$STAMP.sql"
-fi
-tar -czf "$RUNTIME_BACKUP" -C "$APP_DIR" .env data static/updates static/downloads
-rm -f "$APP_DIR/data/backups/predeploy-mysql-$STAMP.sql"
-chmod 600 "$CODE_BACKUP" "$RUNTIME_BACKUP"
-
-rollback() {
-  log "部署失败，正在恢复上一版代码、运行数据和发布文件"
-  mkdir -p "$STAGE/rollback-code"
-  tar -xzf "$CODE_BACKUP" -C "$STAGE/rollback-code"
-  sync_tree "$STAGE/rollback-code" "$APP_DIR" || true
-  tar -xzf "$RUNTIME_BACKUP" -C "$APP_DIR" || true
-  cd "$APP_DIR"
-  docker compose -p zhixu-ai stop zhixu-wsi-worker || true
-  docker compose -p zhixu-ai build zhixu-web || true
-  docker compose -p zhixu-ai up -d --no-deps zhixu-web || true
-  docker compose -p zhixu-ai build zhixu-wsi-worker || true
-  replace_wsi_worker || true
-  log "已执行回滚尝试；请检查容器健康状态及日志"
-}
-
-trap 'status=$?; if [ "$status" -ne 0 ]; then rollback; fi; rm -rf "$STAGE"; exit "$status"' EXIT
+# Temporary operator-approved mode: deployment backups are disabled.
+# This deliberately disables automatic rollback; production data and existing
+# business backups are not touched by this deployment script.
+log "临时模式：按运维要求跳过部署备份与自动回滚"
+log "本次部署失败时不会自动恢复上一版本；业务数据目录保持原样"
+trap 'status=$?; rm -f "$APP_DIR/data/backups/predeploy-mysql-$STAMP.sql"; rm -rf "$STAGE"; exit "$status"' EXIT
 
 mkdir -p "$STAGE/source"
 # Each incoming bundle must be verified in a clean directory. Reusing a prior
@@ -193,52 +176,83 @@ mkdir -p "$APP_DIR/static/updates/windows" "$APP_DIR/static/updates/chrome" "$AP
 # The release manifest verifier expects one current artifact of each managed type.
 # Remove only versioned release files after the runtime backup above; preserve unrelated files.
 python3 - "$INCOMING/assets" "$APP_DIR/static/updates" "$APP_DIR/static/downloads" <<'PY'
-import fnmatch, pathlib, shutil, sys
+import json, pathlib, shutil, sys
 assets, updates, downloads = map(pathlib.Path, sys.argv[1:])
-win_src, chrome_src = assets / "windows", assets / "chrome"
-win_dst, chrome_dst, download_dst = updates / "windows", updates / "chrome", downloads
-for directory in (win_src, chrome_src, win_dst, chrome_dst, download_dst):
-    if not directory.is_dir() or directory.is_symlink():
-        raise SystemExit(f"release directory missing or unsafe: {directory}")
-# Clear only managed release artifacts. Do not touch unrelated user files.
-patterns = {
-    win_dst: ("ZhixuAI-Setup-*-x64.exe", "ZhixuAI-Setup-*-x64.exe.blockmap",
-              "ZhixuAI-Setup-*-x64.exe.sha256", "latest.yml"),
-    chrome_dst: ("zhixu-ai-chrome-extension-v*.zip",
-                 "zhixu-ai-website-intelligence-extension-v*.zip"),
-    download_dst: ("zhixu-ai-chrome-extension-v*.zip",
-                   "zhixu-ai-website-intelligence-extension-v*.zip"),
+manifest = json.loads((assets / "release.json").read_text(encoding="utf-8"))
+win_info = manifest["windows"]
+chrome_info = manifest["chrome"]
+wsi_info = manifest["website_intelligence"]
+sources = {
+    "windows": assets / "windows",
+    "chrome": assets / "chrome",
 }
-for directory, globs in patterns.items():
+destinations = {
+    "windows": updates / "windows",
+    "chrome": updates / "chrome",
+}
+for key, path in {**sources, **destinations, "downloads": downloads}.items():
+    if not path.is_dir() or path.is_symlink():
+        raise SystemExit(f"release directory missing or unsafe ({key}): {path}")
+managed = {
+    destinations["windows"]: ("ZhixuAI-Setup-*-x64.exe", "ZhixuAI-Setup-*-x64.exe.blockmap",
+                              "ZhixuAI-Setup-*-x64.exe.sha256", "latest.yml", "SHA256SUMS.txt"),
+    destinations["chrome"]: ("zhixu-ai-chrome-extension-v*.zip",
+                              "zhixu-ai-website-intelligence-extension-v*.zip", "SHA256SUMS.txt"),
+    downloads: ("zhixu-ai-chrome-extension-v*.zip",
+                "zhixu-ai-website-intelligence-extension-v*.zip"),
+}
+import fnmatch
+for directory, patterns in managed.items():
     for item in directory.iterdir():
-        if item.is_file() and not item.is_symlink() and any(fnmatch.fnmatchcase(item.name, p) for p in globs):
+        if item.is_file() and not item.is_symlink() and any(fnmatch.fnmatchcase(item.name, p) for p in patterns):
             item.unlink()
 shutil.copy2(assets / "release.json", updates / "release.json")
-def copy_matching(source, destination, globs):
-    copied = []
-    for item in source.iterdir():
-        if item.is_file() and not item.is_symlink() and any(fnmatch.fnmatchcase(item.name, p) for p in globs):
-            shutil.copy2(item, destination / item.name)
-            copied.append(item.name)
-    return copied
-windows = copy_matching(win_src, win_dst, ("*.exe", "*.blockmap", "latest.yml", "*.sha256"))
-chrome = copy_matching(chrome_src, chrome_dst, ("*.zip",))
-copy_matching(chrome_src, download_dst, ("*.zip",))
-installers = sorted(p.name for p in win_dst.glob("ZhixuAI-Setup-*-x64.exe") if p.is_file())
-if len(installers) != 1:
-    raise SystemExit(f"expected exactly one deployed Windows installer, found {len(installers)}: {installers}")
-if not (win_dst / "latest.yml").is_file():
-    raise SystemExit("deployed Windows latest.yml missing")
-if len([x for x in chrome if x.startswith("zhixu-ai-chrome-extension-")]) != 1:
-    raise SystemExit(f"expected exactly one grading extension ZIP, copied: {chrome}")
-if len([x for x in chrome if x.startswith("zhixu-ai-website-intelligence-extension-")]) != 1:
-    raise SystemExit(f"expected exactly one Website Intelligence extension ZIP, copied: {chrome}")
-print("DEPLOYED WINDOWS:", installers[0])
-print("DEPLOYED WINDOWS FILES:", windows)
-print("DEPLOYED CHROME FILES:", chrome)
+def copy_named(source, destination, name):
+    src = source / name
+    if not src.is_file() or src.is_symlink():
+        raise SystemExit(f"release artifact missing or unsafe: {src}")
+    shutil.copy2(src, destination / name)
+    return destination / name
+win_name = win_info["file"]
+chrome_name = chrome_info["file"]
+wsi_name = wsi_info["file"]
+for name in (win_name, win_name + ".blockmap", win_name + ".sha256", "latest.yml"):
+    copy_named(sources["windows"], destinations["windows"], name)
+for name in (chrome_name, wsi_name):
+    copy_named(sources["chrome"], destinations["chrome"], name)
+    copy_named(sources["chrome"], downloads, name)
+# Assert exact manifest-declared files at their final absolute destinations.
+expected = {
+    "windows": destinations["windows"] / win_name,
+    "chrome": destinations["chrome"] / chrome_name,
+    "website_intelligence": destinations["chrome"] / wsi_name,
+}
+for label, path in expected.items():
+    if not path.is_file() or path.is_symlink() or path.stat().st_size <= 0:
+        raise SystemExit(f"final release artifact missing/invalid ({label}): {path}")
+actual_installers = sorted(p.name for p in destinations["windows"].glob("ZhixuAI-Setup-*-x64.exe") if p.is_file())
+if actual_installers != [win_name]:
+    raise SystemExit(f"Windows installer directory is ambiguous: {actual_installers}; expected {[win_name]}")
+print("RELEASE_ASSET_ROOT:", assets.resolve())
+print("RELEASE_UPDATE_ROOT:", updates.resolve())
+print("FINAL_WINDOWS_FILES:", sorted(p.name for p in destinations["windows"].iterdir() if p.is_file()))
+print("FINAL_CHROME_FILES:", sorted(p.name for p in destinations["chrome"].iterdir() if p.is_file()))
+print("FINAL_DOWNLOAD_FILES:", sorted(p.name for p in downloads.iterdir() if p.is_file() and p.name in (chrome_name, wsi_name)))
 PY
 
 log "校验部署目录中的最终发布文件"
+python3 - "$APP_DIR/static/updates" <<'PY'
+import pathlib, sys
+root = pathlib.Path(sys.argv[1]).resolve()
+windows = root / "windows"
+chrome = root / "chrome"
+for label, path in (("windows", windows), ("chrome", chrome)):
+    print(f"VERIFY_{label.upper()}_DIR:", path, "exists=", path.is_dir(), "real=", path.resolve())
+    if not path.is_dir():
+        raise SystemExit(f"release destination missing: {path}")
+print("VERIFY_WINDOWS_INSTALLERS:", sorted(p.name for p in windows.glob("ZhixuAI-Setup-*-x64.exe")))
+print("VERIFY_CHROME_ZIPS:", sorted(p.name for p in chrome.glob("*.zip")))
+PY
 python3 "$APP_DIR/tools/release_manifest.py" "$APP_DIR/static/updates" --verify
 
 log "确保 MySQL 凭据已生成且不会使用 SQLite"
