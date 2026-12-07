@@ -512,6 +512,22 @@ class WebsiteIntelligenceWorkerTests(unittest.TestCase):
         self.assertEqual([390, 1440], responsive_summary["observed_widths"])
         self.assertEqual(2, responsive_summary["layout_change_component_count"])
 
+    def test_capture_report_exposes_interaction_state_version_diff_counts(self):
+        report = worker.build_capture_report(
+            {"job_key": "WSI-STATE-DIFF", "target_origin": "https://example.test"},
+            {
+                "records": [],
+                "version_diff_summary": {
+                    "available": True, "added": 0, "removed": 0, "changed": 1,
+                    "unchanged": 0, "states_added": 2, "states_removed": 1,
+                    "states_changed": 3,
+                },
+            },
+        )
+        self.assertEqual(2, report["version_diff"]["states_added"])
+        self.assertEqual(1, report["version_diff"]["states_removed"])
+        self.assertEqual(3, report["version_diff"]["states_changed"])
+
     def test_capture_plan_never_recommends_bypassing_robots_or_authorization_scope(self):
         report = worker.build_capture_report(
             {"job_key": "WSI-SCOPE", "target_origin": "https://example.test"},
