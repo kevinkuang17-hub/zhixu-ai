@@ -49,6 +49,12 @@ class ReleaseManifestTests(unittest.TestCase):
         self.assertEqual("1.0.0", stored["website_intelligence"]["version"])
         self.assertTrue(verify(self.root))
 
+    def test_missing_installer_error_includes_exact_directory_inventory(self):
+        self.exe.unlink()
+        with self.assertRaisesRegex(ValueError, "Expected exactly one.*windows.*found 0 matches") as caught:
+            generate(self.root)
+        self.assertIn("latest.yml", str(caught.exception))
+
     def test_reject_tampered_windows_installer(self):
         report = generate(self.root)
         (self.root / "release.json").write_text(json.dumps(report), encoding="utf-8")
