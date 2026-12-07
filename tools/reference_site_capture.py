@@ -1263,8 +1263,36 @@ async def _state_snapshot(page, label: str, state_key: str) -> dict:
       const headings = [...document.querySelectorAll('h1,h2,h3,[role="heading"]')]
         .filter(visible).map(el => text(el)).filter(Boolean).slice(0, 100);
       const links = [...document.querySelectorAll('a[href]')].filter(visible).slice(0,100).map(a => ({href:a.href,label:text(a)}));
+      const paginationRoots = [...document.querySelectorAll(
+        'nav[aria-label*="pag" i],[role="navigation"][aria-label*="pag" i],'
+        + '[aria-label*="pagination" i],[data-pagination]'
+      )].filter(visible);
+      const paginationControls = [...document.querySelectorAll(
+        '[aria-current="page"],[rel="next"],[rel="prev"],'
+        + 'button[aria-label*="next" i],button[aria-label*="previous" i],'
+        + 'a[aria-label*="next" i],a[aria-label*="previous" i],'
+        + '[data-testid*="pagination" i]'
+      )].filter(visible).slice(0,60).map(el => ({
+        tag:el.tagName.toLowerCase(),role:el.getAttribute('role') || '',
+        label:text(el),href:el.href || '',
+        current:el.getAttribute('aria-current') || '',
+        disabled:!!el.disabled || el.getAttribute('aria-disabled') === 'true',
+        rel:el.getAttribute('rel') || ''
+      }));
+      const pagination = {
+        root_count:paginationRoots.length,
+        roots:paginationRoots.slice(0,12).map(el => ({
+          label:(el.getAttribute('aria-label') || '').slice(0,120),
+          text:(el.innerText || '').replace(/\\s+/g,' ').trim().slice(0,300),
+          bounds:(() => { const r=el.getBoundingClientRect(); return {
+            x:Math.round(r.x),y:Math.round(r.y),width:Math.round(r.width),height:Math.round(r.height)
+          }; })()
+        })),
+        current_pages:paginationControls.filter(item => item.current === 'page'),
+        controls:paginationControls
+      };
       return {state_label:label,state_key:stateKey,url:location.href,
-        dialogs,tabs,tab_panels:tabPanels,expanded,headings,links};
+        dialogs,popup_panels:popupPanels,tabs,tab_panels:tabPanels,expanded,headings,links,pagination};
     }""", {"label": label, "stateKey": state_key})
 
 
