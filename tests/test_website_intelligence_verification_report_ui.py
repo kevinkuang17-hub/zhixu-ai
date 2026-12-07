@@ -55,6 +55,17 @@ class WebsiteIntelligenceVerificationReportUITests(unittest.TestCase):
         ):
             self.assertIn(token, self.verification_template)
 
+    def test_results_show_unique_asset_component_association_coverage(self):
+        for token in (
+            "asset_reference_count",
+            "associated_unique_asset_count",
+            "unique_asset_count",
+            "unique_association_rate",
+            "unassociated_unique_asset_count",
+            "assets_without_url_count",
+        ):
+            self.assertIn(token, self.results)
+
     def test_capture_content_validation_is_persisted_and_visible_to_admin(self):
         self.assertIn('"content_validation", "response_content_type"', self.worker)
         self.assertIn("page.metadata.get('content_validation', {})", self.results)
