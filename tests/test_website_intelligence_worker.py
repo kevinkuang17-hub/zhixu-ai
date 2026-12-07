@@ -721,5 +721,24 @@ class WebsiteIntelligenceWorkerTests(unittest.TestCase):
         self.assertIn("docker compose -p zhixu-ai stop zhixu-wsi-worker", deploy)
 
 
+    def test_ci_refuses_stale_vps_deploy_entrypoint_before_running_deploy(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        workflow = (root / ".github" / "workflows" / "ci-cd.yml").read_text(encoding="utf-8")
+        start = workflow.index("name: Verify VPS deploy entrypoint matches this release")
+        end = workflow.index("name: Deploy without deployment backups", start)
+        preflight = workflow[start:end]
+        deploy_start = workflow.index("name: Deploy without deployment backups", end)
+        deploy_block = workflow[deploy_start:workflow.index("name:", deploy_start + 10)]
+        self.assertIn("ops/zhixu-deploy-root.sh", preflight)
+        self.assertIn("sha256sum /usr/local/sbin/zhixu-deploy", preflight)
+        self.assertIn("VPS deploy entrypoint is stale", preflight)
+        self.assertIn("sudo /usr/local/sbin/zhixu-deploy", deploy_block)
+        self.assertLess(start, deploy_start)
+        deploy_script = (root / "ops" / "zhixu-deploy-root.sh").read_text(encoding="utf-8")
+        self.assertIn("FINAL_WINDOWS_FILES:", deploy_script)
+        self.assertIn("FINAL_CHROME_FILES:", deploy_script)
+
+
 if __name__ == "__main__":
     unittest.main()
