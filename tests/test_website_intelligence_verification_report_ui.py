@@ -81,6 +81,11 @@ class WebsiteIntelligenceVerificationReportUITests(unittest.TestCase):
         ):
             self.assertIn(token, self.results)
 
+    def test_site_wide_tab_state_coverage_is_rendered(self):
+        self.assertIn("tab_candidates", self.results)
+        self.assertIn("tab_captured", self.results)
+        self.assertIn("pages_with_tab_states", self.results)
+
     def test_site_wide_pagination_coverage_is_rendered(self):
         self.assertIn("interaction_evidence.get('pagination_candidates', 0)", self.results)
         self.assertIn("interaction_evidence.get('pagination_attempted', 0)", self.results)
