@@ -844,6 +844,24 @@
         </div>
         <div class="wsi-result-muted">{% if probe.get('enabled') %}已启用受限安全交互探测；每页最多探测 {{ probe.get('limit', 0) }} 个候选。{% else %}本任务未启用交互探测，仅保留页面初始状态与控件清单。{% endif %}</div>
       {% endif %}
+      {% if page.metadata.get('pagination_probe_summary') %}
+        {% set pagination = page.metadata.get('pagination_probe_summary', {}) %}
+        <div class="wsi-section-title">分页发现与探测</div>
+        <div class="wsi-chip-list">
+          <span class="wsi-chip">分页候选 {{ pagination.get('candidate_count', 0) }}</span>
+          <span class="wsi-chip">已尝试 {{ pagination.get('attempted', 0) }}</span>
+          <span class="wsi-chip">状态捕获 {{ pagination.get('captured', 0) }}</span>
+          <span class="wsi-chip">跳过 {{ pagination.get('skipped', 0) }}</span>
+          <span class="wsi-chip">发现新页面 {{ pagination.get('discovered_pages', [])|length }}</span>
+        </div>
+        {% if pagination.get('discovered_pages') %}
+          <ul class="wsi-list">
+            {% for discovered_page in pagination.get('discovered_pages', [])[:20] %}
+              <li><code>{{ discovered_page }}</code></li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+      {% endif %}
       {% if page.metadata.get('captured_states') %}
         <div class="wsi-section-title">低风险交互状态</div>
         <ul class="wsi-list">
