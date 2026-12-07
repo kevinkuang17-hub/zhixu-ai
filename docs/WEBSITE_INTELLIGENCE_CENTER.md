@@ -368,3 +368,19 @@ Retry alarms are one-shot. This preserves the intended 30/60/120-second bounded 
 - The site asset-component index preserves this linkage so a discovered image/icon/media item can be traced to a node in the page layout tree instead of only a textual component label.
 - Capture results show the linked DOM node index, observed component dimensions, and class hint for each summarized asset-bearing component.
 - Tests cover the DOM identity/geometry fields and the result-template contract. This is structural traceability, not a guarantee that every asset has a unique visual owner; shared backgrounds and reused assets may reference multiple components.
+
+## 13. 结构质量门禁与素材组件追溯（2026-12-07 开发批次）
+
+本批在开发分支增加以下可验证能力：
+
+- 页面质量门禁区分可见渲染结构与疑似源码文本；仅有长文本、脚本片段或缺少结构证据的页面不能因为正文长度较大而判定为完整采集。
+- 全站素材清单按资源 URL 去重，额外输出引用总次数和重复引用次数；无 URL 资源不计入可确认的唯一资源数量。
+- 素材与页面组件的关联统计同时保留历史引用口径，并增加唯一素材口径：唯一素材数、已关联唯一素材数、未关联唯一素材数、唯一关联率。
+- 组件素材计数按页面、素材 URL 和组件 ID 去重，避免同一资源重复出现在 DOM 观察记录中时虚增组件素材数量。
+- 组件关联仅统计 captured 与 capture_incomplete 页面；失败页面不参与素材与组件覆盖率计算。
+- 对缺少资源 URL 的条目单独计数，不将无法识别的条目伪装成唯一资源。
+
+### 本批验收边界
+
+CI 通过仅证明自动化测试与构建检查通过，不证明 OurTeacher 实站的页面、弹窗、素材或视觉效果已经完整采集。正式验收仍须在已授权演示会话中执行，并核对页面发现覆盖、素材 URL 与 DOM 组件映射、交互状态和截图差异。生产环境部署必须在分支合并及部署工作流成功后单独验证。
+
