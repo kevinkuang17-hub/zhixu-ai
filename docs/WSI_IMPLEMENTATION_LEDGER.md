@@ -237,3 +237,9 @@
 - 生产宿主机与 Worker 容器内 `tools/zhixu_website_worker.py` SHA256 一致（均为 `815f76a9d1ec2b9123195076e2d25f7e27f912045de2c350da2aeacd514d55bc`），但该源码仍包含通用 `demo_data_confirmation_required` hard gate；当前 PR 分支已移除通用 gate，仅在截图启用且未确认时拒绝。文件一致只证明容器与宿主机同步，不代表它们已更新至 PR 修复版本。
 - URL intake 必须继续拒绝含内部空白的 URL；不得静默删除 `4.` 等字符或猜测页面地址。404 任务应提示提交完整可访问页面 URL。robots 拒绝只能由站点方调整 robots/授权范围，或由其允许的正常登录浏览器扩展路径采集，不可绕过。
 - 新代码提交和 CI 通过不等于生产部署；PR 合并、发布文件安装、Worker 规则升级及真实授权站点验收仍分别验证。
+### 2026-12-08 WSI-60 — Run #1457 发布复制阶段的日志证据补充
+
+- 重新读取 Run #1457 VPS deploy job 完整日志：incoming assets archive 结构检查通过（11 entries），incoming `release.json` 与 Windows/Chrome 构建产物哈希验证通过；源码同步后直接执行 `/opt/zhixu-ai/app/tools/release_manifest.py /opt/zhixu-ai/app/static/updates --verify`，Windows 安装包匹配数为 0，触发部署失败与回滚尝试。
+- 该次失败日志未出现当前仓库部署脚本复制阶段应输出的 `RELEASE_ASSET_ROOT`、`FINAL_WINDOWS_FILES`、`FINAL_CHROME_FILES` 等诊断行，说明失败时执行的部署逻辑没有完成（或没有进入）manifest 驱动的发布文件复制步骤。该证据支持“失败当时运行的系统部署入口与期望发布脚本不一致/过旧”，但不能仅凭现在的 hash 还原当时入口内容。
+- 用户随后提供的当前只读 SHA256 显示仓库脚本与 `/usr/local/sbin/zhixu-deploy` 已完全一致；因此当前入口已同步，但这不证明 Run #1457 失败时也一致。下次发布仍以 CI 对本次 source archive 中脚本与 VPS 系统入口的 SHA256 preflight 作为硬门禁，并检查复制阶段日志必须包含最终文件清单。
+- 不得在未验证本次发布文件已复制到 `static/updates/windows` 与 `static/updates/chrome` 前重启应用或宣称部署成功。
