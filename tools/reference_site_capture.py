@@ -3285,6 +3285,7 @@ async def collect(args):
                                 "tag": candidate.get("tag"), "role": candidate.get("role"),
                                 "label": redact_text(candidate.get("label") or ""),
                                 "decision": candidate.get("decision"),
+                                "toggle": candidate.get("toggle") or "",
                             }
                             if args.demo_data_confirmed:
                                 state_image = f"{filename}-state-{state_key}.png"
