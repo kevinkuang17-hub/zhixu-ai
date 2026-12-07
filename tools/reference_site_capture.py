@@ -3149,8 +3149,14 @@ async def collect(args):
                                 await page.goto(url, wait_until="domcontentloaded", timeout=args.timeout_ms)
                                 await page.wait_for_timeout(min(args.settle_ms, 1000))
                                 continue
-                            if current_url != url and depth < args.max_depth and current_url not in visited:
-                                enqueue_discovered(current_url, depth + 1, url, "interaction")
+                            if current_url != url:
+                                if candidate.get("decision") == "read_only_pagination_navigation":
+                                    candidate["discovered_page"] = redact_route_url(current_url)
+                                    discovery_source = "pagination"
+                                else:
+                                    discovery_source = "interaction"
+                                if depth < args.max_depth and current_url not in visited:
+                                    enqueue_discovered(current_url, depth + 1, url, discovery_source)
                             state_key = hashlib.sha256(
                                 f"{url}|{candidate['dom_index']}|{candidate.get('label','')}".encode("utf-8")
                             ).hexdigest()[:10]
@@ -3201,6 +3207,30 @@ async def collect(args):
                     for candidate in safe_items:
                         candidate["probe_result"] = "disabled_by_job_policy"
 
+                pagination_candidates = [
+                    item for item in inventory
+                    if item.get("decision") == "read_only_pagination_navigation"
+                ]
+                observed["pagination_probe_summary"] = {
+                    "candidate_count": len(pagination_candidates),
+                    "attempted": sum(
+                        item.get("probe_result") in ("captured", "blocked_external_navigation")
+                        or str(item.get("probe_result") or "").startswith("failed:")
+                        for item in pagination_candidates
+                    ),
+                    "captured": sum(item.get("probe_result") == "captured" for item in pagination_candidates),
+                    "skipped": sum(
+                        item.get("probe_result") in (
+                            "disabled_by_job_policy", "not_visible_or_disabled",
+                            "candidate_not_found_after_reload", "blocked_external_navigation",
+                        )
+                        for item in pagination_candidates
+                    ),
+                    "discovered_pages": [
+                        item["discovered_page"] for item in pagination_candidates
+                        if item.get("discovered_page")
+                    ],
+                }
                 observed["interaction_probe_summary"] = {
                     "enabled": bool(args.probe_interactions),
                     "candidate_count": len(inventory),
