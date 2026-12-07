@@ -816,6 +816,19 @@
       <pre style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px">{{ page.metadata.get('readiness', {})|tojson(indent=2) }}</pre>
       <div class="wsi-section-title">设计参数</div>
       <pre style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px">{{ page.metadata.get('design_tokens', {})|tojson(indent=2) }}</pre>
+      {% if page.metadata.get('interaction_probe_summary') %}
+        {% set probe = page.metadata.get('interaction_probe_summary', {}) %}
+        <div class="wsi-section-title">交互状态自动探测结果</div>
+        <div class="wsi-chip-list">
+          <span class="wsi-chip">安全候选 {{ probe.get('safe_candidate_count', 0) }}</span>
+          <span class="wsi-chip">尝试 {{ probe.get('attempted', 0) }}</span>
+          <span class="wsi-chip">捕获状态 {{ probe.get('captured', 0) }}</span>
+          <span class="wsi-chip">失败 {{ probe.get('failed', 0) }}</span>
+          <span class="wsi-chip">跳过 {{ probe.get('skipped', 0) }}</span>
+          {% if probe.get('limit_reached') %}<span class="wsi-chip">达到探测上限</span>{% endif %}
+        </div>
+        <div class="wsi-result-muted">{% if probe.get('enabled') %}已启用受限安全交互探测；每页最多探测 {{ probe.get('limit', 0) }} 个候选。{% else %}本任务未启用交互探测，仅保留页面初始状态与控件清单。{% endif %}</div>
+      {% endif %}
       {% if page.metadata.get('captured_states') %}
         <div class="wsi-section-title">低风险交互状态</div>
         <ul class="wsi-list">
