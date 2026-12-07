@@ -447,5 +447,14 @@ class ReferenceSiteCaptureSafetyTests(unittest.TestCase):
         self.assertIn("source_page_not_captured", tasks["tasks"][0]["gaps"])
 
 
+    def test_asset_inventory_covers_css_masks_border_images_and_pseudo_elements(self):
+        source = MODULE_PATH.read_text(encoding="utf-8")
+        self.assertIn("style.maskImage || style.webkitMaskImage", source)
+        self.assertIn("style.borderImageSource", source)
+        self.assertIn("style.listStyleImage", source)
+        self.assertIn("getComputedStyle(el, pseudo)", source)
+        self.assertIn("'css_pseudo_background'", source)
+        self.assertIn("'css_pseudo_mask'", source)
+
 if __name__ == "__main__":
     unittest.main()
