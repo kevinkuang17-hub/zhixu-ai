@@ -2059,6 +2059,25 @@ async def _page_inventory(
       const semanticSections = [...document.querySelectorAll(
         'header,nav,main,aside,footer,section,article,[role="dialog"],[aria-modal="true"]'
       )];
+      const visibleDialogs = [...document.querySelectorAll(
+        '[role="dialog"],[aria-modal="true"],.modal.show,[data-state="open"],' +
+        '[data-radix-dialog-content]'
+      )].filter(visible).slice(0,10).map(el => ({
+        role:el.getAttribute('role') || '',
+        heading:heading(el),
+        label:clean(el.getAttribute('aria-label') || el.getAttribute('aria-labelledby') || '').slice(0,120),
+        text_preview:clean(el.innerText || '').slice(0,400),
+        controls:[...el.querySelectorAll('button,[role="button"],[role="tab"],input,select,textarea')]
+          .filter(visible).slice(0,15).map(control => ({
+            tag:control.tagName.toLowerCase(),
+            role:control.getAttribute('role') || '',
+            label:text(control),
+            type:control.getAttribute('type') || '',
+            disabled:!!control.disabled,
+            expanded:control.getAttribute('aria-expanded')
+          })),
+        link_count:el.querySelectorAll('a[href],[role="link"]').length
+      }));
       const customSections = [...document.querySelectorAll(
         '[data-section],[class*="section"],[class*="panel"],[class*="card"]'
       )];
@@ -2368,7 +2387,7 @@ async def _page_inventory(
           'h1,h2,h3,h4,[role="heading"],[class*="title"],[class*="Title"],[class*="heading"],[class*="Heading"]'
         )].filter(visible).map(text).filter(Boolean).slice(0,140),
         text_blocks:textBlocks,dom_elements:domElements,
-        sections,links,navigation,pagination,controls,design_tokens:{
+        sections,links,navigation,pagination,controls,dialogs:visibleDialogs,design_tokens:{
           body_font:body.fontFamily,body_size:body.fontSize,body_color:body.color,
           body_background:body.backgroundColor,main_background:mainStyle.backgroundColor,
           main_width:main.getBoundingClientRect().width,css_variables:cssTokens,
@@ -2489,7 +2508,7 @@ async def _page_inventory(
         ][:100],
     }
     for key in (
-        "sections", "headings", "links", "navigation", "pagination", "controls", "asset_metadata",
+        "sections", "headings", "links", "navigation", "pagination", "controls", "dialogs", "asset_metadata",
         "design_tokens", "text_blocks", "dom_elements"
     ):
         observed[key] = redact_metadata(observed[key])
