@@ -876,6 +876,15 @@
           {% for state in page.metadata.get('captured_states', [])[:30] %}
             <li>
               <strong>{{ state.get('state_label','状态') }}</strong> · {{ state.get('state_key','') }} · {{ state.get('trigger',{}).get('decision','') }}
+              {% set pagination = state.get('pagination', {}) %}
+              {% if pagination.get('root_count') or pagination.get('controls') %}
+                <div class="wsi-result-muted" style="margin:5px 0 5px 12px">分页状态：识别到 {{ pagination.get('root_count', 0) }} 个分页区域；当前页控件 {{ pagination.get('current_pages', [])|length }} 个；分页控件 {{ pagination.get('controls', [])|length }} 个</div>
+                <div class="wsi-chip-list" style="margin:4px 0 8px 12px">
+                  {% for control in pagination.get('controls', [])[:15] %}
+                    <span class="wsi-chip">{{ control.get('label') or control.get('rel') or control.get('tag') }}{% if control.get('current') %}（当前页）{% endif %}{% if control.get('disabled') %}（禁用）{% endif %}</span>
+                  {% endfor %}
+                </div>
+              {% endif %}
               {% for popup in state.get('popup_panels', [])[:8] %}
                 <div class="wsi-result-muted" style="margin:5px 0 5px 12px">菜单 / 浮层：{{ popup.get('heading') or popup.get('label') or popup.get('role') or '未命名浮层' }} · {{ popup.get('text_preview','')[:260] }} · 控件 {{ popup.get('control_count', 0) }}</div>
               {% endfor %}
