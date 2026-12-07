@@ -1587,10 +1587,6 @@ def _interaction_coverage_summary(records: list[dict]) -> dict:
                     totals["attempted_candidates"] += 1
                 if result.startswith("failed:"):
                     totals["failed_probes"] += 1
-                elif result == "blocked_external_navigation":
-                    totals["blocked_external_navigation"] += 1
-                elif result == "not_visible_or_disabled":
-                    totals["not_visible_or_disabled"] += 1
         for item in inventory:
             if item.get("probe_result") == "blocked_external_navigation":
                 totals["blocked_external_navigation"] += 1
