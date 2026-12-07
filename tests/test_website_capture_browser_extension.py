@@ -68,14 +68,18 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertNotIn("state.queue.push", process_block)
         self.assertNotIn("page.links", process_block)
         self.assertNotIn("state.queue.shift", process_block)
-        for token in ("zhixu-wsi-start-crawl", "demo_data_confirmed:true", "authorization_confirmed:true"):
+        for token in ("zhixu-wsi-start-crawl", "demo_data_confirmed:false", "authorization_confirmed:true"):
             self.assertIn(token, popup)
         self.assertIn("chrome.permissions.request", popup)
+        self.assertNotIn('$("demo")', popup)
+        self.assertNotIn('id="demo"', popup_html)
         self.assertIn("停止后台采集会话", popup_html)
         self.assertIn("zhixu-wsi-stop-crawl", popup)
         self.assertIn("retry_count", popup)
         self.assertIn("last_error", popup)
         self.assertNotIn("chrome.cookies", background)
+        self.assertNotIn("demo_data_confirmed!==true", background)
+        self.assertIn("authorization_confirmed!==true", background)
         self.assertNotIn("document.cookie", background)
         self.assertNotIn("localStorage", background)
         self.assertNotIn("sessionStorage", background)
@@ -84,7 +88,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         popup = (ROOT / "chrome-extension" / "website-intelligence" / "popup.js").read_text(encoding="utf-8")
         background = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
         for token in (
-            "zhixu-wsi-capture-current", "demo_data_confirmed:true",
+            "zhixu-wsi-capture-current", "demo_data_confirmed:false",
             "authorization_confirmed:true",
         ):
             self.assertIn(token, popup)
@@ -106,6 +110,25 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
             self.assertNotIn(forbidden, capture_code)
         self.assertIn("restored_scroll_y", capture_code)
         self.assertIn("visible_semantic_metadata_and_bounded_lazy_load_scroll", capture_code)
+
+    def test_metadata_only_extension_capture_requires_authorization_not_demo_data_confirmation(self):
+        popup_html = (ROOT / "chrome-extension" / "website-intelligence" / "popup.html").read_text(encoding="utf-8")
+        popup = (ROOT / "chrome-extension" / "website-intelligence" / "popup.js").read_text(encoding="utf-8")
+        background = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        start = source.index("def website_intelligence_browser_capture_api")
+        end = source.index("@app.route('/api/admin/website-intelligence/browser-captures'", start)
+        api = source[start:end]
+        self.assertNotIn('id="demo"', popup_html)
+        self.assertIn("结构采集无需演示数据确认", popup_html)
+        self.assertNotIn('$("demo")', popup)
+        self.assertIn("demo_data_confirmed:false", popup)
+        self.assertIn("demo_data_confirmed:false", background)
+        self.assertNotIn("demo_data_confirmed!==true", background)
+        self.assertNotIn("demo_data_confirmation_required", api)
+        self.assertIn("authorization_confirmation_required", api)
+        self.assertIn("screenshots_enabled=False, demo_data_confirmed=False", api)
+        self.assertIn("demo_data_confirmed=False, capture_modules_json", api)
 
     def test_browser_extension_discovers_spa_router_destinations_without_clicking(self):
         background = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
