@@ -198,3 +198,14 @@
 - GitHub main 当前提交：`dff785c119ff5257bb7b1db4c60b4c05c76c50a2`。Push CI run `47784491823`（Run #1452）：源码、MySQL 8、Windows/macOS/Linux 构建、Chrome 扩展、合成 Chromium 双 origin E2E 和 GitHub Release 均通过。
 - Run #1452 的 VPS 部署 job 已完成下载 Windows/Chrome 构建、生成并验证 release manifest、准备版本归档、配置受限 SSH、上传部署包；截至记录时 `Deploy with backup and automatic rollback` 正在执行，尚无成功结论。
 - **当前判定：** 基础设施只读生产检查通过；新版本生产部署等待 Run #1452 最终结果；真实登录态扩展闭环及真实双授权 origin 验收未完成；不得标记 WSI 最终交付，也不得启动宠物中心完整复刻。
+
+
+### 2026-12-07 PR #179 合并与部署备份临时停用
+- PR #179 已 squash 合并至 main，合并提交 `27d8600ed1040ea2a7f9312c93dc61f2c19932dd`。
+- PR 检查 Run #1456 全部必需检查通过：源码、MySQL 8 schema、合成双 origin Chromium E2E、Windows/macOS/Linux 构建及 Chrome 扩展打包。
+- 发布安装逻辑改为依据 `release.json` 精确复制 manifest 指定的 Windows 安装包、blockmap、checksum、latest.yml 及 Chrome/WSI 扩展 ZIP，并在最终目标目录做明确校验。
+- 按用户明确要求，暂时跳过部署前代码/运行数据归档、部署前 mysqldump 及依赖这些归档的自动回滚。该临时模式不删除或迁移 MySQL、`data/`、采集结果或已有业务数据备份。
+- 用户在 VPS 手动清理了 `/opt/zhixu-ai-cicd-backups` 下 12 个旧 code/runtime tar.gz，并清理失败部署残留的 `predeploy-mysql-*.sql`；清理后部署归档目录约 4KB，`/opt/zhixu-ai/app/data/backups` 仍保留约 851MB，未删除。
+- 合并后 main push workflow Run #1457（commit `27d8600e`）已触发；截至台账更新时源码及 MySQL 8 检查仍在执行，VPS deploy 尚未开始/完成。
+- 生产环境仍待确认：新版本是否成功部署、容器镜像版本、生产 /healthz、真实 Chrome 扩展已登录会话领取/续租/回传，以及两个独立授权网站的页面/弹窗/Tab/素材/版本差异验收。
+- **当前阶段门禁：** WSI 未完成真实生产验收，不启动宠物中心完整复刻。PR CI 合成双 origin E2E 通过不等于真实第三方网站验收。
