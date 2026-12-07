@@ -39,7 +39,10 @@ PAGINATION_HINT = re.compile(
 INTERACTIVE_SELECTOR = (
     "button, [role='tab'], [aria-haspopup], [aria-controls], [aria-expanded], "
     "[data-bs-toggle='modal'], [data-bs-toggle='collapse'], "
-    "[data-bs-toggle='dropdown'], [data-bs-toggle='tab'], [data-toggle='modal']"
+    "[data-bs-toggle='dropdown'], [data-bs-toggle='tab'], [data-toggle='modal'], "
+    "nav[aria-label*='pagination' i] a, nav[aria-label*='pagination' i] button, "
+    "[class*='pagination' i] a, [class*='pagination' i] button, "
+    "[class*='pager' i] a, [class*='pager' i] button, a[rel='next'], a[rel='prev']"
 )
 
 
@@ -383,9 +386,13 @@ def classify_interaction(item: dict) -> tuple[bool, str]:
         return False, "potential_business_side_effect"
     if toggle in ("modal", "collapse", "dropdown", "tab"):
         return True, "declared_ui_toggle"
-    if item.get("has_popup") and tag == "button":
+    popup_type = str(item.get("popup_type") or "").strip().lower()
+    if item.get("has_popup") and tag == "button" and popup_type in ("true", "menu", "dialog", "listbox"):
         return True, "accessible_popup_trigger"
-    if PAGINATION_HINT.search(label) and tag in ("button", "a") and not item.get("inside_form"):
+    if (
+        tag in ("button", "a") and not item.get("inside_form")
+        and (PAGINATION_HINT.search(label) or item.get("pagination_context"))
+    ):
         return True, "read_only_pagination_navigation"
     if role == "tab":
         return True, "semantic_tab"
@@ -3087,6 +3094,9 @@ async def collect(args):
                       inside_form:!!el.closest('form'),
                       has_popup:!!el.getAttribute('aria-haspopup'),
                       popup_type:el.getAttribute('aria-haspopup') || '',
+                      pagination_context:!!el.closest(
+                        "nav[aria-label*='pagination' i], [class*='pagination' i], [class*='pager' i]"
+                      ) || !!el.closest("a[rel='next'], a[rel='prev']"),
                       controls:el.getAttribute('aria-controls'),
                       expanded:el.hasAttribute('aria-expanded') ? el.getAttribute('aria-expanded') : null,
                       toggle:el.getAttribute('data-bs-toggle') || el.getAttribute('data-toggle') || ''
