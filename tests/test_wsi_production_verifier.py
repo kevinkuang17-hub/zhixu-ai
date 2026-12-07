@@ -29,6 +29,16 @@ class WsiProductionVerifierTests(unittest.TestCase):
         self.assertIn('docker inspect --format \'{{json .NetworkSettings.Ports}}\' zhixu-mysql', self.source)
         self.assertIn('assert not bindings', self.source)
 
+    def test_deploy_workflow_rejects_stale_vps_entrypoint_before_deploy(self):
+        workflow = (ROOT / ".github" / "workflows" / "ci-cd.yml").read_text(encoding="utf-8")
+        guard = workflow.index("Verify VPS deploy entrypoint matches this release")
+        deploy = workflow.index("Deploy without deployment backups (temporary operator-approved mode)")
+        self.assertLess(guard, deploy)
+        self.assertIn("tar -xOf source.tar.gz ops/zhixu-deploy-root.sh", workflow)
+        self.assertIn("sha256sum /usr/local/sbin/zhixu-deploy", workflow)
+        self.assertIn("Deployment was not started", workflow)
+        self.assertNotIn("Deploy with backup and automatic rollback", workflow)
+
     def test_verifier_is_read_only_and_does_not_deploy_or_migrate(self):
         for forbidden in (
             "docker compose up",

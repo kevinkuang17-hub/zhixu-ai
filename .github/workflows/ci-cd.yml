@@ -1034,7 +1034,18 @@ jobs:
         run: |
           set -euo pipefail
           scp -P "$VPS_SSH_PORT" source.tar.gz assets.tar.gz "zhixu-deploy@$VPS_HOST:/home/zhixu-deploy/incoming/"
-      - name: Deploy with backup and automatic rollback
+      - name: Verify VPS deploy entrypoint matches this release
+        run: |
+          set -euo pipefail
+          expected_sha="$(tar -xOf source.tar.gz ops/zhixu-deploy-root.sh | sha256sum | awk '{print $1}')"
+          remote_sha="$(ssh -p "$VPS_SSH_PORT" "zhixu-deploy@$VPS_HOST" "sha256sum /usr/local/sbin/zhixu-deploy" | awk '{print $1}')"
+          if [ "$expected_sha" != "$remote_sha" ]; then
+            echo "::error::VPS deploy entrypoint is stale. Refresh /usr/local/sbin/zhixu-deploy from the current main branch before retrying. Deployment was not started."
+            exit 1
+          fi
+          echo "VPS_DEPLOY_ENTRYPOINT_MATCHES_RELEASE"
+
+      - name: Deploy without deployment backups (temporary operator-approved mode)
         run: |
           set -euo pipefail
           ssh -p "$VPS_SSH_PORT" "zhixu-deploy@$VPS_HOST" "sudo /usr/local/sbin/zhixu-deploy"
