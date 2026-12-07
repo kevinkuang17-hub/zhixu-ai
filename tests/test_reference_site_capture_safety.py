@@ -293,6 +293,12 @@ class ReferenceSiteCaptureSafetyTests(unittest.TestCase):
             "tag": "a", "label": "2", "pagination_context": False
         })[0])
 
+    def test_pagination_probe_summary_records_attempts_and_discovered_routes(self):
+        source = MODULE_PATH.read_text(encoding="utf-8")
+        self.assertIn('"pagination_probe_summary"', source)
+        self.assertIn('"discovered_pages"', source)
+        self.assertIn('discovery_source = "pagination"', source)
+
     def test_pagination_discovery_selectors_cover_semantic_and_common_markup(self):
         source = MODULE_PATH.read_text(encoding="utf-8")
         self.assertIn("nav[aria-label*='pagination' i] a", source)
