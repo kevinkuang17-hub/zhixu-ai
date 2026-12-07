@@ -593,7 +593,8 @@
         {% set asset_summary = page.metadata.get('asset_summary', {}) %}
         <div class="wsi-result-muted">发现资源 {{ asset_summary.get('total', page.metadata.get('asset_metadata', [])|length) }} 项；独立资源地址 {{ asset_summary.get('unique_urls', page.metadata.get('asset_metadata', [])|length) }} 个。仅登记元数据，不下载或复制第三方资源文件。</div>
         {% set component_assets = page.metadata.get('asset_component_summary', {}) %}
-        <div class="wsi-result-muted">素材组件关联：已关联 {{ component_assets.get('associated_asset_count', 0) }} / {{ component_assets.get('asset_count', asset_summary.get('total', 0)) }} 项 · 页面组件 {{ component_assets.get('component_count', 0) }} 个 · 关联率 {{ (component_assets.get('association_rate', 0) * 100)|round(1) }}%</div>
+        <div class="wsi-result-muted">素材引用关联：已关联 {{ component_assets.get('associated_asset_count', 0) }} / {{ component_assets.get('asset_reference_count', component_assets.get('asset_count', asset_summary.get('total', 0))) }} 次引用 · 引用关联率 {{ (component_assets.get('association_rate', 0) * 100)|round(1) }}%</div>
+        <div class="wsi-result-muted">独立素材组件映射：{{ component_assets.get('associated_unique_asset_count', component_assets.get('associated_asset_count', 0)) }} / {{ component_assets.get('unique_asset_count', component_assets.get('asset_count', asset_summary.get('total', 0))) }} 个唯一素材已关联 · 唯一素材关联率 {{ (component_assets.get('unique_association_rate', component_assets.get('association_rate', 0)) * 100)|round(1) }}% · 未关联唯一素材 {{ component_assets.get('unassociated_unique_asset_count', component_assets.get('unassociated_asset_count', 0)) }} 个 · 缺少 URL {{ component_assets.get('assets_without_url_count', 0) }} 项 · 页面组件 {{ component_assets.get('component_count', 0) }} 个</div>
         {% if component_assets.get('components') %}
           <ul class="wsi-list">
             {% for component in component_assets.get('components', [])[:15] %}
