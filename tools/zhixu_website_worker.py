@@ -180,7 +180,6 @@ def schedule_due_monitor_jobs(engine, *, limit=4, now=None):
                       FROM zhixu_website_capture_job j2
                      WHERE j2.target_id = t.id
                        AND j2.status = 'succeeded'
-                       AND j2.demo_data_confirmed = 1
                      ORDER BY j2.finished_at DESC, j2.id DESC
                      LIMIT 1
                 )
@@ -1906,8 +1905,6 @@ def run_job(engine, job, worker_id, artifact_root: Path):
     job_key = str(job.get("job_key") or "")
     if not job_key.startswith("WSI-") or not job_key.replace("WSI-", "").isalnum():
         raise ValueError("invalid_job_key")
-    if not bool(job.get("demo_data_confirmed")):
-        raise ValueError("demo_data_confirmation_required")
     if bool(job.get("screenshots_enabled")) and not bool(job.get("demo_data_confirmed")):
         raise ValueError("screenshot_consent_required")
 
