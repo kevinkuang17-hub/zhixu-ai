@@ -81,6 +81,16 @@ class WebsiteIntelligenceVerificationReportUITests(unittest.TestCase):
         ):
             self.assertIn(token, self.results)
 
+    def test_captured_ui_state_categories_are_rendered_separately(self):
+        for field in (
+            "captured_dialogs", "captured_popup_panels",
+            "captured_tab_panels", "captured_pagination_snapshots",
+            "pages_with_dialog_states", "pages_with_popup_states",
+            "pages_with_pagination_states",
+        ):
+            with self.subTest(field=field):
+                self.assertIn(field, self.results)
+
     def test_site_wide_tab_state_coverage_is_rendered(self):
         self.assertIn("tab_candidates", self.results)
         self.assertIn("tab_captured", self.results)
