@@ -268,7 +268,7 @@ def _load_capture_checkpoint(path, expected_scope, allow, prefixes, max_pages, m
                 continue
             try:
                 raw_source = item.get("source_url")
-                source_url = normalize_url(raw_source)
+                source_url = normalize_discovery_url(raw_source)
             except (TypeError, ValueError):
                 continue
             if not allowed_url(source_url, allow, prefixes) or source_url in recorded_urls:
@@ -2564,6 +2564,11 @@ def _summarize_link_discovery(records):
         "pages_with_pagination": 0,
     }
     evidence_pages = 0
+    def safe_count(value):
+        try:
+            return max(0, min(1_000_000, int(value or 0)))
+        except (TypeError, ValueError, OverflowError):
+            return 0
     for record in records:
         if not isinstance(record, dict):
             continue
@@ -2572,19 +2577,16 @@ def _summarize_link_discovery(records):
             continue
         evidence_pages += 1
         for field in count_fields:
-            try:
-                totals[field] += max(0, min(1_000_000, int(audit.get(field) or 0)))
-            except (TypeError, ValueError, OverflowError):
-                continue
+            totals[field] += safe_count(audit.get(field))
         if audit.get("link_records_truncated"):
             pages_with["link_records_truncated"] += 1
-        if int(audit.get("visible_dialog_count") or 0) > 0:
+        if safe_count(audit.get("visible_dialog_count")) > 0:
             pages_with["pages_with_visible_dialogs"] += 1
-        if int(audit.get("visible_tab_count") or 0) > 0:
+        if safe_count(audit.get("visible_tab_count")) > 0:
             pages_with["pages_with_tabs"] += 1
-        if int(audit.get("router_attribute_candidate_count") or 0) > 0:
+        if safe_count(audit.get("router_attribute_candidate_count")) > 0:
             pages_with["pages_with_router_attributes"] += 1
-        if int(audit.get("pagination_candidate_count") or 0) > 0:
+        if safe_count(audit.get("pagination_candidate_count")) > 0:
             pages_with["pages_with_pagination"] += 1
     return {
         "evidence_page_count": evidence_pages,
