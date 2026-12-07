@@ -30,7 +30,7 @@ async function portalPost(page,crawlOptions={}){
         const result=await fetch("/api/admin/website-intelligence/browser-captures",{
           method:"POST",credentials:"same-origin",
           headers:{"Content-Type":"application/json","Accept":"application/json","X-CSRF-Token":csrf},
-          body:JSON.stringify({page:payload,demo_data_confirmed:true,authorization_confirmed:true,idempotency_key:options.idempotency_key||null,task_key:options.task_key||null})
+          body:JSON.stringify({page:payload,demo_data_confirmed:false,authorization_confirmed:true,idempotency_key:options.idempotency_key||null,task_key:options.task_key||null})
         });
         let body={};try{body=await result.json()}catch(_){}
         if(!result.ok||!body.ok)throw new Error(body.error||("HTTP "+result.status));
@@ -598,7 +598,7 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
   }
   if(message&&message.type==="zhixu-wsi-start-crawl"){
     (async()=>{
-      if(message.demo_data_confirmed!==true||message.authorization_confirmed!==true)throw new Error("请先确认演示/测试数据范围与网站访问授权");
+      if(message.authorization_confirmed!==true)throw new Error("请先确认网站访问授权");
       return await wsiStartAuthenticatedCrawl(message.tab_id);
     })().then(data=>reply(data),error=>reply({ok:false,error:safeText(error.message||error,240)}));
     return true;
@@ -621,7 +621,7 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
   }
   if(message&&message.type==="zhixu-wsi-capture-current"){
     (async()=>{
-      if(message.demo_data_confirmed!==true||message.authorization_confirmed!==true)throw new Error("请先确认网站访问授权与演示数据范围");
+      if(message.authorization_confirmed!==true)throw new Error("请先确认网站访问授权");
       const tabId=Number(message.tab_id),tab=await chrome.tabs.get(tabId);
       if(!tab.url||new URL(tab.url).protocol!=="https:")throw new Error("仅支持 HTTPS 当前页面");
       const scope=await portalGetCaptureScope(new URL(tab.url).origin);
