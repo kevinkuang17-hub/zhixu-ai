@@ -491,7 +491,6 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
             "interval_hours",
             "ZhixuWebsiteCaptureJob",
             "status='succeeded'",
-            "status='succeeded'",
             "monitor_next_at",
             "A.audit",
         ):
@@ -521,7 +520,6 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
             "t.is_active = 1",
             "t.authorization_expires_at >= :now",
             "j2.status = 'succeeded'",
-            "j2.status = 'succeeded'",
             "active_job.status IN ('queued', 'running')",
             "FOR UPDATE SKIP LOCKED",
             "'monitor'",
@@ -529,6 +527,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
             "0, 0, 1",
         ):
             self.assertIn(token, block)
+        self.assertNotIn("j2.demo_data_confirmed = 1", block)
         self.assertIn("schedule_due_monitor_jobs(engine, limit=2)", source)
 
     def test_worker_persists_automatic_monitor_change_alerts(self):
