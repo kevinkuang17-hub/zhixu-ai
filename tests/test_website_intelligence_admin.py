@@ -121,6 +121,10 @@ class WebsiteIntelligenceAdminContractTests(unittest.TestCase):
             self.assertIn(token, block)
         self.assertIn("notice='任务已进入 MySQL 队列；独立浏览器 Worker 将按授权范围领取并执行。'", block)
         self.assertIn("if screenshots_enabled and not demo_data_confirmed:", block)
+        self.assertEqual(self.template.count('<input name="demo_data_confirmed" type="checkbox" required>'), 0)
+        self.assertEqual(self.template.count('<input name="demo_data_confirmed" type="checkbox">'), 2)
+        self.assertIn("demo_data_confirmed:data.get('demo_data_confirmed')==='on'", self.template)
+        self.assertIn("if(screenshots&&!demo)", self.template)
 
     def test_revoked_or_expired_target_requires_renewed_authorization_before_reactivation(self):
         block = function_source(self.sys_source, "website_intelligence_targets_api")
