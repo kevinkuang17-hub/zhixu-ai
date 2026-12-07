@@ -117,8 +117,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         background = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
         source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
         start = source.index("def website_intelligence_browser_capture_api")
-        end = source.index("@app.route('/api/admin/website-intelligence/browser-captures'", start)
-        api = source[start:end]
+        api = source[start:]
         self.assertNotIn('id="demo"', popup_html)
         self.assertIn("结构采集无需演示数据确认", popup_html)
         self.assertNotIn('$("demo")', popup)
@@ -353,7 +352,8 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         popup = (ROOT / "chrome-extension" / "website-intelligence" / "popup.html").read_text(encoding="utf-8")
         script = (ROOT / "chrome-extension" / "website-intelligence" / "popup.js").read_text(encoding="utf-8")
         self.assertNotIn('id="sessionCrawl"', popup)
-        self.assertIn('id="demo" type="checkbox"', popup)
+        self.assertNotIn('id="demo" type="checkbox"', popup)
+        self.assertIn("结构采集无需演示数据确认", popup)
         self.assertIn('id="authorize" type="checkbox"', popup)
         self.assertNotIn('id="demo" type="checkbox" checked', popup)
         self.assertNotIn('id="authorize" type="checkbox" checked', popup)
@@ -376,10 +376,11 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
 
     def test_extension_requires_explicit_authorization_and_demo_confirmation(self):
         popup = (ROOT / "chrome-extension" / "website-intelligence" / "popup.html").read_text(encoding="utf-8")
-        self.assertIn('id="demo"', popup)
+        self.assertNotIn('id="demo"', popup)
         self.assertIn('id="authorize"', popup)
         script = (ROOT / "chrome-extension" / "website-intelligence" / "popup.js").read_text(encoding="utf-8")
-        self.assertIn('if(!$("demo").checked||!$("authorize").checked)', script)
+        self.assertIn('if(!$("authorize").checked)', script)
+        self.assertNotIn('$("demo")', script)
 
 
     def test_background_uses_logged_in_first_party_admin_session_and_csrf(self):
