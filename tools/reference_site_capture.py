@@ -80,6 +80,29 @@ def normalize_discovery_url(url: str) -> str:
     return clean + "#" + hashbang_prefix + safe_route
 
 
+def spa_route_event_url(base_url: str, route_event: dict) -> str:
+    """Convert one observed same-origin SPA route event into a canonical crawl URL."""
+    if not isinstance(route_event, dict):
+        raise ValueError("invalid_spa_route_event")
+    route_path = str(route_event.get("to") or "").strip()
+    if (
+        not route_path.startswith("/")
+        or route_path.startswith("//")
+        or len(route_path) > 500
+        or any(ord(char) < 32 for char in route_path)
+        or "\\" in route_path
+    ):
+        raise ValueError("invalid_spa_route_path")
+    base = urlparse(base_url)
+    if base.scheme not in ("http", "https") or not base.netloc:
+        raise ValueError("invalid_spa_route_base")
+    candidate = urlunparse((base.scheme, base.netloc, route_path, "", "", ""))
+    canonical = normalize_discovery_url(candidate)
+    if origin(canonical) != origin(base_url):
+        raise ValueError("cross_origin_spa_route")
+    return canonical
+
+
 def redact_route_url(url: str) -> str:
     """Keep safe SPA route shape while masking likely record IDs and sensitive parameters."""
     clean = normalize_discovery_url(url)
@@ -2964,6 +2987,39 @@ async def collect(args):
             user_agent=args.user_agent, accept_downloads=False,
             service_workers="block",
         )
+        # Observe client-side route transitions without clicking controls or
+        # collecting query strings that may contain identifiers or secrets.
+        await context.add_init_script("""(() => {
+          if (window.__zhixuWsiRouteObserverInstalled) return;
+          Object.defineProperty(window, '__zhixuWsiRouteObserverInstalled', {value:true});
+          const events = [];
+          const safePath = value => {
+            try {
+              const url = new URL(value, location.href);
+              if (url.origin !== location.origin) return '';
+              let path = url.pathname;
+              if (/^#\\/!?/.test(url.hash || '')) path += url.hash.split('?')[0];
+              return path.slice(0, 500);
+            } catch (_) { return ''; }
+          };
+          const record = (kind, from, to) => {
+            const destination = safePath(to);
+            if (!destination || events.length >= 100) return;
+            events.push({kind, from:safePath(from), to:destination});
+          };
+          for (const method of ['pushState', 'replaceState']) {
+            const original = history[method];
+            history[method] = function(state, title, url) {
+              const from = location.href;
+              const result = original.apply(this, arguments);
+              record(method, from, url == null ? location.href : url);
+              return result;
+            };
+          }
+          addEventListener('popstate', () => record('popstate', '', location.href));
+          addEventListener('hashchange', event => record('hashchange', event.oldURL, event.newURL));
+          Object.defineProperty(window, '__zhixuWsiRouteEvents', {value:events});
+        })();""")
 
         async def route_guard(route):
             request = route.request
@@ -3146,6 +3202,10 @@ async def collect(args):
                 readiness = await _wait_for_page_ready(page, args.settle_ms, args.timeout_ms)
                 scroll_capture = await _scroll_page(page, args.max_scroll_steps, args.scroll_step_delay_ms)
                 observed = await _page_inventory(page, url, allow, prefixes, resource_scopes)
+                observed["spa_route_transitions"] = await page.evaluate(
+                    "() => ({observed:!!window.__zhixuWsiRouteObserverInstalled, "
+                    "events:(window.__zhixuWsiRouteEvents || []).slice(0,100)})"
+                )
                 base_width, base_height = int(args.width), int(args.height)
                 viewport_specs = []
                 for width, height in ((base_width, base_height), (768, 1024), (390, 844)):
@@ -3378,6 +3438,7 @@ async def collect(args):
                             await page.wait_for_timeout(min(args.settle_ms, 1000))
                         except Exception as exc:
                             candidate["probe_result"] = f"failed:{type(exc).__name__}"
+                            candidate["probe_error"] = redact_text(str(exc))[:180]
                             probe_counts["failed"] += 1
                             try:
                                 await page.goto(url, wait_until="domcontentloaded", timeout=args.timeout_ms)
@@ -3438,9 +3499,21 @@ async def collect(args):
                 )
                 records.append(observed)
                 if depth < args.max_depth:
-                    for target in discovered_links:
-                        if target not in visited:
-                            enqueue_discovered(target, depth + 1, url)
+                    for discovered in discovered_links:
+                        if isinstance(discovered, dict):
+                            target = discovered.get("url") or ""
+                            source = discovered.get("source") or "navigation"
+                        else:
+                            target, source = discovered, "navigation"
+                        if target not in visited and enqueue_discovered(
+                            target, depth + 1, url, source
+                        ) and source == "spa_runtime":
+                            observed["spa_route_transitions"]["queued_route_count"] += 1
+                # Rewrite the page artifact after frontier decisions so it matches
+                # the enriched manifest record, including the queued route count.
+                (out / f"{filename}.json").write_text(
+                    json.dumps(observed, ensure_ascii=False, indent=2), encoding="utf-8"
+                )
                 # Persist the page record and all links it discovered as one checkpoint.
                 report_progress(url)
             except CaptureCancelled:
