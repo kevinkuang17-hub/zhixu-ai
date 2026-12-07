@@ -217,3 +217,13 @@
 - 保留管理员角色、HTTPS origin、有效授权期限、精确路径前缀、CDN 独立登记、payload 上限、元数据字段白名单和脱敏校验。
 - 回归测试覆盖扩展 UI 不显示演示数据必选框、消息仅要求网站授权、API 不要求演示数据确认、采集记录不声明截图确认。
 - 本批代码与 CI 检查通过不等于生产部署或真实授权网站验收；仍须在部署后验证扩展安装、管理员会话、任务领取/续租/回传及 MySQL 页面证据。
+### 2026-12-08 WSI-58 — VPS 部署入口版本一致性与发布文件安装诊断
+
+- 已从 main push Run #1457 的部署日志确认：CI 成功下载 Windows/Chrome 构建产物、生成并校验 release.json、上传 source/assets 归档；VPS 在安装源码后，对 `/opt/zhixu-ai/app/static/updates` 执行最终 manifest 校验时找不到 Windows 安装包，随后触发部署失败处理。
+- 生产环境同时存在仓库部署脚本 `ops/zhixu-deploy-root.sh` 与系统入口 `/usr/local/sbin/zhixu-deploy` 两份脚本。系统入口可能早于仓库版本，导致本次执行的部署流程与发布归档中的脚本不一致；当前生产容器仍为 0.9.1，下载目录只有旧 Chrome ZIP。
+- CI 增加部署前 SHA256 一致性门禁：从本次 source archive 读取 `ops/zhixu-deploy-root.sh` 的摘要，与 VPS `/usr/local/sbin/zhixu-deploy` 比较；不一致则在执行部署前终止。新增回归测试保证该检查先于部署命令执行。
+- 新版部署脚本输出发布源目录、最终 Windows/Chrome 文件清单和部署目录，发布校验异常包含目录与文件清单；用于定位归档、复制和最终目录之间的差异。
+- 生产升级前仍需先只读核对两个部署脚本的 SHA256；只有 CI preflight 通过，才可执行受控部署。禁止绕过 SHA256 门禁直接运行部署。
+- 生产 WSI 历史 8 个任务中 4 个 succeeded、4 个 failed，失败码为 `capture_quality_too_low`。需读取对应 manifest/capture_report，区分正文证据不足、SPA 未渲染、登录态要求、路径范围或页面发现限制，再针对真实原因修复；不得简单降低质量阈值或将失败任务强制改为成功。
+- PR #185 的分支 Worker 已移除所有任务通用的 `demo_data_confirmation_required` 门槛，只保留截图启用时的独立确认；生产 0.9.1 Worker 尚未包含该修复，必须在合并和部署后验证结构任务可以执行且截图仍默认关闭。
+- CI、代码提交、发布产物构建均不等于生产部署或真实站点验收。
