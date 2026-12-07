@@ -310,6 +310,14 @@ class ReferenceSiteCaptureSafetyTests(unittest.TestCase):
             "tag": "div", "label": "打开商城", "has_popup": True
         })[0])
 
+    def test_accessible_popup_type_is_bounded_to_disclosure_patterns(self):
+        self.assertTrue(CAPTURE.classify_interaction({
+            "tag": "button", "has_popup": True, "popup_type": "menu"
+        })[0])
+        self.assertFalse(CAPTURE.classify_interaction({
+            "tag": "button", "has_popup": True, "popup_type": "grid"
+        })[0])
+
     def test_probe_loop_rebinds_candidate_after_each_page_reload_and_reports_counts(self):
         source = MODULE_PATH.read_text(encoding="utf-8")
         self.assertIn("candidate marker by its bounded DOM index before every click", source)
