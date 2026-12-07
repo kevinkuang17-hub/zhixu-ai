@@ -705,7 +705,8 @@ class WebsiteIntelligenceWorkerTests(unittest.TestCase):
         import inspect
         source = inspect.getsource(worker.run_job)
         self.assertIn("wait_for_manual_login=False", source)
-        self.assertIn("demo_data_confirmation_required", source)
+        self.assertIn("screenshot_consent_required", source)
+        self.assertNotIn('raise ValueError("demo_data_confirmation_required")', source)
         self.assertNotIn("storage_state", source)
         self.assertNotIn("cookies()", source)
 
