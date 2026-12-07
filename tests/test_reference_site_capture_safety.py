@@ -283,6 +283,24 @@ class ReferenceSiteCaptureSafetyTests(unittest.TestCase):
             with self.subTest(item=item):
                 self.assertFalse(CAPTURE.classify_interaction(item)[0])
 
+    def test_interaction_classifier_allows_pagination_context_but_not_ordinary_numbered_links(self):
+        safe_page, reason = CAPTURE.classify_interaction({
+            "tag": "a", "label": "2", "pagination_context": True
+        })
+        self.assertTrue(safe_page)
+        self.assertEqual(reason, "read_only_pagination_navigation")
+        self.assertFalse(CAPTURE.classify_interaction({
+            "tag": "a", "label": "2", "pagination_context": False
+        })[0])
+
+    def test_pagination_discovery_selectors_cover_semantic_and_common_markup(self):
+        source = MODULE_PATH.read_text(encoding="utf-8")
+        self.assertIn("nav[aria-label*='pagination' i] a", source)
+        self.assertIn("[class*='pagination' i] a", source)
+        self.assertIn("[class*='pager' i] a", source)
+        self.assertIn("a[rel='next']", source)
+        self.assertIn("pagination_context:!!el.closest", source)
+
     def test_interaction_classifier_allows_only_semantically_declared_popup_triggers(self):
         self.assertTrue(CAPTURE.classify_interaction({
             "tag": "button", "label": "打开商城", "has_popup": True,
