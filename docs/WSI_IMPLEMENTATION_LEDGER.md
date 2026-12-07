@@ -179,3 +179,14 @@
 - Release 与 VPS deploy job 在 PR 分支按预期跳过；没有生产部署、正式 Release 或真实第三方站点访问。
 - 该 E2E 是合成站点浏览器验收，不替代真实用户授权网站的登录态扩展领取/回传与参考站点/目标站点差异复验。
 
+
+
+## G. 2026-12-07 最新主线与集成批次
+
+- PR #174 已合入 main：结构质量门禁与采集报告/Manifest/数据库质量状态一致性修复。
+- PR #176 已合入 main：Worker 镜像构建优化、部署前受管理发布文件清理；CI run `47765314095` 的源码、MySQL 8、Windows、Chrome、macOS、Linux 和产物完整性检查全部通过；VPS deploy 与 GitHub Release 在 PR 检查中按条件跳过。
+- PR #173 未直接合并：旧分支与 mainline 在 8 个后续主线提交上发生重叠。保留其功能证据，但改为从最新 mainline 受控移植，避免覆盖结构质量门禁、部署修复和现有素材关联功能。
+- PR #177（`feat/wsi-backend-orchestrated-mainline`）集成：服务端 URL intake 与活动任务幂等；后台派生子页面任务；扩展后台领取、续租、回传；授权撤销/过期、管理员取消、失败计数和批次状态；SPA History 路由观察与授权 frontier；真实 MySQL 8 并发领取/租约/重试/任务幂等集成；合成双 origin Chromium E2E；只读生产验收脚本；扩展 Service Worker 编排测试。
+- PR #177 的扩展编排测试使用实际 `background.js`，通过确定性的 Chrome/Portal API mock 检查页面领取、导航、续租、证据回传和领取下一任务。它是集成测试，不应标记为真实浏览器扩展登录态验收。
+- **尚未生产验收：** 真实 Chrome 扩展安装、管理员登录态、真实授权双站点采集、生产 MySQL 队列记录、页面/交互/素材证据与目标站点差异复验、VPS 备份回滚和健康检查。
+- **阶段门禁不变：** 上述生产验收未全部通过前，不开始宠物中心完整复刻开发。
