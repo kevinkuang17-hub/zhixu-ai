@@ -106,13 +106,19 @@ def origin(url: str) -> str:
 
 
 def allowed_url(url: str, allowed_origins: set[str], path_prefixes: tuple[str, ...]) -> bool:
+    """Validate origin and effective path, including client-side hash-router routes."""
     try:
-        clean = normalize_url(url)
+        clean = normalize_discovery_url(url)
     except ValueError:
         return False
     if origin(clean) not in allowed_origins:
         return False
-    path = urlparse(clean).path or "/"
+    parsed = urlparse(clean)
+    path = parsed.path or "/"
+    fragment = parsed.fragment or ""
+    route_fragment = fragment[1:] if fragment.startswith("!/") else fragment
+    if route_fragment.startswith("/"):
+        path = urlparse(route_fragment).path or "/"
     if PATH_ID_RE.search(path):
         return False
     return not path_prefixes or any(
@@ -229,7 +235,7 @@ def _load_capture_checkpoint(path, expected_scope, allow, prefixes, max_pages, m
             if len(visited) >= max_pages:
                 break
             try:
-                url = normalize_url(value)
+                url = normalize_discovery_url(value)
             except (TypeError, ValueError):
                 continue
             if allowed_url(url, allow, prefixes):
@@ -240,9 +246,9 @@ def _load_capture_checkpoint(path, expected_scope, allow, prefixes, max_pages, m
             if not isinstance(item, (list, tuple)) or len(item) != 3:
                 continue
             try:
-                url = normalize_url(item[0])
+                url = normalize_discovery_url(item[0])
                 depth = int(item[1])
-                parent = normalize_url(item[2]) if item[2] else ""
+                parent = normalize_discovery_url(item[2]) if item[2] else ""
             except (TypeError, ValueError):
                 continue
             if (
