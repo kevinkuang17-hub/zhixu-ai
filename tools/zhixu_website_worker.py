@@ -681,6 +681,26 @@ def ingest_manifest(engine, job, worker_id, attempt_dir: Path, manifest: dict):
     return manifest_key, usable_count, incomplete_count
 
 
+def classify_capture_failure(records):
+    """Return a stable, actionable failure code without weakening page-quality checks."""
+    records = [item for item in (records or []) if isinstance(item, dict)]
+    statuses = {str(item.get("access_status") or "unknown") for item in records}
+    if statuses == {"robots_disallowed"}:
+        return "robots_disallowed"
+    if statuses == {"http_error"}:
+        codes = {str(item.get("http_status") or "") for item in records}
+        if codes and codes <= {"404", "410"}:
+            return "page_not_found"
+        return "http_error"
+    if statuses == {"authentication_required"}:
+        return "authentication_required"
+    if statuses and statuses <= {"capture_incomplete", "captured"}:
+        return "capture_incomplete"
+    if statuses == {"capture_failed"}:
+        return "capture_failed"
+    return "capture_quality_too_low"
+
+
 def _finalize(engine, job, worker_id, status, *, manifest_key=None,
               progress_completed=None, error_code=None, error_summary=""):
     now = local_now()
@@ -2026,7 +2046,7 @@ def run_job(engine, job, worker_id, artifact_root: Path):
                 engine, job, worker_id, "failed",
                 manifest_key=manifest_key,
                 progress_completed=processed_count,
-                error_code="capture_quality_too_low",
+                error_code=classify_capture_failure(manifest.get("records") or []),
                 error_summary=failure_summary,
             )
             return
