@@ -247,6 +247,31 @@ class ReferenceSiteCaptureSafetyTests(unittest.TestCase):
             with self.subTest(item=item):
                 self.assertFalse(CAPTURE.classify_interaction(item)[0])
 
+    def test_interaction_coverage_separates_attempted_skipped_and_limit_capped_candidates(self):
+        summary = CAPTURE._interaction_coverage_summary([
+            {
+                "interaction_inventory": [
+                    {"safe_to_probe": True, "probe_result": "captured"},
+                    {"safe_to_probe": True, "probe_result": "not_visible_or_disabled"},
+                    {"safe_to_probe": True, "probe_result": "disabled_by_job_policy"},
+                    {"safe_to_probe": True},
+                    {"safe_to_probe": False},
+                ],
+                "captured_states": [{"state_key": "one"}],
+                "interaction_probe_summary": {
+                    "enabled": True, "safe_candidate_count": 4,
+                    "attempted": 1, "captured": 1, "failed": 0, "skipped": 2,
+                    "limit_reached": True,
+                },
+            }
+        ])
+        self.assertEqual(1, summary["attempted_candidates"])
+        self.assertEqual(2, summary["skipped_candidates"])
+        self.assertEqual(1, summary["unattempted_safe_candidates"])
+        self.assertEqual(1, summary["pages_at_probe_limit"])
+        self.assertEqual(0.25, summary["probe_coverage_ratio"])
+        self.assertEqual(1.0, summary["state_capture_ratio"])
+
     def test_interaction_classifier_rejects_ambiguous_pet_and_shop_actions(self):
         unsafe = [
             {"tag": "button", "label": "宠物商城"},
