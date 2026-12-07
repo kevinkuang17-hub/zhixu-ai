@@ -1702,7 +1702,7 @@ def _is_html_document_content_type(content_type: str) -> bool:
 def _looks_like_source_payload(value: str) -> bool:
     """Detect a source-code dump rendered as page text, without treating ordinary prose as code."""
     sample = str(value or "")[:12000]
-    if len(sample) < 240:
+    if len(sample) < 160:
         return False
     signals = (
         r"\b(?:const|let|var)\s+[$\w]+\s*=",
