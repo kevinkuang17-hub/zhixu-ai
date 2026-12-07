@@ -2422,6 +2422,46 @@ async def _page_inventory(
     observed["structural_understanding"] = _derive_structural_understanding(observed, url)
     return observed
 
+def _build_asset_inventory(records):
+    """Aggregate unique, URL-addressable assets across captured pages."""
+    inventory = {}
+    seen_urls = set()
+    seen_type_urls = set()
+    total_references = 0
+    for record in records:
+        if not isinstance(record, dict) or record.get("access_status") not in ("captured", "capture_incomplete"):
+            continue
+        for asset in record.get("asset_metadata") or []:
+            if not isinstance(asset, dict):
+                continue
+            url = str(asset.get("url") or "").strip()
+            if not url:
+                continue
+            asset_type = str(asset.get("asset_type") or "other")[:40]
+            total_references += 1
+            seen_urls.add(url)
+            typed_key = (asset_type, url)
+            if typed_key in seen_type_urls:
+                continue
+            seen_type_urls.add(typed_key)
+            entry = inventory.setdefault(asset_type, {"count": 0, "examples": []})
+            entry["count"] += 1
+            if len(entry["examples"]) < 12:
+                entry["examples"].append({
+                    "url": url,
+                    "extension": asset.get("extension", ""),
+                    "width": asset.get("width", 0),
+                    "height": asset.get("height", 0),
+                    "alt": asset.get("alt", ""),
+                })
+    return inventory, {
+        "unique_asset_count": len(seen_urls),
+        "type_count": len(inventory),
+        "total_references": total_references,
+        "duplicate_reference_count": max(0, total_references - len(seen_urls)),
+    }
+
+
 async def collect(args):
     try:
         from playwright.async_api import async_playwright
@@ -2993,22 +3033,7 @@ async def collect(args):
             })
         item["template_group"] = signature
 
-    asset_inventory = {}
-    for item in records:
-        if item.get("access_status") not in ("captured", "capture_incomplete"):
-            continue
-        for asset in item.get("asset_metadata") or []:
-            asset_type = asset.get("asset_type") or "other"
-            entry = asset_inventory.setdefault(asset_type, {"count": 0, "examples": []})
-            entry["count"] += 1
-            if len(entry["examples"]) < 12:
-                entry["examples"].append({
-                    "url": asset.get("url", ""),
-                    "extension": asset.get("extension", ""),
-                    "width": asset.get("width", 0),
-                    "height": asset.get("height", 0),
-                    "alt": asset.get("alt", ""),
-                })
+    asset_inventory, asset_summary = _build_asset_inventory(records)
 
     detected_modules = {}
     for item in records:
@@ -3044,10 +3069,7 @@ async def collect(args):
             "remaining_queue_at_manifest": len(queue),
         },
         "asset_inventory": asset_inventory,
-        "asset_summary": {
-            "unique_asset_count": sum(group["count"] for group in asset_inventory.values()),
-            "type_count": len(asset_inventory),
-        },
+        "asset_summary": asset_summary,
         "asset_component_summary": _asset_component_summary(records),
         "template_groups": template_groups,
         "template_summary": {
