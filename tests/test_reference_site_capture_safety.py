@@ -450,6 +450,33 @@ class ReferenceSiteCaptureSafetyTests(unittest.TestCase):
         self.assertEqual([], diff["changed"][0]["added_states"])
         self.assertEqual([], diff["changed"][0]["removed_states"])
 
+    def test_manifest_state_diff_detects_dialog_content_but_ignores_volatile_url(self):
+        base_record = {
+            "source_url": "https://example.test/pet",
+            "title": "Pet", "sections": [], "controls": [], "links": [],
+            "asset_metadata": [],
+        }
+        old = {"records": [{
+            **base_record,
+            "captured_states": [{
+                "state_key": "dialog-shop", "state_label": "商城弹窗",
+                "url": "https://example.test/pet?session=old",
+                "dialogs": [{"heading": "宠物商城", "text_preview": "商品列表 A"}],
+            }],
+        }]}
+        new = {"records": [{
+            **base_record,
+            "captured_states": [{
+                "state_key": "dialog-shop", "state_label": "商城弹窗",
+                "url": "https://example.test/pet?session=new",
+                "dialogs": [{"heading": "宠物商城", "text_preview": "商品列表 B"}],
+            }],
+        }]}
+        diff = CAPTURE.compare_manifests(new, old)
+        self.assertEqual(1, diff["summary"]["changed"])
+        self.assertEqual(1, diff["summary"]["states_changed"])
+        self.assertEqual(["dialog-shop"], diff["changed"][0]["changed_states"])
+
     def test_manifest_diff_detects_asset_moved_between_semantic_components(self):
         previous = {"records": [{
             "source_url": "https://example.test/catalog",
