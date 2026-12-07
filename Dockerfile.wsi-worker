@@ -20,5 +20,8 @@ RUN useradd --create-home --uid 10001 --shell /usr/sbin/nologin zhixu \
     && mkdir -p /data/wsi \
     # Deployment staging uses umask 077; COPY can therefore preserve root-only source modes.
     # The non-root worker must own the complete application tree to import its modules.
+    # umask 077 can leave staged source files at 0600 and directories at 0700.
+    # chown alone does not grant the worker read/traverse bits; normalize modes first.
+    && chmod -R a+rX /app \
     && chown -R zhixu:zhixu /app /home/zhixu /data/wsi
 CMD ["sh", "-c", "mkdir -p \"$WSI_ARTIFACT_DIR\" && chown zhixu:zhixu \"$WSI_ARTIFACT_DIR\" && exec gosu zhixu python -m tools.zhixu_website_worker"]
