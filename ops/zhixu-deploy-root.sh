@@ -193,52 +193,83 @@ mkdir -p "$APP_DIR/static/updates/windows" "$APP_DIR/static/updates/chrome" "$AP
 # The release manifest verifier expects one current artifact of each managed type.
 # Remove only versioned release files after the runtime backup above; preserve unrelated files.
 python3 - "$INCOMING/assets" "$APP_DIR/static/updates" "$APP_DIR/static/downloads" <<'PY'
-import fnmatch, pathlib, shutil, sys
+import json, pathlib, shutil, sys
 assets, updates, downloads = map(pathlib.Path, sys.argv[1:])
-win_src, chrome_src = assets / "windows", assets / "chrome"
-win_dst, chrome_dst, download_dst = updates / "windows", updates / "chrome", downloads
-for directory in (win_src, chrome_src, win_dst, chrome_dst, download_dst):
-    if not directory.is_dir() or directory.is_symlink():
-        raise SystemExit(f"release directory missing or unsafe: {directory}")
-# Clear only managed release artifacts. Do not touch unrelated user files.
-patterns = {
-    win_dst: ("ZhixuAI-Setup-*-x64.exe", "ZhixuAI-Setup-*-x64.exe.blockmap",
-              "ZhixuAI-Setup-*-x64.exe.sha256", "latest.yml"),
-    chrome_dst: ("zhixu-ai-chrome-extension-v*.zip",
-                 "zhixu-ai-website-intelligence-extension-v*.zip"),
-    download_dst: ("zhixu-ai-chrome-extension-v*.zip",
-                   "zhixu-ai-website-intelligence-extension-v*.zip"),
+manifest = json.loads((assets / "release.json").read_text(encoding="utf-8"))
+win_info = manifest["windows"]
+chrome_info = manifest["chrome"]
+wsi_info = manifest["website_intelligence"]
+sources = {
+    "windows": assets / "windows",
+    "chrome": assets / "chrome",
 }
-for directory, globs in patterns.items():
+destinations = {
+    "windows": updates / "windows",
+    "chrome": updates / "chrome",
+}
+for key, path in {**sources, **destinations, "downloads": downloads}.items():
+    if not path.is_dir() or path.is_symlink():
+        raise SystemExit(f"release directory missing or unsafe ({key}): {path}")
+managed = {
+    destinations["windows"]: ("ZhixuAI-Setup-*-x64.exe", "ZhixuAI-Setup-*-x64.exe.blockmap",
+                              "ZhixuAI-Setup-*-x64.exe.sha256", "latest.yml", "SHA256SUMS.txt"),
+    destinations["chrome"]: ("zhixu-ai-chrome-extension-v*.zip",
+                              "zhixu-ai-website-intelligence-extension-v*.zip", "SHA256SUMS.txt"),
+    downloads: ("zhixu-ai-chrome-extension-v*.zip",
+                "zhixu-ai-website-intelligence-extension-v*.zip"),
+}
+import fnmatch
+for directory, patterns in managed.items():
     for item in directory.iterdir():
-        if item.is_file() and not item.is_symlink() and any(fnmatch.fnmatchcase(item.name, p) for p in globs):
+        if item.is_file() and not item.is_symlink() and any(fnmatch.fnmatchcase(item.name, p) for p in patterns):
             item.unlink()
 shutil.copy2(assets / "release.json", updates / "release.json")
-def copy_matching(source, destination, globs):
-    copied = []
-    for item in source.iterdir():
-        if item.is_file() and not item.is_symlink() and any(fnmatch.fnmatchcase(item.name, p) for p in globs):
-            shutil.copy2(item, destination / item.name)
-            copied.append(item.name)
-    return copied
-windows = copy_matching(win_src, win_dst, ("*.exe", "*.blockmap", "latest.yml", "*.sha256"))
-chrome = copy_matching(chrome_src, chrome_dst, ("*.zip",))
-copy_matching(chrome_src, download_dst, ("*.zip",))
-installers = sorted(p.name for p in win_dst.glob("ZhixuAI-Setup-*-x64.exe") if p.is_file())
-if len(installers) != 1:
-    raise SystemExit(f"expected exactly one deployed Windows installer, found {len(installers)}: {installers}")
-if not (win_dst / "latest.yml").is_file():
-    raise SystemExit("deployed Windows latest.yml missing")
-if len([x for x in chrome if x.startswith("zhixu-ai-chrome-extension-")]) != 1:
-    raise SystemExit(f"expected exactly one grading extension ZIP, copied: {chrome}")
-if len([x for x in chrome if x.startswith("zhixu-ai-website-intelligence-extension-")]) != 1:
-    raise SystemExit(f"expected exactly one Website Intelligence extension ZIP, copied: {chrome}")
-print("DEPLOYED WINDOWS:", installers[0])
-print("DEPLOYED WINDOWS FILES:", windows)
-print("DEPLOYED CHROME FILES:", chrome)
+def copy_named(source, destination, name):
+    src = source / name
+    if not src.is_file() or src.is_symlink():
+        raise SystemExit(f"release artifact missing or unsafe: {src}")
+    shutil.copy2(src, destination / name)
+    return destination / name
+win_name = win_info["file"]
+chrome_name = chrome_info["file"]
+wsi_name = wsi_info["file"]
+for name in (win_name, win_name + ".blockmap", win_name + ".sha256", "latest.yml"):
+    copy_named(sources["windows"], destinations["windows"], name)
+for name in (chrome_name, wsi_name):
+    copy_named(sources["chrome"], destinations["chrome"], name)
+    copy_named(sources["chrome"], downloads, name)
+# Assert exact manifest-declared files at their final absolute destinations.
+expected = {
+    "windows": destinations["windows"] / win_name,
+    "chrome": destinations["chrome"] / chrome_name,
+    "website_intelligence": destinations["chrome"] / wsi_name,
+}
+for label, path in expected.items():
+    if not path.is_file() or path.is_symlink() or path.stat().st_size <= 0:
+        raise SystemExit(f"final release artifact missing/invalid ({label}): {path}")
+actual_installers = sorted(p.name for p in destinations["windows"].glob("ZhixuAI-Setup-*-x64.exe") if p.is_file())
+if actual_installers != [win_name]:
+    raise SystemExit(f"Windows installer directory is ambiguous: {actual_installers}; expected {[win_name]}")
+print("RELEASE_ASSET_ROOT:", assets.resolve())
+print("RELEASE_UPDATE_ROOT:", updates.resolve())
+print("FINAL_WINDOWS_FILES:", sorted(p.name for p in destinations["windows"].iterdir() if p.is_file()))
+print("FINAL_CHROME_FILES:", sorted(p.name for p in destinations["chrome"].iterdir() if p.is_file()))
+print("FINAL_DOWNLOAD_FILES:", sorted(p.name for p in downloads.iterdir() if p.is_file() and p.name in (chrome_name, wsi_name)))
 PY
 
 log "校验部署目录中的最终发布文件"
+python3 - "$APP_DIR/static/updates" <<'PY'
+import pathlib, sys
+root = pathlib.Path(sys.argv[1]).resolve()
+windows = root / "windows"
+chrome = root / "chrome"
+for label, path in (("windows", windows), ("chrome", chrome)):
+    print(f"VERIFY_{label.upper()}_DIR:", path, "exists=", path.is_dir(), "real=", path.resolve())
+    if not path.is_dir():
+        raise SystemExit(f"release destination missing: {path}")
+print("VERIFY_WINDOWS_INSTALLERS:", sorted(p.name for p in windows.glob("ZhixuAI-Setup-*-x64.exe")))
+print("VERIFY_CHROME_ZIPS:", sorted(p.name for p in chrome.glob("*.zip")))
+PY
 python3 "$APP_DIR/tools/release_manifest.py" "$APP_DIR/static/updates" --verify
 
 log "确保 MySQL 凭据已生成且不会使用 SQLite"
