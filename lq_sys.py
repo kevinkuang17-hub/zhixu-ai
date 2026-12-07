@@ -10532,8 +10532,6 @@ def website_intelligence_browser_capture_api():
     if request.content_length and request.content_length > 512 * 1024:
         return jsonify(ok=False, error='capture_payload_too_large'), 413
     data = request.get_json(silent=True) or {}
-    if data.get('demo_data_confirmed') is not True:
-        return jsonify(ok=False, error='demo_data_confirmation_required'), 400
     if data.get('authorization_confirmed') is not True:
         return jsonify(ok=False, error='authorization_confirmation_required'), 400
     page = data.get('page')
@@ -10719,7 +10717,7 @@ def website_intelligence_browser_capture_api():
         target_id=target.id, created_by_id=current_user.id,
         start_url=source_url, path_prefixes_json=json.dumps(prefixes, ensure_ascii=False),
         max_pages=1, max_depth=0, probe_interactions=False,
-        screenshots_enabled=False, demo_data_confirmed=True,
+        screenshots_enabled=False, demo_data_confirmed=False,
         status='succeeded', progress_total=1, progress_completed=1,
         attempt_count=0, worker_id='chrome-extension',
         manifest_key='mysql:browser-capture',
@@ -10798,7 +10796,7 @@ def website_intelligence_browser_capture_api():
                     path_prefixes_json=json.dumps(prefixes, ensure_ascii=False),
                     max_pages=context['max_pages'], max_depth=context['depth'] + 1,
                     probe_interactions=False, screenshots_enabled=False,
-                    demo_data_confirmed=True, capture_modules_json='["auto"]',
+                    demo_data_confirmed=False, capture_modules_json='["auto"]',
                     trigger_type='browser_extension', parent_job_id=row.id,
                     status='queued', progress_total=1, progress_completed=0,
                     attempt_count=0, created_at=now, updated_at=now,
