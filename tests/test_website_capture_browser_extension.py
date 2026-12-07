@@ -1847,5 +1847,14 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("页面队列由后台 MySQL 管理", popup)
         self.assertNotIn("state.queue_count", popup)
 
+
+    def test_wsi_worker_image_grants_non_root_user_access_to_source_tree(self):
+        dockerfile = (ROOT / "Dockerfile.wsi-worker").read_text(encoding="utf-8")
+        copy_index = dockerfile.index("COPY . /app")
+        ownership_index = dockerfile.index("chown -R zhixu:zhixu /app")
+        self.assertLess(copy_index, ownership_index)
+        self.assertIn("useradd --create-home --uid 10001", dockerfile)
+        self.assertIn("chown -R zhixu:zhixu /app /home/zhixu /data/wsi", dockerfile)
+
 if __name__ == "__main__":
     unittest.main()
