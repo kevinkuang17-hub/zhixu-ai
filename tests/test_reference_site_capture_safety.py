@@ -281,6 +281,28 @@ class ReferenceSiteCaptureSafetyTests(unittest.TestCase):
         self.assertEqual(1, summary["pagination_skipped"])
         self.assertEqual(1, summary["pagination_discovered_pages"])
 
+    def test_tab_probe_coverage_is_reported_separately_from_other_interactions(self):
+        summary = CAPTURE._interaction_coverage_summary([{
+            "interaction_inventory": [
+                {"safe_to_probe": True, "decision": "semantic_tab", "probe_result": "captured"},
+                {"safe_to_probe": True, "decision": "semantic_tab", "probe_result": "not_visible_or_disabled"},
+                {"safe_to_probe": True, "decision": "declared_ui_toggle", "toggle": "tab", "probe_result": "disabled_by_job_policy"},
+                {"safe_to_probe": True, "decision": "accessible_popup_trigger", "probe_result": "captured"},
+            ],
+            "captured_states": [
+                {"state_key": "tab-one", "trigger": {"decision": "semantic_tab"}}
+            ],
+            "interaction_probe_summary": {
+                "enabled": True, "attempted": 2, "captured": 2, "failed": 0,
+                "skipped": 2, "limit_reached": False,
+            },
+        }])
+        self.assertEqual(3, summary["tab_candidates"])
+        self.assertEqual(1, summary["tab_attempted"])
+        self.assertEqual(1, summary["tab_captured"])
+        self.assertEqual(2, summary["tab_skipped"])
+        self.assertEqual(1, summary["pages_with_tab_states"])
+
     def test_interaction_classifier_rejects_ambiguous_pet_and_shop_actions(self):
         unsafe = [
             {"tag": "button", "label": "宠物商城"},
