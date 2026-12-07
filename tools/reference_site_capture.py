@@ -1408,7 +1408,10 @@ def _asset_component_summary(records: list[dict]) -> dict:
     asset_type_counts = {}
     unique_assets = {}
     for record in records:
-        if not isinstance(record, dict) or record.get("access_status") not in ("captured", "capture_incomplete"):
+        if not isinstance(record, dict):
+            continue
+        access_status = record.get("access_status")
+        if access_status and access_status not in ("captured", "capture_incomplete"):
             continue
         page_url = str(record.get("source_url") or "")
         page_assets = record.get("asset_metadata") or []
