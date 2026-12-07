@@ -51,7 +51,7 @@ METADATA_FIELDS = (
     "spa_runtime", "layout_tree", "structural_understanding",
     "navigation_summary", "pagination_summary", "asset_summary", "asset_component_summary",
     "layout_signature", "template_group",
-    "scroll_capture", "interaction_inventory", "captured_states", "capture_scope",
+    "scroll_capture", "interaction_inventory", "interaction_probe_summary", "captured_states", "capture_scope",
     "readiness", "quality", "content_validation", "response_content_type", "network_resource_audit", "screenshot_reference", "screenshot_skipped_reason",
 )
 
