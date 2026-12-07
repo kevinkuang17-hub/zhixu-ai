@@ -418,6 +418,38 @@ class ReferenceSiteCaptureSafetyTests(unittest.TestCase):
         self.assertEqual(1, diff["summary"]["changed"])
         self.assertEqual("https://example.test/archive", diff["added"][0]["source_url"])
 
+    def test_manifest_diff_detects_changes_inside_same_captured_interaction_state(self):
+        previous = {"records": [{
+            "source_url": "https://example.test/pet",
+            "title": "Pet", "sections": [], "controls": [], "links": [],
+            "asset_metadata": [],
+            "captured_states": [{
+                "state_key": "tab-main",
+                "state_label": "宠物主页",
+                "trigger": {"decision": "semantic_tab", "label": "主页"},
+                "tabs": ["主页"], "tab_panels": [{"label": "主页", "text_length": 20}],
+                "headings": ["我的宠物"],
+            }],
+        }]}
+        current = {"records": [{
+            "source_url": "https://example.test/pet",
+            "title": "Pet", "sections": [], "controls": [], "links": [],
+            "asset_metadata": [],
+            "captured_states": [{
+                "state_key": "tab-main",
+                "state_label": "宠物主页",
+                "trigger": {"decision": "semantic_tab", "label": "主页"},
+                "tabs": ["主页"], "tab_panels": [{"label": "主页", "text_length": 75}],
+                "headings": ["我的宠物", "成长记录"],
+            }],
+        }]}
+        diff = CAPTURE.compare_manifests(current, previous)
+        self.assertEqual(1, diff["summary"]["changed"])
+        self.assertEqual(1, diff["summary"]["states_changed"])
+        self.assertEqual(["tab-main"], diff["changed"][0]["changed_states"])
+        self.assertEqual([], diff["changed"][0]["added_states"])
+        self.assertEqual([], diff["changed"][0]["removed_states"])
+
     def test_manifest_diff_detects_asset_moved_between_semantic_components(self):
         previous = {"records": [{
             "source_url": "https://example.test/catalog",
