@@ -29,9 +29,9 @@ DANGEROUS_ACTION = re.compile(
     r"upload|logout|sign.?out|authorize|confirm|start.?game|start.?challenge)", re.I
 )
 SAFE_ACTION_HINT = re.compile(
-    r"(详情|查看|更多|展开|收起|筛选|过滤|菜单|标签|图鉴|记录|预览|切换|"
-    r"宠物|商城|装扮|下一页|上一页|前一页|翻页|页码|"
-    r"tab|menu|filter|detail|more|expand|collapse|preview|next page|previous page|pagination)", re.I
+    r"(查看详情|更多详情|展开|收起|筛选|过滤|打开菜单|关闭菜单|预览|切换标签|"
+    r"下一页|上一页|前一页|翻页|页码|"
+    r"tab|filter|expand|collapse|preview|next page|previous page|pagination)", re.I
 )
 PAGINATION_HINT = re.compile(
     r"(下一页|上一页|前一页|翻页|页码|第\s*\d+\s*页|next page|previous page|pagination|page\s*\d+|^(next|prev|older|newer|[›»‹«])$)", re.I
@@ -383,6 +383,8 @@ def classify_interaction(item: dict) -> tuple[bool, str]:
         return False, "potential_business_side_effect"
     if toggle in ("modal", "collapse", "dropdown", "tab"):
         return True, "declared_ui_toggle"
+    if item.get("has_popup") and tag == "button":
+        return True, "accessible_popup_trigger"
     if PAGINATION_HINT.search(label) and tag in ("button", "a") and not item.get("inside_form"):
         return True, "read_only_pagination_navigation"
     if role == "tab":
@@ -391,7 +393,7 @@ def classify_interaction(item: dict) -> tuple[bool, str]:
         return False, "navigation_link_recorded_separately"
     if re.search(r"(?:PK|对战|挑战)", label, re.I) and not item.get("has_popup") and not item.get("controls"):
         return False, "game_action_manual_review"
-    if item.get("has_popup") or item.get("controls") or item.get("expanded") is not None:
+    if (item.get("controls") or item.get("expanded") is not None) and tag == "button":
         return True, "accessible_disclosure_control"
     if tag == "button" and SAFE_ACTION_HINT.search(label):
         return True, "allowlisted_read_only_label"
@@ -3066,6 +3068,7 @@ async def collect(args):
                       type:el.getAttribute('type'),disabled:!!el.disabled,
                       inside_form:!!el.closest('form'),
                       has_popup:!!el.getAttribute('aria-haspopup'),
+                      popup_type:el.getAttribute('aria-haspopup') || '',
                       controls:el.getAttribute('aria-controls'),
                       expanded:el.hasAttribute('aria-expanded') ? el.getAttribute('aria-expanded') : null,
                       toggle:el.getAttribute('data-bs-toggle') || el.getAttribute('data-toggle') || ''
@@ -3080,23 +3083,43 @@ async def collect(args):
                     inventory.append(candidate)
                 observed["interaction_inventory"] = redact_metadata(inventory)
                 observed["captured_states"] = []
-
+                probe_counts = {"attempted": 0, "captured": 0, "failed": 0, "skipped": 0}
+                safe_items = [item for item in inventory if item.get("safe_to_probe")]
                 if args.probe_interactions:
-                    safe_items = [item for item in inventory if item.get("safe_to_probe")]
                     for candidate in safe_items[:args.max_interactions]:
-                        locator = page.locator(
-                            '[data-zhixu-probe-id="%s"]' % candidate["probe_id"]
-                        )
                         try:
+                            # A prior probe may navigate/reload the document. Re-attach the
+                            # candidate marker by its bounded DOM index before every click.
+                            attached = await page.locator(INTERACTIVE_SELECTOR).evaluate_all(
+                                """(els, args) => {
+                                  const el = els[args.domIndex];
+                                  if (!el || !el.getClientRects().length) return false;
+                                  el.setAttribute('data-zhixu-probe-id', args.probeId);
+                                  return true;
+                                }""",
+                                {"domIndex": int(candidate.get("dom_index") or 0),
+                                 "probeId": candidate["probe_id"]},
+                            )
+                            if not attached:
+                                candidate["probe_result"] = "candidate_not_found_after_reload"
+                                probe_counts["skipped"] += 1
+                                continue
+                            locator = page.locator(
+                                '[data-zhixu-probe-id="%s"]' % candidate["probe_id"]
+                            )
                             if not await locator.is_visible() or not await locator.is_enabled():
                                 candidate["probe_result"] = "not_visible_or_disabled"
+                                probe_counts["skipped"] += 1
                                 continue
+                            probe_counts["attempted"] += 1
                             await locator.click(timeout=1500)
                             await page.wait_for_timeout(min(args.interaction_settle_ms, 1500))
                             current_url = normalize_discovery_url(page.url)
                             if not allowed_url(current_url, allow, prefixes):
                                 candidate["probe_result"] = "blocked_external_navigation"
+                                probe_counts["skipped"] += 1
                                 await page.goto(url, wait_until="domcontentloaded", timeout=args.timeout_ms)
+                                await page.wait_for_timeout(min(args.settle_ms, 1000))
                                 continue
                             if current_url != url and depth < args.max_depth and current_url not in visited:
                                 enqueue_discovered(current_url, depth + 1, url, "interaction")
@@ -3134,15 +3157,34 @@ async def collect(args):
                             state["url"] = redact_route_url(current_url)
                             observed["captured_states"].append(redact_metadata(state))
                             candidate["probe_result"] = "captured"
+                            probe_counts["captured"] += 1
                             await page.goto(url, wait_until="domcontentloaded", timeout=args.timeout_ms)
                             await page.wait_for_timeout(min(args.settle_ms, 1000))
                         except Exception as exc:
                             candidate["probe_result"] = f"failed:{type(exc).__name__}"
+                            probe_counts["failed"] += 1
                             try:
                                 await page.goto(url, wait_until="domcontentloaded", timeout=args.timeout_ms)
+                                await page.wait_for_timeout(min(args.settle_ms, 1000))
                             except Exception:
                                 pass
+                else:
+                    probe_counts["skipped"] = len(safe_items)
+                    for candidate in safe_items:
+                        candidate["probe_result"] = "disabled_by_job_policy"
 
+                observed["interaction_probe_summary"] = {
+                    "enabled": bool(args.probe_interactions),
+                    "candidate_count": len(inventory),
+                    "safe_candidate_count": len(safe_items),
+                    "limit": int(args.max_interactions),
+                    "attempted": probe_counts["attempted"],
+                    "captured": probe_counts["captured"],
+                    "failed": probe_counts["failed"],
+                    "skipped": probe_counts["skipped"],
+                    "limit_reached": bool(args.probe_interactions and len(safe_items) > args.max_interactions),
+                    "captured_state_count": len(observed["captured_states"]),
+                }
                 observed["interaction_inventory"] = redact_metadata(inventory)
                 discovered_links = observed.pop("_queue_links", [])
                 observed['selected_capture_modules'] = ['auto_detected_from_site_content']
