@@ -687,8 +687,9 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
             '"usable_pages": usable', '"incomplete_pages": incomplete',
             '"status_counts": status_counts', '"category_counts": category_counts',
             '"module_counts": module_counts', '"version_diff": diff',
-            'report_path = attempt_dir / "capture_report.json"',
+            "def persist_capture_artifacts(attempt_dir: Path, job: dict, manifest: dict)",
             'manifest["capture_report_file"] = "capture_report.json"',
+            '(attempt_dir / "capture_report.json").write_text(',
         ):
             self.assertIn(token, source)
 
@@ -1073,7 +1074,9 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
     def test_worker_persists_structural_quality_status_on_manifest_record(self):
         source = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")
         self.assertIn('record["access_status"] = access_status', source)
-        self.assertIn('if record["quality"]["level"] != "usable":', source)
+        self.assertIn("def _normalize_capture_record_status(record: dict)", source)
+        self.assertIn('if quality.get("level") != "usable":', source)
+        self.assertIn("access_status = _normalize_capture_record_status(record)", source)
 
     def test_structural_quality_preserves_existing_incomplete_finding(self):
         from tools.zhixu_website_worker import assess_page_structural_quality

@@ -29,9 +29,9 @@ DANGEROUS_ACTION = re.compile(
     r"upload|logout|sign.?out|authorize|confirm|start.?game|start.?challenge)", re.I
 )
 SAFE_ACTION_HINT = re.compile(
-    r"(详情|查看|更多|展开|收起|筛选|过滤|菜单|标签|图鉴|记录|预览|切换|"
-    r"宠物|商城|装扮|下一页|上一页|前一页|翻页|页码|"
-    r"tab|menu|filter|detail|more|expand|collapse|preview|next page|previous page|pagination)", re.I
+    r"(查看详情|更多详情|展开|收起|筛选|过滤|打开菜单|关闭菜单|预览|切换标签|"
+    r"下一页|上一页|前一页|翻页|页码|"
+    r"tab|filter|expand|collapse|preview|next page|previous page|pagination)", re.I
 )
 PAGINATION_HINT = re.compile(
     r"(下一页|上一页|前一页|翻页|页码|第\s*\d+\s*页|next page|previous page|pagination|page\s*\d+|^(next|prev|older|newer|[›»‹«])$)", re.I
@@ -39,7 +39,10 @@ PAGINATION_HINT = re.compile(
 INTERACTIVE_SELECTOR = (
     "button, [role='tab'], [aria-haspopup], [aria-controls], [aria-expanded], "
     "[data-bs-toggle='modal'], [data-bs-toggle='collapse'], "
-    "[data-bs-toggle='dropdown'], [data-bs-toggle='tab'], [data-toggle='modal']"
+    "[data-bs-toggle='dropdown'], [data-bs-toggle='tab'], [data-toggle='modal'], "
+    "nav[aria-label*='pagination' i] a, nav[aria-label*='pagination' i] button, "
+    "[class*='pagination' i] a, [class*='pagination' i] button, "
+    "[class*='pager' i] a, [class*='pager' i] button, a[rel='next'], a[rel='prev']"
 )
 
 
@@ -106,13 +109,19 @@ def origin(url: str) -> str:
 
 
 def allowed_url(url: str, allowed_origins: set[str], path_prefixes: tuple[str, ...]) -> bool:
+    """Validate origin and effective path, including client-side hash-router routes."""
     try:
-        clean = normalize_url(url)
+        clean = normalize_discovery_url(url)
     except ValueError:
         return False
     if origin(clean) not in allowed_origins:
         return False
-    path = urlparse(clean).path or "/"
+    parsed = urlparse(clean)
+    path = parsed.path or "/"
+    fragment = parsed.fragment or ""
+    route_fragment = fragment[1:] if fragment.startswith("!/") else fragment
+    if route_fragment.startswith("/"):
+        path = urlparse(route_fragment).path or "/"
     if PATH_ID_RE.search(path):
         return False
     return not path_prefixes or any(
@@ -229,7 +238,7 @@ def _load_capture_checkpoint(path, expected_scope, allow, prefixes, max_pages, m
             if len(visited) >= max_pages:
                 break
             try:
-                url = normalize_url(value)
+                url = normalize_discovery_url(value)
             except (TypeError, ValueError):
                 continue
             if allowed_url(url, allow, prefixes):
@@ -240,9 +249,9 @@ def _load_capture_checkpoint(path, expected_scope, allow, prefixes, max_pages, m
             if not isinstance(item, (list, tuple)) or len(item) != 3:
                 continue
             try:
-                url = normalize_url(item[0])
+                url = normalize_discovery_url(item[0])
                 depth = int(item[1])
-                parent = normalize_url(item[2]) if item[2] else ""
+                parent = normalize_discovery_url(item[2]) if item[2] else ""
             except (TypeError, ValueError):
                 continue
             if (
@@ -262,7 +271,7 @@ def _load_capture_checkpoint(path, expected_scope, allow, prefixes, max_pages, m
                 continue
             try:
                 raw_source = item.get("source_url")
-                source_url = normalize_url(raw_source)
+                source_url = normalize_discovery_url(raw_source)
             except (TypeError, ValueError):
                 continue
             if not allowed_url(source_url, allow, prefixes) or source_url in recorded_urls:
@@ -377,7 +386,13 @@ def classify_interaction(item: dict) -> tuple[bool, str]:
         return False, "potential_business_side_effect"
     if toggle in ("modal", "collapse", "dropdown", "tab"):
         return True, "declared_ui_toggle"
-    if PAGINATION_HINT.search(label) and tag in ("button", "a") and not item.get("inside_form"):
+    popup_type = str(item.get("popup_type") or "").strip().lower()
+    if item.get("has_popup") and tag == "button" and popup_type in ("", "true", "menu", "dialog", "listbox"):
+        return True, "accessible_popup_trigger"
+    if (
+        tag in ("button", "a") and not item.get("inside_form")
+        and (PAGINATION_HINT.search(label) or item.get("pagination_context"))
+    ):
         return True, "read_only_pagination_navigation"
     if role == "tab":
         return True, "semantic_tab"
@@ -385,7 +400,7 @@ def classify_interaction(item: dict) -> tuple[bool, str]:
         return False, "navigation_link_recorded_separately"
     if re.search(r"(?:PK|对战|挑战)", label, re.I) and not item.get("has_popup") and not item.get("controls"):
         return False, "game_action_manual_review"
-    if item.get("has_popup") or item.get("controls") or item.get("expanded") is not None:
+    if (item.get("controls") or item.get("expanded") is not None) and tag == "button":
         return True, "accessible_disclosure_control"
     if tag == "button" and SAFE_ACTION_HINT.search(label):
         return True, "allowlisted_read_only_label"
@@ -425,6 +440,34 @@ def _asset_component_signatures(record: dict) -> list[dict]:
     )[:100]
 
 
+def _captured_state_signatures(record: dict) -> dict:
+    """Build stable, bounded signatures for observed UI states, excluding screenshots and volatile URLs."""
+    result = {}
+    for index, state in enumerate(record.get("captured_states") or []):
+        if not isinstance(state, dict):
+            continue
+        state_key = str(state.get("state_key") or f"state-{index}")[:80]
+        projection = {
+            "state_label": str(state.get("state_label") or "")[:120],
+            "trigger": state.get("trigger") if isinstance(state.get("trigger"), dict) else {},
+            "headings": [str(item)[:160] for item in (state.get("headings") or [])[:40]],
+            "tabs": [str(item)[:120] for item in (state.get("tabs") or [])[:30]],
+            "expanded": [str(item)[:120] for item in (state.get("expanded") or [])[:30]],
+            "tab_panels": state.get("tab_panels") if isinstance(state.get("tab_panels"), list) else [],
+            "dialogs": state.get("dialogs") if isinstance(state.get("dialogs"), list) else [],
+            "popup_panels": state.get("popup_panels") if isinstance(state.get("popup_panels"), list) else [],
+            "pagination": state.get("pagination") if isinstance(state.get("pagination"), dict) else {},
+            "links": [
+                {"label": str(item.get("label") or "")[:120],
+                 "path": urlparse(str(item.get("href") or "")).path[:300]}
+                for item in (state.get("links") or [])[:60] if isinstance(item, dict)
+            ],
+        }
+        encoded = json.dumps(projection, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        result[state_key] = hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+    return result
+
+
 def _fingerprint(record: dict) -> str:
     projection = {
         "title": record.get("title"),
@@ -447,7 +490,7 @@ def _fingerprint(record: dict) -> str:
         ),
         "asset_components": _asset_component_signatures(record),
         "layout_signature": _layout_signature(record),
-        "states": sorted(state.get("state_key", "") for state in record.get("captured_states", [])),
+        "states": _captured_state_signatures(record),
     }
     return hashlib.sha256(
         json.dumps(projection, ensure_ascii=False, sort_keys=True).encode("utf-8")
@@ -480,9 +523,17 @@ def compare_manifests(current: dict, previous: dict) -> dict:
             }
             old_layout_signature = _layout_signature(old[url])
             new_layout_signature = _layout_signature(new[url])
+            old_states = _captured_state_signatures(old[url])
+            new_states = _captured_state_signatures(new[url])
             changed.append({
                 "source_url": url, "change": "changed",
                 "layout_changed": old_layout_signature != new_layout_signature,
+                "added_states": sorted(set(new_states) - set(old_states)),
+                "removed_states": sorted(set(old_states) - set(new_states)),
+                "changed_states": sorted(
+                    key for key in set(old_states) & set(new_states)
+                    if old_states[key] != new_states[key]
+                ),
                 "old_layout_signature": old_layout_signature,
                 "new_layout_signature": new_layout_signature,
                 "added_controls": sorted(x for x in new_controls - old_controls if x),
@@ -506,6 +557,9 @@ def compare_manifests(current: dict, previous: dict) -> dict:
             "added": len(added), "removed": len(removed),
             "changed": len(changed), "unchanged": len(unchanged),
             "layout_changed": sum(1 for item in changed if item.get("layout_changed")),
+            "states_added": sum(len(item.get("added_states") or []) for item in changed),
+            "states_removed": sum(len(item.get("removed_states") or []) for item in changed),
+            "states_changed": sum(len(item.get("changed_states") or []) for item in changed),
         },
         "added": added, "removed": removed, "changed": changed, "unchanged": unchanged,
     }
@@ -963,6 +1017,14 @@ def generate_feature_gap_tasks(
 
     fields = ("headings", "sections", "navigation", "controls", "assets", "modules")
     tasks = []
+
+    def bounded_evidence_count(detail, key):
+        try:
+            value = int(detail.get(key) or 0)
+        except (TypeError, ValueError, OverflowError):
+            return 0
+        return max(0, min(value, 1_000_000))
+
     for page in comparison_report.get("pages", []):
         if not isinstance(page, dict):
             continue
@@ -1058,6 +1120,20 @@ def generate_feature_gap_tasks(
                     and len((page.get("feature_gaps", {}).get(field, {}).get("missing", []) or [])) > 25
                 ),
             }
+            if field in fields:
+                dimension = page.get("feature_gaps", {}).get(field, {})
+                if not isinstance(dimension, dict):
+                    dimension = {}
+                task_evidence["comparison_dimension"] = {
+                    "field": field,
+                    "source_count": bounded_evidence_count(dimension, "source_count"),
+                    "matched_count": bounded_evidence_count(dimension, "matched_count"),
+                    "missing_count": len(
+                        dimension.get("missing", [])
+                        if isinstance(dimension.get("missing"), list) else []
+                    ),
+                    "expected_features": action["expected"],
+                }
             if field == "assets":
                 task_evidence["asset_component_evidence"] = action.get("component_evidence") or []
             tasks.append({
@@ -1208,6 +1284,31 @@ async def _state_snapshot(page, label: str, state_key: str) -> dict:
           x:Math.round(r.x),y:Math.round(r.y),width:Math.round(r.width),height:Math.round(r.height)
         }; })()
       }));
+      const controlledPopupIds = [...document.querySelectorAll('[aria-controls]')]
+        .filter(visible)
+        .flatMap(el => String(el.getAttribute('aria-controls') || '').split(/\\s+/))
+        .filter(Boolean);
+      const controlledPopups = controlledPopupIds
+        .map(id => document.getElementById(id))
+        .filter(el => el && visible(el));
+      const popupSelectors = [
+        '[role="menu"]', '[role="listbox"]', '[role="tree"]',
+        '[role="tooltip"]', '[data-radix-popper-content-wrapper]',
+        '[data-headlessui-state~="open"]', '[data-state="open"]'
+      ].join(',');
+      const popupPanels = [...new Set([
+        ...controlledPopups,
+        ...document.querySelectorAll(popupSelectors)
+      ])].filter(visible).slice(0, 30).map(el => ({
+        role: el.getAttribute('role') || '',
+        label: (el.getAttribute('aria-label') || el.getAttribute('aria-labelledby') || '').slice(0,120),
+        heading: text(el.querySelector('h1,h2,h3,h4,[role="heading"]')),
+        text_preview: (el.innerText || '').replace(/\\s+/g, ' ').trim().slice(0,500),
+        control_count: el.querySelectorAll('button,[role="button"],[role="menuitem"],[role="option"],a[href]').length,
+        bounds: (() => { const r=el.getBoundingClientRect(); return {
+          x:Math.round(r.x),y:Math.round(r.y),width:Math.round(r.width),height:Math.round(r.height)
+        }; })()
+      }));
       const tabs = [...document.querySelectorAll('[role="tab"][aria-selected="true"]')]
         .filter(visible).map(text).slice(0, 30);
       const expanded = [...document.querySelectorAll('[aria-expanded="true"]')]
@@ -1223,8 +1324,36 @@ async def _state_snapshot(page, label: str, state_key: str) -> dict:
       const headings = [...document.querySelectorAll('h1,h2,h3,[role="heading"]')]
         .filter(visible).map(el => text(el)).filter(Boolean).slice(0, 100);
       const links = [...document.querySelectorAll('a[href]')].filter(visible).slice(0,100).map(a => ({href:a.href,label:text(a)}));
+      const paginationRoots = [...document.querySelectorAll(
+        'nav[aria-label*="pag" i],[role="navigation"][aria-label*="pag" i],'
+        + '[aria-label*="pagination" i],[data-pagination]'
+      )].filter(visible);
+      const paginationControls = [...document.querySelectorAll(
+        '[aria-current="page"],[rel="next"],[rel="prev"],'
+        + 'button[aria-label*="next" i],button[aria-label*="previous" i],'
+        + 'a[aria-label*="next" i],a[aria-label*="previous" i],'
+        + '[data-testid*="pagination" i]'
+      )].filter(visible).slice(0,60).map(el => ({
+        tag:el.tagName.toLowerCase(),role:el.getAttribute('role') || '',
+        label:text(el),href:el.href || '',
+        current:el.getAttribute('aria-current') || '',
+        disabled:!!el.disabled || el.getAttribute('aria-disabled') === 'true',
+        rel:el.getAttribute('rel') || ''
+      }));
+      const pagination = {
+        root_count:paginationRoots.length,
+        roots:paginationRoots.slice(0,12).map(el => ({
+          label:(el.getAttribute('aria-label') || '').slice(0,120),
+          text:(el.innerText || '').replace(/\\s+/g,' ').trim().slice(0,300),
+          bounds:(() => { const r=el.getBoundingClientRect(); return {
+            x:Math.round(r.x),y:Math.round(r.y),width:Math.round(r.width),height:Math.round(r.height)
+          }; })()
+        })),
+        current_pages:paginationControls.filter(item => item.current === 'page'),
+        controls:paginationControls
+      };
       return {state_label:label,state_key:stateKey,url:location.href,
-        dialogs,tabs,tab_panels:tabPanels,expanded,headings,links};
+        dialogs,popup_panels:popupPanels,tabs,tab_panels:tabPanels,expanded,headings,links,pagination};
     }""", {"label": label, "stateKey": state_key})
 
 
@@ -1400,26 +1529,43 @@ def _detect_authentication_wall(
 
 
 def _asset_component_summary(records: list[dict]) -> dict:
-    """Summarize which semantic page components reference each discovered asset."""
+    """Summarize asset-to-component links with separate reference and unique-asset metrics."""
     component_index = {}
-    asset_count = associated_asset_count = unassociated_asset_count = 0
+    component_asset_keys = set()
+    asset_reference_count = associated_reference_count = 0
+    assets_without_url_count = 0
     asset_type_counts = {}
+    unique_assets = {}
     for record in records:
         if not isinstance(record, dict):
             continue
+        access_status = record.get("access_status")
+        if access_status and access_status not in ("captured", "capture_incomplete"):
+            continue
         page_url = str(record.get("source_url") or "")
         page_assets = record.get("asset_metadata") or []
-        for asset in page_assets:
+        if not isinstance(page_assets, list):
+            continue
+        for asset_index, asset in enumerate(page_assets):
             if not isinstance(asset, dict):
                 continue
-            asset_count += 1
+            asset_reference_count += 1
             asset_type = str(asset.get("asset_type") or "other")[:40]
             asset_type_counts[asset_type] = asset_type_counts.get(asset_type, 0) + 1
+            asset_url = str(asset.get("url") or "").strip()
+            if not asset_url:
+                assets_without_url_count += 1
             refs = [ref for ref in (asset.get("component_refs") or []) if isinstance(ref, dict)]
             if refs:
-                associated_asset_count += 1
-            else:
-                unassociated_asset_count += 1
+                associated_reference_count += 1
+            identity = asset_url or f"__missing_url__:{page_url}:{asset_index}"
+            if asset_url:
+                unique_entry = unique_assets.setdefault(identity, {
+                    "asset_type": asset_type, "associated": False,
+                })
+                if refs:
+                    unique_entry["associated"] = True
+
             for ref in refs[:12]:
                 component_id = str(ref.get("component_id") or "")[:80]
                 if not component_id:
@@ -1438,27 +1584,40 @@ def _asset_component_summary(records: list[dict]) -> dict:
                     "component_heading": str(ref.get("component_heading") or "")[:120],
                     "asset_count": 0, "reference_count": 0, "asset_types": {},
                 })
-                entry["asset_count"] += 1
-                try:
-                    entry["reference_count"] += max(1, min(1000, int(ref.get("reference_count") or 1)))
-                except (TypeError, ValueError, OverflowError):
-                    entry["reference_count"] += 1
-                entry["asset_types"][asset_type] = entry["asset_types"].get(asset_type, 0) + 1
+                association_key = (page_url, identity, component_id)
+                if association_key not in component_asset_keys:
+                    component_asset_keys.add(association_key)
+                    entry["asset_count"] += 1
+                    entry["asset_types"][asset_type] = entry["asset_types"].get(asset_type, 0) + 1
+                    try:
+                        entry["reference_count"] += max(1, min(1000, int(ref.get("reference_count") or 1)))
+                    except (TypeError, ValueError, OverflowError):
+                        entry["reference_count"] += 1
+
+    unique_asset_count = len(unique_assets)
+    associated_unique_asset_count = sum(bool(item["associated"]) for item in unique_assets.values())
+    unassociated_unique_asset_count = unique_asset_count - associated_unique_asset_count
     components = sorted(
         component_index.values(),
         key=lambda item: (-item["asset_count"], item["source_url"], item["component_id"]),
     )
     return {
         "page_count": len(records),
-        "asset_count": asset_count,
-        "associated_asset_count": associated_asset_count,
-        "unassociated_asset_count": unassociated_asset_count,
-        "association_rate": round(associated_asset_count / asset_count, 4) if asset_count else 0,
+        # Legacy reference counters are retained for existing report consumers.
+        "asset_count": asset_reference_count,
+        "associated_asset_count": associated_reference_count,
+        "unassociated_asset_count": asset_reference_count - associated_reference_count,
+        "association_rate": round(associated_reference_count / asset_reference_count, 4) if asset_reference_count else 0,
+        "asset_reference_count": asset_reference_count,
+        "assets_without_url_count": assets_without_url_count,
+        "unique_asset_count": unique_asset_count,
+        "associated_unique_asset_count": associated_unique_asset_count,
+        "unassociated_unique_asset_count": unassociated_unique_asset_count,
+        "unique_association_rate": round(associated_unique_asset_count / unique_asset_count, 4) if unique_asset_count else 0,
         "component_count": len(component_index),
         "asset_type_counts": asset_type_counts,
         "components": components[:100],
     }
-
 
 def _spa_runtime_summary(records: list[dict]) -> dict:
     """Aggregate observed client-rendering and routing hints without assuming a framework."""
@@ -1505,39 +1664,127 @@ def _authentication_coverage_summary(records: list[dict]) -> dict:
 
 
 def _interaction_coverage_summary(records: list[dict]) -> dict:
-    """Aggregate safe interaction inventory and captured dynamic-state evidence without labels."""
+    """Aggregate actual safe-probe attempts separately from skipped and capped candidates."""
     totals = {
         "page_count": len(records), "pages_with_interactions": 0,
         "pages_with_captured_states": 0, "safe_candidates": 0,
         "unsafe_candidates": 0, "attempted_candidates": 0,
         "captured_states": 0, "failed_probes": 0,
         "blocked_external_navigation": 0, "not_visible_or_disabled": 0,
-        "unattempted_safe_candidates": 0,
+        "skipped_candidates": 0, "probe_disabled_pages": 0,
+        "pages_at_probe_limit": 0, "unattempted_safe_candidates": 0,
+        "pagination_candidates": 0, "pagination_attempted": 0,
+        "pagination_captured": 0, "pagination_skipped": 0,
+        "pagination_discovered_pages": 0,
+        "tab_candidates": 0, "tab_attempted": 0,
+        "tab_captured": 0, "tab_skipped": 0,
+        "pages_with_tab_states": 0,
+        "captured_dialogs": 0, "captured_popup_panels": 0,
+        "captured_tab_panels": 0, "captured_pagination_snapshots": 0,
+        "pages_with_dialog_states": 0, "pages_with_popup_states": 0,
+        "pages_with_pagination_states": 0,
     }
     for record in records:
-        inventory = [item for item in (record.get("interaction_inventory") or []) if isinstance(item, dict)]
-        states = [item for item in (record.get("captured_states") or []) if isinstance(item, dict)]
+        inventory = [
+            item for item in (record.get("interaction_inventory") or [])
+            if isinstance(item, dict)
+        ]
+        states = [
+            item for item in (record.get("captured_states") or [])
+            if isinstance(item, dict)
+        ]
+        tab_candidates = [
+            item for item in inventory
+            if item.get("decision") == "semantic_tab"
+            or (item.get("decision") == "declared_ui_toggle"
+                and str(item.get("toggle") or "").casefold() == "tab")
+        ]
+        tab_states = [
+            item for item in states
+            if isinstance(item.get("trigger"), dict)
+            and (
+                item["trigger"].get("decision") == "semantic_tab"
+                or str(item["trigger"].get("toggle") or "").casefold() == "tab"
+            )
+        ]
+        totals["tab_candidates"] += len(tab_candidates)
+        totals["tab_attempted"] += sum(
+            item.get("probe_result") == "captured"
+            or str(item.get("probe_result") or "").startswith("failed:")
+            for item in tab_candidates
+        )
+        totals["tab_captured"] += sum(item.get("probe_result") == "captured" for item in tab_candidates)
+        totals["tab_skipped"] += sum(
+            item.get("probe_result") in (
+                "disabled_by_job_policy", "not_visible_or_disabled",
+                "candidate_not_found_after_reload", "blocked_external_navigation",
+            )
+            for item in tab_candidates
+        )
+        if tab_states:
+            totals["pages_with_tab_states"] += 1
+        dialog_count = sum(
+            len(state.get("dialogs") or []) for state in states
+            if isinstance(state.get("dialogs"), list)
+        )
+        popup_count = sum(
+            len(state.get("popup_panels") or []) for state in states
+            if isinstance(state.get("popup_panels"), list)
+        )
+        tab_panel_count = sum(
+            len(state.get("tab_panels") or []) for state in states
+            if isinstance(state.get("tab_panels"), list)
+        )
+        pagination_state_count = sum(
+            bool(state.get("pagination")) for state in states
+        )
+        totals["captured_dialogs"] += dialog_count
+        totals["captured_popup_panels"] += popup_count
+        totals["captured_tab_panels"] += tab_panel_count
+        totals["captured_pagination_snapshots"] += pagination_state_count
+        totals["pages_with_dialog_states"] += bool(dialog_count)
+        totals["pages_with_popup_states"] += bool(popup_count)
+        totals["pages_with_pagination_states"] += bool(pagination_state_count)
+        pagination = record.get("pagination_probe_summary")
+        if isinstance(pagination, dict):
+            totals["pagination_candidates"] += max(0, int(pagination.get("candidate_count") or 0))
+            totals["pagination_attempted"] += max(0, int(pagination.get("attempted") or 0))
+            totals["pagination_captured"] += max(0, int(pagination.get("captured") or 0))
+            totals["pagination_skipped"] += max(0, int(pagination.get("skipped") or 0))
+            totals["pagination_discovered_pages"] += len(pagination.get("discovered_pages") or [])
+        probe = record.get("interaction_probe_summary")
+        if not isinstance(probe, dict):
+            probe = {}
         if inventory:
             totals["pages_with_interactions"] += 1
         if states:
             totals["pages_with_captured_states"] += 1
         totals["safe_candidates"] += sum(bool(item.get("safe_to_probe")) for item in inventory)
         totals["unsafe_candidates"] += sum(not bool(item.get("safe_to_probe")) for item in inventory)
+        if probe:
+            totals["attempted_candidates"] += max(0, int(probe.get("attempted") or 0))
+            totals["failed_probes"] += max(0, int(probe.get("failed") or 0))
+            totals["skipped_candidates"] += max(0, int(probe.get("skipped") or 0))
+            if not probe.get("enabled"):
+                totals["probe_disabled_pages"] += 1
+            if probe.get("limit_reached"):
+                totals["pages_at_probe_limit"] += 1
+        else:
+            # Backward-compatible aggregation for page records created before probe summaries.
+            for item in inventory:
+                result = str(item.get("probe_result") or "")
+                if result in ("captured", "blocked_external_navigation", "not_visible_or_disabled") or result.startswith("failed:"):
+                    totals["attempted_candidates"] += 1
+                if result.startswith("failed:"):
+                    totals["failed_probes"] += 1
         for item in inventory:
-            result = str(item.get("probe_result") or "")
-            if result:
-                totals["attempted_candidates"] += 1
-            if result == "captured":
-                pass
-            elif result.startswith("failed:"):
-                totals["failed_probes"] += 1
-            elif result == "blocked_external_navigation":
+            if item.get("probe_result") == "blocked_external_navigation":
                 totals["blocked_external_navigation"] += 1
-            elif result == "not_visible_or_disabled":
+            elif item.get("probe_result") == "not_visible_or_disabled":
                 totals["not_visible_or_disabled"] += 1
         totals["captured_states"] += len(states)
     totals["unattempted_safe_candidates"] = max(
-        0, totals["safe_candidates"] - totals["attempted_candidates"]
+        0, totals["safe_candidates"] - totals["attempted_candidates"] - totals["skipped_candidates"]
     )
     totals["probe_coverage_ratio"] = round(
         totals["attempted_candidates"] / totals["safe_candidates"], 4
@@ -1546,7 +1793,6 @@ def _interaction_coverage_summary(records: list[dict]) -> dict:
         totals["captured_states"] / totals["attempted_candidates"], 4
     ) if totals["attempted_candidates"] else 0
     return totals
-
 
 def _hierarchy_integrity_summary(records: list[dict]) -> dict:
     """Summarize linked, root and detached pages using the same conservative rules as the tree."""
@@ -1702,7 +1948,7 @@ def _is_html_document_content_type(content_type: str) -> bool:
 def _looks_like_source_payload(value: str) -> bool:
     """Detect a source-code dump rendered as page text, without treating ordinary prose as code."""
     sample = str(value or "")[:12000]
-    if len(sample) < 240:
+    if len(sample) < 160:
         return False
     signals = (
         r"\b(?:const|let|var)\s+[$\w]+\s*=",
@@ -1714,7 +1960,7 @@ def _looks_like_source_payload(value: str) -> bool:
     )
     hits = sum(1 for pattern in signals if re.search(pattern, sample))
     code_markers = sum(sample.count(token) for token in ("{", "}", ";", "=>", "})();", "</script>"))
-    return hits >= 3 and code_markers >= 8
+    return hits >= 2 and code_markers >= 5
 
 
 def _classify_page(record: dict, url: str) -> list[str]:
@@ -2023,6 +2269,25 @@ async def _page_inventory(
       const semanticSections = [...document.querySelectorAll(
         'header,nav,main,aside,footer,section,article,[role="dialog"],[aria-modal="true"]'
       )];
+      const visibleDialogs = [...document.querySelectorAll(
+        '[role="dialog"],[aria-modal="true"],.modal.show,[data-state="open"],' +
+        '[data-radix-dialog-content]'
+      )].filter(visible).slice(0,10).map(el => ({
+        role:el.getAttribute('role') || '',
+        heading:heading(el),
+        label:clean(el.getAttribute('aria-label') || el.getAttribute('aria-labelledby') || '').slice(0,120),
+        text_preview:clean(el.innerText || '').slice(0,400),
+        controls:[...el.querySelectorAll('button,[role="button"],[role="tab"],input,select,textarea')]
+          .filter(visible).slice(0,15).map(control => ({
+            tag:control.tagName.toLowerCase(),
+            role:control.getAttribute('role') || '',
+            label:text(control),
+            type:control.getAttribute('type') || '',
+            disabled:!!control.disabled,
+            expanded:control.getAttribute('aria-expanded')
+          })),
+        link_count:el.querySelectorAll('a[href],[role="link"]').length
+      }));
       const customSections = [...document.querySelectorAll(
         '[data-section],[class*="section"],[class*="panel"],[class*="card"]'
       )];
@@ -2049,7 +2314,22 @@ async def _page_inventory(
           pagination:!!(/(下一页|上一页|前一页|翻页|页码|next page|previous page|pagination|^(next|prev|older|newer|[›»‹«])$)/i.test(label) || /next|prev|pagination|page-link/i.test(String(el.className || '') + ' ' + (el.getAttribute('rel') || '')))
         });
       });
+      const visibleLinkElements = [...document.querySelectorAll(linkSelector)].filter(visible);
       const links = [...linkMap.values()].slice(0,400);
+      const routerAttributeCandidateCount = visibleLinkElements.filter(el =>
+        ['data-href','data-route','data-to','routerlink','to'].some(name => el.hasAttribute(name) && el.getAttribute(name))
+      ).length;
+      const paginationCandidateCount = [...document.querySelectorAll(
+        'a[rel="next"],a[rel="prev"],[aria-label*="next" i],[aria-label*="previous" i],' +
+        '[aria-label*="下一页"],[aria-label*="上一页"],.pagination a,.page-link,' +
+        '[aria-label*="page" i],[aria-label*="页"],[data-page][data-href],' +
+        'button[aria-label*="下一页"],button[aria-label*="上一页"]'
+      )].filter(visible).length;
+      const visibleDialogCount = [...document.querySelectorAll(
+        '[role="dialog"],[aria-modal="true"],.modal.show,[data-state="open"]'
+      )].filter(visible).length;
+      const visibleTabCount = [...document.querySelectorAll('[role="tab"]')].filter(visible).length;
+      const expandedControlCount = [...document.querySelectorAll('[aria-expanded="true"]')].filter(visible).length;
       const navigation = [...document.querySelectorAll('nav,[role="navigation"],header nav,aside nav')]
         .filter(visible).slice(0,40).map((nav,index)=>({
           index, label:clean(nav.getAttribute('aria-label') || nav.innerText || '').slice(0,500),
@@ -2259,12 +2539,34 @@ async def _page_inventory(
       ));
       const urlPattern = /url\\((?:"|')?(.*?)(?:"|')?\\)/g;
       [...document.querySelectorAll('body *')].filter(visible).slice(0,1400).forEach(el => {
-        const background = getComputedStyle(el).backgroundImage || '';
-        let match;
-        while ((match = urlPattern.exec(background)) !== null) {
-          addAsset(match[1],'background_image',0,0,'','unknown',el);
+        const style = getComputedStyle(el);
+        const cssImageSources = [
+          [style.backgroundImage, 'background_image'],
+          [style.maskImage || style.webkitMaskImage, 'css_mask_image'],
+          [style.borderImageSource, 'css_border_image'],
+          [style.listStyleImage, 'css_list_image']
+        ];
+        for (const [imageValue, assetKind] of cssImageSources) {
+          let match;
+          while ((match = urlPattern.exec(imageValue || '')) !== null) {
+            addAsset(match[1], assetKind, 0, 0, '', 'unknown', el);
+          }
+          urlPattern.lastIndex = 0;
         }
-        urlPattern.lastIndex = 0;
+        for (const pseudo of ['::before', '::after']) {
+          const pseudoStyle = getComputedStyle(el, pseudo);
+          const pseudoImages = [
+            [pseudoStyle.backgroundImage, 'css_pseudo_background'],
+            [pseudoStyle.maskImage || pseudoStyle.webkitMaskImage, 'css_pseudo_mask']
+          ];
+          for (const [imageValue, assetKind] of pseudoImages) {
+            let match;
+            while ((match = urlPattern.exec(imageValue || '')) !== null) {
+              addAsset(match[1], assetKind, 0, 0, '', 'unknown', el);
+            }
+            urlPattern.lastIndex = 0;
+          }
+        }
       });
 
       const root = document.documentElement;
@@ -2300,6 +2602,16 @@ async def _page_inventory(
       }
       return {
         title:document.title,
+        _discovery_dom_metrics:{
+          visible_link_candidate_count:visibleLinkElements.length,
+          link_records_truncated:visibleLinkElements.length > 400,
+          router_attribute_candidate_count:routerAttributeCandidateCount,
+          pagination_candidate_count:paginationCandidateCount,
+          navigation_landmark_count:navigation.length,
+          visible_dialog_count:visibleDialogCount,
+          visible_tab_count:visibleTabCount,
+          expanded_control_count:expandedControlCount
+        },
         body_visible:bodyVisible,
         body_visibility_reason:bodyVisible ? '' : 'body_hidden_or_not_rendered',
         cloak_attributes:cloakAttributes,
@@ -2307,7 +2619,7 @@ async def _page_inventory(
           'h1,h2,h3,h4,[role="heading"],[class*="title"],[class*="Title"],[class*="heading"],[class*="Heading"]'
         )].filter(visible).map(text).filter(Boolean).slice(0,140),
         text_blocks:textBlocks,dom_elements:domElements,
-        sections,links,navigation,pagination,controls,design_tokens:{
+        sections,links,navigation,pagination,controls,dialogs:visibleDialogs,design_tokens:{
           body_font:body.fontFamily,body_size:body.fontSize,body_color:body.color,
           body_background:body.backgroundColor,main_background:mainStyle.backgroundColor,
           main_width:main.getBoundingClientRect().width,css_variables:cssTokens,
@@ -2321,14 +2633,21 @@ async def _page_inventory(
     }""")
     normalized_links = []
     external_links = []
+    invalid_link_count = 0
+    same_origin_candidate_count = 0
+    out_of_scope_link_count = 0
     for item in observed["links"]:
         try:
             href = normalize_discovery_url(item.get("href", ""))
         except ValueError:
+            invalid_link_count += 1
             continue
         if origin(href) in allow:
+            same_origin_candidate_count += 1
             if allowed_url(href, allow, prefixes):
                 normalized_links.append({**item, "href": href})
+            else:
+                out_of_scope_link_count += 1
         else:
             parsed_href = urlparse(href)
             if parsed_href.scheme in {"http", "https"} and parsed_href.hostname:
@@ -2362,6 +2681,22 @@ async def _page_inventory(
     for item in route_links:
         merged_links.setdefault(item["href"], item)
     raw_links = list(merged_links.values())[:500]
+    dom_metrics = observed.pop("_discovery_dom_metrics", {})
+    observed["link_discovery_audit"] = {
+        "visible_link_candidate_count": int(dom_metrics.get("visible_link_candidate_count") or 0),
+        "link_records_truncated": bool(dom_metrics.get("link_records_truncated")),
+        "router_attribute_candidate_count": int(dom_metrics.get("router_attribute_candidate_count") or 0),
+        "pagination_candidate_count": int(dom_metrics.get("pagination_candidate_count") or 0),
+        "navigation_landmark_count": int(dom_metrics.get("navigation_landmark_count") or 0),
+        "visible_dialog_count": int(dom_metrics.get("visible_dialog_count") or 0),
+        "visible_tab_count": int(dom_metrics.get("visible_tab_count") or 0),
+        "expanded_control_count": int(dom_metrics.get("expanded_control_count") or 0),
+        "same_origin_candidate_count": same_origin_candidate_count,
+        "authorized_internal_link_count": len(raw_links),
+        "out_of_scope_link_count": out_of_scope_link_count,
+        "external_link_count": len(external_links),
+        "invalid_link_count": invalid_link_count,
+    }
     observed["_queue_links"] = [item["href"] for item in raw_links]
     observed["pagination_links"] = [
         {"href": item["href"], "label": item.get("label", "")}
@@ -2405,7 +2740,7 @@ async def _page_inventory(
         ][:100],
     }
     for key in (
-        "sections", "headings", "links", "navigation", "pagination", "controls", "asset_metadata",
+        "sections", "headings", "links", "navigation", "pagination", "controls", "dialogs", "asset_metadata",
         "design_tokens", "text_blocks", "dom_elements"
     ):
         observed[key] = redact_metadata(observed[key])
@@ -2421,6 +2756,96 @@ async def _page_inventory(
     observed["layout_tree"] = _derive_layout_tree(observed)
     observed["structural_understanding"] = _derive_structural_understanding(observed, url)
     return observed
+
+def _build_asset_inventory(records):
+    """Aggregate unique, URL-addressable assets across captured pages."""
+    inventory = {}
+    seen_urls = set()
+    seen_type_urls = set()
+    total_references = 0
+    for record in records:
+        if not isinstance(record, dict) or record.get("access_status") not in ("captured", "capture_incomplete"):
+            continue
+        for asset in record.get("asset_metadata") or []:
+            if not isinstance(asset, dict):
+                continue
+            url = str(asset.get("url") or "").strip()
+            if not url:
+                continue
+            asset_type = str(asset.get("asset_type") or "other")[:40]
+            total_references += 1
+            seen_urls.add(url)
+            typed_key = (asset_type, url)
+            if typed_key in seen_type_urls:
+                continue
+            seen_type_urls.add(typed_key)
+            entry = inventory.setdefault(asset_type, {"count": 0, "examples": []})
+            entry["count"] += 1
+            if len(entry["examples"]) < 12:
+                entry["examples"].append({
+                    "url": url,
+                    "extension": asset.get("extension", ""),
+                    "width": asset.get("width", 0),
+                    "height": asset.get("height", 0),
+                    "alt": asset.get("alt", ""),
+                })
+    return inventory, {
+        "unique_asset_count": len(seen_urls),
+        "type_count": len(inventory),
+        "total_references": total_references,
+        "duplicate_reference_count": max(0, total_references - len(seen_urls)),
+    }
+
+
+def _summarize_link_discovery(records):
+    """Aggregate bounded evidence about links, router attributes and discoverable UI states."""
+    count_fields = (
+        "visible_link_candidate_count", "router_attribute_candidate_count",
+        "pagination_candidate_count", "navigation_landmark_count",
+        "visible_dialog_count", "visible_tab_count", "expanded_control_count",
+        "same_origin_candidate_count", "authorized_internal_link_count",
+        "out_of_scope_link_count", "external_link_count", "invalid_link_count",
+    )
+    totals = {field: 0 for field in count_fields}
+    pages_with = {
+        "link_records_truncated": 0,
+        "pages_with_visible_dialogs": 0,
+        "pages_with_tabs": 0,
+        "pages_with_router_attributes": 0,
+        "pages_with_pagination": 0,
+    }
+    evidence_pages = 0
+    def safe_count(value):
+        try:
+            return max(0, min(1_000_000, int(value or 0)))
+        except (TypeError, ValueError, OverflowError):
+            return 0
+    for record in records:
+        if not isinstance(record, dict):
+            continue
+        audit = record.get("link_discovery_audit")
+        if not isinstance(audit, dict):
+            continue
+        evidence_pages += 1
+        for field in count_fields:
+            totals[field] += safe_count(audit.get(field))
+        if audit.get("link_records_truncated"):
+            pages_with["link_records_truncated"] += 1
+        if safe_count(audit.get("visible_dialog_count")) > 0:
+            pages_with["pages_with_visible_dialogs"] += 1
+        if safe_count(audit.get("visible_tab_count")) > 0:
+            pages_with["pages_with_tabs"] += 1
+        if safe_count(audit.get("router_attribute_candidate_count")) > 0:
+            pages_with["pages_with_router_attributes"] += 1
+        if safe_count(audit.get("pagination_candidate_count")) > 0:
+            pages_with["pages_with_pagination"] += 1
+    return {
+        "evidence_page_count": evidence_pages,
+        **totals,
+        **pages_with,
+        "scope_notice": "Counts describe visible DOM evidence on captured pages, not proof that every route or hidden state was discovered.",
+    }
+
 
 async def collect(args):
     try:
@@ -2873,6 +3298,10 @@ async def collect(args):
                       type:el.getAttribute('type'),disabled:!!el.disabled,
                       inside_form:!!el.closest('form'),
                       has_popup:!!el.getAttribute('aria-haspopup'),
+                      popup_type:el.getAttribute('aria-haspopup') || '',
+                      pagination_context:!!el.closest(
+                        "nav[aria-label*='pagination' i], [class*='pagination' i], [class*='pager' i]"
+                      ) || !!el.closest("a[rel='next'], a[rel='prev']"),
                       controls:el.getAttribute('aria-controls'),
                       expanded:el.hasAttribute('aria-expanded') ? el.getAttribute('aria-expanded') : null,
                       toggle:el.getAttribute('data-bs-toggle') || el.getAttribute('data-toggle') || ''
@@ -2887,26 +3316,52 @@ async def collect(args):
                     inventory.append(candidate)
                 observed["interaction_inventory"] = redact_metadata(inventory)
                 observed["captured_states"] = []
-
+                probe_counts = {"attempted": 0, "captured": 0, "failed": 0, "skipped": 0}
+                safe_items = [item for item in inventory if item.get("safe_to_probe")]
                 if args.probe_interactions:
-                    safe_items = [item for item in inventory if item.get("safe_to_probe")]
                     for candidate in safe_items[:args.max_interactions]:
-                        locator = page.locator(
-                            '[data-zhixu-probe-id="%s"]' % candidate["probe_id"]
-                        )
                         try:
+                            # A prior probe may navigate/reload the document. Re-attach the
+                            # candidate marker by its bounded DOM index before every click.
+                            attached = await page.locator(INTERACTIVE_SELECTOR).evaluate_all(
+                                """(els, args) => {
+                                  const el = els[args.domIndex];
+                                  if (!el || !el.getClientRects().length) return false;
+                                  el.setAttribute('data-zhixu-probe-id', args.probeId);
+                                  return true;
+                                }""",
+                                {"domIndex": int(candidate.get("dom_index") or 0),
+                                 "probeId": candidate["probe_id"]},
+                            )
+                            if not attached:
+                                candidate["probe_result"] = "candidate_not_found_after_reload"
+                                probe_counts["skipped"] += 1
+                                continue
+                            locator = page.locator(
+                                '[data-zhixu-probe-id="%s"]' % candidate["probe_id"]
+                            )
                             if not await locator.is_visible() or not await locator.is_enabled():
                                 candidate["probe_result"] = "not_visible_or_disabled"
+                                probe_counts["skipped"] += 1
                                 continue
+                            probe_counts["attempted"] += 1
                             await locator.click(timeout=1500)
                             await page.wait_for_timeout(min(args.interaction_settle_ms, 1500))
                             current_url = normalize_discovery_url(page.url)
                             if not allowed_url(current_url, allow, prefixes):
                                 candidate["probe_result"] = "blocked_external_navigation"
+                                probe_counts["skipped"] += 1
                                 await page.goto(url, wait_until="domcontentloaded", timeout=args.timeout_ms)
+                                await page.wait_for_timeout(min(args.settle_ms, 1000))
                                 continue
-                            if current_url != url and depth < args.max_depth and current_url not in visited:
-                                enqueue_discovered(current_url, depth + 1, url, "interaction")
+                            if current_url != url:
+                                if candidate.get("decision") == "read_only_pagination_navigation":
+                                    candidate["discovered_page"] = redact_route_url(current_url)
+                                    discovery_source = "pagination"
+                                else:
+                                    discovery_source = "interaction"
+                                if depth < args.max_depth and current_url not in visited:
+                                    enqueue_discovered(current_url, depth + 1, url, discovery_source)
                             state_key = hashlib.sha256(
                                 f"{url}|{candidate['dom_index']}|{candidate.get('label','')}".encode("utf-8")
                             ).hexdigest()[:10]
@@ -2917,6 +3372,7 @@ async def collect(args):
                                 "tag": candidate.get("tag"), "role": candidate.get("role"),
                                 "label": redact_text(candidate.get("label") or ""),
                                 "decision": candidate.get("decision"),
+                                "toggle": candidate.get("toggle") or "",
                             }
                             if args.demo_data_confirmed:
                                 state_image = f"{filename}-state-{state_key}.png"
@@ -2941,15 +3397,58 @@ async def collect(args):
                             state["url"] = redact_route_url(current_url)
                             observed["captured_states"].append(redact_metadata(state))
                             candidate["probe_result"] = "captured"
+                            probe_counts["captured"] += 1
                             await page.goto(url, wait_until="domcontentloaded", timeout=args.timeout_ms)
                             await page.wait_for_timeout(min(args.settle_ms, 1000))
                         except Exception as exc:
                             candidate["probe_result"] = f"failed:{type(exc).__name__}"
+                            probe_counts["failed"] += 1
                             try:
                                 await page.goto(url, wait_until="domcontentloaded", timeout=args.timeout_ms)
+                                await page.wait_for_timeout(min(args.settle_ms, 1000))
                             except Exception:
                                 pass
+                else:
+                    probe_counts["skipped"] = len(safe_items)
+                    for candidate in safe_items:
+                        candidate["probe_result"] = "disabled_by_job_policy"
 
+                pagination_candidates = [
+                    item for item in inventory
+                    if item.get("decision") == "read_only_pagination_navigation"
+                ]
+                observed["pagination_probe_summary"] = {
+                    "candidate_count": len(pagination_candidates),
+                    "attempted": sum(
+                        item.get("probe_result") in ("captured", "blocked_external_navigation")
+                        or str(item.get("probe_result") or "").startswith("failed:")
+                        for item in pagination_candidates
+                    ),
+                    "captured": sum(item.get("probe_result") == "captured" for item in pagination_candidates),
+                    "skipped": sum(
+                        item.get("probe_result") in (
+                            "disabled_by_job_policy", "not_visible_or_disabled",
+                            "candidate_not_found_after_reload", "blocked_external_navigation",
+                        )
+                        for item in pagination_candidates
+                    ),
+                    "discovered_pages": [
+                        item["discovered_page"] for item in pagination_candidates
+                        if item.get("discovered_page")
+                    ],
+                }
+                observed["interaction_probe_summary"] = {
+                    "enabled": bool(args.probe_interactions),
+                    "candidate_count": len(inventory),
+                    "safe_candidate_count": len(safe_items),
+                    "limit": int(args.max_interactions),
+                    "attempted": probe_counts["attempted"],
+                    "captured": probe_counts["captured"],
+                    "failed": probe_counts["failed"],
+                    "skipped": probe_counts["skipped"],
+                    "limit_reached": bool(args.probe_interactions and len(safe_items) > args.max_interactions),
+                    "captured_state_count": len(observed["captured_states"]),
+                }
                 observed["interaction_inventory"] = redact_metadata(inventory)
                 discovered_links = observed.pop("_queue_links", [])
                 observed['selected_capture_modules'] = ['auto_detected_from_site_content']
@@ -2993,22 +3492,7 @@ async def collect(args):
             })
         item["template_group"] = signature
 
-    asset_inventory = {}
-    for item in records:
-        if item.get("access_status") not in ("captured", "capture_incomplete"):
-            continue
-        for asset in item.get("asset_metadata") or []:
-            asset_type = asset.get("asset_type") or "other"
-            entry = asset_inventory.setdefault(asset_type, {"count": 0, "examples": []})
-            entry["count"] += 1
-            if len(entry["examples"]) < 12:
-                entry["examples"].append({
-                    "url": asset.get("url", ""),
-                    "extension": asset.get("extension", ""),
-                    "width": asset.get("width", 0),
-                    "height": asset.get("height", 0),
-                    "alt": asset.get("alt", ""),
-                })
+    asset_inventory, asset_summary = _build_asset_inventory(records)
 
     detected_modules = {}
     for item in records:
@@ -3044,10 +3528,7 @@ async def collect(args):
             "remaining_queue_at_manifest": len(queue),
         },
         "asset_inventory": asset_inventory,
-        "asset_summary": {
-            "unique_asset_count": sum(group["count"] for group in asset_inventory.values()),
-            "type_count": len(asset_inventory),
-        },
+        "asset_summary": asset_summary,
         "asset_component_summary": _asset_component_summary(records),
         "template_groups": template_groups,
         "template_summary": {
@@ -3071,12 +3552,14 @@ async def collect(args):
             "candidate_count": sum(len(item.get("pagination") or []) for item in records),
             "link_count": sum(len(item.get("pagination_links") or []) for item in records),
         },
+        "link_discovery_summary": _summarize_link_discovery(records),
         "discovery_summary": {
             "sitemap_candidates_checked": len(sitemap_seen),
             "queued_pages_from_sitemaps_and_navigation": int(frontier_audit.get("queued_count") or 0),
             "start_url_count": 1,
             "frontier_audit": frontier_audit,
-            "discovery_methods": ["robots_sitemap_directives", "same_origin_sitemap_xml", "visible_navigation_links", "safe_interaction_navigation"],
+            "link_evidence": _summarize_link_discovery(records),
+            "discovery_methods": ["robots_sitemap_directives", "same_origin_sitemap_xml", "visible_navigation_links", "visible_router_attributes", "safe_interaction_navigation"],
             "limits": {"max_pages": int(args.max_pages), "max_depth": int(args.max_depth)},
         },
         "capture_options": {

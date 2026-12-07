@@ -231,7 +231,7 @@
     {% set version_diff_summary = (capture_report or {}).get('version_diff', {}) %}
     {% if version_diff_summary.get('available') %}
     <div class="wsi-result-muted" style="margin-top:10px">
-      版本变化：新增 {{ version_diff_summary.get('added', 0) }} 页 · 删除 {{ version_diff_summary.get('removed', 0) }} 页 · 内容/结构变化 {{ version_diff_summary.get('changed', 0) }} 页 · 布局/样式变化 {{ version_diff_summary.get('layout_changed', 0) }} 页 · 未变化 {{ version_diff_summary.get('unchanged', 0) }} 页
+      版本变化：新增 {{ version_diff_summary.get('added', 0) }} 页 · 删除 {{ version_diff_summary.get('removed', 0) }} 页 · 内容/结构变化 {{ version_diff_summary.get('changed', 0) }} 页 · 布局/样式变化 {{ version_diff_summary.get('layout_changed', 0) }} 页 · 交互状态新增 {{ version_diff_summary.get('states_added', 0) }} · 删除 {{ version_diff_summary.get('states_removed', 0) }} · 内容变化 {{ version_diff_summary.get('states_changed', 0) }} · 未变化 {{ version_diff_summary.get('unchanged', 0) }} 页
     </div>
     {% endif %}
     {% set layout_summary = (capture_report or {}).get('site_structure', {}).get('layout_summary', {}) %}
@@ -398,6 +398,63 @@
       <span class="wsi-chip">需要登录验证 {{ overview.authentication_required }}</span>
       <span class="wsi-chip">SPA 诊断页面 {{ overview.spa_pages }}</span>
     </div>
+    {% set interaction_evidence = (capture_report or {}).get('site_structure', {}).get('interaction_coverage', {}) %}
+    {% if interaction_evidence %}
+    <div class="wsi-section-title">全站交互状态覆盖率</div>
+    <div class="wsi-chip-list">
+      <span class="wsi-chip">安全候选 {{ interaction_evidence.get('safe_candidates', 0) }}</span>
+      <span class="wsi-chip">实际尝试 {{ interaction_evidence.get('attempted_candidates', 0) }}</span>
+      <span class="wsi-chip">成功捕获 {{ interaction_evidence.get('captured_states', 0) }}</span>
+      <span class="wsi-chip">跳过 {{ interaction_evidence.get('skipped_candidates', 0) }}</span>
+      <span class="wsi-chip">失败 {{ interaction_evidence.get('failed_probes', 0) }}</span>
+      <span class="wsi-chip">达到探测上限 {{ interaction_evidence.get('pages_at_probe_limit', 0) }} 页</span>
+      <span class="wsi-chip">尚未尝试 {{ interaction_evidence.get('unattempted_safe_candidates', 0) }}</span>
+      <span class="wsi-chip">探测覆盖 {{ (interaction_evidence.get('probe_coverage_ratio', 0) * 100)|round(1) }}%</span>
+    </div>
+    <div class="wsi-section-title">全站 Tab 状态探测覆盖</div>
+    <div class="wsi-chip-list">
+      <span class="wsi-chip">Tab 候选 {{ interaction_evidence.get('tab_candidates', 0) }}</span>
+      <span class="wsi-chip">已尝试 {{ interaction_evidence.get('tab_attempted', 0) }}</span>
+      <span class="wsi-chip">成功捕获 {{ interaction_evidence.get('tab_captured', 0) }}</span>
+      <span class="wsi-chip">跳过 {{ interaction_evidence.get('tab_skipped', 0) }}</span>
+      <span class="wsi-chip">含已捕获 Tab 状态 {{ interaction_evidence.get('pages_with_tab_states', 0) }} 页</span>
+    </div>
+    <div class="wsi-section-title">全站分页探测覆盖</div>
+    <div class="wsi-chip-list">
+      <span class="wsi-chip">分页候选 {{ interaction_evidence.get('pagination_candidates', 0) }}</span>
+      <span class="wsi-chip">已尝试 {{ interaction_evidence.get('pagination_attempted', 0) }}</span>
+      <span class="wsi-chip">成功捕获 {{ interaction_evidence.get('pagination_captured', 0) }}</span>
+      <span class="wsi-chip">跳过 {{ interaction_evidence.get('pagination_skipped', 0) }}</span>
+      <span class="wsi-chip">发现新页面 {{ interaction_evidence.get('pagination_discovered_pages', 0) }}</span>
+    </div>
+    <div class="wsi-section-title">已捕获状态类型汇总</div>
+    <div class="wsi-chip-list">
+      <span class="wsi-chip">弹窗 {{ interaction_evidence.get('captured_dialogs', 0) }}</span>
+      <span class="wsi-chip">浮层/菜单 {{ interaction_evidence.get('captured_popup_panels', 0) }}</span>
+      <span class="wsi-chip">Tab 面板 {{ interaction_evidence.get('captured_tab_panels', 0) }}</span>
+      <span class="wsi-chip">分页快照 {{ interaction_evidence.get('captured_pagination_snapshots', 0) }}</span>
+      <span class="wsi-chip">含弹窗状态 {{ interaction_evidence.get('pages_with_dialog_states', 0) }} 页</span>
+      <span class="wsi-chip">含浮层状态 {{ interaction_evidence.get('pages_with_popup_states', 0) }} 页</span>
+      <span class="wsi-chip">含分页状态 {{ interaction_evidence.get('pages_with_pagination_states', 0) }} 页</span>
+    </div>
+    <div class="wsi-result-muted">覆盖率按已识别安全候选控件计算；跳过、超出每页上限或未成功捕获的状态不会计为已覆盖。</div>
+    {% endif %}
+    {% set link_evidence = (capture_report or {}).get('discovery', {}).get('link_evidence', {}) %}
+    {% if link_evidence %}
+    <div class="wsi-section-title">页面发现与漏页诊断证据</div>
+    <div class="wsi-chip-list">
+      <span class="wsi-chip">可见链接候选 {{ link_evidence.get('visible_link_candidate_count', 0) }}</span>
+      <span class="wsi-chip">已授权站内链接 {{ link_evidence.get('authorized_internal_link_count', 0) }}</span>
+      <span class="wsi-chip">路径范围外 {{ link_evidence.get('out_of_scope_link_count', 0) }}</span>
+      <span class="wsi-chip">待授权外链 {{ link_evidence.get('external_link_count', 0) }}</span>
+      <span class="wsi-chip">SPA 路由属性 {{ link_evidence.get('router_attribute_candidate_count', 0) }}</span>
+      <span class="wsi-chip">分页候选 {{ link_evidence.get('pagination_candidate_count', 0) }}</span>
+      <span class="wsi-chip">含可见弹窗 {{ link_evidence.get('pages_with_visible_dialogs', 0) }} 页</span>
+      <span class="wsi-chip">含 Tab {{ link_evidence.get('pages_with_tabs', 0) }} 页</span>
+      <span class="wsi-chip">链接记录截断 {{ link_evidence.get('link_records_truncated', 0) }} 页</span>
+    </div>
+    <div class="wsi-result-muted">{{ link_evidence.get('scope_notice', '链接和状态统计仅反映已采集页面中可见的 DOM 证据，不代表所有页面或隐藏状态均已发现。') }}</div>
+    {% endif %}
     <div class="wsi-section-title">各层级页面数量</div>
     <div class="wsi-chip-list">
       {% for level, total in overview.levels|dictsort %}
@@ -562,6 +619,27 @@
             <li>{{ section.get('tag','') }}{% if section.get('role') %} · {{ section.get('role') }}{% endif %}{% if section.get('heading') %} · {{ section.get('heading') }}{% endif %}</li>
           {% endfor %}
         </ul>
+        {% if page.metadata.get('dialogs') %}
+          <div class="wsi-section-title">页面初始可见弹窗</div>
+          <ul class="wsi-list">
+            {% for dialog in page.metadata.get('dialogs', [])[:10] %}
+              <li>
+                <strong>{{ dialog.get('heading') or dialog.get('label') or dialog.get('role') or '未命名弹窗' }}</strong>
+                {% if dialog.get('text_preview') %}<div class="wsi-result-muted">{{ dialog.get('text_preview') }}</div>{% endif %}
+                {% if dialog.get('controls') %}
+                  <div class="wsi-chip-list" style="margin:5px 0">
+                    {% for control in dialog.get('controls', [])[:15] %}
+                      <span class="wsi-chip">{{ control.get('label') or control.get('role') or control.get('tag') }}{% if control.get('disabled') %}（禁用）{% endif %}</span>
+                    {% endfor %}
+                  </div>
+                {% endif %}
+                <div class="wsi-result-muted">弹窗内链接 {{ dialog.get('link_count', 0) }} 条</div>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <div class="wsi-result-muted">本次页面初始状态未检测到可见弹窗；隐藏弹窗需要安全交互探测才能进一步观察。</div>
+        {% endif %}
         <div class="wsi-section-title">网站导航结构</div>
         <div class="wsi-result-muted">识别导航区域 {{ page.metadata.get('navigation_summary', {}).get('landmark_count', page.metadata.get('navigation', [])|length) }} 个；导航链接 {{ page.metadata.get('navigation_summary', {}).get('link_count', 0) }} 条。</div>
         <ul class="wsi-list">
@@ -593,7 +671,8 @@
         {% set asset_summary = page.metadata.get('asset_summary', {}) %}
         <div class="wsi-result-muted">发现资源 {{ asset_summary.get('total', page.metadata.get('asset_metadata', [])|length) }} 项；独立资源地址 {{ asset_summary.get('unique_urls', page.metadata.get('asset_metadata', [])|length) }} 个。仅登记元数据，不下载或复制第三方资源文件。</div>
         {% set component_assets = page.metadata.get('asset_component_summary', {}) %}
-        <div class="wsi-result-muted">素材组件关联：已关联 {{ component_assets.get('associated_asset_count', 0) }} / {{ component_assets.get('asset_count', asset_summary.get('total', 0)) }} 项 · 页面组件 {{ component_assets.get('component_count', 0) }} 个 · 关联率 {{ (component_assets.get('association_rate', 0) * 100)|round(1) }}%</div>
+        <div class="wsi-result-muted">素材组件关联：已关联 {{ component_assets.get('associated_asset_count', 0) }} / {{ component_assets.get('asset_reference_count', component_assets.get('asset_count', asset_summary.get('total', 0))) }} 次引用 · 引用关联率 {{ (component_assets.get('association_rate', 0) * 100)|round(1) }}%</div>
+        <div class="wsi-result-muted">独立素材组件映射：{{ component_assets.get('associated_unique_asset_count', component_assets.get('associated_asset_count', 0)) }} / {{ component_assets.get('unique_asset_count', component_assets.get('asset_count', asset_summary.get('total', 0))) }} 个唯一素材已关联 · 唯一素材关联率 {{ (component_assets.get('unique_association_rate', component_assets.get('association_rate', 0)) * 100)|round(1) }}% · 未关联唯一素材 {{ component_assets.get('unassociated_unique_asset_count', component_assets.get('unassociated_asset_count', 0)) }} 个 · 缺少 URL {{ component_assets.get('assets_without_url_count', 0) }} 项 · 页面组件 {{ component_assets.get('component_count', 0) }} 个</div>
         {% if component_assets.get('components') %}
           <ul class="wsi-list">
             {% for component in component_assets.get('components', [])[:15] %}
@@ -778,12 +857,55 @@
       <pre style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px">{{ page.metadata.get('readiness', {})|tojson(indent=2) }}</pre>
       <div class="wsi-section-title">设计参数</div>
       <pre style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px">{{ page.metadata.get('design_tokens', {})|tojson(indent=2) }}</pre>
+      {% if page.metadata.get('interaction_probe_summary') %}
+        {% set probe = page.metadata.get('interaction_probe_summary', {}) %}
+        <div class="wsi-section-title">交互状态自动探测结果</div>
+        <div class="wsi-chip-list">
+          <span class="wsi-chip">安全候选 {{ probe.get('safe_candidate_count', 0) }}</span>
+          <span class="wsi-chip">尝试 {{ probe.get('attempted', 0) }}</span>
+          <span class="wsi-chip">捕获状态 {{ probe.get('captured', 0) }}</span>
+          <span class="wsi-chip">失败 {{ probe.get('failed', 0) }}</span>
+          <span class="wsi-chip">跳过 {{ probe.get('skipped', 0) }}</span>
+          {% if probe.get('limit_reached') %}<span class="wsi-chip">达到探测上限</span>{% endif %}
+        </div>
+        <div class="wsi-result-muted">{% if probe.get('enabled') %}已启用受限安全交互探测；每页最多探测 {{ probe.get('limit', 0) }} 个候选。{% else %}本任务未启用交互探测，仅保留页面初始状态与控件清单。{% endif %}</div>
+      {% endif %}
+      {% if page.metadata.get('pagination_probe_summary') %}
+        {% set pagination = page.metadata.get('pagination_probe_summary', {}) %}
+        <div class="wsi-section-title">分页发现与探测</div>
+        <div class="wsi-chip-list">
+          <span class="wsi-chip">分页候选 {{ pagination.get('candidate_count', 0) }}</span>
+          <span class="wsi-chip">已尝试 {{ pagination.get('attempted', 0) }}</span>
+          <span class="wsi-chip">状态捕获 {{ pagination.get('captured', 0) }}</span>
+          <span class="wsi-chip">跳过 {{ pagination.get('skipped', 0) }}</span>
+          <span class="wsi-chip">发现新页面 {{ pagination.get('discovered_pages', [])|length }}</span>
+        </div>
+        {% if pagination.get('discovered_pages') %}
+          <ul class="wsi-list">
+            {% for discovered_page in pagination.get('discovered_pages', [])[:20] %}
+              <li><code>{{ discovered_page }}</code></li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+      {% endif %}
       {% if page.metadata.get('captured_states') %}
         <div class="wsi-section-title">低风险交互状态</div>
         <ul class="wsi-list">
           {% for state in page.metadata.get('captured_states', [])[:30] %}
             <li>
               <strong>{{ state.get('state_label','状态') }}</strong> · {{ state.get('state_key','') }} · {{ state.get('trigger',{}).get('decision','') }}
+              {% set pagination = state.get('pagination', {}) %}
+              {% if pagination.get('root_count') or pagination.get('controls') %}
+                <div class="wsi-result-muted" style="margin:5px 0 5px 12px">分页状态：识别到 {{ pagination.get('root_count', 0) }} 个分页区域；当前页控件 {{ pagination.get('current_pages', [])|length }} 个；分页控件 {{ pagination.get('controls', [])|length }} 个</div>
+                <div class="wsi-chip-list" style="margin:4px 0 8px 12px">
+                  {% for control in pagination.get('controls', [])[:15] %}
+                    <span class="wsi-chip">{{ control.get('label') or control.get('rel') or control.get('tag') }}{% if control.get('current') %}（当前页）{% endif %}{% if control.get('disabled') %}（禁用）{% endif %}</span>
+                  {% endfor %}
+                </div>
+              {% endif %}
+              {% for popup in state.get('popup_panels', [])[:8] %}
+                <div class="wsi-result-muted" style="margin:5px 0 5px 12px">菜单 / 浮层：{{ popup.get('heading') or popup.get('label') or popup.get('role') or '未命名浮层' }} · {{ popup.get('text_preview','')[:260] }} · 控件 {{ popup.get('control_count', 0) }}</div>
+              {% endfor %}
               {% for dialog in state.get('dialogs', [])[:5] %}
                 <div class="wsi-result-muted" style="margin:5px 0 5px 12px">弹窗：{{ dialog.get('heading') or dialog.get('label') or dialog.get('role') or '未命名弹窗' }} · {{ dialog.get('text_preview','')[:260] }}</div>
                 {% if dialog.get('controls') %}

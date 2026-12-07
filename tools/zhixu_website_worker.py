@@ -47,10 +47,11 @@ METADATA_FIELDS = (
     "text_blocks", "dom_elements", "asset_metadata", "viewport", "document_height",
     "site_level", "parent_url", "hierarchy_path", "discovery_source",
     "content_modules", "selected_capture_modules",
-    "navigation", "pagination", "pagination_links",
+    "navigation", "pagination", "pagination_links", "dialogs", "link_discovery_audit",
+    "spa_runtime", "layout_tree", "structural_understanding",
     "navigation_summary", "pagination_summary", "asset_summary", "asset_component_summary",
     "layout_signature", "template_group",
-    "scroll_capture", "interaction_inventory", "captured_states", "capture_scope",
+    "scroll_capture", "interaction_inventory", "interaction_probe_summary", "pagination_probe_summary", "captured_states", "capture_scope",
     "readiness", "quality", "content_validation", "response_content_type", "network_resource_audit", "screenshot_reference", "screenshot_skipped_reason",
 )
 
@@ -490,7 +491,7 @@ def _bounded_metadata(record: dict) -> str:
 
 
 def assess_page_structural_quality(record):
-    """Score actual page evidence; HTTP success or a title alone is never sufficient."""
+    """Require rendered structural evidence; long source-code text is not a usable page."""
     if not isinstance(record, dict):
         return {"level": "incomplete", "score": 0, "reason": "页面记录格式无效", "evidence": {}}
     existing = record.get("quality")
@@ -499,40 +500,107 @@ def assess_page_structural_quality(record):
     }:
         return existing
     metadata = record.get("metadata") if isinstance(record.get("metadata"), dict) else record
+
     def items(name):
         value = metadata.get(name)
         return value if isinstance(value, list) else []
-    headings, sections = items("headings"), items("sections")
-    links, text_blocks = items("links"), items("text_blocks")
-    dom, assets = items("dom_elements"), items("asset_metadata")
+
+    headings = items("headings")
+    sections = items("sections")
+    links = items("links")
+    text_blocks = items("text_blocks")
+    dom = items("dom_elements")
+    assets = items("asset_metadata")
+    controls = items("controls")
+    navigation = items("navigation")
+    pagination = items("pagination")
     title = str(record.get("title") or metadata.get("title") or "").strip()
+    readiness = metadata.get("readiness") if isinstance(metadata.get("readiness"), dict) else {}
     try:
-        body_length = max(0, min(10_000_000, int(metadata.get("body_text_length") or metadata.get("text_length") or 0)))
+        body_length = max(0, min(10_000_000, int(
+            readiness.get("body_text_length")
+            or metadata.get("body_text_length")
+            or metadata.get("text_length")
+            or sum(len(str(item)) for item in text_blocks)
+        )))
     except (TypeError, ValueError, OverflowError):
         body_length = 0
-    evidence = {
-        "title": bool(title), "headings": len(headings), "sections": len(sections),
-        "links": len(links), "text_blocks": len(text_blocks), "dom_elements": len(dom),
-        "assets": len(assets), "body_text_length": body_length,
-    }
-    score = min(100, (20 if title else 0) + min(20, len(headings) * 5)
-                + min(15, len(sections) * 5) + min(10, len(links) * 2)
-                + min(20, len(text_blocks) * 4) + min(10, len(dom))
-                + min(5, len(assets)) + (10 if body_length >= 160 else 0))
-    meaningful = bool(
-        len(headings) + len(sections) + len(links) + len(dom) >= 2
-        or len(text_blocks) >= 3 or body_length >= 160 or len(assets) >= 2
+
+    structural_count = (
+        len(headings) + len(sections) + len(links) + len(dom)
+        + len(controls) + len(navigation) + len(pagination)
     )
-    usable = bool(title and meaningful and score >= 25)
+    source_sample = "\n".join(str(item) for item in text_blocks[:40])
+    source_payload = bool(capture._looks_like_source_payload(source_sample))
+    visible_content = len(text_blocks) >= 3 and (body_length >= 160 or (bool(headings) and bool(sections) and sum(len(str(item)) for item in text_blocks[:20]) >= 8))
+    asset_evidence = len(assets) >= 2
+    evidence = {
+        "title": bool(title),
+        "headings": len(headings),
+        "sections": len(sections),
+        "links": len(links),
+        "text_blocks": len(text_blocks),
+        "dom_elements": len(dom),
+        "controls": len(controls),
+        "navigation": len(navigation),
+        "pagination": len(pagination),
+        "assets": len(assets),
+        "structural_count": structural_count,
+        "body_text_length": body_length,
+        "source_payload_detected": source_payload,
+    }
+    score = min(
+        100,
+        (15 if title else 0)
+        + min(15, len(headings) * 3)
+        + min(15, len(sections) * 2)
+        + min(10, len(links))
+        + min(20, len(dom) // 2)
+        + min(10, len(controls) * 2)
+        + min(20, len(text_blocks) * 4)
+        + min(5, len(assets))
+    )
+    reasons = []
+    if not title:
+        reasons.append("缺少有效页面标题")
+    if structural_count < 2:
+        reasons.append("缺少可验证的 DOM、栏目、链接或交互结构")
+    if not visible_content and not asset_evidence:
+        reasons.append("缺少足够的可见正文或素材证据")
+    if source_payload:
+        reasons.append("页面正文疑似脚本或源代码文本，不能作为页面内容验收")
+    usable = bool(
+        title and structural_count >= 2
+        and (visible_content or asset_evidence)
+        and not source_payload
+        and score >= 25
+    )
     result = {
         "level": "usable" if usable else "incomplete",
         "score": score,
-        "reason": "" if usable else "页面访问成功，但缺少足够的标题、结构、正文或资源证据",
+        "reason": "" if usable else "；".join(reasons),
         "evidence": evidence,
-        "assessment_version": "structural_evidence_v1",
+        "assessment_version": "structural_evidence_v2",
     }
     record["quality"] = result
     return result
+
+def _normalize_capture_record_status(record: dict) -> str:
+    """Apply the same quality gate before DB ingestion and artifact/report persistence."""
+    allowed = {
+        "captured", "capture_incomplete", "authentication_required",
+        "http_error", "robots_disallowed", "capture_failed",
+    }
+    access_status = str(record.get("access_status") or "capture_failed")
+    if access_status not in allowed:
+        access_status = "capture_failed"
+    if access_status == "captured":
+        quality = assess_page_structural_quality(record)
+        if quality.get("level") != "usable":
+            access_status = "capture_incomplete"
+    record["access_status"] = access_status
+    return access_status
+
 
 def ingest_manifest(engine, job, worker_id, attempt_dir: Path, manifest: dict):
     artifact_root = Path(os.environ.get("WSI_ARTIFACT_DIR", "/data/wsi")).resolve()
@@ -564,14 +632,7 @@ def ingest_manifest(engine, job, worker_id, attempt_dir: Path, manifest: dict):
             source_url = capture.redact_route_url(str(raw_url))
             source_hash = hashlib.sha256(source_url.encode("utf-8")).hexdigest()
             title = capture.redact_text(str(record.get("title") or ""))[:255]
-            access_status = str(record.get("access_status") or "capture_failed")
-            if access_status not in {"captured", "capture_incomplete", "authentication_required", "http_error", "robots_disallowed", "capture_failed"}:
-                access_status = "capture_failed"
-            if access_status == "captured":
-                assess_page_structural_quality(record)
-                if record["quality"]["level"] != "usable":
-                    access_status = "capture_incomplete"
-            record["access_status"] = access_status
+            access_status = _normalize_capture_record_status(record)
             fingerprint = capture._fingerprint(record) if access_status == "captured" else None
             screenshot_key = None
             screenshot_ref = record.get("screenshot_reference")
@@ -1121,10 +1182,15 @@ def build_capture_report(job: dict, manifest: dict) -> dict:
         "assets": {
             "unique_asset_count": int(assets.get("unique_asset_count") or 0),
             "type_count": int(assets.get("type_count") or 0),
+            "total_references": int(assets.get("total_references") or 0),
+            "duplicate_reference_count": int(assets.get("duplicate_reference_count") or 0),
             "by_type": manifest.get("asset_inventory") or {},
             "component_association": manifest.get("asset_component_summary") or {
                 "asset_count": 0, "associated_asset_count": 0,
                 "unassociated_asset_count": 0, "association_rate": 0,
+                "asset_reference_count": 0, "assets_without_url_count": 0,
+                "unique_asset_count": 0, "associated_unique_asset_count": 0,
+                "unassociated_unique_asset_count": 0, "unique_association_rate": 0,
                 "component_count": 0, "components": [],
             },
         },
@@ -1183,6 +1249,9 @@ def _attach_previous_version_diff(engine, job, artifact_root: Path, attempt_dir:
         "changed": int(summary.get("changed", 0)),
         "unchanged": int(summary.get("unchanged", 0)),
         "layout_changed": int(summary.get("layout_changed", 0)),
+        "states_added": int(summary.get("states_added", 0)),
+        "states_removed": int(summary.get("states_removed", 0)),
+        "states_changed": int(summary.get("states_changed", 0)),
         "report_file": "version_diff.json",
     }
     return diff
@@ -1816,6 +1885,22 @@ def schedule_frontier_continuation(engine, job, artifact_root: Path):
     return continuation_key
 
 
+def persist_capture_artifacts(attempt_dir: Path, job: dict, manifest: dict) -> dict:
+    """Write the normalized manifest and report from the exact records ingested into MySQL."""
+    for record in manifest.get("records") or []:
+        if isinstance(record, dict):
+            _normalize_capture_record_status(record)
+    manifest["capture_report_file"] = "capture_report.json"
+    report = build_capture_report(job, manifest)
+    (attempt_dir / "capture_report.json").write_text(
+        json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    (attempt_dir / "manifest.json").write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    return report
+
+
 def run_job(engine, job, worker_id, artifact_root: Path):
     job_key = str(job.get("job_key") or "")
     if not job_key.startswith("WSI-") or not job_key.replace("WSI-", "").isalnum():
@@ -1918,14 +2003,12 @@ def run_job(engine, job, worker_id, artifact_root: Path):
         if not manifest_path.is_file():
             raise RuntimeError("manifest_not_created")
         _attach_previous_version_diff(engine, job, artifact_root, attempt_dir, manifest)
-        report = build_capture_report(job, manifest)
-        report_path = attempt_dir / "capture_report.json"
-        report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-        manifest["capture_report_file"] = "capture_report.json"
-        manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
         manifest_key, usable_count, incomplete_count = ingest_manifest(
             engine, job, worker_id, attempt_dir, manifest
         )
+        # Ingestion applies the authoritative quality gate and mutates access_status.
+        # Persist artifacts only after that normalization so report, manifest and DB agree.
+        persist_capture_artifacts(attempt_dir, job, manifest)
         engineering_tasks_created = 0
         if str(job.get("trigger_type") or "") not in ("monitor", "task_verify"):
             engineering_tasks_created = persist_auto_engineering_tasks(engine, job, manifest)

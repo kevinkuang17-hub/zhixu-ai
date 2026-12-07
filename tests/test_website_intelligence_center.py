@@ -58,8 +58,9 @@ class WebsiteIntelligencePolicyTests(unittest.TestCase):
         })
         self.assertTrue(safe)
         self.assertEqual(reason, "allowlisted_read_only_label")
-        safe_history, _ = classify_interaction({"tag": "button", "label": "兑换记录", "type": "button"})
-        self.assertTrue(safe_history)
+        safe_history, history_reason = classify_interaction({"tag": "button", "label": "兑换记录", "type": "button"})
+        self.assertFalse(safe_history)
+        self.assertEqual(history_reason, "manual_review_required")
         safe_tab, _ = classify_interaction({"tag": "a", "role": "tab", "label": "成长档案"})
         self.assertTrue(safe_tab)
         safe_modal, _ = classify_interaction({"tag": "a", "label": "更多", "toggle": "modal"})
@@ -95,6 +96,7 @@ class WebsiteIntelligencePolicyTests(unittest.TestCase):
         self.assertEqual(diff["summary"], {
             "added": 1, "removed": 0, "changed": 1, "unchanged": 0,
             "layout_changed": 0,
+            "states_added": 0, "states_removed": 0, "states_changed": 0,
         })
         self.assertEqual(diff["changed"][0]["added_controls"], ["Archive"])
         self.assertEqual(diff["changed"][0]["removed_headings"], ["My pet"])

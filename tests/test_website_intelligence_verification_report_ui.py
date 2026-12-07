@@ -55,6 +55,80 @@ class WebsiteIntelligenceVerificationReportUITests(unittest.TestCase):
         ):
             self.assertIn(token, self.verification_template)
 
+    def test_results_show_unique_asset_component_association_coverage(self):
+        for token in (
+            "asset_reference_count",
+            "associated_unique_asset_count",
+            "unique_asset_count",
+            "unique_association_rate",
+            "unassociated_unique_asset_count",
+            "assets_without_url_count",
+        ):
+            self.assertIn(token, self.results)
+
+    def test_results_show_link_discovery_and_missing_page_evidence(self):
+        for token in (
+            "页面发现与漏页诊断证据",
+            "visible_link_candidate_count",
+            "authorized_internal_link_count",
+            "out_of_scope_link_count",
+            "external_link_count",
+            "router_attribute_candidate_count",
+            "pagination_candidate_count",
+            "pages_with_visible_dialogs",
+            "pages_with_tabs",
+            "link_records_truncated",
+        ):
+            self.assertIn(token, self.results)
+
+    def test_captured_ui_state_categories_are_rendered_separately(self):
+        for field in (
+            "captured_dialogs", "captured_popup_panels",
+            "captured_tab_panels", "captured_pagination_snapshots",
+            "pages_with_dialog_states", "pages_with_popup_states",
+            "pages_with_pagination_states",
+        ):
+            with self.subTest(field=field):
+                self.assertIn(field, self.results)
+
+    def test_site_wide_tab_state_coverage_is_rendered(self):
+        self.assertIn("tab_candidates", self.results)
+        self.assertIn("tab_captured", self.results)
+        self.assertIn("pages_with_tab_states", self.results)
+
+    def test_site_wide_pagination_coverage_is_rendered(self):
+        self.assertIn("interaction_evidence.get('pagination_candidates', 0)", self.results)
+        self.assertIn("interaction_evidence.get('pagination_attempted', 0)", self.results)
+        self.assertIn("interaction_evidence.get('pagination_discovered_pages', 0)", self.results)
+        self.assertIn("全站分页探测覆盖", self.results)
+
+    def test_page_pagination_probe_evidence_is_rendered(self):
+        self.assertIn("page.metadata.get('pagination_probe_summary')", self.results)
+        self.assertIn("分页发现与探测", self.results)
+        self.assertIn("pagination.get('discovered_pages', [])", self.results)
+
+    def test_site_wide_interaction_coverage_exposes_unattempted_candidates(self):
+        for token in (
+            "interaction_evidence.get('skipped_candidates', 0)",
+            "interaction_evidence.get('unattempted_safe_candidates', 0)",
+            "interaction_evidence.get('probe_coverage_ratio', 0)",
+            "interaction_evidence.get('pages_at_probe_limit', 0)",
+        ):
+            self.assertIn(token, self.results)
+
+    def test_interaction_probe_coverage_is_persisted_and_visible(self):
+        self.assertIn('"interaction_probe_summary"', self.worker)
+        self.assertIn("page.metadata.get('interaction_probe_summary')", self.results)
+        self.assertIn("交互状态自动探测结果", self.results)
+        self.assertIn("达到探测上限", self.results)
+
+    def test_initially_visible_dialogs_and_link_audit_are_persisted_and_rendered(self):
+        for token in ('"dialogs"', '"link_discovery_audit"'):
+            self.assertIn(token, self.worker)
+        self.assertIn("page.metadata.get('dialogs')", self.results)
+        self.assertIn("页面初始可见弹窗", self.results)
+        self.assertIn("弹窗内链接", self.results)
+
     def test_capture_content_validation_is_persisted_and_visible_to_admin(self):
         self.assertIn('"content_validation", "response_content_type"', self.worker)
         self.assertIn("page.metadata.get('content_validation', {})", self.results)
