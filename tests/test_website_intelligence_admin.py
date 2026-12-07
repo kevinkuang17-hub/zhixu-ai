@@ -109,18 +109,18 @@ class WebsiteIntelligenceAdminContractTests(unittest.TestCase):
         self.assertNotIn("max_pages:1,max_depth:0", self.template)
         self.assertIn("demo_data_confirmed", self.template)
 
-    def test_job_creation_enforces_allowlist_limits_and_demo_screenshot_confirmation(self):
+    def test_job_creation_allows_structural_capture_and_gates_screenshots_on_demo_confirmation(self):
         block = function_source(self.sys_source, "website_intelligence_jobs_api")
         for token in (
             "target.is_active", "target.authorization_expires_at",
             "normalize_capture_url", "validate_job_limits",
             "screenshots_enabled", "demo_data_confirmed",
-            "demo_data_confirmation_required", "status='queued'",
+            "screenshots_require_demo_data_confirmation", "status='queued'",
             "ZhixuWebsiteCaptureJob",
         ):
             self.assertIn(token, block)
         self.assertIn("notice='任务已进入 MySQL 队列；独立浏览器 Worker 将按授权范围领取并执行。'", block)
-        self.assertIn("if not demo_data_confirmed:", block)
+        self.assertIn("if screenshots_enabled and not demo_data_confirmed:", block)
 
     def test_revoked_or_expired_target_requires_renewed_authorization_before_reactivation(self):
         block = function_source(self.sys_source, "website_intelligence_targets_api")
@@ -238,7 +238,7 @@ class WebsiteIntelligenceAdminContractTests(unittest.TestCase):
             "normalize_path_prefixes",
             "normalize_capture_url(raw_url, target.origin, prefixes)",
             "validate_job_limits",
-            "demo_data_confirmation_required",
+            "screenshots_require_demo_data_confirmation",
             "status.in_(('queued', 'running'))",
             "duplicate=True",
             "status='queued'",
