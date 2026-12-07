@@ -256,7 +256,7 @@
       const target=existingTarget&&existingTarget.is_usable?existingTarget:null;
       const pathAllowed=target&&(target.path_prefixes||[]).some(prefix=>prefix==='/' || url.pathname===prefix || url.pathname.startsWith(prefix.endsWith('/')?prefix:prefix+'/'));
       if(existingTarget&&!existingTarget.is_usable){
-        pendingAutoPlan={url:url.href,max_pages:pages,max_depth:depth,probe_interactions:data.get('probe_interactions')==='on',screenshots_enabled:data.get('screenshots_enabled')==='on'};
+        pendingAutoPlan={url:url.href,max_pages:pages,max_depth:depth,probe_interactions:data.get('probe_interactions')==='on',screenshots_enabled:data.get('screenshots_enabled')==='on',demo_data_confirmed:data.get('demo_data_confirmed')==='on'};
         document.querySelector('#wsi-target-form [name="origin"]').value=url.origin;
         document.querySelector('#wsi-target-form [name="path_prefixes"]').value=url.pathname&&url.pathname!=='/'?url.pathname:'/';
         document.querySelector('#wsi-target-form [name="initial_start_url"]').value=url.href;
