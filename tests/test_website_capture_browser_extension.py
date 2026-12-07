@@ -1856,5 +1856,14 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("useradd --create-home --uid 10001", dockerfile)
         self.assertIn("chown -R zhixu:zhixu /app /home/zhixu /data/wsi", dockerfile)
 
+
+    def test_wsi_worker_image_normalizes_restrictive_staged_source_modes(self):
+        dockerfile = (ROOT / "Dockerfile.wsi-worker").read_text(encoding="utf-8")
+        copy_index = dockerfile.index("COPY . /app")
+        chmod_index = dockerfile.index("chmod -R a+rX /app")
+        ownership_index = dockerfile.index("chown -R zhixu:zhixu /app")
+        self.assertLess(copy_index, chmod_index)
+        self.assertLess(chmod_index, ownership_index)
+
 if __name__ == "__main__":
     unittest.main()
