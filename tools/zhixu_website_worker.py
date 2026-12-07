@@ -237,7 +237,7 @@ def schedule_due_monitor_jobs(engine, *, limit=4, now=None):
                     progress_total, progress_completed, attempt_count, created_at, updated_at
                 ) VALUES (
                     :job_key, :target_id, :created_by_id, :start_url, :path_prefixes_json,
-                    :max_pages, :max_depth, 0, 0, 1, :capture_modules_json, 'monitor',
+                    :max_pages, :max_depth, 0, 0, 0, :capture_modules_json, 'monitor',
                     'queued', 0, 0, 0, :now, :now
                 )
             """), {
