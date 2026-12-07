@@ -1223,6 +1223,31 @@ async def _state_snapshot(page, label: str, state_key: str) -> dict:
           x:Math.round(r.x),y:Math.round(r.y),width:Math.round(r.width),height:Math.round(r.height)
         }; })()
       }));
+      const controlledPopupIds = [...document.querySelectorAll('[aria-controls]')]
+        .filter(visible)
+        .flatMap(el => String(el.getAttribute('aria-controls') || '').split(/\\s+/))
+        .filter(Boolean);
+      const controlledPopups = controlledPopupIds
+        .map(id => document.getElementById(id))
+        .filter(el => el && visible(el));
+      const popupSelectors = [
+        '[role="menu"]', '[role="listbox"]', '[role="tree"]',
+        '[role="tooltip"]', '[data-radix-popper-content-wrapper]',
+        '[data-headlessui-state~="open"]', '[data-state="open"]'
+      ].join(',');
+      const popupPanels = [...new Set([
+        ...controlledPopups,
+        ...document.querySelectorAll(popupSelectors)
+      ])].filter(visible).slice(0, 30).map(el => ({
+        role: el.getAttribute('role') || '',
+        label: (el.getAttribute('aria-label') || el.getAttribute('aria-labelledby') || '').slice(0,120),
+        heading: text(el.querySelector('h1,h2,h3,h4,[role="heading"]')),
+        text_preview: (el.innerText || '').replace(/\\s+/g, ' ').trim().slice(0,500),
+        control_count: el.querySelectorAll('button,[role="button"],[role="menuitem"],[role="option"],a[href]').length,
+        bounds: (() => { const r=el.getBoundingClientRect(); return {
+          x:Math.round(r.x),y:Math.round(r.y),width:Math.round(r.width),height:Math.round(r.height)
+        }; })()
+      }));
       const tabs = [...document.querySelectorAll('[role="tab"][aria-selected="true"]')]
         .filter(visible).map(text).slice(0, 30);
       const expanded = [...document.querySelectorAll('[aria-expanded="true"]')]
