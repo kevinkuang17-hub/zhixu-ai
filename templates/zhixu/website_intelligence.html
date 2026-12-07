@@ -66,7 +66,7 @@
       </div>
       <label class="wsi-check"><input name="probe_interactions" type="checkbox" checked><span>授权测试环境中探测低风险交互状态（标签页、折叠、声明式弹窗）。不会执行购买、兑换、提交、删除或游戏操作。</span></label>
       <label class="wsi-check"><input name="screenshots_enabled" type="checkbox"><span>同时保存页面截图，用于后续并排视觉比对（仅限明确授权且不含个人信息的测试/演示页面；默认关闭）。</span></label>
-      <label class="wsi-check"><input name="demo_data_confirmed" type="checkbox" required><span>确认本次授权采集范围不包含真实学生、家长或教师个人信息。</span></label>
+      <label class="wsi-check"><input name="demo_data_confirmed" type="checkbox"><span>仅在保存页面截图时勾选：确认页面仅包含测试/演示数据，不含真实个人信息。结构采集无需勾选。</span></label>
       <div class="wsi-actions"><button class="btn btn-primary btn-sm" type="submit">自动识别并开始采集</button></div>
       <div id="wsi-plan-result" class="wsi-help" aria-live="polite"></div>
       <div id="wsi-url-preflight" class="wsi-preflight" role="status" aria-live="polite" hidden></div>
@@ -87,8 +87,8 @@
           <label>首次自动采集页面上限<input name="initial_max_pages" type="number" min="1" max="100" value="30" required></label>
           <label>首次自动发现深度<input name="initial_max_depth" type="number" min="0" max="5" value="3" required></label>
         </div>
-        <p class="wsi-help">首次采集默认覆盖最多 30 页、发现深度 3；可按授权范围调整。系统仍会严格执行域名/路径白名单、页面数量上限和演示数据确认。</p>
-        <label class="wsi-check"><input name="demo_data_confirmed" type="checkbox" required><span>必选：我确认首次采集页面仅包含测试/演示数据，不含真实学生、家长或教师个人信息。</span></label>
+        <p class="wsi-help">首次采集默认覆盖最多 30 页、发现深度 3；可按授权范围调整。系统仍会严格执行域名/路径白名单和页面数量上限；结构采集无需演示数据确认，只有保存截图时才需要。</p>
+        <label class="wsi-check"><input name="demo_data_confirmed" type="checkbox"><span>仅保存截图时需要确认页面仅包含测试/演示数据；结构采集不需要此确认。</span></label>
         <div class="wsi-actions">
           <button class="btn btn-primary btn-sm" type="submit">登记授权站点</button>
           <button class="btn btn-outline-secondary btn-sm" type="button" id="wsi-refresh">刷新状态</button>
@@ -106,7 +106,7 @@
           <label>发现深度（入口页为第 1 级，0=仅入口）<input name="max_depth" type="number" min="0" max="5" value="3" required></label>
         </div>
         <label class="wsi-check"><input name="probe_interactions" type="checkbox" checked><span>探测低风险交互状态（标签页、折叠、声明式弹窗）；不会自动点击购买、兑换、提交、删除或游戏操作。</span></label>
-        <label class="wsi-check"><input name="demo_data_confirmed" type="checkbox" required><span>必选：我确认采集范围仅包含测试/演示数据，不含真实学生、家长或教师个人信息。未确认不得创建采集任务。</span></label>
+        <label class="wsi-check"><input name="demo_data_confirmed" type="checkbox"><span>仅保存截图时需要确认页面仅包含测试/演示数据；结构采集无需确认。</span></label>
         <label class="wsi-check"><input name="screenshots_enabled" type="checkbox"><span>保存页面截图（仅对已确认的测试/演示数据生效）。</span></label>
         <div class="wsi-actions"><button class="btn btn-primary btn-sm" type="submit">创建采集任务</button></div>
       </form>
@@ -248,7 +248,7 @@
       if(!raw || /\s/.test(raw)) throw new Error('网站入口 URL 含有空格或换行。');
       const parsed=new URL(raw);
       if(parsed.protocol!=='https:' || parsed.username || parsed.password) throw new Error('仅支持 HTTPS 网站入口，不接受 URL 内嵌账号密码。');
-      if(data.get('demo_data_confirmed')!=='on') throw new Error('请先确认本次授权采集范围不包含真实学生、家长或教师个人信息。');
+      if(data.get('screenshots_enabled')==='on' && data.get('demo_data_confirmed')!=='on') throw new Error('保存页面截图前，请确认页面仅包含测试/演示数据。');
       const url=new URL(safePlanUrl(parsed));
       const pages=Math.max(1,Math.min(100,Number(data.get('max_pages')||30)));
       const depth=Math.max(0,Math.min(5,Number(data.get('max_depth')||3)));
@@ -256,24 +256,24 @@
       const target=existingTarget&&existingTarget.is_usable?existingTarget:null;
       const pathAllowed=target&&(target.path_prefixes||[]).some(prefix=>prefix==='/' || url.pathname===prefix || url.pathname.startsWith(prefix.endsWith('/')?prefix:prefix+'/'));
       if(existingTarget&&!existingTarget.is_usable){
-        pendingAutoPlan={url:url.href,max_pages:pages,max_depth:depth,probe_interactions:data.get('probe_interactions')==='on',screenshots_enabled:data.get('screenshots_enabled')==='on'};
+        pendingAutoPlan={url:url.href,max_pages:pages,max_depth:depth,probe_interactions:data.get('probe_interactions')==='on',screenshots_enabled:data.get('screenshots_enabled')==='on',demo_data_confirmed:data.get('demo_data_confirmed')==='on'};
         document.querySelector('#wsi-target-form [name="origin"]').value=url.origin;
         document.querySelector('#wsi-target-form [name="path_prefixes"]').value=url.pathname&&url.pathname!=='/'?url.pathname:'/';
         document.querySelector('#wsi-target-form [name="initial_start_url"]').value=url.href;
-        document.querySelector('#wsi-target-form [name="demo_data_confirmed"]').checked=true;
+        
         document.querySelector('#wsi-target-form [name="authorization_note"]').focus();
         renderUrlPreflight(url,'已登记 · 需重新授权','该域名已有登记记录，但当前授权已过期或停用。请重新核实授权依据与路径范围；提交后系统会恢复该登记并创建首次任务。',pages,depth);
         result.textContent='该站点不是新站点；需要重新确认授权后才能继续。';
         return;
       }
       if(!existingTarget){
-        pendingAutoPlan={url:url.href,max_pages:pages,max_depth:depth,probe_interactions:data.get('probe_interactions')==='on',screenshots_enabled:data.get('screenshots_enabled')==='on'};
+        pendingAutoPlan={url:url.href,max_pages:pages,max_depth:depth,probe_interactions:data.get('probe_interactions')==='on',screenshots_enabled:data.get('screenshots_enabled')==='on',demo_data_confirmed:data.get('demo_data_confirmed')==='on'};
         document.querySelector('#wsi-target-form [name="origin"]').value=url.origin;
         // New-site full-domain crawl is opt-in through the authorization form below.
         // Existing registrations are never widened automatically.
         document.querySelector('#wsi-target-form [name="path_prefixes"]').value='/';
         document.querySelector('#wsi-target-form [name="initial_start_url"]').value=url.href;
-        document.querySelector('#wsi-target-form [name="demo_data_confirmed"]').checked=true;
+        
         document.querySelector('#wsi-target-form [name="authorization_note"]').focus();
         renderUrlPreflight(url,'新站点 · 需授权登记','这是尚未登记的 origin。系统不会先访问该网站；默认建议授权该 HTTPS 域名的全站路径（/），请确认你有权采集该站点全部公开页面。登记成功后后台自动创建最多 100 页、深度 5 的采集任务。',pages,depth);
         result.textContent='已识别新网站入口：'+url.origin+'。请先完成授权登记，之后自动创建采集任务。';
@@ -290,7 +290,7 @@
       const created=await api('/api/admin/website-intelligence/url-intake','POST',{
         site_url:url.href,max_pages:pages,max_depth:depth,
         probe_interactions:data.get('probe_interactions')==='on',
-        screenshots_enabled:data.get('screenshots_enabled')==='on',demo_data_confirmed:true
+        screenshots_enabled:data.get('screenshots_enabled')==='on',demo_data_confirmed:data.get('demo_data_confirmed')==='on'
       });
       result.textContent='采集任务已创建：'+created.job.job_key+'。后台 Worker/浏览器扩展将按授权范围采集页面结构、版式、导航、交互状态和资源清单；达到页面或深度上限时会标明未覆盖范围。';
       await refresh();
@@ -307,7 +307,8 @@
       const parsed=new URL(startUrl);
       const normalizedOrigin=new URL(origin).origin;
       if(parsed.protocol!=='https:' || parsed.origin!==normalizedOrigin || parsed.username || parsed.password) throw new Error('起始 URL 必须使用登记的 HTTPS 网站源。');
-      if(data.get('auto_capture')!=='on' || data.get('demo_data_confirmed')!=='on') throw new Error('请确认自动创建首次采集任务及测试/演示数据范围。');
+      if(data.get('auto_capture')!=='on') throw new Error('请确认自动创建首次采集任务。');
+      if(data.get('screenshots_enabled')==='on' && data.get('demo_data_confirmed')!=='on') throw new Error('保存页面截图前，请确认页面仅包含测试/演示数据。');
       const result=await api('/api/admin/website-intelligence/targets','POST',{
         origin,path_prefixes:prefixes,
         authorization_note:data.get('authorization_note'),
@@ -321,7 +322,7 @@
           target_id:targetId,start_url:startUrl,
           max_pages:plan?plan.max_pages:data.get('initial_max_pages'),max_depth:plan?plan.max_depth:data.get('initial_max_depth'),
           probe_interactions:plan?plan.probe_interactions:false,
-          screenshots_enabled:plan?plan.screenshots_enabled:false,demo_data_confirmed:true
+          screenshots_enabled:plan?plan.screenshots_enabled:false,demo_data_confirmed:plan?plan.demo_data_confirmed:false
         });
         say('授权站点登记成功，自动采集任务已创建：'+created.job.job_key+'。'+(plan?'已按识别计划采集最多 '+plan.max_pages+' 页、发现深度 '+plan.max_depth+'。':'Worker 将自动执行首次入口采集。'),false);
         pendingAutoPlan=null;form.reset();form.elements.path_prefixes.value='';await refresh();
@@ -335,6 +336,7 @@
     event.preventDefault();const form=event.currentTarget;const data=new FormData(form);
     const demo=data.get('demo_data_confirmed')==='on';
     const screenshots=data.get('screenshots_enabled')==='on';
+    if(screenshots&&!demo){say('保存截图前，请确认页面仅包含测试/演示数据。',true);return;}
     try{
       const result=await api('/api/admin/website-intelligence/jobs','POST',{
         target_id:data.get('target_id'),start_url:data.get('start_url'),
@@ -351,16 +353,18 @@
   document.getElementById('wsi-batch-create').addEventListener('click',async()=>{
     const targetIds=[...targetBody.querySelectorAll('.wsi-batch-target:checked')].map(input=>Number(input.value));
     if(!targetIds.length){say('请先选择至少一个有效授权站点。',true);return;}
-    if(!document.getElementById('wsi-batch-demo').checked){say('请确认所选站点仅包含测试/演示数据。',true);return;}
+    const batchDemo=document.getElementById('wsi-batch-demo').checked;
+    const batchScreenshots=document.getElementById('wsi-batch-screenshots').checked;
+    if(batchScreenshots&&!batchDemo){say('保存截图前，请确认页面仅包含测试/演示数据。',true);return;}
     const button=document.getElementById('wsi-batch-create');button.disabled=true;
     try{
       const result=await api('/api/admin/website-intelligence/jobs/batch','POST',{
         target_ids:targetIds,
         max_pages:document.getElementById('wsi-batch-pages').value,
         max_depth:document.getElementById('wsi-batch-depth').value,
-        demo_data_confirmed:true,
+        demo_data_confirmed:batchDemo,
         probe_interactions:false,
-        screenshots_enabled:document.getElementById('wsi-batch-screenshots').checked
+        screenshots_enabled:batchScreenshots
       });
       const failures=(result.rejected||[]).map(item=>(item.origin||('站点 '+item.target_id))+'：'+item.reason).join('；');
       say('批量创建完成：成功 '+result.created_count+' 个，失败 '+result.rejected_count+' 个。'+(failures?'失败原因：'+failures:''),result.rejected_count>0);

@@ -705,7 +705,8 @@ class WebsiteIntelligenceWorkerTests(unittest.TestCase):
         import inspect
         source = inspect.getsource(worker.run_job)
         self.assertIn("wait_for_manual_login=False", source)
-        self.assertIn("demo_data_confirmation_required", source)
+        self.assertIn("screenshot_consent_required", source)
+        self.assertNotIn('raise ValueError("demo_data_confirmation_required")', source)
         self.assertNotIn("storage_state", source)
         self.assertNotIn("cookies()", source)
 
@@ -718,6 +719,59 @@ class WebsiteIntelligenceWorkerTests(unittest.TestCase):
         self.assertIn("worker_healthy", deploy)
         self.assertIn("data/website-intelligence", deploy)
         self.assertIn("docker compose -p zhixu-ai stop zhixu-wsi-worker", deploy)
+
+
+    def test_ci_refuses_stale_vps_deploy_entrypoint_before_running_deploy(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        workflow = (root / ".github" / "workflows" / "ci-cd.yml").read_text(encoding="utf-8")
+        start = workflow.index("name: Verify VPS deploy entrypoint matches this release")
+        end = workflow.index("name: Deploy without deployment backups", start)
+        preflight = workflow[start:end]
+        deploy_start = workflow.index("name: Deploy without deployment backups", end)
+        deploy_block = workflow[deploy_start:]
+        self.assertIn("ops/zhixu-deploy-root.sh", preflight)
+        self.assertIn("sha256sum /usr/local/sbin/zhixu-deploy", preflight)
+        self.assertIn("VPS deploy entrypoint is stale", preflight)
+        self.assertIn("sudo /usr/local/sbin/zhixu-deploy", deploy_block)
+        self.assertLess(start, deploy_start)
+        deploy_script = (root / "ops" / "zhixu-deploy-root.sh").read_text(encoding="utf-8")
+        self.assertIn("FINAL_WINDOWS_FILES:", deploy_script)
+        self.assertIn("FINAL_CHROME_FILES:", deploy_script)
+
+
+    def test_capture_failure_codes_distinguish_robots_http_and_quality(self):
+        self.assertEqual(
+            "robots_disallowed",
+            worker.classify_capture_failure([{"access_status": "robots_disallowed"}]),
+        )
+        self.assertEqual(
+            "page_not_found",
+            worker.classify_capture_failure([{"access_status": "http_error", "http_status": 404}]),
+        )
+        self.assertEqual(
+            "page_not_found",
+            worker.classify_capture_failure([{"access_status": "http_error", "http_status": 410}]),
+        )
+        self.assertEqual(
+            "http_error",
+            worker.classify_capture_failure([{"access_status": "http_error", "http_status": 503}]),
+        )
+        self.assertEqual(
+            "authentication_required",
+            worker.classify_capture_failure([{"access_status": "authentication_required"}]),
+        )
+        self.assertEqual(
+            "capture_incomplete",
+            worker.classify_capture_failure([{"access_status": "capture_incomplete"}]),
+        )
+        self.assertEqual(
+            "capture_quality_too_low",
+            worker.classify_capture_failure([
+                {"access_status": "http_error", "http_status": 404},
+                {"access_status": "robots_disallowed"},
+            ]),
+        )
 
 
 if __name__ == "__main__":

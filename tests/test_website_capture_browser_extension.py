@@ -68,14 +68,18 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertNotIn("state.queue.push", process_block)
         self.assertNotIn("page.links", process_block)
         self.assertNotIn("state.queue.shift", process_block)
-        for token in ("zhixu-wsi-start-crawl", "demo_data_confirmed:true", "authorization_confirmed:true"):
+        for token in ("zhixu-wsi-start-crawl", "demo_data_confirmed:false", "authorization_confirmed:true"):
             self.assertIn(token, popup)
         self.assertIn("chrome.permissions.request", popup)
+        self.assertNotIn('$("demo")', popup)
+        self.assertNotIn('id="demo"', popup_html)
         self.assertIn("停止后台采集会话", popup_html)
         self.assertIn("zhixu-wsi-stop-crawl", popup)
         self.assertIn("retry_count", popup)
         self.assertIn("last_error", popup)
         self.assertNotIn("chrome.cookies", background)
+        self.assertNotIn("demo_data_confirmed!==true", background)
+        self.assertIn("authorization_confirmed!==true", background)
         self.assertNotIn("document.cookie", background)
         self.assertNotIn("localStorage", background)
         self.assertNotIn("sessionStorage", background)
@@ -84,7 +88,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         popup = (ROOT / "chrome-extension" / "website-intelligence" / "popup.js").read_text(encoding="utf-8")
         background = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
         for token in (
-            "zhixu-wsi-capture-current", "demo_data_confirmed:true",
+            "zhixu-wsi-capture-current", "demo_data_confirmed:false",
             "authorization_confirmed:true",
         ):
             self.assertIn(token, popup)
@@ -106,6 +110,24 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
             self.assertNotIn(forbidden, capture_code)
         self.assertIn("restored_scroll_y", capture_code)
         self.assertIn("visible_semantic_metadata_and_bounded_lazy_load_scroll", capture_code)
+
+    def test_metadata_only_extension_capture_requires_authorization_not_demo_data_confirmation(self):
+        popup_html = (ROOT / "chrome-extension" / "website-intelligence" / "popup.html").read_text(encoding="utf-8")
+        popup = (ROOT / "chrome-extension" / "website-intelligence" / "popup.js").read_text(encoding="utf-8")
+        background = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        start = source.index("def website_intelligence_browser_capture_api")
+        api = source[start:]
+        self.assertNotIn('id="demo"', popup_html)
+        self.assertIn("结构采集无需演示数据确认", popup_html)
+        self.assertNotIn('$("demo")', popup)
+        self.assertIn("demo_data_confirmed:false", popup)
+        self.assertIn("demo_data_confirmed:false", background)
+        self.assertNotIn("demo_data_confirmed!==true", background)
+        self.assertNotIn("demo_data_confirmation_required", api)
+        self.assertIn("authorization_confirmation_required", api)
+        self.assertIn("screenshots_enabled=False, demo_data_confirmed=False", api)
+        self.assertIn("demo_data_confirmed=False, capture_modules_json", api)
 
     def test_browser_extension_discovers_spa_router_destinations_without_clicking(self):
         background = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
@@ -330,7 +352,8 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         popup = (ROOT / "chrome-extension" / "website-intelligence" / "popup.html").read_text(encoding="utf-8")
         script = (ROOT / "chrome-extension" / "website-intelligence" / "popup.js").read_text(encoding="utf-8")
         self.assertNotIn('id="sessionCrawl"', popup)
-        self.assertIn('id="demo" type="checkbox"', popup)
+        self.assertNotIn('id="demo" type="checkbox"', popup)
+        self.assertIn("结构采集无需演示数据确认", popup)
         self.assertIn('id="authorize" type="checkbox"', popup)
         self.assertNotIn('id="demo" type="checkbox" checked', popup)
         self.assertNotIn('id="authorize" type="checkbox" checked', popup)
@@ -353,10 +376,11 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
 
     def test_extension_requires_explicit_authorization_and_demo_confirmation(self):
         popup = (ROOT / "chrome-extension" / "website-intelligence" / "popup.html").read_text(encoding="utf-8")
-        self.assertIn('id="demo"', popup)
+        self.assertNotIn('id="demo"', popup)
         self.assertIn('id="authorize"', popup)
         script = (ROOT / "chrome-extension" / "website-intelligence" / "popup.js").read_text(encoding="utf-8")
-        self.assertIn('if(!$("demo").checked||!$("authorize").checked)', script)
+        self.assertIn('if(!$("authorize").checked)', script)
+        self.assertNotIn('$("demo")', script)
 
 
     def test_background_uses_logged_in_first_party_admin_session_and_csrf(self):
@@ -491,7 +515,6 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
             "interval_hours",
             "ZhixuWebsiteCaptureJob",
             "status='succeeded'",
-            "demo_data_confirmed=True",
             "monitor_next_at",
             "A.audit",
         ):
@@ -521,14 +544,15 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
             "t.is_active = 1",
             "t.authorization_expires_at >= :now",
             "j2.status = 'succeeded'",
-            "j2.demo_data_confirmed = 1",
             "active_job.status IN ('queued', 'running')",
             "FOR UPDATE SKIP LOCKED",
             "'monitor'",
             "probe_interactions, screenshots_enabled",
-            "0, 0, 1",
+            "0, 0, 0",
         ):
             self.assertIn(token, block)
+        self.assertNotIn("j2.demo_data_confirmed = 1", block)
+        self.assertIn("0, 0, 0, :capture_modules_json, 'monitor'", block)
         self.assertIn("schedule_due_monitor_jobs(engine, limit=2)", source)
 
     def test_worker_persists_automatic_monitor_change_alerts(self):

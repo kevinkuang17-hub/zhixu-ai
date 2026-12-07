@@ -209,3 +209,37 @@
 - 合并后 main push workflow Run #1457（commit `27d8600e`）已触发；截至台账更新时源码及 MySQL 8 检查仍在执行，VPS deploy 尚未开始/完成。
 - 生产环境仍待确认：新版本是否成功部署、容器镜像版本、生产 /healthz、真实 Chrome 扩展已登录会话领取/续租/回传，以及两个独立授权网站的页面/弹窗/Tab/素材/版本差异验收。
 - **当前阶段门禁：** WSI 未完成真实生产验收，不启动宠物中心完整复刻。PR CI 合成双 origin E2E 通过不等于真实第三方网站验收。
+### 2026-12-07 WSI-57 — 结构采集授权与演示数据确认边界统一
+
+- 仅采集脱敏 DOM、布局、导航、控件与资源元数据的浏览器扩展流程，只要求管理员明确确认网站访问授权；不再要求操作者确认页面仅含演示数据。
+- 扩展回传 `demo_data_confirmed=false`，后端浏览器采集记录及自动派生的结构任务明确保持 `screenshots_enabled=false`、`demo_data_confirmed=false`，不得以默认值或自动勾选伪造确认。
+- 截图持久化仍是独立能力：只有明确启用截图且明确确认演示/测试数据时才允许保存；结构采集路径不接受截图参数，也不因结构采集授权而获得截图授权。
+- 保留管理员角色、HTTPS origin、有效授权期限、精确路径前缀、CDN 独立登记、payload 上限、元数据字段白名单和脱敏校验。
+- 回归测试覆盖扩展 UI 不显示演示数据必选框、消息仅要求网站授权、API 不要求演示数据确认、采集记录不声明截图确认。
+- 本批代码与 CI 检查通过不等于生产部署或真实授权网站验收；仍须在部署后验证扩展安装、管理员会话、任务领取/续租/回传及 MySQL 页面证据。
+### 2026-12-08 WSI-58 — VPS 部署入口版本一致性与发布文件安装诊断
+
+- 已从 main push Run #1457 的部署日志确认：CI 成功下载 Windows/Chrome 构建产物、生成并校验 release.json、上传 source/assets 归档；VPS 在安装源码后，对 `/opt/zhixu-ai/app/static/updates` 执行最终 manifest 校验时找不到 Windows 安装包，随后触发部署失败处理。
+- 生产环境同时存在仓库部署脚本 `ops/zhixu-deploy-root.sh` 与系统入口 `/usr/local/sbin/zhixu-deploy` 两份脚本。系统入口可能早于仓库版本，导致本次执行的部署流程与发布归档中的脚本不一致；当前生产容器仍为 0.9.1，下载目录只有旧 Chrome ZIP。
+- CI 增加部署前 SHA256 一致性门禁：从本次 source archive 读取 `ops/zhixu-deploy-root.sh` 的摘要，与 VPS `/usr/local/sbin/zhixu-deploy` 比较；不一致则在执行部署前终止。新增回归测试保证该检查先于部署命令执行。
+- 新版部署脚本输出发布源目录、最终 Windows/Chrome 文件清单和部署目录，发布校验异常包含目录与文件清单；用于定位归档、复制和最终目录之间的差异。
+- 生产升级前仍需先只读核对两个部署脚本的 SHA256；只有 CI preflight 通过，才可执行受控部署。禁止绕过 SHA256 门禁直接运行部署。
+- 生产 WSI 历史 8 个任务中 4 个 succeeded、4 个 failed，失败码为 `capture_quality_too_low`。需读取对应 manifest/capture_report，区分正文证据不足、SPA 未渲染、登录态要求、路径范围或页面发现限制，再针对真实原因修复；不得简单降低质量阈值或将失败任务强制改为成功。
+- PR #185 的分支 Worker 已移除所有任务通用的 `demo_data_confirmation_required` 门槛，只保留截图启用时的独立确认；生产 0.9.1 Worker 尚未包含该修复，必须在合并和部署后验证结构任务可以执行且截图仍默认关闭。
+- CI、代码提交、发布产物构建均不等于生产部署或真实站点验收。
+### 2026-12-08 WSI-59 — 历史失败任务根因分类与生产版本证据
+
+- 用户提供的生产报告显示历史 8 个任务中 4 succeeded、4 failed；失败不是统一的结构质量不足。
+- `WSI-2AB5BBFEB1CA8899` 的 manifest 显示 `http_error` / HTTP 404，入口为 `/uploads/pet_view_0713` 目录地址；`WSI-5A37512C0557FEB5` 同为目录地址 HTTP 404；`WSI-55D68E434B92997C` 的入口 URL 尾部含空格及 `4.`，返回 HTTP 404；`WSI-1301083698307FB0` 对应 `robots_disallowed`，必须尊重站点 robots 规则，不可绕过。
+- 历史成功任务 `WSI-C9436FD61FA6636B` 采集到 pet.html 的文本模块，但资源清单、链接、标题结构等证据不完整；任务 succeeded 不能替代完整站点验收。
+- Worker 新增 `classify_capture_failure()`，将全体记录均为 robots 拒绝、HTTP 404/410、其他 HTTP 错误、登录要求、结构不完整分别写入可行动的 error_code；不降低 `assess_page_structural_quality` 阈值，也不把失败改为成功。新增对应回归测试。
+- 生产只读输出证明 `/opt/zhixu-ai/app/ops/zhixu-deploy-root.sh` 与 `/usr/local/sbin/zhixu-deploy` SHA256 完全一致（两者均为 `37aaf3e5d44d1307965a3ee4174ed12651abab82703478b8b398a59be5f16bfe`）。因此“生产系统部署入口与仓库脚本不一致”不是当前已证实根因；之前的推断撤销。仍需根据 Run #1457 完整失败日志及 release archive 内容追查发布文件缺失发生在哪个环节。
+- 生产宿主机与 Worker 容器内 `tools/zhixu_website_worker.py` SHA256 一致（均为 `815f76a9d1ec2b9123195076e2d25f7e27f912045de2c350da2aeacd514d55bc`），但该源码仍包含通用 `demo_data_confirmation_required` hard gate；当前 PR 分支已移除通用 gate，仅在截图启用且未确认时拒绝。文件一致只证明容器与宿主机同步，不代表它们已更新至 PR 修复版本。
+- URL intake 必须继续拒绝含内部空白的 URL；不得静默删除 `4.` 等字符或猜测页面地址。404 任务应提示提交完整可访问页面 URL。robots 拒绝只能由站点方调整 robots/授权范围，或由其允许的正常登录浏览器扩展路径采集，不可绕过。
+- 新代码提交和 CI 通过不等于生产部署；PR 合并、发布文件安装、Worker 规则升级及真实授权站点验收仍分别验证。
+### 2026-12-08 WSI-60 — Run #1457 发布复制阶段的日志证据补充
+
+- 重新读取 Run #1457 VPS deploy job 完整日志：incoming assets archive 结构检查通过（11 entries），incoming `release.json` 与 Windows/Chrome 构建产物哈希验证通过；源码同步后直接执行 `/opt/zhixu-ai/app/tools/release_manifest.py /opt/zhixu-ai/app/static/updates --verify`，Windows 安装包匹配数为 0，触发部署失败与回滚尝试。
+- 该次失败日志未出现当前仓库部署脚本复制阶段应输出的 `RELEASE_ASSET_ROOT`、`FINAL_WINDOWS_FILES`、`FINAL_CHROME_FILES` 等诊断行，说明失败时执行的部署逻辑没有完成（或没有进入）manifest 驱动的发布文件复制步骤。该证据支持“失败当时运行的系统部署入口与期望发布脚本不一致/过旧”，但不能仅凭现在的 hash 还原当时入口内容。
+- 用户随后提供的当前只读 SHA256 显示仓库脚本与 `/usr/local/sbin/zhixu-deploy` 已完全一致；因此当前入口已同步，但这不证明 Run #1457 失败时也一致。下次发布仍以 CI 对本次 source archive 中脚本与 VPS 系统入口的 SHA256 preflight 作为硬门禁，并检查复制阶段日志必须包含最终文件清单。
+- 不得在未验证本次发布文件已复制到 `static/updates/windows` 与 `static/updates/chrome` 前重启应用或宣称部署成功。

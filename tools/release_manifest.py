@@ -19,7 +19,11 @@ def digest(path, algorithm):
 def one(root, pattern):
     files = list(root.glob(pattern))
     if len(files) != 1 or not files[0].is_file():
-        raise ValueError(f'Expected exactly one {pattern}')
+        inventory = sorted(p.name for p in root.iterdir()) if root.is_dir() else []
+        raise ValueError(
+            f'Expected exactly one {pattern} under {root.resolve()}; '
+            f'found {len(files)} matches; directory entries={inventory[:80]}'
+        )
     return files[0]
 
 

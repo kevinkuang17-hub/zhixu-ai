@@ -3739,7 +3739,7 @@ def website_intelligence_monitor_target_api(target_id):
         if not 1 <= interval_hours <= 720:
             return jsonify(ok=False, error='监测周期范围为 1 至 720 小时。'), 400
         baseline = ZhixuWebsiteCaptureJob.query.filter_by(
-            target_id=target.id, status='succeeded', demo_data_confirmed=True
+            target_id=target.id, status='succeeded'
         ).order_by(
             ZhixuWebsiteCaptureJob.finished_at.desc(),
             ZhixuWebsiteCaptureJob.id.desc()
@@ -3910,10 +3910,11 @@ def website_intelligence_url_intake_api():
     except (ValueError, TypeError, json.JSONDecodeError) as exc:
         return jsonify(ok=False, error=str(exc)), 400
 
-    if data.get('demo_data_confirmed') is not True:
-        return jsonify(ok=False, error='demo_data_confirmation_required'), 400
+    demo_data_confirmed = data.get('demo_data_confirmed') is True
     probe_interactions = data.get('probe_interactions') is True
     screenshots_enabled = data.get('screenshots_enabled') is True
+    if screenshots_enabled and not demo_data_confirmed:
+        return jsonify(ok=False, error='screenshots_require_demo_data_confirmation'), 400
     active_candidates = ZhixuWebsiteCaptureJob.query.filter(
         ZhixuWebsiteCaptureJob.target_id == target.id,
         ZhixuWebsiteCaptureJob.start_url == start_url,
@@ -3932,7 +3933,7 @@ def website_intelligence_url_intake_api():
             and int(existing_job.max_depth or 0) == max_depth
             and bool(existing_job.probe_interactions) == probe_interactions
             and bool(existing_job.screenshots_enabled) == screenshots_enabled
-            and bool(existing_job.demo_data_confirmed)
+            and bool(existing_job.demo_data_confirmed) == demo_data_confirmed
             and existing_modules == capture_modules
         ):
             return jsonify(
@@ -3948,7 +3949,7 @@ def website_intelligence_url_intake_api():
         max_pages=max_pages, max_depth=max_depth,
         probe_interactions=probe_interactions,
         screenshots_enabled=screenshots_enabled,
-        demo_data_confirmed=True,
+        demo_data_confirmed=demo_data_confirmed,
         capture_modules_json=json.dumps(capture_modules, ensure_ascii=False),
         status='queued', progress_total=0, progress_completed=0,
         attempt_count=0, created_at=now, updated_at=now,
@@ -4004,8 +4005,8 @@ def website_intelligence_jobs_api():
 
     screenshots_enabled = data.get('screenshots_enabled') is True
     demo_data_confirmed = data.get('demo_data_confirmed') is True
-    if not demo_data_confirmed:
-        return jsonify(ok=False, error='demo_data_confirmation_required'), 400
+    if screenshots_enabled and not demo_data_confirmed:
+        return jsonify(ok=False, error='screenshots_require_demo_data_confirmation'), 400
 
     # Idempotent intake: retries of an identical request reuse its queued/running
     # job. A deliberate recapture after completion still creates a new job.
@@ -4073,8 +4074,10 @@ def website_intelligence_jobs_batch_api():
         capture_modules = _wsi_capture_modules(data.get('capture_modules'))
     except (TypeError, ValueError) as exc:
         return jsonify(ok=False, error=str(exc)), 400
-    if data.get('demo_data_confirmed') is not True:
-        return jsonify(ok=False, error='必须确认采集范围仅包含测试/演示数据。'), 400
+    demo_data_confirmed = data.get('demo_data_confirmed') is True
+    screenshots_enabled = data.get('screenshots_enabled') is True
+    if screenshots_enabled and not demo_data_confirmed:
+        return jsonify(ok=False, error='保存截图前必须确认页面仅包含测试/演示数据。'), 400
 
     now = A.get_local_now()
     targets = ZhixuWebsiteCaptureTarget.query.filter(
@@ -4111,8 +4114,8 @@ def website_intelligence_jobs_batch_api():
             path_prefixes_json=json.dumps(prefixes, ensure_ascii=False),
             max_pages=max_pages, max_depth=max_depth,
             probe_interactions=data.get('probe_interactions') is True,
-            screenshots_enabled=data.get('screenshots_enabled') is True,
-            demo_data_confirmed=True,
+            screenshots_enabled=screenshots_enabled,
+            demo_data_confirmed=demo_data_confirmed,
             capture_modules_json=json.dumps(capture_modules, ensure_ascii=False),
             status='queued', progress_total=0, progress_completed=0,
             attempt_count=0, created_at=now, updated_at=now
@@ -4217,8 +4220,6 @@ def website_intelligence_recapture_gap_api(job_id):
         status='queued', progress_total=0, progress_completed=0,
         attempt_count=0, created_at=now, updated_at=now,
     )
-    if not row.demo_data_confirmed:
-        return jsonify(ok=False, error='demo_data_confirmation_required'), 400
     db.session.add(row)
     db.session.commit()
     A.audit(
@@ -10531,8 +10532,6 @@ def website_intelligence_browser_capture_api():
     if request.content_length and request.content_length > 512 * 1024:
         return jsonify(ok=False, error='capture_payload_too_large'), 413
     data = request.get_json(silent=True) or {}
-    if data.get('demo_data_confirmed') is not True:
-        return jsonify(ok=False, error='demo_data_confirmation_required'), 400
     if data.get('authorization_confirmed') is not True:
         return jsonify(ok=False, error='authorization_confirmation_required'), 400
     page = data.get('page')
@@ -10718,7 +10717,7 @@ def website_intelligence_browser_capture_api():
         target_id=target.id, created_by_id=current_user.id,
         start_url=source_url, path_prefixes_json=json.dumps(prefixes, ensure_ascii=False),
         max_pages=1, max_depth=0, probe_interactions=False,
-        screenshots_enabled=False, demo_data_confirmed=True,
+        screenshots_enabled=False, demo_data_confirmed=False,
         status='succeeded', progress_total=1, progress_completed=1,
         attempt_count=0, worker_id='chrome-extension',
         manifest_key='mysql:browser-capture',
@@ -10797,7 +10796,7 @@ def website_intelligence_browser_capture_api():
                     path_prefixes_json=json.dumps(prefixes, ensure_ascii=False),
                     max_pages=context['max_pages'], max_depth=context['depth'] + 1,
                     probe_interactions=False, screenshots_enabled=False,
-                    demo_data_confirmed=True, capture_modules_json='["auto"]',
+                    demo_data_confirmed=False, capture_modules_json='["auto"]',
                     trigger_type='browser_extension', parent_job_id=row.id,
                     status='queued', progress_total=1, progress_completed=0,
                     attempt_count=0, created_at=now, updated_at=now,

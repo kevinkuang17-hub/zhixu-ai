@@ -27,14 +27,14 @@ async function init(){
   if(!allowed)$("status").textContent="当前页面不在系统授权路径内，已阻止采集。";
 }
 $("capture").addEventListener("click",async()=>{
-  if(!$("demo").checked||!$("authorize").checked){$("status").textContent="请明确确认演示/测试数据及网站访问授权后再开始。";return;}
+  if(!$("authorize").checked){$("status").textContent="请先确认网站访问授权后再开始。";return;}
   if(!activeTab||!activeScope){$("status").textContent="未取得系统授权范围，已阻止采集。";return;}
   $("capture").disabled=true;
   try{
     $("status").textContent="正在读取当前页面的结构和资源元数据…";
     const result=await chrome.runtime.sendMessage({
       type:"zhixu-wsi-capture-current",tab_id:activeTab.id,
-      demo_data_confirmed:true,authorization_confirmed:true
+      demo_data_confirmed:false,authorization_confirmed:true
     });
     if(!result||!result.ok)throw new Error(result&&result.error||"页面采集失败");
     $("status").textContent="页面数据已提交后台。\n采集记录："+(result.job_key||"已创建")+
@@ -46,7 +46,7 @@ $("capture").addEventListener("click",async()=>{
 init().catch(e=>{$("page").textContent="无法读取当前页面";$("status").textContent=String(e)});
 
 $("crawl").addEventListener("click",async()=>{
-  if(!$("demo").checked||!$("authorize").checked){$("status").textContent="请明确确认演示/测试数据及网站访问授权后再开始。";return;}
+  if(!$("authorize").checked){$("status").textContent="请先确认网站访问授权后再开始。";return;}
   if(!activeTab||!activeScope){$("status").textContent="未取得系统授权范围，已阻止采集。";return;}
   $("crawl").disabled=true;
   $("status").textContent="正在确认当前授权网站的临时浏览权限…";
@@ -56,7 +56,7 @@ $("crawl").addEventListener("click",async()=>{
     $("status").textContent="正在启动后台派发采集会话…";
     const result=await chrome.runtime.sendMessage({
       type:"zhixu-wsi-start-crawl",tab_id:activeTab.id,
-      demo_data_confirmed:true,authorization_confirmed:true
+      demo_data_confirmed:false,authorization_confirmed:true
     });
     if(!result||!result.ok)throw new Error(result&&result.error||"无法启动后台采集");
     $("status").textContent="已启动后台派发采集。后台将决定下一页面任务；扩展只访问任务指定 URL 并回传数据。";

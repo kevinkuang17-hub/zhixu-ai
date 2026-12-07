@@ -109,18 +109,22 @@ class WebsiteIntelligenceAdminContractTests(unittest.TestCase):
         self.assertNotIn("max_pages:1,max_depth:0", self.template)
         self.assertIn("demo_data_confirmed", self.template)
 
-    def test_job_creation_enforces_allowlist_limits_and_demo_screenshot_confirmation(self):
+    def test_job_creation_allows_structural_capture_and_gates_screenshots_on_demo_confirmation(self):
         block = function_source(self.sys_source, "website_intelligence_jobs_api")
         for token in (
             "target.is_active", "target.authorization_expires_at",
             "normalize_capture_url", "validate_job_limits",
             "screenshots_enabled", "demo_data_confirmed",
-            "demo_data_confirmation_required", "status='queued'",
+            "screenshots_require_demo_data_confirmation", "status='queued'",
             "ZhixuWebsiteCaptureJob",
         ):
             self.assertIn(token, block)
         self.assertIn("notice='任务已进入 MySQL 队列；独立浏览器 Worker 将按授权范围领取并执行。'", block)
-        self.assertIn("if not demo_data_confirmed:", block)
+        self.assertIn("if screenshots_enabled and not demo_data_confirmed:", block)
+        self.assertEqual(self.template.count('<input name="demo_data_confirmed" type="checkbox" required>'), 0)
+        self.assertEqual(self.template.count('<input name="demo_data_confirmed" type="checkbox">'), 3)
+        self.assertIn("demo_data_confirmed:data.get('demo_data_confirmed')==='on'", self.template)
+        self.assertIn("if(screenshots&&!demo)", self.template)
 
     def test_revoked_or_expired_target_requires_renewed_authorization_before_reactivation(self):
         block = function_source(self.sys_source, "website_intelligence_targets_api")
@@ -146,7 +150,7 @@ class WebsiteIntelligenceAdminContractTests(unittest.TestCase):
             "wsi-target-form", "wsi-job-form", "wsi-target-rows", "wsi-job-rows",
             "X-CSRF-Token", "/api/admin/website-intelligence/targets",
             "/api/admin/website-intelligence/jobs", "data-disable-target",
-            "demo_data_confirmed", "screenshots_enabled", "不含真实学生、家长或教师个人信息",
+            "demo_data_confirmed", "screenshots_enabled", "结构采集不需要此确认", "真实个人信息",
             "扩展只读取后台指定页面", "取消排队",
         ):
             self.assertIn(token, self.template)
@@ -238,7 +242,7 @@ class WebsiteIntelligenceAdminContractTests(unittest.TestCase):
             "normalize_path_prefixes",
             "normalize_capture_url(raw_url, target.origin, prefixes)",
             "validate_job_limits",
-            "demo_data_confirmation_required",
+            "screenshots_require_demo_data_confirmation",
             "status.in_(('queued', 'running'))",
             "duplicate=True",
             "status='queued'",

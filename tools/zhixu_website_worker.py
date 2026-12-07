@@ -180,7 +180,6 @@ def schedule_due_monitor_jobs(engine, *, limit=4, now=None):
                       FROM zhixu_website_capture_job j2
                      WHERE j2.target_id = t.id
                        AND j2.status = 'succeeded'
-                       AND j2.demo_data_confirmed = 1
                      ORDER BY j2.finished_at DESC, j2.id DESC
                      LIMIT 1
                 )
@@ -238,7 +237,7 @@ def schedule_due_monitor_jobs(engine, *, limit=4, now=None):
                     progress_total, progress_completed, attempt_count, created_at, updated_at
                 ) VALUES (
                     :job_key, :target_id, :created_by_id, :start_url, :path_prefixes_json,
-                    :max_pages, :max_depth, 0, 0, 1, :capture_modules_json, 'monitor',
+                    :max_pages, :max_depth, 0, 0, 0, :capture_modules_json, 'monitor',
                     'queued', 0, 0, 0, :now, :now
                 )
             """), {
@@ -680,6 +679,26 @@ def ingest_manifest(engine, job, worker_id, attempt_dir: Path, manifest: dict):
         )
     )
     return manifest_key, usable_count, incomplete_count
+
+
+def classify_capture_failure(records):
+    """Return a stable, actionable failure code without weakening page-quality checks."""
+    records = [item for item in (records or []) if isinstance(item, dict)]
+    statuses = {str(item.get("access_status") or "unknown") for item in records}
+    if statuses == {"robots_disallowed"}:
+        return "robots_disallowed"
+    if statuses == {"http_error"}:
+        codes = {str(item.get("http_status") or "") for item in records}
+        if codes and codes <= {"404", "410"}:
+            return "page_not_found"
+        return "http_error"
+    if statuses == {"authentication_required"}:
+        return "authentication_required"
+    if statuses and statuses <= {"capture_incomplete", "captured"}:
+        return "capture_incomplete"
+    if statuses == {"capture_failed"}:
+        return "capture_failed"
+    return "capture_quality_too_low"
 
 
 def _finalize(engine, job, worker_id, status, *, manifest_key=None,
@@ -1906,8 +1925,6 @@ def run_job(engine, job, worker_id, artifact_root: Path):
     job_key = str(job.get("job_key") or "")
     if not job_key.startswith("WSI-") or not job_key.replace("WSI-", "").isalnum():
         raise ValueError("invalid_job_key")
-    if not bool(job.get("demo_data_confirmed")):
-        raise ValueError("demo_data_confirmation_required")
     if bool(job.get("screenshots_enabled")) and not bool(job.get("demo_data_confirmed")):
         raise ValueError("screenshot_consent_required")
 
@@ -2029,7 +2046,7 @@ def run_job(engine, job, worker_id, artifact_root: Path):
                 engine, job, worker_id, "failed",
                 manifest_key=manifest_key,
                 progress_completed=processed_count,
-                error_code="capture_quality_too_low",
+                error_code=classify_capture_failure(manifest.get("records") or []),
                 error_summary=failure_summary,
             )
             return
