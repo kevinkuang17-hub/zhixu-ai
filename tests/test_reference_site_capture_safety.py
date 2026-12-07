@@ -447,6 +447,14 @@ class ReferenceSiteCaptureSafetyTests(unittest.TestCase):
         self.assertIn("source_page_not_captured", tasks["tasks"][0]["gaps"])
 
 
+    def test_state_snapshot_includes_aria_controlled_popovers_and_nested_menu_panels(self):
+        source = MODULE_PATH.read_text(encoding="utf-8")
+        self.assertIn("controlledPopupIds", source)
+        self.assertIn("document.getElementById(id)", source)
+        self.assertIn("'[role="menu"]'", source)
+        self.assertIn("'[role="listbox"]'", source)
+        self.assertIn("popup_panels:popupPanels", source)
+
     def test_asset_inventory_covers_css_masks_border_images_and_pseudo_elements(self):
         source = MODULE_PATH.read_text(encoding="utf-8")
         self.assertIn("style.maskImage || style.webkitMaskImage", source)
