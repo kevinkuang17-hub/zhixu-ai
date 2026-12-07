@@ -1559,6 +1559,9 @@ def _interaction_coverage_summary(records: list[dict]) -> dict:
         "blocked_external_navigation": 0, "not_visible_or_disabled": 0,
         "skipped_candidates": 0, "probe_disabled_pages": 0,
         "pages_at_probe_limit": 0, "unattempted_safe_candidates": 0,
+        "pagination_candidates": 0, "pagination_attempted": 0,
+        "pagination_captured": 0, "pagination_skipped": 0,
+        "pagination_discovered_pages": 0,
     }
     for record in records:
         inventory = [
@@ -1569,6 +1572,13 @@ def _interaction_coverage_summary(records: list[dict]) -> dict:
             item for item in (record.get("captured_states") or [])
             if isinstance(item, dict)
         ]
+        pagination = record.get("pagination_probe_summary")
+        if isinstance(pagination, dict):
+            totals["pagination_candidates"] += max(0, int(pagination.get("candidate_count") or 0))
+            totals["pagination_attempted"] += max(0, int(pagination.get("attempted") or 0))
+            totals["pagination_captured"] += max(0, int(pagination.get("captured") or 0))
+            totals["pagination_skipped"] += max(0, int(pagination.get("skipped") or 0))
+            totals["pagination_discovered_pages"] += len(pagination.get("discovered_pages") or [])
         probe = record.get("interaction_probe_summary")
         if not isinstance(probe, dict):
             probe = {}
