@@ -18,5 +18,5 @@ RUN python -m playwright install --with-deps chromium
 COPY . /app
 RUN useradd --create-home --uid 10001 --shell /usr/sbin/nologin zhixu \
     && mkdir -p /data/wsi \
-    && chown -R zhixu:zhixu /ms-playwright /home/zhixu /data/wsi
+    && chown -R zhixu:zhixu /home/zhixu /data/wsi
 CMD ["sh", "-c", "mkdir -p \"$WSI_ARTIFACT_DIR\" && chown zhixu:zhixu \"$WSI_ARTIFACT_DIR\" && exec gosu zhixu python -m tools.zhixu_website_worker"]
