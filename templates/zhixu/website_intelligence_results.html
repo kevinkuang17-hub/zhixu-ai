@@ -411,6 +411,14 @@
       <span class="wsi-chip">尚未尝试 {{ interaction_evidence.get('unattempted_safe_candidates', 0) }}</span>
       <span class="wsi-chip">探测覆盖 {{ (interaction_evidence.get('probe_coverage_ratio', 0) * 100)|round(1) }}%</span>
     </div>
+    <div class="wsi-section-title">全站分页探测覆盖</div>
+    <div class="wsi-chip-list">
+      <span class="wsi-chip">分页候选 {{ interaction_evidence.get('pagination_candidates', 0) }}</span>
+      <span class="wsi-chip">已尝试 {{ interaction_evidence.get('pagination_attempted', 0) }}</span>
+      <span class="wsi-chip">成功捕获 {{ interaction_evidence.get('pagination_captured', 0) }}</span>
+      <span class="wsi-chip">跳过 {{ interaction_evidence.get('pagination_skipped', 0) }}</span>
+      <span class="wsi-chip">发现新页面 {{ interaction_evidence.get('pagination_discovered_pages', 0) }}</span>
+    </div>
     <div class="wsi-result-muted">覆盖率按已识别安全候选控件计算；跳过、超出每页上限或未成功捕获的状态不会计为已覆盖。</div>
     {% endif %}
     {% set link_evidence = (capture_report or {}).get('discovery', {}).get('link_evidence', {}) %}
