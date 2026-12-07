@@ -1281,102 +1281,116 @@ def generate_development_tasks(
 
 
 async def _state_snapshot(page, label: str, state_key: str) -> dict:
+    """Capture visible dialogs, popup panels, tabs, disclosures and pagination state."""
     return await page.evaluate("""({label, stateKey}) => {
-      const visible = el => !!(el.getClientRects().length &&
+      const visible = el => !!(el && el.getClientRects().length &&
         getComputedStyle(el).visibility !== 'hidden' &&
-        getComputedStyle(el).display !== 'none');
-      const text = el => ((el.innerText || el.getAttribute('aria-label') ||
-        el.getAttribute('title') || '').trim()).slice(0, 120);
-      const dialogs = [...document.querySelectorAll(
-        '[role="dialog"],[aria-modal="true"],.modal.show,[data-state="open"],'
-        '[data-radix-dialog-content],[data-state="open"][role="menu"],'
-        '[aria-modal="true"] [role="document"]'
-      )].filter(visible).slice(0, 20).map(el => ({
+        getComputedStyle(el).display !== 'none' &&
+        Number(getComputedStyle(el).opacity || 1) > 0);
+      const text = el => el
+        ? String(el.innerText || el.getAttribute('aria-label') ||
+            el.getAttribute('title') || '').trim().slice(0, 120)
+        : '';
+      const bounds = el => {
+        const rect = el.getBoundingClientRect();
+        return {
+          x: Math.round(rect.x), y: Math.round(rect.y),
+          width: Math.round(rect.width), height: Math.round(rect.height)
+        };
+      };
+      const dialogs = Array.from(document.querySelectorAll(
+        '[role="dialog"],[aria-modal="true"],.modal.show,[data-state="open"],' +
+        '[data-radix-dialog-content],[aria-modal="true"] [role="document"]'
+      )).filter(visible).slice(0, 20).map(el => ({
         role: el.getAttribute('role'),
         heading: text(el.querySelector('h1,h2,h3,h4,[role="heading"]')),
-        label: (el.getAttribute('aria-label') || el.getAttribute('aria-labelledby') || '').slice(0,120),
-        text_preview: (el.innerText || '').replace(/\\s+/g, ' ').trim().slice(0,500),
-        controls: [...el.querySelectorAll('button,[role="button"],[role="tab"],input,select,textarea')]
-          .filter(visible).slice(0,40).map(control => ({
-            tag:control.tagName.toLowerCase(),role:control.getAttribute('role'),
-            label:text(control),type:control.getAttribute('type'),
-            disabled:!!control.disabled,expanded:control.getAttribute('aria-expanded')
+        label: String(el.getAttribute('aria-label') || el.getAttribute('aria-labelledby') || '').slice(0, 120),
+        text_preview: String(el.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 500),
+        controls: Array.from(el.querySelectorAll('button,[role="button"],[role="tab"],input,select,textarea'))
+          .filter(visible).slice(0, 40).map(control => ({
+            tag: control.tagName.toLowerCase(),
+            role: control.getAttribute('role'),
+            label: text(control),
+            type: control.getAttribute('type'),
+            disabled: !!control.disabled,
+            expanded: control.getAttribute('aria-expanded')
           })),
         link_count: el.querySelectorAll('a[href],[role="link"]').length,
-        bounds: (() => { const r=el.getBoundingClientRect(); return {
-          x:Math.round(r.x),y:Math.round(r.y),width:Math.round(r.width),height:Math.round(r.height)
-        }; })()
+        bounds: bounds(el)
       }));
-      const controlledPopupIds = [...document.querySelectorAll('[aria-controls]')]
+      const controlledPopupIds = Array.from(document.querySelectorAll('[aria-controls]'))
         .filter(visible)
-        .flatMap(el => String(el.getAttribute('aria-controls') || '').split(/\\s+/))
-        .filter(Boolean);
+        .reduce((all, el) => all.concat(
+          String(el.getAttribute('aria-controls') || '').split(/\s+/).filter(Boolean)
+        ), []);
       const controlledPopups = controlledPopupIds
         .map(id => document.getElementById(id))
-        .filter(el => el && visible(el));
+        .filter(visible);
       const popupSelectors = [
         '[role="menu"]', '[role="listbox"]', '[role="tree"]',
         '[role="tooltip"]', '[data-radix-popper-content-wrapper]',
         '[data-headlessui-state~="open"]', '[data-state="open"]'
       ].join(',');
-      const popupPanels = [...new Set([
-        ...controlledPopups,
-        ...document.querySelectorAll(popupSelectors)
-      ])].filter(visible).slice(0, 30).map(el => ({
+      const popupPanels = Array.from(new Set(
+        controlledPopups.concat(Array.from(document.querySelectorAll(popupSelectors)))
+      )).filter(visible).slice(0, 30).map(el => ({
         role: el.getAttribute('role') || '',
-        label: (el.getAttribute('aria-label') || el.getAttribute('aria-labelledby') || '').slice(0,120),
+        label: String(el.getAttribute('aria-label') || el.getAttribute('aria-labelledby') || '').slice(0, 120),
         heading: text(el.querySelector('h1,h2,h3,h4,[role="heading"]')),
-        text_preview: (el.innerText || '').replace(/\\s+/g, ' ').trim().slice(0,500),
+        text_preview: String(el.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 500),
         control_count: el.querySelectorAll('button,[role="button"],[role="menuitem"],[role="option"],a[href]').length,
-        bounds: (() => { const r=el.getBoundingClientRect(); return {
-          x:Math.round(r.x),y:Math.round(r.y),width:Math.round(r.width),height:Math.round(r.height)
-        }; })()
+        bounds: bounds(el)
       }));
-      const tabs = [...document.querySelectorAll('[role="tab"][aria-selected="true"]')]
+      const tabs = Array.from(document.querySelectorAll('[role="tab"][aria-selected="true"]'))
         .filter(visible).map(text).slice(0, 30);
-      const expanded = [...document.querySelectorAll('[aria-expanded="true"]')]
+      const expanded = Array.from(document.querySelectorAll('[aria-expanded="true"]'))
         .filter(visible).map(text).slice(0, 30);
-      const tabPanels = [...document.querySelectorAll('[role="tabpanel"]')]
+      const tabPanels = Array.from(document.querySelectorAll('[role="tabpanel"]'))
         .filter(visible).slice(0, 40).map(el => ({
-          label: (el.getAttribute('aria-label') || '').slice(0, 120),
-          labelled_by: (el.getAttribute('aria-labelledby') || '').slice(0, 120),
+          label: String(el.getAttribute('aria-label') || '').slice(0, 120),
+          labelled_by: String(el.getAttribute('aria-labelledby') || '').slice(0, 120),
           heading: text(el.querySelector('h1,h2,h3,h4,[role="heading"]')),
           child_count: el.children.length,
-          text_length: (el.innerText || '').trim().length,
+          text_length: String(el.innerText || '').trim().length
         }));
-      const headings = [...document.querySelectorAll('h1,h2,h3,[role="heading"]')]
-        .filter(visible).map(el => text(el)).filter(Boolean).slice(0, 100);
-      const links = [...document.querySelectorAll('a[href]')].filter(visible).slice(0,100).map(a => ({href:a.href,label:text(a)}));
-      const paginationRoots = [...document.querySelectorAll(
-        'nav[aria-label*="pag" i],[role="navigation"][aria-label*="pag" i],'
-        + '[aria-label*="pagination" i],[data-pagination]'
-      )].filter(visible);
-      const paginationControls = [...document.querySelectorAll(
-        '[aria-current="page"],[rel="next"],[rel="prev"],'
-        + 'button[aria-label*="next" i],button[aria-label*="previous" i],'
-        + 'a[aria-label*="next" i],a[aria-label*="previous" i],'
-        + '[data-testid*="pagination" i]'
-      )].filter(visible).slice(0,60).map(el => ({
-        tag:el.tagName.toLowerCase(),role:el.getAttribute('role') || '',
-        label:text(el),href:el.href || '',
-        current:el.getAttribute('aria-current') || '',
-        disabled:!!el.disabled || el.getAttribute('aria-disabled') === 'true',
-        rel:el.getAttribute('rel') || ''
+      const headings = Array.from(document.querySelectorAll('h1,h2,h3,[role="heading"]'))
+        .filter(visible).map(text).filter(Boolean).slice(0, 100);
+      const links = Array.from(document.querySelectorAll('a[href]'))
+        .filter(visible).slice(0, 100).map(a => ({href:a.href,label:text(a)}));
+      const paginationRoots = Array.from(document.querySelectorAll(
+        'nav[aria-label*="pag" i],[role="navigation"][aria-label*="pag" i],' +
+        '[aria-label*="pagination" i],[data-pagination]'
+      )).filter(visible);
+      const paginationControls = Array.from(document.querySelectorAll(
+        '[aria-current="page"],[rel="next"],[rel="prev"],' +
+        'button[aria-label*="next" i],button[aria-label*="previous" i],' +
+        'a[aria-label*="next" i],a[aria-label*="previous" i],' +
+        '[data-testid*="pagination" i]'
+      )).filter(visible).slice(0, 60).map(el => ({
+        tag: el.tagName.toLowerCase(),
+        role: el.getAttribute('role') || '',
+        label: text(el),
+        href: el.href || '',
+        current: el.getAttribute('aria-current') || '',
+        disabled: !!el.disabled || el.getAttribute('aria-disabled') === 'true',
+        rel: el.getAttribute('rel') || ''
       }));
       const pagination = {
-        root_count:paginationRoots.length,
-        roots:paginationRoots.slice(0,12).map(el => ({
-          label:(el.getAttribute('aria-label') || '').slice(0,120),
-          text:(el.innerText || '').replace(/\\s+/g,' ').trim().slice(0,300),
-          bounds:(() => { const r=el.getBoundingClientRect(); return {
-            x:Math.round(r.x),y:Math.round(r.y),width:Math.round(r.width),height:Math.round(r.height)
-          }; })()
+        root_count: paginationRoots.length,
+        roots: paginationRoots.slice(0, 12).map(el => ({
+          label: String(el.getAttribute('aria-label') || '').slice(0, 120),
+          text: String(el.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 300),
+          bounds: bounds(el)
         })),
-        current_pages:paginationControls.filter(item => item.current === 'page'),
-        controls:paginationControls
+        current_pages: paginationControls.filter(item => item.current === 'page'),
+        controls: paginationControls
       };
-      return {state_label:label,state_key:stateKey,url:location.href,
-        dialogs,popup_panels:popupPanels,tabs,tab_panels:tabPanels,expanded,headings,links,pagination};
+      return {
+        state_label: label, state_key: stateKey, url: location.href,
+        dialogs: dialogs, popup_panels: popupPanels, tabs: tabs,
+        tab_panels: tabPanels, expanded: expanded, headings: headings,
+        links: links, pagination: pagination
+      };
     }""", {"label": label, "stateKey": state_key})
 
 
