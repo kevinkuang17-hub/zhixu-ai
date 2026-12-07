@@ -729,7 +729,7 @@ class WebsiteIntelligenceWorkerTests(unittest.TestCase):
         end = workflow.index("name: Deploy without deployment backups", start)
         preflight = workflow[start:end]
         deploy_start = workflow.index("name: Deploy without deployment backups", end)
-        deploy_block = workflow[deploy_start:workflow.index("name:", deploy_start + 10)]
+        deploy_block = workflow[deploy_start:]
         self.assertIn("ops/zhixu-deploy-root.sh", preflight)
         self.assertIn("sha256sum /usr/local/sbin/zhixu-deploy", preflight)
         self.assertIn("VPS deploy entrypoint is stale", preflight)
