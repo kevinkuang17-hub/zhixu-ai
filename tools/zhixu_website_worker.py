@@ -585,6 +585,23 @@ def assess_page_structural_quality(record):
     record["quality"] = result
     return result
 
+def _normalize_capture_record_status(record: dict) -> str:
+    """Apply the same quality gate before DB ingestion and artifact/report persistence."""
+    allowed = {
+        "captured", "capture_incomplete", "authentication_required",
+        "http_error", "robots_disallowed", "capture_failed",
+    }
+    access_status = str(record.get("access_status") or "capture_failed")
+    if access_status not in allowed:
+        access_status = "capture_failed"
+    if access_status == "captured":
+        quality = assess_page_structural_quality(record)
+        if quality.get("level") != "usable":
+            access_status = "capture_incomplete"
+    record["access_status"] = access_status
+    return access_status
+
+
 def ingest_manifest(engine, job, worker_id, attempt_dir: Path, manifest: dict):
     artifact_root = Path(os.environ.get("WSI_ARTIFACT_DIR", "/data/wsi")).resolve()
     records = manifest.get("records")
@@ -615,14 +632,7 @@ def ingest_manifest(engine, job, worker_id, attempt_dir: Path, manifest: dict):
             source_url = capture.redact_route_url(str(raw_url))
             source_hash = hashlib.sha256(source_url.encode("utf-8")).hexdigest()
             title = capture.redact_text(str(record.get("title") or ""))[:255]
-            access_status = str(record.get("access_status") or "capture_failed")
-            if access_status not in {"captured", "capture_incomplete", "authentication_required", "http_error", "robots_disallowed", "capture_failed"}:
-                access_status = "capture_failed"
-            if access_status == "captured":
-                assess_page_structural_quality(record)
-                if record["quality"]["level"] != "usable":
-                    access_status = "capture_incomplete"
-            record["access_status"] = access_status
+            access_status = _normalize_capture_record_status(record)
             fingerprint = capture._fingerprint(record) if access_status == "captured" else None
             screenshot_key = None
             screenshot_ref = record.get("screenshot_reference")
@@ -1875,6 +1885,22 @@ def schedule_frontier_continuation(engine, job, artifact_root: Path):
     return continuation_key
 
 
+def persist_capture_artifacts(attempt_dir: Path, job: dict, manifest: dict) -> dict:
+    """Write the normalized manifest and report from the exact records ingested into MySQL."""
+    for record in manifest.get("records") or []:
+        if isinstance(record, dict):
+            _normalize_capture_record_status(record)
+    manifest["capture_report_file"] = "capture_report.json"
+    report = build_capture_report(job, manifest)
+    (attempt_dir / "capture_report.json").write_text(
+        json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    (attempt_dir / "manifest.json").write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    return report
+
+
 def run_job(engine, job, worker_id, artifact_root: Path):
     job_key = str(job.get("job_key") or "")
     if not job_key.startswith("WSI-") or not job_key.replace("WSI-", "").isalnum():
@@ -1977,14 +2003,12 @@ def run_job(engine, job, worker_id, artifact_root: Path):
         if not manifest_path.is_file():
             raise RuntimeError("manifest_not_created")
         _attach_previous_version_diff(engine, job, artifact_root, attempt_dir, manifest)
-        report = build_capture_report(job, manifest)
-        report_path = attempt_dir / "capture_report.json"
-        report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-        manifest["capture_report_file"] = "capture_report.json"
-        manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
         manifest_key, usable_count, incomplete_count = ingest_manifest(
             engine, job, worker_id, attempt_dir, manifest
         )
+        # Ingestion applies the authoritative quality gate and mutates access_status.
+        # Persist artifacts only after that normalization so report, manifest and DB agree.
+        persist_capture_artifacts(attempt_dir, job, manifest)
         engineering_tasks_created = 0
         if str(job.get("trigger_type") or "") not in ("monitor", "task_verify"):
             engineering_tasks_created = persist_auto_engineering_tasks(engine, job, manifest)
