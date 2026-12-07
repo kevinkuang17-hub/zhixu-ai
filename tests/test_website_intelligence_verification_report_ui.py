@@ -81,6 +81,15 @@ class WebsiteIntelligenceVerificationReportUITests(unittest.TestCase):
         ):
             self.assertIn(token, self.results)
 
+    def test_site_wide_interaction_coverage_exposes_unattempted_candidates(self):
+        for token in (
+            "interaction_evidence.get('skipped_candidates', 0)",
+            "interaction_evidence.get('unattempted_safe_candidates', 0)",
+            "interaction_evidence.get('probe_coverage_ratio', 0)",
+            "interaction_evidence.get('pages_at_probe_limit', 0)",
+        ):
+            self.assertIn(token, self.results)
+
     def test_interaction_probe_coverage_is_persisted_and_visible(self):
         self.assertIn('"interaction_probe_summary"', self.worker)
         self.assertIn("page.metadata.get('interaction_probe_summary')", self.results)
