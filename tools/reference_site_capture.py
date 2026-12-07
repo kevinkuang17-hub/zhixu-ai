@@ -2698,3 +2698,487 @@ async def collect(args):
                     )
                     if sitemap_response is None or sitemap_response.status >= 400:
                         continue
+                    xml_text = await sitemap_response.text()
+                    if len(xml_text.encode("utf-8")) > 2_000_000:
+                        continue
+                    root = ET.fromstring(xml_text)
+                    for element in root.iter():
+                        if element.tag.rsplit("}", 1)[-1].lower() not in ("loc",):
+                            continue
+                        loc = (element.text or "").strip()
+                        if not loc:
+                            continue
+                        try:
+                            loc = normalize_url(loc)
+                        except ValueError:
+                            continue
+                        if not allowed_url(loc, allow, prefixes):
+                            continue
+                        if urlparse(loc).path.lower().endswith(".xml"):
+                            if len(sitemap_seen) + len(sitemap_queue) < 20:
+                                sitemap_queue.append(loc)
+                        else:
+                            enqueue_discovered(loc, 1, start, "sitemap")
+                except Exception:
+                    continue
+            await sitemap_page.close()
+            save_checkpoint()
+
+        while queue and len(visited) < args.max_pages:
+            url, depth, parent_url = queue.pop(0)
+            url = normalize_discovery_url(url)
+            if url in visited or not allowed_url(url, allow, prefixes):
+                continue
+            visited.add(url)
+            if not await robots_permits(url, context):
+                records.append({"source_url": redact_route_url(url), "access_status": "robots_disallowed"})
+                report_progress(url)
+                continue
+            try:
+                network_audit["responses"].clear()
+                network_audit["failures"].clear()
+                network_audit["blocked"].clear()
+                response = await page.goto(
+                    url, wait_until="domcontentloaded", timeout=args.timeout_ms
+                )
+                if response is None or response.status >= 400:
+                    records.append({
+                        "source_url": redact_route_url(url), "access_status": "http_error",
+                        "http_status": response.status if response else None,
+                    })
+                    report_progress(url)
+                    continue
+                readiness = await _wait_for_page_ready(page, args.settle_ms, args.timeout_ms)
+                scroll_capture = await _scroll_page(page, args.max_scroll_steps, args.scroll_step_delay_ms)
+                observed = await _page_inventory(page, url, allow, prefixes, resource_scopes)
+                base_width, base_height = int(args.width), int(args.height)
+                viewport_specs = []
+                for width, height in ((base_width, base_height), (768, 1024), (390, 844)):
+                    if width not in {item[0] for item in viewport_specs}:
+                        viewport_specs.append((width, height))
+                responsive_snapshots = []
+                original_scroll_y = await page.evaluate("() => window.scrollY")
+                try:
+                    for viewport_width, viewport_height in viewport_specs:
+                        await page.evaluate("() => window.scrollTo(0, 0)")
+                        responsive_snapshots.append(
+                            await _responsive_layout_snapshot(page, viewport_width, viewport_height)
+                        )
+                finally:
+                    await page.set_viewport_size({"width": base_width, "height": base_height})
+                    await page.wait_for_timeout(80)
+                    await page.evaluate("(scrollY) => window.scrollTo(0, scrollY)", original_scroll_y)
+                observed["responsive_layout"] = {
+                    "snapshots": responsive_snapshots,
+                    "summary": _summarize_responsive_snapshots(responsive_snapshots),
+                }
+                observed["readiness"] = readiness
+                observed["authentication"] = _detect_authentication_wall(
+                    url, observed.get("title") or "",
+                    observed.get("headings") or [],
+                    observed.get("text_blocks") or [],
+                    observed.get("controls") or [],
+                )
+                observed["network_resource_audit"] = {
+                    "response_count": len(network_audit["responses"]),
+                    "failure_count": len(network_audit["failures"]),
+                    "blocked_request_count": len(network_audit["blocked"]),
+                    "http_error_count": sum(1 for item in network_audit["responses"] if item["status"] >= 400),
+                    "responses": list(network_audit["responses"]),
+                    "failures": list(network_audit["failures"]),
+                    "blocked_requests": list(network_audit["blocked"]),
+                }
+                observed["scroll_capture"] = scroll_capture
+                observed["site_level"] = depth + 1
+                observed["parent_url"] = redact_route_url(parent_url) if parent_url else ""
+                observed["hierarchy_path"] = [redact_route_url(parent_url), redact_route_url(url)] if parent_url else [redact_route_url(url)]
+                observed["discovery_source"] = "start_url" if not parent_url else "internal_link_or_safe_interaction"
+                structure_counts = {
+                    "headings": len(observed.get("headings") or []),
+                    "sections": len(observed.get("sections") or []),
+                    "controls": len(observed.get("controls") or []),
+                    "assets": len(observed.get("asset_metadata") or []),
+                    "links": len(observed.get("links") or []),
+                    "text_blocks": len(observed.get("text_blocks") or []),
+                    "dom_elements": len(observed.get("dom_elements") or []),
+                }
+                body_text_length = int(readiness.get("body_text_length") or 0)
+                body_visible = bool(observed.get("body_visible"))
+                response_content_type = _response_content_type(response)
+                text_evidence = " ".join(str(item) for item in (observed.get("text_blocks") or []))
+                source_payload = _looks_like_source_payload(text_evidence)
+                html_document = _is_html_document_content_type(response_content_type)
+                observed["response_content_type"] = response_content_type[:160]
+                observed["content_validation"] = {
+                    "html_document": html_document,
+                    "source_payload_suspected": source_payload,
+                }
+                substantive = body_visible and (
+                    html_document and not source_payload and (
+                        structure_counts["headings"] >= 1
+                        or structure_counts["sections"] >= 2
+                        or structure_counts["controls"] >= 2
+                        or structure_counts["assets"] >= 2
+                        or structure_counts["links"] >= 1
+                        or (structure_counts["text_blocks"] >= 1 and body_text_length >= 80)
+                    )
+                )
+                if observed["authentication"]["login_wall_detected"]:
+                    substantive = False
+                    quality_reason = "检测到登录验证页面；当前页面不能作为已登录业务页面的有效采集结果。请在授权浏览器中完成登录后重新采集。"
+                elif substantive:
+                    quality_reason = ""
+                elif not body_visible:
+                    quality_reason = "页面主体仍被隐藏或未完成渲染；请检查 cloak 属性、跨域脚本/样式依赖及其明确授权范围。"
+                elif not html_document:
+                    quality_reason = "响应不是 HTML 页面（Content-Type: %s）；可能采集到了脚本、JSON 或其他接口响应。" % (response_content_type or "missing")
+                elif source_payload:
+                    quality_reason = "页面正文疑似为 JavaScript/源代码文本，而非已渲染的网页内容；不能计为成功采集。"
+                else:
+                    quality_reason = "页面加载后仍未提取到可用文本块、结构、控件或资源；请检查渲染方式和资源访问权限。"
+                observed["quality"] = {
+                    "level": "usable" if substantive else "incomplete",
+                    "counts": structure_counts,
+                    "body_text_length": body_text_length,
+                    "reason": quality_reason,
+                }
+                if observed["authentication"]["login_wall_detected"]:
+                    observed["access_status"] = "authentication_required"
+                elif not substantive:
+                    observed["access_status"] = "capture_incomplete"
+                filename = safe_filename(url)
+                if args.demo_data_confirmed:
+                    screenshot = f"{filename}.png"
+                    await page.screenshot(
+                        path=str(out / screenshot), full_page=True,
+                        animations="disabled", timeout=args.timeout_ms,
+                    )
+                    observed["screenshot_reference"] = screenshot
+                else:
+                    observed["screenshot_reference"] = None
+                    observed["screenshot_skipped_reason"] = (
+                        "Set --demo-data-confirmed only when the authorized page contains "
+                        "synthetic/demo data and no real student, parent or teacher records."
+                    )
+
+                interaction_candidates = await page.locator(INTERACTIVE_SELECTOR).evaluate_all(
+                    """els => els.filter(el => el.getClientRects().length).slice(0,100).map((el, visibleIndex) => {
+                      const probeId = 'zhixu-probe-' + visibleIndex;
+                      el.setAttribute('data-zhixu-probe-id', probeId);
+                      return {
+                      probe_id:probeId, dom_index:els.indexOf(el),
+                      tag:el.tagName.toLowerCase(),role:el.getAttribute('role'),
+                      label:(el.getAttribute('aria-label') || el.innerText ||
+                        el.getAttribute('title') || '').trim().slice(0,120),
+                      type:el.getAttribute('type'),disabled:!!el.disabled,
+                      inside_form:!!el.closest('form'),
+                      has_popup:!!el.getAttribute('aria-haspopup'),
+                      controls:el.getAttribute('aria-controls'),
+                      expanded:el.hasAttribute('aria-expanded') ? el.getAttribute('aria-expanded') : null,
+                      toggle:el.getAttribute('data-bs-toggle') || el.getAttribute('data-toggle') || ''
+                    };
+                    })"""
+                )
+                inventory = []
+                for candidate in interaction_candidates:
+                    safe, reason = classify_interaction(candidate)
+                    candidate["safe_to_probe"] = safe
+                    candidate["decision"] = reason
+                    inventory.append(candidate)
+                observed["interaction_inventory"] = redact_metadata(inventory)
+                observed["captured_states"] = []
+
+                if args.probe_interactions:
+                    safe_items = [item for item in inventory if item.get("safe_to_probe")]
+                    for candidate in safe_items[:args.max_interactions]:
+                        locator = page.locator(
+                            '[data-zhixu-probe-id="%s"]' % candidate["probe_id"]
+                        )
+                        try:
+                            if not await locator.is_visible() or not await locator.is_enabled():
+                                candidate["probe_result"] = "not_visible_or_disabled"
+                                continue
+                            await locator.click(timeout=1500)
+                            await page.wait_for_timeout(min(args.interaction_settle_ms, 1500))
+                            current_url = normalize_discovery_url(page.url)
+                            if not allowed_url(current_url, allow, prefixes):
+                                candidate["probe_result"] = "blocked_external_navigation"
+                                await page.goto(url, wait_until="domcontentloaded", timeout=args.timeout_ms)
+                                continue
+                            if current_url != url and depth < args.max_depth and current_url not in visited:
+                                enqueue_discovered(current_url, depth + 1, url, "interaction")
+                            state_key = hashlib.sha256(
+                                f"{url}|{candidate['dom_index']}|{candidate.get('label','')}".encode("utf-8")
+                            ).hexdigest()[:10]
+                            state = await _state_snapshot(
+                                page, candidate.get("label") or f"control-{candidate['dom_index']}", state_key
+                            )
+                            state["trigger"] = {
+                                "tag": candidate.get("tag"), "role": candidate.get("role"),
+                                "label": redact_text(candidate.get("label") or ""),
+                                "decision": candidate.get("decision"),
+                            }
+                            if args.demo_data_confirmed:
+                                state_image = f"{filename}-state-{state_key}.png"
+                                await page.screenshot(
+                                    path=str(out / state_image), full_page=True,
+                                    animations="disabled", timeout=args.timeout_ms,
+                                )
+                                state["screenshot_reference"] = state_image
+                            else:
+                                state["screenshot_reference"] = None
+                            state_links = []
+                            for link in state.get("links", []):
+                                try:
+                                    href = normalize_discovery_url(link.get("href", ""))
+                                except ValueError:
+                                    continue
+                                if allowed_url(href, allow, prefixes):
+                                    state_links.append({"href": redact_route_url(href), "label": redact_text(link.get("label", ""))})
+                                    if depth < args.max_depth and href not in visited:
+                                        enqueue_discovered(href, depth + 1, url, "interaction")
+                            state["links"] = state_links
+                            state["url"] = redact_route_url(current_url)
+                            observed["captured_states"].append(redact_metadata(state))
+                            candidate["probe_result"] = "captured"
+                            await page.goto(url, wait_until="domcontentloaded", timeout=args.timeout_ms)
+                            await page.wait_for_timeout(min(args.settle_ms, 1000))
+                        except Exception as exc:
+                            candidate["probe_result"] = f"failed:{type(exc).__name__}"
+                            try:
+                                await page.goto(url, wait_until="domcontentloaded", timeout=args.timeout_ms)
+                            except Exception:
+                                pass
+
+                observed["interaction_inventory"] = redact_metadata(inventory)
+                discovered_links = observed.pop("_queue_links", [])
+                observed['selected_capture_modules'] = ['auto_detected_from_site_content']
+                observed['content_modules'] = _derive_content_modules(observed)
+                observed.update(_derive_structural_understanding(observed, url))
+                observed['layout_signature'] = _layout_signature(observed)
+                # Keep the per-page JSON artifact identical to the enriched manifest record.
+                # Internal crawl frontier URLs are deliberately excluded from persisted output.
+                (out / f"{filename}.json").write_text(
+                    json.dumps(observed, ensure_ascii=False, indent=2), encoding="utf-8"
+                )
+                records.append(observed)
+                if depth < args.max_depth:
+                    for target in discovered_links:
+                        if target not in visited:
+                            enqueue_discovered(target, depth + 1, url)
+                # Persist the page record and all links it discovered as one checkpoint.
+                report_progress(url)
+            except CaptureCancelled:
+                raise
+            except Exception as exc:
+                records.append({
+                    "source_url": redact_route_url(url), "access_status": "capture_failed",
+                    "failure_type": type(exc).__name__,
+                })
+                report_progress(url)
+        await context.close()
+        await browser.close()
+
+    template_groups = {}
+    for item in records:
+        if item.get("access_status") not in ("captured", "capture_incomplete"):
+            continue
+        signature = item.get("layout_signature") or _layout_signature(item)
+        group = template_groups.setdefault(signature, {"page_count": 0, "examples": []})
+        group["page_count"] += 1
+        if len(group["examples"]) < 8:
+            group["examples"].append({
+                "title": item.get("title") or "",
+                "url": item.get("source_url") or "",
+            })
+        item["template_group"] = signature
+
+    asset_inventory = {}
+    for item in records:
+        if item.get("access_status") not in ("captured", "capture_incomplete"):
+            continue
+        for asset in item.get("asset_metadata") or []:
+            asset_type = asset.get("asset_type") or "other"
+            entry = asset_inventory.setdefault(asset_type, {"count": 0, "examples": []})
+            entry["count"] += 1
+            if len(entry["examples"]) < 12:
+                entry["examples"].append({
+                    "url": asset.get("url", ""),
+                    "extension": asset.get("extension", ""),
+                    "width": asset.get("width", 0),
+                    "height": asset.get("height", 0),
+                    "alt": asset.get("alt", ""),
+                })
+
+    detected_modules = {}
+    for item in records:
+        if item.get('access_status') not in ('captured', 'capture_incomplete'):
+            continue
+        for label in item.get('content_modules') or []:
+            entry = detected_modules.setdefault(label, {'page_count': 0, 'examples': []})
+            entry['page_count'] += 1
+            if len(entry['examples']) < 5 and item.get('source_url'):
+                entry['examples'].append({'title': item.get('title') or '', 'url': item['source_url']})
+    detected_categories = {}
+    for item in records:
+        for label in item.get('page_categories') or ['未分类']:
+            detected_categories[label] = detected_categories.get(label, 0) + 1
+    hierarchy = [{
+        'url': item.get('source_url', ''), 'title': item.get('title', ''),
+        'level': item.get('site_level', 1), 'parent_url': item.get('parent_url', ''),
+        'categories': item.get('page_categories', []),
+        'content_modules': item.get('content_modules', []),
+        'discovery_source': item.get('discovery_source', 'unknown'),
+    } for item in records if item.get('source_url')]
+    hierarchy_tree = _build_site_hierarchy(records)
+
+    manifest = {
+        "schema_version": 2,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "start_url": redact_route_url(start), "allowed_origins": sorted(allow),
+        "page_count": len(records),
+        "resume_summary": {
+            "enabled": bool(checkpoint_path),
+            "resumed": resumed,
+            "previously_completed_pages": resumed_pages,
+            "remaining_queue_at_manifest": len(queue),
+        },
+        "asset_inventory": asset_inventory,
+        "asset_summary": {
+            "unique_asset_count": sum(group["count"] for group in asset_inventory.values()),
+            "type_count": len(asset_inventory),
+        },
+        "asset_component_summary": _asset_component_summary(records),
+        "template_groups": template_groups,
+        "template_summary": {
+            "template_count": len(template_groups),
+            "reused_page_count": sum(max(0, group["page_count"] - 1) for group in template_groups.values()),
+        },
+        "site_hierarchy": hierarchy,
+        "site_hierarchy_tree": hierarchy_tree,
+        "hierarchy_integrity_summary": _hierarchy_integrity_summary(records),
+        "interaction_coverage_summary": _interaction_coverage_summary(records),
+        "authentication_coverage_summary": _authentication_coverage_summary(records),
+        "spa_runtime_summary": _spa_runtime_summary(records),
+        "detected_modules": detected_modules,
+        "detected_categories": detected_categories,
+        "hierarchy_summary": {"max_level": max([item.get("site_level", 1) for item in records] or [0]), "module_count": len(detected_modules)},
+        "navigation_summary": {
+            "landmark_count": sum(len(item.get("navigation") or []) for item in records),
+            "link_count": sum(sum(len(nav.get("links") or []) for nav in item.get("navigation") or []) for item in records),
+        },
+        "pagination_summary": {
+            "candidate_count": sum(len(item.get("pagination") or []) for item in records),
+            "link_count": sum(len(item.get("pagination_links") or []) for item in records),
+        },
+        "discovery_summary": {
+            "sitemap_candidates_checked": len(sitemap_seen),
+            "queued_pages_from_sitemaps_and_navigation": int(frontier_audit.get("queued_count") or 0),
+            "start_url_count": 1,
+            "frontier_audit": frontier_audit,
+            "discovery_methods": ["robots_sitemap_directives", "same_origin_sitemap_xml", "visible_navigation_links", "safe_interaction_navigation"],
+            "limits": {"max_pages": int(args.max_pages), "max_depth": int(args.max_depth)},
+        },
+        "capture_options": {
+            "module_discovery": "automatic_from_page_titles_headings_sections_and_navigation",
+            "hierarchy_discovery": "automatic_from_internal_link_parentage_and_crawl_depth",
+            "probe_interactions": bool(args.probe_interactions),
+            "max_interactions": args.max_interactions,
+            "max_scroll_steps": args.max_scroll_steps,
+            "screenshots_enabled": bool(args.demo_data_confirmed),
+        },
+        "records": records,
+        "notes": [
+            "This inventory is not a source-code or asset download.",
+            "Only visible semantic structure and allow-listed resource metadata are recorded.",
+            "Site-specific modules are derived from observed page titles, headings, sections and navigation labels; no fixed module catalog is imposed.",
+            "Hierarchy levels reflect the observed authorized internal-link discovery path and configured crawl depth.",
+            "Safe UI probing is limited to tabs, disclosure controls and declared modal/dropdown toggles.",
+            "Potential business actions are never clicked; they are listed for manual review.",
+            "Screenshots require explicit demo-data confirmation and must not contain real student data.",
+            "Inaccessible, robots-disallowed and unvisited pages are not represented as captured.",
+            "Review licenses before using third-party visual assets; prefer original Zhixu AI assets.",
+        ],
+    }
+    development_backlog = generate_site_feature_backlog(manifest)
+    manifest["development_backlog_summary"] = {
+        "task_count": development_backlog["task_count"],
+        "task_type_counts": development_backlog["task_type_counts"],
+    }
+    (out / "manifest.json").write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    (out / "development_tasks.json").write_text(
+        json.dumps(development_backlog, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    if args.compare_to:
+        previous = json.loads(Path(args.compare_to).resolve().read_text(encoding="utf-8"))
+        diff = compare_manifests(manifest, previous)
+        (out / "version_diff.json").write_text(
+            json.dumps(diff, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+    if args.target_manifest:
+        target = json.loads(Path(args.target_manifest).resolve().read_text(encoding="utf-8"))
+        mapping = []
+        if args.mapping_file:
+            mapping = json.loads(Path(args.mapping_file).resolve().read_text(encoding="utf-8"))
+            if not isinstance(mapping, list):
+                raise ValueError("Mapping file must contain a JSON array")
+        feature_report = compare_site_features(manifest, target)
+        (out / "feature_gap_report.json").write_text(
+            json.dumps(feature_report, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+        tasks = generate_development_tasks(manifest, target, mapping)
+        (out / "development_mapping_tasks.json").write_text(
+            json.dumps(tasks, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+    return manifest
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Authorized page discovery and interaction inventory for Zhixu AI"
+    )
+    parser.add_argument("--start-url", required=True)
+    parser.add_argument("--allow-origin", action="append", default=[])
+    parser.add_argument("--path-prefix", action="append", default=[])
+    parser.add_argument("--output", default="reference-capture")
+    parser.add_argument("--max-pages", type=int, default=30)
+    parser.add_argument("--max-depth", type=int, default=2)
+    parser.add_argument("--width", type=int, default=1440)
+    parser.add_argument("--height", type=int, default=1000)
+    parser.add_argument("--timeout-ms", type=int, default=20000)
+    parser.add_argument("--settle-ms", type=int, default=700)
+    parser.add_argument("--user-agent", default="ZhixuWebsiteIntelligence/1.0 (authorized inventory)")
+    parser.add_argument("--headed", action="store_true")
+    parser.add_argument("--wait-for-manual-login", action="store_true")
+    parser.add_argument("--probe-interactions", action="store_true")
+    parser.add_argument("--max-interactions", type=int, default=8)
+    parser.add_argument("--interaction-settle-ms", type=int, default=350)
+    parser.add_argument("--max-scroll-steps", type=int, default=12)
+    parser.add_argument("--scroll-step-delay-ms", type=int, default=120)
+    parser.add_argument("--demo-data-confirmed", action="store_true")
+    parser.add_argument("--compare-to")
+    parser.add_argument("--target-manifest")
+    parser.add_argument("--mapping-file")
+    args = parser.parse_args()
+    if not 1 <= args.max_pages <= 100 or not 0 <= args.max_depth <= 5:
+        parser.error("--max-pages must be 1..100 and --max-depth must be 0..5")
+    if not 640 <= args.width <= 2560 or not 480 <= args.height <= 1800:
+        parser.error("viewport is outside safe bounds")
+    if not 0 <= args.max_interactions <= 20:
+        parser.error("--max-interactions must be 0..20")
+    if not 1 <= args.max_scroll_steps <= 30 or not 50 <= args.scroll_step_delay_ms <= 1000:
+        parser.error("--max-scroll-steps must be 1..30 and --scroll-step-delay-ms must be 50..1000")
+    if args.wait_for_manual_login and not args.headed:
+        parser.error("--wait-for-manual-login requires --headed")
+    result = asyncio.run(collect(args))
+    print(json.dumps({
+        "page_count": result["page_count"],
+        "output": str(Path(args.output).resolve()),
+        "screenshots_enabled": bool(args.demo_data_confirmed),
+    }))
+
+
+if __name__ == "__main__":
+    main()
