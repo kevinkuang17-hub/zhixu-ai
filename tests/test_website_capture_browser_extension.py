@@ -524,10 +524,11 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
             "FOR UPDATE SKIP LOCKED",
             "'monitor'",
             "probe_interactions, screenshots_enabled",
-            "0, 0, 1",
+            "0, 0, 0",
         ):
             self.assertIn(token, block)
         self.assertNotIn("j2.demo_data_confirmed = 1", block)
+        self.assertIn("0, 0, 0, :capture_modules_json, 'monitor'", block)
         self.assertIn("schedule_due_monitor_jobs(engine, limit=2)", source)
 
     def test_worker_persists_automatic_monitor_change_alerts(self):
