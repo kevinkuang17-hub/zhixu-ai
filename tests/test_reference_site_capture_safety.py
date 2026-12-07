@@ -566,5 +566,26 @@ class ReferenceSiteCaptureSafetyTests(unittest.TestCase):
         self.assertIn("'css_pseudo_background'", source)
         self.assertIn("'css_pseudo_mask'", source)
 
+
+    def test_spa_route_event_url_canonicalizes_same_origin_and_rejects_unsafe_paths(self):
+        self.assertEqual(
+            "https://example.test/pets?tab=history",
+            CAPTURE.spa_route_event_url(
+                "https://example.test/start",
+                {"to": "/pets?token=private&tab=history"},
+            ),
+        )
+        for route in (
+            "//evil.example/path",
+            "https://evil.example/path",
+            "/\\\\evil.example/path",
+            "/pets\n/other",
+        ):
+            with self.subTest(route=route):
+                with self.assertRaises(ValueError):
+                    CAPTURE.spa_route_event_url(
+                        "https://example.test/start", {"to": route}
+                    )
+
 if __name__ == "__main__":
     unittest.main()

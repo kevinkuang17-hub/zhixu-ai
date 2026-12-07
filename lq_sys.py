@@ -3870,6 +3870,102 @@ def website_intelligence_delete_target_api(target_id):
     )
 
 
+@app.route('/api/admin/website-intelligence/url-intake', methods=['POST'])
+@login_required
+def website_intelligence_url_intake_api():
+    """Resolve a submitted URL against existing authorization and enqueue it atomically."""
+    if current_user.role != 'admin':
+        abort(403)
+    data = request.get_json(silent=True) or {}
+    raw_url = str(data.get('site_url') or '').strip()
+    if not raw_url or len(raw_url) > 2048 or re.search(r'\s', raw_url):
+        return jsonify(ok=False, error='invalid_site_url'), 400
+    try:
+        url_parts = urllib.parse.urlsplit(raw_url)
+        origin = normalize_origin(url_parts.scheme + '://' + url_parts.netloc)
+    except ValueError as exc:
+        return jsonify(ok=False, error=str(exc)), 400
+
+    now = A.get_local_now()
+    target = ZhixuWebsiteCaptureTarget.query.filter_by(
+        origin=origin, is_deleted=False
+    ).with_for_update().first()
+    if target is None:
+        return jsonify(
+            ok=False, error='target_authorization_required',
+            origin=origin,
+            notice='该网站尚未登记授权。系统未访问该网站；请先完成管理员授权登记。',
+        ), 403
+    if not target.is_active:
+        return jsonify(ok=False, error='target_not_active', origin=origin), 403
+    if target.authorization_expires_at and target.authorization_expires_at < now:
+        return jsonify(ok=False, error='authorization_expired', origin=origin), 403
+    try:
+        prefixes = normalize_path_prefixes(json.loads(target.path_prefixes_json or '[]'))
+        start_url = normalize_capture_url(raw_url, target.origin, prefixes)
+        max_pages, max_depth = validate_job_limits(
+            data.get('max_pages', 100), data.get('max_depth', 5)
+        )
+        capture_modules = _wsi_capture_modules(data.get('capture_modules'))
+    except (ValueError, TypeError, json.JSONDecodeError) as exc:
+        return jsonify(ok=False, error=str(exc)), 400
+
+    if data.get('demo_data_confirmed') is not True:
+        return jsonify(ok=False, error='demo_data_confirmation_required'), 400
+    probe_interactions = data.get('probe_interactions') is True
+    screenshots_enabled = data.get('screenshots_enabled') is True
+    active_candidates = ZhixuWebsiteCaptureJob.query.filter(
+        ZhixuWebsiteCaptureJob.target_id == target.id,
+        ZhixuWebsiteCaptureJob.start_url == start_url,
+        ZhixuWebsiteCaptureJob.status.in_(('queued', 'running')),
+    ).order_by(
+        ZhixuWebsiteCaptureJob.created_at.desc(),
+        ZhixuWebsiteCaptureJob.id.desc(),
+    ).all()
+    for existing_job in active_candidates:
+        try:
+            existing_modules = json.loads(existing_job.capture_modules_json or '["auto"]')
+        except (TypeError, ValueError):
+            existing_modules = []
+        if (
+            int(existing_job.max_pages or 0) == max_pages
+            and int(existing_job.max_depth or 0) == max_depth
+            and bool(existing_job.probe_interactions) == probe_interactions
+            and bool(existing_job.screenshots_enabled) == screenshots_enabled
+            and bool(existing_job.demo_data_confirmed)
+            and existing_modules == capture_modules
+        ):
+            return jsonify(
+                ok=True, duplicate=True, job=_wsi_job_payload(existing_job),
+                notice='相同 URL 的采集任务已在队列中或正在执行，已复用原任务。',
+            ), 200
+
+    row = ZhixuWebsiteCaptureJob(
+        job_key='WSI-' + secrets.token_hex(8).upper(),
+        target_id=target.id, created_by_id=current_user.id,
+        start_url=start_url,
+        path_prefixes_json=json.dumps(prefixes, ensure_ascii=False),
+        max_pages=max_pages, max_depth=max_depth,
+        probe_interactions=probe_interactions,
+        screenshots_enabled=screenshots_enabled,
+        demo_data_confirmed=True,
+        capture_modules_json=json.dumps(capture_modules, ensure_ascii=False),
+        status='queued', progress_total=0, progress_completed=0,
+        attempt_count=0, created_at=now, updated_at=now,
+    )
+    db.session.add(row)
+    db.session.commit()
+    A.audit(
+        'create', 'website_capture_job', target=row.job_key,
+        detail='URL 自动识别并匹配已授权站点；目标 %s；最多 %s 页；发现深度 %s' %
+               (target.origin, max_pages, max_depth),
+    )
+    return jsonify(
+        ok=True, duplicate=False, job=_wsi_job_payload(row),
+        notice='URL 已匹配已授权站点，采集任务已自动进入 MySQL 队列。',
+    ), 201
+
+
 @app.route('/api/admin/website-intelligence/jobs', methods=['GET', 'POST'])
 @login_required
 def website_intelligence_jobs_api():
@@ -3887,7 +3983,11 @@ def website_intelligence_jobs_api():
         target_id = int(data.get('target_id') or 0)
     except (TypeError, ValueError):
         return jsonify(ok=False, error='invalid_target_id'), 400
-    target = db.session.get(ZhixuWebsiteCaptureTarget, target_id)
+    # Serialize submissions per authorized target so concurrent browser retries
+    # cannot enqueue duplicate active jobs for the same normalized request.
+    target = ZhixuWebsiteCaptureTarget.query.filter_by(
+        id=target_id
+    ).with_for_update().first()
     now = A.get_local_now()
     if not target or not target.is_active:
         return jsonify(ok=False, error='target_not_active'), 403
@@ -3906,6 +4006,35 @@ def website_intelligence_jobs_api():
     demo_data_confirmed = data.get('demo_data_confirmed') is True
     if not demo_data_confirmed:
         return jsonify(ok=False, error='demo_data_confirmation_required'), 400
+
+    # Idempotent intake: retries of an identical request reuse its queued/running
+    # job. A deliberate recapture after completion still creates a new job.
+    active_candidates = ZhixuWebsiteCaptureJob.query.filter(
+        ZhixuWebsiteCaptureJob.target_id == target.id,
+        ZhixuWebsiteCaptureJob.start_url == start_url,
+        ZhixuWebsiteCaptureJob.status.in_(('queued', 'running')),
+    ).order_by(
+        ZhixuWebsiteCaptureJob.created_at.desc(),
+        ZhixuWebsiteCaptureJob.id.desc(),
+    ).all()
+    for existing_job in active_candidates:
+        try:
+            existing_modules = json.loads(existing_job.capture_modules_json or '["auto"]')
+        except (TypeError, ValueError):
+            existing_modules = []
+        if (
+            int(existing_job.max_pages or 0) == max_pages
+            and int(existing_job.max_depth or 0) == max_depth
+            and bool(existing_job.probe_interactions) == (data.get('probe_interactions') is True)
+            and bool(existing_job.screenshots_enabled) == screenshots_enabled
+            and bool(existing_job.demo_data_confirmed) == demo_data_confirmed
+            and existing_modules == capture_modules
+        ):
+            return jsonify(
+                ok=True, duplicate=True, job=_wsi_job_payload(existing_job),
+                notice='相同采集请求已在队列中或正在执行，已复用原任务，未重复创建。',
+            ), 200
+
     row = ZhixuWebsiteCaptureJob(
         job_key='WSI-' + secrets.token_hex(8).upper(),
         target_id=target.id, created_by_id=current_user.id,
@@ -4209,6 +4338,64 @@ def website_intelligence_crawl_group_page(crawl_group):
     pages.sort(key=lambda item: (item['sequence'], item['depth'], item['id']))
     if not pages:
         abort(404)
+
+    # Include both the root capture job (identified by its persisted page
+    # metadata) and every backend-created child task (identified by group key).
+    # This makes the report a batch view, not merely a list of successful pages.
+    group_prefix = 'X' + crawl_group + '-'
+    page_job_ids = db.session.query(
+        ZhixuWebsiteCapturePage.job_id
+    ).filter(
+        ZhixuWebsiteCapturePage.metadata_json.like('%' + marker + '%')
+    ).subquery()
+    batch_job_rows = db.session.query(
+        ZhixuWebsiteCaptureJob.status,
+        func.count(ZhixuWebsiteCaptureJob.id),
+    ).filter(
+        or_(
+            ZhixuWebsiteCaptureJob.job_key.like(group_prefix + '%'),
+            ZhixuWebsiteCaptureJob.id.in_(page_job_ids),
+        )
+    ).group_by(ZhixuWebsiteCaptureJob.status).all()
+    batch_status_counts = {
+        str(status or 'unknown'): int(count or 0)
+        for status, count in batch_job_rows
+    }
+    batch_total = sum(batch_status_counts.values())
+    batch_pending = batch_status_counts.get('queued', 0) + batch_status_counts.get('running', 0)
+    batch_succeeded = batch_status_counts.get('succeeded', 0)
+    batch_failed = batch_status_counts.get('failed', 0)
+    batch_cancelled = batch_status_counts.get('cancelled', 0)
+    batch_unclassified = max(
+        0,
+        batch_total - batch_pending - batch_succeeded - batch_failed - batch_cancelled,
+    )
+    if batch_pending:
+        batch_overall_status = 'running' if batch_status_counts.get('running', 0) else 'queued'
+    elif batch_failed and (batch_succeeded or batch_cancelled):
+        batch_overall_status = 'partial'
+    elif batch_failed:
+        batch_overall_status = 'failed'
+    elif batch_cancelled and batch_succeeded:
+        batch_overall_status = 'partial'
+    elif batch_cancelled:
+        batch_overall_status = 'cancelled'
+    elif batch_unclassified:
+        # Unknown/future states must never be presented as successful completion.
+        batch_overall_status = 'partial'
+    else:
+        batch_overall_status = 'succeeded'
+    batch_summary = {
+        'total': batch_total,
+        'discovered': batch_total,
+        'queued': batch_status_counts.get('queued', 0),
+        'running': batch_status_counts.get('running', 0),
+        'succeeded': batch_succeeded,
+        'failed': batch_failed,
+        'cancelled': batch_cancelled,
+        'pending': batch_pending,
+        'overall_status': batch_overall_status,
+    }
     evidence_totals = {
         key: sum(page['evidence'][key] for page in pages)
         for key in (
@@ -4227,6 +4414,7 @@ def website_intelligence_crawl_group_page(crawl_group):
         depth_count=max((item['depth'] for item in pages), default=0),
         evidence_totals=evidence_totals,
         status_counts=status_counts,
+        batch_summary=batch_summary,
     )
 
 
@@ -10143,6 +10331,197 @@ def website_intelligence_browser_capture_scope_api():
     ), 200
 
 
+@app.route('/api/admin/website-intelligence/browser-capture-tasks/next', methods=['GET'])
+@login_required
+def website_intelligence_browser_capture_task_next_api():
+    """Claim one backend-derived page task for the authenticated extension."""
+    if current_user.role != 'admin':
+        abort(403)
+    now = A.get_local_now()
+    crawl_group = str(request.args.get('crawl_group') or '').upper()
+    if not re.fullmatch(r'[A-F0-9]{32}', crawl_group):
+        return jsonify(ok=False, error='invalid_crawl_group'), 400
+    group_prefix = 'X' + crawl_group + '-'
+    unavailable_targets = ZhixuWebsiteCaptureTarget.query.filter(
+        ZhixuWebsiteCaptureTarget.id == ZhixuWebsiteCaptureJob.target_id,
+    ).filter(
+        ZhixuWebsiteCaptureJob.job_key.like(group_prefix + '%'),
+        or_(
+            ZhixuWebsiteCaptureTarget.is_active.is_(False),
+            and_(
+                ZhixuWebsiteCaptureTarget.authorization_expires_at.isnot(None),
+                ZhixuWebsiteCaptureTarget.authorization_expires_at < now,
+            ),
+        ),
+    ).with_entities(ZhixuWebsiteCaptureJob).all()
+    for unavailable_job in unavailable_targets:
+        if unavailable_job.status in ('queued', 'running'):
+            unavailable_job.status = 'cancelled'
+            unavailable_job.error_code = 'authorization_unavailable'
+            unavailable_job.error_summary = '参考站点授权已撤销或过期，浏览器任务已取消。'
+            unavailable_job.finished_at = now
+            unavailable_job.lease_expires_at = None
+            unavailable_job.updated_at = now
+    ZhixuWebsiteCaptureJob.query.filter(
+        ZhixuWebsiteCaptureJob.job_key.like(group_prefix + '%'),
+        ZhixuWebsiteCaptureJob.trigger_type == 'browser_extension',
+        ZhixuWebsiteCaptureJob.status.in_(('queued', 'running')),
+        ZhixuWebsiteCaptureJob.cancel_requested_at.isnot(None),
+    ).update({
+        'status': 'cancelled', 'error_code': 'cancelled_by_admin',
+        'error_summary': '管理员已取消浏览器页面任务。',
+        'finished_at': now, 'updated_at': now, 'lease_expires_at': None,
+    }, synchronize_session=False)
+    db.session.flush()
+    ZhixuWebsiteCaptureJob.query.filter(
+        ZhixuWebsiteCaptureJob.job_key.like(group_prefix + '%'),
+        ZhixuWebsiteCaptureJob.trigger_type == 'browser_extension',
+        ZhixuWebsiteCaptureJob.status == 'running',
+        ZhixuWebsiteCaptureJob.lease_expires_at <= now,
+        ZhixuWebsiteCaptureJob.attempt_count >= 3,
+    ).update({
+        'status': 'failed', 'error_code': 'browser_task_attempts_exhausted',
+        'error_summary': '浏览器扩展多次未完成页面任务，任务已停止。',
+        'finished_at': now, 'updated_at': now, 'lease_expires_at': None,
+    }, synchronize_session=False)
+    db.session.flush()
+    job = ZhixuWebsiteCaptureJob.query.join(
+        ZhixuWebsiteCaptureTarget,
+        ZhixuWebsiteCaptureTarget.id == ZhixuWebsiteCaptureJob.target_id,
+    ).filter(
+        ZhixuWebsiteCaptureJob.trigger_type == 'browser_extension',
+        ZhixuWebsiteCaptureJob.job_key.like(group_prefix + '%'),
+        ZhixuWebsiteCaptureJob.status.in_(('queued', 'running')),
+        or_(
+            ZhixuWebsiteCaptureJob.status == 'queued',
+            ZhixuWebsiteCaptureJob.lease_expires_at <= now,
+        ),
+        ZhixuWebsiteCaptureJob.attempt_count < 3,
+        ZhixuWebsiteCaptureJob.cancel_requested_at.is_(None),
+        ZhixuWebsiteCaptureTarget.is_active.is_(True),
+        or_(
+            ZhixuWebsiteCaptureTarget.authorization_expires_at.is_(None),
+            ZhixuWebsiteCaptureTarget.authorization_expires_at >= now,
+        ),
+    ).order_by(
+        ZhixuWebsiteCaptureJob.created_at.asc(),
+        ZhixuWebsiteCaptureJob.id.asc(),
+    ).with_for_update(skip_locked=True).first()
+    if job is None:
+        pending_count = ZhixuWebsiteCaptureJob.query.filter(
+            ZhixuWebsiteCaptureJob.job_key.like(group_prefix + '%'),
+            ZhixuWebsiteCaptureJob.trigger_type == 'browser_extension',
+            ZhixuWebsiteCaptureJob.status.in_(('queued', 'running')),
+        ).count()
+        failed_count = ZhixuWebsiteCaptureJob.query.filter(
+            ZhixuWebsiteCaptureJob.job_key.like(group_prefix + '%'),
+            ZhixuWebsiteCaptureJob.trigger_type == 'browser_extension',
+            ZhixuWebsiteCaptureJob.status == 'failed',
+        ).count()
+        return jsonify(
+            ok=True, task=None, pending_count=pending_count,
+            failed_count=failed_count,
+        ), 200
+    parent_page = None
+    if job.parent_job_id:
+        parent_page = ZhixuWebsiteCapturePage.query.filter_by(
+            job_id=job.parent_job_id
+        ).order_by(ZhixuWebsiteCapturePage.id.asc()).first()
+    try:
+        parent_metadata = json.loads(parent_page.metadata_json or '{}') if parent_page else {}
+    except (TypeError, ValueError):
+        parent_metadata = {}
+    parent_context = parent_metadata.get('crawl_context') if isinstance(parent_metadata, dict) else {}
+    if not isinstance(parent_context, dict):
+        parent_context = {}
+    try:
+        prefixes = normalize_path_prefixes(json.loads(job.path_prefixes_json or '[]'))
+        task_url = _wsi_browser_page_identity_url(job.start_url, job.target.origin, prefixes)
+        depth = int(job.max_depth or 0)
+        max_pages = max(1, min(20, int(job.max_pages or 20)))
+        max_depth = max(0, min(3, int(parent_context.get('max_depth', 3))))
+        group = str(parent_context.get('crawl_group') or '').upper()
+        if group != crawl_group or depth > max_depth:
+            raise ValueError('invalid_browser_task_context')
+    except (TypeError, ValueError, json.JSONDecodeError):
+        job.status = 'failed'
+        job.error_code = 'invalid_browser_task_scope'
+        job.error_summary = '后台扩展任务的授权路径或采集上下文无效。'
+        job.finished_at = now
+        job.updated_at = now
+        db.session.commit()
+        return jsonify(ok=True, task=None, rejected=True), 200
+    job.status = 'running'
+    job.worker_id = 'chrome-extension'
+    job.lease_expires_at = now + timedelta(seconds=180)
+    job.attempt_count = int(job.attempt_count or 0) + 1
+    job.started_at = job.started_at or now
+    job.current_url = task_url
+    job.updated_at = now
+    db.session.commit()
+    A.audit('claim', 'website_capture_job', target=job.job_key,
+            detail='管理员登录的 Chrome 扩展领取后台派发页面任务。')
+    return jsonify(ok=True, task={
+        'job_key': job.job_key, 'url': task_url, 'origin': job.target.origin,
+        'path_prefixes': prefixes, 'depth': depth, 'max_pages': max_pages,
+        'max_depth': max_depth, 'crawl_group': crawl_group,
+        'referrer_url': parent_page.source_url if parent_page else '',
+        'sequence': int(parent_context.get('sequence', 0) or 0) + 1,
+        'lease_seconds': 180,
+    }), 200
+
+
+@app.route('/api/admin/website-intelligence/browser-capture-tasks/<string:job_key>/renew', methods=['POST'])
+@login_required
+def website_intelligence_browser_capture_task_renew_api(job_key):
+    """Renew a live browser-extension page lease without changing task ownership."""
+    if current_user.role != 'admin':
+        abort(403)
+    data = request.get_json(silent=True) or {}
+    crawl_group = str(data.get('crawl_group') or '').upper()
+    if not re.fullmatch(r'[A-F0-9]{32}', crawl_group):
+        return jsonify(ok=False, error='invalid_crawl_group'), 400
+    group_prefix = 'X' + crawl_group + '-'
+    now = A.get_local_now()
+    job = ZhixuWebsiteCaptureJob.query.filter_by(job_key=job_key).with_for_update().first()
+    if (
+        job is None
+        or not job_key.startswith(group_prefix)
+        or job.trigger_type != 'browser_extension'
+        or job.worker_id != 'chrome-extension'
+        or job.status != 'running'
+        or job.cancel_requested_at is not None
+        or not job.lease_expires_at
+        or job.lease_expires_at <= now
+    ):
+        return jsonify(ok=False, error='browser_task_lease_or_scope_invalid'), 409
+    target = db.session.get(ZhixuWebsiteCaptureTarget, job.target_id)
+    if (
+        target is None or not target.is_active
+        or (target.authorization_expires_at and target.authorization_expires_at < now)
+    ):
+        job.status = 'cancelled'
+        job.error_code = 'authorization_unavailable'
+        job.error_summary = '参考站点授权已撤销或过期，浏览器任务已取消。'
+        job.finished_at = now
+        job.lease_expires_at = None
+        job.updated_at = now
+        db.session.commit()
+        return jsonify(ok=False, error='reference_authorization_expired'), 403
+    try:
+        prefixes = normalize_path_prefixes(json.loads(job.path_prefixes_json or '[]'))
+        _wsi_browser_page_identity_url(job.start_url, target.origin, prefixes)
+    except (TypeError, ValueError, json.JSONDecodeError):
+        return jsonify(ok=False, error='browser_task_scope_invalid'), 409
+    job.lease_expires_at = now + timedelta(seconds=180)
+    job.updated_at = now
+    db.session.commit()
+    return jsonify(
+        ok=True, job_key=job.job_key,
+        lease_expires_at=job.lease_expires_at.isoformat(),
+    ), 200
+
+
 @app.route('/api/admin/website-intelligence/browser-captures', methods=['POST'])
 @login_required
 def website_intelligence_browser_capture_api():
@@ -10194,37 +10573,42 @@ def website_intelligence_browser_capture_api():
     if 'scroll_capture' in metadata and not isinstance(metadata['scroll_capture'], dict):
         return jsonify(ok=False, error='invalid_scroll_capture'), 400
 
-    if 'crawl_context' in metadata:
-        context = metadata.get('crawl_context')
-        if not isinstance(context, dict):
-            return jsonify(ok=False, error='invalid_crawl_context'), 400
-        try:
-            crawl_group = str(context.get('crawl_group') or '').upper()
-            depth = int(context.get('depth'))
-            sequence = int(context.get('sequence'))
-            max_pages = int(context.get('max_pages'))
-            max_depth = int(context.get('max_depth'))
-            parent_url = str(context.get('referrer_url') or '')
-            if (
-                not re.fullmatch(r'[A-F0-9]{32}', crawl_group)
-                or depth < 0 or depth > 3
-                or sequence < 1 or sequence > 20
-                or max_pages < 1 or max_pages > 20
-                or max_depth < 0 or max_depth > 3
-                or depth > max_depth
-                or (depth == 0 and parent_url)
-                or (depth > 0 and not parent_url)
-            ):
-                raise ValueError('invalid_crawl_context')
-            if parent_url:
-                parent_url = _wsi_browser_page_identity_url(parent_url, target.origin, prefixes)
-            metadata['crawl_context'] = {
-                'crawl_group': crawl_group, 'depth': depth,
-                'sequence': sequence, 'max_pages': max_pages,
-                'max_depth': max_depth, 'referrer_url': parent_url,
-            }
-        except (TypeError, ValueError, OverflowError):
-            return jsonify(ok=False, error='invalid_crawl_context'), 400
+    context = metadata.get('crawl_context')
+    if context is None:
+        context = {
+            'crawl_group': secrets.token_hex(16).upper(),
+            'depth': 0, 'sequence': 1,
+            'max_pages': 1, 'max_depth': 0, 'referrer_url': '',
+        }
+    if not isinstance(context, dict):
+        return jsonify(ok=False, error='invalid_crawl_context'), 400
+    try:
+        crawl_group = str(context.get('crawl_group') or '').upper()
+        depth = int(context.get('depth'))
+        sequence = int(context.get('sequence'))
+        max_pages = int(context.get('max_pages'))
+        max_depth = int(context.get('max_depth'))
+        parent_url = str(context.get('referrer_url') or '')
+        if (
+            not re.fullmatch(r'[A-F0-9]{32}', crawl_group)
+            or depth < 0 or depth > 3
+            or sequence < 1 or sequence > 20
+            or max_pages < 1 or max_pages > 20
+            or max_depth < 0 or max_depth > 3
+            or depth > max_depth
+            or (depth == 0 and parent_url)
+            or (depth > 0 and not parent_url)
+        ):
+            raise ValueError('invalid_crawl_context')
+        if parent_url:
+            parent_url = _wsi_browser_page_identity_url(parent_url, target.origin, prefixes)
+        metadata['crawl_context'] = {
+            'crawl_group': crawl_group, 'depth': depth,
+            'sequence': sequence, 'max_pages': max_pages,
+            'max_depth': max_depth, 'referrer_url': parent_url,
+        }
+    except (TypeError, ValueError, OverflowError):
+        return jsonify(ok=False, error='invalid_crawl_context'), 400
 
     # Links remain same-origin. Assets may use another separately registered,
     # active CDN origin, but must still match that origin's own path allowlist.
@@ -10309,14 +10693,27 @@ def website_intelligence_browser_capture_api():
 
     title = str(metadata.get('title') or page.get('title') or '')[:255]
     engineering_task_created = False
-    # Do not store arbitrary page body text, form values, cookies, browser storage or screenshots.
+    task_key = str(data.get('task_key') or '').strip()
+    task_row = None
+    if task_key:
+        task_row = ZhixuWebsiteCaptureJob.query.filter_by(job_key=task_key).with_for_update().first()
+        if (
+            task_row is None or task_row.target_id != target.id
+            or task_row.trigger_type != 'browser_extension'
+            or task_row.worker_id != 'chrome-extension'
+            or task_row.status != 'running'
+            or task_row.cancel_requested_at is not None
+            or not task_row.lease_expires_at or task_row.lease_expires_at < now
+            or not task_row.job_key.startswith('X' + metadata['crawl_context']['crawl_group'] + '-')
+            or int(task_row.max_depth or 0) != int(metadata['crawl_context']['depth'])
+            or _wsi_browser_page_identity_url(task_row.start_url, target.origin, prefixes) != source_url
+        ):
+            return jsonify(ok=False, error='browser_task_lease_or_scope_invalid'), 409
+    # Never store arbitrary body text, form values, cookies, browser storage or screenshots.
     metadata['capture_source'] = 'zhixu_ai_chrome_extension'
     metadata['screenshots_saved'] = False
     metadata['screenshot_skipped_reason'] = 'browser_extension_capture_metadata_only'
-
-    # The extension is data-only: it may submit one current-page inventory.
-    # Follow-up crawl, analysis and engineering jobs are created by backend workflows.
-    row = ZhixuWebsiteCaptureJob(
+    row = task_row or ZhixuWebsiteCaptureJob(
         job_key=browser_job_key or ('WSI-BROWSER-' + secrets.token_hex(6).upper()),
         target_id=target.id, created_by_id=current_user.id,
         start_url=source_url, path_prefixes_json=json.dumps(prefixes, ensure_ascii=False),
@@ -10328,7 +10725,17 @@ def website_intelligence_browser_capture_api():
         started_at=now, finished_at=now,
         created_at=now, updated_at=now,
     )
-    db.session.add(row)
+    if task_row is None:
+        db.session.add(row)
+    else:
+        row.status = 'succeeded'
+        row.progress_completed = 1
+        row.finished_at = now
+        row.lease_expires_at = None
+        row.error_code = None
+        row.error_summary = ''
+        row.manifest_key = 'mysql:browser-capture'
+        row.updated_at = now
     try:
         db.session.flush()
         # The web container mounts the Worker artifact directory read-only. Browser
@@ -10346,6 +10753,57 @@ def website_intelligence_browser_capture_api():
             screenshot_key=None, captured_at=now, created_at=now,
         )
         db.session.add(page_row)
+
+        # Backend-owned frontier: only normalized same-origin links inside the
+        # active target path allowlist can become child tasks.
+        context = metadata['crawl_context']
+        group_prefix = 'X' + context['crawl_group'] + '-'
+        group_jobs = ZhixuWebsiteCaptureJob.query.filter(
+            ZhixuWebsiteCaptureJob.job_key.like(group_prefix + '%')
+        ).all()
+        created_count = len(group_jobs)
+        known_urls = {item.start_url for item in group_jobs}
+        known_pages = ZhixuWebsiteCapturePage.query.filter(
+            ZhixuWebsiteCapturePage.metadata_json.contains(context['crawl_group'])
+        ).all()
+        known_urls.update(item.source_url for item in known_pages)
+        known_urls.add(source_url)
+        if context['depth'] < context['max_depth'] and created_count < context['max_pages'] - 1:
+            for link in metadata.get('links', [])[:200]:
+                href = link.get('href') if isinstance(link, dict) else None
+                if not isinstance(href, str) or href in known_urls:
+                    continue
+                if created_count >= context['max_pages'] - 1:
+                    break
+                child_digest = hashlib.sha256(href.encode('utf-8')).hexdigest().upper()
+                child_key = group_prefix + child_digest[:6]
+                existing_child = ZhixuWebsiteCaptureJob.query.filter_by(job_key=child_key).first()
+                collision_salt = 0
+                while existing_child is not None and existing_child.start_url != href:
+                    # job_key is VARCHAR(40): resolve rare 24-bit suffix collisions
+                    # instead of silently dropping a distinct page URL.
+                    collision_salt += 1
+                    collision_digest = hashlib.sha256(
+                        (href + ':' + str(collision_salt)).encode('utf-8')
+                    ).hexdigest().upper()
+                    child_key = group_prefix + collision_digest[:6]
+                    existing_child = ZhixuWebsiteCaptureJob.query.filter_by(job_key=child_key).first()
+                if existing_child is not None:
+                    known_urls.add(href)
+                    continue
+                db.session.add(ZhixuWebsiteCaptureJob(
+                    job_key=child_key, target_id=target.id,
+                    created_by_id=current_user.id, start_url=href,
+                    path_prefixes_json=json.dumps(prefixes, ensure_ascii=False),
+                    max_pages=context['max_pages'], max_depth=context['depth'] + 1,
+                    probe_interactions=False, screenshots_enabled=False,
+                    demo_data_confirmed=True, capture_modules_json='["auto"]',
+                    trigger_type='browser_extension', parent_job_id=row.id,
+                    status='queued', progress_total=1, progress_completed=0,
+                    attempt_count=0, created_at=now, updated_at=now,
+                ))
+                known_urls.add(href)
+                created_count += 1
 
         # The extension is data-only. The backend creates the follow-up engineering
         # review task from persisted evidence; the client never submits task fields.
@@ -10393,6 +10851,37 @@ def website_intelligence_browser_capture_api():
                 updated_by=current_user.id,
             ))
         db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        # Concurrent retries can both pass the initial idempotency lookup.
+        # The unique job key is the final arbiter; turn that race into the
+        # same successful replay response instead of leaking a 500 to Chrome.
+        if browser_job_key:
+            raced_job = ZhixuWebsiteCaptureJob.query.filter_by(
+                job_key=browser_job_key
+            ).first()
+            if raced_job is not None and raced_job.target_id == target.id:
+                raced_page = ZhixuWebsiteCapturePage.query.filter_by(
+                    job_id=raced_job.id
+                ).first()
+                expected_hash = hashlib.sha256(source_url.encode('utf-8')).hexdigest()
+                if raced_page is not None and raced_page.source_url_hash == expected_hash:
+                    try:
+                        raced_metadata = json.loads(raced_page.metadata_json or '{}')
+                    except (TypeError, ValueError):
+                        raced_metadata = {}
+                    return jsonify(
+                        ok=True, job_id=raced_job.id, job_key=raced_job.job_key,
+                        page_count=1, status=raced_job.status,
+                        results_url=url_for('website_intelligence_results_page', job_id=raced_job.id),
+                        next_urls=[
+                            item.get('href') for item in raced_metadata.get('links', [])
+                            if isinstance(item, dict) and item.get('href')
+                        ][:100],
+                        idempotent_replay=True,
+                    ), 200
+        log.exception('Website Intelligence browser capture integrity failure')
+        return jsonify(ok=False, error='capture_persistence_conflict'), 409
     except Exception:
         db.session.rollback()
         log.exception('Website Intelligence browser capture persistence failed')

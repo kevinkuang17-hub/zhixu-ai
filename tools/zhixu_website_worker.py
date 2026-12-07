@@ -367,6 +367,7 @@ def claim_next_job(engine, worker_id: str, now: datetime | None = None):
                    )
                AND j.attempt_count < :max_attempts
                AND j.cancel_requested_at IS NULL
+               AND COALESCE(j.trigger_type, 'manual') <> 'browser_extension'
                AND t.is_active = 1
                AND (t.authorization_expires_at IS NULL OR t.authorization_expires_at >= :now)
              ORDER BY j.created_at ASC, j.id ASC

@@ -6,6 +6,7 @@ import tempfile
 from pathlib import Path
 
 from tools import reference_site_capture as capture
+from tools import zhixu_website_worker as wsi_worker
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -14,15 +15,15 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
     def test_admin_capture_ui_describes_system_managed_recursive_extension_flow(self):
         template = (ROOT / "templates" / "zhixu" / "website_intelligence.html").read_text(encoding="utf-8")
         for token in (
-            "扩展只负责页面读取、受限本地续采和脱敏证据回传",
+            "扩展只读取后台指定页面并回传脱敏证据",
             "不允许普通使用者自行添加站点或修改采集范围",
-            "最多 20 页、深度 3",
-            "后台自动登记 MySQL 页面记录并创建后续分析/比对任务",
+            "后台负责发现页面并创建任务",
+            "后台验证任务租约和授权范围",
             "Chrome 仍可能要求用户授予该站点的可选访问权限",
         ):
             self.assertIn(token, template)
-        self.assertNotIn("扩展不递归导航", template)
-        self.assertNotIn("需要采集其他页面时，在授权网站打开对应页面再次提交数据", template)
+        self.assertNotIn("扩展本地只保存断点队列", template)
+        self.assertNotIn("扩展在当前 Chrome 登录会话中按授权范围发现页面", template)
 
     def test_extension_manifest_is_minimal_and_mv3(self):
         path = ROOT / "chrome-extension" / "website-intelligence" / "manifest.json"
@@ -40,44 +41,40 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("zhixu-ai-website-intelligence-extension-v" + package_version + ".zip", workflow)
         self.assertNotIn("zhixu-ai-website-intelligence-extension-v1.0.987.zip", workflow)
 
-    def test_authenticated_recursive_capture_is_bounded_scoped_and_resumable(self):
+    def test_authenticated_capture_consumes_backend_owned_bounded_queue(self):
         manifest = json.loads((ROOT / "chrome-extension/website-intelligence/manifest.json").read_text(encoding="utf-8"))
         background = (ROOT / "chrome-extension/website-intelligence/background.js").read_text(encoding="utf-8")
         popup = (ROOT / "chrome-extension/website-intelligence/popup.js").read_text(encoding="utf-8")
         popup_html = (ROOT / "chrome-extension/website-intelligence/popup.html").read_text(encoding="utf-8")
-        readme = (ROOT / "chrome-extension/website-intelligence/README.md").read_text(encoding="utf-8")
         self.assertIn("storage", manifest["permissions"])
         self.assertIn("alarms", manifest["permissions"])
         for token in (
             "wsiStartAuthenticatedCrawl", "wsiProcessNextCrawlPage",
             "chrome.storage.local", "chrome.alarms.onAlarm",
-            "max_pages:Math.min(20", "max_depth:3",
+            "const maxPages=Math.min(20", "const maxDepth=3",
             "portalGetCaptureScope(state.scope.origin)",
-            "wsiUrlAllowed(item.url,liveScope)",
+            "portalClaimBrowserTask(state.session_id)",
+            "task_key:task.job_key", "task.crawl_group",
+            "queue:[],visited:[startUrl]",
+            "await portalPost(startPage,{idempotency_key:",
             "wsiIdempotencyKey", "zhixu-wsi-start-crawl",
             "wsiStopAuthenticatedCrawl", "zhixu-wsi-stop-crawl",
-            "state.inflight=item", "if(state.inflight)", "chrome.runtime.onStartup",
-            "failedItem.attempts", "attempts<=3", "state.retry_count",
-            "Math.min(2,0.5*Math.pow(2,attempts-1))",
-            "same session/url idempotency key",
-            "const startUrl=startPage&&startPage.source_url",
-            "chrome.runtime.onStartup", "chrome.tabs.create({url:\"about:blank\",active:false})",
+            "chrome.runtime.onStartup",
         ):
             self.assertIn(token, background)
-        retry_start = background.index("failedItem.attempts")
-        retry_end = background.index("}else{", retry_start)
-        retry_block = background[retry_start:retry_end]
-        self.assertIn("delayInMinutes:Math.min(2,0.5*Math.pow(2,attempts-1))", retry_block)
-        self.assertNotIn("periodInMinutes", retry_block)
+        process_start = background.index("async function wsiProcessNextCrawlPage")
+        process_end = background.index("async function wsiStopAuthenticatedCrawl", process_start)
+        process_block = background[process_start:process_end]
+        self.assertNotIn("state.queue.push", process_block)
+        self.assertNotIn("page.links", process_block)
+        self.assertNotIn("state.queue.shift", process_block)
         for token in ("zhixu-wsi-start-crawl", "demo_data_confirmed:true", "authorization_confirmed:true"):
             self.assertIn(token, popup)
         self.assertIn("chrome.permissions.request", popup)
-        self.assertIn("停止递归采集", popup_html)
+        self.assertIn("停止后台采集会话", popup_html)
         self.assertIn("zhixu-wsi-stop-crawl", popup)
         self.assertIn("retry_count", popup)
         self.assertIn("last_error", popup)
-        self.assertIn("登录态递归采集 v1.0.994", readme)
-        self.assertIn("每一页开始前重新查询授权状态", readme)
         self.assertNotIn("chrome.cookies", background)
         self.assertNotIn("document.cookie", background)
         self.assertNotIn("localStorage", background)
@@ -152,11 +149,37 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
             "(metadata.get('scroll_capture') or {}).get('steps', 0)",
             "evidence_totals =",
             "status_counts =",
+            "group_prefix = 'X' + crawl_group + '-'",
+            "page_job_ids = db.session.query(",
+            "ZhixuWebsiteCaptureJob.job_key.like(group_prefix + '%')",
+            "batch_status_counts",
+            "'discovered': batch_total",
+            "'queued': batch_status_counts.get('queued', 0)",
+            "'running': batch_status_counts.get('running', 0)",
+            "'failed': batch_failed",
+            "batch_overall_status = 'running' if batch_status_counts.get('running', 0) else 'queued'",
+            "batch_overall_status = 'partial'",
+            "batch_overall_status = 'failed'",
+            "batch_overall_status = 'cancelled'",
+            "batch_unclassified = max(",
+            "batch_overall_status = 'partial'",
+            "batch_overall_status = 'succeeded'",
+            "'overall_status': batch_overall_status",
+            "batch_summary=batch_summary",
         ):
             self.assertIn(token, route)
         for token in ("page.evidence.sections", "page.evidence.controls", "page.evidence.dialogs",
                       "page.evidence.assets", "evidence_totals.get('scroll_steps', 0)",
                       "不等于页面完整度或视觉验收通过"):
+            self.assertIn(token, template)
+        for token in (
+            "batch_summary.total", "batch_summary.queued",
+            "batch_summary.running", "batch_summary.succeeded",
+            "batch_summary.failed", "batch_summary.cancelled",
+            "batch_summary.pending", "batch_summary.overall_status",
+            "全部任务完成", "部分完成，存在失败或取消任务",
+            "全部任务失败", "任务已取消", "正在执行", "等待执行",
+        ):
             self.assertIn(token, template)
         self.assertIn("page.referrer_url", template)
         self.assertIn("page.depth", template)
@@ -263,7 +286,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("wsiProcessNextCrawlPage", background)
         self.assertIn("chrome.storage.local", background)
         self.assertIn("chrome.alarms", background)
-        self.assertIn("自动递归采集授权页面", html)
+        self.assertIn("启动后台派发采集", html)
         self.assertNotIn("chrome.cookies", background)
         self.assertNotIn("document.cookie", background)
         self.assertNotIn("localStorage", background)
@@ -291,7 +314,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         start = source.index("def website_intelligence_browser_capture_api")
         end = len(source)
         block = source[start:end]
-        self.assertIn("row = ZhixuWebsiteCaptureJob(", block)
+        self.assertIn("row = task_row or ZhixuWebsiteCaptureJob(", block)
         self.assertIn("page_row = ZhixuWebsiteCapturePage(", block)
         self.assertIn("db.session.commit()", block)
         self.assertIn("worker_id='chrome-extension'", block)
@@ -375,7 +398,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         for token in (
             "Chrome 浏览器页面数据采集助手", "chrome://extensions",
             "chrome-extension/website-intelligence", "/next/chat",
-            "/uploads/pet_view_0713", "扩展只负责取数", "后台负责创建和管理 MySQL 采集记录及后续任务", "不截图",
+            "/uploads/pet_view_0713", "扩展只负责取数", "后台验证任务租约和授权范围", "不截图",
         ):
             self.assertIn(token, source)
 
@@ -428,9 +451,12 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         end = source.index("except CaptureCancelled:", start)
         page_block = source[start:end]
         self.assertLess(
-            page_block.index("enqueue_discovered(target"),
+            page_block.index("enqueue_discovered("),
             page_block.index("report_progress(url)"),
         )
+        self.assertIn('source = discovered.get("source") or "navigation"', page_block)
+        self.assertIn('"source": "spa_runtime"', source)
+        self.assertIn('"queued_route_count"', source)
         self.assertIn("temporary_path.replace(checkpoint_path)", source)
 
     def test_monitoring_migration_adds_target_job_fields_and_indexes(self):
@@ -680,6 +706,150 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn('resume_state_path=str((artifact_root / job_key / "checkpoint.json").resolve())', source)
         self.assertIn('"resume": manifest.get("resume_summary")', source)
 
+    def test_auto_engineering_tasks_are_evidence_backed_and_deterministic(self):
+        job = {
+            "job_key": "WSI-ABC123",
+            "target_origin": "https://reference.example",
+            "start_url": "https://reference.example/home",
+        }
+        manifest = {
+            "records": [
+                {
+                    "access_status": "captured",
+                    "page_archetypes": [{"label": "landing"}],
+                    "content_modules": ["hero", "navigation"],
+                    "layout_signature": "layout-a",
+                    "asset_metadata": [{"asset_type": "image"}],
+                    "source_url": "https://reference.example/home",
+                    "title": "Home",
+                },
+                {
+                    "access_status": "authentication_required",
+                    "source_url": "https://reference.example/account",
+                    "title": "Account",
+                },
+            ],
+            "discovery_summary": {
+                "frontier_audit": {
+                    "candidate_count": 4,
+                    "queued_count": 1,
+                    "rejected": {"page_limit": 2, "depth_limit": 0},
+                }
+            },
+            "resume_summary": {"remaining_queue_at_manifest": 1},
+        }
+        first = wsi_worker.build_auto_engineering_tasks(job, manifest)
+        second = wsi_worker.build_auto_engineering_tasks(job, manifest)
+        self.assertEqual(first, second)
+        self.assertEqual(2, len(first))
+        self.assertTrue(first[0]["task_key"].startswith("WSI-SITE-"))
+        self.assertTrue(first[1]["task_key"].startswith("WSI-COVER-"))
+        self.assertIn("不得将参考站点存在的功能直接认定为知序 AI 缺失", first[0]["description"])
+        self.assertIn("authentication_required", first[1]["description"])
+        self.assertIn("frontier_queued", first[0]["description"])
+
+    def test_feature_gap_resolution_requires_usable_evidence_and_reports_partial_state(self):
+        reference = {
+            "records": [{
+                "source_url": "https://reference.example/home",
+                "access_status": "captured",
+                "quality": {"level": "usable"},
+                "headings": ["Overview", "Rewards"],
+            }]
+        }
+        target = {
+            "records": [{
+                "source_url": "https://zhixu.example/home",
+                "access_status": "captured",
+                "quality": {"level": "usable"},
+                "headings": ["Overview"],
+            }]
+        }
+        result = wsi_worker.evaluate_feature_gap_resolution(
+            reference, target,
+            "https://reference.example/home", "https://zhixu.example/home",
+            "headings", ["Overview", "Rewards"],
+        )
+        self.assertEqual("partially_resolved", result["status"])
+        self.assertEqual(["Overview"], result["found_features"])
+        self.assertEqual(["Rewards"], result["remaining_features"])
+        target["records"][0]["quality"]["level"] = "insufficient"
+        blocked = wsi_worker.evaluate_feature_gap_resolution(
+            reference, target,
+            "https://reference.example/home", "https://zhixu.example/home",
+            "headings", ["Overview", "Rewards"],
+        )
+        self.assertEqual("inconclusive", blocked["status"])
+
+    def test_frontier_continuation_keeps_only_deduplicated_authorized_urls(self):
+        job = {"job_key": "WSI-ROOT"}
+        checkpoint = {
+            "scope": {
+                "allowed_origins": ["https://reference.example"],
+                "path_prefixes": ["/docs"],
+            },
+            "queue": [
+                ["https://reference.example/docs/start", 1, "https://reference.example/docs"],
+                ["https://reference.example/docs/start", 1, "https://reference.example/docs"],
+                ["https://reference.example/admin", 1, "https://reference.example/docs"],
+                ["https://outside.example/docs/other", 1, "https://reference.example/docs"],
+                ["https://reference.example/docs/deep", 6, "https://reference.example/docs"],
+                ["https://reference.example/docs/child", 2, "https://outside.example/"],
+                ["//outside.example/docs", 1, "https://reference.example/docs"],
+            ],
+            "frontier_audit": {"candidate_count": 7, "rejected": {"out_of_scope": 2}},
+        }
+        result = wsi_worker.prepare_frontier_continuation(job, checkpoint)
+        self.assertIsNotNone(result)
+        self.assertEqual(
+            [["https://reference.example/docs/start", 1, "https://reference.example/docs"]],
+            result["queue"],
+        )
+        self.assertEqual(
+            ["https://reference.example/docs/start"],
+            result["queued"],
+        )
+        self.assertEqual([], result["visited"])
+        self.assertEqual([], result["records"])
+        self.assertEqual(2, result["frontier_audit"]["rejected"]["out_of_scope"])
+
+    def test_page_mapping_resolution_requires_exact_usable_target_page(self):
+        verification = {
+            "records": [
+                {
+                    "source_url": "https://zhixu.example/pets/",
+                    "access_status": "captured",
+                    "quality": {"level": "usable"},
+                    "title": "Pet Center",
+                },
+                {
+                    "source_url": "https://zhixu.example/account/",
+                    "access_status": "captured",
+                    "quality": {"level": "insufficient"},
+                    "title": "Account",
+                },
+            ]
+        }
+        resolved = wsi_worker.evaluate_page_mapping_resolution(
+            verification, "https://zhixu.example/pets/"
+        )
+        self.assertEqual("candidate_resolved", resolved["status"])
+        self.assertEqual(0, resolved["remaining_count"])
+        self.assertIn("administrator acceptance", resolved["reason"])
+
+        weak = wsi_worker.evaluate_page_mapping_resolution(
+            verification, "https://zhixu.example/account/"
+        )
+        self.assertEqual("inconclusive", weak["status"])
+        self.assertEqual(1, weak["remaining_count"])
+
+        missing = wsi_worker.evaluate_page_mapping_resolution(
+            verification, "https://zhixu.example/missing/"
+        )
+        self.assertEqual("inconclusive", missing["status"])
+        self.assertEqual(0, missing["found_count"])
+        self.assertEqual(1, missing["remaining_count"])
+
     def test_worker_generates_structured_capture_report(self):
         source = (ROOT / "tools" / "zhixu_website_worker.py").read_text(encoding="utf-8")
         for token in (
@@ -772,6 +942,28 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertEqual("https://example.test/#/pets", first)
         self.assertTrue(allowed_url(first, {"https://example.test"}, ()))
 
+    def test_spa_route_event_targets_are_canonicalized_and_reject_unsafe_paths(self):
+        from tools.reference_site_capture import spa_route_event_url
+        base = "https://example.test/app"
+        self.assertEqual(
+            "https://example.test/#/pets",
+            spa_route_event_url(base, {"to": "/#/pets?student_id=123"}),
+        )
+        self.assertEqual(
+            "https://example.test/settings",
+            spa_route_event_url(base, {"to": "/settings?token=private"}),
+        )
+        for invalid in (
+            "//outside.example/path",
+            "https://outside.example/path",
+            "/\\\\outside.example/path",
+            "/bad\\\\path",
+            "",
+        ):
+            with self.subTest(route=invalid):
+                with self.assertRaises(ValueError):
+                    spa_route_event_url(base, {"to": invalid})
+
     def test_hash_router_normalization_removes_sensitive_fragment_parameters(self):
         from tools.reference_site_capture import normalize_discovery_url, redact_route_url
         normalized = normalize_discovery_url(
@@ -812,6 +1004,38 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
     def test_capture_inventory_includes_generic_spa_runtime_diagnostics(self):
         source = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
         for token in ("spa_runtime:spaRuntime", "hash_router", "history_or_attribute_router", "framework_evidence", "app_mount_detected"):
+            self.assertIn(token, source)
+
+    def test_reference_capture_observes_spa_history_transitions_without_executing_controls(self):
+        source = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
+        for token in (
+            "context.add_init_script",
+            "__zhixuWsiRouteObserverInstalled",
+            "__zhixuWsiRouteEvents",
+            "history[method]",
+            "popstate",
+            "hashchange",
+            "spa_route_transitions",
+            "events:(window.__zhixuWsiRouteEvents || []).slice(0,100)",
+        ):
+            self.assertIn(token, source)
+        self.assertIn("url.hash.split('?')[0]", source)
+        self.assertNotIn("document.querySelector('button').click()", source)
+
+    def test_reference_capture_queues_observed_spa_routes_through_authorized_frontier(self):
+        source = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
+        for token in (
+            'observed.get("spa_route_transitions", {}).get("events")',
+            'route_event.get("to")',
+            'route_path.startswith("/")',
+            'route_path.startswith("//")',
+            'spa_route_event_url(url, route_event)',
+            'discovered_links.append({',
+            '"source": "spa_runtime"',
+            'enqueue_discovered(\n                            target, depth + 1, url, source',
+            '"queued_route_count"',
+            'json.dumps(observed, ensure_ascii=False, indent=2)',
+        ):
             self.assertIn(token, source)
 
 
@@ -988,7 +1212,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
 
     def test_safe_interaction_capture_records_tab_panels_with_stable_targets(self):
         source = (ROOT / "tools" / "reference_site_capture.py").read_text(encoding="utf-8")
-        self.assertIn("tab_panels:tabPanels", source)
+        self.assertRegex(source, r"tab_panels\s*:\s*tabPanels")
         self.assertIn("role=\"tabpanel\"", source)
         self.assertIn("data-zhixu-probe-id", source)
         self.assertIn("probe_id:probeId", source)
@@ -1360,6 +1584,18 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         for token in ("idempotency_key", "idempotent_replay=True", "idempotency_key_conflict"):
             self.assertIn(token, source)
 
+    def test_browser_capture_concurrent_idempotency_race_returns_replay_not_server_error(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        start = source.index("def website_intelligence_browser_capture_api")
+        end = source.index("    A.audit(" + chr(10) + "        'browser_capture'", start)
+        block = source[start:end]
+        self.assertIn("except IntegrityError:", block)
+        self.assertIn("db.session.rollback()", block)
+        self.assertIn("raced_job = ZhixuWebsiteCaptureJob.query.filter_by(", block)
+        self.assertIn("raced_page.source_url_hash == expected_hash", block)
+        self.assertIn("idempotent_replay=True", block)
+        self.assertIn("capture_persistence_conflict", block)
+
 
 
     def test_extension_browser_capture_persists_dialog_and_tab_inventories(self):
@@ -1499,6 +1735,117 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn(".slice(0,1000)", source)
 
 
+
+
+    def test_single_page_capture_does_not_spawn_recursive_tasks_without_crawl_context(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        start = source.index("def website_intelligence_browser_capture_api")
+        end = source.index("engineering_task_key = 'WSI-DATA-'", start)
+        block = source[start:end]
+        self.assertIn("'max_pages': 1, 'max_depth': 0, 'referrer_url': ''", block)
+        self.assertIn("if context['depth'] < context['max_depth']", block)
+
+    def test_browser_task_submission_validates_and_completes_claimed_lease(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        start = source.index("def website_intelligence_browser_capture_api")
+        end = source.index("engineering_task_key = 'WSI-DATA-'", start)
+        block = source[start:end]
+        for token in (
+            "data.get('task_key')",
+            "task_row.worker_id != 'chrome-extension'",
+            "task_row.status != 'running'",
+            "task_row.lease_expires_at < now",
+            "row.status = 'succeeded'",
+            "row.lease_expires_at = None",
+        ):
+            self.assertIn(token, block)
+
+    def test_browser_task_claim_cancels_jobs_when_target_authorization_is_unavailable(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        start = source.index("def website_intelligence_browser_capture_task_next_api")
+        end = source.index("@app.route('/api/admin/website-intelligence/browser-captures'", start)
+        block = source[start:end]
+        self.assertIn("authorization_unavailable", block)
+        self.assertIn("ZhixuWebsiteCaptureTarget.is_active.is_(False)", block)
+        self.assertIn("ZhixuWebsiteCaptureTarget.authorization_expires_at < now", block)
+        self.assertIn("unavailable_job.status = 'cancelled'", block)
+
+    def test_backend_queue_reports_failed_child_count_when_no_task_is_claimable(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        start = source.index("def website_intelligence_browser_capture_task_next_api")
+        end = source.index("@app.route('/api/admin/website-intelligence/browser-captures'", start)
+        block = source[start:end]
+        self.assertIn("failed_count = ZhixuWebsiteCaptureJob.query.filter", block)
+        self.assertIn("failed_count=failed_count", block)
+
+
+    def test_browser_task_claim_and_submission_honor_admin_cancellation(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        start = source.index("def website_intelligence_browser_capture_task_next_api")
+        end = source.index("@app.route('/api/admin/website-intelligence/browser-captures'", start)
+        self.assertIn("cancel_requested_at.isnot(None)", source[start:end])
+        capture_start = source.index("def website_intelligence_browser_capture_api")
+        capture_end = source.index("engineering_task_key = 'WSI-DATA-'", capture_start)
+        self.assertIn("task_row.cancel_requested_at is not None", source[capture_start:capture_end])
+
+
+    def test_browser_task_lease_can_be_renewed_only_by_current_authorized_owner(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        start = source.index("def website_intelligence_browser_capture_task_renew_api")
+        end = source.index("@app.route('/api/admin/website-intelligence/browser-captures'", start)
+        block = source[start:end]
+        for token in (
+            "job_key.startswith(group_prefix)",
+            "job.trigger_type != 'browser_extension'",
+            "job.worker_id != 'chrome-extension'",
+            "job.status != 'running'",
+            "job.cancel_requested_at is not None",
+            "job.lease_expires_at <= now",
+            "target.is_active",
+            "job.lease_expires_at = now + timedelta(seconds=180)",
+        ):
+            self.assertIn(token, block)
+
+    def test_extension_renews_claimed_browser_lease_after_navigation(self):
+        source = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
+        self.assertIn("async function portalRenewBrowserTask(task)", source)
+        self.assertIn("/renew", source)
+        start = source.index("async function wsiProcessNextCrawlPage")
+        end = source.index("async function wsiStopAuthenticatedCrawl", start)
+        block = source[start:end]
+        self.assertIn("await portalRenewBrowserTask(task)", block)
+
+
+    def test_backend_child_task_key_collision_does_not_drop_distinct_page_url(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        start = source.index("def website_intelligence_browser_capture_api")
+        end = source.index("engineering_task_key = 'WSI-DATA-'", start)
+        block = source[start:end]
+        self.assertIn("while existing_child is not None and existing_child.start_url != href", block)
+        self.assertIn("collision_salt += 1", block)
+        self.assertIn("child_key = group_prefix + collision_digest[:6]", block)
+
+
+    def test_extension_popup_describes_backend_owned_queue_not_local_discovery(self):
+        html = (ROOT / "chrome-extension" / "website-intelligence" / "popup.html").read_text(encoding="utf-8")
+        popup = (ROOT / "chrome-extension" / "website-intelligence" / "popup.js").read_text(encoding="utf-8")
+        for token in (
+            "后台负责页面发现、任务创建、排队、去重、重试和进度",
+            "扩展只访问后台派发的指定 URL",
+            "页面树、任务状态和采集记录统一保存在 MySQL",
+            "启动后台派发采集",
+            "停止后台采集会话",
+        ):
+            self.assertIn(token, html)
+        self.assertIn("后台将决定下一页面任务", popup)
+        self.assertNotIn("自动发现站内链接与 SPA 路由", html)
+        self.assertNotIn("断点状态保存在扩展本地", html)
+
+
+    def test_popup_does_not_report_local_queue_as_backend_pending_count(self):
+        popup = (ROOT / "chrome-extension" / "website-intelligence" / "popup.js").read_text(encoding="utf-8")
+        self.assertIn("页面队列由后台 MySQL 管理", popup)
+        self.assertNotIn("state.queue_count", popup)
 
 if __name__ == "__main__":
     unittest.main()

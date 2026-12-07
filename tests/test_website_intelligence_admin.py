@@ -147,7 +147,7 @@ class WebsiteIntelligenceAdminContractTests(unittest.TestCase):
             "X-CSRF-Token", "/api/admin/website-intelligence/targets",
             "/api/admin/website-intelligence/jobs", "data-disable-target",
             "demo_data_confirmed", "screenshots_enabled", "不含真实学生、家长或教师个人信息",
-            "扩展只负责页面读取", "取消排队",
+            "扩展只读取后台指定页面", "取消排队",
         ):
             self.assertIn(token, self.template)
         self.assertIn("zhixu_website_intelligence_center", self.admin_home)
@@ -222,6 +222,33 @@ class WebsiteIntelligenceAdminContractTests(unittest.TestCase):
         ):
             self.assertIn(table, self.workflow)
 
+
+
+    def test_server_url_intake_matches_authorization_and_creates_idempotent_jobs(self):
+        block = function_source(self.sys_source, "website_intelligence_url_intake_api")
+        for token in (
+            "if current_user.role != 'admin':",
+            "url_parts = urllib.parse.urlsplit(raw_url)",
+            "normalize_origin(url_parts.scheme + '://' + url_parts.netloc)",
+            "origin=origin, is_deleted=False",
+            "with_for_update().first()",
+            "target_authorization_required",
+            "target.is_active",
+            "target.authorization_expires_at",
+            "normalize_path_prefixes",
+            "normalize_capture_url(raw_url, target.origin, prefixes)",
+            "validate_job_limits",
+            "demo_data_confirmation_required",
+            "status.in_(('queued', 'running'))",
+            "duplicate=True",
+            "status='queued'",
+            "db.session.commit()",
+            "A.audit(",
+        ):
+            self.assertIn(token, block)
+        self.assertIn("website_intelligence_url_intake_api", self.sys_source)
+        self.assertIn("/api/admin/website-intelligence/url-intake", self.template)
+        self.assertNotIn("target_id:target.id,start_url:url.href", self.template)
 
 if __name__ == "__main__":
     unittest.main()
