@@ -2546,6 +2546,54 @@ def _build_asset_inventory(records):
     }
 
 
+def _summarize_link_discovery(records):
+    """Aggregate bounded evidence about links, router attributes and discoverable UI states."""
+    count_fields = (
+        "visible_link_candidate_count", "router_attribute_candidate_count",
+        "pagination_candidate_count", "navigation_landmark_count",
+        "visible_dialog_count", "visible_tab_count", "expanded_control_count",
+        "same_origin_candidate_count", "authorized_internal_link_count",
+        "out_of_scope_link_count", "external_link_count", "invalid_link_count",
+    )
+    totals = {field: 0 for field in count_fields}
+    pages_with = {
+        "link_records_truncated": 0,
+        "pages_with_visible_dialogs": 0,
+        "pages_with_tabs": 0,
+        "pages_with_router_attributes": 0,
+        "pages_with_pagination": 0,
+    }
+    evidence_pages = 0
+    for record in records:
+        if not isinstance(record, dict):
+            continue
+        audit = record.get("link_discovery_audit")
+        if not isinstance(audit, dict):
+            continue
+        evidence_pages += 1
+        for field in count_fields:
+            try:
+                totals[field] += max(0, min(1_000_000, int(audit.get(field) or 0)))
+            except (TypeError, ValueError, OverflowError):
+                continue
+        if audit.get("link_records_truncated"):
+            pages_with["link_records_truncated"] += 1
+        if int(audit.get("visible_dialog_count") or 0) > 0:
+            pages_with["pages_with_visible_dialogs"] += 1
+        if int(audit.get("visible_tab_count") or 0) > 0:
+            pages_with["pages_with_tabs"] += 1
+        if int(audit.get("router_attribute_candidate_count") or 0) > 0:
+            pages_with["pages_with_router_attributes"] += 1
+        if int(audit.get("pagination_candidate_count") or 0) > 0:
+            pages_with["pages_with_pagination"] += 1
+    return {
+        "evidence_page_count": evidence_pages,
+        **totals,
+        **pages_with,
+        "scope_notice": "Counts describe visible DOM evidence on captured pages, not proof that every route or hidden state was discovered.",
+    }
+
+
 async def collect(args):
     try:
         from playwright.async_api import async_playwright
@@ -3177,12 +3225,14 @@ async def collect(args):
             "candidate_count": sum(len(item.get("pagination") or []) for item in records),
             "link_count": sum(len(item.get("pagination_links") or []) for item in records),
         },
+        "link_discovery_summary": _summarize_link_discovery(records),
         "discovery_summary": {
             "sitemap_candidates_checked": len(sitemap_seen),
             "queued_pages_from_sitemaps_and_navigation": int(frontier_audit.get("queued_count") or 0),
             "start_url_count": 1,
             "frontier_audit": frontier_audit,
-            "discovery_methods": ["robots_sitemap_directives", "same_origin_sitemap_xml", "visible_navigation_links", "safe_interaction_navigation"],
+            "link_evidence": _summarize_link_discovery(records),
+            "discovery_methods": ["robots_sitemap_directives", "same_origin_sitemap_xml", "visible_navigation_links", "visible_router_attributes", "safe_interaction_navigation"],
             "limits": {"max_pages": int(args.max_pages), "max_depth": int(args.max_depth)},
         },
         "capture_options": {
