@@ -33,6 +33,88 @@ class ReferenceSiteCaptureSafetyTests(unittest.TestCase):
         self.assertFalse(CAPTURE.allowed_url("https://example.test/admin/users/12345", allowed, prefixes))
         self.assertFalse(CAPTURE.allowed_url("https://example.test/account", allowed, prefixes))
 
+    def test_hash_router_routes_obey_authorized_path_prefixes(self):
+        allowed = {"https://example.test"}
+        prefixes = ("/pet",)
+        self.assertTrue(CAPTURE.allowed_url("https://example.test/#/pet/archive", allowed, prefixes))
+        self.assertTrue(CAPTURE.allowed_url("https://example.test/#!/pet/archive", allowed, prefixes))
+        self.assertFalse(CAPTURE.allowed_url("https://example.test/#/admin/users", allowed, prefixes))
+        self.assertFalse(CAPTURE.allowed_url("https://example.test/#/pet/12345", allowed, prefixes))
+
+    def test_checkpoint_restore_preserves_spa_hash_routes(self):
+        import json
+        import tempfile
+        scope = {
+            "schema_version": 1,
+            "start_url": "https://example.test/#/pet/home",
+            "allowed_origins": ["https://example.test"],
+            "path_prefixes": ["/pet"],
+            "resource_scopes": {},
+            "max_pages": 5,
+            "max_depth": 2,
+            "capture_modules": ["auto"],
+            "probe_interactions": False,
+            "screenshots_enabled": False,
+        }
+        payload = {
+            "schema_version": 1,
+            "scope": scope,
+            "queue": [["https://example.test/#/pet/archive", 1, "https://example.test/#/pet/home"]],
+            "visited": ["https://example.test/#/pet/home"],
+            "records": [],
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "checkpoint.json"
+            path.write_text(json.dumps(payload), encoding="utf-8")
+            restored = CAPTURE._load_capture_checkpoint(
+                path, scope, {"https://example.test"}, ("/pet",), 5, 2
+            )
+        self.assertEqual({"https://example.test/#/pet/home"}, restored["visited"])
+        self.assertEqual(
+            ("https://example.test/#/pet/archive", 1, "https://example.test/#/pet/home"),
+            restored["queue"][0],
+        )
+
+    def test_link_discovery_summary_aggregates_visible_navigation_and_state_evidence(self):
+        summary = CAPTURE._summarize_link_discovery([
+            {"link_discovery_audit": {
+                "visible_link_candidate_count": 12,
+                "router_attribute_candidate_count": 3,
+                "pagination_candidate_count": 2,
+                "navigation_landmark_count": 1,
+                "visible_dialog_count": 1,
+                "visible_tab_count": 4,
+                "expanded_control_count": 2,
+                "same_origin_candidate_count": 8,
+                "authorized_internal_link_count": 6,
+                "out_of_scope_link_count": 2,
+                "external_link_count": 4,
+                "invalid_link_count": 0,
+                "link_records_truncated": True,
+            }},
+            {"link_discovery_audit": {
+                "visible_link_candidate_count": 5,
+                "router_attribute_candidate_count": 0,
+                "pagination_candidate_count": 0,
+                "navigation_landmark_count": 2,
+                "visible_dialog_count": 0,
+                "visible_tab_count": 0,
+                "expanded_control_count": 1,
+                "same_origin_candidate_count": 5,
+                "authorized_internal_link_count": 5,
+                "out_of_scope_link_count": 0,
+                "external_link_count": 0,
+                "invalid_link_count": 0,
+                "link_records_truncated": False,
+            }},
+        ])
+        self.assertEqual(2, summary["evidence_page_count"])
+        self.assertEqual(17, summary["visible_link_candidate_count"])
+        self.assertEqual(3, summary["router_attribute_candidate_count"])
+        self.assertEqual(1, summary["pages_with_visible_dialogs"])
+        self.assertEqual(1, summary["link_records_truncated"])
+        self.assertEqual(11, summary["authorized_internal_link_count"])
+
     def test_checkpoint_restore_discards_out_of_scope_and_duplicate_records_and_redacts_data(self):
         import tempfile
         from pathlib import Path
