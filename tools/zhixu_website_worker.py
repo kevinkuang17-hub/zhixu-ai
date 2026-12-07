@@ -532,7 +532,7 @@ def assess_page_structural_quality(record):
     )
     source_sample = "\n".join(str(item) for item in text_blocks[:40])
     source_payload = bool(capture._looks_like_source_payload(source_sample))
-    visible_content = len(text_blocks) >= 3 and body_length >= 160
+    visible_content = len(text_blocks) >= 3 and (body_length >= 160 or (bool(headings) and bool(sections) and sum(len(str(item)) for item in text_blocks[:20]) >= 8))
     asset_evidence = len(assets) >= 2
     evidence = {
         "title": bool(title),
