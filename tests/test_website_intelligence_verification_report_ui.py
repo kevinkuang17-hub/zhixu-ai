@@ -81,6 +81,13 @@ class WebsiteIntelligenceVerificationReportUITests(unittest.TestCase):
         ):
             self.assertIn(token, self.results)
 
+    def test_initially_visible_dialogs_and_link_audit_are_persisted_and_rendered(self):
+        for token in ("'dialogs'", "'link_discovery_audit'"):
+            self.assertIn(token, self.worker)
+        self.assertIn("page.metadata.get('dialogs')", self.results)
+        self.assertIn("页面初始可见弹窗", self.results)
+        self.assertIn("弹窗内链接", self.results)
+
     def test_capture_content_validation_is_persisted_and_visible_to_admin(self):
         self.assertIn('"content_validation", "response_content_type"', self.worker)
         self.assertIn("page.metadata.get('content_validation', {})", self.results)
