@@ -398,6 +398,21 @@
       <span class="wsi-chip">需要登录验证 {{ overview.authentication_required }}</span>
       <span class="wsi-chip">SPA 诊断页面 {{ overview.spa_pages }}</span>
     </div>
+    {% set interaction_evidence = (capture_report or {}).get('site_structure', {}).get('interaction_coverage', {}) %}
+    {% if interaction_evidence %}
+    <div class="wsi-section-title">全站交互状态覆盖率</div>
+    <div class="wsi-chip-list">
+      <span class="wsi-chip">安全候选 {{ interaction_evidence.get('safe_candidates', 0) }}</span>
+      <span class="wsi-chip">实际尝试 {{ interaction_evidence.get('attempted_candidates', 0) }}</span>
+      <span class="wsi-chip">成功捕获 {{ interaction_evidence.get('captured_states', 0) }}</span>
+      <span class="wsi-chip">跳过 {{ interaction_evidence.get('skipped_candidates', 0) }}</span>
+      <span class="wsi-chip">失败 {{ interaction_evidence.get('failed_probes', 0) }}</span>
+      <span class="wsi-chip">达到探测上限 {{ interaction_evidence.get('pages_at_probe_limit', 0) }} 页</span>
+      <span class="wsi-chip">尚未尝试 {{ interaction_evidence.get('unattempted_safe_candidates', 0) }}</span>
+      <span class="wsi-chip">探测覆盖 {{ (interaction_evidence.get('probe_coverage_ratio', 0) * 100)|round(1) }}%</span>
+    </div>
+    <div class="wsi-result-muted">覆盖率按已识别安全候选控件计算；跳过、超出每页上限或未成功捕获的状态不会计为已覆盖。</div>
+    {% endif %}
     {% set link_evidence = (capture_report or {}).get('discovery', {}).get('link_evidence', {}) %}
     {% if link_evidence %}
     <div class="wsi-section-title">页面发现与漏页诊断证据</div>
