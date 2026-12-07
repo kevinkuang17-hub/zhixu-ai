@@ -192,24 +192,51 @@ mkdir -p "$APP_DIR/static/updates/windows" "$APP_DIR/static/updates/chrome" "$AP
 
 # The release manifest verifier expects one current artifact of each managed type.
 # Remove only versioned release files after the runtime backup above; preserve unrelated files.
-find "$APP_DIR/static/updates/windows" -maxdepth 1 -type f \
-  \( -name 'ZhixuAI-Setup-*-x64.exe' -o -name 'ZhixuAI-Setup-*-x64.exe.blockmap' \
-     -o -name 'ZhixuAI-Setup-*-x64.exe.sha256' -o -name 'latest.yml' \) -delete
-find "$APP_DIR/static/updates/chrome" -maxdepth 1 -type f \
-  \( -name 'zhixu-ai-chrome-extension-v*.zip' -o -name 'zhixu-ai-website-intelligence-extension-v*.zip' \) -delete
-find "$APP_DIR/static/downloads" -maxdepth 1 -type f \
-  \( -name 'zhixu-ai-chrome-extension-v*.zip' -o -name 'zhixu-ai-website-intelligence-extension-v*.zip' \) -delete
-
-cp -f "$INCOMING/assets/release.json" "$APP_DIR/static/updates/release.json"
-
-find "$INCOMING/assets/windows" -maxdepth 1 -type f \
-  \( -name '*.exe' -o -name '*.blockmap' -o -name 'latest.yml' -o -name '*.sha256' \) \
-  -exec cp -f {} "$APP_DIR/static/updates/windows/" \;
-
-find "$INCOMING/assets/chrome" -maxdepth 1 -type f -name '*.zip' \
-  -exec cp -f {} "$APP_DIR/static/updates/chrome/" \;
-find "$INCOMING/assets/chrome" -maxdepth 1 -type f -name '*.zip' \
-  -exec cp -f {} "$APP_DIR/static/downloads/" \;
+python3 - "$INCOMING/assets" "$APP_DIR/static/updates" "$APP_DIR/static/downloads" <<'PY'
+import fnmatch, pathlib, shutil, sys
+assets, updates, downloads = map(pathlib.Path, sys.argv[1:])
+win_src, chrome_src = assets / "windows", assets / "chrome"
+win_dst, chrome_dst, download_dst = updates / "windows", updates / "chrome", downloads
+for directory in (win_src, chrome_src, win_dst, chrome_dst, download_dst):
+    if not directory.is_dir() or directory.is_symlink():
+        raise SystemExit(f"release directory missing or unsafe: {directory}")
+# Clear only managed release artifacts. Do not touch unrelated user files.
+patterns = {
+    win_dst: ("ZhixuAI-Setup-*-x64.exe", "ZhixuAI-Setup-*-x64.exe.blockmap",
+              "ZhixuAI-Setup-*-x64.exe.sha256", "latest.yml"),
+    chrome_dst: ("zhixu-ai-chrome-extension-v*.zip",
+                 "zhixu-ai-website-intelligence-extension-v*.zip"),
+    download_dst: ("zhixu-ai-chrome-extension-v*.zip",
+                   "zhixu-ai-website-intelligence-extension-v*.zip"),
+}
+for directory, globs in patterns.items():
+    for item in directory.iterdir():
+        if item.is_file() and not item.is_symlink() and any(fnmatch.fnmatchcase(item.name, p) for p in globs):
+            item.unlink()
+shutil.copy2(assets / "release.json", updates / "release.json")
+def copy_matching(source, destination, globs):
+    copied = []
+    for item in source.iterdir():
+        if item.is_file() and not item.is_symlink() and any(fnmatch.fnmatchcase(item.name, p) for p in globs):
+            shutil.copy2(item, destination / item.name)
+            copied.append(item.name)
+    return copied
+windows = copy_matching(win_src, win_dst, ("*.exe", "*.blockmap", "latest.yml", "*.sha256"))
+chrome = copy_matching(chrome_src, chrome_dst, ("*.zip",))
+copy_matching(chrome_src, download_dst, ("*.zip",))
+installers = sorted(p.name for p in win_dst.glob("ZhixuAI-Setup-*-x64.exe") if p.is_file())
+if len(installers) != 1:
+    raise SystemExit(f"expected exactly one deployed Windows installer, found {len(installers)}: {installers}")
+if not (win_dst / "latest.yml").is_file():
+    raise SystemExit("deployed Windows latest.yml missing")
+if len([x for x in chrome if x.startswith("zhixu-ai-chrome-extension-")]) != 1:
+    raise SystemExit(f"expected exactly one grading extension ZIP, copied: {chrome}")
+if len([x for x in chrome if x.startswith("zhixu-ai-website-intelligence-extension-")]) != 1:
+    raise SystemExit(f"expected exactly one Website Intelligence extension ZIP, copied: {chrome}")
+print("DEPLOYED WINDOWS:", installers[0])
+print("DEPLOYED WINDOWS FILES:", windows)
+print("DEPLOYED CHROME FILES:", chrome)
+PY
 
 log "校验部署目录中的最终发布文件"
 python3 "$APP_DIR/tools/release_manifest.py" "$APP_DIR/static/updates" --verify
