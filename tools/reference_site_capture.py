@@ -1615,6 +1615,9 @@ def _interaction_coverage_summary(records: list[dict]) -> dict:
         "pagination_candidates": 0, "pagination_attempted": 0,
         "pagination_captured": 0, "pagination_skipped": 0,
         "pagination_discovered_pages": 0,
+        "tab_candidates": 0, "tab_attempted": 0,
+        "tab_captured": 0, "tab_skipped": 0,
+        "pages_with_tab_states": 0,
     }
     for record in records:
         inventory = [
@@ -1625,6 +1628,36 @@ def _interaction_coverage_summary(records: list[dict]) -> dict:
             item for item in (record.get("captured_states") or [])
             if isinstance(item, dict)
         ]
+        tab_candidates = [
+            item for item in inventory
+            if item.get("decision") == "semantic_tab"
+            or (item.get("decision") == "declared_ui_toggle"
+                and str(item.get("toggle") or "").casefold() == "tab")
+        ]
+        tab_states = [
+            item for item in states
+            if isinstance(item.get("trigger"), dict)
+            and (
+                item["trigger"].get("decision") == "semantic_tab"
+                or str(item["trigger"].get("toggle") or "").casefold() == "tab"
+            )
+        ]
+        totals["tab_candidates"] += len(tab_candidates)
+        totals["tab_attempted"] += sum(
+            item.get("probe_result") == "captured"
+            or str(item.get("probe_result") or "").startswith("failed:")
+            for item in tab_candidates
+        )
+        totals["tab_captured"] += sum(item.get("probe_result") == "captured" for item in tab_candidates)
+        totals["tab_skipped"] += sum(
+            item.get("probe_result") in (
+                "disabled_by_job_policy", "not_visible_or_disabled",
+                "candidate_not_found_after_reload", "blocked_external_navigation",
+            )
+            for item in tab_candidates
+        )
+        if tab_states:
+            totals["pages_with_tab_states"] += 1
         pagination = record.get("pagination_probe_summary")
         if isinstance(pagination, dict):
             totals["pagination_candidates"] += max(0, int(pagination.get("candidate_count") or 0))
