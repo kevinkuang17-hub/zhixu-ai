@@ -1427,11 +1427,12 @@ def _asset_component_summary(records: list[dict]) -> dict:
             if refs:
                 associated_reference_count += 1
             identity = asset_url or f"__missing_url__:{page_url}:{asset_index}"
-            unique_entry = unique_assets.setdefault(identity, {
-                "asset_type": asset_type, "associated": False,
-            })
-            if refs:
-                unique_entry["associated"] = True
+            if asset_url:
+                unique_entry = unique_assets.setdefault(identity, {
+                    "asset_type": asset_type, "associated": False,
+                })
+                if refs:
+                    unique_entry["associated"] = True
 
             for ref in refs[:12]:
                 component_id = str(ref.get("component_id") or "")[:80]
