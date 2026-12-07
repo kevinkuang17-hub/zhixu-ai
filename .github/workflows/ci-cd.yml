@@ -1037,7 +1037,19 @@ jobs:
       - name: Verify VPS deploy entrypoint matches this release
         run: |
           set -euo pipefail
-          expected_sha="$(tar -xOf source.tar.gz ops/zhixu-deploy-root.sh | sha256sum | awk '{print $1}')"
+          expected_sha="$(python - <<'PY'
+          import hashlib, tarfile
+          with tarfile.open("source.tar.gz", "r:gz") as archive:
+              member = next(
+                  item for item in archive.getmembers()
+                  if item.name.removeprefix("./") == "ops/zhixu-deploy-root.sh"
+              )
+              stream = archive.extractfile(member)
+              if stream is None:
+                  raise SystemExit("deploy entrypoint is not a regular file in source archive")
+              print(hashlib.sha256(stream.read()).hexdigest())
+          PY
+          )"
           remote_sha="$(ssh -p "$VPS_SSH_PORT" "zhixu-deploy@$VPS_HOST" "sha256sum /usr/local/sbin/zhixu-deploy" | awk '{print $1}')"
           if [ "$expected_sha" != "$remote_sha" ]; then
             echo "::error::VPS deploy entrypoint is stale. Refresh /usr/local/sbin/zhixu-deploy from the current main branch before retrying. Deployment was not started."
