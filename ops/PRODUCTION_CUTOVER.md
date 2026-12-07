@@ -7,8 +7,8 @@
 
 ## 已知基线与限制
 
-- 最近可检索到的 VPS 部署记录为 V0.7.0，应用曾通过 `127.0.0.1:5101` 提供服务，外部入口为 `portal.aikstar.com`。
-- 该旧版部署记录使用 SQLite：`/data/instance/zhixu-ai.db`。此信息是历史记录，不替代切换当天的现场核验。
+- 环境所有者最近一次报告的服务器目录为 `/opt/zhixu-ai/app`；容器包括 `zhixu-mysql`、`zhixu-ai`、`zhixu-wsi-worker`，MySQL 版本为 8.0.46，应用 `/healthz` 曾返回版本 0.9.0（记录日期：2026-12-05）。这些是历史报告，不替代本次部署前的现场核验。
+- 旧版 SQLite 文件历史位置为 `/opt/zhixu-ai/app/data/instance/zhixu-ai.db`；仅当该文件确实存在时才执行一次性只读迁移。
 - 当前仓库 main 已切换为 MySQL 8.0。新版本应用运行时不支持 SQLite。
 - 自动迁移器只允许把明确指定的知序 AI 旧数据库作为只读来源导入空 MySQL；不自动搜索、不导入其他项目的数据库。
 - 自动部署默认关闭。未完成备份、SSH 主机指纹核验、回滚准备和本切换单之前，不得启用生产部署开关。
@@ -18,7 +18,7 @@
 在 VPS 管理终端执行；不要把任何密码、私钥、Token 或完整 .env 内容粘贴到聊天、工单或 GitHub Issue。
 
 ```bash
-cd /opt/zhixu-ai
+cd /opt/zhixu-ai/app
 date -Is
 pwd
 docker --version
@@ -28,6 +28,7 @@ df -h / /root
 free -h
 test -s .env && stat -c '%a %U:%G %n' .env
 test -s data/instance/zhixu-ai.db && stat -c '%s bytes %a %U:%G %n' data/instance/zhixu-ai.db || true
+docker inspect --format '{{.State.Health.Status}}' zhixu-mysql zhixu-ai zhixu-wsi-worker 2>/dev/null || true
 ```
 
 检查现有服务和域名链路，确认当前应用健康、Cloudflare/Nginx 8443 源站配置不需改动。不要更改现有 80/443 监听，不要开放 MySQL 3306 到公网。
@@ -69,6 +70,7 @@ sudo sha256sum -c "/root/zhixu-pre-mysql-backups/zhixu-v07-pre-mysql-$STAMP.tar.
 ```bash
 cd /opt/zhixu-ai
 docker compose ps
+docker compose logs --tail=150 zhixu-wsi-worker
 docker compose logs --tail=150 zhixu-mysql
 docker compose logs --tail=200 zhixu-web
 curl -fsS http://127.0.0.1:5101/healthz
@@ -76,8 +78,9 @@ curl -fsS http://127.0.0.1:5101/healthz
 
 必须确认：
 
-- `zhixu-mysql` 与 `zhixu-web` 均为 healthy。
+- `zhixu-mysql`、`zhixu-ai` 与 `zhixu-wsi-worker` 均为 healthy。
 - `/healthz` 返回成功，数据库引擎为 mysql，数据库版本为 MySQL 8.0。
+- `zhixu-wsi-worker` 日志显示 Worker 已启动，且任务领取、MySQL 连接与健康检查正常。
 - `docker compose config --services` 中存在 `zhixu-mysql` 与 `zhixu-web`。
 - `docker compose ps` 不显示 MySQL 端口发布到宿主机；公网无法访问 3306。
 - HTTPS 域名 `https://portal.aikstar.com` 可正常访问，登录、退出、CSRF 和 Secure Cookie 正常。
