@@ -75,6 +75,13 @@ class ReferenceSiteCaptureSafetyTests(unittest.TestCase):
             restored["queue"][0],
         )
 
+    def test_page_inventory_captures_visible_dialogs_without_triggering_actions(self):
+        source = MODULE_PATH.read_text(encoding="utf-8")
+        self.assertIn("const visibleDialogs =", source)
+        self.assertIn("dialogs:visibleDialogs", source)
+        self.assertIn("text_preview:clean(el.innerText || '').slice(0,400)", source)
+        self.assertIn(".filter(visible).slice(0,15).map(control =>", source)
+
     def test_link_discovery_summary_aggregates_visible_navigation_and_state_evidence(self):
         summary = CAPTURE._summarize_link_discovery([
             {"link_discovery_audit": {
