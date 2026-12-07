@@ -189,6 +189,17 @@ log "安装新版本代码（保护 .env、data、发布目录及用户上传文
 sync_tree "$STAGE/source" "$APP_DIR"
 
 mkdir -p "$APP_DIR/static/updates/windows" "$APP_DIR/static/updates/chrome" "$APP_DIR/static/downloads"
+
+# The release manifest verifier expects one current artifact of each managed type.
+# Remove only versioned release files after the runtime backup above; preserve unrelated files.
+find "$APP_DIR/static/updates/windows" -maxdepth 1 -type f \
+  \\( -name 'ZhixuAI-Setup-*-x64.exe' -o -name 'ZhixuAI-Setup-*-x64.exe.blockmap' \
+     -o -name 'ZhixuAI-Setup-*-x64.exe.sha256' -o -name 'latest.yml' \\) -delete
+find "$APP_DIR/static/updates/chrome" -maxdepth 1 -type f \
+  \\( -name 'zhixu-ai-chrome-extension-v*.zip' -o -name 'zhixu-ai-website-intelligence-extension-v*.zip' \\) -delete
+find "$APP_DIR/static/downloads" -maxdepth 1 -type f \
+  \\( -name 'zhixu-ai-chrome-extension-v*.zip' -o -name 'zhixu-ai-website-intelligence-extension-v*.zip' \\) -delete
+
 cp -f "$INCOMING/assets/release.json" "$APP_DIR/static/updates/release.json"
 
 find "$INCOMING/assets/windows" -maxdepth 1 -type f \
