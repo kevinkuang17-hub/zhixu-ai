@@ -578,6 +578,27 @@
             <li>{{ section.get('tag','') }}{% if section.get('role') %} · {{ section.get('role') }}{% endif %}{% if section.get('heading') %} · {{ section.get('heading') }}{% endif %}</li>
           {% endfor %}
         </ul>
+        {% if page.metadata.get('dialogs') %}
+          <div class="wsi-section-title">页面初始可见弹窗</div>
+          <ul class="wsi-list">
+            {% for dialog in page.metadata.get('dialogs', [])[:10] %}
+              <li>
+                <strong>{{ dialog.get('heading') or dialog.get('label') or dialog.get('role') or '未命名弹窗' }}</strong>
+                {% if dialog.get('text_preview') %}<div class="wsi-result-muted">{{ dialog.get('text_preview') }}</div>{% endif %}
+                {% if dialog.get('controls') %}
+                  <div class="wsi-chip-list" style="margin:5px 0">
+                    {% for control in dialog.get('controls', [])[:15] %}
+                      <span class="wsi-chip">{{ control.get('label') or control.get('role') or control.get('tag') }}{% if control.get('disabled') %}（禁用）{% endif %}</span>
+                    {% endfor %}
+                  </div>
+                {% endif %}
+                <div class="wsi-result-muted">弹窗内链接 {{ dialog.get('link_count', 0) }} 条</div>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <div class="wsi-result-muted">本次页面初始状态未检测到可见弹窗；隐藏弹窗需要安全交互探测才能进一步观察。</div>
+        {% endif %}
         <div class="wsi-section-title">网站导航结构</div>
         <div class="wsi-result-muted">识别导航区域 {{ page.metadata.get('navigation_summary', {}).get('landmark_count', page.metadata.get('navigation', [])|length) }} 个；导航链接 {{ page.metadata.get('navigation_summary', {}).get('link_count', 0) }} 条。</div>
         <ul class="wsi-list">
