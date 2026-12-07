@@ -231,6 +231,16 @@ print("FINAL_DOWNLOAD_FILES:", sorted(p.name for p in downloads.iterdir() if p.i
 PY
 
 log "校验部署目录中的最终发布文件"
+printf "DEPLOY_APP_DIR=%s\n" "$APP_DIR"
+printf "DEPLOY_UPDATE_ROOT=%s\n" "$APP_DIR/static/updates"
+for directory in "$APP_DIR/static/updates/windows" "$APP_DIR/static/updates/chrome" "$APP_DIR/static/downloads"; do
+  if [[ -d "$directory" ]]; then
+    printf "DEPLOY_RELEASE_DIR=%s\n" "$directory"
+    find "$directory" -maxdepth 1 -type f -printf "%f %s bytes\\n" | sort
+  else
+    printf "DEPLOY_RELEASE_DIR_MISSING=%s\n" "$directory"
+  fi
+done
 python3 - "$APP_DIR/static/updates" <<'PY'
 import pathlib, sys
 root = pathlib.Path(sys.argv[1]).resolve()
