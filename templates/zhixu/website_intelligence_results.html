@@ -411,6 +411,14 @@
       <span class="wsi-chip">尚未尝试 {{ interaction_evidence.get('unattempted_safe_candidates', 0) }}</span>
       <span class="wsi-chip">探测覆盖 {{ (interaction_evidence.get('probe_coverage_ratio', 0) * 100)|round(1) }}%</span>
     </div>
+    <div class="wsi-section-title">全站 Tab 状态探测覆盖</div>
+    <div class="wsi-chip-list">
+      <span class="wsi-chip">Tab 候选 {{ interaction_evidence.get('tab_candidates', 0) }}</span>
+      <span class="wsi-chip">已尝试 {{ interaction_evidence.get('tab_attempted', 0) }}</span>
+      <span class="wsi-chip">成功捕获 {{ interaction_evidence.get('tab_captured', 0) }}</span>
+      <span class="wsi-chip">跳过 {{ interaction_evidence.get('tab_skipped', 0) }}</span>
+      <span class="wsi-chip">含已捕获 Tab 状态 {{ interaction_evidence.get('pages_with_tab_states', 0) }} 页</span>
+    </div>
     <div class="wsi-section-title">全站分页探测覆盖</div>
     <div class="wsi-chip-list">
       <span class="wsi-chip">分页候选 {{ interaction_evidence.get('pagination_candidates', 0) }}</span>
