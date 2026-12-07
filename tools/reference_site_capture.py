@@ -1657,6 +1657,10 @@ def _interaction_coverage_summary(records: list[dict]) -> dict:
         "tab_candidates": 0, "tab_attempted": 0,
         "tab_captured": 0, "tab_skipped": 0,
         "pages_with_tab_states": 0,
+        "captured_dialogs": 0, "captured_popup_panels": 0,
+        "captured_tab_panels": 0, "captured_pagination_snapshots": 0,
+        "pages_with_dialog_states": 0, "pages_with_popup_states": 0,
+        "pages_with_pagination_states": 0,
     }
     for record in records:
         inventory = [
@@ -1697,6 +1701,28 @@ def _interaction_coverage_summary(records: list[dict]) -> dict:
         )
         if tab_states:
             totals["pages_with_tab_states"] += 1
+        dialog_count = sum(
+            len(state.get("dialogs") or []) for state in states
+            if isinstance(state.get("dialogs"), list)
+        )
+        popup_count = sum(
+            len(state.get("popup_panels") or []) for state in states
+            if isinstance(state.get("popup_panels"), list)
+        )
+        tab_panel_count = sum(
+            len(state.get("tab_panels") or []) for state in states
+            if isinstance(state.get("tab_panels"), list)
+        )
+        pagination_state_count = sum(
+            bool(state.get("pagination")) for state in states
+        )
+        totals["captured_dialogs"] += dialog_count
+        totals["captured_popup_panels"] += popup_count
+        totals["captured_tab_panels"] += tab_panel_count
+        totals["captured_pagination_snapshots"] += pagination_state_count
+        totals["pages_with_dialog_states"] += bool(dialog_count)
+        totals["pages_with_popup_states"] += bool(popup_count)
+        totals["pages_with_pagination_states"] += bool(pagination_state_count)
         pagination = record.get("pagination_probe_summary")
         if isinstance(pagination, dict):
             totals["pagination_candidates"] += max(0, int(pagination.get("candidate_count") or 0))
