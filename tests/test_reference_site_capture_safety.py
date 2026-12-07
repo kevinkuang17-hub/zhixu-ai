@@ -247,6 +247,34 @@ class ReferenceSiteCaptureSafetyTests(unittest.TestCase):
             with self.subTest(item=item):
                 self.assertFalse(CAPTURE.classify_interaction(item)[0])
 
+    def test_interaction_classifier_rejects_ambiguous_pet_and_shop_actions(self):
+        unsafe = [
+            {"tag": "button", "label": "宠物商城"},
+            {"tag": "button", "label": "兑换记录"},
+            {"tag": "button", "label": "装扮"},
+            {"tag": "button", "label": "记录"},
+        ]
+        for item in unsafe:
+            with self.subTest(item=item):
+                self.assertFalse(CAPTURE.classify_interaction(item)[0])
+
+    def test_interaction_classifier_allows_only_semantically_declared_popup_triggers(self):
+        self.assertTrue(CAPTURE.classify_interaction({
+            "tag": "button", "label": "打开商城", "has_popup": True,
+            "popup_type": "dialog"
+        })[0])
+        self.assertFalse(CAPTURE.classify_interaction({
+            "tag": "div", "label": "打开商城", "has_popup": True
+        })[0])
+
+    def test_probe_loop_rebinds_candidate_after_each_page_reload_and_reports_counts(self):
+        source = MODULE_PATH.read_text(encoding="utf-8")
+        self.assertIn("candidate marker by its bounded DOM index before every click", source)
+        self.assertIn("candidate_not_found_after_reload", source)
+        self.assertIn('"interaction_probe_summary"', source)
+        self.assertIn('"limit_reached"', source)
+        self.assertIn('"captured_state_count"', source)
+
     def test_interaction_classifier_allows_read_only_tabs_and_disclosures(self):
         safe = [
             {"tag": "button", "label": "成长档案", "role": "tab"},
