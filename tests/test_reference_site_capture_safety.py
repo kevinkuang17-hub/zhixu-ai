@@ -258,6 +258,10 @@ class ReferenceSiteCaptureSafetyTests(unittest.TestCase):
                     {"safe_to_probe": False},
                 ],
                 "captured_states": [{"state_key": "one"}],
+                "pagination_probe_summary": {
+                    "candidate_count": 3, "attempted": 2, "captured": 1,
+                    "skipped": 1, "discovered_pages": ["/archive?page=2"],
+                },
                 "interaction_probe_summary": {
                     "enabled": True, "safe_candidate_count": 4,
                     "attempted": 1, "captured": 1, "failed": 0, "skipped": 2,
@@ -271,6 +275,11 @@ class ReferenceSiteCaptureSafetyTests(unittest.TestCase):
         self.assertEqual(1, summary["pages_at_probe_limit"])
         self.assertEqual(0.25, summary["probe_coverage_ratio"])
         self.assertEqual(1.0, summary["state_capture_ratio"])
+        self.assertEqual(3, summary["pagination_candidates"])
+        self.assertEqual(2, summary["pagination_attempted"])
+        self.assertEqual(1, summary["pagination_captured"])
+        self.assertEqual(1, summary["pagination_skipped"])
+        self.assertEqual(1, summary["pagination_discovered_pages"])
 
     def test_interaction_classifier_rejects_ambiguous_pet_and_shop_actions(self):
         unsafe = [
