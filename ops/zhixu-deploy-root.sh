@@ -193,12 +193,12 @@ mkdir -p "$APP_DIR/static/updates/windows" "$APP_DIR/static/updates/chrome" "$AP
 # The release manifest verifier expects one current artifact of each managed type.
 # Remove only versioned release files after the runtime backup above; preserve unrelated files.
 find "$APP_DIR/static/updates/windows" -maxdepth 1 -type f \
-  \\( -name 'ZhixuAI-Setup-*-x64.exe' -o -name 'ZhixuAI-Setup-*-x64.exe.blockmap' \
-     -o -name 'ZhixuAI-Setup-*-x64.exe.sha256' -o -name 'latest.yml' \\) -delete
+  \( -name 'ZhixuAI-Setup-*-x64.exe' -o -name 'ZhixuAI-Setup-*-x64.exe.blockmap' \
+     -o -name 'ZhixuAI-Setup-*-x64.exe.sha256' -o -name 'latest.yml' \) -delete
 find "$APP_DIR/static/updates/chrome" -maxdepth 1 -type f \
-  \\( -name 'zhixu-ai-chrome-extension-v*.zip' -o -name 'zhixu-ai-website-intelligence-extension-v*.zip' \\) -delete
+  \( -name 'zhixu-ai-chrome-extension-v*.zip' -o -name 'zhixu-ai-website-intelligence-extension-v*.zip' \) -delete
 find "$APP_DIR/static/downloads" -maxdepth 1 -type f \
-  \\( -name 'zhixu-ai-chrome-extension-v*.zip' -o -name 'zhixu-ai-website-intelligence-extension-v*.zip' \\) -delete
+  \( -name 'zhixu-ai-chrome-extension-v*.zip' -o -name 'zhixu-ai-website-intelligence-extension-v*.zip' \) -delete
 
 cp -f "$INCOMING/assets/release.json" "$APP_DIR/static/updates/release.json"
 
