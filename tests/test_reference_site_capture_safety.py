@@ -447,6 +447,13 @@ class ReferenceSiteCaptureSafetyTests(unittest.TestCase):
         self.assertIn("source_page_not_captured", tasks["tasks"][0]["gaps"])
 
 
+    def test_state_snapshot_records_pagination_roots_and_current_page_controls(self):
+        source = MODULE_PATH.read_text(encoding="utf-8")
+        self.assertIn("paginationRoots", source)
+        self.assertIn("[aria-current=\"page\"]", source)
+        self.assertIn("current_pages:paginationControls.filter", source)
+        self.assertIn("links,pagination", source)
+
     def test_state_snapshot_includes_aria_controlled_popovers_and_nested_menu_panels(self):
         source = MODULE_PATH.read_text(encoding="utf-8")
         self.assertIn("controlledPopupIds", source)
