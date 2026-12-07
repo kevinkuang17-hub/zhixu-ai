@@ -59,6 +59,29 @@ class FeatureGapTaskGenerationTests(unittest.TestCase):
             "expected_features": ["开始学习", "提交作业"],
         }, feature["evidence"]["comparison_dimension"])
 
+    def test_comparison_counts_are_bounded_and_malformed_values_do_not_break_task_generation(self):
+        report = {
+            "pages": [{
+                "source_url": "https://reference.example/study",
+                "target_url": "https://zhixu.example/study",
+                "status": "matched",
+                "match_confidence": 0.95,
+                "match_reason": "same_path",
+                "feature_gaps": {
+                    "controls": {
+                        "source_count": "not-a-number",
+                        "matched_count": -5,
+                        "missing": ["提交作业"],
+                    },
+                },
+            }],
+        }
+        result = generate_feature_gap_tasks(report, "WSI-SOURCE-01", "WSI-TARGET-01")
+        dimension = result["tasks"][0]["evidence"]["comparison_dimension"]
+        self.assertEqual(0, dimension["source_count"])
+        self.assertEqual(0, dimension["matched_count"])
+        self.assertEqual(1, dimension["missing_count"])
+
     def test_missing_target_page_becomes_manual_mapping_task_not_a_false_feature_gap(self):
         result = generate_feature_gap_tasks(self.report, "WSI-SOURCE-01", "WSI-TARGET-01")
         mapping = next(item for item in result["tasks"] if item["gap_field"] == "page_mapping")
