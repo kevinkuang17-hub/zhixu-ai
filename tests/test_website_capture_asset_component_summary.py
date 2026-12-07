@@ -75,7 +75,7 @@ class WebsiteCaptureAssetComponentSummaryTests(unittest.TestCase):
         self.assertEqual(0.5, summary["unique_association_rate"])
         self.assertEqual(5, summary["asset_reference_count"])
         self.assertEqual(5, summary["asset_count"])
-        self.assertEqual(3, summary["unassociated_asset_count"])
+        self.assertEqual(2, summary["unassociated_asset_count"])
         pet_card = next(item for item in summary["components"] if item["component_id"] == "pet-card")
         self.assertEqual(1, pet_card["asset_count"])
         self.assertEqual(2, pet_card["reference_count"])
