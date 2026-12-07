@@ -1178,6 +1178,9 @@ def build_capture_report(job: dict, manifest: dict) -> dict:
             "component_association": manifest.get("asset_component_summary") or {
                 "asset_count": 0, "associated_asset_count": 0,
                 "unassociated_asset_count": 0, "association_rate": 0,
+                "asset_reference_count": 0, "assets_without_url_count": 0,
+                "unique_asset_count": 0, "associated_unique_asset_count": 0,
+                "unassociated_unique_asset_count": 0, "unique_association_rate": 0,
                 "component_count": 0, "components": [],
             },
         },
