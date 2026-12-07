@@ -81,6 +81,12 @@ class WebsiteIntelligenceVerificationReportUITests(unittest.TestCase):
         ):
             self.assertIn(token, self.results)
 
+    def test_interaction_probe_coverage_is_persisted_and_visible(self):
+        self.assertIn('"interaction_probe_summary"', self.worker)
+        self.assertIn("page.metadata.get('interaction_probe_summary')", self.results)
+        self.assertIn("交互状态自动探测结果", self.results)
+        self.assertIn("达到探测上限", self.results)
+
     def test_initially_visible_dialogs_and_link_audit_are_persisted_and_rendered(self):
         for token in ('"dialogs"', '"link_discovery_audit"'):
             self.assertIn(token, self.worker)
