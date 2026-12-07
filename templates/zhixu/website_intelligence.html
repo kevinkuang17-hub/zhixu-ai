@@ -87,8 +87,8 @@
           <label>首次自动采集页面上限<input name="initial_max_pages" type="number" min="1" max="100" value="30" required></label>
           <label>首次自动发现深度<input name="initial_max_depth" type="number" min="0" max="5" value="3" required></label>
         </div>
-        <p class="wsi-help">首次采集默认覆盖最多 30 页、发现深度 3；可按授权范围调整。系统仍会严格执行域名/路径白名单、页面数量上限和演示数据确认。</p>
-        <label class="wsi-check"><input name="demo_data_confirmed" type="checkbox" required><span>仅保存截图时需要确认页面仅包含测试/演示数据；结构采集不需要此确认。</span></label>
+        <p class="wsi-help">首次采集默认覆盖最多 30 页、发现深度 3；可按授权范围调整。系统仍会严格执行域名/路径白名单和页面数量上限；结构采集无需演示数据确认，只有保存截图时才需要。</p>
+        <label class="wsi-check"><input name="demo_data_confirmed" type="checkbox"><span>仅保存截图时需要确认页面仅包含测试/演示数据；结构采集不需要此确认。</span></label>
         <div class="wsi-actions">
           <button class="btn btn-primary btn-sm" type="submit">登记授权站点</button>
           <button class="btn btn-outline-secondary btn-sm" type="button" id="wsi-refresh">刷新状态</button>
@@ -106,7 +106,7 @@
           <label>发现深度（入口页为第 1 级，0=仅入口）<input name="max_depth" type="number" min="0" max="5" value="3" required></label>
         </div>
         <label class="wsi-check"><input name="probe_interactions" type="checkbox" checked><span>探测低风险交互状态（标签页、折叠、声明式弹窗）；不会自动点击购买、兑换、提交、删除或游戏操作。</span></label>
-        <label class="wsi-check"><input name="demo_data_confirmed" type="checkbox" required><span>仅保存截图时需要确认页面仅包含测试/演示数据；结构采集无需确认。</span></label>
+        <label class="wsi-check"><input name="demo_data_confirmed" type="checkbox"><span>仅保存截图时需要确认页面仅包含测试/演示数据；结构采集无需确认。</span></label>
         <label class="wsi-check"><input name="screenshots_enabled" type="checkbox"><span>保存页面截图（仅对已确认的测试/演示数据生效）。</span></label>
         <div class="wsi-actions"><button class="btn btn-primary btn-sm" type="submit">创建采集任务</button></div>
       </form>
@@ -260,20 +260,20 @@
         document.querySelector('#wsi-target-form [name="origin"]').value=url.origin;
         document.querySelector('#wsi-target-form [name="path_prefixes"]').value=url.pathname&&url.pathname!=='/'?url.pathname:'/';
         document.querySelector('#wsi-target-form [name="initial_start_url"]').value=url.href;
-        document.querySelector('#wsi-target-form [name="demo_data_confirmed"]').checked=true;
+        
         document.querySelector('#wsi-target-form [name="authorization_note"]').focus();
         renderUrlPreflight(url,'已登记 · 需重新授权','该域名已有登记记录，但当前授权已过期或停用。请重新核实授权依据与路径范围；提交后系统会恢复该登记并创建首次任务。',pages,depth);
         result.textContent='该站点不是新站点；需要重新确认授权后才能继续。';
         return;
       }
       if(!existingTarget){
-        pendingAutoPlan={url:url.href,max_pages:pages,max_depth:depth,probe_interactions:data.get('probe_interactions')==='on',screenshots_enabled:data.get('screenshots_enabled')==='on'};
+        pendingAutoPlan={url:url.href,max_pages:pages,max_depth:depth,probe_interactions:data.get('probe_interactions')==='on',screenshots_enabled:data.get('screenshots_enabled')==='on',demo_data_confirmed:data.get('demo_data_confirmed')==='on'};
         document.querySelector('#wsi-target-form [name="origin"]').value=url.origin;
         // New-site full-domain crawl is opt-in through the authorization form below.
         // Existing registrations are never widened automatically.
         document.querySelector('#wsi-target-form [name="path_prefixes"]').value='/';
         document.querySelector('#wsi-target-form [name="initial_start_url"]').value=url.href;
-        document.querySelector('#wsi-target-form [name="demo_data_confirmed"]').checked=true;
+        
         document.querySelector('#wsi-target-form [name="authorization_note"]').focus();
         renderUrlPreflight(url,'新站点 · 需授权登记','这是尚未登记的 origin。系统不会先访问该网站；默认建议授权该 HTTPS 域名的全站路径（/），请确认你有权采集该站点全部公开页面。登记成功后后台自动创建最多 100 页、深度 5 的采集任务。',pages,depth);
         result.textContent='已识别新网站入口：'+url.origin+'。请先完成授权登记，之后自动创建采集任务。';
