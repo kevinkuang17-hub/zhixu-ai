@@ -72,7 +72,7 @@ class WebsiteCaptureAssetComponentSummaryTests(unittest.TestCase):
         self.assertEqual(3, summary["unique_asset_count"])
         self.assertEqual(2, summary["associated_unique_asset_count"])
         self.assertEqual(1, summary["unassociated_unique_asset_count"])
-        self.assertAlmostEqual(2 / 3, summary["unique_association_rate"])
+        self.assertEqual(0.6667, summary["unique_association_rate"])
         self.assertEqual(5, summary["asset_reference_count"])
         self.assertEqual(5, summary["asset_count"])
         self.assertEqual(2, summary["unassociated_asset_count"])
