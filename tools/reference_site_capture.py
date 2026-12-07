@@ -387,7 +387,7 @@ def classify_interaction(item: dict) -> tuple[bool, str]:
     if toggle in ("modal", "collapse", "dropdown", "tab"):
         return True, "declared_ui_toggle"
     popup_type = str(item.get("popup_type") or "").strip().lower()
-    if item.get("has_popup") and tag == "button" and popup_type in ("true", "menu", "dialog", "listbox"):
+    if item.get("has_popup") and tag == "button" and popup_type in ("", "true", "menu", "dialog", "listbox"):
         return True, "accessible_popup_trigger"
     if (
         tag in ("button", "a") and not item.get("inside_form")
