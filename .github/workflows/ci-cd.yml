@@ -416,7 +416,7 @@ jobs:
               """), {"job_key": scheduled_keys[0]}).mappings().one()
           assert monitor_job["status"] == "queued" and monitor_job["trigger_type"] == "monitor"
           assert not monitor_job["probe_interactions"] and not monitor_job["screenshots_enabled"]
-          assert monitor_job["demo_data_confirmed"]
+          assert not monitor_job["demo_data_confirmed"], "Structural-only monitor jobs must not claim demo-data confirmation"
           record_monitor_result(
               engine,
               {"trigger_type": "monitor", "target_id": monitor_target_id},
