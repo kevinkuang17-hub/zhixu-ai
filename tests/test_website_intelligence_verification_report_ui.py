@@ -81,6 +81,12 @@ class WebsiteIntelligenceVerificationReportUITests(unittest.TestCase):
         ):
             self.assertIn(token, self.results)
 
+    def test_site_wide_pagination_coverage_is_rendered(self):
+        self.assertIn("interaction_evidence.get('pagination_candidates', 0)", self.results)
+        self.assertIn("interaction_evidence.get('pagination_attempted', 0)", self.results)
+        self.assertIn("interaction_evidence.get('pagination_discovered_pages', 0)", self.results)
+        self.assertIn("全站分页探测覆盖", self.results)
+
     def test_page_pagination_probe_evidence_is_rendered(self):
         self.assertIn("page.metadata.get('pagination_probe_summary')", self.results)
         self.assertIn("分页发现与探测", self.results)
