@@ -398,6 +398,22 @@
       <span class="wsi-chip">需要登录验证 {{ overview.authentication_required }}</span>
       <span class="wsi-chip">SPA 诊断页面 {{ overview.spa_pages }}</span>
     </div>
+    {% set link_evidence = (capture_report or {}).get('discovery', {}).get('link_evidence', {}) %}
+    {% if link_evidence %}
+    <div class="wsi-section-title">页面发现与漏页诊断证据</div>
+    <div class="wsi-chip-list">
+      <span class="wsi-chip">可见链接候选 {{ link_evidence.get('visible_link_candidate_count', 0) }}</span>
+      <span class="wsi-chip">已授权站内链接 {{ link_evidence.get('authorized_internal_link_count', 0) }}</span>
+      <span class="wsi-chip">路径范围外 {{ link_evidence.get('out_of_scope_link_count', 0) }}</span>
+      <span class="wsi-chip">待授权外链 {{ link_evidence.get('external_link_count', 0) }}</span>
+      <span class="wsi-chip">SPA 路由属性 {{ link_evidence.get('router_attribute_candidate_count', 0) }}</span>
+      <span class="wsi-chip">分页候选 {{ link_evidence.get('pagination_candidate_count', 0) }}</span>
+      <span class="wsi-chip">含可见弹窗 {{ link_evidence.get('pages_with_visible_dialogs', 0) }} 页</span>
+      <span class="wsi-chip">含 Tab {{ link_evidence.get('pages_with_tabs', 0) }} 页</span>
+      <span class="wsi-chip">链接记录截断 {{ link_evidence.get('link_records_truncated', 0) }} 页</span>
+    </div>
+    <div class="wsi-result-muted">{{ link_evidence.get('scope_notice', '链接和状态统计仅反映已采集页面中可见的 DOM 证据，不代表所有页面或隐藏状态均已发现。') }}</div>
+    {% endif %}
     <div class="wsi-section-title">各层级页面数量</div>
     <div class="wsi-chip-list">
       {% for level, total in overview.levels|dictsort %}
