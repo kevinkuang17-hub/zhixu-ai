@@ -290,7 +290,14 @@ class ReferenceSiteCaptureSafetyTests(unittest.TestCase):
                 {"safe_to_probe": True, "decision": "accessible_popup_trigger", "probe_result": "captured"},
             ],
             "captured_states": [
-                {"state_key": "tab-one", "trigger": {"decision": "semantic_tab"}}
+                {"state_key": "tab-one", "trigger": {"decision": "semantic_tab"}},
+                {
+                    "state_key": "dialog-one",
+                    "dialogs": [{"heading": "商城"}],
+                    "popup_panels": [{"role": "menu"}],
+                    "tab_panels": [{"label": "成长"}],
+                    "pagination": {"root_count": 1},
+                },
             ],
             "interaction_probe_summary": {
                 "enabled": True, "attempted": 2, "captured": 2, "failed": 0,
@@ -302,6 +309,13 @@ class ReferenceSiteCaptureSafetyTests(unittest.TestCase):
         self.assertEqual(1, summary["tab_captured"])
         self.assertEqual(2, summary["tab_skipped"])
         self.assertEqual(1, summary["pages_with_tab_states"])
+        self.assertEqual(1, summary["captured_dialogs"])
+        self.assertEqual(1, summary["captured_popup_panels"])
+        self.assertEqual(1, summary["captured_tab_panels"])
+        self.assertEqual(1, summary["captured_pagination_snapshots"])
+        self.assertEqual(1, summary["pages_with_dialog_states"])
+        self.assertEqual(1, summary["pages_with_popup_states"])
+        self.assertEqual(1, summary["pages_with_pagination_states"])
 
     def test_interaction_classifier_rejects_ambiguous_pet_and_shop_actions(self):
         unsafe = [
