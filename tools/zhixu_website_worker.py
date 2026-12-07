@@ -1172,6 +1172,8 @@ def build_capture_report(job: dict, manifest: dict) -> dict:
         "assets": {
             "unique_asset_count": int(assets.get("unique_asset_count") or 0),
             "type_count": int(assets.get("type_count") or 0),
+            "total_references": int(assets.get("total_references") or 0),
+            "duplicate_reference_count": int(assets.get("duplicate_reference_count") or 0),
             "by_type": manifest.get("asset_inventory") or {},
             "component_association": manifest.get("asset_component_summary") or {
                 "asset_count": 0, "associated_asset_count": 0,
