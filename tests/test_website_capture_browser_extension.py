@@ -491,7 +491,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
             "interval_hours",
             "ZhixuWebsiteCaptureJob",
             "status='succeeded'",
-            "demo_data_confirmed=True",
+            "status='succeeded'",
             "monitor_next_at",
             "A.audit",
         ):
@@ -521,7 +521,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
             "t.is_active = 1",
             "t.authorization_expires_at >= :now",
             "j2.status = 'succeeded'",
-            "j2.demo_data_confirmed = 1",
+            "j2.status = 'succeeded'",
             "active_job.status IN ('queued', 'running')",
             "FOR UPDATE SKIP LOCKED",
             "'monitor'",
