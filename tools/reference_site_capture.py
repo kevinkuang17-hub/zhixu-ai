@@ -2366,12 +2366,34 @@ async def _page_inventory(
       ));
       const urlPattern = /url\\((?:"|')?(.*?)(?:"|')?\\)/g;
       [...document.querySelectorAll('body *')].filter(visible).slice(0,1400).forEach(el => {
-        const background = getComputedStyle(el).backgroundImage || '';
-        let match;
-        while ((match = urlPattern.exec(background)) !== null) {
-          addAsset(match[1],'background_image',0,0,'','unknown',el);
+        const style = getComputedStyle(el);
+        const cssImageSources = [
+          [style.backgroundImage, 'background_image'],
+          [style.maskImage || style.webkitMaskImage, 'css_mask_image'],
+          [style.borderImageSource, 'css_border_image'],
+          [style.listStyleImage, 'css_list_image']
+        ];
+        for (const [imageValue, assetKind] of cssImageSources) {
+          let match;
+          while ((match = urlPattern.exec(imageValue || '')) !== null) {
+            addAsset(match[1], assetKind, 0, 0, '', 'unknown', el);
+          }
+          urlPattern.lastIndex = 0;
         }
-        urlPattern.lastIndex = 0;
+        for (const pseudo of ['::before', '::after']) {
+          const pseudoStyle = getComputedStyle(el, pseudo);
+          const pseudoImages = [
+            [pseudoStyle.backgroundImage, 'css_pseudo_background'],
+            [pseudoStyle.maskImage || pseudoStyle.webkitMaskImage, 'css_pseudo_mask']
+          ];
+          for (const [imageValue, assetKind] of pseudoImages) {
+            let match;
+            while ((match = urlPattern.exec(imageValue || '')) !== null) {
+              addAsset(match[1], assetKind, 0, 0, '', 'unknown', el);
+            }
+            urlPattern.lastIndex = 0;
+          }
+        }
       });
 
       const root = document.documentElement;
