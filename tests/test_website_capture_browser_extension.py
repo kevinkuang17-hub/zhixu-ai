@@ -1720,7 +1720,7 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn("const DENY=", probe_block)
         self.assertIn("const ALLOW=", probe_block)
         self.assertIn('el.closest("form")', probe_block)
-        self.assertIn("if(chosen.length>=8)break;", probe_block)
+        self.assertIn("if(chosen.length>=14)break;", probe_block)
 
 
 

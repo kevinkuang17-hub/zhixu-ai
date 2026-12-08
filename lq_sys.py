@@ -10926,7 +10926,7 @@ def website_intelligence_browser_capture_api():
         if field in metadata and not isinstance(metadata[field], list):
             return jsonify(ok=False, error='invalid_' + field), 400
     if 'interaction_states' in metadata:
-        metadata['interaction_states'] = metadata['interaction_states'][:16]
+        metadata['interaction_states'] = metadata['interaction_states'][:20]
     if 'scroll_capture' in metadata and not isinstance(metadata['scroll_capture'], dict):
         return jsonify(ok=False, error='invalid_scroll_capture'), 400
 

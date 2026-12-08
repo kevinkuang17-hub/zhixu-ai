@@ -115,14 +115,17 @@ async function wsiProbeSafeViews(tabId){
       }catch(_){return null;}
     };
     const DENY=/购买|下单|支付|兑换|提交|保存|发布|删除|移除|清空|退出|注销|登录|注册|授权|绑定|解绑|发送|上传|下载|导出|重置|修改密码|确认|确定|完成|撤回|撤销|PK|挑战|加分|扣分|点赞|收藏|关注|评论|发帖|邀请|批量|快速操作|刷新|锁定|全屏|分享|客服|buy|purchase|pay|redeem|submit|save|publish|delete|remove|logout|sign out|login|reset|confirm|send|upload|challenge|revoke/i;
-    const ALLOW=/周边|图鉴|小卖部|商店|商城|排行|榜单|记录|档案|成长|花名册|规则|设置|概览|总览|详情|预览|介绍|说明|领养|装扮|房间|背包|任务|勋章|成就|学生|小组|座次|班干部|tabs?|overview|ranking|leaderboard|archive|profile|gallery|shop|store|history|records?|rules?|roster/i;
+    const ALLOW=/周边|图鉴|小卖部|商店|商城|排行|榜单|记录|档案|成长|花名册|规则|设置|概览|总览|详情|预览|介绍|说明|领养|装扮|房间|背包|任务|勋章|成就|学生|小组|座次|班干部|投票|周期|奖励|大屏|极速|tabs?|overview|ranking|leaderboard|archive|profile|gallery|shop|store|history|records?|rules?|roster/i;
     const closeVisibleModal=async()=>{
       const closeSel='[aria-label*="关闭"],[aria-label*="Close"],[aria-label*="close"],.ant-modal-close,.el-dialog__headerbtn,.modal .btn-close,button[class*="close"]';
-      const closeBtns=[...document.querySelectorAll(closeSel)].filter(visible);
+      let closeBtns=[...document.querySelectorAll(closeSel)].filter(visible);
+      if(!closeBtns.length){
+        closeBtns=[...document.querySelectorAll('button,[role="button"]')].filter(visible).filter(b=>/^(关闭|关闭.{0,6}|取消|×|✕|Close)$/i.test(label(b)));
+      }
       if(closeBtns.length){
         const btn=closeBtns[closeBtns.length-1];
         if(typeof btn.click==="function")btn.click();
-        await delay(260);
+        await delay(280);
         return;
       }
       document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",code:"Escape",keyCode:27,bubbles:true}));
@@ -156,7 +159,7 @@ async function wsiProbeSafeViews(tabId){
       if(seenLabels.has(txt))continue;
       seenLabels.add(txt);
       chosen.push({el,label:txt,role:el.getAttribute("role")||el.tagName.toLowerCase()});
-      if(chosen.length>=8)break;
+      if(chosen.length>=14)break;
     }
     const states=[];
     const discoveredLinks=new Map();
@@ -186,14 +189,14 @@ async function wsiProbeSafeViews(tabId){
           new_links_count:newLinks.length,
           new_assets_count:newAssets.length
         });
-        if(newDialogs.length>0||newHeadings.length>0){
+        if(newDialogs.length>0||newHeadings.length>0||newControls.length>0){
           await closeVisibleModal();
         }
       }catch(_){}
     }
     return {
       frame_origin:location.origin,
-      states:states.slice(0,16),
+      states:states.slice(0,20),
       discovered_links:[...discoveredLinks.values()].slice(0,100),
       discovered_assets:[...discoveredAssets.values()].slice(0,150)
     };
@@ -210,7 +213,7 @@ async function wsiProbeSafeViews(tabId){
     .sort((a,b)=>((a.frameId||0)===0?1:0)-((b.frameId||0)===0?1:0));
   ordered.forEach(entry=>{
     const res=entry.result;
-    (res.states||[]).forEach(st=>{if(allStates.length<16)allStates.push(st);});
+    (res.states||[]).forEach(st=>{if(allStates.length<20)allStates.push(st);});
     (res.discovered_links||[]).forEach(l=>{if(l&&l.href&&!linkMap.has(l.href))linkMap.set(l.href,l);});
     (res.discovered_assets||[]).forEach(a=>{if(a&&a.url&&!assetMap.has(a.url))assetMap.set(a.url,a);});
   });
@@ -223,7 +226,7 @@ async function wsiProbeSafeViews(tabId){
 function wsiMergeProbedEvidence(page,probed){
   if(!page||!probed)return page;
   if(Array.isArray(probed.states)&&probed.states.length){
-    page.interaction_states=probed.states.slice(0,16);
+    page.interaction_states=probed.states.slice(0,20);
   }
   const existingLinks=new Set((page.links||[]).map(x=>x&&x.href).filter(Boolean));
   (probed.discovered_links||[]).forEach(l=>{
