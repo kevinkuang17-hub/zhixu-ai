@@ -24,6 +24,48 @@
     <input name="crm_key" type="password" class="form-control form-control-sm mb-2" autocomplete="off">
     <div class="small text-secondary">部署时 deploy.sh 会自动填好这两项、并在 CRM 那边登记，一般不用手动改。CRM 用来：一键进入、小程序家长端单元测；本系统用它：提醒进 CRM 提醒中心、微信推送、小程序「家庭打卡」通知、经路由器远程开机。</div>
   </div></div></div>
+  <div class="col-lg-6"><div class="card"><div class="card-header py-2 fw-semibold">邮箱配置（SMTP）</div><div class="card-body">
+    <div class="form-check mb-2">
+      <input class="form-check-input" type="checkbox" name="smtp_enabled" id="smtpEnabled" {% if g_('smtp_enabled', '0') == '1' %}checked{% endif %}>
+      <label class="form-check-label small" for="smtpEnabled">启用系统邮箱发信（用于安全通知、密码重置及系统告警）</label>
+    </div>
+    <div class="row g-2 mb-2">
+      <div class="col-8"><label class="form-label small">SMTP 服务器地址</label><input name="smtp_host" class="form-control form-control-sm" value="{{ g_('smtp_host') }}" placeholder="如 smtp.qq.com / smtp.exmail.qq.com"></div>
+      <div class="col-4"><label class="form-label small">端口</label><input name="smtp_port" type="number" min="1" max="65535" class="form-control form-control-sm" value="{{ g_('smtp_port', '465') }}"></div>
+    </div>
+    <div class="row g-2 mb-2">
+      <div class="col-4"><label class="form-label small">加密方式</label>
+        {% set _ssec = g_('smtp_security', 'ssl') %}
+        <select name="smtp_security" class="form-select form-select-sm">
+          <option value="ssl" {{ 'selected' if _ssec == 'ssl' }}>SSL/TLS (465)</option>
+          <option value="starttls" {{ 'selected' if _ssec == 'starttls' }}>STARTTLS (587)</option>
+          <option value="none" {{ 'selected' if _ssec == 'none' }}>不加密 (25)</option>
+        </select>
+      </div>
+      <div class="col-8"><label class="form-label small">SMTP 账号</label><input name="smtp_username" class="form-control form-control-sm" value="{{ g_('smtp_username') }}" placeholder="发信邮箱账号"></div>
+    </div>
+    <div class="row g-2 mb-2">
+      <div class="col-6"><label class="form-label small">授权码 / 密码（{{ '已设置，不改留空' if smtp_password_set else '未设置' }}）</label><input name="smtp_password" type="password" class="form-control form-control-sm" autocomplete="new-password"></div>
+      <div class="col-6 d-flex align-items-end"><label class="form-check small mb-1"><input class="form-check-input" type="checkbox" name="smtp_password_clear" value="1"> 清空已保存密码</label></div>
+    </div>
+    <div class="row g-2">
+      <div class="col-6"><label class="form-label small">发件人邮箱</label><input name="smtp_from_email" type="email" class="form-control form-control-sm" value="{{ g_('smtp_from_email') }}" placeholder="noreply@aikstar.com"></div>
+      <div class="col-6"><label class="form-label small">发件人署名</label><input name="smtp_from_name" class="form-control form-control-sm" value="{{ g_('smtp_from_name', '知序 AI') }}"></div>
+    </div>
+  </div></div></div>
+  <div class="col-lg-6"><div class="card"><div class="card-header py-2 fw-semibold">账号与安全策略</div><div class="card-body">
+    <div class="row g-2 mb-2">
+      <div class="col-6"><label class="form-label small">密码最小长度（8–32 位）</label><input name="sec_min_password_len" type="number" min="8" max="32" class="form-control form-control-sm" value="{{ g_('sec_min_password_len', '12') }}"></div>
+      <div class="col-6"><label class="form-label small">登录失败锁定阈值（次）</label><input name="sec_login_max_attempts" type="number" min="3" max="20" class="form-control form-control-sm" value="{{ g_('sec_login_max_attempts', '5') }}"></div>
+    </div>
+    <div class="row g-2 mb-2">
+      <div class="col-6"><label class="form-label small">账号锁定时长（分钟）</label><input name="sec_login_lock_minutes" type="number" min="5" max="1440" class="form-control form-control-sm" value="{{ g_('sec_login_lock_minutes', '15') }}"></div>
+      <div class="col-6"><label class="form-label small">会话有效期（小时）</label><input name="sec_session_timeout_hours" type="number" min="1" max="720" class="form-control form-control-sm" value="{{ g_('sec_session_timeout_hours', '24') }}"></div>
+    </div>
+    <div class="form-check mb-1"><input class="form-check-input" type="checkbox" name="sec_require_mixed_password" id="secMixed" {% if g_('sec_require_mixed_password', '1') != '0' %}checked{% endif %}><label class="form-check-label small" for="secMixed">密码必须同时包含字母与数字</label></div>
+    <div class="form-check mb-1"><input class="form-check-input" type="checkbox" name="sec_force_initial_pw_change" id="secForcePw" {% if g_('sec_force_initial_pw_change', '1') != '0' %}checked{% endif %}><label class="form-check-label small" for="secForcePw">新账号首次登录强制修改初始密码</label></div>
+    <div class="form-check"><input class="form-check-input" type="checkbox" name="sec_email_alert_on_security" id="secEmailAlert" {% if g_('sec_email_alert_on_security', '0') == '1' %}checked{% endif %}><label class="form-check-label small" for="secEmailAlert">触发账号锁定/权限变更等安全事件时发送邮件告警（需启用 SMTP）</label></div>
+  </div></div></div>
   <div class="col-12"><div class="card"><div class="card-header py-2 fw-semibold">孩子电脑换到新地址</div><div class="card-body">
     <div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="lq_server_move" id="mv" {% if g_('lq_server_move', '1') != '0' %}checked{% endif %}>
       <label class="form-check-label" for="mv">经旧地址（CRM 转发）同步的电脑，自动改连上面的「对外地址」（电脑端 2.77 及以上；老版本会先自动更新到 2.77）</label></div>
@@ -33,6 +75,14 @@
     </tbody></table>
   </div></div></div>
 </div>
-<div class="mt-3"><button class="btn btn-primary btn-sm">保存</button></div>
+<div class="mt-3"><button class="btn btn-primary btn-sm">保存全部设置</button></div>
+</form>
+<form method="post" action="{{ url_for('sys_settings_test_email') }}" class="card mt-3">
+  <div class="card-header py-2 fw-semibold">测试 SMTP 邮箱发信</div>
+  <div class="card-body d-flex flex-wrap align-items-center gap-2">
+    <input name="test_to" type="email" required class="form-control form-control-sm" style="max-width:300px" placeholder="输入测试收件人邮箱，如 admin@aikstar.com">
+    <button class="btn btn-outline-primary btn-sm" type="submit">发送测试邮件</button>
+    <span class="small text-secondary">请先点击上方「保存全部设置」保存 SMTP 配置后再测试。</span>
+  </div>
 </form>
 {% endblock %}

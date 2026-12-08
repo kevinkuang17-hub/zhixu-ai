@@ -63,7 +63,7 @@
       <i class="bi bi-search"></i>
       <input id="apSearch" class="ap-search" type="search" placeholder="搜索应用或功能（如：备课、宠物、阅卷…）" aria-label="搜索应用">
     </div>
-    <span class="small text-secondary">{{ active_count + (1 if current_user.role == 'admin' else 0) }} 个已开放</span>
+    <span class="small text-secondary">{{ active_count + (3 if current_user.role == 'admin' else 1) }} 个已开放</span>
     {% if current_user.role == 'admin' %}<a class="small fw-bold text-decoration-none" href="{{ url_for('admin_system_center') }}">系统管理中心 <i class="bi bi-arrow-up-right"></i></a>{% endif %}
   </div>
 </div>
@@ -107,10 +107,24 @@
 </article>
 {% endif %}
 {% if current_user.role == 'admin' %}
-<article class="ap-card" data-app-id="admin" data-app-title="系统管理中心" data-keywords="系统管理中心 网站智能采集中心 权限管理 账号管理 品牌设置 系统健康 下载发布管理 客户端下载 日志">
+<article class="ap-card" data-app-id="wsi" data-app-title="网站智能采集中心" data-keywords="网站智能采集中心 采集 爬虫 授权站点 ourteacher Chrome 扩展 监控 自动采集">
+  <div class="ap-card-top"><div class="ap-icon"><i class="bi bi-window-stack"></i></div><div class="ap-card-right"><span class="ap-state">管理员</span><button type="button" class="ap-pin" data-pin="wsi" title="置顶常用应用" aria-label="置顶网站智能采集中心"><i class="bi bi-star"></i></button></div></div>
+  <h4>网站智能采集中心</h4>
+  <p>授权站点管理、登录态 Chrome 扩展自动采集、结构与资源清单、版本对比及研发任务映射。</p>
+  <div class="ap-card-foot"><span>智能采集平台</span><a class="ap-enter stretched-link" href="{{ url_for('zhixu_website_intelligence_center') }}">进入采集中心 <span class="ap-arrow">→</span></a></div>
+</article>
+{% endif %}
+<article class="ap-card" data-app-id="downloads" data-app-title="客户端下载" data-keywords="客户端下载 Windows 安装包 桌面学习助手 Chrome 扩展 浏览器插件 网站智能采集助手 下载中心">
+  <div class="ap-card-top"><div class="ap-icon"><i class="bi bi-cloud-arrow-down-fill"></i></div><div class="ap-card-right"><span class="ap-state">官方发布</span><button type="button" class="ap-pin" data-pin="downloads" title="置顶常用应用" aria-label="置顶客户端下载"><i class="bi bi-star"></i></button></div></div>
+  <h4>客户端下载</h4>
+  <p>获取经校验的 Windows 电脑学习助手安装包与 Chrome 网站智能采集扩展正式版本。</p>
+  <div class="ap-card-foot"><span>官方下载中心</span><a class="ap-enter stretched-link" href="{{ url_for('download_center') }}">前往下载 <span class="ap-arrow">→</span></a></div>
+</article>
+{% if current_user.role == 'admin' %}
+<article class="ap-card" data-app-id="admin" data-app-title="系统管理中心" data-keywords="系统管理中心 权限管理 权限模板 邮箱配置 安全策略 账号管理 品牌设置 系统健康 发布 日志">
   <div class="ap-card-top"><div class="ap-icon"><i class="bi bi-shield-check"></i></div><div class="ap-card-right"><span class="ap-state">管理员</span><button type="button" class="ap-pin" data-pin="admin" title="置顶常用应用" aria-label="置顶系统管理中心"><i class="bi bi-star"></i></button></div></div>
   <h4>系统管理中心</h4>
-  <p>网站智能采集中心、权限与账号管理、品牌设置、系统健康、发布与客户端下载。</p>
+  <p>统一权限与模板、SMTP 邮箱与安全策略、账号管理、品牌设置、系统健康及操作审计。</p>
   <div class="ap-card-foot"><span>平台运维中心</span><a class="ap-enter stretched-link" href="{{ url_for('admin_system_center') }}">进入管理 <span class="ap-arrow">→</span></a></div>
 </article>
 {% endif %}

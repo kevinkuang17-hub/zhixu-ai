@@ -436,6 +436,83 @@ def admin_system_settings():
     return render_template('admin_system.html', vals=vals, version=A.VERSION)
 
 
+_BUILTIN_PERM_TEMPLATES = [
+    {
+        'id': 'builtin_admin', 'name': '超级管理员', 'role': 'admin', 'builtin': True,
+        'description': '拥有平台全部管理、权限、安全与业务访问权限。',
+        'permissions': [x[0] for x in LQ_PERMS],
+    },
+    {
+        'id': 'builtin_school_admin', 'name': '学校教务管理员', 'role': 'user', 'builtin': True,
+        'description': '负责学校租户、教师/班级/学生管理以及教学与阅卷业务。',
+        'permissions': [
+            'school.manage', 'teaching.plan', 'teaching.questions', 'teaching.question_bank',
+            'teaching.assignments', 'teaching.analytics', 'grading.use', 'grading.review', 'grading.export',
+        ],
+    },
+    {
+        'id': 'builtin_teacher', 'name': '学科教师', 'role': 'user', 'builtin': True,
+        'description': '支持 AI 备课、AI 出题、个人题库、作业中心、教学分析与 AI 阅卷。',
+        'permissions': [
+            'teaching.plan', 'teaching.questions', 'teaching.question_bank',
+            'teaching.assignments', 'teaching.analytics', 'grading.use', 'grading.review',
+        ],
+    },
+    {
+        'id': 'builtin_homeroom', 'name': '班主任 / 班级宠物老师', 'role': 'user', 'builtin': True,
+        'description': '包含学科教师权限，并开放学习中心与班级宠物/小卖部管理。',
+        'permissions': [
+            'teaching.plan', 'teaching.questions', 'teaching.question_bank',
+            'teaching.assignments', 'teaching.analytics', 'grading.use', 'grading.review',
+            'lockquiz.view', 'lqfam.view', 'lqfam.report', 'lqfam.pet', 'lqfam.shop',
+        ],
+    },
+    {
+        'id': 'builtin_grading', 'name': '智能阅卷专员', 'role': 'user', 'builtin': True,
+        'description': '仅开放 AI 智能阅卷使用、人工复核与结果导出权限。',
+        'permissions': ['grading.use', 'grading.review', 'grading.export'],
+    },
+    {
+        'id': 'builtin_parent', 'name': '家长只读账号', 'role': 'parent', 'builtin': True,
+        'description': '仅限家长中心查看已授权子女的学习与宠物成长信息。',
+        'permissions': ['parent.portal'],
+    },
+    {
+        'id': 'builtin_student', 'name': '学生基础账号', 'role': 'student', 'builtin': True,
+        'description': '仅限学生学习门户、班级作业提交与个人 AI 宠物成长空间。',
+        'permissions': ['student.portal'],
+    },
+]
+
+
+def _load_custom_perm_templates():
+    allowed_codes = {x[0] for x in LQ_PERMS}
+    allowed_roles = {'admin', 'user', 'student', 'parent'}
+    raw = A.get_setting('zhixu_permission_templates_json', '[]') or '[]'
+    try:
+        items = json.loads(raw)
+    except (TypeError, ValueError):
+        return []
+    if not isinstance(items, list):
+        return []
+    cleaned = []
+    for item in items[:50]:
+        if not isinstance(item, dict):
+            continue
+        tid = str(item.get('id') or '').strip()
+        name = str(item.get('name') or '').strip()[:60]
+        role = str(item.get('role') or 'user').strip()
+        if not tid or not name or role not in allowed_roles:
+            continue
+        perms = sorted({str(p).strip() for p in (item.get('permissions') or []) if str(p).strip() in allowed_codes})
+        cleaned.append({
+            'id': tid, 'name': name, 'role': role, 'builtin': False,
+            'description': str(item.get('description') or '').strip()[:200],
+            'permissions': perms,
+        })
+    return cleaned
+
+
 @app.route('/admin/permissions', methods=['GET', 'POST'])
 @login_required
 def admin_permissions():
@@ -443,7 +520,47 @@ def admin_permissions():
     if denied:
         return denied
     users = User.query.order_by(User.username.asc()).limit(500).all()
+    allowed_roles = {'admin', 'user', 'student', 'parent'}
+    allowed = {x[0] for x in LQ_PERMS}
     if request.method == 'POST':
+        action = (request.form.get('action') or 'save_user').strip()
+        if action == 'save_template':
+            tpl_name = (request.form.get('template_name') or '').strip()[:60]
+            tpl_role = (request.form.get('template_role') or 'user').strip()
+            tpl_desc = (request.form.get('template_desc') or '').strip()[:200]
+            if not tpl_name or tpl_role not in allowed_roles:
+                flash('请填写有效的模板名称与角色', 'danger')
+                return redirect(url_for('admin_permissions'))
+            tpl_perms = sorted({x for x in request.form.getlist('template_permissions') if x in allowed})
+            custom = _load_custom_perm_templates()
+            tpl_id = (request.form.get('template_id') or '').strip() or ('custom_' + secrets.token_hex(6))
+            updated = False
+            for item in custom:
+                if item['id'] == tpl_id:
+                    item['name'] = tpl_name
+                    item['role'] = tpl_role
+                    item['description'] = tpl_desc
+                    item['permissions'] = tpl_perms
+                    updated = True
+                    break
+            if not updated:
+                custom.append({
+                    'id': tpl_id, 'name': tpl_name, 'role': tpl_role, 'builtin': False,
+                    'description': tpl_desc, 'permissions': tpl_perms,
+                })
+            A.set_setting('zhixu_permission_templates_json', json.dumps(custom[:50], ensure_ascii=False))
+            A.audit('edit', 'system', target=tpl_name, detail='保存自定义权限模板（角色 %s，%s 项权限）' % (tpl_role, len(tpl_perms)))
+            flash('权限模板已保存：' + tpl_name, 'success')
+            return redirect(url_for('admin_permissions'))
+        if action == 'delete_template':
+            tpl_id = (request.form.get('template_id') or '').strip()
+            custom = _load_custom_perm_templates()
+            kept = [item for item in custom if item['id'] != tpl_id]
+            if len(kept) != len(custom):
+                A.set_setting('zhixu_permission_templates_json', json.dumps(kept, ensure_ascii=False))
+                A.audit('delete', 'system', target=tpl_id, detail='删除自定义权限模板')
+                flash('权限模板已删除', 'success')
+            return redirect(url_for('admin_permissions'))
         uid = request.form.get('user_id', type=int)
         target = db.session.get(User, uid) if uid else None
         if not target:
@@ -452,11 +569,9 @@ def admin_permissions():
             flash('不能在此页面移除当前超级管理员权限', 'warning')
             return redirect(url_for('admin_permissions'))
         role = (request.form.get('role') or '').strip()
-        allowed_roles = {'admin', 'user', 'student', 'parent'}
         if role not in allowed_roles:
             abort(400)
         target.role = role
-        allowed = {x[0] for x in LQ_PERMS}
         selected = [x for x in request.form.getlist('permissions') if x in allowed]
         target.permissions = ','.join(sorted(set(selected)))
         target.login_disabled = request.form.get('login_disabled') == '1'
@@ -464,7 +579,8 @@ def admin_permissions():
         A.audit('edit', 'system', target=target.username, detail='更新角色、权限及登录状态')
         flash('权限已更新', 'success')
         return redirect(url_for('admin_permissions'))
-    return render_template('admin_permissions.html', users=users, perms=LQ_PERMS)
+    templates = _BUILTIN_PERM_TEMPLATES + _load_custom_perm_templates()
+    return render_template('admin_permissions.html', users=users, perms=LQ_PERMS, perm_templates=templates)
 
 
 # ═══════════════ 阅卷插件 API：独立插件，数据归知序 AI ═══════════════
@@ -8480,7 +8596,53 @@ def sys_settings():
         if request.form.get('crm_key'):
             A.set_setting('crm_key', request.form.get('crm_key').strip())
         A.set_setting('lq_server_move', '1' if request.form.get('lq_server_move') else '0')
-        A.audit('edit', 'system', target='系统设置')
+
+        # SMTP 邮箱配置
+        A.set_setting('smtp_enabled', '1' if request.form.get('smtp_enabled') else '0')
+        if 'smtp_host' in request.form:
+            smtp_host = (request.form.get('smtp_host') or '').strip()
+            if smtp_host and re.search(r'\s', smtp_host):
+                flash('SMTP 服务器地址不能包含空格', 'danger')
+                return redirect(url_for('sys_settings'))
+            A.set_setting('smtp_host', smtp_host[:255])
+        if 'smtp_port' in request.form:
+            try:
+                smtp_port = max(1, min(65535, int((request.form.get('smtp_port') or '465').strip())))
+            except ValueError:
+                smtp_port = 465
+            A.set_setting('smtp_port', str(smtp_port))
+        if 'smtp_security' in request.form:
+            smtp_sec = (request.form.get('smtp_security') or 'ssl').strip().lower()
+            if smtp_sec not in ('ssl', 'starttls', 'none'):
+                smtp_sec = 'ssl'
+            A.set_setting('smtp_security', smtp_sec)
+        for k in ('smtp_username', 'smtp_from_email', 'smtp_from_name'):
+            if k in request.form:
+                A.set_setting(k, (request.form.get(k) or '').strip()[:200])
+        if request.form.get('smtp_password_clear') == '1':
+            A.set_setting('smtp_password', '')
+        elif request.form.get('smtp_password'):
+            A.set_setting('smtp_password', request.form.get('smtp_password').strip())
+
+        # 安全策略配置
+        def _clamp_int(field, default, lo, hi):
+            try:
+                return str(max(lo, min(hi, int((request.form.get(field) or str(default)).strip()))))
+            except ValueError:
+                return str(default)
+        if 'sec_min_password_len' in request.form:
+            A.set_setting('sec_min_password_len', _clamp_int('sec_min_password_len', 12, 8, 32))
+        if 'sec_login_max_attempts' in request.form:
+            A.set_setting('sec_login_max_attempts', _clamp_int('sec_login_max_attempts', 5, 3, 20))
+        if 'sec_login_lock_minutes' in request.form:
+            A.set_setting('sec_login_lock_minutes', _clamp_int('sec_login_lock_minutes', 15, 5, 1440))
+        if 'sec_session_timeout_hours' in request.form:
+            A.set_setting('sec_session_timeout_hours', _clamp_int('sec_session_timeout_hours', 24, 1, 720))
+        A.set_setting('sec_require_mixed_password', '1' if request.form.get('sec_require_mixed_password') else '0')
+        A.set_setting('sec_force_initial_pw_change', '1' if request.form.get('sec_force_initial_pw_change') else '0')
+        A.set_setting('sec_email_alert_on_security', '1' if request.form.get('sec_email_alert_on_security') else '0')
+
+        A.audit('edit', 'system', target='系统设置', detail='更新基础配置、SMTP 邮箱与安全策略')
         flash('已保存', 'success')
         return redirect(url_for('sys_settings'))
     base, key = A.crm_link()
@@ -8492,7 +8654,62 @@ def sys_settings():
         except A.LqCrmError as e:
             st = e.msg
     return render_template('sys_settings.html', UI_SKINS=UI_SKINS, skin_global=A.get_setting('ui_skin', 'paper'), g_=lambda k, d='': A.get_setting(k, d) or d, crm_base=base, crm_key_set=bool(key), crm_state=st,
+                           smtp_password_set=bool(A.get_setting('smtp_password', '')),
                            devices=LqDevice.query.filter_by(is_active=True).order_by(LqDevice.id).all(), moved=_moved_map())
+
+
+@app.route('/sys/settings/test-email', methods=['POST'])
+@login_required
+def sys_settings_test_email():
+    _admin_only()
+    to_email = (request.form.get('test_to') or '').strip()
+    if not to_email or not re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+', to_email):
+        flash('请输入有效的测试收件人邮箱地址', 'danger')
+        return redirect(url_for('sys_settings'))
+    host = (A.get_setting('smtp_host', '') or '').strip()
+    if not host:
+        flash('请先填写并保存 SMTP 服务器地址', 'warning')
+        return redirect(url_for('sys_settings'))
+    try:
+        port = max(1, min(65535, int((A.get_setting('smtp_port', '465') or '465').strip())))
+    except ValueError:
+        port = 465
+    security = (A.get_setting('smtp_security', 'ssl') or 'ssl').strip().lower()
+    username = (A.get_setting('smtp_username', '') or '').strip()
+    password = A.get_setting('smtp_password', '') or ''
+    from_email = (A.get_setting('smtp_from_email', '') or username or '').strip()
+    from_name = (A.get_setting('smtp_from_name', '') or get_brand()).strip()
+    if not from_email:
+        flash('请先配置发件人邮箱或 SMTP 账号', 'warning')
+        return redirect(url_for('sys_settings'))
+    import smtplib
+    from email.message import EmailMessage
+    msg = EmailMessage()
+    msg['Subject'] = f'[{from_name}] SMTP 邮箱配置测试成功'
+    msg['From'] = f'{from_name} <{from_email}>'
+    msg['To'] = to_email
+    msg.set_content('这是一封来自知序 AI 系统设置的测试邮件，说明当前 SMTP 邮箱配置可正常发送通知。')
+    try:
+        if security == 'ssl':
+            with smtplib.SMTP_SSL(host, port, timeout=10) as client:
+                if username and password:
+                    client.login(username, password)
+                client.send_message(msg)
+        else:
+            with smtplib.SMTP(host, port, timeout=10) as client:
+                client.ehlo()
+                if security == 'starttls':
+                    client.starttls()
+                    client.ehlo()
+                if username and password:
+                    client.login(username, password)
+                client.send_message(msg)
+        A.audit('test', 'system', target='SMTP 邮箱测试', detail='成功发送测试邮件至 ' + to_email)
+        flash('测试邮件已发送至 ' + to_email, 'success')
+    except Exception as exc:
+        A.audit('test_failed', 'system', target='SMTP 邮箱测试', detail=str(exc)[:200])
+        flash('测试邮件发送失败：' + str(exc)[:180], 'danger')
+    return redirect(url_for('sys_settings'))
 
 
 @app.route('/oplog')

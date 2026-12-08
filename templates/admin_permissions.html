@@ -3,20 +3,99 @@
 {% block page_title %}统一权限中心{% endblock %}
 {% block content %}
 <div class="container-fluid py-3">
-  <div class="alert alert-warning">角色与权限修改会立即影响账号访问。超级管理员拥有全部权限；请遵循最小权限原则。</div>
+  <div class="alert alert-warning">角色与权限修改会立即影响账号访问。超级管理员拥有全部权限；请遵循最小权限原则，可使用下方权限模板快速标准化赋权。</div>
+
+  <div class="card border-0 shadow-sm rounded-4 p-3 mb-4">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+      <div>
+        <h5 class="mb-1 fw-bold">权限模板库</h5>
+        <div class="text-muted small">内置 7 套标准岗位模板，并支持管理员保存自定义权限模板，在下方账号卡片中一键套用。</div>
+      </div>
+      <button class="btn btn-outline-primary btn-sm" type="button" data-bs-toggle="collapse" data-bs-target="#newPermTemplateBox">
+        <i class="bi bi-plus-lg"></i> 新建自定义模板
+      </button>
+    </div>
+    <div class="row g-2 mb-3">
+      {% for tpl in perm_templates %}
+      <div class="col-12 col-md-6 col-xl-4">
+        <div class="border rounded-3 p-2 h-100 d-flex flex-column">
+          <div class="d-flex align-items-center justify-content-between gap-2">
+            <strong class="small">{{ tpl.name }}</strong>
+            <span class="badge {{ 'text-bg-light border' if tpl.builtin else 'text-bg-primary' }}">{{ '内置' if tpl.builtin else '自定义' }} · {{ tpl.role }}</span>
+          </div>
+          <div class="text-muted small mt-1">{{ tpl.description or '自定义岗位权限模板' }}</div>
+          <div class="mt-auto pt-2 d-flex align-items-center justify-content-between small text-secondary">
+            <span>包含 {{ tpl.permissions|length }} 项权限</span>
+            {% if not tpl.builtin %}
+            <form method="post" onsubmit="return confirm('确认删除该自定义模板？')">
+              <input type="hidden" name="action" value="delete_template">
+              <input type="hidden" name="template_id" value="{{ tpl.id }}">
+              <button class="btn btn-link btn-sm text-danger p-0 text-decoration-none" type="submit">删除</button>
+            </form>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="collapse border-top pt-3" id="newPermTemplateBox">
+      <form method="post">
+        <input type="hidden" name="action" value="save_template">
+        <div class="row g-2 mb-2">
+          <div class="col-md-4"><label class="form-label small">模板名称</label><input class="form-control form-control-sm" name="template_name" required maxlength="60" placeholder="如：数学教研组长"></div>
+          <div class="col-md-3"><label class="form-label small">默认角色</label>
+            <select class="form-select form-select-sm" name="template_role">
+              <option value="user">普通账号</option>
+              <option value="student">学生账号</option>
+              <option value="parent">家长账号</option>
+              <option value="admin">超级管理员</option>
+            </select>
+          </div>
+          <div class="col-md-5"><label class="form-label small">模板说明</label><input class="form-control form-control-sm" name="template_desc" maxlength="200" placeholder="说明适用岗位和最小权限范围"></div>
+        </div>
+        <div class="row g-2 mb-3">
+          {% for code,label in perms %}
+          <div class="col-12 col-md-6 col-xl-4">
+            <label class="form-check small">
+              <input class="form-check-input" type="checkbox" name="template_permissions" value="{{ code }}">
+              <span class="form-check-label">{{ label }} <code>{{ code }}</code></span>
+            </label>
+          </div>
+          {% endfor %}
+        </div>
+        <button class="btn btn-primary btn-sm" type="submit">保存自定义模板</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <h5 class="mb-0 fw-bold">账号权限分配（{{ users|length }}）</h5>
+    <input type="search" id="permUserSearch" class="form-control form-control-sm" style="max-width:260px" placeholder="按用户名或姓名筛选账号…">
+  </div>
+
   {% for u in users %}
-  <form method="post" class="card border-0 shadow-sm rounded-4 p-3 mb-3">
+  <form method="post" class="card border-0 shadow-sm rounded-4 p-3 mb-3 perm-user-card" data-search="{{ (u.username ~ ' ' ~ (u.display_name or ''))|lower }}">
+    <input type="hidden" name="action" value="save_user">
     <input type="hidden" name="user_id" value="{{ u.id }}">
-    <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
       <div class="fw-bold">{{ u.display_name or u.username }}</div>
       <span class="text-muted small">{{ u.username }} · ID {{ u.id }}</span>
-      <select class="form-select" name="role" style="max-width:190px">
+      <select class="form-select form-select-sm" name="role" style="max-width:150px">
         <option value="user" {% if u.role=='user' %}selected{% endif %}>普通账号</option>
         <option value="student" {% if u.role=='student' %}selected{% endif %}>学生账号</option>
         <option value="parent" {% if u.role=='parent' %}selected{% endif %}>家长账号</option>
         <option value="admin" {% if u.role=='admin' %}selected{% endif %}>超级管理员</option>
       </select>
-      <label class="form-check"><input class="form-check-input" type="checkbox" name="login_disabled" value="1" {% if u.login_disabled %}checked{% endif %}> 禁止登录</label>
+      <select class="form-select form-select-sm perm-tpl-select" style="max-width:200px" aria-label="选择权限模板">
+        <option value="">套用权限模板…</option>
+        {% for tpl in perm_templates %}
+        <option value="{{ tpl.id }}">{{ tpl.name }}（{{ tpl.permissions|length }}项）</option>
+        {% endfor %}
+      </select>
+      <button type="button" class="btn btn-outline-secondary btn-sm perm-apply-tpl">套用</button>
+      <button type="button" class="btn btn-outline-secondary btn-sm perm-select-all">全选</button>
+      <button type="button" class="btn btn-outline-secondary btn-sm perm-clear-all">清空</button>
+      <label class="form-check ms-1"><input class="form-check-input" type="checkbox" name="login_disabled" value="1" {% if u.login_disabled %}checked{% endif %}> 禁止登录</label>
       <button class="btn btn-primary btn-sm ms-auto">保存此账号</button>
     </div>
     <div class="row g-2">
@@ -32,4 +111,37 @@
   </form>
   {% endfor %}
 </div>
+<script>
+(function(){
+  var templates={{ perm_templates|tojson }};
+  var tplMap={};
+  templates.forEach(function(t){tplMap[t.id]=t;});
+  document.addEventListener('click',function(e){
+    var form=e.target.closest('.perm-user-card');
+    if(!form)return;
+    if(e.target.classList.contains('perm-apply-tpl')){
+      var sel=form.querySelector('.perm-tpl-select');
+      var tpl=sel&&tplMap[sel.value];
+      if(!tpl)return;
+      var roleSel=form.querySelector('select[name="role"]');
+      if(roleSel&&tpl.role)roleSel.value=tpl.role;
+      var set=new Set(tpl.permissions||[]);
+      form.querySelectorAll('input[name="permissions"]').forEach(function(cb){cb.checked=set.has(cb.value);});
+    }else if(e.target.classList.contains('perm-select-all')){
+      form.querySelectorAll('input[name="permissions"]').forEach(function(cb){cb.checked=true;});
+    }else if(e.target.classList.contains('perm-clear-all')){
+      form.querySelectorAll('input[name="permissions"]').forEach(function(cb){cb.checked=false;});
+    }
+  });
+  var search=document.getElementById('permUserSearch');
+  if(search){
+    search.addEventListener('input',function(){
+      var q=search.value.trim().toLowerCase();
+      document.querySelectorAll('.perm-user-card').forEach(function(card){
+        card.style.display=!q||(card.dataset.search||'').indexOf(q)!==-1?'':'none';
+      });
+    });
+  }
+})();
+</script>
 {% endblock %}
