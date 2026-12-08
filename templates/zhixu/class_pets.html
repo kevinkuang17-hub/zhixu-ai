@@ -609,48 +609,46 @@
       </div>
 
     {% elif tab=='ranking' %}
-      {# ── 多维度排行榜（经验值榜 / 进步榜 + 总/日/周/月 + 导出明细）── #}
-      <div class="cpg-subbar">
-        <div class="d-flex flex-wrap align-items-center gap-2">
-          <h4 class="fw-bold mb-0 me-2">🏆 {{ selected.name }} · 排行榜</h4>
-          <div class="cpg-seg">
-            <a class="cpg-seg-btn {% if rank_mode!='progress' %}active{% endif %}" href="?class_id={{ selected.id }}&tab=ranking&rank_mode=exp&rank_range={{ rank_range }}" style="text-decoration:none">经验值榜</a>
-            <a class="cpg-seg-btn {% if rank_mode=='progress' %}active{% endif %}" href="?class_id={{ selected.id }}&tab=ranking&rank_mode=progress&rank_range={{ rank_range }}" style="text-decoration:none">进步榜 <span class="cpg-new-tag">NEW</span></a>
-          </div>
-          <div class="cpg-seg">
+      {# ── 多维度排行榜（OurTeacher 白壳通透布局：经验值榜 / 进步榜 + 总/日/周/月 + 导出明细）── #}
+      <div class="cpg-shop-shell">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+          <h4 class="fw-bold mb-0">🏆 {{ selected.name }} · 排行榜</h4>
+          <a class="cpg-tool-btn" href="?class_id={{ selected.id }}&export=ranking" download data-no-loading="1"><i class="bi bi-download"></i> 导出明细 CSV</a>
+        </div>
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3" style="border-bottom:1px solid #f1f5f9">
+          <nav class="cpg-shop-tabs mb-0" style="border-bottom:0">
+            <a class="cpg-shop-tab {% if rank_mode!='progress' %}active{% endif %}" href="?class_id={{ selected.id }}&tab=ranking&rank_mode=exp&rank_range={{ rank_range }}"><i class="bi bi-trophy"></i> 经验值榜</a>
+            <a class="cpg-shop-tab {% if rank_mode=='progress' %}active{% endif %}" href="?class_id={{ selected.id }}&tab=ranking&rank_mode=progress&rank_range={{ rank_range }}"><i class="bi bi-graph-up-arrow"></i> 进步榜 <span class="cpg-new-tag">NEW</span></a>
+          </nav>
+          <div class="cpg-seg mb-2">
             {% for rk,rl in [('all','总榜'),('day','日榜'),('week','周榜'),('month','月榜')] %}
               <a class="cpg-seg-btn {% if rank_range==rk %}active{% endif %}" href="?class_id={{ selected.id }}&tab=ranking&rank_mode={{ rank_mode }}&rank_range={{ rk }}" style="text-decoration:none">{{ rl }}</a>
             {% endfor %}
           </div>
         </div>
-        <div class="d-flex gap-2">
-          <a class="cpg-tool-btn" href="?class_id={{ selected.id }}&export=ranking" download data-no-loading="1"><i class="bi bi-download"></i> 导出明细 CSV</a>
-        </div>
-      </div>
 
-      {% if ranking_rows %}
-        <div class="cpg-podium">
-          {% for row in ranking_rows[:3] %}
-            <div class="cpg-podium-card rank-{{ loop.index }}">
-              <div style="font-size:28px">{{ '🥇' if loop.index==1 else ('🥈' if loop.index==2 else '🥉') }}</div>
-              <div class="my-2" style="height:96px;display:flex;align-items:center;justify-content:center">
-                {% if row.pet.img_url %}
-                  <img src="{{ row.pet.img_url }}" alt="{{ row.student.pet_name }}" style="max-height:92px;max-width:92px;object-fit:contain;mix-blend-mode:multiply">
-                {% else %}
-                  <span style="font-size:46px">🥚</span>
-                {% endif %}
+        {% if ranking_rows %}
+          <div class="cpg-podium">
+            {% for row in ranking_rows[:3] %}
+              <div class="cpg-podium-card rank-{{ loop.index }}">
+                <div style="font-size:28px">{{ '🥇' if loop.index==1 else ('🥈' if loop.index==2 else '🥉') }}</div>
+                <div class="my-2" style="height:96px;display:flex;align-items:center;justify-content:center">
+                  {% if row.pet.img_url %}
+                    <img src="{{ row.pet.img_url }}" alt="{{ row.student.pet_name }}" style="max-height:92px;max-width:92px;object-fit:contain;mix-blend-mode:multiply">
+                  {% else %}
+                    <img src="{{ url_for('static', filename='pets/egg.webp') }}" alt="神秘宠物蛋" style="max-height:86px;max-width:86px;object-fit:contain;mix-blend-mode:multiply">
+                  {% endif %}
+                </div>
+                <div class="fw-bold fs-5">{{ row.student.name }}</div>
+                <div class="small text-secondary mb-2">{{ row.student.pet_name or '待领养' }} · Lv.{{ row.pet.level }} {{ row.pet.tier_name }}</div>
+                <span class="cpg-pts-pill">⭐ {{ '+' if rank_range!='all' and row.metric>0 else '' }}{{ row.metric }} 分{% if rank_range!='all' %}（总 {{ row.score }}）{% endif %}</span>
               </div>
-              <div class="fw-bold fs-5">{{ row.student.name }}</div>
-              <div class="small text-secondary mb-2">{{ row.student.pet_name or '待领养' }} · Lv.{{ row.pet.level }} {{ row.pet.tier_name }}</div>
-              <span class="cpg-pts-pill">⭐ {{ '+' if rank_range!='all' and row.metric>0 else '' }}{{ row.metric }} 分{% if rank_range!='all' %}（总 {{ row.score }}）{% endif %}</span>
-            </div>
-          {% endfor %}
-        </div>
+            {% endfor %}
+          </div>
 
-        <div class="cpg-panel">
-          <div class="table-responsive">
-            <table class="table align-middle mb-0">
-              <thead class="table-light">
+          <div class="table-responsive rounded-4 border" style="border-color:#f1ece2 !important">
+            <table class="table table-hover align-middle mb-0">
+              <thead style="background:#faf8f3">
                 <tr><th style="width:70px">排名</th><th>学生</th><th>宠物伙伴</th><th>等级阶段</th><th class="text-end">{{ '本期涨幅' if rank_range!='all' else '当前积分' }}</th><th class="text-end">总积分</th></tr>
               </thead>
               <tbody>
@@ -660,11 +658,11 @@
                     <td class="fw-bold">{{ row.student.name }}{% if row.student.student_no %} <span class="small text-secondary fw-normal">({{ row.student.student_no }})</span>{% endif %}</td>
                     <td>
                       <div class="d-flex align-items-center gap-2">
-                        {% if row.pet.img_url %}<img src="{{ row.pet.img_url }}" alt="" style="width:32px;height:32px;object-fit:contain">{% else %}<span>🥚</span>{% endif %}
+                        {% if row.pet.img_url %}<img src="{{ row.pet.img_url }}" alt="" style="width:32px;height:32px;object-fit:contain;mix-blend-mode:multiply">{% else %}<span>🥚</span>{% endif %}
                         <span>{{ row.student.pet_name or '待领养' }}</span>
                       </div>
                     </td>
-                    <td><span class="badge text-bg-light border">Lv.{{ row.pet.level }} · {{ row.pet.tier_name }}</span></td>
+                    <td><span class="badge rounded-pill text-bg-light border">Lv.{{ row.pet.level }} · {{ row.pet.tier_name }}</span></td>
                     <td class="text-end fw-bold text-primary">{{ '+' if rank_range!='all' and row.metric>0 else '' }}{{ row.metric }}</td>
                     <td class="text-end fw-bold">{{ row.score }}</td>
                   </tr>
@@ -672,10 +670,10 @@
               </tbody>
             </table>
           </div>
-        </div>
-      {% else %}
-        <div class="cpg-panel text-center py-5 text-secondary">添加学生后自动生成排行榜。</div>
-      {% endif %}
+        {% else %}
+          <div class="text-center py-5 text-secondary">添加学生后自动生成排行榜。</div>
+        {% endif %}
+      </div>
 
     {% elif tab=='shop' %}
       {# ── 小卖部（1:1 复刻 OurTeacher 紫色手账网格贴纸风）── #}
@@ -694,8 +692,9 @@
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
           <strong class="fs-6">商品列表</strong>
           <input type="search" class="cpg-search flex-grow-1" style="max-width:380px" placeholder="🔍 搜索商品名称..." oninput="cpgFilterShop(this.value)">
-          <div class="d-flex gap-2">
+          <div class="d-flex flex-wrap gap-2">
             <button type="button" class="cpg-tool-btn" onclick="window.print()">⬇ 导出 PDF</button>
+            <button type="button" class="cpg-tool-btn" onclick="cpgCopyShopList()">📋 复制全部商品</button>
             <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 fw-bold" id="btnShopManage" onclick="cpgToggleShopManage()">✏ 管理商品</button>
           </div>
         </div>
@@ -748,18 +747,22 @@
       </div>
 
     {% elif tab=='evaluations' %}
-      {# ── 评价记录 ── #}
-      <div class="cpg-subbar">
-        <h4 class="fw-bold mb-0">📝 评价记录 · 支持一键撤回冲销</h4>
-        <div class="d-flex gap-2">
-          <a class="cpg-tool-btn" href="?class_id={{ selected.id }}&export=evaluations" download data-no-loading="1"><i class="bi bi-download"></i> 导出评价 CSV</a>
-          <a class="cpg-tool-btn" href="?class_id={{ selected.id }}&export=ledger" download data-no-loading="1"><i class="bi bi-download"></i> 导出积分流水 CSV</a>
+      {# ── 评价记录（OurTeacher 白壳通透布局）── #}
+      <div class="cpg-shop-shell">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div>
+            <h4 class="fw-bold mb-0">📝 评价记录 · 支持一键撤回冲销</h4>
+            <div class="small text-secondary">每次加减分实时留痕，支持按关键词快速筛选或一键撤回</div>
+          </div>
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <input type="search" class="cpg-search" placeholder="🔍 搜索学生或评价内容..." oninput="cpgFilterTable('cpgEvalTable', this.value)">
+            <a class="cpg-tool-btn" href="?class_id={{ selected.id }}&export=evaluations" download data-no-loading="1"><i class="bi bi-download"></i> 导出评价 CSV</a>
+            <a class="cpg-tool-btn" href="?class_id={{ selected.id }}&export=ledger" download data-no-loading="1"><i class="bi bi-download"></i> 导出积分流水 CSV</a>
+          </div>
         </div>
-      </div>
-      <div class="cpg-panel">
-        <div class="table-responsive">
-          <table class="table align-middle mb-0">
-            <thead class="table-light"><tr><th>时间</th><th>学生</th><th>评价内容</th><th>积分变化</th><th>状态</th><th class="text-end">操作</th></tr></thead>
+        <div class="table-responsive rounded-4 border" style="border-color:#f1ece2 !important">
+          <table class="table table-hover align-middle mb-0" id="cpgEvalTable">
+            <thead style="background:#faf8f3"><tr><th>时间</th><th>学生</th><th>评价内容</th><th>积分变化</th><th>状态</th><th class="text-end">操作</th></tr></thead>
             <tbody>
               {% for e in evaluations %}
                 {% set stu = student_map.get(e.student_id) %}
@@ -768,10 +771,10 @@
                   <td class="fw-bold">{{ stu.name if stu else ('学生#' ~ e.student_id) }}</td>
                   <td><div class="fw-semibold">{{ e.title }}</div>{% if e.note %}<div class="small text-secondary">{{ e.note }}</div>{% endif %}</td>
                   <td class="fw-bold {{ 'text-success' if e.delta>0 else 'text-danger' }}">{{ '+' if e.delta>0 else '' }}{{ e.delta }}</td>
-                  <td><span class="badge {{ 'text-bg-success' if e.status=='active' else 'text-bg-secondary' }}">{{ '有效' if e.status=='active' else '已撤回' }}</span></td>
+                  <td><span class="badge rounded-pill {{ 'text-bg-success' if e.status=='active' else 'text-bg-secondary' }}">{{ '有效' if e.status=='active' else '已撤回' }}</span></td>
                   <td class="text-end">
                     {% if e.status=='active' %}
-                      <button type="button" class="btn btn-sm btn-outline-danger" onclick="cpgRevokeEval({{ e.id }}, '{{ e.title|e }}')">撤回评价</button>
+                      <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3" onclick="cpgRevokeEval({{ e.id }}, '{{ e.title|e }}')">撤回评价</button>
                     {% else %}
                       <span class="small text-secondary">已冲销</span>
                     {% endif %}
@@ -786,81 +789,92 @@
       </div>
 
     {% elif tab=='cycles' %}
-      {# ── 周期奖励自动结算视图 ── #}
-      <div class="cpg-subbar">
-        <div>
-          <h4 class="fw-bold mb-0">🏅 {{ selected.name }} · 周期奖励结算</h4>
-          <div class="small text-secondary">按本周/本月涨幅自动评选「周期之星」，一键发放积分并留存历史荣耀榜</div>
-        </div>
-      </div>
-      <div class="cpg-panel mb-3">
-        <div class="row g-2 align-items-end">
-          <div class="col-6 col-md-2">
-            <label class="form-label small fw-bold">结算周期</label>
-            <select class="form-select form-select-sm" id="cycType"><option value="week">本周之星</option><option value="month">本月之星</option></select>
-          </div>
-          <div class="col-6 col-md-2">
-            <label class="form-label small fw-bold">获奖名次</label>
-            <select class="form-select form-select-sm" id="cycTopN"><option value="3">TOP 3</option><option value="5">TOP 5</option><option value="10">TOP 10</option></select>
-          </div>
-          <div class="col-6 col-md-2">
-            <label class="form-label small fw-bold">每人奖励积分</label>
-            <input type="number" class="form-control form-control-sm" id="cycPts" value="5" min="1" max="50">
-          </div>
-          <div class="col-6 col-md-4">
-            <label class="form-label small fw-bold">奖励名称</label>
-            <input type="text" class="form-control form-control-sm" id="cycTitle" placeholder="例如：第 12 周成长之星奖励">
-          </div>
-          <div class="col-12 col-md-2">
-            <button type="button" class="btn btn-sm btn-primary w-100 fw-bold" onclick="cpgSettleCycle()">✨ 一键结算发放</button>
+      {# ── 周期奖励自动结算视图（OurTeacher 白壳通透布局）── #}
+      <div class="cpg-shop-shell">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div>
+            <h4 class="fw-bold mb-0">🏅 {{ selected.name }} · 周期奖励结算</h4>
+            <div class="small text-secondary">按本周/本月涨幅自动评选「周期之星」，一键发放积分并留存历史荣耀榜</div>
           </div>
         </div>
-      </div>
-      <div class="row g-3">
-        {% for cr in cycle_rewards %}
-          <div class="col-12 col-md-6">
-            <div class="cpg-panel h-100">
-              <div class="d-flex justify-content-between align-items-center mb-2">
-                <h5 class="fw-bold mb-0">🏆 {{ cr.row.title }}</h5>
-                <span class="badge text-bg-warning">{{ '周结算' if cr.row.cycle_type=='week' else '月结算' }} · +{{ cr.row.reward_points }} 分/人</span>
-              </div>
-              <div class="small text-secondary mb-2">结算时间：{{ cr.row.created_at.strftime('%Y-%m-%d %H:%M') if cr.row.created_at else '' }} · 共 {{ cr.row.settled_count }} 人获奖</div>
-              <div class="d-flex flex-wrap gap-2">
-                {% for w in cr.winners %}
-                  <span class="badge rounded-pill text-bg-light border text-dark px-3 py-2">🌟 {{ w.name }} <strong class="text-success">+{{ w.points_added }}</strong></span>
-                {% endfor %}
-              </div>
+        <div class="p-3 rounded-4 mb-4" style="background:#fffdf7;border:1px solid #f4e6c8">
+          <div class="row g-2 align-items-end">
+            <div class="col-6 col-md-2">
+              <label class="form-label small fw-bold">结算周期</label>
+              <select class="form-select form-select-sm" id="cycType"><option value="week">本周之星</option><option value="month">本月之星</option></select>
+            </div>
+            <div class="col-6 col-md-2">
+              <label class="form-label small fw-bold">获奖名次</label>
+              <select class="form-select form-select-sm" id="cycTopN"><option value="3">TOP 3</option><option value="5">TOP 5</option><option value="10">TOP 10</option></select>
+            </div>
+            <div class="col-6 col-md-2">
+              <label class="form-label small fw-bold">每人奖励积分</label>
+              <input type="number" class="form-control form-control-sm" id="cycPts" value="5" min="1" max="50">
+            </div>
+            <div class="col-6 col-md-4">
+              <label class="form-label small fw-bold">奖励名称</label>
+              <input type="text" class="form-control form-control-sm" id="cycTitle" placeholder="例如：第 12 周成长之星奖励">
+            </div>
+            <div class="col-12 col-md-2">
+              <button type="button" class="btn btn-sm btn-primary rounded-pill w-100 fw-bold" onclick="cpgSettleCycle()">✨ 一键结算发放</button>
             </div>
           </div>
-        {% else %}
-          <div class="col-12"><div class="cpg-panel text-center py-5 text-secondary">暂无周期结算记录，点击上方「一键结算发放」即可颁发首期周期之星！</div></div>
-        {% endfor %}
+        </div>
+        <div class="row g-3">
+          {% for cr in cycle_rewards %}
+            <div class="col-12 col-md-6">
+              <div class="p-3 rounded-4 h-100" style="background:#fdfbf7;border:1px solid #efe9dc">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <h5 class="fw-bold mb-0">🏆 {{ cr.row.title }}</h5>
+                  <span class="badge rounded-pill text-bg-warning">{{ '周结算' if cr.row.cycle_type=='week' else '月结算' }} · +{{ cr.row.reward_points }} 分/人</span>
+                </div>
+                <div class="small text-secondary mb-2">结算时间：{{ cr.row.created_at.strftime('%Y-%m-%d %H:%M') if cr.row.created_at else '' }} · 共 {{ cr.row.settled_count }} 人获奖</div>
+                <div class="d-flex flex-wrap gap-2">
+                  {% for w in cr.winners %}
+                    <span class="badge rounded-pill bg-white border text-dark px-3 py-2">🌟 {{ w.name }} <strong class="text-success">+{{ w.points_added }}</strong></span>
+                  {% endfor %}
+                </div>
+              </div>
+            </div>
+          {% else %}
+            <div class="col-12 text-center py-5 text-secondary">暂无周期结算记录，点击上方「一键结算发放」即可颁发首期周期之星！</div>
+          {% endfor %}
+        </div>
       </div>
 
     {% elif tab=='orders' %}
-      {# ── 兑换记录 ── #}
-      <div class="cpg-subbar">
-        <h4 class="fw-bold mb-0">📦 小卖部兑换记录</h4>
-        <a class="cpg-tool-btn" href="?class_id={{ selected.id }}&export=orders" download data-no-loading="1"><i class="bi bi-download"></i> 导出兑换 CSV</a>
-      </div>
-      <div class="cpg-panel">
-        <div class="table-responsive">
-          <table class="table align-middle mb-0">
-            <thead class="table-light"><tr><th>时间</th><th>学生</th><th>商品</th><th>数量</th><th>消耗积分</th><th>状态</th><th class="text-end">处理</th></tr></thead>
+      {# ── 兑换记录（与小卖部共用 OurTeacher 白壳与顶栏标签）── #}
+      <div class="cpg-shop-shell">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+          <h4 class="fw-bold mb-0">🏪 {{ selected.name }}小卖部 · 兑换记录</h4>
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <input type="search" class="cpg-search" placeholder="🔍 搜索学生或商品名称..." oninput="cpgFilterTable('cpgOrdersTable', this.value)">
+            <a class="cpg-tool-btn" href="?class_id={{ selected.id }}&export=orders" download data-no-loading="1"><i class="bi bi-download"></i> 导出兑换 CSV</a>
+          </div>
+        </div>
+        <nav class="cpg-shop-tabs">
+          <a class="cpg-shop-tab" href="?class_id={{ selected.id }}&tab=shop&shop_tab=shelf"><i class="bi bi-grid"></i> 班级货架</a>
+          <a class="cpg-shop-tab" href="?class_id={{ selected.id }}&tab=shop&shop_tab=pets"><i class="bi bi-stars"></i> 宠物商店</a>
+          <a class="cpg-shop-tab active" href="?class_id={{ selected.id }}&tab=orders"><i class="bi bi-clock-history"></i> 兑换记录</a>
+          <a class="cpg-shop-tab" href="?class_id={{ selected.id }}&tab=shop&shop_tab=animation"><i class="bi bi-film"></i> 宠物主题动画</a>
+        </nav>
+        <div class="table-responsive rounded-4 border" style="border-color:#f1ece2 !important">
+          <table class="table table-hover align-middle mb-0" id="cpgOrdersTable">
+            <thead style="background:#faf8f3"><tr><th>时间</th><th>学生</th><th>商品</th><th>数量</th><th>消耗积分</th><th>状态</th><th class="text-end">处理</th></tr></thead>
             <tbody>
               {% for o in orders %}
                 {% set stu = student_map.get(o.student_id) %}
                 <tr>
                   <td class="small text-secondary">{{ o.created_at.strftime('%m-%d %H:%M') if o.created_at else '' }}</td>
                   <td class="fw-bold">{{ stu.name if stu else ('学生#' ~ o.student_id) }}</td>
-                  <td>{{ o.item_name }}</td>
+                  <td class="fw-semibold">{{ o.item_name }}</td>
                   <td>×{{ o.quantity }}</td>
                   <td class="fw-bold text-warning-emphasis">{{ o.points }}</td>
-                  <td><span class="badge {{ 'text-bg-warning' if o.status=='pending' else ('text-bg-success' if o.status=='delivered' else 'text-bg-secondary') }}">{{ {'pending':'待发放','delivered':'已发放','rejected':'已拒绝退款'}.get(o.status,o.status) }}</span></td>
+                  <td><span class="badge rounded-pill {{ 'text-bg-warning' if o.status=='pending' else ('text-bg-success' if o.status=='delivered' else 'text-bg-secondary') }}">{{ {'pending':'待发放','delivered':'已发放','rejected':'已拒绝退款'}.get(o.status,o.status) }}</span></td>
                   <td class="text-end">
                     {% if o.status=='pending' %}
-                      <button type="button" class="btn btn-sm btn-success" onclick="cpgPost({act:'order_handle',order_id:{{ o.id }},status:'delivered'})">确认发放</button>
-                      <button type="button" class="btn btn-sm btn-outline-danger" onclick="if(confirm('拒绝该兑换并退还学生积分？'))cpgPost({act:'order_handle',order_id:{{ o.id }},status:'rejected'})">拒绝退款</button>
+                      <button type="button" class="btn btn-sm btn-success rounded-pill px-3" onclick="cpgPost({act:'order_handle',order_id:{{ o.id }},status:'delivered'})">确认发放</button>
+                      <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3" onclick="if(confirm('拒绝该兑换并退还学生积分？'))cpgPost({act:'order_handle',order_id:{{ o.id }},status:'rejected'})">拒绝退款</button>
                     {% else %}
                       <span class="small text-secondary">已处理</span>
                     {% endif %}
@@ -2045,6 +2059,30 @@ function cpgFilterShop(q) {
   const kw = String(q || '').trim().toLowerCase();
   document.querySelectorAll('#cpgShopGrid .cpg-shop-card').forEach(c => {
     c.style.display = (!kw || (c.dataset.shopName || '').includes(kw)) ? '' : 'none';
+  });
+}
+
+function cpgCopyShopList() {
+  const lines = [];
+  document.querySelectorAll('#cpgShopGrid .cpg-shop-card').forEach(c => {
+    if (c.style.display === 'none') return;
+    const title = (c.querySelector('.cpg-shop-title-pill') || {}).textContent || '';
+    const chips = Array.from(c.querySelectorAll('.cpg-shop-chip')).map(el => el.textContent.trim()).join(' · ');
+    if (title) lines.push(`${title.trim()}（${chips}）`);
+  });
+  if (!lines.length) { cpgToast('当前货架没有可复制的商品', true); return; }
+  const txt = `【班级小卖部商品清单】\n` + lines.map((l, i) => `${i + 1}. ${l}`).join('\n');
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(txt).then(() => cpgToast(`已复制 ${lines.length} 件商品清单`), () => cpgToast('复制失败，请手动选中复制', true));
+  } else {
+    cpgToast(`共 ${lines.length} 件商品，当前浏览器不支持一键剪贴板`, true);
+  }
+}
+
+function cpgFilterTable(tableId, q) {
+  const kw = String(q || '').trim().toLowerCase();
+  document.querySelectorAll(`#${tableId} tbody tr`).forEach(tr => {
+    tr.style.display = (!kw || (tr.textContent || '').toLowerCase().includes(kw)) ? '' : 'none';
   });
 }
 
