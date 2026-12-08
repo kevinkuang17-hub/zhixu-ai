@@ -13,7 +13,7 @@
 </style>
 <div class="qbd-wrap">
   <section class="qbd-card">
-    <div class="qbd-meta">{{ question.grade }} · {{ question.subject }} · {{ question.difficulty }} · {{ question.question_type }} · {{ question.points:g }} 分</div>
+    <div class="qbd-meta">{{ question.grade }} · {{ question.subject }} · {{ question.difficulty }} · {{ question.question_type }} · {{ '%g'|format(question.points) }} 分</div>
     <h3 class="fw-bold mt-2">题目 #{{ question.id }}</h3>
     {% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
     <form method="post">

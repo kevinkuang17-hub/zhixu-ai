@@ -48,7 +48,7 @@
         <div class="d-flex align-items-start gap-2">
           {% if current_user.has_perm('teaching.assignments') %}<input class="form-check-input mt-1" type="checkbox" name="question_ids" value="{{ q.id }}" form="bulkAssignmentForm" aria-label="选择题目 {{ q.id }}">{% endif %}
           <div class="flex-grow-1 min-w-0">
-            <div class="qb-meta">{{ q.grade }} · {{ q.subject }} · {{ q.topic }} · {{ q.difficulty }} · {{ q.question_type }} · {{ q.points:g }} 分</div>
+            <div class="qb-meta">{{ q.grade }} · {{ q.subject }} · {{ q.topic }} · {{ q.difficulty }} · {{ q.question_type }} · {{ '%g'|format(q.points) }} 分</div>
         <h4>{{ q.stem }}</h4>
         <div class="qb-meta">参考答案：{{ q.answer|truncate(180) }}</div>
             <div class="qb-actions mt-2"><a class="btn btn-sm btn-outline-primary" href="{{ url_for('teacher_question_bank_detail', question_id=q.id) }}">查看 / 编辑</a><form method="post" action="{{ url_for('teacher_question_bank_delete', question_id=q.id) }}" onsubmit="return confirm('确认从个人题库移除这道题？')"><button class="btn btn-sm btn-outline-danger" type="submit">移除</button></form></div>
