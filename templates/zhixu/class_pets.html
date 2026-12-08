@@ -379,73 +379,75 @@
       {% endif %}
 
     {% elif tab=='groups' %}
-      {# ── 小组视图 ── #}
-      <div class="cpg-subbar">
-        <div>
-          <h4 class="fw-bold mb-0">🤝 {{ selected.name }} · 班级小组</h4>
-          <div class="small text-secondary">共 {{ class_groups|length }} 个小组 · 支持一键全组加减分，自动生成可撤回评价流水</div>
+      {# ── 小组视图（OurTeacher 白壳通透布局）── #}
+      <div class="cpg-shop-shell">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div>
+            <h4 class="fw-bold mb-0">🤝 {{ selected.name }} · 班级小组</h4>
+            <div class="small text-secondary">共 {{ class_groups|length }} 个小组 · 支持一键全组加减分，自动生成可撤回评价流水</div>
+          </div>
+          <button type="button" class="cpg-tool-btn primary" onclick="cpgOpenGroupModal(null)">＋ 新建小组</button>
         </div>
-        <button type="button" class="cpg-tool-btn primary" onclick="cpgOpenGroupModal(null)">＋ 新建小组</button>
-      </div>
-      {% if class_groups %}
-        <div class="row g-3">
-          {% for g in class_groups %}
-            <div class="col-12 col-md-6 col-xl-4">
-              <div class="cpg-card h-100" style="border-top:4px solid {{ g.row.color or '#4f46e5' }}">
-                <div class="d-flex justify-content-between align-items-center mb-2">
-                  <div>
-                    <h5 class="fw-bold mb-0">{{ g.row.name }}</h5>
-                    <div class="small text-secondary">{{ g.members|length }} 名成员</div>
+        {% if class_groups %}
+          <div class="row g-3">
+            {% for g in class_groups %}
+              <div class="col-12 col-md-6 col-xl-4">
+                <div class="cpg-card h-100 p-3" style="border-top:4px solid {{ g.row.color or '#4f46e5' }}">
+                  <div class="d-flex justify-content-between align-items-center mb-2">
+                    <div>
+                      <h5 class="fw-bold mb-0">{{ g.row.name }}</h5>
+                      <div class="small text-secondary">{{ g.members|length }} 名成员</div>
+                    </div>
+                    <span class="cpg-pts-pill">⭐ 总计 {{ g.total_points }} 分</span>
                   </div>
-                  <span class="cpg-pts-pill">⭐ 总计 {{ g.total_points }} 分</span>
-                </div>
-                <div class="d-flex flex-wrap gap-2 my-2">
-                  {% for m in g.members %}
-                    {% set mp = pet_info_map[m.id] %}
-                    <span class="badge rounded-pill text-bg-light border d-inline-flex align-items-center gap-1 py-1 px-2 text-dark">
-                      {% if mp.img_url %}<img src="{{ mp.img_url }}" alt="" style="width:18px;height:18px;object-fit:contain">{% else %}🥚{% endif %}
-                      {{ m.name }} <span class="text-warning-emphasis">{{ m.points or 0 }}</span>
-                    </span>
-                  {% else %}
-                    <span class="small text-secondary">暂无成员，点击「编辑成员」添加</span>
-                  {% endfor %}
-                </div>
-                <div class="cpg-card-actions mt-auto pt-2">
-                  <button type="button" class="cpg-act-btn plus" onclick="cpgGroupScore({{ g.row.id }}, '{{ g.row.name|e }}', 2)">＋ 全组加分</button>
-                  <button type="button" class="cpg-act-btn minus" onclick="cpgGroupScore({{ g.row.id }}, '{{ g.row.name|e }}', -1)">－ 全组扣分</button>
-                  <button type="button" class="cpg-act-btn eval" data-group="{{ {'id':g.row.id,'name':g.row.name,'color':g.row.color or '#4f46e5','member_ids':g.member_ids}|tojson|forceescape }}" onclick="cpgOpenGroupModal(JSON.parse(this.dataset.group))">编辑</button>
-                  <button type="button" class="cpg-act-btn" style="flex:0 0 auto;padding:6px 10px;color:#dc2626" onclick="if(confirm('确认删除小组「{{ g.row.name|e }}」？'))cpgPost({act:'group_delete',group_id:{{ g.row.id }}})">删</button>
+                  <div class="d-flex flex-wrap gap-2 my-2">
+                    {% for m in g.members %}
+                      {% set mp = pet_info_map[m.id] %}
+                      <span class="badge rounded-pill bg-white border d-inline-flex align-items-center gap-1 py-1 px-2 text-dark">
+                        {% if mp.img_url %}<img src="{{ mp.img_url }}" alt="" style="width:18px;height:18px;object-fit:contain;mix-blend-mode:multiply">{% else %}🥚{% endif %}
+                        {{ m.name }} <span class="text-warning-emphasis">{{ m.points or 0 }}</span>
+                      </span>
+                    {% else %}
+                      <span class="small text-secondary">暂无成员，点击「编辑」添加</span>
+                    {% endfor %}
+                  </div>
+                  <div class="cpg-card-actions mt-auto pt-2">
+                    <button type="button" class="cpg-act-btn plus" onclick="cpgGroupScore({{ g.row.id }}, '{{ g.row.name|e }}', 2)">＋ 全组加分</button>
+                    <button type="button" class="cpg-act-btn minus" onclick="cpgGroupScore({{ g.row.id }}, '{{ g.row.name|e }}', -1)">－ 全组扣分</button>
+                    <button type="button" class="cpg-act-btn eval" data-group="{{ {'id':g.row.id,'name':g.row.name,'color':g.row.color or '#4f46e5','member_ids':g.member_ids}|tojson|forceescape }}" onclick="cpgOpenGroupModal(JSON.parse(this.dataset.group))">编辑</button>
+                    <button type="button" class="cpg-act-btn" style="flex:0 0 auto;padding:6px 10px;color:#dc2626" onclick="if(confirm('确认删除小组「{{ g.row.name|e }}」？'))cpgPost({act:'group_delete',group_id:{{ g.row.id }}})">删</button>
+                  </div>
                 </div>
               </div>
-            </div>
-          {% endfor %}
-        </div>
-      {% else %}
-        <div class="cpg-panel text-center py-5">
-          <div style="font-size:52px">🧩</div>
-          <h4 class="fw-bold mt-2">尚未创建分组方案</h4>
-          <p class="text-secondary mb-3">创建学习小组后，可在课堂中一键为全组加减分，激发小组合作动力。</p>
-          <button type="button" class="cpg-tool-btn primary px-4 py-2" style="height:auto" onclick="cpgOpenModal('modalGroup')">＋ 去配置分组</button>
-        </div>
-      {% endif %}
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="text-center py-5">
+            <div style="font-size:52px">🧩</div>
+            <h4 class="fw-bold mt-2">尚未创建分组方案</h4>
+            <p class="text-secondary mb-3">创建学习小组后，可在课堂中一键为全组加减分，激发小组合作动力。</p>
+            <button type="button" class="cpg-tool-btn primary px-4 py-2" style="height:auto" onclick="cpgOpenModal('modalGroup')">＋ 去配置分组</button>
+          </div>
+        {% endif %}
+      </div>
 
     {% elif tab=='seats' %}
-      {# ── 可视化座次视图 ── #}
-      <div class="cpg-subbar">
-        <div class="d-flex flex-wrap align-items-center gap-2">
-          <h4 class="fw-bold mb-0 me-2">🪑 {{ selected.name }} · 教室座次表</h4>
-          <span class="small text-secondary">{{ seat_plan.rows_count }} 行 × {{ seat_plan.cols_count }} 列 · 已入座 {{ seat_plan.seats|length }}/{{ students|length }} 人</span>
+      {# ── 可视化座次视图（OurTeacher 白壳通透布局）── #}
+      <div class="cpg-shop-shell">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <h4 class="fw-bold mb-0 me-2">🪑 {{ selected.name }} · 教室座次表</h4>
+            <span class="small text-secondary">{{ seat_plan.rows_count }} 行 × {{ seat_plan.cols_count }} 列 · 已入座 {{ seat_plan.seats|length }}/{{ students|length }} 人</span>
+          </div>
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <label class="small d-inline-flex align-items-center gap-1">行<input type="number" id="seatRows" class="form-control form-control-sm" style="width:58px" value="{{ seat_plan.rows_count }}" min="3" max="10"></label>
+            <label class="small d-inline-flex align-items-center gap-1">列<input type="number" id="seatCols" class="form-control form-control-sm" style="width:58px" value="{{ seat_plan.cols_count }}" min="3" max="12"></label>
+            <button type="button" class="cpg-tool-btn" id="btnSeatEdit" onclick="cpgToggleSeatEdit()">✏ 编辑座位</button>
+            <button type="button" class="cpg-tool-btn" onclick="cpgAutoSeat(false)">📋 一键排座</button>
+            <button type="button" class="cpg-tool-btn" onclick="cpgAutoSeat(true)">🎲 随机排座</button>
+            <button type="button" class="cpg-tool-btn primary" id="btnSeatSave" style="display:none" onclick="cpgSaveSeats()">💾 保存座位表</button>
+          </div>
         </div>
-        <div class="d-flex flex-wrap align-items-center gap-2">
-          <label class="small d-inline-flex align-items-center gap-1">行<input type="number" id="seatRows" class="form-control form-control-sm" style="width:58px" value="{{ seat_plan.rows_count }}" min="3" max="10"></label>
-          <label class="small d-inline-flex align-items-center gap-1">列<input type="number" id="seatCols" class="form-control form-control-sm" style="width:58px" value="{{ seat_plan.cols_count }}" min="3" max="12"></label>
-          <button type="button" class="cpg-tool-btn" id="btnSeatEdit" onclick="cpgToggleSeatEdit()">✏ 编辑座位</button>
-          <button type="button" class="cpg-tool-btn" onclick="cpgAutoSeat(false)">📋 一键排座</button>
-          <button type="button" class="cpg-tool-btn" onclick="cpgAutoSeat(true)">🎲 随机排座</button>
-          <button type="button" class="cpg-tool-btn primary" id="btnSeatSave" style="display:none" onclick="cpgSaveSeats()">💾 保存座位表</button>
-        </div>
-      </div>
-      <div class="cpg-panel">
         <div class="cpg-podium-banner">🏫 讲台 / 黑板方向（点击已入座学生可直接评价，点「编辑座位」调整排座）</div>
         <div class="cpg-seat-grid" id="cpgSeatGrid" style="grid-template-columns:repeat({{ seat_plan.cols_count }},minmax(96px,1fr))">
           {% for r in range(seat_plan.rows_count) %}
@@ -456,7 +458,7 @@
               <div class="cpg-seat-cell {{ 'filled' if stu else '' }}" data-key="{{ sk }}" data-sid="{{ sid or '' }}" onclick="cpgSeatClick(this)">
                 {% if stu %}
                   {% set sp = pet_info_map[stu.id] %}
-                  {% if sp.img_url %}<img src="{{ sp.img_url }}" alt="" class="cpg-seat-pet" style="width:38px;height:38px;object-fit:contain">{% else %}<span class="cpg-seat-pet">🥚</span>{% endif %}
+                  {% if sp.img_url %}<img src="{{ sp.img_url }}" alt="" class="cpg-seat-pet" style="width:38px;height:38px;object-fit:contain;mix-blend-mode:multiply">{% else %}<span class="cpg-seat-pet">🥚</span>{% endif %}
                   <div class="fw-bold small mt-1">{{ stu.name }}</div>
                   <div class="text-warning-emphasis" style="font-size:11px;font-weight:700">⭐ {{ stu.points or 0 }}</div>
                 {% else %}
@@ -469,143 +471,149 @@
       </div>
 
     {% elif tab=='cadres' %}
-      {# ── 班干部视图（71 标准岗位 × 7 大分类 + 电子聘书）── #}
-      <div class="cpg-subbar">
-        <div class="d-flex flex-wrap align-items-center gap-2">
-          <h4 class="fw-bold mb-0 me-1">🎖 班干部 · 71 岗位库</h4>
-          <input type="search" class="cpg-search" style="min-width:160px" placeholder="🔍 搜岗位名称…" oninput="cpgFilterCadreSearch(this.value)">
+      {# ── 班干部视图（OurTeacher 白壳通透布局：71 标准岗位 × 7 大分类 + 电子聘书）── #}
+      <div class="cpg-shop-shell">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <h4 class="fw-bold mb-0 me-1">🎖 班干部 · 71 岗位库</h4>
+            <input type="search" class="cpg-search" style="min-width:160px" placeholder="🔍 搜岗位名称…" oninput="cpgFilterCadreSearch(this.value)">
+          </div>
+          <div class="d-flex flex-wrap gap-1" id="cpgCadreCats">
+            <button type="button" class="cpg-tool-btn primary" onclick="cpgFilterCadreCat('all', this)">全部岗位 71</button>
+            {% for cat, roles in cadre_catalog %}
+              <button type="button" class="cpg-tool-btn" onclick="cpgFilterCadreCat('{{ cat }}', this)">{{ cat }} {{ roles|length }}</button>
+            {% endfor %}
+          </div>
         </div>
-        <div class="d-flex flex-wrap gap-1" id="cpgCadreCats">
-          <button type="button" class="cpg-tool-btn primary" onclick="cpgFilterCadreCat('all', this)">全部岗位 71</button>
+        <div class="row g-3" id="cpgCadreGrid">
           {% for cat, roles in cadre_catalog %}
-            <button type="button" class="cpg-tool-btn" onclick="cpgFilterCadreCat('{{ cat }}', this)">{{ cat }} {{ roles|length }}</button>
+            {% for role_name in roles %}
+              {% set assigned = cadre_map.get(role_name) %}
+              <div class="col-12 col-sm-6 col-lg-4 col-xl-3 cpg-cadre-item" data-cat="{{ cat }}" data-role="{{ role_name }}">
+                <article class="cpg-cadre-card" style="background:#fdfbf7">
+                  <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                    <h5 class="fw-bold mb-0 fs-6">{{ role_name }}</h5>
+                    <span class="badge rounded-pill bg-white border text-secondary">{{ cat }}</span>
+                  </div>
+                  <div class="flex-grow-1 my-1">
+                    {% if assigned and assigned.students %}
+                      <div class="d-flex flex-wrap gap-1 mb-2">
+                        {% for st in assigned.students %}
+                          <span class="badge rounded-pill text-bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 px-2 py-1">{{ st.name }}</span>
+                        {% endfor %}
+                      </div>
+                      {% if assigned.duty_note %}<div class="small text-secondary">{{ assigned.duty_note }}</div>{% endif %}
+                    {% else %}
+                      <div class="small text-secondary py-2">安排人员 · 邀请一位小帮手加入吧</div>
+                    {% endif %}
+                  </div>
+                  <div class="d-flex gap-2 mt-2">
+                    <button type="button" class="cpg-act-btn eval"
+                            data-role="{{ role_name }}" data-cat="{{ cat }}"
+                            data-sids="{{ (assigned.student_ids if assigned else [])|tojson|forceescape }}"
+                            data-note="{{ (assigned.duty_note if assigned else '')|e }}"
+                            onclick="cpgOpenCadreModal(this)">设置任职人员</button>
+                    {% if assigned and assigned.students %}
+                      <button type="button" class="cpg-act-btn" style="flex:0 0 auto;padding:6px 10px" onclick="cpgOpenCert('{{ role_name|e }}', '{{ assigned.students|map(attribute='name')|join('、')|e }}')">📜 聘书</button>
+                    {% endif %}
+                  </div>
+                </article>
+              </div>
+            {% endfor %}
           {% endfor %}
         </div>
-      </div>
-      <div class="row g-3" id="cpgCadreGrid">
-        {% for cat, roles in cadre_catalog %}
-          {% for role_name in roles %}
-            {% set assigned = cadre_map.get(role_name) %}
-            <div class="col-12 col-sm-6 col-lg-4 col-xl-3 cpg-cadre-item" data-cat="{{ cat }}" data-role="{{ role_name }}">
-              <article class="cpg-cadre-card">
-                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
-                  <h5 class="fw-bold mb-0 fs-6">{{ role_name }}</h5>
-                  <span class="badge text-bg-light border text-secondary">{{ cat }}</span>
-                </div>
-                <div class="flex-grow-1 my-1">
-                  {% if assigned and assigned.students %}
-                    <div class="d-flex flex-wrap gap-1 mb-2">
-                      {% for st in assigned.students %}
-                        <span class="badge rounded-pill text-bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 px-2 py-1">{{ st.name }}</span>
-                      {% endfor %}
-                    </div>
-                    {% if assigned.duty_note %}<div class="small text-secondary">{{ assigned.duty_note }}</div>{% endif %}
-                  {% else %}
-                    <div class="small text-secondary py-2">安排人员 · 邀请一位小帮手加入吧</div>
-                  {% endif %}
-                </div>
-                <div class="d-flex gap-2 mt-2">
-                  <button type="button" class="cpg-act-btn eval"
-                          data-role="{{ role_name }}" data-cat="{{ cat }}"
-                          data-sids="{{ (assigned.student_ids if assigned else [])|tojson|forceescape }}"
-                          data-note="{{ (assigned.duty_note if assigned else '')|e }}"
-                          onclick="cpgOpenCadreModal(this)">设置任职人员</button>
-                  {% if assigned and assigned.students %}
-                    <button type="button" class="cpg-act-btn" style="flex:0 0 auto;padding:6px 10px" onclick="cpgOpenCert('{{ role_name|e }}', '{{ assigned.students|map(attribute='name')|join('、')|e }}')">📜 聘书</button>
-                  {% endif %}
-                </div>
-              </article>
-            </div>
-          {% endfor %}
-        {% endfor %}
       </div>
 
     {% elif tab=='polls' %}
-      {# ── 班级投票视图 ── #}
-      <div class="cpg-subbar">
-        <div>
-          <h4 class="fw-bold mb-0">🗳 {{ selected.name }} · 班级投票</h4>
-          <div class="small text-secondary">课堂民主表决、班会活动征集、心愿奖励投票，实时统计票数</div>
+      {# ── 班级投票视图（OurTeacher 白壳通透布局）── #}
+      <div class="cpg-shop-shell">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div>
+            <h4 class="fw-bold mb-0">🗳 {{ selected.name }} · 班级投票</h4>
+            <div class="small text-secondary">课堂民主表决、班会活动征集、心愿奖励投票，实时统计票数</div>
+          </div>
+          <button type="button" class="cpg-tool-btn primary" onclick="cpgOpenModal('modalPollAdd')">＋ 发起新投票</button>
         </div>
-        <button type="button" class="cpg-tool-btn primary" onclick="cpgOpenModal('modalPollAdd')">＋ 发起新投票</button>
-      </div>
-      {% if class_polls %}
-        <div class="row g-3">
-          {% for p in class_polls %}
-            <div class="col-12 col-lg-6">
-              <div class="cpg-panel h-100 d-flex flex-column">
-                <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
-                  <div>
-                    <h5 class="fw-bold mb-1">{{ p.row.title }}</h5>
-                    <div class="small text-secondary">累计 {{ p.total_votes }} 票 · {{ p.row.created_at.strftime('%m-%d %H:%M') if p.row.created_at else '' }}</div>
-                  </div>
-                  <span class="badge {{ 'text-bg-success' if p.row.status=='open' else 'text-bg-secondary' }}">{{ '进行中' if p.row.status=='open' else '已结束' }}</span>
-                </div>
-                <div class="d-flex flex-column gap-2 flex-grow-1">
-                  {% for opt in p.options %}
-                    {% set pct = ((opt.votes / p.total_votes) * 100)|round|int if p.total_votes > 0 else 0 %}
-                    <div class="p-2 rounded-3 border bg-light bg-opacity-50">
-                      <div class="d-flex justify-content-between align-items-center mb-1">
-                        <span class="fw-semibold small">{{ opt.text }}</span>
-                        <div class="d-flex align-items-center gap-2">
-                          <span class="small fw-bold text-primary">{{ opt.votes }} 票 ({{ pct }}%)</span>
-                          {% if p.row.status=='open' %}
-                            <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" onclick="cpgPost({act:'poll_vote',poll_id:{{ p.row.id }},option_index:{{ loop.index0 }}})">＋1 票</button>
-                          {% endif %}
-                        </div>
-                      </div>
-                      <div class="progress" style="height:7px"><div class="progress-bar bg-primary" style="width:{{ pct }}%"></div></div>
+        {% if class_polls %}
+          <div class="row g-3">
+            {% for p in class_polls %}
+              <div class="col-12 col-lg-6">
+                <div class="p-3 rounded-4 h-100 d-flex flex-column" style="background:#fdfbf7;border:1px solid #efe9dc">
+                  <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
+                    <div>
+                      <h5 class="fw-bold mb-1">{{ p.row.title }}</h5>
+                      <div class="small text-secondary">累计 {{ p.total_votes }} 票 · {{ p.row.created_at.strftime('%m-%d %H:%M') if p.row.created_at else '' }}</div>
                     </div>
-                  {% endfor %}
+                    <span class="badge rounded-pill {{ 'text-bg-success' if p.row.status=='open' else 'text-bg-secondary' }}">{{ '进行中' if p.row.status=='open' else '已结束' }}</span>
+                  </div>
+                  <div class="d-flex flex-column gap-2 flex-grow-1">
+                    {% for opt in p.options %}
+                      {% set pct = ((opt.votes / p.total_votes) * 100)|round|int if p.total_votes > 0 else 0 %}
+                      <div class="p-2 rounded-3 border bg-white">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                          <span class="fw-semibold small">{{ opt.text }}</span>
+                          <div class="d-flex align-items-center gap-2">
+                            <span class="small fw-bold text-primary">{{ opt.votes }} 票 ({{ pct }}%)</span>
+                            {% if p.row.status=='open' %}
+                              <button type="button" class="btn btn-sm btn-outline-primary rounded-pill py-0 px-2" onclick="cpgPost({act:'poll_vote',poll_id:{{ p.row.id }},option_index:{{ loop.index0 }}})">＋1 票</button>
+                            {% endif %}
+                          </div>
+                        </div>
+                        <div class="progress" style="height:7px"><div class="progress-bar bg-primary" style="width:{{ pct }}%"></div></div>
+                      </div>
+                    {% endfor %}
+                  </div>
+                  <div class="d-flex justify-content-end gap-2 mt-3 pt-2 border-top">
+                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" onclick="cpgPost({act:'poll_toggle',poll_id:{{ p.row.id }}})">{{ '结束投票' if p.row.status=='open' else '重新开启' }}</button>
+                    <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3" onclick="if(confirm('确认删除该投票？'))cpgPost({act:'poll_delete',poll_id:{{ p.row.id }}})">删除</button>
+                  </div>
                 </div>
-                <div class="d-flex justify-content-end gap-2 mt-3 pt-2 border-top">
-                  <button type="button" class="btn btn-sm btn-outline-secondary" onclick="cpgPost({act:'poll_toggle',poll_id:{{ p.row.id }}})">{{ '结束投票' if p.row.status=='open' else '重新开启' }}</button>
-                  <button type="button" class="btn btn-sm btn-outline-danger" onclick="if(confirm('确认删除该投票？'))cpgPost({act:'poll_delete',poll_id:{{ p.row.id }}})">删除</button>
-                </div>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="text-center py-5">
+            <div style="font-size:52px">🗳</div>
+            <h4 class="fw-bold mt-2">还没有发起班级投票</h4>
+            <p class="text-secondary mb-3">可以发起「下周班会主题」「春游地点」「最想兑换的小卖部奖励」等课堂小投票。</p>
+            <button type="button" class="cpg-tool-btn primary px-4 py-2" style="height:auto" onclick="cpgOpenModal('modalPollAdd')">＋ 发起第一个投票</button>
+          </div>
+        {% endif %}
+      </div>
+
+    {% elif tab=='pets' %}
+      {# ── 宠物周边 / 26种 8阶图鉴 + AI 宠物工坊 + 成长海报（OurTeacher 白壳通透布局）── #}
+      <div class="cpg-shop-shell">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div>
+            <h4 class="fw-bold mb-0">🎀 宠物周边 · 26 种 8 阶进化图鉴</h4>
+            <div class="small text-secondary">本班共 {{ students|length }} 人 · 已领养 {{ adopted_count }} 只宠物 · 累计 {{ total_points }} 积分</div>
+          </div>
+          <div class="d-flex flex-wrap gap-2 align-items-center">
+            <div class="cpg-seg">
+              <button type="button" class="cpg-seg-btn active" onclick="cpgFilterGallery('all', this)">全部 {{ pet_catalog|length }}</button>
+              <button type="button" class="cpg-seg-btn" onclick="cpgFilterGallery('normal', this)">普通</button>
+              <button type="button" class="cpg-seg-btn" onclick="cpgFilterGallery('rare', this)">稀有</button>
+              <button type="button" class="cpg-seg-btn" onclick="cpgFilterGallery('myth', this)">神兽</button>
+            </div>
+            <button type="button" class="cpg-tool-btn" id="btnGalleryStage" onclick="cpgToggleGalleryStage()">✨ 预览满级 Lv.8 形态</button>
+            <button type="button" class="cpg-tool-btn warm" onclick="cpgOpenAiStudio()">🎨 AI 生成新宠物</button>
+            <button type="button" class="cpg-tool-btn primary" onclick="cpgDownloadPoster()">🖼 保存本班成长海报</button>
+          </div>
+        </div>
+        <div class="cpg-grid" style="--cpg-card-w:190px" id="cpgGalleryGrid">
+          {% for sp in pet_catalog %}
+            <div class="cpg-card text-center" style="background:#fff;border-color:#e6f4ea" data-tier="{{ sp.tier }}">
+              <div class="cpg-pet-stage" style="height:152px;background:#edf9f0;cursor:default">
+                <img class="cpg-pet-img cpg-gal-img" src="{{ sp.img_lv1 }}" data-lv1="{{ sp.img_lv1 }}" data-lv8="{{ sp.img_lv8 }}" alt="{{ sp.name }}" loading="lazy">
+              </div>
+              <div class="py-2 px-2">
+                <div class="fw-bold">{{ sp.name }}</div>
+                <div class="mt-1"><span class="cpg-tier-tag cpg-tier-{{ sp.tier }}">{{ sp.tier_label }}</span></div>
               </div>
             </div>
           {% endfor %}
         </div>
-      {% else %}
-        <div class="cpg-panel text-center py-5">
-          <div style="font-size:52px">🗳</div>
-          <h4 class="fw-bold mt-2">还没有发起班级投票</h4>
-          <p class="text-secondary mb-3">可以发起「下周班会主题」「春游地点」「最想兑换的小卖部奖励」等课堂小投票。</p>
-          <button type="button" class="cpg-tool-btn primary px-4 py-2" style="height:auto" onclick="cpgOpenModal('modalPollAdd')">＋ 发起第一个投票</button>
-        </div>
-      {% endif %}
-
-    {% elif tab=='pets' %}
-      {# ── 宠物周边 / 26种 8阶图鉴 + 班级数据与成长海报保存图片 ── #}
-      <div class="cpg-subbar">
-        <div>
-          <h4 class="fw-bold mb-0">🎀 宠物周边 · 26 种 8 阶进化图鉴</h4>
-          <div class="small text-secondary">本班共 {{ students|length }} 人 · 已领养 {{ adopted_count }} 只宠物 · 累计 {{ total_points }} 积分</div>
-        </div>
-        <div class="d-flex flex-wrap gap-2 align-items-center">
-          <div class="cpg-seg">
-            <button type="button" class="cpg-seg-btn active" onclick="cpgFilterGallery('all', this)">全部 {{ pet_catalog|length }}</button>
-            <button type="button" class="cpg-seg-btn" onclick="cpgFilterGallery('normal', this)">普通</button>
-            <button type="button" class="cpg-seg-btn" onclick="cpgFilterGallery('rare', this)">稀有</button>
-            <button type="button" class="cpg-seg-btn" onclick="cpgFilterGallery('myth', this)">神兽</button>
-          </div>
-          <button type="button" class="cpg-tool-btn" id="btnGalleryStage" onclick="cpgToggleGalleryStage()">✨ 预览满级 Lv.8 形态</button>
-          <button type="button" class="cpg-tool-btn warm" onclick="cpgOpenAiStudio()">🎨 AI 生成新宠物</button>
-          <button type="button" class="cpg-tool-btn primary" onclick="cpgDownloadPoster()">🖼 保存本班成长海报</button>
-        </div>
-      </div>
-      <div class="cpg-grid" style="--cpg-card-w:190px" id="cpgGalleryGrid">
-        {% for sp in pet_catalog %}
-          <div class="cpg-card text-center" style="background:#fff;border-color:#e6f4ea" data-tier="{{ sp.tier }}">
-            <div class="cpg-pet-stage" style="height:152px;background:#edf9f0;cursor:default">
-              <img class="cpg-pet-img cpg-gal-img" src="{{ sp.img_lv1 }}" data-lv1="{{ sp.img_lv1 }}" data-lv8="{{ sp.img_lv8 }}" alt="{{ sp.name }}" loading="lazy">
-            </div>
-            <div class="py-2 px-2">
-              <div class="fw-bold">{{ sp.name }}</div>
-              <div class="mt-1"><span class="cpg-tier-tag cpg-tier-{{ sp.tier }}">{{ sp.tier_label }}</span></div>
-            </div>
-          </div>
-        {% endfor %}
       </div>
 
     {% elif tab=='ranking' %}
