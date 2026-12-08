@@ -81,10 +81,10 @@ def _nav():
         return {'url': u, 'label': label, 'icon': icon,
                 'active': (ep == ep_) or bool(match and any(ep.startswith(m) for m in match.split('|')))}
 
-    portal = {'key': 'portal', 'group': False, 'links': [
-        it('app_portal', '应用门户', 'bi-grid-1x2-fill'),
-        it('desktop_home', '电脑学习助手', 'bi-pc-display')
-    ]}
+    portal_links = [it('app_portal', '应用门户', 'bi-grid-1x2-fill')]
+    if ep == 'desktop_home':
+        portal_links.append(it('desktop_home', '电脑学习助手', 'bi-pc-display'))
+    portal = {'key': 'portal', 'group': False, 'links': portal_links}
     teacher_eps = {'zhixu_teacher_workbench', 'teacher_lesson_planner', 'teacher_question_generator',
                    'teacher_question_bank', 'teacher_assignment_center', 'teacher_learning_analytics'}
     learning_eps = {'lq_home', 'lq_records', 'lq_redeem', 'lq_homework', 'lq_checkin', 'lq_wrongbook',

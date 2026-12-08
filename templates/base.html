@@ -86,9 +86,8 @@
     </div>
     <nav class="sidebar-nav accordion-nav">
       {% for grp in nav %}
-        {% if grp.links|length == 1 and not grp.group %}
-          {% set it = grp.links[0] %}
-          <a href="{{ it.url }}" class="sidebar-link top-link {% if it.active %}active{% endif %}"><i class="bi {{ it.icon }}"></i> {{ it.label }}</a>
+        {% if not grp.group %}
+          {% for it in grp.links %}<a href="{{ it.url }}" class="sidebar-link top-link {% if it.active %}active{% endif %}"><i class="bi {{ it.icon }}"></i> {{ it.label }}</a>{% endfor %}
         {% else %}
           <div class="nav-group">
             <div class="nav-group-header" data-bs-toggle="collapse" data-bs-target="#nav_{{ grp.key }}">
