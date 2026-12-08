@@ -18872,6 +18872,153 @@ def zhixu_class_pets():
                                                     note='兑换拒绝退款：' + order.item_name, ref_id=order.id, created_by_id=owner_id))
                 db.session.commit()
                 return jsonify(ok=True, msg='订单已处理')
+            if act == 'group_save':
+                cls = owned_class(d.get('class_id'))
+                gid = int(d.get('group_id') or 0)
+                name = str(d.get('name') or '').strip()[:60]
+                color = str(d.get('color') or '#4f46e5').strip()[:24]
+                if not name:
+                    raise ValueError('请填写小组名称')
+                raw_mids = d.get('member_ids') or []
+                valid_ids = {x.id for x in ZhixuStudent.query.filter_by(owner_id=owner_id, class_id=cls.id).all()}
+                clean_mids = [int(x) for x in raw_mids if str(x).isdigit() and int(x) in valid_ids]
+                if gid:
+                    grp = ZhixuClassGroup.query.filter_by(id=gid, owner_id=owner_id, class_id=cls.id).first()
+                    if grp is None:
+                        raise ValueError('小组不存在')
+                    grp.name = name; grp.color = color
+                    grp.member_ids_json = json.dumps(list(dict.fromkeys(clean_mids)))
+                else:
+                    grp = ZhixuClassGroup(
+                        owner_id=owner_id, class_id=cls.id, name=name, color=color,
+                        member_ids_json=json.dumps(list(dict.fromkeys(clean_mids))),
+                    )
+                    db.session.add(grp)
+                db.session.commit()
+                return jsonify(ok=True, msg='小组方案已保存')
+            if act == 'group_delete':
+                grp = ZhixuClassGroup.query.filter_by(id=int(d.get('group_id') or 0), owner_id=owner_id).first()
+                if grp is None:
+                    raise ValueError('小组不存在')
+                db.session.delete(grp); db.session.commit()
+                return jsonify(ok=True, msg='小组已删除')
+            if act == 'group_points_adjust':
+                grp = ZhixuClassGroup.query.filter_by(id=int(d.get('group_id') or 0), owner_id=owner_id).first()
+                if grp is None:
+                    raise ValueError('小组不存在')
+                delta = int(d.get('delta') or 0)
+                title = str(d.get('title') or '').strip()[:100] or ('小组集体' + ('表扬' if delta > 0 else '提醒'))
+                if delta == 0 or abs(delta) > 100:
+                    raise ValueError('小组积分范围为 -100 至 100，且不能为 0')
+                mids = [int(x) for x in (json.loads(grp.member_ids_json or '[]') or [])]
+                if not mids:
+                    raise ValueError('该小组暂无成员，请先分配成员')
+                rows = ZhixuStudent.query.filter(ZhixuStudent.owner_id == owner_id, ZhixuStudent.class_id == grp.class_id, ZhixuStudent.id.in_(mids)).all()
+                if any(int(x.points or 0) + delta < 0 for x in rows):
+                    raise ValueError('组内部分学生积分不足，本次小组扣分未执行')
+                for stu in rows:
+                    stu.points = int(stu.points or 0) + delta
+                    ev = ZhixuEvaluation(owner_id=owner_id, class_id=stu.class_id, student_id=stu.id, title='[%s] %s' % (grp.name, title), note='小组集体操作', delta=delta, created_by_id=owner_id)
+                    db.session.add(ev); db.session.flush()
+                    lg = ZhixuPointLedger(owner_id=owner_id, class_id=stu.class_id, student_id=stu.id, delta=delta, balance_after=stu.points, kind='group_eval', note='[%s] %s' % (grp.name, title), ref_id=ev.id, created_by_id=owner_id)
+                    db.session.add(lg); db.session.flush(); ev.ledger_id = lg.id
+                db.session.commit()
+                return jsonify(ok=True, msg='已为「%s」共 %d 名成员调整 %+d 积分' % (grp.name, len(rows), delta))
+            if act == 'seat_save':
+                cls = owned_class(d.get('class_id'))
+                rows_cnt = max(3, min(10, int(d.get('rows_count') or 6)))
+                cols_cnt = max(3, min(12, int(d.get('cols_count') or 8)))
+                raw_seats = d.get('seats') or {}
+                if not isinstance(raw_seats, dict):
+                    raise ValueError('座位数据格式错误')
+                valid_ids = {x.id for x in ZhixuStudent.query.filter_by(owner_id=owner_id, class_id=cls.id).all()}
+                clean_seats = {}
+                used_stus = set()
+                for k, v in raw_seats.items():
+                    if not isinstance(k, str) or '-' not in k:
+                        continue
+                    try:
+                        r_i, c_i = [int(p) for p in k.split('-', 1)]
+                        sid_i = int(v)
+                    except (TypeError, ValueError):
+                        continue
+                    if 0 <= r_i < rows_cnt and 0 <= c_i < cols_cnt and sid_i in valid_ids and sid_i not in used_stus:
+                        clean_seats['%d-%d' % (r_i, c_i)] = sid_i
+                        used_stus.add(sid_i)
+                plan = ZhixuClassSeatPlan.query.filter_by(owner_id=owner_id, class_id=cls.id).first()
+                if plan is None:
+                    plan = ZhixuClassSeatPlan(owner_id=owner_id, class_id=cls.id)
+                    db.session.add(plan)
+                plan.rows_count = rows_cnt; plan.cols_count = cols_cnt
+                plan.seats_json = json.dumps(clean_seats); plan.updated_at = get_local_now()
+                db.session.commit()
+                return jsonify(ok=True, msg='座位表已保存')
+            if act == 'seat_auto_fill':
+                cls = owned_class(d.get('class_id'))
+                rows_cnt = max(3, min(10, int(d.get('rows_count') or 6)))
+                cols_cnt = max(3, min(12, int(d.get('cols_count') or 8)))
+                stus = ZhixuStudent.query.filter_by(owner_id=owner_id, class_id=cls.id).filter(~ZhixuStudent.name.like('（已移除）%')).order_by(ZhixuStudent.student_no, ZhixuStudent.name).all()
+                if bool(d.get('shuffle')):
+                    _rnd.shuffle(stus)
+                seats_map = {}
+                idx = 0
+                for r_i in range(rows_cnt):
+                    for c_i in range(cols_cnt):
+                        if idx < len(stus):
+                            seats_map['%d-%d' % (r_i, c_i)] = stus[idx].id
+                            idx += 1
+                plan = ZhixuClassSeatPlan.query.filter_by(owner_id=owner_id, class_id=cls.id).first()
+                if plan is None:
+                    plan = ZhixuClassSeatPlan(owner_id=owner_id, class_id=cls.id)
+                    db.session.add(plan)
+                plan.rows_count = rows_cnt; plan.cols_count = cols_cnt
+                plan.seats_json = json.dumps(seats_map); plan.updated_at = get_local_now()
+                db.session.commit()
+                return jsonify(ok=True, msg='已自动排座（%d 人已入座）' % idx)
+            if act == 'cadre_assign':
+                cls = owned_class(d.get('class_id'))
+                role_key = str(d.get('role_key') or '').strip()[:60]
+                category = str(d.get('category') or '常规班委').strip()[:30]
+                duty_note = str(d.get('duty_note') or '').strip()[:240]
+                if not role_key:
+                    raise ValueError('请指定班干部岗位')
+                valid_ids = {x.id for x in ZhixuStudent.query.filter_by(owner_id=owner_id, class_id=cls.id).all()}
+                raw_sids = d.get('student_ids') or []
+                clean_sids = list(dict.fromkeys(int(x) for x in raw_sids if str(x).isdigit() and int(x) in valid_ids))[:12]
+                rec = ZhixuClassCadre.query.filter_by(owner_id=owner_id, class_id=cls.id, role_key=role_key).first()
+                if rec is None:
+                    rec = ZhixuClassCadre(owner_id=owner_id, class_id=cls.id, role_key=role_key, category=category)
+                    db.session.add(rec)
+                rec.category = category
+                rec.student_ids_json = json.dumps(clean_sids)
+                rec.duty_note = duty_note
+                rec.updated_at = get_local_now()
+                db.session.commit()
+                return jsonify(ok=True, msg='「%s」任职人员已更新' % role_key)
+            if act == 'rule_save':
+                cls = owned_class(d.get('class_id'))
+                rid = int(d.get('rule_id') or 0)
+                title = str(d.get('title') or '').strip()[:80]
+                delta = int(d.get('delta') or 0)
+                icon = str(d.get('icon') or ('⭐' if delta > 0 else '⚠')).strip()[:16]
+                if not title or delta == 0 or abs(delta) > 100:
+                    raise ValueError('请填写规则名称及 -100 至 100 之间的非零分值')
+                cat = 'positive' if delta > 0 else 'reminder'
+                if rid:
+                    rl = ZhixuClassRule.query.filter_by(id=rid, owner_id=owner_id, class_id=cls.id).first()
+                    if rl is None:
+                        raise ValueError('规则不存在')
+                    rl.title = title; rl.delta = delta; rl.category = cat; rl.icon = icon
+                else:
+                    db.session.add(ZhixuClassRule(owner_id=owner_id, class_id=cls.id, title=title, delta=delta, category=cat, icon=icon))
+                db.session.commit()
+                return jsonify(ok=True, msg='评价规则已保存')
+            if act == 'rule_delete':
+                rl = ZhixuClassRule.query.filter_by(id=int(d.get('rule_id') or 0), owner_id=owner_id).first()
+                if rl is None:
+                    raise ValueError('规则不存在')
+                db.session.delete(rl); db.session.commit()
+                return jsonify(ok=True, msg='评价规则已删除')
             raise ValueError('暂不支持该操作')
         except (ValueError, TypeError) as e:
             db.session.rollback()
@@ -18985,6 +19132,72 @@ def zhixu_class_pets():
     ranking = [r['student'] for r in ranking_rows]
     total_points = sum(max(0, int(s.points or 0)) for s in students)
     adopted_count = sum(1 for s in students if pet_info_map[s.id]['art_code'])
+
+    # Phase 2 data: Groups, Seat Plan, 71 Standard Cadre Roles, Custom Evaluation Rules
+    cadre_catalog = [
+        ('常规班委', ['班长', '副班长', '团支书', '学习委员', '文艺委员', '生活委员', '体育委员', '劳动委员', '纪律委员', '安全委员', '心理委员', '宣传委员']),
+        ('检查记录', ['红领巾检查员', '晨检记录员', '表扬员', '好人好事发现员']),
+        ('学习岗位', ['领读员', '语文课代表', '数学课代表', '英语课代表', '组长', '硬笔书法管理员', '英语阅读管理员', '作业管理员', '课前小螺号', '体育课代表', '科学课代表', '劳动课代表', '道德与法治课代表', '音乐课代表', '美术课代表', '生物课代表', '地理课代表', '历史课代表', '思想政治课代表', '物理课代表', '化学课代表', '信息科技课代表', '通用技术课代表', '综合实践活动课代表', '心理健康教育课代表', '书法课代表', '地方课程课代表', '校本课程课代表']),
+        ('秩序安全', ['路队长', '路队管理员', '课间活动监督员', '文明用语监督员', '文明行为监督员']),
+        ('教室管理', ['节能管理员', '电脑管理员', '电灯风扇管理员', '门窗管理员', '窗户管理员', '课桌摆放监督员', '黑板管理员', '后黑板管理员', '讲台管理员', '墙面管理员']),
+        ('卫生劳动', ['卫生委员', '卫生角管理员', '室内卫生管理员', '室外走道管理员', '地面卫生管理员', '垃圾管理员', '毛巾管理员']),
+        ('物品与环境', ['图书角管理员', '眼保健操管理员', '雨伞管理员', '植物管理员', '营养餐管理员']),
+    ]
+    class_groups = []
+    class_rules = []
+    cadre_map = {}
+    seat_plan = {'rows_count': 6, 'cols_count': 8, 'seats': {}}
+    if selected:
+        raw_groups = ZhixuClassGroup.query.filter_by(owner_id=owner_id, class_id=selected.id).order_by(ZhixuClassGroup.sort_order, ZhixuClassGroup.id).all()
+        for g in raw_groups:
+            try:
+                mids = [int(x) for x in (json.loads(g.member_ids_json or '[]') or []) if int(x) in student_map]
+            except (TypeError, ValueError):
+                mids = []
+            members = [student_map[mid] for mid in mids]
+            g_pts = sum(int(m.points or 0) for m in members)
+            class_groups.append({'row': g, 'member_ids': mids, 'members': members, 'total_points': g_pts})
+
+        class_rules = ZhixuClassRule.query.filter_by(owner_id=owner_id, class_id=selected.id).order_by(ZhixuClassRule.sort_order, ZhixuClassRule.id).all()
+        if not class_rules:
+            starter_rules = [
+                ('积极回答问题', 2, 'positive', '🙋'),
+                ('认真听讲', 1, 'positive', '👂'),
+                ('作业书写工整', 3, 'positive', '✏️'),
+                ('主动帮助同学', 2, 'positive', '🤝'),
+                ('早读声音洪亮', 2, 'positive', '📖'),
+                ('卫生值日认真', 2, 'positive', '🧹'),
+                ('课堂纪律提醒', -1, 'reminder', '🔔'),
+                ('未按时交作业', -2, 'reminder', '📝'),
+            ]
+            for idx, (rt, rd, rc, ri) in enumerate(starter_rules):
+                db.session.add(ZhixuClassRule(owner_id=owner_id, class_id=selected.id, title=rt, delta=rd, category=rc, icon=ri, sort_order=idx))
+            db.session.commit()
+            class_rules = ZhixuClassRule.query.filter_by(owner_id=owner_id, class_id=selected.id).order_by(ZhixuClassRule.sort_order, ZhixuClassRule.id).all()
+
+        for c_row in ZhixuClassCadre.query.filter_by(owner_id=owner_id, class_id=selected.id).all():
+            try:
+                sids = [int(x) for x in (json.loads(c_row.student_ids_json or '[]') or []) if int(x) in student_map]
+            except (TypeError, ValueError):
+                sids = []
+            cadre_map[c_row.role_key] = {
+                'student_ids': sids,
+                'students': [student_map[sid] for sid in sids],
+                'duty_note': c_row.duty_note or '',
+            }
+
+        sp_row = ZhixuClassSeatPlan.query.filter_by(owner_id=owner_id, class_id=selected.id).first()
+        if sp_row:
+            try:
+                loaded_seats = json.loads(sp_row.seats_json or '{}')
+            except (TypeError, ValueError):
+                loaded_seats = {}
+            seat_plan = {
+                'rows_count': int(sp_row.rows_count or 6),
+                'cols_count': int(sp_row.cols_count or 8),
+                'seats': {k: int(v) for k, v in loaded_seats.items() if str(v).isdigit() and int(v) in student_map},
+            }
+
     return render_template(
         'zhixu/class_pets.html',
         classes=classes, selected=selected, students=students, student_map=student_map,
@@ -18992,6 +19205,8 @@ def zhixu_class_pets():
         ranking=ranking, ranking_rows=ranking_rows,
         pet_catalog=pet_catalog, pet_info_map=pet_info_map,
         total_points=total_points, adopted_count=adopted_count,
+        class_groups=class_groups, class_rules=class_rules,
+        cadre_catalog=cadre_catalog, cadre_map=cadre_map, seat_plan=seat_plan,
         sort_by=sort_by, rank_range=rank_range, rank_mode=rank_mode,
         tab=request.args.get('tab') or 'students',
         shop_tab=request.args.get('shop_tab') or 'shelf',

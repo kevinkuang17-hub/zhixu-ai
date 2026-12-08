@@ -58,6 +58,56 @@ class ClassPetsPhase1Tests(unittest.TestCase):
             self.assertTrue((ROOT / "static" / "pets" / sp / "lv1.webp").exists(), f"missing {sp}/lv1.webp")
             self.assertTrue((ROOT / "static" / "pets" / sp / "lv8.webp").exists(), f"missing {sp}/lv8.webp")
 
+    def test_phase2_models_actions_and_71_cadre_roles(self):
+        models_src = (ROOT / "lq_models.py").read_text(encoding="utf-8")
+        for cls_name in (
+            "class ZhixuClassGroup(db.Model):",
+            "class ZhixuClassRule(db.Model):",
+            "class ZhixuClassCadre(db.Model):",
+            "class ZhixuClassSeatPlan(db.Model):",
+        ):
+            self.assertIn(cls_name, models_src)
+
+        app_src = (ROOT / "lq_app.py").read_text(encoding="utf-8")
+        start = app_src.index("def zhixu_class_pets():")
+        end = app_src.index("def zhixu_downloads():", start)
+        block = app_src[start:end]
+        for token in (
+            "if act == 'group_save':",
+            "if act == 'group_delete':",
+            "if act == 'group_points_adjust':",
+            "if act == 'seat_save':",
+            "if act == 'seat_auto_fill':",
+            "if act == 'cadre_assign':",
+            "if act == 'rule_save':",
+            "if act == 'rule_delete':",
+            "'常规班委'",
+            "'检查记录'",
+            "'学习岗位'",
+            "'秩序安全'",
+            "'教室管理'",
+            "'卫生劳动'",
+            "'物品与环境'",
+            "'校本课程课代表'",
+            "'营养餐管理员'",
+        ):
+            self.assertIn(token, block)
+
+        html = (ROOT / "templates" / "zhixu" / "class_pets.html").read_text(encoding="utf-8")
+        for token in (
+            "规则设置",
+            "全部岗位 71",
+            "modalRules",
+            "modalGroup",
+            "modalSeatPick",
+            "modalCadre",
+            "modalCert",
+            "打印 / 保存聘书",
+            "一键排座",
+            "随机排座",
+        ):
+            self.assertIn(token, html)
+
 
 if __name__ == "__main__":
     unittest.main()

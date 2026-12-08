@@ -1377,6 +1377,54 @@ class ZhixuShopOrder(db.Model):
     handled_at = db.Column(db.DateTime)
 
 
+class ZhixuClassGroup(db.Model):
+    __tablename__ = 'zhixu_class_group'
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, index=True, nullable=False)
+    class_id = db.Column(db.Integer, db.ForeignKey('zhixu_class.id'), index=True, nullable=False)
+    name = db.Column(db.String(60), nullable=False)
+    color = db.Column(db.String(24), default='#4f46e5')
+    member_ids_json = db.Column(db.Text, default='[]')
+    sort_order = db.Column(db.Integer, default=0)
+    created_at = db.Column(db.DateTime, default=local_now)
+
+
+class ZhixuClassRule(db.Model):
+    __tablename__ = 'zhixu_class_rule'
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, index=True, nullable=False)
+    class_id = db.Column(db.Integer, db.ForeignKey('zhixu_class.id'), index=True, nullable=False)
+    title = db.Column(db.String(80), nullable=False)
+    delta = db.Column(db.Integer, default=1, nullable=False)
+    category = db.Column(db.String(20), default='positive')
+    icon = db.Column(db.String(16), default='⭐')
+    sort_order = db.Column(db.Integer, default=0)
+    created_at = db.Column(db.DateTime, default=local_now)
+
+
+class ZhixuClassCadre(db.Model):
+    __tablename__ = 'zhixu_class_cadre'
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, index=True, nullable=False)
+    class_id = db.Column(db.Integer, db.ForeignKey('zhixu_class.id'), index=True, nullable=False)
+    role_key = db.Column(db.String(60), nullable=False, index=True)
+    category = db.Column(db.String(30), default='常规班委')
+    student_ids_json = db.Column(db.Text, default='[]')
+    duty_note = db.Column(db.String(240), default='')
+    updated_at = db.Column(db.DateTime, default=local_now)
+
+
+class ZhixuClassSeatPlan(db.Model):
+    __tablename__ = 'zhixu_class_seat_plan'
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, index=True, nullable=False)
+    class_id = db.Column(db.Integer, db.ForeignKey('zhixu_class.id'), index=True, nullable=False, unique=True)
+    rows_count = db.Column(db.Integer, default=6, nullable=False)
+    cols_count = db.Column(db.Integer, default=8, nullable=False)
+    seats_json = db.Column(db.Text, default='{}')
+    updated_at = db.Column(db.DateTime, default=local_now)
+
+
 # ═══════ 知序 AI · 教师教案库 ═══════
 class TeacherLessonPlan(db.Model):
     """Teacher-owned lesson plan content and review status, persisted in MySQL."""

@@ -116,6 +116,17 @@
 .cpg-bigscreen.show{display:flex}
 .cpg-bs-card{background:rgba(255,255,255,.1);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.16);border-radius:20px;padding:18px}
 
+/* Phase 2: Groups, Seats, Cadres, Certificate */
+.cpg-podium-banner{background:linear-gradient(90deg,#e0e7ff,#eef2ff,#e0e7ff);border:1px solid #c7d2fe;color:#3730a3;border-radius:14px;padding:8px 18px;text-align:center;font-weight:800;font-size:13px;max-width:340px;margin:0 auto 14px}
+.cpg-seat-grid{display:grid;gap:10px}
+.cpg-seat-cell{min-height:92px;border-radius:14px;border:1.5px dashed #cbd5e1;background:#fff;padding:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;cursor:pointer;transition:.15s}
+.cpg-seat-cell.filled{border-style:solid;border-color:#e2e8f0;box-shadow:0 2px 8px rgba(15,23,42,.04)}
+.cpg-seat-cell.filled:hover{border-color:#6366f1;transform:translateY(-1px)}
+.cpg-seat-cell.editing{border-color:#6366f1;background:#f5f3ff}
+.cpg-cadre-card{background:#fff;border:1px solid #e2e8f0;border-radius:20px;padding:16px;display:flex;flex-direction:column;min-height:178px;transition:.15s}
+.cpg-cadre-card:hover{border-color:#cbd5e1;box-shadow:0 8px 20px rgba(15,23,42,.05)}
+.cpg-cert-box{background:linear-gradient(145deg,#fffbeb,#fef3c7 52%,#fde68a);border:6px double #b45309;border-radius:20px;padding:28px 24px;text-align:center;color:#78350f}
+
 @media(max-width:768px){.cpg-inner{padding:8px 10px 24px}.cpg-grid{grid-template-columns:repeat(auto-fill,minmax(165px,1fr))}}
 </style>
 {% endblock %}
@@ -163,6 +174,9 @@
         <nav class="cpg-tabs">
           {% for key,label,ico in [
             ('students','学生','bi-people-fill'),
+            ('groups','小组','bi-diagram-3-fill'),
+            ('seats','座次','bi-grid-3x3-gap-fill'),
+            ('cadres','班干部','bi-award-fill'),
             ('pets','宠物周边','bi-stars'),
             ('ranking','排行榜','bi-trophy-fill'),
             ('shop','小卖部','bi-shop'),
@@ -175,6 +189,7 @@
 
         <div class="d-flex flex-wrap align-items-center gap-2">
           <button type="button" class="cpg-tool-btn" onclick="cpgOpenModal('modalRoster')"><i class="bi bi-person-lines-fill"></i> 学生花名册</button>
+          <button type="button" class="cpg-tool-btn" onclick="cpgOpenModal('modalRules')"><i class="bi bi-sliders"></i> 规则设置</button>
           <button type="button" class="cpg-tool-btn" onclick="cpgRandomPets()"><i class="bi bi-shuffle"></i> 一键随机选宠</button>
           <button type="button" class="cpg-tool-btn primary" onclick="cpgOpenModal('modalStudentAdd')"><i class="bi bi-person-plus-fill"></i> 新增学生</button>
         </div>
@@ -191,15 +206,13 @@
       </div>
 
     {% elif tab=='students' %}
-      {# ── 课堂极速评价预设条 ── #}
+      {# ── 课堂极速评价预设条（同步自规则设置）── #}
       <div class="cpg-fast-bar" id="cpgFastBar">
-        <span class="fw-bold small" style="color:#c2410c">⚡ 极速点名加分（选好预设后直接点学生卡片即刻生效）：</span>
-        <button type="button" class="cpg-preset-chip active" data-title="积极发言" data-delta="2" onclick="cpgPickFastPreset(this)">积极发言 +2</button>
-        <button type="button" class="cpg-preset-chip" data-title="认真听讲" data-delta="1" onclick="cpgPickFastPreset(this)">认真听讲 +1</button>
-        <button type="button" class="cpg-preset-chip" data-title="作业优秀" data-delta="3" onclick="cpgPickFastPreset(this)">作业优秀 +3</button>
-        <button type="button" class="cpg-preset-chip" data-title="乐于助人" data-delta="2" onclick="cpgPickFastPreset(this)">乐于助人 +2</button>
-        <button type="button" class="cpg-preset-chip" data-title="课堂进步" data-delta="5" onclick="cpgPickFastPreset(this)">课堂进步 +5</button>
-        <button type="button" class="cpg-preset-chip" data-title="课堂提醒" data-delta="-1" onclick="cpgPickFastPreset(this)">课堂提醒 -1</button>
+        <span class="fw-bold small" style="color:#c2410c">⚡ 极速点名加分（选好规则后直接点学生卡片即刻生效）：</span>
+        {% for rl in class_rules %}
+          <button type="button" class="cpg-preset-chip {% if loop.first %}active{% endif %}" data-title="{{ rl.title|e }}" data-delta="{{ rl.delta }}" onclick="cpgPickFastPreset(this)">{{ rl.icon }} {{ rl.title }} {{ '+' if rl.delta>0 else '' }}{{ rl.delta }}</button>
+        {% endfor %}
+        <button type="button" class="cpg-tool-btn ms-auto" onclick="cpgOpenModal('modalRules')">⚙ 管理规则</button>
       </div>
 
       {# ── 学生子工具栏 ── #}
@@ -282,6 +295,148 @@
           <button type="button" class="cpg-tool-btn primary px-4 py-2" style="height:auto" onclick="cpgOpenModal('modalStudentAdd')">＋ 批量添加学生</button>
         </div>
       {% endif %}
+
+    {% elif tab=='groups' %}
+      {# ── 小组视图 ── #}
+      <div class="cpg-subbar">
+        <div>
+          <h4 class="fw-bold mb-0">🤝 {{ selected.name }} · 班级小组</h4>
+          <div class="small text-secondary">共 {{ class_groups|length }} 个小组 · 支持一键全组加减分，自动生成可撤回评价流水</div>
+        </div>
+        <button type="button" class="cpg-tool-btn primary" onclick="cpgOpenGroupModal(null)">＋ 新建小组</button>
+      </div>
+      {% if class_groups %}
+        <div class="row g-3">
+          {% for g in class_groups %}
+            <div class="col-12 col-md-6 col-xl-4">
+              <div class="cpg-card h-100" style="border-top:4px solid {{ g.row.color or '#4f46e5' }}">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <div>
+                    <h5 class="fw-bold mb-0">{{ g.row.name }}</h5>
+                    <div class="small text-secondary">{{ g.members|length }} 名成员</div>
+                  </div>
+                  <span class="cpg-pts-pill">⭐ 总计 {{ g.total_points }} 分</span>
+                </div>
+                <div class="d-flex flex-wrap gap-2 my-2">
+                  {% for m in g.members %}
+                    {% set mp = pet_info_map[m.id] %}
+                    <span class="badge rounded-pill text-bg-light border d-inline-flex align-items-center gap-1 py-1 px-2 text-dark">
+                      {% if mp.img_url %}<img src="{{ mp.img_url }}" alt="" style="width:18px;height:18px;object-fit:contain">{% else %}🥚{% endif %}
+                      {{ m.name }} <span class="text-warning-emphasis">{{ m.points or 0 }}</span>
+                    </span>
+                  {% else %}
+                    <span class="small text-secondary">暂无成员，点击「编辑成员」添加</span>
+                  {% endfor %}
+                </div>
+                <div class="cpg-card-actions mt-auto pt-2">
+                  <button type="button" class="cpg-act-btn plus" onclick="cpgGroupScore({{ g.row.id }}, '{{ g.row.name|e }}', 2)">＋ 全组加分</button>
+                  <button type="button" class="cpg-act-btn minus" onclick="cpgGroupScore({{ g.row.id }}, '{{ g.row.name|e }}', -1)">－ 全组扣分</button>
+                  <button type="button" class="cpg-act-btn eval" data-group="{{ {'id':g.row.id,'name':g.row.name,'color':g.row.color or '#4f46e5','member_ids':g.member_ids}|tojson|forceescape }}" onclick="cpgOpenGroupModal(JSON.parse(this.dataset.group))">编辑</button>
+                  <button type="button" class="cpg-act-btn" style="flex:0 0 auto;padding:6px 10px;color:#dc2626" onclick="if(confirm('确认删除小组「{{ g.row.name|e }}」？'))cpgPost({act:'group_delete',group_id:{{ g.row.id }}})">删</button>
+                </div>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="cpg-panel text-center py-5">
+          <div style="font-size:52px">🧩</div>
+          <h4 class="fw-bold mt-2">尚未创建分组方案</h4>
+          <p class="text-secondary mb-3">创建学习小组后，可在课堂中一键为全组加减分，激发小组合作动力。</p>
+          <button type="button" class="cpg-tool-btn primary px-4 py-2" style="height:auto" onclick="cpgOpenModal('modalGroup')">＋ 去配置分组</button>
+        </div>
+      {% endif %}
+
+    {% elif tab=='seats' %}
+      {# ── 可视化座次视图 ── #}
+      <div class="cpg-subbar">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <h4 class="fw-bold mb-0 me-2">🪑 {{ selected.name }} · 教室座次表</h4>
+          <span class="small text-secondary">{{ seat_plan.rows_count }} 行 × {{ seat_plan.cols_count }} 列 · 已入座 {{ seat_plan.seats|length }}/{{ students|length }} 人</span>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <label class="small d-inline-flex align-items-center gap-1">行<input type="number" id="seatRows" class="form-control form-control-sm" style="width:58px" value="{{ seat_plan.rows_count }}" min="3" max="10"></label>
+          <label class="small d-inline-flex align-items-center gap-1">列<input type="number" id="seatCols" class="form-control form-control-sm" style="width:58px" value="{{ seat_plan.cols_count }}" min="3" max="12"></label>
+          <button type="button" class="cpg-tool-btn" id="btnSeatEdit" onclick="cpgToggleSeatEdit()">✏ 编辑座位</button>
+          <button type="button" class="cpg-tool-btn" onclick="cpgAutoSeat(false)">📋 一键排座</button>
+          <button type="button" class="cpg-tool-btn" onclick="cpgAutoSeat(true)">🎲 随机排座</button>
+          <button type="button" class="cpg-tool-btn primary" id="btnSeatSave" style="display:none" onclick="cpgSaveSeats()">💾 保存座位表</button>
+        </div>
+      </div>
+      <div class="cpg-panel">
+        <div class="cpg-podium-banner">🏫 讲台 / 黑板方向（点击已入座学生可直接评价，点「编辑座位」调整排座）</div>
+        <div class="cpg-seat-grid" id="cpgSeatGrid" style="grid-template-columns:repeat({{ seat_plan.cols_count }},minmax(96px,1fr))">
+          {% for r in range(seat_plan.rows_count) %}
+            {% for c in range(seat_plan.cols_count) %}
+              {% set sk = r ~ '-' ~ c %}
+              {% set sid = seat_plan.seats.get(sk) %}
+              {% set stu = student_map.get(sid) if sid else None %}
+              <div class="cpg-seat-cell {{ 'filled' if stu else '' }}" data-key="{{ sk }}" data-sid="{{ sid or '' }}" onclick="cpgSeatClick(this)">
+                {% if stu %}
+                  {% set sp = pet_info_map[stu.id] %}
+                  {% if sp.img_url %}<img src="{{ sp.img_url }}" alt="" class="cpg-seat-pet" style="width:38px;height:38px;object-fit:contain">{% else %}<span class="cpg-seat-pet">🥚</span>{% endif %}
+                  <div class="fw-bold small mt-1">{{ stu.name }}</div>
+                  <div class="text-warning-emphasis" style="font-size:11px;font-weight:700">⭐ {{ stu.points or 0 }}</div>
+                {% else %}
+                  <span class="small text-secondary">{{ r+1 }}-{{ c+1 }} 空位</span>
+                {% endif %}
+              </div>
+            {% endfor %}
+          {% endfor %}
+        </div>
+      </div>
+
+    {% elif tab=='cadres' %}
+      {# ── 班干部视图（71 标准岗位 × 7 大分类 + 电子聘书）── #}
+      <div class="cpg-subbar">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <h4 class="fw-bold mb-0 me-1">🎖 班干部 · 71 岗位库</h4>
+          <input type="search" class="cpg-search" style="min-width:160px" placeholder="🔍 搜岗位名称…" oninput="cpgFilterCadreSearch(this.value)">
+        </div>
+        <div class="d-flex flex-wrap gap-1" id="cpgCadreCats">
+          <button type="button" class="cpg-tool-btn primary" onclick="cpgFilterCadreCat('all', this)">全部岗位 71</button>
+          {% for cat, roles in cadre_catalog %}
+            <button type="button" class="cpg-tool-btn" onclick="cpgFilterCadreCat('{{ cat }}', this)">{{ cat }} {{ roles|length }}</button>
+          {% endfor %}
+        </div>
+      </div>
+      <div class="row g-3" id="cpgCadreGrid">
+        {% for cat, roles in cadre_catalog %}
+          {% for role_name in roles %}
+            {% set assigned = cadre_map.get(role_name) %}
+            <div class="col-12 col-sm-6 col-lg-4 col-xl-3 cpg-cadre-item" data-cat="{{ cat }}" data-role="{{ role_name }}">
+              <article class="cpg-cadre-card">
+                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                  <h5 class="fw-bold mb-0 fs-6">{{ role_name }}</h5>
+                  <span class="badge text-bg-light border text-secondary">{{ cat }}</span>
+                </div>
+                <div class="flex-grow-1 my-1">
+                  {% if assigned and assigned.students %}
+                    <div class="d-flex flex-wrap gap-1 mb-2">
+                      {% for st in assigned.students %}
+                        <span class="badge rounded-pill text-bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 px-2 py-1">{{ st.name }}</span>
+                      {% endfor %}
+                    </div>
+                    {% if assigned.duty_note %}<div class="small text-secondary">{{ assigned.duty_note }}</div>{% endif %}
+                  {% else %}
+                    <div class="small text-secondary py-2">安排人员 · 邀请一位小帮手加入吧</div>
+                  {% endif %}
+                </div>
+                <div class="d-flex gap-2 mt-2">
+                  <button type="button" class="cpg-act-btn eval"
+                          data-role="{{ role_name }}" data-cat="{{ cat }}"
+                          data-sids="{{ (assigned.student_ids if assigned else [])|tojson|forceescape }}"
+                          data-note="{{ (assigned.duty_note if assigned else '')|e }}"
+                          onclick="cpgOpenCadreModal(this)">设置任职人员</button>
+                  {% if assigned and assigned.students %}
+                    <button type="button" class="cpg-act-btn" style="flex:0 0 auto;padding:6px 10px" onclick="cpgOpenCert('{{ role_name|e }}', '{{ assigned.students|map(attribute='name')|join('、')|e }}')">📜 聘书</button>
+                  {% endif %}
+                </div>
+              </article>
+            </div>
+          {% endfor %}
+        {% endfor %}
+      </div>
 
     {% elif tab=='pets' %}
       {# ── 宠物周边 / 26种 8阶图鉴 ── #}
@@ -697,8 +852,8 @@
   <div class="modal-body">
     <input type="hidden" id="evalStuId">
     <div class="d-flex flex-wrap gap-1 mb-3">
-      {% for t,d in [('积极回答问题',2),('作业书写工整',3),('主动帮助同学',2),('早读声音洪亮',2),('卫生值日认真',2),('课堂纪律提醒',-1),('未按时交作业',-2)] %}
-        <button type="button" class="btn btn-sm {{ 'btn-outline-success' if d>0 else 'btn-outline-danger' }} rounded-pill" onclick="cpgFillEval('{{ t }}', {{ d }})">{{ t }} {{ '+' if d>0 else '' }}{{ d }}</button>
+      {% for rl in class_rules %}
+        <button type="button" class="btn btn-sm {{ 'btn-outline-success' if rl.delta>0 else 'btn-outline-danger' }} rounded-pill" onclick="cpgFillEval('{{ rl.title|e }}', {{ rl.delta }})">{{ rl.icon }} {{ rl.title }} {{ '+' if rl.delta>0 else '' }}{{ rl.delta }}</button>
       {% endfor %}
     </div>
     <div class="row g-2 mb-2">
@@ -783,6 +938,109 @@
   <div class="modal-footer border-0 pt-0">
     <button type="button" class="btn btn-light" data-bs-dismiss="modal">取消</button>
     <button type="button" class="btn btn-primary" onclick="cpgSubmitRedeem()">确认兑换</button>
+  </div>
+</div></div></div>
+
+{# 11. 规则设置 Modal #}
+<div class="modal fade" id="modalRules" tabindex="-1"><div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable"><div class="modal-content rounded-4">
+  <div class="modal-header">
+    <div><h5 class="modal-title fw-bold mb-0">⚙ {{ selected.name }} · 评价规则设置</h5><div class="small text-secondary">自定义加分与提醒规则，自动同步到「写评价」与「课堂极速评价」</div></div>
+    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+  </div>
+  <div class="modal-body">
+    <div class="row g-2 align-items-end mb-3 p-3 rounded-3 bg-light">
+      <div class="col-2"><label class="form-label small fw-bold">图标</label><input type="text" class="form-control form-control-sm" id="ruleIcon" value="⭐"></div>
+      <div class="col-5"><label class="form-label small fw-bold">规则名称</label><input type="text" class="form-control form-control-sm" id="ruleTitle" placeholder="例如：小组展示优秀"></div>
+      <div class="col-3"><label class="form-label small fw-bold">分值（正/负）</label><input type="number" class="form-control form-control-sm" id="ruleDelta" value="2" min="-100" max="100"></div>
+      <div class="col-2"><button type="button" class="btn btn-sm btn-primary w-100" onclick="cpgAddRule()">添加</button></div>
+    </div>
+    <div class="list-group">
+      {% for rl in class_rules %}
+        <div class="list-group-item d-flex justify-content-between align-items-center">
+          <div><span class="me-2">{{ rl.icon }}</span><strong>{{ rl.title }}</strong> <span class="badge {{ 'text-bg-success' if rl.delta>0 else 'text-bg-danger' }} ms-1">{{ '+' if rl.delta>0 else '' }}{{ rl.delta }} 分</span></div>
+          <button type="button" class="btn btn-sm btn-outline-danger py-0" onclick="if(confirm('删除规则「{{ rl.title|e }}」？'))cpgPost({act:'rule_delete',rule_id:{{ rl.id }}})">删除</button>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</div></div></div>
+
+{# 12. 新建/编辑小组 Modal #}
+<div class="modal fade" id="modalGroup" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content rounded-4">
+  <div class="modal-header border-0 pb-0"><h5 class="modal-title fw-bold" id="groupModalTitle">🤝 配置学习小组</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body">
+    <input type="hidden" id="grpId">
+    <div class="row g-2 mb-3">
+      <div class="col-9"><label class="form-label small fw-bold">小组名称</label><input type="text" class="form-control" id="grpName" placeholder="例如：星辰一组"></div>
+      <div class="col-3"><label class="form-label small fw-bold">主题色</label><input type="color" class="form-control form-control-color w-100" id="grpColor" value="#4f46e5"></div>
+    </div>
+    <label class="form-label small fw-bold">勾选小组成员</label>
+    <div class="border rounded-3 p-2" style="max-height:220px;overflow-y:auto" id="grpMemberList">
+      {% for s in students %}
+        <label class="d-inline-flex align-items-center gap-1 me-3 mb-2 small" style="cursor:pointer"><input type="checkbox" class="grp-mem-chk" value="{{ s.id }}"> {{ s.name }}</label>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="modal-footer border-0 pt-0">
+    <button type="button" class="btn btn-light" data-bs-dismiss="modal">取消</button>
+    <button type="button" class="btn btn-primary" onclick="cpgSubmitGroup()">保存小组</button>
+  </div>
+</div></div></div>
+
+{# 13. 座位选人 Modal #}
+<div class="modal fade" id="modalSeatPick" tabindex="-1"><div class="modal-dialog modal-dialog-centered modal-sm"><div class="modal-content rounded-4">
+  <div class="modal-header border-0 pb-0"><h5 class="modal-title fw-bold">🪑 安排座位 <span id="seatPickLabel"></span></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body">
+    <input type="hidden" id="seatPickKey">
+    <label class="form-label small fw-bold">选择入座学生</label>
+    <select class="form-select" id="seatPickStudent">
+      <option value="">（设为空位）</option>
+      {% for s in students %}<option value="{{ s.id }}">{{ s.name }}{% if s.student_no %} ({{ s.student_no }}){% endif %}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="modal-footer border-0 pt-0">
+    <button type="button" class="btn btn-light" data-bs-dismiss="modal">取消</button>
+    <button type="button" class="btn btn-primary" onclick="cpgApplySeatPick()">确定</button>
+  </div>
+</div></div></div>
+
+{# 14. 班干部任职人员设置 Modal #}
+<div class="modal fade" id="modalCadre" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content rounded-4">
+  <div class="modal-header border-0 pb-0"><h5 class="modal-title fw-bold">🎖 设置任职人员 · <span id="cadreRoleTitle"></span></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body">
+    <input type="hidden" id="cadreRoleKey">
+    <input type="hidden" id="cadreRoleCat">
+    <label class="form-label small fw-bold">勾选任职学生（可多选）</label>
+    <div class="border rounded-3 p-2 mb-3" style="max-height:200px;overflow-y:auto" id="cadreStuList">
+      {% for s in students %}
+        <label class="d-inline-flex align-items-center gap-1 me-3 mb-2 small" style="cursor:pointer"><input type="checkbox" class="cadre-stu-chk" value="{{ s.id }}"> {{ s.name }}</label>
+      {% endfor %}
+    </div>
+    <label class="form-label small fw-bold">岗位职责说明（可选）</label>
+    <input type="text" class="form-control" id="cadreDutyNote" placeholder="例如：协助老师收发作业、维护班级秩序">
+  </div>
+  <div class="modal-footer border-0 pt-0">
+    <button type="button" class="btn btn-light" data-bs-dismiss="modal">取消</button>
+    <button type="button" class="btn btn-primary" onclick="cpgSubmitCadre()">保存任职</button>
+  </div>
+</div></div></div>
+
+{# 15. 电子聘书 Modal #}
+<div class="modal fade" id="modalCert" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content rounded-4 p-3">
+  <div class="cpg-cert-box">
+    <div class="small fw-bold tracking-widest mb-1">ZHIXU AI · CLASS APPOINTMENT</div>
+    <h2 class="fw-bold mb-3" style="letter-spacing:6px">聘 书</h2>
+    <p class="fs-5 mb-2">兹聘任 <strong class="text-decoration-underline" id="certStuNames"></strong> 同学</p>
+    <p class="fs-5 mb-3">担任 <strong>{{ selected.name }}</strong> <span class="badge text-bg-danger fs-6 px-3 py-2" id="certRoleName"></span> 一职</p>
+    <p class="small mb-4">希望你认真履职、团结同学、热爱集体，与你的宠物伙伴共同成长！</p>
+    <div class="d-flex justify-content-between small fw-bold px-3">
+      <span>发证班级：{{ selected.name }}</span>
+      <span id="certDate"></span>
+    </div>
+  </div>
+  <div class="d-flex justify-content-end gap-2 mt-3">
+    <button type="button" class="btn btn-light" data-bs-dismiss="modal">关闭</button>
+    <button type="button" class="btn btn-warning fw-bold" onclick="window.print()">🖨 打印 / 保存聘书</button>
   </div>
 </div></div></div>
 {% endif %}
@@ -1153,6 +1411,143 @@ function cpgToggleBigScreen(show) {
   } else {
     clearInterval(el._tm);
   }
+}
+
+/* ── Phase 2 JS: Rules, Groups, Seats, Cadres ── */
+function cpgAddRule() {
+  const title = document.getElementById('ruleTitle').value.trim();
+  const delta = Number(document.getElementById('ruleDelta').value);
+  const icon = document.getElementById('ruleIcon').value.trim() || (delta > 0 ? '⭐' : '⚠');
+  if (!title || !delta) return cpgToast('请填写规则名称和非零分值', true);
+  cpgPost({ act: 'rule_save', class_id: CPG_CLASS_ID, title, delta, icon });
+}
+
+function cpgOpenGroupModal(grp) {
+  document.getElementById('groupModalTitle').textContent = grp ? '✏ 编辑学习小组' : '🤝 新建学习小组';
+  document.getElementById('grpId').value = grp ? grp.id : '';
+  document.getElementById('grpName').value = grp ? grp.name : '';
+  document.getElementById('grpColor').value = grp ? grp.color : '#4f46e5';
+  const set = new Set((grp && grp.member_ids) || []);
+  document.querySelectorAll('.grp-mem-chk').forEach(chk => { chk.checked = set.has(Number(chk.value)); });
+  cpgOpenModal('modalGroup');
+}
+
+function cpgSubmitGroup() {
+  const id = Number(document.getElementById('grpId').value || 0);
+  const name = document.getElementById('grpName').value.trim();
+  const color = document.getElementById('grpColor').value;
+  const member_ids = [...document.querySelectorAll('.grp-mem-chk:checked')].map(x => Number(x.value));
+  if (!name) return cpgToast('请填写小组名称', true);
+  cpgPost({ act: 'group_save', class_id: CPG_CLASS_ID, group_id: id, name, color, member_ids });
+}
+
+function cpgGroupScore(gid, gname, delta) {
+  if (!confirm('确认为「' + gname + '」全体成员调整 ' + (delta > 0 ? '+' : '') + delta + ' 积分？')) return;
+  cpgPost({ act: 'group_points_adjust', group_id: gid, delta, title: delta > 0 ? '小组合作优秀' : '小组纪律提醒' }, { onSuccess: () => cpgBeep(delta > 0) });
+}
+
+let cpgSeatEditing = false;
+const cpgSeatDraft = {{ seat_plan.seats|tojson if selected else '{}' }};
+const cpgStuNames = { {% for s in students %}{{ s.id }}: {{ s.name|tojson }},{% endfor %} };
+
+function cpgToggleSeatEdit() {
+  cpgSeatEditing = !cpgSeatEditing;
+  document.getElementById('btnSeatEdit')?.classList.toggle('primary', cpgSeatEditing);
+  const saveBtn = document.getElementById('btnSeatSave');
+  if (saveBtn) saveBtn.style.display = cpgSeatEditing ? '' : 'none';
+  document.querySelectorAll('.cpg-seat-cell').forEach(c => c.classList.toggle('editing', cpgSeatEditing));
+  cpgToast(cpgSeatEditing ? '已进入编辑模式：点任意座位安排学生，完成后点「保存座位表」' : '已退出编辑模式', false);
+}
+
+function cpgSeatClick(cell) {
+  const key = cell.dataset.key;
+  const sid = Number(cell.dataset.sid || 0);
+  if (!cpgSeatEditing) {
+    if (sid && cpgStuNames[sid]) cpgOpenEvalModal(sid, cpgStuNames[sid]);
+    return;
+  }
+  document.getElementById('seatPickKey').value = key;
+  document.getElementById('seatPickLabel').textContent = key;
+  document.getElementById('seatPickStudent').value = cpgSeatDraft[key] ? String(cpgSeatDraft[key]) : '';
+  cpgOpenModal('modalSeatPick');
+}
+
+function cpgApplySeatPick() {
+  const key = document.getElementById('seatPickKey').value;
+  const sid = Number(document.getElementById('seatPickStudent').value || 0);
+  if (sid) {
+    Object.keys(cpgSeatDraft).forEach(k => { if (cpgSeatDraft[k] === sid) delete cpgSeatDraft[k]; });
+    cpgSeatDraft[key] = sid;
+  } else {
+    delete cpgSeatDraft[key];
+  }
+  document.querySelectorAll('.cpg-seat-cell').forEach(cell => {
+    const k = cell.dataset.key;
+    const id = cpgSeatDraft[k] || 0;
+    cell.dataset.sid = id ? String(id) : '';
+    cell.classList.toggle('filled', !!id);
+    cell.innerHTML = id
+      ? ('<div class="fw-bold small">' + (cpgStuNames[id] || '') + '</div><div class="small text-primary">已安排（待保存）</div>')
+      : ('<span class="small text-secondary">' + k + ' 空位</span>');
+  });
+  bootstrap.Modal.getInstance(document.getElementById('modalSeatPick'))?.hide();
+}
+
+function cpgSaveSeats() {
+  const rows_count = Number(document.getElementById('seatRows').value || 6);
+  const cols_count = Number(document.getElementById('seatCols').value || 8);
+  cpgPost({ act: 'seat_save', class_id: CPG_CLASS_ID, rows_count, cols_count, seats: cpgSeatDraft });
+}
+
+function cpgAutoSeat(shuffle) {
+  const rows_count = Number(document.getElementById('seatRows').value || 6);
+  const cols_count = Number(document.getElementById('seatCols').value || 8);
+  if (!confirm(shuffle ? '确认随机重新排座？' : '确认按学号/姓名一键顺序排座？')) return;
+  cpgPost({ act: 'seat_auto_fill', class_id: CPG_CLASS_ID, rows_count, cols_count, shuffle });
+}
+
+let cpgActiveCadreCat = 'all';
+function cpgFilterCadreCat(cat, btn) {
+  cpgActiveCadreCat = cat;
+  document.querySelectorAll('#cpgCadreCats .cpg-tool-btn').forEach(b => b.classList.remove('primary'));
+  btn.classList.add('primary');
+  document.querySelectorAll('.cpg-cadre-item').forEach(el => {
+    el.style.display = (cat === 'all' || el.dataset.cat === cat) ? '' : 'none';
+  });
+}
+
+function cpgFilterCadreSearch(q) {
+  const kw = String(q || '').trim().toLowerCase();
+  document.querySelectorAll('.cpg-cadre-item').forEach(el => {
+    const catOk = cpgActiveCadreCat === 'all' || el.dataset.cat === cpgActiveCadreCat;
+    const kwOk = !kw || (el.dataset.role || '').toLowerCase().includes(kw);
+    el.style.display = (catOk && kwOk) ? '' : 'none';
+  });
+}
+
+function cpgOpenCadreModal(btn) {
+  document.getElementById('cadreRoleTitle').textContent = btn.dataset.role;
+  document.getElementById('cadreRoleKey').value = btn.dataset.role;
+  document.getElementById('cadreRoleCat').value = btn.dataset.cat;
+  document.getElementById('cadreDutyNote').value = btn.dataset.note || '';
+  const set = new Set(JSON.parse(btn.dataset.sids || '[]').map(Number));
+  document.querySelectorAll('.cadre-stu-chk').forEach(chk => { chk.checked = set.has(Number(chk.value)); });
+  cpgOpenModal('modalCadre');
+}
+
+function cpgSubmitCadre() {
+  const role_key = document.getElementById('cadreRoleKey').value;
+  const category = document.getElementById('cadreRoleCat').value;
+  const duty_note = document.getElementById('cadreDutyNote').value.trim();
+  const student_ids = [...document.querySelectorAll('.cadre-stu-chk:checked')].map(x => Number(x.value));
+  cpgPost({ act: 'cadre_assign', class_id: CPG_CLASS_ID, role_key, category, duty_note, student_ids });
+}
+
+function cpgOpenCert(roleName, stuNames) {
+  document.getElementById('certRoleName').textContent = roleName;
+  document.getElementById('certStuNames').textContent = stuNames;
+  document.getElementById('certDate').textContent = new Date().toLocaleDateString('zh-CN');
+  cpgOpenModal('modalCert');
 }
 
 /* Restore saved preferences */
