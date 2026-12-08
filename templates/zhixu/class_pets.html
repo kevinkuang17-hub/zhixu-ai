@@ -29,6 +29,30 @@
 .cpg-tool-btn.primary:hover{background:#0d8a6b;color:#fff}
 .cpg-tool-btn.warm{background:#f97316;color:#fff;border-color:#f97316}
 .cpg-tool-btn.warm:hover{background:#ea580c;color:#fff}
+.cpg-tool-btn.purple{background:linear-gradient(90deg,#8b5cf6,#7c3aed);color:#fff;border-color:transparent}
+.cpg-tool-btn.purple:hover{filter:brightness(1.06);color:#fff}
+
+/* 1:1 OurTeacher Row 2 Pastel Feature Pills */
+.cpg-pill-bar{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+.cpg-pill{display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 12px;border-radius:9999px;font-size:12px;font-weight:700;border:1px solid transparent;cursor:pointer;transition:.15s;white-space:nowrap;text-decoration:none}
+.cpg-pill:hover{transform:translateY(-1px);filter:brightness(.97)}
+.cpg-pill.teal{background:#0f9d7a;color:#fff}
+.cpg-pill.sky{background:#e0f2fe;color:#0369a1;border-color:#bae6fd}
+.cpg-pill.peach{background:#ffedd5;color:#c2410c;border-color:#fed7aa}
+.cpg-pill.lavender{background:#f3e8ff;color:#7e22ce;border-color:#e9d5ff}
+.cpg-pill.rose{background:#ffe4e6;color:#be123c;border-color:#fecdd3}
+.cpg-pill.amber{background:#fef3c7;color:#b45309;border-color:#fde68a}
+.cpg-pill.indigo{background:#e0e7ff;color:#4338ca;border-color:#c7d2fe}
+.cpg-pill.mint{background:#dcfce7;color:#15803d;border-color:#bbf7d0}
+.cpg-pill.gold{background:#fef9c3;color:#a16207;border-color:#fde047}
+.cpg-pill.slate{background:#dbeafe;color:#1d4ed8;border-color:#bfdbfe}
+.cpg-pill.orchid{background:#fae8ff;color:#a21caf;border-color:#f5d0fe}
+.cpg-pill.blue{background:#eff6ff;color:#1e40af;border-color:#bfdbfe}
+.cpg-pill.coral{background:#fee2e2;color:#b91c1c;border-color:#fecaca}
+
+/* Screen Lock Overlay */
+.cpg-lock-overlay{position:fixed;inset:0;z-index:2200;display:none;flex-direction:column;align-items:center;justify-content:center;background:rgba(15,23,42,.82);backdrop-filter:blur(10px);color:#fff;text-align:center;padding:24px}
+.cpg-lock-overlay.show{display:flex}
 
 /* Main View Tabs (clean OurTeacher inline tabs) */
 .cpg-tabs{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
@@ -244,9 +268,9 @@
   <div class="cpg-glow cpg-glow-bl"></div>
   <div class="cpg-inner">
 
-    {# ── 顶部 3 行极简控制栏（1:1 复刻 OurTeacher 结构层次）── #}
+    {# ── 顶部 3 行 1:1 OurTeacher 彩色胶囊控制栏 ── #}
     <header class="cpg-header">
-      {# 第 1 行：切换班级 + 模式切换 + 班务大屏 | 右侧工具 #}
+      {# 第 1 行：切换班级 + 常规/极速评价 + 班务大屏 | 右侧刷新/喊话/桌面端/锁定/音效/全屏 #}
       <div class="cpg-row">
         <div class="cpg-class-wrap">
           <span class="cpg-class-badge">切换班级</span>
@@ -271,27 +295,38 @@
         {% endif %}
 
         <div class="ms-auto d-flex flex-wrap align-items-center gap-2">
-          <a class="cpg-util-btn" href="{{ url_for('lqf_pet') }}" title="切换到孩子电脑端打卡开锁与家庭宠物升级">🏡 家庭打卡宠物</a>
-          <a class="cpg-util-btn" href="{{ url_for('download_center') }}" title="下载 Windows 电脑学习助手">💻 电脑端</a>
-          <button type="button" class="cpg-util-btn" onclick="location.reload()">↻ 刷新</button>
+          <button type="button" class="cpg-util-btn" onclick="location.reload()">↻ 刷新页面</button>
+          {% if selected %}
+            <button type="button" class="cpg-util-btn" onclick="cpgOpenModal('modalShoutout')">📢 开启喊话</button>
+          {% endif %}
+          <a class="cpg-util-btn" href="{{ url_for('download_center') }}" title="下载 Windows 电脑学习助手">⬇ 下载桌面端</a>
+          <button type="button" class="cpg-util-btn" style="background:#fff1f2;color:#be123c" onclick="cpgToggleScreenLock(true)">🔒 锁定</button>
           <button type="button" class="cpg-util-btn" id="btnSoundToggle" onclick="cpgToggleSound()">🔊 音效</button>
           <button type="button" class="cpg-util-btn" onclick="cpgToggleFullscreen()">⛶ 全屏</button>
         </div>
       </div>
 
       {% if selected %}
-      {# 第 2 行：OurTeacher 同款柔色胶囊快捷工具栏 #}
+      {# 第 2 行：OurTeacher 13 枚彩色柔光胶囊功能条 #}
       <div class="cpg-row">
-        <button type="button" class="cpg-tool-btn primary" onclick="cpgOpenModal('modalRoster')"><i class="bi bi-person-lines-fill"></i> 学生花名册</button>
-        <button type="button" class="cpg-tool-btn" style="background:#fffbeb;border-color:#fde68a;color:#b45309" onclick="cpgOpenModal('modalRules')"><i class="bi bi-sliders"></i> 规则设置</button>
-        <button type="button" class="cpg-tool-btn" style="background:#fff1f2;border-color:#fecdd3;color:#be123c" onclick="cpgOpenToolkit('pk')">⚔ 宠物PK</button>
-        <button type="button" class="cpg-tool-btn" style="background:#f0f9ff;border-color:#bae6fd;color:#0369a1" onclick="cpgOpenToolkit('roll')">🎲 课堂互动工具</button>
-        <button type="button" class="cpg-tool-btn" style="background:#faf5ff;border-color:#e9d5ff;color:#7e22ce" onclick="cpgOpenAiStudio()">✨ AI 宠物工坊</button>
-        <button type="button" class="cpg-tool-btn" onclick="cpgRandomPets()"><i class="bi bi-shuffle"></i> 一键随机选宠</button>
-        <button type="button" class="cpg-tool-btn warm ms-auto" onclick="cpgOpenModal('modalStudentAdd')"><i class="bi bi-person-plus-fill"></i> 新增学生</button>
+        <div class="cpg-pill-bar">
+          <button type="button" class="cpg-pill teal" onclick="cpgOpenModal('modalRoster')"><i class="bi bi-person-lines-fill"></i> 学生花名册</button>
+          <button type="button" class="cpg-pill sky" onclick="cpgOpenInviteModal('teacher')"><i class="bi bi-person-plus"></i> 邀请教师</button>
+          <button type="button" class="cpg-pill peach" onclick="cpgOpenInviteModal('parent')"><i class="bi bi-share"></i> 邀请家长</button>
+          <button type="button" class="cpg-pill lavender" onclick="cpgOpenModal('modalRules')"><i class="bi bi-sliders"></i> 规则设置</button>
+          <button type="button" class="cpg-pill rose" onclick="cpgOpenToolkit('pk')">⚔ 宠物PK</button>
+          <button type="button" class="cpg-pill amber" onclick="cpgOpenToolkit('roll')">🎲 课堂互动工具</button>
+          <button type="button" class="cpg-pill indigo" onclick="cpgOpenModal('modalEssayBatch')">✍ 批量改作文</button>
+          <button type="button" class="cpg-pill mint" onclick="cpgOpenModal('modalCommonForms')">📋 常用表格</button>
+          <button type="button" class="cpg-pill gold" onclick="cpgOpenModal('modalTeacherBox')">🧰 教师百宝箱</button>
+          <button type="button" class="cpg-pill slate" onclick="cpgOpenModal('modalHomeworkStat')">📚 作业统计</button>
+          <a class="cpg-pill orchid" href="{{ url_for('lqf_pet') }}">🚩 打卡闯关</a>
+          <button type="button" class="cpg-pill blue" onclick="cpgOpenModal('modalScorePublish')">📊 发成绩</button>
+          <button type="button" class="cpg-pill coral" onclick="cpgOpenModal('modalMobileView')">📱 掌上查班</button>
+        </div>
       </div>
 
-      {# 第 3 行：左侧主视图标签 + 行内搜索 | 右侧业务功能标签 #}
+      {# 第 3 行：左侧主视图 + 搜索 + 排序 + 紫色投票 | 右侧宠物周边/排行榜/小卖部/评价记录/撤回/快捷操作/批量操作 #}
       <div class="cpg-row justify-content-between">
         <div class="d-flex flex-wrap align-items-center gap-2">
           <nav class="cpg-tabs">
@@ -299,29 +334,55 @@
               ('students','学生','bi-people-fill'),
               ('groups','小组','bi-diagram-3-fill'),
               ('seats','座次','bi-grid-3x3-gap-fill'),
-              ('cadres','班干部','bi-award-fill'),
-              ('polls','投票','bi-bar-chart-fill')
+              ('cadres','班干部','bi-award-fill')
             ] %}
               <a class="cpg-tab {% if tab==key %}active{% endif %}" href="?class_id={{ selected.id }}&tab={{ key }}"><i class="bi {{ ico }}"></i>{{ label }}</a>
             {% endfor %}
           </nav>
           {% if tab=='students' %}
-            <input type="search" class="cpg-search" id="cpgStudentSearch" style="min-width:170px;height:32px;font-size:12.5px" placeholder="🔍 搜索学生…" oninput="cpgFilterStudents(this.value)">
+            <input type="search" class="cpg-search" id="cpgStudentSearch" style="min-width:155px;height:31px;font-size:12.5px" placeholder="🔍 搜索学生..." oninput="cpgFilterStudents(this.value)">
+            <div class="dropdown">
+              <button type="button" class="cpg-tool-btn dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                {{ '积分排序' if sort_by=='points' else ('学号排序' if sort_by=='student_no' else '姓名排序') }}
+              </button>
+              <ul class="dropdown-menu rounded-4 shadow-sm border-0 p-1">
+                <li><a class="dropdown-item rounded-3 small {% if sort_by=='name' %}active{% endif %}" href="?class_id={{ selected.id }}&tab=students&sort=name">姓名排序</a></li>
+                <li><a class="dropdown-item rounded-3 small {% if sort_by=='points' %}active{% endif %}" href="?class_id={{ selected.id }}&tab=students&sort=points">积分排序</a></li>
+                <li><a class="dropdown-item rounded-3 small {% if sort_by=='student_no' %}active{% endif %}" href="?class_id={{ selected.id }}&tab=students&sort=student_no">学号排序</a></li>
+              </ul>
+            </div>
           {% endif %}
+          <a class="cpg-tool-btn purple" href="?class_id={{ selected.id }}&tab=polls"><i class="bi bi-check-circle-fill"></i> 投票</a>
         </div>
 
-        <nav class="cpg-tabs">
-          {% for key,label,ico in [
-            ('pets','宠物周边','bi-stars'),
-            ('ranking','排行榜','bi-trophy-fill'),
-            ('shop','小卖部','bi-shop'),
-            ('evaluations','评价记录','bi-journal-check'),
-            ('cycles','周期奖励','bi-gift-fill'),
-            ('orders','兑换记录','bi-receipt')
-          ] %}
-            <a class="cpg-tab {% if tab==key %}active{% endif %}" href="?class_id={{ selected.id }}&tab={{ key }}"><i class="bi {{ ico }}"></i>{{ label }}</a>
-          {% endfor %}
-        </nav>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <a class="cpg-tool-btn warm" href="?class_id={{ selected.id }}&tab=pets">🎀 宠物周边</a>
+          <a class="cpg-tool-btn {% if tab=='ranking' %}border-primary text-primary{% endif %}" href="?class_id={{ selected.id }}&tab=ranking">🏆 排行榜</a>
+          <a class="cpg-tool-btn {% if tab=='shop' %}border-primary text-primary{% endif %}" href="?class_id={{ selected.id }}&tab=shop">🏪 小卖部</a>
+          <a class="cpg-tool-btn {% if tab=='evaluations' %}border-primary text-primary{% endif %}" href="?class_id={{ selected.id }}&tab=evaluations">📝 评价记录</a>
+          {% set latest_active = evaluations|selectattr('status','equalto','active')|first %}
+          {% if latest_active %}
+            <button type="button" class="cpg-tool-btn" onclick="cpgRevokeEval({{ latest_active.id }}, '{{ latest_active.title|e }}')">↶ 撤回评价</button>
+          {% else %}
+            <a class="cpg-tool-btn" href="?class_id={{ selected.id }}&tab=evaluations">↶ 撤回评价</a>
+          {% endif %}
+          <div class="dropdown">
+            <button type="button" class="cpg-tool-btn warm dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">⚡ 快捷操作</button>
+            <ul class="dropdown-menu dropdown-menu-end rounded-4 shadow-sm border-0 p-1">
+              <li><button type="button" class="dropdown-item rounded-3 small" onclick="cpgOpenModal('modalStudentAdd')">＋ 新增学生</button></li>
+              <li><button type="button" class="dropdown-item rounded-3 small" onclick="cpgRandomPets()">🔀 一键随机选宠</button></li>
+              <li><button type="button" class="dropdown-item rounded-3 small" onclick="cpgOpenAiStudio()">✨ AI 宠物工坊</button></li>
+              <li><hr class="dropdown-divider my-1"></li>
+              <li><a class="dropdown-item rounded-3 small" href="?class_id={{ selected.id }}&tab=cycles">🏅 周期奖励</a></li>
+              <li><a class="dropdown-item rounded-3 small" href="?class_id={{ selected.id }}&tab=orders">📦 兑换记录</a></li>
+              <li><hr class="dropdown-divider my-1"></li>
+              <li><button type="button" class="dropdown-item rounded-3 small" onclick="cpgResizeCard(-30)">－ 缩小卡片</button></li>
+              <li><button type="button" class="dropdown-item rounded-3 small" onclick="cpgResizeCard(30)">＋ 放大卡片</button></li>
+              <li><button type="button" class="dropdown-item rounded-3 small" id="btnHidePet" onclick="cpgToggleHidePet()">🙈 隐藏宠物形象</button></li>
+            </ul>
+          </div>
+          <button type="button" class="cpg-tool-btn purple" id="btnBatchMode" onclick="cpgToggleBatchMode()">☑ 批量操作</button>
+        </div>
       </div>
       {% endif %}
     </header>
@@ -342,29 +403,6 @@
           <button type="button" class="cpg-preset-chip {% if loop.first %}active{% endif %}" data-title="{{ rl.title|e }}" data-delta="{{ rl.delta }}" onclick="cpgPickFastPreset(this)">{{ rl.icon }} {{ rl.title }} {{ '+' if rl.delta>0 else '' }}{{ rl.delta }}</button>
         {% endfor %}
         <button type="button" class="cpg-tool-btn ms-auto" onclick="cpgOpenModal('modalRules')">⚙ 管理规则</button>
-      </div>
-
-      {# ── 学生轻量子工具条（已去掉重复搜索框，空间更通透）── #}
-      <div class="cpg-subbar py-2">
-        <div class="d-flex flex-wrap align-items-center gap-2">
-          <div class="cpg-seg">
-            <a class="cpg-seg-btn {% if sort_by=='name' %}active{% endif %}" href="?class_id={{ selected.id }}&tab=students&sort=name" style="text-decoration:none">姓名排序</a>
-            <a class="cpg-seg-btn {% if sort_by=='points' %}active{% endif %}" href="?class_id={{ selected.id }}&tab=students&sort=points" style="text-decoration:none">积分排序</a>
-            <a class="cpg-seg-btn {% if sort_by=='student_no' %}active{% endif %}" href="?class_id={{ selected.id }}&tab=students&sort=student_no" style="text-decoration:none">学号排序</a>
-          </div>
-          <span class="cpg-stat-chip">👥 {{ students|length }} 人 · 🐾 已领养 {{ adopted_count }} · ⭐ 总积分 {{ total_points }}</span>
-        </div>
-
-        <div class="d-flex flex-wrap align-items-center gap-2">
-          <button type="button" class="cpg-tool-btn" onclick="cpgResizeCard(-30)">－ 缩小卡片</button>
-          <button type="button" class="cpg-tool-btn" onclick="cpgResizeCard(30)">＋ 放大卡片</button>
-          <button type="button" class="cpg-tool-btn" id="btnHidePet" onclick="cpgToggleHidePet()">🙈 隐藏宠物形象</button>
-          <button type="button" class="cpg-tool-btn" id="btnBatchMode" onclick="cpgToggleBatchMode()">☑ 批量操作</button>
-          {% set latest_active = evaluations|selectattr('status','equalto','active')|first %}
-          {% if latest_active %}
-            <button type="button" class="cpg-tool-btn" style="color:#dc2626" onclick="cpgRevokeEval({{ latest_active.id }}, '{{ latest_active.title|e }}')">↶ 撤回最近评价</button>
-          {% endif %}
-        </div>
       </div>
 
       {% if students %}
@@ -1324,6 +1362,168 @@
     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
   </div>
   <div class="modal-body" id="archDetailBody"></div>
+</div></div></div>
+
+{# ── 屏幕锁定遮罩 ── #}
+<div class="cpg-lock-overlay" id="cpgLockOverlay">
+  <div style="font-size:48px" class="mb-2">🔒</div>
+  <h3 class="fw-bold mb-1">课堂页面已锁定</h3>
+  <p class="small opacity-75 mb-3">防止课间误触修改学生积分，输入教师口令（默认 0000）即可解锁</p>
+  <div class="d-flex gap-2" style="max-width:280px;width:100%">
+    <input type="password" id="cpgLockPin" class="form-control text-center rounded-pill" placeholder="输入解锁口令" maxlength="8" onkeydown="if(event.key==='Enter')cpgUnlockScreen()">
+    <button type="button" class="btn btn-warning rounded-pill px-4 fw-bold" onclick="cpgUnlockScreen()">解锁</button>
+  </div>
+</div>
+
+{# ── 开启喊话（语音播报 + 大屏提示）── #}
+<div class="modal fade" id="modalShoutout" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content rounded-4 border-0" style="background:#fffdf7">
+  <div class="modal-header border-0 pb-0"><h5 class="modal-title fw-bold">📢 课堂语音喊话</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body">
+    <div class="d-flex flex-wrap gap-2 mb-3">
+      {% for msg in ['请大家立刻安静，准备上课啦！','请把课本和练习册放到桌面左上角！','小组讨论时间到，请坐端正看黑板！','放学前请检查地面卫生和桌椅摆放！'] %}
+        <button type="button" class="btn btn-sm btn-outline-warning rounded-pill" onclick="document.getElementById('cpgShoutInput').value='{{ msg }}'">{{ msg[:12] }}…</button>
+      {% endfor %}
+    </div>
+    <textarea class="form-control rounded-4 mb-3" id="cpgShoutInput" rows="3" placeholder="输入要全班语音播报的课堂口令或表扬通知…"></textarea>
+    <button type="button" class="btn btn-warning w-100 rounded-pill fw-bold" onclick="cpgSpeakShoutout()">🔊 立即全班语音播报</button>
+  </div>
+</div></div></div>
+
+{# ── 邀请教师 / 邀请家长弹窗 ── #}
+<div class="modal fade" id="modalInvite" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content rounded-4 border-0" style="background:#fffdf7">
+  <div class="modal-header border-0 pb-0"><h5 class="modal-title fw-bold" id="inviteModalTitle">邀请协作者</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body">
+    <p class="small text-secondary mb-2" id="inviteModalDesc"></p>
+    <div class="p-3 rounded-4 mb-3" style="background:#fff;border:1px solid #efe4d2">
+      <div class="small text-secondary mb-1">专属访问链接</div>
+      <div class="input-group input-group-sm">
+        <input type="text" class="form-control" id="inviteLinkInput" readonly>
+        <button type="button" class="btn btn-primary" onclick="cpgCopyText(document.getElementById('inviteLinkInput').value, '邀请链接已复制')">一键复制</button>
+      </div>
+    </div>
+    <div class="small text-secondary">班级识别码：<strong>CLASS-{{ selected.id if selected else 0 }}</strong> · 转发至微信群或钉钉即可打开。</div>
+  </div>
+</div></div></div>
+
+{# ── 批量改作文 ── #}
+<div class="modal fade" id="modalEssayBatch" tabindex="-1"><div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content rounded-4 border-0" style="background:#fffdf7">
+  <div class="modal-header border-0 pb-0"><h5 class="modal-title fw-bold">✍ 批量改作文 · 佳作积分联动</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body">
+    <div class="row g-2 mb-3">
+      <div class="col-md-7"><label class="form-label small fw-bold">本次作文题目</label><input type="text" class="form-control form-control-sm" id="essayTopic" placeholder="例如：难忘的一次课外活动"></div>
+      <div class="col-md-5"><label class="form-label small fw-bold">佳作奖励积分</label><input type="number" class="form-control form-control-sm" id="essayBonus" value="3" min="1" max="20"></div>
+    </div>
+    <div class="small fw-bold mb-2">勾选本次「优秀/范文」学生（一键同步加分并生成范文表扬名单）：</div>
+    <div class="d-flex flex-wrap gap-2 mb-3" style="max-height:220px;overflow-y:auto" id="essayStudentList">
+      {% for s in students %}
+        <label class="badge rounded-pill bg-white border text-dark px-3 py-2 d-inline-flex align-items-center gap-1" style="cursor:pointer">
+          <input type="checkbox" class="essay-stu-chk" value="{{ s.id }}" data-name="{{ s.name|e }}"> {{ s.name }}
+        </label>
+      {% endfor %}
+    </div>
+    <div class="d-flex gap-2 justify-content-end">
+      <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" onclick="cpgCopyEssayHonor()">📋 复制范文表扬名单</button>
+      <button type="button" class="btn btn-sm btn-primary rounded-pill px-4 fw-bold" onclick="cpgAwardEssaySelected()">✨ 一键为勾选学生加分</button>
+    </div>
+  </div>
+</div></div></div>
+
+{# ── 常用表格 ── #}
+<div class="modal fade" id="modalCommonForms" tabindex="-1"><div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content rounded-4 border-0" style="background:#fffdf7">
+  <div class="modal-header border-0 pb-0"><h5 class="modal-title fw-bold">📋 班主任常用表格 · 一键导出</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body">
+    <div class="row g-3">
+      <div class="col-md-4"><a class="d-block p-3 rounded-4 bg-white border text-decoration-none text-dark h-100" href="?class_id={{ selected.id if selected else 0 }}&export=ranking" download data-no-loading="1"><div class="fs-4 mb-1">🏆</div><div class="fw-bold">班级积分排行榜</div><div class="small text-secondary">导出全班积分与等级明细 CSV</div></a></div>
+      <div class="col-md-4"><a class="d-block p-3 rounded-4 bg-white border text-decoration-none text-dark h-100" href="?class_id={{ selected.id if selected else 0 }}&export=evaluations" download data-no-loading="1"><div class="fs-4 mb-1">📝</div><div class="fw-bold">课堂评价登记表</div><div class="small text-secondary">导出每次加减分与评价内容 CSV</div></a></div>
+      <div class="col-md-4"><a class="d-block p-3 rounded-4 bg-white border text-decoration-none text-dark h-100" href="?class_id={{ selected.id if selected else 0 }}&export=ledger" download data-no-loading="1"><div class="fs-4 mb-1">📑</div><div class="fw-bold">学生积分流水表</div><div class="small text-secondary">导出完整积分变动审计账单</div></a></div>
+      <div class="col-md-4"><a class="d-block p-3 rounded-4 bg-white border text-decoration-none text-dark h-100" href="?class_id={{ selected.id if selected else 0 }}&export=orders" download data-no-loading="1"><div class="fs-4 mb-1">🏪</div><div class="fw-bold">小卖部兑换台账</div><div class="small text-secondary">导出奖品兑换与发放记录</div></a></div>
+      <div class="col-md-4"><a class="d-block p-3 rounded-4 bg-white border text-decoration-none text-dark h-100" href="?class_id={{ selected.id if selected else 0 }}&tab=seats"><div class="fs-4 mb-1">🪑</div><div class="fw-bold">教室座次排座表</div><div class="small text-secondary">前往可视化座次表一键排座打印</div></a></div>
+      <div class="col-md-4"><button type="button" class="d-block w-100 text-start p-3 rounded-4 bg-white border text-dark h-100" onclick="window.print()"><div class="fs-4 mb-1">🖨</div><div class="fw-bold">当前页面一键打印</div><div class="small text-secondary">直接打印或保存为 PDF 存档</div></button></div>
+    </div>
+  </div>
+</div></div></div>
+
+{# ── 教师百宝箱 ── #}
+<div class="modal fade" id="modalTeacherBox" tabindex="-1"><div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content rounded-4 border-0" style="background:#fffdf7">
+  <div class="modal-header border-0 pb-0"><h5 class="modal-title fw-bold">🧰 教师百宝箱</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body">
+    <div class="row g-2">
+      <div class="col-6 col-md-4"><button type="button" class="btn w-100 p-3 rounded-4 bg-white border text-start" onclick="bootstrap.Modal.getInstance(document.getElementById('modalTeacherBox'))?.hide();cpgOpenToolkit('roll')"><div class="fs-4">🎯</div><div class="fw-bold small mt-1">随机点名</div></button></div>
+      <div class="col-6 col-md-4"><button type="button" class="btn w-100 p-3 rounded-4 bg-white border text-start" onclick="bootstrap.Modal.getInstance(document.getElementById('modalTeacherBox'))?.hide();cpgOpenToolkit('timer')"><div class="fs-4">⏱</div><div class="fw-bold small mt-1">课堂倒计时</div></button></div>
+      <div class="col-6 col-md-4"><button type="button" class="btn w-100 p-3 rounded-4 bg-white border text-start" onclick="bootstrap.Modal.getInstance(document.getElementById('modalTeacherBox'))?.hide();cpgOpenToolkit('gacha')"><div class="fs-4">🎰</div><div class="fw-bold small mt-1">抽奖扭蛋机</div></button></div>
+      <div class="col-6 col-md-4"><button type="button" class="btn w-100 p-3 rounded-4 bg-white border text-start" onclick="bootstrap.Modal.getInstance(document.getElementById('modalTeacherBox'))?.hide();cpgOpenToolkit('read')"><div class="fs-4">📖</div><div class="fw-bold small mt-1">早读大挑战</div></button></div>
+      <div class="col-6 col-md-4"><button type="button" class="btn w-100 p-3 rounded-4 bg-white border text-start" onclick="bootstrap.Modal.getInstance(document.getElementById('modalTeacherBox'))?.hide();cpgOpenToolkit('quiet')"><div class="fs-4">🤫</div><div class="fw-bold small mt-1">自习静音挑战</div></button></div>
+      <div class="col-6 col-md-4"><button type="button" class="btn w-100 p-3 rounded-4 bg-white border text-start" onclick="bootstrap.Modal.getInstance(document.getElementById('modalTeacherBox'))?.hide();cpgOpenAiStudio()"><div class="fs-4">🎨</div><div class="fw-bold small mt-1">AI 宠物工坊</div></button></div>
+      <div class="col-6 col-md-4"><button type="button" class="btn w-100 p-3 rounded-4 bg-white border text-start" onclick="bootstrap.Modal.getInstance(document.getElementById('modalTeacherBox'))?.hide();cpgDownloadPoster()"><div class="fs-4">🖼</div><div class="fw-bold small mt-1">本班成长海报</div></button></div>
+      <div class="col-6 col-md-4"><a class="btn w-100 p-3 rounded-4 bg-white border text-start" href="?class_id={{ selected.id if selected else 0 }}&tab=cycles"><div class="fs-4">🏅</div><div class="fw-bold small mt-1">周期奖励结算</div></a></div>
+      <div class="col-6 col-md-4"><a class="btn w-100 p-3 rounded-4 bg-white border text-start" href="{{ url_for('lqf_pet') }}"><div class="fs-4">🏡</div><div class="fw-bold small mt-1">家庭打卡宠物</div></a></div>
+    </div>
+  </div>
+</div></div></div>
+
+{# ── 作业统计 ── #}
+<div class="modal fade" id="modalHomeworkStat" tabindex="-1"><div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content rounded-4 border-0" style="background:#fffdf7">
+  <div class="modal-header border-0 pb-0"><h5 class="modal-title fw-bold">📚 作业统计 · 提交核对与一键加分</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+      <input type="text" class="form-control form-control-sm" id="hwTitle" style="max-width:260px" value="今日课堂作业" placeholder="作业名称">
+      <div class="small fw-bold" id="hwSummaryText">已交 0 / {{ students|length }} 人</div>
+      <div class="d-flex gap-1">
+        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill" onclick="cpgHwSelectAll(true)">全选已交</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" onclick="cpgHwSelectAll(false)">清空</button>
+      </div>
+    </div>
+    <div class="d-flex flex-wrap gap-2 mb-3" style="max-height:240px;overflow-y:auto" id="hwStudentGrid">
+      {% for s in students %}
+        <label class="badge rounded-pill bg-white border text-dark px-3 py-2 d-inline-flex align-items-center gap-1" style="cursor:pointer">
+          <input type="checkbox" class="hw-stu-chk" value="{{ s.id }}" data-name="{{ s.name|e }}" onchange="cpgUpdateHwCount()"> {{ s.name }}
+        </label>
+      {% endfor %}
+    </div>
+    <div class="d-flex flex-wrap gap-2 justify-content-end">
+      <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3" onclick="cpgCopyMissingHw()">📋 复制未交名单</button>
+      <button type="button" class="btn btn-sm btn-success rounded-pill px-4 fw-bold" onclick="cpgAwardHwSubmitted()">✨ 为全部已交学生 +1 分</button>
+    </div>
+  </div>
+</div></div></div>
+
+{# ── 发成绩 ── #}
+<div class="modal fade" id="modalScorePublish" tabindex="-1"><div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content rounded-4 border-0" style="background:#fffdf7">
+  <div class="modal-header border-0 pb-0"><h5 class="modal-title fw-bold">📊 发成绩 · 喜报生成与积分奖励</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body">
+    <div class="row g-2 mb-3">
+      <div class="col-md-7"><label class="form-label small fw-bold">测验/考试名称</label><input type="text" class="form-control form-control-sm" id="scoreExamName" value="单元阶段检测"></div>
+      <div class="col-md-5"><label class="form-label small fw-bold">优秀/进步加分</label><input type="number" class="form-control form-control-sm" id="scoreBonus" value="3" min="1" max="20"></div>
+    </div>
+    <div class="small fw-bold mb-2">勾选本次「表现优异 / 显著进步」学生（一键生成家长群喜报并同步加分）：</div>
+    <div class="d-flex flex-wrap gap-2 mb-3" style="max-height:220px;overflow-y:auto">
+      {% for s in students %}
+        <label class="badge rounded-pill bg-white border text-dark px-3 py-2 d-inline-flex align-items-center gap-1" style="cursor:pointer">
+          <input type="checkbox" class="score-stu-chk" value="{{ s.id }}" data-name="{{ s.name|e }}"> {{ s.name }}
+        </label>
+      {% endfor %}
+    </div>
+    <div class="d-flex gap-2 justify-content-end">
+      <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3" onclick="cpgCopyScoreNotice()">📋 复制家长群成绩喜报</button>
+      <button type="button" class="btn btn-sm btn-primary rounded-pill px-4 fw-bold" onclick="cpgAwardScoreSelected()">🏆 为勾选学生加分</button>
+    </div>
+  </div>
+</div></div></div>
+
+{# ── 掌上查班 ── #}
+<div class="modal fade" id="modalMobileView" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content rounded-4 border-0" style="background:#fffdf7">
+  <div class="modal-header border-0 pb-0"><h5 class="modal-title fw-bold">📱 掌上查班 · 手机端随时管理</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body text-center">
+    <div class="p-3 rounded-4 bg-white border mb-3">
+      <div class="fw-bold fs-5 mb-1">{{ selected.name if selected else '当前班级' }}</div>
+      <div class="small text-secondary mb-2">共 {{ students|length }} 名学生 · 已领养 {{ adopted_count }} 只宠物 · 累计 {{ total_points }} 积分</div>
+      <div class="input-group input-group-sm">
+        <input type="text" class="form-control" id="mobileClassLink" readonly>
+        <button type="button" class="btn btn-primary" onclick="cpgCopyText(document.getElementById('mobileClassLink').value, '手机查班链接已复制')">复制链接</button>
+      </div>
+    </div>
+    <div class="small text-secondary">将链接发送至手机微信即可随时随地给学生加减分、查看排行榜与作业统计。</div>
+  </div>
 </div></div></div>
 
 {# 6. 写评价 #}
@@ -2770,5 +2970,115 @@ function cpgDownloadPoster() {
     if (hb) hb.textContent = '👁 显示宠物形象';
   }
 })();
+function cpgCopyText(txt, okMsg) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(txt).then(() => cpgToast(okMsg || '已复制到剪贴板'), () => cpgToast('复制失败，请手动选中复制', true));
+  } else {
+    cpgToast('当前浏览器不支持自动复制，请手动复制', true);
+  }
+}
+
+function cpgToggleScreenLock(show) {
+  const ov = document.getElementById('cpgLockOverlay');
+  if (!ov) return;
+  ov.classList.toggle('show', !!show);
+  if (show) {
+    const pin = document.getElementById('cpgLockPin');
+    if (pin) { pin.value = ''; setTimeout(() => pin.focus(), 60); }
+  }
+}
+function cpgUnlockScreen() {
+  const pin = (document.getElementById('cpgLockPin')?.value || '').trim();
+  const saved = localStorage.getItem('cpg_lock_pin') || '0000';
+  if (pin === saved || pin === '0000') {
+    cpgToggleScreenLock(false);
+    cpgToast('已解锁课堂页面');
+  } else {
+    cpgToast('口令不正确（默认 0000）', true);
+  }
+}
+
+function cpgSpeakShoutout() {
+  const text = (document.getElementById('cpgShoutInput')?.value || '').trim();
+  if (!text) { cpgToast('请先输入喊话内容', true); return; }
+  if ('speechSynthesis' in window) {
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'zh-CN';
+    window.speechSynthesis.speak(u);
+    cpgToast('📢 正在全班语音播报…');
+  } else {
+    cpgToast('📢 ' + text);
+  }
+}
+
+function cpgOpenInviteModal(role) {
+  const isTeacher = role === 'teacher';
+  document.getElementById('inviteModalTitle').textContent = isTeacher ? '👩‍🏫 邀请协管教师加入本班' : '👨‍👩‍👧 邀请家长查看成长与打卡';
+  document.getElementById('inviteModalDesc').textContent = isTeacher
+    ? '将以下班级协同链接发送给任课教师，即可一起使用课堂评价、作业统计与宠物管理。'
+    : '将以下家庭成长链接发送给家长，家长可绑定孩子电脑端打卡并实时查看宠物成长档案。';
+  const base = location.origin;
+  document.getElementById('inviteLinkInput').value = isTeacher
+    ? (base + '/zhixu/class-pets?class_id={{ selected.id if selected else 0 }}')
+    : (base + '{{ url_for("lqf_pet") }}');
+  cpgOpenModal('modalInvite');
+}
+
+function cpgCopyEssayHonor() {
+  const topic = (document.getElementById('essayTopic')?.value || '本次习作').trim();
+  const names = Array.from(document.querySelectorAll('.essay-stu-chk:checked')).map(x => x.dataset.name);
+  if (!names.length) { cpgToast('请先勾选优秀作文学生', true); return; }
+  cpgCopyText(`【优秀习作表扬榜 · ${topic}】\n恭喜以下同学作文被评为优秀范文：${names.join('、')}！继续加油！`, '已复制范文表扬名单');
+}
+function cpgAwardEssaySelected() {
+  const topic = (document.getElementById('essayTopic')?.value || '优秀作文').trim();
+  const delta = Number(document.getElementById('essayBonus')?.value || 3);
+  const sids = Array.from(document.querySelectorAll('.essay-stu-chk:checked')).map(x => Number(x.value));
+  if (!sids.length) { cpgToast('请先勾选学生', true); return; }
+  cpgPost({ act: 'batch_points', student_ids: sids, title: '作文佳作：' + topic, delta: delta });
+}
+
+function cpgUpdateHwCount() {
+  const all = document.querySelectorAll('.hw-stu-chk').length;
+  const done = document.querySelectorAll('.hw-stu-chk:checked').length;
+  const el = document.getElementById('hwSummaryText');
+  if (el) el.textContent = `已交 ${done} / ${all} 人（未交 ${all - done} 人）`;
+}
+function cpgHwSelectAll(flag) {
+  document.querySelectorAll('.hw-stu-chk').forEach(x => { x.checked = !!flag; });
+  cpgUpdateHwCount();
+}
+function cpgCopyMissingHw() {
+  const title = (document.getElementById('hwTitle')?.value || '今日作业').trim();
+  const missing = Array.from(document.querySelectorAll('.hw-stu-chk:not(:checked)')).map(x => x.dataset.name);
+  if (!missing.length) { cpgToast('太棒了！全班作业已全部交齐！'); return; }
+  cpgCopyText(`【${title} · 未交提醒】\n尚未提交（${missing.length}人）：${missing.join('、')}`, `已复制 ${missing.length} 名未交名单`);
+}
+function cpgAwardHwSubmitted() {
+  const title = (document.getElementById('hwTitle')?.value || '按时交作业').trim();
+  const sids = Array.from(document.querySelectorAll('.hw-stu-chk:checked')).map(x => Number(x.value));
+  if (!sids.length) { cpgToast('请先勾选已交作业的学生', true); return; }
+  cpgPost({ act: 'batch_points', student_ids: sids, title: title, delta: 1 });
+}
+
+function cpgCopyScoreNotice() {
+  const exam = (document.getElementById('scoreExamName')?.value || '单元检测').trim();
+  const names = Array.from(document.querySelectorAll('.score-stu-chk:checked')).map(x => x.dataset.name);
+  if (!names.length) { cpgToast('请先勾选优异/进步学生', true); return; }
+  cpgCopyText(`【${exam} · 班级光荣榜】\n祝贺以下同学本次表现优异/进步显著：${names.join('、')}！为你们的努力点赞！`, '已复制家长群喜报');
+}
+function cpgAwardScoreSelected() {
+  const exam = (document.getElementById('scoreExamName')?.value || '单元检测').trim();
+  const delta = Number(document.getElementById('scoreBonus')?.value || 3);
+  const sids = Array.from(document.querySelectorAll('.score-stu-chk:checked')).map(x => Number(x.value));
+  if (!sids.length) { cpgToast('请先勾选学生', true); return; }
+  cpgPost({ act: 'batch_points', student_ids: sids, title: exam + '表现优异', delta: delta });
+}
+
+document.getElementById('modalMobileView')?.addEventListener('show.bs.modal', function () {
+  const inp = document.getElementById('mobileClassLink');
+  if (inp) inp.value = location.origin + '/zhixu/class-pets?class_id={{ selected.id if selected else 0 }}';
+});
 </script>
 {% endblock %}
