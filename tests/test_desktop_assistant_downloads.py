@@ -47,10 +47,10 @@ class DesktopAssistantDownloadPageTests(unittest.TestCase):
         source = (ROOT / "ops" / "sync-github-release.py").read_text(encoding="utf-8")
         self.assertIn('manifest["website_intelligence"]["file"]', source)
 
-    def test_independent_wsi_release_uses_unique_run_number_version(self):
+    def test_independent_wsi_release_uses_manifest_version(self):
         workflow = (ROOT / ".github" / "workflows" / "ci-cd.yml").read_text(encoding="utf-8")
         self.assertIn("WSI_BASE_VERSION", workflow)
-        self.assertIn("github.run_number", workflow)
+        self.assertIn('WSI_VERSION="$WSI_BASE_VERSION"', workflow)
         self.assertIn('manifest["version"] = version', workflow)
         readme = (ROOT / "chrome-extension" / "website-intelligence" / "README.md").read_text(encoding="utf-8")
         self.assertIn("官方 ZIP 安装与手动更新", readme)

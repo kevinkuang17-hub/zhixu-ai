@@ -165,14 +165,14 @@ jobs:
         run: |
           mkdir -p dist
           cd chrome-extension/website-intelligence
-          zip -qr ../../dist/zhixu-ai-website-intelligence-extension-v1.0.994.zip .
+          zip -qr ../../dist/zhixu-ai-website-intelligence-extension-v1.1.0.zip .
           cd ../..
-          unzip -t dist/zhixu-ai-website-intelligence-extension-v1.0.994.zip
+          unzip -t dist/zhixu-ai-website-intelligence-extension-v1.1.0.zip
       - name: Upload website intelligence extension package
         uses: actions/upload-artifact@v4
         with:
-          name: zhixu-ai-website-intelligence-extension-v1.0.994
-          path: dist/zhixu-ai-website-intelligence-extension-v1.0.994.zip
+          name: zhixu-ai-website-intelligence-extension-v1.1.0
+          path: dist/zhixu-ai-website-intelligence-extension-v1.1.0.zip
           if-no-files-found: error
           retention-days: 30
       - name: Smoke-test synchronized branding
@@ -847,7 +847,7 @@ jobs:
           VERSION="$(python -c 'import json; print(json.load(open("chrome-extension/ai-grading-extension/manifest.json", encoding="utf-8"))["version"])')"
           WSI_DIR="chrome-extension/website-intelligence"
           WSI_BASE_VERSION="$(python -c 'import json; print(json.load(open("chrome-extension/website-intelligence/manifest.json", encoding="utf-8"))["version"])')"
-          WSI_VERSION="$(python -c 'import sys; p=sys.argv[1].split("."); assert len(p)>=2; print(".".join([p[0],p[1],sys.argv[2]]))' "$WSI_BASE_VERSION" "${{ github.run_number }}")"
+          WSI_VERSION="$WSI_BASE_VERSION"
           python - "$WSI_DIR/manifest.json" "$WSI_DIR/README.md" "$WSI_VERSION" <<'PY'
           import json, sys
           manifest_path, readme_path, version = sys.argv[1:]
