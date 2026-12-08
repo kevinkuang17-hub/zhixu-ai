@@ -8165,7 +8165,7 @@ def desktop_home():
             add_card('应用门户', '查看当前账号已开通的应用。',
                      'app_portal', 'bi-grid-1x2-fill')
     add_card('客户端下载与更新', '在客户端内直接下载最新 Windows 安装包与浏览器扩展。',
-             'zhixu_downloads_center', 'bi-cloud-arrow-down-fill')
+             'download_center', 'bi-cloud-arrow-down-fill')
 
     return render_template('desktop_home.html', brand=get_brand(),
                            cards=cards, notices=notices,
