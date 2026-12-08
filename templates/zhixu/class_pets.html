@@ -201,8 +201,9 @@
   <div class="cpg-glow cpg-glow-bl"></div>
   <div class="cpg-inner">
 
-    {# ── 顶部双行控制栏（1:1 复刻 class-pet-garden）── #}
+    {# ── 顶部 3 行极简控制栏（1:1 复刻 OurTeacher 结构层次）── #}
     <header class="cpg-header">
+      {# 第 1 行：切换班级 + 模式切换 + 班务大屏 | 右侧工具 #}
       <div class="cpg-row">
         <div class="cpg-class-wrap">
           <span class="cpg-class-badge">切换班级</span>
@@ -224,8 +225,6 @@
           <button type="button" class="cpg-seg-btn" id="btnModeFast" onclick="cpgSetMode('fast')">⚡ 课堂极速评价 <span class="cpg-new-tag">NEW</span></button>
         </div>
         <button type="button" class="cpg-screen-btn" onclick="cpgToggleBigScreen(true)">▣ 班务大屏</button>
-        <button type="button" class="cpg-tool-btn" style="background:#fff7ed;border-color:#fed7aa;color:#c2410c" onclick="cpgOpenToolkit('roll')">🎲 课堂互动工具</button>
-        <button type="button" class="cpg-tool-btn" style="background:#fef2f2;border-color:#fecaca;color:#be123c" onclick="cpgOpenToolkit('pk')">⚔ 宠物PK</button>
         {% endif %}
 
         <div class="ms-auto d-flex flex-wrap align-items-center gap-2">
@@ -238,14 +237,38 @@
       </div>
 
       {% if selected %}
+      {# 第 2 行：OurTeacher 同款柔色胶囊快捷工具栏 #}
+      <div class="cpg-row">
+        <button type="button" class="cpg-tool-btn primary" onclick="cpgOpenModal('modalRoster')"><i class="bi bi-person-lines-fill"></i> 学生花名册</button>
+        <button type="button" class="cpg-tool-btn" style="background:#fffbeb;border-color:#fde68a;color:#b45309" onclick="cpgOpenModal('modalRules')"><i class="bi bi-sliders"></i> 规则设置</button>
+        <button type="button" class="cpg-tool-btn" style="background:#fff1f2;border-color:#fecdd3;color:#be123c" onclick="cpgOpenToolkit('pk')">⚔ 宠物PK</button>
+        <button type="button" class="cpg-tool-btn" style="background:#f0f9ff;border-color:#bae6fd;color:#0369a1" onclick="cpgOpenToolkit('roll')">🎲 课堂互动工具</button>
+        <button type="button" class="cpg-tool-btn" style="background:#faf5ff;border-color:#e9d5ff;color:#7e22ce" onclick="cpgOpenAiStudio()">✨ AI 宠物工坊</button>
+        <button type="button" class="cpg-tool-btn" onclick="cpgRandomPets()"><i class="bi bi-shuffle"></i> 一键随机选宠</button>
+        <button type="button" class="cpg-tool-btn warm ms-auto" onclick="cpgOpenModal('modalStudentAdd')"><i class="bi bi-person-plus-fill"></i> 新增学生</button>
+      </div>
+
+      {# 第 3 行：左侧主视图标签 + 行内搜索 | 右侧业务功能标签 #}
       <div class="cpg-row justify-content-between">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <nav class="cpg-tabs">
+            {% for key,label,ico in [
+              ('students','学生','bi-people-fill'),
+              ('groups','小组','bi-diagram-3-fill'),
+              ('seats','座次','bi-grid-3x3-gap-fill'),
+              ('cadres','班干部','bi-award-fill'),
+              ('polls','投票','bi-bar-chart-fill')
+            ] %}
+              <a class="cpg-tab {% if tab==key %}active{% endif %}" href="?class_id={{ selected.id }}&tab={{ key }}"><i class="bi {{ ico }}"></i>{{ label }}</a>
+            {% endfor %}
+          </nav>
+          {% if tab=='students' %}
+            <input type="search" class="cpg-search" id="cpgStudentSearch" style="min-width:170px;height:32px;font-size:12.5px" placeholder="🔍 搜索学生…" oninput="cpgFilterStudents(this.value)">
+          {% endif %}
+        </div>
+
         <nav class="cpg-tabs">
           {% for key,label,ico in [
-            ('students','学生','bi-people-fill'),
-            ('groups','小组','bi-diagram-3-fill'),
-            ('seats','座次','bi-grid-3x3-gap-fill'),
-            ('cadres','班干部','bi-award-fill'),
-            ('polls','投票','bi-bar-chart-fill'),
             ('pets','宠物周边','bi-stars'),
             ('ranking','排行榜','bi-trophy-fill'),
             ('shop','小卖部','bi-shop'),
@@ -256,13 +279,6 @@
             <a class="cpg-tab {% if tab==key %}active{% endif %}" href="?class_id={{ selected.id }}&tab={{ key }}"><i class="bi {{ ico }}"></i>{{ label }}</a>
           {% endfor %}
         </nav>
-
-        <div class="d-flex flex-wrap align-items-center gap-2">
-          <button type="button" class="cpg-tool-btn" onclick="cpgOpenModal('modalRoster')"><i class="bi bi-person-lines-fill"></i> 学生花名册</button>
-          <button type="button" class="cpg-tool-btn" onclick="cpgOpenModal('modalRules')"><i class="bi bi-sliders"></i> 规则设置</button>
-          <button type="button" class="cpg-tool-btn" onclick="cpgRandomPets()"><i class="bi bi-shuffle"></i> 一键随机选宠</button>
-          <button type="button" class="cpg-tool-btn primary" onclick="cpgOpenModal('modalStudentAdd')"><i class="bi bi-person-plus-fill"></i> 新增学生</button>
-        </div>
       </div>
       {% endif %}
     </header>
@@ -285,10 +301,9 @@
         <button type="button" class="cpg-tool-btn ms-auto" onclick="cpgOpenModal('modalRules')">⚙ 管理规则</button>
       </div>
 
-      {# ── 学生子工具栏 ── #}
-      <div class="cpg-subbar">
+      {# ── 学生轻量子工具条（已去掉重复搜索框，空间更通透）── #}
+      <div class="cpg-subbar py-2">
         <div class="d-flex flex-wrap align-items-center gap-2">
-          <input type="search" class="cpg-search" id="cpgStudentSearch" placeholder="🔍 搜索学生姓名 / 学号 / 宠物…" oninput="cpgFilterStudents(this.value)">
           <div class="cpg-seg">
             <a class="cpg-seg-btn {% if sort_by=='name' %}active{% endif %}" href="?class_id={{ selected.id }}&tab=students&sort=name" style="text-decoration:none">姓名排序</a>
             <a class="cpg-seg-btn {% if sort_by=='points' %}active{% endif %}" href="?class_id={{ selected.id }}&tab=students&sort=points" style="text-decoration:none">积分排序</a>
@@ -1102,12 +1117,15 @@
     <div>
       <div class="cpg-cat-pills">
         <button type="button" class="cpg-cat-pill blind" onclick="cpgFilterPetModal('blind', this)">🎁 盲盒/隐藏款 (4)</button>
-        <button type="button" class="cpg-cat-pill" style="background:#fff7ed;border-color:#fdba74;color:#c2410c" onclick="cpgFilterPetModal('ai_custom', this)">✨ AI 定制 ({{ pet_catalog|selectattr('group_key','equalto','ai_custom')|list|length }})</button>
-        <button type="button" class="cpg-cat-pill active" onclick="cpgFilterPetModal('all', this)">✨ 全部宠物 ({{ pet_catalog|length }})</button>
         <button type="button" class="cpg-cat-pill" onclick="cpgFilterPetModal('myth', this)">🐉 国风神兽 ({{ pet_catalog|selectattr('group_key','equalto','myth')|list|length }})</button>
         <button type="button" class="cpg-cat-pill" onclick="cpgFilterPetModal('forest', this)">🌲 绿野部落 ({{ pet_catalog|selectattr('group_key','equalto','forest')|list|length }})</button>
         <button type="button" class="cpg-cat-pill" onclick="cpgFilterPetModal('dog', this)">🐶 萌犬天团 ({{ pet_catalog|selectattr('group_key','equalto','dog')|list|length }})</button>
         <button type="button" class="cpg-cat-pill" onclick="cpgFilterPetModal('cat', this)">🐱 软萌喵星 ({{ pet_catalog|selectattr('group_key','equalto','cat')|list|length }})</button>
+        <button type="button" class="cpg-cat-pill" onclick="cpgFilterPetModal('shanhai', this)">⛰ 山海灵宠 ({{ pet_catalog|selectattr('group_key','equalto','shanhai')|list|length }})</button>
+        <button type="button" class="cpg-cat-pill" onclick="cpgFilterPetModal('zodiac', this)">🏮 生肖萌宝 ({{ pet_catalog|selectattr('is_zodiac')|list|length }})</button>
+        <button type="button" class="cpg-cat-pill" onclick="cpgFilterPetModal('water', this)">🌊 水中伙伴 ({{ pet_catalog|selectattr('group_key','equalto','water')|list|length }})</button>
+        <button type="button" class="cpg-cat-pill" style="background:#fff7ed;border-color:#fdba74;color:#c2410c" onclick="cpgFilterPetModal('ai_custom', this)">✨ AI 定制 ({{ pet_catalog|selectattr('group_key','equalto','ai_custom')|list|length }})</button>
+        <button type="button" class="cpg-cat-pill active" onclick="cpgFilterPetModal('all', this)">全部 ({{ pet_catalog|length }})</button>
       </div>
       <div class="cpg-blind-banner" id="cpgBlindBanner">
         <span>✨ <b>盲盒隐藏宠物</b>：点击任意神秘盲盒即可随机抽取「国风限定神兽」陪伴成长！</span>
@@ -1125,7 +1143,7 @@
           </div>
         {% endfor %}
         {% for sp in pet_catalog %}
-          <div class="cpg-pet-pick" data-code="{{ sp.code }}" data-name="{{ sp.name }}" data-group="{{ sp.group_key }}" data-group-label="{{ sp.group_label }}" data-img="{{ sp.img_lv1 }}" onclick="cpgSelectPetCard(this)">
+          <div class="cpg-pet-pick" data-code="{{ sp.code }}" data-name="{{ sp.name }}" data-group="{{ sp.group_key }}" data-zodiac="{{ '1' if sp.is_zodiac else '0' }}" data-group-label="{{ sp.group_label }}" data-img="{{ sp.img_lv1 }}" onclick="cpgSelectPetCard(this)">
             <div class="cpg-pet-pick-imgbox">
               <img src="{{ sp.img_lv1 }}" alt="{{ sp.name }}" loading="lazy">
             </div>
@@ -1890,7 +1908,12 @@ function cpgFilterPetModal(groupKey, btn) {
     el.classList.toggle('d-none', !isBlind);
   });
   document.querySelectorAll('#petPickGrid .cpg-pet-pick').forEach(el => {
-    el.style.display = (!isBlind && (groupKey === 'all' || el.dataset.group === groupKey)) ? '' : 'none';
+    const match = !isBlind && (
+      groupKey === 'all' ||
+      el.dataset.group === groupKey ||
+      (groupKey === 'zodiac' && el.dataset.zodiac === '1')
+    );
+    el.style.display = match ? '' : 'none';
   });
 }
 

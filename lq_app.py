@@ -18604,11 +18604,14 @@ def zhixu_class_pets():
         'husky': ('dog', '萌犬天团'), 'corgi': ('dog', '萌犬天团'),
         'tabby': ('cat', '软萌喵星'), 'persian': ('cat', '软萌喵星'), 'ragdoll': ('cat', '软萌喵星'), 'orange': ('cat', '软萌喵星'),
         'bunny': ('forest', '绿野部落'), 'angora': ('forest', '绿野部落'), 'hamster': ('forest', '绿野部落'),
-        'winter_hamster': ('forest', '绿野部落'), 'duck': ('forest', '绿野部落'), 'alpaca': ('forest', '绿野部落'),
+        'winter_hamster': ('forest', '绿野部落'), 'alpaca': ('forest', '绿野部落'),
         'redpanda': ('forest', '绿野部落'), 'succulent': ('forest', '绿野部落'),
-        'unicorn': ('myth', '国风神兽'), 'azure': ('myth', '国风神兽'), 'whitetiger': ('myth', '国风神兽'),
-        'vermilion': ('myth', '国风神兽'), 'pixiu': ('myth', '国风神兽'), 'suanni': ('myth', '国风神兽'),
+        'duck': ('water', '水中伙伴'),
+        'unicorn': ('shanhai', '山海灵宠'), 'suanni': ('shanhai', '山海灵宠'),
+        'azure': ('myth', '国风神兽'), 'whitetiger': ('myth', '国风神兽'),
+        'vermilion': ('myth', '国风神兽'), 'pixiu': ('myth', '国风神兽'),
     }
+    _ZODIAC_CODES = {'hamster', 'winter_hamster', 'whitetiger', 'bunny', 'angora', 'azure', 'shiba', 'corgi', 'golden', 'husky', 'samoyed', 'bichon'}
     pet_catalog = []
     pet_name_by_code = {}
     for _sp in _lqpet.SPECIES:
@@ -18623,6 +18626,7 @@ def zhixu_class_pets():
                 'tier_label': _TIER_LABELS.get(_sp.get('tier', 'normal'), '普通'),
                 'group_key': _gk,
                 'group_label': _gl,
+                'is_zodiac': _code in _ZODIAC_CODES,
                 'img_lv1': '/static/pets/%s/lv1.webp' % _code,
                 'img_lv8': '/static/pets/%s/lv8.webp' % _code,
             })
