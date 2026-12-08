@@ -8,8 +8,9 @@
 .sc-head h2{font-size:24px;font-weight:800;color:var(--ink);margin:8px 0}.sc-head p{margin:0;color:var(--ink-soft);font-size:13px}
 .sc-kicker{font-size:11px;letter-spacing:.14em;font-weight:800;color:var(--primary)}
 .sc-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:18px}
-.sc-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:18px;display:flex;gap:14px;min-width:0;transition:transform .15s,border-color .15s}
-.sc-card:hover{transform:translateY(-2px);border-color:var(--primary-muted)}
+.sc-card{position:relative;cursor:pointer;background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:18px;display:flex;gap:14px;min-width:0;transition:transform .15s,border-color .15s,box-shadow .15s}
+.sc-card:hover,.sc-card:focus-within{transform:translateY(-2px);border-color:var(--primary);box-shadow:0 10px 22px rgba(15,23,42,.07)}
+.sc-card a.sc-secondary{position:relative;z-index:2}
 .sc-icon{flex:0 0 42px;width:42px;height:42px;border-radius:13px;background:var(--primary-soft);color:var(--primary);display:grid;place-items:center;font-size:19px}
 .sc-card h3{font-size:14px;font-weight:800;color:var(--ink);margin:2px 0 5px}.sc-card p{font-size:12px;line-height:1.55;color:var(--ink-soft);margin:0 0 10px}.sc-card a{font-size:12px;font-weight:750;color:var(--primary);text-decoration:none}
 .sc-card a:hover{text-decoration:underline}
@@ -20,17 +21,17 @@
 <div class="sc-wrap">
   <header class="sc-head"><div class="sc-kicker">ZHIXU AI · ADMINISTRATION</div><h2>系统管理中心</h2><p>集中管理平台基础设置、账号权限、AI 服务、发布状态与安全审计。各管理项仍由独立权限路由保护。</p></header>
   <section class="sc-grid">
-    <article class="sc-card"><div class="sc-icon"><i class="bi bi-sliders2"></i></div><div><h3>系统基础设置</h3><p>平台名称、时区、公共地址、基础运行参数与系统集成配置。</p><a href="{{ url_for('sys_settings') }}">打开系统设置 →</a></div></article>
-    <article class="sc-card"><div class="sc-icon"><i class="bi bi-brush"></i></div><div><h3>品牌与站点信息</h3><p>独立品牌名称、网站展示信息、备案与版权配置。</p><a href="{{ url_for('admin_system_settings') }}">管理品牌配置 →</a></div></article>
-    <article class="sc-card"><div class="sc-icon"><i class="bi bi-shield-lock"></i></div><div><h3>账号与权限中心</h3><p>账号状态、角色权限与业务模块访问控制。</p><a href="{{ url_for('admin_permissions') }}">配置权限 →</a> · <a href="{{ url_for('users') }}">管理账号 →</a></div></article>
-    <article class="sc-card"><div class="sc-icon"><i class="bi bi-buildings"></i></div><div><h3>学校与学生业务</h3><p>管理学校租户、学校管理员、教师成员、班级、学生账号和作业交付。</p><a href="{{ url_for('school_center') }}">进入学校管理中心 →</a></div></article>
-    <article class="sc-card"><div class="sc-icon"><i class="bi bi-cpu"></i></div><div><h3>AI 服务与用量</h3><p>查看模型调用量、Token 消耗、服务来源与费用统计。</p><a href="{{ url_for('aiusage_page') }}">查看 AI 用量 →</a></div></article>
-    <article class="sc-card"><div class="sc-icon"><i class="bi bi-cloud-arrow-up"></i></div><div><h3>客户端与发布管理</h3><p>管理发布说明、Windows 与 Chrome 客户端发布文件状态。</p><a href="{{ url_for('admin_downloads') }}">管理客户端发布 →</a> · <a href="{{ url_for('zhixu_release_status') }}">查看发布状态 →</a></div></article>
-    <article class="sc-card"><div class="sc-icon"><i class="bi bi-heart-pulse"></i></div><div><h3>系统健康与安全</h3><p>检查数据库连接、运行环境、会话安全、客户端文件与备份状态。</p><a href="{{ url_for('zhixu_system_health') }}">查看健康报告 →</a></div></article>
-    <article class="sc-card"><div class="sc-icon"><i class="bi bi-window-stack"></i></div><div><h3>网站智能采集中心</h3><p>登记授权参考网站，创建页面发现、交互盘点和版本对比任务，形成可追溯的研发映射依据。</p><a href="{{ url_for('zhixu_website_intelligence_center') }}">打开网站智能采集中心 →</a></div></article>
-    <article class="sc-card"><div class="sc-icon"><i class="bi bi-diagram-3"></i></div><div><h3>工程治理驾驶舱</h3><p>查看全局六化标准、七级成熟度、模块评估台账与统一指标接入情况。</p><a href="{{ url_for('engineering_governance_dashboard') }}">查看工程治理 →</a></div></article>
-    <article class="sc-card"><div class="sc-icon"><i class="bi bi-journal-text"></i></div><div><h3>安全审计日志</h3><p>查询管理员与用户关键操作记录，支持关键词检索。</p><a href="{{ url_for('oplog') }}">查看操作日志 →</a></div></article>
-    <article class="sc-card"><div class="sc-icon"><i class="bi bi-bell"></i></div><div><h3>通知与待办</h3><p>查看系统提醒、待处理事项和业务通知。</p><a href="{{ url_for('notices') }}">查看提醒 →</a></div></article>
+    <article class="sc-card"><div class="sc-icon"><i class="bi bi-sliders2"></i></div><div><h3>系统基础设置</h3><p>平台名称、时区、公共地址、基础运行参数与系统集成配置。</p><a class="stretched-link" href="{{ url_for('sys_settings') }}">打开系统设置 →</a></div></article>
+    <article class="sc-card"><div class="sc-icon"><i class="bi bi-brush"></i></div><div><h3>品牌与站点信息</h3><p>独立品牌名称、网站展示信息、备案与版权配置。</p><a class="stretched-link" href="{{ url_for('admin_system_settings') }}">管理品牌配置 →</a></div></article>
+    <article class="sc-card"><div class="sc-icon"><i class="bi bi-shield-lock"></i></div><div><h3>账号与权限中心</h3><p>账号状态、角色权限与业务模块访问控制。</p><a class="stretched-link" href="{{ url_for('admin_permissions') }}">配置权限 →</a> · <a class="sc-secondary" href="{{ url_for('users') }}">管理账号 →</a></div></article>
+    <article class="sc-card"><div class="sc-icon"><i class="bi bi-buildings"></i></div><div><h3>学校与学生业务</h3><p>管理学校租户、学校管理员、教师成员、班级、学生账号和作业交付。</p><a class="stretched-link" href="{{ url_for('school_center') }}">进入学校管理中心 →</a></div></article>
+    <article class="sc-card"><div class="sc-icon"><i class="bi bi-cpu"></i></div><div><h3>AI 服务与用量</h3><p>查看模型调用量、Token 消耗、服务来源与费用统计。</p><a class="stretched-link" href="{{ url_for('aiusage_page') }}">查看 AI 用量 →</a></div></article>
+    <article class="sc-card"><div class="sc-icon"><i class="bi bi-cloud-arrow-up"></i></div><div><h3>客户端与发布管理</h3><p>管理发布说明、Windows 与 Chrome 客户端发布文件状态。</p><a class="stretched-link" href="{{ url_for('admin_downloads') }}">管理客户端发布 →</a> · <a class="sc-secondary" href="{{ url_for('zhixu_release_status') }}">查看发布状态 →</a></div></article>
+    <article class="sc-card"><div class="sc-icon"><i class="bi bi-heart-pulse"></i></div><div><h3>系统健康与安全</h3><p>检查数据库连接、运行环境、会话安全、客户端文件与备份状态。</p><a class="stretched-link" href="{{ url_for('zhixu_system_health') }}">查看健康报告 →</a></div></article>
+    <article class="sc-card"><div class="sc-icon"><i class="bi bi-window-stack"></i></div><div><h3>网站智能采集中心</h3><p>登记授权参考网站，创建页面发现、交互盘点和版本对比任务，形成可追溯的研发映射依据。</p><a class="stretched-link" href="{{ url_for('zhixu_website_intelligence_center') }}">打开网站智能采集中心 →</a></div></article>
+    <article class="sc-card"><div class="sc-icon"><i class="bi bi-diagram-3"></i></div><div><h3>工程治理驾驶舱</h3><p>查看全局六化标准、七级成熟度、模块评估台账与统一指标接入情况。</p><a class="stretched-link" href="{{ url_for('engineering_governance_dashboard') }}">查看工程治理 →</a></div></article>
+    <article class="sc-card"><div class="sc-icon"><i class="bi bi-journal-text"></i></div><div><h3>安全审计日志</h3><p>查询管理员与用户关键操作记录，支持关键词检索。</p><a class="stretched-link" href="{{ url_for('oplog') }}">查看操作日志 →</a></div></article>
+    <article class="sc-card"><div class="sc-icon"><i class="bi bi-bell"></i></div><div><h3>通知与待办</h3><p>查看系统提醒、待处理事项和业务通知。</p><a class="stretched-link" href="{{ url_for('notices') }}">查看提醒 →</a></div></article>
   </section>
   <div class="sc-foot"><i class="bi bi-info-circle me-1"></i> 安全原则：管理中心只提供导航，不绕过各模块已有的管理员校验、权限检查、CSRF 与审计机制。</div>
 </div>

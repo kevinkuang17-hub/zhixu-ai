@@ -3,23 +3,239 @@
 {% block page_title %}应用门户{% endblock %}
 {% block content %}
 <style>
-.ap-wrap{max-width:1380px;margin:0 auto;padding:28px 24px 44px}.ap-hero{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;padding:28px 30px;border:1px solid var(--border);border-radius:22px;background:linear-gradient(115deg,var(--primary-soft),var(--surface))}
-.ap-eyebrow{font-size:11px;letter-spacing:.14em;font-weight:800;color:var(--primary);text-transform:uppercase}.ap-hero h2{font-size:26px;font-weight:800;margin:8px 0;color:var(--ink)}.ap-hero p{color:var(--ink-soft);margin:0;font-size:14px}
-.ap-mark{width:58px;height:58px;border-radius:18px;background:var(--primary);color:white;display:grid;place-items:center;font-size:26px}.ap-section{display:flex;justify-content:space-between;align-items:end;margin:28px 0 14px;gap:10px}.ap-section h3{font-size:17px;font-weight:800;margin:0;color:var(--ink)}.ap-section p{font-size:12px;color:var(--ink-soft);margin:4px 0 0}
-.ap-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.ap-card{min-height:205px;padding:20px;border:1px solid var(--border);border-radius:18px;background:var(--surface);display:flex;flex-direction:column;min-width:0;transition:transform .16s,border-color .16s}.ap-card:hover{transform:translateY(-3px);border-color:var(--primary-muted)}.ap-icon{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--primary-soft);color:var(--primary);font-size:20px}.ap-state{align-self:flex-start;line-height:1.2;white-space:nowrap;font-size:11px;font-weight:700;border-radius:999px;padding:5px 10px;background:#e8f5ed;color:#28734b}.ap-card h4{font-size:16px;font-weight:800;color:var(--ink);margin:16px 0 6px}.ap-card p{font-size:13px;line-height:1.6;color:var(--ink-soft);margin:0 0 18px}.ap-card-foot{margin-top:auto;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--ink-muted)}.ap-card-foot a{color:var(--primary);font-weight:750;text-decoration:none}
+.ap-wrap{max-width:1380px;margin:0 auto;padding:28px 24px 44px}
+.ap-hero{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;padding:28px 30px;border:1px solid var(--border);border-radius:22px;background:linear-gradient(115deg,var(--primary-soft),var(--surface))}
+.ap-eyebrow{font-size:11px;letter-spacing:.14em;font-weight:800;color:var(--primary);text-transform:uppercase}
+.ap-hero h2{font-size:26px;font-weight:800;margin:8px 0;color:var(--ink)}
+.ap-hero p{color:var(--ink-soft);margin:0;font-size:14px}
+.ap-mark{width:58px;height:58px;border-radius:18px;background:var(--primary);color:white;display:grid;place-items:center;font-size:26px}
+.ap-recent{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:16px;padding:11px 14px;border:1px dashed var(--border);border-radius:14px;background:var(--surface)}
+.ap-recent-label{font-size:12px;font-weight:700;color:var(--ink-soft);display:inline-flex;align-items:center;gap:5px}
+.ap-recent-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;background:var(--primary-soft);color:var(--primary);font-size:12px;font-weight:700;text-decoration:none;transition:transform .14s,background .14s}
+.ap-recent-chip:hover{transform:translateY(-1px);filter:brightness(.97);color:var(--primary)}
+.ap-section{display:flex;justify-content:space-between;align-items:end;flex-wrap:wrap;margin:24px 0 14px;gap:12px}
+.ap-section h3{font-size:17px;font-weight:800;margin:0;color:var(--ink)}
+.ap-section p{font-size:12px;color:var(--ink-soft);margin:4px 0 0}
+.ap-tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.ap-search-box{position:relative;min-width:230px}
+.ap-search-box i{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--ink-muted);font-size:13px;pointer-events:none}
+.ap-search{width:100%;padding:7px 12px 7px 32px;border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--ink);font-size:12.5px;outline:none;transition:border-color .15s,box-shadow .15s}
+.ap-search:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
+.ap-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.ap-card{position:relative;min-height:205px;padding:20px;border:1px solid var(--border);border-radius:18px;background:var(--surface);display:flex;flex-direction:column;min-width:0;cursor:pointer;transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease}
+.ap-card:hover,.ap-card:focus-within{transform:translateY(-3px);border-color:var(--primary);box-shadow:0 12px 26px rgba(15,23,42,.08)}
+.ap-card.is-pinned{border-color:var(--primary-muted,#93c5fd)}
+.ap-card-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.ap-icon{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--primary-soft);color:var(--primary);font-size:20px;transition:transform .16s ease}
+.ap-card:hover .ap-icon{transform:scale(1.06)}
+.ap-card-right{display:flex;align-items:center;gap:6px}
+.ap-state{align-self:flex-start;line-height:1.2;white-space:nowrap;font-size:11px;font-weight:700;border-radius:999px;padding:5px 10px;background:#e8f5ed;color:#28734b}
+.ap-pin{position:relative;z-index:2;border:1px solid transparent;background:transparent;color:var(--ink-muted);width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:13px;cursor:pointer;transition:background .14s,color .14s}
+.ap-pin:hover{background:var(--primary-soft);color:var(--primary)}
+.ap-pin.pinned{color:#d97706;background:#fef3c7}
+.ap-card h4{font-size:16px;font-weight:800;color:var(--ink);margin:16px 0 6px}
+.ap-card p{font-size:13px;line-height:1.6;color:var(--ink-soft);margin:0 0 18px}
+.ap-card-foot{margin-top:auto;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--ink-muted)}
+.ap-enter{color:var(--primary);font-weight:750;text-decoration:none;display:inline-flex;align-items:center;gap:4px}
+.ap-enter .ap-arrow{display:inline-block;transition:transform .16s ease}
+.ap-card:hover .ap-enter .ap-arrow{transform:translateX(4px)}
+.ap-empty{grid-column:1/-1;text-align:center;padding:28px 16px;border:1px dashed var(--border);border-radius:16px;color:var(--ink-soft);font-size:13px}
 .ap-note{margin-top:22px;padding:13px 15px;border-radius:12px;background:var(--primary-soft);color:var(--ink-soft);font-size:12px;line-height:1.6}
-@media(max-width:1000px){.ap-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:620px){.ap-wrap{padding:14px}.ap-hero{padding:20px}.ap-hero h2{font-size:21px}.ap-grid{grid-template-columns:1fr}.ap-card{min-height:180px}}
+@media(max-width:1000px){.ap-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:620px){.ap-wrap{padding:14px}.ap-hero{padding:20px}.ap-hero h2{font-size:21px}.ap-grid{grid-template-columns:1fr}.ap-card{min-height:180px}.ap-search-box{min-width:100%}}
 </style>
-<div class="ap-wrap">
-<section class="ap-hero"><div><div class="ap-eyebrow">ZHIXU AI · APPLICATION CENTER</div><h2>让教学、学习与管理井然有序</h2><p>选择业务系统进入独立工作空间。账号、角色、学校租户和数据访问均由服务端授权。</p></div><div class="ap-mark"><i class="bi bi-grid-1x2-fill"></i></div></section>
-<div class="ap-section"><div><h3>我的应用</h3><p>按当前账号角色与业务权限展示可访问系统</p></div><div class="d-flex align-items-center gap-3"><span class="small text-secondary">{{ active_count }} 个已开放</span>{% if current_user.role == 'admin' %}<a class="small fw-bold text-decoration-none" href="{{ url_for('admin_system_center') }}">系统管理中心 <i class="bi bi-arrow-up-right"></i></a>{% endif %}</div></div>
-<section class="ap-grid">
-<article class="ap-card"><div class="d-flex justify-content-between"><div class="ap-icon"><i class="bi bi-mortarboard-fill"></i></div><span class="ap-state">已开放</span></div><h4>教师工作台</h4><p>班级教学、AI 备课、智能出题、作业管理、教学数据分析和学校班级作业发布。</p><div class="ap-card-foot"><span>教学业务系统</span><a href="{{ url_for('zhixu_teacher_workbench') }}">进入工作台 →</a></div></article>
-{% if can_school %}<article class="ap-card"><div class="d-flex justify-content-between"><div class="ap-icon"><i class="bi bi-buildings"></i></div><span class="ap-state">真实业务已启用</span></div><h4>学校管理中心</h4><p>学校租户、教师成员、班级、学生账号、作业发布与提交评分管理。</p><div class="ap-card-foot"><span>学校管理系统</span><a href="{{ url_for('school_center') }}">进入学校管理 →</a></div></article>{% endif %}
-{% if can_learning %}<article class="ap-card"><div class="d-flex justify-content-between"><div class="ap-icon"><i class="bi bi-journal-bookmark-fill"></i></div><span class="ap-state">已开放</span></div><h4>智能学习中心</h4><p>学习记录、家庭答题、错题、单元测、学习资料及学习报表。</p><div class="ap-card-foot"><span>学习管理系统</span><a href="{{ url_for('lq_home') }}">进入系统 →</a></div></article>{% endif %}
-{% if can_pets %}<article class="ap-card"><div class="d-flex justify-content-between"><div class="ap-icon"><i class="bi bi-heart-pulse-fill"></i></div><span class="ap-state">已开放</span></div><h4>AI 宠物中心</h4><p>班级宠物、成长激励、积分兑换、小卖部与成长报表。</p><div class="ap-card-foot"><span>成长激励系统</span><a href="{{ url_for('zhixu_class_pets') }}">进入系统 →</a></div></article>{% endif %}
-{% if can_grading %}<article class="ap-card"><div class="d-flex justify-content-between"><div class="ap-icon"><i class="bi bi-clipboard2-check-fill"></i></div><span class="ap-state">已开放</span></div><h4>AI 智能阅卷</h4><p>试卷识别、智能评分、阅卷记录与教师人工复核。</p><div class="ap-card-foot"><span>智能阅卷系统</span><a href="{{ url_for('grading_center') }}">进入系统 →</a></div></article>{% endif %}
+<div class="ap-wrap" data-user-id="{{ current_user.id }}">
+<section class="ap-hero">
+  <div>
+    <div class="ap-eyebrow">ZHIXU AI · APPLICATION CENTER</div>
+    <h2 id="apGreeting">让教学、学习与管理井然有序</h2>
+    <p>点击任意应用卡片即可进入独立工作空间；常用应用可点击右上角星标置顶，按 <code>/</code> 键可快速搜索。</p>
+  </div>
+  <div class="ap-mark"><i class="bi bi-grid-1x2-fill"></i></div>
+</section>
+<div class="ap-recent" id="apRecentBar" hidden>
+  <span class="ap-recent-label"><i class="bi bi-clock-history"></i> 最近使用</span>
+  <div id="apRecentList" class="d-flex align-items-center gap-2 flex-wrap"></div>
+</div>
+<div class="ap-section">
+  <div><h3>我的应用</h3><p>按当前账号角色与业务权限展示可访问系统，点击整张卡片即可直达</p></div>
+  <div class="ap-tools">
+    <div class="ap-search-box">
+      <i class="bi bi-search"></i>
+      <input id="apSearch" class="ap-search" type="search" placeholder="搜索应用或功能（如：备课、宠物、阅卷…）" aria-label="搜索应用">
+    </div>
+    <span class="small text-secondary">{{ active_count + (1 if current_user.role == 'admin' else 0) }} 个已开放</span>
+    {% if current_user.role == 'admin' %}<a class="small fw-bold text-decoration-none" href="{{ url_for('admin_system_center') }}">系统管理中心 <i class="bi bi-arrow-up-right"></i></a>{% endif %}
+  </div>
+</div>
+<section class="ap-grid" id="apGrid">
+<article class="ap-card" data-app-id="teacher" data-app-title="教师工作台" data-keywords="教师工作台 班级教学 AI 备课 智能出题 个人题库 作业管理 教学数据分析 学校班级作业发布">
+  <div class="ap-card-top"><div class="ap-icon"><i class="bi bi-mortarboard-fill"></i></div><div class="ap-card-right"><span class="ap-state">已开放</span><button type="button" class="ap-pin" data-pin="teacher" title="置顶常用应用" aria-label="置顶教师工作台"><i class="bi bi-star"></i></button></div></div>
+  <h4>教师工作台</h4>
+  <p>班级教学、AI 备课、智能出题、作业管理、教学数据分析和学校班级作业发布。</p>
+  <div class="ap-card-foot"><span>教学业务系统</span><a class="ap-enter stretched-link" href="{{ url_for('zhixu_teacher_workbench') }}">进入工作台 <span class="ap-arrow">→</span></a></div>
+</article>
+{% if can_school %}
+<article class="ap-card" data-app-id="school" data-app-title="学校管理中心" data-keywords="学校管理中心 学校租户 教师成员 班级 学生账号 作业发布 提交评分 教务 考试">
+  <div class="ap-card-top"><div class="ap-icon"><i class="bi bi-buildings"></i></div><div class="ap-card-right"><span class="ap-state">真实业务已启用</span><button type="button" class="ap-pin" data-pin="school" title="置顶常用应用" aria-label="置顶学校管理中心"><i class="bi bi-star"></i></button></div></div>
+  <h4>学校管理中心</h4>
+  <p>学校租户、教师成员、班级、学生账号、作业发布与提交评分管理。</p>
+  <div class="ap-card-foot"><span>学校管理系统</span><a class="ap-enter stretched-link" href="{{ url_for('school_center') }}">进入学校管理 <span class="ap-arrow">→</span></a></div>
+</article>
+{% endif %}
+{% if can_learning %}
+<article class="ap-card" data-app-id="learning" data-app-title="智能学习中心" data-keywords="智能学习中心 学习记录 家庭答题 错题本 单元测 学习资料 学习报表 打卡 电脑学习助手">
+  <div class="ap-card-top"><div class="ap-icon"><i class="bi bi-journal-bookmark-fill"></i></div><div class="ap-card-right"><span class="ap-state">已开放</span><button type="button" class="ap-pin" data-pin="learning" title="置顶常用应用" aria-label="置顶智能学习中心"><i class="bi bi-star"></i></button></div></div>
+  <h4>智能学习中心</h4>
+  <p>学习记录、家庭答题、错题、单元测、学习资料及学习报表。</p>
+  <div class="ap-card-foot"><span>学习管理系统</span><a class="ap-enter stretched-link" href="{{ url_for('lq_home') }}">进入系统 <span class="ap-arrow">→</span></a></div>
+</article>
+{% endif %}
+{% if can_pets %}
+<article class="ap-card" data-app-id="pets" data-app-title="AI 宠物中心" data-keywords="AI 宠物中心 班级宠物 成长激励 积分兑换 小卖部 成长报表 装扮 图鉴 排行">
+  <div class="ap-card-top"><div class="ap-icon"><i class="bi bi-heart-pulse-fill"></i></div><div class="ap-card-right"><span class="ap-state">已开放</span><button type="button" class="ap-pin" data-pin="pets" title="置顶常用应用" aria-label="置顶 AI 宠物中心"><i class="bi bi-star"></i></button></div></div>
+  <h4>AI 宠物中心</h4>
+  <p>班级宠物、成长激励、积分兑换、小卖部与成长报表。</p>
+  <div class="ap-card-foot"><span>成长激励系统</span><a class="ap-enter stretched-link" href="{{ url_for('zhixu_class_pets') }}">进入系统 <span class="ap-arrow">→</span></a></div>
+</article>
+{% endif %}
+{% if can_grading %}
+<article class="ap-card" data-app-id="grading" data-app-title="AI 智能阅卷" data-keywords="AI 智能阅卷 试卷识别 智能评分 阅卷记录 人工复核 批改">
+  <div class="ap-card-top"><div class="ap-icon"><i class="bi bi-clipboard2-check-fill"></i></div><div class="ap-card-right"><span class="ap-state">已开放</span><button type="button" class="ap-pin" data-pin="grading" title="置顶常用应用" aria-label="置顶 AI 智能阅卷"><i class="bi bi-star"></i></button></div></div>
+  <h4>AI 智能阅卷</h4>
+  <p>试卷识别、智能评分、阅卷记录与教师人工复核。</p>
+  <div class="ap-card-foot"><span>智能阅卷系统</span><a class="ap-enter stretched-link" href="{{ url_for('grading_center') }}">进入系统 <span class="ap-arrow">→</span></a></div>
+</article>
+{% endif %}
+{% if current_user.role == 'admin' %}
+<article class="ap-card" data-app-id="admin" data-app-title="系统管理中心" data-keywords="系统管理中心 网站智能采集中心 权限管理 账号管理 品牌设置 系统健康 下载发布管理 客户端下载 日志">
+  <div class="ap-card-top"><div class="ap-icon"><i class="bi bi-shield-check"></i></div><div class="ap-card-right"><span class="ap-state">管理员</span><button type="button" class="ap-pin" data-pin="admin" title="置顶常用应用" aria-label="置顶系统管理中心"><i class="bi bi-star"></i></button></div></div>
+  <h4>系统管理中心</h4>
+  <p>网站智能采集中心、权限与账号管理、品牌设置、系统健康、发布与客户端下载。</p>
+  <div class="ap-card-foot"><span>平台运维中心</span><a class="ap-enter stretched-link" href="{{ url_for('admin_system_center') }}">进入管理 <span class="ap-arrow">→</span></a></div>
+</article>
+{% endif %}
+<div class="ap-empty" id="apEmpty" hidden>没有找到匹配的应用，试试其他关键词或清空搜索。</div>
 </section>
 <div class="ap-note"><i class="bi bi-shield-check me-1"></i> 学校和学生业务使用独立账号关系与 MySQL 租户隔离；学生账号不能进入教师工作台，教师不能读取其他学校未授权的班级或学生数据。</div>
 </div>
+<script>
+(function(){
+  var wrap=document.querySelector('.ap-wrap');
+  var uid=(wrap&&wrap.dataset.userId)||'0';
+  var userName={{ (current_user.display_name or current_user.username or '')|tojson }};
+  var h=new Date().getHours();
+  var salute=h<6?'夜深了':h<9?'早上好':h<12?'上午好':h<14?'中午好':h<18?'下午好':'晚上好';
+  var greetEl=document.getElementById('apGreeting');
+  if(greetEl&&userName){greetEl.textContent=salute+'，'+userName+' · 让教学、学习与管理井然有序';}
+
+  var pinKey='zhixu_portal_pins_'+uid;
+  var recentKey='zhixu_portal_recent_'+uid;
+  var grid=document.getElementById('apGrid');
+  var emptyEl=document.getElementById('apEmpty');
+  var cards=[].slice.call(grid.querySelectorAll('.ap-card'));
+  var origOrder=cards.map(function(c){return c.dataset.appId;});
+
+  function readList(key){try{var v=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(v)?v:[];}catch(_){return [];}}
+  function saveList(key,val){try{localStorage.setItem(key,JSON.stringify(val));}catch(_){}}
+
+  function applyPins(){
+    var pins=readList(pinKey);
+    cards.forEach(function(card){
+      var id=card.dataset.appId;
+      var pinned=pins.indexOf(id)!==-1;
+      card.classList.toggle('is-pinned',pinned);
+      var btn=card.querySelector('.ap-pin');
+      if(btn){
+        btn.classList.toggle('pinned',pinned);
+        btn.title=pinned?'取消置顶':'置顶常用应用';
+        btn.innerHTML=pinned?'<i class="bi bi-star-fill"></i>':'<i class="bi bi-star"></i>';
+      }
+    });
+    cards.slice().sort(function(a,b){
+      var ai=pins.indexOf(a.dataset.appId),bi=pins.indexOf(b.dataset.appId);
+      if(ai!==-1&&bi!==-1)return ai-bi;
+      if(ai!==-1)return -1;
+      if(bi!==-1)return 1;
+      return origOrder.indexOf(a.dataset.appId)-origOrder.indexOf(b.dataset.appId);
+    }).forEach(function(card){grid.insertBefore(card,emptyEl);});
+  }
+
+  function renderRecent(){
+    var recent=readList(recentKey);
+    var bar=document.getElementById('apRecentBar');
+    var list=document.getElementById('apRecentList');
+    if(!bar||!list)return;
+    var items=recent.filter(function(item){
+      return item&&cards.some(function(c){return c.dataset.appId===item.id;});
+    }).slice(0,3);
+    if(!items.length){bar.hidden=true;return;}
+    bar.hidden=false;
+    list.innerHTML='';
+    items.forEach(function(item){
+      var card=cards.find(function(c){return c.dataset.appId===item.id;});
+      var link=card&&card.querySelector('a.ap-enter');
+      if(!link)return;
+      var a=document.createElement('a');
+      a.className='ap-recent-chip';
+      a.href=link.getAttribute('href');
+      a.textContent=card.dataset.appTitle||item.title||item.id;
+      list.appendChild(a);
+    });
+  }
+
+  function recordRecent(card){
+    var id=card.dataset.appId,title=card.dataset.appTitle||id;
+    var next=[{id:id,title:title}].concat(readList(recentKey).filter(function(x){return x&&x.id!==id;})).slice(0,5);
+    saveList(recentKey,next);
+  }
+
+  grid.addEventListener('click',function(e){
+    var pinBtn=e.target.closest('.ap-pin');
+    if(pinBtn){
+      e.preventDefault();
+      e.stopPropagation();
+      var id=pinBtn.dataset.pin;
+      var pins=readList(pinKey);
+      var idx=pins.indexOf(id);
+      if(idx===-1)pins.unshift(id);else pins.splice(idx,1);
+      saveList(pinKey,pins);
+      applyPins();
+      return;
+    }
+    var card=e.target.closest('.ap-card');
+    if(card){recordRecent(card);}
+  });
+
+  var search=document.getElementById('apSearch');
+  if(search){
+    search.addEventListener('input',function(){
+      var q=search.value.trim().toLowerCase();
+      var visible=0;
+      cards.forEach(function(card){
+        var hay=((card.dataset.keywords||'')+' '+(card.textContent||'')).toLowerCase();
+        var match=!q||hay.indexOf(q)!==-1;
+        card.style.display=match?'':'none';
+        if(match)visible++;
+      });
+      emptyEl.hidden=visible>0;
+    });
+    search.addEventListener('keydown',function(e){
+      if(e.key==='Enter'){
+        var first=cards.find(function(c){return c.style.display!=='none';});
+        var link=first&&first.querySelector('a.ap-enter');
+        if(link){recordRecent(first);location.href=link.href;}
+      }
+    });
+    document.addEventListener('keydown',function(e){
+      if(e.key==='/'&&document.activeElement!==search&&!/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||'')){
+        e.preventDefault();
+        search.focus();
+      }
+    });
+  }
+
+  applyPins();
+  renderRecent();
+})();
+</script>
 {% endblock %}
