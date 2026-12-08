@@ -180,6 +180,35 @@ class ClassPetsPhase1Tests(unittest.TestCase):
         ):
             self.assertIn(token, html)
 
+    def test_ai_pet_studio_holiday_and_trending_presets(self):
+        models_src = (ROOT / "lq_models.py").read_text(encoding="utf-8")
+        self.assertIn("class ZhixuCustomPet(db.Model):", models_src)
+
+        app_src = (ROOT / "lq_app.py").read_text(encoding="utf-8")
+        start = app_src.index("def zhixu_class_pets():")
+        end = app_src.index("def zhixu_downloads():", start)
+        block = app_src[start:end]
+        for token in (
+            "if act == 'ai_pet_generate':",
+            "if act == 'ai_pet_status':",
+            "if act == 'ai_pet_delete':",
+            "_SEASONAL_HOLIDAYS",
+            "佛系卡皮巴拉",
+            "ai_pet_presets=ai_pet_presets",
+        ):
+            self.assertIn(token, block)
+
+        html = (ROOT / "templates" / "zhixu" / "class_pets.html").read_text(encoding="utf-8")
+        for token in (
+            "modalAiPetStudio",
+            "AI 宠物工坊",
+            "当季节假日自动推荐",
+            "当前流行萌宠预设",
+            "立即 AI 生成",
+            "cpgSubmitAiPet",
+        ):
+            self.assertIn(token, html)
+
 
 if __name__ == "__main__":
     unittest.main()

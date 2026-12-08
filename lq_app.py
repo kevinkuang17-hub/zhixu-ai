@@ -18627,14 +18627,114 @@ def zhixu_class_pets():
                 'img_lv8': '/static/pets/%s/lv8.webp' % _code,
             })
 
+    custom_pets = ZhixuCustomPet.query.filter_by(owner_id=owner_id).order_by(ZhixuCustomPet.id.desc()).limit(40).all()
+    custom_pet_by_code = {cp.code: cp for cp in custom_pets}
+    for cp in custom_pets:
+        if cp.status == 'ready' and cp.fig_key:
+            _c_url = _fig_url(cp.fig_key)
+            pet_name_by_code[cp.code] = cp.name
+            pet_catalog.insert(0, {
+                'code': cp.code,
+                'name': cp.name,
+                'tier': 'myth' if cp.theme_tag == 'holiday' else 'rare',
+                'tier_label': '节假日限定' if cp.theme_tag == 'holiday' else ('流行定制' if cp.theme_tag == 'trending' else 'AI 定制'),
+                'group_key': 'ai_custom',
+                'group_label': '✨ AI 定制萌宠',
+                'img_lv1': _c_url,
+                'img_lv8': _c_url,
+                'is_custom': True,
+                'custom_id': cp.id,
+            })
+
+    _AI_STYLE_PROMPTS = {
+        'plush3d': '3D 毛绒手办公仔质感（皮克斯 / 泡泡玛特盲盒风），蓬松柔软毛发，大圆亮晶晶眼睛，柔和棚拍光，纯白色背景，全身居中，无文字无水印',
+        'blindbox': '潮玩哑光搪胶盲盒公仔，Q版二头身，细腻丝绒磨砂材质，可爱粉腮红，柔和影棚光，纯白色背景，全身居中，无文字无水印',
+        'guofeng': '国风3D萌系瑞兽手办，玉石与丝绒质感，祥云点缀，柔和光晕，纯白色背景，全身居中，无文字无水印',
+        'cyber': '未来萌系轻机甲3D手办，圆润流线型外壳配发光小耳朵，柔和棚拍光，纯白色背景，全身居中，无文字无水印',
+    }
+    _now_m = get_local_now().month
+    _SEASONAL_HOLIDAYS = {
+        12: ('圣诞季限定', [
+            ('圣诞小驯鹿', '戴着红色圣诞帽与金色小铃铛的毛绒小驯鹿，怀抱小礼物盒'),
+            ('暖冬圣诞雪人', '戴着红白条纹围巾和针织帽的圆滚滚3D毛绒小雪人'),
+        ]),
+        1: ('新春限定', [
+            ('新春小醒狮', '红金配色喜庆可爱的3D毛绒小醒狮，额头有小金元宝'),
+            ('好运锦鲤龙', '红白渐变带金色小龙角的Q版吉祥锦鲤小神兽'),
+        ]),
+        2: ('新春元宵限定', [
+            ('新春小醒狮', '红金配色喜庆可爱的3D毛绒小醒狮，提着迷你红灯笼'),
+            ('元宵汤圆兔', '软糯雪白抱着小灯笼的圆滚滚元宵小兔'),
+        ]),
+        3: ('春日樱花限定', [
+            ('樱花小狐狸', '粉白毛色、耳畔别着樱花花瓣的3D毛绒小狐狸'),
+            ('春游小花兔', '背着迷你草编小书包、戴着雏菊花环的毛绒小兔'),
+        ]),
+        4: ('春日踏青限定', [
+            ('青团小青蛙', '嫩绿色软萌毛绒小青蛙，头顶一片小荷叶'),
+            ('风筝小柴犬', '系着天蓝色小领巾、元气满满的春日毛绒小柴犬'),
+        ]),
+        5: ('端午六一限定', [
+            ('端午小龙粽', '披着翠绿粽叶小斗篷的3D毛绒小青龙'),
+            ('六一气球熊', '抱着彩色气球的奶油色毛绒小熊'),
+        ]),
+        6: ('六一仲夏限定', [
+            ('六一气球熊', '戴着派对小帽、抱着星星抱枕的3D毛绒小熊'),
+            ('仲夏西瓜猫', '戴着绿色西瓜帽子的圆滚滚毛绒小橘猫'),
+        ]),
+        7: ('夏日海滩限定', [
+            ('冲浪小海獭', '戴着太阳镜抱着迷你冲浪板的3D毛绒小海獭'),
+            ('冰沙小企鹅', '圆滚滚戴着泳圈的浅蓝色3D毛绒小企鹅'),
+        ]),
+        8: ('夏日星空限定', [
+            ('星空独角兽', '淡紫色带着星光小翅膀的3D毛绒小独角兽'),
+            ('向日葵仓鼠', '戴着向日葵花瓣头套的圆滚滚毛绒小仓鼠'),
+        ]),
+        9: ('开学中秋限定', [
+            ('中秋桂花玉兔', '雪白毛绒怀抱金色小月饼与桂花枝的玉兔'),
+            ('开学状元猫头鹰', '戴着迷你学士帽和圆眼镜的聪明小猫头鹰'),
+        ]),
+        10: ('金秋国庆限定', [
+            ('红旗小熊猫', '挥舞迷你小红旗、戴着星星徽章的3D毛绒小熊猫'),
+            ('金秋枫叶小鹿', '棕橘色毛绒、鹿角点缀红枫叶的小梅花鹿'),
+        ]),
+        11: ('暖冬围巾限定', [
+            ('暖冬围巾雪豹', '蓬松灰白毛发、围着格子厚围巾的3D毛绒小雪豹'),
+            ('栗子松鼠宝宝', '抱着大颗糖炒栗子的蓬松尾巴3D毛绒小松鼠'),
+        ]),
+    }
+    _season_label, _season_items = _SEASONAL_HOLIDAYS.get(_now_m, _SEASONAL_HOLIDAYS[12])
+    ai_pet_presets = {
+        'season_label': _season_label,
+        'holidays': [{'name': n, 'desc': ds, 'theme_tag': 'holiday'} for n, ds in _season_items],
+        'trending': [
+            {'name': '佛系卡皮巴拉', 'desc': '淡定微笑、头顶一颗鲜亮小橘子的3D毛绒水豚卡皮巴拉', 'theme_tag': 'trending'},
+            {'name': '太空宇航柴犬', 'desc': '穿着白色迷你宇航服、胸前带星星徽章的3D毛绒小柴犬', 'theme_tag': 'trending'},
+            {'name': '珍珠奶茶水獭', 'desc': '怀里抱着一杯迷你珍珠奶茶的圆滚滚3D毛绒小水獭', 'theme_tag': 'trending'},
+            {'name': '草莓甜心熊', 'desc': '淡粉色草莓香气的3D毛绒小熊，戴着绿色草莓蒂小帽', 'theme_tag': 'trending'},
+            {'name': '功夫国宝熊猫', 'desc': '系着红色小发带、抱拳卖萌的3D毛绒大熊猫宝宝', 'theme_tag': 'trending'},
+            {'name': '魔法猫头鹰', 'desc': '披着星月斗篷、戴着圆眼镜的3D毛绒小猫头鹰', 'theme_tag': 'trending'},
+        ],
+        'styles': [
+            ('plush3d', '🧸 3D 毛绒手办'),
+            ('blindbox', '🎁 潮玩盲盒'),
+            ('guofeng', '🐉 国风瑞兽'),
+            ('cyber', '🚀 未来萌机甲'),
+        ],
+    }
+
     def _student_pet_info(stu):
         pts = max(0, int(stu.points or 0))
         level = min(30, 1 + (pts // 20))
         tier = _lqpet.art_tier(level)
         tier_name = _lqpet.ART_TIER_NAMES[max(0, min(len(_lqpet.ART_TIER_NAMES) - 1, tier - 1))]
         raw_code = str(stu.pet_code or '').strip()
-        art_code = raw_code if raw_code in _lqpet.ART_SPECIES else (_LEGACY_PET_MAP[raw_code][0] if raw_code in _LEGACY_PET_MAP else '')
-        img_url = ('/static/pets/%s/lv%d.webp' % (art_code, tier)) if art_code else ''
+        if raw_code in custom_pet_by_code and custom_pet_by_code[raw_code].status == 'ready' and custom_pet_by_code[raw_code].fig_key:
+            art_code = raw_code
+            img_url = _fig_url(custom_pet_by_code[raw_code].fig_key)
+        else:
+            art_code = raw_code if raw_code in _lqpet.ART_SPECIES else (_LEGACY_PET_MAP[raw_code][0] if raw_code in _LEGACY_PET_MAP else '')
+            img_url = ('/static/pets/%s/lv%d.webp' % (art_code, tier)) if art_code else ''
         prog_in_lv = pts % 20
         return {
             'level': level,
@@ -19159,6 +19259,60 @@ def zhixu_class_pets():
                 ))
                 db.session.commit()
                 return jsonify(ok=True, msg='已为 %d 名周期之星发放 +%d 积分奖励' % (len(winners), reward_pts))
+            if act == 'ai_pet_generate':
+                if _lq_asr_cfg(False) is None:
+                    raise ValueError('尚未配置 AI 图像生成密钥（DashScope），请先在系统设置中配置 AI 服务')
+                name = str(d.get('name') or '').strip()[:60]
+                desc = str(d.get('description') or '').strip()[:300]
+                style_key = str(d.get('style_key') or 'plush3d').strip()
+                if style_key not in _AI_STYLE_PROMPTS:
+                    style_key = 'plush3d'
+                theme_tag = str(d.get('theme_tag') or 'custom').strip()
+                if theme_tag not in ('holiday', 'trending', 'custom'):
+                    theme_tag = 'custom'
+                if not name:
+                    raise ValueError('请填写要生成的宠物名称')
+                if not desc:
+                    desc = name + '，圆润可爱、温暖治愈的守护小宠物'
+                code = 'ai_' + secrets.token_hex(4)
+                fig_key = 'cpg_' + code
+                full_prompt = '一只超级可爱的%s（%s）。%s。' % (name, desc, _AI_STYLE_PROMPTS[style_key])
+                cp = ZhixuCustomPet(
+                    owner_id=owner_id, class_id=int(d.get('class_id') or 0) or None,
+                    code=code, name=name, theme_tag=theme_tag, style_key=style_key,
+                    prompt_text=desc, fig_key=fig_key, status='generating',
+                )
+                db.session.add(cp); db.session.commit()
+                _cp_id = cp.id
+                def _run_ai_pet_job(pid, pr, fk):
+                    with app.app_context():
+                        row_p = db.session.get(ZhixuCustomPet, pid)
+                        if row_p is None:
+                            return
+                        try:
+                            raw_img = _fig_t2i(pr)
+                            _fig_save(fk, '', raw_img)
+                            row_p.status = 'ready'
+                            row_p.error_msg = ''
+                        except Exception as ex:  # noqa: BLE001
+                            row_p.status = 'failed'
+                            row_p.error_msg = str(ex)[:220]
+                        db.session.commit()
+                threading.Thread(target=_run_ai_pet_job, args=(_cp_id, full_prompt, fig_key), daemon=True).start()
+                return jsonify(ok=True, msg='AI 正在绘制「%s」（约 10~20 秒，自动抠图去底）…' % name, pet_id=_cp_id, code=code)
+            if act == 'ai_pet_status':
+                rows_cp = ZhixuCustomPet.query.filter_by(owner_id=owner_id).order_by(ZhixuCustomPet.id.desc()).limit(24).all()
+                return jsonify(ok=True, pets=[{
+                    'id': x.id, 'code': x.code, 'name': x.name, 'status': x.status,
+                    'theme_tag': x.theme_tag, 'error_msg': x.error_msg or '',
+                    'img_url': _fig_url(x.fig_key) if (x.status == 'ready' and x.fig_key) else '',
+                } for x in rows_cp])
+            if act == 'ai_pet_delete':
+                cp = ZhixuCustomPet.query.filter_by(id=int(d.get('pet_id') or 0), owner_id=owner_id).first()
+                if cp is None:
+                    raise ValueError('自定义宠物不存在')
+                db.session.delete(cp); db.session.commit()
+                return jsonify(ok=True, msg='已删除该 AI 定制宠物')
             raise ValueError('暂不支持该操作')
         except (ValueError, TypeError) as e:
             db.session.rollback()
@@ -19395,6 +19549,7 @@ def zhixu_class_pets():
         class_groups=class_groups, class_rules=class_rules,
         cadre_catalog=cadre_catalog, cadre_map=cadre_map, seat_plan=seat_plan,
         board_config=board_config, class_polls=class_polls, cycle_rewards=cycle_rewards,
+        custom_pets=custom_pets, ai_pet_presets=ai_pet_presets,
         sort_by=sort_by, rank_range=rank_range, rank_mode=rank_mode,
         tab=request.args.get('tab') or 'students',
         shop_tab=request.args.get('shop_tab') or 'shelf',

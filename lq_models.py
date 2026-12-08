@@ -1466,6 +1466,22 @@ class ZhixuClassCycleReward(db.Model):
     created_at = db.Column(db.DateTime, default=local_now, index=True)
 
 
+class ZhixuCustomPet(db.Model):
+    __tablename__ = 'zhixu_custom_pet'
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, index=True, nullable=False)
+    class_id = db.Column(db.Integer, index=True)
+    code = db.Column(db.String(40), unique=True, nullable=False, index=True)
+    name = db.Column(db.String(60), nullable=False)
+    theme_tag = db.Column(db.String(24), default='custom', nullable=False)
+    style_key = db.Column(db.String(24), default='plush3d', nullable=False)
+    prompt_text = db.Column(db.String(500), default='')
+    fig_key = db.Column(db.String(80), default='')
+    status = db.Column(db.String(20), default='generating', nullable=False)
+    error_msg = db.Column(db.String(240), default='')
+    created_at = db.Column(db.DateTime, default=local_now, index=True)
+
+
 # ═══════ 知序 AI · 教师教案库 ═══════
 class TeacherLessonPlan(db.Model):
     """Teacher-owned lesson plan content and review status, persisted in MySQL."""

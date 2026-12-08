@@ -575,6 +575,7 @@
             <button type="button" class="cpg-seg-btn" onclick="cpgFilterGallery('myth', this)">神兽</button>
           </div>
           <button type="button" class="cpg-tool-btn" id="btnGalleryStage" onclick="cpgToggleGalleryStage()">✨ 预览满级 Lv.8 形态</button>
+          <button type="button" class="cpg-tool-btn warm" onclick="cpgOpenAiStudio()">🎨 AI 生成新宠物</button>
           <button type="button" class="cpg-tool-btn primary" onclick="cpgDownloadPoster()">🖼 保存本班成长海报</button>
         </div>
       </div>
@@ -1090,6 +1091,7 @@
       </div>
     </div>
     <div class="d-flex align-items-center gap-2">
+      <button type="button" class="cpg-tool-btn warm" onclick="cpgOpenAiStudio()">✨ AI 生成新宠物</button>
       <a class="cpg-tool-btn" style="background:#fffbeb;border-color:#fde68a;color:#b45309" href="?class_id={{ selected.id }}&tab=pets">📖 宠物成长档案</a>
       <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
     </div>
@@ -1100,6 +1102,7 @@
     <div>
       <div class="cpg-cat-pills">
         <button type="button" class="cpg-cat-pill blind" onclick="cpgFilterPetModal('blind', this)">🎁 盲盒/隐藏款 (4)</button>
+        <button type="button" class="cpg-cat-pill" style="background:#fff7ed;border-color:#fdba74;color:#c2410c" onclick="cpgFilterPetModal('ai_custom', this)">✨ AI 定制 ({{ pet_catalog|selectattr('group_key','equalto','ai_custom')|list|length }})</button>
         <button type="button" class="cpg-cat-pill active" onclick="cpgFilterPetModal('all', this)">✨ 全部宠物 ({{ pet_catalog|length }})</button>
         <button type="button" class="cpg-cat-pill" onclick="cpgFilterPetModal('myth', this)">🐉 国风神兽 ({{ pet_catalog|selectattr('group_key','equalto','myth')|list|length }})</button>
         <button type="button" class="cpg-cat-pill" onclick="cpgFilterPetModal('forest', this)">🌲 绿野部落 ({{ pet_catalog|selectattr('group_key','equalto','forest')|list|length }})</button>
@@ -1122,7 +1125,7 @@
           </div>
         {% endfor %}
         {% for sp in pet_catalog %}
-          <div class="cpg-pet-pick" data-code="{{ sp.code }}" data-name="{{ sp.name }}" data-group="{{ sp.group_key }}" data-group-label="{{ sp.group_label }}" onclick="cpgSelectPetCard(this)">
+          <div class="cpg-pet-pick" data-code="{{ sp.code }}" data-name="{{ sp.name }}" data-group="{{ sp.group_key }}" data-group-label="{{ sp.group_label }}" data-img="{{ sp.img_lv1 }}" onclick="cpgSelectPetCard(this)">
             <div class="cpg-pet-pick-imgbox">
               <img src="{{ sp.img_lv1 }}" alt="{{ sp.name }}" loading="lazy">
             </div>
@@ -1486,6 +1489,87 @@
     <button type="button" class="btn btn-primary" onclick="cpgSubmitPoll()">发布投票</button>
   </div>
 </div></div></div>
+
+{# 20. ✨ AI 宠物工坊 Modal（节假日自动推荐 + 热门流行预设 + 自由定制 AI 图像生成）#}
+<div class="modal fade" id="modalAiPetStudio" tabindex="-1"><div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable"><div class="modal-content rounded-4" style="background:#fffdf8">
+  <div class="modal-header">
+    <div>
+      <h5 class="modal-title fw-bold mb-0">🎨 AI 宠物工坊 · 原创 3D 毛绒手办生成</h5>
+      <div class="small text-secondary">系统自动按当季节假日与热门流行推荐，也可自由定制画风与描述，AI 自动抠图去底并直接加入领养库</div>
+    </div>
+    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+  </div>
+  <div class="modal-body">
+    <div class="p-3 rounded-4 mb-3" style="background:#fff7ed;border:1px solid #fed7aa">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <strong class="small" style="color:#c2410c">🎉 当季节假日自动推荐 · {{ ai_pet_presets.season_label }}</strong>
+        <span class="badge text-bg-warning">按当前日期自动更新</span>
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+        {% for h in ai_pet_presets.holidays %}
+          <button type="button" class="btn btn-sm btn-light border rounded-pill fw-bold"
+                  onclick="cpgQuickAiGen('{{ h.name|e }}','{{ h.desc|e }}','holiday')">🎄 一键生成「{{ h.name }}」</button>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="mb-3">
+      <div class="small fw-bold text-secondary mb-2">🔥 当前流行萌宠预设（点击填入或直接生成）</div>
+      <div class="d-flex flex-wrap gap-2">
+        {% for t in ai_pet_presets.trending %}
+          <button type="button" class="cpg-tool-btn" onclick="cpgFillAiPreset('{{ t.name|e }}','{{ t.desc|e }}','trending')">✨ {{ t.name }}</button>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="p-3 rounded-4 border bg-white mb-3">
+      <div class="row g-2 mb-2">
+        <div class="col-md-5">
+          <label class="form-label small fw-bold">宠物名称</label>
+          <input type="text" class="form-control form-control-sm" id="aiPetName" placeholder="例如：圣诞小驯鹿 / 佛系卡皮巴拉">
+        </div>
+        <div class="col-md-7">
+          <label class="form-label small fw-bold">选择 AI 画风</label>
+          <select class="form-select form-select-sm" id="aiPetStyle">
+            {% for sk, sl in ai_pet_presets.styles %}<option value="{{ sk }}">{{ sl }}</option>{% endfor %}
+          </select>
+        </div>
+      </div>
+      <input type="hidden" id="aiPetTag" value="custom">
+      <label class="form-label small fw-bold">外观与装扮描述</label>
+      <textarea class="form-control form-control-sm mb-2" rows="2" id="aiPetDesc" placeholder="例如：戴着红色圣诞帽与金色小铃铛的3D毛绒小驯鹿，怀抱小礼物盒"></textarea>
+      <div class="d-flex justify-content-between align-items-center">
+        <span class="small text-secondary" id="aiStudioStatus">生成耗时约 10~20 秒，完成后自动透明去底</span>
+        <button type="button" class="btn btn-sm text-white fw-bold rounded-pill px-4" style="background:linear-gradient(90deg,#fb923c,#f97316)" onclick="cpgSubmitAiPet()">✨ 立即 AI 生成</button>
+      </div>
+    </div>
+
+    <div>
+      <div class="small fw-bold text-secondary mb-2">📦 已生成的 AI 定制宠物库</div>
+      <div class="row g-2" id="aiCustomPetList">
+        {% for cp in custom_pets %}
+          <div class="col-6 col-md-3">
+            <div class="p-2 rounded-3 border bg-white text-center h-100 d-flex flex-column">
+              <div style="height:86px;display:flex;align-items:center;justify-content:center;background:#edf9f0;border-radius:10px;margin-bottom:6px">
+                {% if cp.status=='ready' and cp.fig_key %}
+                  <img src="/lqf/fig/{{ cp.fig_key }}.png" alt="{{ cp.name }}" style="max-height:78px;max-width:78px;object-fit:contain">
+                {% elif cp.status=='generating' %}
+                  <span class="small text-warning fw-bold">⏳ 绘制中…</span>
+                {% else %}
+                  <span class="small text-danger">生成失败</span>
+                {% endif %}
+              </div>
+              <div class="small fw-bold text-truncate">{{ cp.name }}</div>
+              <button type="button" class="btn btn-sm btn-link text-danger p-0 mt-auto" style="font-size:11px" onclick="if(confirm('删除「{{ cp.name|e }}」？'))cpgPost({act:'ai_pet_delete',pet_id:{{ cp.id }}})">删除</button>
+            </div>
+          </div>
+        {% else %}
+          <div class="col-12 text-center small text-secondary py-3">还没有 AI 定制宠物，点击上方节假日或热门预设即可一键生成！</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div></div></div>
 {% endif %}
 
 <script>
@@ -1704,7 +1788,7 @@ function cpgOpenPetModal(sid, stuName, curCode, curPetName) {
     if (isCur) matchedEl = el;
   });
   if (matchedEl) {
-    cpgRenderPetPreview(matchedEl.dataset.code, curPetName || matchedEl.dataset.name, matchedEl.dataset.groupLabel || '');
+    cpgRenderPetPreview(matchedEl.dataset.code, curPetName || matchedEl.dataset.name, matchedEl.dataset.groupLabel || '', matchedEl.dataset.img || '');
   } else {
     document.getElementById('petPreviewEmpty')?.classList.remove('d-none');
     document.getElementById('petPreviewSelected')?.classList.add('d-none');
@@ -1712,18 +1796,23 @@ function cpgOpenPetModal(sid, stuName, curCode, curPetName) {
   cpgOpenModal('modalPetPick');
 }
 
-function cpgRenderPetPreview(code, name, groupLabel) {
+function cpgRenderPetPreview(code, name, groupLabel, customImg) {
   document.getElementById('petPreviewEmpty')?.classList.add('d-none');
   document.getElementById('petPreviewSelected')?.classList.remove('d-none');
   document.getElementById('petPrevGroup').textContent = groupLabel || '守护宠物';
   document.getElementById('petPrevTitle').textContent = name;
-  document.getElementById('petPrevImg').src = '/static/pets/' + code + '/lv1.webp';
+  const isCustom = String(code || '').startsWith('ai_');
+  document.getElementById('petPrevImg').src = isCustom ? (customImg || ('/lqf/fig/cpg_' + code + '.png')) : ('/static/pets/' + code + '/lv1.webp');
   const strip = document.getElementById('petPrevEvoStrip');
   if (strip) {
-    strip.innerHTML = [1, 2, 3, 4, 5, 6, 7, 8].map(lv =>
-      '<div class="cpg-evo-thumb' + (lv === 1 ? ' active' : '') + '" onclick="cpgPreviewEvoLv(this,\'' + code + '\',' + lv + ')">'
-      + '<img src="/static/pets/' + code + '/lv' + lv + '.webp" loading="lazy">Lv.' + lv + '</div>'
-    ).join('');
+    if (isCustom) {
+      strip.innerHTML = '<div style="grid-column:1/-1" class="small text-secondary py-2">✨ AI 专属定制守护宠物（透明高清立绘）</div>';
+    } else {
+      strip.innerHTML = [1, 2, 3, 4, 5, 6, 7, 8].map(lv =>
+        '<div class="cpg-evo-thumb' + (lv === 1 ? ' active' : '') + '" onclick="cpgPreviewEvoLv(this,\'' + code + '\',' + lv + ')">'
+        + '<img src="/static/pets/' + code + '/lv' + lv + '.webp" loading="lazy">Lv.' + lv + '</div>'
+      ).join('');
+    }
   }
 }
 
@@ -1738,7 +1827,58 @@ function cpgSelectPetCard(el) {
   el.classList.add('active');
   document.getElementById('petPickCode').value = el.dataset.code;
   document.getElementById('petPickCustomName').value = el.dataset.name;
-  cpgRenderPetPreview(el.dataset.code, el.dataset.name, el.dataset.groupLabel || '');
+  cpgRenderPetPreview(el.dataset.code, el.dataset.name, el.dataset.groupLabel || '', el.dataset.img || '');
+}
+
+let cpgAiPollIv = null;
+function cpgOpenAiStudio() {
+  bootstrap.Modal.getInstance(document.getElementById('modalPetPick'))?.hide();
+  cpgOpenModal('modalAiPetStudio');
+}
+function cpgFillAiPreset(name, desc, tag) {
+  document.getElementById('aiPetName').value = name;
+  document.getElementById('aiPetDesc').value = desc;
+  document.getElementById('aiPetTag').value = tag || 'trending';
+}
+function cpgQuickAiGen(name, desc, tag) {
+  cpgFillAiPreset(name, desc, tag);
+  cpgSubmitAiPet();
+}
+function cpgSubmitAiPet() {
+  const name = document.getElementById('aiPetName').value.trim();
+  const description = document.getElementById('aiPetDesc').value.trim();
+  const style_key = document.getElementById('aiPetStyle').value;
+  const theme_tag = document.getElementById('aiPetTag').value || 'custom';
+  if (!name) return cpgToast('请填写宠物名称', true);
+  const st = document.getElementById('aiStudioStatus');
+  if (st) st.textContent = '⏳ 正在调用 AI 图像引擎绘制「' + name + '」…';
+  cpgPost({ act: 'ai_pet_generate', class_id: CPG_CLASS_ID, name, description, style_key, theme_tag }, {
+    reload: false,
+    onSuccess: (d) => {
+      if (st) st.textContent = '⏳ AI 正在生成并自动透明抠图，完成后将自动刷新…';
+      clearInterval(cpgAiPollIv);
+      let tries = 0;
+      cpgAiPollIv = setInterval(() => {
+        tries++;
+        if (tries > 30) { clearInterval(cpgAiPollIv); return; }
+        fetch(location.pathname + location.search, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ act: 'ai_pet_status' })
+        }).then(r => r.json()).then(res => {
+          const item = (res.pets || []).find(x => x.id === d.pet_id);
+          if (item && item.status === 'ready') {
+            clearInterval(cpgAiPollIv);
+            cpgBeep(true);
+            cpgToast('🎉 AI 宠物「' + item.name + '」已生成并加入领养库！', false);
+            setTimeout(() => location.reload(), 600);
+          } else if (item && item.status === 'failed') {
+            clearInterval(cpgAiPollIv);
+            if (st) st.textContent = '❌ 生成失败：' + (item.error_msg || '请检查 AI 密钥配置');
+          }
+        }).catch(() => {});
+      }, 3000);
+    }
+  });
 }
 
 function cpgFilterPetModal(groupKey, btn) {
