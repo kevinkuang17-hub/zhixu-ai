@@ -4,11 +4,11 @@
 {% block content %}
 <style>
 .ap-wrap{max-width:1380px;margin:0 auto;padding:28px 24px 44px}
-.ap-hero{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;padding:28px 30px;border:1px solid var(--border);border-radius:22px;background:linear-gradient(115deg,var(--primary-soft),var(--surface))}
+.ap-hero{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;padding:24px 28px;border:1px solid var(--border);border-radius:22px;background:linear-gradient(120deg,#fffdf8,#fff7ed 55%,#ecfdf5);box-shadow:0 4px 18px rgba(120,100,70,.04)}
 .ap-eyebrow{font-size:11px;letter-spacing:.14em;font-weight:800;color:var(--primary);text-transform:uppercase}
-.ap-hero h2{font-size:26px;font-weight:800;margin:8px 0;color:var(--ink)}
-.ap-hero p{color:var(--ink-soft);margin:0;font-size:14px}
-.ap-mark{width:58px;height:58px;border-radius:18px;background:var(--primary);color:white;display:grid;place-items:center;font-size:26px}
+.ap-hero h2{font-size:24px;font-weight:800;margin:6px 0;color:var(--ink)}
+.ap-hero p{color:var(--ink-soft);margin:0;font-size:13.5px}
+.ap-mark{width:54px;height:54px;border-radius:16px;background:linear-gradient(135deg,#10b981,#0f9d7a);color:white;display:grid;place-items:center;font-size:24px;box-shadow:0 6px 16px rgba(15,157,122,.22)}
 .ap-recent{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:16px;padding:11px 14px;border:1px dashed var(--border);border-radius:14px;background:var(--surface)}
 .ap-recent-label{font-size:12px;font-weight:700;color:var(--ink-soft);display:inline-flex;align-items:center;gap:5px}
 .ap-recent-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;background:var(--primary-soft);color:var(--primary);font-size:12px;font-weight:700;text-decoration:none;transition:transform .14s,background .14s}
@@ -22,11 +22,20 @@
 .ap-search{width:100%;padding:7px 12px 7px 32px;border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--ink);font-size:12.5px;outline:none;transition:border-color .15s,box-shadow .15s}
 .ap-search:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
 .ap-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
-.ap-card{position:relative;min-height:205px;padding:20px;border:1px solid var(--border);border-radius:18px;background:var(--surface);display:flex;flex-direction:column;min-width:0;cursor:pointer;transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease}
-.ap-card:hover,.ap-card:focus-within{transform:translateY(-3px);border-color:var(--primary);box-shadow:0 12px 26px rgba(15,23,42,.08)}
-.ap-card.is-pinned{border-color:var(--primary-muted,#93c5fd)}
+.ap-card{position:relative;min-height:200px;padding:20px;border:1px solid var(--border);border-radius:20px;background:#fff;display:flex;flex-direction:column;min-width:0;cursor:pointer;box-shadow:0 4px 14px rgba(120,100,70,.04);transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease}
+.ap-card:hover,.ap-card:focus-within{transform:translateY(-3px);border-color:#d6cbb8;box-shadow:0 12px 28px rgba(120,100,70,.09)}
+.ap-card.is-pinned{border-color:#fcd34d}
 .ap-card-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
-.ap-icon{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--primary-soft);color:var(--primary);font-size:20px;transition:transform .16s ease}
+.ap-icon{width:46px;height:46px;border-radius:15px;display:grid;place-items:center;background:var(--primary-soft);color:var(--primary);font-size:21px;transition:transform .16s ease}
+.ap-card[data-app-id="teacher"] .ap-icon{background:#eef2ff;color:#4f46e5}
+.ap-card[data-app-id="school"] .ap-icon{background:#ecfdf5;color:#0f9d7a}
+.ap-card[data-app-id="learning"] .ap-icon{background:#f0f9ff;color:#0284c7}
+.ap-card[data-app-id="pets"] .ap-icon{background:#fff7ed;color:#ea580c}
+.ap-card[data-app-id="grading"] .ap-icon{background:#fdf2f8;color:#db2777}
+.ap-card[data-app-id="wsi"] .ap-icon{background:#f5f3ff;color:#7c3aed}
+.ap-card[data-app-id="downloads"] .ap-icon{background:#fefce8;color:#ca8a04}
+.ap-sub-link{position:relative;z-index:2;display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:9999px;background:#fff7ed;color:#c2410c;border:1px solid #fed7aa;font-size:11.5px;font-weight:700;text-decoration:none}
+.ap-sub-link:hover{background:#ffedd5;color:#9a3412}
 .ap-card:hover .ap-icon{transform:scale(1.06)}
 .ap-card-right{display:flex;align-items:center;gap:6px}
 .ap-state{align-self:flex-start;line-height:1.2;white-space:nowrap;font-size:11px;font-weight:700;border-radius:999px;padding:5px 10px;background:#e8f5ed;color:#28734b}
@@ -83,19 +92,19 @@
 </article>
 {% endif %}
 {% if can_learning %}
-<article class="ap-card" data-app-id="learning" data-app-title="智能学习中心" data-keywords="智能学习中心 学习记录 家庭答题 错题本 单元测 学习资料 学习报表 打卡 电脑学习助手">
-  <div class="ap-card-top"><div class="ap-icon"><i class="bi bi-journal-bookmark-fill"></i></div><div class="ap-card-right"><span class="ap-state">已开放</span><button type="button" class="ap-pin" data-pin="learning" title="置顶常用应用" aria-label="置顶智能学习中心"><i class="bi bi-star"></i></button></div></div>
+<article class="ap-card" data-app-id="learning" data-app-title="智能学习中心" data-keywords="智能学习中心 学习记录 家庭答题 错题本 单元测 学习资料 学习报表 打卡 电脑学习助手 打卡开锁 宠物升级">
+  <div class="ap-card-top"><div class="ap-icon"><i class="bi bi-journal-bookmark-fill"></i></div><div class="ap-card-right"><span class="ap-state">含电脑打卡开锁</span><button type="button" class="ap-pin" data-pin="learning" title="置顶常用应用" aria-label="置顶智能学习中心"><i class="bi bi-star"></i></button></div></div>
   <h4>智能学习中心</h4>
-  <p>学习记录、家庭答题、错题、单元测、学习资料及学习报表。</p>
-  <div class="ap-card-foot"><span>学习管理系统</span><a class="ap-enter stretched-link" href="{{ url_for('lq_home') }}">进入系统 <span class="ap-arrow">→</span></a></div>
+  <p>孩子电脑端打卡开锁、每日答题打卡、宠物升级联动、错题本、单元测与学习报表。</p>
+  <div class="ap-card-foot"><a class="ap-sub-link" href="{{ url_for('lqf_pet') }}">🏡 家庭打卡宠物 →</a><a class="ap-enter stretched-link" href="{{ url_for('lq_home') }}">进入系统 <span class="ap-arrow">→</span></a></div>
 </article>
 {% endif %}
 {% if can_pets %}
-<article class="ap-card" data-app-id="pets" data-app-title="AI 宠物中心" data-keywords="AI 宠物中心 班级宠物 成长激励 积分兑换 小卖部 成长报表 装扮 图鉴 排行">
+<article class="ap-card" data-app-id="pets" data-app-title="AI 宠物中心" data-keywords="AI 宠物中心 班级宠物 家庭打卡宠物 电脑开锁 成长激励 积分兑换 小卖部 成长报表 装扮 图鉴 排行 班务大屏">
   <div class="ap-card-top"><div class="ap-icon"><i class="bi bi-heart-pulse-fill"></i></div><div class="ap-card-right"><span class="ap-state">已开放</span><button type="button" class="ap-pin" data-pin="pets" title="置顶常用应用" aria-label="置顶 AI 宠物中心"><i class="bi bi-star"></i></button></div></div>
   <h4>AI 宠物中心</h4>
-  <p>班级宠物、成长激励、积分兑换、小卖部与成长报表。</p>
-  <div class="ap-card-foot"><span>成长激励系统</span><a class="ap-enter stretched-link" href="{{ url_for('zhixu_class_pets') }}">进入系统 <span class="ap-arrow">→</span></a></div>
+  <p>教师班级宠物乐园（26 种 8 阶萌宠、小组/座次/班干部/班务大屏）与孩子电脑端打卡养宠。</p>
+  <div class="ap-card-foot"><a class="ap-sub-link" href="{{ url_for('lqf_pet') }}">💻 孩子打卡宠物 →</a><a class="ap-enter stretched-link" href="{{ url_for('zhixu_class_pets') }}">进入班级宠物 <span class="ap-arrow">→</span></a></div>
 </article>
 {% endif %}
 {% if can_grading %}
@@ -114,10 +123,10 @@
   <div class="ap-card-foot"><span>智能采集平台</span><a class="ap-enter stretched-link" href="{{ url_for('zhixu_website_intelligence_center') }}">进入采集中心 <span class="ap-arrow">→</span></a></div>
 </article>
 {% endif %}
-<article class="ap-card" data-app-id="downloads" data-app-title="客户端下载" data-keywords="客户端下载 Windows 安装包 桌面学习助手 Chrome 扩展 浏览器插件 网站智能采集助手 下载中心">
+<article class="ap-card" data-app-id="downloads" data-app-title="客户端下载" data-keywords="客户端下载 Windows 安装包 桌面学习助手 打卡开锁 电脑宠物 Chrome 扩展 浏览器插件 网站智能采集助手 下载中心">
   <div class="ap-card-top"><div class="ap-icon"><i class="bi bi-cloud-arrow-down-fill"></i></div><div class="ap-card-right"><span class="ap-state">官方发布</span><button type="button" class="ap-pin" data-pin="downloads" title="置顶常用应用" aria-label="置顶客户端下载"><i class="bi bi-star"></i></button></div></div>
   <h4>客户端下载</h4>
-  <p>获取经校验的 Windows 电脑学习助手安装包与 Chrome 网站智能采集扩展正式版本。</p>
+  <p>下载孩子电脑端「Windows 电脑学习助手」（支持打卡开锁、打卡宠物升级与桌面壁纸）及 Chrome 扩展。</p>
   <div class="ap-card-foot"><span>官方下载中心</span><a class="ap-enter stretched-link" href="{{ url_for('download_center') }}">前往下载 <span class="ap-arrow">→</span></a></div>
 </article>
 {% if current_user.role == 'admin' %}

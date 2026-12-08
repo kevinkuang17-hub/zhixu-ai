@@ -4,12 +4,12 @@
 {% block content %}
 <style>
 .sc-wrap{max-width:1320px;margin:0 auto;padding:24px}
-.sc-head{padding:24px 26px;border:1px solid var(--border);border-radius:20px;background:linear-gradient(120deg,var(--primary-soft),var(--surface))}
-.sc-head h2{font-size:24px;font-weight:800;color:var(--ink);margin:8px 0}.sc-head p{margin:0;color:var(--ink-soft);font-size:13px}
+.sc-head{padding:24px 28px;border:1px solid var(--border);border-radius:22px;background:linear-gradient(120deg,#fffdf8,#fff7ed 55%,#ecfdf5);box-shadow:0 4px 18px rgba(120,100,70,.04)}
+.sc-head h2{font-size:24px;font-weight:800;color:var(--ink);margin:6px 0}.sc-head p{margin:0;color:var(--ink-soft);font-size:13px}
 .sc-kicker{font-size:11px;letter-spacing:.14em;font-weight:800;color:var(--primary)}
-.sc-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:18px}
-.sc-card{position:relative;cursor:pointer;background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:18px;display:flex;gap:14px;min-width:0;transition:transform .15s,border-color .15s,box-shadow .15s}
-.sc-card:hover,.sc-card:focus-within{transform:translateY(-2px);border-color:var(--primary);box-shadow:0 10px 22px rgba(15,23,42,.07)}
+.sc-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:18px}
+.sc-card{position:relative;cursor:pointer;background:#fff;border:1px solid var(--border);border-radius:18px;padding:18px;display:flex;gap:14px;min-width:0;box-shadow:0 4px 14px rgba(120,100,70,.04);transition:transform .15s,border-color .15s,box-shadow .15s}
+.sc-card:hover,.sc-card:focus-within{transform:translateY(-2px);border-color:#d6cbb8;box-shadow:0 12px 24px rgba(120,100,70,.08)}
 .sc-card a.sc-secondary{position:relative;z-index:2}
 .sc-icon{flex:0 0 42px;width:42px;height:42px;border-radius:13px;background:var(--primary-soft);color:var(--primary);display:grid;place-items:center;font-size:19px}
 .sc-card h3{font-size:14px;font-weight:800;color:var(--ink);margin:2px 0 5px}.sc-card p{font-size:12px;line-height:1.55;color:var(--ink-soft);margin:0 0 10px}.sc-card a{font-size:12px;font-weight:750;color:var(--primary);text-decoration:none}
