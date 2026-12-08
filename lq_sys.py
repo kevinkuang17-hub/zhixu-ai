@@ -11099,6 +11099,26 @@ def website_intelligence_browser_capture_api():
         # extension inventories therefore remain in MySQL and the manifest is
         # reconstructed from the authorized page rows when downloaded.
         row.worker_id = 'chrome-extension'
+        def _wsi_fit_metadata_inplace(meta, max_bytes=60000):
+            if len(json.dumps(meta, ensure_ascii=False).encode('utf-8')) <= max_bytes:
+                return
+            meta['metadata_compacted'] = True
+            for limit in (60, 20, 0):
+                if isinstance(meta.get('dom_elements'), list):
+                    meta['dom_elements'] = meta['dom_elements'][:limit]
+                if len(json.dumps(meta, ensure_ascii=False).encode('utf-8')) <= max_bytes:
+                    return
+            if isinstance(meta.get('layout_tree'), dict) and isinstance(meta['layout_tree'].get('nodes'), list):
+                meta['layout_tree'] = dict(meta['layout_tree'], nodes=meta['layout_tree']['nodes'][:40])
+                if len(json.dumps(meta, ensure_ascii=False).encode('utf-8')) <= max_bytes:
+                    return
+            for field, limit in (('asset_metadata', 80), ('links', 80), ('controls', 80), ('sections', 50), ('asset_metadata', 30)):
+                if isinstance(meta.get(field), list):
+                    meta[field] = meta[field][:limit]
+                if len(json.dumps(meta, ensure_ascii=False).encode('utf-8')) <= max_bytes:
+                    return
+
+        _wsi_fit_metadata_inplace(metadata)
         page_row = ZhixuWebsiteCapturePage(
             job_id=row.id, source_url=source_url,
             source_url_hash=hashlib.sha256(source_url.encode('utf-8')).hexdigest(),
