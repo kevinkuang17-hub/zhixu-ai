@@ -149,8 +149,31 @@ function buildDesktopMenu(baseUrl) {
           }
         },
         { type: 'separator' },
+        {
+          label: '🔄 清理缓存并同步最新内容',
+          click: async () => {
+            if (win && !win.isDestroyed()) {
+              await win.webContents.session.clearCache().catch(() => {});
+              win.webContents.reloadIgnoringCache();
+            }
+            if (app.isPackaged && process.platform === 'win32') {
+              autoUpdater.checkForUpdates().catch(() => {});
+            }
+          }
+        },
         { role: 'reload', label: '刷新页面' },
         { role: 'quit', label: '退出' }
+      ]
+    },
+    {
+      label: '班级宠物中心',
+      submenu: [
+        { label: '🐾 班级宠物中心', click: () => openInApp('/zhixu/class-pets') },
+        { label: '🏪 班级小卖部', click: () => openInApp('/zhixu/class-pets?tab=shop') },
+        { label: '📖 宠物与社区成长档案', click: () => openInApp('/zhixu/class-pets?tab=pets') },
+        { type: 'separator' },
+        { label: '🛍 家庭积分小卖部', click: () => openInApp('/family-quiz/admin/shop') },
+        { label: '🏡 家庭打卡宠物', click: () => openInApp('/family-quiz/admin/pet') }
       ]
     },
     {
@@ -482,9 +505,69 @@ function configureAutoUpdates() {
   const check = () => autoUpdater.checkForUpdates().catch((error) => {
     console.error('[Zhixu AI updater] check failed', error);
   });
-  setTimeout(check, 15000);
-  const timer = setInterval(check, 6 * 60 * 60 * 1000);
+  setTimeout(check, 8000);
+  const timer = setInterval(check, 15 * 60 * 1000);
   if (timer && typeof timer.unref === 'function') timer.unref();
+}
+
+let lastServerReleaseKey = '';
+let liveSyncPromptOpen = false;
+function startLiveSyncWatcher() {
+  const poll = async () => {
+    const cfg = readConfig();
+    const origin = validBaseUrl(cfg.serverUrl) ? cfg.serverUrl.replace(/\/$/, '') : DEFAULT_URL;
+    const ctrl = new AbortController();
+    const to = setTimeout(() => ctrl.abort(), 5000);
+    try {
+      const res = await fetch(origin + '/api/version?_t=' + Date.now(), {
+        headers: { Accept: 'application/json', 'Cache-Control': 'no-cache' },
+        signal: ctrl.signal
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      const nextKey = String((data && data.version) || '') + ':' + String((data && data.git_commit) || '');
+      if (!nextKey || nextKey === ':') return;
+      if (!lastServerReleaseKey) {
+        lastServerReleaseKey = nextKey;
+        return;
+      }
+      if (nextKey !== lastServerReleaseKey) {
+        lastServerReleaseKey = nextKey;
+        if (win && !win.isDestroyed()) {
+          await win.webContents.session.clearCache().catch(() => {});
+        }
+        if (app.isPackaged && process.platform === 'win32') {
+          autoUpdater.checkForUpdates().catch(() => {});
+        }
+        if (win && !win.isDestroyed() && !liveSyncPromptOpen) {
+          liveSyncPromptOpen = true;
+          try {
+            const r = await dialog.showMessageBox(win, {
+              type: 'info',
+              title: PRODUCT_NAME + ' 实时同步',
+              message: '系统已发布最新更新（V' + (data.version || '') + '）',
+              detail: '最新宠物形象、小卖部与功能更新已同步到云端，点击「立即刷新」即可实时生效。',
+              buttons: ['立即刷新同步', '稍后'],
+              defaultId: 0,
+              cancelId: 1,
+              noLink: true
+            });
+            if (r.response === 0 && win && !win.isDestroyed()) {
+              win.webContents.reloadIgnoringCache();
+            }
+          } finally {
+            liveSyncPromptOpen = false;
+          }
+        }
+      }
+    } catch (_) {
+    } finally {
+      clearTimeout(to);
+    }
+  };
+  setTimeout(poll, 5000);
+  const t = setInterval(poll, 60 * 1000);
+  if (t && typeof t.unref === 'function') t.unref();
 }
 
 function createLockConfigWindow() {
@@ -745,6 +828,7 @@ app.whenReady().then(async () => {
     return;
   }
   configureAutoUpdates();
+  startLiveSyncWatcher();
   const brandTimer = setInterval(() => {
     const cfg = readConfig();
     const url = validBaseUrl(cfg.serverUrl) ? cfg.serverUrl.replace(/\/$/, '') : DEFAULT_URL;
