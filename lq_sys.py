@@ -3912,11 +3912,22 @@ def website_intelligence_url_intake_api():
 
     if data.get('demo_data_confirmed') is not True:
         return jsonify(ok=False, error='demo_data_confirmation_required'), 400
-    probe_interactions = data.get('probe_interactions') is True
-    screenshots_enabled = data.get('screenshots_enabled') is True
+    execution_mode = str(data.get('execution_mode') or 'worker').strip().lower()
+    if execution_mode not in ('worker', 'browser_extension'):
+        return jsonify(ok=False, error='invalid_execution_mode'), 400
+    if execution_mode == 'browser_extension':
+        max_pages = max(1, min(20, max_pages))
+        max_depth = max(0, min(3, max_depth))
+        probe_interactions = False
+        screenshots_enabled = False
+    else:
+        probe_interactions = data.get('probe_interactions') is True
+        screenshots_enabled = data.get('screenshots_enabled') is True
+    target_trigger_type = 'browser_extension' if execution_mode == 'browser_extension' else 'manual'
     active_candidates = ZhixuWebsiteCaptureJob.query.filter(
         ZhixuWebsiteCaptureJob.target_id == target.id,
         ZhixuWebsiteCaptureJob.start_url == start_url,
+        ZhixuWebsiteCaptureJob.trigger_type == target_trigger_type,
         ZhixuWebsiteCaptureJob.status.in_(('queued', 'running')),
     ).order_by(
         ZhixuWebsiteCaptureJob.created_at.desc(),
@@ -3940,8 +3951,14 @@ def website_intelligence_url_intake_api():
                 notice='相同 URL 的采集任务已在队列中或正在执行，已复用原任务。',
             ), 200
 
+    if execution_mode == 'browser_extension':
+        crawl_group = secrets.token_hex(16).upper()
+        job_key = 'X' + crawl_group + '-ROOT00'
+    else:
+        job_key = 'WSI-' + secrets.token_hex(8).upper()
+
     row = ZhixuWebsiteCaptureJob(
-        job_key='WSI-' + secrets.token_hex(8).upper(),
+        job_key=job_key,
         target_id=target.id, created_by_id=current_user.id,
         start_url=start_url,
         path_prefixes_json=json.dumps(prefixes, ensure_ascii=False),
@@ -3950,19 +3967,27 @@ def website_intelligence_url_intake_api():
         screenshots_enabled=screenshots_enabled,
         demo_data_confirmed=True,
         capture_modules_json=json.dumps(capture_modules, ensure_ascii=False),
-        status='queued', progress_total=0, progress_completed=0,
+        trigger_type=target_trigger_type,
+        status='queued',
+        progress_total=1 if execution_mode == 'browser_extension' else 0,
+        progress_completed=0,
         attempt_count=0, created_at=now, updated_at=now,
     )
     db.session.add(row)
     db.session.commit()
     A.audit(
         'create', 'website_capture_job', target=row.job_key,
-        detail='URL 自动识别并匹配已授权站点；目标 %s；最多 %s 页；发现深度 %s' %
-               (target.origin, max_pages, max_depth),
+        detail='URL 自动识别并匹配已授权站点（%s）；目标 %s；最多 %s 页；发现深度 %s' %
+               (execution_mode, target.origin, max_pages, max_depth),
+    )
+    notice = (
+        'URL 已匹配已授权站点，登录态采集任务已进入 MySQL 队列，等待已开启自动接单的 Chrome 扩展自动领取。'
+        if execution_mode == 'browser_extension'
+        else 'URL 已匹配已授权站点，采集任务已自动进入 MySQL 队列。'
     )
     return jsonify(
         ok=True, duplicate=False, job=_wsi_job_payload(row),
-        notice='URL 已匹配已授权站点，采集任务已自动进入 MySQL 队列。',
+        notice=notice,
     ), 201
 
 
@@ -10338,14 +10363,24 @@ def website_intelligence_browser_capture_task_next_api():
     if current_user.role != 'admin':
         abort(403)
     now = A.get_local_now()
-    crawl_group = str(request.args.get('crawl_group') or '').upper()
-    if not re.fullmatch(r'[A-F0-9]{32}', crawl_group):
+    mode = str(request.args.get('mode') or '').strip().lower()
+    crawl_group = str(request.args.get('crawl_group') or '').strip().upper()
+    auto_mode = mode == 'auto' or crawl_group == 'AUTO'
+    if not auto_mode and not re.fullmatch(r'[A-F0-9]{32}', crawl_group):
         return jsonify(ok=False, error='invalid_crawl_group'), 400
-    group_prefix = 'X' + crawl_group + '-'
+    group_prefix = '' if auto_mode else ('X' + crawl_group + '-')
+    group_filter = (
+        (ZhixuWebsiteCaptureJob.trigger_type == 'browser_extension',)
+        if auto_mode
+        else (
+            ZhixuWebsiteCaptureJob.job_key.like(group_prefix + '%'),
+            ZhixuWebsiteCaptureJob.trigger_type == 'browser_extension',
+        )
+    )
     unavailable_targets = ZhixuWebsiteCaptureTarget.query.filter(
         ZhixuWebsiteCaptureTarget.id == ZhixuWebsiteCaptureJob.target_id,
     ).filter(
-        ZhixuWebsiteCaptureJob.job_key.like(group_prefix + '%'),
+        *group_filter,
         or_(
             ZhixuWebsiteCaptureTarget.is_active.is_(False),
             and_(
@@ -10363,8 +10398,7 @@ def website_intelligence_browser_capture_task_next_api():
             unavailable_job.lease_expires_at = None
             unavailable_job.updated_at = now
     ZhixuWebsiteCaptureJob.query.filter(
-        ZhixuWebsiteCaptureJob.job_key.like(group_prefix + '%'),
-        ZhixuWebsiteCaptureJob.trigger_type == 'browser_extension',
+        *group_filter,
         ZhixuWebsiteCaptureJob.status.in_(('queued', 'running')),
         ZhixuWebsiteCaptureJob.cancel_requested_at.isnot(None),
     ).update({
@@ -10374,8 +10408,7 @@ def website_intelligence_browser_capture_task_next_api():
     }, synchronize_session=False)
     db.session.flush()
     ZhixuWebsiteCaptureJob.query.filter(
-        ZhixuWebsiteCaptureJob.job_key.like(group_prefix + '%'),
-        ZhixuWebsiteCaptureJob.trigger_type == 'browser_extension',
+        *group_filter,
         ZhixuWebsiteCaptureJob.status == 'running',
         ZhixuWebsiteCaptureJob.lease_expires_at <= now,
         ZhixuWebsiteCaptureJob.attempt_count >= 3,
@@ -10389,8 +10422,7 @@ def website_intelligence_browser_capture_task_next_api():
         ZhixuWebsiteCaptureTarget,
         ZhixuWebsiteCaptureTarget.id == ZhixuWebsiteCaptureJob.target_id,
     ).filter(
-        ZhixuWebsiteCaptureJob.trigger_type == 'browser_extension',
-        ZhixuWebsiteCaptureJob.job_key.like(group_prefix + '%'),
+        *group_filter,
         ZhixuWebsiteCaptureJob.status.in_(('queued', 'running')),
         or_(
             ZhixuWebsiteCaptureJob.status == 'queued',
@@ -10409,13 +10441,11 @@ def website_intelligence_browser_capture_task_next_api():
     ).with_for_update(skip_locked=True).first()
     if job is None:
         pending_count = ZhixuWebsiteCaptureJob.query.filter(
-            ZhixuWebsiteCaptureJob.job_key.like(group_prefix + '%'),
-            ZhixuWebsiteCaptureJob.trigger_type == 'browser_extension',
+            *group_filter,
             ZhixuWebsiteCaptureJob.status.in_(('queued', 'running')),
         ).count()
         failed_count = ZhixuWebsiteCaptureJob.query.filter(
-            ZhixuWebsiteCaptureJob.job_key.like(group_prefix + '%'),
-            ZhixuWebsiteCaptureJob.trigger_type == 'browser_extension',
+            *group_filter,
             ZhixuWebsiteCaptureJob.status == 'failed',
         ).count()
         return jsonify(
@@ -10437,12 +10467,26 @@ def website_intelligence_browser_capture_task_next_api():
     try:
         prefixes = normalize_path_prefixes(json.loads(job.path_prefixes_json or '[]'))
         task_url = _wsi_browser_page_identity_url(job.start_url, job.target.origin, prefixes)
-        depth = int(job.max_depth or 0)
         max_pages = max(1, min(20, int(job.max_pages or 20)))
-        max_depth = max(0, min(3, int(parent_context.get('max_depth', 3))))
-        group = str(parent_context.get('crawl_group') or '').upper()
-        if group != crawl_group or depth > max_depth:
+        key_match = re.fullmatch(r'X([A-F0-9]{32})-.+', str(job.job_key or '').upper())
+        resolved_group = key_match.group(1) if key_match else ''
+        if not resolved_group:
+            raise ValueError('invalid_browser_task_group')
+        if not auto_mode and resolved_group != crawl_group:
             raise ValueError('invalid_browser_task_context')
+        if job.parent_job_id is None:
+            depth = 0
+            max_depth = max(0, min(3, int(job.max_depth if job.max_depth is not None else 3)))
+            referrer_url = ''
+            sequence = 1
+        else:
+            depth = int(job.max_depth or 0)
+            max_depth = max(0, min(3, int(parent_context.get('max_depth', 3))))
+            group = str(parent_context.get('crawl_group') or '').upper()
+            if group != resolved_group or depth > max_depth:
+                raise ValueError('invalid_browser_task_context')
+            referrer_url = parent_page.source_url if parent_page else ''
+            sequence = int(parent_context.get('sequence', 0) or 0) + 1
     except (TypeError, ValueError, json.JSONDecodeError):
         job.status = 'failed'
         job.error_code = 'invalid_browser_task_scope'
@@ -10464,9 +10508,9 @@ def website_intelligence_browser_capture_task_next_api():
     return jsonify(ok=True, task={
         'job_key': job.job_key, 'url': task_url, 'origin': job.target.origin,
         'path_prefixes': prefixes, 'depth': depth, 'max_pages': max_pages,
-        'max_depth': max_depth, 'crawl_group': crawl_group,
-        'referrer_url': parent_page.source_url if parent_page else '',
-        'sequence': int(parent_context.get('sequence', 0) or 0) + 1,
+        'max_depth': max_depth, 'crawl_group': resolved_group,
+        'referrer_url': referrer_url,
+        'sequence': sequence,
         'lease_seconds': 180,
     }), 200
 
@@ -10705,7 +10749,7 @@ def website_intelligence_browser_capture_api():
             or task_row.cancel_requested_at is not None
             or not task_row.lease_expires_at or task_row.lease_expires_at < now
             or not task_row.job_key.startswith('X' + metadata['crawl_context']['crawl_group'] + '-')
-            or int(task_row.max_depth or 0) != int(metadata['crawl_context']['depth'])
+            or (0 if task_row.parent_job_id is None else int(task_row.max_depth or 0)) != int(metadata['crawl_context']['depth'])
             or _wsi_browser_page_identity_url(task_row.start_url, target.origin, prefixes) != source_url
         ):
             return jsonify(ok=False, error='browser_task_lease_or_scope_invalid'), 409

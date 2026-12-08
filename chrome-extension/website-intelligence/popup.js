@@ -87,3 +87,50 @@ $("stop").addEventListener("click",async()=>{
     $("stop").disabled=false;
   }
 });
+function renderAutoStatus(state){
+  if(!state||!state.enabled){
+    $("autoStatus").textContent="系统自动接单：未开启"+(state&&state.processed?"（累计已自动采集 "+state.processed+" 页）":"");
+    $("autoStart").disabled=false;
+    $("autoStop").disabled=true;
+    return;
+  }
+  $("autoStatus").textContent="系统自动接单："+(state.status==="running"?"正在自动采集中":"后台待命监听中")+
+    "；累计已完成 "+state.processed+" 页"+
+    (state.last_error?"；最近提示："+state.last_error:"");
+  $("autoStart").disabled=true;
+  $("autoStop").disabled=false;
+}
+chrome.runtime.sendMessage({type:"zhixu-wsi-auto-dispatch-status"}).then(result=>{
+  renderAutoStatus(result&&result.state);
+}).catch(()=>{$("autoStatus").textContent="系统自动接单：状态读取失败";});
+$("autoStart").addEventListener("click",async()=>{
+  if(!$("demo").checked||!$("authorize").checked){$("status").textContent="请明确确认演示/测试数据及网站访问授权后再开启自动接单。";return;}
+  $("autoStart").disabled=true;
+  $("status").textContent="正在确认授权 HTTPS 站点访问权限…";
+  try{
+    const granted=await chrome.permissions.request({origins:["https://*/*"]});
+    if(!granted)throw new Error("未授予授权站点访问权限，系统自动接单未开启");
+    const result=await chrome.runtime.sendMessage({
+      type:"zhixu-wsi-auto-dispatch-start",
+      demo_data_confirmed:true,authorization_confirmed:true
+    });
+    if(!result||!result.ok)throw new Error(result&&result.error||"无法开启系统自动接单");
+    renderAutoStatus({enabled:true,status:result.status,processed:result.processed||0});
+    $("status").textContent="已开启系统自动接单：此后在知序 AI 后台下发登录态采集任务时，扩展将自动在后台隐藏标签页中领取、逐页采集并回传。";
+  }catch(e){
+    $("status").textContent="开启失败："+(e&&e.message||String(e));
+    $("autoStart").disabled=false;
+  }
+});
+$("autoStop").addEventListener("click",async()=>{
+  $("autoStop").disabled=true;
+  try{
+    const result=await chrome.runtime.sendMessage({type:"zhixu-wsi-auto-dispatch-stop"});
+    if(!result||!result.ok)throw new Error(result&&result.error||"关闭自动接单失败");
+    renderAutoStatus({enabled:false,processed:result.processed||0});
+    $("status").textContent="已关闭系统自动接单，不再轮询后台任务。";
+  }catch(e){
+    $("status").textContent="关闭失败："+(e&&e.message||String(e));
+    $("autoStop").disabled=false;
+  }
+});

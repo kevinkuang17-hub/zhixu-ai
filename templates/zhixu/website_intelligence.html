@@ -60,6 +60,7 @@
     <p class="wsi-help">首批验收参考入口：OurTeacher 宠物首页 <code>/next/chat</code>、成长档案 <code>/uploads/pet_view_0713</code>。这些仅是验收样例；其他网站同样使用本引擎，按各自页面内容动态识别。</p>
     <form id="wsi-plan-form" class="wsi-form">
       <label>目标网站入口 URL<input name="site_url" type="url" placeholder="https://www.example.com/" required maxlength="2048"></label>
+      <label>采集执行方式<select name="execution_mode"><option value="worker">服务器自动采集（公开页面 / Playwright Worker）</option><option value="browser_extension">登录态浏览器扩展自动采集（需 Chrome 扩展开启自动接单）</option></select></label>
       <div class="wsi-row">
         <label>计划页面上限<input name="max_pages" type="number" min="1" max="100" value="100" required></label>
         <label>发现深度（入口页为第 1 级，0=仅入口）<input name="max_depth" type="number" min="0" max="5" value="5" required></label>
@@ -287,12 +288,16 @@
       renderUrlPreflight(url,'已授权 · 后台自动建任务','URL 将由后台再次匹配授权 origin 和路径前缀；匹配成功后自动创建 MySQL 任务。需要登录的页面由后台按规则派发给已授权浏览器扩展。',pages,depth);
       button.disabled=true;
       result.textContent='已识别 '+url.origin+url.pathname+'，正在由后台识别授权并创建自动采集任务……';
+      const executionMode=String(data.get('execution_mode')||'worker');
       const created=await api('/api/admin/website-intelligence/url-intake','POST',{
         site_url:url.href,max_pages:pages,max_depth:depth,
+        execution_mode:executionMode,
         probe_interactions:data.get('probe_interactions')==='on',
         screenshots_enabled:data.get('screenshots_enabled')==='on',demo_data_confirmed:true
       });
-      result.textContent='采集任务已创建：'+created.job.job_key+'。后台 Worker/浏览器扩展将按授权范围采集页面结构、版式、导航、交互状态和资源清单；达到页面或深度上限时会标明未覆盖范围。';
+      result.textContent=executionMode==='browser_extension'
+        ? '登录态采集任务已创建：'+created.job.job_key+'。已开启自动接单的 Chrome 扩展将自动在后台隐藏标签页中领取并递归采集同源子页面。'
+        : '采集任务已创建：'+created.job.job_key+'。后台 Worker/浏览器扩展将按授权范围采集页面结构、版式、导航、交互状态和资源清单；达到页面或深度上限时会标明未覆盖范围。';
       await refresh();
     }catch(error){result.textContent='无法开始自动采集：'+error.message;}
     finally{button.disabled=false;}

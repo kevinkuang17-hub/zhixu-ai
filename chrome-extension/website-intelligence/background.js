@@ -58,7 +58,9 @@ async function portalClaimBrowserTask(crawlGroup){
         const match=html.match(/const\s+csrf\s*=\s*("(?:\\.|[^"\\])*")\s*;/);
         if(!match)throw new Error("请先登录知序 AI 管理员账号");
         const csrf=JSON.parse(match[1]);
-        const url="/api/admin/website-intelligence/browser-capture-tasks/next?crawl_group="+encodeURIComponent(group);
+        const url=(!group||group==="auto")
+          ? "/api/admin/website-intelligence/browser-capture-tasks/next?mode=auto"
+          : "/api/admin/website-intelligence/browser-capture-tasks/next?crawl_group="+encodeURIComponent(group);
         const result=await fetch(url,{credentials:"same-origin",headers:{"Accept":"application/json","X-CSRF-Token":csrf}});
         let body={};try{body=await result.json()}catch(_){}
         if(!result.ok||!body.ok)throw new Error(body.error||("HTTP "+result.status));
@@ -263,6 +265,12 @@ async function wsiReadPage(tabId){
       if(!href)return;
       if(!linkMap.has(href))linkMap.set(href,{href,label:label(e),href_source:hrefSource});
     });
+    // Passively collect prefetched/preloaded same-origin document routes (e.g. Next.js SPA routes) without clicking.
+    [...document.querySelectorAll('link[rel="prefetch"][href],link[rel="preload"][as="document"][href]')].slice(0,80).forEach(e=>{
+      const href=safeUrl(e.getAttribute("href"));
+      if(!href||linkMap.has(href))return;
+      linkMap.set(href,{href,label:"",href_source:"link_prefetch"});
+    });
     const links=[...linkMap.values()].slice(0,250);
 
     const assetMap=new Map();
@@ -391,7 +399,10 @@ async function wsiReadPage(tabId){
 
 const WSI_CRAWL_STATE_KEY="zhixuWsiAuthenticatedCrawl";
 const WSI_CRAWL_ALARM="zhixu-wsi-authenticated-crawl";
+const WSI_AUTO_DISPATCH_KEY="zhixuWsiAutoDispatch";
+const WSI_AUTO_DISPATCH_ALARM="zhixu-wsi-auto-dispatch";
 let wsiCrawlProcessing=false;
+let wsiAutoDispatchProcessing=false;
 
 function wsiPathAllowed(path,prefixes){
   return (prefixes||[]).some(prefix=>prefix==="/"||path===prefix||path.startsWith(prefix.endsWith("/")?prefix:prefix+"/"));
@@ -572,21 +583,153 @@ async function wsiStartAuthenticatedCrawl(tabId){
   void wsiProcessNextCrawlPage();
   return {ok:true,status:"running",max_pages:state.max_pages,max_depth:state.max_depth};
 }
+async function wsiSaveAutoDispatch(state){
+  await chrome.storage.local.set({[WSI_AUTO_DISPATCH_KEY]:state});
+}
+async function wsiPollAutoDispatch(){
+  if(wsiAutoDispatchProcessing||wsiCrawlProcessing)return;
+  wsiAutoDispatchProcessing=true;
+  let claimedTask=false;
+  try{
+    const stored=await chrome.storage.local.get(WSI_AUTO_DISPATCH_KEY);
+    const state=stored[WSI_AUTO_DISPATCH_KEY];
+    if(!state||!state.enabled||state.demo_data_confirmed!==true||state.authorization_confirmed!==true)return;
+    const claimed=await portalClaimBrowserTask("auto");
+    state.last_poll_at=new Date().toISOString();
+    if(!claimed||!claimed.task){
+      state.status="listening";
+      state.pending_count=Number(claimed&&claimed.pending_count||0);
+      state.failed_count=Number(claimed&&claimed.failed_count||0);
+      if(state.tab_id){
+        try{await chrome.tabs.remove(state.tab_id);}catch(_){}
+        state.tab_id=null;
+      }
+      await wsiSaveAutoDispatch(state);
+      return;
+    }
+    claimedTask=true;
+    const task=claimed.task;
+    const liveScope=await portalGetCaptureScope(task.origin);
+    if(!liveScope||liveScope.ok!==true||liveScope.origin!==task.origin||!wsiUrlAllowed(task.url,liveScope)){
+      state.last_error="后台任务超出实时授权范围，已跳过："+safeText(task.url,120);
+      state.updated_at=new Date().toISOString();
+      await wsiSaveAutoDispatch(state);
+      return;
+    }
+    state.status="running";
+    state.current_url=task.url;
+    let tab=null;
+    if(state.tab_id){
+      try{tab=await chrome.tabs.get(state.tab_id);}catch(_){tab=null;}
+    }
+    if(!tab){
+      tab=await chrome.tabs.create({url:"about:blank",active:false});
+      state.tab_id=tab.id;
+      await wsiSaveAutoDispatch(state);
+    }
+    await chrome.tabs.update(tab.id,{url:task.url,active:false});
+    await wsiWaitForTab(tab.id,task.url);
+    tab=await chrome.tabs.get(tab.id);
+    await portalRenewBrowserTask(task);
+    if(!tab.url||!wsiUrlAllowed(tab.url,liveScope)){
+      state.last_error="页面发生跨域或路径越权跳转，已跳过。";
+      state.updated_at=new Date().toISOString();
+      await wsiSaveAutoDispatch(state);
+      return;
+    }
+    const page=await wsiReadPage(tab.id);
+    if(!page||!page.source_url||!wsiUrlAllowed(page.source_url,liveScope)){
+      state.last_error="页面实际地址不在授权范围，已跳过。";
+      state.updated_at=new Date().toISOString();
+      await wsiSaveAutoDispatch(state);
+      return;
+    }
+    page.crawl_context={
+      crawl_group:task.crawl_group,depth:task.depth,
+      referrer_url:task.referrer_url||"",sequence:task.sequence,
+      max_pages:task.max_pages,max_depth:task.max_depth
+    };
+    const key=await wsiIdempotencyKey(task.crawl_group,page.source_url);
+    await portalPost(page,{idempotency_key:key,task_key:task.job_key});
+    state.processed=(Number(state.processed)||0)+1;
+    state.last_url=page.source_url;
+    state.last_title=safeText(page.title,120);
+    state.last_job_key=task.job_key;
+    state.last_error="";
+    state.updated_at=new Date().toISOString();
+    await wsiSaveAutoDispatch(state);
+    await chrome.alarms.create(WSI_AUTO_DISPATCH_ALARM,{delayInMinutes:0.08,periodInMinutes:0.5});
+  }catch(error){
+    const stored=await chrome.storage.local.get(WSI_AUTO_DISPATCH_KEY);
+    const state=stored[WSI_AUTO_DISPATCH_KEY];
+    if(state&&state.enabled){
+      state.status="listening";
+      state.retry_count=(Number(state.retry_count)||0)+1;
+      state.last_error=safeText(error&&error.message||error,200);
+      state.updated_at=new Date().toISOString();
+      await wsiSaveAutoDispatch(state);
+    }
+  }finally{
+    wsiAutoDispatchProcessing=false;
+    if(claimedTask){setTimeout(()=>{void wsiPollAutoDispatch();},400);}
+  }
+}
+async function wsiEnableAutoDispatch(){
+  const stored=await chrome.storage.local.get(WSI_AUTO_DISPATCH_KEY);
+  const prev=stored[WSI_AUTO_DISPATCH_KEY]||{};
+  const state={
+    enabled:true,status:"listening",
+    demo_data_confirmed:true,authorization_confirmed:true,
+    processed:Number(prev.processed)||0,retry_count:0,
+    last_url:prev.last_url||"",last_title:prev.last_title||"",
+    last_job_key:prev.last_job_key||"",last_error:"",
+    tab_id:prev.tab_id||null,
+    started_at:new Date().toISOString(),updated_at:new Date().toISOString()
+  };
+  await wsiSaveAutoDispatch(state);
+  await chrome.alarms.create(WSI_AUTO_DISPATCH_ALARM,{delayInMinutes:0.08,periodInMinutes:0.5});
+  void wsiPollAutoDispatch();
+  return {ok:true,status:"listening",processed:state.processed};
+}
+async function wsiDisableAutoDispatch(){
+  const stored=await chrome.storage.local.get(WSI_AUTO_DISPATCH_KEY);
+  const state=stored[WSI_AUTO_DISPATCH_KEY];
+  if(state){
+    state.enabled=false;
+    state.status="stopped";
+    state.updated_at=new Date().toISOString();
+    if(state.tab_id){
+      try{await chrome.tabs.remove(state.tab_id);}catch(_){}
+      state.tab_id=null;
+    }
+    await wsiSaveAutoDispatch(state);
+  }
+  await chrome.alarms.clear(WSI_AUTO_DISPATCH_ALARM);
+  return {ok:true,status:"stopped",processed:state?Number(state.processed)||0:0};
+}
 chrome.alarms.onAlarm.addListener(alarm=>{
   if(alarm&&alarm.name===WSI_CRAWL_ALARM)wsiProcessNextCrawlPage();
+  if(alarm&&alarm.name===WSI_AUTO_DISPATCH_ALARM)wsiPollAutoDispatch();
 });
 chrome.runtime.onStartup.addListener(()=>{
   (async()=>{
-    const stored=await chrome.storage.local.get(WSI_CRAWL_STATE_KEY);
+    const stored=await chrome.storage.local.get([WSI_CRAWL_STATE_KEY,WSI_AUTO_DISPATCH_KEY]);
     const state=stored[WSI_CRAWL_STATE_KEY];
-    if(!state||!state.running)return;
-    try{await chrome.tabs.get(state.tab_id);}
-    catch(_){
-      const tab=await chrome.tabs.create({url:"about:blank",active:false});
-      state.tab_id=tab.id;
-      await wsiSaveCrawl(state);
+    if(state&&state.running){
+      try{await chrome.tabs.get(state.tab_id);}
+      catch(_){
+        const tab=await chrome.tabs.create({url:"about:blank",active:false});
+        state.tab_id=tab.id;
+        await wsiSaveCrawl(state);
+      }
+      await chrome.alarms.create(WSI_CRAWL_ALARM,{delayInMinutes:0.5,periodInMinutes:0.5});
     }
-    await chrome.alarms.create(WSI_CRAWL_ALARM,{delayInMinutes:0.5,periodInMinutes:0.5});
+    const autoState=stored[WSI_AUTO_DISPATCH_KEY];
+    if(autoState&&autoState.enabled){
+      autoState.tab_id=null;
+      await wsiSaveAutoDispatch(autoState);
+      await chrome.alarms.create(WSI_AUTO_DISPATCH_ALARM,{delayInMinutes:0.25,periodInMinutes:0.5});
+    }
   })().catch(()=>{});
 });
 
@@ -615,6 +758,29 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
         queue_count:(state.queue||[]).length,last_url:state.last_url||"",
         retry_count:Number(state.retry_count)||0,last_error:state.last_error||"",
         error:state.error||"",origin:state.origin||""
+      }:null});
+    },error=>reply({ok:false,error:safeText(error&&error.message||error,160)}));
+    return true;
+  }
+  if(message&&message.type==="zhixu-wsi-auto-dispatch-start"){
+    (async()=>{
+      if(message.demo_data_confirmed!==true||message.authorization_confirmed!==true)throw new Error("请先确认演示/测试数据范围与网站访问授权");
+      return await wsiEnableAutoDispatch();
+    })().then(data=>reply(data),error=>reply({ok:false,error:safeText(error.message||error,240)}));
+    return true;
+  }
+  if(message&&message.type==="zhixu-wsi-auto-dispatch-stop"){
+    wsiDisableAutoDispatch().then(data=>reply(data),error=>reply({ok:false,error:safeText(error&&error.message||error,200)}));
+    return true;
+  }
+  if(message&&message.type==="zhixu-wsi-auto-dispatch-status"){
+    chrome.storage.local.get(WSI_AUTO_DISPATCH_KEY).then(stored=>{
+      const state=stored[WSI_AUTO_DISPATCH_KEY];
+      reply({ok:true,state:state?{
+        enabled:!!state.enabled,status:state.status||"stopped",
+        processed:Number(state.processed)||0,retry_count:Number(state.retry_count)||0,
+        last_url:state.last_url||"",last_title:state.last_title||"",
+        last_error:state.last_error||"",last_poll_at:state.last_poll_at||""
       }:null});
     },error=>reply({ok:false,error:safeText(error&&error.message||error,160)}));
     return true;

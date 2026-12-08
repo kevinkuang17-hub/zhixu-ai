@@ -1865,5 +1865,57 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertLess(copy_index, chmod_index)
         self.assertLess(chmod_index, ownership_index)
 
+    def test_url_intake_supports_browser_extension_dispatch_and_auto_claim_mode(self):
+        source = (ROOT / "lq_sys.py").read_text(encoding="utf-8")
+        intake_start = source.index("def website_intelligence_url_intake_api(")
+        intake_end = source.index("def website_intelligence_jobs_api(", intake_start)
+        intake_block = source[intake_start:intake_end]
+        for token in (
+            "execution_mode",
+            "browser_extension",
+            "invalid_execution_mode",
+            "X' + crawl_group + '-ROOT00'",
+            "trigger_type=target_trigger_type",
+        ):
+            self.assertIn(token, intake_block)
+
+        next_start = source.index("def website_intelligence_browser_capture_task_next_api(")
+        next_end = source.index("@app.route('/api/admin/website-intelligence/browser-capture-tasks/<string:job_key>/renew'", next_start)
+        next_block = source[next_start:next_end]
+        for token in (
+            "auto_mode = mode == 'auto' or crawl_group == 'AUTO'",
+            "if job.parent_job_id is None:",
+            "resolved_group",
+        ):
+            self.assertIn(token, next_block)
+
+        template = (ROOT / "templates" / "zhixu" / "website_intelligence.html").read_text(encoding="utf-8")
+        self.assertIn('name="execution_mode"', template)
+        self.assertIn('value="browser_extension"', template)
+        self.assertIn("execution_mode:executionMode", template)
+
+    def test_extension_supports_auto_dispatch_listener_and_passive_prefetch_discovery(self):
+        background = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
+        popup_html = (ROOT / "chrome-extension" / "website-intelligence" / "popup.html").read_text(encoding="utf-8")
+        popup_js = (ROOT / "chrome-extension" / "website-intelligence" / "popup.js").read_text(encoding="utf-8")
+        for token in (
+            "WSI_AUTO_DISPATCH_KEY",
+            "WSI_AUTO_DISPATCH_ALARM",
+            "wsiPollAutoDispatch",
+            "wsiEnableAutoDispatch",
+            "wsiDisableAutoDispatch",
+            "browser-capture-tasks/next?mode=auto",
+            "zhixu-wsi-auto-dispatch-start",
+            "zhixu-wsi-auto-dispatch-stop",
+            "zhixu-wsi-auto-dispatch-status",
+            "link_prefetch",
+        ):
+            self.assertIn(token, background)
+        self.assertIn("开启系统自动接单采集", popup_html)
+        self.assertIn("关闭系统自动接单", popup_html)
+        self.assertIn("zhixu-wsi-auto-dispatch-start", popup_js)
+        self.assertIn("zhixu-wsi-auto-dispatch-stop", popup_js)
+
+
 if __name__ == "__main__":
     unittest.main()
