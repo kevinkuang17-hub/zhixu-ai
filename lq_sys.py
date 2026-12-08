@@ -4037,7 +4037,9 @@ def website_intelligence_url_intake_api():
             ZhixuWebsiteCaptureJob.target_id == target.id,
             ZhixuWebsiteCaptureJob.trigger_type != 'browser_extension',
             ZhixuWebsiteCaptureJob.status == 'failed',
-            ZhixuWebsiteCaptureJob.error_code.in_(('capture_incomplete', 'login_required', 'access_denied')),
+            ZhixuWebsiteCaptureJob.error_code.in_(
+                ('capture_incomplete', 'capture_quality_too_low', 'authentication_required', 'login_required', 'access_denied')
+            ),
         ).order_by(ZhixuWebsiteCaptureJob.id.desc()).first()
         if recent_incomplete is not None:
             execution_mode = 'browser_extension'
