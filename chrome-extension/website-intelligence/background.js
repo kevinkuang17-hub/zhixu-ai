@@ -88,8 +88,18 @@ async function portalGetCaptureScope(origin){
 }
 
 
+function wsiSameRootDomain(aOrigin,bOrigin){
+  try{
+    const aHost=new URL(aOrigin).hostname.toLowerCase();
+    const bHost=new URL(bOrigin).hostname.toLowerCase();
+    if(aHost===bHost)return true;
+    const aParts=aHost.split("."),bParts=bHost.split(".");
+    if(aParts.length<2||bParts.length<2)return false;
+    return aParts.slice(-2).join(".")===bParts.slice(-2).join(".");
+  }catch(_){return false;}
+}
 async function wsiProbeSafeViews(tabId){
-  const [result]=await chrome.scripting.executeScript({target:{tabId},func:async()=>{
+  const results=await chrome.scripting.executeScript({target:{tabId,allFrames:true},func:async()=>{
     const redact=s=>String(s||"").replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi,"[redacted-email]").replace(/(?<!\w)\+?\d[\d ()-]{7,}\d(?!\w)/g,"[redacted-phone]").replace(/\b\d{6,}\b/g,"[redacted-number]").slice(0,160);
     const visible=e=>!!(e&&e.getClientRects&&e.getClientRects().length&&getComputedStyle(e).visibility!=="hidden"&&getComputedStyle(e).display!=="none");
     const label=e=>redact(e.getAttribute("aria-label")||e.getAttribute("title")||e.innerText||e.textContent||"").trim();
@@ -182,12 +192,32 @@ async function wsiProbeSafeViews(tabId){
       }catch(_){}
     }
     return {
+      frame_origin:location.origin,
       states:states.slice(0,16),
       discovered_links:[...discoveredLinks.values()].slice(0,100),
       discovered_assets:[...discoveredAssets.values()].slice(0,150)
     };
   }});
-  return (result&&result.result)||{states:[],discovered_links:[],discovered_assets:[]};
+  const list=Array.isArray(results)?results:[];
+  const mainEntry=list.find(r=>r&&r.frameId===0)||list[0];
+  const mainOrigin=mainEntry&&mainEntry.result&&mainEntry.result.frame_origin||"";
+  const allStates=[];
+  const linkMap=new Map();
+  const assetMap=new Map();
+  // Prioritize sub-frame (iframe) states first so embedded app modals aren't crowded out by outer shell buttons.
+  const ordered=list.filter(r=>r&&r.result&&(!mainOrigin||wsiSameRootDomain(mainOrigin,r.result.frame_origin||"")))
+    .sort((a,b)=>((a.frameId||0)===0?1:0)-((b.frameId||0)===0?1:0));
+  ordered.forEach(entry=>{
+    const res=entry.result;
+    (res.states||[]).forEach(st=>{if(allStates.length<16)allStates.push(st);});
+    (res.discovered_links||[]).forEach(l=>{if(l&&l.href&&!linkMap.has(l.href))linkMap.set(l.href,l);});
+    (res.discovered_assets||[]).forEach(a=>{if(a&&a.url&&!assetMap.has(a.url))assetMap.set(a.url,a);});
+  });
+  return {
+    states:allStates,
+    discovered_links:[...linkMap.values()].slice(0,100),
+    discovered_assets:[...assetMap.values()].slice(0,150)
+  };
 }
 function wsiMergeProbedEvidence(page,probed){
   if(!page||!probed)return page;
@@ -213,7 +243,7 @@ function wsiMergeProbedEvidence(page,probed){
 
 
 async function wsiReadPage(tabId){
-  const [result]=await chrome.scripting.executeScript({target:{tabId},func:async()=>{
+  const results=await chrome.scripting.executeScript({target:{tabId,allFrames:true},func:async()=>{
     const redact=s=>String(s||"").replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi,"[redacted-email]").replace(/(?<!\w)\+?\d[\d ()-]{7,}\d(?!\w)/g,"[redacted-phone]").replace(/\b\d{6,}\b/g,"[redacted-number]").slice(0,160);
     const safeUrl=(raw,asset=false,preserveSpaHash=true)=>{
       try{
@@ -468,8 +498,39 @@ async function wsiReadPage(tabId){
       capture_scope:"visible_semantic_metadata_and_bounded_lazy_load_scroll"
     };
   }});
-  if(!result||!result.result||!result.result.source_url)throw new Error("页面结构读取失败");
-  return result.result;
+  const list=Array.isArray(results)?results:[];
+  const mainEntry=list.find(r=>r&&r.frameId===0)||list[0];
+  if(!mainEntry||!mainEntry.result||!mainEntry.result.source_url)throw new Error("页面结构读取失败");
+  const mainPage=mainEntry.result;
+  const mainOrigin=new URL(mainPage.source_url).origin;
+  const subPages=list
+    .filter(r=>r&&r!==mainEntry&&r.result&&r.result.source_url&&wsiSameRootDomain(mainOrigin,new URL(r.result.source_url).origin))
+    .map(r=>r.result);
+  if(subPages.length){
+    const pushDedup=(target,items,limit,keyFn)=>{
+      const seen=new Set((target||[]).map(keyFn));
+      (items||[]).forEach(item=>{
+        const k=keyFn(item);
+        if(target.length<limit&&k&&!seen.has(k)){seen.add(k);target.push(item);}
+      });
+    };
+    subPages.forEach(sub=>{
+      pushDedup(mainPage.headings,sub.headings,100,x=>String(x||""));
+      pushDedup(mainPage.sections,sub.sections,100,x=>JSON.stringify([x&&x.tag,x&&x.heading,x&&x.class_hint]));
+      pushDedup(mainPage.navigation,sub.navigation,30,x=>String(x&&x.label||""));
+      pushDedup(mainPage.controls,sub.controls,150,x=>String((x&&x.tag)+"|"+(x&&x.label)));
+      pushDedup(mainPage.dialogs,sub.dialogs,100,x=>String((x&&x.role)+"|"+(x&&x.heading)));
+      pushDedup(mainPage.tabs,sub.tabs,80,x=>String(x&&x.label||""));
+      pushDedup(mainPage.tab_panels,sub.tab_panels,60,x=>String(x&&x.heading||""));
+      pushDedup(mainPage.expanded,sub.expanded,80,x=>String(x&&x.label||""));
+      pushDedup(mainPage.links,sub.links,250,x=>String(x&&x.href||""));
+      pushDedup(mainPage.asset_metadata,sub.asset_metadata,500,x=>String((x&&x.kind)+"|"+(x&&x.url)));
+      if(Array.isArray(sub.dom_elements)&&sub.dom_elements.length>(mainPage.controls||[]).length){
+        mainPage.dom_elements=sub.dom_elements.slice(0,180);
+      }
+    });
+  }
+  return mainPage;
 }
 
 
