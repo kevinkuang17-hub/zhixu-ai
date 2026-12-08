@@ -10,17 +10,26 @@
 {# ★ 2026-10-23 家长端 · 宠物（PRD 第七节）：两个孩子的宠物状态、streak、近 30 天打卡日历（绿 = 完成、灰 = 请假 / 不开放、空 = 未打卡）、
    各来源占比、等级曲线；好表现一键点评；请假 / 补签卡 / 电脑停用提前解除；宠物墙；设置（卡片铺满整行、字段横排）。改任何设置马上生效并记操作日志。 #}
 <style>
-  .lqf-cal { display:grid; grid-template-columns:repeat(10, 1fr); gap:4px; }
-  .lqf-cal div { border-radius:6px; text-align:center; font-size:12px; padding:3px 0; background:#F4F6FA; color:#8A94A6; }
-  .lqf-cal .ok { background:#2FB67C; color:#fff; } .lqf-cal .off { background:#D5DAE3; color:#5D6677; } .lqf-cal .part { background:#BDEBD5; color:#16774a; }
-  .lqf-pet svg { width:140px; height:auto; }
-  .lqf-bar { height:8px; background:#EEF1F6; border-radius:4px; overflow:hidden; } .lqf-bar i { display:block; height:100%; }
+  .lqf-tabs { display:flex; flex-wrap:wrap; gap:6px; padding:8px 12px; background:#fffefa; border:1px solid #efe9dc; border-radius:16px; margin-bottom:16px; }
+  .lqf-tabs a { padding:6px 14px; border-radius:10px; font-size:13px; font-weight:700; color:#64748b; text-decoration:none; transition:.15s; }
+  .lqf-tabs a:hover { background:#f5f1e8; color:#1e293b; }
+  .lqf-tabs a.active { background:#fff3e0; color:#ea580c; border:1px solid #fed7aa; }
+  .lqf-kid-card { background:#fffbf0 !important; border:1.5px solid #f4e4c1 !important; border-radius:20px !important; overflow:hidden; }
+  .lqf-kid-head { background:#fffdf8 !important; border-bottom:1px solid #f3ead6 !important; padding:12px 16px !important; }
+  .lqf-pts-badge { display:inline-flex; align-items:center; gap:4px; padding:3px 10px; border-radius:9999px; background:#dcfce7; color:#15803d; border:1px solid #bbf7d0; font-size:12px; font-weight:800; }
+  .lqf-pet-box { width:168px; border-radius:16px; background:#edf9f0; border:1px solid #dcfce7; padding:12px 10px; text-align:center; }
+  .lqf-pet svg { width:136px; height:auto; }
+  .lqf-cal { display:grid; grid-template-columns:repeat(10, 1fr); gap:5px; }
+  .lqf-cal div { border-radius:8px; text-align:center; font-size:12px; font-weight:700; padding:4px 0; background:#f5f2eb; color:#94a3b8; }
+  .lqf-cal .ok { background:#0f9d7a; color:#fff; } .lqf-cal .off { background:#e2e8f0; color:#64748b; } .lqf-cal .part { background:#bbf7d0; color:#15803d; }
+  .lqf-bar { height:8px; background:#f3ead6; border-radius:9999px; overflow:hidden; } .lqf-bar i { display:block; height:100%; border-radius:9999px; }
   .lqf-curve { width:100%; height:70px; }
 </style>
-<ul class="nav nav-tabs mb-3">
+<nav class="lqf-tabs">
   {% for k, lab, ic in [('board', '看板', 'bi-speedometer2'), ('praise', '好表现', 'bi-star'), ('leave', '请假与补签', 'bi-calendar-x'), ('weekly', '成长报告', 'bi-journal-richtext'), ('ai', 'AI 宠物', 'bi-stars'), ('wall', '宠物墙与孩子端', 'bi-tv'), ('settings', '宠物设置', 'bi-sliders')] %}
-  <li class="nav-item"><a class="nav-link {{ 'active' if tab == k }}" href="?tab={{ k }}"><i class="bi {{ ic }}"></i> {{ lab }}</a></li>{% endfor %}
-</ul>
+  <a class="{{ 'active' if tab == k }}" href="?tab={{ k }}"><i class="bi {{ ic }}"></i> {{ lab }}</a>{% endfor %}
+  <a class="ms-auto" style="background:#eef2ff;color:#4338ca" href="{{ url_for('zhixu_class_pets') }}"><i class="bi bi-people"></i> 班级宠物中心</a>
+</nav>
 
 {% if tab == 'board' %}
 {% for f in fest_act %}<div class="alert alert-danger py-2 small">🎉 正在过「{{ f.name }}」（{{ f.date }}）：这几天打卡送 {{ f.decos|map(attribute='name')|join('、') }}，经验翻倍。</div>{% endfor %}
@@ -28,15 +37,15 @@
 {% if not cards %}<div class="empty-state card card-body text-center text-secondary">还没有孩子：先在「家庭答题」里配好答题成员，孩子答一次题就会出现在这里。</div>{% endif %}
 <div class="row g-3">
 {% for c in cards %}{% set k = c.kid %}{% set p = c.pet %}{% set st = c.st %}
-<div class="col-12 col-xl-6"><div class="card h-100"><div class="card-header py-2 d-flex align-items-center gap-2">
-  <b>{{ k.name }}</b>
+<div class="col-12 col-xl-6"><div class="card h-100 lqf-kid-card"><div class="card-header lqf-kid-head d-flex align-items-center gap-2">
+  <b class="fs-6">{{ k.name }}</b>
   {% if c.kid_mode %}<span class="badge bg-pink text-bg-danger">幼儿模式</span>{% else %}<span class="badge text-bg-light border">标准模式</span>{% endif %}
   {% if not c.enabled %}<span class="badge text-bg-secondary">已停用（状态冻结）</span>{% endif %}
   {% if st.ban_left %}<span class="badge text-bg-warning">电脑停用中 · 还剩 {{ st.ban_left }} 个开放日</span>{% endif %}
-  <span class="ms-auto small text-secondary">积分 {{ k.points or 0 }}{% if k.debt %} · 欠 {{ k.debt }}{% endif %}</span>
+  <span class="ms-auto lqf-pts-badge">🏅 {{ k.points or 0 }}{% if k.debt %} · 欠 {{ k.debt }}{% endif %}</span>
 </div><div class="card-body">
   <div class="d-flex gap-3 flex-wrap">
-    <div class="lqf-pet text-center">{% if p %}{% if c.fig %}<span class="lqspin-w{{ ' sad' if p.state != 'normal' }}" style="width:150px;height:150px" title="点我转一圈"><img class="lqspin" src="{{ c.fig }}" data-front="{{ c.fig }}"{% for k_, v_ in (c.figv or {}).items() if v_ %} data-{{ k_ }}="{{ v_ }}"{% endfor %} alt="{{ p.name }}" draggable="false"><i class="lqs-sh"></i></span>{% else %}{{ p.svg|safe }}{% endif %}<div class="fw-semibold">{{ p.name }}</div><div class="small text-secondary">{{ p.species_name }} · {{ p.tier_label }}</div>{% else %}<div class="text-secondary small py-5">还没领养<br>（孩子打开孩子端自己选）</div>{% endif %}</div>
+    <div class="lqf-pet lqf-pet-box">{% if p %}{% if c.fig %}<span class="lqspin-w{{ ' sad' if p.state != 'normal' }}" style="width:142px;height:142px" title="点我转一圈"><img class="lqspin" src="{{ c.fig }}" data-front="{{ c.fig }}"{% for k_, v_ in (c.figv or {}).items() if v_ %} data-{{ k_ }}="{{ v_ }}"{% endfor %} alt="{{ p.name }}" draggable="false"><i class="lqs-sh"></i></span>{% else %}{{ p.svg|safe }}{% endif %}<div class="fw-bold mt-1">{{ p.name }}</div><div class="small text-secondary">{{ p.species_name }} · {{ p.tier_label }}</div>{% else %}<img src="/static/pets/egg.svg" alt="待领养宠物蛋" style="width:108px;height:120px;object-fit:contain"><div class="fw-bold small mt-1">待领养守护宠物</div><div class="text-secondary" style="font-size:11px">孩子打开电脑端即可领养</div>{% endif %}</div>
     <div class="flex-grow-1" style="min-width:240px">
       {% if p %}
       <div class="d-flex gap-2 flex-wrap mb-2"><span class="badge text-bg-primary">Lv{{ p.level }}</span><span class="badge text-bg-light border">{{ p.stage_label }}</span>
