@@ -19068,6 +19068,83 @@ def zhixu_class_pets():
                     db.session.add(lg); db.session.flush(); ev.ledger_id = lg.id
                 db.session.commit()
                 return jsonify(ok=True, msg='已为全班 %d 名学生完成全员评分（%+d 分）' % (len(rows), delta))
+            if act == 'poll_create':
+                cls = owned_class(d.get('class_id'))
+                title = str(d.get('title') or '').strip()[:120]
+                raw_opts = d.get('options') or ''
+                if isinstance(raw_opts, list):
+                    opts = [str(x).strip()[:80] for x in raw_opts if str(x).strip()]
+                else:
+                    opts = [x.strip()[:80] for x in str(raw_opts).splitlines() if x.strip()]
+                opts = list(dict.fromkeys(opts))[:10]
+                if not title or len(opts) < 2:
+                    raise ValueError('请填写投票主题，并至少提供 2 个选项')
+                poll = ZhixuClassPoll(
+                    owner_id=owner_id, class_id=cls.id, title=title,
+                    options_json=json.dumps([{'text': o, 'votes': 0} for o in opts], ensure_ascii=False),
+                    status='open',
+                )
+                db.session.add(poll); db.session.commit()
+                return jsonify(ok=True, msg='班级投票已发布')
+            if act == 'poll_vote':
+                poll = ZhixuClassPoll.query.filter_by(id=int(d.get('poll_id') or 0), owner_id=owner_id).first()
+                if poll is None or poll.status != 'open':
+                    raise ValueError('投票不存在或已结束')
+                idx = int(d.get('option_index') if d.get('option_index') is not None else -1)
+                opts = json.loads(poll.options_json or '[]')
+                if idx < 0 or idx >= len(opts):
+                    raise ValueError('无效的投票选项')
+                opts[idx]['votes'] = int(opts[idx].get('votes') or 0) + 1
+                poll.options_json = json.dumps(opts, ensure_ascii=False)
+                db.session.commit()
+                return jsonify(ok=True, msg='已计票：%s（%d 票）' % (opts[idx]['text'], opts[idx]['votes']))
+            if act == 'poll_toggle':
+                poll = ZhixuClassPoll.query.filter_by(id=int(d.get('poll_id') or 0), owner_id=owner_id).first()
+                if poll is None:
+                    raise ValueError('投票不存在')
+                poll.status = 'closed' if poll.status == 'open' else 'open'
+                db.session.commit()
+                return jsonify(ok=True, msg='投票状态已更新')
+            if act == 'poll_delete':
+                poll = ZhixuClassPoll.query.filter_by(id=int(d.get('poll_id') or 0), owner_id=owner_id).first()
+                if poll is None:
+                    raise ValueError('投票不存在')
+                db.session.delete(poll); db.session.commit()
+                return jsonify(ok=True, msg='投票已删除')
+            if act == 'cycle_reward_settle':
+                cls = owned_class(d.get('class_id'))
+                cycle_type = str(d.get('cycle_type') or 'week').strip().lower()
+                if cycle_type not in ('week', 'month'):
+                    cycle_type = 'week'
+                top_n = max(1, min(10, int(d.get('top_n') or 3)))
+                reward_pts = max(1, min(50, int(d.get('reward_points') or 5)))
+                title = str(d.get('title') or '').strip()[:120] or (('本周' if cycle_type == 'week' else '本月') + '周期之星奖励')
+                stus = ZhixuStudent.query.filter_by(owner_id=owner_id, class_id=cls.id).filter(~ZhixuStudent.name.like('（已移除）%')).all()
+                if not stus:
+                    raise ValueError('本班暂无学生')
+                now_c = get_local_now()
+                since_c = (now_c - timedelta(days=now_c.weekday())).replace(hour=0, minute=0, second=0, microsecond=0) if cycle_type == 'week' else now_c.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+                deltas = {s.id: 0 for s in stus}
+                for lg in ZhixuPointLedger.query.filter(ZhixuPointLedger.owner_id == owner_id, ZhixuPointLedger.class_id == cls.id, ZhixuPointLedger.created_at >= since_c).all():
+                    if lg.student_id in deltas and int(lg.delta or 0) > 0:
+                        deltas[lg.student_id] += int(lg.delta or 0)
+                stus.sort(key=lambda s: (-deltas.get(s.id, 0), -int(s.points or 0), s.name))
+                winners = stus[:top_n]
+                summary = []
+                for stu in winners:
+                    stu.points = int(stu.points or 0) + reward_pts
+                    ev = ZhixuEvaluation(owner_id=owner_id, class_id=cls.id, student_id=stu.id, title=title, note='周期奖励结算', delta=reward_pts, created_by_id=owner_id)
+                    db.session.add(ev); db.session.flush()
+                    lg = ZhixuPointLedger(owner_id=owner_id, class_id=cls.id, student_id=stu.id, delta=reward_pts, balance_after=stu.points, kind='cycle_reward', note=title, ref_id=ev.id, created_by_id=owner_id)
+                    db.session.add(lg); db.session.flush(); ev.ledger_id = lg.id
+                    summary.append({'student_id': stu.id, 'name': stu.name, 'points_added': reward_pts})
+                db.session.add(ZhixuClassCycleReward(
+                    owner_id=owner_id, class_id=cls.id, cycle_type=cycle_type, title=title,
+                    top_n=top_n, reward_points=reward_pts, settled_count=len(winners),
+                    summary_json=json.dumps(summary, ensure_ascii=False),
+                ))
+                db.session.commit()
+                return jsonify(ok=True, msg='已为 %d 名周期之星发放 +%d 积分奖励' % (len(winners), reward_pts))
             raise ValueError('暂不支持该操作')
         except (ValueError, TypeError) as e:
             db.session.rollback()
@@ -19277,6 +19354,23 @@ def zhixu_class_pets():
                 'exam_notice': bc_row.exam_notice or '请保持安静，独立完成试卷。',
             }
 
+    class_polls = []
+    cycle_rewards = []
+    if selected:
+        for p_row in ZhixuClassPoll.query.filter_by(owner_id=owner_id, class_id=selected.id).order_by(ZhixuClassPoll.id.desc()).limit(30).all():
+            try:
+                opts = json.loads(p_row.options_json or '[]')
+            except (TypeError, ValueError):
+                opts = []
+            tot = sum(int(o.get('votes') or 0) for o in opts)
+            class_polls.append({'row': p_row, 'options': opts, 'total_votes': tot})
+        for cr in ZhixuClassCycleReward.query.filter_by(owner_id=owner_id, class_id=selected.id).order_by(ZhixuClassCycleReward.id.desc()).limit(20).all():
+            try:
+                sm = json.loads(cr.summary_json or '[]')
+            except (TypeError, ValueError):
+                sm = []
+            cycle_rewards.append({'row': cr, 'winners': sm})
+
     return render_template(
         'zhixu/class_pets.html',
         classes=classes, selected=selected, students=students, student_map=student_map,
@@ -19286,7 +19380,7 @@ def zhixu_class_pets():
         total_points=total_points, adopted_count=adopted_count,
         class_groups=class_groups, class_rules=class_rules,
         cadre_catalog=cadre_catalog, cadre_map=cadre_map, seat_plan=seat_plan,
-        board_config=board_config,
+        board_config=board_config, class_polls=class_polls, cycle_rewards=cycle_rewards,
         sort_by=sort_by, rank_range=rank_range, rank_mode=rank_mode,
         tab=request.args.get('tab') or 'students',
         shop_tab=request.args.get('shop_tab') or 'shelf',

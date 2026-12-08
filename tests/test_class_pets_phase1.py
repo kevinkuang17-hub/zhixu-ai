@@ -148,6 +148,38 @@ class ClassPetsPhase1Tests(unittest.TestCase):
         ):
             self.assertIn(token, html)
 
+    def test_phase4_polls_cycle_rewards_and_poster_export(self):
+        models_src = (ROOT / "lq_models.py").read_text(encoding="utf-8")
+        self.assertIn("class ZhixuClassPoll(db.Model):", models_src)
+        self.assertIn("class ZhixuClassCycleReward(db.Model):", models_src)
+
+        app_src = (ROOT / "lq_app.py").read_text(encoding="utf-8")
+        start = app_src.index("def zhixu_class_pets():")
+        end = app_src.index("def zhixu_downloads():", start)
+        block = app_src[start:end]
+        for token in (
+            "if act == 'poll_create':",
+            "if act == 'poll_vote':",
+            "if act == 'poll_toggle':",
+            "if act == 'poll_delete':",
+            "if act == 'cycle_reward_settle':",
+            "class_polls=class_polls",
+            "cycle_rewards=cycle_rewards",
+        ):
+            self.assertIn(token, block)
+
+        html = (ROOT / "templates" / "zhixu" / "class_pets.html").read_text(encoding="utf-8")
+        for token in (
+            "班级投票",
+            "发起新投票",
+            "modalPollAdd",
+            "周期奖励结算",
+            "一键结算发放",
+            "保存本班成长海报",
+            "cpgDownloadPoster",
+        ):
+            self.assertIn(token, html)
+
 
 if __name__ == "__main__":
     unittest.main()

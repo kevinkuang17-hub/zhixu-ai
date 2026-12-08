@@ -193,10 +193,12 @@
             ('groups','小组','bi-diagram-3-fill'),
             ('seats','座次','bi-grid-3x3-gap-fill'),
             ('cadres','班干部','bi-award-fill'),
+            ('polls','投票','bi-bar-chart-fill'),
             ('pets','宠物周边','bi-stars'),
             ('ranking','排行榜','bi-trophy-fill'),
             ('shop','小卖部','bi-shop'),
             ('evaluations','评价记录','bi-journal-check'),
+            ('cycles','周期奖励','bi-gift-fill'),
             ('orders','兑换记录','bi-receipt')
           ] %}
             <a class="cpg-tab {% if tab==key %}active{% endif %}" href="?class_id={{ selected.id }}&tab={{ key }}"><i class="bi {{ ico }}"></i>{{ label }}</a>
@@ -454,12 +456,67 @@
         {% endfor %}
       </div>
 
+    {% elif tab=='polls' %}
+      {# ── 班级投票视图 ── #}
+      <div class="cpg-subbar">
+        <div>
+          <h4 class="fw-bold mb-0">🗳 {{ selected.name }} · 班级投票</h4>
+          <div class="small text-secondary">课堂民主表决、班会活动征集、心愿奖励投票，实时统计票数</div>
+        </div>
+        <button type="button" class="cpg-tool-btn primary" onclick="cpgOpenModal('modalPollAdd')">＋ 发起新投票</button>
+      </div>
+      {% if class_polls %}
+        <div class="row g-3">
+          {% for p in class_polls %}
+            <div class="col-12 col-lg-6">
+              <div class="cpg-panel h-100 d-flex flex-column">
+                <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
+                  <div>
+                    <h5 class="fw-bold mb-1">{{ p.row.title }}</h5>
+                    <div class="small text-secondary">累计 {{ p.total_votes }} 票 · {{ p.row.created_at.strftime('%m-%d %H:%M') if p.row.created_at else '' }}</div>
+                  </div>
+                  <span class="badge {{ 'text-bg-success' if p.row.status=='open' else 'text-bg-secondary' }}">{{ '进行中' if p.row.status=='open' else '已结束' }}</span>
+                </div>
+                <div class="d-flex flex-column gap-2 flex-grow-1">
+                  {% for opt in p.options %}
+                    {% set pct = ((opt.votes / p.total_votes) * 100)|round|int if p.total_votes > 0 else 0 %}
+                    <div class="p-2 rounded-3 border bg-light bg-opacity-50">
+                      <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="fw-semibold small">{{ opt.text }}</span>
+                        <div class="d-flex align-items-center gap-2">
+                          <span class="small fw-bold text-primary">{{ opt.votes }} 票 ({{ pct }}%)</span>
+                          {% if p.row.status=='open' %}
+                            <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" onclick="cpgPost({act:'poll_vote',poll_id:{{ p.row.id }},option_index:{{ loop.index0 }}})">＋1 票</button>
+                          {% endif %}
+                        </div>
+                      </div>
+                      <div class="progress" style="height:7px"><div class="progress-bar bg-primary" style="width:{{ pct }}%"></div></div>
+                    </div>
+                  {% endfor %}
+                </div>
+                <div class="d-flex justify-content-end gap-2 mt-3 pt-2 border-top">
+                  <button type="button" class="btn btn-sm btn-outline-secondary" onclick="cpgPost({act:'poll_toggle',poll_id:{{ p.row.id }}})">{{ '结束投票' if p.row.status=='open' else '重新开启' }}</button>
+                  <button type="button" class="btn btn-sm btn-outline-danger" onclick="if(confirm('确认删除该投票？'))cpgPost({act:'poll_delete',poll_id:{{ p.row.id }}})">删除</button>
+                </div>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="cpg-panel text-center py-5">
+          <div style="font-size:52px">🗳</div>
+          <h4 class="fw-bold mt-2">还没有发起班级投票</h4>
+          <p class="text-secondary mb-3">可以发起「下周班会主题」「春游地点」「最想兑换的小卖部奖励」等课堂小投票。</p>
+          <button type="button" class="cpg-tool-btn primary px-4 py-2" style="height:auto" onclick="cpgOpenModal('modalPollAdd')">＋ 发起第一个投票</button>
+        </div>
+      {% endif %}
+
     {% elif tab=='pets' %}
-      {# ── 宠物周边 / 26种 8阶图鉴 ── #}
+      {# ── 宠物周边 / 26种 8阶图鉴 + 班级数据与成长海报保存图片 ── #}
       <div class="cpg-subbar">
         <div>
           <h4 class="fw-bold mb-0">🎀 宠物周边 · 26 种 8 阶进化图鉴</h4>
-          <div class="small text-secondary">学生每积累 20 积分升 1 级，自动解锁 8 阶原创进化形态（初生 → 传说）</div>
+          <div class="small text-secondary">本班共 {{ students|length }} 人 · 已领养 {{ adopted_count }} 只宠物 · 累计 {{ total_points }} 积分</div>
         </div>
         <div class="d-flex flex-wrap gap-2 align-items-center">
           <div class="cpg-seg">
@@ -469,6 +526,7 @@
             <button type="button" class="cpg-seg-btn" onclick="cpgFilterGallery('myth', this)">神兽</button>
           </div>
           <button type="button" class="cpg-tool-btn" id="btnGalleryStage" onclick="cpgToggleGalleryStage()">✨ 预览满级 Lv.8 形态</button>
+          <button type="button" class="cpg-tool-btn primary" onclick="cpgDownloadPoster()">🖼 保存本班成长海报</button>
         </div>
       </div>
       <div class="cpg-grid" style="--cpg-card-w:190px" id="cpgGalleryGrid">
@@ -636,6 +694,58 @@
             </tbody>
           </table>
         </div>
+      </div>
+
+    {% elif tab=='cycles' %}
+      {# ── 周期奖励自动结算视图 ── #}
+      <div class="cpg-subbar">
+        <div>
+          <h4 class="fw-bold mb-0">🏅 {{ selected.name }} · 周期奖励结算</h4>
+          <div class="small text-secondary">按本周/本月涨幅自动评选「周期之星」，一键发放积分并留存历史荣耀榜</div>
+        </div>
+      </div>
+      <div class="cpg-panel mb-3">
+        <div class="row g-2 align-items-end">
+          <div class="col-6 col-md-2">
+            <label class="form-label small fw-bold">结算周期</label>
+            <select class="form-select form-select-sm" id="cycType"><option value="week">本周之星</option><option value="month">本月之星</option></select>
+          </div>
+          <div class="col-6 col-md-2">
+            <label class="form-label small fw-bold">获奖名次</label>
+            <select class="form-select form-select-sm" id="cycTopN"><option value="3">TOP 3</option><option value="5">TOP 5</option><option value="10">TOP 10</option></select>
+          </div>
+          <div class="col-6 col-md-2">
+            <label class="form-label small fw-bold">每人奖励积分</label>
+            <input type="number" class="form-control form-control-sm" id="cycPts" value="5" min="1" max="50">
+          </div>
+          <div class="col-6 col-md-4">
+            <label class="form-label small fw-bold">奖励名称</label>
+            <input type="text" class="form-control form-control-sm" id="cycTitle" placeholder="例如：第 12 周成长之星奖励">
+          </div>
+          <div class="col-12 col-md-2">
+            <button type="button" class="btn btn-sm btn-primary w-100 fw-bold" onclick="cpgSettleCycle()">✨ 一键结算发放</button>
+          </div>
+        </div>
+      </div>
+      <div class="row g-3">
+        {% for cr in cycle_rewards %}
+          <div class="col-12 col-md-6">
+            <div class="cpg-panel h-100">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <h5 class="fw-bold mb-0">🏆 {{ cr.row.title }}</h5>
+                <span class="badge text-bg-warning">{{ '周结算' if cr.row.cycle_type=='week' else '月结算' }} · +{{ cr.row.reward_points }} 分/人</span>
+              </div>
+              <div class="small text-secondary mb-2">结算时间：{{ cr.row.created_at.strftime('%Y-%m-%d %H:%M') if cr.row.created_at else '' }} · 共 {{ cr.row.settled_count }} 人获奖</div>
+              <div class="d-flex flex-wrap gap-2">
+                {% for w in cr.winners %}
+                  <span class="badge rounded-pill text-bg-light border text-dark px-3 py-2">🌟 {{ w.name }} <strong class="text-success">+{{ w.points_added }}</strong></span>
+                {% endfor %}
+              </div>
+            </div>
+          </div>
+        {% else %}
+          <div class="col-12"><div class="cpg-panel text-center py-5 text-secondary">暂无周期结算记录，点击上方「一键结算发放」即可颁发首期周期之星！</div></div>
+        {% endfor %}
       </div>
 
     {% elif tab=='orders' %}
@@ -1244,6 +1354,21 @@
 <div class="modal fade" id="modalBsZoom" tabindex="-1"><div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content rounded-4 bg-dark text-white border border-light border-opacity-25">
   <div class="modal-header border-secondary"><h4 class="modal-title fw-bold" id="bsZoomTitle"></h4><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
   <div class="modal-body p-4"><div style="white-space:pre-wrap;font-size:26px;line-height:1.9;font-weight:700" id="bsZoomBody"></div></div>
+</div></div></div>
+
+{# 19. 发起班级投票 Modal #}
+<div class="modal fade" id="modalPollAdd" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content rounded-4">
+  <div class="modal-header border-0 pb-0"><h5 class="modal-title fw-bold">🗳 发起班级投票</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body">
+    <label class="form-label small fw-bold">投票主题</label>
+    <input type="text" class="form-control mb-2" id="pollTitle" placeholder="例如：本周五班会看哪部纪录片？">
+    <label class="form-label small fw-bold">投票选项（每行一个，2~10 个）</label>
+    <textarea class="form-control" id="pollOptions" rows="4" placeholder="航拍中国&#10;微观世界&#10;宇宙奇观"></textarea>
+  </div>
+  <div class="modal-footer border-0 pt-0">
+    <button type="button" class="btn btn-light" data-bs-dismiss="modal">取消</button>
+    <button type="button" class="btn btn-primary" onclick="cpgSubmitPoll()">发布投票</button>
+  </div>
 </div></div></div>
 {% endif %}
 
@@ -1971,6 +2096,63 @@ function cpgToggleChallenge() {
     document.getElementById('tkChalBar').style.width = Math.round(((cpgChalTotal - cpgChalLeft) / cpgChalTotal) * 100) + '%';
     if (cpgChalLeft <= 0) { clearInterval(cpgChalIv); cpgChalIv = null; cpgBeep(true); cpgToast('🎉 挑战时间到！可点击全班 +2 发放奖励', false); b.textContent = '▶ 开始挑战'; }
   }, 1000);
+}
+
+/* ── Phase 4 JS: Polls, Cycle Rewards, Class Growth Poster PNG ── */
+function cpgSubmitPoll() {
+  const title = document.getElementById('pollTitle').value.trim();
+  const options = document.getElementById('pollOptions').value.trim();
+  if (!title || !options) return cpgToast('请填写投票主题和至少 2 个选项', true);
+  cpgPost({ act: 'poll_create', class_id: CPG_CLASS_ID, title, options });
+}
+
+function cpgSettleCycle() {
+  const cycle_type = document.getElementById('cycType').value;
+  const top_n = Number(document.getElementById('cycTopN').value);
+  const reward_points = Number(document.getElementById('cycPts').value);
+  const title = document.getElementById('cycTitle').value.trim();
+  if (!confirm('确认按' + (cycle_type === 'week' ? '本周' : '本月') + '涨幅评选 TOP ' + top_n + '，每人发放 +' + reward_points + ' 积分？')) return;
+  cpgPost({ act: 'cycle_reward_settle', class_id: CPG_CLASS_ID, cycle_type, top_n, reward_points, title }, { onSuccess: () => cpgBeep(true) });
+}
+
+function cpgDownloadPoster() {
+  const cv = document.createElement('canvas');
+  cv.width = 1080; cv.height = 680;
+  const ctx = cv.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 1080, 680);
+  g.addColorStop(0, '#eef2ff'); g.addColorStop(0.5, '#fdf2f8'); g.addColorStop(1, '#fffbeb');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 1080, 680);
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath(); ctx.roundRect(48, 44, 984, 592, 32); ctx.fill();
+  ctx.fillStyle = '#4f46e5'; ctx.font = 'bold 20px sans-serif';
+  ctx.fillText('ZHIXU AI · CLASS PET GARDEN', 92, 104);
+  ctx.fillStyle = '#0f172a'; ctx.font = '900 44px sans-serif';
+  ctx.fillText({{ (selected.name if selected else '知序 AI 班级')|tojson }} + ' · 宠物成长纪念海报', 92, 166);
+  ctx.fillStyle = '#475569'; ctx.font = '600 24px sans-serif';
+  ctx.fillText('班级人数：{{ students|length }} 人   |   已领养萌宠：{{ adopted_count }} 只   |   累计总积分：{{ total_points }} 分', 92, 224);
+  const top3 = [...CPG_STUDENTS].sort((a, b) => b.points - a.points).slice(0, 3);
+  const medals = ['🥇 冠军', '🥈 亚军', '🥉 季军'];
+  top3.forEach((stu, i) => {
+    const x = 92 + i * 308;
+    ctx.fillStyle = i === 0 ? '#fffbeb' : '#f8fafc';
+    ctx.beginPath(); ctx.roundRect(x, 272, 280, 260, 24); ctx.fill();
+    ctx.strokeStyle = i === 0 ? '#fcd34d' : '#e2e8f0'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#b45309'; ctx.font = 'bold 24px sans-serif';
+    ctx.fillText(medals[i], x + 28, 324);
+    ctx.fillStyle = '#0f172a'; ctx.font = '900 32px sans-serif';
+    ctx.fillText(stu.name, x + 28, 384);
+    ctx.fillStyle = '#64748b'; ctx.font = '600 20px sans-serif';
+    ctx.fillText(stu.pet_name + ' · Lv.' + stu.level, x + 28, 430);
+    ctx.fillStyle = '#4f46e5'; ctx.font = '800 28px sans-serif';
+    ctx.fillText('⭐ ' + stu.points + ' 积分', x + 28, 488);
+  });
+  ctx.fillStyle = '#94a3b8'; ctx.font = '500 18px sans-serif';
+  ctx.fillText('生成日期：' + new Date().toLocaleDateString('zh-CN') + ' · 知序 AI 班级宠物中心', 92, 594);
+  const a = document.createElement('a');
+  a.download = 'zhixu-class-pet-poster.png';
+  a.href = cv.toDataURL('image/png');
+  a.click();
+  cpgToast('🖼 本班成长海报已保存为 PNG 图片！', false);
 }
 
 /* Restore saved preferences */

@@ -99,3 +99,14 @@ python tools/pet_visual_compare.py \
 - Non-greeting actions are daily-idempotent, append-only, and record zero experience; they do not create redeemable points.
 - The daily greeting retains the existing bounded +1 EXP rule.
 - This is functional interaction coverage only; OurTeacher visual parity and its exact action wording/layout still require same-viewport authorized reference capture.
+
+
+## 2026-12-08 implementation update — Class Pet Center Phases 1–4 (Authorized Manifest Capture)
+
+- **Reference Capture Evidence**: Captured `https://www.ourteacher.cc/next/chat/19` (embedded `https://third.ourschool.cc/html-kit/class-pet-garden`) via the administrator-authorized Chrome extension (`v1.1.6` / `v1.1.7`), obtaining exact Tailwind visual tokens (`bg-slate-50`, sticky white control bar, segmented mode switch, indigo big-screen pill), 180-node DOM layout tree, 71 standard cadre roles across 7 categories, and read-only probed interaction states (学生花名册、规则设置、学生、小组、座次、班干部、宠物周边、排行榜、课堂极速评价、班务大屏/监考大屏).
+- **Delivered in `/zhixu/class-pets` (`templates/zhixu/class_pets.html`, `lq_app.py`, `lq_models.py`)**:
+  - **Phase 1**: 1:1 visual layout rebuild, 26 × 8-tier original WebP pet art (`static/pets/<species>/lv1..8.webp`), zero native `prompt()` modals, roster management (`student_edit`, `student_transfer`, `student_random_pets`), multi-dimension ranking (`exp` / `progress` × `all` / `day` / `week` / `month` + CSV export), and fast evaluation mode.
+  - **Phase 2**: MySQL-backed Learning Groups (`zhixu_class_group`), Interactive Classroom Seat Chart (`zhixu_class_seat_plan`), 71 Cadre Roles + Printable Appointment Certificate (`zhixu_class_cadre`), and Custom Evaluation Rules (`zhixu_class_rule`).
+  - **Phase 3**: Classroom Interactive Toolkit (Random Roll Call, Countdown Timer, Gacha Draw, Pet PK, Morning Read / Silent Study Challenge) and 6-theme Fullscreen Class Big Screen / Exam Screen (`zhixu_class_board_config`).
+  - **Phase 4**: Class Polls (`zhixu_class_poll`), Weekly/Monthly Cycle Reward Settlement (`zhixu_class_cycle_reward`), and Client-side PNG Class Growth Poster Export.
+- **Current Parity Status**: `待视觉验收` (functional and structural parity implemented with automated regression tests; production side-by-side visual sign-off remains the final gate before marking `通过`).

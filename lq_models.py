@@ -1441,6 +1441,31 @@ class ZhixuClassBoardConfig(db.Model):
     updated_at = db.Column(db.DateTime, default=local_now)
 
 
+class ZhixuClassPoll(db.Model):
+    __tablename__ = 'zhixu_class_poll'
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, index=True, nullable=False)
+    class_id = db.Column(db.Integer, db.ForeignKey('zhixu_class.id'), index=True, nullable=False)
+    title = db.Column(db.String(120), nullable=False)
+    options_json = db.Column(db.Text, default='[]')
+    status = db.Column(db.String(16), default='open', nullable=False)
+    created_at = db.Column(db.DateTime, default=local_now, index=True)
+
+
+class ZhixuClassCycleReward(db.Model):
+    __tablename__ = 'zhixu_class_cycle_reward'
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, index=True, nullable=False)
+    class_id = db.Column(db.Integer, db.ForeignKey('zhixu_class.id'), index=True, nullable=False)
+    cycle_type = db.Column(db.String(16), default='week', nullable=False)
+    title = db.Column(db.String(120), nullable=False)
+    top_n = db.Column(db.Integer, default=3, nullable=False)
+    reward_points = db.Column(db.Integer, default=5, nullable=False)
+    settled_count = db.Column(db.Integer, default=0, nullable=False)
+    summary_json = db.Column(db.Text, default='[]')
+    created_at = db.Column(db.DateTime, default=local_now, index=True)
+
+
 # ═══════ 知序 AI · 教师教案库 ═══════
 class TeacherLessonPlan(db.Model):
     """Teacher-owned lesson plan content and review status, persisted in MySQL."""
