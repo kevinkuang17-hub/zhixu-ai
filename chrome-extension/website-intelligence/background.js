@@ -135,6 +135,130 @@ async function portalGetCaptureScope(origin){
 }
 
 
+async function wsiProbeSafeViews(tabId){
+  const [result]=await chrome.scripting.executeScript({target:{tabId},func:async()=>{
+    const redact=s=>String(s||"").replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi,"[redacted-email]").replace(/(?<!\w)\+?\d[\d ()-]{7,}\d(?!\w)/g,"[redacted-phone]").replace(/\b\d{6,}\b/g,"[redacted-number]").slice(0,160);
+    const visible=e=>!!(e&&e.getClientRects&&e.getClientRects().length&&getComputedStyle(e).visibility!=="hidden"&&getComputedStyle(e).display!=="none");
+    const label=e=>redact(e.getAttribute("aria-label")||e.getAttribute("title")||e.innerText||e.textContent||"").trim();
+    const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+    const safeUrl=(raw,asset=false)=>{
+      try{
+        const u=new URL(raw,location.href);
+        if(u.protocol!=="https:"||(!asset&&u.origin!==location.origin))return null;
+        const sensitive=/password|token|secret|authorization|cookie|session|email|phone|student|parent|teacher|user|account|csrf|credential|(^id$|_id$)/i;
+        [...u.searchParams.keys()].forEach(k=>{if(sensitive.test(k))u.searchParams.delete(k)});
+        u.hash="";
+        return u.toString();
+      }catch(_){return null;}
+    };
+    const DENY=/购买|下单|支付|兑换|提交|保存|发布|删除|移除|清空|退出|注销|登录|注册|授权|绑定|解绑|发送|上传|下载|导出|重置|修改密码|确认|确定|完成|撤回|撤销|PK|挑战|加分|扣分|点赞|收藏|关注|评论|发帖|邀请|批量|快速操作|刷新|锁定|全屏|分享|客服|buy|purchase|pay|redeem|submit|save|publish|delete|remove|logout|sign out|login|reset|confirm|send|upload|challenge|revoke/i;
+    const ALLOW=/周边|图鉴|小卖部|商店|商城|排行|榜单|记录|档案|成长|花名册|规则|设置|概览|总览|详情|预览|介绍|说明|领养|装扮|房间|背包|任务|勋章|成就|学生|小组|座次|班干部|tabs?|overview|ranking|leaderboard|archive|profile|gallery|shop|store|history|records?|rules?|roster/i;
+    const closeVisibleModal=async()=>{
+      const closeSel='[aria-label*="关闭"],[aria-label*="Close"],[aria-label*="close"],.ant-modal-close,.el-dialog__headerbtn,.modal .btn-close,button[class*="close"]';
+      const closeBtns=[...document.querySelectorAll(closeSel)].filter(visible);
+      if(closeBtns.length){
+        const btn=closeBtns[closeBtns.length-1];
+        if(typeof btn.click==="function")btn.click();
+        await delay(260);
+        return;
+      }
+      document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",code:"Escape",keyCode:27,bubbles:true}));
+      await delay(220);
+    };
+    const snapshot=()=>{
+      const headings=[...document.querySelectorAll("h1,h2,h3,h4,[role=heading]")].filter(visible).map(label).filter(Boolean);
+      const controls=[...document.querySelectorAll("button,[role=button],[role=tab]")].filter(visible).map(label).filter(Boolean);
+      const dialogs=[...document.querySelectorAll('[role="dialog"],[aria-modal="true"],.modal,[class*="modal"],[class*="drawer"],[class*="dialog"]')].filter(visible).map(d=>label(d.querySelector("h1,h2,h3,h4,[role=heading]")||d)).filter(Boolean);
+      const links=[...document.querySelectorAll("a[href]")].filter(visible).map(a=>({href:safeUrl(a.getAttribute("href")),label:label(a),href_source:"probed_view"})).filter(x=>x.href);
+      const assets=[...document.querySelectorAll("img")].filter(visible).map(img=>({kind:"img",asset_type:"image",url:safeUrl(img.currentSrc||img.src,true),alt:redact(img.getAttribute("alt")||""),intrinsic_width:Number(img.naturalWidth)||null,intrinsic_height:Number(img.naturalHeight)||null,source_attribute:"probed_view"})).filter(x=>x.url);
+      return {headings:new Set(headings),controls:new Set(controls),dialogs:new Set(dialogs),links,assets};
+    };
+    const base=snapshot();
+    const candidates=[...document.querySelectorAll('[role="tab"],[data-bs-toggle="tab"],[data-toggle="tab"],[aria-expanded="false"][aria-controls],details:not([open])>summary,button,[role="button"]')]
+      .filter(visible)
+      .filter(el=>{
+        if(el.disabled||el.getAttribute("aria-disabled")==="true")return false;
+        if((el.getAttribute("type")||"").toLowerCase()==="submit")return false;
+        if(el.closest("form"))return false;
+        const txt=label(el);
+        if(!txt||txt.length>40||DENY.test(txt))return false;
+        const role=el.getAttribute("role")||"";
+        if(role==="tab"||el.hasAttribute("data-bs-toggle")||el.hasAttribute("aria-controls")||el.tagName==="SUMMARY")return true;
+        return ALLOW.test(txt);
+      });
+    const seenLabels=new Set();
+    const chosen=[];
+    for(const el of candidates){
+      const txt=label(el);
+      if(seenLabels.has(txt))continue;
+      seenLabels.add(txt);
+      chosen.push({el,label:txt,role:el.getAttribute("role")||el.tagName.toLowerCase()});
+      if(chosen.length>=8)break;
+    }
+    const states=[];
+    const discoveredLinks=new Map();
+    const discoveredAssets=new Map();
+    for(const item of chosen){
+      if(!document.contains(item.el)||!visible(item.el))continue;
+      const beforeUrl=safeUrl(location.href)||"";
+      try{
+        if(typeof item.el.click==="function")item.el.click();
+        await delay(650);
+        const after=snapshot();
+        const newHeadings=[...after.headings].filter(h=>!base.headings.has(h)).slice(0,25);
+        const newControls=[...after.controls].filter(c=>!base.controls.has(c)).slice(0,40);
+        const newDialogs=[...after.dialogs].filter(d=>!base.dialogs.has(d)).slice(0,12);
+        const newLinks=[];
+        after.links.forEach(l=>{if(!discoveredLinks.has(l.href)){discoveredLinks.set(l.href,l);newLinks.push(l);}});
+        const newAssets=[];
+        after.assets.forEach(a=>{if(!discoveredAssets.has(a.url)){discoveredAssets.set(a.url,a);newAssets.push(a);}});
+        states.push({
+          trigger_label:item.label,
+          trigger_role:item.role,
+          before_url:beforeUrl,
+          after_url:safeUrl(location.href)||beforeUrl,
+          new_headings:newHeadings,
+          new_controls:newControls,
+          new_dialogs:newDialogs,
+          new_links_count:newLinks.length,
+          new_assets_count:newAssets.length
+        });
+        if(newDialogs.length>0||newHeadings.length>0){
+          await closeVisibleModal();
+        }
+      }catch(_){}
+    }
+    return {
+      states:states.slice(0,16),
+      discovered_links:[...discoveredLinks.values()].slice(0,100),
+      discovered_assets:[...discoveredAssets.values()].slice(0,150)
+    };
+  }});
+  return (result&&result.result)||{states:[],discovered_links:[],discovered_assets:[]};
+}
+function wsiMergeProbedEvidence(page,probed){
+  if(!page||!probed)return page;
+  if(Array.isArray(probed.states)&&probed.states.length){
+    page.interaction_states=probed.states.slice(0,16);
+  }
+  const existingLinks=new Set((page.links||[]).map(x=>x&&x.href).filter(Boolean));
+  (probed.discovered_links||[]).forEach(l=>{
+    if(l&&l.href&&!existingLinks.has(l.href)&&(page.links||[]).length<250){
+      existingLinks.add(l.href);
+      page.links.push(l);
+    }
+  });
+  const existingAssets=new Set((page.asset_metadata||[]).map(x=>x&&x.url).filter(Boolean));
+  (probed.discovered_assets||[]).forEach(a=>{
+    if(a&&a.url&&!existingAssets.has(a.url)&&(page.asset_metadata||[]).length<500){
+      existingAssets.add(a.url);
+      page.asset_metadata.push({...a,source_page_url:page.source_url,reference_count:1,component_refs:[]});
+    }
+  });
+  return page;
+}
+
+
 async function wsiReadPage(tabId){
   const [result]=await chrome.scripting.executeScript({target:{tabId},func:async()=>{
     const redact=s=>String(s||"").replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi,"[redacted-email]").replace(/(?<!\w)\+?\d[\d ()-]{7,}\d(?!\w)/g,"[redacted-phone]").replace(/\b\d{6,}\b/g,"[redacted-number]").slice(0,160);
@@ -532,6 +656,10 @@ async function wsiProcessNextCrawlPage(){
       await wsiFinishCrawl(state,"stopped","页面实际地址不在授权范围，已停止采集。");
       return;
     }
+    if(state.probe_readonly===true){
+      const probed=await wsiProbeSafeViews(tab.id);
+      wsiMergeProbedEvidence(page,probed);
+    }
     page.crawl_context={
       crawl_group:task.crawl_group,depth:task.depth,
       referrer_url:task.referrer_url||"",sequence:task.sequence,
@@ -564,7 +692,7 @@ async function wsiStopAuthenticatedCrawl(){
   await wsiFinishCrawl(state,"stopped","管理员已在扩展中手动停止递归采集。");
   return {ok:true,status:"stopped",processed:state.processed||0};
 }
-async function wsiStartAuthenticatedCrawl(tabId){
+async function wsiStartAuthenticatedCrawl(tabId,probeReadonly=false){
   const tab=await chrome.tabs.get(Number(tabId));
   if(!tab.url||new URL(tab.url).protocol!=="https:")throw new Error("仅支持 HTTPS 授权参考页面");
   const scope=await portalGetCaptureScope(new URL(tab.url).origin);
@@ -572,6 +700,10 @@ async function wsiStartAuthenticatedCrawl(tabId){
   const startPage=await wsiReadPage(Number(tabId));
   const startUrl=startPage&&startPage.source_url;
   if(!startUrl||!wsiUrlAllowed(startUrl,scope))throw new Error("当前页面脱敏后的地址不在授权范围内");
+  if(probeReadonly===true){
+    const probed=await wsiProbeSafeViews(Number(tabId));
+    wsiMergeProbedEvidence(startPage,probed);
+  }
   const sessionId=crypto.randomUUID().replace(/-/g,"");
   const maxPages=Math.min(20,Math.max(1,Number(scope.max_pages)||20));
   const maxDepth=3;
@@ -580,6 +712,7 @@ async function wsiStartAuthenticatedCrawl(tabId){
   const state={
     schema_version:2,session_id:sessionId,origin:scope.origin,
     scope:{origin:scope.origin,path_prefixes:scope.path_prefixes||[]},
+    probe_readonly:probeReadonly===true,
     queue:[],visited:[startUrl],processed:1,max_pages:maxPages,max_depth:maxDepth,
     status:"running",running:true,inflight:null,retry_count:0,tab_id:null,started_at:new Date().toISOString(),
     updated_at:new Date().toISOString(),error:""
@@ -688,6 +821,13 @@ async function wsiPollAutoDispatch(){
       wsiSetBadge("!","#dc2626");
       return;
     }
+    if(state.probe_readonly===true){
+      state.phase="正在安全只读探测页面白名单弹窗/标签视图…";
+      state.updated_at=new Date().toISOString();
+      await wsiSaveAutoDispatch(state);
+      const probed=await wsiProbeSafeViews(tab.id);
+      wsiMergeProbedEvidence(page,probed);
+    }
     page.crawl_context={
       crawl_group:task.crawl_group,depth:task.depth,
       referrer_url:task.referrer_url||"",sequence:task.sequence,
@@ -725,12 +865,13 @@ async function wsiPollAutoDispatch(){
     if(claimedTask){setTimeout(()=>{void wsiPollAutoDispatch();},400);}
   }
 }
-async function wsiEnableAutoDispatch(){
+async function wsiEnableAutoDispatch(probeReadonly=false){
   const stored=await chrome.storage.local.get(WSI_AUTO_DISPATCH_KEY);
   const prev=stored[WSI_AUTO_DISPATCH_KEY]||{};
   const state={
     enabled:true,status:"listening",phase:"已开启自动接单，正在首次检查队列…",
     demo_data_confirmed:true,authorization_confirmed:true,
+    probe_readonly:probeReadonly===true,
     processed:Number(prev.processed)||0,retry_count:0,
     pending_count:0,failed_count:0,current_url:"",
     last_url:prev.last_url||"",last_title:prev.last_title||"",
@@ -798,7 +939,7 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
   if(message&&message.type==="zhixu-wsi-start-crawl"){
     (async()=>{
       if(message.demo_data_confirmed!==true||message.authorization_confirmed!==true)throw new Error("请先确认演示/测试数据范围与网站访问授权");
-      return await wsiStartAuthenticatedCrawl(message.tab_id);
+      return await wsiStartAuthenticatedCrawl(message.tab_id,message.probe_readonly===true);
     })().then(data=>reply(data),error=>reply({ok:false,error:safeText(error.message||error,240)}));
     return true;
   }
@@ -821,7 +962,7 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
   if(message&&message.type==="zhixu-wsi-auto-dispatch-start"){
     (async()=>{
       if(message.demo_data_confirmed!==true||message.authorization_confirmed!==true)throw new Error("请先确认演示/测试数据范围与网站访问授权");
-      return await wsiEnableAutoDispatch();
+      return await wsiEnableAutoDispatch(message.probe_readonly===true);
     })().then(data=>reply(data),error=>reply({ok:false,error:safeText(error.message||error,240)}));
     return true;
   }
@@ -866,6 +1007,10 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
       const path=new URL(page.source_url).pathname;
       const allowed=(scope.path_prefixes||[]).some(prefix=>prefix==="/"||path===prefix||path.startsWith(prefix.endsWith("/")?prefix:prefix+"/"));
       if(!allowed)throw new Error("页面不在后台登记的授权路径范围内");
+      if(message.probe_readonly===true){
+        const probed=await wsiProbeSafeViews(tabId);
+        wsiMergeProbedEvidence(page,probed);
+      }
       // The extension sends page evidence only. The backend owns task creation,
       // queueing, analysis, comparison and engineering follow-up.
       return await portalPost(page);

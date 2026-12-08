@@ -1689,8 +1689,9 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         self.assertIn('in_viewport:', source)
         self.assertIn('const lazyAttrs=["data-src","data-original","data-lazy-src","data-srcset"]', source)
         self.assertIn('document.querySelectorAll("body *")].slice(0,1200)', source)
-        self.assertNotIn(".click(", source)
-        self.assertNotIn("dispatchEvent(", source)
+        read_block = source[source.index("async function wsiReadPage(tabId)"):source.index("const WSI_CRAWL_STATE_KEY")]
+        self.assertNotIn(".click(", read_block)
+        self.assertNotIn("dispatchEvent(", read_block)
 
 
 
@@ -1700,8 +1701,9 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
             self.assertIn(field, source)
         self.assertIn('source_attribute:index===0?"currentSrc"', source)
         self.assertIn('visibility_status:visible(e)?"visible":"offscreen_or_hidden"', source)
-        self.assertNotIn(".click(", source)
-        self.assertNotIn("dispatchEvent(", source)
+        read_block = source[source.index("async function wsiReadPage(tabId)"):source.index("const WSI_CRAWL_STATE_KEY")]
+        self.assertNotIn(".click(", read_block)
+        self.assertNotIn("dispatchEvent(", read_block)
 
 
 
@@ -1711,8 +1713,14 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
         for field in ("hidden_attribute:", "display_none:", "state,", "expanded:", "open:isDetails?e.open:null", "control_count:"):
             self.assertIn(field, source)
         self.assertIn('details', source)
-        self.assertNotIn(".click(", source)
-        self.assertNotIn("dispatchEvent(", source)
+        read_block = source[source.index("async function wsiReadPage(tabId)"):source.index("const WSI_CRAWL_STATE_KEY")]
+        self.assertNotIn(".click(", read_block)
+        self.assertNotIn("dispatchEvent(", read_block)
+        probe_block = source[source.index("async function wsiProbeSafeViews(tabId)"):source.index("async function wsiReadPage(tabId)")]
+        self.assertIn("const DENY=", probe_block)
+        self.assertIn("const ALLOW=", probe_block)
+        self.assertIn('el.closest("form")', probe_block)
+        self.assertIn("if(chosen.length>=8)break;", probe_block)
 
 
 

@@ -34,7 +34,8 @@ $("capture").addEventListener("click",async()=>{
     $("status").textContent="正在读取当前页面的结构和资源元数据…";
     const result=await chrome.runtime.sendMessage({
       type:"zhixu-wsi-capture-current",tab_id:activeTab.id,
-      demo_data_confirmed:true,authorization_confirmed:true
+      demo_data_confirmed:true,authorization_confirmed:true,
+      probe_readonly:!!($("probeReadonly")&&$("probeReadonly").checked)
     });
     if(!result||!result.ok)throw new Error(result&&result.error||"页面采集失败");
     $("status").textContent="页面数据已提交后台。\n采集记录："+(result.job_key||"已创建")+
@@ -56,7 +57,8 @@ $("crawl").addEventListener("click",async()=>{
     $("status").textContent="正在启动后台派发采集会话…";
     const result=await chrome.runtime.sendMessage({
       type:"zhixu-wsi-start-crawl",tab_id:activeTab.id,
-      demo_data_confirmed:true,authorization_confirmed:true
+      demo_data_confirmed:true,authorization_confirmed:true,
+      probe_readonly:!!($("probeReadonly")&&$("probeReadonly").checked)
     });
     if(!result||!result.ok)throw new Error(result&&result.error||"无法启动后台采集");
     $("status").textContent="已启动后台派发采集。后台将决定下一页面任务；扩展只访问任务指定 URL 并回传数据。";
@@ -141,7 +143,8 @@ $("autoStart").addEventListener("click",async()=>{
     if(!granted)throw new Error("未授予授权站点访问权限，系统自动接单未开启");
     const result=await chrome.runtime.sendMessage({
       type:"zhixu-wsi-auto-dispatch-start",
-      demo_data_confirmed:true,authorization_confirmed:true
+      demo_data_confirmed:true,authorization_confirmed:true,
+      probe_readonly:!!($("probeReadonly")&&$("probeReadonly").checked)
     });
     if(!result||!result.ok)throw new Error(result&&result.error||"无法开启系统自动接单");
     renderAutoStatus({enabled:true,status:result.status,processed:result.processed||0});

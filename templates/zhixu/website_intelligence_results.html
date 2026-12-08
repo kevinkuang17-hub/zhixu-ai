@@ -853,6 +853,19 @@
         <div class="wsi-result-muted">策略：{{ scroll_capture.get('strategy', 'bounded') }} · 滚动步数：{{ scroll_capture.get('steps', 0) }} · 初始高度：{{ scroll_capture.get('initial_document_height', 0) }} px · 观察高度：{{ scroll_capture.get('observed_document_height', 0) }} px · 最大滚动：{{ scroll_capture.get('max_scroll_y', 0) }} px · 懒加载候选：{{ scroll_capture.get('lazy_candidate_count', 0) }} · 资源记录：{{ scroll_capture.get('asset_count', 0) }}</div>
         {% if scroll_capture.get('limit_reached') %}<div class="wsi-result-muted">已达到本次安全滚动上限；页面更长的部分可能仍有未触发内容。</div>{% endif %}
       {% endif %}
+      {% if page.metadata.get('interaction_states') %}
+        <div class="wsi-section-title">安全只读弹窗 / 标签探测结果（{{ page.metadata.get('interaction_states')|length }} 个视图）</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin:8px 0 12px">
+          {% for st in page.metadata.get('interaction_states', []) %}
+          <div style="padding:10px;border:1px solid var(--border);border-radius:10px;font-size:12px">
+            <div><b>{{ st.get('trigger_label', '未命名控件') }}</b> <span class="wsi-result-muted">({{ st.get('trigger_role', '') }})</span></div>
+            <div class="wsi-result-muted mt-1">新增标题：{{ (st.get('new_headings') or [])|length }} · 新增控件：{{ (st.get('new_controls') or [])|length }} · 新增弹窗：{{ (st.get('new_dialogs') or [])|length }} · 新增素材：{{ st.get('new_assets_count', 0) }}</div>
+            {% if st.get('new_headings') %}<div class="mt-1">标题：{{ (st.get('new_headings') or [])[:6]|join(' / ') }}</div>{% endif %}
+            {% if st.get('new_controls') %}<div class="wsi-result-muted mt-1">控件：{{ (st.get('new_controls') or [])[:8]|join('、') }}</div>{% endif %}
+          </div>
+          {% endfor %}
+        </div>
+      {% endif %}
       <div class="wsi-section-title">页面加载诊断</div>
       <pre style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px">{{ page.metadata.get('readiness', {})|tojson(indent=2) }}</pre>
       <div class="wsi-section-title">设计参数</div>

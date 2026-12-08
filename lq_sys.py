@@ -10909,6 +10909,7 @@ def website_intelligence_browser_capture_api():
 
     allowed_fields = (
         'headings', 'sections', 'navigation', 'dom_elements', 'controls', 'links', 'asset_metadata', 'dialogs', 'tabs', 'tab_panels', 'expanded',
+        'interaction_states',
         'viewport', 'document_height', 'scroll_capture', 'design_tokens', 'capture_scope', 'crawl_context',
     )
     metadata = {
@@ -10919,9 +10920,11 @@ def website_intelligence_browser_capture_api():
     metadata = _wsi_ext_redact(metadata)
     if not isinstance(metadata, dict):
         return jsonify(ok=False, error='invalid_page_metadata'), 400
-    for field in ('headings', 'sections', 'navigation', 'dom_elements', 'controls', 'links', 'asset_metadata', 'dialogs', 'tabs', 'tab_panels', 'expanded'):
+    for field in ('headings', 'sections', 'navigation', 'dom_elements', 'controls', 'links', 'asset_metadata', 'dialogs', 'tabs', 'tab_panels', 'expanded', 'interaction_states'):
         if field in metadata and not isinstance(metadata[field], list):
             return jsonify(ok=False, error='invalid_' + field), 400
+    if 'interaction_states' in metadata:
+        metadata['interaction_states'] = metadata['interaction_states'][:16]
     if 'scroll_capture' in metadata and not isinstance(metadata['scroll_capture'], dict):
         return jsonify(ok=False, error='invalid_scroll_capture'), 400
 
@@ -11174,6 +11177,7 @@ def website_intelligence_browser_capture_api():
                 'controls': len(metadata.get('controls') or []),
                 'dialogs': len(metadata.get('dialogs') or []),
                 'tabs': len(metadata.get('tabs') or []),
+                'interaction_states': len(metadata.get('interaction_states') or []),
                 'assets': len(metadata.get('asset_metadata') or []),
                 'links': len(metadata.get('links') or []),
             }
