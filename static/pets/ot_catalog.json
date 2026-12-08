@@ -1,0 +1,996 @@
+{
+  "pets": [
+    {
+      "code": "westie",
+      "name": "西高地",
+      "category": "dog",
+      "description": "浑身雪白像棉花糖的西高地，耳朵尖尖超机灵，性格傲娇又粘人，小短腿跑起来哒哒响，一撒娇就萌化人心。",
+      "is_blind": false,
+      "img": "/static/pets/ot/westie.webp",
+      "card_img": "/static/pets/cards/westie.webp"
+    },
+    {
+      "code": "angora-rabbit",
+      "name": "安哥拉兔",
+      "category": "wild",
+      "description": "一身蓬松纤长的绒毛像云朵一样柔软，走起路来仙气飘飘。它性格安静又温顺，不爱吵闹，抱在怀里软乎乎的，轻轻抚摸顺滑的毛发，瞬间就能被治愈。",
+      "is_blind": false,
+      "img": "/static/pets/ot/angora-rabbit.webp",
+      "card_img": "/static/pets/cards/angora-rabbit.webp"
+    },
+    {
+      "code": "bichon",
+      "name": "比熊",
+      "category": "dog",
+      "description": "圆滚滚的比熊像小毛球，卷毛软乎乎超好摸，性格温顺又粘人，总是笑眯眯的，是超治愈的暖心小天使。",
+      "is_blind": false,
+      "img": "/static/pets/ot/bichon.webp",
+      "card_img": "/static/pets/cards/bichon.webp"
+    },
+    {
+      "code": "curl-ear-rabbit",
+      "name": "垂耳兔",
+      "category": "wild",
+      "description": "两只长长的耳朵自然垂落，圆溜溜的眼睛看起来格外呆萌。它性格软糯又亲人，喜欢慢慢蹦跳着靠近人，安安静静不调皮，蹭人时软萌的模样让人爱不释手。",
+      "is_blind": false,
+      "img": "/static/pets/ot/curl-ear-rabbit.webp",
+      "card_img": "/static/pets/cards/curl-ear-rabbit.webp"
+    },
+    {
+      "code": "koel-duck",
+      "name": "柯尔鸭",
+      "category": "wild",
+      "description": "身子圆滚滚像小团子，走路一摇一摆超萌。它性格温顺亲人，叫声轻柔不吵闹，干净又乖巧，小小的一只，走到哪里都自带可爱气场。",
+      "is_blind": false,
+      "img": "/static/pets/ot/koel-duck.webp",
+      "card_img": "/static/pets/cards/koel-duck.webp"
+    },
+    {
+      "code": "llama",
+      "name": "羊驼",
+      "category": "wild",
+      "description": "毛发蓬松柔软超好摸，表情呆萌又搞笑。它性格温顺亲人，不凶不闹，喜欢和人贴贴，软乎乎的样子治愈又欢乐，是超有人气的可爱萌兽。",
+      "is_blind": false,
+      "img": "/static/pets/ot/llama.webp",
+      "card_img": "/static/pets/cards/llama.webp"
+    },
+    {
+      "code": "border-collie",
+      "name": "边牧",
+      "category": "dog",
+      "description": "狗狗里的智商天花板边牧，脑袋聪明反应快，身手灵活活力足，学东西超快，又机灵又懂事超讨人喜欢。",
+      "is_blind": false,
+      "img": "/static/pets/ot/border-collie.webp",
+      "card_img": "/static/pets/cards/border-collie.webp"
+    },
+    {
+      "code": "shiba",
+      "name": "柴犬",
+      "category": "dog",
+      "description": "自带治愈笑容的柴犬，脸蛋圆圆的超呆萌，性格傲娇又乖巧，一举一动都是可爱表情包，软萌又有趣。",
+      "is_blind": false,
+      "img": "/static/pets/ot/shiba.webp",
+      "card_img": "/static/pets/cards/shiba.webp"
+    },
+    {
+      "code": "tiger-striped-cat",
+      "name": "虎斑猫",
+      "category": "cat",
+      "description": "自带帅气又清晰的虎斑纹，身手灵活又矫健，好奇心超强爱探索，平时活泼好动，撒起娇来又软萌又贴心。",
+      "is_blind": false,
+      "img": "/static/pets/ot/tiger-striped-cat.webp",
+      "card_img": "/static/pets/cards/tiger-striped-cat.webp"
+    },
+    {
+      "code": "garfield",
+      "name": "加菲猫",
+      "category": "cat",
+      "description": "圆圆的扁脸超有辨识度，性格慵懒不爱乱跑，平时安安静静，脾气超好又亲人，是软乎乎的治愈系小懒猫。",
+      "is_blind": false,
+      "img": "/static/pets/ot/garfield.webp",
+      "card_img": "/static/pets/cards/garfield.webp"
+    },
+    {
+      "code": "golden-retriever",
+      "name": "金毛",
+      "category": "dog",
+      "description": "温柔到骨子里的金毛，性格温顺听话，对人友好又忠诚，安安静静陪在身边超有安全感。",
+      "is_blind": false,
+      "img": "/static/pets/ot/golden-retriever.webp",
+      "card_img": "/static/pets/cards/golden-retriever.webp"
+    },
+    {
+      "code": "samoyed",
+      "name": "萨摩耶",
+      "category": "dog",
+      "description": "有着天使笑容的萨摩耶，一身雪白长毛超漂亮，性格温柔又阳光，笑起来甜甜的，治愈所有不开心。",
+      "is_blind": false,
+      "img": "/static/pets/ot/samoyed.webp",
+      "card_img": "/static/pets/cards/samoyed.webp"
+    },
+    {
+      "code": "white-tiger",
+      "name": "白虎",
+      "category": "guofeng",
+      "description": "镇守西方的上古四方神兽，通体雪白、斑纹凌厉，身姿矫健霸气。它是传统辟邪瑞兽，威严中藏着温柔，自带一身正气，是守护四方的可靠萌兽。",
+      "is_blind": false,
+      "img": "/static/pets/ot/white-tiger.webp",
+      "card_img": "/static/pets/cards/white-tiger.webp"
+    },
+    {
+      "code": "ragdoll-cat",
+      "name": "布偶猫",
+      "category": "cat",
+      "description": "有着猫界仙女的超高颜值，长毛蓬松又顺滑，性格温顺到极致，特别喜欢黏着主人，抱起来软萌又治愈。",
+      "is_blind": false,
+      "img": "/static/pets/ot/ragdoll-cat.webp",
+      "card_img": "/static/pets/cards/ragdoll-cat.webp"
+    },
+    {
+      "code": "unicorn",
+      "name": "独角兽",
+      "category": "guofeng",
+      "description": "中式独角仙兽，头顶灵角温润如玉，身姿优雅灵动。它象征祥瑞与公正，性情温顺乖巧，通体温润圣洁，是自带东方仙气的古典萌宠。",
+      "is_blind": false,
+      "img": "/static/pets/ot/unicorn.webp",
+      "card_img": "/static/pets/cards/unicorn.webp"
+    },
+    {
+      "code": "succulent-spirit",
+      "name": "多肉精灵",
+      "category": "guofeng",
+      "description": "汲取东方草木灵气而生的小精灵，身形圆润如多肉，身披嫩绿叶瓣。它安静又治愈，软乎乎的模样藏着自然的温柔，是国风里的软萌小灵宠。",
+      "is_blind": false,
+      "img": "/static/pets/ot/succulent-spirit.webp",
+      "card_img": "/static/pets/cards/succulent-spirit.webp"
+    },
+    {
+      "code": "husky",
+      "name": "哈士奇",
+      "category": "dog",
+      "description": "帅气又搞笑的哈士奇，精力超旺盛，表情呆萌又搞怪，自带欢乐气场，是家里的开心果，有趣又可爱。",
+      "is_blind": false,
+      "img": "/static/pets/ot/husky.webp",
+      "card_img": "/static/pets/cards/husky.webp"
+    },
+    {
+      "code": "orange-cat",
+      "name": "橘猫",
+      "category": "cat",
+      "description": "软胖圆润的橘猫是干饭小能手，性格佛系又随和，对人超级亲近，胖乎乎的身子摸起来软糯又舒服。",
+      "is_blind": false,
+      "img": "/static/pets/ot/orange-cat.webp",
+      "card_img": "/static/pets/cards/orange-cat.webp"
+    },
+    {
+      "code": "pixiu",
+      "name": "貔貅",
+      "category": "guofeng",
+      "description": "中国传统经典招财瑞兽，身形憨萌霸气，只进不出的习性寓意招财纳福。它性情温顺乖巧，模样威风又讨喜，是自带福气气场的守护萌宠。",
+      "is_blind": false,
+      "img": "/static/pets/ot/pixiu.webp",
+      "card_img": "/static/pets/cards/pixiu.webp"
+    },
+    {
+      "code": "azure-dragon",
+      "name": "青龙",
+      "category": "guofeng",
+      "description": "镇守东方的上古神龙，鳞爪矫健、身姿蜿蜒，象征生机与吉祥。作为四灵之首，它霸气中带着温润，充满国风古韵，是寓意蓬勃生机的祥瑞神兽。",
+      "is_blind": false,
+      "img": "/static/pets/ot/azure-dragon.webp",
+      "card_img": "/static/pets/cards/azure-dragon.webp"
+    },
+    {
+      "code": "suanni",
+      "name": "狻猊",
+      "category": "guofeng",
+      "description": "上古龙子之一，身形似狮，性情安静温顺，喜静不喜闹。它常伴于香炉旁，自带祥瑞气场，模样憨萌优雅，是沉稳又软萌的传统瑞兽。",
+      "is_blind": false,
+      "img": "/static/pets/ot/suanni.webp",
+      "card_img": "/static/pets/cards/suanni.webp"
+    },
+    {
+      "code": "red-panda",
+      "name": "小熊猫",
+      "category": "wild",
+      "description": "身披红棕色的柔软皮毛，蓬松的大尾巴又萌又灵活。它最爱在林间爬树玩耍，啃食香甜的竹叶，动作慢悠悠又俏皮，是森林里自带可爱光环的小宝贝。",
+      "is_blind": false,
+      "img": "/static/pets/ot/red-panda.webp",
+      "card_img": "/static/pets/cards/red-panda.webp"
+    },
+    {
+      "code": "vermilion-bird",
+      "name": "朱雀",
+      "category": "guofeng",
+      "description": "镇守南方的上古神鸟，羽色赤红如焰，身姿优雅灵动。它象征光明与吉祥，飞翔时霞光环绕，是极具东方古韵的火焰灵禽。",
+      "is_blind": false,
+      "img": "/static/pets/ot/vermilion-bird.webp",
+      "card_img": "/static/pets/cards/vermilion-bird.webp"
+    },
+    {
+      "code": "bi-fang",
+      "name": "毕方",
+      "category": "shanhai",
+      "description": "独足鹤形的上古神鸟，羽色青红相间，鸣声自呼其名，现身之处便有怪火，是充满神秘气息的山海灵禽。",
+      "is_blind": false,
+      "img": "/static/pets/ot/bi-fang.webp",
+      "card_img": "/static/pets/cards/bi-fang.webp"
+    },
+    {
+      "code": "fenghuang",
+      "name": "凤凰",
+      "category": "shanhai",
+      "description": "《山海经》中的五彩神鸟，首文曰德、翼文曰义，自歌自舞，现身则天下安宁，是象征太平与吉祥的国风瑞禽。",
+      "is_blind": false,
+      "img": "/static/pets/ot/fenghuang.webp",
+      "card_img": "/static/pets/cards/fenghuang.webp"
+    },
+    {
+      "code": "gu-diao",
+      "name": "蛊雕",
+      "category": "shanhai",
+      "description": "状如雕却生双角的猛禽，鸣声如婴儿啼哭，是食人的上古猛兽，外形凶悍却带一丝呆萌反差感。",
+      "is_blind": false,
+      "img": "/static/pets/ot/gu-diao.webp",
+      "card_img": "/static/pets/cards/gu-diao.webp"
+    },
+    {
+      "code": "jing-wei",
+      "name": "精卫",
+      "category": "shanhai",
+      "description": "炎帝之女女娃所化，状如乌，文首白喙赤足，常衔西山木石填东海，小小身躯藏着不屈意志，是山海间的坚毅灵禽。",
+      "is_blind": false,
+      "img": "/static/pets/ot/jing-wei.webp",
+      "card_img": "/static/pets/cards/jing-wei.webp"
+    },
+    {
+      "code": "tian-gou",
+      "name": "天狗",
+      "category": "shanhai",
+      "description": "《山海经》里的白首神犬，状如狸，叫声如 “榴榴”，能抵御凶邪，外表呆萌却有守护之力，是可靠的山海萌宠。",
+      "is_blind": false,
+      "img": "/static/pets/ot/tian-gou.webp",
+      "card_img": "/static/pets/cards/tian-gou.webp"
+    },
+    {
+      "code": "jiu-wei-hu",
+      "name": "九尾狐",
+      "category": "shanhai",
+      "description": "出自青丘山的九尾灵狐，状如狐而九尾，声如婴儿，虽有食人传说，其肉可御邪祟，是兼具神秘与灵气的上古异兽。",
+      "is_blind": false,
+      "img": "/static/pets/ot/jiu-wei-hu.webp",
+      "card_img": "/static/pets/cards/jiu-wei-hu.webp"
+    },
+    {
+      "code": "long-cat",
+      "name": "龙猫",
+      "category": "wild",
+      "description": "浑身长满浓密顺滑的绒毛，摸起来像柔软的小毛球。它胆子小小的，平时安安静静不爱闹腾，喜欢待在舒适的小窝里，温顺又治愈，安安静静陪伴在身边。",
+      "is_blind": false,
+      "img": "/static/pets/ot/long-cat.webp",
+      "card_img": "/static/pets/cards/long-cat.webp"
+    },
+    {
+      "code": "honey-quoll",
+      "name": "蜜袋鼬",
+      "category": "wild",
+      "description": "会滑翔的小可爱，展开翼膜就能轻盈飞跃，身形小巧又灵动。它超级粘人，最喜欢趴在主人身上撒娇，性格温顺又活泼，互动起来有趣又暖心。",
+      "is_blind": false,
+      "img": "/static/pets/ot/honey-quoll.webp",
+      "card_img": "/static/pets/cards/honey-quoll.webp"
+    },
+    {
+      "code": "hedgehog",
+      "name": "刺猬",
+      "category": "wild",
+      "description": "背上的尖刺看着酷酷的，肚皮却软乎乎超可爱。它性格胆小又温顺，遇到危险会蜷成小刺球，熟悉后会放下防备，慢悠悠地靠近人，呆萌又特别。",
+      "is_blind": false,
+      "img": "/static/pets/ot/hedgehog.webp",
+      "card_img": "/static/pets/cards/hedgehog.webp"
+    },
+    {
+      "code": "seal",
+      "name": "海豹",
+      "category": "water",
+      "description": "圆滚滚的身子软乎乎，在沙滩上慵懒趴卧超呆萌。在水里游动灵活轻快，性格温顺不调皮，眨着圆眼睛的样子，软萌到心都化了。",
+      "is_blind": false,
+      "img": "/static/pets/ot/seal.webp",
+      "card_img": "/static/pets/cards/seal.webp"
+    },
+    {
+      "code": "sea-hare",
+      "name": "海兔",
+      "category": "water",
+      "description": "海底的彩色小仙子，身披艳丽外衣，身形小巧又软萌。在海里慢悠悠游动，模样娇俏可爱，是色彩缤纷、温柔灵动的迷你海底萌宠。",
+      "is_blind": false,
+      "img": "/static/pets/ot/sea-hare.webp",
+      "card_img": "/static/pets/cards/sea-hare.webp"
+    },
+    {
+      "code": "fox",
+      "name": "狐狸",
+      "category": "wild",
+      "description": "毛发顺滑有光泽，颜值超高，眼神灵动又有灵气。它性格机敏乖巧，动作轻盈优雅，既有着美艳的外表，又有软萌的性格，可爱又特别。",
+      "is_blind": false,
+      "img": "/static/pets/ot/fox.webp",
+      "card_img": "/static/pets/cards/fox.webp"
+    },
+    {
+      "code": "raccoon",
+      "name": "浣熊",
+      "category": "wild",
+      "description": "戴着标志性的 “黑眼罩”，好奇心爆棚，对什么都想摆弄一番。它手脚灵活又调皮，爱探索爱玩耍，机灵又搞怪，总能带来意想不到的小乐趣。",
+      "is_blind": false,
+      "img": "/static/pets/ot/raccoon.webp",
+      "card_img": "/static/pets/cards/raccoon.webp"
+    },
+    {
+      "code": "koala",
+      "name": "考拉",
+      "category": "wild",
+      "description": "整天抱着树干打盹，懒乎乎的样子呆萌到极致。它性格温顺安静，几乎不吵闹，软乎乎的体态像小玩偶，靠着树枝睡觉的模样，治愈力直接拉满。",
+      "is_blind": false,
+      "img": "/static/pets/ot/koala.webp",
+      "card_img": "/static/pets/cards/koala.webp"
+    },
+    {
+      "code": "penguin",
+      "name": "企鹅",
+      "category": "water",
+      "description": "穿着黑白小礼服，走路一摇一摆憨态可掬。在冰面上慢悠悠踱步，游泳时又灵活轻快，性格乖巧温顺，是来自极地的软萌小宝贝。",
+      "is_blind": false,
+      "img": "/static/pets/ot/penguin.webp",
+      "card_img": "/static/pets/cards/penguin.webp"
+    },
+    {
+      "code": "otter",
+      "name": "水獭",
+      "category": "water",
+      "description": "水里的调皮小机灵，游泳、打滚样样拿手，超爱黏着同伴玩耍。性格活泼又亲人，圆眼睛超灵动，软萌的模样一出现就治愈全场。",
+      "is_blind": false,
+      "img": "/static/pets/ot/otter.webp",
+      "card_img": "/static/pets/cards/otter.webp"
+    },
+    {
+      "code": "squirrel",
+      "name": "松鼠",
+      "category": "wild",
+      "description": "蓬松的大尾巴高高翘起，身手敏捷爱蹦跳，一刻也闲不住。它最喜欢把坚果塞进腮帮子，鼓着脸蛋的样子超搞笑，机灵又有活力，可爱值拉满。",
+      "is_blind": false,
+      "img": "/static/pets/ot/squirrel.webp",
+      "card_img": "/static/pets/cards/squirrel.webp"
+    },
+    {
+      "code": "groundhog",
+      "name": "土拨鼠",
+      "category": "wild",
+      "description": "胖乎乎的身子圆滚滚，总喜欢直立起来张望四周，模样憨萌极了。它性格温顺又亲人，不怕人也不调皮，慢悠悠的样子憨憨的，让人忍不住想亲近。",
+      "is_blind": false,
+      "img": "/static/pets/ot/groundhog.webp",
+      "card_img": "/static/pets/cards/groundhog.webp"
+    },
+    {
+      "code": "pig",
+      "name": "小香猪",
+      "category": "wild",
+      "description": "圆滚滚的身子搭配粉嫩嫩的小鼻子，模样憨态可掬。它性格佛系又温顺，爱干净不吵闹，最喜欢吃香香的小零食，吃饱了就安安静静待着，软萌又讨喜。",
+      "is_blind": false,
+      "img": "/static/pets/ot/pig.webp",
+      "card_img": "/static/pets/cards/pig.webp"
+    },
+    {
+      "code": "baxi-turtle",
+      "name": "巴西龟",
+      "category": "water",
+      "description": "背着硬硬的小龟壳，脑袋伸缩间超呆萌。性格安静又乖巧，慢悠悠爬行探索，不吵不闹超好养，是软萌又省心的迷你小龟宠。",
+      "is_blind": false,
+      "img": "/static/pets/ot/baxi-turtle.webp",
+      "card_img": "/static/pets/cards/baxi-turtle.webp"
+    },
+    {
+      "code": "egret",
+      "name": "白鹭",
+      "category": "wild",
+      "description": "一身洁白的羽毛，修长的双腿迈步轻盈，身姿优雅又仙气。它喜欢在浅水边静静伫立，动作轻柔又灵动，宛如水中的小仙子，好看又治愈。",
+      "is_blind": false,
+      "img": "/static/pets/ot/egret.webp",
+      "card_img": ""
+    },
+    {
+      "code": "sea-lion",
+      "name": "海狮",
+      "category": "water",
+      "description": "聪明又通人性的水中萌兽，游泳技能直接拉满，动作灵活又活泼。性格温顺亲人，喜欢和人互动，灵动的样子既帅气又可爱。",
+      "is_blind": false,
+      "img": "/static/pets/ot/sea-lion.webp",
+      "card_img": ""
+    },
+    {
+      "code": "fancy-mouse",
+      "name": "花枝鼠",
+      "category": "wild",
+      "description": "智商超高的小萌宠，机灵又通人性，能和主人轻松互动。它性格温顺粘人，喜欢跟在主人身边撒娇，尾巴灵活又可爱，是有灵性又乖巧的小伙伴。",
+      "is_blind": false,
+      "img": "/static/pets/ot/fancy-mouse.webp",
+      "card_img": ""
+    },
+    {
+      "code": "flamingo",
+      "name": "火烈鸟",
+      "category": "wild",
+      "description": "一身粉红的羽毛惊艳又仙气，长腿站立亭亭玉立，优雅极了。它喜欢单脚站立休憩，动作优雅又迷人，是颜值爆表的美丽萌鸟。",
+      "is_blind": false,
+      "img": "/static/pets/ot/flamingo.webp",
+      "card_img": ""
+    },
+    {
+      "code": "chihuahua",
+      "name": "吉娃娃",
+      "category": "dog",
+      "description": "个头小小的吉娃娃，小巧玲珑超娇俏，性格机灵又警惕，小小一只抱在怀里，软萌又贴心。",
+      "is_blind": false,
+      "img": "/static/pets/ot/chihuahua.webp",
+      "card_img": ""
+    },
+    {
+      "code": "corgi",
+      "name": "柯基犬",
+      "category": "dog",
+      "description": "有着小短腿和蜜桃臀的柯基，跑起来一扭一扭超搞笑，性格呆萌又乖巧，是自带笑点的萌趣小宝贝。",
+      "is_blind": false,
+      "img": "/static/pets/ot/corgi.webp",
+      "card_img": "/static/pets/cards/corgi.webp"
+    },
+    {
+      "code": "serama-chicken",
+      "name": "芦丁鸡",
+      "category": "wild",
+      "description": "体型超小的萌鸡，羽毛柔和好看，叽叽喳喳的叫声超清脆。它活泼又好动，跑跳起来灵动可爱，小小的一只抱团玩耍，迷你又讨喜。",
+      "is_blind": false,
+      "img": "/static/pets/ot/serama-chicken.webp",
+      "card_img": "/static/pets/cards/serama-chicken.webp"
+    },
+    {
+      "code": "sika-deer",
+      "name": "梅花鹿",
+      "category": "wild",
+      "description": "身上漂亮的梅花纹格外好看，眼睛圆圆水汪汪，身姿灵动优雅。它性格温顺胆小，蹦跳起来轻盈又好看，温柔的模样让人忍不住怜爱。",
+      "is_blind": false,
+      "img": "/static/pets/ot/sika-deer.webp",
+      "card_img": "/static/pets/cards/sika-deer.webp"
+    },
+    {
+      "code": "sheep",
+      "name": "绵羊",
+      "category": "wild",
+      "description": "浑身卷毛蓬松厚实，像裹着一层小云朵，摸起来软乎乎。它性格温顺恬静，安安静静啃食青草，慢悠悠的样子温柔又治愈，软萌又乖巧。",
+      "is_blind": false,
+      "img": "/static/pets/ot/sheep.webp",
+      "card_img": "/static/pets/cards/sheep.webp"
+    },
+    {
+      "code": "maine-coon",
+      "name": "缅因猫",
+      "category": "cat",
+      "description": "体型霸气的大型猫咪，看似威风凛凛，内心却温柔又贴心，沉稳安静还很黏人，给人满满的安全感。",
+      "is_blind": false,
+      "img": "/static/pets/ot/maine-coon.webp",
+      "card_img": "/static/pets/cards/maine-coon.webp"
+    },
+    {
+      "code": "persian-cat",
+      "name": "波斯猫",
+      "category": "cat",
+      "description": "一身飘逸的长毛尽显优雅气质，性格温柔又安静，举止从容优雅，不爱吵闹，像高贵又软萌的小公主。",
+      "is_blind": false,
+      "img": "/static/pets/ot/persian-cat.webp",
+      "card_img": "/static/pets/cards/persian-cat.webp"
+    },
+    {
+      "code": "schnauzer",
+      "name": "雪纳瑞",
+      "category": "dog",
+      "description": "有着小胡子的雪纳瑞，模样呆萌又特别，性格机灵勇敢，对主人超粘人，乖巧又有个性。",
+      "is_blind": false,
+      "img": "/static/pets/ot/schnauzer.webp",
+      "card_img": "/static/pets/cards/schnauzer.webp"
+    },
+    {
+      "code": "arctic-wolf",
+      "name": "北极狼",
+      "category": "wild",
+      "description": "一身雪白的皮毛帅气十足，看似威风霸气，实则软萌乖巧。它机敏又勇敢，小时候粘人又可爱，长大后帅气又可靠，是又酷又萌的小萌兽。",
+      "is_blind": false,
+      "img": "/static/pets/ot/arctic-wolf.webp",
+      "card_img": "/static/pets/cards/arctic-wolf.webp"
+    },
+    {
+      "code": "black-shiba",
+      "name": "黑柴",
+      "category": "dog",
+      "description": "浑身乌黑的小黑柴，又酷又萌，外表高冷内心傲娇，小巧又机灵，一举一动都透着可爱帅气。",
+      "is_blind": false,
+      "img": "/static/pets/ot/black-shiba.webp",
+      "card_img": "/static/pets/cards/black-shiba.webp"
+    },
+    {
+      "code": "brown-bear",
+      "name": "棕熊",
+      "category": "wild",
+      "description": "身子圆滚滚胖乎乎，憨态可掬，看起来就超可爱。它性格温顺不伤人，软乎乎的像个小毛熊，走路慢悠悠，乖巧又憨厚，让人觉得超安心。",
+      "is_blind": false,
+      "img": "/static/pets/ot/brown-bear.webp",
+      "card_img": ""
+    },
+    {
+      "code": "zodiac-rat",
+      "name": "子鼠",
+      "category": "zodiac",
+      "description": "十二生肖之首的子鼠，个头小小却机灵满分！身手敏捷爱探索，圆溜溜的眼睛透着聪慧，活泼又机敏，藏着满满灵气。",
+      "is_blind": false,
+      "img": "/static/pets/ot/zodiac-rat.webp",
+      "card_img": "/static/pets/cards/zodiac-rat.webp"
+    },
+    {
+      "code": "zodiac-ox",
+      "name": "丑牛",
+      "category": "zodiac",
+      "description": "憨厚温顺的丑牛，体格壮实脾气好，做事勤恳不偷懒，安安静静又暖心，是踏实靠谱的小伙伴。",
+      "is_blind": false,
+      "img": "/static/pets/ot/zodiac-ox.webp",
+      "card_img": "/static/pets/cards/zodiac-ox.webp"
+    },
+    {
+      "code": "zodiac-tiger",
+      "name": "寅虎",
+      "category": "zodiac",
+      "description": "百兽之王寅虎，外表威风凛凛，内里软萌可爱，自带王者气场，是超有安全感的萌宠。",
+      "is_blind": false,
+      "img": "/static/pets/ot/zodiac-tiger.webp",
+      "card_img": "/static/pets/cards/zodiac-tiger.webp"
+    },
+    {
+      "code": "zodiac-rabbit",
+      "name": "卯兔",
+      "category": "zodiac",
+      "description": "软乎乎的卯兔，长耳朵短尾巴，蹦蹦跳跳超灵动，性格乖巧温顺，最爱啃鲜嫩青草。",
+      "is_blind": false,
+      "img": "/static/pets/ot/zodiac-rabbit.webp",
+      "card_img": "/static/pets/cards/zodiac-rabbit.webp"
+    },
+    {
+      "code": "zodiac-dragon",
+      "name": "辰龙",
+      "category": "zodiac",
+      "description": "辰龙是十二生肖里的祥瑞神兽，身披祥云身姿矫健，自带霸气气场，象征吉祥福气。",
+      "is_blind": false,
+      "img": "/static/pets/ot/zodiac-dragon.webp",
+      "card_img": "/static/pets/cards/zodiac-dragon.webp"
+    },
+    {
+      "code": "zodiac-snake",
+      "name": "巳蛇",
+      "category": "zodiac",
+      "description": "灵动优雅的巳蛇，身姿轻盈蜿蜒，性格温顺不伤人，自带独特的神秘优雅气质。",
+      "is_blind": false,
+      "img": "/static/pets/ot/zodiac-snake.webp",
+      "card_img": "/static/pets/cards/zodiac-snake.webp"
+    },
+    {
+      "code": "zodiac-horse",
+      "name": "午马",
+      "category": "zodiac",
+      "description": "阳光开朗的午马，体格矫健爱奔跑，性格热情奔放，鬃毛飘逸，帅气又充满活力。",
+      "is_blind": false,
+      "img": "/static/pets/ot/zodiac-horse.webp",
+      "card_img": "/static/pets/cards/zodiac-horse.webp"
+    },
+    {
+      "code": "zodiac-goat",
+      "name": "未羊",
+      "category": "zodiac",
+      "description": "温柔软糯的未羊，浑身毛茸茸，性格温顺乖巧，安安静静爱吃嫩草，软乎乎超惹人疼。",
+      "is_blind": false,
+      "img": "/static/pets/ot/zodiac-goat.webp",
+      "card_img": "/static/pets/cards/zodiac-goat.webp"
+    },
+    {
+      "code": "zodiac-monkey",
+      "name": "申猴",
+      "category": "zodiac",
+      "description": "调皮机灵的申猴，身手灵活爱爬跳，脑袋聪明反应快，整天蹦蹦跳跳，自带欢乐气息。",
+      "is_blind": false,
+      "img": "/static/pets/ot/zodiac-monkey.webp",
+      "card_img": "/static/pets/cards/zodiac-monkey.webp"
+    },
+    {
+      "code": "zodiac-rooster",
+      "name": "酉鸡",
+      "category": "zodiac",
+      "description": "精神十足的酉鸡，羽毛艳丽亮眼，昂首挺胸有精气神，活泼又勤快，总能带来元气。",
+      "is_blind": false,
+      "img": "/static/pets/ot/zodiac-rooster.webp",
+      "card_img": "/static/pets/cards/zodiac-rooster.webp"
+    },
+    {
+      "code": "zodiac-dog",
+      "name": "戌狗",
+      "category": "zodiac",
+      "description": "忠诚暖心的戌狗，活泼又粘人，对主人一心一意，贴心温顺，是形影不离的暖心小跟班。",
+      "is_blind": false,
+      "img": "/static/pets/ot/zodiac-dog.webp",
+      "card_img": "/static/pets/cards/zodiac-dog.webp"
+    },
+    {
+      "code": "zodiac-pig",
+      "name": "亥猪",
+      "category": "zodiac",
+      "description": "憨厚可爱的亥猪，圆滚滚超讨喜，性格佛系温顺，爱吃爱睡没烦恼，自带福气满满。",
+      "is_blind": false,
+      "img": "/static/pets/ot/zodiac-pig.webp",
+      "card_img": "/static/pets/cards/zodiac-pig.webp"
+    },
+    {
+      "code": "pet-c66469f7",
+      "name": "仓鼠",
+      "category": "wild",
+      "description": "个头小小的，身子圆滚滚像颗小豆子，超级迷你可爱。它是个小吃货，最爱囤粮食、玩跑轮，跑起来一扭一扭，揣手手的模样更是萌化人心。",
+      "is_blind": false,
+      "img": "/static/pets/ot/pet-c66469f7.webp",
+      "card_img": "/static/pets/cards/pet-c66469f7.webp"
+    },
+    {
+      "code": "pet-399ddf8b",
+      "name": "六角恐龙",
+      "category": "water",
+      "description": "长相软萌的水下小可爱，有着圆圆的脑袋和细细的小四肢，在水里慢悠悠游动超乖巧。性格温顺不伤人，外形独特又呆萌，是超有特色的安静小萌宠。",
+      "is_blind": false,
+      "img": "/static/pets/ot/pet-399ddf8b.webp",
+      "card_img": "/static/pets/cards/pet-399ddf8b.webp"
+    },
+    {
+      "code": "pet-ae27871b",
+      "name": "大熊猫",
+      "category": "wild",
+      "description": "",
+      "is_blind": false,
+      "img": "/static/pets/ot/pet-ae27871b.webp",
+      "card_img": "/static/pets/cards/pet-ae27871b.webp"
+    },
+    {
+      "code": "pet-e33d101c",
+      "name": "大象",
+      "category": "wild",
+      "description": "长长的鼻子灵活又能干，大耳朵扇动起来超有趣。它性格憨厚温和，聪明又懂事，力气大却温柔，慢悠悠的样子沉稳又可靠，是暖心的大萌宠。",
+      "is_blind": false,
+      "img": "/static/pets/ot/pet-e33d101c.webp",
+      "card_img": "/static/pets/cards/pet-e33d101c.webp"
+    },
+    {
+      "code": "pet-927740e4",
+      "name": "寄居蟹",
+      "category": "water",
+      "description": "总背着小房子到处溜达，换壳时的模样格外有趣。小小的身子机灵又活泼，在沙滩上慢慢爬行探索，软萌又有小个性，是爱旅行的迷你萌宠。",
+      "is_blind": false,
+      "img": "/static/pets/ot/pet-927740e4.webp",
+      "card_img": "/static/pets/cards/pet-927740e4.webp"
+    },
+    {
+      "code": "pet-eeed0364",
+      "name": "巴哥犬",
+      "category": "dog",
+      "description": "皱着小脸的巴哥犬，自带委屈呆萌感，性格憨厚又温顺，安静又粘人，小小一只超惹人疼爱。",
+      "is_blind": false,
+      "img": "/static/pets/ot/pet-eeed0364.webp",
+      "card_img": ""
+    },
+    {
+      "code": "pet-31c3afa3",
+      "name": "德文卷毛猫",
+      "category": "cat",
+      "description": "独特的卷毛让它像小精灵一样灵动，性格活泼俏皮，亲近人又有小个性，活泼好动还特别会撒娇。",
+      "is_blind": false,
+      "img": "/static/pets/ot/pet-31c3afa3.webp",
+      "card_img": "/static/pets/cards/pet-31c3afa3.webp"
+    },
+    {
+      "code": "pet-4555b99b",
+      "name": "斑马",
+      "category": "wild",
+      "description": "黑白相间的条纹独特又帅气，辨识度超高。它身姿灵动活泼，奔跑起来潇洒又帅气，性格温顺有活力，是颜值和可爱并存的萌兽。",
+      "is_blind": false,
+      "img": "/static/pets/ot/pet-4555b99b.webp",
+      "card_img": ""
+    },
+    {
+      "code": "pet-87a2c539",
+      "name": "暹罗猫",
+      "category": "cat",
+      "description": "有着标志性的小黑脸，聪明机灵超爱和人互动，精力旺盛爱撒娇，总喜欢跟在主人身边，是活泼的小话痨。",
+      "is_blind": false,
+      "img": "/static/pets/ot/pet-87a2c539.webp",
+      "card_img": "/static/pets/cards/pet-87a2c539.webp"
+    },
+    {
+      "code": "pet-6e41f6e1",
+      "name": "比格犬",
+      "category": "dog",
+      "description": "有着超大耳朵的比格犬，性格活泼又开朗，机灵好动精力足，嗅觉灵敏，是可爱又能干的小萌犬。",
+      "is_blind": false,
+      "img": "/static/pets/ot/pet-6e41f6e1.webp",
+      "card_img": ""
+    },
+    {
+      "code": "pet-42c9447f",
+      "name": "河狸",
+      "category": "wild",
+      "description": "扁扁的小尾巴是它的标志，性格勤劳又乖巧，最爱搭建自己的小窝。它动作慢悠悠，做事认真又能干，呆萌又勤劳，是超可爱的小工匠。",
+      "is_blind": false,
+      "img": "/static/pets/ot/pet-42c9447f.webp",
+      "card_img": ""
+    },
+    {
+      "code": "pet-d8e82f1c",
+      "name": "法斗",
+      "category": "dog",
+      "description": "圆乎乎的法斗憨态可掬，脸蛋皱皱的超呆萌，性格温顺安静，不爱吵闹，是软乎乎的佛系小胖子。",
+      "is_blind": false,
+      "img": "/static/pets/ot/pet-d8e82f1c.webp",
+      "card_img": ""
+    },
+    {
+      "code": "pet-a79d7951",
+      "name": "海马",
+      "category": "water",
+      "description": "有着独特弯曲身形的小萌物，在海里直立着慢悠悠游动，姿态优雅又呆萌。个头小巧精致，外形超有特色，是海底里温柔的小宝贝。",
+      "is_blind": false,
+      "img": "/static/pets/ot/pet-a79d7951.webp",
+      "card_img": "/static/pets/cards/pet-a79d7951.webp"
+    },
+    {
+      "code": "pet-05ab84fc",
+      "name": "牦牛",
+      "category": "wild",
+      "description": "一身厚实的长毛能抵御寒冷，体态壮实又可爱。它性格憨厚沉稳，力气大却温顺，做事踏实不调皮，是可靠又软萌的大萌宠。",
+      "is_blind": false,
+      "img": "/static/pets/ot/pet-05ab84fc.webp",
+      "card_img": ""
+    },
+    {
+      "code": "pet-a44a2ad4",
+      "name": "狮子",
+      "category": "wild",
+      "description": "草原上的小王者，鬃毛威风帅气，自带霸气气场。小时候软萌粘人爱撒娇，长大后沉稳可靠，既有着霸气的外表，又有软萌的内心。",
+      "is_blind": false,
+      "img": "/static/pets/ot/pet-a44a2ad4.webp",
+      "card_img": "/static/pets/cards/pet-a44a2ad4.webp"
+    },
+    {
+      "code": "pet-311c97c8",
+      "name": "玄凤鹦鹉",
+      "category": "wild",
+      "description": "头顶俏皮的小羽冠，模样软萌又可爱。它性格温顺乖巧，叫声轻柔不刺耳，喜欢黏着主人互动，不怕人也不调皮，是超受欢迎的温顺小鹦鹉。",
+      "is_blind": false,
+      "img": "/static/pets/ot/pet-311c97c8.webp",
+      "card_img": "/static/pets/cards/pet-311c97c8.webp"
+    },
+    {
+      "code": "pet-25e3bd39",
+      "name": "美洲豹",
+      "category": "wild",
+      "description": "身上的斑纹独特又酷炫，身形流畅矫健，跑起来速度飞快。它看着霸气威风，实则有着灵动的小个性，身手敏捷，是帅气又有气场的萌兽。",
+      "is_blind": false,
+      "img": "/static/pets/ot/pet-25e3bd39.webp",
+      "card_img": "/static/pets/cards/pet-25e3bd39.webp"
+    },
+    {
+      "code": "pet-a05bd2a3",
+      "name": "茶杯犬",
+      "category": "dog",
+      "description": "小到能放进茶杯的茶杯犬，迷你又精致，浑身软乎乎，娇俏又软萌，捧在手心像小宝贝一样可爱。",
+      "is_blind": false,
+      "img": "/static/pets/ot/pet-a05bd2a3.webp",
+      "card_img": ""
+    },
+    {
+      "code": "pet-241bcc16",
+      "name": "蓝孔雀",
+      "category": "wild",
+      "description": "开屏时尾羽五彩斑斓，华丽又惊艳，身姿优雅大气。它走路从容不迫，自带高贵气场，是颜值超高的萌宠，一开屏就能吸引所有人的目光。",
+      "is_blind": false,
+      "img": "/static/pets/ot/pet-241bcc16.webp",
+      "card_img": "/static/pets/cards/pet-241bcc16.webp"
+    },
+    {
+      "code": "pet-df06bde6",
+      "name": "蜥蜴",
+      "category": "wild",
+      "description": "",
+      "is_blind": false,
+      "img": "/static/pets/ot/pet-df06bde6.webp",
+      "card_img": "/static/pets/cards/pet-df06bde6.webp"
+    },
+    {
+      "code": "pet-e262cb38",
+      "name": "西施犬",
+      "category": "dog",
+      "description": "有着古风美感的西施犬，长毛飘逸超秀美，性格温柔像小淑女，乖巧又粘人，颜值超高超精致。",
+      "is_blind": false,
+      "img": "/static/pets/ot/pet-e262cb38.webp",
+      "card_img": "/static/pets/cards/pet-e262cb38.webp"
+    },
+    {
+      "code": "pet-c68fcb24",
+      "name": "银渐层猫",
+      "category": "cat",
+      "description": "一身银灰色的毛发仙气十足，圆圆的大眼睛呆萌又无辜，性格软萌安静，乖巧听话超惹人疼爱。",
+      "is_blind": false,
+      "img": "/static/pets/ot/pet-c68fcb24.webp",
+      "card_img": "/static/pets/cards/pet-c68fcb24.webp"
+    },
+    {
+      "code": "pet-f8a3c91e",
+      "name": "金渐层",
+      "category": "cat",
+      "description": "",
+      "is_blind": false,
+      "img": "/static/pets/ot/pet-f8a3c91e.webp",
+      "card_img": "/static/pets/cards/pet-f8a3c91e.webp"
+    },
+    {
+      "code": "pet-128cb009",
+      "name": "长颈鹿",
+      "category": "wild",
+      "description": "脖子修长身姿优雅，身上的花纹精致好看。它性格温顺恬静，喜欢伸长脖子吃树叶，动作优雅又呆萌，安安静静的样子温柔又好看。",
+      "is_blind": false,
+      "img": "/static/pets/ot/pet-128cb009.webp",
+      "card_img": "/static/pets/cards/pet-128cb009.webp"
+    },
+    {
+      "code": "pet-7d2b4e60",
+      "name": "恐龙",
+      "category": "wild",
+      "description": "",
+      "is_blind": false,
+      "img": "/static/pets/ot/pet-7d2b4e60.webp",
+      "card_img": "/static/pets/cards/pet-7d2b4e60.webp"
+    },
+    {
+      "code": "pet-e5aa6a6e",
+      "name": "雪貂",
+      "category": "wild",
+      "description": "身形细长柔软，动作灵活到极致，上蹿下跳超调皮。它好奇心满满，爱探索爱钻洞，活泼又机灵，像个停不下来的小机灵鬼，可爱又有趣。",
+      "is_blind": false,
+      "img": "/static/pets/ot/pet-e5aa6a6e.webp",
+      "card_img": "/static/pets/cards/pet-e5aa6a6e.webp"
+    },
+    {
+      "code": "pet-d7ba2661",
+      "name": "马尔济斯",
+      "category": "dog",
+      "description": "像小公主一样的马尔济斯，长毛柔顺又飘逸，气质温柔仙气足，小巧娇俏，抱在怀里超精致可爱。",
+      "is_blind": false,
+      "img": "/static/pets/ot/pet-d7ba2661.webp",
+      "card_img": "/static/pets/cards/pet-d7ba2661.webp"
+    },
+    {
+      "code": "pet-46a59826",
+      "name": "驯鹿",
+      "category": "wild",
+      "description": "枝形的犄角精致又好看，身姿优雅挺拔，模样超秀气。它性格温顺乖巧，听话又有灵气，动作轻盈优雅，是温柔又讨人喜欢的小萌兽。",
+      "is_blind": false,
+      "img": "/static/pets/ot/pet-46a59826.webp",
+      "card_img": "/static/pets/cards/pet-46a59826.webp"
+    },
+    {
+      "code": "pet-5ff268e9",
+      "name": "骆驼",
+      "category": "wild",
+      "description": "背上软软的驼峰超有特点，走路慢悠悠沉稳又可靠。它性格坚韧温顺，能适应各种环境，脾气好又乖巧，独特的模样让人一眼就记住。",
+      "is_blind": false,
+      "img": "/static/pets/ot/pet-5ff268e9.webp",
+      "card_img": ""
+    },
+    {
+      "code": "pet-ba7f987a",
+      "name": "黑熊",
+      "category": "wild",
+      "description": "毛发黑亮有光泽，体态圆润憨厚，看起来一点都不凶。它性格温顺不暴躁，软乎乎的样子呆萌又可爱，安安静静的，是乖巧的小黑熊。",
+      "is_blind": false,
+      "img": "/static/pets/ot/pet-ba7f987a.webp",
+      "card_img": ""
+    },
+    {
+      "code": "pet-blind-baize",
+      "name": "白泽",
+      "category": "secret",
+      "description": "白泽卷毛柔软如云，周身金纹流转，聪慧灵动又软萌可爱，是带来平安与祥瑞的守护神兽。",
+      "is_blind": true,
+      "img": "/static/pets/ot/pet-blind-baize.webp",
+      "card_img": "/static/pets/cards/pet-blind-baize.webp"
+    },
+    {
+      "code": "pet-blind-riyueshuanghui",
+      "name": "日月双辉",
+      "category": "secret",
+      "description": "两只灵兽一只金灿如日、一只蓝莹如月，流光交织间彼此依偎，寓意团圆幸福、相伴永恒。",
+      "is_blind": true,
+      "img": "/static/pets/ot/pet-blind-riyueshuanghui.webp",
+      "card_img": "/static/pets/cards/pet-blind-riyueshuanghui.webp"
+    },
+    {
+      "code": "pet-blind-xuanlu",
+      "name": "玄鹿",
+      "category": "secret",
+      "description": "墨色玄鹿灵角流光、步履轻盈，周身萦绕着清幽仙气，是象征祥瑞、长寿与自然生机的仙兽。",
+      "is_blind": true,
+      "img": "/static/pets/ot/pet-blind-xuanlu.webp",
+      "card_img": "/static/pets/cards/pet-blind-xuanlu.webp"
+    },
+    {
+      "code": "pet-blind-kunpeng",
+      "name": "鲲鹏",
+      "category": "water",
+      "description": "2",
+      "is_blind": false,
+      "img": "/static/pets/ot/pet-blind-kunpeng.webp",
+      "card_img": "/static/pets/cards/pet-blind-kunpeng.webp"
+    }
+  ],
+  "buildings": [
+    {
+      "code": "supermarket",
+      "name": "超市",
+      "description": "班级积分共建的温馨超市",
+      "img": ""
+    },
+    {
+      "code": "library",
+      "name": "图书馆",
+      "description": "班级积分共建的温馨图书馆",
+      "img": ""
+    },
+    {
+      "code": "burger",
+      "name": "汉堡店",
+      "description": "班级积分共建的温馨汉堡店",
+      "img": ""
+    },
+    {
+      "code": "dessert",
+      "name": "甜品店",
+      "description": "班级积分共建的温馨甜品店",
+      "img": ""
+    },
+    {
+      "code": "florist",
+      "name": "花店",
+      "description": "班级积分共建的温馨花店",
+      "img": ""
+    },
+    {
+      "code": "post-office",
+      "name": "邮局",
+      "description": "班级积分共建的温馨邮局",
+      "img": ""
+    },
+    {
+      "code": "school",
+      "name": "学校",
+      "description": "班级积分共建的温馨学校",
+      "img": ""
+    },
+    {
+      "code": "train-station",
+      "name": "火车站",
+      "description": "班级积分共建的温馨火车站",
+      "img": ""
+    },
+    {
+      "code": "clothing-shop",
+      "name": "服装店",
+      "description": "班级积分共建的温馨服装店",
+      "img": ""
+    }
+  ]
+}

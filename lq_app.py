@@ -18614,10 +18614,12 @@ def zhixu_class_pets():
     _ZODIAC_CODES = {'hamster', 'winter_hamster', 'whitetiger', 'bunny', 'angora', 'azure', 'shiba', 'corgi', 'golden', 'husky', 'samoyed', 'bichon'}
     pet_catalog = []
     pet_name_by_code = {}
+    _seen_pet_names = set()
     for _sp in _lqpet.SPECIES:
         if _sp['code'] in _lqpet.ART_SPECIES:
             _code = _sp['code']
             pet_name_by_code[_code] = _sp['name']
+            _seen_pet_names.add(_sp['name'])
             _gk, _gl = _PET_GROUPS.get(_code, ('forest', '绿野部落'))
             pet_catalog.append({
                 'code': _code,
@@ -18629,7 +18631,56 @@ def zhixu_class_pets():
                 'is_zodiac': _code in _ZODIAC_CODES,
                 'img_lv1': '/static/pets/%s/lv1.webp' % _code,
                 'img_lv8': '/static/pets/%s/lv8.webp' % _code,
+                'card_img': '/static/pets/%s/card.webp' % _code,
+                'has_8_stages': True,
             })
+
+    _OT_CAT_MAP = {
+        'guofeng': ('myth', '国风神兽', 'myth', '神兽'),
+        'wild': ('forest', '绿野部落', 'normal', '普通'),
+        'dog': ('dog', '萌犬天团', 'normal', '普通'),
+        'cat': ('cat', '软萌喵星', 'normal', '普通'),
+        'shanhai': ('shanhai', '山海灵宠', 'rare', '稀有'),
+        'water': ('water', '水中伙伴', 'rare', '稀有'),
+        'zodiac': ('zodiac', '生肖萌宝', 'rare', '稀有'),
+        'secret': ('myth', '盲盒隐藏', 'myth', '隐藏款'),
+    }
+    ot_pet_by_code = {}
+    community_buildings = []
+    _ot_json_path = os.path.join(_HERE, 'static', 'pets', 'ot_catalog.json')
+    if os.path.isfile(_ot_json_path):
+        try:
+            with open(_ot_json_path, 'r', encoding='utf-8') as _f:
+                _ot_data = json.load(_f)
+            community_buildings = _ot_data.get('buildings') or []
+            for _op in (_ot_data.get('pets') or []):
+                _ocode = str(_op.get('code') or '').strip()
+                _oname = str(_op.get('name') or '').strip()
+                _oimg = str(_op.get('img') or '').strip()
+                if not _ocode or not _oname or not _oimg:
+                    continue
+                ot_pet_by_code[_ocode] = _op
+                if _oname in _seen_pet_names:
+                    continue
+                _seen_pet_names.add(_oname)
+                pet_name_by_code[_ocode] = _oname
+                _gk, _gl, _tk, _tl = _OT_CAT_MAP.get(_op.get('category') or 'wild', ('forest', '绿野部落', 'normal', '普通'))
+                pet_catalog.append({
+                    'code': _ocode,
+                    'name': _oname,
+                    'tier': _tk,
+                    'tier_label': _tl,
+                    'group_key': _gk,
+                    'group_label': _gl,
+                    'is_zodiac': (_op.get('category') == 'zodiac'),
+                    'is_blind': bool(_op.get('is_blind')),
+                    'img_lv1': _oimg,
+                    'img_lv8': _oimg,
+                    'card_img': str(_op.get('card_img') or ''),
+                    'has_8_stages': False,
+                })
+        except Exception:
+            pass
 
     custom_pets = ZhixuCustomPet.query.filter_by(owner_id=owner_id).order_by(ZhixuCustomPet.id.desc()).limit(40).all()
     custom_pet_by_code = {cp.code: cp for cp in custom_pets}
@@ -18736,8 +18787,14 @@ def zhixu_class_pets():
         if raw_code in custom_pet_by_code and custom_pet_by_code[raw_code].status == 'ready' and custom_pet_by_code[raw_code].fig_key:
             art_code = raw_code
             img_url = _fig_url(custom_pet_by_code[raw_code].fig_key)
+        elif raw_code in _lqpet.ART_SPECIES:
+            art_code = raw_code
+            img_url = '/static/pets/%s/lv%d.webp' % (art_code, tier)
+        elif raw_code in ot_pet_by_code and ot_pet_by_code[raw_code].get('img'):
+            art_code = raw_code
+            img_url = ot_pet_by_code[raw_code]['img']
         else:
-            art_code = raw_code if raw_code in _lqpet.ART_SPECIES else (_LEGACY_PET_MAP[raw_code][0] if raw_code in _LEGACY_PET_MAP else '')
+            art_code = _LEGACY_PET_MAP[raw_code][0] if raw_code in _LEGACY_PET_MAP else ''
             img_url = ('/static/pets/%s/lv%d.webp' % (art_code, tier)) if art_code else ''
         prog_in_lv = pts % 20
         return {
@@ -19549,6 +19606,7 @@ def zhixu_class_pets():
         evaluations=evaluations, items=items, orders=orders, ledger=ledger,
         ranking=ranking, ranking_rows=ranking_rows,
         pet_catalog=pet_catalog, pet_info_map=pet_info_map,
+        community_buildings=community_buildings,
         total_points=total_points, adopted_count=adopted_count,
         class_groups=class_groups, class_rules=class_rules,
         cadre_catalog=cadre_catalog, cadre_map=cadre_map, seat_plan=seat_plan,

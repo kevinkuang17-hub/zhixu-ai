@@ -720,45 +720,20 @@
           </div>
         </div>
 
-        {# ── 2. 社区成长档案（8 大经典社区建筑 3D 等距微缩卡）── #}
+        {# ── 2. 社区成长档案（1:1 真实 3D 微缩建筑立绘）── #}
         <div id="cpgArchiveCommunityPane" class="d-none">
           <div class="cpg-archive-filterbar justify-content-start">
             <input type="search" class="cpg-search" id="cpgArchiveBldSearch" placeholder="🔍 搜索建筑" oninput="cpgFilterArchiveBlds(this.value)">
           </div>
-          {% set comm_buildings = [
-            ('supermarket','超市','蓝色条纹雨棚与便利货架，班级积分累积共建的温馨小超市','#3b82f6','#eff6ff','🏪'),
-            ('library','图书馆','紫色圆顶童话书屋，全班阅读打卡与好书分享的知识殿堂','#8b5cf6','#f5f3ff','📚'),
-            ('burger','汉堡店','活力满满的红色汉堡餐车，奖励勤奋小达人的美食补给站','#ef4444','#fef2f2','🍔'),
-            ('dessert','甜品店','草莓奶油与彩虹气球装点的梦幻甜品屋，记录甜蜜进步时刻','#ec4899','#fdf2f8','🧁'),
-            ('flower','花店','绿意盎然的阳光花房，每一次互助友爱都在这里开出花朵','#10b981','#ecfdf5','💐'),
-            ('post','邮局','复古绿瓦班级邮局，传递表扬信、荣誉聘书与暖心祝福','#059669','#ecfdf5','📮'),
-            ('school','学校','飘扬小红旗的阳光校园，见证全班同学每天的自律与成长','#2563eb','#eff6ff','🏫'),
-            ('station','火车站','满载梦想的森林小火车站，带领班级开往更高年级与远方','#d97706','#fffbeb','🚉')
-          ] %}
           <div class="cpg-archive-grid" id="cpgCommunityGrid">
-            {% for bkey, bname, bdesc, bcol, bbg, bico in comm_buildings %}
-              <div class="cpg-archive-card" data-bname="{{ bname|lower }}" onclick="cpgOpenCommunityDetail('{{ bname }}', '{{ bdesc }}', '{{ bico }}', '{{ bcol }}')">
+            {% for b in community_buildings %}
+              <div class="cpg-archive-card" data-bname="{{ b.name|lower }}" onclick="cpgOpenCommunityDetail('{{ b.name|e }}', '{{ (b.description or '')|e }}', '{{ b.img }}', '#ea580c')">
                 <div class="cpg-archive-stage tone-{{ loop.index0 % 4 }}">
-                  <svg viewBox="0 0 160 140" width="142" height="124" aria-hidden="true">
-                    <ellipse cx="80" cy="118" rx="56" ry="15" fill="rgba(120,90,60,.14)"/>
-                    <polygon points="80,82 134,104 80,126 26,104" fill="#c7e2a8" stroke="#9ec47a" stroke-width="2"/>
-                    <polygon points="26,104 80,126 80,132 26,110" fill="#a8c982"/>
-                    <polygon points="134,104 80,126 80,132 134,110" fill="#8fb569"/>
-                    <polygon points="44,68 80,52 116,68 116,104 80,118 44,104" fill="#fffaf0" stroke="#e5d5bc" stroke-width="2"/>
-                    <polygon points="44,68 80,82 80,118 44,104" fill="#fff6e5"/>
-                    <polygon points="80,82 116,68 116,104 80,118" fill="#f5e6cc"/>
-                    <polygon points="36,68 80,44 124,68 80,86" fill="{{ bcol }}" opacity=".92"/>
-                    <polygon points="42,67 80,48 118,67 80,82" fill="{{ bbg }}" opacity=".24"/>
-                    <rect x="64" y="42" width="32" height="16" rx="6" fill="#fff" stroke="{{ bcol }}" stroke-width="2"/>
-                    <text x="80" y="54" text-anchor="middle" font-size="9.5" font-weight="800" fill="{{ bcol }}">{{ bname }}</text>
-                    <rect x="52" y="88" width="14" height="18" rx="4" fill="#fde68a" stroke="#d97706" stroke-width="1.5"/>
-                    <rect x="92" y="86" width="14" height="14" rx="4" fill="#bae6fd" stroke="#0284c7" stroke-width="1.5"/>
-                    <text x="80" y="76" text-anchor="middle" font-size="22">{{ bico }}</text>
-                  </svg>
+                  <img src="{{ b.img }}" alt="{{ b.name }}" loading="lazy">
                 </div>
                 <div class="cpg-archive-meta">
                   <div class="cpg-archive-sub">社区成长档案</div>
-                  <div class="cpg-archive-name">{{ bname }}</div>
+                  <div class="cpg-archive-name">{{ b.name }}</div>
                 </div>
               </div>
             {% endfor %}
@@ -1315,7 +1290,7 @@
           </div>
         {% endfor %}
         {% for sp in pet_catalog %}
-          <div class="cpg-pet-pick" data-code="{{ sp.code }}" data-name="{{ sp.name }}" data-group="{{ sp.group_key }}" data-zodiac="{{ '1' if sp.is_zodiac else '0' }}" data-group-label="{{ sp.group_label }}" data-img="{{ sp.img_lv1 }}" onclick="cpgSelectPetCard(this)">
+          <div class="cpg-pet-pick" data-code="{{ sp.code }}" data-name="{{ sp.name }}" data-group="{{ sp.group_key }}" data-zodiac="{{ '1' if sp.is_zodiac else '0' }}" data-group-label="{{ sp.group_label }}" data-img="{{ sp.img_lv1 }}" data-card="{{ sp.card_img or '' }}" data-has8="{{ '1' if sp.has_8_stages else '0' }}" onclick="cpgSelectPetCard(this)">
             <span class="cpg-pick-check">✓</span>
             <div class="cpg-pet-pick-imgbox">
               <img src="{{ sp.img_lv1 }}" alt="{{ sp.name }}" loading="lazy">
@@ -1333,7 +1308,11 @@
         <div class="small text-secondary">请在左侧区域选择需要喂养的宠物</div>
       </div>
       <div id="petPreviewSelected" class="d-none w-100">
-        <div class="cpg-tarot-card">
+        {# 1:1 真实典藏卡牌整图（命中 card_img 时直接展示高清原卡） #}
+        <div id="petTarotRealWrap" class="d-none mb-3">
+          <img id="petTarotRealImg" src="" alt="" style="width:100%;aspect-ratio:3/3.95;object-fit:cover;border-radius:18px;box-shadow:0 12px 26px rgba(180,120,60,.22)">
+        </div>
+        <div class="cpg-tarot-card" id="petTarotFallbackWrap">
           <div class="cpg-tarot-top">
             <span class="cpg-tarot-name-badge">✨ <span id="petPrevTitle">守护宠物</span></span>
             <button type="button" class="cpg-tarot-lv-pill" id="petPrevLvBtn" onclick="cpgCycleTarotLv()" title="点击切换预览 Lv.1 ~ Lv.8 形态">Lv.1 ↻</button>
@@ -2158,7 +2137,7 @@ function cpgOpenPetModal(sid, stuName, curCode, curPetName) {
     if (isCur) matchedEl = el;
   });
   if (matchedEl) {
-    cpgRenderPetPreview(matchedEl.dataset.code, curPetName || matchedEl.dataset.name, matchedEl.dataset.groupLabel || '', matchedEl.dataset.img || '');
+    cpgRenderPetPreview(matchedEl.dataset.code, curPetName || matchedEl.dataset.name, matchedEl.dataset.groupLabel || '', matchedEl.dataset.img || '', matchedEl.dataset.card || '', matchedEl.dataset.has8 === '1');
   } else {
     document.getElementById('petPreviewEmpty')?.classList.remove('d-none');
     document.getElementById('petPreviewSelected')?.classList.add('d-none');
@@ -2176,20 +2155,31 @@ const CPG_PET_TRAITS = {
 let cpgTarotCode = '';
 let cpgTarotLv = 1;
 
-function cpgRenderPetPreview(code, name, groupLabel, customImg) {
+function cpgRenderPetPreview(code, name, groupLabel, customImg, cardImg, has8) {
   document.getElementById('petPreviewEmpty')?.classList.add('d-none');
   document.getElementById('petPreviewSelected')?.classList.remove('d-none');
+  const realWrap = document.getElementById('petTarotRealWrap');
+  const fbWrap = document.getElementById('petTarotFallbackWrap');
+  const realImg = document.getElementById('petTarotRealImg');
+  if (cardImg && realWrap && fbWrap && realImg) {
+    realImg.src = cardImg;
+    realImg.alt = name;
+    realWrap.classList.remove('d-none');
+    fbWrap.classList.add('d-none');
+  } else {
+    if (realWrap) realWrap.classList.add('d-none');
+    if (fbWrap) fbWrap.classList.remove('d-none');
+  }
   document.getElementById('petPrevTitle').textContent = name;
   document.getElementById('petPrevTrait').textContent = CPG_PET_TRAITS[code] || '守护';
   cpgTarotCode = code || '';
   cpgTarotLv = 1;
-  const isCustom = String(code || '').startsWith('ai_');
   const lvBtn = document.getElementById('petPrevLvBtn');
   if (lvBtn) {
-    lvBtn.style.display = isCustom ? 'none' : '';
+    lvBtn.style.display = has8 ? '' : 'none';
     lvBtn.textContent = 'Lv.1 ↻';
   }
-  document.getElementById('petPrevImg').src = isCustom ? (customImg || ('/lqf/fig/cpg_' + code + '.png')) : ('/static/pets/' + code + '/lv1.webp');
+  document.getElementById('petPrevImg').src = customImg || ('/static/pets/' + code + '/lv1.webp');
 }
 
 function cpgCycleTarotLv() {
@@ -2249,9 +2239,9 @@ function cpgOpenArchivePetDetail(code, name, groupLabel, customImg) {
   }
   cpgOpenModal('modalArchiveDetail');
 }
-function cpgOpenCommunityDetail(name, desc, ico, color) {
-  document.getElementById('archDetailTitle').textContent = ico + ' ' + name + ' · 社区成长档案';
-  document.getElementById('archDetailSub').textContent = desc;
+function cpgOpenCommunityDetail(name, desc, imgUrl, color) {
+  document.getElementById('archDetailTitle').textContent = name + ' · 社区成长档案';
+  document.getElementById('archDetailSub').textContent = desc || '班级积分共建的社区成长建筑';
   const stages = [
     ['Lv.1 奠基筹备', '班级累计 50 积分开启地基建设'],
     ['Lv.2 温馨雏形', '班级累计 150 积分完成主体搭建'],
@@ -2259,12 +2249,14 @@ function cpgOpenCommunityDetail(name, desc, ico, color) {
     ['Lv.4 繁荣升级', '班级累计 600 积分解锁节日装饰'],
     ['Lv.5 明星地标', '班级累计 1000 积分成为社区荣耀地标']
   ];
-  document.getElementById('archDetailBody').innerHTML = '<div class="row g-2">' + stages.map((st, idx) =>
-    `<div class="col-12 col-md-6"><div class="p-3 rounded-4 d-flex align-items-center gap-3" style="background:#fdfbf7;border:1px solid #efe4d2">
-      <div style="width:48px;height:48px;border-radius:14px;background:${color}1a;display:grid;place-items:center;font-size:24px;flex-shrink:0">${ico}</div>
-      <div><div class="fw-bold small" style="color:${color}">${st[0]}</div><div class="small text-secondary">${st[1]}</div></div>
-    </div></div>`
-  ).join('') + '</div>';
+  document.getElementById('archDetailBody').innerHTML =
+    `<div class="text-center mb-3"><img src="${imgUrl}" alt="${name}" style="max-height:160px;object-fit:contain"></div>` +
+    '<div class="row g-2">' + stages.map(st =>
+      `<div class="col-12 col-md-6"><div class="p-3 rounded-4 d-flex align-items-center gap-3" style="background:#fdfbf7;border:1px solid #efe4d2">
+        <div style="width:44px;height:44px;border-radius:12px;background:#fff;border:1px solid #efe4d2;display:grid;place-items:center;overflow:hidden;flex-shrink:0"><img src="${imgUrl}" style="width:36px;height:36px;object-fit:contain"></div>
+        <div><div class="fw-bold small" style="color:${color}">${st[0]}</div><div class="small text-secondary">${st[1]}</div></div>
+      </div></div>`
+    ).join('') + '</div>';
   cpgOpenModal('modalArchiveDetail');
 }
 
@@ -2273,7 +2265,7 @@ function cpgSelectPetCard(el) {
   el.classList.add('active');
   document.getElementById('petPickCode').value = el.dataset.code;
   document.getElementById('petPickCustomName').value = el.dataset.name;
-  cpgRenderPetPreview(el.dataset.code, el.dataset.name, el.dataset.groupLabel || '', el.dataset.img || '');
+  cpgRenderPetPreview(el.dataset.code, el.dataset.name, el.dataset.groupLabel || '', el.dataset.img || '', el.dataset.card || '', el.dataset.has8 === '1');
 }
 
 let cpgAiPollIv = null;
