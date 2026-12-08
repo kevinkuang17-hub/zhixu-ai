@@ -4029,8 +4029,21 @@ def website_intelligence_url_intake_api():
     if data.get('demo_data_confirmed') is not True:
         return jsonify(ok=False, error='demo_data_confirmation_required'), 400
     execution_mode = str(data.get('execution_mode') or 'worker').strip().lower()
-    if execution_mode not in ('worker', 'browser_extension'):
+    if execution_mode not in ('auto', 'worker', 'browser_extension'):
         return jsonify(ok=False, error='invalid_execution_mode'), 400
+    auto_routed_to_extension = False
+    if execution_mode == 'auto':
+        recent_incomplete = ZhixuWebsiteCaptureJob.query.filter(
+            ZhixuWebsiteCaptureJob.target_id == target.id,
+            ZhixuWebsiteCaptureJob.trigger_type != 'browser_extension',
+            ZhixuWebsiteCaptureJob.status == 'failed',
+            ZhixuWebsiteCaptureJob.error_code.in_(('capture_incomplete', 'login_required', 'access_denied')),
+        ).order_by(ZhixuWebsiteCaptureJob.id.desc()).first()
+        if recent_incomplete is not None:
+            execution_mode = 'browser_extension'
+            auto_routed_to_extension = True
+        else:
+            execution_mode = 'worker'
     if execution_mode == 'browser_extension':
         max_pages = max(1, min(20, max_pages))
         max_depth = max(0, min(3, max_depth))
@@ -4096,14 +4109,74 @@ def website_intelligence_url_intake_api():
         detail='URL 自动识别并匹配已授权站点（%s）；目标 %s；最多 %s 页；发现深度 %s' %
                (execution_mode, target.origin, max_pages, max_depth),
     )
-    notice = (
-        'URL 已匹配已授权站点，登录态采集任务已进入 MySQL 队列，等待已开启自动接单的 Chrome 扩展自动领取。'
-        if execution_mode == 'browser_extension'
-        else 'URL 已匹配已授权站点，采集任务已自动进入 MySQL 队列。'
-    )
+    if auto_routed_to_extension:
+        notice = '系统检测到该站点需登录态渲染，已自动切换为「登录态浏览器扩展自动采集」并入队，Chrome 扩展将自动领取。'
+    elif execution_mode == 'browser_extension':
+        notice = 'URL 已匹配已授权站点，登录态采集任务已进入 MySQL 队列，等待已开启自动接单的 Chrome 扩展自动领取。'
+    else:
+        notice = 'URL 已匹配已授权站点，采集任务已自动进入 MySQL 队列。'
     return jsonify(
         ok=True, duplicate=False, job=_wsi_job_payload(row),
+        execution_mode=execution_mode,
         notice=notice,
+    ), 201
+
+
+@app.route('/api/admin/website-intelligence/jobs/<int:job_id>/dispatch-extension', methods=['POST'])
+@login_required
+def website_intelligence_dispatch_extension_api(job_id):
+    """Convert an authorized job (e.g. login-gated/incomplete worker job) into a browser-extension capture task."""
+    if current_user.role != 'admin':
+        abort(403)
+    src = db.session.get(ZhixuWebsiteCaptureJob, job_id)
+    if src is None:
+        return jsonify(ok=False, error='job_not_found'), 404
+    now = A.get_local_now()
+    target = ZhixuWebsiteCaptureTarget.query.filter_by(
+        id=src.target_id, is_deleted=False
+    ).with_for_update().first()
+    if target is None or not target.is_active:
+        return jsonify(ok=False, error='target_not_active'), 403
+    if target.authorization_expires_at and target.authorization_expires_at < now:
+        return jsonify(ok=False, error='authorization_expired'), 403
+    try:
+        prefixes = normalize_path_prefixes(json.loads(target.path_prefixes_json or '[]'))
+        start_url = normalize_capture_url(src.start_url, target.origin, prefixes)
+    except (ValueError, TypeError, json.JSONDecodeError) as exc:
+        return jsonify(ok=False, error=str(exc)), 400
+    existing = ZhixuWebsiteCaptureJob.query.filter(
+        ZhixuWebsiteCaptureJob.target_id == target.id,
+        ZhixuWebsiteCaptureJob.start_url == start_url,
+        ZhixuWebsiteCaptureJob.trigger_type == 'browser_extension',
+        ZhixuWebsiteCaptureJob.status.in_(('queued', 'running')),
+    ).order_by(ZhixuWebsiteCaptureJob.id.desc()).first()
+    if existing is not None:
+        return jsonify(
+            ok=True, duplicate=True, job=_wsi_job_payload(existing),
+            notice='该页面已有登录态扩展采集任务在队列中：' + existing.job_key,
+        ), 200
+    max_pages = max(1, min(20, int(src.max_pages or 20)))
+    max_depth = max(0, min(3, int(src.max_depth if src.max_depth is not None else 3)))
+    crawl_group = secrets.token_hex(16).upper()
+    row = ZhixuWebsiteCaptureJob(
+        job_key='X' + crawl_group + '-ROOT00',
+        target_id=target.id, created_by_id=current_user.id,
+        start_url=start_url,
+        path_prefixes_json=json.dumps(prefixes, ensure_ascii=False),
+        max_pages=max_pages, max_depth=max_depth,
+        probe_interactions=False, screenshots_enabled=False,
+        demo_data_confirmed=True, capture_modules_json='["auto"]',
+        trigger_type='browser_extension',
+        status='queued', progress_total=1, progress_completed=0,
+        attempt_count=0, created_at=now, updated_at=now,
+    )
+    db.session.add(row)
+    db.session.commit()
+    A.audit('create', 'website_capture_job', target=row.job_key,
+            detail='由任务 %s 转交登录态 Chrome 扩展自动采集：%s' % (src.job_key, start_url))
+    return jsonify(
+        ok=True, duplicate=False, job=_wsi_job_payload(row),
+        notice='已转交登录态 Chrome 扩展自动采集：' + row.job_key,
     ), 201
 
 
