@@ -59,7 +59,7 @@
 .cpg-pet-stage{position:relative;height:196px;border-radius:18px 18px 0 0;background:#f4f3ef;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:12px;cursor:pointer}
 .cpg-hide-pet .cpg-pet-stage{display:none}
 .cpg-pet-img{max-width:162px;max-height:172px;object-fit:contain;mix-blend-mode:multiply;animation:cpgFloat 3.6s ease-in-out infinite}
-.cpg-egg-img{max-width:144px;max-height:168px;object-fit:contain;animation:cpgFloat 3.2s ease-in-out infinite;filter:drop-shadow(0 10px 16px rgba(100,116,139,.18))}
+.cpg-egg-img{max-width:154px;max-height:172px;object-fit:contain;mix-blend-mode:multiply;animation:cpgFloat 3.2s ease-in-out infinite}
 @keyframes cpgFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
 .cpg-lv-badge{position:absolute;bottom:10px;left:10px;padding:2px 9px;border-radius:9999px;font-size:11px;font-weight:800;background:rgba(255,255,255,.92);color:#b45309;border:1px solid #fde68a}
 .cpg-pet-change{position:absolute;top:10px;left:10px;border:0;width:28px;height:28px;border-radius:9999px;background:rgba(255,255,255,.88);color:#64748b;display:grid;place-items:center;cursor:pointer;font-size:13px;opacity:.75;transition:.15s}
@@ -330,7 +330,7 @@
                   <button type="button" class="cpg-pet-change" title="更换守护宠物" onclick="event.stopPropagation();cpgOpenPetModal({{ s.id }}, '{{ s.name|e }}', '{{ p.art_code }}', '{{ (s.pet_name or '')|e }}')">🐾</button>
                   <img class="cpg-pet-img" src="{{ p.img_url }}" alt="{{ s.pet_name or s.name }}" loading="lazy">
                 {% else %}
-                  <img class="cpg-egg-img" src="/static/pets/egg.svg" alt="待领养守护宠物蛋" loading="lazy">
+                  <img class="cpg-egg-img" src="/static/pets/egg.webp" alt="待领养守护宠物蛋" loading="lazy">
                 {% endif %}
               </div>
 
