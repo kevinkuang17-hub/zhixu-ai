@@ -56,9 +56,9 @@
 .cpg-card.fast-mode:hover{border-color:#fb923c;box-shadow:0 10px 24px rgba(249,115,22,.18)}
 .cpg-card.selected{border-color:#0f9d7a;box-shadow:0 0 0 3px rgba(15,157,122,.18)}
 .cpg-pts-float{position:absolute;top:-11px;right:12px;z-index:4;display:inline-flex;align-items:center;gap:4px;padding:3px 11px;border-radius:10px;font-size:13px;font-weight:800;background:#dcfce7;color:#15803d;border:1px solid #bbf7d0;box-shadow:0 3px 8px rgba(21,128,61,.12)}
-.cpg-pet-stage{position:relative;height:196px;border-radius:18px 18px 0 0;background:#f4f3ef;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:12px}
+.cpg-pet-stage{position:relative;height:196px;border-radius:18px 18px 0 0;background:#f4f3ef;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:12px;cursor:pointer}
 .cpg-hide-pet .cpg-pet-stage{display:none}
-.cpg-pet-img{max-width:154px;max-height:166px;object-fit:contain;animation:cpgFloat 3.6s ease-in-out infinite;filter:drop-shadow(0 10px 14px rgba(15,23,42,.12))}
+.cpg-pet-img{max-width:162px;max-height:172px;object-fit:contain;mix-blend-mode:multiply;animation:cpgFloat 3.6s ease-in-out infinite}
 .cpg-egg-img{max-width:144px;max-height:168px;object-fit:contain;animation:cpgFloat 3.2s ease-in-out infinite;filter:drop-shadow(0 10px 16px rgba(100,116,139,.18))}
 @keyframes cpgFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
 .cpg-lv-badge{position:absolute;bottom:10px;left:10px;padding:2px 9px;border-radius:9999px;font-size:11px;font-weight:800;background:rgba(255,255,255,.92);color:#b45309;border:1px solid #fde68a}
@@ -103,14 +103,14 @@
 .cpg-pet-pick:hover{border-color:#fb923c;transform:translateY(-2px);box-shadow:0 8px 18px rgba(15,23,42,.06)}
 .cpg-pet-pick.active{border-color:#f97316;box-shadow:0 0 0 3px rgba(249,115,22,.2)}
 .cpg-pet-pick-imgbox{background:#edf9f0;height:142px;display:flex;align-items:center;justify-content:center;padding:10px}
-.cpg-pet-pick img{max-width:116px;max-height:118px;object-fit:contain}
+.cpg-pet-pick img{max-width:120px;max-height:122px;object-fit:contain;mix-blend-mode:multiply}
 .cpg-pet-pick-name{padding:10px 8px;text-align:center;font-size:14px;font-weight:800;color:#1e293b;background:#fff}
 .cpg-preview-pane{background:#fff9eb;border:1px solid #f4e6c8;border-radius:20px;padding:20px 18px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
 .cpg-preview-empty-ico{width:54px;height:54px;border-radius:9999px;background:#fef3c7;color:#d97706;display:grid;place-items:center;font-size:24px;margin-bottom:12px}
 .cpg-evo-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;width:100%;margin:10px 0 12px}
 .cpg-evo-thumb{border:1px solid #f3e6cc;background:#fff;border-radius:10px;padding:4px;cursor:pointer;text-align:center;font-size:10px;color:#64748b}
 .cpg-evo-thumb.active{border-color:#f97316;background:#fff7ed;color:#c2410c;font-weight:700}
-.cpg-evo-thumb img{width:40px;height:40px;object-fit:contain;display:block;margin:0 auto}
+.cpg-evo-thumb img{width:40px;height:40px;object-fit:contain;mix-blend-mode:multiply;display:block;margin:0 auto}
 
 /* Batch selection bar */
 .cpg-check-wrap{display:none;align-items:center;gap:5px;font-size:11px;color:#0f9d7a;font-weight:700;padding:8px 12px 0}
@@ -130,10 +130,30 @@
 .cpg-tier-rare{background:#ede9fe;color:#6d28d9}
 .cpg-tier-myth{background:#fef3c7;color:#b45309}
 
-/* Shop card */
-.cpg-shop-card{background:#fff;border:1px solid #efe9dc;border-radius:18px;overflow:hidden;display:flex;flex-direction:column;height:100%}
-.cpg-shop-head{padding:10px 14px;background:#faf7f0;border-bottom:1px solid #f3ede0;display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:700;color:#475569}
-.cpg-shop-icon{width:76px;height:76px;border-radius:18px;background:#fff7ed;display:grid;place-items:center;font-size:38px;margin:12px auto 8px}
+/* 1:1 OurTeacher Stationery Shop Card (lilac checkered header + binder clip + pink body + purple redeem pill) */
+.cpg-shop-shell{background:#fff;border:1px solid #efe9dc;border-radius:24px;padding:20px 22px;box-shadow:0 6px 24px rgba(120,100,70,.05)}
+.cpg-shop-tabs{display:flex;flex-wrap:wrap;gap:18px;border-bottom:1px solid #f1f5f9;margin-bottom:16px}
+.cpg-shop-tab{padding:8px 4px 10px;font-size:13.5px;font-weight:700;color:#64748b;text-decoration:none;border-bottom:2.5px solid transparent;display:inline-flex;align-items:center;gap:6px}
+.cpg-shop-tab:hover{color:#1e293b}
+.cpg-shop-tab.active{color:#2563eb;border-bottom-color:#2563eb}
+.cpg-shop-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}
+@media(max-width:1200px){.cpg-shop-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:768px){.cpg-shop-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.cpg-shop-card{position:relative;border:2px solid #c4b5fd;border-radius:20px;background:#fdf2f8;overflow:hidden;display:flex;flex-direction:column;transition:transform .15s,box-shadow .15s}
+.cpg-shop-card:hover{transform:translateY(-2px);box-shadow:0 10px 22px rgba(124,58,237,.12)}
+.cpg-shop-gingham{height:44px;background-color:#eef2ff;background-image:linear-gradient(90deg,rgba(165,180,252,.35) 50%,transparent 50%),linear-gradient(rgba(165,180,252,.35) 50%,transparent 50%);background-size:16px 16px;display:flex;align-items:flex-start;justify-content:center;padding-top:4px}
+.cpg-shop-clip{width:28px;height:18px;border:2px solid #a78bfa;border-radius:6px;background:#f5f3ff;display:grid;place-items:center;font-size:10px;color:#7c3aed}
+.cpg-shop-title-pill{margin:-16px 14px 10px;background:#fff;border:1.5px solid #c4b5fd;border-radius:12px;padding:7px 10px;text-align:center;font-size:13.5px;font-weight:800;color:#4c1d95;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cpg-shop-icon{width:82px;height:82px;border-radius:18px;background:#fff;border:1px solid #f3e8ff;display:grid;place-items:center;font-size:38px;margin:2px auto 10px;box-shadow:0 3px 10px rgba(124,58,237,.06)}
+.cpg-shop-meta-row{display:flex;justify-content:center;gap:6px;margin-bottom:8px;font-size:11.5px;font-weight:700}
+.cpg-shop-chip{background:#fff;border:1px solid #e9d5ff;color:#6b21a8;border-radius:8px;padding:2px 8px}
+.cpg-shop-qty{display:flex;align-items:center;justify-content:center;gap:10px;font-size:12px;color:#64748b;margin-bottom:10px}
+.cpg-qty-btn{width:22px;height:22px;border-radius:9999px;border:1px solid #ddd6fe;background:#fff;color:#6d28d9;font-weight:800;display:grid;place-items:center;cursor:pointer;padding:0;line-height:1}
+.cpg-shop-redeem{margin:0 16px 12px;border:0;border-radius:9999px;height:34px;background:linear-gradient(90deg,#8b5cf6,#7c3aed);color:#fff;font-size:13px;font-weight:800;cursor:pointer;transition:.15s}
+.cpg-shop-redeem:hover:not(:disabled){filter:brightness(1.06)}
+.cpg-shop-redeem:disabled{opacity:.48;cursor:not-allowed}
+.cpg-shop-manage-bar{display:none;justify-content:center;gap:10px;padding:6px 10px 10px;font-size:11.5px;border-top:1px dashed #e9d5ff;background:rgba(255,255,255,.55)}
+.cpg-shop-manage-on .cpg-shop-manage-bar{display:flex}
 
 /* Toast */
 .cpg-toast{position:fixed;top:22px;left:50%;transform:translateX(-50%) translateY(-16px);z-index:2000;background:#1e293b;color:#fff;padding:10px 20px;border-radius:9999px;font-size:13px;font-weight:700;opacity:0;pointer-events:none;transition:.2s;box-shadow:0 10px 26px rgba(15,23,42,.24)}
@@ -304,13 +324,13 @@
                 <span>选择学生</span>
               </label>
 
-              <div class="cpg-pet-stage">
+              <div class="cpg-pet-stage" title="点击选择或更换守护宠物" onclick="event.stopPropagation();cpgOpenPetModal({{ s.id }}, '{{ s.name|e }}', '{{ p.art_code }}', '{{ (s.pet_name or '')|e }}')">
                 {% if p.img_url %}
                   <span class="cpg-lv-badge">Lv.{{ p.level }} · {{ p.tier_name }}</span>
                   <button type="button" class="cpg-pet-change" title="更换守护宠物" onclick="event.stopPropagation();cpgOpenPetModal({{ s.id }}, '{{ s.name|e }}', '{{ p.art_code }}', '{{ (s.pet_name or '')|e }}')">🐾</button>
                   <img class="cpg-pet-img" src="{{ p.img_url }}" alt="{{ s.pet_name or s.name }}" loading="lazy">
                 {% else %}
-                  <img class="cpg-egg-img" src="/static/pets/egg.svg" alt="待领养守护宠物蛋" loading="lazy" onclick="event.stopPropagation();cpgOpenPetModal({{ s.id }}, '{{ s.name|e }}', '', '')" style="cursor:pointer">
+                  <img class="cpg-egg-img" src="/static/pets/egg.svg" alt="待领养守护宠物蛋" loading="lazy">
                 {% endif %}
               </div>
 
@@ -560,12 +580,14 @@
       </div>
       <div class="cpg-grid" style="--cpg-card-w:190px" id="cpgGalleryGrid">
         {% for sp in pet_catalog %}
-          <div class="cpg-card text-center" data-tier="{{ sp.tier }}">
-            <div class="cpg-pet-stage" style="height:140px">
+          <div class="cpg-card text-center" style="background:#fff;border-color:#e6f4ea" data-tier="{{ sp.tier }}">
+            <div class="cpg-pet-stage" style="height:152px;background:#edf9f0;cursor:default">
               <img class="cpg-pet-img cpg-gal-img" src="{{ sp.img_lv1 }}" data-lv1="{{ sp.img_lv1 }}" data-lv8="{{ sp.img_lv8 }}" alt="{{ sp.name }}" loading="lazy">
             </div>
-            <div class="fw-bold">{{ sp.name }}</div>
-            <div class="mt-1"><span class="cpg-tier-tag cpg-tier-{{ sp.tier }}">{{ sp.tier_label }}</span></div>
+            <div class="py-2 px-2">
+              <div class="fw-bold">{{ sp.name }}</div>
+              <div class="mt-1"><span class="cpg-tier-tag cpg-tier-{{ sp.tier }}">{{ sp.tier_label }}</span></div>
+            </div>
           </div>
         {% endfor %}
       </div>
@@ -597,7 +619,7 @@
               <div style="font-size:28px">{{ '🥇' if loop.index==1 else ('🥈' if loop.index==2 else '🥉') }}</div>
               <div class="my-2" style="height:96px;display:flex;align-items:center;justify-content:center">
                 {% if row.pet.img_url %}
-                  <img src="{{ row.pet.img_url }}" alt="{{ row.student.pet_name }}" style="max-height:92px;max-width:92px;object-fit:contain">
+                  <img src="{{ row.pet.img_url }}" alt="{{ row.student.pet_name }}" style="max-height:92px;max-width:92px;object-fit:contain;mix-blend-mode:multiply">
                 {% else %}
                   <span style="font-size:46px">🥚</span>
                 {% endif %}
@@ -640,39 +662,61 @@
       {% endif %}
 
     {% elif tab=='shop' %}
-      {# ── 小卖部 ── #}
-      <div class="cpg-subbar">
-        <div>
-          <h4 class="fw-bold mb-0">🎁 {{ selected.name }} · 班级小卖部</h4>
-          <div class="small text-secondary">学生可用课堂积分兑换奖励与宠物好物，教师可自由管理货架</div>
-        </div>
-        <div class="d-flex flex-wrap gap-2">
-          <div class="cpg-seg">
-            <a class="cpg-seg-btn {% if shop_tab=='shelf' %}active{% endif %}" href="?class_id={{ selected.id }}&tab=shop&shop_tab=shelf" style="text-decoration:none">▦ 班级货架</a>
-            <a class="cpg-seg-btn {% if shop_tab=='pets' %}active{% endif %}" href="?class_id={{ selected.id }}&tab=shop&shop_tab=pets" style="text-decoration:none">🐾 宠物商店</a>
-            <a class="cpg-seg-btn" href="?class_id={{ selected.id }}&tab=orders" style="text-decoration:none">◷ 兑换记录</a>
-          </div>
+      {# ── 小卖部（1:1 复刻 OurTeacher 紫色手账网格贴纸风）── #}
+      <div class="cpg-shop-shell" id="cpgShopShell">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h4 class="fw-bold mb-0">🏪 {{ selected.name }}小卖部</h4>
           <button type="button" class="cpg-tool-btn primary" onclick="cpgOpenShopModal(null)">＋ 新增商品</button>
         </div>
-      </div>
+        <nav class="cpg-shop-tabs">
+          <a class="cpg-shop-tab {% if shop_tab=='shelf' %}active{% endif %}" href="?class_id={{ selected.id }}&tab=shop&shop_tab=shelf"><i class="bi bi-grid"></i> 班级货架</a>
+          <a class="cpg-shop-tab {% if shop_tab=='pets' %}active{% endif %}" href="?class_id={{ selected.id }}&tab=shop&shop_tab=pets"><i class="bi bi-stars"></i> 宠物商店</a>
+          <a class="cpg-shop-tab" href="?class_id={{ selected.id }}&tab=orders"><i class="bi bi-clock-history"></i> 兑换记录</a>
+          <a class="cpg-shop-tab {% if shop_tab=='animation' %}active{% endif %}" href="?class_id={{ selected.id }}&tab=shop&shop_tab=animation"><i class="bi bi-film"></i> 宠物主题动画</a>
+        </nav>
 
-      <div class="row g-3">
-        {% for it in items if (shop_tab=='shelf' and it.category not in ('pet','pet_decor','toy','animation')) or (shop_tab=='pets' and it.category in ('pet','pet_decor','toy')) %}
-          <div class="col-6 col-md-4 col-xl-3">
-            <div class="cpg-shop-card">
-              <div class="cpg-shop-head">
-                <span>{{ '🐾 宠物好物' if shop_tab=='pets' else '🌟 班级奖励' }}</span>
-                <span class="badge {{ 'text-bg-success' if it.enabled else 'text-bg-secondary' }}">{{ '上架中' if it.enabled else '已下架' }} · 库存 {{ it.stock }}</span>
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+          <strong class="fs-6">商品列表</strong>
+          <input type="search" class="cpg-search flex-grow-1" style="max-width:380px" placeholder="🔍 搜索商品名称..." oninput="cpgFilterShop(this.value)">
+          <div class="d-flex gap-2">
+            <button type="button" class="cpg-tool-btn" onclick="window.print()">⬇ 导出 PDF</button>
+            <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 fw-bold" id="btnShopManage" onclick="cpgToggleShopManage()">✏ 管理商品</button>
+          </div>
+        </div>
+
+        {% if shop_tab=='animation' %}
+          <div class="cpg-shop-grid">
+            {% for nm,ico,desc in [('星星晚安屋','🌙','夜晚主题背景与轻柔动效'),('彩虹庆祝派对','🌈','获得奖励时播放的庆祝主题'),('森林探险日','🌳','森林场景与探索主题'),('海底泡泡世界','🫧','海洋背景与泡泡动画')] %}
+              <div class="cpg-shop-card">
+                <div class="cpg-shop-gingham"><span class="cpg-shop-clip">📎</span></div>
+                <div class="cpg-shop-title-pill">{{ nm }}</div>
+                <div class="cpg-shop-icon">{{ ico }}</div>
+                <div class="small text-secondary text-center px-3 mb-3">{{ desc }}</div>
+                <button type="button" class="cpg-shop-redeem" disabled>即将开放</button>
               </div>
-              <div class="p-3 text-center d-flex flex-column flex-grow-1">
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="cpg-shop-grid" id="cpgShopGrid">
+            {% for it in items if (shop_tab=='shelf' and it.category not in ('pet','pet_decor','toy','animation')) or (shop_tab=='pets' and it.category in ('pet','pet_decor','toy')) %}
+              <div class="cpg-shop-card" data-shop-name="{{ it.name|lower }}">
+                <div class="cpg-shop-gingham"><span class="cpg-shop-clip">📎</span></div>
+                <div class="cpg-shop-title-pill" title="{{ it.name }}">{{ it.name }}</div>
                 <div class="cpg-shop-icon">{{ it.icon }}</div>
-                <div class="fw-bold mb-1">{{ it.name }}</div>
-                <div class="small text-secondary mb-2">{{ it.description or '用努力积攒的积分兑换奖励吧！' }}</div>
-                <div class="mb-3"><span class="cpg-pts-pill">⭐ {{ it.price }} 积分</span></div>
-                <button type="button" class="cpg-tool-btn primary justify-content-center w-100 mb-2"
-                        onclick="cpgOpenRedeemModal({{ it.id }}, '{{ it.name|e }}', {{ it.price }})"
-                        {% if not it.enabled or it.stock<=0 or not students %}disabled{% endif %}>立即兑换</button>
-                <div class="d-flex justify-content-center gap-2 mt-auto small">
+                <div class="cpg-shop-meta-row">
+                  <span class="cpg-shop-chip">{{ it.price }} 徽章</span>
+                  <span class="cpg-shop-chip">库存 {{ it.stock }}</span>
+                </div>
+                <div class="cpg-shop-qty">
+                  <span>数量</span>
+                  <button type="button" class="cpg-qty-btn" onclick="cpgStepShopQty({{ it.id }}, -1)">-</button>
+                  <strong id="shopQty-{{ it.id }}">1</strong>
+                  <button type="button" class="cpg-qty-btn" onclick="cpgStepShopQty({{ it.id }}, 1)">+</button>
+                </div>
+                <button type="button" class="cpg-shop-redeem"
+                        onclick="cpgOpenRedeemModal({{ it.id }}, '{{ it.name|e }}', {{ it.price }}, Number(document.getElementById('shopQty-{{ it.id }}').textContent||1))"
+                        {% if not it.enabled or it.stock<=0 or not students %}disabled{% endif %}>{{ '兑换' if it.enabled else '已下架' }}</button>
+                <div class="cpg-shop-manage-bar">
                   <button type="button" class="btn btn-sm btn-link p-0 text-decoration-none"
                           data-item="{{ {'id':it.id,'name':it.name,'price':it.price,'stock':it.stock,'icon':it.icon,'description':it.description or '','category':it.category}|tojson|forceescape }}"
                           onclick="cpgOpenShopModal(JSON.parse(this.dataset.item))">编辑</button>
@@ -680,11 +724,11 @@
                   <button type="button" class="btn btn-sm btn-link p-0 text-decoration-none" onclick="cpgPost({act:'shop_item_duplicate',item_id:{{ it.id }}})">复制</button>
                 </div>
               </div>
-            </div>
+            {% else %}
+              <div style="grid-column:1/-1" class="text-center py-5 text-secondary">🎀 当前货架暂无商品，点击右上角「＋ 新增商品」添加第一件奖励吧。</div>
+            {% endfor %}
           </div>
-        {% else %}
-          <div class="col-12"><div class="cpg-panel text-center py-5 text-secondary">🎀 当前货架暂无商品，点击右上角「新增商品」添加第一件奖励吧。</div></div>
-        {% endfor %}
+        {% endif %}
       </div>
 
     {% elif tab=='evaluations' %}
@@ -1097,7 +1141,7 @@
       <div id="petPreviewSelected" class="d-none w-100">
         <div class="small fw-bold text-warning-emphasis mb-1" id="petPrevGroup"></div>
         <div style="height:164px;display:flex;align-items:center;justify-content:center">
-          <img id="petPrevImg" src="" alt="" style="max-height:158px;max-width:170px;object-fit:contain;filter:drop-shadow(0 10px 14px rgba(15,23,42,.12))">
+          <img id="petPrevImg" src="" alt="" style="max-height:158px;max-width:170px;object-fit:contain;mix-blend-mode:multiply">
         </div>
         <h5 class="fw-bold mb-1" id="petPrevTitle"></h5>
         <div class="small text-secondary mb-1">点击预览 8 阶进化形态</div>
@@ -1812,12 +1856,33 @@ function cpgSubmitShopItem() {
   cpgPost(payload);
 }
 
-function cpgOpenRedeemModal(id, name, price) {
+function cpgOpenRedeemModal(id, name, price, qty) {
   document.getElementById('redeemItemId').value = id;
   document.getElementById('redeemItemName').textContent = name;
   document.getElementById('redeemItemPrice').textContent = price;
-  document.getElementById('redeemQty').value = 1;
+  document.getElementById('redeemQty').value = qty || 1;
   cpgOpenModal('modalRedeem');
+}
+
+function cpgStepShopQty(id, delta) {
+  const el = document.getElementById('shopQty-' + id);
+  if (!el) return;
+  el.textContent = String(Math.max(1, Math.min(10, Number(el.textContent || 1) + delta)));
+}
+
+function cpgToggleShopManage() {
+  const shell = document.getElementById('cpgShopShell');
+  if (!shell) return;
+  const on = shell.classList.toggle('cpg-shop-manage-on');
+  const btn = document.getElementById('btnShopManage');
+  if (btn) btn.textContent = on ? '✔ 完成管理' : '✏ 管理商品';
+}
+
+function cpgFilterShop(q) {
+  const kw = String(q || '').trim().toLowerCase();
+  document.querySelectorAll('#cpgShopGrid .cpg-shop-card').forEach(c => {
+    c.style.display = (!kw || (c.dataset.shopName || '').includes(kw)) ? '' : 'none';
+  });
 }
 
 function cpgSubmitRedeem() {
