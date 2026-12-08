@@ -1,12 +1,45 @@
 const $=id=>document.getElementById(id);
-let activeTab=null,activeScope=null;
+const PREFS_KEY="zhixuWsiPopupPrefs";
+let activeTab=null,activeScope=null,activeOriginKey="";
 function pathInScope(path,prefixes){
   return (prefixes||[]).some(prefix=>prefix==="/"||path===prefix||path.startsWith(prefix.endsWith("/")?prefix:prefix+"/"));
 }
+async function loadCheckboxPrefs(originKey){
+  try{
+    const stored=await chrome.storage.local.get(PREFS_KEY);
+    const all=(stored&&stored[PREFS_KEY])||{};
+    const pref=(originKey&&all[originKey])||all._default||null;
+    if(pref){
+      if($("demo"))$("demo").checked=!!pref.demo;
+      if($("authorize"))$("authorize").checked=!!pref.authorize;
+      if($("probeReadonly"))$("probeReadonly").checked=!!pref.probeReadonly;
+    }
+  }catch(_){}
+}
+async function saveCheckboxPrefs(){
+  try{
+    const stored=await chrome.storage.local.get(PREFS_KEY);
+    const all=(stored&&stored[PREFS_KEY])||{};
+    const pref={
+      demo:!!($("demo")&&$("demo").checked),
+      authorize:!!($("authorize")&&$("authorize").checked),
+      probeReadonly:!!($("probeReadonly")&&$("probeReadonly").checked)
+    };
+    if(activeOriginKey)all[activeOriginKey]=pref;
+    all._default=pref;
+    await chrome.storage.local.set({[PREFS_KEY]:all});
+  }catch(_){}
+}
+["demo","authorize","probeReadonly"].forEach(id=>{
+  const el=$(id);
+  if(el)el.addEventListener("change",()=>{void saveCheckboxPrefs();});
+});
 async function init(){
   const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
   activeTab=tab;
   let u;try{u=new URL(tab.url||"about:blank")}catch(_){u=new URL("about:blank")}
+  activeOriginKey=u.protocol==="https:"?u.origin:"";
+  await loadCheckboxPrefs(activeOriginKey);
   $("page").textContent=u.protocol==="https:"?u.origin+u.pathname:"当前页面不支持采集";
   if(u.protocol!=="https:"){
     $("scope").textContent="当前页面不是 HTTPS，请打开系统已登记的授权网站。";
@@ -126,7 +159,10 @@ setInterval(refreshAutoStatus,2000);
 $("autoPollNow").addEventListener("click",async()=>{
   $("autoPollNow").disabled=true;
   try{
-    const result=await chrome.runtime.sendMessage({type:"zhixu-wsi-auto-dispatch-poll-now"});
+    const result=await chrome.runtime.sendMessage({
+      type:"zhixu-wsi-auto-dispatch-poll-now",
+      probe_readonly:!!($("probeReadonly")&&$("probeReadonly").checked)
+    });
     if(!result||!result.ok)throw new Error(result&&result.error||"检查失败");
     $("status").textContent="已触发立即检查后台队列，状态每 2 秒自动刷新。";
     setTimeout(refreshAutoStatus,400);

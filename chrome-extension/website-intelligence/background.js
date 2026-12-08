@@ -558,17 +558,18 @@ function wsiWaitForTab(tabId,expectedUrl,timeoutMs=30000){
     const normalizeTabUrl=raw=>{
       try{
         const u=new URL(raw);
-        const sensitive=/password|token|secret|authorization|cookie|session|email|phone|student|parent|teacher|user|account|csrf|credential|(^id$|_id$)/i;
-        [...u.searchParams.keys()].forEach(k=>{if(sensitive.test(k))u.searchParams.delete(k);});
-        return u.toString();
+        const cleanPath=u.pathname.length>1?u.pathname.replace(/\/+$/,""):u.pathname;
+        const hash=(u.hash.startsWith("#/")||u.hash.startsWith("#!/"))?u.hash:"";
+        return u.origin+cleanPath+hash;
       }catch(_){return String(raw||"");}
     };
+    const expectedNormalized=normalizeTabUrl(expectedUrl);
     const inspect=()=>{
       if(settled)return;
       chrome.tabs.get(tabId).then(tab=>{
         if(settled)return;
         const currentUrl=normalizeTabUrl(tab.url||"");
-        if(currentUrl!==expectedUrl){
+        if(currentUrl!==expectedUrl&&currentUrl!==expectedNormalized){
           lastUrl=currentUrl;
           stableSince=0;
           pollTimer=setTimeout(inspect,120);
@@ -908,27 +909,36 @@ chrome.alarms.onAlarm.addListener(alarm=>{
   if(alarm&&alarm.name===WSI_CRAWL_ALARM)wsiProcessNextCrawlPage();
   if(alarm&&alarm.name===WSI_AUTO_DISPATCH_ALARM)wsiPollAutoDispatch();
 });
+async function wsiRestoreSchedules(){
+  const stored=await chrome.storage.local.get([WSI_CRAWL_STATE_KEY,WSI_AUTO_DISPATCH_KEY]);
+  const state=stored[WSI_CRAWL_STATE_KEY];
+  if(state&&state.running){
+    try{await chrome.tabs.get(state.tab_id);}
+    catch(_){
+      const tab=await chrome.tabs.create({url:"about:blank",active:false});
+      state.tab_id=tab.id;
+      await wsiSaveCrawl(state);
+    }
+    await chrome.alarms.create(WSI_CRAWL_ALARM,{delayInMinutes:0.5,periodInMinutes:0.5});
+  }
+  const autoState=stored[WSI_AUTO_DISPATCH_KEY];
+  if(autoState&&autoState.enabled){
+    autoState.tab_id=null;
+    autoState.phase="扩展已就绪，正在检查后台任务队列…";
+    await wsiSaveAutoDispatch(autoState);
+    wsiSetBadge("ON","#0f766e");
+    await chrome.alarms.create(WSI_AUTO_DISPATCH_ALARM,{delayInMinutes:0.08,periodInMinutes:0.5});
+    void wsiPollAutoDispatch();
+  }
+}
 chrome.runtime.onStartup.addListener(()=>{
-  (async()=>{
-    const stored=await chrome.storage.local.get([WSI_CRAWL_STATE_KEY,WSI_AUTO_DISPATCH_KEY]);
-    const state=stored[WSI_CRAWL_STATE_KEY];
-    if(state&&state.running){
-      try{await chrome.tabs.get(state.tab_id);}
-      catch(_){
-        const tab=await chrome.tabs.create({url:"about:blank",active:false});
-        state.tab_id=tab.id;
-        await wsiSaveCrawl(state);
-      }
-      await chrome.alarms.create(WSI_CRAWL_ALARM,{delayInMinutes:0.5,periodInMinutes:0.5});
-    }
-    const autoState=stored[WSI_AUTO_DISPATCH_KEY];
-    if(autoState&&autoState.enabled){
-      autoState.tab_id=null;
-      await wsiSaveAutoDispatch(autoState);
-      await chrome.alarms.create(WSI_AUTO_DISPATCH_ALARM,{delayInMinutes:0.25,periodInMinutes:0.5});
-    }
-  })().catch(()=>{});
+  wsiRestoreSchedules().catch(()=>{});
 });
+if(chrome.runtime&&chrome.runtime.onInstalled){
+  chrome.runtime.onInstalled.addListener(()=>{
+    wsiRestoreSchedules().catch(()=>{});
+  });
+}
 
 
 chrome.runtime.onMessage.addListener((message,sender,reply)=>{
@@ -991,6 +1001,10 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
       const stored=await chrome.storage.local.get(WSI_AUTO_DISPATCH_KEY);
       const state=stored[WSI_AUTO_DISPATCH_KEY];
       if(!state||!state.enabled)throw new Error("请先开启系统自动接单采集");
+      if(typeof message.probe_readonly==="boolean"){
+        state.probe_readonly=message.probe_readonly;
+        await wsiSaveAutoDispatch(state);
+      }
       void wsiPollAutoDispatch();
       return {ok:true,triggered:true};
     })().then(data=>reply(data),error=>reply({ok:false,error:safeText(error&&error.message||error,160)}));
