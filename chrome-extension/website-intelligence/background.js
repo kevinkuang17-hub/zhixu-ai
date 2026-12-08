@@ -431,11 +431,19 @@ function wsiWaitForTab(tabId,expectedUrl,timeoutMs=30000){
       ()=>finish(new Error("参考页面加载或 SPA 路由稳定超时："+safeText(expectedUrl,120))),
       timeoutMs
     );
+    const normalizeTabUrl=raw=>{
+      try{
+        const u=new URL(raw);
+        const sensitive=/password|token|secret|authorization|cookie|session|email|phone|student|parent|teacher|user|account|csrf|credential|(^id$|_id$)/i;
+        [...u.searchParams.keys()].forEach(k=>{if(sensitive.test(k))u.searchParams.delete(k);});
+        return u.toString();
+      }catch(_){return String(raw||"");}
+    };
     const inspect=()=>{
       if(settled)return;
       chrome.tabs.get(tabId).then(tab=>{
         if(settled)return;
-        const currentUrl=String(tab.url||"");
+        const currentUrl=normalizeTabUrl(tab.url||"");
         if(currentUrl!==expectedUrl){
           lastUrl=currentUrl;
           stableSince=0;
@@ -610,17 +618,21 @@ async function wsiPollAutoDispatch(){
     const claimed=await portalClaimBrowserTask("auto");
     state.last_poll_at=new Date().toISOString();
     if(!claimed||!claimed.task){
+      const pending=Number(claimed&&claimed.pending_count||0);
+      const failed=Number(claimed&&claimed.failed_count||0);
       state.status="listening";
-      state.phase="后台待命监听中（当前无待处理任务）";
+      state.phase=pending>0
+        ? ("后台尚有 "+pending+" 个执行中任务，等待完成或租约自动释放…")
+        : "后台待命监听中（当前无待处理任务）";
       state.current_url="";
-      state.pending_count=Number(claimed&&claimed.pending_count||0);
-      state.failed_count=Number(claimed&&claimed.failed_count||0);
+      state.pending_count=pending;
+      state.failed_count=failed;
       if(state.tab_id){
         try{await chrome.tabs.remove(state.tab_id);}catch(_){}
         state.tab_id=null;
       }
       await wsiSaveAutoDispatch(state);
-      wsiSetBadge(state.last_error?"!":"ON",state.last_error?"#dc2626":"#0f766e");
+      wsiSetBadge(state.last_error?"!":(pending>0?"...":"ON"),state.last_error?"#dc2626":"#0f766e");
       return;
     }
     claimedTask=true;
