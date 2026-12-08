@@ -362,10 +362,10 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
     def test_background_uses_logged_in_first_party_admin_session_and_csrf(self):
         source = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
         self.assertIn('active:false', source)
-        self.assertIn('credentials:"same-origin"', source)
+        self.assertIn('credentials:"include"', source)
         self.assertIn('X-CSRF-Token', source)
         self.assertIn('/api/admin/website-intelligence/browser-captures', source)
-        self.assertIn('chrome.tabs.remove(tab.id)', source)
+        self.assertIn('wsiGetPortalCsrf', source)
         self.assertNotIn("chrome.cookies", source)
         self.assertNotIn("storage_state", source)
 
@@ -1396,9 +1396,9 @@ class WebsiteCaptureBrowserExtensionTests(unittest.TestCase):
     def test_background_scope_lookup_uses_logged_in_first_party_admin_session(self):
         source = (ROOT / "chrome-extension" / "website-intelligence" / "background.js").read_text(encoding="utf-8")
         self.assertIn("browser-capture-scope?origin=", source)
-        self.assertIn('credentials:"same-origin"', source)
+        self.assertIn('credentials:"include"', source)
         self.assertIn("type===\"zhixu-wsi-scope\"", source)
-        self.assertIn("chrome.tabs.remove(tab.id)", source)
+        self.assertIn("wsiPortalFetchJson", source)
         self.assertNotIn("chrome.cookies", source)
 
     def test_backend_scope_endpoint_returns_only_registered_active_authorization(self):

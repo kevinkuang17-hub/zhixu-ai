@@ -165,14 +165,14 @@ jobs:
         run: |
           mkdir -p dist
           cd chrome-extension/website-intelligence
-          zip -qr ../../dist/zhixu-ai-website-intelligence-extension-v1.1.3.zip .
+          zip -qr ../../dist/zhixu-ai-website-intelligence-extension-v1.1.4.zip .
           cd ../..
-          unzip -t dist/zhixu-ai-website-intelligence-extension-v1.1.3.zip
+          unzip -t dist/zhixu-ai-website-intelligence-extension-v1.1.4.zip
       - name: Upload website intelligence extension package
         uses: actions/upload-artifact@v4
         with:
-          name: zhixu-ai-website-intelligence-extension-v1.1.3
-          path: dist/zhixu-ai-website-intelligence-extension-v1.1.3.zip
+          name: zhixu-ai-website-intelligence-extension-v1.1.4
+          path: dist/zhixu-ai-website-intelligence-extension-v1.1.4.zip
           if-no-files-found: error
           retention-days: 30
       - name: Smoke-test synchronized branding

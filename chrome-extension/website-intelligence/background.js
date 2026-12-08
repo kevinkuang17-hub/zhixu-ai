@@ -1,137 +1,90 @@
 const PORTAL="https://portal.aikstar.com";
+let wsiCachedCsrf="";
 function safeText(value,max=160){
   return String(value||"").replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi,"[redacted-email]").replace(/(?<!\w)\+?\d[\d ()-]{7,}\d(?!\w)/g,"[redacted-phone]").slice(0,max);
 }
-async function portalPost(page,crawlOptions={}){
-  const tab=await chrome.tabs.create({url:PORTAL+"/admin/website-intelligence",active:false});
+function wsiNormalizeMatchUrl(raw){
   try{
-    if(tab.status!=="complete"){
-      await new Promise((resolve,reject)=>{
-        const timer=setTimeout(()=>{chrome.tabs.onUpdated.removeListener(listener);reject(new Error("知序 AI 登录页面加载超时"))},20000);
-        function listener(id,info){if(id===tab.id&&info.status==="complete"){clearTimeout(timer);chrome.tabs.onUpdated.removeListener(listener);resolve()}}
-        chrome.tabs.onUpdated.addListener(listener);
-        chrome.tabs.get(tab.id).then(current=>{
-          if(current.status==="complete"){
-            clearTimeout(timer);
-            chrome.tabs.onUpdated.removeListener(listener);
-            resolve();
-          }
-        }).catch(()=>{});
-      });
-    }
-    const [response]=await chrome.scripting.executeScript({
-      target:{tabId:tab.id},
-      args:[page,crawlOptions],
-      func:async(payload,options)=>{
-        const html=document.documentElement.innerHTML;
-        const match=html.match(/const\s+csrf\s*=\s*("(?:\\.|[^"\\])*")\s*;/);
-        if(!match)throw new Error("请先在知序 AI 登录管理员账号，并打开网站智能采集中心");
-        const csrf=JSON.parse(match[1]);
-        const result=await fetch("/api/admin/website-intelligence/browser-captures",{
-          method:"POST",credentials:"same-origin",
-          headers:{"Content-Type":"application/json","Accept":"application/json","X-CSRF-Token":csrf},
-          body:JSON.stringify({page:payload,demo_data_confirmed:true,authorization_confirmed:true,idempotency_key:options.idempotency_key||null,task_key:options.task_key||null})
-        });
-        let body={};try{body=await result.json()}catch(_){}
-        if(!result.ok||!body.ok)throw new Error(body.error||("HTTP "+result.status));
-        return body;
-      }
+    const u=new URL(raw);
+    const cleanPath=u.pathname.length>1?u.pathname.replace(/\/+$/,""):u.pathname;
+    const hash=(u.hash.startsWith("#/")||u.hash.startsWith("#!/"))?u.hash:"";
+    return u.origin+cleanPath+hash;
+  }catch(_){return String(raw||"");}
+}
+async function wsiGetPortalCsrf(forceRefresh=false){
+  if(wsiCachedCsrf&&!forceRefresh)return wsiCachedCsrf;
+  try{
+    const resp=await fetch(PORTAL+"/admin/website-intelligence",{
+      method:"GET",credentials:"include",headers:{"Accept":"text/html"}
     });
-    return response.result;
-  }finally{
-    try{await chrome.tabs.remove(tab.id)}catch(_){}
+    if(resp&&resp.ok&&typeof resp.text==="function"){
+      const html=await resp.text();
+      const match=html.match(/const\s+csrf\s*=\s*("(?:\\.|[^"\\])*")\s*;/);
+      if(match){
+        wsiCachedCsrf=JSON.parse(match[1]);
+        return wsiCachedCsrf;
+      }
+      throw new Error("请先在知序 AI 登录管理员账号，并打开网站智能采集中心");
+    }
+  }catch(err){
+    if(typeof document!=="undefined"&&document&&document.documentElement){
+      const html=String(document.documentElement.innerHTML||"");
+      const match=html.match(/const\s+csrf\s*=\s*("(?:\\.|[^"\\])*")\s*;/);
+      if(match){
+        wsiCachedCsrf=JSON.parse(match[1]);
+        return wsiCachedCsrf;
+      }
+    }
+    throw err;
   }
+  throw new Error("请先在知序 AI 登录管理员账号");
+}
+async function wsiPortalFetchJson(path,options={}){
+  for(let attempt=0;attempt<2;attempt++){
+    const csrf=await wsiGetPortalCsrf(attempt>0);
+    const headers=Object.assign({"Accept":"application/json","X-CSRF-Token":csrf},options.headers||{});
+    const result=await fetch(PORTAL+path,{
+      method:options.method||"GET",
+      credentials:"include",
+      headers,
+      body:options.body
+    });
+    let body={};try{body=await result.json();}catch(_){}
+    if((result.status===400||result.status===403)&&attempt===0&&/csrf/i.test(String(body.error||""))){
+      wsiCachedCsrf="";
+      continue;
+    }
+    if(!result.ok||!body.ok)throw new Error(body.error||("HTTP "+result.status));
+    return body;
+  }
+  throw new Error("知序 AI 后台请求失败");
+}
+async function portalPost(page,crawlOptions={}){
+  return await wsiPortalFetchJson("/api/admin/website-intelligence/browser-captures",{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({
+      page,demo_data_confirmed:true,authorization_confirmed:true,
+      idempotency_key:crawlOptions.idempotency_key||null,
+      task_key:crawlOptions.task_key||null
+    })
+  });
 }
 async function portalClaimBrowserTask(crawlGroup){
-  const tab=await chrome.tabs.create({url:PORTAL+"/admin/website-intelligence",active:false});
-  try{
-    if(tab.status!=="complete")await new Promise((resolve,reject)=>{
-      const timer=setTimeout(()=>{chrome.tabs.onUpdated.removeListener(listener);reject(new Error("知序 AI 登录页面加载超时"))},20000);
-      function listener(id,info){if(id===tab.id&&info.status==="complete"){clearTimeout(timer);chrome.tabs.onUpdated.removeListener(listener);resolve()}}
-      chrome.tabs.onUpdated.addListener(listener);
-      chrome.tabs.get(tab.id).then(current=>{if(current.status==="complete"){clearTimeout(timer);chrome.tabs.onUpdated.removeListener(listener);resolve()}}).catch(()=>{});
-    });
-    const [response]=await chrome.scripting.executeScript({
-      target:{tabId:tab.id},args:[crawlGroup],
-      func:async(group)=>{
-        const html=document.documentElement.innerHTML;
-        const match=html.match(/const\s+csrf\s*=\s*("(?:\\.|[^"\\])*")\s*;/);
-        if(!match)throw new Error("请先登录知序 AI 管理员账号");
-        const csrf=JSON.parse(match[1]);
-        const url=(!group||group==="auto")
-          ? "/api/admin/website-intelligence/browser-capture-tasks/next?mode=auto"
-          : "/api/admin/website-intelligence/browser-capture-tasks/next?crawl_group="+encodeURIComponent(group);
-        const result=await fetch(url,{credentials:"same-origin",headers:{"Accept":"application/json","X-CSRF-Token":csrf}});
-        let body={};try{body=await result.json()}catch(_){}
-        if(!result.ok||!body.ok)throw new Error(body.error||("HTTP "+result.status));
-        return body;
-      }
-    });
-    return response.result;
-  }finally{try{await chrome.tabs.remove(tab.id)}catch(_){}}
+  const url=(!crawlGroup||crawlGroup==="auto")
+    ? "/api/admin/website-intelligence/browser-capture-tasks/next?mode=auto"
+    : "/api/admin/website-intelligence/browser-capture-tasks/next?crawl_group="+encodeURIComponent(crawlGroup);
+  return await wsiPortalFetchJson(url,{method:"GET"});
 }
-
 async function portalRenewBrowserTask(task){
-  const tab=await chrome.tabs.create({url:PORTAL+"/admin/website-intelligence",active:false});
-  try{
-    if(tab.status!=="complete")await new Promise((resolve,reject)=>{
-      const timer=setTimeout(()=>{chrome.tabs.onUpdated.removeListener(listener);reject(new Error("知序 AI 登录页面加载超时"))},20000);
-      function listener(id,info){if(id===tab.id&&info.status==="complete"){clearTimeout(timer);chrome.tabs.onUpdated.removeListener(listener);resolve()}}
-      chrome.tabs.onUpdated.addListener(listener);
-      chrome.tabs.get(tab.id).then(current=>{if(current.status==="complete"){clearTimeout(timer);chrome.tabs.onUpdated.removeListener(listener);resolve()}}).catch(()=>{});
-    });
-    const [response]=await chrome.scripting.executeScript({
-      target:{tabId:tab.id},args:[task.job_key,task.crawl_group],
-      func:async(jobKey,group)=>{
-        const html=document.documentElement.innerHTML;
-        const match=html.match(/const\s+csrf\s*=\s*("(?:\\.|[^"\\])*")\s*;/);
-        if(!match)throw new Error("请先登录知序 AI 管理员账号");
-        const csrf=JSON.parse(match[1]);
-        const result=await fetch("/api/admin/website-intelligence/browser-capture-tasks/"+encodeURIComponent(jobKey)+"/renew",{
-          method:"POST",credentials:"same-origin",
-          headers:{"Content-Type":"application/json","Accept":"application/json","X-CSRF-Token":csrf},
-          body:JSON.stringify({crawl_group:group})
-        });
-        let body={};try{body=await result.json()}catch(_){}
-        if(!result.ok||!body.ok)throw new Error(body.error||("HTTP "+result.status));
-        return body;
-      }
-    });
-    return response.result;
-  }finally{try{await chrome.tabs.remove(tab.id)}catch(_){}}
+  return await wsiPortalFetchJson("/api/admin/website-intelligence/browser-capture-tasks/"+encodeURIComponent(task.job_key)+"/renew",{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({crawl_group:task.crawl_group})
+  });
 }
-
 async function portalGetCaptureScope(origin){
-  const tab=await chrome.tabs.create({url:PORTAL+"/admin/website-intelligence",active:false});
-  try{
-    if(tab.status!=="complete"){
-      await new Promise((resolve,reject)=>{
-        const timer=setTimeout(()=>{chrome.tabs.onUpdated.removeListener(listener);reject(new Error("知序 AI 登录页面加载超时"))},20000);
-        function listener(id,info){if(id===tab.id&&info.status==="complete"){clearTimeout(timer);chrome.tabs.onUpdated.removeListener(listener);resolve()}}
-        chrome.tabs.onUpdated.addListener(listener);
-        chrome.tabs.get(tab.id).then(current=>{
-          if(current.status==="complete"){clearTimeout(timer);chrome.tabs.onUpdated.removeListener(listener);resolve()}
-        }).catch(()=>{});
-      });
-    }
-    const [response]=await chrome.scripting.executeScript({
-      target:{tabId:tab.id},args:[origin],
-      func:async(requestedOrigin)=>{
-        const html=document.documentElement.innerHTML;
-        const match=html.match(/const\s+csrf\s*=\s*("(?:\\.|[^"\\])*")\s*;/);
-        if(!match)throw new Error("请先在知序 AI 登录管理员账号");
-        const csrf=JSON.parse(match[1]);
-        const url="/api/admin/website-intelligence/browser-capture-scope?origin="+encodeURIComponent(requestedOrigin);
-        const result=await fetch(url,{method:"GET",credentials:"same-origin",headers:{"Accept":"application/json","X-CSRF-Token":csrf}});
-        let body={};try{body=await result.json()}catch(_){}
-        if(!result.ok||!body.ok)throw new Error(body.error||("HTTP "+result.status));
-        return body;
-      }
-    });
-    return response.result;
-  }finally{
-    try{await chrome.tabs.remove(tab.id)}catch(_){}
-  }
+  return await wsiPortalFetchJson("/api/admin/website-intelligence/browser-capture-scope?origin="+encodeURIComponent(origin),{method:"GET"});
 }
 
 
@@ -783,22 +736,41 @@ async function wsiPollAutoDispatch(){
     }
     state.status="running";
     state.current_url=task.url;
-    state.phase="正在打开目标页面并等待 SPA 渲染…";
+    state.phase="正在定位或打开目标页面…";
     state.updated_at=new Date().toISOString();
     await wsiSaveAutoDispatch(state);
     wsiSetBadge("RUN","#2563eb");
     let tab=null;
-    if(state.tab_id){
-      try{tab=await chrome.tabs.get(state.tab_id);}catch(_){tab=null;}
+    let reusedUserTab=false;
+    if(chrome.tabs&&typeof chrome.tabs.query==="function"){
+      try{
+        const wanted=wsiNormalizeMatchUrl(task.url);
+        const openTabs=await chrome.tabs.query({url:task.origin+"/*"});
+        const matchTab=(openTabs||[]).find(t=>t&&t.id!==state.tab_id&&wsiNormalizeMatchUrl(t.url||"")===wanted);
+        if(matchTab){
+          tab=matchTab;
+          reusedUserTab=true;
+        }
+      }catch(_){}
     }
-    if(!tab){
-      tab=await chrome.tabs.create({url:"about:blank",active:false});
-      state.tab_id=tab.id;
+    if(!reusedUserTab){
+      if(state.tab_id){
+        try{tab=await chrome.tabs.get(state.tab_id);}catch(_){tab=null;}
+      }
+      if(!tab){
+        tab=await chrome.tabs.create({url:"about:blank",active:false});
+        state.tab_id=tab.id;
+        await wsiSaveAutoDispatch(state);
+      }
+      state.phase="正在打开目标页面并等待 SPA 渲染…";
+      await wsiSaveAutoDispatch(state);
+      await chrome.tabs.update(tab.id,{url:task.url,active:false});
+      await wsiWaitForTab(tab.id,task.url);
+      tab=await chrome.tabs.get(tab.id);
+    }else{
+      state.phase="已复用浏览器中已打开的目标页面，准备提取…";
       await wsiSaveAutoDispatch(state);
     }
-    await chrome.tabs.update(tab.id,{url:task.url,active:false});
-    await wsiWaitForTab(tab.id,task.url);
-    tab=await chrome.tabs.get(tab.id);
     await portalRenewBrowserTask(task);
     if(!tab.url||!wsiUrlAllowed(tab.url,liveScope)){
       state.status="listening";
