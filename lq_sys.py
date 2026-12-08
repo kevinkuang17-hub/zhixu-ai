@@ -595,7 +595,8 @@ def _published_clients():
             path = os.path.join(root, directory, name)
             if (os.path.isfile(path) and os.path.getsize(path) == item.get('size')
                     and _release_hash_matches(path, digest)):
-                result[kind] = dict(file=name, version=version, sha256=digest, size=item['size'])
+                updated_at = datetime.fromtimestamp(os.path.getmtime(path)).strftime('%Y-%m-%d %H:%M')
+                result[kind] = dict(file=name, version=version, sha256=digest, size=item['size'], updated_at=updated_at)
     except (OSError, ValueError, TypeError, AttributeError):
         pass
     return result
@@ -7416,13 +7417,16 @@ def download_center():
         win_notes=_download_meta('windows_notes', '知序 AI 电脑学习助手'),
         win_size=w['size'] if w else (os.path.getsize(win_path) if allow_legacy and win_name and os.path.isfile(win_path) else 0),
         win_sha256=w['sha256'] if w else '',
+        win_updated_at=w.get('updated_at', '') if w else (datetime.fromtimestamp(os.path.getmtime(win_path)).strftime('%Y-%m-%d %H:%M') if allow_legacy and win_name and os.path.isfile(win_path) else ''),
         chrome_ready=bool(c or (allow_legacy and os.path.isfile(chrome_path))),
         chrome_version=c['version'] if c else ('1.1.0' if allow_legacy and os.path.isfile(chrome_path) else ''),
         chrome_size=c['size'] if c else (os.path.getsize(chrome_path) if allow_legacy and os.path.isfile(chrome_path) else 0),
+        chrome_updated_at=c.get('updated_at', '') if c else (datetime.fromtimestamp(os.path.getmtime(chrome_path)).strftime('%Y-%m-%d %H:%M') if allow_legacy and os.path.isfile(chrome_path) else ''),
         website_intelligence_ready=bool(wsi),
         website_intelligence_name=wsi['file'] if wsi else '',
         website_intelligence_version=wsi['version'] if wsi else '',
         website_intelligence_size=wsi['size'] if wsi else 0,
+        website_intelligence_updated_at=wsi.get('updated_at', '') if wsi else '',
         is_admin=bool(getattr(current_user, 'is_authenticated', False) and current_user.role == 'admin'))
 
 
