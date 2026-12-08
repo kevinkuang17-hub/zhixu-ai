@@ -87,22 +87,51 @@ $("stop").addEventListener("click",async()=>{
     $("stop").disabled=false;
   }
 });
+function fmtTime(iso){
+  if(!iso)return "尚未轮询";
+  try{return new Date(iso).toLocaleTimeString("zh-CN",{hour12:false});}catch(_){return String(iso).slice(11,19)||"";}
+}
 function renderAutoStatus(state){
   if(!state||!state.enabled){
-    $("autoStatus").textContent="系统自动接单：未开启"+(state&&state.processed?"（累计已自动采集 "+state.processed+" 页）":"");
+    $("autoStatus").textContent="⚪ 系统自动接单：未开启"+(state&&state.processed?"（累计已完成 "+state.processed+" 页）":"");
     $("autoStart").disabled=false;
+    $("autoPollNow").disabled=true;
     $("autoStop").disabled=true;
     return;
   }
-  $("autoStatus").textContent="系统自动接单："+(state.status==="running"?"正在自动采集中":"后台待命监听中")+
-    "；累计已完成 "+state.processed+" 页"+
-    (state.last_error?"；最近提示："+state.last_error:"");
+  const badge=state.status==="running"?"🔵 正在自动采集中":"🟢 后台待命监听中";
+  const lines=[
+    badge,
+    "当前动作："+(state.phase||"等待后台派发任务"),
+    "累计已完成："+(state.processed||0)+" 页 · 上次轮询："+fmtTime(state.last_poll_at)
+  ];
+  if(state.current_url)lines.push("正在采集："+state.current_url);
+  else if(state.last_url)lines.push("最近完成："+(state.last_title?state.last_title+" · ":"")+state.last_url);
+  if(state.last_error)lines.push("最近提示："+state.last_error);
+  $("autoStatus").textContent=lines.join("\n");
+  $("autoStatus").style.whiteSpace="pre-wrap";
   $("autoStart").disabled=true;
+  $("autoPollNow").disabled=false;
   $("autoStop").disabled=false;
 }
-chrome.runtime.sendMessage({type:"zhixu-wsi-auto-dispatch-status"}).then(result=>{
-  renderAutoStatus(result&&result.state);
-}).catch(()=>{$("autoStatus").textContent="系统自动接单：状态读取失败";});
+function refreshAutoStatus(){
+  chrome.runtime.sendMessage({type:"zhixu-wsi-auto-dispatch-status"}).then(result=>{
+    renderAutoStatus(result&&result.state);
+  }).catch(()=>{$("autoStatus").textContent="系统自动接单：状态读取失败";});
+}
+refreshAutoStatus();
+setInterval(refreshAutoStatus,2000);
+$("autoPollNow").addEventListener("click",async()=>{
+  $("autoPollNow").disabled=true;
+  try{
+    const result=await chrome.runtime.sendMessage({type:"zhixu-wsi-auto-dispatch-poll-now"});
+    if(!result||!result.ok)throw new Error(result&&result.error||"检查失败");
+    $("status").textContent="已触发立即检查后台队列，状态每 2 秒自动刷新。";
+    setTimeout(refreshAutoStatus,400);
+  }catch(e){
+    $("status").textContent="检查失败："+(e&&e.message||String(e));
+  }finally{$("autoPollNow").disabled=false;}
+});
 $("autoStart").addEventListener("click",async()=>{
   if(!$("demo").checked||!$("authorize").checked){$("status").textContent="请明确确认演示/测试数据及网站访问授权后再开启自动接单。";return;}
   $("autoStart").disabled=true;

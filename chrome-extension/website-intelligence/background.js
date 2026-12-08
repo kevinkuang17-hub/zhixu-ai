@@ -586,6 +586,16 @@ async function wsiStartAuthenticatedCrawl(tabId){
 async function wsiSaveAutoDispatch(state){
   await chrome.storage.local.set({[WSI_AUTO_DISPATCH_KEY]:state});
 }
+function wsiSetBadge(text,color){
+  try{
+    if(chrome.action&&typeof chrome.action.setBadgeText==="function"){
+      chrome.action.setBadgeText({text:String(text||"")});
+    }
+    if(color&&chrome.action&&typeof chrome.action.setBadgeBackgroundColor==="function"){
+      chrome.action.setBadgeBackgroundColor({color:String(color)});
+    }
+  }catch(_){}
+}
 async function wsiPollAutoDispatch(){
   if(wsiAutoDispatchProcessing||wsiCrawlProcessing)return;
   wsiAutoDispatchProcessing=true;
@@ -594,10 +604,15 @@ async function wsiPollAutoDispatch(){
     const stored=await chrome.storage.local.get(WSI_AUTO_DISPATCH_KEY);
     const state=stored[WSI_AUTO_DISPATCH_KEY];
     if(!state||!state.enabled||state.demo_data_confirmed!==true||state.authorization_confirmed!==true)return;
+    state.phase="正在查询后台任务队列…";
+    state.last_poll_at=new Date().toISOString();
+    await wsiSaveAutoDispatch(state);
     const claimed=await portalClaimBrowserTask("auto");
     state.last_poll_at=new Date().toISOString();
     if(!claimed||!claimed.task){
       state.status="listening";
+      state.phase="后台待命监听中（当前无待处理任务）";
+      state.current_url="";
       state.pending_count=Number(claimed&&claimed.pending_count||0);
       state.failed_count=Number(claimed&&claimed.failed_count||0);
       if(state.tab_id){
@@ -605,19 +620,27 @@ async function wsiPollAutoDispatch(){
         state.tab_id=null;
       }
       await wsiSaveAutoDispatch(state);
+      wsiSetBadge(state.last_error?"!":"ON",state.last_error?"#dc2626":"#0f766e");
       return;
     }
     claimedTask=true;
     const task=claimed.task;
     const liveScope=await portalGetCaptureScope(task.origin);
     if(!liveScope||liveScope.ok!==true||liveScope.origin!==task.origin||!wsiUrlAllowed(task.url,liveScope)){
+      state.status="listening";
+      state.phase="任务超出实时授权范围，已跳过";
       state.last_error="后台任务超出实时授权范围，已跳过："+safeText(task.url,120);
       state.updated_at=new Date().toISOString();
       await wsiSaveAutoDispatch(state);
+      wsiSetBadge("!","#dc2626");
       return;
     }
     state.status="running";
     state.current_url=task.url;
+    state.phase="正在打开目标页面并等待 SPA 渲染…";
+    state.updated_at=new Date().toISOString();
+    await wsiSaveAutoDispatch(state);
+    wsiSetBadge("RUN","#2563eb");
     let tab=null;
     if(state.tab_id){
       try{tab=await chrome.tabs.get(state.tab_id);}catch(_){tab=null;}
@@ -632,16 +655,25 @@ async function wsiPollAutoDispatch(){
     tab=await chrome.tabs.get(tab.id);
     await portalRenewBrowserTask(task);
     if(!tab.url||!wsiUrlAllowed(tab.url,liveScope)){
+      state.status="listening";
+      state.phase="页面发生越权跳转，已跳过";
       state.last_error="页面发生跨域或路径越权跳转，已跳过。";
       state.updated_at=new Date().toISOString();
       await wsiSaveAutoDispatch(state);
+      wsiSetBadge("!","#dc2626");
       return;
     }
+    state.phase="正在滚动触发懒加载并提取页面结构与资源…";
+    state.updated_at=new Date().toISOString();
+    await wsiSaveAutoDispatch(state);
     const page=await wsiReadPage(tab.id);
     if(!page||!page.source_url||!wsiUrlAllowed(page.source_url,liveScope)){
+      state.status="listening";
+      state.phase="页面实际地址不在授权范围，已跳过";
       state.last_error="页面实际地址不在授权范围，已跳过。";
       state.updated_at=new Date().toISOString();
       await wsiSaveAutoDispatch(state);
+      wsiSetBadge("!","#dc2626");
       return;
     }
     page.crawl_context={
@@ -649,6 +681,9 @@ async function wsiPollAutoDispatch(){
       referrer_url:task.referrer_url||"",sequence:task.sequence,
       max_pages:task.max_pages,max_depth:task.max_depth
     };
+    state.phase="正在回传采集证据到知序 AI 后台…";
+    state.updated_at=new Date().toISOString();
+    await wsiSaveAutoDispatch(state);
     const key=await wsiIdempotencyKey(task.crawl_group,page.source_url);
     await portalPost(page,{idempotency_key:key,task_key:task.job_key});
     state.processed=(Number(state.processed)||0)+1;
@@ -656,18 +691,22 @@ async function wsiPollAutoDispatch(){
     state.last_title=safeText(page.title,120);
     state.last_job_key=task.job_key;
     state.last_error="";
+    state.phase="已回传 1 页，准备领取下一页面…";
     state.updated_at=new Date().toISOString();
     await wsiSaveAutoDispatch(state);
+    wsiSetBadge(String(state.processed),"#2563eb");
     await chrome.alarms.create(WSI_AUTO_DISPATCH_ALARM,{delayInMinutes:0.08,periodInMinutes:0.5});
   }catch(error){
     const stored=await chrome.storage.local.get(WSI_AUTO_DISPATCH_KEY);
     const state=stored[WSI_AUTO_DISPATCH_KEY];
     if(state&&state.enabled){
       state.status="listening";
+      state.phase="轮询出错，等待下次自动重试";
       state.retry_count=(Number(state.retry_count)||0)+1;
       state.last_error=safeText(error&&error.message||error,200);
       state.updated_at=new Date().toISOString();
       await wsiSaveAutoDispatch(state);
+      wsiSetBadge("!","#dc2626");
     }
   }finally{
     wsiAutoDispatchProcessing=false;
@@ -678,15 +717,17 @@ async function wsiEnableAutoDispatch(){
   const stored=await chrome.storage.local.get(WSI_AUTO_DISPATCH_KEY);
   const prev=stored[WSI_AUTO_DISPATCH_KEY]||{};
   const state={
-    enabled:true,status:"listening",
+    enabled:true,status:"listening",phase:"已开启自动接单，正在首次检查队列…",
     demo_data_confirmed:true,authorization_confirmed:true,
     processed:Number(prev.processed)||0,retry_count:0,
+    pending_count:0,failed_count:0,current_url:"",
     last_url:prev.last_url||"",last_title:prev.last_title||"",
     last_job_key:prev.last_job_key||"",last_error:"",
     tab_id:prev.tab_id||null,
     started_at:new Date().toISOString(),updated_at:new Date().toISOString()
   };
   await wsiSaveAutoDispatch(state);
+  wsiSetBadge("ON","#0f766e");
   await chrome.alarms.create(WSI_AUTO_DISPATCH_ALARM,{delayInMinutes:0.08,periodInMinutes:0.5});
   void wsiPollAutoDispatch();
   return {ok:true,status:"listening",processed:state.processed};
@@ -697,6 +738,8 @@ async function wsiDisableAutoDispatch(){
   if(state){
     state.enabled=false;
     state.status="stopped";
+    state.phase="已手动关闭";
+    state.current_url="";
     state.updated_at=new Date().toISOString();
     if(state.tab_id){
       try{await chrome.tabs.remove(state.tab_id);}catch(_){}
@@ -705,6 +748,7 @@ async function wsiDisableAutoDispatch(){
     await wsiSaveAutoDispatch(state);
   }
   await chrome.alarms.clear(WSI_AUTO_DISPATCH_ALARM);
+  wsiSetBadge("","");
   return {ok:true,status:"stopped",processed:state?Number(state.processed)||0:0};
 }
 chrome.alarms.onAlarm.addListener(alarm=>{
@@ -778,11 +822,25 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
       const state=stored[WSI_AUTO_DISPATCH_KEY];
       reply({ok:true,state:state?{
         enabled:!!state.enabled,status:state.status||"stopped",
+        phase:state.phase||"",current_url:state.current_url||"",
         processed:Number(state.processed)||0,retry_count:Number(state.retry_count)||0,
+        pending_count:Number(state.pending_count)||0,failed_count:Number(state.failed_count)||0,
         last_url:state.last_url||"",last_title:state.last_title||"",
-        last_error:state.last_error||"",last_poll_at:state.last_poll_at||""
+        last_job_key:state.last_job_key||"",
+        last_error:state.last_error||"",last_poll_at:state.last_poll_at||"",
+        updated_at:state.updated_at||""
       }:null});
     },error=>reply({ok:false,error:safeText(error&&error.message||error,160)}));
+    return true;
+  }
+  if(message&&message.type==="zhixu-wsi-auto-dispatch-poll-now"){
+    (async()=>{
+      const stored=await chrome.storage.local.get(WSI_AUTO_DISPATCH_KEY);
+      const state=stored[WSI_AUTO_DISPATCH_KEY];
+      if(!state||!state.enabled)throw new Error("请先开启系统自动接单采集");
+      void wsiPollAutoDispatch();
+      return {ok:true,triggered:true};
+    })().then(data=>reply(data),error=>reply({ok:false,error:safeText(error&&error.message||error,160)}));
     return true;
   }
   if(message&&message.type==="zhixu-wsi-capture-current"){

@@ -208,6 +208,7 @@
     return body;
   }
   const statusLabel={queued:'排队中（等待 Worker）',running:'执行中',succeeded:'采集完成',failed:'失败',cancelled:'已取消'};
+  let liveRefreshTimer=null;
   async function refresh(){
     try{
       const [targets,jobs]=await Promise.all([
@@ -222,7 +223,11 @@
       document.getElementById('wsi-monitor-alert-count').textContent=changedTargets.length+' 条';
       alertPanel.hidden=changedTargets.length===0;
       alertRows.innerHTML=changedTargets.map(t=>'<tr><td><b>'+esc(t.origin)+'</b></td><td>'+esc(t.monitor_last_change_summary||'检测到网站结构变化，请查看采集证据。')+'</td><td>'+esc(t.monitor_last_at||'')+'</td><td>'+(t.monitor_last_job_id?'<a class="btn btn-outline-primary btn-sm" href="/admin/website-intelligence/jobs/'+t.monitor_last_job_id+'/results">查看监测证据</a>':'暂无结果链接')+'</td></tr>').join('');
-      document.getElementById('wsi-job-count').textContent=jobs.jobs.length+' 个任务';
+      const runningCount=(jobs.jobs||[]).filter(j=>j.status==='running').length;
+      const queuedCount=(jobs.jobs||[]).filter(j=>j.status==='queued').length;
+      document.getElementById('wsi-job-count').textContent=jobs.jobs.length+' 个任务'+(runningCount||queuedCount?(' · 进行中 '+runningCount+' · 排队 '+queuedCount+'（每 5 秒自动刷新）'):'');
+      if(liveRefreshTimer){clearTimeout(liveRefreshTimer);liveRefreshTimer=null;}
+      if(runningCount||queuedCount){liveRefreshTimer=setTimeout(()=>refresh(),5000);}
       const current=targetSelect.value;
       targetSelect.innerHTML='<option value="">请选择授权站点</option>'+targets.targets.filter(t=>t.is_usable).map(t=>'<option value="'+t.id+'">'+esc(t.origin)+'</option>').join('');
       if(current)targetSelect.value=current;
@@ -234,7 +239,9 @@
       jobBody.innerHTML=jobs.jobs.map(j=>{
         const total=Math.max(0,Number(j.progress_total||0)),done=Math.max(0,Number(j.progress_completed||0));
         const percent=total?Math.min(100,Math.round(done/total*100)):0;
-        return '<tr><td><b>'+esc(j.job_key)+'</b><br><span class="wsi-muted">'+(j.trigger_type==='monitor'?'自动版本监测':'手动采集')+' · '+esc(j.max_pages)+' 页 · 深度 '+esc(j.max_depth)+'</span></td><td>'+esc(j.origin)+'<br><span class="wsi-muted">'+esc(j.start_url)+'</span></td><td><span class="wsi-pill">'+esc(statusLabel[j.status]||j.status)+'</span>'+(j.cancel_requested?'<br><span class="text-warning">正在停止</span>':'')+(j.error_summary?'<br><span class="text-danger">'+esc(j.error_summary)+'</span>':'')+(j.next_attempt_at?'<br><span class="wsi-muted">下次重试：'+esc(j.next_attempt_at)+'</span>':'')+'</td><td>'+done+' / '+total+'<div class="wsi-progress"><span style="width:'+percent+'%"></span></div></td><td>'+esc(j.created_at||'')+'</td><td>'+(j.manifest_key?'<a class="btn btn-outline-primary btn-sm" href="/admin/website-intelligence/jobs/'+j.id+'/results">查看结果</a>':'')+(j.can_cancel?'<button class="btn btn-outline-danger btn-sm" data-cancel="'+j.id+'">'+(j.status==='running'?'请求停止':'取消排队')+'</button>':'—')+'</td></tr>';
+        const triggerLabel=j.trigger_type==='monitor'?'自动版本监测':(j.trigger_type==='browser_extension'?'登录态扩展自动采集':'手动采集');
+        const jobStatusText=(j.trigger_type==='browser_extension'&&j.status==='queued')?'排队中（等待扩展自动领取）':(statusLabel[j.status]||j.status);
+        return '<tr><td><b>'+esc(j.job_key)+'</b><br><span class="wsi-muted">'+triggerLabel+' · '+esc(j.max_pages)+' 页 · 深度 '+esc(j.max_depth)+'</span></td><td>'+esc(j.origin)+'<br><span class="wsi-muted">'+esc(j.start_url)+'</span></td><td><span class="wsi-pill">'+esc(jobStatusText)+'</span>'+(j.cancel_requested?'<br><span class="text-warning">正在停止</span>':'')+(j.error_summary?'<br><span class="text-danger">'+esc(j.error_summary)+'</span>':'')+(j.next_attempt_at?'<br><span class="wsi-muted">下次重试：'+esc(j.next_attempt_at)+'</span>':'')+'</td><td>'+done+' / '+total+'<div class="wsi-progress"><span style="width:'+percent+'%"></span></div></td><td>'+esc(j.created_at||'')+'</td><td>'+(j.manifest_key?'<a class="btn btn-outline-primary btn-sm" href="/admin/website-intelligence/jobs/'+j.id+'/results">查看结果</a>':'')+(j.can_cancel?'<button class="btn btn-outline-danger btn-sm" data-cancel="'+j.id+'">'+(j.status==='running'?'请求停止':'取消排队')+'</button>':'—')+'</td></tr>';
       }).join('')||'<tr><td colspan="6" class="wsi-muted">暂无采集任务</td></tr>';
     }catch(error){say('读取失败：'+error.message,true);}
   }
