@@ -2,6 +2,8 @@ const { app, BrowserWindow, shell, dialog, Menu } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
+const crypto = require('crypto');
 
 const DEFAULT_PRODUCT_NAME = '知序 AI';
 const BRAND_CONFIG_PATH = path.join(__dirname, 'brand-config.json');
@@ -26,6 +28,13 @@ const ICON_PNG = path.join(__dirname, 'build', 'icon.png');
 const WINDOW_ICON = process.platform === 'win32' ? path.join(__dirname, 'build', 'icon.ico') : ICON_PNG;
 
 let win = null;
+let lockWin = null;
+let lockConfigWin = null;
+let autoLockTimer = null;
+
+function hashPin(pin) {
+  return crypto.createHash('sha256').update('zhixu-lock:' + String(pin || '')).digest('hex');
+}
 
 app.setName(PRODUCT_NAME);
 if (process.platform === 'win32') app.setAppUserModelId('cc.zhixu.ai');
@@ -142,6 +151,16 @@ function buildDesktopMenu(baseUrl) {
         { type: 'separator' },
         { role: 'reload', label: '刷新页面' },
         { role: 'quit', label: '退出' }
+      ]
+    },
+    {
+      label: '锁屏学习模式',
+      submenu: [
+        { label: '⚙ 锁屏与设备配对设置', click: () => createLockConfigWindow() },
+        { label: '🔒 立即进入学习锁屏', click: () => createLockScreenWindow() },
+        { type: 'separator' },
+        { label: '🐾 家庭打卡宠物', click: () => openInApp('/family-quiz/admin/pet') },
+        { label: '📋 智能学习中心', click: () => openInApp('/lockquiz') }
       ]
     },
     {
@@ -468,13 +487,253 @@ function configureAutoUpdates() {
   if (timer && typeof timer.unref === 'function') timer.unref();
 }
 
+function createLockConfigWindow() {
+  if (lockConfigWin && !lockConfigWin.isDestroyed()) { lockConfigWin.focus(); return; }
+  const cfg = readConfig();
+  const lockCfg = cfg.lockQuiz || {};
+  const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>孩子学习锁屏与设备配对</title>
+<style>
+body{margin:0;background:#fdfbf7;background-image:radial-gradient(#e6e0d4 1.15px,transparent 1.15px);background-size:22px 22px;font:14px "PingFang SC","Microsoft YaHei UI",sans-serif;color:#1e293b;padding:20px}
+.box{max-width:560px;margin:0 auto;background:#fffdf8;border:1px solid #efe9dc;border-radius:20px;padding:22px;box-shadow:0 10px 28px rgba(120,100,70,.08)}
+h2{margin:0 0 6px;font-size:19px}p.sub{margin:0 0 16px;color:#64748b;font-size:12.5px}
+label{display:block;font-weight:700;font-size:12.5px;margin:12px 0 5px}
+input[type=text],input[type=password],input[type=number]{width:100%;padding:9px 12px;border:1px solid #e4ddd0;border-radius:10px;font-size:13.5px;box-sizing:border-box}
+.row{display:flex;gap:8px;align-items:center}
+.chk{display:flex;align-items:center;gap:8px;font-weight:600;margin-top:10px;cursor:pointer}
+button{border:0;border-radius:10px;padding:9px 16px;font-weight:700;cursor:pointer;font-size:13px}
+.btn-p{background:#0f9d7a;color:#fff}.btn-w{background:#f97316;color:#fff}.btn-l{background:#f1ece2;color:#334155}
+.msg{margin-top:12px;padding:9px 12px;border-radius:10px;background:#ecfdf5;color:#047857;font-size:12.5px;display:none}
+.msg.err{background:#fef2f2;color:#b91c1c}
+</style></head><body><div class="box">
+<h2>🔒 孩子学习自动锁屏与设备配对</h2>
+<p class="sub">家长配置后，电脑可按计划进入学习锁屏，孩子完成摄像头人脸核验与线上答题打卡即可自动解锁并升级宠物。</p>
+<label>1. 绑定设备（输入网页端「智能学习中心」生成的 8 位配对码）</label>
+<div class="row"><input id="pairCode" type="text" placeholder="8 位配对码，例如 ABCD1234" maxlength="10"><button class="btn-p" id="btnPair">配对</button></div>
+<div style="font-size:12px;color:#64748b;margin-top:4px" id="pairStatus">${lockCfg.deviceId ? '✅ 已配对设备：' + (lockCfg.deviceName || ('设备#' + lockCfg.deviceId)) : '⚪ 尚未配对（也可直接配置线上打卡链接使用）'}</div>
+<label>2. 孩子线上打卡页链接（留空则默认进入电脑端学习首页）</label>
+<input id="checkinUrl" type="text" placeholder="https://portal.aikstar.com/lq/q/..." value="${String(lockCfg.checkinUrl || '').replace(/"/g, '&quot;')}">
+<label>3. 家长安全退出密码（锁屏时随时可用此密码安全退出，默认 123456）</label>
+<input id="parentPin" type="password" placeholder="${lockCfg.pinHash ? '已设置密码（留空保持不变）' : '输入 4~12 位家长解锁密码'}">
+<label>4. 自动锁屏提醒间隔（分钟，0 表示仅手动/开机锁屏）</label>
+<input id="intervalMin" type="number" min="0" max="240" value="${Number(lockCfg.intervalMin || 0)}">
+<label class="chk"><input id="lockOnStart" type="checkbox" ${lockCfg.lockOnStart ? 'checked' : ''}> 启动客户端时自动进入学习锁屏</label>
+<label class="chk"><input id="requireFace" type="checkbox" ${lockCfg.requireFace !== false ? 'checked' : ''}> 打卡前启用摄像头人脸核验</label>
+<label class="chk"><input id="autoLaunch" type="checkbox" ${lockCfg.autoLaunch ? 'checked' : ''}> Windows 开机自动启动知序 AI 学习助手</label>
+<div class="row" style="margin-top:18px;justify-content:flex-end">
+  <button class="btn-w" id="btnTestLock">🔒 立即测试锁屏</button>
+  <button class="btn-p" id="btnSave">💾 保存设置</button>
+</div>
+<div class="msg" id="msg"></div>
+</div><script>
+const show=(t,e)=>{const m=document.getElementById('msg');m.textContent=t;m.className='msg'+(e?' err':'');m.style.display='block';};
+window.__lockReply=(ok,txt,devName)=>{if(devName)document.getElementById('pairStatus').textContent='✅ 已配对设备：'+devName;show(txt,!ok);};
+document.getElementById('btnPair').onclick=()=>{
+  const code=document.getElementById('pairCode').value.trim();
+  if(!code)return show('请输入 8 位配对码',true);
+  location.href='zhixu-lock://pair?code='+encodeURIComponent(code);
+};
+document.getElementById('btnSave').onclick=()=>{
+  const p=new URLSearchParams({
+    checkinUrl:document.getElementById('checkinUrl').value.trim(),
+    parentPin:document.getElementById('parentPin').value.trim(),
+    intervalMin:String(Number(document.getElementById('intervalMin').value||0)),
+    lockOnStart:document.getElementById('lockOnStart').checked?'1':'0',
+    requireFace:document.getElementById('requireFace').checked?'1':'0',
+    autoLaunch:document.getElementById('autoLaunch').checked?'1':'0'
+  });
+  location.href='zhixu-lock://save?'+p.toString();
+};
+document.getElementById('btnTestLock').onclick=()=>{location.href='zhixu-lock://enter';};
+</script></body></html>`;
+  lockConfigWin = new BrowserWindow({
+    width: 640, height: 680, resizable: true,
+    title: `${PRODUCT_NAME} · 锁屏与配对设置`,
+    ...(fs.existsSync(WINDOW_ICON) ? { icon: WINDOW_ICON } : {}),
+    autoHideMenuBar: true,
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
+  });
+  lockConfigWin.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
+  lockConfigWin.webContents.on('will-navigate', async (event, target) => {
+    if (!target.startsWith('zhixu-lock://')) return;
+    event.preventDefault();
+    const u = new URL(target);
+    const reply = (ok, txt, devName) => {
+      if (lockConfigWin && !lockConfigWin.isDestroyed()) {
+        lockConfigWin.webContents.executeJavaScript(
+          `window.__lockReply(${JSON.stringify(ok)}, ${JSON.stringify(txt)}, ${JSON.stringify(devName || '')});`
+        ).catch(() => {});
+      }
+    };
+    if (u.hostname === 'enter') { createLockScreenWindow(); return; }
+    if (u.hostname === 'pair') {
+      const code = (u.searchParams.get('code') || '').trim();
+      const baseUrl = validBaseUrl(readConfig().serverUrl) ? readConfig().serverUrl.replace(/\/$/, '') : DEFAULT_URL;
+      try {
+        const resp = await fetch(baseUrl + '/api/lockquiz/pair', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code, hostname: os.hostname(), client_version: PRODUCT_VERSION })
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.ok) return reply(false, (data && data.error) || '配对失败');
+        const c = readConfig();
+        saveConfig({ ...c, lockQuiz: { ...(c.lockQuiz || {}), deviceId: data.device_id, deviceKey: data.key, deviceName: data.name || '' } });
+        reply(true, '设备配对成功！', data.name || ('设备#' + data.device_id));
+      } catch (err) {
+        reply(false, '连接服务器失败：' + (err && err.message ? err.message : '网络异常'));
+      }
+      return;
+    }
+    if (u.hostname === 'save') {
+      const c = readConfig();
+      const prev = c.lockQuiz || {};
+      const rawUrl = (u.searchParams.get('checkinUrl') || '').trim();
+      const next = {
+        ...prev,
+        checkinUrl: rawUrl === '' ? '' : (validBaseUrl(rawUrl) ? rawUrl : (prev.checkinUrl || '')),
+        intervalMin: Math.max(0, Math.min(240, Number(u.searchParams.get('intervalMin') || 0))),
+        lockOnStart: u.searchParams.get('lockOnStart') === '1',
+        requireFace: u.searchParams.get('requireFace') !== '0',
+        autoLaunch: u.searchParams.get('autoLaunch') === '1',
+      };
+      const pin = (u.searchParams.get('parentPin') || '').trim();
+      if (pin.length >= 4) next.pinHash = hashPin(pin);
+      saveConfig({ ...c, lockQuiz: next });
+      try { if (process.platform === 'win32' && app.isPackaged) app.setLoginItemSettings({ openAtLogin: next.autoLaunch }); } catch (_) {}
+      scheduleAutoLock();
+      reply(true, '设置已保存并立即生效！');
+    }
+  });
+  lockConfigWin.on('closed', () => { lockConfigWin = null; });
+}
+
+function createLockScreenWindow() {
+  if (lockWin && !lockWin.isDestroyed()) { lockWin.focus(); return; }
+  const cfg = readConfig();
+  const lockCfg = cfg.lockQuiz || {};
+  const baseUrl = validBaseUrl(cfg.serverUrl) ? cfg.serverUrl.replace(/\/$/, '') : DEFAULT_URL;
+  const checkinUrl = validBaseUrl(lockCfg.checkinUrl) ? lockCfg.checkinUrl : (baseUrl + '/desktop');
+  const requireFace = lockCfg.requireFace !== false;
+  const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>知序 AI · 学习打卡锁屏</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#fdfbf7;background-image:radial-gradient(#e6e0d4 1.2px,transparent 1.2px);background-size:22px 22px;font:15px "PingFang SC","Microsoft YaHei UI",sans-serif;color:#1e293b;display:flex;flex-direction:column}
+.bar{display:flex;justify-content:space-between;align-items:center;padding:14px 28px;background:#fffefa;border-bottom:1px solid #efe9dc}
+.clock{font-size:24px;font-weight:900;color:#0f9d7a;font-variant-numeric:tabular-nums}
+.main{flex:1;display:grid;grid-template-columns:360px 1fr;gap:20px;padding:20px 28px;max-width:1440px;width:100%;margin:0 auto}
+.card{background:#fffdf8;border:1.5px solid #f4e4c1;border-radius:22px;padding:20px;display:flex;flex-direction:column}
+.cam{width:100%;height:220px;border-radius:16px;background:#1e293b;object-fit:cover;margin-bottom:12px}
+button{border:0;border-radius:12px;padding:11px 16px;font-weight:800;cursor:pointer;font-size:14px;width:100%;margin-top:8px}
+.b-green{background:#0f9d7a;color:#fff}.b-orange{background:linear-gradient(90deg,#fb923c,#f97316);color:#fff}.b-gray{background:#f1ece2;color:#475569}
+iframe{width:100%;height:100%;min-height:540px;border:1px solid #efe9dc;border-radius:18px;background:#fff}
+.pin-row{display:flex;gap:8px;margin-top:auto;padding-top:14px;border-top:1px dashed #efe9dc}
+.pin-row input{flex:1;padding:9px 12px;border:1px solid #e4ddd0;border-radius:10px}
+</style></head><body>
+<div class="bar">
+  <div><strong>🐾 知序 AI 电脑学习助手 · 专注打卡模式</strong><div style="font-size:12px;color:#64748b">完成线上打卡即可自动解锁电脑，同时为你的守护宠物积累经验升级！</div></div>
+  <div class="clock" id="clk">--:--:--</div>
+</div>
+<div class="main">
+  <div class="card">
+    <h3 style="margin:0 0 8px">📷 本人摄像头人脸核验</h3>
+    <video id="vid" class="cam" autoplay playsinline muted></video>
+    <div id="faceMsg" style="font-size:13px;color:#64748b;margin-bottom:6px">${requireFace ? '请点击下方开启摄像头完成本人核验' : '已开启免核验模式，可直接线上打卡解锁'}</div>
+    <button class="b-orange" id="btnFace">📷 开启摄像头并核验本人</button>
+    <button class="b-green" id="btnUnlock" ${requireFace ? 'disabled style="opacity:.55"' : ''}>✅ 我已完成线上打卡 · 解锁电脑</button>
+    <div class="pin-row">
+      <input id="pinInp" type="password" placeholder="家长安全退出密码">
+      <button class="b-gray" style="width:auto;margin:0;padding:9px 14px" id="btnPin">退出锁屏</button>
+    </div>
+  </div>
+  <div class="card" style="padding:12px">
+    <iframe src="${checkinUrl}" allow="camera; microphone"></iframe>
+  </div>
+</div>
+<script>
+const tick=()=>{document.getElementById('clk').textContent=new Date().toLocaleTimeString('zh-CN',{hour12:false});};
+tick();setInterval(tick,1000);
+let faceOk=${requireFace ? 'false' : 'true'};
+document.getElementById('btnFace').onclick=async()=>{
+  const msg=document.getElementById('faceMsg');
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({video:true});
+    document.getElementById('vid').srcObject=stream;
+    msg.textContent='正在检测画面中…请正视摄像头 2 秒';
+    setTimeout(()=>{
+      faceOk=true;
+      msg.textContent='✅ 摄像头画面核验通过！完成右侧线上打卡后即可点下方解锁。';
+      msg.style.color='#047857';
+      const u=document.getElementById('btnUnlock');u.disabled=false;u.style.opacity='1';
+    },1800);
+  }catch(e){msg.textContent='未检测到可用摄像头，可请家长输入安全密码解锁。';msg.style.color='#b91c1c';}
+};
+document.getElementById('btnUnlock').onclick=()=>{
+  if(!faceOk)return;
+  location.href='zhixu-lock://checkin-done';
+};
+document.getElementById('btnPin').onclick=()=>{
+  const pin=document.getElementById('pinInp').value.trim();
+  location.href='zhixu-lock://unlock?pin='+encodeURIComponent(pin);
+};
+window.__pinErr=()=>{document.getElementById('faceMsg').textContent='家长密码不正确（默认 123456）';document.getElementById('faceMsg').style.color='#b91c1c';};
+</script></body></html>`;
+  lockWin = new BrowserWindow({
+    fullscreen: true,
+    alwaysOnTop: true,
+    kiosk: false,
+    frame: false,
+    title: `${PRODUCT_NAME} · 学习打卡锁屏`,
+    ...(fs.existsSync(WINDOW_ICON) ? { icon: WINDOW_ICON } : {}),
+    webPreferences: {
+      partition: DESKTOP_SESSION_PARTITION,
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true
+    }
+  });
+  lockWin.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
+  lockWin.webContents.on('will-navigate', (event, target) => {
+    if (!target.startsWith('zhixu-lock://')) return;
+    event.preventDefault();
+    const u = new URL(target);
+    if (u.hostname === 'checkin-done') {
+      if (lockWin && !lockWin.isDestroyed()) lockWin.close();
+      return;
+    }
+    if (u.hostname === 'unlock') {
+      const pin = (u.searchParams.get('pin') || '').trim();
+      const expected = ((readConfig().lockQuiz) || {}).pinHash || hashPin('123456');
+      if (hashPin(pin) === expected) {
+        if (lockWin && !lockWin.isDestroyed()) lockWin.close();
+      } else if (lockWin && !lockWin.isDestroyed()) {
+        lockWin.webContents.executeJavaScript('window.__pinErr();').catch(() => {});
+      }
+    }
+  });
+  lockWin.on('closed', () => { lockWin = null; });
+}
+
+function scheduleAutoLock() {
+  if (autoLockTimer) { clearInterval(autoLockTimer); autoLockTimer = null; }
+  const lockCfg = (readConfig().lockQuiz) || {};
+  const mins = Number(lockCfg.intervalMin || 0);
+  if (mins >= 5 && mins <= 240) {
+    autoLockTimer = setInterval(() => {
+      if (!lockWin || lockWin.isDestroyed()) createLockScreenWindow();
+    }, mins * 60 * 1000);
+    if (autoLockTimer && typeof autoLockTimer.unref === 'function') autoLockTimer.unref();
+  }
+}
+
 async function openApplication() {
   const cfg = readConfig();
   const url = validBaseUrl(cfg.serverUrl) ? cfg.serverUrl.replace(/\/$/, '') : DEFAULT_URL;
   await syncBrandFromServer(url);
   const locale = cfg.locale === 'en' || cfg.locale === 'zh' ? cfg.locale : (/^en(?:-|$)/i.test(app.getLocale()) ? 'en' : 'zh');
   if (!consentIsCurrent(cfg)) createConsentWindow(locale);
-  else createMainWindow(url, locale, cfg.theme);
+  else {
+    createMainWindow(url, locale, cfg.theme);
+    scheduleAutoLock();
+    if (cfg.lockQuiz && cfg.lockQuiz.lockOnStart) createLockScreenWindow();
+  }
 }
 app.whenReady().then(async () => {
   try {

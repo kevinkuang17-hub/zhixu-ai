@@ -88,6 +88,16 @@
 .cpg-cat-pill{display:inline-flex;align-items:center;gap:5px;padding:6px 13px;border-radius:9999px;font-size:12px;font-weight:700;background:#fff;border:1px solid #eee6d8;color:#475569;cursor:pointer;transition:.15s}
 .cpg-cat-pill:hover{border-color:#fdba74;color:#c2410c}
 .cpg-cat-pill.active{background:#fef3c7;border-color:#fcd34d;color:#b45309}
+.cpg-cat-pill.blind{background:linear-gradient(90deg,#9333ea,#a855f7);border-color:transparent;color:#fff}
+.cpg-cat-pill.blind:hover{filter:brightness(1.06);color:#fff}
+.cpg-blind-banner{display:none;align-items:center;justify-content:space-between;gap:10px;padding:8px 14px;border-radius:12px;background:#faf5ff;border:1px solid #e9d5ff;color:#6b21a8;font-size:12px;margin-bottom:12px}
+.cpg-blind-banner.show{display:flex}
+.cpg-blind-card{border:1.5px solid #e9d5ff;border-radius:18px;overflow:hidden;cursor:pointer;background:#fff;transition:.16s;display:flex;flex-direction:column}
+.cpg-blind-card:hover{border-color:#a855f7;transform:translateY(-2px);box-shadow:0 8px 18px rgba(147,51,234,.14)}
+.cpg-blind-art{height:142px;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;color:#fff;font-weight:900}
+.cpg-blind-art img{max-width:104px;max-height:104px;object-fit:contain;filter:brightness(0) invert(1) opacity(.35)}
+.cpg-blind-q{position:absolute;font-size:38px;font-weight:900;text-shadow:0 3px 10px rgba(0,0,0,.28)}
+.cpg-blind-lock{position:absolute;top:8px;right:8px;background:rgba(15,23,42,.62);color:#fff;font-size:10px;padding:2px 8px;border-radius:9999px;font-weight:700}
 .cpg-pet-pick-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;max-height:400px;overflow-y:auto;padding:2px 4px 4px 2px}
 .cpg-pet-pick{border:1.5px solid #e6f4ea;border-radius:18px;overflow:hidden;cursor:pointer;background:#fff;transition:.16s;display:flex;flex-direction:column}
 .cpg-pet-pick:hover{border-color:#fb923c;transform:translateY(-2px);box-shadow:0 8px 18px rgba(15,23,42,.06)}
@@ -1045,13 +1055,28 @@
     <input type="hidden" id="petPickCode">
     <div>
       <div class="cpg-cat-pills">
+        <button type="button" class="cpg-cat-pill blind" onclick="cpgFilterPetModal('blind', this)">🎁 盲盒/隐藏款 (4)</button>
         <button type="button" class="cpg-cat-pill active" onclick="cpgFilterPetModal('all', this)">✨ 全部宠物 ({{ pet_catalog|length }})</button>
         <button type="button" class="cpg-cat-pill" onclick="cpgFilterPetModal('myth', this)">🐉 国风神兽 ({{ pet_catalog|selectattr('group_key','equalto','myth')|list|length }})</button>
         <button type="button" class="cpg-cat-pill" onclick="cpgFilterPetModal('forest', this)">🌲 绿野部落 ({{ pet_catalog|selectattr('group_key','equalto','forest')|list|length }})</button>
         <button type="button" class="cpg-cat-pill" onclick="cpgFilterPetModal('dog', this)">🐶 萌犬天团 ({{ pet_catalog|selectattr('group_key','equalto','dog')|list|length }})</button>
         <button type="button" class="cpg-cat-pill" onclick="cpgFilterPetModal('cat', this)">🐱 软萌喵星 ({{ pet_catalog|selectattr('group_key','equalto','cat')|list|length }})</button>
       </div>
+      <div class="cpg-blind-banner" id="cpgBlindBanner">
+        <span>✨ <b>盲盒隐藏宠物</b>：点击任意神秘盲盒即可随机抽取「国风限定神兽」陪伴成长！</span>
+        <button type="button" class="btn btn-sm text-white fw-bold rounded-pill px-3" style="background:linear-gradient(90deg,#9333ea,#ec4899)" onclick="cpgDrawBlindBox()">🎁 立即抽盲盒</button>
+      </div>
       <div class="cpg-pet-pick-grid" id="petPickGrid">
+        {% for bcode, btitle, bbg in [('azure','苍穹神秘萌宠','linear-gradient(135deg,#0d9488,#0f766e)'),('whitetiger','仙林神秘萌宠','linear-gradient(135deg,#65a30d,#15803d)'),('vermilion','双辉神秘萌宠','linear-gradient(135deg,#f59e0b,#ea580c)'),('pixiu','祥瑞神秘萌宠','linear-gradient(135deg,#7c3aed,#db2777)')] %}
+          <div class="cpg-blind-card d-none" data-blind="1" data-code="{{ bcode }}" onclick="cpgDrawBlindBox('{{ bcode }}')">
+            <div class="cpg-blind-art" style="background:{{ bbg }}">
+              <span class="cpg-blind-lock">🔒 盲盒宠物</span>
+              <img src="/static/pets/{{ bcode }}/lv8.webp" alt="神秘萌宠" loading="lazy">
+              <span class="cpg-blind-q">?</span>
+            </div>
+            <div class="cpg-pet-pick-name">{{ btitle }}</div>
+          </div>
+        {% endfor %}
         {% for sp in pet_catalog %}
           <div class="cpg-pet-pick" data-code="{{ sp.code }}" data-name="{{ sp.name }}" data-group="{{ sp.group_key }}" data-group-label="{{ sp.group_label }}" onclick="cpgSelectPetCard(this)">
             <div class="cpg-pet-pick-imgbox">
@@ -1675,9 +1700,29 @@ function cpgSelectPetCard(el) {
 function cpgFilterPetModal(groupKey, btn) {
   btn.parentElement.querySelectorAll('.cpg-cat-pill').forEach(x => x.classList.remove('active'));
   btn.classList.add('active');
-  document.querySelectorAll('#petPickGrid .cpg-pet-pick').forEach(el => {
-    el.style.display = (groupKey === 'all' || el.dataset.group === groupKey) ? '' : 'none';
+  const isBlind = groupKey === 'blind';
+  document.getElementById('cpgBlindBanner')?.classList.toggle('show', isBlind);
+  document.querySelectorAll('#petPickGrid .cpg-blind-card').forEach(el => {
+    el.classList.toggle('d-none', !isBlind);
   });
+  document.querySelectorAll('#petPickGrid .cpg-pet-pick').forEach(el => {
+    el.style.display = (!isBlind && (groupKey === 'all' || el.dataset.group === groupKey)) ? '' : 'none';
+  });
+}
+
+function cpgDrawBlindBox(forcedCode) {
+  const pool = [
+    { code: 'azure', name: '青龙', label: '🎁 盲盒限定 · 苍穹神兽' },
+    { code: 'whitetiger', name: '白虎', label: '🎁 盲盒限定 · 仙林瑞兽' },
+    { code: 'vermilion', name: '朱雀', label: '🎁 盲盒限定 · 双辉祥瑞' },
+    { code: 'pixiu', name: '貔貅', label: '🎁 盲盒限定 · 招财灵兽' }
+  ];
+  const pick = forcedCode ? (pool.find(x => x.code === forcedCode) || pool[0]) : pool[Math.floor(Math.random() * pool.length)];
+  document.getElementById('petPickCode').value = pick.code;
+  document.getElementById('petPickCustomName').value = pick.name;
+  cpgRenderPetPreview(pick.code, pick.name, pick.label);
+  cpgBeep(true);
+  cpgToast('🎉 盲盒开启成功！抽中隐藏神兽「' + pick.name + '」', false);
 }
 
 function cpgSubmitPetPick() {
