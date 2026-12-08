@@ -16,6 +16,14 @@
   "build": {
     "appId": "cc.zhixu.ai",
     "productName": "知序 AI 电脑学习助手",
+    "protocols": [
+      {
+        "name": "Zhixu AI Protocol",
+        "schemes": [
+          "zhixuai"
+        ]
+      }
+    ],
     "directories": {
       "output": "dist",
       "buildResources": "build"

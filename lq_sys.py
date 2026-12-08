@@ -8135,6 +8135,8 @@ def desktop_home():
         if current_user.role in ('teacher', 'school_admin', 'admin'):
             add_card('教师工作台', '进入备课、作业与教学数据工作区。',
                      'zhixu_teacher_workbench', 'bi-mortarboard-fill')
+            add_card('AI 班级宠物中心', '26 种 8 阶守护宠物、小组/座次/班干部与班务大屏。',
+                     'zhixu_class_pets', 'bi-heart-pulse-fill')
             if current_user.role == 'admin':
                 schools = ZhixuSchool.query.filter_by(status='active').order_by(ZhixuSchool.name).all()
             else:
@@ -8152,14 +8154,18 @@ def desktop_home():
                              '进入有权限的班级宠物管理与正向鼓励活动。',
                              'school_pets', 'bi-stars', school_id=school.id)
         if current_user.has_perm('lockquiz.view'):
-            add_card('电脑学习助手管理', '查看已配对电脑、打卡状态与学习设置。',
+            add_card('电脑学习助手管理', '查看已配对电脑、打卡开锁状态与学习设置。',
                      'lq_home', 'bi-pc-display')
+            add_card('家庭打卡宠物', '查看孩子电脑端打卡宠物升级、成长日历与小卖部。',
+                     'lqf_pet', 'bi-emoji-smile')
         if current_user.role == 'admin':
             add_card('系统管理中心', '查看系统运行、安全、版本与发布管理。',
                      'admin_system_center', 'bi-shield-check')
         if not cards:
             add_card('应用门户', '查看当前账号已开通的应用。',
                      'app_portal', 'bi-grid-1x2-fill')
+    add_card('客户端下载与更新', '在客户端内直接下载最新 Windows 安装包与浏览器扩展。',
+             'zhixu_downloads_center', 'bi-cloud-arrow-down-fill')
 
     return render_template('desktop_home.html', brand=get_brand(),
                            cards=cards, notices=notices,

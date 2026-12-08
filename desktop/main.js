@@ -1,4 +1,4 @@
-const { app, BrowserWindow, shell, dialog } = require('electron');
+const { app, BrowserWindow, shell, dialog, Menu } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const path = require('path');
 const fs = require('fs');
@@ -29,6 +29,11 @@ let win = null;
 
 app.setName(PRODUCT_NAME);
 if (process.platform === 'win32') app.setAppUserModelId('cc.zhixu.ai');
+try {
+  if (!app.isDefaultProtocolClient('zhixuai')) {
+    app.setAsDefaultProtocolClient('zhixuai');
+  }
+} catch (_) {}
 
 function configPath() {
   return path.join(app.getPath('userData'), 'config.json');
@@ -100,6 +105,103 @@ function desktopHomeUrl(baseUrl) {
   }
 }
 
+function buildDesktopMenu(baseUrl) {
+  const origin = validBaseUrl(baseUrl) ? baseUrl.replace(/\/$/, '') : DEFAULT_URL;
+  const openInApp = (subPath) => {
+    if (win && !win.isDestroyed()) win.loadURL(origin + subPath);
+  };
+  const template = [
+    {
+      label: PRODUCT_NAME,
+      submenu: [
+        { label: '返回桌面首页', click: () => openInApp('/desktop') },
+        { label: '客户端下载中心', click: () => openInApp('/downloads') },
+        { type: 'separator' },
+        {
+          label: '检查客户端更新',
+          click: () => {
+            if (!app.isPackaged || process.platform !== 'win32') {
+              dialog.showMessageBox(win || undefined, {
+                type: 'info',
+                title: PRODUCT_NAME,
+                message: `当前版本 V${PRODUCT_VERSION}`,
+                detail: '可在「客户端下载中心」查看并下载最新官方安装包。'
+              }).catch(() => {});
+              return;
+            }
+            autoUpdater.checkForUpdates().catch(() => {
+              dialog.showMessageBox(win || undefined, {
+                type: 'info',
+                title: PRODUCT_NAME,
+                message: `当前版本 V${PRODUCT_VERSION}`,
+                detail: '暂未检测到更新，您也可以在「客户端下载中心」手动下载最新安装包。'
+              }).catch(() => {});
+            });
+          }
+        },
+        { type: 'separator' },
+        { role: 'reload', label: '刷新页面' },
+        { role: 'quit', label: '退出' }
+      ]
+    },
+    {
+      label: '协议与帮助',
+      submenu: [
+        { label: '《用户协议》', click: () => shell.openExternal(TERMS_URL) },
+        { label: '《隐私政策》', click: () => shell.openExternal(PRIVACY_URL) },
+        { type: 'separator' },
+        {
+          label: '关于 ' + PRODUCT_NAME,
+          click: () => {
+            dialog.showMessageBox(win || undefined, {
+              type: 'info',
+              title: '关于 ' + PRODUCT_NAME,
+              message: `${PRODUCT_NAME} V${PRODUCT_VERSION}`,
+              detail: `协议版本：${TERMS_VERSION}\n自定义协议：zhixuai://\n官方地址：${origin}`
+            }).catch(() => {});
+          }
+        }
+      ]
+    }
+  ];
+  try {
+    Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+  } catch (_) {}
+}
+
+function attachInAppDownloadHandler(targetWin) {
+  const ses = targetWin.webContents.session;
+  if (ses._zhixuDownloadAttached) return;
+  ses._zhixuDownloadAttached = true;
+  ses.on('will-download', (_event, item) => {
+    const fileName = item.getFilename() || 'zhixu-download';
+    item.on('updated', (_e, state) => {
+      if (state === 'progressing' && !targetWin.isDestroyed()) {
+        const total = item.getTotalBytes();
+        if (total > 0) targetWin.setProgressBar(Math.min(1, item.getReceivedBytes() / total));
+      }
+    });
+    item.once('done', (_e, state) => {
+      if (!targetWin.isDestroyed()) targetWin.setProgressBar(-1);
+      if (state === 'completed') {
+        const savedPath = item.getSavePath();
+        dialog.showMessageBox(targetWin.isDestroyed() ? undefined : targetWin, {
+          type: 'info',
+          title: '下载完成',
+          message: `${fileName} 已下载完成`,
+          detail: savedPath ? `保存位置：${savedPath}` : '',
+          buttons: ['打开所在文件夹', '好的'],
+          defaultId: 0,
+          cancelId: 1,
+          noLink: true
+        }).then((res) => {
+          if (res.response === 0 && savedPath) shell.showItemInFolder(savedPath);
+        }).catch(() => {});
+      }
+    });
+  });
+}
+
 function createMainWindow(url, locale = 'zh', theme = 'blue') {
   theme = validTheme(theme);
   const windowIcon = fs.existsSync(WINDOW_ICON) ? WINDOW_ICON : undefined;
@@ -107,8 +209,8 @@ function createMainWindow(url, locale = 'zh', theme = 'blue') {
     width: 1440, height: 920, minWidth: 1024, minHeight: 680,
     title: `${PRODUCT_NAME} · V${PRODUCT_VERSION}`,
     ...(windowIcon ? { icon: windowIcon } : {}),
-    backgroundColor: '#f7f9fc',
-    autoHideMenuBar: true,
+    backgroundColor: '#fdfbf7',
+    autoHideMenuBar: false,
     webPreferences: {
       partition: DESKTOP_SESSION_PARTITION,
       contextIsolation: true,
@@ -117,6 +219,8 @@ function createMainWindow(url, locale = 'zh', theme = 'blue') {
       preload: path.join(__dirname, 'preload.js')
     }
   });
+  buildDesktopMenu(url);
+  attachInAppDownloadHandler(win);
   const cookies = win.webContents.session.cookies;
   Promise.all([
     cookies.set({ url, name: 'zhixu_locale', value: locale === 'en' ? 'en' : 'zh', path: '/', secure: url.startsWith('https://'), sameSite: 'lax' }),
@@ -162,11 +266,11 @@ function createConsentWindow(locale = 'zh') {
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>欢迎使用知序 AI</title>
 <style>
-:root{--page-bg:linear-gradient(135deg,#edf4ff,#f8fbff);--card-bg:#fff;--ink:#172033;--muted:#64748b;--line:#e5eaf3;--notice-bg:#eff6ff;--notice-line:#dbeafe;--primary:#2563eb}
-:root[data-consent-theme="eye"]{--page-bg:#e8efe5;--card-bg:#f8faf5;--ink:#29392e;--muted:#526657;--line:#d5dfd0;--notice-bg:#e4eee2;--notice-line:#c5d8c2;--primary:#47765a}
-:root[data-consent-theme="dark"]{--page-bg:#111827;--card-bg:#1f2937;--ink:#e5edf7;--muted:#bac7d8;--line:#334155;--notice-bg:#172b45;--notice-line:#29496d}
-*{box-sizing:border-box}body{margin:0;background:var(--page-bg);font:15px -apple-system,BlinkMacSystemFont,"Microsoft YaHei",sans-serif;color:var(--ink);padding:28px}
-main{max-width:700px;margin:0 auto;background:var(--card-bg);border:1px solid var(--line);border-radius:22px;padding:30px;box-shadow:0 18px 55px #1e3a8a16}
+:root{--page-bg:#fdfbf7;--card-bg:#fffdf8;--ink:#1e293b;--muted:#64748b;--line:#efe9dc;--notice-bg:#fff7ed;--notice-line:#fed7aa;--primary:#0f9d7a}
+:root[data-consent-theme="eye"]{--page-bg:#f4f8f2;--card-bg:#fbfdf9;--ink:#29392e;--muted:#526657;--line:#dce6d7;--notice-bg:#ecfdf5;--notice-line:#bbf7d0;--primary:#0f9d7a}
+:root[data-consent-theme="dark"]{--page-bg:#111827;--card-bg:#1f2937;--ink:#e5edf7;--muted:#bac7d8;--line:#334155;--notice-bg:#172b45;--notice-line:#29496d;--primary:#10b981}
+*{box-sizing:border-box}body{margin:0;background:var(--page-bg);background-image:radial-gradient(rgba(180,165,140,.24) 1.15px,transparent 1.15px);background-size:22px 22px;font:15px "PingFang SC","Microsoft YaHei UI",-apple-system,BlinkMacSystemFont,sans-serif;color:var(--ink);padding:28px}
+main{max-width:700px;margin:0 auto;background:var(--card-bg);border:1px solid var(--line);border-radius:24px;padding:30px;box-shadow:0 14px 40px rgba(120,100,70,.08)}
 .brand{display:flex;align-items:center;gap:14px;margin-bottom:20px;flex-wrap:wrap}.locale,.theme{margin-left:auto;font-size:12px;color:var(--muted);white-space:nowrap}.locale select,.theme select{border:1px solid var(--line);border-radius:8px;padding:7px;background:var(--card-bg);color:var(--ink)}.brand img,.brand-fallback{width:62px;height:62px}.brand-fallback{display:grid;place-items:center;border-radius:16px;background:var(--primary);color:#fff;font-size:30px;font-weight:800}.brand h1{font-size:25px;margin:0}.sub{color:var(--muted);margin-top:4px}
 h2{font-size:18px;margin:22px 0 8px}.intro{color:var(--muted);line-height:1.75}
 .notice{background:var(--notice-bg);border:1px solid var(--notice-line);border-radius:12px;padding:13px 15px;line-height:1.7;margin:16px 0}
