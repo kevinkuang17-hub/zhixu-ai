@@ -108,6 +108,46 @@ class ClassPetsPhase1Tests(unittest.TestCase):
         ):
             self.assertIn(token, html)
 
+    def test_phase3_toolkit_and_bigscreen_6_themes(self):
+        models_src = (ROOT / "lq_models.py").read_text(encoding="utf-8")
+        self.assertIn("class ZhixuClassBoardConfig(db.Model):", models_src)
+
+        app_src = (ROOT / "lq_app.py").read_text(encoding="utf-8")
+        start = app_src.index("def zhixu_class_pets():")
+        end = app_src.index("def zhixu_downloads():", start)
+        block = app_src[start:end]
+        for token in (
+            "if act == 'board_save':",
+            "if act == 'class_all_points':",
+            "('indigo', 'ocean', 'forest', 'plum', 'warm', 'slate')",
+            "board_config=board_config",
+        ):
+            self.assertIn(token, block)
+
+        html = (ROOT / "templates" / "zhixu" / "class_pets.html").read_text(encoding="utf-8")
+        for token in (
+            "课堂互动工具",
+            "宠物PK",
+            "随机点名",
+            "课堂倒计时",
+            "抽奖扭蛋机",
+            "早读大挑战",
+            "自习静音挑战",
+            "班务大屏",
+            "监考大屏",
+            "班务设置",
+            "今日课表",
+            "今日作业",
+            "今日值日",
+            "今日榜样",
+            "班级喊话",
+            "全员评分",
+            "modalToolkit",
+            "modalBoardSettings",
+            "modalBsZoom",
+        ):
+            self.assertIn(token, html)
+
 
 if __name__ == "__main__":
     unittest.main()

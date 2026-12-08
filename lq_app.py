@@ -19019,6 +19019,55 @@ def zhixu_class_pets():
                     raise ValueError('规则不存在')
                 db.session.delete(rl); db.session.commit()
                 return jsonify(ok=True, msg='评价规则已删除')
+            if act == 'board_save':
+                cls = owned_class(d.get('class_id'))
+                theme = str(d.get('theme') or 'indigo').strip().lower()
+                if theme not in ('indigo', 'ocean', 'forest', 'plum', 'warm', 'slate'):
+                    theme = 'indigo'
+                rec = ZhixuClassBoardConfig.query.filter_by(owner_id=owner_id, class_id=cls.id).first()
+                if rec is None:
+                    rec = ZhixuClassBoardConfig(owner_id=owner_id, class_id=cls.id)
+                    db.session.add(rec)
+                rec.theme = theme
+                if 'shoutout' in d:
+                    rec.shoutout = str(d.get('shoutout') or '').strip()[:240]
+                if 'timetable_text' in d:
+                    rec.timetable_text = str(d.get('timetable_text') or '').strip()[:2000]
+                if 'homework_text' in d:
+                    rec.homework_text = str(d.get('homework_text') or '').strip()[:3000]
+                if 'duty_text' in d:
+                    rec.duty_text = str(d.get('duty_text') or '').strip()[:1500]
+                if 'exam_title' in d:
+                    rec.exam_title = str(d.get('exam_title') or '').strip()[:120]
+                if 'exam_notice' in d:
+                    rec.exam_notice = str(d.get('exam_notice') or '').strip()[:300]
+                if 'model_student_ids' in d:
+                    valid_ids = {x.id for x in ZhixuStudent.query.filter_by(owner_id=owner_id, class_id=cls.id).all()}
+                    raw_ids = d.get('model_student_ids') or []
+                    clean_ids = list(dict.fromkeys(int(x) for x in raw_ids if str(x).isdigit() and int(x) in valid_ids))[:6]
+                    rec.model_student_ids_json = json.dumps(clean_ids)
+                rec.updated_at = get_local_now()
+                db.session.commit()
+                return jsonify(ok=True, msg='班务大屏设置已保存')
+            if act == 'class_all_points':
+                cls = owned_class(d.get('class_id'))
+                delta = int(d.get('delta') or 0)
+                title = str(d.get('title') or '').strip()[:100] or ('全班集体' + ('表扬' if delta > 0 else '提醒'))
+                if delta == 0 or abs(delta) > 50:
+                    raise ValueError('全员评分范围为 -50 至 50，且不能为 0')
+                rows = ZhixuStudent.query.filter_by(owner_id=owner_id, class_id=cls.id).filter(~ZhixuStudent.name.like('（已移除）%')).all()
+                if not rows:
+                    raise ValueError('本班暂无学生')
+                if any(int(x.points or 0) + delta < 0 for x in rows):
+                    raise ValueError('部分学生积分不足，本次全员扣分未执行')
+                for stu in rows:
+                    stu.points = int(stu.points or 0) + delta
+                    ev = ZhixuEvaluation(owner_id=owner_id, class_id=cls.id, student_id=stu.id, title=title, note='全员评分', delta=delta, created_by_id=owner_id)
+                    db.session.add(ev); db.session.flush()
+                    lg = ZhixuPointLedger(owner_id=owner_id, class_id=cls.id, student_id=stu.id, delta=delta, balance_after=stu.points, kind='class_all', note=title, ref_id=ev.id, created_by_id=owner_id)
+                    db.session.add(lg); db.session.flush(); ev.ledger_id = lg.id
+                db.session.commit()
+                return jsonify(ok=True, msg='已为全班 %d 名学生完成全员评分（%+d 分）' % (len(rows), delta))
             raise ValueError('暂不支持该操作')
         except (ValueError, TypeError) as e:
             db.session.rollback()
@@ -19198,6 +19247,36 @@ def zhixu_class_pets():
                 'seats': {k: int(v) for k, v in loaded_seats.items() if str(v).isdigit() and int(v) in student_map},
             }
 
+    board_config = {
+        'theme': 'indigo',
+        'shoutout': '认真听讲，积极思考，每天进步一点点！',
+        'timetable_text': '1. 语文 08:00-08:40\n2. 数学 08:50-09:30\n3. 英语 09:50-10:30\n4. 科学 10:40-11:20',
+        'homework_text': '语文：朗读课文第 5 课并背诵第 2 段\n数学：练习册 P24-P25\n英语：听读 Unit 3 单词 10 分钟',
+        'duty_text': '黑板擦拭 · 地面清扫 · 图书角整理 · 门窗检查',
+        'model_student_ids': [],
+        'model_students': [],
+        'exam_title': '课堂随堂检测',
+        'exam_notice': '请保持安静，独立完成试卷；桌面仅留文具，检查姓名与学号。',
+    }
+    if selected:
+        bc_row = ZhixuClassBoardConfig.query.filter_by(owner_id=owner_id, class_id=selected.id).first()
+        if bc_row:
+            try:
+                m_ids = [int(x) for x in (json.loads(bc_row.model_student_ids_json or '[]') or []) if int(x) in student_map]
+            except (TypeError, ValueError):
+                m_ids = []
+            board_config = {
+                'theme': bc_row.theme or 'indigo',
+                'shoutout': bc_row.shoutout or '',
+                'timetable_text': bc_row.timetable_text or '',
+                'homework_text': bc_row.homework_text or '',
+                'duty_text': bc_row.duty_text or '',
+                'model_student_ids': m_ids,
+                'model_students': [student_map[mid] for mid in m_ids],
+                'exam_title': bc_row.exam_title or '课堂随堂检测',
+                'exam_notice': bc_row.exam_notice or '请保持安静，独立完成试卷。',
+            }
+
     return render_template(
         'zhixu/class_pets.html',
         classes=classes, selected=selected, students=students, student_map=student_map,
@@ -19207,6 +19286,7 @@ def zhixu_class_pets():
         total_points=total_points, adopted_count=adopted_count,
         class_groups=class_groups, class_rules=class_rules,
         cadre_catalog=cadre_catalog, cadre_map=cadre_map, seat_plan=seat_plan,
+        board_config=board_config,
         sort_by=sort_by, rank_range=rank_range, rank_mode=rank_mode,
         tab=request.args.get('tab') or 'students',
         shop_tab=request.args.get('shop_tab') or 'shelf',

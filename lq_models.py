@@ -1425,6 +1425,22 @@ class ZhixuClassSeatPlan(db.Model):
     updated_at = db.Column(db.DateTime, default=local_now)
 
 
+class ZhixuClassBoardConfig(db.Model):
+    __tablename__ = 'zhixu_class_board_config'
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, index=True, nullable=False)
+    class_id = db.Column(db.Integer, db.ForeignKey('zhixu_class.id'), index=True, nullable=False, unique=True)
+    theme = db.Column(db.String(20), default='indigo', nullable=False)
+    shoutout = db.Column(db.String(240), default='')
+    timetable_text = db.Column(db.Text, default='')
+    homework_text = db.Column(db.Text, default='')
+    duty_text = db.Column(db.Text, default='')
+    model_student_ids_json = db.Column(db.Text, default='[]')
+    exam_title = db.Column(db.String(120), default='')
+    exam_notice = db.Column(db.String(300), default='')
+    updated_at = db.Column(db.DateTime, default=local_now)
+
+
 # ═══════ 知序 AI · 教师教案库 ═══════
 class TeacherLessonPlan(db.Model):
     """Teacher-owned lesson plan content and review status, persisted in MySQL."""

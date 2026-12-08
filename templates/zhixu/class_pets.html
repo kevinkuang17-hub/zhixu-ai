@@ -111,10 +111,24 @@
 .cpg-toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 .cpg-toast.err{background:#dc2626}
 
-/* Fullscreen Class Screen overlay */
-.cpg-bigscreen{position:fixed;inset:0;z-index:1600;display:none;flex-direction:column;background:linear-gradient(135deg,#1e1b4b,#312e81 48%,#0f172a);color:#fff;padding:24px 32px;overflow-y:auto}
+/* Fullscreen Class Screen overlay (6 Themes + Exam Mode) */
+.cpg-bigscreen{position:fixed;inset:0;z-index:1600;display:none;flex-direction:column;background:linear-gradient(135deg,#1e1b4b,#312e81 48%,#0f172a);color:#fff;padding:20px 28px;overflow-y:auto;transition:background .3s ease}
 .cpg-bigscreen.show{display:flex}
-.cpg-bs-card{background:rgba(255,255,255,.1);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.16);border-radius:20px;padding:18px}
+.cpg-bigscreen[data-theme="indigo"]{background:linear-gradient(135deg,#1e1b4b,#3730a3 48%,#0f172a)}
+.cpg-bigscreen[data-theme="ocean"]{background:linear-gradient(135deg,#0c4a6e,#0369a1 48%,#0f172a)}
+.cpg-bigscreen[data-theme="forest"]{background:linear-gradient(135deg,#064e3b,#047857 48%,#052e16)}
+.cpg-bigscreen[data-theme="plum"]{background:linear-gradient(135deg,#4a044e,#7e22ce 48%,#1e1b4b)}
+.cpg-bigscreen[data-theme="warm"]{background:linear-gradient(135deg,#7c2d12,#c2410c 48%,#451a03)}
+.cpg-bigscreen[data-theme="slate"]{background:linear-gradient(135deg,#1e293b,#334155 48%,#0f172a)}
+.cpg-bs-card{background:rgba(255,255,255,.11);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.18);border-radius:20px;padding:16px 18px}
+.cpg-bs-theme-dot{width:22px;height:22px;border-radius:9999px;border:2px solid rgba(255,255,255,.55);cursor:pointer;padding:0;transition:.15s}
+.cpg-bs-theme-dot.active{border-color:#fff;transform:scale(1.18);box-shadow:0 0 0 3px rgba(255,255,255,.28)}
+.cpg-bs-pre{white-space:pre-wrap;line-height:1.8;font-size:15px}
+.cpg-tk-stage{min-height:220px;border-radius:18px;background:linear-gradient(135deg,#f8fafc,#eef2ff);border:1px solid #e2e8f0;padding:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.cpg-tk-big{font-size:56px;font-weight:900;letter-spacing:2px;color:#1e293b;font-variant-numeric:tabular-nums}
+.cpg-pk-arena{display:grid;grid-template-columns:1fr auto 1fr;gap:14px;align-items:center;width:100%}
+.cpg-pk-side{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:14px;text-align:center}
+.cpg-vs-badge{width:46px;height:46px;border-radius:9999px;background:linear-gradient(135deg,#f97316,#e11d48);color:#fff;font-weight:900;display:grid;place-items:center;font-size:16px;box-shadow:0 6px 16px rgba(225,29,72,.32)}
 
 /* Phase 2: Groups, Seats, Cadres, Certificate */
 .cpg-podium-banner{background:linear-gradient(90deg,#e0e7ff,#eef2ff,#e0e7ff);border:1px solid #c7d2fe;color:#3730a3;border-radius:14px;padding:8px 18px;text-align:center;font-weight:800;font-size:13px;max-width:340px;margin:0 auto 14px}
@@ -160,6 +174,8 @@
           <button type="button" class="cpg-seg-btn" id="btnModeFast" onclick="cpgSetMode('fast')">⚡ 课堂极速评价 <span class="cpg-new-tag">NEW</span></button>
         </div>
         <button type="button" class="cpg-screen-btn" onclick="cpgToggleBigScreen(true)">▣ 班务大屏</button>
+        <button type="button" class="cpg-tool-btn" style="background:#fff7ed;border-color:#fed7aa;color:#c2410c" onclick="cpgOpenToolkit('roll')">🎲 课堂互动工具</button>
+        <button type="button" class="cpg-tool-btn" style="background:#fef2f2;border-color:#fecaca;color:#be123c" onclick="cpgOpenToolkit('pk')">⚔ 宠物PK</button>
         {% endif %}
 
         <div class="ms-auto d-flex flex-wrap align-items-center gap-2">
@@ -673,56 +689,121 @@
     <button type="button" class="btn btn-sm btn-outline-light rounded-pill px-2" onclick="cpgToggleBatchMode()">退出</button>
   </div>
 
-  {# ── 班务大屏实时预览层 ── #}
+  {# ── 班务大屏 / 监考大屏（6 套主题 + 课表/作业/值日/榜样/喊话/全员评分）── #}
   {% if selected %}
-  <div class="cpg-bigscreen" id="cpgBigScreen">
-    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
-      <div>
-        <div class="small text-white-50">ZHIXU AI · CLASS BIG SCREEN</div>
-        <h2 class="fw-bold mb-0">{{ selected.name }} · 班务与宠物成长大屏</h2>
+  <div class="cpg-bigscreen" id="cpgBigScreen" data-theme="{{ board_config.theme }}">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <div>
+          <div class="small text-white-50">ZHIXU AI · CLASS BIG SCREEN</div>
+          <h3 class="fw-bold mb-0">{{ selected.name }}</h3>
+        </div>
+        <div class="btn-group ms-2" role="group">
+          <button type="button" class="btn btn-sm btn-light fw-bold" id="bsBtnNormal" onclick="cpgSetBsMode('board')">班务大屏</button>
+          <button type="button" class="btn btn-sm btn-outline-light fw-bold" id="bsBtnExam" onclick="cpgSetBsMode('exam')">监考大屏</button>
+        </div>
       </div>
-      <div class="d-flex align-items-center gap-3">
-        <div class="fs-4 fw-bold" id="cpgBsClock">--:--:--</div>
-        <button type="button" class="btn btn-light rounded-pill px-3 fw-bold" onclick="cpgToggleBigScreen(false)">← 退出大屏</button>
+
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <div class="d-inline-flex align-items-center gap-1 px-2 py-1 rounded-pill" style="background:rgba(255,255,255,.12)" title="切换 6 套大屏主题">
+          {% for tk,tc in [('indigo','#4f46e5'),('ocean','#0284c7'),('forest','#059669'),('plum','#9333ea'),('warm','#ea580c'),('slate','#475569')] %}
+            <button type="button" class="cpg-bs-theme-dot {{ 'active' if board_config.theme==tk else '' }}" data-theme="{{ tk }}" style="background:{{ tc }}" title="{{ tk }}" onclick="cpgSetBsTheme('{{ tk }}', this)"></button>
+          {% endfor %}
+        </div>
+        <button type="button" class="btn btn-sm btn-outline-light rounded-pill px-3" onclick="cpgOpenModal('modalBoardSettings')">⚙ 班务设置</button>
+        <button type="button" class="btn btn-sm btn-warning rounded-pill px-3 fw-bold" onclick="cpgClassAllScore()">✨ 全员评分</button>
+        <div class="fs-4 fw-bold ms-1" id="cpgBsClock">--:--:--</div>
+        <button type="button" class="btn btn-sm btn-light rounded-pill px-3 fw-bold" onclick="cpgToggleBigScreen(false)">← 退出大屏</button>
       </div>
     </div>
-    <div class="row g-4 flex-grow-1">
-      <div class="col-12 col-lg-8">
-        <div class="cpg-bs-card h-100">
-          <h4 class="fw-bold mb-3">🏆 今日宠物成长风云榜 TOP 6</h4>
-          <div class="row g-3">
+
+    {# 班级喊话条 #}
+    <div class="cpg-bs-card py-2 px-3 mb-3 d-flex align-items-center justify-content-between gap-2">
+      <div class="fw-bold">📢 班级喊话：<span id="bsShoutoutText">{{ board_config.shoutout or '认真听讲，积极思考，每天进步一点点！' }}</span></div>
+      <button type="button" class="btn btn-sm btn-outline-light py-0" onclick="cpgOpenModal('modalBoardSettings')">编辑</button>
+    </div>
+
+    {# 模式 A：班务大屏 #}
+    <div class="row g-3 flex-grow-1" id="bsModeBoard">
+      <div class="col-12 col-lg-4 d-flex flex-column gap-3">
+        <div class="cpg-bs-card">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <h5 class="fw-bold mb-0">📅 今日课表</h5>
+            <button type="button" class="btn btn-sm btn-outline-light py-0" onclick="cpgBsZoom('今日课表', document.getElementById('bsTimetable').textContent)">🔍 放大</button>
+          </div>
+          <div class="cpg-bs-pre" id="bsTimetable">{{ board_config.timetable_text or '点击「班务设置」填写今日课表' }}</div>
+        </div>
+        <div class="cpg-bs-card flex-grow-1">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <h5 class="fw-bold mb-0">🧹 今日值日</h5>
+            <button type="button" class="btn btn-sm btn-outline-light py-0" onclick="cpgBsZoom('今日值日', document.getElementById('bsDuty').textContent)">🔍 放大</button>
+          </div>
+          <div class="cpg-bs-pre" id="bsDuty">{{ board_config.duty_text or '点击「班务设置」填写今日值日安排' }}</div>
+        </div>
+      </div>
+
+      <div class="col-12 col-lg-4 d-flex flex-column gap-3">
+        <div class="cpg-bs-card flex-grow-1">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <h5 class="fw-bold mb-0">📚 今日作业</h5>
+            <div class="d-flex gap-1">
+              <button type="button" class="btn btn-sm btn-outline-light py-0" onclick="cpgOpenModal('modalBoardSettings')">＋ 学科作业</button>
+              <button type="button" class="btn btn-sm btn-outline-light py-0" onclick="cpgBsZoom('今日作业', document.getElementById('bsHomework').textContent)">🔍 放大</button>
+            </div>
+          </div>
+          <div class="cpg-bs-pre" id="bsHomework">{{ board_config.homework_text or '暂无作业，点击「＋ 学科作业」添加' }}</div>
+        </div>
+        <div class="cpg-bs-card">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <h5 class="fw-bold mb-0">🌟 今日榜样</h5>
+            <button type="button" class="btn btn-sm btn-outline-light py-0" onclick="cpgOpenModal('modalBoardSettings')">＋ 设置今日榜样</button>
+          </div>
+          {% if board_config.model_students %}
+            <div class="d-flex flex-wrap gap-2">
+              {% for ms in board_config.model_students %}
+                {% set mp = pet_info_map[ms.id] %}
+                <div class="d-inline-flex align-items-center gap-2 px-3 py-2 rounded-4" style="background:rgba(255,255,255,.14)">
+                  {% if mp.img_url %}<img src="{{ mp.img_url }}" alt="" style="width:34px;height:34px;object-fit:contain">{% else %}<span>🥚</span>{% endif %}
+                  <div><div class="fw-bold small">{{ ms.name }}</div><div style="font-size:11px" class="text-warning">⭐ {{ ms.points or 0 }} 分</div></div>
+                </div>
+              {% endfor %}
+            </div>
+          {% else %}
+            <div class="small text-white-50">点击「＋ 设置今日榜样」表扬表现突出的同学</div>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="col-12 col-lg-4 d-flex flex-column gap-3">
+        <div class="cpg-bs-card flex-grow-1">
+          <h5 class="fw-bold mb-3">🏆 宠物成长风云榜 TOP 6</h5>
+          <div class="row g-2">
             {% for row in ranking_rows[:6] %}
-              <div class="col-6 col-md-4">
-                <div class="p-3 rounded-4 text-center" style="background:rgba(255,255,255,.1)">
-                  <div class="small fw-bold text-warning mb-1">TOP {{ loop.index }}</div>
-                  {% if row.pet.img_url %}<img src="{{ row.pet.img_url }}" alt="" style="height:82px;object-fit:contain">{% else %}<div style="font-size:44px">🥚</div>{% endif %}
-                  <div class="fw-bold mt-2">{{ row.student.name }}</div>
-                  <div class="small text-white-50">{{ row.student.pet_name or '待领养' }} · Lv.{{ row.pet.level }}</div>
-                  <div class="badge text-bg-warning rounded-pill mt-1">⭐ {{ row.score }} 分</div>
+              <div class="col-6">
+                <div class="p-2 rounded-4 text-center" style="background:rgba(255,255,255,.1)">
+                  <div class="small fw-bold text-warning">TOP {{ loop.index }}</div>
+                  {% if row.pet.img_url %}<img src="{{ row.pet.img_url }}" alt="" style="height:58px;object-fit:contain">{% else %}<div style="font-size:32px">🥚</div>{% endif %}
+                  <div class="fw-bold small mt-1">{{ row.student.name }}</div>
+                  <div style="font-size:11px" class="text-white-50">Lv.{{ row.pet.level }} · ⭐ {{ row.score }}</div>
                 </div>
               </div>
             {% endfor %}
           </div>
         </div>
       </div>
-      <div class="col-12 col-lg-4 d-flex flex-column gap-4">
-        <div class="cpg-bs-card">
-          <h5 class="fw-bold mb-3">📊 本班成长总览</h5>
-          <div class="d-flex justify-content-between py-2 border-bottom border-white border-opacity-10"><span>班级人数</span><strong>{{ students|length }} 人</strong></div>
-          <div class="d-flex justify-content-between py-2 border-bottom border-white border-opacity-10"><span>已领养宠物</span><strong>{{ adopted_count }} 只</strong></div>
-          <div class="d-flex justify-content-between py-2"><span>班级累计积分</span><strong class="text-warning">{{ total_points }} 分</strong></div>
-        </div>
-        <div class="cpg-bs-card flex-grow-1">
-          <h5 class="fw-bold mb-3">✨ 最新课堂表扬</h5>
-          {% for e in evaluations[:5] if e.status=='active' %}
-            {% set stu = student_map.get(e.student_id) %}
-            <div class="d-flex justify-content-between align-items-center py-2 border-bottom border-white border-opacity-10 small">
-              <span><strong>{{ stu.name if stu else '学生' }}</strong> · {{ e.title }}</span>
-              <span class="badge {{ 'text-bg-success' if e.delta>0 else 'text-bg-danger' }}">{{ '+' if e.delta>0 else '' }}{{ e.delta }}</span>
-            </div>
-          {% else %}
-            <div class="small text-white-50">暂无课堂评价记录</div>
-          {% endfor %}
+    </div>
+
+    {# 模式 B：监考大屏 #}
+    <div class="flex-grow-1 d-none flex-column align-items-center justify-content-center text-center" id="bsModeExam">
+      <div class="cpg-bs-card p-5" style="max-width:780px;width:100%">
+        <div class="badge text-bg-warning mb-2 px-3 py-2 fs-6">📝 监考大屏模式</div>
+        <h1 class="fw-bold mb-3">{{ board_config.exam_title or '课堂随堂检测' }}</h1>
+        <div style="font-size:84px;font-weight:900;letter-spacing:4px;font-variant-numeric:tabular-nums" id="bsExamClock">--:--:--</div>
+        <div class="fs-5 text-white-75 my-3">{{ board_config.exam_notice or '请保持安静，独立完成试卷；桌面仅留文具，检查姓名与学号。' }}</div>
+        <div class="d-flex flex-wrap justify-content-center gap-2 mt-4">
+          <button type="button" class="btn btn-light rounded-pill px-4 fw-bold" onclick="cpgExamCountdown(40)">⏱ 40 分钟倒计时</button>
+          <button type="button" class="btn btn-outline-light rounded-pill px-4 fw-bold" onclick="cpgExamCountdown(60)">⏱ 60 分钟倒计时</button>
+          <button type="button" class="btn btn-outline-light rounded-pill px-4 fw-bold" onclick="cpgExamCountdown(0)">恢复实时时钟</button>
         </div>
       </div>
     </div>
@@ -1042,6 +1123,127 @@
     <button type="button" class="btn btn-light" data-bs-dismiss="modal">关闭</button>
     <button type="button" class="btn btn-warning fw-bold" onclick="window.print()">🖨 打印 / 保存聘书</button>
   </div>
+</div></div></div>
+
+{# 16. 课堂互动工具箱 Modal（随机点名 / 课堂倒计时 / 抽奖扭蛋机 / 宠物 PK / 早读自习挑战）#}
+<div class="modal fade" id="modalToolkit" tabindex="-1"><div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content rounded-4">
+  <div class="modal-header border-0 pb-2">
+    <h5 class="modal-title fw-bold">🎲 课堂互动工具箱</h5>
+    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+  </div>
+  <div class="modal-body pt-0">
+    <div class="cpg-seg mb-3 w-100 justify-content-center flex-wrap">
+      <button type="button" class="cpg-seg-btn active" id="tkTab-roll" onclick="cpgSwitchToolkit('roll')">🎯 随机点名</button>
+      <button type="button" class="cpg-seg-btn" id="tkTab-timer" onclick="cpgSwitchToolkit('timer')">⏱ 课堂倒计时</button>
+      <button type="button" class="cpg-seg-btn" id="tkTab-gacha" onclick="cpgSwitchToolkit('gacha')">🎰 抽奖扭蛋机</button>
+      <button type="button" class="cpg-seg-btn" id="tkTab-pk" onclick="cpgSwitchToolkit('pk')">⚔ 宠物 PK</button>
+      <button type="button" class="cpg-seg-btn" id="tkTab-challenge" onclick="cpgSwitchToolkit('challenge')">📖 早读/自习挑战</button>
+    </div>
+
+    {# 1) 随机点名 #}
+    <div id="tkPane-roll" class="cpg-tk-stage">
+      <div id="tkRollAvatar" style="height:96px;display:flex;align-items:center;justify-content:center;font-size:56px">🎯</div>
+      <div class="cpg-tk-big my-2" id="tkRollName">准备点名</div>
+      <div class="d-flex flex-wrap gap-2 mt-2">
+        <button type="button" class="btn btn-primary rounded-pill px-4 fw-bold" onclick="cpgStartRoll()">🎲 开始随机点名</button>
+        <button type="button" class="btn btn-success rounded-pill px-4 fw-bold d-none" id="tkRollAwardBtn" onclick="cpgAwardRolled()">✨ 表扬 +2 分</button>
+      </div>
+    </div>
+
+    {# 2) 课堂倒计时 #}
+    <div id="tkPane-timer" class="cpg-tk-stage d-none">
+      <div class="cpg-tk-big mb-2" id="tkTimerDisplay">03:00</div>
+      <div class="d-flex flex-wrap justify-content-center gap-2 mb-3">
+        {% for m in [1, 3, 5, 10, 15] %}
+          <button type="button" class="btn btn-sm btn-outline-primary rounded-pill" onclick="cpgSetTimer({{ m }})">{{ m }} 分钟</button>
+        {% endfor %}
+      </div>
+      <div class="d-flex gap-2">
+        <button type="button" class="btn btn-primary rounded-pill px-4 fw-bold" id="tkTimerToggleBtn" onclick="cpgToggleTimer()">▶ 开始</button>
+        <button type="button" class="btn btn-light rounded-pill px-4" onclick="cpgResetTimer()">↻ 重置</button>
+      </div>
+    </div>
+
+    {# 3) 抽奖扭蛋机 #}
+    <div id="tkPane-gacha" class="cpg-tk-stage d-none">
+      <div style="font-size:66px" id="tkGachaBall">🔮</div>
+      <h3 class="fw-bold my-2" id="tkGachaResult">点击扭蛋，抽取幸运同学与惊喜奖励！</h3>
+      <div class="small text-secondary mb-3" id="tkGachaSub">将从本班学生与小卖部奖励中随机抽取</div>
+      <button type="button" class="btn btn-warning rounded-pill px-4 fw-bold" onclick="cpgSpinGacha()">🎰 立即扭蛋抽奖</button>
+    </div>
+
+    {# 4) 宠物 PK #}
+    <div id="tkPane-pk" class="cpg-tk-stage d-none">
+      <div class="cpg-pk-arena mb-3">
+        <div class="cpg-pk-side">
+          <select class="form-select form-select-sm mb-2" id="pkStuA" onchange="cpgRenderPk()">
+            {% for s in students %}<option value="{{ s.id }}">{{ s.name }} ({{ s.points or 0 }}分)</option>{% endfor %}
+          </select>
+          <div id="pkCardA" class="py-2"></div>
+          <button type="button" class="btn btn-sm btn-outline-success rounded-pill mt-2 w-100" onclick="cpgPkWin('A')">🏆 左侧获胜 +3</button>
+        </div>
+        <div class="cpg-vs-badge">VS</div>
+        <div class="cpg-pk-side">
+          <select class="form-select form-select-sm mb-2" id="pkStuB" onchange="cpgRenderPk()">
+            {% for s in students %}<option value="{{ s.id }}" {% if loop.index==2 %}selected{% endif %}>{{ s.name }} ({{ s.points or 0 }}分)</option>{% endfor %}
+          </select>
+          <div id="pkCardB" class="py-2"></div>
+          <button type="button" class="btn btn-sm btn-outline-success rounded-pill mt-2 w-100" onclick="cpgPkWin('B')">🏆 右侧获胜 +3</button>
+        </div>
+      </div>
+      <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3" onclick="cpgPkRandomMatch()">🎲 随机匹配对手</button>
+    </div>
+
+    {# 5) 早读/自习挑战 #}
+    <div id="tkPane-challenge" class="cpg-tk-stage d-none">
+      <div class="d-flex gap-2 mb-3">
+        <button type="button" class="btn btn-sm btn-primary rounded-pill" onclick="cpgSetChallenge('早读大挑战', 10)">📖 早读大挑战 (10分)</button>
+        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill" onclick="cpgSetChallenge('自习静音挑战', 15)">🤫 自习静音挑战 (15分)</button>
+      </div>
+      <h4 class="fw-bold mb-1" id="tkChalTitle">📖 早读大挑战</h4>
+      <div class="cpg-tk-big my-2" id="tkChalClock">10:00</div>
+      <div class="progress w-75 mb-3" style="height:10px"><div class="progress-bar progress-bar-striped progress-bar-animated bg-success" id="tkChalBar" style="width:0%"></div></div>
+      <div class="d-flex gap-2">
+        <button type="button" class="btn btn-primary rounded-pill px-4 fw-bold" id="tkChalBtn" onclick="cpgToggleChallenge()">▶ 开始挑战</button>
+        <button type="button" class="btn btn-success rounded-pill px-4 fw-bold" onclick="cpgClassAllScore()">🎉 挑战成功 · 全班 +2</button>
+      </div>
+    </div>
+  </div>
+</div></div></div>
+
+{# 17. 班务设置 Modal #}
+<div class="modal fade" id="modalBoardSettings" tabindex="-1"><div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable"><div class="modal-content rounded-4">
+  <div class="modal-header"><h5 class="modal-title fw-bold">⚙ 班务大屏设置</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body">
+    <div class="mb-2"><label class="form-label small fw-bold">📢 班级喊话 / 标语</label><input type="text" class="form-control" id="bsSetShoutout" value="{{ board_config.shoutout|e }}"></div>
+    <div class="row g-2 mb-2">
+      <div class="col-md-6"><label class="form-label small fw-bold">📅 今日课表（每行一节）</label><textarea class="form-control" rows="4" id="bsSetTimetable">{{ board_config.timetable_text }}</textarea></div>
+      <div class="col-md-6"><label class="form-label small fw-bold">📚 今日作业（＋学科作业）</label><textarea class="form-control" rows="4" id="bsSetHomework">{{ board_config.homework_text }}</textarea></div>
+    </div>
+    <div class="mb-2"><label class="form-label small fw-bold">🧹 今日值日安排</label><textarea class="form-control" rows="2" id="bsSetDuty">{{ board_config.duty_text }}</textarea></div>
+    <div class="mb-2">
+      <label class="form-label small fw-bold">🌟 今日榜样（最多选 6 位）</label>
+      <div class="border rounded-3 p-2" style="max-height:130px;overflow-y:auto">
+        {% for s in students %}
+          <label class="d-inline-flex align-items-center gap-1 me-3 mb-1 small"><input type="checkbox" class="bs-model-chk" value="{{ s.id }}" {% if s.id in board_config.model_student_ids %}checked{% endif %}> {{ s.name }}</label>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="row g-2">
+      <div class="col-md-5"><label class="form-label small fw-bold">📝 监考大屏科目名称</label><input type="text" class="form-control" id="bsSetExamTitle" value="{{ board_config.exam_title|e }}"></div>
+      <div class="col-md-7"><label class="form-label small fw-bold">监考提示语</label><input type="text" class="form-control" id="bsSetExamNotice" value="{{ board_config.exam_notice|e }}"></div>
+    </div>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-light" data-bs-dismiss="modal">取消</button>
+    <button type="button" class="btn btn-primary" onclick="cpgSaveBoardSettings()">💾 保存大屏配置</button>
+  </div>
+</div></div></div>
+
+{# 18. 班务大屏聚焦放大 Modal #}
+<div class="modal fade" id="modalBsZoom" tabindex="-1"><div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content rounded-4 bg-dark text-white border border-light border-opacity-25">
+  <div class="modal-header border-secondary"><h4 class="modal-title fw-bold" id="bsZoomTitle"></h4><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body p-4"><div style="white-space:pre-wrap;font-size:26px;line-height:1.9;font-weight:700" id="bsZoomBody"></div></div>
 </div></div></div>
 {% endif %}
 
@@ -1548,6 +1750,227 @@ function cpgOpenCert(roleName, stuNames) {
   document.getElementById('certStuNames').textContent = stuNames;
   document.getElementById('certDate').textContent = new Date().toLocaleDateString('zh-CN');
   cpgOpenModal('modalCert');
+}
+
+/* ── Phase 3 JS: Big Screen (6 Themes + Exam Mode) & Classroom Toolkit ── */
+const CPG_STUDENTS = [
+  {% for s in students %}
+    {% set p = pet_info_map[s.id] %}
+    { id: {{ s.id }}, name: {{ s.name|tojson }}, points: {{ s.points or 0 }}, pet_name: {{ (s.pet_name or '待领养')|tojson }}, level: {{ p.level }}, img: {{ p.img_url|tojson }} },
+  {% endfor %}
+];
+const CPG_SHOP_NAMES = [{% for it in items if it.enabled %}{{ (it.icon ~ ' ' ~ it.name)|tojson }},{% endfor %}];
+
+let cpgBsTheme = {{ board_config.theme|tojson }};
+let cpgExamRem = 0, cpgExamTimer = null;
+
+function cpgSetBsMode(mode) {
+  document.getElementById('bsModeBoard')?.classList.toggle('d-none', mode !== 'board');
+  const ex = document.getElementById('bsModeExam');
+  if (ex) { ex.classList.toggle('d-none', mode !== 'exam'); ex.classList.toggle('d-flex', mode === 'exam'); }
+  document.getElementById('bsBtnNormal')?.classList.toggle('btn-light', mode === 'board');
+  document.getElementById('bsBtnNormal')?.classList.toggle('btn-outline-light', mode !== 'board');
+  document.getElementById('bsBtnExam')?.classList.toggle('btn-light', mode === 'exam');
+  document.getElementById('bsBtnExam')?.classList.toggle('btn-outline-light', mode !== 'exam');
+  const ec = document.getElementById('bsExamClock');
+  if (ec && !cpgExamRem) ec.textContent = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+}
+
+function cpgSetBsTheme(theme, btn) {
+  cpgBsTheme = theme;
+  const el = document.getElementById('cpgBigScreen');
+  if (el) el.setAttribute('data-theme', theme);
+  document.querySelectorAll('.cpg-bs-theme-dot').forEach(d => d.classList.toggle('active', d.dataset.theme === theme));
+  cpgPost({ act: 'board_save', class_id: CPG_CLASS_ID, theme }, { reload: false });
+}
+
+function cpgSaveBoardSettings() {
+  const model_student_ids = [...document.querySelectorAll('.bs-model-chk:checked')].map(x => Number(x.value));
+  cpgPost({
+    act: 'board_save',
+    class_id: CPG_CLASS_ID,
+    theme: cpgBsTheme,
+    shoutout: document.getElementById('bsSetShoutout').value.trim(),
+    timetable_text: document.getElementById('bsSetTimetable').value,
+    homework_text: document.getElementById('bsSetHomework').value,
+    duty_text: document.getElementById('bsSetDuty').value,
+    exam_title: document.getElementById('bsSetExamTitle').value.trim(),
+    exam_notice: document.getElementById('bsSetExamNotice').value.trim(),
+    model_student_ids
+  });
+}
+
+function cpgBsZoom(title, text) {
+  document.getElementById('bsZoomTitle').textContent = title;
+  document.getElementById('bsZoomBody').textContent = text;
+  cpgOpenModal('modalBsZoom');
+}
+
+function cpgExamCountdown(mins) {
+  clearInterval(cpgExamTimer);
+  const ec = document.getElementById('bsExamClock');
+  if (!mins) {
+    cpgExamRem = 0;
+    if (ec) ec.textContent = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+    return;
+  }
+  cpgExamRem = mins * 60;
+  const draw = () => {
+    const m = String(Math.floor(cpgExamRem / 60)).padStart(2, '0');
+    const s = String(cpgExamRem % 60).padStart(2, '0');
+    if (ec) ec.textContent = m + ':' + s;
+  };
+  draw();
+  cpgExamTimer = setInterval(() => {
+    cpgExamRem--;
+    draw();
+    if (cpgExamRem <= 0) { clearInterval(cpgExamTimer); cpgBeep(true); cpgToast('考试倒计时结束！', false); }
+  }, 1000);
+}
+
+function cpgClassAllScore() {
+  if (!confirm('确认为全班同学集体加 +2 分（全员表扬）？')) return;
+  cpgPost({ act: 'class_all_points', class_id: CPG_CLASS_ID, delta: 2, title: '全员集体表扬' }, { onSuccess: () => cpgBeep(true) });
+}
+
+function cpgOpenToolkit(tab) {
+  cpgSwitchToolkit(tab || 'roll');
+  cpgOpenModal('modalToolkit');
+  if (tab === 'pk') cpgRenderPk();
+}
+
+function cpgSwitchToolkit(tab) {
+  ['roll', 'timer', 'gacha', 'pk', 'challenge'].forEach(k => {
+    document.getElementById('tkTab-' + k)?.classList.toggle('active', k === tab);
+    document.getElementById('tkPane-' + k)?.classList.toggle('d-none', k !== tab);
+  });
+  if (tab === 'pk') cpgRenderPk();
+}
+
+let cpgRolledStu = null;
+function cpgStartRoll() {
+  if (!CPG_STUDENTS.length) return cpgToast('本班暂无学生', true);
+  document.getElementById('tkRollAwardBtn')?.classList.add('d-none');
+  let step = 0;
+  const iv = setInterval(() => {
+    const pick = CPG_STUDENTS[Math.floor(Math.random() * CPG_STUDENTS.length)];
+    document.getElementById('tkRollName').textContent = pick.name;
+    document.getElementById('tkRollAvatar').innerHTML = pick.img ? ('<img src="' + pick.img + '" style="height:88px;object-fit:contain">') : '🥚';
+    step++;
+    if (step >= 18) {
+      clearInterval(iv);
+      cpgRolledStu = pick;
+      cpgBeep(true);
+      document.getElementById('tkRollAwardBtn')?.classList.remove('d-none');
+    }
+  }, 65);
+}
+
+function cpgAwardRolled() {
+  if (!cpgRolledStu) return;
+  cpgPost({ act: 'evaluation_add', student_id: cpgRolledStu.id, title: '随机点名回答优秀', delta: 2, note: '课堂互动工具' }, { onSuccess: () => cpgBeep(true) });
+}
+
+let cpgTimerTotal = 180, cpgTimerLeft = 180, cpgTimerIv = null;
+function cpgDrawTimer() {
+  const m = String(Math.floor(cpgTimerLeft / 60)).padStart(2, '0');
+  const s = String(cpgTimerLeft % 60).padStart(2, '0');
+  const el = document.getElementById('tkTimerDisplay');
+  if (el) el.textContent = m + ':' + s;
+}
+function cpgSetTimer(mins) {
+  clearInterval(cpgTimerIv); cpgTimerIv = null;
+  cpgTimerTotal = mins * 60; cpgTimerLeft = cpgTimerTotal;
+  cpgDrawTimer();
+  const b = document.getElementById('tkTimerToggleBtn'); if (b) b.textContent = '▶ 开始';
+}
+function cpgToggleTimer() {
+  const b = document.getElementById('tkTimerToggleBtn');
+  if (cpgTimerIv) {
+    clearInterval(cpgTimerIv); cpgTimerIv = null;
+    if (b) b.textContent = '▶ 继续';
+    return;
+  }
+  if (b) b.textContent = '⏸ 暂停';
+  cpgTimerIv = setInterval(() => {
+    cpgTimerLeft--;
+    cpgDrawTimer();
+    if (cpgTimerLeft <= 0) { clearInterval(cpgTimerIv); cpgTimerIv = null; cpgBeep(true); cpgToast('⏱ 课堂倒计时结束！', false); if (b) b.textContent = '▶ 开始'; }
+  }, 1000);
+}
+function cpgResetTimer() { cpgSetTimer(Math.max(1, Math.round(cpgTimerTotal / 60))); }
+
+function cpgSpinGacha() {
+  if (!CPG_STUDENTS.length) return cpgToast('本班暂无学生', true);
+  const ball = document.getElementById('tkGachaBall');
+  const rewards = CPG_SHOP_NAMES.length ? CPG_SHOP_NAMES : ['⭐ 额外奖励 +3 分', '🎁 幸运小徽章', '🪑 优先选座券'];
+  let n = 0;
+  const iv = setInterval(() => {
+    ball.textContent = ['🔴', '🟡', '🔵', '🟣', '🟢'][n % 5];
+    n++;
+    if (n >= 14) {
+      clearInterval(iv);
+      const stu = CPG_STUDENTS[Math.floor(Math.random() * CPG_STUDENTS.length)];
+      const rw = rewards[Math.floor(Math.random() * rewards.length)];
+      ball.textContent = '🎉';
+      document.getElementById('tkGachaResult').textContent = '恭喜 ' + stu.name + ' 抽中：' + rw;
+      document.getElementById('tkGachaSub').textContent = '宠物伙伴：' + stu.pet_name + '（Lv.' + stu.level + '）';
+      cpgBeep(true);
+    }
+  }, 75);
+}
+
+function cpgRenderPk() {
+  const renderOne = (selId, boxId) => {
+    const sid = Number(document.getElementById(selId)?.value || 0);
+    const stu = CPG_STUDENTS.find(x => x.id === sid);
+    const box = document.getElementById(boxId);
+    if (!box || !stu) return;
+    box.innerHTML = (stu.img ? '<img src="' + stu.img + '" style="height:82px;object-fit:contain">' : '<div style="font-size:48px">🥚</div>')
+      + '<div class="fw-bold mt-1">' + stu.name + '</div>'
+      + '<div class="small text-secondary">' + stu.pet_name + ' · Lv.' + stu.level + '</div>'
+      + '<div class="badge text-bg-warning rounded-pill mt-1">⭐ ' + stu.points + ' 分</div>';
+  };
+  renderOne('pkStuA', 'pkCardA');
+  renderOne('pkStuB', 'pkCardB');
+}
+function cpgPkRandomMatch() {
+  if (CPG_STUDENTS.length < 2) return cpgToast('至少需要 2 名学生才能 PK', true);
+  const a = Math.floor(Math.random() * CPG_STUDENTS.length);
+  let b = Math.floor(Math.random() * (CPG_STUDENTS.length - 1));
+  if (b >= a) b++;
+  document.getElementById('pkStuA').value = String(CPG_STUDENTS[a].id);
+  document.getElementById('pkStuB').value = String(CPG_STUDENTS[b].id);
+  cpgRenderPk();
+}
+function cpgPkWin(side) {
+  const sid = Number(document.getElementById(side === 'A' ? 'pkStuA' : 'pkStuB')?.value || 0);
+  const stu = CPG_STUDENTS.find(x => x.id === sid);
+  if (!stu) return;
+  cpgPost({ act: 'evaluation_add', student_id: stu.id, title: '宠物 PK 获胜', delta: 3, note: '课堂宠物 PK' }, { onSuccess: () => cpgBeep(true) });
+}
+
+let cpgChalTotal = 600, cpgChalLeft = 600, cpgChalIv = null;
+function cpgSetChallenge(name, mins) {
+  clearInterval(cpgChalIv); cpgChalIv = null;
+  document.getElementById('tkChalTitle').textContent = name;
+  cpgChalTotal = mins * 60; cpgChalLeft = cpgChalTotal;
+  document.getElementById('tkChalClock').textContent = String(mins).padStart(2, '0') + ':00';
+  document.getElementById('tkChalBar').style.width = '0%';
+  document.getElementById('tkChalBtn').textContent = '▶ 开始挑战';
+}
+function cpgToggleChallenge() {
+  const b = document.getElementById('tkChalBtn');
+  if (cpgChalIv) { clearInterval(cpgChalIv); cpgChalIv = null; b.textContent = '▶ 继续挑战'; return; }
+  b.textContent = '⏸ 暂停';
+  cpgChalIv = setInterval(() => {
+    cpgChalLeft--;
+    const m = String(Math.floor(cpgChalLeft / 60)).padStart(2, '0');
+    const s = String(cpgChalLeft % 60).padStart(2, '0');
+    document.getElementById('tkChalClock').textContent = m + ':' + s;
+    document.getElementById('tkChalBar').style.width = Math.round(((cpgChalTotal - cpgChalLeft) / cpgChalTotal) * 100) + '%';
+    if (cpgChalLeft <= 0) { clearInterval(cpgChalIv); cpgChalIv = null; cpgBeep(true); cpgToast('🎉 挑战时间到！可点击全班 +2 发放奖励', false); b.textContent = '▶ 开始挑战'; }
+  }, 1000);
 }
 
 /* Restore saved preferences */
