@@ -18583,7 +18583,54 @@ def zhixu_class_pets():
     if current_user.role == 'student':
         abort(403)
     from sqlalchemy import desc
+    import random as _rnd
+    import lqpet as _lqpet
     owner_id = int(current_user.id)
+
+    _TIER_LABELS = {'normal': '普通', 'rare': '稀有', 'myth': '神兽'}
+    _LEGACY_PET_MAP = {
+        'dragon': ('azure', '小祥云'),
+        'fox': ('corgi', '星星狐'),
+        'cat': ('ragdoll', '奶油猫'),
+        'panda': ('redpanda', '竹竹熊'),
+        'unicorn': ('unicorn', '彩虹独角兽'),
+        'whale': ('samoyed', '泡泡鲸'),
+        'rabbit': ('bunny', '棉花兔'),
+        'deer': ('alpaca', '森林鹿'),
+    }
+    pet_catalog = []
+    pet_name_by_code = {}
+    for _sp in _lqpet.SPECIES:
+        if _sp['code'] in _lqpet.ART_SPECIES:
+            _code = _sp['code']
+            pet_name_by_code[_code] = _sp['name']
+            pet_catalog.append({
+                'code': _code,
+                'name': _sp['name'],
+                'tier': _sp.get('tier', 'normal'),
+                'tier_label': _TIER_LABELS.get(_sp.get('tier', 'normal'), '普通'),
+                'img_lv1': '/static/pets/%s/lv1.webp' % _code,
+                'img_lv8': '/static/pets/%s/lv8.webp' % _code,
+            })
+
+    def _student_pet_info(stu):
+        pts = max(0, int(stu.points or 0))
+        level = min(30, 1 + (pts // 20))
+        tier = _lqpet.art_tier(level)
+        tier_name = _lqpet.ART_TIER_NAMES[max(0, min(len(_lqpet.ART_TIER_NAMES) - 1, tier - 1))]
+        raw_code = str(stu.pet_code or '').strip()
+        art_code = raw_code if raw_code in _lqpet.ART_SPECIES else (_LEGACY_PET_MAP[raw_code][0] if raw_code in _LEGACY_PET_MAP else '')
+        img_url = ('/static/pets/%s/lv%d.webp' % (art_code, tier)) if art_code else ''
+        prog_in_lv = pts % 20
+        return {
+            'level': level,
+            'tier': tier,
+            'tier_name': tier_name,
+            'art_code': art_code,
+            'img_url': img_url,
+            'progress_pct': int(round((prog_in_lv / 20.0) * 100)),
+            'to_next': 20 - prog_in_lv,
+        }
 
     def owned_class(cid):
         row = ZhixuClass.query.filter_by(id=int(cid or 0), owner_id=owner_id).first()
@@ -18656,15 +18703,57 @@ def zhixu_class_pets():
                 stu.name = '（已移除）' + stu.name[:45]
                 db.session.commit()
                 return jsonify(ok=True, msg='学生已从名单标记移除，历史记录保留')
+            if act == 'student_edit':
+                stu = owned_student(d.get('student_id'))
+                name = str(d.get('name') or '').strip()[:60]
+                student_no = str(d.get('student_no') or '').strip()[:40]
+                if not name:
+                    raise ValueError('学生姓名不能为空')
+                stu.name = name
+                stu.student_no = student_no
+                db.session.commit()
+                return jsonify(ok=True, msg='学生信息已更新')
+            if act == 'student_transfer':
+                target_cls = owned_class(d.get('target_class_id'))
+                raw_ids = d.get('student_ids') or ([d.get('student_id')] if d.get('student_id') else [])
+                if not isinstance(raw_ids, list) or not raw_ids or len(raw_ids) > 100:
+                    raise ValueError('请选择 1 至 100 名学生进行转班')
+                rows = ZhixuStudent.query.filter(
+                    ZhixuStudent.owner_id == owner_id,
+                    ZhixuStudent.id.in_([int(x) for x in raw_ids])
+                ).all()
+                if not rows:
+                    raise ValueError('未找到可转班的学生')
+                for stu in rows:
+                    stu.class_id = target_cls.id
+                db.session.commit()
+                return jsonify(ok=True, msg='已将 %d 名学生转入「%s」' % (len(rows), target_cls.name))
+            if act == 'student_random_pets':
+                cls = owned_class(d.get('class_id'))
+                overwrite = bool(d.get('overwrite'))
+                rows = ZhixuStudent.query.filter_by(owner_id=owner_id, class_id=cls.id).filter(~ZhixuStudent.name.like('（已移除）%')).all()
+                assigned = 0
+                for stu in rows:
+                    if overwrite or not (stu.pet_code or '').strip():
+                        pick = _rnd.choice(pet_catalog)
+                        stu.pet_code = pick['code']
+                        stu.pet_name = pick['name']
+                        assigned += 1
+                db.session.commit()
+                return jsonify(ok=True, msg=('已为 %d 名学生随机分配宠物伙伴' % assigned) if assigned else '全班学生都已有宠物伙伴啦')
             if act == 'student_pet':
                 stu = owned_student(d.get('student_id'))
                 code = str(d.get('pet_code') or '').strip()[:40]
                 name = str(d.get('pet_name') or '').strip()[:60]
-                allowed = {'dragon':'小祥云', 'fox':'星星狐', 'cat':'奶油猫', 'panda':'竹竹熊', 'unicorn':'彩虹独角兽', 'whale':'泡泡鲸', 'rabbit':'棉花兔', 'deer':'森林鹿'}
-                if code not in allowed: raise ValueError('请选择有效的宠物形象')
-                stu.pet_code = code; stu.pet_name = name or allowed[code]
+                if code in pet_name_by_code:
+                    default_name = pet_name_by_code[code]
+                elif code in _LEGACY_PET_MAP:
+                    default_name = _LEGACY_PET_MAP[code][1]
+                else:
+                    raise ValueError('请选择有效的宠物形象')
+                stu.pet_code = code; stu.pet_name = name or default_name
                 db.session.commit()
-                return jsonify(ok=True, msg='已为 %s 设置宠物' % stu.name)
+                return jsonify(ok=True, msg='已为 %s 领养/更换宠物「%s」' % (stu.name, stu.pet_name))
             if act == 'points_adjust':
                 stu = owned_student(d.get('student_id'))
                 delta = int(d.get('delta') or 0)
@@ -18818,6 +18907,13 @@ def zhixu_class_pets():
             for x in ZhixuPointLedger.query.filter_by(owner_id=owner_id, class_id=cls.id).order_by(ZhixuPointLedger.id.desc()).all():
                 writer.writerow([x.created_at or '', x.student_id, x.delta, x.balance_after, x.kind, x.note or ''])
             filename = 'points-ledger'
+        elif export_kind == 'ranking':
+            writer.writerow(['排名', '学号', '学生姓名', '宠物名称', '等级', '当前积分'])
+            ranked_stus = ZhixuStudent.query.filter_by(owner_id=owner_id, class_id=cls.id).filter(~ZhixuStudent.name.like('（已移除）%')).order_by(desc(ZhixuStudent.points), ZhixuStudent.name).all()
+            for idx, x in enumerate(ranked_stus, 1):
+                info = _student_pet_info(x)
+                writer.writerow([idx, x.student_no or '', x.name, x.pet_name or '待领养', 'Lv.%d' % info['level'], x.points or 0])
+            filename = 'ranking'
         else:
             raise ValueError('不支持的导出类型')
         payload = '\ufeff' + buf.getvalue()
@@ -18828,16 +18924,78 @@ def zhixu_class_pets():
     selected_id = request.args.get('class_id', type=int) or (classes[0].id if classes else 0)
     selected = next((c for c in classes if c.id == selected_id), None)
     students, evaluations, items, orders, ledger = [], [], [], [], []
+    sort_by = request.args.get('sort') or 'name'
+    rank_range = request.args.get('rank_range') or 'all'
+    rank_mode = request.args.get('rank_mode') or 'exp'
     if selected:
-        students = ZhixuStudent.query.filter_by(owner_id=owner_id, class_id=selected.id).filter(~ZhixuStudent.name.like('（已移除）%')).order_by(ZhixuStudent.name).all()
+        q = ZhixuStudent.query.filter_by(owner_id=owner_id, class_id=selected.id).filter(~ZhixuStudent.name.like('（已移除）%'))
+        if sort_by == 'points':
+            students = q.order_by(desc(ZhixuStudent.points), ZhixuStudent.name).all()
+        elif sort_by == 'student_no':
+            students = q.order_by(ZhixuStudent.student_no, ZhixuStudent.name).all()
+        else:
+            students = q.order_by(ZhixuStudent.name).all()
         evaluations = ZhixuEvaluation.query.filter_by(owner_id=owner_id, class_id=selected.id).order_by(ZhixuEvaluation.id.desc()).limit(100).all()
         items = ZhixuShopItem.query.filter_by(owner_id=owner_id, class_id=selected.id).order_by(ZhixuShopItem.enabled.desc(), ZhixuShopItem.id.desc()).all()
         orders = ZhixuShopOrder.query.filter_by(owner_id=owner_id, class_id=selected.id).order_by(ZhixuShopOrder.id.desc()).limit(100).all()
-        ledger = ZhixuPointLedger.query.filter_by(owner_id=owner_id, class_id=selected.id).order_by(ZhixuPointLedger.id.desc()).limit(100).all()
-    ranking = sorted(students, key=lambda x: (-int(x.points or 0), x.name))
-    return render_template('zhixu/class_pets.html', classes=classes, selected=selected, students=students,
-                           evaluations=evaluations, items=items, orders=orders, ledger=ledger, ranking=ranking,
-                           tab=request.args.get('tab') or 'students', shop_tab=request.args.get('shop_tab') or 'shelf')
+        ledger = ZhixuPointLedger.query.filter_by(owner_id=owner_id, class_id=selected.id).order_by(ZhixuPointLedger.id.desc()).limit(200).all()
+
+    pet_info_map = {s.id: _student_pet_info(s) for s in students}
+    student_map = {s.id: s for s in students}
+    now_dt = get_local_now()
+    since_dt = None
+    if rank_range == 'day':
+        since_dt = now_dt.replace(hour=0, minute=0, second=0, microsecond=0)
+    elif rank_range == 'week':
+        since_dt = (now_dt - timedelta(days=now_dt.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
+    elif rank_range == 'month':
+        since_dt = now_dt.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+
+    period_delta = {s.id: 0 for s in students}
+    period_pos = {s.id: 0 for s in students}
+    if selected and since_dt is not None:
+        period_rows = ZhixuPointLedger.query.filter(
+            ZhixuPointLedger.owner_id == owner_id,
+            ZhixuPointLedger.class_id == selected.id,
+            ZhixuPointLedger.created_at >= since_dt,
+        ).all()
+        for lg in period_rows:
+            if lg.student_id in period_delta:
+                period_delta[lg.student_id] += int(lg.delta or 0)
+                if int(lg.delta or 0) > 0:
+                    period_pos[lg.student_id] += int(lg.delta or 0)
+
+    ranking_rows = []
+    for s in students:
+        score = int(s.points or 0)
+        if rank_mode == 'progress':
+            metric = period_pos.get(s.id, 0) if since_dt is not None else max(0, score)
+        elif since_dt is not None:
+            metric = period_delta.get(s.id, 0)
+        else:
+            metric = score
+        ranking_rows.append({
+            'student': s,
+            'pet': pet_info_map[s.id],
+            'score': score,
+            'metric': metric,
+            'period_delta': period_delta.get(s.id, 0),
+        })
+    ranking_rows.sort(key=lambda r: (-r['metric'], -r['score'], r['student'].name))
+    ranking = [r['student'] for r in ranking_rows]
+    total_points = sum(max(0, int(s.points or 0)) for s in students)
+    adopted_count = sum(1 for s in students if pet_info_map[s.id]['art_code'])
+    return render_template(
+        'zhixu/class_pets.html',
+        classes=classes, selected=selected, students=students, student_map=student_map,
+        evaluations=evaluations, items=items, orders=orders, ledger=ledger,
+        ranking=ranking, ranking_rows=ranking_rows,
+        pet_catalog=pet_catalog, pet_info_map=pet_info_map,
+        total_points=total_points, adopted_count=adopted_count,
+        sort_by=sort_by, rank_range=rank_range, rank_mode=rank_mode,
+        tab=request.args.get('tab') or 'students',
+        shop_tab=request.args.get('shop_tab') or 'shelf',
+    )
 
 
 # 知序 AI 桌面客户端：官网内下载入口。仅展示实际已发布的安装文件。

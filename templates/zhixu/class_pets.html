@@ -1,86 +1,1171 @@
 {% extends 'base.html' %}
-{% block title %}班级宠物积分{% endblock %}
-{% block page_title %}班级宠物积分{% endblock %}
+{% block title %}班级宠物中心 · {{ brand }}{% endblock %}
+{% block page_title %}班级宠物中心{% endblock %}
 {% block head_extra %}
 <style>
-.zh-wrap{--z-pink:#f7dce9;--z-lilac:#e9ddfa;--z-purple:#80518f;--z-ink:#503b5d;--z-cream:#fff8ed;color:var(--z-ink)}
-.zh-hero{background:linear-gradient(120deg,#fff0df,#f8e6f2 58%,#eee6ff);border:1px solid #e8c9dc;border-radius:22px;padding:20px 22px;box-shadow:0 8px 24px #8c5c7a12}
-.zh-hero h2{font-weight:800;color:#583e69}.zh-pill{border:1px solid #e4c3d9;background:#fff7fb;color:#744b7e;border-radius:999px;padding:8px 15px;font-weight:700;text-decoration:none;display:inline-flex;gap:7px;align-items:center}
-.zh-pill.active{background:#81518e;color:white;border-color:#81518e;box-shadow:0 4px 12px #81518e35}
-.zh-card{height:100%;border:2px solid #e8c5dc;border-radius:19px;background:linear-gradient(150deg,#fff8ef,#fbeaf2);box-shadow:0 5px 14px #81518e12;overflow:hidden}
-.zh-card-head{background:repeating-linear-gradient(90deg,#f4e4f0 0 9px,#fff1e8 9px 18px);padding:12px;border-bottom:1px dashed #d9b5d4}
-.zh-gift{width:86px;height:76px;border-radius:18px;background:#f6e4d1;display:grid;place-items:center;font-size:38px;margin:8px auto;color:#81518e}
-.zh-btn{border:0;background:#80518f;color:#fff;border-radius:999px;padding:7px 18px;font-weight:700}.zh-btn:hover{background:#6e407d;color:#fff}
-.zh-soft{background:#fff8ef;border:1px solid #edd7df;border-radius:16px}.zh-student{background:#fffaf5;border:1px solid #ead6e4;border-radius:16px;padding:13px;height:100%}
-.zh-pet{font-size:38px;width:68px;height:68px;border-radius:20px;background:#f3e6fb;display:grid;place-items:center}
-.zh-tag{font-size:12px;border-radius:999px;background:#f1e5f4;padding:4px 9px;color:#795184}.zh-small{font-size:12px;color:#907b91}
-.zh-table th{background:#f8edf4;color:#705078;font-size:12px}.zh-table td{vertical-align:middle}.zh-section{font-weight:800;color:#5d4268}
-@media(max-width:700px){.zh-hero{padding:15px}.zh-pill{padding:7px 10px;font-size:12px}.zh-pet{width:56px;height:56px;font-size:30px}}
+.cpg-scope{position:relative;min-height:calc(100vh - 64px);background:#f8fafc;color:#0f172a;overflow-x:clip;padding-bottom:76px;font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.cpg-glow{pointer-events:none;position:fixed;border-radius:9999px;filter:blur(70px);opacity:.48;z-index:0}
+.cpg-glow-tr{top:-180px;right:-140px;width:540px;height:540px;background:radial-gradient(circle,#e0e7ff 0%,#fce7f3 48%,transparent 72%)}
+.cpg-glow-bl{bottom:-180px;left:-140px;width:520px;height:520px;background:radial-gradient(circle,#fef3c7 0%,#dbeafe 52%,transparent 72%)}
+.cpg-inner{position:relative;z-index:1;max-width:1440px;margin:0 auto;padding:12px 16px 24px}
+
+/* Sticky top white control bar (1:1 class-pet-garden header tokens) */
+.cpg-header{position:sticky;top:0;z-index:30;background:rgba(255,255,255,.96);backdrop-filter:blur(10px);border:1px solid #e2e8f0;border-radius:18px;padding:10px 14px;box-shadow:0 4px 18px rgba(15,23,42,.04);margin-bottom:14px}
+.cpg-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.cpg-row+.cpg-row{margin-top:8px;padding-top:8px;border-top:1px solid #f1f5f9}
+.cpg-class-wrap{display:inline-flex;align-items:center;gap:8px;padding:4px 8px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0}
+.cpg-class-badge{display:inline-flex;align-items:center;height:24px;padding:0 8px;border-radius:9999px;font-size:11px;font-weight:700;background:#e2e8f0;color:#475569;white-space:nowrap}
+.cpg-class-select{border:0;background:transparent;font-size:15px;font-weight:800;color:#0f172a;outline:none;cursor:pointer;max-width:210px}
+.cpg-seg{display:inline-flex;align-items:center;gap:4px;padding:4px;border-radius:12px;border:1px solid #e2e8f0;background:#f1f5f9}
+.cpg-seg-btn{display:inline-flex;align-items:center;gap:5px;border:0;border-radius:8px;padding:5px 11px;font-size:12px;font-weight:700;color:#64748b;background:transparent;cursor:pointer;transition:.15s;white-space:nowrap}
+.cpg-seg-btn.active{background:#fff;color:#1e293b;box-shadow:0 1px 2px rgba(15,23,42,.08)}
+.cpg-new-tag{display:inline-flex;align-items:center;border-radius:9999px;background:linear-gradient(90deg,#f97316,#f43f5e);color:#fff;font-size:9px;font-weight:900;padding:2px 6px;line-height:1}
+.cpg-screen-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 14px;border-radius:9999px;font-size:12px;font-weight:700;color:#4338ca;background:#eef2ff;border:1px solid rgba(199,210,254,.8);cursor:pointer;transition:.15s;white-space:nowrap}
+.cpg-screen-btn:hover{background:#e0e7ff}
+.cpg-util-btn{display:inline-flex;align-items:center;gap:5px;height:32px;padding:0 12px;border-radius:9999px;font-size:12px;font-weight:700;color:#334155;background:#f1f5f9;border:1px solid transparent;cursor:pointer;transition:.15s;white-space:nowrap;text-decoration:none}
+.cpg-util-btn:hover{background:#e2e8f0;color:#0f172a}
+.cpg-util-btn.on{background:#ecfdf5;color:#047857;border-color:#a7f3d0}
+.cpg-tool-btn{display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 11px;border-radius:10px;font-size:12px;font-weight:700;color:#334155;background:#fff;border:1px solid #e2e8f0;cursor:pointer;transition:.15s;white-space:nowrap;text-decoration:none}
+.cpg-tool-btn:hover{border-color:#cbd5e1;background:#f8fafc;color:#0f172a}
+.cpg-tool-btn.primary{background:#4f46e5;color:#fff;border-color:#4f46e5}
+.cpg-tool-btn.primary:hover{background:#4338ca;color:#fff}
+
+/* Main View Tabs */
+.cpg-tabs{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.cpg-tab{display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:9999px;font-size:13px;font-weight:700;color:#475569;background:#f1f5f9;border:1px solid transparent;text-decoration:none;transition:.15s}
+.cpg-tab:hover{background:#e2e8f0;color:#0f172a}
+.cpg-tab.active{background:#0f172a;color:#fff;box-shadow:0 3px 10px rgba(15,23,42,.15)}
+
+/* Sub-toolbar */
+.cpg-subbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:10px 14px;margin-bottom:14px}
+.cpg-search{border:1px solid #e2e8f0;border-radius:9999px;padding:5px 14px;font-size:13px;outline:none;min-width:190px;background:#f8fafc}
+.cpg-search:focus{border-color:#6366f1;background:#fff}
+.cpg-stat-chip{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:9999px;font-size:12px;font-weight:700;background:#f1f5f9;color:#334155}
+
+/* Fast-score preset bar */
+.cpg-fast-bar{display:none;flex-wrap:wrap;align-items:center;gap:8px;background:linear-gradient(90deg,#fff7ed,#fef2f2);border:1px solid #fed7aa;border-radius:16px;padding:10px 14px;margin-bottom:14px}
+.cpg-fast-bar.show{display:flex}
+.cpg-preset-chip{border:1px solid #fdba74;background:#fff;color:#9a3412;border-radius:9999px;padding:5px 12px;font-size:12px;font-weight:700;cursor:pointer;transition:.15s}
+.cpg-preset-chip.active{background:linear-gradient(90deg,#f97316,#f43f5e);color:#fff;border-color:transparent;box-shadow:0 3px 10px rgba(249,115,22,.28)}
+
+/* Student Cards Grid */
+.cpg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--cpg-card-w,235px),1fr));gap:14px}
+.cpg-card{position:relative;display:flex;flex-direction:column;background:#fff;border:1px solid #e2e8f0;border-radius:20px;padding:14px;transition:transform .16s ease,box-shadow .16s ease,border-color .16s ease}
+.cpg-card:hover{transform:translateY(-2px);box-shadow:0 10px 26px rgba(15,23,42,.07);border-color:#cbd5e1}
+.cpg-card.fast-mode{cursor:pointer}
+.cpg-card.fast-mode:hover{border-color:#fb923c;box-shadow:0 8px 22px rgba(249,115,22,.16)}
+.cpg-card.selected{border-color:#4f46e5;box-shadow:0 0 0 3px rgba(79,70,229,.16)}
+.cpg-card-top{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px}
+.cpg-stu-name{font-size:16px;font-weight:800;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cpg-stu-no{font-size:11px;font-weight:600;color:#94a3b8}
+.cpg-pts-pill{display:inline-flex;align-items:center;gap:3px;padding:3px 9px;border-radius:9999px;font-size:12px;font-weight:800;background:#fef3c7;color:#b45309;white-space:nowrap}
+.cpg-pet-stage{position:relative;height:132px;border-radius:16px;background:radial-gradient(circle at 50% 65%,#eef2ff 0%,#f8fafc 70%);display:flex;align-items:center;justify-content:center;margin-bottom:10px;overflow:hidden}
+.cpg-hide-pet .cpg-pet-stage{display:none}
+.cpg-pet-img{max-width:116px;max-height:116px;object-fit:contain;animation:cpgFloat 3.4s ease-in-out infinite;filter:drop-shadow(0 8px 12px rgba(15,23,42,.12))}
+@keyframes cpgFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+.cpg-egg{font-size:54px;animation:cpgFloat 2.8s ease-in-out infinite}
+.cpg-lv-badge{position:absolute;top:8px;left:8px;padding:2px 8px;border-radius:9999px;font-size:11px;font-weight:800;background:rgba(255,255,255,.92);color:#4338ca;border:1px solid #e0e7ff}
+.cpg-pet-change{position:absolute;top:8px;right:8px;border:0;width:28px;height:28px;border-radius:9999px;background:rgba(255,255,255,.9);color:#475569;display:grid;place-items:center;cursor:pointer;font-size:13px;box-shadow:0 2px 6px rgba(15,23,42,.08)}
+.cpg-pet-change:hover{background:#4f46e5;color:#fff}
+.cpg-pet-meta{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#64748b;margin-bottom:5px}
+.cpg-prog-track{height:6px;border-radius:9999px;background:#f1f5f9;overflow:hidden;margin-bottom:10px}
+.cpg-prog-fill{height:100%;border-radius:9999px;background:linear-gradient(90deg,#6366f1,#ec4899);transition:width .3s}
+.cpg-card-actions{display:flex;gap:6px;margin-top:auto}
+.cpg-act-btn{flex:1;border:1px solid #e2e8f0;background:#f8fafc;color:#334155;border-radius:10px;padding:6px 4px;font-size:12px;font-weight:700;cursor:pointer;transition:.15s;white-space:nowrap}
+.cpg-act-btn.plus:hover{background:#ecfdf5;border-color:#6ee7b7;color:#047857}
+.cpg-act-btn.minus:hover{background:#fef2f2;border-color:#fca5a5;color:#b91c1c}
+.cpg-act-btn.eval:hover{background:#eef2ff;border-color:#a5b4fc;color:#4338ca}
+.cpg-act-btn.adopt{background:linear-gradient(90deg,#6366f1,#8b5cf6);color:#fff;border-color:transparent}
+.cpg-act-btn.adopt:hover{filter:brightness(1.06)}
+
+/* Batch selection bar */
+.cpg-check-wrap{display:none;align-items:center;gap:5px;font-size:11px;color:#4f46e5;font-weight:700;margin-bottom:6px}
+.cpg-batch-on .cpg-check-wrap{display:flex}
+.cpg-batch-bar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:45;display:none;align-items:center;gap:10px;background:#0f172a;color:#fff;padding:10px 18px;border-radius:9999px;box-shadow:0 12px 32px rgba(15,23,42,.28)}
+.cpg-batch-bar.show{display:flex}
+
+/* Pet Gallery & Shop & Ranking */
+.cpg-panel{background:#fff;border:1px solid #e2e8f0;border-radius:20px;padding:18px}
+.cpg-podium{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin-bottom:16px}
+.cpg-podium-card{border-radius:20px;padding:16px;text-align:center;border:1px solid #e2e8f0;background:linear-gradient(180deg,#fff,#f8fafc)}
+.cpg-podium-card.rank-1{border-color:#fcd34d;background:linear-gradient(180deg,#fffbeb,#fff)}
+.cpg-podium-card.rank-2{border-color:#cbd5e1;background:linear-gradient(180deg,#f8fafc,#fff)}
+.cpg-podium-card.rank-3{border-color:#fdba74;background:linear-gradient(180deg,#fff7ed,#fff)}
+.cpg-pet-pick-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px;max-height:380px;overflow-y:auto;padding:4px}
+.cpg-pet-pick{border:2px solid #e2e8f0;border-radius:14px;padding:8px 6px;text-align:center;cursor:pointer;background:#fff;transition:.15s}
+.cpg-pet-pick:hover{border-color:#818cf8;background:#f8fafc}
+.cpg-pet-pick.active{border-color:#4f46e5;background:#eef2ff}
+.cpg-pet-pick img{width:68px;height:68px;object-fit:contain}
+.cpg-tier-tag{display:inline-block;font-size:10px;font-weight:700;padding:1px 6px;border-radius:9999px;margin-top:2px}
+.cpg-tier-normal{background:#f1f5f9;color:#475569}
+.cpg-tier-rare{background:#ede9fe;color:#6d28d9}
+.cpg-tier-myth{background:#fef3c7;color:#b45309}
+
+/* Shop card */
+.cpg-shop-card{background:#fff;border:1px solid #e2e8f0;border-radius:18px;overflow:hidden;display:flex;flex-direction:column;height:100%}
+.cpg-shop-head{padding:10px 14px;background:#f8fafc;border-bottom:1px solid #f1f5f9;display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:700;color:#475569}
+.cpg-shop-icon{width:76px;height:76px;border-radius:18px;background:#eef2ff;display:grid;place-items:center;font-size:38px;margin:12px auto 8px}
+
+/* Toast */
+.cpg-toast{position:fixed;top:22px;left:50%;transform:translateX(-50%) translateY(-16px);z-index:2000;background:#0f172a;color:#fff;padding:10px 20px;border-radius:9999px;font-size:13px;font-weight:700;opacity:0;pointer-events:none;transition:.2s;box-shadow:0 10px 26px rgba(15,23,42,.24)}
+.cpg-toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.cpg-toast.err{background:#dc2626}
+
+/* Fullscreen Class Screen overlay */
+.cpg-bigscreen{position:fixed;inset:0;z-index:1600;display:none;flex-direction:column;background:linear-gradient(135deg,#1e1b4b,#312e81 48%,#0f172a);color:#fff;padding:24px 32px;overflow-y:auto}
+.cpg-bigscreen.show{display:flex}
+.cpg-bs-card{background:rgba(255,255,255,.1);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.16);border-radius:20px;padding:18px}
+
+@media(max-width:768px){.cpg-inner{padding:8px 10px 24px}.cpg-grid{grid-template-columns:repeat(auto-fill,minmax(165px,1fr))}}
 </style>
 {% endblock %}
+
 {% block content %}
-<div class="zh-wrap container-fluid py-3">
-  <section class="zh-hero mb-3 d-flex flex-wrap align-items-center justify-content-between gap-3">
-    <div><div class="small fw-bold mb-1" style="color:#a56b94">🐾 ZHIXU AI · CLASS PET WORLD</div><h2 class="h3 mb-1">班级宠物乐园</h2><div class="small">让每一次好表现，都变成宠物成长的小惊喜 ✨</div></div>
-    <div class="d-flex flex-wrap gap-2 align-items-center">
-      <select class="form-select form-select-sm" style="min-width:150px" onchange="location.href='?class_id='+this.value+'&tab={{ tab }}'">
-        {% for c in classes %}<option value="{{ c.id }}" {% if selected and c.id==selected.id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
-      </select>
-      <button class="btn btn-sm btn-outline-secondary" onclick="zhClassAdd()">＋ 新建班级</button>
-      {% if selected %}<button class="btn btn-sm btn-outline-secondary" onclick="zhStudentAdd()">＋ 添加学生</button>{% endif %}
-    </div>
-  </section>
-  <nav class="d-flex flex-wrap gap-2 mb-3">
-    {% for key,label,ico in [('students','学生花名册','bi-people'),('pets','宠物周边','bi-stars'),('ranking','排行榜','bi-trophy'),('shop','小卖部','bi-shop'),('evaluations','评价记录','bi-journal-check'),('orders','兑换记录','bi-receipt')] %}
-      <a class="zh-pill {% if tab==key %}active{% endif %}" href="?class_id={{ selected.id if selected else '' }}&tab={{ key }}"><i class="bi {{ ico }}"></i>{{ label }}</a>
-    {% endfor %}
-  </nav>
-  {% if not selected %}
-    <div class="zh-soft text-center p-5"><div style="font-size:52px">🏫</div><h4 class="zh-section">先创建你的第一个班级</h4><p class="text-secondary">创建班级后即可添加学生、领养宠物、评价加分和兑换奖励。</p><button class="zh-btn" onclick="zhClassAdd()">创建班级</button></div>
-  {% elif tab=='students' %}
-    <div class="d-flex flex-wrap align-items-center justify-content-between mb-3"><div><h4 class="zh-section mb-1">🌷 {{ selected.name }} · 学生花名册</h4><div class="zh-small">共 {{ students|length }} 位学生 · 支持快速加减分及宠物设置</div></div><div class="d-flex flex-wrap gap-2"><a class="btn btn-sm btn-outline-secondary" href="?class_id={{ selected.id }}&export=students">导出花名册 CSV</a><button class="btn btn-sm btn-outline-primary" onclick="zhBatchPoints()">✨ 批量积分</button><button class="zh-btn" onclick="zhStudentAdd()">＋ 批量添加学生</button></div></div><div class="zh-soft p-2 mb-3 d-flex align-items-center gap-2"><input type="checkbox" id="zhSelectAll" onchange="document.querySelectorAll('.zh-student-check').forEach(x=>x.checked=this.checked)"><label for="zhSelectAll" class="mb-0">全选本班学生</label><span class="zh-small">批量操作最多 100 人</span></div>
-    <div class="row g-3">
-    {% for s in students %}<div class="col-12 col-md-6 col-xl-4"><div class="zh-student"><div class="d-flex align-items-center gap-2 mb-2"><input class="zh-student-check" type="checkbox" value="{{ s.id }}" aria-label="选择{{ s.name }}"><span class="zh-small">选择学生</span></div><div class="d-flex align-items-center gap-3"><div class="zh-pet">{% if s.pet_code=='dragon' %}🐉{% elif s.pet_code=='fox' %}🦊{% elif s.pet_code=='cat' %}🐱{% elif s.pet_code=='panda' %}🐼{% elif s.pet_code=='unicorn' %}🦄{% elif s.pet_code=='whale' %}🐳{% elif s.pet_code=='rabbit' %}🐰{% elif s.pet_code=='deer' %}🦌{% else %}🥚{% endif %}</div><div class="flex-grow-1"><div class="fw-bold">{{ s.name }}</div><div class="zh-small">{{ s.pet_name or '还没有领养宠物' }}</div><span class="zh-tag">⭐ {{ s.points }} 积分</span> <span class="zh-tag">Lv.{{ 1 + ((s.points if s.points > 0 else 0) // 20) }}</span></div><button class="btn btn-sm btn-light" onclick="zhPetSet({{ s.id }},'{{ s.name|e }}')">🐾</button></div><div class="d-flex gap-2 mt-3"><button class="btn btn-sm btn-outline-success flex-fill" onclick="zhQuick({{ s.id }},'{{ s.name|e }}',1)">＋ 加分</button><button class="btn btn-sm btn-outline-danger flex-fill" onclick="zhQuick({{ s.id }},'{{ s.name|e }}',-1)">－ 扣分</button><button class="btn btn-sm btn-outline-primary flex-fill" onclick="zhEval({{ s.id }},'{{ s.name|e }}')">写评价</button></div></div></div>{% else %}<div class="col-12"><div class="zh-soft p-5 text-center">🧸 还没有学生，点击「添加学生」开始创建花名册。</div></div>{% endfor %}
-    </div>
-  {% elif tab=='pets' %}
-    <h4 class="zh-section mb-1">🎀 宠物周边 · 宠物图鉴</h4><p class="zh-small mb-3">为学生选择知序 AI 原创宠物形象。后续可扩展装扮、背景和道具库存。</p>
-    <div class="row g-3">{% for code,name,emoji,desc,color in [('dragon','小祥云','🐉','勇敢、聪明的小神兽','#fff0df'),('fox','星星狐','🦊','机灵、热情的森林伙伴','#ffefe8'),('cat','奶油猫','🐱','温柔、爱学习的陪伴者','#fff0f5'),('panda','竹竹熊','🐼','认真、友善的竹林朋友','#f0f4ec'),('unicorn','彩虹独角兽','🦄','充满想象力的梦幻伙伴','#f3eaff'),('whale','泡泡鲸','🐳','温和、喜欢探索海洋','#e7f6ff'),('rabbit','棉花兔','🐰','活泼、善于发现新知识','#fff4ed'),('deer','森林鹿','🦌','安静、热爱自然','#edf5e9')] %}<div class="col-6 col-md-3"><div class="zh-card text-center p-3"><div class="zh-pet mx-auto mb-2" style="background:{{ color }};font-size:42px">{{ emoji }}</div><div class="fw-bold">{{ name }}</div><div class="zh-small my-1">{{ desc }}</div><span class="zh-tag">知序原创形象</span></div></div>{% endfor %}</div>
-    <div class="zh-soft p-3 mt-3"><b>宠物装扮扩展位</b><div class="zh-small mt-1">帽子、服饰、背景、玩具、成长道具等商品数据结构将在下一迭代接入。</div></div>
-  {% elif tab=='ranking' %}
-    <h4 class="zh-section mb-3">🏆 {{ selected.name }} · 积分排行榜</h4><div class="zh-soft p-3"><div class="row g-2">{% for s in ranking %}<div class="col-12"><div class="d-flex align-items-center gap-3 bg-white rounded-4 p-3"><div style="font-size:24px;width:36px;text-align:center">{% if loop.index==1 %}🥇{% elif loop.index==2 %}🥈{% elif loop.index==3 %}🥉{% else %}{{ loop.index }}{% endif %}</div><div class="zh-pet">{% if s.pet_code=='dragon' %}🐉{% elif s.pet_code=='fox' %}🦊{% elif s.pet_code=='cat' %}🐱{% elif s.pet_code=='panda' %}🐼{% elif s.pet_code=='unicorn' %}🦄{% elif s.pet_code=='whale' %}🐳{% elif s.pet_code=='rabbit' %}🐰{% elif s.pet_code=='deer' %}🦌{% else %}🥚{% endif %}</div><div class="flex-grow-1"><b>{{ s.name }}</b><div class="zh-small">{{ s.pet_name or '宠物伙伴待领养' }}</div></div><span class="badge rounded-pill text-bg-warning">⭐ {{ s.points }} 分</span></div></div>{% else %}<div class="text-center text-secondary p-4">添加学生后自动生成排行榜。</div>{% endfor %}</div></div>
-  {% elif tab=='shop' %}
-    <div class="d-flex flex-wrap align-items-center justify-content-between mb-3"><div><h4 class="zh-section mb-1">🎁 {{ selected.name }}小卖部</h4><div class="zh-small">可爱手账风格奖励商店 · 教师可管理货架和库存</div></div><button class="zh-btn" onclick="zhItemAdd('{{ shop_tab }}')">＋ 管理商品 / 新增商品</button></div>
-    <nav class="d-flex flex-wrap gap-2 mb-3">
-      <a class="zh-pill {% if shop_tab=='shelf' %}active{% endif %}" href="?class_id={{ selected.id }}&tab=shop&shop_tab=shelf">▦ 班级货架</a>
-      <a class="zh-pill {% if shop_tab=='pets' %}active{% endif %}" href="?class_id={{ selected.id }}&tab=shop&shop_tab=pets">🐾 宠物商店</a>
-      <a class="zh-pill" href="?class_id={{ selected.id }}&tab=orders">◷ 兑换记录</a>
-      <a class="zh-pill {% if shop_tab=='animation' %}active{% endif %}" href="?class_id={{ selected.id }}&tab=shop&shop_tab=animation">▧ 宠物主题动画</a>
-    </nav>
-    {% if shop_tab=='animation' %}
-      <div class="row g-3">{% for nm,ico,desc in [('星星晚安屋','🌙','夜晚主题背景与轻柔动效'),('彩虹庆祝派对','🌈','获得奖励时播放的庆祝主题'),('森林探险日','🌳','森林场景与探索主题'),('海底泡泡世界','🫧','海洋背景与泡泡动画')] %}<div class="col-6 col-md-3"><div class="zh-card p-3 text-center"><div class="zh-gift">{{ ico }}</div><b>{{ nm }}</b><div class="zh-small my-2">{{ desc }}</div><span class="zh-tag">主题素材待配置</span></div></div>{% endfor %}</div>
-    {% else %}
-      <div class="row g-3">{% for it in items if (shop_tab=='shelf' and it.category not in ('pet','pet_decor','toy','animation')) or (shop_tab=='pets' and it.category in ('pet','pet_decor','toy')) %}<div class="col-6 col-md-4 col-xl-3"><div class="zh-card"><div class="zh-card-head d-flex justify-content-between"><span>{% if shop_tab=='pets' %}🐾 宠物好物{% else %}🌟 班级奖励{% endif %}</span><span class="zh-tag">库存 {{ it.stock }}</span></div><div class="p-3 text-center"><div class="zh-gift">{{ it.icon }}</div><div class="fw-bold mb-1">{{ it.name }}</div><div class="zh-small mb-2">{{ it.description or '用努力积攒的小星星兑换奖励吧！' }}</div><div class="d-flex justify-content-center gap-2 mb-3"><span class="zh-tag">⭐ {{ it.price }} 徽章</span><span class="zh-tag">{{ '上架中' if it.enabled else '已下架' }}</span></div><button class="zh-btn w-100 mb-2" onclick="zhRedeem({{ it.id }},'{{ it.name|e }}')" {% if not it.enabled or it.stock<=0 or not students %}disabled{% endif %}>兑换</button><div class="d-flex justify-content-center flex-wrap gap-1"><button class="btn btn-sm btn-link" onclick="zhToggle({{ it.id }})">{{ '下架商品' if it.enabled else '重新上架' }}</button><button class="btn btn-sm btn-link" data-item="{{ {'id':it.id,'name':it.name,'price':it.price,'stock':it.stock,'icon':it.icon,'description':it.description or '','category':it.category}|tojson|forceescape }}" onclick="zhItemEditFrom(this)">编辑</button><button class="btn btn-sm btn-link" onclick="zhPost({act:'shop_item_duplicate',item_id:{{ it.id }}})">复制</button></div></div></div></div>{% else %}<div class="col-12"><div class="zh-soft p-5 text-center">🎀 这里还没有商品，添加第一件可爱好物吧。</div></div>{% endfor %}</div>
+<div class="cpg-scope" id="cpgScope">
+  <div class="cpg-glow cpg-glow-tr"></div>
+  <div class="cpg-glow cpg-glow-bl"></div>
+  <div class="cpg-inner">
+
+    {# ── 顶部双行控制栏（1:1 复刻 class-pet-garden）── #}
+    <header class="cpg-header">
+      <div class="cpg-row">
+        <div class="cpg-class-wrap">
+          <span class="cpg-class-badge">切换班级</span>
+          {% if classes %}
+            <select class="cpg-class-select" aria-label="切换班级" onchange="location.href='?class_id='+this.value+'&tab={{ tab }}'">
+              {% for c in classes %}
+                <option value="{{ c.id }}" {% if selected and c.id==selected.id %}selected{% endif %}>{{ c.name }}</option>
+              {% endfor %}
+            </select>
+          {% else %}
+            <span class="fw-bold small text-secondary">暂无班级</span>
+          {% endif %}
+          <button type="button" class="cpg-tool-btn" onclick="cpgOpenModal('modalClassAdd')">＋ 新建</button>
+        </div>
+
+        {% if selected %}
+        <div class="cpg-seg" role="group" aria-label="评分模式切换">
+          <button type="button" class="cpg-seg-btn active" id="btnModeNormal" onclick="cpgSetMode('normal')">常规模式</button>
+          <button type="button" class="cpg-seg-btn" id="btnModeFast" onclick="cpgSetMode('fast')">⚡ 课堂极速评价 <span class="cpg-new-tag">NEW</span></button>
+        </div>
+        <button type="button" class="cpg-screen-btn" onclick="cpgToggleBigScreen(true)">▣ 班务大屏</button>
+        {% endif %}
+
+        <div class="ms-auto d-flex flex-wrap align-items-center gap-2">
+          <button type="button" class="cpg-util-btn" onclick="location.reload()">↻ 刷新页面</button>
+          <button type="button" class="cpg-util-btn" id="btnSoundToggle" onclick="cpgToggleSound()">🔊 音效</button>
+          <button type="button" class="cpg-util-btn" onclick="cpgToggleFullscreen()">⛶ 全屏</button>
+        </div>
+      </div>
+
+      {% if selected %}
+      <div class="cpg-row justify-content-between">
+        <nav class="cpg-tabs">
+          {% for key,label,ico in [
+            ('students','学生','bi-people-fill'),
+            ('pets','宠物周边','bi-stars'),
+            ('ranking','排行榜','bi-trophy-fill'),
+            ('shop','小卖部','bi-shop'),
+            ('evaluations','评价记录','bi-journal-check'),
+            ('orders','兑换记录','bi-receipt')
+          ] %}
+            <a class="cpg-tab {% if tab==key %}active{% endif %}" href="?class_id={{ selected.id }}&tab={{ key }}"><i class="bi {{ ico }}"></i>{{ label }}</a>
+          {% endfor %}
+        </nav>
+
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <button type="button" class="cpg-tool-btn" onclick="cpgOpenModal('modalRoster')"><i class="bi bi-person-lines-fill"></i> 学生花名册</button>
+          <button type="button" class="cpg-tool-btn" onclick="cpgRandomPets()"><i class="bi bi-shuffle"></i> 一键随机选宠</button>
+          <button type="button" class="cpg-tool-btn primary" onclick="cpgOpenModal('modalStudentAdd')"><i class="bi bi-person-plus-fill"></i> 新增学生</button>
+        </div>
+      </div>
+      {% endif %}
+    </header>
+
+    {% if not selected %}
+      <div class="cpg-panel text-center py-5">
+        <div style="font-size:60px">🏫</div>
+        <h3 class="fw-bold mt-2">先创建你的第一个班级</h3>
+        <p class="text-secondary mb-4">创建班级后即可导入学生、领养 26 种 8 阶原创萌宠、课堂极速评价加分与小卖部兑换。</p>
+        <button type="button" class="cpg-tool-btn primary px-4 py-2" style="height:auto" onclick="cpgOpenModal('modalClassAdd')">＋ 创建第一个班级</button>
+      </div>
+
+    {% elif tab=='students' %}
+      {# ── 课堂极速评价预设条 ── #}
+      <div class="cpg-fast-bar" id="cpgFastBar">
+        <span class="fw-bold small" style="color:#c2410c">⚡ 极速点名加分（选好预设后直接点学生卡片即刻生效）：</span>
+        <button type="button" class="cpg-preset-chip active" data-title="积极发言" data-delta="2" onclick="cpgPickFastPreset(this)">积极发言 +2</button>
+        <button type="button" class="cpg-preset-chip" data-title="认真听讲" data-delta="1" onclick="cpgPickFastPreset(this)">认真听讲 +1</button>
+        <button type="button" class="cpg-preset-chip" data-title="作业优秀" data-delta="3" onclick="cpgPickFastPreset(this)">作业优秀 +3</button>
+        <button type="button" class="cpg-preset-chip" data-title="乐于助人" data-delta="2" onclick="cpgPickFastPreset(this)">乐于助人 +2</button>
+        <button type="button" class="cpg-preset-chip" data-title="课堂进步" data-delta="5" onclick="cpgPickFastPreset(this)">课堂进步 +5</button>
+        <button type="button" class="cpg-preset-chip" data-title="课堂提醒" data-delta="-1" onclick="cpgPickFastPreset(this)">课堂提醒 -1</button>
+      </div>
+
+      {# ── 学生子工具栏 ── #}
+      <div class="cpg-subbar">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <input type="search" class="cpg-search" id="cpgStudentSearch" placeholder="🔍 搜索学生姓名 / 学号 / 宠物…" oninput="cpgFilterStudents(this.value)">
+          <div class="cpg-seg">
+            <a class="cpg-seg-btn {% if sort_by=='name' %}active{% endif %}" href="?class_id={{ selected.id }}&tab=students&sort=name" style="text-decoration:none">姓名排序</a>
+            <a class="cpg-seg-btn {% if sort_by=='points' %}active{% endif %}" href="?class_id={{ selected.id }}&tab=students&sort=points" style="text-decoration:none">积分排序</a>
+            <a class="cpg-seg-btn {% if sort_by=='student_no' %}active{% endif %}" href="?class_id={{ selected.id }}&tab=students&sort=student_no" style="text-decoration:none">学号排序</a>
+          </div>
+          <span class="cpg-stat-chip">👥 {{ students|length }} 人 · 🐾 已领养 {{ adopted_count }} · ⭐ 总积分 {{ total_points }}</span>
+        </div>
+
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <button type="button" class="cpg-tool-btn" onclick="cpgResizeCard(-30)">－ 缩小卡片</button>
+          <button type="button" class="cpg-tool-btn" onclick="cpgResizeCard(30)">＋ 放大卡片</button>
+          <button type="button" class="cpg-tool-btn" id="btnHidePet" onclick="cpgToggleHidePet()">🙈 隐藏宠物形象</button>
+          <button type="button" class="cpg-tool-btn" id="btnBatchMode" onclick="cpgToggleBatchMode()">☑ 批量操作</button>
+          {% set latest_active = evaluations|selectattr('status','equalto','active')|first %}
+          {% if latest_active %}
+            <button type="button" class="cpg-tool-btn" style="color:#dc2626" onclick="cpgRevokeEval({{ latest_active.id }}, '{{ latest_active.title|e }}')">↶ 撤回最近评价</button>
+          {% endif %}
+        </div>
+      </div>
+
+      {% if students %}
+        <div class="cpg-grid" id="cpgStudentGrid">
+          {% for s in students %}
+            {% set p = pet_info_map[s.id] %}
+            <article class="cpg-card"
+                     data-sid="{{ s.id }}"
+                     data-name="{{ s.name }}"
+                     data-search="{{ (s.name ~ ' ' ~ (s.student_no or '') ~ ' ' ~ (s.pet_name or ''))|lower }}"
+                     onclick="cpgCardClick(event, {{ s.id }}, '{{ s.name|e }}')">
+              <label class="cpg-check-wrap" onclick="event.stopPropagation()">
+                <input type="checkbox" class="cpg-stu-chk" value="{{ s.id }}" onchange="cpgUpdateBatchCount()">
+                <span>选择学生</span>
+              </label>
+              <div class="cpg-card-top">
+                <div class="min-w-0">
+                  <div class="cpg-stu-name">{{ s.name }}</div>
+                  {% if s.student_no %}<div class="cpg-stu-no">学号 {{ s.student_no }}</div>{% endif %}
+                </div>
+                <span class="cpg-pts-pill">⭐ <span id="pts-{{ s.id }}">{{ s.points or 0 }}</span></span>
+              </div>
+
+              <div class="cpg-pet-stage">
+                <span class="cpg-lv-badge">Lv.{{ p.level }} · {{ p.tier_name }}</span>
+                <button type="button" class="cpg-pet-change" title="领养或更换宠物" onclick="event.stopPropagation();cpgOpenPetModal({{ s.id }}, '{{ s.name|e }}', '{{ p.art_code }}', '{{ (s.pet_name or '')|e }}')">🐾</button>
+                {% if p.img_url %}
+                  <img class="cpg-pet-img" src="{{ p.img_url }}" alt="{{ s.pet_name or s.name }}" loading="lazy">
+                {% else %}
+                  <div class="cpg-egg" title="待领养宠物蛋">🥚</div>
+                {% endif %}
+              </div>
+
+              <div class="cpg-pet-meta">
+                <span class="fw-bold text-dark">{{ s.pet_name or '待领养宠物蛋' }}</span>
+                <span>距升级还差 {{ p.to_next }} 分</span>
+              </div>
+              <div class="cpg-prog-track"><div class="cpg-prog-fill" style="width:{{ p.progress_pct }}%"></div></div>
+
+              <div class="cpg-card-actions" onclick="event.stopPropagation()">
+                {% if not p.img_url %}
+                  <button type="button" class="cpg-act-btn adopt" onclick="cpgOpenPetModal({{ s.id }}, '{{ s.name|e }}', '', '')">🥚 领养宠物</button>
+                {% endif %}
+                <button type="button" class="cpg-act-btn plus" onclick="cpgQuickDelta({{ s.id }}, '{{ s.name|e }}', 1)">＋1</button>
+                <button type="button" class="cpg-act-btn minus" onclick="cpgQuickDelta({{ s.id }}, '{{ s.name|e }}', -1)">－1</button>
+                <button type="button" class="cpg-act-btn eval" onclick="cpgOpenEvalModal({{ s.id }}, '{{ s.name|e }}')">写评价</button>
+              </div>
+            </article>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="cpg-panel text-center py-5">
+          <div style="font-size:52px">🧸</div>
+          <h4 class="fw-bold mt-2">本班还没有学生</h4>
+          <p class="text-secondary mb-3">点击右上角「新增学生」即可批量导入名单并开启宠物养成。</p>
+          <button type="button" class="cpg-tool-btn primary px-4 py-2" style="height:auto" onclick="cpgOpenModal('modalStudentAdd')">＋ 批量添加学生</button>
+        </div>
+      {% endif %}
+
+    {% elif tab=='pets' %}
+      {# ── 宠物周边 / 26种 8阶图鉴 ── #}
+      <div class="cpg-subbar">
+        <div>
+          <h4 class="fw-bold mb-0">🎀 宠物周边 · 26 种 8 阶进化图鉴</h4>
+          <div class="small text-secondary">学生每积累 20 积分升 1 级，自动解锁 8 阶原创进化形态（初生 → 传说）</div>
+        </div>
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+          <div class="cpg-seg">
+            <button type="button" class="cpg-seg-btn active" onclick="cpgFilterGallery('all', this)">全部 {{ pet_catalog|length }}</button>
+            <button type="button" class="cpg-seg-btn" onclick="cpgFilterGallery('normal', this)">普通</button>
+            <button type="button" class="cpg-seg-btn" onclick="cpgFilterGallery('rare', this)">稀有</button>
+            <button type="button" class="cpg-seg-btn" onclick="cpgFilterGallery('myth', this)">神兽</button>
+          </div>
+          <button type="button" class="cpg-tool-btn" id="btnGalleryStage" onclick="cpgToggleGalleryStage()">✨ 预览满级 Lv.8 形态</button>
+        </div>
+      </div>
+      <div class="cpg-grid" style="--cpg-card-w:190px" id="cpgGalleryGrid">
+        {% for sp in pet_catalog %}
+          <div class="cpg-card text-center" data-tier="{{ sp.tier }}">
+            <div class="cpg-pet-stage" style="height:140px">
+              <img class="cpg-pet-img cpg-gal-img" src="{{ sp.img_lv1 }}" data-lv1="{{ sp.img_lv1 }}" data-lv8="{{ sp.img_lv8 }}" alt="{{ sp.name }}" loading="lazy">
+            </div>
+            <div class="fw-bold">{{ sp.name }}</div>
+            <div class="mt-1"><span class="cpg-tier-tag cpg-tier-{{ sp.tier }}">{{ sp.tier_label }}</span></div>
+          </div>
+        {% endfor %}
+      </div>
+
+    {% elif tab=='ranking' %}
+      {# ── 多维度排行榜（经验值榜 / 进步榜 + 总/日/周/月 + 导出明细）── #}
+      <div class="cpg-subbar">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <h4 class="fw-bold mb-0 me-2">🏆 {{ selected.name }} · 排行榜</h4>
+          <div class="cpg-seg">
+            <a class="cpg-seg-btn {% if rank_mode!='progress' %}active{% endif %}" href="?class_id={{ selected.id }}&tab=ranking&rank_mode=exp&rank_range={{ rank_range }}" style="text-decoration:none">经验值榜</a>
+            <a class="cpg-seg-btn {% if rank_mode=='progress' %}active{% endif %}" href="?class_id={{ selected.id }}&tab=ranking&rank_mode=progress&rank_range={{ rank_range }}" style="text-decoration:none">进步榜 <span class="cpg-new-tag">NEW</span></a>
+          </div>
+          <div class="cpg-seg">
+            {% for rk,rl in [('all','总榜'),('day','日榜'),('week','周榜'),('month','月榜')] %}
+              <a class="cpg-seg-btn {% if rank_range==rk %}active{% endif %}" href="?class_id={{ selected.id }}&tab=ranking&rank_mode={{ rank_mode }}&rank_range={{ rk }}" style="text-decoration:none">{{ rl }}</a>
+            {% endfor %}
+          </div>
+        </div>
+        <div class="d-flex gap-2">
+          <a class="cpg-tool-btn" href="?class_id={{ selected.id }}&export=ranking" download data-no-loading="1"><i class="bi bi-download"></i> 导出明细 CSV</a>
+        </div>
+      </div>
+
+      {% if ranking_rows %}
+        <div class="cpg-podium">
+          {% for row in ranking_rows[:3] %}
+            <div class="cpg-podium-card rank-{{ loop.index }}">
+              <div style="font-size:28px">{{ '🥇' if loop.index==1 else ('🥈' if loop.index==2 else '🥉') }}</div>
+              <div class="my-2" style="height:96px;display:flex;align-items:center;justify-content:center">
+                {% if row.pet.img_url %}
+                  <img src="{{ row.pet.img_url }}" alt="{{ row.student.pet_name }}" style="max-height:92px;max-width:92px;object-fit:contain">
+                {% else %}
+                  <span style="font-size:46px">🥚</span>
+                {% endif %}
+              </div>
+              <div class="fw-bold fs-5">{{ row.student.name }}</div>
+              <div class="small text-secondary mb-2">{{ row.student.pet_name or '待领养' }} · Lv.{{ row.pet.level }} {{ row.pet.tier_name }}</div>
+              <span class="cpg-pts-pill">⭐ {{ '+' if rank_range!='all' and row.metric>0 else '' }}{{ row.metric }} 分{% if rank_range!='all' %}（总 {{ row.score }}）{% endif %}</span>
+            </div>
+          {% endfor %}
+        </div>
+
+        <div class="cpg-panel">
+          <div class="table-responsive">
+            <table class="table align-middle mb-0">
+              <thead class="table-light">
+                <tr><th style="width:70px">排名</th><th>学生</th><th>宠物伙伴</th><th>等级阶段</th><th class="text-end">{{ '本期涨幅' if rank_range!='all' else '当前积分' }}</th><th class="text-end">总积分</th></tr>
+              </thead>
+              <tbody>
+                {% for row in ranking_rows %}
+                  <tr>
+                    <td class="fw-bold">{% if loop.index==1 %}🥇{% elif loop.index==2 %}🥈{% elif loop.index==3 %}🥉{% else %}#{{ loop.index }}{% endif %}</td>
+                    <td class="fw-bold">{{ row.student.name }}{% if row.student.student_no %} <span class="small text-secondary fw-normal">({{ row.student.student_no }})</span>{% endif %}</td>
+                    <td>
+                      <div class="d-flex align-items-center gap-2">
+                        {% if row.pet.img_url %}<img src="{{ row.pet.img_url }}" alt="" style="width:32px;height:32px;object-fit:contain">{% else %}<span>🥚</span>{% endif %}
+                        <span>{{ row.student.pet_name or '待领养' }}</span>
+                      </div>
+                    </td>
+                    <td><span class="badge text-bg-light border">Lv.{{ row.pet.level }} · {{ row.pet.tier_name }}</span></td>
+                    <td class="text-end fw-bold text-primary">{{ '+' if rank_range!='all' and row.metric>0 else '' }}{{ row.metric }}</td>
+                    <td class="text-end fw-bold">{{ row.score }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      {% else %}
+        <div class="cpg-panel text-center py-5 text-secondary">添加学生后自动生成排行榜。</div>
+      {% endif %}
+
+    {% elif tab=='shop' %}
+      {# ── 小卖部 ── #}
+      <div class="cpg-subbar">
+        <div>
+          <h4 class="fw-bold mb-0">🎁 {{ selected.name }} · 班级小卖部</h4>
+          <div class="small text-secondary">学生可用课堂积分兑换奖励与宠物好物，教师可自由管理货架</div>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+          <div class="cpg-seg">
+            <a class="cpg-seg-btn {% if shop_tab=='shelf' %}active{% endif %}" href="?class_id={{ selected.id }}&tab=shop&shop_tab=shelf" style="text-decoration:none">▦ 班级货架</a>
+            <a class="cpg-seg-btn {% if shop_tab=='pets' %}active{% endif %}" href="?class_id={{ selected.id }}&tab=shop&shop_tab=pets" style="text-decoration:none">🐾 宠物商店</a>
+            <a class="cpg-seg-btn" href="?class_id={{ selected.id }}&tab=orders" style="text-decoration:none">◷ 兑换记录</a>
+          </div>
+          <button type="button" class="cpg-tool-btn primary" onclick="cpgOpenShopModal(null)">＋ 新增商品</button>
+        </div>
+      </div>
+
+      <div class="row g-3">
+        {% for it in items if (shop_tab=='shelf' and it.category not in ('pet','pet_decor','toy','animation')) or (shop_tab=='pets' and it.category in ('pet','pet_decor','toy')) %}
+          <div class="col-6 col-md-4 col-xl-3">
+            <div class="cpg-shop-card">
+              <div class="cpg-shop-head">
+                <span>{{ '🐾 宠物好物' if shop_tab=='pets' else '🌟 班级奖励' }}</span>
+                <span class="badge {{ 'text-bg-success' if it.enabled else 'text-bg-secondary' }}">{{ '上架中' if it.enabled else '已下架' }} · 库存 {{ it.stock }}</span>
+              </div>
+              <div class="p-3 text-center d-flex flex-column flex-grow-1">
+                <div class="cpg-shop-icon">{{ it.icon }}</div>
+                <div class="fw-bold mb-1">{{ it.name }}</div>
+                <div class="small text-secondary mb-2">{{ it.description or '用努力积攒的积分兑换奖励吧！' }}</div>
+                <div class="mb-3"><span class="cpg-pts-pill">⭐ {{ it.price }} 积分</span></div>
+                <button type="button" class="cpg-tool-btn primary justify-content-center w-100 mb-2"
+                        onclick="cpgOpenRedeemModal({{ it.id }}, '{{ it.name|e }}', {{ it.price }})"
+                        {% if not it.enabled or it.stock<=0 or not students %}disabled{% endif %}>立即兑换</button>
+                <div class="d-flex justify-content-center gap-2 mt-auto small">
+                  <button type="button" class="btn btn-sm btn-link p-0 text-decoration-none"
+                          data-item="{{ {'id':it.id,'name':it.name,'price':it.price,'stock':it.stock,'icon':it.icon,'description':it.description or '','category':it.category}|tojson|forceescape }}"
+                          onclick="cpgOpenShopModal(JSON.parse(this.dataset.item))">编辑</button>
+                  <button type="button" class="btn btn-sm btn-link p-0 text-decoration-none" onclick="cpgPost({act:'shop_item_toggle',item_id:{{ it.id }}})">{{ '下架' if it.enabled else '上架' }}</button>
+                  <button type="button" class="btn btn-sm btn-link p-0 text-decoration-none" onclick="cpgPost({act:'shop_item_duplicate',item_id:{{ it.id }}})">复制</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        {% else %}
+          <div class="col-12"><div class="cpg-panel text-center py-5 text-secondary">🎀 当前货架暂无商品，点击右上角「新增商品」添加第一件奖励吧。</div></div>
+        {% endfor %}
+      </div>
+
+    {% elif tab=='evaluations' %}
+      {# ── 评价记录 ── #}
+      <div class="cpg-subbar">
+        <h4 class="fw-bold mb-0">📝 评价记录 · 支持一键撤回冲销</h4>
+        <div class="d-flex gap-2">
+          <a class="cpg-tool-btn" href="?class_id={{ selected.id }}&export=evaluations" download data-no-loading="1"><i class="bi bi-download"></i> 导出评价 CSV</a>
+          <a class="cpg-tool-btn" href="?class_id={{ selected.id }}&export=ledger" download data-no-loading="1"><i class="bi bi-download"></i> 导出积分流水 CSV</a>
+        </div>
+      </div>
+      <div class="cpg-panel">
+        <div class="table-responsive">
+          <table class="table align-middle mb-0">
+            <thead class="table-light"><tr><th>时间</th><th>学生</th><th>评价内容</th><th>积分变化</th><th>状态</th><th class="text-end">操作</th></tr></thead>
+            <tbody>
+              {% for e in evaluations %}
+                {% set stu = student_map.get(e.student_id) %}
+                <tr>
+                  <td class="small text-secondary">{{ e.created_at.strftime('%m-%d %H:%M') if e.created_at else '' }}</td>
+                  <td class="fw-bold">{{ stu.name if stu else ('学生#' ~ e.student_id) }}</td>
+                  <td><div class="fw-semibold">{{ e.title }}</div>{% if e.note %}<div class="small text-secondary">{{ e.note }}</div>{% endif %}</td>
+                  <td class="fw-bold {{ 'text-success' if e.delta>0 else 'text-danger' }}">{{ '+' if e.delta>0 else '' }}{{ e.delta }}</td>
+                  <td><span class="badge {{ 'text-bg-success' if e.status=='active' else 'text-bg-secondary' }}">{{ '有效' if e.status=='active' else '已撤回' }}</span></td>
+                  <td class="text-end">
+                    {% if e.status=='active' %}
+                      <button type="button" class="btn btn-sm btn-outline-danger" onclick="cpgRevokeEval({{ e.id }}, '{{ e.title|e }}')">撤回评价</button>
+                    {% else %}
+                      <span class="small text-secondary">已冲销</span>
+                    {% endif %}
+                  </td>
+                </tr>
+              {% else %}
+                <tr><td colspan="6" class="text-center text-secondary py-5">暂无评价记录</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    {% elif tab=='orders' %}
+      {# ── 兑换记录 ── #}
+      <div class="cpg-subbar">
+        <h4 class="fw-bold mb-0">📦 小卖部兑换记录</h4>
+        <a class="cpg-tool-btn" href="?class_id={{ selected.id }}&export=orders" download data-no-loading="1"><i class="bi bi-download"></i> 导出兑换 CSV</a>
+      </div>
+      <div class="cpg-panel">
+        <div class="table-responsive">
+          <table class="table align-middle mb-0">
+            <thead class="table-light"><tr><th>时间</th><th>学生</th><th>商品</th><th>数量</th><th>消耗积分</th><th>状态</th><th class="text-end">处理</th></tr></thead>
+            <tbody>
+              {% for o in orders %}
+                {% set stu = student_map.get(o.student_id) %}
+                <tr>
+                  <td class="small text-secondary">{{ o.created_at.strftime('%m-%d %H:%M') if o.created_at else '' }}</td>
+                  <td class="fw-bold">{{ stu.name if stu else ('学生#' ~ o.student_id) }}</td>
+                  <td>{{ o.item_name }}</td>
+                  <td>×{{ o.quantity }}</td>
+                  <td class="fw-bold text-warning-emphasis">{{ o.points }}</td>
+                  <td><span class="badge {{ 'text-bg-warning' if o.status=='pending' else ('text-bg-success' if o.status=='delivered' else 'text-bg-secondary') }}">{{ {'pending':'待发放','delivered':'已发放','rejected':'已拒绝退款'}.get(o.status,o.status) }}</span></td>
+                  <td class="text-end">
+                    {% if o.status=='pending' %}
+                      <button type="button" class="btn btn-sm btn-success" onclick="cpgPost({act:'order_handle',order_id:{{ o.id }},status:'delivered'})">确认发放</button>
+                      <button type="button" class="btn btn-sm btn-outline-danger" onclick="if(confirm('拒绝该兑换并退还学生积分？'))cpgPost({act:'order_handle',order_id:{{ o.id }},status:'rejected'})">拒绝退款</button>
+                    {% else %}
+                      <span class="small text-secondary">已处理</span>
+                    {% endif %}
+                  </td>
+                </tr>
+              {% else %}
+                <tr><td colspan="7" class="text-center text-secondary py-5">暂无兑换记录</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
     {% endif %}
-  {% elif tab=='evaluations' %}
-    <div class="d-flex justify-content-between align-items-center mb-3"><h4 class="zh-section mb-0">📝 评价记录 · 可撤回</h4><a class="btn btn-sm btn-outline-secondary" href="?class_id={{ selected.id }}&export=evaluations">导出 CSV</a></div><div class="table-responsive zh-soft p-2"><table class="table zh-table align-middle mb-0"><thead><tr><th>时间</th><th>学生</th><th>评价</th><th>积分</th><th>状态</th><th>操作</th></tr></thead><tbody>{% for e in evaluations %}<tr><td>{{ e.created_at.strftime('%m-%d %H:%M') if e.created_at else '' }}</td><td>{{ (students|selectattr('id','equalto',e.student_id)|first).name if (students|selectattr('id','equalto',e.student_id)|first) else '学生' }}</td><td><b>{{ e.title }}</b><div class="zh-small">{{ e.note }}</div></td><td class="fw-bold {{ 'text-success' if e.delta>0 else 'text-danger' }}">{{ '+' if e.delta>0 else '' }}{{ e.delta }}</td><td>{{ '有效' if e.status=='active' else '已撤回' }}</td><td>{% if e.status=='active' %}<button class="btn btn-sm btn-outline-danger" onclick="zhRevoke({{ e.id }})">撤回评价</button>{% else %}<span class="zh-small">已处理</span>{% endif %}</td></tr>{% else %}<tr><td colspan="6" class="text-center text-secondary p-4">暂无评价记录</td></tr>{% endfor %}</tbody></table></div>
-  {% elif tab=='orders' %}
-    <div class="d-flex justify-content-between align-items-center mb-3"><h4 class="zh-section mb-0">📦 兑换记录</h4><a class="btn btn-sm btn-outline-secondary" href="?class_id={{ selected.id }}&export=orders">导出 CSV</a></div><div class="table-responsive zh-soft p-2"><table class="table zh-table align-middle mb-0"><thead><tr><th>时间</th><th>学生</th><th>商品</th><th>数量</th><th>积分</th><th>状态</th><th>处理</th></tr></thead><tbody>{% for o in orders %}<tr><td>{{ o.created_at.strftime('%m-%d %H:%M') if o.created_at else '' }}</td><td>{{ (students|selectattr('id','equalto',o.student_id)|first).name if (students|selectattr('id','equalto',o.student_id)|first) else '学生' }}</td><td>{{ o.item_name }}</td><td>{{ o.quantity }}</td><td>{{ o.points }}</td><td>{{ {'pending':'待处理','delivered':'已发放','rejected':'已拒绝/退款'}.get(o.status,o.status) }}</td><td>{% if o.status=='pending' %}<button class="btn btn-sm btn-success" onclick="zhOrder({{ o.id }},'delivered')">确认发放</button> <button class="btn btn-sm btn-outline-danger" onclick="zhOrder({{ o.id }},'rejected')">拒绝退款</button>{% endif %}</td></tr>{% else %}<tr><td colspan="7" class="text-center text-secondary p-4">暂无兑换记录</td></tr>{% endfor %}</tbody></table></div>
+  </div>
+
+  {# ── 底部悬浮批量操作栏 ── #}
+  <div class="cpg-batch-bar" id="cpgBatchBar">
+    <label class="d-inline-flex align-items-center gap-1 mb-0 small" style="cursor:pointer"><input type="checkbox" id="cpgSelectAll" onchange="cpgSelectAllToggle(this.checked)"> 全选</label>
+    <span class="small">已选 <strong id="cpgBatchCount">0</strong> 人</span>
+    <button type="button" class="btn btn-sm btn-success rounded-pill px-3" onclick="cpgOpenBatchModal(1)">批量加分</button>
+    <button type="button" class="btn btn-sm btn-danger rounded-pill px-3" onclick="cpgOpenBatchModal(-1)">批量扣分</button>
+    {% if classes|length > 1 %}
+      <button type="button" class="btn btn-sm btn-light rounded-pill px-3" onclick="cpgOpenModal('modalTransfer')">批量换班</button>
+    {% endif %}
+    <button type="button" class="btn btn-sm btn-outline-light rounded-pill px-2" onclick="cpgToggleBatchMode()">退出</button>
+  </div>
+
+  {# ── 班务大屏实时预览层 ── #}
+  {% if selected %}
+  <div class="cpg-bigscreen" id="cpgBigScreen">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+      <div>
+        <div class="small text-white-50">ZHIXU AI · CLASS BIG SCREEN</div>
+        <h2 class="fw-bold mb-0">{{ selected.name }} · 班务与宠物成长大屏</h2>
+      </div>
+      <div class="d-flex align-items-center gap-3">
+        <div class="fs-4 fw-bold" id="cpgBsClock">--:--:--</div>
+        <button type="button" class="btn btn-light rounded-pill px-3 fw-bold" onclick="cpgToggleBigScreen(false)">← 退出大屏</button>
+      </div>
+    </div>
+    <div class="row g-4 flex-grow-1">
+      <div class="col-12 col-lg-8">
+        <div class="cpg-bs-card h-100">
+          <h4 class="fw-bold mb-3">🏆 今日宠物成长风云榜 TOP 6</h4>
+          <div class="row g-3">
+            {% for row in ranking_rows[:6] %}
+              <div class="col-6 col-md-4">
+                <div class="p-3 rounded-4 text-center" style="background:rgba(255,255,255,.1)">
+                  <div class="small fw-bold text-warning mb-1">TOP {{ loop.index }}</div>
+                  {% if row.pet.img_url %}<img src="{{ row.pet.img_url }}" alt="" style="height:82px;object-fit:contain">{% else %}<div style="font-size:44px">🥚</div>{% endif %}
+                  <div class="fw-bold mt-2">{{ row.student.name }}</div>
+                  <div class="small text-white-50">{{ row.student.pet_name or '待领养' }} · Lv.{{ row.pet.level }}</div>
+                  <div class="badge text-bg-warning rounded-pill mt-1">⭐ {{ row.score }} 分</div>
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+      <div class="col-12 col-lg-4 d-flex flex-column gap-4">
+        <div class="cpg-bs-card">
+          <h5 class="fw-bold mb-3">📊 本班成长总览</h5>
+          <div class="d-flex justify-content-between py-2 border-bottom border-white border-opacity-10"><span>班级人数</span><strong>{{ students|length }} 人</strong></div>
+          <div class="d-flex justify-content-between py-2 border-bottom border-white border-opacity-10"><span>已领养宠物</span><strong>{{ adopted_count }} 只</strong></div>
+          <div class="d-flex justify-content-between py-2"><span>班级累计积分</span><strong class="text-warning">{{ total_points }} 分</strong></div>
+        </div>
+        <div class="cpg-bs-card flex-grow-1">
+          <h5 class="fw-bold mb-3">✨ 最新课堂表扬</h5>
+          {% for e in evaluations[:5] if e.status=='active' %}
+            {% set stu = student_map.get(e.student_id) %}
+            <div class="d-flex justify-content-between align-items-center py-2 border-bottom border-white border-opacity-10 small">
+              <span><strong>{{ stu.name if stu else '学生' }}</strong> · {{ e.title }}</span>
+              <span class="badge {{ 'text-bg-success' if e.delta>0 else 'text-bg-danger' }}">{{ '+' if e.delta>0 else '' }}{{ e.delta }}</span>
+            </div>
+          {% else %}
+            <div class="small text-white-50">暂无课堂评价记录</div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
   {% endif %}
+
+  <div class="cpg-toast" id="cpgToast"></div>
 </div>
+
+{# ═══════════════ 现代化弹窗集合（彻底替代原生 prompt）═══════════════ #}
+
+{# 1. 新建班级 #}
+<div class="modal fade" id="modalClassAdd" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content rounded-4">
+  <div class="modal-header border-0 pb-0"><h5 class="modal-title fw-bold">🏫 新建班级</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body">
+    <label class="form-label small fw-bold">班级名称</label>
+    <input type="text" class="form-control mb-2" id="inpClassName" placeholder="例如：三年级 2 班">
+    <label class="form-label small fw-bold">年级（可选）</label>
+    <input type="text" class="form-control" id="inpClassGrade" placeholder="例如：三年级">
+  </div>
+  <div class="modal-footer border-0 pt-0">
+    <button type="button" class="btn btn-light" data-bs-dismiss="modal">取消</button>
+    <button type="button" class="btn btn-primary" onclick="cpgSubmitClassAdd()">创建班级</button>
+  </div>
+</div></div></div>
+
+{# 2. 新增学生 #}
+<div class="modal fade" id="modalStudentAdd" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content rounded-4">
+  <div class="modal-header border-0 pb-0"><h5 class="modal-title fw-bold">👥 批量新增学生</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body">
+    <label class="form-label small fw-bold">学生姓名（每行一位，或用逗号分隔，单次最多 100 人）</label>
+    <textarea class="form-control" id="inpStudentNames" rows="5" placeholder="张三&#10;李四&#10;王五"></textarea>
+  </div>
+  <div class="modal-footer border-0 pt-0">
+    <button type="button" class="btn btn-light" data-bs-dismiss="modal">取消</button>
+    <button type="button" class="btn btn-primary" onclick="cpgSubmitStudentAdd()">确认添加</button>
+  </div>
+</div></div></div>
+
+{# 3. 学生花名册管理弹窗 #}
+{% if selected %}
+<div class="modal fade" id="modalRoster" tabindex="-1"><div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable"><div class="modal-content rounded-4">
+  <div class="modal-header">
+    <div><h5 class="modal-title fw-bold mb-0">📋 {{ selected.name }} · 学生花名册</h5><div class="small text-secondary">共 {{ students|length }} 人 · 支持学号编辑、移出、批量换班、一键随机选宠</div></div>
+    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+  </div>
+  <div class="modal-body">
+    <div class="d-flex flex-wrap gap-2 mb-3">
+      <button type="button" class="btn btn-sm btn-primary" onclick="cpgOpenModal('modalStudentAdd')">＋ 新增学生</button>
+      <button type="button" class="btn btn-sm btn-outline-primary" onclick="cpgRandomPets()">🎲 一键随机选宠</button>
+      <a class="btn btn-sm btn-outline-secondary" href="?class_id={{ selected.id }}&export=students" download data-no-loading="1">⬇ 导出花名册 CSV</a>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0">
+        <thead class="table-light"><tr><th>学号</th><th>姓名</th><th>宠物</th><th>积分</th><th class="text-end">操作</th></tr></thead>
+        <tbody>
+          {% for s in students %}
+            <tr>
+              <td class="small text-secondary">{{ s.student_no or '-' }}</td>
+              <td class="fw-bold">{{ s.name }}</td>
+              <td class="small">{{ s.pet_name or '待领养' }}</td>
+              <td class="fw-bold">{{ s.points or 0 }}</td>
+              <td class="text-end">
+                <button type="button" class="btn btn-sm btn-outline-secondary py-0" onclick="cpgOpenEditStudent({{ s.id }}, '{{ s.name|e }}', '{{ (s.student_no or '')|e }}')">编辑</button>
+                <button type="button" class="btn btn-sm btn-outline-danger py-0" onclick="if(confirm('确认将「{{ s.name|e }}」移出花名册？（历史积分记录保留）'))cpgPost({act:'student_delete',student_id:{{ s.id }}})">移出</button>
+              </td>
+            </tr>
+          {% else %}
+            <tr><td colspan="5" class="text-center text-secondary py-4">暂无学生</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div></div></div>
+
+{# 4. 编辑学生 #}
+<div class="modal fade" id="modalStudentEdit" tabindex="-1"><div class="modal-dialog modal-dialog-centered modal-sm"><div class="modal-content rounded-4">
+  <div class="modal-header border-0 pb-0"><h5 class="modal-title fw-bold">✏ 编辑学生</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body">
+    <input type="hidden" id="editStuId">
+    <label class="form-label small fw-bold">学号</label>
+    <input type="text" class="form-control mb-2" id="editStuNo" placeholder="例如：01">
+    <label class="form-label small fw-bold">姓名</label>
+    <input type="text" class="form-control" id="editStuName">
+  </div>
+  <div class="modal-footer border-0 pt-0">
+    <button type="button" class="btn btn-light" data-bs-dismiss="modal">取消</button>
+    <button type="button" class="btn btn-primary" onclick="cpgSubmitStudentEdit()">保存</button>
+  </div>
+</div></div></div>
+
+{# 5. 领养 / 更换宠物 #}
+<div class="modal fade" id="modalPetPick" tabindex="-1"><div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content rounded-4">
+  <div class="modal-header border-0 pb-0"><h5 class="modal-title fw-bold">🐾 为 <span id="petPickStuName"></span> 选择宠物伙伴</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body">
+    <input type="hidden" id="petPickStuId">
+    <input type="hidden" id="petPickCode">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+      <div class="cpg-seg">
+        <button type="button" class="cpg-seg-btn active" onclick="cpgFilterPetModal('all', this)">全部 26 种</button>
+        <button type="button" class="cpg-seg-btn" onclick="cpgFilterPetModal('normal', this)">普通</button>
+        <button type="button" class="cpg-seg-btn" onclick="cpgFilterPetModal('rare', this)">稀有</button>
+        <button type="button" class="cpg-seg-btn" onclick="cpgFilterPetModal('myth', this)">神兽</button>
+      </div>
+      <input type="text" class="form-control form-control-sm" style="max-width:200px" id="petPickCustomName" placeholder="宠物昵称（可自定义）">
+    </div>
+    <div class="cpg-pet-pick-grid" id="petPickGrid">
+      {% for sp in pet_catalog %}
+        <div class="cpg-pet-pick" data-code="{{ sp.code }}" data-name="{{ sp.name }}" data-tier="{{ sp.tier }}" onclick="cpgSelectPetCard(this)">
+          <img src="{{ sp.img_lv1 }}" alt="{{ sp.name }}" loading="lazy">
+          <div class="small fw-bold mt-1">{{ sp.name }}</div>
+          <span class="cpg-tier-tag cpg-tier-{{ sp.tier }}">{{ sp.tier_label }}</span>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="modal-footer border-0 pt-0">
+    <button type="button" class="btn btn-light" data-bs-dismiss="modal">取消</button>
+    <button type="button" class="btn btn-primary" onclick="cpgSubmitPetPick()">确认领养 / 更换</button>
+  </div>
+</div></div></div>
+
+{# 6. 写评价 #}
+<div class="modal fade" id="modalEval" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content rounded-4">
+  <div class="modal-header border-0 pb-0"><h5 class="modal-title fw-bold">✨ 给 <span id="evalStuName"></span> 写评价</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body">
+    <input type="hidden" id="evalStuId">
+    <div class="d-flex flex-wrap gap-1 mb-3">
+      {% for t,d in [('积极回答问题',2),('作业书写工整',3),('主动帮助同学',2),('早读声音洪亮',2),('卫生值日认真',2),('课堂纪律提醒',-1),('未按时交作业',-2)] %}
+        <button type="button" class="btn btn-sm {{ 'btn-outline-success' if d>0 else 'btn-outline-danger' }} rounded-pill" onclick="cpgFillEval('{{ t }}', {{ d }})">{{ t }} {{ '+' if d>0 else '' }}{{ d }}</button>
+      {% endfor %}
+    </div>
+    <div class="row g-2 mb-2">
+      <div class="col-8"><label class="form-label small fw-bold">评价标题</label><input type="text" class="form-control" id="evalTitle" placeholder="例如：积极回答问题"></div>
+      <div class="col-4"><label class="form-label small fw-bold">积分变化</label><input type="number" class="form-control" id="evalDelta" value="2" min="-100" max="100"></div>
+    </div>
+    <label class="form-label small fw-bold">补充说明（可选）</label>
+    <input type="text" class="form-control" id="evalNote" placeholder="记录表扬细节，方便家长和同学查看">
+  </div>
+  <div class="modal-footer border-0 pt-0">
+    <button type="button" class="btn btn-light" data-bs-dismiss="modal">取消</button>
+    <button type="button" class="btn btn-primary" onclick="cpgSubmitEval()">提交评价</button>
+  </div>
+</div></div></div>
+
+{# 7. 批量积分 #}
+<div class="modal fade" id="modalBatch" tabindex="-1"><div class="modal-dialog modal-dialog-centered modal-sm"><div class="modal-content rounded-4">
+  <div class="modal-header border-0 pb-0"><h5 class="modal-title fw-bold" id="batchModalTitle">✨ 批量积分</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body">
+    <label class="form-label small fw-bold">积分变化（正数加分，负数扣分）</label>
+    <input type="number" class="form-control mb-2" id="batchDelta" value="2" min="-100" max="100">
+    <label class="form-label small fw-bold">原因说明</label>
+    <input type="text" class="form-control" id="batchNote" value="课堂集体表现">
+  </div>
+  <div class="modal-footer border-0 pt-0">
+    <button type="button" class="btn btn-light" data-bs-dismiss="modal">取消</button>
+    <button type="button" class="btn btn-primary" onclick="cpgSubmitBatch()">确认执行</button>
+  </div>
+</div></div></div>
+
+{# 8. 批量换班 #}
+<div class="modal fade" id="modalTransfer" tabindex="-1"><div class="modal-dialog modal-dialog-centered modal-sm"><div class="modal-content rounded-4">
+  <div class="modal-header border-0 pb-0"><h5 class="modal-title fw-bold">🔄 批量转班</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body">
+    <label class="form-label small fw-bold">选择目标班级</label>
+    <select class="form-select" id="transferTargetClass">
+      {% for c in classes if c.id != selected.id %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="modal-footer border-0 pt-0">
+    <button type="button" class="btn btn-light" data-bs-dismiss="modal">取消</button>
+    <button type="button" class="btn btn-primary" onclick="cpgSubmitTransfer()">确认转班</button>
+  </div>
+</div></div></div>
+
+{# 9. 新增 / 编辑商品 #}
+<div class="modal fade" id="modalShopItem" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content rounded-4">
+  <div class="modal-header border-0 pb-0"><h5 class="modal-title fw-bold" id="shopModalTitle">🎁 新增商品</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body">
+    <input type="hidden" id="shopItemId">
+    <div class="row g-2 mb-2">
+      <div class="col-8"><label class="form-label small fw-bold">商品名称</label><input type="text" class="form-control" id="shopItemName" placeholder="例如：免作业一次"></div>
+      <div class="col-4"><label class="form-label small fw-bold">图标 Emoji</label><input type="text" class="form-control" id="shopItemIcon" value="🎁"></div>
+    </div>
+    <div class="row g-2 mb-2">
+      <div class="col-4"><label class="form-label small fw-bold">兑换积分</label><input type="number" class="form-control" id="shopItemPrice" value="5" min="1"></div>
+      <div class="col-4"><label class="form-label small fw-bold">库存数量</label><input type="number" class="form-control" id="shopItemStock" value="20" min="0"></div>
+      <div class="col-4"><label class="form-label small fw-bold">分类</label><select class="form-select" id="shopItemCat"><option value="privilege">班级奖励</option><option value="pet_decor">宠物好物</option></select></div>
+    </div>
+    <label class="form-label small fw-bold">商品说明</label>
+    <input type="text" class="form-control" id="shopItemDesc" placeholder="用努力积攒的积分兑换奖励吧！">
+  </div>
+  <div class="modal-footer border-0 pt-0">
+    <button type="button" class="btn btn-light" data-bs-dismiss="modal">取消</button>
+    <button type="button" class="btn btn-primary" onclick="cpgSubmitShopItem()">保存商品</button>
+  </div>
+</div></div></div>
+
+{# 10. 商品兑换 #}
+<div class="modal fade" id="modalRedeem" tabindex="-1"><div class="modal-dialog modal-dialog-centered modal-sm"><div class="modal-content rounded-4">
+  <div class="modal-header border-0 pb-0"><h5 class="modal-title fw-bold">🎁 兑换商品</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body">
+    <input type="hidden" id="redeemItemId">
+    <div class="small text-secondary mb-2">商品：<strong id="redeemItemName"></strong>（单价 <strong id="redeemItemPrice"></strong> 积分）</div>
+    <label class="form-label small fw-bold">选择学生</label>
+    <select class="form-select mb-2" id="redeemStudentId">
+      {% for s in students %}<option value="{{ s.id }}">{{ s.name }}（当前 {{ s.points or 0 }} 分）</option>{% endfor %}
+    </select>
+    <label class="form-label small fw-bold">兑换数量</label>
+    <input type="number" class="form-control" id="redeemQty" value="1" min="1" max="10">
+  </div>
+  <div class="modal-footer border-0 pt-0">
+    <button type="button" class="btn btn-light" data-bs-dismiss="modal">取消</button>
+    <button type="button" class="btn btn-primary" onclick="cpgSubmitRedeem()">确认兑换</button>
+  </div>
+</div></div></div>
+{% endif %}
+
 <script>
-const zhClassId={{ selected.id if selected else 0 }};
-function zhPost(data,confirmText){const run=()=>fetch(location.pathname+location.search,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}).then(r=>r.json()).then(d=>{if(d.ok){alert(d.msg||'操作成功');location.reload()}else alert(d.error||'操作失败')}).catch(()=>alert('网络错误，请重试'));if(confirmText){if(confirm(confirmText))run()}else run()}
-function zhClassAdd(){let name=prompt('班级名称，例如：三年级 2 班');if(name)zhPost({act:'class_add',name:name})}
-function zhStudentAdd(){let names=prompt('输入学生姓名，每行一位，也可用逗号分隔');if(names)zhPost({act:'student_add',class_id:zhClassId,names:names})}
-function zhBatchPoints(){let ids=[...document.querySelectorAll('.zh-student-check:checked')].map(x=>Number(x.value));if(!ids.length)return alert('请先勾选学生');let delta=prompt('批量积分：奖励填正数，扣分填负数','5');if(delta===null)return;delta=Number(delta);if(!Number.isInteger(delta)||!delta||Math.abs(delta)>100)return alert('请输入 -100 至 100 的非零整数');let note=prompt('批量操作原因','课堂集体表现');zhPost({act:'batch_points_adjust',student_ids:ids,delta:delta,note:note||''},'确认对 '+ids.length+' 名学生批量调整 '+delta+' 积分？') }
-function zhQuick(id,name,sign){let v=prompt((sign>0?'给':'扣')+name+'多少积分？',sign>0?'1':'1');if(v!==null&&/^\d+$/.test(v)&&+v>0){let note=prompt('操作原因','课堂表现');zhPost({act:'points_adjust',student_id:id,delta:sign*Number(v),note:note||''},'确认调整 '+name+' 的积分？')}}
-function zhEval(id,name){let title=prompt('评价内容，例如：积极回答问题');if(!title)return;let val=prompt('积分变化，奖励填正数，扣分填负数','5');if(val===null)return;let delta=Number(val);if(!Number.isInteger(delta)||!delta)return alert('请输入非零整数');let note=prompt('补充说明（可选）','');zhPost({act:'evaluation_add',student_id:id,title:title,delta:delta,note:note||''})}
-function zhRevoke(id){zhPost({act:'evaluation_revoke',evaluation_id:id},'撤回这条评价？系统将保留原记录并生成反向积分流水。')}
-function zhItemAdd(shopTab){let name=prompt(shopTab==='pets'?'宠物商品名称，例如：星星帽子':'奖励名称，例如：免作业一次');if(!name)return;let price=prompt('兑换积分','1');let stock=prompt('库存数量','20');let icon=prompt('商品图标（Emoji）','🎁');let description=prompt('商品说明','努力积攒星星，兑换喜欢的奖励！');zhPost({act:'shop_item_add',class_id:zhClassId,name:name,price:price,stock:stock,icon:icon,description:description,category:shopTab==='pets'?'pet_decor':'privilege'})}
-function zhItemEditFrom(el){let x=JSON.parse(el.dataset.item);let name=prompt('商品名称',x.name);if(name===null)return;let price=prompt('兑换积分',x.price);if(price===null)return;let stock=prompt('库存数量',x.stock);if(stock===null)return;let icon=prompt('商品图标',x.icon);if(icon===null)return;let description=prompt('商品说明',x.description);if(description===null)return;zhPost({act:'shop_item_edit',item_id:x.id,name:name,price:price,stock:stock,icon:icon,description:description,category:x.category})}
-function zhToggle(id){zhPost({act:'shop_item_toggle',item_id:id},'确认切换商品上下架状态？')}
-function zhRedeem(id,name){if(!{{ students|length if selected else 0 }})return;let list={% if selected %}[{% for s in students %}{id:{{ s.id }},name:{{ s.name|tojson }}},{% endfor %}]{% else %}[]{% endif %};let choice=prompt('为哪位学生兑换？输入序号：\n'+list.map((x,i)=>(i+1)+'. '+x.name).join('\n'),'1');if(choice===null)return;let s=list[Number(choice)-1];if(!s)return alert('学生序号无效');let q=prompt('兑换数量','1');if(q!==null)zhPost({act:'redeem',student_id:s.id,item_id:id,quantity:q},'确认给 '+s.name+' 兑换「'+name+'」？')}
-function zhOrder(id,status){zhPost({act:'order_handle',order_id:id,status:status},status==='delivered'?'确认商品已发放？':'拒绝该兑换并退还积分？')}
-function zhPetSet(id,name){let pets=[['dragon','小祥云','🐉'],['fox','星星狐','🦊'],['cat','奶油猫','🐱'],['panda','竹竹熊','🐼'],['unicorn','彩虹独角兽','🦄'],['whale','泡泡鲸','🐳'],['rabbit','棉花兔','🐰'],['deer','森林鹿','🦌']];let v=prompt('为 '+name+' 选择宠物：\n'+pets.map((p,i)=>(i+1)+'. '+p[2]+' '+p[1]).join('\n'),'1');if(v===null)return;let p=pets[Number(v)-1];if(!p)return alert('选择无效');zhPost({act:'student_pet',student_id:id,pet_code:p[0],pet_name:p[1]})}
+const CPG_CLASS_ID = {{ selected.id if selected else 0 }};
+let cpgMode = 'normal';
+let cpgFastPreset = { title: '积极发言', delta: 2 };
+let cpgSoundOn = localStorage.getItem('cpg_sound') !== '0';
+let cpgCardWidth = Number(localStorage.getItem('cpg_card_w') || 235);
+let cpgHidePet = localStorage.getItem('cpg_hide_pet') === '1';
+let cpgBatchOn = false;
+let cpgGalleryLv8 = false;
+
+function cpgBeep(positive) {
+  if (!cpgSoundOn) return;
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator(), gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(positive ? 660 : 320, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(positive ? 990 : 220, ctx.currentTime + 0.14);
+    gain.gain.setValueAtTime(0.08, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.18);
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(); osc.stop(ctx.currentTime + 0.19);
+  } catch (_) {}
+}
+
+function cpgToast(msg, isErr) {
+  const el = document.getElementById('cpgToast');
+  el.textContent = msg;
+  el.className = 'cpg-toast show' + (isErr ? ' err' : '');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('show'), 2400);
+}
+
+function cpgOpenModal(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  bootstrap.Modal.getOrCreateInstance(el).show();
+}
+
+function cpgPost(data, opts) {
+  opts = opts || {};
+  return fetch(location.pathname + location.search, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data)
+  }).then(r => r.json()).then(d => {
+    if (d.ok) {
+      cpgToast(d.msg || '操作成功', false);
+      if (opts.onSuccess) opts.onSuccess(d);
+      if (opts.reload !== false) setTimeout(() => location.reload(), 420);
+    } else {
+      cpgToast(d.error || '操作失败', true);
+    }
+    return d;
+  }).catch(() => cpgToast('网络错误，请重试', true));
+}
+
+function cpgSetMode(mode) {
+  cpgMode = mode;
+  document.getElementById('btnModeNormal')?.classList.toggle('active', mode === 'normal');
+  document.getElementById('btnModeFast')?.classList.toggle('active', mode === 'fast');
+  document.getElementById('cpgFastBar')?.classList.toggle('show', mode === 'fast');
+  document.querySelectorAll('.cpg-card').forEach(c => c.classList.toggle('fast-mode', mode === 'fast'));
+}
+
+function cpgPickFastPreset(btn) {
+  document.querySelectorAll('.cpg-preset-chip').forEach(x => x.classList.remove('active'));
+  btn.classList.add('active');
+  cpgFastPreset = { title: btn.dataset.title, delta: Number(btn.dataset.delta) };
+}
+
+function cpgCardClick(e, sid, name) {
+  if (cpgBatchOn) {
+    const chk = e.currentTarget.querySelector('.cpg-stu-chk');
+    if (chk) { chk.checked = !chk.checked; cpgUpdateBatchCount(); }
+    return;
+  }
+  if (cpgMode !== 'fast') return;
+  cpgPost({ act: 'evaluation_add', student_id: sid, title: cpgFastPreset.title, delta: cpgFastPreset.delta, note: '课堂极速评价' }, {
+    reload: false,
+    onSuccess: () => {
+      cpgBeep(cpgFastPreset.delta > 0);
+      const ptsEl = document.getElementById('pts-' + sid);
+      if (ptsEl) ptsEl.textContent = String(Number(ptsEl.textContent || 0) + cpgFastPreset.delta);
+      cpgToast(name + ' ' + cpgFastPreset.title + ' (' + (cpgFastPreset.delta > 0 ? '+' : '') + cpgFastPreset.delta + ')', false);
+    }
+  });
+}
+
+function cpgQuickDelta(sid, name, delta) {
+  cpgPost({ act: 'points_adjust', student_id: sid, delta: delta, note: delta > 0 ? '课堂快速加分' : '课堂快速扣分' }, {
+    reload: false,
+    onSuccess: (d) => {
+      cpgBeep(delta > 0);
+      const ptsEl = document.getElementById('pts-' + sid);
+      if (ptsEl && d.balance !== undefined) ptsEl.textContent = String(d.balance);
+      cpgToast(name + (delta > 0 ? ' ＋' : ' ') + delta + ' 积分', false);
+    }
+  });
+}
+
+function cpgToggleSound() {
+  cpgSoundOn = !cpgSoundOn;
+  localStorage.setItem('cpg_sound', cpgSoundOn ? '1' : '0');
+  const btn = document.getElementById('btnSoundToggle');
+  if (btn) { btn.classList.toggle('on', cpgSoundOn); btn.textContent = cpgSoundOn ? '🔊 音效开' : '🔇 音效关'; }
+  if (cpgSoundOn) cpgBeep(true);
+}
+
+function cpgToggleFullscreen() {
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+  else document.exitFullscreen?.();
+}
+
+function cpgResizeCard(step) {
+  cpgCardWidth = Math.max(175, Math.min(340, cpgCardWidth + step));
+  localStorage.setItem('cpg_card_w', String(cpgCardWidth));
+  const grid = document.getElementById('cpgStudentGrid');
+  if (grid) grid.style.setProperty('--cpg-card-w', cpgCardWidth + 'px');
+}
+
+function cpgToggleHidePet() {
+  cpgHidePet = !cpgHidePet;
+  localStorage.setItem('cpg_hide_pet', cpgHidePet ? '1' : '0');
+  document.getElementById('cpgScope')?.classList.toggle('cpg-hide-pet', cpgHidePet);
+  const btn = document.getElementById('btnHidePet');
+  if (btn) btn.textContent = cpgHidePet ? '👁 显示宠物形象' : '🙈 隐藏宠物形象';
+}
+
+function cpgFilterStudents(q) {
+  const kw = String(q || '').trim().toLowerCase();
+  document.querySelectorAll('#cpgStudentGrid .cpg-card').forEach(el => {
+    el.style.display = (!kw || (el.dataset.search || '').includes(kw)) ? '' : 'none';
+  });
+}
+
+function cpgToggleBatchMode() {
+  cpgBatchOn = !cpgBatchOn;
+  document.getElementById('cpgScope')?.classList.toggle('cpg-batch-on', cpgBatchOn);
+  document.getElementById('cpgBatchBar')?.classList.toggle('show', cpgBatchOn);
+  document.getElementById('btnBatchMode')?.classList.toggle('primary', cpgBatchOn);
+  if (!cpgBatchOn) {
+    document.querySelectorAll('.cpg-stu-chk').forEach(x => x.checked = false);
+    cpgUpdateBatchCount();
+  }
+}
+
+function cpgSelectAllToggle(checked) {
+  document.querySelectorAll('#cpgStudentGrid .cpg-card').forEach(card => {
+    if (card.style.display !== 'none') {
+      const chk = card.querySelector('.cpg-stu-chk');
+      if (chk) chk.checked = checked;
+    }
+  });
+  cpgUpdateBatchCount();
+}
+
+function cpgSelectedIds() {
+  return [...document.querySelectorAll('.cpg-stu-chk:checked')].map(x => Number(x.value));
+}
+
+function cpgUpdateBatchCount() {
+  const ids = cpgSelectedIds();
+  const el = document.getElementById('cpgBatchCount');
+  if (el) el.textContent = String(ids.length);
+  document.querySelectorAll('#cpgStudentGrid .cpg-card').forEach(card => {
+    const chk = card.querySelector('.cpg-stu-chk');
+    card.classList.toggle('selected', !!(chk && chk.checked));
+  });
+}
+
+function cpgSubmitClassAdd() {
+  const name = document.getElementById('inpClassName').value.trim();
+  const grade = document.getElementById('inpClassGrade').value.trim();
+  if (!name) return cpgToast('请填写班级名称', true);
+  cpgPost({ act: 'class_add', name, grade });
+}
+
+function cpgSubmitStudentAdd() {
+  const names = document.getElementById('inpStudentNames').value.trim();
+  if (!names) return cpgToast('请输入至少一个学生姓名', true);
+  cpgPost({ act: 'student_add', class_id: CPG_CLASS_ID, names });
+}
+
+function cpgOpenEditStudent(id, name, no) {
+  document.getElementById('editStuId').value = id;
+  document.getElementById('editStuName').value = name;
+  document.getElementById('editStuNo').value = no;
+  cpgOpenModal('modalStudentEdit');
+}
+
+function cpgSubmitStudentEdit() {
+  const student_id = Number(document.getElementById('editStuId').value);
+  const name = document.getElementById('editStuName').value.trim();
+  const student_no = document.getElementById('editStuNo').value.trim();
+  if (!name) return cpgToast('学生姓名不能为空', true);
+  cpgPost({ act: 'student_edit', student_id, name, student_no });
+}
+
+function cpgRandomPets() {
+  if (!confirm('为本班尚未领养宠物的学生一键随机分配原创宠物伙伴？')) return;
+  cpgPost({ act: 'student_random_pets', class_id: CPG_CLASS_ID, overwrite: false });
+}
+
+function cpgOpenPetModal(sid, stuName, curCode, curPetName) {
+  document.getElementById('petPickStuId').value = sid;
+  document.getElementById('petPickStuName').textContent = stuName;
+  document.getElementById('petPickCode').value = curCode || '';
+  document.getElementById('petPickCustomName').value = curPetName || '';
+  document.querySelectorAll('#petPickGrid .cpg-pet-pick').forEach(el => {
+    el.classList.toggle('active', el.dataset.code === curCode);
+  });
+  cpgOpenModal('modalPetPick');
+}
+
+function cpgSelectPetCard(el) {
+  document.querySelectorAll('#petPickGrid .cpg-pet-pick').forEach(x => x.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('petPickCode').value = el.dataset.code;
+  document.getElementById('petPickCustomName').value = el.dataset.name;
+}
+
+function cpgFilterPetModal(tier, btn) {
+  btn.parentElement.querySelectorAll('.cpg-seg-btn').forEach(x => x.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('#petPickGrid .cpg-pet-pick').forEach(el => {
+    el.style.display = (tier === 'all' || el.dataset.tier === tier) ? '' : 'none';
+  });
+}
+
+function cpgSubmitPetPick() {
+  const student_id = Number(document.getElementById('petPickStuId').value);
+  const pet_code = document.getElementById('petPickCode').value.trim();
+  const pet_name = document.getElementById('petPickCustomName').value.trim();
+  if (!pet_code) return cpgToast('请先点选一只宠物伙伴', true);
+  cpgPost({ act: 'student_pet', student_id, pet_code, pet_name });
+}
+
+function cpgOpenEvalModal(sid, stuName) {
+  document.getElementById('evalStuId').value = sid;
+  document.getElementById('evalStuName').textContent = stuName;
+  document.getElementById('evalTitle').value = '积极回答问题';
+  document.getElementById('evalDelta').value = 2;
+  document.getElementById('evalNote').value = '';
+  cpgOpenModal('modalEval');
+}
+
+function cpgFillEval(title, delta) {
+  document.getElementById('evalTitle').value = title;
+  document.getElementById('evalDelta').value = delta;
+}
+
+function cpgSubmitEval() {
+  const student_id = Number(document.getElementById('evalStuId').value);
+  const title = document.getElementById('evalTitle').value.trim();
+  const delta = Number(document.getElementById('evalDelta').value);
+  const note = document.getElementById('evalNote').value.trim();
+  if (!title || !delta) return cpgToast('请填写评价标题和非零积分', true);
+  cpgPost({ act: 'evaluation_add', student_id, title, delta, note }, { onSuccess: () => cpgBeep(delta > 0) });
+}
+
+function cpgRevokeEval(id, title) {
+  if (!confirm('确认撤回评价「' + title + '」？系统将保留原记录并自动生成反向冲销流水。')) return;
+  cpgPost({ act: 'evaluation_revoke', evaluation_id: id });
+}
+
+function cpgOpenBatchModal(sign) {
+  if (!cpgSelectedIds().length) return cpgToast('请先勾选至少一名学生', true);
+  document.getElementById('batchModalTitle').textContent = sign > 0 ? '✨ 批量加分' : '⚠ 批量扣分';
+  document.getElementById('batchDelta').value = sign > 0 ? 2 : -1;
+  cpgOpenModal('modalBatch');
+}
+
+function cpgSubmitBatch() {
+  const student_ids = cpgSelectedIds();
+  const delta = Number(document.getElementById('batchDelta').value);
+  const note = document.getElementById('batchNote').value.trim();
+  if (!student_ids.length || !delta) return cpgToast('请选择学生并输入非零积分', true);
+  cpgPost({ act: 'batch_points_adjust', student_ids, delta, note }, { onSuccess: () => cpgBeep(delta > 0) });
+}
+
+function cpgSubmitTransfer() {
+  const student_ids = cpgSelectedIds();
+  const target_class_id = Number(document.getElementById('transferTargetClass').value);
+  if (!student_ids.length || !target_class_id) return cpgToast('请选择学生和目标班级', true);
+  cpgPost({ act: 'student_transfer', student_ids, target_class_id });
+}
+
+function cpgOpenShopModal(item) {
+  document.getElementById('shopModalTitle').textContent = item ? '✏ 编辑商品' : '🎁 新增商品';
+  document.getElementById('shopItemId').value = item ? item.id : '';
+  document.getElementById('shopItemName').value = item ? item.name : '';
+  document.getElementById('shopItemIcon').value = item ? item.icon : '🎁';
+  document.getElementById('shopItemPrice').value = item ? item.price : 5;
+  document.getElementById('shopItemStock').value = item ? item.stock : 20;
+  document.getElementById('shopItemCat').value = item ? item.category : '{{ "pet_decor" if shop_tab=="pets" else "privilege" }}';
+  document.getElementById('shopItemDesc').value = item ? item.description : '';
+  cpgOpenModal('modalShopItem');
+}
+
+function cpgSubmitShopItem() {
+  const id = document.getElementById('shopItemId').value;
+  const payload = {
+    act: id ? 'shop_item_edit' : 'shop_item_add',
+    class_id: CPG_CLASS_ID,
+    name: document.getElementById('shopItemName').value.trim(),
+    icon: document.getElementById('shopItemIcon').value.trim() || '🎁',
+    price: Number(document.getElementById('shopItemPrice').value),
+    stock: Number(document.getElementById('shopItemStock').value),
+    category: document.getElementById('shopItemCat').value,
+    description: document.getElementById('shopItemDesc').value.trim()
+  };
+  if (id) payload.item_id = Number(id);
+  if (!payload.name || payload.price < 1) return cpgToast('请填写正确的商品名称与积分', true);
+  cpgPost(payload);
+}
+
+function cpgOpenRedeemModal(id, name, price) {
+  document.getElementById('redeemItemId').value = id;
+  document.getElementById('redeemItemName').textContent = name;
+  document.getElementById('redeemItemPrice').textContent = price;
+  document.getElementById('redeemQty').value = 1;
+  cpgOpenModal('modalRedeem');
+}
+
+function cpgSubmitRedeem() {
+  cpgPost({
+    act: 'redeem',
+    item_id: Number(document.getElementById('redeemItemId').value),
+    student_id: Number(document.getElementById('redeemStudentId').value),
+    quantity: Number(document.getElementById('redeemQty').value)
+  });
+}
+
+function cpgFilterGallery(tier, btn) {
+  btn.parentElement.querySelectorAll('.cpg-seg-btn').forEach(x => x.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('#cpgGalleryGrid .cpg-card').forEach(el => {
+    el.style.display = (tier === 'all' || el.dataset.tier === tier) ? '' : 'none';
+  });
+}
+
+function cpgToggleGalleryStage() {
+  cpgGalleryLv8 = !cpgGalleryLv8;
+  document.querySelectorAll('.cpg-gal-img').forEach(img => {
+    img.src = cpgGalleryLv8 ? img.dataset.lv8 : img.dataset.lv1;
+  });
+  const btn = document.getElementById('btnGalleryStage');
+  if (btn) btn.textContent = cpgGalleryLv8 ? '🥚 切换回初生 Lv.1 形态' : '✨ 预览满级 Lv.8 形态';
+}
+
+function cpgToggleBigScreen(show) {
+  const el = document.getElementById('cpgBigScreen');
+  if (!el) return;
+  el.classList.toggle('show', show);
+  if (show) {
+    const tick = () => {
+      const ck = document.getElementById('cpgBsClock');
+      if (ck) ck.textContent = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+    };
+    tick();
+    clearInterval(el._tm);
+    el._tm = setInterval(tick, 1000);
+  } else {
+    clearInterval(el._tm);
+  }
+}
+
+/* Restore saved preferences */
+(function initCpgPrefs() {
+  const btn = document.getElementById('btnSoundToggle');
+  if (btn) { btn.classList.toggle('on', cpgSoundOn); btn.textContent = cpgSoundOn ? '🔊 音效开' : '🔇 音效关'; }
+  const grid = document.getElementById('cpgStudentGrid');
+  if (grid) grid.style.setProperty('--cpg-card-w', cpgCardWidth + 'px');
+  if (cpgHidePet) {
+    document.getElementById('cpgScope')?.classList.add('cpg-hide-pet');
+    const hb = document.getElementById('btnHidePet');
+    if (hb) hb.textContent = '👁 显示宠物形象';
+  }
+})();
 </script>
 {% endblock %}
