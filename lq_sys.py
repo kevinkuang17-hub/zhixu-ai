@@ -156,8 +156,7 @@ def _nav():
             it('sys_settings', '系统设置', 'bi-sliders2', '_admin'),
             it('admin_system_settings', '品牌与备案设置', 'bi-window', '_admin'),
             it('admin_permissions', '统一权限中心', 'bi-shield-check', '_admin'),
-            it('admin_downloads', '下载发布管理', 'bi-cloud-arrow-up', '_admin'),
-            it('zhixu_release_status', '智能发布中心', 'bi-activity', '_admin'),
+            it('zhixu_release_status', '智能发布中心', 'bi-cloud-arrow-up', '_admin', match='admin_downloads'),
             it('zhixu_system_health', '系统健康与安全', 'bi-shield-check', '_admin'),
             it('zhixu_website_intelligence_center', '网站智能采集中心', 'bi-window-stack', '_admin'),
             it('aiusage_page', 'AI 用量与费用', 'bi-cpu', '_admin'),
@@ -6688,7 +6687,22 @@ def zhixu_release_status():
     if current_user.role != 'admin':
         abort(403)
     return render_template('zhixu/release_status.html', clients=_published_clients(),
-                           version=A.VERSION, brand=get_brand())
+                           version=A.VERSION, brand=get_brand(),
+                           win_notes=_download_meta('windows_notes', ''))
+
+
+@app.route('/api/v1/release/summary')
+def zhixu_release_summary_api():
+    """Standardized read-only release version summary shared by web, desktop, and extensions."""
+    clients = _published_clients()
+    return jsonify(
+        ok=True,
+        data={
+            'brand': get_brand(),
+            'web_version': str(A.VERSION),
+            'artifacts': clients,
+        },
+    ), 200, {'Cache-Control': 'no-store'}
 
 
 @app.route('/teacher/workbench')

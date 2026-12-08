@@ -16,23 +16,34 @@
       </button>
     </div>
     <div class="row g-2 mb-3">
+      {% set perm_label_map = dict(perms) %}
       {% for tpl in perm_templates %}
       <div class="col-12 col-md-6 col-xl-4">
-        <div class="border rounded-3 p-2 h-100 d-flex flex-column">
+        <div class="border rounded-3 p-3 h-100 d-flex flex-column perm-tpl-card" data-tpl-id="{{ tpl.id }}" role="button" tabindex="0" style="cursor:pointer;transition:border-color .15s,box-shadow .15s">
           <div class="d-flex align-items-center justify-content-between gap-2">
             <strong class="small">{{ tpl.name }}</strong>
             <span class="badge {{ 'text-bg-light border' if tpl.builtin else 'text-bg-primary' }}">{{ '内置' if tpl.builtin else '自定义' }} · {{ tpl.role }}</span>
           </div>
           <div class="text-muted small mt-1">{{ tpl.description or '自定义岗位权限模板' }}</div>
           <div class="mt-auto pt-2 d-flex align-items-center justify-content-between small text-secondary">
-            <span>包含 {{ tpl.permissions|length }} 项权限</span>
+            <span>包含 {{ tpl.permissions|length }} 项权限 <span class="text-primary ms-1 perm-tpl-toggle-hint">点击查看明细 ▾</span></span>
             {% if not tpl.builtin %}
-            <form method="post" onsubmit="return confirm('确认删除该自定义模板？')">
+            <form method="post" onsubmit="return confirm('确认删除该自定义模板？')" onclick="event.stopPropagation()">
               <input type="hidden" name="action" value="delete_template">
               <input type="hidden" name="template_id" value="{{ tpl.id }}">
               <button class="btn btn-link btn-sm text-danger p-0 text-decoration-none" type="submit">删除</button>
             </form>
             {% endif %}
+          </div>
+          <div class="perm-tpl-detail border-top mt-2 pt-2 small" hidden>
+            <div class="text-muted mb-1">默认角色：<code>{{ tpl.role }}</code></div>
+            <div class="d-flex flex-wrap gap-1">
+              {% for pcode in tpl.permissions %}
+              <span class="badge text-bg-light border fw-normal">{{ perm_label_map.get(pcode, pcode) }} <code>{{ pcode }}</code></span>
+              {% else %}
+              <span class="text-muted">无预设权限项</span>
+              {% endfor %}
+            </div>
           </div>
         </div>
       </div>
@@ -96,6 +107,7 @@
       <button type="button" class="btn btn-outline-secondary btn-sm perm-select-all">全选</button>
       <button type="button" class="btn btn-outline-secondary btn-sm perm-clear-all">清空</button>
       <label class="form-check ms-1"><input class="form-check-input" type="checkbox" name="login_disabled" value="1" {% if u.login_disabled %}checked{% endif %}> 禁止登录</label>
+      <span class="small text-primary fw-semibold perm-apply-feedback"></span>
       <button class="btn btn-primary btn-sm ms-auto">保存此账号</button>
     </div>
     <div class="row g-2">
@@ -116,23 +128,55 @@
   var templates={{ perm_templates|tojson }};
   var tplMap={};
   templates.forEach(function(t){tplMap[t.id]=t;});
+
+  function applyTemplateToForm(form, tplId){
+    var tpl=tplMap[tplId];
+    if(!tpl||!form)return;
+    var roleSel=form.querySelector('select[name="role"]');
+    if(roleSel&&tpl.role)roleSel.value=tpl.role;
+    var set=new Set(tpl.permissions||[]);
+    form.querySelectorAll('input[name="permissions"]').forEach(function(cb){cb.checked=set.has(cb.value);});
+    var fb=form.querySelector('.perm-apply-feedback');
+    if(fb)fb.textContent='已匹配「'+tpl.name+'」（'+set.size+'项），请点「保存此账号」生效';
+  }
+
   document.addEventListener('click',function(e){
+    var tplCard=e.target.closest('.perm-tpl-card');
+    if(tplCard&&!e.target.closest('form,button,a')){
+      var detail=tplCard.querySelector('.perm-tpl-detail');
+      var hint=tplCard.querySelector('.perm-tpl-toggle-hint');
+      if(detail){
+        var opening=detail.hidden;
+        detail.hidden=!opening;
+        tplCard.classList.toggle('border-primary',opening);
+        tplCard.classList.toggle('shadow-sm',opening);
+        if(hint)hint.textContent=opening?'收起明细 ▴':'点击查看明细 ▾';
+      }
+      return;
+    }
     var form=e.target.closest('.perm-user-card');
     if(!form)return;
     if(e.target.classList.contains('perm-apply-tpl')){
       var sel=form.querySelector('.perm-tpl-select');
-      var tpl=sel&&tplMap[sel.value];
-      if(!tpl)return;
-      var roleSel=form.querySelector('select[name="role"]');
-      if(roleSel&&tpl.role)roleSel.value=tpl.role;
-      var set=new Set(tpl.permissions||[]);
-      form.querySelectorAll('input[name="permissions"]').forEach(function(cb){cb.checked=set.has(cb.value);});
+      if(sel&&sel.value)applyTemplateToForm(form,sel.value);
     }else if(e.target.classList.contains('perm-select-all')){
       form.querySelectorAll('input[name="permissions"]').forEach(function(cb){cb.checked=true;});
+      var fb=form.querySelector('.perm-apply-feedback');
+      if(fb)fb.textContent='已全选权限，请点「保存此账号」生效';
     }else if(e.target.classList.contains('perm-clear-all')){
       form.querySelectorAll('input[name="permissions"]').forEach(function(cb){cb.checked=false;});
+      var fb2=form.querySelector('.perm-apply-feedback');
+      if(fb2)fb2.textContent='已清空权限，请点「保存此账号」生效';
     }
   });
+
+  document.addEventListener('change',function(e){
+    if(e.target.classList.contains('perm-tpl-select')){
+      var form=e.target.closest('.perm-user-card');
+      if(form&&e.target.value)applyTemplateToForm(form,e.target.value);
+    }
+  });
+
   var search=document.getElementById('permUserSearch');
   if(search){
     search.addEventListener('input',function(){

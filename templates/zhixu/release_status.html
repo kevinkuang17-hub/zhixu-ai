@@ -2,16 +2,64 @@
 {% block title %}智能发布中心{% endblock %}
 {% block page_title %}智能发布中心{% endblock %}
 {% block content %}
-<div class="container-fluid py-4" style="max-width:1100px">
-<h2>{{ brand }} · 智能发布中心</h2>
-<p class="text-muted">仅展示当前服务器可读取的发布文件；构建过程请查看 GitHub Actions。</p>
-<div class="row g-3">
-<div class="col-md-4"><div class="card p-4 h-100"><div class="text-muted">网页系统版本</div><h3>V{{ version }}</h3></div></div>
-{% for key,label in [('windows','Windows 客户端'),('chrome','Chrome 插件')] %}
-<div class="col-md-4"><div class="card p-4 h-100"><div class="text-muted">{{ label }}</div>
-{% if clients.get(key) %}<h3>V{{ clients[key].version }}</h3><span class="text-success">发布文件存在</span><p>{{ (clients[key].size / 1048576)|round(2) }} MB</p><small style="overflow-wrap:anywhere">SHA256：{{ clients[key].sha256 }}</small>
-{% else %}<h3>未自动发布</h3><span class="text-muted">等待有效构建产物</span>{% endif %}</div></div>
-{% endfor %}</div>
-<div class="card p-4 mt-3"><h5>发布与监控</h5><p>代码校验 → 构建 → 校验产物 → 部署 → 健康检查 → 发布</p>
-<div><a class="btn btn-primary" target="_blank" rel="noopener noreferrer" href="https://github.com/kevinkuang17-hub/zhixu-ai/actions">查看实时构建日志</a> <a class="btn btn-outline-secondary" href="{{ url_for('download_center') }}">下载中心</a></div></div></div>
+<div class="container-fluid py-4" style="max-width:1180px">
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div>
+      <h2 class="mb-1">{{ brand }} · 智能发布中心</h2>
+      <p class="text-muted mb-0">统一读取服务端 <code>release.json</code> 发布清单，与「客户端下载」保持完全一致的版本口径。</p>
+    </div>
+    <div class="d-flex gap-2">
+      <a class="btn btn-primary btn-sm" target="_blank" rel="noopener noreferrer" href="https://github.com/kevinkuang17-hub/zhixu-ai/actions">查看实时构建日志</a>
+      <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('download_center') }}">打开下载中心</a>
+    </div>
+  </div>
+  <div class="row g-3">
+    <div class="col-md-6 col-xl-3">
+      <div class="card p-4 h-100">
+        <div class="text-muted small">网页系统版本</div>
+        <h3 class="mt-1">V{{ version }}</h3>
+        <span class="text-success small">当前在线运行版本</span>
+      </div>
+    </div>
+    {% for key,label,dl_ep in [
+      ('windows','Windows 桌面客户端','download_windows_client'),
+      ('website_intelligence','Chrome 网站智能采集助手','download_website_intelligence_extension'),
+      ('chrome','Chrome 智能阅卷插件','download_chrome_extension')
+    ] %}
+    <div class="col-md-6 col-xl-3">
+      <div class="card p-4 h-100 d-flex flex-column">
+        <div class="text-muted small">{{ label }}</div>
+        {% if clients.get(key) %}
+          <h3 class="mt-1">V{{ clients[key].version }}</h3>
+          <span class="text-success small">发布文件存在（已校验）</span>
+          <div class="small text-muted mt-2">{{ clients[key].file }}</div>
+          <div class="small text-muted">大小：{{ (clients[key].size / 1048576)|round(2) }} MB{% if clients[key].updated_at %} · 更新：{{ clients[key].updated_at }}{% endif %}</div>
+          <small class="text-muted mt-2" style="overflow-wrap:anywhere">SHA256：{{ clients[key].sha256 }}</small>
+          <a class="btn btn-outline-primary btn-sm mt-auto pt-1" style="margin-top:12px!important" href="{{ url_for(dl_ep) }}">测试正式下载</a>
+        {% else %}
+          <h3 class="mt-1">未自动发布</h3>
+          <span class="text-muted small">等待有效构建产物</span>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  <div class="row g-3 mt-1">
+    <div class="col-lg-6">
+      <div class="card p-4 h-100">
+        <h5>发布流水线与标准接口</h5>
+        <p class="small text-muted mb-2">代码校验 → MySQL 8 校验 → 多端构建 → 校验产物 → 自动部署 → 健康检查 → 统一发布</p>
+        <div class="small text-muted">标准只读版本接口：<code>GET /api/v1/release/summary</code></div>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <form method="post" action="{{ url_for('admin_downloads') }}" class="card p-4 h-100">
+        <h5>Windows 客户端下载说明</h5>
+        <p class="small text-muted mb-2">仅修改下载中心展示文案，不替换 CI/CD 自动发布的正式安装包。</p>
+        <textarea class="form-control form-control-sm mb-2" name="windows_notes" rows="2" maxlength="2000">{{ win_notes }}</textarea>
+        <div><button class="btn btn-outline-primary btn-sm" type="submit">保存更新说明</button></div>
+      </form>
+    </div>
+  </div>
+</div>
 {% endblock %}
