@@ -160,7 +160,7 @@
     var path = String(url || '').split('#')[0].split('?')[0];
     return /(^|\/)(export[\w.]*|download|downloads(?=\/))(\/|$)/i.test(path)
         || /import\/template(\/|$)/i.test(path)
-        || /\.(xlsx?|csv|pdf|zip|exe|msi|crx|docx?)$/i.test(path);
+        || /\.(xlsx?|csv|pdf|zip|exe|msi|crx|docx?|json)$/i.test(path);
   }
 
   // 「人点了」的标记放在捕获阶段：按钮自己的 onclick 先于冒泡到 document 的监听执行，放冒泡阶段时按钮里发的请求已经发出去了，认不出来

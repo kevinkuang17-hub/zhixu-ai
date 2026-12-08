@@ -205,7 +205,8 @@ async function wsiProbeSafeViews(tabId){
   const linkMap=new Map();
   const assetMap=new Map();
   // Prioritize sub-frame (iframe) states first so embedded app modals aren't crowded out by outer shell buttons.
-  const ordered=list.filter(r=>r&&r.result&&(!mainOrigin||wsiSameRootDomain(mainOrigin,r.result.frame_origin||"")))
+  // All sub-frames live inside the already-authorized tab (including cross-domain, srcdoc, or blob embedded apps).
+  const ordered=list.filter(r=>r&&r.result&&Array.isArray(r.result.states))
     .sort((a,b)=>((a.frameId||0)===0?1:0)-((b.frameId||0)===0?1:0));
   ordered.forEach(entry=>{
     const res=entry.result;
@@ -306,7 +307,12 @@ async function wsiReadPage(tabId){
     }
 
     const headings=[...document.querySelectorAll("h1,h2,h3,[role=heading]")].filter(visible).slice(0,100).map(label).filter(Boolean);
-    const sections=[...document.querySelectorAll("main,header,nav,aside,section,article,[role=main],[role=region]")].filter(visible).slice(0,100).map(e=>({tag:e.tagName.toLowerCase(),role:e.getAttribute("role")||"",heading:label(e.querySelector("h1,h2,h3,[role=heading]")||e),class_hint:redact(typeof e.className==="string"?e.className:"",80)}));
+    const sections=[...document.querySelectorAll("main,header,nav,aside,section,article,[role=main],[role=region]")].filter(visible).slice(0,92).map(e=>({tag:e.tagName.toLowerCase(),role:e.getAttribute("role")||"",heading:label(e.querySelector("h1,h2,h3,[role=heading]")||e),class_hint:redact(typeof e.className==="string"?e.className:"",80)}));
+    [...document.querySelectorAll("iframe")].filter(visible).slice(0,8).forEach(e=>{
+      const src=safeUrl(e.getAttribute("src")||e.src||"",true,false);
+      const hint=src||(e.hasAttribute("srcdoc")?"srcdoc":redact(e.getAttribute("src")||"",80));
+      sections.push({tag:"iframe",role:"embedded_frame",heading:redact(e.getAttribute("title")||e.getAttribute("name")||hint||"iframe",80),class_hint:hint});
+    });
     const navigation=[...document.querySelectorAll("nav,[role=navigation],header nav,aside nav")].filter(visible).slice(0,30).map(e=>({
       label:label(e.querySelector("h1,h2,h3,[role=heading]")||e),
       links:[...e.querySelectorAll('a[href],[role="link"][href],[role="link"][data-href],[data-href],button[data-route],[role="button"][data-route],[data-to],router-link[to],[routerlink]')]
@@ -502,31 +508,41 @@ async function wsiReadPage(tabId){
   const mainEntry=list.find(r=>r&&r.frameId===0)||list[0];
   if(!mainEntry||!mainEntry.result||!mainEntry.result.source_url)throw new Error("页面结构读取失败");
   const mainPage=mainEntry.result;
-  const mainOrigin=new URL(mainPage.source_url).origin;
+  // Include all meaningful embedded sub-frames inside this authorized tab (cross-domain, srcdoc, or blob apps).
   const subPages=list
-    .filter(r=>r&&r!==mainEntry&&r.result&&r.result.source_url&&wsiSameRootDomain(mainOrigin,new URL(r.result.source_url).origin))
+    .filter(r=>r&&r!==mainEntry&&r.result&&(
+      (Array.isArray(r.result.controls)&&r.result.controls.length>0)||
+      (Array.isArray(r.result.headings)&&r.result.headings.length>0)||
+      (Array.isArray(r.result.dom_elements)&&r.result.dom_elements.length>8)||
+      (Array.isArray(r.result.asset_metadata)&&r.result.asset_metadata.length>0)
+    ))
     .map(r=>r.result);
   if(subPages.length){
-    const pushDedup=(target,items,limit,keyFn)=>{
-      const seen=new Set((target||[]).map(keyFn));
-      (items||[]).forEach(item=>{
+    const mergeSubFirst=(mainItems,subItems,limit,keyFn)=>{
+      const out=[];
+      const seen=new Set();
+      const addAll=arr=>(arr||[]).forEach(item=>{
         const k=keyFn(item);
-        if(target.length<limit&&k&&!seen.has(k)){seen.add(k);target.push(item);}
+        if(out.length<limit&&k&&!seen.has(k)){seen.add(k);out.push(item);}
       });
+      addAll(subItems);
+      addAll(mainItems);
+      return out;
     };
     subPages.forEach(sub=>{
-      pushDedup(mainPage.headings,sub.headings,100,x=>String(x||""));
-      pushDedup(mainPage.sections,sub.sections,100,x=>JSON.stringify([x&&x.tag,x&&x.heading,x&&x.class_hint]));
-      pushDedup(mainPage.navigation,sub.navigation,30,x=>String(x&&x.label||""));
-      pushDedup(mainPage.controls,sub.controls,150,x=>String((x&&x.tag)+"|"+(x&&x.label)));
-      pushDedup(mainPage.dialogs,sub.dialogs,100,x=>String((x&&x.role)+"|"+(x&&x.heading)));
-      pushDedup(mainPage.tabs,sub.tabs,80,x=>String(x&&x.label||""));
-      pushDedup(mainPage.tab_panels,sub.tab_panels,60,x=>String(x&&x.heading||""));
-      pushDedup(mainPage.expanded,sub.expanded,80,x=>String(x&&x.label||""));
-      pushDedup(mainPage.links,sub.links,250,x=>String(x&&x.href||""));
-      pushDedup(mainPage.asset_metadata,sub.asset_metadata,500,x=>String((x&&x.kind)+"|"+(x&&x.url)));
+      mainPage.headings=mergeSubFirst(mainPage.headings,sub.headings,100,x=>String(x||""));
+      mainPage.sections=mergeSubFirst(mainPage.sections,sub.sections,100,x=>JSON.stringify([x&&x.tag,x&&x.heading,x&&x.class_hint]));
+      mainPage.navigation=mergeSubFirst(mainPage.navigation,sub.navigation,30,x=>String(x&&x.label||""));
+      mainPage.controls=mergeSubFirst(mainPage.controls,sub.controls,150,x=>String((x&&x.tag)+"|"+(x&&x.label)));
+      mainPage.dialogs=mergeSubFirst(mainPage.dialogs,sub.dialogs,100,x=>String((x&&x.role)+"|"+(x&&x.heading)));
+      mainPage.tabs=mergeSubFirst(mainPage.tabs,sub.tabs,80,x=>String(x&&x.label||""));
+      mainPage.tab_panels=mergeSubFirst(mainPage.tab_panels,sub.tab_panels,60,x=>String(x&&x.heading||""));
+      mainPage.expanded=mergeSubFirst(mainPage.expanded,sub.expanded,80,x=>String(x&&x.label||""));
+      mainPage.links=mergeSubFirst(mainPage.links,sub.links,250,x=>String(x&&x.href||""));
+      mainPage.asset_metadata=mergeSubFirst(mainPage.asset_metadata,sub.asset_metadata,500,x=>String((x&&x.kind)+"|"+(x&&x.url)));
       if(Array.isArray(sub.dom_elements)&&sub.dom_elements.length>(mainPage.controls||[]).length){
         mainPage.dom_elements=sub.dom_elements.slice(0,180);
+        if(sub.design_tokens)mainPage.design_tokens=sub.design_tokens;
       }
     });
   }
