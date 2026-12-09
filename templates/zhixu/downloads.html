@@ -22,11 +22,31 @@
  <section class="zd-section">
   <h2>选择你的电脑版本</h2><p class="zd-sub">只展示已通过发布清单校验的官方安装包。暂未发布的平台会明确标注，不提供非正式下载。</p>
   <div class="zd-grid">
-   <article class="zd-card primary"><div class="zd-card-head"><div class="zd-os"><i class="bi bi-windows"></i></div><div><h3>Windows</h3><div class="zd-meta">Windows 10 / 11 · x64</div></div></div>
-    {% if win_ready %}<span class="zd-status">官方版本 · V{{ win_version }}</span><p class="zd-meta">{{ win_notes or '知序 AI 电脑学习助手' }}</p><p class="zd-meta">文件：{{ win_name }} · {{ (win_size / 1048576)|round(1) }} MB</p>{% if win_updated_at %}<p class="zd-meta">更新时间：{{ win_updated_at }}</p>{% endif %}<a class="zd-dl" href="{{ url_for('download_windows_client') }}"><i class="bi bi-download"></i> 下载 Windows 安装包</a>{% else %}<span class="zd-status pending">安装包准备中</span><p class="zd-meta">Windows 正式安装包尚未发布，完成签名和安装测试后开放下载。</p><span class="zd-dl disabled">暂未开放下载</span>{% endif %}
+   <article class="zd-card primary"><div class="zd-card-head"><div class="zd-os"><i class="bi bi-windows"></i></div><div><h3>Windows</h3><div class="zd-meta">Windows 7 / 10 / 11 · x64 / 32位 / 便携版</div></div></div>
+    {% if win_ready %}<span class="zd-status">官方版本 · V{{ win_version }}</span><p class="zd-meta">{{ win_notes or '知序 AI 电脑学习助手' }}</p><p class="zd-meta">标准版：{{ win_name }} · {{ (win_size / 1048576)|round(1) }} MB</p>{% if win_updated_at %}<p class="zd-meta">更新时间：{{ win_updated_at }}</p>{% endif %}
+    <select id="winVariantSel" class="form-select form-select-sm mt-2" onchange="document.getElementById('winDlBtn').href=this.value">
+      <option value="{{ url_for('download_windows_client') }}" selected>Windows 10 / 11 64位标准安装包（x64 · 推荐）</option>
+      <option value="{{ url_for('download_windows_variant', variant='ia32') }}">Windows 7 / 10 / 11 32位兼容旧机版（ia32）</option>
+      <option value="{{ url_for('download_windows_variant', variant='portable') }}">Windows 64位绿色免安装便携版（Portable）</option>
+    </select>
+    <a id="winDlBtn" class="zd-dl" href="{{ url_for('download_windows_client') }}"><i class="bi bi-download"></i> 下载 Windows 安装包</a>{% else %}<span class="zd-status pending">安装包准备中</span><p class="zd-meta">Windows 正式安装包尚未发布，完成签名和安装测试后开放下载。</p><span class="zd-dl disabled">暂未开放下载</span>{% endif %}
    </article>
-   <article class="zd-card"><div class="zd-card-head"><div class="zd-os"><i class="bi bi-apple"></i></div><div><h3>macOS</h3><div class="zd-meta">Apple Silicon / Intel</div></div></div><span class="zd-status pending">规划中</span><p class="zd-meta">完成 macOS 原生适配、签名及安装测试后发布。</p><span class="zd-dl disabled">暂未开放下载</span></article>
-   <article class="zd-card"><div class="zd-card-head"><div class="zd-os"><i class="bi bi-ubuntu"></i></div><div><h3>Linux</h3><div class="zd-meta">AppImage / DEB</div></div></div><span class="zd-status pending">规划中</span><p class="zd-meta">完成主流发行版兼容性验证后发布。</p><span class="zd-dl disabled">暂未开放下载</span></article>
+   <article class="zd-card"><div class="zd-card-head"><div class="zd-os"><i class="bi bi-apple"></i></div><div><h3>macOS</h3><div class="zd-meta">Apple Silicon (M1~M4) / Intel · DMG</div></div></div>
+    {% if macos_ready %}<span class="zd-status">官方版本 · V{{ macos_version }}</span><p class="zd-meta">原生桌面客户端 · 支持 macOS 12 及以上版本</p>{% if macos_updated_at %}<p class="zd-meta">更新时间：{{ macos_updated_at }}</p>{% endif %}
+    <select id="macArchSel" class="form-select form-select-sm mt-2" onchange="document.getElementById('macDlBtn').href=this.value">
+      <option value="{{ url_for('download_macos_client', arch='arm64') }}" selected>Apple Silicon 芯片（M1 / M2 / M3 / M4 · .dmg）</option>
+      <option value="{{ url_for('download_macos_client', arch='x64') }}">Intel 芯片 Mac（x64 · .dmg）</option>
+    </select>
+    <a id="macDlBtn" class="zd-dl" href="{{ url_for('download_macos_client', arch='arm64') }}"><i class="bi bi-download"></i> 下载 macOS 安装包</a>{% else %}<span class="zd-status pending">规划中</span><p class="zd-meta">完成 macOS 原生适配、签名及安装测试后发布。</p><span class="zd-dl disabled">暂未开放下载</span>{% endif %}
+   </article>
+   <article class="zd-card"><div class="zd-card-head"><div class="zd-os"><i class="bi bi-ubuntu"></i></div><div><h3>Linux</h3><div class="zd-meta">Ubuntu / Debian / 统信 / 麒麟 · x64</div></div></div>
+    {% if linux_ready %}<span class="zd-status">官方版本 · V{{ linux_version }}</span><p class="zd-meta">支持 AppImage 绿色版与 Debian / Ubuntu DEB 安装包</p>{% if linux_updated_at %}<p class="zd-meta">更新时间：{{ linux_updated_at }}</p>{% endif %}
+    <select id="linuxPkgSel" class="form-select form-select-sm mt-2" onchange="document.getElementById('linuxDlBtn').href=this.value">
+      <option value="{{ url_for('download_linux_client', pkg='appimage') }}" selected>通用绿色运行版（.AppImage · 推荐）</option>
+      <option value="{{ url_for('download_linux_client', pkg='deb') }}">Ubuntu / Debian 安装包（.deb）</option>
+    </select>
+    <a id="linuxDlBtn" class="zd-dl" href="{{ url_for('download_linux_client', pkg='appimage') }}"><i class="bi bi-download"></i> 下载 Linux 客户端</a>{% else %}<span class="zd-status pending">规划中</span><p class="zd-meta">完成主流发行版兼容性验证后发布。</p><span class="zd-dl disabled">暂未开放下载</span>{% endif %}
+   </article>
   </div>
  </section>
  <section class="zd-section"><h2>浏览器扩展与桌面插件</h2><p class="zd-sub">官方独立发布，无需应用商店账号。可下载本地插件或在知序 AI 后台直接使用在线工具。</p>
@@ -37,15 +57,17 @@
     <p class="zd-meta" style="margin-top:12px">安装：解压 ZIP → chrome://extensions → 开启开发者模式 → 加载已解压的扩展程序。更新：下载新 ZIP 覆盖同一目录，再点击扩展卡片的“重新加载”；本方式不使用商店自动更新。</p>
    </article>
    <article class="zd-card">
-    <div class="zd-card-head"><div class="zd-os"><i class="bi bi-browser-chrome"></i></div><div><h3>智能滚屏截图扩展</h3><div class="zd-meta">Chrome / Edge Manifest V3 · V1.0</div></div></div>
-    <span class="zd-status">官方浏览器插件 · 即装即用</span>
+    <div class="zd-card-head"><div class="zd-os"><i class="bi bi-browser-chrome"></i></div><div><h3>智能滚屏截图扩展</h3><div class="zd-meta">Chrome / Edge Manifest V3</div></div></div>
+    <span class="zd-status">官方版本 · V{{ sw_chrome.version if sw_chrome else '1.0.0' }}</span>
+    {% if sw_chrome and sw_chrome.ready %}<p class="zd-meta">文件：{{ sw_chrome.file }} · {{ (sw_chrome.size / 1024)|round(0)|int }} KB</p><p class="zd-meta">更新时间：{{ sw_chrome.updated_at }}</p>{% endif %}
     <p class="zd-meta">专为网页电子教材、在线题库与网课设计：一键自动滚动截取整页高清长图，支持直接导出 PNG 或打印为 PDF。</p>
     <a class="zd-dl" href="{{ url_for('download_screen_watcher_chrome') }}"><i class="bi bi-download"></i> 下载浏览器滚屏插件（ZIP）</a>
     <p class="zd-meta" style="margin-top:10px">解压 ZIP → 打开 chrome://extensions → 开启开发者模式 → 加载已解压的扩展程序即可使用。</p>
    </article>
    <article class="zd-card primary">
-    <div class="zd-card-head"><div class="zd-os"><i class="bi bi-camera-fill"></i></div><div><h3>智能截屏与电子书插件</h3><div class="zd-meta">Windows 桌面插件 + 独立 EXE · V4.2</div></div></div>
-    <span class="zd-status">官方插件 · 含独立 EXE 打包器</span>
+    <div class="zd-card-head"><div class="zd-os"><i class="bi bi-camera-fill"></i></div><div><h3>智能截屏与电子书插件</h3><div class="zd-meta">Windows 桌面插件 + 独立 EXE</div></div></div>
+    <span class="zd-status">官方版本 · V{{ sw_plugin.version if sw_plugin else '4.2.0' }}</span>
+    {% if sw_plugin and sw_plugin.ready %}<p class="zd-meta">文件：{{ sw_plugin.file }} · {{ (sw_plugin.size / 1024)|round(0)|int }} KB</p><p class="zd-meta">更新时间：{{ sw_plugin.updated_at }}</p>{% endif %}
     <p class="zd-meta">全自动滚屏采集电子教材与课件，自动去重防漏页、支持一键转 PDF / JPG / Word 并直存智能学习中心给孩子当电子书看。</p>
     <a class="zd-dl" href="{{ url_for('download_screen_watcher_plugin') }}"><i class="bi bi-download"></i> 下载 Windows 插件与独立打包器</a>
     <a class="zd-dl" style="background:#0f9d7a;margin-top:8px" href="{{ url_for('zhixu_screen_tools') }}"><i class="bi bi-journal-richtext"></i> 打开网页版电子书工坊</a>

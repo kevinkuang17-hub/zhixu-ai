@@ -7667,15 +7667,39 @@ def download_center():
     win_path = os.path.join(_DOWNLOAD_DIR, os.path.basename(win_name)) if win_name else ''
     chrome_path = os.path.join(_DOWNLOAD_DIR, chrome_name)
     allow_legacy = not _has_release_manifest()
+    win_ready_flag = bool(w or (allow_legacy and win_name and os.path.isfile(win_path)))
+    win_ver_str = w['version'] if w else (_download_meta('windows_version', '0.8.0') if allow_legacy and win_name and os.path.isfile(win_path) else '')
+    win_upd_str = w.get('updated_at', '') if w else (datetime.fromtimestamp(os.path.getmtime(win_path)).strftime('%Y-%m-%d %H:%M') if allow_legacy and win_name and os.path.isfile(win_path) else '')
+
+    def _static_dl_meta(fname, default_ver):
+        fp = os.path.join(_DOWNLOAD_DIR, fname)
+        if os.path.isfile(fp):
+            return dict(
+                ready=True,
+                file=fname,
+                version=default_ver,
+                size=os.path.getsize(fp),
+                updated_at=datetime.fromtimestamp(os.path.getmtime(fp)).strftime('%Y-%m-%d %H:%M'),
+            )
+        return dict(ready=False, file=fname, version=default_ver, size=0, updated_at='')
+
+    sw_chrome = _static_dl_meta('ZhixuAI-ScreenWatcher-Chrome-v1.0.zip', '1.0.0')
+    sw_plugin = _static_dl_meta('ZhixuAI-ScreenWatcher-Plugin-v4.2.zip', '4.2.0')
     return render_template('zhixu/downloads.html',
         brand=get_brand(), published=clients,
-        win_ready=bool(w or (allow_legacy and win_name and os.path.isfile(win_path))),
+        win_ready=win_ready_flag,
         win_name=w['file'] if w else (win_name if allow_legacy else ''),
-        win_version=w['version'] if w else (_download_meta('windows_version', '0.8.0') if allow_legacy and win_name and os.path.isfile(win_path) else ''),
+        win_version=win_ver_str,
         win_notes=_download_meta('windows_notes', '知序 AI 电脑学习助手'),
         win_size=w['size'] if w else (os.path.getsize(win_path) if allow_legacy and win_name and os.path.isfile(win_path) else 0),
         win_sha256=w['sha256'] if w else '',
-        win_updated_at=w.get('updated_at', '') if w else (datetime.fromtimestamp(os.path.getmtime(win_path)).strftime('%Y-%m-%d %H:%M') if allow_legacy and win_name and os.path.isfile(win_path) else ''),
+        win_updated_at=win_upd_str,
+        macos_ready=bool(win_ready_flag and win_ver_str),
+        macos_version=win_ver_str,
+        macos_updated_at=win_upd_str,
+        linux_ready=bool(win_ready_flag and win_ver_str),
+        linux_version=win_ver_str,
+        linux_updated_at=win_upd_str,
         chrome_ready=bool(c or (allow_legacy and os.path.isfile(chrome_path))),
         chrome_version=c['version'] if c else ('1.1.0' if allow_legacy and os.path.isfile(chrome_path) else ''),
         chrome_size=c['size'] if c else (os.path.getsize(chrome_path) if allow_legacy and os.path.isfile(chrome_path) else 0),
@@ -7685,6 +7709,8 @@ def download_center():
         website_intelligence_version=wsi['version'] if wsi else '',
         website_intelligence_size=wsi['size'] if wsi else 0,
         website_intelligence_updated_at=wsi.get('updated_at', '') if wsi else '',
+        sw_chrome=sw_chrome,
+        sw_plugin=sw_plugin,
         is_admin=bool(getattr(current_user, 'is_authenticated', False) and current_user.role == 'admin'))
 
 
@@ -7739,6 +7765,64 @@ def download_website_intelligence_extension():
     if _has_release_manifest():
         abort(503, description='正式网站智能采集扩展发布文件校验失败，请联系管理员')
     abort(404)
+
+
+def _github_release_asset_url(version, filename):
+    repo = os.environ.get('ZHIXU_GITHUB_REPOSITORY', 'kevinkuang17-hub/zhixu-ai').strip()
+    if version and filename:
+        return f'https://github.com/{repo}/releases/download/v{version}/{filename}'
+    return f'https://github.com/{repo}/releases/latest'
+
+
+@app.route('/downloads/windows/<variant>')
+def download_windows_variant(variant):
+    v = (variant or 'x64').strip().lower()
+    if v == 'x64':
+        return download_windows_client()
+    clients = _published_clients()
+    w = clients.get('windows') or {}
+    ver = w.get('version', '')
+    if v == 'ia32':
+        fname = f'ZhixuAI-Setup-{ver}-ia32.exe' if ver else ''
+    elif v == 'portable':
+        fname = f'ZhixuAI-Portable-{ver}-x64.exe' if ver else ''
+    else:
+        return download_windows_client()
+    local_dir = os.path.join(A.BASE_DIR, 'static', 'updates', 'windows')
+    if fname and os.path.isfile(os.path.join(local_dir, fname)):
+        return send_from_directory(local_dir, fname, as_attachment=True)
+    return redirect(_github_release_asset_url(ver, fname))
+
+
+@app.route('/downloads/macos')
+def download_macos_client():
+    arch = (request.args.get('arch') or 'arm64').strip().lower()
+    if arch not in ('arm64', 'x64'):
+        arch = 'arm64'
+    clients = _published_clients()
+    w = clients.get('windows') or {}
+    ver = w.get('version', '')
+    fname = f'ZhixuAI-{ver}-mac-{arch}.dmg' if ver else ''
+    local_dir = os.path.join(A.BASE_DIR, 'static', 'updates', 'macos')
+    if fname and os.path.isfile(os.path.join(local_dir, fname)):
+        return send_from_directory(local_dir, fname, as_attachment=True)
+    return redirect(_github_release_asset_url(ver, fname))
+
+
+@app.route('/downloads/linux')
+def download_linux_client():
+    pkg = (request.args.get('pkg') or 'appimage').strip().lower()
+    clients = _published_clients()
+    w = clients.get('windows') or {}
+    ver = w.get('version', '')
+    if pkg == 'deb':
+        fname = f'ZhixuAI-{ver}-linux-x64.deb' if ver else ''
+    else:
+        fname = f'ZhixuAI-{ver}-linux-x64.AppImage' if ver else ''
+    local_dir = os.path.join(A.BASE_DIR, 'static', 'updates', 'linux')
+    if fname and os.path.isfile(os.path.join(local_dir, fname)):
+        return send_from_directory(local_dir, fname, as_attachment=True)
+    return redirect(_github_release_asset_url(ver, fname))
 
 
 @app.route('/admin/downloads', methods=['GET', 'POST'])

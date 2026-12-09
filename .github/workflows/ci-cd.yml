@@ -739,11 +739,14 @@ jobs:
           Write-Host "Building $brand $version"
       - name: Install dependencies
         run: npm install --no-audit --no-fund
-      - name: Build Windows x64 installer and update metadata
+      - name: Build Windows installers (x64, ia32, portable) and update metadata
         env:
           CSC_LINK: ${{ secrets.WINDOWS_CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.WINDOWS_CSC_KEY_PASSWORD }}
-        run: npm run dist -- --win nsis --x64 --publish never
+        run: |
+          npm run dist -- --win nsis --ia32 --publish never
+          npm run dist -- --win portable --x64 --publish never
+          npm run dist -- --win nsis --x64 --publish never
       - name: Verify installer and checksums
         shell: pwsh
         run: |
@@ -809,7 +812,13 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
       - name: Build platform installer
-        run: npm run dist -- --${{ matrix.platform }} ${{ matrix.target }} --x64 --publish never
+        shell: bash
+        run: |
+          if [ "${{ matrix.platform }}" = "mac" ]; then
+            npm run dist -- --mac dmg --arm64 --x64 --publish never
+          else
+            npm run dist -- --linux AppImage deb --x64 --publish never
+          fi
       - name: Verify platform package
         shell: bash
         run: |
