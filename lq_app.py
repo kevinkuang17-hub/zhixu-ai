@@ -20699,9 +20699,12 @@ def zhixu_ai_assistant():
     history = [{'id': m.id, 'role': m.role, 'content': m.content,
                 'created_at': m.created_at.strftime('%H:%M') if m.created_at else ''} for m in msgs]
     dev_token = (request.args.get('device_token') or request.cookies.get('zhixu_dev_token') or '').strip() if dev else ''
+    avatar_videos = _scan_avatar_videos()
     resp = make_response(render_template(
         'zhixu/ai_assistant.html', mode=mode, history=history,
         blocked_msg='', homework_only=homework_only, device_token=dev_token,
+        avatar_videos=avatar_videos,
+        is_admin=(getattr(current_user, 'is_authenticated', False) and getattr(current_user, 'role', '') == 'admin'),
     ))
     if dev and dev_token:
         resp.set_cookie('zhixu_dev_token', dev_token, httponly=False, samesite='Lax', max_age=86400 * 30)
@@ -20786,6 +20789,76 @@ _AVATAR_VIDEO_DIR = os.path.join(_HERE, 'static', 'avatars', 'videos')
 _AVATAR_VIDEO_JOBS = {}
 _AVATAR_VIDEO_LOCK = threading.Lock()
 _VALID_HUMAN_AVATARS = {'suqing', 'luyan', 'tangtang', 'chenxi', 'chloe', 'mobai', 'xiaodou', 'linxia'}
+_HUMAN_AVATAR_META = [
+    ('suqing', '苏晴姐姐', '清纯校花学姐'),
+    ('luyan', '陆言学长', '高颜值校草男神'),
+    ('tangtang', '糖糖同学', '元气甜美美少女'),
+    ('chenxi', '晨曦少年', '阳光运动系学长'),
+    ('chloe', 'Chloe外教', '甜美金发英语老师'),
+    ('mobai', '墨白公子', '新中式国风少年'),
+    ('xiaodou', '元气小豆', '软萌校园女学伴'),
+    ('linxia', '林夏老师', '温柔全科女教师'),
+]
+
+
+def _scan_avatar_videos():
+    """Returns {avatar_key: {'idle': url_or_empty, 'talk': url_or_empty, 'dance': url_or_empty}} for zero-API playback."""
+    res = {}
+    for key, _name, _role in _HUMAN_AVATAR_META:
+        row = {}
+        for slot in ('idle', 'talk', 'dance'):
+            fp = os.path.join(_AVATAR_VIDEO_DIR, f'{key}_{slot}.mp4')
+            if os.path.isfile(fp) and os.path.getsize(fp) > 2048:
+                row[slot] = f'/static/avatars/videos/{key}_{slot}.mp4'
+            else:
+                row[slot] = ''
+        res[key] = row
+    return res
+
+
+@app.route('/admin/avatar-videos', methods=['GET', 'POST'])
+@login_required
+def admin_avatar_videos():
+    if getattr(current_user, 'role', '') != 'admin':
+        abort(403)
+    os.makedirs(_AVATAR_VIDEO_DIR, exist_ok=True)
+    if request.method == 'POST':
+        act = (request.form.get('action') or 'upload').strip()
+        key = (request.form.get('avatar_key') or '').strip().lower()
+        slot = (request.form.get('slot') or '').strip().lower()
+        if key not in _VALID_HUMAN_AVATARS or slot not in ('idle', 'talk', 'dance'):
+            flash('无效的形象或动作类型', 'danger')
+            return redirect(url_for('admin_avatar_videos'))
+        dst = os.path.join(_AVATAR_VIDEO_DIR, f'{key}_{slot}.mp4')
+        if act == 'delete':
+            if os.path.isfile(dst):
+                os.remove(dst)
+            flash('已删除该视频素材', 'success')
+            return redirect(url_for('admin_avatar_videos'))
+        f = request.files.get('video_file')
+        if not f or not f.filename:
+            flash('请选择要上传的 MP4 视频文件', 'warning')
+            return redirect(url_for('admin_avatar_videos'))
+        if not f.filename.lower().endswith(('.mp4', '.webm', '.mov')):
+            flash('仅支持上传 MP4 / WebM / MOV 视频文件', 'danger')
+            return redirect(url_for('admin_avatar_videos'))
+        data = f.read()
+        if len(data) < 2048 or len(data) > 40 * 1024 * 1024:
+            flash('视频文件大小需在 2KB ~ 40MB 之间', 'danger')
+            return redirect(url_for('admin_avatar_videos'))
+        with open(dst, 'wb') as out_f:
+            out_f.write(data)
+        slot_label = {'idle': '待机眨眼', 'talk': '开口手势讲解', 'dance': '开心跳舞庆祝'}.get(slot, slot)
+        flash(f'已上传并启用 {key} 的「{slot_label}」真人视频（免 API 立即生效）', 'success')
+        return redirect(url_for('admin_avatar_videos'))
+
+    vmap = _scan_avatar_videos()
+    return render_template(
+        'zhixu/admin_avatar_videos.html',
+        avatars=_HUMAN_AVATAR_META,
+        vmap=vmap,
+        has_ds_key=bool((_lq_asr_cfg(False) or {}).get('key')),
+    )
 
 
 def _avatar_jpg_bytes(avatar_key):

@@ -1,55 +1,194 @@
 {% extends "base.html" %}
-{% block title %}系统设置{% endblock %}
+{% block title %}系统设置 · {{ brand }}{% endblock %}
 {% block page_title %}系统设置{% endblock %}
 {% block content %}
-<form method="post">
-<div class="row g-3">
-  <div class="col-lg-6"><div class="card"><div class="card-header py-2 fw-semibold d-flex justify-content-between align-items-center"><span>基础运行设置</span><a class="btn btn-outline-primary btn-sm py-0 px-2" href="{{ url_for('admin_system_settings') }}">🏷 品牌与备案设置 →</a></div><div class="card-body">
-    <div class="alert alert-light border py-2 px-3 small mb-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
-      <span>当前品牌：<strong>{{ g_('site_name') or g_('lq_brand', '知序 AI') }}</strong> · 备案号：<code>{{ g_('site_icp') or '未配置' }}</code></span>
-      <a class="text-decoration-none fw-bold" href="{{ url_for('admin_system_settings') }}">统一在「品牌与备案设置」修改 →</a>
+<style>
+.ss-wrap{max-width:1280px;margin:0 auto;padding:8px 6px 40px}
+.ss-hero{background:#fff;border:1px solid #e7e0d6;border-radius:18px;padding:18px 22px;margin-bottom:18px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;box-shadow:0 4px 16px rgba(120,100,70,.04)}
+.ss-hero h3{margin:0;font-size:19px;font-weight:800;color:#0f172a}
+.ss-hero p{margin:4px 0 0;font-size:12.5px;color:#64748b}
+.ss-card{background:#fff;border:1px solid #e7e0d6;border-radius:18px;overflow:hidden;box-shadow:0 3px 12px rgba(120,100,70,.03);height:100%}
+.ss-card-head{padding:13px 18px;background:#faf8f5;border-bottom:1px solid #efe8de;display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:800;font-size:14px;color:#1e293b}
+.ss-card-body{padding:18px}
+.ss-field-label{font-size:12.5px;font-weight:700;color:#334155;margin-bottom:5px;display:block}
+.ss-hint{font-size:11.5px;color:#64748b;margin-top:4px;line-height:1.5}
+.ss-link-box{padding:12px 14px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.ss-save-bar{margin-top:18px;padding:14px 20px;background:#fff;border:1px solid #e7e0d6;border-radius:16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;box-shadow:0 4px 14px rgba(120,100,70,.04)}
+</style>
+
+<div class="ss-wrap">
+  <div class="ss-hero">
+    <div>
+      <h3>⚙ 系统运行与安全设置</h3>
+      <p>统一管理外观皮肤、对外服务地址、时区、CRM 对接、密码安全策略与已配对电脑迁移；品牌备案、邮箱短信与数字人素材已独立收口管理。</p>
     </div>
-    <label class="form-label small">界面风格 · 全员默认（后台页面 + 孩子电脑锁屏 + 登录页一起换；家长也可以在右上角调色板给自己单独换）</label>
-    <select name="ui_skin" class="form-select form-select-sm mb-2">{% for k, n in UI_SKINS.items() %}<option value="{{ k }}" {{ 'selected' if (skin_global or 'paper') == k }}>{{ n }}</option>{% endfor %}</select>
-    <label class="form-label small">对外地址（孩子电脑、iPad 答题链接、分享链接都用它）</label>
-    <input name="lq_public_url" class="form-control form-control-sm mb-2" value="{{ g_('lq_public_url') }}" placeholder="https://lq.aikstar.com">
-    <label class="form-label small">时区</label>{% set _tz = g_('system_timezone', 'Asia/Shanghai') %}{% set _tzs = [('Asia/Shanghai', '北京时间（中国大陆）'), ('Asia/Hong_Kong', '香港'), ('Asia/Taipei', '台北'), ('Asia/Singapore', '新加坡'), ('Asia/Tokyo', '东京'), ('Asia/Seoul', '首尔'), ('Asia/Bangkok', '曼谷'), ('Asia/Dubai', '迪拜'), ('Europe/London', '伦敦'), ('Europe/Berlin', '柏林'), ('Europe/Paris', '巴黎'), ('America/New_York', '纽约'), ('America/Chicago', '芝加哥'), ('America/Los_Angeles', '洛杉矶'), ('Australia/Sydney', '悉尼'), ('UTC', 'UTC')] %}<select name="system_timezone" class="form-select form-select-sm mb-2">{% for v, n in _tzs %}<option value="{{ v }}" {{ 'selected' if v == _tz }}>{{ n }}（{{ v }}）</option>{% endfor %}{% if _tz not in _tzs|map('first')|list %}<option value="{{ _tz }}" selected>{{ _tz }}</option>{% endif %}</select>
-  </div></div></div>
-  <div class="col-lg-6"><div class="card"><div class="card-header py-2 fw-semibold">和 CRM 对接</div><div class="card-body">
-    <div class="small mb-2">状态：{% if crm_state == 'ok' %}<span class="text-success">✓ 已连通</span>{% elif crm_state %}<span class="text-danger">{{ crm_state }}</span>{% else %}<span class="text-secondary">还没填</span>{% endif %}</div>
-    <label class="form-label small">CRM 地址（同一台服务器时用内部地址，如 http://order-tracker:5000）</label>
-    <input name="crm_base" class="form-control form-control-sm mb-2" value="{{ crm_base }}">
-    <label class="form-label small">对接密钥（两边要一样；{{ '已设置，不改留空' if crm_key_set else '还没设' }}）</label>
-    <input name="crm_key" type="password" class="form-control form-control-sm mb-2" autocomplete="off">
-    <div class="small text-secondary">部署时 deploy.sh 会自动填好这两项、并在 CRM 那边登记，一般不用手动改。CRM 用来：一键进入、小程序家长端单元测；本系统用它：提醒进 CRM 提醒中心、微信推送、小程序「家庭打卡」通知、经路由器远程开机。</div>
-  </div></div></div>
-  <div class="col-lg-6"><div class="card"><div class="card-header py-2 fw-semibold d-flex justify-content-between align-items-center"><span>邮箱发件与通知模板</span><a class="btn btn-outline-success btn-sm py-0 px-2" href="{{ url_for('admin_email_templates') }}">✉ 前往统一配置 →</a></div><div class="card-body">
-    <p class="small text-secondary mb-2">SMTP 发件服务器配置、测试发信以及「开通账号 / 开通租户 / 密码重置 / 学习提醒」可编辑邮件模板已统一收口至 <strong>邮箱通知模板</strong> 页面，避免重复配置。</p>
-    <div class="small mb-2">当前 SMTP 状态：{% if g_('smtp_host') %}<span class="badge bg-success">已配置 {{ g_('smtp_host') }}</span>{% else %}<span class="badge bg-warning text-dark">未配置</span>{% endif %}</div>
-    <a class="btn btn-outline-primary btn-sm rounded-pill px-3" href="{{ url_for('admin_email_templates') }}">进入邮箱配置与模板中心 →</a>
-  </div></div></div>
-  <div class="col-lg-6"><div class="card"><div class="card-header py-2 fw-semibold">账号与安全策略</div><div class="card-body">
-    <div class="row g-2 mb-2">
-      <div class="col-6"><label class="form-label small">密码最小长度（8–32 位）</label><input name="sec_min_password_len" type="number" min="8" max="32" class="form-control form-control-sm" value="{{ g_('sec_min_password_len', '12') }}"></div>
-      <div class="col-6"><label class="form-label small">登录失败锁定阈值（次）</label><input name="sec_login_max_attempts" type="number" min="3" max="20" class="form-control form-control-sm" value="{{ g_('sec_login_max_attempts', '5') }}"></div>
+    <div class="d-flex flex-wrap gap-2">
+      <a class="btn btn-outline-primary btn-sm rounded-pill px-3" href="{{ url_for('admin_system_settings') }}">🏷 品牌与备案</a>
+      <a class="btn btn-outline-success btn-sm rounded-pill px-3" href="{{ url_for('admin_email_templates') }}">✉ 邮箱与短信</a>
+      <a class="btn btn-outline-info btn-sm rounded-pill px-3" href="{{ url_for('admin_tenant_center') }}">🏢 租户授权</a>
+      <a class="btn btn-outline-dark btn-sm rounded-pill px-3" href="{{ url_for('admin_avatar_videos') }}">🎬 数字人素材</a>
     </div>
-    <div class="row g-2 mb-2">
-      <div class="col-6"><label class="form-label small">账号锁定时长（分钟）</label><input name="sec_login_lock_minutes" type="number" min="5" max="1440" class="form-control form-control-sm" value="{{ g_('sec_login_lock_minutes', '15') }}"></div>
-      <div class="col-6"><label class="form-label small">会话有效期（小时）</label><input name="sec_session_timeout_hours" type="number" min="1" max="720" class="form-control form-control-sm" value="{{ g_('sec_session_timeout_hours', '24') }}"></div>
+  </div>
+
+  <form method="post">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
+    <div class="row g-3">
+      <!-- 1. 基础运行设置 -->
+      <div class="col-lg-6">
+        <div class="ss-card">
+          <div class="ss-card-head">
+            <span>🌐 基础运行与界面风格</span>
+            <a class="btn btn-link btn-sm p-0 text-decoration-none fw-bold" href="{{ url_for('admin_system_settings') }}">修改品牌备案 →</a>
+          </div>
+          <div class="ss-card-body">
+            <div class="ss-link-box">
+              <div class="small">当前品牌：<strong>{{ g_('site_name') or g_('lq_brand', '知序 AI') }}</strong> · 备案：<code>{{ g_('site_icp') or '未配置' }}</code></div>
+              <a class="badge bg-primary text-decoration-none py-1 px-2" href="{{ url_for('admin_system_settings') }}">前往品牌与备案设置</a>
+            </div>
+            <div class="mb-3">
+              <label class="ss-field-label">全员默认界面风格</label>
+              <select name="ui_skin" class="form-select form-select-sm">
+                {% for k, n in UI_SKINS.items() %}<option value="{{ k }}" {{ 'selected' if (skin_global or 'paper') == k }}>{{ n }}</option>{% endfor %}
+              </select>
+              <div class="ss-hint">后台页面、孩子电脑锁屏与登录页统一生效；个人仍可在右上角调色板切换。</div>
+            </div>
+            <div class="mb-3">
+              <label class="ss-field-label">对外访问地址（Public URL）</label>
+              <input name="lq_public_url" class="form-control form-control-sm" value="{{ g_('lq_public_url') }}" placeholder="https://portal.aikstar.com">
+              <div class="ss-hint">孩子电脑端、iPad 答题链接及通知邮件中的登录地址统一使用此域名。</div>
+            </div>
+            <div>
+              <label class="ss-field-label">系统时区</label>
+              {% set _tz = g_('system_timezone', 'Asia/Shanghai') %}
+              {% set _tzs = [('Asia/Shanghai', '北京时间（中国大陆）'), ('Asia/Hong_Kong', '香港'), ('Asia/Taipei', '台北'), ('Asia/Singapore', '新加坡'), ('Asia/Tokyo', '东京'), ('Asia/Seoul', '首尔'), ('Asia/Bangkok', '曼谷'), ('Asia/Dubai', '迪拜'), ('Europe/London', '伦敦'), ('Europe/Berlin', '柏林'), ('Europe/Paris', '巴黎'), ('America/New_York', '纽约'), ('America/Chicago', '芝加哥'), ('America/Los_Angeles', '洛杉矶'), ('Australia/Sydney', '悉尼'), ('UTC', 'UTC')] %}
+              <select name="system_timezone" class="form-select form-select-sm">
+                {% for v, n in _tzs %}<option value="{{ v }}" {{ 'selected' if v == _tz }}>{{ n }}（{{ v }}）</option>{% endfor %}
+                {% if _tz not in _tzs|map('first')|list %}<option value="{{ _tz }}" selected>{{ _tz }}</option>{% endif %}
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. 账号与安全策略 -->
+      <div class="col-lg-6">
+        <div class="ss-card">
+          <div class="ss-card-head">
+            <span>🛡 账号与安全策略</span>
+            <a class="btn btn-link btn-sm p-0 text-decoration-none fw-bold" href="{{ url_for('admin_permissions') }}">权限模板 →</a>
+          </div>
+          <div class="ss-card-body">
+            <div class="row g-3 mb-3">
+              <div class="col-6">
+                <label class="ss-field-label">密码最小长度（8–32 位）</label>
+                <input name="sec_min_password_len" type="number" min="8" max="32" class="form-control form-control-sm" value="{{ g_('sec_min_password_len', '12') }}">
+              </div>
+              <div class="col-6">
+                <label class="ss-field-label">登录失败锁定阈值（次）</label>
+                <input name="sec_login_max_attempts" type="number" min="3" max="20" class="form-control form-control-sm" value="{{ g_('sec_login_max_attempts', '5') }}">
+              </div>
+              <div class="col-6">
+                <label class="ss-field-label">账号锁定时长（分钟）</label>
+                <input name="sec_login_lock_minutes" type="number" min="5" max="1440" class="form-control form-control-sm" value="{{ g_('sec_login_lock_minutes', '15') }}">
+              </div>
+              <div class="col-6">
+                <label class="ss-field-label">会话有效期（小时）</label>
+                <input name="sec_session_timeout_hours" type="number" min="1" max="720" class="form-control form-control-sm" value="{{ g_('sec_session_timeout_hours', '24') }}">
+              </div>
+            </div>
+            <div class="d-flex flex-column gap-2 pt-2 border-top small">
+              <label class="form-check"><input class="form-check-input" type="checkbox" name="sec_require_mixed_password" {% if g_('sec_require_mixed_password', '1') != '0' %}checked{% endif %}> 密码必须同时包含字母与数字</label>
+              <label class="form-check"><input class="form-check-input" type="checkbox" name="sec_force_initial_pw_change" {% if g_('sec_force_initial_pw_change', '1') != '0' %}checked{% endif %}> 新账号首次登录强制修改初始密码</label>
+              <label class="form-check"><input class="form-check-input" type="checkbox" name="sec_email_alert_on_security" {% if g_('sec_email_alert_on_security', '0') == '1' %}checked{% endif %}> 触发账号锁定或权限变更时发送邮件告警</label>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. CRM 对接 -->
+      <div class="col-lg-6">
+        <div class="ss-card">
+          <div class="ss-card-head">
+            <span>🔗 CRM 系统对接</span>
+            {% if crm_state == 'ok' %}<span class="badge bg-success">✓ 已连通</span>{% elif crm_state %}<span class="badge bg-danger">{{ crm_state }}</span>{% else %}<span class="badge bg-secondary">未配置</span>{% endif %}
+          </div>
+          <div class="ss-card-body">
+            <div class="mb-3">
+              <label class="ss-field-label">CRM 服务地址</label>
+              <input name="crm_base" class="form-control form-control-sm" value="{{ crm_base }}" placeholder="http://order-tracker:5000">
+            </div>
+            <div class="mb-2">
+              <label class="ss-field-label">对接密钥（{{ '已设置，不改留空' if crm_key_set else '未设置' }}）</label>
+              <input name="crm_key" type="password" class="form-control form-control-sm" autocomplete="off" placeholder="留空保持当前密钥">
+            </div>
+            <div class="ss-hint">用于 CRM 一键免密进入、微信/小程序打卡提醒及远程开机联动。</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. 通知与数字人快捷入口 -->
+      <div class="col-lg-6">
+        <div class="ss-card">
+          <div class="ss-card-head">
+            <span>📬 通知通道与数字人视频素材</span>
+            <span class="badge bg-light text-dark border">独立收口管理</span>
+          </div>
+          <div class="ss-card-body d-flex flex-column gap-3">
+            <div class="ss-link-box mb-0">
+              <div>
+                <div class="fw-bold small">✉ SMTP 邮箱 & 第三方短信通知</div>
+                <div class="ss-hint m-0">当前 SMTP：{% if g_('smtp_host') %}<span class="text-success fw-bold">{{ g_('smtp_host') }}</span>{% else %}未配置{% endif %} · 短信：{% if g_('sms_enabled') == '1' %}<span class="text-success fw-bold">已开启</span>{% else %}已关闭{% endif %}</div>
+              </div>
+              <a class="btn btn-outline-success btn-sm rounded-pill px-3" href="{{ url_for('admin_email_templates') }}">去配置 →</a>
+            </div>
+            <div class="ss-link-box mb-0">
+              <div>
+                <div class="fw-bold small">🎬 真人数字人 MP4 视频素材</div>
+                <div class="ss-hint m-0">上传待机/说话/跳舞短片，全站零 API 秒播真人视频。</div>
+              </div>
+              <a class="btn btn-outline-primary btn-sm rounded-pill px-3" href="{{ url_for('admin_avatar_videos') }}">去管理 →</a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 5. 孩子电脑地址迁移 -->
+      <div class="col-12">
+        <div class="ss-card">
+          <div class="ss-card-head">
+            <span>💻 已配对孩子电脑地址迁移状态</span>
+            <a class="btn btn-link btn-sm p-0 text-decoration-none fw-bold" href="{{ url_for('lq_remote_control') }}">电脑远程管控台 →</a>
+          </div>
+          <div class="ss-card-body">
+            <label class="form-check small mb-3">
+              <input class="form-check-input" type="checkbox" name="lq_server_move" id="mv" {% if g_('lq_server_move', '1') != '0' %}checked{% endif %}>
+              <span>经旧地址（CRM 转发）同步的电脑，自动改连上方的「对外访问地址」</span>
+            </label>
+            <div class="table-responsive">
+              <table class="table table-sm table-hover align-middle small mb-0">
+                <thead class="table-light"><tr><th>电脑名称</th><th>客户端版本</th><th>地址切换状态</th></tr></thead>
+                <tbody>
+                  {% for d in devices %}
+                  <tr>
+                    <td class="fw-semibold">{{ d.name }}</td>
+                    <td>{{ d.client_version or '-' }}</td>
+                    <td>{% if moved.get(d.id|string) %}<span class="badge bg-success">✓ {{ moved.get(d.id|string) }}</span>{% else %}<span class="badge bg-light text-secondary border">仍在旧地址</span>{% endif %}</td>
+                  </tr>
+                  {% else %}
+                  <tr><td colspan="3" class="text-center text-muted py-3">还没有已配对的电脑</td></tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
-    <div class="form-check mb-1"><input class="form-check-input" type="checkbox" name="sec_require_mixed_password" id="secMixed" {% if g_('sec_require_mixed_password', '1') != '0' %}checked{% endif %}><label class="form-check-label small" for="secMixed">密码必须同时包含字母与数字</label></div>
-    <div class="form-check mb-1"><input class="form-check-input" type="checkbox" name="sec_force_initial_pw_change" id="secForcePw" {% if g_('sec_force_initial_pw_change', '1') != '0' %}checked{% endif %}><label class="form-check-label small" for="secForcePw">新账号首次登录强制修改初始密码</label></div>
-    <div class="form-check"><input class="form-check-input" type="checkbox" name="sec_email_alert_on_security" id="secEmailAlert" {% if g_('sec_email_alert_on_security', '0') == '1' %}checked{% endif %}><label class="form-check-label small" for="secEmailAlert">触发账号锁定/权限变更等安全事件时发送邮件告警（需启用 SMTP）</label></div>
-  </div></div></div>
-  <div class="col-12"><div class="card"><div class="card-header py-2 fw-semibold">孩子电脑换到新地址</div><div class="card-body">
-    <div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="lq_server_move" id="mv" {% if g_('lq_server_move', '1') != '0' %}checked{% endif %}>
-      <label class="form-check-label" for="mv">经旧地址（CRM 转发）同步的电脑，自动改连上面的「对外地址」（电脑端 2.77 及以上；老版本会先自动更新到 2.77）</label></div>
-    <table class="table table-sm small mb-0"><thead><tr><th>电脑</th><th>电脑端版本</th><th>换到新地址</th></tr></thead><tbody>
-    {% for d in devices %}<tr><td>{{ d.name }}</td><td>{{ d.client_version or '' }}</td><td>{% if moved.get(d.id|string) %}<span class="text-success">✓ {{ moved.get(d.id|string) }}</span>{% else %}<span class="text-secondary">还在走旧地址</span>{% endif %}</td></tr>
-    {% else %}<tr><td colspan="3" class="text-secondary">还没有配对的电脑</td></tr>{% endfor %}
-    </tbody></table>
-  </div></div></div>
+
+    <div class="ss-save-bar">
+      <span class="small text-muted">修改完成后点击右侧按钮统一生效，不会影响邮箱与短信配置。</span>
+      <button type="submit" class="btn btn-primary btn-sm rounded-pill px-4 fw-bold">💾 保存系统设置</button>
+    </div>
+  </form>
 </div>
-<div class="mt-3"><button class="btn btn-primary btn-sm">保存全部设置</button></div>
-</form>
 {% endblock %}

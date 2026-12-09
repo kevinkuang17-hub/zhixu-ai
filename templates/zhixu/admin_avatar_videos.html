@@ -1,0 +1,81 @@
+{% extends 'base.html' %}
+{% block title %}数字人视频素材管理 · {{ brand }}{% endblock %}
+{% block page_title %}数字人真人视频素材管理{% endblock %}
+{% block content %}
+<style>
+.avm-wrap{max-width:1320px;margin:0 auto;padding:8px 6px 40px}
+.avm-head{background:#fff;border:1px solid #e7e0d6;border-radius:18px;padding:18px 22px;margin-bottom:18px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;box-shadow:0 4px 16px rgba(120,100,70,.04)}
+.avm-card{background:#fff;border:1px solid #e7e0d6;border-radius:18px;padding:18px 20px;margin-bottom:16px;box-shadow:0 3px 12px rgba(120,100,70,.03)}
+.avm-person{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.avm-person img{width:54px;height:54px;border-radius:50%;object-fit:cover;object-position:50% 18%;border:2px solid #dbeafe}
+.avm-slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+@media(max-width:860px){.avm-slots{grid-template-columns:1fr}}
+.avm-slot{background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.avm-slot video{width:100%;height:170px;object-fit:cover;border-radius:10px;background:#0f172a}
+</style>
+
+<div class="avm-wrap">
+  <div class="avm-head">
+    <div>
+      <h3 class="mb-1 fw-bold fs-5">🎬 真人数字人视频素材管理（免 API 零延迟秒播）</h3>
+      <div class="small text-muted">
+        为每位高颜值真人形象上传 <strong>待机眨眼 / 开口手势讲解 / 开心跳舞庆祝</strong> 3 段 4~6 秒 MP4 视频（可用即梦、可灵、豆包或实拍制作），上传后全站<strong>免 API 费用即时秒播</strong>；未上传的槽位仍自动保留阿里百炼 API 驱动能力（{% if has_ds_key %}<span class="text-success fw-bold">百炼 API 已就绪</span>{% else %}<span class="text-secondary">百炼 API 可选</span>{% endif %}）。
+      </div>
+    </div>
+    <div class="d-flex gap-2">
+      <a class="btn btn-primary btn-sm rounded-pill px-3" href="{{ url_for('zhixu_ai_assistant') }}">🎙 前往体验知序小豆</a>
+      <a class="btn btn-outline-secondary btn-sm rounded-pill px-3" href="{{ url_for('sys_settings') }}">⚙ 系统设置</a>
+    </div>
+  </div>
+
+  {% for key, name, role in avatars %}
+  {% set row = vmap.get(key, {}) %}
+  <div class="avm-card">
+    <div class="avm-person">
+      <img src="/static/avatars/{{ key }}.webp?v=20261209b" alt="{{ name }}">
+      <div>
+        <strong class="fs-6">{{ name }}</strong>
+        <span class="badge bg-light text-secondary border ms-1">{{ key }}</span>
+        <div class="small text-muted">{{ role }}</div>
+      </div>
+    </div>
+    <div class="avm-slots">
+      {% for slot, label, tip in [
+        ('idle', '😊 待机眨眼微笑 (idle)', '平时等待对话时循环播放'),
+        ('talk', '🎙 开口手势讲解 (talk)', '语音回答时自动同步播放，免 API'),
+        ('dance', '💃 开心跳舞庆祝 (dance)', '答对题目或点跳舞时秒播庆祝')
+      ] %}
+      {% set url = row.get(slot, '') %}
+      <div class="avm-slot">
+        <div class="d-flex justify-content-between align-items-center">
+          <strong class="small">{{ label }}</strong>
+          {% if url %}<span class="badge bg-success">已上传 · 免API秒播</span>{% else %}<span class="badge bg-secondary">待上传</span>{% endif %}
+        </div>
+        <div class="text-muted" style="font-size:11.5px">{{ tip }}</div>
+        {% if url %}
+          <video src="{{ url }}" controls muted loop playsinline></video>
+        {% endif %}
+        <form method="post" enctype="multipart/form-data" class="d-flex flex-column gap-2 mt-auto">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
+          <input type="hidden" name="avatar_key" value="{{ key }}">
+          <input type="hidden" name="slot" value="{{ slot }}">
+          <input type="file" name="video_file" accept=".mp4,.webm,.mov,video/mp4" class="form-control form-control-sm" required>
+          <div class="d-flex gap-2">
+            <button type="submit" name="action" value="upload" class="btn btn-primary btn-sm rounded-pill px-3 flex-grow-1">⬆ 上传 / 替换 MP4</button>
+          </div>
+        </form>
+        {% if url %}
+        <form method="post" class="mt-1">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
+          <input type="hidden" name="avatar_key" value="{{ key }}">
+          <input type="hidden" name="slot" value="{{ slot }}">
+          <button type="submit" name="action" value="delete" class="btn btn-outline-danger btn-sm rounded-pill w-100">删除视频</button>
+        </form>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

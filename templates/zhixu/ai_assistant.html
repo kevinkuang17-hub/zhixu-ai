@@ -29,7 +29,7 @@
 .db-pill-glass:hover{background:rgba(37,99,235,.88)}
 .db-pill-glass.active{background:rgba(16,185,129,.88);border-color:#6ee7b7}
 
-.db-gen-toast{position:absolute;top:52px;left:12px;right:12px;z-index:8;display:none;align-items:center;justify-content:center;gap:8px;padding:7px 12px;border-radius:12px;background:rgba(15,23,42,.74);backdrop-filter:blur(8px);color:#e0f2fe;font-size:12px;font-weight:700}
+.db-gen-toast{position:absolute;top:64px;left:12px;right:12px;z-index:7;display:none;align-items:center;justify-content:center;gap:8px;padding:7px 12px;border-radius:12px;background:rgba(15,23,42,.78);backdrop-filter:blur(8px);color:#e0f2fe;font-size:12px;font-weight:700}
 .db-gen-toast.show{display:flex}
 
 /* Bottom Subtitle & Voice Wave Overlay */
@@ -222,6 +222,7 @@
 <script>
 const DB_MODE = {{ mode|tojson }};
 const DB_DEVICE_TOKEN = {{ (device_token or '')|tojson }};
+const DB_LOCAL_VIDEOS = {{ (avatar_videos or {})|tojson }};
 
 const DB_AVATARS = [
   {id:'human_suqing', key:'suqing', kind:'human', name:'苏晴姐姐', role:'清纯校花学姐', img:'/static/avatars/suqing.webp?v=20261209b', dsVoice:'Cherry', voiceLabel:'温柔甜美女声', voicePref:['Xiaoxiao','Xiaoyi','Ting-Ting','Female','女'], lang:'zh-CN', pitch:1.18, rate:0.98, hello:'嗨！我是苏晴姐姐，今天有哪些作业或好玩的事想和我聊聊呀？'},
@@ -374,9 +375,27 @@ async function dbRequestRealVideo(kind, text, onEnded){
   return false;
 }
 
+function dbPlayLocalSlot(slot, loop){
+  const rec = (DB_LOCAL_VIDEOS && dbCurrentAvatar.key) ? DB_LOCAL_VIDEOS[dbCurrentAvatar.key] : null;
+  const url = rec && rec[slot];
+  if(!url) return false;
+  dbPlayVideoUrl(url, !!loop, () => {
+    if(!dbPlayLocalSlot('idle', true)){
+      const v = document.getElementById('dbRealVideo');
+      v.classList.remove('show');
+    }
+  });
+  return true;
+}
+
 function dbPlayRealDance(){
   dbSpawnConfetti();
   document.getElementById('dbCaption').textContent = '太棒啦！跳支舞为你欢呼加油，你真的超级厉害！';
+  if(dbCurrentAvatar.kind === 'human' && dbPlayLocalSlot('dance', false)){
+    dbSetStageState('happy', '💃 真人跳舞庆祝中！', true);
+    dbSpeakBrowser('太棒啦！跳支舞为你欢呼加油，你真的超级厉害！');
+    return;
+  }
   if(dbCurrentAvatar.kind === 'human' && dbRealVideoOn){
     dbRequestRealVideo('dance', '', null);
   }else{
@@ -423,6 +442,7 @@ function dbApplyAvatarVisual(){
     bp.src = dbCurrentAvatar.img;
     bp.style.display = 'block';
     pp.style.display = 'none';
+    dbPlayLocalSlot('idle', true);
   }else{
     bp.style.display = 'none';
     pp.src = dbCurrentAvatar.img;
@@ -485,9 +505,21 @@ async function dbSpeak(text, onEnd){
   document.getElementById('dbCaption').textContent = clean.slice(0, 90);
   const isPraise = /答对|完全正确|太棒|真厉害|满分|恭喜|好极了/.test(clean);
   if(isPraise) dbSpawnConfetti();
-  if(dbCurrentAvatar.kind === 'human' && dbRealVideoOn){
-    const playedImmediately = await dbRequestRealVideo(isPraise ? 'dance' : 'speak', clean, onEnd);
-    if(playedImmediately) return;
+  if(dbCurrentAvatar.kind === 'human'){
+    // 方案一优先：已上传本地 MP4 素材时，零 API 零延迟秒播！
+    const localSlot = isPraise ? 'dance' : 'talk';
+    if(dbPlayLocalSlot(localSlot, true)){
+      dbSpeakBrowser(clean, () => {
+        if(!dbPlayLocalSlot('idle', true)) dbStopRealVideo();
+        if(onEnd) onEnd();
+      });
+      return;
+    }
+    // 否则保留百炼 API 自动生成能力
+    if(dbRealVideoOn){
+      const playedImmediately = await dbRequestRealVideo(isPraise ? 'dance' : 'speak', clean, onEnd);
+      if(playedImmediately) return;
+    }
   }
   dbSpeakBrowser(clean, onEnd);
 }
