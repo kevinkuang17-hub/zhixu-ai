@@ -24,11 +24,50 @@
     </div>
   </div>
 
+  <!-- SMTP 发件邮箱配置卡片 -->
+  <div class="em-card">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+      <div>
+        <h5 class="fw-bold fs-6 mb-0">⚙ SMTP 邮箱发件服务器配置</h5>
+        <div class="small text-muted">常用参考：QQ 邮箱 <code>smtp.qq.com:465 (SSL)</code> · 网易 163 <code>smtp.163.com:465 (SSL)</code> · 阿里企业邮 <code>smtp.qiye.aliyun.com:465 (SSL)</code></div>
+      </div>
+      <span class="badge {{ 'bg-success' if smtp_cfg.host else 'bg-warning text-dark' }}">{{ '已配置' if smtp_cfg.host else '待配置' }}</span>
+    </div>
+    <form method="post">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
+      <input type="hidden" name="action" value="save_smtp">
+      <div class="row g-2 mb-2">
+        <div class="col-md-4"><label class="small fw-bold">SMTP 服务器地址 *</label><input name="smtp_host" value="{{ smtp_cfg.host }}" class="form-control form-control-sm" placeholder="smtp.qq.com"></div>
+        <div class="col-md-2"><label class="small fw-bold">端口</label><input type="number" name="smtp_port" value="{{ smtp_cfg.port }}" class="form-control form-control-sm"></div>
+        <div class="col-md-2"><label class="small fw-bold">加密方式</label>
+          <select name="smtp_security" class="form-select form-select-sm">
+            <option value="ssl" {% if smtp_cfg.security == 'ssl' %}selected{% endif %}>SSL (465)</option>
+            <option value="starttls" {% if smtp_cfg.security == 'starttls' %}selected{% endif %}>STARTTLS (587)</option>
+            <option value="none" {% if smtp_cfg.security == 'none' %}selected{% endif %}>无加密 (25)</option>
+          </select>
+        </div>
+        <div class="col-md-4"><label class="small fw-bold">发件人显示名称</label><input name="smtp_from_name" value="{{ smtp_cfg.from_name }}" class="form-control form-control-sm" placeholder="知序 AI"></div>
+      </div>
+      <div class="row g-2 mb-2">
+        <div class="col-md-4"><label class="small fw-bold">SMTP 登录账号</label><input name="smtp_username" value="{{ smtp_cfg.username }}" class="form-control form-control-sm" placeholder="notice@aikstar.com"></div>
+        <div class="col-md-4"><label class="small fw-bold">SMTP 密码 / 授权码 {% if smtp_cfg.has_password %}<span class="text-success">(已保存，留空不修改)</span>{% endif %}</label><input type="password" name="smtp_password" class="form-control form-control-sm" placeholder="填写邮箱授权码"></div>
+        <div class="col-md-4"><label class="small fw-bold">发件人邮箱（留空同登录账号）</label><input type="email" name="smtp_from_email" value="{{ smtp_cfg.from_email }}" class="form-control form-control-sm" placeholder="notice@aikstar.com"></div>
+      </div>
+      <div class="d-flex justify-content-between align-items-center mt-3 flex-wrap gap-2">
+        <div class="d-flex gap-3 align-items-center small">
+          <label class="fw-bold"><input type="checkbox" name="smtp_enabled" value="1" {% if smtp_cfg.enabled %}checked{% endif %}> 启用邮箱通知</label>
+          {% if smtp_cfg.has_password %}<label class="text-danger"><input type="checkbox" name="smtp_password_clear" value="1"> 清除已保存授权码</label>{% endif %}
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm rounded-pill px-4 fw-bold">💾 保存邮箱配置</button>
+      </div>
+    </form>
+  </div>
+
   <!-- 现有模板编辑列表 -->
   {% for t in templates %}
   <div class="em-card">
     <form method="post">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
       <input type="hidden" name="action" value="save_template">
       <input type="hidden" name="id" value="{{ t.id }}">
       <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
@@ -52,7 +91,7 @@
       </div>
     </form>
     <form method="post" class="d-flex gap-2 align-items-center mt-2 pt-2 border-top">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
       <input type="hidden" name="action" value="test_template">
       <input type="hidden" name="code" value="{{ t.code }}">
       <input type="email" name="to_email" required class="form-control form-control-sm" style="max-width:280px" placeholder="输入测试收件邮箱…">
@@ -65,7 +104,7 @@
   <div class="em-card">
     <h5 class="fw-bold fs-6 mb-3">➕ 新增自定义邮件通知模板</h5>
     <form method="post">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
       <input type="hidden" name="action" value="create_template">
       <div class="row g-2 mb-2">
         <div class="col-md-3"><label class="small fw-bold">模板编码（英文）*</label><input name="code" required class="form-control form-control-sm" placeholder="例如：exam_report"></div>

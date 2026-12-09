@@ -20317,6 +20317,31 @@ def admin_email_templates():
 
     if request.method == 'POST':
         act = (request.form.get('action') or '').strip()
+        if act == 'save_smtp':
+            set_setting('smtp_enabled', '1' if request.form.get('smtp_enabled') == '1' else '0')
+            smtp_host = (request.form.get('smtp_host') or '').strip()
+            if smtp_host and re.search(r'\s', smtp_host):
+                flash('SMTP 服务器地址不能包含空格', 'danger')
+                return redirect(url_for('admin_email_templates'))
+            set_setting('smtp_host', smtp_host[:255])
+            try:
+                smtp_port = max(1, min(65535, int((request.form.get('smtp_port') or '465').strip())))
+            except ValueError:
+                smtp_port = 465
+            set_setting('smtp_port', str(smtp_port))
+            smtp_sec = (request.form.get('smtp_security') or 'ssl').strip().lower()
+            if smtp_sec not in ('ssl', 'starttls', 'none'):
+                smtp_sec = 'ssl'
+            set_setting('smtp_security', smtp_sec)
+            set_setting('smtp_username', (request.form.get('smtp_username') or '').strip()[:160])
+            set_setting('smtp_from_email', (request.form.get('smtp_from_email') or '').strip()[:160])
+            set_setting('smtp_from_name', (request.form.get('smtp_from_name') or '').strip()[:100])
+            if request.form.get('smtp_password_clear') == '1':
+                set_setting('smtp_password', '')
+            elif (request.form.get('smtp_password') or '').strip():
+                set_setting('smtp_password', request.form.get('smtp_password').strip())
+            flash('SMTP 邮箱服务器配置已保存', 'success')
+            return redirect(url_for('admin_email_templates'))
         if act == 'save_template':
             tid = int(request.form.get('id') or 0)
             tpl = ZhixuEmailTemplate.query.get(tid)
@@ -20366,12 +20391,23 @@ def admin_email_templates():
 
     tpls = ZhixuEmailTemplate.query.order_by(ZhixuEmailTemplate.id.asc()).all()
     logs = ZhixuEmailLog.query.order_by(ZhixuEmailLog.id.desc()).limit(50).all()
+    smtp_cfg = {
+        'enabled': get_setting('smtp_enabled', '0') == '1',
+        'host': get_setting('smtp_host', '') or '',
+        'port': get_setting('smtp_port', '465') or '465',
+        'security': get_setting('smtp_security', 'ssl') or 'ssl',
+        'username': get_setting('smtp_username', '') or '',
+        'has_password': bool(get_setting('smtp_password', '')),
+        'from_email': get_setting('smtp_from_email', '') or '',
+        'from_name': get_setting('smtp_from_name', '') or get_brand(),
+    }
     return render_template(
         'zhixu/admin_email_templates.html',
         templates=tpls,
         logs=logs,
-        smtp_host=get_setting('smtp_host', '') or '',
-        smtp_from=get_setting('smtp_from_email', '') or get_setting('smtp_username', '') or '',
+        smtp_cfg=smtp_cfg,
+        smtp_host=smtp_cfg['host'],
+        smtp_from=smtp_cfg['from_email'] or smtp_cfg['username'],
     )
 
 

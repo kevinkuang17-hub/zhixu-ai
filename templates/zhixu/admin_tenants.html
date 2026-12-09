@@ -36,7 +36,7 @@
       <div class="crm-card h-100">
         <h5>➕ 开通新租户 / 学校授权</h5>
         <form method="post">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
           <input type="hidden" name="action" value="create_tenant">
           <div class="row g-2 mb-2">
             <div class="col-md-5"><label class="form-label small fw-bold">租户 / 学校名称 *</label><input name="name" class="form-control form-control-sm" required placeholder="例如：阳光实验小学"></div>
@@ -87,7 +87,7 @@
       <div class="crm-card h-100">
         <h5>✉ 快捷发送「开通账号通知邮件」</h5>
         <form method="post">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
           <input type="hidden" name="action" value="send_account_mail">
           <div class="mb-2">
             <label class="form-label small fw-bold">选择系统账号</label>
@@ -121,7 +121,7 @@
     {% set s = r.school %}
     {% set lic = r.lic %}
     <form method="post" class="border rounded-4 p-3 mb-3 bg-light bg-opacity-50">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
       <input type="hidden" name="action" value="save_license">
       <input type="hidden" name="school_id" value="{{ s.id }}">
       <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
