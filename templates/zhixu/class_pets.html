@@ -86,7 +86,7 @@
 .cpg-egg-img{max-width:154px;max-height:172px;object-fit:contain;mix-blend-mode:multiply;animation:cpgFloat 3.2s ease-in-out infinite}
 @keyframes cpgFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
 .cpg-lv-badge{position:absolute;bottom:10px;left:10px;padding:2px 9px;border-radius:9999px;font-size:11px;font-weight:800;background:rgba(255,255,255,.92);color:#b45309;border:1px solid #fde68a}
-.cpg-pet-change{position:absolute;top:10px;left:10px;border:0;width:28px;height:28px;border-radius:9999px;background:rgba(255,255,255,.88);color:#64748b;display:grid;place-items:center;cursor:pointer;font-size:13px;opacity:.75;transition:.15s}
+.cpg-pet-change{position:absolute;top:10px;left:10px;border:0;width:28px;height:28px;border-radius:9999px;background:rgba(255,255,255,.92);color:#64748b;display:grid;place-items:center;cursor:pointer;font-size:13px;opacity:0;transition:.15s;box-shadow:0 2px 6px rgba(15,23,42,.08)}
 .cpg-card:hover .cpg-pet-change{opacity:1}
 .cpg-pet-change:hover{background:#f97316;color:#fff}
 .cpg-card-body{padding:14px 16px 16px;display:flex;flex-direction:column;flex:1}
@@ -3805,29 +3805,6 @@ function cpgAwardEssaySelected() {
   const sids = Array.from(document.querySelectorAll('.essay-stu-chk:checked')).map(x => Number(x.value));
   if (!sids.length) { cpgToast('请先勾选学生', true); return; }
   cpgPost({ act: 'batch_points', student_ids: sids, title: '作文佳作：' + topic, delta: delta });
-}
-
-function cpgUpdateHwCount() {
-  const all = document.querySelectorAll('.hw-stu-chk').length;
-  const done = document.querySelectorAll('.hw-stu-chk:checked').length;
-  const el = document.getElementById('hwSummaryText');
-  if (el) el.textContent = `已交 ${done} / ${all} 人（未交 ${all - done} 人）`;
-}
-function cpgHwSelectAll(flag) {
-  document.querySelectorAll('.hw-stu-chk').forEach(x => { x.checked = !!flag; });
-  cpgUpdateHwCount();
-}
-function cpgCopyMissingHw() {
-  const title = (document.getElementById('hwTitle')?.value || '今日作业').trim();
-  const missing = Array.from(document.querySelectorAll('.hw-stu-chk:not(:checked)')).map(x => x.dataset.name);
-  if (!missing.length) { cpgToast('太棒了！全班作业已全部交齐！'); return; }
-  cpgCopyText(`【${title} · 未交提醒】\n尚未提交（${missing.length}人）：${missing.join('、')}`, `已复制 ${missing.length} 名未交名单`);
-}
-function cpgAwardHwSubmitted() {
-  const title = (document.getElementById('hwTitle')?.value || '按时交作业').trim();
-  const sids = Array.from(document.querySelectorAll('.hw-stu-chk:checked')).map(x => Number(x.value));
-  if (!sids.length) { cpgToast('请先勾选已交作业的学生', true); return; }
-  cpgPost({ act: 'batch_points', student_ids: sids, title: title, delta: 1 });
 }
 
 function cpgCopyScoreNotice() {

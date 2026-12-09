@@ -18662,11 +18662,11 @@ def zhixu_class_pets():
                 'group_key': _gk,
                 'group_label': _gl,
                 'is_zodiac': _code in _ZODIAC_CODES,
-                'img_lv1': '/static/pets/%s/lv1.webp' % _code,
-                'img_lv8': '/static/pets/%s/lv8.webp' % _code,
-                'card_img': '/static/pets/%s/card.webp' % _code,
+                'img_lv1': '/static/pets/%s/lv1.webp?v=20261209' % _code,
+                'img_lv8': '/static/pets/%s/lv8.webp?v=20261209' % _code,
+                'card_img': '/static/pets/%s/card.webp?v=20261209' % _code,
                 'description': str(_ot_match.get('description') or ('软萌可爱的「%s」陪伴你一起认真学习、记录每一次进步成长。' % _nm)),
-                'stages': ['/static/pets/%s/lv%d.webp' % (_code, lv) for lv in range(1, 9)],
+                'stages': ['/static/pets/%s/lv%d.webp?v=20261209' % (_code, lv) for lv in range(1, 9)],
                 'has_8_stages': True,
             })
 
@@ -18806,13 +18806,13 @@ def zhixu_class_pets():
             img_url = _fig_url(custom_pet_by_code[raw_code].fig_key)
         elif raw_code in _lqpet.ART_SPECIES:
             art_code = raw_code
-            img_url = '/static/pets/%s/lv%d.webp' % (art_code, tier)
+            img_url = '/static/pets/%s/lv%d.webp?v=20261209' % (art_code, tier)
         elif raw_code in ot_pet_by_code and ot_pet_by_code[raw_code].get('img'):
             art_code = raw_code
-            img_url = ot_pet_by_code[raw_code]['img']
+            img_url = ot_pet_by_code[raw_code]['img'] + '?v=20261209'
         else:
             art_code = _LEGACY_PET_MAP[raw_code][0] if raw_code in _LEGACY_PET_MAP else ''
-            img_url = ('/static/pets/%s/lv%d.webp' % (art_code, tier)) if art_code else ''
+            img_url = ('/static/pets/%s/lv%d.webp?v=20261209' % (art_code, tier)) if art_code else ''
         prog_in_lv = pts % 20
         return {
             'level': level,
