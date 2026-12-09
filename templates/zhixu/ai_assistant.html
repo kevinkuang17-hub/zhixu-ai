@@ -343,8 +343,8 @@ async function dbRequestRealVideo(kind, text, onEnded){
     const d = await resp.json();
     if(!d.ok){
       if(d.need_key){
-        const uploadLink = DB_IS_ADMIN ? ' <a href="/admin/avatar-videos">前往上传 MP4（免 API 秒播）→</a>' : '';
-        dbShowToast('💡 当前形象暂未上传本地 MP4 视频，也未配置百炼 Key。' + uploadLink, true);
+        const genLink = DB_IS_ADMIN ? ' <a href="/admin/avatar-videos">前往一键全自动生成真人视频 →</a>' : '';
+        dbShowToast('💡 尚未启动真人视频自动生成引擎。' + genLink, true);
       }else{
         dbShowToast('⚠ ' + (d.error || '视频生成暂不可用'));
       }

@@ -1,55 +1,60 @@
 {% extends 'base.html' %}
-{% block title %}数字人视频素材管理 · {{ brand }}{% endblock %}
-{% block page_title %}数字人真人视频素材管理{% endblock %}
+{% block title %}真人数字人全自动视频引擎 · {{ brand }}{% endblock %}
+{% block page_title %}真人数字人全自动视频引擎{% endblock %}
 {% block content %}
 <style>
 .avm-wrap{max-width:1320px;margin:0 auto;padding:8px 6px 40px}
-.avm-head{background:#fff;border:1px solid #e7e0d6;border-radius:18px;padding:18px 22px;margin-bottom:18px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;box-shadow:0 4px 16px rgba(120,100,70,.04)}
+.avm-head{background:#fff;border:1px solid #e7e0d6;border-radius:18px;padding:18px 22px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;box-shadow:0 4px 16px rgba(120,100,70,.04)}
 .avm-card{background:#fff;border:1px solid #e7e0d6;border-radius:18px;padding:18px 20px;margin-bottom:16px;box-shadow:0 3px 12px rgba(120,100,70,.03)}
 .avm-person{display:flex;align-items:center;gap:12px;margin-bottom:14px}
-.avm-person img{width:54px;height:54px;border-radius:50%;object-fit:cover;object-position:50% 18%;border:2px solid #dbeafe}
+.avm-person img{width:54px;height:54px;border-radius:50%;object-fit:cover;object-position:50% 15%;border:2px solid #dbeafe}
 .avm-slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
 @media(max-width:860px){.avm-slots{grid-template-columns:1fr}}
 .avm-slot{background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
-.avm-slot video{width:100%;height:170px;object-fit:cover;border-radius:10px;background:#0f172a}
+.avm-slot video{width:100%;height:190px;object-fit:cover;border-radius:10px;background:#0f172a}
 </style>
 
 <div class="avm-wrap">
   <div class="avm-head">
     <div>
-      <h3 class="mb-1 fw-bold fs-5">🎬 真人数字人视频素材管理（免 API 零延迟秒播）</h3>
+      <h3 class="mb-1 fw-bold fs-5">🎬 真人数字人全自动视频生成中心（全程无需手动上传）</h3>
       <div class="small text-muted">
-        为每位高颜值真人形象上传 <strong>待机眨眼 / 开口手势讲解 / 开心跳舞庆祝</strong> 3 段 4~6 秒 MP4 视频（可用即梦、可灵、豆包或实拍制作），上传后全站<strong>免 API 费用即时秒播</strong>；未上传的槽位仍自动保留阿里百炼 API 驱动能力（{% if has_ds_key %}<span class="text-success fw-bold">百炼 API 已就绪</span>{% else %}<span class="text-secondary">百炼 API 可选</span>{% endif %}）。
+        由系统基于 8 位 9:16 全身站立实拍形象<strong>全自动生成</strong> 24fps 真人待机、开口手势讲解与全身跳舞视频，生成一次后<strong>永久保存在服务器本地秒播</strong>，不再重复消耗额度。
       </div>
     </div>
     <div class="d-flex gap-2 flex-wrap">
-      {% if has_ds_key %}
       <form method="post" class="d-inline">
         <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
-        <button type="submit" name="action" value="generate_all" class="btn btn-success btn-sm rounded-pill px-3 fw-bold">🚀 一键批量生成真实 24fps 真人视频（永久缓存）</button>
+        <button type="submit" name="action" value="generate_all" class="btn btn-success btn-sm rounded-pill px-4 fw-bold">🚀 系统一键全自动生成全部真人视频</button>
       </form>
-      {% endif %}
       <a class="btn btn-primary btn-sm rounded-pill px-3" href="{{ url_for('zhixu_ai_assistant') }}">🎙 前往体验知序小豆</a>
-      <a class="btn btn-outline-secondary btn-sm rounded-pill px-3" href="{{ url_for('sys_settings') }}">⚙ 系统设置</a>
     </div>
   </div>
 
-  <div class="avm-card" style="background:linear-gradient(125deg,#f0fdf4,#eff6ff);border-color:#bfdbfe">
+  <!-- 自动视频生成引擎 Key 快捷配置（配置一次，系统全自动生成永久缓存） -->
+  <div class="avm-card" style="background:linear-gradient(125deg,#eff6ff,#f0fdf4);border-color:#93c5fd">
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
-      <strong class="fs-6">🎯 三档数字人按需分配策略（系统默认优先免费）</strong>
-      <span class="badge bg-success rounded-pill">优先免费 · 按需升级</span>
+      <strong class="fs-6">🤖 第一步：系统自动生成引擎（阿里百炼 Wan2.1 全身跳舞 + EMO 精准口型）</strong>
+      {% if has_ds_key %}<span class="badge bg-success rounded-pill">✅ 引擎已就绪 · 可全自动生成</span>{% else %}<span class="badge bg-warning text-dark rounded-pill">需填入一次百炼 Key 启动自动生成</span>{% endif %}
     </div>
-    <div class="row g-2 small">
-      <div class="col-md-4"><div class="p-2 px-3 bg-white rounded-3 border h-100"><strong class="text-success">第一档（默认免费 · 0 API）</strong><div class="text-muted mt-1">60fps 实时全身骨骼动画学伴：真实张嘴对口型、自然眨眼、摆手讲解、全身流畅跳舞，0 延迟永久免费。</div></div></div>
-      <div class="col-md-4"><div class="p-2 px-3 bg-white rounded-3 border h-100"><strong class="text-primary">第二档（免费/低成本 · 24fps 真人 MP4）</strong><div class="text-muted mt-1">在下方上传即梦/可灵 MP4，或点一次「一键批量生成」永久缓存本地；单句精讲按需调百炼 EMO 精准对口型。</div></div></div>
-      <div class="col-md-4"><div class="p-2 px-3 bg-white rounded-3 border h-100"><strong class="text-warning">第三档（可选商业 · WebRTC 实时流）</strong><div class="text-muted mt-1">支持火山引擎/阿里云实时数字人/HeyGen 0.5 秒延迟实时口型流，关闭时自动零成本走前两档。</div></div></div>
-    </div>
+    <form method="post" class="row g-2 align-items-end">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
+      <input type="hidden" name="action" value="save_ds_and_generate">
+      <div class="col-md-7">
+        <label class="form-label small fw-bold">阿里百炼（DashScope）API Key（填一次即可全自动生成并永久本地缓存）</label>
+        <input name="dashscope_api_key" type="password" value="{{ '********' if has_ds_key else '' }}" class="form-control form-control-sm" placeholder="粘贴 sk- 开头的阿里百炼 API Key，点右侧按钮立即全自动生成">
+      </div>
+      <div class="col-md-5 d-flex gap-2">
+        <button type="submit" class="btn btn-success btn-sm rounded-pill px-4 fw-bold flex-grow-1">✨ 保存并立即全自动生成全部真人视频</button>
+      </div>
+    </form>
   </div>
 
+  <!-- 可选：商业实时数字人 WebRTC 流配置 -->
   <div class="avm-card">
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
-      <strong class="fs-6">⚡ 第三档：商业实时数字人 WebRTC 流配置（可选按需开启）</strong>
-      {% if rtc_cfg and rtc_cfg.enabled %}<span class="badge bg-success">已开启</span>{% else %}<span class="badge bg-secondary">默认关闭（优先免费档）</span>{% endif %}
+      <strong class="fs-6">⚡ 可选进阶：商业实时数字人 WebRTC 流（0.5 秒延迟实时对口型）</strong>
+      {% if rtc_cfg and rtc_cfg.enabled %}<span class="badge bg-success">已开启</span>{% else %}<span class="badge bg-secondary">默认关闭（优先使用系统自动生成的本地秒播视频）</span>{% endif %}
     </div>
     <form method="post" class="row g-2 align-items-end">
       <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
@@ -78,18 +83,26 @@
       <div class="col-12 d-flex justify-content-between align-items-center mt-2">
         <label class="form-check small fw-bold mb-0">
           <input class="form-check-input" type="checkbox" name="rtc_avatar_enabled" value="1" {% if rtc_cfg and rtc_cfg.enabled %}checked{% endif %}>
-          启用第三档实时数字人流（关闭或异常时自动无感回落第一/二档免费引擎）
+          启用商业实时数字人流（未启用时默认优先播放系统自动生成的本地缓存真人视频）
         </label>
-        <button type="submit" class="btn btn-primary btn-sm rounded-pill px-4 fw-bold">💾 保存实时流配置</button>
+        <button type="submit" class="btn btn-outline-primary btn-sm rounded-pill px-4 fw-bold">💾 保存配置</button>
       </div>
     </form>
   </div>
+
+  {% if has_running %}
+  <div class="alert alert-info py-2 px-3 small fw-bold d-flex justify-content-between align-items-center">
+    <span>⏳ 系统正在后台自动生成真实 24fps 真人视频，页面每 8 秒自动刷新进度，无需人工干预…</span>
+    <a class="btn btn-sm btn-outline-primary rounded-pill" href="{{ url_for('admin_avatar_videos') }}">立即刷新</a>
+  </div>
+  <script>setTimeout(() => location.reload(), 8000);</script>
+  {% endif %}
 
   {% for key, name, role in avatars %}
   {% set row = vmap.get(key, {}) %}
   <div class="avm-card">
     <div class="avm-person">
-      <img src="/static/avatars/{{ key }}.webp?v=20261209b" alt="{{ name }}">
+      <img src="/static/avatars/{{ key }}.webp?v=20261209e" alt="{{ name }}">
       <div>
         <strong class="fs-6">{{ name }}</strong>
         <span class="badge bg-light text-secondary border ms-1">{{ key }}</span>
@@ -98,45 +111,50 @@
     </div>
     <div class="avm-slots">
       {% for slot, label, tip in [
-        ('idle', '😊 待机眨眼微笑 (idle)', '平时等待对话时循环播放'),
-        ('talk', '🎙 开口手势讲解 (talk)', '语音回答时自动同步播放，免 API'),
-        ('dance', '💃 开心跳舞庆祝 (dance)', '答对题目或点跳舞时秒播庆祝')
+        ('idle', '😊 站立待机眨眼 (idle)', '背景固定，真人自然呼吸眨眼待机'),
+        ('talk', '🎙 开口手势讲解 (talk)', '背景固定，真人开口说话与手势辅导'),
+        ('dance', '💃 全身开心跳舞 (dance)', '背景固定，全身欢呼跳舞与有近有远运镜')
       ] %}
       {% set url = row.get(slot, '') %}
+      {% set job = (jobs_snap or {}).get(key ~ '_' ~ slot, {}) %}
       <div class="avm-slot">
         <div class="d-flex justify-content-between align-items-center">
           <strong class="small">{{ label }}</strong>
-          {% if url %}<span class="badge bg-success">已上传 · 免API秒播</span>{% else %}<span class="badge bg-secondary">待上传</span>{% endif %}
+          {% if url %}
+            <span class="badge bg-success">✅ 已自动生成 · 本地秒播</span>
+          {% elif job.get('status') == 'running' %}
+            <span class="badge bg-primary">⏳ 后台自动生成中…</span>
+          {% elif job.get('status') == 'error' %}
+            <span class="badge bg-danger" title="{{ job.get('error','') }}">⚠ 生成异常</span>
+          {% else %}
+            <span class="badge bg-secondary">待系统自动生成</span>
+          {% endif %}
         </div>
         <div class="text-muted" style="font-size:11.5px">{{ tip }}</div>
+        {% if job.get('status') == 'error' and job.get('error') %}
+          <div class="small text-danger">{{ job.get('error') }}</div>
+        {% endif %}
         {% if url %}
           <video src="{{ url }}" controls muted loop playsinline></video>
         {% endif %}
-        <form method="post" enctype="multipart/form-data" class="d-flex flex-column gap-2 mt-auto">
-          <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
-          <input type="hidden" name="avatar_key" value="{{ key }}">
-          <input type="hidden" name="slot" value="{{ slot }}">
-          <input type="file" name="video_file" accept=".mp4,.webm,.mov,video/mp4" class="form-control form-control-sm" required>
-          <div class="d-flex gap-2">
-            <button type="submit" name="action" value="upload" class="btn btn-primary btn-sm rounded-pill px-3 flex-grow-1">⬆ 上传 / 替换 MP4</button>
-          </div>
-        </form>
-        {% if has_ds_key %}
-        <form method="post" class="mt-1">
-          <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
-          <input type="hidden" name="avatar_key" value="{{ key }}">
-          <input type="hidden" name="slot" value="{{ slot }}">
-          <button type="submit" name="action" value="generate_one" class="btn btn-outline-success btn-sm rounded-pill w-100">🎬 用百炼 Wan2.1 自动生成本段真人视频</button>
-        </form>
-        {% endif %}
-        {% if url %}
-        <form method="post" class="mt-1">
-          <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
-          <input type="hidden" name="avatar_key" value="{{ key }}">
-          <input type="hidden" name="slot" value="{{ slot }}">
-          <button type="submit" name="action" value="delete" class="btn btn-outline-danger btn-sm rounded-pill w-100">删除视频</button>
-        </form>
-        {% endif %}
+        <div class="d-flex gap-2 mt-auto">
+          <form method="post" class="flex-grow-1">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
+            <input type="hidden" name="avatar_key" value="{{ key }}">
+            <input type="hidden" name="slot" value="{{ slot }}">
+            <button type="submit" name="action" value="generate_one" class="btn btn-success btn-sm rounded-pill w-100 fw-bold">
+              {% if url %}🔄 重新自动生成{% else %}✨ 系统自动生成{% endif %}
+            </button>
+          </form>
+          {% if url %}
+          <form method="post">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
+            <input type="hidden" name="avatar_key" value="{{ key }}">
+            <input type="hidden" name="slot" value="{{ slot }}">
+            <button type="submit" name="action" value="delete" class="btn btn-outline-danger btn-sm rounded-pill px-3">清除</button>
+          </form>
+          {% endif %}
+        </div>
       </div>
       {% endfor %}
     </div>

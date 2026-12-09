@@ -20904,6 +20904,31 @@ def _scan_avatar_videos():
     return res
 
 
+def _trigger_avatar_auto_gen(keys=None):
+    os.makedirs(_AVATAR_VIDEO_DIR, exist_ok=True)
+    target_keys = keys if keys else [k for k, _, _ in _HUMAN_AVATAR_META[:4]]
+    started = 0
+    for a_key in target_keys:
+        if a_key not in _VALID_HUMAN_AVATARS:
+            continue
+        for a_slot in ('idle', 'talk', 'dance'):
+            dst_p = os.path.join(_AVATAR_VIDEO_DIR, f'{a_key}_{a_slot}.mp4')
+            if os.path.isfile(dst_p) and os.path.getsize(dst_p) > 2048:
+                continue
+            jid = f'{a_key}_{a_slot}'
+            with _AVATAR_VIDEO_LOCK:
+                if (_AVATAR_VIDEO_JOBS.get(jid) or {}).get('status') == 'running':
+                    continue
+                _AVATAR_VIDEO_JOBS[jid] = {'status': 'running'}
+            threading.Thread(
+                target=_run_avatar_video_job,
+                args=(jid, a_key, a_slot, '', 'Cherry', dst_p, f'/static/avatars/videos/{a_key}_{a_slot}.mp4'),
+                daemon=True,
+            ).start()
+            started += 1
+    return started
+
+
 @app.route('/admin/avatar-videos', methods=['GET', 'POST'])
 @login_required
 def admin_avatar_videos():
@@ -20911,7 +20936,19 @@ def admin_avatar_videos():
         abort(403)
     os.makedirs(_AVATAR_VIDEO_DIR, exist_ok=True)
     if request.method == 'POST':
-        act = (request.form.get('action') or 'upload').strip()
+        act = (request.form.get('action') or 'generate_all').strip()
+        if act == 'save_ds_and_generate':
+            ds_key = (request.form.get('dashscope_api_key') or '').strip()
+            if ds_key and ds_key != '********':
+                set_setting('lq_ai_provider', 'qwen')
+                set_setting('lq_ai_key', ds_key[:200])
+                set_setting('avatar_dashscope_key', ds_key[:200])
+            if not (_lq_asr_cfg(False) or {}).get('key'):
+                flash('请先填入有效的阿里百炼（DashScope）API Key（sk- 开头），系统将立即全自动生成所有真人视频', 'warning')
+                return redirect(url_for('admin_avatar_videos'))
+            started = _trigger_avatar_auto_gen([k for k, _, _ in _HUMAN_AVATAR_META])
+            flash(f'🚀 已保存引擎 Key 并自动启动后台生成 {started} 段真实 24fps 真人视频（背景固定、全身动作、有近有远运镜），生成后永久本地秒播，无需任何手动上传！', 'success')
+            return redirect(url_for('admin_avatar_videos'))
         if act == 'save_rtc':
             set_setting('rtc_avatar_enabled', '1' if request.form.get('rtc_avatar_enabled') == '1' else '0')
             set_setting('rtc_avatar_provider', (request.form.get('rtc_avatar_provider') or 'volcengine').strip()[:40])
@@ -20920,30 +20957,14 @@ def admin_avatar_videos():
             api_k = (request.form.get('rtc_avatar_api_key') or '').strip()
             if api_k and api_k != '********':
                 set_setting('rtc_avatar_api_key', api_k[:300])
-            flash('✅ 已保存第三档「商业实时数字人 WebRTC」配置（未开启时系统自动优先使用第一档免费实时真动与第二档本地 MP4）', 'success')
+            flash('✅ 已保存商业实时数字人 WebRTC 配置', 'success')
             return redirect(url_for('admin_avatar_videos'))
         if act == 'generate_all':
             if not (_lq_asr_cfg(False) or {}).get('key'):
-                flash('请先在「系统设置 / 家庭答题全局设置」填入阿里百炼（通义）API Key，再点击一键批量生成真人视频', 'warning')
+                flash('请先在下方「自动视频生成引擎」填入一次阿里百炼 Key，系统将立即全自动批量生成全部真人视频', 'warning')
                 return redirect(url_for('admin_avatar_videos'))
-            started = 0
-            for a_key, _, _ in _HUMAN_AVATAR_META[:4]:
-                for a_slot in ('idle', 'talk', 'dance'):
-                    dst_p = os.path.join(_AVATAR_VIDEO_DIR, f'{a_key}_{a_slot}.mp4')
-                    if os.path.isfile(dst_p) and os.path.getsize(dst_p) > 2048:
-                        continue
-                    jid = f'{a_key}_{a_slot}'
-                    with _AVATAR_VIDEO_LOCK:
-                        if (_AVATAR_VIDEO_JOBS.get(jid) or {}).get('status') == 'running':
-                            continue
-                        _AVATAR_VIDEO_JOBS[jid] = {'status': 'running'}
-                    threading.Thread(
-                        target=_run_avatar_video_job,
-                        args=(jid, a_key, a_slot, '', 'Cherry', dst_p, f'/static/avatars/videos/{a_key}_{a_slot}.mp4'),
-                        daemon=True,
-                    ).start()
-                    started += 1
-            flash(f'🚀 已启动后台批量生成 {started} 段真实 24fps 真人视频（背景固定、全身动作、有近有远运镜，生成后永久本地秒播），约 1~2 分钟后刷新本页即可预览！', 'success')
+            started = _trigger_avatar_auto_gen([k for k, _, _ in _HUMAN_AVATAR_META])
+            flash(f'🚀 系统已自动启动后台生成 {started} 段真实 24fps 真人视频（生成后永久保存在本地秒播，页面会自动刷新进度）！', 'success')
             return redirect(url_for('admin_avatar_videos'))
         key = (request.form.get('avatar_key') or '').strip().lower()
         slot = (request.form.get('slot') or '').strip().lower()
@@ -20954,11 +20975,11 @@ def admin_avatar_videos():
         if act == 'delete':
             if os.path.isfile(dst):
                 os.remove(dst)
-            flash('已删除该视频素材', 'success')
+            flash('已清除该段缓存视频，可随时重新自动生成', 'info')
             return redirect(url_for('admin_avatar_videos'))
         if act == 'generate_one':
             if not (_lq_asr_cfg(False) or {}).get('key'):
-                flash('请先在「系统设置」配置阿里百炼 API Key 后再自动生成，或直接上传本地 MP4', 'warning')
+                flash('请先在页面上方填入一次阿里百炼 Key，即可一键全自动生成真人视频', 'warning')
                 return redirect(url_for('admin_avatar_videos'))
             jid = f'{key}_{slot}'
             with _AVATAR_VIDEO_LOCK:
@@ -20968,26 +20989,14 @@ def admin_avatar_videos():
                 args=(jid, key, slot, '', 'Cherry', dst, f'/static/avatars/videos/{key}_{slot}.mp4'),
                 daemon=True,
             ).start()
-            flash(f'🎬 正在后台为 {key} 生成真实 24fps「{slot}」视频（背景固定、全身动作、有近有远运镜），约 30~60 秒后刷新即可播放！', 'success')
+            flash(f'🎬 系统正在后台自动为 {key} 生成真实 24fps「{slot}」视频（约 30~60 秒自动就绪）！', 'success')
             return redirect(url_for('admin_avatar_videos'))
-        f = request.files.get('video_file')
-        if not f or not f.filename:
-            flash('请选择要上传的 MP4 视频文件', 'warning')
-            return redirect(url_for('admin_avatar_videos'))
-        if not f.filename.lower().endswith(('.mp4', '.webm', '.mov')):
-            flash('仅支持上传 MP4 / WebM / MOV 视频文件', 'danger')
-            return redirect(url_for('admin_avatar_videos'))
-        data = f.read()
-        if len(data) < 2048 or len(data) > 40 * 1024 * 1024:
-            flash('视频文件大小需在 2KB ~ 40MB 之间', 'danger')
-            return redirect(url_for('admin_avatar_videos'))
-        with open(dst, 'wb') as out_f:
-            out_f.write(data)
-        slot_label = {'idle': '待机眨眼', 'talk': '开口手势讲解', 'dance': '开心跳舞庆祝'}.get(slot, slot)
-        flash(f'已上传并启用 {key} 的「{slot_label}」真人视频（免 API 立即生效）', 'success')
         return redirect(url_for('admin_avatar_videos'))
 
     vmap = _scan_avatar_videos()
+    with _AVATAR_VIDEO_LOCK:
+        jobs_snap = dict(_AVATAR_VIDEO_JOBS)
+    has_running = any((v or {}).get('status') == 'running' for v in jobs_snap.values())
     rtc_cfg = {
         'enabled': (get_setting('rtc_avatar_enabled', '0') or '0') == '1',
         'provider': (get_setting('rtc_avatar_provider', 'volcengine') or 'volcengine').strip(),
@@ -20999,6 +21008,8 @@ def admin_avatar_videos():
         'zhixu/admin_avatar_videos.html',
         avatars=_HUMAN_AVATAR_META,
         vmap=vmap,
+        jobs_snap=jobs_snap,
+        has_running=has_running,
         rtc_cfg=rtc_cfg,
         has_ds_key=bool((_lq_asr_cfg(False) or {}).get('key')),
     )
