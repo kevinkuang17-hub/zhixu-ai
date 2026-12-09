@@ -20424,27 +20424,186 @@ def admin_email_templates():
     )
 
 
-# ═══════ 豆包风格 · 知序 AI 语音与对话学习助手（全角色可用：学生做作业/聊天 + 教师/家长）═══════
-@app.route('/zhixu/ai-assistant')
+# ═══════ 电脑远程管控（默认开启，家长后台可一键关闭知序小豆或直接关闭整台电脑使用）═══════
+_DEFAULT_REMOTE_CONTROL = {
+    'computer_enabled': True,
+    'xiaodou_enabled': True,
+    'xiaodou_homework_only': False,
+    'lock_message': '家长已在后台暂时关闭本电脑的使用，请先休息一下或联系家长重新开启。',
+}
+
+
+def _get_device_remote_control(dev):
+    rc = dict(_DEFAULT_REMOTE_CONTROL)
+    if dev and dev.config_json:
+        try:
+            cfg = json.loads(dev.config_json)
+            if isinstance(cfg, dict) and isinstance(cfg.get('remote_control'), dict):
+                raw = cfg['remote_control']
+                rc['computer_enabled'] = bool(raw.get('computer_enabled', True))
+                rc['xiaodou_enabled'] = bool(raw.get('xiaodou_enabled', True))
+                rc['xiaodou_homework_only'] = bool(raw.get('xiaodou_homework_only', False))
+                msg = str(raw.get('lock_message') or '').strip()
+                if msg:
+                    rc['lock_message'] = msg[:200]
+        except Exception:
+            pass
+    return rc
+
+
+def _save_device_remote_control(dev, rc):
+    cfg = {}
+    if dev.config_json:
+        try:
+            parsed = json.loads(dev.config_json)
+            if isinstance(parsed, dict):
+                cfg = parsed
+        except Exception:
+            cfg = {}
+    cfg['remote_control'] = {
+        'computer_enabled': bool(rc.get('computer_enabled', True)),
+        'xiaodou_enabled': bool(rc.get('xiaodou_enabled', True)),
+        'xiaodou_homework_only': bool(rc.get('xiaodou_homework_only', False)),
+        'lock_message': str(rc.get('lock_message') or _DEFAULT_REMOTE_CONTROL['lock_message']).strip()[:200],
+    }
+    dev.config_json = json.dumps(cfg, ensure_ascii=False)
+    dev.config_version = int(dev.config_version or 0) + 1
+
+
+def _auth_device_key(raw_key):
+    raw_key = (raw_key or '').strip()
+    if not raw_key or len(raw_key) < 12:
+        return None
+    h = LQR.key_hash(raw_key)
+    dev = LqDevice.query.filter(
+        LqDevice.is_active == True,
+        db.or_(LqDevice.key_hash == h, LqDevice.prev_key_hash == h),
+    ).first()
+    return dev
+
+
+def _resolve_assistant_actor():
+    """Returns (owner_id, dev_or_none, rc_dict, error_tuple_or_none)."""
+    dev_token = (
+        request.args.get('device_token')
+        or request.headers.get('X-Device-Key')
+        or (request.get_json(silent=True) or {}).get('device_token')
+        or request.cookies.get('zhixu_dev_token')
+        or ''
+    ).strip()
+    if getattr(current_user, 'is_authenticated', False) and not dev_token:
+        return current_user.id, None, dict(_DEFAULT_REMOTE_CONTROL), None
+    if dev_token:
+        dev = _auth_device_key(dev_token)
+        if not dev:
+            if getattr(current_user, 'is_authenticated', False):
+                return current_user.id, None, dict(_DEFAULT_REMOTE_CONTROL), None
+            return None, None, None, ('设备配对令牌无效或已解绑，请重新配对电脑', 401)
+        rc = _get_device_remote_control(dev)
+        if not rc['computer_enabled']:
+            return None, dev, rc, (rc['lock_message'], 403)
+        if not rc['xiaodou_enabled']:
+            return None, dev, rc, ('家长已在后台暂时关闭「知序小豆」AI 语音助手', 403)
+        return (dev.owner_id or 0), dev, rc, None
+    return None, None, None, ('请先登录账号，或在已配对的孩子电脑上打开', 401)
+
+
+@app.route('/api/lockquiz/remote-control', methods=['GET'])
+def lq_api_remote_control():
+    raw_key = (request.headers.get('X-Device-Key') or request.args.get('device_token') or '').strip()
+    dev = _auth_device_key(raw_key)
+    if not dev:
+        return jsonify({'ok': False, 'error': '设备未配对或令牌无效'}), 401
+    dev.last_seen = get_local_now()
+    db.session.commit()
+    rc = _get_device_remote_control(dev)
+    return jsonify({
+        'ok': True,
+        'device_id': dev.id,
+        'device_name': dev.name or f'设备#{dev.id}',
+        'computer_enabled': rc['computer_enabled'],
+        'xiaodou_enabled': rc['xiaodou_enabled'],
+        'xiaodou_homework_only': rc['xiaodou_homework_only'],
+        'lock_message': rc['lock_message'],
+    })
+
+
+@app.route('/lockquiz/remote-control', methods=['GET', 'POST'])
 @login_required
+def lq_remote_control():
+    if getattr(current_user, 'role', '') == 'student':
+        abort(403)
+    is_admin = getattr(current_user, 'role', '') == 'admin'
+    q = LqDevice.query.filter_by(is_active=True)
+    if not is_admin:
+        q = q.filter_by(owner_id=current_user.id)
+    devices = q.order_by(LqDevice.id.desc()).all()
+
+    if request.method == 'POST':
+        did = int(request.form.get('device_id') or 0)
+        dev = next((d for d in devices if d.id == did), None)
+        if not dev:
+            flash('设备不存在或无权限操作', 'danger')
+            return redirect(url_for('lq_remote_control'))
+        quick = (request.form.get('quick_action') or '').strip()
+        rc = _get_device_remote_control(dev)
+        if quick == 'lock_pc':
+            rc['computer_enabled'] = False
+        elif quick == 'unlock_pc':
+            rc['computer_enabled'] = True
+        else:
+            rc['computer_enabled'] = request.form.get('computer_enabled') == '1'
+            rc['xiaodou_enabled'] = request.form.get('xiaodou_enabled') == '1'
+            rc['xiaodou_homework_only'] = request.form.get('xiaodou_homework_only') == '1'
+            msg = (request.form.get('lock_message') or '').strip()
+            if msg:
+                rc['lock_message'] = msg[:200]
+        _save_device_remote_control(dev, rc)
+        db.session.commit()
+        status_txt = '已恢复电脑使用' if rc['computer_enabled'] else '已远程关闭/锁定整台电脑使用'
+        flash(f'设备「{dev.name or dev.id}」控制已更新：{status_txt}（约 15 秒内生效）', 'success' if rc['computer_enabled'] else 'warning')
+        return redirect(url_for('lq_remote_control'))
+
+    rows = [{'device': d, 'rc': _get_device_remote_control(d)} for d in devices]
+    return render_template('lockquiz/remote_control.html', rows=rows)
+
+
+# ═══════ 豆包风格 · 知序 AI 语音与对话学习助手（全角色可用 + 已配对孩子电脑免登录可用）═══════
+@app.route('/zhixu/ai-assistant')
 def zhixu_ai_assistant():
-    mode = (request.args.get('mode') or ('teacher' if getattr(current_user, 'role', '') in ('admin', 'teacher', 'user', 'school_admin') else 'homework')).strip()
-    if mode not in ('homework', 'chat', 'teacher'):
+    owner_id, dev, rc, err = _resolve_assistant_actor()
+    if err:
+        if err[1] == 401:
+            return redirect(url_for('login', next=request.full_path))
+        return render_template('zhixu/ai_assistant.html', mode='homework', history=[],
+                               blocked_msg=err[0], homework_only=True, device_token='')
+    homework_only = bool(dev and rc.get('xiaodou_homework_only'))
+    mode = (request.args.get('mode') or ('homework' if dev else ('teacher' if getattr(current_user, 'role', '') in ('admin', 'teacher', 'user', 'school_admin') else 'homework'))).strip()
+    if homework_only or mode not in ('homework', 'chat', 'teacher'):
         mode = 'homework'
     msgs = ZhixuVoiceChatMessage.query.filter_by(
-        owner_id=current_user.id, mode=mode
+        owner_id=owner_id, mode=mode
     ).order_by(ZhixuVoiceChatMessage.id.asc()).limit(80).all()
     history = [{'id': m.id, 'role': m.role, 'content': m.content,
                 'created_at': m.created_at.strftime('%H:%M') if m.created_at else ''} for m in msgs]
-    return render_template('zhixu/ai_assistant.html', mode=mode, history=history)
+    dev_token = (request.args.get('device_token') or request.cookies.get('zhixu_dev_token') or '').strip() if dev else ''
+    resp = make_response(render_template(
+        'zhixu/ai_assistant.html', mode=mode, history=history,
+        blocked_msg='', homework_only=homework_only, device_token=dev_token,
+    ))
+    if dev and dev_token:
+        resp.set_cookie('zhixu_dev_token', dev_token, httponly=False, samesite='Lax', max_age=86400 * 30)
+    return resp
 
 
 @app.route('/api/zhixu/ai-assistant/chat', methods=['POST'])
-@login_required
 def zhixu_ai_assistant_chat():
+    owner_id, dev, rc, err = _resolve_assistant_actor()
+    if err:
+        return jsonify({'ok': False, 'error': err[0]}), err[1]
     data = request.get_json(silent=True) or {}
     mode = str(data.get('mode') or 'homework').strip()
-    if mode not in ('homework', 'chat', 'teacher'):
+    if (dev and rc.get('xiaodou_homework_only')) or mode not in ('homework', 'chat', 'teacher'):
         mode = 'homework'
     text = str(data.get('message') or '').strip()
     if not text:
@@ -20467,7 +20626,7 @@ def zhixu_ai_assistant_chat():
     }
 
     recent = ZhixuVoiceChatMessage.query.filter_by(
-        owner_id=current_user.id, mode=mode
+        owner_id=owner_id, mode=mode
     ).order_by(ZhixuVoiceChatMessage.id.desc()).limit(10).all()
     recent.reverse()
     messages = [{'role': m.role, 'content': m.content} for m in recent]
@@ -20492,18 +20651,20 @@ def zhixu_ai_assistant_chat():
             return jsonify({'ok': False, 'error': err_s or '对话暂时不可用'}), 502
 
     now = get_local_now()
-    db.session.add(ZhixuVoiceChatMessage(owner_id=current_user.id, mode=mode, role='user', content=text[:3000], created_at=now))
-    db.session.add(ZhixuVoiceChatMessage(owner_id=current_user.id, mode=mode, role='assistant', content=reply, created_at=now))
+    db.session.add(ZhixuVoiceChatMessage(owner_id=owner_id, mode=mode, role='user', content=text[:3000], created_at=now))
+    db.session.add(ZhixuVoiceChatMessage(owner_id=owner_id, mode=mode, role='assistant', content=reply, created_at=now))
     db.session.commit()
     return jsonify({'ok': True, 'reply': reply, 'time': now.strftime('%H:%M')})
 
 
 @app.route('/api/zhixu/ai-assistant/clear', methods=['POST'])
-@login_required
 def zhixu_ai_assistant_clear():
+    owner_id, dev, rc, err = _resolve_assistant_actor()
+    if err:
+        return jsonify({'ok': False, 'error': err[0]}), err[1]
     data = request.get_json(silent=True) or {}
     mode = str(data.get('mode') or 'homework').strip()
-    ZhixuVoiceChatMessage.query.filter_by(owner_id=current_user.id, mode=mode).delete()
+    ZhixuVoiceChatMessage.query.filter_by(owner_id=owner_id, mode=mode).delete()
     db.session.commit()
     return jsonify({'ok': True})
 

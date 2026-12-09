@@ -1,0 +1,91 @@
+{% extends 'base.html' %}
+{% block title %}电脑远程管控 · {{ brand }}{% endblock %}
+{% block page_title %}电脑远程管控与小豆权限{% endblock %}
+{% block content %}
+<style>
+.rc-wrap{max-width:1180px;margin:0 auto;padding:10px 8px 40px}
+.rc-head{background:#fff;border:1px solid #e7e0d6;border-radius:18px;padding:18px 22px;margin-bottom:18px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
+.rc-card{background:#fff;border:1px solid #e7e0d6;border-radius:18px;padding:18px 22px;margin-bottom:16px;box-shadow:0 4px 14px rgba(120,100,70,.04)}
+.rc-card.locked{border-color:#fca5a5;background:#fffafa}
+.rc-switch-box{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0}
+@media(max-width:780px){.rc-switch-box{grid-template-columns:1fr}}
+.rc-sw{border:1px solid #e2e8f0;border-radius:14px;padding:12px 14px;background:#f8fafc}
+.rc-sw label{font-weight:800;font-size:13.5px;color:#0f172a;cursor:pointer}
+.rc-sw p{margin:4px 0 0;font-size:12px;color:#64748b}
+</style>
+
+<div class="rc-wrap">
+  <div class="rc-head">
+    <div>
+      <h3 class="mb-1 fw-bold fs-5">🛡 孩子电脑远程管控台</h3>
+      <div class="small text-muted">所有开关默认开启；家长可在手机或网页后台随时一键<strong>关闭整台电脑使用</strong>（15 秒内全屏锁死）或控制孩子免登录使用「知序小豆」。</div>
+    </div>
+    <a class="btn btn-outline-primary btn-sm rounded-pill px-3" href="{{ url_for('lq_home') }}">← 返回智能学习中心</a>
+  </div>
+
+  {% if not rows %}
+  <div class="rc-card text-center py-5 text-muted">
+    <div style="font-size:40px">💻</div>
+    <div class="fw-bold mt-2">暂无已配对的孩子电脑</div>
+    <div class="small mt-1">请先在「智能学习中心 → 学习总览」生成 8 位配对码，并在孩子电脑客户端完成配对。</div>
+  </div>
+  {% endif %}
+
+  {% for item in rows %}
+  {% set d = item.device %}
+  {% set rc = item.rc %}
+  <div class="rc-card {{ 'locked' if not rc.computer_enabled else '' }}">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <strong class="fs-5">💻 {{ d.name or ('设备 #' ~ d.id) }}</strong>
+        <span class="badge {{ 'bg-success' if rc.computer_enabled else 'bg-danger' }} ms-2">{{ '正常使用中' if rc.computer_enabled else '🔒 已远程关闭/锁机' }}</span>
+        <span class="small text-muted ms-2">主机：{{ d.hostname or '未上报' }} · 最近心跳：{{ d.last_seen.strftime('%m-%d %H:%M:%S') if d.last_seen else '从未连接' }}</span>
+      </div>
+      <form method="post" class="d-inline">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
+        <input type="hidden" name="device_id" value="{{ d.id }}">
+        {% if rc.computer_enabled %}
+          <input type="hidden" name="quick_action" value="lock_pc">
+          <button type="submit" class="btn btn-danger btn-sm rounded-pill px-3 fw-bold">🔒 一键关闭整台电脑使用</button>
+        {% else %}
+          <input type="hidden" name="quick_action" value="unlock_pc">
+          <button type="submit" class="btn btn-success btn-sm rounded-pill px-3 fw-bold">🔓 一键恢复电脑使用</button>
+        {% endif %}
+      </form>
+    </div>
+
+    <form method="post" class="mt-2">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
+      <input type="hidden" name="device_id" value="{{ d.id }}">
+      <div class="rc-switch-box">
+        <div class="rc-sw">
+          <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" name="computer_enabled" value="1" id="pcOn{{ d.id }}" {% if rc.computer_enabled %}checked{% endif %}>
+            <label class="form-check-label" for="pcOn{{ d.id }}">🖥 允许使用电脑（默认开启）</label>
+          </div>
+          <p>关闭后，孩子电脑 15 秒内将自动弹出不可关闭的全屏停用锁屏，直到家长重新打开。</p>
+        </div>
+        <div class="rc-sw">
+          <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" name="xiaodou_enabled" value="1" id="xdOn{{ d.id }}" {% if rc.xiaodou_enabled %}checked{% endif %}>
+            <label class="form-check-label" for="xdOn{{ d.id }}">🎙 允许免登录使用知序小豆（默认开启）</label>
+          </div>
+          <p>孩子电脑完成配对后，无需输入账号密码即可直接打开知序小豆语音问作业。</p>
+        </div>
+        <div class="rc-sw">
+          <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" name="xiaodou_homework_only" value="1" id="xdHw{{ d.id }}" {% if rc.xiaodou_homework_only %}checked{% endif %}>
+            <label class="form-check-label" for="xdHw{{ d.id }}">📚 仅限「辅导作业模式」</label>
+          </div>
+          <p>开启后，孩子端知序小豆将锁定在作业辅导模式，隐藏自由聊天模式。</p>
+        </div>
+      </div>
+      <div class="d-flex gap-2 align-items-center flex-wrap">
+        <input name="lock_message" value="{{ rc.lock_message }}" class="form-control form-control-sm flex-grow-1" placeholder="关闭电脑使用时的全屏提示语…">
+        <button type="submit" class="btn btn-primary btn-sm rounded-pill px-4 fw-bold">💾 保存设备管控策略</button>
+      </div>
+    </form>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

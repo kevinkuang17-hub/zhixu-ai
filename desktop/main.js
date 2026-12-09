@@ -168,9 +168,9 @@ function buildDesktopMenu(baseUrl) {
     {
       label: 'AI 语音助手（小豆）',
       submenu: [
-        { label: '📚 作业辅导与语音通话', click: () => openInApp('/zhixu/ai-assistant?mode=homework') },
-        { label: '💬 暖心聊天与口语陪练', click: () => openInApp('/zhixu/ai-assistant?mode=chat') },
-        { label: '👩‍🏫 教师语音办公助手', click: () => openInApp('/zhixu/ai-assistant?mode=teacher') }
+        { label: '📚 作业辅导与语音通话（免登录）', click: () => openXiaodou('homework') },
+        { label: '💬 暖心聊天与口语陪练', click: () => openXiaodou('chat') },
+        { label: '👩‍🏫 教师语音办公助手', click: () => openXiaodou('teacher') }
       ]
     },
     {
@@ -199,6 +199,7 @@ function buildDesktopMenu(baseUrl) {
       submenu: [
         { label: '⚙ 锁屏与设备配对设置', click: () => createLockConfigWindow() },
         { label: '🔒 立即进入学习锁屏', click: () => createLockScreenWindow() },
+        { label: '🛡 家长电脑远程管控台', click: () => openInApp('/lockquiz/remote-control') },
         { type: 'separator' },
         { label: '🐾 家庭打卡宠物', click: () => openInApp('/family-quiz/admin/pet') },
         { label: '📋 智能学习中心', click: () => openInApp('/lockquiz') }
@@ -812,6 +813,95 @@ window.__pinErr=()=>{document.getElementById('faceMsg').textContent='家长密�
   lockWin.on('closed', () => { lockWin = null; });
 }
 
+let remoteLockWin = null;
+let remoteControlTimer = null;
+
+function openXiaodou(mode) {
+  const lockCfg = (readConfig().lockQuiz) || {};
+  const m = mode || 'homework';
+  const qs = lockCfg.deviceKey ? `?mode=${encodeURIComponent(m)}&device_token=${encodeURIComponent(lockCfg.deviceKey)}` : `?mode=${encodeURIComponent(m)}`;
+  openInApp('/zhixu/ai-assistant' + qs);
+}
+
+function createRemoteDisabledWindow(lockMessage) {
+  if (remoteLockWin && !remoteLockWin.isDestroyed()) {
+    remoteLockWin.focus();
+    return;
+  }
+  const msgSafe = String(lockMessage || '家长已在后台暂时关闭本电脑的使用，请先休息一下或联系家长重新开启。')
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>
+body{margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 30%,#1e293b,#0f172a 75%);color:#fff;font-family:"Microsoft YaHei",sans-serif;text-align:center}
+.box{max-width:540px;padding:42px 36px;border-radius:26px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(12px)}
+h1{font-size:28px;margin:12px 0 10px}p{font-size:15px;line-height:1.7;color:#cbd5e1;margin:0 0 22px}
+.row{display:flex;gap:8px;justify-content:center}input{padding:10px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(15,23,42,.6);color:#fff;font-size:14px;width:180px;outline:none}
+button{padding:10px 18px;border-radius:10px;border:none;background:#3b82f6;color:#fff;font-size:14px;font-weight:700;cursor:pointer}
+#err{margin-top:10px;color:#fca5a5;font-size:13px;min-height:18px}
+</style></head><body><div class="box">
+<div style="font-size:58px">🔒</div>
+<h1>家长已暂停本电脑使用</h1>
+<p>${msgSafe}</p>
+<div class="row"><input id="pin" type="password" placeholder="家长应急 PIN 码"><button id="btn">验证解锁</button></div>
+<div id="err"></div>
+</div><script>
+window.__rpinErr=()=>{document.getElementById('err').textContent='PIN 码不正确';};
+document.getElementById('btn').onclick=()=>{location.href='zhixu-remotelock://pin?v='+encodeURIComponent(document.getElementById('pin').value);};
+</script></body></html>`;
+  remoteLockWin = new BrowserWindow({
+    fullscreen: true, kiosk: true, alwaysOnTop: true, frame: false, closable: false,
+    minimizable: false, maximizable: false, skipTaskbar: false,
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
+  });
+  remoteLockWin.setAlwaysOnTop(true, 'screen-saver');
+  remoteLockWin.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
+  remoteLockWin.webContents.on('will-navigate', (event, target) => {
+    if (!target.startsWith('zhixu-remotelock://')) return;
+    event.preventDefault();
+    const u = new URL(target);
+    if (u.hostname === 'pin') {
+      const pin = (u.searchParams.get('v') || '').trim();
+      const lockCfg = (readConfig().lockQuiz) || {};
+      const expected = lockCfg.pinHash || hashPin('1234');
+      if (hashPin(pin) === expected) {
+        if (remoteLockWin && !remoteLockWin.isDestroyed()) remoteLockWin.destroy();
+        remoteLockWin = null;
+      } else if (remoteLockWin && !remoteLockWin.isDestroyed()) {
+        remoteLockWin.webContents.executeJavaScript('window.__rpinErr();').catch(() => {});
+      }
+    }
+  });
+  remoteLockWin.on('closed', () => { remoteLockWin = null; });
+}
+
+function startRemoteControlPoller() {
+  if (remoteControlTimer) { clearInterval(remoteControlTimer); remoteControlTimer = null; }
+  const poll = async () => {
+    const cfg = readConfig();
+    const lockCfg = cfg.lockQuiz || {};
+    if (!lockCfg.deviceKey) return;
+    const baseUrl = validBaseUrl(cfg.serverUrl) ? cfg.serverUrl.replace(/\/$/, '') : DEFAULT_URL;
+    try {
+      const resp = await fetch(baseUrl + '/api/lockquiz/remote-control', {
+        method: 'GET',
+        headers: { 'X-Device-Key': lockCfg.deviceKey, 'Accept': 'application/json' },
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!resp.ok) return;
+      const data = await resp.json();
+      if (!data || !data.ok) return;
+      if (data.computer_enabled === false) {
+        createRemoteDisabledWindow(data.lock_message);
+      } else if (remoteLockWin && !remoteLockWin.isDestroyed()) {
+        remoteLockWin.destroy();
+        remoteLockWin = null;
+      }
+    } catch (_) {}
+  };
+  poll();
+  remoteControlTimer = setInterval(poll, 15 * 1000);
+  if (remoteControlTimer && typeof remoteControlTimer.unref === 'function') remoteControlTimer.unref();
+}
+
 function scheduleAutoLock() {
   if (autoLockTimer) { clearInterval(autoLockTimer); autoLockTimer = null; }
   const lockCfg = (readConfig().lockQuiz) || {};
@@ -847,6 +937,7 @@ app.whenReady().then(async () => {
   }
   configureAutoUpdates();
   startLiveSyncWatcher();
+  startRemoteControlPoller();
   const brandTimer = setInterval(() => {
     const cfg = readConfig();
     const url = validBaseUrl(cfg.serverUrl) ? cfg.serverUrl.replace(/\/$/, '') : DEFAULT_URL;

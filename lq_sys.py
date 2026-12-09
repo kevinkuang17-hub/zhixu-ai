@@ -88,7 +88,7 @@ def _nav():
     teacher_eps = {'zhixu_teacher_workbench', 'teacher_lesson_planner', 'teacher_question_generator',
                    'teacher_question_bank', 'teacher_assignment_center', 'teacher_learning_analytics'}
     ai_apps_eps = {'zhixu_ai_apps_plaza'}
-    learning_eps = {'lq_home', 'lq_records', 'lq_redeem', 'lq_homework', 'lq_checkin', 'lq_wrongbook',
+    learning_eps = {'lq_home', 'lq_remote_control', 'lq_records', 'lq_redeem', 'lq_homework', 'lq_checkin', 'lq_wrongbook',
                     'lq_exams', 'lq_report', 'lq_review', 'lq_materials', 'lq_pcmsg', 'lq_videos',
                     'lq_books', 'lq_rewards', 'lq_updates', 'lq_settings'}
     pet_eps = {'zhixu_class_pets', 'lqf_pet', 'lqf_shop', 'lqf_report'}
@@ -125,6 +125,7 @@ def _nav():
     elif ep in learning_eps or ep.startswith('lq_'):
         links = [
             it('lq_home', '学习总览', 'bi-grid-1x2', 'lockquiz.view', match='lq_device'),
+            it('lq_remote_control', '电脑远程管控', 'bi-shield-lock-fill', 'lockquiz.view'),
             it('lq_records', '答题记录', 'bi-list-check', 'lockquiz.view'),
             it('lq_redeem', '积分与兑换', 'bi-gift', 'lockquiz.view'),
             it('lq_homework', '作业与打卡', 'bi-journal-check', 'lockquiz.view'),
