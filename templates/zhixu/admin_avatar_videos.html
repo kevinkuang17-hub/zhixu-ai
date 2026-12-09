@@ -22,7 +22,13 @@
         为每位高颜值真人形象上传 <strong>待机眨眼 / 开口手势讲解 / 开心跳舞庆祝</strong> 3 段 4~6 秒 MP4 视频（可用即梦、可灵、豆包或实拍制作），上传后全站<strong>免 API 费用即时秒播</strong>；未上传的槽位仍自动保留阿里百炼 API 驱动能力（{% if has_ds_key %}<span class="text-success fw-bold">百炼 API 已就绪</span>{% else %}<span class="text-secondary">百炼 API 可选</span>{% endif %}）。
       </div>
     </div>
-    <div class="d-flex gap-2">
+    <div class="d-flex gap-2 flex-wrap">
+      {% if has_ds_key %}
+      <form method="post" class="d-inline">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
+        <button type="submit" name="action" value="generate_all" class="btn btn-success btn-sm rounded-pill px-3 fw-bold">🚀 一键批量生成真实 24fps 真人视频（永久缓存）</button>
+      </form>
+      {% endif %}
       <a class="btn btn-primary btn-sm rounded-pill px-3" href="{{ url_for('zhixu_ai_assistant') }}">🎙 前往体验知序小豆</a>
       <a class="btn btn-outline-secondary btn-sm rounded-pill px-3" href="{{ url_for('sys_settings') }}">⚙ 系统设置</a>
     </div>
@@ -64,6 +70,14 @@
             <button type="submit" name="action" value="upload" class="btn btn-primary btn-sm rounded-pill px-3 flex-grow-1">⬆ 上传 / 替换 MP4</button>
           </div>
         </form>
+        {% if has_ds_key %}
+        <form method="post" class="mt-1">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
+          <input type="hidden" name="avatar_key" value="{{ key }}">
+          <input type="hidden" name="slot" value="{{ slot }}">
+          <button type="submit" name="action" value="generate_one" class="btn btn-outline-success btn-sm rounded-pill w-100">🎬 用百炼 Wan2.1 自动生成本段真人视频</button>
+        </form>
+        {% endif %}
         {% if url %}
         <form method="post" class="mt-1">
           <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">

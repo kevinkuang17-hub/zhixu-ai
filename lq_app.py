@@ -20905,6 +20905,29 @@ def admin_avatar_videos():
     os.makedirs(_AVATAR_VIDEO_DIR, exist_ok=True)
     if request.method == 'POST':
         act = (request.form.get('action') or 'upload').strip()
+        if act == 'generate_all':
+            if not (_lq_asr_cfg(False) or {}).get('key'):
+                flash('请先在「系统设置 / 家庭答题全局设置」填入阿里百炼（通义）API Key，再点击一键批量生成真人视频', 'warning')
+                return redirect(url_for('admin_avatar_videos'))
+            started = 0
+            for a_key, _, _ in _HUMAN_AVATAR_META[:4]:
+                for a_slot in ('idle', 'talk', 'dance'):
+                    dst_p = os.path.join(_AVATAR_VIDEO_DIR, f'{a_key}_{a_slot}.mp4')
+                    if os.path.isfile(dst_p) and os.path.getsize(dst_p) > 2048:
+                        continue
+                    jid = f'{a_key}_{a_slot}'
+                    with _AVATAR_VIDEO_LOCK:
+                        if (_AVATAR_VIDEO_JOBS.get(jid) or {}).get('status') == 'running':
+                            continue
+                        _AVATAR_VIDEO_JOBS[jid] = {'status': 'running'}
+                    threading.Thread(
+                        target=_run_avatar_video_job,
+                        args=(jid, a_key, a_slot, '', 'Cherry', dst_p, f'/static/avatars/videos/{a_key}_{a_slot}.mp4'),
+                        daemon=True,
+                    ).start()
+                    started += 1
+            flash(f'🚀 已启动后台批量生成 {started} 段真实 24fps 真人视频（背景固定、全身动作、有近有远运镜，生成后永久本地秒播），约 1~2 分钟后刷新本页即可预览！', 'success')
+            return redirect(url_for('admin_avatar_videos'))
         key = (request.form.get('avatar_key') or '').strip().lower()
         slot = (request.form.get('slot') or '').strip().lower()
         if key not in _VALID_HUMAN_AVATARS or slot not in ('idle', 'talk', 'dance'):
@@ -20915,6 +20938,20 @@ def admin_avatar_videos():
             if os.path.isfile(dst):
                 os.remove(dst)
             flash('已删除该视频素材', 'success')
+            return redirect(url_for('admin_avatar_videos'))
+        if act == 'generate_one':
+            if not (_lq_asr_cfg(False) or {}).get('key'):
+                flash('请先在「系统设置」配置阿里百炼 API Key 后再自动生成，或直接上传本地 MP4', 'warning')
+                return redirect(url_for('admin_avatar_videos'))
+            jid = f'{key}_{slot}'
+            with _AVATAR_VIDEO_LOCK:
+                _AVATAR_VIDEO_JOBS[jid] = {'status': 'running'}
+            threading.Thread(
+                target=_run_avatar_video_job,
+                args=(jid, key, slot, '', 'Cherry', dst, f'/static/avatars/videos/{key}_{slot}.mp4'),
+                daemon=True,
+            ).start()
+            flash(f'🎬 正在后台为 {key} 生成真实 24fps「{slot}」视频（背景固定、全身动作、有近有远运镜），约 30~60 秒后刷新即可播放！', 'success')
             return redirect(url_for('admin_avatar_videos'))
         f = request.files.get('video_file')
         if not f or not f.filename:
@@ -20977,14 +21014,31 @@ def _run_avatar_video_job(job_id, avatar_key, kind, text, voice, dst_path, rel_u
                 img_oss2 = _lq_ds_file(jpg_bytes, f'{avatar_key}.jpg', 'emo-v1')
                 vurl, _ = _ds_emo_video(_lq_ds, lambda tid: _ds_wait(_lq_ds, tid, timeout_s=300, interval=4), img_oss2, audio_url, fb, eb)
             else:
-                # Real full-motion dancing / hand-waving / idle blinking via DashScope Wan2.1 I2V
+                # Real full-motion standing talking / full-body dancing via DashScope Wan2.1 I2V
+                # Fixed background room; ONLY the human moves naturally with cinematic push-in / pull-out!
                 i2v_model = 'wan2.1-i2v-turbo'
                 img_oss = _lq_ds_file(jpg_bytes, f'{avatar_key}.jpg', i2v_model)
-                prompt = (
-                    'A joyful young teacher smiling brightly, waving both hands happily and doing a lively cute celebration dance rhythmically, natural realistic human body and hand gestures, warm sunlit studio'
-                    if kind == 'dance'
-                    else 'A friendly young teacher looking warmly at camera, naturally blinking eyes, gentle nod, subtle welcoming hand wave and warm smile, realistic natural video'
-                )
+                if kind == 'dance':
+                    prompt = (
+                        'Realistic 24fps live-action video of this young teacher standing in a fixed sunlit study room, '
+                        'performing a joyful, energetic full-body celebration dance with natural rhythmic arm gestures, '
+                        'body sway and bright smile. The room background stays completely solid and stationary while ONLY '
+                        'the person dances naturally. Smooth cinematic camera gently pulls out to show full body dancing '
+                        'and slowly pushes back in, ultra-realistic human motion, sharp natural lighting, no ghosting.'
+                    )
+                elif kind == 'talk':
+                    prompt = (
+                        'Realistic 24fps live-action video of this young teacher standing naturally in a fixed sunlit study room, '
+                        'speaking warmly to the camera with natural lip movement, eye blinking, expressive hand gestures '
+                        'and gentle head nods as if tutoring a student. The background room stays completely still while '
+                        'only the person speaks and gestures naturally, ultra-realistic photography.'
+                    )
+                else:
+                    prompt = (
+                        'Realistic 24fps live-action video of this young teacher standing calmly in a fixed sunlit study room, '
+                        'looking warmly at camera with natural eye blinking, gentle breathing and friendly smile. '
+                        'The room background remains 100 percent stationary, only subtle realistic human micro-movements.'
+                    )
                 t = _lq_ds('POST', '/api/v1/services/aigc/video-generation/video-synthesis', {
                     'model': i2v_model,
                     'input': {'img_url': img_oss, 'prompt': prompt},
