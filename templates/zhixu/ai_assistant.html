@@ -56,7 +56,10 @@
 /* Avatar Switcher */
 .db-picker{width:100%;margin-top:12px}
 .db-picker-title{font-size:11.5px;font-weight:800;color:#64748b;margin-bottom:7px;display:flex;justify-content:space-between}
-.db-picker-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.db-picker-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-height:142px;overflow-y:auto;padding-right:2px}
+.db-picker-tabs{display:flex;gap:5px;margin-bottom:7px}
+.db-ptab{border:1px solid #e2e8f0;background:#fff;color:#64748b;font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;cursor:pointer}
+.db-ptab.active{background:#2563eb;border-color:#2563eb;color:#fff}
 .db-av-opt{border:2px solid transparent;background:#fff;border-radius:12px;padding:4px 2px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;transition:all .14s;box-shadow:0 2px 6px rgba(0,0,0,.03)}
 .db-av-opt:hover{transform:translateY(-2px);border-color:#93c5fd}
 .db-av-opt.active{border-color:#2563eb;background:#eff6ff;box-shadow:0 4px 12px rgba(37,99,235,.2)}
@@ -115,8 +118,8 @@
     </div>
 
     <div class="db-video-card">
-      <div class="db-live-badge"><span class="db-live-dot"></span><span id="dbLiveText">林夏老师 · 实时在线</span></div>
-      <img id="dbHumanPhoto" class="db-human-photo" src="/static/avatars/linxia.webp?v=20261209" alt="AI 真人老师">
+      <div class="db-live-badge"><span class="db-live-dot"></span><span id="dbLiveText">苏晴姐姐 · 实时在线</span></div>
+      <img id="dbHumanPhoto" class="db-human-photo" src="/static/avatars/suqing.webp?v=20261209b" alt="AI 真人伙伴">
       <img id="dbPetPhoto" class="db-pet-photo" style="display:none" src="/static/pets/angora/lv4.webp?v=20261209" alt="AI 萌宠伙伴">
       <div class="db-fx-layer" id="dbFxLayer"></div>
       <div class="db-video-overlay">
@@ -128,7 +131,12 @@
     </div>
 
     <div class="db-picker">
-      <div class="db-picker-title"><span>✨ 切换 AI 真人老师 & 3D 萌宠（音色不同）</span><span id="dbCharRole">温柔女教师</span></div>
+      <div class="db-picker-title"><span>✨ 切换高颜值真人 & 3D 萌宠（14 款 · 不同声线）</span><span id="dbCharRole">清纯校花学姐</span></div>
+      <div class="db-picker-tabs">
+        <button type="button" class="db-ptab active" data-cat="human" onclick="dbFilterAvatars('human')">🌟 高颜值真人 (8)</button>
+        <button type="button" class="db-ptab" data-cat="pet" onclick="dbFilterAvatars('pet')">🐾 3D 萌宠 (6)</button>
+        <button type="button" class="db-ptab" data-cat="all" onclick="dbFilterAvatars('all')">全部 (14)</button>
+      </div>
       <div class="db-picker-grid" id="dbPickerGrid"></div>
     </div>
   </aside>
@@ -203,34 +211,62 @@ const DB_MODE = {{ mode|tojson }};
 const DB_DEVICE_TOKEN = {{ (device_token or '')|tojson }};
 
 const DB_AVATARS = [
-  // 4 位写实真人摄影质感 AI 老师 / 学伴（每位独立声线）
+  // 8 位青春高颜值 AI 真人伙伴（每位独立声线）
+  {
+    id:'human_suqing', kind:'human', name:'苏晴姐姐', role:'清纯校花学姐',
+    img:'/static/avatars/suqing.webp?v=20261209b',
+    voiceLabel:'温柔甜美女声', voicePref:['Xiaoxiao','Xiaoyi','Ting-Ting','Female','女'],
+    lang:'zh-CN', pitch:1.18, rate:0.98,
+    hello:'嗨！我是苏晴姐姐，今天有哪些作业或好玩的事想和我聊聊呀？'
+  },
+  {
+    id:'human_luyan', kind:'human', name:'陆言学长', role:'高颜值校草男神',
+    img:'/static/avatars/luyan.webp?v=20261209b',
+    voiceLabel:'清亮阳光男声', voicePref:['Yunxi','Yunyang','Kangkang','Male','男'],
+    lang:'zh-CN', pitch:0.86, rate:1.02,
+    hello:'你好呀，我是陆言学长！数学难题和科学实验交给我，我们一步步搞定！'
+  },
+  {
+    id:'human_tangtang', kind:'human', name:'糖糖同学', role:'元气甜美美少女',
+    img:'/static/avatars/tangtang.webp?v=20261209b',
+    voiceLabel:'元气甜美童声', voicePref:['Xiaoyi','Xiaoxiao','Lili','Female'],
+    lang:'zh-CN', pitch:1.34, rate:1.06,
+    hello:'耶！我是糖糖同学，写作业累了也可以找我聊天、玩成语接龙哦！'
+  },
+  {
+    id:'human_chenxi', kind:'human', name:'晨曦少年', role:'阳光运动系学长',
+    img:'/static/avatars/chenxi.webp?v=20261209b',
+    voiceLabel:'爽朗少年男声', voicePref:['Yunxi','Kangkang','Male'],
+    lang:'zh-CN', pitch:0.94, rate:1.05,
+    hello:'哈喽！我是晨曦，元气满满的一天开始啦，快来一起攻克今天的作业吧！'
+  },
+  {
+    id:'human_chloe', kind:'human', name:'Chloe外教', role:'甜美金发英语老师',
+    img:'/static/avatars/chloe.webp?v=20261209b',
+    voiceLabel:'标准双语外教女声', voicePref:['Jenny','Aria','Samantha','Zira','Google US English','en-US'],
+    lang:'en-US', pitch:1.12, rate:0.95,
+    hello:'Hi there! I am Chloe. Let us practice fun English conversations together!'
+  },
+  {
+    id:'human_mobai', kind:'human', name:'墨白公子', role:'新中式国风少年',
+    img:'/static/avatars/mobai.webp?v=20261209b',
+    voiceLabel:'儒雅国风男声', voicePref:['Yunyang','Yunxi','Male'],
+    lang:'zh-CN', pitch:0.80, rate:0.94,
+    hello:'见字如晤，我是墨白。古诗文赏析与作文润色，我陪你娓娓道来。'
+  },
+  {
+    id:'human_xiaodou', kind:'human', name:'元气小豆', role:'软萌校园女学伴',
+    img:'/static/avatars/xiaodou.webp?v=20261209b',
+    voiceLabel:'轻快甜萌女声', voicePref:['Xiaoyi','Xiaoxiao','Female'],
+    lang:'zh-CN', pitch:1.26, rate:1.04,
+    hello:'嗨！我是元气小豆，最喜欢陪你写作业、讲科普小故事啦！'
+  },
   {
     id:'human_linxia', kind:'human', name:'林夏老师', role:'温柔全科女教师',
-    img:'/static/avatars/linxia.webp?v=20261209',
-    voiceLabel:'温柔知性女声', voicePref:['Xiaoxiao','Huihui','Ting-Ting','Female','女'],
-    lang:'zh-CN', pitch:1.12, rate:0.96,
-    hello:'同学你好呀，我是林夏老师，今天有哪些作业需要老师一步步陪你讲清楚呢？'
-  },
-  {
-    id:'human_xingchen', kind:'human', name:'星辰学长', role:'阳光理科男学长',
-    img:'/static/avatars/xingchen.webp?v=20261209',
-    voiceLabel:'清亮阳光男声', voicePref:['Yunxi','Yunyang','Kangkang','Male','男'],
-    lang:'zh-CN', pitch:0.78, rate:1.02,
-    hello:'嗨！我是星辰学长，数学、科学和编程题尽管放马过来，我们一起搞定！'
-  },
-  {
-    id:'human_xiaodou', kind:'human', name:'元气小豆', role:'甜美校园女学伴',
-    img:'/static/avatars/xiaodou.webp?v=20261209',
-    voiceLabel:'元气甜美声线', voicePref:['Xiaoyi','Xiaoxiao','Lili','Female'],
-    lang:'zh-CN', pitch:1.30, rate:1.05,
-    hello:'耶！我是元气小豆，最喜欢陪你写作业、讲有趣的故事啦，快和我说话吧！'
-  },
-  {
-    id:'human_amy', kind:'human', name:'Amy外教', role:'标准英语口语老师',
-    img:'/static/avatars/amy.webp?v=20261209',
-    voiceLabel:'双语外教女声', voicePref:['Jenny','Aria','Samantha','Zira','Google US English','en-US'],
-    lang:'en-US', pitch:1.08, rate:0.94,
-    hello:'Hello! I am Teacher Amy. Let us practice English speaking and homework together!'
+    img:'/static/avatars/linxia.webp?v=20261209b',
+    voiceLabel:'温柔知性女声', voicePref:['Xiaoxiao','Huihui','Ting-Ting','Female'],
+    lang:'zh-CN', pitch:1.10, rate:0.96,
+    hello:'同学你好呀，我是林夏老师，今天有哪些题目需要老师慢慢讲解呢？'
   },
   // 6 款可爱 3D 萌宠形象
   {id:'rabbit', kind:'pet', name:'小豆兔', role:'元气兔兔学伴', voiceLabel:'轻快萌兔音', voicePref:['Xiaoyi','Xiaoxiao'], lang:'zh-CN', img:'/static/pets/angora/lv4.webp?v=20261209', pitch:1.28, rate:1.05, hello:'你好呀！我是元气小豆兔，今天一起开心写作业吧！'},
@@ -240,6 +276,8 @@ const DB_AVATARS = [
   {id:'pixiu', kind:'pet', name:'小麒麟', role:'诗词国风官', voiceLabel:'儒雅国风音', voicePref:['Yunyang','Kangkang'], lang:'zh-CN', img:'/static/pets/pixiu/lv4.webp?v=20261209', pitch:0.84, rate:0.92, hello:'你好！我是国风小麒麟，古诗作文我最拿手啦！'},
   {id:'duck', kind:'pet', name:'可达鸭', role:'数学思维官', voiceLabel:'俏皮趣萌音', voicePref:['Xiaoyi','Huihui'], lang:'zh-CN', img:'/static/pets/duck/lv4.webp?v=20261209', pitch:1.38, rate:1.08, hello:'嘎嘎！我是数学可达鸭，一步步带你攻克难题！'},
 ];
+
+let dbAvatarCat = 'human';
 
 let dbCurrentAvatar = DB_AVATARS[0];
 let dbCallMode = false, dbRec = null, dbListening = false, dbFxTimer = null, dbVoices = [];
@@ -273,18 +311,25 @@ function dbCsrf(){
 }
 function dbScroll(){ const c = document.getElementById('dbChat'); c.scrollTop = c.scrollHeight; }
 
-function dbInitAvatars(){
-  const saved = localStorage.getItem('zhixu_doubao_avatar');
-  const found = DB_AVATARS.find(a => a.id === saved);
-  if(found) dbCurrentAvatar = found;
+function dbFilterAvatars(cat){
+  dbAvatarCat = cat;
+  document.querySelectorAll('.db-ptab').forEach(b => b.classList.toggle('active', b.dataset.cat === cat));
+  const list = cat === 'all' ? DB_AVATARS : DB_AVATARS.filter(a => a.kind === cat);
   const grid = document.getElementById('dbPickerGrid');
-  grid.innerHTML = DB_AVATARS.map(a => `
+  grid.innerHTML = list.map(a => `
     <button type="button" class="db-av-opt ${a.id===dbCurrentAvatar.id?'active':''}" data-id="${a.id}" onclick="dbSelectAvatar('${a.id}', true)" title="${a.name} · ${a.voiceLabel}">
       <div class="db-av-thumb">
         <img class="${a.kind==='human'?'face':'pet'}" src="${a.img}" alt="${a.name}">
       </div>
       <span>${a.name}</span>
     </button>`).join('');
+}
+
+function dbInitAvatars(){
+  const saved = localStorage.getItem('zhixu_doubao_avatar');
+  const found = DB_AVATARS.find(a => a.id === saved);
+  if(found) dbCurrentAvatar = found;
+  dbFilterAvatars(dbCurrentAvatar.kind === 'pet' ? 'pet' : 'human');
   dbApplyAvatarVisual();
 }
 
