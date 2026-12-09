@@ -13,7 +13,9 @@
 .db-stage.mood-listening .db-video-card{box-shadow:inset 0 0 0 4px rgba(16,185,129,.7)}
 
 .db-base-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 18%;z-index:1}
-#dbRealVideo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 18%;z-index:2;opacity:0;transition:opacity .35s ease;pointer-events:none}
+.db-motion-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 18%;z-index:2;opacity:0;transition:opacity .22s ease;pointer-events:none}
+.db-motion-photo.show{opacity:1}
+#dbRealVideo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 18%;z-index:3;opacity:0;transition:opacity .35s ease;pointer-events:none}
 #dbRealVideo.show{opacity:1}
 
 .db-pet-photo{width:84%;max-width:340px;height:72%;object-fit:contain;position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);z-index:2;filter:drop-shadow(0 20px 28px rgba(15,23,42,.18))}
@@ -121,8 +123,9 @@
 
       <div class="db-gen-toast" id="dbGenToast">⏳ 正在生成真人视频…</div>
 
-      <!-- Clean High-Res Base Photo + Real MP4 Digital Human Video Layer -->
-      <img id="dbBasePhoto" class="db-base-photo" src="/static/avatars/suqing.webp?v=20261209b" alt="AI 真人伙伴">
+      <!-- Clean High-Res Base Photo + Built-in Multi-Pose Animated Motion + Optional MP4 Layer -->
+      <img id="dbBasePhoto" class="db-base-photo" src="/static/avatars/tangtang.webp?v=20261209b" alt="AI 真人伙伴">
+      <img id="dbMotionPhoto" class="db-motion-photo" src="" alt="">
       <video id="dbRealVideo" playsinline></video>
       <img id="dbPetPhoto" class="db-pet-photo" style="display:none" src="/static/pets/angora/lv4.webp?v=20261209" alt="AI 萌宠伙伴">
 
@@ -227,11 +230,11 @@ const DB_LOCAL_VIDEOS = {{ (avatar_videos or {})|tojson }};
 const DB_IS_ADMIN = {{ (is_admin or False)|tojson }};
 
 const DB_AVATARS = [
-  {id:'human_suqing', key:'suqing', kind:'human', name:'苏晴姐姐', role:'清纯校花学姐', img:'/static/avatars/suqing.webp?v=20261209b', dsVoice:'Cherry', voiceLabel:'温柔甜美女声', voicePref:['Xiaoxiao','Xiaoyi','Ting-Ting','Female','女'], lang:'zh-CN', pitch:1.18, rate:0.98, hello:'嗨！我是苏晴姐姐，今天有哪些作业或好玩的事想和我聊聊呀？'},
-  {id:'human_luyan', key:'luyan', kind:'human', name:'陆言学长', role:'高颜值校草男神', img:'/static/avatars/luyan.webp?v=20261209b', dsVoice:'Ethan', voiceLabel:'清亮阳光男声', voicePref:['Yunxi','Yunyang','Kangkang','Male','男'], lang:'zh-CN', pitch:0.86, rate:1.02, hello:'你好呀，我是陆言学长！数学难题和科学实验交给我，我们一步步搞定！'},
-  {id:'human_tangtang', key:'tangtang', kind:'human', name:'糖糖同学', role:'元气甜美美少女', img:'/static/avatars/tangtang.webp?v=20261209b', dsVoice:'Chelsie', voiceLabel:'元气甜美童声', voicePref:['Xiaoyi','Xiaoxiao','Lili','Female'], lang:'zh-CN', pitch:1.34, rate:1.06, hello:'耶！我是糖糖同学，写作业累了也可以找我聊天、玩成语接龙哦！'},
+  {id:'human_tangtang', key:'tangtang', kind:'human', name:'糖糖同学', role:'元气甜美美少女 · 内置真动作', img:'/static/avatars/tangtang.webp?v=20261209b', motionTalk:'/static/avatars/motion/tangtang_talk.webp?v=20261209c', motionDance:'/static/avatars/motion/tangtang_dance.webp?v=20261209c', dsVoice:'Chelsie', voiceLabel:'元气甜美童声', voicePref:['Xiaoyi','Xiaoxiao','Lili','Female'], lang:'zh-CN', pitch:1.34, rate:1.06, hello:'耶！我是糖糖同学，写作业累了也可以找我聊天、玩成语接龙哦！'},
+  {id:'human_luyan', key:'luyan', kind:'human', name:'陆言学长', role:'高颜值校草男神 · 内置真动作', img:'/static/avatars/luyan.webp?v=20261209b', motionTalk:'/static/avatars/motion/luyan_talk.webp?v=20261209c', motionDance:'/static/avatars/motion/luyan_dance.webp?v=20261209c', dsVoice:'Ethan', voiceLabel:'清亮阳光男声', voicePref:['Yunxi','Yunyang','Kangkang','Male','男'], lang:'zh-CN', pitch:0.86, rate:1.02, hello:'你好呀，我是陆言学长！数学难题和科学实验交给我，我们一步步搞定！'},
+  {id:'human_chloe', key:'chloe', kind:'human', name:'Chloe外教', role:'甜美金发英语老师 · 内置真动作', img:'/static/avatars/chloe.webp?v=20261209b', motionTalk:'/static/avatars/motion/chloe_talk.webp?v=20261209c', motionDance:'/static/avatars/motion/chloe_dance.webp?v=20261209c', dsVoice:'Serena', voiceLabel:'标准双语外教女声', voicePref:['Jenny','Aria','Samantha','Zira','Google US English','en-US'], lang:'en-US', pitch:1.12, rate:0.95, hello:'Hi there! I am Chloe. Let us practice fun English conversations together!'},
+  {id:'human_suqing', key:'suqing', kind:'human', name:'苏晴姐姐', role:'清纯校花学姐 · 内置真动作', img:'/static/avatars/suqing.webp?v=20261209b', motionTalk:'/static/avatars/motion/suqing_talk.webp?v=20261209c', motionDance:'/static/avatars/motion/suqing_dance.webp?v=20261209c', dsVoice:'Cherry', voiceLabel:'温柔甜美女声', voicePref:['Xiaoxiao','Xiaoyi','Ting-Ting','Female','女'], lang:'zh-CN', pitch:1.18, rate:0.98, hello:'嗨！我是苏晴姐姐，今天有哪些作业或好玩的事想和我聊聊呀？'},
   {id:'human_chenxi', key:'chenxi', kind:'human', name:'晨曦少年', role:'阳光运动系学长', img:'/static/avatars/chenxi.webp?v=20261209b', dsVoice:'Ethan', voiceLabel:'爽朗少年男声', voicePref:['Yunxi','Kangkang','Male'], lang:'zh-CN', pitch:0.94, rate:1.05, hello:'哈喽！我是晨曦，元气满满的一天开始啦，快来一起攻克今天的作业吧！'},
-  {id:'human_chloe', key:'chloe', kind:'human', name:'Chloe外教', role:'甜美金发英语老师', img:'/static/avatars/chloe.webp?v=20261209b', dsVoice:'Serena', voiceLabel:'标准双语外教女声', voicePref:['Jenny','Aria','Samantha','Zira','Google US English','en-US'], lang:'en-US', pitch:1.12, rate:0.95, hello:'Hi there! I am Chloe. Let us practice fun English conversations together!'},
   {id:'human_mobai', key:'mobai', kind:'human', name:'墨白公子', role:'新中式国风少年', img:'/static/avatars/mobai.webp?v=20261209b', dsVoice:'Ethan', voiceLabel:'儒雅国风男声', voicePref:['Yunyang','Yunxi','Male'], lang:'zh-CN', pitch:0.80, rate:0.94, hello:'见字如晤，我是墨白。古诗文赏析与作文润色，我陪你娓娓道来。'},
   {id:'human_xiaodou', key:'xiaodou', kind:'human', name:'元气小豆', role:'软萌校园女学伴', img:'/static/avatars/xiaodou.webp?v=20261209b', dsVoice:'Chelsie', voiceLabel:'轻快甜萌女声', voicePref:['Xiaoyi','Xiaoxiao','Female'], lang:'zh-CN', pitch:1.26, rate:1.04, hello:'嗨！我是元气小豆，最喜欢陪你写作业、讲科普小故事啦！'},
   {id:'human_linxia', key:'linxia', kind:'human', name:'林夏老师', role:'温柔全科女教师', img:'/static/avatars/linxia.webp?v=20261209b', dsVoice:'Serena', voiceLabel:'温柔知性女声', voicePref:['Xiaoxiao','Huihui','Ting-Ting','Female'], lang:'zh-CN', pitch:1.10, rate:0.96, hello:'同学你好呀，我是林夏老师，今天有哪些题目需要老师慢慢讲解呢？'},
@@ -298,7 +301,23 @@ function dbStopRealVideo(){
   const v = document.getElementById('dbRealVideo');
   v.pause();
   v.classList.remove('show');
+  const mp = document.getElementById('dbMotionPhoto');
+  if(mp) mp.classList.remove('show');
   dbShowToast('');
+}
+
+function dbPlayBuiltinMotion(slot){
+  const url = slot === 'dance' ? dbCurrentAvatar.motionDance : dbCurrentAvatar.motionTalk;
+  if(!url) return false;
+  const mp = document.getElementById('dbMotionPhoto');
+  mp.src = url;
+  mp.classList.add('show');
+  return true;
+}
+
+function dbStopBuiltinMotion(){
+  const mp = document.getElementById('dbMotionPhoto');
+  if(mp) mp.classList.remove('show');
 }
 
 function dbPlayVideoUrl(url, loop, onEnded){
@@ -401,6 +420,14 @@ function dbPlayRealDance(){
   if(dbCurrentAvatar.kind === 'human' && dbPlayLocalSlot('dance', false)){
     dbSetStageState('happy', '💃 真人跳舞庆祝中！', true);
     dbSpeakBrowser('太棒啦！跳支舞为你欢呼加油，你真的超级厉害！');
+    return;
+  }
+  // 零 API 内置真实多动作庆祝跳舞（无需用户上传、无需配置任何 API Key）
+  if(dbCurrentAvatar.kind === 'human' && dbPlayBuiltinMotion('dance')){
+    dbSetStageState('happy', '💃 开心欢呼跳舞中！', true);
+    dbSpeakBrowser('太棒啦！跳支舞为你欢呼加油，你真的超级厉害！', () => {
+      dbStopBuiltinMotion();
+    });
     return;
   }
   if(dbCurrentAvatar.kind === 'human' && dbRealVideoOn){
@@ -513,7 +540,7 @@ async function dbSpeak(text, onEnd){
   const isPraise = /答对|完全正确|太棒|真厉害|满分|恭喜|好极了/.test(clean);
   if(isPraise) dbSpawnConfetti();
   if(dbCurrentAvatar.kind === 'human'){
-    // 方案一优先：已上传本地 MP4 素材时，零 API 零延迟秒播！
+    // 1. 优先播放自定义上传的本地 MP4
     const localSlot = isPraise ? 'dance' : 'talk';
     if(dbPlayLocalSlot(localSlot, true)){
       dbSpeakBrowser(clean, () => {
@@ -522,7 +549,15 @@ async function dbSpeak(text, onEnd){
       });
       return;
     }
-    // 否则保留百炼 API 自动生成能力
+    // 2. 零 API 系统内置真实多动作（开口手势讲解 / 双手欢呼跳舞，全程无需用户上传或配置 API）
+    if(dbPlayBuiltinMotion(localSlot)){
+      dbSpeakBrowser(clean, () => {
+        dbStopBuiltinMotion();
+        if(onEnd) onEnd();
+      });
+      return;
+    }
+    // 3. 其余形象可选走百炼 API 生成
     if(dbRealVideoOn){
       const playedImmediately = await dbRequestRealVideo(isPraise ? 'dance' : 'speak', clean, onEnd);
       if(playedImmediately) return;
