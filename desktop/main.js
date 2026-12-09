@@ -168,6 +168,8 @@ function buildDesktopMenu(baseUrl) {
     {
       label: '班级宠物中心',
       submenu: [
+        { label: '🤖 AI 教师应用广场（370+）', click: () => openInApp('/zhixu/ai-apps') },
+        { type: 'separator' },
         { label: '🐾 班级宠物中心', click: () => openInApp('/zhixu/class-pets') },
         { label: '🏪 班级小卖部', click: () => openInApp('/zhixu/class-pets?tab=shop') },
         { label: '📖 宠物与社区成长档案', click: () => openInApp('/zhixu/class-pets?tab=pets') },

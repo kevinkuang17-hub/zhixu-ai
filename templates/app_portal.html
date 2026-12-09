@@ -28,6 +28,7 @@
 .ap-card-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
 .ap-icon{width:46px;height:46px;border-radius:15px;display:grid;place-items:center;background:var(--primary-soft);color:var(--primary);font-size:21px;transition:transform .16s ease}
 .ap-card[data-app-id="teacher"] .ap-icon{background:#eef2ff;color:#4f46e5}
+.ap-card[data-app-id="ai_apps"] .ap-icon{background:#eff6ff;color:#2563eb}
 .ap-card[data-app-id="school"] .ap-icon{background:#ecfdf5;color:#0f9d7a}
 .ap-card[data-app-id="learning"] .ap-icon{background:#f0f9ff;color:#0284c7}
 .ap-card[data-app-id="pets"] .ap-icon{background:#fff7ed;color:#ea580c}
@@ -82,6 +83,12 @@
   <h4>教师工作台</h4>
   <p>班级教学、AI 备课、智能出题、作业管理、教学数据分析和学校班级作业发布。</p>
   <div class="ap-card-foot"><span>教学业务系统</span><a class="ap-enter stretched-link" href="{{ url_for('zhixu_teacher_workbench') }}">进入工作台 <span class="ap-arrow">→</span></a></div>
+</article>
+<article class="ap-card" data-app-id="ai_apps" data-app-title="AI 教师应用广场" data-keywords="AI 教师应用广场 英语 热门推荐 作文批改 AI教学 班主任专区 教案 课件 逐字稿 公开课 学科小游戏 考试专区 课题论文 幼儿园 观察记录 粉笔专区">
+  <div class="ap-card-top"><div class="ap-icon"><i class="bi bi-stars"></i></div><div class="ap-card-right"><span class="ap-state">370+ 全场景应用</span><button type="button" class="ap-pin" data-pin="ai_apps" title="置顶常用应用" aria-label="置顶 AI 教师应用广场"><i class="bi bi-star"></i></button></div></div>
+  <h4>AI 教师应用广场</h4>
+  <p>1:1 覆盖 15 大教学专区（英语、作文批改、教案课件转换、班主任、学科小游戏、幼儿园、粉笔专区等 370+ 款 AI 应用）。</p>
+  <div class="ap-card-foot"><span>全场景 AI 教学工具</span><a class="ap-enter stretched-link" href="{{ url_for('zhixu_ai_apps_plaza') }}">进入应用广场 <span class="ap-arrow">→</span></a></div>
 </article>
 {% if can_school %}
 <article class="ap-card" data-app-id="school" data-app-title="学校管理中心" data-keywords="学校管理中心 学校租户 教师成员 班级 学生账号 作业发布 提交评分 教务 考试">

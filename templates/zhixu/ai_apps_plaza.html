@@ -1,0 +1,595 @@
+{% extends 'base.html' %}
+{% block title %}AI 教师应用广场 · {{ brand }}{% endblock %}
+{% block page_title %}AI 教师应用广场{% endblock %}
+{% block content %}
+<style>
+.ota-shell{display:flex;min-height:calc(100vh - 76px);background:#faf8f5;border-radius:20px;border:1px solid #ede6dc;overflow:hidden;box-shadow:0 6px 28px rgba(120,96,64,.05);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+.ota-side{width:206px;flex-shrink:0;background:#fffdfa;border-right:1px solid #f0e9df;display:flex;flex-direction:column;padding:18px 12px 16px}
+.ota-brand{display:flex;align-items:center;gap:10px;padding:4px 10px 16px;margin-bottom:6px}
+.ota-brand-ico{width:36px;height:36px;border-radius:11px;background:linear-gradient(135deg,#3b82f6,#6366f1);color:#fff;display:grid;place-items:center;font-size:18px;font-weight:900;box-shadow:0 4px 12px rgba(59,130,246,.25)}
+.ota-brand-txt{line-height:1.15}
+.ota-brand-txt b{display:block;font-size:15px;color:#1e293b;font-weight:800}
+.ota-brand-txt span{font-size:11px;color:#64748b;font-weight:600}
+.ota-nav-btn{width:100%;border:none;background:transparent;display:flex;align-items:center;justify-content:space-between;padding:10px 13px;border-radius:11px;color:#475569;font-size:13.5px;font-weight:600;cursor:pointer;margin-bottom:4px;transition:all .15s;text-align:left}
+.ota-nav-btn:hover{background:#f5f3ef;color:#1e293b}
+.ota-nav-btn.active{background:#ebf3ff;color:#2563eb;font-weight:700}
+.ota-nav-left{display:flex;align-items:center;gap:9px}
+.ota-chalk-pill{display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:999px;background:#dbeafe;color:#2563eb;font-size:11px;font-weight:700}
+.ota-hist-cnt{padding:1px 7px;border-radius:999px;background:#f1f5f9;color:#64748b;font-size:11px;font-weight:700}
+.ota-side-foot{margin-top:auto;padding:12px;border-radius:14px;background:#fff;border:1px solid #efe8de;box-shadow:0 2px 10px rgba(0,0,0,.02)}
+.ota-sf-title{font-size:11px;color:#94a3b8;font-weight:700;margin-bottom:8px}
+.ota-sf-row{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#334155;padding:4px 0}
+.ota-sf-free{color:#10b981;font-weight:800;font-size:11.5px}
+.ota-sf-num{color:#2563eb;font-weight:800;font-size:12px}
+
+.ota-main{flex:1;min-width:0;display:flex;flex-direction:column;padding:16px 22px 28px}
+.ota-top{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+.ota-search-wrap{display:flex;align-items:center;background:#fff;border:1px solid #e7e0d6;border-radius:999px;padding:4px 5px 4px 14px;width:360px;max-width:100%;box-shadow:0 2px 8px rgba(120,100,70,.03)}
+.ota-search-wrap:focus-within{border-color:#3b82f6;box-shadow:0 0 0 3px rgba(59,130,246,.12)}
+.ota-search-wrap input{border:none;outline:none;flex:1;font-size:13px;color:#1e293b;background:transparent;padding:4px 8px}
+.ota-search-btn{border:none;background:#f3f4f6;color:#334155;font-size:12.5px;font-weight:700;padding:6px 14px;border-radius:999px;cursor:pointer;transition:all .14s}
+.ota-search-btn:hover{background:#2563eb;color:#fff}
+.ota-top-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ota-top-pill{display:inline-flex;align-items:center;gap:5px;padding:7px 13px;border-radius:999px;background:#fff;border:1px solid #e7e0d6;color:#334155;font-size:12.5px;font-weight:700;text-decoration:none;transition:all .14s;cursor:pointer}
+.ota-top-pill:hover{border-color:#cbd5e1;background:#f8fafc;color:#0f172a;transform:translateY(-1px)}
+.ota-top-pill.gold{background:linear-gradient(135deg,#fb923c,#f59e0b);border-color:transparent;color:#fff;box-shadow:0 4px 12px rgba(245,158,11,.24)}
+.ota-top-pill.gold:hover{filter:brightness(1.03);color:#fff}
+
+.ota-tabs-bar{display:flex;align-items:center;gap:4px;overflow-x:auto;padding:4px 2px 10px;border-bottom:1px solid #eee7dd;margin-bottom:16px;scrollbar-width:thin}
+.ota-tab{flex-shrink:0;border:none;background:transparent;padding:7px 12px;border-radius:9px;font-size:13px;font-weight:600;color:#64748b;cursor:pointer;position:relative;transition:all .14s;white-space:nowrap}
+.ota-tab:hover{color:#1e293b;background:#f5f0e8}
+.ota-tab.active{color:#2563eb;font-weight:800;background:#eff6ff}
+.ota-tab.active::after{content:"";position:absolute;left:14px;right:14px;bottom:-10px;height:2.5px;border-radius:99px;background:#2563eb}
+
+.ota-sec-head{display:flex;align-items:center;justify-content:space-between;margin:14px 0 10px}
+.ota-sec-title{font-size:14px;font-weight:800;color:#334155;display:flex;align-items:center;gap:8px}
+.ota-sec-cnt{font-size:11.5px;color:#94a3b8;font-weight:600}
+
+.ota-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:11px}
+@media(min-width:1540px){.ota-grid{grid-template-columns:repeat(7,minmax(0,1fr))}}
+@media(max-width:1280px){.ota-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:920px){.ota-shell{flex-direction:column}.ota-side{width:100%;border-right:none;border-bottom:1px solid #f0e9df}.ota-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:560px){.ota-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.ota-card{position:relative;display:flex;align-items:center;gap:10px;padding:12px 12px;border-radius:13px;background:#fff;border:1px solid #f0eae1;cursor:pointer;transition:all .16s ease;min-height:66px;text-decoration:none;color:inherit;box-shadow:0 1px 4px rgba(120,96,64,.03)}
+.ota-card:hover{transform:translateY(-2px);border-color:#93c5fd;box-shadow:0 8px 20px rgba(37,99,235,.08)}
+.ota-ico{width:38px;height:38px;border-radius:10px;flex-shrink:0;display:grid;place-items:center;font-size:19px;font-weight:700}
+.ota-name{font-size:13px;font-weight:700;color:#1e293b;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+.ota-badge-free{position:absolute;top:-7px;right:8px;padding:1px 7px;border-radius:999px;background:linear-gradient(135deg,#fb923c,#f59e0b);color:#fff;font-size:10px;font-weight:800;box-shadow:0 2px 6px rgba(245,158,11,.28);letter-spacing:.02em}
+.ota-badge-chalk{position:absolute;top:-7px;right:8px;padding:1px 7px;border-radius:999px;background:linear-gradient(135deg,#93c5fd,#60a5fa);color:#fff;font-size:10px;font-weight:800;display:inline-flex;align-items:center;gap:2px}
+.ota-badge-native{position:absolute;bottom:4px;right:8px;font-size:10px;color:#10b981;font-weight:700}
+
+.ota-empty{text-align:center;padding:48px 20px;color:#94a3b8;font-size:13.5px;background:#fff;border-radius:16px;border:1px dashed #e2d9cc}
+
+/* History View */
+.ota-hist-list{display:flex;flex-direction:column;gap:10px}
+.ota-hist-card{background:#fff;border:1px solid #eee7dd;border-radius:14px;padding:14px 16px;display:flex;align-items:flex-start;justify-content:space-between;gap:14px;transition:all .14s;cursor:pointer}
+.ota-hist-card:hover{border-color:#93c5fd;box-shadow:0 6px 18px rgba(37,99,235,.06)}
+.ota-hist-title{font-size:14px;font-weight:800;color:#1e293b;margin-bottom:4px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ota-hist-tag{font-size:11px;padding:2px 8px;border-radius:999px;background:#eff6ff;color:#2563eb;font-weight:700}
+.ota-hist-snip{font-size:12.5px;color:#64748b;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ota-hist-meta{font-size:11.5px;color:#94a3b8;margin-top:6px}
+.ota-hist-del{border:none;background:#fef2f2;color:#ef4444;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:700;cursor:pointer;flex-shrink:0}
+.ota-hist-del:hover{background:#fee2e2}
+
+/* AI Workbench Modal */
+.ota-modal-mask{position:fixed;inset:0;background:rgba(15,23,42,.48);backdrop-filter:blur(4px);z-index:1060;display:none;align-items:center;justify-content:center;padding:18px}
+.ota-modal-mask.show{display:flex}
+.ota-modal{width:1040px;max-width:100%;max-height:90vh;background:#fffdf9;border-radius:22px;box-shadow:0 24px 64px rgba(15,23,42,.24);display:flex;flex-direction:column;overflow:hidden;border:1px solid #ede6dc}
+.ota-m-head{display:flex;align-items:center;justify-content:space-between;padding:16px 22px;background:#fff;border-bottom:1px solid #f0e9df}
+.ota-m-title-wrap{display:flex;align-items:center;gap:12px}
+.ota-m-ico{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-size:22px}
+.ota-m-title{font-size:17px;font-weight:800;color:#0f172a;margin:0}
+.ota-m-desc{font-size:12px;color:#64748b;margin:2px 0 0}
+.ota-m-close{width:34px;height:34px;border-radius:50%;border:none;background:#f1f5f9;color:#475569;font-size:18px;cursor:pointer;display:grid;place-items:center}
+.ota-m-close:hover{background:#e2e8f0;color:#0f172a}
+.ota-m-body{display:grid;grid-template-columns:380px 1fr;min-height:460px;max-height:calc(90vh - 76px);overflow:hidden}
+@media(max-width:860px){.ota-m-body{grid-template-columns:1fr;overflow-y:auto}}
+.ota-m-left{padding:18px 20px;background:#faf8f5;border-right:1px solid #eee7dd;display:flex;flex-direction:column;gap:12px;overflow-y:auto}
+.ota-m-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ota-m-label{font-size:12px;font-weight:700;color:#475569;margin-bottom:5px;display:flex;align-items:center;justify-content:space-between}
+.ota-m-select,.ota-m-textarea,.ota-m-input{width:100%;border:1px solid #e2d9cc;border-radius:11px;background:#fff;padding:9px 12px;font-size:13px;color:#1e293b;outline:none}
+.ota-m-select:focus,.ota-m-textarea:focus,.ota-m-input:focus{border-color:#3b82f6;box-shadow:0 0 0 3px rgba(59,130,246,.12)}
+.ota-m-textarea{min-height:175px;resize:vertical;line-height:1.6}
+.ota-sample-btn{border:none;background:#eff6ff;color:#2563eb;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;cursor:pointer}
+.ota-sample-btn:hover{background:#dbeafe}
+.ota-run-btn{width:100%;border:none;background:linear-gradient(135deg,#2563eb,#4f46e5);color:#fff;font-size:14px;font-weight:800;padding:12px 16px;border-radius:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 6px 18px rgba(37,99,235,.25);transition:all .15s}
+.ota-run-btn:hover{filter:brightness(1.05);transform:translateY(-1px)}
+.ota-run-btn:disabled{opacity:.65;cursor:not-allowed;transform:none}
+
+.ota-m-right{display:flex;flex-direction:column;background:#fff;min-height:0;overflow:hidden}
+.ota-out-bar{display:flex;align-items:center;justify-content:space-between;padding:11px 18px;border-bottom:1px solid #f1ece4;background:#fffdfa;gap:8px;flex-wrap:wrap}
+.ota-out-status{font-size:12.5px;font-weight:700;color:#475569}
+.ota-out-acts{display:flex;align-items:center;gap:7px}
+.ota-act-btn{border:1px solid #e2e8f0;background:#fff;color:#334155;font-size:12px;font-weight:700;padding:5px 11px;border-radius:8px;cursor:pointer}
+.ota-act-btn:hover{background:#f8fafc;border-color:#cbd5e1}
+.ota-out-box{flex:1;padding:18px 22px;overflow-y:auto;font-size:14px;line-height:1.75;color:#1e293b}
+.ota-out-box h1,.ota-out-box h2,.ota-out-box h3,.ota-out-box h4{font-weight:800;color:#0f172a;margin:14px 0 8px}
+.ota-out-box h3{font-size:16px}
+.ota-out-box h4{font-size:14.5px}
+.ota-out-box blockquote{margin:10px 0;padding:10px 14px;border-left:4px solid #3b82f6;background:#eff6ff;border-radius:0 10px 10px 0;color:#1e40af;font-size:13px}
+.ota-out-box ul,.ota-out-box ol{padding-left:20px;margin:6px 0 10px}
+.ota-out-box pre{background:#0f172a;color:#e2e8f0;padding:12px 14px;border-radius:10px;overflow-x:auto;font-size:12.5px}
+.ota-out-box table{width:100%;border-collapse:collapse;margin:10px 0;font-size:13px}
+.ota-out-box th,.ota-out-box td{border:1px solid #e2e8f0;padding:7px 10px;text-align:left}
+.ota-out-box th{background:#f8fafc;font-weight:700}
+.ota-followup{display:flex;gap:8px;padding:12px 16px;border-top:1px solid #f1ece4;background:#fffdfa}
+.ota-followup button{border:none;background:#2563eb;color:#fff;font-size:13px;font-weight:700;padding:0 18px;border-radius:10px;cursor:pointer;flex-shrink:0}
+.ota-followup button:hover{background:#1d4ed8}
+</style>
+
+<div class="ota-shell">
+  <!-- Left Sidebar (1:1 OurTeacher) -->
+  <aside class="ota-side">
+    <div class="ota-brand">
+      <div class="ota-brand-ico">知</div>
+      <div class="ota-brand-txt">
+        <b>知序 AI 教师</b>
+        <span>全场景教学应用广场</span>
+      </div>
+    </div>
+
+    <button type="button" class="ota-nav-btn active" id="navAll" onclick="otaSwitchView('all')">
+      <span class="ota-nav-left"><span>🚀</span><span>所有应用</span></span>
+      <span class="ota-hist-cnt">{{ total_apps }}</span>
+    </button>
+    <button type="button" class="ota-nav-btn" id="navChalk" onclick="otaSwitchView('chalk')">
+      <span class="ota-nav-left"><span>✏️</span><span>粉笔应用</span></span>
+      <span class="ota-chalk-pill">精选</span>
+    </button>
+    <button type="button" class="ota-nav-btn" id="navHistory" onclick="otaSwitchView('history')">
+      <span class="ota-nav-left"><span>💬</span><span>历史对话</span></span>
+      <span class="ota-hist-cnt" id="otaHistCount">{{ history_list|length }}</span>
+    </button>
+
+    <div class="ota-side-foot">
+      <div class="ota-sf-title">当前账号持有</div>
+      <div class="ota-sf-row">
+        <span>🐾 班级宠物积分</span>
+        <span class="ota-sf-free">永久免费</span>
+      </div>
+      <div class="ota-sf-row">
+        <span>🤖 全场景 AI 应用</span>
+        <span class="ota-sf-num">{{ total_apps }} 款</span>
+      </div>
+      <div class="ota-sf-row">
+        <span>✏️ 粉笔专区权限</span>
+        <span class="ota-sf-free">已开通</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Workspace -->
+  <main class="ota-main">
+    <div class="ota-top">
+      <div class="ota-search-wrap">
+        <span>🔍</span>
+        <input id="otaSearchInput" type="search" placeholder="搜索应用（如：作文批改、教案、单词消消乐、评语…）" oninput="otaRender()">
+        <button type="button" class="ota-search-btn" onclick="otaRender()">搜索</button>
+      </div>
+      <div class="ota-top-actions">
+        <a class="ota-top-pill gold" href="{{ url_for('zhixu_class_pets') }}">🐾 班级宠物积分</a>
+        <a class="ota-top-pill" href="{{ url_for('grading_center') }}">📝 智能阅卷</a>
+        <a class="ota-top-pill" href="{{ url_for('download_center') }}">💻 下载桌面端</a>
+      </div>
+    </div>
+
+    <!-- 15-Category Horizontal Tab Bar -->
+    <div class="ota-tabs-bar" id="otaTabsBar">
+      {% for s in scenes %}
+      <button type="button" class="ota-tab {% if loop.first %}active{% endif %}" data-scene="{{ s.id }}" onclick="otaSelectScene('{{ s.id }}')">
+        {% if loop.first %}✨ {% endif %}{{ s.name }}
+      </button>
+      {% endfor %}
+      <button type="button" class="ota-tab" data-scene="__all__" onclick="otaSelectScene('__all__')">全部浏览（{{ total_apps }}）</button>
+    </div>
+
+    <!-- App Grid Container -->
+    <div id="otaAppsContainer"></div>
+
+    <!-- History Container -->
+    <div id="otaHistoryContainer" style="display:none"></div>
+  </main>
+</div>
+
+<!-- Interactive AI App Workbench Modal -->
+<div class="ota-modal-mask" id="otaWorkbenchModal" onclick="if(event.target===this)otaCloseWorkbench()">
+  <div class="ota-modal">
+    <div class="ota-m-head">
+      <div class="ota-m-title-wrap">
+        <div class="ota-m-ico" id="wbIco">✨</div>
+        <div>
+          <h3 class="ota-m-title" id="wbTitle">AI 教学应用</h3>
+          <p class="ota-m-desc" id="wbDesc">输入学段、学科与教学需求，一键生成可直接使用的课堂成果</p>
+        </div>
+      </div>
+      <button type="button" class="ota-m-close" onclick="otaCloseWorkbench()">✕</button>
+    </div>
+    <div class="ota-m-body">
+      <div class="ota-m-left">
+        <div class="ota-m-row">
+          <div>
+            <div class="ota-m-label">学段 / 年级</div>
+            <select id="wbGrade" class="ota-m-select">
+              <option value="小学三年级">小学三年级</option>
+              <option value="幼儿园">幼儿园</option>
+              <option value="小学一年级">小学一年级</option>
+              <option value="小学二年级">小学二年级</option>
+              <option value="小学四年级">小学四年级</option>
+              <option value="小学五年级">小学五年级</option>
+              <option value="小学六年级">小学六年级</option>
+              <option value="初中七年级">初中七年级</option>
+              <option value="初中八年级">初中八年级</option>
+              <option value="初中九年级">初中九年级</option>
+              <option value="高中一年级">高中一年级</option>
+              <option value="高中二年级">高中二年级</option>
+              <option value="高中三年级">高中三年级</option>
+            </select>
+          </div>
+          <div>
+            <div class="ota-m-label">所属学科</div>
+            <select id="wbSubject" class="ota-m-select">
+              <option value="语文">语文</option>
+              <option value="英语">英语</option>
+              <option value="数学">数学</option>
+              <option value="班主任/德育">班主任/德育</option>
+              <option value="道德与法治">道德与法治</option>
+              <option value="科学">科学</option>
+              <option value="物理">物理</option>
+              <option value="化学">化学</option>
+              <option value="历史">历史</option>
+              <option value="地理">地理</option>
+              <option value="生物">生物</option>
+              <option value="幼儿园综合">幼儿园综合</option>
+              <option value="音体美/综合">音体美/综合</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <div class="ota-m-label">
+            <span>教学需求 / 课文 / 学生内容</span>
+            <button type="button" class="ota-sample-btn" onclick="otaFillSample()">⚡ 一键填入示例</button>
+          </div>
+          <textarea id="wbInput" class="ota-m-textarea" placeholder="请输入课文标题、教学目标、学生作文原文或具体需求…"></textarea>
+        </div>
+        <button type="button" class="ota-run-btn" id="wbRunBtn" onclick="otaRunApp(false)">
+          <span>✨ 立即生成专业成果</span>
+        </button>
+      </div>
+      <div class="ota-m-right">
+        <div class="ota-out-bar">
+          <span class="ota-out-status" id="wbStatus">准备就绪 · 填写左侧需求后点击生成</span>
+          <div class="ota-out-acts">
+            <button type="button" class="ota-act-btn" onclick="otaCopyOutput()">📋 复制</button>
+            <button type="button" class="ota-act-btn" onclick="otaExportWord()">⬇ 导出 Word</button>
+            <button type="button" class="ota-act-btn" onclick="otaPrintOutput()">🖨 打印</button>
+          </div>
+        </div>
+        <div class="ota-out-box" id="wbOutput">
+          <div style="text-align:center;padding:64px 20px;color:#94a3b8">
+            <div style="font-size:40px;margin-bottom:10px">🤖</div>
+            <div style="font-size:15px;font-weight:700;color:#475569;margin-bottom:6px">知序 AI 教师工作台</div>
+            <div style="font-size:13px">点击左侧「⚡ 一键填入示例」快速体验，或输入真实教学素材生成</div>
+          </div>
+        </div>
+        <div class="ota-followup">
+          <input id="wbFollowup" class="ota-m-input" type="text" placeholder="继续追问或微调（例如：再补充一份分层作业 / 改成更活泼的课堂互动口吻…）" onkeydown="if(event.key==='Enter')otaRunApp(true)">
+          <button type="button" onclick="otaRunApp(true)">追问优化</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const OTA_SCENES = {{ scenes|tojson }};
+const OTA_APPS = {{ apps|tojson }};
+let OTA_HISTORY = {{ history_list|tojson }};
+let otaView = 'all';
+let otaActiveScene = OTA_SCENES.length ? OTA_SCENES[0].id : '__all__';
+let otaCurrentApp = null;
+let otaCurrentMd = '';
+let otaConvHistory = [];
+
+function otaEsc(s){
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function otaCsrf(){
+  const m = document.querySelector('meta[name="csrf-token"]');
+  return m ? m.getAttribute('content') : '';
+}
+
+function otaSwitchView(view){
+  otaView = view;
+  document.getElementById('navAll').classList.toggle('active', view === 'all');
+  document.getElementById('navChalk').classList.toggle('active', view === 'chalk');
+  document.getElementById('navHistory').classList.toggle('active', view === 'history');
+  document.getElementById('otaTabsBar').style.display = (view === 'history') ? 'none' : 'flex';
+  document.getElementById('otaAppsContainer').style.display = (view === 'history') ? 'none' : 'block';
+  document.getElementById('otaHistoryContainer').style.display = (view === 'history') ? 'block' : 'none';
+  if(view === 'history'){ otaRenderHistory(); } else { otaRender(); }
+}
+
+function otaSelectScene(sid){
+  otaActiveScene = sid;
+  if(otaView === 'history'){ otaSwitchView('all'); }
+  document.querySelectorAll('.ota-tab').forEach(b => {
+    b.classList.toggle('active', b.getAttribute('data-scene') === sid);
+  });
+  otaRender();
+}
+
+function otaCardHtml(a){
+  const badge = a.free
+    ? '<span class="ota-badge-free">永久免费</span>'
+    : (a.chalk > 0 ? `<span class="ota-badge-chalk">✏️ ${a.chalk}</span>` : '');
+  const nativeTag = a.native_url ? '<span class="ota-badge-native">直达</span>' : '';
+  return `<div class="ota-card" onclick="otaOpenApp(${JSON.stringify(String(a.id))})" title="${otaEsc(a.name)}">
+    ${badge}
+    <div class="ota-ico" style="background:${otaEsc(a.bg||'#eff6ff')};color:${otaEsc(a.color||'#2563eb')}">${otaEsc(a.ico||'✨')}</div>
+    <div class="ota-name">${otaEsc(a.name)}</div>
+    ${nativeTag}
+  </div>`;
+}
+
+function otaRender(){
+  const q = (document.getElementById('otaSearchInput').value || '').trim().toLowerCase();
+  const box = document.getElementById('otaAppsContainer');
+  let list = OTA_APPS;
+  if(otaView === 'chalk'){
+    list = list.filter(a => Number(a.chalk||0) > 0 || (a.scene_ids||[]).includes('8'));
+  }
+  if(q){
+    const matched = list.filter(a => (a.name||'').toLowerCase().includes(q) || (a.desc||'').toLowerCase().includes(q));
+    if(!matched.length){
+      box.innerHTML = `<div class="ota-empty">未找到与「${otaEsc(q)}」相关的应用，换个关键词试试吧</div>`;
+      return;
+    }
+    box.innerHTML = `<div class="ota-sec-head"><div class="ota-sec-title">🔍 搜索结果 <span class="ota-sec-cnt">共 ${matched.length} 款</span></div></div>
+      <div class="ota-grid">${matched.map(otaCardHtml).join('')}</div>`;
+    return;
+  }
+
+  if(otaActiveScene === '__all__' || otaView === 'chalk'){
+    const scenesToShow = otaView === 'chalk'
+      ? [{id:'chalk', name:'粉笔精选应用', items: list}]
+      : OTA_SCENES.map(s => ({id: s.id, name: s.name, items: list.filter(a => (a.scene_ids||[]).includes(s.id))})).filter(x => x.items.length);
+    box.innerHTML = scenesToShow.map(sec => `
+      <div class="ota-sec-head">
+        <div class="ota-sec-title">${otaEsc(sec.name)} <span class="ota-sec-cnt">${sec.items.length} 款</span></div>
+      </div>
+      <div class="ota-grid" style="margin-bottom:20px">${sec.items.map(otaCardHtml).join('')}</div>
+    `).join('');
+    return;
+  }
+
+  const sceneObj = OTA_SCENES.find(s => s.id === otaActiveScene);
+  const items = list.filter(a => (a.scene_ids||[]).includes(otaActiveScene));
+  if(!items.length){
+    box.innerHTML = '<div class="ota-empty">当前分类暂无应用</div>';
+    return;
+  }
+  box.innerHTML = `
+    <div class="ota-sec-head">
+      <div class="ota-sec-title">${otaEsc(sceneObj ? sceneObj.name : '')} <span class="ota-sec-cnt">${items.length} 款应用</span></div>
+    </div>
+    <div class="ota-grid">${items.map(otaCardHtml).join('')}</div>`;
+}
+
+function otaRenderHistory(){
+  const box = document.getElementById('otaHistoryContainer');
+  document.getElementById('otaHistCount').textContent = OTA_HISTORY.length;
+  if(!OTA_HISTORY.length){
+    box.innerHTML = '<div class="ota-empty">还没有 AI 应用生成记录，点击任意应用开始创作吧 ✨</div>';
+    return;
+  }
+  box.innerHTML = `<div class="ota-sec-head"><div class="ota-sec-title">💬 历史对话记录 <span class="ota-sec-cnt">最近 ${OTA_HISTORY.length} 条</span></div></div>
+    <div class="ota-hist-list">${OTA_HISTORY.map(h => `
+      <div class="ota-hist-card" onclick="otaOpenHistory(${h.id})">
+        <div style="min-width:0;flex:1">
+          <div class="ota-hist-title">
+            <span>${otaEsc(h.app_name)}</span>
+            ${h.grade ? `<span class="ota-hist-tag">${otaEsc(h.grade)}</span>` : ''}
+            ${h.subject ? `<span class="ota-hist-tag">${otaEsc(h.subject)}</span>` : ''}
+          </div>
+          <div class="ota-hist-snip">${otaEsc(h.prompt_text)}</div>
+          <div class="ota-hist-meta">🕒 ${otaEsc(h.created_at)}</div>
+        </div>
+        <button type="button" class="ota-hist-del" onclick="event.stopPropagation();otaDeleteHistory(${h.id})">删除</button>
+      </div>
+    `).join('')}</div>`;
+}
+
+function otaOpenApp(appId){
+  const a = OTA_APPS.find(x => String(x.id) === String(appId));
+  if(!a) return;
+  if(a.native_url){
+    window.location.href = a.native_url;
+    return;
+  }
+  otaCurrentApp = a;
+  otaCurrentMd = '';
+  otaConvHistory = [];
+  const ico = document.getElementById('wbIco');
+  ico.textContent = a.ico || '✨';
+  ico.style.background = a.bg || '#eff6ff';
+  ico.style.color = a.color || '#2563eb';
+  document.getElementById('wbTitle').textContent = a.name;
+  document.getElementById('wbDesc').textContent = a.desc || '知序 AI 教师专属智能教学应用';
+  document.getElementById('wbInput').value = '';
+  document.getElementById('wbFollowup').value = '';
+  // Auto-select subject hint
+  const subj = document.getElementById('wbSubject');
+  if(/英语|单词|读后续写|听力/.test(a.name)) subj.value = '英语';
+  else if(/数学|计算|应用题/.test(a.name)) subj.value = '数学';
+  else if(/幼儿|入园|观察记录/.test(a.name)) { subj.value = '幼儿园综合'; document.getElementById('wbGrade').value = '幼儿园'; }
+  else if(/班主任|家访|班会|评语|家长/.test(a.name)) subj.value = '班主任/德育';
+  else if(/物理/.test(a.name)) subj.value = '物理';
+  else subj.value = '语文';
+
+  document.getElementById('wbStatus').textContent = '准备就绪 · 填写左侧需求或点击「一键填入示例」';
+  document.getElementById('wbOutput').innerHTML = `<div style="text-align:center;padding:56px 20px;color:#94a3b8">
+    <div style="font-size:38px;margin-bottom:8px">${otaEsc(a.ico||'✨')}</div>
+    <div style="font-size:15px;font-weight:800;color:#334155;margin-bottom:6px">${otaEsc(a.name)}</div>
+    <div style="font-size:13px">输入教学主题、课文或学生作品，点击「立即生成专业成果」</div>
+  </div>`;
+  document.getElementById('otaWorkbenchModal').classList.add('show');
+}
+
+function otaOpenHistory(hid){
+  const h = OTA_HISTORY.find(x => x.id === hid);
+  if(!h) return;
+  const a = OTA_APPS.find(x => String(x.id) === String(h.app_id)) || {id: h.app_id, name: h.app_name, ico: '💬', bg: '#eff6ff', color: '#2563eb', desc: '历史对话记录'};
+  otaOpenApp(a.id);
+  otaCurrentApp = a;
+  if(h.grade) document.getElementById('wbGrade').value = h.grade;
+  if(h.subject) document.getElementById('wbSubject').value = h.subject;
+  document.getElementById('wbInput').value = h.prompt_text || '';
+  otaCurrentMd = h.response_md || '';
+  otaConvHistory = [{role:'user', content: h.prompt_text}, {role:'assistant', content: h.response_md}];
+  document.getElementById('wbStatus').textContent = '已载入历史记录 · ' + (h.created_at || '');
+  document.getElementById('wbOutput').innerHTML = otaMdToHtml(otaCurrentMd);
+}
+
+function otaCloseWorkbench(){
+  document.getElementById('otaWorkbenchModal').classList.remove('show');
+}
+
+function otaFillSample(){
+  if(!otaCurrentApp) return;
+  const n = otaCurrentApp.name || '';
+  const g = document.getElementById('wbGrade').value;
+  const s = document.getElementById('wbSubject').value;
+  let txt = `请为${g}${s}设计一份关于本单元核心内容的「${n}」完整成品，要求贴合新课标、结构清晰、可直接用于课堂教学与学生展示。`;
+  if(/作文|批改/.test(n)){
+    txt = `请按${g}${s}评分标准批改以下学生习作，给出总评、亮点句、修改建议与升格范文：\n\n题目：《难忘的一次运动会》\n今天学校开了运动会，天气很好。我参加了50米跑步，一开始我很紧张，但是同学们一直在旁边给我加油，最后我跑了第二名，我非常开心！`;
+  }else if(/单词|英语/.test(n)){
+    txt = `请围绕人教版${g}英语 Unit 3 "At the zoo" 核心词汇（tall, short, fat, thin, giraffe, cute），生成完整的「${n}」课堂教学与互动活动方案。`;
+  }else if(/评语|家访|家长/.test(n)){
+    txt = `学生姓名：林子涵，性格开朗、热爱阅读、课堂发言积极，但写作业偶有粗心。请生成温暖真诚、有具体成长建议的「${n}」。`;
+  }else if(/观察记录|幼儿/.test(n)){
+    txt = `大班建构区活动，幼儿小明和小红合作搭建“未来城堡”，中途因积木分配产生分歧，后通过协商分工完成作品。请依据《3-6岁儿童学习与发展指南》撰写「${n}」。`;
+  }
+  document.getElementById('wbInput').value = txt;
+}
+
+function otaMdToHtml(md){
+  let h = otaEsc(md || '');
+  h = h.replace(/```([\s\S]*?)```/g, '<pre><code>$1</code></pre>');
+  h = h.replace(/^#### (.*)$/gm, '<h4>$1</h4>');
+  h = h.replace(/^### (.*)$/gm, '<h3>$1</h3>');
+  h = h.replace(/^## (.*)$/gm, '<h2>$1</h2>');
+  h = h.replace(/^# (.*)$/gm, '<h1>$1</h1>');
+  h = h.replace(/^&gt; (.*)$/gm, '<blockquote>$1</blockquote>');
+  h = h.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  h = h.replace(/`([^`]+)`/g, '<code style="background:#f1f5f9;padding:1px 5px;border-radius:4px">$1</code>');
+  h = h.replace(/^\s*[-*] (.*)$/gm, '<li>$1</li>');
+  h = h.replace(/(<li>.*<\/li>\n?)+/g, m => '<ul>' + m + '</ul>');
+  h = h.replace(/\n{2,}/g, '</p><p>');
+  h = '<p>' + h.replace(/\n/g, '<br>') + '</p>';
+  return h;
+}
+
+async function otaRunApp(isFollowup){
+  if(!otaCurrentApp) return;
+  const inputEl = isFollowup ? document.getElementById('wbFollowup') : document.getElementById('wbInput');
+  const text = (inputEl.value || '').trim();
+  if(!text){
+    document.getElementById('wbStatus').textContent = '⚠ 请先输入内容后再生成';
+    inputEl.focus();
+    return;
+  }
+  const btn = document.getElementById('wbRunBtn');
+  btn.disabled = true;
+  document.getElementById('wbStatus').textContent = '⏳ AI 正在为您专业生成，请稍候…';
+  if(!isFollowup){
+    document.getElementById('wbOutput').innerHTML = '<div style="text-align:center;padding:56px 20px;color:#3b82f6"><div style="font-size:32px;margin-bottom:8px">✨</div><div style="font-weight:700">知序 AI 正在深度创作中…</div></div>';
+  }
+  try{
+    const sceneObj = OTA_SCENES.find(s => s.id === otaActiveScene);
+    const resp = await fetch('/api/zhixu/ai-apps/run', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json', 'X-CSRFToken': otaCsrf()},
+      body: JSON.stringify({
+        app_id: String(otaCurrentApp.id),
+        app_name: otaCurrentApp.name,
+        scene_name: sceneObj ? sceneObj.name : '',
+        grade: document.getElementById('wbGrade').value,
+        subject: document.getElementById('wbSubject').value,
+        input_text: text,
+        history: isFollowup ? otaConvHistory : [],
+      })
+    });
+    const data = await resp.json();
+    if(!data.ok){
+      document.getElementById('wbStatus').textContent = '❌ ' + (data.error || '生成失败');
+      return;
+    }
+    otaCurrentMd = data.content || '';
+    otaConvHistory.push({role:'user', content:text}, {role:'assistant', content:otaCurrentMd});
+    document.getElementById('wbOutput').innerHTML = otaMdToHtml(otaCurrentMd);
+    document.getElementById('wbStatus').textContent = data.fallback ? '✅ 已生成参考模板（配置大模型 Key 后启用实时生成）' : '✅ 生成完成 · 已自动保存至历史对话';
+    if(isFollowup){ inputEl.value = ''; }
+    OTA_HISTORY.unshift({
+      id: data.history_id,
+      app_id: String(otaCurrentApp.id),
+      app_name: otaCurrentApp.name,
+      grade: document.getElementById('wbGrade').value,
+      subject: document.getElementById('wbSubject').value,
+      prompt_text: text,
+      response_md: otaCurrentMd,
+      created_at: data.created_at || '刚刚',
+    });
+    document.getElementById('otaHistCount').textContent = OTA_HISTORY.length;
+  }catch(e){
+    document.getElementById('wbStatus').textContent = '❌ 网络异常，请稍后重试';
+  }finally{
+    btn.disabled = false;
+  }
+}
+
+async function otaDeleteHistory(hid){
+  try{
+    const resp = await fetch('/api/zhixu/ai-apps/history/delete', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json', 'X-CSRFToken': otaCsrf()},
+      body: JSON.stringify({id: hid})
+    });
+    const d = await resp.json();
+    if(d.ok){
+      OTA_HISTORY = OTA_HISTORY.filter(x => x.id !== hid);
+      otaRenderHistory();
+    }
+  }catch(e){}
+}
+
+function otaCopyOutput(){
+  if(!otaCurrentMd) return;
+  navigator.clipboard.writeText(otaCurrentMd).then(() => {
+    document.getElementById('wbStatus').textContent = '✅ 已复制到剪贴板';
+  });
+}
+
+function otaExportWord(){
+  if(!otaCurrentMd || !otaCurrentApp) return;
+  const html = `<html><head><meta charset="utf-8"><title>${otaEsc(otaCurrentApp.name)}</title></head><body style="font-family:SimSun,Microsoft YaHei,sans-serif;line-height:1.8">${otaMdToHtml(otaCurrentMd)}</body></html>`;
+  const blob = new Blob(['\ufeff' + html], {type: 'application/msword;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `${otaCurrentApp.name}.doc`;
+  a.click();
+}
+
+function otaPrintOutput(){
+  if(!otaCurrentMd) return;
+  const w = window.open('', '_blank', 'width=820,height=720');
+  w.document.write(`<html><head><meta charset="utf-8"><title>${otaEsc(otaCurrentApp ? otaCurrentApp.name : '打印')}</title><style>body{font-family:"Microsoft YaHei",sans-serif;padding:28px;line-height:1.8;color:#111}h1,h2,h3,h4{margin:14px 0 8px}blockquote{border-left:4px solid #2563eb;padding:8px 12px;background:#f8fafc}</style></head><body>${otaMdToHtml(otaCurrentMd)}</body></html>`);
+  w.document.close();
+  w.focus();
+  w.print();
+}
+
+otaRender();
+</script>
+{% endblock %}

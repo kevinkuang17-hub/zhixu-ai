@@ -19775,6 +19775,180 @@ def zhixu_class_pets():
     )
 
 
+# 知序 AI 教师应用广场（1:1 复刻 OurTeacher 全场景 370+ AI 教学应用）
+_OT_APPS_CATALOG_CACHE = None
+
+def _load_ot_apps_catalog():
+    global _OT_APPS_CATALOG_CACHE
+    if _OT_APPS_CATALOG_CACHE is not None:
+        return _OT_APPS_CATALOG_CACHE
+    path = os.path.join(_HERE, 'static', 'ai_apps', 'ot_apps_catalog.json')
+    raw = {'scenes': [], 'apps': []}
+    if os.path.isfile(path):
+        try:
+            with open(path, 'r', encoding='utf-8') as f:
+                raw = json.load(f)
+        except Exception:
+            raw = {'scenes': [], 'apps': []}
+
+    apps = raw.get('apps') or []
+    # Main Simplified Chinese scenes matching OurTeacher's 15-tab bar
+    preferred_scene_ids = ['1', '14', '2', '9', '18', '12', '10', '15', '11', '4', '5', '7', '13', '8']
+    raw_scene_map = {str(s.get('id')): s for s in (raw.get('scenes') or [])}
+
+    # Build virtual 'en' ("英语") scene as the first tab just like OurTeacher
+    en_keywords = ('英语', '英文', '单词', '读后续写', '完形', '听写', 'be动词', '听力', '语法')
+    en_apps = [a for a in apps if any(k in (a.get('name') or '') for k in en_keywords) or a.get('name') in ('班级宠物积分', '班级作文报-英语版')]
+    for a in en_apps:
+        sids = list(a.get('scene_ids') or [])
+        if 'en' not in sids:
+            sids.insert(0, 'en')
+            a['scene_ids'] = sids
+
+    scenes = [{'id': 'en', 'name': '英语', 'count': len(en_apps)}]
+    for sid in preferred_scene_ids:
+        s = raw_scene_map.get(sid)
+        if not s:
+            continue
+        cnt = sum(1 for a in apps if sid in (a.get('scene_ids') or []))
+        scenes.append({'id': sid, 'name': s.get('name') or sid, 'count': cnt})
+
+    # Also include any remaining scenes with apps under 'other' if needed (searchable in all)
+    _OT_APPS_CATALOG_CACHE = {'scenes': scenes, 'apps': apps, 'total': len(apps)}
+    return _OT_APPS_CATALOG_CACHE
+
+
+@app.route('/zhixu/ai-apps')
+@login_required
+def zhixu_ai_apps_plaza():
+    if getattr(current_user, 'role', '') in {'student', 'parent'}:
+        abort(403)
+    cat = _load_ot_apps_catalog()
+    history_rows = ZhixuAiAppHistory.query.filter_by(
+        owner_id=current_user.id
+    ).order_by(ZhixuAiAppHistory.id.desc()).limit(60).all()
+    history_list = [{
+        'id': h.id,
+        'app_id': h.app_id,
+        'app_name': h.app_name,
+        'scene_name': h.scene_name,
+        'grade': h.grade,
+        'subject': h.subject,
+        'prompt_text': h.prompt_text,
+        'response_md': h.response_md,
+        'created_at': h.created_at.strftime('%Y-%m-%d %H:%M') if h.created_at else '',
+    } for h in history_rows]
+    return render_template(
+        'zhixu/ai_apps_plaza.html',
+        scenes=cat['scenes'],
+        apps=cat['apps'],
+        total_apps=cat['total'],
+        history_list=history_list,
+    )
+
+
+@app.route('/api/zhixu/ai-apps/run', methods=['POST'])
+@login_required
+def zhixu_ai_apps_run():
+    if getattr(current_user, 'role', '') in {'student', 'parent'}:
+        return jsonify({'ok': False, 'error': '无权限'}), 403
+    data = request.get_json(silent=True) or {}
+    app_id = str(data.get('app_id') or '').strip()[:64]
+    app_name = str(data.get('app_name') or '知序 AI 教学助手').strip()[:120]
+    scene_name = str(data.get('scene_name') or '').strip()[:80]
+    grade = str(data.get('grade') or '').strip()[:40]
+    subject = str(data.get('subject') or '').strip()[:40]
+    input_text = str(data.get('input_text') or '').strip()
+    prior = data.get('history') or []
+
+    if not input_text:
+        return jsonify({'ok': False, 'error': '请输入具体的教学需求、课文内容或学生作品'}), 400
+
+    system_prompt = (
+        f'你是「知序 AI · {app_name}」特级教研专家与一线名师助手。'
+        f'当前应用分类：{scene_name or "智能教学"}。'
+        '请紧扣中国中小学/幼儿园新课标与真实课堂教学场景，直接输出高质量、可直接打印/复制进课件或发给家长的专业成品。'
+        '使用清晰的 Markdown 标题、项目符号与表格排版，不写空泛套话。'
+    )
+    user_ctx_parts = []
+    if grade:
+        user_ctx_parts.append(f'学段/年级：{grade}')
+    if subject:
+        user_ctx_parts.append(f'学科：{subject}')
+    user_ctx_parts.append(f'应用：{app_name}')
+    user_ctx_parts.append(f'需求内容：\n{input_text}')
+    full_user_msg = '\n'.join(user_ctx_parts)
+
+    messages = []
+    if isinstance(prior, list):
+        for m in prior[-6:]:
+            if isinstance(m, dict) and m.get('role') in ('user', 'assistant') and m.get('content'):
+                messages.append({'role': m['role'], 'content': str(m['content'])[:4000]})
+    messages.append({'role': 'user', 'content': full_user_msg})
+
+    ok, reply_text = _ai_call(
+        messages,
+        system=system_prompt,
+        max_tokens=2800,
+        source='zhixu_ai_apps',
+        user_input=f'[{app_name}] {input_text[:200]}',
+    )
+    is_fallback = False
+    if not ok:
+        err_s = str(reply_text or '')
+        if any(k in err_s for k in ('未配置', '没有配置', 'API Key', 'api_key', '未设置')):
+            is_fallback = True
+            reply_text = (
+                f'### ✨ {app_name} · 结构化参考方案\n\n'
+                f'> 当前系统尚未配置在线大模型 API Key，已为您自动生成可直接修改使用的教学框架（管理员在「系统设置 → AI 设置」配置 API Key 后即可启用实时大模型生成）。\n\n'
+                f'- **适用学段**：{grade or "全学段"}\n'
+                f'- **所属学科**：{subject or "综合学科"}\n'
+                f'- **核心主题**：{input_text[:120]}\n\n'
+                f'#### 一、教学/任务目标\n1. 紧扣核心素养，明确知识与能力达成指标。\n2. 结合课堂情境，设计可观察、可评价的学习任务。\n\n'
+                f'#### 二、实施步骤与内容要点\n1. **情境导入（3-5分钟）**：结合学生生活经验提出驱动性问题。\n2. **核心探究（15-20分钟）**：围绕「{input_text[:40]}」开展分层任务与互动展示。\n3. **巩固提升（8-10分钟）**：设置梯度练习与同伴互评，结合班级宠物积分即时激励。\n\n'
+                f'#### 三、评价与作业建议\n- 课堂表现：积极发言 +1 积分，合作展示 +2 积分。\n- 分层作业：基础巩固题 + 拓展实践题。\n'
+            )
+        else:
+            return jsonify({'ok': False, 'error': err_s or 'AI 生成失败，请稍后重试'}), 502
+
+    row = ZhixuAiAppHistory(
+        owner_id=current_user.id,
+        app_id=app_id,
+        app_name=app_name,
+        scene_name=scene_name,
+        grade=grade,
+        subject=subject,
+        prompt_text=input_text[:4000],
+        response_md=reply_text,
+    )
+    db.session.add(row)
+    db.session.commit()
+
+    return jsonify({
+        'ok': True,
+        'content': reply_text,
+        'fallback': is_fallback,
+        'history_id': row.id,
+        'app_name': row.app_name,
+        'created_at': row.created_at.strftime('%Y-%m-%d %H:%M') if row.created_at else '',
+    })
+
+
+@app.route('/api/zhixu/ai-apps/history/delete', methods=['POST'])
+@login_required
+def zhixu_ai_apps_history_delete():
+    if getattr(current_user, 'role', '') in {'student', 'parent'}:
+        return jsonify({'ok': False, 'error': '无权限'}), 403
+    data = request.get_json(silent=True) or {}
+    hid = data.get('id')
+    row = ZhixuAiAppHistory.query.filter_by(id=hid, owner_id=current_user.id).first()
+    if not row:
+        return jsonify({'ok': False, 'error': '记录不存在'}), 404
+    db.session.delete(row)
+    db.session.commit()
+    return jsonify({'ok': True})
+
+
 # 知序 AI 桌面客户端：官网内下载入口。仅展示实际已发布的安装文件。
 @app.route('/zhixu/downloads')
 def zhixu_downloads():

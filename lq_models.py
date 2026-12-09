@@ -1492,6 +1492,21 @@ class ZhixuClassPetExtension(db.Model):
     updated_at = db.Column(db.DateTime, default=local_now)
 
 
+class ZhixuAiAppHistory(db.Model):
+    """Stores teacher AI App Plaza (370+ OurTeacher apps) generation history, tenant-isolated by owner_id."""
+    __tablename__ = 'zhixu_ai_app_history'
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, index=True, nullable=False)
+    app_id = db.Column(db.String(64), default='', nullable=False, index=True)
+    app_name = db.Column(db.String(120), default='', nullable=False)
+    scene_name = db.Column(db.String(80), default='', nullable=False)
+    grade = db.Column(db.String(40), default='', nullable=False)
+    subject = db.Column(db.String(40), default='', nullable=False)
+    prompt_text = db.Column(db.Text, default='', nullable=False)
+    response_md = db.Column(db.Text, default='', nullable=False)
+    created_at = db.Column(db.DateTime, default=local_now, index=True)
+
+
 # ═══════ 知序 AI · 教师教案库 ═══════
 class TeacherLessonPlan(db.Model):
     """Teacher-owned lesson plan content and review status, persisted in MySQL."""

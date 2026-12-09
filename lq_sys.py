@@ -85,7 +85,7 @@ def _nav():
     if ep == 'desktop_home':
         portal_links.append(it('desktop_home', '电脑学习助手', 'bi-pc-display'))
     portal = {'key': 'portal', 'group': False, 'links': portal_links}
-    teacher_eps = {'zhixu_teacher_workbench', 'teacher_lesson_planner', 'teacher_question_generator',
+    teacher_eps = {'zhixu_teacher_workbench', 'zhixu_ai_apps_plaza', 'teacher_lesson_planner', 'teacher_question_generator',
                    'teacher_question_bank', 'teacher_assignment_center', 'teacher_learning_analytics'}
     learning_eps = {'lq_home', 'lq_records', 'lq_redeem', 'lq_homework', 'lq_checkin', 'lq_wrongbook',
                     'lq_exams', 'lq_report', 'lq_review', 'lq_materials', 'lq_pcmsg', 'lq_videos',
@@ -109,6 +109,7 @@ def _nav():
     elif ep in teacher_eps or ep.startswith('teacher_'):
         links = [
             it('zhixu_teacher_workbench', '教师工作台', 'bi-speedometer2'),
+            it('zhixu_ai_apps_plaza', 'AI 教师应用广场', 'bi-stars'),
             it('teacher_lesson_planner', 'AI 智能备课', 'bi-journal-richtext', 'teaching.plan'),
             it('teacher_question_generator', 'AI 智能出题', 'bi-patch-question', 'teaching.questions'),
             it('teacher_question_bank', '教师个人题库', 'bi-collection', 'teaching.question_bank'),
