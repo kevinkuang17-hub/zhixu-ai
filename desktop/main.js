@@ -369,8 +369,13 @@ function createMainWindow(url, locale = 'zh', theme = 'blue') {
       preload: path.join(__dirname, 'preload.js')
     }
   });
-  buildDesktopMenu(url);
-  win.setMenuBarVisibility(false);
+  if (process.platform === 'darwin') {
+    buildDesktopMenu(url);
+  } else {
+    try { Menu.setApplicationMenu(null); } catch (_) {}
+    try { win.removeMenu(); } catch (_) {}
+    win.setMenuBarVisibility(false);
+  }
   grantMediaPermissions(win.webContents.session);
   attachInAppDownloadHandler(win);
   // Handle desktop quick-action deep links from login/portal page (no ugly top-left menu needed)

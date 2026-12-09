@@ -3,48 +3,83 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{ brand }} · 已绑定电脑学习空间</title>
+<title>{{ brand }} · 学习电脑空间</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;background:linear-gradient(145deg,#eff6ff 0%,#fdfbf7 52%,#ecfdf5 100%);font-family:"Microsoft YaHei","PingFang SC",sans-serif;color:#0f172a}
-.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 24px;background:rgba(255,255,255,.92);backdrop-filter:blur(10px);border-bottom:1px solid #e2e8f0;position:sticky;top:0;z-index:10}
-.brand{display:flex;align-items:center;gap:10px;font-weight:900;font-size:17px}
-.brand img{width:36px;height:36px;border-radius:10px}
-.badge{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;background:#dcfce7;color:#166534;font-size:12px;font-weight:800}
-.tools{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
-.tbtn{border:1px solid #dbe2ee;background:#fff;color:#1e293b;border-radius:999px;padding:6px 12px;font-size:12.5px;font-weight:700;text-decoration:none;cursor:pointer}
-.tbtn:hover{border-color:#2563eb;color:#2563eb;background:#eff6ff}
-.wrap{max-width:1160px;margin:0 auto;padding:28px 20px 60px}
-.hero{background:#fff;border:1px solid #dbeafe;border-radius:24px;padding:24px 28px;margin-bottom:22px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;box-shadow:0 10px 28px rgba(37,99,235,.06)}
-.hero h1{margin:0 0 6px;font-size:24px;font-weight:900}
-.hero p{margin:0;color:#64748b;font-size:14px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px}
-.card{background:#fff;border:1px solid #e2e8f0;border-radius:20px;padding:22px;display:flex;flex-direction:column;gap:10px;text-decoration:none;color:inherit;box-shadow:0 8px 22px rgba(15,23,42,.04);transition:transform .16s,border-color .16s}
-.card:hover{transform:translateY(-3px);border-color:#60a5fa}
-.icon{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;font-size:24px;background:#eff6ff}
-.card h3{margin:0;font-size:18px;font-weight:800}
-.card p{margin:0;font-size:13.5px;color:#64748b;line-height:1.65}
+body{margin:0;min-height:100vh;background:linear-gradient(145deg,#eff6ff 0%,#fdfbf7 52%,#ecfdf5 100%);font-family:"Microsoft YaHei","PingFang SC",sans-serif;color:#0f172a;padding-left:82px}
+/* Left-side futuristic floating Dock — strictly permission-filtered */
+.zx-dock{position:fixed;left:16px;top:50%;transform:translateY(-50%);z-index:30;display:flex;flex-direction:column;gap:8px;padding:10px 8px;border-radius:22px;background:rgba(255,255,255,.88);backdrop-filter:blur(16px);border:1px solid rgba(37,99,235,.18);box-shadow:0 16px 40px rgba(15,23,42,.10)}
+.zx-dock-item{position:relative;width:46px;height:46px;border-radius:14px;display:flex;align-items:center;justify-content:center;color:#1e293b;text-decoration:none!important;cursor:pointer;transition:all .18s ease}
+.zx-dock-item svg{width:21px;height:21px;stroke:currentColor;stroke-width:1.9;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.zx-dock-item:hover{background:linear-gradient(135deg,#2563eb,#06b6d4);color:#fff;transform:translateX(3px);box-shadow:0 8px 18px rgba(37,99,235,.28)}
+.zx-dock-item::after{content:attr(data-tip);position:absolute;left:58px;white-space:nowrap;padding:6px 11px;border-radius:10px;background:#0f172a;color:#f8fafc;font-size:12px;font-weight:700;opacity:0;pointer-events:none;transform:translateX(-6px);transition:all .16s ease}
+.zx-dock-item:hover::after{opacity:1;transform:translateX(0)}
+.zx-dock-sep{height:1px;background:#e2e8f0;margin:2px 6px}
+.wrap{max-width:1080px;margin:0 auto;padding:34px 24px 60px}
+.hero{background:#fff;border:1px solid #dbeafe;border-radius:24px;padding:22px 26px;margin-bottom:22px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;box-shadow:0 10px 28px rgba(37,99,235,.06)}
+.brand{display:flex;align-items:center;gap:12px}
+.brand img{width:46px;height:46px;border-radius:13px;box-shadow:0 6px 16px rgba(37,99,235,.2)}
+.hero h1{margin:0 0 4px;font-size:21px;font-weight:900}
+.hero p{margin:0;color:#64748b;font-size:13px}
+.badge{display:inline-flex;align-items:center;gap:5px;padding:5px 12px;border-radius:999px;background:#dcfce7;color:#166534;font-size:12px;font-weight:800}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}
+.card{background:#fff;border:1px solid #e2e8f0;border-radius:22px;padding:22px;display:flex;flex-direction:column;gap:10px;text-decoration:none;color:inherit;box-shadow:0 8px 22px rgba(15,23,42,.04);transition:transform .16s,border-color .16s}
+.card:hover{transform:translateY(-3px);border-color:#3b82f6}
+.icon{width:48px;height:48px;border-radius:15px;display:grid;place-items:center;font-size:23px;background:linear-gradient(135deg,#eff6ff,#ecfeff);border:1px solid #dbeafe}
+.card h3{margin:0;font-size:17px;font-weight:800}
+.card p{margin:0;font-size:13px;color:#64748b;line-height:1.65}
 .go{margin-top:auto;font-size:13px;font-weight:800;color:#2563eb}
-.locked{max-width:560px;margin:70px auto;background:#fff;border:1.5px solid #fecaca;border-radius:24px;padding:42px 30px;text-align:center}
+.locked{max-width:520px;margin:80px auto;background:#fff;border:1.5px solid #fecaca;border-radius:24px;padding:42px 30px;text-align:center}
+@media(max-width:720px){body{padding-left:0}.zx-dock{display:none}}
 </style>
 </head>
 <body>
-<header class="top">
-  <div class="brand">
-    <img src="{{ url_for('static', filename='zhixu-logo.svg') }}?v=20261209f" alt="{{ brand }}">
-    <span>{{ brand }}</span>
-    <span class="badge">✅ 已绑定免登录 · {{ device.name or ('学习电脑 #' ~ device.id) }}</span>
-  </div>
-  <div class="tools">
-    <a class="tbtn" href="zhixu-tool://keyboard">⌨ 软键盘</a>
-    <a class="tbtn" href="zhixu-tool://vol-down">🔉 音量-</a>
-    <a class="tbtn" href="zhixu-tool://vol-up">🔊 音量+</a>
-    <a class="tbtn" href="zhixu-tool://lock">🔒 学习锁屏</a>
-    <a class="tbtn" href="zhixu-tool://lock-cfg">⚙ 锁屏设置</a>
-    <a class="tbtn" href="zhixu-tool://check-update">🔄 检查更新</a>
-    <a class="tbtn" href="{{ url_for('login') }}">🔑 家长/教师登录</a>
-  </div>
-</header>
+<aside class="zx-dock" aria-label="快捷功能栏">
+  {% if rc.xiaodou_enabled %}
+  <a class="zx-dock-item" href="{{ url_for('zhixu_ai_assistant', mode='homework', device_token=device_token) }}" data-tip="知序小豆 · AI 语音助手">
+    <svg viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+  </a>
+  {% endif %}
+  {% if rc.allow_learning %}
+  <a class="zx-dock-item" href="{{ url_for('lq_home') }}" data-tip="智能学习中心 & 电子书">
+    <svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+  </a>
+  {% endif %}
+  {% if rc.allow_pets %}
+  <a class="zx-dock-item" href="{{ url_for('lqf_pet') }}" data-tip="AI 萌宠成长乐园">
+    <svg viewBox="0 0 24 24"><path d="M12 21s-7-4.4-9-8.5C1.5 9.2 3.8 6 7 6c1.9 0 3.6 1 5 2.6C13.4 7 15.1 6 17 6c3.2 0 5.5 3.2 4 6.5-2 4.1-9 8.5-9 8.5z"/></svg>
+  </a>
+  {% endif %}
+  {% if rc.allow_ai_apps %}
+  <a class="zx-dock-item" href="{{ url_for('zhixu_ai_apps_plaza') }}" data-tip="AI 应用广场">
+    <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+  </a>
+  {% endif %}
+  {% if rc.allow_screen_tools %}
+  <a class="zx-dock-item" href="{{ url_for('zhixu_screen_tools') }}" data-tip="智能截屏与电子书工坊">
+    <svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+  </a>
+  {% endif %}
+  <div class="zx-dock-sep"></div>
+  <a class="zx-dock-item" href="zhixu-tool://lock" data-tip="进入学习锁屏">
+    <svg viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+  </a>
+  <a class="zx-dock-item" href="zhixu-tool://keyboard" data-tip="触屏软键盘">
+    <svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M8 16h8"/></svg>
+  </a>
+  <a class="zx-dock-item" href="zhixu-tool://vol-up" data-tip="调大音量">
+    <svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>
+  </a>
+  <a class="zx-dock-item" href="zhixu-tool://vol-down" data-tip="调小音量">
+    <svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 10a2.8 2.8 0 0 1 0 4"/></svg>
+  </a>
+  <a class="zx-dock-item" href="zhixu-tool://check-update" data-tip="检查更新">
+    <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-15.5 6.3L3 16"/><path d="M3 12a9 9 0 0 1 15.5-6.3L21 8"/></svg>
+  </a>
+  <a class="zx-dock-item" href="{{ url_for('login') }}" data-tip="切换家长/教师账号登录">
+    <svg viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+  </a>
+</aside>
 
 <main class="wrap">
   {% if not rc.computer_enabled %}
@@ -55,11 +90,14 @@ body{margin:0;min-height:100vh;background:linear-gradient(145deg,#eff6ff 0%,#fdf
   </div>
   {% else %}
   <section class="hero">
-    <div>
-      <h1>👋 欢迎回来！已自动免密进入专属学习空间</h1>
-      <p>当前展示的应用均由家长在「远程管控台」授权开放；家长可随时在手机或网页端调整本电脑的可用应用。</p>
+    <div class="brand">
+      <img src="{{ url_for('static', filename='zhixu-logo.svg') }}?v=20261209f" alt="{{ brand }}">
+      <div>
+        <h1>{{ brand }} · 专属学习空间</h1>
+        <p>已绑定本电脑免密直达 · 仅展示家长已授权开放的学习应用</p>
+      </div>
     </div>
-    <a class="tbtn" style="background:#2563eb;color:#fff;border-color:#2563eb;padding:9px 16px" href="zhixu-tool://check-update">🔄 检测并同步客户端更新</a>
+    <span class="badge">✅ {{ device.name or ('学习电脑 #' ~ device.id) }}</span>
   </section>
 
   <section class="grid">
@@ -67,8 +105,8 @@ body{margin:0;min-height:100vh;background:linear-gradient(145deg,#eff6ff 0%,#fdf
     <a class="card" href="{{ url_for('zhixu_ai_assistant', mode='homework', device_token=device_token) }}">
       <div class="icon">🎙</div>
       <h3>知序小豆 · AI 语音助手</h3>
-      <p>{% if rc.xiaodou_homework_only %}家长已设为「专注辅导作业模式」，支持实时语音提问与启发式讲题。{% else %}支持文字对话、实时语音通话、作业辅导、英语口语陪练与暖心陪伴。{% endif %}</p>
-      <span class="go">免登录立即对话 →</span>
+      <p>{% if rc.xiaodou_homework_only %}专注作业辅导模式：支持实时语音提问与启发式讲题。{% else %}支持语音对话、作业辅导、英语口语陪练与暖心陪伴。{% endif %}</p>
+      <span class="go">立即对话 →</span>
     </a>
     {% endif %}
 
@@ -76,8 +114,8 @@ body{margin:0;min-height:100vh;background:linear-gradient(145deg,#eff6ff 0%,#fdf
     <a class="card" href="{{ url_for('lq_home') }}">
       <div class="icon">📚</div>
       <h3>智能学习中心 &amp; 电子书</h3>
-      <p>每日打卡答题、错题本巩固、单元练习以及家长推送的电脑电子书阅读资料。</p>
-      <span class="go">进入学习中心 →</span>
+      <p>每日打卡答题、错题本巩固以及家长推送的电脑电子书阅读资料。</p>
+      <span class="go">进入学习 →</span>
     </a>
     {% endif %}
 
@@ -85,7 +123,7 @@ body{margin:0;min-height:100vh;background:linear-gradient(145deg,#eff6ff 0%,#fdf
     <a class="card" href="{{ url_for('lqf_pet') }}">
       <div class="icon">🐾</div>
       <h3>AI 萌宠成长乐园</h3>
-      <p>查看你的专属守护宠物成长等级、打卡积分兑换与成长荣誉档案。</p>
+      <p>查看你的守护宠物成长等级、打卡积分兑换与荣誉档案。</p>
       <span class="go">去看看萌宠 →</span>
     </a>
     {% endif %}
@@ -94,8 +132,8 @@ body{margin:0;min-height:100vh;background:linear-gradient(145deg,#eff6ff 0%,#fdf
     <a class="card" href="{{ url_for('zhixu_ai_apps_plaza') }}">
       <div class="icon">🚀</div>
       <h3>AI 学习应用广场</h3>
-      <p>家长已为你开放学科小游戏、古诗背诵、英语练习等 370+ 款智能互动应用。</p>
-      <span class="go">进入应用广场 →</span>
+      <p>学科小游戏、古诗背诵、英语练习等 370+ 款智能互动应用。</p>
+      <span class="go">打开应用广场 →</span>
     </a>
     {% endif %}
 
@@ -104,7 +142,7 @@ body{margin:0;min-height:100vh;background:linear-gradient(145deg,#eff6ff 0%,#fdf
       <div class="icon">📸</div>
       <h3>智能截屏与电子书工坊</h3>
       <p>截图自动去重拼图、转 PDF / JPG / Word 并直存电子书库。</p>
-      <span class="go">打开电子书工坊 →</span>
+      <span class="go">打开工坊 →</span>
     </a>
     {% endif %}
   </section>
