@@ -7,6 +7,9 @@
    CRM 的界面标准件（工具条、查询弹窗、冻结列、列宽、主题）直接套上就能用（同货代系统的做法）。 #}
 <title>{% block title %}{% endblock %}{% set _tt = self.title()|trim %}{% if not _tt %}{{ APP_NAME }}{% elif not _tt.endswith(APP_NAME) %} · {{ APP_NAME }}{% endif %}</title>
 <link rel="icon" href="{{ url_for('favicon') }}">
+<link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/icon-180.png') }}">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <link href="{{ url_for('static', filename='vendor/bootstrap.min.css') }}" rel="stylesheet">
 <link href="{{ url_for('static', filename='vendor/bootstrap-icons.min.css') }}" rel="stylesheet">
 <link href="{{ url_for('static', filename='style.css') }}?v={{ BUILD_STAMP }}" rel="stylesheet">

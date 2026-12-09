@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="{{ brand }}">
+<link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/icon-180.png') }}">
+<title>{{ brand }} · {{ 'iPhone / iPad 描述文件安装' if platform == 'ios' else '安卓手机安装' }}</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:linear-gradient(145deg,#0b1228,#1e3a8a 52%,#0e7490);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#fff;padding:24px 16px 48px;display:flex;align-items:center;justify-content:center}
+.card{width:100%;max-width:440px;background:rgba(255,255,255,.97);color:#0f172a;border-radius:26px;padding:28px 22px;box-shadow:0 24px 64px rgba(0,0,0,.32);text-align:center}
+.logo{width:76px;height:76px;border-radius:20px;box-shadow:0 12px 26px rgba(37,99,235,.28)}
+h1{margin:14px 0 4px;font-size:22px;font-weight:900}
+.ver{display:inline-block;padding:3px 10px;border-radius:999px;background:#dcfce7;color:#166534;font-size:12px;font-weight:800;margin-bottom:14px}
+.btn-main{display:block;width:100%;border:0;border-radius:14px;background:linear-gradient(135deg,#2563eb,#06b6d4);color:#fff!important;text-decoration:none;padding:14px 18px;font-size:15px;font-weight:800;cursor:pointer;box-shadow:0 10px 24px rgba(37,99,235,.28)}
+.btn-sub{display:block;width:100%;margin-top:10px;border:1px solid #cbd5e1;border-radius:14px;background:#f8fafc;color:#1e293b!important;text-decoration:none;padding:11px 16px;font-size:13.5px;font-weight:700}
+.steps{text-align:left;margin-top:20px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:16px;padding:14px 16px;font-size:13px;line-height:1.8;color:#334155}
+.steps b{color:#1d4ed8}
+.tip{margin-top:12px;font-size:12px;color:#64748b}
+</style>
+</head>
+<body>
+<div class="card">
+  <img class="logo" src="{{ url_for('static', filename='icons/icon-180.png') }}" alt="{{ brand }}">
+  <h1>{{ brand }} 手机客户端</h1>
+  <div class="ver">{{ 'Apple iOS 官方描述文件' if platform == 'ios' else 'Android 官方移动版' }} · V{{ version }}</div>
+
+  {% if platform == 'ios' %}
+    <a class="btn-main" href="{{ url_for('download_ios_mobileconfig') }}">⬇ 下载 iOS 描述文件（VPN与设备管理安装）</a>
+    <a class="btn-sub" href="{{ url_for('app_portal') }}">🌐 直接进入网页版</a>
+    <div class="steps">
+      <div><strong>📱 苹果手机 3 步安装指南（请使用 Safari 浏览器打开）：</strong></div>
+      <div><b>第 1 步</b>：点击上方蓝色按钮，在弹窗中点「<strong>允许</strong>」下载描述文件。</div>
+      <div><b>第 2 步</b>：打开 iPhone <strong>设置 → 通用 → VPN与设备管理</strong>。</div>
+      <div><b>第 3 步</b>：点击已下载的「<strong>{{ brand }} 官方 iOS 客户端</strong>」→ 点右上角「<strong>安装</strong>」，桌面立即生成全屏 App 图标！</div>
+    </div>
+  {% else %}
+    {% if has_apk %}
+      <a class="btn-main" href="{{ url_for('download_mobile_guide', platform='android', direct=1) }}">⬇ 下载 Android 安装包 (.apk)</a>
+    {% else %}
+      <button type="button" id="btnPwaInstall" class="btn-main" onclick="triggerAndroidInstall()">📲 一键安装到安卓手机桌面</button>
+    {% endif %}
+    <a class="btn-sub" href="{{ url_for('app_portal') }}">🌐 直接进入移动学习空间</a>
+    <div id="androidTip" class="steps">
+      <div><strong>🤖 安卓手机安装指南：</strong></div>
+      <div><b>方式 1（推荐）</b>：点击上方「一键安装」，或在 Chrome / Edge / 夸克 / 华为浏览器菜单点击「<strong>添加到主屏幕 / 安装应用</strong>」，即享全屏独立 App 体验。</div>
+      <div><b>方式 2</b>：如在微信内扫码，请点右上角「<strong>…</strong>」选择「<strong>在浏览器打开</strong>」后安装。</div>
+    </div>
+  {% endif %}
+  <div class="tip">© 2026 {{ brand }} · 统一账号 · 手机与电脑数据实时同步</div>
+</div>
+<script>
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/static/sw.js').catch(() => {});
+}
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+});
+async function triggerAndroidInstall() {
+  if (deferredPrompt) {
+    deferredPrompt.prompt();
+    await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    return;
+  }
+  alert('请点击浏览器右上角或底部菜单，选择「安装应用」或「添加到主屏幕」，即可在手机桌面生成独立知序 AI 图标！');
+}
+</script>
+</body>
+</html>

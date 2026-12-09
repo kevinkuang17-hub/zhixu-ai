@@ -7826,6 +7826,108 @@ def download_linux_client():
     return redirect(_github_release_asset_url(ver, fname))
 
 
+@app.route('/downloads/ios-profile')
+def download_ios_mobileconfig():
+    """Generate an Apple iOS WebClip .mobileconfig profile installed via Settings -> General -> VPN & Device Management."""
+    import base64 as _b64, uuid as _uu
+    from xml.sax.saxutils import escape as _xesc
+    brand = get_brand() or '知序 AI'
+    origin = request.host_url.rstrip('/')
+    target_url = origin + '/apps'
+    icon_path = os.path.join(A.BASE_DIR, 'static', 'icons', 'icon-180.png')
+    icon_b64 = ''
+    if os.path.isfile(icon_path):
+        with open(icon_path, 'rb') as f:
+            icon_b64 = _b64.b64encode(f.read()).decode('ascii')
+    icon_xml = f'\n      <key>Icon</key>\n      <data>{icon_b64}</data>' if icon_b64 else ''
+    clip_uuid = str(_uu.uuid5(_uu.NAMESPACE_DNS, f'zhixu.webclip.{origin}')).upper()
+    root_uuid = str(_uu.uuid5(_uu.NAMESPACE_DNS, f'zhixu.profile.{origin}')).upper()
+    xml = f'''<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>PayloadContent</key>
+  <array>
+    <dict>
+      <key>FullScreen</key>
+      <true/>
+      <key>IgnoreManifestScope</key>
+      <false/>
+      <key>IsRemovable</key>
+      <true/>
+      <key>Label</key>
+      <string>{_xesc(brand)}</string>
+      <key>PayloadDescription</key>
+      <string>在 iPhone 主屏幕安装全屏原生体验的 {_xesc(brand)} 移动客户端</string>
+      <key>PayloadDisplayName</key>
+      <string>{_xesc(brand)} 移动客户端</string>
+      <key>PayloadIdentifier</key>
+      <string>cc.zhixu.ai.webclip</string>
+      <key>PayloadType</key>
+      <string>com.apple.webClip.managed</string>
+      <key>PayloadUUID</key>
+      <string>{clip_uuid}</string>
+      <key>PayloadVersion</key>
+      <integer>1</integer>
+      <key>Precomposed</key>
+      <true/>
+      <key>URL</key>
+      <string>{_xesc(target_url)}</string>{icon_xml}
+    </dict>
+  </array>
+  <key>PayloadDescription</key>
+  <string>安装后即可在桌面全屏使用 {_xesc(brand)}（统一学习、AI 语音助手与家校协同）</string>
+  <key>PayloadDisplayName</key>
+  <string>{_xesc(brand)} 官方 iOS 客户端</string>
+  <key>PayloadIdentifier</key>
+  <string>cc.zhixu.ai.profile</string>
+  <key>PayloadOrganization</key>
+  <string>{_xesc(brand)}</string>
+  <key>PayloadRemovalDisallowed</key>
+  <false/>
+  <key>PayloadType</key>
+  <string>Configuration</string>
+  <key>PayloadUUID</key>
+  <string>{root_uuid}</string>
+  <key>PayloadVersion</key>
+  <integer>1</integer>
+</dict>
+</plist>
+'''
+    return Response(
+        xml.encode('utf-8'),
+        mimetype='application/x-apple-aspen-config',
+        headers={'Content-Disposition': 'attachment; filename="ZhixuAI-iOS.mobileconfig"'},
+    )
+
+
+@app.route('/downloads/mobile/<platform>')
+def download_mobile_guide(platform):
+    p = (platform or 'android').strip().lower()
+    if p == 'android':
+        apk = os.path.join(A.BASE_DIR, 'static', 'plugins', 'ZhixuAI-Android.apk')
+        if os.path.isfile(apk) and request.args.get('direct') == '1':
+            return send_from_directory(os.path.dirname(apk), os.path.basename(apk), as_attachment=True)
+    return render_template(
+        'zhixu/mobile_install.html',
+        brand=get_brand() or '知序 AI',
+        platform=('ios' if p == 'ios' else 'android'),
+        has_apk=os.path.isfile(os.path.join(A.BASE_DIR, 'static', 'plugins', 'ZhixuAI-Android.apk')),
+        version=str(A.VERSION),
+    )
+
+
+@app.route('/downloads/qr/<kind>.png')
+def download_mobile_qr(kind):
+    k = 'ios' if (kind or '').strip().lower() == 'ios' else 'android'
+    url = request.host_url.rstrip('/') + '/downloads/mobile/' + k
+    import io as _io, qrcode
+    buf = _io.BytesIO()
+    qrcode.make(url, box_size=6, border=2).save(buf, format='PNG')
+    buf.seek(0)
+    return Response(buf.getvalue(), mimetype='image/png', headers={'Cache-Control': 'public, max-age=3600'})
+
+
 @app.route('/admin/downloads', methods=['GET', 'POST'])
 @login_required
 def admin_downloads():
