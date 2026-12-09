@@ -75,9 +75,37 @@
         <div class="rc-sw">
           <div class="form-check form-switch">
             <input class="form-check-input" type="checkbox" name="xiaodou_homework_only" value="1" id="xdHw{{ d.id }}" {% if rc.xiaodou_homework_only %}checked{% endif %}>
-            <label class="form-check-label" for="xdHw{{ d.id }}">📚 仅限「辅导作业模式」</label>
+            <label class="form-check-label" for="xdHw{{ d.id }}">📚 小豆仅限「辅导作业模式」</label>
           </div>
           <p>开启后，孩子端知序小豆将锁定在作业辅导模式，隐藏自由聊天模式。</p>
+        </div>
+        <div class="rc-sw">
+          <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" name="allow_learning" value="1" id="alLearn{{ d.id }}" {% if rc.allow_learning %}checked{% endif %}>
+            <label class="form-check-label" for="alLearn{{ d.id }}">📖 开放「智能学习中心 &amp; 电子书」</label>
+          </div>
+          <p>允许孩子在已绑定电脑上免登录直接进入学习打卡、错题本与电子书资料库。</p>
+        </div>
+        <div class="rc-sw">
+          <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" name="allow_pets" value="1" id="alPets{{ d.id }}" {% if rc.allow_pets %}checked{% endif %}>
+            <label class="form-check-label" for="alPets{{ d.id }}">🐾 开放「AI 萌宠成长乐园」</label>
+          </div>
+          <p>允许孩子查看每日打卡喂养的宠物升级、成长档案与奖励兑换。</p>
+        </div>
+        <div class="rc-sw">
+          <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" name="allow_ai_apps" value="1" id="alApps{{ d.id }}" {% if rc.allow_ai_apps %}checked{% endif %}>
+            <label class="form-check-label" for="alApps{{ d.id }}">🚀 开放「AI 应用广场」</label>
+          </div>
+          <p>默认关闭；家长勾选后孩子端电脑可打开学科小游戏、背诵默写等 AI 应用。</p>
+        </div>
+        <div class="rc-sw">
+          <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" name="allow_screen_tools" value="1" id="alScr{{ d.id }}" {% if rc.allow_screen_tools %}checked{% endif %}>
+            <label class="form-check-label" for="alScr{{ d.id }}">📸 开放「智能截屏与电子书工坊」</label>
+          </div>
+          <p>默认关闭；开启后可直接在电脑端截屏转 PDF / Word 并存为电子书。</p>
         </div>
       </div>
       <div class="d-flex gap-2 align-items-center flex-wrap">

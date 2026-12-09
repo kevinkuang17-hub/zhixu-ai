@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ brand }} · 已绑定电脑学习空间</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:linear-gradient(145deg,#eff6ff 0%,#fdfbf7 52%,#ecfdf5 100%);font-family:"Microsoft YaHei","PingFang SC",sans-serif;color:#0f172a}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 24px;background:rgba(255,255,255,.92);backdrop-filter:blur(10px);border-bottom:1px solid #e2e8f0;position:sticky;top:0;z-index:10}
+.brand{display:flex;align-items:center;gap:10px;font-weight:900;font-size:17px}
+.brand img{width:36px;height:36px;border-radius:10px}
+.badge{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;background:#dcfce7;color:#166534;font-size:12px;font-weight:800}
+.tools{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+.tbtn{border:1px solid #dbe2ee;background:#fff;color:#1e293b;border-radius:999px;padding:6px 12px;font-size:12.5px;font-weight:700;text-decoration:none;cursor:pointer}
+.tbtn:hover{border-color:#2563eb;color:#2563eb;background:#eff6ff}
+.wrap{max-width:1160px;margin:0 auto;padding:28px 20px 60px}
+.hero{background:#fff;border:1px solid #dbeafe;border-radius:24px;padding:24px 28px;margin-bottom:22px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;box-shadow:0 10px 28px rgba(37,99,235,.06)}
+.hero h1{margin:0 0 6px;font-size:24px;font-weight:900}
+.hero p{margin:0;color:#64748b;font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px}
+.card{background:#fff;border:1px solid #e2e8f0;border-radius:20px;padding:22px;display:flex;flex-direction:column;gap:10px;text-decoration:none;color:inherit;box-shadow:0 8px 22px rgba(15,23,42,.04);transition:transform .16s,border-color .16s}
+.card:hover{transform:translateY(-3px);border-color:#60a5fa}
+.icon{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;font-size:24px;background:#eff6ff}
+.card h3{margin:0;font-size:18px;font-weight:800}
+.card p{margin:0;font-size:13.5px;color:#64748b;line-height:1.65}
+.go{margin-top:auto;font-size:13px;font-weight:800;color:#2563eb}
+.locked{max-width:560px;margin:70px auto;background:#fff;border:1.5px solid #fecaca;border-radius:24px;padding:42px 30px;text-align:center}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <img src="{{ url_for('static', filename='zhixu-logo.svg') }}?v=20261209f" alt="{{ brand }}">
+    <span>{{ brand }}</span>
+    <span class="badge">✅ 已绑定免登录 · {{ device.name or ('学习电脑 #' ~ device.id) }}</span>
+  </div>
+  <div class="tools">
+    <a class="tbtn" href="zhixu-tool://keyboard">⌨ 软键盘</a>
+    <a class="tbtn" href="zhixu-tool://vol-down">🔉 音量-</a>
+    <a class="tbtn" href="zhixu-tool://vol-up">🔊 音量+</a>
+    <a class="tbtn" href="zhixu-tool://lock">🔒 学习锁屏</a>
+    <a class="tbtn" href="zhixu-tool://lock-cfg">⚙ 锁屏设置</a>
+    <a class="tbtn" href="zhixu-tool://check-update">🔄 检查更新</a>
+    <a class="tbtn" href="{{ url_for('login') }}">🔑 家长/教师登录</a>
+  </div>
+</header>
+
+<main class="wrap">
+  {% if not rc.computer_enabled %}
+  <div class="locked">
+    <div style="font-size:56px">🔒</div>
+    <h2 style="color:#dc2626;margin:10px 0">家长已暂时暂停本电脑使用</h2>
+    <p style="color:#475569;line-height:1.7">{{ rc.lock_message }}</p>
+  </div>
+  {% else %}
+  <section class="hero">
+    <div>
+      <h1>👋 欢迎回来！已自动免密进入专属学习空间</h1>
+      <p>当前展示的应用均由家长在「远程管控台」授权开放；家长可随时在手机或网页端调整本电脑的可用应用。</p>
+    </div>
+    <a class="tbtn" style="background:#2563eb;color:#fff;border-color:#2563eb;padding:9px 16px" href="zhixu-tool://check-update">🔄 检测并同步客户端更新</a>
+  </section>
+
+  <section class="grid">
+    {% if rc.xiaodou_enabled %}
+    <a class="card" href="{{ url_for('zhixu_ai_assistant', mode='homework', device_token=device_token) }}">
+      <div class="icon">🎙</div>
+      <h3>知序小豆 · AI 语音助手</h3>
+      <p>{% if rc.xiaodou_homework_only %}家长已设为「专注辅导作业模式」，支持实时语音提问与启发式讲题。{% else %}支持文字对话、实时语音通话、作业辅导、英语口语陪练与暖心陪伴。{% endif %}</p>
+      <span class="go">免登录立即对话 →</span>
+    </a>
+    {% endif %}
+
+    {% if rc.allow_learning %}
+    <a class="card" href="{{ url_for('lq_home') }}">
+      <div class="icon">📚</div>
+      <h3>智能学习中心 &amp; 电子书</h3>
+      <p>每日打卡答题、错题本巩固、单元练习以及家长推送的电脑电子书阅读资料。</p>
+      <span class="go">进入学习中心 →</span>
+    </a>
+    {% endif %}
+
+    {% if rc.allow_pets %}
+    <a class="card" href="{{ url_for('lqf_pet') }}">
+      <div class="icon">🐾</div>
+      <h3>AI 萌宠成长乐园</h3>
+      <p>查看你的专属守护宠物成长等级、打卡积分兑换与成长荣誉档案。</p>
+      <span class="go">去看看萌宠 →</span>
+    </a>
+    {% endif %}
+
+    {% if rc.allow_ai_apps %}
+    <a class="card" href="{{ url_for('zhixu_ai_apps_plaza') }}">
+      <div class="icon">🚀</div>
+      <h3>AI 学习应用广场</h3>
+      <p>家长已为你开放学科小游戏、古诗背诵、英语练习等 370+ 款智能互动应用。</p>
+      <span class="go">进入应用广场 →</span>
+    </a>
+    {% endif %}
+
+    {% if rc.allow_screen_tools %}
+    <a class="card" href="{{ url_for('zhixu_screen_tools') }}">
+      <div class="icon">📸</div>
+      <h3>智能截屏与电子书工坊</h3>
+      <p>截图自动去重拼图、转 PDF / JPG / Word 并直存电子书库。</p>
+      <span class="go">打开电子书工坊 →</span>
+    </a>
+    {% endif %}
+  </section>
+  {% endif %}
+</main>
+</body>
+</html>

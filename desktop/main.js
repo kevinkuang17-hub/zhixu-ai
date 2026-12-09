@@ -184,6 +184,13 @@ const DESKTOP_SESSION_PARTITION = 'persist:zhixu-ai-desktop';
 function desktopHomeUrl(baseUrl) {
   try {
     const target = new URL(baseUrl);
+    const lockCfg = (readConfig().lockQuiz) || {};
+    if (lockCfg.deviceKey) {
+      target.pathname = '/desktop/bound';
+      target.search = '?device_token=' + encodeURIComponent(lockCfg.deviceKey);
+      target.hash = '';
+      return target.toString();
+    }
     if (target.pathname === '/' || target.pathname === '') {
       target.pathname = '/desktop';
       target.search = '';
@@ -379,6 +386,7 @@ function createMainWindow(url, locale = 'zh', theme = 'blue') {
       else if (act === 'vol-up') adjustSystemVolume('up');
       else if (act === 'vol-down') adjustSystemVolume('down');
       else if (act === 'vol-mute') adjustSystemVolume('mute');
+      else if (act === 'check-update') triggerManualUpdateCheck();
       else if (act === 'xiaodou') openXiaodou(u.searchParams.get('mode') || 'homework');
     } catch (_) {}
   });
@@ -553,36 +561,76 @@ b.addEventListener('click',()=>{if(t.checked&&p.checked)location.href='zhixu-con
   });
 }
 
+let manualUpdateCheck = false;
+function triggerManualUpdateCheck() {
+  if (!app.isPackaged || process.platform !== 'win32') {
+    dialog.showMessageBox(win || undefined, {
+      type: 'info',
+      title: PRODUCT_NAME + ' 版本检查',
+      message: `当前版本 V${PRODUCT_VERSION}`,
+      detail: '当前平台可前往下载中心获取最新安装包。'
+    }).catch(() => {});
+    return;
+  }
+  manualUpdateCheck = true;
+  autoUpdater.checkForUpdates().catch(() => {
+    manualUpdateCheck = false;
+    dialog.showMessageBox(win || undefined, {
+      type: 'info',
+      title: PRODUCT_NAME + ' 版本检查',
+      message: `当前已是最新版本 V${PRODUCT_VERSION}`,
+      detail: '稍后系统也会在打开客户端时自动为您检测并后台同步更新。'
+    }).catch(() => {});
+  });
+}
+
 function configureAutoUpdates() {
   // Only the packaged Windows build has a published generic update feed.
   if (!app.isPackaged || process.platform !== 'win32') return;
 
-  autoUpdater.autoDownload = false;
-  autoUpdater.autoInstallOnAppQuit = false;
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
   autoUpdater.allowDowngrade = false;
 
   let promptOpen = false;
+  let downloadingVer = '';
   const english = () => readConfig().locale === 'en';
   autoUpdater.on('error', (error) => {
     console.error('[Zhixu AI updater]', error);
-    if (win && !win.isDestroyed()) win.setProgressBar(-1);
+    manualUpdateCheck = false;
+    if (win && !win.isDestroyed()) {
+      win.setProgressBar(-1);
+      win.setTitle(`${PRODUCT_NAME} · V${PRODUCT_VERSION}`);
+    }
+  });
+
+  autoUpdater.on('update-not-available', () => {
+    if (manualUpdateCheck) {
+      manualUpdateCheck = false;
+      dialog.showMessageBox(win || undefined, {
+        type: 'info',
+        title: PRODUCT_NAME + ' 版本检查',
+        message: `当前已是最新版本 V${PRODUCT_VERSION}`,
+        detail: '无需更新，打开客户端时系统会自动为您检测并后台同步新版。'
+      }).catch(() => {});
+    }
   });
 
   autoUpdater.on('update-available', async (info) => {
+    downloadingVer = info && info.version ? info.version : '';
+    manualUpdateCheck = false;
     if (!win || win.isDestroyed() || promptOpen) return;
     promptOpen = true;
     try {
-      const result = await dialog.showMessageBox(win, {
+      await dialog.showMessageBox(win, {
         type: 'info',
-        title: english() ? 'Zhixu AI Update' : '知序 AI 更新',
-        message: english() ? `A new Zhixu AI version is available: V${info.version}` : `发现知序 AI 新版本 V${info.version}`,
-        detail: english() ? 'Install after download or choose to do it later.' : '下载完成后可以立即安装，也可以稍后安装。',
-        buttons: english() ? ['Download update', 'Later'] : ['下载更新', '稍后'],
+        title: english() ? 'Zhixu AI Auto-Update' : '知序 AI 发现新版本 · 自动同步更新',
+        message: english() ? `Updating automatically to V${downloadingVer}` : `发现知序 AI 新版本 V${downloadingVer}，正在自动后台下载同步`,
+        detail: english() ? 'No manual download needed. You will be prompted to restart once ready.' : '无需去网页手动下载安装包！下载完成后将自动提示您一键重启更新（任务栏可查看进度）。',
+        buttons: [english() ? 'OK' : '好的，后台自动下载'],
         defaultId: 0,
-        cancelId: 1,
         noLink: true
       });
-      if (result.response === 0) await autoUpdater.downloadUpdate();
     } catch (error) {
       console.error('[Zhixu AI updater]', error);
     } finally {
@@ -591,25 +639,33 @@ function configureAutoUpdates() {
   });
 
   autoUpdater.on('download-progress', (progress) => {
-    if (win && !win.isDestroyed()) win.setProgressBar(Math.max(0, Math.min(1, progress.percent / 100)));
+    const pct = Math.max(0, Math.min(100, Math.round(progress.percent || 0)));
+    if (win && !win.isDestroyed()) {
+      win.setProgressBar(pct / 100);
+      win.setTitle(`${PRODUCT_NAME} · 正在同步更新 V${downloadingVer} (${pct}%)`);
+    }
   });
 
   autoUpdater.on('update-downloaded', async (info) => {
-    if (win && !win.isDestroyed()) win.setProgressBar(-1);
+    if (win && !win.isDestroyed()) {
+      win.setProgressBar(-1);
+      win.setTitle(`${PRODUCT_NAME} · V${PRODUCT_VERSION}`);
+    }
     if (!win || win.isDestroyed() || promptOpen) return;
     promptOpen = true;
     try {
       const result = await dialog.showMessageBox(win, {
         type: 'info',
-        title: english() ? 'Zhixu AI update is ready' : '知序 AI 更新已就绪',
-        message: english() ? `V${info.version} has been downloaded` : `V${info.version} 已下载完成`,
-        detail: english() ? 'Restart now to install, or install automatically when you quit later.' : '现在重启安装，或稍后退出程序时自动安装。',
-        buttons: english() ? ['Restart and install', 'Later'] : ['立即重启安装', '稍后安装'],
+        title: english() ? 'Zhixu AI update is ready' : '知序 AI 新版本已就绪',
+        message: english() ? `V${info.version} has been downloaded` : `✅ 新版本 V${info.version} 已自动下载完成`,
+        detail: english() ? 'Restart now to install, or install automatically when you quit later.' : '点击「立即重启并更新」即可自动完成升级，或选择退出客户端时自动安装。',
+        buttons: english() ? ['Restart and install', 'Install on quit'] : ['🚀 立即重启并更新', '稍后退出时自动安装'],
         defaultId: 0,
         cancelId: 1,
         noLink: true
       });
       if (result.response === 0) {
+        setLockGuardianState(false);
         autoUpdater.quitAndInstall(false, true);
       } else {
         autoUpdater.autoInstallOnAppQuit = true;
@@ -624,7 +680,7 @@ function configureAutoUpdates() {
   const check = () => autoUpdater.checkForUpdates().catch((error) => {
     console.error('[Zhixu AI updater] check failed', error);
   });
-  setTimeout(check, 8000);
+  setTimeout(check, 2500);
   const timer = setInterval(check, 15 * 60 * 1000);
   if (timer && typeof timer.unref === 'function') timer.unref();
 }
@@ -779,7 +835,10 @@ document.getElementById('btnTestLock').onclick=()=>{location.href='zhixu-lock://
         if (!resp.ok || !data.ok) return reply(false, (data && data.error) || '配对失败');
         const c = readConfig();
         saveConfig({ ...c, lockQuiz: { ...(c.lockQuiz || {}), deviceId: data.device_id, deviceKey: data.key, deviceName: data.name || '' } });
-        reply(true, '设备配对成功！', data.name || ('设备#' + data.device_id));
+        reply(true, '设备配对成功！下次打开客户端将自动免登录进入学习空间。', data.name || ('设备#' + data.device_id));
+        if (win && !win.isDestroyed()) {
+          win.loadURL(baseUrl + '/desktop/bound?device_token=' + encodeURIComponent(data.key));
+        }
       } catch (err) {
         reply(false, '连接服务器失败：' + (err && err.message ? err.message : '网络异常'));
       }

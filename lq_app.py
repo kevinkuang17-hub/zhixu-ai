@@ -20617,11 +20617,15 @@ def api_auth_send_verify_code():
     return jsonify({'ok': True, 'msg': '验证码已发送至已注册' + ('邮箱' if is_email else '手机号') + '，5 分钟内有效'})
 
 
-# ═══════ 电脑远程管控（默认开启，家长后台可一键关闭知序小豆或直接关闭整台电脑使用）═══════
+# ═══════ 电脑远程管控（默认开启，家长后台可一键关闭知序小豆、控制分应用权限或直接关闭整台电脑使用）═══════
 _DEFAULT_REMOTE_CONTROL = {
     'computer_enabled': True,
     'xiaodou_enabled': True,
     'xiaodou_homework_only': False,
+    'allow_learning': True,
+    'allow_pets': True,
+    'allow_ai_apps': False,
+    'allow_screen_tools': False,
     'lock_message': '家长已在后台暂时关闭本电脑的使用，请先休息一下或联系家长重新开启。',
 }
 
@@ -20636,6 +20640,10 @@ def _get_device_remote_control(dev):
                 rc['computer_enabled'] = bool(raw.get('computer_enabled', True))
                 rc['xiaodou_enabled'] = bool(raw.get('xiaodou_enabled', True))
                 rc['xiaodou_homework_only'] = bool(raw.get('xiaodou_homework_only', False))
+                rc['allow_learning'] = bool(raw.get('allow_learning', True))
+                rc['allow_pets'] = bool(raw.get('allow_pets', True))
+                rc['allow_ai_apps'] = bool(raw.get('allow_ai_apps', False))
+                rc['allow_screen_tools'] = bool(raw.get('allow_screen_tools', False))
                 msg = str(raw.get('lock_message') or '').strip()
                 if msg:
                     rc['lock_message'] = msg[:200]
@@ -20657,6 +20665,10 @@ def _save_device_remote_control(dev, rc):
         'computer_enabled': bool(rc.get('computer_enabled', True)),
         'xiaodou_enabled': bool(rc.get('xiaodou_enabled', True)),
         'xiaodou_homework_only': bool(rc.get('xiaodou_homework_only', False)),
+        'allow_learning': bool(rc.get('allow_learning', True)),
+        'allow_pets': bool(rc.get('allow_pets', True)),
+        'allow_ai_apps': bool(rc.get('allow_ai_apps', False)),
+        'allow_screen_tools': bool(rc.get('allow_screen_tools', False)),
         'lock_message': str(rc.get('lock_message') or _DEFAULT_REMOTE_CONTROL['lock_message']).strip()[:200],
     }
     dev.config_json = json.dumps(cfg, ensure_ascii=False)
@@ -20748,6 +20760,10 @@ def lq_remote_control():
             rc['computer_enabled'] = request.form.get('computer_enabled') == '1'
             rc['xiaodou_enabled'] = request.form.get('xiaodou_enabled') == '1'
             rc['xiaodou_homework_only'] = request.form.get('xiaodou_homework_only') == '1'
+            rc['allow_learning'] = request.form.get('allow_learning') == '1'
+            rc['allow_pets'] = request.form.get('allow_pets') == '1'
+            rc['allow_ai_apps'] = request.form.get('allow_ai_apps') == '1'
+            rc['allow_screen_tools'] = request.form.get('allow_screen_tools') == '1'
             msg = (request.form.get('lock_message') or '').strip()
             if msg:
                 rc['lock_message'] = msg[:200]
@@ -20759,6 +20775,27 @@ def lq_remote_control():
 
     rows = [{'device': d, 'rc': _get_device_remote_control(d)} for d in devices]
     return render_template('lockquiz/remote_control.html', rows=rows)
+
+
+@app.route('/desktop/bound')
+def desktop_bound_space():
+    """Passwordless desktop workspace for paired child computers; app visibility is controlled by parent remote_control."""
+    raw_token = (request.args.get('device_token') or request.cookies.get('zhixu_dev_token') or '').strip()
+    dev = _auth_device_key(raw_token)
+    if not dev:
+        return redirect(url_for('login'))
+    dev.last_seen = get_local_now()
+    db.session.commit()
+    rc = _get_device_remote_control(dev)
+    resp = make_response(render_template(
+        'zhixu/desktop_bound.html',
+        brand=_brand_name(),
+        device=dev,
+        rc=rc,
+        device_token=raw_token,
+    ))
+    resp.set_cookie('zhixu_dev_token', raw_token, httponly=False, samesite='Lax', max_age=86400 * 30)
+    return resp
 
 
 # ═══════ 豆包风格 · 知序 AI 语音与对话学习助手（全角色可用 + 已配对孩子电脑免登录可用）═══════
