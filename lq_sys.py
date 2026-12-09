@@ -94,7 +94,7 @@ def _nav():
     pet_eps = {'zhixu_class_pets', 'lqf_pet', 'lqf_shop', 'lqf_report'}
     grading_eps = {'grading_center'}
     system_eps = {'notices', 'security', 'users', 'sys_settings', 'admin_system_settings',
-                  'admin_permissions', 'admin_downloads', 'zhixu_release_status',
+                  'admin_permissions', 'admin_tenant_center', 'admin_email_templates', 'admin_downloads', 'zhixu_release_status',
                   'zhixu_system_health', 'zhixu_website_intelligence_center', 'aiusage_page', 'oplog', 'download_center', 'admin_system_center'}
 
     groups = []
@@ -162,6 +162,8 @@ def _nav():
             it('sys_settings', '系统设置', 'bi-sliders2', '_admin'),
             it('admin_system_settings', '品牌与备案设置', 'bi-window', '_admin'),
             it('admin_permissions', '统一权限中心', 'bi-shield-check', '_admin'),
+            it('admin_tenant_center', '租户授权管理', 'bi-buildings-fill', '_admin'),
+            it('admin_email_templates', '邮箱通知模板', 'bi-envelope-paper-fill', '_admin'),
             it('zhixu_release_status', '智能发布中心', 'bi-cloud-arrow-up', '_admin', match='admin_downloads'),
             it('zhixu_system_health', '系统健康与安全', 'bi-shield-check', '_admin'),
             it('zhixu_website_intelligence_center', '网站智能采集中心', 'bi-window-stack', '_admin'),

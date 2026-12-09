@@ -1,0 +1,172 @@
+{% extends 'base.html' %}
+{% block title %}租户授权管理 · {{ brand }}{% endblock %}
+{% block page_title %}CRM 租户授权管理{% endblock %}
+{% block content %}
+<style>
+.crm-wrap{max-width:1360px;margin:0 auto;padding:10px 8px 40px}
+.crm-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;background:#fff;border:1px solid #e7e0d6;border-radius:18px;padding:18px 22px;margin-bottom:18px;box-shadow:0 4px 16px rgba(120,100,70,.04)}
+.crm-head h3{margin:0;font-size:20px;font-weight:800;color:#0f172a}
+.crm-head p{margin:4px 0 0;font-size:13px;color:#64748b}
+.crm-card{background:#fff;border:1px solid #e7e0d6;border-radius:16px;padding:18px 20px;margin-bottom:16px;box-shadow:0 3px 12px rgba(120,100,70,.03)}
+.crm-card h5{font-size:15px;font-weight:800;color:#1e293b;margin:0 0 12px}
+.crm-mods{display:flex;flex-wrap:wrap;gap:8px}
+.crm-mod-chk{display:inline-flex;align-items:center;gap:5px;padding:5px 11px;border-radius:999px;background:#f8fafc;border:1px solid #e2e8f0;font-size:12.5px;font-weight:600;cursor:pointer}
+.crm-badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700}
+.crm-badge.ok{background:#dcfce7;color:#15803d}
+.crm-badge.warn{background:#fef3c7;color:#b45309}
+.crm-badge.off{background:#fee2e2;color:#b91c1c}
+</style>
+
+<div class="crm-wrap">
+  <div class="crm-head">
+    <div>
+      <h3>🏢 CRM 级租户授权与权限模板中心</h3>
+      <p>统一管理学校/机构租户套餐、授权模块、到期时间、人数配额、权限模板一键下发及开通邮件通知。</p>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+      <a class="btn btn-outline-primary btn-sm rounded-pill px-3" href="{{ url_for('admin_permissions') }}">🛡 权限模板管理</a>
+      <a class="btn btn-outline-success btn-sm rounded-pill px-3" href="{{ url_for('admin_email_templates') }}">✉ 邮箱通知模板</a>
+      <a class="btn btn-outline-secondary btn-sm rounded-pill px-3" href="{{ url_for('sys_settings') }}">⚙ SMTP 邮箱设置 {% if smtp_ready %}<span class="text-success">●</span>{% else %}<span class="text-warning">未配置</span>{% endif %}</a>
+    </div>
+  </div>
+
+  <div class="row g-3 mb-3">
+    <!-- 新建租户授权 -->
+    <div class="col-lg-7">
+      <div class="crm-card h-100">
+        <h5>➕ 开通新租户 / 学校授权</h5>
+        <form method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="create_tenant">
+          <div class="row g-2 mb-2">
+            <div class="col-md-5"><label class="form-label small fw-bold">租户 / 学校名称 *</label><input name="name" class="form-control form-control-sm" required placeholder="例如：阳光实验小学"></div>
+            <div class="col-md-3"><label class="form-label small fw-bold">授权套餐</label>
+              <select name="plan_name" class="form-select form-select-sm">
+                <option value="标准校园版">标准校园版</option>
+                <option value="旗舰全功能版">旗舰全功能版</option>
+                <option value="班主任专享版">班主任专享版</option>
+                <option value="试用体验版">试用体验版</option>
+              </select>
+            </div>
+            <div class="col-md-4"><label class="form-label small fw-bold">绑定默认权限模板</label>
+              <select name="template_id" class="form-select form-select-sm">
+                {% for t in perm_templates %}
+                <option value="{{ t.id }}">{{ t.name }}（{{ t.permissions|length }} 项权限）</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+          <div class="row g-2 mb-2">
+            <div class="col-md-3"><label class="form-label small fw-bold">教师上限</label><input type="number" name="max_teachers" value="50" class="form-control form-control-sm"></div>
+            <div class="col-md-3"><label class="form-label small fw-bold">学生上限</label><input type="number" name="max_students" value="1000" class="form-control form-control-sm"></div>
+            <div class="col-md-3"><label class="form-label small fw-bold">到期日期</label><input type="date" name="expire_at" class="form-control form-control-sm"></div>
+            <div class="col-md-3"><label class="form-label small fw-bold">联系人</label><input name="contact_name" class="form-control form-control-sm" placeholder="张主任"></div>
+          </div>
+          <div class="row g-2 mb-2">
+            <div class="col-md-6"><label class="form-label small fw-bold">负责人通知邮箱</label><input type="email" name="contact_email" class="form-control form-control-sm" placeholder="admin@school.edu.cn"></div>
+            <div class="col-md-6"><label class="form-label small fw-bold">备注</label><input name="notes" class="form-control form-control-sm" placeholder="合同号 / 开通说明"></div>
+          </div>
+          <div class="mb-2">
+            <div class="small fw-bold mb-1">授权开通模块</div>
+            <div class="crm-mods">
+              {% for mk, mv in module_catalog %}
+              <label class="crm-mod-chk"><input type="checkbox" name="modules" value="{{ mk }}" checked> {{ mv }}</label>
+              {% endfor %}
+            </div>
+          </div>
+          <div class="d-flex justify-content-between align-items-center mt-3">
+            <label class="small fw-bold text-primary"><input type="checkbox" name="send_mail" value="1" checked> 开通后自动发送「租户开通通知邮件」</label>
+            <button type="submit" class="btn btn-primary btn-sm rounded-pill px-4 fw-bold">立即开通租户</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- 快捷发送开通账号邮件 -->
+    <div class="col-lg-5">
+      <div class="crm-card h-100">
+        <h5>✉ 快捷发送「开通账号通知邮件」</h5>
+        <form method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="send_account_mail">
+          <div class="mb-2">
+            <label class="form-label small fw-bold">选择系统账号</label>
+            <select name="user_id" class="form-select form-select-sm" required>
+              {% for u in users_list %}
+              <option value="{{ u.id }}">{{ u.username }}（{{ u.role }}{% if u.email %} · {{ u.email }}{% endif %}）</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-bold">收件邮箱（留空则用账号已绑邮箱）</label>
+            <input type="email" name="to_email" class="form-control form-control-sm" placeholder="teacher@example.com">
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-bold">邮件内展示的初始密码提示</label>
+            <input name="init_password" class="form-control form-control-sm" placeholder="例如：Zx123456（或留空提示使用已设密码）">
+          </div>
+          <button type="submit" class="btn btn-success btn-sm rounded-pill px-4 fw-bold">📤 发送账号开通邮件</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- 租户列表与授权编辑 -->
+  <div class="crm-card">
+    <h5>📋 已开通租户授权列表（共 {{ tenant_rows|length }} 个）</h5>
+    {% if not tenant_rows %}
+      <div class="text-center text-muted py-4">暂无租户记录，请在上方开通第一个租户。</div>
+    {% endif %}
+    {% for r in tenant_rows %}
+    {% set s = r.school %}
+    {% set lic = r.lic %}
+    <form method="post" class="border rounded-4 p-3 mb-3 bg-light bg-opacity-50">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="save_license">
+      <input type="hidden" name="school_id" value="{{ s.id }}">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+        <div>
+          <strong class="fs-6">{{ s.name }}</strong>
+          <span class="badge bg-secondary ms-1">{{ s.code }}</span>
+          <span class="crm-badge {{ 'ok' if s.status == 'active' else 'off' }} ms-1">{{ '运行中' if s.status == 'active' else '已暂停' }}</span>
+          <span class="small text-muted ms-2">教师 {{ r.teacher_cnt }} / {{ lic.max_teachers if lic else 50 }} · 学生 {{ r.student_cnt }} / {{ lic.max_students if lic else 1000 }}</span>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          <select name="status" class="form-select form-select-sm" style="width:auto">
+            <option value="active" {% if not lic or lic.status=='active' %}selected{% endif %}>启用</option>
+            <option value="suspended" {% if lic and lic.status=='suspended' %}selected{% endif %}>暂停授权</option>
+            <option value="expired" {% if lic and lic.status=='expired' %}selected{% endif %}>已到期</option>
+          </select>
+          <button type="submit" class="btn btn-primary btn-sm rounded-pill px-3 fw-bold">保存授权</button>
+        </div>
+      </div>
+      <div class="row g-2 mb-2">
+        <div class="col-md-2"><label class="small text-muted">套餐</label><input name="plan_name" value="{{ lic.plan_name if lic else '标准校园版' }}" class="form-control form-control-sm"></div>
+        <div class="col-md-3"><label class="small text-muted">绑定权限模板</label>
+          <select name="template_id" class="form-select form-select-sm">
+            {% for t in perm_templates %}
+            <option value="{{ t.id }}" {% if lic and lic.template_id == t.id %}selected{% endif %}>{{ t.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-2"><label class="small text-muted">到期日期</label><input type="date" name="expire_at" value="{{ lic.expire_at.strftime('%Y-%m-%d') if lic and lic.expire_at else '' }}" class="form-control form-control-sm"></div>
+        <div class="col-md-1"><label class="small text-muted">教师上限</label><input type="number" name="max_teachers" value="{{ lic.max_teachers if lic else 50 }}" class="form-control form-control-sm"></div>
+        <div class="col-md-1"><label class="small text-muted">学生上限</label><input type="number" name="max_students" value="{{ lic.max_students if lic else 1000 }}" class="form-control form-control-sm"></div>
+        <div class="col-md-3"><label class="small text-muted">联系人 / 邮箱</label><input name="contact_email" value="{{ lic.contact_email if lic else '' }}" placeholder="通知邮箱" class="form-control form-control-sm"></div>
+        <input type="hidden" name="contact_name" value="{{ lic.contact_name if lic else '' }}">
+        <input type="hidden" name="notes" value="{{ lic.notes if lic else '' }}">
+      </div>
+      <div class="crm-mods mb-2">
+        {% for mk, mv in module_catalog %}
+        <label class="crm-mod-chk"><input type="checkbox" name="modules" value="{{ mk }}" {% if mk in r.modules %}checked{% endif %}> {{ mv }}</label>
+        {% endfor %}
+      </div>
+      <div class="d-flex gap-3 flex-wrap small">
+        <label class="text-primary fw-bold"><input type="checkbox" name="apply_template_to_members" value="1"> 保存时将该权限模板一键下发至本租户全体成员</label>
+        <label class="text-success fw-bold"><input type="checkbox" name="send_mail" value="1"> 发送「租户权限变更/续期通知邮件」</label>
+      </div>
+    </form>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

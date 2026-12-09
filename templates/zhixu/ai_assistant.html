@@ -1,0 +1,269 @@
+{% extends 'base.html' %}
+{% block title %}知序小豆 · AI 语音学习助手 · {{ brand }}{% endblock %}
+{% block page_title %}知序小豆 · AI 语音助手{% endblock %}
+{% block content %}
+<style>
+.db-shell{max-width:980px;margin:0 auto;height:calc(100vh - 96px);min-height:560px;background:#fff;border:1px solid #e7e0d6;border-radius:24px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 12px 36px rgba(37,99,235,.07)}
+.db-head{display:flex;align-items:center;justify-content:space-between;padding:14px 20px;border-bottom:1px solid #f1ece4;background:linear-gradient(120deg,#f8fbff,#fffdf9);gap:10px;flex-wrap:wrap}
+.db-brand{display:flex;align-items:center;gap:12px}
+.db-orb{width:44px;height:44px;border-radius:50%;background:radial-gradient(circle at 30% 30%,#60a5fa,#2563eb 58%,#7c3aed);color:#fff;display:grid;place-items:center;font-size:21px;box-shadow:0 6px 18px rgba(37,99,235,.32);transition:transform .2s}
+.db-orb.pulse{animation:dbPulse 1.2s infinite ease-in-out}
+@keyframes dbPulse{0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(59,130,246,.45)}50%{transform:scale(1.08);box-shadow:0 0 0 14px rgba(59,130,246,0)}}
+.db-modes{display:flex;gap:6px;flex-wrap:wrap}
+.db-mode-btn{border:1px solid #e2e8f0;background:#fff;color:#475569;padding:6px 13px;border-radius:999px;font-size:12.5px;font-weight:700;text-decoration:none;transition:all .14s}
+.db-mode-btn.active{background:#2563eb;border-color:#2563eb;color:#fff}
+.db-chat{flex:1;overflow-y:auto;padding:20px 22px;background:#fafbfe;display:flex;flex-direction:column;gap:14px}
+.db-msg{display:flex;gap:10px;max-width:84%}
+.db-msg.user{align-self:flex-end;flex-direction:row-reverse}
+.db-msg.assistant{align-self:flex-start}
+.db-av{width:34px;height:34px;border-radius:50%;flex-shrink:0;display:grid;place-items:center;font-size:16px;font-weight:800}
+.db-msg.assistant .db-av{background:linear-gradient(135deg,#3b82f6,#7c3aed);color:#fff}
+.db-msg.user .db-av{background:#fde68a;color:#92400e}
+.db-bubble{padding:12px 15px;border-radius:18px;font-size:14.5px;line-height:1.7;white-space:pre-wrap;word-break:break-word}
+.db-msg.assistant .db-bubble{background:#fff;border:1px solid #e7edf6;color:#1e293b;border-top-left-radius:6px;box-shadow:0 2px 8px rgba(15,23,42,.04)}
+.db-msg.user .db-bubble{background:linear-gradient(135deg,#2563eb,#4f46e5);color:#fff;border-top-right-radius:6px}
+.db-msg-tools{margin-top:5px;display:flex;gap:8px;font-size:11.5px;color:#94a3b8}
+.db-msg-tools button{border:none;background:transparent;color:#3b82f6;font-size:11.5px;font-weight:700;cursor:pointer;padding:0}
+.db-chips{display:flex;gap:8px;flex-wrap:wrap;padding:10px 20px 4px;background:#fff;border-top:1px solid #f1ece4}
+.db-chip{border:1px solid #dbeafe;background:#eff6ff;color:#1d4ed8;padding:5px 12px;border-radius:999px;font-size:12px;font-weight:700;cursor:pointer}
+.db-chip:hover{background:#dbeafe}
+.db-foot{padding:12px 18px 16px;background:#fff;display:flex;align-items:center;gap:10px}
+.db-input{flex:1;border:1.5px solid #dbe2ee;border-radius:999px;padding:11px 18px;font-size:14px;outline:none}
+.db-input:focus{border-color:#3b82f6;box-shadow:0 0 0 3px rgba(59,130,246,.12)}
+.db-mic-btn{width:44px;height:44px;border-radius:50%;border:none;background:#eff6ff;color:#2563eb;font-size:19px;cursor:pointer;display:grid;place-items:center;flex-shrink:0;transition:all .15s}
+.db-mic-btn.listening{background:#ef4444;color:#fff;animation:dbPulse 1s infinite}
+.db-call-btn{border:none;background:linear-gradient(135deg,#10b981,#059669);color:#fff;padding:8px 15px;border-radius:999px;font-size:12.5px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:5px}
+.db-call-btn.on{background:linear-gradient(135deg,#ef4444,#dc2626)}
+.db-send-btn{border:none;background:linear-gradient(135deg,#2563eb,#4f46e5);color:#fff;padding:10px 22px;border-radius:999px;font-size:14px;font-weight:800;cursor:pointer;flex-shrink:0}
+.db-call-banner{display:none;align-items:center;justify-content:center;gap:14px;padding:14px;background:linear-gradient(135deg,#eff6ff,#f5f3ff);border-bottom:1px solid #dbeafe;font-size:14px;font-weight:800;color:#1e40af}
+.db-call-banner.show{display:flex}
+</style>
+
+<div class="db-shell">
+  <div class="db-head">
+    <div class="db-brand">
+      <div class="db-orb" id="dbOrb">🎙</div>
+      <div>
+        <div style="font-size:16px;font-weight:900;color:#0f172a">知序小豆 · AI 语音学习伙伴</div>
+        <div style="font-size:12px;color:#64748b">像豆包一样自由聊天、实时语音通话、启发式辅导作业</div>
+      </div>
+    </div>
+    <div class="db-modes">
+      <a class="db-mode-btn {% if mode=='homework' %}active{% endif %}" href="{{ url_for('zhixu_ai_assistant', mode='homework') }}">📚 辅导作业</a>
+      <a class="db-mode-btn {% if mode=='chat' %}active{% endif %}" href="{{ url_for('zhixu_ai_assistant', mode='chat') }}">💬 暖心聊天</a>
+      <a class="db-mode-btn {% if mode=='teacher' %}active{% endif %}" href="{{ url_for('zhixu_ai_assistant', mode='teacher') }}">👩‍🏫 办公助手</a>
+      <button type="button" class="db-call-btn" id="dbCallBtn" onclick="dbToggleCall()">📞 实时语音通话</button>
+      <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill" onclick="dbClear()">🗑 清空</button>
+    </div>
+  </div>
+
+  <div class="db-call-banner" id="dbCallBanner">
+    <span>🟢 实时语音通话中 — 直接开口说话即可，小豆听完会自动语音回答你</span>
+    <button type="button" class="btn btn-danger btn-sm rounded-pill px-3" onclick="dbToggleCall()">挂断通话</button>
+  </div>
+
+  <div class="db-chat" id="dbChat">
+    {% if not history %}
+    <div class="db-msg assistant">
+      <div class="db-av">豆</div>
+      <div>
+        <div class="db-bubble">嗨！我是你的 AI 学习好伙伴「知序小豆」✨
+你可以直接打字，或者点右上角「📞 实时语音通话」和我语音聊作业、练英语口语、讲科普故事！</div>
+      </div>
+    </div>
+    {% endif %}
+    {% for m in history %}
+    <div class="db-msg {{ m.role }}">
+      <div class="db-av">{{ '我' if m.role=='user' else '豆' }}</div>
+      <div>
+        <div class="db-bubble">{{ m.content }}</div>
+        {% if m.role == 'assistant' %}
+        <div class="db-msg-tools">
+          <span>{{ m.created_at }}</span>
+          <button type="button" onclick="dbSpeak(this.closest('.db-msg').querySelector('.db-bubble').textContent)">🔊 朗读</button>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <div class="db-chips">
+    <button type="button" class="db-chip" onclick="dbQuick('鸡兔同笼问题怎么理解最简单？请一步步教我')">🧮 辅导数学题</button>
+    <button type="button" class="db-chip" onclick="dbQuick('帮我用简单的英语对话练习，先问我一个问题吧')">🔤 英语口语陪练</button>
+    <button type="button" class="db-chip" onclick="dbQuick('写一篇关于秋天校园的作文，先给我 3 个好开头')">✍️ 作文灵感指导</button>
+    <button type="button" class="db-chip" onclick="dbQuick('为什么天空是蓝色的？用小朋友能听懂的话讲讲')">🌍 趣味科普聊天</button>
+    <label class="ms-auto small fw-bold text-secondary d-flex align-items-center gap-1">
+      <input type="checkbox" id="dbAutoSpeak" checked> 🔊 自动语音播报
+    </label>
+  </div>
+
+  <div class="db-foot">
+    <button type="button" class="db-mic-btn" id="dbMicBtn" title="点击开始语音说话" onclick="dbToggleMic()">🎙</button>
+    <input id="dbInput" class="db-input" type="text" placeholder="输入作业题目、聊天内容，或点左侧麦克风直接说话…" onkeydown="if(event.key==='Enter')dbSend()">
+    <button type="button" class="db-send-btn" id="dbSendBtn" onclick="dbSend()">发送</button>
+  </div>
+</div>
+
+<script>
+const DB_MODE = {{ mode|tojson }};
+let dbCallMode = false;
+let dbRec = null;
+let dbListening = false;
+
+function dbCsrf(){
+  const m = document.querySelector('meta[name="csrf-token"]');
+  return m ? m.getAttribute('content') : '';
+}
+function dbScroll(){
+  const c = document.getElementById('dbChat');
+  c.scrollTop = c.scrollHeight;
+}
+dbScroll();
+
+function dbSpeak(text, onEnd){
+  try{
+    if(!('speechSynthesis' in window)){ if(onEnd) onEnd(); return; }
+    window.speechSynthesis.cancel();
+    const clean = String(text || '').replace(/[*#`>_~]/g, '');
+    const u = new SpeechSynthesisUtterance(clean);
+    u.lang = 'zh-CN';
+    u.rate = 1.02;
+    const orb = document.getElementById('dbOrb');
+    orb.classList.add('pulse');
+    u.onend = () => { orb.classList.remove('pulse'); if(onEnd) onEnd(); };
+    u.onerror = () => { orb.classList.remove('pulse'); if(onEnd) onEnd(); };
+    window.speechSynthesis.speak(u);
+  }catch(e){ if(onEnd) onEnd(); }
+}
+
+function dbAppend(role, text, timeStr){
+  const c = document.getElementById('dbChat');
+  const div = document.createElement('div');
+  div.className = 'db-msg ' + role;
+  const av = document.createElement('div');
+  av.className = 'db-av';
+  av.textContent = role === 'user' ? '我' : '豆';
+  const wrap = document.createElement('div');
+  const bub = document.createElement('div');
+  bub.className = 'db-bubble';
+  bub.textContent = text;
+  wrap.appendChild(bub);
+  if(role === 'assistant'){
+    const tools = document.createElement('div');
+    tools.className = 'db-msg-tools';
+    const sp = document.createElement('span'); sp.textContent = timeStr || '刚刚';
+    const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = '🔊 朗读';
+    btn.onclick = () => dbSpeak(text);
+    tools.appendChild(sp); tools.appendChild(btn);
+    wrap.appendChild(tools);
+  }
+  div.appendChild(av); div.appendChild(wrap);
+  c.appendChild(div);
+  dbScroll();
+  return bub;
+}
+
+function dbQuick(t){
+  document.getElementById('dbInput').value = t;
+  dbSend();
+}
+
+async function dbSend(overrideText){
+  const inp = document.getElementById('dbInput');
+  const text = (overrideText != null ? overrideText : inp.value).trim();
+  if(!text) return;
+  inp.value = '';
+  dbAppend('user', text);
+  const thinking = dbAppend('assistant', '思考中…');
+  document.getElementById('dbSendBtn').disabled = true;
+  try{
+    const resp = await fetch('/api/zhixu/ai-assistant/chat', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json', 'X-CSRFToken': dbCsrf()},
+      body: JSON.stringify({mode: DB_MODE, message: text})
+    });
+    const d = await resp.json();
+    if(!d.ok){
+      thinking.textContent = '⚠ ' + (d.error || '暂时无法回复');
+      return;
+    }
+    thinking.textContent = d.reply;
+    dbScroll();
+    const shouldSpeak = dbCallMode || document.getElementById('dbAutoSpeak').checked;
+    if(shouldSpeak){
+      dbSpeak(d.reply, () => {
+        if(dbCallMode) dbStartListen();
+      });
+    }
+  }catch(e){
+    thinking.textContent = '⚠ 网络异常，请稍后再试';
+  }finally{
+    document.getElementById('dbSendBtn').disabled = false;
+  }
+}
+
+function dbStartListen(){
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SR){
+    dbAppend('assistant', '当前浏览器暂不支持麦克风语音识别，建议使用 Edge / Chrome 或知序电脑端体验语音通话。');
+    dbCallMode = false;
+    document.getElementById('dbCallBanner').classList.remove('show');
+    return;
+  }
+  if(dbRec){ try{ dbRec.abort(); }catch(e){} }
+  dbRec = new SR();
+  dbRec.lang = 'zh-CN';
+  dbRec.interimResults = false;
+  dbRec.maxAlternatives = 1;
+  dbListening = true;
+  document.getElementById('dbMicBtn').classList.add('listening');
+  document.getElementById('dbOrb').classList.add('pulse');
+  dbRec.onresult = (e) => {
+    const transcript = (e.results && e.results[0] && e.results[0][0] && e.results[0][0].transcript) || '';
+    dbStopListen();
+    if(transcript.trim()) dbSend(transcript.trim());
+    else if(dbCallMode) dbStartListen();
+  };
+  dbRec.onerror = () => { dbStopListen(); };
+  dbRec.onend = () => { dbStopListen(); };
+  try{ dbRec.start(); }catch(e){ dbStopListen(); }
+}
+
+function dbStopListen(){
+  dbListening = false;
+  document.getElementById('dbMicBtn').classList.remove('listening');
+  document.getElementById('dbOrb').classList.remove('pulse');
+  if(dbRec){ try{ dbRec.stop(); }catch(e){} }
+}
+
+function dbToggleMic(){
+  if(dbListening) dbStopListen();
+  else dbStartListen();
+}
+
+function dbToggleCall(){
+  dbCallMode = !dbCallMode;
+  const btn = document.getElementById('dbCallBtn');
+  const ban = document.getElementById('dbCallBanner');
+  btn.classList.toggle('on', dbCallMode);
+  btn.textContent = dbCallMode ? '🔴 结束语音通话' : '📞 实时语音通话';
+  ban.classList.toggle('show', dbCallMode);
+  if(dbCallMode){
+    dbSpeak('你好呀，我是知序小豆，请直接说话吧！', () => { if(dbCallMode) dbStartListen(); });
+  }else{
+    dbStopListen();
+    try{ window.speechSynthesis.cancel(); }catch(e){}
+  }
+}
+
+async function dbClear(){
+  await fetch('/api/zhixu/ai-assistant/clear', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json', 'X-CSRFToken': dbCsrf()},
+    body: JSON.stringify({mode: DB_MODE})
+  });
+  location.reload();
+}
+</script>
+{% endblock %}

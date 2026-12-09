@@ -19949,6 +19949,516 @@ def zhixu_ai_apps_history_delete():
     return jsonify({'ok': True})
 
 
+# ═══════ CRM 级租户授权管理 + 可编辑邮箱通知模板 + 豆包风格语音学习助手 ═══════
+_DEFAULT_EMAIL_TEMPLATES = [
+    {
+        'code': 'account_opened',
+        'name': '开通账号通知邮件',
+        'subject': '【{{brand}}】您的专属账号已开通',
+        'variables_hint': '{{brand}} {{username}} {{password}} {{role_name}} {{login_url}}',
+        'body_html': (
+            '<div style="font-family:Microsoft YaHei,sans-serif;max-width:600px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:14px">'
+            '<h2 style="color:#2563eb;margin-top:0">欢迎使用 {{brand}}</h2>'
+            '<p>您好，管理员已为您开通系统账号：</p>'
+            '<ul><li><strong>登录账号：</strong>{{username}}</li>'
+            '<li><strong>初始密码：</strong>{{password}}</li>'
+            '<li><strong>账号角色：</strong>{{role_name}}</li></ul>'
+            '<p><a href="{{login_url}}" style="display:inline-block;padding:10px 22px;background:#2563eb;color:#fff;border-radius:8px;text-decoration:none;font-weight:bold">立即登录系统</a></p>'
+            '<p style="color:#64748b;font-size:12px">首次登录后请及时修改密码，祝您使用愉快！</p></div>'
+        ),
+    },
+    {
+        'code': 'tenant_opened',
+        'name': '开通租户 / 学校授权邮件',
+        'subject': '【{{brand}}】租户「{{tenant_name}}」授权已正式开通',
+        'variables_hint': '{{brand}} {{tenant_name}} {{plan_name}} {{expire_at}} {{modules}} {{contact_name}} {{login_url}}',
+        'body_html': (
+            '<div style="font-family:Microsoft YaHei,sans-serif;max-width:600px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:14px">'
+            '<h2 style="color:#0f9d7a;margin-top:0">🎉 租户授权开通成功</h2>'
+            '<p>尊敬的 {{contact_name}}，您好：</p>'
+            '<p>贵校/机构 <strong>{{tenant_name}}</strong> 已完成 {{brand}} 租户授权开通：</p>'
+            '<ul><li><strong>授权套餐：</strong>{{plan_name}}</li>'
+            '<li><strong>已开通模块：</strong>{{modules}}</li>'
+            '<li><strong>授权有效期至：</strong>{{expire_at}}</li></ul>'
+            '<p><a href="{{login_url}}" style="display:inline-block;padding:10px 22px;background:#0f9d7a;color:#fff;border-radius:8px;text-decoration:none;font-weight:bold">进入管理门户</a></p></div>'
+        ),
+    },
+    {
+        'code': 'tenant_updated',
+        'name': '租户续期 / 权限变更通知邮件',
+        'subject': '【{{brand}}】租户「{{tenant_name}}」授权与权限已更新',
+        'variables_hint': '{{brand}} {{tenant_name}} {{plan_name}} {{expire_at}} {{modules}} {{contact_name}} {{login_url}}',
+        'body_html': (
+            '<div style="font-family:Microsoft YaHei,sans-serif;max-width:600px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:14px">'
+            '<h2 style="color:#2563eb;margin-top:0">租户授权配置已更新</h2>'
+            '<p>尊敬的 {{contact_name}}：</p>'
+            '<p>租户 <strong>{{tenant_name}}</strong> 的最新授权信息如下：</p>'
+            '<ul><li><strong>套餐版本：</strong>{{plan_name}}</li>'
+            '<li><strong>授权模块：</strong>{{modules}}</li>'
+            '<li><strong>有效期至：</strong>{{expire_at}}</li></ul>'
+            '<p><a href="{{login_url}}">点击登录查看详情</a></p></div>'
+        ),
+    },
+    {
+        'code': 'password_reset',
+        'name': '密码重置通知邮件',
+        'subject': '【{{brand}}】账号密码已重置通知',
+        'variables_hint': '{{brand}} {{username}} {{password}} {{login_url}}',
+        'body_html': (
+            '<div style="font-family:Microsoft YaHei,sans-serif;max-width:600px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:14px">'
+            '<h2 style="color:#f59e0b;margin-top:0">账号密码已重置</h2>'
+            '<p>账号 <strong>{{username}}</strong> 的密码已由管理员重置为：<code>{{password}}</code></p>'
+            '<p>请尽快前往 <a href="{{login_url}}">{{login_url}}</a> 登录并修改为个人密码。</p></div>'
+        ),
+    },
+    {
+        'code': 'homework_notice',
+        'name': '学习与作业打卡提醒邮件',
+        'subject': '【{{brand}}】今日学习任务与作业提醒',
+        'variables_hint': '{{brand}} {{student_name}} {{task_title}} {{login_url}}',
+        'body_html': (
+            '<div style="font-family:Microsoft YaHei,sans-serif;max-width:600px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:14px">'
+            '<h2 style="color:#6366f1;margin-top:0">📚 今日学习打卡提醒</h2>'
+            '<p>{{student_name}} 同学/家长您好，今日学习任务：<strong>{{task_title}}</strong>。</p>'
+            '<p>完成后即可领取宠物成长经验，快打开知序 AI 开始学习吧！</p></div>'
+        ),
+    },
+]
+
+_TENANT_MODULE_CATALOG = [
+    ('ai_apps', 'AI 教师应用广场（370+）'),
+    ('class_pets', '班级宠物中心'),
+    ('teacher_workbench', '教师工作台（备课/出题/题库）'),
+    ('grading', 'AI 智能阅卷'),
+    ('learning_lock', '电脑锁屏学习与家庭打卡'),
+    ('voice_assistant', 'AI 语音对话学习助手'),
+]
+
+
+def _ensure_default_email_templates():
+    existing = {t.code for t in ZhixuEmailTemplate.query.all()}
+    added = False
+    for item in _DEFAULT_EMAIL_TEMPLATES:
+        if item['code'] not in existing:
+            db.session.add(ZhixuEmailTemplate(
+                code=item['code'],
+                name=item['name'],
+                subject=item['subject'],
+                body_html=item['body_html'],
+                variables_hint=item['variables_hint'],
+                enabled=True,
+            ))
+            added = True
+    if added:
+        db.session.commit()
+
+
+def _render_email_vars(text, variables):
+    import html as _html
+    out = str(text or '')
+    for k, v in (variables or {}).items():
+        out = out.replace('{{' + str(k) + '}}', _html.escape(str(v or '')))
+    return out
+
+
+def _send_template_email(code, to_email, variables=None, operator_id=None):
+    _ensure_default_email_templates()
+    to_email = (to_email or '').strip()
+    if not to_email or '@' not in to_email:
+        return False, '收件人邮箱格式无效'
+    tpl = ZhixuEmailTemplate.query.filter_by(code=code).first()
+    if not tpl:
+        return False, f'邮件模板 {code} 不存在'
+    if not tpl.enabled:
+        return False, f'邮件模板「{tpl.name}」已停用'
+
+    vars_map = dict(variables or {})
+    vars_map.setdefault('brand', get_brand())
+    vars_map.setdefault('login_url', request.host_url.rstrip('/') + '/login')
+    subject = _render_email_vars(tpl.subject, vars_map)
+    body_html = _render_email_vars(tpl.body_html, vars_map)
+
+    host = (get_setting('smtp_host', '') or '').strip()
+    if not host:
+        log = ZhixuEmailLog(template_code=code, to_email=to_email, subject=subject,
+                            status='failed', error_msg='未配置 SMTP 服务器', operator_id=operator_id)
+        db.session.add(log)
+        db.session.commit()
+        return False, '尚未在「系统设置」配置 SMTP 服务器地址'
+
+    try:
+        port = max(1, min(65535, int((get_setting('smtp_port', '465') or '465').strip())))
+    except ValueError:
+        port = 465
+    security = (get_setting('smtp_security', 'ssl') or 'ssl').strip().lower()
+    username = (get_setting('smtp_username', '') or '').strip()
+    password = get_setting('smtp_password', '') or ''
+    from_email = (get_setting('smtp_from_email', '') or username or '').strip()
+    from_name = (get_setting('smtp_from_name', '') or get_brand()).strip()
+    if not from_email:
+        return False, '未配置发件人邮箱'
+
+    import smtplib
+    from email.message import EmailMessage
+    msg = EmailMessage()
+    msg['Subject'] = subject
+    msg['From'] = f'{from_name} <{from_email}>'
+    msg['To'] = to_email
+    msg.set_content(re.sub(r'<[^>]+>', '', body_html))
+    msg.add_alternative(body_html, subtype='html')
+
+    try:
+        if security == 'ssl':
+            with smtplib.SMTP_SSL(host, port, timeout=10) as client:
+                if username and password:
+                    client.login(username, password)
+                client.send_message(msg)
+        else:
+            with smtplib.SMTP(host, port, timeout=10) as client:
+                client.ehlo()
+                if security == 'starttls':
+                    client.starttls()
+                    client.ehlo()
+                if username and password:
+                    client.login(username, password)
+                client.send_message(msg)
+        db.session.add(ZhixuEmailLog(
+            template_code=code, to_email=to_email, subject=subject,
+            status='sent', error_msg='', operator_id=operator_id,
+        ))
+        db.session.commit()
+        return True, '邮件发送成功'
+    except Exception as exc:
+        err = str(exc)[:300]
+        db.session.add(ZhixuEmailLog(
+            template_code=code, to_email=to_email, subject=subject,
+            status='failed', error_msg=err, operator_id=operator_id,
+        ))
+        db.session.commit()
+        return False, err
+
+
+def _all_perm_templates():
+    import lq_sys as _sys
+    return list(getattr(_sys, 'BUILTIN_PERM_TEMPLATES', [])) + list(_sys._load_custom_perm_templates())
+
+
+@app.route('/admin/tenants', methods=['GET', 'POST'])
+@login_required
+def admin_tenant_center():
+    if getattr(current_user, 'role', '') != 'admin':
+        abort(403)
+    _ensure_default_email_templates()
+    templates_list = _all_perm_templates()
+    tpl_map = {t['id']: t for t in templates_list}
+    mod_name_map = dict(_TENANT_MODULE_CATALOG)
+
+    if request.method == 'POST':
+        act = (request.form.get('action') or '').strip()
+        if act == 'create_tenant':
+            name = (request.form.get('name') or '').strip()[:120]
+            plan_name = (request.form.get('plan_name') or '标准校园版').strip()[:60]
+            template_id = (request.form.get('template_id') or 'builtin_homeroom').strip()[:64]
+            modules = [m for m in request.form.getlist('modules') if m in mod_name_map]
+            if not modules:
+                modules = [k for k, _ in _TENANT_MODULE_CATALOG]
+            max_teachers = max(1, min(5000, int(request.form.get('max_teachers') or 50)))
+            max_students = max(1, min(100000, int(request.form.get('max_students') or 1000)))
+            expire_str = (request.form.get('expire_at') or '').strip()
+            expire_dt = None
+            if expire_str:
+                try:
+                    expire_dt = datetime.strptime(expire_str[:10], '%Y-%m-%d')
+                except ValueError:
+                    expire_dt = None
+            contact_name = (request.form.get('contact_name') or '').strip()[:80]
+            contact_email = (request.form.get('contact_email') or '').strip()[:160]
+            notes = (request.form.get('notes') or '').strip()[:500]
+            send_mail = request.form.get('send_mail') == '1'
+
+            if not name:
+                flash('请填写租户 / 学校名称', 'warning')
+                return redirect(url_for('admin_tenant_center'))
+
+            import secrets as _sec
+            code = 'ZX' + _sec.token_hex(4).upper()
+            school = ZhixuSchool(name=name, code=code, status='active', created_by_id=current_user.id)
+            db.session.add(school)
+            db.session.flush()
+            lic = ZhixuTenantLicense(
+                school_id=school.id, plan_name=plan_name, template_id=template_id,
+                modules_json=json.dumps(modules, ensure_ascii=False),
+                max_teachers=max_teachers, max_students=max_students,
+                expire_at=expire_dt, contact_name=contact_name, contact_email=contact_email,
+                status='active', notes=notes,
+            )
+            db.session.add(lic)
+            db.session.commit()
+            msg = f'租户「{name}」已创建（编码 {code}）'
+            if send_mail and contact_email:
+                ok, emsg = _send_template_email('tenant_opened', contact_email, {
+                    'tenant_name': name,
+                    'plan_name': plan_name,
+                    'expire_at': expire_dt.strftime('%Y-%m-%d') if expire_dt else '长期有效',
+                    'modules': '、'.join(mod_name_map.get(m, m) for m in modules),
+                    'contact_name': contact_name or '负责人',
+                }, operator_id=current_user.id)
+                msg += ('，通知邮件已发送' if ok else f'，但邮件发送失败：{emsg}')
+            flash(msg, 'success')
+            return redirect(url_for('admin_tenant_center'))
+
+        if act == 'save_license':
+            sid = int(request.form.get('school_id') or 0)
+            school = ZhixuSchool.query.get(sid)
+            if not school:
+                flash('租户不存在', 'danger')
+                return redirect(url_for('admin_tenant_center'))
+            lic = ZhixuTenantLicense.query.filter_by(school_id=school.id).first()
+            if not lic:
+                lic = ZhixuTenantLicense(school_id=school.id)
+                db.session.add(lic)
+            lic.plan_name = (request.form.get('plan_name') or '标准校园版').strip()[:60]
+            lic.template_id = (request.form.get('template_id') or 'builtin_homeroom').strip()[:64]
+            modules = [m for m in request.form.getlist('modules') if m in mod_name_map]
+            lic.modules_json = json.dumps(modules, ensure_ascii=False)
+            lic.max_teachers = max(1, min(5000, int(request.form.get('max_teachers') or 50)))
+            lic.max_students = max(1, min(100000, int(request.form.get('max_students') or 1000)))
+            lic.status = (request.form.get('status') or 'active').strip()[:20]
+            school.status = 'active' if lic.status == 'active' else 'suspended'
+            lic.contact_name = (request.form.get('contact_name') or '').strip()[:80]
+            lic.contact_email = (request.form.get('contact_email') or '').strip()[:160]
+            lic.notes = (request.form.get('notes') or '').strip()[:500]
+            expire_str = (request.form.get('expire_at') or '').strip()
+            if expire_str:
+                try:
+                    lic.expire_at = datetime.strptime(expire_str[:10], '%Y-%m-%d')
+                except ValueError:
+                    pass
+            else:
+                lic.expire_at = None
+            lic.updated_at = get_local_now()
+
+            applied_cnt = 0
+            if request.form.get('apply_template_to_members') == '1' and lic.template_id in tpl_map:
+                tpl = tpl_map[lic.template_id]
+                perms_csv = ','.join(tpl.get('permissions') or [])
+                mems = ZhixuSchoolMembership.query.filter_by(school_id=school.id, status='active').all()
+                for m in mems:
+                    if m.user and m.user.role != 'admin':
+                        m.user.permissions = perms_csv
+                        applied_cnt += 1
+            db.session.commit()
+
+            msg = f'租户「{school.name}」授权已保存'
+            if applied_cnt:
+                msg += f'，并已将权限模板批量同步至 {applied_cnt} 名成员'
+            if request.form.get('send_mail') == '1' and lic.contact_email:
+                ok, emsg = _send_template_email('tenant_updated', lic.contact_email, {
+                    'tenant_name': school.name,
+                    'plan_name': lic.plan_name,
+                    'expire_at': lic.expire_at.strftime('%Y-%m-%d') if lic.expire_at else '长期有效',
+                    'modules': '、'.join(mod_name_map.get(m, m) for m in modules),
+                    'contact_name': lic.contact_name or '负责人',
+                }, operator_id=current_user.id)
+                msg += ('，变更通知邮件已发送' if ok else f'，邮件发送失败：{emsg}')
+            flash(msg, 'success')
+            return redirect(url_for('admin_tenant_center'))
+
+        if act == 'send_account_mail':
+            uid = int(request.form.get('user_id') or 0)
+            to_email = (request.form.get('to_email') or '').strip()
+            init_pwd = (request.form.get('init_password') or '请使用已设置的登录密码').strip()
+            u = User.query.get(uid)
+            if not u:
+                flash('账号不存在', 'danger')
+                return redirect(url_for('admin_tenant_center'))
+            if to_email and not u.email:
+                u.email = to_email
+                db.session.commit()
+            target_email = to_email or u.email
+            ok, emsg = _send_template_email('account_opened', target_email, {
+                'username': u.username,
+                'password': init_pwd,
+                'role_name': u.role,
+            }, operator_id=current_user.id)
+            flash('开通账号邮件已发送至 ' + target_email if ok else '发送失败：' + emsg, 'success' if ok else 'danger')
+            return redirect(url_for('admin_tenant_center'))
+
+    schools = ZhixuSchool.query.order_by(ZhixuSchool.id.desc()).all()
+    lic_map = {l.school_id: l for l in ZhixuTenantLicense.query.all()}
+    tenant_rows = []
+    for s in schools:
+        lic = lic_map.get(s.id)
+        try:
+            mods = json.loads(lic.modules_json) if lic and lic.modules_json else [k for k, _ in _TENANT_MODULE_CATALOG]
+        except Exception:
+            mods = [k for k, _ in _TENANT_MODULE_CATALOG]
+        t_cnt = ZhixuSchoolMembership.query.filter_by(school_id=s.id, status='active').count()
+        stu_cnt = ZhixuSchoolStudent.query.filter_by(school_id=s.id).count()
+        tenant_rows.append({'school': s, 'lic': lic, 'modules': mods, 'teacher_cnt': t_cnt, 'student_cnt': stu_cnt})
+
+    users_list = User.query.order_by(User.id.desc()).limit(200).all()
+    return render_template(
+        'zhixu/admin_tenants.html',
+        tenant_rows=tenant_rows,
+        module_catalog=_TENANT_MODULE_CATALOG,
+        perm_templates=templates_list,
+        users_list=users_list,
+        smtp_ready=bool((get_setting('smtp_host', '') or '').strip()),
+    )
+
+
+@app.route('/admin/email-templates', methods=['GET', 'POST'])
+@login_required
+def admin_email_templates():
+    if getattr(current_user, 'role', '') != 'admin':
+        abort(403)
+    _ensure_default_email_templates()
+
+    if request.method == 'POST':
+        act = (request.form.get('action') or '').strip()
+        if act == 'save_template':
+            tid = int(request.form.get('id') or 0)
+            tpl = ZhixuEmailTemplate.query.get(tid)
+            if tpl:
+                tpl.name = (request.form.get('name') or tpl.name).strip()[:100]
+                tpl.subject = (request.form.get('subject') or tpl.subject).strip()[:200]
+                tpl.body_html = request.form.get('body_html') or tpl.body_html
+                tpl.enabled = request.form.get('enabled') == '1'
+                tpl.updated_at = get_local_now()
+                db.session.commit()
+                flash(f'邮件模板「{tpl.name}」已保存', 'success')
+        elif act == 'create_template':
+            code = re.sub(r'[^a-z0-9_]+', '_', (request.form.get('code') or '').strip().lower())[:64]
+            name = (request.form.get('name') or '').strip()[:100]
+            subject = (request.form.get('subject') or '').strip()[:200]
+            body_html = (request.form.get('body_html') or '').strip()
+            if not code or not name or not subject:
+                flash('请完整填写模板编码、名称与邮件主题', 'warning')
+            elif ZhixuEmailTemplate.query.filter_by(code=code).first():
+                flash(f'模板编码 {code} 已存在', 'warning')
+            else:
+                db.session.add(ZhixuEmailTemplate(
+                    code=code, name=name, subject=subject,
+                    body_html=body_html or '<p>{{brand}} 系统通知</p>',
+                    variables_hint=(request.form.get('variables_hint') or '{{brand}} {{username}} {{login_url}}')[:255],
+                    enabled=True,
+                ))
+                db.session.commit()
+                flash(f'自定义邮件模板「{name}」已创建', 'success')
+        elif act == 'test_template':
+            code = (request.form.get('code') or '').strip()
+            to_email = (request.form.get('to_email') or '').strip()
+            ok, emsg = _send_template_email(code, to_email, {
+                'username': current_user.username,
+                'password': 'Zx2026(测试)',
+                'role_name': '学校管理员',
+                'tenant_name': '示范实验小学',
+                'plan_name': '旗舰校园版',
+                'expire_at': '2027-12-31',
+                'modules': 'AI 教师应用广场、班级宠物中心、AI 语音助手',
+                'contact_name': current_user.username,
+                'student_name': '林子涵',
+                'task_title': '三年级上册第三单元单词打卡',
+            }, operator_id=current_user.id)
+            flash('测试邮件已发送至 ' + to_email if ok else '测试发送失败：' + emsg, 'success' if ok else 'danger')
+        return redirect(url_for('admin_email_templates'))
+
+    tpls = ZhixuEmailTemplate.query.order_by(ZhixuEmailTemplate.id.asc()).all()
+    logs = ZhixuEmailLog.query.order_by(ZhixuEmailLog.id.desc()).limit(50).all()
+    return render_template(
+        'zhixu/admin_email_templates.html',
+        templates=tpls,
+        logs=logs,
+        smtp_host=get_setting('smtp_host', '') or '',
+        smtp_from=get_setting('smtp_from_email', '') or get_setting('smtp_username', '') or '',
+    )
+
+
+# ═══════ 豆包风格 · 知序 AI 语音与对话学习助手（全角色可用：学生做作业/聊天 + 教师/家长）═══════
+@app.route('/zhixu/ai-assistant')
+@login_required
+def zhixu_ai_assistant():
+    mode = (request.args.get('mode') or ('teacher' if getattr(current_user, 'role', '') in ('admin', 'teacher', 'user', 'school_admin') else 'homework')).strip()
+    if mode not in ('homework', 'chat', 'teacher'):
+        mode = 'homework'
+    msgs = ZhixuVoiceChatMessage.query.filter_by(
+        owner_id=current_user.id, mode=mode
+    ).order_by(ZhixuVoiceChatMessage.id.asc()).limit(80).all()
+    history = [{'id': m.id, 'role': m.role, 'content': m.content,
+                'created_at': m.created_at.strftime('%H:%M') if m.created_at else ''} for m in msgs]
+    return render_template('zhixu/ai_assistant.html', mode=mode, history=history)
+
+
+@app.route('/api/zhixu/ai-assistant/chat', methods=['POST'])
+@login_required
+def zhixu_ai_assistant_chat():
+    data = request.get_json(silent=True) or {}
+    mode = str(data.get('mode') or 'homework').strip()
+    if mode not in ('homework', 'chat', 'teacher'):
+        mode = 'homework'
+    text = str(data.get('message') or '').strip()
+    if not text:
+        return jsonify({'ok': False, 'error': '请输入内容或点击麦克风说话'}), 400
+
+    system_map = {
+        'homework': (
+            '你是「知序小豆」，一位温柔耐心、擅长启发引导的中小学 AI 作业辅导伙伴（类似豆包语音助手）。'
+            '当孩子问作业题时，用通俗易懂、鼓励夸奖的口吻分步讲解思路，引导孩子自己思考并算出答案，'
+            '回答简洁清晰、适合语音朗读，不要长篇大论。'
+        ),
+        'chat': (
+            '你是「知序小豆」，孩子的暖心 AI 聊天好朋友（类似豆包语音助手）。'
+            '可以陪孩子聊天解闷、讲科普百科、英语口语对话、成语接龙或睡前故事。'
+            '语气活泼温暖、积极向上、内容严格符合儿童安全规范，回答自然简短适合直接语音朗读。'
+        ),
+        'teacher': (
+            '你是「知序小豆」AI 语音办公助手，服务教师与家长。回答高效简洁、条理清晰、适合语音播报与快速查阅。'
+        ),
+    }
+
+    recent = ZhixuVoiceChatMessage.query.filter_by(
+        owner_id=current_user.id, mode=mode
+    ).order_by(ZhixuVoiceChatMessage.id.desc()).limit(10).all()
+    recent.reverse()
+    messages = [{'role': m.role, 'content': m.content} for m in recent]
+    messages.append({'role': 'user', 'content': text[:3000]})
+
+    ok, reply = _ai_call(
+        messages,
+        system=system_map[mode],
+        max_tokens=1200,
+        source='zhixu_voice_assistant',
+        user_input=text[:200],
+    )
+    if not ok:
+        err_s = str(reply or '')
+        if any(k in err_s for k in ('未配置', '没有配置', 'API Key', 'api_key', '未设置')):
+            reply = (
+                f'我听到啦！你说的是：「{text[:80]}」。\n\n'
+                '现在系统还没有配置在线大模型 API Key，管理员在「系统设置 → AI 设置」填好 API Key 后，'
+                '我就能像豆包一样实时陪你语音聊天、讲作业题啦！'
+            )
+        else:
+            return jsonify({'ok': False, 'error': err_s or '对话暂时不可用'}), 502
+
+    now = get_local_now()
+    db.session.add(ZhixuVoiceChatMessage(owner_id=current_user.id, mode=mode, role='user', content=text[:3000], created_at=now))
+    db.session.add(ZhixuVoiceChatMessage(owner_id=current_user.id, mode=mode, role='assistant', content=reply, created_at=now))
+    db.session.commit()
+    return jsonify({'ok': True, 'reply': reply, 'time': now.strftime('%H:%M')})
+
+
+@app.route('/api/zhixu/ai-assistant/clear', methods=['POST'])
+@login_required
+def zhixu_ai_assistant_clear():
+    data = request.get_json(silent=True) or {}
+    mode = str(data.get('mode') or 'homework').strip()
+    ZhixuVoiceChatMessage.query.filter_by(owner_id=current_user.id, mode=mode).delete()
+    db.session.commit()
+    return jsonify({'ok': True})
+
+
 # 知序 AI 桌面客户端：官网内下载入口。仅展示实际已发布的安装文件。
 @app.route('/zhixu/downloads')
 def zhixu_downloads():

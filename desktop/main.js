@@ -166,6 +166,14 @@ function buildDesktopMenu(baseUrl) {
       ]
     },
     {
+      label: 'AI 语音助手（小豆）',
+      submenu: [
+        { label: '📚 作业辅导与语音通话', click: () => openInApp('/zhixu/ai-assistant?mode=homework') },
+        { label: '💬 暖心聊天与口语陪练', click: () => openInApp('/zhixu/ai-assistant?mode=chat') },
+        { label: '👩‍🏫 教师语音办公助手', click: () => openInApp('/zhixu/ai-assistant?mode=teacher') }
+      ]
+    },
+    {
       label: 'AI 教师应用广场',
       submenu: [
         { label: '🚀 所有应用（370+）', click: () => openInApp('/zhixu/ai-apps') },

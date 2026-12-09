@@ -1,0 +1,107 @@
+{% extends 'base.html' %}
+{% block title %}邮箱通知模板 · {{ brand }}{% endblock %}
+{% block page_title %}邮箱通知与可编辑模板{% endblock %}
+{% block content %}
+<style>
+.em-wrap{max-width:1320px;margin:0 auto;padding:10px 8px 40px}
+.em-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;background:#fff;border:1px solid #e7e0d6;border-radius:18px;padding:18px 22px;margin-bottom:18px}
+.em-card{background:#fff;border:1px solid #e7e0d6;border-radius:16px;padding:18px 20px;margin-bottom:16px;box-shadow:0 3px 12px rgba(120,100,70,.03)}
+.em-vars{display:inline-block;padding:3px 10px;border-radius:8px;background:#eff6ff;color:#1d4ed8;font-size:12px;font-family:monospace}
+</style>
+
+<div class="em-wrap">
+  <div class="em-head">
+    <div>
+      <h3 class="mb-1 fw-bold fs-5">✉ 邮箱通知与可编辑模板中心</h3>
+      <div class="small text-muted">
+        当前 SMTP 服务器：<strong>{{ smtp_host or '尚未配置' }}</strong>
+        {% if smtp_from %} · 发件人：<code>{{ smtp_from }}</code>{% endif %}
+      </div>
+    </div>
+    <div class="d-flex gap-2">
+      <a class="btn btn-outline-primary btn-sm rounded-pill px-3" href="{{ url_for('admin_tenant_center') }}">🏢 租户授权管理</a>
+      <a class="btn btn-primary btn-sm rounded-pill px-3" href="{{ url_for('sys_settings') }}">⚙ 配置 SMTP 发件服务器</a>
+    </div>
+  </div>
+
+  <!-- 现有模板编辑列表 -->
+  {% for t in templates %}
+  <div class="em-card">
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="save_template">
+      <input type="hidden" name="id" value="{{ t.id }}">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+        <div>
+          <strong class="fs-6">{{ t.name }}</strong>
+          <span class="badge bg-light text-dark border ms-1">{{ t.code }}</span>
+          <label class="ms-3 small fw-bold"><input type="checkbox" name="enabled" value="1" {% if t.enabled %}checked{% endif %}> 启用此模板</label>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm rounded-pill px-3 fw-bold">💾 保存模板</button>
+      </div>
+      <div class="row g-2 mb-2">
+        <div class="col-md-4"><label class="small text-muted fw-bold">模板名称</label><input name="name" value="{{ t.name }}" class="form-control form-control-sm"></div>
+        <div class="col-md-8"><label class="small text-muted fw-bold">邮件主题（支持变量）</label><input name="subject" value="{{ t.subject }}" class="form-control form-control-sm"></div>
+      </div>
+      <div class="mb-2">
+        <div class="d-flex justify-content-between align-items-center mb-1 flex-wrap gap-1">
+          <label class="small text-muted fw-bold">邮件正文（HTML 格式，支持占位变量）</label>
+          <span class="em-vars">可用变量：{{ t.variables_hint }}</span>
+        </div>
+        <textarea name="body_html" rows="5" class="form-control form-control-sm font-monospace">{{ t.body_html }}</textarea>
+      </div>
+    </form>
+    <form method="post" class="d-flex gap-2 align-items-center mt-2 pt-2 border-top">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="test_template">
+      <input type="hidden" name="code" value="{{ t.code }}">
+      <input type="email" name="to_email" required class="form-control form-control-sm" style="max-width:280px" placeholder="输入测试收件邮箱…">
+      <button type="submit" class="btn btn-outline-success btn-sm rounded-pill px-3">📤 发送测试邮件</button>
+    </form>
+  </div>
+  {% endfor %}
+
+  <!-- 新增自定义模板 -->
+  <div class="em-card">
+    <h5 class="fw-bold fs-6 mb-3">➕ 新增自定义邮件通知模板</h5>
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="create_template">
+      <div class="row g-2 mb-2">
+        <div class="col-md-3"><label class="small fw-bold">模板编码（英文）*</label><input name="code" required class="form-control form-control-sm" placeholder="例如：exam_report"></div>
+        <div class="col-md-4"><label class="small fw-bold">模板名称 *</label><input name="name" required class="form-control form-control-sm" placeholder="例如：期中成绩单推送邮件"></div>
+        <div class="col-md-5"><label class="small fw-bold">邮件主题 *</label><input name="subject" required class="form-control form-control-sm" placeholder="【{{ '{{brand}}' }}】您的成绩单已发布"></div>
+      </div>
+      <div class="mb-2">
+        <label class="small fw-bold">正文 HTML</label>
+        <textarea name="body_html" rows="3" class="form-control form-control-sm" placeholder="<p>您好，{{ '{{username}}' }}...</p>"></textarea>
+      </div>
+      <button type="submit" class="btn btn-success btn-sm rounded-pill px-4 fw-bold">创建模板</button>
+    </form>
+  </div>
+
+  <!-- 发送日志 -->
+  <div class="em-card">
+    <h5 class="fw-bold fs-6 mb-3">📜 最近邮件发送日志（最近 50 条）</h5>
+    <div class="table-responsive">
+      <table class="table table-sm align-middle small mb-0">
+        <thead><tr><th>时间</th><th>模板</th><th>收件人</th><th>主题</th><th>状态</th><th>说明</th></tr></thead>
+        <tbody>
+          {% for l in logs %}
+          <tr>
+            <td>{{ l.created_at.strftime('%Y-%m-%d %H:%M') if l.created_at else '' }}</td>
+            <td><code>{{ l.template_code }}</code></td>
+            <td>{{ l.to_email }}</td>
+            <td>{{ l.subject }}</td>
+            <td>{% if l.status == 'sent' %}<span class="badge bg-success">成功</span>{% else %}<span class="badge bg-danger">失败</span>{% endif %}</td>
+            <td class="text-muted">{{ l.error_msg[:80] }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6" class="text-center text-muted py-3">暂无发送记录</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

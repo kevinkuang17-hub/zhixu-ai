@@ -1507,6 +1507,62 @@ class ZhixuAiAppHistory(db.Model):
     created_at = db.Column(db.DateTime, default=local_now, index=True)
 
 
+class ZhixuTenantLicense(db.Model):
+    """CRM-grade tenant (school) authorization, module quota, expiry, and permission template binding."""
+    __tablename__ = 'zhixu_tenant_license'
+    id = db.Column(db.Integer, primary_key=True)
+    school_id = db.Column(db.Integer, db.ForeignKey('zhixu_school.id'), nullable=False, unique=True, index=True)
+    plan_name = db.Column(db.String(60), default='标准校园版', nullable=False)
+    template_id = db.Column(db.String(64), default='builtin_homeroom', nullable=False)
+    modules_json = db.Column(db.Text, default='["ai_apps","class_pets","teacher_workbench","grading","learning_lock","voice_assistant"]', nullable=False)
+    max_teachers = db.Column(db.Integer, default=50, nullable=False)
+    max_students = db.Column(db.Integer, default=1000, nullable=False)
+    expire_at = db.Column(db.DateTime, nullable=True)
+    contact_name = db.Column(db.String(80), default='', nullable=False)
+    contact_email = db.Column(db.String(160), default='', nullable=False)
+    status = db.Column(db.String(20), default='active', nullable=False, index=True)
+    notes = db.Column(db.Text, default='', nullable=False)
+    created_at = db.Column(db.DateTime, default=local_now)
+    updated_at = db.Column(db.DateTime, default=local_now)
+
+
+class ZhixuEmailTemplate(db.Model):
+    """Admin-editable email notification templates (account opened, tenant opened, password reset, etc.)."""
+    __tablename__ = 'zhixu_email_template'
+    id = db.Column(db.Integer, primary_key=True)
+    code = db.Column(db.String(64), unique=True, nullable=False, index=True)
+    name = db.Column(db.String(100), nullable=False)
+    subject = db.Column(db.String(200), nullable=False)
+    body_html = db.Column(db.Text, nullable=False)
+    variables_hint = db.Column(db.String(255), default='', nullable=False)
+    enabled = db.Column(db.Boolean, default=True, nullable=False)
+    updated_at = db.Column(db.DateTime, default=local_now)
+
+
+class ZhixuEmailLog(db.Model):
+    """Audit log of sent notification emails."""
+    __tablename__ = 'zhixu_email_log'
+    id = db.Column(db.Integer, primary_key=True)
+    template_code = db.Column(db.String(64), default='', nullable=False, index=True)
+    to_email = db.Column(db.String(160), default='', nullable=False, index=True)
+    subject = db.Column(db.String(200), default='', nullable=False)
+    status = db.Column(db.String(20), default='sent', nullable=False)
+    error_msg = db.Column(db.Text, default='', nullable=False)
+    operator_id = db.Column(db.Integer, nullable=True)
+    created_at = db.Column(db.DateTime, default=local_now, index=True)
+
+
+class ZhixuVoiceChatMessage(db.Model):
+    """Doubao-style AI voice & text learning companion messages, isolated per user."""
+    __tablename__ = 'zhixu_voice_chat_message'
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, nullable=False, index=True)
+    mode = db.Column(db.String(24), default='homework', nullable=False, index=True)
+    role = db.Column(db.String(16), default='user', nullable=False)
+    content = db.Column(db.Text, default='', nullable=False)
+    created_at = db.Column(db.DateTime, default=local_now, index=True)
+
+
 # ═══════ 知序 AI · 教师教案库 ═══════
 class TeacherLessonPlan(db.Model):
     """Teacher-owned lesson plan content and review status, persisted in MySQL."""

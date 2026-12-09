@@ -489,5 +489,13 @@ function lqTheme(k) {
   });
 })();
 </script>
+{% if current_user.is_authenticated and request.endpoint != 'zhixu_ai_assistant' %}
+<!-- 全局悬浮豆包风格语音学习助手入口（Web 与 Windows 电脑端通用） -->
+<style>
+#zxDoubaoFab{position:fixed;right:20px;bottom:22px;z-index:1045;display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:999px;background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;font-size:13px;font-weight:800;text-decoration:none;box-shadow:0 8px 24px rgba(37,99,235,.32);transition:transform .16s}
+#zxDoubaoFab:hover{transform:translateY(-2px);color:#fff}
+</style>
+<a id="zxDoubaoFab" href="{{ url_for('zhixu_ai_assistant') }}" title="打开知序小豆 AI 语音对话学习助手">🎙 知序小豆</a>
+{% endif %}
 </body>
 </html>
