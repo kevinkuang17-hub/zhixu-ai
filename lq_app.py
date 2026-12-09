@@ -21328,6 +21328,91 @@ def zhixu_ai_assistant_clear():
     return jsonify({'ok': True})
 
 
+_TTS_CACHE_DIR = os.path.join(_HERE, 'static', 'avatars', 'tts_cache')
+_TTS_VOICE_MAP = {
+    'tangtang': ('zh-CN-XiaoyiNeural', '+6%', '+2Hz', 'female'),
+    'suqing':   ('zh-CN-XiaoxiaoNeural', '+0%', '+0Hz', 'female'),
+    'linxia':   ('zh-CN-XiaohanNeural', '-3%', '+0Hz', 'female'),
+    'xiaodou':  ('zh-CN-XiaoshuangNeural', '+4%', '+2Hz', 'female'),
+    'chloe':    ('zh-CN-XiaochenNeural', '+0%', '+0Hz', 'female'),
+    'luyan':    ('zh-CN-YunxiNeural', '+2%', '+0Hz', 'male'),
+    'chenxi':   ('zh-CN-YunjianNeural', '+4%', '+0Hz', 'male'),
+    'mobai':    ('zh-CN-YunyangNeural', '-4%', '-2Hz', 'male'),
+    'rabbit':   ('zh-CN-XiaoyiNeural', '+6%', '+4Hz', 'female'),
+    'cat':      ('zh-CN-XiaoxiaoNeural', '-2%', '+2Hz', 'female'),
+    'panda':    ('zh-CN-YunyangNeural', '-2%', '-2Hz', 'male'),
+    'corgi':    ('zh-CN-YunxiNeural', '+6%', '+2Hz', 'male'),
+    'pixiu':    ('zh-CN-YunjianNeural', '-4%', '-2Hz', 'male'),
+    'duck':     ('zh-CN-XiaoshuangNeural', '+8%', '+4Hz', 'female'),
+}
+
+
+@app.route('/api/zhixu/ai-assistant/tts', methods=['POST'])
+def zhixu_ai_assistant_tts():
+    owner_id, dev, rc, err = _resolve_assistant_actor()
+    if err:
+        return jsonify({'ok': False, 'error': err[0]}), err[1]
+    data = request.get_json(silent=True) or {}
+    raw_text = str(data.get('text') or '').strip()
+    clean_text = re.sub(r'[*#`>_~\[\]]+', '', raw_text).strip()[:420]
+    if not clean_text:
+        return jsonify({'ok': False, 'error': '空文本'}), 400
+    avatar_key = str(data.get('avatar_key') or data.get('avatar_id') or 'suqing').strip().lower()
+    if avatar_key.startswith('human_'):
+        avatar_key = avatar_key[6:]
+    voice_name, rate_str, pitch_str, gender = _TTS_VOICE_MAP.get(
+        avatar_key, ('zh-CN-XiaoxiaoNeural', '+0%', '+0Hz', 'female')
+    )
+    en_chars = len(re.findall(r'[A-Za-z]', clean_text))
+    if en_chars / max(1, len(clean_text)) > 0.45:
+        voice_name = 'en-US-GuyNeural' if gender == 'male' else 'en-US-JennyNeural'
+        rate_str, pitch_str = '+0%', '+0Hz'
+
+    os.makedirs(_TTS_CACHE_DIR, exist_ok=True)
+    cache_key = hashlib.sha1(f'{voice_name}|{rate_str}|{pitch_str}|{clean_text}'.encode('utf-8')).hexdigest()[:20]
+    fname = f'{cache_key}.mp3'
+    fpath = os.path.join(_TTS_CACHE_DIR, fname)
+    if os.path.isfile(fpath) and os.path.getsize(fpath) > 256:
+        return jsonify({'ok': True, 'audio_url': f'/static/avatars/tts_cache/{fname}', 'voice': voice_name, 'gender': gender, 'cached': True})
+
+    try:
+        import asyncio
+        import edge_tts
+
+        async def _synth():
+            comm = edge_tts.Communicate(clean_text, voice=voice_name, rate=rate_str, pitch=pitch_str)
+            await comm.save(fpath)
+
+        loop = asyncio.new_event_loop()
+        try:
+            loop.run_until_complete(_synth())
+        finally:
+            loop.close()
+        if os.path.isfile(fpath) and os.path.getsize(fpath) > 256:
+            try:
+                files = sorted(
+                    (os.path.join(_TTS_CACHE_DIR, f) for f in os.listdir(_TTS_CACHE_DIR) if f.endswith('.mp3')),
+                    key=os.path.getmtime,
+                    reverse=True,
+                )
+                for old_f in files[200:]:
+                    try:
+                        os.remove(old_f)
+                    except OSError:
+                        pass
+            except Exception:
+                pass
+            return jsonify({'ok': True, 'audio_url': f'/static/avatars/tts_cache/{fname}', 'voice': voice_name, 'gender': gender, 'cached': False})
+    except Exception as ex:
+        try:
+            if os.path.exists(fpath):
+                os.remove(fpath)
+        except OSError:
+            pass
+        app.logger.warning('edge_tts synth failed (%s): %s', voice_name, ex)
+    return jsonify({'ok': False, 'fallback': True, 'voice': voice_name, 'gender': gender})
+
+
 # ═══════ 真人数字人视频驱动（阿里百炼 EMO 真实口型说话 + Wan2.1 真实跳舞/手势，永久本地缓存秒播）═══════
 _AVATAR_VIDEO_DIR = os.path.join(_HERE, 'static', 'avatars', 'videos')
 _AVATAR_VIDEO_JOBS = {}

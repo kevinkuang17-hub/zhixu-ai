@@ -16,3 +16,4 @@ rapidocr-onnxruntime
 python-docx
 pytesseract
 reportlab
+edge-tts

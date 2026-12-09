@@ -12,10 +12,17 @@
 .db-stage.is-speaking .db-video-card{box-shadow:inset 0 0 0 4px rgba(59,130,246,.65)}
 .db-stage.mood-listening .db-video-card{box-shadow:inset 0 0 0 4px rgba(16,185,129,.7)}
 
-.db-base-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 15%;z-index:1;transition:transform 1.8s ease-in-out}
+.db-base-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 15%;z-index:1;transition:transform 1.2s ease-in-out}
 .db-stage.is-speaking .db-base-photo{transform:scale(1.03)}
 .db-stage.mood-happy .db-base-photo{animation:dbLensZoom 5.6s ease-in-out infinite}
+.db-stage.is-dancing .db-video-card{box-shadow:inset 0 0 0 4px rgba(245,158,11,.85),inset 0 0 48px rgba(236,72,153,.35)}
+.db-stage.is-dancing .db-base-photo{animation:dbDanceGroove .72s ease-in-out infinite !important;transform-origin:50% 78%}
+.db-stage.is-dancing .db-pet-photo{animation:dbPetDance .64s ease-in-out infinite !important}
+.db-stage.is-dancing .db-video-card::after{content:"";position:absolute;inset:0;z-index:5;pointer-events:none;background:radial-gradient(circle at 25% 20%,rgba(250,204,21,.22),transparent 45%),radial-gradient(circle at 78% 25%,rgba(236,72,153,.20),transparent 45%);animation:dbDiscoLight 1.4s ease-in-out infinite alternate}
 @keyframes dbLensZoom{0%,100%{transform:scale(1.00)}50%{transform:scale(1.06)}}
+@keyframes dbDanceGroove{0%,100%{transform:scale(1.05) translateY(0) rotate(0deg)}25%{transform:scale(1.08) translateY(-10px) rotate(-1.6deg)}50%{transform:scale(1.04) translateY(0) rotate(0deg)}75%{transform:scale(1.08) translateY(-10px) rotate(1.6deg)}}
+@keyframes dbPetDance{0%,100%{transform:translate(-50%,-50%) scale(1) rotate(0deg)}25%{transform:translate(-50%,-58%) scale(1.06) rotate(-5deg)}75%{transform:translate(-50%,-58%) scale(1.06) rotate(5deg)}}
+@keyframes dbDiscoLight{0%{opacity:.45}100%{opacity:1}}
 #dbRealVideo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 15%;z-index:3;opacity:0;transition:opacity .35s ease;pointer-events:none}
 #dbRealVideo.show{opacity:1}
 #dbRtcFrame{position:absolute;inset:0;width:100%;height:100%;border:0;z-index:4;display:none;background:#0f172a}
@@ -186,8 +193,8 @@
       <div class="db-msg assistant">
         <div class="db-av db-mini-av-box"><img src="/static/avatars/suqing.webp?v=20261209d" alt=""></div>
         <div>
-          <div class="db-bubble">嗨！我是你的 AI 学习好伙伴「苏晴姐姐」✨
-左侧已升级为 **阿里百炼 EMO 真人口型 + Wan2.1 真人跳舞视频引擎**：开口说话真实动嘴眨眼、答对题目播放真人挥手跳舞视频（首次生成后永久缓存秒播）！</div>
+          <div class="db-bubble">嗨！我是你的 AI 学习好伙伴「<span id="dbWelcomeName">糖糖同学</span>」✨
+左侧已升级为 **高清男女分角色神经语音 + 真人跳舞与口型视频引擎**：点击左侧「💃 真人跳舞」即可欢呼庆祝，也可以随时切换男女学长/外教专属音色！</div>
         </div>
       </div>
       {% endif %}
@@ -254,6 +261,35 @@ let dbAvatarCat = 'human';
 let dbRealVideoOn = true;
 let dbCallMode = false, dbRec = null, dbListening = false, dbVoices = [];
 let dbPollTimer = null;
+let dbAudioEl = null;
+let dbDanceTimer = null;
+
+function dbStopAudio(){
+  try{ if(dbAudioEl){ dbAudioEl.pause(); dbAudioEl.currentTime = 0; } }catch(e){}
+  try{ if('speechSynthesis' in window) window.speechSynthesis.cancel(); }catch(e){}
+}
+
+function dbPlayDanceJingle(){
+  try{
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if(!Ctx) return;
+    const ctx = new Ctx();
+    const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
+    const now = ctx.currentTime;
+    notes.forEach((freq, i) => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(freq, now + i * 0.13);
+      g.gain.setValueAtTime(0.09, now + i * 0.13);
+      g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.13 + 0.22);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(now + i * 0.13);
+      o.stop(now + i * 0.13 + 0.24);
+    });
+    setTimeout(() => { try{ ctx.close(); }catch(_){} }, 1400);
+  }catch(_){}
+}
 
 function dbCsrf(){
   const m = document.querySelector('meta[name="csrf-token"]');
@@ -353,7 +389,7 @@ async function dbRequestRealVideo(kind, text, onEnded){
     }
     if(d.ready && d.video_url){
       dbShowToast('');
-      try{ window.speechSynthesis.cancel(); }catch(e){}
+      dbStopAudio();
       dbSetStageState(kind === 'dance' ? 'happy' : 'explain', kind === 'dance' ? '💃 真人跳舞庆祝中！' : '🎬 真人数字人说话中', true);
       if(kind === 'dance') dbSpawnConfetti();
       dbPlayVideoUrl(d.video_url, kind === 'idle', onEnded);
@@ -371,7 +407,7 @@ async function dbRequestRealVideo(kind, text, onEnded){
           if(sd.ok && sd.ready && sd.video_url){
             clearInterval(dbPollTimer); dbPollTimer = null;
             dbShowToast('');
-            try{ window.speechSynthesis.cancel(); }catch(e){}
+            dbStopAudio();
             dbSetStageState(kind === 'dance' ? 'happy' : 'explain', kind === 'dance' ? '💃 真人跳舞庆祝中！' : '🎬 真人数字人说话中', true);
             if(kind === 'dance') dbSpawnConfetti();
             dbPlayVideoUrl(sd.video_url, kind === 'idle', onEnded);
@@ -402,21 +438,36 @@ function dbPlayLocalSlot(slot, loop){
 }
 
 function dbPlayRealDance(){
+  // 自动切回真人视频模式，避免之前误点纯语音模式导致不触发跳舞
+  if(!dbRealVideoOn){
+    dbRealVideoOn = true;
+    const btn = document.getElementById('dbRealVideoToggle');
+    if(btn){ btn.classList.add('active'); btn.textContent = '🎬 真人视频'; }
+  }
+  const st = document.getElementById('dbStage');
+  if(dbDanceTimer){ clearTimeout(dbDanceTimer); dbDanceTimer = null; }
   dbSpawnConfetti();
-  document.getElementById('dbCaption').textContent = '太棒啦！跳支舞为你欢呼加油，你真的超级厉害！';
+  setTimeout(dbSpawnConfetti, 1100);
+  dbPlayDanceJingle();
+  const cheer = '太棒啦！跳支舞为你欢呼加油，你真的超级厉害！';
+  document.getElementById('dbCaption').textContent = cheer;
+  dbSetStageState('happy', '💃 正在开心跳舞庆祝！', true);
+  if(st) st.classList.add('is-dancing');
+  dbDanceTimer = setTimeout(() => {
+    if(st) st.classList.remove('is-dancing');
+    dbSetStageState('explain', '😊 真人数字人在线', false);
+  }, 6500);
+
   if(dbCurrentAvatar.kind === 'human' && dbPlayLocalSlot('dance', false)){
-    dbSetStageState('happy', '💃 真人跳舞庆祝中！', true);
-    dbSpeakBrowser('太棒啦！跳支舞为你欢呼加油，你真的超级厉害！');
+    dbSpeakNeural(cheer);
     return;
   }
-  if(dbCurrentAvatar.kind === 'human' && dbRealVideoOn){
-    dbSetStageState('happy', '💃 准备真人跳舞庆祝…', true);
-    dbRequestRealVideo('dance', '', null);
-    dbSpeakBrowser('太棒啦！跳支舞为你欢呼加油，你真的超级厉害！');
-  }else{
-    dbSetStageState('happy', '💃 开心欢呼庆祝中！', true);
-    dbSpeakBrowser('太棒啦！你真的超级厉害！');
+  if(dbCurrentAvatar.kind === 'human'){
+    dbRequestRealVideo('dance', '', () => {
+      if(st) st.classList.remove('is-dancing');
+    });
   }
+  dbSpeakNeural(cheer);
 }
 
 function dbSpawnConfetti(){
@@ -483,6 +534,8 @@ function dbApplyAvatarVisual(){
   }
   document.getElementById('dbLiveText').textContent = dbCurrentAvatar.name + ' · 实时在线';
   document.getElementById('dbVoiceTag').textContent = '🎙 ' + dbCurrentAvatar.voiceLabel;
+  const wn = document.getElementById('dbWelcomeName');
+  if(wn) wn.textContent = dbCurrentAvatar.name;
   document.querySelectorAll('.db-mini-av-box').forEach(el => { el.innerHTML = `<img src="${dbCurrentAvatar.img}" alt="">`; });
   document.querySelectorAll('.db-av-opt').forEach(b => b.classList.toggle('active', b.dataset.id === dbCurrentAvatar.id));
 }
@@ -537,6 +590,39 @@ function dbSpeakBrowser(text, onEnd){
   }catch(e){ if(onEnd) onEnd(); }
 }
 
+async function dbSpeakNeural(text, onEnd){
+  const clean = String(text || '').replace(/[*#`>_~\[\]]/g, '').trim();
+  if(!clean){ if(onEnd) onEnd(); return; }
+  dbStopAudio();
+  dbSetStageState('explain', '🎙 高清神经语音讲解中', true);
+  document.getElementById('dbCaption').textContent = clean.slice(0, 90);
+  try{
+    const resp = await fetch('/api/zhixu/ai-assistant/tts', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json', 'X-CSRFToken': dbCsrf(), ...(DB_DEVICE_TOKEN ? {'X-Device-Key': DB_DEVICE_TOKEN} : {})},
+      body: JSON.stringify({
+        text: clean.slice(0, 400),
+        avatar_key: dbCurrentAvatar.key || dbCurrentAvatar.id,
+        device_token: DB_DEVICE_TOKEN
+      })
+    });
+    const d = await resp.json();
+    if(d.ok && d.audio_url){
+      if(!dbAudioEl) dbAudioEl = new Audio();
+      dbAudioEl.src = d.audio_url;
+      const done = () => {
+        dbSetStageState('explain', '😊 真人数字人在线', false);
+        if(onEnd) onEnd();
+      };
+      dbAudioEl.onended = done;
+      dbAudioEl.onerror = () => dbSpeakBrowser(clean, onEnd);
+      await dbAudioEl.play();
+      return;
+    }
+  }catch(_){}
+  dbSpeakBrowser(clean, onEnd);
+}
+
 async function dbSpeak(text, onEnd){
   const clean = String(text || '').replace(/[*#`>_~]/g, '');
   document.getElementById('dbCaption').textContent = clean.slice(0, 90);
@@ -546,7 +632,7 @@ async function dbSpeak(text, onEnd){
     // 1. 优先播放本地 MP4（待机/说话手势/全身跳舞，零延迟真24fps秒播）
     const localSlot = isPraise ? 'dance' : 'talk';
     if(dbPlayLocalSlot(localSlot, true)){
-      dbSpeakBrowser(clean, () => {
+      dbSpeakNeural(clean, () => {
         if(!dbPlayLocalSlot('idle', true)) dbStopRealVideo();
         if(onEnd) onEnd();
       });
@@ -558,7 +644,7 @@ async function dbSpeak(text, onEnd){
       if(playedImmediately) return;
     }
   }
-  dbSpeakBrowser(clean, onEnd);
+  dbSpeakNeural(clean, onEnd);
 }
 
 function dbAppend(role, text, timeStr){
