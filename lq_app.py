@@ -20781,6 +20781,137 @@ def zhixu_ai_assistant_clear():
     return jsonify({'ok': True})
 
 
+# ═══════ 真人数字人视频驱动（阿里百炼 EMO 真实口型说话 + Wan2.1 真实跳舞/手势，永久本地缓存秒播）═══════
+_AVATAR_VIDEO_DIR = os.path.join(_HERE, 'static', 'avatars', 'videos')
+_AVATAR_VIDEO_JOBS = {}
+_AVATAR_VIDEO_LOCK = threading.Lock()
+_VALID_HUMAN_AVATARS = {'suqing', 'luyan', 'tangtang', 'chenxi', 'chloe', 'mobai', 'xiaodou', 'linxia'}
+
+
+def _avatar_jpg_bytes(avatar_key):
+    src = os.path.join(_HERE, 'static', 'avatars', f'{avatar_key}.webp')
+    if not os.path.isfile(src):
+        raise RuntimeError('未找到该形象原图')
+    from PIL import Image as _PILImage
+    import io as _io
+    buf = _io.BytesIO()
+    _PILImage.open(src).convert('RGB').save(buf, 'JPEG', quality=92)
+    return buf.getvalue()
+
+
+def _download_mp4_to(url, dst_path):
+    import urllib.request as _ur
+    os.makedirs(os.path.dirname(dst_path), exist_ok=True)
+    tmp = dst_path + '.tmp'
+    with _ur.build_opener().open(_ur.Request(url), timeout=120) as r:
+        data = r.read()
+    if not data or len(data) < 2048:
+        raise RuntimeError('下载的视频文件为空')
+    with open(tmp, 'wb') as f:
+        f.write(data)
+    os.replace(tmp, dst_path)
+
+
+def _run_avatar_video_job(job_id, avatar_key, kind, text, voice, dst_path, rel_url):
+    with app.app_context():
+        try:
+            jpg_bytes = _avatar_jpg_bytes(avatar_key)
+            if kind == 'speak':
+                audio_url = _ds_tts(_lq_ds, text[:260], voice=voice or 'Cherry')
+                img_oss = _lq_ds_file(jpg_bytes, f'{avatar_key}.jpg', 'emo-detect-v1')
+                fb, eb = _ds_emo_detect(_lq_ds, img_oss)
+                img_oss2 = _lq_ds_file(jpg_bytes, f'{avatar_key}.jpg', 'emo-v1')
+                vurl, _ = _ds_emo_video(_lq_ds, lambda tid: _ds_wait(_lq_ds, tid, timeout_s=300, interval=4), img_oss2, audio_url, fb, eb)
+            else:
+                # Real full-motion dancing / hand-waving / idle blinking via DashScope Wan2.1 I2V
+                i2v_model = 'wan2.1-i2v-turbo'
+                img_oss = _lq_ds_file(jpg_bytes, f'{avatar_key}.jpg', i2v_model)
+                prompt = (
+                    'A joyful young teacher smiling brightly, waving both hands happily and doing a lively cute celebration dance rhythmically, natural realistic human body and hand gestures, warm sunlit studio'
+                    if kind == 'dance'
+                    else 'A friendly young teacher looking warmly at camera, naturally blinking eyes, gentle nod, subtle welcoming hand wave and warm smile, realistic natural video'
+                )
+                t = _lq_ds('POST', '/api/v1/services/aigc/video-generation/video-synthesis', {
+                    'model': i2v_model,
+                    'input': {'img_url': img_oss, 'prompt': prompt},
+                    'parameters': {'resolution': '720P', 'prompt_extend': True},
+                }, is_async=True)
+                o = _ds_wait(_lq_ds, t['output']['task_id'], timeout_s=360, interval=5)
+                vurl = o.get('video_url') or (o.get('results') or {}).get('video_url')
+            if not vurl:
+                raise RuntimeError('百炼未返回视频地址')
+            _download_mp4_to(vurl, dst_path)
+            with _AVATAR_VIDEO_LOCK:
+                _AVATAR_VIDEO_JOBS[job_id] = {'status': 'done', 'video_url': rel_url}
+        except Exception as exc:
+            with _AVATAR_VIDEO_LOCK:
+                _AVATAR_VIDEO_JOBS[job_id] = {'status': 'error', 'error': str(exc)[:220]}
+
+
+@app.route('/api/zhixu/ai-assistant/avatar-video', methods=['POST'])
+def zhixu_ai_assistant_avatar_video():
+    owner_id, dev, rc, err = _resolve_assistant_actor()
+    if err:
+        return jsonify({'ok': False, 'error': err[0]}), err[1]
+    data = request.get_json(silent=True) or {}
+    avatar_key = str(data.get('avatar_key') or 'suqing').strip().lower()
+    if avatar_key not in _VALID_HUMAN_AVATARS:
+        return jsonify({'ok': False, 'error': '仅真人形象支持数字人视频驱动'}), 400
+    kind = str(data.get('kind') or 'speak').strip().lower()
+    if kind not in ('speak', 'dance', 'idle'):
+        kind = 'speak'
+    text = str(data.get('text') or '').strip()[:260]
+    voice = str(data.get('voice') or 'Cherry').strip()[:40]
+
+    os.makedirs(_AVATAR_VIDEO_DIR, exist_ok=True)
+    if kind in ('dance', 'idle'):
+        fname = f'{avatar_key}_{kind}.mp4'
+    else:
+        if not text:
+            return jsonify({'ok': False, 'error': '缺少朗读文本'}), 400
+        h = hashlib.md5(f'{avatar_key}|{voice}|{text}'.encode('utf-8')).hexdigest()[:12]
+        fname = f'{avatar_key}_speak_{h}.mp4'
+
+    dst_path = os.path.join(_AVATAR_VIDEO_DIR, fname)
+    rel_url = f'/static/avatars/videos/{fname}'
+    if os.path.isfile(dst_path) and os.path.getsize(dst_path) > 2048:
+        return jsonify({'ok': True, 'ready': True, 'video_url': rel_url})
+
+    if not (_lq_asr_cfg(False) or {}).get('key'):
+        return jsonify({'ok': False, 'need_key': True, 'error': '尚未配置阿里百炼（通义）API Key：请在「家庭答题 → 全局设置」或「AI 设置」填入通义 Key 后即可自动生成真人说话与跳舞视频'}), 400
+
+    job_id = fname[:-4]
+    with _AVATAR_VIDEO_LOCK:
+        cur = _AVATAR_VIDEO_JOBS.get(job_id)
+        if cur and cur.get('status') == 'running':
+            return jsonify({'ok': True, 'ready': False, 'job_id': job_id})
+        _AVATAR_VIDEO_JOBS[job_id] = {'status': 'running'}
+    th = threading.Thread(
+        target=_run_avatar_video_job,
+        args=(job_id, avatar_key, kind, text, voice, dst_path, rel_url),
+        daemon=True,
+    )
+    th.start()
+    return jsonify({'ok': True, 'ready': False, 'job_id': job_id})
+
+
+@app.route('/api/zhixu/ai-assistant/avatar-video/status', methods=['GET'])
+def zhixu_ai_assistant_avatar_video_status():
+    job_id = re.sub(r'[^a-zA-Z0-9_-]+', '', request.args.get('job_id') or '')[:80]
+    if not job_id:
+        return jsonify({'ok': False, 'error': '无效任务'}), 400
+    dst = os.path.join(_AVATAR_VIDEO_DIR, f'{job_id}.mp4')
+    if os.path.isfile(dst) and os.path.getsize(dst) > 2048:
+        return jsonify({'ok': True, 'ready': True, 'video_url': f'/static/avatars/videos/{job_id}.mp4'})
+    with _AVATAR_VIDEO_LOCK:
+        st = dict(_AVATAR_VIDEO_JOBS.get(job_id) or {'status': 'running'})
+    if st.get('status') == 'done':
+        return jsonify({'ok': True, 'ready': True, 'video_url': st.get('video_url')})
+    if st.get('status') == 'error':
+        return jsonify({'ok': False, 'ready': False, 'error': st.get('error') or '生成失败'})
+    return jsonify({'ok': True, 'ready': False, 'status': 'running'})
+
+
 # 知序 AI 桌面客户端：官网内下载入口。仅展示实际已发布的安装文件。
 @app.route('/zhixu/downloads')
 def zhixu_downloads():
