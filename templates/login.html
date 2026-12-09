@@ -43,10 +43,37 @@ html[data-zhixu-theme="dark"] .login-card .alert{background:#422b20;color:#ffdfc
 </style>
 {% endblock %}
 {% block page %}
+<style>
+.login-topbar{position:fixed;top:0;left:0;right:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 20px;background:color-mix(in srgb,var(--login-card) 92%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--login-line);flex-wrap:wrap}
+.login-top-brand{display:flex;align-items:center;gap:9px;font-weight:800;font-size:15px;color:var(--login-ink);text-decoration:none}
+.login-top-brand img{width:30px;height:30px;border-radius:8px;object-fit:contain}
+.login-top-nav{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.login-top-btn{border:1px solid var(--login-line);background:var(--login-card);color:var(--login-ink);border-radius:999px;padding:5px 11px;font-size:12px;font-weight:700;text-decoration:none;cursor:pointer;transition:all .15s}
+.login-top-btn:hover{border-color:var(--login-primary);color:var(--login-primary);background:var(--login-tint)}
+.login-card-logo{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.login-card-logo img{width:46px;height:46px;border-radius:12px;object-fit:contain;box-shadow:0 6px 16px rgba(37,99,235,.18)}
+</style>
+<header class="login-topbar" aria-label="快捷导航与设备工具">
+  <a class="login-top-brand" href="/login">
+    <img src="{{ url_for('static', filename='zhixu-logo.svg') }}?v=20261209f" alt="知序 AI">
+    <span>{{ APP_NAME }}</span>
+  </a>
+  <nav class="login-top-nav">
+    <a class="login-top-btn" href="zhixu-tool://xiaodou?mode=homework" onclick="if(!/Electron/i.test(navigator.userAgent)){this.href='/zhixu/ai-assistant'}">🎙 AI 语音助手</a>
+    <a class="login-top-btn" href="/zhixu/ai-apps">🚀 AI 教师广场</a>
+    <a class="login-top-btn" href="/zhixu/class-pets">🐾 班级宠物</a>
+    <a class="login-top-btn" href="zhixu-tool://lock" title="桌面客户端立即进入专注锁屏（默认应急密码 123456）">🔒 学习锁屏</a>
+    <a class="login-top-btn" href="zhixu-tool://lock-cfg" title="设置锁屏密码与设备配对">⚙ 锁屏设置</a>
+    <a class="login-top-btn" href="zhixu-tool://keyboard" title="触屏电脑弹出系统软键盘">⌨ 软键盘</a>
+    <a class="login-top-btn" href="zhixu-tool://vol-down" title="降低音量">🔉</a>
+    <a class="login-top-btn" href="zhixu-tool://vol-up" title="增大音量">🔊</a>
+    <a class="login-top-btn" href="/downloads">⬇ 客户端下载</a>
+  </nav>
+</header>
 <main class="login-shell">
   <section class="login-brand" aria-label="知序 AI">
     <div class="login-brand-head">
-      <img class="login-logo" src="{{ url_for('static', filename='zhixu-logo.svg') }}" alt="知序 AI">
+      <img class="login-logo" src="{{ url_for('static', filename='zhixu-logo.svg') }}?v=20261209f" alt="知序 AI">
       <div><div class="login-brand-name">{{ APP_NAME }}</div><div class="login-brand-tag">智慧教育 · 教学管理 · 家校协同平台</div></div>
     </div>
     <div class="login-eyebrow">ZHIXU AI · SMART EDUCATION PLATFORM</div>
@@ -59,7 +86,10 @@ html[data-zhixu-theme="dark"] .login-card .alert{background:#422b20;color:#ffdfc
     </div>
   </section>
   <section class="login-card" aria-labelledby="loginTitle">
-    <h1 id="loginTitle">统一登录</h1>
+    <div class="login-card-logo">
+      <img src="{{ url_for('static', filename='zhixu-logo.svg') }}?v=20261209f" alt="知序 AI">
+      <div><h1 id="loginTitle">统一登录</h1><div style="font-size:12px;color:var(--login-muted);margin-top:2px">{{ APP_NAME }} · 智能统一入口</div></div>
+    </div>
     <p class="sub">使用您的账号登录，系统将根据账号角色自动进入对应工作空间。</p>
     {% if err %}<div class="alert alert-warning py-2 small" role="alert">{{ err }}</div>{% endif %}
     {% if vcode_enabled %}

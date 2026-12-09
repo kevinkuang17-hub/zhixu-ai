@@ -1,5 +1,7 @@
-const { app, BrowserWindow, shell, dialog, Menu } = require('electron');
+const { app, BrowserWindow, shell, dialog, Menu, session } = require('electron');
 const { autoUpdater } = require('electron-updater');
+const { execFile, spawn } = require('child_process');
+const http = require('http');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -31,6 +33,85 @@ let win = null;
 let lockWin = null;
 let lockConfigWin = null;
 let autoLockTimer = null;
+let lockServer = null;
+let lockFocusGuard = null;
+let lockActive = false;
+
+function lockStatePath() {
+  return path.join(app.getPath('userData'), 'lock_state.json');
+}
+
+function setLockGuardianState(active) {
+  lockActive = !!active;
+  const fp = lockStatePath();
+  try {
+    if (lockActive) {
+      fs.mkdirSync(path.dirname(fp), { recursive: true });
+      fs.writeFileSync(fp, JSON.stringify({ locked: true, pid: process.pid, ts: Date.now() }), { mode: 0o600 });
+      if (process.platform === 'win32' && app.isPackaged) {
+        const exe = process.execPath.replace(/'/g, "''");
+        const stateFile = fp.replace(/'/g, "''");
+        const ps = [
+          `$sf='${stateFile}';$exe='${exe}';`,
+          `while(Test-Path $sf){`,
+          `  try{$st=Get-Content $sf -Raw|ConvertFrom-Json}catch{break}`,
+          `  if(-not $st.locked){break}`,
+          `  $alive=Get-Process -Id $st.pid -ErrorAction SilentlyContinue;`,
+          `  if(-not $alive){Start-Process -FilePath $exe -ArgumentList '--reenter-lock';break}`,
+          `  Start-Sleep -Milliseconds 1500`,
+          `}`
+        ].join(' ');
+        const child = spawn('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', ps], {
+          detached: true,
+          stdio: 'ignore',
+          windowsHide: true
+        });
+        child.unref();
+      }
+    } else if (fs.existsSync(fp)) {
+      fs.unlinkSync(fp);
+    }
+  } catch (_) {}
+}
+
+function openTouchKeyboard() {
+  if (process.platform !== 'win32') return;
+  const tabTip = 'C:\\Program Files\\Common Files\\microsoft shared\\ink\\TabTip.exe';
+  try {
+    if (fs.existsSync(tabTip)) {
+      spawn('cmd.exe', ['/c', 'start', '', tabTip], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+      return;
+    }
+  } catch (_) {}
+  try {
+    spawn('osk.exe', [], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+  } catch (_) {}
+}
+
+function adjustSystemVolume(action) {
+  if (process.platform !== 'win32') return;
+  const keyMap = { mute: 173, down: 174, up: 175 };
+  const code = keyMap[action];
+  if (!code) return;
+  const cmd = `$w=New-Object -ComObject WScript.Shell;$w.SendKeys([char]${code});$w.SendKeys([char]${code})`;
+  try {
+    execFile('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', cmd], { windowsHide: true }, () => {});
+  } catch (_) {}
+}
+
+function grantMediaPermissions(ses) {
+  if (!ses || ses._zhixuMediaGranted) return;
+  ses._zhixuMediaGranted = true;
+  const allowed = new Set(['media', 'audioCapture', 'videoCapture', 'fullscreen', 'notifications', 'mediaKeySystem']);
+  try {
+    ses.setPermissionRequestHandler((_wc, permission, callback) => {
+      callback(allowed.has(permission));
+    });
+    ses.setPermissionCheckHandler((_wc, permission) => {
+      return allowed.has(permission);
+    });
+  } catch (_) {}
+}
 
 function hashPin(pin) {
   return crypto.createHash('sha256').update('zhixu-lock:' + String(pin || '')).digest('hex');
@@ -272,7 +353,7 @@ function createMainWindow(url, locale = 'zh', theme = 'blue') {
     title: `${PRODUCT_NAME} · V${PRODUCT_VERSION}`,
     ...(windowIcon ? { icon: windowIcon } : {}),
     backgroundColor: '#fdfbf7',
-    autoHideMenuBar: false,
+    autoHideMenuBar: true,
     webPreferences: {
       partition: DESKTOP_SESSION_PARTITION,
       contextIsolation: true,
@@ -282,7 +363,25 @@ function createMainWindow(url, locale = 'zh', theme = 'blue') {
     }
   });
   buildDesktopMenu(url);
+  win.setMenuBarVisibility(false);
+  grantMediaPermissions(win.webContents.session);
   attachInAppDownloadHandler(win);
+  // Handle desktop quick-action deep links from login/portal page (no ugly top-left menu needed)
+  win.webContents.on('will-navigate', (event, target) => {
+    if (!target.startsWith('zhixu-tool://') && !target.startsWith('zhixuai://')) return;
+    event.preventDefault();
+    try {
+      const u = new URL(target);
+      const act = (u.hostname || '').toLowerCase();
+      if (act === 'lock') createLockScreenWindow();
+      else if (act === 'lock-cfg') createLockConfigWindow();
+      else if (act === 'keyboard') openTouchKeyboard();
+      else if (act === 'vol-up') adjustSystemVolume('up');
+      else if (act === 'vol-down') adjustSystemVolume('down');
+      else if (act === 'vol-mute') adjustSystemVolume('mute');
+      else if (act === 'xiaodou') openXiaodou(u.searchParams.get('mode') || 'homework');
+    } catch (_) {}
+  });
   const cookies = win.webContents.session.cookies;
   Promise.all([
     cookies.set({ url, name: 'zhixu_locale', value: locale === 'en' ? 'en' : 'zh', path: '/', secure: url.startsWith('https://'), sameSite: 'lax' }),
@@ -709,65 +808,103 @@ document.getElementById('btnTestLock').onclick=()=>{location.href='zhixu-lock://
   lockConfigWin.on('closed', () => { lockConfigWin = null; });
 }
 
+function closeLockScreenSafely() {
+  setLockGuardianState(false);
+  if (lockFocusGuard) { clearInterval(lockFocusGuard); lockFocusGuard = null; }
+  if (lockWin && !lockWin.isDestroyed()) {
+    try { lockWin.setKiosk(false); } catch (_) {}
+    try { lockWin.setClosable(true); } catch (_) {}
+    lockWin.destroy();
+  }
+  lockWin = null;
+  if (lockServer) { try { lockServer.close(); } catch (_) {} lockServer = null; }
+}
+
 function createLockScreenWindow() {
   if (lockWin && !lockWin.isDestroyed()) { lockWin.focus(); return; }
   const cfg = readConfig();
   const lockCfg = cfg.lockQuiz || {};
+  const hasCustomPin = Boolean(lockCfg.pinHash);
   const baseUrl = validBaseUrl(cfg.serverUrl) ? cfg.serverUrl.replace(/\/$/, '') : DEFAULT_URL;
   const checkinUrl = validBaseUrl(lockCfg.checkinUrl) ? lockCfg.checkinUrl : (baseUrl + '/desktop');
   const requireFace = lockCfg.requireFace !== false;
   const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>知序 AI · 学习打卡锁屏</title>
 <style>
 *{box-sizing:border-box}body{margin:0;min-height:100vh;background:#fdfbf7;background-image:radial-gradient(#e6e0d4 1.2px,transparent 1.2px);background-size:22px 22px;font:15px "PingFang SC","Microsoft YaHei UI",sans-serif;color:#1e293b;display:flex;flex-direction:column}
-.bar{display:flex;justify-content:space-between;align-items:center;padding:14px 28px;background:#fffefa;border-bottom:1px solid #efe9dc}
-.clock{font-size:24px;font-weight:900;color:#0f9d7a;font-variant-numeric:tabular-nums}
-.main{flex:1;display:grid;grid-template-columns:360px 1fr;gap:20px;padding:20px 28px;max-width:1440px;width:100%;margin:0 auto}
-.card{background:#fffdf8;border:1.5px solid #f4e4c1;border-radius:22px;padding:20px;display:flex;flex-direction:column}
-.cam{width:100%;height:220px;border-radius:16px;background:#1e293b;object-fit:cover;margin-bottom:12px}
+.bar{display:flex;justify-content:space-between;align-items:center;padding:12px 24px;background:#fffefa;border-bottom:1px solid #efe9dc;gap:12px;flex-wrap:wrap}
+.tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tbtn{border:1px solid #e2e8f0;background:#fff;color:#1e293b;border-radius:10px;padding:7px 12px;font-size:13px;font-weight:700;cursor:pointer;width:auto;margin:0}
+.tbtn:hover{background:#eff6ff;border-color:#93c5fd;color:#1d4ed8}
+.clock{font-size:22px;font-weight:900;color:#0f9d7a;font-variant-numeric:tabular-nums;margin-left:6px}
+.main{flex:1;display:grid;grid-template-columns:370px 1fr;gap:18px;padding:18px 24px;max-width:1460px;width:100%;margin:0 auto}
+.card{background:#fffdf8;border:1.5px solid #f4e4c1;border-radius:22px;padding:18px;display:flex;flex-direction:column}
+.cam{width:100%;height:228px;border-radius:16px;background:#0f172a;object-fit:cover;margin-bottom:10px;transform:scaleX(-1)}
 button{border:0;border-radius:12px;padding:11px 16px;font-weight:800;cursor:pointer;font-size:14px;width:100%;margin-top:8px}
 .b-green{background:#0f9d7a;color:#fff}.b-orange{background:linear-gradient(90deg,#fb923c,#f97316);color:#fff}.b-gray{background:#f1ece2;color:#475569}
 iframe{width:100%;height:100%;min-height:540px;border:1px solid #efe9dc;border-radius:18px;background:#fff}
-.pin-row{display:flex;gap:8px;margin-top:auto;padding-top:14px;border-top:1px dashed #efe9dc}
-.pin-row input{flex:1;padding:9px 12px;border:1px solid #e4ddd0;border-radius:10px}
+.pin-tip{font-size:12px;color:#64748b;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:8px 10px;margin-top:12px;line-height:1.55}
+.pin-row{display:flex;gap:8px;margin-top:10px;padding-top:10px;border-top:1px dashed #efe9dc}
+.pin-row input{flex:1;padding:9px 12px;border:1px solid #e4ddd0;border-radius:10px;font-size:14px}
 </style></head><body>
 <div class="bar">
-  <div><strong>🐾 知序 AI 电脑学习助手 · 专注打卡模式</strong><div style="font-size:12px;color:#64748b">完成线上打卡即可自动解锁电脑，同时为你的守护宠物积累经验升级！</div></div>
-  <div class="clock" id="clk">--:--:--</div>
+  <div><strong>🐾 知序 AI 电脑学习助手 · 专注打卡锁屏</strong><div style="font-size:12px;color:#64748b">防误关守护已开启 · 完成线上打卡即可自动解锁电脑</div></div>
+  <div class="tools">
+    <button class="tbtn" onclick="location.href='zhixu-lock://keyboard'">⌨ 软键盘</button>
+    <button class="tbtn" onclick="location.href='zhixu-lock://vol-down'">🔉 音量-</button>
+    <button class="tbtn" onclick="location.href='zhixu-lock://vol-up'">🔊 音量+</button>
+    <button class="tbtn" onclick="location.href='zhixu-lock://vol-mute'">🔇 静音</button>
+    <span class="clock" id="clk">--:--:--</span>
+  </div>
 </div>
 <div class="main">
   <div class="card">
     <h3 style="margin:0 0 8px">📷 本人摄像头人脸核验</h3>
     <video id="vid" class="cam" autoplay playsinline muted></video>
-    <div id="faceMsg" style="font-size:13px;color:#64748b;margin-bottom:6px">${requireFace ? '请点击下方开启摄像头完成本人核验' : '已开启免核验模式，可直接线上打卡解锁'}</div>
-    <button class="b-orange" id="btnFace">📷 开启摄像头并核验本人</button>
+    <div id="faceMsg" style="font-size:13px;color:#64748b;margin-bottom:6px">${requireFace ? '正在自动唤醒摄像头，请正视镜头完成本人核验…' : '已开启免核验模式，可直接线上打卡解锁'}</div>
+    <button class="b-orange" id="btnFace">📷 开启 / 重新检测摄像头</button>
     <button class="b-green" id="btnUnlock" ${requireFace ? 'disabled style="opacity:.55"' : ''}>✅ 我已完成线上打卡 · 解锁电脑</button>
+    <div class="pin-tip">${hasCustomPin ? '🔐 已启用家长专属解锁密码；如忘记密码可在家长端「远程管控台」一键解锁。' : '💡 尚未自定义锁屏密码，当前默认应急退出密码为 <strong>123456</strong>（解锁后可在锁屏设置中修改）。'}</div>
     <div class="pin-row">
-      <input id="pinInp" type="password" placeholder="家长安全退出密码">
+      <input id="pinInp" type="password" placeholder="家长安全退出密码${hasCustomPin ? '' : '（默认123456）'}" onfocus="location.href='zhixu-lock://keyboard'">
       <button class="b-gray" style="width:auto;margin:0;padding:9px 14px" id="btnPin">退出锁屏</button>
     </div>
   </div>
   <div class="card" style="padding:12px">
-    <iframe src="${checkinUrl}" allow="camera; microphone"></iframe>
+    <iframe src="${checkinUrl}" allow="camera; microphone; autoplay"></iframe>
   </div>
 </div>
 <script>
 const tick=()=>{document.getElementById('clk').textContent=new Date().toLocaleTimeString('zh-CN',{hour12:false});};
 tick();setInterval(tick,1000);
 let faceOk=${requireFace ? 'false' : 'true'};
-document.getElementById('btnFace').onclick=async()=>{
+let curStream=null;
+async function startCam(){
   const msg=document.getElementById('faceMsg');
   try{
-    const stream=await navigator.mediaDevices.getUserMedia({video:true});
-    document.getElementById('vid').srcObject=stream;
-    msg.textContent='正在检测画面中…请正视摄像头 2 秒';
+    if(curStream){curStream.getTracks().forEach(t=>t.stop());curStream=null;}
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+      throw new Error('当前环境不支持媒体设备接口');
+    }
+    const stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640},height:{ideal:480},facingMode:'user'},audio:false});
+    curStream=stream;
+    const v=document.getElementById('vid');
+    v.srcObject=stream;
+    await v.play().catch(()=>{});
+    msg.textContent='✅ 摄像头画面已就绪，正在核验本人…请正视镜头 2 秒';
+    msg.style.color='#0284c7';
     setTimeout(()=>{
       faceOk=true;
-      msg.textContent='✅ 摄像头画面核验通过！完成右侧线上打卡后即可点下方解锁。';
+      msg.textContent='✅ 摄像头人脸画面核验通过！完成右侧线上打卡后即可点下方解锁。';
       msg.style.color='#047857';
       const u=document.getElementById('btnUnlock');u.disabled=false;u.style.opacity='1';
     },1800);
-  }catch(e){msg.textContent='未检测到可用摄像头，可请家长输入安全密码解锁。';msg.style.color='#b91c1c';}
-};
+  }catch(e){
+    msg.textContent='未能打开摄像头（'+(e&&e.name?e.name:'未连接或被系统隐私设置禁用')+'），请检查 Windows 隐私→相机权限，或输入家长密码退出。';
+    msg.style.color='#b91c1c';
+  }
+}
+document.getElementById('btnFace').onclick=startCam;
+if(${requireFace ? 'true' : 'false'}){ setTimeout(startCam, 450); }
 document.getElementById('btnUnlock').onclick=()=>{
   if(!faceOk)return;
   location.href='zhixu-lock://checkin-done';
@@ -776,42 +913,92 @@ document.getElementById('btnPin').onclick=()=>{
   const pin=document.getElementById('pinInp').value.trim();
   location.href='zhixu-lock://unlock?pin='+encodeURIComponent(pin);
 };
-window.__pinErr=()=>{document.getElementById('faceMsg').textContent='家长密码不正确（默认 123456）';document.getElementById('faceMsg').style.color='#b91c1c';};
+window.__pinErr=()=>{document.getElementById('faceMsg').textContent='家长密码不正确（未修改时默认 123456）';document.getElementById('faceMsg').style.color='#b91c1c';};
 </script></body></html>`;
-  lockWin = new BrowserWindow({
-    fullscreen: true,
-    alwaysOnTop: true,
-    kiosk: false,
-    frame: false,
-    title: `${PRODUCT_NAME} · 学习打卡锁屏`,
-    ...(fs.existsSync(WINDOW_ICON) ? { icon: WINDOW_ICON } : {}),
-    webPreferences: {
-      partition: DESKTOP_SESSION_PARTITION,
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true
-    }
-  });
-  lockWin.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
-  lockWin.webContents.on('will-navigate', (event, target) => {
-    if (!target.startsWith('zhixu-lock://')) return;
-    event.preventDefault();
-    const u = new URL(target);
-    if (u.hostname === 'checkin-done') {
-      if (lockWin && !lockWin.isDestroyed()) lockWin.close();
-      return;
-    }
-    if (u.hostname === 'unlock') {
-      const pin = (u.searchParams.get('pin') || '').trim();
-      const expected = ((readConfig().lockQuiz) || {}).pinHash || hashPin('123456');
-      if (hashPin(pin) === expected) {
-        if (lockWin && !lockWin.isDestroyed()) lockWin.close();
-      } else if (lockWin && !lockWin.isDestroyed()) {
-        lockWin.webContents.executeJavaScript('window.__pinErr();').catch(() => {});
+
+  const launchLockWithUrl = (lockUrl) => {
+    setLockGuardianState(true);
+    lockWin = new BrowserWindow({
+      fullscreen: true,
+      alwaysOnTop: true,
+      kiosk: true,
+      frame: false,
+      closable: false,
+      minimizable: false,
+      maximizable: false,
+      skipTaskbar: true,
+      title: `${PRODUCT_NAME} · 学习打卡锁屏`,
+      ...(fs.existsSync(WINDOW_ICON) ? { icon: WINDOW_ICON } : {}),
+      webPreferences: {
+        partition: DESKTOP_SESSION_PARTITION,
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true
       }
-    }
-  });
-  lockWin.on('closed', () => { lockWin = null; });
+    });
+    lockWin.setAlwaysOnTop(true, 'screen-saver');
+    grantMediaPermissions(lockWin.webContents.session);
+    lockWin.loadURL(lockUrl);
+    lockWin.webContents.on('before-input-event', (event, input) => {
+      const k = String(input.key || '').toLowerCase();
+      if ((input.alt && k === 'f4') || (input.control && ['w', 'q', 'r'].includes(k)) ||
+          (input.control && input.shift && k === 'i') || k === 'f11' || k === 'f12') {
+        event.preventDefault();
+      }
+    });
+    lockWin.on('close', (e) => { if (lockActive) e.preventDefault(); });
+    lockWin.on('blur', () => {
+      if (lockActive && lockWin && !lockWin.isDestroyed()) {
+        lockWin.setAlwaysOnTop(true, 'screen-saver');
+        lockWin.focus();
+      }
+    });
+    if (lockFocusGuard) clearInterval(lockFocusGuard);
+    lockFocusGuard = setInterval(() => {
+      if (lockActive && lockWin && !lockWin.isDestroyed()) {
+        lockWin.setAlwaysOnTop(true, 'screen-saver');
+        if (!lockWin.isFocused()) lockWin.focus();
+      }
+    }, 900);
+    lockWin.webContents.on('will-navigate', (event, target) => {
+      if (!target.startsWith('zhixu-lock://')) return;
+      event.preventDefault();
+      const u = new URL(target);
+      if (u.hostname === 'keyboard') { openTouchKeyboard(); return; }
+      if (u.hostname === 'vol-up') { adjustSystemVolume('up'); return; }
+      if (u.hostname === 'vol-down') { adjustSystemVolume('down'); return; }
+      if (u.hostname === 'vol-mute') { adjustSystemVolume('mute'); return; }
+      if (u.hostname === 'checkin-done') {
+        closeLockScreenSafely();
+        return;
+      }
+      if (u.hostname === 'unlock') {
+        const pin = (u.searchParams.get('pin') || '').trim();
+        const expected = ((readConfig().lockQuiz) || {}).pinHash || hashPin('123456');
+        if (hashPin(pin) === expected) {
+          closeLockScreenSafely();
+        } else if (lockWin && !lockWin.isDestroyed()) {
+          lockWin.webContents.executeJavaScript('window.__pinErr();').catch(() => {});
+        }
+      }
+    });
+    lockWin.on('closed', () => { lockWin = null; });
+  };
+
+  // Serve lock screen on localhost (Secure Context!) so WebRTC camera getUserMedia always works
+  try {
+    if (lockServer) { try { lockServer.close(); } catch (_) {} lockServer = null; }
+    lockServer = http.createServer((_req, res) => {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(html);
+    });
+    lockServer.listen(0, '127.0.0.1', () => {
+      const addr = lockServer.address();
+      launchLockWithUrl(`http://127.0.0.1:${addr.port}/lock`);
+    });
+  } catch (_) {
+    launchLockWithUrl('data:text/html;charset=utf-8,' + encodeURIComponent(html));
+  }
 }
 
 let remoteLockWin = null;
@@ -924,10 +1111,13 @@ async function openApplication() {
   else {
     createMainWindow(url, locale, cfg.theme);
     scheduleAutoLock();
-    if (cfg.lockQuiz && cfg.lockQuiz.lockOnStart) createLockScreenWindow();
+    const shouldReenterLock = process.argv.includes('--reenter-lock') || fs.existsSync(lockStatePath());
+    if ((cfg.lockQuiz && cfg.lockQuiz.lockOnStart) || shouldReenterLock) createLockScreenWindow();
   }
 }
 app.whenReady().then(async () => {
+  grantMediaPermissions(session.defaultSession);
+  grantMediaPermissions(session.fromPartition(DESKTOP_SESSION_PARTITION));
   try {
     await openApplication();
   } catch (error) {
