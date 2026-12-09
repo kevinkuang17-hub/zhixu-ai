@@ -879,7 +879,7 @@ function closeLockScreenSafely() {
   if (lockServer) { try { lockServer.close(); } catch (_) {} lockServer = null; }
 }
 
-function createLockScreenWindow() {
+function createLockScreenWindow(triggerReason = '') {
   if (lockWin && !lockWin.isDestroyed()) { lockWin.focus(); return; }
   const cfg = readConfig();
   const lockCfg = cfg.lockQuiz || {};
@@ -887,6 +887,7 @@ function createLockScreenWindow() {
   const baseUrl = validBaseUrl(cfg.serverUrl) ? cfg.serverUrl.replace(/\/$/, '') : DEFAULT_URL;
   const checkinUrl = validBaseUrl(lockCfg.checkinUrl) ? lockCfg.checkinUrl : (baseUrl + '/desktop');
   const requireFace = lockCfg.requireFace !== false;
+  const reasonSafe = String(triggerReason || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>知序 AI · 学习打卡锁屏</title>
 <style>
 *{box-sizing:border-box}body{margin:0;min-height:100vh;background:#fdfbf7;background-image:radial-gradient(#e6e0d4 1.2px,transparent 1.2px);background-size:22px 22px;font:15px "PingFang SC","Microsoft YaHei UI",sans-serif;color:#1e293b;display:flex;flex-direction:column}
@@ -915,6 +916,7 @@ iframe{width:100%;height:100%;min-height:540px;border:1px solid #efe9dc;border-r
     <span class="clock" id="clk">--:--:--</span>
   </div>
 </div>
+${reasonSafe ? `<div style="background:#fef2f2;border-bottom:1.5px solid #fca5a5;color:#b91c1c;padding:9px 24px;font-size:13.5px;font-weight:800;text-align:center">🚨 实时防沉迷监控拦截：${reasonSafe}，已自动锁定电脑！</div>` : ''}
 <div class="main">
   <div class="card">
     <h3 style="margin:0 0 8px">📷 本人摄像头人脸核验</h3>
@@ -1120,6 +1122,56 @@ document.getElementById('btn').onclick=()=>{location.href='zhixu-remotelock://pi
   remoteLockWin.on('closed', () => { remoteLockWin = null; });
 }
 
+let videoGuardEnabled = true;
+let videoGuardKeywords = 'bilibili,哔哩哔哩,抖音,douyin,快手,kuaishou,爱奇艺,iqiyi,腾讯视频,优酷,youku,芒果tv,youtube,西瓜视频,虎牙,斗鱼,小红书,potplayer,vlc,qqlive,qyclient,电影,电视剧,直播';
+let videoWatcherTimer = null;
+let videoWatcherBusy = false;
+
+function startVideoActivityWatcher() {
+  if (process.platform !== 'win32') return;
+  if (videoWatcherTimer) { clearInterval(videoWatcherTimer); videoWatcherTimer = null; }
+  const psCmd = "Get-Process | Where-Object { $_.MainWindowTitle -and $_.MainWindowTitle.Trim().Length -gt 0 } | ForEach-Object { ($_.ProcessName + '|' + $_.MainWindowTitle) }";
+  const scan = () => {
+    if (videoWatcherBusy || !videoGuardEnabled) return;
+    if ((lockWin && !lockWin.isDestroyed()) || (remoteLockWin && !remoteLockWin.isDestroyed())) return;
+    const cfg = readConfig();
+    const lockCfg = cfg.lockQuiz || {};
+    if (!lockCfg.deviceKey) return; // Only active on paired child computers
+    const kwList = String(videoGuardKeywords || '').split(/[,，\n]+/).map(s => s.trim().toLowerCase()).filter(s => s.length >= 2);
+    if (!kwList.length) return;
+    videoWatcherBusy = true;
+    execFile('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', psCmd], { windowsHide: true, timeout: 3500 }, (err, stdout) => {
+      videoWatcherBusy = false;
+      if (err || !stdout) return;
+      const lines = String(stdout).split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+      for (const line of lines) {
+        const sep = line.indexOf('|');
+        if (sep < 0) continue;
+        const proc = line.slice(0, sep).trim();
+        const title = line.slice(sep + 1).trim();
+        const lower = (proc + ' ' + title).toLowerCase();
+        // Never trigger on Zhixu AI itself
+        if (lower.includes('zhixu') || lower.includes('知序') || proc.toLowerCase() === 'electron') continue;
+        const hit = kwList.find(k => lower.includes(k));
+        if (hit) {
+          const reason = `检测到打开了视频/娱乐内容「${title.slice(0, 40)}」（进程：${proc}，命中规则：${hit}）`;
+          createLockScreenWindow(reason);
+          // Notify parent console asynchronously
+          const baseUrl = validBaseUrl(cfg.serverUrl) ? cfg.serverUrl.replace(/\/$/, '') : DEFAULT_URL;
+          fetch(baseUrl + '/api/lockquiz/remote-control/alert', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Device-Key': lockCfg.deviceKey },
+            body: JSON.stringify({ reason, device_token: lockCfg.deviceKey })
+          }).catch(() => {});
+          break;
+        }
+      }
+    });
+  };
+  videoWatcherTimer = setInterval(scan, 4000);
+  if (videoWatcherTimer && typeof videoWatcherTimer.unref === 'function') videoWatcherTimer.unref();
+}
+
 function startRemoteControlPoller() {
   if (remoteControlTimer) { clearInterval(remoteControlTimer); remoteControlTimer = null; }
   const poll = async () => {
@@ -1136,6 +1188,10 @@ function startRemoteControlPoller() {
       if (!resp.ok) return;
       const data = await resp.json();
       if (!data || !data.ok) return;
+      if (typeof data.video_guard_enabled === 'boolean') videoGuardEnabled = data.video_guard_enabled;
+      if (typeof data.video_guard_keywords === 'string' && data.video_guard_keywords.trim()) {
+        videoGuardKeywords = data.video_guard_keywords.trim();
+      }
       if (data.computer_enabled === false) {
         createRemoteDisabledWindow(data.lock_message);
       } else if (remoteLockWin && !remoteLockWin.isDestroyed()) {
@@ -1188,6 +1244,7 @@ app.whenReady().then(async () => {
   configureAutoUpdates();
   startLiveSyncWatcher();
   startRemoteControlPoller();
+  startVideoActivityWatcher();
   const brandTimer = setInterval(() => {
     const cfg = readConfig();
     const url = validBaseUrl(cfg.serverUrl) ? cfg.serverUrl.replace(/\/$/, '') : DEFAULT_URL;

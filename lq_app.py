@@ -20618,6 +20618,8 @@ def api_auth_send_verify_code():
 
 
 # ═══════ 电脑远程管控（默认开启，家长后台可一键关闭知序小豆、控制分应用权限或直接关闭整台电脑使用）═══════
+_DEFAULT_VIDEO_KEYWORDS = 'bilibili,哔哩哔哩,抖音,douyin,快手,kuaishou,爱奇艺,iqiyi,腾讯视频,优酷,youku,芒果tv,youtube,西瓜视频,虎牙,斗鱼,小红书,potplayer,vlc,qqlive,qyclient,电影,电视剧,直播'
+
 _DEFAULT_REMOTE_CONTROL = {
     'computer_enabled': True,
     'xiaodou_enabled': True,
@@ -20626,6 +20628,8 @@ _DEFAULT_REMOTE_CONTROL = {
     'allow_pets': True,
     'allow_ai_apps': False,
     'allow_screen_tools': False,
+    'video_guard_enabled': True,
+    'video_guard_keywords': _DEFAULT_VIDEO_KEYWORDS,
     'lock_message': '家长已在后台暂时关闭本电脑的使用，请先休息一下或联系家长重新开启。',
 }
 
@@ -20644,6 +20648,10 @@ def _get_device_remote_control(dev):
                 rc['allow_pets'] = bool(raw.get('allow_pets', True))
                 rc['allow_ai_apps'] = bool(raw.get('allow_ai_apps', False))
                 rc['allow_screen_tools'] = bool(raw.get('allow_screen_tools', False))
+                rc['video_guard_enabled'] = bool(raw.get('video_guard_enabled', True))
+                kw = str(raw.get('video_guard_keywords') or '').strip()
+                if kw:
+                    rc['video_guard_keywords'] = kw[:500]
                 msg = str(raw.get('lock_message') or '').strip()
                 if msg:
                     rc['lock_message'] = msg[:200]
@@ -20669,6 +20677,8 @@ def _save_device_remote_control(dev, rc):
         'allow_pets': bool(rc.get('allow_pets', True)),
         'allow_ai_apps': bool(rc.get('allow_ai_apps', False)),
         'allow_screen_tools': bool(rc.get('allow_screen_tools', False)),
+        'video_guard_enabled': bool(rc.get('video_guard_enabled', True)),
+        'video_guard_keywords': str(rc.get('video_guard_keywords') or _DEFAULT_VIDEO_KEYWORDS).strip()[:500],
         'lock_message': str(rc.get('lock_message') or _DEFAULT_REMOTE_CONTROL['lock_message']).strip()[:200],
     }
     dev.config_json = json.dumps(cfg, ensure_ascii=False)
@@ -20729,8 +20739,30 @@ def lq_api_remote_control():
         'computer_enabled': rc['computer_enabled'],
         'xiaodou_enabled': rc['xiaodou_enabled'],
         'xiaodou_homework_only': rc['xiaodou_homework_only'],
+        'allow_learning': rc['allow_learning'],
+        'allow_pets': rc['allow_pets'],
+        'allow_ai_apps': rc['allow_ai_apps'],
+        'allow_screen_tools': rc['allow_screen_tools'],
+        'video_guard_enabled': rc['video_guard_enabled'],
+        'video_guard_keywords': rc['video_guard_keywords'],
         'lock_message': rc['lock_message'],
     })
+
+
+@app.route('/api/lockquiz/remote-control/alert', methods=['POST'])
+def lq_api_remote_control_alert():
+    """Receives real-time video-watch auto-lock alerts from paired child PCs."""
+    raw_key = (request.headers.get('X-Device-Key') or (request.get_json(silent=True) or {}).get('device_token') or '').strip()
+    dev = _auth_device_key(raw_key)
+    if not dev:
+        return jsonify({'ok': False}), 401
+    data = request.get_json(silent=True) or {}
+    reason = str(data.get('reason') or '检测到打开视频/娱乐软件，已自动锁屏').strip()[:200]
+    try:
+        _lq_notice_add(dev.owner_id or 0, f'🚨 孩子电脑防沉迷自动锁屏（{dev.name or dev.id}）', reason, category='防沉迷监控')
+    except Exception:
+        pass
+    return jsonify({'ok': True})
 
 
 @app.route('/lockquiz/remote-control', methods=['GET', 'POST'])
@@ -20764,6 +20796,10 @@ def lq_remote_control():
             rc['allow_pets'] = request.form.get('allow_pets') == '1'
             rc['allow_ai_apps'] = request.form.get('allow_ai_apps') == '1'
             rc['allow_screen_tools'] = request.form.get('allow_screen_tools') == '1'
+            rc['video_guard_enabled'] = request.form.get('video_guard_enabled') == '1'
+            vkw = (request.form.get('video_guard_keywords') or '').strip()
+            if vkw:
+                rc['video_guard_keywords'] = vkw[:500]
             msg = (request.form.get('lock_message') or '').strip()
             if msg:
                 rc['lock_message'] = msg[:200]
