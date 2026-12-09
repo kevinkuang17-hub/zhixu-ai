@@ -409,12 +409,14 @@
         <div class="cpg-grid" id="cpgStudentGrid">
           {% for s in students %}
             {% set p = pet_info_map[s.id] %}
+            {% set dr = class_ext.dress_map.get(s.id|string, {}) if class_ext else {} %}
+            {% set grad_list = dr.get('graduated') or [] %}
             <article class="cpg-card"
                      data-sid="{{ s.id }}"
                      data-name="{{ s.name }}"
                      data-search="{{ (s.name ~ ' ' ~ (s.student_no or '') ~ ' ' ~ (s.pet_name or ''))|lower }}"
                      onclick="cpgCardClick(event, {{ s.id }}, '{{ s.name|e }}')">
-              <span class="cpg-pts-float" title="当前积分 / 徽章">🏅 <span id="pts-{{ s.id }}">{{ s.points or 0 }}</span></span>
+              <span class="cpg-pts-float" title="当前积分 / 徽章">🏅 <span id="pts-{{ s.id }}">{{ s.points or 0 }}</span>{% if grad_list %} · 🎓{{ grad_list|length }}{% endif %}</span>
               <label class="cpg-check-wrap" onclick="event.stopPropagation()">
                 <input type="checkbox" class="cpg-stu-chk" value="{{ s.id }}" onchange="cpgUpdateBatchCount()">
                 <span>选择学生</span>
@@ -424,6 +426,11 @@
                 {% if p.img_url %}
                   <span class="cpg-lv-badge">Lv.{{ p.level }} · {{ p.tier_name }}</span>
                   <button type="button" class="cpg-pet-change" title="更换守护宠物" onclick="event.stopPropagation();cpgOpenPetModal({{ s.id }}, '{{ s.name|e }}', '{{ p.art_code }}', '{{ (s.pet_name or '')|e }}')">🐾</button>
+                  <button type="button" class="cpg-pet-change" style="left:44px" title="宠物装扮间 & 亲密度" onclick="event.stopPropagation();cpgOpenDressRoom({{ s.id }}, '{{ s.name|e }}', '{{ (s.pet_name or '守护宠物')|e }}', '{{ p.img_url }}')">👗</button>
+                  <button type="button" class="cpg-pet-change" style="left:78px" title="宠物毕业典礼" onclick="event.stopPropagation();cpgOpenGraduate({{ s.id }}, '{{ s.name|e }}', '{{ (s.pet_name or '守护宠物')|e }}', '{{ p.img_url }}', {{ p.level }})">🎓</button>
+                  <button type="button" class="cpg-pet-change" style="left:112px" title="学生成长报告 & 努力契约卡" onclick="event.stopPropagation();cpgOpenGrowthReport({{ s.id }}, '{{ s.name|e }}', '{{ (s.pet_name or '守护宠物')|e }}', '{{ p.img_url }}', {{ p.level }}, {{ s.points or 0 }})">📄</button>
+                  {% if dr.get('accessory') %}<span style="position:absolute;top:14px;right:18px;font-size:26px;z-index:3;filter:drop-shadow(0 2px 4px rgba(0,0,0,.18))" title="当前装扮">{{ dr.get('accessory') }}</span>{% endif %}
+                  {% if dr.get('aura') %}<span style="position:absolute;bottom:10px;right:12px;font-size:20px;z-index:3" title="当前光环">{{ dr.get('aura') }}</span>{% endif %}
                   <img class="cpg-pet-img" src="{{ p.img_url }}" alt="{{ s.pet_name or s.name }}" loading="lazy">
                 {% else %}
                   <img class="cpg-egg-img" src="/static/pets/egg.webp" alt="待领养守护宠物蛋" loading="lazy">
@@ -727,12 +734,20 @@
           </div>
           <div class="cpg-archive-grid" id="cpgCommunityGrid">
             {% for b in community_buildings %}
-              <div class="cpg-archive-card" data-bname="{{ b.name|lower }}" onclick="cpgOpenCommunityDetail('{{ b.name|e }}', '{{ (b.description or '')|e }}', '{{ b.img }}', '#ea580c')">
+              {% set binfo = class_ext.community_map.get(b.code, {}) if class_ext else {} %}
+              <div class="cpg-archive-card" data-bname="{{ b.name|lower }}" onclick="cpgOpenCommunityDetail('{{ b.code }}', '{{ b.name|e }}', '{{ (b.description or '')|e }}', '{{ b.img }}', '#ea580c')">
                 <div class="cpg-archive-stage tone-{{ loop.index0 % 4 }}">
                   <img src="{{ b.img }}" alt="{{ b.name }}" loading="lazy">
                 </div>
                 <div class="cpg-archive-meta">
-                  <div class="cpg-archive-sub">社区成长档案</div>
+                  <div class="cpg-archive-sub d-flex justify-content-between align-items-center">
+                    <span>社区成长档案</span>
+                    {% if binfo.get('opened') %}
+                      <span class="badge rounded-pill text-bg-success" style="font-size:10px">已开业{% if binfo.get('manager_name') %} · 店长 {{ binfo.get('manager_name') }}{% endif %}</span>
+                    {% else %}
+                      <span class="badge rounded-pill text-bg-light border text-secondary" style="font-size:10px">待开业</span>
+                    {% endif %}
+                  </div>
                   <div class="cpg-archive-name">{{ b.name }}</div>
                 </div>
               </div>
@@ -1435,6 +1450,11 @@
       <div class="col-6 col-md-4"><button type="button" class="btn w-100 p-3 rounded-4 bg-white border text-start" onclick="bootstrap.Modal.getInstance(document.getElementById('modalTeacherBox'))?.hide();cpgOpenAiStudio()"><div class="fs-4">🎨</div><div class="fw-bold small mt-1">AI 宠物工坊</div></button></div>
       <div class="col-6 col-md-4"><button type="button" class="btn w-100 p-3 rounded-4 bg-white border text-start" onclick="bootstrap.Modal.getInstance(document.getElementById('modalTeacherBox'))?.hide();cpgDownloadPoster()"><div class="fs-4">🖼</div><div class="fw-bold small mt-1">本班成长海报</div></button></div>
       <div class="col-6 col-md-4"><a class="btn w-100 p-3 rounded-4 bg-white border text-start" href="?class_id={{ selected.id if selected else 0 }}&tab=cycles"><div class="fs-4">🏅</div><div class="fw-bold small mt-1">周期奖励结算</div></a></div>
+      <div class="col-6 col-md-4"><button type="button" class="btn w-100 p-3 rounded-4 bg-white border text-start" onclick="bootstrap.Modal.getInstance(document.getElementById('modalTeacherBox'))?.hide();cpgOpenModal('modalCheckin')"><div class="fs-4">✅</div><div class="fw-bold small mt-1">每日学生签到</div></button></div>
+      <div class="col-6 col-md-4"><button type="button" class="btn w-100 p-3 rounded-4 bg-white border text-start" onclick="bootstrap.Modal.getInstance(document.getElementById('modalTeacherBox'))?.hide();cpgOpenTermComments()"><div class="fs-4">📜</div><div class="fw-bold small mt-1">期末评语生成</div></button></div>
+      <div class="col-6 col-md-4"><button type="button" class="btn w-100 p-3 rounded-4 bg-white border text-start" onclick="bootstrap.Modal.getInstance(document.getElementById('modalTeacherBox'))?.hide();cpgOpenSoundChallenge('tree')"><div class="fs-4">🌱</div><div class="fw-bold small mt-1">静音养树/气球/拔萝卜</div></button></div>
+      <div class="col-6 col-md-4"><button type="button" class="btn w-100 p-3 rounded-4 bg-white border text-start" onclick="bootstrap.Modal.getInstance(document.getElementById('modalTeacherBox'))?.hide();cpgOpenWheel()"><div class="fs-4">🎡</div><div class="fw-bold small mt-1">幸运大转盘</div></button></div>
+      <div class="col-6 col-md-4"><button type="button" class="btn w-100 p-3 rounded-4 bg-white border text-start" onclick="bootstrap.Modal.getInstance(document.getElementById('modalTeacherBox'))?.hide();cpgOpenModal('modalPoetry')"><div class="fs-4">📖</div><div class="fw-bold small mt-1">古诗/单词背诵闯关</div></button></div>
       <div class="col-6 col-md-4"><a class="btn w-100 p-3 rounded-4 bg-white border text-start" href="{{ url_for('lqf_pet') }}"><div class="fs-4">🏡</div><div class="fw-bold small mt-1">家庭打卡宠物</div></a></div>
     </div>
   </div>
@@ -1502,6 +1522,167 @@
       </div>
     </div>
     <div class="small text-secondary">将链接发送至手机微信即可随时随地给学生加减分、查看排行榜与作业统计。</div>
+  </div>
+</div></div></div>
+
+{# ── 宠物装扮间 & 亲密度互动 ── #}
+<div class="modal fade" id="modalDressRoom" tabindex="-1"><div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content rounded-4 border-0" style="background:#fffdf7">
+  <div class="modal-header border-0 pb-0"><h5 class="modal-title fw-bold">👗 宠物装扮间 · <span id="dressStuName"></span></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body">
+    <input type="hidden" id="dressStuId">
+    <div class="row g-3 align-items-center">
+      <div class="col-md-5 text-center">
+        <div class="p-3 rounded-4 position-relative" style="background:#fdf6e7;border:1.5px solid #f2e6cf;min-height:220px;display:flex;flex-direction:column;align-items:center;justify-content:center">
+          <span id="dressPreviewAcc" style="position:absolute;top:12px;right:16px;font-size:34px"></span>
+          <img id="dressPreviewImg" src="" alt="" style="max-height:164px;max-width:164px;object-fit:contain;mix-blend-mode:multiply">
+          <span id="dressPreviewAura" style="position:absolute;bottom:12px;right:16px;font-size:24px"></span>
+        </div>
+        <div class="mt-2 small fw-bold">亲密度：<span id="dressIntimacyVal">20</span>%（满 100% 可抽盲盒隐藏款）</div>
+        <div class="progress my-1" style="height:8px"><div class="progress-bar bg-danger" id="dressIntimacyBar" style="width:20%"></div></div>
+        <div class="d-flex justify-content-center gap-2 mt-2">
+          <button type="button" class="btn btn-sm btn-outline-warning rounded-pill" onclick="cpgDressInteract('feed')">🍖 喂食 +20%</button>
+          <button type="button" class="btn btn-sm btn-outline-danger rounded-pill" onclick="cpgDressInteract('pet')">💕 抚摸 +20%</button>
+          <button type="button" class="btn btn-sm btn-outline-info rounded-pill" onclick="cpgDressInteract('bath')">🫧 洗澡 +20%</button>
+        </div>
+      </div>
+      <div class="col-md-7">
+        <div class="fw-bold small mb-2">🎀 头饰与配饰</div>
+        <div class="d-flex flex-wrap gap-2 mb-3">
+          {% for ico, lbl in [('','无'),('👑','皇冠'),('🎀','蝴蝶结'),('🎩','博士帽'),('🧣','暖冬围巾'),('🕶','酷炫墨镜'),('🌸','樱花发卡'),('🎓','学士帽'),('🏮','新春灯笼')] %}
+            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" onclick="cpgPickDressAcc('{{ ico }}')">{{ ico or '✕' }} {{ lbl }}</button>
+          {% endfor %}
+        </div>
+        <div class="fw-bold small mb-2">✨ 荣誉光环</div>
+        <div class="d-flex flex-wrap gap-2 mb-3">
+          {% for ico, lbl in [('','无'),('⭐','星光'),('🦋','幻蝶'),('🌈','彩虹'),('🏆','冠军'),('💫','流星'),('🔥','元气')] %}
+            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" onclick="cpgPickDressAura('{{ ico }}')">{{ ico or '✕' }} {{ lbl }}</button>
+          {% endfor %}
+        </div>
+        <button type="button" class="btn btn-primary rounded-pill w-100 fw-bold" onclick="cpgSaveDressRoom()">💾 保存装扮</button>
+      </div>
+    </div>
+  </div>
+</div></div></div>
+
+{# ── 宠物毕业典礼 & 荣誉证书 ── #}
+<div class="modal fade" id="modalGraduate" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content rounded-4 border-0" style="background:#fffdf7">
+  <div class="modal-header border-0 pb-0"><h5 class="modal-title fw-bold">🎓 宠物荣耀毕业典礼</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body text-center">
+    <input type="hidden" id="gradStuId">
+    <div class="cpg-cert-box mb-3">
+      <div class="small fw-bold mb-1">✨ 知序 AI · 守护宠物毕业证书 ✨</div>
+      <img id="gradPetImg" src="" alt="" style="max-height:130px;object-fit:contain;mix-blend-mode:multiply" class="my-2">
+      <h4 class="fw-bold mb-1"><span id="gradStuName"></span> 的 <span id="gradPetName"></span></h4>
+      <div class="small">在学习成长旅途中已达到 Lv.<span id="gradPetLv"></span>，表现优异，准予光荣毕业！</div>
+      <div class="small mt-2 opacity-75">毕业后将永久记入宠物荣誉勋章，并获得 +10 荣耀积分，可领养下一只新守护宠物！</div>
+    </div>
+    <div class="d-flex gap-2 justify-content-center">
+      <button type="button" class="btn btn-outline-secondary rounded-pill px-3" onclick="window.print()">🖨 打印毕业证书</button>
+      <button type="button" class="btn btn-warning rounded-pill px-4 fw-bold" onclick="cpgConfirmGraduate()">🎓 确认毕业并领养新宠</button>
+    </div>
+  </div>
+</div></div></div>
+
+{# ── 学生个人成长报告 & 努力契约卡 ── #}
+<div class="modal fade" id="modalGrowthReport" tabindex="-1"><div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content rounded-4 border-0" style="background:#fffdf7">
+  <div class="modal-header border-0 pb-0"><h5 class="modal-title fw-bold">📄 学生成长报告 & 努力契约卡</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body" id="growthReportBody"></div>
+  <div class="modal-footer border-0 pt-0">
+    <button type="button" class="btn btn-outline-secondary rounded-pill px-3" onclick="window.print()">🖨 打印 / 保存 PDF</button>
+    <button type="button" class="btn btn-primary rounded-pill px-4" data-bs-dismiss="modal">完成</button>
+  </div>
+</div></div></div>
+
+{# ── 每日学生签到 ── #}
+<div class="modal fade" id="modalCheckin" tabindex="-1"><div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content rounded-4 border-0" style="background:#fffdf7">
+  <div class="modal-header border-0 pb-0"><h5 class="modal-title fw-bold">✅ 每日学生签到（{{ class_ext.today_str if class_ext else '' }}）</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+      <span class="small text-secondary">点击学生姓名切换状态：✅ 已到 → ⏰ 迟到 → 📋 请假</span>
+      <button type="button" class="btn btn-sm btn-outline-success rounded-pill" onclick="cpgCheckinAllPresent()">一键全员已到</button>
+    </div>
+    <div class="d-flex flex-wrap gap-2 mb-3" style="max-height:260px;overflow-y:auto" id="checkinGrid">
+      {% for s in students %}
+        {% set cst = class_ext.checkin_today.get(s.id|string, 'present') if class_ext else 'present' %}
+        <button type="button" class="btn btn-sm rounded-pill cpg-ck-btn {{ 'btn-success' if cst=='present' else ('btn-warning' if cst=='late' else 'btn-secondary') }}"
+                data-sid="{{ s.id }}" data-status="{{ cst }}" onclick="cpgCycleCheckin(this)">
+          {{ '✅' if cst=='present' else ('⏰' if cst=='late' else '📋') }} {{ s.name }}
+        </button>
+      {% endfor %}
+    </div>
+    <div class="d-flex flex-wrap gap-2 justify-content-end">
+      <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3" onclick="cpgSaveCheckin(false)">仅保存签到</button>
+      <button type="button" class="btn btn-sm btn-success rounded-pill px-4 fw-bold" onclick="cpgSaveCheckin(true)">✨ 保存并为全勤学生 +1 分</button>
+    </div>
+  </div>
+</div></div></div>
+
+{# ── 期末评语一键生成 ── #}
+<div class="modal fade" id="modalTermComments" tabindex="-1"><div class="modal-dialog modal-xl modal-dialog-centered"><div class="modal-content rounded-4 border-0" style="background:#fffdf7">
+  <div class="modal-header border-0 pb-0"><h5 class="modal-title fw-bold">📜 期末评语一键生成</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+      <span class="small fw-bold">评语风格：</span>
+      <button type="button" class="btn btn-sm btn-warning rounded-pill" onclick="cpgGenTermComments('warm')">🌟 温暖鼓励</button>
+      <button type="button" class="btn btn-sm btn-outline-primary rounded-pill" onclick="cpgGenTermComments('formal')">📘 严谨务实</button>
+      <button type="button" class="btn btn-sm btn-outline-danger rounded-pill" onclick="cpgGenTermComments('cute')">🐾 活泼可爱</button>
+      <button type="button" class="btn btn-sm btn-success rounded-pill ms-auto" onclick="cpgCopyAllTermComments()">📋 一键复制全班评语</button>
+    </div>
+    <div id="termCommentsList" style="max-height:420px;overflow-y:auto" class="d-flex flex-column gap-2"></div>
+  </div>
+</div></div></div>
+
+{# ── 真实麦克风分贝互动：静音养树 / 嘘！安静气球 / 早读拔萝卜 ── #}
+<div class="modal fade" id="modalSoundChallenge" tabindex="-1"><div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content rounded-4 border-0" style="background:#fffdf7">
+  <div class="modal-header border-0 pb-0"><h5 class="modal-title fw-bold">🎙 课堂音量互动挑战</h5><button type="button" class="btn-close" data-bs-dismiss="modal" onclick="cpgStopMicChallenge()"></button></div>
+  <div class="modal-body text-center">
+    <div class="btn-group mb-3" role="group">
+      <button type="button" class="btn btn-sm btn-outline-success active" id="btnScTree" onclick="cpgSetSoundMode('tree')">🌱 静音养树</button>
+      <button type="button" class="btn btn-sm btn-outline-danger" id="btnScBalloon" onclick="cpgSetSoundMode('balloon')">🎈 安静气球</button>
+      <button type="button" class="btn btn-sm btn-outline-warning" id="btnScCarrot" onclick="cpgSetSoundMode('carrot')">🥕 早读拔萝卜</button>
+    </div>
+    <div class="cpg-tk-stage mb-3">
+      <div id="scVisual" style="font-size:86px;transition:transform .15s">🌱</div>
+      <div class="fw-bold fs-5 mt-2" id="scStatusText">点击下方「开启麦克风监测」开始挑战</div>
+      <div class="w-100 mt-3" style="max-width:420px">
+        <div class="d-flex justify-content-between small text-secondary mb-1"><span>实时音量：<strong id="scDbVal">0</strong> dB</span><span>进度：<strong id="scProgVal">0</strong>%</span></div>
+        <div class="progress mb-2" style="height:10px"><div class="progress-bar bg-info" id="scDbBar" style="width:0%"></div></div>
+        <div class="progress" style="height:12px"><div class="progress-bar bg-success" id="scProgBar" style="width:0%"></div></div>
+      </div>
+    </div>
+    <div class="d-flex justify-content-center gap-2">
+      <button type="button" class="btn btn-primary rounded-pill px-4 fw-bold" id="btnScStart" onclick="cpgStartMicChallenge()">🎙 开启麦克风监测</button>
+      <button type="button" class="btn btn-outline-secondary rounded-pill px-3" onclick="cpgStopMicChallenge()">⏹ 停止</button>
+      <button type="button" class="btn btn-success rounded-pill px-3" onclick="cpgPost({act:'class_all_points',class_id:{{ selected.id if selected else 0 }},delta:1,title:'课堂音量挑战成功'})">🏆 全班奖励 +1 分</button>
+    </div>
+  </div>
+</div></div></div>
+
+{# ── 幸运大转盘 ── #}
+<div class="modal fade" id="modalWheel" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content rounded-4 border-0" style="background:#fffdf7">
+  <div class="modal-header border-0 pb-0"><h5 class="modal-title fw-bold">🎡 课堂幸运大转盘</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body text-center">
+    <div style="font-size:24px;line-height:1">▼</div>
+    <canvas id="cpgWheelCanvas" width="320" height="320" style="max-width:100%"></canvas>
+    <div class="fw-bold fs-5 my-2 text-primary" id="wheelWinnerText">点击开始旋转抽取幸运同学</div>
+    <button type="button" class="btn btn-warning rounded-pill px-5 fw-bold" onclick="cpgSpinWheel()">🎯 开始旋转</button>
+  </div>
+</div></div></div>
+
+{# ── 古诗 / 英语单词背诵闯关 ── #}
+<div class="modal fade" id="modalPoetry" tabindex="-1"><div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content rounded-4 border-0" style="background:#fffdf7">
+  <div class="modal-header border-0 pb-0"><h5 class="modal-title fw-bold">📖 古诗 & 单词背诵闯关</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body text-center">
+    <div class="p-4 rounded-4 bg-white border mb-3">
+      <div class="badge rounded-pill text-bg-warning mb-2" id="poetryTag">经典古诗</div>
+      <h3 class="fw-bold mb-2" id="poetryTitle">静夜思 · 李白</h3>
+      <div class="fs-5 text-secondary" id="poetryPrompt">床前明月光，疑是地上霜。________，________。</div>
+      <div class="small text-success fw-bold mt-2 d-none" id="poetryAnswer">答案：举头望明月，低头思故乡。</div>
+    </div>
+    <div class="d-flex flex-wrap justify-content-center gap-2">
+      <button type="button" class="btn btn-outline-secondary rounded-pill px-3" onclick="document.getElementById('poetryAnswer').classList.toggle('d-none')">👁 显示/隐藏答案</button>
+      <button type="button" class="btn btn-primary rounded-pill px-4 fw-bold" onclick="cpgNextPoetry()">➡ 下一题</button>
+    </div>
   </div>
 </div></div></div>
 
@@ -2239,9 +2420,14 @@ function cpgOpenArchivePetDetail(code, name, groupLabel, customImg) {
   }
   cpgOpenModal('modalArchiveDetail');
 }
-function cpgOpenCommunityDetail(name, desc, imgUrl, color) {
-  document.getElementById('archDetailTitle').textContent = name + ' · 社区成长档案';
+function cpgOpenCommunityDetail(bcode, name, desc, imgUrl, color) {
+  document.getElementById('archDetailTitle').textContent = name + ' · 社区经营与成长档案';
   document.getElementById('archDetailSub').textContent = desc || '班级积分共建的社区成长建筑';
+  const commMap = CPG_CLASS_EXT.community_map || {};
+  const cur = commMap[bcode] || {};
+  const stuOpts = ['<option value="0">— 暂不指定小店长 —</option>'].concat(
+    CPG_STU_META.map(s => `<option value="${s.id}" ${Number(cur.manager_student_id)===s.id?'selected':''}>${s.name}（${s.points}分）</option>`)
+  ).join('');
   const stages = [
     ['Lv.1 奠基筹备', '班级累计 50 积分开启地基建设'],
     ['Lv.2 温馨雏形', '班级累计 150 积分完成主体搭建'],
@@ -2250,7 +2436,12 @@ function cpgOpenCommunityDetail(name, desc, imgUrl, color) {
     ['Lv.5 明星地标', '班级累计 1000 积分成为社区荣耀地标']
   ];
   document.getElementById('archDetailBody').innerHTML =
-    `<div class="text-center mb-3"><img src="${imgUrl}" alt="${name}" style="max-height:160px;object-fit:contain"></div>` +
+    `<div class="text-center mb-3"><img src="${imgUrl}" alt="${name}" style="max-height:150px;object-fit:contain"></div>` +
+    `<div class="p-3 rounded-4 mb-3 d-flex flex-wrap align-items-center gap-2" style="background:#fff7ed;border:1px solid #fed7aa">
+      <span class="fw-bold small">🏪 任命小店长并开业：</span>
+      <select class="form-select form-select-sm" id="commMgrSelect" style="max-width:220px">${stuOpts}</select>
+      <button type="button" class="btn btn-sm btn-warning rounded-pill px-3 fw-bold ms-auto" onclick="cpgSaveCommunityBuilding('${bcode}')">✨ 保存开业与店长</button>
+    </div>` +
     '<div class="row g-2">' + stages.map(st =>
       `<div class="col-12 col-md-6"><div class="p-3 rounded-4 d-flex align-items-center gap-3" style="background:#fdfbf7;border:1px solid #efe4d2">
         <div style="width:44px;height:44px;border-radius:12px;background:#fff;border:1px solid #efe4d2;display:grid;place-items:center;overflow:hidden;flex-shrink:0"><img src="${imgUrl}" style="width:36px;height:36px;object-fit:contain"></div>
@@ -2258,6 +2449,10 @@ function cpgOpenCommunityDetail(name, desc, imgUrl, color) {
       </div></div>`
     ).join('') + '</div>';
   cpgOpenModal('modalArchiveDetail');
+}
+function cpgSaveCommunityBuilding(bcode) {
+  const mgr = Number(document.getElementById('commMgrSelect')?.value || 0);
+  cpgPost({ act: 'community_building_save', class_id: {{ selected.id if selected else 0 }}, building_code: bcode, manager_student_id: mgr });
 }
 
 function cpgSelectPetCard(el) {
@@ -3072,5 +3267,232 @@ document.getElementById('modalMobileView')?.addEventListener('show.bs.modal', fu
   const inp = document.getElementById('mobileClassLink');
   if (inp) inp.value = location.origin + '/zhixu/class-pets?class_id={{ selected.id if selected else 0 }}';
 });
+const CPG_CLASS_EXT = {{ (class_ext or {})|tojson }};
+const CPG_STU_META = [
+  {% for s in students %}{ id: {{ s.id }}, name: {{ s.name|tojson }}, points: {{ s.points or 0 }}, pet: {{ (s.pet_name or '守护宠物')|tojson }}, lv: {{ pet_info_map[s.id].level }} }{{ ',' if not loop.last }}{% endfor %}
+];
+
+let cpgDressAcc = '';
+let cpgDressAura = '';
+function cpgOpenDressRoom(sid, stuName, petName, imgUrl) {
+  const cur = (CPG_CLASS_EXT.dress_map || {})[String(sid)] || {};
+  document.getElementById('dressStuId').value = sid;
+  document.getElementById('dressStuName').textContent = stuName + ' · ' + petName;
+  document.getElementById('dressPreviewImg').src = imgUrl;
+  cpgDressAcc = cur.accessory || '';
+  cpgDressAura = cur.aura || '';
+  document.getElementById('dressPreviewAcc').textContent = cpgDressAcc;
+  document.getElementById('dressPreviewAura').textContent = cpgDressAura;
+  const inti = Number(cur.intimacy || 20);
+  document.getElementById('dressIntimacyVal').textContent = inti;
+  document.getElementById('dressIntimacyBar').style.width = inti + '%';
+  cpgOpenModal('modalDressRoom');
+}
+function cpgPickDressAcc(ico) { cpgDressAcc = ico; document.getElementById('dressPreviewAcc').textContent = ico; }
+function cpgPickDressAura(ico) { cpgDressAura = ico; document.getElementById('dressPreviewAura').textContent = ico; }
+function cpgDressInteract(kind) {
+  const sid = Number(document.getElementById('dressStuId').value);
+  cpgPost({ act: 'pet_dress_save', student_id: sid, accessory: cpgDressAcc, aura: cpgDressAura, interact: kind });
+}
+function cpgSaveDressRoom() {
+  const sid = Number(document.getElementById('dressStuId').value);
+  cpgPost({ act: 'pet_dress_save', student_id: sid, accessory: cpgDressAcc, aura: cpgDressAura });
+}
+
+function cpgOpenGraduate(sid, stuName, petName, imgUrl, lv) {
+  document.getElementById('gradStuId').value = sid;
+  document.getElementById('gradStuName').textContent = stuName;
+  document.getElementById('gradPetName').textContent = petName;
+  document.getElementById('gradPetLv').textContent = lv;
+  document.getElementById('gradPetImg').src = imgUrl;
+  cpgOpenModal('modalGraduate');
+}
+function cpgConfirmGraduate() {
+  const sid = Number(document.getElementById('gradStuId').value);
+  cpgPost({ act: 'pet_graduate', student_id: sid });
+}
+
+function cpgOpenGrowthReport(sid, stuName, petName, imgUrl, lv, pts) {
+  const cur = (CPG_CLASS_EXT.dress_map || {})[String(sid)] || {};
+  const grads = (cur.graduated || []).map(g => `🎓 ${g.name}（${g.at}）`).join('、') || '首只守护宠物培育中';
+  document.getElementById('growthReportBody').innerHTML = `
+    <div class="p-4 rounded-4 bg-white border mb-3">
+      <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+        <img src="${imgUrl}" style="width:92px;height:92px;object-fit:contain;mix-blend-mode:multiply">
+        <div>
+          <h4 class="fw-bold mb-1">${stuName} · 个人成长档案</h4>
+          <div class="small text-secondary">守护宠物：<strong>${petName}</strong>（Lv.${lv}） · 当前积分：<strong class="text-success">${pts} 分</strong></div>
+          <div class="small text-secondary mt-1">宠物毕业荣誉：${grads}</div>
+        </div>
+      </div>
+      <div class="p-3 rounded-4" style="background:#fffdf7;border:1.5px dashed #f59e0b">
+        <div class="fw-bold text-warning-emphasis mb-1">✍️ 努力契约卡（阶段小目标）</div>
+        <div class="small text-secondary mb-2">我承诺在接下来的学习中认真听讲、按时完成作业，争取让「${petName}」再升 2 级！</div>
+        <div class="row g-2 small">
+          <div class="col-6">学生签名：________________</div>
+          <div class="col-6">教师见证：________________</div>
+        </div>
+      </div>
+    </div>`;
+  cpgOpenModal('modalGrowthReport');
+}
+
+function cpgCycleCheckin(btn) {
+  const order = ['present', 'late', 'leave'];
+  const next = order[(order.indexOf(btn.dataset.status || 'present') + 1) % 3];
+  btn.dataset.status = next;
+  btn.className = 'btn btn-sm rounded-pill cpg-ck-btn ' + (next === 'present' ? 'btn-success' : (next === 'late' ? 'btn-warning' : 'btn-secondary'));
+  const rawName = btn.textContent.replace(/^[^\s]+\s+/, '');
+  btn.textContent = (next === 'present' ? '✅ ' : (next === 'late' ? '⏰ ' : '📋 ')) + rawName;
+}
+function cpgCheckinAllPresent() {
+  document.querySelectorAll('#checkinGrid .cpg-ck-btn').forEach(btn => {
+    btn.dataset.status = 'present';
+    btn.className = 'btn btn-sm rounded-pill cpg-ck-btn btn-success';
+    btn.textContent = '✅ ' + btn.textContent.replace(/^[^\s]+\s+/, '');
+  });
+}
+function cpgSaveCheckin(award) {
+  const statuses = {};
+  document.querySelectorAll('#checkinGrid .cpg-ck-btn').forEach(btn => { statuses[btn.dataset.sid] = btn.dataset.status || 'present'; });
+  cpgPost({ act: 'student_checkin_save', class_id: {{ selected.id if selected else 0 }}, statuses: statuses, award_present: !!award });
+}
+
+let cpgLastComments = [];
+function cpgOpenTermComments() { cpgGenTermComments('warm'); cpgOpenModal('modalTermComments'); }
+function cpgGenTermComments(tone) {
+  cpgLastComments = CPG_STU_META.map(s => {
+    let txt = '';
+    if (tone === 'formal') {
+      txt = `${s.name}同学本学期累计获得 ${s.points} 课堂积分，守护宠物「${s.pet}」成长至 Lv.${s.lv}。学习态度端正，课堂参与积极，望下学期继续保持良好习惯，再接再厉。`;
+    } else if (tone === 'cute') {
+      txt = `超棒的${s.name}！你带着「${s.pet}」一路升级到 Lv.${s.lv}，攒下了 ${s.points} 颗闪亮积分！老师看到你每天都在悄悄变优秀，新学期继续一起冲呀！`;
+    } else {
+      txt = `${s.name}同学，这学期你和守护宠物「${s.pet}」（Lv.${s.lv}）共同收获了 ${s.points} 分成长勋章！你在课堂上的每一次举手和坚持都闪闪发光，老师为你骄傲！`;
+    }
+    return { name: s.name, text: txt };
+  });
+  const el = document.getElementById('termCommentsList');
+  if (el) {
+    el.innerHTML = cpgLastComments.map((c, idx) =>
+      `<div class="p-3 rounded-4 bg-white border d-flex justify-content-between align-items-start gap-2">
+        <div><div class="fw-bold small mb-1">${c.name}</div><div class="small text-secondary">${c.text}</div></div>
+        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill flex-shrink-0" onclick="cpgCopyText(cpgLastComments[${idx}].text, '已复制 ${c.name} 的评语')">复制</button>
+      </div>`
+    ).join('') || '<div class="text-center text-secondary py-4">请先添加学生</div>';
+  }
+}
+function cpgCopyAllTermComments() {
+  if (!cpgLastComments.length) return;
+  cpgCopyText(cpgLastComments.map(c => `【${c.name}】${c.text}`).join('\n'), `已复制全班 ${cpgLastComments.length} 条期末评语`);
+}
+
+let cpgMicStream = null, cpgMicRaf = null, cpgScMode = 'tree', cpgScProg = 0;
+function cpgOpenSoundChallenge(mode) { cpgSetSoundMode(mode || 'tree'); cpgOpenModal('modalSoundChallenge'); }
+function cpgSetSoundMode(mode) {
+  cpgScMode = mode; cpgScProg = 0;
+  ['Tree', 'Balloon', 'Carrot'].forEach(k => document.getElementById('btnSc' + k)?.classList.toggle('active', mode === k.toLowerCase()));
+  document.getElementById('scVisual').textContent = mode === 'tree' ? '🌱' : (mode === 'balloon' ? '🎈' : '🥕');
+  document.getElementById('scStatusText').textContent = mode === 'tree' ? '保持安静让小树苗长成参天大树！' : (mode === 'balloon' ? '嘘！声音太大气球会爆炸哦！' : '大声朗读把超级大萝卜拔出来！');
+  document.getElementById('scProgBar').style.width = '0%';
+  document.getElementById('scProgVal').textContent = '0';
+}
+async function cpgStartMicChallenge() {
+  cpgStopMicChallenge();
+  try {
+    cpgMicStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const src = ctx.createMediaStreamSource(cpgMicStream);
+    const ana = ctx.createAnalyser(); ana.fftSize = 256; src.connect(ana);
+    const arr = new Uint8Array(ana.frequencyBinCount);
+    const loop = () => {
+      ana.getByteFrequencyData(arr);
+      const avg = arr.reduce((a, b) => a + b, 0) / arr.length;
+      const db = Math.min(100, Math.round(avg * 1.35));
+      document.getElementById('scDbVal').textContent = db;
+      document.getElementById('scDbBar').style.width = db + '%';
+      const vis = document.getElementById('scVisual');
+      if (cpgScMode === 'carrot') {
+        if (db >= 28) cpgScProg = Math.min(100, cpgScProg + 0.45);
+        vis.style.transform = `scale(${1 + cpgScProg / 220})`;
+        if (cpgScProg >= 100) document.getElementById('scStatusText').textContent = '🎉 超级大萝卜拔出来啦！全班朗读太棒了！';
+      } else if (cpgScMode === 'tree') {
+        if (db <= 35) cpgScProg = Math.min(100, cpgScProg + 0.25);
+        vis.textContent = cpgScProg < 35 ? '🌱' : (cpgScProg < 75 ? '🌿' : '🌳');
+        if (cpgScProg >= 100) document.getElementById('scStatusText').textContent = '🌳 静音小树长成大森林啦！';
+      } else {
+        if (db > 48) cpgScProg = Math.min(100, cpgScProg + 1.2); else cpgScProg = Math.max(0, cpgScProg - 0.15);
+        vis.textContent = cpgScProg >= 98 ? '💥' : '🎈';
+        vis.style.transform = `scale(${1 + cpgScProg / 120})`;
+        if (cpgScProg >= 98) document.getElementById('scStatusText').textContent = '💥 气球爆啦！请大家保持安静哦！';
+      }
+      document.getElementById('scProgVal').textContent = Math.round(cpgScProg);
+      document.getElementById('scProgBar').style.width = Math.round(cpgScProg) + '%';
+      cpgMicRaf = requestAnimationFrame(loop);
+    };
+    loop();
+  } catch (e) {
+    cpgToast('未获得麦克风权限，请在浏览器地址栏允许麦克风访问', true);
+  }
+}
+function cpgStopMicChallenge() {
+  if (cpgMicRaf) { cancelAnimationFrame(cpgMicRaf); cpgMicRaf = null; }
+  if (cpgMicStream) { cpgMicStream.getTracks().forEach(t => t.stop()); cpgMicStream = null; }
+}
+
+let cpgWheelAngle = 0;
+function cpgOpenWheel() { cpgDrawWheel(0); cpgOpenModal('modalWheel'); }
+function cpgDrawWheel(rot) {
+  const cv = document.getElementById('cpgWheelCanvas');
+  if (!cv) return;
+  const ctx = cv.getContext('2d'), n = Math.max(1, CPG_STU_META.length);
+  const cx = 160, cy = 160, r = 148, step = (Math.PI * 2) / n;
+  const cols = ['#fde68a','#bbf7d0','#bfdbfe','#fbcfe8','#ddd6fe','#fed7aa'];
+  ctx.clearRect(0, 0, 320, 320);
+  for (let i = 0; i < n; i++) {
+    const a0 = rot + i * step - Math.PI / 2, a1 = a0 + step;
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, r, a0, a1); ctx.closePath();
+    ctx.fillStyle = cols[i % cols.length]; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(a0 + step / 2);
+    ctx.fillStyle = '#1e293b'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'right';
+    ctx.fillText(CPG_STU_META[i] ? CPG_STU_META[i].name : '待添加学生', r - 14, 5);
+    ctx.restore();
+  }
+}
+function cpgSpinWheel() {
+  if (!CPG_STU_META.length) { cpgToast('请先添加学生', true); return; }
+  const start = cpgWheelAngle, target = start + Math.PI * 8 + Math.random() * Math.PI * 2, t0 = performance.now(), dur = 2600;
+  const anim = (now) => {
+    const p = Math.min(1, (now - t0) / dur), ease = 1 - Math.pow(1 - p, 3);
+    cpgWheelAngle = start + (target - start) * ease;
+    cpgDrawWheel(cpgWheelAngle);
+    if (p < 1) requestAnimationFrame(anim);
+    else {
+      const norm = ((Math.PI * 2) - (cpgWheelAngle % (Math.PI * 2))) % (Math.PI * 2);
+      const idx = Math.floor(norm / ((Math.PI * 2) / CPG_STU_META.length)) % CPG_STU_META.length;
+      document.getElementById('wheelWinnerText').textContent = '🎉 幸运同学：' + CPG_STU_META[idx].name + '！';
+    }
+  };
+  requestAnimationFrame(anim);
+}
+
+const CPG_POETRY_BANK = [
+  ['经典古诗', '静夜思 · 李白', '床前明月光，疑是地上霜。________，________。', '举头望明月，低头思故乡。'],
+  ['经典古诗', '春晓 · 孟浩然', '春眠不觉晓，处处闻啼鸟。________，________。', '夜来风雨声，花落知多少。'],
+  ['经典古诗', '登鹳雀楼 · 王之涣', '白日依山尽，黄河入海流。________，________。', '欲穷千里目，更上一层楼。'],
+  ['英语单词', 'Unit 1 · 每日高频词', '请拼读并说出中文意思：diligent / curious / confident', 'diligent 勤奋的 · curious 好奇的 · confident 自信的'],
+  ['经典古诗', '望庐山瀑布 · 李白', '日照香炉生紫烟，遥看瀑布挂前川。________，________。', '飞流直下三千尺，疑是银河落九天。']
+];
+let cpgPoetryIdx = 0;
+function cpgNextPoetry() {
+  cpgPoetryIdx = (cpgPoetryIdx + 1) % CPG_POETRY_BANK.length;
+  const it = CPG_POETRY_BANK[cpgPoetryIdx];
+  document.getElementById('poetryTag').textContent = it[0];
+  document.getElementById('poetryTitle').textContent = it[1];
+  document.getElementById('poetryPrompt').textContent = it[2];
+  const ans = document.getElementById('poetryAnswer');
+  ans.textContent = '答案：' + it[3];
+  ans.classList.add('d-none');
+}
 </script>
 {% endblock %}

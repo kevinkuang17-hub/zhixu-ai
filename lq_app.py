@@ -19374,6 +19374,132 @@ def zhixu_class_pets():
                     raise ValueError('自定义宠物不存在')
                 db.session.delete(cp); db.session.commit()
                 return jsonify(ok=True, msg='已删除该 AI 定制宠物')
+            if act in ('pet_dress_save', 'pet_graduate', 'community_building_save', 'student_checkin_save'):
+                cid_ext = int(d.get('class_id') or 0)
+                if not cid_ext and d.get('student_id'):
+                    _st_tmp = owned_student(d.get('student_id'))
+                    cid_ext = _st_tmp.class_id
+                cls_ext_obj = owned_class(cid_ext)
+                ext_row = ZhixuClassPetExtension.query.filter_by(owner_id=owner_id, class_id=cls_ext_obj.id).first()
+                if ext_row is None:
+                    ext_row = ZhixuClassPetExtension(owner_id=owner_id, class_id=cls_ext_obj.id, data_json='{}')
+                    db.session.add(ext_row)
+                try:
+                    ext_data = json.loads(ext_row.data_json or '{}')
+                    if not isinstance(ext_data, dict):
+                        ext_data = {}
+                except Exception:
+                    ext_data = {}
+                dress_map = ext_data.setdefault('dress_map', {})
+                community_map = ext_data.setdefault('community_map', {})
+                checkin_map = ext_data.setdefault('checkin_map', {})
+
+                if act == 'pet_dress_save':
+                    stu = owned_student(d.get('student_id'))
+                    skey = str(stu.id)
+                    cur_d = dict(dress_map.get(skey) or {})
+                    if 'accessory' in d:
+                        cur_d['accessory'] = str(d.get('accessory') or '').strip()[:16]
+                    if 'aura' in d:
+                        cur_d['aura'] = str(d.get('aura') or '').strip()[:16]
+                    if d.get('interact') in ('feed', 'pet', 'bath'):
+                        cur_d['intimacy'] = min(100, int(cur_d.get('intimacy') or 20) + 20)
+                    dress_map[skey] = cur_d
+                    ext_row.data_json = json.dumps(ext_data, ensure_ascii=False)
+                    ext_row.updated_at = get_local_now()
+                    db.session.commit()
+                    return jsonify(ok=True, msg='已保存「%s」的宠物装扮与亲密度（%d%%）' % (stu.name, int(cur_d.get('intimacy') or 20)), dress=cur_d)
+
+                if act == 'pet_graduate':
+                    stu = owned_student(d.get('student_id'))
+                    if not stu.pet_code:
+                        raise ValueError('该学生尚未领养守护宠物，无法毕业')
+                    skey = str(stu.id)
+                    cur_d = dict(dress_map.get(skey) or {})
+                    grads = list(cur_d.get('graduated') or [])
+                    grads.append({
+                        'code': stu.pet_code,
+                        'name': stu.pet_name or pet_name_by_code.get(stu.pet_code, '守护宠物'),
+                        'at': get_local_now().strftime('%Y-%m-%d'),
+                    })
+                    cur_d['graduated'] = grads[-20:]
+                    cur_d['intimacy'] = 20
+                    dress_map[skey] = cur_d
+                    old_pet = stu.pet_name or pet_name_by_code.get(stu.pet_code, '守护宠物')
+                    stu.pet_code = ''
+                    stu.pet_name = ''
+                    bal = int(stu.points or 0) + 10
+                    stu.points = bal
+                    db.session.add(ZhixuEvaluation(
+                        owner_id=owner_id, class_id=cls_ext_obj.id, student_id=stu.id,
+                        title='🎓 宠物荣耀毕业：%s' % old_pet, delta=10, note='已记入宠物荣誉勋章，可领养下一只新守护宠物',
+                    ))
+                    db.session.add(ZhixuPointLedger(
+                        owner_id=owner_id, class_id=cls_ext_obj.id, student_id=stu.id,
+                        delta=10, balance_after=bal, kind='graduate', note='宠物毕业奖励：%s' % old_pet,
+                    ))
+                    ext_row.data_json = json.dumps(ext_data, ensure_ascii=False)
+                    ext_row.updated_at = get_local_now()
+                    db.session.commit()
+                    return jsonify(ok=True, msg='🎓 恭喜 %s 的「%s」光荣毕业！获得 +10 荣耀积分，现在可以领养新宠物啦！' % (stu.name, old_pet))
+
+                if act == 'community_building_save':
+                    bcode = str(d.get('building_code') or '').strip()[:40]
+                    if not bcode:
+                        raise ValueError('请选择有效的社区建筑')
+                    mgr_id = int(d.get('manager_student_id') or 0)
+                    mgr_name = ''
+                    if mgr_id:
+                        mgr_stu = owned_student(mgr_id)
+                        mgr_name = mgr_stu.name
+                    community_map[bcode] = {
+                        'opened': True,
+                        'manager_student_id': mgr_id,
+                        'manager_name': mgr_name,
+                        'opened_at': get_local_now().strftime('%Y-%m-%d'),
+                    }
+                    ext_row.data_json = json.dumps(ext_data, ensure_ascii=False)
+                    ext_row.updated_at = get_local_now()
+                    db.session.commit()
+                    return jsonify(ok=True, msg='已更新社区建筑开业与小店长任命')
+
+                if act == 'student_checkin_save':
+                    today_s = get_local_now().strftime('%Y-%m-%d')
+                    statuses = d.get('statuses') if isinstance(d.get('statuses'), dict) else {}
+                    award_present = bool(d.get('award_present'))
+                    day_rec = {}
+                    present_ids = []
+                    for sid_str, st_val in statuses.items():
+                        val = st_val if st_val in ('present', 'late', 'leave') else 'present'
+                        day_rec[str(int(sid_str))] = val
+                        if val == 'present':
+                            present_ids.append(int(sid_str))
+                    checkin_map[today_s] = day_rec
+                    for old_k in sorted(checkin_map.keys())[:-30]:
+                        checkin_map.pop(old_k, None)
+                    awarded = 0
+                    if award_present and present_ids:
+                        stus = ZhixuStudent.query.filter(
+                            ZhixuStudent.owner_id == owner_id,
+                            ZhixuStudent.class_id == cls_ext_obj.id,
+                            ZhixuStudent.id.in_(present_ids),
+                        ).all()
+                        for s_row in stus:
+                            bal = int(s_row.points or 0) + 1
+                            s_row.points = bal
+                            db.session.add(ZhixuEvaluation(
+                                owner_id=owner_id, class_id=cls_ext_obj.id, student_id=s_row.id,
+                                title='✅ 每日按时签到', delta=1, note=today_s,
+                            ))
+                            db.session.add(ZhixuPointLedger(
+                                owner_id=owner_id, class_id=cls_ext_obj.id, student_id=s_row.id,
+                                delta=1, balance_after=bal, kind='checkin', note='每日签到 ' + today_s,
+                            ))
+                            awarded += 1
+                    ext_row.data_json = json.dumps(ext_data, ensure_ascii=False)
+                    ext_row.updated_at = get_local_now()
+                    db.session.commit()
+                    return jsonify(ok=True, msg='已保存今日签到（全勤 %d 人%s）' % (len(present_ids), ('，已为全勤学生 +1 分' if awarded else '')))
             raise ValueError('暂不支持该操作')
         except (ValueError, TypeError) as e:
             db.session.rollback()
@@ -19600,6 +19726,19 @@ def zhixu_class_pets():
                 sm = []
             cycle_rewards.append({'row': cr, 'winners': sm})
 
+    class_ext = {'dress_map': {}, 'community_map': {}, 'checkin_today': {}, 'today_str': get_local_now().strftime('%Y-%m-%d')}
+    if selected:
+        _ext_row = ZhixuClassPetExtension.query.filter_by(owner_id=owner_id, class_id=selected.id).first()
+        if _ext_row and _ext_row.data_json:
+            try:
+                _ed = json.loads(_ext_row.data_json)
+                if isinstance(_ed, dict):
+                    class_ext['dress_map'] = _ed.get('dress_map') or {}
+                    class_ext['community_map'] = _ed.get('community_map') or {}
+                    class_ext['checkin_today'] = (_ed.get('checkin_map') or {}).get(class_ext['today_str']) or {}
+            except Exception:
+                pass
+
     return render_template(
         'zhixu/class_pets.html',
         classes=classes, selected=selected, students=students, student_map=student_map,
@@ -19607,6 +19746,7 @@ def zhixu_class_pets():
         ranking=ranking, ranking_rows=ranking_rows,
         pet_catalog=pet_catalog, pet_info_map=pet_info_map,
         community_buildings=community_buildings,
+        class_ext=class_ext,
         total_points=total_points, adopted_count=adopted_count,
         class_groups=class_groups, class_rules=class_rules,
         cadre_catalog=cadre_catalog, cadre_map=cadre_map, seat_plan=seat_plan,

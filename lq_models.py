@@ -1482,6 +1482,16 @@ class ZhixuCustomPet(db.Model):
     created_at = db.Column(db.DateTime, default=local_now, index=True)
 
 
+class ZhixuClassPetExtension(db.Model):
+    """Stores per-class JSON state for pet dressing, graduation honors, community buildings, and daily check-in."""
+    __tablename__ = 'zhixu_class_pet_extension'
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, index=True, nullable=False)
+    class_id = db.Column(db.Integer, db.ForeignKey('zhixu_class.id'), index=True, nullable=False, unique=True)
+    data_json = db.Column(db.Text, default='{}', nullable=False)
+    updated_at = db.Column(db.DateTime, default=local_now)
+
+
 # ═══════ 知序 AI · 教师教案库 ═══════
 class TeacherLessonPlan(db.Model):
     """Teacher-owned lesson plan content and review status, persisted in MySQL."""
