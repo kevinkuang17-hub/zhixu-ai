@@ -59,7 +59,8 @@
    <article class="zd-card">
     <div class="zd-card-head"><div class="zd-os"><i class="bi bi-browser-chrome"></i></div><div><h3>智能滚屏截图扩展</h3><div class="zd-meta">Chrome / Edge Manifest V3</div></div></div>
     <span class="zd-status">官方版本 · V{{ sw_chrome.version if sw_chrome else '1.0.0' }}</span>
-    {% if sw_chrome and sw_chrome.ready %}<p class="zd-meta">文件：{{ sw_chrome.file }} · {{ (sw_chrome.size / 1024)|round(0)|int }} KB</p><p class="zd-meta">更新时间：{{ sw_chrome.updated_at }}</p>{% endif %}
+    <p class="zd-meta">文件：{{ sw_chrome.file if sw_chrome else 'ZhixuAI-ScreenWatcher-Chrome-v1.0.zip' }}{% if sw_chrome and sw_chrome.size %} · {{ (sw_chrome.size / 1024)|round(0)|int }} KB{% endif %}</p>
+    <p class="zd-meta">更新时间：{{ (sw_chrome.updated_at if sw_chrome and sw_chrome.updated_at else win_updated_at) or '2026-12-09' }}</p>
     <p class="zd-meta">专为网页电子教材、在线题库与网课设计：一键自动滚动截取整页高清长图，支持直接导出 PNG 或打印为 PDF。</p>
     <a class="zd-dl" href="{{ url_for('download_screen_watcher_chrome') }}"><i class="bi bi-download"></i> 下载浏览器滚屏插件（ZIP）</a>
     <p class="zd-meta" style="margin-top:10px">解压 ZIP → 打开 chrome://extensions → 开启开发者模式 → 加载已解压的扩展程序即可使用。</p>
@@ -67,7 +68,8 @@
    <article class="zd-card primary">
     <div class="zd-card-head"><div class="zd-os"><i class="bi bi-camera-fill"></i></div><div><h3>智能截屏与电子书插件</h3><div class="zd-meta">Windows 桌面插件 + 独立 EXE</div></div></div>
     <span class="zd-status">官方版本 · V{{ sw_plugin.version if sw_plugin else '4.2.0' }}</span>
-    {% if sw_plugin and sw_plugin.ready %}<p class="zd-meta">文件：{{ sw_plugin.file }} · {{ (sw_plugin.size / 1024)|round(0)|int }} KB</p><p class="zd-meta">更新时间：{{ sw_plugin.updated_at }}</p>{% endif %}
+    <p class="zd-meta">文件：{{ sw_plugin.file if sw_plugin else 'ZhixuAI-ScreenWatcher-Plugin-v4.2.zip' }}{% if sw_plugin and sw_plugin.size %} · {{ (sw_plugin.size / 1024)|round(0)|int }} KB{% endif %}</p>
+    <p class="zd-meta">更新时间：{{ (sw_plugin.updated_at if sw_plugin and sw_plugin.updated_at else win_updated_at) or '2026-12-09' }}</p>
     <p class="zd-meta">全自动滚屏采集电子教材与课件，自动去重防漏页、支持一键转 PDF / JPG / Word 并直存智能学习中心给孩子当电子书看。</p>
     <a class="zd-dl" href="{{ url_for('download_screen_watcher_plugin') }}"><i class="bi bi-download"></i> 下载 Windows 插件与独立打包器</a>
     <a class="zd-dl" style="background:#0f9d7a;margin-top:8px" href="{{ url_for('zhixu_screen_tools') }}"><i class="bi bi-journal-richtext"></i> 打开网页版电子书工坊</a>

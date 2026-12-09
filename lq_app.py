@@ -21182,11 +21182,19 @@ def zhixu_ai_assistant_avatar_video_status():
 
 
 # ═══════ 智能截屏与电子书工坊：多格式转换（PDF/JPG/PNG/Word）+ 智能学习中心直存 + 插件下载 ═══════
+def _screen_plugin_dir(fname):
+    for sub in ('plugins', 'downloads'):
+        d = os.path.join(_HERE, 'static', sub)
+        if os.path.isfile(os.path.join(d, fname)):
+            return d
+    return os.path.join(_HERE, 'static', 'plugins')
+
+
 @app.route('/zhixu/downloads/plugin/screen-watcher')
 @login_required
 def download_screen_watcher_plugin():
-    d = os.path.join(_HERE, 'static', 'downloads')
     fname = 'ZhixuAI-ScreenWatcher-Plugin-v4.2.zip'
+    d = _screen_plugin_dir(fname)
     if not os.path.isfile(os.path.join(d, fname)):
         abort(404)
     return send_from_directory(d, fname, as_attachment=True)
@@ -21195,8 +21203,8 @@ def download_screen_watcher_plugin():
 @app.route('/zhixu/downloads/plugin/screen-watcher-chrome')
 @login_required
 def download_screen_watcher_chrome():
-    d = os.path.join(_HERE, 'static', 'downloads')
     fname = 'ZhixuAI-ScreenWatcher-Chrome-v1.0.zip'
+    d = _screen_plugin_dir(fname)
     if not os.path.isfile(os.path.join(d, fname)):
         abort(404)
     return send_from_directory(d, fname, as_attachment=True)
@@ -21943,8 +21951,10 @@ def zhixu_screen_tools():
 
         return send_file(_io.BytesIO(out_bytes), mimetype=out_mime, as_attachment=True, download_name=out_name)
 
-    plug_path = os.path.join(_HERE, 'static', 'downloads', 'ZhixuAI-ScreenWatcher-Plugin-v4.2.zip')
-    chrome_path = os.path.join(_HERE, 'static', 'downloads', 'ZhixuAI-ScreenWatcher-Chrome-v1.0.zip')
+    plug_fname = 'ZhixuAI-ScreenWatcher-Plugin-v4.2.zip'
+    chrome_fname = 'ZhixuAI-ScreenWatcher-Chrome-v1.0.zip'
+    plug_path = os.path.join(_screen_plugin_dir(plug_fname), plug_fname)
+    chrome_path = os.path.join(_screen_plugin_dir(chrome_fname), chrome_fname)
     plug_kb = int(round(os.path.getsize(plug_path) / 1024)) if os.path.isfile(plug_path) else 0
     chrome_kb = int(round(os.path.getsize(chrome_path) / 1024)) if os.path.isfile(chrome_path) else 0
     members = []

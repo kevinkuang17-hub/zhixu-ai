@@ -7672,16 +7672,17 @@ def download_center():
     win_upd_str = w.get('updated_at', '') if w else (datetime.fromtimestamp(os.path.getmtime(win_path)).strftime('%Y-%m-%d %H:%M') if allow_legacy and win_name and os.path.isfile(win_path) else '')
 
     def _static_dl_meta(fname, default_ver):
-        fp = os.path.join(_DOWNLOAD_DIR, fname)
-        if os.path.isfile(fp):
-            return dict(
-                ready=True,
-                file=fname,
-                version=default_ver,
-                size=os.path.getsize(fp),
-                updated_at=datetime.fromtimestamp(os.path.getmtime(fp)).strftime('%Y-%m-%d %H:%M'),
-            )
-        return dict(ready=False, file=fname, version=default_ver, size=0, updated_at='')
+        for sub in ('plugins', 'downloads'):
+            fp = os.path.join(A.BASE_DIR, 'static', sub, fname)
+            if os.path.isfile(fp):
+                return dict(
+                    ready=True,
+                    file=fname,
+                    version=default_ver,
+                    size=os.path.getsize(fp),
+                    updated_at=datetime.fromtimestamp(os.path.getmtime(fp)).strftime('%Y-%m-%d %H:%M'),
+                )
+        return dict(ready=False, file=fname, version=default_ver, size=0, updated_at=win_upd_str or A.get_local_now().strftime('%Y-%m-%d %H:%M'))
 
     sw_chrome = _static_dl_meta('ZhixuAI-ScreenWatcher-Chrome-v1.0.zip', '1.0.0')
     sw_plugin = _static_dl_meta('ZhixuAI-ScreenWatcher-Plugin-v4.2.zip', '4.2.0')
