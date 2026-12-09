@@ -166,10 +166,18 @@ function buildDesktopMenu(baseUrl) {
       ]
     },
     {
+      label: 'AI 教师应用广场',
+      submenu: [
+        { label: '🚀 所有应用（370+）', click: () => openInApp('/zhixu/ai-apps') },
+        { label: '✏️ 粉笔精选应用', click: () => openInApp('/zhixu/ai-apps?view=chalk') },
+        { label: '💬 历史对话记录', click: () => openInApp('/zhixu/ai-apps?view=history') },
+        { type: 'separator' },
+        { label: '🏠 返回应用门户', click: () => openInApp('/apps') }
+      ]
+    },
+    {
       label: '班级宠物中心',
       submenu: [
-        { label: '🤖 AI 教师应用广场（370+）', click: () => openInApp('/zhixu/ai-apps') },
-        { type: 'separator' },
         { label: '🐾 班级宠物中心', click: () => openInApp('/zhixu/class-pets') },
         { label: '🏪 班级小卖部', click: () => openInApp('/zhixu/class-pets?tab=shop') },
         { label: '📖 宠物与社区成长档案', click: () => openInApp('/zhixu/class-pets?tab=pets') },

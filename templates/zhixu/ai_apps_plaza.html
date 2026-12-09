@@ -168,8 +168,7 @@
         <button type="button" class="ota-search-btn" onclick="otaRender()">搜索</button>
       </div>
       <div class="ota-top-actions">
-        <a class="ota-top-pill gold" href="{{ url_for('zhixu_class_pets') }}">🐾 班级宠物积分</a>
-        <a class="ota-top-pill" href="{{ url_for('grading_center') }}">📝 智能阅卷</a>
+        <a class="ota-top-pill" href="{{ url_for('app_portal') }}">🏠 应用门户</a>
         <a class="ota-top-pill" href="{{ url_for('download_center') }}">💻 下载桌面端</a>
       </div>
     </div>
@@ -590,6 +589,11 @@ function otaPrintOutput(){
   w.print();
 }
 
-otaRender();
+const _initView = new URLSearchParams(window.location.search).get('view');
+if(_initView === 'chalk' || _initView === 'history'){
+  otaSwitchView(_initView);
+}else{
+  otaRender();
+}
 </script>
 {% endblock %}

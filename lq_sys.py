@@ -85,8 +85,9 @@ def _nav():
     if ep == 'desktop_home':
         portal_links.append(it('desktop_home', '电脑学习助手', 'bi-pc-display'))
     portal = {'key': 'portal', 'group': False, 'links': portal_links}
-    teacher_eps = {'zhixu_teacher_workbench', 'zhixu_ai_apps_plaza', 'teacher_lesson_planner', 'teacher_question_generator',
+    teacher_eps = {'zhixu_teacher_workbench', 'teacher_lesson_planner', 'teacher_question_generator',
                    'teacher_question_bank', 'teacher_assignment_center', 'teacher_learning_analytics'}
+    ai_apps_eps = {'zhixu_ai_apps_plaza'}
     learning_eps = {'lq_home', 'lq_records', 'lq_redeem', 'lq_homework', 'lq_checkin', 'lq_wrongbook',
                     'lq_exams', 'lq_report', 'lq_review', 'lq_materials', 'lq_pcmsg', 'lq_videos',
                     'lq_books', 'lq_rewards', 'lq_updates', 'lq_settings'}
@@ -106,10 +107,14 @@ def _nav():
     elif ep in {'school_center', 'school_detail', 'school_assignment_review'} or ep.startswith('school_'):
         links = [it('school_center', '学校总览', 'bi-buildings')]
         groups.append({'key':'school','group':True,'label':'学校管理中心','icon':'bi-buildings','links':[x for x in links if x],'open':True})
+    elif ep in ai_apps_eps:
+        links = [
+            it('zhixu_ai_apps_plaza', 'AI 教师应用广场', 'bi-stars'),
+        ]
+        groups.append({'key':'ai_apps','group':True,'label':'AI 教师应用广场','icon':'bi-stars','links':[x for x in links if x],'open':True})
     elif ep in teacher_eps or ep.startswith('teacher_'):
         links = [
             it('zhixu_teacher_workbench', '教师工作台', 'bi-speedometer2'),
-            it('zhixu_ai_apps_plaza', 'AI 教师应用广场', 'bi-stars'),
             it('teacher_lesson_planner', 'AI 智能备课', 'bi-journal-richtext', 'teaching.plan'),
             it('teacher_question_generator', 'AI 智能出题', 'bi-patch-question', 'teaching.questions'),
             it('teacher_question_bank', '教师个人题库', 'bi-collection', 'teaching.question_bank'),
@@ -8136,6 +8141,8 @@ def desktop_home():
         if current_user.role in ('teacher', 'school_admin', 'admin'):
             add_card('教师工作台', '进入备课、作业与教学数据工作区。',
                      'zhixu_teacher_workbench', 'bi-mortarboard-fill')
+            add_card('AI 教师应用广场', '独立门户：15 大教学专区 370+ 款 AI 教学应用与历史对话。',
+                     'zhixu_ai_apps_plaza', 'bi-stars')
             add_card('AI 班级宠物中心', '26 种 8 阶守护宠物、小组/座次/班干部与班务大屏。',
                      'zhixu_class_pets', 'bi-heart-pulse-fill')
             if current_user.role == 'admin':
@@ -8189,7 +8196,7 @@ def app_portal():
     return render_template('app_portal.html', brand=get_brand(),
                            can_learning=can_learning, can_pets=can_pets,
                            can_grading=can_grading, can_school=can_school,
-                           active_count=1 + int(can_learning) + int(can_pets) + int(can_grading) + int(can_school))
+                           active_count=2 + int(can_learning) + int(can_pets) + int(can_grading) + int(can_school))
 
 
 @app.route('/')
