@@ -20575,19 +20575,28 @@ def admin_email_templates():
 def api_auth_send_verify_code():
     data = request.get_json(silent=True) or {}
     target = str(data.get('target') or '').strip()[:120]
+    channel = str(data.get('channel') or '').strip().lower()
     if not target:
-        return jsonify({'ok': False, 'error': '请输入手机号或邮箱'}), 400
-    is_email = '@' in target
+        return jsonify({'ok': False, 'error': '请输入已注册的手机号或邮箱'}), 400
+    is_email = (channel == 'email') or ('@' in target and channel != 'sms')
     if is_email:
+        if '@' not in target:
+            return jsonify({'ok': False, 'error': '请输入正确的电子邮箱地址'}), 400
         if get_setting('email_login_verify_enabled', '0') != '1':
             return jsonify({'ok': False, 'error': '管理员未开启邮箱验证码登录'}), 403
         u = User.query.filter(User.email == target).first()
+        if not u:
+            return jsonify({'ok': False, 'error': '该邮箱尚未注册，请先联系管理员开通账号后再登录'}), 404
     else:
+        if not re.fullmatch(r'[0-9+\-\s]{6,20}', target):
+            return jsonify({'ok': False, 'error': '请输入正确的手机号码'}), 400
         if get_setting('sms_login_verify_enabled', '0') != '1':
             return jsonify({'ok': False, 'error': '管理员已关闭短信验证码登录'}), 403
         u = User.query.filter(User.phone == target).first()
-    if not u or not u.is_active:
-        return jsonify({'ok': False, 'error': '未找到绑定该手机号/邮箱的有效账号'}), 404
+        if not u:
+            return jsonify({'ok': False, 'error': '该手机号尚未注册，请先联系管理员开通账号后再登录'}), 404
+    if not u.is_active:
+        return jsonify({'ok': False, 'error': '该账号已停用，请联系管理员'}), 403
     last_ts = float(session.get('login_vcode_at') or 0)
     if time.time() - last_ts < 45:
         return jsonify({'ok': False, 'error': '发送过于频繁，请 45 秒后再试'}), 429
@@ -20605,7 +20614,7 @@ def api_auth_send_verify_code():
     session['login_vcode_target'] = target
     session['login_vcode_uid'] = u.id
     session['login_vcode_at'] = time.time()
-    return jsonify({'ok': True, 'msg': '验证码已发送，请注意查收'})
+    return jsonify({'ok': True, 'msg': '验证码已发送至已注册' + ('邮箱' if is_email else '手机号') + '，5 分钟内有效'})
 
 
 # ═══════ 电脑远程管控（默认开启，家长后台可一键关闭知序小豆或直接关闭整台电脑使用）═══════

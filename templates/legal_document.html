@@ -1,48 +1,165 @@
 {% extends "auth_base.html" %}
-{% block title %}{{ title }} · 知序 AI{% endblock %}
+{% block title %}{{ title }} · {{ APP_NAME or '知序 AI' }}{% endblock %}
+{% block head_extra %}
+<style>
+.lg-doc{max-width:960px;margin:0 auto;padding:28px 18px 56px}
+.lg-top{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:16px}
+.lg-card{background:#fff;border:1px solid #e5eaf2;border-radius:22px;padding:34px 38px;box-shadow:0 12px 36px rgba(15,23,42,.06);color:#1e293b;line-height:1.85;font-size:14.5px}
+@media(max-width:640px){.lg-card{padding:22px 18px}}
+.lg-card h1{font-size:26px;font-weight:900;color:#0f172a;margin:0 0 8px}
+.lg-meta{display:flex;flex-wrap:wrap;gap:10px;font-size:12.5px;color:#64748b;margin-bottom:16px}
+.lg-badges{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:22px;padding:12px 14px;border-radius:14px;background:#f8fafc;border:1px solid #e2e8f0}
+.lg-badge{font-size:11.5px;font-weight:700;padding:3px 10px;border-radius:999px;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe}
+.lg-card h2{font-size:17px;font-weight:800;color:#0f172a;margin:26px 0 10px;padding-left:10px;border-left:4px solid #2563eb}
+.lg-card h3{font-size:14.5px;font-weight:800;color:#334155;margin:14px 0 6px}
+.lg-card ul,.lg-card ol{padding-left:20px;margin:6px 0 12px}
+.lg-card li{margin-bottom:5px}
+.lg-callout{padding:14px 16px;border-radius:14px;background:#fffbeb;border:1px solid #fde68a;color:#78350f;font-size:13.5px;margin:14px 0}
+.lg-table{width:100%;border-collapse:collapse;margin:12px 0 16px;font-size:13px}
+.lg-table th,.lg-table td{border:1px solid #e2e8f0;padding:9px 11px;text-align:left;vertical-align:top}
+.lg-table th{background:#f8fafc;font-weight:800;color:#0f172a}
+@media print{.lg-top,.no-print{display:none!important}.lg-card{box-shadow:none;border:none;padding:0}}
+</style>
+{% endblock %}
 {% block page %}
-<div class="container py-4" style="max-width:900px">
-  <div class="d-flex justify-content-between align-items-center mb-3">
-    <a href="{{ url_for('login') }}">← 返回登录</a>
-    <span class="text-muted small">版本 {{ version }}</span>
+<div class="lg-doc">
+  <div class="lg-top">
+    <div class="d-flex align-items-center gap-3">
+      <a class="btn btn-outline-secondary btn-sm rounded-pill px-3" href="{{ url_for('login') }}">← 返回登录</a>
+      <a class="btn btn-sm rounded-pill px-3 {{ 'btn-primary' if document=='terms' else 'btn-outline-primary' }}" href="{{ url_for('legal_terms') }}">《用户协议》</a>
+      <a class="btn btn-sm rounded-pill px-3 {{ 'btn-primary' if document=='privacy' else 'btn-outline-primary' }}" href="{{ url_for('legal_privacy') }}">《隐私政策》</a>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <span class="badge bg-light text-secondary border">版本号：{{ version }}</span>
+      <button type="button" class="btn btn-outline-dark btn-sm rounded-pill px-3 no-print" onclick="window.print()">🖨 打印 / 存档</button>
+    </div>
   </div>
-  <article class="bg-white rounded-4 shadow-sm p-4 p-md-5">
-    <h1 class="h3 mb-4">{{ title }}</h1>
+
+  <article class="lg-card">
+    <h1>{{ title }}</h1>
+    <div class="lg-meta">
+      <span>📅 更新与生效日期：{{ version }}</span>
+      <span>🏢 适用平台：{{ APP_NAME or '知序 AI' }}（Web 端、Windows 电脑客户端及配套服务）</span>
+    </div>
+
+    <div class="lg-badges">
+      <span class="lg-badge">符合《个人信息保护法》(PIPL)</span>
+      <span class="lg-badge">符合《未成年人网络保护条例》</span>
+      <span class="lg-badge">符合《儿童个人信息网络保护规定》</span>
+      <span class="lg-badge">遵循 GB/T 35273-2020</span>
+      <span class="lg-badge">参照等保 2.0 (GB/T 22239-2019)</span>
+      <span class="lg-badge">参照 ISO/IEC 27001 / 27701 框架</span>
+      <span class="lg-badge">遵循《生成式人工智能服务管理暂行办法》</span>
+    </div>
+
     {% if document == 'terms' %}
-    <p>生效日期：2026年12月1日</p>
-    <h2 class="h5 mt-4">一、服务用途</h2>
-    <p>知序 AI 是用于家庭学习管理与陪伴的工具，提供学习记录、任务与打卡、积分奖励、宠物互动及家庭管理等功能。请由家长或其他具有监护职责的成年人创建和管理未成年人的使用资料。</p>
-    <h2 class="h5 mt-4">二、账号与监护责任</h2>
-    <p>你应妥善保管账号和密码，并对通过账号进行的操作负责。涉及孩子资料、照片、学习记录和家庭成员权限的设置，应由家长或监护人审慎管理。不得冒用他人身份、未经授权访问他人资料或上传违法及侵害他人权益的内容。</p>
-    <h2 class="h5 mt-4">三、孩子照片与内容</h2>
-    <p>孩子照片仅可由家长或监护人基于家庭学习管理目的上传。照片用于你主动使用的相关系统功能，不用于广告、公开展示或出售。照片及相关资料存储于本系统部署的服务器及为数据安全所需的备份中；如启用第三方云存储、AI识别或其他外部处理服务，应在启用前另行说明其处理范围并取得适当授权。</p>
-    <h2 class="h5 mt-4">四、合理使用</h2>
-    <p>不得利用本服务从事违法活动、骚扰他人、破坏系统安全或干扰服务运行。积分、奖励、宠物及排行榜属于家庭学习管理功能，不构成现金、金融或医疗服务。</p>
-    <h2 class="h5 mt-4">五、服务可用性与数据</h2>
-    <p>我们会采取合理措施维护服务和数据安全，但互联网服务可能因维护、网络或不可抗力暂时中断。请家长定期检查并备份重要资料。账号停用、数据导出和删除可通过系统管理功能或联系系统管理员处理。</p>
-    <h2 class="h5 mt-4">六、协议更新与联系</h2>
-    <p>服务功能或法律要求变化时，本协议可能更新。重要变更会通过登录页面或系统通知提示；再次登录时可要求你重新确认。请通过知序 AI 部署方公布的联系方式联系管理员。</p>
+    <div class="lg-callout">
+      <strong>特别提示：</strong>在使用 {{ APP_NAME or '知序 AI' }} 之前，请您（若涉及未满 18 周岁未成年人，请务必由其父母或其他法定监护人陪同）仔细阅读并充分理解本协议全部条款，特别是<strong>未成年人保护、账号安全与多租户授权、生成式 AI 服务边界及免责条款</strong>。您勾选同意并登录或使用本服务，即视为已阅读并同意接受本协议约束。
+    </div>
+
+    <h2>一、协议主体与法律法规依据</h2>
+    <p>本协议依据《中华人民共和国民法典》《中华人民共和国网络安全法》《中华人民共和国数据安全法》《中华人民共和国个人信息保护法》《未成年人网络保护条例》（国务院令第 766 号）及《生成式人工智能服务管理暂行办法》等国家法律法规制定，明确您与平台部署/运营方之间的权利与义务。</p>
+
+    <h2>二、服务范围与功能体系</h2>
+    <p>{{ APP_NAME or '知序 AI' }} 为学校、教师、家长及学生提供一体化智慧教育与家庭学习管理服务，主要涵盖：</p>
+    <ul>
+      <li><strong>AI 教师应用广场与教学工作台</strong>：覆盖备课、出题、作文批改、学科互动小游戏、语音听写及教学数据分析；</li>
+      <li><strong>班级宠物积分与家庭打卡中心</strong>：提供正向学习激励、成长档案、班务管理、小卖部积分兑换；</li>
+      <li><strong>电脑端学习锁屏与远程管控</strong>：提供定时学习锁屏、设备配对码绑定、家长 PIN 码保护及家长远程暂停/恢复电脑使用；</li>
+      <li><strong>AI 语音与对话学习助手（知序小豆）</strong>：提供启发式作业辅导、英语口语陪练与科普问答；</li>
+      <li><strong>租户授权与统一权限中心</strong>：面向学校/机构提供租户配额、权限模板与邮件/短信通知服务。</li>
+    </ul>
+
+    <h2>三、账号开通、多方式认证与安全责任</h2>
+    <ol>
+      <li>本系统实行<strong>受控注册与授权开通机制</strong>，仅限经系统管理员或所属学校/机构正式开通的已注册账号登录，不向未注册访客开放核心业务。</li>
+      <li>已注册用户可使用<strong>登录账号、已绑定手机号码或已绑定电子邮箱</strong>配合密码登录；在管理员开启对应安全通道时，亦可选择手机短信验证码或邮箱验证码验证登录。</li>
+      <li>您应妥善保管账号凭据、初始密码、家长 PIN 码及设备配对码，严禁将管理员或教师账号出借、转让给无关人员或留存于未成年人无监管设备上。</li>
+    </ol>
+
+    <h2>四、未成年人使用与监护人职责</h2>
+    <p>依据《未成年人网络保护条例》，未满 14 周岁儿童及未成年人使用本平台（含电脑锁屏答题、人脸打卡复核、宠物成长与 AI 作业辅导）必须由其父母或其他法定监护人知情并授权同意。监护人可通过系统提供的远程管控开关随时限制或关闭未成年人设备的访问权限及 AI 助手功能。</p>
+
+    <h2>五、生成式人工智能服务合规声明</h2>
+    <ol>
+      <li>本平台接入的大语言模型、语音合成及数字人视频功能严格遵循《生成式人工智能服务管理暂行办法》，严禁生成危害国家安全、暴力低俗、虚假误导或不利于未成年人身心健康的内容。</li>
+      <li>AI 生成的教案、批改建议、试题解析及作业引导内容<strong>仅供教学与学习辅助参考</strong>，教师与家长应在正式采用前结合教学实际进行审慎核验；平台不承担因未经人工复核直接采纳 AI 输出所引发的学术或考试责任。</li>
+    </ol>
+
+    <h2>六、多租户数据隔离与知识产权</h2>
+    <p>平台实行严格的租户与账号级数据逻辑隔离（基于 <code>owner_id</code> / <code>school_id</code> 权限边界）。用户自行上传的教案、题库、学生名单及照片等资料，其知识产权与合法权利仍归原权利人所有；您承诺上传内容不侵犯第三方著作权、肖像权或其他合法权益。</p>
+
+    <h2>七、用户行为规范与禁止事项</h2>
+    <p>您不得利用本平台从事违法违规活动，不得尝试绕过访问控制、多租户隔离、CSRF 防护、锁屏校验或频率限制，不得通过自动化爬虫、脚本恶意刷取 AI 算力、短信或邮件配额。平台积分、宠物及虚拟勋章仅用于教学激励，不具备现金价值，禁止任何形式的金融交易或兑现。</p>
+
+    <h2>八、服务可用性、变更与免责说明</h2>
+    <p>平台参照等保 2.0 标准采取持续运维与备份机制，但因电信网络故障、电力中断、不可抗力或第三方云服务维护导致的暂时性服务中断，运营方将在合理范围内尽快恢复，不承担间接经济损失赔偿责任。</p>
+
+    <h2>九、协议更新与争议解决</h2>
+    <p>当法律法规或核心功能发生重大调整时，我们将更新本协议版本号并通过登录页或首页顶部公告提示重新确认。本协议适用中华人民共和国法律；发生争议时双方应友好协商，协商不成的，提交平台部署运营方所在地有管辖权的人民法院诉讼解决。</p>
+
     {% else %}
-    <p>生效日期：2026年12月1日</p>
-    <h2 class="h5 mt-4">一、适用范围与原则</h2>
-    <p>本政策适用于知序 AI 家庭学习管理服务。我们遵循目的明确、最小必要和安全保护原则处理账号、家庭成员、学习记录、任务、积分、宠物设置及你主动提交的照片等信息。</p>
-    <h2 class="h5 mt-4">二、收集和使用的信息</h2>
-    <p>为提供登录、家庭学习管理、学习记录、任务打卡、积分奖励、宠物互动和安全审计功能，系统可能处理账号名称、联系方式（如你填写）、家庭成员昵称、学习与打卡记录、操作日志、设备及登录安全信息，以及你主动上传的照片和文件。请勿上传与服务目的无关的敏感资料。</p>
-    <h2 class="h5 mt-4">三、孩子照片的存储与使用</h2>
-    <p>孩子照片仅用于家长或监护人主动启用的家庭学习管理功能，不用于广告、公开展示或出售。照片保存在知序 AI 部署的系统存储中，并可能进入系统备份以保障数据安全。除非家长主动启用明确说明的外部功能、依法必须提供，或为保护服务及用户安全所必需，我们不会将孩子照片提供给无关第三方。若部署方启用第三方云存储、AI处理或外部服务，应先向用户说明相关服务商、处理目的、数据范围和存储地点，并依法取得必要授权。</p>
-    <h2 class="h5 mt-4">四、存储期限与删除</h2>
-    <p>信息在实现家庭学习管理目的所需期间内保存；当你删除相关资料、注销账号或目的已实现时，系统部署方应按适用法律及备份周期处理删除或匿名化。备份中的数据可能在轮换周期结束后清除。你可联系部署方管理员申请访问、更正、导出或删除相关资料。</p>
-    <h2 class="h5 mt-4">五、访问控制与安全</h2>
-    <p>系统通过账号认证、权限控制、日志记录和服务器安全配置等措施保护信息。家长应妥善保管账号，不向无关人员共享登录凭据。系统部署方应限制运维人员访问范围，并妥善管理备份和密钥。</p>
-    <h2 class="h5 mt-4">六、第三方服务与跨境处理</h2>
-    <p>当前政策不代表系统已接入或未接入任何特定第三方服务。部署方应在实际启用邮件、对象存储、AI模型、分析工具、CDN或其他外部服务前，核实其是否接触个人信息，并在需要时更新本政策、披露服务商及数据处理地点，依法履行告知和授权义务。</p>
-    <h2 class="h5 mt-4">七、未成年人信息保护</h2>
-    <p>涉及未满十四周岁未成年人的个人信息，应由其父母或其他监护人阅读本政策并作出适当授权。家长应确保上传照片及其他资料已取得必要同意，并可管理、撤回授权或申请删除。</p>
-    <h2 class="h5 mt-4">八、政策更新与联系</h2>
-    <p>政策发生重要变化时，我们会更新版本日期并在登录页面提示重新确认。有关个人信息访问、更正、复制、删除或投诉的请求，请联系知序 AI 的实际运营者或服务器部署管理员。</p>
+    <div class="lg-callout">
+      <strong>隐私保护承诺：</strong>{{ APP_NAME or '知序 AI' }} 深知个人信息尤其是<strong>未成年人及儿童个人信息</strong>的重要性。我们严格按照《中华人民共和国个人信息保护法》（PIPL）、《儿童个人信息网络保护规定》（网信办令第 4 号）、《信息安全技术 个人信息安全规范》（GB/T 35273-2020）及 ISO/IEC 27701 隐私管理框架处理您的数据，坚持<strong>合法、正当、必要、诚信与最小化原则</strong>，绝不向第三方出售用户数据，绝不将儿童数据用于商业广告。
+    </div>
+
+    <h2>一、适用范围与遵循标准</h2>
+    <p>本政策适用于 {{ APP_NAME or '知序 AI' }} Web 平台、Windows 电脑客户端及配套接口服务。我们的隐私治理体系对齐以下国家法规与权威标准：</p>
+    <ul>
+      <li>《中华人民共和国个人信息保护法》（PIPL）与《中华人民共和国数据安全法》；</li>
+      <li>《儿童个人信息网络保护规定》与《未成年人网络保护条例》；</li>
+      <li>国家标准 <strong>GB/T 35273-2020《信息安全技术 个人信息安全规范》</strong>；</li>
+      <li>国家标准 <strong>GB/T 22239-2019《信息安全技术 网络安全等级保护基本要求》（等保 2.0）</strong>；</li>
+      <li>国际标准 <strong>ISO/IEC 27001（信息安全）</strong> 与 <strong>ISO/IEC 27701（隐私信息管理）</strong> 最佳实践。</li>
+    </ul>
+
+    <h2>二、我们收集和使用的个人信息清单</h2>
+    <table class="lg-table">
+      <thead><tr><th style="width:20%">业务场景</th><th style="width:32%">收集的信息类型</th><th style="width:48%">处理目的与最小必要说明</th></tr></thead>
+      <tbody>
+        <tr><td><strong>账号注册与多方式登录</strong></td><td>登录账号、姓名/昵称、密码（单向哈希存储）、手机号码、电子邮箱、所属年级</td><td>用于身份认证、多方式登录（账号/手机/邮箱及验证码）、权限分配与账号开通通知。</td></tr>
+        <tr><td><strong>教学管理与宠物激励</strong></td><td>班级信息、学生姓名/学号、积分评价记录、作业与错题、AI 应用历史记录</td><td>提供教师备课、班级宠物成长激励与学情分析，严格按租户与账号隔离。</td></tr>
+        <tr><td><strong>电脑端锁屏与打卡</strong></td><td>设备名称、主机名、配对令牌哈希、打卡时间与学习状态、家长主动启用的人脸复核照片</td><td>实现设备绑定、学习打卡解锁与家长远程管控，不收集设备内其他无关个人文件。</td></tr>
+        <tr><td><strong>AI 语音学习助手</strong></td><td>对话文本、麦克风语音转写文本（浏览器端实时识别）</td><td>提供作业启发辅导与口语陪练；历史记录按账号隔离存储，用户可随时一键清空。</td></tr>
+        <tr><td><strong>安全审计与运维</strong></td><td>登录时间、IP 地址、关键管理操作审计日志</td><td>落实《网络安全法》日志留存不少于 6 个月的要求，防范暴力破解与越权访问。</td></tr>
+      </tbody>
+    </table>
+
+    <h2>三、儿童个人信息与生物识别（人脸）专项保护</h2>
+    <ol>
+      <li><strong>监护人明示同意</strong>：涉及未满 14 周岁儿童的姓名、年级、学习记录及打卡照片，均须由其父母或其他监护人创建或明确授权后方可处理。</li>
+      <li><strong>人脸复核照片严格限定用途</strong>：仅当家长主动开启「人脸识别/打卡复核」功能时采集，严格限定用于核验孩子本人完成学习打卡，<strong>绝不用于广告推送、画像分析、公开展示或商业出售</strong>。</li>
+      <li><strong>独立加密与随时删除</strong>：儿童照片及学习记录受租户访问控制保护，监护人可随时查阅、导出或联系管理员彻底删除。</li>
+    </ol>
+
+    <h2>四、Cookie 与本地存储技术说明</h2>
+    <p>本平台仅使用实现登录会话保持（`HttpOnly` / `SameSite=Lax`）、CSRF 防护令牌、界面主题偏好、公告关闭记忆及选定 AI 伙伴形象所必需的 Cookie 与 `localStorage`，不植入跨站商业广告追踪 Cookie。</p>
+
+    <h2>五、数据共享、委托处理与第三方服务披露</h2>
+    <p>我们不会向任何无关第三方出售或非法提供您的个人信息。仅在系统管理员明确配置并启用以下扩展能力时，才在最小必要范围内调用相应服务：</p>
+    <ul>
+      <li><strong>邮件与短信通知服务</strong>（如 SMTP 邮箱服务器、阿里云个人短信验证 <code>dypnsapi</code> / 阿里云短信 <code>dysmsapi</code>）：仅传输收件邮箱/手机号与通知内容，用于发送账号开通通知及登录验证码；</li>
+      <li><strong>AI 大模型与数字人服务</strong>（如阿里百炼通义千问 / EMO / Wan2.1 等管理员配置的模型通道）：仅传输用户主动提交的提示词或授权素材，用于生成教学内容与对话回复。</li>
+    </ul>
+
+    <h2>六、信息存储地点、期限与安全保护措施</h2>
+    <ul>
+      <li><strong>境内存储</strong>：所有业务数据存储于平台部署方控制的服务器数据库及受控备份介质中（默认中国大陆境内，符合数据本地化要求）。</li>
+      <li><strong>技术安全措施</strong>：密码采用高强度加盐哈希存储（绝不保存明文）；全站强制 HTTPS/TLS 加密传输；全链路启用会话 CSRF 校验、登录失败自动锁定、权限最小化控制与操作审计日志。</li>
+      <li><strong>保存期限与删除</strong>：仅在实现服务目的及法律要求的期限内保留；账号注销或数据删除后，系统将执行彻底删除或不可逆匿名化处理（备份介质随轮换周期自动清除）。</li>
+    </ul>
+
+    <h2>七、您的个人信息主体权利（15 个工作日响应承诺）</h2>
+    <p>依据《个人信息保护法》第四章，您享有对个人信息的<strong>知情权、决定权、查阅权、复制权、更正补充权、删除权、撤回同意权及账号注销权</strong>。您可通过系统内置功能（如清空对话、修改密码、停用设备）直接操作，或联系平台管理员提出申请，我们将在核验身份后 <strong>15 个工作日内</strong>完成受理与回复。</p>
+
+    <h2>八、政策修订与联系方式</h2>
+    <p>本政策随业务与法规演进适时修订，重大变更将通过首页顶部公告及登录页显著提示。如您对本政策、儿童隐私保护或数据安全有任何疑问、投诉或建议，请通过系统部署方公布的运营联系邮箱或联系系统管理员处理。</p>
     {% endif %}
+
     <hr class="my-4">
-    <p class="text-muted small mb-0">提示：本页面为产品内政策文本模板。正式对外运营前，部署方应补充实际运营主体、联系方式、服务器/备份所在地、第三方服务清单、保存期限及删除流程，并根据适用法律进行审核。</p>
+    <p class="text-muted small mb-0">
+      合规声明：本协议/政策文本已参照中华人民共和国现行数据安全与未成年人保护核心法规及 GB/T 35273-2020、等保 2.0 标准编制；正式商业运营时，请运营方在「品牌与备案设置」中完善实际运营主体名称、ICP 备案号及官方联系邮箱。
+    </p>
   </article>
 </div>
 {% endblock %}

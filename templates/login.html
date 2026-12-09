@@ -63,22 +63,24 @@ html[data-zhixu-theme="dark"] .login-card .alert{background:#422b20;color:#ffdfc
     <p class="sub">使用您的账号登录，系统将根据账号角色自动进入对应工作空间。</p>
     {% if err %}<div class="alert alert-warning py-2 small" role="alert">{{ err }}</div>{% endif %}
     {% if vcode_enabled %}
-    <div class="d-flex gap-2 mb-3">
-      <button type="button" id="tabPwd" class="btn btn-sm btn-primary rounded-pill px-3 fw-bold">密码登录</button>
-      <button type="button" id="tabVcode" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold">验证码登录</button>
+    <div class="d-flex gap-2 mb-3 flex-wrap">
+      <button type="button" id="tabPwd" class="btn btn-sm btn-primary rounded-pill px-3 fw-bold">🔑 密码登录</button>
+      {% if sms_verify_on %}<button type="button" id="tabSms" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold">📱 短信验证码</button>{% endif %}
+      {% if email_verify_on %}<button type="button" id="tabEmail" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold">✉ 邮箱验证码</button>{% endif %}
     </div>
     {% endif %}
     <form method="post" autocomplete="on" id="lgForm">
       <input type="hidden" name="login_mode" id="loginModeInput" value="password">
+      <input type="hidden" id="vcodeChannelInput" value="sms">
       <label class="form-label" for="loginUsername" id="loginUserLabel">账号 / 手机号 / 邮箱</label>
-      <input id="loginUsername" name="username" class="form-control mb-3" value="{{ request.form.get('username', '') }}" autofocus required autocomplete="username" placeholder="输入账号、手机号或邮箱">
+      <input id="loginUsername" name="username" class="form-control mb-3" value="{{ request.form.get('username', '') }}" autofocus required autocomplete="username" placeholder="输入已注册的账号、手机号或邮箱">
       <div id="pwdBox">
         <label class="form-label" for="parentPassword">密码</label>
         <input id="parentPassword" name="password" type="password" class="form-control mb-3" required autocomplete="current-password">
       </div>
       {% if vcode_enabled %}
       <div id="vcodeBox" style="display:none">
-        <label class="form-label" for="loginVcode">6 位验证码（{{ '手机短信' if sms_verify_on else '' }}{{ ' / ' if sms_verify_on and email_verify_on else '' }}{{ '邮箱' if email_verify_on else '' }}）</label>
+        <label class="form-label" for="loginVcode" id="vcodeLabel">6 位验证码（仅限已注册账号）</label>
         <div class="d-flex gap-2 mb-3">
           <input id="loginVcode" name="vcode" class="form-control" maxlength="6" placeholder="输入 6 位验证码">
           <button type="button" id="sendVcodeBtn" class="btn btn-outline-primary text-nowrap fw-bold" style="border-radius:12px">获取验证码</button>
@@ -102,18 +104,37 @@ html[data-zhixu-theme="dark"] .login-card .alert{background:#422b20;color:#ffdfc
   if(!chk||!btn||!wrap)return;
   chk.addEventListener('change',function(){btn.disabled=!chk.checked;});
   wrap.addEventListener('click',function(){if(btn.disabled&&window.otAlert){otAlert('请先阅读并同意协议');}});
-  var tPwd=document.getElementById('tabPwd'),tVc=document.getElementById('tabVcode'),modeIn=document.getElementById('loginModeInput'),pwdBox=document.getElementById('pwdBox'),vcBox=document.getElementById('vcodeBox'),pwIn=document.getElementById('parentPassword'),vcBtn=document.getElementById('sendVcodeBtn'),vcMsg=document.getElementById('vcodeMsg');
-  if(tPwd&&tVc){
-    tPwd.onclick=function(){modeIn.value='password';pwdBox.style.display='';vcBox.style.display='none';pwIn.required=true;tPwd.className='btn btn-sm btn-primary rounded-pill px-3 fw-bold';tVc.className='btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold';};
-    tVc.onclick=function(){modeIn.value='vcode';pwdBox.style.display='none';vcBox.style.display='';pwIn.required=false;tVc.className='btn btn-sm btn-primary rounded-pill px-3 fw-bold';tPwd.className='btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold';};
+  var tPwd=document.getElementById('tabPwd'),tSms=document.getElementById('tabSms'),tEmail=document.getElementById('tabEmail');
+  var modeIn=document.getElementById('loginModeInput'),chIn=document.getElementById('vcodeChannelInput');
+  var pwdBox=document.getElementById('pwdBox'),vcBox=document.getElementById('vcodeBox'),pwIn=document.getElementById('parentPassword');
+  var uLbl=document.getElementById('loginUserLabel'),uIn=document.getElementById('loginUsername'),vcBtn=document.getElementById('sendVcodeBtn'),vcMsg=document.getElementById('vcodeMsg');
+  function setTab(which){
+    [tPwd,tSms,tEmail].forEach(function(b){ if(b) b.className='btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold'; });
+    if(which==='pwd'){
+      if(tPwd) tPwd.className='btn btn-sm btn-primary rounded-pill px-3 fw-bold';
+      modeIn.value='password'; pwdBox.style.display=''; if(vcBox) vcBox.style.display='none'; pwIn.required=true;
+      uLbl.textContent='账号 / 手机号 / 邮箱'; uIn.placeholder='输入已注册的账号、手机号或邮箱';
+    }else if(which==='sms'){
+      if(tSms) tSms.className='btn btn-sm btn-primary rounded-pill px-3 fw-bold';
+      modeIn.value='vcode'; chIn.value='sms'; pwdBox.style.display='none'; if(vcBox) vcBox.style.display=''; pwIn.required=false;
+      uLbl.textContent='已注册手机号码'; uIn.placeholder='输入已绑定的手机号码';
+    }else if(which==='email'){
+      if(tEmail) tEmail.className='btn btn-sm btn-primary rounded-pill px-3 fw-bold';
+      modeIn.value='vcode'; chIn.value='email'; pwdBox.style.display='none'; if(vcBox) vcBox.style.display=''; pwIn.required=false;
+      uLbl.textContent='已注册电子邮箱'; uIn.placeholder='输入已绑定的电子邮箱';
+    }
   }
+  if(tPwd) tPwd.onclick=function(){setTab('pwd');};
+  if(tSms) tSms.onclick=function(){setTab('sms');};
+  if(tEmail) tEmail.onclick=function(){setTab('email');};
   if(vcBtn){
     vcBtn.onclick=async function(){
-      var target=(document.getElementById('loginUsername').value||'').trim();
-      if(!target){vcMsg.textContent='请先输入手机号或邮箱';return;}
+      var target=(uIn.value||'').trim();
+      var ch=(chIn&&chIn.value)||'sms';
+      if(!target){vcMsg.textContent='请先输入已注册的'+(ch==='email'?'电子邮箱':'手机号码');return;}
       vcBtn.disabled=true;vcMsg.textContent='发送中…';
       try{
-        var r=await fetch('/api/auth/send-verify-code',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({target:target})});
+        var r=await fetch('/api/auth/send-verify-code',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({target:target,channel:ch})});
         var d=await r.json();
         vcMsg.textContent=d.ok?('✅ '+d.msg):('⚠ '+(d.error||'发送失败'));
       }catch(e){vcMsg.textContent='⚠ 网络异常';}
