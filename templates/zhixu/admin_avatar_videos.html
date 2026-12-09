@@ -40,13 +40,15 @@
     <form method="post" class="row g-2 align-items-end">
       <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
       <input type="hidden" name="action" value="save_ds_and_generate">
-      <div class="col-md-7">
+      <div class="col-md-6">
         <label class="form-label small fw-bold">阿里百炼（DashScope）API Key（填一次即可全自动生成并永久本地缓存）</label>
-        <input name="dashscope_api_key" type="password" value="{{ '********' if has_ds_key else '' }}" class="form-control form-control-sm" placeholder="粘贴 sk- 开头的阿里百炼 API Key，点右侧按钮立即全自动生成">
+        <input id="dsKeyInput" name="dashscope_api_key" type="password" value="{{ '********' if has_ds_key else '' }}" class="form-control form-control-sm" placeholder="粘贴 sk- 开头的阿里百炼 API Key，点右侧按钮立即全自动生成">
       </div>
-      <div class="col-md-5 d-flex gap-2">
+      <div class="col-md-6 d-flex gap-2 flex-wrap">
+        <button type="button" id="btnTestDs" onclick="testDsKey()" class="btn btn-outline-primary btn-sm rounded-pill px-3 fw-bold">🔍 测试连接</button>
         <button type="submit" class="btn btn-success btn-sm rounded-pill px-4 fw-bold flex-grow-1">✨ 保存并立即全自动生成全部真人视频</button>
       </div>
+      <div class="col-12"><div id="dsTestResult" class="small fw-bold d-none mt-1"></div></div>
     </form>
   </div>
 
@@ -60,8 +62,8 @@
       <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
       <input type="hidden" name="action" value="save_rtc">
       <div class="col-md-3">
-        <label class="form-label small fw-bold">实时数字人服务商</label>
-        <select name="rtc_avatar_provider" class="form-select form-select-sm">
+        <label class="form-label small fw-bold">实时数字人服务商（自动匹配接入地址）</label>
+        <select id="rtcProviderSel" name="rtc_avatar_provider" class="form-select form-select-sm" onchange="applyRtcPreset(true)">
           <option value="volcengine" {% if rtc_cfg and rtc_cfg.provider=='volcengine' %}selected{% endif %}>火山引擎 / 豆包实时数字人</option>
           <option value="aliyun" {% if rtc_cfg and rtc_cfg.provider=='aliyun' %}selected{% endif %}>阿里云实时交互数字人</option>
           <option value="heygen" {% if rtc_cfg and rtc_cfg.provider=='heygen' %}selected{% endif %}>HeyGen Streaming Avatar</option>
@@ -70,25 +72,97 @@
       </div>
       <div class="col-md-3">
         <label class="form-label small fw-bold">形象 ID / Avatar ID</label>
-        <input name="rtc_avatar_id" value="{{ rtc_cfg.avatar_id if rtc_cfg else '' }}" class="form-control form-control-sm" placeholder="例如：avatar_teacher_01">
+        <input id="rtcAvatarId" name="rtc_avatar_id" value="{{ rtc_cfg.avatar_id if rtc_cfg else '' }}" class="form-control form-control-sm" placeholder="例如：avatar_teacher_01">
       </div>
       <div class="col-md-3">
         <label class="form-label small fw-bold">实时流接入地址 / Endpoint</label>
-        <input name="rtc_avatar_endpoint" value="{{ rtc_cfg.endpoint if rtc_cfg else '' }}" class="form-control form-control-sm" placeholder="https://...">
+        <input id="rtcEndpoint" name="rtc_avatar_endpoint" value="{{ rtc_cfg.endpoint if rtc_cfg else '' }}" class="form-control form-control-sm" placeholder="选择服务商自动填充官方地址">
       </div>
       <div class="col-md-3">
         <label class="form-label small fw-bold">API Key / Token</label>
-        <input name="rtc_avatar_api_key" type="password" value="{{ '********' if (rtc_cfg and rtc_cfg.has_key) else '' }}" class="form-control form-control-sm" placeholder="留空不修改">
+        <input id="rtcApiKey" name="rtc_avatar_api_key" type="password" value="{{ '********' if (rtc_cfg and rtc_cfg.has_key) else '' }}" class="form-control form-control-sm" placeholder="留空不修改">
       </div>
-      <div class="col-12 d-flex justify-content-between align-items-center mt-2">
+      <div class="col-12 d-flex justify-content-between align-items-center flex-wrap gap-2 mt-2">
         <label class="form-check small fw-bold mb-0">
           <input class="form-check-input" type="checkbox" name="rtc_avatar_enabled" value="1" {% if rtc_cfg and rtc_cfg.enabled %}checked{% endif %}>
           启用商业实时数字人流（未启用时默认优先播放系统自动生成的本地缓存真人视频）
         </label>
-        <button type="submit" class="btn btn-outline-primary btn-sm rounded-pill px-4 fw-bold">💾 保存配置</button>
+        <div class="d-flex gap-2">
+          <button type="button" id="btnTestRtc" onclick="testRtcConn()" class="btn btn-outline-success btn-sm rounded-pill px-3 fw-bold">🔍 测试实时流连接</button>
+          <button type="submit" class="btn btn-outline-primary btn-sm rounded-pill px-4 fw-bold">💾 保存配置</button>
+        </div>
       </div>
+      <div class="col-12"><div id="rtcTestResult" class="small fw-bold d-none mt-1"></div></div>
     </form>
   </div>
+  <script>
+  const RTC_PRESETS = {
+    volcengine: { endpoint: 'https://openspeech.bytedance.com/api/v1/tts_avatar/session', idPh: '例如：doubao_teacher_zh_01' },
+    aliyun: { endpoint: 'https://avatar.cn-zhangjiakou.aliyuncs.com', idPh: '例如：aliyun_digital_human_01' },
+    heygen: { endpoint: 'https://api.heygen.com/v1/streaming.new', idPh: '例如：Wayne_20240711 / Anna_public_3_20240108' },
+    custom_iframe: { endpoint: '', idPh: '自定义流会话 ID（可选）' }
+  };
+  function applyRtcPreset(forceOverwrite) {
+    const prov = document.getElementById('rtcProviderSel').value;
+    const p = RTC_PRESETS[prov] || RTC_PRESETS.volcengine;
+    const ep = document.getElementById('rtcEndpoint');
+    const aid = document.getElementById('rtcAvatarId');
+    if (aid) aid.placeholder = p.idPh;
+    const knownUrls = Object.values(RTC_PRESETS).map(x => x.endpoint).filter(Boolean);
+    if (forceOverwrite || !ep.value.trim() || knownUrls.includes(ep.value.trim())) {
+      ep.value = p.endpoint;
+    }
+  }
+  applyRtcPreset(false);
+
+  async function testDsKey() {
+    const btn = document.getElementById('btnTestDs');
+    const out = document.getElementById('dsTestResult');
+    btn.disabled = true; btn.textContent = '⏳ 测试中…';
+    out.className = 'small fw-bold mt-1 text-primary'; out.textContent = '正在连接阿里百炼验证 Key…';
+    try {
+      const r = await fetch('/api/admin/avatar-videos/test-ds', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json', 'X-CSRFToken': '{{ csrf_token_value }}'},
+        body: JSON.stringify({ key: document.getElementById('dsKeyInput').value })
+      });
+      const d = await r.json();
+      out.className = 'small fw-bold mt-1 ' + (d.ok ? 'text-success' : 'text-danger');
+      out.textContent = d.ok ? d.msg : d.error;
+    } catch (e) {
+      out.className = 'small fw-bold mt-1 text-danger';
+      out.textContent = '请求异常：' + (e.message || e);
+    } finally {
+      btn.disabled = false; btn.textContent = '🔍 测试连接';
+    }
+  }
+
+  async function testRtcConn() {
+    const btn = document.getElementById('btnTestRtc');
+    const out = document.getElementById('rtcTestResult');
+    btn.disabled = true; btn.textContent = '⏳ 测试中…';
+    out.className = 'small fw-bold mt-1 text-primary'; out.textContent = '正在检测实时流接入地址与鉴权…';
+    try {
+      const r = await fetch('/api/admin/avatar-videos/test-rtc', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json', 'X-CSRFToken': '{{ csrf_token_value }}'},
+        body: JSON.stringify({
+          provider: document.getElementById('rtcProviderSel').value,
+          endpoint: document.getElementById('rtcEndpoint').value,
+          api_key: document.getElementById('rtcApiKey').value
+        })
+      });
+      const d = await r.json();
+      out.className = 'small fw-bold mt-1 ' + (d.ok ? 'text-success' : 'text-danger');
+      out.textContent = d.ok ? d.msg : d.error;
+    } catch (e) {
+      out.className = 'small fw-bold mt-1 text-danger';
+      out.textContent = '请求异常：' + (e.message || e);
+    } finally {
+      btn.disabled = false; btn.textContent = '🔍 测试实时流连接';
+    }
+  }
+  </script>
 
   {% if has_running %}
   <div class="alert alert-info py-2 px-3 small fw-bold d-flex justify-content-between align-items-center">

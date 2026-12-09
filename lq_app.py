@@ -21124,6 +21124,73 @@ def zhixu_ai_assistant_rtc_session():
     return jsonify({'ok': False, 'fallback': 'free', 'error': '实时流地址或密钥未配置完整，已自动回落免费实时真动引擎'})
 
 
+@app.route('/api/admin/avatar-videos/test-ds', methods=['POST'])
+@login_required
+def api_admin_test_avatar_ds():
+    """Live connectivity test for DashScope Wan2.1/EMO auto-generation API Key."""
+    if getattr(current_user, 'role', '') != 'admin':
+        return jsonify({'ok': False, 'error': '仅管理员可测试'}), 403
+    data = request.get_json(silent=True) or {}
+    raw_key = str(data.get('key') or '').strip()
+    if not raw_key or raw_key == '********':
+        raw_key = ((_lq_asr_cfg(False) or {}).get('key') or get_setting('avatar_dashscope_key', '') or '').strip()
+    if not raw_key:
+        return jsonify({'ok': False, 'error': '尚未填写阿里百炼 API Key（sk- 开头）'})
+    try:
+        import urllib.request as _ur, urllib.error as _ue
+        req = _ur.Request(
+            'https://dashscope.aliyuncs.com/compatible-mode/v1/models',
+            headers={'Authorization': f'Bearer {raw_key}', 'Accept': 'application/json'},
+            method='GET',
+        )
+        with _ur.urlopen(req, timeout=10) as resp:
+            code = getattr(resp, 'status', 200)
+        return jsonify({'ok': True, 'msg': f'✅ 阿里百炼 Key 验证通过（HTTP {code}），Wan2.1 全身跳舞与 EMO 口型引擎可正常自动生成！'})
+    except _ue.HTTPError as he:
+        if he.code in (401, 403):
+            return jsonify({'ok': False, 'error': f'❌ Key 鉴权失败（HTTP {he.code}），请检查阿里百炼 API Key 是否正确或已过期'})
+        return jsonify({'ok': False, 'error': f'⚠ 接口返回 HTTP {he.code}，请稍后重试'})
+    except Exception as exc:
+        return jsonify({'ok': False, 'error': f'❌ 连接百炼服务器失败：{str(exc)[:120]}'})
+
+
+@app.route('/api/admin/avatar-videos/test-rtc', methods=['POST'])
+@login_required
+def api_admin_test_avatar_rtc():
+    """Live connectivity test for Commercial Real-Time WebRTC Digital Human endpoint."""
+    if getattr(current_user, 'role', '') != 'admin':
+        return jsonify({'ok': False, 'error': '仅管理员可测试'}), 403
+    data = request.get_json(silent=True) or {}
+    provider = str(data.get('provider') or 'volcengine').strip()
+    endpoint = str(data.get('endpoint') or '').strip()
+    api_key = str(data.get('api_key') or '').strip()
+    if not api_key or api_key == '********':
+        api_key = (get_setting('rtc_avatar_api_key', '') or '').strip()
+    if not endpoint.startswith(('https://', 'http://')):
+        return jsonify({'ok': False, 'error': '❌ 请先选择服务商自动填入有效的 https:// 实时流接入地址'})
+    if provider != 'custom_iframe' and not api_key:
+        return jsonify({'ok': False, 'error': '❌ 尚未填写 API Key / Token，请填入后再测试'})
+    try:
+        import urllib.request as _ur, urllib.error as _ue
+        headers = {'User-Agent': 'Zhixu-AI-RTC-Test/1.0'}
+        if provider == 'heygen':
+            headers['x-api-key'] = api_key
+        elif api_key:
+            headers['Authorization'] = f'Bearer {api_key}'
+        req = _ur.Request(endpoint, headers=headers, method='HEAD')
+        try:
+            with _ur.urlopen(req, timeout=8) as resp:
+                return jsonify({'ok': True, 'msg': f'✅ 实时流接入地址连通正常（HTTP {getattr(resp, "status", 200)}），可以正常启用！'})
+        except _ue.HTTPError as he:
+            if he.code in (400, 405, 422):
+                return jsonify({'ok': True, 'msg': f'✅ 服务器连通正常（端点响应 HTTP {he.code}，等待 POST 会话建立）'})
+            if he.code in (401, 403):
+                return jsonify({'ok': False, 'error': f'❌ 地址可达，但 API Key / Token 鉴权被拒（HTTP {he.code}）'})
+            return jsonify({'ok': False, 'error': f'⚠ 端点返回 HTTP {he.code}，请核对地址与服务商配置'})
+    except Exception as exc:
+        return jsonify({'ok': False, 'error': f'❌ 无法连接到 {endpoint}：{str(exc)[:120]}'})
+
+
 def _avatar_jpg_bytes(avatar_key):
     src = os.path.join(_HERE, 'static', 'avatars', f'{avatar_key}.webp')
     if not os.path.isfile(src):

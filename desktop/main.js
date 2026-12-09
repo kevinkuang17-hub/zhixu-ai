@@ -561,7 +561,81 @@ b.addEventListener('click',()=>{if(t.checked&&p.checked)location.href='zhixu-con
   });
 }
 
+let updateWin = null;
+let lastPromptedVersion = '';
 let manualUpdateCheck = false;
+
+function openUpdateProgressWindow(version) {
+  if (updateWin && !updateWin.isDestroyed()) {
+    updateWin.show();
+    updateWin.focus();
+    return;
+  }
+  const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>知序 AI · 自动同步更新</title>
+<style>
+*{box-sizing:border-box}body{margin:0;height:100vh;background:#f8fbff;font:14px "Microsoft YaHei","PingFang SC",sans-serif;color:#0f172a;display:flex;align-items:center;justify-content:center;padding:18px}
+.card{width:100%;background:#fff;border:1px solid #dbeafe;border-radius:18px;padding:20px 22px;box-shadow:0 10px 28px rgba(37,99,235,.08)}
+.head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.title{font-size:16px;font-weight:900;color:#172554}
+.ver{font-size:12px;font-weight:800;color:#1d4ed8;background:#eff6ff;padding:3px 9px;border-radius:999px}
+.status{font-size:13px;color:#475569;margin-bottom:10px;min-height:20px}
+.bar-bg{width:100%;height:12px;background:#e2e8f0;border-radius:999px;overflow:hidden}
+.bar-fill{width:2%;height:100%;background:linear-gradient(90deg,#2563eb,#06b6d4);border-radius:999px;transition:width .25s ease}
+.meta{display:flex;justify-content:space-between;font-size:12px;color:#64748b;margin-top:7px;font-variant-numeric:tabular-nums}
+.btns{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+button{border:0;border-radius:10px;padding:8px 16px;font-size:13px;font-weight:800;cursor:pointer}
+.b-sec{background:#f1f5f9;color:#475569}.b-pri{background:#2563eb;color:#fff;display:none}
+</style></head><body><div class="card">
+  <div class="head"><span class="title">🚀 正在同步知序 AI 新版本</span><span class="ver">V${PRODUCT_VERSION} → V${version}</span></div>
+  <div class="status" id="st">正在连接官方更新服务器，准备自动下载…</div>
+  <div class="bar-bg"><div class="bar-fill" id="fill"></div></div>
+  <div class="meta"><span id="pct">0%</span><span id="spd">等待传输…</span></div>
+  <div class="btns">
+    <button class="b-sec" onclick="location.href='zhixu-upd://hide'">后台继续下载</button>
+    <button class="b-pri" id="btnInstall" onclick="location.href='zhixu-upd://install'">🚀 立即重启并完成安装</button>
+  </div>
+</div><script>
+window.__updProgress=(pct,transferredMB,totalMB,speedMB)=>{
+  document.getElementById('fill').style.width=pct+'%';
+  document.getElementById('pct').textContent=pct+'%（'+transferredMB+' / '+totalMB+' MB）';
+  document.getElementById('spd').textContent=speedMB+' MB/s';
+  document.getElementById('st').textContent='正在后台自动下载新版本，无需前往网页手动下载…';
+};
+window.__updReady=(v)=>{
+  document.getElementById('fill').style.width='100%';
+  document.getElementById('pct').textContent='100% · 下载完成';
+  document.getElementById('spd').textContent='校验通过';
+  document.getElementById('st').textContent='✅ 新版本 V'+v+' 已就绪！点击下方按钮立即重启升级。';
+  document.getElementById('btnInstall').style.display='inline-block';
+};
+window.__updErr=(msg)=>{
+  document.getElementById('st').textContent='⚠ 更新下载中断：'+msg;
+  document.getElementById('st').style.color='#b91c1c';
+};
+</script></body></html>`;
+  updateWin = new BrowserWindow({
+    width: 470, height: 245, resizable: false, minimizable: false, maximizable: false,
+    parent: (win && !win.isDestroyed()) ? win : undefined,
+    title: `${PRODUCT_NAME} · 自动更新`,
+    ...(fs.existsSync(WINDOW_ICON) ? { icon: WINDOW_ICON } : {}),
+    autoHideMenuBar: true,
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
+  });
+  updateWin.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
+  updateWin.webContents.on('will-navigate', (event, target) => {
+    if (!target.startsWith('zhixu-upd://')) return;
+    event.preventDefault();
+    const u = new URL(target);
+    if (u.hostname === 'hide' && updateWin && !updateWin.isDestroyed()) {
+      updateWin.hide();
+    } else if (u.hostname === 'install') {
+      setLockGuardianState(false);
+      autoUpdater.quitAndInstall(false, true);
+    }
+  });
+  updateWin.on('closed', () => { updateWin = null; });
+}
+
 function triggerManualUpdateCheck() {
   if (!app.isPackaged || process.platform !== 'win32') {
     dialog.showMessageBox(win || undefined, {
@@ -573,6 +647,7 @@ function triggerManualUpdateCheck() {
     return;
   }
   manualUpdateCheck = true;
+  lastPromptedVersion = '';
   autoUpdater.checkForUpdates().catch(() => {
     manualUpdateCheck = false;
     dialog.showMessageBox(win || undefined, {
@@ -592,15 +667,17 @@ function configureAutoUpdates() {
   autoUpdater.autoInstallOnAppQuit = true;
   autoUpdater.allowDowngrade = false;
 
-  let promptOpen = false;
   let downloadingVer = '';
-  const english = () => readConfig().locale === 'en';
   autoUpdater.on('error', (error) => {
     console.error('[Zhixu AI updater]', error);
     manualUpdateCheck = false;
     if (win && !win.isDestroyed()) {
       win.setProgressBar(-1);
       win.setTitle(`${PRODUCT_NAME} · V${PRODUCT_VERSION}`);
+    }
+    if (updateWin && !updateWin.isDestroyed()) {
+      const msg = (error && error.message) ? String(error.message).slice(0, 80) : '网络异常';
+      updateWin.webContents.executeJavaScript(`window.__updErr(${JSON.stringify(msg)});`).catch(() => {});
     }
   });
 
@@ -616,77 +693,54 @@ function configureAutoUpdates() {
     }
   });
 
-  autoUpdater.on('update-available', async (info) => {
-    downloadingVer = info && info.version ? info.version : '';
+  autoUpdater.on('update-available', (info) => {
+    downloadingVer = info && info.version ? String(info.version) : '';
     manualUpdateCheck = false;
-    if (!win || win.isDestroyed() || promptOpen) return;
-    promptOpen = true;
-    try {
-      await dialog.showMessageBox(win, {
-        type: 'info',
-        title: english() ? 'Zhixu AI Auto-Update' : '知序 AI 发现新版本 · 自动同步更新',
-        message: english() ? `Updating automatically to V${downloadingVer}` : `发现知序 AI 新版本 V${downloadingVer}，正在自动后台下载同步`,
-        detail: english() ? 'No manual download needed. You will be prompted to restart once ready.' : '无需去网页手动下载安装包！下载完成后将自动提示您一键重启更新（任务栏可查看进度）。',
-        buttons: [english() ? 'OK' : '好的，后台自动下载'],
-        defaultId: 0,
-        noLink: true
-      });
-    } catch (error) {
-      console.error('[Zhixu AI updater]', error);
-    } finally {
-      promptOpen = false;
-    }
+    if (!downloadingVer || downloadingVer === PRODUCT_VERSION) return;
+    if (lastPromptedVersion === downloadingVer) return;
+    lastPromptedVersion = downloadingVer;
+    openUpdateProgressWindow(downloadingVer);
   });
 
   autoUpdater.on('download-progress', (progress) => {
     const pct = Math.max(0, Math.min(100, Math.round(progress.percent || 0)));
+    const trMB = ((progress.transferred || 0) / 1048576).toFixed(1);
+    const totMB = ((progress.total || 0) / 1048576).toFixed(1);
+    const spdMB = ((progress.bytesPerSecond || 0) / 1048576).toFixed(1);
     if (win && !win.isDestroyed()) {
       win.setProgressBar(pct / 100);
       win.setTitle(`${PRODUCT_NAME} · 正在同步更新 V${downloadingVer} (${pct}%)`);
     }
+    if (updateWin && !updateWin.isDestroyed()) {
+      updateWin.webContents.executeJavaScript(
+        `window.__updProgress(${pct}, ${JSON.stringify(trMB)}, ${JSON.stringify(totMB)}, ${JSON.stringify(spdMB)});`
+      ).catch(() => {});
+    }
   });
 
-  autoUpdater.on('update-downloaded', async (info) => {
+  autoUpdater.on('update-downloaded', (info) => {
+    const ver = (info && info.version) ? String(info.version) : downloadingVer;
     if (win && !win.isDestroyed()) {
       win.setProgressBar(-1);
       win.setTitle(`${PRODUCT_NAME} · V${PRODUCT_VERSION}`);
     }
-    if (!win || win.isDestroyed() || promptOpen) return;
-    promptOpen = true;
-    try {
-      const result = await dialog.showMessageBox(win, {
-        type: 'info',
-        title: english() ? 'Zhixu AI update is ready' : '知序 AI 新版本已就绪',
-        message: english() ? `V${info.version} has been downloaded` : `✅ 新版本 V${info.version} 已自动下载完成`,
-        detail: english() ? 'Restart now to install, or install automatically when you quit later.' : '点击「立即重启并更新」即可自动完成升级，或选择退出客户端时自动安装。',
-        buttons: english() ? ['Restart and install', 'Install on quit'] : ['🚀 立即重启并更新', '稍后退出时自动安装'],
-        defaultId: 0,
-        cancelId: 1,
-        noLink: true
-      });
-      if (result.response === 0) {
-        setLockGuardianState(false);
-        autoUpdater.quitAndInstall(false, true);
-      } else {
-        autoUpdater.autoInstallOnAppQuit = true;
+    openUpdateProgressWindow(ver);
+    setTimeout(() => {
+      if (updateWin && !updateWin.isDestroyed()) {
+        updateWin.webContents.executeJavaScript(`window.__updReady(${JSON.stringify(ver)});`).catch(() => {});
       }
-    } catch (error) {
-      console.error('[Zhixu AI updater]', error);
-    } finally {
-      promptOpen = false;
-    }
+    }, 350);
   });
 
   const check = () => autoUpdater.checkForUpdates().catch((error) => {
     console.error('[Zhixu AI updater] check failed', error);
   });
   setTimeout(check, 2500);
-  const timer = setInterval(check, 15 * 60 * 1000);
+  const timer = setInterval(check, 30 * 60 * 1000);
   if (timer && typeof timer.unref === 'function') timer.unref();
 }
 
 let lastServerReleaseKey = '';
-let liveSyncPromptOpen = false;
 function startLiveSyncWatcher() {
   const poll = async () => {
     const cfg = readConfig();
@@ -708,31 +762,9 @@ function startLiveSyncWatcher() {
       }
       if (nextKey !== lastServerReleaseKey) {
         lastServerReleaseKey = nextKey;
+        // Silently refresh web cache without popping up duplicate overlapping dialogs!
         if (win && !win.isDestroyed()) {
           await win.webContents.session.clearCache().catch(() => {});
-        }
-        if (app.isPackaged && process.platform === 'win32') {
-          autoUpdater.checkForUpdates().catch(() => {});
-        }
-        if (win && !win.isDestroyed() && !liveSyncPromptOpen) {
-          liveSyncPromptOpen = true;
-          try {
-            const r = await dialog.showMessageBox(win, {
-              type: 'info',
-              title: PRODUCT_NAME + ' 实时同步',
-              message: '系统已发布最新更新（V' + (data.version || '') + '）',
-              detail: '最新宠物形象、小卖部与功能更新已同步到云端，点击「立即刷新」即可实时生效。',
-              buttons: ['立即刷新同步', '稍后'],
-              defaultId: 0,
-              cancelId: 1,
-              noLink: true
-            });
-            if (r.response === 0 && win && !win.isDestroyed()) {
-              win.webContents.reloadIgnoringCache();
-            }
-          } finally {
-            liveSyncPromptOpen = false;
-          }
         }
       }
     } catch (_) {
