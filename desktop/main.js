@@ -1322,9 +1322,30 @@ document.getElementById('btn').onclick=()=>{location.href='zhixu-remotelock://pi
 }
 
 let videoGuardEnabled = true;
+let eyeCareEnabled = true;
+let eyeCareTimer = null;
 let videoGuardKeywords = 'bilibili,哔哩哔哩,抖音,douyin,快手,kuaishou,爱奇艺,iqiyi,腾讯视频,优酷,youku,芒果tv,youtube,西瓜视频,虎牙,斗鱼,小红书,potplayer,vlc,qqlive,qyclient,电影,电视剧,直播';
 let videoWatcherTimer = null;
 let videoWatcherBusy = false;
+
+function startEyeCareReminder() {
+  if (eyeCareTimer) { clearInterval(eyeCareTimer); eyeCareTimer = null; }
+  eyeCareTimer = setInterval(() => {
+    if (!eyeCareEnabled) return;
+    const lockCfg = (readConfig().lockQuiz) || {};
+    if (!lockCfg.deviceKey) return;
+    if ((lockWin && !lockWin.isDestroyed()) || (remoteLockWin && !remoteLockWin.isDestroyed())) return;
+    dialog.showMessageBox((win && !win.isDestroyed()) ? win : undefined, {
+      type: 'info',
+      title: PRODUCT_NAME + ' · 科学护眼提醒',
+      message: '👀 已经专注学习 25 分钟啦，让眼睛休息 20 秒吧！',
+      detail: '抬头看看 6 米外的窗外风景或绿色植物，眨眨眼睛、伸个懒腰，保护明亮大眼睛！',
+      buttons: ['好的，我休息一下'],
+      noLink: true
+    }).catch(() => {});
+  }, 25 * 60 * 1000);
+  if (eyeCareTimer && typeof eyeCareTimer.unref === 'function') eyeCareTimer.unref();
+}
 
 function startVideoActivityWatcher() {
   if (process.platform !== 'win32') return;
@@ -1388,6 +1409,7 @@ function startRemoteControlPoller() {
       const data = await resp.json();
       if (!data || !data.ok) return;
       if (typeof data.video_guard_enabled === 'boolean') videoGuardEnabled = data.video_guard_enabled;
+      if (typeof data.eye_care_enabled === 'boolean') eyeCareEnabled = data.eye_care_enabled;
       if (typeof data.video_guard_keywords === 'string' && data.video_guard_keywords.trim()) {
         videoGuardKeywords = data.video_guard_keywords.trim();
       }
@@ -1444,6 +1466,7 @@ app.whenReady().then(async () => {
   startLiveSyncWatcher();
   startRemoteControlPoller();
   startVideoActivityWatcher();
+  startEyeCareReminder();
   const brandTimer = setInterval(() => {
     const cfg = readConfig();
     const url = validBaseUrl(cfg.serverUrl) ? cfg.serverUrl.replace(/\/$/, '') : DEFAULT_URL;

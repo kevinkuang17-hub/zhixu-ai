@@ -123,6 +123,13 @@
           </div>
           <p>每 4 秒实时巡检孩子电脑所有窗口与进程，一旦发现偷偷打开 B站/抖音/爱奇艺/腾讯视频/优酷/播放器，立刻自动全屏锁屏并通知家长！</p>
         </div>
+        <div class="rc-sw" style="border-color:#a7f3d0;background:#f0fdf4">
+          <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" name="eye_care_enabled" value="1" id="ecOn{{ d.id }}" {% if rc.eye_care_enabled %}checked{% endif %}>
+            <label class="form-check-label text-success" for="ecOn{{ d.id }}">👀 科学护眼 20-20-20 自动提醒（默认开启）</label>
+          </div>
+          <p>每使用电脑 25 分钟柔和弹出护眼小休提醒，引导孩子远眺 20 秒、调整坐姿，保护视力。</p>
+        </div>
       </div>
       <div class="mb-2">
         <label class="form-label small fw-bold mb-1">🎯 实时拦截的视频/娱乐关键词（逗号分隔，家长可自由增删）</label>

@@ -20688,6 +20688,7 @@ _DEFAULT_REMOTE_CONTROL = {
     'allow_screen_tools': False,
     'video_guard_enabled': True,
     'video_guard_keywords': _DEFAULT_VIDEO_KEYWORDS,
+    'eye_care_enabled': True,
     'lock_message': '家长已在后台暂时关闭本电脑的使用，请先休息一下或联系家长重新开启。',
 }
 
@@ -20707,6 +20708,7 @@ def _get_device_remote_control(dev):
                 rc['allow_ai_apps'] = bool(raw.get('allow_ai_apps', False))
                 rc['allow_screen_tools'] = bool(raw.get('allow_screen_tools', False))
                 rc['video_guard_enabled'] = bool(raw.get('video_guard_enabled', True))
+                rc['eye_care_enabled'] = bool(raw.get('eye_care_enabled', True))
                 kw = str(raw.get('video_guard_keywords') or '').strip()
                 if kw:
                     rc['video_guard_keywords'] = kw[:500]
@@ -20736,6 +20738,7 @@ def _save_device_remote_control(dev, rc):
         'allow_ai_apps': bool(rc.get('allow_ai_apps', False)),
         'allow_screen_tools': bool(rc.get('allow_screen_tools', False)),
         'video_guard_enabled': bool(rc.get('video_guard_enabled', True)),
+        'eye_care_enabled': bool(rc.get('eye_care_enabled', True)),
         'video_guard_keywords': str(rc.get('video_guard_keywords') or _DEFAULT_VIDEO_KEYWORDS).strip()[:500],
         'lock_message': str(rc.get('lock_message') or _DEFAULT_REMOTE_CONTROL['lock_message']).strip()[:200],
     }
@@ -20803,8 +20806,65 @@ def lq_api_remote_control():
         'allow_screen_tools': rc['allow_screen_tools'],
         'video_guard_enabled': rc['video_guard_enabled'],
         'video_guard_keywords': rc['video_guard_keywords'],
+        'eye_care_enabled': rc['eye_care_enabled'],
         'lock_message': rc['lock_message'],
     })
+
+
+def _owner_points_balance(owner_id):
+    try:
+        rows = LqPointLog.query.filter_by(owner_id=owner_id).all()
+        return sum(int(getattr(r, 'delta', 0) or 0) for r in rows)
+    except Exception:
+        return 0
+
+
+@app.route('/api/lockquiz/focus-complete', methods=['POST'])
+def lq_api_focus_complete():
+    """Award points when a child finishes a Pomodoro focus session on a paired PC."""
+    data = request.get_json(silent=True) or {}
+    raw_key = (request.headers.get('X-Device-Key') or data.get('device_token') or '').strip()
+    dev = _auth_device_key(raw_key)
+    if not dev:
+        return jsonify({'ok': False, 'error': '设备未配对'}), 401
+    mins = max(5, min(60, int(data.get('minutes') or 25)))
+    reward = 5 if mins < 20 else (10 if mins < 40 else 18)
+    owner_id = dev.owner_id or 0
+    try:
+        db.session.add(LqPointLog(owner_id=owner_id, member='', delta=reward, reason=f'番茄专注学习 {mins} 分钟（{dev.name or dev.id}）'))
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+    try:
+        _lq_notice_add(owner_id, f'🍅 孩子完成 {mins} 分钟番茄专注学习！', f'设备：{dev.name or dev.id}，已自动奖励 +{reward} 积分', category='专注激励')
+    except Exception:
+        pass
+    return jsonify({'ok': True, 'reward': reward, 'minutes': mins, 'balance': _owner_points_balance(owner_id)})
+
+
+@app.route('/api/lockquiz/daily-bonus', methods=['POST'])
+def lq_api_daily_bonus():
+    """Claim once-per-day 3-quest completion bonus (+15 points & +15 min PC reward)."""
+    data = request.get_json(silent=True) or {}
+    raw_key = (request.headers.get('X-Device-Key') or data.get('device_token') or '').strip()
+    dev = _auth_device_key(raw_key)
+    if not dev:
+        return jsonify({'ok': False, 'error': '设备未配对'}), 401
+    owner_id = dev.owner_id or 0
+    today_key = f'daily_bonus:{dev.id}:{get_local_now().strftime("%Y-%m-%d")}'
+    if get_setting(today_key, '') == '1':
+        return jsonify({'ok': False, 'error': '今天的每日闯关大礼包已经领过啦，明天继续加油！', 'balance': _owner_points_balance(owner_id)})
+    set_setting(today_key, '1')
+    try:
+        db.session.add(LqPointLog(owner_id=owner_id, member='', delta=15, reason=f'每日学习三连闯关大礼包（{dev.name or dev.id}）'))
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+    try:
+        _lq_notice_add(owner_id, '🎁 孩子完成今日学习三连闯关！', f'设备：{dev.name or dev.id}，获得 +15 积分与 15 分钟自由电脑奖励', category='专注激励')
+    except Exception:
+        pass
+    return jsonify({'ok': True, 'reward': 15, 'bonus_minutes': 15, 'balance': _owner_points_balance(owner_id)})
 
 
 @app.route('/api/lockquiz/redeem-pc-time', methods=['POST'])
@@ -20890,6 +20950,7 @@ def lq_remote_control():
             rc['allow_ai_apps'] = request.form.get('allow_ai_apps') == '1'
             rc['allow_screen_tools'] = request.form.get('allow_screen_tools') == '1'
             rc['video_guard_enabled'] = request.form.get('video_guard_enabled') == '1'
+            rc['eye_care_enabled'] = request.form.get('eye_care_enabled') == '1'
             vkw = (request.form.get('video_guard_keywords') or '').strip()
             if vkw:
                 rc['video_guard_keywords'] = vkw[:500]
@@ -21018,12 +21079,16 @@ def desktop_bound_space():
     dev.last_seen = get_local_now()
     db.session.commit()
     rc = _get_device_remote_control(dev)
+    points_balance = _owner_points_balance(dev.owner_id or 0)
+    today_bonus_claimed = get_setting(f'daily_bonus:{dev.id}:{get_local_now().strftime("%Y-%m-%d")}', '') == '1'
     resp = make_response(render_template(
         'zhixu/desktop_bound.html',
         brand=_brand_name(),
         device=dev,
         rc=rc,
         device_token=raw_token,
+        points_balance=points_balance,
+        today_bonus_claimed=today_bonus_claimed,
     ))
     resp.set_cookie('zhixu_dev_token', raw_token, httponly=False, samesite='Lax', max_age=86400 * 30)
     return resp

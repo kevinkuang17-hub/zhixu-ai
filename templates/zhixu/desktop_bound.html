@@ -97,17 +97,140 @@ body{margin:0;min-height:100vh;background:linear-gradient(145deg,#eff6ff 0%,#fdf
         <p>已绑定本电脑免密直达 · 仅展示家长已授权开放的学习应用</p>
       </div>
     </div>
-    <span class="badge">✅ {{ device.name or ('学习电脑 #' ~ device.id) }}</span>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <span class="badge" style="background:#fef3c7;color:#92400e">🪙 可用积分：<strong id="ptBal">{{ points_balance or 0 }}</strong> 分</span>
+      <span class="badge">✅ {{ device.name or ('学习电脑 #' ~ device.id) }}</span>
+    </div>
   </section>
 
-  <section class="hero" style="padding:14px 22px;background:linear-gradient(125deg,#fffbeb,#eff6ff);border-color:#fde68a">
-    <div>
-      <strong style="font-size:14.5px;color:#92400e">⏱ 打卡通过或积分兑换均可获得 20 分钟电脑使用时长，到时自动锁回打卡页</strong>
-      <div id="redeemHint" style="font-size:12px;color:#64748b;margin-top:3px">点击右侧按钮即可用 10 积分直接兑换 20 分钟电脑使用</div>
+  <!-- 激发孩子学习的三大互动卡片：番茄专注钟 + 每日三连闯关 + 积分兑换电脑时长 -->
+  <section style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-bottom:22px">
+    <!-- 🍅 番茄专注学习钟 -->
+    <div style="background:#fff;border:1.5px solid #bfdbfe;border-radius:22px;padding:18px 20px;box-shadow:0 8px 22px rgba(37,99,235,.06)">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <strong style="font-size:15.5px;color:#1d4ed8">🍅 番茄专注学习钟</strong>
+        <span style="font-size:11.5px;background:#eff6ff;color:#1d4ed8;padding:3px 9px;border-radius:999px;font-weight:700">完成赢积分</span>
+      </div>
+      <div id="pomoClock" style="font-size:34px;font-weight:900;color:#0f172a;font-variant-numeric:tabular-nums;margin:4px 0">25:00</div>
+      <div id="pomoMsg" style="font-size:12px;color:#64748b;margin-bottom:10px">选一个专注时长，保持好坐姿，完成自动奖励积分！</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button type="button" onclick="startPomo(15)" style="border:1px solid #cbd5e1;background:#f8fafc;border-radius:999px;padding:5px 11px;font-size:12px;font-weight:700;cursor:pointer">15分(+5分)</button>
+        <button type="button" onclick="startPomo(25)" style="border:0;background:#2563eb;color:#fff;border-radius:999px;padding:5px 12px;font-size:12px;font-weight:800;cursor:pointer">25分(+10分)</button>
+        <button type="button" onclick="startPomo(45)" style="border:1px solid #cbd5e1;background:#f8fafc;border-radius:999px;padding:5px 11px;font-size:12px;font-weight:700;cursor:pointer">45分(+18分)</button>
+        <button type="button" onclick="stopPomo()" style="border:1px solid #fecaca;background:#fff5f5;color:#dc2626;border-radius:999px;padding:5px 10px;font-size:12px;font-weight:700;cursor:pointer">重置</button>
+      </div>
     </div>
-    <button type="button" onclick="redeemPcTime()" style="border:0;border-radius:999px;background:#2563eb;color:#fff;padding:8px 18px;font-size:13px;font-weight:800;cursor:pointer">🪙 10 积分兑换 20 分钟</button>
+
+    <!-- 🎯 今日三连闯关 + 每日大礼包 -->
+    <div style="background:#fff;border:1.5px solid #a7f3d0;border-radius:22px;padding:18px 20px;box-shadow:0 8px 22px rgba(16,185,129,.06)">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <strong style="font-size:15.5px;color:#047857">🎯 今日学习三连闯关</strong>
+        <span style="font-size:11.5px;background:#ecfdf5;color:#047857;padding:3px 9px;border-radius:999px;font-weight:700">+15分 &amp; +15分钟</span>
+      </div>
+      <div style="font-size:12.5px;color:#334155;line-height:1.85;margin-bottom:10px">
+        <label style="display:block;cursor:pointer"><input type="checkbox" class="q-chk" onchange="syncQuests()"> ① 完成 1 次线上学习打卡答题</label>
+        <label style="display:block;cursor:pointer"><input type="checkbox" class="q-chk" onchange="syncQuests()"> ② 向「知序小豆」提问或练习英语口语</label>
+        <label style="display:block;cursor:pointer"><input type="checkbox" class="q-chk" onchange="syncQuests()"> ③ 完成 1 轮番茄专注或阅读 1 份电子书</label>
+      </div>
+      <button type="button" id="btnDailyBonus" onclick="claimDailyBonus()" {% if today_bonus_claimed %}disabled{% endif %} style="border:0;border-radius:999px;background:{{ '#94a3b8' if today_bonus_claimed else '#059669' }};color:#fff;padding:7px 16px;font-size:12.5px;font-weight:800;cursor:pointer;width:100%">
+        {% if today_bonus_claimed %}✅ 今日闯关大礼包已领取{% else %}🎁 领取今日三连大礼包（+15积分 +15分钟）{% endif %}
+      </button>
+      <div id="bonusHint" style="font-size:11.5px;color:#64748b;margin-top:5px"></div>
+    </div>
+
+    <!-- 🪙 积分兑换电脑使用时间 -->
+    <div style="background:linear-gradient(135deg,#fffbeb,#eff6ff);border:1.5px solid #fde68a;border-radius:22px;padding:18px 20px;display:flex;flex-direction:column;justify-content:space-between">
+      <div>
+        <strong style="font-size:15.5px;color:#92400e">🪙 积分兑换电脑使用时长</strong>
+        <p style="font-size:12.5px;color:#64748b;margin:6px 0 10px;line-height:1.6">打卡通过或用 10 积分均可兑换 <strong>20 分钟</strong>自由电脑时长，到期自动锁回学习打卡页，养成自律好习惯！</p>
+      </div>
+      <div>
+        <button type="button" onclick="redeemPcTime()" style="border:0;border-radius:999px;background:#2563eb;color:#fff;padding:8px 18px;font-size:13px;font-weight:800;cursor:pointer;width:100%">🪙 10 积分兑换 20 分钟电脑使用</button>
+        <div id="redeemHint" style="font-size:12px;color:#64748b;margin-top:6px">点击即可核验积分并开启 20 分钟倒计时</div>
+      </div>
+    </div>
   </section>
   <script>
+  function speakCheer(txt){
+    try{
+      if('speechSynthesis' in window){
+        window.speechSynthesis.cancel();
+        const u=new SpeechSynthesisUtterance(txt);
+        u.lang='zh-CN'; u.rate=1.04; u.pitch=1.18;
+        window.speechSynthesis.speak(u);
+      }
+    }catch(_){}
+  }
+  let pomoTimer=null, pomoLeft=1500, pomoTotalMin=25;
+  function renderPomo(){
+    const m=String(Math.floor(pomoLeft/60)).padStart(2,'0');
+    const s=String(pomoLeft%60).padStart(2,'0');
+    document.getElementById('pomoClock').textContent=m+':'+s;
+  }
+  function stopPomo(){
+    if(pomoTimer){clearInterval(pomoTimer);pomoTimer=null;}
+    pomoLeft=25*60; renderPomo();
+    document.getElementById('pomoMsg').textContent='已重置，选一个专注时长开始学习吧！';
+  }
+  function startPomo(mins){
+    if(pomoTimer) clearInterval(pomoTimer);
+    pomoTotalMin=mins; pomoLeft=mins*60; renderPomo();
+    document.getElementById('pomoMsg').textContent='🔥 专注学习中（'+mins+' 分钟）…坚持就是胜利！';
+    pomoTimer=setInterval(async()=>{
+      pomoLeft--;
+      if(pomoLeft<=0){
+        clearInterval(pomoTimer); pomoTimer=null; pomoLeft=0; renderPomo();
+        try{
+          const r=await fetch('/api/lockquiz/focus-complete',{
+            method:'POST',
+            headers:{'Content-Type':'application/json','X-Device-Key':'{{ device_token }}'},
+            body:JSON.stringify({device_token:'{{ device_token }}', minutes:pomoTotalMin})
+          });
+          const d=await r.json();
+          if(d.ok){
+            document.getElementById('ptBal').textContent=d.balance;
+            document.getElementById('pomoMsg').textContent='🎉 太棒了！完成 '+pomoTotalMin+' 分钟专注，自动奖励 +'+d.reward+' 积分！';
+            speakCheer('太棒啦！你完成了'+pomoTotalMin+'分钟专注学习，获得'+d.reward+'积分奖励！');
+          }
+        }catch(_){}
+        return;
+      }
+      renderPomo();
+    },1000);
+  }
+  function syncQuests(){
+    const vals=[].map.call(document.querySelectorAll('.q-chk'), c=>c.checked?1:0);
+    try{ localStorage.setItem('zx_quests_'+new Date().toISOString().slice(0,10), JSON.stringify(vals)); }catch(_){}
+  }
+  (function(){
+    try{
+      const saved=JSON.parse(localStorage.getItem('zx_quests_'+new Date().toISOString().slice(0,10))||'[]');
+      document.querySelectorAll('.q-chk').forEach((c,i)=>{ if(saved[i]) c.checked=true; });
+    }catch(_){}
+  })();
+  async function claimDailyBonus(){
+    const h=document.getElementById('bonusHint');
+    const allOk=[].every.call(document.querySelectorAll('.q-chk'), c=>c.checked);
+    if(!allOk){ h.style.color='#b45309'; h.textContent='请先完成并勾选上方 3 个今日学习小目标哦！'; return; }
+    try{
+      const r=await fetch('/api/lockquiz/daily-bonus',{
+        method:'POST',
+        headers:{'Content-Type':'application/json','X-Device-Key':'{{ device_token }}'},
+        body:JSON.stringify({device_token:'{{ device_token }}'})
+      });
+      const d=await r.json();
+      if(d.ok){
+        document.getElementById('ptBal').textContent=d.balance;
+        const b=document.getElementById('btnDailyBonus');
+        b.disabled=true; b.style.background='#94a3b8'; b.textContent='✅ 今日闯关大礼包已领取';
+        h.style.color='#047857'; h.textContent='🎉 恭喜！已获得 +15 积分，并额外解锁 15 分钟电脑使用！';
+        speakCheer('恭喜你完成今日学习三连闯关！奖励十五积分和十五分钟电脑使用时间！');
+        location.hash='#__zx_cmd=timed-unlock?min=15';
+      }else{
+        h.style.color='#b91c1c'; h.textContent=d.error || '暂不可领取';
+      }
+    }catch(_){ h.textContent='网络异常，请稍后重试'; }
+  }
   async function redeemPcTime(){
     const h = document.getElementById('redeemHint');
     h.textContent = '正在核验积分…';
@@ -119,8 +242,10 @@ body{margin:0;min-height:100vh;background:linear-gradient(145deg,#eff6ff 0%,#fdf
       });
       const d = await r.json();
       if(d.ok){
+        document.getElementById('ptBal').textContent = d.remaining_points;
         h.style.color='#047857';
         h.textContent='✅ 兑换成功！已开启 20 分钟电脑使用时长（剩余 '+d.remaining_points+' 积分），到时自动锁回打卡页。';
+        speakCheer('兑换成功！你现在可以自由使用电脑20分钟，时间到后会自动回到打卡页面哦！');
         location.hash = '#__zx_cmd=timed-unlock?min=' + (d.minutes || 20);
       }else{
         h.style.color='#b91c1c';
