@@ -23,12 +23,37 @@
       <p>统一管理外观皮肤、对外服务地址、时区、CRM 对接、密码安全策略与已配对电脑迁移；品牌备案、邮箱短信与数字人素材已独立收口管理。</p>
     </div>
     <div class="d-flex flex-wrap gap-2">
-      <a class="btn btn-outline-primary btn-sm rounded-pill px-3" href="{{ url_for('admin_system_settings') }}">🏷 品牌与备案</a>
-      <a class="btn btn-outline-success btn-sm rounded-pill px-3" href="{{ url_for('admin_email_templates') }}">✉ 邮箱与短信</a>
+      <a class="btn btn-outline-primary btn-sm rounded-pill px-3" href="{{ url_for('admin_system_settings') }}">🏷 品牌与首页公告</a>
+      <a class="btn btn-outline-success btn-sm rounded-pill px-3" href="{{ url_for('admin_email_templates') }}">✉ 邮箱与阿里短信</a>
       <a class="btn btn-outline-info btn-sm rounded-pill px-3" href="{{ url_for('admin_tenant_center') }}">🏢 租户授权</a>
       <a class="btn btn-outline-dark btn-sm rounded-pill px-3" href="{{ url_for('admin_avatar_videos') }}">🎬 数字人素材</a>
     </div>
   </div>
+
+  <!-- 智能系统配置体检面板 -->
+  {% if smart_checks %}
+  <div class="ss-card mb-3">
+    <div class="ss-card-head">
+      <span>🧠 系统配置智能体检（自动巡检关键通道与生效状态）</span>
+      <span class="badge bg-primary rounded-pill">已就绪 {{ smart_checks|selectattr('ok')|list|length }} / {{ smart_checks|length }}</span>
+    </div>
+    <div class="ss-card-body py-3">
+      <div class="row g-2">
+        {% for c in smart_checks %}
+        <div class="col-md-4 col-sm-6">
+          <a href="{{ c.url }}" class="text-decoration-none d-flex align-items-center justify-content-between p-2 px-3 rounded-3 border bg-light bg-opacity-50">
+            <div>
+              <div class="small fw-bold text-dark">{{ '✅' if c.ok else '⚠️' }} {{ c.name }}</div>
+              <div class="text-muted" style="font-size:11.5px">{{ c.detail }}</div>
+            </div>
+            <span class="badge {{ 'bg-success-subtle text-success' if c.ok else 'bg-warning-subtle text-warning' }}">{{ '正常' if c.ok else '去配置' }}</span>
+          </a>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  {% endif %}
 
   <form method="post">
     <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
@@ -53,8 +78,11 @@
               <div class="ss-hint">后台页面、孩子电脑锁屏与登录页统一生效；个人仍可在右上角调色板切换。</div>
             </div>
             <div class="mb-3">
-              <label class="ss-field-label">对外访问地址（Public URL）</label>
-              <input name="lq_public_url" class="form-control form-control-sm" value="{{ g_('lq_public_url') }}" placeholder="https://portal.aikstar.com">
+              <label class="ss-field-label d-flex justify-content-between">
+                <span>对外访问地址（Public URL）</span>
+                <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" style="font-size:11.5px" onclick="document.getElementById('publicUrlInput').value=location.origin">⚡ 一键填入当前域名</button>
+              </label>
+              <input id="publicUrlInput" name="lq_public_url" class="form-control form-control-sm" value="{{ g_('lq_public_url') }}" placeholder="https://portal.aikstar.com">
               <div class="ss-hint">孩子电脑端、iPad 答题链接及通知邮件中的登录地址统一使用此域名。</div>
             </div>
             <div>
@@ -75,7 +103,11 @@
         <div class="ss-card">
           <div class="ss-card-head">
             <span>🛡 账号与安全策略</span>
-            <a class="btn btn-link btn-sm p-0 text-decoration-none fw-bold" href="{{ url_for('admin_permissions') }}">权限模板 →</a>
+            <div class="d-flex gap-1">
+              <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size:11px" onclick="ssSecPreset(10,5,15,48,true,false)">家庭便捷</button>
+              <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2" style="font-size:11px" onclick="ssSecPreset(12,5,15,24,true,true)">校园标准</button>
+              <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2" style="font-size:11px" onclick="ssSecPreset(14,3,30,8,true,true)">高安全</button>
+            </div>
           </div>
           <div class="ss-card-body">
             <div class="row g-3 mb-3">
@@ -191,4 +223,14 @@
     </div>
   </form>
 </div>
+<script>
+function ssSecPreset(len, att, lockM, sessH, mixed, forcePw){
+  document.querySelector('input[name="sec_min_password_len"]').value = len;
+  document.querySelector('input[name="sec_login_max_attempts"]').value = att;
+  document.querySelector('input[name="sec_login_lock_minutes"]').value = lockM;
+  document.querySelector('input[name="sec_session_timeout_hours"]').value = sessH;
+  document.querySelector('input[name="sec_require_mixed_password"]').checked = mixed;
+  document.querySelector('input[name="sec_force_initial_pw_change"]').checked = forcePw;
+}
+</script>
 {% endblock %}

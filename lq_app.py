@@ -20065,24 +20065,96 @@ def _brand_name():
     return (get_setting('site_name', '') or get_setting('lq_brand', '知序 AI') or '知序 AI').strip()
 
 
+def _aliyun_rpc_call(host, action, version, biz_params, access_key, access_secret):
+    """Pure-stdlib Aliyun OpenAPI RPC v1.0 HMAC-SHA1 signed request (works for dypnsapi & dysmsapi)."""
+    import hmac as _hmac, base64 as _b64, uuid as _uuid, urllib.parse as _up, urllib.request as _ur
+    params = {
+        'AccessKeyId': access_key,
+        'Action': action,
+        'Format': 'JSON',
+        'RegionId': 'cn-hangzhou',
+        'SignatureMethod': 'HMAC-SHA1',
+        'SignatureNonce': _uuid.uuid4().hex,
+        'SignatureVersion': '1.0',
+        'Timestamp': datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ'),
+        'Version': version,
+    }
+    for k, v in (biz_params or {}).items():
+        if v is not None and v != '':
+            params[k] = str(v)
+
+    def _pct(s):
+        return _up.quote(str(s), safe='~')
+
+    canonical = '&'.join(f'{_pct(k)}={_pct(params[k])}' for k in sorted(params))
+    string_to_sign = 'POST&%2F&' + _pct(canonical)
+    sig = _b64.b64encode(_hmac.new((access_secret + '&').encode('utf-8'), string_to_sign.encode('utf-8'), hashlib.sha1).digest()).decode('utf-8')
+    params['Signature'] = sig
+    body = _up.urlencode(params).encode('utf-8')
+    req = _ur.Request(f'https://{host}/', data=body, headers={'Content-Type': 'application/x-www-form-urlencoded'}, method='POST')
+    with _ur.urlopen(req, timeout=12) as resp:
+        return json.loads(resp.read().decode('utf-8', 'replace'))
+
+
 def _send_sms(phone, text, code=None, operator_id=None, log_code='sms_notice'):
     phone = (phone or '').strip()
     if not phone or not re.fullmatch(r'[0-9+\-\s]{6,20}', phone):
         return False, '手机号码格式无效'
     if get_setting('sms_enabled', '0') != '1':
         return False, '短信通知功能当前已关闭（可在「邮箱与短信通知」中开启）'
-    provider = (get_setting('sms_provider', 'custom_webhook') or 'custom_webhook').strip()
+    provider = (get_setting('sms_provider', 'aliyun_dypns') or 'aliyun_dypns').strip()
     api_url = (get_setting('sms_api_url', '') or '').strip()
     ak = (get_setting('sms_access_key', '') or '').strip()
     sk = (get_setting('sms_access_secret', '') or '').strip()
     sign = (get_setting('sms_sign_name', '') or _brand_name()).strip()
     tpl_code = (get_setting('sms_template_code', '') or '').strip()
-    if not api_url:
-        err = f'尚未配置第三方短信网关接口地址（当前通道：{provider}）'
-        db.session.add(ZhixuEmailLog(template_code=log_code, to_email=phone, subject=f'[短信] {text[:60]}', status='failed', error_msg=err, operator_id=operator_id))
-        db.session.commit()
-        return False, err
+
     try:
+        if provider == 'aliyun_dypns':
+            # 阿里云个人短信验证（号码认证服务 dypnsapi.aliyuncs.com，个人开发者可开通）
+            if not ak or not sk or not sign or not tpl_code:
+                raise RuntimeError('请先填写阿里云 AccessKey ID、AccessKey Secret、签名名称与模板编号')
+            vcode = code or '886622'
+            res = _aliyun_rpc_call(
+                'dypnsapi.aliyuncs.com', 'SendSmsVerifyCode', '2017-05-25',
+                {
+                    'PhoneNumber': phone,
+                    'SignName': sign,
+                    'TemplateCode': tpl_code,
+                    'TemplateParam': json.dumps({'code': str(vcode), 'min': '5'}, ensure_ascii=False),
+                },
+                ak, sk,
+            )
+            if str(res.get('Code') or '').upper() == 'OK' or res.get('Success') is True:
+                db.session.add(ZhixuEmailLog(template_code=log_code, to_email=phone, subject=f'[阿里个人短信] {text[:60]}', status='sent', error_msg='', operator_id=operator_id))
+                db.session.commit()
+                return True, '阿里云个人短信发送成功'
+            raise RuntimeError(f"{res.get('Code', 'ERR')}: {res.get('Message', str(res)[:160])}")
+
+        if provider in ('aliyun_dysms', 'aliyun'):
+            # 阿里云标准短信服务（dysmsapi.aliyuncs.com）
+            if not ak or not sk or not sign or not tpl_code:
+                raise RuntimeError('请先填写阿里云 AccessKey ID、AccessKey Secret、签名名称与模板编号')
+            tparam = {'code': str(code)} if code else {'msg': text[:60]}
+            res = _aliyun_rpc_call(
+                'dysmsapi.aliyuncs.com', 'SendSms', '2017-05-25',
+                {
+                    'PhoneNumbers': phone,
+                    'SignName': sign,
+                    'TemplateCode': tpl_code,
+                    'TemplateParam': json.dumps(tparam, ensure_ascii=False),
+                },
+                ak, sk,
+            )
+            if str(res.get('Code') or '').upper() == 'OK':
+                db.session.add(ZhixuEmailLog(template_code=log_code, to_email=phone, subject=f'[阿里云短信] {text[:60]}', status='sent', error_msg='', operator_id=operator_id))
+                db.session.commit()
+                return True, '阿里云短信发送成功'
+            raise RuntimeError(f"{res.get('Code', 'ERR')}: {res.get('Message', str(res)[:160])}")
+
+        # 第三方 HTTP 短信网关 / 腾讯云代理接口
+        if not api_url:
+            raise RuntimeError(f'尚未配置第三方短信网关接口地址（当前通道：{provider}）')
         import urllib.request as _ur
         payload = json.dumps({
             'provider': provider, 'phone': phone, 'message': text,

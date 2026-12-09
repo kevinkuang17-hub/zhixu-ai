@@ -55,6 +55,25 @@
 @media(max-width:1000px){.ap-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:620px){.ap-wrap{padding:14px}.ap-hero{padding:20px}.ap-hero h2{font-size:21px}.ap-grid{grid-template-columns:1fr}.ap-card{min-height:180px}.ap-search-box{min-width:100%}}
 </style>
 <div class="ap-wrap" data-user-id="{{ current_user.id }}">
+{% if home_announcement %}
+<div id="apTopNotice" data-sig="{{ home_announcement.sig }}" class="alert alert-{{ home_announcement.level }} d-flex align-items-center justify-content-between gap-2 rounded-4 mb-3 py-2 px-3 shadow-sm" role="alert" style="display:flex">
+  <div class="d-flex align-items-center gap-2 flex-wrap small fw-semibold">
+    <span>📢</span>
+    <span>{{ home_announcement.text }}</span>
+    {% if home_announcement.end_label %}
+    <span class="badge bg-white text-secondary border fw-normal">有效期至 {{ home_announcement.end_label }}</span>
+    {% endif %}
+  </div>
+  {% if home_announcement.closable %}
+  <button type="button" class="btn-close btn-sm" aria-label="关闭通知" onclick="localStorage.setItem('ap_notice_closed_{{ home_announcement.sig }}','1');document.getElementById('apTopNotice').remove();"></button>
+  {% endif %}
+</div>
+<script>
+if(localStorage.getItem('ap_notice_closed_{{ home_announcement.sig }}')==='1'){
+  var _n=document.getElementById('apTopNotice'); if(_n) _n.remove();
+}
+</script>
+{% endif %}
 <section class="ap-hero">
   <div>
     <div class="ap-eyebrow">ZHIXU AI · APPLICATION CENTER</div>

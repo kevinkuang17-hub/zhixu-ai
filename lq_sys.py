@@ -414,7 +414,9 @@ def admin_system_settings():
     if denied:
         return denied
     keys = ('site_name', 'site_tagline', 'site_icp', 'site_copyright', 'site_contact',
-            'site_announcement', 'terms_version', 'privacy_version')
+            'site_announcement', 'site_announcement_level', 'site_announcement_start_at',
+            'site_announcement_end_at', 'site_announcement_close_at',
+            'terms_version', 'privacy_version')
     if request.method == 'POST':
         old_brand = get_brand()
         requested_brand = (request.form.get('site_name') or '').strip()
@@ -427,6 +429,7 @@ def admin_system_settings():
         for key in keys:
             val = (request.form.get(key) or '').strip()[:500]
             A.set_setting(key, val)
+        A.set_setting('site_announcement_closable', '1' if request.form.get('site_announcement_closable') == '1' else '0')
         if requested_brand:
             A.set_setting('lq_brand', requested_brand)
         new_brand = get_brand()
@@ -438,11 +441,51 @@ def admin_system_settings():
             else:
                 flash('网站品牌已即时更新；' + sync_note, 'warning')
         else:
-            flash('系统设置已保存', 'success')
-        A.audit('edit', 'system', target='系统设置', detail='更新品牌、备案及政策版本' + (('；' + sync_note) if sync_note else ''))
+            flash('系统设置与首页公告已保存', 'success')
+        A.audit('edit', 'system', target='系统设置', detail='更新品牌、备案、首页公告及政策版本' + (('；' + sync_note) if sync_note else ''))
         return redirect(url_for('admin_system_settings'))
     vals = {k: A.get_setting(k, '') or '' for k in keys}
+    vals['site_announcement_closable'] = A.get_setting('site_announcement_closable', '1') or '1'
     return render_template('admin_system.html', vals=vals, version=A.VERSION)
+
+
+def _active_home_announcement():
+    text = (A.get_setting('site_announcement', '') or '').strip()
+    if not text:
+        return None
+    now = A.get_local_now()
+
+    def _parse_dt(s):
+        s = (s or '').strip()
+        if not s:
+            return None
+        for fmt in ('%Y-%m-%dT%H:%M', '%Y-%m-%d %H:%M', '%Y-%m-%d'):
+            try:
+                return datetime.strptime(s[:16], fmt)
+            except ValueError:
+                continue
+        return None
+
+    start_dt = _parse_dt(A.get_setting('site_announcement_start_at', ''))
+    end_dt = _parse_dt(A.get_setting('site_announcement_end_at', ''))
+    close_dt = _parse_dt(A.get_setting('site_announcement_close_at', ''))
+    if start_dt and now < start_dt:
+        return None
+    cutoffs = [d for d in (end_dt, close_dt) if d is not None]
+    effective_end = min(cutoffs) if cutoffs else None
+    if effective_end and now >= effective_end:
+        return None
+    level = (A.get_setting('site_announcement_level', 'info') or 'info').strip()
+    if level not in ('info', 'warning', 'success', 'danger'):
+        level = 'info'
+    sig = hashlib.md5(f"{text}|{effective_end}".encode('utf-8')).hexdigest()[:10]
+    return {
+        'text': text,
+        'level': level,
+        'end_label': effective_end.strftime('%Y-%m-%d %H:%M') if effective_end else '',
+        'closable': (A.get_setting('site_announcement_closable', '1') or '1') != '0',
+        'sig': sig,
+    }
 
 
 _BUILTIN_PERM_TEMPLATES = [
@@ -8200,6 +8243,7 @@ def app_portal():
     return render_template('app_portal.html', brand=get_brand(),
                            can_learning=can_learning, can_pets=can_pets,
                            can_grading=can_grading, can_school=can_school,
+                           home_announcement=_active_home_announcement(),
                            active_count=2 + int(can_learning) + int(can_pets) + int(can_grading) + int(can_school))
 
 
@@ -8710,34 +8754,50 @@ def user_edit(uid=None):
         u.email = (request.form.get('email') or '').strip()[:120]
         role_val = (request.form.get('role') or 'user').strip()
         u.role = role_val if role_val in ('admin', 'user', 'parent', 'student') else 'user'
-        u.permissions = ','.join(p for p, _l in LQ_PERMS if request.form.get('perm_' + p))
+        checked_perms = [p for p, _l in LQ_PERMS if request.form.get('perm_' + p)]
+        if new and not checked_perms and u.role != 'admin':
+            role_default_tpl = {'user': 'builtin_homeroom', 'parent': 'builtin_parent', 'student': 'builtin_student'}.get(u.role)
+            tpl_obj = next((t for t in (_BUILTIN_PERM_TEMPLATES + _load_custom_perm_templates()) if t['id'] == role_default_tpl), None)
+            if tpl_obj:
+                checked_perms = list(tpl_obj.get('permissions') or [])
+        u.permissions = ','.join(checked_perms)
         u.is_active_employee = request.form.get('active', '1') == '1'
-        pw = request.form.get('password') or ''
+        pw = (request.form.get('password') or '').strip()
+        if not pw and new:
+            import secrets as _sec
+            alpha = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789'
+            pw = 'Zx' + ''.join(_sec.choice(alpha) for _ in range(10))
         if pw:
             u.password_hash = generate_password_hash(pw)
             u.password_changed_at = A.get_local_now()
-        elif new:
-            flash('新账号要设密码', 'danger')
-            db.session.rollback()
-            return redirect(request.url)
         db.session.commit()
         selected_grades = [g for g in request.form.getlist('grades') if g in _USER_GRADE_OPTIONS]
         A.set_setting(f'user_grades:{u.id}', json.dumps(selected_grades, ensure_ascii=False))
+        grade_str = '、'.join(selected_grades) if selected_grades else '未指定'
+        role_label = {'admin': '管理员', 'user': '家长/教师', 'parent': '家长', 'student': '学生'}.get(u.role, u.role)
         notes = []
+        if new and pw:
+            notes.append(f'账号 {u.username} / 初始密码 {pw}')
         if request.form.get('send_welcome_email') == '1' and u.email:
             ok_e, msg_e = A._send_template_email('account_opened', u.email, {
                 'username': u.username,
                 'password': pw or '请使用您设置的登录密码',
-                'role_name': {'admin': '管理员', 'user': '家长/教师', 'parent': '家长', 'student': '学生'}.get(u.role, u.role),
+                'role_name': f'{role_label}（年级：{grade_str}）',
             }, operator_id=current_user.id)
             notes.append('邮件已发' if ok_e else '邮件失败:' + msg_e)
         if request.form.get('send_welcome_sms') == '1' and u.phone:
-            ok_s, msg_s = A._send_sms(u.phone, f'【{A._brand_name()}】您的账号 {u.username} 已开通，可使用手机号或账号登录。', operator_id=current_user.id)
+            ok_s, msg_s = A._send_sms(u.phone, f'【{A._brand_name()}】您的账号 {u.username}（密码：{pw or "已设密码"}，年级：{grade_str}）已开通，请登录使用。', code=pw[:6] if pw else '886622', operator_id=current_user.id)
             notes.append('短信已发' if ok_s else '短信失败:' + msg_s)
         A.audit('create' if new else 'edit', 'system', target='账号 ' + un)
         flash('已保存' + (('（' + '；'.join(notes) + '）') if notes else ''), 'success')
         return redirect(url_for('users'))
+    import secrets as _sec
+    _alpha = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789'
+    auto_password = '' if u else ('Zx' + ''.join(_sec.choice(_alpha) for _ in range(10)))
+    all_tpls = list(_BUILTIN_PERM_TEMPLATES) + list(_load_custom_perm_templates())
     return render_template('user_form.html', u=u, perms=LQ_PERMS,
+                           auto_password=auto_password,
+                           perm_templates=all_tpls,
                            grade_options=_USER_GRADE_OPTIONS,
                            user_grades=_get_user_grades(u.id) if u else [],
                            sms_enabled=(A.get_setting('sms_enabled', '0') == '1'))
@@ -8820,8 +8880,18 @@ def sys_settings():
             st = 'ok'
         except A.LqCrmError as e:
             st = e.msg
+    ann_now = _active_home_announcement()
+    smart_checks = [
+        {'name': '品牌与备案', 'ok': bool(A.get_setting('site_name', '') or A.get_setting('lq_brand', '')), 'detail': A.get_setting('site_name', '') or A.get_setting('lq_brand', '未设置'), 'url': url_for('admin_system_settings')},
+        {'name': '对外公网地址', 'ok': bool(A.get_setting('lq_public_url', '')), 'detail': A.get_setting('lq_public_url', '') or '待填写', 'url': '#publicUrlInput'},
+        {'name': 'SMTP 邮箱发信', 'ok': bool(A.get_setting('smtp_host', '')), 'detail': A.get_setting('smtp_host', '') or '未配置', 'url': url_for('admin_email_templates')},
+        {'name': '第三方短信通道', 'ok': A.get_setting('sms_enabled', '0') == '1', 'detail': (A.get_setting('sms_provider', 'aliyun_dypns') if A.get_setting('sms_enabled', '0') == '1' else '已关闭'), 'url': url_for('admin_email_templates')},
+        {'name': '首页顶部公告', 'ok': bool(ann_now), 'detail': ('生效中' + (' · 至 ' + ann_now['end_label'] if ann_now and ann_now['end_label'] else '')) if ann_now else '当前无生效公告', 'url': url_for('admin_system_settings')},
+        {'name': 'AI 大模型 / 数字人', 'ok': bool((A._lq_asr_cfg(False) or {}).get('key') or A.get_setting('ai_api_key', '')), 'detail': '已配置' if ((A._lq_asr_cfg(False) or {}).get('key') or A.get_setting('ai_api_key', '')) else '未配置 Key', 'url': url_for('lq_settings')},
+    ]
     return render_template('sys_settings.html', UI_SKINS=UI_SKINS, skin_global=A.get_setting('ui_skin', 'paper'), g_=lambda k, d='': A.get_setting(k, d) or d, crm_base=base, crm_key_set=bool(key), crm_state=st,
                            smtp_password_set=bool(A.get_setting('smtp_password', '')),
+                           smart_checks=smart_checks,
                            devices=LqDevice.query.filter_by(is_active=True).order_by(LqDevice.id).all(), moved=_moved_map())
 
 

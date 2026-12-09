@@ -1,27 +1,88 @@
 {% extends "base.html" %}
-{% block title %}系统设置中心 · 知序 AI{% endblock %}
-{% block page_title %}系统设置中心{% endblock %}
+{% block title %}品牌、备案与首页公告设置 · {{ brand }}{% endblock %}
+{% block page_title %}品牌、备案与首页通知设置{% endblock %}
 {% block content %}
-<div class="container-fluid py-3" style="max-width:980px">
-  <div class="alert alert-info">品牌、备案及政策版本设置。ICP备案信息请填写真实有效的备案号，不得填写虚构信息。修改平台名称后，网站会立即更新；配置 GitHub 品牌同步凭据后，桌面端与 Chrome 插件会自动触发重新构建。</div>
+<div class="container-fluid py-3" style="max-width:1020px">
+  <div class="alert alert-info small rounded-4">品牌、备案、政策版本与 <strong>系统首页顶部通知公告（支持生效时间 / 到期自动关闭时间）</strong> 统一在此管理。</div>
   <form method="post" class="card border-0 shadow-sm rounded-4 p-4">
-    {% for key,label,ph in [
-      ('site_name','平台名称','知序 AI'),
-      ('site_tagline','平台副标题','智慧教育 · 家庭学习管理平台'),
-      ('site_icp','ICP备案号','请填写真实备案号；没有则留空'),
-      ('site_copyright','版权信息','© 知序 AI'),
-      ('site_contact','运营联系邮箱/方式',''),
-      ('site_announcement','登录页公告',''),
-      ('terms_version','用户协议版本','2026-12-01'),
-      ('privacy_version','隐私政策版本','2026-12-01')
-    ] %}
-    <div class="mb-3">
-      <label class="form-label fw-semibold">{{ label }}</label>
-      <input class="form-control" name="{{ key }}" value="{{ vals.get(key,'') }}" placeholder="{{ ph }}">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
+    <h5 class="fw-bold fs-6 mb-3">🏷 平台品牌与备案信息</h5>
+    <div class="row g-3 mb-4">
+      {% for key,label,ph in [
+        ('site_name','平台名称','知序 AI'),
+        ('site_tagline','平台副标题','智慧教育 · 家庭学习管理平台'),
+        ('site_icp','ICP 备案号','请填写真实备案号；没有则留空'),
+        ('site_copyright','版权信息','© 知序 AI'),
+        ('site_contact','运营联系邮箱/方式',''),
+        ('terms_version','用户协议版本','2026-12-01'),
+        ('privacy_version','隐私政策版本','2026-12-01')
+      ] %}
+      <div class="col-md-6">
+        <label class="form-label small fw-bold">{{ label }}</label>
+        <input class="form-control form-control-sm" name="{{ key }}" value="{{ vals.get(key,'') }}" placeholder="{{ ph }}">
+      </div>
+      {% endfor %}
     </div>
-    {% endfor %}
-    <div><button class="btn btn-primary">保存设置</button></div>
+
+    <hr class="my-3">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+      <h5 class="fw-bold fs-6 mb-0">📢 系统首页顶部通知（支持定时到期 / 自动关闭）</h5>
+      <div class="d-flex gap-1 flex-wrap">
+        <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2 rounded-pill" onclick="annQuickHours(24)">⚡ 24 小时后到期</button>
+        <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2 rounded-pill" onclick="annQuickHours(72)">⚡ 3 天后到期</button>
+        <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2 rounded-pill" onclick="annQuickHours(168)">⚡ 7 天后到期</button>
+        <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2 rounded-pill" onclick="annClear()">清空下线</button>
+      </div>
+    </div>
+
+    <div class="mb-3">
+      <label class="form-label small fw-bold">通知内容（留空则首页不展示顶部通知栏）</label>
+      <textarea id="annText" class="form-control form-control-sm" rows="2" name="site_announcement" placeholder="例如：本周五晚 22:00 系统将进行常规升级维护，预计 10 分钟，请提前保存教案～">{{ vals.get('site_announcement','') }}</textarea>
+    </div>
+
+    <div class="row g-3 mb-3">
+      <div class="col-md-3">
+        <label class="form-label small fw-bold">通知样式</label>
+        <select name="site_announcement_level" class="form-select form-select-sm">
+          <option value="info" {% if vals.get('site_announcement_level','info')=='info' %}selected{% endif %}>💙 蓝色常规通知</option>
+          <option value="warning" {% if vals.get('site_announcement_level')=='warning' %}selected{% endif %}>🧡 橙色重要提醒</option>
+          <option value="success" {% if vals.get('site_announcement_level')=='success' %}selected{% endif %}>💚 绿色喜讯/活动</option>
+          <option value="danger" {% if vals.get('site_announcement_level')=='danger' %}selected{% endif %}>❤️ 红色紧急告警</option>
+        </select>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small fw-bold">开始显示时间（留空立即）</label>
+        <input type="datetime-local" name="site_announcement_start_at" value="{{ vals.get('site_announcement_start_at','') }}" class="form-control form-control-sm">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small fw-bold">通知到期时间（自动下线）</label>
+        <input type="datetime-local" id="annEndAt" name="site_announcement_end_at" value="{{ vals.get('site_announcement_end_at','') }}" class="form-control form-control-sm">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small fw-bold">定时关闭时间（可选）</label>
+        <input type="datetime-local" id="annCloseAt" name="site_announcement_close_at" value="{{ vals.get('site_announcement_close_at','') }}" class="form-control form-control-sm">
+      </div>
+    </div>
+
+    <div class="d-flex justify-content-between align-items-center mt-3">
+      <label class="small fw-bold"><input type="checkbox" name="site_announcement_closable" value="1" class="form-check-input me-1" {% if vals.get('site_announcement_closable','1')!='0' %}checked{% endif %}> 允许用户点击右上角「×」手动关闭通知条</label>
+      <button class="btn btn-primary btn-sm rounded-pill px-4 fw-bold">💾 保存全部设置</button>
+    </div>
   </form>
-  <div class="text-muted small mt-3">当前系统版本：{{ version }}。网站名称及备案展示可由登录页和公共页读取；正式生效范围以各页面模板接入为准。</div>
+  <div class="text-muted small mt-3">当前系统版本：{{ version }}。到期时间或定时关闭时间到达后，首页顶部通知将自动隐藏不再显示。</div>
 </div>
+<script>
+function annQuickHours(h){
+  const d = new Date(Date.now() + h * 3600 * 1000);
+  const pad = n => String(n).padStart(2,'0');
+  const s = `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  document.getElementById('annEndAt').value = s;
+  document.getElementById('annCloseAt').value = s;
+}
+function annClear(){
+  document.getElementById('annText').value = '';
+  document.getElementById('annEndAt').value = '';
+  document.getElementById('annCloseAt').value = '';
+}
+</script>
 {% endblock %}
