@@ -29,7 +29,8 @@
 .db-pill-glass:hover{background:rgba(37,99,235,.88)}
 .db-pill-glass.active{background:rgba(16,185,129,.88);border-color:#6ee7b7}
 
-.db-gen-toast{position:absolute;top:64px;left:12px;right:12px;z-index:7;display:none;align-items:center;justify-content:center;gap:8px;padding:7px 12px;border-radius:12px;background:rgba(15,23,42,.78);backdrop-filter:blur(8px);color:#e0f2fe;font-size:12px;font-weight:700}
+.db-gen-toast{position:absolute;left:12px;right:12px;bottom:112px;z-index:9;display:none;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;padding:8px 12px;border-radius:12px;background:rgba(15,23,42,.82);backdrop-filter:blur(8px);color:#e0f2fe;font-size:12px;font-weight:700;text-align:center}
+.db-gen-toast a{color:#60a5fa;text-decoration:underline;font-weight:800}
 .db-gen-toast.show{display:flex}
 
 /* Bottom Subtitle & Voice Wave Overlay */
@@ -223,6 +224,7 @@
 const DB_MODE = {{ mode|tojson }};
 const DB_DEVICE_TOKEN = {{ (device_token or '')|tojson }};
 const DB_LOCAL_VIDEOS = {{ (avatar_videos or {})|tojson }};
+const DB_IS_ADMIN = {{ (is_admin or False)|tojson }};
 
 const DB_AVATARS = [
   {id:'human_suqing', key:'suqing', kind:'human', name:'苏晴姐姐', role:'清纯校花学姐', img:'/static/avatars/suqing.webp?v=20261209b', dsVoice:'Cherry', voiceLabel:'温柔甜美女声', voicePref:['Xiaoxiao','Xiaoyi','Ting-Ting','Female','女'], lang:'zh-CN', pitch:1.18, rate:0.98, hello:'嗨！我是苏晴姐姐，今天有哪些作业或好玩的事想和我聊聊呀？'},
@@ -275,10 +277,11 @@ function dbPickVoice(av, forceEn){
   return null;
 }
 
-function dbShowToast(msg){
+function dbShowToast(msg, isHtml){
   const el = document.getElementById('dbGenToast');
   if(!msg){ el.classList.remove('show'); return; }
-  el.textContent = msg;
+  if(isHtml) el.innerHTML = msg;
+  else el.textContent = msg;
   el.classList.add('show');
 }
 
@@ -333,9 +336,13 @@ async function dbRequestRealVideo(kind, text, onEnded){
     });
     const d = await resp.json();
     if(!d.ok){
-      if(d.need_key) dbShowToast('💡 配置阿里百炼通义 Key 后即可开启真人说话与跳舞视频');
-      else dbShowToast('⚠ ' + (d.error || '视频生成暂不可用'));
-      setTimeout(() => dbShowToast(''), 4500);
+      if(d.need_key){
+        const uploadLink = DB_IS_ADMIN ? ' <a href="/admin/avatar-videos">前往上传 MP4（免 API 秒播）→</a>' : '';
+        dbShowToast('💡 当前形象暂未上传本地 MP4 视频，也未配置百炼 Key。' + uploadLink, true);
+      }else{
+        dbShowToast('⚠ ' + (d.error || '视频生成暂不可用'));
+      }
+      setTimeout(() => dbShowToast(''), 6000);
       return false;
     }
     if(d.ready && d.video_url){
