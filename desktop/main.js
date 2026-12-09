@@ -1264,6 +1264,16 @@ window.__pinErr=()=>{document.getElementById('faceMsg').textContent='家长密�
 let remoteLockWin = null;
 let remoteControlTimer = null;
 
+function openInApp(subPath) {
+  const cfg = readConfig();
+  const origin = validBaseUrl(cfg.serverUrl) ? cfg.serverUrl.replace(/\/$/, '') : DEFAULT_URL;
+  if (win && !win.isDestroyed()) {
+    win.show();
+    win.focus();
+    win.loadURL(origin + subPath);
+  }
+}
+
 function openXiaodou(mode) {
   const lockCfg = (readConfig().lockQuiz) || {};
   const m = mode || 'homework';
