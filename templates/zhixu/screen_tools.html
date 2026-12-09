@@ -1,26 +1,47 @@
 {% extends 'base.html' %}
-{% block title %}截屏拼图与转 PDF · {{ brand }}{% endblock %}
-{% block page_title %}智能截屏拼长图 & 教材转 PDF{% endblock %}
+{% block title %}智能截屏与电子书工坊 · {{ brand }}{% endblock %}
+{% block page_title %}智能截屏与电子书工坊{% endblock %}
 {% block content %}
 <style>
-.st-wrap{max-width:1180px;margin:0 auto;padding:10px 6px 40px}
-.st-hero{background:linear-gradient(125deg,#eff6ff,#fffdf8 60%,#ecfdf5);border:1px solid #dbeafe;border-radius:20px;padding:20px 24px;margin-bottom:18px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px}
-.st-card{background:#fff;border:1px solid #e7e0d6;border-radius:18px;padding:20px 22px;box-shadow:0 4px 14px rgba(120,100,70,.04)}
-.st-drop{border:2px dashed #93c5fd;border-radius:16px;background:#f8fbff;padding:28px 18px;text-align:center;cursor:pointer;transition:all .15s}
-.st-drop:hover{background:#eff6ff;border-color:#2563eb}
-.st-preview{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin-top:14px}
-.st-thumb{border:1px solid #e2e8f0;border-radius:10px;padding:4px;background:#fff;text-align:center;font-size:11px;color:#64748b}
-.st-thumb img{width:100%;height:96px;object-fit:cover;border-radius:6px;margin-bottom:4px}
+.st-wrap{max-width:1240px;margin:0 auto;padding:8px 6px 44px}
+.st-hero{background:linear-gradient(125deg,#eff6ff 0%,#fffdf8 55%,#ecfdf5 100%);border:1px solid #dbeafe;border-radius:22px;padding:22px 24px;margin-bottom:18px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px}
+.st-card{background:#fff;border:1px solid #e7e0d6;border-radius:18px;padding:20px 22px;box-shadow:0 4px 16px rgba(120,100,70,.05)}
+.st-presets{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.st-preset{border:1px solid #cbd5e1;background:#f8fafc;color:#1e293b;border-radius:999px;padding:6px 13px;font-size:12px;font-weight:700;cursor:pointer;transition:all .15s}
+.st-preset:hover,.st-preset.active{background:#2563eb;color:#fff;border-color:#2563eb;box-shadow:0 4px 12px rgba(37,99,235,.22)}
+.st-drop{border:2px dashed #93c5fd;border-radius:16px;background:#f8fbff;padding:26px 18px;text-align:center;cursor:pointer;transition:all .15s}
+.st-drop:hover,.st-drop.dragover{background:#eff6ff;border-color:#2563eb}
+.st-toolbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-top:14px;padding:10px 14px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0}
+.st-preview{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:14px}
+.st-thumb{border:1px solid #e2e8f0;border-radius:12px;padding:7px;background:#fff;text-align:center;font-size:11px;color:#475569;position:relative;transition:all .15s}
+.st-thumb.is-skip{opacity:.42;background:#fef2f2;border-color:#fca5a5}
+.st-thumb-imgbox{height:108px;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:8px;background:#f1f5f9;margin-bottom:6px}
+.st-thumb-imgbox img{max-width:100%;max-height:100%;object-fit:contain;transition:transform .2s}
+.st-badge-row{display:flex;justify-content:center;gap:4px;flex-wrap:wrap;margin-bottom:5px;min-height:18px}
+.st-b{display:inline-block;padding:1px 6px;border-radius:999px;font-size:10px;font-weight:700}
+.st-b-ok{background:#dcfce7;color:#166534}.st-b-ov{background:#dbeafe;color:#1d4ed8}.st-b-dup{background:#fee2e2;color:#b91c1c}
+.st-ctrl{display:flex;justify-content:center;gap:4px;margin-top:4px}
+.st-ctrl button{border:1px solid #e2e8f0;background:#fff;border-radius:6px;padding:2px 6px;font-size:11px;cursor:pointer}
+.st-ctrl button:hover{background:#eff6ff;border-color:#93c5fd}
+.st-layout-box{margin-top:14px;padding:12px 14px;border-radius:14px;background:#fffbeb;border:1px solid #fde68a}
+.st-sheets{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.st-sheet{width:64px;height:86px;background:#fff;border:1px solid #cbd5e1;border-radius:5px;padding:4px;display:grid;gap:2px;box-shadow:0 2px 5px rgba(15,23,42,.06);position:relative}
+.st-sheet.landscape{width:86px;height:64px}
+.st-sheet-cell{background:#dbeafe;border-radius:2px;font-size:9px;color:#1e40af;display:flex;align-items:center;justify-content:center;font-weight:700}
+.st-mode-card{border:1px solid #e2e8f0;border-radius:14px;padding:14px 15px;background:#fafcff;margin-bottom:12px}
+.st-mode-card.primary{border:1.5px solid #93c5fd;background:linear-gradient(180deg,#f0f7ff,#fff)}
+.st-ebook-box{margin-top:14px;padding:14px 16px;border-radius:14px;background:linear-gradient(125deg,#ecfdf5,#f0f9ff);border:1px solid #a7f3d0}
 </style>
 
 <div class="st-wrap">
   <div class="st-hero">
     <div>
-      <h3 class="mb-1 fw-bold fs-5">📸 智能截屏拼长图 & 教材排版转 PDF</h3>
-      <p class="mb-0 small text-muted">内置网页版免安装直接拼长图/自动排版打印 PDF；如需全自动滚屏翻页截取电子教材、网课或题库，可一键下载 Windows 桌面插件。</p>
+      <div class="small fw-bold text-primary mb-1">ZHIXU AI · SMART CAPTURE &amp; E-BOOK STUDIO</div>
+      <h3 class="mb-1 fw-bold fs-4">📸 智能截屏与电子书工坊</h3>
+      <p class="mb-0 small text-muted">支持自动去重与重叠检测、可视化调序旋转、一键转 <strong>PDF / JPG / PNG / Word (.docx)</strong>，并可直存到「智能学习中心」给孩子在电脑上当电子书翻阅。</p>
     </div>
     <div class="d-flex gap-2 flex-wrap">
-      <a class="btn btn-primary btn-sm rounded-pill px-3 fw-bold" href="{{ url_for('download_screen_watcher_plugin') }}">⬇ 下载 Windows 自动滚屏插件 V4.2（{{ plugin_kb }} KB）</a>
+      <a class="btn btn-outline-success btn-sm rounded-pill px-3 fw-bold" href="{{ url_for('lq_materials') }}">📚 查看孩子电子书库</a>
       <a class="btn btn-outline-secondary btn-sm rounded-pill px-3" href="{{ url_for('download_center') }}">全部客户端与插件</a>
     </div>
   </div>
@@ -28,45 +49,127 @@
   <div class="row g-3">
     <div class="col-lg-8">
       <div class="st-card">
-        <form method="post" enctype="multipart/form-data">
+        <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+          <div class="fw-bold small text-secondary">⚡ 场景智能预设（一键匹配最佳参数）</div>
+          <span class="badge bg-primary-subtle text-primary rounded-pill">智能化 · 可视化 · 准确化</span>
+        </div>
+        <div class="st-presets" id="stPresets">
+          <button type="button" class="st-preset active" onclick="applyPreset('ebook', this)">📚 孩子电子书（A4单页PDF+直存）</button>
+          <button type="button" class="st-preset" onclick="applyPreset('print2', this)">📖 教材双拼打印（每页2张）</button>
+          <button type="button" class="st-preset" onclick="applyPreset('paper4', this)">📝 试卷省纸 4合1</button>
+          <button type="button" class="st-preset" onclick="applyPreset('jpg', this)">🖼 无缝长图 JPG</button>
+          <button type="button" class="st-preset" onclick="applyPreset('docx', this)">📄 Word 文档 (.docx)</button>
+        </div>
+
+        <form id="stForm" method="post" enctype="multipart/form-data">
           <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
-          <label class="st-drop d-block mb-3" for="stFiles">
-            <div style="font-size:36px">🖼</div>
-            <div class="fw-bold text-primary mt-1">点击选择或拖入多张截图（PNG / JPG / WebP，最多 60 张）</div>
-            <div class="small text-muted mt-1">支持按文件名顺序自动拼接长图（智能去重叠）或自动排版为高清打印 PDF</div>
-            <input id="stFiles" type="file" name="images" accept="image/*" multiple required class="d-none" onchange="stPreview(this.files)">
+          <input type="hidden" name="order" id="stOrder" value="">
+          <input type="hidden" name="skip_indices" id="stSkip" value="">
+          <input type="hidden" name="rotations" id="stRotations" value="{}">
+          <input type="hidden" name="action" id="stAction" value="download">
+
+          <label class="st-drop d-block" id="stDropZone" for="stFiles">
+            <div style="font-size:34px">🖼</div>
+            <div class="fw-bold text-primary mt-1">点击选择或直接拖入多张截图（PNG / JPG / WebP，最多 60 张）</div>
+            <div class="small text-muted mt-1">拖入后可自由调换顺序、旋转纠偏、智能识别重复页与重叠像素，并实时预览电子书分页效果</div>
+            <input id="stFiles" type="file" name="images" accept="image/*" multiple required class="d-none">
           </label>
+
+          <div id="stToolbar" class="st-toolbar d-none">
+            <div class="small fw-bold text-dark" id="stStats">已选 0 张截图</div>
+            <div class="d-flex gap-2 flex-wrap">
+              <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 fw-bold" id="stAnalyzeBtn" onclick="runSmartAnalyze()">🔍 智能检测重叠与重复页</button>
+              <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" onclick="restoreAllCards()">↺ 恢复全部页面</button>
+            </div>
+          </div>
+          <div id="stAnalyzeAlert" class="alert alert-info py-2 px-3 small mt-2 d-none mb-0"></div>
+
           <div id="stPreviewGrid" class="st-preview"></div>
 
+          <div id="stLayoutBox" class="st-layout-box d-none">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+              <span class="small fw-bold text-dark">📐 实时输出版面预览</span>
+              <span class="small text-muted" id="stLayoutSummary"></span>
+            </div>
+            <div class="st-sheets" id="stSheets"></div>
+          </div>
+
           <div class="row g-3 mt-2">
-            <div class="col-md-4"><label class="form-label small fw-bold">导出模式</label>
-              <select name="mode" class="form-select form-select-sm">
-                <option value="pdf" selected>📄 智能排版高清 PDF（适合打印）</option>
-                <option value="long_png">📜 拼接无缝长图 PNG（自动去重叠）</option>
+            <div class="col-md-4">
+              <label class="form-label small fw-bold">自动转换格式</label>
+              <select name="mode" id="stMode" class="form-select form-select-sm" onchange="renderLayoutPreview()">
+                <option value="pdf" selected>📄 高清 PDF（电子书 / 打印推荐）</option>
+                <option value="jpg">🖼 无缝长图 JPG（自动去重叠）</option>
+                <option value="png">📜 无损长图 PNG（自动去重叠）</option>
+                <option value="docx">📘 Word 文档（.docx 可继续编辑）</option>
               </select>
             </div>
-            <div class="col-md-4"><label class="form-label small fw-bold">文档名称</label><input name="doc_title" value="知序AI学习资料" class="form-control form-control-sm"></div>
-            <div class="col-md-4"><label class="form-label small fw-bold">纸张与方向</label>
+            <div class="col-md-4">
+              <label class="form-label small fw-bold">电子书 / 文档名称</label>
+              <input name="doc_title" id="stTitle" value="知序AI学习资料" class="form-control form-control-sm" placeholder="例如：三年级上册语文必背古诗">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-bold">PDF 纸张与方向</label>
               <div class="d-flex gap-1">
-                <select name="paper" class="form-select form-select-sm"><option value="A4" selected>A4</option><option value="A3">A3</option><option value="A5">A5</option></select>
-                <select name="orientation" class="form-select form-select-sm"><option value="portrait" selected>竖向</option><option value="landscape">横向</option></select>
+                <select name="paper" id="stPaper" class="form-select form-select-sm" onchange="renderLayoutPreview()">
+                  <option value="A4" selected>A4</option><option value="A3">A3</option><option value="A5">A5</option>
+                </select>
+                <select name="orientation" id="stOrientation" class="form-select form-select-sm" onchange="renderLayoutPreview()">
+                  <option value="portrait" selected>竖向</option><option value="landscape">横向</option>
+                </select>
               </div>
             </div>
-            <div class="col-md-4"><label class="form-label small fw-bold">PDF 每页张数</label>
-              <select name="per_page" class="form-select form-select-sm">
-                <option value="1">每页 1 张（铺满）</option>
-                <option value="2" selected>每页 2 张（推荐）</option>
-                <option value="4">每页 4 张</option>
-                <option value="6">每页 6 张</option>
+            <div class="col-md-4">
+              <label class="form-label small fw-bold">PDF 每页张数</label>
+              <select name="per_page" id="stPerPage" class="form-select form-select-sm" onchange="renderLayoutPreview()">
+                <option value="1" selected>每页 1 张（电子书阅读推荐）</option>
+                <option value="2">每页 2 张（双拼打印）</option>
+                <option value="4">每页 4 张（省纸试卷）</option>
+                <option value="6">每页 6 张（缩略总览）</option>
               </select>
             </div>
             <div class="col-md-8 d-flex align-items-end">
-              <label class="form-check small fw-bold"><input class="form-check-input" type="checkbox" name="trim_overlap" value="1" checked> 拼接长图时自动识别并裁去相邻截图重叠区域</label>
+              <label class="form-check small fw-bold">
+                <input class="form-check-input" type="checkbox" name="trim_overlap" id="stTrimOverlap" value="1" checked>
+                拼接 JPG / PNG 长图时自动精准裁去相邻截图重叠区域
+              </label>
             </div>
           </div>
 
-          <div class="mt-4">
-            <button type="submit" class="btn btn-primary rounded-pill px-4 fw-bold">✨ 立即合成并下载</button>
+          <div class="st-ebook-box">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+              <label class="form-check small fw-bold text-success mb-0">
+                <input class="form-check-input" type="checkbox" name="save_to_learning" id="stSaveLearning" value="1" checked>
+                📚 自动关联「智能学习中心」：同步保存为孩子电脑端可翻阅的电子书（📎 作业资料）
+              </label>
+              <a class="small text-decoration-none fw-bold" href="{{ url_for('lq_materials') }}">前往学习资料库 →</a>
+            </div>
+            <div class="row g-2">
+              <div class="col-md-6">
+                <select name="subject" class="form-select form-select-sm">
+                  <option value="电子书" selected>学科分类：电子书（默认）</option>
+                  <option value="语文">学科分类：语文</option>
+                  <option value="数学">学科分类：数学</option>
+                  <option value="英语">学科分类：英语</option>
+                  <option value="科学">学科分类：科学</option>
+                  <option value="绘本">学科分类：绘本阅读</option>
+                  <option value="复习资料">学科分类：复习资料</option>
+                </select>
+              </div>
+              <div class="col-md-6">
+                <select name="member" class="form-select form-select-sm">
+                  <option value="">适用孩子：全部孩子可见</option>
+                  {% for m in members %}
+                  <option value="{{ m }}">指定孩子：{{ m }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-4 d-flex gap-2 flex-wrap">
+            <button type="submit" class="btn btn-primary rounded-pill px-4 fw-bold" onclick="document.getElementById('stAction').value='download'">✨ 转换并下载文件</button>
+            <button type="submit" class="btn btn-success rounded-pill px-4 fw-bold" onclick="document.getElementById('stAction').value='save_ebook';document.getElementById('stSaveLearning').checked=true;">📚 直接转存为孩子电脑电子书</button>
           </div>
         </form>
       </div>
@@ -74,33 +177,254 @@
 
     <div class="col-lg-4">
       <div class="st-card h-100">
-        <h5 class="fw-bold fs-6 mb-3">🧩 Windows 自动滚屏截图插件（V4.2）</h5>
-        <ul class="small text-secondary ps-3 lh-lg mb-3">
-          <li><strong>自动翻页/滚屏截图</strong>：支持 PageDown / 滚轮 / 方向键，滑到底自动停止（Esc 随时停）。</li>
-          <li><strong>自动识别窗口正文区</strong>：排除工具栏与滚动条，支持后台模式不抢鼠标键盘。</li>
-          <li><strong>自动去重 + 防漏页</strong>：读页码防跳页，重叠画面自动跳过。</li>
-          <li><strong>一键拼长图 + 300~1200 DPI 打印 PDF</strong>：不切断文字智能分页。</li>
-        </ul>
-        <a class="btn btn-success btn-sm rounded-pill w-100 fw-bold py-2" href="{{ url_for('download_screen_watcher_plugin') }}">⬇ 下载插件包（{{ plugin_kb }} KB）</a>
-        <div class="small text-muted mt-2">解压后首次双击 <code>1-一键安装依赖.bat</code>，之后双击 <code>2-启动知序截屏插件.bat</code> 即可。</div>
+        <h5 class="fw-bold fs-6 mb-3">🧩 多种采集与使用方式（按需任选）</h5>
+
+        <div class="st-mode-card">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <strong class="small">1. 网页在线工坊（当前页面）</strong>
+            <span class="badge bg-success-subtle text-success">免安装</span>
+          </div>
+          <p class="small text-muted mb-0">直接拖入截图即可自动去重、拼长图、转 PDF / JPG / Word，并一键推送到孩子电脑端当电子书。</p>
+        </div>
+
+        <div class="st-mode-card">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <strong class="small">2. Chrome / Edge 滚屏插件</strong>
+            <span class="badge bg-info-subtle text-primary">V1.0 · {{ chrome_kb }} KB</span>
+          </div>
+          <p class="small text-muted mb-2">适合网页电子书、在线题库与网课页面：一键自动滚动整页并拼接高清长图，也可直接打印存 PDF。</p>
+          <a class="btn btn-outline-primary btn-sm rounded-pill w-100 fw-bold" href="{{ url_for('download_screen_watcher_chrome') }}">⬇ 下载浏览器滚屏插件（ZIP）</a>
+          <div class="text-muted mt-1" style="font-size:11px">解压 → 打开 <code>chrome://extensions</code> → 开启开发者模式 → 加载已解压的扩展程序。</div>
+        </div>
+
+        <div class="st-mode-card primary mb-0">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <strong class="small">3. Windows 桌面滚屏插件 &amp; 独立 EXE</strong>
+            <span class="badge bg-primary text-white">V4.2 · {{ plugin_kb }} KB</span>
+          </div>
+          <ul class="small text-secondary ps-3 lh-base mb-2">
+            <li>支持任意电脑软件 / 电子课本 / PDF 阅读器全自动翻页滚屏。</li>
+            <li>自动排除工具栏与滚动条，支持后台模式不抢键鼠、自动防漏页。</li>
+            <li>内置 <strong>3-一键打包独立EXE.bat</strong>，可随时生成免 Python 独立安装程序。</li>
+          </ul>
+          <a class="btn btn-primary btn-sm rounded-pill w-100 fw-bold py-2" href="{{ url_for('download_screen_watcher_plugin') }}">⬇ 下载 Windows 插件与打包器（{{ plugin_kb }} KB）</a>
+          <div class="text-muted mt-2" style="font-size:11px">解压后双击 <code>1-一键安装依赖.bat</code> → <code>2-启动知序截屏插件.bat</code>；如需独立程序运行 <code>3-一键打包独立EXE.bat</code>。</div>
+        </div>
       </div>
     </div>
   </div>
 </div>
+
 <script>
-function stPreview(files){
-  const g = document.getElementById('stPreviewGrid');
-  g.innerHTML = '';
-  Array.from(files).slice(0, 24).forEach((f, i) => {
-    const r = new FileReader();
-    r.onload = e => {
-      const div = document.createElement('div');
-      div.className = 'st-thumb';
-      div.innerHTML = `<img src="${e.target.result}"><div>${i+1}. ${f.name.slice(0,14)}</div>`;
-      g.appendChild(div);
-    };
-    r.readAsDataURL(f);
+const stState = {
+  files: [],
+  urls: [],
+  order: [],
+  skip: new Set(),
+  rot: {},
+  meta: {}
+};
+
+const stInput = document.getElementById('stFiles');
+const stDrop = document.getElementById('stDropZone');
+
+stInput.addEventListener('change', () => loadSelectedFiles(stInput.files));
+['dragenter','dragover'].forEach(ev => stDrop.addEventListener(ev, e => { e.preventDefault(); stDrop.classList.add('dragover'); }));
+['dragleave','drop'].forEach(ev => stDrop.addEventListener(ev, e => { e.preventDefault(); stDrop.classList.remove('dragover'); }));
+stDrop.addEventListener('drop', e => {
+  if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+    stInput.files = e.dataTransfer.files;
+    loadSelectedFiles(e.dataTransfer.files);
+  }
+});
+
+function applyPreset(name, btn) {
+  document.querySelectorAll('.st-preset').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  const mode = document.getElementById('stMode');
+  const pp = document.getElementById('stPerPage');
+  const ori = document.getElementById('stOrientation');
+  const save = document.getElementById('stSaveLearning');
+  if (name === 'ebook') { mode.value = 'pdf'; pp.value = '1'; ori.value = 'portrait'; save.checked = true; }
+  else if (name === 'print2') { mode.value = 'pdf'; pp.value = '2'; ori.value = 'portrait'; }
+  else if (name === 'paper4') { mode.value = 'pdf'; pp.value = '4'; ori.value = 'portrait'; }
+  else if (name === 'jpg') { mode.value = 'jpg'; document.getElementById('stTrimOverlap').checked = true; }
+  else if (name === 'docx') { mode.value = 'docx'; }
+  renderLayoutPreview();
+}
+
+function loadSelectedFiles(fileList) {
+  stState.urls.forEach(u => URL.revokeObjectURL(u));
+  stState.files = Array.from(fileList).slice(0, 60);
+  stState.urls = stState.files.map(f => URL.createObjectURL(f));
+  stState.order = stState.files.map((_, i) => i);
+  stState.skip = new Set();
+  stState.rot = {};
+  stState.meta = {};
+  document.getElementById('stAnalyzeAlert').classList.add('d-none');
+  if (stState.files.length && document.getElementById('stTitle').value === '知序AI学习资料') {
+    const base = stState.files[0].name.replace(/\.[^.]+$/, '').replace(/[_-]?\d+$/, '');
+    if (base && base.length >= 2) document.getElementById('stTitle').value = base.slice(0, 30);
+  }
+  renderCards();
+}
+
+function syncHiddenInputs() {
+  document.getElementById('stOrder').value = stState.order.join(',');
+  document.getElementById('stSkip').value = Array.from(stState.skip).join(',');
+  document.getElementById('stRotations').value = JSON.stringify(stState.rot);
+}
+
+function renderCards() {
+  const grid = document.getElementById('stPreviewGrid');
+  const bar = document.getElementById('stToolbar');
+  grid.innerHTML = '';
+  if (!stState.files.length) {
+    bar.classList.add('d-none');
+    document.getElementById('stLayoutBox').classList.add('d-none');
+    return;
+  }
+  bar.classList.remove('d-none');
+  const activeCount = stState.order.filter(i => !stState.skip.has(i)).length;
+  document.getElementById('stStats').textContent = `已选 ${stState.files.length} 张截图 · 将保留输出 ${activeCount} 张`;
+
+  stState.order.forEach((origIdx, pos) => {
+    const f = stState.files[origIdx];
+    const skipped = stState.skip.has(origIdx);
+    const deg = stState.rot[origIdx] || 0;
+    const m = stState.meta[origIdx];
+    let badges = '';
+    if (m) {
+      if (m.dup_of !== null && m.dup_of !== undefined) {
+        badges += `<span class="st-b st-b-dup">与第${m.dup_of+1}张重复</span>`;
+      } else if (m.overlap_px > 0) {
+        badges += `<span class="st-b st-b-ov">重叠 ${m.overlap_px}px</span>`;
+      } else {
+        badges += `<span class="st-b st-b-ok">${m.w}×${m.h}</span>`;
+      }
+    }
+    const card = document.createElement('div');
+    card.className = 'st-thumb' + (skipped ? ' is-skip' : '');
+    card.innerHTML = `
+      <div class="st-thumb-imgbox"><img src="${stState.urls[origIdx]}" style="transform:rotate(${deg}deg)"></div>
+      <div class="st-badge-row">${badges}</div>
+      <div class="text-truncate fw-bold" title="${f.name}">${pos+1}. ${f.name}</div>
+      <div class="st-ctrl">
+        <button type="button" title="前移" onclick="moveCard(${pos},-1)">⬅</button>
+        <button type="button" title="后移" onclick="moveCard(${pos},1)">➡</button>
+        <button type="button" title="旋转90°" onclick="rotateCard(${origIdx})">↻</button>
+        <button type="button" title="${skipped ? '恢复' : '移除/跳过'}" onclick="toggleSkip(${origIdx})">${skipped ? '↺' : '🗑'}</button>
+      </div>`;
+    grid.appendChild(card);
   });
+  syncHiddenInputs();
+  renderLayoutPreview();
+}
+
+function moveCard(pos, delta) {
+  const np = pos + delta;
+  if (np < 0 || np >= stState.order.length) return;
+  const tmp = stState.order[pos];
+  stState.order[pos] = stState.order[np];
+  stState.order[np] = tmp;
+  renderCards();
+}
+function rotateCard(origIdx) {
+  stState.rot[origIdx] = ((stState.rot[origIdx] || 0) + 90) % 360;
+  renderCards();
+}
+function toggleSkip(origIdx) {
+  if (stState.skip.has(origIdx)) stState.skip.delete(origIdx);
+  else stState.skip.add(origIdx);
+  renderCards();
+}
+function restoreAllCards() {
+  stState.skip.clear();
+  renderCards();
+}
+
+function renderLayoutPreview() {
+  const box = document.getElementById('stLayoutBox');
+  const sheets = document.getElementById('stSheets');
+  const sum = document.getElementById('stLayoutSummary');
+  const active = stState.order.filter(i => !stState.skip.has(i));
+  if (!active.length) { box.classList.add('d-none'); return; }
+  box.classList.remove('d-none');
+  const mode = document.getElementById('stMode').value;
+  sheets.innerHTML = '';
+  if (mode === 'jpg' || mode === 'png') {
+    sum.textContent = `将无缝纵向拼接为 1 张高清 ${mode.toUpperCase()} 长图（共 ${active.length} 段）`;
+    const s = document.createElement('div');
+    s.className = 'st-sheet';
+    s.style.gridTemplateRows = 'repeat(4,1fr)';
+    s.innerHTML = `<div class="st-sheet-cell">1</div><div class="st-sheet-cell">2</div><div class="st-sheet-cell">…</div><div class="st-sheet-cell">${active.length}</div>`;
+    sheets.appendChild(s);
+    return;
+  }
+  if (mode === 'docx') {
+    sum.textContent = `将生成 Word (.docx) 文档，共 ${active.length} 页（每页 1 图自适应 A4 宽度）`;
+    for (let p = 0; p < Math.min(active.length, 8); p++) {
+      const s = document.createElement('div');
+      s.className = 'st-sheet';
+      s.innerHTML = `<div class="st-sheet-cell">W${p+1}</div>`;
+      sheets.appendChild(s);
+    }
+    return;
+  }
+  const pp = parseInt(document.getElementById('stPerPage').value || '1', 10);
+  const land = document.getElementById('stOrientation').value === 'landscape';
+  const totalPages = Math.ceil(active.length / pp);
+  const paper = document.getElementById('stPaper').value;
+  sum.textContent = `${paper} ${land ? '横向' : '竖向'} · 每页 ${pp} 张 · 预计输出 ${totalPages} 页高清 PDF`;
+  const gridMap = {1:[1,1], 2:[1,2], 4:[2,2], 6:[2,3]};
+  const [cols, rows] = gridMap[pp] || [1,1];
+  for (let p = 0; p < Math.min(totalPages, 10); p++) {
+    const s = document.createElement('div');
+    s.className = 'st-sheet' + (land ? ' landscape' : '');
+    s.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+    s.style.gridTemplateRows = `repeat(${rows}, 1fr)`;
+    for (let k = 0; k < pp; k++) {
+      const idx = p * pp + k;
+      if (idx < active.length) {
+        s.innerHTML += `<div class="st-sheet-cell">${idx+1}</div>`;
+      }
+    }
+    sheets.appendChild(s);
+  }
+}
+
+async function runSmartAnalyze() {
+  if (!stState.files.length) return;
+  const btn = document.getElementById('stAnalyzeBtn');
+  const al = document.getElementById('stAnalyzeAlert');
+  btn.disabled = true;
+  btn.textContent = '⏳ 正在智能分析…';
+  try {
+    const fd = new FormData();
+    fd.append('_csrf_token', '{{ csrf_token_value }}');
+    stState.files.forEach(f => fd.append('images', f));
+    const res = await fetch('/api/zhixu/screen-tools/analyze', { method: 'POST', body: fd });
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || '分析失败');
+    stState.meta = {};
+    let autoSkipped = 0;
+    (data.items || []).forEach(it => {
+      stState.meta[it.idx] = it;
+      if (it.dup_of !== null && it.dup_of !== undefined) {
+        stState.skip.add(it.idx);
+        autoSkipped++;
+      }
+    });
+    al.classList.remove('d-none');
+    al.innerHTML = `✅ <strong>智能检测完成</strong>：共扫描 ${data.total} 张截图，识别 <strong>${data.dup_count} 张重复页</strong>（已自动标记跳过），发现 <strong>${data.overlap_count} 处滚屏重叠区</strong>（拼长图时将自动精准裁剪）。`;
+    renderCards();
+  } catch (err) {
+    al.classList.remove('d-none');
+    al.textContent = '分析提示：' + (err.message || err);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '🔍 智能检测重叠与重复页';
+  }
 }
 </script>
 {% endblock %}

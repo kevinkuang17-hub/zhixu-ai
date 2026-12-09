@@ -21066,12 +21066,22 @@ def zhixu_ai_assistant_avatar_video_status():
     return jsonify({'ok': True, 'ready': False, 'status': 'running'})
 
 
-# ═══════ 内置截屏拼长图 & 智能排版转 PDF 工具 + 桌面滚屏插件下载 ═══════
+# ═══════ 智能截屏与电子书工坊：多格式转换（PDF/JPG/PNG/Word）+ 智能学习中心直存 + 插件下载 ═══════
 @app.route('/zhixu/downloads/plugin/screen-watcher')
 @login_required
 def download_screen_watcher_plugin():
     d = os.path.join(_HERE, 'static', 'downloads')
     fname = 'ZhixuAI-ScreenWatcher-Plugin-v4.2.zip'
+    if not os.path.isfile(os.path.join(d, fname)):
+        abort(404)
+    return send_from_directory(d, fname, as_attachment=True)
+
+
+@app.route('/zhixu/downloads/plugin/screen-watcher-chrome')
+@login_required
+def download_screen_watcher_chrome():
+    d = os.path.join(_HERE, 'static', 'downloads')
+    fname = 'ZhixuAI-ScreenWatcher-Chrome-v1.0.zip'
     if not os.path.isfile(os.path.join(d, fname)):
         abort(404)
     return send_from_directory(d, fname, as_attachment=True)
@@ -21105,6 +21115,169 @@ def _trim_vertical_overlap(top_img, bot_img, max_ratio=0.35):
     return 0
 
 
+def _images_mean_diff(img_a, img_b):
+    from PIL import ImageChops as _IC
+    a = img_a.resize((96, 96)).convert('L')
+    b = img_b.resize((96, 96)).convert('L')
+    hist = _IC.difference(a, b).histogram()
+    return sum(i * c for i, c in enumerate(hist)) / float(96 * 96)
+
+
+def _build_docx_from_images(imgs, title='知序AI学习资料'):
+    """Pure-stdlib OOXML .docx builder embedding each screenshot scaled cleanly to A4 width."""
+    import io as _io, zipfile as _zf
+    from xml.sax.saxutils import escape as _xml_esc
+
+    max_w_emu = 5669280   # 6.2 inches (~15.7 cm)
+    max_h_emu = 8229600   # 9.0 inches (~22.8 cm)
+
+    rels = []
+    body_parts = []
+    if title:
+        body_parts.append(
+            '<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:after="160"/></w:pPr>'
+            '<w:r><w:rPr><w:b/><w:sz w:val="32"/></w:rPr>'
+            f'<w:t>{_xml_esc(title)}</w:t></w:r></w:p>'
+        )
+
+    media_blobs = []
+    for idx, im in enumerate(imgs, start=1):
+        rid = f'rId{idx}'
+        fname = f'image{idx}.jpg'
+        ibuf = _io.BytesIO()
+        im.save(ibuf, format='JPEG', quality=90, optimize=True)
+        media_blobs.append((f'word/media/{fname}', ibuf.getvalue()))
+        rels.append(
+            f'<Relationship Id="{rid}" '
+            'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" '
+            f'Target="media/{fname}"/>'
+        )
+        iw, ih = max(1, im.width), max(1, im.height)
+        ratio = min(max_w_emu / float(iw), max_h_emu / float(ih))
+        cx = max(1, int(iw * ratio))
+        cy = max(1, int(ih * ratio))
+        body_parts.append(
+            '<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:after="120"/></w:pPr><w:r><w:drawing>'
+            '<wp:inline distT="0" distB="0" distL="0" distR="0">'
+            f'<wp:extent cx="{cx}" cy="{cy}"/>'
+            f'<wp:docPr id="{idx}" name="Picture {idx}"/>'
+            '<wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" noChangeAspect="1"/></wp:cNvGraphicFramePr>'
+            '<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
+            '<a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+            '<pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+            f'<pic:nvPicPr><pic:cNvPr id="{idx}" name="{fname}"/><pic:cNvPicPr/></pic:nvPicPr>'
+            f'<pic:blipFill><a:blip r:embed="{rid}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>'
+            f'<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="{cx}" cy="{cy}"/></a:xfrm>'
+            '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>'
+            '</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>'
+        )
+        if idx < len(imgs):
+            body_parts.append('<w:p><w:r><w:br w:type="page"/></w:r></w:p>')
+
+    content_types = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+        '<Default Extension="xml" ContentType="application/xml"/>'
+        '<Default Extension="jpg" ContentType="image/jpeg"/>'
+        '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+        '</Types>'
+    )
+    root_rels = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+        '</Relationships>'
+    )
+    doc_rels = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        + ''.join(rels) + '</Relationships>'
+    )
+    doc_xml = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
+        'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '
+        'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing">'
+        '<w:body>' + ''.join(body_parts) +
+        '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1080" w:right="1080" w:bottom="1080" w:left="1080"/></w:sectPr>'
+        '</w:body></w:document>'
+    )
+
+    out = _io.BytesIO()
+    with _zf.ZipFile(out, 'w', _zf.ZIP_DEFLATED) as zf:
+        zf.writestr('[Content_Types].xml', content_types)
+        zf.writestr('_rels/.rels', root_rels)
+        zf.writestr('word/_rels/document.xml.rels', doc_rels)
+        zf.writestr('word/document.xml', doc_xml)
+        for p, data in media_blobs:
+            zf.writestr(p, data)
+    return out.getvalue()
+
+
+@app.route('/api/zhixu/screen-tools/analyze', methods=['POST'])
+@login_required
+def api_zhixu_screen_tools_analyze():
+    """Intelligent pre-flight analysis: resolution, duplicate detection, vertical overlap detection."""
+    from PIL import Image as _PILImage
+    files = request.files.getlist('images')
+    if not files:
+        return jsonify({'ok': False, 'error': '请先选择截图文件'}), 400
+    imgs = []
+    names = []
+    for f in files[:60]:
+        if not f or not f.filename:
+            continue
+        try:
+            imgs.append(_PILImage.open(f.stream).convert('RGB'))
+            names.append(f.filename)
+        except Exception:
+            continue
+    if not imgs:
+        return jsonify({'ok': False, 'error': '未能解析有效图片'}), 400
+
+    items = []
+    dup_count = 0
+    overlap_count = 0
+    prev_clean_idx = None
+    for i, im in enumerate(imgs):
+        dup_of = None
+        overlap_px = 0
+        if prev_clean_idx is not None:
+            diff = _images_mean_diff(imgs[prev_clean_idx], im)
+            if diff < 2.2:
+                dup_of = prev_clean_idx
+                dup_count += 1
+            else:
+                overlap_px = _trim_vertical_overlap(imgs[prev_clean_idx], im)
+                if overlap_px > 0:
+                    overlap_count += 1
+                prev_clean_idx = i
+        else:
+            prev_clean_idx = i
+        items.append({
+            'idx': i,
+            'name': names[i],
+            'w': im.width,
+            'h': im.height,
+            'dup_of': dup_of,
+            'overlap_px': overlap_px,
+        })
+    clean_count = len(imgs) - dup_count
+    rec = 'pdf'
+    if clean_count >= 3 and overlap_count >= max(1, clean_count // 2):
+        rec = 'jpg'
+    return jsonify({
+        'ok': True,
+        'items': items,
+        'total': len(imgs),
+        'clean_count': clean_count,
+        'dup_count': dup_count,
+        'overlap_count': overlap_count,
+        'recommended_mode': rec,
+    })
+
+
 @app.route('/zhixu/screen-tools', methods=['GET', 'POST'])
 @login_required
 def zhixu_screen_tools():
@@ -21114,26 +21287,67 @@ def zhixu_screen_tools():
             flash('请先选择至少 1 张截图（支持多选批量上传）', 'warning')
             return redirect(url_for('zhixu_screen_tools'))
         from PIL import Image as _PILImage, ImageDraw as _PILDraw
-        import io as _io
+        import io as _io, uuid as _uu
 
-        imgs = []
+        raw_imgs = []
         for f in files[:60]:
             if not f or not f.filename:
                 continue
             try:
-                im = _PILImage.open(f.stream).convert('RGB')
-                imgs.append(im)
+                raw_imgs.append(_PILImage.open(f.stream).convert('RGB'))
             except Exception:
                 continue
-        if not imgs:
+        if not raw_imgs:
             flash('未能识别有效图片，请上传 PNG / JPG / WebP 格式截图', 'danger')
             return redirect(url_for('zhixu_screen_tools'))
 
-        mode = (request.form.get('mode') or 'pdf').strip()
-        trim_ov = request.form.get('trim_overlap') == '1'
-        doc_title = (request.form.get('doc_title') or '知序 AI 教材截图排版').strip()[:60]
+        # Visual reorder / skip / rotate support
+        skip_set = set()
+        for tok in (request.form.get('skip_indices') or '').split(','):
+            tok = tok.strip()
+            if tok.isdigit():
+                skip_set.add(int(tok))
+        rot_map = {}
+        try:
+            rot_raw = json.loads(request.form.get('rotations') or '{}')
+            if isinstance(rot_raw, dict):
+                for k, v in rot_raw.items():
+                    if str(k).isdigit():
+                        rot_map[int(k)] = int(v) % 360
+        except Exception:
+            rot_map = {}
+        order_list = []
+        for tok in (request.form.get('order') or '').split(','):
+            tok = tok.strip()
+            if tok.isdigit():
+                idx = int(tok)
+                if 0 <= idx < len(raw_imgs) and idx not in order_list:
+                    order_list.append(idx)
+        if not order_list:
+            order_list = list(range(len(raw_imgs)))
 
+        imgs = []
+        for idx in order_list:
+            if idx in skip_set:
+                continue
+            im = raw_imgs[idx]
+            deg = rot_map.get(idx, 0)
+            if deg in (90, 180, 270):
+                im = im.rotate(-deg, expand=True)
+            imgs.append(im)
+        if not imgs:
+            flash('所有截图都已被跳过，请至少保留 1 张截图', 'warning')
+            return redirect(url_for('zhixu_screen_tools'))
+
+        mode = (request.form.get('mode') or 'pdf').strip().lower()
         if mode == 'long_png':
+            mode = 'png'
+        trim_ov = request.form.get('trim_overlap') == '1'
+        doc_title = (request.form.get('doc_title') or '知序AI电子书资料').strip()[:60]
+        save_action = (request.form.get('action') or 'download').strip()
+        save_to_learning = (request.form.get('save_to_learning') == '1') or (save_action == 'save_ebook')
+
+        def _stitch_vertical():
             target_w = min(max(im.width for im in imgs), 1800)
             norm = []
             for im in imgs:
@@ -21150,50 +21364,116 @@ def zhixu_screen_tools():
             for c in crops:
                 canvas.paste(c, (0, y))
                 y += c.height
+            return canvas
+
+        if mode in ('jpg', 'png'):
+            canvas = _stitch_vertical()
             buf = _io.BytesIO()
-            canvas.save(buf, format='PNG', optimize=True)
-            buf.seek(0)
-            return send_file(buf, mimetype='image/png', as_attachment=True, download_name=f'{doc_title}_长图.png')
+            if mode == 'jpg':
+                canvas.save(buf, format='JPEG', quality=92, optimize=True)
+                out_bytes = buf.getvalue()
+                out_ext, out_mime, out_kind = '.jpg', 'image/jpeg', 'image'
+                out_name = f'{doc_title}_长图.jpg'
+            else:
+                canvas.save(buf, format='PNG', optimize=True)
+                out_bytes = buf.getvalue()
+                out_ext, out_mime, out_kind = '.png', 'image/png', 'image'
+                out_name = f'{doc_title}_长图.png'
+        elif mode == 'docx':
+            out_bytes = _build_docx_from_images(imgs, title=doc_title)
+            out_ext, out_mime, out_kind = '.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'word'
+            out_name = f'{doc_title}.docx'
+        else:
+            # PDF 智能排版模式（A4/A3/A5，竖向/横向，每页 1/2/4/6 张）
+            paper_mm = {'A4': (210, 297), 'A3': (297, 420), 'A5': (148, 210)}.get(request.form.get('paper') or 'A4', (210, 297))
+            if request.form.get('orientation') == 'landscape':
+                paper_mm = (paper_mm[1], paper_mm[0])
+            dpi = 150
+            pw = int(paper_mm[0] / 25.4 * dpi)
+            ph = int(paper_mm[1] / 25.4 * dpi)
+            per_page = int(request.form.get('per_page') or 1)
+            grid_map = {1: (1, 1), 2: (1, 2), 4: (2, 2), 6: (2, 3)}
+            cols, rows = grid_map.get(per_page, (1, 1))
+            margin = int(dpi * 0.42)
+            gap = int(dpi * 0.16)
+            cell_w = (pw - margin * 2 - gap * (cols - 1)) // cols
+            cell_h = (ph - margin * 2 - gap * (rows - 1)) // rows
 
-        # PDF 智能排版模式（A4/A3/A5，竖向/横向，每页 1/2/4/6 张）
-        paper_mm = {'A4': (210, 297), 'A3': (297, 420), 'A5': (148, 210)}.get(request.form.get('paper') or 'A4', (210, 297))
-        if request.form.get('orientation') == 'landscape':
-            paper_mm = (paper_mm[1], paper_mm[0])
-        dpi = 150
-        pw = int(paper_mm[0] / 25.4 * dpi)
-        ph = int(paper_mm[1] / 25.4 * dpi)
-        per_page = int(request.form.get('per_page') or 2)
-        grid_map = {1: (1, 1), 2: (1, 2), 4: (2, 2), 6: (2, 3)}
-        cols, rows = grid_map.get(per_page, (1, 2))
-        margin = int(dpi * 0.45)
-        gap = int(dpi * 0.16)
-        cell_w = (pw - margin * 2 - gap * (cols - 1)) // cols
-        cell_h = (ph - margin * 2 - gap * (rows - 1)) // rows
+            pages = []
+            for start in range(0, len(imgs), per_page):
+                batch = imgs[start:start + per_page]
+                pg = _PILImage.new('RGB', (pw, ph), (255, 255, 255))
+                dr = _PILDraw.Draw(pg)
+                for idx_in_pg, im in enumerate(batch):
+                    r, c = divmod(idx_in_pg, cols)
+                    scale = min(cell_w / max(1, im.width), cell_h / max(1, im.height))
+                    nw, nh = max(1, int(im.width * scale)), max(1, int(im.height * scale))
+                    resized = im.resize((nw, nh), _PILImage.LANCZOS)
+                    x0 = margin + c * (cell_w + gap) + (cell_w - nw) // 2
+                    y0 = margin + r * (cell_h + gap) + (cell_h - nh) // 2
+                    pg.paste(resized, (x0, y0))
+                    dr.rectangle([x0, y0, x0 + nw, y0 + nh], outline=(226, 232, 240), width=1)
+                pages.append(pg)
 
-        pages = []
-        for start in range(0, len(imgs), per_page):
-            batch = imgs[start:start + per_page]
-            pg = _PILImage.new('RGB', (pw, ph), (255, 255, 255))
-            dr = _PILDraw.Draw(pg)
-            for idx, im in enumerate(batch):
-                r, c = divmod(idx, cols)
-                scale = min(cell_w / max(1, im.width), cell_h / max(1, im.height))
-                nw, nh = max(1, int(im.width * scale)), max(1, int(im.height * scale))
-                resized = im.resize((nw, nh), _PILImage.LANCZOS)
-                x0 = margin + c * (cell_w + gap) + (cell_w - nw) // 2
-                y0 = margin + r * (cell_h + gap) + (cell_h - nh) // 2
-                pg.paste(resized, (x0, y0))
-                dr.rectangle([x0, y0, x0 + nw, y0 + nh], outline=(226, 232, 240), width=1)
-            pages.append(pg)
+            buf = _io.BytesIO()
+            pages[0].save(buf, format='PDF', resolution=dpi, save_all=True, append_images=pages[1:])
+            out_bytes = buf.getvalue()
+            out_ext, out_mime, out_kind = '.pdf', 'application/pdf', 'pdf'
+            out_name = f'{doc_title}.pdf'
 
-        buf = _io.BytesIO()
-        pages[0].save(buf, format='PDF', resolution=dpi, save_all=True, append_images=pages[1:])
-        buf.seek(0)
-        return send_file(buf, mimetype='application/pdf', as_attachment=True, download_name=f'{doc_title}_排版.pdf')
+        if save_to_learning:
+            try:
+                _mem = (request.form.get('member') or '').strip()[:40]
+                _subj = (request.form.get('subject') or '电子书').strip()[:20]
+                _own = _lq_mat_owner(_mem)
+                save_path = os.path.join(_lq_mat_dir(_own), _uu.uuid4().hex + out_ext)
+                with open(save_path, 'wb') as _wf:
+                    _wf.write(out_bytes)
+                _mat = LqMaterial(
+                    owner_id=_own,
+                    member=_mem,
+                    subject=_subj,
+                    title=doc_title[:120],
+                    note=f'由「智能截屏与电子书工坊」自动转换（{len(imgs)} 页，{out_ext.upper().lstrip(".")}），孩子可在电脑端直接当电子书阅读',
+                    kind=out_kind,
+                    file_path=os.path.relpath(save_path, LQ_MEDIA_DIR),
+                    file_name=out_name[:200],
+                    size=len(out_bytes),
+                    show_until='',
+                )
+                db.session.add(_mat)
+                db.session.commit()
+                if _mat.kind in ('pdf', 'word'):
+                    try:
+                        _lq_mat_prerender(_mat)
+                    except Exception:
+                        pass
+                audit('create', 'lockquiz', target='material', detail=f'截屏工坊直存电子书：{doc_title} ({out_ext})')
+                if save_action == 'save_ebook':
+                    flash(f'📚 已将「{doc_title}」（{out_ext.upper().lstrip(".")}，{len(imgs)} 页）转存到智能学习中心！孩子在电脑端「📎 作业资料」中即可当电子书翻阅。', 'success')
+                    return redirect(url_for('lq_materials'))
+            except Exception as _se:
+                db.session.rollback()
+                app.logger.warning('[截屏工坊] 直存学习中心失败：%r', _se)
+                if save_action == 'save_ebook':
+                    flash('转存到智能学习中心时遇到异常，请稍后重试或直接下载文件后手动上传', 'danger')
+                    return redirect(url_for('zhixu_screen_tools'))
+
+        return send_file(_io.BytesIO(out_bytes), mimetype=out_mime, as_attachment=True, download_name=out_name)
 
     plug_path = os.path.join(_HERE, 'static', 'downloads', 'ZhixuAI-ScreenWatcher-Plugin-v4.2.zip')
+    chrome_path = os.path.join(_HERE, 'static', 'downloads', 'ZhixuAI-ScreenWatcher-Chrome-v1.0.zip')
     plug_kb = int(round(os.path.getsize(plug_path) / 1024)) if os.path.isfile(plug_path) else 0
-    return render_template('zhixu/screen_tools.html', plugin_kb=plug_kb)
+    chrome_kb = int(round(os.path.getsize(chrome_path) / 1024)) if os.path.isfile(chrome_path) else 0
+    members = []
+    try:
+        for dv in _lq_scope(LqDevice).filter_by(is_active=True).all():
+            for m in (_lq_cfg(dv).get('members') or []):
+                if m.get('name') and m['name'] not in members:
+                    members.append(m['name'])
+    except Exception:
+        members = []
+    return render_template('zhixu/screen_tools.html', plugin_kb=plug_kb, chrome_kb=chrome_kb, members=members)
 
 
 # 知序 AI 桌面客户端：官网内下载入口。仅展示实际已发布的安装文件。
