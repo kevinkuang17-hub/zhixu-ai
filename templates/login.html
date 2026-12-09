@@ -62,11 +62,30 @@ html[data-zhixu-theme="dark"] .login-card .alert{background:#422b20;color:#ffdfc
     <h1 id="loginTitle">统一登录</h1>
     <p class="sub">使用您的账号登录，系统将根据账号角色自动进入对应工作空间。</p>
     {% if err %}<div class="alert alert-warning py-2 small" role="alert">{{ err }}</div>{% endif %}
+    {% if vcode_enabled %}
+    <div class="d-flex gap-2 mb-3">
+      <button type="button" id="tabPwd" class="btn btn-sm btn-primary rounded-pill px-3 fw-bold">密码登录</button>
+      <button type="button" id="tabVcode" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold">验证码登录</button>
+    </div>
+    {% endif %}
     <form method="post" autocomplete="on" id="lgForm">
-      <label class="form-label" for="loginUsername">账号</label>
-      <input id="loginUsername" name="username" class="form-control mb-3" value="{{ request.form.get('username', '') }}" autofocus required autocomplete="username">
-      <label class="form-label" for="parentPassword">密码</label>
-      <input id="parentPassword" name="password" type="password" class="form-control mb-3" required autocomplete="current-password">
+      <input type="hidden" name="login_mode" id="loginModeInput" value="password">
+      <label class="form-label" for="loginUsername" id="loginUserLabel">账号 / 手机号 / 邮箱</label>
+      <input id="loginUsername" name="username" class="form-control mb-3" value="{{ request.form.get('username', '') }}" autofocus required autocomplete="username" placeholder="输入账号、手机号或邮箱">
+      <div id="pwdBox">
+        <label class="form-label" for="parentPassword">密码</label>
+        <input id="parentPassword" name="password" type="password" class="form-control mb-3" required autocomplete="current-password">
+      </div>
+      {% if vcode_enabled %}
+      <div id="vcodeBox" style="display:none">
+        <label class="form-label" for="loginVcode">6 位验证码（{{ '手机短信' if sms_verify_on else '' }}{{ ' / ' if sms_verify_on and email_verify_on else '' }}{{ '邮箱' if email_verify_on else '' }}）</label>
+        <div class="d-flex gap-2 mb-3">
+          <input id="loginVcode" name="vcode" class="form-control" maxlength="6" placeholder="输入 6 位验证码">
+          <button type="button" id="sendVcodeBtn" class="btn btn-outline-primary text-nowrap fw-bold" style="border-radius:12px">获取验证码</button>
+        </div>
+        <div id="vcodeMsg" class="small text-primary mb-2"></div>
+      </div>
+      {% endif %}
       <div class="form-check mb-3">
         <input class="form-check-input" type="checkbox" name="agree" value="1" id="agreeChk">
         <label class="form-check-label" for="agreeChk">我已阅读并同意<a href="{{ url_for('legal_terms') }}" target="_blank" rel="noopener">《用户协议》</a>和<a href="{{ url_for('legal_privacy') }}" target="_blank" rel="noopener">《隐私政策》</a>。知序 AI 按隐私政策处理账号及教育业务数据；儿童个人信息仅在授权范围内用于提供服务，不用于广告或公开展示。</label>
@@ -83,6 +102,24 @@ html[data-zhixu-theme="dark"] .login-card .alert{background:#422b20;color:#ffdfc
   if(!chk||!btn||!wrap)return;
   chk.addEventListener('change',function(){btn.disabled=!chk.checked;});
   wrap.addEventListener('click',function(){if(btn.disabled&&window.otAlert){otAlert('请先阅读并同意协议');}});
+  var tPwd=document.getElementById('tabPwd'),tVc=document.getElementById('tabVcode'),modeIn=document.getElementById('loginModeInput'),pwdBox=document.getElementById('pwdBox'),vcBox=document.getElementById('vcodeBox'),pwIn=document.getElementById('parentPassword'),vcBtn=document.getElementById('sendVcodeBtn'),vcMsg=document.getElementById('vcodeMsg');
+  if(tPwd&&tVc){
+    tPwd.onclick=function(){modeIn.value='password';pwdBox.style.display='';vcBox.style.display='none';pwIn.required=true;tPwd.className='btn btn-sm btn-primary rounded-pill px-3 fw-bold';tVc.className='btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold';};
+    tVc.onclick=function(){modeIn.value='vcode';pwdBox.style.display='none';vcBox.style.display='';pwIn.required=false;tVc.className='btn btn-sm btn-primary rounded-pill px-3 fw-bold';tPwd.className='btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold';};
+  }
+  if(vcBtn){
+    vcBtn.onclick=async function(){
+      var target=(document.getElementById('loginUsername').value||'').trim();
+      if(!target){vcMsg.textContent='请先输入手机号或邮箱';return;}
+      vcBtn.disabled=true;vcMsg.textContent='发送中…';
+      try{
+        var r=await fetch('/api/auth/send-verify-code',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({target:target})});
+        var d=await r.json();
+        vcMsg.textContent=d.ok?('✅ '+d.msg):('⚠ '+(d.error||'发送失败'));
+      }catch(e){vcMsg.textContent='⚠ 网络异常';}
+      setTimeout(function(){vcBtn.disabled=false;},30000);
+    };
+  }
 })();
 </script>
 {% endblock %}

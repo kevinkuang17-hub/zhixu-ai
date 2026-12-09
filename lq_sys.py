@@ -8471,17 +8471,36 @@ def login():
             session.pop('legal_consent_pending', None)
         else:
             session['legal_consent_pending'] = True
-        un = (request.form.get('username') or '').strip()[:50]
+        un = (request.form.get('username') or '').strip()[:120]
         pw = request.form.get('password') or ''
+        vcode = (request.form.get('vcode') or '').strip()
+        login_mode = (request.form.get('login_mode') or 'password').strip()
         ip = A.get_client_ip()
         if not request.form.get('agree'):
             err = '请先阅读并同意用户协议和隐私政策'
         elif _locked(un, ip):
             err = '错误次数太多，请 15 分钟后再试'
+        elif login_mode == 'vcode':
+            sv_code = str(session.get('login_vcode') or '')
+            sv_target = str(session.get('login_vcode_target') or '')
+            sv_uid = session.get('login_vcode_uid')
+            sv_at = float(session.get('login_vcode_at') or 0)
+            if not vcode or not sv_code or vcode != sv_code or un != sv_target or (time.time() - sv_at > 300):
+                db.session.add(LoginFailLog(username=un[:50], ip=ip))
+                db.session.commit()
+                err = '验证码不正确或已过期，请重新获取'
+            else:
+                u = db.session.get(User, sv_uid)
+                if not u or not u.is_active:
+                    err = '这个账号已停用，请联系管理员'
+                else:
+                    for k in ('login_vcode', 'login_vcode_target', 'login_vcode_uid', 'login_vcode_at'):
+                        session.pop(k, None)
+                    return _finish_login(u)
         else:
-            u = User.query.filter_by(username=un).first()
+            u = User.query.filter(db.or_(User.username == un, User.phone == un, User.email == un)).first()
             if not u or not u.password_hash or not check_password_hash(u.password_hash, pw):
-                db.session.add(LoginFailLog(username=un, ip=ip))
+                db.session.add(LoginFailLog(username=un[:50], ip=ip))
                 db.session.commit()
                 err = '账号或密码不对'
             elif not u.is_active:
@@ -8493,8 +8512,12 @@ def login():
                 return redirect(url_for('login_2fa'))
             else:
                 return _finish_login(u)
+    sms_verify_on = A.get_setting('sms_login_verify_enabled', '0') == '1'
+    email_verify_on = A.get_setting('email_login_verify_enabled', '0') == '1'
     return render_template('login.html', err=err, site_icp=A.get_setting('site_icp', '') or '', site_copyright=A.get_setting('site_copyright', '') or '',
-                           year=A.get_local_now().year)
+                           year=A.get_local_now().year,
+                           vcode_enabled=(sms_verify_on or email_verify_on),
+                           sms_verify_on=sms_verify_on, email_verify_on=email_verify_on)
 
 
 @app.route('/login/2fa', methods=['GET', 'POST'])
@@ -8634,11 +8657,29 @@ def _admin_only():
         abort(403)
 
 
+_USER_GRADE_OPTIONS = [
+    '幼儿园小班', '幼儿园中班', '幼儿园大班',
+    '一年级', '二年级', '三年级', '四年级', '五年级', '六年级',
+    '初一', '初二', '初三', '高一', '高二', '高三',
+]
+
+
+def _get_user_grades(uid):
+    raw = A.get_setting(f'user_grades:{uid}', '[]') or '[]'
+    try:
+        arr = json.loads(raw)
+        return [str(x) for x in arr if str(x) in _USER_GRADE_OPTIONS] if isinstance(arr, list) else []
+    except Exception:
+        return []
+
+
 @app.route('/users')
 @login_required
 def users():
     _admin_only()
-    return render_template('users.html', rows=User.query.order_by(User.id).all())
+    rows = User.query.order_by(User.id).all()
+    grades_map = {u.id: _get_user_grades(u.id) for u in rows}
+    return render_template('users.html', rows=rows, grades_map=grades_map)
 
 
 @app.route('/users/edit', methods=['GET', 'POST'])
@@ -8664,7 +8705,10 @@ def user_edit(uid=None):
             db.session.add(u)
         u.username = un
         u.display_name = (request.form.get('display_name') or '').strip()[:80]
-        u.role = 'admin' if request.form.get('role') == 'admin' else 'user'
+        u.phone = (request.form.get('phone') or '').strip()[:30]
+        u.email = (request.form.get('email') or '').strip()[:120]
+        role_val = (request.form.get('role') or 'user').strip()
+        u.role = role_val if role_val in ('admin', 'user', 'parent', 'student') else 'user'
         u.permissions = ','.join(p for p, _l in LQ_PERMS if request.form.get('perm_' + p))
         u.is_active_employee = request.form.get('active', '1') == '1'
         pw = request.form.get('password') or ''
@@ -8676,10 +8720,26 @@ def user_edit(uid=None):
             db.session.rollback()
             return redirect(request.url)
         db.session.commit()
+        selected_grades = [g for g in request.form.getlist('grades') if g in _USER_GRADE_OPTIONS]
+        A.set_setting(f'user_grades:{u.id}', json.dumps(selected_grades, ensure_ascii=False))
+        notes = []
+        if request.form.get('send_welcome_email') == '1' and u.email:
+            ok_e, msg_e = A._send_template_email('account_opened', u.email, {
+                'username': u.username,
+                'password': pw or '请使用您设置的登录密码',
+                'role_name': {'admin': '管理员', 'user': '家长/教师', 'parent': '家长', 'student': '学生'}.get(u.role, u.role),
+            }, operator_id=current_user.id)
+            notes.append('邮件已发' if ok_e else '邮件失败:' + msg_e)
+        if request.form.get('send_welcome_sms') == '1' and u.phone:
+            ok_s, msg_s = A._send_sms(u.phone, f'【{A._brand_name()}】您的账号 {u.username} 已开通，可使用手机号或账号登录。', operator_id=current_user.id)
+            notes.append('短信已发' if ok_s else '短信失败:' + msg_s)
         A.audit('create' if new else 'edit', 'system', target='账号 ' + un)
-        flash('已保存', 'success')
+        flash('已保存' + (('（' + '；'.join(notes) + '）') if notes else ''), 'success')
         return redirect(url_for('users'))
-    return render_template('user_form.html', u=u, perms=LQ_PERMS)
+    return render_template('user_form.html', u=u, perms=LQ_PERMS,
+                           grade_options=_USER_GRADE_OPTIONS,
+                           user_grades=_get_user_grades(u.id) if u else [],
+                           sms_enabled=(A.get_setting('sms_enabled', '0') == '1'))
 
 
 # ═══════ 系统设置（管理员）═══════

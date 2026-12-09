@@ -20061,6 +20061,49 @@ def _render_email_vars(text, variables):
     return out
 
 
+def _brand_name():
+    return (get_setting('site_name', '') or get_setting('lq_brand', '知序 AI') or '知序 AI').strip()
+
+
+def _send_sms(phone, text, code=None, operator_id=None, log_code='sms_notice'):
+    phone = (phone or '').strip()
+    if not phone or not re.fullmatch(r'[0-9+\-\s]{6,20}', phone):
+        return False, '手机号码格式无效'
+    if get_setting('sms_enabled', '0') != '1':
+        return False, '短信通知功能当前已关闭（可在「邮箱与短信通知」中开启）'
+    provider = (get_setting('sms_provider', 'custom_webhook') or 'custom_webhook').strip()
+    api_url = (get_setting('sms_api_url', '') or '').strip()
+    ak = (get_setting('sms_access_key', '') or '').strip()
+    sk = (get_setting('sms_access_secret', '') or '').strip()
+    sign = (get_setting('sms_sign_name', '') or _brand_name()).strip()
+    tpl_code = (get_setting('sms_template_code', '') or '').strip()
+    if not api_url:
+        err = f'尚未配置第三方短信网关接口地址（当前通道：{provider}）'
+        db.session.add(ZhixuEmailLog(template_code=log_code, to_email=phone, subject=f'[短信] {text[:60]}', status='failed', error_msg=err, operator_id=operator_id))
+        db.session.commit()
+        return False, err
+    try:
+        import urllib.request as _ur
+        payload = json.dumps({
+            'provider': provider, 'phone': phone, 'message': text,
+            'code': code or '', 'sign_name': sign, 'template_code': tpl_code,
+            'access_key': ak, 'access_secret': sk,
+        }, ensure_ascii=False).encode('utf-8')
+        req = _ur.Request(api_url, data=payload, headers={'Content-Type': 'application/json'}, method='POST')
+        with _ur.urlopen(req, timeout=10) as resp:
+            status_code = getattr(resp, 'status', 200)
+            if 200 <= status_code < 300:
+                db.session.add(ZhixuEmailLog(template_code=log_code, to_email=phone, subject=f'[短信] {text[:60]}', status='sent', error_msg='', operator_id=operator_id))
+                db.session.commit()
+                return True, '短信发送成功'
+            raise RuntimeError(f'HTTP {status_code}')
+    except Exception as exc:
+        err = str(exc)[:260]
+        db.session.add(ZhixuEmailLog(template_code=log_code, to_email=phone, subject=f'[短信] {text[:60]}', status='failed', error_msg=err, operator_id=operator_id))
+        db.session.commit()
+        return False, err
+
+
 def _send_template_email(code, to_email, variables=None, operator_id=None):
     _ensure_default_email_templates()
     to_email = (to_email or '').strip()
@@ -20073,7 +20116,7 @@ def _send_template_email(code, to_email, variables=None, operator_id=None):
         return False, f'邮件模板「{tpl.name}」已停用'
 
     vars_map = dict(variables or {})
-    vars_map.setdefault('brand', get_brand())
+    vars_map.setdefault('brand', _brand_name())
     vars_map.setdefault('login_url', request.host_url.rstrip('/') + '/login')
     subject = _render_email_vars(tpl.subject, vars_map)
     body_html = _render_email_vars(tpl.body_html, vars_map)
@@ -20094,7 +20137,7 @@ def _send_template_email(code, to_email, variables=None, operator_id=None):
     username = (get_setting('smtp_username', '') or '').strip()
     password = get_setting('smtp_password', '') or ''
     from_email = (get_setting('smtp_from_email', '') or username or '').strip()
-    from_name = (get_setting('smtp_from_name', '') or get_brand()).strip()
+    from_name = (get_setting('smtp_from_name', '') or _brand_name()).strip()
     if not from_email:
         return False, '未配置发件人邮箱'
 
@@ -20384,6 +20427,26 @@ def admin_email_templates():
                 ))
                 db.session.commit()
                 flash(f'自定义邮件模板「{name}」已创建', 'success')
+        elif act == 'save_sms':
+            set_setting('sms_enabled', '1' if request.form.get('sms_enabled') == '1' else '0')
+            set_setting('sms_login_verify_enabled', '1' if request.form.get('sms_login_verify_enabled') == '1' else '0')
+            set_setting('email_login_verify_enabled', '1' if request.form.get('email_login_verify_enabled') == '1' else '0')
+            set_setting('sms_provider', (request.form.get('sms_provider') or 'custom_webhook').strip()[:40])
+            set_setting('sms_api_url', (request.form.get('sms_api_url') or '').strip()[:300])
+            set_setting('sms_access_key', (request.form.get('sms_access_key') or '').strip()[:160])
+            if request.form.get('sms_secret_clear') == '1':
+                set_setting('sms_access_secret', '')
+            elif (request.form.get('sms_access_secret') or '').strip():
+                set_setting('sms_access_secret', request.form.get('sms_access_secret').strip()[:200])
+            set_setting('sms_sign_name', (request.form.get('sms_sign_name') or '').strip()[:60])
+            set_setting('sms_template_code', (request.form.get('sms_template_code') or '').strip()[:80])
+            flash('第三方短信与验证码登录配置已保存', 'success')
+            return redirect(url_for('admin_email_templates'))
+        elif act == 'test_sms':
+            phone = (request.form.get('test_phone') or '').strip()
+            ok, smsg = _send_sms(phone, f'【{_brand_name()}】这是一条第三方短信通道测试消息，验证码 886622。', code='886622', operator_id=current_user.id, log_code='sms_test')
+            flash('测试短信已发送至 ' + phone if ok else '短信测试失败：' + smsg, 'success' if ok else 'danger')
+            return redirect(url_for('admin_email_templates'))
         elif act == 'test_template':
             code = (request.form.get('code') or '').strip()
             to_email = (request.form.get('to_email') or '').strip()
@@ -20412,16 +20475,65 @@ def admin_email_templates():
         'username': get_setting('smtp_username', '') or '',
         'has_password': bool(get_setting('smtp_password', '')),
         'from_email': get_setting('smtp_from_email', '') or '',
-        'from_name': get_setting('smtp_from_name', '') or get_brand(),
+        'from_name': get_setting('smtp_from_name', '') or _brand_name(),
+    }
+    sms_cfg = {
+        'enabled': get_setting('sms_enabled', '0') == '1',
+        'login_verify': get_setting('sms_login_verify_enabled', '0') == '1',
+        'email_verify': get_setting('email_login_verify_enabled', '0') == '1',
+        'provider': get_setting('sms_provider', 'custom_webhook') or 'custom_webhook',
+        'api_url': get_setting('sms_api_url', '') or '',
+        'access_key': get_setting('sms_access_key', '') or '',
+        'has_secret': bool(get_setting('sms_access_secret', '')),
+        'sign_name': get_setting('sms_sign_name', '') or _brand_name(),
+        'template_code': get_setting('sms_template_code', '') or '',
     }
     return render_template(
         'zhixu/admin_email_templates.html',
         templates=tpls,
         logs=logs,
         smtp_cfg=smtp_cfg,
+        sms_cfg=sms_cfg,
         smtp_host=smtp_cfg['host'],
         smtp_from=smtp_cfg['from_email'] or smtp_cfg['username'],
     )
+
+
+@app.route('/api/auth/send-verify-code', methods=['POST'])
+def api_auth_send_verify_code():
+    data = request.get_json(silent=True) or {}
+    target = str(data.get('target') or '').strip()[:120]
+    if not target:
+        return jsonify({'ok': False, 'error': '请输入手机号或邮箱'}), 400
+    is_email = '@' in target
+    if is_email:
+        if get_setting('email_login_verify_enabled', '0') != '1':
+            return jsonify({'ok': False, 'error': '管理员未开启邮箱验证码登录'}), 403
+        u = User.query.filter(User.email == target).first()
+    else:
+        if get_setting('sms_login_verify_enabled', '0') != '1':
+            return jsonify({'ok': False, 'error': '管理员已关闭短信验证码登录'}), 403
+        u = User.query.filter(User.phone == target).first()
+    if not u or not u.is_active:
+        return jsonify({'ok': False, 'error': '未找到绑定该手机号/邮箱的有效账号'}), 404
+    last_ts = float(session.get('login_vcode_at') or 0)
+    if time.time() - last_ts < 45:
+        return jsonify({'ok': False, 'error': '发送过于频繁，请 45 秒后再试'}), 429
+    import random as _rnd
+    code = ''.join(str(_rnd.randint(0, 9)) for _ in range(6))
+    if is_email:
+        ok, msg = _send_template_email('account_opened', target, {
+            'username': u.username, 'password': f'本次登录验证码：{code}（5分钟内有效）', 'role_name': u.role,
+        })
+    else:
+        ok, msg = _send_sms(target, f'【{_brand_name()}】您的登录验证码是 {code}，5 分钟内有效，请勿泄露。', code=code, log_code='sms_verify')
+    if not ok:
+        return jsonify({'ok': False, 'error': msg}), 502
+    session['login_vcode'] = code
+    session['login_vcode_target'] = target
+    session['login_vcode_uid'] = u.id
+    session['login_vcode_at'] = time.time()
+    return jsonify({'ok': True, 'msg': '验证码已发送，请注意查收'})
 
 
 # ═══════ 电脑远程管控（默认开启，家长后台可一键关闭知序小豆或直接关闭整台电脑使用）═══════

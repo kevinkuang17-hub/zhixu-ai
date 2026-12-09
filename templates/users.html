@@ -3,13 +3,21 @@
 {% block page_title %}账号管理{% endblock %}
 {% block topbar_actions %}<a href="{{ url_for('user_edit') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> 新建账号</a>{% endblock %}
 {% block content %}
-<div class="alert alert-info py-2 small">家长账号：从 CRM 点「家庭答题」进来的会自动建（权限跟着 CRM 的「家庭答题」权限走）；也可以在这里直接建只用本系统的账号。</div>
+<div class="alert alert-info py-2 small">支持使用账号、手机号或邮箱登录；家长如有多个孩子对应多个年级，将在列表中同时展示全部年级标签。</div>
 <div class="card"><div class="table-responsive"><table class="table table-sm table-hover mb-0 align-middle">
-<thead><tr><th>账号</th><th>名字</th><th>角色</th><th>权限</th><th>来源</th><th>状态</th><th>最近登录</th><th></th></tr></thead><tbody>
+<thead><tr><th>账号</th><th>名字</th><th>手机 / 邮箱</th><th>所属年级</th><th>角色</th><th>权限</th><th>状态</th><th>最近登录</th><th></th></tr></thead><tbody>
 {% for u in rows %}<tr>
-  <td>{{ u.username }}</td><td>{{ u.display_name or '' }}</td><td>{{ '管理员' if u.role == 'admin' else '家长' }}</td>
+  <td class="fw-semibold">{{ u.username }}</td>
+  <td>{{ u.display_name or '' }}</td>
+  <td class="small">
+    {% if u.phone %}<div>📱 {{ u.phone }}</div>{% endif %}
+    {% if u.email %}<div class="text-muted">✉ {{ u.email }}</div>{% endif %}
+  </td>
+  <td class="small">
+    {% for g in grades_map.get(u.id, []) %}<span class="badge bg-primary bg-opacity-10 text-primary border border-primary-subtle me-1 mb-1">{{ g }}</span>{% else %}<span class="text-muted">-</span>{% endfor %}
+  </td>
+  <td>{{ {'admin':'管理员','user':'家长/教师','parent':'家长','student':'学生'}.get(u.role, u.role) }}</td>
   <td class="small">{% if u.role == 'admin' %}全部{% else %}{% for p in u.perm_set() %}<span class="badge bg-light text-dark border me-1">{{ PERM_LABELS.get(p, p) }}</span>{% endfor %}{% endif %}</td>
-  <td class="small">{{ 'CRM #%d' % u.crm_uid if u.crm_uid else '本系统' }}</td>
   <td>{% if u.is_active %}<span class="badge bg-success">正常</span>{% else %}<span class="badge bg-secondary">停用</span>{% endif %}</td>
   <td class="small">{{ u.last_login.strftime('%Y-%m-%d %H:%M') if u.last_login else '' }}</td>
   <td><a href="{{ url_for('user_edit', uid=u.id) }}" class="btn btn-link btn-sm p-0">编辑</a></td>

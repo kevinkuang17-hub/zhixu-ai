@@ -63,6 +63,49 @@
     </form>
   </div>
 
+  <!-- 第三方短信通知与验证码登录配置卡片 -->
+  <div class="em-card">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+      <div>
+        <h5 class="fw-bold fs-6 mb-0">📱 第三方短信通知与验证码登录开关</h5>
+        <div class="small text-muted">支持对接阿里云短信、腾讯云短信或任意第三方 HTTP 短信网关；短信验证可随时关闭。</div>
+      </div>
+      <span class="badge {{ 'bg-success' if sms_cfg.enabled else 'bg-secondary' }}">{{ '短信已开启' if sms_cfg.enabled else '短信已关闭' }}</span>
+    </div>
+    <form method="post">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
+      <input type="hidden" name="action" value="save_sms">
+      <div class="d-flex flex-wrap gap-4 mb-3 small fw-bold">
+        <label class="form-check form-switch"><input class="form-check-input" type="checkbox" name="sms_enabled" value="1" {% if sms_cfg.enabled %}checked{% endif %}> 启用第三方短信通知</label>
+        <label class="form-check form-switch"><input class="form-check-input" type="checkbox" name="sms_login_verify_enabled" value="1" {% if sms_cfg.login_verify %}checked{% endif %}> 允许手机短信验证码登录（可关闭）</label>
+        <label class="form-check form-switch"><input class="form-check-input" type="checkbox" name="email_login_verify_enabled" value="1" {% if sms_cfg.email_verify %}checked{% endif %}> 允许邮箱验证码登录</label>
+      </div>
+      <div class="row g-2 mb-2">
+        <div class="col-md-3"><label class="small fw-bold">第三方短信通道</label>
+          <select name="sms_provider" class="form-select form-select-sm">
+            <option value="custom_webhook" {% if sms_cfg.provider=='custom_webhook' %}selected{% endif %}>第三方 HTTP 短信网关</option>
+            <option value="aliyun" {% if sms_cfg.provider=='aliyun' %}selected{% endif %}>阿里云短信（代理接口）</option>
+            <option value="tencent" {% if sms_cfg.provider=='tencent' %}selected{% endif %}>腾讯云短信（代理接口）</option>
+          </select>
+        </div>
+        <div class="col-md-5"><label class="small fw-bold">短信网关 API 地址（POST JSON）</label><input name="sms_api_url" value="{{ sms_cfg.api_url }}" class="form-control form-control-sm" placeholder="https://sms-gateway.example.com/send"></div>
+        <div class="col-md-2"><label class="small fw-bold">短信签名</label><input name="sms_sign_name" value="{{ sms_cfg.sign_name }}" class="form-control form-control-sm" placeholder="知序AI"></div>
+        <div class="col-md-2"><label class="small fw-bold">模板编号</label><input name="sms_template_code" value="{{ sms_cfg.template_code }}" class="form-control form-control-sm" placeholder="SMS_123456"></div>
+      </div>
+      <div class="row g-2 mb-2">
+        <div class="col-md-5"><label class="small fw-bold">AccessKey / AppID</label><input name="sms_access_key" value="{{ sms_cfg.access_key }}" class="form-control form-control-sm" placeholder="第三方短信 Key"></div>
+        <div class="col-md-5"><label class="small fw-bold">AccessSecret / Token {% if sms_cfg.has_secret %}<span class="text-success">(已保存，留空不改)</span>{% endif %}</label><input type="password" name="sms_access_secret" class="form-control form-control-sm" placeholder="密钥"></div>
+        <div class="col-md-2 d-flex align-items-end justify-content-end"><button type="submit" class="btn btn-primary btn-sm rounded-pill px-3 fw-bold">💾 保存短信配置</button></div>
+      </div>
+    </form>
+    <form method="post" class="d-flex gap-2 align-items-center mt-2 pt-2 border-top">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
+      <input type="hidden" name="action" value="test_sms">
+      <input type="text" name="test_phone" required class="form-control form-control-sm" style="max-width:240px" placeholder="输入测试手机号…">
+      <button type="submit" class="btn btn-outline-success btn-sm rounded-pill px-3">📲 发送测试短信</button>
+    </form>
+  </div>
+
   <!-- 现有模板编辑列表 -->
   {% for t in templates %}
   <div class="em-card">
