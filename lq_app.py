@@ -18612,29 +18612,6 @@ def zhixu_class_pets():
         'vermilion': ('myth', '国风神兽'), 'pixiu': ('myth', '国风神兽'),
     }
     _ZODIAC_CODES = {'hamster', 'winter_hamster', 'whitetiger', 'bunny', 'angora', 'azure', 'shiba', 'corgi', 'golden', 'husky', 'samoyed', 'bichon'}
-    pet_catalog = []
-    pet_name_by_code = {}
-    _seen_pet_names = set()
-    for _sp in _lqpet.SPECIES:
-        if _sp['code'] in _lqpet.ART_SPECIES:
-            _code = _sp['code']
-            pet_name_by_code[_code] = _sp['name']
-            _seen_pet_names.add(_sp['name'])
-            _gk, _gl = _PET_GROUPS.get(_code, ('forest', '绿野部落'))
-            pet_catalog.append({
-                'code': _code,
-                'name': _sp['name'],
-                'tier': _sp.get('tier', 'normal'),
-                'tier_label': _TIER_LABELS.get(_sp.get('tier', 'normal'), '普通'),
-                'group_key': _gk,
-                'group_label': _gl,
-                'is_zodiac': _code in _ZODIAC_CODES,
-                'img_lv1': '/static/pets/%s/lv1.webp' % _code,
-                'img_lv8': '/static/pets/%s/lv8.webp' % _code,
-                'card_img': '/static/pets/%s/card.webp' % _code,
-                'has_8_stages': True,
-            })
-
     _OT_CAT_MAP = {
         'guofeng': ('myth', '国风神兽', 'myth', '神兽'),
         'wild': ('forest', '绿野部落', 'normal', '普通'),
@@ -18646,41 +18623,81 @@ def zhixu_class_pets():
         'secret': ('myth', '盲盒隐藏', 'myth', '隐藏款'),
     }
     ot_pet_by_code = {}
+    ot_pet_by_name = {}
     community_buildings = []
     _ot_json_path = os.path.join(_HERE, 'static', 'pets', 'ot_catalog.json')
+    _ot_pets_raw = []
     if os.path.isfile(_ot_json_path):
         try:
             with open(_ot_json_path, 'r', encoding='utf-8') as _f:
                 _ot_data = json.load(_f)
             community_buildings = _ot_data.get('buildings') or []
-            for _op in (_ot_data.get('pets') or []):
+            _ot_pets_raw = _ot_data.get('pets') or []
+            for _op in _ot_pets_raw:
                 _ocode = str(_op.get('code') or '').strip()
                 _oname = str(_op.get('name') or '').strip()
-                _oimg = str(_op.get('img') or '').strip()
-                if not _ocode or not _oname or not _oimg:
-                    continue
-                ot_pet_by_code[_ocode] = _op
-                if _oname in _seen_pet_names:
-                    continue
-                _seen_pet_names.add(_oname)
-                pet_name_by_code[_ocode] = _oname
-                _gk, _gl, _tk, _tl = _OT_CAT_MAP.get(_op.get('category') or 'wild', ('forest', '绿野部落', 'normal', '普通'))
-                pet_catalog.append({
-                    'code': _ocode,
-                    'name': _oname,
-                    'tier': _tk,
-                    'tier_label': _tl,
-                    'group_key': _gk,
-                    'group_label': _gl,
-                    'is_zodiac': (_op.get('category') == 'zodiac'),
-                    'is_blind': bool(_op.get('is_blind')),
-                    'img_lv1': _oimg,
-                    'img_lv8': _oimg,
-                    'card_img': str(_op.get('card_img') or ''),
-                    'has_8_stages': False,
-                })
+                if _ocode:
+                    ot_pet_by_code[_ocode] = _op
+                if _oname:
+                    ot_pet_by_name[_oname] = _op
         except Exception:
             pass
+
+    pet_catalog = []
+    pet_name_by_code = {}
+    _seen_pet_names = set()
+    for _sp in _lqpet.SPECIES:
+        if _sp['code'] in _lqpet.ART_SPECIES:
+            _code = _sp['code']
+            _nm = _sp['name']
+            pet_name_by_code[_code] = _nm
+            _seen_pet_names.add(_nm)
+            _gk, _gl = _PET_GROUPS.get(_code, ('forest', '绿野部落'))
+            _ot_match = ot_pet_by_name.get(_nm) or {}
+            pet_catalog.append({
+                'code': _code,
+                'name': _nm,
+                'tier': _sp.get('tier', 'normal'),
+                'tier_label': _TIER_LABELS.get(_sp.get('tier', 'normal'), '普通'),
+                'group_key': _gk,
+                'group_label': _gl,
+                'is_zodiac': _code in _ZODIAC_CODES,
+                'img_lv1': '/static/pets/%s/lv1.webp' % _code,
+                'img_lv8': '/static/pets/%s/lv8.webp' % _code,
+                'card_img': '/static/pets/%s/card.webp' % _code,
+                'description': str(_ot_match.get('description') or ('软萌可爱的「%s」陪伴你一起认真学习、记录每一次进步成长。' % _nm)),
+                'stages': ['/static/pets/%s/lv%d.webp' % (_code, lv) for lv in range(1, 9)],
+                'has_8_stages': True,
+            })
+
+    for _op in _ot_pets_raw:
+        _ocode = str(_op.get('code') or '').strip()
+        _oname = str(_op.get('name') or '').strip()
+        _oimg = str(_op.get('img') or '').strip()
+        if not _ocode or not _oname or not _oimg:
+            continue
+        if _oname in _seen_pet_names:
+            continue
+        _seen_pet_names.add(_oname)
+        pet_name_by_code[_ocode] = _oname
+        _gk, _gl, _tk, _tl = _OT_CAT_MAP.get(_op.get('category') or 'wild', ('forest', '绿野部落', 'normal', '普通'))
+        _ostages = [u for u in (_op.get('stages') or []) if u] or [_oimg]
+        pet_catalog.append({
+            'code': _ocode,
+            'name': _oname,
+            'tier': _tk,
+            'tier_label': _tl,
+            'group_key': _gk,
+            'group_label': _gl,
+            'is_zodiac': (_op.get('category') == 'zodiac'),
+            'is_blind': bool(_op.get('is_blind')),
+            'img_lv1': _oimg,
+            'img_lv8': _ostages[-1],
+            'card_img': str(_op.get('card_img') or ''),
+            'description': str(_op.get('description') or ('软萌可爱的「%s」陪伴你一起认真学习、记录每一次进步成长。' % _oname)),
+            'stages': _ostages,
+            'has_8_stages': len(_ostages) >= 2,
+        })
 
     custom_pets = ZhixuCustomPet.query.filter_by(owner_id=owner_id).order_by(ZhixuCustomPet.id.desc()).limit(40).all()
     custom_pet_by_code = {cp.code: cp for cp in custom_pets}

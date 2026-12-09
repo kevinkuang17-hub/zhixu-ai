@@ -165,12 +165,34 @@
 .cpg-archive-card{background:#fffdf8;border:1px solid #efe4d2;border-radius:20px;padding:12px;cursor:pointer;transition:transform .16s,box-shadow .16s,border-color .16s}
 .cpg-archive-card:hover{transform:translateY(-3px);box-shadow:0 12px 26px rgba(150,115,65,.12);border-color:#e5cfa8}
 .cpg-archive-stage{aspect-ratio:1/0.86;border-radius:14px;display:flex;align-items:center;justify-content:center;padding:14px;overflow:hidden}
-.cpg-archive-stage.tone-0{background:#f7e4cb}
-.cpg-archive-stage.tone-1{background:#e3e8df}
-.cpg-archive-stage.tone-2{background:#f0dedd}
-.cpg-archive-stage.tone-3{background:#f5e0d7}
-.cpg-archive-stage img{max-width:84%;max-height:84%;object-fit:contain;mix-blend-mode:multiply;transition:transform .2s}
+.cpg-archive-stage.tone-0{background:#fff1da}
+.cpg-archive-stage.tone-1{background:#e7eff3}
+.cpg-archive-stage.tone-2{background:#f4e8f0}
+.cpg-archive-stage.tone-3{background:#fde7e5}
+.cpg-archive-stage img{max-width:82%;max-height:82%;object-fit:contain;transition:transform .2s}
 .cpg-archive-card:hover .cpg-archive-stage img{transform:scale(1.06)}
+
+/* 1:1 OurTeacher Split Pet/Community Growth Detail Modal */
+.cpg-gd-modal{border-radius:26px !important;overflow:hidden;border:0 !important;box-shadow:0 24px 60px rgba(30,20,10,.22)}
+.cpg-gd-split{display:grid;grid-template-columns:42% 58%;min-height:510px}
+@media(max-width:860px){.cpg-gd-split{grid-template-columns:1fr}}
+.cpg-gd-left{background:#fffdf9;padding:30px 28px;display:flex;flex-direction:column}
+.cpg-gd-tags{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.cpg-gd-tag{padding:4px 12px;border-radius:9999px;background:#fff1e0;color:#ea580c;font-size:12px;font-weight:700}
+.cpg-gd-title{font-size:34px;font-weight:900;font-style:italic;color:#0f172a;line-height:1.15;margin:0 0 12px}
+.cpg-gd-desc{font-size:13.5px;line-height:1.75;color:#475569;margin-bottom:22px}
+.cpg-gd-sec{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:800;color:#1e293b;margin-bottom:12px}
+.cpg-gd-sec::before{content:"";width:4px;height:14px;border-radius:99px;background:#ea580c;display:inline-block}
+.cpg-gd-stages{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.cpg-gd-stage-btn{border:1.5px solid #f1ece2;border-radius:14px;background:#fff;padding:10px 6px 8px;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;transition:.15s;color:#64748b;font-size:12px;font-weight:700}
+.cpg-gd-stage-btn:hover{border-color:#fdba74;color:#ea580c}
+.cpg-gd-stage-btn img{width:44px;height:44px;object-fit:contain}
+.cpg-gd-stage-btn.active{background:#ea580c;border-color:#ea580c;color:#fff;box-shadow:0 6px 16px rgba(234,88,12,.3)}
+.cpg-gd-right{background:#fff8ec;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:36px 28px}
+.cpg-gd-close{position:absolute;top:18px;right:18px;width:38px;height:38px;border-radius:9999px;border:0;background:#ea580c;color:#fff;font-size:20px;line-height:1;display:grid;place-items:center;cursor:pointer;box-shadow:0 4px 12px rgba(234,88,12,.3)}
+.cpg-gd-close:hover{filter:brightness(1.08)}
+.cpg-gd-bigimg{max-height:350px;max-width:82%;object-fit:contain;margin-bottom:18px;animation:cpgFloat 3.6s ease-in-out infinite}
+.cpg-gd-pill{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid #f1e6d2;border-radius:9999px;padding:7px 20px;font-size:13px;font-weight:700;color:#334155;box-shadow:0 4px 12px rgba(120,90,40,.08)}
 .cpg-archive-meta{padding:10px 4px 2px;text-align:left}
 .cpg-archive-sub{font-size:11.5px;color:#94a3b8;font-weight:600}
 .cpg-archive-name{font-size:16px;font-weight:900;color:#1e293b;margin-top:2px}
@@ -714,7 +736,8 @@
                    data-group="{{ sp.group_key }}"
                    data-zodiac="{{ '1' if sp.is_zodiac else '0' }}"
                    data-name="{{ sp.name|lower }}"
-                   onclick="cpgOpenArchivePetDetail('{{ sp.code }}', '{{ sp.name|e }}', '{{ sp.group_label|e }}', '{{ sp.img_lv1 }}')">
+                   data-detail="{{ {'code': sp.code, 'name': sp.name, 'group': sp.group_label, 'desc': sp.description or '', 'stages': sp.stages or [sp.img_lv1], 'tier_label': sp.tier_label}|tojson|forceescape }}"
+                   onclick="cpgOpenArchivePetDetail(JSON.parse(this.dataset.detail))">
                 <div class="cpg-archive-stage tone-{{ loop.index0 % 4 }}">
                   <img class="cpg-gal-img" src="{{ sp.img_lv1 }}" data-lv1="{{ sp.img_lv1 }}" data-lv8="{{ sp.img_lv8 }}" alt="{{ sp.name }}" loading="lazy">
                 </div>
@@ -735,7 +758,10 @@
           <div class="cpg-archive-grid" id="cpgCommunityGrid">
             {% for b in community_buildings %}
               {% set binfo = class_ext.community_map.get(b.code, {}) if class_ext else {} %}
-              <div class="cpg-archive-card" data-bname="{{ b.name|lower }}" onclick="cpgOpenCommunityDetail('{{ b.code }}', '{{ b.name|e }}', '{{ (b.description or '')|e }}', '{{ b.img }}', '#ea580c')">
+              <div class="cpg-archive-card"
+                   data-bname="{{ b.name|lower }}"
+                   data-bdetail="{{ {'code': b.code, 'name': b.name, 'desc': b.description or '', 'img': b.img, 'stages': b.stages or []}|tojson|forceescape }}"
+                   onclick="cpgOpenCommunityDetail(JSON.parse(this.dataset.bdetail))">
                 <div class="cpg-archive-stage tone-{{ loop.index0 % 4 }}">
                   <img src="{{ b.img }}" alt="{{ b.name }}" loading="lazy">
                 </div>
@@ -744,8 +770,6 @@
                     <span>社区成长档案</span>
                     {% if binfo.get('opened') %}
                       <span class="badge rounded-pill text-bg-success" style="font-size:10px">已开业{% if binfo.get('manager_name') %} · 店长 {{ binfo.get('manager_name') }}{% endif %}</span>
-                    {% else %}
-                      <span class="badge rounded-pill text-bg-light border text-secondary" style="font-size:10px">待开业</span>
                     {% endif %}
                   </div>
                   <div class="cpg-archive-name">{{ b.name }}</div>
@@ -1346,16 +1370,23 @@
   </div>
 </div></div></div>
 
-{# 5b. 宠物成长档案 / 社区成长档案详情弹窗 #}
-<div class="modal fade" id="modalArchiveDetail" tabindex="-1"><div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content rounded-4 border-0" style="background:#fffdf7">
-  <div class="modal-header border-0 pb-0">
-    <div>
-      <h5 class="modal-title fw-bold" id="archDetailTitle">成长档案详情</h5>
-      <div class="small text-secondary" id="archDetailSub"></div>
+{# 5b. 1:1 OurTeacher 双栏宠物成长档案 / 社区成长档案详情弹窗 #}
+<div class="modal fade" id="modalArchiveDetail" tabindex="-1"><div class="modal-dialog modal-xl modal-dialog-centered"><div class="modal-content cpg-gd-modal">
+  <div class="cpg-gd-split">
+    <div class="cpg-gd-left">
+      <div class="cpg-gd-tags" id="archDetailTags"></div>
+      <h2 class="cpg-gd-title" id="archDetailTitle">西高地</h2>
+      <div class="cpg-gd-desc" id="archDetailDesc"></div>
+      <div class="cpg-gd-sec" id="archDetailSecTitle">进化阶段</div>
+      <div class="cpg-gd-stages" id="archDetailStages"></div>
+      <div id="archDetailExtra" class="mt-3"></div>
     </div>
-    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+    <div class="cpg-gd-right">
+      <button type="button" class="cpg-gd-close" data-bs-dismiss="modal" aria-label="关闭">×</button>
+      <img id="archDetailBigImg" class="cpg-gd-bigimg" src="" alt="">
+      <div class="cpg-gd-pill"><span style="color:#ea580c">●</span> 当前进化状态：<strong style="color:#ea580c" id="archDetailLvText">第1级</strong></div>
+    </div>
   </div>
-  <div class="modal-body" id="archDetailBody"></div>
 </div></div></div>
 
 {# ── 屏幕锁定遮罩 ── #}
@@ -2402,52 +2433,51 @@ function cpgFilterArchiveBlds(q) {
     card.style.display = (!kw || (card.dataset.bname || '').includes(kw)) ? '' : 'none';
   });
 }
-function cpgOpenArchivePetDetail(code, name, groupLabel, customImg) {
-  document.getElementById('archDetailTitle').textContent = name + ' · 宠物成长档案';
-  document.getElementById('archDetailSub').textContent = groupLabel + ' · 8 阶完整进化图鉴';
-  const isCustom = String(code || '').startsWith('ai_');
-  const stageNames = ['初生', '萌芽', '学徒', '元气', '星耀', '守护', '传奇', '终极'];
-  const body = document.getElementById('archDetailBody');
-  if (isCustom) {
-    body.innerHTML = `<div class="text-center py-3"><img src="${customImg}" style="max-height:220px;object-fit:contain"><div class="small text-secondary mt-2">✨ AI 专属定制守护宠物</div></div>`;
-  } else {
-    body.innerHTML = '<div class="row g-2">' + [1,2,3,4,5,6,7,8].map(lv =>
-      `<div class="col-6 col-md-3"><div class="p-2 rounded-4 text-center" style="background:#fdfbf7;border:1px solid #efe4d2">
-        <div style="height:104px;display:flex;align-items:center;justify-content:center"><img src="/static/pets/${code}/lv${lv}.webp" style="max-height:96px;max-width:96px;object-fit:contain;mix-blend-mode:multiply"></div>
-        <div class="fw-bold small mt-1">Lv.${lv} · ${stageNames[lv-1]}</div>
-      </div></div>`
-    ).join('') + '</div>';
-  }
+let cpgGdStages = [];
+function cpgSelectGdStage(idx) {
+  const st = cpgGdStages[idx];
+  if (!st) return;
+  document.querySelectorAll('#archDetailStages .cpg-gd-stage-btn').forEach((b, i) => b.classList.toggle('active', i === idx));
+  document.getElementById('archDetailBigImg').src = st.img;
+  document.getElementById('archDetailLvText').textContent = '第' + st.level + '级';
+}
+function cpgOpenArchivePetDetail(item) {
+  const tags = [item.group || '守护宠物', item.tier_label || '萌宠', '8阶进化'];
+  document.getElementById('archDetailTags').innerHTML = tags.map(t => `<span class="cpg-gd-tag">${t}</span>`).join('');
+  document.getElementById('archDetailTitle').textContent = item.name || '守护宠物';
+  document.getElementById('archDetailDesc').textContent = item.desc || `软萌可爱的「${item.name}」陪伴你一起认真学习、记录每一次进步成长。`;
+  document.getElementById('archDetailSecTitle').textContent = '进化阶段';
+  document.getElementById('archDetailExtra').innerHTML = '';
+  const rawStages = (item.stages && item.stages.length) ? item.stages : [];
+  cpgGdStages = rawStages.map((u, i) => ({ level: i + 1, img: u }));
+  document.getElementById('archDetailStages').innerHTML = cpgGdStages.map((st, idx) =>
+    `<button type="button" class="cpg-gd-stage-btn" onclick="cpgSelectGdStage(${idx})"><img src="${st.img}" loading="lazy"><span>第${st.level}级</span></button>`
+  ).join('');
+  cpgSelectGdStage(cpgGdStages.length > 1 ? cpgGdStages.length - 1 : 0);
   cpgOpenModal('modalArchiveDetail');
 }
-function cpgOpenCommunityDetail(bcode, name, desc, imgUrl, color) {
-  document.getElementById('archDetailTitle').textContent = name + ' · 社区经营与成长档案';
-  document.getElementById('archDetailSub').textContent = desc || '班级积分共建的社区成长建筑';
+function cpgOpenCommunityDetail(b) {
+  document.getElementById('archDetailTags').innerHTML = '<span class="cpg-gd-tag">社区成长档案</span><span class="cpg-gd-tag">班级共建</span><span class="cpg-gd-tag">3D微缩建筑</span>';
+  document.getElementById('archDetailTitle').textContent = b.name || '社区建筑';
+  document.getElementById('archDetailDesc').textContent = b.desc || `班级积分共建的温馨${b.name}，随着全班积分提升不断升级建筑外观。`;
+  document.getElementById('archDetailSecTitle').textContent = '建筑升级阶段';
+  const rawStages = (b.stages && b.stages.length) ? b.stages : (b.img ? [{ level: 1, img: b.img }] : []);
+  cpgGdStages = rawStages.map((st, i) => ({ level: st.level || (i + 1), img: st.img }));
+  document.getElementById('archDetailStages').innerHTML = cpgGdStages.map((st, idx) =>
+    `<button type="button" class="cpg-gd-stage-btn" onclick="cpgSelectGdStage(${idx})"><img src="${st.img}" loading="lazy"><span>第${st.level}级</span></button>`
+  ).join('');
   const commMap = CPG_CLASS_EXT.community_map || {};
-  const cur = commMap[bcode] || {};
+  const cur = commMap[b.code] || {};
   const stuOpts = ['<option value="0">— 暂不指定小店长 —</option>'].concat(
     CPG_STU_META.map(s => `<option value="${s.id}" ${Number(cur.manager_student_id)===s.id?'selected':''}>${s.name}（${s.points}分）</option>`)
   ).join('');
-  const stages = [
-    ['Lv.1 奠基筹备', '班级累计 50 积分开启地基建设'],
-    ['Lv.2 温馨雏形', '班级累计 150 积分完成主体搭建'],
-    ['Lv.3 正式营业', '班级累计 300 积分点亮社区招牌'],
-    ['Lv.4 繁荣升级', '班级累计 600 积分解锁节日装饰'],
-    ['Lv.5 明星地标', '班级累计 1000 积分成为社区荣耀地标']
-  ];
-  document.getElementById('archDetailBody').innerHTML =
-    `<div class="text-center mb-3"><img src="${imgUrl}" alt="${name}" style="max-height:150px;object-fit:contain"></div>` +
-    `<div class="p-3 rounded-4 mb-3 d-flex flex-wrap align-items-center gap-2" style="background:#fff7ed;border:1px solid #fed7aa">
-      <span class="fw-bold small">🏪 任命小店长并开业：</span>
-      <select class="form-select form-select-sm" id="commMgrSelect" style="max-width:220px">${stuOpts}</select>
-      <button type="button" class="btn btn-sm btn-warning rounded-pill px-3 fw-bold ms-auto" onclick="cpgSaveCommunityBuilding('${bcode}')">✨ 保存开业与店长</button>
-    </div>` +
-    '<div class="row g-2">' + stages.map(st =>
-      `<div class="col-12 col-md-6"><div class="p-3 rounded-4 d-flex align-items-center gap-3" style="background:#fdfbf7;border:1px solid #efe4d2">
-        <div style="width:44px;height:44px;border-radius:12px;background:#fff;border:1px solid #efe4d2;display:grid;place-items:center;overflow:hidden;flex-shrink:0"><img src="${imgUrl}" style="width:36px;height:36px;object-fit:contain"></div>
-        <div><div class="fw-bold small" style="color:${color}">${st[0]}</div><div class="small text-secondary">${st[1]}</div></div>
-      </div></div>`
-    ).join('') + '</div>';
+  document.getElementById('archDetailExtra').innerHTML =
+    `<div class="p-2 px-3 rounded-4 d-flex flex-wrap align-items-center gap-2" style="background:#fff7ed;border:1px solid #fed7aa">
+      <span class="fw-bold small">🏪 任命小店长：</span>
+      <select class="form-select form-select-sm flex-grow-1" id="commMgrSelect" style="max-width:180px">${stuOpts}</select>
+      <button type="button" class="btn btn-sm btn-warning rounded-pill px-3 fw-bold" onclick="cpgSaveCommunityBuilding('${b.code}')">✨ 开业并保存</button>
+    </div>`;
+  cpgSelectGdStage(0);
   cpgOpenModal('modalArchiveDetail');
 }
 function cpgSaveCommunityBuilding(bcode) {
