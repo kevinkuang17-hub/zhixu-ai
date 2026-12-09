@@ -1555,6 +1555,9 @@ class ZhixuEmailLog(db.Model):
 class ZhixuVoiceChatMessage(db.Model):
     """Doubao-style AI voice & text learning companion messages, isolated per user."""
     __tablename__ = 'zhixu_voice_chat_message'
+    __table_args__ = (
+        db.Index('ix_voice_chat_owner_mode_id', 'owner_id', 'mode', 'id'),
+    )
     id = db.Column(db.Integer, primary_key=True)
     owner_id = db.Column(db.Integer, nullable=False, index=True)
     mode = db.Column(db.String(24), default='homework', nullable=False, index=True)

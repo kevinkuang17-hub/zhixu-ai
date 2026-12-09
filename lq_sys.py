@@ -8702,9 +8702,9 @@ def sys_settings():
             A.set_setting('crm_key', request.form.get('crm_key').strip())
         A.set_setting('lq_server_move', '1' if request.form.get('lq_server_move') else '0')
 
-        # SMTP 邮箱配置
-        A.set_setting('smtp_enabled', '1' if request.form.get('smtp_enabled') else '0')
+        # SMTP 邮箱配置（仅当表单明确包含 smtp_host 时才覆盖，避免系统设置页保存误清空）
         if 'smtp_host' in request.form:
+            A.set_setting('smtp_enabled', '1' if request.form.get('smtp_enabled') else '0')
             smtp_host = (request.form.get('smtp_host') or '').strip()
             if smtp_host and re.search(r'\s', smtp_host):
                 flash('SMTP 服务器地址不能包含空格', 'danger')

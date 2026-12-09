@@ -3,136 +3,294 @@
 {% block page_title %}知序小豆 · AI 语音助手{% endblock %}
 {% block content %}
 <style>
-.db-shell{max-width:980px;margin:0 auto;height:calc(100vh - 96px);min-height:560px;background:#fff;border:1px solid #e7e0d6;border-radius:24px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 12px 36px rgba(37,99,235,.07)}
-.db-head{display:flex;align-items:center;justify-content:space-between;padding:14px 20px;border-bottom:1px solid #f1ece4;background:linear-gradient(120deg,#f8fbff,#fffdf9);gap:10px;flex-wrap:wrap}
-.db-brand{display:flex;align-items:center;gap:12px}
-.db-orb{width:44px;height:44px;border-radius:50%;background:radial-gradient(circle at 30% 30%,#60a5fa,#2563eb 58%,#7c3aed);color:#fff;display:grid;place-items:center;font-size:21px;box-shadow:0 6px 18px rgba(37,99,235,.32);transition:transform .2s}
-.db-orb.pulse{animation:dbPulse 1.2s infinite ease-in-out}
-@keyframes dbPulse{0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(59,130,246,.45)}50%{transform:scale(1.08);box-shadow:0 0 0 14px rgba(59,130,246,0)}}
-.db-modes{display:flex;gap:6px;flex-wrap:wrap}
-.db-mode-btn{border:1px solid #e2e8f0;background:#fff;color:#475569;padding:6px 13px;border-radius:999px;font-size:12.5px;font-weight:700;text-decoration:none;transition:all .14s}
+.db-shell{max-width:1200px;margin:0 auto;height:calc(100vh - 94px);min-height:600px;background:#fff;border:1px solid #e7e0d6;border-radius:24px;display:grid;grid-template-columns:350px 1fr;overflow:hidden;box-shadow:0 14px 40px rgba(37,99,235,.08)}
+@media(max-width:900px){.db-shell{grid-template-columns:1fr;height:auto}}
+
+/* Left Live Avatar Stage */
+.db-stage{display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:20px 18px 16px;background:radial-gradient(circle at 50% 28%,#eef6ff 0%,#fff8f1 62%,#fef3e7 100%);border-right:1px solid #f0e9df;position:relative;overflow:hidden;transition:background .5s ease}
+.db-stage.mood-happy{background:radial-gradient(circle at 50% 28%,#fff1f2 0%,#fffbeb 62%,#fef3c7 100%)}
+.db-stage.mood-explain{background:radial-gradient(circle at 50% 28%,#eff6ff 0%,#f0f9ff 62%,#e0f2fe 100%)}
+.db-stage.mood-encourage{background:radial-gradient(circle at 50% 28%,#fff7ed 0%,#fdf2f8 62%,#fce7f3 100%)}
+.db-stage.mood-surprise{background:radial-gradient(circle at 50% 28%,#f5f3ff 0%,#ede9fe 62%,#fae8ff 100%)}
+.db-stage.mood-listening{background:radial-gradient(circle at 50% 28%,#ecfdf5 0%,#d1fae5 65%,#e0f2fe 100%)}
+.db-stage.mood-thinking{background:radial-gradient(circle at 50% 28%,#eef2ff 0%,#e0e7ff 65%,#f5f3ff 100%)}
+
+.db-stage-top{width:100%;display:flex;justify-content:space-between;align-items:center;z-index:2}
+.db-mood-pill{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;background:rgba(255,255,255,.88);border:1px solid rgba(148,163,184,.25);font-size:12px;font-weight:800;color:#1e293b;box-shadow:0 2px 8px rgba(0,0,0,.04)}
+.db-avatar-name{font-size:12px;font-weight:800;color:#64748b}
+
+.db-char-wrap{position:relative;width:236px;height:236px;display:grid;place-items:center;margin:8px 0}
+.db-halo{position:absolute;inset:14px;border-radius:50%;background:radial-gradient(circle,rgba(59,130,246,.22),rgba(139,92,246,.08) 60%,transparent 75%);transition:transform .3s,opacity .3s}
+.db-stage.is-speaking .db-halo,.db-stage.mood-listening .db-halo{animation:dbHaloPulse 1.1s infinite ease-in-out}
+@keyframes dbHaloPulse{0%,100%{transform:scale(.96);opacity:.65}50%{transform:scale(1.14);opacity:1}}
+
+.db-char-img{position:relative;z-index:2;width:206px;height:206px;object-fit:contain;filter:drop-shadow(0 16px 22px rgba(15,23,42,.15));transform-origin:50% 82%;animation:dbIdle 3.2s infinite ease-in-out;transition:transform .25s}
+@keyframes dbIdle{0%,100%{transform:translateY(0) scaleY(1) rotate(0deg)}50%{transform:translateY(-6px) scaleY(1.02) rotate(1deg)}}
+.db-stage.mood-listening .db-char-img{animation:dbListen 1.4s infinite ease-in-out}
+@keyframes dbListen{0%,100%{transform:scale(1.04) rotate(-3deg)}50%{transform:scale(1.07) rotate(3deg)}}
+.db-stage.mood-thinking .db-char-img{animation:dbThink 1.8s infinite ease-in-out}
+@keyframes dbThink{0%,100%{transform:rotate(-5deg) translateY(0)}50%{transform:rotate(5deg) translateY(-5px)}}
+.db-stage.is-speaking.mood-happy .db-char-img{animation:dbSpeakHappy .52s infinite ease-in-out}
+@keyframes dbSpeakHappy{0%,100%{transform:translateY(0) scale(1,1) rotate(-2deg)}50%{transform:translateY(-13px) scale(1.04,0.97) rotate(3deg)}}
+.db-stage.is-speaking.mood-explain .db-char-img{animation:dbSpeakExplain .68s infinite ease-in-out}
+@keyframes dbSpeakExplain{0%,100%{transform:translateY(0) rotate(0deg) scale(1)}35%{transform:translateY(-5px) rotate(-2.5deg) scale(1.02)}70%{transform:translateY(-3px) rotate(2.5deg) scale(1.01)}}
+.db-stage.is-speaking.mood-encourage .db-char-img{animation:dbSpeakWarm .9s infinite ease-in-out}
+@keyframes dbSpeakWarm{0%,100%{transform:rotate(-4deg) translateY(0)}50%{transform:rotate(4deg) translateY(-6px)}}
+.db-stage.is-speaking.mood-surprise .db-char-img{animation:dbSpeakPop .48s infinite ease-in-out}
+@keyframes dbSpeakPop{0%,100%{transform:scale(1)}50%{transform:scale(1.09) translateY(-10px)}}
+
+.db-fx-layer{position:absolute;inset:0;pointer-events:none;z-index:3}
+.db-fx-item{position:absolute;font-size:22px;animation:dbFloatUp 1.5s ease-out forwards}
+@keyframes dbFloatUp{0%{opacity:0;transform:translateY(12px) scale(.6)}25%{opacity:1}100%{opacity:0;transform:translateY(-48px) scale(1.25)}}
+
+/* Voice Equalizer & Live Caption */
+.db-eq{display:flex;align-items:center;justify-content:center;gap:5px;height:28px;margin-bottom:6px}
+.db-eq span{width:5px;height:6px;border-radius:99px;background:linear-gradient(180deg,#3b82f6,#8b5cf6);transition:height .12s}
+.db-stage.is-speaking .db-eq span,.db-stage.mood-listening .db-eq span{animation:dbWave .65s infinite ease-in-out}
+.db-eq span:nth-child(2){animation-delay:.08s}.db-eq span:nth-child(3){animation-delay:.16s}.db-eq span:nth-child(4){animation-delay:.24s}.db-eq span:nth-child(5){animation-delay:.32s}.db-eq span:nth-child(6){animation-delay:.24s}.db-eq span:nth-child(7){animation-delay:.16s}.db-eq span:nth-child(8){animation-delay:.08s}
+@keyframes dbWave{0%,100%{height:6px}50%{height:26px}}
+
+.db-caption{width:100%;min-height:44px;background:rgba(255,255,255,.86);border:1px solid rgba(148,163,184,.22);border-radius:14px;padding:8px 12px;font-size:12.5px;line-height:1.5;color:#334155;text-align:center;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
+/* Avatar Switcher */
+.db-picker{width:100%;margin-top:12px;padding-top:12px;border-top:1px dashed rgba(148,163,184,.3)}
+.db-picker-title{font-size:11.5px;font-weight:800;color:#64748b;margin-bottom:8px;display:flex;justify-content:space-between}
+.db-picker-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.db-av-opt{border:2px solid transparent;background:rgba(255,255,255,.85);border-radius:12px;padding:4px 2px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;transition:all .15s}
+.db-av-opt:hover{transform:translateY(-2px);border-color:#93c5fd}
+.db-av-opt.active{border-color:#2563eb;background:#eff6ff;box-shadow:0 4px 10px rgba(37,99,235,.18)}
+.db-av-opt img{width:34px;height:34px;object-fit:contain}
+.db-av-opt span{font-size:10px;font-weight:700;color:#334155;white-space:nowrap}
+
+/* Right Chat Area */
+.db-right{display:flex;flex-direction:column;min-width:0;min-height:0}
+.db-head{display:flex;align-items:center;justify-content:space-between;padding:12px 18px;border-bottom:1px solid #f1ece4;background:#fff;gap:8px;flex-wrap:wrap}
+.db-modes{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.db-mode-btn{border:1px solid #e2e8f0;background:#fff;color:#475569;padding:6px 12px;border-radius:999px;font-size:12.5px;font-weight:700;text-decoration:none}
 .db-mode-btn.active{background:#2563eb;border-color:#2563eb;color:#fff}
-.db-chat{flex:1;overflow-y:auto;padding:20px 22px;background:#fafbfe;display:flex;flex-direction:column;gap:14px}
-.db-msg{display:flex;gap:10px;max-width:84%}
+.db-call-btn{border:none;background:linear-gradient(135deg,#10b981,#059669);color:#fff;padding:7px 14px;border-radius:999px;font-size:12.5px;font-weight:800;cursor:pointer}
+.db-call-btn.on{background:linear-gradient(135deg,#ef4444,#dc2626)}
+.db-call-banner{display:none;align-items:center;justify-content:center;gap:12px;padding:10px;background:linear-gradient(135deg,#eff6ff,#f5f3ff);border-bottom:1px solid #dbeafe;font-size:13px;font-weight:800;color:#1e40af}
+.db-call-banner.show{display:flex}
+
+.db-chat{flex:1;overflow-y:auto;padding:18px 20px;background:#fafbfe;display:flex;flex-direction:column;gap:14px}
+.db-msg{display:flex;gap:10px;max-width:86%}
 .db-msg.user{align-self:flex-end;flex-direction:row-reverse}
 .db-msg.assistant{align-self:flex-start}
-.db-av{width:34px;height:34px;border-radius:50%;flex-shrink:0;display:grid;place-items:center;font-size:16px;font-weight:800}
-.db-msg.assistant .db-av{background:linear-gradient(135deg,#3b82f6,#7c3aed);color:#fff}
+.db-av{width:34px;height:34px;border-radius:50%;flex-shrink:0;display:grid;place-items:center;font-size:15px;font-weight:800;overflow:hidden}
+.db-msg.assistant .db-av{background:#eff6ff;border:1px solid #bfdbfe}
+.db-msg.assistant .db-av img{width:100%;height:100%;object-fit:contain}
 .db-msg.user .db-av{background:#fde68a;color:#92400e}
-.db-bubble{padding:12px 15px;border-radius:18px;font-size:14.5px;line-height:1.7;white-space:pre-wrap;word-break:break-word}
-.db-msg.assistant .db-bubble{background:#fff;border:1px solid #e7edf6;color:#1e293b;border-top-left-radius:6px;box-shadow:0 2px 8px rgba(15,23,42,.04)}
+.db-bubble{padding:11px 15px;border-radius:18px;font-size:14px;line-height:1.7;white-space:pre-wrap;word-break:break-word}
+.db-msg.assistant .db-bubble{background:#fff;border:1px solid #e7edf6;color:#1e293b;border-top-left-radius:6px}
 .db-msg.user .db-bubble{background:linear-gradient(135deg,#2563eb,#4f46e5);color:#fff;border-top-right-radius:6px}
-.db-msg-tools{margin-top:5px;display:flex;gap:8px;font-size:11.5px;color:#94a3b8}
+.db-msg-tools{margin-top:4px;display:flex;gap:8px;font-size:11.5px;color:#94a3b8}
 .db-msg-tools button{border:none;background:transparent;color:#3b82f6;font-size:11.5px;font-weight:700;cursor:pointer;padding:0}
-.db-chips{display:flex;gap:8px;flex-wrap:wrap;padding:10px 20px 4px;background:#fff;border-top:1px solid #f1ece4}
-.db-chip{border:1px solid #dbeafe;background:#eff6ff;color:#1d4ed8;padding:5px 12px;border-radius:999px;font-size:12px;font-weight:700;cursor:pointer}
-.db-chip:hover{background:#dbeafe}
-.db-foot{padding:12px 18px 16px;background:#fff;display:flex;align-items:center;gap:10px}
-.db-input{flex:1;border:1.5px solid #dbe2ee;border-radius:999px;padding:11px 18px;font-size:14px;outline:none}
-.db-input:focus{border-color:#3b82f6;box-shadow:0 0 0 3px rgba(59,130,246,.12)}
-.db-mic-btn{width:44px;height:44px;border-radius:50%;border:none;background:#eff6ff;color:#2563eb;font-size:19px;cursor:pointer;display:grid;place-items:center;flex-shrink:0;transition:all .15s}
-.db-mic-btn.listening{background:#ef4444;color:#fff;animation:dbPulse 1s infinite}
-.db-call-btn{border:none;background:linear-gradient(135deg,#10b981,#059669);color:#fff;padding:8px 15px;border-radius:999px;font-size:12.5px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:5px}
-.db-call-btn.on{background:linear-gradient(135deg,#ef4444,#dc2626)}
-.db-send-btn{border:none;background:linear-gradient(135deg,#2563eb,#4f46e5);color:#fff;padding:10px 22px;border-radius:999px;font-size:14px;font-weight:800;cursor:pointer;flex-shrink:0}
-.db-call-banner{display:none;align-items:center;justify-content:center;gap:14px;padding:14px;background:linear-gradient(135deg,#eff6ff,#f5f3ff);border-bottom:1px solid #dbeafe;font-size:14px;font-weight:800;color:#1e40af}
-.db-call-banner.show{display:flex}
+.db-chips{display:flex;gap:7px;flex-wrap:wrap;padding:9px 18px 4px;background:#fff;border-top:1px solid #f1ece4}
+.db-chip{border:1px solid #dbeafe;background:#eff6ff;color:#1d4ed8;padding:4px 11px;border-radius:999px;font-size:12px;font-weight:700;cursor:pointer}
+.db-foot{padding:10px 16px 14px;background:#fff;display:flex;align-items:center;gap:9px}
+.db-input{flex:1;border:1.5px solid #dbe2ee;border-radius:999px;padding:10px 16px;font-size:14px;outline:none}
+.db-input:focus{border-color:#3b82f6}
+.db-mic-btn{width:42px;height:42px;border-radius:50%;border:none;background:#eff6ff;color:#2563eb;font-size:18px;cursor:pointer;flex-shrink:0}
+.db-mic-btn.listening{background:#ef4444;color:#fff}
+.db-send-btn{border:none;background:linear-gradient(135deg,#2563eb,#4f46e5);color:#fff;padding:10px 20px;border-radius:999px;font-size:14px;font-weight:800;cursor:pointer;flex-shrink:0}
 </style>
 
 <div class="db-shell">
-  <div class="db-head">
-    <div class="db-brand">
-      <div class="db-orb" id="dbOrb">🎙</div>
-      <div>
-        <div style="font-size:16px;font-weight:900;color:#0f172a">知序小豆 · AI 语音学习伙伴</div>
-        <div style="font-size:12px;color:#64748b">像豆包一样自由聊天、实时语音通话、启发式辅导作业</div>
+  <!-- Left Live Animated Character Stage -->
+  <aside class="db-stage mood-explain" id="dbStage">
+    <div class="db-stage-top">
+      <span class="db-mood-pill" id="dbMoodPill">😊 在线陪伴中</span>
+      <span class="db-avatar-name" id="dbCharRole">元气兔兔学伴</span>
+    </div>
+
+    <div class="db-char-wrap">
+      <div class="db-halo"></div>
+      <img id="dbCharImg" class="db-char-img" src="/static/pets/angora/lv4.webp?v=20261209" alt="知序小豆形象">
+      <div class="db-fx-layer" id="dbFxLayer"></div>
+    </div>
+
+    <div style="width:100%">
+      <div class="db-eq" id="dbEq">
+        <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+      </div>
+      <div class="db-caption" id="dbCaption">嗨！我是知序小豆，点下方随时切换可爱形象，开口就能和我语音聊作业、练口语～</div>
+    </div>
+
+    <div class="db-picker">
+      <div class="db-picker-title"><span>✨ 切换伙伴形象（6 款预设）</span><span>说话自动做动作</span></div>
+      <div class="db-picker-grid" id="dbPickerGrid"></div>
+    </div>
+  </aside>
+
+  <!-- Right Conversation Panel -->
+  <section class="db-right">
+    <div class="db-head">
+      <div class="db-modes">
+        <a class="db-mode-btn {% if mode=='homework' %}active{% endif %}" href="{{ url_for('zhixu_ai_assistant', mode='homework') }}">📚 辅导作业</a>
+        <a class="db-mode-btn {% if mode=='chat' %}active{% endif %}" href="{{ url_for('zhixu_ai_assistant', mode='chat') }}">💬 暖心聊天</a>
+        <a class="db-mode-btn {% if mode=='teacher' %}active{% endif %}" href="{{ url_for('zhixu_ai_assistant', mode='teacher') }}">👩‍🏫 办公助手</a>
+      </div>
+      <div class="d-flex gap-2 align-items-center">
+        <button type="button" class="db-call-btn" id="dbCallBtn" onclick="dbToggleCall()">📞 实时语音通话</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill" onclick="dbClear()">🗑 清空</button>
       </div>
     </div>
-    <div class="db-modes">
-      <a class="db-mode-btn {% if mode=='homework' %}active{% endif %}" href="{{ url_for('zhixu_ai_assistant', mode='homework') }}">📚 辅导作业</a>
-      <a class="db-mode-btn {% if mode=='chat' %}active{% endif %}" href="{{ url_for('zhixu_ai_assistant', mode='chat') }}">💬 暖心聊天</a>
-      <a class="db-mode-btn {% if mode=='teacher' %}active{% endif %}" href="{{ url_for('zhixu_ai_assistant', mode='teacher') }}">👩‍🏫 办公助手</a>
-      <button type="button" class="db-call-btn" id="dbCallBtn" onclick="dbToggleCall()">📞 实时语音通话</button>
-      <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill" onclick="dbClear()">🗑 清空</button>
-    </div>
-  </div>
 
-  <div class="db-call-banner" id="dbCallBanner">
-    <span>🟢 实时语音通话中 — 直接开口说话即可，小豆听完会自动语音回答你</span>
-    <button type="button" class="btn btn-danger btn-sm rounded-pill px-3" onclick="dbToggleCall()">挂断通话</button>
-  </div>
-
-  <div class="db-chat" id="dbChat">
-    {% if not history %}
-    <div class="db-msg assistant">
-      <div class="db-av">豆</div>
-      <div>
-        <div class="db-bubble">嗨！我是你的 AI 学习好伙伴「知序小豆」✨
-你可以直接打字，或者点右上角「📞 实时语音通话」和我语音聊作业、练英语口语、讲科普故事！</div>
-      </div>
+    <div class="db-call-banner" id="dbCallBanner">
+      <span>🟢 实时语音通话中 — 直接开口说话，形象会实时倾听并带动作语音回复</span>
+      <button type="button" class="btn btn-danger btn-sm rounded-pill px-3" onclick="dbToggleCall()">挂断</button>
     </div>
-    {% endif %}
-    {% for m in history %}
-    <div class="db-msg {{ m.role }}">
-      <div class="db-av">{{ '我' if m.role=='user' else '豆' }}</div>
-      <div>
-        <div class="db-bubble">{{ m.content }}</div>
-        {% if m.role == 'assistant' %}
-        <div class="db-msg-tools">
-          <span>{{ m.created_at }}</span>
-          <button type="button" onclick="dbSpeak(this.closest('.db-msg').querySelector('.db-bubble').textContent)">🔊 朗读</button>
+
+    <div class="db-chat" id="dbChat">
+      {% if not history %}
+      <div class="db-msg assistant">
+        <div class="db-av"><img class="db-mini-av" src="/static/pets/angora/lv4.webp?v=20261209" alt=""></div>
+        <div>
+          <div class="db-bubble">嗨！我是你的 AI 学习好伙伴「知序小豆」✨
+你可以直接打字，或者点右上角「📞 实时语音通话」和我面对面语音聊作业、练英语口语、讲科普故事！</div>
         </div>
-        {% endif %}
       </div>
+      {% endif %}
+      {% for m in history %}
+      <div class="db-msg {{ m.role }}">
+        <div class="db-av">{% if m.role=='user' %}我{% else %}<img class="db-mini-av" src="/static/pets/angora/lv4.webp?v=20261209" alt="">{% endif %}</div>
+        <div>
+          <div class="db-bubble">{{ m.content }}</div>
+          {% if m.role == 'assistant' %}
+          <div class="db-msg-tools">
+            <span>{{ m.created_at }}</span>
+            <button type="button" onclick="dbSpeak(this.closest('.db-msg').querySelector('.db-bubble').textContent)">🔊 朗读</button>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+      {% endfor %}
     </div>
-    {% endfor %}
-  </div>
 
-  <div class="db-chips">
-    <button type="button" class="db-chip" onclick="dbQuick('鸡兔同笼问题怎么理解最简单？请一步步教我')">🧮 辅导数学题</button>
-    <button type="button" class="db-chip" onclick="dbQuick('帮我用简单的英语对话练习，先问我一个问题吧')">🔤 英语口语陪练</button>
-    <button type="button" class="db-chip" onclick="dbQuick('写一篇关于秋天校园的作文，先给我 3 个好开头')">✍️ 作文灵感指导</button>
-    <button type="button" class="db-chip" onclick="dbQuick('为什么天空是蓝色的？用小朋友能听懂的话讲讲')">🌍 趣味科普聊天</button>
-    <label class="ms-auto small fw-bold text-secondary d-flex align-items-center gap-1">
-      <input type="checkbox" id="dbAutoSpeak" checked> 🔊 自动语音播报
-    </label>
-  </div>
+    <div class="db-chips">
+      <button type="button" class="db-chip" onclick="dbQuick('鸡兔同笼问题怎么理解最简单？请一步步教我')">🧮 辅导数学题</button>
+      <button type="button" class="db-chip" onclick="dbQuick('帮我用简单的英语对话练习，先问我一个问题吧')">🔤 英语口语陪练</button>
+      <button type="button" class="db-chip" onclick="dbQuick('写一篇关于秋天校园的作文，先给我 3 个好开头')">✍️ 作文灵感指导</button>
+      <button type="button" class="db-chip" onclick="dbQuick('为什么天空是蓝色的？用小朋友能听懂的话讲讲')">🌍 趣味科普聊天</button>
+      <label class="ms-auto small fw-bold text-secondary d-flex align-items-center gap-1">
+        <input type="checkbox" id="dbAutoSpeak" checked> 🔊 自动语音播报
+      </label>
+    </div>
 
-  <div class="db-foot">
-    <button type="button" class="db-mic-btn" id="dbMicBtn" title="点击开始语音说话" onclick="dbToggleMic()">🎙</button>
-    <input id="dbInput" class="db-input" type="text" placeholder="输入作业题目、聊天内容，或点左侧麦克风直接说话…" onkeydown="if(event.key==='Enter')dbSend()">
-    <button type="button" class="db-send-btn" id="dbSendBtn" onclick="dbSend()">发送</button>
-  </div>
+    <div class="db-foot">
+      <button type="button" class="db-mic-btn" id="dbMicBtn" title="点击开始语音说话" onclick="dbToggleMic()">🎙</button>
+      <input id="dbInput" class="db-input" type="text" placeholder="输入作业题目、聊天内容，或点左侧麦克风直接说话…" onkeydown="if(event.key==='Enter')dbSend()">
+      <button type="button" class="db-send-btn" id="dbSendBtn" onclick="dbSend()">发送</button>
+    </div>
+  </section>
 </div>
 
 <script>
 const DB_MODE = {{ mode|tojson }};
-let dbCallMode = false;
-let dbRec = null;
-let dbListening = false;
+const DB_AVATARS = [
+  {id:'rabbit', name:'小豆兔', role:'元气兔兔学伴', img:'/static/pets/angora/lv4.webp?v=20261209', pitch:1.15, rate:1.03, hello:'你好呀！我是元气小豆兔，今天一起开心写作业吧！'},
+  {id:'cat', name:'软萌橘', role:'暖心学伴猫', img:'/static/pets/orange/lv4.webp?v=20261209', pitch:1.08, rate:0.98, hello:'喵呜～我是暖心橘宝，有不会的题随时问我哦！'},
+  {id:'panda', name:'小熊猫', role:'百科小博士', img:'/static/pets/redpanda/lv4.webp?v=20261209', pitch:1.04, rate:1.0, hello:'哈喽！我是百科小熊猫，十万个为什么我都知道！'},
+  {id:'corgi', name:'旺仔基', role:'英语口语官', img:'/static/pets/corgi/lv4.webp?v=20261209', pitch:1.1, rate:1.02, hello:'Hi! 我是柯基旺仔，快来和我练习英语口语吧！'},
+  {id:'qilin', name:'小麒麟', role:'诗词国风官', img:'/static/pets/pixiu/lv4.webp?v=20261209', pitch:0.98, rate:0.96, hello:'你好！我是国风小麒麟，古诗作文我最拿手啦！'},
+  {id:'duck', name:'可达鸭', role:'数学思维官', img:'/static/pets/duck/lv4.webp?v=20261209', pitch:1.18, rate:1.04, hello:'嘎嘎！我是数学可达鸭，一步步带你攻克难题！'},
+];
+
+let dbCurrentAvatar = DB_AVATARS[0];
+let dbCallMode = false, dbRec = null, dbListening = false, dbFxTimer = null;
 
 function dbCsrf(){
   const m = document.querySelector('meta[name="csrf-token"]');
   return m ? m.getAttribute('content') : '';
 }
-function dbScroll(){
-  const c = document.getElementById('dbChat');
-  c.scrollTop = c.scrollHeight;
+function dbScroll(){ const c = document.getElementById('dbChat'); c.scrollTop = c.scrollHeight; }
+
+function dbInitAvatars(){
+  const saved = localStorage.getItem('zhixu_doubao_avatar');
+  const found = DB_AVATARS.find(a => a.id === saved);
+  if(found) dbCurrentAvatar = found;
+  const grid = document.getElementById('dbPickerGrid');
+  grid.innerHTML = DB_AVATARS.map(a => `
+    <button type="button" class="db-av-opt ${a.id===dbCurrentAvatar.id?'active':''}" data-id="${a.id}" onclick="dbSelectAvatar('${a.id}', true)">
+      <img src="${a.img}" alt="${a.name}">
+      <span>${a.name}</span>
+    </button>`).join('');
+  dbApplyAvatarVisual();
 }
-dbScroll();
+
+function dbApplyAvatarVisual(){
+  document.getElementById('dbCharImg').src = dbCurrentAvatar.img;
+  document.getElementById('dbCharRole').textContent = dbCurrentAvatar.role;
+  document.querySelectorAll('.db-mini-av').forEach(im => { im.src = dbCurrentAvatar.img; });
+  document.querySelectorAll('.db-av-opt').forEach(b => b.classList.toggle('active', b.dataset.id === dbCurrentAvatar.id));
+}
+
+function dbSelectAvatar(id, greet){
+  const found = DB_AVATARS.find(a => a.id === id);
+  if(!found) return;
+  dbCurrentAvatar = found;
+  localStorage.setItem('zhixu_doubao_avatar', found.id);
+  dbApplyAvatarVisual();
+  if(greet){
+    dbSpawnFx(['✨','💖','🌟']);
+    dbSpeak(found.hello);
+  }
+}
+
+function dbDetectMood(text){
+  const s = String(text || '');
+  if(/太棒|真厉害|加油|恭喜|哈哈|嘻嘻|开心|好极了|✨|🎉|❤/.test(s)) return {mood:'happy', label:'🥰 开心夸奖中', fx:['✨','💖','⭐']};
+  if(/没关系|别着急|慢慢来|不要紧|鼓励|抱抱|加油哦/.test(s)) return {mood:'encourage', label:'💛 温柔鼓励中', fx:['💛','🌸','🌈']};
+  if(/哇|居然|原来如此|神奇|太有趣|！/.test(s)) return {mood:'surprise', label:'🤩 惊喜分享中', fx:['🌟','❗','✨']};
+  return {mood:'explain', label:'📖 认真讲解中', fx:['💡','✨','🎵']};
+}
+
+function dbSetStageState(mood, label, speaking){
+  const st = document.getElementById('dbStage');
+  st.className = 'db-stage mood-' + mood + (speaking ? ' is-speaking' : '');
+  document.getElementById('dbMoodPill').textContent = label;
+}
+
+function dbSpawnFx(icons){
+  const layer = document.getElementById('dbFxLayer');
+  const ico = icons[Math.floor(Math.random() * icons.length)];
+  const sp = document.createElement('span');
+  sp.className = 'db-fx-item';
+  sp.textContent = ico;
+  sp.style.left = (20 + Math.random() * 60) + '%';
+  sp.style.top = (25 + Math.random() * 35) + '%';
+  layer.appendChild(sp);
+  setTimeout(() => sp.remove(), 1500);
+}
 
 function dbSpeak(text, onEnd){
   try{
     if(!('speechSynthesis' in window)){ if(onEnd) onEnd(); return; }
     window.speechSynthesis.cancel();
+    if(dbFxTimer){ clearInterval(dbFxTimer); dbFxTimer = null; }
     const clean = String(text || '').replace(/[*#`>_~]/g, '');
+    const m = dbDetectMood(clean);
+    dbSetStageState(m.mood, m.label, true);
+    document.getElementById('dbCaption').textContent = clean.slice(0, 90);
+    dbSpawnFx(m.fx);
+    dbFxTimer = setInterval(() => dbSpawnFx(m.fx), 1100);
+
     const u = new SpeechSynthesisUtterance(clean);
-    u.lang = 'zh-CN';
-    u.rate = 1.02;
-    const orb = document.getElementById('dbOrb');
-    orb.classList.add('pulse');
-    u.onend = () => { orb.classList.remove('pulse'); if(onEnd) onEnd(); };
-    u.onerror = () => { orb.classList.remove('pulse'); if(onEnd) onEnd(); };
+    const engRatio = (clean.match(/[A-Za-z]/g) || []).length / Math.max(1, clean.length);
+    u.lang = engRatio > 0.55 ? 'en-US' : 'zh-CN';
+    u.pitch = dbCurrentAvatar.pitch || 1.08;
+    u.rate = dbCurrentAvatar.rate || 1.02;
+    u.onend = () => {
+      if(dbFxTimer){ clearInterval(dbFxTimer); dbFxTimer = null; }
+      dbSetStageState('explain', '😊 在线陪伴中', false);
+      if(onEnd) onEnd();
+    };
+    u.onerror = () => {
+      if(dbFxTimer){ clearInterval(dbFxTimer); dbFxTimer = null; }
+      dbSetStageState('explain', '😊 在线陪伴中', false);
+      if(onEnd) onEnd();
+    };
     window.speechSynthesis.speak(u);
   }catch(e){ if(onEnd) onEnd(); }
 }
@@ -143,7 +301,8 @@ function dbAppend(role, text, timeStr){
   div.className = 'db-msg ' + role;
   const av = document.createElement('div');
   av.className = 'db-av';
-  av.textContent = role === 'user' ? '我' : '豆';
+  if(role === 'user'){ av.textContent = '我'; }
+  else { av.innerHTML = `<img class="db-mini-av" src="${dbCurrentAvatar.img}" alt="">`; }
   const wrap = document.createElement('div');
   const bub = document.createElement('div');
   bub.className = 'db-bubble';
@@ -164,10 +323,7 @@ function dbAppend(role, text, timeStr){
   return bub;
 }
 
-function dbQuick(t){
-  document.getElementById('dbInput').value = t;
-  dbSend();
-}
+function dbQuick(t){ document.getElementById('dbInput').value = t; dbSend(); }
 
 async function dbSend(overrideText){
   const inp = document.getElementById('dbInput');
@@ -176,6 +332,9 @@ async function dbSend(overrideText){
   inp.value = '';
   dbAppend('user', text);
   const thinking = dbAppend('assistant', '思考中…');
+  dbSetStageState('thinking', '💭 正在认真思考…', false);
+  dbSpawnFx(['💡','❓']);
+  document.getElementById('dbCaption').textContent = '让我想一想怎么给你讲得最清楚…';
   document.getElementById('dbSendBtn').disabled = true;
   try{
     const resp = await fetch('/api/zhixu/ai-assistant/chat', {
@@ -186,18 +345,22 @@ async function dbSend(overrideText){
     const d = await resp.json();
     if(!d.ok){
       thinking.textContent = '⚠ ' + (d.error || '暂时无法回复');
+      dbSetStageState('explain', '😊 在线陪伴中', false);
       return;
     }
     thinking.textContent = d.reply;
     dbScroll();
     const shouldSpeak = dbCallMode || document.getElementById('dbAutoSpeak').checked;
     if(shouldSpeak){
-      dbSpeak(d.reply, () => {
-        if(dbCallMode) dbStartListen();
-      });
+      dbSpeak(d.reply, () => { if(dbCallMode) dbStartListen(); });
+    }else{
+      const m = dbDetectMood(d.reply);
+      dbSetStageState(m.mood, m.label, false);
+      document.getElementById('dbCaption').textContent = d.reply.slice(0, 90);
     }
   }catch(e){
     thinking.textContent = '⚠ 网络异常，请稍后再试';
+    dbSetStageState('explain', '😊 在线陪伴中', false);
   }finally{
     document.getElementById('dbSendBtn').disabled = false;
   }
@@ -215,10 +378,10 @@ function dbStartListen(){
   dbRec = new SR();
   dbRec.lang = 'zh-CN';
   dbRec.interimResults = false;
-  dbRec.maxAlternatives = 1;
   dbListening = true;
   document.getElementById('dbMicBtn').classList.add('listening');
-  document.getElementById('dbOrb').classList.add('pulse');
+  dbSetStageState('listening', '👂 正在认真听你说…', false);
+  document.getElementById('dbCaption').textContent = '我在认真听哦，请直接开口说话～';
   dbRec.onresult = (e) => {
     const transcript = (e.results && e.results[0] && e.results[0][0] && e.results[0][0].transcript) || '';
     dbStopListen();
@@ -233,27 +396,23 @@ function dbStartListen(){
 function dbStopListen(){
   dbListening = false;
   document.getElementById('dbMicBtn').classList.remove('listening');
-  document.getElementById('dbOrb').classList.remove('pulse');
   if(dbRec){ try{ dbRec.stop(); }catch(e){} }
 }
-
-function dbToggleMic(){
-  if(dbListening) dbStopListen();
-  else dbStartListen();
-}
+function dbToggleMic(){ if(dbListening) dbStopListen(); else dbStartListen(); }
 
 function dbToggleCall(){
   dbCallMode = !dbCallMode;
   const btn = document.getElementById('dbCallBtn');
   const ban = document.getElementById('dbCallBanner');
   btn.classList.toggle('on', dbCallMode);
-  btn.textContent = dbCallMode ? '🔴 结束语音通话' : '📞 实时语音通话';
+  btn.textContent = dbCallMode ? '🔴 挂断语音通话' : '📞 实时语音通话';
   ban.classList.toggle('show', dbCallMode);
   if(dbCallMode){
-    dbSpeak('你好呀，我是知序小豆，请直接说话吧！', () => { if(dbCallMode) dbStartListen(); });
+    dbSpeak(dbCurrentAvatar.hello, () => { if(dbCallMode) dbStartListen(); });
   }else{
     dbStopListen();
     try{ window.speechSynthesis.cancel(); }catch(e){}
+    dbSetStageState('explain', '😊 在线陪伴中', false);
   }
 }
 
@@ -265,5 +424,8 @@ async function dbClear(){
   });
   location.reload();
 }
+
+dbInitAvatars();
+dbScroll();
 </script>
 {% endblock %}

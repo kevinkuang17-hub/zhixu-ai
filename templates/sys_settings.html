@@ -4,12 +4,11 @@
 {% block content %}
 <form method="post">
 <div class="row g-3">
-  <div class="col-lg-6"><div class="card"><div class="card-header py-2 fw-semibold">基本</div><div class="card-body">
-    <label class="form-label small">系统名称</label><input name="lq_brand" class="form-control form-control-sm mb-2" value="{{ g_('lq_brand', '家庭答题') }}">
-    <div class="row g-2 mb-2"><div class="col-6"><label class="form-label small">ICP 备案号（登录页最底部显示，点了打开工信部备案查询）</label>
-      <input name="site_icp" class="form-control form-control-sm" value="{{ g_('site_icp') }}" placeholder="如 粤ICP备2026000000号-1"></div>
-      <div class="col-6"><label class="form-label small">版权署名（登录页最底部「© 年份 …」，留空 = 系统名称）</label>
-      <input name="site_copyright" class="form-control form-control-sm" value="{{ g_('site_copyright') }}" placeholder="如 爱客星科技"></div></div>
+  <div class="col-lg-6"><div class="card"><div class="card-header py-2 fw-semibold d-flex justify-content-between align-items-center"><span>基础运行设置</span><a class="btn btn-outline-primary btn-sm py-0 px-2" href="{{ url_for('admin_system_settings') }}">🏷 品牌与备案设置 →</a></div><div class="card-body">
+    <div class="alert alert-light border py-2 px-3 small mb-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <span>当前品牌：<strong>{{ g_('site_name') or g_('lq_brand', '知序 AI') }}</strong> · 备案号：<code>{{ g_('site_icp') or '未配置' }}</code></span>
+      <a class="text-decoration-none fw-bold" href="{{ url_for('admin_system_settings') }}">统一在「品牌与备案设置」修改 →</a>
+    </div>
     <label class="form-label small">界面风格 · 全员默认（后台页面 + 孩子电脑锁屏 + 登录页一起换；家长也可以在右上角调色板给自己单独换）</label>
     <select name="ui_skin" class="form-select form-select-sm mb-2">{% for k, n in UI_SKINS.items() %}<option value="{{ k }}" {{ 'selected' if (skin_global or 'paper') == k }}>{{ n }}</option>{% endfor %}</select>
     <label class="form-label small">对外地址（孩子电脑、iPad 答题链接、分享链接都用它）</label>
@@ -24,34 +23,10 @@
     <input name="crm_key" type="password" class="form-control form-control-sm mb-2" autocomplete="off">
     <div class="small text-secondary">部署时 deploy.sh 会自动填好这两项、并在 CRM 那边登记，一般不用手动改。CRM 用来：一键进入、小程序家长端单元测；本系统用它：提醒进 CRM 提醒中心、微信推送、小程序「家庭打卡」通知、经路由器远程开机。</div>
   </div></div></div>
-  <div class="col-lg-6"><div class="card"><div class="card-header py-2 fw-semibold">邮箱配置（SMTP）</div><div class="card-body">
-    <div class="form-check mb-2">
-      <input class="form-check-input" type="checkbox" name="smtp_enabled" id="smtpEnabled" {% if g_('smtp_enabled', '0') == '1' %}checked{% endif %}>
-      <label class="form-check-label small" for="smtpEnabled">启用系统邮箱发信（用于安全通知、密码重置及系统告警）</label>
-    </div>
-    <div class="row g-2 mb-2">
-      <div class="col-8"><label class="form-label small">SMTP 服务器地址</label><input name="smtp_host" class="form-control form-control-sm" value="{{ g_('smtp_host') }}" placeholder="如 smtp.qq.com / smtp.exmail.qq.com"></div>
-      <div class="col-4"><label class="form-label small">端口</label><input name="smtp_port" type="number" min="1" max="65535" class="form-control form-control-sm" value="{{ g_('smtp_port', '465') }}"></div>
-    </div>
-    <div class="row g-2 mb-2">
-      <div class="col-4"><label class="form-label small">加密方式</label>
-        {% set _ssec = g_('smtp_security', 'ssl') %}
-        <select name="smtp_security" class="form-select form-select-sm">
-          <option value="ssl" {{ 'selected' if _ssec == 'ssl' }}>SSL/TLS (465)</option>
-          <option value="starttls" {{ 'selected' if _ssec == 'starttls' }}>STARTTLS (587)</option>
-          <option value="none" {{ 'selected' if _ssec == 'none' }}>不加密 (25)</option>
-        </select>
-      </div>
-      <div class="col-8"><label class="form-label small">SMTP 账号</label><input name="smtp_username" class="form-control form-control-sm" value="{{ g_('smtp_username') }}" placeholder="发信邮箱账号"></div>
-    </div>
-    <div class="row g-2 mb-2">
-      <div class="col-6"><label class="form-label small">授权码 / 密码（{{ '已设置，不改留空' if smtp_password_set else '未设置' }}）</label><input name="smtp_password" type="password" class="form-control form-control-sm" autocomplete="new-password"></div>
-      <div class="col-6 d-flex align-items-end"><label class="form-check small mb-1"><input class="form-check-input" type="checkbox" name="smtp_password_clear" value="1"> 清空已保存密码</label></div>
-    </div>
-    <div class="row g-2">
-      <div class="col-6"><label class="form-label small">发件人邮箱</label><input name="smtp_from_email" type="email" class="form-control form-control-sm" value="{{ g_('smtp_from_email') }}" placeholder="noreply@aikstar.com"></div>
-      <div class="col-6"><label class="form-label small">发件人署名</label><input name="smtp_from_name" class="form-control form-control-sm" value="{{ g_('smtp_from_name', '知序 AI') }}"></div>
-    </div>
+  <div class="col-lg-6"><div class="card"><div class="card-header py-2 fw-semibold d-flex justify-content-between align-items-center"><span>邮箱发件与通知模板</span><a class="btn btn-outline-success btn-sm py-0 px-2" href="{{ url_for('admin_email_templates') }}">✉ 前往统一配置 →</a></div><div class="card-body">
+    <p class="small text-secondary mb-2">SMTP 发件服务器配置、测试发信以及「开通账号 / 开通租户 / 密码重置 / 学习提醒」可编辑邮件模板已统一收口至 <strong>邮箱通知模板</strong> 页面，避免重复配置。</p>
+    <div class="small mb-2">当前 SMTP 状态：{% if g_('smtp_host') %}<span class="badge bg-success">已配置 {{ g_('smtp_host') }}</span>{% else %}<span class="badge bg-warning text-dark">未配置</span>{% endif %}</div>
+    <a class="btn btn-outline-primary btn-sm rounded-pill px-3" href="{{ url_for('admin_email_templates') }}">进入邮箱配置与模板中心 →</a>
   </div></div></div>
   <div class="col-lg-6"><div class="card"><div class="card-header py-2 fw-semibold">账号与安全策略</div><div class="card-body">
     <div class="row g-2 mb-2">
@@ -76,13 +51,5 @@
   </div></div></div>
 </div>
 <div class="mt-3"><button class="btn btn-primary btn-sm">保存全部设置</button></div>
-</form>
-<form method="post" action="{{ url_for('sys_settings_test_email') }}" class="card mt-3">
-  <div class="card-header py-2 fw-semibold">测试 SMTP 邮箱发信</div>
-  <div class="card-body d-flex flex-wrap align-items-center gap-2">
-    <input name="test_to" type="email" required class="form-control form-control-sm" style="max-width:300px" placeholder="输入测试收件人邮箱，如 admin@aikstar.com">
-    <button class="btn btn-outline-primary btn-sm" type="submit">发送测试邮件</button>
-    <span class="small text-secondary">请先点击上方「保存全部设置」保存 SMTP 配置后再测试。</span>
-  </div>
 </form>
 {% endblock %}

@@ -20284,8 +20284,19 @@ def admin_tenant_center():
             flash('开通账号邮件已发送至 ' + target_email if ok else '发送失败：' + emsg, 'success' if ok else 'danger')
             return redirect(url_for('admin_tenant_center'))
 
-    schools = ZhixuSchool.query.order_by(ZhixuSchool.id.desc()).all()
-    lic_map = {l.school_id: l for l in ZhixuTenantLicense.query.all()}
+    schools = ZhixuSchool.query.order_by(ZhixuSchool.id.desc()).limit(200).all()
+    school_ids = [s.id for s in schools]
+    lic_map = {l.school_id: l for l in ZhixuTenantLicense.query.filter(ZhixuTenantLicense.school_id.in_(school_ids)).all()} if school_ids else {}
+    teacher_cnt_map = dict(
+        db.session.query(ZhixuSchoolMembership.school_id, db.func.count(ZhixuSchoolMembership.id))
+        .filter(ZhixuSchoolMembership.school_id.in_(school_ids), ZhixuSchoolMembership.status == 'active')
+        .group_by(ZhixuSchoolMembership.school_id).all()
+    ) if school_ids else {}
+    student_cnt_map = dict(
+        db.session.query(ZhixuSchoolStudent.school_id, db.func.count(ZhixuSchoolStudent.id))
+        .filter(ZhixuSchoolStudent.school_id.in_(school_ids))
+        .group_by(ZhixuSchoolStudent.school_id).all()
+    ) if school_ids else {}
     tenant_rows = []
     for s in schools:
         lic = lic_map.get(s.id)
@@ -20293,9 +20304,11 @@ def admin_tenant_center():
             mods = json.loads(lic.modules_json) if lic and lic.modules_json else [k for k, _ in _TENANT_MODULE_CATALOG]
         except Exception:
             mods = [k for k, _ in _TENANT_MODULE_CATALOG]
-        t_cnt = ZhixuSchoolMembership.query.filter_by(school_id=s.id, status='active').count()
-        stu_cnt = ZhixuSchoolStudent.query.filter_by(school_id=s.id).count()
-        tenant_rows.append({'school': s, 'lic': lic, 'modules': mods, 'teacher_cnt': t_cnt, 'student_cnt': stu_cnt})
+        tenant_rows.append({
+            'school': s, 'lic': lic, 'modules': mods,
+            'teacher_cnt': int(teacher_cnt_map.get(s.id, 0)),
+            'student_cnt': int(student_cnt_map.get(s.id, 0)),
+        })
 
     users_list = User.query.order_by(User.id.desc()).limit(200).all()
     return render_template(
