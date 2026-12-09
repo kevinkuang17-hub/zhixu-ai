@@ -280,6 +280,7 @@
   </div>
 </div>
 
+<script src="/static/ai_apps/ot_interactive_studio.js?v=20261209"></script>
 <script>
 const OTA_SCENES = {{ scenes|tojson }};
 const OTA_APPS = {{ apps|tojson }};
@@ -323,7 +324,8 @@ function otaCardHtml(a){
   const badge = a.free
     ? '<span class="ota-badge-free">永久免费</span>'
     : (a.chalk > 0 ? `<span class="ota-badge-chalk">✏️ ${a.chalk}</span>` : '');
-  const nativeTag = a.native_url ? '<span class="ota-badge-native">直达</span>' : '';
+  const isInteractive = !a.native_url && window.OT_INTERACTIVE && window.OT_INTERACTIVE.resolve(a.name);
+  const nativeTag = a.native_url ? '<span class="ota-badge-native">直达</span>' : (isInteractive ? '<span class="ota-badge-native" style="color:#2563eb">互动</span>' : '');
   return `<div class="ota-card" onclick="otaOpenApp(${JSON.stringify(String(a.id))})" title="${otaEsc(a.name)}">
     ${badge}
     <div class="ota-ico" style="background:${otaEsc(a.bg||'#eff6ff')};color:${otaEsc(a.color||'#2563eb')}">${otaEsc(a.ico||'✨')}</div>
@@ -400,11 +402,14 @@ function otaRenderHistory(){
     `).join('')}</div>`;
 }
 
-function otaOpenApp(appId){
+function otaOpenApp(appId, forceAi){
   const a = OTA_APPS.find(x => String(x.id) === String(appId));
   if(!a) return;
   if(a.native_url){
     window.location.href = a.native_url;
+    return;
+  }
+  if(!forceAi && window.OT_INTERACTIVE && window.OT_INTERACTIVE.open(a, () => otaOpenApp(a.id, true))){
     return;
   }
   otaCurrentApp = a;
