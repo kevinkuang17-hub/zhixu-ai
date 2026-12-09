@@ -112,15 +112,19 @@
 .cpg-cat-pill{display:inline-flex;align-items:center;gap:5px;padding:6px 13px;border-radius:9999px;font-size:12px;font-weight:700;background:#fff;border:1px solid #eee6d8;color:#475569;cursor:pointer;transition:.15s}
 .cpg-cat-pill:hover{border-color:#fdba74;color:#c2410c}
 .cpg-cat-pill.active{background:#fef3c7;border-color:#fcd34d;color:#b45309}
-.cpg-cat-pill.blind{background:linear-gradient(90deg,#9333ea,#a855f7);border-color:transparent;color:#fff}
-.cpg-cat-pill.blind:hover{filter:brightness(1.06);color:#fff}
+.cpg-cat-pill.blind{background:#faf5ff;border-color:#e9d5ff;color:#7e22ce}
+.cpg-cat-pill.blind:hover{border-color:#c084fc;color:#6b21a8}
+.cpg-cat-pill.blind.active{background:linear-gradient(90deg,#9333ea,#a855f7);border-color:transparent;color:#fff;box-shadow:0 3px 10px rgba(147,51,234,.25)}
 .cpg-blind-banner{display:none;align-items:center;justify-content:space-between;gap:10px;padding:8px 14px;border-radius:12px;background:#faf5ff;border:1px solid #e9d5ff;color:#6b21a8;font-size:12px;margin-bottom:12px}
 .cpg-blind-banner.show{display:flex}
-.cpg-blind-card{border:1.5px solid #e9d5ff;border-radius:18px;overflow:hidden;cursor:pointer;background:#fff;transition:.16s;display:flex;flex-direction:column}
-.cpg-blind-card:hover{border-color:#a855f7;transform:translateY(-2px);box-shadow:0 8px 18px rgba(147,51,234,.14)}
-.cpg-blind-art{height:142px;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;color:#fff;font-weight:900}
-.cpg-blind-art img{max-width:104px;max-height:104px;object-fit:contain;filter:brightness(0) invert(1) opacity(.35)}
-.cpg-blind-q{position:absolute;font-size:38px;font-weight:900;text-shadow:0 3px 10px rgba(0,0,0,.28)}
+.cpg-blind-card{position:relative;border:1.5px solid #efe4d2;border-radius:18px;overflow:hidden;cursor:pointer;background:#fff;transition:.16s;display:flex;flex-direction:column}
+.cpg-blind-card:hover{border-color:#fb923c;transform:translateY(-2px);box-shadow:0 8px 18px rgba(180,130,60,.12)}
+.cpg-blind-card.active{border:2px solid #f97316;box-shadow:0 6px 18px rgba(249,115,22,.2)}
+.cpg-blind-card .cpg-pick-check{display:none}
+.cpg-blind-card.active .cpg-pick-check{display:flex}
+.cpg-blind-card.active .cpg-blind-lock{display:none}
+.cpg-blind-art{position:relative;width:100%;aspect-ratio:1/1;overflow:hidden;background:#f7f2e7}
+.cpg-blind-art img{width:100%;height:100%;object-fit:cover;display:block}
 .cpg-blind-lock{position:absolute;top:8px;right:8px;background:rgba(15,23,42,.62);color:#fff;font-size:10px;padding:2px 8px;border-radius:9999px;font-weight:700}
 .cpg-pet-pick-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;max-height:420px;overflow-y:auto;padding:2px 4px 4px 2px}
 .cpg-pet-pick{position:relative;border:1.5px solid #f2e6cf;border-radius:18px;overflow:hidden;cursor:pointer;background:#fffcf5;transition:.16s;display:flex;flex-direction:column}
@@ -1420,25 +1424,30 @@
         <button type="button" class="cpg-cat-pill active" onclick="cpgFilterPetModal('all', this)">全部 ({{ pet_catalog|length }})</button>
       </div>
       <div class="cpg-blind-banner" id="cpgBlindBanner">
-        <span>✨ <b>盲盒隐藏宠物</b>：点击任意神秘盲盒即可随机抽取「国风限定神兽」陪伴成长！</span>
-        <button type="button" class="btn btn-sm text-white fw-bold rounded-pill px-3" style="background:linear-gradient(90deg,#9333ea,#ec4899)" onclick="cpgDrawBlindBox()">🎁 立即抽盲盒</button>
+        <span>✨ <b>盲盒宠物：</b>可在宠物装扮增加亲密度达 <strong style="color:#c026d3">100%</strong> 有机会抽到。</span>
+        <span class="badge rounded-pill bg-white border text-secondary px-2 py-1" style="font-size:11px">🔒 未抽出前隐藏真身</span>
       </div>
       <div class="cpg-pet-pick-grid" id="petPickGrid">
-        {% for bcode, btitle, bbg in [('azure','苍穹神秘萌宠','linear-gradient(135deg,#0d9488,#0f766e)'),('whitetiger','仙林神秘萌宠','linear-gradient(135deg,#65a30d,#15803d)'),('vermilion','双辉神秘萌宠','linear-gradient(135deg,#f59e0b,#ea580c)'),('pixiu','祥瑞神秘萌宠','linear-gradient(135deg,#7c3aed,#db2777)')] %}
-          <div class="cpg-blind-card d-none" data-blind="1" data-code="{{ bcode }}" onclick="cpgDrawBlindBox('{{ bcode }}')">
-            <div class="cpg-blind-art" style="background:{{ bbg }}">
-              <span class="cpg-blind-lock">🔒 盲盒宠物</span>
-              <img src="/static/pets/{{ bcode }}/lv8.webp" alt="神秘萌宠" loading="lazy">
-              <span class="cpg-blind-q">?</span>
+        {% for bslug, bcode, btitle in [
+          ('baize','pet-blind-baize','神秘萌宠'),
+          ('xuanlu','pet-blind-xuanlu','神秘萌宠'),
+          ('riyueshuanghui','pet-blind-riyueshuanghui','神秘萌宠'),
+          ('kunpeng','pet-blind-kunpeng','神秘萌宠')
+        ] %}
+          <div class="cpg-blind-card d-none" data-blind="1" data-code="{{ bcode }}" data-cover="/static/pets/blind/{{ bslug }}.webp" onclick="cpgSelectBlindCard(this)">
+            <span class="cpg-pick-check">✓</span>
+            <div class="cpg-blind-art">
+              <span class="cpg-blind-lock">🔒 未抽出</span>
+              <img src="/static/pets/blind/{{ bslug }}.webp" alt="神秘萌宠" loading="lazy">
             </div>
             <div class="cpg-pet-pick-name">{{ btitle }}</div>
           </div>
         {% endfor %}
-        {% for sp in pet_catalog %}
-          <div class="cpg-pet-pick" data-code="{{ sp.code }}" data-name="{{ sp.name }}" data-group="{{ sp.group_key }}" data-zodiac="{{ '1' if sp.is_zodiac else '0' }}" data-group-label="{{ sp.group_label }}" data-img="{{ sp.img_lv1 }}" data-card="{{ sp.card_img or '' }}" data-has8="{{ '1' if sp.has_8_stages else '0' }}" onclick="cpgSelectPetCard(this)">
+        {% for sp in pet_catalog if not sp.code.startswith('pet-blind-') %}
+          <div class="cpg-pet-pick" data-code="{{ sp.code }}" data-name="{{ sp.name }}" data-group="{{ sp.group_key }}" data-zodiac="{{ '1' if sp.is_zodiac else '0' }}" data-group-label="{{ sp.group_label }}" data-img="{{ sp.img_lv1 }}?v=20261209" data-card="{{ (sp.card_img ~ '?v=20261209') if sp.card_img else '' }}" data-has8="{{ '1' if sp.has_8_stages else '0' }}" onclick="cpgSelectPetCard(this)">
             <span class="cpg-pick-check">✓</span>
             <div class="cpg-pet-pick-imgbox">
-              <img src="{{ sp.img_lv1 }}" alt="{{ sp.name }}" loading="lazy">
+              <img src="{{ sp.img_lv1 }}?v=20261209" alt="{{ sp.name }}" loading="lazy">
             </div>
             <div class="cpg-pet-pick-name">{{ sp.name }}</div>
           </div>
@@ -1451,6 +1460,12 @@
         <div class="cpg-preview-empty-ico mx-auto">👉</div>
         <div class="fw-bold fs-6 mb-1">未选择宠物</div>
         <div class="small text-secondary">请在左侧区域选择需要喂养的宠物</div>
+      </div>
+      {# 1:1 盲盒锁态右侧预览（截图2：展示神秘剪影封面 + 灰色禁用「尚未解锁」） #}
+      <div id="petPreviewBlind" class="d-none w-100">
+        <img id="petBlindPrevImg" src="" alt="神秘盲盒宠物" style="width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:18px;box-shadow:0 10px 24px rgba(120,90,40,.14);margin-bottom:14px">
+        <button type="button" id="petBlindActionBtn" class="w-100 fw-bold rounded-4" style="height:44px;border:0;background:#cbd5e1;color:#fff;font-size:15px;cursor:not-allowed" disabled>🔒 尚未解锁</button>
+        <div class="small text-secondary mt-2" id="petBlindHint" style="font-size:11.5px">抽中后才会现身，解锁后可开始喂养</div>
       </div>
       <div id="petPreviewSelected" class="d-none w-100">
         {# 1:1 真实典藏卡牌整图（命中 card_img 时直接展示高清原卡） #}
@@ -2985,7 +3000,8 @@ function cpgSaveCommunityBuilding(bcode) {
 }
 
 function cpgSelectPetCard(el) {
-  document.querySelectorAll('#petPickGrid .cpg-pet-pick').forEach(x => x.classList.remove('active'));
+  document.querySelectorAll('#petPickGrid .cpg-pet-pick, #petPickGrid .cpg-blind-card').forEach(x => x.classList.remove('active'));
+  document.getElementById('petPreviewBlind')?.classList.add('d-none');
   el.classList.add('active');
   document.getElementById('petPickCode').value = el.dataset.code;
   document.getElementById('petPickCustomName').value = el.dataset.name;
@@ -3050,8 +3066,10 @@ function cpgFilterPetModal(groupKey, btn) {
   document.getElementById('cpgBlindBanner')?.classList.toggle('show', isBlind);
   document.querySelectorAll('#petPickGrid .cpg-blind-card').forEach(el => {
     el.classList.toggle('d-none', !isBlind);
+    el.classList.remove('active');
   });
   document.querySelectorAll('#petPickGrid .cpg-pet-pick').forEach(el => {
+    el.classList.remove('active');
     const match = !isBlind && (
       groupKey === 'all' ||
       el.dataset.group === groupKey ||
@@ -3059,19 +3077,53 @@ function cpgFilterPetModal(groupKey, btn) {
     );
     el.style.display = match ? '' : 'none';
   });
+  document.getElementById('petPreviewEmpty')?.classList.remove('d-none');
+  document.getElementById('petPreviewSelected')?.classList.add('d-none');
+  document.getElementById('petPreviewBlind')?.classList.add('d-none');
+}
+
+function cpgSelectBlindCard(el) {
+  document.querySelectorAll('#petPickGrid .cpg-blind-card, #petPickGrid .cpg-pet-pick').forEach(x => x.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('petPreviewEmpty')?.classList.add('d-none');
+  document.getElementById('petPreviewSelected')?.classList.add('d-none');
+  const pane = document.getElementById('petPreviewBlind');
+  if (pane) pane.classList.remove('d-none');
+  const img = document.getElementById('petBlindPrevImg');
+  if (img) img.src = el.dataset.cover || '/static/pets/blind/baize.webp';
+  const sid = String(document.getElementById('petPickStuId')?.value || '');
+  const inti = Number(((CPG_CLASS_EXT.dress_map || {})[sid] || {}).intimacy || 0);
+  const btn = document.getElementById('petBlindActionBtn');
+  const hint = document.getElementById('petBlindHint');
+  if (inti >= 100 && btn) {
+    btn.disabled = false;
+    btn.style.background = 'linear-gradient(90deg,#9333ea,#ec4899)';
+    btn.style.cursor = 'pointer';
+    btn.textContent = '🎁 亲密度已满 100%，立即抽盲盒';
+    btn.onclick = () => cpgDrawBlindBox(el.dataset.code);
+    if (hint) hint.textContent = '恭喜亲密度达 100%！点击即可开启盲盒揭晓隐藏萌宠';
+  } else if (btn) {
+    btn.disabled = true;
+    btn.style.background = '#cbd5e1';
+    btn.style.cursor = 'not-allowed';
+    btn.textContent = '🔒 尚未解锁';
+    btn.onclick = null;
+    if (hint) hint.textContent = '抽中后才会现身，解锁后可开始喂养';
+  }
 }
 
 function cpgDrawBlindBox(forcedCode) {
   const pool = [
-    { code: 'azure', name: '青龙', label: '🎁 盲盒限定 · 苍穹神兽' },
-    { code: 'whitetiger', name: '白虎', label: '🎁 盲盒限定 · 仙林瑞兽' },
-    { code: 'vermilion', name: '朱雀', label: '🎁 盲盒限定 · 双辉祥瑞' },
-    { code: 'pixiu', name: '貔貅', label: '🎁 盲盒限定 · 招财灵兽' }
+    { code: 'pet-blind-baize', name: '白泽', img: '/static/pets/ot/pet-blind-baize.webp', card: '/static/pets/cards/pet-blind-baize.webp' },
+    { code: 'pet-blind-xuanlu', name: '玄鹿', img: '/static/pets/ot/pet-blind-xuanlu.webp', card: '/static/pets/cards/pet-blind-xuanlu.webp' },
+    { code: 'pet-blind-riyueshuanghui', name: '日月双辉', img: '/static/pets/ot/pet-blind-riyueshuanghui.webp', card: '/static/pets/cards/pet-blind-riyueshuanghui.webp' },
+    { code: 'pet-blind-kunpeng', name: '鲲鹏', img: '/static/pets/ot/pet-blind-kunpeng.webp', card: '/static/pets/cards/pet-blind-kunpeng.webp' }
   ];
   const pick = forcedCode ? (pool.find(x => x.code === forcedCode) || pool[0]) : pool[Math.floor(Math.random() * pool.length)];
+  document.getElementById('petPreviewBlind')?.classList.add('d-none');
   document.getElementById('petPickCode').value = pick.code;
   document.getElementById('petPickCustomName').value = pick.name;
-  cpgRenderPetPreview(pick.code, pick.name, pick.label);
+  cpgRenderPetPreview(pick.code, pick.name, '🎁 盲盒隐藏神兽', pick.img, pick.card, false);
   cpgBeep(true);
   cpgToast('🎉 盲盒开启成功！抽中隐藏神兽「' + pick.name + '」', false);
 }
