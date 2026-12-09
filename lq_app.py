@@ -21209,6 +21209,7 @@ def zhixu_ai_assistant_clear():
 _AVATAR_VIDEO_DIR = os.path.join(_HERE, 'static', 'avatars', 'videos')
 _AVATAR_VIDEO_JOBS = {}
 _AVATAR_VIDEO_LOCK = threading.Lock()
+_AVATAR_GEN_SEM = threading.Semaphore(2)
 _VALID_HUMAN_AVATARS = {'suqing', 'luyan', 'tangtang', 'chenxi', 'chloe', 'mobai', 'xiaodou', 'linxia'}
 _HUMAN_AVATAR_META = [
     ('suqing', '苏晴姐姐', '清纯校花学姐'),
@@ -21476,7 +21477,8 @@ def _download_mp4_to(url, dst_path):
 
 
 def _run_avatar_video_job(job_id, avatar_key, kind, text, voice, dst_path, rel_url):
-    with app.app_context():
+    with _AVATAR_GEN_SEM:
+      with app.app_context():
         try:
             jpg_bytes = _avatar_jpg_bytes(avatar_key)
             if kind == 'speak':
@@ -21486,10 +21488,8 @@ def _run_avatar_video_job(job_id, avatar_key, kind, text, voice, dst_path, rel_u
                 img_oss2 = _lq_ds_file(jpg_bytes, f'{avatar_key}.jpg', 'emo-v1')
                 vurl, _ = _ds_emo_video(_lq_ds, lambda tid: _ds_wait(_lq_ds, tid, timeout_s=300, interval=4), img_oss2, audio_url, fb, eb)
             else:
-                # Real full-motion standing talking / full-body dancing via DashScope Wan2.1 I2V
+                # Real full-motion standing talking / full-body dancing via DashScope Wanx2.1 / Wan2.2 I2V
                 # Fixed background room; ONLY the human moves naturally with cinematic push-in / pull-out!
-                i2v_model = 'wan2.1-i2v-turbo'
-                img_oss = _lq_ds_file(jpg_bytes, f'{avatar_key}.jpg', i2v_model)
                 if kind == 'dance':
                     prompt = (
                         'Realistic 24fps live-action video of this young teacher standing in a fixed sunlit study room, '
@@ -21511,11 +21511,24 @@ def _run_avatar_video_job(job_id, avatar_key, kind, text, voice, dst_path, rel_u
                         'looking warmly at camera with natural eye blinking, gentle breathing and friendly smile. '
                         'The room background remains 100 percent stationary, only subtle realistic human micro-movements.'
                     )
-                t = _lq_ds('POST', '/api/v1/services/aigc/video-generation/video-synthesis', {
-                    'model': i2v_model,
-                    'input': {'img_url': img_oss, 'prompt': prompt},
-                    'parameters': {'resolution': '720P', 'prompt_extend': True},
-                }, is_async=True)
+                t = None
+                last_err = None
+                for i2v_model in ('wanx2.1-i2v-turbo', 'wan2.2-i2v-flash', 'wanx2.1-i2v-plus', 'wan2.2-i2v-plus'):
+                    try:
+                        img_oss = _lq_ds_file(jpg_bytes, f'{avatar_key}.jpg', i2v_model)
+                        t = _lq_ds('POST', '/api/v1/services/aigc/video-generation/video-synthesis', {
+                            'model': i2v_model,
+                            'input': {'img_url': img_oss, 'prompt': prompt},
+                            'parameters': {'resolution': '720P', 'duration': 5, 'prompt_extend': True},
+                        }, is_async=True)
+                        break
+                    except Exception as me:
+                        last_err = me
+                        if 'Model not exist' in str(me) or 'InvalidParameter' in str(me):
+                            continue
+                        raise
+                if not t:
+                    raise last_err or RuntimeError('未找到可用的通义万相图生视频模型')
                 o = _ds_wait(_lq_ds, t['output']['task_id'], timeout_s=360, interval=5)
                 vurl = o.get('video_url') or (o.get('results') or {}).get('video_url')
             if not vurl:
