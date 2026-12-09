@@ -1,0 +1,106 @@
+{% extends 'base.html' %}
+{% block title %}截屏拼图与转 PDF · {{ brand }}{% endblock %}
+{% block page_title %}智能截屏拼长图 & 教材转 PDF{% endblock %}
+{% block content %}
+<style>
+.st-wrap{max-width:1180px;margin:0 auto;padding:10px 6px 40px}
+.st-hero{background:linear-gradient(125deg,#eff6ff,#fffdf8 60%,#ecfdf5);border:1px solid #dbeafe;border-radius:20px;padding:20px 24px;margin-bottom:18px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px}
+.st-card{background:#fff;border:1px solid #e7e0d6;border-radius:18px;padding:20px 22px;box-shadow:0 4px 14px rgba(120,100,70,.04)}
+.st-drop{border:2px dashed #93c5fd;border-radius:16px;background:#f8fbff;padding:28px 18px;text-align:center;cursor:pointer;transition:all .15s}
+.st-drop:hover{background:#eff6ff;border-color:#2563eb}
+.st-preview{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin-top:14px}
+.st-thumb{border:1px solid #e2e8f0;border-radius:10px;padding:4px;background:#fff;text-align:center;font-size:11px;color:#64748b}
+.st-thumb img{width:100%;height:96px;object-fit:cover;border-radius:6px;margin-bottom:4px}
+</style>
+
+<div class="st-wrap">
+  <div class="st-hero">
+    <div>
+      <h3 class="mb-1 fw-bold fs-5">📸 智能截屏拼长图 & 教材排版转 PDF</h3>
+      <p class="mb-0 small text-muted">内置网页版免安装直接拼长图/自动排版打印 PDF；如需全自动滚屏翻页截取电子教材、网课或题库，可一键下载 Windows 桌面插件。</p>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+      <a class="btn btn-primary btn-sm rounded-pill px-3 fw-bold" href="{{ url_for('download_screen_watcher_plugin') }}">⬇ 下载 Windows 自动滚屏插件 V4.2（{{ plugin_kb }} KB）</a>
+      <a class="btn btn-outline-secondary btn-sm rounded-pill px-3" href="{{ url_for('download_center') }}">全部客户端与插件</a>
+    </div>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-lg-8">
+      <div class="st-card">
+        <form method="post" enctype="multipart/form-data">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
+          <label class="st-drop d-block mb-3" for="stFiles">
+            <div style="font-size:36px">🖼</div>
+            <div class="fw-bold text-primary mt-1">点击选择或拖入多张截图（PNG / JPG / WebP，最多 60 张）</div>
+            <div class="small text-muted mt-1">支持按文件名顺序自动拼接长图（智能去重叠）或自动排版为高清打印 PDF</div>
+            <input id="stFiles" type="file" name="images" accept="image/*" multiple required class="d-none" onchange="stPreview(this.files)">
+          </label>
+          <div id="stPreviewGrid" class="st-preview"></div>
+
+          <div class="row g-3 mt-2">
+            <div class="col-md-4"><label class="form-label small fw-bold">导出模式</label>
+              <select name="mode" class="form-select form-select-sm">
+                <option value="pdf" selected>📄 智能排版高清 PDF（适合打印）</option>
+                <option value="long_png">📜 拼接无缝长图 PNG（自动去重叠）</option>
+              </select>
+            </div>
+            <div class="col-md-4"><label class="form-label small fw-bold">文档名称</label><input name="doc_title" value="知序AI学习资料" class="form-control form-control-sm"></div>
+            <div class="col-md-4"><label class="form-label small fw-bold">纸张与方向</label>
+              <div class="d-flex gap-1">
+                <select name="paper" class="form-select form-select-sm"><option value="A4" selected>A4</option><option value="A3">A3</option><option value="A5">A5</option></select>
+                <select name="orientation" class="form-select form-select-sm"><option value="portrait" selected>竖向</option><option value="landscape">横向</option></select>
+              </div>
+            </div>
+            <div class="col-md-4"><label class="form-label small fw-bold">PDF 每页张数</label>
+              <select name="per_page" class="form-select form-select-sm">
+                <option value="1">每页 1 张（铺满）</option>
+                <option value="2" selected>每页 2 张（推荐）</option>
+                <option value="4">每页 4 张</option>
+                <option value="6">每页 6 张</option>
+              </select>
+            </div>
+            <div class="col-md-8 d-flex align-items-end">
+              <label class="form-check small fw-bold"><input class="form-check-input" type="checkbox" name="trim_overlap" value="1" checked> 拼接长图时自动识别并裁去相邻截图重叠区域</label>
+            </div>
+          </div>
+
+          <div class="mt-4">
+            <button type="submit" class="btn btn-primary rounded-pill px-4 fw-bold">✨ 立即合成并下载</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="col-lg-4">
+      <div class="st-card h-100">
+        <h5 class="fw-bold fs-6 mb-3">🧩 Windows 自动滚屏截图插件（V4.2）</h5>
+        <ul class="small text-secondary ps-3 lh-lg mb-3">
+          <li><strong>自动翻页/滚屏截图</strong>：支持 PageDown / 滚轮 / 方向键，滑到底自动停止（Esc 随时停）。</li>
+          <li><strong>自动识别窗口正文区</strong>：排除工具栏与滚动条，支持后台模式不抢鼠标键盘。</li>
+          <li><strong>自动去重 + 防漏页</strong>：读页码防跳页，重叠画面自动跳过。</li>
+          <li><strong>一键拼长图 + 300~1200 DPI 打印 PDF</strong>：不切断文字智能分页。</li>
+        </ul>
+        <a class="btn btn-success btn-sm rounded-pill w-100 fw-bold py-2" href="{{ url_for('download_screen_watcher_plugin') }}">⬇ 下载插件包（{{ plugin_kb }} KB）</a>
+        <div class="small text-muted mt-2">解压后首次双击 <code>1-一键安装依赖.bat</code>，之后双击 <code>2-启动知序截屏插件.bat</code> 即可。</div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+function stPreview(files){
+  const g = document.getElementById('stPreviewGrid');
+  g.innerHTML = '';
+  Array.from(files).slice(0, 24).forEach((f, i) => {
+    const r = new FileReader();
+    r.onload = e => {
+      const div = document.createElement('div');
+      div.className = 'st-thumb';
+      div.innerHTML = `<img src="${e.target.result}"><div>${i+1}. ${f.name.slice(0,14)}</div>`;
+      g.appendChild(div);
+    };
+    r.readAsDataURL(f);
+  });
+}
+</script>
+{% endblock %}

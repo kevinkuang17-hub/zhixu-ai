@@ -21066,6 +21066,136 @@ def zhixu_ai_assistant_avatar_video_status():
     return jsonify({'ok': True, 'ready': False, 'status': 'running'})
 
 
+# ═══════ 内置截屏拼长图 & 智能排版转 PDF 工具 + 桌面滚屏插件下载 ═══════
+@app.route('/zhixu/downloads/plugin/screen-watcher')
+@login_required
+def download_screen_watcher_plugin():
+    d = os.path.join(_HERE, 'static', 'downloads')
+    fname = 'ZhixuAI-ScreenWatcher-Plugin-v4.2.zip'
+    if not os.path.isfile(os.path.join(d, fname)):
+        abort(404)
+    return send_from_directory(d, fname, as_attachment=True)
+
+
+def _trim_vertical_overlap(top_img, bot_img, max_ratio=0.35):
+    """Lightweight Pillow overlap detector inspired by screen-watcher: trims duplicated vertical overlap."""
+    from PIL import ImageChops as _IC
+    w = min(top_img.width, bot_img.width)
+    if w < 40 or top_img.height < 60 or bot_img.height < 60:
+        return 0
+    s_w = 120
+    t_small = top_img.resize((s_w, max(20, int(top_img.height * s_w / top_img.width)))).convert('L')
+    b_small = bot_img.resize((s_w, max(20, int(bot_img.height * s_w / bot_img.width)))).convert('L')
+    max_ov = min(int(min(t_small.height, b_small.height) * max_ratio), 160)
+    band_h = 18
+    if max_ov <= band_h + 4:
+        return 0
+    t_tail = t_small.crop((0, t_small.height - band_h, s_w, t_small.height))
+    best_y, best_diff = 0, 9999.0
+    for y in range(4, max_ov - band_h, 3):
+        b_slice = b_small.crop((0, y, s_w, y + band_h))
+        diff = _IC.difference(t_tail, b_slice)
+        hist = diff.histogram()
+        mean_d = sum(i * c for i, c in enumerate(hist)) / max(1, s_w * band_h)
+        if mean_d < best_diff:
+            best_diff = mean_d
+            best_y = y + band_h
+    if best_diff < 8.5 and best_y > 8:
+        return int(best_y * (bot_img.height / max(1, b_small.height)))
+    return 0
+
+
+@app.route('/zhixu/screen-tools', methods=['GET', 'POST'])
+@login_required
+def zhixu_screen_tools():
+    if request.method == 'POST':
+        files = request.files.getlist('images')
+        if not files or not any(f.filename for f in files):
+            flash('请先选择至少 1 张截图（支持多选批量上传）', 'warning')
+            return redirect(url_for('zhixu_screen_tools'))
+        from PIL import Image as _PILImage, ImageDraw as _PILDraw
+        import io as _io
+
+        imgs = []
+        for f in files[:60]:
+            if not f or not f.filename:
+                continue
+            try:
+                im = _PILImage.open(f.stream).convert('RGB')
+                imgs.append(im)
+            except Exception:
+                continue
+        if not imgs:
+            flash('未能识别有效图片，请上传 PNG / JPG / WebP 格式截图', 'danger')
+            return redirect(url_for('zhixu_screen_tools'))
+
+        mode = (request.form.get('mode') or 'pdf').strip()
+        trim_ov = request.form.get('trim_overlap') == '1'
+        doc_title = (request.form.get('doc_title') or '知序 AI 教材截图排版').strip()[:60]
+
+        if mode == 'long_png':
+            target_w = min(max(im.width for im in imgs), 1800)
+            norm = []
+            for im in imgs:
+                if im.width != target_w:
+                    im = im.resize((target_w, max(1, int(im.height * target_w / im.width))), _PILImage.LANCZOS)
+                norm.append(im)
+            crops = [norm[0]]
+            for i in range(1, len(norm)):
+                cut = _trim_vertical_overlap(crops[-1], norm[i]) if trim_ov else 0
+                crops.append(norm[i].crop((0, cut, norm[i].width, norm[i].height)) if cut > 0 and cut < norm[i].height - 20 else norm[i])
+            total_h = sum(c.height for c in crops)
+            canvas = _PILImage.new('RGB', (target_w, total_h), (255, 255, 255))
+            y = 0
+            for c in crops:
+                canvas.paste(c, (0, y))
+                y += c.height
+            buf = _io.BytesIO()
+            canvas.save(buf, format='PNG', optimize=True)
+            buf.seek(0)
+            return send_file(buf, mimetype='image/png', as_attachment=True, download_name=f'{doc_title}_长图.png')
+
+        # PDF 智能排版模式（A4/A3/A5，竖向/横向，每页 1/2/4/6 张）
+        paper_mm = {'A4': (210, 297), 'A3': (297, 420), 'A5': (148, 210)}.get(request.form.get('paper') or 'A4', (210, 297))
+        if request.form.get('orientation') == 'landscape':
+            paper_mm = (paper_mm[1], paper_mm[0])
+        dpi = 150
+        pw = int(paper_mm[0] / 25.4 * dpi)
+        ph = int(paper_mm[1] / 25.4 * dpi)
+        per_page = int(request.form.get('per_page') or 2)
+        grid_map = {1: (1, 1), 2: (1, 2), 4: (2, 2), 6: (2, 3)}
+        cols, rows = grid_map.get(per_page, (1, 2))
+        margin = int(dpi * 0.45)
+        gap = int(dpi * 0.16)
+        cell_w = (pw - margin * 2 - gap * (cols - 1)) // cols
+        cell_h = (ph - margin * 2 - gap * (rows - 1)) // rows
+
+        pages = []
+        for start in range(0, len(imgs), per_page):
+            batch = imgs[start:start + per_page]
+            pg = _PILImage.new('RGB', (pw, ph), (255, 255, 255))
+            dr = _PILDraw.Draw(pg)
+            for idx, im in enumerate(batch):
+                r, c = divmod(idx, cols)
+                scale = min(cell_w / max(1, im.width), cell_h / max(1, im.height))
+                nw, nh = max(1, int(im.width * scale)), max(1, int(im.height * scale))
+                resized = im.resize((nw, nh), _PILImage.LANCZOS)
+                x0 = margin + c * (cell_w + gap) + (cell_w - nw) // 2
+                y0 = margin + r * (cell_h + gap) + (cell_h - nh) // 2
+                pg.paste(resized, (x0, y0))
+                dr.rectangle([x0, y0, x0 + nw, y0 + nh], outline=(226, 232, 240), width=1)
+            pages.append(pg)
+
+        buf = _io.BytesIO()
+        pages[0].save(buf, format='PDF', resolution=dpi, save_all=True, append_images=pages[1:])
+        buf.seek(0)
+        return send_file(buf, mimetype='application/pdf', as_attachment=True, download_name=f'{doc_title}_排版.pdf')
+
+    plug_path = os.path.join(_HERE, 'static', 'downloads', 'ZhixuAI-ScreenWatcher-Plugin-v4.2.zip')
+    plug_kb = int(round(os.path.getsize(plug_path) / 1024)) if os.path.isfile(plug_path) else 0
+    return render_template('zhixu/screen_tools.html', plugin_kb=plug_kb)
+
+
 # 知序 AI 桌面客户端：官网内下载入口。仅展示实际已发布的安装文件。
 @app.route('/zhixu/downloads')
 def zhixu_downloads():

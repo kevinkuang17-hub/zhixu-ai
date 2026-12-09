@@ -30,6 +30,7 @@
 .ap-card[data-app-id="teacher"] .ap-icon{background:#eef2ff;color:#4f46e5}
 .ap-card[data-app-id="ai_apps"] .ap-icon{background:#eff6ff;color:#2563eb}
 .ap-card[data-app-id="voice_assistant"] .ap-icon{background:#f5f3ff;color:#7c3aed}
+.ap-card[data-app-id="screen_tools"] .ap-icon{background:#ecfdf5;color:#059669}
 .ap-card[data-app-id="school"] .ap-icon{background:#ecfdf5;color:#0f9d7a}
 .ap-card[data-app-id="learning"] .ap-icon{background:#f0f9ff;color:#0284c7}
 .ap-card[data-app-id="pets"] .ap-icon{background:#fff7ed;color:#ea580c}
@@ -115,6 +116,12 @@ if(localStorage.getItem('ap_notice_closed_{{ home_announcement.sig }}')==='1'){
   <h4>知序小豆 · AI 语音助手</h4>
   <p>像豆包一样支持文字对话与实时语音通话，提供启发式作业辅导、英语口语陪练与暖心聊天陪伴。</p>
   <div class="ap-card-foot"><span>语音对话学习伙伴</span><a class="ap-enter stretched-link" href="{{ url_for('zhixu_ai_assistant') }}">立即对话 <span class="ap-arrow">→</span></a></div>
+</article>
+<article class="ap-card" data-app-id="screen_tools" data-app-title="截屏拼图与转 PDF" data-keywords="截屏 监控 滚屏截图 拼长图 转PDF 教材采集 插件 下载">
+  <div class="ap-card-top"><div class="ap-icon"><i class="bi bi-camera-fill"></i></div><div class="ap-card-right"><span class="ap-state">含桌面滚屏插件</span><button type="button" class="ap-pin" data-pin="screen_tools" title="置顶常用应用" aria-label="置顶截屏拼图与转 PDF"><i class="bi bi-star"></i></button></div></div>
+  <h4>截屏拼图与转 PDF</h4>
+  <p>在线批量截图自动去重拼长图、A4 高清排版转 PDF，并提供 Windows 全自动滚屏截图插件一键下载。</p>
+  <div class="ap-card-foot"><a class="ap-sub-link" href="{{ url_for('download_screen_watcher_plugin') }}">⬇ 下载滚屏插件</a><a class="ap-enter stretched-link" href="{{ url_for('zhixu_screen_tools') }}">打开工具 <span class="ap-arrow">→</span></a></div>
 </article>
 {% if can_school %}
 <article class="ap-card" data-app-id="school" data-app-title="学校管理中心" data-keywords="学校管理中心 学校租户 教师成员 班级 学生账号 作业发布 提交评分 教务 考试">

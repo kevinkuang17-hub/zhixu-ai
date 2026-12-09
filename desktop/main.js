@@ -180,6 +180,7 @@ function buildDesktopMenu(baseUrl) {
         { label: '✏️ 粉笔精选应用', click: () => openInApp('/zhixu/ai-apps?view=chalk') },
         { label: '💬 历史对话记录', click: () => openInApp('/zhixu/ai-apps?view=history') },
         { type: 'separator' },
+        { label: '📸 截屏拼图与转 PDF（含插件）', click: () => openInApp('/zhixu/screen-tools') },
         { label: '🏠 返回应用门户', click: () => openInApp('/apps') }
       ]
     },
