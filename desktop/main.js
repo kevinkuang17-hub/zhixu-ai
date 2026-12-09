@@ -38,6 +38,68 @@ let autoLockTimer = null;
 let lockServer = null;
 let lockFocusGuard = null;
 let lockActive = false;
+let unlockExpiresAt = 0;
+let unlockCountdownTimer = null;
+let unlockWarnedTwoMin = false;
+
+function startTimedUnlock(minutes, reason) {
+  const mins = Math.max(1, Math.min(240, Number(minutes) || 20));
+  unlockExpiresAt = Date.now() + mins * 60 * 1000;
+  unlockWarnedTwoMin = false;
+  closeLockScreenSafely();
+  if (unlockCountdownTimer) { clearInterval(unlockCountdownTimer); unlockCountdownTimer = null; }
+  if (tray) {
+    try { tray.setToolTip(`${PRODUCT_NAME} · 剩余使用时间 ${mins} 分钟`); } catch (_) {}
+  }
+  unlockCountdownTimer = setInterval(() => {
+    const leftMs = unlockExpiresAt - Date.now();
+    if (leftMs <= 0) {
+      clearInterval(unlockCountdownTimer);
+      unlockCountdownTimer = null;
+      unlockExpiresAt = 0;
+      if (tray) { try { tray.setToolTip(`${PRODUCT_NAME} V${PRODUCT_VERSION} · 学习锁屏守护中`); } catch (_) {} }
+      createLockScreenWindow(`本次 ${mins} 分钟电脑使用时长已结束，请重新完成打卡或用积分兑换使用时间`);
+      return;
+    }
+    const leftMin = Math.ceil(leftMs / 60000);
+    if (tray) {
+      try { tray.setToolTip(`${PRODUCT_NAME} · 剩余电脑使用时间 ${leftMin} 分钟`); } catch (_) {}
+    }
+    if (!unlockWarnedTwoMin && leftMs <= 2 * 60 * 1000 && win && !win.isDestroyed()) {
+      unlockWarnedTwoMin = true;
+      dialog.showMessageBox(win, {
+        type: 'info',
+        title: PRODUCT_NAME + ' 使用时长提醒',
+        message: '⏰ 本次电脑使用时间还剩不到 2 分钟',
+        detail: '请及时保存正在学习的资料，时间到后将自动锁回学习打卡页面。',
+        buttons: ['知道了'],
+        noLink: true
+      }).catch(() => {});
+    }
+  }, 5000);
+  if (unlockCountdownTimer && typeof unlockCountdownTimer.unref === 'function') unlockCountdownTimer.unref();
+}
+
+function dispatchDesktopToolAction(act, params) {
+  const a = String(act || '').toLowerCase();
+  if (a === 'lock') createLockScreenWindow();
+  else if (a === 'lock-cfg') createLockConfigWindow();
+  else if (a === 'keyboard') openTouchKeyboard();
+  else if (a === 'vol-up') adjustSystemVolume('up');
+  else if (a === 'vol-down') adjustSystemVolume('down');
+  else if (a === 'vol-mute') adjustSystemVolume('mute');
+  else if (a === 'check-update') triggerManualUpdateCheck();
+  else if (a === 'timed-unlock') startTimedUnlock(Number(params && params.get('min')) || 20, '积分兑换');
+  else if (a === 'xiaodou') openXiaodou((params && params.get('mode')) || 'homework');
+  else if (a === 'about') {
+    dialog.showMessageBox(win || undefined, {
+      type: 'info',
+      title: '关于 ' + PRODUCT_NAME,
+      message: `${PRODUCT_NAME} V${PRODUCT_VERSION}`,
+      detail: `版权所有 © 2026 ${PRODUCT_NAME}\n协议版本：${TERMS_VERSION}\n官网地址：${DEFAULT_URL}`
+    }).catch(() => {});
+  }
+}
 
 function lockStatePath() {
   return path.join(app.getPath('userData'), 'lock_state.json');
@@ -380,21 +442,26 @@ function createMainWindow(url, locale = 'zh', theme = 'blue') {
   }
   grantMediaPermissions(win.webContents.session);
   attachInAppDownloadHandler(win);
-  // Handle desktop quick-action deep links from login/portal page (no ugly top-left menu needed)
+  // Handle in-page hash commands (#__zx_cmd=keyboard|vol-up|vol-down|lock|check-update|about)
+  // Using hash commands avoids Windows "Get an app to open this link" OS protocol popups completely!
+  win.webContents.on('did-navigate-in-page', (_event, target) => {
+    try {
+      const idx = target.indexOf('#__zx_cmd=');
+      if (idx < 0) return;
+      const raw = target.slice(idx + '#__zx_cmd='.length);
+      const qIdx = raw.indexOf('?');
+      const act = qIdx >= 0 ? raw.slice(0, qIdx) : raw;
+      const params = qIdx >= 0 ? new URLSearchParams(raw.slice(qIdx + 1)) : new URLSearchParams();
+      dispatchDesktopToolAction(act, params);
+      win.webContents.executeJavaScript("history.replaceState(null,'',location.pathname+location.search);").catch(() => {});
+    } catch (_) {}
+  });
   win.webContents.on('will-navigate', (event, target) => {
     if (!target.startsWith('zhixu-tool://') && !target.startsWith('zhixuai://')) return;
     event.preventDefault();
     try {
       const u = new URL(target);
-      const act = (u.hostname || '').toLowerCase();
-      if (act === 'lock') createLockScreenWindow();
-      else if (act === 'lock-cfg') createLockConfigWindow();
-      else if (act === 'keyboard') openTouchKeyboard();
-      else if (act === 'vol-up') adjustSystemVolume('up');
-      else if (act === 'vol-down') adjustSystemVolume('down');
-      else if (act === 'vol-mute') adjustSystemVolume('mute');
-      else if (act === 'check-update') triggerManualUpdateCheck();
-      else if (act === 'xiaodou') openXiaodou(u.searchParams.get('mode') || 'homework');
+      dispatchDesktopToolAction(u.hostname, u.searchParams);
     } catch (_) {}
   });
   const cookies = win.webContents.session.cookies;
@@ -1020,8 +1087,9 @@ ${reasonSafe ? `<div style="background:#fef2f2;border-bottom:1.5px solid #fca5a5
     <video id="vid" class="cam" autoplay playsinline muted></video>
     <div id="faceMsg" style="font-size:13px;color:#64748b;margin-bottom:6px">${requireFace ? '正在自动唤醒摄像头，请正视镜头完成本人核验…' : '已开启免核验模式，可直接线上打卡解锁'}</div>
     <button class="b-orange" id="btnFace">📷 开启 / 重新检测摄像头</button>
-    <button class="b-green" id="btnUnlock" ${requireFace ? 'disabled style="opacity:.55"' : ''}>✅ 我已完成线上打卡 · 解锁电脑</button>
-    <div class="pin-tip">${hasCustomPin ? '🔐 已启用家长专属解锁密码；如忘记密码可在家长端「远程管控台」一键解锁。' : '💡 尚未自定义锁屏密码，当前默认应急退出密码为 <strong>123456</strong>（解锁后可在锁屏设置中修改）。'}</div>
+    <button class="b-green" id="btnUnlock" ${requireFace ? 'disabled style="opacity:.55"' : ''}>✅ 打卡通过 · 解锁电脑 20 分钟</button>
+    <button class="b-gray" id="btnRedeem" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe">🪙 用 10 积分兑换 20 分钟电脑使用</button>
+    <div class="pin-tip">${hasCustomPin ? '🔐 已启用家长专属解锁密码；到时自动锁回本打卡页。' : '💡 默认应急退出密码：<strong>123456</strong>（打卡或积分兑换解锁 20 分钟后自动锁回）。'}</div>
     <div class="pin-row">
       <input id="pinInp" type="password" placeholder="家长安全退出密码${hasCustomPin ? '' : '（默认123456）'}" onfocus="location.href='zhixu-lock://keyboard'">
       <button class="b-gray" style="width:auto;margin:0;padding:9px 14px" id="btnPin">退出锁屏</button>
@@ -1066,6 +1134,14 @@ if(${requireFace ? 'true' : 'false'}){ setTimeout(startCam, 450); }
 document.getElementById('btnUnlock').onclick=()=>{
   if(!faceOk)return;
   location.href='zhixu-lock://checkin-done';
+};
+document.getElementById('btnRedeem').onclick=()=>{
+  location.href='zhixu-lock://redeem-time';
+};
+window.__redeemMsg=(txt,isErr)=>{
+  const m=document.getElementById('faceMsg');
+  m.textContent=txt;
+  m.style.color=isErr?'#b91c1c':'#047857';
 };
 document.getElementById('btnPin').onclick=()=>{
   const pin=document.getElementById('pinInp').value.trim();
@@ -1127,7 +1203,33 @@ window.__pinErr=()=>{document.getElementById('faceMsg').textContent='家长密�
       if (u.hostname === 'vol-down') { adjustSystemVolume('down'); return; }
       if (u.hostname === 'vol-mute') { adjustSystemVolume('mute'); return; }
       if (u.hostname === 'checkin-done') {
-        closeLockScreenSafely();
+        startTimedUnlock(20, '打卡通过奖励 20 分钟');
+        return;
+      }
+      if (u.hostname === 'redeem-time') {
+        const lcfg = (readConfig().lockQuiz) || {};
+        if (!lcfg.deviceKey) {
+          if (lockWin && !lockWin.isDestroyed()) {
+            lockWin.webContents.executeJavaScript("window.__redeemMsg('请先在家长端完成设备配对，才能使用积分兑换电脑时长', true);").catch(() => {});
+          }
+          return;
+        }
+        const bUrl = validBaseUrl(readConfig().serverUrl) ? readConfig().serverUrl.replace(/\/$/, '') : DEFAULT_URL;
+        fetch(bUrl + '/api/lockquiz/redeem-pc-time', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Device-Key': lcfg.deviceKey },
+          body: JSON.stringify({ device_token: lcfg.deviceKey, minutes: 20, cost: 10 })
+        }).then(r => r.json()).then(d => {
+          if (d && d.ok) {
+            startTimedUnlock(d.minutes || 20, '积分兑换电脑使用时间');
+          } else if (lockWin && !lockWin.isDestroyed()) {
+            lockWin.webContents.executeJavaScript(`window.__redeemMsg(${JSON.stringify((d && d.error) || '积分不足，先完成打卡赚积分吧！')}, true);`).catch(() => {});
+          }
+        }).catch(() => {
+          if (lockWin && !lockWin.isDestroyed()) {
+            lockWin.webContents.executeJavaScript("window.__redeemMsg('连接服务器失败，请检查网络后重试', true);").catch(() => {});
+          }
+        });
         return;
       }
       if (u.hostname === 'unlock') {

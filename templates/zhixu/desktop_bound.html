@@ -61,19 +61,19 @@ body{margin:0;min-height:100vh;background:linear-gradient(145deg,#eff6ff 0%,#fdf
   </a>
   {% endif %}
   <div class="zx-dock-sep"></div>
-  <a class="zx-dock-item" href="zhixu-tool://lock" data-tip="进入学习锁屏">
+  <a class="zx-dock-item" href="#__zx_cmd=lock" data-tip="进入学习锁屏">
     <svg viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
   </a>
-  <a class="zx-dock-item" href="zhixu-tool://keyboard" data-tip="触屏软键盘">
+  <a class="zx-dock-item" href="#__zx_cmd=keyboard" data-tip="触屏软键盘">
     <svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M8 16h8"/></svg>
   </a>
-  <a class="zx-dock-item" href="zhixu-tool://vol-up" data-tip="调大音量">
+  <a class="zx-dock-item" href="#__zx_cmd=vol-up" data-tip="调大音量">
     <svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>
   </a>
-  <a class="zx-dock-item" href="zhixu-tool://vol-down" data-tip="调小音量">
+  <a class="zx-dock-item" href="#__zx_cmd=vol-down" data-tip="调小音量">
     <svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 10a2.8 2.8 0 0 1 0 4"/></svg>
   </a>
-  <a class="zx-dock-item" href="zhixu-tool://check-update" data-tip="检查更新">
+  <a class="zx-dock-item" href="#__zx_cmd=check-update" data-tip="检查更新">
     <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-15.5 6.3L3 16"/><path d="M3 12a9 9 0 0 1 15.5-6.3L21 8"/></svg>
   </a>
   <a class="zx-dock-item" href="{{ url_for('login') }}" data-tip="切换家长/教师账号登录">
@@ -99,6 +99,39 @@ body{margin:0;min-height:100vh;background:linear-gradient(145deg,#eff6ff 0%,#fdf
     </div>
     <span class="badge">✅ {{ device.name or ('学习电脑 #' ~ device.id) }}</span>
   </section>
+
+  <section class="hero" style="padding:14px 22px;background:linear-gradient(125deg,#fffbeb,#eff6ff);border-color:#fde68a">
+    <div>
+      <strong style="font-size:14.5px;color:#92400e">⏱ 打卡通过或积分兑换均可获得 20 分钟电脑使用时长，到时自动锁回打卡页</strong>
+      <div id="redeemHint" style="font-size:12px;color:#64748b;margin-top:3px">点击右侧按钮即可用 10 积分直接兑换 20 分钟电脑使用</div>
+    </div>
+    <button type="button" onclick="redeemPcTime()" style="border:0;border-radius:999px;background:#2563eb;color:#fff;padding:8px 18px;font-size:13px;font-weight:800;cursor:pointer">🪙 10 积分兑换 20 分钟</button>
+  </section>
+  <script>
+  async function redeemPcTime(){
+    const h = document.getElementById('redeemHint');
+    h.textContent = '正在核验积分…';
+    try{
+      const r = await fetch('/api/lockquiz/redeem-pc-time', {
+        method:'POST',
+        headers:{'Content-Type':'application/json','X-Device-Key':'{{ device_token }}'},
+        body:JSON.stringify({device_token:'{{ device_token }}', minutes:20, cost:10})
+      });
+      const d = await r.json();
+      if(d.ok){
+        h.style.color='#047857';
+        h.textContent='✅ 兑换成功！已开启 20 分钟电脑使用时长（剩余 '+d.remaining_points+' 积分），到时自动锁回打卡页。';
+        location.hash = '#__zx_cmd=timed-unlock?min=' + (d.minutes || 20);
+      }else{
+        h.style.color='#b91c1c';
+        h.textContent=d.error || '积分不足';
+      }
+    }catch(e){
+      h.style.color='#b91c1c';
+      h.textContent='网络异常，请稍后重试';
+    }
+  }
+  </script>
 
   <section class="grid">
     {% if rc.xiaodou_enabled %}

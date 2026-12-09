@@ -20807,6 +20807,41 @@ def lq_api_remote_control():
     })
 
 
+@app.route('/api/lockquiz/redeem-pc-time', methods=['POST'])
+def lq_api_redeem_pc_time():
+    """Allow a child on a paired computer to redeem earned points for timed PC usage (auto-relocks on expiry)."""
+    data = request.get_json(silent=True) or {}
+    raw_key = (request.headers.get('X-Device-Key') or data.get('device_token') or '').strip()
+    dev = _auth_device_key(raw_key)
+    if not dev:
+        return jsonify({'ok': False, 'error': '设备未配对或令牌无效'}), 401
+    rc = _get_device_remote_control(dev)
+    if not rc['computer_enabled']:
+        return jsonify({'ok': False, 'error': rc['lock_message']}), 403
+    minutes = max(5, min(60, int(data.get('minutes') or 20)))
+    cost = max(1, min(200, int(data.get('cost') or 10)))
+    owner_id = dev.owner_id or 0
+    # Compute available family points from LqPointsLog / LqScoreLog if present
+    bal = 0
+    try:
+        rows = LqPointLog.query.filter_by(owner_id=owner_id).all()
+        bal = sum(int(getattr(r, 'delta', 0) or 0) for r in rows)
+    except Exception:
+        bal = 0
+    if bal < cost:
+        return jsonify({'ok': False, 'error': f'当前可用积分 {bal} 分，兑换 {minutes} 分钟电脑使用需要 {cost} 积分，先完成打卡赚积分吧！', 'balance': bal})
+    try:
+        db.session.add(LqPointLog(owner_id=owner_id, member='', delta=-cost, reason=f'兑换 {minutes} 分钟电脑使用（{dev.name or dev.id}）'))
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+    try:
+        _lq_notice_add(owner_id, f'🪙 孩子用 {cost} 积分兑换了 {minutes} 分钟电脑使用', f'设备：{dev.name or dev.id}，剩余积分：{max(0, bal - cost)} 分，到时将自动锁回打卡页', category='积分兑换')
+    except Exception:
+        pass
+    return jsonify({'ok': True, 'minutes': minutes, 'cost': cost, 'remaining_points': max(0, bal - cost)})
+
+
 @app.route('/api/lockquiz/remote-control/alert', methods=['POST'])
 def lq_api_remote_control_alert():
     """Receives real-time video-watch auto-lock alerts from paired child PCs."""
