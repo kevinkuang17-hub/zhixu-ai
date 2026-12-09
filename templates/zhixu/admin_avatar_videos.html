@@ -34,6 +34,57 @@
     </div>
   </div>
 
+  <div class="avm-card" style="background:linear-gradient(125deg,#f0fdf4,#eff6ff);border-color:#bfdbfe">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+      <strong class="fs-6">🎯 三档数字人按需分配策略（系统默认优先免费）</strong>
+      <span class="badge bg-success rounded-pill">优先免费 · 按需升级</span>
+    </div>
+    <div class="row g-2 small">
+      <div class="col-md-4"><div class="p-2 px-3 bg-white rounded-3 border h-100"><strong class="text-success">第一档（默认免费 · 0 API）</strong><div class="text-muted mt-1">60fps 实时全身骨骼动画学伴：真实张嘴对口型、自然眨眼、摆手讲解、全身流畅跳舞，0 延迟永久免费。</div></div></div>
+      <div class="col-md-4"><div class="p-2 px-3 bg-white rounded-3 border h-100"><strong class="text-primary">第二档（免费/低成本 · 24fps 真人 MP4）</strong><div class="text-muted mt-1">在下方上传即梦/可灵 MP4，或点一次「一键批量生成」永久缓存本地；单句精讲按需调百炼 EMO 精准对口型。</div></div></div>
+      <div class="col-md-4"><div class="p-2 px-3 bg-white rounded-3 border h-100"><strong class="text-warning">第三档（可选商业 · WebRTC 实时流）</strong><div class="text-muted mt-1">支持火山引擎/阿里云实时数字人/HeyGen 0.5 秒延迟实时口型流，关闭时自动零成本走前两档。</div></div></div>
+    </div>
+  </div>
+
+  <div class="avm-card">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+      <strong class="fs-6">⚡ 第三档：商业实时数字人 WebRTC 流配置（可选按需开启）</strong>
+      {% if rtc_cfg and rtc_cfg.enabled %}<span class="badge bg-success">已开启</span>{% else %}<span class="badge bg-secondary">默认关闭（优先免费档）</span>{% endif %}
+    </div>
+    <form method="post" class="row g-2 align-items-end">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
+      <input type="hidden" name="action" value="save_rtc">
+      <div class="col-md-3">
+        <label class="form-label small fw-bold">实时数字人服务商</label>
+        <select name="rtc_avatar_provider" class="form-select form-select-sm">
+          <option value="volcengine" {% if rtc_cfg and rtc_cfg.provider=='volcengine' %}selected{% endif %}>火山引擎 / 豆包实时数字人</option>
+          <option value="aliyun" {% if rtc_cfg and rtc_cfg.provider=='aliyun' %}selected{% endif %}>阿里云实时交互数字人</option>
+          <option value="heygen" {% if rtc_cfg and rtc_cfg.provider=='heygen' %}selected{% endif %}>HeyGen Streaming Avatar</option>
+          <option value="custom_iframe" {% if rtc_cfg and rtc_cfg.provider=='custom_iframe' %}selected{% endif %}>自定义实时流页面 (Iframe/WebRTC)</option>
+        </select>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small fw-bold">形象 ID / Avatar ID</label>
+        <input name="rtc_avatar_id" value="{{ rtc_cfg.avatar_id if rtc_cfg else '' }}" class="form-control form-control-sm" placeholder="例如：avatar_teacher_01">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small fw-bold">实时流接入地址 / Endpoint</label>
+        <input name="rtc_avatar_endpoint" value="{{ rtc_cfg.endpoint if rtc_cfg else '' }}" class="form-control form-control-sm" placeholder="https://...">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small fw-bold">API Key / Token</label>
+        <input name="rtc_avatar_api_key" type="password" value="{{ '********' if (rtc_cfg and rtc_cfg.has_key) else '' }}" class="form-control form-control-sm" placeholder="留空不修改">
+      </div>
+      <div class="col-12 d-flex justify-content-between align-items-center mt-2">
+        <label class="form-check small fw-bold mb-0">
+          <input class="form-check-input" type="checkbox" name="rtc_avatar_enabled" value="1" {% if rtc_cfg and rtc_cfg.enabled %}checked{% endif %}>
+          启用第三档实时数字人流（关闭或异常时自动无感回落第一/二档免费引擎）
+        </label>
+        <button type="submit" class="btn btn-primary btn-sm rounded-pill px-4 fw-bold">💾 保存实时流配置</button>
+      </div>
+    </form>
+  </div>
+
   {% for key, name, role in avatars %}
   {% set row = vmap.get(key, {}) %}
   <div class="avm-card">

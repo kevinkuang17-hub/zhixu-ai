@@ -20781,10 +20781,17 @@ def zhixu_ai_assistant():
                 'created_at': m.created_at.strftime('%H:%M') if m.created_at else ''} for m in msgs]
     dev_token = (request.args.get('device_token') or request.cookies.get('zhixu_dev_token') or '').strip() if dev else ''
     avatar_videos = _scan_avatar_videos()
+    rtc_cfg = {
+        'enabled': (get_setting('rtc_avatar_enabled', '0') or '0') == '1',
+        'provider': (get_setting('rtc_avatar_provider', 'volcengine') or 'volcengine').strip(),
+        'avatar_id': (get_setting('rtc_avatar_id', '') or '').strip(),
+        'endpoint': (get_setting('rtc_avatar_endpoint', '') or '').strip(),
+    }
     resp = make_response(render_template(
         'zhixu/ai_assistant.html', mode=mode, history=history,
         blocked_msg='', homework_only=homework_only, device_token=dev_token,
         avatar_videos=avatar_videos,
+        rtc_cfg=rtc_cfg,
         is_admin=(getattr(current_user, 'is_authenticated', False) and getattr(current_user, 'role', '') == 'admin'),
     ))
     if dev and dev_token:
@@ -20905,6 +20912,16 @@ def admin_avatar_videos():
     os.makedirs(_AVATAR_VIDEO_DIR, exist_ok=True)
     if request.method == 'POST':
         act = (request.form.get('action') or 'upload').strip()
+        if act == 'save_rtc':
+            set_setting('rtc_avatar_enabled', '1' if request.form.get('rtc_avatar_enabled') == '1' else '0')
+            set_setting('rtc_avatar_provider', (request.form.get('rtc_avatar_provider') or 'volcengine').strip()[:40])
+            set_setting('rtc_avatar_id', (request.form.get('rtc_avatar_id') or '').strip()[:120])
+            set_setting('rtc_avatar_endpoint', (request.form.get('rtc_avatar_endpoint') or '').strip()[:300])
+            api_k = (request.form.get('rtc_avatar_api_key') or '').strip()
+            if api_k and api_k != '********':
+                set_setting('rtc_avatar_api_key', api_k[:300])
+            flash('✅ 已保存第三档「商业实时数字人 WebRTC」配置（未开启时系统自动优先使用第一档免费实时真动与第二档本地 MP4）', 'success')
+            return redirect(url_for('admin_avatar_videos'))
         if act == 'generate_all':
             if not (_lq_asr_cfg(False) or {}).get('key'):
                 flash('请先在「系统设置 / 家庭答题全局设置」填入阿里百炼（通义）API Key，再点击一键批量生成真人视频', 'warning')
@@ -20971,12 +20988,56 @@ def admin_avatar_videos():
         return redirect(url_for('admin_avatar_videos'))
 
     vmap = _scan_avatar_videos()
+    rtc_cfg = {
+        'enabled': (get_setting('rtc_avatar_enabled', '0') or '0') == '1',
+        'provider': (get_setting('rtc_avatar_provider', 'volcengine') or 'volcengine').strip(),
+        'avatar_id': (get_setting('rtc_avatar_id', '') or '').strip(),
+        'endpoint': (get_setting('rtc_avatar_endpoint', '') or '').strip(),
+        'has_key': bool((get_setting('rtc_avatar_api_key', '') or '').strip()),
+    }
     return render_template(
         'zhixu/admin_avatar_videos.html',
         avatars=_HUMAN_AVATAR_META,
         vmap=vmap,
+        rtc_cfg=rtc_cfg,
         has_ds_key=bool((_lq_asr_cfg(False) or {}).get('key')),
     )
+
+
+@app.route('/api/zhixu/ai-assistant/rtc-session', methods=['POST'])
+def zhixu_ai_assistant_rtc_session():
+    """Optional Tier-3 Commercial Real-Time WebRTC Digital Human session broker (prioritizes free Tier-1/2 when off)."""
+    owner_id, dev, rc, err = _resolve_assistant_actor()
+    if err:
+        return jsonify({'ok': False, 'error': err[0]}), err[1]
+    if (get_setting('rtc_avatar_enabled', '0') or '0') != '1':
+        return jsonify({'ok': False, 'fallback': 'free', 'error': '商业实时流未开启，已自动使用免费实时真动引擎'})
+    provider = (get_setting('rtc_avatar_provider', 'volcengine') or 'volcengine').strip()
+    endpoint = (get_setting('rtc_avatar_endpoint', '') or '').strip()
+    avatar_id = (get_setting('rtc_avatar_id', '') or '').strip()
+    api_key = (get_setting('rtc_avatar_api_key', '') or '').strip()
+    if provider == 'custom_iframe' and endpoint.startswith(('https://', 'http://')):
+        return jsonify({'ok': True, 'mode': 'iframe', 'url': endpoint, 'provider': provider})
+    if provider == 'heygen' and api_key:
+        try:
+            import urllib.request as _ur
+            req_body = json.dumps({'quality': 'medium', 'avatar_name': avatar_id or 'default'}).encode('utf-8')
+            req = _ur.Request(
+                endpoint or 'https://api.heygen.com/v1/streaming.new',
+                data=req_body,
+                headers={'Content-Type': 'application/json', 'x-api-key': api_key},
+                method='POST',
+            )
+            with _ur.urlopen(req, timeout=12) as resp:
+                payload = json.loads(resp.read().decode('utf-8', errors='replace'))
+            d = payload.get('data') or {}
+            if d.get('url') or d.get('session_id'):
+                return jsonify({'ok': True, 'mode': 'webrtc', 'provider': 'heygen', 'session': d})
+        except Exception as _he:
+            return jsonify({'ok': False, 'fallback': 'free', 'error': f'HeyGen 实时流连接失败，已自动回落免费档：{_he}'})
+    if endpoint.startswith(('https://', 'http://')):
+        return jsonify({'ok': True, 'mode': 'iframe', 'url': endpoint, 'provider': provider})
+    return jsonify({'ok': False, 'fallback': 'free', 'error': '实时流地址或密钥未配置完整，已自动回落免费实时真动引擎'})
 
 
 def _avatar_jpg_bytes(avatar_key):

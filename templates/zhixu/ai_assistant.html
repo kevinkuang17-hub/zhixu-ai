@@ -18,6 +18,8 @@
 @keyframes dbLensZoom{0%,100%{transform:scale(1.00)}50%{transform:scale(1.06)}}
 #dbRealVideo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 15%;z-index:3;opacity:0;transition:opacity .35s ease;pointer-events:none}
 #dbRealVideo.show{opacity:1}
+#dbLiveCanvas{position:absolute;inset:0;width:100%;height:100%;z-index:2;display:none}
+#dbRtcFrame{position:absolute;inset:0;width:100%;height:100%;border:0;z-index:4;display:none;background:#0f172a}
 
 .db-pet-photo{width:84%;max-width:340px;height:72%;object-fit:contain;position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);z-index:2;filter:drop-shadow(0 20px 28px rgba(15,23,42,.18))}
 
@@ -124,9 +126,11 @@
 
       <div class="db-gen-toast" id="dbGenToast">⏳ 正在生成真人视频…</div>
 
-      <!-- Clean High-Res Standing Photo + Real 24fps MP4 Video Layer (zero ghosting!) -->
-      <img id="dbBasePhoto" class="db-base-photo" src="/static/avatars/tangtang.webp?v=20261209d" alt="AI 真人伙伴">
+      <!-- Tier 1: Free 60fps Live Articulated Canvas | Tier 2: Full-Body Standing Photo + 24fps MP4 | Tier 3: Optional WebRTC -->
+      <img id="dbBasePhoto" class="db-base-photo" src="/static/avatars/tangtang.webp?v=20261209e" alt="AI 真人伙伴">
+      <canvas id="dbLiveCanvas"></canvas>
       <video id="dbRealVideo" playsinline></video>
+      <iframe id="dbRtcFrame" allow="microphone;camera;autoplay"></iframe>
       <img id="dbPetPhoto" class="db-pet-photo" style="display:none" src="/static/pets/angora/lv4.webp?v=20261209" alt="AI 萌宠伙伴">
 
       <div class="db-fx-layer" id="dbFxLayer"></div>
@@ -149,9 +153,10 @@
           <button type="button" class="db-picker-close" onclick="dbTogglePicker(false)">✕</button>
         </div>
         <div class="db-picker-tabs">
-          <button type="button" class="db-ptab active" data-cat="human" onclick="dbFilterAvatars('human')">🌟 高颜值真人 (8)</button>
+          <button type="button" class="db-ptab active" data-cat="live" onclick="dbFilterAvatars('live')">🆓 免费实时真动 (4)</button>
+          <button type="button" class="db-ptab" data-cat="human" onclick="dbFilterAvatars('human')">🎬 写实真人 (8)</button>
           <button type="button" class="db-ptab" data-cat="pet" onclick="dbFilterAvatars('pet')">🐾 3D 萌宠 (6)</button>
-          <button type="button" class="db-ptab" data-cat="all" onclick="dbFilterAvatars('all')">全部 (14)</button>
+          <button type="button" class="db-ptab" data-cat="all" onclick="dbFilterAvatars('all')">全部 (18)</button>
         </div>
         <div class="db-picker-grid" id="dbPickerGrid"></div>
       </div>
@@ -223,21 +228,27 @@
   </section>
 </div>
 
+<script src="/static/js/zhixu_live_avatar.js?v=20261209e"></script>
 <script>
 const DB_MODE = {{ mode|tojson }};
 const DB_DEVICE_TOKEN = {{ (device_token or '')|tojson }};
 const DB_LOCAL_VIDEOS = {{ (avatar_videos or {})|tojson }};
+const DB_RTC_CFG = {{ (rtc_cfg or {})|tojson }};
 const DB_IS_ADMIN = {{ (is_admin or False)|tojson }};
 
 const DB_AVATARS = [
-  {id:'human_tangtang', key:'tangtang', kind:'human', name:'糖糖同学', role:'元气甜美美少女 · 支持全身真人视频', img:'/static/avatars/tangtang.webp?v=20261209d', dsVoice:'Chelsie', voiceLabel:'元气甜美童声', voicePref:['Xiaoyi','Xiaoxiao','Lili','Female'], lang:'zh-CN', pitch:1.34, rate:1.06, hello:'耶！我是糖糖同学，写作业累了也可以找我聊天、玩成语接龙哦！'},
-  {id:'human_luyan', key:'luyan', kind:'human', name:'陆言学长', role:'高颜值校草男神 · 支持全身真人视频', img:'/static/avatars/luyan.webp?v=20261209d', dsVoice:'Ethan', voiceLabel:'清亮阳光男声', voicePref:['Yunxi','Yunyang','Kangkang','Male','男'], lang:'zh-CN', pitch:0.86, rate:1.02, hello:'你好呀，我是陆言学长！数学难题和科学实验交给我，我们一步步搞定！'},
-  {id:'human_chloe', key:'chloe', kind:'human', name:'Chloe外教', role:'甜美金发英语老师 · 支持全身真人视频', img:'/static/avatars/chloe.webp?v=20261209d', dsVoice:'Serena', voiceLabel:'标准双语外教女声', voicePref:['Jenny','Aria','Samantha','Zira','Google US English','en-US'], lang:'en-US', pitch:1.12, rate:0.95, hello:'Hi there! I am Chloe. Let us practice fun English conversations together!'},
-  {id:'human_suqing', key:'suqing', kind:'human', name:'苏晴姐姐', role:'清纯校花学姐 · 支持全身真人视频', img:'/static/avatars/suqing.webp?v=20261209d', dsVoice:'Cherry', voiceLabel:'温柔甜美女声', voicePref:['Xiaoxiao','Xiaoyi','Ting-Ting','Female','女'], lang:'zh-CN', pitch:1.18, rate:0.98, hello:'嗨！我是苏晴姐姐，今天有哪些作业或好玩的事想和我聊聊呀？'},
-  {id:'human_chenxi', key:'chenxi', kind:'human', name:'晨曦少年', role:'阳光运动系学长', img:'/static/avatars/chenxi.webp?v=20261209d', dsVoice:'Ethan', voiceLabel:'爽朗少年男声', voicePref:['Yunxi','Kangkang','Male'], lang:'zh-CN', pitch:0.94, rate:1.05, hello:'哈喽！我是晨曦，元气满满的一天开始啦，快来一起攻克今天的作业吧！'},
-  {id:'human_mobai', key:'mobai', kind:'human', name:'墨白公子', role:'新中式国风少年', img:'/static/avatars/mobai.webp?v=20261209d', dsVoice:'Ethan', voiceLabel:'儒雅国风男声', voicePref:['Yunyang','Yunxi','Male'], lang:'zh-CN', pitch:0.80, rate:0.94, hello:'见字如晤，我是墨白。古诗文赏析与作文润色，我陪你娓娓道来。'},
-  {id:'human_xiaodou', key:'xiaodou', kind:'human', name:'元气小豆', role:'软萌校园女学伴', img:'/static/avatars/xiaodou.webp?v=20261209d', dsVoice:'Chelsie', voiceLabel:'轻快甜萌女声', voicePref:['Xiaoyi','Xiaoxiao','Female'], lang:'zh-CN', pitch:1.26, rate:1.04, hello:'嗨！我是元气小豆，最喜欢陪你写作业、讲科普小故事啦！'},
-  {id:'human_linxia', key:'linxia', kind:'human', name:'林夏老师', role:'温柔全科女教师', img:'/static/avatars/linxia.webp?v=20261209d', dsVoice:'Serena', voiceLabel:'温柔知性女声', voicePref:['Xiaoxiao','Huihui','Ting-Ting','Female'], lang:'zh-CN', pitch:1.10, rate:0.96, hello:'同学你好呀，我是林夏老师，今天有哪些题目需要老师慢慢讲解呢？'},
+  {id:'live_tangtang', key:'live_tangtang', kind:'live', name:'糖糖·实时动', role:'免费60fps真嘴型真跳舞', img:'/static/avatars/tangtang.webp?v=20261209e', dsVoice:'Chelsie', voiceLabel:'元气甜美童声', voicePref:['Xiaoyi','Xiaoxiao','Lili','Female'], lang:'zh-CN', pitch:1.34, rate:1.06, hello:'耶！我是糖糖同学，我现在能实时张嘴说话和全身跳舞啦，快来一起写作业吧！'},
+  {id:'live_suqing', key:'live_suqing', kind:'live', name:'苏晴·实时动', role:'免费60fps温柔学姐', img:'/static/avatars/suqing.webp?v=20261209e', dsVoice:'Cherry', voiceLabel:'温柔甜美女声', voicePref:['Xiaoxiao','Xiaoyi','Ting-Ting','Female','女'], lang:'zh-CN', pitch:1.18, rate:0.98, hello:'嗨！我是苏晴姐姐，免费实时口型与手势讲解已开启，今天想学什么呢？'},
+  {id:'live_luyan', key:'live_luyan', kind:'live', name:'陆言·实时动', role:'免费60fps阳光校草', img:'/static/avatars/luyan.webp?v=20261209e', dsVoice:'Ethan', voiceLabel:'清亮阳光男声', voicePref:['Yunxi','Yunyang','Kangkang','Male','男'], lang:'zh-CN', pitch:0.86, rate:1.02, hello:'你好呀，我是陆言学长！数学难题交给我，答对了我就跳支舞为你庆祝！'},
+  {id:'live_chloe', key:'live_chloe', kind:'live', name:'Chloe·实时动', role:'免费60fps英语外教', img:'/static/avatars/chloe.webp?v=20261209e', dsVoice:'Serena', voiceLabel:'双语外教女声', voicePref:['Jenny','Aria','Samantha','Zira','Google US English','en-US'], lang:'en-US', pitch:1.12, rate:0.95, hello:'Hi there! I am Chloe. Let us practice English speaking together right now!'},
+  {id:'human_tangtang', key:'tangtang', kind:'human', name:'糖糖同学', role:'9:16全身真人 · MP4/EMO', img:'/static/avatars/tangtang.webp?v=20261209e', dsVoice:'Chelsie', voiceLabel:'元气甜美童声', voicePref:['Xiaoyi','Xiaoxiao','Lili','Female'], lang:'zh-CN', pitch:1.34, rate:1.06, hello:'耶！我是糖糖同学，写作业累了也可以找我聊天、玩成语接龙哦！'},
+  {id:'human_luyan', key:'luyan', kind:'human', name:'陆言学长', role:'9:16全身真人 · MP4/EMO', img:'/static/avatars/luyan.webp?v=20261209e', dsVoice:'Ethan', voiceLabel:'清亮阳光男声', voicePref:['Yunxi','Yunyang','Kangkang','Male','男'], lang:'zh-CN', pitch:0.86, rate:1.02, hello:'你好呀，我是陆言学长！数学难题和科学实验交给我，我们一步步搞定！'},
+  {id:'human_chloe', key:'chloe', kind:'human', name:'Chloe外教', role:'9:16全身真人 · MP4/EMO', img:'/static/avatars/chloe.webp?v=20261209e', dsVoice:'Serena', voiceLabel:'标准双语外教女声', voicePref:['Jenny','Aria','Samantha','Zira','Google US English','en-US'], lang:'en-US', pitch:1.12, rate:0.95, hello:'Hi there! I am Chloe. Let us practice fun English conversations together!'},
+  {id:'human_suqing', key:'suqing', kind:'human', name:'苏晴姐姐', role:'9:16全身真人 · MP4/EMO', img:'/static/avatars/suqing.webp?v=20261209e', dsVoice:'Cherry', voiceLabel:'温柔甜美女声', voicePref:['Xiaoxiao','Xiaoyi','Ting-Ting','Female','女'], lang:'zh-CN', pitch:1.18, rate:0.98, hello:'嗨！我是苏晴姐姐，今天有哪些作业或好玩的事想和我聊聊呀？'},
+  {id:'human_chenxi', key:'chenxi', kind:'human', name:'晨曦少年', role:'9:16全身真人 · 运动学长', img:'/static/avatars/chenxi.webp?v=20261209e', dsVoice:'Ethan', voiceLabel:'爽朗少年男声', voicePref:['Yunxi','Kangkang','Male'], lang:'zh-CN', pitch:0.94, rate:1.05, hello:'哈喽！我是晨曦，元气满满的一天开始啦，快来一起攻克今天的作业吧！'},
+  {id:'human_mobai', key:'mobai', kind:'human', name:'墨白公子', role:'9:16全身真人 · 国风少年', img:'/static/avatars/mobai.webp?v=20261209e', dsVoice:'Ethan', voiceLabel:'儒雅国风男声', voicePref:['Yunyang','Yunxi','Male'], lang:'zh-CN', pitch:0.80, rate:0.94, hello:'见字如晤，我是墨白。古诗文赏析与作文润色，我陪你娓娓道来。'},
+  {id:'human_xiaodou', key:'xiaodou', kind:'human', name:'元气小豆', role:'9:16全身真人 · 校园学伴', img:'/static/avatars/xiaodou.webp?v=20261209e', dsVoice:'Chelsie', voiceLabel:'轻快甜萌女声', voicePref:['Xiaoyi','Xiaoxiao','Female'], lang:'zh-CN', pitch:1.26, rate:1.04, hello:'嗨！我是元气小豆，最喜欢陪你写作业、讲科普小故事啦！'},
+  {id:'human_linxia', key:'linxia', kind:'human', name:'林夏老师', role:'9:16全身真人 · 温柔教师', img:'/static/avatars/linxia.webp?v=20261209e', dsVoice:'Serena', voiceLabel:'温柔知性女声', voicePref:['Xiaoxiao','Huihui','Ting-Ting','Female'], lang:'zh-CN', pitch:1.10, rate:0.96, hello:'同学你好呀，我是林夏老师，今天有哪些题目需要老师慢慢讲解呢？'},
   {id:'rabbit', kind:'pet', name:'小豆兔', role:'元气兔兔学伴', voiceLabel:'轻快萌兔音', voicePref:['Xiaoyi','Xiaoxiao'], lang:'zh-CN', img:'/static/pets/angora/lv4.webp?v=20261209', pitch:1.28, rate:1.05, hello:'你好呀！我是元气小豆兔，今天一起开心写作业吧！'},
   {id:'cat', kind:'pet', name:'软萌橘', role:'暖心学伴猫', voiceLabel:'软糯暖猫音', voicePref:['Xiaoxiao','Huihui'], lang:'zh-CN', img:'/static/pets/orange/lv4.webp?v=20261209', pitch:1.18, rate:0.95, hello:'喵呜～我是暖心橘宝，有不会的题随时问我哦！'},
   {id:'panda', kind:'pet', name:'小熊猫', role:'百科小博士', voiceLabel:'稳重博士音', voicePref:['Yunyang','Yunxi'], lang:'zh-CN', img:'/static/pets/redpanda/lv4.webp?v=20261209', pitch:0.9, rate:0.98, hello:'哈喽！我是百科小熊猫，十万个为什么我都知道！'},
@@ -247,10 +258,18 @@ const DB_AVATARS = [
 ];
 
 let dbCurrentAvatar = DB_AVATARS[0];
-let dbAvatarCat = 'human';
+let dbAvatarCat = 'live';
 let dbRealVideoOn = true;
 let dbCallMode = false, dbRec = null, dbListening = false, dbVoices = [];
 let dbPollTimer = null;
+let dbLiveEngine = null;
+
+function dbEnsureLiveEngine(){
+  if(!dbLiveEngine && window.ZhixuLiveAvatar){
+    dbLiveEngine = new window.ZhixuLiveAvatar(document.getElementById('dbLiveCanvas'));
+  }
+  return dbLiveEngine;
+}
 
 function dbCsrf(){
   const m = document.querySelector('meta[name="csrf-token"]');
@@ -401,6 +420,15 @@ function dbPlayLocalSlot(slot, loop){
 function dbPlayRealDance(){
   dbSpawnConfetti();
   document.getElementById('dbCaption').textContent = '太棒啦！跳支舞为你欢呼加油，你真的超级厉害！';
+  if(dbCurrentAvatar.kind === 'live'){
+    const eng = dbEnsureLiveEngine();
+    if(eng) eng.setMode('dance');
+    dbSetStageState('happy', '💃 免费60fps 全身跳舞中！', true);
+    dbSpeakBrowser('太棒啦！跳支舞为你欢呼加油，你真的超级厉害！', () => {
+      setTimeout(() => { if(eng && dbCurrentAvatar.kind === 'live') eng.setMode('idle'); }, 1500);
+    }, true);
+    return;
+  }
   if(dbCurrentAvatar.kind === 'human' && dbPlayLocalSlot('dance', false)){
     dbSetStageState('happy', '💃 真人跳舞庆祝中！', true);
     dbSpeakBrowser('太棒啦！跳支舞为你欢呼加油，你真的超级厉害！');
@@ -442,7 +470,7 @@ function dbFilterAvatars(cat){
   const list = cat === 'all' ? DB_AVATARS : DB_AVATARS.filter(a => a.kind === cat);
   document.getElementById('dbPickerGrid').innerHTML = list.map(a => `
     <button type="button" class="db-av-opt ${a.id===dbCurrentAvatar.id?'active':''}" data-id="${a.id}" onclick="dbSelectAvatar('${a.id}', true)" title="${a.name} · ${a.voiceLabel}">
-      <div class="db-av-thumb"><img class="${a.kind==='human'?'face':'pet'}" src="${a.img}" alt="${a.name}"></div>
+      <div class="db-av-thumb"><img class="${a.kind==='pet'?'pet':'face'}" src="${a.img}" alt="${a.name}"></div>
       <span>${a.name}</span>
     </button>`).join('');
 }
@@ -451,12 +479,44 @@ function dbApplyAvatarVisual(){
   dbStopRealVideo();
   const bp = document.getElementById('dbBasePhoto');
   const pp = document.getElementById('dbPetPhoto');
-  if(dbCurrentAvatar.kind === 'human'){
+  const lc = document.getElementById('dbLiveCanvas');
+  const rf = document.getElementById('dbRtcFrame');
+  if(rf){ rf.style.display = 'none'; rf.src = 'about:blank'; }
+  if(dbCurrentAvatar.kind === 'live'){
+    bp.style.display = 'none';
+    pp.style.display = 'none';
+    lc.style.display = 'block';
+    const eng = dbEnsureLiveEngine();
+    if(eng){
+      eng.setPreset(dbCurrentAvatar.key);
+      eng.setMode('idle');
+      eng.start();
+    }
+  }else if(dbCurrentAvatar.kind === 'human'){
+    if(dbLiveEngine) dbLiveEngine.stop();
+    lc.style.display = 'none';
     bp.src = dbCurrentAvatar.img;
     bp.style.display = 'block';
     pp.style.display = 'none';
-    dbPlayLocalSlot('idle', true);
+    if(DB_RTC_CFG && DB_RTC_CFG.enabled && DB_RTC_CFG.endpoint){
+      fetch('/api/zhixu/ai-assistant/rtc-session', {
+        method:'POST',
+        headers:{'Content-Type':'application/json','X-CSRFToken':dbCsrf()},
+        body:JSON.stringify({avatar_key:dbCurrentAvatar.key})
+      }).then(r => r.json()).then(d => {
+        if(d.ok && d.mode === 'iframe' && d.url && rf){
+          rf.src = d.url;
+          rf.style.display = 'block';
+        }else{
+          dbPlayLocalSlot('idle', true);
+        }
+      }).catch(() => dbPlayLocalSlot('idle', true));
+    }else{
+      dbPlayLocalSlot('idle', true);
+    }
   }else{
+    if(dbLiveEngine) dbLiveEngine.stop();
+    lc.style.display = 'none';
     bp.style.display = 'none';
     pp.src = dbCurrentAvatar.img;
     pp.style.display = 'block';
@@ -481,7 +541,8 @@ function dbInitAvatars(){
   const saved = localStorage.getItem('zhixu_doubao_avatar');
   const found = DB_AVATARS.find(a => a.id === saved);
   if(found) dbCurrentAvatar = found;
-  dbFilterAvatars(dbCurrentAvatar.kind === 'pet' ? 'pet' : 'human');
+  const initCat = dbCurrentAvatar.kind === 'pet' ? 'pet' : (dbCurrentAvatar.kind === 'human' ? 'human' : 'live');
+  dbFilterAvatars(initCat);
   dbApplyAvatarVisual();
 }
 
@@ -492,13 +553,17 @@ function dbSetStageState(mood, label, speaking){
   document.getElementById('dbLiveText').textContent = dbCurrentAvatar.name + (speaking ? ' · 正在说话' : (mood === 'listening' ? ' · 正在倾听' : ' · 实时在线'));
 }
 
-function dbSpeakBrowser(text, onEnd){
+function dbSpeakBrowser(text, onEnd, keepDance){
   try{
     if(!('speechSynthesis' in window)){ if(onEnd) onEnd(); return; }
     window.speechSynthesis.cancel();
     const clean = String(text || '').replace(/[*#`>_~]/g, '');
-    dbSetStageState('explain', '🎙 语音讲解中', true);
+    if(!keepDance) dbSetStageState('explain', '🎙 实时口型讲解中', true);
     document.getElementById('dbCaption').textContent = clean.slice(0, 90);
+    if(dbCurrentAvatar.kind === 'live' && !keepDance){
+      const eng = dbEnsureLiveEngine();
+      if(eng) eng.setMode('talk');
+    }
     const u = new SpeechSynthesisUtterance(clean);
     const engRatio = (clean.match(/[A-Za-z]/g) || []).length / Math.max(1, clean.length);
     const useEn = engRatio > 0.55 || (dbCurrentAvatar.lang === 'en-US' && engRatio > 0.3);
@@ -507,8 +572,14 @@ function dbSpeakBrowser(text, onEnd){
     if(picked) u.voice = picked;
     u.pitch = dbCurrentAvatar.pitch || 1.05;
     u.rate = dbCurrentAvatar.rate || 1.0;
-    u.onend = () => { dbSetStageState('explain', '😊 真人数字人在线', false); if(onEnd) onEnd(); };
-    u.onerror = () => { dbSetStageState('explain', '😊 真人数字人在线', false); if(onEnd) onEnd(); };
+    u.onboundary = () => { if(dbLiveEngine) dbLiveEngine.pulseSpeech(0.95); };
+    const finish = () => {
+      if(dbCurrentAvatar.kind === 'live' && !keepDance && dbLiveEngine) dbLiveEngine.setMode('idle');
+      dbSetStageState('explain', dbCurrentAvatar.kind === 'live' ? '🆓 免费实时学伴在线' : '😊 真人数字人在线', false);
+      if(onEnd) onEnd();
+    };
+    u.onend = finish;
+    u.onerror = finish;
     window.speechSynthesis.speak(u);
   }catch(e){ if(onEnd) onEnd(); }
 }
@@ -518,6 +589,15 @@ async function dbSpeak(text, onEnd){
   document.getElementById('dbCaption').textContent = clean.slice(0, 90);
   const isPraise = /答对|完全正确|太棒|真厉害|满分|恭喜|好极了/.test(clean);
   if(isPraise) dbSpawnConfetti();
+  if(dbCurrentAvatar.kind === 'live'){
+    const eng = dbEnsureLiveEngine();
+    if(eng) eng.setMode(isPraise ? 'dance' : 'talk');
+    dbSpeakBrowser(clean, () => {
+      if(eng) eng.setMode('idle');
+      if(onEnd) onEnd();
+    }, isPraise);
+    return;
+  }
   if(dbCurrentAvatar.kind === 'human'){
     // 1. 优先播放本地 MP4（待机/说话手势/全身跳舞，零延迟真24fps秒播）
     const localSlot = isPraise ? 'dance' : 'talk';
