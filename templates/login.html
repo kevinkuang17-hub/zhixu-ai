@@ -44,8 +44,9 @@ html[data-zhixu-theme="dark"] .login-card .alert{background:#422b20;color:#ffdfc
 {% endblock %}
 {% block page %}
 <style>
-/* Left-side futuristic floating Dock (simple, human-friendly, permission-aware) */
-.zx-dock{position:fixed;left:18px;top:50%;transform:translateY(-50%);z-index:30;display:flex;flex-direction:column;gap:8px;padding:10px 8px;border-radius:22px;background:color-mix(in srgb,var(--login-card) 86%,transparent);backdrop-filter:blur(16px);border:1px solid color-mix(in srgb,var(--login-primary) 22%,var(--login-line));box-shadow:0 16px 40px rgba(15,23,42,.10)}
+/* Left-side futuristic floating Dock — Desktop App (Electron) ONLY; web version stays unchanged */
+.zx-dock{position:fixed;left:18px;top:50%;transform:translateY(-50%);z-index:30;display:none;flex-direction:column;gap:8px;padding:10px 8px;border-radius:22px;background:color-mix(in srgb,var(--login-card) 86%,transparent);backdrop-filter:blur(16px);border:1px solid color-mix(in srgb,var(--login-primary) 22%,var(--login-line));box-shadow:0 16px 40px rgba(15,23,42,.10)}
+body.is-electron .zx-dock{display:flex}
 .zx-dock-item{position:relative;width:46px;height:46px;border-radius:14px;display:flex;align-items:center;justify-content:center;color:var(--login-ink);background:transparent;border:1px solid transparent;text-decoration:none!important;cursor:pointer;transition:all .18s ease}
 .zx-dock-item svg{width:21px;height:21px;stroke:currentColor;stroke-width:1.9;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .zx-dock-item:hover{background:linear-gradient(135deg,#2563eb,#06b6d4);color:#fff;transform:translateX(3px);box-shadow:0 8px 18px rgba(37,99,235,.28)}
