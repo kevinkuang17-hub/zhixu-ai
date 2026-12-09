@@ -639,11 +639,52 @@
       </div>
 
     {% elif tab=='polls' %}
-      {# ── 班级投票视图（OurTeacher 白壳通透布局）── #}
+      {# ── 1:1 OurTeacher「给你最喜欢的投票！票数高的会上线哦」宠物投票 + 班级自定义投票 ── #}
+      <style>
+        .cpg-vote-hero{background:linear-gradient(180deg,#fffaf2 0%,#fffdf9 100%);border:1px solid #f0e4d2;border-radius:24px;padding:24px 26px 26px;margin-bottom:20px;box-shadow:0 8px 28px rgba(120,90,50,.06)}
+        .cpg-vote-title{font-size:32px;font-weight:900;color:#4a2b3d;letter-spacing:.02em;text-align:center;margin-bottom:6px}
+        .cpg-vote-sub{font-size:13px;color:#8c7462;text-align:center;margin-bottom:18px}
+        .cpg-vote-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:18px}
+        .cpg-vote-select{border:1.5px solid #2b2b2b;border-radius:10px;background:#fff;padding:6px 14px;font-size:13px;font-weight:700;color:#1e293b;min-width:260px}
+        .cpg-vote-time{display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:999px;background:#fff;border:1px solid #ece3d5;color:#78685a;font-size:12px;font-weight:600}
+        .cpg-vote-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px}
+        @media(max-width:1200px){.cpg-vote-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+        @media(max-width:640px){.cpg-vote-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+        .cpg-vote-card{background:#fff;border:2px solid #f0e6d8;border-radius:18px;overflow:hidden;cursor:pointer;transition:all .18s ease;display:flex;flex-direction:column;position:relative}
+        .cpg-vote-card:hover{transform:translateY(-4px);border-color:#f59e0b;box-shadow:0 12px 24px rgba(217,119,6,.14)}
+        .cpg-vote-card.voted{border-color:#4f46e5;box-shadow:0 10px 24px rgba(79,70,229,.18)}
+        .cpg-vote-card.voted::after{content:"✓ 已投票";position:absolute;top:8px;right:8px;background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;font-size:11px;font-weight:800;padding:2px 9px;border-radius:999px;box-shadow:0 3px 10px rgba(79,70,229,.3)}
+        .cpg-vote-art{aspect-ratio:1/1;background:#f7efe1;display:flex;align-items:center;justify-content:center;padding:8px;overflow:hidden}
+        .cpg-vote-art img{width:100%;height:100%;object-fit:contain;transition:transform .22s ease}
+        .cpg-vote-card:hover .cpg-vote-art img{transform:scale(1.06)}
+        .cpg-vote-foot{padding:12px 12px 13px;background:#fff;text-align:center}
+        .cpg-vote-name{font-size:14px;font-weight:800;color:#2c2520;margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .cpg-vote-pct-row{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:#8c7462;font-weight:700;margin-bottom:4px}
+        .cpg-vote-pct-val{color:#4a2b3d;font-weight:800}
+        .cpg-vote-track{height:6px;border-radius:999px;background:#efe6da;overflow:hidden}
+        .cpg-vote-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#3b82f6,#6366f1);transition:width .35s ease}
+        .cpg-vote-card.voted .cpg-vote-fill{background:linear-gradient(90deg,#f59e0b,#ef4444)}
+      </style>
+
+      <div class="cpg-vote-hero" id="cpgOfficialVoteBox">
+        <div class="cpg-vote-title" id="otVoteTitle">给你最喜欢的投票！票数高的会上线哦</div>
+        <div class="cpg-vote-sub" id="otVoteSub">点击任意候选方案即可投票（再次点击其他方案可改投），票数高的将优先上线~</div>
+        <div class="cpg-vote-bar">
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            <span class="small fw-bold text-secondary">切换投票</span>
+            <select id="otVoteSelect" class="cpg-vote-select" onchange="cpgRenderOfficialVote(this.value)"></select>
+          </div>
+          <span class="cpg-vote-time">🕒 汇总时间 <span id="otVoteSummaryTime">加载中...</span></span>
+        </div>
+        <div class="cpg-vote-grid" id="otVoteCardsGrid">
+          <div class="text-center py-5 text-secondary" style="grid-column:1/-1">正在加载宠物投票方案…</div>
+        </div>
+      </div>
+
       <div class="cpg-shop-shell">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
           <div>
-            <h4 class="fw-bold mb-0">🗳 {{ selected.name }} · 班级投票</h4>
+            <h4 class="fw-bold mb-0">🗳 {{ selected.name }} · 本班自定义投票</h4>
             <div class="small text-secondary">课堂民主表决、班会活动征集、心愿奖励投票，实时统计票数</div>
           </div>
           <button type="button" class="cpg-tool-btn primary" onclick="cpgOpenModal('modalPollAdd')">＋ 发起新投票</button>
@@ -686,11 +727,11 @@
             {% endfor %}
           </div>
         {% else %}
-          <div class="text-center py-5">
-            <div style="font-size:52px">🗳</div>
-            <h4 class="fw-bold mt-2">还没有发起班级投票</h4>
-            <p class="text-secondary mb-3">可以发起「下周班会主题」「春游地点」「最想兑换的小卖部奖励」等课堂小投票。</p>
-            <button type="button" class="cpg-tool-btn primary px-4 py-2" style="height:auto" onclick="cpgOpenModal('modalPollAdd')">＋ 发起第一个投票</button>
+          <div class="text-center py-4">
+            <div style="font-size:42px">🗳</div>
+            <h5 class="fw-bold mt-2">还没有发起本班自定义投票</h5>
+            <p class="text-secondary small mb-3">可以发起「下周班会主题」「春游地点」「最想兑换的小卖部奖励」等课堂小投票。</p>
+            <button type="button" class="cpg-tool-btn primary px-4 py-2" style="height:auto" onclick="cpgOpenModal('modalPollAdd')">＋ 发起第一个班级投票</button>
           </div>
         {% endif %}
       </div>
@@ -1574,7 +1615,7 @@
   </div>
 </div></div></div>
 
-{# ── 1:1 OurTeacher 独立「宠物 PK」游戏大厅弹窗（截图7）── #}
+{# ── 1:1 OurTeacher 独立「宠物 PK」游戏大厅弹窗（20 款插画封面 + 真人双人对决引擎）── #}
 <div class="modal fade" id="modalPetPkHub" tabindex="-1"><div class="modal-dialog modal-xl modal-dialog-centered"><div class="modal-content rounded-4 border-0" style="background:#fffdf9">
   <div class="modal-header border-0 pb-2">
     <div class="d-flex align-items-center gap-2">
@@ -1583,7 +1624,7 @@
     </div>
     <div class="d-flex align-items-center gap-2 ms-auto me-3">
       <input type="search" class="cpg-search" id="pkHubSearch" placeholder="🔍 搜索游戏..." oninput="cpgFilterPkGames()">
-      <button type="button" class="btn btn-sm rounded-pill px-3 fw-bold text-white" style="background:linear-gradient(90deg,#8b5cf6,#7c3aed)" onclick="bootstrap.Modal.getInstance(document.getElementById('modalPetPkHub'))?.hide();cpgOpenToolkit('pk')">✨ AI 拍照出题 PK</button>
+      <button type="button" class="btn btn-sm rounded-pill px-3 fw-bold text-white" style="background:linear-gradient(90deg,#8b5cf6,#7c3aed)" onclick="cpgLaunchPkGame('ai_photo','✨ AI 拍照出题 PK','通用','双人对决')">✨ AI 拍照出题 PK</button>
     </div>
     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
   </div>
@@ -1599,40 +1640,141 @@
       {% for mk in ['不限','双人对决','单人闯关','多人游戏'] %}
         <button type="button" class="btn btn-sm rounded-pill px-3 pk-mode-btn {{ 'btn-dark' if loop.first else 'btn-outline-secondary' }}" onclick="cpgPickPkFilter('mode','{{ mk }}',this)">{{ mk }}</button>
       {% endfor %}
-      <span class="ms-2 text-secondary">已匹配 <strong id="pkGameCount">12</strong> 款游戏</span>
+      <span class="ms-2 text-secondary">已匹配 <strong id="pkGameCount">20</strong> 款游戏</span>
       <button type="button" class="btn btn-sm btn-link text-decoration-none p-0 small" onclick="cpgResetPkFilter()">↻ 重置筛选</button>
     </div>
     {% set pk_games = [
-      ('宠物大闯关','通用','多人游戏','linear-gradient(135deg,#4f46e5,#9333ea)','/static/pets/ot/azure-dragon.webp','/static/pets/ot/jiu-wei-hu.webp'),
-      ('单词五子棋','英语','双人对决','linear-gradient(135deg,#0284c7,#f59e0b)','/static/pets/ot/samoyed.webp','/static/pets/ot/white-tiger.webp'),
-      ('找出单双数','幼儿园','双人对决','linear-gradient(135deg,#0ea5e9,#22c55e)','/static/pets/ot/white-tiger.webp','/static/pets/ot/penguin.webp'),
-      ('拼音找汉字','语文','双人对决','linear-gradient(135deg,#ec4899,#38bdf8)','/static/pets/ot/koel-duck.webp','/static/pets/ot/westie.webp'),
-      ('相邻数大对决','数学','双人对决','linear-gradient(135deg,#2563eb,#10b981)','/static/pets/ot/bichon.webp','/static/pets/ot/raccoon.webp'),
-      ('图形宝宝回家','幼儿园','双人对决','linear-gradient(135deg,#f59e0b,#84cc16)','/static/pets/ot/curl-ear-rabbit.webp','/static/pets/ot/red-panda.webp'),
-      ('单词拼写PK','英语','双人对决','linear-gradient(135deg,#3b82f6,#ef4444)','/static/pets/ot/husky.webp','/static/pets/ot/orange-cat.webp'),
-      ('单词切切乐','英语','双人对决','linear-gradient(135deg,#1d4ed8,#7c3aed)','/static/pets/ot/border-collie.webp','/static/pets/ot/ragdoll-cat.webp'),
-      ('宠物矿工','数学','多人游戏','linear-gradient(135deg,#0369a1,#f97316)','/static/pets/ot/angora-rabbit.webp','/static/pets/ot/corgi.webp'),
-      ('英语连词成句','英语','双人对决','linear-gradient(135deg,#6366f1,#ec4899)','/static/pets/ot/shiba.webp','/static/pets/ot/unicorn.webp'),
-      ('汉字默写PK','语文','单人闯关','linear-gradient(135deg,#e11d48,#f59e0b)','/static/pets/ot/pixiu.webp','/static/pets/ot/vermilion-bird.webp'),
-      ('课文填空PK','语文','双人对决','linear-gradient(135deg,#1e3a8a,#db2777)','/static/pets/ot/llama.webp','/static/pets/ot/suanni.webp')
+      ('pk01_pet_quiz','宠物答题大作战','通用','多人游戏'),
+      ('pk02_word_gomoku','单词五子棋','英语','双人对决'),
+      ('pk03_odd_even','找出单双数','幼儿园','双人对决'),
+      ('pk04_pinyin_hanzi','拼音找汉字','幼儿园','双人对决'),
+      ('pk05_neighbor_num','相邻数大对决','幼儿园','双人对决'),
+      ('pk06_shapes_home','图形宝宝回家','幼儿园','双人对决'),
+      ('pk07_word_spell','单词拼写PK','英语','双人对决'),
+      ('pk08_word_slice','单词切切乐','英语','双人对决'),
+      ('pk09_pet_miner','宠物矿工','通用','多人游戏'),
+      ('pk10_en_sentence','英语连词成句','英语','双人对决'),
+      ('pk11_hanzi_dict','汉字默写','语文','单人闯关'),
+      ('pk12_text_fill','课文填空PK','语文','双人对决'),
+      ('pk13_mental_math','口算竞速赛','数学','双人对决'),
+      ('pk14_poetry_flower','古诗飞花令','语文','多人游戏'),
+      ('pk15_idiom_chain','成语接龙PK','语文','双人对决'),
+      ('pk16_mul_table','乘法口诀大闯关','数学','单人闯关'),
+      ('pk17_listen_word','听音辨词王','英语','单人闯关'),
+      ('pk18_pic_hanzi','看图识字消消乐','幼儿园','单人闯关'),
+      ('pk19_fraction_pk','分数比大小','数学','双人对决'),
+      ('pk20_class_buzzer','全班抢答擂台','通用','多人游戏')
     ] %}
-    <div class="row g-3" id="pkGamesGrid" style="max-height:450px;overflow-y:auto">
-      {% for gname, gsub, gmode, gbg, gimg1, gimg2 in pk_games %}
+    <div class="row g-3" id="pkGamesGrid" style="max-height:470px;overflow-y:auto">
+      {% for gslug, gname, gsub, gmode in pk_games %}
         <div class="col-6 col-md-3 pk-game-card" data-name="{{ gname|lower }}" data-sub="{{ gsub }}" data-mode="{{ gmode }}">
-          <div class="rounded-4 bg-white border overflow-hidden h-100" style="cursor:pointer;transition:.15s" onclick="bootstrap.Modal.getInstance(document.getElementById('modalPetPkHub'))?.hide();cpgOpenToolkit('pk')">
-            <div class="position-relative d-flex align-items-center justify-content-around px-2" style="height:108px;background:{{ gbg }}">
-              <span class="badge rounded-pill position-absolute top-0 end-0 m-2" style="background:#ef4444;font-size:9px">NEW</span>
-              <img src="{{ gimg1 }}" style="height:76px;object-fit:contain;filter:drop-shadow(0 4px 8px rgba(0,0,0,.25))" loading="lazy">
-              <span class="fw-black text-white" style="font-size:18px;text-shadow:0 2px 6px rgba(0,0,0,.45)">VS</span>
-              <img src="{{ gimg2 }}" style="height:76px;object-fit:contain;filter:drop-shadow(0 4px 8px rgba(0,0,0,.25))" loading="lazy">
+          <div class="rounded-4 bg-white border overflow-hidden h-100 shadow-sm" style="cursor:pointer;transition:transform .16s ease,box-shadow .16s ease"
+               onmouseenter="this.style.transform='translateY(-3px)';this.style.boxShadow='0 10px 22px rgba(15,23,42,.12)'"
+               onmouseleave="this.style.transform='';this.style.boxShadow=''"
+               onclick="cpgLaunchPkGame('{{ gslug }}','{{ gname }}','{{ gsub }}','{{ gmode }}')">
+            <div class="position-relative" style="aspect-ratio:16/9;background:#1e293b;overflow:hidden">
+              <img src="/static/pets/pk_covers/{{ gslug }}.webp?v=20261210" alt="{{ gname }}" style="width:100%;height:100%;object-fit:cover;display:block" loading="lazy">
+              <span class="badge rounded-pill position-absolute top-0 end-0 m-2 fw-bold" style="background:linear-gradient(135deg,#ef4444,#f97316);font-size:9.5px;box-shadow:0 2px 6px rgba(239,68,68,.4)">NEW</span>
             </div>
             <div class="p-2 px-3">
-              <div class="fw-bold small">{{ gname }}</div>
-              <div class="text-secondary" style="font-size:11px">{{ gsub }} · {{ gmode }}</div>
+              <div class="fw-bold small text-dark">{{ gname }}</div>
+              <div class="text-secondary" style="font-size:11px">{{ gsub }} · {{ gmode|replace('双人对决','双人')|replace('多人游戏','多人')|replace('单人闯关','单人') }}</div>
             </div>
           </div>
         </div>
       {% endfor %}
+    </div>
+  </div>
+</div></div></div>
+
+{# ── 交互式「宠物 PK」实战对决弹窗（20 款小游戏实时题库 + 双人抢答 + 胜者加分）── #}
+<div class="modal fade" id="modalPkPlayArena" tabindex="-1"><div class="modal-dialog modal-xl modal-dialog-centered"><div class="modal-content rounded-4 border-0 overflow-hidden" style="background:#fffdf9">
+  <div class="modal-header border-0 text-white" style="background:linear-gradient(135deg,#312e81,#7c3aed 55%,#ec4899)">
+    <div class="d-flex align-items-center gap-2">
+      <span style="width:36px;height:36px;border-radius:11px;background:rgba(255,255,255,.18);display:grid;place-items:center;font-size:18px">⚔</span>
+      <div>
+        <h5 class="modal-title fw-bold mb-0" id="pkArenaTitle">宠物 PK 实战擂台</h5>
+        <div class="small opacity-75" id="pkArenaSub">双人同屏抢答 · 获胜方一键加 3 积分</div>
+      </div>
+    </div>
+    <div class="d-flex align-items-center gap-2 ms-auto me-2">
+      <button type="button" class="btn btn-sm btn-light rounded-pill px-3 fw-bold" onclick="cpgPkBackToHub()">← 切换游戏</button>
+      <button type="button" class="btn btn-sm btn-warning rounded-pill px-3 fw-bold" onclick="cpgPkArenaRandomPair()">🎲 随机抽对手</button>
+    </div>
+    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+  </div>
+  <div class="modal-body p-3 p-md-4">
+    {# AI 拍照/自定义出题栏（仅在 AI 出题模式或展开时显示）#}
+    <div id="pkAiCustomBar" class="p-3 rounded-4 bg-white border mb-3 d-none">
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <span class="fw-bold small text-primary">✨ 自定义/AI 题库主题：</span>
+        <input type="text" id="pkAiTopicInp" class="form-control form-control-sm" style="max-width:320px" placeholder="如：三年级英语水果单词 / 九九乘法表 / 古诗上下句">
+        <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 fw-bold" onclick="cpgPkArenaStartRound()">生成题目并开赛</button>
+      </div>
+    </div>
+
+    {# 双方选手与实时比分 #}
+    <div class="row g-3 align-items-center mb-3">
+      <div class="col-5">
+        <div class="p-3 rounded-4 border bg-white d-flex align-items-center justify-content-between gap-2" style="border-left:5px solid #3b82f6 !important">
+          <div class="d-flex align-items-center gap-2 flex-grow-1 min-w-0">
+            <span class="badge rounded-pill text-bg-primary">蓝方</span>
+            <select id="pkArenaStuA" class="form-select form-select-sm fw-bold">
+              {% for s in students %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}
+              {% if not students %}<option value="0">蓝方小队</option>{% endif %}
+            </select>
+          </div>
+          <div class="fs-3 fw-black text-primary" id="pkScoreA">0</div>
+        </div>
+      </div>
+      <div class="col-2 text-center">
+        <div class="badge rounded-pill px-3 py-2 fw-bold" style="background:linear-gradient(135deg,#f97316,#e11d48);font-size:14px" id="pkRoundBadge">第 1 / 6 题</div>
+        <div class="small text-secondary mt-1 fw-bold" id="pkTimerText">⏱ 60s</div>
+      </div>
+      <div class="col-5">
+        <div class="p-3 rounded-4 border bg-white d-flex align-items-center justify-content-between gap-2" style="border-right:5px solid #ec4899 !important">
+          <div class="fs-3 fw-black text-danger" id="pkScoreB">0</div>
+          <div class="d-flex align-items-center gap-2 flex-grow-1 min-w-0 justify-content-end">
+            <select id="pkArenaStuB" class="form-select form-select-sm fw-bold">
+              {% for s in students %}<option value="{{ s.id }}" {% if loop.index==2 %}selected{% endif %}>{{ s.name }}</option>{% endfor %}
+              {% if students|length < 2 %}<option value="0">红方小队</option>{% endif %}
+            </select>
+            <span class="badge rounded-pill text-bg-danger">红方</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    {# 题目大屏区 #}
+    <div class="p-4 rounded-4 text-center mb-3" style="background:linear-gradient(135deg,#eff6ff,#fdf2f8);border:2px solid #e0e7ff;min-height:125px;display:flex;flex-direction:column;justify-content:center">
+      <div class="small fw-bold text-primary mb-1" id="pkQPromptHint">请双方同时看题，率先选出正确答案的一方得分！</div>
+      <div class="fs-2 fw-black text-dark" id="pkQText">准备就绪，点击下方按钮开始 PK！</div>
+    </div>
+
+    {# 双人左右独立作答面板 #}
+    <div class="row g-3 mb-3">
+      <div class="col-md-6">
+        <div class="p-3 rounded-4 h-100" style="background:#eff6ff;border:1.5px solid #bfdbfe">
+          <div class="small fw-bold text-primary mb-2">🔵 蓝方作答区</div>
+          <div class="row g-2" id="pkOptsA"></div>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="p-3 rounded-4 h-100" style="background:#fdf2f8;border:1.5px solid #fbcfe8">
+          <div class="small fw-bold text-danger mb-2">🔴 红方作答区</div>
+          <div class="row g-2" id="pkOptsB"></div>
+        </div>
+      </div>
+    </div>
+
+    {# 底部结算与一键加分 #}
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pt-2 border-top">
+      <div class="small fw-bold text-secondary" id="pkFeedbackLine">点击选项即可实时计分，答对 +10 分，率先完赛获胜！</div>
+      <div class="d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold" onclick="cpgPkArenaStartRound()">↻ 重新开局</button>
+        <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 fw-bold" onclick="cpgPkAwardWinner('A')">🏆 蓝方获胜 +3 积分</button>
+        <button type="button" class="btn btn-sm btn-danger rounded-pill px-3 fw-bold" onclick="cpgPkAwardWinner('B')">🏆 红方获胜 +3 积分</button>
+      </div>
     </div>
   </div>
 </div></div></div>
@@ -1755,64 +1897,166 @@
   </div>
 </div></div></div>
 
-{# ── 1:1 OurTeacher 作文工具箱（截图10）── #}
+{# ── 1:1 OurTeacher 作文工具箱（支持进入 AI 批改工作台 & 班级作文报一键排版打印）── #}
 <div class="modal fade" id="modalEssayBatch" tabindex="-1"><div class="modal-dialog modal-xl modal-dialog-centered"><div class="modal-content rounded-4 border-0" style="background:#fffdf9">
   <div class="modal-header border-0 pb-2">
     <div class="d-flex align-items-center gap-2">
       <span style="width:34px;height:34px;border-radius:10px;background:#fef3c7;color:#d97706;display:grid;place-items:center">📝</span>
-      <h5 class="modal-title fw-bold mb-0">作文工具箱</h5>
+      <h5 class="modal-title fw-bold mb-0" id="essayModalHeading">作文工具箱</h5>
     </div>
     <div class="d-flex align-items-center gap-2 ms-auto me-3">
-      <div class="cpg-seg">
+      <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 d-none" id="btnEssayBack" onclick="cpgEssaySwitchView('home')">← 返回作文工具箱</button>
+      <div class="cpg-seg" id="essayLangSeg">
         <button type="button" class="cpg-seg-btn active" id="btnEssayZh" onclick="cpgSwitchEssayLang('zh')">📖 语文</button>
         <button type="button" class="cpg-seg-btn" id="btnEssayEn" onclick="cpgSwitchEssayLang('en')">🔤 英语</button>
       </div>
     </div>
     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
   </div>
-  <div class="modal-body pt-0">
-    <div class="p-4 rounded-4 text-white d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4" style="background:linear-gradient(90deg,#0284c7,#6366f1)">
-      <div>
-        <div class="small opacity-75">班主任与学科老师必备</div>
-        <h4 class="fw-bold mb-0" id="essayBannerTitle">1分钟生成班级作文报 & 佳作积分联动</h4>
+  <div class="modal-body pt-0" style="max-height:76vh;overflow-y:auto">
+    {# 视图 1：工具箱首页 #}
+    <div id="essayViewHome">
+      <div class="p-4 rounded-4 text-white d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4" style="background:linear-gradient(90deg,#0284c7,#6366f1)">
+        <div>
+          <div class="small opacity-75">班主任与学科老师必备</div>
+          <h4 class="fw-bold mb-0" id="essayBannerTitle">1分钟生成班级作文报 & 佳作积分联动</h4>
+        </div>
+        <button type="button" class="btn btn-light rounded-pill px-4 fw-bold text-primary" onclick="cpgEssayOpenPaper()">生成作文报 →</button>
       </div>
-      <button type="button" class="btn btn-light rounded-pill px-4 fw-bold text-primary" onclick="cpgCopyEssayHonor()">生成作文报 →</button>
+      <div class="cpg-gd-sec mb-2">智能批改 · 一键批改全班</div>
+      <div class="row g-3 mb-4" id="essayCardsGrid">
+        {% for emode, etitle, edesc, etag in [
+          ('zh_grade','语文作文批改','字词纠错、结构点评与润色建议全覆盖','小、初、高通用'),
+          ('en_grade','英语作文批改','语法纠错与地道表达润色全覆盖','小、初、高通用'),
+          ('cont_grade','读后续写作文批改','贴合评分标准，优化情节逻辑与语言','中学适用'),
+          ('paper','班级作文报一键排版','导入优秀作文，一键排成班级板报可打印','全学段通用')
+        ] %}
+          <div class="col-6 col-md-3">
+            <div class="p-3 rounded-4 bg-white border h-100 d-flex flex-column" style="cursor:pointer;transition:transform .15s,border-color .15s,box-shadow .15s"
+                 onmouseenter="this.style.transform='translateY(-2px)';this.style.borderColor='#f59e0b';this.style.boxShadow='0 8px 20px rgba(217,119,6,.12)'"
+                 onmouseleave="this.style.transform='';this.style.borderColor='';this.style.boxShadow=''"
+                 onclick="{% if emode=='paper' %}cpgEssayOpenPaper(){% else %}cpgEssayOpenGrader('{{ emode }}','{{ etitle }}'){% endif %}">
+              <div class="fw-bold mb-1">📄 {{ etitle }}</div>
+              <div class="small text-secondary mb-3 flex-grow-1" style="font-size:12px">{{ edesc }}</div>
+              <div class="d-flex justify-content-between align-items-center">
+                <span class="badge rounded-pill text-bg-light border text-secondary" style="font-size:10px">{{ etag }}</span>
+                <span class="small fw-bold text-warning-emphasis">进入 →</span>
+              </div>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+      <div class="p-3 rounded-4 bg-white border">
+        <div class="row g-2 mb-2">
+          <div class="col-md-7"><label class="form-label small fw-bold">本次作文题目</label><input type="text" class="form-control form-control-sm" id="essayTopic" placeholder="例如：难忘的一次课外活动"></div>
+          <div class="col-md-5"><label class="form-label small fw-bold">佳作奖励积分</label><input type="number" class="form-control form-control-sm" id="essayBonus" value="3" min="1" max="20"></div>
+        </div>
+        <div class="d-flex flex-wrap gap-2 mb-2" style="max-height:120px;overflow-y:auto" id="essayStudentList">
+          {% for s in students %}
+            <label class="badge rounded-pill bg-light border text-dark px-3 py-2 d-inline-flex align-items-center gap-1" style="cursor:pointer">
+              <input type="checkbox" class="essay-stu-chk" value="{{ s.id }}" data-name="{{ s.name|e }}"> {{ s.name }}
+            </label>
+          {% endfor %}
+        </div>
+        <div class="d-flex gap-2 justify-content-end">
+          <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" onclick="cpgCopyEssayHonor()">📋 复制范文表扬名单</button>
+          <button type="button" class="btn btn-sm btn-primary rounded-pill px-4 fw-bold" onclick="cpgAwardEssaySelected()">✨ 一键为勾选学生加分</button>
+        </div>
+      </div>
     </div>
-    <div class="cpg-gd-sec mb-2">智能批改 · 一键批改全班</div>
-    <div class="row g-3 mb-4" id="essayCardsGrid">
-      {% for etitle, edesc, etag in [
-        ('语文作文批改','字词纠错、结构点评与润色建议全覆盖','小、初、高通用'),
-        ('英语作文批改','语法纠错与地道表达润色全覆盖','小、初、高通用'),
-        ('读后续写作文批改','贴合评分标准，优化情节逻辑与语言','中学适用'),
-        ('班级作文报一键排版','导入优秀作文，一键排成班级板报可打印','全学段通用')
-      ] %}
-        <div class="col-6 col-md-3">
+
+    {# 视图 2：AI 作文智能批改工作台（语文/英语/读后续写）#}
+    <div id="essayViewGrader" class="d-none">
+      <div class="row g-3">
+        <div class="col-lg-5">
+          <div class="p-3 rounded-4 bg-white border h-100 d-flex flex-column gap-2">
+            <div class="d-flex align-items-center justify-content-between">
+              <span class="badge rounded-pill text-bg-primary px-3 py-1" id="egModeBadge">语文作文批改</span>
+              <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-2 py-0" onclick="cpgEssayFillSample()">⚡ 一键填入示例作文</button>
+            </div>
+            <div class="row g-2">
+              <div class="col-6">
+                <label class="form-label small fw-bold mb-1">学段/年级</label>
+                <select id="egGrade" class="form-select form-select-sm">
+                  <option value="小学三年级">小学三年级</option><option value="小学四年级">小学四年级</option><option value="小学五年级">小学五年级</option><option value="小学六年级">小学六年级</option>
+                  <option value="初中七年级">初中七年级</option><option value="初中八年级">初中八年级</option><option value="初中九年级">初中九年级</option>
+                  <option value="高中一年级">高中一年级</option><option value="高中二年级">高中二年级</option><option value="高中三年级">高中三年级</option>
+                </select>
+              </div>
+              <div class="col-6">
+                <label class="form-label small fw-bold mb-1">关联学生（可选）</label>
+                <select id="egStudent" class="form-select form-select-sm">
+                  <option value="">不指定学生</option>
+                  {% for s in students %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}
+                </select>
+              </div>
+            </div>
+            <div>
+              <label class="form-label small fw-bold mb-1">作文题目</label>
+              <input type="text" id="egTitle" class="form-control form-control-sm" placeholder="输入作文标题">
+            </div>
+            <div class="flex-grow-1 d-flex flex-column">
+              <label class="form-label small fw-bold mb-1">学生作文原文</label>
+              <textarea id="egBody" class="form-control form-control-sm flex-grow-1" rows="8" placeholder="粘贴或输入学生作文内容…"></textarea>
+            </div>
+            <button type="button" class="btn btn-primary rounded-pill fw-bold py-2" id="egRunBtn" onclick="cpgEssayRunAi()">✨ 立即 AI 智能批改</button>
+          </div>
+        </div>
+        <div class="col-lg-7">
           <div class="p-3 rounded-4 bg-white border h-100 d-flex flex-column">
-            <div class="fw-bold mb-1">📄 {{ etitle }}</div>
-            <div class="small text-secondary mb-3 flex-grow-1" style="font-size:12px">{{ edesc }}</div>
-            <div class="d-flex justify-content-between align-items-center">
-              <span class="badge rounded-pill text-bg-light border text-secondary" style="font-size:10px">{{ etag }}</span>
-              <button type="button" class="btn btn-sm btn-link p-0 fw-bold text-warning-emphasis text-decoration-none" onclick="document.getElementById('essayTopic').focus()">进入 →</button>
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pb-2 mb-2 border-bottom">
+              <span class="small fw-bold text-secondary" id="egStatus">准备就绪 · 填写左侧学生习作后点击批改</span>
+              <div class="d-flex gap-1">
+                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2" onclick="cpgEssayCopyResult()">📋 复制评语</button>
+                <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-2" onclick="cpgEssayPrintResult()">🖨 打印批改单</button>
+                <button type="button" class="btn btn-sm btn-success rounded-pill px-2 fw-bold" onclick="cpgEssayAwardOne()">🏆 评为佳作 +3分</button>
+              </div>
+            </div>
+            <div id="egResultBox" class="small flex-grow-1" style="min-height:300px;max-height:430px;overflow-y:auto;line-height:1.75;color:#1e293b">
+              <div class="text-center py-5 text-secondary">
+                <div style="font-size:40px">📝</div>
+                <div class="fw-bold mt-2">AI 智能作文批改报告</div>
+                <div class="small mt-1">自动输出：综合评分 · 亮点好句 · 错字/语法纠错 · 升格润色范文</div>
+              </div>
             </div>
           </div>
         </div>
-      {% endfor %}
+      </div>
     </div>
-    <div class="p-3 rounded-4 bg-white border">
-      <div class="row g-2 mb-2">
-        <div class="col-md-7"><label class="form-label small fw-bold">本次作文题目</label><input type="text" class="form-control form-control-sm" id="essayTopic" placeholder="例如：难忘的一次课外活动"></div>
-        <div class="col-md-5"><label class="form-label small fw-bold">佳作奖励积分</label><input type="number" class="form-control form-control-sm" id="essayBonus" value="3" min="1" max="20"></div>
-      </div>
-      <div class="d-flex flex-wrap gap-2 mb-2" style="max-height:120px;overflow-y:auto" id="essayStudentList">
-        {% for s in students %}
-          <label class="badge rounded-pill bg-light border text-dark px-3 py-2 d-inline-flex align-items-center gap-1" style="cursor:pointer">
-            <input type="checkbox" class="essay-stu-chk" value="{{ s.id }}" data-name="{{ s.name|e }}"> {{ s.name }}
-          </label>
-        {% endfor %}
-      </div>
-      <div class="d-flex gap-2 justify-content-end">
-        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" onclick="cpgCopyEssayHonor()">📋 复制范文表扬名单</button>
-        <button type="button" class="btn btn-sm btn-primary rounded-pill px-4 fw-bold" onclick="cpgAwardEssaySelected()">✨ 一键为勾选学生加分</button>
+
+    {# 视图 3：班级作文报一键排版打印工作台 #}
+    <div id="essayViewPaper" class="d-none">
+      <div class="row g-3">
+        <div class="col-lg-4">
+          <div class="p-3 rounded-4 bg-white border d-flex flex-column gap-2">
+            <div class="fw-bold small text-primary">📰 作文报版面配置</div>
+            <div><label class="form-label small fw-bold mb-1">报头名称</label><input type="text" id="epHeadTitle" class="form-control form-control-sm" value="{{ selected.name if selected else '知序' }} · 班级佳作报" oninput="cpgEssayRenderPaper()"></div>
+            <div class="row g-2">
+              <div class="col-6"><label class="form-label small fw-bold mb-1">期号</label><input type="text" id="epIssue" class="form-control form-control-sm" value="第 1 期" oninput="cpgEssayRenderPaper()"></div>
+              <div class="col-6"><label class="form-label small fw-bold mb-1">风格配色</label>
+                <select id="epTheme" class="form-select form-select-sm" onchange="cpgEssayRenderPaper()">
+                  <option value="emerald">🌿 青葱校园</option><option value="amber">📜 书香雅韵</option><option value="indigo">🚀 活力科创</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label class="form-label small fw-bold mb-1">卷首寄语</label>
+              <input type="text" id="epMotto" class="form-control form-control-sm" value="以笔记录成长，以文点亮梦想！" oninput="cpgEssayRenderPaper()">
+            </div>
+            <div>
+              <label class="form-label small fw-bold mb-1">收录佳作（每行格式：作者|题目|正文）</label>
+              <textarea id="epItemsInput" class="form-control form-control-sm" rows="7" oninput="cpgEssayRenderPaper()">林子涵|难忘的秋季运动会|金秋十月，操场上彩旗飘扬。发令枪响起的那一刻，我像离弦之箭冲向终点，耳边全是同学们震耳欲聋的加油声！
+陈思源|校园里的桂花香|走进十月的校园，一阵清甜的桂花香扑面而来。金黄的小花藏在翠绿的枝叶间，像撒满树梢的小星星。</textarea>
+            </div>
+            <div class="d-flex gap-2 mt-1">
+              <button type="button" class="btn btn-sm btn-primary rounded-pill flex-grow-1 fw-bold" onclick="cpgEssayPrintPaper()">🖨 打印 / 导出 PDF</button>
+              <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" onclick="cpgCopyEssayHonor()">📋 表扬名单</button>
+            </div>
+          </div>
+        </div>
+        <div class="col-lg-8">
+          <div id="epPreviewSheet" class="p-4 rounded-4 bg-white border shadow-sm" style="min-height:420px"></div>
+        </div>
       </div>
     </div>
   </div>
@@ -4344,6 +4588,394 @@ function cpgAddBsTodo() {
   lbl.className = 'd-flex align-items-center gap-2';
   lbl.innerHTML = `<input type="checkbox"> <span contenteditable="true" style="outline:none">新待办事项 ${idx}（点击可直接修改）</span>`;
   list.appendChild(lbl);
+}
+
+/* ── 1:1 OurTeacher 宠物投票引擎（持久化 API）── */
+let CPG_VOTE_DATA = null;
+let CPG_VOTE_ACTIVE_ID = '';
+async function cpgLoadOfficialVotes() {
+  const box = document.getElementById('otVoteCardsGrid');
+  if (!box) return;
+  try {
+    const r = await fetch('/api/zhixu/class-pets/pet-votes');
+    const d = await r.json();
+    if (!d.ok) return;
+    CPG_VOTE_DATA = d;
+    const tEl = document.getElementById('otVoteSummaryTime');
+    if (tEl) tEl.textContent = d.summary_time || '';
+    const sel = document.getElementById('otVoteSelect');
+    if (sel) {
+      sel.innerHTML = (d.polls || []).map(p => `<option value="${p.id}">${p.title}</option>`).join('');
+      if (!CPG_VOTE_ACTIVE_ID && d.polls && d.polls.length) CPG_VOTE_ACTIVE_ID = d.polls[0].id;
+      sel.value = CPG_VOTE_ACTIVE_ID;
+    }
+    cpgRenderOfficialVote(CPG_VOTE_ACTIVE_ID);
+  } catch (e) {
+    box.innerHTML = '<div class="text-center py-4 text-danger" style="grid-column:1/-1">加载宠物投票失败，请刷新重试</div>';
+  }
+}
+function cpgRenderOfficialVote(pollId) {
+  if (!CPG_VOTE_DATA || !CPG_VOTE_DATA.polls) return;
+  CPG_VOTE_ACTIVE_ID = pollId || CPG_VOTE_DATA.polls[0].id;
+  const poll = CPG_VOTE_DATA.polls.find(p => p.id === CPG_VOTE_ACTIVE_ID) || CPG_VOTE_DATA.polls[0];
+  if (!poll) return;
+  const titleEl = document.getElementById('otVoteTitle');
+  const subEl = document.getElementById('otVoteSub');
+  const grid = document.getElementById('otVoteCardsGrid');
+  if (titleEl) titleEl.textContent = poll.title;
+  if (subEl) subEl.textContent = poll.subtitle + `（累计 ${poll.total_votes} 票）`;
+  if (!grid) return;
+  grid.innerHTML = poll.items.map(it => {
+    const voted = poll.my_vote === it.key;
+    return `<div class="cpg-vote-card ${voted ? 'voted' : ''}" onclick="cpgCastOfficialVote('${poll.id}','${it.key}')">
+      <div class="cpg-vote-art"><img src="${it.img}" alt="${it.name}" loading="lazy"></div>
+      <div class="cpg-vote-foot">
+        <div class="cpg-vote-name">${it.name}</div>
+        <div class="cpg-vote-pct-row"><span>${it.votes} 票</span><span class="cpg-vote-pct-val">${it.pct}%</span></div>
+        <div class="cpg-vote-track"><div class="cpg-vote-fill" style="width:${it.pct}%"></div></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+async function cpgCastOfficialVote(pollId, itemKey) {
+  try {
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    const r = await fetch('/api/zhixu/class-pets/pet-votes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+      body: JSON.stringify({ poll_id: pollId, item_key: itemKey })
+    });
+    const d = await r.json();
+    if (d.ok) {
+      CPG_VOTE_DATA = d;
+      const tEl = document.getElementById('otVoteSummaryTime');
+      if (tEl) tEl.textContent = d.summary_time || '';
+      cpgRenderOfficialVote(pollId);
+      cpgToast('🎉 投票成功！感谢你为心仪的宠物方案助力！');
+    } else {
+      cpgToast(d.error || '投票失败', true);
+    }
+  } catch (e) {
+    cpgToast('网络异常，请重试', true);
+  }
+}
+if (document.getElementById('otVoteCardsGrid')) { cpgLoadOfficialVotes(); }
+
+/* ── 1:1 OurTeacher 作文工具箱（AI 批改工作台 & 班级作文报排版）── */
+let cpgEssayCurMode = 'zh_grade';
+let cpgEssayCurTitle = '语文作文批改';
+let cpgEssayLastMd = '';
+function cpgEssaySwitchView(view) {
+  document.getElementById('essayViewHome')?.classList.toggle('d-none', view !== 'home');
+  document.getElementById('essayViewGrader')?.classList.toggle('d-none', view !== 'grader');
+  document.getElementById('essayViewPaper')?.classList.toggle('d-none', view !== 'paper');
+  document.getElementById('btnEssayBack')?.classList.toggle('d-none', view === 'home');
+  document.getElementById('essayLangSeg')?.classList.toggle('d-none', view !== 'home');
+  const h = document.getElementById('essayModalHeading');
+  if (h) h.textContent = view === 'home' ? '作文工具箱' : (view === 'paper' ? '班级作文报一键排版' : cpgEssayCurTitle);
+}
+function cpgEssayOpenGrader(mode, title) {
+  cpgEssayCurMode = mode || 'zh_grade';
+  cpgEssayCurTitle = title || '语文作文批改';
+  cpgEssayLastMd = '';
+  const badge = document.getElementById('egModeBadge');
+  if (badge) badge.textContent = cpgEssayCurTitle;
+  const topicVal = (document.getElementById('essayTopic')?.value || '').trim();
+  if (topicVal) {
+    const ti = document.getElementById('egTitle');
+    if (ti && !ti.value) ti.value = topicVal;
+  }
+  cpgEssaySwitchView('grader');
+}
+function cpgEssayFillSample() {
+  const ti = document.getElementById('egTitle');
+  const bd = document.getElementById('egBody');
+  if (cpgEssayCurMode === 'en_grade') {
+    if (ti) ti.value = 'My Favorite Season';
+    if (bd) bd.value = 'My favorite season is spring. In spring, the weather become warm and trees turn green. I like go to the park with my friends and fly kites. Spring make me very happy!';
+  } else if (cpgEssayCurMode === 'cont_grade') {
+    if (ti) ti.value = 'A Rainy Day Surprise (读后续写)';
+    if (bd) bd.value = 'Paragraph 1: Looking at the heavy rain outside the classroom window, Lily sighed because she forgot her umbrella. Suddenly, her classmate Tom walked over with a big yellow umbrella and smiled warmly.\nParagraph 2: Walking side by side under the shared umbrella, Lily realized how lucky she was to have such a caring friend.';
+  } else {
+    if (ti) ti.value = '难忘的一次运动会';
+    if (bd) bd.value = '今天学校举行了秋季运动会，操场上非常热闹。我参加了50米短跑比赛，起跑前我紧张得手心冒汗。发令枪响后，我拼命向前冲，耳边响起同学们响亮的加油声。最后我得了第二名，我非常开心，也明白了坚持就是胜利！';
+  }
+}
+function cpgEssayMdHtml(md) {
+  let h = String(md || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  h = h.replace(/^### (.*)$/gm, '<h6 class="fw-bold text-primary mt-3 mb-1">$1</h6>');
+  h = h.replace(/^## (.*)$/gm, '<h5 class="fw-bold text-dark mt-3 mb-1">$1</h5>');
+  h = h.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  h = h.replace(/^\s*[-*] (.*)$/gm, '<li>$1</li>');
+  h = h.replace(/\n/g, '<br>');
+  return h;
+}
+async function cpgEssayRunAi() {
+  const title = (document.getElementById('egTitle')?.value || '无题').trim();
+  const body = (document.getElementById('egBody')?.value || '').trim();
+  if (!body) { cpgToast('请先输入学生作文原文，或点击「一键填入示例作文」', true); return; }
+  const btn = document.getElementById('egRunBtn');
+  const st = document.getElementById('egStatus');
+  const out = document.getElementById('egResultBox');
+  if (btn) btn.disabled = true;
+  if (st) st.textContent = '⏳ AI 正在逐句精细批改中…';
+  if (out) out.innerHTML = '<div class="text-center py-5 text-primary"><div class="spinner-border spinner-border-sm me-2"></div>正在生成专业批改报告（评分/亮点/纠错/升格范文）…</div>';
+  try {
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    const subj = cpgEssayCurMode === 'zh_grade' ? '语文' : '英语';
+    const r = await fetch('/api/zhixu/ai-apps/run', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+      body: JSON.stringify({
+        app_id: 'class_pets_' + cpgEssayCurMode,
+        app_name: cpgEssayCurTitle,
+        scene_name: '作文&批改',
+        grade: document.getElementById('egGrade')?.value || '小学三年级',
+        subject: subj,
+        input_text: `请以资深教师标准进行「${cpgEssayCurTitle}」，输出：1）综合评分（百分制）；2）亮点好句点评；3）字词/语法纠错清单；4）结构与立意修改建议；5）一段升格示范。\n\n题目：《${title}》\n正文：\n${body}`
+      })
+    });
+    const d = await r.json();
+    if (!d.ok) {
+      if (st) st.textContent = '❌ ' + (d.error || '批改失败');
+      return;
+    }
+    cpgEssayLastMd = d.content || '';
+    if (out) out.innerHTML = cpgEssayMdHtml(cpgEssayLastMd);
+    if (st) st.textContent = d.fallback ? '✅ 已生成参考批改模板（配置大模型后启用实时深度批改）' : '✅ AI 批改完成，可一键复制、打印或奖励学生积分';
+  } catch (e) {
+    if (st) st.textContent = '❌ 网络异常，请稍后重试';
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+function cpgEssayCopyResult() {
+  if (!cpgEssayLastMd) { cpgToast('请先执行一次 AI 批改', true); return; }
+  cpgCopyText(cpgEssayLastMd, '已复制 AI 作文批改评语');
+}
+function cpgEssayPrintResult() {
+  if (!cpgEssayLastMd) { cpgToast('请先执行一次 AI 批改', true); return; }
+  const w = window.open('', '_blank', 'width=820,height=720');
+  if (!w) { window.print(); return; }
+  const t = document.getElementById('egTitle')?.value || '学生作文批改单';
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${t}</title><style>body{font-family:"Microsoft YaHei",sans-serif;padding:28px;line-height:1.85;color:#1e293b}h2{border-bottom:2px solid #2563eb;padding-bottom:8px}</style></head><body><h2>📝 ${cpgEssayCurTitle} · 《${t}》</h2><div>${cpgEssayMdHtml(cpgEssayLastMd)}</div><script>window.print();<\/script></body></html>`);
+  w.document.close();
+}
+function cpgEssayAwardOne() {
+  const sid = Number(document.getElementById('egStudent')?.value || 0);
+  if (!sid) { cpgToast('请先在左侧「关联学生」中选择要加分的同学', true); return; }
+  const t = (document.getElementById('egTitle')?.value || '优秀作文').trim();
+  cpgPost({ act: 'evaluation_add', student_id: sid, title: '作文佳作：' + t, delta: 3, note: cpgEssayCurTitle });
+}
+function cpgEssayOpenPaper() {
+  cpgEssaySwitchView('paper');
+  cpgEssayRenderPaper();
+}
+function cpgEssayRenderPaper() {
+  const box = document.getElementById('epPreviewSheet');
+  if (!box) return;
+  const head = document.getElementById('epHeadTitle')?.value || '班级佳作报';
+  const issue = document.getElementById('epIssue')?.value || '第 1 期';
+  const motto = document.getElementById('epMotto')?.value || '';
+  const theme = document.getElementById('epTheme')?.value || 'emerald';
+  const colors = { emerald: ['#059669','#ecfdf5','#065f46'], amber: ['#b45309','#fffbeb','#78350f'], indigo: ['#4338ca','#eef2ff','#312e81'] }[theme] || ['#059669','#ecfdf5','#065f46'];
+  const lines = String(document.getElementById('epItemsInput')?.value || '').split('\n').map(s => s.trim()).filter(Boolean);
+  const cards = lines.map(ln => {
+    const parts = ln.split('|');
+    const author = (parts[0] || '优秀作者').trim();
+    const title = (parts[1] || '精彩习作').trim();
+    const text = (parts.slice(2).join('|') || '').trim();
+    return `<div style="break-inside:avoid;background:${colors[1]};border:1.5px solid ${colors[0]}33;border-radius:14px;padding:14px 16px;margin-bottom:12px">
+      <div style="font-size:16px;font-weight:900;color:${colors[2]};margin-bottom:4px">《${title}》</div>
+      <div style="font-size:11.5px;color:${colors[0]};font-weight:700;margin-bottom:8px">✍ 小作者：${author}</div>
+      <div style="font-size:13px;line-height:1.8;color:#334155;text-indent:2em">${text}</div>
+    </div>`;
+  }).join('') || '<div class="text-secondary text-center py-4">请在左侧输入佳作内容</div>';
+  box.innerHTML = `
+    <div style="border-bottom:4px double ${colors[0]};padding-bottom:12px;margin-bottom:14px;text-align:center">
+      <div style="font-size:11px;color:${colors[0]};font-weight:800;letter-spacing:.15em">${issue} · ${new Date().toLocaleDateString()}</div>
+      <div style="font-size:26px;font-weight:900;color:${colors[2]};margin:4px 0">${head}</div>
+      <div style="font-size:12.5px;color:#64748b">${motto}</div>
+    </div>
+    <div style="column-count:2;column-gap:16px">${cards}</div>`;
+}
+function cpgEssayPrintPaper() {
+  cpgEssayRenderPaper();
+  const sheet = document.getElementById('epPreviewSheet')?.innerHTML || '';
+  const w = window.open('', '_blank', 'width=920,height=740');
+  if (!w) { window.print(); return; }
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>班级作文报打印</title><style>body{font-family:"Microsoft YaHei",sans-serif;padding:24px;color:#1e293b}@media print{body{padding:0}}</style></head><body>${sheet}<script>window.print();<\/script></body></html>`);
+  w.document.close();
+}
+
+/* ── 1:1 OurTeacher 宠物 PK 20 款小游戏实战擂台引擎 ── */
+const CPG_PK_BANKS = {
+  pk03_odd_even: [
+    { q: '下面哪一个是【单数（奇数）】？', opts: ['4','7','8','10'], ans: '7' },
+    { q: '下面哪一个是【双数（偶数）】？', opts: ['3','5','12','9'], ans: '12' },
+    { q: '15 是单数还是双数？', opts: ['单数','双数','都不是','既是单又是双'], ans: '单数' },
+    { q: '下面全是双数的一组是？', opts: ['2, 4, 6','1, 3, 5','2, 5, 8','4, 7, 10'], ans: '2, 4, 6' },
+    { q: '比 9 大 1 的数是双数吗？', opts: ['是，它是10','不是，它是11','是，它是8','不确定'], ans: '是，它是10' },
+    { q: '找出唯一的单数！', opts: ['14','18','21','26'], ans: '21' }
+  ],
+  pk04_pinyin_hanzi: [
+    { q: '拼音【shān】对应的汉字是？', opts: ['水','山','木','火'], ans: '山' },
+    { q: '拼音【yuè】对应的汉字是？', opts: ['日','月','星','云'], ans: '月' },
+    { q: '拼音【huā】对应的汉字是？', opts: ['草','树','花','叶'], ans: '花' },
+    { q: '拼音【chūn】对应的汉字是？', opts: ['春','夏','秋','冬'], ans: '春' },
+    { q: '拼音【niǎo】对应的汉字是？', opts: ['鱼','虫','鸟','马'], ans: '鸟' },
+    { q: '拼音【tiān】对应的汉字是？', opts: ['地','天','风','雨'], ans: '天' }
+  ],
+  pk05_neighbor_num: [
+    { q: '数字 7 的相邻数是？', opts: ['5 和 6','6 和 8','8 和 9','4 和 6'], ans: '6 和 8' },
+    { q: '数字 10 的相邻数是？', opts: ['8 和 9','9 和 11','11 和 12','8 和 11'], ans: '9 和 11' },
+    { q: '谁夹在 14 和 16 中间？', opts: ['13','15','17','12'], ans: '15' },
+    { q: '数字 20 前面紧挨着的数是？', opts: ['18','19','21','22'], ans: '19' },
+    { q: '比 12 多 1 的相邻数是？', opts: ['11','13','14','10'], ans: '13' },
+    { q: '数字 5 的两个好邻居是？', opts: ['3 和 4','4 和 6','6 和 7','2 和 8'], ans: '4 和 6' }
+  ],
+  pk06_shapes_home: [
+    { q: '有 3 条边、3 个角的图形宝宝是？', opts: ['三角形 ▲','正方形 ■','圆形 ●','长方形 ▬'], ans: '三角形 ▲' },
+    { q: '四条边一样长、四个角都是直角的是？', opts: ['正方形 ■','三角形 ▲','圆形 ●','梯形'], ans: '正方形 ■' },
+    { q: '没有棱角、可以滚来滚去的是？', opts: ['圆形 ●','正方形 ■','三角形 ▲','长方形 ▬'], ans: '圆形 ●' },
+    { q: '黑板和课本的形状通常是？', opts: ['长方形 ▬','圆形 ●','三角形 ▲','五角星 ★'], ans: '长方形 ▬' },
+    { q: '红领巾是什么形状的？', opts: ['三角形 ▲','正方形 ■','圆形 ●','菱形'], ans: '三角形 ▲' },
+    { q: '硬币的正面是什么形状？', opts: ['圆形 ●','三角形 ▲','正方形 ■','长方形 ▬'], ans: '圆形 ●' }
+  ],
+  pk02_word_gomoku: [
+    { q: '「苹果」的英文单词是？', opts: ['apple','banana','orange','pear'], ans: 'apple' },
+    { q: '「图书馆」的英文单词是？', opts: ['school','library','garden','cinema'], ans: 'library' },
+    { q: '「晴朗的」的英文单词是？', opts: ['rainy','windy','sunny','snowy'], ans: 'sunny' },
+    { q: '「长颈鹿」的英文单词是？', opts: ['elephant','giraffe','monkey','tiger'], ans: 'giraffe' },
+    { q: '「铅笔」的英文单词是？', opts: ['ruler','eraser','pencil','book'], ans: 'pencil' },
+    { q: '「彩虹」的英文单词是？', opts: ['rainbow','cloud','river','mountain'], ans: 'rainbow' }
+  ],
+  pk13_mental_math: [
+    { q: '快速口算：27 + 38 = ?', opts: ['55','65','63','75'], ans: '65' },
+    { q: '快速口算：84 - 29 = ?', opts: ['55','65','53','45'], ans: '55' },
+    { q: '快速口算：9 × 8 = ?', opts: ['64','72','81','63'], ans: '72' },
+    { q: '快速口算：56 ÷ 7 = ?', opts: ['7','8','9','6'], ans: '8' },
+    { q: '快速口算：125 + 75 = ?', opts: ['190','200','210','180'], ans: '200' },
+    { q: '快速口算：15 × 4 = ?', opts: ['50','60','64','45'], ans: '60' }
+  ],
+  pk14_poetry_flower: [
+    { q: '「床前明月光」的下一句是？', opts: ['疑是地上霜','低头思故乡','处处闻啼鸟','黄河入海流'], ans: '疑是地上霜' },
+    { q: '「欲穷千里目」的下一句是？', opts: ['更上一层楼','春风吹又生','红掌拨清波','花落知多少'], ans: '更上一层楼' },
+    { q: '「野火烧不尽」的下一句是？', opts: ['春风吹又生','低头思故乡','唯见长江天际流','霜叶红于二月花'], ans: '春风吹又生' },
+    { q: '「停车坐爱枫林晚」的下一句是？', opts: ['霜叶红于二月花','孤帆一片日边来','轻舟已过万重山','早有蜻蜓立上头'], ans: '霜叶红于二月花' },
+    { q: '「小荷才露尖尖角」的下一句是？', opts: ['早有蜻蜓立上头','疑是银河落九天','淡妆浓抹总相宜','桃花潭水深千尺'], ans: '早有蜻蜓立上头' },
+    { q: '「飞流直下三千尺」的下一句是？', opts: ['疑是银河落九天','更上一层楼','一行白鹭上青天','万条垂下绿丝绦'], ans: '疑是银河落九天' }
+  ],
+  pk15_idiom_chain: [
+    { q: '成语接龙：「一帆风顺」→ 下一个接？', opts: ['顺理成章','风和日丽','一心一意','千军万马'], ans: '顺理成章' },
+    { q: '成语接龙：「画龙点睛」→ 下一个接？', opts: ['精卫填海','睛彩纷呈','龙马精神','画蛇添足'], ans: '精卫填海' },
+    { q: '成语接龙：「春暖花开」→ 下一个接？', opts: ['开门见山','花红柳绿','春色满园','鸟语花香'], ans: '开门见山' },
+    { q: '成语接龙：「守株待兔」→ 下一个接？', opts: ['兔死狐悲','株连九族','守口如瓶','龙飞凤舞'], ans: '兔死狐悲' },
+    { q: '成语接龙：「自强不息」→ 下一个接？', opts: ['息息相关','自告奋勇','强词夺理','川流不息'], ans: '息息相关' },
+    { q: '成语接龙：「学富五车」→ 下一个接？', opts: ['车水马龙','五湖四海','学海无涯','富丽堂皇'], ans: '车水马龙' }
+  ],
+  pk19_fraction_pk: [
+    { q: '比较分数大小：1/2 和 1/3 哪个更大？', opts: ['1/2 更大','1/3 更大','一样大','无法比较'], ans: '1/2 更大' },
+    { q: '比较分数大小：3/4 和 2/4 哪个更大？', opts: ['3/4 更大','2/4 更大','一样大','无法比较'], ans: '3/4 更大' },
+    { q: '下面哪个分数等于 1/2？', opts: ['2/4','2/3','3/4','1/4'], ans: '2/4' },
+    { q: '比较：5/8 和 7/8 谁更大？', opts: ['7/8 更大','5/8 更大','一样大','0 更大'], ans: '7/8 更大' },
+    { q: '把一个披萨平均分成 6 份，吃了 2 份占？', opts: ['2/6 (即 1/3)','2/4','1/6','4/6'], ans: '2/6 (即 1/3)' },
+    { q: '1/5 + 2/5 = ?', opts: ['3/5','3/10','2/5','1'], ans: '3/5' }
+  ]
+};
+let cpgPkCurGame = { slug: 'pk01_pet_quiz', name: '宠物答题大作战', sub: '通用', mode: '多人游戏' };
+let cpgPkQs = [], cpgPkIdx = 0, cpgPkScoreA = 0, cpgPkScoreB = 0, cpgPkTimer = null, cpgPkSec = 60, cpgPkLocked = false;
+
+function cpgPickPkBank(slug, sub) {
+  if (CPG_PK_BANKS[slug]) return CPG_PK_BANKS[slug];
+  if (sub === '英语') return CPG_PK_BANKS.pk02_word_gomoku;
+  if (sub === '数学') return CPG_PK_BANKS.pk13_mental_math;
+  if (sub === '语文') return CPG_PK_BANKS.pk14_poetry_flower;
+  if (sub === '幼儿园') return CPG_PK_BANKS.pk03_odd_even;
+  return [].concat(CPG_PK_BANKS.pk13_mental_math.slice(0,2), CPG_PK_BANKS.pk02_word_gomoku.slice(0,2), CPG_PK_BANKS.pk14_poetry_flower.slice(0,2));
+}
+function cpgLaunchPkGame(slug, name, sub, mode) {
+  cpgPkCurGame = { slug, name, sub, mode };
+  bootstrap.Modal.getInstance(document.getElementById('modalPetPkHub'))?.hide();
+  document.getElementById('pkArenaTitle').textContent = `⚔ ${name}`;
+  document.getElementById('pkArenaSub').textContent = `${sub} · ${mode} · 双人同屏抢答，获胜方一键加 3 积分`;
+  document.getElementById('pkAiCustomBar')?.classList.toggle('d-none', slug !== 'ai_photo');
+  cpgOpenModal('modalPkPlayArena');
+  cpgPkArenaStartRound();
+}
+function cpgPkBackToHub() {
+  if (cpgPkTimer) clearInterval(cpgPkTimer);
+  bootstrap.Modal.getInstance(document.getElementById('modalPkPlayArena'))?.hide();
+  cpgOpenModal('modalPetPkHub');
+}
+function cpgPkArenaRandomPair() {
+  const sA = document.getElementById('pkArenaStuA'), sB = document.getElementById('pkArenaStuB');
+  if (!sA || !sB || sA.options.length < 2) return;
+  const i = Math.floor(Math.random() * sA.options.length);
+  let j = Math.floor(Math.random() * sB.options.length);
+  if (j === i) j = (i + 1) % sB.options.length;
+  sA.selectedIndex = i; sB.selectedIndex = j;
+  cpgToast(`🎲 已匹配：${sA.options[i].text} VS ${sB.options[j].text}`);
+}
+function cpgPkArenaStartRound() {
+  if (cpgPkTimer) clearInterval(cpgPkTimer);
+  cpgPkQs = cpgPickPkBank(cpgPkCurGame.slug, cpgPkCurGame.sub).slice().sort(() => Math.random() - 0.5);
+  cpgPkIdx = 0; cpgPkScoreA = 0; cpgPkScoreB = 0; cpgPkSec = 60; cpgPkLocked = false;
+  document.getElementById('pkScoreA').textContent = '0';
+  document.getElementById('pkScoreB').textContent = '0';
+  document.getElementById('pkTimerText').textContent = '⏱ 60s';
+  document.getElementById('pkFeedbackLine').textContent = '比赛开始！双方率先点击正确答案者得 10 分！';
+  cpgPkRenderQuestion();
+  cpgPkTimer = setInterval(() => {
+    cpgPkSec--;
+    const t = document.getElementById('pkTimerText');
+    if (t) t.textContent = `⏱ ${Math.max(0, cpgPkSec)}s`;
+    if (cpgPkSec <= 0) { clearInterval(cpgPkTimer); cpgPkFinish(); }
+  }, 1000);
+}
+function cpgPkRenderQuestion() {
+  if (cpgPkIdx >= cpgPkQs.length) { cpgPkFinish(); return; }
+  cpgPkLocked = false;
+  const item = cpgPkQs[cpgPkIdx];
+  document.getElementById('pkRoundBadge').textContent = `第 ${cpgPkIdx + 1} / ${cpgPkQs.length} 题`;
+  document.getElementById('pkQText').textContent = item.q;
+  const shuffled = item.opts.slice().sort(() => Math.random() - 0.5);
+  const mkBtns = side => shuffled.map(op => `<div class="col-6"><button type="button" class="btn ${side==='A'?'btn-outline-primary':'btn-outline-danger'} bg-white w-100 py-3 rounded-4 fw-bold fs-6" onclick="cpgPkAnswer('${side}',this)" data-val="${op.replace(/"/g,'&quot;')}">${op}</button></div>`).join('');
+  document.getElementById('pkOptsA').innerHTML = mkBtns('A');
+  document.getElementById('pkOptsB').innerHTML = mkBtns('B');
+}
+function cpgPkAnswer(side, btn) {
+  if (cpgPkLocked || cpgPkIdx >= cpgPkQs.length) return;
+  const item = cpgPkQs[cpgPkIdx];
+  const val = btn.dataset.val;
+  if (val === item.ans) {
+    cpgPkLocked = true;
+    btn.classList.remove('btn-outline-primary','btn-outline-danger','bg-white');
+    btn.classList.add('btn-success','text-white');
+    if (side === 'A') { cpgPkScoreA += 10; document.getElementById('pkScoreA').textContent = cpgPkScoreA; }
+    else { cpgPkScoreB += 10; document.getElementById('pkScoreB').textContent = cpgPkScoreB; }
+    const who = side === 'A' ? (document.getElementById('pkArenaStuA')?.selectedOptions[0]?.text || '蓝方') : (document.getElementById('pkArenaStuB')?.selectedOptions[0]?.text || '红方');
+    document.getElementById('pkFeedbackLine').textContent = `🎉 恭喜 ${who} 抢答正确（${item.ans}）！+10 分，进入下一题…`;
+    setTimeout(() => { cpgPkIdx++; cpgPkRenderQuestion(); }, 650);
+  } else {
+    btn.disabled = true;
+    btn.classList.add('opacity-50');
+    document.getElementById('pkFeedbackLine').textContent = `⚠ ${side==='A'?'蓝方':'红方'}选错了，再试试看！`;
+  }
+}
+function cpgPkFinish() {
+  if (cpgPkTimer) clearInterval(cpgPkTimer);
+  const nameA = document.getElementById('pkArenaStuA')?.selectedOptions[0]?.text || '蓝方';
+  const nameB = document.getElementById('pkArenaStuB')?.selectedOptions[0]?.text || '红方';
+  const winTxt = cpgPkScoreA > cpgPkScoreB ? `🏆 ${nameA} 获胜！(${cpgPkScoreA} : ${cpgPkScoreB})` : (cpgPkScoreB > cpgPkScoreA ? `🏆 ${nameB} 获胜！(${cpgPkScoreA} : ${cpgPkScoreB})` : `🤝 双方平局！(${cpgPkScoreA} : ${cpgPkScoreB})`);
+  document.getElementById('pkQText').textContent = winTxt;
+  document.getElementById('pkFeedbackLine').textContent = '对决结束！可点击下方按钮直接为获胜同学颁发 +3 宠物积分！';
+}
+function cpgPkAwardWinner(side) {
+  const sel = document.getElementById(side === 'A' ? 'pkArenaStuA' : 'pkArenaStuB');
+  const sid = Number(sel?.value || 0);
+  if (!sid) { cpgToast('当前班级暂无学生，请先添加学生', true); return; }
+  cpgPost({ act: 'evaluation_add', student_id: sid, title: `${cpgPkCurGame.name}获胜`, delta: 3, note: '宠物 PK 实战对决' });
 }
 </script>
 {% endblock %}

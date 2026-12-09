@@ -19818,6 +19818,129 @@ def _load_ot_apps_catalog():
     return _OT_APPS_CATALOG_CACHE
 
 
+_OFFICIAL_PET_VOTE_POLLS = [
+    {
+        'id': 'mech_mount_season',
+        'title': '给你最喜欢的投票！票数高的会上线哦',
+        'subtitle': '神兽坐骑与机甲季 · 点击你最喜欢的方案投票，高票方案优先上线~',
+        'status': 'open',
+        'items': [
+            {'key': 'polar_patrol', 'name': '极地巡逻车', 'img': '/static/pets/votes/polar_patrol.webp', 'base': 150},
+            {'key': 'sword_dragon', 'name': '踏剑凌云', 'img': '/static/pets/votes/sword_dragon.webp', 'base': 280},
+            {'key': 'snowcat', 'name': '雪地车', 'img': '/static/pets/votes/snowcat.webp', 'base': 100},
+            {'key': 'mech_dragon', 'name': '极限单兵装甲', 'img': '/static/pets/votes/mech_dragon.webp', 'base': 50},
+            {'key': 'star_throne', 'name': '星辉王座', 'img': '/static/pets/votes/star_throne.webp', 'base': 290},
+            {'key': 'snow_wolf', 'name': '雪狼号', 'img': '/static/pets/votes/snow_wolf.webp', 'base': 140},
+        ],
+    },
+    {
+        'id': 'next_myth_pet',
+        'title': '下期最想上线的新神兽投票（进行中）',
+        'subtitle': '票数最高的 3D 毛绒神兽将作为下期限定盲盒主角上线！',
+        'status': 'open',
+        'items': [
+            {'key': 'azure_dragon', 'name': '青龙幼崽', 'img': '/static/pets/ot/azure-dragon.webp', 'base': 240},
+            {'key': 'jiu_wei_hu', 'name': '九尾灵狐', 'img': '/static/pets/ot/jiu-wei-hu.webp', 'base': 310},
+            {'key': 'white_tiger', 'name': '雪域白虎', 'img': '/static/pets/ot/white-tiger.webp', 'base': 175},
+            {'key': 'unicorn', 'name': '星梦独角兽', 'img': '/static/pets/ot/unicorn.webp', 'base': 210},
+            {'key': 'pixiu', 'name': '招财小貔貅', 'img': '/static/pets/ot/pixiu.webp', 'base': 135},
+            {'key': 'vermilion', 'name': '赤焰小朱雀', 'img': '/static/pets/ot/vermilion-bird.webp', 'base': 160},
+        ],
+    },
+    {
+        'id': 'community_building',
+        'title': '最期待的社区新建筑投票（进行中）',
+        'subtitle': '为你的宠物社区票选下一座满级地标建筑，全班共建解锁！',
+        'status': 'open',
+        'items': [
+            {'key': 'observatory', 'name': '未来智慧校园', 'img': '/static/community/school.webp', 'base': 220},
+            {'key': 'library', 'name': '魔法图书馆', 'img': '/static/community/library.webp', 'base': 265},
+            {'key': 'market', 'name': '萌宠超级市场', 'img': '/static/community/supermarket.webp', 'base': 145},
+            {'key': 'dessert', 'name': '梦幻甜品屋', 'img': '/static/community/dessert.webp', 'base': 190},
+            {'key': 'florist', 'name': '阳光花房', 'img': '/static/community/florist.webp', 'base': 285},
+            {'key': 'station', 'name': '星际列车站', 'img': '/static/community/train-station.webp', 'base': 115},
+        ],
+    },
+]
+
+
+def _build_pet_votes_payload(user_id):
+    raw = get_setting('pet_vote_state_v1', '') or '{}'
+    try:
+        state = json.loads(raw)
+        if not isinstance(state, dict):
+            state = {}
+    except Exception:
+        state = {}
+    extra_counts = state.get('counts') if isinstance(state.get('counts'), dict) else {}
+    user_votes = state.get('users') if isinstance(state.get('users'), dict) else {}
+    uid = str(user_id or '0')
+    my_map = user_votes.get(uid) if isinstance(user_votes.get(uid), dict) else {}
+    polls_out = []
+    for p in _OFFICIAL_PET_VOTE_POLLS:
+        pid = p['id']
+        p_extra = extra_counts.get(pid) if isinstance(extra_counts.get(pid), dict) else {}
+        items_out = []
+        total = 0
+        for it in p['items']:
+            v = int(it['base']) + int(p_extra.get(it['key'], 0) or 0)
+            total += v
+            items_out.append({
+                'key': it['key'],
+                'name': it['name'],
+                'img': it['img'],
+                'votes': v,
+            })
+        for it in items_out:
+            it['pct'] = int(round((it['votes'] / total) * 100)) if total > 0 else 0
+        polls_out.append({
+            'id': pid,
+            'title': p['title'],
+            'subtitle': p['subtitle'],
+            'status': p['status'],
+            'total_votes': total,
+            'my_vote': my_map.get(pid) or '',
+            'items': items_out,
+        })
+    now_str = datetime.now().strftime('%Y年%m月%d日 %H:%M')
+    return {'ok': True, 'summary_time': now_str, 'polls': polls_out}
+
+
+@app.route('/api/zhixu/class-pets/pet-votes', methods=['GET', 'POST'])
+@login_required
+def zhixu_class_pets_votes_api():
+    if request.method == 'GET':
+        return jsonify(_build_pet_votes_payload(current_user.id))
+    data = request.get_json(silent=True) or {}
+    poll_id = str(data.get('poll_id') or '').strip()
+    item_key = str(data.get('item_key') or '').strip()
+    poll_def = next((p for p in _OFFICIAL_PET_VOTE_POLLS if p['id'] == poll_id), None)
+    if not poll_def or not any(it['key'] == item_key for it in poll_def['items']):
+        return jsonify({'ok': False, 'error': '无效的投票选项'}), 400
+    raw = get_setting('pet_vote_state_v1', '') or '{}'
+    try:
+        state = json.loads(raw)
+        if not isinstance(state, dict):
+            state = {}
+    except Exception:
+        state = {}
+    counts = state.setdefault('counts', {})
+    p_counts = counts.setdefault(poll_id, {})
+    users = state.setdefault('users', {})
+    uid = str(current_user.id)
+    my_map = users.setdefault(uid, {})
+    prev_key = my_map.get(poll_id)
+    if prev_key == item_key:
+        return jsonify(_build_pet_votes_payload(current_user.id))
+    if prev_key:
+        p_counts[prev_key] = max(0, int(p_counts.get(prev_key, 0) or 0) - 1)
+    p_counts[item_key] = int(p_counts.get(item_key, 0) or 0) + 1
+    my_map[poll_id] = item_key
+    set_setting('pet_vote_state_v1', json.dumps(state, ensure_ascii=False))
+    db.session.commit()
+    return jsonify(_build_pet_votes_payload(current_user.id))
+
+
 @app.route('/zhixu/ai-apps')
 @login_required
 def zhixu_ai_apps_plaza():

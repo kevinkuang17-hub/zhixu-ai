@@ -325,7 +325,7 @@ function otaCardHtml(a){
     : (a.chalk > 0 ? `<span class="ota-badge-chalk">✏️ ${a.chalk}</span>` : '');
   const isInteractive = !a.native_url && window.OT_INTERACTIVE && window.OT_INTERACTIVE.resolve(a.name);
   const nativeTag = a.native_url ? '<span class="ota-badge-native">直达</span>' : (isInteractive ? '<span class="ota-badge-native" style="color:#2563eb">互动</span>' : '');
-  return `<div class="ota-card" onclick="otaOpenApp(${JSON.stringify(String(a.id))})" title="${otaEsc(a.name)}">
+  return `<div class="ota-card" data-aid="${otaEsc(a.id)}" onclick="otaOpenApp(this.dataset.aid)" title="${otaEsc(a.name)}">
     ${badge}
     <div class="ota-ico" style="background:${otaEsc(a.bg||'#eff6ff')};color:${otaEsc(a.color||'#2563eb')}">${otaEsc(a.ico||'✨')}</div>
     <div class="ota-name">${otaEsc(a.name)}</div>
