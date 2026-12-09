@@ -21123,8 +21123,253 @@ def _images_mean_diff(img_a, img_b):
     return sum(i * c for i, c in enumerate(hist)) / float(96 * 96)
 
 
-def _build_docx_from_images(imgs, title='知序AI学习资料'):
-    """Pure-stdlib OOXML .docx builder embedding each screenshot scaled cleanly to A4 width."""
+def _blur_score(im):
+    """Fast edge-energy sharpness estimator (lower means blurrier mid-scroll frame)."""
+    from PIL import ImageFilter as _IF
+    s = im.resize((200, max(60, int(im.height * 200 / max(1, im.width))))).convert('L')
+    edges = s.filter(_IF.FIND_EDGES)
+    hist = edges.histogram()
+    total = max(1, edges.width * edges.height)
+    return round(sum(i * c for i, c in enumerate(hist)) / float(total), 2)
+
+
+def _auto_crop_borders(im, pad=8):
+    """Auto-trim uniform outer black/gray/white borders (like CamScanner auto-crop)."""
+    w, h = im.width, im.height
+    if w < 120 or h < 120:
+        return im
+    sw = 200
+    sh = max(60, int(h * sw / w))
+    g = im.resize((sw, sh)).convert('L')
+    px = g.load()
+
+    def _row_uniform(y):
+        vals = [px[x, y] for x in range(0, sw, 2)]
+        return (max(vals) - min(vals)) < 14
+
+    def _col_uniform(x):
+        vals = [px[x, y] for y in range(0, sh, 2)]
+        return (max(vals) - min(vals)) < 14
+
+    top = 0
+    while top < int(sh * 0.22) and _row_uniform(top):
+        top += 1
+    bot = sh - 1
+    while bot > int(sh * 0.78) and _row_uniform(bot):
+        bot -= 1
+    left = 0
+    while left < int(sw * 0.18) and _col_uniform(left):
+        left += 1
+    right = sw - 1
+    while right > int(sw * 0.82) and _col_uniform(right):
+        right -= 1
+
+    if bot - top < int(sh * 0.5) or right - left < int(sw * 0.5):
+        return im
+    x0 = max(0, int(left * w / sw) - pad)
+    y0 = max(0, int(top * h / sh) - pad)
+    x1 = min(w, int((right + 1) * w / sw) + pad)
+    y1 = min(h, int((bot + 1) * h / sh) + pad)
+    if (x1 - x0) < int(w * 0.55) or (y1 - y0) < int(h * 0.55):
+        return im
+    return im.crop((x0, y0, x1, y1))
+
+
+def _detect_sticky_margins(imgs):
+    """PixPin/Picsew-style static header/footer & right scrollbar detector across consecutive scroll frames."""
+    if len(imgs) < 2:
+        return 0, 0, 0
+    from PIL import ImageChops as _IC
+    ref_w = imgs[0].width
+    ref_h = imgs[0].height
+    sw = 200
+    sh = max(80, int(ref_h * sw / max(1, ref_w)))
+    sample = [im.resize((sw, sh)).convert('L') for im in imgs[:6]]
+
+    pair_diffs = []
+    for i in range(len(sample) - 1):
+        d = _IC.difference(sample[i], sample[i + 1])
+        mid = d.crop((0, int(sh * 0.25), sw, int(sh * 0.75)))
+        mh = mid.histogram()
+        mid_mean = sum(k * c for k, c in enumerate(mh)) / max(1, mid.width * mid.height)
+        if mid_mean > 4.0:
+            pair_diffs.append(d)
+    if not pair_diffs:
+        return 0, 0, 0
+
+    def _row_diff(y):
+        tot = 0.0
+        for d in pair_diffs:
+            row = d.crop((0, y, sw, y + 1)).histogram()
+            tot += sum(k * c for k, c in enumerate(row)) / float(sw)
+        return tot / len(pair_diffs)
+
+    def _col_diff(x):
+        tot = 0.0
+        for d in pair_diffs:
+            col = d.crop((x, int(sh * 0.2), x + 1, int(sh * 0.8))).histogram()
+            tot += sum(k * c for k, c in enumerate(col)) / max(1, int(sh * 0.6))
+        return tot / len(pair_diffs)
+
+    top_s = 0
+    while top_s < int(sh * 0.22) and _row_diff(top_s) < 2.8:
+        top_s += 1
+    bot_s = 0
+    while bot_s < int(sh * 0.18) and _row_diff(sh - 1 - bot_s) < 2.8:
+        bot_s += 1
+    right_s = 0
+    while right_s < 14 and _col_diff(sw - 1 - right_s) < 2.2:
+        right_s += 1
+
+    top_px = int(top_s * ref_h / sh) if top_s >= 6 else 0
+    bot_px = int(bot_s * ref_h / sh) if bot_s >= 6 else 0
+    right_px = int(right_s * ref_w / sw) if right_s >= 3 else 0
+    return top_px, bot_px, right_px
+
+
+def _enhance_page_image(im, style='original'):
+    """CamScanner-grade image enhancement: original / print_bw (whitened sharp text) / eyecare (warm parchment)."""
+    if style not in ('print_bw', 'eyecare'):
+        return im
+    from PIL import ImageOps as _IOps, ImageEnhance as _IEnh, ImageFilter as _IF, Image as _PILImage
+    out = _IOps.autocontrast(im, cutoff=1)
+    out = out.filter(_IF.UnsharpMask(radius=1.4, percent=135, threshold=3))
+    if style == 'print_bw':
+        out = _IEnh.Contrast(out).enhance(1.38)
+        out = _IEnh.Brightness(out).enhance(1.08)
+        out = _IEnh.Color(out).enhance(0.25)
+        return out
+    # eyecare: crisp text on soft warm parchment background
+    out = _IEnh.Contrast(out).enhance(1.16)
+    tint = _PILImage.new('RGB', out.size, (251, 245, 232))
+    return _PILImage.blend(out, tint, 0.14)
+
+
+def _smart_slice_pages(canvas, target_h):
+    """Blank-line-aware vertical pagination: never slices through a line of text."""
+    w, total_h = canvas.width, canvas.height
+    if total_h <= int(target_h * 1.06):
+        return [canvas]
+    sw = min(240, w)
+    g = canvas.resize((sw, total_h)).convert('L')
+    px = g.load()
+
+    def _row_ink_energy(y):
+        # Low energy = pure whitespace / uniform blank gap between lines
+        vals = [px[x, y] for x in range(0, sw, 2)]
+        mean_v = sum(vals) / float(len(vals))
+        var_v = sum(abs(v - mean_v) for v in vals) / float(len(vals))
+        darkness = max(0.0, 245.0 - mean_v) * 0.35
+        return var_v + darkness
+
+    pages = []
+    y = 0
+    min_step = max(120, int(target_h * 0.55))
+    while y < total_h:
+        if total_h - y <= int(target_h * 1.06):
+            pages.append(canvas.crop((0, y, w, total_h)))
+            break
+        ideal = y + target_h
+        lo = max(y + min_step, int(ideal - target_h * 0.18))
+        hi = min(total_h - 40, int(ideal + target_h * 0.05))
+        best_y = ideal
+        best_score = 1e9
+        for cand in range(lo, hi, 2):
+            sc = _row_ink_energy(cand)
+            if sc < best_score:
+                best_score = sc
+                best_y = cand
+        pages.append(canvas.crop((0, y, w, best_y)))
+        y = best_y
+    return pages
+
+
+def _load_cjk_font(size=22):
+    from PIL import ImageFont as _IFont
+    candidates = [
+        '/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc',
+        '/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc',
+        '/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc',
+        '/usr/share/fonts/truetype/wqy/wqy-microhei.ttc',
+        'C:/Windows/Fonts/msyh.ttc',
+        'C:/Windows/Fonts/simhei.ttf',
+    ]
+    for p in candidates:
+        if os.path.isfile(p):
+            try:
+                return _IFont.truetype(p, size)
+            except Exception:
+                continue
+    return _IFont.load_default()
+
+
+def _draw_ebook_cover(pw, ph, title, subject, page_count, style='original'):
+    from PIL import Image as _PILImage, ImageDraw as _PILDraw
+    bg = (250, 245, 234) if style == 'eyecare' else (246, 250, 255)
+    pg = _PILImage.new('RGB', (pw, ph), bg)
+    dr = _PILDraw.Draw(pg)
+    # Decorative frame & accent bar
+    pad = int(pw * 0.07)
+    dr.rounded_rectangle([pad, pad, pw - pad, ph - pad], radius=28, fill=(255, 255, 255), outline=(191, 219, 254), width=3)
+    dr.rounded_rectangle([pad + 24, pad + 24, pw - pad - 24, pad + 110], radius=18, fill=(37, 99, 235))
+    f_badge = _load_cjk_font(max(18, pw // 44))
+    f_title = _load_cjk_font(max(30, pw // 22))
+    f_sub = _load_cjk_font(max(20, pw // 40))
+    dr.text((pad + 54, pad + 52), f'ZHIXU AI · 智能电子书 · {subject or "学习资料"}', fill=(255, 255, 255), font=f_badge)
+    # Wrap title cleanly
+    t = (title or '知序AI学习资料').strip()
+    lines = [t[i:i + 14] for i in range(0, len(t), 14)][:4]
+    ty = int(ph * 0.36)
+    for ln in lines:
+        dr.text((pad + 64, ty), ln, fill=(23, 37, 84), font=f_title)
+        ty += int(pw * 0.068)
+    dr.line([pad + 64, ty + 24, pw - pad - 64, ty + 24], fill=(147, 197, 253), width=3)
+    dt_str = get_local_now().strftime('%Y-%m-%d')
+    dr.text((pad + 64, ty + 52), f'正文共 {page_count} 页 · 自动防切字排版 · {dt_str}', fill=(100, 116, 139), font=f_sub)
+    dr.text((pad + 64, ph - pad - 76), '由知序 AI「智能截屏与电子书工坊」生成 · 适合电脑端翻阅学习', fill=(148, 163, 184), font=f_badge)
+    return pg
+
+
+def _ocr_image_via_ai(im, mode='text'):
+    """Call configured system Vision AI model for real OCR text extraction or title/subject detection."""
+    import io as _io, base64 as _b64
+    w, h = im.width, im.height
+    max_side = 1400
+    if max(w, h) > max_side:
+        scale = max_side / float(max(w, h))
+        im = im.resize((max(1, int(w * scale)), max(1, int(h * scale))), im.Resampling.LANCZOS if hasattr(im, 'Resampling') else 1)
+    buf = _io.BytesIO()
+    im.save(buf, format='JPEG', quality=86)
+    b64 = _b64.b64encode(buf.getvalue()).decode('ascii')
+    if mode == 'meta':
+        prompt = (
+            '请查看这张学习资料/教材截图，提取最合适的电子书标题（不超过20字）和学科分类'
+            '（从：语文、数学、英语、科学、绘本、复习资料、电子书 中选一个）。'
+            '请严格只输出 JSON：{"title":"...","subject":"..."}'
+        )
+    else:
+        prompt = (
+            '请准确识别这张学习资料/教材截图中的所有文字内容，忠实还原标题、段落、古诗换行和题目编号，'
+            '不要添加解释说明，直接输出干净可编辑的正文文本。'
+        )
+    msgs = [{
+        'role': 'user',
+        'content': [
+            {'type': 'text', 'text': prompt},
+            {'type': 'image_url', 'image_url': {'url': f'data:image/jpeg;base64,{b64}'}},
+        ]
+    }]
+    v_model = None
+    try:
+        v_model = _lq_model('vision')
+    except Exception:
+        v_model = None
+    ok, text = _ai_call(msgs, max_tokens=2000, source='screen_tools_ocr', user_input=mode, model=v_model or None)
+    return ok, (text or '').strip()
+
+
+def _build_docx_from_images(imgs, title='知序AI学习资料', ocr_texts=None, word_mode='image'):
+    """Pure-stdlib OOXML .docx builder supporting image-only, pure editable OCR text, or hybrid image+OCR text."""
     import io as _io, zipfile as _zf
     from xml.sax.saxutils import escape as _xml_esc
 
@@ -21135,42 +21380,64 @@ def _build_docx_from_images(imgs, title='知序AI学习资料'):
     body_parts = []
     if title:
         body_parts.append(
-            '<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:after="160"/></w:pPr>'
-            '<w:r><w:rPr><w:b/><w:sz w:val="32"/></w:rPr>'
+            '<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:after="200"/></w:pPr>'
+            '<w:r><w:rPr><w:b/><w:sz w:val="34"/></w:rPr>'
             f'<w:t>{_xml_esc(title)}</w:t></w:r></w:p>'
         )
 
+    def _append_text_paragraphs(txt):
+        for ln in (txt or '').splitlines():
+            s = ln.strip()
+            if not s:
+                continue
+            body_parts.append(
+                '<w:p><w:pPr><w:spacing w:after="100" w:line="320" w:lineRule="auto"/></w:pPr>'
+                '<w:r><w:rPr><w:sz w:val="22"/></w:rPr>'
+                f'<w:t xml:space="preserve">{_xml_esc(s)}</w:t></w:r></w:p>'
+            )
+
     media_blobs = []
+    ocr_list = ocr_texts or []
     for idx, im in enumerate(imgs, start=1):
-        rid = f'rId{idx}'
-        fname = f'image{idx}.jpg'
-        ibuf = _io.BytesIO()
-        im.save(ibuf, format='JPEG', quality=90, optimize=True)
-        media_blobs.append((f'word/media/{fname}', ibuf.getvalue()))
-        rels.append(
-            f'<Relationship Id="{rid}" '
-            'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" '
-            f'Target="media/{fname}"/>'
-        )
-        iw, ih = max(1, im.width), max(1, im.height)
-        ratio = min(max_w_emu / float(iw), max_h_emu / float(ih))
-        cx = max(1, int(iw * ratio))
-        cy = max(1, int(ih * ratio))
-        body_parts.append(
-            '<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:after="120"/></w:pPr><w:r><w:drawing>'
-            '<wp:inline distT="0" distB="0" distL="0" distR="0">'
-            f'<wp:extent cx="{cx}" cy="{cy}"/>'
-            f'<wp:docPr id="{idx}" name="Picture {idx}"/>'
-            '<wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" noChangeAspect="1"/></wp:cNvGraphicFramePr>'
-            '<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
-            '<a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">'
-            '<pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">'
-            f'<pic:nvPicPr><pic:cNvPr id="{idx}" name="{fname}"/><pic:cNvPicPr/></pic:nvPicPr>'
-            f'<pic:blipFill><a:blip r:embed="{rid}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>'
-            f'<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="{cx}" cy="{cy}"/></a:xfrm>'
-            '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>'
-            '</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>'
-        )
+        txt = ocr_list[idx - 1] if (idx - 1) < len(ocr_list) else ''
+        include_img = (word_mode in ('image', 'hybrid')) or (word_mode == 'text' and not txt)
+        if include_img:
+            rid = f'rId{idx}'
+            fname = f'image{idx}.jpg'
+            ibuf = _io.BytesIO()
+            im.save(ibuf, format='JPEG', quality=90, optimize=True)
+            media_blobs.append((f'word/media/{fname}', ibuf.getvalue()))
+            rels.append(
+                f'<Relationship Id="{rid}" '
+                'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" '
+                f'Target="media/{fname}"/>'
+            )
+            iw, ih = max(1, im.width), max(1, im.height)
+            ratio = min(max_w_emu / float(iw), (max_h_emu * (0.65 if word_mode == 'hybrid' else 1.0)) / float(ih))
+            cx = max(1, int(iw * ratio))
+            cy = max(1, int(ih * ratio))
+            body_parts.append(
+                '<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:after="120"/></w:pPr><w:r><w:drawing>'
+                '<wp:inline distT="0" distB="0" distL="0" distR="0">'
+                f'<wp:extent cx="{cx}" cy="{cy}"/>'
+                f'<wp:docPr id="{idx}" name="Picture {idx}"/>'
+                '<wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" noChangeAspect="1"/></wp:cNvGraphicFramePr>'
+                '<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
+                '<a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+                '<pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+                f'<pic:nvPicPr><pic:cNvPr id="{idx}" name="{fname}"/><pic:cNvPicPr/></pic:nvPicPr>'
+                f'<pic:blipFill><a:blip r:embed="{rid}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>'
+                f'<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="{cx}" cy="{cy}"/></a:xfrm>'
+                '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>'
+                '</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>'
+            )
+        if txt and word_mode in ('text', 'hybrid'):
+            body_parts.append(
+                '<w:p><w:pPr><w:spacing w:before="80" w:after="80"/></w:pPr>'
+                f'<w:r><w:rPr><w:b/><w:color w:val="2563EB"/><w:sz w:val="22"/></w:rPr>'
+                f'<w:t>【第 {idx} 页 · AI 识别可编辑文字】</w:t></w:r></w:p>'
+            )
+            _append_text_paragraphs(txt)
         if idx < len(imgs):
             body_parts.append('<w:p><w:r><w:br w:type="page"/></w:r></w:p>')
 
@@ -21215,10 +21482,39 @@ def _build_docx_from_images(imgs, title='知序AI学习资料'):
     return out.getvalue()
 
 
+@app.route('/api/zhixu/screen-tools/ai-recognize', methods=['POST'])
+@login_required
+def api_zhixu_screen_tools_ai_recognize():
+    """AI Vision auto-title & subject recognition from the first uploaded screenshot."""
+    from PIL import Image as _PILImage
+    f = request.files.get('image')
+    if not f or not f.filename:
+        return jsonify({'ok': False, 'error': '请先选择截图'}), 400
+    try:
+        im = _PILImage.open(f.stream).convert('RGB')
+    except Exception:
+        return jsonify({'ok': False, 'error': '图片格式无法识别'}), 400
+    ok, raw = _ocr_image_via_ai(im, mode='meta')
+    if not ok:
+        return jsonify({'ok': False, 'error': raw or '系统暂未配置支持看图的 AI 视觉模型，请在系统设置中配置 AI Key'}), 200
+    title, subject = '', '电子书'
+    try:
+        m = re.search(r'\{[\s\S]*\}', raw)
+        if m:
+            obj = json.loads(m.group(0))
+            title = str(obj.get('title') or '').strip()[:40]
+            subj = str(obj.get('subject') or '').strip()
+            if subj in ('语文', '数学', '英语', '科学', '绘本', '复习资料', '电子书'):
+                subject = subj
+    except Exception:
+        title = raw.splitlines()[0][:30] if raw else ''
+    return jsonify({'ok': True, 'title': title, 'subject': subject})
+
+
 @app.route('/api/zhixu/screen-tools/analyze', methods=['POST'])
 @login_required
 def api_zhixu_screen_tools_analyze():
-    """Intelligent pre-flight analysis: resolution, duplicate detection, vertical overlap detection."""
+    """Intelligent pre-flight analysis: resolution, duplicate, overlap, blur & sticky header/footer detection."""
     from PIL import Image as _PILImage
     files = request.files.getlist('images')
     if not files:
@@ -21236,13 +21532,19 @@ def api_zhixu_screen_tools_analyze():
     if not imgs:
         return jsonify({'ok': False, 'error': '未能解析有效图片'}), 400
 
+    sticky_top, sticky_bot, sticky_right = _detect_sticky_margins(imgs)
     items = []
     dup_count = 0
     overlap_count = 0
+    blurry_count = 0
     prev_clean_idx = None
     for i, im in enumerate(imgs):
         dup_of = None
         overlap_px = 0
+        bscore = _blur_score(im)
+        is_blurry = bscore < 4.5
+        if is_blurry:
+            blurry_count += 1
         if prev_clean_idx is not None:
             diff = _images_mean_diff(imgs[prev_clean_idx], im)
             if diff < 2.2:
@@ -21262,6 +21564,8 @@ def api_zhixu_screen_tools_analyze():
             'h': im.height,
             'dup_of': dup_of,
             'overlap_px': overlap_px,
+            'blur_score': bscore,
+            'is_blurry': is_blurry,
         })
     clean_count = len(imgs) - dup_count
     rec = 'pdf'
@@ -21274,6 +21578,10 @@ def api_zhixu_screen_tools_analyze():
         'clean_count': clean_count,
         'dup_count': dup_count,
         'overlap_count': overlap_count,
+        'blurry_count': blurry_count,
+        'sticky_top_px': sticky_top,
+        'sticky_bottom_px': sticky_bot,
+        'sticky_right_px': sticky_right,
         'recommended_mode': rec,
     })
 
@@ -21343,14 +21651,41 @@ def zhixu_screen_tools():
         if mode == 'long_png':
             mode = 'png'
         trim_ov = request.form.get('trim_overlap') == '1'
+        strip_sticky = request.form.get('strip_sticky') == '1'
+        auto_crop = request.form.get('auto_crop') == '1'
+        enhance_style = (request.form.get('enhance_style') or 'original').strip()
+        smart_paginate = request.form.get('smart_paginate') == '1'
+        ebook_chrome = request.form.get('ebook_chrome') == '1'
+        word_mode = (request.form.get('word_mode') or 'image').strip()
         doc_title = (request.form.get('doc_title') or '知序AI电子书资料').strip()[:60]
+        _subj = (request.form.get('subject') or '电子书').strip()[:20]
         save_action = (request.form.get('action') or 'download').strip()
         save_to_learning = (request.form.get('save_to_learning') == '1') or (save_action == 'save_ebook')
 
-        def _stitch_vertical():
-            target_w = min(max(im.width for im in imgs), 1800)
+        # 1. Detect sticky bars BEFORE per-page crop/enhancement
+        sticky_top, sticky_bot, sticky_right = _detect_sticky_margins(imgs) if (strip_sticky and len(imgs) >= 2) else (0, 0, 0)
+
+        def _prepare_clean_list():
+            cleaned = []
+            for i, im in enumerate(imgs):
+                cur = im
+                if sticky_top or sticky_bot or sticky_right:
+                    x1 = max(80, cur.width - sticky_right)
+                    y0 = sticky_top if i > 0 else 0
+                    y1 = (cur.height - sticky_bot) if i < len(imgs) - 1 else cur.height
+                    if y1 - y0 > 60:
+                        cur = cur.crop((0, y0, x1, y1))
+                if auto_crop:
+                    cur = _auto_crop_borders(cur)
+                if enhance_style in ('print_bw', 'eyecare'):
+                    cur = _enhance_page_image(cur, enhance_style)
+                cleaned.append(cur)
+            return cleaned
+
+        def _stitch_vertical(src_list):
+            target_w = min(max(im.width for im in src_list), 1800)
             norm = []
-            for im in imgs:
+            for im in src_list:
                 if im.width != target_w:
                     im = im.resize((target_w, max(1, int(im.height * target_w / im.width))), _PILImage.LANCZOS)
                 norm.append(im)
@@ -21366,8 +21701,10 @@ def zhixu_screen_tools():
                 y += c.height
             return canvas
 
+        clean_imgs = _prepare_clean_list()
+
         if mode in ('jpg', 'png'):
-            canvas = _stitch_vertical()
+            canvas = _stitch_vertical(clean_imgs)
             buf = _io.BytesIO()
             if mode == 'jpg':
                 canvas.save(buf, format='JPEG', quality=92, optimize=True)
@@ -21379,12 +21716,19 @@ def zhixu_screen_tools():
                 out_bytes = buf.getvalue()
                 out_ext, out_mime, out_kind = '.png', 'image/png', 'image'
                 out_name = f'{doc_title}_长图.png'
+            page_count = len(clean_imgs)
         elif mode == 'docx':
-            out_bytes = _build_docx_from_images(imgs, title=doc_title)
+            ocr_texts = []
+            if word_mode in ('text', 'hybrid'):
+                for im in clean_imgs[:12]:
+                    ok_ocr, txt = _ocr_image_via_ai(im, mode='text')
+                    ocr_texts.append(txt if ok_ocr else '')
+            out_bytes = _build_docx_from_images(clean_imgs, title=doc_title, ocr_texts=ocr_texts, word_mode=word_mode)
             out_ext, out_mime, out_kind = '.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'word'
             out_name = f'{doc_title}.docx'
+            page_count = len(clean_imgs)
         else:
-            # PDF 智能排版模式（A4/A3/A5，竖向/横向，每页 1/2/4/6 张）
+            # PDF 智能排版模式（A4/A3/A5，竖向/横向，每页 1/2/4/6 张 + 智能防切字分页 + 电子书封面/页眉页码）
             paper_mm = {'A4': (210, 297), 'A3': (297, 420), 'A5': (148, 210)}.get(request.form.get('paper') or 'A4', (210, 297))
             if request.form.get('orientation') == 'landscape':
                 paper_mm = (paper_mm[1], paper_mm[0])
@@ -21394,37 +21738,60 @@ def zhixu_screen_tools():
             per_page = int(request.form.get('per_page') or 1)
             grid_map = {1: (1, 1), 2: (1, 2), 4: (2, 2), 6: (2, 3)}
             cols, rows = grid_map.get(per_page, (1, 1))
-            margin = int(dpi * 0.42)
+            margin_x = int(dpi * 0.42)
+            margin_top = int(dpi * (0.58 if ebook_chrome else 0.42))
+            margin_bot = int(dpi * (0.54 if ebook_chrome else 0.42))
             gap = int(dpi * 0.16)
-            cell_w = (pw - margin * 2 - gap * (cols - 1)) // cols
-            cell_h = (ph - margin * 2 - gap * (rows - 1)) // rows
+            cell_w = (pw - margin_x * 2 - gap * (cols - 1)) // cols
+            cell_h = (ph - margin_top - margin_bot - gap * (rows - 1)) // rows
 
-            pages = []
-            for start in range(0, len(imgs), per_page):
-                batch = imgs[start:start + per_page]
-                pg = _PILImage.new('RGB', (pw, ph), (255, 255, 255))
+            # Smart blank-line pagination when per_page == 1 and smart_paginate enabled
+            if smart_paginate and per_page == 1 and len(clean_imgs) >= 1:
+                stitched = _stitch_vertical(clean_imgs) if len(clean_imgs) >= 2 else clean_imgs[0]
+                target_slice_h = max(200, int(stitched.width * (cell_h / float(max(1, cell_w)))))
+                layout_imgs = _smart_slice_pages(stitched, target_slice_h)
+            else:
+                layout_imgs = clean_imgs
+
+            page_bg = (251, 245, 232) if enhance_style == 'eyecare' else (255, 255, 255)
+            f_hdr = _load_cjk_font(max(14, pw // 62)) if ebook_chrome else None
+            content_pages = []
+            total_content = (len(layout_imgs) + per_page - 1) // per_page
+            for p_idx, start in enumerate(range(0, len(layout_imgs), per_page), start=1):
+                batch = layout_imgs[start:start + per_page]
+                pg = _PILImage.new('RGB', (pw, ph), page_bg)
                 dr = _PILDraw.Draw(pg)
                 for idx_in_pg, im in enumerate(batch):
                     r, c = divmod(idx_in_pg, cols)
                     scale = min(cell_w / max(1, im.width), cell_h / max(1, im.height))
                     nw, nh = max(1, int(im.width * scale)), max(1, int(im.height * scale))
                     resized = im.resize((nw, nh), _PILImage.LANCZOS)
-                    x0 = margin + c * (cell_w + gap) + (cell_w - nw) // 2
-                    y0 = margin + r * (cell_h + gap) + (cell_h - nh) // 2
+                    x0 = margin_x + c * (cell_w + gap) + (cell_w - nw) // 2
+                    y0 = margin_top + r * (cell_h + gap) + (cell_h - nh) // 2
                     pg.paste(resized, (x0, y0))
                     dr.rectangle([x0, y0, x0 + nw, y0 + nh], outline=(226, 232, 240), width=1)
-                pages.append(pg)
+                if ebook_chrome and f_hdr:
+                    dr.text((margin_x, int(margin_top * 0.34)), f'{doc_title} · {_subj}', fill=(148, 163, 184), font=f_hdr)
+                    dr.line([margin_x, margin_top - 10, pw - margin_x, margin_top - 10], fill=(226, 232, 240), width=1)
+                    pg_txt = f'第 {p_idx} / {total_content} 页'
+                    dr.text((pw // 2 - 42, ph - int(margin_bot * 0.68)), pg_txt, fill=(100, 116, 139), font=f_hdr)
+                content_pages.append(pg)
+
+            pages = []
+            if ebook_chrome and len(content_pages) >= 1:
+                pages.append(_draw_ebook_cover(pw, ph, doc_title, _subj, len(content_pages), style=enhance_style))
+            pages.extend(content_pages)
 
             buf = _io.BytesIO()
             pages[0].save(buf, format='PDF', resolution=dpi, save_all=True, append_images=pages[1:])
             out_bytes = buf.getvalue()
             out_ext, out_mime, out_kind = '.pdf', 'application/pdf', 'pdf'
             out_name = f'{doc_title}.pdf'
+            page_count = len(pages)
 
         if save_to_learning:
             try:
                 _mem = (request.form.get('member') or '').strip()[:40]
-                _subj = (request.form.get('subject') or '电子书').strip()[:20]
                 _own = _lq_mat_owner(_mem)
                 save_path = os.path.join(_lq_mat_dir(_own), _uu.uuid4().hex + out_ext)
                 with open(save_path, 'wb') as _wf:
@@ -21434,7 +21801,7 @@ def zhixu_screen_tools():
                     member=_mem,
                     subject=_subj,
                     title=doc_title[:120],
-                    note=f'由「智能截屏与电子书工坊」自动转换（{len(imgs)} 页，{out_ext.upper().lstrip(".")}），孩子可在电脑端直接当电子书阅读',
+                    note=f'由「智能截屏与电子书工坊」自动转换（{page_count} 页，{out_ext.upper().lstrip(".")}），已优化画质与排版，孩子可在电脑端直接当电子书翻阅',
                     kind=out_kind,
                     file_path=os.path.relpath(save_path, LQ_MEDIA_DIR),
                     file_name=out_name[:200],
@@ -21450,7 +21817,7 @@ def zhixu_screen_tools():
                         pass
                 audit('create', 'lockquiz', target='material', detail=f'截屏工坊直存电子书：{doc_title} ({out_ext})')
                 if save_action == 'save_ebook':
-                    flash(f'📚 已将「{doc_title}」（{out_ext.upper().lstrip(".")}，{len(imgs)} 页）转存到智能学习中心！孩子在电脑端「📎 作业资料」中即可当电子书翻阅。', 'success')
+                    flash(f'📚 已将「{doc_title}」（{out_ext.upper().lstrip(".")}，共 {page_count} 页）转存到智能学习中心！孩子在电脑端「📎 作业资料」中即可当电子书翻阅。', 'success')
                     return redirect(url_for('lq_materials'))
             except Exception as _se:
                 db.session.rollback()

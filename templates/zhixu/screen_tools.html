@@ -78,8 +78,9 @@
           <div id="stToolbar" class="st-toolbar d-none">
             <div class="small fw-bold text-dark" id="stStats">已选 0 张截图</div>
             <div class="d-flex gap-2 flex-wrap">
-              <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 fw-bold" id="stAnalyzeBtn" onclick="runSmartAnalyze()">🔍 智能检测重叠与重复页</button>
-              <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" onclick="restoreAllCards()">↺ 恢复全部页面</button>
+              <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 fw-bold" id="stAnalyzeBtn" onclick="runSmartAnalyze()">🔍 智能检测（重叠/重复/模糊/固定栏）</button>
+              <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-bold" id="stAiMetaBtn" onclick="runAiMeta()">✨ AI 自动识别书名与学科</button>
+              <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" onclick="restoreAllCards()">↺ 恢复全部</button>
             </div>
           </div>
           <div id="stAnalyzeAlert" class="alert alert-info py-2 px-3 small mt-2 d-none mb-0"></div>
@@ -97,11 +98,11 @@
           <div class="row g-3 mt-2">
             <div class="col-md-4">
               <label class="form-label small fw-bold">自动转换格式</label>
-              <select name="mode" id="stMode" class="form-select form-select-sm" onchange="renderLayoutPreview()">
+              <select name="mode" id="stMode" class="form-select form-select-sm" onchange="onModeChange()">
                 <option value="pdf" selected>📄 高清 PDF（电子书 / 打印推荐）</option>
                 <option value="jpg">🖼 无缝长图 JPG（自动去重叠）</option>
                 <option value="png">📜 无损长图 PNG（自动去重叠）</option>
-                <option value="docx">📘 Word 文档（.docx 可继续编辑）</option>
+                <option value="docx">📘 Word 文档（.docx 支持 AI 可编辑文字）</option>
               </select>
             </div>
             <div class="col-md-4">
@@ -109,6 +110,14 @@
               <input name="doc_title" id="stTitle" value="知序AI学习资料" class="form-control form-control-sm" placeholder="例如：三年级上册语文必背古诗">
             </div>
             <div class="col-md-4">
+              <label class="form-label small fw-bold">画质净化滤镜（扫描王同款）</label>
+              <select name="enhance_style" id="stEnhance" class="form-select form-select-sm">
+                <option value="original" selected>✨ 原图高清（保留原色）</option>
+                <option value="eyecare">🌿 电子书护眼暖底（孩子看书不伤眼）</option>
+                <option value="print_bw">🖨 印刷漂白增黑（去灰底省墨清晰）</option>
+              </select>
+            </div>
+            <div class="col-md-4" id="stPaperCol">
               <label class="form-label small fw-bold">PDF 纸张与方向</label>
               <div class="d-flex gap-1">
                 <select name="paper" id="stPaper" class="form-select form-select-sm" onchange="renderLayoutPreview()">
@@ -119,7 +128,7 @@
                 </select>
               </div>
             </div>
-            <div class="col-md-4">
+            <div class="col-md-4" id="stPerPageCol">
               <label class="form-label small fw-bold">PDF 每页张数</label>
               <select name="per_page" id="stPerPage" class="form-select form-select-sm" onchange="renderLayoutPreview()">
                 <option value="1" selected>每页 1 张（电子书阅读推荐）</option>
@@ -128,11 +137,22 @@
                 <option value="6">每页 6 张（缩略总览）</option>
               </select>
             </div>
-            <div class="col-md-8 d-flex align-items-end">
-              <label class="form-check small fw-bold">
-                <input class="form-check-input" type="checkbox" name="trim_overlap" id="stTrimOverlap" value="1" checked>
-                拼接 JPG / PNG 长图时自动精准裁去相邻截图重叠区域
-              </label>
+            <div class="col-md-4 d-none" id="stWordModeCol">
+              <label class="form-label small fw-bold">Word (.docx) 识别模式</label>
+              <select name="word_mode" id="stWordMode" class="form-select form-select-sm">
+                <option value="hybrid" selected>✨ 图文对照可编辑（原图 + AI 识别文字）</option>
+                <option value="text">📝 纯可编辑文字（AI OCR 还原段落）</option>
+                <option value="image">🖼 高清原图排版（极速离线免 AI）</option>
+              </select>
+            </div>
+            <div class="col-12">
+              <div class="p-2 px-3 rounded-3 border bg-light d-flex flex-wrap gap-3 small fw-bold">
+                <label class="form-check mb-0"><input class="form-check-input" type="checkbox" name="trim_overlap" id="stTrimOverlap" value="1" checked> 精准去重叠拼接</label>
+                <label class="form-check mb-0"><input class="form-check-input" type="checkbox" name="strip_sticky" id="stStripSticky" value="1" checked> 自动剔除固定顶栏/底栏/滚动条</label>
+                <label class="form-check mb-0"><input class="form-check-input" type="checkbox" name="auto_crop" id="stAutoCrop" value="1" checked> 自动裁去黑边/白边</label>
+                <label class="form-check mb-0"><input class="form-check-input" type="checkbox" name="smart_paginate" id="stSmartPaginate" value="1" checked> 空白行防切字智能分页</label>
+                <label class="form-check mb-0"><input class="form-check-input" type="checkbox" name="ebook_chrome" id="stEbookChrome" value="1" checked> 自动生成电子书封面+页眉页码</label>
+              </div>
             </div>
           </div>
 
@@ -140,13 +160,13 @@
             <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
               <label class="form-check small fw-bold text-success mb-0">
                 <input class="form-check-input" type="checkbox" name="save_to_learning" id="stSaveLearning" value="1" checked>
-                📚 自动关联「智能学习中心」：同步保存为孩子电脑端可翻阅的电子书（📎 作业资料）
+                📚 自动关联「智能学习中心」：同步保存为孩子电脑端可翻阅的电子书（支持护眼阅读 + 语音伴读）
               </label>
               <a class="small text-decoration-none fw-bold" href="{{ url_for('lq_materials') }}">前往学习资料库 →</a>
             </div>
             <div class="row g-2">
               <div class="col-md-6">
-                <select name="subject" class="form-select form-select-sm">
+                <select name="subject" id="stSubject" class="form-select form-select-sm">
                   <option value="电子书" selected>学科分类：电子书（默认）</option>
                   <option value="语文">学科分类：语文</option>
                   <option value="数学">学科分类：数学</option>
@@ -238,6 +258,12 @@ stDrop.addEventListener('drop', e => {
   }
 });
 
+function onModeChange() {
+  const m = document.getElementById('stMode').value;
+  document.getElementById('stWordModeCol').classList.toggle('d-none', m !== 'docx');
+  renderLayoutPreview();
+}
+
 function applyPreset(name, btn) {
   document.querySelectorAll('.st-preset').forEach(b => b.classList.remove('active'));
   if (btn) btn.classList.add('active');
@@ -245,12 +271,24 @@ function applyPreset(name, btn) {
   const pp = document.getElementById('stPerPage');
   const ori = document.getElementById('stOrientation');
   const save = document.getElementById('stSaveLearning');
-  if (name === 'ebook') { mode.value = 'pdf'; pp.value = '1'; ori.value = 'portrait'; save.checked = true; }
-  else if (name === 'print2') { mode.value = 'pdf'; pp.value = '2'; ori.value = 'portrait'; }
-  else if (name === 'paper4') { mode.value = 'pdf'; pp.value = '4'; ori.value = 'portrait'; }
-  else if (name === 'jpg') { mode.value = 'jpg'; document.getElementById('stTrimOverlap').checked = true; }
-  else if (name === 'docx') { mode.value = 'docx'; }
-  renderLayoutPreview();
+  const enh = document.getElementById('stEnhance');
+  if (name === 'ebook') {
+    mode.value = 'pdf'; pp.value = '1'; ori.value = 'portrait'; save.checked = true;
+    enh.value = 'eyecare';
+    document.getElementById('stSmartPaginate').checked = true;
+    document.getElementById('stEbookChrome').checked = true;
+  } else if (name === 'print2') {
+    mode.value = 'pdf'; pp.value = '2'; ori.value = 'portrait'; enh.value = 'print_bw';
+  } else if (name === 'paper4') {
+    mode.value = 'pdf'; pp.value = '4'; ori.value = 'portrait'; enh.value = 'print_bw';
+  } else if (name === 'jpg') {
+    mode.value = 'jpg'; enh.value = 'original';
+    document.getElementById('stTrimOverlap').checked = true;
+    document.getElementById('stStripSticky').checked = true;
+  } else if (name === 'docx') {
+    mode.value = 'docx'; enh.value = 'original';
+  }
+  onModeChange();
 }
 
 function loadSelectedFiles(fileList) {
@@ -301,6 +339,9 @@ function renderCards() {
         badges += `<span class="st-b st-b-ov">重叠 ${m.overlap_px}px</span>`;
       } else {
         badges += `<span class="st-b st-b-ok">${m.w}×${m.h}</span>`;
+      }
+      if (m.is_blurry) {
+        badges += `<span class="st-b st-b-dup">偏模糊</span>`;
       }
     }
     const card = document.createElement('div');
@@ -416,14 +457,50 @@ async function runSmartAnalyze() {
       }
     });
     al.classList.remove('d-none');
-    al.innerHTML = `✅ <strong>智能检测完成</strong>：共扫描 ${data.total} 张截图，识别 <strong>${data.dup_count} 张重复页</strong>（已自动标记跳过），发现 <strong>${data.overlap_count} 处滚屏重叠区</strong>（拼长图时将自动精准裁剪）。`;
+    const stickyInfo = (data.sticky_top_px || data.sticky_bottom_px || data.sticky_right_px)
+      ? ` · 检测到固定栏（顶 ${data.sticky_top_px}px / 底 ${data.sticky_bottom_px}px / 滚动条 ${data.sticky_right_px}px，拼接时自动剔除）`
+      : '';
+    const blurInfo = data.blurry_count ? ` · 发现 <strong>${data.blurry_count} 张偏模糊帧</strong>` : '';
+    al.innerHTML = `✅ <strong>智能检测完成</strong>：扫描 ${data.total} 张，识别 <strong>${data.dup_count} 张重复页</strong>（已自动跳过），<strong>${data.overlap_count} 处滚屏重叠区</strong>${blurInfo}${stickyInfo}。`;
     renderCards();
   } catch (err) {
     al.classList.remove('d-none');
     al.textContent = '分析提示：' + (err.message || err);
   } finally {
     btn.disabled = false;
-    btn.textContent = '🔍 智能检测重叠与重复页';
+    btn.textContent = '🔍 智能检测（重叠/重复/模糊/固定栏）';
+  }
+}
+
+async function runAiMeta() {
+  if (!stState.files.length) return;
+  const btn = document.getElementById('stAiMetaBtn');
+  const al = document.getElementById('stAnalyzeAlert');
+  btn.disabled = true;
+  btn.textContent = '✨ AI 识图中…';
+  try {
+    const firstActive = stState.order.find(i => !stState.skip.has(i));
+    const idx = firstActive !== undefined ? firstActive : 0;
+    const fd = new FormData();
+    fd.append('_csrf_token', '{{ csrf_token_value }}');
+    fd.append('image', stState.files[idx]);
+    const res = await fetch('/api/zhixu/screen-tools/ai-recognize', { method: 'POST', body: fd });
+    const data = await res.json();
+    al.classList.remove('d-none');
+    if (data.ok && data.title) {
+      document.getElementById('stTitle').value = data.title;
+      const subjEl = document.getElementById('stSubject');
+      if (subjEl && data.subject) subjEl.value = data.subject;
+      al.innerHTML = `✨ <strong>AI 自动识别完成</strong>：已将电子书命名为「<strong>${data.title}</strong>」，学科归类为「<strong>${data.subject}</strong>」。`;
+    } else {
+      al.textContent = 'AI 识别提示：' + (data.error || '未能提取书名，请手动输入');
+    }
+  } catch (err) {
+    al.classList.remove('d-none');
+    al.textContent = 'AI 识别失败：' + (err.message || err);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '✨ AI 自动识别书名与学科';
   }
 }
 </script>

@@ -17,8 +17,10 @@
   #toc a:hover { background:#eef4fd; } #toc .pg { color:#8a97a8; float:right; }
   .th { margin:0 auto 10px; text-align:center; cursor:pointer; font-size:12px; color:#6b7a8c; } .th canvas { width:150px; border:2px solid transparent; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.2); }
   .th.cur canvas { border-color:var(--pri); }
-  #view { flex:1; overflow:auto; display:flex; justify-content:center; align-items:flex-start; padding:18px; gap:12px; }
-  #view canvas { background:#fff; box-shadow:0 2px 10px rgba(0,0,0,.25); }
+  #view { flex:1; overflow:auto; display:flex; justify-content:center; align-items:flex-start; padding:18px; gap:12px; transition:background .2s; }
+  #view canvas { background:#fff; box-shadow:0 2px 10px rgba(0,0,0,.25); transition:filter .2s; }
+  body.eyecare #view { background:#f3ead6; }
+  body.eyecare #view canvas { filter:sepia(0.16) brightness(0.97) contrast(1.03); }
   #off { font-size:12px; color:#6b7a8c; padding:8px; border-top:1px solid #eee; } #off input { width:52px; }
   @media (max-width:760px) { #side { display:none; } #bar .t { max-width:30vw; } }
 </style></head>
@@ -31,6 +33,8 @@
   <button id="bOut" title="缩小">－</button><button id="bIn" title="放大">＋</button>
   <button id="bW" class="on">适合宽度</button><button id="bP">整页</button>
   <button id="bD" title="单页 / 双页">双页</button>
+  <button id="bEye" title="护眼暖底模式">🌿 护眼</button>
+  <button id="bRead" title="朗读本页电子书文字">🔊 伴读</button>
   <button id="bF">全屏</button>
   <a class="b" href="{{ pdf_url }}" target="_blank" rel="noopener">原文件</a>
 </div>
@@ -85,6 +89,41 @@
   $('bW').onclick = function () { S.fit = 'width'; mark(); show(S.page); };
   $('bP').onclick = function () { S.fit = 'page'; mark(); show(S.page); };
   $('bD').onclick = function () { S.dbl = !S.dbl; this.classList.toggle('on', S.dbl); show(S.page); };
+  $('bEye').onclick = function () {
+    var on = document.body.classList.toggle('eyecare');
+    this.classList.toggle('on', on);
+    try { localStorage.setItem('lq_reader_eyecare', on ? '1' : '0'); } catch (_) {}
+  };
+  try {
+    if (localStorage.getItem('lq_reader_eyecare') === '1') {
+      document.body.classList.add('eyecare');
+      $('bEye').classList.add('on');
+    }
+  } catch (_) {}
+  var readingNow = false;
+  function stopRead() {
+    readingNow = false;
+    if (window.speechSynthesis) { try { window.speechSynthesis.cancel(); } catch (_) {} }
+    $('bRead').classList.remove('on');
+    $('bRead').textContent = '🔊 伴读';
+  }
+  $('bRead').onclick = function () {
+    if (!window.speechSynthesis) { alert('当前浏览器不支持语音朗读'); return; }
+    if (readingNow) { stopRead(); return; }
+    if (!S.doc) { return; }
+    S.doc.getPage(S.page).then(function (p) { return p.getTextContent(); }).then(function (tc) {
+      var txt = (tc && tc.items || []).map(function (it) { return it.str || ''; }).join(' ').replace(/\s+/g, ' ').trim();
+      if (!txt) { alert('本页为纯图片扫描页，暂未检测到可朗读文字层；可在电子书工坊选择 AI OCR 识别模式导出可编辑文本。'); return; }
+      stopRead();
+      readingNow = true;
+      $('bRead').classList.add('on');
+      $('bRead').textContent = '⏹ 停止';
+      var u = new SpeechSynthesisUtterance(txt.slice(0, 1800));
+      u.lang = 'zh-CN'; u.rate = 0.96;
+      u.onend = stopRead; u.onerror = stopRead;
+      window.speechSynthesis.speak(u);
+    }).catch(stopRead);
+  };
   $('bF').onclick = function () { if (document.fullscreenElement) { document.exitFullscreen(); } else { document.documentElement.requestFullscreen(); } };
   function mark() { $('bW').classList.toggle('on', S.fit === 'width'); $('bP').classList.toggle('on', S.fit === 'page'); }
   document.addEventListener('keydown', function (e) {
