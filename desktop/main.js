@@ -723,8 +723,8 @@ button{border:0;border-radius:10px;padding:8px 16px;font-size:13px;font-weight:8
   <div class="bar-bg"><div class="bar-fill" id="fill"></div></div>
   <div class="meta"><span id="pct">0%</span><span id="spd">等待传输…</span></div>
   <div class="btns">
-    <button class="b-sec" onclick="location.href='zhixu-upd://hide'">后台继续下载</button>
-    <button class="b-pri" id="btnInstall" onclick="location.href='zhixu-upd://install'">🚀 立即重启并完成安装</button>
+    <button class="b-sec" onclick="location.hash='#__zx_upd=hide&t='+Date.now()">后台继续下载</button>
+    <button class="b-pri" id="btnInstall" onclick="location.hash='#__zx_upd=install&t='+Date.now()">🚀 立即重启并完成安装</button>
   </div>
 </div><script>
 window.__updProgress=(pct,transferredMB,totalMB,speedMB)=>{
@@ -753,17 +753,29 @@ window.__updErr=(msg)=>{
     autoHideMenuBar: true,
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
+  if (process.platform !== 'darwin') {
+    try { updateWin.removeMenu(); } catch (_) {}
+    updateWin.setMenuBarVisibility(false);
+  }
   updateWin.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
-  updateWin.webContents.on('will-navigate', (event, target) => {
-    if (!target.startsWith('zhixu-upd://')) return;
-    event.preventDefault();
-    const u = new URL(target);
-    if (u.hostname === 'hide' && updateWin && !updateWin.isDestroyed()) {
+  const handleUpdAction = (act) => {
+    if (act === 'hide' && updateWin && !updateWin.isDestroyed()) {
       updateWin.hide();
-    } else if (u.hostname === 'install') {
+    } else if (act === 'install') {
       setLockGuardianState(false);
       autoUpdater.quitAndInstall(false, true);
     }
+  };
+  updateWin.webContents.on('did-navigate-in-page', (_event, target) => {
+    const idx = target.indexOf('#__zx_upd=');
+    if (idx < 0) return;
+    const act = target.slice(idx + '#__zx_upd='.length).split('&')[0];
+    handleUpdAction(act);
+  });
+  updateWin.webContents.on('will-navigate', (event, target) => {
+    if (!target.startsWith('zhixu-upd://')) return;
+    event.preventDefault();
+    handleUpdAction(new URL(target).hostname);
   });
   updateWin.on('closed', () => { updateWin = null; });
 }
@@ -952,7 +964,7 @@ window.__lockReply=(ok,txt,devName)=>{if(devName)document.getElementById('pairSt
 document.getElementById('btnPair').onclick=()=>{
   const code=document.getElementById('pairCode').value.trim();
   if(!code)return show('请输入 8 位配对码',true);
-  location.href='zhixu-lock://pair?code='+encodeURIComponent(code);
+  location.hash='#__zx_lockcfg=pair?code='+encodeURIComponent(code)+'&_t='+Date.now();
 };
 document.getElementById('btnSave').onclick=()=>{
   const p=new URLSearchParams({
@@ -961,11 +973,12 @@ document.getElementById('btnSave').onclick=()=>{
     intervalMin:String(Number(document.getElementById('intervalMin').value||0)),
     lockOnStart:document.getElementById('lockOnStart').checked?'1':'0',
     requireFace:document.getElementById('requireFace').checked?'1':'0',
-    autoLaunch:document.getElementById('autoLaunch').checked?'1':'0'
+    autoLaunch:document.getElementById('autoLaunch').checked?'1':'0',
+    _t:String(Date.now())
   });
-  location.href='zhixu-lock://save?'+p.toString();
+  location.hash='#__zx_lockcfg=save?'+p.toString();
 };
-document.getElementById('btnTestLock').onclick=()=>{location.href='zhixu-lock://enter';};
+document.getElementById('btnTestLock').onclick=()=>{location.hash='#__zx_lockcfg=enter?_t='+Date.now();};
 </script></body></html>`;
   lockConfigWin = new BrowserWindow({
     width: 640, height: 680, resizable: true,
@@ -974,11 +987,13 @@ document.getElementById('btnTestLock').onclick=()=>{location.href='zhixu-lock://
     autoHideMenuBar: true,
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
+  if (process.platform !== 'darwin') {
+    try { lockConfigWin.removeMenu(); } catch (_) {}
+    lockConfigWin.setMenuBarVisibility(false);
+  }
   lockConfigWin.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
-  lockConfigWin.webContents.on('will-navigate', async (event, target) => {
-    if (!target.startsWith('zhixu-lock://')) return;
-    event.preventDefault();
-    const u = new URL(target);
+  const handleLockCfg = async (hostname, searchParams) => {
+    const u = { hostname, searchParams };
     const reply = (ok, txt, devName) => {
       if (lockConfigWin && !lockConfigWin.isDestroyed()) {
         lockConfigWin.webContents.executeJavaScript(
@@ -1027,6 +1042,21 @@ document.getElementById('btnTestLock').onclick=()=>{location.href='zhixu-lock://
       scheduleAutoLock();
       reply(true, '设置已保存并立即生效！');
     }
+  };
+  lockConfigWin.webContents.on('did-navigate-in-page', (_event, target) => {
+    const idx = target.indexOf('#__zx_lockcfg=');
+    if (idx < 0) return;
+    const raw = target.slice(idx + '#__zx_lockcfg='.length);
+    const qIdx = raw.indexOf('?');
+    const host = qIdx >= 0 ? raw.slice(0, qIdx) : raw;
+    const params = qIdx >= 0 ? new URLSearchParams(raw.slice(qIdx + 1)) : new URLSearchParams();
+    handleLockCfg(host, params).catch(() => {});
+  });
+  lockConfigWin.webContents.on('will-navigate', (event, target) => {
+    if (!target.startsWith('zhixu-lock://')) return;
+    event.preventDefault();
+    const u = new URL(target);
+    handleLockCfg(u.hostname, u.searchParams).catch(() => {});
   });
   lockConfigWin.on('closed', () => { lockConfigWin = null; });
 }
@@ -1073,10 +1103,10 @@ iframe{width:100%;height:100%;min-height:540px;border:1px solid #efe9dc;border-r
 <div class="bar">
   <div><strong>🐾 知序 AI 电脑学习助手 · 专注打卡锁屏</strong><div style="font-size:12px;color:#64748b">防误关守护已开启 · 完成线上打卡即可自动解锁电脑</div></div>
   <div class="tools">
-    <button class="tbtn" onclick="location.href='zhixu-lock://keyboard'">⌨ 软键盘</button>
-    <button class="tbtn" onclick="location.href='zhixu-lock://vol-down'">🔉 音量-</button>
-    <button class="tbtn" onclick="location.href='zhixu-lock://vol-up'">🔊 音量+</button>
-    <button class="tbtn" onclick="location.href='zhixu-lock://vol-mute'">🔇 静音</button>
+    <button class="tbtn" onclick="location.hash='#__zx_lock=keyboard&_t='+Date.now()">⌨ 软键盘</button>
+    <button class="tbtn" onclick="location.hash='#__zx_lock=vol-down&_t='+Date.now()">🔉 音量-</button>
+    <button class="tbtn" onclick="location.hash='#__zx_lock=vol-up&_t='+Date.now()">🔊 音量+</button>
+    <button class="tbtn" onclick="location.hash='#__zx_lock=vol-mute&_t='+Date.now()">🔇 静音</button>
     <span class="clock" id="clk">--:--:--</span>
   </div>
 </div>
@@ -1091,7 +1121,7 @@ ${reasonSafe ? `<div style="background:#fef2f2;border-bottom:1.5px solid #fca5a5
     <button class="b-gray" id="btnRedeem" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe">🪙 用 10 积分兑换 20 分钟电脑使用</button>
     <div class="pin-tip">${hasCustomPin ? '🔐 已启用家长专属解锁密码；到时自动锁回本打卡页。' : '💡 默认应急退出密码：<strong>123456</strong>（打卡或积分兑换解锁 20 分钟后自动锁回）。'}</div>
     <div class="pin-row">
-      <input id="pinInp" type="password" placeholder="家长安全退出密码${hasCustomPin ? '' : '（默认123456）'}" onfocus="location.href='zhixu-lock://keyboard'">
+      <input id="pinInp" type="password" placeholder="家长安全退出密码${hasCustomPin ? '' : '（默认123456）'}" onfocus="location.hash='#__zx_lock=keyboard&_t='+Date.now()">
       <button class="b-gray" style="width:auto;margin:0;padding:9px 14px" id="btnPin">退出锁屏</button>
     </div>
   </div>
@@ -1133,10 +1163,10 @@ document.getElementById('btnFace').onclick=startCam;
 if(${requireFace ? 'true' : 'false'}){ setTimeout(startCam, 450); }
 document.getElementById('btnUnlock').onclick=()=>{
   if(!faceOk)return;
-  location.href='zhixu-lock://checkin-done';
+  location.hash='#__zx_lock=checkin-done&_t='+Date.now();
 };
 document.getElementById('btnRedeem').onclick=()=>{
-  location.href='zhixu-lock://redeem-time';
+  location.hash='#__zx_lock=redeem-time&_t='+Date.now();
 };
 window.__redeemMsg=(txt,isErr)=>{
   const m=document.getElementById('faceMsg');
@@ -1145,7 +1175,7 @@ window.__redeemMsg=(txt,isErr)=>{
 };
 document.getElementById('btnPin').onclick=()=>{
   const pin=document.getElementById('pinInp').value.trim();
-  location.href='zhixu-lock://unlock?pin='+encodeURIComponent(pin);
+  location.hash='#__zx_lock=unlock?pin='+encodeURIComponent(pin)+'&_t='+Date.now();
 };
 window.__pinErr=()=>{document.getElementById('faceMsg').textContent='家长密码不正确（未修改时默认 123456）';document.getElementById('faceMsg').style.color='#b91c1c';};
 </script></body></html>`;
@@ -1194,10 +1224,8 @@ window.__pinErr=()=>{document.getElementById('faceMsg').textContent='家长密�
         if (!lockWin.isFocused()) lockWin.focus();
       }
     }, 900);
-    lockWin.webContents.on('will-navigate', (event, target) => {
-      if (!target.startsWith('zhixu-lock://')) return;
-      event.preventDefault();
-      const u = new URL(target);
+    const handleLockAction = (hostname, searchParams) => {
+      const u = { hostname, searchParams };
       if (u.hostname === 'keyboard') { openTouchKeyboard(); return; }
       if (u.hostname === 'vol-up') { adjustSystemVolume('up'); return; }
       if (u.hostname === 'vol-down') { adjustSystemVolume('down'); return; }
@@ -1241,6 +1269,21 @@ window.__pinErr=()=>{document.getElementById('faceMsg').textContent='家长密�
           lockWin.webContents.executeJavaScript('window.__pinErr();').catch(() => {});
         }
       }
+    };
+    lockWin.webContents.on('did-navigate-in-page', (_event, target) => {
+      const idx = target.indexOf('#__zx_lock=');
+      if (idx < 0) return;
+      const raw = target.slice(idx + '#__zx_lock='.length);
+      const qIdx = raw.indexOf('?');
+      const host = (qIdx >= 0 ? raw.slice(0, qIdx) : raw).split('&')[0];
+      const params = qIdx >= 0 ? new URLSearchParams(raw.slice(qIdx + 1)) : new URLSearchParams();
+      handleLockAction(host, params);
+    });
+    lockWin.webContents.on('will-navigate', (event, target) => {
+      if (!target.startsWith('zhixu-lock://')) return;
+      event.preventDefault();
+      const u = new URL(target);
+      handleLockAction(u.hostname, u.searchParams);
     });
     lockWin.on('closed', () => { lockWin = null; });
   };
@@ -1302,8 +1345,8 @@ button{padding:10px 18px;border-radius:10px;border:none;background:#3b82f6;color
 <div class="row"><input id="pin" type="password" placeholder="家长应急 PIN 码"><button id="btn">验证解锁</button></div>
 <div id="err"></div>
 </div><script>
-window.__rpinErr=()=>{document.getElementById('err').textContent='PIN 码不正确';};
-document.getElementById('btn').onclick=()=>{location.href='zhixu-remotelock://pin?v='+encodeURIComponent(document.getElementById('pin').value);};
+window.__rpinErr=()=>{document.getElementById('err').textContent='PIN 码不正确（未设置时默认 123456）';};
+document.getElementById('btn').onclick=()=>{location.hash='#__zx_rlock=pin?v='+encodeURIComponent(document.getElementById('pin').value)+'&_t='+Date.now();};
 </script></body></html>`;
   remoteLockWin = new BrowserWindow({
     fullscreen: true, kiosk: true, alwaysOnTop: true, frame: false, closable: false,
@@ -1312,21 +1355,27 @@ document.getElementById('btn').onclick=()=>{location.href='zhixu-remotelock://pi
   });
   remoteLockWin.setAlwaysOnTop(true, 'screen-saver');
   remoteLockWin.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
+  const handleRemotePin = (pin) => {
+    const lockCfg = (readConfig().lockQuiz) || {};
+    const expected = lockCfg.pinHash || hashPin('123456');
+    if (hashPin(pin) === expected || (!lockCfg.pinHash && pin === '1234')) {
+      if (remoteLockWin && !remoteLockWin.isDestroyed()) remoteLockWin.destroy();
+      remoteLockWin = null;
+    } else if (remoteLockWin && !remoteLockWin.isDestroyed()) {
+      remoteLockWin.webContents.executeJavaScript('window.__rpinErr();').catch(() => {});
+    }
+  };
+  remoteLockWin.webContents.on('did-navigate-in-page', (_event, target) => {
+    const idx = target.indexOf('#__zx_rlock=pin?');
+    if (idx < 0) return;
+    const params = new URLSearchParams(target.slice(idx + '#__zx_rlock=pin?'.length));
+    handleRemotePin((params.get('v') || '').trim());
+  });
   remoteLockWin.webContents.on('will-navigate', (event, target) => {
     if (!target.startsWith('zhixu-remotelock://')) return;
     event.preventDefault();
     const u = new URL(target);
-    if (u.hostname === 'pin') {
-      const pin = (u.searchParams.get('v') || '').trim();
-      const lockCfg = (readConfig().lockQuiz) || {};
-      const expected = lockCfg.pinHash || hashPin('1234');
-      if (hashPin(pin) === expected) {
-        if (remoteLockWin && !remoteLockWin.isDestroyed()) remoteLockWin.destroy();
-        remoteLockWin = null;
-      } else if (remoteLockWin && !remoteLockWin.isDestroyed()) {
-        remoteLockWin.webContents.executeJavaScript('window.__rpinErr();').catch(() => {});
-      }
-    }
+    if (u.hostname === 'pin') handleRemotePin((u.searchParams.get('v') || '').trim());
   });
   remoteLockWin.on('closed', () => { remoteLockWin = null; });
 }
@@ -1462,6 +1511,9 @@ async function openApplication() {
   }
 }
 app.whenReady().then(async () => {
+  if (process.platform !== 'darwin') {
+    try { Menu.setApplicationMenu(null); } catch (_) {}
+  }
   grantMediaPermissions(session.defaultSession);
   grantMediaPermissions(session.fromPartition(DESKTOP_SESSION_PARTITION));
   try {
