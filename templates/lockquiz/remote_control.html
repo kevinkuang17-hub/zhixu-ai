@@ -23,6 +23,15 @@
     <a class="btn btn-outline-primary btn-sm rounded-pill px-3" href="{{ url_for('lq_home') }}">← 返回智能学习中心</a>
   </div>
 
+  <div class="rc-card" style="background:linear-gradient(125deg,#eff6ff,#f0fdf4);border-color:#bfdbfe">
+    <form method="post" action="{{ url_for('lq_remote_control_send_report') }}" class="row g-2 align-items-center">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
+      <div class="col-md-5"><strong class="small text-primary">📧 一键推送本周「孩子学习与防沉迷成长战报」到家长邮箱</strong></div>
+      <div class="col-md-4"><input type="email" name="to_email" value="{{ current_user.email or '' }}" class="form-control form-control-sm" placeholder="输入家长接收邮箱（默认当前账号邮箱）" required></div>
+      <div class="col-md-3"><button type="submit" class="btn btn-primary btn-sm rounded-pill w-100 fw-bold">📤 立即发送本周战报</button></div>
+    </form>
+  </div>
+
   {% if not rows %}
   <div class="rc-card text-center py-5 text-muted">
     <div style="font-size:40px">💻</div>

@@ -20253,6 +20253,64 @@ def _send_template_email(code, to_email, variables=None, operator_id=None):
         return False, err
 
 
+def _send_raw_html_email(to_email, subject, body_html, code='system_report', operator_id=None):
+    """Send rich HTML email via configured SMTP and record into ZhixuEmailLog."""
+    to_email = (to_email or '').strip()
+    if not to_email or '@' not in to_email:
+        return False, '收件邮箱格式无效'
+    host = (get_setting('smtp_host', '') or '').strip()
+    if not host:
+        return False, '尚未在「系统设置 / 邮箱模板」配置 SMTP 发信服务器'
+    try:
+        port = max(1, min(65535, int((get_setting('smtp_port', '465') or '465').strip())))
+    except ValueError:
+        port = 465
+    security = (get_setting('smtp_security', 'ssl') or 'ssl').strip().lower()
+    username = (get_setting('smtp_username', '') or '').strip()
+    password = get_setting('smtp_password', '') or ''
+    from_email = (get_setting('smtp_from_email', '') or username or '').strip()
+    from_name = (get_setting('smtp_from_name', '') or _brand_name()).strip()
+    if not from_email:
+        return False, '未配置发件人邮箱'
+    import smtplib
+    from email.message import EmailMessage
+    msg = EmailMessage()
+    msg['Subject'] = subject
+    msg['From'] = f'{from_name} <{from_email}>'
+    msg['To'] = to_email
+    msg.set_content(re.sub(r'<[^>]+>', '', body_html))
+    msg.add_alternative(body_html, subtype='html')
+    try:
+        if security == 'ssl':
+            with smtplib.SMTP_SSL(host, port, timeout=10) as client:
+                if username and password:
+                    client.login(username, password)
+                client.send_message(msg)
+        else:
+            with smtplib.SMTP(host, port, timeout=10) as client:
+                client.ehlo()
+                if security == 'starttls':
+                    client.starttls()
+                    client.ehlo()
+                if username and password:
+                    client.login(username, password)
+                client.send_message(msg)
+        db.session.add(ZhixuEmailLog(
+            template_code=code, to_email=to_email, subject=subject,
+            status='sent', error_msg='', operator_id=operator_id,
+        ))
+        db.session.commit()
+        return True, '邮件发送成功'
+    except Exception as exc:
+        err = str(exc)[:300]
+        db.session.add(ZhixuEmailLog(
+            template_code=code, to_email=to_email, subject=subject,
+            status='failed', error_msg=err, operator_id=operator_id,
+        ))
+        db.session.commit()
+        return False, err
+
+
 def _all_perm_templates():
     import lq_sys as _sys
     return list(getattr(_sys, 'BUILTIN_PERM_TEMPLATES', [])) + list(_sys._load_custom_perm_templates())
@@ -20811,6 +20869,108 @@ def lq_remote_control():
 
     rows = [{'device': d, 'rc': _get_device_remote_control(d)} for d in devices]
     return render_template('lockquiz/remote_control.html', rows=rows)
+
+
+@app.route('/lockquiz/remote-control/send-report', methods=['POST'])
+@login_required
+def lq_remote_control_send_report():
+    """One-click parent weekly learning & anti-addiction HTML report email."""
+    if getattr(current_user, 'role', '') == 'student':
+        abort(403)
+    to_email = (request.form.get('to_email') or getattr(current_user, 'email', '') or '').strip()
+    if not to_email or '@' not in to_email:
+        flash('请输入有效的家长接收邮箱地址', 'warning')
+        return redirect(url_for('lq_remote_control'))
+    since = get_local_now() - timedelta(days=7)
+    try:
+        mats_cnt = LqMaterial.query.filter_by(owner_id=current_user.id, is_active=True).count()
+    except Exception:
+        mats_cnt = 0
+    try:
+        dev_cnt = LqDevice.query.filter_by(owner_id=current_user.id, is_active=True).count()
+    except Exception:
+        dev_cnt = 0
+    try:
+        alerts = LqNotice.query.filter(
+            LqNotice.owner_id == current_user.id,
+            LqNotice.category == '防沉迷监控',
+            LqNotice.created_at >= since,
+        ).order_by(LqNotice.id.desc()).limit(10).all()
+    except Exception:
+        alerts = []
+    alert_html = ''.join(
+        f'<li style="margin:4px 0;color:#b91c1c">{a.created_at.strftime("%m-%d %H:%M") if a.created_at else ""} · {a.detail}</li>'
+        for a in alerts
+    ) or '<li style="color:#047857">本周零违规视频拦截，孩子自律表现很棒！</li>'
+    brand = _brand_name()
+    html = (
+        f'<div style="font-family:Microsoft YaHei,sans-serif;max-width:600px;margin:0 auto;border:1px solid #dbeafe;border-radius:16px;padding:24px;background:#fff">'
+        f'<h2 style="color:#1d4ed8;margin-top:0">📊 {brand} · 孩子每周学习与防沉迷成长战报</h2>'
+        f'<p style="color:#475569">统计周期：{since.strftime("%Y-%m-%d")} ~ {get_local_now().strftime("%Y-%m-%d")}</p>'
+        f'<div style="display:flex;gap:12px;margin:16px 0">'
+        f'<div style="flex:1;padding:12px;background:#eff6ff;border-radius:12px"><strong>已绑定学习电脑</strong><div style="font-size:22px;color:#1d4ed8;font-weight:800">{dev_cnt} 台</div></div>'
+        f'<div style="flex:1;padding:12px;background:#ecfdf5;border-radius:12px"><strong>电脑电子书/资料</strong><div style="font-size:22px;color:#047857;font-weight:800">{mats_cnt} 份</div></div>'
+        f'<div style="flex:1;padding:12px;background:#fef2f2;border-radius:12px"><strong>防沉迷自动锁屏</strong><div style="font-size:22px;color:#dc2626;font-weight:800">{len(alerts)} 次</div></div>'
+        f'</div>'
+        f'<h4 style="margin:14px 0 6px">🛡 本周防沉迷视频监控记录</h4><ul style="padding-left:18px;font-size:13px">{alert_html}</ul>'
+        f'<p style="font-size:12px;color:#94a3b8;margin-top:18px">由 {brand} 智能学习与远程管控台自动生成</p></div>'
+    )
+    ok, msg = _send_raw_html_email(to_email, f'[{brand}] 孩子每周学习与防沉迷成长战报', html, code='weekly_learning_report', operator_id=current_user.id)
+    flash(f'📧 学习战报已发送至 {to_email}！' if ok else f'发送失败：{msg}', 'success' if ok else 'danger')
+    return redirect(url_for('lq_remote_control'))
+
+
+@app.route('/admin/tenants/export.csv')
+@login_required
+def admin_tenants_export_csv():
+    """One-click UTF-8-BOM CSV export of all CRM tenants for Excel billing & delivery."""
+    if getattr(current_user, 'role', '') != 'admin':
+        abort(403)
+    import csv as _csv, io as _io
+    schools = ZhixuSchool.query.order_by(ZhixuSchool.id.desc()).all()
+    lic_map = {x.school_id: x for x in ZhixuTenantLicense.query.all()}
+    buf = _io.StringIO()
+    buf.write('\ufeff')
+    w = _csv.writer(buf)
+    w.writerow(['学校ID', '租户/学校名称', '租户码', '授权套餐', '教师上限', '学生上限', '到期日期', '状态', '联系人', '联系邮箱', '备注'])
+    for s in schools:
+        lic = lic_map.get(s.id)
+        exp_str = lic.expire_at.strftime('%Y-%m-%d') if (lic and lic.expire_at) else '长期'
+        w.writerow([s.id, s.name, s.code, (lic.plan_name if lic else '标准校园版'),
+                    (lic.max_teachers if lic else 50), (lic.max_students if lic else 1000),
+                    exp_str, (lic.status if lic else s.status),
+                    (lic.contact_name if lic else ''), (lic.contact_email if lic else ''), (lic.notes if lic else '')])
+    return Response(
+        buf.getvalue().encode('utf-8'),
+        mimetype='text/csv; charset=utf-8',
+        headers={'Content-Disposition': f'attachment; filename=zhixu_tenants_{get_local_now().strftime("%Y%m%d")}.csv'},
+    )
+
+
+@app.route('/admin/tenants/<int:school_id>/remind-renewal', methods=['POST'])
+@login_required
+def admin_tenant_remind_renewal(school_id):
+    """Send 1-click renewal reminder email to a tenant's contact email."""
+    if getattr(current_user, 'role', '') != 'admin':
+        abort(403)
+    s = db.session.get(ZhixuSchool, school_id)
+    lic = ZhixuTenantLicense.query.filter_by(school_id=school_id).first()
+    if not s or not lic or not (lic.contact_email or '').strip():
+        flash('该租户尚未填写负责人联系邮箱，无法发送续费提醒', 'warning')
+        return redirect(url_for('admin_tenant_center'))
+    brand = _brand_name()
+    exp_str = lic.expire_at.strftime('%Y-%m-%d') if lic.expire_at else '即将到期'
+    html = (
+        f'<div style="font-family:Microsoft YaHei,sans-serif;max-width:580px;margin:0 auto;border:1px solid #fde68a;border-radius:16px;padding:22px;background:#fff">'
+        f'<h2 style="color:#b45309;margin-top:0">⏰ {brand} · 租户授权到期续费提醒</h2>'
+        f'<p>尊敬的 <strong>{lic.contact_name or s.name}</strong>：</p>'
+        f'<p>您所在的 <strong>{s.name}</strong>（套餐：{lic.plan_name}）授权有效期至 <strong>{exp_str}</strong>。</p>'
+        f'<p>为避免影响师生正常使用教学、AI 语音助手与班级宠物服务，请及时联系管理员办理续费延期。</p>'
+        f'<p style="font-size:12px;color:#94a3b8;margin-top:16px">{brand} 平台运维中心</p></div>'
+    )
+    ok, msg = _send_raw_html_email(lic.contact_email, f'[{brand}] 租户授权续费提醒：{s.name}', html, code='tenant_renewal_remind', operator_id=current_user.id)
+    flash(f'📧 已向 {s.name}（{lic.contact_email}）发送续费提醒邮件！' if ok else f'发送失败：{msg}', 'success' if ok else 'danger')
+    return redirect(url_for('admin_tenant_center'))
 
 
 @app.route('/desktop/bound')
@@ -22124,6 +22284,19 @@ def zhixu_screen_tools():
 def zhixu_downloads():
     # Retired legacy page; the authenticated download center is the single source of truth.
     return redirect('/downloads')
+
+@app.after_request
+def _zhixu_static_cache_headers(resp):
+    """Big-tech CDN/browser caching for versioned static media assets + security header."""
+    p = request.path or ''
+    if p.startswith(('/static/pets/', '/static/avatars/', '/static/ai_apps/', '/static/vendor/')):
+        if request.args.get('v'):
+            resp.headers['Cache-Control'] = 'public, max-age=2592000, immutable'
+        elif 'Cache-Control' not in resp.headers:
+            resp.headers['Cache-Control'] = 'public, max-age=86400'
+    resp.headers.setdefault('X-Content-Type-Options', 'nosniff')
+    return resp
+
 
 @app.route('/zhixu/downloads/file/<path:filename>')
 def zhixu_desktop_download(filename):

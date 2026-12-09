@@ -490,12 +490,127 @@ function lqTheme(k) {
 })();
 </script>
 {% if current_user.is_authenticated and request.endpoint != 'zhixu_ai_assistant' %}
-<!-- 全局悬浮豆包风格语音学习助手入口（Web 与 Windows 电脑端通用） -->
+<!-- 全局悬浮豆包风格语音学习助手入口 + Ctrl+K 极速命令入口（Web 与 Windows 电脑端通用） -->
 <style>
+#zxTopLoader{position:fixed;top:0;left:0;height:2.5px;width:0;z-index:2000;background:linear-gradient(90deg,#2563eb,#06b6d4,#8b5cf6);transition:width .25s ease,opacity .2s ease;opacity:0;pointer-events:none}
+#zxTopLoader.on{opacity:1}
 #zxDoubaoFab{position:fixed;right:20px;bottom:22px;z-index:1045;display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:999px;background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;font-size:13px;font-weight:800;text-decoration:none;box-shadow:0 8px 24px rgba(37,99,235,.32);transition:transform .16s}
 #zxDoubaoFab:hover{transform:translateY(-2px);color:#fff}
+#zxCmdFab{position:fixed;right:20px;bottom:70px;z-index:1045;border:1px solid #dbe2ee;background:rgba(255,255,255,.94);backdrop-filter:blur(8px);color:#1e293b;border-radius:999px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 6px 18px rgba(15,23,42,.10)}
+#zxCmdFab:hover{border-color:#2563eb;color:#2563eb}
+#zxCmdModal{position:fixed;inset:0;z-index:2100;display:none;align-items:flex-start;justify-content:center;padding-top:11vh;background:rgba(15,23,42,.45);backdrop-filter:blur(4px)}
+#zxCmdModal.open{display:flex}
+.zx-cmd-box{width:min(580px,92vw);background:#fff;border:1px solid #dbe2ee;border-radius:18px;box-shadow:0 24px 64px rgba(15,23,42,.26);overflow:hidden}
+.zx-cmd-head{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid #e2e8f0}
+.zx-cmd-head input{flex:1;border:0;outline:none;font-size:15px;color:#0f172a;background:transparent}
+.zx-cmd-list{max-height:360px;overflow-y:auto;padding:6px}
+.zx-cmd-item{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:11px;cursor:pointer;color:#1e293b;text-decoration:none;font-size:13.5px;font-weight:600}
+.zx-cmd-item:hover,.zx-cmd-item.active{background:#eff6ff;color:#1d4ed8}
+.zx-cmd-tag{font-size:11px;color:#64748b;background:#f1f5f9;padding:2px 8px;border-radius:999px}
+.zx-cmd-foot{padding:8px 14px;background:#f8fafc;border-top:1px solid #e2e8f0;font-size:11.5px;color:#64748b;display:flex;justify-content:space-between}
 </style>
+<div id="zxTopLoader"></div>
+<button type="button" id="zxCmdFab" onclick="window.__zxOpenCmd && window.__zxOpenCmd()" title="全局快捷命令搜索 (Ctrl+K)">🔍 快捷直达 <kbd style="background:#f1f5f9;color:#475569;padding:1px 5px;border-radius:5px;font-size:10px">Ctrl+K</kbd></button>
 <a id="zxDoubaoFab" href="{{ url_for('zhixu_ai_assistant') }}" title="打开知序小豆 AI 语音对话学习助手">🎙 知序小豆</a>
+<div id="zxCmdModal" onclick="if(event.target===this)this.classList.remove('open')">
+  <div class="zx-cmd-box">
+    <div class="zx-cmd-head">
+      <span style="font-size:17px">🔍</span>
+      <input id="zxCmdInput" type="text" placeholder="输入模块名称、操作或主题（如：小豆、电子书、远程管控、护眼）…" autocomplete="off">
+      <button type="button" onclick="document.getElementById('zxCmdModal').classList.remove('open')" style="border:0;background:#f1f5f9;border-radius:8px;padding:3px 8px;font-size:12px;cursor:pointer">Esc</button>
+    </div>
+    <div class="zx-cmd-list" id="zxCmdList"></div>
+    <div class="zx-cmd-foot"><span>↑↓ 选择 · Enter 直达 · Esc 关闭</span><span>知序 AI 极速命令面板</span></div>
+  </div>
+</div>
+<script>
+(function(){
+  // 1. Top loading progress bar on navigation
+  var bar = document.getElementById('zxTopLoader');
+  function startBar(){
+    if(!bar) return;
+    bar.classList.add('on'); bar.style.width = '38%';
+    setTimeout(function(){ if(bar.classList.contains('on')) bar.style.width = '78%'; }, 220);
+  }
+  document.addEventListener('click', function(e){
+    var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+    if(!a || a.target === '_blank' || a.hasAttribute('download')) return;
+    var h = a.getAttribute('href') || '';
+    if(h.startsWith('/') && !h.startsWith('//')) startBar();
+  });
+  window.addEventListener('pageshow', function(){ if(bar){ bar.style.width='0'; bar.classList.remove('on'); } });
+
+  // 2. Global Ctrl+K Command Palette
+  var isAdmin = {{ 'true' if current_user.role == 'admin' else 'false' }};
+  var items = [
+    {t:'🏠 应用门户首页', k:'门户 apps home 首页', url:'/apps', tag:'门户'},
+    {t:'🎙 知序小豆 · AI 语音助手', k:'小豆 豆包 语音 对话 作业辅导', url:'/zhixu/ai-assistant', tag:'AI助手'},
+    {t:'🚀 AI 教师应用广场（370+）', k:'教师 应用广场 英语 作文 教案 小游戏', url:'/zhixu/ai-apps', tag:'教学'},
+    {t:'📸 智能截屏与电子书工坊', k:'截屏 拼图 pdf jpg word 电子书 插件', url:'/zhixu/screen-tools', tag:'工具'},
+    {t:'🐾 AI 班级宠物中心', k:'宠物 小卖部 排行 打卡 班级', url:'/zhixu/class-pets', tag:'激励'},
+    {t:'📚 智能学习中心 & 电子书库', k:'学习中心 打卡 错题 作业资料 电子书', url:'/lockquiz', tag:'学习'},
+    {t:'🛡 孩子电脑远程管控台', k:'远程管控 锁机 锁屏 视频监控 战报', url:'/lockquiz/remote-control', tag:'家长'},
+    {t:'⬇ 客户端与插件下载中心', k:'下载 windows mac linux chrome 插件', url:'/downloads', tag:'下载'},
+    {t:'🌿 切换护眼绿主题', k:'护眼 主题 绿色 皮肤', fn:function(){ if(window.zhixuSetTheme) window.zhixuSetTheme('eye'); }, tag:'外观'},
+    {t:'🌙 切换深色夜间主题', k:'深色 夜间 dark 主题', fn:function(){ if(window.zhixuSetTheme) window.zhixuSetTheme('dark'); }, tag:'外观'},
+    {t:'💎 切换科技蓝默认主题', k:'科技蓝 默认 浅色 blue 主题', fn:function(){ if(window.zhixuSetTheme) window.zhixuSetTheme('blue'); }, tag:'外观'}
+  ];
+  if(isAdmin){
+    items.push(
+      {t:'🏢 CRM 租户授权管理', k:'租户 crm 授权 续费 导出', url:'/admin/tenants', tag:'管理'},
+      {t:'✉ 邮箱与短信通知模板', k:'邮箱 smtp 短信 阿里云 通知 模板', url:'/admin/email-templates', tag:'管理'},
+      {t:'🎬 真人数字人全自动视频引擎', k:'数字人 视频 百炼 webrtc 跳舞', url:'/admin/avatar-videos', tag:'管理'},
+      {t:'👥 账号与权限模板管理', k:'账号 用户 新建 权限 模板', url:'/users', tag:'管理'},
+      {t:'⚙ 系统设置与安全健康诊断', k:'系统设置 配置 域名 安全 公告', url:'/settings', tag:'管理'}
+    );
+  }
+  var modal = document.getElementById('zxCmdModal');
+  var inp = document.getElementById('zxCmdInput');
+  var list = document.getElementById('zxCmdList');
+  var filtered = items.slice(), sel = 0;
+
+  function render(){
+    list.innerHTML = filtered.map(function(it, i){
+      return '<div class="zx-cmd-item'+(i===sel?' active':'')+'" data-i="'+i+'"><span>'+it.t+'</span><span class="zx-cmd-tag">'+it.tag+'</span></div>';
+    }).join('') || '<div style="padding:18px;text-align:center;color:#94a3b8;font-size:13px">未找到匹配项</div>';
+  }
+  function run(idx){
+    var it = filtered[idx];
+    if(!it) return;
+    modal.classList.remove('open');
+    if(it.fn) it.fn();
+    else if(it.url){ startBar(); location.href = it.url; }
+  }
+  function openCmd(){
+    modal.classList.add('open');
+    inp.value = ''; filtered = items.slice(); sel = 0; render();
+    setTimeout(function(){ inp.focus(); }, 20);
+  }
+  window.__zxOpenCmd = openCmd;
+  inp.addEventListener('input', function(){
+    var q = inp.value.trim().toLowerCase();
+    filtered = items.filter(function(it){ return !q || (it.t+' '+it.k+' '+it.tag).toLowerCase().indexOf(q) !== -1; });
+    sel = 0; render();
+  });
+  list.addEventListener('click', function(e){
+    var el = e.target.closest('.zx-cmd-item');
+    if(el) run(Number(el.dataset.i || 0));
+  });
+  document.addEventListener('keydown', function(e){
+    if((e.ctrlKey || e.metaKey) && String(e.key).toLowerCase() === 'k'){
+      e.preventDefault();
+      if(modal.classList.contains('open')) modal.classList.remove('open');
+      else openCmd();
+      return;
+    }
+    if(!modal.classList.contains('open')) return;
+    if(e.key === 'Escape'){ modal.classList.remove('open'); }
+    else if(e.key === 'ArrowDown'){ e.preventDefault(); sel = (sel + 1) % Math.max(1, filtered.length); render(); }
+    else if(e.key === 'ArrowUp'){ e.preventDefault(); sel = (sel - 1 + Math.max(1, filtered.length)) % Math.max(1, filtered.length); render(); }
+    else if(e.key === 'Enter'){ e.preventDefault(); run(sel); }
+  });
+})();
+</script>
 {% endif %}
 </body>
 </html>

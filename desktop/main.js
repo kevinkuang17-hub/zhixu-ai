@@ -1,4 +1,4 @@
-const { app, BrowserWindow, shell, dialog, Menu, session } = require('electron');
+const { app, BrowserWindow, shell, dialog, Menu, session, Tray } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const { execFile, spawn } = require('child_process');
 const http = require('http');
@@ -30,6 +30,8 @@ const ICON_PNG = path.join(__dirname, 'build', 'icon.png');
 const WINDOW_ICON = process.platform === 'win32' ? path.join(__dirname, 'build', 'icon.ico') : ICON_PNG;
 
 let win = null;
+let tray = null;
+let appIsQuitting = false;
 let lockWin = null;
 let lockConfigWin = null;
 let autoLockTimer = null;
@@ -422,7 +424,65 @@ function createMainWindow(url, locale = 'zh', theme = 'blue') {
     if (target.startsWith('https://')) shell.openExternal(target);
     return { action: 'deny' };
   });
+  // Friendly branded offline page with 5s auto-reconnect instead of blank error page
+  win.webContents.on('did-fail-load', (_event, errorCode, errorDesc, validatedURL, isMainFrame) => {
+    if (!isMainFrame || errorCode === -3 || !validatedURL || validatedURL.startsWith('data:')) return;
+    const retryTarget = validatedURL.startsWith('http') ? validatedURL : desktopHomeUrl(url);
+    const offlineHtml = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>${PRODUCT_NAME} · 正在重连</title>
+<style>body{margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:#f3f6fb;font:15px "Microsoft YaHei",sans-serif;color:#0f172a;text-align:center}
+.box{max-width:440px;background:#fff;border:1px solid #dbeafe;border-radius:24px;padding:38px 32px;box-shadow:0 16px 42px rgba(37,99,235,.08)}
+h2{margin:12px 0 8px;font-size:20px}p{margin:0 0 18px;color:#64748b;font-size:13.5px;line-height:1.7}
+button{border:0;border-radius:999px;background:#2563eb;color:#fff;padding:10px 24px;font-weight:800;font-size:14px;cursor:pointer}</style></head>
+<body><div class="box"><div style="font-size:48px">🌐</div><h2>网络连接暂时中断</h2>
+<p>无法连接到 ${PRODUCT_NAME} 云端（${String(errorDesc || errorCode).replace(/</g, '')}），系统将在 <strong id="sec">5</strong> 秒后自动为您重连…</p>
+<button onclick="location.href=${JSON.stringify(retryTarget)}">🔄 立即重连</button></div>
+<script>let s=5;setInterval(()=>{s--;const el=document.getElementById('sec');if(el)el.textContent=Math.max(0,s);if(s<=0)location.href=${JSON.stringify(retryTarget)};},1000);</script></body></html>`;
+    if (win && !win.isDestroyed()) {
+      win.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(offlineHtml));
+    }
+  });
+  // On paired child computers, closing main window hides to System Tray to keep video-guard & remote control alive 24/7
+  win.on('close', (e) => {
+    const lockCfg = (readConfig().lockQuiz) || {};
+    if (!appIsQuitting && lockCfg.deviceKey && tray) {
+      e.preventDefault();
+      win.hide();
+    }
+  });
   win.on('closed', () => { win = null; });
+  createSystemTray(url);
+}
+
+function createSystemTray(baseUrl) {
+  if (tray || !fs.existsSync(WINDOW_ICON)) return;
+  try {
+    tray = new Tray(WINDOW_ICON);
+    tray.setToolTip(`${PRODUCT_NAME} V${PRODUCT_VERSION} · 智能学习与守护运行中`);
+    const menu = Menu.buildFromTemplate([
+      { label: `🏠 打开 ${PRODUCT_NAME}`, click: () => { if (win && !win.isDestroyed()) { win.show(); win.focus(); } } },
+      { label: '🔒 立即进入学习锁屏', click: () => createLockScreenWindow() },
+      { label: '⌨ 呼出触屏软键盘', click: () => openTouchKeyboard() },
+      { label: '🔄 检查并同步更新', click: () => triggerManualUpdateCheck() },
+      { type: 'separator' },
+      {
+        label: '🚪 退出客户端',
+        click: () => {
+          appIsQuitting = true;
+          setLockGuardianState(false);
+          app.quit();
+        }
+      }
+    ]);
+    tray.setContextMenu(menu);
+    tray.on('click', () => {
+      if (win && !win.isDestroyed()) {
+        if (win.isVisible()) win.focus();
+        else { win.show(); win.focus(); }
+      }
+    });
+  } catch (_) {
+    tray = null;
+  }
 }
 function createConsentWindow(locale = 'zh') {
   locale = locale === 'en' ? 'en' : 'zh';
