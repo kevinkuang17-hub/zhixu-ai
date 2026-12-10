@@ -440,46 +440,64 @@
             <article class="cpg-card"
                      data-sid="{{ s.id }}"
                      data-name="{{ s.name }}"
+                     data-adopted="{{ '1' if p.img_url else '0' }}"
+                     data-art="{{ p.art_code }}"
+                     data-petname="{{ (s.pet_name or '')|e }}"
                      data-search="{{ (s.name ~ ' ' ~ (s.student_no or '') ~ ' ' ~ (s.pet_name or ''))|lower }}"
                      onclick="cpgCardClick(event, {{ s.id }}, '{{ s.name|e }}')">
-              <span class="cpg-pts-float" title="当前积分 / 徽章">🏅 <span id="pts-{{ s.id }}">{{ s.points or 0 }}</span>{% if grad_list %} · 🎓{{ grad_list|length }}{% endif %}</span>
               <label class="cpg-check-wrap" onclick="event.stopPropagation()">
                 <input type="checkbox" class="cpg-stu-chk" value="{{ s.id }}" onchange="cpgUpdateBatchCount()">
                 <span>选择学生</span>
               </label>
 
-              <div class="cpg-pet-stage" title="点击选择或更换守护宠物" onclick="event.stopPropagation();cpgOpenPetModal({{ s.id }}, '{{ s.name|e }}', '{{ p.art_code }}', '{{ (s.pet_name or '')|e }}')">
-                {% if p.img_url %}
-                  <span class="cpg-lv-badge">Lv.{{ p.level }} · {{ p.tier_name }}</span>
-                  <button type="button" class="cpg-pet-change" title="更换守护宠物" onclick="event.stopPropagation();cpgOpenPetModal({{ s.id }}, '{{ s.name|e }}', '{{ p.art_code }}', '{{ (s.pet_name or '')|e }}')">🐾</button>
-                  <button type="button" class="cpg-pet-change" style="left:44px" title="宠物装扮间 & 亲密度" onclick="event.stopPropagation();cpgOpenDressRoom({{ s.id }}, '{{ s.name|e }}', '{{ (s.pet_name or '守护宠物')|e }}', '{{ p.img_url }}')">👗</button>
-                  <button type="button" class="cpg-pet-change" style="left:78px" title="宠物毕业典礼" onclick="event.stopPropagation();cpgOpenGraduate({{ s.id }}, '{{ s.name|e }}', '{{ (s.pet_name or '守护宠物')|e }}', '{{ p.img_url }}', {{ p.level }})">🎓</button>
-                  <button type="button" class="cpg-pet-change" style="left:112px" title="学生成长报告 & 努力契约卡" onclick="event.stopPropagation();cpgOpenGrowthReport({{ s.id }}, '{{ s.name|e }}', '{{ (s.pet_name or '守护宠物')|e }}', '{{ p.img_url }}', {{ p.level }}, {{ s.points or 0 }})">📄</button>
-                  {% if dr.get('accessory') %}<span style="position:absolute;top:14px;right:18px;font-size:26px;z-index:3;filter:drop-shadow(0 2px 4px rgba(0,0,0,.18))" title="当前装扮">{{ dr.get('accessory') }}</span>{% endif %}
-                  {% if dr.get('aura') %}<span style="position:absolute;bottom:10px;right:12px;font-size:20px;z-index:3" title="当前光环">{{ dr.get('aura') }}</span>{% endif %}
+              {% if p.img_url %}
+                {# ── 已领养学生卡片（1:1 OurTeacher 图1 右侧样式：点击卡片直接进学生档案评价，仅点左上角「更换」进选宠）── #}
+                <div class="cpg-pet-stage" style="background:linear-gradient(180deg,#fdf4e3,#fbf0dc)">
+                  <button type="button" class="btn btn-sm bg-white border-0 shadow-sm rounded-pill px-2 py-0 fw-bold text-secondary"
+                          style="position:absolute;top:10px;left:10px;z-index:4;font-size:11px;height:24px"
+                          onclick="event.stopPropagation();cpgOpenPetModal({{ s.id }}, '{{ s.name|e }}', '{{ p.art_code }}', '{{ (s.pet_name or '')|e }}')">更换</button>
+                  <div style="position:absolute;top:10px;right:10px;z-index:4;display:flex;gap:4px;align-items:center">
+                    <span class="badge rounded-pill" style="background:#dcfce7;color:#15803d;font-size:10.5px;font-weight:800">🪙 <span id="pts-{{ s.id }}">{{ s.points or 0 }}</span></span>
+                    <span class="badge rounded-pill" style="background:#dbeafe;color:#1d4ed8;font-size:10.5px;font-weight:800">LV {{ p.level }}</span>
+                    <span class="badge rounded-pill" style="background:#fef3c7;color:#b45309;font-size:10.5px;font-weight:800">🏅 {{ grad_list|length }}</span>
+                  </div>
+                  {% if dr.get('accessory') %}<span style="position:absolute;top:38px;right:14px;font-size:24px;z-index:3;filter:drop-shadow(0 2px 4px rgba(0,0,0,.18))" title="当前装扮">{{ dr.get('accessory') }}</span>{% endif %}
+                  {% if dr.get('aura') %}<span style="position:absolute;bottom:34px;right:12px;font-size:18px;z-index:3" title="当前光环">{{ dr.get('aura') }}</span>{% endif %}
                   <img class="cpg-pet-img" src="{{ p.img_url }}" alt="{{ s.pet_name or s.name }}" loading="lazy">
-                {% else %}
+                  <span class="badge rounded-pill bg-white text-dark shadow-sm border" style="position:absolute;bottom:8px;left:50%;transform:translateX(-50%);z-index:4;font-size:11.5px;font-weight:700;padding:4px 12px"
+                        onclick="event.stopPropagation();cpgOpenPetModal({{ s.id }}, '{{ s.name|e }}', '{{ p.art_code }}', '{{ (s.pet_name or '')|e }}')">{{ s.pet_name or '守护宠物' }} ✎</span>
+                </div>
+                <div class="cpg-card-body">
+                  <div class="cpg-stu-name mb-1">{{ s.name }}</div>
+                  <div class="d-flex align-items-center justify-content-between gap-1 mb-2" onclick="event.stopPropagation()">
+                    <span class="cpg-stu-no mb-0">ID: {{ s.student_no or s.id }}</span>
+                    <div class="d-flex gap-1">
+                      <a class="badge rounded-pill text-decoration-none" style="background:#dcfce7;color:#15803d;font-size:11px;padding:4px 8px" href="?class_id={{ selected.id }}&tab=pets">🗺 社区</a>
+                      <button type="button" class="badge rounded-pill border-0" style="background:#ede9fe;color:#6d28d9;font-size:11px;padding:4px 8px;cursor:pointer"
+                              onclick="cpgOpenDressRoom({{ s.id }}, '{{ s.name|e }}', '{{ (s.pet_name or '守护宠物')|e }}', '{{ p.img_url }}')">✨ 装扮</button>
+                    </div>
+                  </div>
+                  <div class="d-flex justify-content-between align-items-center small mb-1" style="font-size:11px">
+                    <span class="text-secondary fw-semibold">🟣 经验值</span>
+                    <span class="fw-bold text-dark"><span id="exp-{{ s.id }}">{{ (s.points or 0) % 15 }}</span> / 15</span>
+                  </div>
+                  <div class="cpg-prog-track mb-0" title="点击卡片进入学生档案评价打分"><div class="cpg-prog-fill" style="width:{{ (((s.points or 0) % 15) * 100 / 15)|round|int }}%"></div></div>
+                </div>
+              {% else %}
+                {# ── 未领养学生卡片（1:1 OurTeacher 图1 左侧魔法蛋样式）── #}
+                <div class="cpg-pet-stage" style="background:#f5f5f5" title="点击为学生领养守护宠物"
+                     onclick="event.stopPropagation();cpgOpenPetModal({{ s.id }}, '{{ s.name|e }}', '', '')">
+                  <span class="badge rounded-pill" style="position:absolute;top:10px;right:10px;z-index:4;background:#dcfce7;color:#15803d;font-size:10.5px;font-weight:800">🪙 <span id="pts-{{ s.id }}">{{ s.points or 0 }}</span></span>
                   <img class="cpg-egg-img" src="/static/pets/egg.webp" alt="待领养守护宠物蛋" loading="lazy">
-                {% endif %}
-              </div>
-
-              <div class="cpg-card-body">
-                <div class="cpg-stu-name">{{ s.name }}</div>
-                <div class="cpg-stu-no">ID: {{ s.student_no or s.id }}{% if p.img_url %} · {{ s.pet_name or '守护宠物' }}{% endif %}</div>
-
-                {% if not p.img_url %}
+                </div>
+                <div class="cpg-card-body">
+                  <div class="cpg-stu-name">{{ s.name }}</div>
+                  <div class="cpg-stu-no">ID: {{ s.student_no or s.id }}</div>
                   <div onclick="event.stopPropagation()">
                     <button type="button" class="cpg-adopt-btn" onclick="cpgOpenPetModal({{ s.id }}, '{{ s.name|e }}', '', '')">领养宠物</button>
                   </div>
-                {% else %}
-                  <div class="cpg-prog-track" title="距下一级还差 {{ p.to_next }} 分"><div class="cpg-prog-fill" style="width:{{ p.progress_pct }}%"></div></div>
-                  <div class="cpg-card-actions" onclick="event.stopPropagation()">
-                    <button type="button" class="cpg-act-btn plus" onclick="cpgQuickDelta({{ s.id }}, '{{ s.name|e }}', 1)">＋1 加分</button>
-                    <button type="button" class="cpg-act-btn eval" onclick="cpgOpenEvalModal({{ s.id }}, '{{ s.name|e }}')">✨ 评价</button>
-                    <button type="button" class="cpg-act-btn minus" style="flex:0 0 42px" title="扣 1 分" onclick="cpgQuickDelta({{ s.id }}, '{{ s.name|e }}', -1)">－1</button>
-                  </div>
-                {% endif %}
-              </div>
+                </div>
+              {% endif %}
             </article>
           {% endfor %}
         </div>
@@ -2446,26 +2464,168 @@
   </div>
 </div></div></div>
 
-{# 6. 写评价 #}
-<div class="modal fade" id="modalEval" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content rounded-4">
-  <div class="modal-header border-0 pb-0"><h5 class="modal-title fw-bold">✨ 给 <span id="evalStuName"></span> 写评价</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
-  <div class="modal-body">
-    <input type="hidden" id="evalStuId">
-    <div class="d-flex flex-wrap gap-1 mb-3">
-      {% for rl in class_rules %}
-        <button type="button" class="btn btn-sm {{ 'btn-outline-success' if rl.delta>0 else 'btn-outline-danger' }} rounded-pill" onclick="cpgFillEval('{{ rl.title|e }}', {{ rl.delta }})">{{ rl.icon }} {{ rl.title }} {{ '+' if rl.delta>0 else '' }}{{ rl.delta }}</button>
-      {% endfor %}
+{# 6. 1:1 OurTeacher「学生档案 · 评价打分 / 徽章墙 / 毕业墙 / 生日墙 / 历史记录 / 打卡闯关」全功能大弹窗（图2~8）#}
+<style>
+.sp-shell{display:grid;grid-template-columns:246px 1fr;gap:18px;min-height:540px}
+@media(max-width:960px){.sp-shell{grid-template-columns:1fr}}
+.sp-left{background:#fff;border:1px solid #f0e8dc;border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.sp-pet-box{position:relative;aspect-ratio:1/0.92;background:#f7f5f0;border-radius:16px;display:flex;align-items:center;justify-content:center;padding:14px;overflow:hidden}
+.sp-pet-box img{max-width:86%;max-height:86%;object-fit:contain}
+.sp-dress-pill{position:absolute;right:10px;bottom:10px;border:1px solid #ddd6fe;background:#f5f3ff;color:#6d28d9;border-radius:999px;padding:3px 11px;font-size:11.5px;font-weight:700;cursor:pointer}
+.sp-meta-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sp-meta-cell{background:#faf8f4;border:1px solid #f0e8dc;border-radius:12px;padding:8px 10px}
+.sp-meta-lbl{font-size:11px;color:#94a3b8}
+.sp-meta-val{font-size:13px;font-weight:800;color:#1e293b}
+.sp-bal-card{background:linear-gradient(135deg,#f59e0b,#ea580c);color:#fff;border-radius:16px;padding:14px 16px;margin-top:auto}
+.sp-tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.sp-tab{border:1px solid #e7e1d6;background:#fff;color:#475569;border-radius:12px;padding:7px 14px;font-size:13px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:5px;transition:.15s}
+.sp-tab.active{background:#eef2ff;border-color:#c7d2fe;color:#4f46e5}
+.sp-cols{display:grid;grid-template-columns:1fr 1fr;gap:14px;max-height:420px;overflow-y:auto;padding-right:4px}
+@media(max-width:768px){.sp-cols{grid-template-columns:1fr}}
+.sp-grid2{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.sp-ind-card{background:#fff;border:1.5px solid #dcfce7;border-radius:14px;padding:10px;display:flex;flex-direction:column;justify-content:space-between;gap:8px;cursor:pointer;transition:.14s}
+.sp-ind-card:hover{transform:translateY(-2px);border-color:#22c55e;box-shadow:0 6px 14px rgba(34,197,94,.12)}
+.sp-ind-card.neg{border-color:#fee2e2}
+.sp-ind-card.neg:hover{border-color:#ef4444;box-shadow:0 6px 14px rgba(239,68,68,.12)}
+.sp-ind-top{display:flex;align-items:flex-start;gap:6px;font-size:12.5px;font-weight:700;color:#1e293b;line-height:1.35}
+.sp-ind-val{text-align:center;padding:5px 0;border-radius:9px;font-size:13px;font-weight:900;background:#dcfce7;color:#15803d}
+.sp-ind-card.neg .sp-ind-val{background:#fee2e2;color:#dc2626}
+.sp-custom-card{border:1.5px dashed #22c55e;background:#f0fdf4;border-radius:14px;padding:10px}
+.sp-custom-card.neg{border-color:#f87171;background:#fef2f2}
+</style>
+<div class="modal fade" id="modalEval" tabindex="-1"><div class="modal-dialog modal-xl modal-dialog-centered" style="max-width:1180px"><div class="modal-content rounded-4 border-0" style="background:#fffdf9">
+  <div class="modal-header border-0 pb-2">
+    <div class="d-flex align-items-center gap-2">
+      <span style="font-size:22px">🕒</span>
+      <div>
+        <h5 class="modal-title fw-bold mb-0">学生档案 · <span id="evalStuName"></span></h5>
+        <div class="small text-secondary" style="font-size:11.5px">神兽养成与行为记录</div>
+      </div>
     </div>
-    <div class="row g-2 mb-2">
-      <div class="col-8"><label class="form-label small fw-bold">评价标题</label><input type="text" class="form-control" id="evalTitle" placeholder="例如：积极回答问题"></div>
-      <div class="col-4"><label class="form-label small fw-bold">积分变化</label><input type="number" class="form-control" id="evalDelta" value="2" min="-100" max="100"></div>
+    <div class="d-flex align-items-center gap-2 ms-auto me-2">
+      <a class="btn btn-sm rounded-pill px-3 fw-bold" style="background:#fef3c7;color:#b45309;border:1px solid #fde68a" href="?class_id={{ selected.id if selected else 0 }}&tab=pets">📖 宠物成长档案</a>
     </div>
-    <label class="form-label small fw-bold">补充说明（可选）</label>
-    <input type="text" class="form-control" id="evalNote" placeholder="记录表扬细节，方便家长和同学查看">
+    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
   </div>
-  <div class="modal-footer border-0 pt-0">
-    <button type="button" class="btn btn-light" data-bs-dismiss="modal">取消</button>
-    <button type="button" class="btn btn-primary" onclick="cpgSubmitEval()">提交评价</button>
+  <div class="modal-body pt-0">
+    <input type="hidden" id="evalStuId">
+    <div class="sp-shell">
+      {# 左侧学生档案卡片 #}
+      <div class="sp-left">
+        <div class="sp-pet-box">
+          <img id="spPetImg" src="/static/pets/egg.webp" alt="">
+          <button type="button" class="sp-dress-pill" onclick="cpgSpOpenDress()">✨ 装扮</button>
+        </div>
+        <div class="d-flex align-items-center justify-content-between">
+          <strong class="fs-5" id="spStuNameLeft">学生</strong>
+          <span class="badge rounded-pill" style="background:#fff1e0;color:#ea580c;font-size:12px" id="spLvPill">✨ Lv.1</span>
+        </div>
+        <div class="sp-meta-grid">
+          <div class="sp-meta-cell"><div class="sp-meta-lbl">学号</div><div class="sp-meta-val" id="spStuNo">—</div></div>
+          <div class="sp-meta-cell"><div class="sp-meta-lbl">当前宠物</div><div class="sp-meta-val text-truncate" id="spPetName">—</div></div>
+        </div>
+        <div>
+          <div class="d-flex justify-content-between small mb-1"><span class="text-secondary">经验值</span><strong id="spExpText">0/15</strong></div>
+          <div class="progress mb-1" style="height:7px"><div class="progress-bar" id="spExpBar" style="width:0%;background:#6366f1"></div></div>
+          <div class="small text-secondary" style="font-size:11.5px">升级到下一级，还需 <span class="badge rounded-2 text-bg-warning" id="spNeedExp">15</span> 经验</div>
+        </div>
+        <div class="sp-bal-card">
+          <div class="small opacity-90">🏅 可用余额</div>
+          <div class="fs-2 fw-black" id="spBalVal">0</div>
+        </div>
+      </div>
+
+      {# 右侧 6 大标签页 #}
+      <div class="d-flex flex-column min-w-0">
+        <div class="sp-tabs">
+          <button type="button" class="sp-tab active" data-sptab="eval" onclick="cpgSpTab('eval')">✨ 评价打分</button>
+          <button type="button" class="sp-tab" data-sptab="badge" onclick="cpgSpTab('badge')">🏅 学生徽章墙</button>
+          <button type="button" class="sp-tab" data-sptab="grad" onclick="cpgSpTab('grad')">🎓 毕业墙</button>
+          <button type="button" class="sp-tab" data-sptab="bday" onclick="cpgSpTab('bday')">🎂 生日墙</button>
+          <button type="button" class="sp-tab" data-sptab="hist" onclick="cpgSpTab('hist')">🕒 历史记录</button>
+          <button type="button" class="sp-tab" data-sptab="chal" onclick="cpgSpTab('chal')">🚩 打卡闯关 <span class="badge rounded-pill text-bg-success" style="font-size:9px">NEW</span></button>
+        </div>
+
+        {# Tab 1: 评价打分（图 2~7 1:1 左右双栏指标）#}
+        <div id="spPane-eval">
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+            <div class="cpg-seg">
+              <button type="button" class="cpg-seg-btn active sp-dir-btn" onclick="cpgSpSetDir('all',this)">全部</button>
+              <button type="button" class="cpg-seg-btn sp-dir-btn" onclick="cpgSpSetDir('pos',this)">仅看加分</button>
+              <button type="button" class="cpg-seg-btn sp-dir-btn" onclick="cpgSpSetDir('neg',this)">仅看扣分</button>
+            </div>
+            <input type="search" id="spIndSearch" class="cpg-search" style="min-width:210px;height:32px" placeholder="🔍 搜索名称或分值..." oninput="cpgSpRenderIndicators()">
+          </div>
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <div class="d-flex flex-wrap gap-1">
+              {% for cat in ['全部','学习','行为','健康','其他','临时','作业'] %}
+                <button type="button" class="btn btn-sm rounded-pill px-3 sp-cat-btn {{ 'btn-dark' if loop.first else 'btn-outline-secondary' }}" onclick="cpgSpSetCat('{{ cat }}',this)">{{ cat }}</button>
+              {% endfor %}
+            </div>
+            <button type="button" class="btn btn-sm rounded-pill px-3 text-white fw-bold" style="background:#4f46e5" onclick="bootstrap.Modal.getInstance(document.getElementById('modalEval'))?.hide();cpgOpenModal('modalRules')">⚙ 管理指标</button>
+          </div>
+          <div class="sp-cols" id="spColsWrap">
+            <div id="spPosCol">
+              <div class="small fw-bold text-success mb-2">● 加分指标 (<span id="spPosCnt">0</span>)</div>
+              <div class="sp-grid2" id="spPosGrid"></div>
+            </div>
+            <div id="spNegCol">
+              <div class="small fw-bold text-danger mb-2">● 扣分指标 (<span id="spNegCnt">0</span>)</div>
+              <div class="sp-grid2" id="spNegGrid"></div>
+            </div>
+          </div>
+        </div>
+
+        {# Tab 2: 学生徽章墙（图 8 1:1）#}
+        <div id="spPane-badge" class="d-none">
+          <div class="row g-3 mb-3">
+            <div class="col-md-4"><div class="p-3 rounded-4 border" style="background:#fffbeb;border-color:#fde68a !important"><div class="d-flex justify-content-between small"><span class="fw-bold text-warning-emphasis">● 累计获得的</span><span class="badge text-bg-light">历史至今</span></div><div class="fs-3 fw-black my-1" id="spStatEarned">0</div><div class="small text-secondary" style="font-size:11px">包含升级、下发与加分收益</div></div></div>
+            <div class="col-md-4"><div class="p-3 rounded-4 border" style="background:#fff1f2;border-color:#fecdd3 !important"><div class="d-flex justify-content-between small"><span class="fw-bold text-danger">● 已消耗/扣减</span><span class="badge text-bg-light">历史至今</span></div><div class="fs-3 fw-black my-1 text-danger" id="spStatSpent">0</div><div class="small text-secondary" style="font-size:11px">礼品兑换与扣分支出</div></div></div>
+            <div class="col-md-4"><div class="p-3 rounded-4 border" style="background:#ecfdf5;border-color:#a7f3d0 !important"><div class="d-flex justify-content-between small"><span class="fw-bold text-success">● 当前可用余额</span><span class="badge text-bg-light">实时账户</span></div><div class="fs-3 fw-black my-1 text-success" id="spStatBalance">0</div><div class="small text-secondary" style="font-size:11px">可直接用于班级小卖部兑换</div></div></div>
+          </div>
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <div class="d-flex gap-1">
+              <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 sp-bdir-btn" onclick="cpgSpBadgeDir('all',this)">全部</button>
+              <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 sp-bdir-btn" onclick="cpgSpBadgeDir('in',this)">徽章增加</button>
+              <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 sp-bdir-btn" onclick="cpgSpBadgeDir('out',this)">徽章减少</button>
+            </div>
+            <button type="button" class="btn btn-sm rounded-pill px-3 text-white fw-bold" style="background:#4f46e5" onclick="cpgSpQuickEval('下发荣誉徽章', 2)">🏅 下发徽章 (+2)</button>
+          </div>
+          <div class="rounded-4 border bg-white p-2" style="max-height:280px;overflow-y:auto" id="spBadgeLogs"></div>
+        </div>
+
+        {# Tab 3: 毕业墙 #}
+        <div id="spPane-grad" class="d-none">
+          <div class="p-4 rounded-4 border bg-white text-center">
+            <div id="spGradList" class="d-flex flex-wrap justify-content-center gap-3 mb-3"></div>
+            <button type="button" class="btn btn-warning rounded-pill px-4 fw-bold" onclick="cpgSpOpenGraduate()">🎓 为当前宠物办理毕业仪式</button>
+          </div>
+        </div>
+
+        {# Tab 4: 生日墙 #}
+        <div id="spPane-bday" class="d-none">
+          <div class="p-4 rounded-4 border bg-white text-center">
+            <div style="font-size:48px">🎂</div>
+            <h5 class="fw-bold mt-2">学生生日纪念墙</h5>
+            <p class="small text-secondary mb-3">在学生生日当天送上一份专属生日祝福与宠物成长礼！</p>
+            <div class="d-flex justify-content-center align-items-center gap-2 mb-3">
+              <input type="date" id="spBdayInput" class="form-control form-control-sm" style="max-width:190px" onchange="cpgSpSaveBday(this.value)">
+              <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 fw-bold" onclick="cpgSpQuickEval('🎂 生日快乐专属礼', 5)">🎉 赠送生日祝福 +5 积分</button>
+            </div>
+          </div>
+        </div>
+
+        {# Tab 5: 历史记录 #}
+        <div id="spPane-hist" class="d-none">
+          <div class="rounded-4 border bg-white p-2" style="max-height:420px;overflow-y:auto" id="spHistLogs"></div>
+        </div>
+
+        {# Tab 6: 打卡闯关 #}
+        <div id="spPane-chal" class="d-none">
+          <div class="rounded-4 border bg-white p-3" style="max-height:420px;overflow-y:auto" id="spChalList"></div>
+        </div>
+      </div>
+    </div>
   </div>
 </div></div></div>
 
@@ -2987,7 +3147,16 @@ function cpgCardClick(e, sid, name) {
     if (chk) { chk.checked = !chk.checked; cpgUpdateBatchCount(); }
     return;
   }
-  if (cpgMode !== 'fast') return;
+  const card = e.currentTarget;
+  const adopted = card && card.dataset && card.dataset.adopted === '1';
+  if (!adopted) {
+    cpgOpenPetModal(sid, name, '', '');
+    return;
+  }
+  if (cpgMode !== 'fast') {
+    cpgOpenEvalModal(sid, name);
+    return;
+  }
   cpgPost({ act: 'evaluation_add', student_id: sid, title: cpgFastPreset.title, delta: cpgFastPreset.delta, note: '课堂极速评价' }, {
     reload: false,
     onSuccess: () => {
@@ -3399,28 +3568,203 @@ function cpgSubmitPetPick() {
   cpgPost({ act: 'student_pet', student_id, pet_code, pet_name });
 }
 
+const CPG_STU_PROFILE_MAP = {
+  {% for s in students %}
+    {% set sp_p = pet_info_map[s.id] %}
+    {% set sp_dr = class_ext.dress_map.get(s.id|string, {}) if class_ext else {} %}
+    '{{ s.id }}': {
+      id: {{ s.id }},
+      name: {{ s.name|tojson }},
+      student_no: {{ (s.student_no or (s.id|string))|tojson }},
+      points: {{ s.points or 0 }},
+      level: {{ sp_p.level }},
+      pet_name: {{ (s.pet_name or '守护宠物')|tojson }},
+      img_url: {{ (sp_p.img_url or '/static/pets/egg.webp')|tojson }},
+      graduated: {{ (sp_dr.get('graduated') or [])|tojson }}
+    }{{ ',' if not loop.last }}
+  {% endfor %}
+};
+const CPG_EVAL_ALL = [
+  {% for ev in evaluations[:120] %}
+    { id: {{ ev.id }}, sid: {{ ev.student_id or 0 }}, title: {{ (ev.title or '')|tojson }}, delta: {{ ev.delta or 0 }}, status: {{ (ev.status or 'active')|tojson }}, time: {{ (ev.created_at.strftime('%m-%d %H:%M') if ev.created_at else '')|tojson }} }{{ ',' if not loop.last }}
+  {% endfor %}
+];
+const CPG_OT_POS_INDICATORS = [
+  ['📘','作业完成优秀',1,'作业'],['🏅','平时测验满分',3,'学习'],['⭐','平时测验达优秀',2,'学习'],['✍','默写全对',1,'学习'],
+  ['✏','订正态度认真',1,'作业'],['📖','优秀作业值得表扬',1,'作业'],['💡','近期学习状态进步',1,'学习'],['👍','被老师点名表扬',1,'学习'],
+  ['🏆','单元测试显著进步',2,'学习'],['📢','早读认真专注',1,'学习'],['📚','课前准备充分',1,'学习'],['😊','眼保健操全程认真',1,'健康'],
+  ['🚩','升旗仪式安静整齐',1,'行为'],['🎖','守纪表现优秀(被表扬)',2,'行为'],['🤝','主动帮助同学',2,'行为'],['💎','拾金不昧(一般物品)',2,'行为'],
+  ['👑','拾金不昧(贵重物品)',5,'行为'],['💚','主动帮助生病同学',3,'行为'],['🕊','主动调解同学矛盾',3,'行为'],['🌟','做好人好事被学校表扬',3,'行为'],
+  ['🌱','积极参与校内外志愿服务',3,'其他'],['👌','犯错主动认错、积极协商',1,'行为'],['🧹','认真完成包干区值日',1,'健康'],['🧽','主动为班级擦黑板',1,'健康'],
+  ['🧺','主动整理讲台',1,'健康'],['🗑','主动倒垃圾并套垃圾袋',2,'健康'],['✨','座位整洁无涂画、桌椅干净',1,'健康'],['📚','主动整理图书、摆放整齐',2,'健康'],
+  ['🎯','主动承担班级任务',2,'行为'],['🎨','积极参加班级墙面布置',2,'其他'],['🏃','代表班级参赛',3,'其他'],['🥇','校级比赛：一等奖',5,'其他'],
+  ['🥈','校级比赛：二等奖',4,'其他'],['🥉','校级比赛：三等奖',3,'其他'],['🏆','区级及以上：一等奖',8,'其他'],['🎖','区级及以上：二等奖',6,'其他'],
+  ['🎵','联欢会或文艺汇演积极参与',2,'其他'],['💪','为班级争得荣誉',5,'其他'],['🤝','小组全周无违纪、全员交作业',2,'临时']
+];
+const CPG_OT_NEG_INDICATORS = [
+  ['📕','不交作业',-1,'作业'],['📄','未完成作业',-2,'作业'],['✏','作业潦草',-1,'作业'],['📝','订正不认真',-2,'作业'],
+  ['✂','抄袭作业',-5,'作业'],['🚫','考试作弊',-5,'学习'],['📉','学习显著退步',-2,'学习'],['⏰','无故迟到或早退',-1,'行为'],
+  ['👔','未佩戴红领巾/不穿校服',-1,'行为'],['🏃','私自旷课或课间操',-3,'行为'],['💬','上课讲话、开小差',-1,'行为'],['🔥','扰乱课堂',-3,'行为'],
+  ['⚠','课间追逐打闹',-3,'行为'],['🗣','中午自习说话、随意走动',-1,'行为'],['🎒','私自带玩具/零食/危险品',-3,'行为'],['🚶','排队说话或小动作不停',-1,'行为'],
+  ['🤐','撒谎、隐瞒真实情况',-2,'行为'],['💢','说脏话、骂人、起绰号',-2,'行为'],['🚨','欺负、推搡、伤害同学',-10,'行为'],['🔧','破坏校园设施',-5,'行为'],
+  ['🧹','打扫包干区玩耍不认真',-2,'健康'],['🗑','个人座位卫生不合格',-1,'健康'],['🚮','校园内乱扔垃圾',-1,'健康'],['📦','桌洞脏乱、物品杂乱',-1,'健康'],
+  ['🍽','浪费粮食',-2,'健康'],['🌿','破坏班级绿植',-3,'健康'],['🔨','损坏公物、乱刻乱画',-1,'行为'],['⚡','扣分严重/打架/严重违纪',-8,'临时']
+];
+
+let cpgSpCurSid = 0, cpgSpDir = 'all', cpgSpCat = '全部', cpgSpBDir = 'all', cpgSpCustomPos = 1, cpgSpCustomNeg = -1;
+
 function cpgOpenEvalModal(sid, stuName) {
+  cpgSpCurSid = Number(sid);
   document.getElementById('evalStuId').value = sid;
   document.getElementById('evalStuName').textContent = stuName;
-  document.getElementById('evalTitle').value = '积极回答问题';
-  document.getElementById('evalDelta').value = 2;
-  document.getElementById('evalNote').value = '';
+  cpgSpSyncLeft();
+  cpgSpTab('eval');
+  cpgSpRenderIndicators();
   cpgOpenModal('modalEval');
 }
-
-function cpgFillEval(title, delta) {
-  document.getElementById('evalTitle').value = title;
-  document.getElementById('evalDelta').value = delta;
+function cpgSpSyncLeft() {
+  const st = CPG_STU_PROFILE_MAP[String(cpgSpCurSid)] || { name: document.getElementById('evalStuName')?.textContent || '', student_no: cpgSpCurSid, points: 0, level: 1, pet_name: '守护宠物', img_url: '/static/pets/egg.webp', graduated: [] };
+  const pts = Number(st.points || 0);
+  const exp = ((pts % 15) + 15) % 15;
+  const need = 15 - exp;
+  document.getElementById('spPetImg').src = st.img_url;
+  document.getElementById('spStuNameLeft').textContent = st.name;
+  document.getElementById('spLvPill').textContent = '✨ Lv.' + Math.max(1, 1 + Math.floor(Math.max(0, pts) / 15));
+  document.getElementById('spStuNo').textContent = st.student_no;
+  document.getElementById('spPetName').textContent = st.pet_name;
+  document.getElementById('spExpText').textContent = `${exp}/15`;
+  document.getElementById('spExpBar').style.width = Math.round((exp / 15) * 100) + '%';
+  document.getElementById('spNeedExp').textContent = need;
+  document.getElementById('spBalVal').textContent = pts;
 }
-
-function cpgSubmitEval() {
-  const student_id = Number(document.getElementById('evalStuId').value);
-  const title = document.getElementById('evalTitle').value.trim();
-  const delta = Number(document.getElementById('evalDelta').value);
-  const note = document.getElementById('evalNote').value.trim();
-  if (!title || !delta) return cpgToast('请填写评价标题和非零积分', true);
-  cpgPost({ act: 'evaluation_add', student_id, title, delta, note }, { onSuccess: () => cpgBeep(delta > 0) });
+function cpgSpTab(tab) {
+  document.querySelectorAll('.sp-tab').forEach(b => b.classList.toggle('active', b.dataset.sptab === tab));
+  ['eval','badge','grad','bday','hist','chal'].forEach(k => {
+    document.getElementById('spPane-' + k)?.classList.toggle('d-none', k !== tab);
+  });
+  if (tab === 'badge') cpgSpRenderBadges();
+  else if (tab === 'grad') cpgSpRenderGrad();
+  else if (tab === 'bday') {
+    const saved = localStorage.getItem('cpg_bday_' + cpgSpCurSid) || '';
+    const inp = document.getElementById('spBdayInput'); if (inp) inp.value = saved;
+  } else if (tab === 'hist') cpgSpRenderHist();
+  else if (tab === 'chal') cpgSpRenderChal();
 }
+function cpgSpSetDir(dir, btn) {
+  cpgSpDir = dir;
+  document.querySelectorAll('.sp-dir-btn').forEach(b => b.classList.toggle('active', b === btn));
+  document.getElementById('spPosCol').style.display = dir === 'neg' ? 'none' : '';
+  document.getElementById('spNegCol').style.display = dir === 'pos' ? 'none' : '';
+  document.getElementById('spColsWrap').style.gridTemplateColumns = dir === 'all' ? '' : '1fr';
+}
+function cpgSpSetCat(cat, btn) {
+  cpgSpCat = cat;
+  document.querySelectorAll('.sp-cat-btn').forEach(b => { b.classList.toggle('btn-dark', b === btn); b.classList.toggle('btn-outline-secondary', b !== btn); });
+  cpgSpRenderIndicators();
+}
+function cpgSpRenderIndicators() {
+  const kw = String(document.getElementById('spIndSearch')?.value || '').trim().toLowerCase();
+  const match = it => (!kw || it[1].toLowerCase().includes(kw) || String(it[2]).includes(kw)) && (cpgSpCat === '全部' || it[3] === cpgSpCat);
+  const posList = CPG_OT_POS_INDICATORS.filter(match);
+  const negList = CPG_OT_NEG_INDICATORS.filter(match);
+  document.getElementById('spPosCnt').textContent = posList.length;
+  document.getElementById('spNegCnt').textContent = negList.length;
+  const customPosHtml = `<div class="sp-custom-card">
+    <div class="text-center small fw-bold text-success mb-1">自定义加分</div>
+    <div class="d-flex align-items-center justify-content-between bg-white rounded-3 px-2 py-1 mb-1 border">
+      <button type="button" class="btn btn-sm p-0 px-1 text-success fw-bold" onclick="cpgSpStepCustom(1,-1)">−</button>
+      <strong class="text-success" id="spCPosVal">${cpgSpCustomPos}</strong>
+      <button type="button" class="btn btn-sm p-0 px-1 text-success fw-bold" onclick="cpgSpStepCustom(1,1)">＋</button>
+    </div>
+    <div class="d-flex gap-1"><input type="text" id="spCPosTxt" class="form-control form-control-sm" placeholder="输入加分原因..."><button type="button" class="btn btn-sm btn-success px-2 flex-shrink-0" onclick="cpgSpSubmitCustom(1)">提交</button></div>
+  </div>`;
+  const customNegHtml = `<div class="sp-custom-card neg">
+    <div class="text-center small fw-bold text-danger mb-1">自定义扣分</div>
+    <div class="d-flex align-items-center justify-content-between bg-white rounded-3 px-2 py-1 mb-1 border">
+      <button type="button" class="btn btn-sm p-0 px-1 text-danger fw-bold" onclick="cpgSpStepCustom(-1,-1)">−</button>
+      <strong class="text-danger" id="spCNegVal">${cpgSpCustomNeg}</strong>
+      <button type="button" class="btn btn-sm p-0 px-1 text-danger fw-bold" onclick="cpgSpStepCustom(-1,1)">＋</button>
+    </div>
+    <div class="d-flex gap-1"><input type="text" id="spCNegTxt" class="form-control form-control-sm" placeholder="输入扣分原因..."><button type="button" class="btn btn-sm btn-danger px-2 flex-shrink-0" onclick="cpgSpSubmitCustom(-1)">提交</button></div>
+  </div>`;
+  const addPosBtn = `<div class="sp-ind-card d-flex align-items-center justify-content-center text-success fw-bold small" style="border-style:dashed;min-height:84px" onclick="bootstrap.Modal.getInstance(document.getElementById('modalEval'))?.hide();cpgOpenModal('modalRules')">＋ 新增加分指标</div>`;
+  const addNegBtn = `<div class="sp-ind-card neg d-flex align-items-center justify-content-center text-danger fw-bold small" style="border-style:dashed;min-height:84px" onclick="bootstrap.Modal.getInstance(document.getElementById('modalEval'))?.hide();cpgOpenModal('modalRules')">＋ 新增扣分指标</div>`;
+  document.getElementById('spPosGrid').innerHTML = customPosHtml + posList.map(it => `<div class="sp-ind-card" onclick="cpgSpQuickEval('${it[1].replace(/'/g,"\\'")}',${it[2]})"><div class="sp-ind-top"><span>${it[0]}</span><span>${it[1]}</span></div><div class="sp-ind-val">+${it[2]}</div></div>`).join('') + addPosBtn;
+  document.getElementById('spNegGrid').innerHTML = customNegHtml + negList.map(it => `<div class="sp-ind-card neg" onclick="cpgSpQuickEval('${it[1].replace(/'/g,"\\'")}',${it[2]})"><div class="sp-ind-top"><span>${it[0]}</span><span>${it[1]}</span></div><div class="sp-ind-val">${it[2]}</div></div>`).join('') + addNegBtn;
+}
+function cpgSpStepCustom(sign, step) {
+  if (sign > 0) { cpgSpCustomPos = Math.max(1, Math.min(50, cpgSpCustomPos + step)); const e = document.getElementById('spCPosVal'); if (e) e.textContent = cpgSpCustomPos; }
+  else { cpgSpCustomNeg = Math.min(-1, Math.max(-50, cpgSpCustomNeg + step)); const e = document.getElementById('spCNegVal'); if (e) e.textContent = cpgSpCustomNeg; }
+}
+function cpgSpSubmitCustom(sign) {
+  const title = (document.getElementById(sign > 0 ? 'spCPosTxt' : 'spCNegTxt')?.value || '').trim() || (sign > 0 ? '自定义加分' : '自定义扣分');
+  cpgSpQuickEval(title, sign > 0 ? cpgSpCustomPos : cpgSpCustomNeg);
+}
+function cpgSpQuickEval(title, delta) {
+  const sid = cpgSpCurSid;
+  if (!sid) return;
+  cpgPost({ act: 'evaluation_add', student_id: sid, title, delta, note: '学生档案评价' }, {
+    reload: false,
+    onSuccess: () => {
+      cpgBeep(delta > 0);
+      const st = CPG_STU_PROFILE_MAP[String(sid)];
+      if (st) st.points = Number(st.points || 0) + Number(delta);
+      const ptsEl = document.getElementById('pts-' + sid);
+      if (ptsEl && st) ptsEl.textContent = String(st.points);
+      const expEl = document.getElementById('exp-' + sid);
+      if (expEl && st) expEl.textContent = String(((st.points % 15) + 15) % 15);
+      CPG_EVAL_ALL.unshift({ id: Date.now(), sid, title, delta, status: 'active', time: '刚刚' });
+      cpgSpSyncLeft();
+      cpgToast(`${st ? st.name : ''} · ${title} (${delta > 0 ? '+' : ''}${delta})`);
+    }
+  });
+}
+function cpgSpBadgeDir(dir, btn) {
+  cpgSpBDir = dir;
+  document.querySelectorAll('.sp-bdir-btn').forEach(b => { b.classList.toggle('btn-primary', b === btn); b.classList.toggle('btn-outline-secondary', b !== btn); });
+  cpgSpRenderBadges();
+}
+function cpgSpRenderBadges() {
+  const st = CPG_STU_PROFILE_MAP[String(cpgSpCurSid)] || { points: 0 };
+  const rows = CPG_EVAL_ALL.filter(x => x.sid === cpgSpCurSid && x.status === 'active');
+  const earned = rows.filter(x => x.delta > 0).reduce((a, b) => a + b.delta, 0);
+  const spent = rows.filter(x => x.delta < 0).reduce((a, b) => a + Math.abs(b.delta), 0);
+  document.getElementById('spStatEarned').textContent = Math.max(earned, st.points || 0);
+  document.getElementById('spStatSpent').textContent = spent;
+  document.getElementById('spStatBalance').textContent = st.points || 0;
+  const filtered = rows.filter(x => cpgSpBDir === 'all' || (cpgSpBDir === 'in' ? x.delta > 0 : x.delta < 0));
+  const box = document.getElementById('spBadgeLogs');
+  box.innerHTML = filtered.length ? `<table class="table table-sm align-middle mb-0 small"><thead><tr><th>流向明细 & 方式说明</th><th>变动数量</th><th>时间</th></tr></thead><tbody>${filtered.map(r => `<tr><td class="fw-semibold">${r.title}</td><td class="fw-bold ${r.delta>0?'text-success':'text-danger'}">${r.delta>0?'+':''}${r.delta}</td><td class="text-secondary">${r.time}</td></tr>`).join('')}</tbody></table>` : '<div class="text-center text-secondary py-5 small">暂无符合条件的账单流水记录</div>';
+}
+function cpgSpRenderGrad() {
+  const st = CPG_STU_PROFILE_MAP[String(cpgSpCurSid)] || { graduated: [] };
+  const box = document.getElementById('spGradList');
+  box.innerHTML = (st.graduated && st.graduated.length) ? st.graduated.map(g => `<div class="p-2 px-3 rounded-4 border bg-light fw-bold small">🎓 ${g}</div>`).join('') : '<div class="text-secondary small py-3">该同学还没有满级毕业的神兽，继续努力喂养升级吧！</div>';
+}
+function cpgSpSaveBday(v) { localStorage.setItem('cpg_bday_' + cpgSpCurSid, v); cpgToast('🎂 学生生日已保存'); }
+function cpgSpRenderHist() {
+  const rows = CPG_EVAL_ALL.filter(x => x.sid === cpgSpCurSid);
+  document.getElementById('spHistLogs').innerHTML = rows.length ? `<table class="table table-sm align-middle mb-0 small"><thead><tr><th>评价事项</th><th>分值</th><th>时间</th></tr></thead><tbody>${rows.map(r => `<tr><td class="fw-semibold">${r.title}</td><td class="fw-bold ${r.delta>0?'text-success':'text-danger'}">${r.delta>0?'+':''}${r.delta}</td><td class="text-secondary">${r.time}</td></tr>`).join('')}</tbody></table>` : '<div class="text-center text-secondary py-5 small">暂无评价历史记录</div>';
+}
+function cpgSpRenderChal() {
+  let saved = null; try { saved = JSON.parse(localStorage.getItem('cpg_active_challenge') || 'null'); } catch (_) {}
+  const items = (saved && saved.items && saved.items.length) ? saved.items : [{ title: '第 1 关：课文流利背诵', pts: 5 }, { title: '第 2 关：生字词听写全对', pts: 5 }, { title: '第 3 关：单元综合挑战通关', pts: 10 }];
+  document.getElementById('spChalList').innerHTML = `<div class="fw-bold small mb-2">🚩 ${saved ? saved.name : '班级打卡闯关'}</div>` + items.map((it, i) => `<div class="d-flex justify-content-between align-items-center p-2 px-3 rounded-3 border mb-2"><span class="small fw-semibold">${i + 1}. ${it.title}</span><button type="button" class="btn btn-sm btn-outline-success rounded-pill px-3 fw-bold" onclick="cpgSpQuickEval('打卡过关：${it.title.replace(/'/g,"\\'")}', ${Number(it.pts||5)})">✅ 过关 +${Number(it.pts||5)}</button></div>`).join('');
+}
+function cpgSpOpenDress() {
+  const st = CPG_STU_PROFILE_MAP[String(cpgSpCurSid)];
+  if (!st) return;
+  bootstrap.Modal.getInstance(document.getElementById('modalEval'))?.hide();
+  cpgOpenDressRoom(st.id, st.name, st.pet_name, st.img_url);
+}
+function cpgSpOpenGraduate() {
+  const st = CPG_STU_PROFILE_MAP[String(cpgSpCurSid)];
+  if (!st) return;
+  bootstrap.Modal.getInstance(document.getElementById('modalEval'))?.hide();
+  cpgOpenGraduate(st.id, st.name, st.pet_name, st.img_url, st.level);
+}
+function cpgFillEval(title, delta) { cpgSpQuickEval(title, delta); }
+function cpgSubmitEval() { cpgSpSubmitCustom(1); }
 
 function cpgRevokeEval(id, title) {
   if (!confirm('确认撤回评价「' + title + '」？系统将保留原记录并自动生成反向冲销流水。')) return;
