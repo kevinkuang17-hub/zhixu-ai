@@ -17927,14 +17927,14 @@ def _fig_url(key, var=''):
 
 @app.route('/family-quiz/pet/fig/<name>')
 def lqf_pet_fig(name):
-    if not re.fullmatch(r'[0-9a-f]{20}(_(closed|blink|sad|raw|turn|back))?\.png|ref_[0-9a-f]{12}\.png', name or ''):
+    if not re.fullmatch(r'[0-9a-f]{20}(_(closed|blink|sad|raw|turn|back))?\.png|ref_[0-9a-f]{12}\.png|cpg_ai_[0-9a-f]{8,16}(_card|_raw)?\.png', name or ''):
         abort(404)
     fp = os.path.join(PET_FIG_DIR, name)
     if not os.path.exists(fp):
         abort(404)
     # ★ 2026-11-10「图标底色是黑色，正常应该是透明」：以前只抠白底，黑底 / 彩色底的图带着一块方块 —— 第一次被看到时按新办法重抠一遍存回去
     _ck = (name, os.path.getmtime(fp))
-    if '_raw' not in name and not name.startswith('ref_') and _ck not in _FIG_RECUT:
+    if '_raw' not in name and '_card' not in name and not name.startswith('ref_') and _ck not in _FIG_RECUT:
         _FIG_RECUT.add(_ck)
         try:
             if LQAI.needs_cut(fp):
@@ -18699,21 +18699,102 @@ def zhixu_class_pets():
             'has_8_stages': len(_ostages) >= 2,
         })
 
+    def _ensure_custom_pet_card(fk, nm, theme_tag='custom'):
+        card_fp = _fig_file(fk, 'card')
+        if os.path.exists(card_fp):
+            return _fig_url(fk, 'card')
+        src_fp = _fig_file(fk, '')
+        if not os.path.exists(src_fp):
+            return ''
+        try:
+            from PIL import Image as _Img, ImageDraw as _Draw, ImageFont as _Font, ImageFilter as _Filter
+            import math as _math
+            W, H = 357, 480
+            pal = {
+                'holiday':  ((76, 20, 28),  (168, 52, 46),  (255, 224, 148), '节假日'),
+                'school':   ((18, 42, 78),  (44, 102, 152), (246, 220, 152), '校园限定'),
+                'trending': ((48, 28, 66),  (124, 72, 148), (255, 218, 156), '热门限定'),
+            }.get(theme_tag, ((46, 32, 18), (128, 86, 44), (252, 218, 142), '专属守护'))
+            c_top, c_mid, c_glow, virtue = pal
+            canvas = _Img.new('RGBA', (W, H), (28, 20, 14, 255))
+            px = canvas.load()
+            cx, cy = W * 0.5, H * 0.43
+            max_d = _math.hypot(W * 0.65, H * 0.55)
+            for y in range(H):
+                ty = y / (H - 1)
+                for x in range(W):
+                    d = _math.hypot(x - cx, y - cy) / max_d
+                    glow = max(0.0, 1.0 - d * 1.15) ** 1.8
+                    r = c_top[0] * (1 - ty) + c_mid[0] * ty
+                    g = c_top[1] * (1 - ty) + c_mid[1] * ty
+                    b = c_top[2] * (1 - ty) + c_mid[2] * ty
+                    r = int(min(255, r * (1 - glow * 0.72) + c_glow[0] * glow * 0.85))
+                    g = int(min(255, g * (1 - glow * 0.72) + c_glow[1] * glow * 0.85))
+                    b = int(min(255, b * (1 - glow * 0.72) + c_glow[2] * glow * 0.85))
+                    vig = max(0.55, 1.0 - max(0.0, d - 0.55) * 0.75)
+                    px[x, y] = (int(r * vig), int(g * vig), int(b * vig), 255)
+            halo = _Img.new('RGBA', (W, H), (0, 0, 0, 0))
+            hd = _Draw.Draw(halo)
+            hd.ellipse((cx - 122, cy - 122, cx + 122, cy + 122), outline=(255, 224, 142, 140), width=4)
+            halo = halo.filter(_Filter.GaussianBlur(2))
+            canvas = _Img.alpha_composite(canvas, halo)
+            pet = _Img.open(src_fp).convert('RGBA')
+            sc = min(256 / max(1, pet.width), 266 / max(1, pet.height))
+            nw, nh = max(1, int(pet.width * sc)), max(1, int(pet.height * sc))
+            pet = pet.resize((nw, nh), _Img.Resampling.LANCZOS)
+            canvas.alpha_composite(pet, (int(cx - nw / 2), int(cy - nh / 2 + 16)))
+            bd = _Draw.Draw(canvas)
+            gold_hi, gold_mid, bronze = (242, 206, 126, 255), (196, 148, 68, 255), (66, 42, 20, 235)
+            bd.rounded_rectangle((4, 4, W - 5, H - 5), radius=18, outline=bronze, width=7)
+            bd.rounded_rectangle((8, 8, W - 9, H - 9), radius=15, outline=gold_hi, width=2)
+            bd.rounded_rectangle((14, 14, W - 15, H - 15), radius=11, outline=gold_mid, width=1)
+            font_path = next((p for p in (
+                '/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc',
+                '/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc',
+                '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
+                r'C:\Windows\Fonts\msyhbd.ttc',
+            ) if os.path.exists(p)), None)
+            f_name = _Font.truetype(font_path, 22) if font_path else _Font.load_default()
+            f_v = _Font.truetype(font_path, 22) if font_path else _Font.load_default()
+            label_nm = (nm or 'AI萌宠')[:8]
+            nb = bd.textbbox((0, 0), label_nm, font=f_name)
+            px1, py1 = 22, 22
+            px2, py2 = min(W - 22, px1 + (nb[2] - nb[0]) + 42), py1 + (nb[3] - nb[1]) + 18
+            bd.rounded_rectangle((px1, py1, px2, py2), radius=18, fill=(62, 38, 18, 235), outline=gold_hi, width=2)
+            bd.ellipse((px1 + 10, (py1 + py2) // 2 - 6, px1 + 22, (py1 + py2) // 2 + 6), fill=gold_hi)
+            bd.text((px1 + 30, py1 + 6), label_nm, font=f_name, fill=(255, 244, 214, 255))
+            vb = bd.textbbox((0, 0), virtue, font=f_v)
+            mw = max(124, (vb[2] - vb[0]) + 48)
+            mx1, my1, mx2, my2 = int(cx - mw / 2), H - 70, int(cx + mw / 2), H - 24
+            bd.rounded_rectangle((mx1, my1, mx2, my2), radius=23, fill=(76, 48, 22, 242), outline=gold_hi, width=2)
+            bd.text((cx - (vb[2] - vb[0]) / 2, my1 + 8), virtue, font=f_v, fill=(255, 244, 210, 255))
+            os.makedirs(os.path.dirname(card_fp), exist_ok=True)
+            canvas.convert('RGB').save(card_fp, 'PNG')
+            return _fig_url(fk, 'card')
+        except Exception:
+            return ''
+
     custom_pets = ZhixuCustomPet.query.filter_by(owner_id=owner_id).order_by(ZhixuCustomPet.id.desc()).limit(40).all()
     custom_pet_by_code = {cp.code: cp for cp in custom_pets}
     for cp in custom_pets:
         if cp.status == 'ready' and cp.fig_key:
             _c_url = _fig_url(cp.fig_key)
+            if not _c_url:
+                continue
+            _c_card = _ensure_custom_pet_card(cp.fig_key, cp.name, cp.theme_tag)
             pet_name_by_code[cp.code] = cp.name
             pet_catalog.insert(0, {
                 'code': cp.code,
                 'name': cp.name,
                 'tier': 'myth' if cp.theme_tag == 'holiday' else 'rare',
-                'tier_label': '节假日限定' if cp.theme_tag == 'holiday' else ('流行定制' if cp.theme_tag == 'trending' else 'AI 定制'),
+                'tier_label': '节假日限定' if cp.theme_tag == 'holiday' else ('校园主题' if cp.theme_tag == 'school' else ('流行定制' if cp.theme_tag == 'trending' else 'AI 定制')),
                 'group_key': 'ai_custom',
                 'group_label': '✨ AI 定制萌宠',
                 'img_lv1': _c_url,
                 'img_lv8': _c_url,
+                'card_img': _c_card,
+                'description': cp.prompt_text or ('专属 AI 定制守护宠物「%s」' % cp.name),
+                'stages': [_c_url],
                 'is_custom': True,
                 'custom_id': cp.id,
             })
@@ -18779,6 +18860,26 @@ def zhixu_class_pets():
     ai_pet_presets = {
         'season_label': _season_label,
         'holidays': [{'name': n, 'desc': ds, 'theme_tag': 'holiday'} for n, ds in _season_items],
+        'all_holidays': [
+            {'name': '新春小醒狮', 'desc': '红金配色喜庆可爱的3D毛绒小醒狮，提着迷你红灯笼', 'theme_tag': 'holiday'},
+            {'name': '元宵花灯兔', 'desc': '软糯雪白抱着发亮元宵花灯的圆滚滚3D毛绒小兔', 'theme_tag': 'holiday'},
+            {'name': '端午小龙粽', 'desc': '披着翠绿粽叶小斗篷、系着五彩绳的3D毛绒小青龙', 'theme_tag': 'holiday'},
+            {'name': '六一气球熊', 'desc': '戴着派对小礼帽、抱着彩色气球的奶油色3D毛绒小熊', 'theme_tag': 'holiday'},
+            {'name': '中秋桂花玉兔', 'desc': '雪白毛绒怀抱金色小月饼与桂花枝的3D毛绒玉兔', 'theme_tag': 'holiday'},
+            {'name': '教师节感恩猫头鹰', 'desc': '戴着圆眼镜、手捧鲜花贺卡的温暖3D毛绒小猫头鹰', 'theme_tag': 'holiday'},
+            {'name': '国庆红星熊猫', 'desc': '挥舞迷你小红旗、戴着金色五角星徽章的3D毛绒小熊猫', 'theme_tag': 'holiday'},
+            {'name': '圣诞小驯鹿', 'desc': '戴着红色圣诞帽与金色小铃铛的毛绒小驯鹿，怀抱小礼物盒', 'theme_tag': 'holiday'},
+        ],
+        'school_themes': [
+            {'name': '运动会健儿狮', 'desc': '穿着运动服、戴着金牌和运动发带的活力3D毛绒小狮子', 'theme_tag': 'school'},
+            {'name': '毕业季学士熊', 'desc': '穿着迷你学士服、戴着流苏学士帽手拿毕业卷轴的3D毛绒小熊', 'theme_tag': 'school'},
+            {'name': '开学元气小兔', 'desc': '背着可爱小书包、戴着小红花徽章的元气3D毛绒小兔', 'theme_tag': 'school'},
+            {'name': '数学思维猫头鹰', 'desc': '戴着金丝圆眼镜、抱着迷你三角尺和魔方的聪明3D毛绒猫头鹰', 'theme_tag': 'school'},
+            {'name': '英语环球小熊', 'desc': '戴着英伦小礼帽、抱着迷你地球仪和英文绘本的3D毛绒小熊', 'theme_tag': 'school'},
+            {'name': '诗词国风小狐狸', 'desc': '穿着淡雅青衫、手持古风折扇和毛笔的3D毛绒小狐狸', 'theme_tag': 'school'},
+            {'name': '科创机甲小龙', 'desc': '戴着科幻护目镜、背着迷你火箭喷射包的3D毛绒小青龙', 'theme_tag': 'school'},
+            {'name': '校园阅读小柴犬', 'desc': '戴着贝雷帽、怀抱精装童话书的乖巧3D毛绒小柴犬', 'theme_tag': 'school'},
+        ],
         'trending': [
             {'name': '佛系卡皮巴拉', 'desc': '淡定微笑、头顶一颗鲜亮小橘子的3D毛绒水豚卡皮巴拉', 'theme_tag': 'trending'},
             {'name': '太空宇航柴犬', 'desc': '穿着白色迷你宇航服、胸前带星星徽章的3D毛绒小柴犬', 'theme_tag': 'trending'},
@@ -19346,7 +19447,7 @@ def zhixu_class_pets():
                 if style_key not in _AI_STYLE_PROMPTS:
                     style_key = 'plush3d'
                 theme_tag = str(d.get('theme_tag') or 'custom').strip()
-                if theme_tag not in ('holiday', 'trending', 'custom'):
+                if theme_tag not in ('holiday', 'school', 'trending', 'custom'):
                     theme_tag = 'custom'
                 if not name:
                     raise ValueError('请填写要生成的宠物名称')

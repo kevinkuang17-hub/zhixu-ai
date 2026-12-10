@@ -2821,19 +2821,38 @@
   <div class="modal-body">
     <div class="p-3 rounded-4 mb-3" style="background:#fff7ed;border:1px solid #fed7aa">
       <div class="d-flex justify-content-between align-items-center mb-2">
-        <strong class="small" style="color:#c2410c">🎉 当季节假日自动推荐 · {{ ai_pet_presets.season_label }}</strong>
-        <span class="badge text-bg-warning">按当前日期自动更新</span>
+        <strong class="small" style="color:#c2410c">🎉 节假日限定一键制作 · 当季节假日自动推荐：{{ ai_pet_presets.season_label }}</strong>
+        <span class="badge text-bg-warning">点击直接生成</span>
+      </div>
+      <div class="d-flex flex-wrap gap-2 mb-2">
+        {% for h in ai_pet_presets.holidays %}
+          <button type="button" class="btn btn-sm btn-warning text-dark border-0 rounded-pill fw-bold"
+                  onclick="cpgQuickAiGen('{{ h.name|e }}','{{ h.desc|e }}','holiday')">🎄 当季推荐：{{ h.name }}</button>
+        {% endfor %}
+      </div>
+      <div class="d-flex flex-wrap gap-1">
+        {% for h in ai_pet_presets.all_holidays %}
+          <button type="button" class="btn btn-sm btn-light border rounded-pill" style="font-size:12px"
+                  onclick="cpgQuickAiGen('{{ h.name|e }}','{{ h.desc|e }}','holiday')">🏮 {{ h.name }}</button>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="p-3 rounded-4 mb-3" style="background:#eff6ff;border:1px solid #bfdbfe">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <strong class="small" style="color:#1d4ed8">🏫 学校与学科主题一键制作（运动会 / 毕业季 / 学科吉祥物）</strong>
+        <span class="badge text-bg-primary">校本专属</span>
       </div>
       <div class="d-flex flex-wrap gap-2">
-        {% for h in ai_pet_presets.holidays %}
-          <button type="button" class="btn btn-sm btn-light border rounded-pill fw-bold"
-                  onclick="cpgQuickAiGen('{{ h.name|e }}','{{ h.desc|e }}','holiday')">🎄 一键生成「{{ h.name }}」</button>
+        {% for sc in ai_pet_presets.school_themes %}
+          <button type="button" class="btn btn-sm btn-light border rounded-pill fw-semibold" style="font-size:12px"
+                  onclick="cpgQuickAiGen('{{ sc.name|e }}','{{ sc.desc|e }}','school')">🎓 {{ sc.name }}</button>
         {% endfor %}
       </div>
     </div>
 
     <div class="mb-3">
-      <div class="small fw-bold text-secondary mb-2">🔥 当前流行萌宠预设（点击填入或直接生成）</div>
+      <div class="small fw-bold text-secondary mb-2">🔥 当前流行萌宠预设（点击填入或一键定制）</div>
       <div class="d-flex flex-wrap gap-2">
         {% for t in ai_pet_presets.trending %}
           <button type="button" class="cpg-tool-btn" onclick="cpgFillAiPreset('{{ t.name|e }}','{{ t.desc|e }}','trending')">✨ {{ t.name }}</button>
@@ -2858,7 +2877,7 @@
       <label class="form-label small fw-bold">外观与装扮描述</label>
       <textarea class="form-control form-control-sm mb-2" rows="2" id="aiPetDesc" placeholder="例如：戴着红色圣诞帽与金色小铃铛的3D毛绒小驯鹿，怀抱小礼物盒"></textarea>
       <div class="d-flex justify-content-between align-items-center">
-        <span class="small text-secondary" id="aiStudioStatus">生成耗时约 10~20 秒，完成后自动透明去底</span>
+        <span class="small text-secondary" id="aiStudioStatus">生成耗时约 10~20 秒，完成后自动透明去底并合成金色精装收藏卡</span>
         <button type="button" class="btn btn-sm text-white fw-bold rounded-pill px-4" style="background:linear-gradient(90deg,#fb923c,#f97316)" onclick="cpgSubmitAiPet()">✨ 立即 AI 生成</button>
       </div>
     </div>
@@ -2871,7 +2890,7 @@
             <div class="p-2 rounded-3 border bg-white text-center h-100 d-flex flex-column">
               <div style="height:86px;display:flex;align-items:center;justify-content:center;background:#edf9f0;border-radius:10px;margin-bottom:6px">
                 {% if cp.status=='ready' and cp.fig_key %}
-                  <img src="/lqf/fig/{{ cp.fig_key }}.png" alt="{{ cp.name }}" style="max-height:78px;max-width:78px;object-fit:contain">
+                  <img src="/family-quiz/pet/fig/{{ cp.fig_key }}.png" alt="{{ cp.name }}" style="max-height:78px;max-width:78px;object-fit:contain">
                 {% elif cp.status=='generating' %}
                   <span class="small text-warning fw-bold">⏳ 绘制中…</span>
                 {% else %}
