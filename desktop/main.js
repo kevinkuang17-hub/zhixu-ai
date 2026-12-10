@@ -885,30 +885,53 @@ function configureAutoUpdates() {
 }
 
 let lastServerReleaseKey = '';
+let lastNotifiedNonWinVer = '';
 function startLiveSyncWatcher() {
+  const plat = process.platform === 'win32' ? 'windows' : (process.platform === 'darwin' ? 'macos' : 'linux');
   const poll = async () => {
     const cfg = readConfig();
     const origin = validBaseUrl(cfg.serverUrl) ? cfg.serverUrl.replace(/\/$/, '') : DEFAULT_URL;
     const ctrl = new AbortController();
     const to = setTimeout(() => ctrl.abort(), 5000);
     try {
-      const res = await fetch(origin + '/api/version?_t=' + Date.now(), {
+      const apiUrl = `${origin}/api/client/release-manifest?platform=${plat}&current_version=${encodeURIComponent(PRODUCT_VERSION)}&_t=${Date.now()}`;
+      const res = await fetch(apiUrl, {
         headers: { Accept: 'application/json', 'Cache-Control': 'no-cache' },
         signal: ctrl.signal
       });
       if (!res.ok) return;
       const data = await res.json();
-      const nextKey = String((data && data.version) || '') + ':' + String((data && data.git_commit) || '');
-      if (!nextKey || nextKey === ':') return;
+      const nextKey = String((data && data.release_key) || (data && data.version) || '');
+      if (!nextKey) return;
       if (!lastServerReleaseKey) {
         lastServerReleaseKey = nextKey;
-        return;
-      }
-      if (nextKey !== lastServerReleaseKey) {
+      } else if (nextKey !== lastServerReleaseKey) {
         lastServerReleaseKey = nextKey;
         // Silently refresh web cache without popping up duplicate overlapping dialogs!
         if (win && !win.isDestroyed()) {
           await win.webContents.session.clearCache().catch(() => {});
+        }
+      }
+      // Unified multi-platform binary update coordination:
+      if (data && data.has_update && data.version && data.version !== PRODUCT_VERSION) {
+        if (process.platform === 'win32' && app.isPackaged) {
+          if (lastPromptedVersion !== String(data.version)) {
+            autoUpdater.checkForUpdates().catch(() => {});
+          }
+        } else if (data.target && data.target.download_url && lastNotifiedNonWinVer !== String(data.version)) {
+          lastNotifiedNonWinVer = String(data.version);
+          dialog.showMessageBox(win || undefined, {
+            type: 'info',
+            title: `${PRODUCT_NAME} 统一版本更新`,
+            message: `发现新版本 V${data.version}`,
+            detail: '全平台统一更新已发布，点击「前往下载」即可一键升级客户端。',
+            buttons: ['前往下载', '稍后'],
+            defaultId: 0,
+            cancelId: 1,
+            noLink: true
+          }).then((r) => {
+            if (r.response === 0) shell.openExternal(data.target.download_url);
+          }).catch(() => {});
         }
       }
     } catch (_) {

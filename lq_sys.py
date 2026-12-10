@@ -7894,11 +7894,10 @@ def download_ios_mobileconfig():
 </dict>
 </plist>
 '''
-    return Response(
-        xml.encode('utf-8'),
-        mimetype='application/x-apple-aspen-config',
-        headers={'Content-Disposition': 'attachment; filename="ZhixuAI-iOS.mobileconfig"'},
-    )
+    resp = make_response(xml.encode('utf-8'))
+    resp.mimetype = 'application/x-apple-aspen-config'
+    resp.headers['Content-Disposition'] = 'attachment; filename="ZhixuAI-iOS.mobileconfig"'
+    return resp
 
 
 @app.route('/downloads/mobile/<platform>')
@@ -7922,10 +7921,122 @@ def download_mobile_qr(kind):
     k = 'ios' if (kind or '').strip().lower() == 'ios' else 'android'
     url = request.host_url.rstrip('/') + '/downloads/mobile/' + k
     import io as _io, qrcode
+    qr = qrcode.QRCode(version=None, error_correction=qrcode.constants.ERROR_CORRECT_M, box_size=6, border=2)
+    qr.add_data(url)
+    qr.make(fit=True)
+    img = qr.make_image(fill_color='#0f172a', back_color='white')
     buf = _io.BytesIO()
-    qrcode.make(url, box_size=6, border=2).save(buf, format='PNG')
+    img.save(buf)
     buf.seek(0)
-    return Response(buf.getvalue(), mimetype='image/png', headers={'Cache-Control': 'public, max-age=3600'})
+    resp = make_response(buf.getvalue())
+    resp.mimetype = 'image/png'
+    resp.headers['Cache-Control'] = 'public, max-age=3600'
+    return resp
+
+
+def _parse_ver_tuple(v_str):
+    nums = [int(x) for x in re.findall(r'\d+', str(v_str or ''))]
+    return tuple(nums[:4]) if nums else (0,)
+
+
+@app.route('/api/client/release-manifest')
+def api_client_release_manifest():
+    """全平台统一版本发布与同步更新接口（Windows / macOS / Linux / Android / iOS / Web / 插件唯一真相源）"""
+    origin = request.host_url.rstrip('/')
+    platform_req = (request.args.get('platform') or 'all').strip().lower()
+    current_ver = (request.args.get('current_version') or '').strip().lstrip('vV')
+    clients = _published_clients()
+    win = clients.get('windows') or {}
+    mac = clients.get('macos') or {}
+    lin = clients.get('linux') or {}
+    ver = str(win.get('version') or A.VERSION)
+    updated_at = str(win.get('updated_at') or A.get_local_now().strftime('%Y-%m-%d %H:%M'))
+    git_commit = str(os.environ.get('ZHIXU_GIT_COMMIT') or getattr(A, 'GIT_COMMIT', '') or '')[:12]
+    release_key = f'{ver}:{git_commit}' if git_commit else ver
+    has_update = bool(current_ver and _parse_ver_tuple(ver) > _parse_ver_tuple(current_ver))
+    has_apk = os.path.isfile(os.path.join(A.BASE_DIR, 'static', 'plugins', 'ZhixuAI-Android.apk'))
+
+    platforms = {
+        'windows': {
+            'version': str(win.get('version') or ver),
+            'updated_at': str(win.get('updated_at') or updated_at),
+            'download_url': origin + '/downloads/windows',
+            'auto_update_feed': origin + '/downloads/desktop/win/',
+            'file': win.get('file') or '',
+            'size': int(win.get('size') or 0),
+            'sha256': win.get('sha256') or '',
+            'ready': bool(win.get('file')),
+        },
+        'macos': {
+            'version': str(mac.get('version') or ver),
+            'updated_at': str(mac.get('updated_at') or updated_at),
+            'download_url': origin + '/downloads/macos',
+            'file': mac.get('file') or '',
+            'size': int(mac.get('size') or 0),
+            'sha256': mac.get('sha256') or '',
+            'ready': bool(mac.get('file')),
+        },
+        'linux': {
+            'version': str(lin.get('version') or ver),
+            'updated_at': str(lin.get('updated_at') or updated_at),
+            'download_url': origin + '/downloads/linux',
+            'file': lin.get('file') or '',
+            'size': int(lin.get('size') or 0),
+            'sha256': lin.get('sha256') or '',
+            'ready': bool(lin.get('file')),
+        },
+        'android': {
+            'version': ver,
+            'updated_at': updated_at,
+            'install_url': origin + '/downloads/mobile/android',
+            'qr_url': origin + '/downloads/qr/android.png',
+            'apk_url': (origin + '/downloads/mobile/android?direct=1') if has_apk else '',
+            'pwa_sync': True,
+            'ready': True,
+        },
+        'ios': {
+            'version': ver,
+            'updated_at': updated_at,
+            'install_url': origin + '/downloads/mobile/ios',
+            'profile_url': origin + '/downloads/ios-profile',
+            'qr_url': origin + '/downloads/qr/ios.png',
+            'pwa_sync': True,
+            'ready': True,
+        },
+        'web': {
+            'version': ver,
+            'updated_at': updated_at,
+            'reload_url': origin + '/',
+            'ready': True,
+        },
+        'plugins': {
+            'version': ver,
+            'updated_at': updated_at,
+            'chrome_ext_url': origin + '/static/plugins/zhixu-screenwatcher-chrome-ext.zip',
+            'screenwatcher_win_url': origin + '/static/plugins/zhixu-screenwatcher-windows-plugin.zip',
+            'ready': True,
+        },
+    }
+
+    payload = {
+        'ok': True,
+        'unified_api': '/api/client/release-manifest',
+        'version': ver,
+        'git_commit': git_commit,
+        'release_key': release_key,
+        'updated_at': updated_at,
+        'platform': platform_req,
+        'current_version': current_ver,
+        'has_update': has_update,
+        'force_update': False,
+        'release_notes': _download_meta('windows_notes', '') or '全平台功能优化与安全同步升级',
+        'platforms': platforms,
+        'target': platforms.get(platform_req) if platform_req in platforms else None,
+    }
+    resp = make_response(jsonify(payload))
+    resp.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate'
+    resp.headers['Access-Control-Allow-Origin'] = '*'
+    return resp
 
 
 @app.route('/admin/downloads', methods=['GET', 'POST'])

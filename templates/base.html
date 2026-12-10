@@ -615,5 +615,58 @@ function lqTheme(k) {
 })();
 </script>
 {% endif %}
+<script>
+/* 全平台统一版本同步检查（Android App / Apple iOS / Web 统一接入 /api/client/release-manifest） */
+(function(){
+  if (document.body.classList.contains('is-electron')) return;
+  const ua = navigator.userAgent || '';
+  const plat = /iPhone|iPad|iPod/i.test(ua) ? 'ios' : (/Android/i.test(ua) ? 'android' : 'web');
+  const KEY = 'zhixu_unified_release_key';
+  let lastCheck = 0;
+  function showSyncBar(ver){
+    if (document.getElementById('zxUnifiedSyncBar')) return;
+    const bar = document.createElement('div');
+    bar.id = 'zxUnifiedSyncBar';
+    bar.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:2050;display:flex;align-items:center;gap:10px;padding:9px 14px 9px 18px;border-radius:999px;background:rgba(15,23,42,.92);backdrop-filter:blur(8px);color:#fff;font-size:13px;font-weight:700;box-shadow:0 12px 32px rgba(15,23,42,.32);max-width:92vw';
+    bar.innerHTML = '<span>🚀 发现全端统一新版 V' + String(ver || '').replace(/</g,'') + '</span>'
+      + '<button type="button" id="zxUnifiedSyncBtn" style="border:0;border-radius:999px;background:linear-gradient(135deg,#2563eb,#06b6d4);color:#fff;padding:5px 13px;font-size:12px;font-weight:800;cursor:pointer">一键同步更新</button>'
+      + '<button type="button" id="zxUnifiedSyncClose" style="border:0;background:transparent;color:#94a3b8;font-size:15px;cursor:pointer;padding:0 4px">✕</button>';
+    document.body.appendChild(bar);
+    document.getElementById('zxUnifiedSyncClose').onclick = () => bar.remove();
+    document.getElementById('zxUnifiedSyncBtn').onclick = async () => {
+      try {
+        if ('caches' in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map(k => caches.delete(k)));
+        }
+      } catch (_) {}
+      location.reload();
+    };
+  }
+  async function checkUnifiedRelease(){
+    const now = Date.now();
+    if (now - lastCheck < 60000) return;
+    lastCheck = now;
+    try {
+      const r = await fetch('/api/client/release-manifest?platform=' + plat + '&_t=' + now, { cache: 'no-store' });
+      if (!r.ok) return;
+      const d = await r.json();
+      if (!d || !d.ok || !d.release_key) return;
+      const prev = localStorage.getItem(KEY) || '';
+      if (!prev) {
+        localStorage.setItem(KEY, d.release_key);
+      } else if (prev !== d.release_key) {
+        localStorage.setItem(KEY, d.release_key);
+        showSyncBar(d.version || '');
+      }
+    } catch (_) {}
+  }
+  setTimeout(checkUnifiedRelease, 4000);
+  setInterval(checkUnifiedRelease, 5 * 60 * 1000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') checkUnifiedRelease();
+  });
+})();
+</script>
 </body>
 </html>

@@ -49,14 +49,14 @@
    </article>
   </div>
  </section>
- <section class="zd-section"><h2>手机客户端（安卓 &amp; 苹果 iOS 扫码安装）</h2><p class="zd-sub">手机扫码直接安装，免应用商店审核；苹果手机通过官方描述文件（设置 → 通用 → VPN与设备管理）一键安装全屏桌面 App。</p>
+ <section class="zd-section"><h2>手机客户端（安卓 &amp; 苹果 iOS 扫码安装）</h2><p class="zd-sub">手机扫码直接安装，免应用商店审核；苹果手机通过官方描述文件（设置 → 通用 → VPN与设备管理）一键安装全屏桌面 App。所有终端（Windows / macOS / Linux / Android / iOS / Web）统一接入 <code>/api/client/release-manifest</code> 同步更新。</p>
   <div class="zd-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
    <article class="zd-card">
     <div class="zd-card-head"><div class="zd-os" style="background:#ecfdf5;color:#059669"><i class="bi bi-android2"></i></div><div><h3>Android 安卓手机版</h3><div class="zd-meta">Android 8.0+ · 华为 / 小米 / OPPO / vivo 通用</div></div></div>
     <span class="zd-status">官方版本 · V{{ win_version or '1.0.0' }}</span>
     {% if win_updated_at %}<p class="zd-meta">更新时间：{{ win_updated_at }}</p>{% endif %}
     <div style="display:flex;gap:14px;align-items:center;margin:10px 0;flex-wrap:wrap">
-      <img src="{{ url_for('download_mobile_qr', kind='android') }}" alt="安卓扫码安装二维码" style="width:118px;height:118px;border-radius:12px;border:1px solid #e2e8f0;padding:4px;background:#fff">
+      <img src="{{ url_for('download_mobile_qr', kind='android') }}?v={{ win_version or '1' }}" alt="安卓扫码安装二维码" style="width:118px;height:118px;border-radius:12px;border:1px solid #e2e8f0;padding:4px;background:#fff">
       <div class="zd-meta" style="flex:1;min-width:160px;line-height:1.7">
         <strong>📱 手机浏览器扫码安装</strong><br>
         支持 Chrome / Edge / 夸克 / 系统浏览器扫码后一键安装到手机桌面，全屏独立运行，与电脑端数据实时同步。
@@ -69,7 +69,7 @@
     <span class="zd-status">官方版本 · V{{ win_version or '1.0.0' }}</span>
     {% if win_updated_at %}<p class="zd-meta">更新时间：{{ win_updated_at }}</p>{% endif %}
     <div style="display:flex;gap:14px;align-items:center;margin:10px 0;flex-wrap:wrap">
-      <img src="{{ url_for('download_mobile_qr', kind='ios') }}" alt="苹果 iOS 扫码安装二维码" style="width:118px;height:118px;border-radius:12px;border:1px solid #dbeafe;padding:4px;background:#fff">
+      <img src="{{ url_for('download_mobile_qr', kind='ios') }}?v={{ win_version or '1' }}" alt="苹果 iOS 扫码安装二维码" style="width:118px;height:118px;border-radius:12px;border:1px solid #dbeafe;padding:4px;background:#fff">
       <div class="zd-meta" style="flex:1;min-width:160px;line-height:1.7">
         <strong>📷 iPhone 相机 / Safari 扫码安装</strong><br>
         1. 点击下载描述文件并点「允许」<br>
