@@ -89,6 +89,14 @@ function dispatchDesktopToolAction(act, params) {
   else if (a === 'vol-down') adjustSystemVolume('down');
   else if (a === 'vol-mute') adjustSystemVolume('mute');
   else if (a === 'check-update') triggerManualUpdateCheck();
+  else if (a === 'install-update') {
+    setLockGuardianState(false);
+    autoUpdater.quitAndInstall(false, true);
+  }
+  else if (a === 'dismiss-update') {
+    inPageUpdState = null;
+    pushInPageUpdateOverlay();
+  }
   else if (a === 'timed-unlock') startTimedUnlock(Number(params && params.get('min')) || 20, '积分兑换');
   else if (a === 'xiaodou') openXiaodou((params && params.get('mode')) || 'homework');
   else if (a === 'about') {
@@ -266,121 +274,9 @@ function desktopHomeUrl(baseUrl) {
   }
 }
 
-function buildDesktopMenu(baseUrl) {
-  const origin = validBaseUrl(baseUrl) ? baseUrl.replace(/\/$/, '') : DEFAULT_URL;
-  const openInApp = (subPath) => {
-    if (win && !win.isDestroyed()) win.loadURL(origin + subPath);
-  };
-  const template = [
-    {
-      label: PRODUCT_NAME,
-      submenu: [
-        { label: '返回桌面首页', click: () => openInApp('/desktop') },
-        { label: '客户端下载中心', click: () => openInApp('/downloads') },
-        { type: 'separator' },
-        {
-          label: '检查客户端更新',
-          click: () => {
-            if (!app.isPackaged || process.platform !== 'win32') {
-              dialog.showMessageBox(win || undefined, {
-                type: 'info',
-                title: PRODUCT_NAME,
-                message: `当前版本 V${PRODUCT_VERSION}`,
-                detail: '可在「客户端下载中心」查看并下载最新官方安装包。'
-              }).catch(() => {});
-              return;
-            }
-            autoUpdater.checkForUpdates().catch(() => {
-              dialog.showMessageBox(win || undefined, {
-                type: 'info',
-                title: PRODUCT_NAME,
-                message: `当前版本 V${PRODUCT_VERSION}`,
-                detail: '暂未检测到更新，您也可以在「客户端下载中心」手动下载最新安装包。'
-              }).catch(() => {});
-            });
-          }
-        },
-        { type: 'separator' },
-        {
-          label: '🔄 清理缓存并同步最新内容',
-          click: async () => {
-            if (win && !win.isDestroyed()) {
-              await win.webContents.session.clearCache().catch(() => {});
-              win.webContents.reloadIgnoringCache();
-            }
-            if (app.isPackaged && process.platform === 'win32') {
-              autoUpdater.checkForUpdates().catch(() => {});
-            }
-          }
-        },
-        { role: 'reload', label: '刷新页面' },
-        { role: 'quit', label: '退出' }
-      ]
-    },
-    {
-      label: 'AI 语音助手（小豆）',
-      submenu: [
-        { label: '📚 作业辅导与语音通话（免登录）', click: () => openXiaodou('homework') },
-        { label: '💬 暖心聊天与口语陪练', click: () => openXiaodou('chat') },
-        { label: '👩‍🏫 教师语音办公助手', click: () => openXiaodou('teacher') }
-      ]
-    },
-    {
-      label: 'AI 教师应用广场',
-      submenu: [
-        { label: '🚀 所有应用（370+）', click: () => openInApp('/zhixu/ai-apps') },
-        { label: '✏️ 粉笔精选应用', click: () => openInApp('/zhixu/ai-apps?view=chalk') },
-        { label: '💬 历史对话记录', click: () => openInApp('/zhixu/ai-apps?view=history') },
-        { type: 'separator' },
-        { label: '📸 截屏拼图与转 PDF（含插件）', click: () => openInApp('/zhixu/screen-tools') },
-        { label: '🏠 返回应用门户', click: () => openInApp('/apps') }
-      ]
-    },
-    {
-      label: '班级宠物中心',
-      submenu: [
-        { label: '🐾 班级宠物中心', click: () => openInApp('/zhixu/class-pets') },
-        { label: '🏪 班级小卖部', click: () => openInApp('/zhixu/class-pets?tab=shop') },
-        { label: '📖 宠物与社区成长档案', click: () => openInApp('/zhixu/class-pets?tab=pets') },
-        { type: 'separator' },
-        { label: '🛍 家庭积分小卖部', click: () => openInApp('/family-quiz/admin/shop') },
-        { label: '🏡 家庭打卡宠物', click: () => openInApp('/family-quiz/admin/pet') }
-      ]
-    },
-    {
-      label: '锁屏学习模式',
-      submenu: [
-        { label: '⚙ 锁屏与设备配对设置', click: () => createLockConfigWindow() },
-        { label: '🔒 立即进入学习锁屏', click: () => createLockScreenWindow() },
-        { label: '🛡 家长电脑远程管控台', click: () => openInApp('/lockquiz/remote-control') },
-        { type: 'separator' },
-        { label: '🐾 家庭打卡宠物', click: () => openInApp('/family-quiz/admin/pet') },
-        { label: '📋 智能学习中心', click: () => openInApp('/lockquiz') }
-      ]
-    },
-    {
-      label: '协议与帮助',
-      submenu: [
-        { label: '《用户协议》', click: () => shell.openExternal(TERMS_URL) },
-        { label: '《隐私政策》', click: () => shell.openExternal(PRIVACY_URL) },
-        { type: 'separator' },
-        {
-          label: '关于 ' + PRODUCT_NAME,
-          click: () => {
-            dialog.showMessageBox(win || undefined, {
-              type: 'info',
-              title: '关于 ' + PRODUCT_NAME,
-              message: `${PRODUCT_NAME} V${PRODUCT_VERSION}`,
-              detail: `协议版本：${TERMS_VERSION}\n自定义协议：zhixuai://\n官方地址：${origin}`
-            }).catch(() => {});
-          }
-        }
-      ]
-    }
-  ];
-  try {
-    Menu.setApplicationMenu(Menu.buildFromTemplate(template));
-  } catch (_) {}
+function buildDesktopMenu() {
+  // Desktop top menu bar permanently removed per product UX requirement.
+  try { Menu.setApplicationMenu(null); } catch (_) {}
 }
 
 function attachInAppDownloadHandler(targetWin) {
@@ -433,13 +329,12 @@ function createMainWindow(url, locale = 'zh', theme = 'blue') {
       preload: path.join(__dirname, 'preload.js')
     }
   });
-  if (process.platform === 'darwin') {
-    buildDesktopMenu(url);
-  } else {
-    try { Menu.setApplicationMenu(null); } catch (_) {}
-    try { win.removeMenu(); } catch (_) {}
-    win.setMenuBarVisibility(false);
-  }
+  try { Menu.setApplicationMenu(null); } catch (_) {}
+  try { win.removeMenu(); } catch (_) {}
+  win.setMenuBarVisibility(false);
+  win.webContents.on('did-finish-load', () => {
+    if (inPageUpdState) pushInPageUpdateOverlay();
+  });
   grantMediaPermissions(win.webContents.session);
   attachInAppDownloadHandler(win);
   // Handle in-page hash commands (#__zx_cmd=keyboard|vol-up|vol-down|lock|check-update|about)
@@ -780,26 +675,79 @@ window.__updErr=(msg)=>{
   updateWin.on('closed', () => { updateWin = null; });
 }
 
+let inPageUpdState = null;
+function pushInPageUpdateOverlay() {
+  if (!win || win.isDestroyed()) return;
+  const st = inPageUpdState;
+  if (!st) {
+    win.webContents.executeJavaScript("var e=document.getElementById('__zxAppUpdBar');if(e)e.remove();").catch(() => {});
+    return;
+  }
+  const js = `(function(s){
+    var el=document.getElementById('__zxAppUpdBar');
+    if(!el){
+      el=document.createElement('div');
+      el.id='__zxAppUpdBar';
+      el.style.cssText='position:fixed;right:20px;bottom:20px;z-index:99999;width:360px;max-width:92vw;background:rgba(15,23,42,.95);backdrop-filter:blur(10px);color:#fff;border:1px solid rgba(96,165,250,.45);border-radius:16px;padding:14px 16px;box-shadow:0 16px 42px rgba(15,23,42,.38);font-family:"PingFang SC","Microsoft YaHei UI",sans-serif';
+      document.body.appendChild(el);
+    }
+    var pct=Math.max(0,Math.min(100,Number(s.pct||0)));
+    var btnHtml='';
+    if(s.phase==='ready'){
+      btnHtml='<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px">'
+        +'<button type="button" onclick="location.hash=\\'#__zx_cmd=dismiss-update&t=\\'+Date.now()" style="border:0;border-radius:9px;padding:6px 12px;font-size:12px;font-weight:700;background:rgba(255,255,255,.12);color:#cbd5e1;cursor:pointer">稍后</button>'
+        +'<button type="button" onclick="location.hash=\\'#__zx_cmd=install-update&t=\\'+Date.now()" style="border:0;border-radius:9px;padding:6px 14px;font-size:12px;font-weight:800;background:linear-gradient(90deg,#2563eb,#06b6d4);color:#fff;cursor:pointer">🚀 立即重启安装</button></div>';
+    }else if(s.phase==='error'){
+      btnHtml='<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px">'
+        +'<button type="button" onclick="location.hash=\\'#__zx_cmd=dismiss-update&t=\\'+Date.now()" style="border:0;border-radius:9px;padding:5px 11px;font-size:12px;background:rgba(255,255,255,.12);color:#cbd5e1;cursor:pointer">关闭</button>'
+        +'<button type="button" onclick="location.hash=\\'#__zx_cmd=check-update&t=\\'+Date.now()" style="border:0;border-radius:9px;padding:5px 12px;font-size:12px;font-weight:700;background:#2563eb;color:#fff;cursor:pointer">重试</button></div>';
+    }
+    el.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">'
+      +'<span style="font-size:13.5px;font-weight:800">'+s.title+'</span>'
+      +'<span style="font-size:11px;color:#93c5fd;font-weight:700">'+(s.ver?'V'+s.ver:'')+'</span></div>'
+      +'<div style="font-size:12px;color:#cbd5e1;margin-bottom:8px">'+s.desc+'</div>'
+      +'<div style="height:8px;background:rgba(255,255,255,.14);border-radius:999px;overflow:hidden">'
+      +'<div style="height:100%;width:'+pct+'%;background:linear-gradient(90deg,#3b82f6,#06b6d4);border-radius:999px;transition:width .25s ease"></div></div>'
+      +'<div style="display:flex;justify-content:space-between;font-size:11px;color:#94a3b8;margin-top:5px"><span>'+s.leftMeta+'</span><span>'+s.rightMeta+'</span></div>'
+      +btnHtml;
+  })(${JSON.stringify(st)});`;
+  win.webContents.executeJavaScript(js).catch(() => {});
+}
+
 function triggerManualUpdateCheck() {
   if (!app.isPackaged || process.platform !== 'win32') {
-    dialog.showMessageBox(win || undefined, {
-      type: 'info',
-      title: PRODUCT_NAME + ' 版本检查',
-      message: `当前版本 V${PRODUCT_VERSION}`,
-      detail: '当前平台可前往下载中心获取最新安装包。'
-    }).catch(() => {});
+    inPageUpdState = {
+      phase: 'latest', ver: PRODUCT_VERSION, pct: 100,
+      title: '✅ 当前客户端版本信息',
+      desc: `当前版本 V${PRODUCT_VERSION}，可前往下载中心获取最新安装包。`,
+      leftMeta: '100%', rightMeta: '已检查'
+    };
+    pushInPageUpdateOverlay();
+    setTimeout(() => { inPageUpdState = null; pushInPageUpdateOverlay(); }, 4000);
     return;
   }
   manualUpdateCheck = true;
   lastPromptedVersion = '';
+  inPageUpdState = {
+    phase: 'checking', ver: PRODUCT_VERSION, pct: 12,
+    title: '🔄 正在同步检测知序 AI 新版本',
+    desc: '正在连接官方统一更新接口并清理旧页面缓存…',
+    leftMeta: '检测中…', rightMeta: '请稍候'
+  };
+  pushInPageUpdateOverlay();
+  if (win && !win.isDestroyed()) {
+    win.webContents.session.clearCache().catch(() => {});
+  }
   autoUpdater.checkForUpdates().catch(() => {
     manualUpdateCheck = false;
-    dialog.showMessageBox(win || undefined, {
-      type: 'info',
-      title: PRODUCT_NAME + ' 版本检查',
-      message: `当前已是最新版本 V${PRODUCT_VERSION}`,
-      detail: '稍后系统也会在打开客户端时自动为您检测并后台同步更新。'
-    }).catch(() => {});
+    inPageUpdState = {
+      phase: 'latest', ver: PRODUCT_VERSION, pct: 100,
+      title: '✅ 已是最新版本',
+      desc: `当前已是最新版 V${PRODUCT_VERSION}，网页缓存已同步刷新。`,
+      leftMeta: '100%', rightMeta: '无需升级'
+    };
+    pushInPageUpdateOverlay();
+    setTimeout(() => { inPageUpdState = null; pushInPageUpdateOverlay(); }, 3500);
   });
 }
 
@@ -815,25 +763,31 @@ function configureAutoUpdates() {
   autoUpdater.on('error', (error) => {
     console.error('[Zhixu AI updater]', error);
     manualUpdateCheck = false;
+    const msg = (error && error.message) ? String(error.message).slice(0, 70) : '网络连接异常';
     if (win && !win.isDestroyed()) {
       win.setProgressBar(-1);
       win.setTitle(`${PRODUCT_NAME} · V${PRODUCT_VERSION}`);
     }
-    if (updateWin && !updateWin.isDestroyed()) {
-      const msg = (error && error.message) ? String(error.message).slice(0, 80) : '网络异常';
-      updateWin.webContents.executeJavaScript(`window.__updErr(${JSON.stringify(msg)});`).catch(() => {});
-    }
+    inPageUpdState = {
+      phase: 'error', ver: downloadingVer || PRODUCT_VERSION, pct: 0,
+      title: '⚠ 更新同步中断',
+      desc: msg,
+      leftMeta: '下载失败', rightMeta: '点击重试'
+    };
+    pushInPageUpdateOverlay();
   });
 
   autoUpdater.on('update-not-available', () => {
     if (manualUpdateCheck) {
       manualUpdateCheck = false;
-      dialog.showMessageBox(win || undefined, {
-        type: 'info',
-        title: PRODUCT_NAME + ' 版本检查',
-        message: `当前已是最新版本 V${PRODUCT_VERSION}`,
-        detail: '无需更新，打开客户端时系统会自动为您检测并后台同步新版。'
-      }).catch(() => {});
+      inPageUpdState = {
+        phase: 'latest', ver: PRODUCT_VERSION, pct: 100,
+        title: '✅ 当前已是最新版本',
+        desc: `版本 V${PRODUCT_VERSION} 无需升级，已为您同步最新页面缓存。`,
+        leftMeta: '100%', rightMeta: '已是最新'
+      };
+      pushInPageUpdateOverlay();
+      setTimeout(() => { inPageUpdState = null; pushInPageUpdateOverlay(); }, 3500);
     }
   });
 
@@ -843,7 +797,13 @@ function configureAutoUpdates() {
     if (!downloadingVer || downloadingVer === PRODUCT_VERSION) return;
     if (lastPromptedVersion === downloadingVer) return;
     lastPromptedVersion = downloadingVer;
-    openUpdateProgressWindow(downloadingVer);
+    inPageUpdState = {
+      phase: 'downloading', ver: downloadingVer, pct: 4,
+      title: '🚀 正在同步知序 AI 新版本',
+      desc: `发现新版 V${downloadingVer}，正在后台自动下载安装包…`,
+      leftMeta: '准备传输…', rightMeta: '0 MB/s'
+    };
+    pushInPageUpdateOverlay();
   });
 
   autoUpdater.on('download-progress', (progress) => {
@@ -855,11 +815,14 @@ function configureAutoUpdates() {
       win.setProgressBar(pct / 100);
       win.setTitle(`${PRODUCT_NAME} · 正在同步更新 V${downloadingVer} (${pct}%)`);
     }
-    if (updateWin && !updateWin.isDestroyed()) {
-      updateWin.webContents.executeJavaScript(
-        `window.__updProgress(${pct}, ${JSON.stringify(trMB)}, ${JSON.stringify(totMB)}, ${JSON.stringify(spdMB)});`
-      ).catch(() => {});
-    }
+    inPageUpdState = {
+      phase: 'downloading', ver: downloadingVer, pct,
+      title: '🚀 正在同步知序 AI 新版本',
+      desc: `正在自动下载安装包，完成后一键重启生效（无需手动去网页下载）`,
+      leftMeta: `${pct}%（${trMB} / ${totMB} MB）`,
+      rightMeta: `${spdMB} MB/s`
+    };
+    pushInPageUpdateOverlay();
   });
 
   autoUpdater.on('update-downloaded', (info) => {
@@ -868,12 +831,14 @@ function configureAutoUpdates() {
       win.setProgressBar(-1);
       win.setTitle(`${PRODUCT_NAME} · V${PRODUCT_VERSION}`);
     }
-    openUpdateProgressWindow(ver);
-    setTimeout(() => {
-      if (updateWin && !updateWin.isDestroyed()) {
-        updateWin.webContents.executeJavaScript(`window.__updReady(${JSON.stringify(ver)});`).catch(() => {});
-      }
-    }, 350);
+    inPageUpdState = {
+      phase: 'ready', ver, pct: 100,
+      title: '✅ 新版本已同步就绪！',
+      desc: `知序 AI V${ver} 安装包已下载并校验完成，点击立即重启安装。`,
+      leftMeta: '100% · 校验通过',
+      rightMeta: '随时安装'
+    };
+    pushInPageUpdateOverlay();
   });
 
   const check = () => autoUpdater.checkForUpdates().catch((error) => {
