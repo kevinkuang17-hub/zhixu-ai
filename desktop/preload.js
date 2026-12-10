@@ -1,2 +1,10 @@
 const { contextBridge } = require('electron');
-contextBridge.exposeInMainWorld('zhixuDesktop', { platform: process.platform, version: process.versions.electron });
+let appVersion = '';
+try { appVersion = require('./package.json').version || ''; } catch (_) {}
+contextBridge.exposeInMainWorld('zhixuDesktop', {
+  platform: process.platform,
+  version: process.versions.electron,
+  appVersion,
+  hasInPageUpdater: true,
+  menuBarRemoved: true
+});

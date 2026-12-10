@@ -616,10 +616,41 @@ function lqTheme(k) {
 </script>
 {% endif %}
 <script>
-/* 全平台统一版本同步检查（Android App / Apple iOS / Web 统一接入 /api/client/release-manifest） */
+/* 全平台统一版本同步检查（Windows/macOS/Linux 旧壳自动引导升级 + Android/iOS/Web 统一接入 /api/client/release-manifest） */
 (function(){
-  if (document.body.classList.contains('is-electron')) return;
   const ua = navigator.userAgent || '';
+  const isElectron = !!(window.zhixuDesktop || document.body.classList.contains('is-electron') || /Electron/i.test(ua));
+  if (isElectron) {
+    // 若用户安装的是旧版桌面端外壳（尚未去除顶部旧菜单栏 / 尚未具备页内进度更新器），由服务端主动引导一键覆盖升级
+    const isOldShell = !(window.zhixuDesktop && window.zhixuDesktop.menuBarRemoved && window.zhixuDesktop.hasInPageUpdater);
+    if (!isOldShell) return;
+    const snoozeUntil = Number(localStorage.getItem('zhixu_old_shell_snooze') || 0);
+    if (Date.now() < snoozeUntil) return;
+    const plat = (window.zhixuDesktop && window.zhixuDesktop.platform === 'darwin') ? 'macos'
+      : ((window.zhixuDesktop && window.zhixuDesktop.platform === 'linux') ? 'linux' : 'windows');
+    fetch('/api/client/release-manifest?platform=' + plat + '&_t=' + Date.now(), { cache: 'no-store' })
+      .then(r => r.ok ? r.json() : null)
+      .then(d => {
+        if (!d || !d.ok || !d.target || !d.target.download_url) return;
+        if (document.getElementById('zxOldShellBar')) return;
+        const bar = document.createElement('div');
+        bar.id = 'zxOldShellBar';
+        bar.style.cssText = 'position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:2150;display:flex;align-items:center;gap:12px;padding:10px 16px;border-radius:14px;background:linear-gradient(135deg,#0f172a,#1e3a8a);border:1px solid rgba(96,165,250,.55);color:#fff;font-size:13px;font-weight:700;box-shadow:0 14px 36px rgba(15,23,42,.38);max-width:94vw;flex-wrap:wrap';
+        bar.innerHTML = '<span>🚀 检测到您正在使用旧版电脑客户端，建议一键升级至最新版 <strong>V' + String(d.version || '').replace(/</g,'') + '</strong>（已去除旧顶部菜单栏并支持页内进度更新）</span>'
+          + '<a href="' + String(d.target.download_url).replace(/"/g,'') + '" id="zxOldShellDl" style="text-decoration:none;border-radius:999px;background:linear-gradient(90deg,#f59e0b,#ea580c);color:#fff;padding:6px 15px;font-size:12.5px;font-weight:800;white-space:nowrap">⬇ 一键下载并升级最新版</a>'
+          + '<button type="button" id="zxOldShellLater" style="border:0;background:rgba(255,255,255,.14);color:#e2e8f0;border-radius:999px;padding:5px 11px;font-size:12px;cursor:pointer">稍后</button>';
+        document.body.appendChild(bar);
+        document.getElementById('zxOldShellLater').onclick = () => {
+          localStorage.setItem('zhixu_old_shell_snooze', String(Date.now() + 4 * 3600 * 1000));
+          bar.remove();
+        };
+        document.getElementById('zxOldShellDl').onclick = () => {
+          const btn = document.getElementById('zxOldShellDl');
+          if (btn) btn.textContent = '⏳ 正在下载最新版安装包，完成后双击安装即可…';
+        };
+      }).catch(() => {});
+    return;
+  }
   const plat = /iPhone|iPad|iPod/i.test(ua) ? 'ios' : (/Android/i.test(ua) ? 'android' : 'web');
   const KEY = 'zhixu_unified_release_key';
   let lastCheck = 0;

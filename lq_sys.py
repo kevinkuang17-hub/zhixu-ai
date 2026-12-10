@@ -7954,6 +7954,12 @@ def api_client_release_manifest():
     git_commit = str(os.environ.get('ZHIXU_GIT_COMMIT') or getattr(A, 'GIT_COMMIT', '') or '')[:12]
     release_key = f'{ver}:{git_commit}' if git_commit else ver
     has_update = bool(current_ver and _parse_ver_tuple(ver) > _parse_ver_tuple(current_ver))
+    min_desktop_ver = (A.get_setting('desktop_min_version', '') or '0.9.1580').strip().lstrip('vV')
+    force_update = bool(
+        platform_req in ('windows', 'macos', 'linux')
+        and current_ver
+        and _parse_ver_tuple(current_ver) < _parse_ver_tuple(min_desktop_ver)
+    )
     has_apk = os.path.isfile(os.path.join(A.BASE_DIR, 'static', 'plugins', 'ZhixuAI-Android.apk'))
 
     platforms = {
@@ -8028,7 +8034,8 @@ def api_client_release_manifest():
         'platform': platform_req,
         'current_version': current_ver,
         'has_update': has_update,
-        'force_update': False,
+        'force_update': force_update,
+        'min_desktop_version': min_desktop_ver,
         'release_notes': _download_meta('windows_notes', '') or '全平台功能优化与安全同步升级',
         'platforms': platforms,
         'target': platforms.get(platform_req) if platform_req in platforms else None,
