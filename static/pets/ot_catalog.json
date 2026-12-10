@@ -847,7 +847,7 @@
       "description": "一身洁白的羽毛，修长的双腿迈步轻盈，身姿优雅又仙气。它喜欢在浅水边静静伫立，动作轻柔又灵动，宛如水中的小仙子，好看又治愈。",
       "is_blind": false,
       "img": "/static/pets/ot/egret.webp",
-      "card_img": "",
+      "card_img": "/static/pets/cards/egret.webp",
       "stages": [
         "https://otf-pub-cdn.ourteacher.cc/uploads/all-pets/%E7%99%BD%E9%B9%AD1.png",
         "https://otf-pub-cdn.ourteacher.cc/uploads/all-pets/%E7%99%BD%E9%B9%AD2.png",
@@ -866,7 +866,7 @@
       "description": "聪明又通人性的水中萌兽，游泳技能直接拉满，动作灵活又活泼。性格温顺亲人，喜欢和人互动，灵动的样子既帅气又可爱。",
       "is_blind": false,
       "img": "/static/pets/ot/sea-lion.webp",
-      "card_img": "",
+      "card_img": "/static/pets/cards/sea-lion.webp",
       "stages": [
         "https://otf-pub-cdn.ourteacher.cc/uploads/all-pets/%E6%B5%B7%E7%8B%AE1.png",
         "https://otf-pub-cdn.ourteacher.cc/uploads/all-pets/%E6%B5%B7%E7%8B%AE2.png",
@@ -885,7 +885,7 @@
       "description": "智商超高的小萌宠，机灵又通人性，能和主人轻松互动。它性格温顺粘人，喜欢跟在主人身边撒娇，尾巴灵活又可爱，是有灵性又乖巧的小伙伴。",
       "is_blind": false,
       "img": "/static/pets/ot/fancy-mouse.webp",
-      "card_img": "",
+      "card_img": "/static/pets/cards/fancy-mouse.webp",
       "stages": [
         "https://otf-pub-cdn.ourteacher.cc/uploads/all-pets/%E8%8A%B1%E6%9E%9D%E9%BC%A01.png",
         "https://otf-pub-cdn.ourteacher.cc/uploads/all-pets/%E8%8A%B1%E6%9E%9D%E9%BC%A02.png",
@@ -904,7 +904,7 @@
       "description": "一身粉红的羽毛惊艳又仙气，长腿站立亭亭玉立，优雅极了。它喜欢单脚站立休憩，动作优雅又迷人，是颜值爆表的美丽萌鸟。",
       "is_blind": false,
       "img": "/static/pets/ot/flamingo.webp",
-      "card_img": "",
+      "card_img": "/static/pets/cards/flamingo.webp",
       "stages": [
         "https://otf-pub-cdn.ourteacher.cc/uploads/all-pets/%E7%81%AB%E7%83%88%E9%B8%9F1.png",
         "https://otf-pub-cdn.ourteacher.cc/uploads/all-pets/%E7%81%AB%E7%83%88%E9%B8%9F2.png",
@@ -923,7 +923,7 @@
       "description": "个头小小的吉娃娃，小巧玲珑超娇俏，性格机灵又警惕，小小一只抱在怀里，软萌又贴心。",
       "is_blind": false,
       "img": "/static/pets/ot/chihuahua.webp",
-      "card_img": "",
+      "card_img": "/static/pets/cards/chihuahua.webp",
       "stages": [
         "https://otf-pub-cdn.ourteacher.cc/uploads/all-pets/%E5%90%89%E5%A8%83%E5%A8%831.png",
         "https://otf-pub-cdn.ourteacher.cc/uploads/all-pets/%E5%90%89%E5%A8%83%E5%A8%832.png",
@@ -1114,7 +1114,7 @@
       "description": "身子圆滚滚胖乎乎，憨态可掬，看起来就超可爱。它性格温顺不伤人，软乎乎的像个小毛熊，走路慢悠悠，乖巧又憨厚，让人觉得超安心。",
       "is_blind": false,
       "img": "/static/pets/ot/brown-bear.webp",
-      "card_img": "",
+      "card_img": "/static/pets/cards/brown-bear.webp",
       "stages": [
         "https://otf-pub-cdn.ourteacher.cc/uploads/all-pets/%E5%B0%8F%E6%A3%95%E7%86%8A1.png",
         "https://otf-pub-cdn.ourteacher.cc/uploads/all-pets/%E5%B0%8F%E6%A3%95%E7%86%8A2.png",
@@ -1457,7 +1457,7 @@
       "description": "皱着小脸的巴哥犬，自带委屈呆萌感，性格憨厚又温顺，安静又粘人，小小一只超惹人疼爱。",
       "is_blind": false,
       "img": "/static/pets/ot/pet-eeed0364.webp",
-      "card_img": "",
+      "card_img": "/static/pets/cards/pet-eeed0364.webp",
       "stages": [
         "https://otf-pub-cdn.ourteacher.cc/uploads/all-pets/%E5%B7%B4%E5%93%A5%E7%8A%AC1.png",
         "https://otf-pub-cdn.ourteacher.cc/uploads/all-pets/%E5%B7%B4%E5%93%A5%E7%8A%AC2.png",
@@ -1495,7 +1495,7 @@
       "description": "黑白相间的条纹独特又帅气，辨识度超高。它身姿灵动活泼，奔跑起来潇洒又帅气，性格温顺有活力，是颜值和可爱并存的萌兽。",
       "is_blind": false,
       "img": "/static/pets/ot/pet-4555b99b.webp",
-      "card_img": "",
+      "card_img": "/static/pets/cards/pet-4555b99b.webp",
       "stages": [
         "https://otf-pub-cdn.ourteacher.cc/uploads/all-pets/%E6%96%91%E9%A9%AC1.png",
         "https://otf-pub-cdn.ourteacher.cc/uploads/all-pets/%E6%96%91%E9%A9%AC2.png",
@@ -1533,7 +1533,7 @@
       "description": "有着超大耳朵的比格犬，性格活泼又开朗，机灵好动精力足，嗅觉灵敏，是可爱又能干的小萌犬。",
       "is_blind": false,
       "img": "/static/pets/ot/pet-6e41f6e1.webp",
-      "card_img": "",
+      "card_img": "/static/pets/cards/pet-6e41f6e1.webp",
       "stages": [
         "https://otf-pub-cdn.ourteacher.cc/u/0/p/260410/a0223b378785.png",
         "https://otf-pub-cdn.ourteacher.cc/u/0/p/260410/5058fd2574be.png",
@@ -1552,7 +1552,7 @@
       "description": "扁扁的小尾巴是它的标志，性格勤劳又乖巧，最爱搭建自己的小窝。它动作慢悠悠，做事认真又能干，呆萌又勤劳，是超可爱的小工匠。",
       "is_blind": false,
       "img": "/static/pets/ot/pet-42c9447f.webp",
-      "card_img": "",
+      "card_img": "/static/pets/cards/pet-42c9447f.webp",
       "stages": [
         "https://otf-pub-cdn.ourteacher.cc/uploads/all-pets/%E6%B2%B3%E7%8B%B81.png",
         "https://otf-pub-cdn.ourteacher.cc/uploads/all-pets/%E6%B2%B3%E7%8B%B82.png",
@@ -1571,7 +1571,7 @@
       "description": "圆乎乎的法斗憨态可掬，脸蛋皱皱的超呆萌，性格温顺安静，不爱吵闹，是软乎乎的佛系小胖子。",
       "is_blind": false,
       "img": "/static/pets/ot/pet-d8e82f1c.webp",
-      "card_img": "",
+      "card_img": "/static/pets/cards/pet-d8e82f1c.webp",
       "stages": [
         "https://otf-pub-cdn.ourteacher.cc/uploads/all-pets/%E6%B3%95%E6%96%971.png",
         "https://otf-pub-cdn.ourteacher.cc/uploads/all-pets/%E6%B3%95%E6%96%972.png",
@@ -1609,7 +1609,7 @@
       "description": "一身厚实的长毛能抵御寒冷，体态壮实又可爱。它性格憨厚沉稳，力气大却温顺，做事踏实不调皮，是可靠又软萌的大萌宠。",
       "is_blind": false,
       "img": "/static/pets/ot/pet-05ab84fc.webp",
-      "card_img": "",
+      "card_img": "/static/pets/cards/pet-05ab84fc.webp",
       "stages": [
         "https://otf-pub-cdn.ourteacher.cc/uploads/all-pets/%E7%89%A6%E7%89%9B1.png",
         "https://otf-pub-cdn.ourteacher.cc/uploads/all-pets/%E7%89%A6%E7%89%9B2.png",
@@ -1685,7 +1685,7 @@
       "description": "小到能放进茶杯的茶杯犬，迷你又精致，浑身软乎乎，娇俏又软萌，捧在手心像小宝贝一样可爱。",
       "is_blind": false,
       "img": "/static/pets/ot/pet-a05bd2a3.webp",
-      "card_img": "",
+      "card_img": "/static/pets/cards/pet-a05bd2a3.webp",
       "stages": [
         "https://otf-pub-cdn.ourteacher.cc/uploads/all-pets/%E8%8C%B6%E6%9D%AF%E7%8A%AC1.png",
         "https://otf-pub-cdn.ourteacher.cc/uploads/all-pets/%E8%8C%B6%E6%9D%AF%E7%8A%AC2.png",
@@ -1894,7 +1894,7 @@
       "description": "背上软软的驼峰超有特点，走路慢悠悠沉稳又可靠。它性格坚韧温顺，能适应各种环境，脾气好又乖巧，独特的模样让人一眼就记住。",
       "is_blind": false,
       "img": "/static/pets/ot/pet-5ff268e9.webp",
-      "card_img": "",
+      "card_img": "/static/pets/cards/pet-5ff268e9.webp",
       "stages": [
         "https://otf-pub-cdn.ourteacher.cc/uploads/all-pets/%E9%AA%86%E9%A9%BC1.png",
         "https://otf-pub-cdn.ourteacher.cc/uploads/all-pets/%E9%AA%86%E9%A9%BC2.png",
@@ -1913,7 +1913,7 @@
       "description": "毛发黑亮有光泽，体态圆润憨厚，看起来一点都不凶。它性格温顺不暴躁，软乎乎的样子呆萌又可爱，安安静静的，是乖巧的小黑熊。",
       "is_blind": false,
       "img": "/static/pets/ot/pet-ba7f987a.webp",
-      "card_img": "",
+      "card_img": "/static/pets/cards/pet-ba7f987a.webp",
       "stages": [
         "https://otf-pub-cdn.ourteacher.cc/uploads/all-pets/%E9%BB%91%E7%86%8A1.png",
         "https://otf-pub-cdn.ourteacher.cc/uploads/all-pets/%E9%BB%91%E7%86%8A2.png",
