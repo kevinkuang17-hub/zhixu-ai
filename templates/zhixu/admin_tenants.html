@@ -50,7 +50,7 @@
               </select>
             </div>
             <div class="col-md-4"><label class="form-label small fw-bold">绑定默认权限模板</label>
-              <select name="template_id" id="crmTplSelect" class="form-select form-select-sm">
+              <select name="template_id" id="crmTplSelect" class="form-select form-select-sm" onchange="crmApplyTplModules(this.value, '#crmCreateMods')">
                 {% for t in perm_templates %}
                 <option value="{{ t.id }}">{{ t.name }}（{{ t.permissions|length }} 项权限）</option>
                 {% endfor %}
@@ -169,7 +169,7 @@
           </select>
         </div>
         <div class="col-md-2"><label class="small text-muted">绑定权限模板</label>
-          <select name="template_id" class="form-select form-select-sm">
+          <select name="template_id" class="form-select form-select-sm" onchange="crmApplyTplModules(this.value, this.closest('form'))">
             {% for t in perm_templates %}
             <option value="{{ t.id }}" {% if lic and lic.template_id == t.id %}selected{% endif %}>{{ t.name }}</option>
             {% endfor %}
@@ -227,6 +227,24 @@
 
 <script>
 const CRM_PLANS = {{ plan_presets|tojson }};
+const CRM_TPL_MODULES = {
+  builtin_admin: ['ai_apps','class_pets','teacher_workbench','grading','learning_lock','voice_assistant'],
+  builtin_school_admin: ['ai_apps','class_pets','teacher_workbench','grading','learning_lock','voice_assistant'],
+  builtin_teacher: ['ai_apps','class_pets','teacher_workbench','voice_assistant'],
+  builtin_homeroom: ['ai_apps','class_pets','learning_lock','voice_assistant'],
+  builtin_grading: ['grading','teacher_workbench'],
+  builtin_parent: ['class_pets','learning_lock','voice_assistant'],
+  builtin_student: ['class_pets','learning_lock','voice_assistant']
+};
+function crmApplyTplModules(tplId, scope) {
+  const mods = CRM_TPL_MODULES[tplId];
+  if (!mods) return;
+  const root = typeof scope === 'string' ? document.querySelector(scope) : scope;
+  if (!root) return;
+  root.querySelectorAll('input[name="modules"]').forEach(chk => {
+    chk.checked = mods.includes(chk.value);
+  });
+}
 function crmFmtFutureDate(days) {
   const d = new Date(Date.now() + Number(days || 365) * 86400 * 1000);
   const m = String(d.getMonth() + 1).padStart(2, '0');
