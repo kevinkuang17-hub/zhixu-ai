@@ -15,13 +15,14 @@
 .crm-badge.ok{background:#dcfce7;color:#15803d}
 .crm-badge.warn{background:#fef3c7;color:#b45309}
 .crm-badge.off{background:#fee2e2;color:#b91c1c}
+.crm-plan-hint{font-size:11.5px;color:#0f766e;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;padding:6px 10px;margin-bottom:10px}
 </style>
 
 <div class="crm-wrap">
   <div class="crm-head">
     <div>
       <h3>🏢 CRM 级租户授权与权限模板中心</h3>
-      <p>统一管理学校/机构租户套餐、授权模块、到期时间、人数配额、权限模板一键下发及开通邮件通知。</p>
+      <p>预设套餐自动匹配权限模板与配额 · 支持租户自定义域名、初始密码自动生成、运维免密巡检登入与全程中文明码审计日志。</p>
     </div>
     <div class="d-flex gap-2 flex-wrap">
       <a class="btn btn-success btn-sm rounded-pill px-3 fw-bold" href="{{ url_for('admin_tenants_export_csv') }}">📥 导出租户 CSV 报表</a>
@@ -36,46 +37,47 @@
     <div class="col-lg-7">
       <div class="crm-card h-100">
         <h5>➕ 开通新租户 / 学校授权</h5>
-        <form method="post">
+        <form method="post" id="crmCreateForm">
           <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
           <input type="hidden" name="action" value="create_tenant">
           <div class="row g-2 mb-2">
-            <div class="col-md-5"><label class="form-label small fw-bold">租户 / 学校名称 *</label><input name="name" class="form-control form-control-sm" required placeholder="例如：阳光实验小学"></div>
-            <div class="col-md-3"><label class="form-label small fw-bold">授权套餐</label>
-              <select name="plan_name" class="form-select form-select-sm">
-                <option value="标准校园版">标准校园版</option>
-                <option value="旗舰全功能版">旗舰全功能版</option>
-                <option value="班主任专享版">班主任专享版</option>
-                <option value="试用体验版">试用体验版</option>
+            <div class="col-md-4"><label class="form-label small fw-bold">租户 / 学校名称 *</label><input name="name" class="form-control form-control-sm" required placeholder="例如：阳光实验小学"></div>
+            <div class="col-md-4"><label class="form-label small fw-bold">授权套餐（自动匹配模板）</label>
+              <select name="plan_name" id="crmPlanSelect" class="form-select form-select-sm" onchange="crmApplyPlanPreset(this.value)">
+                {% for p in plan_presets %}
+                <option value="{{ p.name }}">{{ p.name }}（{{ p.max_teachers }}师/{{ p.max_students }}生）</option>
+                {% endfor %}
               </select>
             </div>
             <div class="col-md-4"><label class="form-label small fw-bold">绑定默认权限模板</label>
-              <select name="template_id" class="form-select form-select-sm">
+              <select name="template_id" id="crmTplSelect" class="form-select form-select-sm">
                 {% for t in perm_templates %}
                 <option value="{{ t.id }}">{{ t.name }}（{{ t.permissions|length }} 项权限）</option>
                 {% endfor %}
               </select>
             </div>
           </div>
+          <div class="crm-plan-hint" id="crmPlanHint">✨ 已根据所选套餐自动匹配默认权限模板、师生配额、到期时间与授权模块（均可按需微调）。</div>
           <div class="row g-2 mb-2">
-            <div class="col-md-3"><label class="form-label small fw-bold">教师上限</label><input type="number" name="max_teachers" value="50" class="form-control form-control-sm"></div>
-            <div class="col-md-3"><label class="form-label small fw-bold">学生上限</label><input type="number" name="max_students" value="1000" class="form-control form-control-sm"></div>
-            <div class="col-md-3"><label class="form-label small fw-bold">到期日期</label><input type="date" name="expire_at" class="form-control form-control-sm"></div>
+            <div class="col-md-3"><label class="form-label small fw-bold">教师上限</label><input type="number" name="max_teachers" id="crmMaxTeachers" value="50" class="form-control form-control-sm"></div>
+            <div class="col-md-3"><label class="form-label small fw-bold">学生上限</label><input type="number" name="max_students" id="crmMaxStudents" value="1000" class="form-control form-control-sm"></div>
+            <div class="col-md-3"><label class="form-label small fw-bold">到期日期</label><input type="date" name="expire_at" id="crmExpireAt" class="form-control form-control-sm"></div>
             <div class="col-md-3"><label class="form-label small fw-bold">联系人</label><input name="contact_name" class="form-control form-control-sm" placeholder="张主任"></div>
           </div>
           <div class="row g-2 mb-2">
-            <div class="col-md-6"><label class="form-label small fw-bold">负责人通知邮箱</label><input type="email" name="contact_email" class="form-control form-control-sm" placeholder="admin@school.edu.cn"></div>
-            <div class="col-md-6"><label class="form-label small fw-bold">备注</label><input name="notes" class="form-control form-control-sm" placeholder="合同号 / 开通说明"></div>
+            <div class="col-md-4"><label class="form-label small fw-bold">自定义专属域名</label><input name="custom_domain" class="form-control form-control-sm" placeholder="例如：sunshine.aikstar.com"></div>
+            <div class="col-md-4"><label class="form-label small fw-bold">负责人通知邮箱</label><input type="email" name="contact_email" class="form-control form-control-sm" placeholder="admin@school.edu.cn"></div>
+            <div class="col-md-4"><label class="form-label small fw-bold">合同号 / 开通说明</label><input name="notes" class="form-control form-control-sm" placeholder="合同号 / 开通说明（记入明码日志）"></div>
           </div>
           <div class="mb-2">
             <div class="small fw-bold mb-1">授权开通模块</div>
-            <div class="crm-mods">
+            <div class="crm-mods" id="crmCreateMods">
               {% for mk, mv in module_catalog %}
               <label class="crm-mod-chk"><input type="checkbox" name="modules" value="{{ mk }}" checked> {{ mv }}</label>
               {% endfor %}
             </div>
           </div>
-          <div class="d-flex justify-content-between align-items-center mt-3">
+          <div class="d-flex justify-content-between align-items-center mt-3 flex-wrap gap-2">
             <label class="small fw-bold text-primary"><input type="checkbox" name="send_mail" value="1" checked> 开通后自动发送「租户开通通知邮件」</label>
             <button type="submit" class="btn btn-primary btn-sm rounded-pill px-4 fw-bold">立即开通租户</button>
           </div>
@@ -91,22 +93,32 @@
           <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
           <input type="hidden" name="action" value="send_account_mail">
           <div class="mb-2">
-            <label class="form-label small fw-bold">选择系统账号</label>
-            <select name="user_id" class="form-select form-select-sm" required>
+            <label class="form-label small fw-bold">选择已有系统账号（默认）</label>
+            <select name="user_id" id="crmUserSelect" class="form-select form-select-sm" onchange="crmSyncSelectedUserEmail()">
               {% for u in users_list %}
-              <option value="{{ u.id }}">{{ u.username }}（{{ u.role }}{% if u.email %} · {{ u.email }}{% endif %}）</option>
+              <option value="{{ u.id }}" data-email="{{ u.email or '' }}">{{ u.username }}（{{ u.role }}{% if u.email %} · {{ u.email }}{% endif %}）</option>
               {% endfor %}
             </select>
           </div>
           <div class="mb-2">
+            <label class="form-label small fw-bold">或手动填写账号名（可选，不存在将自动新建）</label>
+            <input name="custom_username" class="form-control form-control-sm" placeholder="留空则使用上方所选账号；填写则优先按此账号开通">
+          </div>
+          <div class="mb-2">
             <label class="form-label small fw-bold">收件邮箱（留空则用账号已绑邮箱）</label>
-            <input type="email" name="to_email" class="form-control form-control-sm" placeholder="teacher@example.com">
+            <input type="email" name="to_email" id="crmToEmail" class="form-control form-control-sm" placeholder="teacher@example.com">
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-bold d-flex justify-content-between align-items-center">
+              <span>初始密码（已自动生成）</span>
+              <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none fw-bold" onclick="crmGenPwd()">⚡ 重新随机生成</button>
+            </label>
+            <input name="init_password" id="crmInitPwd" class="form-control form-control-sm fw-bold" value="{{ auto_init_pwd }}" required>
           </div>
           <div class="mb-3">
-            <label class="form-label small fw-bold">邮件内展示的初始密码提示</label>
-            <input name="init_password" class="form-control form-control-sm" placeholder="例如：Zx123456（或留空提示使用已设密码）">
+            <label class="small text-secondary fw-semibold"><input type="checkbox" name="reset_pwd" value="1" checked> 发送时同步将此初始密码写入该账号登录密码</label>
           </div>
-          <button type="submit" class="btn btn-success btn-sm rounded-pill px-4 fw-bold">📤 发送账号开通邮件</button>
+          <button type="submit" class="btn btn-success btn-sm rounded-pill px-4 fw-bold w-100">📤 发送账号开通邮件</button>
         </form>
       </div>
     </div>
@@ -130,33 +142,44 @@
           <strong class="fs-6">{{ s.name }}</strong>
           <span class="badge bg-secondary ms-1">{{ s.code }}</span>
           <span class="crm-badge {{ 'ok' if s.status == 'active' else 'off' }} ms-1">{{ '运行中' if s.status == 'active' else '已暂停' }}</span>
+          {% if r.custom_domain %}
+          <a class="badge rounded-pill text-bg-info text-decoration-none ms-1" href="https://{{ r.custom_domain }}" target="_blank" rel="noopener">🌐 {{ r.custom_domain }}</a>
+          {% endif %}
           <span class="small text-muted ms-2">教师 {{ r.teacher_cnt }} / {{ lic.max_teachers if lic else 50 }} · 学生 {{ r.student_cnt }} / {{ lic.max_students if lic else 1000 }}</span>
         </div>
-        <div class="d-flex align-items-center gap-2">
+        <div class="d-flex align-items-center gap-2 flex-wrap">
           <select name="status" class="form-select form-select-sm" style="width:auto">
             <option value="active" {% if not lic or lic.status=='active' %}selected{% endif %}>启用</option>
             <option value="suspended" {% if lic and lic.status=='suspended' %}selected{% endif %}>暂停授权</option>
             <option value="expired" {% if lic and lic.status=='expired' %}selected{% endif %}>已到期</option>
           </select>
           <button type="submit" class="btn btn-primary btn-sm rounded-pill px-3 fw-bold">保存授权</button>
+          <button type="submit" formaction="{{ url_for('admin_tenant_ops_login', school_id=s.id) }}" class="btn btn-dark btn-sm rounded-pill px-3 fw-bold" onclick="return confirm('确认以【运维免密巡检】身份免密登入租户「{{ s.name|e }}」？本次操作将写入明码审计日志。')">🔑 运维免密登入</button>
           {% if lic and lic.contact_email %}
-          <button type="submit" formaction="{{ url_for('admin_tenant_remind_renewal', school_id=s.id) }}" class="btn btn-outline-warning btn-sm rounded-pill px-3 fw-bold">⏰ 发送续费提醒</button>
+          <button type="submit" formaction="{{ url_for('admin_tenant_remind_renewal', school_id=s.id) }}" class="btn btn-outline-warning btn-sm rounded-pill px-3 fw-bold">⏰ 续费提醒</button>
           {% endif %}
         </div>
       </div>
       <div class="row g-2 mb-2">
-        <div class="col-md-2"><label class="small text-muted">套餐</label><input name="plan_name" value="{{ lic.plan_name if lic else '标准校园版' }}" class="form-control form-control-sm"></div>
-        <div class="col-md-3"><label class="small text-muted">绑定权限模板</label>
+        <div class="col-md-2"><label class="small text-muted">授权套餐</label>
+          <select name="plan_name" class="form-select form-select-sm" onchange="crmRowPlanChange(this)">
+            {% for p in plan_presets %}
+            <option value="{{ p.name }}" {% if (lic and lic.plan_name == p.name) or (not lic and loop.first) %}selected{% endif %}>{{ p.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-2"><label class="small text-muted">绑定权限模板</label>
           <select name="template_id" class="form-select form-select-sm">
             {% for t in perm_templates %}
             <option value="{{ t.id }}" {% if lic and lic.template_id == t.id %}selected{% endif %}>{{ t.name }}</option>
             {% endfor %}
           </select>
         </div>
+        <div class="col-md-2"><label class="small text-muted">自定义域名</label><input name="custom_domain" value="{{ r.custom_domain }}" placeholder="school.aikstar.com" class="form-control form-control-sm"></div>
         <div class="col-md-2"><label class="small text-muted">到期日期</label><input type="date" name="expire_at" value="{{ lic.expire_at.strftime('%Y-%m-%d') if lic and lic.expire_at else '' }}" class="form-control form-control-sm"></div>
         <div class="col-md-1"><label class="small text-muted">教师上限</label><input type="number" name="max_teachers" value="{{ lic.max_teachers if lic else 50 }}" class="form-control form-control-sm"></div>
         <div class="col-md-1"><label class="small text-muted">学生上限</label><input type="number" name="max_students" value="{{ lic.max_students if lic else 1000 }}" class="form-control form-control-sm"></div>
-        <div class="col-md-3"><label class="small text-muted">联系人 / 邮箱</label><input name="contact_email" value="{{ lic.contact_email if lic else '' }}" placeholder="通知邮箱" class="form-control form-control-sm"></div>
+        <div class="col-md-2"><label class="small text-muted">通知邮箱</label><input name="contact_email" value="{{ lic.contact_email if lic else '' }}" placeholder="通知邮箱" class="form-control form-control-sm"></div>
         <input type="hidden" name="contact_name" value="{{ lic.contact_name if lic else '' }}">
         <input type="hidden" name="notes" value="{{ lic.notes if lic else '' }}">
       </div>
@@ -172,5 +195,87 @@
     </form>
     {% endfor %}
   </div>
+
+  <!-- 明码操作审计日志 -->
+  <div class="crm-card">
+    <h5>📜 租户授权与运维操作明码日志（最近 {{ ops_logs|length }} 条）</h5>
+    {% if not ops_logs %}
+      <div class="text-center text-muted py-3 small">暂无操作记录；开通租户、变更域名、发送开通邮件或运维免密登入后，将在此以中文明码完整记录。</div>
+    {% else %}
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0 small">
+          <thead class="table-light">
+            <tr><th style="width:148px">操作时间</th><th style="width:90px">操作人</th><th style="width:125px">操作类型</th><th style="width:130px">目标租户/账号</th><th>中文明码说明</th><th style="width:110px">来源 IP</th></tr>
+          </thead>
+          <tbody>
+            {% for lg in ops_logs %}
+            <tr>
+              <td class="text-secondary text-nowrap">{{ lg.time }}</td>
+              <td class="fw-bold">{{ lg.operator }}</td>
+              <td><span class="badge rounded-pill {{ 'text-bg-warning' if '运维' in lg.action else 'text-bg-primary' }}">{{ lg.action }}</span></td>
+              <td class="fw-semibold">{{ lg.tenant }}</td>
+              <td style="line-height:1.6">{{ lg.plaintext }}</td>
+              <td class="text-secondary">{{ lg.ip or '—' }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+  </div>
 </div>
+
+<script>
+const CRM_PLANS = {{ plan_presets|tojson }};
+function crmFmtFutureDate(days) {
+  const d = new Date(Date.now() + Number(days || 365) * 86400 * 1000);
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${d.getFullYear()}-${m}-${day}`;
+}
+function crmApplyPlanPreset(planName) {
+  const p = CRM_PLANS.find(x => x.name === planName) || CRM_PLANS[0];
+  if (!p) return;
+  const tplSel = document.getElementById('crmTplSelect');
+  if (tplSel && Array.from(tplSel.options).some(o => o.value === p.template_id)) {
+    tplSel.value = p.template_id;
+  }
+  const mt = document.getElementById('crmMaxTeachers'); if (mt) mt.value = p.max_teachers;
+  const ms = document.getElementById('crmMaxStudents'); if (ms) ms.value = p.max_students;
+  const ex = document.getElementById('crmExpireAt'); if (ex) ex.value = crmFmtFutureDate(p.days);
+  const hint = document.getElementById('crmPlanHint');
+  if (hint) hint.textContent = `✨【${p.name}】${p.desc} · 已自动匹配默认权限模板、${p.max_teachers} 教师 / ${p.max_students} 学生配额与 ${p.days} 天授权期`;
+  document.querySelectorAll('#crmCreateMods input[type="checkbox"]').forEach(chk => {
+    chk.checked = (p.modules || []).includes(chk.value);
+  });
+}
+function crmRowPlanChange(sel) {
+  const form = sel.closest('form');
+  const p = CRM_PLANS.find(x => x.name === sel.value);
+  if (!form || !p) return;
+  const tpl = form.querySelector('select[name="template_id"]');
+  if (tpl && Array.from(tpl.options).some(o => o.value === p.template_id)) tpl.value = p.template_id;
+  const mt = form.querySelector('input[name="max_teachers"]'); if (mt) mt.value = p.max_teachers;
+  const ms = form.querySelector('input[name="max_students"]'); if (ms) ms.value = p.max_students;
+  form.querySelectorAll('input[name="modules"]').forEach(chk => {
+    chk.checked = (p.modules || []).includes(chk.value);
+  });
+}
+function crmGenPwd() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+  let out = 'Zx';
+  for (let i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
+  const inp = document.getElementById('crmInitPwd');
+  if (inp) inp.value = out;
+}
+function crmSyncSelectedUserEmail() {
+  const sel = document.getElementById('crmUserSelect');
+  const inp = document.getElementById('crmToEmail');
+  if (!sel || !inp) return;
+  const em = sel.selectedOptions[0]?.dataset?.email || '';
+  if (em && !inp.value) inp.placeholder = '默认使用：' + em;
+}
+crmApplyPlanPreset(document.getElementById('crmPlanSelect')?.value || '标准校园版');
+crmSyncSelectedUserEmail();
+</script>
 {% endblock %}

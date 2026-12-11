@@ -20537,7 +20537,108 @@ def _send_raw_html_email(to_email, subject, body_html, code='system_report', ope
 
 def _all_perm_templates():
     import lq_sys as _sys
-    return list(getattr(_sys, 'BUILTIN_PERM_TEMPLATES', [])) + list(_sys._load_custom_perm_templates())
+    builtin = list(getattr(_sys, '_BUILTIN_PERM_TEMPLATES', None) or getattr(_sys, 'BUILTIN_PERM_TEMPLATES', []) or [])
+    return builtin + list(_sys._load_custom_perm_templates())
+
+
+_TENANT_PLAN_PRESETS = [
+    {
+        'name': '标准校园版',
+        'template_id': 'builtin_teacher',
+        'max_teachers': 50,
+        'max_students': 1000,
+        'days': 365,
+        'modules': ['ai_apps', 'class_pets', 'teacher_workbench', 'ai_assistant'],
+        'desc': '适合中小学常规教学与班级宠物养成管理',
+    },
+    {
+        'name': '旗舰全功能版',
+        'template_id': 'builtin_school_admin',
+        'max_teachers': 200,
+        'max_students': 5000,
+        'days': 365,
+        'modules': ['ai_apps', 'class_pets', 'teacher_workbench', 'grading', 'lockquiz', 'ai_assistant'],
+        'desc': '全校级全模块授权，含智能阅卷与电脑锁屏管控',
+    },
+    {
+        'name': '班主任专享版',
+        'template_id': 'builtin_homeroom',
+        'max_teachers': 20,
+        'max_students': 300,
+        'days': 365,
+        'modules': ['ai_apps', 'class_pets', 'ai_assistant'],
+        'desc': '聚焦班级宠物积分、家校协同与 AI 教学应用',
+    },
+    {
+        'name': '集团多校区版',
+        'template_id': 'builtin_school_admin',
+        'max_teachers': 500,
+        'max_students': 15000,
+        'days': 730,
+        'modules': ['ai_apps', 'class_pets', 'teacher_workbench', 'grading', 'lockquiz', 'ai_assistant'],
+        'desc': '适合教育集团/多校区统一配额与专属独立域名',
+    },
+    {
+        'name': '试用体验版',
+        'template_id': 'builtin_homeroom',
+        'max_teachers': 10,
+        'max_students': 100,
+        'days': 30,
+        'modules': ['ai_apps', 'class_pets'],
+        'desc': '30 天快速体验版，开通即用',
+    },
+]
+
+
+def _load_tenant_domains():
+    try:
+        d = json.loads(get_setting('tenant_custom_domains_v1', '') or '{}')
+        return d if isinstance(d, dict) else {}
+    except Exception:
+        return {}
+
+
+def _save_tenant_domain(school_id, domain_val):
+    doms = _load_tenant_domains()
+    clean = re.sub(r'^https?://', '', (domain_val or '').strip(), flags=re.I).strip('/').split('/')[0][:120]
+    if clean:
+        doms[str(school_id)] = clean
+    else:
+        doms.pop(str(school_id), None)
+    set_setting('tenant_custom_domains_v1', json.dumps(doms, ensure_ascii=False))
+    return clean
+
+
+def _append_tenant_plain_log(action_label, tenant_name, plaintext, operator_name=''):
+    try:
+        rows = json.loads(get_setting('tenant_ops_logs_v1', '') or '[]')
+        if not isinstance(rows, list):
+            rows = []
+    except Exception:
+        rows = []
+    rows.insert(0, {
+        'time': get_local_now().strftime('%Y-%m-%d %H:%M:%S'),
+        'operator': operator_name or getattr(current_user, 'username', 'admin'),
+        'action': action_label,
+        'tenant': tenant_name or '全站系统',
+        'plaintext': plaintext,
+        'ip': (request.headers.get('X-Forwarded-For') or request.remote_addr or '').split(',')[0].strip()[:48],
+    })
+    set_setting('tenant_ops_logs_v1', json.dumps(rows[:120], ensure_ascii=False))
+
+
+def _load_tenant_plain_logs():
+    try:
+        rows = json.loads(get_setting('tenant_ops_logs_v1', '') or '[]')
+        return rows if isinstance(rows, list) else []
+    except Exception:
+        return []
+
+
+def _gen_strong_init_password():
+    import secrets as _sec
+    alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789'
+    return 'Zx' + ''.join(_sec.choice(alphabet) for _ in range(6))
 
 
 @app.route('/admin/tenants', methods=['GET', 'POST'])
@@ -20548,6 +20649,7 @@ def admin_tenant_center():
     _ensure_default_email_templates()
     templates_list = _all_perm_templates()
     tpl_map = {t['id']: t for t in templates_list}
+    plan_map = {p['name']: p for p in _TENANT_PLAN_PRESETS}
     mod_name_map = dict(_TENANT_MODULE_CATALOG)
 
     if request.method == 'POST':
@@ -20555,12 +20657,13 @@ def admin_tenant_center():
         if act == 'create_tenant':
             name = (request.form.get('name') or '').strip()[:120]
             plan_name = (request.form.get('plan_name') or '标准校园版').strip()[:60]
-            template_id = (request.form.get('template_id') or 'builtin_homeroom').strip()[:64]
+            preset = plan_map.get(plan_name) or _TENANT_PLAN_PRESETS[0]
+            template_id = (request.form.get('template_id') or preset['template_id']).strip()[:64]
             modules = [m for m in request.form.getlist('modules') if m in mod_name_map]
             if not modules:
-                modules = [k for k, _ in _TENANT_MODULE_CATALOG]
-            max_teachers = max(1, min(5000, int(request.form.get('max_teachers') or 50)))
-            max_students = max(1, min(100000, int(request.form.get('max_students') or 1000)))
+                modules = list(preset['modules'])
+            max_teachers = max(1, min(5000, int(request.form.get('max_teachers') or preset['max_teachers'])))
+            max_students = max(1, min(100000, int(request.form.get('max_students') or preset['max_students'])))
             expire_str = (request.form.get('expire_at') or '').strip()
             expire_dt = None
             if expire_str:
@@ -20568,6 +20671,9 @@ def admin_tenant_center():
                     expire_dt = datetime.strptime(expire_str[:10], '%Y-%m-%d')
                 except ValueError:
                     expire_dt = None
+            else:
+                expire_dt = get_local_now() + timedelta(days=int(preset.get('days', 365)))
+            custom_domain = (request.form.get('custom_domain') or '').strip()
             contact_name = (request.form.get('contact_name') or '').strip()[:80]
             contact_email = (request.form.get('contact_email') or '').strip()[:160]
             notes = (request.form.get('notes') or '').strip()[:500]
@@ -20590,14 +20696,26 @@ def admin_tenant_center():
                 status='active', notes=notes,
             )
             db.session.add(lic)
+            saved_dom = _save_tenant_domain(school.id, custom_domain)
+            tpl_nm = (tpl_map.get(template_id) or {}).get('name') or template_id
+            exp_txt = expire_dt.strftime('%Y-%m-%d') if expire_dt else '长期有效'
+            mods_txt = '、'.join(mod_name_map.get(m, m) for m in modules)
+            _append_tenant_plain_log(
+                '开通新租户',
+                name,
+                f'管理员 {current_user.username} 开通租户「{name}」（编码 {code}），授权套餐【{plan_name}】，'
+                f'自动绑定权限模板【{tpl_nm}】，配额：教师 {max_teachers} 人 / 学生 {max_students} 人，'
+                f'到期日：{exp_txt}，自定义域名：{saved_dom or "未设置"}，开通模块：{mods_txt}'
+                + (f'，备注：{notes}' if notes else ''),
+            )
             db.session.commit()
             msg = f'租户「{name}」已创建（编码 {code}）'
             if send_mail and contact_email:
                 ok, emsg = _send_template_email('tenant_opened', contact_email, {
                     'tenant_name': name,
                     'plan_name': plan_name,
-                    'expire_at': expire_dt.strftime('%Y-%m-%d') if expire_dt else '长期有效',
-                    'modules': '、'.join(mod_name_map.get(m, m) for m in modules),
+                    'expire_at': exp_txt,
+                    'modules': mods_txt,
                     'contact_name': contact_name or '负责人',
                 }, operator_id=current_user.id)
                 msg += ('，通知邮件已发送' if ok else f'，但邮件发送失败：{emsg}')
@@ -20625,6 +20743,7 @@ def admin_tenant_center():
             lic.contact_name = (request.form.get('contact_name') or '').strip()[:80]
             lic.contact_email = (request.form.get('contact_email') or '').strip()[:160]
             lic.notes = (request.form.get('notes') or '').strip()[:500]
+            saved_dom = _save_tenant_domain(school.id, request.form.get('custom_domain') or '')
             expire_str = (request.form.get('expire_at') or '').strip()
             if expire_str:
                 try:
@@ -20644,6 +20763,17 @@ def admin_tenant_center():
                     if m.user and m.user.role != 'admin':
                         m.user.permissions = perms_csv
                         applied_cnt += 1
+            tpl_nm = (tpl_map.get(lic.template_id) or {}).get('name') or lic.template_id
+            exp_txt = lic.expire_at.strftime('%Y-%m-%d') if lic.expire_at else '长期有效'
+            st_zh = {'active': '启用', 'suspended': '暂停授权', 'expired': '已到期'}.get(lic.status, lic.status)
+            _append_tenant_plain_log(
+                '修改租户授权',
+                school.name,
+                f'管理员 {current_user.username} 更新租户「{school.name}」授权：状态【{st_zh}】，套餐【{lic.plan_name}】，'
+                f'绑定模板【{tpl_nm}】，自定义域名：{saved_dom or "未设置"}，到期日：{exp_txt}，'
+                f'配额：教师 {lic.max_teachers} / 学生 {lic.max_students}'
+                + (f'，已同步权限至 {applied_cnt} 名成员' if applied_cnt else ''),
+            )
             db.session.commit()
 
             msg = f'租户「{school.name}」授权已保存'
@@ -20653,7 +20783,7 @@ def admin_tenant_center():
                 ok, emsg = _send_template_email('tenant_updated', lic.contact_email, {
                     'tenant_name': school.name,
                     'plan_name': lic.plan_name,
-                    'expire_at': lic.expire_at.strftime('%Y-%m-%d') if lic.expire_at else '长期有效',
+                    'expire_at': exp_txt,
                     'modules': '、'.join(mod_name_map.get(m, m) for m in modules),
                     'contact_name': lic.contact_name or '负责人',
                 }, operator_id=current_user.id)
@@ -20663,27 +20793,61 @@ def admin_tenant_center():
 
         if act == 'send_account_mail':
             uid = int(request.form.get('user_id') or 0)
-            to_email = (request.form.get('to_email') or '').strip()
-            init_pwd = (request.form.get('init_password') or '请使用已设置的登录密码').strip()
-            u = User.query.get(uid)
+            custom_uname = (request.form.get('custom_username') or '').strip()[:64]
+            to_email = (request.form.get('to_email') or '').strip()[:160]
+            init_pwd = (request.form.get('init_password') or '').strip()[:64] or _gen_strong_init_password()
+            reset_pwd = request.form.get('reset_pwd') == '1'
+            u = None
+            created_new = False
+            if custom_uname:
+                u = User.query.filter_by(username=custom_uname).first()
+                if not u:
+                    u = User(
+                        username=custom_uname,
+                        role='user',
+                        email=to_email or '',
+                        active=True,
+                        permissions=','.join((tpl_map.get('builtin_teacher') or {}).get('permissions') or []),
+                    )
+                    u.set_password(init_pwd)
+                    db.session.add(u)
+                    db.session.flush()
+                    created_new = True
+            if u is None and uid:
+                u = User.query.get(uid)
             if not u:
-                flash('账号不存在', 'danger')
+                flash('请选择系统账号或填写要开通的新账号名', 'warning')
                 return redirect(url_for('admin_tenant_center'))
+            if reset_pwd and not created_new:
+                u.set_password(init_pwd)
             if to_email and not u.email:
                 u.email = to_email
-                db.session.commit()
             target_email = to_email or u.email
+            _append_tenant_plain_log(
+                '发送开通账号邮件',
+                u.username,
+                f'管理员 {current_user.username} 为账号「{u.username}」{"（新自动创建账号）" if created_new else ""}发送开通通知邮件至 {target_email or "未填邮箱"}，'
+                f'{"已同步重置登录初始密码" if (reset_pwd or created_new) else "仅附带初始密码提示"}',
+            )
+            db.session.commit()
+            if not target_email:
+                flash(f'账号「{u.username}」已就绪（初始密码：{init_pwd}），但未填写收件邮箱未发邮件', 'warning')
+                return redirect(url_for('admin_tenant_center'))
             ok, emsg = _send_template_email('account_opened', target_email, {
                 'username': u.username,
                 'password': init_pwd,
                 'role_name': u.role,
             }, operator_id=current_user.id)
-            flash('开通账号邮件已发送至 ' + target_email if ok else '发送失败：' + emsg, 'success' if ok else 'danger')
+            flash(
+                (f'账号「{u.username}」开通邮件已发送至 {target_email}（初始密码：{init_pwd}）' if ok else '发送失败：' + emsg),
+                'success' if ok else 'danger',
+            )
             return redirect(url_for('admin_tenant_center'))
 
     schools = ZhixuSchool.query.order_by(ZhixuSchool.id.desc()).limit(200).all()
     school_ids = [s.id for s in schools]
     lic_map = {l.school_id: l for l in ZhixuTenantLicense.query.filter(ZhixuTenantLicense.school_id.in_(school_ids)).all()} if school_ids else {}
+    dom_map = _load_tenant_domains()
     teacher_cnt_map = dict(
         db.session.query(ZhixuSchoolMembership.school_id, db.func.count(ZhixuSchoolMembership.id))
         .filter(ZhixuSchoolMembership.school_id.in_(school_ids), ZhixuSchoolMembership.status == 'active')
@@ -20703,6 +20867,7 @@ def admin_tenant_center():
             mods = [k for k, _ in _TENANT_MODULE_CATALOG]
         tenant_rows.append({
             'school': s, 'lic': lic, 'modules': mods,
+            'custom_domain': dom_map.get(str(s.id), ''),
             'teacher_cnt': int(teacher_cnt_map.get(s.id, 0)),
             'student_cnt': int(student_cnt_map.get(s.id, 0)),
         })
@@ -20712,10 +20877,87 @@ def admin_tenant_center():
         'zhixu/admin_tenants.html',
         tenant_rows=tenant_rows,
         module_catalog=_TENANT_MODULE_CATALOG,
+        plan_presets=_TENANT_PLAN_PRESETS,
         perm_templates=templates_list,
         users_list=users_list,
+        auto_init_pwd=_gen_strong_init_password(),
+        ops_logs=_load_tenant_plain_logs()[:30],
         smtp_ready=bool((get_setting('smtp_host', '') or '').strip()),
     )
+
+
+@app.route('/admin/tenants/<int:school_id>/ops-login', methods=['POST'])
+@login_required
+def admin_tenant_ops_login(school_id):
+    """超级管理员运维免密码巡检登入指定租户工作空间（全程中文明码留痕，随时一键退回超管）"""
+    if getattr(current_user, 'role', '') != 'admin':
+        abort(403)
+    school = ZhixuSchool.query.get_or_404(school_id)
+    reason = (request.form.get('ops_reason') or '日常运维巡检与故障排查').strip()[:200]
+    lic = ZhixuTenantLicense.query.filter_by(school_id=school.id).first()
+    # 优先登入该租户的校管/教师账号；若尚无成员则自动创建租户专属运维校管账号
+    mem = ZhixuSchoolMembership.query.filter_by(school_id=school.id, status='active').order_by(ZhixuSchoolMembership.id.asc()).first()
+    target_user = mem.user if (mem and mem.user) else None
+    if not target_user:
+        ops_uname = ('ops_' + re.sub(r'[^a-zA-Z0-9]', '', school.code or str(school.id))).lower()[:32]
+        target_user = User.query.filter_by(username=ops_uname).first()
+        if not target_user:
+            tpl_map = {t['id']: t for t in _all_perm_templates()}
+            tpl = tpl_map.get(lic.template_id if lic else 'builtin_school_admin') or tpl_map.get('builtin_school_admin') or {}
+            target_user = User(
+                username=ops_uname,
+                role='user',
+                active=True,
+                permissions=','.join(tpl.get('permissions') or []),
+            )
+            target_user.set_password(_gen_strong_init_password() + 'Ops!')
+            db.session.add(target_user)
+            db.session.flush()
+        db.session.add(ZhixuSchoolMembership(school_id=school.id, user_id=target_user.id, role='school_admin', status='active'))
+        db.session.flush()
+
+    orig_id = current_user.id
+    orig_name = current_user.username
+    _append_tenant_plain_log(
+        '运维免密登入租户',
+        school.name,
+        f'超级管理员 {orig_name} 以【运维免密巡检】身份登入租户「{school.name}」（编码 {school.code}），'
+        f'接管账号：{target_user.username}，巡检原因：{reason}',
+        operator_name=orig_name,
+    )
+    db.session.commit()
+
+    session['_ops_impersonator_id'] = orig_id
+    session['_ops_impersonator_name'] = orig_name
+    session['_ops_tenant_name'] = school.name
+    session['_ops_target_user'] = target_user.username
+    login_user(target_user)
+    flash(f'已进入租户「{school.name}」运维免密巡检模式（当前身份：{target_user.username}），点击顶部横幅可随时返回超管后台。', 'info')
+    return redirect(url_for('app_portal'))
+
+
+@app.route('/admin/ops-exit', methods=['POST', 'GET'])
+@login_required
+def admin_tenant_ops_exit():
+    orig_id = session.pop('_ops_impersonator_id', None)
+    orig_name = session.pop('_ops_impersonator_name', '')
+    t_name = session.pop('_ops_tenant_name', '')
+    t_user = session.pop('_ops_target_user', '')
+    if not orig_id:
+        return redirect(url_for('app_portal'))
+    orig_admin = User.query.get(int(orig_id))
+    if orig_admin and orig_admin.role == 'admin':
+        login_user(orig_admin)
+        _append_tenant_plain_log(
+            '退出运维免密巡检',
+            t_name,
+            f'超级管理员 {orig_admin.username} 已退出租户「{t_name}」（原接管账号：{t_user}）的运维免密巡检模式，安全恢复超管身份',
+            operator_name=orig_admin.username,
+        )
+        db.session.commit()
+        flash(f'已安全退出租户「{t_name}」巡检模式，恢复超级管理员身份。', 'success')
+        return redirect(url_for('admin_tenant_center'))
+    return redirect(url_for('app_portal'))
 
 
 @app.route('/admin/email-templates', methods=['GET', 'POST'])

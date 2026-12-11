@@ -155,6 +155,12 @@
       </div>
     </div>
     <div class="content">
+      {% if session.get('_ops_impersonator_id') %}
+      <div class="alert alert-warning py-2 px-3 small mb-2 d-flex align-items-center justify-content-between flex-wrap gap-2 rounded-3 border-warning" style="background:linear-gradient(90deg,#fef3c7,#fffbeb)">
+        <span>🛡 <strong>运维免密巡检模式</strong> · 当前租户：<strong>{{ session.get('_ops_tenant_name') or '目标租户' }}</strong>（接管账号：<code>{{ session.get('_ops_target_user') or current_user.username }}</code>，原超管：{{ session.get('_ops_impersonator_name') }} · 操作全程明码留痕）</span>
+        <a class="btn btn-sm btn-dark rounded-pill px-3 fw-bold" href="{{ url_for('admin_tenant_ops_exit') }}">↩ 一键退出并返回超管后台</a>
+      </div>
+      {% endif %}
       {% if lq_cred_warn %}<div class="alert alert-{{ lq_cred_warn[0] }} py-2 small mb-2">🔑 {{ lq_cred_warn[1] }}</div>{% endif %}
 {% with messages = get_flashed_messages(with_categories=true) %}
 {% if messages %}
