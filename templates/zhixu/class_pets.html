@@ -134,7 +134,8 @@
 .ot-dress-center{position:relative;padding:16px 20px 18px;background:linear-gradient(180deg,#fffbf2 0%,#fdf4e3 100%);display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}
 .ot-dress-right{padding:16px;border-left:1px solid #f1eadf;background:#fff;display:flex;flex-direction:column}
 .ot-dress-stage{position:relative;flex:1;min-height:330px;display:flex;align-items:center;justify-content:center;overflow:hidden}
-.ot-dress-pet-img{max-height:290px;max-width:340px;object-fit:contain;mix-blend-mode:multiply;position:relative;z-index:3;transition:transform .35s ease,filter .35s ease}
+.ot-dress-pet-img{max-height:310px;max-width:360px;object-fit:contain;mix-blend-mode:multiply;position:relative;z-index:3;transition:transform .32s cubic-bezier(.22,1,.36,1),filter .35s ease;cursor:zoom-in}
+.ot-dress-pet-img.is-zoomed{transform:scale(1.44) !important;cursor:zoom-out;z-index:5}
 .ot-dress-pet-img.fx-bath{animation:otBathWiggle .55s ease-in-out infinite;filter:drop-shadow(0 0 18px rgba(56,189,248,.65)) brightness(1.06)}
 .ot-dress-pet-img.fx-feed{animation:otFeedBounce .45s ease-in-out infinite}
 .ot-dress-pet-img.fx-pet{animation:otPetPurr .6s ease-in-out infinite;filter:drop-shadow(0 0 18px rgba(244,114,182,.55))}
@@ -2485,9 +2486,8 @@
           <div id="dressHouseBg" style="position:absolute;bottom:18px;left:22px;font-size:56px;opacity:.9;z-index:2;filter:drop-shadow(0 6px 12px rgba(0,0,0,.12))"></div>
           <div id="dressCarBg" style="position:absolute;bottom:18px;right:22px;font-size:50px;opacity:.92;z-index:2;filter:drop-shadow(0 6px 12px rgba(0,0,0,.12))"></div>
           <span id="dressPreviewAcc" style="position:absolute;top:24px;right:24%;font-size:44px;z-index:4;filter:drop-shadow(0 4px 8px rgba(0,0,0,.18))"></span>
-          <div id="dressFrameRing" style="position:relative;z-index:3;padding:12px;border-radius:32px;transition:.2s;cursor:zoom-in" title="点击放大高清欣赏宠物" onclick="cpgOpenPetZoomLightbox()">
+          <div id="dressFrameRing" style="position:relative;z-index:3;padding:12px;border-radius:32px;transition:.2s;cursor:pointer" title="点击宠物放大 / 再次点击还原" onclick="cpgToggleDressPetZoom()">
             <img id="dressPreviewImg" class="ot-dress-pet-img" src="" alt="">
-            <div style="position:absolute;bottom:2px;left:50%;transform:translateX(-50%);background:rgba(15,23,42,.58);color:#fff;font-size:10.5px;font-weight:700;padding:2px 9px;border-radius:999px;pointer-events:none">🔍 点击放大</div>
           </div>
           <span id="dressPreviewAura" style="position:absolute;bottom:48px;right:22%;font-size:32px;z-index:4"></span>
           <div class="ot-fx-layer" id="otDressFxLayer"></div>
@@ -5041,34 +5041,10 @@ function cpgPreviewDressStage(n) {
   document.querySelectorAll('#otDressStageRail .ot-stage-node').forEach((b, idx) => b.classList.toggle('viewing', idx + 1 === n));
 }
 
-let cpgZoomScale = 1;
-function cpgOpenPetZoomLightbox() {
+function cpgToggleDressPetZoom() {
   const imgEl = document.getElementById('dressPreviewImg');
-  if (!imgEl || !imgEl.src) return;
-  const old = document.getElementById('otPetZoomBackdrop');
-  if (old) old.remove();
-  cpgZoomScale = 1.25;
-  const petName = document.getElementById('dressLeftPetName')?.textContent || '守护宠物';
-  const lvTxt = document.getElementById('dressLeftLv')?.textContent || 'Lv.1';
-  const bd = document.createElement('div');
-  bd.id = 'otPetZoomBackdrop';
-  bd.className = 'ot-zoom-backdrop';
-  bd.onclick = (e) => { if (e.target === bd) bd.remove(); };
-  bd.innerHTML = `<div class="d-flex align-items-center gap-2 mb-3">
-      <span class="badge rounded-pill px-3 py-2 fw-bold" style="background:linear-gradient(90deg,#f59e0b,#f97316);font-size:14px">✨ ${petName} · ${lvTxt} 高清大图</span>
-      <button type="button" class="btn btn-sm btn-light rounded-pill px-3 fw-bold" onclick="event.stopPropagation();cpgStepPetZoom(0.25)">🔍 放大</button>
-      <button type="button" class="btn btn-sm btn-light rounded-pill px-3 fw-bold" onclick="event.stopPropagation();cpgStepPetZoom(-0.25)">🔎 缩小</button>
-      <button type="button" class="btn btn-sm btn-outline-light rounded-pill px-3 fw-bold" onclick="event.stopPropagation();document.getElementById('otPetZoomBackdrop')?.remove()">✕ 关闭</button>
-    </div>
-    <div class="ot-zoom-stage" onclick="event.stopPropagation()">
-      <img id="otPetZoomImg" src="${imgEl.src}" alt="${petName}" style="transform:scale(${cpgZoomScale})">
-    </div>`;
-  document.body.appendChild(bd);
-}
-function cpgStepPetZoom(delta) {
-  cpgZoomScale = Math.max(0.75, Math.min(2.25, cpgZoomScale + delta));
-  const z = document.getElementById('otPetZoomImg');
-  if (z) z.style.transform = `scale(${cpgZoomScale})`;
+  if (!imgEl) return;
+  imgEl.classList.toggle('is-zoomed');
 }
 
 let cpgSeatZoomVal = 1;
@@ -5159,7 +5135,8 @@ function cpgOpenDressRoom(sid, stuName, petName, imgUrl, initialMode) {
   document.getElementById('dressLeftThumb').src = imgUrl;
   document.getElementById('dressLeftPetName').textContent = petName;
   document.getElementById('dressLeftLv').textContent = 'Lv.' + (stuMeta.lv || 1);
-  document.getElementById('dressPreviewImg').src = imgUrl;
+  const pvImg = document.getElementById('dressPreviewImg');
+  if (pvImg) { pvImg.src = imgUrl; pvImg.classList.remove('is-zoomed'); }
   cpgDressAcc = cur.accessory || '';
   cpgDressAura = cur.aura || '';
   cpgDressHouse = cur.house || '';
