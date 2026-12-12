@@ -1084,7 +1084,7 @@ def _bedrock_models(base, key):
 
 
 # ← CRM app.py:60502
-AI_LIGHT_SOURCES = {'digital_staff_plan', 'digital_staff_actions', 'ticket_classify', 'ai_memory', 'lqpet_chat',   # 宠物聊天：一句话，不要推理模型
+AI_LIGHT_SOURCES = {'digital_staff_plan', 'digital_staff_actions', 'ticket_classify', 'ai_memory', 'lqpet_chat', 'zhixu_voice_assistant',   # 宠物/小豆实时语音对话：优先走快模型，拒绝长思考卡顿
                     'digital_staff_sop_compile', 'digital_staff_sop_compile_retry',
                     'digital_staff_wizard',      # 一句话建岗：只要 JSON，走轻量档
                     'web_decide',
@@ -21703,7 +21703,7 @@ def zhixu_ai_assistant_chat():
 
     recent = ZhixuVoiceChatMessage.query.filter_by(
         owner_id=owner_id, mode=mode
-    ).order_by(ZhixuVoiceChatMessage.id.desc()).limit(10).all()
+    ).order_by(ZhixuVoiceChatMessage.id.desc()).limit(6).all()
     recent.reverse()
     messages = [{'role': m.role, 'content': m.content} for m in recent]
     messages.append({'role': 'user', 'content': text[:3000]})
@@ -21711,7 +21711,7 @@ def zhixu_ai_assistant_chat():
     ok, reply = _ai_call(
         messages,
         system=system_map[mode],
-        max_tokens=1200,
+        max_tokens=550,
         source='zhixu_voice_assistant',
         user_input=text[:200],
     )
@@ -21731,6 +21731,167 @@ def zhixu_ai_assistant_chat():
     db.session.add(ZhixuVoiceChatMessage(owner_id=owner_id, mode=mode, role='assistant', content=reply, created_at=now))
     db.session.commit()
     return jsonify({'ok': True, 'reply': reply, 'time': now.strftime('%H:%M')})
+
+
+@app.route('/api/zhixu/ai-assistant/chat-stream', methods=['POST'])
+def zhixu_ai_assistant_chat_stream():
+    """豆包级低延迟流式对话接口（SSE 逐字输出，首字 <1s，配合前端分句并行语音播报）。"""
+    from flask import Response as _FlaskResponse, stream_with_context
+    owner_id, dev, rc, err = _resolve_assistant_actor()
+    if err:
+        return jsonify({'ok': False, 'error': err[0]}), err[1]
+    data = request.get_json(silent=True) or {}
+    mode = str(data.get('mode') or 'homework').strip()
+    if (dev and rc.get('xiaodou_homework_only')) or mode not in ('homework', 'chat', 'teacher'):
+        mode = 'homework'
+    text = str(data.get('message') or '').strip()
+    if not text:
+        return jsonify({'ok': False, 'error': '请输入内容或点击麦克风说话'}), 400
+
+    system_map = {
+        'homework': (
+            '你是「知序小豆」，一位温柔耐心、反应敏捷的中小学 AI 作业辅导伙伴（豆包语音风格）。'
+            '当孩子问作业题时，先用一句简短鼓励开场，再分 2~3 个清晰小步讲解思路，引导孩子算出答案。'
+            '回答精炼口语化（控制在 180 字以内），适合直接语音朗读，不要使用复杂 Markdown 表格。'
+        ),
+        'chat': (
+            '你是「知序小豆」，孩子的暖心 AI 聊天好朋友（豆包语音风格）。'
+            '语气活泼自然、充满正能量，回答简短生动（控制在 120 字以内），适合直接语音对话。'
+        ),
+        'teacher': (
+            '你是「知序小豆」AI 语音办公助手，服务教师与家长。回答高效精炼、条理清晰、适合语音播报。'
+        ),
+    }
+    sys_prompt = system_map[mode]
+    recent = ZhixuVoiceChatMessage.query.filter_by(
+        owner_id=owner_id, mode=mode
+    ).order_by(ZhixuVoiceChatMessage.id.desc()).limit(6).all()
+    recent.reverse()
+    hist_msgs = [{'role': m.role, 'content': m.content} for m in recent]
+    hist_msgs.append({'role': 'user', 'content': text[:3000]})
+
+    # 优先走轻量快模型；若未配主大模型但配了阿里百炼 Key，自动用 qwen-turbo 流式响应
+    _lp, _lm = _ai_light_cfg()
+    cfg = _ai_resolve_cfg(provider=_lp or None, model=_lm or None, source='zhixu_voice_assistant')
+    if not cfg:
+        _ds_key = (get_setting('dashscope_api_key', '') or '').strip()
+        if _ds_key:
+            cfg = {
+                'prov_key': 'dashscope',
+                'prov': {'fmt': 'openai', 'needs_proxy': False},
+                'base': 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+                'model': 'qwen-turbo',
+                'key': _ds_key,
+            }
+
+    def _sse(obj):
+        return 'data: ' + json.dumps(obj, ensure_ascii=False) + '\n\n'
+
+    def _generate():
+        full_reply = ''
+        used_stream = False
+        if cfg and (cfg.get('prov') or {}).get('fmt', 'openai') == 'openai' and cfg.get('key') and cfg.get('base'):
+            try:
+                import requests as _req_s
+                base = str(cfg['base']).rstrip('/')
+                url = base if base.endswith('/chat/completions') else (base + '/chat/completions')
+                payload = {
+                    'model': cfg['model'],
+                    'messages': [{'role': 'system', 'content': sys_prompt}] + hist_msgs,
+                    'max_tokens': 520,
+                    'temperature': 0.7,
+                    'stream': True,
+                }
+                # 阿里百炼 Qwen3 系列关闭深度思考以实现 0.4s 级首字响应
+                if 'qwen3' in str(cfg['model']).lower():
+                    payload['enable_thinking'] = False
+                headers = {
+                    'Authorization': 'Bearer ' + cfg['key'],
+                    'Content-Type': 'application/json',
+                    'Accept': 'text/event-stream',
+                }
+                proxies = None
+                if (cfg.get('prov') or {}).get('needs_proxy'):
+                    _px = (get_setting('ai_proxy_url', '') or '').strip()
+                    if _px:
+                        proxies = {'http': _px, 'https': _px}
+                with _req_s.post(url, json=payload, headers=headers, stream=True, timeout=(8, 45), proxies=proxies) as resp:
+                    if resp.status_code == 200:
+                        used_stream = True
+                        in_think = False
+                        buf_out = []
+                        for raw_line in resp.iter_lines(decode_unicode=False):
+                            if not raw_line:
+                                continue
+                            try:
+                                line = raw_line.decode('utf-8', 'ignore').strip()
+                            except Exception:
+                                continue
+                            if not line.startswith('data:'):
+                                continue
+                            chunk_str = line[5:].strip()
+                            if chunk_str == '[DONE]':
+                                break
+                            try:
+                                obj = json.loads(chunk_str)
+                                delta = ((obj.get('choices') or [{}])[0].get('delta') or {}).get('content') or ''
+                            except Exception:
+                                delta = ''
+                            if not delta:
+                                continue
+                            if '<think' in delta:
+                                in_think = True
+                                delta = delta.split('<think')[0]
+                            if in_think:
+                                if '</think>' in delta or '</thinking>' in delta:
+                                    in_think = False
+                                    delta = re.sub(r'^.*?</think(?:ing)?>', '', delta, flags=re.S | re.I)
+                                else:
+                                    continue
+                            if delta:
+                                buf_out.append(delta)
+                                yield _sse({'delta': delta})
+                        full_reply = ''.join(buf_out).strip()
+            except Exception as ex:
+                app.logger.warning('zhixu_ai_assistant_chat_stream direct stream fallback: %s', ex)
+
+        if not used_stream or not full_reply:
+            ok, reply = _ai_call(
+                hist_msgs,
+                system=sys_prompt,
+                max_tokens=520,
+                source='zhixu_voice_assistant',
+                user_input=text[:200],
+            )
+            if not ok:
+                err_s = str(reply or '')
+                if any(k in err_s for k in ('未配置', '没有配置', 'API Key', 'api_key', '未设置')):
+                    full_reply = (
+                        f'我听到啦！你说的是：「{text[:80]}」。\n\n'
+                        '现在系统还没有配置在线大模型 API Key，管理员在「系统设置 → AI 设置」填好 API Key 后，'
+                        '我就能像豆包一样毫秒级实时陪你语音聊天、讲作业题啦！'
+                    )
+                else:
+                    yield _sse({'error': err_s or '对话暂时不可用'})
+                    return
+            else:
+                full_reply = str(reply or '').strip()
+            if full_reply:
+                yield _sse({'delta': full_reply})
+
+        now = get_local_now()
+        try:
+            db.session.add(ZhixuVoiceChatMessage(owner_id=owner_id, mode=mode, role='user', content=text[:3000], created_at=now))
+            db.session.add(ZhixuVoiceChatMessage(owner_id=owner_id, mode=mode, role='assistant', content=full_reply, created_at=now))
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+        yield _sse({'done': True, 'time': now.strftime('%H:%M')})
+
+    resp = _FlaskResponse(stream_with_context(_generate()), mimetype='text/event-stream; charset=utf-8')
+    resp.headers['Cache-Control'] = 'no-cache, no-transform'
+    resp.headers['X-Accel-Buffering'] = 'no'
+    return resp
 
 
 @app.route('/api/zhixu/ai-assistant/clear', methods=['POST'])
@@ -21798,7 +21959,7 @@ def zhixu_ai_assistant_tts():
 
         async def _synth():
             comm = edge_tts.Communicate(clean_text, voice=voice_name, rate=rate_str, pitch=pitch_str)
-            await comm.save(fpath)
+            await asyncio.wait_for(comm.save(fpath), timeout=5.5)
 
         loop = asyncio.new_event_loop()
         try:
@@ -21806,19 +21967,20 @@ def zhixu_ai_assistant_tts():
         finally:
             loop.close()
         if os.path.isfile(fpath) and os.path.getsize(fpath) > 256:
-            try:
-                files = sorted(
-                    (os.path.join(_TTS_CACHE_DIR, f) for f in os.listdir(_TTS_CACHE_DIR) if f.endswith('.mp3')),
-                    key=os.path.getmtime,
-                    reverse=True,
-                )
-                for old_f in files[200:]:
-                    try:
-                        os.remove(old_f)
-                    except OSError:
-                        pass
-            except Exception:
-                pass
+            if (int(cache_key[:2], 16) % 24) == 0:
+                try:
+                    files = sorted(
+                        (os.path.join(_TTS_CACHE_DIR, f) for f in os.listdir(_TTS_CACHE_DIR) if f.endswith('.mp3')),
+                        key=os.path.getmtime,
+                        reverse=True,
+                    )
+                    for old_f in files[240:]:
+                        try:
+                            os.remove(old_f)
+                        except OSError:
+                            pass
+                except Exception:
+                    pass
             return jsonify({'ok': True, 'audio_url': f'/static/avatars/tts_cache/{fname}', 'voice': voice_name, 'gender': gender, 'cached': False})
     except Exception as ex:
         try:

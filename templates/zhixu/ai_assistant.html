@@ -7,12 +7,12 @@
 @media(max-width:940px){.db-shell{grid-template-columns:1fr;height:auto}}
 
 /* Left Full-Height Real-Human Video Stage (zero canvas slicing, zero photo tilt!) */
-.db-stage{position:relative;display:flex;flex-direction:column;height:100%;min-height:580px;background:#0f172a;border-right:1px solid #f0e9df;overflow:hidden}
+.db-stage{position:relative;display:flex;flex-direction:column;height:100%;min-height:580px;background:#0f172a;border-right:1px solid #f0e9df;overflow:hidden;contain:layout style paint}
 .db-video-card{position:relative;flex:1;width:100%;height:100%;overflow:hidden;background:radial-gradient(circle at 50% 38%,#eef6ff,#fef3e7 70%,#ede9fe)}
 .db-stage.is-speaking .db-video-card{box-shadow:inset 0 0 0 4px rgba(59,130,246,.65)}
 .db-stage.mood-listening .db-video-card{box-shadow:inset 0 0 0 4px rgba(16,185,129,.7)}
 
-.db-base-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 15%;z-index:1;transition:transform 1.2s ease-in-out}
+.db-base-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 15%;z-index:1;transition:transform .9s ease-out;will-change:transform;transform:translateZ(0)}
 .db-stage.is-speaking .db-base-photo{transform:scale(1.03)}
 .db-stage.mood-happy .db-base-photo{animation:dbLensZoom 5.6s ease-in-out infinite}
 .db-stage.is-dancing .db-video-card{box-shadow:inset 0 0 0 4px rgba(245,158,11,.85),inset 0 0 48px rgba(236,72,153,.35)}
@@ -31,12 +31,12 @@
 
 /* Top Floating Controls */
 .db-stage-top{position:absolute;top:12px;left:12px;right:12px;z-index:8;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
-.db-live-badge{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;background:rgba(15,23,42,.58);backdrop-filter:blur(8px);color:#fff;font-size:12px;font-weight:700}
+.db-live-badge{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;background:rgba(15,23,42,.74);color:#fff;font-size:12px;font-weight:700}
 .db-live-dot{width:8px;height:8px;border-radius:50%;background:#34d399;box-shadow:0 0 8px #34d399}
 .db-stage.is-speaking .db-live-dot{background:#60a5fa;box-shadow:0 0 10px #60a5fa;animation:dbDotBlink .7s infinite}
 @keyframes dbDotBlink{0%,100%{opacity:1}50%{opacity:.35}}
 .db-top-btns{display:flex;gap:6px;align-items:center}
-.db-pill-glass{border:1px solid rgba(255,255,255,.35);background:rgba(15,23,42,.56);backdrop-filter:blur(8px);color:#fff;padding:5px 11px;border-radius:999px;font-size:12px;font-weight:700;cursor:pointer;transition:all .15s}
+.db-pill-glass{border:1px solid rgba(255,255,255,.32);background:rgba(15,23,42,.72);color:#fff;padding:5px 11px;border-radius:999px;font-size:12px;font-weight:700;cursor:pointer;transition:background .15s}
 .db-pill-glass:hover{background:rgba(37,99,235,.88)}
 .db-pill-glass.active{background:rgba(16,185,129,.88);border-color:#6ee7b7}
 
@@ -263,10 +263,103 @@ let dbCallMode = false, dbRec = null, dbListening = false, dbVoices = [];
 let dbPollTimer = null;
 let dbAudioEl = null;
 let dbDanceTimer = null;
+let dbStreamAbort = null;
+let dbVoiceQueue = [];
+let dbVoicePlaying = false;
+let dbVoiceGen = 0;
+let dbVoiceDoneCb = null;
 
 function dbStopAudio(){
+  dbVoiceGen++;
+  dbVoiceQueue = [];
+  dbVoicePlaying = false;
+  dbVoiceDoneCb = null;
   try{ if(dbAudioEl){ dbAudioEl.pause(); dbAudioEl.currentTime = 0; } }catch(e){}
   try{ if('speechSynthesis' in window) window.speechSynthesis.cancel(); }catch(e){}
+}
+
+function dbAbortStream(){
+  if(dbStreamAbort){
+    try{ dbStreamAbort.abort(); }catch(_){}
+    dbStreamAbort = null;
+  }
+  dbStopAudio();
+  const btn = document.getElementById('dbSendBtn');
+  if(btn){ btn.disabled = false; btn.textContent = '发送'; btn.onclick = () => dbSend(); }
+  dbSetStageState('explain', '😊 真人数字人在线', false);
+}
+
+function dbFetchTtsQuick(sentence, timeoutMs){
+  const clean = String(sentence || '').replace(/[*#`>_~\[\]]/g, '').trim().slice(0, 220);
+  if(!clean) return Promise.resolve(null);
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs || 2400);
+  return fetch('/api/zhixu/ai-assistant/tts', {
+    method: 'POST',
+    signal: ctrl.signal,
+    headers: {'Content-Type':'application/json', 'X-CSRFToken': dbCsrf(), ...(DB_DEVICE_TOKEN ? {'X-Device-Key': DB_DEVICE_TOKEN} : {})},
+    body: JSON.stringify({
+      text: clean,
+      avatar_key: dbCurrentAvatar.key || dbCurrentAvatar.id,
+      device_token: DB_DEVICE_TOKEN
+    })
+  }).then(r => r.json()).then(d => (d && d.ok && d.audio_url) ? d.audio_url : null).catch(() => null)
+    .finally(() => clearTimeout(timer));
+}
+
+function dbEnqueueSentence(sentence){
+  const clean = String(sentence || '').replace(/[*#`>_~\[\]]/g, '').trim();
+  if(!clean) return;
+  const gen = dbVoiceGen;
+  // 立即并行预取该句神经语音，播放前一句时下一句已经合成完毕实现零停顿衔接
+  const item = { text: clean, promise: dbFetchTtsQuick(clean, 2400), gen };
+  dbVoiceQueue.push(item);
+  if(!dbVoicePlaying) dbDrainVoiceQueue(gen);
+}
+
+async function dbDrainVoiceQueue(gen){
+  if(dbVoicePlaying) return;
+  dbVoicePlaying = true;
+  if(dbCurrentAvatar.kind === 'human') dbPlayLocalSlot('talk', true);
+  while(dbVoiceQueue.length && gen === dbVoiceGen){
+    const item = dbVoiceQueue.shift();
+    if(!item || item.gen !== dbVoiceGen) break;
+    dbSetStageState('explain', '🎙 实时语音讲解中', true);
+    document.getElementById('dbCaption').textContent = item.text.slice(0, 90);
+    const url = await item.promise;
+    if(gen !== dbVoiceGen) break;
+    if(url){
+      await new Promise((resolve) => {
+        if(gen !== dbVoiceGen) return resolve();
+        if(!dbAudioEl) dbAudioEl = new Audio();
+        dbAudioEl.src = url;
+        let settled = false;
+        const finish = () => { if(!settled){ settled = true; resolve(); } };
+        dbAudioEl.onended = finish;
+        dbAudioEl.onerror = () => {
+          if(gen !== dbVoiceGen) return finish();
+          dbSpeakBrowser(item.text, finish);
+        };
+        dbAudioEl.play().catch(() => {
+          if(gen !== dbVoiceGen) return finish();
+          dbSpeakBrowser(item.text, finish);
+        });
+      });
+    }else{
+      await new Promise((resolve) => {
+        if(gen !== dbVoiceGen) return resolve();
+        dbSpeakBrowser(item.text, resolve);
+      });
+    }
+  }
+  dbVoicePlaying = false;
+  if(gen === dbVoiceGen && !dbVoiceQueue.length){
+    if(dbCurrentAvatar.kind === 'human' && !dbPlayLocalSlot('idle', true)) dbStopRealVideo();
+    dbSetStageState('explain', '😊 真人数字人在线', false);
+    const cb = dbVoiceDoneCb;
+    dbVoiceDoneCb = null;
+    if(cb) cb();
+  }
 }
 
 function dbPlayDanceJingle(){
@@ -624,27 +717,19 @@ async function dbSpeakNeural(text, onEnd){
 }
 
 async function dbSpeak(text, onEnd){
-  const clean = String(text || '').replace(/[*#`>_~]/g, '');
+  const clean = String(text || '').replace(/[*#`>_~\[\]]/g, '').trim();
+  if(!clean){ if(onEnd) onEnd(); return; }
+  dbStopAudio();
   document.getElementById('dbCaption').textContent = clean.slice(0, 90);
   const isPraise = /答对|完全正确|太棒|真厉害|满分|恭喜|好极了/.test(clean);
   if(isPraise) dbSpawnConfetti();
-  if(dbCurrentAvatar.kind === 'human'){
-    // 1. 优先播放本地 MP4（待机/说话手势/全身跳舞，零延迟真24fps秒播）
-    const localSlot = isPraise ? 'dance' : 'talk';
-    if(dbPlayLocalSlot(localSlot, true)){
-      dbSpeakNeural(clean, () => {
-        if(!dbPlayLocalSlot('idle', true)) dbStopRealVideo();
-        if(onEnd) onEnd();
-      });
-      return;
-    }
-    // 2. 若已开启真人视频且配置百炼 API，则生成并永久缓存真实 EMO 口型 / Wan2.1 全身跳舞 MP4
-    if(dbRealVideoOn){
-      const playedImmediately = await dbRequestRealVideo(isPraise ? 'dance' : 'speak', clean, onEnd);
-      if(playedImmediately) return;
-    }
+  // 按标点拆分成短句，第一句 0.3s 极速开口，同时后台并行预合成后续句子（零等待、绝不被云端视频阻塞）
+  const parts = clean.match(/[^。！？!?；;\n]+[。！？!?；;\n]?/g) || [clean];
+  dbVoiceDoneCb = onEnd || null;
+  for(const seg of parts){
+    const s = seg.trim();
+    if(s) dbEnqueueSentence(s);
   }
-  dbSpeakNeural(clean, onEnd);
 }
 
 function dbAppend(role, text, timeStr){
@@ -681,38 +766,136 @@ async function dbSend(overrideText){
   const inp = document.getElementById('dbInput');
   const text = (overrideText != null ? overrideText : inp.value).trim();
   if(!text) return;
+  dbAbortStream();
   inp.value = '';
   dbAppend('user', text);
-  const thinking = dbAppend('assistant', '思考中…');
-  dbSetStageState('thinking', '💭 正在思考解答…', false);
-  document.getElementById('dbCaption').textContent = '让我想一想怎么给你讲得最清楚…';
-  document.getElementById('dbSendBtn').disabled = true;
+  const thinking = dbAppend('assistant', '⚡ 连接中…');
+  const msgWrap = thinking.closest('.db-msg');
+  const timeSpan = msgWrap ? msgWrap.querySelector('.db-msg-tools span') : null;
+  const readBtn = msgWrap ? msgWrap.querySelector('.db-msg-tools button') : null;
+  dbSetStageState('thinking', '💭 极速思考中…', false);
+  document.getElementById('dbCaption').textContent = '马上为你解答…';
+
+  const sendBtn = document.getElementById('dbSendBtn');
+  sendBtn.disabled = false;
+  sendBtn.textContent = '⏹ 停止';
+  sendBtn.onclick = () => dbAbortStream();
+
+  const shouldSpeak = dbCallMode || document.getElementById('dbAutoSpeak').checked;
+  const ctrl = new AbortController();
+  dbStreamAbort = ctrl;
+  const tStart = performance.now();
+  let firstTokenMs = 0;
+  let fullText = '';
+  let spokenOffset = 0;
+  let streamFinished = false;
+  let scrollQueued = false;
+  const scheduleScroll = () => {
+    if(scrollQueued) return;
+    scrollQueued = true;
+    requestAnimationFrame(() => { scrollQueued = false; dbScroll(); });
+  };
+
+  if(shouldSpeak){
+    dbStopAudio();
+    dbVoiceDoneCb = () => {
+      if(streamFinished && dbCallMode) dbStartListen();
+    };
+  }
+
+  const flushSpeakableSentences = (forceAll) => {
+    if(!shouldSpeak) return;
+    const pending = fullText.slice(spokenOffset);
+    if(!pending) return;
+    if(forceAll){
+      const rem = pending.trim();
+      spokenOffset = fullText.length;
+      if(rem) dbEnqueueSentence(rem);
+      return;
+    }
+    const m = pending.match(/^([\s\S]*?[。！？!?；;\n])/);
+    if(m && m[1].trim().length >= 8){
+      const seg = m[1].trim();
+      spokenOffset += m[1].length;
+      dbEnqueueSentence(seg);
+    }
+  };
+
   try{
-    const resp = await fetch('/api/zhixu/ai-assistant/chat', {
+    const resp = await fetch('/api/zhixu/ai-assistant/chat-stream', {
       method: 'POST',
+      signal: ctrl.signal,
       headers: {'Content-Type':'application/json', 'X-CSRFToken': dbCsrf(), ...(DB_DEVICE_TOKEN ? {'X-Device-Key': DB_DEVICE_TOKEN} : {})},
       body: JSON.stringify({mode: DB_MODE, message: text, device_token: DB_DEVICE_TOKEN})
     });
-    const d = await resp.json();
-    if(!d.ok){
-      thinking.textContent = '⚠ ' + (d.error || '暂时无法回复');
+    if(!resp.ok || !resp.body){
+      const errJson = await resp.json().catch(() => ({}));
+      thinking.textContent = '⚠ ' + (errJson.error || ('服务暂不可用 (' + resp.status + ')'));
       dbSetStageState('explain', '😊 真人数字人在线', false);
       return;
     }
-    thinking.textContent = d.reply;
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder('utf-8');
+    let sseBuf = '';
+    while(true){
+      const { value, done } = await reader.read();
+      if(done) break;
+      sseBuf += decoder.decode(value, { stream: true });
+      const lines = sseBuf.split('\n');
+      sseBuf = lines.pop() || '';
+      for(const rawLine of lines){
+        const line = rawLine.trim();
+        if(!line.startsWith('data:')) continue;
+        let evt = null;
+        try{ evt = JSON.parse(line.slice(5).trim()); }catch(_){}
+        if(!evt) continue;
+        if(evt.error){
+          thinking.textContent = '⚠ ' + evt.error;
+          dbSetStageState('explain', '😊 真人数字人在线', false);
+          return;
+        }
+        if(evt.delta){
+          if(!firstTokenMs){
+            firstTokenMs = Math.max(100, Math.round(performance.now() - tStart));
+            if(timeSpan) timeSpan.textContent = '⚡ ' + (firstTokenMs / 1000).toFixed(1) + 's 首字';
+          }
+          fullText += evt.delta;
+          thinking.textContent = fullText + '▍';
+          document.getElementById('dbCaption').textContent = fullText.slice(-90);
+          scheduleScroll();
+          flushSpeakableSentences(false);
+        }
+        if(evt.done){
+          if(timeSpan && evt.time){
+            timeSpan.textContent = evt.time + (firstTokenMs ? (' · ⚡ ' + (firstTokenMs / 1000).toFixed(1) + 's') : '');
+          }
+        }
+      }
+    }
+    streamFinished = true;
+    thinking.textContent = fullText || '（未收到回复内容）';
+    if(readBtn) readBtn.onclick = () => dbSpeak(fullText);
+    if(/答对|完全正确|太棒|真厉害|满分|恭喜|好极了/.test(fullText)) dbSpawnConfetti();
     dbScroll();
-    const shouldSpeak = dbCallMode || document.getElementById('dbAutoSpeak').checked;
     if(shouldSpeak){
-      dbSpeak(d.reply, () => { if(dbCallMode) dbStartListen(); });
+      flushSpeakableSentences(true);
+      if(!dbVoicePlaying && !dbVoiceQueue.length && dbCallMode) dbStartListen();
     }else{
-      document.getElementById('dbCaption').textContent = d.reply.slice(0, 90);
+      document.getElementById('dbCaption').textContent = fullText.slice(0, 90);
       dbSetStageState('explain', '😊 真人数字人在线', false);
     }
   }catch(e){
+    if(e && e.name === 'AbortError'){
+      if(fullText) thinking.textContent = fullText;
+      return;
+    }
     thinking.textContent = '⚠ 网络异常，请稍后再试';
     dbSetStageState('explain', '😊 真人数字人在线', false);
   }finally{
-    document.getElementById('dbSendBtn').disabled = false;
+    if(dbStreamAbort === ctrl) dbStreamAbort = null;
+    sendBtn.disabled = false;
+    sendBtn.textContent = '发送';
+    sendBtn.onclick = () => dbSend();
   }
 }
 
