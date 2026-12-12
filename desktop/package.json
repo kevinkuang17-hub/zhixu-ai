@@ -3,7 +3,7 @@
   "version": "0.9.0",
   "description": "知序 AI 电脑学习助手",
   "main": "main.js",
-  "author": "知序 AI",
+  "author": "知序 AI <support@aikstar.com>",
   "license": "UNLICENSED",
   "scripts": {
     "start": "electron .",
@@ -91,6 +91,7 @@
       "category": "public.app-category.education"
     },
     "linux": {
+      "maintainer": "知序 AI <support@aikstar.com>",
       "target": [
         {
           "target": "AppImage",

@@ -706,7 +706,7 @@ function pushInPageUpdateOverlay() {
     }else if(s.phase==='error'){
       btnHtml='<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap">'
         +'<button type="button" onclick="location.hash=\\'#__zx_cmd=dismiss-update&t=\\'+Date.now()" style="border:0;border-radius:9px;padding:5px 11px;font-size:12px;background:rgba(255,255,255,.12);color:#cbd5e1;cursor:pointer">关闭</button>'
-        +'<a href="/downloads/windows" style="text-decoration:none;border-radius:9px;padding:5px 12px;font-size:12px;font-weight:700;background:#f59e0b;color:#0f172a">⬇ 直接下载安装包</a>'
+        +'<a href="'+(s.dlUrl||'/downloads/windows')+'" style="text-decoration:none;border-radius:9px;padding:5px 12px;font-size:12px;font-weight:700;background:#f59e0b;color:#0f172a">⬇ 直接下载安装包</a>'
         +'<button type="button" onclick="location.hash=\\'#__zx_cmd=check-update&t=\\'+Date.now()" style="border:0;border-radius:9px;padding:5px 12px;font-size:12px;font-weight:700;background:#2563eb;color:#fff;cursor:pointer">重试</button></div>';
     }
     el.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">'
@@ -893,18 +893,14 @@ function startLiveSyncWatcher() {
           }
         } else if (data.target && data.target.download_url && lastNotifiedNonWinVer !== String(data.version)) {
           lastNotifiedNonWinVer = String(data.version);
-          dialog.showMessageBox(win || undefined, {
-            type: 'info',
-            title: `${PRODUCT_NAME} 统一版本更新`,
-            message: `发现新版本 V${data.version}`,
-            detail: '全平台统一更新已发布，点击「前往下载」即可一键升级客户端。',
-            buttons: ['前往下载', '稍后'],
-            defaultId: 0,
-            cancelId: 1,
-            noLink: true
-          }).then((r) => {
-            if (r.response === 0) shell.openExternal(data.target.download_url);
-          }).catch(() => {});
+          inPageUpdState = {
+            phase: 'error', ver: String(data.version), pct: 100,
+            dlUrl: data.target.download_url,
+            title: `🚀 发现全平台统一新版 V${data.version}`,
+            desc: 'macOS / Linux 新版安装包已同步发布，点击下方「直接下载安装包」即可一键升级。',
+            leftMeta: '全端同步发布', rightMeta: plat.toUpperCase()
+          };
+          pushInPageUpdateOverlay();
         }
       }
     } catch (_) {
