@@ -46,7 +46,12 @@ def apply_brand(root=ROOT, name=None, build_number=None):
     nsis["shortcutName"] = product_name
     nsis["uninstallDisplayName"] = product_name
     package["description"] = f"{product_name} 家庭学习管理平台桌面客户端"
-    package["author"] = product_name
+    author_email = (config.get("supportEmail") or "support@aikstar.com").strip()
+    package["author"] = f"{product_name} <{author_email}>"
+    if not package.get("homepage"):
+        package["homepage"] = (config.get("homepage") or "https://portal.aikstar.com").strip()
+    linux_cfg = package.setdefault("build", {}).setdefault("linux", {})
+    linux_cfg["maintainer"] = f"{product_name} <{author_email}>"
     package["copyright"] = f"Copyright © 2026 {product_name}"
     write_json(package_path, package)
 
