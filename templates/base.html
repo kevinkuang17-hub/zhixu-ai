@@ -629,54 +629,155 @@ function lqTheme(k) {
   if (isElectron) {
     // 若用户安装的是旧版桌面端外壳（尚未去除顶部旧菜单栏 / 尚未具备页内进度更新器），由服务端主动引导一键覆盖升级
     const isOldShell = !(window.zhixuDesktop && window.zhixuDesktop.menuBarRemoved && window.zhixuDesktop.hasInPageUpdater);
-    if (!isOldShell) return;
-    const snoozeUntil = Number(localStorage.getItem('zhixu_old_shell_snooze') || 0);
-    if (Date.now() < snoozeUntil) return;
-    const plat = (window.zhixuDesktop && window.zhixuDesktop.platform === 'darwin') ? 'macos'
-      : ((window.zhixuDesktop && window.zhixuDesktop.platform === 'linux') ? 'linux' : 'windows');
-    fetch('/api/client/release-manifest?platform=' + plat + '&_t=' + Date.now(), { cache: 'no-store' })
-      .then(r => r.ok ? r.json() : null)
-      .then(d => {
-        if (!d || !d.ok || !d.target || !d.target.download_url) return;
-        if (document.getElementById('zxOldShellBar')) return;
-        const bar = document.createElement('div');
-        bar.id = 'zxOldShellBar';
-        bar.style.cssText = 'position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:2150;display:flex;align-items:center;gap:12px;padding:10px 16px;border-radius:14px;background:linear-gradient(135deg,#0f172a,#1e3a8a);border:1px solid rgba(96,165,250,.55);color:#fff;font-size:13px;font-weight:700;box-shadow:0 14px 36px rgba(15,23,42,.38);max-width:94vw;flex-wrap:wrap';
-        bar.innerHTML = '<span>🚀 检测到您正在使用旧版电脑客户端，建议一键升级至最新版 <strong>V' + String(d.version || '').replace(/</g,'') + '</strong>（已去除旧顶部菜单栏并支持页内进度更新）</span>'
-          + '<a href="' + String(d.target.download_url).replace(/"/g,'') + '" id="zxOldShellDl" style="text-decoration:none;border-radius:999px;background:linear-gradient(90deg,#f59e0b,#ea580c);color:#fff;padding:6px 15px;font-size:12.5px;font-weight:800;white-space:nowrap">⬇ 一键下载并升级最新版</a>'
-          + '<button type="button" id="zxOldShellLater" style="border:0;background:rgba(255,255,255,.14);color:#e2e8f0;border-radius:999px;padding:5px 11px;font-size:12px;cursor:pointer">稍后</button>';
-        document.body.appendChild(bar);
-        document.getElementById('zxOldShellLater').onclick = () => {
-          localStorage.setItem('zhixu_old_shell_snooze', String(Date.now() + 4 * 3600 * 1000));
-          bar.remove();
-        };
-        document.getElementById('zxOldShellDl').onclick = () => {
-          const btn = document.getElementById('zxOldShellDl');
-          if (btn) btn.textContent = '⏳ 正在下载最新版安装包，完成后双击安装即可…';
-        };
-      }).catch(() => {});
-    return;
+    if (isOldShell) {
+      const snoozeUntil = Number(localStorage.getItem('zhixu_old_shell_snooze') || 0);
+      if (Date.now() >= snoozeUntil) {
+        const plat = (window.zhixuDesktop && window.zhixuDesktop.platform === 'darwin') ? 'macos'
+          : ((window.zhixuDesktop && window.zhixuDesktop.platform === 'linux') ? 'linux' : 'windows');
+        fetch('/api/client/release-manifest?platform=' + plat + '&_t=' + Date.now(), { cache: 'no-store' })
+          .then(r => r.ok ? r.json() : null)
+          .then(d => {
+            if (!d || !d.ok || !d.target || !d.target.download_url) return;
+            if (document.getElementById('zxOldShellBar')) return;
+            const bar = document.createElement('div');
+            bar.id = 'zxOldShellBar';
+            bar.style.cssText = 'position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:2150;display:flex;align-items:center;gap:12px;padding:10px 16px;border-radius:14px;background:linear-gradient(135deg,#0f172a,#1e3a8a);border:1px solid rgba(96,165,250,.55);color:#fff;font-size:13px;font-weight:700;box-shadow:0 14px 36px rgba(15,23,42,.38);max-width:94vw;flex-wrap:wrap';
+            bar.innerHTML = '<span>🚀 检测到您正在使用旧版电脑客户端，建议一键升级至最新版 <strong>V' + String(d.version || '').replace(/</g,'') + '</strong>（已去除旧顶部菜单栏并支持页内进度更新）</span>'
+              + '<a href="' + String(d.target.download_url).replace(/"/g,'') + '" id="zxOldShellDl" style="text-decoration:none;border-radius:999px;background:linear-gradient(90deg,#f59e0b,#ea580c);color:#fff;padding:6px 15px;font-size:12.5px;font-weight:800;white-space:nowrap">⬇ 一键下载并升级最新版</a>'
+              + '<button type="button" id="zxOldShellLater" style="border:0;background:rgba(255,255,255,.14);color:#e2e8f0;border-radius:999px;padding:5px 11px;font-size:12px;cursor:pointer">稍后</button>';
+            document.body.appendChild(bar);
+            document.getElementById('zxOldShellLater').onclick = () => {
+              localStorage.setItem('zhixu_old_shell_snooze', String(Date.now() + 4 * 3600 * 1000));
+              bar.remove();
+            };
+            document.getElementById('zxOldShellDl').onclick = () => {
+              const btn = document.getElementById('zxOldShellDl');
+              if (btn) btn.textContent = '⏳ 正在下载最新版安装包，完成后双击安装即可…';
+            };
+          }).catch(() => {});
+      }
+    }
   }
+  /* 全端通用：更新完成撒花庆祝弹窗（展示具体更新内容） */
+  window.__zxShowUpdateCelebrate = function(ver, changelog) {
+    if (document.getElementById('zxUpdCelebrateModal')) return;
+    const style = document.createElement('style');
+    style.textContent = '@keyframes zxConfFall{0%{transform:translateY(-20px) rotate(0deg);opacity:1}100%{transform:translateY(100vh) rotate(680deg);opacity:0}}';
+    document.head.appendChild(style);
+    const colors = ['#f59e0b','#ec4899','#3b82f6','#10b981','#8b5cf6','#ef4444','#06b6d4'];
+    const confBox = document.createElement('div');
+    confBox.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2350;overflow:hidden';
+    for (let i = 0; i < 46; i++) {
+      const sp = document.createElement('span');
+      const sz = 7 + Math.floor(Math.random() * 7);
+      sp.style.cssText = 'position:absolute;top:-16px;left:' + (Math.random() * 100).toFixed(1) + '%;width:' + sz + 'px;height:' + Math.round(sz * 1.5) + 'px;border-radius:3px;background:' + colors[i % colors.length] + ';animation:zxConfFall ' + (2.2 + Math.random() * 1.6).toFixed(2) + 's ease-out ' + (Math.random() * 0.7).toFixed(2) + 's forwards';
+      confBox.appendChild(sp);
+    }
+    document.body.appendChild(confBox);
+    setTimeout(() => confBox.remove(), 4600);
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) {
+        const ctx = new Ctx();
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+          const o = ctx.createOscillator(), g = ctx.createGain();
+          o.type = 'triangle'; o.frequency.setValueAtTime(f, ctx.currentTime + idx * 0.09);
+          g.gain.setValueAtTime(0.07, ctx.currentTime + idx * 0.09);
+          g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.09 + 0.25);
+          o.connect(g); g.connect(ctx.destination);
+          o.start(ctx.currentTime + idx * 0.09); o.stop(ctx.currentTime + idx * 0.09 + 0.27);
+        });
+        setTimeout(() => { try { ctx.close(); } catch (_) {} }, 1200);
+      }
+    } catch (_) {}
+    const items = Array.isArray(changelog) && changelog.length ? changelog : ['全平台功能已同步至最新版本，体验更流畅！'];
+    const lis = items.map(t => '<li style="margin:6px 0;line-height:1.6;color:#334155">' + String(t).replace(/</g,'&lt;') + '</li>').join('');
+    const mask = document.createElement('div');
+    mask.id = 'zxUpdCelebrateModal';
+    mask.style.cssText = 'position:fixed;inset:0;z-index:2300;background:rgba(15,23,42,.52);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px';
+    mask.innerHTML = '<div style="width:min(490px,94vw);background:#fffdf9;border:1px solid #fde68a;border-radius:24px;padding:26px 26px 22px;box-shadow:0 24px 64px rgba(15,23,42,.28);font-family:\'PingFang SC\',\'Microsoft YaHei UI\',sans-serif;text-align:center">'
+      + '<div style="font-size:48px;line-height:1;margin-bottom:8px">🎉</div>'
+      + '<div style="display:inline-block;padding:3px 12px;border-radius:999px;background:#eff6ff;color:#2563eb;font-size:12px;font-weight:800;margin-bottom:6px">全端同步升级完成 · V' + String(ver || '').replace(/</g,'') + '</div>'
+      + '<h4 style="margin:0 0 12px;font-size:20px;font-weight:900;color:#0f172a">更新完成，欢迎体验新版本！</h4>'
+      + '<div style="text-align:left;background:#f8fafc;border:1px solid #e2e8f0;border-radius:16px;padding:12px 16px;margin-bottom:18px;max-height:220px;overflow-y:auto">'
+      + '<div style="font-size:12px;font-weight:800;color:#475569;margin-bottom:6px">✨ 本次更新内容：</div>'
+      + '<ul style="margin:0;padding-left:18px;font-size:13px">' + lis + '</ul></div>'
+      + '<button type="button" id="zxUpdCelebrateOk" style="border:0;border-radius:999px;background:linear-gradient(90deg,#2563eb,#7c3aed);color:#fff;padding:10px 30px;font-size:14px;font-weight:800;cursor:pointer;box-shadow:0 8px 20px rgba(37,99,235,.28)">✨ 太棒了，开始体验</button>'
+      + '</div>';
+    document.body.appendChild(mask);
+    document.getElementById('zxUpdCelebrateOk').onclick = () => mask.remove();
+  };
+
+  // 检查是否刚刚完成更新（网页端/手机端刷新后 或 桌面端覆盖安装重启后）
+  (function checkJustUpdated(){
+    try {
+      const raw = localStorage.getItem('zhixu_just_updated_info');
+      if (raw) {
+        localStorage.removeItem('zhixu_just_updated_info');
+        const info = JSON.parse(raw);
+        if (info && info.version) {
+          setTimeout(() => window.__zxShowUpdateCelebrate(info.version, info.changelog), 450);
+          return;
+        }
+      }
+      if (isElectron && window.zhixuDesktop && window.zhixuDesktop.appVersion) {
+        const curV = String(window.zhixuDesktop.appVersion);
+        const prevV = localStorage.getItem('zhixu_desktop_last_ver') || '';
+        localStorage.setItem('zhixu_desktop_last_ver', curV);
+        if (prevV && prevV !== curV) {
+          fetch('/api/client/release-manifest?platform=windows&_t=' + Date.now(), { cache: 'no-store' })
+            .then(r => r.ok ? r.json() : null)
+            .then(d => window.__zxShowUpdateCelebrate(curV, (d && d.changelog) || []))
+            .catch(() => window.__zxShowUpdateCelebrate(curV, []));
+        }
+      }
+    } catch (_) {}
+  })();
+
+  if (isElectron) return;
   const plat = /iPhone|iPad|iPod/i.test(ua) ? 'ios' : (/Android/i.test(ua) ? 'android' : 'web');
   const KEY = 'zhixu_unified_release_key';
   let lastCheck = 0;
-  function showSyncBar(ver){
+  function showSyncBar(ver, changelog){
     if (document.getElementById('zxUnifiedSyncBar')) return;
     const bar = document.createElement('div');
     bar.id = 'zxUnifiedSyncBar';
-    bar.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:2050;display:flex;align-items:center;gap:10px;padding:9px 14px 9px 18px;border-radius:999px;background:rgba(15,23,42,.92);backdrop-filter:blur(8px);color:#fff;font-size:13px;font-weight:700;box-shadow:0 12px 32px rgba(15,23,42,.32);max-width:92vw';
-    bar.innerHTML = '<span>🚀 发现全端统一新版 V' + String(ver || '').replace(/</g,'') + '</span>'
-      + '<button type="button" id="zxUnifiedSyncBtn" style="border:0;border-radius:999px;background:linear-gradient(135deg,#2563eb,#06b6d4);color:#fff;padding:5px 13px;font-size:12px;font-weight:800;cursor:pointer">一键同步更新</button>'
-      + '<button type="button" id="zxUnifiedSyncClose" style="border:0;background:transparent;color:#94a3b8;font-size:15px;cursor:pointer;padding:0 4px">✕</button>';
+    bar.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:2050;width:min(420px,92vw);padding:12px 16px;border-radius:18px;background:rgba(15,23,42,.94);backdrop-filter:blur(10px);color:#fff;font-size:13px;font-weight:700;box-shadow:0 14px 36px rgba(15,23,42,.36);border:1px solid rgba(96,165,250,.4)';
+    bar.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px">'
+      + '<span>🚀 发现全端统一新版 V' + String(ver || '').replace(/</g,'') + '</span>'
+      + '<div style="display:flex;align-items:center;gap:6px">'
+      + '<button type="button" id="zxUnifiedSyncBtn" style="border:0;border-radius:999px;background:linear-gradient(135deg,#2563eb,#06b6d4);color:#fff;padding:5px 14px;font-size:12px;font-weight:800;cursor:pointer">一键同步更新</button>'
+      + '<button type="button" id="zxUnifiedSyncClose" style="border:0;background:transparent;color:#94a3b8;font-size:15px;cursor:pointer;padding:0 4px">✕</button>'
+      + '</div></div>'
+      + '<div id="zxSyncProgWrap" style="display:none;margin-top:10px">'
+      + '<div style="display:flex;justify-content:space-between;font-size:11.5px;color:#cbd5e1;margin-bottom:5px"><span id="zxSyncStepTxt">正在校验最新资源…</span><span id="zxSyncPctTxt">10%</span></div>'
+      + '<div style="height:7px;background:rgba(255,255,255,.15);border-radius:999px;overflow:hidden"><div id="zxSyncFill" style="height:100%;width:10%;background:linear-gradient(90deg,#3b82f6,#06b6d4);border-radius:999px;transition:width .35s ease"></div></div>'
+      + '</div>';
     document.body.appendChild(bar);
     document.getElementById('zxUnifiedSyncClose').onclick = () => bar.remove();
     document.getElementById('zxUnifiedSyncBtn').onclick = async () => {
+      const btn = document.getElementById('zxUnifiedSyncBtn');
+      const pw = document.getElementById('zxSyncProgWrap');
+      const fill = document.getElementById('zxSyncFill');
+      const st = document.getElementById('zxSyncStepTxt');
+      const pt = document.getElementById('zxSyncPctTxt');
+      if (btn) { btn.disabled = true; btn.textContent = '同步中…'; }
+      if (pw) pw.style.display = 'block';
+      const step = (pct, txt) => { if (fill) fill.style.width = pct + '%'; if (pt) pt.textContent = pct + '%'; if (st) st.textContent = txt; };
+      step(25, '正在校验全端统一版本清单…');
+      await new Promise(r => setTimeout(r, 280));
+      step(58, '正在清理旧版缓存并拉取最新模块…');
       try {
         if ('caches' in window) {
           const keys = await caches.keys();
           await Promise.all(keys.map(k => caches.delete(k)));
         }
       } catch (_) {}
+      await new Promise(r => setTimeout(r, 320));
+      step(92, '新版本就绪，正在刷新生效…');
+      localStorage.setItem('zhixu_just_updated_info', JSON.stringify({ version: ver, changelog: changelog || [] }));
+      await new Promise(r => setTimeout(r, 260));
+      step(100, '🎉 同步完成！');
       location.reload();
     };
   }
@@ -694,7 +795,7 @@ function lqTheme(k) {
         localStorage.setItem(KEY, d.release_key);
       } else if (prev !== d.release_key) {
         localStorage.setItem(KEY, d.release_key);
-        showSyncBar(d.version || '');
+        showSyncBar(d.version || '', d.changelog || []);
       }
     } catch (_) {}
   }

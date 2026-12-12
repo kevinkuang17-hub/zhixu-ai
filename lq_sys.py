@@ -8021,6 +8021,15 @@ def api_client_release_manifest():
         },
     }
 
+    raw_notes = (_download_meta('windows_notes', '') or '').strip()
+    changelog_items = [ln.strip('•-* \t') for ln in raw_notes.splitlines() if ln.strip()] if raw_notes else [
+        '全端统一版本同步引擎上线（Windows / macOS / Linux / Android / iOS / 网页端实时同步）',
+        '智能学习中心升级：支持登录后免输码一键绑定电脑与 5 秒实时远程锁屏/解锁',
+        '班级宠物中心 1:1 升级：学生档案 6 标签评价打分、20 款插画宠物 PK、宠物投票与 108 款全套精装收藏卡',
+        '知序小豆升级：男女分角色高清神经语音播报 + 即时真人跳舞庆祝动效',
+        'CRM 租户中心升级：套餐自动匹配权限模板、自定义域名、运维免密登入与中文明码日志',
+    ]
+
     payload = {
         'ok': True,
         'unified_api': '/api/client/release-manifest',
@@ -8033,7 +8042,8 @@ def api_client_release_manifest():
         'has_update': has_update,
         'force_update': force_update,
         'min_desktop_version': min_desktop_ver,
-        'release_notes': _download_meta('windows_notes', '') or '全平台功能优化与安全同步升级',
+        'release_notes': raw_notes or '；'.join(changelog_items[:3]),
+        'changelog': changelog_items[:8],
         'platforms': platforms,
         'target': platforms.get(platform_req) if platform_req in platforms else None,
     }

@@ -709,6 +709,9 @@ function pushInPageUpdateOverlay() {
         +'<a href="'+(s.dlUrl||'/downloads/windows')+'" style="text-decoration:none;border-radius:9px;padding:5px 12px;font-size:12px;font-weight:700;background:#f59e0b;color:#0f172a">⬇ 直接下载安装包</a>'
         +'<button type="button" onclick="location.hash=\\'#__zx_cmd=check-update&t=\\'+Date.now()" style="border:0;border-radius:9px;padding:5px 12px;font-size:12px;font-weight:700;background:#2563eb;color:#fff;cursor:pointer">重试</button></div>';
     }
+    var notesHtml = (Array.isArray(s.notes) && s.notes.length)
+      ? '<div style="margin-top:8px;padding:7px 9px;border-radius:10px;background:rgba(255,255,255,.07);font-size:11.5px;color:#e2e8f0;line-height:1.55">✨ ' + s.notes.slice(0,2).map(function(x){return String(x).replace(/</g,'&lt;');}).join('<br>✨ ') + '</div>'
+      : '';
     el.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">'
       +'<span style="font-size:13.5px;font-weight:800">'+s.title+'</span>'
       +'<span style="font-size:11px;color:#93c5fd;font-weight:700">'+(s.ver?'V'+s.ver:'')+'</span></div>'
@@ -716,7 +719,7 @@ function pushInPageUpdateOverlay() {
       +'<div style="height:8px;background:rgba(255,255,255,.14);border-radius:999px;overflow:hidden">'
       +'<div style="height:100%;width:'+pct+'%;background:linear-gradient(90deg,#3b82f6,#06b6d4);border-radius:999px;transition:width .25s ease"></div></div>'
       +'<div style="display:flex;justify-content:space-between;font-size:11px;color:#94a3b8;margin-top:5px"><span>'+s.leftMeta+'</span><span>'+s.rightMeta+'</span></div>'
-      +btnHtml;
+      +notesHtml+btnHtml;
   })(${JSON.stringify(st)});`;
   win.webContents.executeJavaScript(js).catch(() => {});
 }
