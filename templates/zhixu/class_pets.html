@@ -29,8 +29,14 @@
 .cpg-tool-btn.primary:hover{background:#0d8a6b;color:#fff}
 .cpg-tool-btn.warm{background:#f97316;color:#fff;border-color:#f97316}
 .cpg-tool-btn.warm:hover{background:#ea580c;color:#fff}
-.cpg-tool-btn.purple{background:linear-gradient(90deg,#8b5cf6,#7c3aed);color:#fff;border-color:transparent}
-.cpg-tool-btn.purple:hover{filter:brightness(1.06);color:#fff}
+.cpg-tool-btn.purple{background:linear-gradient(90deg,#8b5cf6,#7c3aed);color:#fff !important;border-color:transparent;box-shadow:0 3px 10px rgba(124,58,237,.22)}
+.cpg-tool-btn.purple:hover{filter:brightness(1.06);color:#fff !important}
+.cpg-header{max-width:100%;overflow:visible}
+.cpg-row{gap:6px !important}
+/* 宠物进化升级全屏庆典弹窗 */
+.ot-evo-overlay{position:fixed;inset:0;z-index:2600;background:radial-gradient(circle at 50% 42%,rgba(251,191,36,.32),rgba(15,23,42,.82) 70%);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:18px}
+.ot-evo-card{width:min(440px,94vw);background:linear-gradient(180deg,#fffbeb,#fffdf7);border:2px solid #fbbf24;border-radius:28px;padding:28px 24px 24px;text-align:center;box-shadow:0 28px 70px rgba(245,158,11,.38);animation:otEvoPop .42s cubic-bezier(.22,1,.36,1)}
+@keyframes otEvoPop{0%{transform:scale(.75);opacity:0}100%{transform:scale(1);opacity:1}}
 
 /* 1:1 OurTeacher Row 2 Pastel Feature Pills */
 .cpg-pill-bar{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
@@ -2430,7 +2436,17 @@
       <aside class="ot-dress-right">
         <div class="d-flex justify-content-between align-items-center mb-2">
           <strong class="fs-6">装扮</strong>
-          <button type="button" class="btn btn-sm btn-outline-primary rounded-pill py-0 px-2" style="font-size:11.5px" onclick="cpgSaveDressRoom()">💾 保存穿戴</button>
+          <div class="d-flex gap-1">
+            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2" style="font-size:11.5px" onclick="cpgToggleDressPriceEdit()">✎ 管理价格</button>
+            <button type="button" class="btn btn-sm btn-outline-primary rounded-pill py-0 px-2" style="font-size:11.5px" onclick="cpgSaveDressRoom()">💾 保存</button>
+          </div>
+        </div>
+        <div id="otDressPriceBox" class="d-none mb-2 p-2 rounded-3 small" style="background:#f8fafc;border:1px solid #e2e8f0">
+          <div class="fw-bold mb-1">✏️ 设置装扮商店统一定价（金币）</div>
+          <div class="d-flex gap-1 align-items-center">
+            <input type="number" id="otDressPriceVal" class="form-control form-control-sm" min="0" max="999" value="15" style="width:84px">
+            <button type="button" class="btn btn-sm btn-primary rounded-pill px-3" onclick="cpgSaveDressPrice()">应用价格</button>
+          </div>
         </div>
         <div class="d-flex flex-wrap gap-1 mb-3">
           <button type="button" class="btn btn-sm rounded-pill fw-bold px-3" id="otShopTabOwned" style="background:linear-gradient(135deg,#fb923c,#f97316);color:#fff;font-size:12px" onclick="cpgSwitchDressRightTab('owned')">装扮收藏</button>
@@ -3255,6 +3271,10 @@ function cpgPost(data, opts) {
     if (d.ok) {
       cpgToast(d.msg || '操作成功', false);
       if (opts.onSuccess) opts.onSuccess(d);
+      if (d.leveled_up && d.new_img_url) {
+        cpgShowEvolutionModal(d);
+        return d;
+      }
       if (opts.reload !== false) setTimeout(() => location.reload(), 420);
     } else {
       cpgToast(d.error || '操作失败', true);
@@ -4765,27 +4785,74 @@ function cpgRenderDressVisuals() {
   if (ring) ring.style.cssText = 'position:relative;z-index:3;padding:12px;border-radius:32px;transition:.2s;' + (fObj ? fObj.style : '');
 }
 
+function cpgShowEvolutionModal(d) {
+  const old = document.getElementById('otEvoOverlay');
+  if (old) old.remove();
+  cpgPlayCareSound('bath');
+  const ov = document.createElement('div');
+  ov.id = 'otEvoOverlay';
+  ov.className = 'ot-evo-overlay';
+  ov.innerHTML = `<div class="ot-evo-card">
+    <div class="badge rounded-pill px-3 py-1 mb-2 fw-bold" style="background:linear-gradient(90deg,#f59e0b,#f97316);color:#fff;font-size:13px">✨ 宠物进化升级啦！</div>
+    <h4 class="fw-black text-dark mb-1">${d.student_name || '同学'} 的「${d.pet_name || '守护宠物'}」</h4>
+    <div class="fw-bold text-warning-emphasis mb-2">Lv.${d.old_level || 1} ➜ <span class="fs-4 text-danger">Lv.${d.new_level || 2}</span></div>
+    <div class="my-2 p-2 rounded-4" style="background:radial-gradient(circle,#fef3c7,#fffbeb)">
+      <img src="${d.new_img_url}" alt="" style="max-height:210px;max-width:220px;object-fit:contain;mix-blend-mode:multiply;animation:otFeedBounce 1.1s ease-in-out infinite">
+    </div>
+    <div class="small text-secondary mb-3">全新进化形态已解锁，太棒了！继续保持优秀表现吧！</div>
+    <button type="button" class="btn btn-warning rounded-pill px-4 fw-bold text-dark" onclick="document.getElementById('otEvoOverlay')?.remove();location.reload()">🎉 太棒了，查看新形象</button>
+  </div>`;
+  document.body.appendChild(ov);
+}
+
+function cpgToggleDressPriceEdit() {
+  document.getElementById('otDressPriceBox')?.classList.toggle('d-none');
+}
+function cpgSaveDressPrice() {
+  const p = Math.max(0, Math.min(999, Number(document.getElementById('otDressPriceVal')?.value || 15)));
+  const sid = Number(document.getElementById('dressStuId').value || 0);
+  CPG_CLASS_EXT.dress_prices = CPG_CLASS_EXT.dress_prices || {};
+  CPG_CLASS_EXT.dress_prices.default = p;
+  cpgPost({ act: 'pet_dress_save', student_id: sid, dress_prices: CPG_CLASS_EXT.dress_prices }, { reload: false });
+  document.getElementById('otDressPriceBox')?.classList.add('d-none');
+  cpgRenderDressItems();
+}
+
 function cpgRenderDressItems() {
   const grid = document.getElementById('otDressItemGrid');
   if (!grid) return;
-  const list = cpgDressRightTab === 'frame' ? OT_DRESS_CATALOG.frame : (OT_DRESS_CATALOG[cpgDressCat] || OT_DRESS_CATALOG.wardrobe);
+  const sid = String(document.getElementById('dressStuId')?.value || '');
+  const curDr = (CPG_CLASS_EXT.dress_map || {})[sid] || {};
+  const owned = new Set(['', '👑', '🎀', '🏡', '🚲', ...(curDr.owned_items || [])]);
+  const defPrice = Number((CPG_CLASS_EXT.dress_prices || {}).default ?? 15);
+  const fullList = cpgDressRightTab === 'frame' ? OT_DRESS_CATALOG.frame : (OT_DRESS_CATALOG[cpgDressCat] || OT_DRESS_CATALOG.wardrobe);
+  const list = cpgDressRightTab === 'owned' ? fullList.filter(it => owned.has(it.ico)) : fullList;
   grid.innerHTML = list.map(it => {
     const active = (cpgDressRightTab === 'frame') ? (cpgDressFrame === it.ico)
       : (it.kind === 'acc' ? cpgDressAcc === it.ico : it.kind === 'aura' ? cpgDressAura === it.ico : it.kind === 'house' ? cpgDressHouse === it.ico : cpgDressCar === it.ico);
-    return `<div class="col-6"><button type="button" class="w-100 p-2 rounded-4 border text-center position-relative bg-white" style="border-color:${active ? '#14b8a6' : '#e2e8f0'} !important;background:${active ? '#f0fdfa' : '#fff'} !important" onclick="cpgPickOtDressItem('${cpgDressRightTab === 'frame' ? 'frame' : it.kind}','${it.ico}')">
-      ${active ? '<span class="badge position-absolute top-0 end-0 m-1" style="background:#14b8a6;font-size:9.5px">穿戴中</span>' : ''}
+    const isShopLock = cpgDressRightTab === 'shop' && !owned.has(it.ico);
+    return `<div class="col-6"><button type="button" class="w-100 p-2 rounded-4 border text-center position-relative bg-white" style="border-color:${active ? '#14b8a6' : '#e2e8f0'} !important;background:${active ? '#f0fdfa' : '#fff'} !important" onclick="cpgPickOtDressItem('${cpgDressRightTab === 'frame' ? 'frame' : it.kind}','${it.ico}', ${isShopLock ? 'true' : 'false'})">
+      ${active ? '<span class="badge position-absolute top-0 end-0 m-1" style="background:#14b8a6;font-size:9.5px">穿戴中</span>' : (isShopLock ? `<span class="badge position-absolute top-0 end-0 m-1" style="background:#f59e0b;font-size:9.5px">🪙 ${defPrice}</span>` : '')}
       <div style="font-size:28px;line-height:1.4">${it.ico || '✨'}</div>
       <div class="small fw-bold text-dark text-truncate">${it.name}</div>
     </button></div>`;
   }).join('');
 }
 
-function cpgPickOtDressItem(kind, ico) {
+function cpgPickOtDressItem(kind, ico, isBuy) {
   if (kind === 'acc') cpgDressAcc = ico;
   else if (kind === 'aura') cpgDressAura = ico;
   else if (kind === 'house') cpgDressHouse = ico;
   else if (kind === 'car') cpgDressCar = ico;
   else if (kind === 'frame') cpgDressFrame = ico;
+  const sid = Number(document.getElementById('dressStuId')?.value || 0);
+  if (isBuy && sid && ico) {
+    CPG_CLASS_EXT.dress_map = CPG_CLASS_EXT.dress_map || {};
+    const cur = CPG_CLASS_EXT.dress_map[String(sid)] || {};
+    cur.owned_items = Array.from(new Set([...(cur.owned_items || []), ico]));
+    CPG_CLASS_EXT.dress_map[String(sid)] = cur;
+    cpgPost({ act: 'pet_dress_save', student_id: sid, buy_item: ico, accessory: cpgDressAcc, aura: cpgDressAura, house: cpgDressHouse, car: cpgDressCar, frame: cpgDressFrame }, { reload: false });
+  }
   cpgRenderDressVisuals();
   cpgRenderDressItems();
 }

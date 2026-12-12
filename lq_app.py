@@ -18898,7 +18898,7 @@ def zhixu_class_pets():
 
     def _student_pet_info(stu):
         pts = max(0, int(stu.points or 0))
-        level = min(30, 1 + (pts // 20))
+        level = min(30, 1 + (pts // 15))
         tier = _lqpet.art_tier(level)
         tier_name = _lqpet.ART_TIER_NAMES[max(0, min(len(_lqpet.ART_TIER_NAMES) - 1, tier - 1))]
         raw_code = str(stu.pet_code or '').strip()
@@ -18927,7 +18927,7 @@ def zhixu_class_pets():
             lv_stage = max(1, min(8, int(level or 1)))
             img_url = ('/static/pets/%s/lv%d.webp?v=20261209' % (art_code, lv_stage)) if art_code else ''
             stages_list = ['/static/pets/%s/lv%d.webp?v=20261209' % (art_code, i) for i in range(1, 9)] if art_code else []
-        prog_in_lv = pts % 20
+        prog_in_lv = pts % 15
         return {
             'level': level,
             'tier': tier,
@@ -18935,8 +18935,8 @@ def zhixu_class_pets():
             'art_code': art_code,
             'img_url': img_url,
             'stages': stages_list,
-            'progress_pct': int(round((prog_in_lv / 20.0) * 100)),
-            'to_next': 20 - prog_in_lv,
+            'progress_pct': int(round((prog_in_lv / 15.0) * 100)),
+            'to_next': 15 - prog_in_lv,
         }
 
     def owned_class(cid):
@@ -19080,9 +19080,11 @@ def zhixu_class_pets():
                 delta = int(d.get('delta') or 0)
                 if not title: raise ValueError('请填写评价内容')
                 if delta == 0 or abs(delta) > 100: raise ValueError('单次评价积分范围为 -100 至 100，且不能为 0')
+                old_info = _student_pet_info(stu)
                 bal = int(stu.points or 0) + delta
                 if bal < 0: raise ValueError('学生积分不足，不能扣至负数')
                 stu.points = bal
+                new_info = _student_pet_info(stu)
                 ev = ZhixuEvaluation(owner_id=owner_id, class_id=stu.class_id, student_id=stu.id, title=title, note=note,
                                      delta=delta, created_by_id=owner_id)
                 db.session.add(ev); db.session.flush()
@@ -19091,7 +19093,17 @@ def zhixu_class_pets():
                                           ref_id=ev.id, created_by_id=owner_id)
                 db.session.add(ledger); db.session.flush(); ev.ledger_id = ledger.id
                 db.session.commit()
-                return jsonify(ok=True, msg='评价已记录，积分已更新')
+                leveled_up = bool(stu.pet_code and new_info['level'] > old_info['level'])
+                return jsonify(
+                    ok=True,
+                    msg=('🎉 评价已记录，%s 的宠物进化到 Lv.%d！' % (stu.name, new_info['level'])) if leveled_up else '评价已记录，积分已更新',
+                    leveled_up=leveled_up,
+                    old_level=old_info['level'],
+                    new_level=new_info['level'],
+                    new_img_url=new_info['img_url'],
+                    student_name=stu.name,
+                    pet_name=stu.pet_name or '守护宠物',
+                )
             if act == 'evaluation_revoke':
                 ev = ZhixuEvaluation.query.filter_by(id=int(d.get('evaluation_id') or 0), owner_id=owner_id).first()
                 if ev is None: raise ValueError('评价记录不存在')
@@ -19540,6 +19552,14 @@ def zhixu_class_pets():
                         cur_d['car'] = str(d.get('car') or '').strip()[:24]
                     if 'frame' in d:
                         cur_d['frame'] = str(d.get('frame') or '').strip()[:24]
+                    if 'buy_item' in d and str(d.get('buy_item') or '').strip():
+                        owned = list(cur_d.get('owned_items') or [])
+                        bi = str(d.get('buy_item')).strip()[:32]
+                        if bi not in owned:
+                            owned.append(bi)
+                        cur_d['owned_items'] = owned[-40:]
+                    if isinstance(d.get('dress_prices'), dict):
+                        ext_data['dress_prices'] = {str(k)[:32]: max(0, min(9999, int(v or 0))) for k, v in d['dress_prices'].items()}
                     if 'pet_name' in d and str(d.get('pet_name') or '').strip():
                         stu.pet_name = str(d.get('pet_name')).strip()[:24]
                     if d.get('interact') in ('feed', 'pet', 'bath'):
