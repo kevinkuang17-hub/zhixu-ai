@@ -19562,6 +19562,14 @@ def zhixu_class_pets():
                         ext_data['dress_prices'] = {str(k)[:32]: max(0, min(9999, int(v or 0))) for k, v in d['dress_prices'].items()}
                     if 'pet_name' in d and str(d.get('pet_name') or '').strip():
                         stu.pet_name = str(d.get('pet_name')).strip()[:24]
+                    if 'birthday' in d:
+                        cur_d['birthday'] = str(d.get('birthday') or '').strip()[:16]
+                    if 'pass_challenge' in d and str(d.get('pass_challenge') or '').strip():
+                        passed = list(cur_d.get('passed_challenges') or [])
+                        pc = str(d.get('pass_challenge')).strip()[:80]
+                        if pc not in passed:
+                            passed.append(pc)
+                        cur_d['passed_challenges'] = passed[-60:]
                     if d.get('interact') in ('feed', 'pet', 'bath'):
                         cur_d['intimacy'] = min(100, int(cur_d.get('intimacy') or 0) + 20)
                     msg_out = '已保存「%s」的宠物装扮与亲密度（%d%%）' % (stu.name, int(cur_d.get('intimacy') or 0))

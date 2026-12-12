@@ -2760,10 +2760,11 @@
             <div style="font-size:48px">🎂</div>
             <h5 class="fw-bold mt-2">学生生日纪念墙</h5>
             <p class="small text-secondary mb-3">在学生生日当天送上一份专属生日祝福与宠物成长礼！</p>
-            <div class="d-flex justify-content-center align-items-center gap-2 mb-3">
+            <div class="d-flex justify-content-center align-items-center gap-2 mb-3 flex-wrap">
               <input type="date" id="spBdayInput" class="form-control form-control-sm" style="max-width:190px" onchange="cpgSpSaveBday(this.value)">
               <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 fw-bold" onclick="cpgSpQuickEval('🎂 生日快乐专属礼', 5)">🎉 赠送生日祝福 +5 积分</button>
             </div>
+            <div id="spClassBdayList" class="text-start mt-3 pt-3 border-top small"></div>
           </div>
         </div>
 
@@ -3848,10 +3849,8 @@ function cpgSpTab(tab) {
   });
   if (tab === 'badge') cpgSpRenderBadges();
   else if (tab === 'grad') cpgSpRenderGrad();
-  else if (tab === 'bday') {
-    const saved = localStorage.getItem('cpg_bday_' + cpgSpCurSid) || '';
-    const inp = document.getElementById('spBdayInput'); if (inp) inp.value = saved;
-  } else if (tab === 'hist') cpgSpRenderHist();
+  else if (tab === 'bday') cpgSpRenderBdayWall();
+  else if (tab === 'hist') cpgSpRenderHist();
   else if (tab === 'chal') cpgSpRenderChal();
 }
 function cpgSpSetDir(dir, btn) {
@@ -3909,10 +3908,18 @@ function cpgSpQuickEval(title, delta) {
   if (!sid) return;
   cpgPost({ act: 'evaluation_add', student_id: sid, title, delta, note: '学生档案评价' }, {
     reload: false,
-    onSuccess: () => {
+    onSuccess: (res) => {
       cpgBeep(delta > 0);
       const st = CPG_STU_PROFILE_MAP[String(sid)];
-      if (st) st.points = Number(st.points || 0) + Number(delta);
+      if (st) {
+        st.points = Number(st.points || 0) + Number(delta);
+        if (res && res.new_level) st.level = res.new_level;
+        if (res && res.new_img_url) {
+          st.img_url = res.new_img_url;
+          const modalImg = document.getElementById('spPetImg');
+          if (modalImg) modalImg.src = res.new_img_url;
+        }
+      }
       const ptsEl = document.getElementById('pts-' + sid);
       if (ptsEl && st) ptsEl.textContent = String(st.points);
       const expEl = document.getElementById('exp-' + sid);
@@ -3945,15 +3952,71 @@ function cpgSpRenderGrad() {
   const box = document.getElementById('spGradList');
   box.innerHTML = (st.graduated && st.graduated.length) ? st.graduated.map(g => `<div class="p-2 px-3 rounded-4 border bg-light fw-bold small">🎓 ${g}</div>`).join('') : '<div class="text-secondary small py-3">该同学还没有满级毕业的神兽，继续努力喂养升级吧！</div>';
 }
-function cpgSpSaveBday(v) { localStorage.setItem('cpg_bday_' + cpgSpCurSid, v); cpgToast('🎂 学生生日已保存'); }
+function cpgSpSaveBday(v) {
+  const sid = cpgSpCurSid;
+  localStorage.setItem('cpg_bday_' + sid, v);
+  CPG_CLASS_EXT.dress_map = CPG_CLASS_EXT.dress_map || {};
+  const cur = CPG_CLASS_EXT.dress_map[String(sid)] || {};
+  cur.birthday = v;
+  CPG_CLASS_EXT.dress_map[String(sid)] = cur;
+  cpgPost({ act: 'pet_dress_save', student_id: sid, birthday: v }, { reload: false });
+  cpgSpRenderBdayWall();
+}
+function cpgSpRenderBdayWall() {
+  const sid = String(cpgSpCurSid);
+  const cur = (CPG_CLASS_EXT.dress_map || {})[sid] || {};
+  const inp = document.getElementById('spBdayInput');
+  if (inp) inp.value = cur.birthday || localStorage.getItem('cpg_bday_' + sid) || '';
+  const box = document.getElementById('spClassBdayList');
+  if (!box) return;
+  const rows = CPG_STU_META.map(s => {
+    const bd = ((CPG_CLASS_EXT.dress_map || {})[String(s.id)] || {}).birthday || localStorage.getItem('cpg_bday_' + s.id) || '';
+    return bd ? { name: s.name, bd } : null;
+  }).filter(Boolean);
+  box.innerHTML = rows.length
+    ? ('<div class="fw-bold mb-2">🎂 本班已登记生日名单（' + rows.length + ' 人）</div><div class="d-flex flex-wrap gap-2">' + rows.map(r => `<span class="badge rounded-pill text-bg-light border px-3 py-2 text-dark">🎈 ${r.name} · ${r.bd}</span>`).join('') + '</div>')
+    : '<div class="text-muted text-center">选择上方日期即可为同学永久登记生日，云端同步不丢失。</div>';
+}
 function cpgSpRenderHist() {
   const rows = CPG_EVAL_ALL.filter(x => x.sid === cpgSpCurSid);
   document.getElementById('spHistLogs').innerHTML = rows.length ? `<table class="table table-sm align-middle mb-0 small"><thead><tr><th>评价事项</th><th>分值</th><th>时间</th></tr></thead><tbody>${rows.map(r => `<tr><td class="fw-semibold">${r.title}</td><td class="fw-bold ${r.delta>0?'text-success':'text-danger'}">${r.delta>0?'+':''}${r.delta}</td><td class="text-secondary">${r.time}</td></tr>`).join('')}</tbody></table>` : '<div class="text-center text-secondary py-5 small">暂无评价历史记录</div>';
 }
+function cpgSpPassChal(title, pts) {
+  const sid = cpgSpCurSid;
+  CPG_CLASS_EXT.dress_map = CPG_CLASS_EXT.dress_map || {};
+  const cur = CPG_CLASS_EXT.dress_map[String(sid)] || {};
+  cur.passed_challenges = Array.from(new Set([...(cur.passed_challenges || []), title]));
+  CPG_CLASS_EXT.dress_map[String(sid)] = cur;
+  cpgPost({ act: 'pet_dress_save', student_id: sid, pass_challenge: title }, { reload: false });
+  cpgSpQuickEval('打卡过关：' + title, Number(pts || 5));
+  cpgSpRenderChal();
+}
 function cpgSpRenderChal() {
   let saved = null; try { saved = JSON.parse(localStorage.getItem('cpg_active_challenge') || 'null'); } catch (_) {}
-  const items = (saved && saved.items && saved.items.length) ? saved.items : [{ title: '第 1 关：课文流利背诵', pts: 5 }, { title: '第 2 关：生字词听写全对', pts: 5 }, { title: '第 3 关：单元综合挑战通关', pts: 10 }];
-  document.getElementById('spChalList').innerHTML = `<div class="fw-bold small mb-2">🚩 ${saved ? saved.name : '班级打卡闯关'}</div>` + items.map((it, i) => `<div class="d-flex justify-content-between align-items-center p-2 px-3 rounded-3 border mb-2"><span class="small fw-semibold">${i + 1}. ${it.title}</span><button type="button" class="btn btn-sm btn-outline-success rounded-pill px-3 fw-bold" onclick="cpgSpQuickEval('打卡过关：${it.title.replace(/'/g,"\\'")}', ${Number(it.pts||5)})">✅ 过关 +${Number(it.pts||5)}</button></div>`).join('');
+  const items = (saved && saved.items && saved.items.length) ? saved.items : [
+    { title: '第 1 关：课文流利背诵', pts: 5 },
+    { title: '第 2 关：生字词听写全对', pts: 5 },
+    { title: '第 3 关：口算与错题清零', pts: 5 },
+    { title: '第 4 关：单元综合挑战通关', pts: 10 }
+  ];
+  const passed = new Set((((CPG_CLASS_EXT.dress_map || {})[String(cpgSpCurSid)] || {}).passed_challenges) || []);
+  const doneCnt = items.filter(it => passed.has(it.title)).length;
+  const pct = Math.round((doneCnt / Math.max(1, items.length)) * 100);
+  document.getElementById('spChalList').innerHTML =
+    `<div class="d-flex justify-content-between align-items-center mb-2">
+      <div class="fw-bold small">🚩 ${saved ? saved.name : '班级教材同步打卡闯关'}（已通关 ${doneCnt} / ${items.length} 关）</div>
+      <button type="button" class="btn btn-sm btn-outline-primary rounded-pill py-0 px-2" style="font-size:11.5px" onclick="bootstrap.Modal.getInstance(document.getElementById('modalEval'))?.hide();cpgOpenCheckinChallenge()">切换教材关卡</button>
+    </div>
+    <div class="progress mb-3" style="height:7px"><div class="progress-bar bg-success" style="width:${pct}%"></div></div>`
+    + items.map((it, i) => {
+      const ok = passed.has(it.title);
+      return `<div class="d-flex justify-content-between align-items-center p-2 px-3 rounded-3 border mb-2 ${ok ? 'bg-success-subtle border-success-subtle' : ''}">
+        <span class="small fw-semibold">${i + 1}. ${it.title}</span>
+        ${ok
+          ? '<span class="badge bg-success rounded-pill px-3 py-2">✅ 已通关</span>'
+          : `<button type="button" class="btn btn-sm btn-outline-success rounded-pill px-3 fw-bold" onclick="cpgSpPassChal('${it.title.replace(/'/g,"\\'")}', ${Number(it.pts||5)})">✅ 过关 +${Number(it.pts||5)}</button>`}
+      </div>`;
+    }).join('');
 }
 function cpgSpOpenDress() {
   const st = CPG_STU_PROFILE_MAP[String(cpgSpCurSid)];
