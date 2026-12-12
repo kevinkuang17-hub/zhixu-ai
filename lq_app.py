@@ -21274,6 +21274,8 @@ def lq_api_remote_control():
         'video_guard_keywords': rc['video_guard_keywords'],
         'eye_care_enabled': rc['eye_care_enabled'],
         'lock_message': rc['lock_message'],
+        'study_lock_seq': int(rc.get('study_lock_seq') or 0),
+        'unlock_now_seq': int(rc.get('unlock_now_seq') or 0),
     })
 
 
@@ -21384,6 +21386,36 @@ def lq_api_remote_control_alert():
     return jsonify({'ok': True})
 
 
+@app.route('/api/lockquiz/devices/create-pair-code', methods=['POST'])
+@login_required
+def lq_api_create_pair_code():
+    """家长一键创建孩子电脑设备并生成 8 位配对码（30 分钟有效）"""
+    if getattr(current_user, 'role', '') == 'student':
+        return jsonify({'ok': False, 'error': '无权限'}), 403
+    d = request.get_json(silent=True) or {}
+    name = (d.get('name') or '孩子学习电脑').strip()[:60] or '孩子学习电脑'
+    did = int(d.get('device_id') or 0)
+    dev = None
+    if did:
+        dev = LqDevice.query.filter_by(id=did, is_active=True).first()
+        if dev and getattr(current_user, 'role', '') != 'admin' and dev.owner_id != current_user.id:
+            return jsonify({'ok': False, 'error': '无权限操作该设备'}), 403
+    if not dev:
+        dev = LqDevice(owner_id=current_user.id, name=name, is_active=True)
+        db.session.add(dev)
+    code = LQR.new_pair_code()
+    dev.pair_code = code
+    dev.pair_expires = get_local_now() + timedelta(minutes=30)
+    db.session.commit()
+    return jsonify({
+        'ok': True,
+        'device_id': dev.id,
+        'name': dev.name,
+        'pair_code': code,
+        'expires_at': dev.pair_expires.strftime('%H:%M'),
+    })
+
+
 @app.route('/lockquiz/remote-control', methods=['GET', 'POST'])
 @login_required
 def lq_remote_control():
@@ -21396,17 +21428,54 @@ def lq_remote_control():
     devices = q.order_by(LqDevice.id.desc()).all()
 
     if request.method == 'POST':
+        quick = (request.form.get('quick_action') or '').strip()
+        if quick == 'add_device':
+            dname = (request.form.get('device_name') or '孩子学习电脑').strip()[:60] or '孩子学习电脑'
+            code = LQR.new_pair_code()
+            dev = LqDevice(
+                owner_id=current_user.id,
+                name=dname,
+                pair_code=code,
+                pair_expires=get_local_now() + timedelta(minutes=30),
+                is_active=True,
+            )
+            db.session.add(dev)
+            db.session.commit()
+            flash(f'已创建设备「{dname}」并生成 8 位配对码：{code}（30 分钟有效），请在孩子 Windows 客户端输入绑定！', 'success')
+            return redirect(url_for('lq_remote_control'))
+
         did = int(request.form.get('device_id') or 0)
         dev = next((d for d in devices if d.id == did), None)
         if not dev:
             flash('设备不存在或无权限操作', 'danger')
             return redirect(url_for('lq_remote_control'))
-        quick = (request.form.get('quick_action') or '').strip()
+        if quick == 'regen_code':
+            code = LQR.new_pair_code()
+            dev.pair_code = code
+            dev.pair_expires = get_local_now() + timedelta(minutes=30)
+            db.session.commit()
+            flash(f'已为设备「{dev.name or dev.id}」重新生成 8 位配对码：{code}（30 分钟有效）', 'success')
+            return redirect(url_for('lq_remote_control'))
+        if quick == 'unbind_device':
+            dev.is_active = False
+            dev.pair_code = None
+            dev.key_hash = None
+            db.session.commit()
+            flash(f'已解绑设备「{dev.name or dev.id}」', 'info')
+            return redirect(url_for('lq_remote_control'))
+
         rc = _get_device_remote_control(dev)
         if quick == 'lock_pc':
             rc['computer_enabled'] = False
+            status_txt = '已远程停用/锁死整台电脑使用（约 5 秒内生效）'
         elif quick == 'unlock_pc':
             rc['computer_enabled'] = True
+            rc['unlock_now_seq'] = int(rc.get('unlock_now_seq') or 0) + 1
+            status_txt = '已远程解锁并恢复电脑使用（约 5 秒内生效）'
+        elif quick == 'study_lock_now':
+            rc['computer_enabled'] = True
+            rc['study_lock_seq'] = int(rc.get('study_lock_seq') or 0) + 1
+            status_txt = '已下发【立即进入全屏学习打卡锁屏】指令（约 5 秒内生效）'
         else:
             rc['computer_enabled'] = request.form.get('computer_enabled') == '1'
             rc['xiaodou_enabled'] = request.form.get('xiaodou_enabled') == '1'
@@ -21423,13 +21492,18 @@ def lq_remote_control():
             msg = (request.form.get('lock_message') or '').strip()
             if msg:
                 rc['lock_message'] = msg[:200]
+            status_txt = '已恢复电脑使用' if rc['computer_enabled'] else '已远程关闭/锁定整台电脑使用'
         _save_device_remote_control(dev, rc)
         db.session.commit()
-        status_txt = '已恢复电脑使用' if rc['computer_enabled'] else '已远程关闭/锁定整台电脑使用'
-        flash(f'设备「{dev.name or dev.id}」控制已更新：{status_txt}（约 15 秒内生效）', 'success' if rc['computer_enabled'] else 'warning')
+        flash(f'设备「{dev.name or dev.id}」控制已更新：{status_txt}', 'success' if rc['computer_enabled'] else 'warning')
         return redirect(url_for('lq_remote_control'))
 
-    rows = [{'device': d, 'rc': _get_device_remote_control(d)} for d in devices]
+    now_dt = get_local_now()
+    rows = []
+    for d in devices:
+        online = bool(d.last_seen and abs((now_dt - d.last_seen).total_seconds()) <= 45)
+        code_valid = bool(d.pair_code and d.pair_expires and d.pair_expires > now_dt)
+        rows.append({'device': d, 'rc': _get_device_remote_control(d), 'online': online, 'code_valid': code_valid})
     return render_template('lockquiz/remote_control.html', rows=rows)
 
 

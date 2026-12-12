@@ -1002,7 +1002,8 @@ document.getElementById('btnTestLock').onclick=()=>{location.hash='#__zx_lockcfg
         if (!resp.ok || !data.ok) return reply(false, (data && data.error) || '配对失败');
         const c = readConfig();
         saveConfig({ ...c, lockQuiz: { ...(c.lockQuiz || {}), deviceId: data.device_id, deviceKey: data.key, deviceName: data.name || '' } });
-        reply(true, '设备配对成功！下次打开客户端将自动免登录进入学习空间。', data.name || ('设备#' + data.device_id));
+        startRemoteControlPoller();
+        reply(true, '设备配对成功！已连接家长远程管控，下次打开客户端将自动免登录进入学习空间。', data.name || ('设备#' + data.device_id));
         if (win && !win.isDestroyed()) {
           win.loadURL(baseUrl + '/desktop/bound?device_token=' + encodeURIComponent(data.key));
         }
@@ -1439,6 +1440,8 @@ function startVideoActivityWatcher() {
   if (videoWatcherTimer && typeof videoWatcherTimer.unref === 'function') videoWatcherTimer.unref();
 }
 
+let lastStudyLockSeq = -1;
+let lastUnlockNowSeq = -1;
 function startRemoteControlPoller() {
   if (remoteControlTimer) { clearInterval(remoteControlTimer); remoteControlTimer = null; }
   const poll = async () => {
@@ -1460,6 +1463,18 @@ function startRemoteControlPoller() {
       if (typeof data.video_guard_keywords === 'string' && data.video_guard_keywords.trim()) {
         videoGuardKeywords = data.video_guard_keywords.trim();
       }
+      const sSeq = Number(data.study_lock_seq || 0);
+      const uSeq = Number(data.unlock_now_seq || 0);
+      if (lastStudyLockSeq < 0) lastStudyLockSeq = sSeq;
+      else if (sSeq > lastStudyLockSeq) {
+        lastStudyLockSeq = sSeq;
+        createLockScreenWindow('家长已远程下发专注学习锁屏指令');
+      }
+      if (lastUnlockNowSeq < 0) lastUnlockNowSeq = uSeq;
+      else if (uSeq > lastUnlockNowSeq) {
+        lastUnlockNowSeq = uSeq;
+        closeLockScreenSafely();
+      }
       if (data.computer_enabled === false) {
         createRemoteDisabledWindow(data.lock_message);
       } else if (remoteLockWin && !remoteLockWin.isDestroyed()) {
@@ -1469,7 +1484,7 @@ function startRemoteControlPoller() {
     } catch (_) {}
   };
   poll();
-  remoteControlTimer = setInterval(poll, 15 * 1000);
+  remoteControlTimer = setInterval(poll, 5 * 1000);
   if (remoteControlTimer && typeof remoteControlTimer.unref === 'function') remoteControlTimer.unref();
 }
 

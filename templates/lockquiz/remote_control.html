@@ -17,10 +17,27 @@
 <div class="rc-wrap">
   <div class="rc-head">
     <div>
-      <h3 class="mb-1 fw-bold fs-5">🛡 孩子电脑远程管控台</h3>
-      <div class="small text-muted">所有开关默认开启；家长可在手机或网页后台随时一键<strong>关闭整台电脑使用</strong>（15 秒内全屏锁死）或控制孩子免登录使用「知序小豆」。</div>
+      <h3 class="mb-1 fw-bold fs-5">🛡 孩子电脑绑定与远程管控台</h3>
+      <div class="small text-muted">一键生成 8 位配对码绑定孩子 Windows 电脑 · 支持 <strong>5 秒内远程一键学习锁屏 / 停用整机 / 远程解锁</strong> 与小豆免登录权限控制。</div>
     </div>
-    <a class="btn btn-outline-primary btn-sm rounded-pill px-3" href="{{ url_for('lq_home') }}">← 返回智能学习中心</a>
+    <div class="d-flex gap-2 flex-wrap">
+      <a class="btn btn-primary btn-sm rounded-pill px-3 fw-bold" href="{{ url_for('download_center') }}">⬇ 下载 Windows 客户端</a>
+      <a class="btn btn-outline-primary btn-sm rounded-pill px-3" href="{{ url_for('lq_home') }}">← 返回智能学习中心</a>
+    </div>
+  </div>
+
+  <!-- 一键添加孩子电脑 & 生成 8 位配对码 -->
+  <div class="rc-card" style="background:linear-gradient(125deg,#fffbeb,#eff6ff);border-color:#93c5fd">
+    <form method="post" class="row g-2 align-items-center">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
+      <input type="hidden" name="quick_action" value="add_device">
+      <div class="col-md-5">
+        <strong class="text-dark">🖥 添加新孩子电脑 · 一键生成 8 位配对码</strong>
+        <div class="small text-secondary mt-1">生成后在孩子 Windows 客户端登录页点「🔗 孩子电脑配对绑定」输入即可免登录绑定。</div>
+      </div>
+      <div class="col-md-4"><input type="text" name="device_name" value="孩子书房电脑" class="form-control form-control-sm" placeholder="给这台电脑起个名字，如：小明书房电脑" required></div>
+      <div class="col-md-3"><button type="submit" class="btn btn-warning btn-sm rounded-pill w-100 fw-bold text-dark">⚡ 添加并生成 8 位配对码</button></div>
+    </form>
   </div>
 
   <div class="rc-card" style="background:linear-gradient(125deg,#eff6ff,#f0fdf4);border-color:#bfdbfe">
@@ -35,8 +52,8 @@
   {% if not rows %}
   <div class="rc-card text-center py-5 text-muted">
     <div style="font-size:40px">💻</div>
-    <div class="fw-bold mt-2">暂无已配对的孩子电脑</div>
-    <div class="small mt-1">请先在「智能学习中心 → 学习总览」生成 8 位配对码，并在孩子电脑客户端完成配对。</div>
+    <div class="fw-bold mt-2">暂无已绑定的孩子电脑</div>
+    <div class="small mt-1">点击上方「⚡ 添加并生成 8 位配对码」，然后在孩子电脑的 Windows 客户端输入即可 5 秒完成绑定与远程锁屏控制！</div>
   </div>
   {% endif %}
 
@@ -47,21 +64,52 @@
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
       <div>
         <strong class="fs-5">💻 {{ d.name or ('设备 #' ~ d.id) }}</strong>
-        <span class="badge {{ 'bg-success' if rc.computer_enabled else 'bg-danger' }} ms-2">{{ '正常使用中' if rc.computer_enabled else '🔒 已远程关闭/锁机' }}</span>
-        <span class="small text-muted ms-2">主机：{{ d.hostname or '未上报' }} · 最近心跳：{{ d.last_seen.strftime('%m-%d %H:%M:%S') if d.last_seen else '从未连接' }}</span>
+        <span class="badge {{ 'bg-success' if item.online else 'bg-secondary' }} ms-1">{{ '🟢 实时在线' if item.online else '⚪ 离线' }}</span>
+        <span class="badge {{ 'bg-primary' if rc.computer_enabled else 'bg-danger' }} ms-1">{{ '正常使用中' if rc.computer_enabled else '🔒 已远程停用/锁机' }}</span>
+        <span class="small text-muted ms-2">主机：{{ d.hostname or '待配对' }} · 最近心跳：{{ d.last_seen.strftime('%m-%d %H:%M:%S') if d.last_seen else '从未连接' }}</span>
       </div>
-      <form method="post" class="d-inline">
-        <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
-        <input type="hidden" name="device_id" value="{{ d.id }}">
-        {% if rc.computer_enabled %}
-          <input type="hidden" name="quick_action" value="lock_pc">
-          <button type="submit" class="btn btn-danger btn-sm rounded-pill px-3 fw-bold">🔒 一键关闭整台电脑使用</button>
-        {% else %}
-          <input type="hidden" name="quick_action" value="unlock_pc">
-          <button type="submit" class="btn btn-success btn-sm rounded-pill px-3 fw-bold">🔓 一键恢复电脑使用</button>
-        {% endif %}
-      </form>
+      <div class="d-flex gap-1 flex-wrap">
+        <form method="post" class="d-inline">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
+          <input type="hidden" name="device_id" value="{{ d.id }}">
+          <input type="hidden" name="quick_action" value="study_lock_now">
+          <button type="submit" class="btn btn-warning btn-sm rounded-pill px-3 fw-bold text-dark">🔒 一键远程锁屏学习</button>
+        </form>
+        <form method="post" class="d-inline">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
+          <input type="hidden" name="device_id" value="{{ d.id }}">
+          {% if rc.computer_enabled %}
+            <input type="hidden" name="quick_action" value="lock_pc">
+            <button type="submit" class="btn btn-danger btn-sm rounded-pill px-3 fw-bold">🚫 停用整台电脑</button>
+          {% else %}
+            <input type="hidden" name="quick_action" value="unlock_pc">
+            <button type="submit" class="btn btn-success btn-sm rounded-pill px-3 fw-bold">🔓 一键解锁恢复</button>
+          {% endif %}
+        </form>
+        <form method="post" class="d-inline">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
+          <input type="hidden" name="device_id" value="{{ d.id }}">
+          <input type="hidden" name="quick_action" value="regen_code">
+          <button type="submit" class="btn btn-outline-primary btn-sm rounded-pill px-2 fw-bold">🔑 生成配对码</button>
+        </form>
+        <form method="post" class="d-inline" onsubmit="return confirm('确认解绑设备「{{ (d.name or d.id)|e }}」？')">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
+          <input type="hidden" name="device_id" value="{{ d.id }}">
+          <input type="hidden" name="quick_action" value="unbind_device">
+          <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill px-2">🗑 解绑</button>
+        </form>
+      </div>
     </div>
+
+    {% if item.code_valid %}
+    <div class="mt-2 p-2 px-3 rounded-3 d-flex align-items-center justify-content-between flex-wrap gap-2" style="background:#fef3c7;border:1.5px dashed #f59e0b">
+      <div>
+        <span class="small fw-bold text-warning-emphasis">🔑 当前有效 8 位配对码（{{ d.pair_expires.strftime('%H:%M') }} 前有效）：</span>
+        <code class="fs-5 fw-black text-dark ms-1" style="letter-spacing:2px">{{ d.pair_code }}</code>
+      </div>
+      <button type="button" class="btn btn-sm btn-dark rounded-pill px-3 fw-bold" onclick="navigator.clipboard&&navigator.clipboard.writeText('{{ d.pair_code }}');this.textContent='✅ 已复制'">📋 复制配对码</button>
+    </div>
+    {% endif %}
 
     <form method="post" class="mt-2">
       <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
