@@ -31,6 +31,12 @@
     <p>电脑客户端与网页版使用同一登录身份、同一权限体系和服务端数据。根据当前账号展示可访问的学习入口，不在电脑本地另建学生档案或宠物成长数据。</p>
     <div class="dh-pill"><i class="bi bi-shield-check"></i> 安全登录 · 权限隔离 · MySQL 统一数据</div>
     <div class="dh-pill ms-1" id="desktopRuntime"><i class="bi bi-globe2"></i> 网页访问</div>
+    <div id="desktopQuickControls" style="display:none;margin-top:16px;padding-top:14px;border-top:1px solid rgba(255,255,255,.22);gap:10px;flex-wrap:wrap">
+      <a href="#__zx_cmd=lock" class="btn btn-warning btn-sm rounded-pill px-3 fw-bold text-dark"><i class="bi bi-lock-fill"></i> 立即开启全屏锁屏答题</a>
+      <a href="#__zx_cmd=lock-cfg" class="btn btn-light btn-sm rounded-pill px-3 fw-bold text-primary"><i class="bi bi-sliders"></i> 本机配对 / 定时锁屏 / 开机自启</a>
+      <a href="{{ url_for('lq_remote_control') }}" class="btn btn-outline-light btn-sm rounded-pill px-3 fw-bold"><i class="bi bi-shield-lock"></i> 家长远程管控与配对码</a>
+      <a href="#__zx_cmd=check-update" class="btn btn-outline-light btn-sm rounded-pill px-3 fw-bold"><i class="bi bi-arrow-repeat"></i> 检查同步更新</a>
+    </div>
   </section>
   {% for notice in notices %}
     <div class="dh-note"><i class="bi bi-info-circle me-1"></i>{{ notice }}</div>
@@ -52,8 +58,10 @@
 <script>
 (function(){
   var runtime=document.getElementById('desktopRuntime');
-  if(window.zhixuDesktop){
-    runtime.innerHTML='<i class="bi bi-pc-display"></i> 知序 AI 电脑客户端 · '+String(window.zhixuDesktop.platform||'desktop');
+  var qbar=document.getElementById('desktopQuickControls');
+  if(window.zhixuDesktop || /Electron/i.test(navigator.userAgent||'')){
+    runtime.innerHTML='<i class="bi bi-pc-display"></i> 知序 AI 电脑客户端 · '+String((window.zhixuDesktop&&window.zhixuDesktop.platform)||'win32');
+    if(qbar) qbar.style.display='flex';
   }
 })();
 </script>

@@ -49,11 +49,7 @@
       "artifactName": "ZhixuAI-Setup-${version}-${arch}.${ext}",
       "legalTrademarks": "知序 AI",
       "requestedExecutionLevel": "asInvoker",
-      "signtoolOptions": {
-        "publisherName": [
-          "知序 AI"
-        ]
-      }
+      "verifyUpdateCodeSignature": false
     },
     "nsis": {
       "oneClick": false,

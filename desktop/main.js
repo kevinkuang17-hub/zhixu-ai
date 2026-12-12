@@ -704,8 +704,9 @@ function pushInPageUpdateOverlay() {
         +'<button type="button" onclick="location.hash=\\'#__zx_cmd=dismiss-update&t=\\'+Date.now()" style="border:0;border-radius:9px;padding:6px 12px;font-size:12px;font-weight:700;background:rgba(255,255,255,.12);color:#cbd5e1;cursor:pointer">稍后</button>'
         +'<button type="button" onclick="location.hash=\\'#__zx_cmd=install-update&t=\\'+Date.now()" style="border:0;border-radius:9px;padding:6px 14px;font-size:12px;font-weight:800;background:linear-gradient(90deg,#2563eb,#06b6d4);color:#fff;cursor:pointer">🚀 立即重启安装</button></div>';
     }else if(s.phase==='error'){
-      btnHtml='<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px">'
+      btnHtml='<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap">'
         +'<button type="button" onclick="location.hash=\\'#__zx_cmd=dismiss-update&t=\\'+Date.now()" style="border:0;border-radius:9px;padding:5px 11px;font-size:12px;background:rgba(255,255,255,.12);color:#cbd5e1;cursor:pointer">关闭</button>'
+        +'<a href="/downloads/windows" style="text-decoration:none;border-radius:9px;padding:5px 12px;font-size:12px;font-weight:700;background:#f59e0b;color:#0f172a">⬇ 直接下载安装包</a>'
         +'<button type="button" onclick="location.hash=\\'#__zx_cmd=check-update&t=\\'+Date.now()" style="border:0;border-radius:9px;padding:5px 12px;font-size:12px;font-weight:700;background:#2563eb;color:#fff;cursor:pointer">重试</button></div>';
     }
     el.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">'
@@ -764,6 +765,7 @@ function configureAutoUpdates() {
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
   autoUpdater.allowDowngrade = false;
+  try { autoUpdater.verifyUpdateCodeSignature = false; } catch (_) {}
 
   let downloadingVer = '';
   autoUpdater.on('error', (error) => {
