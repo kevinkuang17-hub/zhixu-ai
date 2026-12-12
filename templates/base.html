@@ -627,8 +627,8 @@ function lqTheme(k) {
   const ua = navigator.userAgent || '';
   const isElectron = !!(window.zhixuDesktop || document.body.classList.contains('is-electron') || /Electron/i.test(ua));
   if (isElectron) {
-    // 若用户安装的是旧版桌面端外壳（尚未去除顶部旧菜单栏 / 尚未具备页内进度更新器），由服务端主动引导一键覆盖升级
-    const isOldShell = !(window.zhixuDesktop && window.zhixuDesktop.menuBarRemoved && window.zhixuDesktop.hasInPageUpdater);
+    // 若用户安装的是旧版桌面端外壳（含旧版签名校验或未去除旧菜单栏），由服务端主动引导一次一键覆盖安装，升级后永久支持页内自动更新
+    const isOldShell = !(window.zhixuDesktop && window.zhixuDesktop.menuBarRemoved && window.zhixuDesktop.hasInPageUpdater && window.zhixuDesktop.unsignedUpdaterOk);
     if (isOldShell) {
       const snoozeUntil = Number(localStorage.getItem('zhixu_old_shell_snooze') || 0);
       if (Date.now() >= snoozeUntil) {
@@ -642,8 +642,8 @@ function lqTheme(k) {
             const bar = document.createElement('div');
             bar.id = 'zxOldShellBar';
             bar.style.cssText = 'position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:2150;display:flex;align-items:center;gap:12px;padding:10px 16px;border-radius:14px;background:linear-gradient(135deg,#0f172a,#1e3a8a);border:1px solid rgba(96,165,250,.55);color:#fff;font-size:13px;font-weight:700;box-shadow:0 14px 36px rgba(15,23,42,.38);max-width:94vw;flex-wrap:wrap';
-            bar.innerHTML = '<span>🚀 检测到您正在使用旧版电脑客户端，建议一键升级至最新版 <strong>V' + String(d.version || '').replace(/</g,'') + '</strong>（已去除旧顶部菜单栏并支持页内进度更新）</span>'
-              + '<a href="' + String(d.target.download_url).replace(/"/g,'') + '" id="zxOldShellDl" style="text-decoration:none;border-radius:999px;background:linear-gradient(90deg,#f59e0b,#ea580c);color:#fff;padding:6px 15px;font-size:12.5px;font-weight:800;white-space:nowrap">⬇ 一键下载并升级最新版</a>'
+            bar.innerHTML = '<span>🚀 检测到旧版客户端（内置旧签名校验会导致自动更新中断）：点击右侧覆盖升级至 <strong>V' + String(d.version || '').replace(/</g,'') + '</strong>，升级一次后永久支持页内全自动静默更新</span>'
+              + '<a href="' + String(d.target.download_url).replace(/"/g,'') + '" id="zxOldShellDl" style="text-decoration:none;border-radius:999px;background:linear-gradient(90deg,#f59e0b,#ea580c);color:#fff;padding:6px 15px;font-size:12.5px;font-weight:800;white-space:nowrap">⬇ 一键下载覆盖升级</a>'
               + '<button type="button" id="zxOldShellLater" style="border:0;background:rgba(255,255,255,.14);color:#e2e8f0;border-radius:999px;padding:5px 11px;font-size:12px;cursor:pointer">稍后</button>';
             document.body.appendChild(bar);
             document.getElementById('zxOldShellLater').onclick = () => {
@@ -812,6 +812,17 @@ function lqTheme(k) {
   const canBind = {{ 'true' if current_user.is_authenticated and current_user.role != 'student' and current_user.has_perm('lockquiz.view') else 'false' }};
   const uid = {{ current_user.id if current_user.is_authenticated else 0 }};
   const DISMISS_KEY = 'zhixu_pc_bind_dismissed_' + uid;
+  const BOUND_KEY = 'zhixu_pc_bound_' + uid;
+  const showBindToast = (msg, ok) => {
+    const old = document.getElementById('__zxWebBindToast');
+    if (old) old.remove();
+    const t = document.createElement('div');
+    t.id = '__zxWebBindToast';
+    t.style.cssText = 'position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:99999;padding:11px 22px;border-radius:999px;font-size:13.5px;font-weight:800;color:#fff;box-shadow:0 12px 32px rgba(15,23,42,.32);background:' + (ok ? 'linear-gradient(90deg,#059669,#10b981)' : '#dc2626');
+    t.textContent = msg;
+    document.body.appendChild(t);
+    setTimeout(() => { if (t) t.remove(); }, 4500);
+  };
   window.__zxPairWithCode = async function(rawCode, statusEl, btnEl, opts) {
     opts = opts || {};
     const code = String(rawCode || '').trim().toUpperCase().replace(/[\s-]/g, '');
@@ -843,7 +854,11 @@ function lqTheme(k) {
         if (btnEl) { btnEl.disabled = false; btnEl.textContent = oldTxt; }
         return;
       }
-      try { localStorage.setItem('zhixu_dev_token', d.key || ''); } catch (_) {}
+      try {
+        localStorage.setItem('zhixu_dev_token', d.key || '');
+        localStorage.setItem(BOUND_KEY, '1');
+        localStorage.setItem(DISMISS_KEY, '1');
+      } catch (_) {}
       if (window.zhixuDesktop || /Electron/i.test(navigator.userAgent || '')) {
         location.hash = '#__zx_cmd=save-pair?device_id=' + encodeURIComponent(d.device_id || '')
           + '&key=' + encodeURIComponent(d.key || '')
@@ -865,28 +880,59 @@ function lqTheme(k) {
     }
   };
   window.__zxOneClickBindPc = async function(customName, btnEl) {
-    if (btnEl) { btnEl.disabled = true; btnEl.textContent = '⏳ 正在自动配对绑定…'; }
+    if (btnEl) { btnEl.disabled = true; btnEl.textContent = '⏳ 正在全自动匹配绑定…'; }
     try {
       const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+      const devLabel = (customName || '孩子学习电脑').trim() || '孩子学习电脑';
       const r = await fetch('/api/lockquiz/devices/create-pair-code', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
-        body: JSON.stringify({ name: (customName || '孩子学习电脑').trim() || '孩子学习电脑' })
+        body: JSON.stringify({ name: devLabel })
       });
-      const d = await r.json();
+      const d = await r.json().catch(() => ({}));
       if (!d || !d.ok || !d.pair_code) {
-        alert((d && d.error) || '生成配对码失败，请稍后重试');
+        showBindToast('⚠ ' + ((d && d.error) || '生成配对码失败，请稍后重试'), false);
         if (btnEl) { btnEl.disabled = false; btnEl.textContent = '✅ 是，一键绑定当前电脑'; }
         return;
       }
-      location.hash = '#__zx_cmd=auto-pair?code=' + encodeURIComponent(d.pair_code) + '&_t=' + Date.now();
+      // 直接在同一次点击内自动完成 /api/lockquiz/pair 配对（零手工输码，兼容所有新旧客户端版本！）
+      const pr = await fetch('/api/lockquiz/pair', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          code: d.pair_code,
+          hostname: (window.zhixuDesktop && window.zhixuDesktop.platform ? ('PC-' + window.zhixuDesktop.platform) : 'PC-Desktop'),
+          client_version: (window.zhixuDesktop && window.zhixuDesktop.appVersion) || '{{ VERSION }}'
+        })
+      });
+      const pd = await pr.json().catch(() => ({}));
+      if (!pr.ok || !pd.ok) {
+        showBindToast('⚠ ' + ((pd && pd.error) || '自动匹配失败，请稍后重试'), false);
+        if (btnEl) { btnEl.disabled = false; btnEl.textContent = '✅ 是，一键绑定当前电脑'; }
+        return;
+      }
+      window.__zxPcBound = true;
+      try {
+        localStorage.setItem('zhixu_dev_token', pd.key || '');
+        localStorage.setItem(BOUND_KEY, '1');
+        localStorage.setItem(DISMISS_KEY, '1');
+      } catch (_) {}
+      if (pd.key) {
+        document.cookie = 'zhixu_dev_token=' + encodeURIComponent(pd.key) + '; path=/; max-age=2592000; SameSite=Lax';
+      }
+      if (window.zhixuDesktop || /Electron/i.test(navigator.userAgent || '')) {
+        location.hash = '#__zx_cmd=save-pair?device_id=' + encodeURIComponent(pd.device_id || '')
+          + '&key=' + encodeURIComponent(pd.key || '')
+          + '&name=' + encodeURIComponent(pd.name || devLabel)
+          + '&_t=' + Date.now();
+      }
       const m = document.getElementById('zxAutoBindModal');
       if (m) m.remove();
-      localStorage.removeItem(DISMISS_KEY);
-      if (btnEl) { btnEl.textContent = '✅ 已发送绑定指令'; }
-      setTimeout(() => { if (location.pathname.includes('/lockquiz/remote-control')) location.reload(); }, 1800);
+      if (btnEl) { btnEl.textContent = '✅ 已自动绑定成功'; }
+      showBindToast('🎉 已全自动绑定为「' + (pd.name || devLabel) + '」！绑定一次永久生效，不再重复提示。', true);
+      setTimeout(() => { if (location.pathname.includes('/lockquiz/remote-control')) location.reload(); }, 1200);
     } catch (_) {
-      alert('网络异常，请重试');
+      showBindToast('⚠ 网络异常，请重试', false);
       if (btnEl) { btnEl.disabled = false; btnEl.textContent = '✅ 是，一键绑定当前电脑'; }
     }
   };
@@ -894,7 +940,7 @@ function lqTheme(k) {
   if (!canBind) return;
   const isElectron = !!(window.zhixuDesktop || document.body.classList.contains('is-electron') || /Electron/i.test(navigator.userAgent || ''));
   if (!isElectron) return;
-  if (localStorage.getItem(DISMISS_KEY) === '1') return;
+  if (localStorage.getItem(DISMISS_KEY) === '1' || localStorage.getItem(BOUND_KEY) === '1' || localStorage.getItem('zhixu_dev_token')) return;
 
   setTimeout(() => {
     if (window.__zxPcBound === true) return;

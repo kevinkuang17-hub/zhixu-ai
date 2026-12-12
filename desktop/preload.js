@@ -6,5 +6,6 @@ contextBridge.exposeInMainWorld('zhixuDesktop', {
   version: process.versions.electron,
   appVersion,
   hasInPageUpdater: true,
-  menuBarRemoved: true
+  menuBarRemoved: true,
+  unsignedUpdaterOk: true
 });
