@@ -18776,7 +18776,7 @@ def zhixu_class_pets():
 
     def _ensure_custom_pet_stages(fk):
         """为所有既有与新建 AI 定制宠物自动合成并永久缓存 8 阶进化图（Lv.1 幼态 → Lv.8 黄金神兽满阶），零额外 API 费用。"""
-        base_fp = _fig_path(fk)
+        base_fp = _fig_file(fk, '')
         fallback_url = _fig_url(fk)
         if not fallback_url or not os.path.isfile(base_fp):
             return [fallback_url] * 8 if fallback_url else []
@@ -18795,7 +18795,7 @@ def zhixu_class_pets():
         src_img = None
         for idx, (sc, col, star_cnt, has_ring, has_crown, has_rays) in enumerate(specs, start=1):
             st_key = f'lv{idx}'
-            st_fp = _fig_path(fk, st_key)
+            st_fp = _fig_file(fk, st_key)
             if not (os.path.isfile(st_fp) and os.path.getsize(st_fp) > 2048):
                 try:
                     import math as _m
