@@ -312,7 +312,7 @@
       clear();
       app.appendChild(h('h1', { class: 'center', text: '请点你的名字开始答题' }));
       if (!r.members.length) {
-        app.appendChild(h('p', { class: 'center sub', text: '还没有答题成员：请爸爸妈妈在「家庭答题 → 这台设备 → 答题成员」里添加。' }));
+        app.appendChild(h('p', { class: 'center sub', text: '还没有答题成员：请爸爸妈妈在「智能学习中心 → 这台设备 → 答题成员」里添加。' }));
         return;
       }
       var box = h('div', { class: 'members' });
@@ -349,7 +349,7 @@
       box.innerHTML = '';
       if (!r.ok) { box.appendChild(h('p', { class: 'sub', text: r.error || '加载失败' })); return; }
       if (!r.units.length) {
-        box.appendChild(h('p', { class: 'sub', style: 'font-size:18px', text: '还没有跟读课：请爸爸妈妈在「家庭答题 → 教材目录」给课本点「🧠 出题 + 跟读」，或给你设置英语课本。' }));
+        box.appendChild(h('p', { class: 'sub', style: 'font-size:18px', text: '还没有跟读课：请爸爸妈妈在「智能学习中心 → 教材目录」给课本点「🧠 出题 + 跟读」，或给你设置英语课本。' }));
         return;
       }
       box.appendChild(h('p', { class: 'sub', style: 'font-size:17px', text: '跟着课本读 ' + r.minutes + ' 分钟左右，读完做个小测' + (r.points ? '，满 60 分奖励 ' + r.points + ' 积分（每天一次）' : '') }));
@@ -479,7 +479,7 @@
         // ★ 2026-10-25 现场：只写「请爸爸妈妈去对应」，看不出卡在哪 —— 系统会自动对应，对应不上把每本书的原因列出来
         box.appendChild(h('p', { class: 'sub', style: 'font-size:18px', text: '还没有能看的同步课堂课' + ((r.why || []).length ? '：' : '。') }));
         (r.why || []).forEach(function (w) { box.appendChild(h('p', { class: 'sub', style: 'font-size:16px;text-align:left', text: '· ' + w })); });
-        box.appendChild(h('p', { class: 'sub', style: 'font-size:15px', text: '系统会自动给课本对应同步课堂；对应不上时，爸爸妈妈可在「家庭答题 → 教材目录 → 同步课堂」点「一键全部自动对应」或手动选。' }));
+        box.appendChild(h('p', { class: 'sub', style: 'font-size:15px', text: '系统会自动给课本对应同步课堂；对应不上时，爸爸妈妈可在「智能学习中心 → 教材目录 → 同步课堂」点「一键全部自动对应」或手动选。' }));
         return;
       }
       box.appendChild(h('p', { class: 'sub', style: 'font-size:17px', text: '每天的 AI 老师课按课本进度自动出，看完做个小测' + (r.points ? '，满 60 分奖励 ' + r.points + ' 积分（每天一次）' : '') }));

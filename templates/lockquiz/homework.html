@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% block title %}作业与打卡 · 家庭答题{% endblock %}
+{% block title %}作业与打卡 · 智能学习中心{% endblock %}
 {% block page_title %}作业与打卡{% endblock %}
 {% block content %}
 {# ★ 2026-09-26 AI 改作业 / 作业打卡。★ 2026-09-27 现场：① 打卡日期范围由查询条件定（不再固定 14 天）；
-   ② 「家庭答题所有涉及搜索的都按抬头做查询」—— 列表改成表格（全站查询弹窗按表头生成按列筛选），详情点开在上方显示。 #}
+   ② 「智能学习中心所有涉及搜索的都按抬头做查询」—— 列表改成表格（全站查询弹窗按表头生成按列筛选），详情点开在上方显示。 #}
 {% include "lockquiz/_group_push.html" %}
 <form class="row g-2 mb-3" method="get">
   <div class="col-6 col-md-3"><select name="member" class="form-select form-select-sm"><option value="">全部孩子</option>

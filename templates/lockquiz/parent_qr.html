@@ -11,14 +11,14 @@
       <h5 class="mt-2">{{ done }}</h5>
       {% if auto %}<div class="text-secondary small">「{{ dev.name }}」· {{ what }} —— 你刚扫码登录，已自动确认</div>{% endif %}
       {% if go %}
-        <a class="btn btn-primary mt-3" href="{{ go }}" id="pqGo"><i class="bi bi-gear"></i> 打开「{{ dev.name }}」的家庭答题设置</a>
+        <a class="btn btn-primary mt-3" href="{{ go }}" id="pqGo"><i class="bi bi-gear"></i> 打开「{{ dev.name }}」的智能学习中心设置</a>
         {% if go_auto %}<div class="text-secondary small mt-2" id="pqTip">3 秒后自动打开…</div>
         <script>setTimeout(function () { location.href = {{ go|tojson }}; }, 3000);</script>{% endif %}
       {% else %}<div class="text-secondary small">可以关掉这个页面了</div>{% endif %}
     {% elif why %}
       <div style="font-size:48px">⚠️</div>
       <h6 class="mt-2">{{ why }}</h6>
-      {% if go %}<a class="btn btn-outline-primary mt-3" href="{{ go }}"><i class="bi bi-gear"></i> 打开「{{ dev.name }}」的家庭答题设置</a>{% endif %}
+      {% if go %}<a class="btn btn-outline-primary mt-3" href="{{ go }}"><i class="bi bi-gear"></i> 打开「{{ dev.name }}」的智能学习中心设置</a>{% endif %}
     {% else %}
       <div style="font-size:44px">💻</div>
       <h5 class="mt-2 mb-1">「{{ dev.name }}」请求家长确认</h5>

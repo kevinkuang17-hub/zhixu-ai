@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}教材目录 · 家庭答题{% endblock %}
+{% block title %}教材目录 · 智能学习中心{% endblock %}
 {% block page_title %}教材目录{% endblock %}
 {% block content %}
 {% macro book_units(units) %}
@@ -148,7 +148,7 @@
 {% if pdf_lib %}<div class="card mb-3" id="bookLib"><div class="card-header py-2 fw-semibold">📚 服务器课本库（只有你能看）
   <span class="small text-secondary fw-normal">· {{ pdf_lib|length }} 本 · 共 {{ '%.1f'|format(lib_mb) }} MB · 存在服务器上，发版 / 重启都不会丢</span></div>
 <div class="card-body">
-  {% if not ai_ready %}<div class="alert alert-warning py-2 small mb-2">还没配置看图的 AI（家庭答题 → 全局设置 → AI 改作业），书存下来了但读不了目录。配好后点每本的「🤖 重新读目录」即可，不用重新下载。</div>{% endif %}
+  {% if not ai_ready %}<div class="alert alert-warning py-2 small mb-2">还没配置看图的 AI（智能学习中心 → 全局设置 → AI 改作业），书存下来了但读不了目录。配好后点每本的「🤖 重新读目录」即可，不用重新下载。</div>{% endif %}
   <div class="small text-secondary mb-2">「🤖 重新读目录」：AI 读封面、目录、字表 / 单词表 → 生成教材目录草稿（上面确认导入）。「🧠 出题 + 跟读」：目录导入后，按单元读正文出课文题、做跟读课。</div>
   <div class="table-responsive"><table class="table table-sm mb-0 small align-middle" data-no-search>
     <thead class="table-light"><tr><th>课本</th><th>来源</th><th class="text-end">大小</th><th>存入时间</th><th>教材目录</th><th>对应课本</th><th class="text-end">操作</th></tr></thead>

@@ -125,21 +125,18 @@ def _nav():
     elif ep in learning_eps or ep.startswith('lq_'):
         links = [
             it('lq_home', '学习总览', 'bi-grid-1x2', 'lockquiz.view', match='lq_device'),
-            it('lq_remote_control', '电脑远程管控', 'bi-shield-lock-fill', 'lockquiz.view'),
+            it('lq_remote_control', '电脑绑定与远程管控', 'bi-shield-lock-fill', 'lockquiz.view'),
             it('lq_records', '答题记录', 'bi-list-check', 'lockquiz.view'),
-            it('lq_redeem', '积分与兑换', 'bi-gift', 'lockquiz.view'),
-            it('lq_homework', '作业与打卡', 'bi-journal-check', 'lockquiz.view'),
-            it('lq_checkin', '每日打卡', 'bi-calendar-check', 'lockquiz.view'),
             it('lq_wrongbook', '错题本', 'bi-journal-x', 'lockquiz.view'),
             it('lq_exams', '单元测', 'bi-clipboard-check', 'lockquiz.view'),
-            it('lq_report', '学习报表', 'bi-bar-chart-line', 'lockquiz.view'),
-            it('lq_review', '人脸复核', 'bi-person-bounding-box', 'lockquiz.face_review'),
-            it('lq_materials', '学习资料', 'bi-folder2-open', 'lockquiz.view', match='lq_material'),
-            it('lq_pcmsg', '电脑留言', 'bi-chat-heart', 'lockquiz.view'),
-            it('lq_videos', '教学视频', 'bi-play-btn', 'lockquiz.view'),
+            it('lq_homework', '作业与打卡', 'bi-journal-check', 'lockquiz.view'),
+            it('lq_checkin', '每日打卡', 'bi-calendar-check', 'lockquiz.view'),
+            it('lq_materials', '学习资料与电子书', 'bi-folder2-open', 'lockquiz.view', match='lq_material'),
             it('lq_books', '教材目录', 'bi-book', 'lockquiz.view', match='lq_book|lq_textbook|lq_sync|lq_smartedu'),
+            it('lq_redeem', '积分与兑换', 'bi-gift', 'lockquiz.view'),
             it('lq_rewards', '奖励设置', 'bi-trophy', 'lockquiz.view'),
-            it('lq_updates', '电脑端更新', 'bi-cloud-arrow-down', 'lockquiz.view'),
+            it('lq_report', '学习报表', 'bi-bar-chart-line', 'lockquiz.view'),
+            it('download_center', '客户端下载与更新', 'bi-cloud-arrow-down'),
             it('lq_settings', '学习设置', 'bi-sliders', 'lockquiz.view'),
         ]
         groups.append({'key':'learning','group':True,'label':'智能学习中心','icon':'bi-journal-bookmark-fill','links':[x for x in links if x],'open':True})

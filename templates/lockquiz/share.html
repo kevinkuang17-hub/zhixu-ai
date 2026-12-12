@@ -36,5 +36,5 @@ video,img{width:100%;border-radius:10px;background:#000;display:block}img{backgr
   {% for it in pub['items'] %}<div class="it"><span class="{{ 'ok' if it.is_correct else 'bad' }}">{{ '✔' if it.is_correct else '✘' }}</span>
     {{ it.no }}. {{ it.question }}　<span class="sub">答：{{ it.student_answer }}{% if not it.is_correct %}；正确：{{ it.correct_answer }}{% endif %}</span></div>{% endfor %}
 </div>{% endif %}
-<div class="sub" style="text-align:center">家庭答题 · 链接 30 天内有效</div>
+<div class="sub" style="text-align:center">智能学习中心 · 链接 30 天内有效</div>
 </div></body></html>

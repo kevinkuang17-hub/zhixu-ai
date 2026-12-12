@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% block title %}单元测 · 家庭答题{% endblock %}
+{% block title %}单元测 · 智能学习中心{% endblock %}
 {% block page_title %}单元测{% endblock %}
 {% block content %}
 {# ★ 2026-09-29 PRD「K-9 单元阶段性测试系统」第一期：家长看每次单元测的分数、评级、知识点掌握率、诊断语和错题 #}
-<div class="mb-2"><a href="{{ url_for('lq_home') }}" class="btn btn-sm btn-outline-secondary">← 家庭答题</a>
+<div class="mb-2"><a href="{{ url_for('lq_home') }}" class="btn btn-sm btn-outline-secondary">← 智能学习中心</a>
   <span class="small text-secondary ms-2">孩子在答题页「单元测」分区考：学到的单元都能考；卷子 = 这单元做过的题（错过的优先）+ 没做过的新题。</span></div>
 {# ★ 2026-09-29 家长布置单元测：没学到的单元也能布置；孩子答题页「单元测」里置顶 📌 #}
 <div class="card mb-3"><div class="card-header py-2 fw-semibold">布置单元测</div><div class="card-body small">

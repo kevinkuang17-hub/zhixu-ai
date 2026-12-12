@@ -1,6 +1,6 @@
 {% extends "base.html" %}
-{% block title %}家庭答题{% endblock %}
-{% block page_title %}家庭答题 · 总览{% endblock %}
+{% block title %}智能学习中心{% endblock %}
+{% block page_title %}智能学习中心 · 总览{% endblock %}
 {% block topbar_actions %}
 {% if current_user.has_perm('lockquiz.edit') %}
 <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#lqNewDev"><i class="bi bi-plus-lg"></i> 新增设备</button>
@@ -115,9 +115,6 @@
         <button name="q" value="force" class="btn btn-sm btn-light" title="孩子电脑马上弹出答题"><i class="bi bi-pencil-square"></i> 现在答题</button>
         <button name="q" value="pause" class="btn btn-sm btn-light" title="今天不锁屏"><i class="bi bi-pause-circle"></i> 今天暂停</button>
         <button name="q" value="unpause" class="btn btn-sm btn-light" title="取消暂停/临时开放"><i class="bi bi-arrow-counterclockwise"></i> 恢复</button>
-        {# ★ 2026-10-18 远程开机：电脑离线、已设置唤醒时卡片上直接给 #}
-        {% set _wl = (lq_wol or {}).get(d.id|string) or {} %}{% if not on and _wl.get('rid') and _wl.get('mac') %}
-        <button type="button" class="btn btn-sm btn-primary" data-lq-wake="{{ url_for('lq_device_wol', did=d.id) }}" data-name="{{ d.name }}" data-std-icon="off" title="让家里的路由器发开机信号"><i class="bi bi-power"></i> 远程开机</button>{% endif %}
       </form>
       {% endif %}
       {# ★ 2026-10-07 现场：「删除这台设备没有路径」—— iPad 这类网页设备的详情页没有「电脑」标签，停用按钮藏在里面找不到；卡片上直接给 #}
