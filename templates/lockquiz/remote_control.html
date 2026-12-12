@@ -41,6 +41,16 @@
         <button type="button" id="rcBindThisPcBtn" class="btn btn-primary btn-sm rounded-pill w-100 fw-bold d-none" onclick="window.__zxOneClickBindPc && window.__zxOneClickBindPc(document.getElementById('rcNewDevName').value, this)">🖥 一键绑定当前电脑（免输码）</button>
       </div>
     </form>
+    <hr class="my-3" style="border-color:rgba(37,99,235,.18)">
+    <div class="row g-2 align-items-center">
+      <div class="col-md-5">
+        <strong class="text-primary">🔗 已有 8 位配对码？直接输入绑定当前电脑</strong>
+        <div class="small text-secondary mt-1">无论是在电脑客户端还是网页版，粘贴上方生成的 8 位配对码即可立即完成本机配对绑定。</div>
+      </div>
+      <div class="col-md-4"><input type="text" id="rcPairCodeInput" maxlength="10" class="form-control form-control-sm fw-bold" style="text-transform:uppercase;letter-spacing:1.5px" placeholder="输入 8 位配对码，例如 ABCD1234"></div>
+      <div class="col-md-3"><button type="button" id="rcPairCodeBtn" class="btn btn-success btn-sm rounded-pill w-100 fw-bold" onclick="window.__zxPairWithCode && window.__zxPairWithCode(document.getElementById('rcPairCodeInput').value, document.getElementById('rcPairCodeMsg'), this, {reloadAfter:true})">✅ 立即配对绑定本机</button></div>
+      <div class="col-12"><div id="rcPairCodeMsg" class="small fw-bold" style="display:none"></div></div>
+    </div>
   </div>
   <script>if(window.zhixuDesktop||/Electron/i.test(navigator.userAgent||'')){var b=document.getElementById('rcBindThisPcBtn');if(b)b.classList.remove('d-none');}</script>
 

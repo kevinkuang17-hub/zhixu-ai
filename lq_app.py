@@ -2868,14 +2868,14 @@ def _lq_api_err(msg, code=400):
 def lq_api_pair():
     """电脑用家长在网页上生成的配对码换设备密钥（配对码一次有效、30 分钟过期）。"""
     if not _license_ok('lockquiz.view'):
-        return _lq_api_err('本系统未开通「家庭答题」模块', 403)
+        return _lq_api_err('本系统未开通「智能学习中心」模块', 403)
     d = request.get_json(silent=True) or {}
     code = (d.get('code') or '').strip().upper().replace(' ', '').replace('-', '')
     if len(code) != 8:
         return _lq_api_err('配对码是 8 位')
     dev = LqDevice.query.filter_by(pair_code=code, is_active=True).first()
     if dev is None or not dev.pair_expires or dev.pair_expires < get_local_now():
-        return _lq_api_err('配对码不对或已过期：请在网页「家庭答题 → 电脑」里重新生成', 404)
+        return _lq_api_err('配对码不对或已过期：请在网页「智能学习中心 → 电脑远程管控」里重新生成', 404)
     owner = db.session.get(User, dev.owner_id) if dev.owner_id else None
     if not owner or not owner.is_active:
         return _lq_api_err('所属账号已停用，不能完成设备配对', 403)

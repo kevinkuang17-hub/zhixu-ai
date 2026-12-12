@@ -107,10 +107,16 @@ body.is-electron .zx-app-only{display:inline}
       </div>
       <div id="btnWrap"><button type="submit" class="login-submit" id="lgBtn" disabled>登录知序 AI</button></div>
     </form>
-    <div class="zx-app-only" style="margin-top:14px;padding-top:12px;border-top:1px dashed #e2e8f0">
-      <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <a href="#__zx_cmd=lock-cfg" style="flex:1;text-align:center;text-decoration:none;padding:9px 10px;border-radius:12px;background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;font-size:12.5px;font-weight:800">🔗 孩子电脑配对绑定</a>
-        <a href="#__zx_cmd=lock" style="flex:1;text-align:center;text-decoration:none;padding:9px 10px;border-radius:12px;background:#fff7ed;border:1px solid #fed7aa;color:#c2410c;font-size:12.5px;font-weight:800">🔒 立即进入学习锁屏</a>
+    <div style="margin-top:16px;padding:13px 14px;border-radius:14px;background:linear-gradient(135deg,#eff6ff,#f0fdf4);border:1px solid #bfdbfe">
+      <div style="font-size:12.5px;font-weight:800;color:#1e3a8a;margin-bottom:6px">🔗 孩子电脑配对绑定（输入家长端生成的 8 位配对码，免账号密码进入）</div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <input id="loginPairCode" type="text" class="form-control form-control-sm" maxlength="10" placeholder="输入 8 位配对码，例如 ABCD1234" style="text-transform:uppercase;letter-spacing:1.5px;font-weight:700">
+        <button type="button" id="loginPairBtn" class="btn btn-primary btn-sm text-nowrap fw-bold" style="border-radius:10px;padding:7px 14px">立即配对</button>
+      </div>
+      <div id="loginPairMsg" style="font-size:12px;margin-top:6px;display:none"></div>
+      <div class="zx-app-only" style="margin-top:10px;padding-top:9px;border-top:1px dashed #cbd5e1;display:flex;gap:8px;flex-wrap:wrap">
+        <a href="#__zx_cmd=lock" style="flex:1;text-align:center;text-decoration:none;padding:7px 10px;border-radius:10px;background:#fff7ed;border:1px solid #fed7aa;color:#c2410c;font-size:12px;font-weight:800">🔒 立即进入学习锁屏</a>
+        <a href="#__zx_cmd=lock-cfg" style="flex:1;text-align:center;text-decoration:none;padding:7px 10px;border-radius:10px;background:#ffffff;border:1px solid #bfdbfe;color:#1d4ed8;font-size:12px;font-weight:800">⚙ 本机锁屏高级设置</a>
       </div>
     </div>
     <div class="login-help">忘记密码：请联系所在学校管理员或知序 AI 系统管理员。</div>
@@ -160,6 +166,56 @@ body.is-electron .zx-app-only{display:inline}
       setTimeout(function(){vcBtn.disabled=false;},30000);
     };
   }
+  var lpBtn=document.getElementById('loginPairBtn'),lpIn=document.getElementById('loginPairCode'),lpMsg=document.getElementById('loginPairMsg');
+  async function doLoginPair(){
+    if(!lpIn||!lpBtn||!lpMsg)return;
+    var code=(lpIn.value||'').trim().toUpperCase().replace(/[\s-]/g,'');
+    lpMsg.style.display='block';
+    if(code.length!==8){
+      lpMsg.style.color='#dc2626';
+      lpMsg.textContent='⚠ 请输入完整的 8 位配对码（在网页端「智能学习中心 → 电脑远程管控」生成）';
+      return;
+    }
+    lpBtn.disabled=true;lpBtn.textContent='配对中…';
+    lpMsg.style.color='#2563eb';lpMsg.textContent='⏳ 正在验证配对码并绑定本机…';
+    try{
+      var r=await fetch('/api/lockquiz/pair',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({
+          code:code,
+          hostname:(window.zhixuDesktop&&window.zhixuDesktop.platform?('PC-'+window.zhixuDesktop.platform):'Web-Client'),
+          client_version:(window.zhixuDesktop&&window.zhixuDesktop.appVersion)||'{{ VERSION }}'
+        })
+      });
+      var d=await r.json().catch(function(){return {};});
+      if(!r.ok||!d.ok){
+        lpMsg.style.color='#dc2626';
+        lpMsg.textContent='⚠ '+((d&&d.error)||'配对码无效或已过期，请重新生成');
+        lpBtn.disabled=false;lpBtn.textContent='立即配对';
+        return;
+      }
+      try{localStorage.setItem('zhixu_dev_token',d.key||'');}catch(_){}
+      if(window.zhixuDesktop||/Electron/i.test(navigator.userAgent||'')){
+        location.hash='#__zx_cmd=save-pair?device_id='+encodeURIComponent(d.device_id||'')
+          +'&key='+encodeURIComponent(d.key||'')
+          +'&name='+encodeURIComponent(d.name||'')
+          +'&_t='+Date.now();
+      }
+      lpMsg.style.color='#059669';
+      lpMsg.textContent='✅ 配对成功！已绑定为「'+(d.name||('设备#'+d.device_id))+'」，正在免登录进入学习空间…';
+      lpBtn.textContent='✅ 已配对';
+      setTimeout(function(){
+        if(d.key) location.href='/desktop/bound?device_token='+encodeURIComponent(d.key);
+      },700);
+    }catch(_){
+      lpMsg.style.color='#dc2626';
+      lpMsg.textContent='⚠ 网络异常，请检查网络连接后重试';
+      lpBtn.disabled=false;lpBtn.textContent='立即配对';
+    }
+  }
+  if(lpBtn) lpBtn.onclick=doLoginPair;
+  if(lpIn) lpIn.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();doLoginPair();}});
 })();
 </script>
 {% endblock %}

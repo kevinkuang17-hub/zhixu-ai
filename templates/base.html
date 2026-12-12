@@ -812,6 +812,58 @@ function lqTheme(k) {
   const canBind = {{ 'true' if current_user.is_authenticated and current_user.role != 'student' and current_user.has_perm('lockquiz.view') else 'false' }};
   const uid = {{ current_user.id if current_user.is_authenticated else 0 }};
   const DISMISS_KEY = 'zhixu_pc_bind_dismissed_' + uid;
+  window.__zxPairWithCode = async function(rawCode, statusEl, btnEl, opts) {
+    opts = opts || {};
+    const code = String(rawCode || '').trim().toUpperCase().replace(/[\s-]/g, '');
+    const setMsg = (txt, isErr) => {
+      if (!statusEl) return;
+      statusEl.style.display = 'block';
+      statusEl.style.color = isErr ? '#dc2626' : '#059669';
+      statusEl.textContent = txt;
+    };
+    if (code.length !== 8) {
+      setMsg('⚠ 请输入完整的 8 位配对码（可在「智能学习中心 → 电脑远程管控」一键生成）', true);
+      return;
+    }
+    const oldTxt = btnEl ? btnEl.textContent : '';
+    if (btnEl) { btnEl.disabled = true; btnEl.textContent = '⏳ 正在配对…'; }
+    try {
+      const r = await fetch('/api/lockquiz/pair', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          code: code,
+          hostname: (window.zhixuDesktop && window.zhixuDesktop.platform ? ('PC-' + window.zhixuDesktop.platform) : 'Web-Client'),
+          client_version: (window.zhixuDesktop && window.zhixuDesktop.appVersion) || '{{ VERSION }}'
+        })
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.ok) {
+        setMsg('⚠ ' + ((d && d.error) || '配对码无效或已过期，请重新生成'), true);
+        if (btnEl) { btnEl.disabled = false; btnEl.textContent = oldTxt; }
+        return;
+      }
+      try { localStorage.setItem('zhixu_dev_token', d.key || ''); } catch (_) {}
+      if (window.zhixuDesktop || /Electron/i.test(navigator.userAgent || '')) {
+        location.hash = '#__zx_cmd=save-pair?device_id=' + encodeURIComponent(d.device_id || '')
+          + '&key=' + encodeURIComponent(d.key || '')
+          + '&name=' + encodeURIComponent(d.name || '')
+          + '&_t=' + Date.now();
+      }
+      setMsg('✅ 配对成功！当前电脑已绑定为「' + (d.name || ('设备#' + d.device_id)) + '」，支持 5 秒远程锁屏与打卡控制。', false);
+      if (btnEl) { btnEl.textContent = '✅ 已配对成功'; }
+      setTimeout(() => {
+        if (opts.redirectToBound && d.key) {
+          location.href = '/desktop/bound?device_token=' + encodeURIComponent(d.key);
+        } else if (opts.reloadAfter) {
+          location.reload();
+        }
+      }, 900);
+    } catch (_) {
+      setMsg('⚠ 网络异常，请稍后重试', true);
+      if (btnEl) { btnEl.disabled = false; btnEl.textContent = oldTxt; }
+    }
+  };
   window.__zxOneClickBindPc = async function(customName, btnEl) {
     if (btnEl) { btnEl.disabled = true; btnEl.textContent = '⏳ 正在自动配对绑定…'; }
     try {

@@ -31,7 +31,16 @@
     <p>电脑客户端与网页版使用同一登录身份、同一权限体系和服务端数据。根据当前账号展示可访问的学习入口，不在电脑本地另建学生档案或宠物成长数据。</p>
     <div class="dh-pill"><i class="bi bi-shield-check"></i> 安全登录 · 权限隔离 · MySQL 统一数据</div>
     <div class="dh-pill ms-1" id="desktopRuntime"><i class="bi bi-globe2"></i> 网页访问</div>
-    <div id="desktopQuickControls" style="display:none;margin-top:16px;padding-top:14px;border-top:1px solid rgba(255,255,255,.22);gap:10px;flex-wrap:wrap">
+    <div style="margin-top:16px;padding:12px 14px;border-radius:14px;background:rgba(15,23,42,.24);border:1px solid rgba(255,255,255,.22)">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <span style="font-size:13px;font-weight:800;color:#fff">🔗 电脑配对绑定：</span>
+        <input id="dhPairCode" type="text" maxlength="10" placeholder="输入家长端生成的 8 位配对码，如 ABCD1234" style="flex:1;min-width:210px;max-width:300px;padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.95);color:#0f172a;font-size:13px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase">
+        <button type="button" id="dhPairBtn" class="btn btn-warning btn-sm rounded-pill px-3 fw-bold text-dark" onclick="window.__zxPairWithCode && window.__zxPairWithCode(document.getElementById('dhPairCode').value, document.getElementById('dhPairMsg'), this, {redirectToBound:true})">⚡ 立即配对本机</button>
+        <a href="{{ url_for('lq_remote_control') }}" class="btn btn-outline-light btn-sm rounded-pill px-3 fw-bold"><i class="bi bi-key-fill"></i> 去生成 8 位配对码</a>
+      </div>
+      <div id="dhPairMsg" style="font-size:12px;margin-top:6px;display:none;color:#fef08a;font-weight:700"></div>
+    </div>
+    <div id="desktopQuickControls" style="display:none;margin-top:12px;padding-top:12px;border-top:1px solid rgba(255,255,255,.22);gap:10px;flex-wrap:wrap">
       <a href="#__zx_cmd=lock" class="btn btn-warning btn-sm rounded-pill px-3 fw-bold text-dark"><i class="bi bi-lock-fill"></i> 立即开启全屏锁屏答题</a>
       <a href="#__zx_cmd=lock-cfg" class="btn btn-light btn-sm rounded-pill px-3 fw-bold text-primary"><i class="bi bi-sliders"></i> 本机配对 / 定时锁屏 / 开机自启</a>
       <a href="{{ url_for('lq_remote_control') }}" class="btn btn-outline-light btn-sm rounded-pill px-3 fw-bold"><i class="bi bi-shield-lock"></i> 家长远程管控与配对码</a>

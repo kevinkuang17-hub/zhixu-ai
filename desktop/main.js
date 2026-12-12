@@ -88,6 +88,19 @@ function dispatchDesktopToolAction(act, params) {
     const code = (params && params.get('code') || '').trim();
     if (code) autoPairWithCode(code);
   }
+  else if (a === 'save-pair') {
+    const devId = Number((params && params.get('device_id')) || 0);
+    const devKey = String((params && params.get('key')) || '').trim();
+    const devName = String((params && params.get('name')) || '').trim();
+    if (devKey) {
+      const c = readConfig();
+      saveConfig({ ...c, lockQuiz: { ...(c.lockQuiz || {}), deviceId: devId || (c.lockQuiz && c.lockQuiz.deviceId) || 0, deviceKey: devKey, deviceName: devName || (c.lockQuiz && c.lockQuiz.deviceName) || '' } });
+      startRemoteControlPoller();
+      if (win && !win.isDestroyed()) {
+        win.webContents.executeJavaScript('window.__zxPcBound=true;').catch(() => {});
+      }
+    }
+  }
   else if (a === 'keyboard') openTouchKeyboard();
   else if (a === 'vol-up') adjustSystemVolume('up');
   else if (a === 'vol-down') adjustSystemVolume('down');
