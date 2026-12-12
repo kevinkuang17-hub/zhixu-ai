@@ -17927,7 +17927,7 @@ def _fig_url(key, var=''):
 
 @app.route('/family-quiz/pet/fig/<name>')
 def lqf_pet_fig(name):
-    if not re.fullmatch(r'[0-9a-f]{20}(_(closed|blink|sad|raw|turn|back))?\.png|ref_[0-9a-f]{12}\.png|cpg_ai_[0-9a-f]{8,16}(_card|_raw)?\.png', name or ''):
+    if not re.fullmatch(r'[0-9a-f]{20}(_(closed|blink|sad|raw|turn|back))?\.png|ref_[0-9a-f]{12}\.png|cpg_ai_[0-9a-f]{8,16}(_card|_raw|_lv[1-8])?\.png', name or ''):
         abort(404)
     fp = os.path.join(PET_FIG_DIR, name)
     if not os.path.exists(fp):
@@ -18774,14 +18774,111 @@ def zhixu_class_pets():
         except Exception:
             return ''
 
+    def _ensure_custom_pet_stages(fk):
+        """为所有既有与新建 AI 定制宠物自动合成并永久缓存 8 阶进化图（Lv.1 幼态 → Lv.8 黄金神兽满阶），零额外 API 费用。"""
+        base_fp = _fig_path(fk)
+        fallback_url = _fig_url(fk)
+        if not fallback_url or not os.path.isfile(base_fp):
+            return [fallback_url] * 8 if fallback_url else []
+        urls = []
+        # 8 阶视觉成长参数：(体型缩放, 光环色RGB, 星星数, 是否有光环, 是否有金冠, 是否有圣光射线)
+        specs = [
+            (0.68, (254, 243, 199), 0,  False, False, False),  # Lv.1 萌芽幼态
+            (0.74, (147, 197, 253), 4,  True,  False, False),  # Lv.2 灵动成长
+            (0.80, (110, 231, 183), 7,  True,  False, False),  # Lv.3 闪耀进阶
+            (0.86, (196, 181, 253), 10, True,  False, False),  # Lv.4 璀璨蜕变
+            (0.91, (252, 211, 77),  14, True,  False, True),   # Lv.5 星辉觉醒
+            (0.95, (251, 146, 60),  18, True,  True,  True),   # Lv.6 圣光守护
+            (0.99, (244, 114, 182), 22, True,  True,  True),   # Lv.7 苍穹神兽
+            (1.03, (250, 204, 21),  28, True,  True,  True),   # Lv.8 银河传说满阶
+        ]
+        src_img = None
+        for idx, (sc, col, star_cnt, has_ring, has_crown, has_rays) in enumerate(specs, start=1):
+            st_key = f'lv{idx}'
+            st_fp = _fig_path(fk, st_key)
+            if not (os.path.isfile(st_fp) and os.path.getsize(st_fp) > 2048):
+                try:
+                    import math as _m
+                    from PIL import Image as _Img, ImageDraw as _IDraw, ImageFilter as _IFilt
+                    if src_img is None:
+                        src_img = _Img.open(base_fp).convert('RGBA')
+                    S = 512
+                    canvas = _Img.new('RGBA', (S, S), (255, 255, 255, 0))
+                    # 1. 背景柔光晕 & 圣光射线
+                    glow = _Img.new('RGBA', (S, S), (0, 0, 0, 0))
+                    gd = _IDraw.Draw(glow)
+                    cx, cy = S // 2, int(S * 0.54)
+                    if has_rays:
+                        for k in range(16):
+                            ang = (k * 22.5) * _m.pi / 180.0
+                            r_in, r_out = 90, 238
+                            a1, a2 = ang - 0.06, ang + 0.06
+                            pts = [
+                                (cx + r_in * _m.cos(a1), cy + r_in * _m.sin(a1)),
+                                (cx + r_out * _m.cos(a1), cy + r_out * _m.sin(a1)),
+                                (cx + r_out * _m.cos(a2), cy + r_out * _m.sin(a2)),
+                                (cx + r_in * _m.cos(a2), cy + r_in * _m.sin(a2)),
+                            ]
+                            gd.polygon(pts, fill=col + (52 if idx < 8 else 78,))
+                    if has_ring:
+                        rad = int(148 + idx * 9)
+                        gd.ellipse((cx - rad, cy - rad, cx + rad, cy + rad), fill=col + (48,), outline=col + (185,), width=4 + (idx // 3))
+                        if idx >= 6:
+                            rad2 = rad + 18
+                            gd.ellipse((cx - rad2, cy - rad2, cx + rad2, cy + rad2), outline=(255, 226, 120, 210), width=3)
+                    glow = glow.filter(_IFilt.GaussianBlur(radius=6 if idx < 5 else 4))
+                    canvas.alpha_composite(glow)
+                    # 2. 按阶位等比缩放并居中放置 AI 定制宠物主体
+                    pet_box = int(S * 0.78 * sc)
+                    pet_im = src_img.copy()
+                    pet_im.thumbnail((pet_box, pet_box), _Img.LANCZOS)
+                    px = (S - pet_im.width) // 2
+                    py = int(S * 0.56 - pet_im.height // 2)
+                    canvas.alpha_composite(pet_im, (px, max(44, py)))
+                    # 3. 阶位星芒粒子 & 高阶黄金皇冠
+                    fg = _Img.new('RGBA', (S, S), (0, 0, 0, 0))
+                    fd = _IDraw.Draw(fg)
+                    for k in range(star_cnt):
+                        ang = (k * 137.5) * _m.pi / 180.0
+                        rr = 140 + ((k * 29) % 92)
+                        sx, sy = int(cx + rr * _m.cos(ang)), int(cy + rr * _m.sin(ang))
+                        sr = 4 + (k % 5)
+                        fd.polygon([(sx, sy - sr * 2), (sx + sr, sy), (sx, sy + sr * 2), (sx - sr, sy)], fill=(255, 245, 180, 225))
+                    if has_crown:
+                        cy_top = max(18, py - 24)
+                        cw = 48 + (idx - 6) * 10
+                        c_pts = [
+                            (cx - cw, cy_top + 36), (cx - cw + 8, cy_top + 6),
+                            (cx - cw // 2, cy_top + 22), (cx, cy_top),
+                            (cx + cw // 2, cy_top + 22), (cx + cw - 8, cy_top + 6),
+                            (cx + cw, cy_top + 36),
+                        ]
+                        fd.polygon(c_pts, fill=(250, 204, 21, 245), outline=(180, 83, 9, 255))
+                        for gx in (cx - cw // 2, cx, cx + cw // 2):
+                            fd.ellipse((gx - 5, cy_top + 22, gx + 5, cy_top + 32), fill=(239, 68, 68, 255) if gx == cx else (56, 189, 248, 255))
+                    canvas.alpha_composite(fg)
+                    # 纯白底合并以便 mix-blend-mode:multiply 在卡片中无缝融合
+                    white_bg = _Img.new('RGBA', (S, S), (255, 255, 255, 255))
+                    white_bg.alpha_composite(canvas)
+                    os.makedirs(os.path.dirname(st_fp), exist_ok=True)
+                    white_bg.convert('RGB').save(st_fp, 'PNG')
+                except Exception:
+                    pass
+            u = _fig_url(fk, st_key) or fallback_url
+            urls.append(u)
+        return urls
+
     custom_pets = ZhixuCustomPet.query.filter_by(owner_id=owner_id).order_by(ZhixuCustomPet.id.desc()).limit(40).all()
     custom_pet_by_code = {cp.code: cp for cp in custom_pets}
+    custom_stages_by_code = {}
     for cp in custom_pets:
         if cp.status == 'ready' and cp.fig_key:
             _c_url = _fig_url(cp.fig_key)
             if not _c_url:
                 continue
             _c_card = _ensure_custom_pet_card(cp.fig_key, cp.name, cp.theme_tag)
+            _c_stages = _ensure_custom_pet_stages(cp.fig_key)
+            custom_stages_by_code[cp.code] = _c_stages
             pet_name_by_code[cp.code] = cp.name
             pet_catalog.insert(0, {
                 'code': cp.code,
@@ -18790,11 +18887,12 @@ def zhixu_class_pets():
                 'tier_label': '节假日限定' if cp.theme_tag == 'holiday' else ('校园主题' if cp.theme_tag == 'school' else ('流行定制' if cp.theme_tag == 'trending' else 'AI 定制')),
                 'group_key': 'ai_custom',
                 'group_label': '✨ AI 定制萌宠',
-                'img_lv1': _c_url,
-                'img_lv8': _c_url,
+                'img_lv1': _c_stages[0] if _c_stages else _c_url,
+                'img_lv8': _c_stages[-1] if _c_stages else _c_url,
                 'card_img': _c_card,
-                'description': cp.prompt_text or ('专属 AI 定制守护宠物「%s」' % cp.name),
-                'stages': [_c_url],
+                'description': cp.prompt_text or ('专属 AI 定制守护宠物「%s」（支持 8 阶进化成长）' % cp.name),
+                'stages': _c_stages or [_c_url],
+                'has_8_stages': True,
                 'is_custom': True,
                 'custom_id': cp.id,
             })
@@ -18905,8 +19003,10 @@ def zhixu_class_pets():
         stages_list = []
         if raw_code in custom_pet_by_code and custom_pet_by_code[raw_code].status == 'ready' and custom_pet_by_code[raw_code].fig_key:
             art_code = raw_code
-            img_url = _fig_url(custom_pet_by_code[raw_code].fig_key)
-            stages_list = [img_url] * 8
+            _cst = custom_stages_by_code.get(raw_code) or _ensure_custom_pet_stages(custom_pet_by_code[raw_code].fig_key)
+            _sidx = max(0, min(len(_cst) - 1, int(level or 1) - 1)) if _cst else 0
+            img_url = _cst[_sidx] if _cst else _fig_url(custom_pet_by_code[raw_code].fig_key)
+            stages_list = _cst or [img_url] * 8
         elif raw_code in _lqpet.ART_SPECIES:
             art_code = raw_code
             lv_stage = max(1, min(8, int(level or 1)))
