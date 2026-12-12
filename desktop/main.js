@@ -84,6 +84,10 @@ function dispatchDesktopToolAction(act, params) {
   const a = String(act || '').toLowerCase();
   if (a === 'lock') createLockScreenWindow();
   else if (a === 'lock-cfg') createLockConfigWindow();
+  else if (a === 'auto-pair') {
+    const code = (params && params.get('code') || '').trim();
+    if (code) autoPairWithCode(code);
+  }
   else if (a === 'keyboard') openTouchKeyboard();
   else if (a === 'vol-up') adjustSystemVolume('up');
   else if (a === 'vol-down') adjustSystemVolume('down');
@@ -333,6 +337,8 @@ function createMainWindow(url, locale = 'zh', theme = 'blue') {
   try { win.removeMenu(); } catch (_) {}
   win.setMenuBarVisibility(false);
   win.webContents.on('did-finish-load', () => {
+    const isBound = Boolean((readConfig().lockQuiz || {}).deviceKey);
+    win.webContents.executeJavaScript(`window.__zxPcBound=${isBound ? 'true' : 'false'};`).catch(() => {});
     if (inPageUpdState) pushInPageUpdateOverlay();
   });
   grantMediaPermissions(win.webContents.session);
@@ -907,6 +913,45 @@ function startLiveSyncWatcher() {
   setTimeout(poll, 5000);
   const t = setInterval(poll, 60 * 1000);
   if (t && typeof t.unref === 'function') t.unref();
+}
+
+async function autoPairWithCode(code) {
+  const baseUrl = validBaseUrl(readConfig().serverUrl) ? readConfig().serverUrl.replace(/\/$/, '') : DEFAULT_URL;
+  const showToast = (msg, ok) => {
+    if (!win || win.isDestroyed()) return;
+    const js = `(function(m,ok){
+      var t=document.getElementById('__zxBindToast');
+      if(t)t.remove();
+      t=document.createElement('div');
+      t.id='__zxBindToast';
+      t.style.cssText='position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:99999;padding:11px 20px;border-radius:999px;font-size:13.5px;font-weight:800;color:#fff;box-shadow:0 12px 32px rgba(15,23,42,.32);background:'+(ok?'linear-gradient(90deg,#059669,#10b981)':'#dc2626');
+      t.textContent=m;
+      document.body.appendChild(t);
+      setTimeout(function(){if(t)t.remove();},4500);
+    })(${JSON.stringify(msg)},${ok ? 'true' : 'false'});`;
+    win.webContents.executeJavaScript(js).catch(() => {});
+  };
+  try {
+    const resp = await fetch(baseUrl + '/api/lockquiz/pair', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code, hostname: os.hostname(), client_version: PRODUCT_VERSION })
+    });
+    const data = await resp.json();
+    if (!resp.ok || !data.ok) {
+      showToast('⚠ 绑定失败：' + ((data && data.error) || '配对码无效'), false);
+      return;
+    }
+    const c = readConfig();
+    saveConfig({ ...c, lockQuiz: { ...(c.lockQuiz || {}), deviceId: data.device_id, deviceKey: data.key, deviceName: data.name || '' } });
+    startRemoteControlPoller();
+    if (win && !win.isDestroyed()) {
+      win.webContents.executeJavaScript('window.__zxPcBound=true;').catch(() => {});
+    }
+    showToast(`🎉 当前电脑已成功绑定为「${data.name || '学习电脑'}」！支持 5 秒远程锁屏与打卡控制`, true);
+  } catch (err) {
+    showToast('⚠ 绑定连接异常：' + (err && err.message ? err.message : '网络错误'), false);
+  }
 }
 
 function createLockConfigWindow() {

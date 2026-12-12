@@ -35,10 +35,14 @@
         <strong class="text-dark">🖥 添加新孩子电脑 · 一键生成 8 位配对码</strong>
         <div class="small text-secondary mt-1">生成后在孩子 Windows 客户端登录页点「🔗 孩子电脑配对绑定」输入即可免登录绑定。</div>
       </div>
-      <div class="col-md-4"><input type="text" name="device_name" value="孩子书房电脑" class="form-control form-control-sm" placeholder="给这台电脑起个名字，如：小明书房电脑" required></div>
-      <div class="col-md-3"><button type="submit" class="btn btn-warning btn-sm rounded-pill w-100 fw-bold text-dark">⚡ 添加并生成 8 位配对码</button></div>
+      <div class="col-md-4"><input type="text" name="device_name" id="rcNewDevName" value="孩子书房电脑" class="form-control form-control-sm" placeholder="给这台电脑起个名字，如：小明书房电脑" required></div>
+      <div class="col-md-3 d-flex flex-column gap-1">
+        <button type="submit" class="btn btn-warning btn-sm rounded-pill w-100 fw-bold text-dark">⚡ 添加并生成 8 位配对码</button>
+        <button type="button" id="rcBindThisPcBtn" class="btn btn-primary btn-sm rounded-pill w-100 fw-bold d-none" onclick="window.__zxOneClickBindPc && window.__zxOneClickBindPc(document.getElementById('rcNewDevName').value, this)">🖥 一键绑定当前电脑（免输码）</button>
+      </div>
     </form>
   </div>
+  <script>if(window.zhixuDesktop||/Electron/i.test(navigator.userAgent||'')){var b=document.getElementById('rcBindThisPcBtn');if(b)b.classList.remove('d-none');}</script>
 
   <div class="rc-card" style="background:linear-gradient(125deg,#eff6ff,#f0fdf4);border-color:#bfdbfe">
     <form method="post" action="{{ url_for('lq_remote_control_send_report') }}" class="row g-2 align-items-center">

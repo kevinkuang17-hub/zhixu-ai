@@ -705,5 +705,69 @@ function lqTheme(k) {
   });
 })();
 </script>
+<script>
+/* 智能学习中心：Windows 客户端登录后自动询问绑定当前电脑（点「否」则不再打扰，后续可进智能学习中心随时一键绑定） */
+(function(){
+  const canBind = {{ 'true' if current_user.is_authenticated and current_user.role != 'student' and current_user.has_perm('lockquiz.view') else 'false' }};
+  const uid = {{ current_user.id if current_user.is_authenticated else 0 }};
+  const DISMISS_KEY = 'zhixu_pc_bind_dismissed_' + uid;
+  window.__zxOneClickBindPc = async function(customName, btnEl) {
+    if (btnEl) { btnEl.disabled = true; btnEl.textContent = '⏳ 正在自动配对绑定…'; }
+    try {
+      const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+      const r = await fetch('/api/lockquiz/devices/create-pair-code', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+        body: JSON.stringify({ name: (customName || '孩子学习电脑').trim() || '孩子学习电脑' })
+      });
+      const d = await r.json();
+      if (!d || !d.ok || !d.pair_code) {
+        alert((d && d.error) || '生成配对码失败，请稍后重试');
+        if (btnEl) { btnEl.disabled = false; btnEl.textContent = '✅ 是，一键绑定当前电脑'; }
+        return;
+      }
+      location.hash = '#__zx_cmd=auto-pair?code=' + encodeURIComponent(d.pair_code) + '&_t=' + Date.now();
+      const m = document.getElementById('zxAutoBindModal');
+      if (m) m.remove();
+      localStorage.removeItem(DISMISS_KEY);
+      if (btnEl) { btnEl.textContent = '✅ 已发送绑定指令'; }
+      setTimeout(() => { if (location.pathname.includes('/lockquiz/remote-control')) location.reload(); }, 1800);
+    } catch (_) {
+      alert('网络异常，请重试');
+      if (btnEl) { btnEl.disabled = false; btnEl.textContent = '✅ 是，一键绑定当前电脑'; }
+    }
+  };
+
+  if (!canBind) return;
+  const isElectron = !!(window.zhixuDesktop || document.body.classList.contains('is-electron') || /Electron/i.test(navigator.userAgent || ''));
+  if (!isElectron) return;
+  if (localStorage.getItem(DISMISS_KEY) === '1') return;
+
+  setTimeout(() => {
+    if (window.__zxPcBound === true) return;
+    if (document.getElementById('zxAutoBindModal')) return;
+    const mask = document.createElement('div');
+    mask.id = 'zxAutoBindModal';
+    mask.style.cssText = 'position:fixed;inset:0;z-index:2200;background:rgba(15,23,42,.52);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px';
+    mask.innerHTML = '<div style="width:min(450px,94vw);background:#fffdf9;border:1px solid #e7e0d6;border-radius:22px;padding:24px 24px 20px;box-shadow:0 24px 60px rgba(15,23,42,.28);font-family:\'PingFang SC\',\'Microsoft YaHei UI\',sans-serif">'
+      + '<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px"><span style="width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,#2563eb,#06b6d4);color:#fff;display:grid;place-items:center;font-size:20px">🖥</span><div><div style="font-size:16.5px;font-weight:900;color:#0f172a">是否绑定当前电脑用于学习打卡？</div><div style="font-size:12px;color:#64748b">检测到您的账号已开通「智能学习中心」</div></div></div>'
+      + '<div style="font-size:13px;color:#475569;line-height:1.65;margin-bottom:12px">绑定后无需手动输配对码，可在手机/网页 <strong>5 秒内远程锁屏学习、打卡解锁电脑、防沉迷管控</strong>。如选择「否」，后续也可随时进入「智能学习中心 → 电脑绑定与远程管控」重新绑定。</div>'
+      + '<div style="margin-bottom:14px"><label style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:4px">给当前电脑起个名字</label><input id="zxAutoBindName" value="孩子学习电脑" style="width:100%;padding:8px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:13px;outline:none"></div>'
+      + '<div style="display:flex;gap:10px;justify-content:flex-end">'
+      + '<button type="button" id="zxAutoBindNo" style="border:1px solid #cbd5e1;background:#fff;color:#475569;border-radius:999px;padding:8px 18px;font-size:13px;font-weight:700;cursor:pointer">否，暂不绑定</button>'
+      + '<button type="button" id="zxAutoBindYes" style="border:0;background:linear-gradient(90deg,#2563eb,#4f46e5);color:#fff;border-radius:999px;padding:8px 20px;font-size:13px;font-weight:800;cursor:pointer;box-shadow:0 6px 16px rgba(37,99,235,.28)">✅ 是，一键绑定当前电脑</button>'
+      + '</div></div>';
+    document.body.appendChild(mask);
+    document.getElementById('zxAutoBindNo').onclick = () => {
+      localStorage.setItem(DISMISS_KEY, '1');
+      mask.remove();
+    };
+    document.getElementById('zxAutoBindYes').onclick = function() {
+      const nm = document.getElementById('zxAutoBindName')?.value || '孩子学习电脑';
+      window.__zxOneClickBindPc(nm, this);
+    };
+  }, 1500);
+})();
+</script>
 </body>
 </html>
