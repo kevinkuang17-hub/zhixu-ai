@@ -80,10 +80,55 @@
 .cpg-card.fast-mode:hover{border-color:#fb923c;box-shadow:0 10px 24px rgba(249,115,22,.18)}
 .cpg-card.selected{border-color:#0f9d7a;box-shadow:0 0 0 3px rgba(15,157,122,.18)}
 .cpg-pts-float{position:absolute;top:-11px;right:12px;z-index:4;display:inline-flex;align-items:center;gap:4px;padding:3px 11px;border-radius:10px;font-size:13px;font-weight:800;background:#dcfce7;color:#15803d;border:1px solid #bbf7d0;box-shadow:0 3px 8px rgba(21,128,61,.12)}
-.cpg-pet-stage{position:relative;height:196px;border-radius:18px 18px 0 0;background:#f4f3ef;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:12px;cursor:pointer}
+.cpg-pet-stage{position:relative;height:232px;border-radius:18px 18px 0 0;background:#f4f3ef;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:8px;cursor:pointer}
 .cpg-hide-pet .cpg-pet-stage{display:none}
-.cpg-pet-img{max-width:162px;max-height:172px;object-fit:contain;mix-blend-mode:multiply;animation:cpgFloat 3.6s ease-in-out infinite}
-.cpg-egg-img{max-width:154px;max-height:172px;object-fit:contain;mix-blend-mode:multiply;animation:cpgFloat 3.2s ease-in-out infinite}
+.cpg-pet-img{width:90%;height:212px;max-width:226px;max-height:212px;object-fit:contain;mix-blend-mode:multiply;animation:cpgFloat 3.6s ease-in-out infinite}
+.cpg-egg-img{max-width:196px;max-height:208px;object-fit:contain;mix-blend-mode:multiply;animation:cpgFloat 3.2s ease-in-out infinite}
+/* 1:1 OurTeacher 宠物装扮 & 宠物社区双模态 + 洗澡/喂食/抚摸实时动画特效 */
+.ot-dress-modal .modal-dialog{max-width:1180px}
+.ot-dress-topbar{display:flex;align-items:center;justify-content:center;position:relative;margin-bottom:12px}
+.ot-dress-switch{display:inline-flex;gap:6px;background:rgba(255,255,255,.94);padding:5px;border-radius:999px;box-shadow:0 8px 24px rgba(15,23,42,.18)}
+.ot-dress-switch button{border:0;border-radius:999px;padding:7px 22px;font-size:14px;font-weight:800;background:transparent;color:#475569;cursor:pointer;transition:.16s}
+.ot-dress-switch button.active-comm{background:#22c55e;color:#fff;box-shadow:0 4px 12px rgba(34,197,94,.32)}
+.ot-dress-switch button.active-dress{background:linear-gradient(135deg,#8b5cf6,#6366f1);color:#fff;box-shadow:0 4px 12px rgba(99,102,241,.32)}
+.ot-dress-exit{position:absolute;right:0;border:0;border-radius:999px;background:rgba(92,70,52,.88);color:#fff;padding:8px 18px;font-size:13px;font-weight:800;cursor:pointer;box-shadow:0 6px 16px rgba(15,23,42,.2)}
+.ot-dress-exit:hover{background:#5c4634}
+.ot-dress-shell{background:#fffdf8;border-radius:24px;overflow:hidden;min-height:620px;box-shadow:0 24px 64px rgba(15,23,42,.28)}
+.ot-dress-grid{display:grid;grid-template-columns:210px 1fr 270px;min-height:620px}
+@media(max-width:960px){.ot-dress-grid{grid-template-columns:1fr}}
+.ot-dress-left{padding:18px 16px;border-right:1px solid #f1eadf;background:#fff}
+.ot-dress-center{position:relative;padding:16px 20px 18px;background:linear-gradient(180deg,#fffbf2 0%,#fdf4e3 100%);display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}
+.ot-dress-right{padding:16px;border-left:1px solid #f1eadf;background:#fff;display:flex;flex-direction:column}
+.ot-dress-stage{position:relative;flex:1;min-height:330px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.ot-dress-pet-img{max-height:290px;max-width:340px;object-fit:contain;mix-blend-mode:multiply;position:relative;z-index:3;transition:transform .35s ease,filter .35s ease}
+.ot-dress-pet-img.fx-bath{animation:otBathWiggle .55s ease-in-out infinite;filter:drop-shadow(0 0 18px rgba(56,189,248,.65)) brightness(1.06)}
+.ot-dress-pet-img.fx-feed{animation:otFeedBounce .45s ease-in-out infinite}
+.ot-dress-pet-img.fx-pet{animation:otPetPurr .6s ease-in-out infinite;filter:drop-shadow(0 0 18px rgba(244,114,182,.55))}
+@keyframes otBathWiggle{0%,100%{transform:translateY(0) rotate(0deg) scale(1.02)}25%{transform:translateY(-8px) rotate(-4deg) scale(1.05)}75%{transform:translateY(-8px) rotate(4deg) scale(1.05)}}
+@keyframes otFeedBounce{0%,100%{transform:scale(1,1) translateY(0)}40%{transform:scale(1.08,.94) translateY(4px)}70%{transform:scale(.96,1.08) translateY(-10px)}}
+@keyframes otPetPurr{0%,100%{transform:scale(1)}50%{transform:scale(1.06) translateY(-4px)}}
+.ot-fx-layer{position:absolute;inset:0;pointer-events:none;z-index:6;overflow:hidden}
+.ot-shower-head{position:absolute;top:6px;left:50%;transform:translateX(-50%);font-size:44px;animation:otShowerSway 1.2s ease-in-out infinite;filter:drop-shadow(0 4px 10px rgba(14,165,233,.35))}
+@keyframes otShowerSway{0%,100%{transform:translateX(-50%) rotate(-8deg)}50%{transform:translateX(-50%) rotate(8deg)}}
+.ot-water-drop{position:absolute;top:46px;width:4px;height:18px;border-radius:99px;background:linear-gradient(180deg,rgba(56,189,248,.2),#38bdf8);animation:otWaterFall .75s linear infinite}
+@keyframes otWaterFall{0%{transform:translateY(0);opacity:.95}100%{transform:translateY(290px);opacity:0}}
+.ot-soap-bubble{position:absolute;bottom:24px;border-radius:50%;background:radial-gradient(circle at 30% 30%,rgba(255,255,255,.95),rgba(186,230,253,.55) 60%,rgba(196,181,253,.45));border:1.5px solid rgba(255,255,255,.85);box-shadow:0 4px 12px rgba(56,189,248,.25);animation:otBubbleRise 2.2s ease-out forwards}
+@keyframes otBubbleRise{0%{transform:translateY(0) scale(.4);opacity:0}20%{opacity:1}100%{transform:translateY(-260px) scale(1.18);opacity:0}}
+.ot-float-emoji{position:absolute;font-size:28px;animation:otFloatUp 1.7s ease-out forwards}
+@keyframes otFloatUp{0%{transform:translateY(0) scale(.6);opacity:0}20%{opacity:1}100%{transform:translateY(-190px) scale(1.25);opacity:0}}
+.ot-dock-row{display:inline-flex;gap:14px;background:rgba(255,255,255,.94);border:1px solid #f1e6d2;border-radius:16px;padding:7px 14px;box-shadow:0 8px 22px rgba(180,140,80,.12)}
+.ot-dock-btn{border:0;background:transparent;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11.5px;font-weight:800;color:#475569;cursor:pointer;padding:2px 6px;border-radius:10px;transition:.14s}
+.ot-dock-btn:hover,.ot-dock-btn.active{background:#fff7ed;color:#ea580c;transform:translateY(-2px)}
+.ot-dock-btn span.ico{font-size:20px;line-height:1.1}
+.ot-stage-rail{display:flex;align-items:center;justify-content:space-between;background:#fff;border:1px solid #f1e6d2;border-radius:14px;padding:8px 16px;margin-top:10px;position:relative}
+.ot-stage-rail::before{content:"";position:absolute;left:28px;right:28px;top:50%;height:3px;background:#f1e6d2;z-index:1}
+.ot-stage-node{position:relative;z-index:2;width:28px;height:28px;border-radius:50%;border:2px solid #f1e6d2;background:#fff7ed;color:#b45309;font-size:11.5px;font-weight:900;display:grid;place-items:center;cursor:pointer;transition:.15s}
+.ot-stage-node.unlocked{background:linear-gradient(135deg,#fb923c,#f97316);border-color:#fff;color:#fff;box-shadow:0 3px 10px rgba(249,115,22,.35)}
+.ot-stage-node.viewing{transform:scale(1.22);box-shadow:0 0 0 4px rgba(249,115,22,.25)}
+.ot-comm-map{position:relative;min-height:620px;background:#0f172a url('/static/pets/community_town_map.webp?v=20261212') center/cover no-repeat;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.ot-comm-lock-card{max-width:440px;width:90%;background:rgba(255,255,255,.94);backdrop-filter:blur(8px);border-radius:20px;padding:28px 26px;text-align:center;box-shadow:0 20px 50px rgba(15,23,42,.35)}
+.ot-comm-pin{position:absolute;transform:translate(-50%,-50%);background:rgba(255,255,255,.95);border:2px solid #f59e0b;border-radius:16px;padding:6px 12px;box-shadow:0 10px 24px rgba(15,23,42,.28);cursor:pointer;transition:.18s;text-align:center}
+.ot-comm-pin:hover{transform:translate(-50%,-58%) scale(1.06);border-color:#2563eb}
 @keyframes cpgFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
 .cpg-lv-badge{position:absolute;bottom:10px;left:10px;padding:2px 9px;border-radius:9999px;font-size:11px;font-weight:800;background:rgba(255,255,255,.92);color:#b45309;border:1px solid #fde68a}
 .cpg-pet-change{position:absolute;top:10px;left:10px;border:0;width:28px;height:28px;border-radius:9999px;background:rgba(255,255,255,.92);color:#64748b;display:grid;place-items:center;cursor:pointer;font-size:13px;opacity:0;transition:.15s;box-shadow:0 2px 6px rgba(15,23,42,.08)}
@@ -472,9 +517,10 @@
                   <div class="d-flex align-items-center justify-content-between gap-1 mb-2" onclick="event.stopPropagation()">
                     <span class="cpg-stu-no mb-0">ID: {{ s.student_no or s.id }}</span>
                     <div class="d-flex gap-1">
-                      <a class="badge rounded-pill text-decoration-none" style="background:#dcfce7;color:#15803d;font-size:11px;padding:4px 8px" href="?class_id={{ selected.id }}&tab=pets">🗺 社区</a>
+                      <button type="button" class="badge rounded-pill border-0" style="background:#dcfce7;color:#15803d;font-size:11px;padding:4px 8px;cursor:pointer"
+                              onclick="cpgOpenDressRoom({{ s.id }}, '{{ s.name|e }}', '{{ (s.pet_name or '守护宠物')|e }}', '{{ p.img_url }}', 'community')">🗺 社区</button>
                       <button type="button" class="badge rounded-pill border-0" style="background:#ede9fe;color:#6d28d9;font-size:11px;padding:4px 8px;cursor:pointer"
-                              onclick="cpgOpenDressRoom({{ s.id }}, '{{ s.name|e }}', '{{ (s.pet_name or '守护宠物')|e }}', '{{ p.img_url }}')">✨ 装扮</button>
+                              onclick="cpgOpenDressRoom({{ s.id }}, '{{ s.name|e }}', '{{ (s.pet_name or '守护宠物')|e }}', '{{ p.img_url }}', 'dress')">✨ 装扮</button>
                     </div>
                   </div>
                   <div class="d-flex justify-content-between align-items-center small mb-1" style="font-size:11px">
@@ -2303,40 +2349,130 @@
   </div>
 </div></div></div>
 
-{# ── 宠物装扮间 & 亲密度互动 ── #}
-<div class="modal fade" id="modalDressRoom" tabindex="-1"><div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content rounded-4 border-0" style="background:#fffdf7">
-  <div class="modal-header border-0 pb-0"><h5 class="modal-title fw-bold">👗 宠物装扮间 · <span id="dressStuName"></span></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
-  <div class="modal-body">
-    <input type="hidden" id="dressStuId">
-    <div class="row g-3 align-items-center">
-      <div class="col-md-5 text-center">
-        <div class="p-3 rounded-4 position-relative" style="background:#fdf6e7;border:1.5px solid #f2e6cf;min-height:220px;display:flex;flex-direction:column;align-items:center;justify-content:center">
-          <span id="dressPreviewAcc" style="position:absolute;top:12px;right:16px;font-size:34px"></span>
-          <img id="dressPreviewImg" src="" alt="" style="max-height:164px;max-width:164px;object-fit:contain;mix-blend-mode:multiply">
-          <span id="dressPreviewAura" style="position:absolute;bottom:12px;right:16px;font-size:24px"></span>
+{# ── 1:1 OurTeacher 宠物装扮 & 宠物社区双模态（含洗澡/喂食/摸一摸动画 + 8阶进化条 + 社区全景小镇地图） ── #}
+<div class="modal fade ot-dress-modal" id="modalDressRoom" tabindex="-1"><div class="modal-dialog modal-xl modal-dialog-centered"><div class="modal-content border-0 bg-transparent shadow-none">
+  <input type="hidden" id="dressStuId">
+  <div class="ot-dress-topbar">
+    <div class="ot-dress-switch">
+      <button type="button" id="otTabCommBtn" onclick="cpgSwitchDressMode('community')">宠物社区</button>
+      <button type="button" id="otTabDressBtn" class="active-dress" onclick="cpgSwitchDressMode('dress')">宠物装扮</button>
+    </div>
+    <button type="button" class="ot-dress-exit" data-bs-dismiss="modal">✕ 退出装扮</button>
+  </div>
+  <div class="ot-dress-shell">
+    {# 模式 A：宠物装扮（1:1 OurTeacher 图3 三栏结构） #}
+    <div id="otDressPane" class="ot-dress-grid">
+      <aside class="ot-dress-left">
+        <div class="fw-black fs-5 text-dark" id="dressStuOnlyName">学生</div>
+        <div class="small text-secondary mb-2">学号 <span id="dressStuNo">-</span></div>
+        <div class="d-inline-flex align-items-center gap-1 px-3 py-1 rounded-pill fw-bold small mb-3" style="background:linear-gradient(135deg,#fef3c7,#fde68a);color:#b45309">🏅 徽章 <span id="dressGradCount">0</span> 枚</div>
+        <div class="small fw-bold text-warning-emphasis px-2 py-1 rounded-2 mb-2" style="background:#fff7ed">✨ 正在养成</div>
+        <div class="p-2 rounded-4 border" style="border-color:#fdba74 !important;background:#fffdf7">
+          <div class="d-flex align-items-center gap-2">
+            <img id="dressLeftThumb" src="" alt="" style="width:46px;height:46px;object-fit:contain;border-radius:12px;background:#fef3c7">
+            <div class="flex-grow-1 min-w-0">
+              <div class="d-flex align-items-center justify-content-between gap-1">
+                <strong class="small text-truncate" id="dressLeftPetName">守护宠物</strong>
+                <span class="badge rounded-pill" style="background:#fb923c;font-size:10px" id="dressLeftLv">Lv.1</span>
+              </div>
+              <div class="small text-danger mt-1" style="font-size:11px">❤️ <span id="dressLeftInti">0</span>%</div>
+              <button type="button" class="btn btn-link p-0 text-secondary text-decoration-none" style="font-size:11px" onclick="cpgRenamePetInDress()">✎ 改昵称</button>
+            </div>
+          </div>
         </div>
-        <div class="mt-2 small fw-bold">亲密度：<span id="dressIntimacyVal">20</span>%（满 100% 可抽盲盒隐藏款）</div>
-        <div class="progress my-1" style="height:8px"><div class="progress-bar bg-danger" id="dressIntimacyBar" style="width:20%"></div></div>
-        <div class="d-flex justify-content-center gap-2 mt-2">
-          <button type="button" class="btn btn-sm btn-outline-warning rounded-pill" onclick="cpgDressInteract('feed')">🍖 喂食 +20%</button>
-          <button type="button" class="btn btn-sm btn-outline-danger rounded-pill" onclick="cpgDressInteract('pet')">💕 抚摸 +20%</button>
-          <button type="button" class="btn btn-sm btn-outline-info rounded-pill" onclick="cpgDressInteract('bath')">🫧 洗澡 +20%</button>
+        <div class="mt-3 p-2 rounded-3 small text-secondary" style="background:#f8fafc;font-size:11.5px;line-height:1.6">
+          <div class="fw-bold text-dark mb-1">💡 养成小贴士</div>
+          每次加分升级都会解锁全新 <strong>8 阶进化形态</strong>！点底部 1–8 节点可随时欣赏已解锁形态。
+        </div>
+      </aside>
+
+      <main class="ot-dress-center">
+        <div class="d-flex align-items-center gap-2 bg-white rounded-4 px-3 py-2 border" style="border-color:#f1e6d2 !important">
+          <span class="fs-5">💗</span>
+          <div class="flex-grow-1">
+            <div class="d-flex justify-content-between align-items-center" style="font-size:12px">
+              <strong class="text-danger">亲密度 <span id="dressIntimacyVal">0</span>%</strong>
+              <span class="text-warning-emphasis" style="font-size:11px">满100%得一次拆盲盒</span>
+            </div>
+            <div class="progress mt-1" style="height:7px;background:#fde2e2"><div class="progress-bar" id="dressIntimacyBar" style="width:0%;background:linear-gradient(90deg,#fb7185,#ec4899)"></div></div>
+          </div>
+          <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill fw-bold" style="font-size:12px" onclick="cpgOpenDressBlindBox()">🎁 拆盲盒</button>
+          <button type="button" class="btn btn-sm btn-outline-primary rounded-pill fw-bold" style="font-size:12px" onclick="cpgShowDressGifts()">我的礼物</button>
+        </div>
+
+        <div class="ot-dress-stage" id="otDressStageBox">
+          <div id="dressHouseBg" style="position:absolute;bottom:18px;left:22px;font-size:56px;opacity:.9;z-index:2;filter:drop-shadow(0 6px 12px rgba(0,0,0,.12))"></div>
+          <div id="dressCarBg" style="position:absolute;bottom:18px;right:22px;font-size:50px;opacity:.92;z-index:2;filter:drop-shadow(0 6px 12px rgba(0,0,0,.12))"></div>
+          <span id="dressPreviewAcc" style="position:absolute;top:24px;right:24%;font-size:44px;z-index:4;filter:drop-shadow(0 4px 8px rgba(0,0,0,.18))"></span>
+          <div id="dressFrameRing" style="position:relative;z-index:3;padding:12px;border-radius:32px;transition:.2s">
+            <img id="dressPreviewImg" class="ot-dress-pet-img" src="" alt="">
+          </div>
+          <span id="dressPreviewAura" style="position:absolute;bottom:48px;right:22%;font-size:32px;z-index:4"></span>
+          <div class="ot-fx-layer" id="otDressFxLayer"></div>
+        </div>
+
+        <div class="d-flex flex-column align-items-center gap-2">
+          <div class="ot-dock-row">
+            <button type="button" class="ot-dock-btn active" id="otDockWardrobe" onclick="cpgSwitchDressCat('wardrobe', this)"><span class="ico">👕</span><span>衣柜</span></button>
+            <button type="button" class="ot-dock-btn" id="otDockHouse" onclick="cpgSwitchDressCat('house', this)"><span class="ico">🏠</span><span>房子</span></button>
+            <button type="button" class="ot-dock-btn" id="otDockCar" onclick="cpgSwitchDressCat('car', this)"><span class="ico">🚗</span><span>车库</span></button>
+          </div>
+          <div class="ot-dock-row">
+            <button type="button" class="ot-dock-btn" onclick="cpgDressInteract('feed')"><span class="ico">🍖</span><span>喂食</span></button>
+            <button type="button" class="ot-dock-btn" onclick="cpgDressInteract('pet')"><span class="ico">👋</span><span>摸一摸</span></button>
+            <button type="button" class="ot-dock-btn" onclick="cpgDressInteract('bath')"><span class="ico">🛁</span><span>洗澡</span></button>
+          </div>
+        </div>
+
+        <div class="ot-stage-rail" id="otDressStageRail" title="点击已解锁等级可预览该阶段宠物进化形象"></div>
+      </main>
+
+      <aside class="ot-dress-right">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <strong class="fs-6">装扮</strong>
+          <button type="button" class="btn btn-sm btn-outline-primary rounded-pill py-0 px-2" style="font-size:11.5px" onclick="cpgSaveDressRoom()">💾 保存穿戴</button>
+        </div>
+        <div class="d-flex flex-wrap gap-1 mb-3">
+          <button type="button" class="btn btn-sm rounded-pill fw-bold px-3" id="otShopTabOwned" style="background:linear-gradient(135deg,#fb923c,#f97316);color:#fff;font-size:12px" onclick="cpgSwitchDressRightTab('owned')">装扮收藏</button>
+          <button type="button" class="btn btn-sm rounded-pill fw-bold px-3 btn-light text-secondary" id="otShopTabShop" style="font-size:12px" onclick="cpgSwitchDressRightTab('shop')">装扮商店 (18)</button>
+          <button type="button" class="btn btn-sm rounded-pill fw-bold px-3 btn-light text-secondary" id="otShopTabFrame" style="font-size:12px" onclick="cpgSwitchDressRightTab('frame')">头像框 (7)</button>
+        </div>
+        <div id="otDressItemGrid" class="row g-2 overflow-auto flex-grow-1" style="max-height:430px;align-content:flex-start"></div>
+        <div id="otDressGiftsBox" class="d-none mt-2 p-2 rounded-3 small" style="background:#fff7ed;border:1px solid #fed7aa"></div>
+      </aside>
+    </div>
+
+    {# 模式 B：宠物社区（1:1 OurTeacher 图4 全景等距小镇地图 + 毕业解锁 + 图书馆升级入口） #}
+    <div id="otCommPane" class="ot-comm-map d-none">
+      <div id="otCommLockedBox" class="ot-comm-lock-card">
+        <h3 class="fw-black text-dark mb-2">社区未解锁</h3>
+        <p class="text-secondary small mb-3" style="line-height:1.7">你的宠物还没有毕业，没办法开启社区，需要等到宠物毕业之后可以选择打造社区。</p>
+        <div class="d-flex justify-content-center gap-2 flex-wrap">
+          <button type="button" class="btn btn-success btn-sm rounded-pill px-3 fw-bold" onclick="cpgPreviewCommunityTown()">🏫 老师预览 / 打造班级社区</button>
+          <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3 fw-bold" onclick="cpgSwitchDressMode('dress')">← 返回宠物装扮</button>
         </div>
       </div>
-      <div class="col-md-7">
-        <div class="fw-bold small mb-2">🎀 头饰与配饰</div>
-        <div class="d-flex flex-wrap gap-2 mb-3">
-          {% for ico, lbl in [('','无'),('👑','皇冠'),('🎀','蝴蝶结'),('🎩','博士帽'),('🧣','暖冬围巾'),('🕶','酷炫墨镜'),('🌸','樱花发卡'),('🎓','学士帽'),('🏮','新春灯笼')] %}
-            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" onclick="cpgPickDressAcc('{{ ico }}')">{{ ico or '✕' }} {{ lbl }}</button>
-          {% endfor %}
+      <div id="otCommUnlockedPins" class="d-none" style="position:absolute;inset:0">
+        <div style="position:absolute;top:14px;left:16px;background:rgba(15,23,42,.82);color:#fff;padding:8px 16px;border-radius:999px;font-size:13px;font-weight:800">
+          🏘 班级萌宠梦想社区 · 点击建筑升级打造（图书馆等级越高建筑越大！）
         </div>
-        <div class="fw-bold small mb-2">✨ 荣誉光环</div>
-        <div class="d-flex flex-wrap gap-2 mb-3">
-          {% for ico, lbl in [('','无'),('⭐','星光'),('🦋','幻蝶'),('🌈','彩虹'),('🏆','冠军'),('💫','流星'),('🔥','元气')] %}
-            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" onclick="cpgPickDressAura('{{ ico }}')">{{ ico or '✕' }} {{ lbl }}</button>
-          {% endfor %}
-        </div>
-        <button type="button" class="btn btn-primary rounded-pill w-100 fw-bold" onclick="cpgSaveDressRoom()">💾 保存装扮</button>
+        <button type="button" class="ot-comm-pin" id="otPinLibrary" style="left:46%;top:50%" onclick="cpgOpenTownLibrary()">
+          <div style="font-size:28px;line-height:1" id="otPinLibIcon">📚</div>
+          <div class="fw-black small text-dark" id="otPinLibTitle">班级图书馆 Lv.1</div>
+          <div style="font-size:10.5px;color:#2563eb;font-weight:700">点击升级 · 越高越大</div>
+        </button>
+        <button type="button" class="ot-comm-pin" style="left:72%;top:58%" onclick="cpgOpenTownBuildingByCode('post')">
+          <div style="font-size:24px;line-height:1">📮</div>
+          <div class="fw-bold small text-dark">萌宠邮局</div>
+        </button>
+        <button type="button" class="ot-comm-pin" style="left:40%;top:27%" onclick="cpgOpenTownBuildingByCode('park')">
+          <div style="font-size:24px;line-height:1">⛲</div>
+          <div class="fw-bold small text-dark">荣耀喷泉广场</div>
+        </button>
+        <button type="button" class="ot-comm-pin" style="left:21%;top:80%" onclick="cpgOpenTownBuildingByCode('observatory')">
+          <div style="font-size:24px;line-height:1">🔭</div>
+          <div class="fw-bold small text-dark">星空天文台</div>
+        </button>
       </div>
     </div>
   </div>
@@ -3402,29 +3538,77 @@ function cpgOpenArchivePetDetail(item) {
   cpgSelectGdStage(cpgGdStages.length > 1 ? cpgGdStages.length - 1 : 0);
   cpgOpenModal('modalArchiveDetail');
 }
+const CPG_BLD_TIERS = [
+  { lv: 1, title: '迷你启蒙屋', floors: '1F 精致小馆', books: '200 册', scale: 0.72 },
+  { lv: 2, title: '温馨阅览室', floors: '2F 阳光双层', books: '600 册', scale: 0.80 },
+  { lv: 3, title: '校园藏书阁', floors: '3F 雅致木阁', books: '1,500 册', scale: 0.88 },
+  { lv: 4, title: '双翼智慧馆', floors: '4F 穹顶书馆', books: '3,600 册', scale: 0.96 },
+  { lv: 5, title: '星空穹顶馆', floors: '5F 星辉主殿', books: '8,000 册', scale: 1.04 },
+  { lv: 6, title: '皇家魔法书殿', floors: '6F 黄金高塔', books: '15,000 册', scale: 1.12 },
+  { lv: 7, title: '云端悬浮书塔', floors: '7F 云端圣阁', books: '30,000 册', scale: 1.20 },
+  { lv: 8, title: '银河百科圣殿', floors: '8F 荣耀地标', books: '50,000 册', scale: 1.28 }
+];
+let cpgActiveCommBld = null;
+function cpgApplyArchBldScale(lv) {
+  const big = document.getElementById('archDetailBigImg');
+  if (!big) return;
+  const tier = CPG_BLD_TIERS[Math.max(0, Math.min(7, Number(lv || 1) - 1))];
+  big.style.transition = 'transform .4s cubic-bezier(.22,1,.36,1), filter .35s ease';
+  big.style.transform = `scale(${tier.scale})`;
+  big.style.filter = lv >= 5 ? `drop-shadow(0 12px 24px rgba(245,158,11,.38))` : '';
+}
 function cpgOpenCommunityDetail(b) {
-  document.getElementById('archDetailTags').innerHTML = '<span class="cpg-gd-tag">社区成长档案</span><span class="cpg-gd-tag">班级共建</span><span class="cpg-gd-tag">3D微缩建筑</span>';
-  document.getElementById('archDetailTitle').textContent = b.name || '社区建筑';
-  document.getElementById('archDetailDesc').textContent = b.desc || `班级积分共建的温馨${b.name}，随着全班积分提升不断升级建筑外观。`;
-  document.getElementById('archDetailSecTitle').textContent = '建筑升级阶段';
-  const rawStages = (b.stages && b.stages.length) ? b.stages : (b.img ? [{ level: 1, img: b.img }] : []);
-  cpgGdStages = rawStages.map((st, i) => ({ level: st.level || (i + 1), img: st.img }));
-  document.getElementById('archDetailStages').innerHTML = cpgGdStages.map((st, idx) =>
-    `<button type="button" class="cpg-gd-stage-btn" onclick="cpgSelectGdStage(${idx})"><img src="${st.img}" loading="lazy"><span>第${st.level}级</span></button>`
-  ).join('');
+  cpgActiveCommBld = b;
   const commMap = CPG_CLASS_EXT.community_map || {};
   const cur = commMap[b.code] || {};
+  const curLv = Math.max(1, Math.min(8, Number(cur.level || 1)));
+  const tier = CPG_BLD_TIERS[curLv - 1];
+  const isLib = (b.code || '').includes('lib') || (b.name || '').includes('图书');
+  document.getElementById('archDetailTags').innerHTML = `<span class="cpg-gd-tag">社区成长档案</span><span class="cpg-gd-tag">Lv.${curLv} · ${tier.title}</span><span class="cpg-gd-tag">${tier.floors}</span>`;
+  document.getElementById('archDetailTitle').textContent = (b.name || '社区建筑') + ' · Lv.' + curLv;
+  document.getElementById('archDetailDesc').textContent = (b.desc || `班级积分共建的温馨${b.name}，等级越高建筑规模越大、层高越宏伟！`)
+    + (isLib ? ` 当前藏书容量：${tier.books}（${tier.floors}）。` : ` 当前规模：${tier.floors}。`);
+  document.getElementById('archDetailSecTitle').textContent = '建筑等级进化（越高越大 · Lv.1 → Lv.8）';
+  const rawStages = (b.stages && b.stages.length) ? b.stages : (b.img ? [{ level: 1, img: b.img }] : []);
+  cpgGdStages = CPG_BLD_TIERS.map((t, i) => {
+    const srcObj = rawStages[Math.min(i, rawStages.length - 1)] || {};
+    return { level: t.lv, img: srcObj.img || b.img || '/static/community/library.webp', scale: t.scale, title: t.title };
+  });
+  document.getElementById('archDetailStages').innerHTML = cpgGdStages.map((st, idx) =>
+    `<button type="button" class="cpg-gd-stage-btn ${st.level <= curLv ? '' : 'opacity-50'}" onclick="cpgSelectGdStage(${idx});cpgApplyArchBldScale(${st.level})"><img src="${st.img}" loading="lazy" style="transform:scale(${(0.75 + idx * 0.04).toFixed(2)})"><span>Lv.${st.level}${st.level <= curLv ? '' : '🔒'}</span></button>`
+  ).join('');
   const stuOpts = ['<option value="0">— 暂不指定小店长 —</option>'].concat(
     CPG_STU_META.map(s => `<option value="${s.id}" ${Number(cur.manager_student_id)===s.id?'selected':''}>${s.name}（${s.points}分）</option>`)
   ).join('');
   document.getElementById('archDetailExtra').innerHTML =
-    `<div class="p-2 px-3 rounded-4 d-flex flex-wrap align-items-center gap-2" style="background:#fff7ed;border:1px solid #fed7aa">
+    `<div class="p-3 rounded-4 mb-2" style="background:linear-gradient(135deg,#eff6ff,#fff7ed);border:1px solid #bfdbfe">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+        <div>
+          <strong class="text-primary">🏛 当前建筑等级：Lv.${curLv} / 8（${tier.title} · ${tier.floors}）</strong>
+          ${isLib ? `<div class="small text-secondary">📚 馆藏图书容量：<strong>${tier.books}</strong> · 每次升级建筑外观等比增高变大！</div>` : '<div class="small text-secondary">✨ 每次升级建筑外观等比增高变大！</div>'}
+        </div>
+        ${curLv < 8
+          ? `<button type="button" class="btn btn-sm btn-primary rounded-pill px-3 fw-bold" onclick="cpgUpgradeCommunityBuilding('${b.code}')">⬆ 升级至 Lv.${curLv + 1}（变大增高）</button>`
+          : '<span class="badge bg-warning text-dark rounded-pill px-3 py-2">🏆 已满级（最大最宏伟）</span>'}
+      </div>
+      <div class="progress" style="height:8px;background:#e2e8f0"><div class="progress-bar bg-primary" style="width:${Math.round((curLv / 8) * 100)}%"></div></div>
+    </div>
+    <div class="p-2 px-3 rounded-4 d-flex flex-wrap align-items-center gap-2" style="background:#fff7ed;border:1px solid #fed7aa">
       <span class="fw-bold small">🏪 任命小店长：</span>
       <select class="form-select form-select-sm flex-grow-1" id="commMgrSelect" style="max-width:180px">${stuOpts}</select>
       <button type="button" class="btn btn-sm btn-warning rounded-pill px-3 fw-bold" onclick="cpgSaveCommunityBuilding('${b.code}')">✨ 开业并保存</button>
     </div>`;
-  cpgSelectGdStage(0);
+  cpgSelectGdStage(curLv - 1);
+  cpgApplyArchBldScale(curLv);
   cpgOpenModal('modalArchiveDetail');
+}
+async function cpgUpgradeCommunityBuilding(bcode) {
+  const res = await cpgPost({ act: 'community_building_save', class_id: {{ selected.id if selected else 0 }}, building_code: bcode, upgrade: true }, { reload: false });
+  if (res && res.ok && res.building) {
+    CPG_CLASS_EXT.community_map = CPG_CLASS_EXT.community_map || {};
+    CPG_CLASS_EXT.community_map[bcode] = res.building;
+    if (cpgActiveCommBld) cpgOpenCommunityDetail(cpgActiveCommBld);
+  }
 }
 function cpgSaveCommunityBuilding(bcode) {
   const mgr = Number(document.getElementById('commMgrSelect')?.value || 0);
@@ -4434,34 +4618,365 @@ document.getElementById('modalMobileView')?.addEventListener('show.bs.modal', fu
 });
 const CPG_CLASS_EXT = {{ (class_ext or {})|tojson }};
 const CPG_STU_META = [
-  {% for s in students %}{ id: {{ s.id }}, name: {{ s.name|tojson }}, points: {{ s.points or 0 }}, pet: {{ (s.pet_name or '守护宠物')|tojson }}, lv: {{ pet_info_map[s.id].level }} }{{ ',' if not loop.last }}{% endfor %}
+  {% for s in students %}{% set _dr = (class_ext.get('dress_map') or {}).get(s.id|string) or {} %}{ id: {{ s.id }}, no: {{ (s.student_no or s.id)|tojson }}, name: {{ s.name|tojson }}, points: {{ s.points or 0 }}, pet: {{ (s.pet_name or '守护宠物')|tojson }}, lv: {{ pet_info_map[s.id].level }}, img: {{ pet_info_map[s.id].img_url|tojson }}, stages: {{ (pet_info_map[s.id].stages or [])|tojson }}, grad_count: {{ (_dr.get('graduated') or [])|length }} }{{ ',' if not loop.last }}{% endfor %}
 ];
 
 let cpgDressAcc = '';
 let cpgDressAura = '';
-function cpgOpenDressRoom(sid, stuName, petName, imgUrl) {
+let cpgDressHouse = '';
+let cpgDressCar = '';
+let cpgDressFrame = '';
+let cpgDressCat = 'wardrobe';
+let cpgDressRightTab = 'owned';
+let cpgDressCurStu = null;
+const OT_DRESS_CATALOG = {
+  wardrobe: [
+    { ico: '', name: '默认形象', kind: 'acc' },
+    { ico: '👑', name: '荣耀皇冠', kind: 'acc' },
+    { ico: '🎀', name: '甜美蝴蝶结', kind: 'acc' },
+    { ico: '🎓', name: '学霸博士帽', kind: 'acc' },
+    { ico: '🧣', name: '暖冬围巾', kind: 'acc' },
+    { ico: '🕶', name: '酷炫墨镜', kind: 'acc' },
+    { ico: '🌸', name: '樱花发卡', kind: 'acc' },
+    { ico: '🏮', name: '新春灯笼', kind: 'acc' },
+    { ico: '🦋', name: '幻彩蝶翼', kind: 'aura' },
+    { ico: '⭐', name: '星光环绕', kind: 'aura' },
+    { ico: '🌈', name: '彩虹幸运环', kind: 'aura' },
+    { ico: '🏆', name: '冠军圣杯', kind: 'aura' }
+  ],
+  house: [
+    { ico: '', name: '露天草坪', kind: 'house' },
+    { ico: '🏡', name: '阳光花园小屋', kind: 'house' },
+    { ico: '🏰', name: '梦幻星辰城堡', kind: 'house' },
+    { ico: '⛺', name: '露营帐篷', kind: 'house' },
+    { ico: '🏯', name: '国风书香阁楼', kind: 'house' },
+    { ico: '🏛', name: '智慧图书馆别墅', kind: 'house' }
+  ],
+  car: [
+    { ico: '', name: '步行散步', kind: 'car' },
+    { ico: '🚲', name: '校园单车', kind: 'car' },
+    { ico: '🛵', name: '元气小摩托', kind: 'car' },
+    { ico: '🚗', name: '萌宠敞篷车', kind: 'car' },
+    { ico: '🚀', name: '星空探索飞船', kind: 'car' },
+    { ico: '🛸', name: '未来飞行碟', kind: 'car' }
+  ],
+  frame: [
+    { ico: '', name: '无头像框', style: '' },
+    { ico: '🌟', name: '星辉金框', style: 'box-shadow:0 0 0 4px #fbbf24,0 0 24px rgba(251,191,36,.45)' },
+    { ico: '🌸', name: '樱花花环框', style: 'box-shadow:0 0 0 4px #f472b6,0 0 24px rgba(244,114,182,.42)' },
+    { ico: '❄️', name: '冰雪水晶框', style: 'box-shadow:0 0 0 4px #38bdf8,0 0 24px rgba(56,189,248,.45)' },
+    { ico: '🔥', name: '烈焰冠军框', style: 'box-shadow:0 0 0 4px #f97316,0 0 26px rgba(249,115,22,.48)' },
+    { ico: '👑', name: '皇家紫金框', style: 'box-shadow:0 0 0 4px #8b5cf6,0 0 26px rgba(139,92,246,.45)' },
+    { ico: '🌈', name: '彩虹奇迹框', style: 'box-shadow:0 0 0 4px #10b981,0 0 26px rgba(16,185,129,.45)' }
+  ]
+};
+
+function cpgPlayCareSound(kind) {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx();
+    const notes = kind === 'bath' ? [523, 659, 784, 1046, 880, 1174] : (kind === 'feed' ? [440, 554, 659, 880] : [587, 740, 880, 1174]);
+    notes.forEach((f, i) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = kind === 'bath' ? 'sine' : 'triangle';
+      o.frequency.setValueAtTime(f, ctx.currentTime + i * 0.09);
+      g.gain.setValueAtTime(0.08, ctx.currentTime + i * 0.09);
+      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.09 + 0.24);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(ctx.currentTime + i * 0.09); o.stop(ctx.currentTime + i * 0.09 + 0.26);
+    });
+    setTimeout(() => { try { ctx.close(); } catch (_) {} }, 1200);
+  } catch (_) {}
+}
+
+function cpgPlayCareFx(kind) {
+  const layer = document.getElementById('otDressFxLayer');
+  const pet = document.getElementById('dressPreviewImg');
+  if (!layer || !pet) return;
+  layer.innerHTML = '';
+  pet.classList.remove('fx-bath', 'fx-feed', 'fx-pet');
+  void pet.offsetWidth;
+  cpgPlayCareSound(kind);
+  if (kind === 'bath') {
+    pet.classList.add('fx-bath');
+    layer.innerHTML = '<div class="ot-shower-head">🚿</div>';
+    for (let i = 0; i < 24; i++) {
+      const d = document.createElement('span');
+      d.className = 'ot-water-drop';
+      d.style.left = (28 + Math.random() * 44) + '%';
+      d.style.animationDelay = (Math.random() * 0.75).toFixed(2) + 's';
+      layer.appendChild(d);
+    }
+    for (let i = 0; i < 20; i++) {
+      const b = document.createElement('span');
+      b.className = 'ot-soap-bubble';
+      const sz = 14 + Math.floor(Math.random() * 26);
+      b.style.width = sz + 'px'; b.style.height = sz + 'px';
+      b.style.left = (20 + Math.random() * 60) + '%';
+      b.style.animationDelay = (Math.random() * 1.1).toFixed(2) + 's';
+      layer.appendChild(b);
+    }
+    const badge = document.createElement('div');
+    badge.className = 'ot-float-emoji';
+    badge.style.cssText = 'left:50%;top:58%;transform:translateX(-50%);font-size:16px;font-weight:900;background:#0ea5e9;color:#fff;padding:5px 14px;border-radius:999px';
+    badge.textContent = '🛁 泡泡淋浴中 · 香喷喷 +20% 亲密度！';
+    layer.appendChild(badge);
+  } else if (kind === 'feed') {
+    pet.classList.add('fx-feed');
+    ['🍖', '🍰', '🍓', '🥛', '🍪', '✨'].forEach((em, idx) => {
+      for (let k = 0; k < 2; k++) {
+        const s = document.createElement('span');
+        s.className = 'ot-float-emoji';
+        s.textContent = em;
+        s.style.left = (24 + Math.random() * 52) + '%';
+        s.style.top = (42 + Math.random() * 24) + '%';
+        s.style.animationDelay = ((idx * 0.12) + k * 0.25).toFixed(2) + 's';
+        layer.appendChild(s);
+      }
+    });
+  } else {
+    pet.classList.add('fx-pet');
+    ['💗', '💖', '💕', '👋', '✨', '🥰'].forEach((em, idx) => {
+      for (let k = 0; k < 2; k++) {
+        const s = document.createElement('span');
+        s.className = 'ot-float-emoji';
+        s.textContent = em;
+        s.style.left = (26 + Math.random() * 48) + '%';
+        s.style.top = (45 + Math.random() * 22) + '%';
+        s.style.animationDelay = ((idx * 0.1) + k * 0.22).toFixed(2) + 's';
+        layer.appendChild(s);
+      }
+    });
+  }
+  setTimeout(() => {
+    pet.classList.remove('fx-bath', 'fx-feed', 'fx-pet');
+    layer.innerHTML = '';
+  }, 3200);
+}
+
+function cpgRenderDressVisuals() {
+  document.getElementById('dressPreviewAcc').textContent = cpgDressAcc || '';
+  document.getElementById('dressPreviewAura').textContent = cpgDressAura || '';
+  document.getElementById('dressHouseBg').textContent = cpgDressHouse || '';
+  document.getElementById('dressCarBg').textContent = cpgDressCar || '';
+  const ring = document.getElementById('dressFrameRing');
+  const fObj = OT_DRESS_CATALOG.frame.find(x => x.ico === cpgDressFrame);
+  if (ring) ring.style.cssText = 'position:relative;z-index:3;padding:12px;border-radius:32px;transition:.2s;' + (fObj ? fObj.style : '');
+}
+
+function cpgRenderDressItems() {
+  const grid = document.getElementById('otDressItemGrid');
+  if (!grid) return;
+  const list = cpgDressRightTab === 'frame' ? OT_DRESS_CATALOG.frame : (OT_DRESS_CATALOG[cpgDressCat] || OT_DRESS_CATALOG.wardrobe);
+  grid.innerHTML = list.map(it => {
+    const active = (cpgDressRightTab === 'frame') ? (cpgDressFrame === it.ico)
+      : (it.kind === 'acc' ? cpgDressAcc === it.ico : it.kind === 'aura' ? cpgDressAura === it.ico : it.kind === 'house' ? cpgDressHouse === it.ico : cpgDressCar === it.ico);
+    return `<div class="col-6"><button type="button" class="w-100 p-2 rounded-4 border text-center position-relative bg-white" style="border-color:${active ? '#14b8a6' : '#e2e8f0'} !important;background:${active ? '#f0fdfa' : '#fff'} !important" onclick="cpgPickOtDressItem('${cpgDressRightTab === 'frame' ? 'frame' : it.kind}','${it.ico}')">
+      ${active ? '<span class="badge position-absolute top-0 end-0 m-1" style="background:#14b8a6;font-size:9.5px">穿戴中</span>' : ''}
+      <div style="font-size:28px;line-height:1.4">${it.ico || '✨'}</div>
+      <div class="small fw-bold text-dark text-truncate">${it.name}</div>
+    </button></div>`;
+  }).join('');
+}
+
+function cpgPickOtDressItem(kind, ico) {
+  if (kind === 'acc') cpgDressAcc = ico;
+  else if (kind === 'aura') cpgDressAura = ico;
+  else if (kind === 'house') cpgDressHouse = ico;
+  else if (kind === 'car') cpgDressCar = ico;
+  else if (kind === 'frame') cpgDressFrame = ico;
+  cpgRenderDressVisuals();
+  cpgRenderDressItems();
+}
+
+function cpgSwitchDressCat(cat, btn) {
+  cpgDressCat = cat;
+  cpgDressRightTab = 'owned';
+  document.querySelectorAll('#otDockWardrobe,#otDockHouse,#otDockCar').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  cpgSwitchDressRightTab('owned');
+}
+
+function cpgSwitchDressRightTab(tab) {
+  cpgDressRightTab = tab;
+  const map = { owned: 'otShopTabOwned', shop: 'otShopTabShop', frame: 'otShopTabFrame' };
+  Object.entries(map).forEach(([k, id]) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (k === tab) { el.style.background = 'linear-gradient(135deg,#fb923c,#f97316)'; el.style.color = '#fff'; }
+    else { el.style.background = '#f1f5f9'; el.style.color = '#64748b'; }
+  });
+  cpgRenderDressItems();
+}
+
+function cpgRenderStageRail(lv, stages) {
+  const rail = document.getElementById('otDressStageRail');
+  if (!rail) return;
+  const maxLv = Math.max(1, Math.min(8, Number(lv || 1)));
+  rail.innerHTML = Array.from({ length: 8 }, (_, i) => {
+    const n = i + 1;
+    const ok = n <= maxLv;
+    return `<button type="button" class="ot-stage-node ${ok ? 'unlocked' : ''} ${n === maxLv ? 'viewing' : ''}" onclick="cpgPreviewDressStage(${n})" title="${ok ? ('查看 Lv.' + n + ' 进化形态') : ('升至 Lv.' + n + ' 解锁')}">${ok ? n : '🔒'}</button>`;
+  }).join('');
+}
+
+function cpgPreviewDressStage(n) {
+  if (!cpgDressCurStu) return;
+  const maxLv = Math.max(1, Math.min(8, Number(cpgDressCurStu.lv || 1)));
+  if (n > maxLv) { if (window.otAlert) otAlert('宠物升到 Lv.' + n + ' 后自动解锁该进化形态！'); return; }
+  const stages = cpgDressCurStu.stages || [];
+  if (stages[n - 1]) document.getElementById('dressPreviewImg').src = stages[n - 1];
+  document.querySelectorAll('#otDressStageRail .ot-stage-node').forEach((b, idx) => b.classList.toggle('viewing', idx + 1 === n));
+}
+
+function cpgSwitchDressMode(mode) {
+  const isComm = mode === 'community';
+  document.getElementById('otDressPane')?.classList.toggle('d-none', isComm);
+  document.getElementById('otCommPane')?.classList.toggle('d-none', !isComm);
+  document.getElementById('otTabCommBtn')?.classList.toggle('active-comm', isComm);
+  document.getElementById('otTabDressBtn')?.classList.toggle('active-dress', !isComm);
+  if (isComm) {
+    const unlocked = cpgDressCurStu && (cpgDressCurStu.grad_count > 0 || cpgDressCurStu.lv >= 8);
+    document.getElementById('otCommLockedBox')?.classList.toggle('d-none', !!unlocked);
+    document.getElementById('otCommUnlockedPins')?.classList.toggle('d-none', !unlocked);
+    cpgSyncTownLibPin();
+  }
+}
+
+function cpgSyncTownLibPin() {
+  const commMap = CPG_CLASS_EXT.community_map || {};
+  const libRec = commMap['library'] || commMap['bld-library'] || {};
+  const lv = Math.max(1, Math.min(8, Number(libRec.level || 1)));
+  const pin = document.getElementById('otPinLibrary');
+  const ttl = document.getElementById('otPinLibTitle');
+  const ico = document.getElementById('otPinLibIcon');
+  if (ttl) ttl.textContent = '班级图书馆 Lv.' + lv;
+  if (ico) ico.style.fontSize = (24 + lv * 3) + 'px';
+  if (pin) pin.style.transform = `translate(-50%,-50%) scale(${(0.92 + lv * 0.05).toFixed(2)})`;
+}
+
+function cpgPreviewCommunityTown() {
+  document.getElementById('otCommLockedBox')?.classList.add('d-none');
+  document.getElementById('otCommUnlockedPins')?.classList.remove('d-none');
+  cpgSyncTownLibPin();
+}
+
+function cpgOpenTownLibrary() {
+  bootstrap.Modal.getInstance(document.getElementById('modalDressRoom'))?.hide();
+  cpgOpenCommunityDetail({
+    code: 'library',
+    name: '班级图书馆',
+    img: '/static/community/library.webp',
+    desc: '班级同学一起用积分和阅读打卡共建的成长图书馆，等级越高建筑越大、层高越宏伟、藏书越丰富！'
+  });
+}
+
+function cpgOpenTownBuildingByCode(code) {
+  const names = { post: '萌宠邮局', park: '荣耀喷泉广场', observatory: '星空天文台' };
+  bootstrap.Modal.getInstance(document.getElementById('modalDressRoom'))?.hide();
+  cpgOpenCommunityDetail({
+    code: code,
+    name: names[code] || '社区建筑',
+    img: '/static/community/school.webp',
+    desc: '班级社区共建地标建筑，等级越高建筑规模越大！'
+  });
+}
+
+function cpgOpenDressRoom(sid, stuName, petName, imgUrl, initialMode) {
   const cur = (CPG_CLASS_EXT.dress_map || {})[String(sid)] || {};
+  const stuMeta = CPG_STU_META.find(x => Number(x.id) === Number(sid)) || { id: sid, no: sid, name: stuName, pet: petName, lv: 1, img: imgUrl, stages: [imgUrl], grad_count: 0 };
+  cpgDressCurStu = stuMeta;
   document.getElementById('dressStuId').value = sid;
-  document.getElementById('dressStuName').textContent = stuName + ' · ' + petName;
+  document.getElementById('dressStuOnlyName').textContent = stuName;
+  document.getElementById('dressStuNo').textContent = stuMeta.no || sid;
+  document.getElementById('dressGradCount').textContent = stuMeta.grad_count || 0;
+  document.getElementById('dressLeftThumb').src = imgUrl;
+  document.getElementById('dressLeftPetName').textContent = petName;
+  document.getElementById('dressLeftLv').textContent = 'Lv.' + (stuMeta.lv || 1);
   document.getElementById('dressPreviewImg').src = imgUrl;
   cpgDressAcc = cur.accessory || '';
   cpgDressAura = cur.aura || '';
-  document.getElementById('dressPreviewAcc').textContent = cpgDressAcc;
-  document.getElementById('dressPreviewAura').textContent = cpgDressAura;
-  const inti = Number(cur.intimacy || 20);
+  cpgDressHouse = cur.house || '';
+  cpgDressCar = cur.car || '';
+  cpgDressFrame = cur.frame || '';
+  const inti = Number(cur.intimacy || 0);
   document.getElementById('dressIntimacyVal').textContent = inti;
+  document.getElementById('dressLeftInti').textContent = inti;
   document.getElementById('dressIntimacyBar').style.width = inti + '%';
+  cpgRenderDressVisuals();
+  cpgRenderDressItems();
+  cpgRenderStageRail(stuMeta.lv || 1, stuMeta.stages || [imgUrl]);
+  cpgSwitchDressMode(initialMode === 'community' ? 'community' : 'dress');
   cpgOpenModal('modalDressRoom');
 }
-function cpgPickDressAcc(ico) { cpgDressAcc = ico; document.getElementById('dressPreviewAcc').textContent = ico; }
-function cpgPickDressAura(ico) { cpgDressAura = ico; document.getElementById('dressPreviewAura').textContent = ico; }
-function cpgDressInteract(kind) {
+
+async function cpgDressInteract(kind) {
   const sid = Number(document.getElementById('dressStuId').value);
-  cpgPost({ act: 'pet_dress_save', student_id: sid, accessory: cpgDressAcc, aura: cpgDressAura, interact: kind });
+  cpgPlayCareFx(kind);
+  const res = await cpgPost({ act: 'pet_dress_save', student_id: sid, accessory: cpgDressAcc, aura: cpgDressAura, house: cpgDressHouse, car: cpgDressCar, frame: cpgDressFrame, interact: kind }, { reload: false });
+  if (res && res.ok && res.dress) {
+    CPG_CLASS_EXT.dress_map = CPG_CLASS_EXT.dress_map || {};
+    CPG_CLASS_EXT.dress_map[String(sid)] = res.dress;
+    const inti = Number(res.dress.intimacy || 0);
+    document.getElementById('dressIntimacyVal').textContent = inti;
+    document.getElementById('dressLeftInti').textContent = inti;
+    document.getElementById('dressIntimacyBar').style.width = inti + '%';
+  }
 }
+
+async function cpgOpenDressBlindBox() {
+  const sid = Number(document.getElementById('dressStuId').value);
+  const res = await cpgPost({ act: 'pet_dress_save', student_id: sid, blind_box: true }, { reload: false });
+  if (res && res.ok && res.dress) {
+    CPG_CLASS_EXT.dress_map = CPG_CLASS_EXT.dress_map || {};
+    CPG_CLASS_EXT.dress_map[String(sid)] = res.dress;
+    document.getElementById('dressIntimacyVal').textContent = '0';
+    document.getElementById('dressLeftInti').textContent = '0';
+    document.getElementById('dressIntimacyBar').style.width = '0%';
+    cpgPlayCareFx('feed');
+    if (window.otAlert) otAlert(res.msg || '🎁 拆盲盒成功！');
+  }
+}
+
+function cpgShowDressGifts() {
+  const sid = String(document.getElementById('dressStuId').value);
+  const cur = (CPG_CLASS_EXT.dress_map || {})[sid] || {};
+  const box = document.getElementById('otDressGiftsBox');
+  if (!box) return;
+  const gifts = cur.gifts || [];
+  box.classList.toggle('d-none');
+  box.innerHTML = gifts.length
+    ? ('<strong>🎁 我的盲盒礼物：</strong><br>' + gifts.map(g => `${g.name} <span class="text-muted">(${g.at})</span>`).join('、'))
+    : '暂无拆出的礼物，给宠物喂食/洗澡/摸一摸满 100% 亲密度即可免费拆盲盒！';
+}
+
+function cpgRenamePetInDress() {
+  const nameEl = document.getElementById('dressLeftPetName');
+  if (!nameEl) return;
+  const parent = nameEl.parentElement;
+  if (parent && parent.querySelector('.ot-inline-rename')) return;
+  const curName = nameEl.textContent || '';
+  const box = document.createElement('div');
+  box.className = 'ot-inline-rename d-flex gap-1 mt-1';
+  box.innerHTML = `<input type="text" class="form-control form-control-sm py-0 px-1" style="font-size:11px;height:24px" value="${curName.replace(/"/g,'&quot;')}" maxlength="20"><button type="button" class="btn btn-sm btn-primary py-0 px-2" style="font-size:11px;height:24px">存</button>`;
+  const inp = box.querySelector('input'), btn = box.querySelector('button');
+  btn.onclick = () => {
+    const val = (inp.value || '').trim();
+    if (val) {
+      nameEl.textContent = val;
+      const sid = Number(document.getElementById('dressStuId').value);
+      cpgPost({ act: 'pet_dress_save', student_id: sid, pet_name: val }, { reload: false });
+    }
+    box.remove();
+  };
+  parent.parentElement.appendChild(box);
+  inp.focus();
+}
+
 function cpgSaveDressRoom() {
   const sid = Number(document.getElementById('dressStuId').value);
-  cpgPost({ act: 'pet_dress_save', student_id: sid, accessory: cpgDressAcc, aura: cpgDressAura });
+  cpgPost({ act: 'pet_dress_save', student_id: sid, accessory: cpgDressAcc, aura: cpgDressAura, house: cpgDressHouse, car: cpgDressCar, frame: cpgDressFrame });
 }
 
 function cpgOpenGraduate(sid, stuName, petName, imgUrl, lv) {

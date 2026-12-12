@@ -18902,18 +18902,31 @@ def zhixu_class_pets():
         tier = _lqpet.art_tier(level)
         tier_name = _lqpet.ART_TIER_NAMES[max(0, min(len(_lqpet.ART_TIER_NAMES) - 1, tier - 1))]
         raw_code = str(stu.pet_code or '').strip()
+        stages_list = []
         if raw_code in custom_pet_by_code and custom_pet_by_code[raw_code].status == 'ready' and custom_pet_by_code[raw_code].fig_key:
             art_code = raw_code
             img_url = _fig_url(custom_pet_by_code[raw_code].fig_key)
+            stages_list = [img_url] * 8
         elif raw_code in _lqpet.ART_SPECIES:
             art_code = raw_code
-            img_url = '/static/pets/%s/lv%d.webp?v=20261209' % (art_code, tier)
-        elif raw_code in ot_pet_by_code and ot_pet_by_code[raw_code].get('img'):
+            lv_stage = max(1, min(8, int(level or 1)))
+            img_url = '/static/pets/%s/lv%d.webp?v=20261209' % (art_code, lv_stage)
+            stages_list = ['/static/pets/%s/lv%d.webp?v=20261209' % (art_code, i) for i in range(1, 9)]
+        elif raw_code in ot_pet_by_code and (ot_pet_by_code[raw_code].get('stages') or ot_pet_by_code[raw_code].get('img')):
             art_code = raw_code
-            img_url = ot_pet_by_code[raw_code]['img'] + '?v=20261209'
+            _ot_stages = list(ot_pet_by_code[raw_code].get('stages') or [])
+            if _ot_stages:
+                _sidx = max(0, min(len(_ot_stages) - 1, int(level or 1) - 1))
+                img_url = _ot_stages[_sidx]
+                stages_list = _ot_stages
+            else:
+                img_url = ot_pet_by_code[raw_code]['img'] + '?v=20261209'
+                stages_list = [img_url] * 8
         else:
             art_code = _LEGACY_PET_MAP[raw_code][0] if raw_code in _LEGACY_PET_MAP else ''
-            img_url = ('/static/pets/%s/lv%d.webp?v=20261209' % (art_code, tier)) if art_code else ''
+            lv_stage = max(1, min(8, int(level or 1)))
+            img_url = ('/static/pets/%s/lv%d.webp?v=20261209' % (art_code, lv_stage)) if art_code else ''
+            stages_list = ['/static/pets/%s/lv%d.webp?v=20261209' % (art_code, i) for i in range(1, 9)] if art_code else []
         prog_in_lv = pts % 20
         return {
             'level': level,
@@ -18921,6 +18934,7 @@ def zhixu_class_pets():
             'tier_name': tier_name,
             'art_code': art_code,
             'img_url': img_url,
+            'stages': stages_list,
             'progress_pct': int(round((prog_in_lv / 20.0) * 100)),
             'to_next': 20 - prog_in_lv,
         }
@@ -19517,16 +19531,36 @@ def zhixu_class_pets():
                     skey = str(stu.id)
                     cur_d = dict(dress_map.get(skey) or {})
                     if 'accessory' in d:
-                        cur_d['accessory'] = str(d.get('accessory') or '').strip()[:16]
+                        cur_d['accessory'] = str(d.get('accessory') or '').strip()[:24]
                     if 'aura' in d:
-                        cur_d['aura'] = str(d.get('aura') or '').strip()[:16]
+                        cur_d['aura'] = str(d.get('aura') or '').strip()[:24]
+                    if 'house' in d:
+                        cur_d['house'] = str(d.get('house') or '').strip()[:24]
+                    if 'car' in d:
+                        cur_d['car'] = str(d.get('car') or '').strip()[:24]
+                    if 'frame' in d:
+                        cur_d['frame'] = str(d.get('frame') or '').strip()[:24]
+                    if 'pet_name' in d and str(d.get('pet_name') or '').strip():
+                        stu.pet_name = str(d.get('pet_name')).strip()[:24]
                     if d.get('interact') in ('feed', 'pet', 'bath'):
-                        cur_d['intimacy'] = min(100, int(cur_d.get('intimacy') or 20) + 20)
+                        cur_d['intimacy'] = min(100, int(cur_d.get('intimacy') or 0) + 20)
+                    msg_out = '已保存「%s」的宠物装扮与亲密度（%d%%）' % (stu.name, int(cur_d.get('intimacy') or 0))
+                    if d.get('blind_box'):
+                        if int(cur_d.get('intimacy') or 0) < 100:
+                            return jsonify(ok=False, error='亲密度满 100% 才能拆一次神秘礼物盲盒哦！'), 400
+                        import random as _rnd_g
+                        gifts = list(cur_d.get('gifts') or [])
+                        pool = ['👑 荣耀金冠', '🦋 幻彩蝶翼', '🏰 梦幻城堡小屋', '🚀 星空飞船座驾', '🌈 彩虹光环框', '📚 黄金百科典藏']
+                        got = _rnd_g.choice(pool)
+                        gifts.append({'name': got, 'at': get_local_now().strftime('%m-%d %H:%M')})
+                        cur_d['gifts'] = gifts[-20:]
+                        cur_d['intimacy'] = 0
+                        msg_out = '🎁 恭喜拆出限定好礼：%s！' % got
                     dress_map[skey] = cur_d
                     ext_row.data_json = json.dumps(ext_data, ensure_ascii=False)
                     ext_row.updated_at = get_local_now()
                     db.session.commit()
-                    return jsonify(ok=True, msg='已保存「%s」的宠物装扮与亲密度（%d%%）' % (stu.name, int(cur_d.get('intimacy') or 20)), dress=cur_d)
+                    return jsonify(ok=True, msg=msg_out, dress=cur_d)
 
                 if act == 'pet_graduate':
                     stu = owned_student(d.get('student_id'))
@@ -19565,21 +19599,30 @@ def zhixu_class_pets():
                     bcode = str(d.get('building_code') or '').strip()[:40]
                     if not bcode:
                         raise ValueError('请选择有效的社区建筑')
-                    mgr_id = int(d.get('manager_student_id') or 0)
-                    mgr_name = ''
+                    prev_b = dict(community_map.get(bcode) or {})
+                    mgr_id = int(d.get('manager_student_id') if 'manager_student_id' in d else (prev_b.get('manager_student_id') or 0))
+                    mgr_name = prev_b.get('manager_name') or ''
                     if mgr_id:
                         mgr_stu = owned_student(mgr_id)
                         mgr_name = mgr_stu.name
+                    elif 'manager_student_id' in d:
+                        mgr_name = ''
+                    cur_lv = max(1, min(8, int(prev_b.get('level') or 1)))
+                    if d.get('upgrade'):
+                        cur_lv = min(8, cur_lv + 1)
+                    elif d.get('level'):
+                        cur_lv = max(1, min(8, int(d.get('level') or 1)))
                     community_map[bcode] = {
                         'opened': True,
+                        'level': cur_lv,
                         'manager_student_id': mgr_id,
                         'manager_name': mgr_name,
-                        'opened_at': get_local_now().strftime('%Y-%m-%d'),
+                        'opened_at': prev_b.get('opened_at') or get_local_now().strftime('%Y-%m-%d'),
                     }
                     ext_row.data_json = json.dumps(ext_data, ensure_ascii=False)
                     ext_row.updated_at = get_local_now()
                     db.session.commit()
-                    return jsonify(ok=True, msg='已更新社区建筑开业与小店长任命')
+                    return jsonify(ok=True, msg=('🎉 建筑已升级至 Lv.%d（规模与高度全面扩大）！' % cur_lv) if d.get('upgrade') else '已更新社区建筑开业与小店长任命', building=community_map[bcode])
 
                 if act == 'student_checkin_save':
                     today_s = get_local_now().strftime('%Y-%m-%d')
