@@ -17,7 +17,53 @@
   <div class="zd-kicker">DESKTOP ASSISTANT</div>
   <h1>知序 AI 电脑学习助手</h1>
   <p>把学习任务、每日打卡、AI 宠物成长与家校协同带到电脑桌面。使用统一知序 AI 账号，学习记录与网页端同步。</p>
-  <div class="zd-tags"><span class="zd-tag">统一账号</span><span class="zd-tag">学习打卡</span><span class="zd-tag">AI 宠物成长</span><span class="zd-tag">家校协同</span><span class="zd-tag">简体中文 / English</span></div>
+  <div class="zd-tags"><span class="zd-tag">统一账号</span><span class="zd-tag">全终端自适应（iPhone/安卓/iPad/折叠屏/PC）</span><span class="zd-tag">3大客户端自动匹配升级</span><span class="zd-tag">简体中文 / English</span></div>
+  <div id="zdSmartMatch" style="margin-top:20px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#ffffff;border:1.5px solid #93c5fd;border-radius:18px;padding:13px 18px;box-shadow:0 8px 24px rgba(37,99,235,.10)">
+    <div>
+      <div style="font-size:12px;font-weight:800;color:#2563eb" id="zdDetectTag">🎯 正在智能识别您的当前设备…</div>
+      <div style="font-size:14.5px;font-weight:900;color:#0f172a;margin-top:2px" id="zdDetectDesc">自动为您匹配最适合的官方客户端安装包与极速通道</div>
+    </div>
+    <a id="zdSmartBtn" href="{{ url_for('download_windows_client', mirror='ghfast') }}" class="btn btn-primary rounded-pill px-4 fw-bold">⚡ 一键安装匹配版本</a>
+  </div>
+  <script>
+  (function(){
+    var ua = navigator.userAgent || '';
+    var isIOS = /iPhone|iPod/i.test(ua);
+    var isIPad = /iPad/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
+    var isAndroid = /Android/i.test(ua);
+    var isMac = /Macintosh|Mac OS X/i.test(ua) && !isIPad;
+    var isLinux = /Linux/i.test(ua) && !isAndroid;
+    var tag = document.getElementById('zdDetectTag'), desc = document.getElementById('zdDetectDesc'), btn = document.getElementById('zdSmartBtn');
+    if (!tag || !desc || !btn) return;
+    if (isIOS || isIPad) {
+      tag.textContent = '🍎 已自动识别：Apple ' + (isIPad ? 'iPad 平板' : 'iPhone 手机');
+      desc.textContent = '推荐安装苹果 iOS / iPadOS 全屏独立 App（支持自动同步升级，免应用商店）';
+      btn.href = "{{ url_for('download_mobile_guide', platform='ios') }}";
+      btn.textContent = '🍎 立即安装苹果客户端';
+    } else if (isAndroid) {
+      tag.textContent = '📱 已自动识别：Android 安卓设备' + (window.innerWidth >= 580 ? '（平板 / 折叠屏）' : '');
+      desc.textContent = '推荐安装安卓全屏客户端（支持横竖屏与折叠屏无缝展开，自动同步升级）';
+      btn.href = "{{ url_for('download_mobile_guide', platform='android') }}";
+      btn.textContent = '📱 立即安装安卓客户端';
+      btn.className = 'btn btn-success rounded-pill px-4 fw-bold';
+    } else if (isMac) {
+      tag.textContent = '💻 已自动识别：Apple macOS 电脑';
+      desc.textContent = '推荐下载 macOS 原生桌面安装包（Apple Silicon M1~M4 / Intel 通用）';
+      btn.href = "{{ url_for('download_macos_client', arch='arm64') }}";
+      btn.textContent = '🍎 极速下载 macOS 客户端';
+    } else if (isLinux) {
+      tag.textContent = '🐧 已自动识别：Linux 桌面系统';
+      desc.textContent = '推荐下载 Linux 通用绿色运行版（.AppImage / .deb）';
+      btn.href = "{{ url_for('download_linux_client', pkg='appimage') }}";
+      btn.textContent = '🐧 下载 Linux 客户端';
+    } else {
+      tag.textContent = '🖥 已自动识别：Windows 电脑（已为您优选国内极速镜像）';
+      desc.textContent = '知序 AI 电脑学习助手 · 6 线程极速通道 · 支持自动后台静默更新';
+      btn.href = "{{ url_for('download_windows_client', mirror='ghfast') }}";
+      btn.textContent = '⚡ 极速下载 Windows 安装包';
+    }
+  })();
+  </script>
  </section>
  <section class="zd-section">
   <h2>选择你的电脑版本</h2><p class="zd-sub">只展示已通过发布清单校验的官方安装包。暂未发布的平台会明确标注，不提供非正式下载。</p>

@@ -2,12 +2,16 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>{% block title %}{% endblock %} · {{ APP_NAME }}</title>
 <link rel="icon" href="{{ url_for('favicon') }}">
 <link href="{{ url_for('static', filename='vendor/bootstrap.min.css') }}" rel="stylesheet">
 <link href="{{ url_for('static', filename='vendor/bootstrap-icons.min.css') }}" rel="stylesheet">
 <link href="{{ url_for('static', filename='zhixu_themes.css') }}?v={{ BUILD_STAMP }}" rel="stylesheet">
+<link href="{{ url_for('static', filename='zhixu_adaptive.css') }}?v={{ BUILD_STAMP }}" rel="stylesheet">
+<script src="{{ url_for('static', filename='zhixu_adaptive.js') }}?v={{ BUILD_STAMP }}" defer></script>
 <script src="{{ url_for('static', filename='zhixu_theme.js') }}?v={{ BUILD_STAMP }}" defer></script>
 <script src="{{ url_for('static', filename='vendor/bootstrap.bundle.min.js') }}"></script>
 <script src="{{ url_for('static', filename='ot_dialogs.js') }}?v={{ BUILD_STAMP }}"></script>

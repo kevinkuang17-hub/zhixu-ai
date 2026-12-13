@@ -2,7 +2,8 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 {# ★ 家庭答题（独立系统）的页面骨架（照股票系统）：结构 / 类名和 CRM base.html 一致（侧栏 .sidebar、顶栏 .topbar + #pageActions、正文 .content），
    CRM 的界面标准件（工具条、查询弹窗、冻结列、列宽、主题）直接套上就能用（同货代系统的做法）。 #}
 <title>{% block title %}{% endblock %}{% set _tt = self.title()|trim %}{% if not _tt %}{{ APP_NAME }}{% elif not _tt.endswith(APP_NAME) %} · {{ APP_NAME }}{% endif %}</title>
@@ -14,6 +15,8 @@
 <link href="{{ url_for('static', filename='vendor/bootstrap-icons.min.css') }}" rel="stylesheet">
 <link href="{{ url_for('static', filename='style.css') }}?v={{ BUILD_STAMP }}" rel="stylesheet">
 <link href="{{ url_for('static', filename='zhixu_themes.css') }}?v={{ BUILD_STAMP }}" rel="stylesheet">
+<link href="{{ url_for('static', filename='zhixu_adaptive.css') }}?v={{ BUILD_STAMP }}" rel="stylesheet">
+<script src="{{ url_for('static', filename='zhixu_adaptive.js') }}?v={{ BUILD_STAMP }}" defer></script>
 <link href="{{ url_for('static', filename='icons3d.css') }}?v={{ BUILD_STAMP }}" rel="stylesheet">
 <link href="{{ url_for('std_css') }}?v={{ BUILD_STAMP }}" rel="stylesheet">
 <script>try { if (localStorage.getItem('crm_icons3d') !== '0') { document.documentElement.classList.add('icons-3d'); } } catch (e) { document.documentElement.classList.add('icons-3d'); }</script>

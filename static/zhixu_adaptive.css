@@ -1,0 +1,138 @@
+/* =====================================================================
+ * 知序 AI 全终端自适应布局引擎（iPhone / 安卓 / iPad平板 / 折叠屏 / 横竖屏 / PC）
+ * ===================================================================== */
+:root {
+  --zx-sat: env(safe-area-inset-top, 0px);
+  --zx-sab: env(safe-area-inset-bottom, 0px);
+  --zx-sal: env(safe-area-inset-left, 0px);
+  --zx-sar: env(safe-area-inset-right, 0px);
+}
+
+html, body {
+  max-width: 100%;
+  overflow-x: clip;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* iPhone 灵动岛 / 刘海屏 + 底部 Home 指示条安全区避让 */
+html[data-device="iphone"] body,
+html[data-device="ipad"] body,
+html[data-device="android"] body,
+html[data-device="foldable"] body {
+  padding-top: var(--zx-sat);
+  padding-bottom: var(--zx-sab);
+  padding-left: var(--zx-sal);
+  padding-right: var(--zx-sar);
+  min-height: 100dvh;
+}
+
+/* 防止 iOS Safari 聚焦输入框时强制缩放页面 */
+html[data-device="iphone"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+html[data-device="iphone"] select,
+html[data-device="iphone"] textarea {
+  font-size: max(16px, 1em) !important;
+}
+
+/* 触控端通用友好热区与表格防撑破 */
+html[data-touch="1"] .btn,
+html[data-touch="1"] button,
+html[data-touch="1"] .nav-link {
+  min-height: 36px;
+}
+html[data-touch="1"] table {
+  max-width: 100%;
+}
+
+/* 手机竖屏（iPhone / 安卓手机 <= 640px） */
+@media (max-width: 640px) {
+  .topbar {
+    padding-left: max(10px, var(--zx-sal)) !important;
+    padding-right: max(10px, var(--zx-sar)) !important;
+    gap: 6px !important;
+  }
+  .content {
+    padding: 10px 10px calc(24px + var(--zx-sab)) !important;
+  }
+  .modal-dialog {
+    margin: 10px !important;
+    max-width: calc(100vw - 20px) !important;
+  }
+  /* 3D 立体安静书手机竖屏自适应 */
+  .qb-header { padding: 10px 12px !important; border-radius: 18px !important; }
+  .qb-logo-title { font-size: 15px !important; }
+  .qb-hero-card { min-height: 196px !important; padding: 18px !important; border-radius: 22px !important; }
+  .qb-hero-title { font-size: 20px !important; }
+  .qb-studio-desk { padding: 10px 8px 14px !important; border-radius: 20px !important; }
+  .qb-stage-outer { padding: 0 !important; }
+  .qb-book-scene { padding: 4px !important; }
+  .qb-book { min-height: 250px !important; aspect-ratio: 4/3 !important; border-radius: 16px !important; }
+  .qb-flip-arrow { width: 34px !important; height: 48px !important; font-size: 20px !important; }
+  .qb-flap-wrap { width: 88px !important; height: 76px !important; left: 8px !important; top: 8px !important; }
+  .qb-scratch-wrap { width: 92px !important; height: 64px !important; right: 8px !important; top: 8px !important; }
+  .qb-wheel-wrap { left: 8px !important; bottom: 56px !important; padding: 3px 8px 3px 4px !important; }
+  .qb-pulltab { right: 8px !important; bottom: 56px !important; padding: 4px 8px !important; }
+  .qb-pulltab input[type="range"] { width: 62px !important; }
+  .qb-story-banner { left: 8px !important; right: 8px !important; bottom: 8px !important; padding: 6px 10px !important; }
+  .qb-sticker-btn { flex: 0 0 92px !important; padding: 7px 5px !important; }
+  .qb-sticker-btn .em { font-size: 30px !important; }
+  .qb-search-input { width: 100% !important; }
+}
+
+/* 折叠屏展开态（约 600px ~ 880px 准方屏，如 Mate X / Z Fold） */
+html[data-device="foldable"] .qb-book-grid,
+html[data-device="foldable"] .ap-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 14px !important;
+}
+html[data-device="foldable"] .qb-book {
+  min-height: 360px !important;
+}
+
+/* iPad / 安卓平板（768px ~ 1180px） */
+html[data-device="ipad"] .qb-book-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+}
+html[data-device="ipad"] .ap-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+}
+
+/* 手机横屏模式（高度 <= 500px 且为横屏） */
+html[data-orient="landscape"][data-compact-h="1"] .topbar {
+  min-height: 44px !important;
+  padding-top: 4px !important;
+  padding-bottom: 4px !important;
+}
+html[data-orient="landscape"][data-compact-h="1"] .qb-header {
+  display: none !important;
+}
+html[data-orient="landscape"][data-compact-h="1"] .qb-studio-bar {
+  padding: 6px 10px !important;
+  margin-bottom: 8px !important;
+}
+html[data-orient="landscape"][data-compact-h="1"] .qb-book {
+  min-height: 260px !important;
+  max-height: 62dvh !important;
+}
+
+/* 统一 3 端自动匹配升级条 */
+#zxUnifiedUpdateBar {
+  position: fixed;
+  right: max(14px, var(--zx-sar));
+  bottom: calc(14px + var(--zx-sab));
+  z-index: 2400;
+  width: min(360px, calc(100vw - 28px));
+  background: rgba(15, 23, 42, .95);
+  color: #f8fafc;
+  border: 1px solid rgba(148, 163, 184, .32);
+  border-radius: 18px;
+  padding: 13px 15px;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, .38);
+  backdrop-filter: blur(12px);
+  font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  animation: zxSlideUp .28s ease;
+}
+@keyframes zxSlideUp {
+  from { transform: translateY(20px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
