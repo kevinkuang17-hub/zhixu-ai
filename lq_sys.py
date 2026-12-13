@@ -6470,7 +6470,7 @@ def engineering_task_update_api(task_id):
         ci_status = str(data.get('github_ci_status') or 'unknown').lower()
         if ci_status not in ('unknown', 'queued', 'in_progress', 'success', 'failure', 'cancelled', 'skipped'):
             return jsonify(ok=False, error='invalid_github_ci_status'), 400
-        row.github_ci_status = snapshot['github_ci_status']
+        row.github_ci_status = ci_status
     if row.status == 'blocked' and not row.blocked_reason:
         return jsonify(ok=False, error='blocked_reason_required'), 400
     row.updated_by = current_user.id

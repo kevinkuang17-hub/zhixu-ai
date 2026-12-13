@@ -21720,6 +21720,15 @@ def _resolve_assistant_actor():
     return None, None, None, ('请先登录账号，或在已配对的孩子电脑上打开', 401)
 
 
+def _lq_load_cfg(dev):
+    """安全解析设备 config_json 配置字典，避免空值或异常 JSON 导致 500。"""
+    try:
+        cfg = json.loads(getattr(dev, 'config_json', '') or '{}')
+        return cfg if isinstance(cfg, dict) else {}
+    except Exception:
+        return {}
+
+
 @app.route('/api/lockquiz/remote-control', methods=['GET'])
 def lq_api_remote_control():
     raw_key = (request.headers.get('X-Device-Key') or request.args.get('device_token') or '').strip()
@@ -21812,9 +21821,9 @@ def lq_api_checkin_today_status():
     passed = False
     answered = 0
     try:
-        answered = LqAttempt.query.filter(
-            LqAttempt.owner_id == owner_id,
-            LqAttempt.created_at >= today_start,
+        answered = LqRecord.query.filter(
+            LqRecord.owner_id == owner_id,
+            LqRecord.created_at >= today_start,
         ).count()
         if answered >= 1:
             passed = True
@@ -21865,9 +21874,10 @@ def lq_api_lock_members():
             })
     if not members:
         try:
-            stus = ZhixuClassStudent.query.filter_by(owner_id=dev.owner_id).limit(12).all()
+            stus = LqKid.query.filter_by(owner_id=dev.owner_id).limit(12).all()
             for s in stus:
-                members.append({'name': s.name, 'grade': 3, 'count': 5, 'pass_score': 80, 'subjects': ['math', 'chinese', 'english']})
+                if (s.name or '').strip():
+                    members.append({'name': s.name.strip(), 'grade': 3, 'grade_label': '3年级', 'count': 5, 'pass_score': 80, 'subjects': ['math', 'chinese', 'english', 'geography', 'science']})
         except Exception:
             pass
     if not members:
