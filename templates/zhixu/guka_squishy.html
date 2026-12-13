@@ -64,7 +64,14 @@
     <div class="p-3 bg-white rounded-4 border shadow-sm">
       <strong style="font-size:14px">🍦 选择奶油胶颜色</strong>
       <div class="d-flex gap-2 flex-wrap my-2" id="gkCreamSwatches"></div>
-      <strong style="font-size:14px;display:block;margin-top:14px">🎀 点击贴上咕卡滴胶配件</strong>
+      <strong style="font-size:14px;display:block;margin-top:12px">🧁 选择 3D 奶油裱花嘴</strong>
+      <div class="d-flex gap-2 flex-wrap my-2" id="gkNozzleBar">
+        <button type="button" class="btn btn-sm btn-danger rounded-pill px-3 fw-bold" data-noz="round" onclick="gkSetNozzle('round',this)">🍥 圆花嘴</button>
+        <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-bold" data-noz="star" onclick="gkSetNozzle('star',this)">⭐ 星形花嘴</button>
+        <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-bold" data-noz="pearl" onclick="gkSetNozzle('pearl',this)">🦪 珍珠链</button>
+        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-bold" id="gkHoloBtn" onclick="gkToggleHolo()">🌈 360° 镭射预览</button>
+      </div>
+      <strong style="font-size:14px;display:block;margin-top:12px">🎀 点击贴上咕卡滴胶配件</strong>
       <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px" id="gkCharmGrid"></div>
     </div>
   </div>
@@ -100,7 +107,22 @@ const SQ_TOYS = [
   { name:'爆汁水蜜桃捏捏', emoji:'🍑', bg:'linear-gradient(145deg,#fdf2f8,#f472b6)' }
 ];
 
-let gkCreamCol = GK_CREAMS[0], gkDrawing = false, gkCharms = [], sqTotal = 0, gkCtxAudio = null;
+let gkCreamCol = GK_CREAMS[0], gkNozzle = 'round', gkHoloOn = false, gkDrawing = false, gkCharms = [], sqTotal = 0, gkCtxAudio = null;
+function gkSetNozzle(n, btn) {
+  gkNozzle = n;
+  document.querySelectorAll('#gkNozzleBar [data-noz]').forEach(x => {
+    x.className = x === btn ? 'btn btn-sm btn-danger rounded-pill px-3 fw-bold' : 'btn btn-sm btn-outline-danger rounded-pill px-3 fw-bold';
+  });
+  if (window.ZXCreative) ZXCreative.sfx('bead_snap');
+}
+function gkToggleHolo() {
+  gkHoloOn = !gkHoloOn;
+  const b = document.getElementById('gkHoloBtn');
+  b.className = gkHoloOn ? 'btn btn-sm btn-primary rounded-pill px-3 fw-bold' : 'btn btn-sm btn-outline-primary rounded-pill px-3 fw-bold';
+  const d = document.getElementById('gkDisk');
+  if (!gkHoloOn && d) d.style.transform = '';
+  if (window.ZXCreative) { ZXCreative.sfx('sparkle'); if (gkHoloOn) ZXCreative.toast('🌈 已开启 360° 镭射反光预览！移动鼠标/手指看立体流光'); }
+}
 
 function gkSwitchMode(m) {
   document.getElementById('gkPanelGuka').style.display = m === 'guka' ? 'grid' : 'none';
@@ -177,8 +199,12 @@ function gkExportGuka() {
   ctx.drawImage(document.getElementById('gkCanvas'), 0, 0);
   ctx.font = '44px "Segoe UI Emoji","Apple Color Emoji",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   gkCharms.forEach(ch => ctx.fillText(ch.em, (ch.x / 100) * 340, (ch.y / 100) * 340));
-  const a = document.createElement('a'); a.download = '知序AI_奶油胶咕卡作品.png'; a.href = c.toDataURL('image/png'); a.click();
-  if (window.ZXCreative) ZXCreative.reward('guka_squishy', 5, '✨ 奶油胶咕卡作品已保存');
+  const url = c.toDataURL('image/png');
+  const a = document.createElement('a'); a.download = '知序AI_奶油胶咕卡作品.png'; a.href = url; a.click();
+  if (window.ZXCreative) {
+    ZXCreative.saveMuseumWork('🍡 奶油胶咕卡', '3D奶油胶咕卡挂件', url);
+    ZXCreative.reward('guka_squishy', 5, '✨ 奶油胶咕卡作品已保存并收藏至博物馆');
+  }
 }
 function sqHit(el) {
   el.classList.add('squished'); sqPlayAsmr(); sqTotal++;
@@ -190,18 +216,48 @@ function sqPlayAsmr() {
   if (window.ZXCreative) { ZXCreative.sfx('squish'); return; }
 }
 
-// 奶油胶 3D 挤花画笔
+// 奶油胶 3D 挤花画笔（支持圆花嘴 / 星形花嘴 / 珍珠链 + 360° 镭射倾斜预览）
 (function initCream() {
   const cvs = document.getElementById('gkCanvas'), ctx = cvs.getContext('2d');
+  const disk = document.getElementById('gkDisk');
+  let lastX = -999, lastY = -999;
   const drawPiping = (x, y) => {
-    ctx.save(); ctx.fillStyle = gkCreamCol; ctx.shadowColor = 'rgba(0,0,0,0.16)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 3;
-    ctx.beginPath(); ctx.arc(x, y, 13, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.65)'; ctx.beginPath(); ctx.arc(x - 4, y - 4, 4, 0, Math.PI * 2); ctx.fill();
+    if (gkNozzle === 'pearl' && Math.hypot(x - lastX, y - lastY) < 16) return;
+    lastX = x; lastY = y;
+    ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.18)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 3;
+    if (gkNozzle === 'star') {
+      ctx.fillStyle = gkCreamCol;
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const ang = (i * Math.PI) / 5;
+        const r = i % 2 === 0 ? 15 : 8;
+        const px = x + Math.cos(ang) * r, py = y + Math.sin(ang) * r;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.68)'; ctx.beginPath(); ctx.arc(x - 3, y - 3, 4, 0, Math.PI * 2); ctx.fill();
+    } else if (gkNozzle === 'pearl') {
+      const grad = ctx.createRadialGradient(x - 3, y - 3, 1, x, y, 8);
+      grad.addColorStop(0, '#ffffff'); grad.addColorStop(0.5, gkCreamCol); grad.addColorStop(1, '#cbd5e1');
+      ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(x, y, 7.5, 0, Math.PI * 2); ctx.fill();
+    } else {
+      ctx.fillStyle = gkCreamCol; ctx.beginPath(); ctx.arc(x, y, 13, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.65)'; ctx.beginPath(); ctx.arc(x - 4, y - 4, 4, 0, Math.PI * 2); ctx.fill();
+    }
     ctx.restore();
   };
   const pt = e => { const r = cvs.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * 340, ((e.clientY - r.top) / r.height) * 340]; };
-  cvs.onpointerdown = e => { gkDrawing = true; cvs.setPointerCapture(e.pointerId); const [x, y] = pt(e); drawPiping(x, y); };
-  cvs.onpointermove = e => { if (!gkDrawing) return; const [x, y] = pt(e); drawPiping(x, y); };
+  cvs.onpointerdown = e => { if (gkHoloOn) return; gkDrawing = true; lastX = -999; cvs.setPointerCapture(e.pointerId); const [x, y] = pt(e); drawPiping(x, y); };
+  cvs.onpointermove = e => {
+    if (gkHoloOn && disk) {
+      const r = disk.getBoundingClientRect();
+      const rx = ((e.clientY - r.top) / r.height - 0.5) * -22;
+      const ry = ((e.clientX - r.left) / r.width - 0.5) * 22;
+      disk.style.transform = `perspective(700px) rotateX(${rx}deg) rotateY(${ry}deg)`;
+      return;
+    }
+    if (!gkDrawing) return; const [x, y] = pt(e); drawPiping(x, y);
+  };
   cvs.onpointerup = () => { gkDrawing = false; };
 })();
 

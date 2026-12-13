@@ -357,8 +357,10 @@
               <div class="qb-more-grid">
                 <button type="button" class="qb-btn-soft" id="qbBgmBtn" onclick="qbToggleAmbientBgm()">🎵 氛围音</button>
                 <button type="button" class="qb-btn-soft" id="qbLampBtn" onclick="qbToggleNight()">💡 夜灯</button>
-                <button type="button" class="qb-btn-soft" onclick="qbSavePhoto();qbCloseMoreMenu()">📸 拍照</button>
+                <button type="button" class="qb-btn-soft" onclick="qbSavePhoto();qbCloseMoreMenu()">📸 拍单页</button>
+                <button type="button" class="qb-btn-soft" onclick="qbExportBookPoster();qbCloseMoreMenu()">🎬 3页海报</button>
                 <button type="button" class="qb-btn-soft" onclick="qbPublishToGallery();qbCloseMoreMenu()">📌 发画廊</button>
+                <button type="button" class="qb-btn-soft" onclick="document.getElementById('qbPhotoStickerInp').click();qbCloseMoreMenu()">📷 照片贴纸</button>
                 <button type="button" class="qb-btn-soft" id="qbFullBtn" style="grid-column:1/-1" onclick="qbToggleFull();qbCloseMoreMenu()">⛶ 切换沉浸全屏</button>
               </div>
               <div class="qb-more-sec">🎨 切换书桌皮肤</div>
@@ -468,6 +470,7 @@
             <button type="button" class="qb-grade-pill" onclick="qbSwitchDockTab('party',this)">🎈 派对道具(12)</button>
           </div>
           <div class="d-flex gap-2 flex-wrap">
+            <label class="qb-btn-soft" style="padding:5px 12px;cursor:pointer;margin:0" title="上传孩子或玩具照片做成专属模切贴纸">📷 照片变贴纸<input type="file" id="qbPhotoStickerInp" accept="image/*" style="display:none" onchange="qbMakePhotoSticker(this)"></label>
             <button type="button" class="qb-btn-soft" style="padding:5px 12px" onclick="qbResetPage()">🔄 复原重玩</button>
             <button type="button" class="qb-btn-gold" style="padding:5px 14px" onclick="qbStickAll()">✨ 一键拼好</button>
           </div>
@@ -578,9 +581,10 @@ function qbRenderDockTray() {
   const el = document.getElementById('qbTrayGrid');
   if (!el || !p) return;
   if (qbDockTab === 'page') {
-    el.innerHTML = (p.stickers || []).map(s =>
-      `<button type="button" class="qb-sticker-btn ${st[s.id] ? 'used' : ''}" onclick="qbToggleSticker('${s.id}')"><div class="em">${s.emoji}</div><div class="zh">${s.zh}</div><div class="en">${s.en || ''}</div></button>`
-    ).join('');
+    el.innerHTML = (p.stickers || []).map(s => {
+      const iconHtml = s.img ? `<img src="${s.img}" style="width:42px;height:42px;border-radius:50%;object-fit:cover;border:2.5px solid #fff;box-shadow:0 3px 8px rgba(0,0,0,.16)">` : `<div class="em">${s.emoji}</div>`;
+      return `<button type="button" class="qb-sticker-btn ${st[s.id] ? 'used' : ''}" onclick="qbToggleSticker('${s.id}')">${iconHtml}<div class="zh">${s.zh}</div><div class="en">${s.en || ''}</div></button>`;
+    }).join('');
   } else {
     el.innerHTML = (QB_TOYBOX[qbDockTab] || []).map(s =>
       `<button type="button" class="qb-sticker-btn ${st[s.id] ? 'used' : ''}" onclick="qbAddToyboxSticker('${qbDockTab}','${s.id}')"><div class="em">${s.emoji}</div><div class="zh">${s.zh}</div><div class="en">${s.en || ''}</div></button>`
@@ -1123,8 +1127,9 @@ function qbRenderPage() {
       placedCount++;
       const sc = Number(pos.scale || 1), rot = Number(pos.rot || 0), fl = Number(pos.flip || 1);
       const sel = window._qbSelectedSid === s.id ? 'selected' : '';
+      const face = s.img ? `<img src="${s.img}" style="width:66px;height:66px;border-radius:50%;object-fit:cover;border:3.5px solid #fff;box-shadow:0 6px 14px rgba(139,92,246,.28);pointer-events:none">` : `<div class="em">${s.emoji}</div>`;
       placedHtml.push(`<div class="qb-placed ${sel}" data-sid="${s.id}" style="left:${pos.x}%;top:${pos.y}%;transform:translate(-50%,-50%) scale(${sc * fl},${sc}) rotate(${rot}deg)" title="拖动自由摆放 · 点击缩放旋转">
-        <div class="em">${s.emoji}</div><div class="zh">${s.zh}</div><div class="en">${s.en || ''}</div></div>`);
+        ${face}<div class="zh">${s.zh}</div><div class="en">${s.en || ''}</div></div>`);
     } else if (qbPlayMode !== 'free') {
       const stepBadge = qbPlayMode === 'step' ? `<div class="qb-slot-step">${idx + 1}</div>` : '';
       slotsHtml.push(`<div class="qb-slot ${isNext ? 'next-step' : ''}" style="left:${s.x}%;top:${s.y}%" onclick="qbToggleSticker('${s.id}')" title="点击贴上 ${s.zh}">
@@ -1564,6 +1569,69 @@ async function qbGenerateCustom() {
     } else { msg.className = 'small fw-bold mt-1 text-danger'; msg.textContent = (d && d.error) || '生成失败'; }
   } catch (_) { msg.className = 'small fw-bold mt-1 text-danger'; msg.textContent = '网络异常，请重试'; }
   finally { btn.disabled = false; btn.textContent = '✨ 生成'; }
+}
+
+function qbMakePhotoSticker(inp) {
+  const file = inp && inp.files && inp.files[0];
+  const p = qbCurPage();
+  if (!file || !p) return;
+  const img = new Image();
+  img.onload = () => {
+    const cvs = document.createElement('canvas'); cvs.width = 160; cvs.height = 160;
+    const ctx = cvs.getContext('2d');
+    ctx.beginPath(); ctx.arc(80, 80, 76, 0, Math.PI * 2); ctx.closePath(); ctx.clip();
+    const s = Math.min(img.width, img.height);
+    ctx.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 160, 160);
+    const dataUrl = cvs.toDataURL('image/png');
+    const sid = 'photo_' + Date.now();
+    p.stickers.push({ id: sid, emoji: '📷', img: dataUrl, zh: '我的专属贴纸', en: 'My Photo', x: 50, y: 46 });
+    qbToggleSticker(sid);
+    qbShowToast('📷 专属照片贴纸已生成并贴到书页上！可自由拖动缩放');
+    URL.revokeObjectURL(img.src);
+  };
+  img.src = URL.createObjectURL(file);
+  inp.value = '';
+}
+function qbExportBookPoster() {
+  const b = qbCurBook(); if (!b) return;
+  const cvs = document.createElement('canvas'); cvs.width = 960; cvs.height = 1280;
+  const ctx = cvs.getContext('2d');
+  ctx.fillStyle = '#fff8f5'; ctx.fillRect(0, 0, 960, 1280);
+  ctx.fillStyle = '#2d2438'; ctx.font = 'bold 34px "Microsoft YaHei",sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText(`📚 ${b.title} · 3D立体安静书纪念海报`, 480, 64);
+  ctx.fillStyle = '#7c6f89'; ctx.font = 'bold 18px "Microsoft YaHei",sans-serif';
+  ctx.fillText(`${b.subtitle} · ${new Date().toLocaleDateString()}`, 480, 100);
+  const bgImg = new Image();
+  bgImg.crossOrigin = 'anonymous';
+  const finish = (hasBg) => {
+    (b.pages || []).slice(0, 3).forEach((pg, pi) => {
+      const y0 = 130 + pi * 365;
+      ctx.save();
+      ctx.fillStyle = '#fff'; ctx.fillRect(56, y0, 848, 340);
+      if (hasBg) ctx.drawImage(bgImg, 64, y0 + 8, 832, 290);
+      else { ctx.fillStyle = '#fdf2f8'; ctx.fillRect(64, y0 + 8, 832, 290); }
+      const st = (qbSavedStates[b.id] && qbSavedStates[b.id][pi]) || {};
+      ctx.font = '44px "Segoe UI Emoji","Apple Color Emoji",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      (pg.stickers || []).forEach(s => {
+        const pos = st[s.id]; if (!pos) return;
+        ctx.fillText(s.emoji || '✨', 64 + (pos.x / 100) * 832, y0 + 8 + (pos.y / 100) * 290);
+      });
+      ctx.fillStyle = '#1e293b'; ctx.font = 'bold 16px "Microsoft YaHei",sans-serif'; ctx.textAlign = 'left';
+      ctx.fillText(`第 ${pi + 1} 页 · ${pg.title}：${pg.story || ''}`, 70, y0 + 320);
+      ctx.restore();
+    });
+    const url = cvs.toDataURL('image/png');
+    try {
+      const list = JSON.parse(localStorage.getItem('zx_creative_museum_v1') || '[]') || [];
+      list.unshift({ id: 'mw_' + Date.now(), mod: '📚 3D安静书', title: b.title + ' · 3页纪念海报', img: url, time: new Date().toLocaleString() });
+      localStorage.setItem('zx_creative_museum_v1', JSON.stringify(list.slice(0, 24)));
+    } catch (_) {}
+    const a = document.createElement('a'); a.download = `知序AI_安静书海报_${b.title}.png`; a.href = url; a.click();
+    qbSfx('win'); qbShowToast('🎬 3页立体安静书纪念海报已导出并收藏至博物馆！');
+  };
+  bgImg.onload = () => finish(true);
+  bgImg.onerror = () => finish(false);
+  bgImg.src = b.bg_img || '/static/quiet_book/scene_capybara.webp';
 }
 
 function qbToggleMoreMenu(e) {

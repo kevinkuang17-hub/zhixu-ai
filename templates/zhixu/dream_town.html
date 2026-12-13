@@ -41,6 +41,11 @@
           <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-bold" onclick="dtSwitchShop('pizza')">🍕 披萨店</button>
           <button type="button" class="btn btn-sm btn-outline-info rounded-pill px-3 fw-bold" onclick="dtSwitchShop('clinic')">🐾 萌宠诊所</button>
         </div>
+        <select id="dtGradeSel" class="form-select form-select-sm rounded-pill" style="width:auto;font-weight:800;border-color:#f59e0b" onchange="dtChangeGrade(this.value)">
+          <option value="1">🎒 一年级（20以内找零）</option>
+          <option value="3">📗 三年级（多份乘加找零）</option>
+          <option value="5">📕 五年级（满减优惠核算）</option>
+        </select>
         <div id="dtDecorBar" style="font-size:22px;letter-spacing:4px"></div>
       </div>
 
@@ -63,6 +68,14 @@
     </div>
 
     <div class="dt-upg-card">
+      <div class="p-3 rounded-4 mb-3" style="background:linear-gradient(135deg,#fffbeb,#fef3c7);border:1.5px solid #fde68a">
+        <strong style="font-size:13.5px;color:#92400e">📊 小老板今日营收与利润账本</strong>
+        <div class="d-flex justify-content-between mt-2 small fw-bold">
+          <span>💰 总营收：<span id="dtRevNum" style="color:#0284c7">¥0</span></span>
+          <span>📦 原料成本：<span id="dtCostNum" style="color:#dc2626">¥0</span></span>
+          <span>📈 净利润：<span id="dtProfitNum" style="color:#15803d">¥0</span></span>
+        </div>
+      </div>
       <strong style="font-size:15px;color:#0f172a">✨ 用赚到的金币升级店铺装潢</strong>
       <div class="small text-muted mt-1 mb-3">学会精打细算、合理储蓄与消费，把小店打造成五星网红店！</div>
       <div id="dtUpgList" class="d-flex flex-column gap-2"></div>
@@ -93,7 +106,18 @@ const DT_UPGS = [
   { id:'cat', em:'🛎️', name:'叮咚收银台', cost:50 },
   { id:'crown', em:'🏆', name:'五星网红金招牌', cost:80 }
 ];
-let dtCoins = 30, dtDone = 0, dtOwned = [], dtOrder = [], dtPicked = [], dtPaid = 20, dtTotal = 0;
+let dtCoins = 30, dtDone = 0, dtOwned = [], dtOrder = [], dtPicked = [], dtPaid = 20, dtTotal = 0, dtGrade = 1, dtRev = 0, dtCost = 0;
+function dtChangeGrade(g) {
+  dtGrade = Number(g) || 1;
+  if (window.ZXCreative) ZXCreative.toast(dtGrade === 1 ? '🎒 已切换：一年级 20以内加减找零' : (dtGrade === 3 ? '📗 已切换：三年级 双份乘加找零' : '📕 已切换：五年级 满20减5优惠核算'));
+  dtNewOrder();
+}
+function dtUpdateLedger() {
+  const r = document.getElementById('dtRevNum'), c = document.getElementById('dtCostNum'), p = document.getElementById('dtProfitNum');
+  if (r) r.textContent = '¥' + dtRev;
+  if (c) c.textContent = '¥' + dtCost;
+  if (p) p.textContent = '¥' + (dtRev - dtCost);
+}
 try {
   const sv = JSON.parse(localStorage.getItem('zhixu_dream_town_v2') || 'null');
   if (sv && typeof sv === 'object') { dtCoins = Number(sv.coins || 30); dtDone = Number(sv.done || 0); dtOwned = Array.isArray(sv.owned) ? sv.owned : []; }
@@ -107,11 +131,22 @@ function dtNewOrder() {
   const cust = DT_CUSTS[Math.floor(Math.random() * DT_CUSTS.length)];
   const shuffled = [...DT_ITEMS].sort(() => Math.random() - 0.5);
   dtOrder = shuffled.slice(0, 2);
-  dtTotal = dtOrder.reduce((s, x) => s + x.price, 0);
-  dtPaid = dtTotal <= 15 ? 20 : (dtTotal <= 25 ? 30 : 50);
+  let rawSum = dtOrder.reduce((s, x) => s + x.price, 0);
+  let descExtra = '';
+  if (dtGrade === 3) {
+    rawSum = dtOrder[0].price * 2 + dtOrder[1].price;
+    descExtra = `（${dtOrder[0].name}×2 + ${dtOrder[1].name}×1，合计 ¥${rawSum}）`;
+  } else if (dtGrade === 5 && rawSum >= 20) {
+    rawSum = rawSum - 5;
+    descExtra = `（原价 ¥${rawSum + 5}，满20减5优惠后实付 ¥${rawSum}）`;
+  } else {
+    descExtra = `（合计 ¥${rawSum}）`;
+  }
+  dtTotal = rawSum;
+  dtPaid = dtTotal <= 15 ? 20 : (dtTotal <= 25 ? 30 : (dtTotal <= 45 ? 50 : 100));
   document.getElementById('dtCustEmoji').textContent = cust[0];
   document.getElementById('dtCustTitle').textContent = `${cust[1]}进店点单啦！`;
-  document.getElementById('dtOrderDesc').textContent = `想要：${dtOrder.map(x => `${x.em}${x.name}(¥${x.price})`).join(' + ')}（合计 ¥${dtTotal}）`;
+  document.getElementById('dtOrderDesc').textContent = `想要：${dtOrder.map(x => `${x.em}${x.name}(¥${x.price})`).join(' + ')}${descExtra}`;
   document.getElementById('dtMathBox').style.display = 'none';
   document.getElementById('dtMsg').textContent = '';
   dtRenderMenu();
@@ -147,7 +182,7 @@ function dtPick(id) {
 }
 function dtCheckChange(val, ans) {
   if (val === ans) {
-    dtCoins += 15; dtDone++; dtSave();
+    dtCoins += 15; dtDone++; dtRev += dtTotal; dtCost += Math.max(3, Math.round(dtTotal * 0.4)); dtSave(); dtUpdateLedger();
     document.getElementById('dtCoinsBadge').textContent = `🪙 金币：${dtCoins}`;
     document.getElementById('dtOrdersBadge').textContent = `✅ 已完成订单：${dtDone}`;
     document.getElementById('dtMsg').textContent = '🎉 找零完全正确！顾客点赞好评，赚取 +15 金币！';

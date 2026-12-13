@@ -40,6 +40,7 @@
       <div class="d-flex gap-2 flex-wrap">
         <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-bold" id="sbEnToggle" onclick="sbToggleBilingual()">🌐 中英双语：关</button>
         <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 fw-bold" onclick="sbSpeakPage()">🔊 朗读本页</button>
+        <button type="button" class="btn btn-sm btn-success rounded-pill px-3 fw-bold" onclick="sbAutoPlayBedtime()">🎧 睡前故事机连播</button>
         <button type="button" class="btn btn-sm btn-warning rounded-pill px-3 fw-bold text-dark" onclick="sbPrintBook()">🖨 打印故事书+证书</button>
         <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold" onclick="document.getElementById('sbBook').style.display='none'">↻ 重新定制</button>
       </div>
@@ -51,6 +52,13 @@
     <p id="sbText" style="font-size:17px;line-height:1.9;color:#1e293b;font-weight:700;margin-bottom:8px"></p>
     <p id="sbEnText" style="display:none;font-size:14.5px;line-height:1.7;color:#4f46e5;font-weight:700;background:#eef2ff;padding:10px 14px;border-radius:14px;margin-bottom:18px"></p>
     <div id="sbChoices" class="d-grid gap-3"></div>
+    <div class="mt-3 p-3 rounded-4" style="background:#faf5ff;border:1.5px dashed #c084fc">
+      <div class="small fw-bold" style="color:#6b21a8;margin-bottom:6px">🪄 孩子天马行空自由续写（输入任何想法，AI 立刻生成下一章！）</div>
+      <div class="d-flex gap-2">
+        <input id="sbCustomIdea" class="form-control form-control-sm rounded-pill" placeholder="例如：我想骑着彩虹恐龙飞去月球吃草莓冰淇淋！">
+        <button type="button" class="btn btn-sm rounded-pill px-3 fw-bold text-white" style="background:linear-gradient(135deg,#ec4899,#8b5cf6);white-space:nowrap" onclick="sbContinueCustom()">✨ 魔法续写</button>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -138,6 +146,41 @@ function sbGoNode(key) {
     if (window.ZXCreative) ZXCreative.reward('story_book', 5, '📖 恭喜完成专属冒险绘本！获颁小小作家勋章');
     box.innerHTML = `<button type="button" class="btn btn-success rounded-pill py-2 fw-bold" onclick="sbStartStory()">🎉 故事圆满结束！再选另一条分支重玩一次</button>`;
   }
+}
+function sbContinueCustom() {
+  const inp = document.getElementById('sbCustomIdea');
+  const idea = (inp && inp.value || '').trim();
+  if (!idea) { if (inp) inp.focus(); return; }
+  const chapNo = sbHistory.length + 1;
+  const customNode = {
+    chap: `第 ${chapNo} 章 · ${sbHero}的奇思妙想`,
+    icons: '🪄 🌈 ✨ 🎇',
+    text: `就在这时，机智的 ${sbHero} 灵机一动，大声说出自己的神奇计划：“${idea}！” ${sbPartner} 听完激动地拍手欢呼，魔法光芒瞬间笼罩四周，大家真的实现了这个超酷的冒险奇遇，收获了满天闪耀的星光！`,
+    choices: [
+      { label: '🏆 带着神奇收获凯旋，迎接荣耀大结局', next: 'win_magic' },
+      { label: '🧭 继续探索下一处神秘宝藏', next: 'win_smart' }
+    ]
+  };
+  sbTree['custom_' + chapNo] = customNode;
+  inp.value = '';
+  if (window.ZXCreative) ZXCreative.sfx('page_flip');
+  sbGoNode('custom_' + chapNo);
+}
+function sbAutoPlayBedtime() {
+  if (!sbHistory.length || !window.speechSynthesis) return;
+  window.speechSynthesis.cancel();
+  if (window.ZXCreative) ZXCreative.toast('🎧 睡前故事机已启动，正在温柔连播全部章节…');
+  sbHistory.forEach((n, idx) => {
+    const u = new SpeechSynthesisUtterance(n.chap + '。' + n.text);
+    u.lang = 'zh-CN'; u.rate = 0.90; u.pitch = 1.04;
+    u.onstart = () => {
+      document.getElementById('sbSceneEmojis').textContent = n.icons;
+      document.getElementById('sbChapterBadge').textContent = n.chap;
+      document.getElementById('sbText').textContent = n.text;
+      if (idx > 0 && window.ZXCreative) ZXCreative.sfx('page_flip');
+    };
+    window.speechSynthesis.speak(u);
+  });
 }
 function sbSpeakPage() {
   if (!sbCurNode || !window.speechSynthesis) return;

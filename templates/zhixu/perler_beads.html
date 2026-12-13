@@ -1,20 +1,21 @@
 {% extends "base.html" %}
-{% block title %}🧩 3D 立体拼豆工坊 · {{ brand }}{% endblock %}
+{% block title %}🧩 3D 立体拼豆工坊 6.0 · 28套模板 & 照片转图纸 · {{ brand }}{% endblock %}
 {% block page_title %}🧩 3D 立体拼豆工坊{% endblock %}
 {% block content %}
 <style>
 .pb-shell{max-width:1320px;margin:0 auto;padding:8px 4px 44px;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
 .pb-nav{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:#fff;border:2px solid #f3e4ec;border-radius:24px;padding:12px 20px;box-shadow:0 10px 28px rgba(236,72,153,.08);margin-bottom:18px}
-.pb-grid-layout{display:grid;grid-template-columns:270px 1fr 280px;gap:18px;align-items:start}
+.pb-grid-layout{display:grid;grid-template-columns:280px 1fr 280px;gap:18px;align-items:start}
 @media(max-width:1060px){.pb-grid-layout{grid-template-columns:1fr}}
 .pb-card{background:#fff;border:1.5px solid #f1e8dc;border-radius:24px;padding:16px;box-shadow:0 10px 26px rgba(15,23,42,.06)}
 .pb-board-wrap{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 40%,#fffdf9,#f5efe6);border:2px solid #e7dfd1;border-radius:28px;padding:22px;overflow:hidden}
 .pb-keychain-ring{width:54px;height:28px;border:5px solid #cbd5e1;border-bottom:0;border-radius:999px 999px 0 0;margin-bottom:-6px;box-shadow:inset 0 2px 3px rgba(255,255,255,.9),0 3px 8px rgba(0,0,0,.15);opacity:0;transform:translateY(10px);transition:all .45s ease}
 .pb-keychain-ring.show{opacity:1;transform:translateY(0)}
-.pb-board{display:grid;grid-template-columns:repeat(16,1fr);gap:3px;width:min(496px,86vw);aspect-ratio:1/1;background:#ebe3d5;padding:10px;border-radius:18px;box-shadow:inset 0 4px 12px rgba(0,0,0,.10),0 14px 32px rgba(15,23,42,.12);touch-action:none;user-select:none}
+.pb-board{display:grid;grid-template-columns:repeat(16,1fr);gap:3px;width:min(512px,86vw);aspect-ratio:1/1;background:#ebe3d5;padding:10px;border-radius:18px;box-shadow:inset 0 4px 12px rgba(0,0,0,.10),0 14px 32px rgba(15,23,42,.12);touch-action:none;user-select:none}
+.pb-board.size-24{grid-template-columns:repeat(24,1fr);gap:2px}
 .pb-cell{position:relative;border-radius:50%;background:rgba(255,255,255,.65);cursor:pointer;transition:transform .1s}
 .pb-cell:hover{transform:scale(1.16);z-index:2}
-.pb-cell.ghost::before{content:"";position:absolute;inset:10%;border-radius:50%;background:var(--ghost-col);opacity:.32;pointer-events:none;border:1.5px dashed rgba(30,41,59,.3)}
+.pb-cell.ghost::before{content:"";position:absolute;inset:10%;border-radius:50%;background:var(--ghost-col);opacity:.34;pointer-events:none;border:1.5px dashed rgba(30,41,59,.3)}
 .pb-cell.filled{box-shadow:inset 0 3px 5px rgba(255,255,255,.58),inset 0 -3px 5px rgba(0,0,0,.24),0 2px 4px rgba(0,0,0,.22)}
 .pb-cell.filled.pop-anim{animation:pbBeadPop .22s cubic-bezier(.34,1.56,.64,1)}
 @keyframes pbBeadPop{0%{transform:scale(.45)}70%{transform:scale(1.16)}100%{transform:scale(1)}}
@@ -26,12 +27,15 @@
 .pb-swatch-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
 .pb-swatch{height:38px;border-radius:12px;border:2.5px solid #fff;cursor:pointer;box-shadow:0 3px 8px rgba(0,0,0,.14);transition:transform .14s}
 .pb-swatch.active{transform:scale(1.12);box-shadow:0 0 0 3px #1e293b}
-.pb-tpl-scroll{max-height:470px;overflow-y:auto;padding-right:4px}
-.pb-tpl-btn{width:100%;text-align:left;border:1.5px solid #e2e8f0;background:#faf8f4;border-radius:14px;padding:8px 11px;margin-bottom:7px;font-size:12.5px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:space-between;transition:all .15s}
+.pb-tpl-scroll{max-height:430px;overflow-y:auto;padding-right:4px}
+.pb-tpl-btn{width:100%;text-align:left;border:1.5px solid #e2e8f0;background:#faf8f4;border-radius:14px;padding:7px 11px;margin-bottom:6px;font-size:12.5px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:space-between;transition:all .15s}
 .pb-tpl-btn:hover{border-color:#ec4899;background:#fdf2f8}
 .pb-sfx-seg{display:inline-flex;background:#fdf2f8;padding:3px;border-radius:999px;border:1px solid #fbcfe8;gap:2px}
 .pb-sfx-chip{border:0;background:transparent;color:#64748b;border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:800;cursor:pointer;transition:all .15s}
 .pb-sfx-chip.active{background:linear-gradient(135deg,#ec4899,#8b5cf6);color:#fff;box-shadow:0 3px 8px rgba(236,72,153,.28)}
+.pb-cat-bar{display:flex;gap:4px;flex-wrap:wrap;margin:8px 0}
+.pb-cat-btn{border:1px solid #e2e8f0;background:#f8fafc;color:#475569;border-radius:999px;padding:3px 9px;font-size:11px;font-weight:800;cursor:pointer}
+.pb-cat-btn.active{background:#1e293b;color:#fef3c7;border-color:#1e293b}
 </style>
 
 <div class="pb-shell">
@@ -39,8 +43,8 @@
     <div class="d-flex align-items-center gap-3">
       <div style="width:46px;height:46px;border-radius:16px;background:linear-gradient(135deg,#f59e0b,#ec4899);color:#fff;font-size:24px;display:flex;align-items:center;justify-content:center">🧩</div>
       <div>
-        <div style="font-size:18px;font-weight:900;color:#1e293b">3D 立体拼豆工坊 <span class="badge rounded-pill bg-warning-subtle text-dark" style="font-size:10.5px">ASMR 音质 5.0 旗舰</span></div>
-        <div style="font-size:12px;color:#64748b">五声音阶木琴 / 真实拼豆 ASMR · 14款模板 + 透明底稿临摹 · 蒸汽熨斗定型挂件</div>
+        <div style="font-size:18px;font-weight:900;color:#1e293b">3D 立体拼豆工坊 <span class="badge rounded-pill bg-warning-subtle text-dark" style="font-size:10.5px">6.0 旗舰 · 28套模板</span></div>
+        <div style="font-size:12px;color:#64748b">五声音阶木琴 / 拼豆ASMR · 照片一键转图纸 · 16×16/24×24双规格 · 蒸汽熨斗定型</div>
       </div>
     </div>
     <div class="d-flex gap-2 flex-wrap align-items-center">
@@ -49,20 +53,35 @@
         <button type="button" class="pb-sfx-chip" data-sfx="asmr" onclick="pbSetSfxMode('asmr',this)">🫧 拼豆ASMR</button>
         <button type="button" class="pb-sfx-chip" data-sfx="off" onclick="pbSetSfxMode('off',this)">🔇 静音</button>
       </div>
-      <button type="button" class="btn btn-sm btn-danger rounded-pill px-3 fw-bold" onclick="pbRunIron()">🔥 蒸汽熨斗定型</button>
-      <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 fw-bold" onclick="pbSavePng()">📸 导出挂件图</button>
-      <button type="button" class="btn btn-sm btn-warning rounded-pill px-3 fw-bold text-dark" onclick="pbPrintPattern()">🖨 1:1 打印图纸</button>
-      <a href="{{ url_for('app_portal') }}" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold">← 返回门户</a>
+      <div class="pb-sfx-seg" title="切换豆盘尺寸">
+        <button type="button" class="pb-sfx-chip active" id="pbSz16" onclick="pbSetGridSize(16)">16×16</button>
+        <button type="button" class="pb-sfx-chip" id="pbSz24" onclick="pbSetGridSize(24)">24×24</button>
+      </div>
+      <button type="button" class="btn btn-sm btn-danger rounded-pill px-3 fw-bold" onclick="pbRunIron()">🔥 蒸汽熨斗</button>
+      <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 fw-bold" onclick="pbSavePng()">📸 存挂件</button>
+      <button type="button" class="btn btn-sm btn-warning rounded-pill px-3 fw-bold text-dark" onclick="pbPrintPattern()">🖨 1:1图纸</button>
+      <a href="{{ url_for('app_portal') }}" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold">← 门户</a>
     </div>
   </div>
 
   <div class="pb-grid-layout">
     <div class="pb-card">
-      <div class="d-flex justify-content-between align-items-center mb-1">
-        <strong style="font-size:14.5px">🎨 14 款像素模板</strong>
-        <button type="button" class="btn btn-xs btn-outline-primary rounded-pill px-2 py-0 fw-bold" style="font-size:11px" id="pbTraceBtn" onclick="pbToggleTraceMode()">👻 临摹底稿：关</button>
+      <div class="d-flex justify-content-between align-items-center">
+        <strong style="font-size:14.5px">🎨 28 套精选模板</strong>
+        <button type="button" class="btn btn-xs btn-outline-primary rounded-pill px-2 py-0 fw-bold" style="font-size:11px" id="pbTraceBtn" onclick="pbToggleTraceMode()">👻 临摹：关</button>
       </div>
-      <div class="small text-muted mb-2">点模板可直接铺好，开启「临摹底稿」可亲手照着一颗颗拼！</div>
+      <div class="pb-cat-bar" id="pbCatBar">
+        <button type="button" class="pb-cat-btn active" onclick="pbFilterCat('all',this)">全部(28)</button>
+        <button type="button" class="pb-cat-btn" onclick="pbFilterCat('pet',this)">🐾 萌宠(10)</button>
+        <button type="button" class="pb-cat-btn" onclick="pbFilterCat('food',this)">🍰 美食(8)</button>
+        <button type="button" class="pb-cat-btn" onclick="pbFilterCat('fun',this)">✨ 梦幻(10)</button>
+      </div>
+      <div class="mb-2">
+        <label class="btn btn-sm btn-outline-danger rounded-pill w-100 fw-bold" style="font-size:12px;cursor:pointer">
+          📷 上传照片一键转拼豆图纸
+          <input type="file" accept="image/*" style="display:none" onchange="pbPhotoToBeads(this)">
+        </label>
+      </div>
       <div class="pb-tpl-scroll" id="pbTplList"></div>
     </div>
 
@@ -90,9 +109,9 @@
         <div id="pbBomList" class="d-flex flex-wrap gap-1 mt-2"></div>
       </div>
       <div class="mt-3 p-3 rounded-4" style="background:#fffbeb;border:1px solid #fde68a;font-size:12px;color:#92400e;line-height:1.6">
-        <strong>💡 亲子手工玩法：</strong><br>
-        ① 顶部可自由切换「🎹 梦幻木琴」或「🫧 拼豆ASMR」音效；<br>
-        ② 拼完点「🔥 蒸汽熨斗定型」听滋滋蒸汽声变身 3D 钥匙扣挂件！
+        <strong>💡 6.0 新玩法：</strong><br>
+        ① 点击左侧「📷 上传照片一键转拼豆图纸」，任意卡通图秒变拼豆；<br>
+        ② 顶部支持切换 <strong>24×24 高阶大盘</strong>，拼完存挂件自动进「🏛 博物馆」！
       </div>
     </div>
   </div>
@@ -105,27 +124,46 @@ const PB_COLORS = [
   '#8b5cf6','#ec4899','#fbcfe8','#fde68a','#b45309','#d97706','#94a3b8','#10b981'
 ];
 const PB_TPLS = [
-  { name:'💖 彩虹爱心', rows:['................','..222....222....','.22222..22222...','22222222222222..','22333333333322..','22444444444422..','.255555555552...','..2666666662....','...27777772.....','....288882......','.....2992.......','......22........','................','................','................','................'] },
-  { name:'🦫 卡皮巴拉', rows:['................','......33........','.....3333.......','......55........','....ccccccc.....','...ccccccccc....','..cc0ccccc0cc...','..ccccccccccc...','..cccc000cccc...','..ccccccccccc...','...ccccccccc....','...ddcccccdd....','...ddcccccdd....','....cc...cc.....','................','................'] },
-  { name:'🐱 奶油小猫', rows:['................','..11......11....','..1a1....1a1....','..1111111111....','.111111111111...','.110111111011...','.11111aa11111...','.1a11111111a1...','..1111111111....','...11999911.....','...11111111.....','...11111111.....','....11..11......','................','................','................'] },
-  { name:'🦄 彩虹独角兽', rows:['......4.........','.....44.........','....11188.......','...1111199......','..110111aa......','..111111166.....','..11a111155.....','...11111144.....','....111111......','....111111......','....11..11......','....11..11......','....99..99......','................','................','................'] },
-  { name:'🦊 森林小狐狸', rows:['................','..33......33....','..313....313....','..3333333333....','.333333333333...','.330333333033...','.331133331133...','..3111001113....','...11111111.....','....331133......','....331133......','...33311333.....','....00..00......','................','................','................'] },
-  { name:'🧋 黑糖奶茶', rows:['.......8........','.......8........','....aaaaaaaa....','...1111111111...','...1bbbbbbbb1...','...1bbbbbbbb1...','...1bb0bb0bb1...','...1bbbbbbbb1...','...1b0b0b0b01...','....10b0b0b1....','....10000001....','.....111111.....','................','................','................','................'] },
-  { name:'🚀 太空火箭', rows:['.......2........','......222.......','.....22222......','.....11111......','....1166611.....','....1166611.....','....1111111.....','...711111117....','..77111111177...','..77111111177...','..7..11111..7...','.....34443......','......343.......','.......4........','................','................'] },
-  { name:'👑 闪亮皇冠', rows:['................','................','..4....4....4...','..44..444..44...','..444.444.444...','..44444444444...','..42444644424...','..44444444444...','..44444444444...','..33333333333...','................','................','................','................','................','................'] },
-  { name:'🍓 甜美大草莓', rows:['......555.......','....5555555.....','.....55555......','...222222222....','..22422224222...','..22222222222...','..22242222242...','...222224222....','...242222222....','....2222422.....','.....22222......','......222.......','.......2........','................','................','................'] },
-  { name:'🐼 国宝大熊猫', rows:['................','..000......000..','.00000....00000.','.00011111111000.','..111111111111..','..110011110011..','..110111111011..','..111110011111..','..11a111111a11..','...1111111111...','...0001111000...','..000011110000..','..000011110000..','...000....000...','................','................'] },
-  { name:'🦖 绿色小恐龙', rows:['.......55555....','......5555555...','......5505555...','......5555555...','......55555.....','...55.555555....','..55555555555...','.555555555555...','..5555555555....','...55555555.....','....555555......','....55..55......','....55..55......','....555.555.....','................','................'] },
-  { name:'🍉 冰甜大西瓜', rows:['................','................','................','..222222222222..','..220222202222..','...2222022222...','...2202222022...','....22222222....','....11111111....','.....555555.....','......5555......','................','................','................','................','................'] },
-  { name:'⭐ 许愿金星星', rows:['.......4........','......444.......','......444.......','.....44444......','.4444444444444..','..44444444444...','...444444444....','....4444444.....','....4444444.....','...4444.4444....','...444...444....','..44.......44...','................','................','................','................'] },
-  { name:'🎄 圣诞大树', rows:['.......4........','......444.......','.......5........','......555.......','.....52555......','....5555455.....','.....55555......','....5565555.....','...555552555....','..55455555555...','......ccc.......','......ccc.......','.....ccccc......','................','................','................'] }
+  // 🐾 萌宠 10 套
+  { cat:'pet', name:'🦫 卡皮巴拉', rows:['................','......33........','.....3333.......','......55........','....ccccccc.....','...ccccccccc....','..cc0ccccc0cc...','..ccccccccccc...','..cccc000cccc...','..ccccccccccc...','...ccccccccc....','...ddcccccdd....','...ddcccccdd....','....cc...cc.....','................','................'] },
+  { cat:'pet', name:'🐱 奶油小猫', rows:['................','..11......11....','..1a1....1a1....','..1111111111....','.111111111111...','.110111111011...','.11111aa11111...','.1a11111111a1...','..1111111111....','...11999911.....','...11111111.....','...11111111.....','....11..11......','................','................','................'] },
+  { cat:'pet', name:'🐶 微笑柴犬', rows:['................','..dd......dd....','..d1d....d1d....','..dddddddddd....','.dddddddddddd...','.dd0dddddd0dd...','.dd11dddd11dd...','..d11100111d....','...111aa111.....','....dd11dd......','....dd11dd......','...ddd11ddd.....','....11..11......','................','................','................'] },
+  { cat:'pet', name:'🐰 垂耳小兔', rows:['....11....11....','....1a....1a....','....1a....1a....','....11111111....','...1111111111...','...1101111011...','...1111aa1111...','...1a111111a1...','....11111111....','....11aaaa11....','...1111111111...','...1111111111...','....11....11....','................','................','................'] },
+  { cat:'pet', name:'🐼 国宝大熊猫', rows:['................','..000......000..','.00000....00000.','.00011111111000.','..111111111111..','..110011110011..','..110111111011..','..111110011111..','..11a111111a11..','...1111111111...','...0001111000...','..000011110000..','..000011110000..','...000....000...','................','................'] },
+  { cat:'pet', name:'🦊 森林小狐狸', rows:['................','..33......33....','..313....313....','..3333333333....','.333333333333...','.330333333033...','.331133331133...','..3111001113....','...11111111.....','....331133......','....331133......','...33311333.....','....00..00......','................','................','................'] },
+  { cat:'pet', name:'🐸 青蛙王子', rows:['.....4444.......','....444444......','...555..555.....','..5105..5015....','..5555555555....','.555555555555...','.55a555555a55...','.555500005555...','..5555555555....','...55111155.....','..5551111555....','..55..55..55....','................','................','................','................'] },
+  { cat:'pet', name:'🐧 极地企鹅', rows:['.....000000.....','....00000000....','...0011001100...','...0010000100...','...0011331100...','...0011111100...','..000111111000..','..000111111000..','..00.111111.00..','.....111111.....','.....000000.....','....333..333....','................','................','................','................'] },
+  { cat:'pet', name:'🦖 绿色小恐龙', rows:['.......55555....','......5555555...','......5505555...','......5555555...','......55555.....','...55.555555....','..55555555555...','.555555555555...','..5555555555....','...55555555.....','....555555......','....55..55......','....55..55......','....555.555.....','................','................'] },
+  { cat:'pet', name:'🦋 幻彩蓝蝴蝶', rows:['................','..666......666..','.67776....67776.','.67176.00.67176.','.67776000067776.','..666600006666..','...8880000888...','..88a800008a88..','..8888.00.8888..','...88..00..88...','.......00.......','................','................','................','................','................'] },
+  // 🍰 美食 8 套
+  { cat:'food', name:'🧋 黑糖奶茶', rows:['.......8........','.......8........','....aaaaaaaa....','...1111111111...','...1bbbbbbbb1...','...1bbbbbbbb1...','...1bb0bb0bb1...','...1bbbbbbbb1...','...1b0b0b0b01...','....10b0b0b1....','....10000001....','.....111111.....','................','................','................','................'] },
+  { cat:'food', name:'🍓 甜美大草莓', rows:['......555.......','....5555555.....','.....55555......','...222222222....','..22422224222...','..22222222222...','..22242222242...','...222224222....','...242222222....','....2222422.....','.....22222......','......222.......','.......2........','................','................','................'] },
+  { cat:'food', name:'🍉 冰甜大西瓜', rows:['................','................','................','..222222222222..','..220222202222..','...2222022222...','...2202222022...','....22222222....','....11111111....','.....555555.....','......5555......','................','................','................','................','................'] },
+  { cat:'food', name:'🍰 草莓奶油蛋糕', rows:['.......2........','......222.......','....11111111....','...1111111111...','...aaaaaaaaaa...','...1111111111...','...2222222222...','...bbbbbbbbbb...','...bbbbbbbbbb...','...aaaaaaaaaa...','...bbbbbbbbbb...','..eeeeeeeeeeee..','................','................','................','................'] },
+  { cat:'food', name:'🍦 彩虹甜筒', rows:['......9999......','.....99aa99.....','....99999999....','...6666666666...','...4444444444...','....dddddddd....','.....dddddd.....','.....ddccdd.....','......dddd......','......dcdc......','.......dd.......','.......dd.......','................','................','................','................'] },
+  { cat:'food', name:'🍕 芝士披萨', rows:['.......d........','......ddd.......','.....dd4dd......','.....d424d......','....d44444d.....','....d42442d.....','...d4445444d....','...d4444444d....','..d424442444d...','..ddddddddddd...','..ccccccccccc...','................','................','................','................','................'] },
+  { cat:'food', name:'🍩 粉红甜甜圈', rows:['................','.....999999.....','...999aaaa999...','..99a499996a99..','..9999....9999..','..999......999..','..99d......d99..','..dd9d....d9dd..','...dddddddddd...','.....dddddd.....','................','................','................','................','................','................'] },
+  { cat:'food', name:'🍭 彩虹棒棒糖', rows:['.....222222.....','...2244444422...','..244666666442..','..246889988642..','..24689aa98642..','..246889988642..','..244666666442..','...2244444422...','.....222222.....','.......11.......','.......11.......','.......11.......','.......11.......','.......11.......','................','................'] },
+  // ✨ 梦幻与交通 10 套
+  { cat:'fun', name:'💖 彩虹爱心', rows:['................','..222....222....','.22222..22222...','22222222222222..','22333333333322..','22444444444422..','.255555555552...','..2666666662....','...27777772.....','....288882......','.....2992.......','......22........','................','................','................','................'] },
+  { cat:'fun', name:'🦄 彩虹独角兽', rows:['......4.........','.....44.........','....11188.......','...1111199......','..110111aa......','..111111166.....','..11a111155.....','...11111144.....','....111111......','....111111......','....11..11......','....11..11......','....99..99......','................','................','................'] },
+  { cat:'fun', name:'🚀 太空火箭', rows:['.......2........','......222.......','.....22222......','.....11111......','....1166611.....','....1166611.....','....1111111.....','...711111117....','..77111111177...','..77111111177...','..7..11111..7...','.....34443......','......343.......','.......4........','................','................'] },
+  { cat:'fun', name:'👑 闪亮皇冠', rows:['................','................','..4....4....4...','..44..444..44...','..444.444.444...','..44444444444...','..42444644424...','..44444444444...','..44444444444...','..33333333333...','................','................','................','................','................','................'] },
+  { cat:'fun', name:'🌻 微笑向日葵', rows:['.....444444.....','...444cccc444...','..44cccccccc44..','..4ccc0cc0ccc4..','..4cccccccccc4..','..4cc0cccc0cc4..','..4ccc0000ccc4..','...444cccc444...','.....444444.....','.......55.......','.....555555.....','......5555......','.......55.......','.......55.......','................','................'] },
+  { cat:'fun', name:'🌈 彩虹云朵', rows:['................','....22222222....','..223333333322..','.23444444444432.','.23455555555432.','.23456666665432.','.11116777761111.','111111....111111','111111....111111','.1111......1111.','................','................','................','................','................','................'] },
+  { cat:'fun', name:'🚒 酷炫消防车', rows:['................','......66........','....22222222....','...2266662222...','..222666622222..','..222222222222..','..224444444422..','..222222222222..','...000....000...','...0e0....0e0...','...000....000...','................','................','................','................','................'] },
+  { cat:'fun', name:'⛵ 航海小帆船', rows:['.......2........','.......21.......','.......211......','......12111.....','.....1121111....','....111211111...','...11112111111..','.......2........','..cccccccccccc..','...cccccccccc...','....cccccccc....','..666666666666..','.66766676667666.','................','................','................'] },
+  { cat:'fun', name:'⭐ 许愿金星星', rows:['.......4........','......444.......','......444.......','.....44444......','.4444444444444..','..44444444444...','...444444444....','....4444444.....','....4444444.....','...4444.4444....','...444...444....','..44.......44...','................','................','................','................'] },
+  { cat:'fun', name:'🎄 圣诞大树', rows:['.......4........','......444.......','.......5........','......555.......','.....52555......','....5555455.....','.....55555......','....5565555.....','...555552555....','..55455555555...','......ccc.......','......ccc.......','.....ccccc......','................','................','................'] }
 ];
 
+let pbSize = 16;
 let pbGrid = Array.from({length:16}, () => Array(16).fill(''));
 let pbGhostGrid = null;
 let pbTraceMode = false;
 let pbTraceRewarded = false;
 let pbCurColor = PB_COLORS[9];
+let pbCurCat = 'all';
 let pbEraser = false;
 let pbMirror = false;
 let pbBucket = false;
@@ -142,17 +180,33 @@ function pbPlaySfx(type) {
 }
 function pbSetSfxMode(mode, btn) {
   pbSfxMode = mode;
-  document.querySelectorAll('.pb-sfx-chip').forEach(x => x.classList.remove('active'));
+  document.querySelectorAll('[data-sfx]').forEach(x => x.classList.remove('active'));
   if (btn) btn.classList.add('active');
   if (mode !== 'off') pbPlaySfx('place');
+}
+function pbSetGridSize(sz) {
+  if (sz === pbSize) return;
+  pbSize = sz;
+  document.getElementById('pbSz16').classList.toggle('active', sz === 16);
+  document.getElementById('pbSz24').classList.toggle('active', sz === 24);
+  const bEl = document.getElementById('pbBoard');
+  bEl.classList.toggle('size-24', sz === 24);
+  bEl.classList.remove('ironed');
+  document.getElementById('pbKeyRing').classList.remove('show');
+  pbGrid = Array.from({length:sz}, () => Array(sz).fill(''));
+  pbGhostGrid = null;
+  pbHistory = [];
+  pbInitBoardDom();
+  pbLoadTpl(0);
+  if (window.ZXCreative) ZXCreative.toast(`📐 已切换为 ${sz}×${sz} ${sz === 24 ? '高阶精细大盘' : '经典标准豆盘'}！`);
 }
 
 function pbInitBoardDom() {
   const el = document.getElementById('pbBoard');
   el.innerHTML = '';
-  pbCellEls = Array.from({length:16}, () => Array(16));
-  for (let r = 0; r < 16; r++) {
-    for (let c = 0; c < 16; c++) {
+  pbCellEls = Array.from({length:pbSize}, () => Array(pbSize));
+  for (let r = 0; r < pbSize; r++) {
+    for (let c = 0; c < pbSize; c++) {
       const div = document.createElement('div');
       div.className = 'pb-cell';
       div.dataset.r = r; div.dataset.c = c;
@@ -168,7 +222,7 @@ function pbSyncCell(r, c, anim) {
   const div = pbCellEls[r] && pbCellEls[r][c];
   if (!div) return;
   const col = pbGrid[r][c];
-  const ghost = pbTraceMode && pbGhostGrid ? pbGhostGrid[r][c] : '';
+  const ghost = pbTraceMode && pbGhostGrid && pbGhostGrid[r] ? pbGhostGrid[r][c] : '';
   div.className = 'pb-cell' + (col ? ' filled' : '') + (!col && ghost ? ' ghost' : '');
   div.style.background = col || '';
   if (!col && ghost) div.style.setProperty('--ghost-col', ghost);
@@ -182,7 +236,7 @@ function pbSyncCell(r, c, anim) {
 function pbUpdateStats() {
   let cnt = 0;
   const bom = {};
-  for (let r = 0; r < 16; r++) for (let c = 0; c < 16; c++) {
+  for (let r = 0; r < pbSize; r++) for (let c = 0; c < pbSize; c++) {
     const col = pbGrid[r][c];
     if (col) { cnt++; bom[col] = (bom[col] || 0) + 1; }
   }
@@ -193,11 +247,11 @@ function pbUpdateStats() {
       `<span style="display:inline-flex;align-items:center;gap:4px;background:#fff;border:1px solid #e2e8f0;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:800"><span style="width:10px;height:10px;border-radius:50%;background:${col};border:1px solid #cbd5e1"></span>×${bom[col]}</span>`
     ).join('') || '<span class="small text-muted">暂未铺豆</span>';
   }
-  try { localStorage.setItem('zhixu_pb_grid_v5', JSON.stringify(pbGrid)); } catch (_) {}
+  try { localStorage.setItem('zhixu_pb_grid_v6', JSON.stringify({ sz: pbSize, grid: pbGrid })); } catch (_) {}
   if (pbTraceMode && pbGhostGrid && !pbTraceRewarded) {
     let total = 0, matched = 0;
-    for (let r = 0; r < 16; r++) for (let c = 0; c < 16; c++) {
-      if (pbGhostGrid[r][c]) { total++; if (pbGrid[r][c]) matched++; }
+    for (let r = 0; r < pbSize; r++) for (let c = 0; c < pbSize; c++) {
+      if (pbGhostGrid[r] && pbGhostGrid[r][c]) { total++; if (pbGrid[r][c]) matched++; }
     }
     if (total > 0 && matched >= total) {
       pbTraceRewarded = true;
@@ -207,7 +261,7 @@ function pbUpdateStats() {
 }
 
 function pbRenderBoard() {
-  for (let r = 0; r < 16; r++) for (let c = 0; c < 16; c++) pbSyncCell(r, c, false);
+  for (let r = 0; r < pbSize; r++) for (let c = 0; c < pbSize; c++) pbSyncCell(r, c, false);
   pbUpdateStats();
 }
 window.addEventListener('pointerup', () => { pbDrawing = false; });
@@ -221,8 +275,7 @@ function pbSelectColor(col) {
 }
 function pbToggleBucket() {
   pbBucket = !pbBucket; if (pbBucket) { pbDropper = false; document.getElementById('pbDropperBtn').className = 'btn btn-sm btn-outline-info rounded-pill px-3 fw-bold'; }
-  const b = document.getElementById('pbBucketBtn');
-  b.className = pbBucket ? 'btn btn-sm btn-success rounded-pill px-3 fw-bold' : 'btn btn-sm btn-outline-success rounded-pill px-3 fw-bold';
+  document.getElementById('pbBucketBtn').className = pbBucket ? 'btn btn-sm btn-success rounded-pill px-3 fw-bold' : 'btn btn-sm btn-outline-success rounded-pill px-3 fw-bold';
 }
 function pbToggleDropper() {
   pbDropper = !pbDropper; if (pbDropper) { pbBucket = false; pbEraser = false; document.getElementById('pbBucketBtn').className = 'btn btn-sm btn-outline-success rounded-pill px-3 fw-bold'; }
@@ -231,9 +284,9 @@ function pbToggleDropper() {
 function pbToggleTraceMode() {
   pbTraceMode = !pbTraceMode;
   const b = document.getElementById('pbTraceBtn');
-  b.textContent = pbTraceMode ? '👻 临摹底稿：开' : '👻 临摹底稿：关';
+  b.textContent = pbTraceMode ? '👻 临摹：开' : '👻 临摹：关';
   b.className = pbTraceMode ? 'btn btn-xs btn-primary rounded-pill px-2 py-0 fw-bold' : 'btn btn-xs btn-outline-primary rounded-pill px-2 py-0 fw-bold';
-  if (pbTraceMode && !pbGhostGrid) pbGhostGrid = pbParseTpl(1);
+  if (pbTraceMode && !pbGhostGrid) pbGhostGrid = pbParseTpl(0);
   pbRenderBoard();
   pbPlaySfx('sparkle');
 }
@@ -243,7 +296,7 @@ function pbFloodFill(sr, sc, targetCol, newCol) {
   let changed = false;
   while (stack.length) {
     const [r, c] = stack.pop();
-    if (r < 0 || r >= 16 || c < 0 || c >= 16 || pbGrid[r][c] !== targetCol) continue;
+    if (r < 0 || r >= pbSize || c < 0 || c >= pbSize || pbGrid[r][c] !== targetCol) continue;
     pbGrid[r][c] = newCol; changed = true;
     stack.push([r+1,c],[r-1,c],[r,c+1],[r,c-1]);
   }
@@ -251,12 +304,13 @@ function pbFloodFill(sr, sc, targetCol, newCol) {
 }
 function pbPaint(r, c, isStart) {
   if (pbDropper) {
-    const picked = pbGrid[r][c] || (pbTraceMode && pbGhostGrid ? pbGhostGrid[r][c] : '');
+    const picked = pbGrid[r][c] || (pbTraceMode && pbGhostGrid && pbGhostGrid[r] ? pbGhostGrid[r][c] : '');
     if (picked) { pbSelectColor(picked); if (window.ZXCreative) ZXCreative.toast('💉 已吸取当前拼豆颜色！'); }
     return;
   }
   const val = pbEraser ? '' : pbCurColor;
-  if (!pbBucket && pbGrid[r][c] === val && (!pbMirror || pbGrid[r][15 - c] === val)) return;
+  const mc = pbSize - 1 - c;
+  if (!pbBucket && pbGrid[r][c] === val && (!pbMirror || pbGrid[r][mc] === val)) return;
   document.getElementById('pbBoard').classList.remove('ironed');
   document.getElementById('pbKeyRing').classList.remove('show');
   if (isStart || !pbHistory.length) {
@@ -270,7 +324,7 @@ function pbPaint(r, c, isStart) {
     }
   } else {
     pbGrid[r][c] = val; pbSyncCell(r, c, !!val);
-    if (pbMirror) { pbGrid[r][15 - c] = val; pbSyncCell(r, 15 - c, !!val); }
+    if (pbMirror) { pbGrid[r][mc] = val; pbSyncCell(r, mc, !!val); }
     pbPlaySfx(val ? 'place' : 'bead_erase');
     pbUpdateStats();
   }
@@ -291,7 +345,7 @@ function pbToggleEraser() {
 }
 function pbClearBoard() {
   pbHistory.push(pbGrid.map(row => row.slice()));
-  pbGrid = Array.from({length:16}, () => Array(16).fill(''));
+  pbGrid = Array.from({length:pbSize}, () => Array(pbSize).fill(''));
   pbTraceRewarded = false;
   document.getElementById('pbBoard').classList.remove('ironed');
   document.getElementById('pbKeyRing').classList.remove('show');
@@ -299,20 +353,24 @@ function pbClearBoard() {
   pbRenderBoard();
 }
 function pbParseTpl(idx) {
-  const t = PB_TPLS[idx]; if (!t) return Array.from({length:16}, () => Array(16).fill(''));
+  const t = PB_TPLS[idx];
+  const out = Array.from({length:pbSize}, () => Array(pbSize).fill(''));
+  if (!t) return out;
   const hexMap = '0123456789abcdef';
-  return Array.from({length:16}, (_, r) => Array.from({length:16}, (__, c) => {
+  const off = Math.floor((pbSize - 16) / 2);
+  for (let r = 0; r < 16; r++) for (let c = 0; c < 16; c++) {
     const ch = (t.rows[r] || '')[c] || '.';
     const ci = hexMap.indexOf(ch);
-    return ci >= 0 ? PB_COLORS[ci] : '';
-  }));
+    if (ci >= 0 && r + off < pbSize && c + off < pbSize) out[r + off][c + off] = PB_COLORS[ci];
+  }
+  return out;
 }
 function pbLoadTpl(idx) {
   const parsed = pbParseTpl(idx);
   pbGhostGrid = parsed.map(row => row.slice());
   pbTraceRewarded = false;
   if (pbTraceMode) {
-    pbGrid = Array.from({length:16}, () => Array(16).fill(''));
+    pbGrid = Array.from({length:pbSize}, () => Array(pbSize).fill(''));
     if (window.ZXCreative) ZXCreative.toast('👻 底稿已铺好！照着半透明颜色一颗颗拼豆吧');
     pbPlaySfx('sparkle');
   } else {
@@ -323,6 +381,51 @@ function pbLoadTpl(idx) {
   document.getElementById('pbKeyRing').classList.remove('show');
   pbRenderBoard();
 }
+
+// 📷 照片一键转拼豆图纸（欧氏 RGB 距离最近色匹配）
+function pbNearestColor(r, g, b) {
+  let best = PB_COLORS[0], bestD = 1e9;
+  for (let i = 0; i < PB_COLORS.length; i++) {
+    const hex = PB_COLORS[i];
+    const cr = parseInt(hex.slice(1,3), 16), cg = parseInt(hex.slice(3,5), 16), cb = parseInt(hex.slice(5,7), 16);
+    const d = (r - cr) * (r - cr) + (g - cg) * (g - cg) + (b - cb) * (b - cb);
+    if (d < bestD) { bestD = d; best = hex; }
+  }
+  return best;
+}
+function pbPhotoToBeads(inp) {
+  const file = inp && inp.files && inp.files[0];
+  if (!file) return;
+  const img = new Image();
+  img.onload = () => {
+    const cvs = document.createElement('canvas'); cvs.width = pbSize; cvs.height = pbSize;
+    const ctx = cvs.getContext('2d');
+    ctx.drawImage(img, 0, 0, pbSize, pbSize);
+    const data = ctx.getImageData(0, 0, pbSize, pbSize).data;
+    const res = Array.from({length:pbSize}, () => Array(pbSize).fill(''));
+    for (let r = 0; r < pbSize; r++) for (let c = 0; c < pbSize; c++) {
+      const idx = (r * pbSize + c) * 4;
+      const a = data[idx + 3];
+      if (a < 60) continue;
+      res[r][c] = pbNearestColor(data[idx], data[idx + 1], data[idx + 2]);
+    }
+    pbGhostGrid = res.map(row => row.slice());
+    pbTraceRewarded = false;
+    if (pbTraceMode) {
+      pbGrid = Array.from({length:pbSize}, () => Array(pbSize).fill(''));
+      if (window.ZXCreative) ZXCreative.toast('📷 照片已转为透明拼豆底稿！可以照着一颗颗拼啦');
+    } else {
+      pbGrid = res;
+      if (window.ZXCreative) ZXCreative.toast(`📷 照片已成功转换为 ${pbSize}×${pbSize} 拼豆图纸！`);
+    }
+    pbPlaySfx('bead_pour');
+    pbRenderBoard();
+    URL.revokeObjectURL(img.src);
+  };
+  img.src = URL.createObjectURL(file);
+  inp.value = '';
+}
+
 function pbRunIron() {
   const iron = document.getElementById('pbIron');
   iron.classList.remove('run'); void iron.offsetWidth; iron.classList.add('run');
@@ -337,46 +440,66 @@ function pbSavePng() {
   const c = document.createElement('canvas'); c.width = 640; c.height = 680;
   const ctx = c.getContext('2d');
   ctx.fillStyle = '#fffdf9'; ctx.fillRect(0, 0, 640, 680);
-  // 金属挂件钥匙环
   ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 8;
   ctx.beginPath(); ctx.arc(320, 42, 22, Math.PI, 0); ctx.stroke();
-  for (let r = 0; r < 16; r++) for (let col = 0; col < 16; col++) {
+  const cellPx = Math.floor(576 / pbSize);
+  const rad = Math.max(6, Math.floor(cellPx * 0.44));
+  for (let r = 0; r < pbSize; r++) for (let col = 0; col < pbSize; col++) {
     const fill = pbGrid[r][col]; if (!fill) continue;
-    const x = 32 + col * 36 + 18, y = 72 + r * 36 + 18;
-    ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(x, y, 16, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.arc(x - 5, y - 5, 5, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#fffdf9'; ctx.beginPath(); ctx.arc(x, y, 4.5, 0, Math.PI * 2); ctx.fill();
+    const x = 32 + col * cellPx + cellPx / 2, y = 72 + r * cellPx + cellPx / 2;
+    ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.arc(x - rad * 0.3, y - rad * 0.3, rad * 0.3, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fffdf9'; ctx.beginPath(); ctx.arc(x, y, rad * 0.28, 0, Math.PI * 2); ctx.fill();
   }
+  const url = c.toDataURL('image/png');
   pbPlaySfx('sparkle');
-  const a = document.createElement('a'); a.download = '知序AI_3D立体拼豆挂件.png'; a.href = c.toDataURL('image/png'); a.click();
+  if (window.ZXCreative) ZXCreative.saveMuseumWork('🧩 3D立体拼豆', `拼豆钥匙扣挂件 (${pbSize}×${pbSize})`, url);
+  const a = document.createElement('a'); a.download = '知序AI_3D立体拼豆挂件.png'; a.href = url; a.click();
 }
 function pbPrintPattern() {
-  const w = window.open('', '_blank', 'width=820,height=860');
+  const w = window.open('', '_blank', 'width=840,height=880');
   if (!w) return;
+  const px = pbSize === 24 ? 22 : 32;
   let cells = '';
-  for (let r = 0; r < 16; r++) for (let c = 0; c < 16; c++) {
-    cells += `<div style="border:1px solid #cbd5e1;border-radius:50%;background:${pbGrid[r][c] || '#fff'};width:32px;height:32px"></div>`;
+  for (let r = 0; r < pbSize; r++) for (let c = 0; c < pbSize; c++) {
+    cells += `<div style="border:1px solid #cbd5e1;border-radius:50%;background:${pbGrid[r][c] || '#fff'};width:${px}px;height:${px}px"></div>`;
   }
-  w.document.write(`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>1:1 拼豆实体图纸</title></head><body style="font-family:sans-serif;text-align:center;padding:24px"><h2>🧩 知序 AI · 1:1 实体拼豆图纸</h2><p>打印后铺在透明拼豆板下方，照着颜色一颗颗放入拼豆即可！</p><div style="display:grid;grid-template-columns:repeat(16,32px);gap:4px;justify-content:center;margin:20px auto">${cells}</div><button onclick="window.print()" style="padding:10px 24px;border-radius:999px;background:#ec4899;color:#fff;border:0;font-weight:900">🖨 立即打印 / 存 PDF</button></body></html>`);
+  w.document.write(`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>1:1 拼豆实体图纸</title></head><body style="font-family:sans-serif;text-align:center;padding:24px"><h2>🧩 知序 AI · 1:1 实体拼豆图纸 (${pbSize}×${pbSize})</h2><p>打印后铺在透明拼豆板下方，照着颜色一颗颗放入拼豆即可！</p><div style="display:grid;grid-template-columns:repeat(${pbSize},${px}px);gap:3px;justify-content:center;margin:20px auto">${cells}</div><button onclick="window.print()" style="padding:10px 24px;border-radius:999px;background:#ec4899;color:#fff;border:0;font-weight:900">🖨 立即打印 / 存 PDF</button></body></html>`);
   w.document.close();
+}
+
+function pbFilterCat(cat, btn) {
+  pbCurCat = cat;
+  document.querySelectorAll('#pbCatBar .pb-cat-btn').forEach(x => x.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  pbRenderTplList();
+}
+function pbRenderTplList() {
+  document.getElementById('pbTplList').innerHTML = PB_TPLS.map((t, i) => ({ t, i }))
+    .filter(({ t }) => pbCurCat === 'all' || t.cat === pbCurCat)
+    .map(({ t, i }) => `<button type="button" class="pb-tpl-btn" onclick="pbLoadTpl(${i})"><span>${t.name}</span><span style="font-size:10.5px;color:#94a3b8">载入</span></button>`)
+    .join('');
 }
 
 document.getElementById('pbSwatches').innerHTML = PB_COLORS.map((col) =>
   `<div class="pb-swatch ${col === pbCurColor ? 'active' : ''}" data-col="${col}" style="background:${col}" onclick="pbSelectColor('${col}')"></div>`
 ).join('');
-document.getElementById('pbTplList').innerHTML = PB_TPLS.map((t, i) =>
-  `<button type="button" class="pb-tpl-btn" onclick="pbLoadTpl(${i})"><span>${t.name}</span><span style="font-size:10.5px;color:#94a3b8">载入</span></button>`
-).join('');
+pbRenderTplList();
 pbInitBoardDom();
 try {
-  const sv = JSON.parse(localStorage.getItem('zhixu_pb_grid_v5') || 'null');
-  if (Array.isArray(sv) && sv.length === 16 && sv.some(r => r.some(Boolean))) {
-    pbGrid = sv; pbRenderBoard();
+  const sv = JSON.parse(localStorage.getItem('zhixu_pb_grid_v6') || 'null');
+  if (sv && Array.isArray(sv.grid) && (sv.sz === 16 || sv.sz === 24) && sv.grid.some(r => r.some(Boolean))) {
+    pbSize = sv.sz;
+    document.getElementById('pbSz16').classList.toggle('active', pbSize === 16);
+    document.getElementById('pbSz24').classList.toggle('active', pbSize === 24);
+    document.getElementById('pbBoard').classList.toggle('size-24', pbSize === 24);
+    pbInitBoardDom();
+    pbGrid = sv.grid; pbRenderBoard();
   } else {
-    pbGrid = pbParseTpl(1); pbGhostGrid = pbParseTpl(1); pbRenderBoard();
+    pbGrid = pbParseTpl(0); pbGhostGrid = pbParseTpl(0); pbRenderBoard();
   }
 } catch (_) {
-  pbGrid = pbParseTpl(1); pbGhostGrid = pbParseTpl(1); pbRenderBoard();
+  pbGrid = pbParseTpl(0); pbGhostGrid = pbParseTpl(0); pbRenderBoard();
 }
 </script>
 {% endblock %}

@@ -56,6 +56,7 @@
     </div>
     <div class="d-flex gap-2 flex-wrap">
       <button type="button" class="btn btn-sm rounded-pill px-3 fw-bold text-white" style="background:linear-gradient(135deg,#10b981,#059669)" id="bbPlayBtn" onclick="bbTogglePlay()">▶ 开始演奏</button>
+      <button type="button" class="btn btn-sm btn-danger rounded-pill px-3 fw-bold" id="bbRecMixBtn" onclick="bbToggleRecordMix()">🎙️ 录混音下载</button>
       <button type="button" class="btn btn-sm btn-warning rounded-pill px-3 fw-bold text-dark" onclick="bbAutoMix()">✨ 一键神曲合奏</button>
       <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 fw-bold" onclick="bbSaveMySong()">💾 收藏我的作品</button>
       <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-bold" onclick="bbClearAll()">🧹 清空舞台</button>
@@ -128,13 +129,54 @@ let bbBpm = 116;
 let bbStep = 0;
 let bbTimer = null;
 let bbCtx = null;
+let bbMaster = null;
+let bbRecDest = null;
+let bbMixRecorder = null;
+let bbMixChunks = [];
 
 function bbEnsureAudio() {
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return null;
-  if (!bbCtx) bbCtx = new AC();
+  if (!bbCtx) {
+    bbCtx = new AC();
+    bbMaster = bbCtx.createGain();
+    bbMaster.gain.value = 0.85;
+    bbMaster.connect(bbCtx.destination);
+    if (bbCtx.createMediaStreamDestination) {
+      bbRecDest = bbCtx.createMediaStreamDestination();
+      bbMaster.connect(bbRecDest);
+    }
+  }
   if (bbCtx.state === 'suspended') bbCtx.resume();
   return bbCtx;
+}
+function bbToggleRecordMix() {
+  const btn = document.getElementById('bbRecMixBtn');
+  if (bbMixRecorder && bbMixRecorder.state === 'recording') {
+    bbMixRecorder.stop();
+    btn.textContent = '🎙️ 录混音下载';
+    btn.className = 'btn btn-sm btn-danger rounded-pill px-3 fw-bold';
+    return;
+  }
+  bbEnsureAudio();
+  if (!bbRecDest || typeof MediaRecorder === 'undefined') {
+    if (window.ZXCreative) ZXCreative.toast('当前浏览器不支持录音导出，请使用 Chrome/Edge');
+    return;
+  }
+  if (!bbPlaying) { if (bbSlots.every(x => !x)) bbAutoMix(); else bbStartLoop(); }
+  bbMixChunks = [];
+  bbMixRecorder = new MediaRecorder(bbRecDest.stream);
+  bbMixRecorder.ondataavailable = e => { if (e.data && e.data.size) bbMixChunks.push(e.data); };
+  bbMixRecorder.onstop = () => {
+    const blob = new Blob(bbMixChunks, { type: 'audio/webm' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.download = '知序AI_我的原创节奏神曲.webm'; a.href = url; a.click();
+    if (window.ZXCreative) ZXCreative.reward('beatbox_rec', 6, '🎙️ 原创节奏神曲音频已导出下载！');
+  };
+  bbMixRecorder.start();
+  btn.textContent = '⏹ 停止并导出';
+  btn.className = 'btn btn-sm btn-dark rounded-pill px-3 fw-bold';
+  if (window.ZXCreative) ZXCreative.toast('🔴 正在录制你的萌宠合奏神曲，再点一次按钮即可保存音频！');
 }
 function bbPlayTone(tr, stepIdx) {
   const ctx = bbEnsureAudio(); if (!ctx) return;
@@ -143,7 +185,7 @@ function bbPlayTone(tr, stepIdx) {
     const o = ctx.createOscillator(), g = ctx.createGain();
     o.frequency.setValueAtTime(145, now); o.frequency.exponentialRampToValueAtTime(42, now + 0.14);
     g.gain.setValueAtTime(0.42, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
-    o.connect(g); g.connect(ctx.destination); o.start(now); o.stop(now + 0.19);
+    o.connect(g); g.connect(bbMaster || ctx.destination); o.start(now); o.stop(now + 0.19);
     return true;
   }
   if ((tr.kind === 'snare' || tr.kind === 'hat' || tr.kind === 'clap') && tr.pattern[stepIdx]) {
@@ -153,7 +195,7 @@ function bbPlayTone(tr, stepIdx) {
     const src = ctx.createBufferSource(); src.buffer = buf;
     const f = ctx.createBiquadFilter(); f.type = tr.kind === 'hat' ? 'highpass' : 'bandpass'; f.frequency.value = tr.kind === 'hat' ? 6800 : 1800;
     const g = ctx.createGain(); g.gain.setValueAtTime(tr.kind === 'hat' ? 0.12 : 0.24, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
-    src.connect(f); f.connect(g); g.connect(ctx.destination); src.start(now);
+    src.connect(f); f.connect(g); g.connect(bbMaster || ctx.destination); src.start(now);
     return true;
   }
   if (tr.notes && tr.notes[stepIdx]) {
@@ -164,7 +206,7 @@ function bbPlayTone(tr, stepIdx) {
     const vol = tr.kind === 'synth' ? 0.09 : (tr.kind === 'bass' ? 0.24 : 0.16);
     const dur = tr.kind === 'flute' ? 0.34 : 0.22;
     g.gain.setValueAtTime(0.001, now); g.gain.exponentialRampToValueAtTime(vol, now + 0.015); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
-    o.connect(g); g.connect(ctx.destination); o.start(now); o.stop(now + dur + 0.02);
+    o.connect(g); g.connect(bbMaster || ctx.destination); o.start(now); o.stop(now + dur + 0.02);
     return true;
   }
   return false;

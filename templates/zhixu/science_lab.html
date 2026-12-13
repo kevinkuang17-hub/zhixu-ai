@@ -21,11 +21,11 @@
       <div style="width:46px;height:46px;border-radius:16px;background:linear-gradient(135deg,#0ea5e9,#6366f1);color:#fff;font-size:24px;display:flex;align-items:center;justify-content:center">🧪</div>
       <div>
         <div style="font-size:18px;font-weight:900;color:#0f172a">3D 互动科学实验台 <span class="badge bg-info-subtle text-info rounded-pill" style="font-size:10.5px">1–6 年级 STEM 科学课标</span></div>
-        <div style="font-size:12px;color:#64748b">安全在线亲手操作 5 大经典物理/化学/天文实验，边玩边懂科学原理</div>
+        <div style="font-size:12px;color:#64748b">安全在线亲手操作 8 大经典物理/化学/地理/天文实验，边玩边懂科学原理</div>
       </div>
     </div>
       <div class="d-flex align-items-center gap-2 flex-wrap">
-        <span class="badge bg-warning text-dark rounded-pill px-3 py-2" id="slPassportBadge">🏅 实验护照：0 / 5</span>
+        <span class="badge bg-warning text-dark rounded-pill px-3 py-2" id="slPassportBadge">🏅 实验护照：0 / 8</span>
         <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 fw-bold" onclick="slPrintCert()">📜 打印科学家证书</button>
         <a href="{{ url_for('app_portal') }}" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold">← 返回门户</a>
       </div>
@@ -37,6 +37,9 @@
     <button type="button" class="sl-tab" onclick="slSwitch('circuit',this)">💡 串联电路点亮灯泡</button>
     <button type="button" class="sl-tab" onclick="slSwitch('prism',this)">🔺 三棱镜光学色散</button>
     <button type="button" class="sl-tab" onclick="slSwitch('solar',this)">🪐 太阳系行星公转</button>
+    <button type="button" class="sl-tab" onclick="slSwitch('magnet',this)">🧲 磁铁磁感线</button>
+    <button type="button" class="sl-tab" onclick="slSwitch('lever',this)">⚖️ 杠杆省力平衡</button>
+    <button type="button" class="sl-tab" onclick="slSwitch('water',this)">🌧️ 自然界水循环</button>
   </div>
 
   <div class="sl-main">
@@ -71,13 +74,16 @@ const SL_QUIZ = {
   density: { q:'为什么蜂蜜总是沉在七彩密度塔最底层？', opts:['因为蜂蜜密度最大最重','因为蜂蜜颜色深','因为蜂蜜是甜的'], ans:'因为蜂蜜密度最大最重' },
   circuit: { q:'小灯泡要想持续亮起来，电路必须是什么状态？', opts:['闭合回路','断开状态','只有一根线'], ans:'闭合回路' },
   prism: { q:'牛顿三棱镜实验证明太阳白光是由什么组成的？', opts:['七种色光混合而成','只有白色一种光','只有红蓝两种光'], ans:'七种色光混合而成' },
-  solar: { q:'太阳系中哪颗行星离太阳最近、公转速度最快？', opts:['水星','地球','土星'], ans:'水星' }
+  solar: { q:'太阳系中哪颗行星离太阳最近、公转速度最快？', opts:['水星','地球','土星'], ans:'水星' },
+  magnet: { q:'两块磁铁的 N 极和 N 极靠近时会发生什么现象？', opts:['同极相斥（互相推开）','互相吸在一起','没有任何反应'], ans:'同极相斥（互相推开）' },
+  lever: { q:'跷跷板想要让轻的小朋友翘起重的砝码，应该怎么调整？', opts:['把轻的一边力臂加长','把重的一边力臂加长','两边距离不变'], ans:'把轻的一边力臂加长' },
+  water: { q:'太阳晒热江河湖海的水变成水蒸气升上天空的过程叫什么？', opts:['蒸发','凝结','降水'], ans:'蒸发' }
 };
 let slPassed = [];
 try { slPassed = JSON.parse(localStorage.getItem('zhixu_sl_passport_v1') || '[]') || []; } catch (_) {}
 function slUpdatePassport() {
   const el = document.getElementById('slPassportBadge');
-  if (el) el.textContent = `🏅 实验护照：${slPassed.length} / 5`;
+  if (el) el.textContent = `🏅 实验护照：${slPassed.length} / 8`;
 }
 function slCheckQuiz(chosen, ans) {
   if (chosen === ans) {
@@ -86,7 +92,7 @@ function slCheckQuiz(chosen, ans) {
       try { localStorage.setItem('zhixu_sl_passport_v1', JSON.stringify(slPassed)); } catch (_) {}
       slUpdatePassport();
     }
-    if (window.ZXCreative) ZXCreative.reward('science_lab', 5, `🧪 科学原理完全掌握！（护照 ${slPassed.length}/5）`);
+    if (window.ZXCreative) ZXCreative.reward('science_lab', 5, `🧪 科学原理完全掌握！（护照 ${slPassed.length}/8）`);
   }
   else { if (window.ZXCreative) { ZXCreative.sfx('err'); ZXCreative.toast('💡 再读一遍上方「科学原理解密」试试看哦！'); } }
 }
@@ -101,10 +107,13 @@ const SL_META = {
   density: { grade:'四年级 · 液体密度', title:'🌈 七色彩虹液体密度塔', desc:'依次点击倒入不同密度的液体，看看它们为什么不会混在一起，而是乖乖叠成漂亮彩虹塔！', principle:'密度越大的液体（如蜂蜜 1.42 g/cm³）越重、沉在最底层；密度越小的液体（如食用油 0.91 g/cm³、酒精 0.79 g/cm³）越轻、浮在最上面。' },
   circuit: { grade:'四年级 · 物理电学', title:'💡 串联电路点亮小灯泡', desc:'拨动开关接通闭合回路，尝试增加电池节数，观察电子流动速度与小灯泡亮度的变化！', principle:'只有当电源（电池）、导线、开关和用电器（小灯泡）连成「闭合回路」时，电流才能通过灯丝发光；串联电池越多，电压越高，灯泡越亮！' },
   prism: { grade:'五年级 · 物理光学', title:'🔺 牛顿三棱镜色散实验', desc:'拖动光线入射角度，观察一束白色太阳光穿过玻璃三棱镜后折射出的七彩光谱！', principle:'太阳白光其实是由红、橙、黄、绿、蓝、靛、紫七种色光混合而成的。不同色光在玻璃中的折射率不同，红光偏折最小、紫光偏折最大，因而色散展开。' },
-  solar: { grade:'六年级 · 宇宙天文', title:'🪐 太阳系八大行星公转模拟', desc:'调节时间加速倍率，直观观察水、金、地、火、木、土、天王、海王八大行星绕太阳公转！', principle:'太阳占据太阳系 99.86% 的质量，它的强大万有引力牵引着八大行星在各自椭圆轨道上不停公转，离太阳越近的行星公转速度越快！' }
+  solar: { grade:'六年级 · 宇宙天文', title:'🪐 太阳系八大行星公转模拟', desc:'调节时间加速倍率，直观观察水、金、地、火、木、土、天王、海王八大行星绕太阳公转！', principle:'太阳占据太阳系 99.86% 的质量，它的强大万有引力牵引着八大行星在各自椭圆轨道上不停公转，离太阳越近的行星公转速度越快！' },
+  magnet: { grade:'三年级 · 物理磁学', title:'🧲 条形磁铁磁感线与磁极规律', desc:'切换右侧磁铁极性，观察磁场磁感线分布以及“同极相斥、异极相吸”的神奇力量！', principle:'磁铁周围存在看不见的磁场，磁感线从 N 极出发回到 S 极。两块磁铁靠近时，同名磁极互相排斥，异名磁极互相吸引！' },
+  lever: { grade:'五年级 · 简单机械', title:'⚖️ 阿基米德杠杆省力平衡实验', desc:'拖动左侧和右侧的砝码重量与距离，亲手调出完美水平平衡状态，理解杠杆原理！', principle:'杠杆平衡条件是“动力 × 动力臂 = 阻力 × 阻力臂”。动力臂越长越省力，这就是撬棍、跷跷板和指甲剪的秘密！' },
+  water: { grade:'四年级 · 地球科学', title:'🌧️ 自然界水循环蒸发与降雨模拟', desc:'调高太阳温度，观察海洋水分蒸发上升、遇冷凝结成云，最终化作雨滴降落回大地！', principle:'太阳热量使地表水蒸发成水蒸气上升，在高空遇冷液化凝结成云朵，小水滴聚集变重后形成降雨回到江河海洋，周而复始就是水循环！' }
 };
 
-let slMode = 'volcano', slState = { soda: 5, vinegar: 5, erupting: 0, layers: 1, swOn: true, batteries: 2, angle: 28, speed: 1.2 };
+let slMode = 'volcano', slState = { soda: 5, vinegar: 5, erupting: 0, layers: 1, swOn: true, batteries: 2, angle: 28, speed: 1.2, magAttract: true, leftW: 4, leftD: 3, rightW: 6, rightD: 2, sunHeat: 6 };
 let slParts = [], slTick = 0;
 
 function slSwitch(mode, btn) {
@@ -134,8 +143,16 @@ function slSwitch(mode, btn) {
       <label class="small fw-bold">🔋 串联电池数量：<span id="vBat">${slState.batteries}</span> 节<input type="range" class="form-range" min="1" max="3" value="${slState.batteries}" oninput="slState.batteries=+this.value;document.getElementById('vBat').textContent=this.value"></label>`;
   } else if (mode === 'prism') {
     ctrl.innerHTML = `<label class="small fw-bold">🔦 调节光源入射角度：<span id="vAng">${slState.angle}</span>°<input type="range" class="form-range" min="10" max="50" value="${slState.angle}" oninput="slState.angle=+this.value;document.getElementById('vAng').textContent=this.value"></label>`;
-  } else {
+  } else if (mode === 'solar') {
     ctrl.innerHTML = `<label class="small fw-bold">⏱️ 公转时间倍速：<span id="vSpd">${slState.speed}</span>x<input type="range" class="form-range" min="0.2" max="4" step="0.2" value="${slState.speed}" oninput="slState.speed=+this.value;document.getElementById('vSpd').textContent=this.value"></label>`;
+  } else if (mode === 'magnet') {
+    ctrl.innerHTML = `<button type="button" class="btn btn-danger rounded-pill fw-bold" onclick="slState.magAttract=!slState.magAttract;if(window.ZXCreative)ZXCreative.sfx('bead_snap')">🧲 翻转右侧磁铁（切换 相吸 / 相斥）</button>`;
+  } else if (mode === 'lever') {
+    ctrl.innerHTML = `<label class="small fw-bold">⬅️ 左侧重量：<span id="vLw">${slState.leftW}</span> kg<input type="range" class="form-range" min="1" max="10" value="${slState.leftW}" oninput="slState.leftW=+this.value;document.getElementById('vLw').textContent=this.value"></label>
+      <label class="small fw-bold">📏 左侧距离：<span id="vLd">${slState.leftD}</span> 格<input type="range" class="form-range" min="1" max="5" value="${slState.leftD}" oninput="slState.leftD=+this.value;document.getElementById('vLd').textContent=this.value"></label>
+      <label class="small fw-bold">➡️ 右侧重量：<span id="vRw">${slState.rightW}</span> kg<input type="range" class="form-range" min="1" max="10" value="${slState.rightW}" oninput="slState.rightW=+this.value;document.getElementById('vRw').textContent=this.value"></label>`;
+  } else {
+    ctrl.innerHTML = `<label class="small fw-bold">☀️ 太阳光照强度：<span id="vHeat">${slState.sunHeat}</span> 级<input type="range" class="form-range" min="1" max="10" value="${slState.sunHeat}" oninput="slState.sunHeat=+this.value;document.getElementById('vHeat').textContent=this.value"></label>`;
   }
 }
 
@@ -189,7 +206,7 @@ function slSwitch(mode, btn) {
       ctx.strokeStyle = c; ctx.lineWidth = 5;
       ctx.beginPath(); ctx.moveTo(426, 204 + i * 3); ctx.lineTo(720, 140 + i * 26 + slState.angle * 0.6); ctx.stroke();
     });
-  } else {
+  } else if (slMode === 'solar') {
     ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(380, 210, 24, 0, Math.PI * 2); ctx.fill();
     const pls = [[52,'#94a3b8',4,2.8],[78,'#fcd34d',6,2.1],[106,'#38bdf8',7,1.6],[134,'#f87171',5,1.2],[168,'#fdba74',11,0.8],[204,'#fde68a',9,0.55]];
     pls.forEach(([r, c, sz, spd]) => {
@@ -197,6 +214,52 @@ function slSwitch(mode, btn) {
       const a = slTick * 0.015 * spd * slState.speed;
       ctx.fillStyle = c; ctx.beginPath(); ctx.arc(380 + Math.cos(a) * r, 210 + Math.sin(a) * r, sz, 0, Math.PI * 2); ctx.fill();
     });
+  } else if (slMode === 'magnet') {
+    const gap = slState.magAttract ? 24 : 110;
+    const lx = 380 - gap / 2 - 140, rx = 380 + gap / 2;
+    ctx.strokeStyle = slState.magAttract ? 'rgba(56,189,248,.65)' : 'rgba(248,113,113,.65)'; ctx.lineWidth = 2;
+    for (let i = -3; i <= 3; i++) {
+      ctx.beginPath();
+      if (slState.magAttract) { ctx.moveTo(lx + 140, 210 + i * 10); ctx.quadraticCurveTo(380, 210 + i * 28, rx, 210 + i * 10); }
+      else { ctx.moveTo(lx + 140, 210 + i * 8); ctx.quadraticCurveTo(360, 210 + i * 44, lx + 120, 210 + i * 52); }
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#3b82f6'; ctx.fillRect(lx, 185, 70, 50); ctx.fillStyle = '#ef4444'; ctx.fillRect(lx + 70, 185, 70, 50);
+    ctx.fillStyle = slState.magAttract ? '#3b82f6' : '#ef4444'; ctx.fillRect(rx, 185, 70, 50);
+    ctx.fillStyle = slState.magAttract ? '#ef4444' : '#3b82f6'; ctx.fillRect(rx + 70, 185, 70, 50);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 20px sans-serif';
+    ctx.fillText('S', lx + 28, 217); ctx.fillText('N', lx + 98, 217);
+    ctx.fillText(slState.magAttract ? 'S' : 'N', rx + 28, 217); ctx.fillText(slState.magAttract ? 'N' : 'S', rx + 98, 217);
+    ctx.fillStyle = '#fde047'; ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(slState.magAttract ? '🧲 异极相吸（N ↔ S）' : '⚡ 同极相斥（N ⇄ N）', 380, 320); ctx.textAlign = 'left';
+  } else if (slMode === 'lever') {
+    const torque = (slState.rightW * slState.rightD) - (slState.leftW * slState.leftD);
+    const tilt = Math.max(-0.32, Math.min(0.32, torque * 0.03));
+    ctx.fillStyle = '#f59e0b'; ctx.beginPath(); ctx.moveTo(380, 240); ctx.lineTo(350, 320); ctx.lineTo(410, 320); ctx.closePath(); ctx.fill();
+    ctx.save(); ctx.translate(380, 240); ctx.rotate(tilt);
+    ctx.fillStyle = '#e2e8f0'; ctx.fillRect(-240, -8, 480, 16);
+    ctx.fillStyle = '#38bdf8'; ctx.fillRect(-slState.leftD * 42 - 18, -44, 36, 36);
+    ctx.fillStyle = '#f43f5e'; ctx.fillRect(slState.rightD * 42 - 18, -44, 36, 36);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(slState.leftW + 'kg', -slState.leftD * 42, -22);
+    ctx.fillText(slState.rightW + 'kg', slState.rightD * 42, -22);
+    ctx.restore();
+    ctx.fillStyle = Math.abs(torque) === 0 ? '#4ade80' : '#fde047'; ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(Math.abs(torque) === 0 ? '✅ 完美平衡！（动力×动力臂 = 阻力×阻力臂）' : `左侧力矩 ${slState.leftW * slState.leftD} vs 右侧力矩 ${slState.rightW * slState.rightD}`, 380, 365); ctx.textAlign = 'left';
+  } else {
+    ctx.fillStyle = '#0284c7'; ctx.fillRect(0, 330, 760, 90);
+    ctx.fillStyle = '#15803d'; ctx.beginPath(); ctx.moveTo(0, 330); ctx.lineTo(220, 240); ctx.lineTo(380, 330); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(650, 72, 26 + slState.sunHeat * 1.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e2e8f0';
+    ctx.beginPath(); ctx.arc(210, 96, 34, 0, Math.PI * 2); ctx.arc(255, 88, 40, 0, Math.PI * 2); ctx.arc(300, 98, 32, 0, Math.PI * 2); ctx.fill();
+    for (let i = 0; i < slState.sunHeat * 2; i++) {
+      const ey = 325 - ((slTick * 1.5 + i * 34) % 210);
+      ctx.fillStyle = 'rgba(186,230,253,.7)'; ctx.beginPath(); ctx.arc(460 + (i % 7) * 36, ey, 4, 0, Math.PI * 2); ctx.fill();
+      const ry = 135 + ((slTick * 2.8 + i * 28) % 190);
+      ctx.fillStyle = '#38bdf8'; ctx.fillRect(190 + (i % 6) * 24, ry, 3, 12);
+    }
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 14px sans-serif';
+    ctx.fillText('☁️ 凝结降雨', 210, 50); ctx.fillText('⬆️ 太阳蒸发水蒸气', 490, 290);
   }
   requestAnimationFrame(slLoop);
 })();

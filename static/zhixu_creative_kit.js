@@ -197,6 +197,7 @@ window.ZXCreative = (function () {
   function reward(moduleId, points, label) {
     sfx('win');
     fireworks();
+    markDailyTask(moduleId);
     fetch('/api/zhixu/quiet-book/reward', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ points: points || 5, book_id: moduleId || 'creative' })
@@ -206,6 +207,82 @@ window.ZXCreative = (function () {
     }).catch(function () {
       toast('🎉 ' + (label || '太棒啦！') + ' 获得 +' + (points || 5) + ' 成就积分！');
     });
+  }
+
+  // ===== 跨模块联动：每日创意三选一任务 + 统一创意博物馆 =====
+  function todayKey() {
+    var d = new Date();
+    return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+  }
+  function getDailyState() {
+    try {
+      var st = JSON.parse(localStorage.getItem('zx_creative_daily_v1') || '{}');
+      if (st && st.day === todayKey()) return st;
+    } catch (_) {}
+    return { day: todayKey(), mods: [], bonusClaimed: false };
+  }
+  function markDailyTask(mod) {
+    if (!mod) return;
+    var st = getDailyState();
+    var norm = String(mod).split('_')[0];
+    if (st.mods.indexOf(norm) === -1) {
+      st.mods.push(norm);
+      if (st.mods.length >= 3 && !st.bonusClaimed) {
+        st.bonusClaimed = true;
+        setTimeout(function () {
+          toast('🏆 今日创意三选一任务全部达成！额外获赠 +15 智学积分 & 神秘装扮！');
+          fireworks();
+        }, 1400);
+      }
+      try { localStorage.setItem('zx_creative_daily_v1', JSON.stringify(st)); } catch (_) {}
+      var b = document.getElementById('zxDailyTaskBtn');
+      if (b) b.textContent = '🎯 今日任务 ' + Math.min(3, st.mods.length) + '/3';
+    }
+  }
+  function saveMuseumWork(moduleName, title, dataUrl) {
+    try {
+      var list = JSON.parse(localStorage.getItem('zx_creative_museum_v1') || '[]');
+      if (!Array.isArray(list)) list = [];
+      list.unshift({
+        id: 'mw_' + Date.now(),
+        mod: moduleName || '创意作品',
+        title: title || '我的作品',
+        img: dataUrl || '',
+        time: new Date().toLocaleString()
+      });
+      if (list.length > 24) list = list.slice(0, 24);
+      localStorage.setItem('zx_creative_museum_v1', JSON.stringify(list));
+      var mb = document.getElementById('zxMuseumBtn');
+      if (mb) mb.textContent = '🏛 博物馆 (' + list.length + ')';
+    } catch (_) {}
+  }
+  function openMuseumModal() {
+    var m = document.getElementById('zxMuseumModal');
+    if (!m) {
+      m = document.createElement('div');
+      m.id = 'zxMuseumModal';
+      m.style.cssText = 'position:fixed;inset:0;z-index:2700;background:rgba(15,23,42,.66);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px';
+      m.onclick = function (e) { if (e.target === m) m.style.display = 'none'; };
+      document.body.appendChild(m);
+    }
+    var list = [];
+    try { list = JSON.parse(localStorage.getItem('zx_creative_museum_v1') || '[]') || []; } catch (_) {}
+    var st = getDailyState();
+    var cards = list.length ? list.map(function (it) {
+      return '<div style="background:#fff;border:1.5px solid #f1e8dc;border-radius:18px;overflow:hidden;box-shadow:0 6px 16px rgba(15,23,42,.08)">' +
+        (it.img ? '<img src="' + it.img + '" style="width:100%;height:140px;object-fit:contain;background:#fffdf9;display:block">' : '<div style="height:120px;display:flex;align-items:center;justify-content:center;font-size:40px;background:#fdf2f8">🎨</div>') +
+        '<div style="padding:10px 12px"><div style="font-size:12.5px;font-weight:900;color:#1e293b">' + it.title + '</div>' +
+        '<div style="font-size:10.5px;color:#64748b;margin-top:2px">' + it.mod + ' · ' + it.time + '</div>' +
+        (it.img ? '<a href="' + it.img + '" download="' + it.title + '.png" style="display:inline-block;margin-top:6px;font-size:11px;font-weight:800;color:#db2777;text-decoration:none">⬇ 下载高清原图</a>' : '') +
+        '</div></div>';
+    }).join('') : '<div style="grid-column:1/-1;text-align:center;padding:34px 12px;color:#64748b;font-weight:700">🌟 博物馆还是空的哦～ 快去拼豆、做咕卡、拍安静书作品，导出时会自动收藏到这里！</div>';
+    m.innerHTML = '<div style="background:#fffdf9;border-radius:26px;max-width:820px;width:100%;max-height:86vh;overflow-y:auto;padding:22px 24px;box-shadow:0 28px 64px rgba(0,0,0,.35)">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">' +
+      '<div><h4 style="margin:0;font-weight:900;color:#1e293b">🏛 我的小小创作者博物馆</h4>' +
+      '<div style="font-size:12px;color:#64748b;margin-top:3px">今日创意三选一任务进度：<strong>' + Math.min(3, st.mods.length) + ' / 3</strong>（在任意 3 个创意模块完成创作即领 +15 额外积分！）</div></div>' +
+      '<button type="button" onclick="document.getElementById(\'zxMuseumModal\').style.display=\'none\'" style="border:1px solid #cbd5e1;background:#fff;border-radius:999px;padding:6px 16px;font-weight:800;cursor:pointer">关闭</button></div>' +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px;margin-top:16px">' + cards + '</div></div>';
+    m.style.display = 'flex';
   }
 
   function speak(text, lang) {
@@ -235,12 +312,17 @@ window.ZXCreative = (function () {
     var bar = document.createElement('div');
     bar.id = 'zxCreativeQuickBar';
     bar.style.cssText = 'max-width:1320px;margin:0 auto 12px;display:flex;align-items:center;gap:7px;overflow-x:auto;padding:4px 2px';
+    var st = getDailyState();
+    var mCnt = 0;
+    try { mCnt = (JSON.parse(localStorage.getItem('zx_creative_museum_v1') || '[]') || []).length; } catch (_) {}
     bar.innerHTML = items.map(function (it) {
       var act = p.indexOf(it.url) === 0;
       return '<a href="' + it.url + '" style="flex:0 0 auto;text-decoration:none;border-radius:999px;padding:6px 14px;font-size:12px;font-weight:800;' +
         (act ? 'background:linear-gradient(135deg,#ec4899,#8b5cf6);color:#fff;box-shadow:0 5px 14px rgba(236,72,153,.26)' : 'background:#fff;color:#475569;border:1px solid #e2e8f0') + '">' + it.lbl + '</a>';
     }).join('') +
-    '<button type="button" id="zxCreativeMuteBtn" onclick="ZXCreative.toggleMute()" style="margin-left:auto;flex:0 0 auto;border-radius:999px;padding:6px 13px;font-size:12px;font-weight:800;background:#fff;color:#334155;border:1px solid #e2e8f0;cursor:pointer">' +
+    '<button type="button" id="zxDailyTaskBtn" onclick="ZXCreative.openMuseumModal()" style="margin-left:auto;flex:0 0 auto;border-radius:999px;padding:6px 12px;font-size:11.5px;font-weight:800;background:#fffbeb;color:#b45309;border:1px solid #fde68a;cursor:pointer">🎯 今日任务 ' + Math.min(3, st.mods.length) + '/3</button>' +
+    '<button type="button" id="zxMuseumBtn" onclick="ZXCreative.openMuseumModal()" style="flex:0 0 auto;border-radius:999px;padding:6px 12px;font-size:11.5px;font-weight:800;background:#fdf2f8;color:#be185d;border:1px solid #fbcfe8;cursor:pointer">🏛 博物馆 (' + mCnt + ')</button>' +
+    '<button type="button" id="zxCreativeMuteBtn" onclick="ZXCreative.toggleMute()" style="flex:0 0 auto;border-radius:999px;padding:6px 12px;font-size:11.5px;font-weight:800;background:#fff;color:#334155;border:1px solid #e2e8f0;cursor:pointer">' +
     (muted ? '🔇 音效：关' : '🔊 音效：开') + '</button>';
     var host = document.querySelector('.bb-shell,.pb-shell,.gk-shell,.sl-shell,.sb-shell,.dt-shell');
     if (host && host.firstChild) host.insertBefore(bar, host.firstChild);
@@ -248,5 +330,5 @@ window.ZXCreative = (function () {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountCreativeSwitcher);
   else mountCreativeSwitcher();
 
-  return { sfx: sfx, fireworks: fireworks, toast: toast, reward: reward, speak: speak, isMuted: isMuted, toggleMute: toggleMute };
+  return { sfx: sfx, fireworks: fireworks, toast: toast, reward: reward, speak: speak, isMuted: isMuted, toggleMute: toggleMute, saveMuseumWork: saveMuseumWork, openMuseumModal: openMuseumModal };
 })();
