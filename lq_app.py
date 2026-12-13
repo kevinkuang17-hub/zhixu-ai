@@ -20408,6 +20408,73 @@ def zhixu_quiet_book_generate():
     return jsonify({'ok': True, 'book': generated})
 
 
+@app.route('/api/zhixu/quiet-book/gallery', methods=['GET', 'POST'])
+def zhixu_quiet_book_gallery():
+    """家庭/班级 3D 安静书作品画廊（发布 DIY 作品、浏览展示与点赞送星）。"""
+    gkey = 'zhixu_quiet_book_gallery_v1'
+    try:
+        items = json.loads(get_setting(gkey, '[]') or '[]')
+        if not isinstance(items, list):
+            items = []
+    except Exception:
+        items = []
+    if request.method == 'GET':
+        return jsonify({'ok': True, 'items': items[:48]})
+    d = request.get_json(silent=True) or {}
+    action = str(d.get('action') or 'publish').strip()
+    if action == 'like':
+        wid = str(d.get('id') or '').strip()
+        for it in items:
+            if it.get('id') == wid:
+                it['likes'] = int(it.get('likes') or 0) + 1
+                set_setting(gkey, json.dumps(items[:48], ensure_ascii=False))
+                return jsonify({'ok': True, 'likes': it['likes']})
+        return jsonify({'ok': False, 'error': '作品不存在'}), 404
+    title = str(d.get('title') or '').strip()[:60]
+    page_title = str(d.get('page_title') or '').strip()[:60]
+    thumb = str(d.get('thumb') or '').strip()
+    if thumb and len(thumb) > 220000:
+        thumb = ''
+    author = (getattr(current_user, 'display_name', '') or getattr(current_user, 'username', '') or '小小创作者') if current_user.is_authenticated else '小小创作者'
+    entry = {
+        'id': 'qb_art_' + str(int(time.time() * 1000))[-9:],
+        'title': title or '3D 立体安静书作品',
+        'page_title': page_title,
+        'author': str(d.get('author') or author)[:24],
+        'emoji': str(d.get('emoji') or '🎨')[:6],
+        'thumb': thumb,
+        'bg_img': str(d.get('bg_img') or '')[:120],
+        'likes': 1,
+        'created_at': datetime.now().strftime('%m-%d %H:%M'),
+    }
+    items.insert(0, entry)
+    set_setting(gkey, json.dumps(items[:48], ensure_ascii=False))
+    return jsonify({'ok': True, 'item': entry})
+
+
+@app.route('/api/zhixu/quiet-book/reward', methods=['POST'])
+def zhixu_quiet_book_reward():
+    """安静书通关联动智学中心积分与 AI 萌宠零食玩具奖励。"""
+    import random
+    d = request.get_json(silent=True) or {}
+    pts = max(1, min(20, int(d.get('points') or 5)))
+    toys = [
+        '🍓 草莓布丁零食', '🦴 黄金磨牙骨', '🧶 彩虹毛线球',
+        '🍊 卡皮巴拉小橘子', '🎀 星光蝴蝶结', '🏆 创意小星星'
+    ]
+    reward_toy = random.choice(toys)
+    total_pts = pts
+    if current_user.is_authenticated:
+        rkey = f'zhixu_qb_points:{current_user.id}'
+        try:
+            cur = int(get_setting(rkey, '0') or 0)
+        except Exception:
+            cur = 0
+        total_pts = cur + pts
+        set_setting(rkey, str(total_pts))
+    return jsonify({'ok': True, 'added': pts, 'total_points': total_pts, 'pet_reward': reward_toy})
+
+
 @app.route('/zhixu/ai-apps')
 @login_required
 def zhixu_ai_apps_plaza():
