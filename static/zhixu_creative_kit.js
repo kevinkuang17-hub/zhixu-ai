@@ -87,5 +87,32 @@ window.ZXCreative = (function () {
     } catch (_) {}
   }
 
+  // 自动挂载「✨ 7大创意乐园极速直通车」悬浮胶囊条，任意模块 1 秒无缝互跳
+  function mountCreativeSwitcher() {
+    if (document.getElementById('zxCreativeQuickBar')) return;
+    var items = [
+      { url: '/zhixu/quiet-book', lbl: '📚 安静书' },
+      { url: '/zhixu/beatbox', lbl: '🎵 节奏盒子' },
+      { url: '/zhixu/perler-beads', lbl: '🧩 3D拼豆' },
+      { url: '/zhixu/guka-squishy', lbl: '🍡 咕卡捏捏' },
+      { url: '/zhixu/science-lab', lbl: '🧪 科学实验' },
+      { url: '/zhixu/story-book', lbl: '📖 魔法绘本' },
+      { url: '/zhixu/dream-town', lbl: '🏪 梦想小镇' }
+    ];
+    var p = location.pathname || '';
+    var bar = document.createElement('div');
+    bar.id = 'zxCreativeQuickBar';
+    bar.style.cssText = 'max-width:1320px;margin:0 auto 12px;display:flex;gap:7px;overflow-x:auto;padding:4px 2px';
+    bar.innerHTML = items.map(function (it) {
+      var act = p.indexOf(it.url) === 0;
+      return '<a href="' + it.url + '" style="flex:0 0 auto;text-decoration:none;border-radius:999px;padding:6px 14px;font-size:12px;font-weight:800;' +
+        (act ? 'background:linear-gradient(135deg,#ec4899,#8b5cf6);color:#fff;box-shadow:0 5px 14px rgba(236,72,153,.26)' : 'background:#fff;color:#475569;border:1px solid #e2e8f0') + '">' + it.lbl + '</a>';
+    }).join('');
+    var host = document.querySelector('.bb-shell,.pb-shell,.gk-shell,.sl-shell,.sb-shell,.dt-shell');
+    if (host && host.firstChild) host.insertBefore(bar, host.firstChild);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountCreativeSwitcher);
+  else mountCreativeSwitcher();
+
   return { sfx: sfx, fireworks: fireworks, toast: toast, reward: reward, speak: speak };
 })();

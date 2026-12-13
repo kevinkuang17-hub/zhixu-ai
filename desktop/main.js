@@ -2141,9 +2141,9 @@ ${reasonSafe ? `<div style="background:#fef2f2;border-bottom:1.5px solid #fca5a5
           </button>
           <button type="button" ${remotePolicy.allow_pets ? '' : 'disabled'} onclick="window.__openAuthorizedApp('quiet_book')" style="margin:0;padding:16px 12px;border-radius:16px;background:${remotePolicy.allow_pets ? 'linear-gradient(180deg,#fdf2f8,#fce7f3)' : '#f8fafc'};color:${remotePolicy.allow_pets ? '#9d174d' : '#94a3b8'};border:1.5px solid ${remotePolicy.allow_pets ? '#f9a8d4' : '#e2e8f0'};display:flex;flex-direction:column;align-items:center;gap:6px">
             <div style="font-size:32px">📚</div>
-            <div style="font-size:14.5px;font-weight:900">3D 立体安静书</div>
-            <div style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;background:${remotePolicy.allow_pets ? 'rgba(236,72,153,.15)' : '#e2e8f0'}">${remotePolicy.allow_pets ? ('50套精装 · 限时 ' + remotePolicy.pet_time_limit_min + ' 分') : '🔒 家长未授权'}</div>
-            <div style="font-size:11.5px;font-weight:800;margin-top:4px;padding:5px 16px;border-radius:999px;background:${remotePolicy.allow_pets ? '#db2777' : '#cbd5e1'};color:#fff">${remotePolicy.allow_pets ? '翻开绘本 →' : '未开放'}</div>
+            <div style="font-size:14.5px;font-weight:900">安静书与创意乐园</div>
+            <div style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;background:${remotePolicy.allow_pets ? 'rgba(236,72,153,.15)' : '#e2e8f0'}">${remotePolicy.allow_pets ? ('7大创意模块 · 限时 ' + remotePolicy.pet_time_limit_min + ' 分') : '🔒 家长未授权'}</div>
+            <div style="font-size:11.5px;font-weight:800;margin-top:4px;padding:5px 16px;border-radius:999px;background:${remotePolicy.allow_pets ? '#db2777' : '#cbd5e1'};color:#fff">${remotePolicy.allow_pets ? '进入乐园 →' : '未开放'}</div>
           </button>
           <button type="button" ${remotePolicy.allow_ai_apps ? '' : 'disabled'} onclick="window.__openAuthorizedApp('ai_apps')" style="margin:0;padding:16px 12px;border-radius:16px;background:${remotePolicy.allow_ai_apps ? 'linear-gradient(180deg,#eff6ff,#dbeafe)' : '#f8fafc'};color:${remotePolicy.allow_ai_apps ? '#1e40af' : '#94a3b8'};border:1.5px solid ${remotePolicy.allow_ai_apps ? '#93c5fd' : '#e2e8f0'};display:flex;flex-direction:column;align-items:center;gap:6px">
             <div style="font-size:32px">🚀</div>
