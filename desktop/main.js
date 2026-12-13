@@ -816,10 +816,9 @@ button{border:0;border-radius:999px;background:#2563eb;color:#fff;padding:10px 2
       win.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(offlineHtml));
     }
   });
-  // On paired child computers, closing main window hides to System Tray to keep video-guard & remote control alive 24/7
+  // 前台窗口点 X 关闭时始终最小化隐藏到后台常驻运行，确保远程管控、心跳过滤与防沉迷 24 小时持续在线不掉线！
   win.on('close', (e) => {
-    const lockCfg = (readConfig().lockQuiz) || {};
-    if (!appIsQuitting && lockCfg.deviceKey && tray) {
+    if (!appIsQuitting) {
       e.preventDefault();
       win.hide();
     }
@@ -832,16 +831,26 @@ function createSystemTray(baseUrl) {
   if (tray || !fs.existsSync(WINDOW_ICON)) return;
   try {
     tray = new Tray(WINDOW_ICON);
-    tray.setToolTip(`${PRODUCT_NAME} V${PRODUCT_VERSION} · 智能学习与守护运行中`);
+    tray.setToolTip(`${PRODUCT_NAME} V${PRODUCT_VERSION} · 后台守护运行中（关闭窗口不离线）`);
     const menu = Menu.buildFromTemplate([
-      { label: `🏠 打开 ${PRODUCT_NAME}`, click: () => { if (win && !win.isDestroyed()) { win.show(); win.focus(); } } },
+      { label: `🏠 打开 ${PRODUCT_NAME}`, click: () => { if (win && !win.isDestroyed()) { win.show(); win.focus(); } else { openApplication().catch(() => {}); } } },
       { label: '🔒 立即进入学习锁屏', click: () => createLockScreenWindow() },
       { label: '⌨ 呼出触屏软键盘', click: () => openTouchKeyboard() },
       { label: '🔄 检查并同步更新', click: () => triggerManualUpdateCheck() },
       { type: 'separator' },
       {
-        label: '🚪 退出客户端',
+        label: '🚪 退出客户端（需家长授权）',
         click: () => {
+          const lcfg = (readConfig().lockQuiz) || {};
+          if (lcfg.deviceKey) {
+            dialog.showMessageBox(win || undefined, {
+              type: 'info',
+              title: '守护运行中',
+              message: '本机已绑定家长守护，禁止直接退出后台服务',
+              detail: '前台窗口可随时关闭，后台将持续保持在线守护。如需彻底退出或解绑，请家长在「电脑绑定与远程管控」页面解绑本机，或在锁屏通过隐形入口验证退出。'
+            }).catch(() => {});
+            return;
+          }
           appIsQuitting = true;
           setLockGuardianState(false);
           app.quit();
@@ -2879,8 +2888,8 @@ window.__zxManMic=(idx, btn)=>{
   btn.textContent='🎙 聆听中…';
   rec.onresult=(ev)=>{
     const sp=String((ev.results&&ev.results[0]&&ev.results[0][0]&&ev.results[0][0].transcript)||'').trim();
-    const tw=ZX_MAN_SENTENCES[idx].en.toLowerCase().replace(/[^a-z0-9\s]/g,'').split(/\s+/).filter(Boolean);
-    const sw=sp.toLowerCase().replace(/[^a-z0-9\s]/g,'').split(/\s+/).filter(Boolean);
+    const tw=ZX_MAN_SENTENCES[idx].en.toLowerCase().replace(/[^a-z0-9\\s]/g,'').split(/\\s+/).filter(Boolean);
+    const sw=sp.toLowerCase().replace(/[^a-z0-9\\s]/g,'').split(/\\s+/).filter(Boolean);
     let hit=0; tw.forEach(w=>{ if(sw.includes(w)) hit++; });
     const pct=tw.length?Math.round(hit/tw.length*100):0;
     if(pct>=70){ playQuizSfx('correct'); res.style.color='#15803d'; res.textContent='🌟🌟🌟 太棒啦！「'+sp+'」匹配度 '+pct+'%！'; }
@@ -2943,7 +2952,7 @@ async function refreshStreakAndTasks(){
       listEl.innerHTML=(d.tasks||[]).map(t=>
         '<div style="background:'+(t.done?'#f0fdf4':'#fff')+';border:1.5px solid '+(t.done?'#86efac':'#e2e8f0')+';border-radius:14px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">'
         +'<div style="font-size:14px;font-weight:800;color:#0f172a">'+(t.done?'✅ ':'⬜ ')+String(t.title||'').replace(/</g,'&lt;')+(t.done?'<div style="font-size:11.5px;color:#15803d;margin-top:2px">已完成（'+(t.done_at||'')+'）</div>':'')+'</div>'
-        +(t.done?'<span style="font-size:12px;font-weight:800;color:#15803d">已打卡</span>':('<div style="display:flex;gap:6px"><button type="button" onclick="window.__completeTask(\''+t.id+'\',true)" style="width:auto;margin:0;padding:6px 12px;border-radius:999px;background:#2563eb;color:#fff;font-size:12px">📸 拍照完成</button><button type="button" onclick="window.__completeTask(\''+t.id+'\',false)" style="width:auto;margin:0;padding:6px 12px;border-radius:999px;background:#10b981;color:#fff;font-size:12px">✅ 勾选完成</button></div>'))
+        +(t.done?'<span style="font-size:12px;font-weight:800;color:#15803d">已打卡</span>':('<div style="display:flex;gap:6px"><button type="button" onclick="window.__completeTask(\\''+t.id+'\\',true)" style="width:auto;margin:0;padding:6px 12px;border-radius:999px;background:#2563eb;color:#fff;font-size:12px">📸 拍照完成</button><button type="button" onclick="window.__completeTask(\\''+t.id+'\\',false)" style="width:auto;margin:0;padding:6px 12px;border-radius:999px;background:#10b981;color:#fff;font-size:12px">✅ 勾选完成</button></div>'))
         +'</div>'
       ).join('') || '<div style="text-align:center;color:#64748b;padding:24px">今天没有布置额外作业～</div>';
     }
@@ -3751,6 +3760,8 @@ app.on('will-quit', () => {
   if (!isInstallingUpdate) setWindowsTaskbarHidden(false);
 });
 app.on('window-all-closed', () => {
+  const lcfg = (readConfig().lockQuiz) || {};
+  if (!appIsQuitting && lcfg.deviceKey) return;
   if (!isInstallingUpdate) setWindowsTaskbarHidden(false);
   if (process.platform !== 'darwin') app.quit();
 });
