@@ -1,631 +1,364 @@
 {% extends "base.html" %}
-{% block title %}3D 互动立体安静书 · 大厂精装绘本馆 · {{ brand }}{% endblock %}
+{% block title %}3D 互动立体安静书馆 · 50套全学段精装版 · {{ brand }}{% endblock %}
 {% block page_title %}📚 3D 互动立体安静书馆{% endblock %}
 {% block content %}
 <style>
 :root{
-  --qb-cream:#fffaf2; --qb-ink:#1e293b; --qb-muted:#64748b;
-  --qb-pink:#ec4899; --qb-purple:#8b5cf6; --qb-amber:#f59e0b; --qb-teal:#14b8a6;
+  --qb-bg:#faf6ef; --qb-surface:#ffffff; --qb-ink:#1c1917; --qb-muted:#78716c;
+  --qb-border:#ebe3d5; --qb-gold:#c28538; --qb-rose:#be185d; --qb-indigo:#3730a3;
 }
-.qb-app{max-width:1360px;margin:0 auto;padding:2px 0 36px;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
-.qb-app.is-full{position:fixed;inset:0;z-index:2050;max-width:none;background:linear-gradient(180deg,#fff9f0,#fdf2f8 60%,#eef2ff);padding:12px 22px;overflow-y:auto}
+.qb-app{max-width:1380px;margin:0 auto;padding:6px 4px 48px;color:var(--qb-ink);font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif}
+.qb-app.is-full{position:fixed;inset:0;z-index:2050;max-width:none;background:radial-gradient(circle at 20% 10%,#fffaf2,#f3ebe0 70%);padding:14px 24px;overflow-y:auto}
 
-/* ===== 顶部大厂圆润胶囊导航 ===== */
-.qb-nav{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:rgba(255,255,255,.92);backdrop-filter:blur(12px);border:2px solid #f1e8dc;border-radius:24px;padding:10px 18px;box-shadow:0 10px 28px rgba(15,23,42,.06);margin-bottom:16px}
-.qb-brand-pill{display:flex;align-items:center;gap:10px}
-.qb-logo-badge{width:42px;height:42px;border-radius:15px;background:linear-gradient(135deg,#ff6b9d,#8b5cf6);color:#fff;font-size:22px;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 16px rgba(236,72,153,.32)}
-.qb-nav-stat{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.qb-pill-chip{border:2px solid #f1e8dc;background:#fff;color:#1e293b;border-radius:999px;padding:6px 14px;font-size:12.5px;font-weight:900;cursor:pointer;display:inline-flex;align-items:center;gap:5px;transition:all .16s;box-shadow:0 3px 0 #ede5d8}
-.qb-pill-chip:hover{transform:translateY(-2px);border-color:#ec4899}
-.qb-pill-chip.gold{background:linear-gradient(135deg,#fffbeb,#fef3c7);border-color:#fcd34d;color:#b45309}
-.qb-pill-chip.pink{background:linear-gradient(135deg,#ec4899,#8b5cf6);border-color:transparent;color:#fff;box-shadow:0 5px 14px rgba(236,72,153,.28)}
+/* ===== 顶部高奢极简导航条 ===== */
+.qb-header{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;background:rgba(255,255,255,.86);backdrop-filter:blur(16px);border:1px solid var(--qb-border);border-radius:26px;padding:12px 20px;box-shadow:0 8px 30px rgba(28,25,23,.045);margin-bottom:20px}
+.qb-logo-wrap{display:flex;align-items:center;gap:12px}
+.qb-logo-mark{width:44px;height:44px;border-radius:16px;background:linear-gradient(145deg,#292524,#44403c);color:#fde68a;font-size:22px;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 18px rgba(28,25,23,.18)}
+.qb-logo-title{font-size:18px;font-weight:900;letter-spacing:-.2px;color:#1c1917;display:flex;align-items:center;gap:8px}
+.qb-ed-tag{font-size:10.5px;font-weight:800;padding:2px 9px;border-radius:999px;background:#fef3c7;color:#92400e;border:1px solid #fde68a}
+.qb-logo-sub{font-size:12px;color:var(--qb-muted);font-weight:600;margin-top:2px}
+.qb-header-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.qb-btn-soft{border:1px solid var(--qb-border);background:#fff;color:#1c1917;border-radius:999px;padding:7px 15px;font-size:12.5px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:all .18s;box-shadow:0 2px 6px rgba(28,25,23,.04)}
+.qb-btn-soft:hover{transform:translateY(-1px);border-color:#d6c7b2;box-shadow:0 6px 14px rgba(28,25,23,.08)}
+.qb-btn-gold{border:0;background:linear-gradient(135deg,#1c1917,#3f3a36);color:#fef3c7;border-radius:999px;padding:8px 17px;font-size:12.5px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:6px;box-shadow:0 6px 16px rgba(28,25,23,.2);transition:all .18s}
+.qb-btn-gold:hover{transform:translateY(-2px);background:linear-gradient(135deg,#292524,#57534e)}
 
-/* ===== 视图 A：大厂精装绘本馆书城大厅 ===== */
-.qb-hero-grid{display:grid;grid-template-columns:1.55fr 1fr;gap:16px;margin-bottom:18px}
-@media(max-width:960px){.qb-hero-grid{grid-template-columns:1fr}}
-.qb-hero-main{position:relative;border-radius:28px;overflow:hidden;min-height:230px;display:flex;align-items:flex-end;padding:22px 24px;color:#fff;box-shadow:0 18px 38px rgba(15,23,42,.15);border:3px solid #fff;background-size:cover;background-position:center;cursor:pointer;transition:transform .22s}
-.qb-hero-main:hover{transform:translateY(-3px)}
-.qb-hero-main::after{content:"";position:absolute;inset:0;background:linear-gradient(95deg,rgba(15,23,42,.82) 0%,rgba(15,23,42,.48) 56%,rgba(15,23,42,.12) 100%)}
-.qb-hero-content{position:relative;z-index:2;max-width:540px}
-.qb-jelly-btn{border:0;border-radius:999px;padding:10px 22px;font-size:14px;font-weight:900;color:#fff;background:linear-gradient(135deg,#ff5e9c,#f59e0b);box-shadow:0 6px 0 #c2410c,0 12px 24px rgba(236,72,153,.35);cursor:pointer;transition:all .15s}
-.qb-jelly-btn:hover{transform:translateY(-2px)}
-.qb-jelly-btn:active{transform:translateY(3px);box-shadow:0 2px 0 #c2410c}
+/* ===== 编辑精选画廊 Hero ===== */
+.qb-hero{display:grid;grid-template-columns:1.6fr 1fr;gap:18px;margin-bottom:26px}
+@media(max-width:980px){.qb-hero{grid-template-columns:1fr}}
+.qb-hero-card{position:relative;border-radius:30px;overflow:hidden;min-height:256px;padding:26px 30px;display:flex;align-items:flex-end;justify-content:space-between;gap:20px;color:#fff;background-size:cover;background-position:center;border:1px solid rgba(255,255,255,.6);box-shadow:0 22px 46px rgba(28,25,23,.14);cursor:pointer;transition:transform .28s cubic-bezier(.22,.9,.32,1)}
+.qb-hero-card:hover{transform:translateY(-4px)}
+.qb-hero-card::before{content:"";position:absolute;inset:0;background:linear-gradient(96deg,rgba(24,20,18,.86) 0%,rgba(24,20,18,.52) 55%,rgba(24,20,18,.14) 100%)}
+.qb-hero-copy{position:relative;z-index:2;max-width:520px}
+.qb-hero-kicker{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:800;padding:4px 12px;border-radius:999px;background:rgba(255,255,255,.16);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.26);color:#fef3c7;margin-bottom:10px}
+.qb-hero-title{font-size:28px;font-weight:900;letter-spacing:-.4px;margin:0 0 8px;line-height:1.18}
+.qb-hero-desc{font-size:13.5px;color:rgba(255,255,255,.88);margin:0 0 18px;line-height:1.55}
+.qb-hero-cta{border:0;border-radius:999px;padding:11px 24px;font-size:13.5px;font-weight:900;color:#1c1917;background:linear-gradient(135deg,#fef3c7,#f59e0b);box-shadow:0 10px 24px rgba(245,158,11,.35);cursor:pointer;transition:all .18s}
+.qb-hero-cta:hover{transform:scale(1.03)}
 
-.qb-hero-side{display:grid;grid-template-rows:1fr 1fr;gap:12px}
-.qb-side-card{border-radius:24px;padding:15px 18px;border:2px solid #fff;box-shadow:0 10px 24px rgba(15,23,42,.06);display:flex;flex-direction:column;justify-content:center}
-.qb-side-card.blind{background:linear-gradient(135deg,#fffbeb,#fce7f3);border-color:#fde68a}
-.qb-side-card.ai{background:linear-gradient(135deg,#f5f3ff,#e0f2fe);border-color:#ddd6fe}
+.qb-hero-stack{display:grid;grid-template-rows:1fr 1fr;gap:14px}
+.qb-panel-luxe{border-radius:26px;padding:18px 20px;border:1px solid var(--qb-border);background:var(--qb-surface);box-shadow:0 10px 26px rgba(28,25,23,.05);display:flex;flex-direction:column;justify-content:center}
+.qb-panel-luxe.blind{background:linear-gradient(135deg,#fffdf8,#fef3e2 65%,#fce7f3);border-color:#f3dfc1}
+.qb-panel-luxe.ai{background:linear-gradient(135deg,#ffffff,#f5f3ff 65%,#eef2ff);border-color:#e2dcf7}
 
-/* 双层大厂筛选条（适龄 + 主题馆） */
-.qb-filter-wrap{background:#fff;border:2px solid #f1e8dc;border-radius:22px;padding:12px 16px;margin-bottom:16px;display:flex;flex-direction:column;gap:10px}
-.qb-filter-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.qb-tab-btn{border:1.5px solid #e2e8f0;background:#f8fafc;color:#334155;border-radius:999px;padding:6px 14px;font-size:12.5px;font-weight:800;cursor:pointer;transition:all .15s}
-.qb-tab-btn.active{background:linear-gradient(135deg,#ec4899,#8b5cf6);color:#fff;border-color:transparent;box-shadow:0 5px 14px rgba(236,72,153,.24)}
-.qb-age-btn{border:1.5px solid #e2e8f0;background:#fff;color:#475569;border-radius:999px;padding:4px 12px;font-size:11.5px;font-weight:800;cursor:pointer}
-.qb-age-btn.active{background:#0f172a;color:#fff;border-color:#0f172a}
+/* ===== 本周顶流爆款横滑画廊 ===== */
+.qb-sec-head{display:flex;justify-content:space-between;align-items:baseline;margin:6px 2px 12px}
+.qb-sec-title{font-size:18px;font-weight:900;color:#1c1917;letter-spacing:-.2px}
+.qb-sec-sub{font-size:12.5px;color:var(--qb-muted);font-weight:600}
+.qb-featured-row{display:flex;gap:16px;overflow-x:auto;padding:4px 2px 16px;margin-bottom:14px;scroll-snap-type:x proximity}
+.qb-feat-card{flex:0 0 278px;scroll-snap-align:start;position:relative;border-radius:24px;overflow:hidden;background:#fff;border:1px solid var(--qb-border);box-shadow:0 12px 26px rgba(28,25,23,.07);cursor:pointer;transition:all .24s cubic-bezier(.22,.9,.32,1)}
+.qb-feat-card:hover{transform:translateY(-6px);box-shadow:0 22px 38px rgba(28,25,23,.13)}
+.qb-feat-img{position:relative;height:158px;background-size:cover;background-position:center}
+.qb-feat-img::before{content:"";position:absolute;left:0;top:0;bottom:0;width:16px;background:linear-gradient(90deg,rgba(0,0,0,.38),rgba(255,255,255,.32) 48%,transparent)}
+.qb-feat-meta{padding:12px 15px 14px}
 
-/* 3D 精装立体书封面书架网格 */
-.qb-book-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
-@media(max-width:1180px){.qb-book-grid{grid-template-columns:repeat(3,1fr)}}
+/* ===== 筛选与搜索高级胶囊栏 ===== */
+.qb-filter-card{background:rgba(255,255,255,.92);border:1px solid var(--qb-border);border-radius:24px;padding:14px 18px;margin-bottom:18px;box-shadow:0 6px 20px rgba(28,25,23,.04);display:flex;flex-direction:column;gap:11px}
+.qb-filter-row{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.qb-cat-pill{border:1px solid #e7e0d4;background:#faf8f4;color:#44403c;border-radius:999px;padding:6px 14px;font-size:12.5px;font-weight:800;cursor:pointer;transition:all .16s}
+.qb-cat-pill:hover{border-color:#a8a29e;background:#fff}
+.qb-cat-pill.active{background:#1c1917;color:#fef3c7;border-color:#1c1917;box-shadow:0 5px 14px rgba(28,25,23,.18)}
+.qb-grade-pill{border:1px solid #e7e0d4;background:#fff;color:#57534e;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:800;cursor:pointer;transition:all .15s}
+.qb-grade-pill.active{background:#fef3c7;color:#92400e;border-color:#f59e0b}
+.qb-search-input{border:1px solid #e7e0d4;background:#faf8f4;border-radius:999px;padding:6px 14px;font-size:12.5px;width:230px;outline:none;transition:all .16s}
+.qb-search-input:focus{background:#fff;border-color:#1c1917;box-shadow:0 0 0 3px rgba(28,25,23,.07)}
+
+/* ===== 50套全馆精装立体书画廊网格 ===== */
+.qb-book-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:20px}
+@media(max-width:1200px){.qb-book-grid{grid-template-columns:repeat(3,1fr)}}
 @media(max-width:820px){.qb-book-grid{grid-template-columns:repeat(2,1fr)}}
-@media(max-width:520px){.qb-book-grid{grid-template-columns:1fr}}
+@media(max-width:540px){.qb-book-grid{grid-template-columns:1fr}}
 
-.qb-hardcover{position:relative;background:#fff;border-radius:22px;overflow:hidden;border:2px solid #f1e8dc;box-shadow:0 12px 26px rgba(15,23,42,.08),0 5px 0 #e7dfd1;cursor:pointer;transition:all .24s cubic-bezier(.22,.9,.32,1);display:flex;flex-direction:column}
-.qb-hardcover:hover{transform:translateY(-8px) scale(1.015);border-color:#f472b6;box-shadow:0 22px 38px rgba(236,72,153,.18),0 6px 0 #f9a8d4}
+.qb-hardcover{position:relative;background:#fff;border-radius:22px;overflow:hidden;border:1px solid var(--qb-border);box-shadow:0 10px 24px rgba(28,25,23,.06),0 4px 0 #e7dfd2;cursor:pointer;transition:all .26s cubic-bezier(.22,.9,.32,1);display:flex;flex-direction:column}
+.qb-hardcover:hover{transform:translateY(-8px);border-color:#d6b98c;box-shadow:0 24px 40px rgba(28,25,23,.13),0 5px 0 #e2c799}
 .qb-hc-cover{position:relative;aspect-ratio:16/10;background-size:cover;background-position:center;overflow:hidden}
-/* 左侧 3D 实体精装书脊阴影 */
-.qb-hc-cover::before{content:"";position:absolute;left:0;top:0;bottom:0;width:16px;background:linear-gradient(90deg,rgba(15,23,42,.38),rgba(255,255,255,.32) 48%,rgba(15,23,42,.08) 72%,transparent);z-index:2}
-.qb-hc-badge{position:absolute;top:10px;left:18px;z-index:3;font-size:11px;font-weight:900;padding:3px 10px;border-radius:999px;color:#fff;box-shadow:0 4px 10px rgba(0,0,0,.22)}
-.qb-hc-age{position:absolute;top:10px;right:10px;z-index:3;font-size:10.5px;font-weight:900;padding:3px 9px;border-radius:999px;background:rgba(15,23,42,.72);color:#fff;backdrop-filter:blur(4px)}
-.qb-hc-emoji{position:absolute;right:12px;bottom:8px;z-index:3;font-size:34px;filter:drop-shadow(0 6px 10px rgba(0,0,0,.28))}
-.qb-hc-body{padding:12px 14px 14px;display:flex;flex-direction:column;gap:6px;flex:1}
-.qb-hc-title{font-size:15px;font-weight:900;color:#0f172a;line-height:1.25}
-.qb-hc-sub{font-size:11.5px;color:#64748b;font-weight:700}
-.qb-hc-tags{display:flex;gap:5px;flex-wrap:wrap;margin-top:2px}
-.qb-mini-tag{font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:999px;background:#f1f5f9;color:#475569}
-.qb-hc-prog{margin-top:auto;padding-top:6px;display:flex;align-items:center;gap:8px}
-.qb-prog-track{flex:1;height:7px;background:#f1f5f9;border-radius:999px;overflow:hidden}
-.qb-prog-fill{height:100%;background:linear-gradient(90deg,#f59e0b,#ec4899);border-radius:999px;transition:width .3s}
+/* 实体精装书脊反光 + 纸边 */
+.qb-hc-cover::before{content:"";position:absolute;left:0;top:0;bottom:0;width:18px;background:linear-gradient(90deg,rgba(15,12,10,.42),rgba(255,255,255,.35) 46%,rgba(15,12,10,.10) 70%,transparent);z-index:2}
+.qb-hc-cover::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.02) 48%,rgba(15,12,10,.34) 100%);pointer-events:none}
+.qb-hc-badge{position:absolute;top:10px;left:20px;z-index:3;font-size:10.5px;font-weight:800;padding:3px 10px;border-radius:999px;color:#fff;backdrop-filter:blur(6px);box-shadow:0 4px 10px rgba(0,0,0,.18)}
+.qb-hc-grade{position:absolute;top:10px;right:10px;z-index:3;font-size:10.5px;font-weight:800;padding:3px 9px;border-radius:999px;background:rgba(28,25,23,.72);color:#fef3c7;backdrop-filter:blur(6px)}
+.qb-hc-icon{position:absolute;right:12px;bottom:8px;z-index:3;width:44px;height:44px;border-radius:14px;background:rgba(255,255,255,.92);display:flex;align-items:center;justify-content:center;font-size:26px;box-shadow:0 6px 14px rgba(0,0,0,.22)}
+.qb-hc-body{padding:13px 15px 15px;display:flex;flex-direction:column;gap:5px;flex:1}
+.qb-hc-title{font-size:15px;font-weight:900;color:#1c1917;line-height:1.28}
+.qb-hc-sub{font-size:11.5px;color:#78716c;font-weight:600}
+.qb-hc-prog{margin-top:auto;padding-top:8px;display:flex;align-items:center;gap:8px}
+.qb-prog-track{flex:1;height:6px;background:#f3efe8;border-radius:999px;overflow:hidden}
+.qb-prog-fill{height:100%;background:linear-gradient(90deg,#d97706,#be185d);border-radius:999px;transition:width .3s}
 
-/* ===== 视图 B：全屏沉浸式 3D 双页立体玩乐工作台 ===== */
+/* ===== 视图 B：暖木书桌沉浸式 3D 立体工作台 ===== */
 .qb-play-view{display:none}
 .qb-play-view.active{display:block}
 .qb-lobby-view.hidden{display:none}
 
-.qb-studio-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:rgba(255,255,255,.94);backdrop-filter:blur(12px);border:2px solid #f1e8dc;border-radius:22px;padding:10px 16px;margin-bottom:14px;box-shadow:0 8px 24px rgba(15,23,42,.06)}
-.qb-mode-seg{display:inline-flex;background:#f1f5f9;padding:4px;border-radius:999px;gap:4px}
-.qb-mode-chip{border:0;background:transparent;color:#475569;border-radius:999px;padding:6px 13px;font-size:12px;font-weight:900;cursor:pointer;transition:all .16s}
-.qb-mode-chip.active{background:linear-gradient(135deg,#1e293b,#334155);color:#fff;box-shadow:0 4px 10px rgba(15,23,42,.2)}
+.qb-studio-desk{background:radial-gradient(circle at 50% 35%,#3d332c,#26201c 80%);border-radius:32px;padding:16px 22px 22px;box-shadow:0 26px 60px rgba(20,16,14,.28);border:1px solid #4a3f37}
+.qb-studio-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:rgba(255,255,255,.95);backdrop-filter:blur(12px);border-radius:20px;padding:9px 16px;margin-bottom:16px;box-shadow:0 10px 26px rgba(0,0,0,.18)}
+.qb-mode-seg{display:inline-flex;background:#f3efe8;padding:4px;border-radius:999px;gap:3px}
+.qb-mode-chip{border:0;background:transparent;color:#57534e;border-radius:999px;padding:5px 13px;font-size:12px;font-weight:800;cursor:pointer;transition:all .16s}
+.qb-mode-chip.active{background:#1c1917;color:#fef3c7;box-shadow:0 4px 10px rgba(28,25,23,.22)}
 
-/* 超大 3D 立体书主舞台 */
-.qb-stage-outer{position:relative;max-width:1120px;margin:0 auto 14px;padding:0 44px}
-@media(max-width:768px){.qb-stage-outer{padding:0 12px}}
-.qb-flip-arrow{position:absolute;top:50%;transform:translateY(-50%);z-index:25;width:44px;height:68px;border:2px solid #fff;border-radius:20px;background:linear-gradient(180deg,#ffffff,#fdf2f8);color:#ec4899;font-size:26px;font-weight:900;cursor:pointer;box-shadow:0 10px 24px rgba(15,23,42,.16);transition:all .16s;display:flex;align-items:center;justify-content:center}
-.qb-flip-arrow:hover{transform:translateY(-50%) scale(1.08);background:#ec4899;color:#fff}
-.qb-flip-arrow.prev{left:-2px}
-.qb-flip-arrow.next{right:-2px}
+.qb-stage-outer{position:relative;max-width:1120px;margin:0 auto 16px;padding:0 48px}
+@media(max-width:768px){.qb-stage-outer{padding:0 8px}}
+.qb-flip-arrow{position:absolute;top:50%;transform:translateY(-50%);z-index:25;width:44px;height:68px;border:1px solid rgba(255,255,255,.35);border-radius:20px;background:rgba(255,255,255,.14);backdrop-filter:blur(8px);color:#fef3c7;font-size:26px;font-weight:900;cursor:pointer;transition:all .16s;display:flex;align-items:center;justify-content:center}
+.qb-flip-arrow:hover{transform:translateY(-50%) scale(1.08);background:#fef3c7;color:#1c1917}
+.qb-flip-arrow.prev{left:0}
+.qb-flip-arrow.next{right:0}
 
-.qb-book-scene{perspective:2000px;background:radial-gradient(circle at 50% 45%,#fffdf9,#efe6d8);border:2px solid #e6dbc8;border-radius:30px;padding:16px 26px 16px 16px;box-shadow:inset 0 0 42px rgba(180,150,110,.15),0 20px 44px rgba(15,23,42,.10)}
-.qb-book{position:relative;width:100%;aspect-ratio:16/9.4;min-height:420px;transform-style:preserve-3d;transition:transform .52s cubic-bezier(.22,.9,.32,1);border-radius:24px;box-shadow:0 24px 48px rgba(15,23,42,.22),0 0 0 6px #fff,0 0 0 9px #e5dccb}
-.qb-book.flipping-next{transform:rotateY(-22deg) scale(.97)}
-.qb-book.flipping-prev{transform:rotateY(22deg) scale(.97)}
+/* 精装多层纸页叠厚立体书 */
+.qb-book-scene{perspective:2200px;padding:6px 22px 10px 8px}
+.qb-book{position:relative;width:100%;aspect-ratio:16/9.2;min-height:430px;transform-style:preserve-3d;transition:transform .52s cubic-bezier(.22,.9,.32,1);border-radius:24px;
+  box-shadow:0 30px 60px rgba(0,0,0,.45), 0 0 0 6px #fffdf9, 0 6px 0 6px #ede5d8, 0 11px 0 6px #dfd4c3}
+.qb-book.flipping-next{transform:rotateY(-20deg) scale(.97)}
+.qb-book.flipping-prev{transform:rotateY(20deg) scale(.97)}
 .qb-page{position:relative;width:100%;height:100%;border-radius:24px;overflow:hidden;user-select:none;touch-action:none;background-size:cover!important;background-position:center!important;transition:filter .35s ease}
-.qb-page.night-mode{filter:brightness(.72) contrast(1.08) saturate(1.15)}
-.qb-page-veil{position:absolute;inset:0;background:radial-gradient(circle at 50% 45%,rgba(255,255,255,.03),rgba(15,23,42,.16));pointer-events:none;z-index:2}
-.qb-spine{position:absolute;top:0;bottom:0;left:50%;width:26px;transform:translateX(-50%);background:linear-gradient(90deg,rgba(15,23,42,.01),rgba(15,23,42,.16) 48%,rgba(255,255,255,.48) 52%,rgba(15,23,42,.01));pointer-events:none;z-index:4}
+.qb-page.night-mode{filter:brightness(.7) contrast(1.08) saturate(1.15)}
+.qb-page-veil{position:absolute;inset:0;background:radial-gradient(circle at 50% 45%,rgba(255,255,255,.02),rgba(15,12,10,.16));pointer-events:none;z-index:2}
+/* 中央书脊压痕 + 精装活页金属环 */
+.qb-spine{position:absolute;top:0;bottom:0;left:50%;width:28px;transform:translateX(-50%);background:linear-gradient(90deg,rgba(15,12,10,.01),rgba(15,12,10,.20) 48%,rgba(255,255,255,.50) 52%,rgba(15,12,10,.01));pointer-events:none;z-index:4}
+.qb-rings{position:absolute;top:14%;bottom:16%;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;justify-content:space-between;pointer-events:none;z-index:6}
+.qb-ring{width:28px;height:10px;border-radius:999px;background:linear-gradient(180deg,#f5f5f4,#a8a29e 55%,#57534e);box-shadow:0 3px 6px rgba(0,0,0,.35)}
 
-/* 实体安静书右侧彩色索引标签页 */
-.qb-side-tabs{position:absolute;right:-20px;top:24px;display:flex;flex-direction:column;gap:8px;z-index:20}
-.qb-side-tab{border:0;border-radius:0 14px 14px 0;padding:8px 10px 8px 14px;font-size:11.5px;font-weight:900;color:#fff;cursor:pointer;box-shadow:4px 4px 12px rgba(15,23,42,.18);transition:transform .16s}
+.qb-side-tabs{position:absolute;right:-20px;top:26px;display:flex;flex-direction:column;gap:8px;z-index:20}
+.qb-side-tab{border:0;border-radius:0 12px 12px 0;padding:8px 10px 8px 14px;font-size:11.5px;font-weight:900;color:#fff;cursor:pointer;box-shadow:4px 4px 12px rgba(0,0,0,.28);transition:transform .16s}
 .qb-side-tab:hover,.qb-side-tab.active{transform:translateX(6px)}
 
 /* 3D 立体可开关机关门 */
-.qb-flap-wrap{position:absolute;left:18px;top:18px;width:128px;height:110px;perspective:900px;z-index:12;cursor:pointer}
-.qb-flap-inside{position:absolute;inset:0;border-radius:20px;background:linear-gradient(135deg,#fffbeb,#fef3c7);border:2.5px solid #fcd34d;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:inset 0 4px 14px rgba(245,158,11,.25)}
-.qb-flap-door{position:absolute;inset:0;border-radius:20px;background:linear-gradient(135deg,#ec4899,#8b5cf6);color:#fff;border:2.5px solid #fff;display:flex;flex-direction:column;align-items:center;justify-content:center;transform-origin:left center;transition:transform .55s cubic-bezier(.34,1.56,.64,1);box-shadow:0 10px 22px rgba(139,92,246,.32);backface-visibility:hidden}
+.qb-flap-wrap{position:absolute;left:18px;top:18px;width:124px;height:106px;perspective:900px;z-index:12;cursor:pointer}
+.qb-flap-inside{position:absolute;inset:0;border-radius:20px;background:linear-gradient(135deg,#fffdf8,#fef3c7);border:2.5px solid #e5b869;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:inset 0 4px 14px rgba(180,83,9,.22)}
+.qb-flap-door{position:absolute;inset:0;border-radius:20px;background:linear-gradient(145deg,#292524,#57534e);color:#fef3c7;border:2.5px solid #fde68a;display:flex;flex-direction:column;align-items:center;justify-content:center;transform-origin:left center;transition:transform .55s cubic-bezier(.34,1.56,.64,1);box-shadow:0 12px 24px rgba(0,0,0,.32);backface-visibility:hidden}
 .qb-flap-wrap.opened .qb-flap-door{transform:rotateY(-128deg)}
 
-/* 选中贴纸 3D 变形工具条 */
-.qb-xform-bar{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:18;display:none;gap:6px;align-items:center;background:rgba(15,23,42,.88);backdrop-filter:blur(8px);padding:6px 14px;border-radius:999px;box-shadow:0 8px 22px rgba(0,0,0,.28)}
-.qb-xform-bar button{border:0;border-radius:999px;padding:4px 10px;background:rgba(255,255,255,.15);color:#fff;font-size:12px;font-weight:800;cursor:pointer}
-.qb-xform-bar button:hover{background:#ec4899}
+/* 选中贴纸悬浮工具条 */
+.qb-xform-bar{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:18;display:none;gap:6px;align-items:center;background:rgba(28,25,23,.90);backdrop-filter:blur(10px);padding:6px 14px;border-radius:999px;border:1px solid rgba(254,243,199,.25);box-shadow:0 10px 24px rgba(0,0,0,.34)}
+.qb-xform-bar button{border:0;border-radius:999px;padding:4px 10px;background:rgba(255,255,255,.14);color:#fff;font-size:12px;font-weight:800;cursor:pointer}
+.qb-xform-bar button:hover{background:#d97706}
 
-/* 魔术贴槽位 / 分块拼装序号槽位 */
-.qb-slot{position:absolute;transform:translate(-50%,-50%);width:100px;height:100px;border-radius:24px;border:2.5px dashed rgba(255,255,255,.92);background:rgba(255,255,255,.55);backdrop-filter:blur(4px);display:flex;flex-direction:column;align-items:center;justify-content:center;transition:all .2s;z-index:5;cursor:pointer;box-shadow:0 8px 18px rgba(15,23,42,.12)}
-.qb-slot.next-step{border-color:#ec4899;background:rgba(253,242,248,.88);box-shadow:0 0 0 6px rgba(236,72,153,.22);animation:qbPulseSlot 1.45s infinite}
+/* 魔术贴槽位 */
+.qb-slot{position:absolute;transform:translate(-50%,-50%);width:102px;height:102px;border-radius:26px;border:2.5px dashed rgba(255,255,255,.92);background:rgba(255,255,255,.46);backdrop-filter:blur(4px);display:flex;flex-direction:column;align-items:center;justify-content:center;transition:all .2s;z-index:5;cursor:pointer;box-shadow:0 8px 18px rgba(0,0,0,.14)}
+.qb-slot.next-step{border-color:#f59e0b;background:rgba(254,243,199,.85);box-shadow:0 0 0 6px rgba(245,158,11,.28);animation:qbPulseSlot 1.45s infinite}
 @keyframes qbPulseSlot{0%,100%{transform:translate(-50%,-50%) scale(1)}50%{transform:translate(-50%,-50%) scale(1.07)}}
-.qb-slot .qb-slot-step{position:absolute;top:-10px;left:-10px;width:25px;height:25px;border-radius:50%;background:#ec4899;color:#fff;font-size:12px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 8px rgba(236,72,153,.4)}
+.qb-slot .qb-slot-step{position:absolute;top:-10px;left:-10px;width:25px;height:25px;border-radius:50%;background:#1c1917;color:#fef3c7;font-size:12px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 10px rgba(0,0,0,.3)}
 .qb-slot .qb-slot-ghost{font-size:34px;opacity:.34;filter:grayscale(.45)}
-.qb-slot .qb-slot-lbl{font-size:11px;font-weight:900;color:#1e293b;margin-top:2px;background:rgba(255,255,255,.9);padding:1px 8px;border-radius:999px}
+.qb-slot .qb-slot-lbl{font-size:11px;font-weight:900;color:#1c1917;margin-top:2px;background:rgba(255,255,255,.92);padding:1px 8px;border-radius:999px}
 
-.qb-placed{position:absolute;transform:translate(-50%,-50%);z-index:10;cursor:grab;display:flex;flex-direction:column;align-items:center;padding:8px 13px;border-radius:22px;background:rgba(255,255,255,.95);border:2.5px solid #fff;box-shadow:0 12px 24px rgba(15,23,42,.18),0 4px 0 #e2e8f0;animation:qbPopIn .38s cubic-bezier(.34,1.56,.64,1)}
-.qb-placed.selected{border-color:#ec4899;box-shadow:0 0 0 4px rgba(236,72,153,.28),0 14px 26px rgba(15,23,42,.22)}
-@keyframes qbPopIn{0%{transform:translate(-50%,-50%) scale(.32) rotate(-12deg);opacity:0}100%{transform:translate(-50%,-50%) scale(1) rotate(0);opacity:1}}
-.qb-placed .em{font-size:48px;line-height:1.05;filter:drop-shadow(0 5px 6px rgba(0,0,0,.16))}
-.qb-placed .zh{font-size:11.5px;font-weight:900;color:#0f172a;margin-top:2px}
-.qb-placed .en{font-size:10px;font-weight:700;color:#6366f1}
+/* 大厂级「模切亮面覆膜立体贴纸」 */
+.qb-placed{position:absolute;transform:translate(-50%,-50%);z-index:10;cursor:grab;display:flex;flex-direction:column;align-items:center;padding:9px 14px;border-radius:26px;background:linear-gradient(155deg,#ffffff 0%,#fffdf8 72%,#f5efe6 100%);border:3.5px solid #ffffff;box-shadow:0 14px 26px rgba(28,25,23,.26),0 5px 0 rgba(214,202,186,.95),inset 0 2px 6px rgba(255,255,255,.95);animation:qbPopIn .38s cubic-bezier(.34,1.56,.64,1)}
+.qb-placed.selected{border-color:#f59e0b;box-shadow:0 0 0 4px rgba(245,158,11,.35),0 18px 30px rgba(0,0,0,.32)}
+@keyframes qbPopIn{0%{transform:translate(-50%,-50%) scale(.32) rotate(-10deg);opacity:0}100%{transform:translate(-50%,-50%) scale(1) rotate(0);opacity:1}}
+.qb-placed .em{font-size:50px;line-height:1.05;filter:drop-shadow(0 6px 8px rgba(0,0,0,.18))}
+.qb-placed .zh{font-size:11.5px;font-weight:900;color:#1c1917;margin-top:3px}
+.qb-placed .en{font-size:9.5px;font-weight:700;color:#92400e}
 
-.qb-story-banner{position:absolute;left:18px;right:18px;bottom:14px;z-index:6;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border:2px solid #fff;border-radius:18px;padding:9px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px;box-shadow:0 8px 20px rgba(15,23,42,.10)}
+.qb-story-banner{position:absolute;left:18px;right:18px;bottom:14px;z-index:6;background:rgba(255,253,248,.92);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.85);border-radius:18px;padding:9px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px;box-shadow:0 10px 24px rgba(0,0,0,.14)}
 
-/* 底部大厂悬浮磁力贴纸托盘（Toca Boca / 宝宝巴士风格 Dock） */
-.qb-dock{max-width:1120px;margin:0 auto;background:rgba(255,255,255,.96);border:2px solid #f1e8dc;border-radius:26px;padding:12px 18px 14px;box-shadow:0 14px 32px rgba(15,23,42,.08)}
+/* 底部模切贴纸盒 Dock */
+.qb-dock{max-width:1120px;margin:0 auto;background:rgba(255,253,248,.96);border:1px solid rgba(255,255,255,.5);border-radius:24px;padding:12px 18px 14px;box-shadow:0 14px 32px rgba(0,0,0,.25)}
 .qb-dock-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
-.qb-dock-scroll{display:flex;gap:11px;overflow-x:auto;padding:4px 2px 6px}
-.qb-sticker-btn{flex:0 0 116px;position:relative;border:2px solid #e2e8f0;background:linear-gradient(180deg,#ffffff,#f8fafc);border-radius:20px;padding:10px 8px;text-align:center;cursor:pointer;transition:all .16s;box-shadow:0 5px 0 #e2e8f0}
-.qb-sticker-btn:hover{transform:translateY(-4px) scale(1.04);border-color:#ec4899;box-shadow:0 8px 18px rgba(236,72,153,.18)}
-.qb-sticker-btn.used{opacity:.48;border-style:dashed;box-shadow:none;background:#f8fafc}
-.qb-sticker-btn.used::after{content:"✓";position:absolute;top:6px;right:8px;width:20px;height:20px;border-radius:50%;background:#10b981;color:#fff;font-size:11px;font-weight:900;display:flex;align-items:center;justify-content:center}
+.qb-dock-scroll{display:flex;gap:12px;overflow-x:auto;padding:4px 2px 6px}
+.qb-sticker-btn{flex:0 0 118px;position:relative;border:2.5px solid #fff;background:linear-gradient(160deg,#ffffff,#f7f2e9);border-radius:22px;padding:10px 8px;text-align:center;cursor:pointer;transition:all .18s;box-shadow:0 6px 14px rgba(28,25,23,.09),0 4px 0 #e5dccb}
+.qb-sticker-btn:hover{transform:translateY(-5px) scale(1.04);border-color:#f59e0b;box-shadow:0 12px 22px rgba(217,119,6,.22)}
+.qb-sticker-btn.used{opacity:.44;border-style:dashed;box-shadow:none;background:#f5f2ec}
+.qb-sticker-btn.used::after{content:"✓";position:absolute;top:6px;right:8px;width:20px;height:20px;border-radius:50%;background:#15803d;color:#fff;font-size:11px;font-weight:900;display:flex;align-items:center;justify-content:center}
 .qb-sticker-btn .em{font-size:38px;line-height:1.1}
-.qb-sticker-btn .zh{font-size:12px;font-weight:900;color:#1e293b;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.qb-sticker-btn .en{font-size:10px;font-weight:700;color:#6366f1}
+.qb-sticker-btn .zh{font-size:12px;font-weight:900;color:#1c1917;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qb-sticker-btn .en{font-size:9.5px;font-weight:700;color:#92400e}
 
-/* 成就勋章馆弹窗 */
-.qb-modal-mask{position:fixed;inset:0;z-index:2100;background:rgba(15,23,42,.55);backdrop-filter:blur(5px);display:none;align-items:center;justify-content:center;padding:16px}
+/* 荣誉勋章墙弹窗 */
+.qb-modal-mask{position:fixed;inset:0;z-index:2100;background:rgba(24,20,18,.62);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;padding:16px}
 .qb-modal-mask.show{display:flex}
-.qb-modal-box{background:#fff;border-radius:28px;max-width:620px;width:100%;padding:22px 24px;box-shadow:0 24px 60px rgba(15,23,42,.28);border:3px solid #fde68a}
-.qb-badge-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-height:320px;overflow-y:auto;margin-top:12px}
-.qb-badge-card{border:2px solid #fde68a;background:linear-gradient(135deg,#fffbeb,#fef3c7);border-radius:18px;padding:12px 8px;text-align:center}
+.qb-modal-box{background:#fffdf8;border-radius:28px;max-width:640px;width:100%;padding:24px 26px;box-shadow:0 28px 64px rgba(0,0,0,.32);border:1px solid #e7dfd2}
+.qb-badge-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;max-height:340px;overflow-y:auto;margin-top:14px}
+.qb-badge-card{border:1px solid #f3dfc1;background:linear-gradient(145deg,#fffdf8,#fef3c7);border-radius:18px;padding:13px 8px;text-align:center}
 </style>
 
 <div class="qb-app" id="qbApp">
-  <!-- 顶部大厂圆润胶囊导航 -->
-  <div class="qb-nav">
-    <div class="qb-brand-pill">
-      <div class="qb-logo-badge">📚</div>
+  <!-- 顶部极简高奢导航 -->
+  <div class="qb-header">
+    <div class="qb-logo-wrap">
+      <div class="qb-logo-mark">📚</div>
       <div>
-        <div style="font-size:17px;font-weight:900;color:#0f172a;line-height:1.2">3D 互动立体安静书馆 <span class="badge bg-danger rounded-pill" style="font-size:10px;vertical-align:middle">大厂精装 5.0</span></div>
-        <div style="font-size:11.5px;color:#64748b;font-weight:700">30套全学段精装主题（90个3D立体场景 · 450+双语贴纸）· 幼儿园至六年级精准匹配 · 1:1 实体打印</div>
+        <div class="qb-logo-title">3D 互动立体安静书馆 <span class="qb-ed-tag">50套全学段精装 · 旗舰版</span></div>
+        <div class="qb-logo-sub">150 个立体纸艺场景 · 750+ 中英双语模切贴纸 · 幼儿园至六年级精准推荐 · 支持整本 1:1 实体打印</div>
       </div>
     </div>
-    <div class="qb-nav-stat">
-      <span class="qb-pill-chip gold" onclick="qbOpenBadgesModal()">⭐ 星星 <strong id="qbStarNum">0</strong> · 🏅 勋章 <strong id="qbBadgeNum">0</strong></span>
-      <button type="button" class="qb-pill-chip pink" onclick="qbDrawBlindBox()">🎁 每日免费盲盒</button>
-      <a href="{{ url_for('app_portal') }}" class="qb-pill-chip text-decoration-none">← 返回门户</a>
+    <div class="qb-header-actions">
+      <button type="button" class="qb-btn-soft" onclick="qbOpenBadgesModal()">⭐ <strong id="qbStarNum">0</strong> · 🏅 勋章 <strong id="qbBadgeNum">0</strong></button>
+      <button type="button" class="qb-btn-gold" onclick="qbDrawBlindBox()">🎁 每日免费盲盒</button>
+      <a href="{{ url_for('app_portal') }}" class="qb-btn-soft text-decoration-none">← 返回门户</a>
     </div>
   </div>
 
-  <!-- ==================== 视图 A：大厂精装绘本书城大厅 ==================== -->
+  <!-- ==================== 视图 A：高奢绘本馆书城大厅 ==================== -->
   <div class="qb-lobby-view" id="qbLobbyView">
-    <!-- 顶部大厂主推英雄 Banner + 盲盒 + AI定制 -->
-    <div class="qb-hero-grid">
-      <div class="qb-hero-main" id="qbHeroMain" onclick="qbOpenHeroBook()">
-        <div class="qb-hero-content">
-          <div class="d-flex gap-2 flex-wrap mb-2">
-            <span class="badge bg-warning text-dark rounded-pill px-3 py-1 fw-bold" id="qbDailyDateTag">📅 今日限定推荐</span>
-            <span class="badge bg-danger rounded-pill px-3 py-1 fw-bold">🎁 完成即得 +5 成就星</span>
-          </div>
-          <h2 id="qbHeroTitle" style="font-size:24px;font-weight:900;margin:0 0 6px">今日精选立体安静书</h2>
-          <p id="qbDailyMissionTxt" style="font-size:13.5px;opacity:.94;margin:0 0 14px">今日挑战加载中…</p>
-          <button type="button" class="qb-jelly-btn">▶ 立即翻开玩乐</button>
+    <!-- 编辑精选 Hero Banner -->
+    <div class="qb-hero">
+      <div class="qb-hero-card" id="qbHeroMain" onclick="qbOpenHeroBook()">
+        <div class="qb-hero-copy">
+          <div class="qb-hero-kicker" id="qbDailyDateTag">📅 今日编辑精选</div>
+          <h2 class="qb-hero-title" id="qbHeroTitle">今日主推 3D 精装立体安静书</h2>
+          <p class="qb-hero-desc" id="qbDailyMissionTxt">今日挑战加载中…</p>
+          <button type="button" class="qb-hero-cta">▶ 翻开今日精选</button>
         </div>
       </div>
 
-      <div class="qb-hero-side">
-        <div class="qb-side-card blind">
-          <div class="d-flex justify-content-between align-items-center gap-2">
+      <div class="qb-hero-stack">
+        <div class="qb-panel-luxe blind">
+          <div class="d-flex justify-content-between align-items-center gap-3">
             <div>
-              <div style="font-size:15px;font-weight:900;color:#9d174d">🎁 每日免费抽盲盒贴纸</div>
-              <div style="font-size:12px;color:#78350f;margin-top:2px">每天解锁 1 枚稀有闪光限定贴纸，每天都不一样！</div>
+              <div style="font-size:15.5px;font-weight:900;color:#78350f">🎁 每日限定盲盒抽卡</div>
+              <div style="font-size:12px;color:#92400e;margin-top:3px">每天解锁 1 枚稀有闪光模切贴纸，每天都有新惊喜</div>
             </div>
-            <button type="button" class="btn btn-sm rounded-pill px-3 fw-bold text-white" style="background:linear-gradient(135deg,#f59e0b,#ec4899);white-space:nowrap" onclick="qbDrawBlindBox()">✨ 立即抽取</button>
+            <button type="button" class="qb-btn-gold" style="white-space:nowrap" onclick="qbDrawBlindBox()">✨ 抽取</button>
           </div>
         </div>
-        <div class="qb-side-card ai">
-          <div style="font-size:14.5px;font-weight:900;color:#5b21b6;margin-bottom:6px">🪄 AI 一键定制专属 3D 安静书</div>
+        <div class="qb-panel-luxe ai">
+          <div style="font-size:14.5px;font-weight:900;color:#3730a3;margin-bottom:7px">🪄 AI 私人定制 3D 立体安静书</div>
           <div class="d-flex gap-2">
-            <input id="qbAiTheme" class="form-control form-control-sm rounded-pill border-2" placeholder="输入主题：如 中秋游园会 / 超级高铁 / 森林露营">
-            <button type="button" id="qbAiBtn" class="btn btn-sm rounded-pill px-3 fw-bold text-white" style="background:linear-gradient(135deg,#7c3aed,#ec4899);white-space:nowrap" onclick="qbGenerateCustom()">✨ 生成并翻开</button>
+            <input id="qbAiTheme" class="form-control form-control-sm rounded-pill" style="border-color:#ddd6fe" placeholder="输入任意主题：如 哈利波特 / 我的卧室 / 科技馆">
+            <button type="button" id="qbAiBtn" class="qb-btn-gold" style="white-space:nowrap" onclick="qbGenerateCustom()">✨ 生成</button>
           </div>
           <div id="qbAiMsg" class="small fw-bold mt-1 d-none"></div>
         </div>
       </div>
     </div>
 
-    <!-- 双层大厂主题馆 & 精准年级筛选 -->
-    <div class="qb-filter-wrap">
+    <!-- 本周顶流爆款横滑画廊 -->
+    <div class="qb-sec-head">
+      <div class="qb-sec-title">🔥 本周人气顶流 · 精装推荐</div>
+      <div class="qb-sec-sub">左右滑动挑选最受孩子欢迎的 3D 立体爆款</div>
+    </div>
+    <div class="qb-featured-row" id="qbFeaturedRow"></div>
+
+    <!-- 全部 50 套馆藏筛选与书城 -->
+    <div class="qb-sec-head" style="margin-top:4px">
+      <div class="qb-sec-title">🏛 全部馆藏精装书架 <span id="qbMatchCount" style="font-size:13px;font-weight:700;color:#78716c">(50 套)</span></div>
+      <div class="qb-sec-sub">支持按 6 大主题馆 + 幼儿园至六年级精准筛选</div>
+    </div>
+
+    <div class="qb-filter-card">
       <div class="qb-filter-row" id="qbCatBar">
-        <span style="font-size:12px;font-weight:900;color:#64748b">🏛 主题绘本馆：</span>
-        <button type="button" class="qb-tab-btn active" onclick="qbFilterCat('all',this)">🌈 全部精装馆 (30)</button>
-        <button type="button" class="qb-tab-btn" onclick="qbFilterCat('animals',this)">🦫 萌宠动物馆</button>
-        <button type="button" class="qb-tab-btn" onclick="qbFilterCat('dress',this)">👑 时尚换装·咕卡馆</button>
-        <button type="button" class="qb-tab-btn" onclick="qbFilterCat('shop',this)">🧁 职业过家家·美食馆</button>
-        <button type="button" class="qb-tab-btn" onclick="qbFilterCat('assembly',this)">🧩 机械拼装·古建馆</button>
-        <button type="button" class="qb-tab-btn" onclick="qbFilterCat('adventure',this)">🔭 科学探险·编程馆</button>
-        <button type="button" class="qb-tab-btn" onclick="qbFilterCat('cozy',this)">🏮 诗词·运动·节日馆</button>
+        <button type="button" class="qb-cat-pill active" onclick="qbFilterCat('all',this)">🌈 全部精装 (50)</button>
+        <button type="button" class="qb-cat-pill" onclick="qbFilterCat('animals',this)">🦫 萌宠动物馆 (10)</button>
+        <button type="button" class="qb-cat-pill" onclick="qbFilterCat('dress',this)">👑 换装与咕卡馆 (6)</button>
+        <button type="button" class="qb-cat-pill" onclick="qbFilterCat('shop',this)">🧁 美食与职业馆 (9)</button>
+        <button type="button" class="qb-cat-pill" onclick="qbFilterCat('assembly',this)">🧩 机械与古建馆 (9)</button>
+        <button type="button" class="qb-cat-pill" onclick="qbFilterCat('adventure',this)">🔭 科学与编程馆 (9)</button>
+        <button type="button" class="qb-cat-pill" onclick="qbFilterCat('cozy',this)">🏮 诗词运动节日馆 (7)</button>
       </div>
       <div class="qb-filter-row" id="qbAgeBar" style="justify-content:space-between">
         <div class="d-flex align-items-center gap-2 flex-wrap">
-          <span style="font-size:12px;font-weight:900;color:#64748b">🎓 按年级精准推荐：</span>
-          <button type="button" class="qb-age-btn active" onclick="qbFilterAge('all',this)">全部年级</button>
-          <button type="button" class="qb-age-btn" onclick="qbFilterAge('kg',this)">👶 幼儿园</button>
-          <button type="button" class="qb-age-btn" onclick="qbFilterAge('g1',this)">🎒 一年级</button>
-          <button type="button" class="qb-age-btn" onclick="qbFilterAge('g2',this)">📘 二年级</button>
-          <button type="button" class="qb-age-btn" onclick="qbFilterAge('g3',this)">📗 三年级</button>
-          <button type="button" class="qb-age-btn" onclick="qbFilterAge('g4',this)">📙 四年级</button>
-          <button type="button" class="qb-age-btn" onclick="qbFilterAge('g5',this)">📕 五~六年级</button>
+          <span style="font-size:12px;font-weight:800;color:#78716c">🎓 年级推荐：</span>
+          <button type="button" class="qb-grade-pill active" onclick="qbFilterAge('all',this)">全部年级</button>
+          <button type="button" class="qb-grade-pill" onclick="qbFilterAge('kg',this)">👶 幼儿园</button>
+          <button type="button" class="qb-grade-pill" onclick="qbFilterAge('g1',this)">🎒 一年级</button>
+          <button type="button" class="qb-grade-pill" onclick="qbFilterAge('g2',this)">📘 二年级</button>
+          <button type="button" class="qb-grade-pill" onclick="qbFilterAge('g3',this)">📗 三年级</button>
+          <button type="button" class="qb-grade-pill" onclick="qbFilterAge('g4',this)">📙 四年级</button>
+          <button type="button" class="qb-grade-pill" onclick="qbFilterAge('g5',this)">📕 五~六年级</button>
         </div>
-        <input id="qbSearchInp" class="form-control form-control-sm rounded-pill" style="max-width:220px" placeholder="🔍 搜索：卡皮巴拉 / 猫 / 高铁 / 故宫" oninput="qbRenderLibrary()">
+        <input id="qbSearchInp" class="qb-search-input" placeholder="🔍 搜索：卡皮巴拉 / 猫 / 狐狸 / 敦煌 / F1" oninput="qbRenderLibrary()">
       </div>
     </div>
 
-    <!-- 3D 精装立体书封面书架网格 -->
     <div class="qb-book-grid" id="qbBookGrid"></div>
   </div>
 
-  <!-- ==================== 视图 B：全屏沉浸式 3D 双页玩乐工作台 ==================== -->
+  <!-- ==================== 视图 B：暖木书桌沉浸式 3D 双页玩乐工作台 ==================== -->
   <div class="qb-play-view" id="qbPlayView">
-    <div class="qb-studio-bar">
-      <div class="d-flex align-items-center gap-2 flex-wrap">
-        <button type="button" class="btn btn-dark btn-sm rounded-pill px-3 fw-bold" onclick="qbBackToLobby()">← 返回绘本馆</button>
-        <strong id="qbBookTitle" style="font-size:15.5px;color:#0f172a"></strong>
-        <span id="qbPageBadge" class="badge bg-primary-subtle text-primary rounded-pill px-3">第 1 / 3 页</span>
-        <span id="qbProgressBadge" class="badge bg-success-subtle text-success rounded-pill px-3">已拼 0 / 5</span>
+    <div class="qb-studio-desk">
+      <div class="qb-studio-bar">
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <button type="button" class="qb-btn-gold" style="padding:6px 14px" onclick="qbBackToLobby()">← 返回书馆</button>
+          <strong id="qbBookTitle" style="font-size:15px;color:#1c1917"></strong>
+          <span id="qbPageBadge" class="badge bg-dark text-warning rounded-pill px-3">第 1 / 3 页</span>
+          <span id="qbProgressBadge" class="badge bg-success-subtle text-success rounded-pill px-3">已拼 0 / 5</span>
+        </div>
+
+        <div class="qb-mode-seg">
+          <button type="button" class="qb-mode-chip active" data-mode="magnet" onclick="qbSetPlayMode('magnet',this)">🧲 磁力对位</button>
+          <button type="button" class="qb-mode-chip" data-mode="step" onclick="qbSetPlayMode('step',this)">🧩 分块拼装</button>
+          <button type="button" class="qb-mode-chip" data-mode="free" onclick="qbSetPlayMode('free',this)">🎨 自由DIY</button>
+        </div>
+
+        <div class="d-flex gap-2 flex-wrap">
+          <button type="button" class="qb-btn-soft" style="padding:5px 12px" onclick="qbAutoPlayDemo()">🎬 演示</button>
+          <button type="button" class="qb-btn-soft" style="padding:5px 12px" id="qbLampBtn" onclick="qbToggleNight()">💡 夜灯</button>
+          <button type="button" class="qb-btn-soft" style="padding:5px 12px" onclick="qbSavePhoto()">📸 拍照</button>
+          <button type="button" class="qb-btn-gold" style="padding:5px 14px;background:linear-gradient(135deg,#d97706,#b45309)" onclick="qbOpenPrintKit()">🖨 整本 1:1 打印</button>
+          <button type="button" class="qb-btn-soft" style="padding:5px 12px" id="qbFullBtn" onclick="qbToggleFull()">⛶ 全屏</button>
+        </div>
       </div>
 
-      <!-- 3 种拼接模式分段开关 -->
-      <div class="qb-mode-seg">
-        <button type="button" class="qb-mode-chip active" data-mode="magnet" onclick="qbSetPlayMode('magnet',this)">🧲 磁力对位</button>
-        <button type="button" class="qb-mode-chip" data-mode="step" onclick="qbSetPlayMode('step',this)">🧩 分块拼装</button>
-        <button type="button" class="qb-mode-chip" data-mode="free" onclick="qbSetPlayMode('free',this)">🎨 自由DIY</button>
-      </div>
+      <div class="qb-stage-outer">
+        <button type="button" class="qb-flip-arrow prev" onclick="qbFlipPage(-1)" title="上一页">‹</button>
+        <button type="button" class="qb-flip-arrow next" onclick="qbFlipPage(1)" title="下一页">›</button>
 
-      <div class="d-flex gap-2 flex-wrap">
-        <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3 fw-bold" onclick="qbAutoPlayDemo()">🎬 演示</button>
-        <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3 fw-bold" id="qbLampBtn" onclick="qbToggleNight()">💡 夜灯</button>
-        <button type="button" class="btn btn-outline-success btn-sm rounded-pill px-3 fw-bold" onclick="qbSavePhoto()">📸 拍照</button>
-        <button type="button" class="btn btn-warning btn-sm rounded-pill px-3 fw-bold text-dark" onclick="qbOpenPrintKit()">🖨 1:1打印实体书</button>
-        <button type="button" class="btn btn-outline-dark btn-sm rounded-pill px-3 fw-bold" id="qbFullBtn" onclick="qbToggleFull()">⛶ 全屏</button>
-      </div>
-    </div>
+        <div class="qb-book-scene">
+          <div class="qb-book" id="qbBook">
+            <div class="qb-side-tabs" id="qbSideTabs"></div>
+            <div class="qb-page" id="qbPage">
+              <div class="qb-page-veil"></div>
+              <div class="qb-spine"></div>
+              <div class="qb-rings"><div class="qb-ring"></div><div class="qb-ring"></div><div class="qb-ring"></div><div class="qb-ring"></div><div class="qb-ring"></div></div>
 
-    <!-- 超大 3D 精装双页立体舞台 + 左右翻页箭头 -->
-    <div class="qb-stage-outer">
-      <button type="button" class="qb-flip-arrow prev" onclick="qbFlipPage(-1)" title="上一页">‹</button>
-      <button type="button" class="qb-flip-arrow next" onclick="qbFlipPage(1)" title="下一页">›</button>
+              <div class="qb-flap-wrap" id="qbFlap" onclick="qbToggleFlap()" title="点击翻开/合上 3D 机关门">
+                <div class="qb-flap-inside"><div id="qbFlapPrize" style="font-size:38px">🎁</div><div id="qbFlapPrizeTxt" style="font-size:11px;font-weight:900;color:#92400e">惊喜彩蛋！</div></div>
+                <div class="qb-flap-door"><div style="font-size:26px">🚪</div><div style="font-size:11px;font-weight:900;margin-top:3px">翻开 3D 机关</div></div>
+              </div>
 
-      <div class="qb-book-scene">
-        <div class="qb-book" id="qbBook">
-          <div class="qb-side-tabs" id="qbSideTabs"></div>
-          <div class="qb-page" id="qbPage">
-            <div class="qb-page-veil"></div>
-            <div class="qb-spine"></div>
-            <div class="qb-flap-wrap" id="qbFlap" onclick="qbToggleFlap()" title="点击打开/合上 3D 立体机关门">
-              <div class="qb-flap-inside"><div id="qbFlapPrize" style="font-size:38px">🎁</div><div id="qbFlapPrizeTxt" style="font-size:11px;font-weight:900;color:#b45309">惊喜彩蛋！</div></div>
-              <div class="qb-flap-door"><div id="qbFlapDoorIcon" style="font-size:28px">🚪</div><div id="qbFlapDoorTxt" style="font-size:11px;font-weight:900;margin-top:3px">点开3D机关</div></div>
-            </div>
-            <div class="qb-xform-bar" id="qbXformBar">
-              <span id="qbXformName" style="color:#f9a8d4;font-size:12px;font-weight:900;margin-right:4px"></span>
-              <button type="button" onclick="qbTransformSelected('scale',0.15)">🔍 放大</button>
-              <button type="button" onclick="qbTransformSelected('scale',-0.15)">🔎 缩小</button>
-              <button type="button" onclick="qbTransformSelected('rot',-15)">↺ 左转</button>
-              <button type="button" onclick="qbTransformSelected('rot',15)">↻ 右转</button>
-              <button type="button" onclick="qbTransformSelected('flip',1)">⇄ 翻转</button>
-              <button type="button" style="background:#ef4444" onclick="qbPeelSelected()">✕ 撕下</button>
-            </div>
-            <div id="qbSlotsLayer"></div>
-            <div id="qbPlacedLayer"></div>
-            <div class="qb-story-banner">
-              <span id="qbStoryText" style="font-size:13.5px;font-weight:800;color:#1e293b"></span>
-              <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 fw-bold" onclick="qbSpeakStory()">🔊 听双语故事</button>
+              <div class="qb-xform-bar" id="qbXformBar">
+                <span id="qbXformName" style="color:#fde68a;font-size:12px;font-weight:900;margin-right:4px"></span>
+                <button type="button" onclick="qbTransformSelected('scale',0.15)">🔍 放大</button>
+                <button type="button" onclick="qbTransformSelected('scale',-0.15)">🔎 缩小</button>
+                <button type="button" onclick="qbTransformSelected('rot',-15)">↺ 左转</button>
+                <button type="button" onclick="qbTransformSelected('rot',15)">↻ 右转</button>
+                <button type="button" onclick="qbTransformSelected('flip',1)">⇄ 翻转</button>
+                <button type="button" style="background:#dc2626" onclick="qbPeelSelected()">✕ 撕下</button>
+              </div>
+
+              <div id="qbSlotsLayer"></div>
+              <div id="qbPlacedLayer"></div>
+              <div class="qb-story-banner">
+                <span id="qbStoryText" style="font-size:13.5px;font-weight:800;color:#1c1917"></span>
+                <button type="button" class="qb-btn-gold" style="padding:5px 14px" onclick="qbSpeakStory()">🔊 听双语故事</button>
+              </div>
             </div>
           </div>
         </div>
       </div>
-    </div>
 
-    <!-- 底部大厂级悬浮磁力贴纸托盘（Toca Boca / 宝宝巴士 Dock） -->
-    <div class="qb-dock">
-      <div class="qb-dock-head">
-        <div class="d-flex align-items-center gap-2 flex-wrap">
-          <strong style="font-size:14.5px;color:#0f172a">✨ 磁力贴纸零件托盘</strong>
-          <span style="font-size:12px;color:#64748b">点击即可磁吸贴上，也可自由拖拽缩放旋转，无限次反复撕贴！</span>
+      <!-- 底部模切立体贴纸盒 -->
+      <div class="qb-dock">
+        <div class="qb-dock-head">
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            <strong style="font-size:14px;color:#1c1917">✨ 模切覆膜磁力贴纸盒</strong>
+            <span style="font-size:12px;color:#78716c">点击即吸附贴上，支持自由拖拽、缩放旋转、无限次反复撕贴</span>
+          </div>
+          <div class="d-flex gap-2 flex-wrap">
+            <button type="button" class="qb-btn-soft" style="padding:5px 12px" onclick="qbResetPage()">🔄 复原重玩</button>
+            <button type="button" class="qb-btn-gold" style="padding:5px 14px" onclick="qbStickAll()">✨ 一键拼好</button>
+          </div>
         </div>
-        <div class="d-flex gap-2 flex-wrap">
-          <button type="button" class="btn btn-outline-warning btn-sm rounded-pill px-3 fw-bold text-dark" onclick="qbResetPage()">🔄 复原重玩</button>
-          <button type="button" class="btn btn-sm rounded-pill px-3 fw-bold text-white" style="background:linear-gradient(135deg,#ec4899,#8b5cf6)" onclick="qbStickAll()">✨ 一键全部拼好</button>
-        </div>
+        <div class="qb-dock-scroll" id="qbTrayGrid"></div>
       </div>
-      <div class="qb-dock-scroll" id="qbTrayGrid"></div>
     </div>
   </div>
 </div>
 
-<!-- 成就勋章馆弹窗 -->
+<!-- 荣誉勋章墙弹窗 -->
 <div class="qb-modal-mask" id="qbBadgesModal" onclick="if(event.target===this)this.classList.remove('show')">
   <div class="qb-modal-box">
     <div class="d-flex justify-content-between align-items-center">
-      <h4 style="margin:0;font-weight:900;color:#0f172a">🏅 我的立体安静书荣誉勋章墙</h4>
-      <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold" onclick="document.getElementById('qbBadgesModal').classList.remove('show')">关闭</button>
+      <h4 style="margin:0;font-weight:900;color:#1c1917">🏅 我的立体安静书荣誉勋章馆</h4>
+      <button type="button" class="qb-btn-soft" onclick="document.getElementById('qbBadgesModal').classList.remove('show')">关闭</button>
     </div>
     <div class="small text-muted mt-1">每完整拼好 1 页安静书即可获得 +5 成就星星与专属荣誉勋章！</div>
     <div class="qb-badge-grid" id="qbBadgeGrid"></div>
   </div>
 </div>
 
+<script src="/static/quiet_book/books_catalog.js?v=6"></script>
 <script>
-const QB_PRESETS = [
-  { id:'capybara_onsen', cat:'animals', grades:['kg','g1','g2','g3'], gradeLabel:'幼儿园~三年级', badge:'🔥 全网顶流', badgeColor:'#ea580c', title:'卡皮巴拉温泉治愈屋', subtitle:'萌宠动物 · 佛系泡柚子温泉', cover_emoji:'🦫', bg_img:'/static/quiet_book/scene_capybara.webp',
-    pages:[
-      { title:'第 1 页 · 柚子温泉泡汤池', bg:'linear-gradient(135deg,#fef3c7,#dcfce7)', story:'情绪稳定的卡皮巴拉来泡温泉啦！帮它顶上小橘子、放上小黄鸭和木桶吧！',
-        stickers:[{id:'cp1',emoji:'🦫',zh:'卡皮巴拉',en:'Capybara',x:48,y:56},{id:'cp2',emoji:'🍊',zh:'头顶小橘子',en:'Yuzu Orange',x:48,y:28},{id:'cp3',emoji:'🦆',zh:'温泉小黄鸭',en:'Rubber Duck',x:24,y:62},{id:'cp4',emoji:'♨️',zh:'热气温泉',en:'Hot Spring',x:74,y:34},{id:'cp5',emoji:'🧖',zh:'小毛巾',en:'Towel',x:74,y:64}] },
-      { title:'第 2 页 · 榻榻米发呆茶室', bg:'linear-gradient(135deg,#ecfccb,#fef9c3)', story:'泡完澡喝杯抹茶、吃串三色团子，和小乌龟一起发呆吧！',
-        stickers:[{id:'cp6',emoji:'🍵',zh:'热乎抹茶',en:'Matcha Tea',x:30,y:58},{id:'cp7',emoji:'🍡',zh:'三色团子',en:'Dango',x:52,y:62},{id:'cp8',emoji:'🐢',zh:'慢吞小乌龟',en:'Turtle',x:74,y:56},{id:'cp9',emoji:'🏮',zh:'暖光灯笼',en:'Lantern',x:26,y:26},{id:'cp10',emoji:'🎋',zh:'翠绿竹叶',en:'Bamboo',x:74,y:26}] },
-      { title:'第 3 页 · 阳光草地橘子野餐', bg:'linear-gradient(135deg,#dcfce7,#ffedd5)', story:'带着小橘子背包去草地野餐，和鳄鱼、小鸟做朋友！',
-        stickers:[{id:'cp11',emoji:'🎒',zh:'乌龟小书包',en:'Backpack',x:26,y:58},{id:'cp12',emoji:'🍉',zh:'清甜西瓜',en:'Watermelon',x:52,y:64},{id:'cp13',emoji:'🐊',zh:'呆萌小鳄鱼',en:'Crocodile',x:76,y:56},{id:'cp14',emoji:'🐦',zh:'停背小鸟',en:'Little Bird',x:48,y:30},{id:'cp15',emoji:'🌻',zh:'向日葵',en:'Sunflower',x:24,y:28}] }
-    ]
-  },
-  { id:'cream_cat_cafe', cat:'animals', grades:['kg','g1','g2','g3'], gradeLabel:'幼儿园~三年级', badge:'🐱 爆款萌猫', badgeColor:'#ec4899', title:'奶油猫咪咖啡馆', subtitle:'萌宠动物 · 撸猫换装甜品吧', cover_emoji:'🐱', bg_img:'/static/quiet_book/scene_cat_cafe.webp',
-    pages:[
-      { title:'第 1 页 · 阳光猫爬架乐园', bg:'linear-gradient(135deg,#fffbeb,#fce7f3)', story:'布偶猫、大橘猫和三花猫都在猫爬架上打盹呢，快给它们贴上毛线球和小鱼干！',
-        stickers:[{id:'ct1',emoji:'🐱',zh:'奶油布偶猫',en:'Ragdoll Cat',x:32,y:44},{id:'ct2',emoji:'🐈',zh:'胖胖大橘猫',en:'Orange Cat',x:68,y:56},{id:'ct3',emoji:'🧶',zh:'粉色毛线球',en:'Yarn Ball',x:48,y:68},{id:'ct4',emoji:'🐟',zh:'香脆小鱼干',en:'Fish Treat',x:26,y:68},{id:'ct5',emoji:'🎀',zh:'猫咪蝴蝶结',en:'Cat Bow',x:72,y:28}] },
-      { title:'第 2 页 · 猫爪拉花咖啡吧', bg:'linear-gradient(135deg,#fef3c7,#fdf2f8)', story:'猫咪店长冲好拿铁啦！把猫爪蛋糕、草莓牛奶和马卡龙摆上吧台！',
-        stickers:[{id:'ct6',emoji:'☕',zh:'猫爪拿铁',en:'Cat Latte',x:30,y:52},{id:'ct7',emoji:'🧁',zh:'奶油纸杯糕',en:'Cupcake',x:52,y:56},{id:'ct8',emoji:'🥛',zh:'草莓牛奶',en:'Strawberry Milk',x:74,y:52},{id:'ct9',emoji:'🐾',zh:'小猫爪印',en:'Paw Print',x:26,y:26},{id:'ct10',emoji:'🔔',zh:'吧台小铃铛',en:'Service Bell',x:74,y:26}] },
-      { title:'第 3 页 · 喵星人变装派对', bg:'linear-gradient(135deg,#ede9fe,#fce7f3)', story:'给小猫咪戴上小皇冠、太阳镜和生日帽，拍一张萌萌大合影！',
-        stickers:[{id:'ct11',emoji:'😻',zh:'爱心小花猫',en:'Happy Cat',x:50,y:52},{id:'ct12',emoji:'👑',zh:'迷你小皇冠',en:'Mini Crown',x:50,y:24},{id:'ct13',emoji:'🕶️',zh:'酷酷太阳镜',en:'Sunglasses',x:26,y:44},{id:'ct14',emoji:'🎈',zh:'猫咪气球',en:'Balloon',x:74,y:30},{id:'ct15',emoji:'📷',zh:'拍立得相机',en:'Camera',x:74,y:64}] }
-    ]
-  },
-  { id:'forest_zoo_park', cat:'animals', grades:['kg','g1','g2'], gradeLabel:'幼儿园~二年级', badge:'🐼 动物百科', badgeColor:'#16a34a', title:'疯狂森林动物园', subtitle:'萌宠动物 · 认识野生动物', cover_emoji:'🐼', bg_img:'/static/quiet_book/scene_adventure.webp',
-    pages:[
-      { title:'第 1 页 · 国宝熊猫竹林馆', bg:'linear-gradient(135deg,#dcfce7,#fef9c3)', story:'萌萌大熊猫正在吃竹子！把竹笋、小狐狸和蝴蝶贴进竹林吧！',
-        stickers:[{id:'z1',emoji:'🐼',zh:'国宝大熊猫',en:'Giant Panda',x:48,y:56},{id:'z2',emoji:'🎋',zh:'鲜嫩竹子',en:'Bamboo',x:24,y:44},{id:'z3',emoji:'🦊',zh:'机灵小狐狸',en:'Red Fox',x:74,y:58},{id:'z4',emoji:'🐨',zh:'树袋考拉',en:'Koala',x:28,y:26},{id:'z5',emoji:'🦋',zh:'森林蝴蝶',en:'Butterfly',x:72,y:26}] },
-      { title:'第 2 页 · 草原动物喂食区', bg:'linear-gradient(135deg,#fef3c7,#dcfce7)', story:'长颈鹿伸长脖子吃树叶啦，还有大象、狮子和斑马等你来认识！',
-        stickers:[{id:'z6',emoji:'🦒',zh:'高高长颈鹿',en:'Giraffe',x:28,y:46},{id:'z7',emoji:'🐘',zh:'喷水大象',en:'Elephant',x:68,y:56},{id:'z8',emoji:'🦁',zh:'威风小狮子',en:'Lion',x:48,y:64},{id:'z9',emoji:'🦓',zh:'条纹斑马',en:'Zebra',x:76,y:30},{id:'z10',emoji:'🌿',zh:'新鲜树叶',en:'Fresh Leaves',x:26,y:24}] },
-      { title:'第 3 页 · 森林动物运动会', bg:'linear-gradient(135deg,#e0f2fe,#fef9c3)', story:'动物运动会开始啦！小袋鼠跳远、小企鹅滑冰，谁能拿到冠军奖杯？',
-        stickers:[{id:'z11',emoji:'🦘',zh:'跳远袋鼠',en:'Kangaroo',x:30,y:56},{id:'z12',emoji:'🐧',zh:'萌萌企鹅',en:'Penguin',x:70,y:58},{id:'z13',emoji:'🐒',zh:'爬树小猴',en:'Monkey',x:26,y:28},{id:'z14',emoji:'🏆',zh:'冠军奖杯',en:'Trophy',x:50,y:34},{id:'z15',emoji:'🎈',zh:'彩旗气球',en:'Balloons',x:74,y:26}] }
-    ]
-  },
-  { id:'grade1_school_day', cat:'shop', grades:['kg','g1'], gradeLabel:'幼儿园 · 一年级', badge:'🎒 一年级必玩', badgeColor:'#2563eb', title:'一年级快乐校园日', subtitle:'幼小衔接 · 书包整理与课堂', cover_emoji:'🎒', bg_img:'/static/quiet_book/scene_cat_cafe.webp',
-    pages:[
-      { title:'第 1 页 · 整理我的小书包', bg:'linear-gradient(135deg,#eff6ff,#fef3c7)', story:'上一年级啦！把课本、铅笔盒、水壶和小红花整齐装进书包吧！',
-        stickers:[{id:'g1_1',emoji:'🎒',zh:'新书包',en:'School Bag',x:50,y:54},{id:'g1_2',emoji:'📚',zh:'语文数学书',en:'Textbooks',x:26,y:36},{id:'g1_3',emoji:'✏️',zh:'彩色铅笔',en:'Pencils',x:74,y:36},{id:'g1_4',emoji:'📐',zh:'直尺三角板',en:'Ruler',x:26,y:66},{id:'g1_5',emoji:'🌺',zh:'奖励小红花',en:'Red Flower',x:74,y:66}] },
-      { title:'第 2 页 · 趣味黑板小课堂', bg:'linear-gradient(135deg,#ecfdf5,#dbeafe)', story:'叮铃铃上课啦！把地球仪、小闹钟和举手发言勋章贴上黑板！',
-        stickers:[{id:'g1_6',emoji:'🧑‍🏫',zh:'温柔老师',en:'Teacher',x:30,y:52},{id:'g1_7',emoji:'🌍',zh:'地球仪',en:'Globe',x:72,y:44},{id:'g1_8',emoji:'⏰',zh:'准时闹钟',en:'Alarm Clock',x:50,y:26},{id:'g1_9',emoji:'📝',zh:'田字格本',en:'Notebook',x:50,y:64},{id:'g1_10',emoji:'⭐',zh:'发言之星',en:'Star Student',x:74,y:24}] },
-      { title:'第 3 页 · 课间十分钟操场', bg:'linear-gradient(135deg,#fef9c3,#dcfce7)', story:'下课去操场跳绳、踢足球、和好朋友分享苹果吧！',
-        stickers:[{id:'g1_11',emoji:'⚽',zh:'校园足球',en:'Soccer Ball',x:32,y:62},{id:'g1_12',emoji:'🏸',zh:'羽毛球拍',en:'Badminton',x:70,y:56},{id:'g1_13',emoji:'🍎',zh:'课间苹果',en:'Apple',x:26,y:32},{id:'g1_14',emoji:'☀️',zh:'灿烂阳光',en:'Sunshine',x:50,y:22},{id:'g1_15',emoji:'🏅',zh:'运动达人',en:'Sports Medal',x:74,y:28}] }
-    ]
-  },
-  { id:'grade3_science_lab', cat:'adventure', grades:['g3','g4'], gradeLabel:'三年级 · 四年级', badge:'🧪 三年级科学', badgeColor:'#0891b2', title:'三年级趣味科学实验室', subtitle:'STEM 启蒙 · 物理化学小实验', cover_emoji:'🧪', bg_img:'/static/quiet_book/scene_space.webp',
-    pages:[
-      { title:'第 1 页 · 火山喷发小实验', bg:'linear-gradient(135deg,#e0f2fe,#fef3c7)', story:'小苏打加白醋会发生什么？把烧杯、护目镜和实验火山拼上实验台！',
-        stickers:[{id:'sc1',emoji:'🧪',zh:'① 彩色试管',en:'Test Tube',x:26,y:44},{id:'sc2',emoji:'🌋',zh:'② 迷你火山',en:'Mini Volcano',x:50,y:54},{id:'sc3',emoji:'🥽',zh:'③ 护目镜',en:'Safety Goggles',x:74,y:34},{id:'sc4',emoji:'⚗️',zh:'④ 蒸馏烧瓶',en:'Flask',x:74,y:64},{id:'sc5',emoji:'📋',zh:'⑤ 实验记录',en:'Lab Notes',x:26,y:68}] },
-      { title:'第 2 页 · 微观细胞观察台', bg:'linear-gradient(135deg,#ede9fe,#dcfce7)', story:'用高倍显微镜观察树叶细胞和水滴里的奇妙微生物！',
-        stickers:[{id:'sc6',emoji:'🔬',zh:'光学显微镜',en:'Microscope',x:50,y:50},{id:'sc7',emoji:'🧬',zh:'DNA 双螺旋',en:'DNA Helix',x:26,y:34},{id:'sc8',emoji:'🦠',zh:'可爱微生物',en:'Microbe',x:74,y:38},{id:'sc9',emoji:'🍃',zh:'树叶标本',en:'Leaf Slide',x:28,y:66},{id:'sc10',emoji:'🔎',zh:'放大镜',en:'Magnifier',x:72,y:66}] },
-      { title:'第 3 页 · 磁铁与光学彩虹', bg:'linear-gradient(135deg,#fce7f3,#e0f2fe)', story:'三棱镜把白光分成七色彩虹，磁铁还能隔空吸起回形针！',
-        stickers:[{id:'sc11',emoji:'🧲',zh:'U形磁铁',en:'Magnet',x:30,y:54},{id:'sc12',emoji:'🌈',zh:'三棱镜彩虹',en:'Prism Rainbow',x:52,y:28},{id:'sc13',emoji:'💡',zh:'发光灯泡',en:'Light Bulb',x:74,y:44},{id:'sc14',emoji:'🧭',zh:'指南针',en:'Compass',x:50,y:66},{id:'sc15',emoji:'🏆',zh:'小小科学家',en:'Young Scientist',x:74,y:68}] }
-    ]
-  },
-  { id:'grade4_world_tour', cat:'adventure', grades:['g3','g4','g5'], gradeLabel:'四年级 · 五年级', badge:'🗺️ 地理大冒险', badgeColor:'#d97706', title:'四年级中国名胜环球游', subtitle:'大语文地理 · 名胜古迹拼图', cover_emoji:'🗺️', bg_img:'/static/quiet_book/scene_hanfu.webp',
-    pages:[
-      { title:'第 1 页 · 锦绣中华名胜行', bg:'linear-gradient(135deg,#fef3c7,#ffe4e6)', story:'乘坐复兴号高铁游览祖国大好河山，贴上长城、故宫和熊猫故乡！',
-        stickers:[{id:'wt1',emoji:'🏯',zh:'红墙故宫',en:'Forbidden City',x:50,y:46},{id:'wt2',emoji:'🚄',zh:'复兴号高铁',en:'High-Speed Rail',x:28,y:66},{id:'wt3',emoji:'🐼',zh:'成都大熊猫',en:'Chengdu Panda',x:74,y:62},{id:'wt4',emoji:'⛰️',zh:'巍峨泰山',en:'Mount Tai',x:26,y:32},{id:'wt5',emoji:'🏮',zh:'古城灯笼',en:'Ancient Lantern',x:74,y:28}] },
-      { title:'第 2 页 · 世界七大洲地标', bg:'linear-gradient(135deg,#dbeafe,#fef9c3)', story:'坐上客机环游世界！把埃菲尔铁塔、自由女神、富士山和金字塔贴到地图上！',
-        stickers:[{id:'wt6',emoji:'🗼',zh:'巴黎铁塔',en:'Eiffel Tower',x:28,y:46},{id:'wt7',emoji:'🗽',zh:'自由女神',en:'Statue of Liberty',x:74,y:44},{id:'wt8',emoji:'🗻',zh:'雪顶富士山',en:'Mount Fuji',x:50,y:54},{id:'wt9',emoji:'✈️',zh:'环游客机',en:'Airplane',x:50,y:22},{id:'wt10',emoji:'🐪',zh:'沙漠骆驼',en:'Desert Camel',x:28,y:68}] },
-      { title:'第 3 页 · 环球旅行纪念手账', bg:'linear-gradient(135deg,#ecfdf5,#ede9fe)', story:'盖满环球护照印章，珍藏每一次旅行的风景明信片！',
-        stickers:[{id:'wt11',emoji:'🛂',zh:'旅行护照',en:'Passport',x:30,y:52},{id:'wt12',emoji:'🗺️',zh:'世界地图',en:'World Map',x:52,y:44},{id:'wt13',emoji:'🧳',zh:'贴纸行李箱',en:'Suitcase',x:74,y:58},{id:'wt14',emoji:'📸',zh:'风景相机',en:'Camera',x:28,y:28},{id:'wt15',emoji:'🌐',zh:'地球小达人',en:'World Explorer',x:74,y:26}] }
-    ]
-  },
-  { id:'grade5_gear_circuit', cat:'assembly', grades:['g4','g5'], gradeLabel:'四~六年级', badge:'⚙️ 高阶STEM', badgeColor:'#4f46e5', title:'五年级机械齿轮与电路工坊', subtitle:'物理结构 · 串联电路分块拼装', cover_emoji:'⚙️', bg_img:'/static/quiet_book/scene_space.webp',
-    pages:[
-      { title:'第 1 页 · 5步拼装闭合电路', bg:'linear-gradient(135deg,#1e293b,#312e81)', story:'切换到「🧩 分块拼装」模式，按 ①电池→⑤灯泡 顺序接通点亮小灯泡！',
-        stickers:[{id:'gc1',emoji:'🔋',zh:'① 锂电池电源',en:'Battery',x:24,y:54},{id:'gc2',emoji:'🔌',zh:'② 导线开关',en:'Switch',x:44,y:66},{id:'gc3',emoji:'⚙️',zh:'③ 传动齿轮',en:'Gear',x:50,y:40},{id:'gc4',emoji:'💡',zh:'④ 点亮灯泡',en:'Light Bulb',x:76,y:44},{id:'gc5',emoji:'🤖',zh:'⑤ 智能芯片',en:'Microchip',x:74,y:68}] },
-      { title:'第 2 页 · 绿色风力发电站', bg:'linear-gradient(135deg,#e0f2fe,#dcfce7)', story:'风能与太阳能都是清洁能源，拼装一座未来绿色能源小镇吧！',
-        stickers:[{id:'gc6',emoji:'🌬️',zh:'强劲清风',en:'Wind Energy',x:24,y:28},{id:'gc7',emoji:'☀️',zh:'太阳能板',en:'Solar Panel',x:74,y:26},{id:'gc8',emoji:'⚡',zh:'清洁电能',en:'Clean Power',x:50,y:44},{id:'gc9',emoji:'🏡',zh:'零碳小屋',en:'Eco House',x:30,y:64},{id:'gc10',emoji:'🚗',zh:'新能源电车',en:'EV Car',x:72,y:64}] },
-      { title:'第 3 页 · 未来机器人总装厂', bg:'linear-gradient(135deg,#f1f5f9,#e0e7ff)', story:'给 AI 机器人装上机械臂、雷达传感器和能量核心！',
-        stickers:[{id:'gc11',emoji:'🦾',zh:'伺服机械臂',en:'Robotic Arm',x:28,y:48},{id:'gc12',emoji:'📡',zh:'雷达天线',en:'Radar',x:50,y:24},{id:'gc13',emoji:'🖥️',zh:'中控屏幕',en:'Control Panel',x:50,y:54},{id:'gc14',emoji:'🔧',zh:'精密扳手',en:'Wrench',x:74,y:62},{id:'gc15',emoji:'🏅',zh:'小小工程师',en:'Engineer',x:74,y:28}] }
-    ]
-  },
-  { id:'grade5_guka_journal', cat:'dress', grades:['g3','g4','g5'], gradeLabel:'三~六年级', badge:'✨ 爆火咕卡', badgeColor:'#a855f7', title:'高年级高颜值咕卡手账屋', subtitle:'创意美学 · 奶油胶咕卡与书桌', cover_emoji:'📔', bg_img:'/static/quiet_book/scene_princess.webp',
-    pages:[
-      { title:'第 1 页 · 闪耀奶油胶咕卡盘', bg:'linear-gradient(135deg,#fdf4ff,#fce7f3)', story:'高年级超火的 DIY 咕卡来啦！用蝴蝶结、珍珠、小熊和闪星装饰你的专属咕卡盘！',
-        stickers:[{id:'gk1',emoji:'🎀',zh:'丝带蝴蝶结',en:'Silk Ribbon',x:26,y:32},{id:'gk2',emoji:'🧸',zh:'奶油小熊',en:'Cream Bear',x:50,y:52},{id:'gk3',emoji:'✨',zh:'镭射闪星',en:'Holo Stars',x:74,y:30},{id:'gk4',emoji:'🫧',zh:'珍珠串链',en:'Pearl Chain',x:28,y:66},{id:'gk5',emoji:'💎',zh:'宝石挂坠',en:'Gem Charm',x:74,y:66}] },
-      { title:'第 2 页 · 梦幻学习书桌改造', bg:'linear-gradient(135deg,#eff6ff,#fdf2f8)', story:'布置一张治愈系高颜值学习书桌：护眼台灯、洞洞板、多肉盆栽和手账本！',
-        stickers:[{id:'gk6',emoji:'📔',zh:'精美手账本',en:'Journal',x:50,y:58},{id:'gk7',emoji:'🪴',zh:'多肉小盆栽',en:'Succulent',x:24,y:42},{id:'gk8',emoji:'🎧',zh:'无线耳机',en:'Headphones',x:74,y:40},{id:'gk9',emoji:'🕯️',zh:'香薰小夜灯',en:'Desk Lamp',x:26,y:68},{id:'gk10',emoji:'🖍️',zh:'莫兰迪彩笔',en:'Pastel Pens',x:74,y:68}] },
-      { title:'第 3 页 · 校园情绪日记墙', bg:'linear-gradient(135deg,#fffbeb,#f3e8ff)', story:'贴上心情便利贴、拍立得照片和梦想勋章，记录闪闪发光的成长日常！',
-        stickers:[{id:'gk11',emoji:'📸',zh:'拍立得相片',en:'Polaroid',x:30,y:40},{id:'gk12',emoji:'💌',zh:'时光信封',en:'Time Letter',x:52,y:56},{id:'gk13',emoji:'🎵',zh:'最爱歌单',en:'Playlist',x:74,y:36},{id:'gk14',emoji:'🍀',zh:'幸运四叶草',en:'Four-Leaf Clover',x:28,y:68},{id:'gk15',emoji:'🌟',zh:'自律打卡星',en:'Goal Star',x:72,y:68}] }
-    ]
-  },
-  { id:'princess_dressup', cat:'dress', grades:['kg','g1','g2'], gradeLabel:'幼儿园~二年级', badge:'🔥 经典爆款', badgeColor:'#ec4899', title:'星光公主换装衣帽间', subtitle:'时尚换装 · 3D 魔法衣橱', cover_emoji:'👗', bg_img:'/static/quiet_book/scene_princess.webp',
-    pages:[
-      { title:'第 1 页 · 公主梦幻衣帽间', bg:'linear-gradient(135deg,#fce7f3,#f3e8ff)', story:'小公主准备参加星空舞会啦，帮她贴上皇冠、礼服和水晶鞋吧！',
-        stickers:[{id:'p1',emoji:'👑',zh:'闪亮皇冠',en:'Crown',x:50,y:24},{id:'p2',emoji:'🎀',zh:'粉色蝴蝶结',en:'Ribbon',x:26,y:34},{id:'p3',emoji:'👗',zh:'星空礼服',en:'Dress',x:50,y:54},{id:'p4',emoji:'👠',zh:'水晶鞋',en:'Crystal Shoes',x:74,y:64},{id:'p5',emoji:'🪄',zh:'魔法棒',en:'Magic Wand',x:26,y:64}] },
-      { title:'第 2 页 · 魔法梳妆台', bg:'linear-gradient(135deg,#fff1f2,#e0e7ff)', story:'在梳妆台贴上蝴蝶发卡、花束和布偶小猫吧！',
-        stickers:[{id:'p6',emoji:'🪞',zh:'魔法镜',en:'Mirror',x:50,y:32},{id:'p7',emoji:'🦋',zh:'蓝蝶发卡',en:'Butterfly',x:25,y:30},{id:'p8',emoji:'💐',zh:'玫瑰花束',en:'Bouquet',x:76,y:34},{id:'p9',emoji:'🐱',zh:'布偶猫',en:'Kitten',x:28,y:66},{id:'p10',emoji:'👜',zh:'珍珠包',en:'Handbag',x:72,y:66}] },
-      { title:'第 3 页 · 城堡星空花园', bg:'linear-gradient(135deg,#ede9fe,#dbeafe)', story:'城堡花园亮起烟花，把独角兽和流星贴上天空！',
-        stickers:[{id:'p11',emoji:'🦄',zh:'独角兽',en:'Unicorn',x:30,y:58},{id:'p12',emoji:'🌙',zh:'弯弯月亮',en:'Moon',x:74,y:25},{id:'p13',emoji:'⭐',zh:'许愿星',en:'Star',x:26,y:25},{id:'p14',emoji:'🎠',zh:'旋转木马',en:'Carousel',x:70,y:60},{id:'p15',emoji:'🎆',zh:'城堡烟花',en:'Fireworks',x:50,y:30}] }
-    ]
-  },
-  { id:'hanfu_fairy', cat:'dress', grades:['g2','g3','g4','g5'], gradeLabel:'二~五年级', badge:'✨ 国潮上新', badgeColor:'#e11d48', title:'国风汉服小仙子', subtitle:'国潮换装 · 江南园林诗词', cover_emoji:'🏮', bg_img:'/static/quiet_book/scene_hanfu.webp',
-    pages:[
-      { title:'第 1 页 · 江南桃花亭换装', bg:'linear-gradient(135deg,#ffe4e6,#fef3c7)', story:'帮国风小仙子戴上桃花发簪、团扇和祥云红灯笼吧！',
-        stickers:[{id:'h1',emoji:'🏮',zh:'红灯笼',en:'Lantern',x:24,y:26},{id:'h2',emoji:'🪭',zh:'江南折扇',en:'Folding Fan',x:72,y:44},{id:'h3',emoji:'👘',zh:'锦绣汉服',en:'Hanfu',x:50,y:52},{id:'h4',emoji:'🌸',zh:'桃花簪',en:'Peach Blossom',x:30,y:64},{id:'h5',emoji:'🪕',zh:'古风琵琶',en:'Pipa',x:74,y:66}] },
-      { title:'第 2 页 · 荷塘赏月桥', bg:'linear-gradient(135deg,#ecfdf5,#dbeafe)', story:'荷塘锦鲤游来游去，贴上玉兔、荷花和明月！',
-        stickers:[{id:'h6',emoji:'🪷',zh:'粉荷花',en:'Lotus',x:30,y:64},{id:'h7',emoji:'🎏',zh:'幸运锦鲤',en:'Koi Fish',x:68,y:64},{id:'h8',emoji:'🌕',zh:'中秋满月',en:'Full Moon',x:50,y:24},{id:'h9',emoji:'🐇',zh:'月宫玉兔',en:'Jade Rabbit',x:26,y:36},{id:'h10',emoji:'🍵',zh:'清香盖碗茶',en:'Chinese Tea',x:74,y:36}] },
-      { title:'第 3 页 · 传统庙会集市', bg:'linear-gradient(135deg,#fef3c7,#fce7f3)', story:'逛逛热闹的国风庙会，贴上舞狮、糖葫芦和礼花！',
-        stickers:[{id:'h11',emoji:'🦁',zh:'醒狮贺岁',en:'Lion Dance',x:50,y:52},{id:'h12',emoji:'🍡',zh:'冰糖葫芦',en:'Tanghulu',x:26,y:58},{id:'h13',emoji:'🧧',zh:'福气红包',en:'Red Packet',x:74,y:58},{id:'h14',emoji:'🪁',zh:'燕子风筝',en:'Kite',x:30,y:26},{id:'h15',emoji:'🎆',zh:'新春礼花',en:'Fireworks',x:72,y:26}] }
-    ]
-  },
-  { id:'sweet_bakery', cat:'shop', grades:['kg','g1','g2'], gradeLabel:'幼儿园~二年级', badge:'🔥 人气榜', badgeColor:'#f59e0b', title:'草莓奶油甜品屋', subtitle:'职业过家家 · 小小烘焙师', cover_emoji:'🍰', bg_img:'/static/quiet_book/scene_bakery.webp',
-    pages:[
-      { title:'第 1 页 · 草莓蛋糕橱窗', bg:'linear-gradient(135deg,#fffbeb,#fce7f3)', story:'小小甜品师开张啦！把刚烤好的蛋糕和甜甜圈摆进橱窗！',
-        stickers:[{id:'b1',emoji:'🎂',zh:'草莓蛋糕',en:'Cake',x:50,y:46},{id:'b2',emoji:'🍩',zh:'甜甜圈',en:'Donut',x:24,y:32},{id:'b3',emoji:'🧁',zh:'纸杯蛋糕',en:'Cupcake',x:76,y:32},{id:'b4',emoji:'🍦',zh:'冰淇淋',en:'Ice Cream',x:26,y:66},{id:'b5',emoji:'🍓',zh:'大草莓',en:'Strawberry',x:74,y:66}] },
-      { title:'第 2 页 · 下午茶饮品吧', bg:'linear-gradient(135deg,#fef3c7,#dcfce7)', story:'帮小客人搭配珍珠奶茶、牛角包和焦糖布丁吧！',
-        stickers:[{id:'b6',emoji:'🧋',zh:'珍珠奶茶',en:'Bubble Tea',x:30,y:40},{id:'b7',emoji:'🥐',zh:'牛角包',en:'Croissant',x:70,y:40},{id:'b8',emoji:'🍪',zh:'曲奇饼干',en:'Cookie',x:50,y:66},{id:'b9',emoji:'🍊',zh:'鲜榨橙汁',en:'Orange Juice',x:24,y:66},{id:'b10',emoji:'🍮',zh:'焦糖布丁',en:'Pudding',x:76,y:66}] },
-      { title:'第 3 页 · 快乐生日派对', bg:'linear-gradient(135deg,#ffe4e6,#fef9c3)', story:'拉上气球和彩带，大家一起唱生日快乐歌吧！',
-        stickers:[{id:'b11',emoji:'🎈',zh:'派对气球',en:'Balloon',x:24,y:28},{id:'b12',emoji:'🎁',zh:'惊喜礼盒',en:'Gift Box',x:74,y:62},{id:'b13',emoji:'🍭',zh:'棒棒糖',en:'Lollipop',x:28,y:62},{id:'b14',emoji:'🧸',zh:'小熊玩偶',en:'Teddy Bear',x:50,y:48},{id:'b15',emoji:'🎊',zh:'彩带礼花',en:'Confetti',x:74,y:28}] }
-    ]
-  },
-  { id:'space_adventure', cat:'assembly', grades:['g3','g4','g5'], gradeLabel:'三~六年级', badge:'🚀 3D航天', badgeColor:'#2563eb', title:'星际火箭发射基地', subtitle:'机械拼装 · 航天科普启蒙', cover_emoji:'🚀', bg_img:'/static/quiet_book/scene_space.webp',
-    pages:[
-      { title:'第 1 页 · 火箭发射塔拼装', bg:'linear-gradient(135deg,#0f172a,#1e3a8a)', story:'3、2、1 点火升空！按步骤把火箭、宇航员和卫星贴到发射轨道上！',
-        stickers:[{id:'s1',emoji:'🚀',zh:'① 太空火箭',en:'Rocket',x:50,y:46},{id:'s2',emoji:'👨‍🚀',zh:'② 宇航员',en:'Astronaut',x:24,y:56},{id:'s3',emoji:'🛰️',zh:'③ 人造卫星',en:'Satellite',x:76,y:30},{id:'s4',emoji:'🌍',zh:'④ 蓝色地球',en:'Earth',x:26,y:26},{id:'s5',emoji:'☄️',zh:'⑤ 闪亮彗星',en:'Comet',x:74,y:64}] },
-      { title:'第 2 页 · 太阳系漫游', bg:'linear-gradient(135deg,#1e1b4b,#312e81)', story:'认识美丽的土星光环和太阳公公，贴上外星小飞碟！',
-        stickers:[{id:'s6',emoji:'🪐',zh:'光环土星',en:'Saturn',x:50,y:44},{id:'s7',emoji:'☀️',zh:'发光太阳',en:'Sun',x:22,y:26},{id:'s8',emoji:'🛸',zh:'神秘飞碟',en:'UFO',x:76,y:30},{id:'s9',emoji:'👽',zh:'外星伙伴',en:'Alien',x:28,y:66},{id:'s10',emoji:'🌌',zh:'璀璨银河',en:'Galaxy',x:72,y:66}] },
-      { title:'第 3 页 · 月球科学基地', bg:'linear-gradient(135deg,#1e293b,#334155)', story:'登上月球插上小旗，用望远镜探索浩瀚宇宙！',
-        stickers:[{id:'s11',emoji:'🌕',zh:'大月亮',en:'Full Moon',x:50,y:32},{id:'s12',emoji:'🔭',zh:'望远镜',en:'Telescope',x:26,y:62},{id:'s13',emoji:'🤖',zh:'探索机器人',en:'Robot',x:74,y:62},{id:'s14',emoji:'🚩',zh:'探险小旗',en:'Flag',x:48,y:64},{id:'s15',emoji:'⭐',zh:'北极星',en:'North Star',x:76,y:24}] }
-    ]
-  },
-  { id:'ocean_mermaid', cat:'adventure', grades:['g1','g2','g3'], gradeLabel:'一~三年级', badge:'🌊 3D海洋', badgeColor:'#0891b2', title:'海底奇幻水族馆', subtitle:'自然科普 · 珊瑚礁海洋馆', cover_emoji:'🐬', bg_img:'/static/quiet_book/scene_ocean.webp',
-    pages:[
-      { title:'第 1 页 · 珊瑚礁海底王国', bg:'linear-gradient(135deg,#cffafe,#dbeafe)', story:'潜入湛蓝海底，把美人鱼、海豚、海龟和珊瑚贴满海洋吧！',
-        stickers:[{id:'o1',emoji:'🧜‍♀️',zh:'小美人鱼',en:'Mermaid',x:50,y:48},{id:'o2',emoji:'🐬',zh:'微笑海豚',en:'Dolphin',x:26,y:32},{id:'o3',emoji:'🐢',zh:'大海龟',en:'Sea Turtle',x:74,y:34},{id:'o4',emoji:'🪸',zh:'粉红珊瑚',en:'Coral',x:26,y:68},{id:'o5',emoji:'🐚',zh:'珍珠贝壳',en:'Seashell',x:74,y:68}] },
-      { title:'第 2 页 · 深海泡泡音乐会', bg:'linear-gradient(135deg,#bae6fd,#e0e7ff)', story:'章鱼打鼓、鲸鱼唱歌，贴上海底小伙伴一起开音乐会！',
-        stickers:[{id:'o6',emoji:'🐋',zh:'蓝鲸歌手',en:'Blue Whale',x:50,y:36},{id:'o7',emoji:'🐙',zh:'小章鱼',en:'Octopus',x:26,y:62},{id:'o8',emoji:'🐠',zh:'热带小丑鱼',en:'Clownfish',x:74,y:58},{id:'o9',emoji:'🫧',zh:'海底泡泡',en:'Bubbles',x:28,y:28},{id:'o10',emoji:'⭐',zh:'海星宝宝',en:'Starfish',x:72,y:28}] },
-      { title:'第 3 页 · 沉船珍珠宝藏', bg:'linear-gradient(135deg,#a5f3fc,#ede9fe)', story:'找到海底宝箱啦，贴上宝石、皇冠和小螃蟹！',
-        stickers:[{id:'o11',emoji:'🦀',zh:'横行小螃蟹',en:'Crab',x:30,y:64},{id:'o12',emoji:'💎',zh:'海洋宝石',en:'Ocean Gem',x:50,y:42},{id:'o13',emoji:'👑',zh:'海王皇冠',en:'Sea Crown',x:72,y:34},{id:'o14',emoji:'⚓',zh:'大船锚',en:'Anchor',x:26,y:34},{id:'o15',emoji:'🐡',zh:'圆滚河豚',en:'Pufferfish',x:74,y:64}] }
-    ]
-  },
-  { id:'fire_truck_build', cat:'assembly', grades:['kg','g1','g2'], gradeLabel:'幼儿园~二年级', badge:'🧩 分块拼装', badgeColor:'#dc2626', title:'超级消防救援站', subtitle:'工程车分块组装 · 安全教育', cover_emoji:'🚒', bg_img:'/static/quiet_book/scene_adventure.webp',
-    pages:[
-      { title:'第 1 页 · 消防车 5 步组装', bg:'linear-gradient(135deg,#fee2e2,#fef3c7)', story:'切换到「🧩 分块拼装」模式，按 ①→⑤ 顺序拼出超级消防车！',
-        stickers:[{id:'f1',emoji:'🛞',zh:'① 越野大车轮',en:'Big Wheel',x:34,y:68},{id:'f2',emoji:'🚒',zh:'② 消防车身',en:'Fire Truck',x:52,y:54},{id:'f3',emoji:'🪜',zh:'③ 高空云梯',en:'Rescue Ladder',x:72,y:36},{id:'f4',emoji:'🚨',zh:'④ 闪亮警灯',en:'Siren Light',x:52,y:28},{id:'f5',emoji:'👨‍🚒',zh:'⑤ 勇敢消防员',en:'Firefighter',x:24,y:50}] },
-      { title:'第 2 页 · 紧急灭火救援', bg:'linear-gradient(135deg,#ffedd5,#e0f2fe)', story:'呜哇呜哇！快贴上高压水枪、灭火器和救援直升机！',
-        stickers:[{id:'f6',emoji:'💦',zh:'高压水柱',en:'Water Spray',x:50,y:44},{id:'f7',emoji:'🧯',zh:'安全灭火器',en:'Extinguisher',x:26,y:62},{id:'f8',emoji:'🚁',zh:'救援直升机',en:'Helicopter',x:74,y:26},{id:'f9',emoji:'🔥',zh:'待扑灭火苗',en:'Flame',x:72,y:60},{id:'f10',emoji:'📢',zh:'指挥喇叭',en:'Megaphone',x:26,y:30}] },
-      { title:'第 3 页 · 城市安全小卫士', bg:'linear-gradient(135deg,#dcfce7,#dbeafe)', story:'大火扑灭啦！给勇敢的小消防员贴上荣誉奖章吧！',
-        stickers:[{id:'f11',emoji:'🏅',zh:'英雄勋章',en:'Hero Medal',x:50,y:38},{id:'f12',emoji:'🏢',zh:'平安大楼',en:'Safe Building',x:26,y:56},{id:'f13',emoji:'🌳',zh:'绿色大树',en:'Green Tree',x:74,y:58},{id:'f14',emoji:'🌈',zh:'晴空彩虹',en:'Rainbow',x:50,y:20},{id:'f15',emoji:'🎉',zh:'胜利欢呼',en:'Victory',x:50,y:68}] }
-    ]
-  },
-  { id:'dino_fossil_build', cat:'assembly', grades:['g1','g2','g3'], gradeLabel:'一~三年级', badge:'🦖 男孩最爱', badgeColor:'#16a34a', title:'恐龙化石 3D 拼装馆', subtitle:'史前探秘 · 恐龙复活拼接', cover_emoji:'🦕', bg_img:'/static/quiet_book/scene_adventure.webp',
-    pages:[
-      { title:'第 1 页 · 恐龙山谷拼装', bg:'linear-gradient(135deg,#dcfce7,#fef9c3)', story:'按步骤把霸王龙、腕龙、恐龙蛋和火山拼进史前山谷！',
-        stickers:[{id:'d1',emoji:'🌋',zh:'① 史前火山',en:'Volcano',x:76,y:26},{id:'d2',emoji:'🌴',zh:'② 棕榈大树',en:'Palm Tree',x:24,y:28},{id:'d3',emoji:'🦖',zh:'③ 霸王龙',en:'T-Rex',x:30,y:56},{id:'d4',emoji:'🦕',zh:'④ 长颈腕龙',en:'Brachiosaurus',x:70,y:54},{id:'d5',emoji:'🥚',zh:'⑤ 恐龙蛋窝',en:'Dino Egg',x:50,y:68}] },
-      { title:'第 2 页 · 森林水果野餐', bg:'linear-gradient(135deg,#ecfdf5,#dbeafe)', story:'恐龙宝宝饿啦，把西瓜、香蕉和嫩叶拼成丰盛大餐！',
-        stickers:[{id:'d6',emoji:'🍉',zh:'大西瓜',en:'Watermelon',x:28,y:58},{id:'d7',emoji:'🍌',zh:'黄香蕉',en:'Banana',x:72,y:58},{id:'d8',emoji:'🌿',zh:'嫩绿树叶',en:'Leaves',x:50,y:36},{id:'d9',emoji:'🦋',zh:'森林蝴蝶',en:'Butterfly',x:26,y:28},{id:'d10',emoji:'🌈',zh:'雨后彩虹',en:'Rainbow',x:74,y:26}] },
-      { title:'第 3 页 · 恐龙孵化派对', bg:'linear-gradient(135deg,#fef3c7,#e0f2fe)', story:'咔嚓！恐龙宝宝破壳而出，贴上探险奖杯吧！',
-        stickers:[{id:'d11',emoji:'🐣',zh:'破壳小恐龙',en:'Baby Dino',x:50,y:50},{id:'d12',emoji:'☀️',zh:'温暖太阳',en:'Warm Sun',x:24,y:24},{id:'d13',emoji:'☁️',zh:'软绵白云',en:'Cloud',x:74,y:24},{id:'d14',emoji:'🌺',zh:'热带花朵',en:'Hibiscus',x:26,y:66},{id:'d15',emoji:'🏆',zh:'探险勋章',en:'Trophy',x:74,y:66}] }
-    ]
-  },
-  { id:'mini_supermarket', cat:'shop', grades:['kg','g1','g2'], gradeLabel:'幼儿园~二年级', badge:'🛒 生活认知', badgeColor:'#059669', title:'彩虹迷你便利店', subtitle:'过家家 · 财商与商品分类', cover_emoji:'🛒', bg_img:'/static/quiet_book/scene_bakery.webp',
-    pages:[
-      { title:'第 1 页 · 鲜果蔬菜货架', bg:'linear-gradient(135deg,#dcfce7,#fef9c3)', story:'小小店长上货啦！把苹果、西兰花和胡萝卜摆整齐！',
-        stickers:[{id:'m1',emoji:'🍎',zh:'红苹果',en:'Red Apple',x:26,y:34},{id:'m2',emoji:'🥦',zh:'西兰花',en:'Broccoli',x:50,y:34},{id:'m3',emoji:'🥕',zh:'胡萝卜',en:'Carrot',x:74,y:34},{id:'m4',emoji:'🍉',zh:'甜西瓜',en:'Watermelon',x:34,y:64},{id:'m5',emoji:'🛒',zh:'购物车',en:'Shopping Cart',x:68,y:64}] },
-      { title:'第 2 页 · 零食牛奶冷柜', bg:'linear-gradient(135deg,#e0f2fe,#fdf2f8)', story:'把鲜牛奶、奶酪和三明治放进保鲜冷柜吧！',
-        stickers:[{id:'m6',emoji:'🥛',zh:'鲜牛奶',en:'Fresh Milk',x:26,y:38},{id:'m7',emoji:'🧀',zh:'香浓奶酪',en:'Cheese',x:50,y:38},{id:'m8',emoji:'🥪',zh:'三明治',en:'Sandwich',x:74,y:38},{id:'m9',emoji:'🍫',zh:'巧克力',en:'Chocolate',x:34,y:66},{id:'m10',emoji:'🧃',zh:'苹果汁',en:'Apple Juice',x:66,y:66}] },
-      { title:'第 3 页 · 叮咚收银结账台', bg:'linear-gradient(135deg,#fef3c7,#e0e7ff)', story:'扫码结账滴一声！贴上收银小票、购物袋和小金币！',
-        stickers:[{id:'m11',emoji:'🧾',zh:'购物小票',en:'Receipt',x:28,y:36},{id:'m12',emoji:'🛍️',zh:'购物袋',en:'Shopping Bag',x:52,y:56},{id:'m13',emoji:'🪙',zh:'小小金币',en:'Gold Coins',x:74,y:36},{id:'m14',emoji:'📦',zh:'快递包裹',en:'Parcel Box',x:28,y:66},{id:'m15',emoji:'🏷️',zh:'特价标签',en:'Price Tag',x:74,y:66}] }
-    ]
-  },
-  { id:'kids_hospital', cat:'shop', grades:['kg','g1'], gradeLabel:'幼儿园 · 一年级', badge:'🩺 职业体验', badgeColor:'#0ea5e9', title:'萌萌儿童小医院', subtitle:'小小医生 · 消除看病恐惧', cover_emoji:'🩺', bg_img:'/static/quiet_book/scene_princess.webp',
-    pages:[
-      { title:'第 1 页 · 暖心体检诊室', bg:'linear-gradient(135deg,#e0f2fe,#f0fdf4)', story:'小小医生上班啦！用听诊器、体温计帮小熊做健康体检！',
-        stickers:[{id:'k1',emoji:'🩺',zh:'听诊器',en:'Stethoscope',x:30,y:40},{id:'k2',emoji:'🌡️',zh:'体温计',en:'Thermometer',x:70,y:36},{id:'k3',emoji:'🧸',zh:'小熊病人',en:'Teddy Patient',x:50,y:58},{id:'k4',emoji:'🩹',zh:'卡通创可贴',en:'Bandage',x:26,y:66},{id:'k5',emoji:'💊',zh:'维生素糖',en:'Vitamins',x:74,y:66}] },
-      { title:'第 2 页 · 护牙亮白诊室', bg:'linear-gradient(135deg,#f0f9ff,#fef9c3)', story:'帮小兔子刷亮亮牙齿，贴上牙刷、苹果和笑脸奖章！',
-        stickers:[{id:'k6',emoji:'🦷',zh:'洁白牙齿',en:'Clean Tooth',x:50,y:44},{id:'k7',emoji:'🪥',zh:'软毛牙刷',en:'Toothbrush',x:28,y:56},{id:'k8',emoji:'🫧',zh:'薄荷泡泡',en:'Mint Foam',x:72,y:36},{id:'k9',emoji:'🐰',zh:'乖巧小兔',en:'Bunny',x:28,y:30},{id:'k10',emoji:'🌟',zh:'护牙小星',en:'Healthy Star',x:74,y:64}] },
-      { title:'第 3 页 · 急救爱心车队', bg:'linear-gradient(135deg,#fee2e2,#e0f2fe)', story:'叮咚！把救护车、急救箱和爱心花束贴到花园门口吧！',
-        stickers:[{id:'k11',emoji:'🚑',zh:'爱心救护车',en:'Ambulance',x:50,y:56},{id:'k12',emoji:'🧰',zh:'红十字药箱',en:'First Aid Kit',x:26,y:40},{id:'k13',emoji:'💐',zh:'康复花束',en:'Flowers',x:74,y:42},{id:'k14',emoji:'❤️',zh:'温暖爱心',en:'Warm Heart',x:50,y:24},{id:'k15',emoji:'🏅',zh:'最佳医生',en:'Best Doctor',x:74,y:66}] }
-    ]
-  },
-  { id:'weather_seasons', cat:'adventure', grades:['g2','g3','g4'], gradeLabel:'二~四年级', badge:'🌦 自然百科', badgeColor:'#7c3aed', title:'四季气象观测站', subtitle:'自然通识 · 春夏秋冬认知', cover_emoji:'🌦️', bg_img:'/static/quiet_book/scene_ocean.webp',
-    pages:[
-      { title:'第 1 页 · 春暖花开风筝节', bg:'linear-gradient(135deg,#dcfce7,#fef9c3)', story:'春天来啦！贴上嫩芽、樱花、燕子和彩色风筝！',
-        stickers:[{id:'w1',emoji:'🌸',zh:'粉色樱花',en:'Cherry Blossom',x:26,y:34},{id:'w2',emoji:'🪁',zh:'春天风筝',en:'Kite',x:72,y:28},{id:'w3',emoji:'🌱',zh:'破土嫩芽',en:'Sprout',x:50,y:66},{id:'w4',emoji:'🐝',zh:'勤劳蜜蜂',en:'Honeybee',x:30,y:60},{id:'w5',emoji:'☀️',zh:'暖春太阳',en:'Spring Sun',x:50,y:24}] },
-      { title:'第 2 页 · 夏日彩虹雷阵雨', bg:'linear-gradient(135deg,#bae6fd,#fef3c7)', story:'阵雨过后出现七色彩虹，把太阳、雨伞和西瓜贴上吧！',
-        stickers:[{id:'w6',emoji:'🌈',zh:'七色彩虹',en:'Rainbow',x:50,y:28},{id:'w7',emoji:'☂️',zh:'小花雨伞',en:'Umbrella',x:28,y:56},{id:'w8',emoji:'🍉',zh:'冰甜西瓜',en:'Watermelon',x:72,y:60},{id:'w9',emoji:'🌻',zh:'向日葵',en:'Sunflower',x:50,y:64},{id:'w10',emoji:'⛅',zh:'晴间多云',en:'Partly Cloudy',x:76,y:28}] },
-      { title:'第 3 页 · 秋枫冬雪奇遇记', bg:'linear-gradient(135deg,#ffedd5,#e0f2fe)', story:'一边是金黄枫叶，一边是晶莹雪花，拼出奇妙季节对照！',
-        stickers:[{id:'w11',emoji:'🍁',zh:'红艳枫叶',en:'Maple Leaf',x:26,y:34},{id:'w12',emoji:'🎃',zh:'丰收南瓜',en:'Pumpkin',x:28,y:64},{id:'w13',emoji:'❄️',zh:'六角雪花',en:'Snowflake',x:74,y:32},{id:'w14',emoji:'⛄',zh:'堆大雪人',en:'Snowman',x:72,y:62},{id:'w15',emoji:'🧭',zh:'气象罗盘',en:'Compass',x:50,y:48}] }
-    ]
-  },
-  { id:'pet_house', cat:'animals', grades:['kg','g1','g2'], gradeLabel:'幼儿园~二年级', badge:'🐶 萌犬治愈', badgeColor:'#f97316', title:'萌犬温馨双层别墅', subtitle:'宠物照料 · 柴犬与布偶猫', cover_emoji:'🐶', bg_img:'/static/quiet_book/scene_capybara.webp',
-    pages:[
-      { title:'第 1 页 · 阳光宠物客厅', bg:'linear-gradient(135deg,#fff7ed,#fef3c7)', story:'小柴犬和布偶猫在等你呢！把毛线球和骨头贴好吧！',
-        stickers:[{id:'pt1',emoji:'🐶',zh:'小柴犬',en:'Puppy',x:30,y:56},{id:'pt2',emoji:'🐱',zh:'小猫咪',en:'Kitty',x:70,y:56},{id:'pt3',emoji:'🧶',zh:'毛线球',en:'Yarn Ball',x:50,y:68},{id:'pt4',emoji:'🦴',zh:'磨牙骨',en:'Bone',x:26,y:28},{id:'pt5',emoji:'🐟',zh:'小鱼干',en:'Fish',x:74,y:28}] },
-      { title:'第 2 页 · 泡泡洗澡间', bg:'linear-gradient(135deg,#e0f2fe,#f0fdf4)', story:'给萌宠洗个香喷喷的泡泡浴，贴上小黄鸭和泡泡！',
-        stickers:[{id:'pt6',emoji:'🛁',zh:'泡泡浴缸',en:'Bath',x:50,y:54},{id:'pt7',emoji:'🦆',zh:'小黄鸭',en:'Duck',x:26,y:48},{id:'pt8',emoji:'🫧',zh:'七彩泡泡',en:'Bubbles',x:74,y:30},{id:'pt9',emoji:'🧴',zh:'沐浴露',en:'Shampoo',x:26,y:26},{id:'pt10',emoji:'🎀',zh:'蝴蝶结',en:'Bow',x:74,y:64}] },
-      { title:'第 3 页 · 公园草坪撒欢', bg:'linear-gradient(135deg,#dcfce7,#fefce8)', story:'带萌宠去公园玩皮球和飞盘吧！',
-        stickers:[{id:'pt11',emoji:'⚽',zh:'草地皮球',en:'Ball',x:32,y:64},{id:'pt12',emoji:'🥏',zh:'彩虹飞盘',en:'Frisbee',x:70,y:34},{id:'pt13',emoji:'🌻',zh:'向日葵',en:'Sunflower',x:24,y:34},{id:'pt14',emoji:'🐰',zh:'垂耳兔',en:'Bunny',x:68,y:64},{id:'pt15',emoji:'🌤️',zh:'晴朗暖阳',en:'Sunny',x:50,y:24}] }
-    ]
-  },
-  { id:'winter_christmas', cat:'cozy', grades:['kg','g1','g2','g3','g4'], gradeLabel:'全龄节日', badge:'🎄 节日限定', badgeColor:'#15803d', title:'奇幻圣诞冰雪屋', subtitle:'节日主题 · 圣诞派对堆雪人', cover_emoji:'🎄', bg_img:'/static/quiet_book/scene_space.webp',
-    pages:[
-      { title:'第 1 页 · 装扮圣诞大树', bg:'linear-gradient(135deg,#fee2e2,#dcfce7)', story:'叮叮当！给圣诞树挂满彩球、姜饼人和星星吧！',
-        stickers:[{id:'x1',emoji:'🎄',zh:'圣诞大树',en:'Christmas Tree',x:50,y:52},{id:'x2',emoji:'⭐',zh:'树顶金星',en:'Gold Star',x:50,y:22},{id:'x3',emoji:'🎁',zh:'圣诞礼物',en:'Present',x:26,y:66},{id:'x4',emoji:'🧦',zh:'礼物长袜',en:'Stocking',x:74,y:36},{id:'x5',emoji:'🍪',zh:'姜饼小人',en:'Gingerbread',x:74,y:66}] },
-      { title:'第 2 页 · 雪地堆雪人', bg:'linear-gradient(135deg,#e0f2fe,#f8fafc)', story:'下雪啦！和驯鹿、企鹅一起堆大雪人吧！',
-        stickers:[{id:'x6',emoji:'⛄',zh:'大雪人',en:'Snowman',x:50,y:54},{id:'x7',emoji:'🦌',zh:'圣诞驯鹿',en:'Reindeer',x:26,y:56},{id:'x8',emoji:'❄️',zh:'六角雪花',en:'Snowflake',x:28,y:24},{id:'x9',emoji:'🐧',zh:'萌萌企鹅',en:'Penguin',x:74,y:60},{id:'x10',emoji:'🧣',zh:'暖暖围巾',en:'Scarf',x:74,y:28}] },
-      { title:'第 3 页 · 圣诞老人送礼物', bg:'linear-gradient(135deg,#ede9fe,#ffe4e6)', story:'圣诞老人坐着雪橇飞来啦，贴上铃铛和祝福！',
-        stickers:[{id:'x11',emoji:'🎅',zh:'圣诞老人',en:'Santa Claus',x:50,y:44},{id:'x12',emoji:'🛷',zh:'魔法雪橇',en:'Sleigh',x:26,y:62},{id:'x13',emoji:'🔔',zh:'金色铃铛',en:'Jingle Bell',x:74,y:28},{id:'x14',emoji:'🕯️',zh:'暖心蜡烛',en:'Candle',x:74,y:62},{id:'x15',emoji:'🌟',zh:'平安夜星光',en:'Starlight',x:26,y:26}] }
-    ]
-  },
-  { id:'bunny_carrot_farm', cat:'animals', grades:['kg','g1'], gradeLabel:'幼儿园 · 一年级', badge:'🐰 3D农场', badgeColor:'#f97316', title:'软萌兔兔胡萝卜农场', subtitle:'萌宠动物 · 丰收采摘体验', cover_emoji:'🐰', bg_img:'/static/quiet_book/scene_farm.webp',
-    pages:[
-      { title:'第 1 页 · 拔大胡萝卜菜园', bg:'linear-gradient(135deg,#dcfce7,#fef3c7)', story:'软萌垂耳兔来菜园拔胡萝卜啦！把篮子、浇水壶和胡萝卜贴进田里吧！',
-        stickers:[{id:'bn1',emoji:'🐰',zh:'垂耳小兔',en:'Bunny',x:48,y:56},{id:'bn2',emoji:'🥕',zh:'大胡萝卜',en:'Carrot',x:26,y:64},{id:'bn3',emoji:'🧺',zh:'编织菜篮',en:'Basket',x:72,y:64},{id:'bn4',emoji:'🌻',zh:'向日葵',en:'Sunflower',x:26,y:30},{id:'bn5',emoji:'☀️',zh:'暖暖太阳',en:'Sunny',x:74,y:24}] },
-      { title:'第 2 页 · 草莓浆果采摘园', bg:'linear-gradient(135deg,#ffe4e6,#dcfce7)', story:'红彤彤的大草莓成熟啦，还有蓝莓、樱桃和小蜜蜂！',
-        stickers:[{id:'bn6',emoji:'🍓',zh:'甜草莓',en:'Strawberry',x:30,y:58},{id:'bn7',emoji:'🍒',zh:'红樱桃',en:'Cherry',x:52,y:62},{id:'bn8',emoji:'🫐',zh:'紫蓝莓',en:'Blueberry',x:74,y:58},{id:'bn9',emoji:'🐝',zh:'采蜜小蜂',en:'Honeybee',x:28,y:28},{id:'bn10',emoji:'👒',zh:'草帽',en:'Sun Hat',x:72,y:28}] },
-      { title:'第 3 页 · 农场风车野餐会', bg:'linear-gradient(135deg,#fef9c3,#e0f2fe)', story:'丰收之后在小风车下开草坪野餐会，和绵羊、小鸡一起分享！',
-        stickers:[{id:'bn11',emoji:'🐑',zh:'卷毛小羊',en:'Little Lamb',x:28,y:56},{id:'bn12',emoji:'🐥',zh:'黄绒小鸡',en:'Chick',x:72,y:60},{id:'bn13',emoji:'🥧',zh:'胡萝卜派',en:'Carrot Pie',x:50,y:62},{id:'bn14',emoji:'🎈',zh:'彩色气球',en:'Balloon',x:26,y:26},{id:'bn15',emoji:'🌈',zh:'田园彩虹',en:'Rainbow',x:50,y:22}] }
-    ]
-  },
-  { id:'strawberry_bear_park', cat:'animals', grades:['kg','g1','g2'], gradeLabel:'幼儿园~二年级', badge:'🐻 3D游乐园', badgeColor:'#ec4899', title:'草莓熊甜心游乐园', subtitle:'萌宠乐园 · 摩天轮与棉花糖', cover_emoji:'🧸', bg_img:'/static/quiet_book/scene_amusement.webp',
-    pages:[
-      { title:'第 1 页 · 粉色摩天轮广场', bg:'linear-gradient(135deg,#fce7f3,#e0f2fe)', story:'草莓熊来游乐园玩啦！把摩天轮、气球和门票贴到广场上！',
-        stickers:[{id:'am1',emoji:'🧸',zh:'草莓小熊',en:'Strawberry Bear',x:48,y:56},{id:'am2',emoji:'🎡',zh:'粉色摩天轮',en:'Ferris Wheel',x:26,y:36},{id:'am3',emoji:'🎠',zh:'旋转木马',en:'Carousel',x:74,y:44},{id:'am4',emoji:'🎟️',zh:'乐园门票',en:'Ticket',x:26,y:66},{id:'am5',emoji:'🎈',zh:'爱心气球',en:'Balloon',x:74,y:24}] },
-      { title:'第 2 页 · 甜蜜棉花糖小摊', bg:'linear-gradient(135deg,#fffbeb,#fce7f3)', story:'买一根彩虹棉花糖、爆米花和草莓圣代吧！',
-        stickers:[{id:'am6',emoji:'🍿',zh:'焦糖爆米花',en:'Popcorn',x:28,y:58},{id:'am7',emoji:'🍧',zh:'草莓刨冰',en:'Shaved Ice',x:50,y:54},{id:'am8',emoji:'🍭',zh:'七彩棒棒糖',en:'Lollipop',x:74,y:58},{id:'am9',emoji:'🍦',zh:'甜筒雪糕',en:'Ice Cream',x:30,y:30},{id:'am10',emoji:'🎀',zh:'蝴蝶结发箍',en:'Headband',x:72,y:28}] },
-      { title:'第 3 页 · 城堡星光花车巡游', bg:'linear-gradient(135deg,#ede9fe,#fce7f3)', story:'夜幕降临，游乐园城堡绽放烟花，花车巡游开始啦！',
-        stickers:[{id:'am11',emoji:'🏰',zh:'梦幻城堡',en:'Castle',x:50,y:44},{id:'am12',emoji:'🎆',zh:'星光烟花',en:'Fireworks',x:26,y:24},{id:'am13',emoji:'🎇',zh:'仙女棒',en:'Sparkler',x:74,y:26},{id:'am14',emoji:'🎁',zh:'抓娃娃奖品',en:'Prize Gift',x:28,y:66},{id:'am15',emoji:'👑',zh:'乐园小公主',en:'Crown',x:72,y:64}] }
-    ]
-  },
-  { id:'sushi_restaurant', cat:'shop', grades:['kg','g1','g2','g3'], gradeLabel:'幼儿园~三年级', badge:'🍣 美食爆款', badgeColor:'#ef4444', title:'回转寿司美食料理店', subtitle:'美食经营 · 小小料理大师', cover_emoji:'🍣', bg_img:'/static/quiet_book/scene_bakery.webp',
-    pages:[
-      { title:'第 1 页 · 回转寿司传送带', bg:'linear-gradient(135deg,#fff7ed,#fee2e2)', story:'欢迎光临！把三文鱼寿司、饭团、天妇罗放上传送带吧！',
-        stickers:[{id:'su1',emoji:'🍣',zh:'三文鱼寿司',en:'Sushi',x:30,y:52},{id:'su2',emoji:'🍙',zh:'海苔饭团',en:'Onigiri',x:52,y:52},{id:'su3',emoji:'🍤',zh:'黄金天妇罗',en:'Tempura',x:74,y:52},{id:'su4',emoji:'🥢',zh:'环保木筷',en:'Chopsticks',x:28,y:28},{id:'su5',emoji:'🍵',zh:'热玄米茶',en:'Green Tea',x:74,y:28}] },
-      { title:'第 2 页 · 暖胃拉面小厨房', bg:'linear-gradient(135deg,#fef3c7,#ffedd5)', story:'热腾腾的拉面出锅啦，配上溏心蛋、煎饺和章鱼烧！',
-        stickers:[{id:'su6',emoji:'🍜',zh:'豚骨拉面',en:'Ramen',x:50,y:50},{id:'su7',emoji:'🥟',zh:'黄金煎饺',en:'Dumplings',x:26,y:58},{id:'su8',emoji:'🍢',zh:'关东煮串',en:'Oden',x:74,y:58},{id:'su9',emoji:'🥚',zh:'溏心鸡蛋',en:'Soft Egg',x:28,y:28},{id:'su10',emoji:'👨‍🍳',zh:'料理主厨',en:'Chef',x:72,y:28}] },
-      { title:'第 3 页 · 抹茶大福甜品屋', bg:'linear-gradient(135deg,#dcfce7,#fce7f3)', story:'饭后来份草莓大福、鲷鱼烧和抹茶冰淇淋吧！',
-        stickers:[{id:'su11',emoji:'🍡',zh:'三色团子',en:'Dango',x:28,y:56},{id:'su12',emoji:'🍧',zh:'宇治抹茶冰',en:'Matcha Ice',x:52,y:50},{id:'su13',emoji:'🍰',zh:'草莓千层',en:'Cake',x:74,y:58},{id:'su14',emoji:'🎐',zh:'玻璃风铃',en:'Wind Chime',x:26,y:24},{id:'su15',emoji:'🌟',zh:'五星好评',en:'Five Stars',x:74,y:24}] }
-    ]
-  },
-  { id:'high_speed_train', cat:'assembly', grades:['kg','g1','g2','g3'], gradeLabel:'幼儿园~三年级', badge:'🚄 交通拼装', badgeColor:'#0284c7', title:'超级高铁与地铁总站', subtitle:'交通分块拼装 · 轨道交通', cover_emoji:'🚄', bg_img:'/static/quiet_book/scene_adventure.webp',
-    pages:[
-      { title:'第 1 页 · 复兴号 5 步拼装', bg:'linear-gradient(135deg,#e0f2fe,#f1f5f9)', story:'按 ①→⑤ 顺序拼装流线型超级高铁，准备鸣笛发车！',
-        stickers:[{id:'tr1',emoji:'🛤️',zh:'① 高铁轨道',en:'Railway Track',x:50,y:68},{id:'tr2',emoji:'🚄',zh:'② 流线车头',en:'Bullet Train',x:32,y:52},{id:'tr3',emoji:'🚃',zh:'③ 舒适车厢',en:'Train Car',x:66,y:52},{id:'tr4',emoji:'🚦',zh:'④ 绿灯信号',en:'Signal Light',x:24,y:28},{id:'tr5',emoji:'👨‍✈️',zh:'⑤ 高铁司机',en:'Train Driver',x:74,y:28}] },
-      { title:'第 2 页 · 智慧高铁候车大厅', bg:'linear-gradient(135deg,#eff6ff,#fef9c3)', story:'刷票过闸机、拖着行李箱，看准大屏准时上车！',
-        stickers:[{id:'tr6',emoji:'🎫',zh:'电子车票',en:'Train Ticket',x:26,y:44},{id:'tr7',emoji:'🧳',zh:'旅行箱',en:'Luggage',x:50,y:60},{id:'tr8',emoji:'🕒',zh:'车站大钟',en:'Station Clock',x:50,y:24},{id:'tr9',emoji:'🚇',zh:'换乘地铁',en:'Subway',x:74,y:56},{id:'tr10',emoji:'🎒',zh:'小旅客背包',en:'Backpack',x:26,y:66}] },
-      { title:'第 3 页 · 跨海大桥极速飞驰', bg:'linear-gradient(135deg,#bae6fd,#dcfce7)', story:'高铁穿过跨海大桥和青山隧道，欣赏窗外绝美风景！',
-        stickers:[{id:'tr11',emoji:'🌉',zh:'跨海大桥',en:'Sea Bridge',x:50,y:52},{id:'tr12',emoji:'⛰️',zh:'翠绿群山',en:'Mountains',x:24,y:34},{id:'tr13',emoji:'⛵',zh:'海面帆船',en:'Sailboat',x:74,y:66},{id:'tr14',emoji:'☁️',zh:'朵朵白云',en:'Clouds',x:72,y:24},{id:'tr15',emoji:'🦅',zh:'展翅海鸥',en:'Seagull',x:30,y:22}] }
-    ]
-  },
-  { id:'ice_crystal_palace', cat:'dress', grades:['kg','g1','g2','g3'], gradeLabel:'幼儿园~三年级', badge:'❄️ 冰雪换装', badgeColor:'#38bdf8', title:'冰雪奇缘水晶宫殿', subtitle:'梦幻换装 · 极光水晶城堡', cover_emoji:'❄️', bg_img:'/static/quiet_book/scene_princess.webp',
-    pages:[
-      { title:'第 1 页 · 冰晶礼服衣橱', bg:'linear-gradient(135deg,#e0f2fe,#ede9fe)', story:'帮冰雪女王换上冰晶斗篷、雪花王冠和魔法冰鞋吧！',
-        stickers:[{id:'ic1',emoji:'❄️',zh:'雪花王冠',en:'Snow Crown',x:50,y:24},{id:'ic2',emoji:'👗',zh:'冰晶礼服',en:'Ice Gown',x:50,y:54},{id:'ic3',emoji:'💎',zh:'蓝钻项链',en:'Diamond',x:26,y:38},{id:'ic4',emoji:'⛸️',zh:'水晶冰鞋',en:'Ice Skates',x:74,y:64},{id:'ic5',emoji:'🪄',zh:'冰雪权杖',en:'Ice Wand',x:26,y:64}] },
-      { title:'第 2 页 · 极光驯鹿雪橇', bg:'linear-gradient(135deg,#dbeafe,#f3e8ff)', story:'坐上驯鹿拉的雪橇，在绚丽极光下穿越冰雪森林！',
-        stickers:[{id:'ic6',emoji:'🦌',zh:'白雪驯鹿',en:'Reindeer',x:30,y:56},{id:'ic7',emoji:'🛷',zh:'水晶雪橇',en:'Sleigh',x:66,y:58},{id:'ic8',emoji:'⛄',zh:'魔法小雪人',en:'Snowman',x:48,y:64},{id:'ic9',emoji:'🌌',zh:'北极极光',en:'Aurora',x:50,y:24},{id:'ic10',emoji:'🌲',zh:'雾凇松树',en:'Snow Pine',x:76,y:32}] },
-      { title:'第 3 页 · 暖心冰雪茶话会', bg:'linear-gradient(135deg,#f0f9ff,#fce7f3)', story:'回到水晶宫殿喝杯热可可，和企鹅宝宝一起听音乐！',
-        stickers:[{id:'ic11',emoji:'☕',zh:'棉花糖可可',en:'Hot Cocoa',x:30,y:58},{id:'ic12',emoji:'🐧',zh:'皇家小企鹅',en:'Penguin',x:70,y:58},{id:'ic13',emoji:'🎻',zh:'水晶小提琴',en:'Violin',x:50,y:44},{id:'ic14',emoji:'🕯️',zh:'星光烛台',en:'Candle',x:26,y:28},{id:'ic15',emoji:'🌟',zh:'冰雪之星',en:'Frost Star',x:74,y:26}] }
-    ]
-  },
-  { id:'insect_butterfly_garden', cat:'adventure', grades:['g1','g2','g3'], gradeLabel:'一~三年级', badge:'🦋 自然观察', badgeColor:'#10b981', title:'二年级昆虫蝴蝶自然馆', subtitle:'生物启蒙 · 破茧成蝶观察', cover_emoji:'🦋', bg_img:'/static/quiet_book/scene_farm.webp',
-    pages:[
-      { title:'第 1 页 · 破茧成蝶成长记', bg:'linear-gradient(135deg,#dcfce7,#fef9c3)', story:'按步骤观察毛毛虫如何变成美丽的蓝闪蝶！',
-        stickers:[{id:'in1',emoji:'🍃',zh:'① 叶子虫卵',en:'Leaf Egg',x:22,y:58},{id:'in2',emoji:'🐛',zh:'② 贪吃毛毛虫',en:'Caterpillar',x:42,y:62},{id:'in3',emoji:'🌿',zh:'③ 绿叶虫蛹',en:'Chrysalis',x:62,y:54},{id:'in4',emoji:'🦋',zh:'④ 美丽蝴蝶',en:'Butterfly',x:74,y:28},{id:'in5',emoji:'🌺',zh:'⑤ 吸蜜花朵',en:'Flower',x:30,y:28}] },
-      { title:'第 2 页 · 森林甲虫大力士', bg:'linear-gradient(135deg,#ecfccb,#ffedd5)', story:'认识勤劳的小蚂蚁、七星瓢虫和森林大力士独角仙！',
-        stickers:[{id:'in6',emoji:'🐞',zh:'七星瓢虫',en:'Ladybug',x:28,y:42},{id:'in7',emoji:'🪲',zh:'独角仙甲虫',en:'Beetle',x:52,y:54},{id:'in8',emoji:'🐜',zh:'搬运小蚂蚁',en:'Ant',x:74,y:64},{id:'in9',emoji:'🍄',zh:'红点蘑菇',en:'Mushroom',x:26,y:66},{id:'in10',emoji:'🔎',zh:'自然放大镜',en:'Magnifier',x:74,y:30}] },
-      { title:'第 3 页 · 夏夜萤火虫音乐会', bg:'linear-gradient(135deg,#1e293b,#1e3a8a)', story:'夜晚池塘边蜻蜓休息了，萤火虫和蟋蟀奏响夏夜交响曲！',
-        stickers:[{id:'in11',emoji:'✨',zh:'发光萤火虫',en:'Firefly',x:50,y:34},{id:'in12',emoji:'🦗',zh:'音乐家蟋蟀',en:'Cricket',x:30,y:64},{id:'in13',emoji:'🐸',zh:'荷叶小青蛙',en:'Frog',x:70,y:62},{id:'in14',emoji:'🌙',zh:'夏夜弯月',en:'Crescent Moon',x:26,y:24},{id:'in15',emoji:'🪷',zh:'夜光睡莲',en:'Water Lily',x:50,y:66}] }
-    ]
-  },
-  { id:'tang_poetry_theater', cat:'cozy', grades:['g2','g3','g4'], gradeLabel:'二~四年级', badge:'📜 语文诗词', badgeColor:'#b45309', title:'三年级唐诗宋词立体剧场', subtitle:'大语文启蒙 · 边玩边背古诗', cover_emoji:'📜', bg_img:'/static/quiet_book/scene_hanfu.webp',
-    pages:[
-      { title:'第 1 页 · 李白《静夜思》', bg:'linear-gradient(135deg,#1e1b4b,#312e81)', story:'床前明月光，疑是地上霜！把明月、古窗、诗卷和毛笔贴进诗境吧！',
-        stickers:[{id:'po1',emoji:'🌕',zh:'床前明月',en:'Bright Moon',x:50,y:24},{id:'po2',emoji:'📜',zh:'唐诗竹简',en:'Poetry Scroll',x:30,y:58},{id:'po3',emoji:'🖌️',zh:'湖笔墨砚',en:'Calligraphy Brush',x:72,y:58},{id:'po4',emoji:'🪟',zh:'雕花木窗',en:'Wooden Window',x:26,y:30},{id:'po5',emoji:'🍵',zh:'清茶一盏',en:'Tea Cup',x:74,y:32}] },
-      { title:'第 2 页 · 骆宾王《咏鹅》', bg:'linear-gradient(135deg,#ecfdf5,#dbeafe)', story:'鹅鹅鹅，曲项向天歌！白毛浮绿水，红掌拨清波！',
-        stickers:[{id:'po6',emoji:'🦢',zh:'曲项白鹅',en:'White Goose',x:50,y:54},{id:'po7',emoji:'🪷',zh:'接天莲叶',en:'Lotus',x:28,y:64},{id:'po8',emoji:'🌊',zh:'碧绿清波',en:'Clear Water',x:72,y:64},{id:'po9',emoji:'🎋',zh:'岸边垂柳',en:'Willow',x:24,y:28},{id:'po10',emoji:'☁️',zh:'晴空白云',en:'Clouds',x:74,y:24}] },
-      { title:'第 3 页 · 宋代繁华汴京街市', bg:'linear-gradient(135deg,#fef3c7,#ffedd5)', story:'走进清明上河图的热闹街市，贴上画舫、灯笼和茶楼！',
-        stickers:[{id:'po11',emoji:'🏮',zh:'汴京花灯',en:'Song Lantern',x:26,y:28},{id:'po12',emoji:'⛵',zh:'汴河画舫',en:'River Boat',x:50,y:62},{id:'po13',emoji:'🏯',zh:'繁华茶楼',en:'Tea Pavilion',x:74,y:40},{id:'po14',emoji:'🪭',zh:'诗词折扇',en:'Poem Fan',x:28,y:60},{id:'po15',emoji:'🏅',zh:'诗词小状元',en:'Poetry Master',x:74,y:66}] }
-    ]
-  },
-  { id:'sports_arena_g4', cat:'cozy', grades:['g3','g4','g5'], gradeLabel:'三~六年级', badge:'⚽ 热血运动', badgeColor:'#16a34a', title:'四年级热血运动竞技场', subtitle:'体育精神 · 足球篮球奥运', cover_emoji:'⚽', bg_img:'/static/quiet_book/scene_amusement.webp',
-    pages:[
-      { title:'第 1 页 · 绿茵世界杯决赛', bg:'linear-gradient(135deg,#dcfce7,#bae6fd)', story:'倒计时射门！把足球、球门、守门员手套和哨子贴进绿茵场！',
-        stickers:[{id:'sp1',emoji:'⚽',zh:'比赛足球',en:'Soccer Ball',x:50,y:60},{id:'sp2',emoji:'🥅',zh:'标准球门',en:'Goal Net',x:50,y:34},{id:'sp3',emoji:'🧤',zh:'守门手套',en:'Gloves',x:26,y:48},{id:'sp4',emoji:'👟',zh:'战靴球鞋',en:'Cleats',x:74,y:64},{id:'sp5',emoji:'📣',zh:'球迷呐喊',en:'Cheer Horn',x:74,y:28}] },
-      { title:'第 2 页 · 热血篮球三分赛', bg:'linear-gradient(135deg,#ffedd5,#fef3c7)', story:'精准三分绝杀！贴上篮球、篮筐、记分牌和能量水壶！',
-        stickers:[{id:'sp6',emoji:'🏀',zh:'比赛篮球',en:'Basketball',x:50,y:48},{id:'sp7',emoji:'⏱️',zh:'倒计时表',en:'Stopwatch',x:26,y:28},{id:'sp8',emoji:'🎽',zh:'10号球衣',en:'Jersey',x:28,y:62},{id:'sp9',emoji:'🥤',zh:'运动水壶',en:'Water Bottle',x:74,y:62},{id:'sp10',emoji:'🔥',zh:'绝杀火力',en:'On Fire',x:74,y:28}] },
-      { title:'第 3 页 · 荣耀奥运领奖台', bg:'linear-gradient(135deg,#fef9c3,#ede9fe)', story:'更高、更快、更强！登上冠军领奖台高举金牌和奖杯！',
-        stickers:[{id:'sp11',emoji:'🏆',zh:'冠军奖杯',en:'Champion Cup',x:50,y:42},{id:'sp12',emoji:'🥇',zh:'闪耀金牌',en:'Gold Medal',x:28,y:54},{id:'sp13',emoji:'💐',zh:'荣誉花束',en:'Bouquet',x:72,y:54},{id:'sp14',emoji:'🎆',zh:'庆典礼花',en:'Fireworks',x:50,y:20},{id:'sp15',emoji:'🚩',zh:'胜利旗帜',en:'Victory Flag',x:74,y:26}] }
-    ]
-  },
-  { id:'forbidden_city_build', cat:'assembly', grades:['g4','g5'], gradeLabel:'四~六年级', badge:'🏛️ 古建榫卯', badgeColor:'#b91c1c', title:'五年级故宫古建筑榫卯拼装', subtitle:'国宝架构 · 斗拱飞檐拼接', cover_emoji:'🏯', bg_img:'/static/quiet_book/scene_hanfu.webp',
-    pages:[
-      { title:'第 1 页 · 太和殿 5 步榫卯拼装', bg:'linear-gradient(135deg,#fee2e2,#fef3c7)', story:'不用一颗钉子！按 ①汉白玉台基→⑤琉璃瓦顶 拼出宏伟太和殿！',
-        stickers:[{id:'fc1',emoji:'🧱',zh:'① 汉白玉台基',en:'Marble Base',x:50,y:68},{id:'fc2',emoji:'🏛️',zh:'② 朱红立柱',en:'Red Pillars',x:30,y:52},{id:'fc3',emoji:'🏯',zh:'③ 琉璃瓦飞檐',en:'Glazed Roof',x:50,y:34},{id:'fc4',emoji:'🦁',zh:'④ 镇殿石狮',en:'Stone Lion',x:74,y:62},{id:'fc5',emoji:'🐉',zh:'⑤ 屋脊瑞兽',en:'Roof Dragon',x:74,y:30}] },
-      { title:'第 2 页 · 珍宝馆国宝文物', bg:'linear-gradient(135deg,#fef3c7,#ede9fe)', story:'欣赏中华千年国宝：青花瓷、编钟、玉玺和清明上河图！',
-        stickers:[{id:'fc6',emoji:'🏺',zh:'青花瓷瓶',en:'Porcelain Vase',x:28,y:54},{id:'fc7',emoji:'🔔',zh:'古代编钟',en:'Bronze Bells',x:50,y:44},{id:'fc8',emoji:'👑',zh:'点翠凤冠',en:'Phoenix Crown',x:74,y:52},{id:'fc9',emoji:'📜',zh:'千年名画',en:'Ancient Scroll',x:28,y:26},{id:'fc10',emoji:'💎',zh:'和田玉璧',en:'Jade Disc',x:74,y:26}] },
-      { title:'第 3 页 · 御花园红墙初雪', bg:'linear-gradient(135deg,#ffe4e6,#e0f2fe)', story:'故宫下雪啦！红墙黄瓦配上傲雪红梅和御猫，美如画卷！',
-        stickers:[{id:'fc11',emoji:'❄️',zh:'紫禁初雪',en:'First Snow',x:50,y:24},{id:'fc12',emoji:'🌸',zh:'傲雪红梅',en:'Plum Blossom',x:26,y:42},{id:'fc13',emoji:'🐱',zh:'故宫御猫',en:'Palace Cat',x:50,y:62},{id:'fc14',emoji:'🏮',zh:'宫廷宫灯',en:'Palace Lantern',x:74,y:34},{id:'fc15',emoji:'📸',zh:'建筑师留影',en:'Architect',x:74,y:64}] }
-    ]
-  },
-  { id:'ai_coding_city_g6', cat:'adventure', grades:['g4','g5'], gradeLabel:'五~六年级', badge:'💻 未来AI城', badgeColor:'#6366f1', title:'六年级未来 AI 编程机器人城', subtitle:'编程思维 · 无人机与火星车', cover_emoji:'🤖', bg_img:'/static/quiet_book/scene_space.webp',
-    pages:[
-      { title:'第 1 页 · 积木代码控制中心', bg:'linear-gradient(135deg,#0f172a,#312e81)', story:'用模块化编程逻辑，按步骤拼接传感器、芯片和 AI 大脑！',
-        stickers:[{id:'ai1',emoji:'💻',zh:'① 代码主机',en:'Code Terminal',x:28,y:54},{id:'ai2',emoji:'🧠',zh:'② AI 神经网络',en:'AI Brain',x:50,y:34},{id:'ai3',emoji:'🤖',zh:'③ 服务机器人',en:'AI Robot',x:72,y:54},{id:'ai4',emoji:'📡',zh:'④ 5G 信号塔',en:'5G Tower',x:26,y:26},{id:'ai5',emoji:'⚡',zh:'⑤ 算力核心',en:'GPU Core',x:74,y:26}] },
-      { title:'第 2 页 · 智慧低空无人机港', bg:'linear-gradient(135deg,#1e3a8a,#0ea5e9)', story:'自动驾驶飞行器与快递无人机正在城市上空精准航行！',
-        stickers:[{id:'ai6',emoji:'🛸',zh:'低空飞行器',en:'Air Taxi',x:50,y:32},{id:'ai7',emoji:'📦',zh:'无人机快递',en:'Drone Delivery',x:28,y:56},{id:'ai8',emoji:'🏙️',zh:'智慧摩天楼',en:'Smart Tower',x:74,y:52},{id:'ai9',emoji:'🛰️',zh:'北斗导航星',en:'Navigation Sat',x:74,y:22},{id:'ai10',emoji:'🔋',zh:'无线充电坪',en:'Charging Pad',x:28,y:68}] },
-      { title:'第 3 页 · 火星无人探险基地', bg:'linear-gradient(135deg,#451a03,#1e293b)', story:'指挥祝融号火星车采集岩石样本，向地球发回高清照片！',
-        stickers:[{id:'ai11',emoji:'🚗',zh:'火星探险车',en:'Mars Rover',x:48,y:60},{id:'ai12',emoji:'🪐',zh:'红色火星',en:'Red Planet',x:26,y:26},{id:'ai13',emoji:'🔭',zh:'深空望远镜',en:'Deep Space Scope',x:74,y:56},{id:'ai14',emoji:'🌱',zh:'太空植物舱',en:'Space Greenhouse',x:26,y:58},{id:'ai15',emoji:'🏆',zh:'未来架构师',en:'Future Architect',x:74,y:26}] }
-    ]
-  }
-];
-
+const QB_PRESETS = Array.isArray(window.QB_PRESETS) ? window.QB_PRESETS : [];
 let qbBooks = [...QB_PRESETS];
 let qbCurCat = 'all';
 let qbCurAge = 'all';
@@ -639,7 +372,7 @@ let qbStats = { stars: 0, badges: [], blindDate: '', unlockedBonus: [] };
 function qbTodayKey() { const d = new Date(); return `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`; }
 function qbTodayHeroIdx() {
   const d = new Date();
-  return (d.getFullYear() * 31 + (d.getMonth() + 1) * 13 + d.getDate()) % QB_PRESETS.length;
+  return QB_PRESETS.length ? ((d.getFullYear() * 31 + (d.getMonth() + 1) * 13 + d.getDate()) % QB_PRESETS.length) : 0;
 }
 function qbLoadStats() {
   try {
@@ -655,18 +388,17 @@ function qbSaveStats() {
 function qbRenderStatsAndHero() {
   document.getElementById('qbStarNum').textContent = qbStats.stars || 0;
   document.getElementById('qbBadgeNum').textContent = (qbStats.badges || []).length;
-  const hIdx = qbTodayHeroIdx();
-  const hb = QB_PRESETS[hIdx] || QB_PRESETS[0];
+  const hb = QB_PRESETS[qbTodayHeroIdx()] || QB_PRESETS[0];
+  if (!hb) return;
   const d = new Date();
-  document.getElementById('qbDailyDateTag').textContent = `📅 ${d.getMonth()+1}月${d.getDate()}日 今日限定挑战`;
+  document.getElementById('qbDailyDateTag').textContent = `📅 ${d.getMonth()+1}月${d.getDate()}日 编辑精选 · 今日限定挑战`;
   document.getElementById('qbHeroTitle').textContent = `${hb.cover_emoji} ${hb.title}`;
-  document.getElementById('qbDailyMissionTxt').textContent = `今日主推任务：进入《${hb.title}》完成任意 1 页拼装，即可赢取 +5 成就星星与限定荣誉勋章！`;
-  const heroEl = document.getElementById('qbHeroMain');
-  if (heroEl) heroEl.style.backgroundImage = `url('${hb.bg_img}')`;
+  document.getElementById('qbDailyMissionTxt').textContent = `${hb.subtitle}（${hb.gradeLabel}）· 今日翻开完成任意 1 页拼装，即获 +5 成就星与限定荣誉勋章！`;
+  document.getElementById('qbHeroMain').style.backgroundImage = `url('${hb.bg_img}')`;
 }
 function qbOpenHeroBook() {
   const hb = QB_PRESETS[qbTodayHeroIdx()] || QB_PRESETS[0];
-  const idx = qbBooks.findIndex(x => x.id === hb.id);
+  const idx = hb ? qbBooks.findIndex(x => x.id === hb.id) : 0;
   qbOpenBook(idx >= 0 ? idx : 0);
 }
 
@@ -705,8 +437,8 @@ function qbFireworks() {
   c.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;z-index:2200;pointer-events:none';
   document.body.appendChild(c); c.width = innerWidth; c.height = innerHeight;
   const ctx = c.getContext('2d');
-  const cols = ['#ec4899','#8b5cf6','#f59e0b','#10b981','#38bdf8','#f43f5e'];
-  const ps = Array.from({length: 68}, () => {
+  const cols = ['#d97706','#ec4899','#8b5cf6','#10b981','#38bdf8','#f43f5e'];
+  const ps = Array.from({length: 72}, () => {
     const a = Math.random() * Math.PI * 2, sp = 2.6 + Math.random() * 6.5;
     return { x: c.width * 0.5, y: c.height * 0.42, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 2.4, r: 4 + Math.random() * 4, col: cols[Math.floor(Math.random() * cols.length)], life: 1 };
   });
@@ -720,13 +452,12 @@ function qbFireworks() {
 
 function qbDrawBlindBox() {
   const pool = [
+    { id:'bb_capy', emoji:'🦫', zh:'柚子卡皮巴拉', en:'Yuzu Capybara' },
     { id:'bb_unicorn', emoji:'🦄', zh:'彩虹独角兽', en:'Rainbow Unicorn' },
     { id:'bb_dragon', emoji:'🐉', zh:'祥瑞小金龙', en:'Golden Dragon' },
-    { id:'bb_ufo', emoji:'🛸', zh:'星际小飞碟', en:'Mini UFO' },
-    { id:'bb_mermaid', emoji:'🧜‍♀️', zh:'闪耀人鱼', en:'Sparkle Mermaid' },
+    { id:'bb_fox', emoji:'🦊', zh:'星光小狐狸', en:'Starlight Fox' },
     { id:'bb_panda', emoji:'🐼', zh:'国宝大熊猫', en:'Giant Panda' },
-    { id:'bb_crown', emoji:'💎', zh:'海洋之心钻', en:'Ocean Diamond' },
-    { id:'bb_phoenix', emoji:'🦜', zh:'七彩鹦鹉', en:'Rainbow Parrot' }
+    { id:'bb_diamond', emoji:'💎', zh:'海洋之心钻', en:'Ocean Diamond' }
   ];
   const today = qbTodayKey();
   const pick = pool[Math.floor(Math.random() * pool.length)];
@@ -737,29 +468,29 @@ function qbDrawBlindBox() {
   }
   if (qbStats.blindDate !== today) { qbStats.blindDate = today; qbStats.stars = (qbStats.stars || 0) + 3; }
   qbSaveStats(); qbSfx('win'); qbFireworks();
-  qbSpeakBilingual(pick.en, `恭喜抽中今日隐藏盲盒贴纸：${pick.zh}！已放入当前安静书贴纸托盘！`);
+  qbSpeakBilingual(pick.en, `恭喜抽中今日隐藏盲盒贴纸：${pick.zh}！已放进贴纸盒！`);
   if (document.getElementById('qbPlayView').classList.contains('active')) qbRenderPage();
-  alert(`🎁 恭喜抽中盲盒限定贴纸：${pick.emoji} ${pick.zh} (${pick.en})！\n\n已加入贴纸托盘并奖励 +3 成就星星，翻开安静书即可自由贴上！`);
+  alert(`🎁 恭喜抽中盲盒限定贴纸：${pick.emoji} ${pick.zh} (${pick.en})！\n\n已加入贴纸盒并奖励 +3 成就星星！`);
 }
 
 function qbOpenBadgesModal() {
   const grid = document.getElementById('qbBadgeGrid');
   const badges = qbStats.badges || [];
   if (!badges.length) {
-    grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:28px 12px;color:#64748b;font-weight:700">🌟 还没有解锁勋章哦～ 快翻开任意一本立体安静书，拼满 1 页即可点亮第一枚荣誉勋章！</div>`;
+    grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:30px 12px;color:#78716c;font-weight:700">🌟 还没有解锁勋章哦～ 快翻开任意一本 3D 安静书，拼满 1 页即可点亮第一枚荣誉勋章！</div>`;
   } else {
     grid.innerHTML = badges.map(bid => {
       const parts = String(bid).split('_p');
       const bk = qbBooks.find(x => x.id === parts[0]);
       const pNo = (Number(parts[1]) || 0) + 1;
-      return `<div class="qb-badge-card"><div style="font-size:32px">${bk ? bk.cover_emoji : '🏅'}</div><div style="font-size:12.5px;font-weight:900;color:#0f172a;margin-top:4px">${bk ? bk.title : '荣誉勋章'}</div><div style="font-size:11px;color:#b45309;font-weight:800">第 ${pNo} 页通关勋章</div></div>`;
+      return `<div class="qb-badge-card"><div style="font-size:32px">${bk ? bk.cover_emoji : '🏅'}</div><div style="font-size:12.5px;font-weight:900;color:#1c1917;margin-top:4px">${bk ? bk.title : '荣誉勋章'}</div><div style="font-size:11px;color:#92400e;font-weight:800">第 ${pNo} 页通关勋章</div></div>`;
     }).join('');
   }
   document.getElementById('qbBadgesModal').classList.add('show');
 }
 
 function qbCurBook() { return qbBooks[qbCurBookIdx] || qbBooks[0]; }
-function qbCurPage() { const b = qbCurBook(); return (b.pages && b.pages[qbCurPageIdx]) || b.pages[0]; }
+function qbCurPage() { const b = qbCurBook(); return (b && b.pages && b.pages[qbCurPageIdx]) || (b && b.pages && b.pages[0]); }
 function qbGetPageState() {
   const b = qbCurBook();
   if (!qbSavedStates[b.id]) qbSavedStates[b.id] = {};
@@ -777,13 +508,13 @@ function qbPersistState() {
 
 function qbFilterCat(cat, btn) {
   qbCurCat = cat;
-  document.querySelectorAll('#qbCatBar .qb-tab-btn').forEach(x => x.classList.remove('active'));
+  document.querySelectorAll('#qbCatBar .qb-cat-pill').forEach(x => x.classList.remove('active'));
   if (btn) btn.classList.add('active');
   qbRenderLibrary();
 }
 function qbFilterAge(age, btn) {
   qbCurAge = age;
-  document.querySelectorAll('#qbAgeBar .qb-age-btn').forEach(x => x.classList.remove('active'));
+  document.querySelectorAll('#qbAgeBar .qb-grade-pill').forEach(x => x.classList.remove('active'));
   if (btn) btn.classList.add('active');
   qbRenderLibrary();
 }
@@ -798,6 +529,26 @@ function qbBookProgress(b) {
     if (total > 0 && placed >= total) donePages++;
   });
   return { donePages, totalPages: pages.length || 3 };
+}
+
+function qbRenderFeatured() {
+  const topIds = ['capybara_onsen','cream_cat_cafe','fox_detective_forest','grade5_guka_journal','forbidden_city_build','ai_coding_city_g6','bunny_carrot_farm','dunhuang_feitian'];
+  const row = document.getElementById('qbFeaturedRow');
+  const picks = topIds.map(id => qbBooks.findIndex(b => b.id === id)).filter(i => i >= 0);
+  row.innerHTML = picks.map(i => {
+    const b = qbBooks[i];
+    return `<div class="qb-feat-card" onclick="qbOpenBook(${i})">
+      <div class="qb-feat-img" style="background-image:url('${b.bg_img}')">
+        <span class="qb-hc-badge" style="background:${b.badgeColor || '#1c1917'}">${b.badge || '精选'}</span>
+        <span class="qb-hc-grade">${b.gradeLabel || '全年级'}</span>
+        <span class="qb-hc-icon">${b.cover_emoji}</span>
+      </div>
+      <div class="qb-feat-meta">
+        <div style="font-size:15px;font-weight:900;color:#1c1917">${b.title}</div>
+        <div style="font-size:11.5px;color:#78716c;margin-top:2px">${b.subtitle}</div>
+      </div>
+    </div>`;
+  }).join('');
 }
 
 function qbRenderLibrary() {
@@ -815,31 +566,27 @@ function qbRenderLibrary() {
     }
     return true;
   });
+  const cntEl = document.getElementById('qbMatchCount');
+  if (cntEl) cntEl.textContent = `(共 ${list.length} 套)`;
   if (!list.length) {
-    grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:40px;background:#fff;border-radius:22px;color:#64748b;font-weight:800">暂无该筛选条件下的绘本，试试切换「全部年级」或在上方用 AI 一键定制！</div>`;
+    grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:44px;background:#fff;border-radius:24px;border:1px solid var(--qb-border);color:#78716c;font-weight:800">暂无匹配绘本，试试清空搜索词或直接用右上角「AI 私人定制」秒生成！</div>`;
     return;
   }
   grid.innerHTML = list.map(({ b, i }) => {
     const prog = qbBookProgress(b);
     const pct = Math.round((prog.donePages / Math.max(1, prog.totalPages)) * 100);
-    const ageLbl = b.gradeLabel || '全年级';
     return `<div class="qb-hardcover" onclick="qbOpenBook(${i})">
       <div class="qb-hc-cover" style="background-image:url('${b.bg_img || '/static/quiet_book/scene_princess.webp'}')">
-        <span class="qb-hc-badge" style="background:${b.badgeColor || '#ec4899'}">${b.badge || '✨ 精装立体'}</span>
-        <span class="qb-hc-age">${ageLbl}</span>
-        <span class="qb-hc-emoji">${b.cover_emoji || '📚'}</span>
+        <span class="qb-hc-badge" style="background:${b.badgeColor || '#1c1917'}">${b.badge || '精装立体'}</span>
+        <span class="qb-hc-grade">${b.gradeLabel || '全年级'}</span>
+        <span class="qb-hc-icon">${b.cover_emoji || '📚'}</span>
       </div>
       <div class="qb-hc-body">
         <div class="qb-hc-title">${b.title}</div>
         <div class="qb-hc-sub">${b.subtitle || '3D 立体互动绘本'}</div>
-        <div class="qb-hc-tags">
-          <span class="qb-mini-tag">🧲 磁吸</span>
-          <span class="qb-mini-tag">🧩 分块</span>
-          <span class="qb-mini-tag">🖨 可打印</span>
-        </div>
         <div class="qb-hc-prog">
           <div class="qb-prog-track"><div class="qb-prog-fill" style="width:${pct}%"></div></div>
-          <span style="font-size:11px;font-weight:900;color:#b45309">⭐ ${prog.donePages}/${prog.totalPages}页</span>
+          <span style="font-size:11px;font-weight:800;color:#92400e">⭐ ${prog.donePages}/${prog.totalPages}页</span>
         </div>
       </div>
     </div>`;
@@ -882,6 +629,7 @@ function qbFlipPage(delta) {
 
 function qbRenderPage() {
   const b = qbCurBook(), p = qbCurPage(), st = qbGetPageState();
+  if (!b || !p) return;
   const pageEl = document.getElementById('qbPage');
   if (b.bg_img) pageEl.style.background = `url('${b.bg_img}') center/cover no-repeat`;
   else pageEl.style.background = p.bg || 'linear-gradient(135deg,#fce7f3,#e0e7ff)';
@@ -890,12 +638,12 @@ function qbRenderPage() {
   document.getElementById('qbPageBadge').textContent = `第 ${qbCurPageIdx + 1} / ${b.pages.length} 页`;
   document.getElementById('qbStoryText').textContent = p.story || '';
 
-  const tabColors = ['#ec4899', '#8b5cf6', '#f59e0b', '#10b981'];
+  const tabColors = ['#b45309', '#be185d', '#3730a3', '#047857'];
   document.getElementById('qbSideTabs').innerHTML = (b.pages || []).map((pg, idx) =>
     `<button type="button" class="qb-side-tab ${idx === qbCurPageIdx ? 'active' : ''}" style="background:${tabColors[idx % tabColors.length]}" onclick="qbFlipPage(${idx - qbCurPageIdx})">P${idx + 1}</button>`
   ).join('');
 
-  const flapPrizes = [['💎','宝藏钻石!'],['🧸','惊喜小熊!'],['🦄','魔法独角兽!'],['🧁','隐藏甜点!'],['🌟','许愿星星!']];
+  const flapPrizes = [['💎','宝藏钻石!'],['🧸','惊喜小熊!'],['🦄','魔法独角兽!'],['🦫','隐藏卡皮巴拉!'],['🌟','许愿星星!']];
   const fp = flapPrizes[(qbCurBookIdx + qbCurPageIdx) % flapPrizes.length];
   document.getElementById('qbFlap').classList.remove('opened');
   document.getElementById('qbFlapPrize').textContent = fp[0];
@@ -1024,8 +772,8 @@ function qbSavePhoto() {
   const c = document.createElement('canvas'); c.width = 1280; c.height = 750;
   const ctx = c.getContext('2d');
   const drawRest = () => {
-    ctx.fillStyle = 'rgba(255,255,255,0.88)'; ctx.fillRect(24, 18, 720, 56);
-    ctx.fillStyle = '#0f172a'; ctx.font = 'bold 30px "Microsoft YaHei",sans-serif';
+    ctx.fillStyle = 'rgba(255,253,248,0.90)'; ctx.fillRect(24, 18, 720, 56);
+    ctx.fillStyle = '#1c1917'; ctx.font = 'bold 30px "Microsoft YaHei",sans-serif';
     ctx.fillText(`${b.cover_emoji || '📚'} ${b.title} · ${p.title}`, 40, 56);
     (p.stickers || []).forEach(s => {
       const pos = st[s.id]; if (!pos) return;
@@ -1043,41 +791,44 @@ function qbSavePhoto() {
   if (b.bg_img) {
     const img = new Image(); img.crossOrigin = 'anonymous';
     img.onload = () => { ctx.drawImage(img, 0, 0, 1280, 750); drawRest(); };
-    img.onerror = () => { ctx.fillStyle = '#fdf2f8'; ctx.fillRect(0, 0, 1280, 750); drawRest(); };
+    img.onerror = () => { ctx.fillStyle = '#faf6ef'; ctx.fillRect(0, 0, 1280, 750); drawRest(); };
     img.src = b.bg_img;
-  } else { ctx.fillStyle = '#fdf2f8'; ctx.fillRect(0, 0, 1280, 750); drawRest(); }
+  } else { ctx.fillStyle = '#faf6ef'; ctx.fillRect(0, 0, 1280, 750); drawRest(); }
 }
 
-// 1:1 实体安静书 A4 DIY 裁剪打印套件
+// 整本 1:1 实体安静书 A4 DIY 裁剪打印套件（全 3 页底板 + 全部模切裁剪配件页）
 function qbOpenPrintKit() {
-  const b = qbCurBook(), p = qbCurPage();
-  const w = window.open('', '_blank', 'width=980,height=760');
-  if (!w) { alert('请允许弹窗以打开 1:1 实体安静书打印套件'); return; }
+  const b = qbCurBook();
+  const w = window.open('', '_blank', 'width=1020,height=780');
+  if (!w) { alert('请允许弹窗以打开整本 1:1 实体安静书打印套件'); return; }
   const allStickers = [];
-  (b.pages || []).forEach((pg, pi) => (pg.stickers || []).forEach(s => allStickers.push({ ...s, pageNo: pi + 1 })));
-  const bgStyle = b.bg_img ? `background:url('${location.origin}${b.bg_img}') center/cover no-repeat;` : `background:${p.bg || '#fdf2f8'};`;
-  const slotsHtml = (p.stickers || []).map((s, idx) =>
-    `<div style="position:absolute;left:${s.x}%;top:${s.y}%;transform:translate(-50%,-50%);width:82px;height:82px;border-radius:18px;border:2.5px dashed #ec4899;background:rgba(255,255,255,.74);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#be185d"><div>⭕ 魔术贴${idx+1}</div><div style="font-size:10px;color:#334155">${s.zh}</div></div>`
-  ).join('');
+  const bgStyle = b.bg_img ? `background:url('${location.origin}${b.bg_img}') center/cover no-repeat;` : `background:#faf6ef;`;
+  const boardsHtml = (b.pages || []).map((pg, pi) => {
+    (pg.stickers || []).forEach(s => allStickers.push({ ...s, pageNo: pi + 1 }));
+    const slotsHtml = (pg.stickers || []).map((s, idx) =>
+      `<div style="position:absolute;left:${s.x}%;top:${s.y}%;transform:translate(-50%,-50%);width:82px;height:82px;border-radius:18px;border:2.5px dashed #b45309;background:rgba(255,253,248,.78);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#92400e"><div>⭕ 魔术贴${idx+1}</div><div style="font-size:10px;color:#1c1917">${s.zh}</div></div>`
+    ).join('');
+    return `<div class="sheet">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><strong>【第 ${pi+1} 页底板 · 1:1 实体安静书】${b.cover_emoji || ''} ${b.title} - ${pg.title}</strong><span style="font-size:12px;color:#78716c">覆一层透明胶带，虚线框贴上子母魔术贴即可无限次撕贴！</span></div>
+      <div class="board">${slotsHtml}<div style="position:absolute;left:12px;bottom:10px;background:rgba(255,253,248,.92);padding:5px 12px;border-radius:999px;font-size:12px;font-weight:800">📖 ${pg.story || ''}</div></div>
+    </div>`;
+  }).join('');
   const cutCardsHtml = allStickers.map(s =>
-    `<div style="border:2px dashed #64748b;border-radius:16px;padding:12px 8px;text-align:center;background:#fff;page-break-inside:avoid"><div style="font-size:44px;line-height:1.1">${s.emoji}</div><div style="font-size:13px;font-weight:900;margin-top:4px">${s.zh}</div><div style="font-size:10.5px;color:#4f46e5;font-weight:700">${s.en || ''}</div><div style="font-size:9.5px;color:#94a3b8;margin-top:3px">✂ 沿虚线剪下贴魔术贴 · 第${s.pageNo}页</div></div>`
+    `<div style="border:2px dashed #78716c;border-radius:16px;padding:12px 8px;text-align:center;background:#fff;page-break-inside:avoid"><div style="font-size:42px;line-height:1.1">${s.emoji}</div><div style="font-size:12.5px;font-weight:900;margin-top:4px">${s.zh}</div><div style="font-size:10px;color:#92400e;font-weight:700">${s.en || ''}</div><div style="font-size:9.5px;color:#78716c;margin-top:3px">✂ 剪下贴魔术贴 · 第${s.pageNo}页</div></div>`
   ).join('');
-  w.document.write(`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>${b.title} · 1:1 实体安静书DIY打印套件</title><style>
-    @page{size:A4 landscape;margin:10mm} body{font-family:"Microsoft YaHei",sans-serif;margin:0;padding:14px;background:#f8fafc;color:#0f172a}
-    .bar{display:flex;justify-content:space-between;align-items:center;background:#1e293b;color:#fff;padding:10px 16px;border-radius:12px;margin-bottom:14px}
-    .bar button{border:0;border-radius:999px;padding:7px 18px;background:#f59e0b;color:#0f172a;font-weight:900;cursor:pointer}
+  w.document.write(`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>${b.title} · 整本 1:1 实体安静书打印套件</title><style>
+    @page{size:A4 landscape;margin:10mm} body{font-family:"Microsoft YaHei",sans-serif;margin:0;padding:14px;background:#faf6ef;color:#1c1917}
+    .bar{display:flex;justify-content:space-between;align-items:center;background:#1c1917;color:#fef3c7;padding:12px 18px;border-radius:14px;margin-bottom:16px}
+    .bar button{border:0;border-radius:999px;padding:8px 20px;background:#f59e0b;color:#1c1917;font-weight:900;cursor:pointer}
     .sheet{background:#fff;border-radius:14px;padding:16px;margin-bottom:18px;box-shadow:0 6px 20px rgba(0,0,0,.08);page-break-after:always}
-    .board{position:relative;width:100%;height:500px;border-radius:16px;overflow:hidden;border:3px solid #cbd5e1;${bgStyle}}
+    .board{position:relative;width:100%;height:500px;border-radius:16px;overflow:hidden;border:3px solid #d6c7b2;${bgStyle}}
     .cuts{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-top:12px}
     @media print{.bar{display:none!important} body{background:#fff;padding:0} .sheet{box-shadow:none;padding:0;margin:0}}
   </style></head><body>
-    <div class="bar"><div><strong>🖨 1:1 实体安静书 DIY 裁剪打印套件</strong> · ${b.title}（可直接打印或「另存为 PDF」下载）</div><button onclick="window.print()">🖨 立即打印 / 另存为 PDF</button></div>
+    <div class="bar"><div><strong>🖨 整本 1:1 实体安静书 DIY 打印套件</strong> · ${b.title}（共 ${(b.pages||[]).length} 页底板 + ${allStickers.length} 枚模切配件卡）</div><button onclick="window.print()">🖨 立即打印 / 另存为 PDF</button></div>
+    ${boardsHtml}
     <div class="sheet">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><strong>【第 1 张 A4 · 1:1 场景底板】${b.cover_emoji || ''} ${b.title} - ${p.title}</strong><span style="font-size:12px;color:#64748b">提示：覆一层透明胶带，在虚线框贴上子母魔术贴即可反复撕贴！</span></div>
-      <div class="board">${slotsHtml}<div style="position:absolute;left:12px;bottom:10px;background:rgba(255,255,255,.9);padding:5px 12px;border-radius:999px;font-size:12px;font-weight:800">📖 ${p.story || ''}</div></div>
-    </div>
-    <div class="sheet">
-      <div style="display:flex;justify-content:space-between;align-items:center"><strong>【第 2 张 A4 · 1:1 配件裁剪页】✂ 沿虚线剪下，覆透明胶带并贴上魔术贴</strong><span style="font-size:12px;color:#64748b">共 ${allStickers.length} 枚可反复撕贴配件</span></div>
+      <div style="display:flex;justify-content:space-between;align-items:center"><strong>【整本配件裁剪页】✂ 沿虚线剪下，覆透明胶带并贴上魔术贴</strong><span style="font-size:12px;color:#78716c">共 ${allStickers.length} 枚可反复撕贴零件</span></div>
       <div class="cuts">${cutCardsHtml}</div>
     </div>
   </body></html>`);
@@ -1088,21 +839,21 @@ async function qbGenerateCustom() {
   const inp = document.getElementById('qbAiTheme'), btn = document.getElementById('qbAiBtn'), msg = document.getElementById('qbAiMsg');
   const theme = (inp.value || '').trim(); if (!theme) { inp.focus(); return; }
   btn.disabled = true; btn.textContent = '⏳ 生成中…';
-  msg.className = 'small fw-bold mt-1 text-primary'; msg.textContent = '🪄 正在为孩子定制 3 页 3D 精装安静书…';
+  msg.className = 'small fw-bold mt-1 text-primary'; msg.textContent = '🪄 正在定制 3 页 3D 精装安静书…';
   try {
     const r = await fetch('/api/zhixu/quiet-book/generate', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ theme }) });
     const d = await r.json();
     if (d && d.ok && d.book) {
       d.book.bg_img = '/static/quiet_book/scene_capybara.webp';
-      d.book.badge = '🪄 AI 定制'; d.book.badgeColor = '#7c3aed'; d.book.grades = ['kg','g1','g2','g3','g4','g5']; d.book.gradeLabel = '全年级定制';
+      d.book.badge = '🪄 AI 定制'; d.book.badgeColor = '#3730a3'; d.book.grades = ['kg','g1','g2','g3','g4','g5']; d.book.gradeLabel = '全年级定制';
       qbBooks.unshift(d.book);
-      qbSfx('win'); qbFireworks(); qbRenderLibrary();
+      qbSfx('win'); qbFireworks(); qbRenderFeatured(); qbRenderLibrary();
       inp.value = '';
       msg.className = 'small fw-bold mt-1 text-success'; msg.textContent = `✅ 「${d.book.title}」已生成！`;
       qbOpenBook(0);
     } else { msg.className = 'small fw-bold mt-1 text-danger'; msg.textContent = (d && d.error) || '生成失败'; }
   } catch (_) { msg.className = 'small fw-bold mt-1 text-danger'; msg.textContent = '网络异常，请重试'; }
-  finally { btn.disabled = false; btn.textContent = '✨ 生成并翻开'; }
+  finally { btn.disabled = false; btn.textContent = '✨ 生成'; }
 }
 
 (async function initQuietBooks() {
@@ -1119,6 +870,7 @@ async function qbGenerateCustom() {
       if (d.states && typeof d.states === 'object') qbSavedStates = Object.assign({}, qbSavedStates, d.states);
     }
   } catch (_) {}
+  qbRenderFeatured();
   qbRenderLibrary();
 })();
 </script>
