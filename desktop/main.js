@@ -46,14 +46,68 @@ let remotePolicy = {
   allow_pets: true,
   allow_ai_apps: false,
   allow_wechat_checkin: true,
+  allow_online_class: true,
   xiaodou_enabled: true,
   allow_learning: true,
   pet_time_limit_min: 15,
   ai_apps_time_limit_min: 20,
   xiaodou_time_limit_min: 30,
   wechat_time_limit_min: 10,
-  eye_care_enabled: true
+  online_class_time_limit_min: 45,
+  eye_care_enabled: true,
+  eye_rest_202020_enabled: true,
+  bedtime_lock_enabled: false,
+  bedtime_start: '21:30',
+  bedtime_end: '07:00'
 };
+
+let eyeRestTimer = null;
+let eyeRestWin = null;
+function showEyeRest202020Window() {
+  if (lockActive || !remotePolicy.eye_rest_202020_enabled) return;
+  if (eyeRestWin && !eyeRestWin.isDestroyed()) return;
+  try {
+    eyeRestWin = new BrowserWindow({
+      fullscreen: true,
+      alwaysOnTop: true,
+      frame: false,
+      skipTaskbar: true,
+      transparent: true,
+      webPreferences: { contextIsolation: true, nodeIntegration: false }
+    });
+    eyeRestWin.setAlwaysOnTop(true, 'screen-saver');
+    const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>
+      html,body{margin:0;height:100%;display:flex;align-items:center;justify-content:center;background:rgba(6,78,59,.88);color:#ecfdf5;font-family:"Microsoft YaHei",sans-serif;user-select:none;text-align:center}
+      .box{max-width:520px;padding:34px 38px;border-radius:28px;background:rgba(255,255,255,.10);border:1.5px solid rgba(167,243,208,.45);box-shadow:0 24px 60px rgba(0,0,0,.35)}
+      .sec{font-size:64px;font-weight:900;color:#6ee7b7;margin:10px 0;font-variant-numeric:tabular-nums}
+    </style></head><body><div class="box">
+      <div style="font-size:52px">🌿👀</div>
+      <h2 style="margin:8px 0 6px;font-size:24px">20-20-20 护眼远眺休息时间</h2>
+      <p style="margin:0;font-size:15px;opacity:.92;line-height:1.7">你已经连续使用电脑 20 分钟啦！<br>请抬头向 6 米外远处绿色景物眺望 20 秒，放松眼睛与颈椎～</p>
+      <div class="sec" id="s">20</div>
+      <div style="font-size:13px;opacity:.8">倒计时结束后自动恢复使用</div>
+    </div><script>
+      let n=20; const el=document.getElementById('s');
+      const t=setInterval(()=>{ n--; el.textContent=n; if(n<=0){ clearInterval(t); window.close(); } }, 1000);
+    </script></body></html>`;
+    eyeRestWin.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
+    eyeRestWin.on('closed', () => { eyeRestWin = null; });
+    setTimeout(() => { if (eyeRestWin && !eyeRestWin.isDestroyed()) { try { eyeRestWin.destroy(); } catch (_) {} eyeRestWin = null; } }, 22000);
+  } catch (_) {}
+}
+
+function isInBedtimeWindow(startStr, endStr) {
+  try {
+    const [sh, sm] = String(startStr || '21:30').split(':').map(Number);
+    const [eh, em] = String(endStr || '07:00').split(':').map(Number);
+    if (isNaN(sh) || isNaN(eh)) return false;
+    const now = new Date();
+    const cur = now.getHours() * 60 + now.getMinutes();
+    const s = sh * 60 + (sm || 0);
+    const e = eh * 60 + (em || 0);
+    return s > e ? (cur >= s || cur < e) : (cur >= s && cur < e);
+  } catch (_) { return false; }
+}
 
 let wechatSandboxActive = false;
 let wechatSandboxGuard = null;
@@ -235,7 +289,75 @@ function flushActiveAppUsage() {
   } catch (_) {}
 }
 
+function startOnlineClassSandbox(memberName, mins) {
+  const limitMin = Math.max(10, Math.min(180, Number(mins) || 45));
+  const nowIso = new Date().toISOString().slice(0, 19).replace('T', ' ');
+  activeAppUsage = { member: memberName || '已核验同学', app: 'online_class', appName: '网课专属沙盒', startedAt: Date.now(), startedIso: nowIso, limitMin };
+  wechatSandboxActive = true;
+  setWindowsTaskbarHidden(true);
+  if (lockWin && !lockWin.isDestroyed()) {
+    lockWin.setKiosk(false);
+    lockWin.setAlwaysOnTop(false);
+    lockWin.setFullScreen(true);
+  }
+  if (process.platform === 'win32') {
+    const ps = [
+      "$ErrorActionPreference='SilentlyContinue'",
+      "$paths=@('C:\\Program Files (x86)\\DingDing\\DingtalkLauncher.exe','C:\\Program Files\\Tencent\\WeMeet\\wemeetapp.exe','C:\\Program Files (x86)\\Tencent\\WeMeet\\wemeetapp.exe','C:\\Program Files (x86)\\Seewo\\EasiNote5\\swenlauncher\\swenlauncher.exe')",
+      "foreach($p in $paths){ if(Test-Path $p){ Start-Process -FilePath $p; break } }"
+    ].join('\n');
+    try { execFile('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', ps], { windowsHide: true }, () => {}); } catch (_) {}
+  }
+  if (wechatDockWin && !wechatDockWin.isDestroyed()) { try { wechatDockWin.destroy(); } catch (_) {} }
+  const { width: scrW } = screen.getPrimaryDisplay().bounds;
+  wechatDockWin = new BrowserWindow({
+    width: 560, height: 48, x: Math.max(0, Math.round((scrW - 560) / 2)), y: 8,
+    frame: false, alwaysOnTop: true, resizable: false, movable: true, skipTaskbar: true, transparent: true,
+    webPreferences: { contextIsolation: true, nodeIntegration: false }
+  });
+  wechatDockWin.setAlwaysOnTop(true, 'screen-saver');
+  const endAt = Date.now() + limitMin * 60 * 1000;
+  const dockHtml = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>
+    html,body{margin:0;padding:0;background:transparent;font-family:"Microsoft YaHei",sans-serif;overflow:hidden;user-select:none}
+    .pill{display:flex;align-items:center;justify-content:space-between;gap:10px;background:rgba(15,23,42,.93);color:#fff;padding:7px 14px;border-radius:999px;border:1.5px solid rgba(96,165,250,.6);box-shadow:0 8px 24px rgba(0,0,0,.35);-webkit-app-region:drag}
+    .txt{font-size:12.5px;font-weight:800;white-space:nowrap}.clk{color:#60a5fa;font-variant-numeric:tabular-nums;margin-left:4px}
+    .btn{-webkit-app-region:no-drag;border:0;border-radius:999px;padding:6px 14px;background:linear-gradient(135deg,#2563eb,#4f46e5);color:#fff;font-size:12px;font-weight:900;cursor:pointer;white-space:nowrap}
+  </style></head><body><div class="pill">
+    <div class="txt">🎓 网课专注模式（${String(memberName || '').replace(/</g, '&lt;')}）· 仅允许钉钉/腾讯会议/希沃 <span class="clk" id="cd">--:--</span></div>
+    <button class="btn" onclick="location.hash='#__zx_wx=done&_t='+Date.now()">✅ 下课并锁回</button>
+  </div><script>
+    const END=${endAt};
+    function t(){ const s=Math.max(0,Math.ceil((END-Date.now())/1000)); const m=String(Math.floor(s/60)).padStart(2,'0'); const r=String(s%60).padStart(2,'0'); document.getElementById('cd').textContent=m+':'+r; if(s<=0) location.hash='#__zx_wx=done&_t='+Date.now(); }
+    t(); setInterval(t, 1000);
+  </script></body></html>`;
+  wechatDockWin.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(dockHtml));
+  wechatDockWin.webContents.on('did-navigate-in-page', (_ev, url) => {
+    if (String(url || '').includes('#__zx_wx=done')) stopWechatCheckinSandbox();
+  });
+  if (wechatSandboxGuard) clearInterval(wechatSandboxGuard);
+  wechatSandboxGuard = setInterval(() => {
+    if (process.platform !== 'win32' || !wechatSandboxActive) return;
+    const ps = [
+      "$ErrorActionPreference='SilentlyContinue'",
+      "Add-Type -TypeDefinition 'using System; using System.Text; using System.Runtime.InteropServices; public class OcGuard { [DllImport(\"user32.dll\")] public static extern IntPtr GetForegroundWindow(); [DllImport(\"user32.dll\")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid); [DllImport(\"user32.dll\")] public static extern bool ShowWindow(IntPtr h, int n); [DllImport(\"user32.dll\")] public static extern int GetClassName(IntPtr h, StringBuilder sb, int max); }'",
+      "$h=[OcGuard]::GetForegroundWindow(); if($h -eq [IntPtr]::Zero){exit 0}",
+      "[uint32]$p=0; [OcGuard]::GetWindowThreadProcessId($h,[ref]$p)|Out-Null",
+      "$proc=Get-Process -Id $p; $pn=if($proc){$proc.ProcessName.ToLower()}else{''}",
+      "$sb=New-Object System.Text.StringBuilder 128; [OcGuard]::GetClassName($h,$sb,128)|Out-Null; $cls=$sb.ToString()",
+      "$ok=($pn -eq 'explorer' -and $cls -eq '#32770') -or ($pn -like 'dingtalk*') -or ($pn -like 'wemeet*') -or ($pn -like 'easinote*') -or ($pn -like 'seewo*') -or ($pn -like 'classin*') -or ($pn -like 'zoom*') -or ($pn -like 'lark*') -or ($pn -like 'zhixu*') -or ($pn -eq 'electron') -or ($pn -eq 'ctfmon') -or ($pn -eq 'textinputhost')",
+      "if(-not $ok){ [OcGuard]::ShowWindow($h, 6)|Out-Null }"
+    ].join('\n');
+    try { execFile('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', ps], { windowsHide: true }, () => {}); } catch (_) {}
+  }, 1200);
+  if (wechatCountdownTimer) clearTimeout(wechatCountdownTimer);
+  wechatCountdownTimer = setTimeout(() => { stopWechatCheckinSandbox(); }, limitMin * 60 * 1000 + 1500);
+}
+
 function startTimedUnlock(minutes, reason) {
+  if (eyeRestTimer) { clearInterval(eyeRestTimer); eyeRestTimer = null; }
+  if (remotePolicy.eye_rest_202020_enabled) {
+    eyeRestTimer = setInterval(() => { showEyeRest202020Window(); }, 20 * 60 * 1000);
+  }
   const mins = Math.max(1, Math.min(240, Number(minutes) || 20));
   unlockExpiresAt = Date.now() + mins * 60 * 1000;
   unlockWarnedTwoMin = false;
@@ -1594,10 +1716,14 @@ ${reasonSafe ? `<div style="background:#fef2f2;border-bottom:1.5px solid #fca5a5
     <div id="quizLockedMask" style="text-align:center;padding:18px">
       <div style="font-size:52px;margin-bottom:8px">🎯</div>
       <h2 style="margin:0 0 6px;font-size:24px;font-weight:900;color:#0f172a">智学中心 · 闯关答题与单元考试</h2>
-      <p style="font-size:14px;color:#64748b;line-height:1.7;max-width:520px;margin:0 auto 14px">请在左侧完成 <strong>① 选名字</strong> 与 <strong>② 人脸核验</strong>，系统将按年级自动出题（含日常五科打卡、单元测、期中/期末考试），答对通关即刻开放电脑！</p>
-      ${remotePolicy.allow_wechat_checkin ? `<div style="margin:0 auto 16px;max-width:520px">
-        <button type="button" onclick="window.__openAuthorizedApp('wechat_checkin')" style="width:auto;margin:0;padding:10px 22px;border-radius:999px;background:linear-gradient(135deg,#07c160,#10b981);color:#fff;font-size:13.5px;font-weight:900;box-shadow:0 8px 20px rgba(7,193,96,.28)">💬 微信 / 小程序老师打卡（不进电脑桌面 · 限时 ${remotePolicy.wechat_time_limit_min} 分钟）</button>
-      </div>` : ''}
+      <p style="font-size:14px;color:#64748b;line-height:1.7;max-width:520px;margin:0 auto 12px">请在左侧完成 <strong>① 选名字</strong> 与 <strong>② 人脸核验</strong>，系统将按年级自动出题（含日常五科打卡、单元测、期中/期末考试），答对通关即刻开放电脑！</p>
+      <div id="zxStreakBar" style="display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin:0 auto 14px"></div>
+      <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:0 auto 16px;max-width:640px">
+        ${remotePolicy.allow_wechat_checkin ? `<button type="button" onclick="window.__openAuthorizedApp('wechat_checkin')" style="width:auto;margin:0;padding:9px 18px;border-radius:999px;background:linear-gradient(135deg,#07c160,#10b981);color:#fff;font-size:13px;font-weight:900;box-shadow:0 6px 16px rgba(7,193,96,.25)">💬 微信/小程序打卡（${remotePolicy.wechat_time_limit_min}分）</button>` : ''}
+        ${remotePolicy.allow_online_class ? `<button type="button" onclick="window.__openAuthorizedApp('online_class')" style="width:auto;margin:0;padding:9px 18px;border-radius:999px;background:linear-gradient(135deg,#2563eb,#4f46e5);color:#fff;font-size:13px;font-weight:900;box-shadow:0 6px 16px rgba(37,99,235,.25)">🎓 网课沙盒模式（${remotePolicy.online_class_time_limit_min}分）</button>` : ''}
+        <button type="button" onclick="window.__openTasksModal()" style="width:auto;margin:0;padding:9px 18px;border-radius:999px;background:linear-gradient(135deg,#f59e0b,#ea580c);color:#fff;font-size:13px;font-weight:900;box-shadow:0 6px 16px rgba(245,158,11,.25)">📋 今日作业清单</button>
+        <button type="button" onclick="window.__openPomoModal()" style="width:auto;margin:0;padding:9px 18px;border-radius:999px;background:linear-gradient(135deg,#ec4899,#e11d48);color:#fff;font-size:13px;font-weight:900;box-shadow:0 6px 16px rgba(236,72,153,.25)">🍅 番茄专注钟</button>
+      </div>
       <div id="zxAuthAppsPanel" style="display:none;background:#f8fafc;border:1px solid #e2e8f0;border-radius:18px;padding:16px 18px;max-width:600px;margin:0 auto">
         <div style="font-size:12.5px;font-weight:800;color:#334155;margin-bottom:10px">✨ 家长授权限时专区（进入任意专区均需先完成本人人脸核验以记录使用时长 · 超时自动锁回）</div>
         <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">
@@ -1710,6 +1836,32 @@ ${reasonSafe ? `<div style="background:#fef2f2;border-bottom:1.5px solid #fca5a5
       <button class="b-gray" style="width:auto;margin:0;padding:9px 14px;background:#1e293b;color:#fff" id="btnPin">密码解锁</button>
     </div>
     <div style="margin-top:12px"><button type="button" onclick="window.__closeQrUnlock()" style="width:auto;margin:0;padding:8px 24px;border-radius:999px;background:#f1f5f9;color:#334155">关闭</button></div>
+  </div>
+</div>
+<!-- 今日作业清单拍照打卡弹窗 -->
+<div id="zxTasksModal" style="display:none;position:fixed;inset:0;z-index:10006;background:rgba(15,23,42,.75);align-items:center;justify-content:center;padding:18px">
+  <div style="width:min(660px,95vw);max-height:84vh;background:#fffdf9;border-radius:24px;padding:20px 22px;display:flex;flex-direction:column;box-shadow:0 24px 64px rgba(0,0,0,.45)">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+      <strong style="font-size:18px;color:#0f172a">📋 今日作业清单（逐项拍照/勾选完成即解锁）</strong>
+      <button type="button" onclick="document.getElementById('zxTasksModal').style.display='none'" style="width:auto;margin:0;padding:6px 14px;border-radius:999px;background:#f1f5f9;color:#334155;font-size:12.5px">✕ 关闭</button>
+    </div>
+    <div style="font-size:12.5px;color:#64748b;margin-bottom:10px">点击「📸 拍照完成」自动用摄像头拍下书面作业传给家长审阅，全部完成后自动放烟花解锁电脑！</div>
+    <div id="zxTasksList" style="overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:9px"></div>
+  </div>
+</div>
+<!-- 番茄专注自习钟弹窗 -->
+<div id="zxPomoModal" style="display:none;position:fixed;inset:0;z-index:10006;background:rgba(15,23,42,.78);align-items:center;justify-content:center;padding:18px">
+  <div style="width:min(440px,94vw);background:#fffdf9;border-radius:26px;padding:24px;text-align:center;box-shadow:0 24px 64px rgba(0,0,0,.45)">
+    <div style="font-size:42px;margin-bottom:4px">🍅</div>
+    <h3 style="margin:0 0 6px;font-size:20px;font-weight:900">番茄专注自习钟</h3>
+    <div style="font-size:12.5px;color:#64748b;margin-bottom:12px">写书面作业时开启专注倒计时，坚持完成奖励 +10 积分 & 宠物玩具！</div>
+    <div id="zxPomoClock" style="font-size:56px;font-weight:900;color:#e11d48;font-variant-numeric:tabular-nums;margin:8px 0 14px">25:00</div>
+    <div style="display:flex;justify-content:center;gap:8px;margin-bottom:12px;flex-wrap:wrap">
+      <button type="button" onclick="window.__startPomo(15)" style="width:auto;margin:0;padding:8px 16px;border-radius:999px;background:#f59e0b;color:#fff;font-size:13px">▶ 15 分钟专注</button>
+      <button type="button" onclick="window.__startPomo(25)" style="width:auto;margin:0;padding:8px 16px;border-radius:999px;background:#e11d48;color:#fff;font-size:13px">▶ 25 分钟专注</button>
+      <button type="button" id="zxPomoNoiseBtn" onclick="window.__togglePomoNoise()" style="width:auto;margin:0;padding:8px 14px;border-radius:999px;background:#f1f5f9;color:#334155;font-size:12.5px">🌧 白噪音：关</button>
+    </div>
+    <div><button type="button" onclick="window.__closePomoModal()" style="width:auto;margin:0;padding:7px 22px;border-radius:999px;background:#f1f5f9;color:#334155;font-size:12.5px">收起返回</button></div>
   </div>
 </div>
 <!-- 锁屏内置：中英双语使用手册 & 语音英语跟读弹窗（不离锁屏、孩子随时看怎么玩） -->
@@ -1870,7 +2022,7 @@ window.__practiceWrongOnly=()=>{
 };
 
 let pendingAuthorizedApp = null;
-const APP_LABEL_MAP = { pets: 'AI 萌宠乐园', ai_apps: 'AI 教师应用广场', xiaodou: '知序小豆辅导', wechat_checkin: '微信/小程序老师打卡' };
+const APP_LABEL_MAP = { pets: 'AI 萌宠乐园', ai_apps: 'AI 教师应用广场', xiaodou: '知序小豆辅导', wechat_checkin: '微信/小程序老师打卡', online_class: '网课专属沙盒' };
 
 function onMemberPicked(m, triggerCam){
   selectedMember=m; faceOk=false;
@@ -2328,6 +2480,124 @@ window.__closeManualModal=()=>{
   try{ if(window.speechSynthesis) window.speechSynthesis.cancel(); }catch(_){}
   const m=document.getElementById('zxManualModal'); if(m) m.style.display='none';
 };
+
+// 连续打卡勋章条 + 今日作业清单（拍照打卡）+ 番茄专注自习钟
+async function refreshStreakAndTasks(){
+  if(!DEV_KEY) return;
+  try{
+    const mem=(selectedMember&&selectedMember.name)||'';
+    const r=await fetch(BASE_URL+'/api/lockquiz/daily-tasks?device_token='+encodeURIComponent(DEV_KEY)+'&member='+encodeURIComponent(mem));
+    const d=await r.json();
+    if(!d||!d.ok) return;
+    const sb=document.getElementById('zxStreakBar');
+    if(sb && Array.isArray(d.badges)){
+      sb.innerHTML='<span style="background:#fef3c7;color:#b45309;padding:4px 11px;border-radius:999px;font-size:12px;font-weight:900">🔥 已连续打卡 '+(d.streak_days||0)+' 天</span>'
+        + d.badges.map(b=>'<span style="padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:800;'+(b.unlocked?'background:#dcfce7;color:#15803d;border:1px solid #86efac':'background:#f1f5f9;color:#94a3b8')+'">'+b.label+'</span>').join('');
+    }
+    const listEl=document.getElementById('zxTasksList');
+    if(listEl){
+      listEl.innerHTML=(d.tasks||[]).map(t=>
+        '<div style="background:'+(t.done?'#f0fdf4':'#fff')+';border:1.5px solid '+(t.done?'#86efac':'#e2e8f0')+';border-radius:14px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">'
+        +'<div style="font-size:14px;font-weight:800;color:#0f172a">'+(t.done?'✅ ':'⬜ ')+String(t.title||'').replace(/</g,'&lt;')+(t.done?'<div style="font-size:11.5px;color:#15803d;margin-top:2px">已完成（'+(t.done_at||'')+'）</div>':'')+'</div>'
+        +(t.done?'<span style="font-size:12px;font-weight:800;color:#15803d">已打卡</span>':('<div style="display:flex;gap:6px"><button type="button" onclick="window.__completeTask(\''+t.id+'\',true)" style="width:auto;margin:0;padding:6px 12px;border-radius:999px;background:#2563eb;color:#fff;font-size:12px">📸 拍照完成</button><button type="button" onclick="window.__completeTask(\''+t.id+'\',false)" style="width:auto;margin:0;padding:6px 12px;border-radius:999px;background:#10b981;color:#fff;font-size:12px">✅ 勾选完成</button></div>'))
+        +'</div>'
+      ).join('') || '<div style="text-align:center;color:#64748b;padding:24px">今天没有布置额外作业～</div>';
+    }
+  }catch(_){}
+}
+setTimeout(refreshStreakAndTasks, 800);
+window.__openTasksModal=()=>{
+  const m=document.getElementById('zxTasksModal'); if(m) m.style.display='flex';
+  refreshStreakAndTasks();
+};
+window.__completeTask=async(tid, withPhoto)=>{
+  const mem=(selectedMember&&selectedMember.name)||'小同学';
+  let photoB64='';
+  if(withPhoto && navigator.mediaDevices && navigator.mediaDevices.getUserMedia){
+    try{
+      const st=await navigator.mediaDevices.getUserMedia({video:{width:320,height:240},audio:false});
+      const v=document.createElement('video'); v.srcObject=st; await v.play();
+      await new Promise(res=>setTimeout(res, 350));
+      const c=document.createElement('canvas'); c.width=320; c.height=240;
+      c.getContext('2d').drawImage(v,0,0,320,240);
+      photoB64=c.toDataURL('image/jpeg', 0.65);
+      st.getTracks().forEach(t=>t.stop());
+    }catch(_){}
+  }
+  try{
+    const r=await fetch(BASE_URL+'/api/lockquiz/daily-tasks',{
+      method:'POST',
+      headers:{'Content-Type':'application/json',...(DEV_KEY?{'X-Device-Key':DEV_KEY}:{})},
+      body:JSON.stringify({device_token:DEV_KEY,act:'complete',id:tid,member:mem,photo_b64:photoB64})
+    });
+    const d=await r.json();
+    playQuizSfx('correct');
+    await refreshStreakAndTasks();
+    if(d&&d.ok&&d.all_done){
+      document.getElementById('zxTasksModal').style.display='none';
+      window.__showCelebration({passed:true,title:'🎉 今日作业全部完成！太棒啦！',sub:'作业照片已同步给家长审阅，奖励 +15 积分，电脑即将开放 20 分钟！',points:15,toy:'🧸 棉花糖抱枕'});
+      setTimeout(()=>{ location.hash='#__zx_lock=quiz-passed?min=20&_t='+Date.now(); }, 3400);
+    }
+  }catch(_){}
+};
+
+let _pomoTimer=null, _pomoLeft=1500, _pomoTotalMin=25, _pomoNoiseNode=null;
+window.__openPomoModal=()=>{ const m=document.getElementById('zxPomoModal'); if(m) m.style.display='flex'; };
+window.__closePomoModal=()=>{
+  if(_pomoTimer){ clearInterval(_pomoTimer); _pomoTimer=null; }
+  if(_pomoNoiseNode){ try{ _pomoNoiseNode.stop(); }catch(_){} _pomoNoiseNode=null; }
+  const m=document.getElementById('zxPomoModal'); if(m) m.style.display='none';
+};
+window.__togglePomoNoise=()=>{
+  const btn=document.getElementById('zxPomoNoiseBtn');
+  if(_pomoNoiseNode){
+    try{ _pomoNoiseNode.stop(); }catch(_){}
+    _pomoNoiseNode=null;
+    if(btn) btn.textContent='🌧 白噪音：关';
+    return;
+  }
+  try{
+    const AC=window.AudioContext||window.webkitAudioContext;
+    if(!AC) return;
+    if(!_zxAudioCtx) _zxAudioCtx=new AC();
+    const buf=_zxAudioCtx.createBuffer(1, _zxAudioCtx.sampleRate*2, _zxAudioCtx.sampleRate);
+    const out=buf.getChannelData(0);
+    for(let i=0;i<out.length;i++) out[i]=(Math.random()*2-1)*0.04;
+    const src=_zxAudioCtx.createBufferSource(); src.buffer=buf; src.loop=true;
+    const flt=_zxAudioCtx.createBiquadFilter(); flt.type='lowpass'; flt.frequency.value=650;
+    src.connect(flt); flt.connect(_zxAudioCtx.destination); src.start();
+    _pomoNoiseNode=src;
+    if(btn) btn.textContent='🌧 白噪音：开';
+  }catch(_){}
+};
+window.__startPomo=(mins)=>{
+  if(_pomoTimer) clearInterval(_pomoTimer);
+  _pomoTotalMin=mins; _pomoLeft=mins*60;
+  const upd=()=>{
+    const m=String(Math.floor(_pomoLeft/60)).padStart(2,'0'), s=String(_pomoLeft%60).padStart(2,'0');
+    const el=document.getElementById('zxPomoClock'); if(el) el.textContent=m+':'+s;
+  };
+  upd();
+  _pomoTimer=setInterval(async()=>{
+    _pomoLeft--; upd();
+    if(_pomoLeft<=0){
+      clearInterval(_pomoTimer); _pomoTimer=null;
+      window.__closePomoModal();
+      const mem=(selectedMember&&selectedMember.name)||'小同学';
+      try{
+        const r=await fetch(BASE_URL+'/api/lockquiz/pomodoro-finish',{
+          method:'POST',headers:{'Content-Type':'application/json',...(DEV_KEY?{'X-Device-Key':DEV_KEY}:{})},
+          body:JSON.stringify({device_token:DEV_KEY,member:mem,minutes:_pomoTotalMin})
+        });
+        const d=await r.json();
+        window.__showCelebration({passed:true,title:'🍅 专注 '+_pomoTotalMin+' 分钟完成！太自律啦！',sub:'继续保持好习惯，再接再厉！',points:(d&&d.reward_points)||10,toy:(d&&d.reward_toy)||'🚀 火箭小飞船',autoHideMs:4000});
+        refreshStreakAndTasks();
+      }catch(_){
+        window.__showCelebration({passed:true,title:'🍅 专注 '+_pomoTotalMin+' 分钟完成！',sub:'太自律啦，奖励 +10 积分！',points:10,autoHideMs:3800});
+      }
+    }
+  }, 1000);
+};
 window.__showCelebration=(opts)=>{
   const o = opts || {};
   const m = document.getElementById('zxCelebrateModal');
@@ -2569,6 +2839,12 @@ window.__pinErr=()=>{document.getElementById('faceMsg').textContent='家长密�
           if (!remotePolicy.allow_wechat_checkin) return;
           const mins = Math.max(3, Math.min(60, Number(remotePolicy.wechat_time_limit_min || 10)));
           startWechatCheckinSandbox(memberName, mins);
+          return;
+        }
+        if (which === 'online_class') {
+          if (!remotePolicy.allow_online_class) return;
+          const mins = Math.max(10, Math.min(180, Number(remotePolicy.online_class_time_limit_min || 45)));
+          startOnlineClassSandbox(memberName, mins);
           return;
         }
         if (which === 'pets') {
@@ -2871,12 +3147,23 @@ function startRemoteControlPoller() {
       if (typeof data.allow_pets === 'boolean') remotePolicy.allow_pets = data.allow_pets;
       if (typeof data.allow_ai_apps === 'boolean') remotePolicy.allow_ai_apps = data.allow_ai_apps;
       if (typeof data.allow_wechat_checkin === 'boolean') remotePolicy.allow_wechat_checkin = data.allow_wechat_checkin;
+      if (typeof data.allow_online_class === 'boolean') remotePolicy.allow_online_class = data.allow_online_class;
+      if (typeof data.eye_rest_202020_enabled === 'boolean') remotePolicy.eye_rest_202020_enabled = data.eye_rest_202020_enabled;
+      if (typeof data.bedtime_lock_enabled === 'boolean') remotePolicy.bedtime_lock_enabled = data.bedtime_lock_enabled;
+      if (data.bedtime_start) remotePolicy.bedtime_start = String(data.bedtime_start);
+      if (data.bedtime_end) remotePolicy.bedtime_end = String(data.bedtime_end);
       if (typeof data.xiaodou_enabled === 'boolean') remotePolicy.xiaodou_enabled = data.xiaodou_enabled;
       if (typeof data.allow_learning === 'boolean') remotePolicy.allow_learning = data.allow_learning;
       if (data.pet_time_limit_min) remotePolicy.pet_time_limit_min = Number(data.pet_time_limit_min);
       if (data.ai_apps_time_limit_min) remotePolicy.ai_apps_time_limit_min = Number(data.ai_apps_time_limit_min);
       if (data.xiaodou_time_limit_min) remotePolicy.xiaodou_time_limit_min = Number(data.xiaodou_time_limit_min);
       if (data.wechat_time_limit_min) remotePolicy.wechat_time_limit_min = Number(data.wechat_time_limit_min);
+      if (data.online_class_time_limit_min) remotePolicy.online_class_time_limit_min = Number(data.online_class_time_limit_min);
+      // 夜间就寝自动硬锁（睡眠守护）
+      if (remotePolicy.bedtime_lock_enabled && isInBedtimeWindow(remotePolicy.bedtime_start, remotePolicy.bedtime_end)) {
+        enforceHardDisableLock(`🌙 已进入夜间睡眠守护时段（${remotePolicy.bedtime_start}–${remotePolicy.bedtime_end}），请早点休息保护视力！`);
+        return;
+      }
       if (typeof data.video_guard_keywords === 'string' && data.video_guard_keywords.trim()) {
         videoGuardKeywords = data.video_guard_keywords.trim();
       }

@@ -21341,14 +21341,20 @@ _DEFAULT_REMOTE_CONTROL = {
     'allow_pets': True,
     'allow_ai_apps': False,
     'allow_wechat_checkin': True,
+    'allow_online_class': True,
     'allow_screen_tools': False,
     'video_guard_enabled': True,
     'video_guard_keywords': _DEFAULT_VIDEO_KEYWORDS,
     'eye_care_enabled': True,
+    'eye_rest_202020_enabled': True,
+    'bedtime_lock_enabled': False,
+    'bedtime_start': '21:30',
+    'bedtime_end': '07:00',
     'pet_time_limit_min': 15,
     'ai_apps_time_limit_min': 20,
     'xiaodou_time_limit_min': 30,
     'wechat_time_limit_min': 10,
+    'online_class_time_limit_min': 45,
     'lock_message': '家长已在后台暂时关闭本电脑的使用，请先休息一下或联系家长重新开启。',
 }
 
@@ -21367,13 +21373,19 @@ def _get_device_remote_control(dev):
                 rc['allow_pets'] = bool(raw.get('allow_pets', True))
                 rc['allow_ai_apps'] = bool(raw.get('allow_ai_apps', False))
                 rc['allow_wechat_checkin'] = bool(raw.get('allow_wechat_checkin', True))
+                rc['allow_online_class'] = bool(raw.get('allow_online_class', True))
                 rc['allow_screen_tools'] = bool(raw.get('allow_screen_tools', False))
                 rc['video_guard_enabled'] = bool(raw.get('video_guard_enabled', True))
                 rc['eye_care_enabled'] = bool(raw.get('eye_care_enabled', True))
+                rc['eye_rest_202020_enabled'] = bool(raw.get('eye_rest_202020_enabled', True))
+                rc['bedtime_lock_enabled'] = bool(raw.get('bedtime_lock_enabled', False))
+                rc['bedtime_start'] = str(raw.get('bedtime_start') or '21:30').strip()[:5]
+                rc['bedtime_end'] = str(raw.get('bedtime_end') or '07:00').strip()[:5]
                 rc['pet_time_limit_min'] = max(5, min(180, int(raw.get('pet_time_limit_min') or 15)))
                 rc['ai_apps_time_limit_min'] = max(5, min(180, int(raw.get('ai_apps_time_limit_min') or 20)))
                 rc['xiaodou_time_limit_min'] = max(5, min(180, int(raw.get('xiaodou_time_limit_min') or 30)))
                 rc['wechat_time_limit_min'] = max(3, min(60, int(raw.get('wechat_time_limit_min') or 10)))
+                rc['online_class_time_limit_min'] = max(10, min(180, int(raw.get('online_class_time_limit_min') or 45)))
                 rc['study_lock_seq'] = int(raw.get('study_lock_seq') or 0)
                 rc['unlock_now_seq'] = int(raw.get('unlock_now_seq') or 0)
                 kw = str(raw.get('video_guard_keywords') or '').strip()
@@ -21404,13 +21416,19 @@ def _save_device_remote_control(dev, rc):
         'allow_pets': bool(rc.get('allow_pets', True)),
         'allow_ai_apps': bool(rc.get('allow_ai_apps', False)),
         'allow_wechat_checkin': bool(rc.get('allow_wechat_checkin', True)),
+        'allow_online_class': bool(rc.get('allow_online_class', True)),
         'allow_screen_tools': bool(rc.get('allow_screen_tools', False)),
         'video_guard_enabled': bool(rc.get('video_guard_enabled', True)),
         'eye_care_enabled': bool(rc.get('eye_care_enabled', True)),
+        'eye_rest_202020_enabled': bool(rc.get('eye_rest_202020_enabled', True)),
+        'bedtime_lock_enabled': bool(rc.get('bedtime_lock_enabled', False)),
+        'bedtime_start': str(rc.get('bedtime_start') or '21:30').strip()[:5],
+        'bedtime_end': str(rc.get('bedtime_end') or '07:00').strip()[:5],
         'pet_time_limit_min': max(5, min(180, int(rc.get('pet_time_limit_min') or 15))),
         'ai_apps_time_limit_min': max(5, min(180, int(rc.get('ai_apps_time_limit_min') or 20))),
         'xiaodou_time_limit_min': max(5, min(180, int(rc.get('xiaodou_time_limit_min') or 30))),
         'wechat_time_limit_min': max(3, min(60, int(rc.get('wechat_time_limit_min') or 10))),
+        'online_class_time_limit_min': max(10, min(180, int(rc.get('online_class_time_limit_min') or 45))),
         'study_lock_seq': int(rc.get('study_lock_seq') or 0),
         'unlock_now_seq': int(rc.get('unlock_now_seq') or 0),
         'video_guard_keywords': str(rc.get('video_guard_keywords') or _DEFAULT_VIDEO_KEYWORDS).strip()[:500],
@@ -21489,14 +21507,20 @@ def lq_api_remote_control():
         'allow_pets': rc['allow_pets'],
         'allow_ai_apps': rc['allow_ai_apps'],
         'allow_wechat_checkin': rc['allow_wechat_checkin'],
+        'allow_online_class': rc['allow_online_class'],
         'allow_screen_tools': rc['allow_screen_tools'],
         'video_guard_enabled': rc['video_guard_enabled'],
         'video_guard_keywords': rc['video_guard_keywords'],
         'eye_care_enabled': rc['eye_care_enabled'],
+        'eye_rest_202020_enabled': rc['eye_rest_202020_enabled'],
+        'bedtime_lock_enabled': rc['bedtime_lock_enabled'],
+        'bedtime_start': rc['bedtime_start'],
+        'bedtime_end': rc['bedtime_end'],
         'pet_time_limit_min': rc['pet_time_limit_min'],
         'ai_apps_time_limit_min': rc['ai_apps_time_limit_min'],
         'xiaodou_time_limit_min': rc['xiaodou_time_limit_min'],
         'wechat_time_limit_min': rc['wechat_time_limit_min'],
+        'online_class_time_limit_min': rc['online_class_time_limit_min'],
         'lock_message': rc['lock_message'] if rc.get('lock_message') else ('家长已锁住这台电脑（答题也解不开），点「立即开放」或「恢复正常」解除。' if hard_lock_active else ''),
         'study_lock_seq': int(rc.get('study_lock_seq') or 0),
         'unlock_now_seq': int(rc.get('unlock_now_seq') or 0),
@@ -21964,6 +21988,223 @@ def lq_api_app_usage_log():
     logs.append(entry)
     set_setting(log_key, json.dumps(logs[-200:], ensure_ascii=False))
     return jsonify({'ok': True, 'entry': entry})
+
+
+def _record_streak_day(owner_id, member):
+    """记录学生当日打卡，返回最新连续打卡天数与解锁勋章。"""
+    skey = f'lock_streak:{owner_id}:{member}'
+    today = get_local_now().strftime('%Y-%m-%d')
+    yest = (get_local_now() - timedelta(days=1)).strftime('%Y-%m-%d')
+    try:
+        st = json.loads(get_setting(skey, '{}') or '{}')
+        if not isinstance(st, dict):
+            st = {}
+    except Exception:
+        st = {}
+    last_d = str(st.get('last_day') or '')
+    days = int(st.get('days') or 0)
+    if last_d == today:
+        pass
+    elif last_d == yest:
+        days += 1
+        st['last_day'] = today
+        st['days'] = days
+        set_setting(skey, json.dumps(st, ensure_ascii=False))
+    else:
+        days = max(1, days if last_d == today else 1)
+        st['last_day'] = today
+        st['days'] = days
+        set_setting(skey, json.dumps(st, ensure_ascii=False))
+    badges = []
+    for th, label in [(3, '🥉 3天坚持小星星'), (7, '🥈 7天自律达人'), (14, '🥇 14天学习标兵'), (30, '👑 30天学霸传奇')]:
+        badges.append({'days': th, 'label': label, 'unlocked': days >= th})
+    return days, badges
+
+
+@app.route('/api/lockquiz/daily-tasks', methods=['GET', 'POST'])
+def lq_api_daily_tasks():
+    """每日作业清单（家长布置 + 孩子在电脑锁屏逐项拍照/勾选完成，全部完成解锁并奖积分）。"""
+    d = request.get_json(silent=True) or {}
+    owner_id = None
+    if current_user.is_authenticated:
+        owner_id = current_user.id
+    else:
+        raw_key = (request.headers.get('X-Device-Key') or request.args.get('device_token') or str(d.get('device_token') or '')).strip()
+        dev = _auth_device_key(raw_key)
+        if dev:
+            owner_id = dev.owner_id
+    if not owner_id:
+        return jsonify({'ok': False, 'error': '未登录或设备未配对'}), 401
+
+    today = get_local_now().strftime('%Y-%m-%d')
+    tkey = f'lock_daily_tasks:{owner_id}:{today}'
+    try:
+        tasks = json.loads(get_setting(tkey, '[]') or '[]')
+        if not isinstance(tasks, list):
+            tasks = []
+    except Exception:
+        tasks = []
+
+    if request.method == 'GET':
+        member = str(request.args.get('member') or '').strip()
+        if not tasks:
+            # 默认提供 3 项温和示范作业（家长可随时增删）
+            tasks = [
+                {'id': 't1', 'title': '数学口算 / 书面练习（拍照留证）', 'kind': 'photo', 'member': '', 'done': False, 'photo': '', 'done_at': ''},
+                {'id': 't2', 'title': '语文/英语朗读 5 分钟', 'kind': 'audio', 'member': '', 'done': False, 'photo': '', 'done_at': ''},
+                {'id': 't3', 'title': '老师微信接龙 / 小程序打卡', 'kind': 'wechat', 'member': '', 'done': False, 'photo': '', 'done_at': ''},
+            ]
+        filtered = [t for t in tasks if (not member or not t.get('member') or t.get('member') == member)]
+        streak_days, badges = _record_streak_day(owner_id, member or '小同学') if any(t.get('done') for t in filtered) else (0, [])
+        if not badges:
+            skey = f'lock_streak:{owner_id}:{member or "小同学"}'
+            try:
+                st = json.loads(get_setting(skey, '{}') or '{}')
+                streak_days = int(st.get('days') or 0)
+            except Exception:
+                streak_days = 0
+            badges = [{'days': th, 'label': lb, 'unlocked': streak_days >= th} for th, lb in [(3, '🥉 3天坚持小星星'), (7, '🥈 7天自律达人'), (14, '🥇 14天学习标兵'), (30, '👑 30天学霸传奇')]]
+        return jsonify({'ok': True, 'date': today, 'tasks': filtered, 'all_done': bool(filtered) and all(t.get('done') for t in filtered), 'streak_days': streak_days, 'badges': badges})
+
+    act = str(d.get('act') or 'add').strip()
+    if act == 'add':
+        title = str(d.get('title') or '').strip()[:120]
+        if not title:
+            return jsonify({'ok': False, 'error': '请输入作业内容'}), 400
+        tid = 't_' + str(int(time.time() * 1000))[-8:]
+        tasks.append({
+            'id': tid,
+            'title': title,
+            'kind': str(d.get('kind') or 'photo')[:16],
+            'member': str(d.get('member') or '').strip()[:40],
+            'done': False,
+            'photo': '',
+            'done_at': '',
+        })
+        set_setting(tkey, json.dumps(tasks[-30:], ensure_ascii=False))
+        return jsonify({'ok': True, 'tasks': tasks})
+    if act == 'delete':
+        tid = str(d.get('id') or '').strip()
+        tasks = [t for t in tasks if str(t.get('id')) != tid]
+        set_setting(tkey, json.dumps(tasks, ensure_ascii=False))
+        return jsonify({'ok': True, 'tasks': tasks})
+    if act == 'complete':
+        tid = str(d.get('id') or '').strip()
+        member = str(d.get('member') or '小同学').strip()[:40]
+        photo_b64 = str(d.get('photo_b64') or '')[:90000]
+        if not tasks:
+            tasks = [
+                {'id': 't1', 'title': '数学口算 / 书面练习（拍照留证）', 'kind': 'photo', 'member': '', 'done': False, 'photo': '', 'done_at': ''},
+                {'id': 't2', 'title': '语文/英语朗读 5 分钟', 'kind': 'audio', 'member': '', 'done': False, 'photo': '', 'done_at': ''},
+                {'id': 't3', 'title': '老师微信接龙 / 小程序打卡', 'kind': 'wechat', 'member': '', 'done': False, 'photo': '', 'done_at': ''},
+            ]
+        now_s = get_local_now().strftime('%H:%M:%S')
+        for t in tasks:
+            if str(t.get('id')) == tid:
+                t['done'] = True
+                t['done_by'] = member
+                t['done_at'] = now_s
+                if photo_b64.startswith('data:image/'):
+                    t['photo'] = photo_b64
+        set_setting(tkey, json.dumps(tasks, ensure_ascii=False))
+        all_done = bool(tasks) and all(t.get('done') for t in tasks)
+        streak_days, badges = _record_streak_day(owner_id, member)
+        reward_pts = 15 if all_done else 5
+        try:
+            db.session.add(LqPointLog(owner_id=owner_id, member=member, delta=reward_pts, reason='今日作业清单全部完成通关奖励' if all_done else '完成单项作业清单打卡'))
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+        return jsonify({'ok': True, 'tasks': tasks, 'all_done': all_done, 'reward_points': reward_pts, 'streak_days': streak_days, 'badges': badges})
+    return jsonify({'ok': False, 'error': '不支持的操作'}), 400
+
+
+@app.route('/api/lockquiz/pomodoro-finish', methods=['POST'])
+def lq_api_pomodoro_finish():
+    """锁屏番茄专注自习钟完赛奖励（坚持 15/25 分钟写作业奖励 +10 积分 + 宠物玩具）。"""
+    import random as _rnd_p
+    d = request.get_json(silent=True) or {}
+    raw_key = (request.headers.get('X-Device-Key') or str(d.get('device_token') or '')).strip()
+    dev = _auth_device_key(raw_key)
+    owner_id = dev.owner_id if dev else (current_user.id if current_user.is_authenticated else None)
+    if not owner_id:
+        return jsonify({'ok': False, 'error': '未配对'}), 401
+    member = str(d.get('member') or '小同学').strip()[:40]
+    mins = max(1, min(90, int(d.get('minutes') or 25)))
+    pts = 10 if mins >= 15 else 5
+    toy = _rnd_p.choice(['🧶 彩虹毛线球', '🦴 黄金磨牙骨', '🎀 星空蝴蝶结', '🧸 棉花糖抱枕', '🚀 火箭小飞船', '👑 荣耀小皇冠'])
+    streak_days, badges = _record_streak_day(owner_id, member)
+    try:
+        db.session.add(LqPointLog(owner_id=owner_id, member=member, delta=pts, reason=f'番茄专注自习钟完成（{mins} 分钟）+ 掉落「{toy}」'))
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+    return jsonify({'ok': True, 'member': member, 'minutes': mins, 'reward_points': pts, 'reward_toy': toy, 'streak_days': streak_days, 'badges': badges})
+
+
+@app.route('/api/lockquiz/analytics-board', methods=['GET'])
+@login_required
+def lq_api_analytics_board():
+    """家长端可视化看板：按孩子对比实名应用使用时长、错题攻克率、掉落宠物玩具与连续打卡勋章。"""
+    owner_id = current_user.id
+    # 汇总所有已知学生名
+    names = set()
+    try:
+        for row in db.session.query(LqPointLog.member).filter_by(owner_id=owner_id).distinct().all():
+            if row and row[0]:
+                names.add(str(row[0]))
+    except Exception:
+        pass
+    try:
+        logs = json.loads(get_setting(f'lock_app_usage:{owner_id}', '[]') or '[]')
+        if not isinstance(logs, list):
+            logs = []
+    except Exception:
+        logs = []
+    for lg in logs:
+        if isinstance(lg, dict) and lg.get('member'):
+            names.add(str(lg['member']))
+    if not names:
+        names.add('小同学')
+
+    today = get_local_now().strftime('%Y-%m-%d')
+    students = []
+    for m in sorted(names):
+        app_sec = {}
+        total_sec = 0
+        for lg in logs:
+            if isinstance(lg, dict) and str(lg.get('member')) == m and str(lg.get('started_at') or '').startswith(today):
+                an = str(lg.get('app_name') or lg.get('app') or '应用')
+                sec = int(lg.get('duration_sec') or 0)
+                app_sec[an] = app_sec.get(an, 0) + sec
+                total_sec += sec
+        try:
+            wb = json.loads(get_setting(f'lock_wrong_book:{owner_id}:{m}', '[]') or '[]')
+            wb_total = len(wb) if isinstance(wb, list) else 0
+            wb_mastered = sum(1 for x in wb if isinstance(x, dict) and x.get('mastered')) if isinstance(wb, list) else 0
+        except Exception:
+            wb_total, wb_mastered = 0, 0
+        try:
+            rews = json.loads(get_setting(f'lock_student_rewards:{owner_id}:{m}', '[]') or '[]')
+            toys = [x.get('toy') for x in rews[-6:] if isinstance(x, dict) and x.get('toy')] if isinstance(rews, list) else []
+        except Exception:
+            toys = []
+        try:
+            st = json.loads(get_setting(f'lock_streak:{owner_id}:{m}', '{}') or '{}')
+            s_days = int(st.get('days') or 0)
+        except Exception:
+            s_days = 0
+        students.append({
+            'member': m,
+            'today_total_min': round(total_sec / 60.0, 1),
+            'today_apps_min': {k: round(v / 60.0, 1) for k, v in app_sec.items()},
+            'wrong_total': wb_total,
+            'wrong_mastered': wb_mastered,
+            'mastery_rate': int(round((wb_mastered / wb_total) * 100)) if wb_total else 100,
+            'recent_toys': toys,
+            'streak_days': s_days,
+        })
+    return jsonify({'ok': True, 'date': today, 'students': students, 'recent_logs': logs[-20:][::-1]})
 
 
 @app.route('/api/lockquiz/exam-paper-analyze', methods=['POST'])
@@ -22535,12 +22776,20 @@ def lq_remote_control():
             rc['allow_learning'] = request.form.get('allow_learning') == '1'
             rc['allow_pets'] = request.form.get('allow_pets') == '1'
             rc['allow_ai_apps'] = request.form.get('allow_ai_apps') == '1'
+            rc['allow_wechat_checkin'] = request.form.get('allow_wechat_checkin') == '1'
+            rc['allow_online_class'] = request.form.get('allow_online_class') == '1'
             rc['allow_screen_tools'] = request.form.get('allow_screen_tools') == '1'
             rc['video_guard_enabled'] = request.form.get('video_guard_enabled') == '1'
             rc['eye_care_enabled'] = request.form.get('eye_care_enabled') == '1'
+            rc['eye_rest_202020_enabled'] = request.form.get('eye_rest_202020_enabled') == '1'
+            rc['bedtime_lock_enabled'] = request.form.get('bedtime_lock_enabled') == '1'
+            rc['bedtime_start'] = (request.form.get('bedtime_start') or '21:30').strip()[:5]
+            rc['bedtime_end'] = (request.form.get('bedtime_end') or '07:00').strip()[:5]
             rc['pet_time_limit_min'] = max(5, min(180, int(request.form.get('pet_time_limit_min') or 15)))
             rc['ai_apps_time_limit_min'] = max(5, min(180, int(request.form.get('ai_apps_time_limit_min') or 20)))
             rc['xiaodou_time_limit_min'] = max(5, min(180, int(request.form.get('xiaodou_time_limit_min') or 30)))
+            rc['wechat_time_limit_min'] = max(3, min(60, int(request.form.get('wechat_time_limit_min') or 10)))
+            rc['online_class_time_limit_min'] = max(10, min(180, int(request.form.get('online_class_time_limit_min') or 45)))
             vkw = (request.form.get('video_guard_keywords') or '').strip()
             if vkw:
                 rc['video_guard_keywords'] = vkw[:500]

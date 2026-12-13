@@ -188,23 +188,64 @@
         <div class="rc-sw" style="border-color:#a7f3d0;background:#f0fdf4">
           <div class="form-check form-switch">
             <input class="form-check-input" type="checkbox" name="eye_care_enabled" value="1" id="ecOn{{ d.id }}" {% if rc.eye_care_enabled %}checked{% endif %}>
-            <label class="form-check-label text-success" for="ecOn{{ d.id }}">👀 科学护眼 20-20-20 自动提醒（默认开启）</label>
+            <label class="form-check-label text-success" for="ecOn{{ d.id }}">👁 暖纸护眼滤镜（默认开启）</label>
           </div>
-          <p>每使用电脑 25 分钟柔和弹出护眼小休提醒，引导孩子远眺 20 秒、调整坐姿，保护视力。</p>
+          <p>锁屏与客户端默认开启暖纸低蓝光护眼滤镜，保护孩子视力。</p>
+        </div>
+        <div class="rc-sw" style="border-color:#6ee7b7;background:#ecfdf5">
+          <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" name="eye_rest_202020_enabled" value="1" id="er20{{ d.id }}" {% if rc.eye_rest_202020_enabled %}checked{% endif %}>
+            <label class="form-check-label text-success" for="er20{{ d.id }}">👀 20-20-20 护眼远眺倒计时（每 20 分钟提醒 20 秒）</label>
+          </div>
+          <p>解锁使用每满 20 分钟自动温和弹出 20 秒远眺休息浮层，倒计时结束自动恢复。</p>
+        </div>
+        <div class="rc-sw" style="border-color:#86efac;background:#f0fdf4">
+          <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" name="allow_wechat_checkin" value="1" id="alWx{{ d.id }}" {% if rc.allow_wechat_checkin %}checked{% endif %}>
+            <label class="form-check-label text-success" for="alWx{{ d.id }}">💬 锁屏内直开「微信 / 小程序老师打卡」沙盒</label>
+          </div>
+          <p>孩子刷脸后在锁屏上层直开微信打卡，全程不进 Windows 桌面、不露任务栏。</p>
+        </div>
+        <div class="rc-sw" style="border-color:#93c5fd;background:#eff6ff">
+          <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" name="allow_online_class" value="1" id="alOc{{ d.id }}" {% if rc.allow_online_class %}checked{% endif %}>
+            <label class="form-check-label text-primary" for="alOc{{ d.id }}">🎓 开放「网课专属沙盒模式」（钉钉/腾讯会议/希沃）</label>
+          </div>
+          <p>仅放行网课软件，屏蔽浏览器与娱乐应用，全程不进桌面，防止借上网课偷玩。</p>
+        </div>
+        <div class="rc-sw" style="border-color:#c4b5fd;background:#f5f3ff">
+          <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" name="bedtime_lock_enabled" value="1" id="btOn{{ d.id }}" {% if rc.bedtime_lock_enabled %}checked{% endif %}>
+            <label class="form-check-label" style="color:#6d28d9" for="btOn{{ d.id }}">🌙 夜间就寝自动硬锁（睡眠守护）</label>
+          </div>
+          <div class="d-flex align-items-center gap-1 mt-1 small">
+            <span>停用时段：</span>
+            <input type="time" name="bedtime_start" value="{{ rc.bedtime_start or '21:30' }}" class="form-control form-control-sm" style="width:105px">
+            <span>至次日</span>
+            <input type="time" name="bedtime_end" value="{{ rc.bedtime_end or '07:00' }}" class="form-control form-control-sm" style="width:105px">
+          </div>
         </div>
       </div>
       <div class="row g-2 mb-2">
-        <div class="col-md-4">
-          <label class="form-label small fw-bold mb-1">🐾 AI 宠物每次限时（分钟，超时自动锁屏打卡）</label>
+        <div class="col-md-3">
+          <label class="form-label small fw-bold mb-1">🐾 AI 宠物限时（分）</label>
           <input type="number" name="pet_time_limit_min" min="5" max="180" value="{{ rc.pet_time_limit_min or 15 }}" class="form-control form-control-sm">
         </div>
-        <div class="col-md-4">
-          <label class="form-label small fw-bold mb-1">🚀 AI 教师应用广场每次限时（分钟）</label>
+        <div class="col-md-3">
+          <label class="form-label small fw-bold mb-1">🚀 应用广场限时（分）</label>
           <input type="number" name="ai_apps_time_limit_min" min="5" max="180" value="{{ rc.ai_apps_time_limit_min or 20 }}" class="form-control form-control-sm">
         </div>
-        <div class="col-md-4">
-          <label class="form-label small fw-bold mb-1">🎙 知序小豆每次限时（分钟）</label>
+        <div class="col-md-2">
+          <label class="form-label small fw-bold mb-1">🎙 小豆限时（分）</label>
           <input type="number" name="xiaodou_time_limit_min" min="5" max="180" value="{{ rc.xiaodou_time_limit_min or 30 }}" class="form-control form-control-sm">
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small fw-bold mb-1">💬 微信打卡（分）</label>
+          <input type="number" name="wechat_time_limit_min" min="3" max="60" value="{{ rc.wechat_time_limit_min or 10 }}" class="form-control form-control-sm">
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small fw-bold mb-1">🎓 网课限时（分）</label>
+          <input type="number" name="online_class_time_limit_min" min="10" max="180" value="{{ rc.online_class_time_limit_min or 45 }}" class="form-control form-control-sm">
         </div>
       </div>
       <div class="mb-2">
@@ -218,5 +259,99 @@
     </form>
   </div>
   {% endfor %}
+
+  <!-- 📊 家长端「实名使用时长 · 错题攻克 · 宠物奖励 & 连续打卡勋章看板」 -->
+  <div class="rc-card mt-3" style="border-color:#bfdbfe;background:linear-gradient(180deg,#ffffff,#f8fbff)">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+      <div>
+        <h5 class="mb-0 fw-bold text-primary">📊 家长实名使用时长 · 错题攻克 &amp; 连续打卡勋章看板</h5>
+        <div class="small text-muted">实时统计每个孩子刷脸进入 AI 萌宠 / 知序小豆 / 微信打卡 / 网课的精确时长、错题掌握率与宠物玩具奖励</div>
+      </div>
+      <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3 fw-bold" onclick="rcLoadAnalytics()">🔄 刷新看板</button>
+    </div>
+    <div id="rcAnalyticsGrid" class="row g-3"><div class="col-12 small text-muted">正在加载实名学习看板…</div></div>
+  </div>
+
+  <!-- 📋 今日作业清单布置与拍照凭证审阅 -->
+  <div class="rc-card mt-3" style="border-color:#bbf7d0;background:linear-gradient(180deg,#ffffff,#f7fef9)">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+      <div>
+        <h5 class="mb-0 fw-bold text-success">📋 今日作业清单布置 &amp; 孩子拍照打卡凭证审阅</h5>
+        <div class="small text-muted">家长在这里添加今日作业，孩子在电脑锁屏端逐项拍照/勾选完成即可放烟花解锁电脑！</div>
+      </div>
+    </div>
+    <div class="row g-2 mb-3">
+      <div class="col-md-6"><input id="rcNewTaskTitle" class="form-control form-control-sm" placeholder="输入今日作业，如：数学口算第18页拍照 / 英语课文朗读5分钟"></div>
+      <div class="col-md-2">
+        <select id="rcNewTaskKind" class="form-select form-select-sm">
+          <option value="photo">📸 拍照作业</option>
+          <option value="audio">🎙 朗读背诵</option>
+          <option value="wechat">💬 微信接龙</option>
+        </select>
+      </div>
+      <div class="col-md-2"><input id="rcNewTaskMember" class="form-control form-control-sm" placeholder="指定孩子(可空)"></div>
+      <div class="col-md-2"><button type="button" class="btn btn-success btn-sm w-100 rounded-pill fw-bold" onclick="rcAddDailyTask()">➕ 添加今日作业</button></div>
+    </div>
+    <div id="rcDailyTasksBox" class="d-flex flex-column gap-2"><div class="small text-muted">正在加载今日作业清单…</div></div>
+  </div>
 </div>
+<script>
+async function rcLoadAnalytics(){
+  const box=document.getElementById('rcAnalyticsGrid'); if(!box) return;
+  try{
+    const r=await fetch('/api/lockquiz/analytics-board?_t='+Date.now());
+    const d=await r.json();
+    if(!d||!d.ok){ box.innerHTML='<div class="col-12 small text-danger">加载失败</div>'; return; }
+    box.innerHTML=(d.students||[]).map(s=>{
+      const apps=Object.entries(s.today_apps_min||{}).map(([k,v])=>`<span class="badge bg-primary-subtle text-primary me-1 mb-1">${k}: ${v}分</span>`).join('') || '<span class="text-muted small">今日暂无使用记录</span>';
+      const toys=(s.recent_toys||[]).map(t=>`<span class="badge bg-warning-subtle text-dark me-1 mb-1">${t}</span>`).join('') || '<span class="text-muted small">暂未掉落</span>';
+      return `<div class="col-md-6"><div class="p-3 rounded-4 border bg-white h-100">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <strong class="fs-6">👦 ${s.member}</strong>
+          <span class="badge bg-success-subtle text-success rounded-pill px-2">🏅 连续打卡 ${s.streak_days||0} 天</span>
+        </div>
+        <div class="small mb-2"><strong>今日实名总用时：</strong><span class="text-primary fw-bold">${s.today_total_min} 分钟</span><div class="mt-1">${apps}</div></div>
+        <div class="small mb-2"><strong>错题本攻克率：</strong><span class="fw-bold text-success">${s.mastery_rate}%</span>（已掌握 ${s.wrong_mastered}/${s.wrong_total} 题）</div>
+        <div class="small"><strong>近期获得宠物玩具：</strong><div class="mt-1">${toys}</div></div>
+      </div></div>`;
+    }).join('') || '<div class="col-12 small text-muted">暂无学生数据</div>';
+  }catch(_){ box.innerHTML='<div class="col-12 small text-muted">网络加载异常</div>'; }
+}
+async function rcLoadDailyTasks(){
+  const box=document.getElementById('rcDailyTasksBox'); if(!box) return;
+  try{
+    const r=await fetch('/api/lockquiz/daily-tasks?_t='+Date.now());
+    const d=await r.json();
+    if(!d||!d.ok) return;
+    box.innerHTML=(d.tasks||[]).map(t=>`
+      <div class="p-2 px-3 rounded-3 border d-flex justify-content-between align-items-center flex-wrap gap-2" style="background:${t.done?'#f0fdf4':'#fff'}">
+        <div>
+          <span class="fw-bold">${t.done?'✅':'⬜'} ${String(t.title||'').replace(/</g,'&lt;')}</span>
+          ${t.member?`<span class="badge bg-info-subtle text-dark ms-1">${t.member}</span>`:''}
+          ${t.done?`<span class="small text-success ms-2">已完成（${t.done_by||''} ${t.done_at||''}）</span>`:''}
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          ${t.photo?`<a href="${t.photo}" target="_blank"><img src="${t.photo}" style="height:36px;border-radius:6px;border:1px solid #cbd5e1" title="点击查看作业拍照凭证"></a>`:''}
+          <button type="button" class="btn btn-outline-danger btn-sm py-0" onclick="rcDelDailyTask('${t.id}')">删除</button>
+        </div>
+      </div>
+    `).join('') || '<div class="small text-muted">今日暂无自定义作业</div>';
+  }catch(_){}
+}
+async function rcAddDailyTask(){
+  const inp=document.getElementById('rcNewTaskTitle');
+  const title=(inp&&inp.value||'').trim();
+  if(!title) return;
+  await fetch('/api/lockquiz/daily-tasks',{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({act:'add',title,kind:document.getElementById('rcNewTaskKind').value,member:document.getElementById('rcNewTaskMember').value.trim()})
+  });
+  inp.value=''; rcLoadDailyTasks();
+}
+async function rcDelDailyTask(id){
+  await fetch('/api/lockquiz/daily-tasks',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({act:'delete',id})});
+  rcLoadDailyTasks();
+}
+document.addEventListener('DOMContentLoaded',()=>{ rcLoadAnalytics(); rcLoadDailyTasks(); });
+</script>
 {% endblock %}
