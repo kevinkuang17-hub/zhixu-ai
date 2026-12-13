@@ -153,8 +153,8 @@
     <div class="qb-brand-pill">
       <div class="qb-logo-badge">📚</div>
       <div>
-        <div style="font-size:17px;font-weight:900;color:#0f172a;line-height:1.2">3D 互动立体安静书馆 <span class="badge bg-danger rounded-pill" style="font-size:10px;vertical-align:middle">大厂精装 4.5</span></div>
-        <div style="font-size:11.5px;color:#64748b;font-weight:700">20套全学段精装主题（含卡皮巴拉/猫咪/动物/科学/咕卡）· 幼儿园至六年级精准匹配 · 1:1 实体打印</div>
+        <div style="font-size:17px;font-weight:900;color:#0f172a;line-height:1.2">3D 互动立体安静书馆 <span class="badge bg-danger rounded-pill" style="font-size:10px;vertical-align:middle">大厂精装 5.0</span></div>
+        <div style="font-size:11.5px;color:#64748b;font-weight:700">30套全学段精装主题（90个3D立体场景 · 450+双语贴纸）· 幼儿园至六年级精准匹配 · 1:1 实体打印</div>
       </div>
     </div>
     <div class="qb-nav-stat">
@@ -205,23 +205,26 @@
     <div class="qb-filter-wrap">
       <div class="qb-filter-row" id="qbCatBar">
         <span style="font-size:12px;font-weight:900;color:#64748b">🏛 主题绘本馆：</span>
-        <button type="button" class="qb-tab-btn active" onclick="qbFilterCat('all',this)">🌈 全部精装馆 (20)</button>
+        <button type="button" class="qb-tab-btn active" onclick="qbFilterCat('all',this)">🌈 全部精装馆 (30)</button>
         <button type="button" class="qb-tab-btn" onclick="qbFilterCat('animals',this)">🦫 萌宠动物馆</button>
         <button type="button" class="qb-tab-btn" onclick="qbFilterCat('dress',this)">👑 时尚换装·咕卡馆</button>
-        <button type="button" class="qb-tab-btn" onclick="qbFilterCat('shop',this)">🧁 职业过家家·校园馆</button>
-        <button type="button" class="qb-tab-btn" onclick="qbFilterCat('assembly',this)">🧩 机械拼装·电路馆</button>
-        <button type="button" class="qb-tab-btn" onclick="qbFilterCat('adventure',this)">🔭 科学探险·地理馆</button>
-        <button type="button" class="qb-tab-btn" onclick="qbFilterCat('cozy',this)">🏮 治愈与节日馆</button>
+        <button type="button" class="qb-tab-btn" onclick="qbFilterCat('shop',this)">🧁 职业过家家·美食馆</button>
+        <button type="button" class="qb-tab-btn" onclick="qbFilterCat('assembly',this)">🧩 机械拼装·古建馆</button>
+        <button type="button" class="qb-tab-btn" onclick="qbFilterCat('adventure',this)">🔭 科学探险·编程馆</button>
+        <button type="button" class="qb-tab-btn" onclick="qbFilterCat('cozy',this)">🏮 诗词·运动·节日馆</button>
       </div>
-      <div class="qb-filter-row" id="qbAgeBar">
-        <span style="font-size:12px;font-weight:900;color:#64748b">🎓 按年级精准推荐：</span>
-        <button type="button" class="qb-age-btn active" onclick="qbFilterAge('all',this)">全部年级</button>
-        <button type="button" class="qb-age-btn" onclick="qbFilterAge('kg',this)">👶 幼儿园</button>
-        <button type="button" class="qb-age-btn" onclick="qbFilterAge('g1',this)">🎒 一年级</button>
-        <button type="button" class="qb-age-btn" onclick="qbFilterAge('g2',this)">📘 二年级</button>
-        <button type="button" class="qb-age-btn" onclick="qbFilterAge('g3',this)">📗 三年级</button>
-        <button type="button" class="qb-age-btn" onclick="qbFilterAge('g4',this)">📙 四年级</button>
-        <button type="button" class="qb-age-btn" onclick="qbFilterAge('g5',this)">📕 五~六年级</button>
+      <div class="qb-filter-row" id="qbAgeBar" style="justify-content:space-between">
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <span style="font-size:12px;font-weight:900;color:#64748b">🎓 按年级精准推荐：</span>
+          <button type="button" class="qb-age-btn active" onclick="qbFilterAge('all',this)">全部年级</button>
+          <button type="button" class="qb-age-btn" onclick="qbFilterAge('kg',this)">👶 幼儿园</button>
+          <button type="button" class="qb-age-btn" onclick="qbFilterAge('g1',this)">🎒 一年级</button>
+          <button type="button" class="qb-age-btn" onclick="qbFilterAge('g2',this)">📘 二年级</button>
+          <button type="button" class="qb-age-btn" onclick="qbFilterAge('g3',this)">📗 三年级</button>
+          <button type="button" class="qb-age-btn" onclick="qbFilterAge('g4',this)">📙 四年级</button>
+          <button type="button" class="qb-age-btn" onclick="qbFilterAge('g5',this)">📕 五~六年级</button>
+        </div>
+        <input id="qbSearchInp" class="form-control form-control-sm rounded-pill" style="max-width:220px" placeholder="🔍 搜索：卡皮巴拉 / 猫 / 高铁 / 故宫" oninput="qbRenderLibrary()">
       </div>
     </div>
 
@@ -520,6 +523,106 @@ const QB_PRESETS = [
       { title:'第 3 页 · 圣诞老人送礼物', bg:'linear-gradient(135deg,#ede9fe,#ffe4e6)', story:'圣诞老人坐着雪橇飞来啦，贴上铃铛和祝福！',
         stickers:[{id:'x11',emoji:'🎅',zh:'圣诞老人',en:'Santa Claus',x:50,y:44},{id:'x12',emoji:'🛷',zh:'魔法雪橇',en:'Sleigh',x:26,y:62},{id:'x13',emoji:'🔔',zh:'金色铃铛',en:'Jingle Bell',x:74,y:28},{id:'x14',emoji:'🕯️',zh:'暖心蜡烛',en:'Candle',x:74,y:62},{id:'x15',emoji:'🌟',zh:'平安夜星光',en:'Starlight',x:26,y:26}] }
     ]
+  },
+  { id:'bunny_carrot_farm', cat:'animals', grades:['kg','g1'], gradeLabel:'幼儿园 · 一年级', badge:'🐰 3D农场', badgeColor:'#f97316', title:'软萌兔兔胡萝卜农场', subtitle:'萌宠动物 · 丰收采摘体验', cover_emoji:'🐰', bg_img:'/static/quiet_book/scene_farm.webp',
+    pages:[
+      { title:'第 1 页 · 拔大胡萝卜菜园', bg:'linear-gradient(135deg,#dcfce7,#fef3c7)', story:'软萌垂耳兔来菜园拔胡萝卜啦！把篮子、浇水壶和胡萝卜贴进田里吧！',
+        stickers:[{id:'bn1',emoji:'🐰',zh:'垂耳小兔',en:'Bunny',x:48,y:56},{id:'bn2',emoji:'🥕',zh:'大胡萝卜',en:'Carrot',x:26,y:64},{id:'bn3',emoji:'🧺',zh:'编织菜篮',en:'Basket',x:72,y:64},{id:'bn4',emoji:'🌻',zh:'向日葵',en:'Sunflower',x:26,y:30},{id:'bn5',emoji:'☀️',zh:'暖暖太阳',en:'Sunny',x:74,y:24}] },
+      { title:'第 2 页 · 草莓浆果采摘园', bg:'linear-gradient(135deg,#ffe4e6,#dcfce7)', story:'红彤彤的大草莓成熟啦，还有蓝莓、樱桃和小蜜蜂！',
+        stickers:[{id:'bn6',emoji:'🍓',zh:'甜草莓',en:'Strawberry',x:30,y:58},{id:'bn7',emoji:'🍒',zh:'红樱桃',en:'Cherry',x:52,y:62},{id:'bn8',emoji:'🫐',zh:'紫蓝莓',en:'Blueberry',x:74,y:58},{id:'bn9',emoji:'🐝',zh:'采蜜小蜂',en:'Honeybee',x:28,y:28},{id:'bn10',emoji:'👒',zh:'草帽',en:'Sun Hat',x:72,y:28}] },
+      { title:'第 3 页 · 农场风车野餐会', bg:'linear-gradient(135deg,#fef9c3,#e0f2fe)', story:'丰收之后在小风车下开草坪野餐会，和绵羊、小鸡一起分享！',
+        stickers:[{id:'bn11',emoji:'🐑',zh:'卷毛小羊',en:'Little Lamb',x:28,y:56},{id:'bn12',emoji:'🐥',zh:'黄绒小鸡',en:'Chick',x:72,y:60},{id:'bn13',emoji:'🥧',zh:'胡萝卜派',en:'Carrot Pie',x:50,y:62},{id:'bn14',emoji:'🎈',zh:'彩色气球',en:'Balloon',x:26,y:26},{id:'bn15',emoji:'🌈',zh:'田园彩虹',en:'Rainbow',x:50,y:22}] }
+    ]
+  },
+  { id:'strawberry_bear_park', cat:'animals', grades:['kg','g1','g2'], gradeLabel:'幼儿园~二年级', badge:'🐻 3D游乐园', badgeColor:'#ec4899', title:'草莓熊甜心游乐园', subtitle:'萌宠乐园 · 摩天轮与棉花糖', cover_emoji:'🧸', bg_img:'/static/quiet_book/scene_amusement.webp',
+    pages:[
+      { title:'第 1 页 · 粉色摩天轮广场', bg:'linear-gradient(135deg,#fce7f3,#e0f2fe)', story:'草莓熊来游乐园玩啦！把摩天轮、气球和门票贴到广场上！',
+        stickers:[{id:'am1',emoji:'🧸',zh:'草莓小熊',en:'Strawberry Bear',x:48,y:56},{id:'am2',emoji:'🎡',zh:'粉色摩天轮',en:'Ferris Wheel',x:26,y:36},{id:'am3',emoji:'🎠',zh:'旋转木马',en:'Carousel',x:74,y:44},{id:'am4',emoji:'🎟️',zh:'乐园门票',en:'Ticket',x:26,y:66},{id:'am5',emoji:'🎈',zh:'爱心气球',en:'Balloon',x:74,y:24}] },
+      { title:'第 2 页 · 甜蜜棉花糖小摊', bg:'linear-gradient(135deg,#fffbeb,#fce7f3)', story:'买一根彩虹棉花糖、爆米花和草莓圣代吧！',
+        stickers:[{id:'am6',emoji:'🍿',zh:'焦糖爆米花',en:'Popcorn',x:28,y:58},{id:'am7',emoji:'🍧',zh:'草莓刨冰',en:'Shaved Ice',x:50,y:54},{id:'am8',emoji:'🍭',zh:'七彩棒棒糖',en:'Lollipop',x:74,y:58},{id:'am9',emoji:'🍦',zh:'甜筒雪糕',en:'Ice Cream',x:30,y:30},{id:'am10',emoji:'🎀',zh:'蝴蝶结发箍',en:'Headband',x:72,y:28}] },
+      { title:'第 3 页 · 城堡星光花车巡游', bg:'linear-gradient(135deg,#ede9fe,#fce7f3)', story:'夜幕降临，游乐园城堡绽放烟花，花车巡游开始啦！',
+        stickers:[{id:'am11',emoji:'🏰',zh:'梦幻城堡',en:'Castle',x:50,y:44},{id:'am12',emoji:'🎆',zh:'星光烟花',en:'Fireworks',x:26,y:24},{id:'am13',emoji:'🎇',zh:'仙女棒',en:'Sparkler',x:74,y:26},{id:'am14',emoji:'🎁',zh:'抓娃娃奖品',en:'Prize Gift',x:28,y:66},{id:'am15',emoji:'👑',zh:'乐园小公主',en:'Crown',x:72,y:64}] }
+    ]
+  },
+  { id:'sushi_restaurant', cat:'shop', grades:['kg','g1','g2','g3'], gradeLabel:'幼儿园~三年级', badge:'🍣 美食爆款', badgeColor:'#ef4444', title:'回转寿司美食料理店', subtitle:'美食经营 · 小小料理大师', cover_emoji:'🍣', bg_img:'/static/quiet_book/scene_bakery.webp',
+    pages:[
+      { title:'第 1 页 · 回转寿司传送带', bg:'linear-gradient(135deg,#fff7ed,#fee2e2)', story:'欢迎光临！把三文鱼寿司、饭团、天妇罗放上传送带吧！',
+        stickers:[{id:'su1',emoji:'🍣',zh:'三文鱼寿司',en:'Sushi',x:30,y:52},{id:'su2',emoji:'🍙',zh:'海苔饭团',en:'Onigiri',x:52,y:52},{id:'su3',emoji:'🍤',zh:'黄金天妇罗',en:'Tempura',x:74,y:52},{id:'su4',emoji:'🥢',zh:'环保木筷',en:'Chopsticks',x:28,y:28},{id:'su5',emoji:'🍵',zh:'热玄米茶',en:'Green Tea',x:74,y:28}] },
+      { title:'第 2 页 · 暖胃拉面小厨房', bg:'linear-gradient(135deg,#fef3c7,#ffedd5)', story:'热腾腾的拉面出锅啦，配上溏心蛋、煎饺和章鱼烧！',
+        stickers:[{id:'su6',emoji:'🍜',zh:'豚骨拉面',en:'Ramen',x:50,y:50},{id:'su7',emoji:'🥟',zh:'黄金煎饺',en:'Dumplings',x:26,y:58},{id:'su8',emoji:'🍢',zh:'关东煮串',en:'Oden',x:74,y:58},{id:'su9',emoji:'🥚',zh:'溏心鸡蛋',en:'Soft Egg',x:28,y:28},{id:'su10',emoji:'👨‍🍳',zh:'料理主厨',en:'Chef',x:72,y:28}] },
+      { title:'第 3 页 · 抹茶大福甜品屋', bg:'linear-gradient(135deg,#dcfce7,#fce7f3)', story:'饭后来份草莓大福、鲷鱼烧和抹茶冰淇淋吧！',
+        stickers:[{id:'su11',emoji:'🍡',zh:'三色团子',en:'Dango',x:28,y:56},{id:'su12',emoji:'🍧',zh:'宇治抹茶冰',en:'Matcha Ice',x:52,y:50},{id:'su13',emoji:'🍰',zh:'草莓千层',en:'Cake',x:74,y:58},{id:'su14',emoji:'🎐',zh:'玻璃风铃',en:'Wind Chime',x:26,y:24},{id:'su15',emoji:'🌟',zh:'五星好评',en:'Five Stars',x:74,y:24}] }
+    ]
+  },
+  { id:'high_speed_train', cat:'assembly', grades:['kg','g1','g2','g3'], gradeLabel:'幼儿园~三年级', badge:'🚄 交通拼装', badgeColor:'#0284c7', title:'超级高铁与地铁总站', subtitle:'交通分块拼装 · 轨道交通', cover_emoji:'🚄', bg_img:'/static/quiet_book/scene_adventure.webp',
+    pages:[
+      { title:'第 1 页 · 复兴号 5 步拼装', bg:'linear-gradient(135deg,#e0f2fe,#f1f5f9)', story:'按 ①→⑤ 顺序拼装流线型超级高铁，准备鸣笛发车！',
+        stickers:[{id:'tr1',emoji:'🛤️',zh:'① 高铁轨道',en:'Railway Track',x:50,y:68},{id:'tr2',emoji:'🚄',zh:'② 流线车头',en:'Bullet Train',x:32,y:52},{id:'tr3',emoji:'🚃',zh:'③ 舒适车厢',en:'Train Car',x:66,y:52},{id:'tr4',emoji:'🚦',zh:'④ 绿灯信号',en:'Signal Light',x:24,y:28},{id:'tr5',emoji:'👨‍✈️',zh:'⑤ 高铁司机',en:'Train Driver',x:74,y:28}] },
+      { title:'第 2 页 · 智慧高铁候车大厅', bg:'linear-gradient(135deg,#eff6ff,#fef9c3)', story:'刷票过闸机、拖着行李箱，看准大屏准时上车！',
+        stickers:[{id:'tr6',emoji:'🎫',zh:'电子车票',en:'Train Ticket',x:26,y:44},{id:'tr7',emoji:'🧳',zh:'旅行箱',en:'Luggage',x:50,y:60},{id:'tr8',emoji:'🕒',zh:'车站大钟',en:'Station Clock',x:50,y:24},{id:'tr9',emoji:'🚇',zh:'换乘地铁',en:'Subway',x:74,y:56},{id:'tr10',emoji:'🎒',zh:'小旅客背包',en:'Backpack',x:26,y:66}] },
+      { title:'第 3 页 · 跨海大桥极速飞驰', bg:'linear-gradient(135deg,#bae6fd,#dcfce7)', story:'高铁穿过跨海大桥和青山隧道，欣赏窗外绝美风景！',
+        stickers:[{id:'tr11',emoji:'🌉',zh:'跨海大桥',en:'Sea Bridge',x:50,y:52},{id:'tr12',emoji:'⛰️',zh:'翠绿群山',en:'Mountains',x:24,y:34},{id:'tr13',emoji:'⛵',zh:'海面帆船',en:'Sailboat',x:74,y:66},{id:'tr14',emoji:'☁️',zh:'朵朵白云',en:'Clouds',x:72,y:24},{id:'tr15',emoji:'🦅',zh:'展翅海鸥',en:'Seagull',x:30,y:22}] }
+    ]
+  },
+  { id:'ice_crystal_palace', cat:'dress', grades:['kg','g1','g2','g3'], gradeLabel:'幼儿园~三年级', badge:'❄️ 冰雪换装', badgeColor:'#38bdf8', title:'冰雪奇缘水晶宫殿', subtitle:'梦幻换装 · 极光水晶城堡', cover_emoji:'❄️', bg_img:'/static/quiet_book/scene_princess.webp',
+    pages:[
+      { title:'第 1 页 · 冰晶礼服衣橱', bg:'linear-gradient(135deg,#e0f2fe,#ede9fe)', story:'帮冰雪女王换上冰晶斗篷、雪花王冠和魔法冰鞋吧！',
+        stickers:[{id:'ic1',emoji:'❄️',zh:'雪花王冠',en:'Snow Crown',x:50,y:24},{id:'ic2',emoji:'👗',zh:'冰晶礼服',en:'Ice Gown',x:50,y:54},{id:'ic3',emoji:'💎',zh:'蓝钻项链',en:'Diamond',x:26,y:38},{id:'ic4',emoji:'⛸️',zh:'水晶冰鞋',en:'Ice Skates',x:74,y:64},{id:'ic5',emoji:'🪄',zh:'冰雪权杖',en:'Ice Wand',x:26,y:64}] },
+      { title:'第 2 页 · 极光驯鹿雪橇', bg:'linear-gradient(135deg,#dbeafe,#f3e8ff)', story:'坐上驯鹿拉的雪橇，在绚丽极光下穿越冰雪森林！',
+        stickers:[{id:'ic6',emoji:'🦌',zh:'白雪驯鹿',en:'Reindeer',x:30,y:56},{id:'ic7',emoji:'🛷',zh:'水晶雪橇',en:'Sleigh',x:66,y:58},{id:'ic8',emoji:'⛄',zh:'魔法小雪人',en:'Snowman',x:48,y:64},{id:'ic9',emoji:'🌌',zh:'北极极光',en:'Aurora',x:50,y:24},{id:'ic10',emoji:'🌲',zh:'雾凇松树',en:'Snow Pine',x:76,y:32}] },
+      { title:'第 3 页 · 暖心冰雪茶话会', bg:'linear-gradient(135deg,#f0f9ff,#fce7f3)', story:'回到水晶宫殿喝杯热可可，和企鹅宝宝一起听音乐！',
+        stickers:[{id:'ic11',emoji:'☕',zh:'棉花糖可可',en:'Hot Cocoa',x:30,y:58},{id:'ic12',emoji:'🐧',zh:'皇家小企鹅',en:'Penguin',x:70,y:58},{id:'ic13',emoji:'🎻',zh:'水晶小提琴',en:'Violin',x:50,y:44},{id:'ic14',emoji:'🕯️',zh:'星光烛台',en:'Candle',x:26,y:28},{id:'ic15',emoji:'🌟',zh:'冰雪之星',en:'Frost Star',x:74,y:26}] }
+    ]
+  },
+  { id:'insect_butterfly_garden', cat:'adventure', grades:['g1','g2','g3'], gradeLabel:'一~三年级', badge:'🦋 自然观察', badgeColor:'#10b981', title:'二年级昆虫蝴蝶自然馆', subtitle:'生物启蒙 · 破茧成蝶观察', cover_emoji:'🦋', bg_img:'/static/quiet_book/scene_farm.webp',
+    pages:[
+      { title:'第 1 页 · 破茧成蝶成长记', bg:'linear-gradient(135deg,#dcfce7,#fef9c3)', story:'按步骤观察毛毛虫如何变成美丽的蓝闪蝶！',
+        stickers:[{id:'in1',emoji:'🍃',zh:'① 叶子虫卵',en:'Leaf Egg',x:22,y:58},{id:'in2',emoji:'🐛',zh:'② 贪吃毛毛虫',en:'Caterpillar',x:42,y:62},{id:'in3',emoji:'🌿',zh:'③ 绿叶虫蛹',en:'Chrysalis',x:62,y:54},{id:'in4',emoji:'🦋',zh:'④ 美丽蝴蝶',en:'Butterfly',x:74,y:28},{id:'in5',emoji:'🌺',zh:'⑤ 吸蜜花朵',en:'Flower',x:30,y:28}] },
+      { title:'第 2 页 · 森林甲虫大力士', bg:'linear-gradient(135deg,#ecfccb,#ffedd5)', story:'认识勤劳的小蚂蚁、七星瓢虫和森林大力士独角仙！',
+        stickers:[{id:'in6',emoji:'🐞',zh:'七星瓢虫',en:'Ladybug',x:28,y:42},{id:'in7',emoji:'🪲',zh:'独角仙甲虫',en:'Beetle',x:52,y:54},{id:'in8',emoji:'🐜',zh:'搬运小蚂蚁',en:'Ant',x:74,y:64},{id:'in9',emoji:'🍄',zh:'红点蘑菇',en:'Mushroom',x:26,y:66},{id:'in10',emoji:'🔎',zh:'自然放大镜',en:'Magnifier',x:74,y:30}] },
+      { title:'第 3 页 · 夏夜萤火虫音乐会', bg:'linear-gradient(135deg,#1e293b,#1e3a8a)', story:'夜晚池塘边蜻蜓休息了，萤火虫和蟋蟀奏响夏夜交响曲！',
+        stickers:[{id:'in11',emoji:'✨',zh:'发光萤火虫',en:'Firefly',x:50,y:34},{id:'in12',emoji:'🦗',zh:'音乐家蟋蟀',en:'Cricket',x:30,y:64},{id:'in13',emoji:'🐸',zh:'荷叶小青蛙',en:'Frog',x:70,y:62},{id:'in14',emoji:'🌙',zh:'夏夜弯月',en:'Crescent Moon',x:26,y:24},{id:'in15',emoji:'🪷',zh:'夜光睡莲',en:'Water Lily',x:50,y:66}] }
+    ]
+  },
+  { id:'tang_poetry_theater', cat:'cozy', grades:['g2','g3','g4'], gradeLabel:'二~四年级', badge:'📜 语文诗词', badgeColor:'#b45309', title:'三年级唐诗宋词立体剧场', subtitle:'大语文启蒙 · 边玩边背古诗', cover_emoji:'📜', bg_img:'/static/quiet_book/scene_hanfu.webp',
+    pages:[
+      { title:'第 1 页 · 李白《静夜思》', bg:'linear-gradient(135deg,#1e1b4b,#312e81)', story:'床前明月光，疑是地上霜！把明月、古窗、诗卷和毛笔贴进诗境吧！',
+        stickers:[{id:'po1',emoji:'🌕',zh:'床前明月',en:'Bright Moon',x:50,y:24},{id:'po2',emoji:'📜',zh:'唐诗竹简',en:'Poetry Scroll',x:30,y:58},{id:'po3',emoji:'🖌️',zh:'湖笔墨砚',en:'Calligraphy Brush',x:72,y:58},{id:'po4',emoji:'🪟',zh:'雕花木窗',en:'Wooden Window',x:26,y:30},{id:'po5',emoji:'🍵',zh:'清茶一盏',en:'Tea Cup',x:74,y:32}] },
+      { title:'第 2 页 · 骆宾王《咏鹅》', bg:'linear-gradient(135deg,#ecfdf5,#dbeafe)', story:'鹅鹅鹅，曲项向天歌！白毛浮绿水，红掌拨清波！',
+        stickers:[{id:'po6',emoji:'🦢',zh:'曲项白鹅',en:'White Goose',x:50,y:54},{id:'po7',emoji:'🪷',zh:'接天莲叶',en:'Lotus',x:28,y:64},{id:'po8',emoji:'🌊',zh:'碧绿清波',en:'Clear Water',x:72,y:64},{id:'po9',emoji:'🎋',zh:'岸边垂柳',en:'Willow',x:24,y:28},{id:'po10',emoji:'☁️',zh:'晴空白云',en:'Clouds',x:74,y:24}] },
+      { title:'第 3 页 · 宋代繁华汴京街市', bg:'linear-gradient(135deg,#fef3c7,#ffedd5)', story:'走进清明上河图的热闹街市，贴上画舫、灯笼和茶楼！',
+        stickers:[{id:'po11',emoji:'🏮',zh:'汴京花灯',en:'Song Lantern',x:26,y:28},{id:'po12',emoji:'⛵',zh:'汴河画舫',en:'River Boat',x:50,y:62},{id:'po13',emoji:'🏯',zh:'繁华茶楼',en:'Tea Pavilion',x:74,y:40},{id:'po14',emoji:'🪭',zh:'诗词折扇',en:'Poem Fan',x:28,y:60},{id:'po15',emoji:'🏅',zh:'诗词小状元',en:'Poetry Master',x:74,y:66}] }
+    ]
+  },
+  { id:'sports_arena_g4', cat:'cozy', grades:['g3','g4','g5'], gradeLabel:'三~六年级', badge:'⚽ 热血运动', badgeColor:'#16a34a', title:'四年级热血运动竞技场', subtitle:'体育精神 · 足球篮球奥运', cover_emoji:'⚽', bg_img:'/static/quiet_book/scene_amusement.webp',
+    pages:[
+      { title:'第 1 页 · 绿茵世界杯决赛', bg:'linear-gradient(135deg,#dcfce7,#bae6fd)', story:'倒计时射门！把足球、球门、守门员手套和哨子贴进绿茵场！',
+        stickers:[{id:'sp1',emoji:'⚽',zh:'比赛足球',en:'Soccer Ball',x:50,y:60},{id:'sp2',emoji:'🥅',zh:'标准球门',en:'Goal Net',x:50,y:34},{id:'sp3',emoji:'🧤',zh:'守门手套',en:'Gloves',x:26,y:48},{id:'sp4',emoji:'👟',zh:'战靴球鞋',en:'Cleats',x:74,y:64},{id:'sp5',emoji:'📣',zh:'球迷呐喊',en:'Cheer Horn',x:74,y:28}] },
+      { title:'第 2 页 · 热血篮球三分赛', bg:'linear-gradient(135deg,#ffedd5,#fef3c7)', story:'精准三分绝杀！贴上篮球、篮筐、记分牌和能量水壶！',
+        stickers:[{id:'sp6',emoji:'🏀',zh:'比赛篮球',en:'Basketball',x:50,y:48},{id:'sp7',emoji:'⏱️',zh:'倒计时表',en:'Stopwatch',x:26,y:28},{id:'sp8',emoji:'🎽',zh:'10号球衣',en:'Jersey',x:28,y:62},{id:'sp9',emoji:'🥤',zh:'运动水壶',en:'Water Bottle',x:74,y:62},{id:'sp10',emoji:'🔥',zh:'绝杀火力',en:'On Fire',x:74,y:28}] },
+      { title:'第 3 页 · 荣耀奥运领奖台', bg:'linear-gradient(135deg,#fef9c3,#ede9fe)', story:'更高、更快、更强！登上冠军领奖台高举金牌和奖杯！',
+        stickers:[{id:'sp11',emoji:'🏆',zh:'冠军奖杯',en:'Champion Cup',x:50,y:42},{id:'sp12',emoji:'🥇',zh:'闪耀金牌',en:'Gold Medal',x:28,y:54},{id:'sp13',emoji:'💐',zh:'荣誉花束',en:'Bouquet',x:72,y:54},{id:'sp14',emoji:'🎆',zh:'庆典礼花',en:'Fireworks',x:50,y:20},{id:'sp15',emoji:'🚩',zh:'胜利旗帜',en:'Victory Flag',x:74,y:26}] }
+    ]
+  },
+  { id:'forbidden_city_build', cat:'assembly', grades:['g4','g5'], gradeLabel:'四~六年级', badge:'🏛️ 古建榫卯', badgeColor:'#b91c1c', title:'五年级故宫古建筑榫卯拼装', subtitle:'国宝架构 · 斗拱飞檐拼接', cover_emoji:'🏯', bg_img:'/static/quiet_book/scene_hanfu.webp',
+    pages:[
+      { title:'第 1 页 · 太和殿 5 步榫卯拼装', bg:'linear-gradient(135deg,#fee2e2,#fef3c7)', story:'不用一颗钉子！按 ①汉白玉台基→⑤琉璃瓦顶 拼出宏伟太和殿！',
+        stickers:[{id:'fc1',emoji:'🧱',zh:'① 汉白玉台基',en:'Marble Base',x:50,y:68},{id:'fc2',emoji:'🏛️',zh:'② 朱红立柱',en:'Red Pillars',x:30,y:52},{id:'fc3',emoji:'🏯',zh:'③ 琉璃瓦飞檐',en:'Glazed Roof',x:50,y:34},{id:'fc4',emoji:'🦁',zh:'④ 镇殿石狮',en:'Stone Lion',x:74,y:62},{id:'fc5',emoji:'🐉',zh:'⑤ 屋脊瑞兽',en:'Roof Dragon',x:74,y:30}] },
+      { title:'第 2 页 · 珍宝馆国宝文物', bg:'linear-gradient(135deg,#fef3c7,#ede9fe)', story:'欣赏中华千年国宝：青花瓷、编钟、玉玺和清明上河图！',
+        stickers:[{id:'fc6',emoji:'🏺',zh:'青花瓷瓶',en:'Porcelain Vase',x:28,y:54},{id:'fc7',emoji:'🔔',zh:'古代编钟',en:'Bronze Bells',x:50,y:44},{id:'fc8',emoji:'👑',zh:'点翠凤冠',en:'Phoenix Crown',x:74,y:52},{id:'fc9',emoji:'📜',zh:'千年名画',en:'Ancient Scroll',x:28,y:26},{id:'fc10',emoji:'💎',zh:'和田玉璧',en:'Jade Disc',x:74,y:26}] },
+      { title:'第 3 页 · 御花园红墙初雪', bg:'linear-gradient(135deg,#ffe4e6,#e0f2fe)', story:'故宫下雪啦！红墙黄瓦配上傲雪红梅和御猫，美如画卷！',
+        stickers:[{id:'fc11',emoji:'❄️',zh:'紫禁初雪',en:'First Snow',x:50,y:24},{id:'fc12',emoji:'🌸',zh:'傲雪红梅',en:'Plum Blossom',x:26,y:42},{id:'fc13',emoji:'🐱',zh:'故宫御猫',en:'Palace Cat',x:50,y:62},{id:'fc14',emoji:'🏮',zh:'宫廷宫灯',en:'Palace Lantern',x:74,y:34},{id:'fc15',emoji:'📸',zh:'建筑师留影',en:'Architect',x:74,y:64}] }
+    ]
+  },
+  { id:'ai_coding_city_g6', cat:'adventure', grades:['g4','g5'], gradeLabel:'五~六年级', badge:'💻 未来AI城', badgeColor:'#6366f1', title:'六年级未来 AI 编程机器人城', subtitle:'编程思维 · 无人机与火星车', cover_emoji:'🤖', bg_img:'/static/quiet_book/scene_space.webp',
+    pages:[
+      { title:'第 1 页 · 积木代码控制中心', bg:'linear-gradient(135deg,#0f172a,#312e81)', story:'用模块化编程逻辑，按步骤拼接传感器、芯片和 AI 大脑！',
+        stickers:[{id:'ai1',emoji:'💻',zh:'① 代码主机',en:'Code Terminal',x:28,y:54},{id:'ai2',emoji:'🧠',zh:'② AI 神经网络',en:'AI Brain',x:50,y:34},{id:'ai3',emoji:'🤖',zh:'③ 服务机器人',en:'AI Robot',x:72,y:54},{id:'ai4',emoji:'📡',zh:'④ 5G 信号塔',en:'5G Tower',x:26,y:26},{id:'ai5',emoji:'⚡',zh:'⑤ 算力核心',en:'GPU Core',x:74,y:26}] },
+      { title:'第 2 页 · 智慧低空无人机港', bg:'linear-gradient(135deg,#1e3a8a,#0ea5e9)', story:'自动驾驶飞行器与快递无人机正在城市上空精准航行！',
+        stickers:[{id:'ai6',emoji:'🛸',zh:'低空飞行器',en:'Air Taxi',x:50,y:32},{id:'ai7',emoji:'📦',zh:'无人机快递',en:'Drone Delivery',x:28,y:56},{id:'ai8',emoji:'🏙️',zh:'智慧摩天楼',en:'Smart Tower',x:74,y:52},{id:'ai9',emoji:'🛰️',zh:'北斗导航星',en:'Navigation Sat',x:74,y:22},{id:'ai10',emoji:'🔋',zh:'无线充电坪',en:'Charging Pad',x:28,y:68}] },
+      { title:'第 3 页 · 火星无人探险基地', bg:'linear-gradient(135deg,#451a03,#1e293b)', story:'指挥祝融号火星车采集岩石样本，向地球发回高清照片！',
+        stickers:[{id:'ai11',emoji:'🚗',zh:'火星探险车',en:'Mars Rover',x:48,y:60},{id:'ai12',emoji:'🪐',zh:'红色火星',en:'Red Planet',x:26,y:26},{id:'ai13',emoji:'🔭',zh:'深空望远镜',en:'Deep Space Scope',x:74,y:56},{id:'ai14',emoji:'🌱',zh:'太空植物舱',en:'Space Greenhouse',x:26,y:58},{id:'ai15',emoji:'🏆',zh:'未来架构师',en:'Future Architect',x:74,y:26}] }
+    ]
   }
 ];
 
@@ -699,11 +802,16 @@ function qbBookProgress(b) {
 
 function qbRenderLibrary() {
   const grid = document.getElementById('qbBookGrid');
+  const q = ((document.getElementById('qbSearchInp') || {}).value || '').trim().toLowerCase();
   const list = qbBooks.map((b, i) => ({ b, i })).filter(({ b }) => {
     if (qbCurCat !== 'all' && (b.cat || 'dress') !== qbCurCat) return false;
     if (qbCurAge !== 'all') {
       const gs = Array.isArray(b.grades) ? b.grades : ['kg','g1','g2','g3','g4','g5'];
       if (!gs.includes(qbCurAge)) return false;
+    }
+    if (q) {
+      const hay = `${b.title || ''} ${b.subtitle || ''} ${b.gradeLabel || ''} ${b.badge || ''}`.toLowerCase();
+      if (!hay.includes(q)) return false;
     }
     return true;
   });
