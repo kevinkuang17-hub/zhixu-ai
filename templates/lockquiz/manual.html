@@ -1,0 +1,265 @@
+{% extends "base.html" %}
+{% block title %}打卡助手双语用户手册 & 语音英语跟读 · {{ brand }}{% endblock %}
+{% block page_title %}📖 打卡助手双语用户手册 · 语音英语跟读{% endblock %}
+{% block content %}
+<style>
+.bm-wrap{max-width:1120px;margin:0 auto;padding:6px 0 32px}
+.bm-hero{background:linear-gradient(125deg,#1e3a8a,#2563eb 55%,#0ea5e9);color:#fff;border-radius:22px;padding:24px 28px;box-shadow:0 14px 32px rgba(37,99,235,.18);margin-bottom:20px}
+.bm-hero h2{margin:0 0 8px;font-size:24px;font-weight:900}
+.bm-hero p{margin:0;opacity:.92;font-size:14px;line-height:1.7}
+.bm-sec{background:#fff;border:1px solid #e2e8f0;border-radius:18px;padding:18px 20px;margin-bottom:16px;box-shadow:0 6px 18px rgba(15,23,42,.04)}
+.bm-sec h3{margin:0 0 12px;font-size:17px;font-weight:900;color:#0f172a;display:flex;align-items:center;gap:8px}
+.bm-bi{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:768px){.bm-bi{grid-template-columns:1fr}}
+.bm-zh{background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:13px 15px;font-size:13.5px;line-height:1.75;color:#1e293b}
+.bm-en{background:#eff6ff;border:1px solid #bfdbfe;border-radius:14px;padding:13px 15px;font-size:13.5px;line-height:1.75;color:#1e3a8a}
+.bm-read-card{border:1.5px solid #e2e8f0;border-radius:16px;padding:14px 16px;margin-bottom:12px;background:#fffdf9;transition:border-color .15s}
+.bm-read-card:hover{border-color:#93c5fd}
+.bm-en-line{font-size:16px;font-weight:800;color:#0f172a;margin-bottom:4px}
+.bm-zh-line{font-size:13px;color:#64748b;margin-bottom:10px}
+.bm-btns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.bm-btn{border:0;border-radius:999px;padding:6px 14px;font-size:12.5px;font-weight:800;cursor:pointer}
+.bm-b-play{background:#2563eb;color:#fff}
+.bm-b-slow{background:#0891b2;color:#fff}
+.bm-b-loop{background:#f1f5f9;color:#334155}
+.bm-b-loop.active{background:#f59e0b;color:#fff}
+.bm-b-mic{background:linear-gradient(135deg,#059669,#10b981);color:#fff}
+.bm-b-mic.rec{background:#dc2626;animation:bmPulse 1s infinite}
+@keyframes bmPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
+.bm-res{margin-top:8px;font-size:12.5px;font-weight:800;min-height:18px}
+</style>
+
+<div class="bm-wrap">
+  <div class="bm-hero d-flex justify-content-between align-items-center flex-wrap gap-3">
+    <div>
+      <h2>📖 知序 AI 电脑打卡学习助手 · 中英双语用户手册 & 语音英语跟读</h2>
+      <p>Zhixu AI Desktop Check-in Study Assistant · Bilingual User Manual & Interactive English Voice Follow-Along Guide</p>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+      <button type="button" class="btn btn-light btn-sm rounded-pill fw-bold px-3" onclick="bmPlayAllIntro()">🔊 一键朗读全部英语跟读</button>
+      <button type="button" class="btn btn-outline-light btn-sm rounded-pill fw-bold px-3" onclick="window.print()">🖨 打印双语手册</button>
+    </div>
+  </div>
+
+  <!-- 1. 完整中英双语使用指南 -->
+  <div class="bm-sec">
+    <h3>① 护眼锁屏与防沉迷守护 / Eye-Care Kiosk Lock & Anti-Addiction Guard</h3>
+    <div class="bm-bi">
+      <div class="bm-zh">
+        <strong>中文说明：</strong><br>
+        • 电脑绑定后默认开启<strong>暖纸低蓝光护眼滤镜</strong>（顶栏可一键切换）。<br>
+        • 锁屏期间自动隐藏并禁用 Windows 任务栏、拦截任务管理器与多指/快捷键切屏，自动暂停后台视频与音频。<br>
+        • 5 分钟无操作自动关闭摄像头并熄屏省电，轻触屏幕任意位置即可唤醒。
+      </div>
+      <div class="bm-en">
+        <strong>English Guide:</strong><br>
+        • Warm low-blue-light <strong>Eye-Care Shield</strong> turns on automatically once bound (toggleable on the top bar).<br>
+        • During lock mode, the Windows taskbar, Task Manager, gestures, and shortcuts are blocked, and background videos pause automatically.<br>
+        • After 5 minutes of inactivity, the camera and screen sleep automatically; tap anywhere to wake up.
+      </div>
+    </div>
+  </div>
+
+  <div class="bm-sec">
+    <h3>② 选名字与防冒名人脸核验 / Student Picker & Anti-Impersonation Face Verification</h3>
+    <div class="bm-bi">
+      <div class="bm-zh">
+        <strong>中文说明：</strong><br>
+        • 2 名学生及以下直接卡片点击；超过 2 名学生自动切换<strong>下拉选择框</strong>。<br>
+        • 摄像头严格比对所选孩子 A 的本人人脸特征：若选 A 但 B 孩子来刷脸，系统<strong>直接拦截拒绝通过</strong>。<br>
+        • 进入任何授权专区（AI 萌宠、AI 应用广场、知序小豆、微信打卡）均需本人刷脸，精准记录「谁在用、用了多久」。
+      </div>
+      <div class="bm-en">
+        <strong>English Guide:</strong><br>
+        • Up to 2 students display as direct cards; 3+ students automatically switch to a clean <strong>dropdown selector</strong>.<br>
+        • The camera strictly verifies the selected student's own facial profile—another child cannot impersonate them.<br>
+        • Every authorized zone (AI Pets, AI Apps, Xiaodou, WeChat Check-in) requires face verification to log who is using it and for how long.
+      </div>
+    </div>
+  </div>
+
+  <div class="bm-sec">
+    <h3>③ 严格按年级五科打卡、单元/期中/期末考 & 错题举一反三 / Grade-Locked Quiz, Unit Exams & Mistake Mastery</h3>
+    <div class="bm-bi">
+      <div class="bm-zh">
+        <strong>中文说明：</strong><br>
+        • 幼儿园至九年级严格分年级出题（数学、语文、英语、地理、科学），绝不超纲。<br>
+        • 答题区支持一键切换 <strong>第 1–8 单元、期中考试、期末考试</strong>；家长可在网页端拍照上传错题试卷，AI 自动举一反三出同类题并一键推送到锁屏错题本。<br>
+        • 答对/答错均有清脆提示音；不懂可点「💡 思路提示」（启发理解不直接给答案）；语/英听写支持「🔊 重复听」与「🐢 放慢听」。<br>
+        • 通关/打卡完成绽放<strong>全屏庆祝烟花</strong>，自动发放积分与宠物玩具盲盒奖励！
+      </div>
+      <div class="bm-en">
+        <strong>English Guide:</strong><br>
+        • Strict grade-specific questions (Kindergarten to Grade 9) across Math, Chinese, English, Geography, and Science.<br>
+        • Switch anytime to <strong>Units 1–8, Midterm, or Final Exams</strong>; parents can upload paper test photos to auto-generate similar practice questions.<br>
+        • Instant right/wrong sound FX, Socratic step-by-step hints (never spoiling the answer), and unlimited Normal/Slow dictation playback.<br>
+        • Passing unlocks <strong>fullscreen celebration fireworks</strong>, bonus points, and random Pet Toy rewards!
+      </div>
+    </div>
+  </div>
+
+  <div class="bm-sec">
+    <h3>④ 锁屏内直开微信/小程序打卡 & 家长隐形解锁 / WeChat Check-in Sandbox & Stealth Parent Unlock</h3>
+    <div class="bm-bi">
+      <div class="bm-zh">
+        <strong>中文说明：</strong><br>
+        • 点击锁屏首页「💬 微信 / 小程序老师打卡」并通过人脸核验，直接在锁屏上层拉起微信与小程序，<strong>全程不进入 Windows 桌面、不显示任务栏</strong>，顶部悬浮倒计时，完成后一点「✅ 完成打卡并锁回」。<br>
+        • 打卡期间隐藏 AI 萌宠/应用广场/知序小豆，仅点击「↩ 返回重选」后展示授权专区。<br>
+        • <strong>家长隐形通道：</strong>主界面完全隐藏密码框与二维码；家长只需<strong>连续点击左上角 Logo 5 次</strong>或按快捷键 <code>Ctrl+Alt+Shift+P</code>，即可唤出「手机扫码解锁 + 安全密码解锁」。
+      </div>
+      <div class="bm-en">
+        <strong>English Guide:</strong><br>
+        • Tap "WeChat / Mini-Program Check-in" and verify your face to launch WeChat directly over the lockscreen—<strong>never exposing the Windows desktop or taskbar</strong>, with a top countdown pill to lock back.<br>
+        • AI Pets, AI Apps, and Xiaodou stay hidden during check-in and appear only after tapping "Return".<br>
+        • <strong>Stealth Parent Access:</strong> PIN & QR buttons are completely invisible to kids. Click the top-left logo <strong>5 times</strong> or press <code>Ctrl+Alt+Shift+P</code> to open QR/PIN unlock.
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. 语音英语跟读手册（互动跟读 + 实时口语打分） -->
+  <div class="bm-sec">
+    <h3>🎙 语音英语跟读手册 / Interactive English Voice Follow-Along Practice</h3>
+    <p class="small text-secondary mb-3">点击 <strong>🔊 正常听</strong> 或 <strong>🐢 慢速跟读</strong> 先听标准美式发音，再点击 <strong>🎤 开口跟读测评</strong> 跟着朗读，系统会实时识别你的英语发音并给出星级鼓励与音效！</p>
+    <div id="bmFollowList"></div>
+  </div>
+</div>
+
+<script>
+const BM_SENTENCES = [
+  { en: "Hello! Welcome to Zhixu AI Study Assistant.", zh: "你好！欢迎使用知序 AI 电脑学习助手。" },
+  { en: "Please select your name and look at the camera.", zh: "请先选择你的名字，然后正视摄像头。" },
+  { en: "Face verification passed! Let's start today's check-in.", zh: "人脸核验通过啦！让我们开始今天的打卡吧。" },
+  { en: "Eye-care mode is on to protect my eyes.", zh: "护眼模式已经开启，保护我的眼睛。" },
+  { en: "Let's take the Unit Three math and English quiz.", zh: "我们来参加第三单元的数学和英语测验吧。" },
+  { en: "I need a hint to understand how to solve this problem.", zh: "我需要一个思路提示来理解这道题怎么做。" },
+  { en: "Please read the English dictation slowly again.", zh: "请再慢速朗读一遍这个英语听写。" },
+  { en: "I will practice my wrong questions until I master them.", zh: "我会把错题再练一遍，直到彻底掌握。" },
+  { en: "Let's open WeChat check-in to submit our teacher's homework.", zh: "我们打开微信打卡来提交老师布置的作业吧。" },
+  { en: "Hooray! I finished my check-in and earned a pet toy reward!", zh: "太棒啦！我完成了打卡，还赢得了宠物玩具奖励！" },
+  { en: "Keep up the good work and try even harder next time!", zh: "继续保持，下次再接再厉！" },
+  { en: "Time is up! Let's take a break and rest our eyes.", zh: "时间到啦！我们休息一下，放松眼睛吧。" }
+];
+
+let _bmLoopIdx = -1, _bmLoopTimer = null;
+
+function bmSpeak(text, rate, onEnd) {
+  try {
+    if (!window.speechSynthesis) { alert('当前浏览器暂不支持语音朗读'); return; }
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'en-US';
+    u.rate = rate || 1.0;
+    if (onEnd) u.onend = onEnd;
+    window.speechSynthesis.speak(u);
+  } catch (_) {}
+}
+
+function bmToggleLoop(idx, btn) {
+  if (_bmLoopIdx === idx) {
+    _bmLoopIdx = -1;
+    if (_bmLoopTimer) { clearInterval(_bmLoopTimer); _bmLoopTimer = null; }
+    try { window.speechSynthesis.cancel(); } catch (_) {}
+    btn.classList.remove('active');
+    btn.textContent = '🔁 单句循环';
+    return;
+  }
+  document.querySelectorAll('.bm-b-loop').forEach(b => { b.classList.remove('active'); b.textContent = '🔁 单句循环'; });
+  if (_bmLoopTimer) clearInterval(_bmLoopTimer);
+  _bmLoopIdx = idx;
+  btn.classList.add('active');
+  btn.textContent = '⏹ 停止循环';
+  const playOnce = () => { if (_bmLoopIdx === idx) bmSpeak(BM_SENTENCES[idx].en, 0.85); };
+  playOnce();
+  _bmLoopTimer = setInterval(playOnce, 4800);
+}
+
+function bmSfx(good) {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    const ctx = new AC(), now = ctx.currentTime;
+    const seq = good ? [523.25, 659.25, 783.99] : [349.23, 329.63];
+    seq.forEach((f, i) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(f, now + i * 0.1);
+      g.gain.setValueAtTime(0.001, now + i * 0.1);
+      g.gain.exponentialRampToValueAtTime(0.2, now + i * 0.1 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.1 + 0.22);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(now + i * 0.1); o.stop(now + i * 0.1 + 0.24);
+    });
+  } catch (_) {}
+}
+
+function bmPracticeMic(idx, btn) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const resEl = document.getElementById('bmRes_' + idx);
+  if (!SR) {
+    resEl.style.color = '#b45309';
+    resEl.textContent = '💡 当前浏览器未启用语音识别接口，请使用 Edge / Chrome 或电脑客户端体验实时跟读打分（可先点上方🔊听标准发音跟读）。';
+    return;
+  }
+  const rec = new SR();
+  rec.lang = 'en-US';
+  rec.interimResults = false;
+  rec.maxAlternatives = 1;
+  btn.classList.add('rec');
+  btn.textContent = '🎙 正在聆听，请大声朗读…';
+  resEl.style.color = '#0284c7';
+  resEl.textContent = '🎧 请跟着上方英语句子清晰朗读…';
+  rec.onresult = (ev) => {
+    const spoken = String((ev.results && ev.results[0] && ev.results[0][0] && ev.results[0][0].transcript) || '').trim();
+    const targetWords = BM_SENTENCES[idx].en.toLowerCase().replace(/[^a-z0-9\s]/g, '').split(/\s+/).filter(Boolean);
+    const spokenWords = spoken.toLowerCase().replace(/[^a-z0-9\s]/g, '').split(/\s+/).filter(Boolean);
+    let hit = 0;
+    targetWords.forEach(w => { if (spokenWords.includes(w)) hit++; });
+    const pct = targetWords.length ? Math.round((hit / targetWords.length) * 100) : 0;
+    if (pct >= 75) {
+      bmSfx(true);
+      resEl.style.color = '#15803d';
+      resEl.textContent = `🌟🌟🌟 太棒啦！识别到：「${spoken}」 · 发音匹配度 ${pct}%！`;
+    } else {
+      bmSfx(false);
+      resEl.style.color = '#b45309';
+      resEl.textContent = `💪 加油再试一次！识别到：「${spoken}」（匹配度 ${pct}%），可先点「🐢 慢速跟读」听清再读哦！`;
+    }
+  };
+  rec.onerror = () => {
+    resEl.style.color = '#dc2626';
+    resEl.textContent = '⚠ 未听到声音或麦克风权限未开启，请检查麦克风后重试。';
+  };
+  rec.onend = () => {
+    btn.classList.remove('rec');
+    btn.textContent = '🎤 开口跟读测评';
+  };
+  try { rec.start(); } catch (_) {}
+}
+
+function bmPlayAllIntro() {
+  let i = 0;
+  function next() {
+    if (i >= BM_SENTENCES.length) return;
+    bmSpeak(BM_SENTENCES[i].en, 0.92, () => { i++; setTimeout(next, 600); });
+  }
+  next();
+}
+
+(function renderFollowList() {
+  const box = document.getElementById('bmFollowList');
+  if (!box) return;
+  box.innerHTML = BM_SENTENCES.map((s, idx) => `
+    <div class="bm-read-card">
+      <div class="bm-en-line">${idx + 1}. ${s.en}</div>
+      <div class="bm-zh-line">${s.zh}</div>
+      <div class="bm-btns">
+        <button type="button" class="bm-btn bm-b-play" onclick="bmSpeak(BM_SENTENCES[${idx}].en, 1.0)">🔊 正常听 (1.0×)</button>
+        <button type="button" class="bm-btn bm-b-slow" onclick="bmSpeak(BM_SENTENCES[${idx}].en, 0.65)">🐢 慢速跟读 (0.65×)</button>
+        <button type="button" class="bm-btn bm-b-loop" onclick="bmToggleLoop(${idx}, this)">🔁 单句循环</button>
+        <button type="button" class="bm-btn bm-b-mic" onclick="bmPracticeMic(${idx}, this)">🎤 开口跟读测评</button>
+      </div>
+      <div class="bm-res" id="bmRes_${idx}"></div>
+    </div>
+  `).join('');
+})();
+</script>
+{% endblock %}

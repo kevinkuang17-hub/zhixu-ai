@@ -8022,13 +8022,30 @@ def api_client_release_manifest():
     }
 
     raw_notes = (_download_meta('windows_notes', '') or '').strip()
-    changelog_items = [ln.strip('•-* \t') for ln in raw_notes.splitlines() if ln.strip()] if raw_notes else [
-        '全端统一版本同步引擎上线（Windows / macOS / Linux / Android / iOS / 网页端实时同步）',
-        '智能学习中心升级：支持登录后免输码一键绑定电脑与 5 秒实时远程锁屏/解锁',
-        '班级宠物中心 1:1 升级：学生档案 6 标签评价打分、20 款插画宠物 PK、宠物投票与 108 款全套精装收藏卡',
-        '知序小豆升级：男女分角色高清神经语音播报 + 即时真人跳舞庆祝动效',
-        'CRM 租户中心升级：套餐自动匹配权限模板、自定义域名、运维免密登入与中文明码日志',
-    ]
+    changelog_items = [ln.strip('•-* \t') for ln in raw_notes.splitlines() if ln.strip()] if raw_notes else []
+    if not changelog_items:
+        # 优先读取构建/发布时自动生成的实际版本更新日志 static/release_notes.json
+        try:
+            rn_path = os.path.join(BASE_DIR, 'static', 'release_notes.json')
+            if os.path.isfile(rn_path):
+                with open(rn_path, 'r', encoding='utf-8') as _rnf:
+                    rn_data = json.load(_rnf)
+                if isinstance(rn_data, dict) and isinstance(rn_data.get('changelog'), list):
+                    changelog_items = [str(x).strip() for x in rn_data['changelog'] if str(x).strip()]
+                elif isinstance(rn_data, list):
+                    changelog_items = [str(x).strip() for x in rn_data if str(x).strip()]
+        except Exception:
+            pass
+    if not changelog_items:
+        # 兜底：动态读取最新 git 提交记录，确保每次升级展示真实变更
+        try:
+            import subprocess as _sp
+            out = _sp.check_output(['git', 'log', '-n', '6', '--pretty=format:%s'], cwd=BASE_DIR, timeout=2, stderr=_sp.DEVNULL).decode('utf-8', 'ignore')
+            changelog_items = [ln.strip() for ln in out.splitlines() if ln.strip()]
+        except Exception:
+            pass
+    if not changelog_items:
+        changelog_items = [f'已同步升级至 V{ver}（提交 {git_commit}），包含最新功能优化与稳定性修复']
 
     payload = {
         'ok': True,

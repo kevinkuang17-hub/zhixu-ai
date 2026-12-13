@@ -8366,6 +8366,12 @@ def _lq_exam_api(dev, cfg, m, act, d):
     return _lq_api_err('未知动作')
 
 
+@app.route('/lockquiz/manual')
+def lq_manual():
+    """打卡学习助手中英双语用户手册与互动语音英语跟读页面。"""
+    return render_template('lockquiz/manual.html', brand=get_brand_name())
+
+
 @app.route('/lockquiz/exams', methods=['GET', 'POST'])
 @login_required
 def lq_exams():
