@@ -1350,39 +1350,85 @@ async function runDirectFallbackUpdate(reason) {
       leftMeta: '连接中…', rightMeta: '高速通道'
     };
     pushInPageUpdateOverlay();
-    const dlResp = await fetch(dlUrl, { redirect: 'follow' });
-    if (!dlResp.ok || !dlResp.body) throw new Error(`安装包下载失败 (HTTP ${dlResp.status})`);
-    const total = Number(dlResp.headers.get('content-length') || 0);
     const outFile = path.join(app.getPath('temp'), `ZhixuAI-AutoUpdate-${targetVer}.exe`);
-    const ws = fs.createWriteStream(outFile);
-    const reader = dlResp.body.getReader();
+    const t0 = Date.now();
     let received = 0;
     let lastPush = 0;
-    const t0 = Date.now();
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      if (value) {
-        ws.write(Buffer.from(value));
-        received += value.byteLength;
-        const now = Date.now();
-        if (now - lastPush > 260) {
-          lastPush = now;
-          const pct = total > 0 ? Math.min(99, Math.round((received / total) * 100)) : Math.min(95, 10 + Math.round(received / 1048576));
-          const spd = (received / 1048576 / Math.max(0.2, (now - t0) / 1000)).toFixed(1);
-          if (win && !win.isDestroyed()) win.setProgressBar(pct / 100);
-          inPageUpdState = {
-            phase: 'downloading', ver: targetVer, pct, notes: manifest.changelog || [],
-            title: '🚀 正在全自动同步知序 AI 新版本',
-            desc: '高速直连通道下载中，完成后自动静默安装升级…',
-            leftMeta: `${pct}%（${(received / 1048576).toFixed(1)}${total ? ' / ' + (total / 1048576).toFixed(1) : ''} MB）`,
-            rightMeta: `${spd} MB/s`
-          };
-          pushInPageUpdateOverlay();
+    const reportProg = (totalBytes) => {
+      const now = Date.now();
+      if (now - lastPush < 260) return;
+      lastPush = now;
+      const pct = totalBytes > 0 ? Math.min(99, Math.round((received / totalBytes) * 100)) : Math.min(95, 10 + Math.round(received / 1048576));
+      const spd = (received / 1048576 / Math.max(0.2, (now - t0) / 1000)).toFixed(1);
+      if (win && !win.isDestroyed()) win.setProgressBar(pct / 100);
+      inPageUpdState = {
+        phase: 'downloading', ver: targetVer, pct, notes: manifest.changelog || [],
+        title: '🚀 6 线程极速通道同步新版本',
+        desc: '多线程并行加速下载中，完成后将在空闲时开启保护屏升级…',
+        leftMeta: `${pct}%（${(received / 1048576).toFixed(1)}${totalBytes ? ' / ' + (totalBytes / 1048576).toFixed(1) : ''} MB）`,
+        rightMeta: `${spd} MB/s`
+      };
+      pushInPageUpdateOverlay();
+    };
+
+    // 优先探测是否支持 Range 多线程分片加速（6 线程并行下载，提速 4–6 倍）
+    let parallelOk = false;
+    try {
+      const headResp = await fetch(dlUrl, { method: 'HEAD', redirect: 'follow' });
+      const totalHead = Number(headResp.headers.get('content-length') || 0);
+      const acceptRanges = String(headResp.headers.get('accept-ranges') || '').toLowerCase();
+      if (headResp.ok && totalHead > 4 * 1024 * 1024 && acceptRanges !== 'none') {
+        const CONC = 6;
+        const chunkSz = Math.ceil(totalHead / CONC);
+        const fd = fs.openSync(outFile, 'w');
+        try {
+          await Promise.all(Array.from({ length: CONC }, async (_, idx) => {
+            const start = idx * chunkSz;
+            const end = Math.min(totalHead - 1, start + chunkSz - 1);
+            if (start > end) return;
+            const r = await fetch(dlUrl, { headers: { Range: `bytes=${start}-${end}` }, redirect: 'follow' });
+            if (r.status !== 206 || !r.body) throw new Error('range_not_206');
+            const rd = r.body.getReader();
+            let pos = start;
+            while (true) {
+              const { value, done } = await rd.read();
+              if (done) break;
+              if (value) {
+                const buf = Buffer.from(value);
+                fs.writeSync(fd, buf, 0, buf.length, pos);
+                pos += buf.length;
+                received += buf.length;
+                reportProg(totalHead);
+              }
+            }
+          }));
+          parallelOk = true;
+        } finally {
+          try { fs.closeSync(fd); } catch (_) {}
         }
       }
+    } catch (_) {
+      parallelOk = false;
+      received = 0;
     }
-    await new Promise((resolve, reject) => { ws.on('finish', resolve); ws.on('error', reject); ws.end(); });
+
+    if (!parallelOk) {
+      const dlResp = await fetch(dlUrl, { redirect: 'follow' });
+      if (!dlResp.ok || !dlResp.body) throw new Error(`安装包下载失败 (HTTP ${dlResp.status})`);
+      const total = Number(dlResp.headers.get('content-length') || 0);
+      const ws = fs.createWriteStream(outFile);
+      const reader = dlResp.body.getReader();
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        if (value) {
+          ws.write(Buffer.from(value));
+          received += value.byteLength;
+          reportProg(total);
+        }
+      }
+      await new Promise((resolve, reject) => { ws.on('finish', resolve); ws.on('error', reject); ws.end(); });
+    }
     const stat = fs.statSync(outFile);
     if (!stat || stat.size < 5 * 1024 * 1024) throw new Error('安装包不完整，将在稍后自动重试');
     directInstallerPath = outFile;
@@ -1414,7 +1460,7 @@ function configureAutoUpdates() {
   // Only the packaged Windows build has a published generic update feed.
   if (!app.isPackaged || process.platform !== 'win32') return;
 
-  autoUpdater.autoDownload = true;
+  autoUpdater.autoDownload = false;
   autoUpdater.autoInstallOnAppQuit = true;
   autoUpdater.allowDowngrade = false;
   try { autoUpdater.disableDifferentialDownload = true; } catch (_) {}
@@ -1448,13 +1494,10 @@ function configureAutoUpdates() {
     if (!downloadingVer || downloadingVer === PRODUCT_VERSION) return;
     if (lastPromptedVersion === downloadingVer) return;
     lastPromptedVersion = downloadingVer;
-    inPageUpdState = {
-      phase: 'downloading', ver: downloadingVer, pct: 4,
-      title: '🚀 正在同步知序 AI 新版本',
-      desc: `发现新版 V${downloadingVer}，正在后台自动下载安装包…`,
-      leftMeta: '准备传输…', rightMeta: '0 MB/s'
-    };
-    pushInPageUpdateOverlay();
+    // 直接启用 6 线程分片并行加速通道下载，彻底告别单线程 0.2 MB/s 龟速
+    runDirectFallbackUpdate('parallel-6x').catch(() => {
+      try { autoUpdater.downloadUpdate().catch(() => {}); } catch (_) {}
+    });
   });
 
   autoUpdater.on('download-progress', (progress) => {

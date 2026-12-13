@@ -16,6 +16,7 @@
    卡片按 col-12 / col-md-6 / col-xl-4 铺，手机上一行一张。 #}
 {% include 'lockquiz/_style.html' %}
 
+{% if not devs %}
 <div class="card border-0 shadow-sm mb-3 rounded-4" style="background:linear-gradient(125deg,#0f172a,#1e3a8a 65%,#2563eb);color:#fff">
   <div class="card-body py-3 px-4 d-flex flex-wrap align-items-center justify-content-between gap-3">
     <div>
@@ -28,6 +29,7 @@
     </div>
   </div>
 </div>
+{% endif %}
 
 {% if pending %}
 {# ★ 2026-09-28 现场：「积分兑换确认，点击进去什么都没有」—— 单子直接列在这里，就地处理；「全部」再去积分与兑换页 #}
