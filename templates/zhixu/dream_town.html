@@ -65,6 +65,7 @@
   </div>
 </div>
 
+<script src="{{ url_for('static', filename='zhixu_creative_kit.js') }}?v={{ BUILD_STAMP }}"></script>
 <script>
 const DT_ITEMS = [
   { id:'boba', em:'🧋', name:'波波奶茶', price:8 }, { id:'cake', em:'🍰', name:'草莓蛋糕', price:12 },
@@ -79,6 +80,13 @@ const DT_UPGS = [
   { id:'crown', em:'🏆', name:'五星网红金招牌', cost:80 }
 ];
 let dtCoins = 30, dtDone = 0, dtOwned = [], dtOrder = [], dtPicked = [], dtPaid = 20, dtTotal = 0;
+try {
+  const sv = JSON.parse(localStorage.getItem('zhixu_dream_town_v2') || 'null');
+  if (sv && typeof sv === 'object') { dtCoins = Number(sv.coins || 30); dtDone = Number(sv.done || 0); dtOwned = Array.isArray(sv.owned) ? sv.owned : []; }
+} catch (_) {}
+function dtSave() {
+  try { localStorage.setItem('zhixu_dream_town_v2', JSON.stringify({ coins: dtCoins, done: dtDone, owned: dtOwned })); } catch (_) {}
+}
 
 function dtNewOrder() {
   dtPicked = [];
@@ -117,11 +125,15 @@ function dtPick(id) {
 }
 function dtCheckChange(val, ans) {
   if (val === ans) {
-    dtCoins += 15; dtDone++;
+    dtCoins += 15; dtDone++; dtSave();
     document.getElementById('dtCoinsBadge').textContent = `🪙 金币：${dtCoins}`;
     document.getElementById('dtOrdersBadge').textContent = `✅ 已完成订单：${dtDone}`;
     document.getElementById('dtMsg').textContent = '🎉 找零完全正确！顾客点赞好评，赚取 +15 金币！';
     document.getElementById('dtMsg').style.color = '#15803d';
+    if (window.ZXCreative) {
+      if (dtDone % 3 === 0) ZXCreative.reward('dream_town', 5, '🏪 连续完成 ' + dtDone + ' 单小店经营！');
+      else ZXCreative.sfx('coin');
+    }
     dtRenderUpgs();
     setTimeout(dtNewOrder, 1200);
   } else {
@@ -132,7 +144,8 @@ function dtCheckChange(val, ans) {
 function dtBuyUpg(id) {
   const u = DT_UPGS.find(x => x.id === id);
   if (!u || dtOwned.includes(id) || dtCoins < u.cost) return;
-  dtCoins -= u.cost; dtOwned.push(id);
+  dtCoins -= u.cost; dtOwned.push(id); dtSave();
+  if (window.ZXCreative) ZXCreative.reward('dream_town', 5, '✨ 解锁新装潢：' + u.name);
   document.getElementById('dtCoinsBadge').textContent = `🪙 金币：${dtCoins}`;
   document.getElementById('dtDecorBar').textContent = dtOwned.map(oid => (DT_UPGS.find(z => z.id === oid) || {}).em || '').join(' ');
   document.getElementById('dtShopName').textContent = `🧋 彩虹波波奶茶甜品屋 · Lv.${1 + dtOwned.length}`;
@@ -147,6 +160,10 @@ function dtRenderUpgs() {
     </div>`;
   }).join('');
 }
+document.getElementById('dtCoinsBadge').textContent = `🪙 金币：${dtCoins}`;
+document.getElementById('dtOrdersBadge').textContent = `✅ 已完成订单：${dtDone}`;
+document.getElementById('dtDecorBar').textContent = dtOwned.map(oid => (DT_UPGS.find(z => z.id === oid) || {}).em || '').join(' ');
+document.getElementById('dtShopName').textContent = `🧋 彩虹波波奶茶甜品屋 · Lv.${1 + dtOwned.length}`;
 dtRenderUpgs(); dtNewOrder();
 </script>
 {% endblock %}

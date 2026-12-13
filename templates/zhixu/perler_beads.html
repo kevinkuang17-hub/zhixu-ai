@@ -53,8 +53,10 @@
       <div class="pb-iron-anim" id="pbIron">♨️</div>
       <div class="pb-board" id="pbBoard"></div>
       <div class="d-flex gap-2 mt-3 flex-wrap justify-content-center">
+        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-bold" id="pbMirrorBtn" onclick="pbToggleMirror()">🪞 对称画笔：关</button>
         <button type="button" class="btn btn-sm btn-outline-dark rounded-pill px-3 fw-bold" id="pbEraserBtn" onclick="pbToggleEraser()">🧽 橡皮擦</button>
-        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold" onclick="pbClearBoard()">🔄 清空豆盘</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold" onclick="pbUndo()">↩ 撤销</button>
+        <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-bold" onclick="pbClearBoard()">🔄 清空</button>
         <span class="badge bg-success-subtle text-success rounded-pill px-3 align-self-center" id="pbCountBadge">已拼 0 颗豆</span>
       </div>
     </div>
@@ -71,6 +73,7 @@
   </div>
 </div>
 
+<script src="{{ url_for('static', filename='zhixu_creative_kit.js') }}?v={{ BUILD_STAMP }}"></script>
 <script>
 const PB_COLORS = [
   '#1e293b','#ffffff','#ef4444','#f97316','#facc15','#22c55e','#06b6d4','#3b82f6',
@@ -82,12 +85,19 @@ const PB_TPLS = [
   { name:'🐱 奶油小猫', rows:['................','..11......11....','..1a1....1a1....','..1111111111....','.111111111111...','.110111111011...','.11111aa11111...','.1a11111111a1...','..1111111111....','...11999911.....','...11111111.....','...11111111.....','....11..11......','................','................','................'] },
   { name:'🚀 太空火箭', rows:['.......2........','......222.......','.....22222......','.....11111......','....1166611.....','....1166611.....','....1111111.....','...711111117....','..77111111177...','..77111111177...','..7..11111..7...','.....34443......','......343.......','.......4........','................','................'] },
   { name:'👑 闪亮皇冠', rows:['................','................','..4....4....4...','..44..444..44...','..444.444.444...','..44444444444...','..42444644424...','..44444444444...','..44444444444...','..33333333333...','................','................','................','................','................','................'] },
-  { name:'🍓 甜美大草莓', rows:['......555.......','....5555555.....','.....55555......','...222222222....','..22422224222...','..22222222222...','..22242222242...','...222224222....','...242222222....','....2222422.....','.....22222......','......222.......','.......2........','................','................','................'] }
+  { name:'🍓 甜美大草莓', rows:['......555.......','....5555555.....','.....55555......','...222222222....','..22422224222...','..22222222222...','..22242222242...','...222224222....','...242222222....','....2222422.....','.....22222......','......222.......','.......2........','................','................','................'] },
+  { name:'🐼 国宝大熊猫', rows:['................','..000......000..','.00000....00000.','.00011111111000.','..111111111111..','..110011110011..','..110111111011..','..111110011111..','..11a111111a11..','...1111111111...','...0001111000...','..000011110000..','..000011110000..','...000....000...','................','................'] },
+  { name:'🦖 绿色小恐龙', rows:['.......55555....','......5555555...','......5505555...','......5555555...','......55555.....','...55.555555....','..55555555555...','.555555555555...','..5555555555....','...55555555.....','....555555......','....55..55......','....55..55......','....555.555.....','................','................'] },
+  { name:'🍉 冰甜大西瓜', rows:['................','................','................','..222222222222..','..220222202222..','...2222022222...','...2202222022...','....22222222....','....11111111....','.....555555.....','......5555......','................','................','................','................','................'] },
+  { name:'⭐ 许愿金星星', rows:['.......4........','......444.......','......444.......','.....44444......','.4444444444444..','..44444444444...','...444444444....','....4444444.....','....4444444.....','...4444.4444....','...444...444....','..44.......44...','................','................','................','................'] },
+  { name:'🎄 圣诞大树', rows:['.......4........','......444.......','.......5........','......555.......','.....52555......','....5555455.....','.....55555......','....5565555.....','...555552555....','..55455555555...','......ccc.......','......ccc.......','.....ccccc......','................','................','................'] }
 ];
 
 let pbGrid = Array.from({length:16}, () => Array(16).fill(''));
 let pbCurColor = PB_COLORS[9];
 let pbEraser = false;
+let pbMirror = false;
+let pbHistory = [];
 let pbDrawing = false;
 
 function pbRenderBoard() {
@@ -113,11 +123,24 @@ window.addEventListener('pointerup', () => { pbDrawing = false; });
 
 function pbPaint(r, c, div) {
   document.getElementById('pbBoard').classList.remove('ironed');
-  pbGrid[r][c] = pbEraser ? '' : pbCurColor;
-  div.className = 'pb-cell' + (pbGrid[r][c] ? ' filled' : '');
-  div.style.background = pbGrid[r][c] || '';
-  let cnt = 0; pbGrid.forEach(row => row.forEach(x => { if (x) cnt++; }));
-  document.getElementById('pbCountBadge').textContent = `已拼 ${cnt} 颗豆`;
+  pbHistory.push(pbGrid.map(row => row.slice()));
+  if (pbHistory.length > 25) pbHistory.shift();
+  const val = pbEraser ? '' : pbCurColor;
+  pbGrid[r][c] = val;
+  if (pbMirror) pbGrid[r][15 - c] = val;
+  if (window.ZXCreative) ZXCreative.sfx('pop');
+  pbRenderBoard();
+}
+function pbToggleMirror() {
+  pbMirror = !pbMirror;
+  const b = document.getElementById('pbMirrorBtn');
+  b.textContent = pbMirror ? '🪞 对称画笔：开' : '🪞 对称画笔：关';
+  b.className = pbMirror ? 'btn btn-sm btn-primary rounded-pill px-3 fw-bold' : 'btn btn-sm btn-outline-primary rounded-pill px-3 fw-bold';
+}
+function pbUndo() {
+  if (!pbHistory.length) return;
+  pbGrid = pbHistory.pop();
+  pbRenderBoard();
 }
 function pbToggleEraser() {
   pbEraser = !pbEraser;
@@ -144,7 +167,7 @@ function pbRunIron() {
   iron.classList.remove('run'); void iron.offsetWidth; iron.classList.add('run');
   setTimeout(() => {
     document.getElementById('pbBoard').classList.add('ironed');
-    alert('🔥 魔法熨斗定型完成！你的 3D 立体拼豆挂件已经融合成型啦，可点击「📸 导出挂件图」保存！');
+    if (window.ZXCreative) ZXCreative.reward('perler_beads', 5, '🔥 魔法熨斗定型成功！3D 拼豆挂件完成');
   }, 950);
 }
 function pbSavePng() {

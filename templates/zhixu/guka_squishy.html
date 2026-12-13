@@ -49,8 +49,9 @@
         <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-bold" onclick="gkSetShape('shape-round')">⭕ 圆形咕卡</button>
         <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-bold" onclick="gkSetShape('shape-card')">🪪 方形咕卡</button>
         <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-3 fw-bold" onclick="gkSetShape('shape-pill')">☁️ 云朵椭圆</button>
+        <button type="button" class="btn btn-sm rounded-pill px-3 fw-bold text-white" style="background:linear-gradient(135deg,#ec4899,#8b5cf6)" onclick="gkSprinkleGlitter()">✨ 撒闪粉亮片</button>
         <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold" onclick="gkClearGuka()">🧹 重做</button>
-        <button type="button" class="btn btn-sm btn-warning rounded-pill px-3 fw-bold text-dark" onclick="gkExportGuka()">📸 保存咕卡</button>
+        <button type="button" class="btn btn-sm btn-warning rounded-pill px-3 fw-bold text-dark" onclick="gkExportGuka()">📸 保存领积分</button>
       </div>
       <div class="gk-disk shape-round" id="gkDisk">
         <canvas class="gk-cream-canvas" id="gkCanvas" width="340" height="340"></canvas>
@@ -76,6 +77,7 @@
   </div>
 </div>
 
+<script src="{{ url_for('static', filename='zhixu_creative_kit.js') }}?v={{ BUILD_STAMP }}"></script>
 <script>
 const GK_CREAMS = ['#fbcfe8','#fde68a','#bfdbfe','#bbf7d0','#ddd6fe','#ffffff'];
 const GK_CHARMS = ['🦫','🐱','🧸','🎀','👑','💎','🍓','🧁','🦋','🌈','⭐','🌸','🦄','🐼','🫧','💖'];
@@ -121,6 +123,15 @@ function gkAddCharm(em) {
   };
   document.getElementById('gkCharmsLayer').appendChild(el);
 }
+function gkSprinkleGlitter() {
+  const c = document.getElementById('gkCanvas'), ctx = c.getContext('2d');
+  const cols = ['#fde047','#f472b6','#38bdf8','#c084fc','#ffffff'];
+  for (let i = 0; i < 42; i++) {
+    ctx.fillStyle = cols[Math.floor(Math.random() * cols.length)];
+    ctx.beginPath(); ctx.arc(24 + Math.random() * 292, 24 + Math.random() * 292, 2 + Math.random() * 3.5, 0, Math.PI * 2); ctx.fill();
+  }
+  if (window.ZXCreative) ZXCreative.sfx('pop');
+}
 function gkExportGuka() {
   const c = document.createElement('canvas'); c.width = 340; c.height = 340;
   const ctx = c.getContext('2d');
@@ -129,6 +140,13 @@ function gkExportGuka() {
   ctx.font = '44px "Segoe UI Emoji","Apple Color Emoji",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   gkCharms.forEach(ch => ctx.fillText(ch.em, (ch.x / 100) * 340, (ch.y / 100) * 340));
   const a = document.createElement('a'); a.download = '知序AI_奶油胶咕卡作品.png'; a.href = c.toDataURL('image/png'); a.click();
+  if (window.ZXCreative) ZXCreative.reward('guka_squishy', 5, '✨ 奶油胶咕卡作品已保存');
+}
+function sqHit(el) {
+  el.classList.add('squished'); sqPlayAsmr(); sqTotal++;
+  const rank = sqTotal >= 30 ? ' · 🏅 捏捏大师' : (sqTotal >= 10 ? ' · 💖 解压达人' : '');
+  document.getElementById('sqCountBadge').textContent = '今日已解压：' + sqTotal + ' 次' + rank;
+  if (sqTotal % 10 === 0 && window.ZXCreative) ZXCreative.reward('guka_squishy', 3, '🍡 解压连击 ' + sqTotal + ' 次！心情超放松');
 }
 function sqPlayAsmr() {
   try {
@@ -163,7 +181,7 @@ document.getElementById('gkCharmGrid').innerHTML = GK_CHARMS.map(em =>
   `<button type="button" onclick="gkAddCharm('${em}')" style="border:1.5px solid #f3e4ec;background:#fff;border-radius:14px;padding:8px;font-size:28px;cursor:pointer">${em}</button>`
 ).join('');
 document.getElementById('sqGrid').innerHTML = SQ_TOYS.map((t, i) =>
-  `<div class="sq-card" id="sqCard_${i}" onpointerdown="this.classList.add('squished');sqPlayAsmr();sqTotal++;document.getElementById('sqCountBadge').textContent='今日已解压：'+sqTotal+' 次'" onpointerup="this.classList.remove('squished')" onpointerleave="this.classList.remove('squished')">
+  `<div class="sq-card" id="sqCard_${i}" onpointerdown="sqHit(this)" onpointerup="this.classList.remove('squished')" onpointerleave="this.classList.remove('squished')">
     <div class="sq-toy" style="background:${t.bg}">${t.emoji}</div>
     <div style="font-size:15px;font-weight:900;color:#2d2438;margin-top:14px">${t.name}</div>
     <div style="font-size:12px;color:#9d174d;margin-top:4px">按住揉捏 · 慢回弹解压</div>

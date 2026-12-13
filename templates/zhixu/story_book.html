@@ -29,7 +29,7 @@
     <div class="row g-3">
       <div class="col-md-4"><label class="form-label fw-bold small">👧 小主角名字</label><input id="sbHeroName" class="form-control rounded-pill" value="小宝" placeholder="输入孩子名字"></div>
       <div class="col-md-4"><label class="form-label fw-bold small">🐾 魔法冒险伙伴</label><select id="sbPartner" class="form-select rounded-pill"><option value="🦫 卡皮巴拉">🦫 佛系卡皮巴拉</option><option value="🐱 奶油布偶猫">🐱 奶油布偶猫</option><option value="🦕 小恐龙多多">🦕 小恐龙多多</option><option value="🤖 AI 机器人小豆">🤖 AI 机器人小豆</option></select></div>
-      <div class="col-md-4"><label class="form-label fw-bold small">🌍 奇幻冒险世界</label><select id="sbWorld" class="form-select rounded-pill"><option value="space">🚀 神秘星际太空站</option><option value="ocean">🌊 海底珍珠王国</option><option value="forest">🌲 魔法水晶森林</option></select></div>
+      <div class="col-md-4"><label class="form-label fw-bold small">🌍 奇幻冒险世界</label><select id="sbWorld" class="form-select rounded-pill"><option value="space">🚀 神秘星际太空站</option><option value="ocean">🌊 海底珍珠王国</option><option value="forest">🌲 魔法水晶森林</option><option value="dino">🦖 史前恐龙山谷</option><option value="candy">🍭 甜蜜糖果城堡</option></select></div>
     </div>
     <div class="mt-3"><button type="button" class="btn rounded-pill px-4 py-2 fw-bold text-white" style="background:linear-gradient(135deg,#ec4899,#8b5cf6)" onclick="sbStartStory()">🪄 生成专属互动冒险绘本 →</button></div>
   </div>
@@ -52,11 +52,12 @@
   </div>
 </div>
 
+<script src="{{ url_for('static', filename='zhixu_creative_kit.js') }}?v={{ BUILD_STAMP }}"></script>
 <script>
 let sbHistory = [], sbCurNode = null, sbHero = '小宝', sbPartner = '🦫 卡皮巴拉', sbWorld = 'space';
 function sbBuildTree(hero, partner, world) {
-  const wName = { space:'星际太空站', ocean:'海底珍珠王国', forest:'魔法水晶森林' }[world] || '奇幻王国';
-  const wIcon = { space:'🚀 🪐 ⭐', ocean:'🧜‍♀️ 🐬 🪸', forest:'🏰 🦄 🌸' }[world] || '✨';
+  const wName = { space:'星际太空站', ocean:'海底珍珠王国', forest:'魔法水晶森林', dino:'史前恐龙山谷', candy:'甜蜜糖果城堡' }[world] || '奇幻王国';
+  const wIcon = { space:'🚀 🪐 ⭐', ocean:'🧜‍♀️ 🐬 🪸', forest:'🏰 🦄 🌸', dino:'🦖 🌋 🥚', candy:'🍭 🧁 🌈' }[world] || '✨';
   return {
     title: `《${hero}与${partner.split(' ')[1] || partner}的${wName}大冒险》`,
     start: {
@@ -114,8 +115,9 @@ function sbGoNode(key) {
   document.getElementById('sbText').textContent = sbCurNode.text;
   const box = document.getElementById('sbChoices');
   if (sbCurNode.choices && sbCurNode.choices.length) {
-    box.innerHTML = sbCurNode.choices.map(c => `<button type="button" class="sb-choice-btn" onclick="sbGoNode('${c.next}')">${c.label}</button>`).join('');
+    box.innerHTML = sbCurNode.choices.map(c => `<button type="button" class="sb-choice-btn" onclick="if(window.ZXCreative)ZXCreative.sfx('pop');sbGoNode('${c.next}')">${c.label}</button>`).join('');
   } else {
+    if (window.ZXCreative) ZXCreative.reward('story_book', 5, '📖 恭喜完成专属冒险绘本！获颁小小作家勋章');
     box.innerHTML = `<button type="button" class="btn btn-success rounded-pill py-2 fw-bold" onclick="sbStartStory()">🎉 故事圆满结束！再选另一条分支重玩一次</button>`;
   }
 }

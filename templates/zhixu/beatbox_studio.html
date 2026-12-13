@@ -15,6 +15,8 @@
 .bb-beat-dots{display:flex;gap:5px;align-items:center}
 .bb-dot{width:10px;height:10px;border-radius:50%;background:rgba(255,255,255,.22);transition:all .08s}
 .bb-dot.on{background:#fde047;transform:scale(1.45);box-shadow:0 0 12px #fde047}
+.bb-eq{display:flex;align-items:flex-end;justify-content:center;gap:6px;height:44px;margin:0 auto 14px;max-width:480px}
+.bb-eq-bar{flex:1;border-radius:999px;background:linear-gradient(180deg,#fde047,#ec4899 55%,#38bdf8);height:6px;transition:height .11s ease}
 
 .bb-pets{display:grid;grid-template-columns:repeat(6,1fr);gap:14px;margin-bottom:18px}
 @media(max-width:980px){.bb-pets{grid-template-columns:repeat(3,1fr)}}
@@ -55,6 +57,7 @@
     <div class="d-flex gap-2 flex-wrap">
       <button type="button" class="btn btn-sm rounded-pill px-3 fw-bold text-white" style="background:linear-gradient(135deg,#10b981,#059669)" id="bbPlayBtn" onclick="bbTogglePlay()">▶ 开始演奏</button>
       <button type="button" class="btn btn-sm btn-warning rounded-pill px-3 fw-bold text-dark" onclick="bbAutoMix()">✨ 一键神曲合奏</button>
+      <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 fw-bold" onclick="bbSaveMySong()">💾 收藏我的作品</button>
       <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-bold" onclick="bbClearAll()">🧹 清空舞台</button>
       <a href="{{ url_for('app_portal') }}" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold">← 返回门户</a>
     </div>
@@ -64,10 +67,11 @@
     <div class="bb-stage-top">
       <div class="d-flex align-items-center gap-2 flex-wrap">
         <span style="font-size:12.5px;font-weight:800;opacity:.9">🎨 曲风舞台：</span>
-        <button type="button" class="bb-mini-btn" onclick="bbSetTheme('','space')">🚀 赛博太空</button>
-        <button type="button" class="bb-mini-btn" onclick="bbSetTheme('theme-fairy','fairy')">🌸 梦幻童话</button>
-        <button type="button" class="bb-mini-btn" onclick="bbSetTheme('theme-guofeng','guofeng')">🏮 国风古韵</button>
-        <button type="button" class="bb-mini-btn" onclick="bbSetTheme('theme-party','party')">🎉 活力派对</button>
+        <button type="button" class="bb-mini-btn" onclick="bbPresetSong('space')">🚀 赛博太空曲</button>
+        <button type="button" class="bb-mini-btn" onclick="bbPresetSong('fairy')">🌸 樱花童话曲</button>
+        <button type="button" class="bb-mini-btn" onclick="bbPresetSong('guofeng')">🏮 国风古筝曲</button>
+        <button type="button" class="bb-mini-btn" onclick="bbPresetSong('party')">🎉 派对狂欢曲</button>
+        <button type="button" class="bb-mini-btn" style="background:#f59e0b;color:#1e1b4b" onclick="bbLoadMySong()">⭐ 播放收藏曲</button>
       </div>
       <div class="d-flex align-items-center gap-3 flex-wrap">
         <label style="font-size:12px;font-weight:800;display:flex;align-items:center;gap:6px">⚡ 节奏 <span id="bbBpmVal">116</span> BPM <input type="range" min="85" max="150" value="116" style="width:92px;accent-color:#fde047" oninput="bbSetBpm(this.value)"></label>
@@ -75,6 +79,7 @@
       </div>
     </div>
 
+    <div class="bb-eq" id="bbEqBars"></div>
     <div class="bb-pets" id="bbPetsGrid"></div>
     <div style="text-align:center;font-size:12.5px;opacity:.88">💡 玩法：先点下方任意一个「乐器帽子」，再点上方萌宠即可戴上演奏（也可直接点「✨ 一键神曲合奏」体验！）</div>
   </div>
@@ -88,6 +93,7 @@
   </div>
 </div>
 
+<script src="{{ url_for('static', filename='zhixu_creative_kit.js') }}?v={{ BUILD_STAMP }}"></script>
 <script>
 const BB_PETS = [
   { name:'卡皮巴拉', emoji:'🦫' }, { name:'奶油布偶猫', emoji:'🐱' }, { name:'元气小恐龙', emoji:'🦕' },
@@ -161,15 +167,20 @@ function bbPlayTone(tr, stepIdx) {
 function bbTick() {
   const dots = document.querySelectorAll('#bbBeatDots .bb-dot');
   dots.forEach((d, i) => d.classList.toggle('on', i === (bbStep % 8)));
+  let activeHits = 0;
   bbSlots.forEach((tid, idx) => {
     if (!tid || bbMuted[idx]) return;
     const tr = BB_TRACKS.find(t => t.id === tid);
     if (!tr) return;
     const hit = bbPlayTone(tr, bbStep);
     if (hit) {
+      activeHits++;
       const card = document.getElementById('bbPet_' + idx);
       if (card) { card.classList.add('pulse'); setTimeout(() => card.classList.remove('pulse'), 110); }
     }
+  });
+  document.querySelectorAll('#bbEqBars .bb-eq-bar').forEach(b => {
+    b.style.height = activeHits ? (8 + Math.floor(Math.random() * (14 + activeHits * 5))) + 'px' : '6px';
   });
   bbStep = (bbStep + 1) % 16;
 }
@@ -198,6 +209,36 @@ function bbSetBpm(v) {
 }
 function bbSetTheme(cls) {
   document.getElementById('bbStage').className = 'bb-stage' + (cls ? (' ' + cls) : '');
+}
+function bbPresetSong(kind) {
+  const presets = {
+    space: { cls:'', bpm:122, slots:['kick','hat','bass','synth','arp','snare'] },
+    fairy: { cls:'theme-fairy', bpm:108, slots:['kick','bell','piano','flute','marimba','hat'] },
+    guofeng: { cls:'theme-guofeng', bpm:102, slots:['kick','guzheng','flute','bell','clap','bass'] },
+    party: { cls:'theme-party', bpm:128, slots:['kick','snare','clap','bass','marimba','arp'] }
+  };
+  const p = presets[kind] || presets.space;
+  bbSetTheme(p.cls); bbBpm = p.bpm; document.getElementById('bbBpmVal').textContent = bbBpm;
+  bbSlots = [...p.slots]; bbMuted = [false,false,false,false,false,false];
+  bbRenderPets(); bbStartLoop();
+  if (window.ZXCreative) ZXCreative.toast('🎵 已载入大厂编曲预设，点击任意萌宠可自由更换音轨！');
+}
+function bbSaveMySong() {
+  if (bbSlots.every(x => !x)) { if (window.ZXCreative) ZXCreative.toast('先给萌宠戴上乐器帽子再收藏哦！'); return; }
+  try { localStorage.setItem('zhixu_bb_my_song_v1', JSON.stringify({ slots: bbSlots, bpm: bbBpm })); } catch (_) {}
+  if (window.ZXCreative) ZXCreative.reward('beatbox', 5, '原创节奏神曲已收藏！');
+}
+function bbLoadMySong() {
+  try {
+    const d = JSON.parse(localStorage.getItem('zhixu_bb_my_song_v1') || 'null');
+    if (d && Array.isArray(d.slots)) {
+      bbSlots = d.slots; bbBpm = d.bpm || 116; document.getElementById('bbBpmVal').textContent = bbBpm;
+      bbMuted = [false,false,false,false,false,false]; bbRenderPets(); bbStartLoop();
+      if (window.ZXCreative) ZXCreative.toast('⭐ 正在播放你收藏的原创神曲！');
+      return;
+    }
+  } catch (_) {}
+  if (window.ZXCreative) ZXCreative.toast('还没有收藏曲目哦，先点「💾 收藏我的作品」吧！');
 }
 function bbAssignSlot(idx) {
   bbEnsureAudio();
@@ -257,6 +298,7 @@ function bbRenderHats() {
   ).join('');
 }
 document.getElementById('bbBeatDots').innerHTML = Array.from({length:8}, () => '<span class="bb-dot"></span>').join('');
+document.getElementById('bbEqBars').innerHTML = Array.from({length:16}, () => '<span class="bb-eq-bar"></span>').join('');
 bbRenderPets(); bbRenderHats();
 </script>
 {% endblock %}
