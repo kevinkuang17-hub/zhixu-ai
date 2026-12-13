@@ -21787,6 +21787,171 @@ def lq_api_lock_wrong_book():
     return jsonify({'ok': True, 'member': member, 'items': wb_list})
 
 
+def _face_cosine_sim(v1, v2):
+    if not isinstance(v1, list) or not isinstance(v2, list) or len(v1) != len(v2) or not v1:
+        return 0.0
+    dot = sum(float(a) * float(b) for a, b in zip(v1, v2))
+    n1 = sum(float(a) * float(a) for a in v1) ** 0.5
+    n2 = sum(float(b) * float(b) for b in v2) ** 0.5
+    if n1 <= 1e-9 or n2 <= 1e-9:
+        return 0.0
+    return dot / (n1 * n2)
+
+
+@app.route('/api/lockquiz/lock-face-verify', methods=['POST'])
+def lq_api_lock_face_verify():
+    """锁屏端实名防冒名人脸核验：严格比对所选孩子 A 与当前镜头人脸；若检测到更像已建档的 B 孩子或与 A 差异过大，直接拦截拒绝通过。"""
+    d = request.get_json(silent=True) or {}
+    raw_key = (request.headers.get('X-Device-Key') or request.args.get('device_token') or str(d.get('device_token') or '')).strip()
+    dev = _auth_device_key(raw_key)
+    if not dev:
+        return jsonify({'ok': False, 'error': '设备未配对，请先配对本机'}), 401
+    member = str(d.get('member') or '').strip()[:40]
+    if not member:
+        return jsonify({'ok': False, 'error': '请先选择学生姓名'}), 400
+    vec = d.get('face_vec')
+    if not isinstance(vec, list) or len(vec) < 32:
+        return jsonify({'ok': False, 'error': '未采集到有效人脸画面，请正视摄像头并保持光线充足'}), 400
+    try:
+        vec_f = [round(float(x), 5) for x in vec[:256]]
+    except Exception:
+        return jsonify({'ok': False, 'error': '人脸特征数据异常，请重试'}), 400
+    # 拒绝纯黑/遮挡摄像头画面（方差过低）
+    energy = sum(x * x for x in vec_f)
+    if energy < 0.05:
+        return jsonify({'ok': False, 'error': '摄像头画面过暗或被遮挡，请正视镜头重试'}), 400
+
+    prof_key = f'lock_face_profiles:{dev.owner_id}'
+    try:
+        profiles = json.loads(get_setting(prof_key, '{}') or '{}')
+        if not isinstance(profiles, dict):
+            profiles = {}
+    except Exception:
+        profiles = {}
+
+    now_iso = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+    # 计算与所有其他已建档同学的相似度（防 B 孩子冒名顶替 A 孩子）
+    best_other_name, best_other_sim = '', 0.0
+    for other_name, info in profiles.items():
+        if other_name == member or not isinstance(info, dict):
+            continue
+        o_vec = info.get('vec')
+        if isinstance(o_vec, list) and len(o_vec) == len(vec_f):
+            s = _face_cosine_sim(vec_f, o_vec)
+            if s > best_other_sim:
+                best_other_sim, best_other_name = s, other_name
+
+    cur_info = profiles.get(member)
+    if isinstance(cur_info, dict) and isinstance(cur_info.get('vec'), list) and len(cur_info.get('vec')) == len(vec_f):
+        sim_self = _face_cosine_sim(vec_f, cur_info['vec'])
+        # 若明显更像另一个已建档同学 B，直接拦截
+        if best_other_name and best_other_sim >= 0.85 and best_other_sim > (sim_self + 0.025):
+            return jsonify({
+                'ok': False,
+                'matched': False,
+                'error': f'🚫 人脸核验未通过：检测到镜头前更像「{best_other_name}」同学，与所选「{member}」不符！不能代替他人打卡或使用应用。',
+                'sim_self': round(sim_self, 3),
+                'suspected_other': best_other_name,
+            })
+        if sim_self < 0.82:
+            return jsonify({
+                'ok': False,
+                'matched': False,
+                'error': f'🚫 人脸核验未通过：当前画面与「{member}」本人已录入人脸不匹配（相似度 {int(sim_self * 100)}%），请本人正视镜头！',
+                'sim_self': round(sim_self, 3),
+            })
+        # 匹配通过：轻量滑动更新特征以适应光线微变
+        blended = [round(0.85 * a + 0.15 * b, 5) for a, b in zip(cur_info['vec'], vec_f)]
+        cur_info['vec'] = blended
+        cur_info['last_verified_at'] = now_iso
+        profiles[member] = cur_info
+        set_setting(prof_key, json.dumps(profiles, ensure_ascii=False))
+        return jsonify({
+            'ok': True,
+            'matched': True,
+            'member': member,
+            'sim_self': round(sim_self, 3),
+            'msg': f'✅ 「{member}」本人人脸核验通过（匹配度 {int(sim_self * 100)}%）！',
+        })
+
+    # 首次为该同学建档前，仍校验是否与已建档的其他同学 B 高度一致（防止 B 冒名首次建档 A）
+    if best_other_name and best_other_sim >= 0.90:
+        return jsonify({
+            'ok': False,
+            'matched': False,
+            'error': f'🚫 冒名拦截：检测到镜头前是已建档的「{best_other_name}」同学，不能代替「{member}」进行首次人脸建档！',
+            'suspected_other': best_other_name,
+        })
+    profiles[member] = {'vec': vec_f, 'enrolled_at': now_iso, 'last_verified_at': now_iso}
+    set_setting(prof_key, json.dumps(profiles, ensure_ascii=False))
+    return jsonify({
+        'ok': True,
+        'matched': True,
+        'enrolled_now': True,
+        'member': member,
+        'msg': f'✅ 已为「{member}」完成首次本人人脸建档并核验通过！',
+    })
+
+
+@app.route('/api/lockquiz/app-usage-log', methods=['GET', 'POST'])
+def lq_api_app_usage_log():
+    """记录与查询每个孩子进入授权应用（AI 萌宠 / AI 教师应用广场 / 知序小豆）的实名使用时长日志。"""
+    d = request.get_json(silent=True) or {}
+    owner_id = None
+    if current_user.is_authenticated:
+        owner_id = current_user.id
+    else:
+        raw_key = (request.headers.get('X-Device-Key') or request.args.get('device_token') or str(d.get('device_token') or '')).strip()
+        dev = _auth_device_key(raw_key)
+        if dev:
+            owner_id = dev.owner_id
+    if not owner_id:
+        return jsonify({'ok': False, 'error': '未登录或设备未配对'}), 401
+
+    log_key = f'lock_app_usage:{owner_id}'
+    try:
+        logs = json.loads(get_setting(log_key, '[]') or '[]')
+        if not isinstance(logs, list):
+            logs = []
+    except Exception:
+        logs = []
+
+    if request.method == 'GET':
+        today_str = datetime.now().strftime('%Y-%m-%d')
+        summary = {}
+        for item in logs:
+            if not isinstance(item, dict):
+                continue
+            m = str(item.get('member') or '未识别')
+            a = str(item.get('app_name') or item.get('app') or '学习应用')
+            dur = int(item.get('duration_sec') or 0)
+            if str(item.get('started_at') or '').startswith(today_str):
+                summary.setdefault(m, {})[a] = summary.get(m, {}).get(a, 0) + dur
+        return jsonify({'ok': True, 'items': logs[-50:][::-1], 'today_summary_sec': summary})
+
+    member = str(d.get('member') or '未知学生').strip()[:40]
+    app_code = str(d.get('app') or 'app').strip()[:30]
+    app_name = str(d.get('app_name') or app_code).strip()[:40]
+    duration_sec = max(1, min(86400, int(d.get('duration_sec') or 1)))
+    limit_min = max(1, min(240, int(d.get('limit_min') or 15)))
+    now_iso = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+    started_at = str(d.get('started_at') or now_iso)[:24]
+    entry = {
+        'member': member,
+        'app': app_code,
+        'app_name': app_name,
+        'started_at': started_at,
+        'ended_at': now_iso,
+        'duration_sec': duration_sec,
+        'duration_min': round(duration_sec / 60.0, 1),
+        'limit_min': limit_min,
+        'verified_by_face': bool(d.get('verified_by_face', True)),
+    }
+    logs.append(entry)
+    set_setting(log_key, json.dumps(logs[-200:], ensure_ascii=False))
+    return jsonify({'ok': True, 'entry': entry})
+
+
 @app.route('/api/lockquiz/exam-paper-analyze', methods=['POST'])
 @login_required
 def lq_api_exam_paper_analyze():

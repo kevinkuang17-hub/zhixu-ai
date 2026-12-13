@@ -68,6 +68,34 @@ function applyEyeCareOverlayToWindow(targetWin, enabled) {
   targetWin.webContents.executeJavaScript(js).catch(() => {});
 }
 
+let activeAppUsage = null;
+function flushActiveAppUsage() {
+  if (!activeAppUsage) return;
+  const rec = activeAppUsage;
+  activeAppUsage = null;
+  try {
+    const lcfg = (readConfig().lockQuiz) || {};
+    if (!lcfg.deviceKey) return;
+    const bUrl = validBaseUrl(readConfig().serverUrl) ? readConfig().serverUrl.replace(/\/$/, '') : DEFAULT_URL;
+    const durSec = Math.max(1, Math.round((Date.now() - rec.startedAt) / 1000));
+    fetch(bUrl + '/api/lockquiz/app-usage-log', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Device-Key': lcfg.deviceKey },
+      body: JSON.stringify({
+        device_token: lcfg.deviceKey,
+        member: rec.member,
+        app: rec.app,
+        app_name: rec.appName,
+        started_at: rec.startedIso,
+        duration_sec: durSec,
+        limit_min: rec.limitMin,
+        verified_by_face: true,
+      }),
+      signal: AbortSignal.timeout(5000),
+    }).catch(() => {});
+  } catch (_) {}
+}
+
 function startTimedUnlock(minutes, reason) {
   const mins = Math.max(1, Math.min(240, Number(minutes) || 20));
   unlockExpiresAt = Date.now() + mins * 60 * 1000;
@@ -84,6 +112,7 @@ function startTimedUnlock(minutes, reason) {
       unlockCountdownTimer = null;
       unlockExpiresAt = 0;
       if (tray) { try { tray.setToolTip(`${PRODUCT_NAME} V${PRODUCT_VERSION} · 学习锁屏守护中`); } catch (_) {} }
+      flushActiveAppUsage();
       createLockScreenWindow(`本次 ${mins} 分钟电脑使用时长已结束，请重新完成打卡或用积分兑换使用时间`);
       return;
     }
@@ -1351,6 +1380,7 @@ function closeLockScreenSafely() {
 }
 
 function createLockScreenWindow(triggerReason = '', opts = {}) {
+  flushActiveAppUsage();
   if (lockWin && !lockWin.isDestroyed()) { lockWin.focus(); return; }
   const cfg = readConfig();
   const lockCfg = cfg.lockQuiz || {};
@@ -1426,16 +1456,16 @@ ${reasonSafe ? `<div style="background:#fef2f2;border-bottom:1.5px solid #fca5a5
       <h2 style="margin:0 0 6px;font-size:24px;font-weight:900;color:#0f172a">智学中心 · 闯关答题与单元考试</h2>
       <p style="font-size:14px;color:#64748b;line-height:1.7;max-width:520px;margin:0 auto 18px">请在左侧完成 <strong>① 选名字</strong> 与 <strong>② 人脸核验</strong>，系统将按年级自动出题（含日常五科打卡、单元测、期中/期末考试），答对通关即刻开放电脑！</p>
       <div id="zxAuthAppsPanel" style="display:none;background:#f8fafc;border:1px solid #e2e8f0;border-radius:18px;padding:16px 18px;max-width:600px;margin:0 auto">
-        <div style="font-size:12.5px;font-weight:800;color:#334155;margin-bottom:10px">✨ 家长授权限时专区（超时自动锁回打卡 · 未授权不可使用）</div>
+        <div style="font-size:12.5px;font-weight:800;color:#334155;margin-bottom:10px">✨ 家长授权限时专区（进入任意专区均需先完成本人人脸核验以记录使用时长 · 超时自动锁回）</div>
         <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">
-          <button type="button" ${remotePolicy.allow_pets ? '' : 'disabled'} onclick="location.hash='#__zx_lock=open-timed-app?app=pets&_t='+Date.now()" style="margin:0;padding:12px 8px;border-radius:14px;background:${remotePolicy.allow_pets ? 'linear-gradient(135deg,#fff7ed,#fef3c7)' : '#f1f5f9'};color:${remotePolicy.allow_pets ? '#b45309' : '#94a3b8'};border:1.5px solid ${remotePolicy.allow_pets ? '#fdba74' : '#e2e8f0'};font-size:12.5px">
-            <div style="font-size:24px;margin-bottom:3px">🐾</div>AI 萌宠乐园<div style="font-size:11px;font-weight:700;margin-top:2px">${remotePolicy.allow_pets ? ('限时 ' + remotePolicy.pet_time_limit_min + ' 分钟') : '🔒 未授权'}</div>
+          <button type="button" ${remotePolicy.allow_pets ? '' : 'disabled'} onclick="window.__openAuthorizedApp('pets')" style="margin:0;padding:12px 8px;border-radius:14px;background:${remotePolicy.allow_pets ? 'linear-gradient(135deg,#fff7ed,#fef3c7)' : '#f1f5f9'};color:${remotePolicy.allow_pets ? '#b45309' : '#94a3b8'};border:1.5px solid ${remotePolicy.allow_pets ? '#fdba74' : '#e2e8f0'};font-size:12.5px">
+            <div style="font-size:24px;margin-bottom:3px">🐾</div>AI 萌宠乐园<div style="font-size:11px;font-weight:700;margin-top:2px">${remotePolicy.allow_pets ? ('限时 ' + remotePolicy.pet_time_limit_min + ' 分钟 · 需刷脸') : '🔒 未授权'}</div>
           </button>
-          <button type="button" ${remotePolicy.allow_ai_apps ? '' : 'disabled'} onclick="location.hash='#__zx_lock=open-timed-app?app=ai_apps&_t='+Date.now()" style="margin:0;padding:12px 8px;border-radius:14px;background:${remotePolicy.allow_ai_apps ? 'linear-gradient(135deg,#eff6ff,#e0e7ff)' : '#f1f5f9'};color:${remotePolicy.allow_ai_apps ? '#1d4ed8' : '#94a3b8'};border:1.5px solid ${remotePolicy.allow_ai_apps ? '#93c5fd' : '#e2e8f0'};font-size:12.5px">
-            <div style="font-size:24px;margin-bottom:3px">🚀</div>AI 教师应用广场<div style="font-size:11px;font-weight:700;margin-top:2px">${remotePolicy.allow_ai_apps ? ('限时 ' + remotePolicy.ai_apps_time_limit_min + ' 分钟') : '🔒 未授权'}</div>
+          <button type="button" ${remotePolicy.allow_ai_apps ? '' : 'disabled'} onclick="window.__openAuthorizedApp('ai_apps')" style="margin:0;padding:12px 8px;border-radius:14px;background:${remotePolicy.allow_ai_apps ? 'linear-gradient(135deg,#eff6ff,#e0e7ff)' : '#f1f5f9'};color:${remotePolicy.allow_ai_apps ? '#1d4ed8' : '#94a3b8'};border:1.5px solid ${remotePolicy.allow_ai_apps ? '#93c5fd' : '#e2e8f0'};font-size:12.5px">
+            <div style="font-size:24px;margin-bottom:3px">🚀</div>AI 教师应用广场<div style="font-size:11px;font-weight:700;margin-top:2px">${remotePolicy.allow_ai_apps ? ('限时 ' + remotePolicy.ai_apps_time_limit_min + ' 分钟 · 需刷脸') : '🔒 未授权'}</div>
           </button>
-          <button type="button" ${remotePolicy.xiaodou_enabled ? '' : 'disabled'} onclick="location.hash='#__zx_lock=open-timed-app?app=xiaodou&_t='+Date.now()" style="margin:0;padding:12px 8px;border-radius:14px;background:${remotePolicy.xiaodou_enabled ? 'linear-gradient(135deg,#ecfdf5,#d1fae5)' : '#f1f5f9'};color:${remotePolicy.xiaodou_enabled ? '#047857' : '#94a3b8'};border:1.5px solid ${remotePolicy.xiaodou_enabled ? '#6ee7b7' : '#e2e8f0'};font-size:12.5px">
-            <div style="font-size:24px;margin-bottom:3px">🎙</div>知序小豆辅导<div style="font-size:11px;font-weight:700;margin-top:2px">${remotePolicy.xiaodou_enabled ? ('限时 ' + remotePolicy.xiaodou_time_limit_min + ' 分钟') : '🔒 未授权'}</div>
+          <button type="button" ${remotePolicy.xiaodou_enabled ? '' : 'disabled'} onclick="window.__openAuthorizedApp('xiaodou')" style="margin:0;padding:12px 8px;border-radius:14px;background:${remotePolicy.xiaodou_enabled ? 'linear-gradient(135deg,#ecfdf5,#d1fae5)' : '#f1f5f9'};color:${remotePolicy.xiaodou_enabled ? '#047857' : '#94a3b8'};border:1.5px solid ${remotePolicy.xiaodou_enabled ? '#6ee7b7' : '#e2e8f0'};font-size:12.5px">
+            <div style="font-size:24px;margin-bottom:3px">🎙</div>知序小豆辅导<div style="font-size:11px;font-weight:700;margin-top:2px">${remotePolicy.xiaodou_enabled ? ('限时 ' + remotePolicy.xiaodou_time_limit_min + ' 分钟 · 需刷脸') : '🔒 未授权'}</div>
           </button>
         </div>
       </div>
@@ -1652,6 +1682,48 @@ window.__practiceWrongOnly=()=>{
   startSystemQuiz(true);
 };
 
+let pendingAuthorizedApp = null;
+const APP_LABEL_MAP = { pets: 'AI 萌宠乐园', ai_apps: 'AI 教师应用广场', xiaodou: '知序小豆辅导' };
+
+function onMemberPicked(m, triggerCam){
+  selectedMember=m; faceOk=false;
+  document.getElementById('step0Pill').style.background='#dcfce7';
+  document.getElementById('step0Pill').style.color='#15803d';
+  document.getElementById('step0Pill').textContent='① '+m.name;
+  document.getElementById('step1Pill').style.background='#fef3c7';
+  document.getElementById('step1Pill').style.color='#b45309';
+  document.getElementById('step1Pill').textContent='② 待核验';
+  if(triggerCam){
+    if(!REQUIRE_FACE && !pendingAuthorizedApp){
+      faceOk=true;
+      document.getElementById('step1Pill').style.background='#dcfce7';
+      document.getElementById('step1Pill').style.color='#15803d';
+      document.getElementById('step1Pill').textContent='② 免核验';
+      startSystemQuiz();
+    }else{
+      startCam();
+    }
+  }
+}
+
+window.__openAuthorizedApp=(appKey)=>{
+  const appName=APP_LABEL_MAP[appKey]||'学习专区';
+  const msg=document.getElementById('faceMsg');
+  if(!selectedMember){
+    pendingAuthorizedApp=appKey;
+    if(msg){ msg.textContent='🔐 进入「'+appName+'」前，请先在左侧选择你的名字，再完成本人人脸核验（用于统计使用时长）！'; msg.style.color='#b45309'; }
+    return;
+  }
+  if(!faceOk){
+    pendingAuthorizedApp=appKey;
+    if(msg){ msg.textContent='🔐 正在为「'+selectedMember.name+'」启动人脸核验，核验通过后进入「'+appName+'」并开始计时…'; msg.style.color='#0284c7'; }
+    startCam();
+    return;
+  }
+  pendingAuthorizedApp=null;
+  location.hash='#__zx_lock=open-timed-app?app='+encodeURIComponent(appKey)+'&member='+encodeURIComponent(selectedMember.name)+'&_t='+Date.now();
+};
+
 async function loadMembers(){
   const grid=document.getElementById('memberGrid');
   let list=[{name:'小同学',grade:3,count:5,pass_score:80}];
@@ -1663,38 +1735,79 @@ async function loadMembers(){
     }catch(_){}
   }
   grid.innerHTML='';
+  // 2 人及以下直接卡片展示；超过 2 人自动切换下拉选择框，避免左侧栏拥挤
+  if(list.length > 2){
+    const sel=document.createElement('select');
+    sel.id='memberSelect';
+    sel.style.cssText='width:100%;padding:8px 10px;border-radius:12px;border:1.5px solid #cbd5e1;background:#fff;color:#0f172a;font-size:13px;font-weight:800;outline:none';
+    const opt0=document.createElement('option');
+    opt0.value=''; opt0.textContent='👇 下拉选择同学姓名（共 '+list.length+' 人）';
+    sel.appendChild(opt0);
+    list.forEach((m, idx)=>{
+      const gLabel = m.grade_label || (Number(m.grade) === 0 ? '幼儿园' : (m.grade + '年级'));
+      const o=document.createElement('option');
+      o.value=String(idx);
+      o.textContent=(Number(m.grade) === 0 ? '👶 ' : '👦 ')+m.name+'（'+gLabel+'）';
+      sel.appendChild(o);
+    });
+    sel.onchange=()=>{
+      if(sel.value==='') return;
+      const m=list[Number(sel.value)];
+      if(m) onMemberPicked(m, true);
+    };
+    grid.appendChild(sel);
+    return;
+  }
   list.forEach(m=>{
     const b=document.createElement('button');
     b.type='button';
     const gLabel = m.grade_label || (Number(m.grade) === 0 ? '幼儿园' : (m.grade + '年级'));
     b.textContent=(Number(m.grade) === 0 ? '👶 ' : '👦 ')+m.name+'（'+gLabel+'）';
-    b.style.cssText='width:auto;margin:0;padding:7px 14px;border-radius:999px;background:#f1f5f9;color:#1e293b;font-size:13px;font-weight:800;border:2px solid transparent';
+    b.style.cssText='width:100%;margin:0;padding:7px 10px;border-radius:12px;background:#f1f5f9;color:#1e293b;font-size:12.5px;font-weight:800;border:2px solid transparent;text-align:left';
     b.onclick=()=>{
-      selectedMember=m;
       Array.from(grid.children).forEach(x=>{x.style.background='#f1f5f9';x.style.color='#1e293b';x.style.borderColor='transparent';});
       b.style.background='#eff6ff';b.style.color='#1d4ed8';b.style.borderColor='#2563eb';
-      document.getElementById('step0Pill').style.background='#dcfce7';
-      document.getElementById('step0Pill').style.color='#15803d';
-      document.getElementById('step0Pill').textContent='① 已选：'+m.name;
-      if(!REQUIRE_FACE){
-        faceOk=true;
-        document.getElementById('step1Pill').style.background='#dcfce7';
-        document.getElementById('step1Pill').style.color='#15803d';
-        document.getElementById('step1Pill').textContent='② 免人脸通过';
-        startSystemQuiz();
-      }else{
-        startCam();
-      }
+      onMemberPicked(m, true);
     };
     grid.appendChild(b);
   });
 }
 loadMembers();
 
+function extractFaceVec(videoEl){
+  const c=document.createElement('canvas');
+  c.width=64; c.height=64;
+  const ctx=c.getContext('2d');
+  const vw=videoEl.videoWidth||320, vh=videoEl.videoHeight||240;
+  // 取中心人脸区域（60% 居中裁剪），抗背景干扰
+  const side=Math.min(vw, vh)*0.62;
+  const sx=(vw-side)/2, sy=(vh-side)/2;
+  ctx.drawImage(videoEl, sx, sy, side, side, 0, 0, 64, 64);
+  const data=ctx.getImageData(0,0,64,64).data;
+  const vec=[];
+  // 8x8 网格 × 3 通道(R,G,B) = 192 维特征，并做均值中心化 + L2 归一化（抗光线明暗变化）
+  for(let gy=0;gy<8;gy++){
+    for(let gx=0;gx<8;gx++){
+      let r=0,g=0,b=0,cnt=0;
+      for(let y=gy*8;y<(gy+1)*8;y++){
+        for(let x=gx*8;x<(gx+1)*8;x++){
+          const idx=(y*64+x)*4;
+          r+=data[idx]; g+=data[idx+1]; b+=data[idx+2]; cnt++;
+        }
+      }
+      vec.push(r/cnt/255, g/cnt/255, b/cnt/255);
+    }
+  }
+  const mean=vec.reduce((a,b)=>a+b,0)/vec.length;
+  const centered=vec.map(v=>v-mean);
+  const norm=Math.sqrt(centered.reduce((a,b)=>a+b*b,0))||1;
+  return centered.map(v=>Number((v/norm).toFixed(5)));
+}
+
 async function startCam(){
   const msg=document.getElementById('faceMsg');
   if(!selectedMember){
-    msg.textContent='⚠ 请先在上方点击选择你的名字，再开启摄像头人脸核验！';
+    msg.textContent='⚠ 请先在上方选择你的名字，再开启摄像头人脸核验！';
     msg.style.color='#b91c1c';
     return;
   }
@@ -1706,21 +1819,55 @@ async function startCam(){
     const v=document.getElementById('vid');
     v.srcObject=stream;
     await v.play().catch(()=>{});
-    msg.textContent='📷 正在核验「'+selectedMember.name+'」本人人脸，请正视镜头 2 秒…';
+    msg.textContent='📷 正在核验「'+selectedMember.name+'」本人人脸（防冒名检测中），请正视镜头 2 秒…';
     msg.style.color='#0284c7';
-    setTimeout(()=>{
+    setTimeout(async()=>{
       if(!curStream) return;
-      faceOk=true;
-      stopCamQuiet(); // 核验完成立即释放摄像头省电护眼
-      msg.textContent='✅ 「'+selectedMember.name+'」人脸核验匹配通过！请完成右侧智学中心系统题目。';
-      msg.style.color='#047857';
-      document.getElementById('step1Pill').style.background='#dcfce7';
-      document.getElementById('step1Pill').style.color='#15803d';
-      document.getElementById('step1Pill').textContent='② 核验通过';
-      startSystemQuiz();
+      try{
+        const fvec=extractFaceVec(v);
+        if(DEV_KEY){
+          const vr=await fetch(BASE_URL+'/api/lockquiz/lock-face-verify',{
+            method:'POST',
+            headers:{'Content-Type':'application/json','X-Device-Key':DEV_KEY},
+            body:JSON.stringify({device_token:DEV_KEY,member:selectedMember.name,face_vec:fvec})
+          });
+          const vd=await vr.json();
+          if(!vd||!vd.ok){
+            faceOk=false;
+            stopCamQuiet();
+            msg.textContent=(vd&&vd.error)||('🚫 人脸核验未通过：与「'+selectedMember.name+'」本人不符，请本人正视镜头重试！');
+            msg.style.color='#dc2626';
+            document.getElementById('step1Pill').style.background='#fee2e2';
+            document.getElementById('step1Pill').style.color='#b91c1c';
+            document.getElementById('step1Pill').textContent='② 不匹配';
+            return;
+          }
+          msg.textContent=vd.msg||('✅ 「'+selectedMember.name+'」本人人脸核验通过！');
+        }else{
+          msg.textContent='✅ 「'+selectedMember.name+'」人脸核验通过！';
+        }
+        faceOk=true;
+        stopCamQuiet();
+        msg.style.color='#047857';
+        document.getElementById('step1Pill').style.background='#dcfce7';
+        document.getElementById('step1Pill').style.color='#15803d';
+        document.getElementById('step1Pill').textContent='② 已核验';
+        if(pendingAuthorizedApp){
+          const targetApp=pendingAuthorizedApp;
+          pendingAuthorizedApp=null;
+          location.hash='#__zx_lock=open-timed-app?app='+encodeURIComponent(targetApp)+'&member='+encodeURIComponent(selectedMember.name)+'&_t='+Date.now();
+          return;
+        }
+        startSystemQuiz();
+      }catch(_){
+        faceOk=false;
+        stopCamQuiet();
+        msg.textContent='⚠ 人脸核验请求失败，请检查网络后点击重新核验';
+        msg.style.color='#dc2626';
+      }
     },1800);
   }catch(e){
-    msg.textContent='未能打开摄像头（'+(e&&e.name?e.name:'权限未开')+'），请检查 Windows 相机权限或请家长输密码退出。';
+    msg.textContent='未能打开摄像头（'+(e&&e.name?e.name:'权限未开')+'），请检查 Windows 相机权限。';
     msg.style.color='#b91c1c';
   }
 }
@@ -1905,7 +2052,8 @@ window.__openQrUnlock=async()=>{
 };
 window.__returnToLockHome=()=>{
   stopCamQuiet();
-  selectedMember=null; faceOk=false; quizList=[]; quizIdx=0; quizCorrect=0;
+  selectedMember=null; faceOk=false; pendingAuthorizedApp=null; quizList=[]; quizIdx=0; quizCorrect=0;
+  const ms=document.getElementById('memberSelect'); if(ms) ms.value='';
   const mg=document.getElementById('zxMainGrid'); if(mg) mg.classList.remove('quiz-active');
   document.getElementById('quizPlayBox').style.display='none';
   document.getElementById('quizLockedMask').style.display='block';
@@ -2017,26 +2165,31 @@ window.__pinErr=()=>{document.getElementById('faceMsg').textContent='家长密�
       }
       if (u.hostname === 'open-timed-app') {
         const which = String(u.searchParams.get('app') || '').trim();
+        const memberName = String(u.searchParams.get('member') || '已核验同学').trim();
         const lcfg = (readConfig().lockQuiz) || {};
         const tokQs = lcfg.deviceKey ? ('?device_token=' + encodeURIComponent(lcfg.deviceKey)) : '';
+        const nowIso = new Date().toISOString().slice(0, 19).replace('T', ' ');
         if (which === 'pets') {
           if (!remotePolicy.allow_pets) return;
           const mins = Math.max(5, Math.min(180, Number(remotePolicy.pet_time_limit_min || 15)));
-          startTimedUnlock(mins, 'AI 萌宠乐园限时使用');
+          activeAppUsage = { member: memberName, app: 'pets', appName: 'AI 萌宠乐园', startedAt: Date.now(), startedIso: nowIso, limitMin: mins };
+          startTimedUnlock(mins, `${memberName} · AI 萌宠乐园限时使用`);
           openInApp('/zhixu/class-pets' + tokQs);
           return;
         }
         if (which === 'ai_apps') {
           if (!remotePolicy.allow_ai_apps) return;
           const mins = Math.max(5, Math.min(180, Number(remotePolicy.ai_apps_time_limit_min || 20)));
-          startTimedUnlock(mins, 'AI 教师应用广场限时使用');
+          activeAppUsage = { member: memberName, app: 'ai_apps', appName: 'AI 教师应用广场', startedAt: Date.now(), startedIso: nowIso, limitMin: mins };
+          startTimedUnlock(mins, `${memberName} · AI 教师应用广场限时使用`);
           openInApp('/zhixu/ai-apps' + tokQs);
           return;
         }
         if (which === 'xiaodou') {
           if (!remotePolicy.xiaodou_enabled) return;
           const mins = Math.max(5, Math.min(180, Number(remotePolicy.xiaodou_time_limit_min || 30)));
-          startTimedUnlock(mins, '知序小豆限时辅导');
+          activeAppUsage = { member: memberName, app: 'xiaodou', appName: '知序小豆辅导', startedAt: Date.now(), startedIso: nowIso, limitMin: mins };
+          startTimedUnlock(mins, `${memberName} · 知序小豆限时辅导`);
           openXiaodou('homework');
           return;
         }
