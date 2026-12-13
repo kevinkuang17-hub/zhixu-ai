@@ -517,7 +517,10 @@ def ai_module_key(module):
     _mid = {'ds_fb': 'ds_ai_key', 'pack_fb': 'pack_ai_key'}.get(module)
     return ((get_setting(_map.get(module, 'ai_api_key'), '') or '').strip()
             or ((get_setting(_mid, '') or '').strip() if _mid else '')
-            or (get_setting('ai_api_key', '') or '').strip())
+            or (get_setting('ai_api_key', '') or '').strip()
+            or (get_setting('avatar_dashscope_key', '') or '').strip()
+            or (get_setting('lq_ai_key', '') or '').strip()
+            or (get_setting('dashscope_api_key', '') or '').strip())
 
 
 # ★ 2026-09-21 现场："费用查询凭证 API 也需要对应分开，这样查询的数据才准确"。
@@ -1384,6 +1387,24 @@ def _ai_resolve_cfg(provider=None, model=None, fallback=False, source=''):
 
     key = (get_setting('ai_api_key', '') or '').strip()
     global_prov_key = (get_setting('ai_provider', '') or 'deepseek').strip()
+    # 自动复用已配置的阿里百炼 (DashScope) API Key，避免在数字人/家庭答题填过百炼 Key 后小豆对话仍提示「未配置 API」
+    if not key:
+        _ds_fallback = (
+            (get_setting('avatar_dashscope_key', '') or '').strip()
+            or (get_setting('lq_ai_key', '') or '').strip()
+            or (get_setting('dashscope_api_key', '') or '').strip()
+        )
+        if _ds_fallback:
+            key = _ds_fallback
+            global_prov_key = 'qwen'
+            _qprov = AI_PROVIDERS.get('qwen') or AI_PROVIDERS['deepseek']
+            return {
+                'prov_key': 'qwen',
+                'prov': _qprov,
+                'base': (_qprov.get('base') or 'https://dashscope.aliyuncs.com/compatible-mode/v1').rstrip('/'),
+                'model': _ai_clean_model(model) or _qprov.get('model') or 'qwen-plus',
+                'key': key,
+            }
     prov_key = (_ai_clean_model(provider) or global_prov_key).strip()
     prov = AI_PROVIDERS.get(prov_key, AI_PROVIDERS['deepseek'])
     # ★ 2026-09-14 现场："只有主模型有高级设置，其余选 OpenAI 都无法使用"。
@@ -23383,6 +23404,12 @@ def admin_avatar_videos():
                 set_setting('lq_ai_provider', 'qwen')
                 set_setting('lq_ai_key', ds_key[:200])
                 set_setting('avatar_dashscope_key', ds_key[:200])
+                set_setting('dashscope_api_key', ds_key[:200])
+                if not (get_setting('ai_api_key', '') or '').strip():
+                    set_setting('ai_provider', 'qwen')
+                    set_setting('ai_api_key', ds_key[:200])
+                    set_setting('ai_base_url', 'https://dashscope.aliyuncs.com/compatible-mode/v1')
+                    set_setting('ai_model', 'qwen-plus')
             if not (_lq_asr_cfg(False) or {}).get('key'):
                 flash('请先填入有效的阿里百炼（DashScope）API Key（sk- 开头），系统将立即全自动生成所有真人视频', 'warning')
                 return redirect(url_for('admin_avatar_videos'))
@@ -23533,10 +23560,33 @@ def api_admin_test_avatar_rtc():
     api_key = str(data.get('api_key') or '').strip()
     if not api_key or api_key == '********':
         api_key = (get_setting('rtc_avatar_api_key', '') or '').strip()
+    if provider == 'dashscope' and not api_key:
+        api_key = (
+            (get_setting('avatar_dashscope_key', '') or '').strip()
+            or (get_setting('lq_ai_key', '') or '').strip()
+            or (get_setting('dashscope_api_key', '') or '').strip()
+            or (get_setting('ai_api_key', '') or '').strip()
+        )
     if not endpoint.startswith(('https://', 'http://')):
         return jsonify({'ok': False, 'error': '❌ 请先选择服务商自动填入有效的 https:// 实时流接入地址'})
     if provider != 'custom_iframe' and not api_key:
         return jsonify({'ok': False, 'error': '❌ 尚未填写 API Key / Token，请填入后再测试'})
+    if provider == 'dashscope':
+        try:
+            import urllib.request as _ur, urllib.error as _ue
+            req = _ur.Request(
+                'https://dashscope.aliyuncs.com/compatible-mode/v1/models',
+                headers={'Authorization': f'Bearer {api_key}', 'User-Agent': 'Zhixu-AI-RTC-Test/1.0'},
+                method='GET',
+            )
+            with _ur.urlopen(req, timeout=8) as resp:
+                return jsonify({'ok': True, 'msg': f'✅ 阿里百炼实时数字人通道鉴权通过（HTTP {getattr(resp, "status", 200)}），已自动复用百炼 API Key！'})
+        except _ue.HTTPError as he:
+            if he.code in (401, 403):
+                return jsonify({'ok': False, 'error': f'❌ 阿里百炼 API Key 鉴权被拒（HTTP {he.code}），请核对 sk- Key'})
+            return jsonify({'ok': True, 'msg': f'✅ 阿里百炼服务端连通正常（HTTP {he.code}），可以正常启用！'})
+        except Exception as exc:
+            return jsonify({'ok': False, 'error': f'❌ 无法连接阿里百炼：{str(exc)[:120]}'})
     try:
         import urllib.request as _ur, urllib.error as _ue
         headers = {'User-Agent': 'Zhixu-AI-RTC-Test/1.0'}

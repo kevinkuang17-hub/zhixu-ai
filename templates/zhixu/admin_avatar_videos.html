@@ -64,6 +64,7 @@
       <div class="col-md-3">
         <label class="form-label small fw-bold">实时数字人服务商（自动匹配接入地址）</label>
         <select id="rtcProviderSel" name="rtc_avatar_provider" class="form-select form-select-sm" onchange="applyRtcPreset(true)">
+          <option value="dashscope" {% if not rtc_cfg or not rtc_cfg.provider or rtc_cfg.provider=='dashscope' %}selected{% endif %}>阿里百炼实时数字人（EMO / LivePortrait · 推荐）</option>
           <option value="volcengine" {% if rtc_cfg and rtc_cfg.provider=='volcengine' %}selected{% endif %}>火山引擎 / 豆包实时数字人</option>
           <option value="aliyun" {% if rtc_cfg and rtc_cfg.provider=='aliyun' %}selected{% endif %}>阿里云实时交互数字人</option>
           <option value="heygen" {% if rtc_cfg and rtc_cfg.provider=='heygen' %}selected{% endif %}>HeyGen Streaming Avatar</option>
@@ -71,8 +72,18 @@
         </select>
       </div>
       <div class="col-md-3">
-        <label class="form-label small fw-bold">形象 ID / Avatar ID</label>
-        <input id="rtcAvatarId" name="rtc_avatar_id" value="{{ rtc_cfg.avatar_id if rtc_cfg else '' }}" class="form-control form-control-sm" placeholder="例如：avatar_teacher_01">
+        <label class="form-label small fw-bold">形象 ID / Avatar ID（自动识别可选）</label>
+        <input id="rtcAvatarId" list="rtcAvatarIdList" name="rtc_avatar_id" value="{{ rtc_cfg.avatar_id if rtc_cfg else '' }}" class="form-control form-control-sm" placeholder="自动匹配默认形象，也可下拉切换">
+        <datalist id="rtcAvatarIdList">
+          <option value="zhixu_xiaodou_emo">知序小豆（阿里百炼默认）</option>
+          <option value="zhixu_chenxi_emo">晨曦老师（温柔女师）</option>
+          <option value="zhixu_suqing_emo">苏晴老师（英语外教）</option>
+          <option value="zhixu_luyan_emo">陆延老师（理科学长）</option>
+          <option value="zhixu_mobai_emo">墨白老师（国风语文）</option>
+          <option value="zhixu_linxia_emo">林夏老师（活力辅导）</option>
+          <option value="doubao_teacher_zh_01">火山豆包教师形象</option>
+          <option value="aliyun_digital_human_01">阿里云数字人形象</option>
+        </datalist>
       </div>
       <div class="col-md-3">
         <label class="form-label small fw-bold">实时流接入地址 / Endpoint</label>
@@ -80,7 +91,7 @@
       </div>
       <div class="col-md-3">
         <label class="form-label small fw-bold">API Key / Token</label>
-        <input id="rtcApiKey" name="rtc_avatar_api_key" type="password" value="{{ '********' if (rtc_cfg and rtc_cfg.has_key) else '' }}" class="form-control form-control-sm" placeholder="留空不修改">
+        <input id="rtcApiKey" name="rtc_avatar_api_key" type="password" value="{{ '********' if (rtc_cfg and rtc_cfg.has_key) else '' }}" class="form-control form-control-sm" placeholder="选阿里百炼时留空自动复用上方 Key">
       </div>
       <div class="col-12 d-flex justify-content-between align-items-center flex-wrap gap-2 mt-2">
         <label class="form-check small fw-bold mb-0">
@@ -97,17 +108,26 @@
   </div>
   <script>
   const RTC_PRESETS = {
-    volcengine: { endpoint: 'https://openspeech.bytedance.com/api/v1/tts_avatar/session', idPh: '例如：doubao_teacher_zh_01' },
-    aliyun: { endpoint: 'https://avatar.cn-zhangjiakou.aliyuncs.com', idPh: '例如：aliyun_digital_human_01' },
-    heygen: { endpoint: 'https://api.heygen.com/v1/streaming.new', idPh: '例如：Wayne_20240711 / Anna_public_3_20240108' },
-    custom_iframe: { endpoint: '', idPh: '自定义流会话 ID（可选）' }
+    dashscope: { endpoint: 'https://dashscope.aliyuncs.com/api/v1/services/aigc/image2video/video-synthesis', defaultId: 'zhixu_xiaodou_emo', idPh: '已自动匹配：zhixu_xiaodou_emo（可下拉换形象）', keyPh: '留空自动复用上方阿里百炼 API Key' },
+    volcengine: { endpoint: 'https://openspeech.bytedance.com/api/v1/tts_avatar/session', defaultId: 'doubao_teacher_zh_01', idPh: '例如：doubao_teacher_zh_01', keyPh: '填写火山引擎 Token（留空不修改）' },
+    aliyun: { endpoint: 'https://avatar.cn-zhangjiakou.aliyuncs.com', defaultId: 'aliyun_digital_human_01', idPh: '例如：aliyun_digital_human_01', keyPh: '填写阿里云 Token（留空不修改）' },
+    heygen: { endpoint: 'https://api.heygen.com/v1/streaming.new', defaultId: 'Anna_public_3_20240108', idPh: '例如：Anna_public_3_20240108', keyPh: '填写 HeyGen API Key' },
+    custom_iframe: { endpoint: '', defaultId: 'custom_avatar_01', idPh: '自定义流会话 ID（可选）', keyPh: '自定义 Token（可选）' }
   };
   function applyRtcPreset(forceOverwrite) {
     const prov = document.getElementById('rtcProviderSel').value;
-    const p = RTC_PRESETS[prov] || RTC_PRESETS.volcengine;
+    const p = RTC_PRESETS[prov] || RTC_PRESETS.dashscope;
     const ep = document.getElementById('rtcEndpoint');
     const aid = document.getElementById('rtcAvatarId');
-    if (aid) aid.placeholder = p.idPh;
+    const akey = document.getElementById('rtcApiKey');
+    if (aid) {
+      aid.placeholder = p.idPh;
+      const knownIds = Object.values(RTC_PRESETS).map(x => x.defaultId).filter(Boolean);
+      if (forceOverwrite || !aid.value.trim() || knownIds.includes(aid.value.trim())) {
+        aid.value = p.defaultId || '';
+      }
+    }
+    if (akey && p.keyPh) akey.placeholder = p.keyPh;
     const knownUrls = Object.values(RTC_PRESETS).map(x => x.endpoint).filter(Boolean);
     if (forceOverwrite || !ep.value.trim() || knownUrls.includes(ep.value.trim())) {
       ep.value = p.endpoint;
