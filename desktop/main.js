@@ -1157,34 +1157,94 @@ function triggerManualUpdateCheck() {
 
 let directInstallerPath = '';
 let autoInstallTimer = null;
+let idleUpdateWaitTimer = null;
 let directFallbackBusy = false;
+let isInstallingUpdate = false;
 
 function cancelAutoInstallCountdown() {
   if (autoInstallTimer) {
     clearInterval(autoInstallTimer);
     autoInstallTimer = null;
   }
+  if (idleUpdateWaitTimer) {
+    clearInterval(idleUpdateWaitTimer);
+    idleUpdateWaitTimer = null;
+  }
+}
+
+function launchUpdateProtectionShield(targetVer, installerPath) {
+  if (process.platform !== 'win32') return;
+  try {
+    const exePath = process.execPath.replace(/'/g, "''");
+    const instEsc = String(installerPath || '').replace(/'/g, "''");
+    const verEsc = String(targetVer || '').replace(/[^0-9a-zA-Z._-]/g, '');
+    const oldPid = process.pid;
+    const ps = [
+      'Add-Type -AssemblyName System.Windows.Forms,System.Drawing;',
+      'Add-Type -TypeDefinition \'using System; using System.Runtime.InteropServices; public class ZxUpdSh { [DllImport("user32.dll")] public static extern IntPtr FindWindow(string c, string n); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd); [DllImport("user32.dll")] public static extern bool EnableWindow(IntPtr h, bool en); }\';',
+      `$oldPid=${oldPid}; $exe='${exePath}'; $inst='${instEsc}'; $ver='${verEsc}';`,
+      '$f = New-Object System.Windows.Forms.Form;',
+      '$f.FormBorderStyle = "None"; $f.WindowState = "Maximized"; $f.TopMost = $true; $f.ShowInTaskbar = $false; $f.ControlBox = $false;',
+      '$f.BackColor = [System.Drawing.Color]::FromArgb(15, 23, 42);',
+      '$f.Add_FormClosing({ param($s,$e) if (-not $script:allowClose) { $e.Cancel = $true } });',
+      '$lbl = New-Object System.Windows.Forms.Label;',
+      '$lbl.Dock = "Fill"; $lbl.TextAlign = "MiddleCenter"; $lbl.ForeColor = [System.Drawing.Color]::White;',
+      '$lbl.Font = New-Object System.Drawing.Font("Microsoft YaHei", 22, [System.Drawing.FontStyle]::Bold);',
+      '$lbl.Text = "知序 AI 正在安全升级中 " + $(if($ver){"V"+$ver}else{""}) + "`r`n`r`n系统更新保护屏守护中，禁止操作其他程序`r`n升级完成后将自动恢复，请稍候…";',
+      '$f.Controls.Add($lbl);',
+      '$script:allowClose = $false; $script:instStarted = $false; $script:startTs = Get-Date;',
+      '$tm = New-Object System.Windows.Forms.Timer; $tm.Interval = 500;',
+      '$tm.Add_Tick({',
+      '  $f.TopMost = $true; $f.Activate();',
+      '  Stop-Process -Name Taskmgr -Force -ErrorAction SilentlyContinue;',
+      '  $h1=[ZxUpdSh]::FindWindow("Shell_TrayWnd",$null); if($h1 -ne [IntPtr]::Zero){[ZxUpdSh]::EnableWindow($h1,$false)|Out-Null;[ZxUpdSh]::ShowWindow($h1,0)|Out-Null};',
+      '  $elapsed = ((Get-Date) - $script:startTs).TotalSeconds;',
+      '  if ($inst -and (-not $script:instStarted) -and (Test-Path $inst)) {',
+      '    $oldAlive = Get-Process -Id $oldPid -ErrorAction SilentlyContinue;',
+      '    if (-not $oldAlive -or $elapsed -gt 2) {',
+      '      $script:instStarted = $true;',
+      '      $p = Start-Process -FilePath $inst -ArgumentList "/S" -PassThru;',
+      '      $script:instProc = $p;',
+      '    }',
+      '  }',
+      '  if ($script:instProc -and $script:instProc.HasExited -and (-not $script:restarted)) {',
+      '    $script:restarted = $true;',
+      '    if (Test-Path $exe) { Start-Process -FilePath $exe }',
+      '  }',
+      '  $newApp = Get-Process | Where-Object { $_.Path -eq $exe -and $_.Id -ne $oldPid } | Select-Object -First 1;',
+      '  if (($newApp -and $elapsed -gt 4) -or $elapsed -gt 75) {',
+      '    $script:allowClose = $true; $tm.Stop(); $f.Close();',
+      '  }',
+      '});',
+      '$tm.Start(); [System.Windows.Forms.Application]::Run($f);'
+    ].join('\n');
+    const shield = spawn('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-STA', '-Command', ps], {
+      detached: true, stdio: 'ignore', windowsHide: true
+    });
+    shield.unref();
+  } catch (_) {}
 }
 
 function executePendingUpdateInstall() {
   cancelAutoInstallCountdown();
+  isInstallingUpdate = true;
   appIsQuitting = true;
-  setLockGuardianState(false);
+  const targetVer = (inPageUpdState && inPageUpdState.ver) || '';
+  const hasDirect = Boolean(directInstallerPath && fs.existsSync(directInstallerPath));
+  // 退出旧版程序前先拉起独立系统级全屏「更新保护屏」，全程隐藏任务栏禁止孩子玩电脑，更新完自动恢复！
+  launchUpdateProtectionShield(targetVer, hasDirect ? directInstallerPath : '');
+  // 仅停止旧版看门狗文件，不恢复任务栏（由保护屏无缝接管）
+  lockActive = false;
+  try { fs.unlinkSync(lockStatePath()); } catch (_) {}
   if (lockWin && !lockWin.isDestroyed()) { try { lockWin.destroy(); } catch (_) {} lockWin = null; }
   if (remoteLockWin && !remoteLockWin.isDestroyed()) { try { remoteLockWin.destroy(); } catch (_) {} remoteLockWin = null; }
   if (tray) { try { tray.destroy(); } catch (_) {} tray = null; }
-  if (directInstallerPath && fs.existsSync(directInstallerPath)) {
-    try {
-      const child = spawn(directInstallerPath, ['/S'], { detached: true, stdio: 'ignore' });
-      child.unref();
-      setTimeout(() => app.exit(0), 500);
-      return;
-    } catch (e) {
-      console.error('[Zhixu AI updater] direct silent install failed', e);
-    }
+  if (hasDirect) {
+    setTimeout(() => app.exit(0), 600);
+    return;
   }
   try {
-    autoUpdater.quitAndInstall(true, true);
+    setTimeout(() => { autoUpdater.quitAndInstall(true, true); }, 500);
   } catch (e) {
     console.error('[Zhixu AI updater] quitAndInstall failed', e);
   }
@@ -1192,14 +1252,39 @@ function executePendingUpdateInstall() {
 
 function startAutoInstallCountdown(ver, notes) {
   cancelAutoInstallCountdown();
+  // 若非手动点更新，必须等待电脑空闲无人使用（连续 90 秒无操作且不在微信/网课沙盒中）才自动静默更新
+  const isBusyNow = () => {
+    try {
+      const idleSec = (powerMonitor && typeof powerMonitor.getSystemIdleTime === 'function') ? powerMonitor.getSystemIdleTime() : 0;
+      return wechatSandboxActive || idleSec < 90;
+    } catch (_) { return false; }
+  };
+  if (!manualUpdateCheck && isBusyNow()) {
+    inPageUpdState = {
+      phase: 'ready', ver, pct: 100, notes: notes || [],
+      title: '⏳ 新版本已下载就绪（空闲时自动更新）',
+      desc: `知序 AI V${ver} 已在后台准备就绪，将在电脑无人使用时自动开启更新保护屏完成升级，不打断当前使用。`,
+      leftMeta: '100% · 等待空闲',
+      rightMeta: '不打断使用'
+    };
+    pushInPageUpdateOverlay();
+    idleUpdateWaitTimer = setInterval(() => {
+      if (!isBusyNow()) {
+        clearInterval(idleUpdateWaitTimer);
+        idleUpdateWaitTimer = null;
+        startAutoInstallCountdown(ver, notes);
+      }
+    }, 15000);
+    return;
+  }
   let sec = 5;
   const push = () => {
     inPageUpdState = {
       phase: 'ready', ver, pct: 100, notes: notes || [],
-      title: '✅ 新版本已同步就绪！',
-      desc: `知序 AI V${ver} 已自动下载完成，${sec} 秒后自动静默升级并重启…`,
-      leftMeta: '100% · 自动升级中',
-      rightMeta: `${sec}s 后重启`
+      title: '🛡 即将开启更新保护屏升级',
+      desc: `知序 AI V${ver} 将在 ${sec} 秒后开启全屏保护屏静默升级，升级完成自动恢复…`,
+      leftMeta: '100% · 保护屏升级',
+      rightMeta: `${sec}s 后升级`
     };
     pushInPageUpdateOverlay();
   };
@@ -3550,9 +3635,9 @@ app.whenReady().then(async () => {
   });
 });
 app.on('will-quit', () => {
-  setWindowsTaskbarHidden(false);
+  if (!isInstallingUpdate) setWindowsTaskbarHidden(false);
 });
 app.on('window-all-closed', () => {
-  setWindowsTaskbarHidden(false);
+  if (!isInstallingUpdate) setWindowsTaskbarHidden(false);
   if (process.platform !== 'darwin') app.quit();
 });
