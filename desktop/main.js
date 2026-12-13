@@ -571,7 +571,7 @@ function adjustSystemVolume(action) {
 function grantMediaPermissions(ses) {
   if (!ses || ses._zhixuMediaGranted) return;
   ses._zhixuMediaGranted = true;
-  const allowed = new Set(['media', 'audioCapture', 'videoCapture', 'fullscreen', 'notifications', 'mediaKeySystem']);
+  const allowed = new Set(['media', 'audioCapture', 'videoCapture', 'microphone', 'camera', 'speaker-selection', 'fullscreen', 'notifications', 'mediaKeySystem']);
   try {
     ses.setPermissionRequestHandler((_wc, permission, callback) => {
       callback(allowed.has(permission));
@@ -579,6 +579,9 @@ function grantMediaPermissions(ses) {
     ses.setPermissionCheckHandler((_wc, permission) => {
       return allowed.has(permission);
     });
+    if (typeof ses.setDevicePermissionHandler === 'function') {
+      ses.setDevicePermissionHandler(() => true);
+    }
   } catch (_) {}
 }
 
@@ -587,6 +590,11 @@ function hashPin(pin) {
 }
 
 app.setName(PRODUCT_NAME);
+// 允许无手势自动播放语音/听写/音效，并放行麦克风与多摄像头采集
+try {
+  app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+  app.commandLine.appendSwitch('enable-speech-dispatcher');
+} catch (_) {}
 if (process.platform === 'win32') app.setAppUserModelId('cc.zhixu.ai');
 try {
   if (!app.isDefaultProtocolClient('zhixuai')) {
@@ -639,6 +647,11 @@ async function syncBrandFromServer(baseUrl) {
     if (!nextName || nextName === PRODUCT_NAME) return;
     PRODUCT_NAME = nextName;
     app.setName(PRODUCT_NAME);
+// 允许无手势自动播放语音/听写/音效，并放行麦克风与多摄像头采集
+try {
+  app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+  app.commandLine.appendSwitch('enable-speech-dispatcher');
+} catch (_) {}
     if (win && !win.isDestroyed()) win.setTitle(`${PRODUCT_NAME} · V${PRODUCT_VERSION}`);
     // Keep the stable app ID so changing the visible brand does not break in-place upgrades.
     if (process.platform === 'win32') app.setAppUserModelId('cc.zhixu.ai');
@@ -1848,7 +1861,11 @@ ${reasonSafe ? `<div style="background:#fef2f2;border-bottom:1.5px solid #fca5a5
       <div id="memberGrid" style="display:flex;flex-wrap:wrap;gap:5px"></div>
     </div>
     <div style="margin-top:auto">
-      <div style="font-size:11.5px;font-weight:800;color:#334155;margin-bottom:4px">📷 角落人脸核验</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;margin-bottom:4px">
+        <span style="font-size:11.5px;font-weight:800;color:#334155">📷 角落人脸核验</span>
+        <button type="button" onclick="window.__cycleCamera()" title="切换摄像头" style="width:auto;margin:0;padding:2px 7px;border-radius:999px;background:#eff6ff;color:#1d4ed8;font-size:10.5px;font-weight:800">🔄 换镜头</button>
+      </div>
+      <select id="camDeviceSel" onchange="window.__onCamDeviceChange()" style="display:none;width:100%;margin-bottom:5px;padding:4px 6px;border-radius:8px;border:1px solid #cbd5e1;font-size:11px;font-weight:700;background:#fff;color:#1e293b"></select>
       <video id="vid" class="cam" autoplay playsinline muted></video>
       <div id="faceMsg" style="font-size:11px;color:#64748b;margin-bottom:6px;line-height:1.45;min-height:28px">先选名字再核验（5分钟无操作自动熄屏）</div>
       <button class="b-orange" id="btnFace" style="padding:8px 10px;font-size:12.5px;margin-top:4px">📷 开始人脸核验</button>
@@ -2454,6 +2471,47 @@ function extractFaceVec(videoEl){
   return centered.map(v=>Number((v/norm).toFixed(5)));
 }
 
+const ZX_CAM_PREF_KEY = 'zhixu_preferred_cam_id_v1';
+let zxCamDevices = [];
+async function refreshCameraList(){
+  try{
+    if(!navigator.mediaDevices||!navigator.mediaDevices.enumerateDevices) return;
+    const devs=await navigator.mediaDevices.enumerateDevices();
+    zxCamDevices=devs.filter(d=>d.kind==='videoinput');
+    const sel=document.getElementById('camDeviceSel');
+    if(!sel) return;
+    if(zxCamDevices.length > 1){
+      const saved=localStorage.getItem(ZX_CAM_PREF_KEY)||'';
+      sel.style.display='block';
+      sel.innerHTML=zxCamDevices.map((d,i)=>'<option value="'+String(d.deviceId||'').replace(/"/g,'&quot;')+'"'+(d.deviceId===saved?' selected':'')+'>📷 '+(d.label||('摄像头 '+(i+1))).slice(0,22)+'</option>').join('');
+    }else{
+      sel.style.display='none';
+    }
+  }catch(_){}
+}
+window.__onCamDeviceChange=()=>{
+  const sel=document.getElementById('camDeviceSel');
+  if(!sel) return;
+  try{ localStorage.setItem(ZX_CAM_PREF_KEY, sel.value || ''); }catch(_){}
+  if(selectedMember) startCam();
+};
+window.__cycleCamera=async()=>{
+  await refreshCameraList();
+  if(zxCamDevices.length <= 1){
+    const msg=document.getElementById('faceMsg');
+    if(msg){ msg.textContent='📷 当前电脑仅检测到 1 个摄像头；插上 USB 外接摄像头后可点此自由切换！'; msg.style.color='#0284c7'; }
+    return;
+  }
+  const saved=localStorage.getItem(ZX_CAM_PREF_KEY)||'';
+  const curIdx=Math.max(0, zxCamDevices.findIndex(d=>d.deviceId===saved));
+  const nextDev=zxCamDevices[(curIdx + 1) % zxCamDevices.length];
+  try{ localStorage.setItem(ZX_CAM_PREF_KEY, nextDev.deviceId || ''); }catch(_){}
+  const sel=document.getElementById('camDeviceSel');
+  if(sel) sel.value=nextDev.deviceId||'';
+  if(selectedMember) startCam();
+};
+setTimeout(refreshCameraList, 600);
+
 async function startCam(){
   const msg=document.getElementById('faceMsg');
   if(!selectedMember){
@@ -2464,7 +2522,19 @@ async function startCam(){
   try{
     stopCamQuiet();
     if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia) throw new Error('无摄像头接口');
-    const stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640},height:{ideal:480},facingMode:'user'},audio:false});
+    const prefCamId=(localStorage.getItem(ZX_CAM_PREF_KEY)||'').trim();
+    let stream=null;
+    if(prefCamId){
+      try{
+        stream=await navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:prefCamId},width:{ideal:640},height:{ideal:480}},audio:false});
+      }catch(_){
+        try{ localStorage.removeItem(ZX_CAM_PREF_KEY); }catch(__){}
+      }
+    }
+    if(!stream){
+      stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640},height:{ideal:480},facingMode:'user'},audio:false});
+    }
+    refreshCameraList();
     curStream=stream;
     const v=document.getElementById('vid');
     v.srcObject=stream;
