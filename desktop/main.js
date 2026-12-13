@@ -1372,9 +1372,11 @@ html,body{margin:0;height:100vh;width:100vw;overflow:hidden;overscroll-behavior:
 .tbtn{border:1px solid rgba(148,163,184,.32);background:rgba(255,255,255,.1);color:#fff;border-radius:12px;padding:7px 14px;font-size:13px;font-weight:700;cursor:pointer;width:auto;margin:0}
 .tbtn:hover,.tbtn:active{background:#2563eb;border-color:#60a5fa}
 .clock{font-size:22px;font-weight:900;color:#38bdf8;font-variant-numeric:tabular-nums;margin-left:8px}
-.main{flex:1;min-height:0;display:grid;grid-template-columns:360px 1fr;gap:20px;padding:18px 26px 22px;max-width:1480px;width:100%;margin:0 auto}
-.card{background:rgba(255,253,248,.98);border:1px solid rgba(255,255,255,.35);border-radius:24px;padding:18px 20px;display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(0,0,0,.28);min-height:0;overflow:hidden}
-.cam{width:100%;height:198px;border-radius:18px;background:#020617;object-fit:cover;margin-bottom:8px;transform:scaleX(-1);border:2px solid #cbd5e1}
+.main{flex:1;min-height:0;display:grid;grid-template-columns:238px 1fr;gap:16px;padding:14px 20px 18px;max-width:100%;width:100%;margin:0 auto;transition:grid-template-columns .22s ease}
+.main.quiz-active{grid-template-columns:192px 1fr}
+.card{background:rgba(255,253,248,.98);border:1px solid rgba(255,255,255,.35);border-radius:22px;padding:14px 16px;display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(0,0,0,.28);min-height:0;overflow:hidden}
+.cam{width:100%;height:124px;border-radius:14px;background:#020617;object-fit:cover;margin-bottom:6px;transform:scaleX(-1);border:2px solid #cbd5e1;transition:height .22s ease}
+.main.quiz-active .cam{height:92px}
 button{border:0;border-radius:14px;padding:11px 16px;font-weight:800;cursor:pointer;font-size:14px;width:100%;margin-top:8px;transition:transform .12s ease}
 button:active{transform:scale(.98)}
 .b-green{background:linear-gradient(135deg,#059669,#10b981);color:#fff}.b-orange{background:linear-gradient(135deg,#f97316,#ea580c);color:#fff}.b-gray{background:#f1f5f9;color:#334155}
@@ -1387,7 +1389,6 @@ button:active{transform:scale(.98)}
   <div id="zxStealthBrand" style="cursor:default"><strong>🐾 知序 AI 电脑学习助手 · 专注打卡锁屏</strong><div style="font-size:12px;color:#94a3b8">防误关 & 任务栏锁定守护已开启 · 选名字 → 人脸核验 → 智学中心五科自动出题通关解锁</div></div>
   <div class="tools">
     <button class="tbtn" id="btnEyeToggle" onclick="window.__toggleEyeShield()" style="background:rgba(16,185,129,.28);border-color:#34d399">${eyeShieldOn ? '👁 护眼已开' : '👁 护眼已关'}</button>
-    <button class="tbtn" onclick="window.__openQrUnlock()">📱 家长扫码解锁</button>
     <button class="tbtn" onclick="window.__toggleVkb()">⌨ 软键盘</button>
     <button class="tbtn" onclick="location.hash='#__zx_lock=vol-down&_t='+Date.now()">🔉 音量-</button>
     <button class="tbtn" onclick="location.hash='#__zx_lock=vol-up&_t='+Date.now()">🔊 音量+</button>
@@ -1397,37 +1398,34 @@ button:active{transform:scale(.98)}
 </div>
 <div id="zxLockEyeOverlay" style="position:fixed;inset:0;z-index:9990;pointer-events:none;background:rgba(255,204,102,0.13);mix-blend-mode:multiply;display:${eyeShieldOn ? 'block' : 'none'}"></div>
 ${reasonSafe ? `<div style="background:#fef2f2;border-bottom:1.5px solid #fca5a5;color:#b91c1c;padding:9px 24px;font-size:13.5px;font-weight:800;text-align:center">🚨 实时防沉迷监控拦截：${reasonSafe}（已自动暂停视频并锁定电脑！）</div>` : ''}
-<div class="main">
-  <div class="card">
-    <div style="display:flex;gap:5px;margin-bottom:10px">
-      <span id="step0Pill" style="flex:1;text-align:center;padding:5px 6px;border-radius:999px;font-size:11.5px;font-weight:800;background:#dbeafe;color:#1d4ed8">① 选名字</span>
-      <span id="step1Pill" style="flex:1;text-align:center;padding:5px 6px;border-radius:999px;font-size:11.5px;font-weight:800;background:#fef3c7;color:#b45309">② 人脸核验</span>
-      <span id="step2Pill" style="flex:1;text-align:center;padding:5px 6px;border-radius:999px;font-size:11.5px;font-weight:800;background:#f1f5f9;color:#64748b">③ 系统答题</span>
+<div class="main" id="zxMainGrid">
+  <div class="card" style="padding:12px">
+    <div style="display:flex;gap:4px;margin-bottom:8px">
+      <span id="step0Pill" style="flex:1;text-align:center;padding:4px 4px;border-radius:999px;font-size:11px;font-weight:800;background:#dbeafe;color:#1d4ed8">① 选名</span>
+      <span id="step1Pill" style="flex:1;text-align:center;padding:4px 4px;border-radius:999px;font-size:11px;font-weight:800;background:#fef3c7;color:#b45309">② 核验</span>
+      <span id="step2Pill" style="flex:1;text-align:center;padding:4px 4px;border-radius:999px;font-size:11px;font-weight:800;background:#f1f5f9;color:#64748b">③ 答题</span>
     </div>
-    <div style="margin-bottom:10px">
-      <div style="font-size:12.5px;font-weight:800;color:#1e293b;margin-bottom:6px">👤 第 1 步：请先选择你的名字（匹配本人信息）</div>
-      <div id="memberGrid" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+    <div style="margin-bottom:8px">
+      <div style="font-size:11.5px;font-weight:800;color:#1e293b;margin-bottom:5px">👤 选择同学</div>
+      <div id="memberGrid" style="display:flex;flex-wrap:wrap;gap:5px"></div>
     </div>
-    <h3 style="margin:4px 0 6px;font-size:15px">📷 第 2 步：本人摄像头人脸核验</h3>
-    <video id="vid" class="cam" autoplay playsinline muted></video>
-    <div id="faceMsg" style="font-size:12.5px;color:#64748b;margin-bottom:6px;min-height:34px">请先在上方点击选择自己的名字，再进行摄像头人脸匹配（5 分钟无操作自动关闭摄像头并熄屏）。</div>
-    <button class="b-orange" id="btnFace">📷 开始人脸核验并匹配本人</button>
-    <div class="redeem-grid">
-      <button class="b-gray" id="btnRedeem" style="margin:0;padding:9px 8px;font-size:12.5px;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe">🪙 10分换20分钟</button>
-      <button class="b-gray" id="btnRedeem40" style="margin:0;padding:9px 8px;font-size:12.5px;background:#f5f3ff;color:#6d28d9;border:1px solid #ddd6fe">🪙 20分换40分钟</button>
-    </div>
-    <div class="pin-tip">${hasCustomPin ? '🔐 必须完成「选名字 → 人脸核验 → 右侧系统答题通关」才开放电脑；应急可输家长密码。' : '💡 必须完成「选名字 → 人脸核验 → 右侧系统答题通关」才开放；家长应急密码默认：<strong>123456</strong>。'}</div>
-    <div class="pin-row">
-      <input id="pinInp" type="password" placeholder="家长安全退出密码${hasCustomPin ? '' : '（默认123456）'}" onfocus="window.__toggleVkb(true)">
-      <button class="b-gray" style="width:auto;margin:0;padding:9px 14px" id="btnPin">退出锁屏</button>
+    <div style="margin-top:auto">
+      <div style="font-size:11.5px;font-weight:800;color:#334155;margin-bottom:4px">📷 角落人脸核验</div>
+      <video id="vid" class="cam" autoplay playsinline muted></video>
+      <div id="faceMsg" style="font-size:11px;color:#64748b;margin-bottom:6px;line-height:1.45;min-height:28px">先选名字再核验（5分钟无操作自动熄屏）</div>
+      <button class="b-orange" id="btnFace" style="padding:8px 10px;font-size:12.5px;margin-top:4px">📷 开始人脸核验</button>
+      <div class="redeem-grid" style="grid-template-columns:1fr;gap:5px;margin-top:6px">
+        <button class="b-gray" id="btnRedeem" style="margin:0;padding:7px 6px;font-size:11.5px;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe">🪙 10分换20分钟</button>
+        <button class="b-gray" id="btnRedeem40" style="margin:0;padding:7px 6px;font-size:11.5px;background:#f5f3ff;color:#6d28d9;border:1px solid #ddd6fe">🪙 20分换40分钟</button>
+      </div>
     </div>
   </div>
-  <div class="card" style="padding:20px;justify-content:center" id="quizStageCard">
+  <div class="card" style="padding:22px 26px;justify-content:center" id="quizStageCard">
     <div id="quizLockedMask" style="text-align:center;padding:18px">
-      <div style="font-size:50px;margin-bottom:8px">🎯</div>
-      <h2 style="margin:0 0 6px;font-size:22px;font-weight:900;color:#0f172a">智学中心 · 闯关答题打卡</h2>
-      <p style="font-size:13.5px;color:#64748b;line-height:1.7;max-width:480px;margin:0 auto 18px">请在左侧完成 <strong>① 选名字</strong> 与 <strong>② 人脸核验</strong>，系统将按年级自动出题（数学 / 语文 / 英语 / 地理 / 科学），答对通关即刻开放电脑！</p>
-      <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:18px;padding:14px 16px;max-width:560px;margin:0 auto">
+      <div style="font-size:52px;margin-bottom:8px">🎯</div>
+      <h2 style="margin:0 0 6px;font-size:24px;font-weight:900;color:#0f172a">智学中心 · 闯关答题与单元考试</h2>
+      <p style="font-size:14px;color:#64748b;line-height:1.7;max-width:520px;margin:0 auto 18px">请在左侧完成 <strong>① 选名字</strong> 与 <strong>② 人脸核验</strong>，系统将按年级自动出题（含日常五科打卡、单元测、期中/期末考试），答对通关即刻开放电脑！</p>
+      <div id="zxAuthAppsPanel" style="display:none;background:#f8fafc;border:1px solid #e2e8f0;border-radius:18px;padding:16px 18px;max-width:600px;margin:0 auto">
         <div style="font-size:12.5px;font-weight:800;color:#334155;margin-bottom:10px">✨ 家长授权限时专区（超时自动锁回打卡 · 未授权不可使用）</div>
         <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">
           <button type="button" ${remotePolicy.allow_pets ? '' : 'disabled'} onclick="location.hash='#__zx_lock=open-timed-app?app=pets&_t='+Date.now()" style="margin:0;padding:12px 8px;border-radius:14px;background:${remotePolicy.allow_pets ? 'linear-gradient(135deg,#fff7ed,#fef3c7)' : '#f1f5f9'};color:${remotePolicy.allow_pets ? '#b45309' : '#94a3b8'};border:1.5px solid ${remotePolicy.allow_pets ? '#fdba74' : '#e2e8f0'};font-size:12.5px">
@@ -1526,15 +1524,19 @@ ${reasonSafe ? `<div style="background:#fef2f2;border-bottom:1.5px solid #fca5a5
   <div style="display:flex;justify-content:space-between;align-items:center;color:#e2e8f0;font-size:12px;font-weight:800;margin-bottom:8px"><span>⌨ 知序触屏软键盘（点击输入家长密码）</span><button type="button" onclick="window.__toggleVkb(false)" style="width:auto;margin:0;padding:3px 10px;background:#334155;color:#fff;font-size:11px;border-radius:8px">收起</button></div>
   <div style="display:grid;grid-template-columns:repeat(6,54px);gap:6px" id="zxVkbKeys"></div>
 </div>
-<!-- 家长扫码解锁弹窗 -->
-<div id="zxQrModal" style="display:none;position:fixed;inset:0;z-index:9998;background:rgba(15,23,42,.75);align-items:center;justify-content:center;padding:18px">
-  <div style="width:min(380px,92vw);background:#fff;border-radius:24px;padding:24px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.4)">
-    <h3 style="margin:0 0 6px;font-size:18px;font-weight:900">📱 家长扫码远程解锁</h3>
-    <div id="zxQrHint" style="font-size:12.5px;color:#64748b;margin-bottom:12px">家长用手机微信/知序 APP 扫描下方二维码，点击确认即可 2 秒内自动解锁！</div>
-    <div style="background:#f8fafc;border-radius:16px;padding:14px;display:inline-block;margin-bottom:12px">
-      <img id="zxQrImg" src="" alt="家长扫码解锁" style="width:200px;height:200px;object-fit:contain;display:block">
+<!-- 隐形家长解锁弹窗（仅连点左上角 Logo 5 次或按 Ctrl+Alt+Shift+P 唤出，孩子界面完全隐藏） -->
+<div id="zxQrModal" style="display:none;position:fixed;inset:0;z-index:9998;background:rgba(15,23,42,.78);align-items:center;justify-content:center;padding:18px">
+  <div style="width:min(420px,92vw);background:#fff;border-radius:24px;padding:22px 24px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.45)">
+    <h3 style="margin:0 0 6px;font-size:18px;font-weight:900">🔐 家长隐形解锁通道</h3>
+    <div id="zxQrHint" style="font-size:12.5px;color:#64748b;margin-bottom:10px">家长用手机微信/知序 APP 扫描下方二维码，点击确认即可 2 秒内自动解锁！</div>
+    <div style="background:#f8fafc;border-radius:16px;padding:12px;display:inline-block;margin-bottom:12px">
+      <img id="zxQrImg" src="" alt="家长扫码解锁" style="width:180px;height:180px;object-fit:contain;display:block">
     </div>
-    <div><button type="button" onclick="window.__closeQrUnlock()" style="width:auto;margin:0;padding:8px 24px;border-radius:999px;background:#f1f5f9;color:#334155">关闭</button></div>
+    <div class="pin-row" style="margin-top:4px;padding-top:12px;border-top:1px dashed #e2e8f0">
+      <input id="pinInp" type="password" placeholder="家长安全退出密码${hasCustomPin ? '' : '（默认123456）'}" onfocus="window.__toggleVkb(true)">
+      <button class="b-gray" style="width:auto;margin:0;padding:9px 14px;background:#1e293b;color:#fff" id="btnPin">密码解锁</button>
+    </div>
+    <div style="margin-top:12px"><button type="button" onclick="window.__closeQrUnlock()" style="width:auto;margin:0;padding:8px 24px;border-radius:999px;background:#f1f5f9;color:#334155">关闭</button></div>
   </div>
 </div>
 <!-- 5 分钟无操作休眠覆盖层 -->
@@ -1728,6 +1730,8 @@ async function startSystemQuiz(reviewOnly){
   document.getElementById('step2Pill').style.background='#dbeafe';
   document.getElementById('step2Pill').style.color='#1d4ed8';
   document.getElementById('step2Pill').textContent='③ 答题中…';
+  const mg=document.getElementById('zxMainGrid'); if(mg) mg.classList.add('quiz-active');
+  const ap=document.getElementById('zxAuthAppsPanel'); if(ap) ap.style.display='none';
   document.getElementById('quizLockedMask').style.display='none';
   document.getElementById('quizPlayBox').style.display='flex';
   const gLabel = selectedMember.grade_label || (Number(selectedMember.grade) === 0 ? '幼儿园' : (selectedMember.grade + '年级'));
@@ -1870,8 +1874,10 @@ window.__closeQrUnlock=()=>{
 };
 window.__openQrUnlock=async()=>{
   const m=document.getElementById('zxQrModal'), img=document.getElementById('zxQrImg'), h=document.getElementById('zxQrHint');
-  if(!m||!DEV_KEY){ window.__redeemMsg('请先配对绑定设备后再使用家长扫码解锁', true); return; }
-  m.style.display='flex'; h.textContent='正在生成一次性安全解锁二维码…'; img.src='';
+  if(!m) return;
+  m.style.display='flex'; img.src='';
+  if(!DEV_KEY){ h.textContent='本机未配对（暂不支持扫码），请在下方输入家长安全密码解锁'; return; }
+  h.textContent='正在生成一次性安全解锁二维码…';
   try{
     const r=await fetch(BASE_URL+'/api/lockquiz/qr-unlock/create',{
       method:'POST', headers:{'Content-Type':'application/json','X-Device-Key':DEV_KEY},
@@ -1900,8 +1906,10 @@ window.__openQrUnlock=async()=>{
 window.__returnToLockHome=()=>{
   stopCamQuiet();
   selectedMember=null; faceOk=false; quizList=[]; quizIdx=0; quizCorrect=0;
+  const mg=document.getElementById('zxMainGrid'); if(mg) mg.classList.remove('quiz-active');
   document.getElementById('quizPlayBox').style.display='none';
   document.getElementById('quizLockedMask').style.display='block';
+  const ap=document.getElementById('zxAuthAppsPanel'); if(ap) ap.style.display='block';
   document.getElementById('step0Pill').style.cssText='flex:1;text-align:center;padding:5px 6px;border-radius:999px;font-size:11.5px;font-weight:800;background:#dbeafe;color:#1d4ed8';
   document.getElementById('step0Pill').textContent='① 选名字';
   document.getElementById('step1Pill').style.cssText='flex:1;text-align:center;padding:5px 6px;border-radius:999px;font-size:11.5px;font-weight:800;background:#fef3c7;color:#b45309';
