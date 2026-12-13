@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}🧩 3D 立体拼豆工坊 7.0 · 42套模板 & 大厂编号填色 · {{ brand }}{% endblock %}
+{% block title %}🧩 3D 立体拼豆工坊 8.0 · 48色全色盘 & 128套全年龄模板 · {{ brand }}{% endblock %}
 {% block page_title %}🧩 3D 立体拼豆工坊{% endblock %}
 {% block content %}
 <style>
@@ -34,8 +34,8 @@
 .pb-board.ironed .pb-cell.filled::after{inset:42%;opacity:.32}
 .pb-iron-anim{position:absolute;top:24%;left:-140px;font-size:88px;z-index:20;pointer-events:none;transition:left 1.45s ease-in-out;filter:drop-shadow(0 16px 20px rgba(0,0,0,.28))}
 .pb-iron-anim.run{left:108%}
-.pb-swatch-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
-.pb-swatch{height:38px;border-radius:12px;border:2.5px solid #fff;cursor:pointer;box-shadow:0 3px 8px rgba(0,0,0,.14);transition:transform .14s;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;text-shadow:0 1px 3px rgba(0,0,0,.45);color:#fff}
+.pb-swatch-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:10px}
+.pb-swatch{height:30px;border-radius:9px;border:2px solid #fff;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.14);transition:transform .14s;display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:900;text-shadow:0 1px 2px rgba(0,0,0,.45);color:#fff}
 .pb-swatch.light-txt{color:#1e293b;text-shadow:none}
 .pb-swatch.active{transform:scale(1.12);box-shadow:0 0 0 3px #1e293b}
 .pb-tpl-scroll{max-height:420px;overflow-y:auto;padding-right:4px}
@@ -54,8 +54,8 @@
     <div class="d-flex align-items-center gap-3">
       <div style="width:46px;height:46px;border-radius:16px;background:linear-gradient(135deg,#f59e0b,#ec4899);color:#fff;font-size:24px;display:flex;align-items:center;justify-content:center">🧩</div>
       <div>
-        <div style="font-size:18px;font-weight:900;color:#1e293b">3D 立体拼豆工坊 <span class="badge rounded-pill bg-warning-subtle text-dark" style="font-size:10.5px">7.0 大厂旗舰 · 42套模板</span></div>
-        <div style="font-size:12px;color:#64748b">大厂「🎯编号填色」+ 42套6大类3难度模板 · 照片转图纸 · 5×5标尺 · 木琴/ASMR音效</div>
+        <div style="font-size:18px;font-weight:900;color:#1e293b">3D 立体拼豆工坊 <span class="badge rounded-pill bg-warning-subtle text-dark" style="font-size:10.5px">8.0 旗舰 · 48色 · 128套全龄</span></div>
+        <div style="font-size:12px;color:#64748b">MARD级 48 色编号色盘 · 128 套幼儿/小学/青少年/成人潮玩模板 · 编号填色 · 照片转图纸</div>
       </div>
     </div>
     <div class="d-flex gap-2 flex-wrap align-items-center">
@@ -78,8 +78,15 @@
   <div class="pb-grid-layout">
     <div class="pb-card">
       <div class="d-flex justify-content-between align-items-center">
-        <strong style="font-size:14.5px">🎨 42 套分级像素模板</strong>
-        <span class="badge bg-primary-subtle text-primary rounded-pill" id="pbTplCount">42套</span>
+        <strong style="font-size:14.5px">🎨 128 套全年龄像素模板</strong>
+        <span class="badge bg-primary-subtle text-primary rounded-pill" id="pbTplCount">128套</span>
+      </div>
+      <div class="pb-cat-bar" id="pbAgeBar">
+        <button type="button" class="pb-cat-btn active" onclick="pbFilterAge('all',this)">全年龄</button>
+        <button type="button" class="pb-cat-btn" onclick="pbFilterAge('kid',this)">👶幼儿</button>
+        <button type="button" class="pb-cat-btn" onclick="pbFilterAge('elem',this)">🎒小学</button>
+        <button type="button" class="pb-cat-btn" onclick="pbFilterAge('teen',this)">🧑青少年</button>
+        <button type="button" class="pb-cat-btn" onclick="pbFilterAge('adult',this)">🎨成人潮玩</button>
       </div>
       <div class="pb-cat-bar" id="pbCatBar">
         <button type="button" class="pb-cat-btn active" onclick="pbFilterCat('all',this)">全部</button>
@@ -134,8 +141,8 @@
     </div>
 
     <div class="pb-card">
-      <strong style="font-size:14.5px">🌈 16 色编号拼豆色盘（1–16）</strong>
-      <div class="small text-muted mt-1">在「🎯 编号填色」模式下，选色后对应数字格会自动脉冲高亮！</div>
+      <strong style="font-size:14.5px">🌈 48 色全谱编号拼豆色盘（1–48）</strong>
+      <div class="small text-muted mt-1">对标专业 48 色原色盘！在「🎯 编号填色」下选色自动脉冲高亮！</div>
       <div class="pb-swatch-grid" id="pbSwatches"></div>
       <div class="mt-3 p-3 rounded-4" style="background:linear-gradient(135deg,#fdf4ff,#eff6ff);border:1.5px solid #e9d5ff">
         <strong style="font-size:12.5px;color:#581c87">✨ AI 一键大师换色（保留轮廓）</strong>
@@ -154,13 +161,14 @@
   </div>
 </div>
 
-<script src="/static/quiet_book/perler_templates.js?v=7"></script>
+<script src="/static/quiet_book/perler_templates.js?v=8"></script>
 <script src="{{ url_for('static', filename='zhixu_creative_kit.js') }}?v={{ BUILD_STAMP }}"></script>
 <script>
-const PB_COLORS = [
+const PB_COLORS = Array.isArray(window.PB_COLORS_48) && window.PB_COLORS_48.length ? window.PB_COLORS_48 : [
   '#1e293b','#ffffff','#ef4444','#f97316','#facc15','#22c55e','#06b6d4','#3b82f6',
   '#8b5cf6','#ec4899','#fbcfe8','#fde68a','#b45309','#d97706','#94a3b8','#10b981'
 ];
+const PB_CHAR_MAP = window.PB_CHAR_MAP || '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKL';
 const PB_TPLS = Array.isArray(window.PB_TPLS_EXT) && window.PB_TPLS_EXT.length ? window.PB_TPLS_EXT : [];
 
 let pbSize = 16;
@@ -170,6 +178,7 @@ let pbPlayMode = 'free'; // 'free' | 'number' | 'trace'
 let pbTraceRewarded = false;
 let pbCombo = 0;
 let pbCurColor = PB_COLORS[9];
+let pbCurAge = 'all';
 let pbCurCat = 'all';
 let pbCurDiff = 0;
 let pbEraser = false;
@@ -386,7 +395,7 @@ function pbParseTpl(idx) {
   const t = PB_TPLS[idx];
   const out = Array.from({length:pbSize}, () => Array(pbSize).fill(''));
   if (!t) return out;
-  const hexMap = '0123456789abcdef';
+  const hexMap = PB_CHAR_MAP;
   const off = Math.floor((pbSize - 16) / 2);
   for (let r = 0; r < 16; r++) for (let c = 0; c < 16; c++) {
     const ch = (t.rows[r] || '')[c] || '.';
@@ -505,6 +514,12 @@ function pbPrintPattern() {
   w.document.close();
 }
 
+function pbFilterAge(age, btn) {
+  pbCurAge = age;
+  document.querySelectorAll('#pbAgeBar .pb-cat-btn').forEach(x => x.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  pbRenderTplList();
+}
 function pbFilterCat(cat, btn) {
   pbCurCat = cat;
   document.querySelectorAll('#pbCatBar .pb-cat-btn').forEach(x => x.classList.remove('active'));
@@ -519,17 +534,19 @@ function pbFilterDiff(d, btn) {
 }
 function pbRenderTplList() {
   const list = PB_TPLS.map((t, i) => ({ t, i }))
-    .filter(({ t }) => (pbCurCat === 'all' || t.cat === pbCurCat) && (!pbCurDiff || t.diff === pbCurDiff));
+    .filter(({ t }) => (pbCurAge === 'all' || (t.age || 'elem') === pbCurAge) && (pbCurCat === 'all' || t.cat === pbCurCat) && (!pbCurDiff || t.diff === pbCurDiff));
   const cnt = document.getElementById('pbTplCount');
   if (cnt) cnt.textContent = list.length + '套';
+  const ageLbl = { kid:'幼儿', elem:'小学', teen:'青少', adult:'成人' };
   const stars = d => d === 1 ? '⭐' : (d === 2 ? '⭐⭐' : '⭐⭐⭐');
   document.getElementById('pbTplList').innerHTML = list
-    .map(({ t, i }) => `<button type="button" class="pb-tpl-btn" onclick="pbLoadTpl(${i})"><span>${t.name}</span><span style="font-size:10px;color:#d97706">${stars(t.diff)}</span></button>`)
+    .map(({ t, i }) => `<button type="button" class="pb-tpl-btn" onclick="pbLoadTpl(${i})"><span>${t.name}</span><span style="font-size:10px;color:#d97706">${ageLbl[t.age] || ''} ${stars(t.diff)}</span></button>`)
     .join('');
 }
 
 document.getElementById('pbSwatches').innerHTML = PB_COLORS.map((col, i) => {
-  const light = ['#ffffff','#facc15','#fbcfe8','#fde68a'].includes(col);
+  const r = parseInt(col.slice(1,3),16), g = parseInt(col.slice(3,5),16), b = parseInt(col.slice(5,7),16);
+  const light = (r * 0.299 + g * 0.587 + b * 0.114) > 178;
   return `<div class="pb-swatch ${col === pbCurColor ? 'active' : ''} ${light ? 'light-txt' : ''}" data-col="${col}" style="background:${col}" onclick="pbSelectColor('${col}')">${i + 1}</div>`;
 }).join('');
 pbRenderTplList();

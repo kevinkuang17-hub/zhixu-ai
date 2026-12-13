@@ -151,14 +151,17 @@
     <main class="duo-center">
       <div class="duo-grade-bar">
         <div>
-          <strong style="font-size:15px">🎓 按年级切换新课标词库（192 核心词 · 免 API 即开即用）</strong>
+          <strong style="font-size:15px">🎓 7 大全学段切换（幼→小→初→高→大 · 336 核心词 · 112 课 · 免 API）</strong>
           <div style="font-size:11.5px;color:#777" id="duoGradeSub">当前：🎒 1-2年级（48 个核心词 · 16 节闯关课 · 拼词与闪电词王同步切换）</div>
         </div>
-        <div class="d-flex gap-2 flex-wrap" id="duoGradeBar">
+        <div class="d-flex gap-1 flex-wrap" id="duoGradeBar">
           <button type="button" class="duo-g-pill" data-g="kg" onclick="duoSetGrade('kg',this)">👶 幼儿园</button>
           <button type="button" class="duo-g-pill active" data-g="g12" onclick="duoSetGrade('g12',this)">🎒 1-2年级</button>
           <button type="button" class="duo-g-pill" data-g="g34" onclick="duoSetGrade('g34',this)">📘 3-4年级</button>
           <button type="button" class="duo-g-pill" data-g="g56" onclick="duoSetGrade('g56',this)">📕 5-6年级</button>
+          <button type="button" class="duo-g-pill" data-g="junior" onclick="duoSetGrade('junior',this)">🏫 初中中考</button>
+          <button type="button" class="duo-g-pill" data-g="senior" onclick="duoSetGrade('senior',this)">🎓 高中高考</button>
+          <button type="button" class="duo-g-pill" data-g="college" onclick="duoSetGrade('college',this)">🏛️ 大学四六级</button>
         </div>
       </div>
 
@@ -347,7 +350,7 @@
   </div>
 </div>
 
-<script src="/static/quiet_book/duolingo_curriculum.js?v=6"></script>
+<script src="/static/quiet_book/duolingo_curriculum.js?v=7"></script>
 <script src="{{ url_for('static', filename='zhixu_creative_kit.js') }}?v={{ BUILD_STAMP }}"></script>
 <script>
 // 按当前年级动态生成 4 单元 × 4 课 = 16 节完整免 API 课程（64 课全覆盖 192 新课标词！）
@@ -1194,7 +1197,7 @@ if (location.search.indexOf('pc_mode=1') !== -1) {
   const bp = document.getElementById('duoBackPortal');
   if (bp) bp.style.display = 'none';
 }
-if (!['kg','g12','g34','g56'].includes(duoState.grade)) duoState.grade = 'g12';
+if (!['kg','g12','g34','g56','junior','senior','college'].includes(duoState.grade)) duoState.grade = 'g12';
 DUO_UNITS = duoBuildUnitsForGrade(duoState.grade);
 document.querySelectorAll('#duoGradeBar .duo-g-pill').forEach(x => x.classList.toggle('active', x.dataset.g === duoState.grade));
 duoRenderStats();
