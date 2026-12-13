@@ -135,11 +135,14 @@
         </div>
       </div>
       <button type="button" class="duo-nav-item active" onclick="duoSwitchTab('map',this)"><span>🏠</span><span>闯关地图 (16课)</span></button>
+      <button type="button" class="duo-nav-item" onclick="duoSwitchTab('roleplay',this)"><span>💬</span><span>AI 情景口语角</span></button>
       <button type="button" class="duo-nav-item" onclick="duoSwitchTab('blitz',this)"><span>⚡</span><span>60秒闪电词王</span></button>
+      <button type="button" class="duo-nav-item" onclick="duoSwitchTab('spell',this)"><span>🔤</span><span>魔法拼词王</span></button>
       <button type="button" class="duo-nav-item" onclick="duoSwitchTab('cards',this)"><span>🎴</span><span>魔法闪卡 (<span id="duoCardCnt">0</span>/16)</span></button>
       <button type="button" class="duo-nav-item" onclick="duoSwitchTab('stories',this)"><span>🎭</span><span>英语小剧场</span></button>
       <button type="button" class="duo-nav-item" onclick="duoSwitchTab('shop',this)"><span>🛒</span><span>宝石商店 & 养宠</span></button>
       <button type="button" class="duo-nav-item" onclick="duoSwitchTab('vocab',this)"><span>📖</span><span>生词本 (<span id="duoVocabCnt">0</span>)</span></button>
+      <button type="button" class="duo-nav-item" onclick="duoPrintCert()"><span>📜</span><span>打印英语证书</span></button>
       <a href="{{ url_for('app_portal') }}" class="duo-nav-item" id="duoBackPortal"><span>←</span><span>返回门户</span></a>
     </aside>
 
@@ -158,6 +161,36 @@
       </div>
 
       <div id="duoMapView"></div>
+      <div id="duoRoleplayView" style="display:none" class="duo-card">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+          <div>
+            <h4 style="font-weight:900;margin:0;color:#4f46e5">💬 AI 情景口语角 (Duolingo Max Roleplay)</h4>
+            <div class="small text-muted">和 AI 小多用英语真实聊天！聊满 3 轮立获 +25 XP、+15 💎 与 AI 萌宠升级经验！</div>
+          </div>
+          <div class="d-flex gap-1 flex-wrap">
+            <button type="button" class="duo-g-pill active" onclick="duoStartRoleplay('tea',this)">🧋 奶茶店点单</button>
+            <button type="button" class="duo-g-pill" onclick="duoStartRoleplay('friend',this)">🏫 结交新朋友</button>
+            <button type="button" class="duo-g-pill" onclick="duoStartRoleplay('space',this)">🚀 太空探险</button>
+          </div>
+        </div>
+        <div id="duoRpChat" class="d-flex flex-column gap-2 p-3 rounded-4 mb-3" style="background:#f8fafc;min-height:240px;max-height:340px;overflow-y:auto;border:1.5px solid #e2e8f0"></div>
+        <div id="duoRpQuick" class="d-flex flex-wrap gap-2 mb-2"></div>
+        <div class="d-flex gap-2">
+          <button type="button" class="duo-spk-btn" onclick="duoRpMic()" title="语音说英语">🎙️</button>
+          <input id="duoRpInp" class="form-control rounded-pill" placeholder="用英语回复 AI 小多（也可点上方快捷句或左侧麦克风说）…" onkeydown="if(event.key==='Enter')duoRpSend()">
+          <button type="button" class="duo-btn-3d duo-btn-green" style="padding:8px 20px;font-size:14px" onclick="duoRpSend()">发送</button>
+        </div>
+      </div>
+      <div id="duoSpellView" style="display:none" class="duo-card text-center">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3 text-start">
+          <div>
+            <h4 style="font-weight:900;margin:0;color:#db2777">🔤 魔法字母拼词王 (Spelling Bee)</h4>
+            <div class="small text-muted">听读音 + 看图片，点击字母砖块拼出完整英文单词！每拼对 1 词赢 +5 💎！</div>
+          </div>
+          <span class="badge bg-success rounded-pill px-3 py-2" id="duoSpellStreak">✨ 已拼对：0 词</span>
+        </div>
+        <div id="duoSpellStage" class="py-2"></div>
+      </div>
       <div id="duoBlitzView" style="display:none" class="duo-card">
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
           <div>
@@ -531,17 +564,157 @@ function duoSetGrade(g, btn) {
 function duoSwitchTab(tab, btn) {
   document.querySelectorAll('.duo-left .duo-nav-item').forEach(x => x.classList.remove('active'));
   if (btn) btn.classList.add('active');
-  ['map','blitz','cards','stories','shop','vocab'].forEach(k => {
+  ['map','roleplay','blitz','spell','cards','stories','shop','vocab'].forEach(k => {
     const el = document.getElementById('duo' + k.charAt(0).toUpperCase() + k.slice(1) + 'View');
     if (el) el.style.display = tab === k ? 'block' : 'none';
   });
   if (tab === 'stories') duoStartStory(0);
   if (tab === 'cards') duoRenderCards();
+  if (tab === 'roleplay') duoStartRoleplay('tea');
+  if (tab === 'spell') duoNextSpellWord();
   if (tab === 'vocab') {
     document.getElementById('duoVocabList').innerHTML = duoState.vocab.map(w =>
       `<button type="button" class="duo-tile" onclick="duoSpeak('${w.split('·')[0].trim()}')">🔊 ${w}</button>`
     ).join('');
   }
+}
+
+// ===== 💬 Duolingo Max AI 情景口语角 (Roleplay) =====
+const DUO_RP_SCENES = {
+  tea: { open:'Hi! Welcome to Capybara Tea Shop! What drink do you want?', zh:'嗨！欢迎来到卡皮巴拉奶茶店！你想喝什么饮料？', quick:['I want a strawberry milk tea!','Can I have some apple juice?','Thank you! It is yummy!'] },
+  friend: { open:'Hello! My name is Duo! What is your name and favorite animal?', zh:'你好！我叫小多！你叫什么名字，最喜欢什么动物？', quick:['My name is Xiaobao! I love pandas!','Nice to meet you! I like cute cats!','Let us be good friends!'] },
+  space: { open:'Captain! Our rocket reached the Moon! What do you see outside?', zh:'船长！我们的火箭到达月球啦！你看到窗外有什么？', quick:['I see bright stars and Earth!','Look! A friendly space rabbit!','Space is so amazing!'] }
+};
+let duoRpScene = 'tea', duoRpTurns = 0;
+function duoStartRoleplay(sc, btn) {
+  duoRpScene = sc; duoRpTurns = 0;
+  if (btn) { btn.parentElement.querySelectorAll('.duo-g-pill').forEach(x => x.classList.remove('active')); btn.classList.add('active'); }
+  const cfg = DUO_RP_SCENES[sc] || DUO_RP_SCENES.tea;
+  document.getElementById('duoRpChat').innerHTML = '';
+  duoRpPush('ai', cfg.open, cfg.zh);
+  duoSpeak(cfg.open);
+  document.getElementById('duoRpQuick').innerHTML = cfg.quick.map(q =>
+    `<button type="button" class="duo-tile" style="font-size:13px;padding:6px 12px" onclick="document.getElementById('duoRpInp').value='${q.replace(/'/g,"\\'")}';duoRpSend()">💬 ${q}</button>`
+  ).join('');
+}
+function duoRpPush(who, en, zh) {
+  const box = document.getElementById('duoRpChat');
+  const d = document.createElement('div');
+  d.style.cssText = who === 'ai'
+    ? 'align-self:flex-start;max-width:85%;background:#fff;border:1.5px solid #c7d2fe;border-radius:16px;padding:10px 14px'
+    : 'align-self:flex-end;max-width:85%;background:#58cc02;color:#fff;border-radius:16px;padding:10px 14px;font-weight:800';
+  d.innerHTML = who === 'ai'
+    ? `<div style="font-weight:900;color:#1e293b">${duoState.outfit || '🦉'} ${en} <button type="button" style="border:0;background:transparent;cursor:pointer" onclick="duoSpeak('${en.replace(/'/g,"\\'")}')">🔊</button></div>${zh ? `<div class="small text-muted mt-1">${zh}</div>` : ''}`
+    : `<div>👧 ${en}</div>`;
+  box.appendChild(d); box.scrollTop = box.scrollHeight;
+}
+async function duoRpSend() {
+  const inp = document.getElementById('duoRpInp');
+  const txt = (inp && inp.value || '').trim(); if (!txt) return;
+  inp.value = '';
+  duoRpPush('me', txt, '');
+  duoRpTurns++;
+  duoSfx('ok');
+  let replyEn = 'Awesome English! You spoke so clearly! What else do you like?', replyZh = '英语说得太棒啦！你还喜欢什么呢？';
+  try {
+    const r = await fetch('/api/zhixu/creative/ai-assist', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ mode:'coach', module:'Duolingo English Roleplay', prompt:`请扮演英语猫头鹰伙伴，用1句小学生能懂的简单英文回复孩子的这句话：「${txt}」，并在括号里附一句简短中文翻译。` })
+    });
+    const d = await r.json();
+    if (d && d.reply) { replyEn = d.reply; replyZh = ''; }
+  } catch (_) {}
+  duoRpPush('ai', replyEn, replyZh);
+  duoSpeak(replyEn.replace(/[\u4e00-\u9fa5（）()]/g, '').trim() || 'Great job!');
+  if (duoRpTurns === 3) {
+    duoState.xp += 25; duoState.todayXp += 25; duoState.gems += 15; duoSave(); duoRenderStats();
+    if (window.ZXCreative) ZXCreative.reward('duolingo_roleplay', 6, '💬 完成 AI 情景英语对话 3 轮！+25 XP');
+  }
+}
+function duoRpMic() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { if (window.ZXCreative) ZXCreative.toast('请使用 Chrome/Edge 开启语音输入，或直接点上方英文快捷句！'); return; }
+  const rec = new SR(); rec.lang = 'en-US';
+  if (window.ZXCreative) ZXCreative.toast('🎙️ 请大声说出你的英语回复…');
+  rec.onresult = (e) => {
+    const s = (e.results[0] && e.results[0][0] && e.results[0][0].transcript) || '';
+    if (s) { document.getElementById('duoRpInp').value = s; duoRpSend(); }
+  };
+  rec.start();
+}
+
+// ===== 🔤 魔法字母拼词王 (Spelling Bee) =====
+const DUO_SPELL_LIST = [
+  { em:'🐱', word:'CAT', zh:'小猫' }, { em:'🐶', word:'DOG', zh:'小狗' }, { em:'🐼', word:'PANDA', zh:'大熊猫' },
+  { em:'🍎', word:'APPLE', zh:'苹果' }, { em:'🍰', word:'CAKE', zh:'蛋糕' }, { em:'🥛', word:'MILK', zh:'牛奶' },
+  { em:'🚀', word:'ROCKET', zh:'火箭' }, { em:'🌈', word:'RAINBOW', zh:'彩虹' }, { em:'⭐', word:'STAR', zh:'星星' },
+  { em:'🌙', word:'MOON', zh:'月亮' }, { em:'📚', word:'BOOK', zh:'书本' }, { em:'🐟', word:'FISH', zh:'小鱼' }
+];
+let spCur = null, spTyped = [], spDoneCnt = 0;
+function duoNextSpellWord() {
+  spCur = DUO_SPELL_LIST[Math.floor(Math.random() * DUO_SPELL_LIST.length)];
+  spTyped = [];
+  const letters = spCur.word.split('').sort(() => Math.random() - 0.5);
+  spCur._letters = letters;
+  duoRenderSpell();
+  setTimeout(() => duoSpeak(spCur.word), 200);
+}
+function duoRenderSpell() {
+  const slots = spCur.word.split('').map((_, i) => `<span style="display:inline-flex;width:44px;height:48px;align-items:center;justify-content:center;border-bottom:4px solid #ec4899;margin:0 4px;font-size:24px;font-weight:900;color:#1e293b">${spTyped[i] ? spTyped[i].ch : ''}</span>`).join('');
+  const tiles = spCur._letters.map((ch, i) => {
+    const used = spTyped.some(x => x.i === i);
+    return `<button type="button" class="duo-tile ${used ? 'used' : ''}" style="font-size:20px;min-width:48px" onclick="duoTapSpell(${i},'${ch}')">${ch}</button>`;
+  }).join('');
+  document.getElementById('duoSpellStage').innerHTML = `
+    <div style="font-size:66px">${spCur.em}</div>
+    <div class="fw-bold mb-2" style="color:#64748b">${spCur.zh} <button type="button" class="duo-spk-btn" style="width:34px;height:34px;font-size:15px" onclick="duoSpeak('${spCur.word}')">🔊</button></div>
+    <div class="my-3">${slots}</div>
+    <div class="d-flex justify-content-center gap-2 flex-wrap my-3">${tiles}</div>
+    <div class="d-flex justify-content-center gap-2">
+      <button type="button" class="duo-btn-3d duo-btn-gray" style="padding:8px 18px;font-size:13px" onclick="spTyped.pop();duoRenderSpell()">⌫ 退格</button>
+      <button type="button" class="duo-btn-3d" style="background:#1cb0f6;color:#fff;box-shadow:0 4px 0 #1899d6;padding:8px 18px;font-size:13px" onclick="duoSpellHint()">💡 提示字母</button>
+      <button type="button" class="duo-btn-3d duo-btn-green" style="padding:8px 18px;font-size:13px" onclick="duoNextSpellWord()">↻ 换一词</button>
+    </div>`;
+}
+function duoTapSpell(i, ch) {
+  duoSpeak(ch); spTyped.push({ i, ch }); duoRenderSpell();
+  if (spTyped.length === spCur.word.length) {
+    const got = spTyped.map(x => x.ch).join('');
+    if (got === spCur.word) {
+      spDoneCnt++; duoState.gems += 5; duoState.xp += 8; duoSave(); duoRenderStats();
+      document.getElementById('duoSpellStreak').textContent = `✨ 已拼对：${spDoneCnt} 词`;
+      duoSfx('ok'); duoSpeak('Awesome! ' + spCur.word);
+      if (window.ZXCreative) ZXCreative.toast(`🎉 拼词完全正确！${spCur.word} (${spCur.zh}) +5💎`);
+      setTimeout(duoNextSpellWord, 900);
+    } else {
+      duoSfx('bad'); if (window.ZXCreative) ZXCreative.toast('💡 字母顺序有一点点偏差，退格重拼试试！');
+    }
+  }
+}
+function duoSpellHint() {
+  const pos = spTyped.length; if (pos >= spCur.word.length) return;
+  const need = spCur.word[pos];
+  const idx = spCur._letters.findIndex((ch, i) => ch === need && !spTyped.some(x => x.i === i));
+  if (idx >= 0) duoTapSpell(idx, need);
+}
+function duoPrintCert() {
+  const w = window.open('', '_blank', 'width=840,height=640'); if (!w) return;
+  w.document.write(`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>知序多邻国英语之星荣誉证书</title></head><body style="font-family:sans-serif;text-align:center;padding:40px;background:#f0fdf4"><div style="border:8px double #58cc02;border-radius:26px;padding:40px 28px;max-width:680px;margin:0 auto;background:#fff"><div style="font-size:66px">${duoState.outfit || '🦉'}</div><h1 style="color:#46a302;margin:8px 0">知序多邻国 · 小小英语之星荣誉证书</h1><p style="font-size:17px;color:#334155;line-height:1.8">特此表彰在「知序多邻国 AI 英语闯关岛」表现优异！<br>累计获得 <strong>${duoState.xp} XP</strong> · 连胜 <strong>${duoState.streak} 天</strong> · 通关 <strong>${(duoState.done||[]).length} 节课程</strong> · 收集 <strong>${(duoState.cards||[]).length} 张魔法闪卡</strong>！</p><p style="color:#64748b;margin-top:20px">颁发单位：知序 AI 智慧教育平台 · ${new Date().toLocaleDateString()}</p><button onclick="window.print()" style="margin-top:18px;padding:10px 26px;border-radius:999px;background:#58cc02;color:#fff;border:0;font-weight:900">🖨 立即打印荣耀证书</button></div></body></html>`);
+  w.document.close();
+}
+async function duoExplainWrong(rightAns) {
+  const msg = document.getElementById('duoFootMsg');
+  if (msg) msg.innerHTML = `<div style="color:#4f46e5">🤖 AI 小多正在分析这道题的巧记口诀…</div>`;
+  try {
+    const r = await fetch('/api/zhixu/creative/ai-assist', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ mode:'coach', module:'Duolingo English', prompt:`小朋友做英语题答错了，正确答案是「${rightAns}」。请用1句超可爱的中文给小学生讲清楚怎么记住这个正确答案（45字内）。` })
+    });
+    const d = await r.json();
+    const ans = (d && d.reply) || `💡 记住「${rightAns}」的读音和意思，大声读两遍马上就记牢啦！`;
+    if (msg) msg.innerHTML = `<div style="color:#4f46e5">${ans}</div>`;
+    if (window.ZXCreative) ZXCreative.speak(ans);
+  } catch (_) {}
 }
 function duoPetOwl() {
   const cheers = ['Awesome! Let us learn English!', 'You are a superstar!', 'I believe in you!', 'Keep going, little genius!'];
@@ -911,7 +1084,7 @@ function duoCheckOrNext() {
     duoSfx('bad');
     foot.className = 'duo-l-foot bad';
     chk.className = 'duo-btn-3d duo-btn-red';
-    msg.innerHTML = `<div style="color:#ea2b2b">💡 正确答案：${rightAns}（稍后会再练习一次哦）</div>`;
+    msg.innerHTML = `<div style="color:#ea2b2b">💡 正确答案：${rightAns} <button type="button" class="btn btn-xs btn-outline-primary rounded-pill px-2 ms-2 fw-bold" onclick="duoExplainWrong('${String(rightAns).replace(/'/g,"\\'")}')">🤖 问AI小多为什么</button></div>`;
   }
 }
 
