@@ -136,3 +136,62 @@ html[data-orient="landscape"][data-compact-h="1"] .qb-book {
   from { transform: translateY(20px); opacity: 0; }
   to { transform: translateY(0); opacity: 1; }
 }
+
+/* ===== 大厂原生 App 底部毛玻璃导航栏（手机 / 平板 / 折叠屏自动激活） ===== */
+#zxMobileTabBar {
+  display: none;
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  z-index: 2350;
+  background: rgba(255, 255, 255, .92);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-top: 1px solid rgba(226, 232, 240, .9);
+  padding: 6px 8px calc(6px + var(--zx-sab));
+  box-shadow: 0 -8px 28px rgba(15, 23, 42, .08);
+  grid-template-columns: repeat(5, 1fr);
+  gap: 2px;
+}
+html[data-device="iphone"] #zxMobileTabBar,
+html[data-device="android"] #zxMobileTabBar,
+html[data-device="ipad"] #zxMobileTabBar,
+html[data-device="foldable"] #zxMobileTabBar {
+  display: grid;
+}
+html[data-device="iphone"] body,
+html[data-device="android"] body,
+html[data-device="ipad"] body,
+html[data-device="foldable"] body {
+  padding-bottom: calc(68px + var(--zx-sab)) !important;
+}
+#zxMobileTabBar a, #zxMobileTabBar button {
+  border: 0; background: transparent; text-decoration: none;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 2px; padding: 4px 2px; border-radius: 14px; color: #64748b;
+  font-size: 10.5px; font-weight: 800; cursor: pointer; min-height: 44px;
+}
+#zxMobileTabBar a.active, #zxMobileTabBar button.active {
+  color: #ec4899; background: rgba(253, 242, 248, .85);
+}
+#zxMobileTabBar .zx-tb-ico { font-size: 20px; line-height: 1.1; }
+
+#zxCreativeDrawerMask {
+  display: none; position: fixed; inset: 0; z-index: 2450;
+  background: rgba(15, 23, 42, .48); backdrop-filter: blur(4px);
+  align-items: flex-end; justify-content: center;
+}
+#zxCreativeDrawerMask.show { display: flex; }
+#zxCreativeDrawer {
+  width: min(560px, 100%); background: #fffdf9;
+  border-radius: 28px 28px 0 0; padding: 18px 18px calc(22px + var(--zx-sab));
+  box-shadow: 0 -16px 40px rgba(15, 23, 42, .22);
+  animation: zxSlideUp .24s ease;
+}
+.zx-cd-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
+.zx-cd-item {
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
+  padding: 12px 6px; border-radius: 18px; border: 1.5px solid #f3e4ec;
+  background: linear-gradient(160deg, #fff, #fdf2f8); text-decoration: none;
+  color: #1e293b; font-size: 12px; font-weight: 900;
+}
+

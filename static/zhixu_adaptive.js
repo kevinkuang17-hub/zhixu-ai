@@ -160,10 +160,74 @@
   }
 
   window.zxCheckUnifiedClientUpdate = checkUnifiedClientUpdate;
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', function () { setTimeout(checkUnifiedClientUpdate, 2500); });
-  } else {
+
+  // ===== 大厂原生 App 底部毛玻璃导航栏 + 6 大创意工坊快捷抽屉 + 20分钟卡皮巴拉护眼提醒 =====
+  function mountMobileSuperAppNav() {
+    if (document.getElementById('zxMobileTabBar')) return;
+    if (/\/login|\/register|\/lockquiz\/manual/i.test(location.pathname)) return;
+    var p = location.pathname || '';
+    var bar = document.createElement('nav');
+    bar.id = 'zxMobileTabBar';
+    bar.setAttribute('aria-label', '主导航');
+    bar.innerHTML =
+      '<a href="/portal" class="' + (p === '/' || p.indexOf('/portal') === 0 ? 'active' : '') + '"><span class="zx-tb-ico">🏠</span><span>首页</span></a>' +
+      '<a href="/zhixu/quiet-book" class="' + (p.indexOf('/quiet-book') >= 0 ? 'active' : '') + '"><span class="zx-tb-ico">📚</span><span>安静书</span></a>' +
+      '<a href="/lockquiz" class="' + (p.indexOf('/lockquiz') === 0 ? 'active' : '') + '"><span class="zx-tb-ico">🎯</span><span>智学</span></a>' +
+      '<a href="/zhixu/class-pets" class="' + (p.indexOf('/class-pets') >= 0 ? 'active' : '') + '"><span class="zx-tb-ico">🐾</span><span>萌宠</span></a>' +
+      '<button type="button" id="zxOpenCreativeDrawerBtn"><span class="zx-tb-ico">✨</span><span>创意乐园</span></button>';
+    document.body.appendChild(bar);
+
+    var mask = document.createElement('div');
+    mask.id = 'zxCreativeDrawerMask';
+    mask.innerHTML =
+      '<div id="zxCreativeDrawer">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center">' +
+          '<strong style="font-size:15.5px;color:#1e293b">✨ 知序 AI · 6 大创意互动乐园</strong>' +
+          '<button type="button" id="zxCloseCreativeDrawerBtn" style="border:0;background:#f1f5f9;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:800;color:#475569;cursor:pointer">关闭</button>' +
+        '</div>' +
+        '<div class="zx-cd-grid">' +
+          '<a class="zx-cd-item" href="/zhixu/beatbox"><span style="font-size:28px">🎵</span><span>节奏盒子</span></a>' +
+          '<a class="zx-cd-item" href="/zhixu/perler-beads"><span style="font-size:28px">🧩</span><span>3D 拼豆</span></a>' +
+          '<a class="zx-cd-item" href="/zhixu/guka-squishy"><span style="font-size:28px">🍡</span><span>咕卡捏捏</span></a>' +
+          '<a class="zx-cd-item" href="/zhixu/science-lab"><span style="font-size:28px">🧪</span><span>科学实验</span></a>' +
+          '<a class="zx-cd-item" href="/zhixu/story-book"><span style="font-size:28px">📖</span><span>魔法绘本</span></a>' +
+          '<a class="zx-cd-item" href="/zhixu/dream-town"><span style="font-size:28px">🏪</span><span>梦想小镇</span></a>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(mask);
+    mask.addEventListener('click', function (e) { if (e.target === mask) mask.classList.remove('show'); });
+    document.getElementById('zxCloseCreativeDrawerBtn').onclick = function () { mask.classList.remove('show'); };
+    document.getElementById('zxOpenCreativeDrawerBtn').onclick = function () { mask.classList.add('show'); };
+  }
+
+  function startCreativeEyeCareGuard() {
+    if (!/\/zhixu\/(quiet-book|beatbox|perler-beads|guka-squishy|science-lab|story-book|dream-town)/i.test(location.pathname)) return;
+    setTimeout(function () {
+      if (document.getElementById('zxEyeCareBanner')) return;
+      var ov = document.createElement('div');
+      ov.id = 'zxEyeCareBanner';
+      ov.style.cssText = 'position:fixed;inset:0;z-index:2700;background:rgba(15,23,42,.68);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:18px';
+      ov.innerHTML =
+        '<div style="max-width:420px;width:100%;background:#fffdf8;border:3px solid #86efac;border-radius:28px;padding:26px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.35)">' +
+          '<div style="font-size:62px">🦫</div>' +
+          '<h3 style="font-size:20px;font-weight:900;color:#166534;margin:8px 0">20-20-20 护眼休息时间到！</h3>' +
+          '<p style="font-size:14px;color:#475569;line-height:1.7">已经专注玩乐 20 分钟啦～ 跟着卡皮巴拉一起眨眨眼、看看窗外远处的绿色风景 20 秒，保护明亮小眼睛吧！</p>' +
+          '<button type="button" id="zxEyeRestDoneBtn" style="margin-top:12px;border:0;border-radius:999px;padding:10px 26px;background:linear-gradient(135deg,#10b981,#059669);color:#fff;font-size:14px;font-weight:900;cursor:pointer">🌿 我已远眺休息好啦，继续玩！</button>' +
+        '</div>';
+      document.body.appendChild(ov);
+      document.getElementById('zxEyeRestDoneBtn').onclick = function () { ov.remove(); };
+    }, 20 * 60 * 1000);
+  }
+
+  function bootAll() {
+    mountMobileSuperAppNav();
+    startCreativeEyeCareGuard();
     setTimeout(checkUnifiedClientUpdate, 2500);
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bootAll);
+  } else {
+    bootAll();
   }
   setInterval(checkUnifiedClientUpdate, 8 * 60 * 1000);
 })();

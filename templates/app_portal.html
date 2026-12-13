@@ -118,6 +118,34 @@ if(localStorage.getItem('ap_notice_closed_{{ home_announcement.sig }}')==='1'){
   <p>像豆包一样支持文字对话与实时语音通话，提供启发式作业辅导、英语口语陪练与暖心聊天陪伴。</p>
   <div class="ap-card-foot"><span>语音对话学习伙伴</span><a class="ap-enter stretched-link" href="{{ url_for('zhixu_ai_assistant') }}">立即对话 <span class="ap-arrow">→</span></a></div>
 </article>
+<div id="zxPortalGrowthHub" style="grid-column:1/-1;width:100%;margin:0 auto 4px;background:linear-gradient(135deg,#fffdf8,#fdf2f8 52%,#eff6ff);border:1.5px solid #f3e4ec;border-radius:22px;padding:14px 20px;display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;box-shadow:0 10px 26px rgba(236,72,153,.07)">
+  <div style="display:flex;align-items:center;gap:12px">
+    <div style="width:44px;height:44px;border-radius:15px;background:linear-gradient(135deg,#f59e0b,#ec4899);color:#fff;font-size:22px;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 14px rgba(236,72,153,.26)">🌟</div>
+    <div>
+      <div style="font-size:15.5px;font-weight:900;color:#1e293b">今日成长与创意乐园概览</div>
+      <div style="font-size:12px;color:#64748b">全终端自适应（iPhone/安卓/平板/折叠屏/PC）· 7 大儿童创意模块数据实时同步</div>
+    </div>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+    <span class="badge bg-warning-subtle text-dark border border-warning rounded-pill px-3 py-2" id="hubStars">⭐ 成就星星：0</span>
+    <span class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill px-3 py-2" id="hubAlbum">📖 已点亮图鉴：0</span>
+    <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-2" id="hubCoins">🪙 梦想小镇金币：30</span>
+    <a href="{{ url_for('zhixu_quiet_book') }}" class="btn btn-sm rounded-pill px-3 fw-bold text-white" style="background:linear-gradient(135deg,#ec4899,#8b5cf6)">📚 立即玩 3D 安静书 →</a>
+  </div>
+</div>
+<script>
+(function(){
+  try {
+    var st = JSON.parse(localStorage.getItem('zhixu_qb_stats_v3') || '{}');
+    var alb = JSON.parse(localStorage.getItem('zhixu_qb_collected_v1') || '{}');
+    var dt = JSON.parse(localStorage.getItem('zhixu_dream_town_v2') || '{}');
+    var elS = document.getElementById('hubStars'), elA = document.getElementById('hubAlbum'), elC = document.getElementById('hubCoins');
+    if (elS) elS.textContent = '⭐ 成就星星：' + (st.stars || 0);
+    if (elA) elA.textContent = '📖 已点亮图鉴：' + Object.keys(alb || {}).length;
+    if (elC && dt && dt.coins != null) elC.textContent = '🪙 梦想小镇金币：' + dt.coins;
+  } catch (_) {}
+})();
+</script>
 <article class="ap-card" data-app-id="quiet_book" data-app-title="3D 互动立体安静书馆" data-keywords="安静书 3D 动画 磁力贴纸 卡皮巴拉 猫咪 换装 恐龙 太空 甜品 故宫 咕卡 幼教 启蒙 DIY 打印 反复撕贴">
   <div class="ap-card-top"><div class="ap-icon"><i class="bi bi-book-half"></i></div><div class="ap-card-right"><span class="ap-state">50套精装 · 9.0旗舰</span><button type="button" class="ap-pin" data-pin="quiet_book" title="置顶常用应用" aria-label="置顶 3D 互动安静书"><i class="bi bi-star"></i></button></div></div>
   <h4>3D 互动立体安静书馆</h4>
