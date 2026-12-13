@@ -42,6 +42,32 @@ let unlockExpiresAt = 0;
 let unlockCountdownTimer = null;
 let unlockWarnedTwoMin = false;
 
+let remotePolicy = {
+  allow_pets: true,
+  allow_ai_apps: false,
+  xiaodou_enabled: true,
+  allow_learning: true,
+  pet_time_limit_min: 15,
+  ai_apps_time_limit_min: 20,
+  xiaodou_time_limit_min: 30,
+  eye_care_enabled: true
+};
+
+function applyEyeCareOverlayToWindow(targetWin, enabled) {
+  if (!targetWin || targetWin.isDestroyed()) return;
+  const js = `(function(on){
+    var el=document.getElementById('__zxEyeCareShield');
+    if(!on){ if(el) el.remove(); return; }
+    if(!el){
+      el=document.createElement('div');
+      el.id='__zxEyeCareShield';
+      el.style.cssText='position:fixed;inset:0;z-index:2147483640;pointer-events:none;background:rgba(255,204,102,0.13);mix-blend-mode:multiply';
+      document.documentElement.appendChild(el);
+    }
+  })(${enabled ? 'true' : 'false'});`;
+  targetWin.webContents.executeJavaScript(js).catch(() => {});
+}
+
 function startTimedUnlock(minutes, reason) {
   const mins = Math.max(1, Math.min(240, Number(minutes) || 20));
   unlockExpiresAt = Date.now() + mins * 60 * 1000;
@@ -398,6 +424,7 @@ function createMainWindow(url, locale = 'zh', theme = 'blue') {
   win.webContents.on('did-finish-load', () => {
     const isBound = Boolean((readConfig().lockQuiz || {}).deviceKey);
     win.webContents.executeJavaScript(`window.__zxPcBound=${isBound ? 'true' : 'false'};`).catch(() => {});
+    applyEyeCareOverlayToWindow(win, eyeCareEnabled);
     if (inPageUpdState) pushInPageUpdateOverlay();
   });
   grantMediaPermissions(win.webContents.session);
@@ -1335,6 +1362,7 @@ function createLockScreenWindow(triggerReason = '', opts = {}) {
   const checkinUrl = validBaseUrl(lockCfg.checkinUrl) ? lockCfg.checkinUrl : defaultStudyUrl;
   const requireFace = (typeof opts.requireFace === 'boolean') ? opts.requireFace : (lockCfg.requireFace !== false);
   const reasonSafe = String(triggerReason || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const eyeShieldOn = remotePolicy.eye_care_enabled !== false;
   const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>知序 AI · 学习打卡锁屏</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -1356,8 +1384,10 @@ button:active{transform:scale(.98)}
 .redeem-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 </style></head><body>
 <div class="bar">
-  <div><strong>🐾 知序 AI 电脑学习助手 · 专注打卡锁屏</strong><div style="font-size:12px;color:#64748b">防误关 & 任务栏锁定守护已开启 · 选名字 → 人脸核验 → 智学中心系统答题通关后自动开放</div></div>
+  <div id="zxStealthBrand" style="cursor:default"><strong>🐾 知序 AI 电脑学习助手 · 专注打卡锁屏</strong><div style="font-size:12px;color:#94a3b8">防误关 & 任务栏锁定守护已开启 · 选名字 → 人脸核验 → 智学中心五科自动出题通关解锁</div></div>
   <div class="tools">
+    <button class="tbtn" id="btnEyeToggle" onclick="window.__toggleEyeShield()" style="background:rgba(16,185,129,.28);border-color:#34d399">${eyeShieldOn ? '👁 护眼已开' : '👁 护眼已关'}</button>
+    <button class="tbtn" onclick="window.__openQrUnlock()">📱 家长扫码解锁</button>
     <button class="tbtn" onclick="window.__toggleVkb()">⌨ 软键盘</button>
     <button class="tbtn" onclick="location.hash='#__zx_lock=vol-down&_t='+Date.now()">🔉 音量-</button>
     <button class="tbtn" onclick="location.hash='#__zx_lock=vol-up&_t='+Date.now()">🔊 音量+</button>
@@ -1365,6 +1395,7 @@ button:active{transform:scale(.98)}
     <span class="clock" id="clk">--:--:--</span>
   </div>
 </div>
+<div id="zxLockEyeOverlay" style="position:fixed;inset:0;z-index:9990;pointer-events:none;background:rgba(255,204,102,0.13);mix-blend-mode:multiply;display:${eyeShieldOn ? 'block' : 'none'}"></div>
 ${reasonSafe ? `<div style="background:#fef2f2;border-bottom:1.5px solid #fca5a5;color:#b91c1c;padding:9px 24px;font-size:13.5px;font-weight:800;text-align:center">🚨 实时防沉迷监控拦截：${reasonSafe}（已自动暂停视频并锁定电脑！）</div>` : ''}
 <div class="main">
   <div class="card">
@@ -1392,15 +1423,33 @@ ${reasonSafe ? `<div style="background:#fef2f2;border-bottom:1.5px solid #fca5a5
     </div>
   </div>
   <div class="card" style="padding:20px;justify-content:center" id="quizStageCard">
-    <div id="quizLockedMask" style="text-align:center;padding:30px 18px">
-      <div style="font-size:58px;margin-bottom:10px">🎯</div>
-      <h2 style="margin:0 0 8px;font-size:22px;font-weight:900;color:#0f172a">智学中心 · 闯关答题打卡</h2>
-      <p style="font-size:14px;color:#64748b;line-height:1.8;max-width:440px;margin:0 auto">请先在左侧完成 <strong>① 选择你的名字</strong> 与 <strong>② 摄像头本人人脸核验</strong>，验证通过后将自动为你生成专属年级题目，答对过关即刻自动开放电脑 20 分钟！</p>
+    <div id="quizLockedMask" style="text-align:center;padding:18px">
+      <div style="font-size:50px;margin-bottom:8px">🎯</div>
+      <h2 style="margin:0 0 6px;font-size:22px;font-weight:900;color:#0f172a">智学中心 · 闯关答题打卡</h2>
+      <p style="font-size:13.5px;color:#64748b;line-height:1.7;max-width:480px;margin:0 auto 18px">请在左侧完成 <strong>① 选名字</strong> 与 <strong>② 人脸核验</strong>，系统将按年级自动出题（数学 / 语文 / 英语 / 地理 / 科学），答对通关即刻开放电脑！</p>
+      <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:18px;padding:14px 16px;max-width:560px;margin:0 auto">
+        <div style="font-size:12.5px;font-weight:800;color:#334155;margin-bottom:10px">✨ 家长授权限时专区（超时自动锁回打卡 · 未授权不可使用）</div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">
+          <button type="button" ${remotePolicy.allow_pets ? '' : 'disabled'} onclick="location.hash='#__zx_lock=open-timed-app?app=pets&_t='+Date.now()" style="margin:0;padding:12px 8px;border-radius:14px;background:${remotePolicy.allow_pets ? 'linear-gradient(135deg,#fff7ed,#fef3c7)' : '#f1f5f9'};color:${remotePolicy.allow_pets ? '#b45309' : '#94a3b8'};border:1.5px solid ${remotePolicy.allow_pets ? '#fdba74' : '#e2e8f0'};font-size:12.5px">
+            <div style="font-size:24px;margin-bottom:3px">🐾</div>AI 萌宠乐园<div style="font-size:11px;font-weight:700;margin-top:2px">${remotePolicy.allow_pets ? ('限时 ' + remotePolicy.pet_time_limit_min + ' 分钟') : '🔒 未授权'}</div>
+          </button>
+          <button type="button" ${remotePolicy.allow_ai_apps ? '' : 'disabled'} onclick="location.hash='#__zx_lock=open-timed-app?app=ai_apps&_t='+Date.now()" style="margin:0;padding:12px 8px;border-radius:14px;background:${remotePolicy.allow_ai_apps ? 'linear-gradient(135deg,#eff6ff,#e0e7ff)' : '#f1f5f9'};color:${remotePolicy.allow_ai_apps ? '#1d4ed8' : '#94a3b8'};border:1.5px solid ${remotePolicy.allow_ai_apps ? '#93c5fd' : '#e2e8f0'};font-size:12.5px">
+            <div style="font-size:24px;margin-bottom:3px">🚀</div>AI 教师应用广场<div style="font-size:11px;font-weight:700;margin-top:2px">${remotePolicy.allow_ai_apps ? ('限时 ' + remotePolicy.ai_apps_time_limit_min + ' 分钟') : '🔒 未授权'}</div>
+          </button>
+          <button type="button" ${remotePolicy.xiaodou_enabled ? '' : 'disabled'} onclick="location.hash='#__zx_lock=open-timed-app?app=xiaodou&_t='+Date.now()" style="margin:0;padding:12px 8px;border-radius:14px;background:${remotePolicy.xiaodou_enabled ? 'linear-gradient(135deg,#ecfdf5,#d1fae5)' : '#f1f5f9'};color:${remotePolicy.xiaodou_enabled ? '#047857' : '#94a3b8'};border:1.5px solid ${remotePolicy.xiaodou_enabled ? '#6ee7b7' : '#e2e8f0'};font-size:12.5px">
+            <div style="font-size:24px;margin-bottom:3px">🎙</div>知序小豆辅导<div style="font-size:11px;font-weight:700;margin-top:2px">${remotePolicy.xiaodou_enabled ? ('限时 ' + remotePolicy.xiaodou_time_limit_min + ' 分钟') : '🔒 未授权'}</div>
+          </button>
+        </div>
+      </div>
     </div>
     <div id="quizPlayBox" style="display:none;flex-direction:column;height:100%">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid #efe9dc">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid #efe9dc;gap:8px;flex-wrap:wrap">
         <div><strong id="qStuBadge" style="font-size:16px;color:#1d4ed8"></strong> <span id="qProgText" style="font-size:13px;color:#64748b;margin-left:8px"></span></div>
-        <span id="qSubTag" style="background:#eff6ff;color:#1d4ed8;padding:4px 12px;border-radius:999px;font-size:12px;font-weight:800">数学</span>
+        <div style="display:flex;align-items:center;gap:6px">
+          <span id="qSubTag" style="background:#eff6ff;color:#1d4ed8;padding:4px 12px;border-radius:999px;font-size:12px;font-weight:800">数学</span>
+          <button type="button" onclick="window.__restartQuiz()" style="width:auto;margin:0;padding:5px 12px;border-radius:999px;background:#fef3c7;color:#b45309;font-size:12px">↻ 重新出题</button>
+          <button type="button" onclick="window.__returnToLockHome()" style="width:auto;margin:0;padding:5px 12px;border-radius:999px;background:#f1f5f9;color:#334155;font-size:12px">↩ 返回重选</button>
+        </div>
       </div>
       <div id="qQuestionText" style="font-size:24px;font-weight:900;color:#0f172a;padding:22px 18px;background:#fff;border:1.5px solid #e2e8f0;border-radius:18px;margin-bottom:16px;line-height:1.5"></div>
       <div id="qOptsGrid" style="display:grid;grid-template-columns:1fr 1fr;gap:12px"></div>
@@ -1412,6 +1461,17 @@ ${reasonSafe ? `<div style="background:#fef2f2;border-bottom:1.5px solid #fca5a5
 <div id="zxVkb" style="display:none;position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9999;background:rgba(15,23,42,.95);padding:12px 14px;border-radius:18px;box-shadow:0 16px 40px rgba(0,0,0,.45);border:1px solid rgba(148,163,184,.35)">
   <div style="display:flex;justify-content:space-between;align-items:center;color:#e2e8f0;font-size:12px;font-weight:800;margin-bottom:8px"><span>⌨ 知序触屏软键盘（点击输入家长密码）</span><button type="button" onclick="window.__toggleVkb(false)" style="width:auto;margin:0;padding:3px 10px;background:#334155;color:#fff;font-size:11px;border-radius:8px">收起</button></div>
   <div style="display:grid;grid-template-columns:repeat(6,54px);gap:6px" id="zxVkbKeys"></div>
+</div>
+<!-- 家长扫码解锁弹窗 -->
+<div id="zxQrModal" style="display:none;position:fixed;inset:0;z-index:9998;background:rgba(15,23,42,.75);align-items:center;justify-content:center;padding:18px">
+  <div style="width:min(380px,92vw);background:#fff;border-radius:24px;padding:24px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.4)">
+    <h3 style="margin:0 0 6px;font-size:18px;font-weight:900">📱 家长扫码远程解锁</h3>
+    <div id="zxQrHint" style="font-size:12.5px;color:#64748b;margin-bottom:12px">家长用手机微信/知序 APP 扫描下方二维码，点击确认即可 2 秒内自动解锁！</div>
+    <div style="background:#f8fafc;border-radius:16px;padding:14px;display:inline-block;margin-bottom:12px">
+      <img id="zxQrImg" src="" alt="家长扫码解锁" style="width:200px;height:200px;object-fit:contain;display:block">
+    </div>
+    <div><button type="button" onclick="window.__closeQrUnlock()" style="width:auto;margin:0;padding:8px 24px;border-radius:999px;background:#f1f5f9;color:#334155">关闭</button></div>
+  </div>
 </div>
 <!-- 5 分钟无操作休眠覆盖层 -->
 <div id="zxSleepOverlay" style="display:none;position:fixed;inset:0;z-index:10000;background:#020617;color:#94a3b8;align-items:center;justify-content:center;flex-direction:column;text-align:center;cursor:pointer" onclick="window.__wakeFromIdle()">
@@ -1635,6 +1695,82 @@ async function finishSystemQuiz(){
   }
 }
 
+let zxEyeOn=${eyeShieldOn ? 'true' : 'false'};
+window.__toggleEyeShield=()=>{
+  zxEyeOn=!zxEyeOn;
+  const ov=document.getElementById('zxLockEyeOverlay');
+  if(ov) ov.style.display=zxEyeOn?'block':'none';
+  const b=document.getElementById('btnEyeToggle');
+  if(b) b.textContent=zxEyeOn?'👁 护眼已开':'👁 护眼已关';
+};
+let zxQrPoll=null;
+window.__closeQrUnlock=()=>{
+  if(zxQrPoll){ clearInterval(zxQrPoll); zxQrPoll=null; }
+  const m=document.getElementById('zxQrModal'); if(m) m.style.display='none';
+};
+window.__openQrUnlock=async()=>{
+  const m=document.getElementById('zxQrModal'), img=document.getElementById('zxQrImg'), h=document.getElementById('zxQrHint');
+  if(!m||!DEV_KEY){ window.__redeemMsg('请先配对绑定设备后再使用家长扫码解锁', true); return; }
+  m.style.display='flex'; h.textContent='正在生成一次性安全解锁二维码…'; img.src='';
+  try{
+    const r=await fetch(BASE_URL+'/api/lockquiz/qr-unlock/create',{
+      method:'POST', headers:{'Content-Type':'application/json','X-Device-Key':DEV_KEY},
+      body:JSON.stringify({device_token:DEV_KEY})
+    });
+    const d=await r.json();
+    if(!d||!d.ok||!d.token){ h.textContent=(d&&d.error)||'生成二维码失败'; return; }
+    if(d.qr_data_url) img.src=d.qr_data_url;
+    h.textContent='家长用手机/APP 扫一扫确认，孩子电脑将在 2 秒内自动解锁（3 分钟有效）';
+    if(zxQrPoll) clearInterval(zxQrPoll);
+    zxQrPoll=setInterval(async()=>{
+      try{
+        const sr=await fetch(BASE_URL+'/api/lockquiz/qr-unlock/status?token='+encodeURIComponent(d.token));
+        const sd=await sr.json();
+        if(sd&&sd.ok&&sd.approved){
+          window.__closeQrUnlock();
+          location.hash='#__zx_lock=quiz-passed?min='+(sd.minutes||30)+'&_t='+Date.now();
+        }else if(sd&&sd.expired){
+          h.textContent='⏳ 二维码已过期，请关闭后重新打开生成';
+          clearInterval(zxQrPoll); zxQrPoll=null;
+        }
+      }catch(_){}
+    }, 2500);
+  }catch(_){ h.textContent='网络连接异常，请重试'; }
+};
+window.__returnToLockHome=()=>{
+  stopCamQuiet();
+  selectedMember=null; faceOk=false; quizList=[]; quizIdx=0; quizCorrect=0;
+  document.getElementById('quizPlayBox').style.display='none';
+  document.getElementById('quizLockedMask').style.display='block';
+  document.getElementById('step0Pill').style.cssText='flex:1;text-align:center;padding:5px 6px;border-radius:999px;font-size:11.5px;font-weight:800;background:#dbeafe;color:#1d4ed8';
+  document.getElementById('step0Pill').textContent='① 选名字';
+  document.getElementById('step1Pill').style.cssText='flex:1;text-align:center;padding:5px 6px;border-radius:999px;font-size:11.5px;font-weight:800;background:#fef3c7;color:#b45309';
+  document.getElementById('step1Pill').textContent='② 人脸核验';
+  document.getElementById('step2Pill').style.cssText='flex:1;text-align:center;padding:5px 6px;border-radius:999px;font-size:11.5px;font-weight:800;background:#f1f5f9;color:#64748b';
+  document.getElementById('step2Pill').textContent='③ 系统答题';
+  document.getElementById('faceMsg').textContent='已返回首页，可重新选择名字开始打卡，或打开家长已授权的限时学习应用。';
+  document.getElementById('faceMsg').style.color='#64748b';
+  Array.from(document.getElementById('memberGrid').children).forEach(x=>{x.style.background='#f1f5f9';x.style.color='#1e293b';x.style.borderColor='transparent';});
+};
+window.__restartQuiz=()=>{ if(selectedMember&&faceOk) startSystemQuiz(); };
+// 隐形家长应急接口：连续快速点击左上角品牌标题 5 次自动唤出扫码解锁/密码输入
+let zxStealthClicks=0, zxStealthTimer=null;
+document.getElementById('zxStealthBrand').onclick=()=>{
+  zxStealthClicks++;
+  clearTimeout(zxStealthTimer);
+  zxStealthTimer=setTimeout(()=>{ zxStealthClicks=0; }, 2200);
+  if(zxStealthClicks>=5){
+    zxStealthClicks=0;
+    window.__openQrUnlock();
+  }
+};
+window.addEventListener('keydown',(e)=>{
+  if(e.ctrlKey&&e.altKey&&e.shiftKey&&(e.key==='P'||e.key==='p')){
+    e.preventDefault();
+    window.__openQrUnlock();
+  }
+});
+
 document.getElementById('btnFace').onclick=startCam;
 document.getElementById('btnRedeem').onclick=()=>{ location.hash='#__zx_lock=redeem-time?min=20&cost=10&_t='+Date.now(); };
 document.getElementById('btnRedeem40').onclick=()=>{ location.hash='#__zx_lock=redeem-time?min=40&cost=20&_t='+Date.now(); };
@@ -1709,6 +1845,33 @@ window.__pinErr=()=>{document.getElementById('faceMsg').textContent='家长密�
       if (u.hostname === 'sleep-monitor') { turnOffMonitor(); return; }
       if (u.hostname === 'quiz-passed') {
         startTimedUnlock(Number(u.searchParams.get('min')) || 20, '人脸核验 + 智学中心答题通关');
+        return;
+      }
+      if (u.hostname === 'open-timed-app') {
+        const which = String(u.searchParams.get('app') || '').trim();
+        const lcfg = (readConfig().lockQuiz) || {};
+        const tokQs = lcfg.deviceKey ? ('?device_token=' + encodeURIComponent(lcfg.deviceKey)) : '';
+        if (which === 'pets') {
+          if (!remotePolicy.allow_pets) return;
+          const mins = Math.max(5, Math.min(180, Number(remotePolicy.pet_time_limit_min || 15)));
+          startTimedUnlock(mins, 'AI 萌宠乐园限时使用');
+          openInApp('/zhixu/class-pets' + tokQs);
+          return;
+        }
+        if (which === 'ai_apps') {
+          if (!remotePolicy.allow_ai_apps) return;
+          const mins = Math.max(5, Math.min(180, Number(remotePolicy.ai_apps_time_limit_min || 20)));
+          startTimedUnlock(mins, 'AI 教师应用广场限时使用');
+          openInApp('/zhixu/ai-apps' + tokQs);
+          return;
+        }
+        if (which === 'xiaodou') {
+          if (!remotePolicy.xiaodou_enabled) return;
+          const mins = Math.max(5, Math.min(180, Number(remotePolicy.xiaodou_time_limit_min || 30)));
+          startTimedUnlock(mins, '知序小豆限时辅导');
+          openXiaodou('homework');
+          return;
+        }
         return;
       }
       if (u.hostname === 'checkin-done') {
@@ -1977,7 +2140,18 @@ function startRemoteControlPoller() {
       const data = await resp.json();
       if (!data || !data.ok) return;
       if (typeof data.video_guard_enabled === 'boolean') videoGuardEnabled = data.video_guard_enabled;
-      if (typeof data.eye_care_enabled === 'boolean') eyeCareEnabled = data.eye_care_enabled;
+      if (typeof data.eye_care_enabled === 'boolean') {
+        eyeCareEnabled = data.eye_care_enabled;
+        remotePolicy.eye_care_enabled = data.eye_care_enabled;
+        applyEyeCareOverlayToWindow(win, eyeCareEnabled);
+      }
+      if (typeof data.allow_pets === 'boolean') remotePolicy.allow_pets = data.allow_pets;
+      if (typeof data.allow_ai_apps === 'boolean') remotePolicy.allow_ai_apps = data.allow_ai_apps;
+      if (typeof data.xiaodou_enabled === 'boolean') remotePolicy.xiaodou_enabled = data.xiaodou_enabled;
+      if (typeof data.allow_learning === 'boolean') remotePolicy.allow_learning = data.allow_learning;
+      if (data.pet_time_limit_min) remotePolicy.pet_time_limit_min = Number(data.pet_time_limit_min);
+      if (data.ai_apps_time_limit_min) remotePolicy.ai_apps_time_limit_min = Number(data.ai_apps_time_limit_min);
+      if (data.xiaodou_time_limit_min) remotePolicy.xiaodou_time_limit_min = Number(data.xiaodou_time_limit_min);
       if (typeof data.video_guard_keywords === 'string' && data.video_guard_keywords.trim()) {
         videoGuardKeywords = data.video_guard_keywords.trim();
       }

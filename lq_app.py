@@ -4657,7 +4657,7 @@ def lq_device(did):
             elif q in ('open_now', 'open', 'unpause', 'pause'):
                 _rc_sync['computer_enabled'] = True
                 _rc_sync['unlock_now_seq'] = int(_rc_sync.get('unlock_now_seq') or 0) + 1
-            _set_device_remote_control(dev, _rc_sync)
+            _save_device_remote_control(dev, _rc_sync)
             db.session.commit()
             audit('update', 'lockquiz', target='device:%s' % dev.id, detail='远程操作：' + _msg)
             flash(_msg + ('。电脑在线，几秒内生效（电脑端 2.80 起；旧版本约半分钟）。' if _lq_online(dev) else '。电脑现在离线，下次开机联网后生效。'), 'success')
@@ -21338,6 +21338,9 @@ _DEFAULT_REMOTE_CONTROL = {
     'video_guard_enabled': True,
     'video_guard_keywords': _DEFAULT_VIDEO_KEYWORDS,
     'eye_care_enabled': True,
+    'pet_time_limit_min': 15,
+    'ai_apps_time_limit_min': 20,
+    'xiaodou_time_limit_min': 30,
     'lock_message': '家长已在后台暂时关闭本电脑的使用，请先休息一下或联系家长重新开启。',
 }
 
@@ -21358,6 +21361,11 @@ def _get_device_remote_control(dev):
                 rc['allow_screen_tools'] = bool(raw.get('allow_screen_tools', False))
                 rc['video_guard_enabled'] = bool(raw.get('video_guard_enabled', True))
                 rc['eye_care_enabled'] = bool(raw.get('eye_care_enabled', True))
+                rc['pet_time_limit_min'] = max(5, min(180, int(raw.get('pet_time_limit_min') or 15)))
+                rc['ai_apps_time_limit_min'] = max(5, min(180, int(raw.get('ai_apps_time_limit_min') or 20)))
+                rc['xiaodou_time_limit_min'] = max(5, min(180, int(raw.get('xiaodou_time_limit_min') or 30)))
+                rc['study_lock_seq'] = int(raw.get('study_lock_seq') or 0)
+                rc['unlock_now_seq'] = int(raw.get('unlock_now_seq') or 0)
                 kw = str(raw.get('video_guard_keywords') or '').strip()
                 if kw:
                     rc['video_guard_keywords'] = kw[:500]
@@ -21388,6 +21396,11 @@ def _save_device_remote_control(dev, rc):
         'allow_screen_tools': bool(rc.get('allow_screen_tools', False)),
         'video_guard_enabled': bool(rc.get('video_guard_enabled', True)),
         'eye_care_enabled': bool(rc.get('eye_care_enabled', True)),
+        'pet_time_limit_min': max(5, min(180, int(rc.get('pet_time_limit_min') or 15))),
+        'ai_apps_time_limit_min': max(5, min(180, int(rc.get('ai_apps_time_limit_min') or 20))),
+        'xiaodou_time_limit_min': max(5, min(180, int(rc.get('xiaodou_time_limit_min') or 30))),
+        'study_lock_seq': int(rc.get('study_lock_seq') or 0),
+        'unlock_now_seq': int(rc.get('unlock_now_seq') or 0),
         'video_guard_keywords': str(rc.get('video_guard_keywords') or _DEFAULT_VIDEO_KEYWORDS).strip()[:500],
         'lock_message': str(rc.get('lock_message') or _DEFAULT_REMOTE_CONTROL['lock_message']).strip()[:200],
     }
@@ -21467,6 +21480,9 @@ def lq_api_remote_control():
         'video_guard_enabled': rc['video_guard_enabled'],
         'video_guard_keywords': rc['video_guard_keywords'],
         'eye_care_enabled': rc['eye_care_enabled'],
+        'pet_time_limit_min': rc['pet_time_limit_min'],
+        'ai_apps_time_limit_min': rc['ai_apps_time_limit_min'],
+        'xiaodou_time_limit_min': rc['xiaodou_time_limit_min'],
         'lock_message': rc['lock_message'] if rc.get('lock_message') else ('家长已锁住这台电脑（答题也解不开），点「立即开放」或「恢复正常」解除。' if hard_lock_active else ''),
         'study_lock_seq': int(rc.get('study_lock_seq') or 0),
         'unlock_now_seq': int(rc.get('unlock_now_seq') or 0),
@@ -21595,22 +21611,113 @@ def lq_api_lock_quiz_start():
         _rnd_q.shuffle(opt_list)
         qs.append({'subject': '数学', 'q': qtxt, 'opts': opt_list, 'ans': str(ans)})
 
-    # 2. 语文与英语同步基础题
+    # 2. 语文、英语、地理、科学按年级自动出题题库（1-9年级）
+    grade_tier = 'low' if grade <= 3 else ('mid' if grade <= 6 else 'high')
     extra_pool = [
-        {'subject': '语文', 'q': '「床前明月光」的下一句是？', 'opts': ['疑是地上霜', '举头望明月', '低头思故乡', '春眠不觉晓'], 'ans': '疑是地上霜'},
-        {'subject': '语文', 'q': '「春眠不觉晓」的作者是哪位诗人？', 'opts': ['孟浩然', '李白', '杜甫', '白居易'], 'ans': '孟浩然'},
-        {'subject': '语文', 'q': '下列成语中没有错别字的是？', 'opts': ['专心致志', '专心至志', '画蛇添足儿', '刻舟求健'], 'ans': '专心致志'},
-        {'subject': '英语', 'q': '「图书馆」的英文单词是？', 'opts': ['library', 'school', 'garden', 'hospital'], 'ans': 'library'},
-        {'subject': '英语', 'q': '「苹果」的英文单词是？', 'opts': ['apple', 'banana', 'orange', 'grape'], 'ans': 'apple'},
-        {'subject': '科学', 'q': '植物进行光合作用主要需要什么？', 'opts': ['阳光、水和二氧化碳', '只要泥土', '只需要月亮', '不需要水'], 'ans': '阳光、水和二氧化碳'},
+        {'subject': '语文', 'g': 'low', 'q': '「床前明月光」的下一句是？', 'opts': ['疑是地上霜', '举头望明月', '低头思故乡', '春眠不觉晓'], 'ans': '疑是地上霜'},
+        {'subject': '语文', 'g': 'low', 'q': '「春眠不觉晓」的作者是哪位诗人？', 'opts': ['孟浩然', '李白', '杜甫', '白居易'], 'ans': '孟浩然'},
+        {'subject': '语文', 'g': 'mid', 'q': '下列成语中没有错别字的是？', 'opts': ['专心致志', '专心至志', '画蛇添足儿', '刻舟求健'], 'ans': '专心致志'},
+        {'subject': '语文', 'g': 'mid', 'q': '「会当凌绝顶，一览众山小」描写的是哪座山？', 'opts': ['泰山', '黄山', '华山', '庐山'], 'ans': '泰山'},
+        {'subject': '语文', 'g': 'high', 'q': '《岳阳楼记》中「先天下之忧而忧」的作者是？', 'opts': ['范仲淹', '欧阳修', '苏轼', '王安石'], 'ans': '范仲淹'},
+        {'subject': '英语', 'g': 'low', 'q': '「苹果」的英文单词是？', 'opts': ['apple', 'banana', 'orange', 'grape'], 'ans': 'apple'},
+        {'subject': '英语', 'g': 'low', 'q': '「图书馆」的英文单词是？', 'opts': ['library', 'school', 'garden', 'hospital'], 'ans': 'library'},
+        {'subject': '英语', 'g': 'mid', 'q': '英文句子 "She ___ to school every day." 应填？', 'opts': ['goes', 'go', 'going', 'went'], 'ans': 'goes'},
+        {'subject': '英语', 'g': 'high', 'q': '单词 "environment" 的中文意思是？', 'opts': ['环境', '发明', '政府', '实验'], 'ans': '环境'},
+        {'subject': '地理', 'g': 'low', 'q': '中国的首都是哪座城市？', 'opts': ['北京', '上海', '广州', '西安'], 'ans': '北京'},
+        {'subject': '地理', 'g': 'mid', 'q': '中国最长的河流是哪一条？', 'opts': ['长江', '黄河', '珠江', '黑龙江'], 'ans': '长江'},
+        {'subject': '地理', 'g': 'mid', 'q': '世界上面积最大的大洋是？', 'opts': ['太平洋', '大西洋', '印度洋', '北冰洋'], 'ans': '太平洋'},
+        {'subject': '地理', 'g': 'high', 'q': '我国地势的总体特征是？', 'opts': ['西高东低，呈三级阶梯', '东高西低', '南高北低', '四周高中间低'], 'ans': '西高东低，呈三级阶梯'},
+        {'subject': '科学', 'g': 'low', 'q': '水在标准大气压下多少度会沸腾？', 'opts': ['100℃', '0℃', '50℃', '80℃'], 'ans': '100℃'},
+        {'subject': '科学', 'g': 'mid', 'q': '植物进行光合作用主要需要什么？', 'opts': ['阳光、水和二氧化碳', '只要泥土', '只需要月亮', '不需要水'], 'ans': '阳光、水和二氧化碳'},
+        {'subject': '科学', 'g': 'mid', 'q': '太阳系中离太阳最近的行星是？', 'opts': ['水星', '金星', '地球', '火星'], 'ans': '水星'},
+        {'subject': '科学', 'g': 'high', 'q': '声音在下列哪种介质中传播速度最快？', 'opts': ['钢铁（固体）', '水（液体）', '空气（气体）', '真空'], 'ans': '钢铁（固体）'},
     ]
-    _rnd_q.shuffle(extra_pool)
-    for item in extra_pool[:max(1, count - len(qs))]:
+    preferred = [x for x in extra_pool if x['g'] == grade_tier] + [x for x in extra_pool if x['g'] != grade_tier]
+    # 确保语文、英语、地理、科学轮换覆盖
+    picked_subs = []
+    seen_s = set()
+    for item in preferred:
+        if item['subject'] not in seen_s:
+            picked_subs.append(item)
+            seen_s.add(item['subject'])
+    _rnd_q.shuffle(picked_subs)
+    for item in picked_subs[:max(2, count - len(qs))]:
         o = list(item['opts'])
         _rnd_q.shuffle(o)
         qs.append({'subject': item['subject'], 'q': item['q'], 'opts': o, 'ans': item['ans']})
 
     return jsonify({'ok': True, 'member': member_name or '小同学', 'grade': grade, 'pass_score': pass_score, 'questions': qs[:count]})
+
+
+_QR_UNLOCK_TOKENS = {}
+
+
+@app.route('/api/lockquiz/qr-unlock/create', methods=['POST'])
+def lq_api_qr_unlock_create():
+    """锁屏端生成 3 分钟有效的家长扫码解锁二维码（家长用手机/APP 扫一扫即可远程解锁）。"""
+    import base64 as _b64, io as _io, secrets as _sec
+    raw_key = (request.headers.get('X-Device-Key') or (request.get_json(silent=True) or {}).get('device_token') or '').strip()
+    dev = _auth_device_key(raw_key)
+    if not dev:
+        return jsonify({'ok': False, 'error': '设备未配对'}), 401
+    now_ts = time.time()
+    for k in list(_QR_UNLOCK_TOKENS.keys()):
+        if _QR_UNLOCK_TOKENS[k].get('exp', 0) < now_ts:
+            _QR_UNLOCK_TOKENS.pop(k, None)
+    tok = _sec.token_urlsafe(18)
+    _QR_UNLOCK_TOKENS[tok] = {'device_id': dev.id, 'owner_id': dev.owner_id, 'approved': False, 'minutes': 30, 'exp': now_ts + 180}
+    scan_url = request.host_url.rstrip('/') + f'/lockquiz/qr-unlock/{tok}'
+    qr_data_url = ''
+    try:
+        import qrcode as _qr
+        img = _qr.make(scan_url)
+        buf = _io.BytesIO()
+        img.save(buf, format='PNG')
+        qr_data_url = 'data:image/png;base64,' + _b64.b64encode(buf.getvalue()).decode('ascii')
+    except Exception:
+        qr_data_url = ''
+    return jsonify({'ok': True, 'token': tok, 'scan_url': scan_url, 'qr_data_url': qr_data_url, 'expires_in': 180})
+
+
+@app.route('/api/lockquiz/qr-unlock/status', methods=['GET'])
+def lq_api_qr_unlock_status():
+    tok = (request.args.get('token') or '').strip()
+    rec = _QR_UNLOCK_TOKENS.get(tok)
+    if not rec or rec.get('exp', 0) < time.time():
+        return jsonify({'ok': False, 'expired': True})
+    if rec.get('approved'):
+        mins = int(rec.get('minutes') or 30)
+        _QR_UNLOCK_TOKENS.pop(tok, None)
+        return jsonify({'ok': True, 'approved': True, 'minutes': mins})
+    return jsonify({'ok': True, 'approved': False})
+
+
+@app.route('/lockquiz/qr-unlock/<tok>', methods=['GET', 'POST'])
+@login_required
+def lq_qr_unlock_approve(tok):
+    rec = _QR_UNLOCK_TOKENS.get(tok)
+    if not rec or rec.get('exp', 0) < time.time():
+        return '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><div style="font-family:sans-serif;text-align:center;padding:60px 20px"><h2>⏳ 二维码已过期</h2><p>请在孩子电脑锁屏页重新点击「家长扫码解锁」。</p></div>', 410
+    if not (current_user.is_admin or current_user.id == rec.get('owner_id')):
+        return '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><div style="font-family:sans-serif;text-align:center;padding:60px 20px"><h2>🔒 无权操作此设备</h2><p>请使用绑定该电脑的家长账号登录后扫码。</p></div>', 403
+    if request.method == 'POST':
+        mins = max(10, min(480, int(request.form.get('minutes') or 30)))
+        rec['approved'] = True
+        rec['minutes'] = mins
+        return f'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><div style="font-family:sans-serif;text-align:center;padding:60px 20px"><div style="font-size:60px">✅</div><h2>已批准开放孩子电脑 {mins} 分钟</h2><p style="color:#64748b">孩子电脑将在 2 秒内自动解除锁屏，时间到自动重新锁定。</p></div>'
+    return (
+        '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+        '<body style="margin:0;background:#f8fafc;font-family:PingFang SC,Microsoft YaHei,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:18px">'
+        '<div style="max-width:400px;width:100%;background:#fff;border-radius:22px;padding:26px;text-align:center;box-shadow:0 16px 40px rgba(15,23,42,.12)">'
+        '<div style="font-size:48px">📱</div><h2 style="margin:8px 0">家长扫码远程解锁</h2>'
+        '<p style="color:#64748b;font-size:14px">确认允许孩子使用这台电脑？选择开放时长后孩子屏幕 2 秒内自动解锁：</p>'
+        '<form method="post" style="display:grid;gap:10px;margin-top:18px">'
+        f'<input type="hidden" name="_csrf_token" value="{_csrf_token_value() if "_csrf_token_value" in globals() else ""}">'
+        '<button type="submit" name="minutes" value="20" style="padding:13px;border:0;border-radius:14px;background:#2563eb;color:#fff;font-size:15px;font-weight:800">🔓 开放 20 分钟</button>'
+        '<button type="submit" name="minutes" value="60" style="padding:13px;border:0;border-radius:14px;background:#059669;color:#fff;font-size:15px;font-weight:800">🔓 开放 60 分钟</button>'
+        '<button type="submit" name="minutes" value="180" style="padding:13px;border:0;border-radius:14px;background:#f59e0b;color:#0f172a;font-size:15px;font-weight:800">🔓 开放 3 小时</button>'
+        '</form></div></body>'
+    )
 
 
 @app.route('/api/lockquiz/lock-quiz-submit', methods=['POST'])
@@ -21850,6 +21957,9 @@ def lq_remote_control():
             rc['allow_screen_tools'] = request.form.get('allow_screen_tools') == '1'
             rc['video_guard_enabled'] = request.form.get('video_guard_enabled') == '1'
             rc['eye_care_enabled'] = request.form.get('eye_care_enabled') == '1'
+            rc['pet_time_limit_min'] = max(5, min(180, int(request.form.get('pet_time_limit_min') or 15)))
+            rc['ai_apps_time_limit_min'] = max(5, min(180, int(request.form.get('ai_apps_time_limit_min') or 20)))
+            rc['xiaodou_time_limit_min'] = max(5, min(180, int(request.form.get('xiaodou_time_limit_min') or 30)))
             vkw = (request.form.get('video_guard_keywords') or '').strip()
             if vkw:
                 rc['video_guard_keywords'] = vkw[:500]

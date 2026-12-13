@@ -193,6 +193,20 @@
           <p>每使用电脑 25 分钟柔和弹出护眼小休提醒，引导孩子远眺 20 秒、调整坐姿，保护视力。</p>
         </div>
       </div>
+      <div class="row g-2 mb-2">
+        <div class="col-md-4">
+          <label class="form-label small fw-bold mb-1">🐾 AI 宠物每次限时（分钟，超时自动锁屏打卡）</label>
+          <input type="number" name="pet_time_limit_min" min="5" max="180" value="{{ rc.pet_time_limit_min or 15 }}" class="form-control form-control-sm">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small fw-bold mb-1">🚀 AI 教师应用广场每次限时（分钟）</label>
+          <input type="number" name="ai_apps_time_limit_min" min="5" max="180" value="{{ rc.ai_apps_time_limit_min or 20 }}" class="form-control form-control-sm">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small fw-bold mb-1">🎙 知序小豆每次限时（分钟）</label>
+          <input type="number" name="xiaodou_time_limit_min" min="5" max="180" value="{{ rc.xiaodou_time_limit_min or 30 }}" class="form-control form-control-sm">
+        </div>
+      </div>
       <div class="mb-2">
         <label class="form-label small fw-bold mb-1">🎯 实时拦截的视频/娱乐关键词（逗号分隔，家长可自由增删）</label>
         <input name="video_guard_keywords" value="{{ rc.video_guard_keywords }}" class="form-control form-control-sm" placeholder="bilibili,抖音,爱奇艺,腾讯视频,优酷,youtube,游戏...">
