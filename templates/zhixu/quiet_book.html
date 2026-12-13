@@ -126,6 +126,16 @@
 .qb-page{position:relative;width:100%;height:100%;border-radius:26px;overflow:hidden;user-select:none;touch-action:none;background-size:cover!important;background-position:center!important;transition:filter .35s ease}
 .qb-page.night-mode{filter:brightness(.7) contrast(1.08) saturate(1.15)}
 .qb-ambient-fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:8}
+.qb-draw-canvas{position:absolute;inset:0;width:100%;height:100%;z-index:14;pointer-events:none;touch-action:none}
+.qb-draw-canvas.drawing{pointer-events:auto;cursor:crosshair}
+.qb-draw-bar{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:19;display:none;align-items:center;gap:7px;background:rgba(255,255,255,.94);backdrop-filter:blur(10px);border:2px solid #fbcfe8;border-radius:999px;padding:5px 14px;box-shadow:0 10px 24px rgba(236,72,153,.22)}
+.qb-draw-dot{width:22px;height:22px;border-radius:50%;border:2px solid #fff;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+.qb-listen-banner{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:17;display:none;align-items:center;gap:10px;background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;border:2px solid #fff;border-radius:999px;padding:7px 18px;font-size:13.5px;font-weight:900;box-shadow:0 12px 26px rgba(99,102,241,.35)}
+.qb-emote-pop{position:absolute;z-index:24;transform:translate(-50%,-100%);background:#fff;color:#be185d;border:2px solid #fbcfe8;border-radius:999px;padding:3px 11px;font-size:11.5px;font-weight:900;box-shadow:0 6px 16px rgba(236,72,153,.24);pointer-events:none;animation:qbFloatUp 1.25s ease forwards}
+@keyframes qbFloatUp{0%{opacity:0;transform:translate(-50%,-70%) scale(.7)}20%{opacity:1;transform:translate(-50%,-115%) scale(1.06)}100%{opacity:0;transform:translate(-50%,-185%) scale(.96)}}
+.qb-album-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;max-height:360px;overflow-y:auto;margin-top:14px}
+@media(max-width:640px){.qb-album-grid{grid-template-columns:repeat(3,1fr)}}
+.qb-album-cell{border:1.5px solid #f3e4ec;background:linear-gradient(160deg,#fff,#fdf2f8);border-radius:16px;padding:10px 6px;text-align:center}
 .qb-page-veil{position:absolute;inset:0;background:radial-gradient(circle at 50% 45%,rgba(255,255,255,.02),rgba(45,36,56,.12));pointer-events:none;z-index:2}
 /* 中央书脊压痕 + 马卡龙糖果金活页环 */
 .qb-spine{position:absolute;top:0;bottom:0;left:50%;width:28px;transform:translateX(-50%);background:linear-gradient(90deg,rgba(45,36,56,.01),rgba(45,36,56,.15) 48%,rgba(255,255,255,.55) 52%,rgba(45,36,56,.01));pointer-events:none;z-index:4}
@@ -217,15 +227,16 @@
     <div class="qb-logo-wrap">
       <div class="qb-logo-mark">📚</div>
       <div>
-        <div class="qb-logo-title">3D 互动立体安静书馆 <span class="qb-ed-tag">50套精装 · 1200+道具贴纸</span></div>
-        <div class="qb-logo-sub">50套主题 · 1200枚专属道具贴纸 + 48枚百宝箱玩具 + 24枚盲盒隐藏款 · 物理机关 · 配音剧场 · 1:1 实体打印</div>
+        <div class="qb-logo-title">3D 互动立体安静书馆 <span class="qb-ed-tag">50套精装 · 国际旗舰 9.0</span></div>
+        <div class="qb-logo-sub">1200+专属贴纸 · 4种玩法(含双语听音寻物) · 魔法星光画笔 · 物理机关 · 图鉴护照 · 整本 1:1 实体打印</div>
       </div>
     </div>
     <div class="qb-header-actions">
-      <button type="button" class="qb-btn-soft" onclick="qbOpenGalleryModal()">🖼️ 作品画廊</button>
-      <button type="button" class="qb-btn-soft" onclick="qbOpenBadgesModal()">⭐ <strong id="qbStarNum">0</strong> · 🏅 勋章 <strong id="qbBadgeNum">0</strong></button>
-      <button type="button" class="qb-btn-gold" onclick="qbDrawBlindBox()">🎁 每日免费盲盒</button>
-      <a href="{{ url_for('app_portal') }}" class="qb-btn-soft text-decoration-none">← 返回门户</a>
+      <button type="button" class="qb-btn-soft" onclick="qbOpenAlbumModal()">📖 图鉴 <strong id="qbAlbumNum">0</strong></button>
+      <button type="button" class="qb-btn-soft" onclick="qbOpenGalleryModal()">🖼️ 画廊</button>
+      <button type="button" class="qb-btn-soft" onclick="qbOpenBadgesModal()">⭐ <strong id="qbStarNum">0</strong> · 🏅 <strong id="qbBadgeNum">0</strong></button>
+      <button type="button" class="qb-btn-gold" onclick="qbDrawBlindBox()">🎁 每日盲盒</button>
+      <a href="{{ url_for('app_portal') }}" class="qb-btn-soft text-decoration-none">← 门户</a>
     </div>
   </div>
 
@@ -325,10 +336,12 @@
         <div class="qb-mode-seg">
           <button type="button" class="qb-mode-chip active" data-mode="magnet" onclick="qbSetPlayMode('magnet',this)">🧲 磁力对位</button>
           <button type="button" class="qb-mode-chip" data-mode="step" onclick="qbSetPlayMode('step',this)">🧩 分块拼装</button>
+          <button type="button" class="qb-mode-chip" data-mode="listen" onclick="qbSetPlayMode('listen',this)">🎧 听音寻物</button>
           <button type="button" class="qb-mode-chip" data-mode="free" onclick="qbSetPlayMode('free',this)">🎨 自由DIY</button>
         </div>
 
         <div class="d-flex gap-2 flex-wrap">
+          <button type="button" class="qb-btn-soft" style="padding:5px 11px" id="qbDrawBtn" onclick="qbToggleDrawMode()">🖌️ 星光画笔</button>
           <button type="button" class="qb-btn-soft" style="padding:5px 11px" id="qbRecBtn" onclick="qbToggleRecord()">🎙️ 配音</button>
           <button type="button" class="qb-btn-soft" style="padding:5px 11px" onclick="qbPlayTheater()">▶ 演剧场</button>
           <button type="button" class="qb-btn-soft" style="padding:5px 11px" onclick="qbReplayCreation()">🎞 回放</button>
@@ -351,6 +364,21 @@
             <div class="qb-side-tabs" id="qbSideTabs"></div>
             <div class="qb-page" id="qbPage">
               <canvas class="qb-ambient-fx" id="qbAmbientFx" width="960" height="540"></canvas>
+              <canvas class="qb-draw-canvas" id="qbDrawCanvas" width="960" height="540"></canvas>
+              <div class="qb-draw-bar" id="qbDrawBar">
+                <span style="font-size:11.5px;font-weight:900;color:#be185d">🖌️ 魔法画笔</span>
+                <span class="qb-draw-dot" style="background:linear-gradient(135deg,#ec4899,#f59e0b,#38bdf8)" onclick="qbSetBrushColor('rainbow')" title="🌈 彩虹荧光"></span>
+                <span class="qb-draw-dot" style="background:#ec4899" onclick="qbSetBrushColor('#ec4899')" title="樱花粉"></span>
+                <span class="qb-draw-dot" style="background:#38bdf8" onclick="qbSetBrushColor('#38bdf8')" title="晴空蓝"></span>
+                <span class="qb-draw-dot" style="background:#f59e0b" onclick="qbSetBrushColor('#f59e0b')" title="暖金黄"></span>
+                <span class="qb-draw-dot" style="background:#ffffff" onclick="qbSetBrushColor('#ffffff')" title="纯白高光"></span>
+                <button type="button" class="qb-btn-soft" style="padding:2px 9px;font-size:11px" onclick="qbClearDrawing()">🧹 清空涂鸦</button>
+                <button type="button" class="qb-btn-gold" style="padding:2px 10px;font-size:11px" onclick="qbToggleDrawMode()">✓ 完成</button>
+              </div>
+              <div class="qb-listen-banner" id="qbListenBanner">
+                <span id="qbListenPrompt">🎧 请找出贴纸…</span>
+                <button type="button" onclick="qbSpeakListenTarget()" style="border:0;border-radius:999px;padding:3px 10px;background:rgba(255,255,255,.22);color:#fff;font-size:11.5px;font-weight:800;cursor:pointer">🔊 再听一遍</button>
+              </div>
               <div class="qb-page-veil"></div>
               <div class="qb-spine"></div>
               <div class="qb-rings"><div class="qb-ring"></div><div class="qb-ring"></div><div class="qb-ring"></div><div class="qb-ring"></div><div class="qb-ring"></div></div>
@@ -452,6 +480,18 @@
   </div>
 </div>
 
+<!-- 1200 枚图鉴收集护照弹窗 -->
+<div class="qb-modal-mask" id="qbAlbumModal" onclick="if(event.target===this)this.classList.remove('show')">
+  <div class="qb-modal-box">
+    <div class="d-flex justify-content-between align-items-center">
+      <h4 style="margin:0;font-weight:900;color:#2d2438">📖 我的 3D 安静书贴纸收集图鉴</h4>
+      <button type="button" class="qb-btn-soft" onclick="document.getElementById('qbAlbumModal').classList.remove('show')">关闭</button>
+    </div>
+    <div class="small text-muted mt-1" id="qbAlbumSub">每贴上一枚新贴纸即可点亮图鉴，快来集齐 1,200 枚全馆贴纸吧！</div>
+    <div class="qb-album-grid" id="qbAlbumGrid"></div>
+  </div>
+</div>
+
 <!-- 联动奖励浮空 Toast -->
 <div class="qb-toast" id="qbToast"></div>
 
@@ -540,6 +580,101 @@ let qbRecorder = null;
 let qbRecChunks = [];
 let qbAmbientNode = null;
 let qbWheelDeg = 0;
+let qbDrawOn = false;
+let qbBrushColor = 'rainbow';
+let qbListenTargetSid = null;
+let qbCollectedMap = {};
+try { qbCollectedMap = JSON.parse(localStorage.getItem('zhixu_qb_collected_v1') || '{}') || {}; } catch (_) {}
+
+function qbUpdateAlbumCount() {
+  const el = document.getElementById('qbAlbumNum');
+  if (el) el.textContent = Object.keys(qbCollectedMap || {}).length;
+}
+function qbRecordCollected(s) {
+  if (!s || !s.emoji) return;
+  if (!qbCollectedMap[s.emoji]) {
+    qbCollectedMap[s.emoji] = { emoji: s.emoji, zh: s.zh, en: s.en || '' };
+    try { localStorage.setItem('zhixu_qb_collected_v1', JSON.stringify(qbCollectedMap)); } catch (_) {}
+    qbUpdateAlbumCount();
+  }
+}
+function qbOpenAlbumModal() {
+  const list = Object.values(qbCollectedMap || {});
+  document.getElementById('qbAlbumSub').textContent = `已点亮 ${list.length} 枚专属贴纸（继续探索 50 套精装安静书与盲盒，集齐 1,200+ 图鉴！）`;
+  const g = document.getElementById('qbAlbumGrid');
+  g.innerHTML = list.length ? list.map(x => `<div class="qb-album-cell"><div style="font-size:32px">${x.emoji}</div><div style="font-size:11px;font-weight:900;color:#2d2438;margin-top:3px">${x.zh}</div><div style="font-size:9.5px;color:#be185d;font-weight:700">${x.en}</div></div>`).join('')
+    : '<div style="grid-column:1/-1;text-align:center;padding:30px;color:#7c6f89;font-weight:700">🌟 还没有点亮图鉴哦～ 翻开任意一本安静书贴上第一枚贴纸即可开启收集护照！</div>';
+  document.getElementById('qbAlbumModal').classList.add('show');
+}
+function qbSpawnEmote(xPct, yPct) {
+  const pageEl = document.getElementById('qbPage');
+  if (!pageEl) return;
+  const msgs = ['💖 好喜欢! Love it!', '✨ 闪闪发光! Shine!', '🎉 太棒啦! Yay!', '🌟 完美! Perfect!', '🎵 开心! Happy!'];
+  const el = document.createElement('div');
+  el.className = 'qb-emote-pop';
+  el.style.left = xPct + '%'; el.style.top = Math.max(14, yPct - 8) + '%';
+  el.textContent = msgs[Math.floor(Math.random() * msgs.length)];
+  pageEl.appendChild(el);
+  setTimeout(() => el.remove(), 1250);
+}
+function qbPickListenTarget() {
+  const p = qbCurPage(), st = qbGetPageState();
+  const banner = document.getElementById('qbListenBanner');
+  if (!banner || !p) return;
+  if (qbPlayMode !== 'listen') { banner.style.display = 'none'; qbListenTargetSid = null; return; }
+  const rem = (p.stickers || []).filter(s => !st[s.id]);
+  if (!rem.length) {
+    banner.style.display = 'flex';
+    document.getElementById('qbListenPrompt').textContent = '🎉 本页听音寻物全部通关啦！';
+    qbListenTargetSid = null;
+    return;
+  }
+  const t = rem[0];
+  qbListenTargetSid = t.id;
+  banner.style.display = 'flex';
+  document.getElementById('qbListenPrompt').textContent = `🎧 听音寻物：请找出「${t.zh}」(${t.en || ''})`;
+  qbSpeakListenTarget();
+}
+function qbSpeakListenTarget() {
+  const p = qbCurPage();
+  const t = p && (p.stickers || []).find(s => s.id === qbListenTargetSid);
+  if (t) qbSpeakBilingual(`Find the ${t.en || ''}`, `请找出：${t.zh}`);
+}
+function qbToggleDrawMode() {
+  qbDrawOn = !qbDrawOn;
+  const cvs = document.getElementById('qbDrawCanvas'), bar = document.getElementById('qbDrawBar'), btn = document.getElementById('qbDrawBtn');
+  if (cvs) cvs.classList.toggle('drawing', qbDrawOn);
+  if (bar) bar.style.display = qbDrawOn ? 'flex' : 'none';
+  if (btn) btn.textContent = qbDrawOn ? '✓ 退出画笔' : '🖌️ 星光画笔';
+  if (qbDrawOn) qbShowToast('🖌️ 魔法星光画笔已开启！直接在安静书上自由涂鸦画彩虹吧！');
+}
+function qbSetBrushColor(c) { qbBrushColor = c; qbSfx('stick'); }
+function qbClearDrawing() {
+  const cvs = document.getElementById('qbDrawCanvas');
+  if (cvs) cvs.getContext('2d').clearRect(0, 0, cvs.width, cvs.height);
+  qbSfx('peel');
+}
+(function initMagicDraw() {
+  let drawing = false, hue = 0, lx = 0, ly = 0;
+  function bind() {
+    const cvs = document.getElementById('qbDrawCanvas');
+    if (!cvs) return;
+    const ctx = cvs.getContext('2d');
+    const pt = (e) => { const r = cvs.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * 960, ((e.clientY - r.top) / r.height) * 540]; };
+    cvs.addEventListener('pointerdown', e => { if (!qbDrawOn) return; drawing = true; cvs.setPointerCapture(e.pointerId); [lx, ly] = pt(e); });
+    cvs.addEventListener('pointermove', e => {
+      if (!drawing || !qbDrawOn) return;
+      const [nx, ny] = pt(e);
+      hue = (hue + 6) % 360;
+      ctx.strokeStyle = qbBrushColor === 'rainbow' ? `hsl(${hue},92%,60%)` : qbBrushColor;
+      ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.shadowBlur = 8; ctx.shadowColor = ctx.strokeStyle;
+      ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(nx, ny); ctx.stroke();
+      lx = nx; ly = ny;
+    });
+    cvs.addEventListener('pointerup', () => { drawing = false; });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind); else bind();
+})();
 
 function qbShowToast(msg) {
   const el = document.getElementById('qbToast');
@@ -620,6 +755,7 @@ function qbSaveStats() {
 function qbRenderStatsAndHero() {
   document.getElementById('qbStarNum').textContent = qbStats.stars || 0;
   document.getElementById('qbBadgeNum').textContent = (qbStats.badges || []).length;
+  qbUpdateAlbumCount();
   const hb = QB_PRESETS[qbTodayHeroIdx()] || QB_PRESETS[0];
   if (!hb) return;
   const d = new Date();
@@ -908,6 +1044,8 @@ function qbRenderPage() {
   const slider = document.getElementById('qbPullSlider');
   if (slider) slider.value = 0;
   qbInitScratchCard(b, qbCurPageIdx);
+  qbPickListenTarget();
+  qbUpdateAlbumCount();
 
   const stickers = p.stickers || [];
   let placedCount = 0;
@@ -974,7 +1112,13 @@ function qbToggleSticker(sid) {
   if (st[sid]) {
     delete st[sid]; qbSfx('peel');
   } else {
+    if (qbPlayMode === 'listen' && qbListenTargetSid && sid !== qbListenTargetSid) {
+      qbSfx('peel'); qbShowToast('🎧 再听一遍哦～ 找找语音说的那一枚贴纸吧！'); qbSpeakListenTarget();
+      return;
+    }
     st[sid] = { x: s.x, y: s.y, scale: 1, rot: 0, flip: 1 };
+    qbRecordCollected(s);
+    qbSpawnEmote(s.x, s.y);
     qbActionLog.push({ bookId: b.id, pageIdx: qbCurPageIdx, sid, ts: Date.now() });
     qbSfx('stick'); qbSpeakBilingual(s.en, s.zh);
     const doneAll = (p.stickers || []).every(x => !!st[x.id]);
@@ -1285,6 +1429,8 @@ function qbSavePhoto() {
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(s.emoji, 0, 0); ctx.restore();
     });
+    const dCvs = document.getElementById('qbDrawCanvas');
+    if (dCvs) ctx.drawImage(dCvs, 0, 0, 1280, 750);
     const a = document.createElement('a'); a.download = `${b.title}_安静书留念.png`; a.href = c.toDataURL('image/png'); a.click();
     qbSfx('win');
   };
