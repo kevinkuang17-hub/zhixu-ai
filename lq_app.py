@@ -21537,12 +21537,21 @@ def lq_api_lock_members():
     members = []
     for m in (cfg.get('members') or []):
         if isinstance(m, dict) and (m.get('name') or '').strip():
+            raw_g = m.get('grade')
+            if str(raw_g).strip().lower() in ('0', 'k', 'kindergarten', '幼儿园', '小班', '中班', '大班'):
+                g_val = 0
+            else:
+                try:
+                    g_val = max(0, min(9, int(raw_g if raw_g is not None and str(raw_g).strip() != '' else 3)))
+                except Exception:
+                    g_val = 3
             members.append({
                 'name': str(m.get('name')).strip(),
-                'grade': int(m.get('grade') or 3),
+                'grade': g_val,
+                'grade_label': '幼儿园' if g_val == 0 else f'{g_val}年级',
                 'count': max(3, min(15, int(m.get('count') or 5))),
                 'pass_score': max(60, min(100, int(m.get('pass_score') or 80))),
-                'subjects': list(m.get('subjects') or ['math', 'chinese', 'english']),
+                'subjects': list(m.get('subjects') or ['math', 'chinese', 'english', 'geography', 'science']),
             })
     if not members:
         try:
@@ -21573,80 +21582,143 @@ def lq_api_lock_quiz_start():
         if isinstance(m, dict) and str(m.get('name') or '').strip() == member_name:
             matched = m
             break
-    grade = int((matched or {}).get('grade') or data.get('grade') or 3)
+    raw_g = (matched or {}).get('grade') if matched is not None else data.get('grade')
+    if str(raw_g).strip().lower() in ('0', 'k', 'kindergarten', '幼儿园', '小班', '中班', '大班'):
+        grade = 0
+    else:
+        try:
+            grade = max(0, min(9, int(raw_g if raw_g is not None and str(raw_g).strip() != '' else 3)))
+        except Exception:
+            grade = 3
+    grade_label = '幼儿园' if grade == 0 else f'{grade}年级'
     count = max(3, min(10, int((matched or {}).get('count') or 5)))
     pass_score = max(60, min(100, int((matched or {}).get('pass_score') or 80)))
 
     qs = []
-    # 1. 动态数学计算题（按年级自适应难度）
-    math_cnt = max(2, count - 2)
+    # 1. 严格按对应年级生成数学/启蒙计算题（绝不跨年级超纲）
+    math_cnt = 2 if count >= 4 else 1
     for _ in range(math_cnt):
-        if grade <= 2:
-            a, b = _rnd_q.randint(6, 35), _rnd_q.randint(4, 28)
+        if grade == 0:  # 幼儿园：10 以内数数与简单加减
+            a, b = _rnd_q.randint(1, 5), _rnd_q.randint(1, 4)
+            ans = a + b
+            qtxt = f'🍎 {a} 个苹果再加 {b} 个苹果，一共是几个？'
+        elif grade == 1:  # 一年级：20 以内加减法
+            a, b = _rnd_q.randint(5, 15), _rnd_q.randint(2, 9)
             op = _rnd_q.choice(['+', '-'])
-            if op == '-' and a < b:
-                a, b = b, a
+            if op == '-' and a < b: a, b = b, a
             ans = a + b if op == '+' else a - b
             qtxt = f'{a} {op} {b} = ?'
-        elif grade <= 4:
+        elif grade == 2:  # 二年级：100 以内加减或表内乘法
             if _rnd_q.random() < 0.5:
-                a, b = _rnd_q.randint(3, 12), _rnd_q.randint(4, 12)
-                ans = a * b
-                qtxt = f'{a} × {b} = ?'
+                a, b = _rnd_q.randint(2, 9), _rnd_q.randint(2, 9)
+                ans, qtxt = a * b, f'{a} × {b} = ?'
             else:
-                a, b = _rnd_q.randint(25, 180), _rnd_q.randint(15, 95)
-                ans = a + b
-                qtxt = f'{a} + {b} = ?'
-        else:
-            a, b = _rnd_q.randint(11, 29), _rnd_q.randint(3, 9)
-            ans = a * b
-            qtxt = f'{a} × {b} = ?'
+                a, b = _rnd_q.randint(21, 68), _rnd_q.randint(12, 31)
+                ans, qtxt = a + b, f'{a} + {b} = ?'
+        elif grade == 3:  # 三年级：两位数乘一位数 / 三位数加减 / 表内除法
+            if _rnd_q.random() < 0.5:
+                a, b = _rnd_q.randint(12, 39), _rnd_q.randint(3, 8)
+                ans, qtxt = a * b, f'{a} × {b} = ?'
+            else:
+                b = _rnd_q.randint(3, 9)
+                ans = _rnd_q.randint(4, 12)
+                a = b * ans
+                qtxt = f'{a} ÷ {b} = ?'
+        elif grade == 4:  # 四年级：两位数乘两位数 / 运算律
+            a, b = _rnd_q.randint(12, 28), _rnd_q.randint(11, 19)
+            ans, qtxt = a * b, f'{a} × {b} = ?'
+        elif grade in (5, 6):  # 五六年级：方程 / 百分数 / 几何周长面积
+            a, b = _rnd_q.randint(3, 9), _rnd_q.randint(4, 15)
+            ans = b
+            qtxt = f'解方程：{a}x + {a} = {a * b + a}，则 x = ?'
+        else:  # 七到九年级：初中代数与一元一次方程
+            a, b, c = _rnd_q.randint(2, 7), _rnd_q.randint(3, 12), _rnd_q.randint(2, 9)
+            ans = b
+            qtxt = f'已知 {a}x - {c} = {a * b - c}，求 x 的值？'
         opts = {str(ans)}
         while len(opts) < 4:
-            delta = _rnd_q.choice([-10, -3, -2, -1, 1, 2, 3, 10])
-            cand = ans + delta
+            step = _rnd_q.choice([-2, -1, 1, 2, 3]) if grade <= 1 else _rnd_q.choice([-10, -3, -2, -1, 1, 2, 3, 10])
+            cand = ans + step
             if cand >= 0:
                 opts.add(str(cand))
         opt_list = list(opts)
         _rnd_q.shuffle(opt_list)
-        qs.append({'subject': '数学', 'q': qtxt, 'opts': opt_list, 'ans': str(ans)})
+        qs.append({'subject': '数学启蒙' if grade == 0 else '数学', 'q': qtxt, 'opts': opt_list, 'ans': str(ans)})
 
-    # 2. 语文、英语、地理、科学按年级自动出题题库（1-9年级）
-    grade_tier = 'low' if grade <= 3 else ('mid' if grade <= 6 else 'high')
-    extra_pool = [
-        {'subject': '语文', 'g': 'low', 'q': '「床前明月光」的下一句是？', 'opts': ['疑是地上霜', '举头望明月', '低头思故乡', '春眠不觉晓'], 'ans': '疑是地上霜'},
-        {'subject': '语文', 'g': 'low', 'q': '「春眠不觉晓」的作者是哪位诗人？', 'opts': ['孟浩然', '李白', '杜甫', '白居易'], 'ans': '孟浩然'},
-        {'subject': '语文', 'g': 'mid', 'q': '下列成语中没有错别字的是？', 'opts': ['专心致志', '专心至志', '画蛇添足儿', '刻舟求健'], 'ans': '专心致志'},
-        {'subject': '语文', 'g': 'mid', 'q': '「会当凌绝顶，一览众山小」描写的是哪座山？', 'opts': ['泰山', '黄山', '华山', '庐山'], 'ans': '泰山'},
-        {'subject': '语文', 'g': 'high', 'q': '《岳阳楼记》中「先天下之忧而忧」的作者是？', 'opts': ['范仲淹', '欧阳修', '苏轼', '王安石'], 'ans': '范仲淹'},
-        {'subject': '英语', 'g': 'low', 'q': '「苹果」的英文单词是？', 'opts': ['apple', 'banana', 'orange', 'grape'], 'ans': 'apple'},
-        {'subject': '英语', 'g': 'low', 'q': '「图书馆」的英文单词是？', 'opts': ['library', 'school', 'garden', 'hospital'], 'ans': 'library'},
-        {'subject': '英语', 'g': 'mid', 'q': '英文句子 "She ___ to school every day." 应填？', 'opts': ['goes', 'go', 'going', 'went'], 'ans': 'goes'},
-        {'subject': '英语', 'g': 'high', 'q': '单词 "environment" 的中文意思是？', 'opts': ['环境', '发明', '政府', '实验'], 'ans': '环境'},
-        {'subject': '地理', 'g': 'low', 'q': '中国的首都是哪座城市？', 'opts': ['北京', '上海', '广州', '西安'], 'ans': '北京'},
-        {'subject': '地理', 'g': 'mid', 'q': '中国最长的河流是哪一条？', 'opts': ['长江', '黄河', '珠江', '黑龙江'], 'ans': '长江'},
-        {'subject': '地理', 'g': 'mid', 'q': '世界上面积最大的大洋是？', 'opts': ['太平洋', '大西洋', '印度洋', '北冰洋'], 'ans': '太平洋'},
-        {'subject': '地理', 'g': 'high', 'q': '我国地势的总体特征是？', 'opts': ['西高东低，呈三级阶梯', '东高西低', '南高北低', '四周高中间低'], 'ans': '西高东低，呈三级阶梯'},
-        {'subject': '科学', 'g': 'low', 'q': '水在标准大气压下多少度会沸腾？', 'opts': ['100℃', '0℃', '50℃', '80℃'], 'ans': '100℃'},
-        {'subject': '科学', 'g': 'mid', 'q': '植物进行光合作用主要需要什么？', 'opts': ['阳光、水和二氧化碳', '只要泥土', '只需要月亮', '不需要水'], 'ans': '阳光、水和二氧化碳'},
-        {'subject': '科学', 'g': 'mid', 'q': '太阳系中离太阳最近的行星是？', 'opts': ['水星', '金星', '地球', '火星'], 'ans': '水星'},
-        {'subject': '科学', 'g': 'high', 'q': '声音在下列哪种介质中传播速度最快？', 'opts': ['钢铁（固体）', '水（液体）', '空气（气体）', '真空'], 'ans': '钢铁（固体）'},
-    ]
-    preferred = [x for x in extra_pool if x['g'] == grade_tier] + [x for x in extra_pool if x['g'] != grade_tier]
-    # 确保语文、英语、地理、科学轮换覆盖
-    picked_subs = []
-    seen_s = set()
-    for item in preferred:
-        if item['subject'] not in seen_s:
-            picked_subs.append(item)
-            seen_s.add(item['subject'])
-    _rnd_q.shuffle(picked_subs)
-    for item in picked_subs[:max(2, count - len(qs))]:
+    # 2. 严格分年级（0=幼儿园, 1..9=一至九年级）专属多学科题库，绝不串年级！
+    STRICT_GRADE_BANKS = {
+        0: [
+            {'subject': '语言启蒙', 'q': '过马路时，红灯停，绿灯应该怎么走？', 'opts': ['绿灯行', '快跑过去', '原地转圈', '闭眼睛走'], 'ans': '绿灯行'},
+            {'subject': '语言启蒙', 'q': '小兔子最喜欢吃下面哪种食物？', 'opts': ['胡萝卜', '石头', '电池', '橡皮擦'], 'ans': '胡萝卜'},
+            {'subject': '英语启蒙', 'q': '小猫的英文单词是？', 'opts': ['cat', 'dog', 'fish', 'bird'], 'ans': 'cat'},
+            {'subject': '英语启蒙', 'q': '红色的英文单词是？', 'opts': ['red', 'blue', 'green', 'black'], 'ans': 'red'},
+            {'subject': '自然常识', 'q': '白天挂在天上、带给我们阳光和温暖的是？', 'opts': ['太阳', '月亮', '路灯', '气球'], 'ans': '太阳'},
+            {'subject': '自然常识', 'q': '一年有几个季节（春夏秋冬）？', 'opts': ['4 个', '2 个', '6 个', '10 个'], 'ans': '4 个'},
+        ],
+        1: [
+            {'subject': '语文', 'q': '「鹅，鹅，鹅，曲项向天歌」出自哪首古诗？', 'opts': ['《咏鹅》', '《静夜思》', '《春晓》', '《悯农》'], 'ans': '《咏鹅》'},
+            {'subject': '英语', 'q': '「苹果」的英文单词是？', 'opts': ['apple', 'book', 'pen', 'desk'], 'ans': 'apple'},
+            {'subject': '地理常识', 'q': '我们的祖国叫什么名字？', 'opts': ['中国', '英国', '法国', '巴西'], 'ans': '中国'},
+            {'subject': '科学', 'q': '鱼儿在水里呼吸主要靠什么器官？', 'opts': ['鳃', '耳朵', '鼻子', '翅膀'], 'ans': '鳃'},
+        ],
+        2: [
+            {'subject': '语文', 'q': '「春眠不觉晓，处处闻啼鸟」的作者是？', 'opts': ['孟浩然', '李白', '杜甫', '白居易'], 'ans': '孟浩然'},
+            {'subject': '英语', 'q': '早上向老师问好应该说？', 'opts': ['Good morning', 'Good night', 'Goodbye', 'Thank you'], 'ans': 'Good morning'},
+            {'subject': '地理常识', 'q': '太阳每天从哪个方向升起？', 'opts': ['东方', '西方', '南方', '北方'], 'ans': '东方'},
+            {'subject': '科学', 'q': '水结成冰需要降到多少摄氏度以下？', 'opts': ['0℃', '50℃', '100℃', '37℃'], 'ans': '0℃'},
+        ],
+        3: [
+            {'subject': '语文', 'q': '「停车坐爱枫林晚，霜叶红于二月花」描写的是什么季节？', 'opts': ['秋季', '春季', '夏季', '冬季'], 'ans': '秋季'},
+            {'subject': '语文', 'q': '下列成语书写完全正确的是？', 'opts': ['专心致志', '专心至志', '画蛇天足', '刻舟求健'], 'ans': '专心致志'},
+            {'subject': '英语', 'q': '「图书馆」的英文单词是？', 'opts': ['library', 'school', 'hospital', 'park'], 'ans': 'library'},
+            {'subject': '地理', 'q': '中国的首都是哪座城市？', 'opts': ['北京', '上海', '广州', '成都'], 'ans': '北京'},
+            {'subject': '科学', 'q': '水在标准大气压下沸腾的温度是？', 'opts': ['100℃', '0℃', '60℃', '80℃'], 'ans': '100℃'},
+        ],
+        4: [
+            {'subject': '语文', 'q': '「横看成岭侧成峰，远近高低各不同」写的是哪座名山？', 'opts': ['庐山', '泰山', '黄山', '华山'], 'ans': '庐山'},
+            {'subject': '英语', 'q': '句子 "What time is it?" 的中文意思是？', 'opts': ['现在几点了？', '你叫什么名字？', '今天星期几？', '你在哪里？'], 'ans': '现在几点了？'},
+            {'subject': '地理', 'q': '中国最长的河流是哪一条？', 'opts': ['长江', '黄河', '珠江', '松花江'], 'ans': '长江'},
+            {'subject': '科学', 'q': '电路中能让小灯泡亮起来的必须条件是形成？', 'opts': ['闭合回路', '断路', '单根导线', '塑料连接'], 'ans': '闭合回路'},
+        ],
+        5: [
+            {'subject': '语文', 'q': '中国四大名著中，讲述唐僧师徒西天取经的是？', 'opts': ['《西游记》', '《三国演义》', '《水浒传》', '《红楼梦》'], 'ans': '《西游记》'},
+            {'subject': '英语', 'q': '句子 "She ___ to school every day." 应填？', 'opts': ['goes', 'go', 'going', 'went'], 'ans': 'goes'},
+            {'subject': '地理', 'q': '世界上面积最大的大洋是？', 'opts': ['太平洋', '大西洋', '印度洋', '北冰洋'], 'ans': '太平洋'},
+            {'subject': '科学', 'q': '植物进行光合作用主要需要？', 'opts': ['阳光、水和二氧化碳', '只要泥土', '只需要氧气', '不需要阳光'], 'ans': '阳光、水和二氧化碳'},
+        ],
+        6: [
+            {'subject': '语文', 'q': '「会当凌绝顶，一览众山小」的作者是唐代诗人？', 'opts': ['杜甫', '李白', '王维', '白居易'], 'ans': '杜甫'},
+            {'subject': '英语', 'q': '单词 "science" 的中文意思是？', 'opts': ['科学', '历史', '地理', '音乐'], 'ans': '科学'},
+            {'subject': '地理', 'q': '地球自转一周大约需要多长时间？', 'opts': ['24 小时', '365 天', '30 天', '12 小时'], 'ans': '24 小时'},
+            {'subject': '科学', 'q': '太阳系中离太阳最近的行星是？', 'opts': ['水星', '金星', '地球', '火星'], 'ans': '水星'},
+        ],
+        7: [
+            {'subject': '语文', 'q': '「学而不思则罔，思而不学则殆」出自哪部经典？', 'opts': ['《论语》', '《孟子》', '《道德经》', '《史记》'], 'ans': '《论语》'},
+            {'subject': '英语', 'q': '单词 "environment" 的中文意思是？', 'opts': ['环境', '发明', '政府', '实验'], 'ans': '环境'},
+            {'subject': '地理', 'q': '划分地球南北半球的分界线是？', 'opts': ['赤道', '本初子午线', '北回归线', '南极圈'], 'ans': '赤道'},
+            {'subject': '科学', 'q': '细胞中控制生物遗传信息的结构是？', 'opts': ['细胞核', '细胞壁', '液泡', '细胞膜'], 'ans': '细胞核'},
+        ],
+        8: [
+            {'subject': '语文', 'q': '《岳阳楼记》中「先天下之忧而忧」的作者是？', 'opts': ['范仲淹', '欧阳修', '苏轼', '柳宗元'], 'ans': '范仲淹'},
+            {'subject': '英语', 'q': '短语 "look forward to" 后面接动词应用什么形式？', 'opts': ['动名词 (doing)', '动词原形', '过去分词', '不定式'], 'ans': '动名词 (doing)'},
+            {'subject': '地理', 'q': '我国地势的总体特征是？', 'opts': ['西高东低，呈三级阶梯', '东高西低', '南高北低', '四周高中间低'], 'ans': '西高东低，呈三级阶梯'},
+            {'subject': '科学', 'q': '声音在下列哪种介质中传播速度最快？', 'opts': ['钢铁（固体）', '水（液体）', '空气（气体）', '真空'], 'ans': '钢铁（固体）'},
+        ],
+        9: [
+            {'subject': '语文', 'q': '「长风破浪会有时，直挂云帆济沧海」出自李白的哪首诗？', 'opts': ['《行路难》', '《将进酒》', '《蜀道难》', '《早发白帝城》'], 'ans': '《行路难》'},
+            {'subject': '英语', 'q': '单词 "achievement" 的中文意思是？', 'opts': ['成就', '协议', '冒险', '注意'], 'ans': '成就'},
+            {'subject': '地理', 'q': '秦岭—淮河一线大致与我国哪条等温线重合？', 'opts': ['1月 0℃ 等温线', '1月 10℃ 等温线', '7月 20℃ 等温线', '年均 25℃ 线'], 'ans': '1月 0℃ 等温线'},
+            {'subject': '科学', 'q': '欧姆定律的数学表达式是？', 'opts': ['I = U / R', 'P = U / I', 'F = m / a', 'W = F / s'], 'ans': 'I = U / R'},
+        ],
+    }
+    bank = list(STRICT_GRADE_BANKS.get(grade, STRICT_GRADE_BANKS[3]))
+    _rnd_q.shuffle(bank)
+    for item in bank[:max(2, count - len(qs))]:
         o = list(item['opts'])
         _rnd_q.shuffle(o)
         qs.append({'subject': item['subject'], 'q': item['q'], 'opts': o, 'ans': item['ans']})
 
-    return jsonify({'ok': True, 'member': member_name or '小同学', 'grade': grade, 'pass_score': pass_score, 'questions': qs[:count]})
+    return jsonify({'ok': True, 'member': member_name or '小同学', 'grade': grade, 'grade_label': grade_label, 'pass_score': pass_score, 'questions': qs[:count]})
 
 
 _QR_UNLOCK_TOKENS = {}

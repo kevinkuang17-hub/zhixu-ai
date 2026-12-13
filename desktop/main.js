@@ -1551,7 +1551,8 @@ async function loadMembers(){
   list.forEach(m=>{
     const b=document.createElement('button');
     b.type='button';
-    b.textContent='👦 '+m.name+'（'+m.grade+'年级）';
+    const gLabel = m.grade_label || (Number(m.grade) === 0 ? '幼儿园' : (m.grade + '年级'));
+    b.textContent=(Number(m.grade) === 0 ? '👶 ' : '👦 ')+m.name+'（'+gLabel+'）';
     b.style.cssText='width:auto;margin:0;padding:7px 14px;border-radius:999px;background:#f1f5f9;color:#1e293b;font-size:13px;font-weight:800;border:2px solid transparent';
     b.onclick=()=>{
       selectedMember=m;
@@ -1616,7 +1617,8 @@ async function startSystemQuiz(){
   document.getElementById('step2Pill').textContent='③ 答题中…';
   document.getElementById('quizLockedMask').style.display='none';
   document.getElementById('quizPlayBox').style.display='flex';
-  document.getElementById('qStuBadge').textContent='👤 '+selectedMember.name+'（'+selectedMember.grade+'年级）';
+  const gLabel = selectedMember.grade_label || (Number(selectedMember.grade) === 0 ? '幼儿园' : (selectedMember.grade + '年级'));
+  document.getElementById('qStuBadge').textContent='👤 '+selectedMember.name+'（'+gLabel+'专属题库）';
   document.getElementById('qFeedback').textContent='正在由智学中心生成今日打卡题目…';
   try{
     const r=await fetch(BASE_URL+'/api/lockquiz/lock-quiz-start',{
