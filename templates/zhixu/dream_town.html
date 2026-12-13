@@ -124,8 +124,16 @@ function dtRenderMenu() {
   ).join('');
 }
 function dtPick(id) {
-  if (!dtOrder.some(x => x.id === id)) { document.getElementById('dtMsg').textContent = '💡 顾客没有点这个哦，看清楚上方订单再选！'; document.getElementById('dtMsg').style.color = '#dc2626'; return; }
-  if (!dtPicked.includes(id)) dtPicked.push(id);
+  if (!dtOrder.some(x => x.id === id)) {
+    if (window.ZXCreative) ZXCreative.sfx('err');
+    document.getElementById('dtMsg').textContent = '💡 顾客没有点这个哦，看清楚上方订单再选！';
+    document.getElementById('dtMsg').style.color = '#dc2626';
+    return;
+  }
+  if (!dtPicked.includes(id)) {
+    dtPicked.push(id);
+    if (window.ZXCreative) ZXCreative.sfx('bead_snap');
+  }
   dtRenderMenu();
   if (dtOrder.every(x => dtPicked.includes(x.id))) {
     const change = dtPaid - dtTotal;
@@ -153,6 +161,7 @@ function dtCheckChange(val, ans) {
   } else {
     document.getElementById('dtMsg').textContent = `💡 再算一算哦：${dtPaid} 减去 ${dtTotal} 等于多少呢？`;
     document.getElementById('dtMsg').style.color = '#dc2626';
+    if (window.ZXCreative) ZXCreative.sfx('err');
   }
 }
 function dtBuyUpg(id) {

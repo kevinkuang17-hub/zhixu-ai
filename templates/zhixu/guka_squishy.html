@@ -125,7 +125,7 @@ function gkInitPopit() {
       btn.dataset.pop = '1';
       btn.style.transform = 'scale(0.86)';
       btn.style.boxShadow = 'inset 0 6px 12px rgba(0,0,0,.35)';
-      if (window.ZXCreative) ZXCreative.sfx('pop');
+      if (window.ZXCreative) ZXCreative.sfx('bubble_pop');
       const allPopped = Array.from(g.children).every(x => x.dataset.pop === '1');
       if (allPopped) {
         if (window.ZXCreative) ZXCreative.reward('popit', 5, '🫧 整盘彩虹灭鼠先锋按完啦！超解压');
@@ -159,6 +159,7 @@ function gkAddCharm(em) {
     el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up);
   };
   document.getElementById('gkCharmsLayer').appendChild(el);
+  if (window.ZXCreative) ZXCreative.sfx('bead_snap');
 }
 function gkSprinkleGlitter() {
   const c = document.getElementById('gkCanvas'), ctx = c.getContext('2d');
@@ -167,7 +168,7 @@ function gkSprinkleGlitter() {
     ctx.fillStyle = cols[Math.floor(Math.random() * cols.length)];
     ctx.beginPath(); ctx.arc(24 + Math.random() * 292, 24 + Math.random() * 292, 2 + Math.random() * 3.5, 0, Math.PI * 2); ctx.fill();
   }
-  if (window.ZXCreative) ZXCreative.sfx('pop');
+  if (window.ZXCreative) ZXCreative.sfx('sparkle');
 }
 function gkExportGuka() {
   const c = document.createElement('canvas'); c.width = 340; c.height = 340;
@@ -186,14 +187,7 @@ function sqHit(el) {
   if (sqTotal % 10 === 0 && window.ZXCreative) ZXCreative.reward('guka_squishy', 3, '🍡 解压连击 ' + sqTotal + ' 次！心情超放松');
 }
 function sqPlayAsmr() {
-  try {
-    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-    if (!gkCtxAudio) gkCtxAudio = new AC(); if (gkCtxAudio.state === 'suspended') gkCtxAudio.resume();
-    const now = gkCtxAudio.currentTime, o = gkCtxAudio.createOscillator(), g = gkCtxAudio.createGain();
-    o.type = 'sine'; o.frequency.setValueAtTime(220, now); o.frequency.exponentialRampToValueAtTime(110, now + 0.14);
-    g.gain.setValueAtTime(0.18, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
-    o.connect(g); g.connect(gkCtxAudio.destination); o.start(now); o.stop(now + 0.2);
-  } catch (_) {}
+  if (window.ZXCreative) { ZXCreative.sfx('squish'); return; }
 }
 
 // 奶油胶 3D 挤花画笔

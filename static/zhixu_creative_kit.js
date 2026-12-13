@@ -1,29 +1,160 @@
 /* =====================================================================
- * 知序 AI 创意工坊共享旗舰引擎（音效 · 全屏烟花 · 智学积分/萌宠联动 · 奖励横幅）
+ * 知序 AI 创意工坊共享旗舰引擎 2.0
+ * （高保真 ASMR/乐器音效合成 · 全屏烟花 · 智学积分/萌宠联动 · 7大模块极速切换）
  * ===================================================================== */
 window.ZXCreative = (function () {
   var ctx = null;
-  function sfx(kind) {
+  var noiseBuf = null;
+  var pentaIdx = 0;
+  var lastSnapTs = 0;
+  var PENTA = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98];
+  var muted = false;
+  try { muted = localStorage.getItem('zx_creative_muted') === '1'; } catch (_) {}
+
+  function getCtx() {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    if (!ctx) ctx = new AC();
+    if (ctx.state === 'suspended') ctx.resume();
+    return ctx;
+  }
+
+  function getNoise(ac) {
+    if (noiseBuf && noiseBuf.sampleRate === ac.sampleRate) return noiseBuf;
+    var len = ac.sampleRate * 1.6;
+    var buf = ac.createBuffer(1, len, ac.sampleRate);
+    var d = buf.getChannelData(0);
+    var b0 = 0, b1 = 0, b2 = 0;
+    for (var i = 0; i < len; i++) {
+      var w = Math.random() * 2 - 1;
+      b0 = 0.997 * b0 + w * 0.029;
+      b1 = 0.985 * b1 + w * 0.032;
+      b2 = 0.950 * b2 + w * 0.048;
+      d[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2 + w * 0.18) * 1.4));
+    }
+    noiseBuf = buf;
+    return buf;
+  }
+
+  function playTone(ac, f, dur, dl, vol, wave, fEnd) {
+    var now = ac.currentTime + (dl || 0);
+    var o = ac.createOscillator();
+    var g = ac.createGain();
+    o.type = wave || 'sine';
+    o.frequency.setValueAtTime(f, now);
+    if (fEnd) o.frequency.exponentialRampToValueAtTime(fEnd, now + dur);
+    g.gain.setValueAtTime(0.0008, now);
+    g.gain.linearRampToValueAtTime(vol || 0.14, now + Math.min(0.012, dur * 0.25));
+    g.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+    o.connect(g);
+    g.connect(ac.destination);
+    o.start(now);
+    o.stop(now + dur + 0.02);
+  }
+
+  function playNoise(ac, dur, dl, vol, bpFreq, bpQ, bpEnd) {
+    var now = ac.currentTime + (dl || 0);
+    var src = ac.createBufferSource();
+    src.buffer = getNoise(ac);
+    var flt = ac.createBiquadFilter();
+    flt.type = 'bandpass';
+    flt.frequency.setValueAtTime(bpFreq || 2400, now);
+    if (bpEnd) flt.frequency.exponentialRampToValueAtTime(bpEnd, now + dur);
+    flt.Q.setValueAtTime(bpQ || 2.0, now);
+    var g = ac.createGain();
+    g.gain.setValueAtTime(0.0008, now);
+    g.gain.linearRampToValueAtTime(vol || 0.12, now + Math.min(0.01, dur * 0.2));
+    g.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+    src.connect(flt);
+    flt.connect(g);
+    g.connect(ac.destination);
+    src.start(now, Math.random() * 0.4, dur + 0.02);
+  }
+
+  function sfx(kind, opts) {
+    if (muted) return;
     try {
-      var AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      if (!ctx) ctx = new AC();
-      if (ctx.state === 'suspended') ctx.resume();
-      var now = ctx.currentTime;
-      function tone(f, d, dl, v, w) {
-        var o = ctx.createOscillator(), g = ctx.createGain();
-        o.type = w || 'triangle'; o.frequency.setValueAtTime(f, now + dl);
-        g.gain.setValueAtTime(0.001, now + dl);
-        g.gain.exponentialRampToValueAtTime(v || 0.18, now + dl + 0.015);
-        g.gain.exponentialRampToValueAtTime(0.001, now + dl + d);
-        o.connect(g); g.connect(ctx.destination);
-        o.start(now + dl); o.stop(now + dl + d + 0.02);
+      var ac = getCtx();
+      if (!ac) return;
+      var nowMs = Date.now();
+
+      if (kind === 'bead_snap') {
+        // 梦幻木琴 + 真实塑料卡扣脆响（连滑自动走五声音阶）
+        if (nowMs - lastSnapTs > 650) pentaIdx = 0;
+        lastSnapTs = nowMs;
+        var freq = PENTA[pentaIdx % PENTA.length];
+        pentaIdx++;
+        playNoise(ac, 0.022, 0, 0.13, 3200, 2.8);
+        playTone(ac, freq, 0.16, 0, 0.15, 'sine');
+        playTone(ac, freq * 2, 0.09, 0, 0.05, 'triangle');
+      } else if (kind === 'bead_asmr') {
+        // 纯正拼豆入板 ASMR 咔哒清脆声
+        var jitter = 0.92 + Math.random() * 0.18;
+        playNoise(ac, 0.018, 0, 0.18, 3600 * jitter, 3.2);
+        playTone(ac, 1480 * jitter, 0.028, 0, 0.10, 'triangle', 680 * jitter);
+        playTone(ac, 420 * jitter, 0.032, 0.004, 0.07, 'sine', 240);
+      } else if (kind === 'bead_erase') {
+        // 柔和拔豆气泡声
+        playTone(ac, 460, 0.09, 0, 0.11, 'sine', 210);
+        playNoise(ac, 0.028, 0, 0.07, 1400, 1.8);
+      } else if (kind === 'bead_pour') {
+        // 倒豆哗啦声（油漆桶 / 载入模板）
+        for (var i = 0; i < 8; i++) {
+          var dl = i * 0.032;
+          var jf = 2600 + Math.random() * 1800;
+          playNoise(ac, 0.02, dl, 0.11, jf, 2.8);
+          playTone(ac, PENTA[i % PENTA.length], 0.11, dl, 0.07, 'sine');
+        }
+      } else if (kind === 'iron_steam') {
+        // 真实魔法熨斗滋滋蒸汽声 + 融合光效和弦
+        playNoise(ac, 0.95, 0, 0.14, 1500, 1.2, 3200);
+        playNoise(ac, 0.55, 0.55, 0.10, 2800, 1.5, 1100);
+        [523.25, 659.25, 783.99, 1046.5].forEach(function (f, i) {
+          playTone(ac, f, 0.36, 0.85 + i * 0.07, 0.12, 'sine');
+        });
+      } else if (kind === 'bubble_pop') {
+        // 灭鼠先锋硅胶脆啵声
+        var bf = 260 + Math.random() * 80;
+        playTone(ac, bf, 0.065, 0, 0.18, 'sine', bf * 2.7);
+        playNoise(ac, 0.015, 0.01, 0.12, 2900, 2.4);
+      } else if (kind === 'squish') {
+        // 慢回弹捏捏 ASMR 软糯解压声
+        playNoise(ac, 0.18, 0, 0.08, 700, 1.4, 380);
+        playTone(ac, 190, 0.14, 0, 0.11, 'sine', 110);
+        playTone(ac, 120, 0.16, 0.11, 0.08, 'sine', 210);
+      } else if (kind === 'page_flip') {
+        // 仿真纸页翻动沙沙声
+        playNoise(ac, 0.14, 0, 0.10, 1600, 1.1, 3400);
+      } else if (kind === 'sparkle') {
+        [1046.5, 1318.5, 1567.98, 2093].forEach(function (f, i) {
+          playTone(ac, f, 0.18, i * 0.05, 0.09, 'sine');
+        });
+      } else if (kind === 'pop') {
+        playTone(ac, 540, 0.07, 0, 0.13, 'sine', 780);
+        playNoise(ac, 0.016, 0, 0.08, 2800, 2.4);
+      } else if (kind === 'coin') {
+        playTone(ac, 987.77, 0.09, 0, 0.14, 'sine');
+        playTone(ac, 1318.51, 0.22, 0.075, 0.15, 'sine');
+        playTone(ac, 1975.53, 0.16, 0.08, 0.05, 'triangle');
+      } else if (kind === 'win') {
+        [523.25, 659.25, 783.99, 1046.5, 1318.51].forEach(function (f, i) {
+          playTone(ac, f, 0.28, i * 0.075, 0.14, 'sine');
+          playTone(ac, f * 2, 0.15, i * 0.075, 0.04, 'triangle');
+        });
+      } else if (kind === 'err') {
+        playTone(ac, 300, 0.13, 0, 0.12, 'triangle', 210);
       }
-      if (kind === 'pop') { tone(560, 0.09, 0, 0.16, 'triangle'); tone(820, 0.11, 0.05, 0.16, 'sine'); }
-      else if (kind === 'coin') { tone(987, 0.09, 0, 0.16, 'sine'); tone(1318, 0.18, 0.08, 0.18, 'triangle'); }
-      else if (kind === 'win') { [523, 659, 784, 1046].forEach(function (f, i) { tone(f, 0.22, i * 0.08, 0.18, 'triangle'); }); }
-      else if (kind === 'err') { tone(280, 0.14, 0, 0.14, 'sawtooth'); }
     } catch (_) {}
+  }
+
+  function isMuted() { return muted; }
+  function toggleMute() {
+    muted = !muted;
+    try { localStorage.setItem('zx_creative_muted', muted ? '1' : '0'); } catch (_) {}
+    var b = document.getElementById('zxCreativeMuteBtn');
+    if (b) b.textContent = muted ? '🔇 音效：关' : '🔊 音效：开';
+    if (!muted) sfx('sparkle');
+    return muted;
   }
 
   function fireworks() {
@@ -78,6 +209,7 @@ window.ZXCreative = (function () {
   }
 
   function speak(text, lang) {
+    if (muted) return;
     try {
       if (!window.speechSynthesis) return;
       window.speechSynthesis.cancel();
@@ -87,7 +219,7 @@ window.ZXCreative = (function () {
     } catch (_) {}
   }
 
-  // 自动挂载「✨ 7大创意乐园极速直通车」悬浮胶囊条，任意模块 1 秒无缝互跳
+  // 自动挂载「✨ 7大创意乐园极速直通车 + 全局音效开关」
   function mountCreativeSwitcher() {
     if (document.getElementById('zxCreativeQuickBar')) return;
     var items = [
@@ -102,17 +234,19 @@ window.ZXCreative = (function () {
     var p = location.pathname || '';
     var bar = document.createElement('div');
     bar.id = 'zxCreativeQuickBar';
-    bar.style.cssText = 'max-width:1320px;margin:0 auto 12px;display:flex;gap:7px;overflow-x:auto;padding:4px 2px';
+    bar.style.cssText = 'max-width:1320px;margin:0 auto 12px;display:flex;align-items:center;gap:7px;overflow-x:auto;padding:4px 2px';
     bar.innerHTML = items.map(function (it) {
       var act = p.indexOf(it.url) === 0;
       return '<a href="' + it.url + '" style="flex:0 0 auto;text-decoration:none;border-radius:999px;padding:6px 14px;font-size:12px;font-weight:800;' +
         (act ? 'background:linear-gradient(135deg,#ec4899,#8b5cf6);color:#fff;box-shadow:0 5px 14px rgba(236,72,153,.26)' : 'background:#fff;color:#475569;border:1px solid #e2e8f0') + '">' + it.lbl + '</a>';
-    }).join('');
+    }).join('') +
+    '<button type="button" id="zxCreativeMuteBtn" onclick="ZXCreative.toggleMute()" style="margin-left:auto;flex:0 0 auto;border-radius:999px;padding:6px 13px;font-size:12px;font-weight:800;background:#fff;color:#334155;border:1px solid #e2e8f0;cursor:pointer">' +
+    (muted ? '🔇 音效：关' : '🔊 音效：开') + '</button>';
     var host = document.querySelector('.bb-shell,.pb-shell,.gk-shell,.sl-shell,.sb-shell,.dt-shell');
     if (host && host.firstChild) host.insertBefore(bar, host.firstChild);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountCreativeSwitcher);
   else mountCreativeSwitcher();
 
-  return { sfx: sfx, fireworks: fireworks, toast: toast, reward: reward, speak: speak };
+  return { sfx: sfx, fireworks: fireworks, toast: toast, reward: reward, speak: speak, isMuted: isMuted, toggleMute: toggleMute };
 })();

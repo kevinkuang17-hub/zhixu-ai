@@ -125,12 +125,12 @@ function slSwitch(mode, btn) {
   if (mode === 'volcano') {
     ctrl.innerHTML = `<label class="small fw-bold">🥄 小苏打用量：<span id="vSoda">${slState.soda}</span> 勺<input type="range" class="form-range" min="1" max="10" value="${slState.soda}" oninput="slState.soda=+this.value;document.getElementById('vSoda').textContent=this.value"></label>
       <label class="small fw-bold">🍶 白醋用量：<span id="vVin">${slState.vinegar}</span> 毫升<input type="range" class="form-range" min="1" max="10" value="${slState.vinegar}" oninput="slState.vinegar=+this.value;document.getElementById('vVin').textContent=this.value"></label>
-      <button type="button" class="btn btn-danger rounded-pill fw-bold" onclick="slState.erupting=140">🌋 混合引爆火山！</button>`;
+      <button type="button" class="btn btn-danger rounded-pill fw-bold" onclick="slState.erupting=140;if(window.ZXCreative)ZXCreative.sfx('iron_steam')">🌋 混合引爆火山！</button>`;
   } else if (mode === 'density') {
-    ctrl.innerHTML = `<button type="button" class="btn btn-primary rounded-pill fw-bold" onclick="slState.layers=Math.min(5,slState.layers+1)">💧 倒入下一层液体（当前 ${slState.layers}/5 层）</button>
-      <button type="button" class="btn btn-outline-secondary rounded-pill fw-bold" onclick="slState.layers=1">🔄 清空烧杯重倒</button>`;
+    ctrl.innerHTML = `<button type="button" id="slDensBtn" class="btn btn-primary rounded-pill fw-bold" onclick="slState.layers=Math.min(5,slState.layers+1);this.textContent='💧 倒入下一层液体（当前 '+slState.layers+'/5 层）';if(window.ZXCreative)ZXCreative.sfx('bead_pour')">💧 倒入下一层液体（当前 ${slState.layers}/5 层）</button>
+      <button type="button" class="btn btn-outline-secondary rounded-pill fw-bold" onclick="slState.layers=1;var b=document.getElementById('slDensBtn');if(b)b.textContent='💧 倒入下一层液体（当前 1/5 层）';if(window.ZXCreative)ZXCreative.sfx('bead_erase')">🔄 清空烧杯重倒</button>`;
   } else if (mode === 'circuit') {
-    ctrl.innerHTML = `<button type="button" class="btn btn-success rounded-pill fw-bold" onclick="slState.swOn=!slState.swOn">⚡ 切换电路开关（开 / 关）</button>
+    ctrl.innerHTML = `<button type="button" class="btn btn-success rounded-pill fw-bold" onclick="slState.swOn=!slState.swOn;if(window.ZXCreative)ZXCreative.sfx('bead_snap')">⚡ 切换电路开关（开 / 关）</button>
       <label class="small fw-bold">🔋 串联电池数量：<span id="vBat">${slState.batteries}</span> 节<input type="range" class="form-range" min="1" max="3" value="${slState.batteries}" oninput="slState.batteries=+this.value;document.getElementById('vBat').textContent=this.value"></label>`;
   } else if (mode === 'prism') {
     ctrl.innerHTML = `<label class="small fw-bold">🔦 调节光源入射角度：<span id="vAng">${slState.angle}</span>°<input type="range" class="form-range" min="10" max="50" value="${slState.angle}" oninput="slState.angle=+this.value;document.getElementById('vAng').textContent=this.value"></label>`;

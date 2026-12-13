@@ -133,7 +133,7 @@ function sbGoNode(key) {
   if (enEl) { enEl.textContent = '🇬🇧 ' + (enMap[key] || ''); enEl.style.display = sbBilingual ? 'block' : 'none'; }
   const box = document.getElementById('sbChoices');
   if (sbCurNode.choices && sbCurNode.choices.length) {
-    box.innerHTML = sbCurNode.choices.map(c => `<button type="button" class="sb-choice-btn" onclick="if(window.ZXCreative)ZXCreative.sfx('pop');sbGoNode('${c.next}')">${c.label}</button>`).join('');
+    box.innerHTML = sbCurNode.choices.map(c => `<button type="button" class="sb-choice-btn" onclick="if(window.ZXCreative)ZXCreative.sfx('page_flip');sbGoNode('${c.next}')">${c.label}</button>`).join('');
   } else {
     if (window.ZXCreative) ZXCreative.reward('story_book', 5, '📖 恭喜完成专属冒险绘本！获颁小小作家勋章');
     box.innerHTML = `<button type="button" class="btn btn-success rounded-pill py-2 fw-bold" onclick="sbStartStory()">🎉 故事圆满结束！再选另一条分支重玩一次</button>`;

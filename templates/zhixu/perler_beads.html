@@ -5,24 +5,33 @@
 <style>
 .pb-shell{max-width:1320px;margin:0 auto;padding:8px 4px 44px;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
 .pb-nav{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:#fff;border:2px solid #f3e4ec;border-radius:24px;padding:12px 20px;box-shadow:0 10px 28px rgba(236,72,153,.08);margin-bottom:18px}
-.pb-grid-layout{display:grid;grid-template-columns:280px 1fr 270px;gap:18px;align-items:start}
+.pb-grid-layout{display:grid;grid-template-columns:270px 1fr 280px;gap:18px;align-items:start}
 @media(max-width:1060px){.pb-grid-layout{grid-template-columns:1fr}}
 .pb-card{background:#fff;border:1.5px solid #f1e8dc;border-radius:24px;padding:16px;box-shadow:0 10px 26px rgba(15,23,42,.06)}
 .pb-board-wrap{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 40%,#fffdf9,#f5efe6);border:2px solid #e7dfd1;border-radius:28px;padding:22px;overflow:hidden}
+.pb-keychain-ring{width:54px;height:28px;border:5px solid #cbd5e1;border-bottom:0;border-radius:999px 999px 0 0;margin-bottom:-6px;box-shadow:inset 0 2px 3px rgba(255,255,255,.9),0 3px 8px rgba(0,0,0,.15);opacity:0;transform:translateY(10px);transition:all .45s ease}
+.pb-keychain-ring.show{opacity:1;transform:translateY(0)}
 .pb-board{display:grid;grid-template-columns:repeat(16,1fr);gap:3px;width:min(496px,86vw);aspect-ratio:1/1;background:#ebe3d5;padding:10px;border-radius:18px;box-shadow:inset 0 4px 12px rgba(0,0,0,.10),0 14px 32px rgba(15,23,42,.12);touch-action:none;user-select:none}
 .pb-cell{position:relative;border-radius:50%;background:rgba(255,255,255,.65);cursor:pointer;transition:transform .1s}
-.pb-cell:hover{transform:scale(1.14);z-index:2}
-.pb-cell.filled{box-shadow:inset 0 3px 5px rgba(255,255,255,.55),inset 0 -3px 5px rgba(0,0,0,.25),0 2px 4px rgba(0,0,0,.22)}
+.pb-cell:hover{transform:scale(1.16);z-index:2}
+.pb-cell.ghost::before{content:"";position:absolute;inset:10%;border-radius:50%;background:var(--ghost-col);opacity:.32;pointer-events:none;border:1.5px dashed rgba(30,41,59,.3)}
+.pb-cell.filled{box-shadow:inset 0 3px 5px rgba(255,255,255,.58),inset 0 -3px 5px rgba(0,0,0,.24),0 2px 4px rgba(0,0,0,.22)}
+.pb-cell.filled.pop-anim{animation:pbBeadPop .22s cubic-bezier(.34,1.56,.64,1)}
+@keyframes pbBeadPop{0%{transform:scale(.45)}70%{transform:scale(1.16)}100%{transform:scale(1)}}
 .pb-cell.filled::after{content:"";position:absolute;inset:30%;border-radius:50%;background:rgba(245,239,230,.82);transition:all .4s}
-.pb-board.ironed .pb-cell.filled{border-radius:26%;box-shadow:inset 0 2px 4px rgba(255,255,255,.6),0 1px 2px rgba(0,0,0,.15)}
-.pb-board.ironed .pb-cell.filled::after{inset:42%;opacity:.35}
-.pb-iron-anim{position:absolute;top:24%;left:-140px;font-size:88px;z-index:20;pointer-events:none;transition:left 1.6s ease-in-out;filter:drop-shadow(0 16px 20px rgba(0,0,0,.28))}
+.pb-board.ironed .pb-cell.filled{border-radius:26%;box-shadow:inset 0 2px 4px rgba(255,255,255,.65),0 1px 2px rgba(0,0,0,.16)}
+.pb-board.ironed .pb-cell.filled::after{inset:42%;opacity:.32}
+.pb-iron-anim{position:absolute;top:24%;left:-140px;font-size:88px;z-index:20;pointer-events:none;transition:left 1.45s ease-in-out;filter:drop-shadow(0 16px 20px rgba(0,0,0,.28))}
 .pb-iron-anim.run{left:108%}
 .pb-swatch-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
 .pb-swatch{height:38px;border-radius:12px;border:2.5px solid #fff;cursor:pointer;box-shadow:0 3px 8px rgba(0,0,0,.14);transition:transform .14s}
 .pb-swatch.active{transform:scale(1.12);box-shadow:0 0 0 3px #1e293b}
-.pb-tpl-btn{width:100%;text-align:left;border:1.5px solid #e2e8f0;background:#faf8f4;border-radius:14px;padding:9px 12px;margin-bottom:8px;font-size:13px;font-weight:800;cursor:pointer;display:flex;align-items:center;gap:8px;transition:all .15s}
+.pb-tpl-scroll{max-height:470px;overflow-y:auto;padding-right:4px}
+.pb-tpl-btn{width:100%;text-align:left;border:1.5px solid #e2e8f0;background:#faf8f4;border-radius:14px;padding:8px 11px;margin-bottom:7px;font-size:12.5px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:space-between;transition:all .15s}
 .pb-tpl-btn:hover{border-color:#ec4899;background:#fdf2f8}
+.pb-sfx-seg{display:inline-flex;background:#fdf2f8;padding:3px;border-radius:999px;border:1px solid #fbcfe8;gap:2px}
+.pb-sfx-chip{border:0;background:transparent;color:#64748b;border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:800;cursor:pointer;transition:all .15s}
+.pb-sfx-chip.active{background:linear-gradient(135deg,#ec4899,#8b5cf6);color:#fff;box-shadow:0 3px 8px rgba(236,72,153,.28)}
 </style>
 
 <div class="pb-shell">
@@ -30,12 +39,17 @@
     <div class="d-flex align-items-center gap-3">
       <div style="width:46px;height:46px;border-radius:16px;background:linear-gradient(135deg,#f59e0b,#ec4899);color:#fff;font-size:24px;display:flex;align-items:center;justify-content:center">🧩</div>
       <div>
-        <div style="font-size:18px;font-weight:900;color:#1e293b">3D 立体拼豆工坊 <span class="badge rounded-pill bg-warning-subtle text-dark" style="font-size:10.5px">Perler Beads · 专注力神器</span></div>
-        <div style="font-size:12px;color:#64748b">16×16 立体豆盘 · 8款爆款模板 · 魔法熨斗定型挂件 · 1:1 实体图纸打印</div>
+        <div style="font-size:18px;font-weight:900;color:#1e293b">3D 立体拼豆工坊 <span class="badge rounded-pill bg-warning-subtle text-dark" style="font-size:10.5px">ASMR 音质 5.0 旗舰</span></div>
+        <div style="font-size:12px;color:#64748b">五声音阶木琴 / 真实拼豆 ASMR · 14款模板 + 透明底稿临摹 · 蒸汽熨斗定型挂件</div>
       </div>
     </div>
-    <div class="d-flex gap-2 flex-wrap">
-      <button type="button" class="btn btn-sm btn-danger rounded-pill px-3 fw-bold" onclick="pbRunIron()">🔥 魔法熨斗定型</button>
+    <div class="d-flex gap-2 flex-wrap align-items-center">
+      <div class="pb-sfx-seg" title="切换拼豆专属音效">
+        <button type="button" class="pb-sfx-chip active" data-sfx="marimba" onclick="pbSetSfxMode('marimba',this)">🎹 梦幻木琴</button>
+        <button type="button" class="pb-sfx-chip" data-sfx="asmr" onclick="pbSetSfxMode('asmr',this)">🫧 拼豆ASMR</button>
+        <button type="button" class="pb-sfx-chip" data-sfx="off" onclick="pbSetSfxMode('off',this)">🔇 静音</button>
+      </div>
+      <button type="button" class="btn btn-sm btn-danger rounded-pill px-3 fw-bold" onclick="pbRunIron()">🔥 蒸汽熨斗定型</button>
       <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 fw-bold" onclick="pbSavePng()">📸 导出挂件图</button>
       <button type="button" class="btn btn-sm btn-warning rounded-pill px-3 fw-bold text-dark" onclick="pbPrintPattern()">🖨 1:1 打印图纸</button>
       <a href="{{ url_for('app_portal') }}" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold">← 返回门户</a>
@@ -44,17 +58,22 @@
 
   <div class="pb-grid-layout">
     <div class="pb-card">
-      <strong style="font-size:14.5px">🎨 精选像素模板（一键载入）</strong>
-      <div class="small text-muted mb-2 mt-1">点击一键铺好模板，也可以自己改色再创作！</div>
-      <div id="pbTplList"></div>
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <strong style="font-size:14.5px">🎨 14 款像素模板</strong>
+        <button type="button" class="btn btn-xs btn-outline-primary rounded-pill px-2 py-0 fw-bold" style="font-size:11px" id="pbTraceBtn" onclick="pbToggleTraceMode()">👻 临摹底稿：关</button>
+      </div>
+      <div class="small text-muted mb-2">点模板可直接铺好，开启「临摹底稿」可亲手照着一颗颗拼！</div>
+      <div class="pb-tpl-scroll" id="pbTplList"></div>
     </div>
 
     <div class="pb-board-wrap">
+      <div class="pb-keychain-ring" id="pbKeyRing"></div>
       <div class="pb-iron-anim" id="pbIron">♨️</div>
       <div class="pb-board" id="pbBoard"></div>
       <div class="d-flex gap-2 mt-3 flex-wrap justify-content-center">
-        <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-3 fw-bold" id="pbBucketBtn" onclick="pbToggleBucket()">🪣 油漆桶：关</button>
-        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-bold" id="pbMirrorBtn" onclick="pbToggleMirror()">🪞 对称画笔：关</button>
+        <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-3 fw-bold" id="pbBucketBtn" onclick="pbToggleBucket()">🪣 油漆桶</button>
+        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-bold" id="pbMirrorBtn" onclick="pbToggleMirror()">🪞 对称笔</button>
+        <button type="button" class="btn btn-sm btn-outline-info rounded-pill px-3 fw-bold" id="pbDropperBtn" onclick="pbToggleDropper()">💉 吸管</button>
         <button type="button" class="btn btn-sm btn-outline-dark rounded-pill px-3 fw-bold" id="pbEraserBtn" onclick="pbToggleEraser()">🧽 橡皮擦</button>
         <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold" onclick="pbUndo()">↩ 撤销</button>
         <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-bold" onclick="pbClearBoard()">🔄 清空</button>
@@ -64,7 +83,7 @@
 
     <div class="pb-card">
       <strong style="font-size:14.5px">🌈 16 色马卡龙拼豆色盘</strong>
-      <div class="small text-muted mt-1">支持点放或按住鼠标/手指连续滑动铺豆！</div>
+      <div class="small text-muted mt-1">按住鼠标/手指丝滑连续铺豆，连滑自动奏出治愈音阶！</div>
       <div class="pb-swatch-grid" id="pbSwatches"></div>
       <div class="mt-3 p-3 rounded-4" style="background:#f8fafc;border:1px solid #e2e8f0">
         <strong style="font-size:12.5px;color:#1e293b">📊 当前拼豆用料清单</strong>
@@ -72,7 +91,8 @@
       </div>
       <div class="mt-3 p-3 rounded-4" style="background:#fffbeb;border:1px solid #fde68a;font-size:12px;color:#92400e;line-height:1.6">
         <strong>💡 亲子手工玩法：</strong><br>
-        拼好图案后点击「🔥 魔法熨斗定型」看拼豆融合变挂件，还能点「🖨 1:1 打印图纸」照着在家里拼实体拼豆！
+        ① 顶部可自由切换「🎹 梦幻木琴」或「🫧 拼豆ASMR」音效；<br>
+        ② 拼完点「🔥 蒸汽熨斗定型」听滋滋蒸汽声变身 3D 钥匙扣挂件！
       </div>
     </div>
   </div>
@@ -88,6 +108,9 @@ const PB_TPLS = [
   { name:'💖 彩虹爱心', rows:['................','..222....222....','.22222..22222...','22222222222222..','22333333333322..','22444444444422..','.255555555552...','..2666666662....','...27777772.....','....288882......','.....2992.......','......22........','................','................','................','................'] },
   { name:'🦫 卡皮巴拉', rows:['................','......33........','.....3333.......','......55........','....ccccccc.....','...ccccccccc....','..cc0ccccc0cc...','..ccccccccccc...','..cccc000cccc...','..ccccccccccc...','...ccccccccc....','...ddcccccdd....','...ddcccccdd....','....cc...cc.....','................','................'] },
   { name:'🐱 奶油小猫', rows:['................','..11......11....','..1a1....1a1....','..1111111111....','.111111111111...','.110111111011...','.11111aa11111...','.1a11111111a1...','..1111111111....','...11999911.....','...11111111.....','...11111111.....','....11..11......','................','................','................'] },
+  { name:'🦄 彩虹独角兽', rows:['......4.........','.....44.........','....11188.......','...1111199......','..110111aa......','..111111166.....','..11a111155.....','...11111144.....','....111111......','....111111......','....11..11......','....11..11......','....99..99......','................','................','................'] },
+  { name:'🦊 森林小狐狸', rows:['................','..33......33....','..313....313....','..3333333333....','.333333333333...','.330333333033...','.331133331133...','..3111001113....','...11111111.....','....331133......','....331133......','...33311333.....','....00..00......','................','................','................'] },
+  { name:'🧋 黑糖奶茶', rows:['.......8........','.......8........','....aaaaaaaa....','...1111111111...','...1bbbbbbbb1...','...1bbbbbbbb1...','...1bb0bb0bb1...','...1bbbbbbbb1...','...1b0b0b0b01...','....10b0b0b1....','....10000001....','.....111111.....','................','................','................','................'] },
   { name:'🚀 太空火箭', rows:['.......2........','......222.......','.....22222......','.....11111......','....1166611.....','....1166611.....','....1111111.....','...711111117....','..77111111177...','..77111111177...','..7..11111..7...','.....34443......','......343.......','.......4........','................','................'] },
   { name:'👑 闪亮皇冠', rows:['................','................','..4....4....4...','..44..444..44...','..444.444.444...','..44444444444...','..42444644424...','..44444444444...','..44444444444...','..33333333333...','................','................','................','................','................','................'] },
   { name:'🍓 甜美大草莓', rows:['......555.......','....5555555.....','.....55555......','...222222222....','..22422224222...','..22222222222...','..22242222242...','...222224222....','...242222222....','....2222422.....','.....22222......','......222.......','.......2........','................','................','................'] },
@@ -99,80 +122,167 @@ const PB_TPLS = [
 ];
 
 let pbGrid = Array.from({length:16}, () => Array(16).fill(''));
+let pbGhostGrid = null;
+let pbTraceMode = false;
+let pbTraceRewarded = false;
 let pbCurColor = PB_COLORS[9];
 let pbEraser = false;
 let pbMirror = false;
 let pbBucket = false;
+let pbDropper = false;
+let pbSfxMode = 'marimba';
 let pbHistory = [];
 let pbDrawing = false;
+let pbCellEls = [];
 
-function pbRenderBoard() {
+function pbPlaySfx(type) {
+  if (pbSfxMode === 'off' || !window.ZXCreative) return;
+  if (type === 'place') ZXCreative.sfx(pbSfxMode === 'asmr' ? 'bead_asmr' : 'bead_snap');
+  else ZXCreative.sfx(type);
+}
+function pbSetSfxMode(mode, btn) {
+  pbSfxMode = mode;
+  document.querySelectorAll('.pb-sfx-chip').forEach(x => x.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  if (mode !== 'off') pbPlaySfx('place');
+}
+
+function pbInitBoardDom() {
   const el = document.getElementById('pbBoard');
-  let cnt = 0;
   el.innerHTML = '';
+  pbCellEls = Array.from({length:16}, () => Array(16));
   for (let r = 0; r < 16; r++) {
     for (let c = 0; c < 16; c++) {
-      const col = pbGrid[r][c];
-      if (col) cnt++;
       const div = document.createElement('div');
-      div.className = 'pb-cell' + (col ? ' filled' : '');
-      if (col) div.style.background = col;
+      div.className = 'pb-cell';
       div.dataset.r = r; div.dataset.c = c;
-      div.onpointerdown = (e) => { pbDrawing = true; pbPaint(r, c, div); };
-      div.onpointerenter = () => { if (pbDrawing) pbPaint(r, c, div); };
+      div.onpointerdown = (e) => { e.preventDefault(); pbDrawing = true; pbPaint(r, c, true); };
+      div.onpointerenter = () => { if (pbDrawing && !pbBucket && !pbDropper) pbPaint(r, c, false); };
       el.appendChild(div);
+      pbCellEls[r][c] = div;
     }
   }
-  document.getElementById('pbCountBadge').textContent = `已拼 ${cnt} 颗豆`;
+}
+
+function pbSyncCell(r, c, anim) {
+  const div = pbCellEls[r] && pbCellEls[r][c];
+  if (!div) return;
+  const col = pbGrid[r][c];
+  const ghost = pbTraceMode && pbGhostGrid ? pbGhostGrid[r][c] : '';
+  div.className = 'pb-cell' + (col ? ' filled' : '') + (!col && ghost ? ' ghost' : '');
+  div.style.background = col || '';
+  if (!col && ghost) div.style.setProperty('--ghost-col', ghost);
+  if (anim && col) {
+    div.classList.remove('pop-anim');
+    void div.offsetWidth;
+    div.classList.add('pop-anim');
+  }
+}
+
+function pbUpdateStats() {
+  let cnt = 0;
   const bom = {};
-  pbGrid.forEach(row => row.forEach(col => { if (col) bom[col] = (bom[col] || 0) + 1; }));
+  for (let r = 0; r < 16; r++) for (let c = 0; c < 16; c++) {
+    const col = pbGrid[r][c];
+    if (col) { cnt++; bom[col] = (bom[col] || 0) + 1; }
+  }
+  document.getElementById('pbCountBadge').textContent = `已拼 ${cnt} 颗豆`;
   const bomEl = document.getElementById('pbBomList');
   if (bomEl) {
     bomEl.innerHTML = Object.keys(bom).map(col =>
       `<span style="display:inline-flex;align-items:center;gap:4px;background:#fff;border:1px solid #e2e8f0;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:800"><span style="width:10px;height:10px;border-radius:50%;background:${col};border:1px solid #cbd5e1"></span>×${bom[col]}</span>`
     ).join('') || '<span class="small text-muted">暂未铺豆</span>';
   }
+  try { localStorage.setItem('zhixu_pb_grid_v5', JSON.stringify(pbGrid)); } catch (_) {}
+  if (pbTraceMode && pbGhostGrid && !pbTraceRewarded) {
+    let total = 0, matched = 0;
+    for (let r = 0; r < 16; r++) for (let c = 0; c < 16; c++) {
+      if (pbGhostGrid[r][c]) { total++; if (pbGrid[r][c]) matched++; }
+    }
+    if (total > 0 && matched >= total) {
+      pbTraceRewarded = true;
+      if (window.ZXCreative) ZXCreative.reward('perler_trace', 8, '👻 完美临摹整幅拼豆模板！专注力满分');
+    }
+  }
+}
+
+function pbRenderBoard() {
+  for (let r = 0; r < 16; r++) for (let c = 0; c < 16; c++) pbSyncCell(r, c, false);
+  pbUpdateStats();
 }
 window.addEventListener('pointerup', () => { pbDrawing = false; });
 
+function pbSelectColor(col) {
+  pbEraser = false; pbDropper = false; pbCurColor = col;
+  document.getElementById('pbEraserBtn').className = 'btn btn-sm btn-outline-dark rounded-pill px-3 fw-bold';
+  document.getElementById('pbDropperBtn').className = 'btn btn-sm btn-outline-info rounded-pill px-3 fw-bold';
+  document.querySelectorAll('.pb-swatch').forEach(x => x.classList.toggle('active', x.dataset.col === col));
+  pbPlaySfx('place');
+}
 function pbToggleBucket() {
-  pbBucket = !pbBucket;
+  pbBucket = !pbBucket; if (pbBucket) { pbDropper = false; document.getElementById('pbDropperBtn').className = 'btn btn-sm btn-outline-info rounded-pill px-3 fw-bold'; }
   const b = document.getElementById('pbBucketBtn');
-  b.textContent = pbBucket ? '🪣 油漆桶：开' : '🪣 油漆桶：关';
   b.className = pbBucket ? 'btn btn-sm btn-success rounded-pill px-3 fw-bold' : 'btn btn-sm btn-outline-success rounded-pill px-3 fw-bold';
 }
+function pbToggleDropper() {
+  pbDropper = !pbDropper; if (pbDropper) { pbBucket = false; pbEraser = false; document.getElementById('pbBucketBtn').className = 'btn btn-sm btn-outline-success rounded-pill px-3 fw-bold'; }
+  document.getElementById('pbDropperBtn').className = pbDropper ? 'btn btn-sm btn-info text-white rounded-pill px-3 fw-bold' : 'btn btn-sm btn-outline-info rounded-pill px-3 fw-bold';
+}
+function pbToggleTraceMode() {
+  pbTraceMode = !pbTraceMode;
+  const b = document.getElementById('pbTraceBtn');
+  b.textContent = pbTraceMode ? '👻 临摹底稿：开' : '👻 临摹底稿：关';
+  b.className = pbTraceMode ? 'btn btn-xs btn-primary rounded-pill px-2 py-0 fw-bold' : 'btn btn-xs btn-outline-primary rounded-pill px-2 py-0 fw-bold';
+  if (pbTraceMode && !pbGhostGrid) pbGhostGrid = pbParseTpl(1);
+  pbRenderBoard();
+  pbPlaySfx('sparkle');
+}
 function pbFloodFill(sr, sc, targetCol, newCol) {
-  if (targetCol === newCol) return;
+  if (targetCol === newCol) return false;
   const stack = [[sr, sc]];
+  let changed = false;
   while (stack.length) {
     const [r, c] = stack.pop();
     if (r < 0 || r >= 16 || c < 0 || c >= 16 || pbGrid[r][c] !== targetCol) continue;
-    pbGrid[r][c] = newCol;
+    pbGrid[r][c] = newCol; changed = true;
     stack.push([r+1,c],[r-1,c],[r,c+1],[r,c-1]);
   }
+  return changed;
 }
-function pbPaint(r, c, div) {
-  document.getElementById('pbBoard').classList.remove('ironed');
-  pbHistory.push(pbGrid.map(row => row.slice()));
-  if (pbHistory.length > 25) pbHistory.shift();
-  const val = pbEraser ? '' : pbCurColor;
-  if (pbBucket) { pbFloodFill(r, c, pbGrid[r][c], val); }
-  else {
-    pbGrid[r][c] = val;
-    if (pbMirror) pbGrid[r][15 - c] = val;
+function pbPaint(r, c, isStart) {
+  if (pbDropper) {
+    const picked = pbGrid[r][c] || (pbTraceMode && pbGhostGrid ? pbGhostGrid[r][c] : '');
+    if (picked) { pbSelectColor(picked); if (window.ZXCreative) ZXCreative.toast('💉 已吸取当前拼豆颜色！'); }
+    return;
   }
-  if (window.ZXCreative) ZXCreative.sfx('pop');
-  pbRenderBoard();
+  const val = pbEraser ? '' : pbCurColor;
+  if (!pbBucket && pbGrid[r][c] === val && (!pbMirror || pbGrid[r][15 - c] === val)) return;
+  document.getElementById('pbBoard').classList.remove('ironed');
+  document.getElementById('pbKeyRing').classList.remove('show');
+  if (isStart || !pbHistory.length) {
+    pbHistory.push(pbGrid.map(row => row.slice()));
+    if (pbHistory.length > 30) pbHistory.shift();
+  }
+  if (pbBucket) {
+    if (pbFloodFill(r, c, pbGrid[r][c], val)) {
+      pbPlaySfx(val ? 'bead_pour' : 'bead_erase');
+      pbRenderBoard();
+    }
+  } else {
+    pbGrid[r][c] = val; pbSyncCell(r, c, !!val);
+    if (pbMirror) { pbGrid[r][15 - c] = val; pbSyncCell(r, 15 - c, !!val); }
+    pbPlaySfx(val ? 'place' : 'bead_erase');
+    pbUpdateStats();
+  }
 }
 function pbToggleMirror() {
   pbMirror = !pbMirror;
-  const b = document.getElementById('pbMirrorBtn');
-  b.textContent = pbMirror ? '🪞 对称画笔：开' : '🪞 对称画笔：关';
-  b.className = pbMirror ? 'btn btn-sm btn-primary rounded-pill px-3 fw-bold' : 'btn btn-sm btn-outline-primary rounded-pill px-3 fw-bold';
+  document.getElementById('pbMirrorBtn').className = pbMirror ? 'btn btn-sm btn-primary rounded-pill px-3 fw-bold' : 'btn btn-sm btn-outline-primary rounded-pill px-3 fw-bold';
 }
 function pbUndo() {
   if (!pbHistory.length) return;
   pbGrid = pbHistory.pop();
+  pbPlaySfx('bead_erase');
   pbRenderBoard();
 }
 function pbToggleEraser() {
@@ -180,40 +290,65 @@ function pbToggleEraser() {
   document.getElementById('pbEraserBtn').className = pbEraser ? 'btn btn-sm btn-dark rounded-pill px-3 fw-bold' : 'btn btn-sm btn-outline-dark rounded-pill px-3 fw-bold';
 }
 function pbClearBoard() {
+  pbHistory.push(pbGrid.map(row => row.slice()));
   pbGrid = Array.from({length:16}, () => Array(16).fill(''));
+  pbTraceRewarded = false;
   document.getElementById('pbBoard').classList.remove('ironed');
+  document.getElementById('pbKeyRing').classList.remove('show');
+  pbPlaySfx('bead_erase');
   pbRenderBoard();
 }
-function pbLoadTpl(idx) {
-  const t = PB_TPLS[idx]; if (!t) return;
+function pbParseTpl(idx) {
+  const t = PB_TPLS[idx]; if (!t) return Array.from({length:16}, () => Array(16).fill(''));
   const hexMap = '0123456789abcdef';
-  pbGrid = Array.from({length:16}, (_, r) => Array.from({length:16}, (__, c) => {
+  return Array.from({length:16}, (_, r) => Array.from({length:16}, (__, c) => {
     const ch = (t.rows[r] || '')[c] || '.';
     const ci = hexMap.indexOf(ch);
     return ci >= 0 ? PB_COLORS[ci] : '';
   }));
+}
+function pbLoadTpl(idx) {
+  const parsed = pbParseTpl(idx);
+  pbGhostGrid = parsed.map(row => row.slice());
+  pbTraceRewarded = false;
+  if (pbTraceMode) {
+    pbGrid = Array.from({length:16}, () => Array(16).fill(''));
+    if (window.ZXCreative) ZXCreative.toast('👻 底稿已铺好！照着半透明颜色一颗颗拼豆吧');
+    pbPlaySfx('sparkle');
+  } else {
+    pbGrid = parsed;
+    pbPlaySfx('bead_pour');
+  }
   document.getElementById('pbBoard').classList.remove('ironed');
+  document.getElementById('pbKeyRing').classList.remove('show');
   pbRenderBoard();
 }
 function pbRunIron() {
   const iron = document.getElementById('pbIron');
   iron.classList.remove('run'); void iron.offsetWidth; iron.classList.add('run');
+  pbPlaySfx('iron_steam');
   setTimeout(() => {
     document.getElementById('pbBoard').classList.add('ironed');
-    if (window.ZXCreative) ZXCreative.reward('perler_beads', 5, '🔥 魔法熨斗定型成功！3D 拼豆挂件完成');
-  }, 950);
+    document.getElementById('pbKeyRing').classList.add('show');
+    if (window.ZXCreative) ZXCreative.reward('perler_beads', 5, '🔥 蒸汽熨斗定型成功！3D 拼豆钥匙扣挂件完成');
+  }, 1050);
 }
 function pbSavePng() {
-  const c = document.createElement('canvas'); c.width = 640; c.height = 640;
+  const c = document.createElement('canvas'); c.width = 640; c.height = 680;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#fffdf9'; ctx.fillRect(0, 0, 640, 640);
+  ctx.fillStyle = '#fffdf9'; ctx.fillRect(0, 0, 640, 680);
+  // 金属挂件钥匙环
+  ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 8;
+  ctx.beginPath(); ctx.arc(320, 42, 22, Math.PI, 0); ctx.stroke();
   for (let r = 0; r < 16; r++) for (let col = 0; col < 16; col++) {
     const fill = pbGrid[r][col]; if (!fill) continue;
-    const x = 32 + col * 36 + 18, y = 32 + r * 36 + 18;
+    const x = 32 + col * 36 + 18, y = 72 + r * 36 + 18;
     ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(x, y, 16, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#fffdf9'; ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.arc(x - 5, y - 5, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fffdf9'; ctx.beginPath(); ctx.arc(x, y, 4.5, 0, Math.PI * 2); ctx.fill();
   }
-  const a = document.createElement('a'); a.download = '知序AI_3D立体拼豆作品.png'; a.href = c.toDataURL('image/png'); a.click();
+  pbPlaySfx('sparkle');
+  const a = document.createElement('a'); a.download = '知序AI_3D立体拼豆挂件.png'; a.href = c.toDataURL('image/png'); a.click();
 }
 function pbPrintPattern() {
   const w = window.open('', '_blank', 'width=820,height=860');
@@ -226,12 +361,22 @@ function pbPrintPattern() {
   w.document.close();
 }
 
-document.getElementById('pbSwatches').innerHTML = PB_COLORS.map((col, i) =>
-  `<div class="pb-swatch ${col === pbCurColor ? 'active' : ''}" style="background:${col}" onclick="pbEraser=false;pbCurColor='${col}';document.querySelectorAll('.pb-swatch').forEach(x=>x.classList.remove('active'));this.classList.add('active')"></div>`
+document.getElementById('pbSwatches').innerHTML = PB_COLORS.map((col) =>
+  `<div class="pb-swatch ${col === pbCurColor ? 'active' : ''}" data-col="${col}" style="background:${col}" onclick="pbSelectColor('${col}')"></div>`
 ).join('');
 document.getElementById('pbTplList').innerHTML = PB_TPLS.map((t, i) =>
-  `<button type="button" class="pb-tpl-btn" onclick="pbLoadTpl(${i})">${t.name}</button>`
+  `<button type="button" class="pb-tpl-btn" onclick="pbLoadTpl(${i})"><span>${t.name}</span><span style="font-size:10.5px;color:#94a3b8">载入</span></button>`
 ).join('');
-pbLoadTpl(1);
+pbInitBoardDom();
+try {
+  const sv = JSON.parse(localStorage.getItem('zhixu_pb_grid_v5') || 'null');
+  if (Array.isArray(sv) && sv.length === 16 && sv.some(r => r.some(Boolean))) {
+    pbGrid = sv; pbRenderBoard();
+  } else {
+    pbGrid = pbParseTpl(1); pbGhostGrid = pbParseTpl(1); pbRenderBoard();
+  }
+} catch (_) {
+  pbGrid = pbParseTpl(1); pbGhostGrid = pbParseTpl(1); pbRenderBoard();
+}
 </script>
 {% endblock %}

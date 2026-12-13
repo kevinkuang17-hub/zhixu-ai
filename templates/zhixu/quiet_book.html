@@ -242,6 +242,7 @@
       <button type="button" class="qb-btn-soft" onclick="qbOpenAlbumModal()">📖 图鉴 <strong id="qbAlbumNum">0</strong></button>
       <button type="button" class="qb-btn-soft" onclick="qbOpenGalleryModal()">🖼️ 画廊</button>
       <button type="button" class="qb-btn-soft" onclick="qbOpenBadgesModal()">⭐ <strong id="qbStarNum">0</strong> · 🏅 <strong id="qbBadgeNum">0</strong></button>
+      <button type="button" class="qb-btn-soft" onclick="qbPickRandomBook()" title="摇一摇盲选一本立体安静书">🎲 盲选一本</button>
       <button type="button" class="qb-btn-gold" onclick="qbDrawBlindBox()">🎁 每日盲盒</button>
       <a href="{{ url_for('app_portal') }}" class="qb-btn-soft text-decoration-none">← 门户</a>
     </div>
@@ -790,7 +791,17 @@ function qbOpenHeroBook() {
   const idx = hb ? qbBooks.findIndex(x => x.id === hb.id) : 0;
   qbOpenBook(idx >= 0 ? idx : 0);
 }
+function qbPickRandomBook() {
+  if (!qbBooks.length) return;
+  const idx = Math.floor(Math.random() * qbBooks.length);
+  qbSfx('win');
+  qbOpenBook(idx);
+  qbShowToast(`🎲 摇一摇盲选成功！为你翻开《${qbBooks[idx].title}》`);
+}
 
+let qbNoiseBuf = null;
+let qbPentaIdx = 0;
+const QB_PENTA = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66];
 function qbSfx(type) {
   try {
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -798,19 +809,51 @@ function qbSfx(type) {
     if (!qbAudioCtx) qbAudioCtx = new AC();
     if (qbAudioCtx.state === 'suspended') qbAudioCtx.resume();
     const now = qbAudioCtx.currentTime;
-    const play = (freq, dur, delay, gain, wave) => {
+    const play = (freq, dur, delay, gain, wave, fEnd) => {
       const o = qbAudioCtx.createOscillator(), g = qbAudioCtx.createGain();
       o.type = wave || 'sine'; o.frequency.setValueAtTime(freq, now + delay);
-      g.gain.setValueAtTime(0.001, now + delay);
-      g.gain.exponentialRampToValueAtTime(gain, now + delay + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.001, now + delay + dur);
+      if (fEnd) o.frequency.exponentialRampToValueAtTime(fEnd, now + delay + dur);
+      g.gain.setValueAtTime(0.0008, now + delay);
+      g.gain.linearRampToValueAtTime(gain, now + delay + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + delay + dur);
       o.connect(g); g.connect(qbAudioCtx.destination);
       o.start(now + delay); o.stop(now + delay + dur + 0.02);
     };
-    if (type === 'stick') { play(523, 0.11, 0, 0.16, 'triangle'); play(784, 0.14, 0.07, 0.18, 'sine'); }
-    else if (type === 'peel') { play(420, 0.08, 0, 0.12, 'sawtooth'); play(260, 0.10, 0.05, 0.10, 'triangle'); }
-    else if (type === 'flip') { play(320, 0.07, 0, 0.08, 'sine'); play(480, 0.08, 0.05, 0.08, 'sine'); }
-    else if (type === 'win') { [523, 659, 784, 1046].forEach((f, i) => play(f, 0.22, i * 0.09, 0.16, 'triangle')); }
+    const playNoise = (dur, delay, gain, bpFreq, bpEnd) => {
+      if (!qbNoiseBuf) {
+        const len = qbAudioCtx.sampleRate;
+        qbNoiseBuf = qbAudioCtx.createBuffer(1, len, qbAudioCtx.sampleRate);
+        const d = qbNoiseBuf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      }
+      const src = qbAudioCtx.createBufferSource(); src.buffer = qbNoiseBuf;
+      const flt = qbAudioCtx.createBiquadFilter(); flt.type = 'bandpass';
+      flt.frequency.setValueAtTime(bpFreq, now + delay);
+      if (bpEnd) flt.frequency.exponentialRampToValueAtTime(bpEnd, now + delay + dur);
+      flt.Q.value = 1.6;
+      const g = qbAudioCtx.createGain();
+      g.gain.setValueAtTime(0.0008, now + delay);
+      g.gain.linearRampToValueAtTime(gain, now + delay + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + delay + dur);
+      src.connect(flt); flt.connect(g); g.connect(qbAudioCtx.destination);
+      src.start(now + delay, 0, dur + 0.02);
+    };
+    if (type === 'stick') {
+      const f = QB_PENTA[qbPentaIdx++ % QB_PENTA.length];
+      playNoise(0.022, 0, 0.10, 3000);
+      play(f, 0.16, 0, 0.15, 'sine');
+      play(f * 2, 0.09, 0.01, 0.05, 'triangle');
+    } else if (type === 'peel') {
+      playNoise(0.09, 0, 0.09, 2400, 900);
+      play(390, 0.09, 0, 0.10, 'sine', 210);
+    } else if (type === 'flip') {
+      playNoise(0.14, 0, 0.09, 1500, 3400);
+    } else if (type === 'win') {
+      [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
+        play(f, 0.26, i * 0.08, 0.14, 'sine');
+        play(f * 2, 0.14, i * 0.08, 0.04, 'triangle');
+      });
+    }
   } catch (_) {}
 }
 function qbSpeakBilingual(en, zh) {
