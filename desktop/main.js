@@ -612,6 +612,50 @@ function setLockGuardianState(active) {
           windowsHide: true
         });
         child.unref();
+
+        // 底层 Win32 全局键盘钩子（WH_KEYBOARD_LL）：在 Windows 系统层拦截 Alt+Tab / Alt+Esc / Alt+F4 / Alt+Space / Win键 / Win+Tab / Win+D / Ctrl+Esc / Ctrl+Shift+Esc / F11 / F12
+        const kbPs = [
+          'Add-Type -AssemblyName System.Windows.Forms;',
+          'Add-Type -TypeDefinition @"',
+          'using System; using System.Diagnostics; using System.Runtime.InteropServices;',
+          'public class ZxKbHook {',
+          '  public delegate IntPtr LowLevelKeyboardProc(int nCode, IntPtr wParam, IntPtr lParam);',
+          '  private static LowLevelKeyboardProc _proc = HookCallback;',
+          '  private static IntPtr _hookID = IntPtr.Zero;',
+          '  [StructLayout(LayoutKind.Sequential)] public struct KBDLLHOOKSTRUCT { public uint vkCode; public uint scanCode; public uint flags; public uint time; public IntPtr dwExtraInfo; }',
+          '  [DllImport("user32.dll", SetLastError=true)] private static extern IntPtr SetWindowsHookEx(int idHook, LowLevelKeyboardProc lpfn, IntPtr hMod, uint dwThreadId);',
+          '  [DllImport("user32.dll", SetLastError=true)] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool UnhookWindowsHookEx(IntPtr hhk);',
+          '  [DllImport("user32.dll")] private static extern IntPtr CallNextHookEx(IntPtr hhk, int nCode, IntPtr wParam, IntPtr lParam);',
+          '  [DllImport("kernel32.dll", CharSet=CharSet.Auto)] private static extern IntPtr GetModuleHandle(string lpModuleName);',
+          '  [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int vKey);',
+          '  public static void Start() { using (Process cur = Process.GetCurrentProcess()) using (ProcessModule mod = cur.MainModule) { _hookID = SetWindowsHookEx(13, _proc, GetModuleHandle(mod.ModuleName), 0); } }',
+          '  public static void Stop() { if (_hookID != IntPtr.Zero) { UnhookWindowsHookEx(_hookID); _hookID = IntPtr.Zero; } }',
+          '  private static IntPtr HookCallback(int nCode, IntPtr wParam, IntPtr lParam) {',
+          '    if (nCode >= 0) {',
+          '      var info = (KBDLLHOOKSTRUCT)Marshal.PtrToStructure(lParam, typeof(KBDLLHOOKSTRUCT));',
+          '      uint vk = info.vkCode;',
+          '      bool alt = (info.flags & 0x20) != 0 || (GetAsyncKeyState(0x12) & 0x8000) != 0;',
+          '      bool ctrl = (GetAsyncKeyState(0x11) & 0x8000) != 0;',
+          '      if (vk == 0x5B || vk == 0x5C || vk == 0x5D || vk == 0x7A || vk == 0x7B) return (IntPtr)1;',
+          '      if (alt && (vk == 0x09 || vk == 0x1B || vk == 0x73 || vk == 0x20)) return (IntPtr)1;',
+          '      if (ctrl && vk == 0x1B) return (IntPtr)1;',
+          '    }',
+          '    return CallNextHookEx(_hookID, nCode, wParam, lParam);',
+          '  }',
+          '}',
+          '"@;',
+          `$sf='${stateFile}';`,
+          '[ZxKbHook]::Start();',
+          '$tm = New-Object System.Windows.Forms.Timer; $tm.Interval = 500;',
+          '$tm.Add_Tick({ if (-not (Test-Path $sf)) { $tm.Stop(); [ZxKbHook]::Stop(); [System.Windows.Forms.Application]::ExitThread(); } });',
+          '$tm.Start(); [System.Windows.Forms.Application]::Run();'
+        ].join('\n');
+        const kbChild = spawn('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-STA', '-Command', kbPs], {
+          detached: true,
+          stdio: 'ignore',
+          windowsHide: true
+        });
+        kbChild.unref();
       }
     } else if (fs.existsSync(fp)) {
       fs.unlinkSync(fp);
