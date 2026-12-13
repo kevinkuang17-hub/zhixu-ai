@@ -2178,14 +2178,69 @@ window.__openAuthorizedApp=(appKey)=>{
   location.hash='#__zx_lock=open-timed-app?app='+encodeURIComponent(appKey)+'&member='+encodeURIComponent(selectedMember.name)+'&_t='+Date.now();
 };
 
+// 离线打卡缓存与联网自动同步队列引擎（断网可照常人脸核验+答题打卡+作业+番茄钟，联网自动补传同步）
+const ZX_OFFLINE_Q_KEY = 'zhixu_offline_sync_queue_v1';
+const ZX_OFFLINE_MEM_KEY = 'zhixu_offline_members_v1';
+const ZX_OFFLINE_FACE_KEY = 'zhixu_offline_faces_v1';
+function zxGetOfflineQueue(){
+  try{ const a=JSON.parse(localStorage.getItem(ZX_OFFLINE_Q_KEY)||'[]'); return Array.isArray(a)?a:[]; }catch(_){ return []; }
+}
+function zxEnqueueOfflineSync(pathUrl, payload){
+  try{
+    const q=zxGetOfflineQueue();
+    q.push({ path: pathUrl, payload, ts: Date.now() });
+    localStorage.setItem(ZX_OFFLINE_Q_KEY, JSON.stringify(q.slice(-100)));
+  }catch(_){}
+}
+async function zxFlushOfflineSyncQueue(){
+  if(!DEV_KEY || !navigator.onLine) return;
+  const q=zxGetOfflineQueue();
+  if(!q.length) return;
+  const remain=[];
+  let synced=0;
+  for(const item of q){
+    try{
+      const r=await fetch(BASE_URL + item.path, {
+        method:'POST',
+        headers:{'Content-Type':'application/json','X-Device-Key':DEV_KEY},
+        body:JSON.stringify(item.payload || {})
+      });
+      if(r.ok){ synced++; } else { remain.push(item); }
+    }catch(_){ remain.push(item); }
+  }
+  try{ localStorage.setItem(ZX_OFFLINE_Q_KEY, JSON.stringify(remain)); }catch(_){}
+  if(synced > 0){
+    const fm=document.getElementById('faceMsg');
+    if(fm){ fm.style.color='#047857'; fm.textContent='☁ 网络已恢复！'+synced+' 条离线打卡记录已自动同步至云端（积分与错题本已更新）'; }
+    try{ refreshStreakAndTasks(); }catch(_){}
+  }
+}
+window.addEventListener('online', () => { setTimeout(zxFlushOfflineSyncQueue, 1200); });
+setInterval(zxFlushOfflineSyncQueue, 25000);
+setTimeout(zxFlushOfflineSyncQueue, 2000);
+
+function zxCosSim(v1, v2){
+  if(!Array.isArray(v1)||!Array.isArray(v2)||v1.length!==v2.length||!v1.length) return 0;
+  let dot=0,n1=0,n2=0;
+  for(let i=0;i<v1.length;i++){ dot+=v1[i]*v2[i]; n1+=v1[i]*v1[i]; n2+=v2[i]*v2[i]; }
+  return (n1>1e-9&&n2>1e-9)?(dot/(Math.sqrt(n1)*Math.sqrt(n2))):0;
+}
+
 async function loadMembers(){
   const grid=document.getElementById('memberGrid');
   let list=[{name:'小同学',grade:3,count:5,pass_score:80}];
+  try{
+    const cached=JSON.parse(localStorage.getItem(ZX_OFFLINE_MEM_KEY)||'[]');
+    if(Array.isArray(cached)&&cached.length) list=cached;
+  }catch(_){}
   if(DEV_KEY){
     try{
       const r=await fetch(BASE_URL+'/api/lockquiz/lock-members?device_token='+encodeURIComponent(DEV_KEY));
       const d=await r.json();
-      if(d&&d.ok&&Array.isArray(d.members)&&d.members.length) list=d.members;
+      if(d&&d.ok&&Array.isArray(d.members)&&d.members.length){
+        list=d.members;
+        try{ localStorage.setItem(ZX_OFFLINE_MEM_KEY, JSON.stringify(list)); }catch(_){}
+      }
     }catch(_){}
   }
   grid.innerHTML='';
@@ -2296,6 +2351,12 @@ async function startCam(){
             document.getElementById('step1Pill').textContent='② 不匹配';
             return;
           }
+          // 联网核验通过后同步缓存特征到本地，供断网时离线比对防冒名
+          try{
+            const fdb=JSON.parse(localStorage.getItem(ZX_OFFLINE_FACE_KEY)||'{}');
+            fdb[selectedMember.name]=fvec;
+            localStorage.setItem(ZX_OFFLINE_FACE_KEY, JSON.stringify(fdb));
+          }catch(_){}
           msg.textContent=vd.msg||('✅ 「'+selectedMember.name+'」本人人脸核验通过！');
         }else{
           msg.textContent='✅ 「'+selectedMember.name+'」人脸核验通过！';
@@ -2314,9 +2375,37 @@ async function startCam(){
         }
         startSystemQuiz();
       }catch(_){
+        // 断网离线人脸核验：使用本机已缓存的人脸特征做 A vs B 防冒名比对，断网照常可打卡！
+        try{
+          const fvecOff=extractFaceVec(v);
+          const fdb=JSON.parse(localStorage.getItem(ZX_OFFLINE_FACE_KEY)||'{}');
+          let otherBest='', otherSim=0;
+          Object.keys(fdb).forEach(k=>{ if(k!==selectedMember.name){ const s=zxCosSim(fvecOff,fdb[k]); if(s>otherSim){ otherSim=s; otherBest=k; } } });
+          const selfVec=fdb[selectedMember.name];
+          if(selfVec){
+            const simSelf=zxCosSim(fvecOff, selfVec);
+            if((otherBest && otherSim>=0.85 && otherSim>simSelf+0.025) || simSelf<0.80){
+              faceOk=false; stopCamQuiet();
+              msg.textContent='🚫 离线人脸核验未通过：镜头前与「'+selectedMember.name+'」本人不符，请本人正视镜头！';
+              msg.style.color='#dc2626';
+              return;
+            }
+          }else{
+            fdb[selectedMember.name]=fvecOff;
+            localStorage.setItem(ZX_OFFLINE_FACE_KEY, JSON.stringify(fdb));
+          }
+          faceOk=true; stopCamQuiet();
+          msg.textContent='📡 当前断网 · 「'+selectedMember.name+'」离线人脸核验通过！联网后将自动同步数据';
+          msg.style.color='#047857';
+          document.getElementById('step1Pill').style.background='#dcfce7';
+          document.getElementById('step1Pill').style.color='#15803d';
+          document.getElementById('step1Pill').textContent='② 离线通过';
+          startSystemQuiz();
+          return;
+        }catch(__){}
         faceOk=false;
         stopCamQuiet();
-        msg.textContent='⚠ 人脸核验请求失败，请检查网络后点击重新核验';
+        msg.textContent='⚠ 离线人脸核验失败，请正视镜头重试';
         msg.style.color='#dc2626';
       }
     },1800);
@@ -2737,7 +2826,8 @@ window.__startPomo=(mins)=>{
         window.__showCelebration({passed:true,title:'🍅 专注 '+_pomoTotalMin+' 分钟完成！太自律啦！',sub:'继续保持好习惯，再接再厉！',points:(d&&d.reward_points)||10,toy:(d&&d.reward_toy)||'🚀 火箭小飞船',autoHideMs:4000});
         refreshStreakAndTasks();
       }catch(_){
-        window.__showCelebration({passed:true,title:'🍅 专注 '+_pomoTotalMin+' 分钟完成！',sub:'太自律啦，奖励 +10 积分！',points:10,autoHideMs:3800});
+        zxEnqueueOfflineSync('/api/lockquiz/pomodoro-finish', { device_token: DEV_KEY, member: mem, minutes: _pomoTotalMin });
+        window.__showCelebration({passed:true,title:'🍅 专注 '+_pomoTotalMin+' 分钟完成！',sub:'太自律啦！离线记录已暂存，联网后自动同步 +10 积分！',points:10,autoHideMs:3800});
       }
     }
   }, 1000);
@@ -2812,13 +2902,17 @@ async function finishSystemQuiz(){
     setTimeout(()=>{ startSystemQuiz(); }, 3400);
   }catch(_){
     const pct = quizList.length ? Math.round((quizCorrect / quizList.length) * 100) : 0;
+    zxEnqueueOfflineSync('/api/lockquiz/lock-quiz-submit', {
+      device_token: DEV_KEY, member: selectedMember.name, total: quizList.length,
+      correct: quizCorrect, pass_score: quizPassScore, wrong_items: quizWrongItems, correct_qs: quizCorrectQs
+    });
     if(pct >= 66){
-      window.__showCelebration({ passed: true, title: '🎉 离线护航通关！太棒啦！', sub: '本次得分 ' + pct + ' 分，电脑即将为您开放 20 分钟！', points: 10, toy: '🧶 彩虹毛线球' });
-      setTimeout(()=>{ location.hash='#__zx_lock=quiz-passed?min=20&_t='+Date.now(); }, 3000);
+      window.__showCelebration({ passed: true, title: '🎉 离线打卡通关！太棒啦！', sub: '本次得分 ' + pct + ' 分，记录已暂存本机，连上网络后自动同步积分与错题本！电脑即将开放 20 分钟！', points: 10, toy: '🧶 彩虹毛线球' });
+      setTimeout(()=>{ location.hash='#__zx_lock=quiz-passed?min=20&_t='+Date.now(); }, 3200);
       return;
     }
     fb.style.color='#dc2626';
-    fb.textContent='网络暂不可用且得分未达标（'+pct+'分），3 秒后重新出题！';
+    fb.textContent='离线得分未达标（'+pct+'分，已暂存本机），3 秒后重新出题！';
     setTimeout(()=>{ startSystemQuiz(); }, 3000);
   }
 }
