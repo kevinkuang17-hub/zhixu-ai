@@ -121,6 +121,23 @@
 .duo-owl-hero{background:linear-gradient(145deg,#f0fdf4,#d7ffb8);border:2px solid #86efac;border-radius:20px;padding:14px;text-align:center}
 .duo-owl-avatar{font-size:52px;line-height:1.1;cursor:pointer;display:inline-block;transition:transform .2s}
 .duo-owl-avatar:hover{transform:scale(1.16) rotate(-6deg)}
+/* 8.0 排版呼吸感升级 + 自然拼读拆解积木 */
+.duo-nav-sec{font-size:10.5px;font-weight:900;color:#94a3b8;letter-spacing:.6px;padding:8px 12px 4px;text-transform:uppercase}
+.duo-nav-item{padding:9px 12px;margin-bottom:3px;font-size:13.5px}
+.duo-grade-bar{gap:10px;padding:12px 16px;background:rgba(255,255,255,.95);box-shadow:0 6px 20px rgba(15,23,42,.05)}
+.duo-grade-scroll{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;width:100%}
+.duo-grade-scroll .duo-g-pill{flex:0 0 auto;padding:5px 12px;font-size:12px}
+.duo-phon-stage{background:linear-gradient(155deg,#f0f9ff,#fdf4ff 55%,#fffbeb);border:2px solid #bae6fd;border-radius:22px;padding:20px 16px;text-align:center;margin-bottom:16px}
+.duo-phon-blocks{display:flex;justify-content:center;align-items:center;gap:10px;flex-wrap:wrap;margin:16px 0}
+.duo-phon-tile{min-width:74px;padding:12px 16px;border-radius:18px;border:2.5px solid #38bdf8;border-bottom-width:5px;background:#fff;cursor:pointer;transition:all .18s}
+.duo-phon-tile.vowel{border-color:#fb7185;background:#fff1f2}
+.duo-phon-tile.magic{border-color:#c084fc;background:#faf5ff}
+.duo-phon-tile.lit{transform:scale(1.16) translateY(-6px);box-shadow:0 0 0 6px rgba(250,204,21,.45),0 12px 24px rgba(245,158,11,.28);background:#fef08a!important;border-color:#f59e0b!important}
+.duo-phon-tile .pt-txt{font-size:28px;font-weight:900;color:#1e293b;line-height:1.1}
+.duo-phon-tile .pt-ipa{font-size:12px;font-weight:800;color:#0284c7;margin-top:3px}
+.duo-phon-tile.vowel .pt-ipa{color:#e11d48}
+.duo-phon-tile .pt-cue{font-size:10.5px;color:#64748b;font-weight:700}
+.duo-phon-guide{background:#fffbeb;border:1.5px solid #fde68a;border-radius:16px;padding:12px 16px;text-align:left;font-size:13px;font-weight:800;color:#92400e;line-height:1.65;max-width:600px;margin:0 auto 14px}
 </style>
 
 <div class="duo-app" id="duoApp">
@@ -134,15 +151,18 @@
           <div style="font-size:11px;font-weight:800;color:#94a3b8">Zhixu Duo · 1:1 英语岛</div>
         </div>
       </div>
+      <div class="duo-nav-sec">🎯 核心学习</div>
       <button type="button" class="duo-nav-item active" onclick="duoSwitchTab('map',this)"><span>🏠</span><span>闯关地图 (16课)</span></button>
+      <button type="button" class="duo-nav-item" onclick="duoSwitchTab('phonics',this)"><span>🗣️</span><span>自然拼读拆解</span></button>
+      <button type="button" class="duo-nav-item" onclick="duoSwitchTab('vocab',this)"><span>📖</span><span>年级单词表 (<span id="duoVocabCnt">48</span>)</span></button>
+      <div class="duo-nav-sec">🎮 趣味实战</div>
       <button type="button" class="duo-nav-item" onclick="duoSwitchTab('roleplay',this)"><span>💬</span><span>AI 情景口语角</span></button>
       <button type="button" class="duo-nav-item" onclick="duoSwitchTab('blitz',this)"><span>⚡</span><span>60秒闪电词王</span></button>
-      <button type="button" class="duo-nav-item" onclick="duoSwitchTab('phonics',this)"><span>🗣️</span><span>自然拼读 A-Z</span></button>
       <button type="button" class="duo-nav-item" onclick="duoSwitchTab('spell',this)"><span>🔤</span><span>魔法拼词王</span></button>
-      <button type="button" class="duo-nav-item" onclick="duoSwitchTab('cards',this)"><span>🎴</span><span>魔法闪卡 (<span id="duoCardCnt">0</span>/16)</span></button>
       <button type="button" class="duo-nav-item" onclick="duoSwitchTab('stories',this)"><span>🎭</span><span>英语小剧场</span></button>
+      <div class="duo-nav-sec">🎁 荣誉与养宠</div>
+      <button type="button" class="duo-nav-item" onclick="duoSwitchTab('cards',this)"><span>🎴</span><span>魔法闪卡 (<span id="duoCardCnt">0</span>/16)</span></button>
       <button type="button" class="duo-nav-item" onclick="duoSwitchTab('shop',this)"><span>🛒</span><span>宝石商店 & 养宠</span></button>
-      <button type="button" class="duo-nav-item" onclick="duoSwitchTab('vocab',this)"><span>📖</span><span>生词本 (<span id="duoVocabCnt">0</span>)</span></button>
       <button type="button" class="duo-nav-item" onclick="duoPrintCert()"><span>📜</span><span>打印英语证书</span></button>
       <a href="{{ url_for('app_portal') }}" class="duo-nav-item" id="duoBackPortal"><span>←</span><span>返回门户</span></a>
     </aside>
@@ -154,7 +174,7 @@
           <strong style="font-size:15px">🎓 7 大全学段切换（幼→小→初→高→大 · 336 核心词 · 112 课 · 免 API）</strong>
           <div style="font-size:11.5px;color:#777" id="duoGradeSub">当前：🎒 1-2年级（48 个核心词 · 16 节闯关课 · 拼词与闪电词王同步切换）</div>
         </div>
-        <div class="d-flex gap-1 flex-wrap" id="duoGradeBar">
+        <div class="duo-grade-scroll" id="duoGradeBar">
           <button type="button" class="duo-g-pill" data-g="kg" onclick="duoSetGrade('kg',this)">👶 幼儿园</button>
           <button type="button" class="duo-g-pill active" data-g="g12" onclick="duoSetGrade('g12',this)">🎒 1-2年级</button>
           <button type="button" class="duo-g-pill" data-g="g34" onclick="duoSetGrade('g34',this)">📘 3-4年级</button>
@@ -189,13 +209,35 @@
       <div id="duoPhonicsView" style="display:none" class="duo-card">
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
           <div>
-            <h4 style="font-weight:900;margin:0;color:#0284c7">🗣️ 自然拼读 26 字母魔法屋 (Duolingo ABC Phonics)</h4>
-            <div class="small text-muted">点击任意字母听地道发音与示范单词，也可点右侧开启「🎧 听音找字母」趣味测验！</div>
+            <h4 style="font-weight:900;margin:0;color:#0284c7">🗣️ 自然拼读拆解实验室 (Phonics Blending Lab)</h4>
+            <div class="small text-muted">看音素分色拆解 + 逐块亮灯慢速拼读 + 中文口诀，真正教会孩子“见词能读、听音能拼”！</div>
           </div>
-          <button type="button" class="duo-btn-3d duo-btn-green" style="padding:8px 18px;font-size:13px" onclick="duoStartPhonicsQuiz()">🎧 听音找字母挑战</button>
+          <div class="d-flex gap-2">
+            <button type="button" class="duo-g-pill active" id="phModeBlendBtn" onclick="duoPhonicsMode('blend',this)">🧩 拆解拼读台</button>
+            <button type="button" class="duo-g-pill" id="phModeAzBtn" onclick="duoPhonicsMode('az',this)">🔤 26字母口诀</button>
+          </div>
         </div>
-        <div id="duoPhonicsQuizBar" style="display:none;background:#e0f2fe;border:2px solid #38bdf8;border-radius:16px;padding:10px 14px;margin-bottom:12px;font-weight:900;color:#0369a1"></div>
-        <div id="duoPhonicsGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(94px,1fr));gap:10px"></div>
+
+        <div id="duoPhonicsBlendPanel">
+          <div class="d-flex gap-2 mb-3 flex-wrap">
+            <input id="duoPhCustomInp" class="form-control form-control-sm rounded-pill" style="max-width:260px" placeholder="输入任意英语单词自动拆解，如 rainbow" onkeydown="if(event.key==='Enter')duoBlendCustomWord()">
+            <button type="button" class="duo-btn-3d" style="background:var(--duo-blue);color:#fff;box-shadow:0 3px 0 var(--duo-blue-d);padding:6px 16px;font-size:12.5px" onclick="duoBlendCustomWord()">✨ 拆解这个词</button>
+            <div class="d-flex gap-1 flex-wrap ms-auto" id="duoPhRuleBar">
+              <button type="button" class="duo-g-pill active" style="padding:4px 10px;font-size:11.5px" onclick="duoRenderBlendPicks('cvc',this)">CVC短元音</button>
+              <button type="button" class="duo-g-pill" style="padding:4px 10px;font-size:11.5px" onclick="duoRenderBlendPicks('magice',this)">魔法e长元音</button>
+              <button type="button" class="duo-g-pill" style="padding:4px 10px;font-size:11.5px" onclick="duoRenderBlendPicks('team',this)">字母组合</button>
+              <button type="button" class="duo-g-pill" style="padding:4px 10px;font-size:11.5px" onclick="duoRenderBlendPicks('syl',this)">双音节拆读</button>
+            </div>
+          </div>
+          <div class="d-flex flex-wrap gap-2 mb-3" id="duoPhPickRow"></div>
+          <div class="duo-phon-stage" id="duoPhonStage"></div>
+        </div>
+
+        <div id="duoPhonicsAzPanel" style="display:none">
+          <div class="mb-2 text-end"><button type="button" class="duo-btn-3d duo-btn-green" style="padding:7px 16px;font-size:12.5px" onclick="duoStartPhonicsQuiz()">🎧 听音找字母挑战</button></div>
+          <div id="duoPhonicsQuizBar" style="display:none;background:#e0f2fe;border:2px solid #38bdf8;border-radius:16px;padding:10px 14px;margin-bottom:12px;font-weight:900;color:#0369a1"></div>
+          <div id="duoPhonicsGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:10px"></div>
+        </div>
       </div>
       <div id="duoSpellView" style="display:none" class="duo-card text-center">
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3 text-start">
@@ -546,7 +588,10 @@ function duoRenderVocab() {
     return `<div style="border:2px solid ${ok ? '#86efac' : '#e5e5e5'};background:${ok ? '#f0fdf4' : '#fff'};border-radius:16px;padding:10px 12px;display:flex;flex-direction:column;gap:4px">
       <div class="d-flex justify-content-between align-items-center">
         <span style="font-size:24px;cursor:pointer" onclick="duoSpeak('${w[0]}. ${w[3]}')">${w[2]}</span>
-        <button type="button" class="btn btn-xs ${ok ? 'btn-success' : 'btn-outline-secondary'} rounded-pill px-2 py-0 fw-bold" style="font-size:11px" onclick="duoToggleMastered('${w[0]}')">${ok ? '✓ 已掌握' : '记住了'}</button>
+        <div class="d-flex gap-1">
+          <button type="button" class="btn btn-xs btn-outline-info rounded-pill px-2 py-0 fw-bold" style="font-size:10.5px" onclick="duoJumpPhonicsBlend('${w[0]}','${w[1]}','${w[2]}')">🗣️拼读</button>
+          <button type="button" class="btn btn-xs ${ok ? 'btn-success' : 'btn-outline-secondary'} rounded-pill px-2 py-0 fw-bold" style="font-size:10.5px" onclick="duoToggleMastered('${w[0]}')">${ok ? '✓ 已掌握' : '记住了'}</button>
+        </div>
       </div>
       <div style="font-size:16px;font-weight:900;color:#1e293b;cursor:pointer" onclick="duoSpeak('${w[0]}')">🔊 ${w[0]}</div>
       <div style="font-size:12px;color:#64748b;font-weight:700">${w[1]}</div>
@@ -587,23 +632,153 @@ function duoSwitchTab(tab, btn) {
   if (tab === 'vocab') duoRenderVocab();
 }
 
-// ===== 🗣️ 自然拼读 26 字母魔法屋 (Duolingo ABC Phonics) =====
+// ===== 🗣️ 自然拼读拆解实验室 (Phonics Blending + 26字母口诀) =====
 const DUO_PHONICS = [
-  ['A','🍎','Apple'],['B','🐻','Bear'],['C','🐱','Cat'],['D','🐶','Dog'],['E','🐘','Elephant'],['F','🦊','Fox'],
-  ['G','🦒','Giraffe'],['H','🐴','Horse'],['I','🍦','Ice Cream'],['J','🧃','Juice'],['K','🐨','Koala'],['L','🦁','Lion'],
-  ['M','🐒','Monkey'],['N','🪺','Nest'],['O','🦉','Owl'],['P','🐼','Panda'],['Q','👑','Queen'],['R','🐰','Rabbit'],
-  ['S','☀️','Sun'],['T','🐯','Tiger'],['U','🦄','Unicorn'],['V','🎻','Violin'],['W','🐋','Whale'],['X','🩻','X-ray'],
-  ['Y','🪀','Yo-yo'],['Z','🦓','Zebra']
+  ['A','🍎','Apple','/æ/ 嘴巴张大'],['B','🐻','Bear','/b/ 双唇爆破'],['C','🐱','Cat','/k/ 轻咳发音'],['D','🐶','Dog','/d/ 舌尖轻弹'],
+  ['E','🐘','Elephant','/e/ 微笑短音'],['F','🦊','Fox','/f/ 上齿轻咬'],['G','🦒','Giraffe','/g/ 喉咙轻震'],['H','🐴','Horse','/h/ 轻轻呵气'],
+  ['I','🍦','Ice Cream','/ɪ/ 短促利落'],['J','🧃','Juice','/dʒ/ 翘舌爆破'],['K','🐨','Koala','/k/ 清脆轻咳'],['L','🦁','Lion','/l/ 舌尖顶齿'],
+  ['M','🐒','Monkey','/m/ 闭唇鼻音'],['N','🪺','Nest','/n/ 舌顶鼻音'],['O','🦉','Owl','/ɒ/ 圆唇短音'],['P','🐼','Panda','/p/ 双唇吐气'],
+  ['Q','👑','Queen','/kw/ 酷哇连读'],['R','🐰','Rabbit','/r/ 卷舌不碰'],['S','☀️','Sun','/s/ 小蛇嘶嘶'],['T','🐯','Tiger','/t/ 舌尖吐气'],
+  ['U','🦄','Unicorn','/ʌ/ 轻快阿音'],['V','🎻','Violin','/v/ 咬唇震动'],['W','🐋','Whale','/w/ 圆唇滑出'],['X','🩻','X-ray','/ks/ 克丝连读'],
+  ['Y','🪀','Yo-yo','/j/ 耶音轻滑'],['Z','🦓','Zebra','/z/ 蜜蜂嗡嗡']
 ];
+const DUO_BLEND_BANK = {
+  cvc: [
+    { wd:'cat', zh:'小猫', em:'🐱', parts:[['c','/k/','辅音轻咳','c'],['a','/æ/','大口短a','v'],['t','/t/','舌尖轻弹','c']], tip:'CVC 黄金法则：中间的元音 a 被两个辅音夹住，读短元音 /æ/，从左到右连滑：c-a-t → cat！' },
+    { wd:'dog', zh:'小狗', em:'🐶', parts:[['d','/d/','舌尖弹','c'],['o','/ɒ/','圆唇短o','v'],['g','/g/','喉咙震','c']], tip:'CVC 黄金法则：d(/d/) + o(/ɒ/) + g(/g/)，一口气滑过去拼成 dog！' },
+    { wd:'pig', zh:'小猪', em:'🐷', parts:[['p','/p/','双唇喷气','c'],['i','/ɪ/','短促i','v'],['g','/g/','喉咙震','c']], tip:'p(/p/) + i(/ɪ/) + g(/g/)，短元音 i 读得干净利落 → pig！' },
+    { wd:'sun', zh:'太阳', em:'☀️', parts:[['s','/s/','小蛇嘶','c'],['u','/ʌ/','轻快短u','v'],['n','/n/','鼻音收尾','c']], tip:'s(/s/) + u(/ʌ/) + n(/n/)，注意结尾 n 舌尖轻顶上牙龈 → sun！' },
+    { wd:'red', zh:'红色', em:'🔴', parts:[['r','/r/','卷舌音','c'],['e','/e/','微笑短e','v'],['d','/d/','舌尖弹','c']], tip:'r(/r/) + e(/e/) + d(/d/)，嘴角微微向两边裂开读 e → red！' },
+    { wd:'fox', zh:'狐狸', em:'🦊', parts:[['f','/f/','上齿咬唇','c'],['o','/ɒ/','圆唇短o','v'],['x','/ks/','克丝连读','c']], tip:'结尾 x 发 /ks/ 两个音连读，f-o-x → fox！' }
+  ],
+  magice: [
+    { wd:'cake', zh:'蛋糕', em:'🍰', parts:[['c','/k/','轻咳','c'],['a','/eɪ/','长元音A','v'],['k','/k/','轻咳','c'],['e','不发音','魔法e','m']], tip:'✨ 魔法 e 法则：末尾的 e 不发音，但它把魔力送给前面的 a，让 a 读字母本身音 /eɪ/ → cake！' },
+    { wd:'bike', zh:'自行车', em:'🚲', parts:[['b','/b/','双唇爆破','c'],['i','/aɪ/','长元音I','v'],['k','/k/','轻咳','c'],['e','不发音','魔法e','m']], tip:'✨ 魔法 e 法则：末尾 e 不发音，前面的 i 读字母本身音 /aɪ/ → bike！' },
+    { wd:'kite', zh:'风筝', em:'🪁', parts:[['k','/k/','轻咳','c'],['i','/aɪ/','长元音I','v'],['t','/t/','舌尖弹','c'],['e','不发音','魔法e','m']], tip:'✨ 魔法 e 法则：k(/k/) + i(/aɪ/) + t(/t/)，结尾 e 静音 → kite！' },
+    { wd:'rose', zh:'玫瑰', em:'🌹', parts:[['r','/r/','卷舌','c'],['o','/əʊ/','长元音O','v'],['s','/z/','嗡嗡音','c'],['e','不发音','魔法e','m']], tip:'✨ 魔法 e 法则：o 读字母本身音 /əʊ/，s 在两个元音间浊化读 /z/ → rose！' }
+  ],
+  team: [
+    { wd:'ship', zh:'轮船', em:'🚢', parts:[['sh','/ʃ/','嘘安静音','v'],['i','/ɪ/','短促i','v'],['p','/p/','双唇喷气','c']], tip:'✨ 字母组合 sh 像让小朋友安静的“嘘 /ʃ/”，sh-i-p → ship！' },
+    { wd:'moon', zh:'月亮', em:'🌙', parts:[['m','/m/','闭唇鼻音','c'],['oo','/uː/','长乌音','v'],['n','/n/','鼻音收尾','c']], tip:'✨ 双胞胎 oo 牵手发长音 /uː/（像猫头鹰呜呜叫），m-oo-n → moon！' },
+    { wd:'rain', zh:'雨水', em:'🌧️', parts:[['r','/r/','卷舌','c'],['ai','/eɪ/','长元音A','v'],['n','/n/','鼻音','c']], tip:'✨ 元音组合口诀“两个元音去散步，第一个字母说名字”：ai 读 /eɪ/ → rain！' },
+    { wd:'star', zh:'星星', em:'⭐', parts:[['st','/st/','连辅音','c'],['ar','/ɑːr/','海盗啊尔','v']], tip:'✨ 组合 ar 像海盗喊“阿~ /ɑːr/”，st-ar → star！' }
+  ],
+  syl: [
+    { wd:'panda', zh:'大熊猫', em:'🐼', parts:[['pan','/pæn/','第1音节','c'],['da','/də/','第2音节','v']], tip:'✨ 双音节切分法：先读前一半 pan，再读后一半 da，合起来就是 pan-da → panda！' },
+    { wd:'rocket', zh:'火箭', em:'🚀', parts:[['rock','/rɒk/','第1音节','c'],['et','/ɪt/','第2音节','v']], tip:'✨ 双音节切分法：rock（岩石/摇滚）+ et，重音在前 → rock-et！' },
+    { wd:'rainbow', zh:'彩虹', em:'🌈', parts:[['rain','/reɪn/','雨','v'],['bow','/bəʊ/','弓','c']], tip:'✨ 合成词秒记法：rain（雨）+ bow（弓）= 雨后天上的彩弓 rainbow！' },
+    { wd:'apple', zh:'苹果', em:'🍎', parts:[['ap','/æp/','第1音节','v'],['ple','/əl/','第2音节','c']], tip:'✨ 双辅音中间切一刀：ap-ple，结尾 le 轻轻发 /əl/ → apple！' },
+    { wd:'summer', zh:'夏天', em:'☀️', parts:[['sum','/sʌm/','第1音节','c'],['mer','/mər/','第2音节','v']], tip:'✨ 双辅音 mm 中间切开：sum + mer，结尾 er 读轻卷舌 /ər/ → summer！' }
+  ]
+};
+let curBlendItem = DUO_BLEND_BANK.cvc[0];
+
+function duoPhonicsMode(m, btn) {
+  document.getElementById('duoPhonicsBlendPanel').style.display = m === 'blend' ? 'block' : 'none';
+  document.getElementById('duoPhonicsAzPanel').style.display = m === 'az' ? 'block' : 'none';
+  document.getElementById('phModeBlendBtn').classList.toggle('active', m === 'blend');
+  document.getElementById('phModeAzBtn').classList.toggle('active', m === 'az');
+  if (m === 'az') duoRenderPhonicsAz();
+}
+function duoRenderBlendPicks(rule, btn) {
+  if (btn) { document.querySelectorAll('#duoPhRuleBar .duo-g-pill').forEach(x => x.classList.remove('active')); btn.classList.add('active'); }
+  const arr = DUO_BLEND_BANK[rule] || DUO_BLEND_BANK.cvc;
+  document.getElementById('duoPhPickRow').innerHTML = arr.map((it, idx) =>
+    `<button type="button" class="duo-tile" style="padding:6px 13px;font-size:13.5px" onclick="duoSelectBlendItem('${rule}',${idx})">${it.em} ${it.wd} (${it.zh})</button>`
+  ).join('');
+  duoSelectBlendItem(rule, 0);
+}
+function duoSelectBlendItem(rule, idx) {
+  const arr = DUO_BLEND_BANK[rule] || DUO_BLEND_BANK.cvc;
+  curBlendItem = arr[idx] || arr[0];
+  duoRenderBlendStage();
+}
+function duoAutoDecomposeWord(word, zh, em) {
+  const w = String(word || '').trim().toLowerCase().replace(/[^a-z]/g, '');
+  if (!w) return null;
+  const teams = ['tion','igh','ch','sh','th','ph','wh','ck','ng','oo','ee','ea','ai','ay','oa','ow','ou','ar','er','ir','or','ur'];
+  const parts = [];
+  let i = 0;
+  while (i < w.length) {
+    let matched = '';
+    for (const t of teams) { if (w.startsWith(t, i)) { matched = t; break; } }
+    if (matched) {
+      parts.push([matched, '组合音', '整体连读', /[aeiou]/.test(matched) ? 'v' : 'c']);
+      i += matched.length;
+    } else {
+      const ch = w[i];
+      const isMagicE = (i === w.length - 1 && ch === 'e' && w.length >= 4 && /[aeiou]/.test(w.slice(0, -1)));
+      const isV = 'aeiou'.includes(ch);
+      parts.push([ch, isMagicE ? '不发音' : '/' + ch + '/', isMagicE ? '魔法e' : (isV ? '元音' : '辅音'), isMagicE ? 'm' : (isV ? 'v' : 'c')]);
+      i++;
+    }
+  }
+  const hasMagicE = parts.some(p => p[3] === 'm');
+  const tip = hasMagicE
+    ? `✨ 发现「魔法 e」！结尾 e 不发音，前面的元音读字母本身长音，按色块从左到右连读：${parts.map(p => p[0]).join(' - ')} → ${w}！`
+    : `✨ 按自然拼读规则，把「${w}」拆成 ${parts.length} 个音素积木（红块为元音、蓝块为辅音），先逐块慢读，再连滑拼出完整单词！`;
+  return { wd: w, zh: zh || '自定义拆解词', em: em || '🔤', parts, tip };
+}
+function duoBlendCustomWord() {
+  const inp = document.getElementById('duoPhCustomInp');
+  const item = duoAutoDecomposeWord(inp && inp.value);
+  if (!item) { if (window.ZXCreative) ZXCreative.toast('请输入纯英文字母单词，例如 rainbow 或 apple'); return; }
+  curBlendItem = item;
+  duoRenderBlendStage();
+  duoPlayBlendingAnim();
+}
+function duoJumpPhonicsBlend(wd, zh, em) {
+  const btn = Array.from(document.querySelectorAll('.duo-left .duo-nav-item')).find(x => x.textContent.includes('自然拼读'));
+  duoSwitchTab('phonics', btn);
+  duoPhonicsMode('blend');
+  curBlendItem = duoAutoDecomposeWord(wd, zh, em) || DUO_BLEND_BANK.cvc[0];
+  duoRenderBlendStage();
+  setTimeout(duoPlayBlendingAnim, 180);
+}
+function duoRenderBlendStage() {
+  const it = curBlendItem; if (!it) return;
+  const blocks = it.parts.map((p, idx) =>
+    `<div class="duo-phon-tile ${p[3] === 'v' ? 'vowel' : (p[3] === 'm' ? 'magic' : '')}" id="duoPt_${idx}" onclick="duoSpeak('${p[0]}',true);this.classList.add('lit');setTimeout(()=>this.classList.remove('lit'),450)">
+      <div class="pt-txt">${p[0]}</div><div class="pt-ipa">${p[1]}</div><div class="pt-cue">${p[2]}</div>
+    </div>`
+  ).join('<span style="font-size:22px;font-weight:900;color:#cbd5e1">+</span>');
+  document.getElementById('duoPhonStage').innerHTML = `
+    <div style="font-size:48px">${it.em} <span style="font-size:28px;font-weight:900;color:#1e293b">${it.wd}</span> <span style="font-size:16px;color:#64748b">(${it.zh})</span></div>
+    <div class="duo-phon-blocks">${blocks}</div>
+    <div class="duo-phon-guide">🦉 <strong>小多拼读口诀：</strong>${it.tip}</div>
+    <div class="d-flex justify-content-center gap-2 flex-wrap">
+      <button type="button" class="duo-btn-3d duo-btn-green" style="padding:10px 24px;font-size:14px" onclick="duoPlayBlendingAnim()">🔊 逐块亮灯拆解拼读</button>
+      <button type="button" class="duo-btn-3d" style="background:var(--duo-blue);color:#fff;box-shadow:0 4px 0 var(--duo-blue-d);padding:10px 20px;font-size:14px" onclick="duoSpeak('${it.wd}',false)">🎵 正常语速连读</button>
+      <button type="button" class="duo-btn-3d duo-btn-gray" style="padding:10px 18px;font-size:14px" onclick="if(window.ZXCreative)ZXCreative.speak(curBlendItem.tip.replace('✨ ',''))">🗣️ 听中文拼读口诀</button>
+    </div>`;
+}
+async function duoPlayBlendingAnim() {
+  const it = curBlendItem; if (!it) return;
+  for (let i = 0; i < it.parts.length; i++) {
+    const el = document.getElementById('duoPt_' + i);
+    if (el) el.classList.add('lit');
+    if (it.parts[i][3] !== 'm') duoSpeak(it.parts[i][0], true);
+    await new Promise(r => setTimeout(r, 620));
+    if (el) el.classList.remove('lit');
+  }
+  it.parts.forEach((_, i) => { const el = document.getElementById('duoPt_' + i); if (el) el.classList.add('lit'); });
+  duoSpeak(it.wd, false);
+  duoSfx('ok');
+  setTimeout(() => it.parts.forEach((_, i) => { const el = document.getElementById('duoPt_' + i); if (el) el.classList.remove('lit'); }), 850);
+}
 let phQuizTarget = null;
 function duoRenderPhonics() {
+  duoRenderBlendPicks('cvc');
+}
+function duoRenderPhonicsAz() {
   const g = document.getElementById('duoPhonicsGrid'); if (!g) return;
   const cols = ['#fdf2f8','#eff6ff','#f0fdf4','#fffbeb','#faf5ff'];
-  g.innerHTML = DUO_PHONICS.map(([lt, em, wd], i) =>
+  g.innerHTML = DUO_PHONICS.map(([lt, em, wd, cue], i) =>
     `<button type="button" class="duo-tile" style="background:${cols[i % cols.length]};padding:10px 6px;display:flex;flex-direction:column;align-items:center" onclick="duoTapPhonics('${lt}','${wd}')">
-      <div style="font-size:20px;font-weight:900;color:#1e293b">${lt}${lt.toLowerCase()}</div>
-      <div style="font-size:28px;line-height:1.15">${em}</div>
-      <div style="font-size:11px;color:#64748b">${wd}</div>
+      <div style="font-size:19px;font-weight:900;color:#1e293b">${lt}${lt.toLowerCase()}</div>
+      <div style="font-size:26px;line-height:1.15">${em}</div>
+      <div style="font-size:11.5px;font-weight:900;color:#0284c7">${wd}</div>
+      <div style="font-size:10px;color:#64748b">${cue}</div>
     </button>`
   ).join('');
 }
