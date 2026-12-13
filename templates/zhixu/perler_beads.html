@@ -104,6 +104,15 @@
       <strong style="font-size:14.5px">🌈 16 色马卡龙拼豆色盘</strong>
       <div class="small text-muted mt-1">按住鼠标/手指丝滑连续铺豆，连滑自动奏出治愈音阶！</div>
       <div class="pb-swatch-grid" id="pbSwatches"></div>
+      <div class="mt-3 p-3 rounded-4" style="background:linear-gradient(135deg,#fdf4ff,#eff6ff);border:1.5px solid #e9d5ff">
+        <strong style="font-size:12.5px;color:#581c87">✨ AI 一键大师换色（保留轮廓）</strong>
+        <div class="d-flex flex-wrap gap-1 mt-2">
+          <button type="button" class="btn btn-xs btn-outline-danger rounded-pill px-2 py-1 fw-bold" style="font-size:11px" onclick="pbAiRecolor('sakura')">🌸 樱花粉</button>
+          <button type="button" class="btn btn-xs btn-outline-info rounded-pill px-2 py-1 fw-bold" style="font-size:11px" onclick="pbAiRecolor('ocean')">🌊 冰海蓝</button>
+          <button type="button" class="btn btn-xs btn-outline-primary rounded-pill px-2 py-1 fw-bold" style="font-size:11px" onclick="pbAiRecolor('neon')">🌈 赛博虹</button>
+          <button type="button" class="btn btn-xs btn-outline-warning rounded-pill px-2 py-1 fw-bold text-dark" style="font-size:11px" onclick="pbAiRecolor('autumn')">🍂 暖卡皮</button>
+        </div>
+      </div>
       <div class="mt-3 p-3 rounded-4" style="background:#f8fafc;border:1px solid #e2e8f0">
         <strong style="font-size:12.5px;color:#1e293b">📊 当前拼豆用料清单</strong>
         <div id="pbBomList" class="d-flex flex-wrap gap-1 mt-2"></div>
@@ -426,6 +435,27 @@ function pbPhotoToBeads(inp) {
   inp.value = '';
 }
 
+function pbAiRecolor(theme) {
+  const pals = {
+    sakura: ['#ec4899','#fbcfe8','#f97316','#fde68a','#8b5cf6'],
+    ocean: ['#06b6d4','#3b82f6','#10b981','#8b5cf6','#fde68a'],
+    neon: ['#ec4899','#06b6d4','#facc15','#8b5cf6','#22c55e'],
+    autumn: ['#b45309','#d97706','#f97316','#fde68a','#ef4444']
+  };
+  const pal = pals[theme] || pals.sakura;
+  const map = {};
+  let idx = 0;
+  pbHistory.push(pbGrid.map(row => row.slice()));
+  for (let r = 0; r < pbSize; r++) for (let c = 0; c < pbSize; c++) {
+    const col = pbGrid[r][c];
+    if (!col || col === '#1e293b' || col === '#ffffff') continue;
+    if (!map[col]) map[col] = pal[idx++ % pal.length];
+    pbGrid[r][c] = map[col];
+  }
+  pbPlaySfx('sparkle');
+  pbRenderBoard();
+  if (window.ZXCreative) ZXCreative.toast('✨ AI 已为你的拼豆作品换上大师级主题配色！');
+}
 function pbRunIron() {
   const iron = document.getElementById('pbIron');
   iron.classList.remove('run'); void iron.offsetWidth; iron.classList.add('run');

@@ -194,9 +194,13 @@ function dtCheckChange(val, ans) {
     dtRenderUpgs();
     setTimeout(dtNewOrder, 1200);
   } else {
-    document.getElementById('dtMsg').textContent = `💡 再算一算哦：${dtPaid} 减去 ${dtTotal} 等于多少呢？`;
+    const tens = Math.floor(dtTotal / 10) * 10, ones = dtTotal % 10;
+    const tip = tens > 0
+      ? `💡 AI 巧算提示：先算 ${dtPaid} - ${tens} = ${dtPaid - tens}，再减去个位 ${ones}，就是答案啦！`
+      : `💡 AI 巧算提示：想一想 ${dtTotal} 加上几等于 ${dtPaid} 呢？`;
+    document.getElementById('dtMsg').textContent = tip;
     document.getElementById('dtMsg').style.color = '#dc2626';
-    if (window.ZXCreative) ZXCreative.sfx('err');
+    if (window.ZXCreative) { ZXCreative.sfx('err'); ZXCreative.speak(tip.replace('💡 ', '')); }
   }
 }
 function dtBuyUpg(id) {

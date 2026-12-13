@@ -51,6 +51,7 @@
         <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-bold" onclick="gkSetShape('shape-card')">🪪 方形咕卡</button>
         <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-3 fw-bold" onclick="gkSetShape('shape-pill')">☁️ 云朵椭圆</button>
         <button type="button" class="btn btn-sm rounded-pill px-3 fw-bold text-white" style="background:linear-gradient(135deg,#ec4899,#8b5cf6)" onclick="gkSprinkleGlitter()">✨ 撒闪粉亮片</button>
+        <button type="button" class="btn btn-sm rounded-pill px-3 fw-bold text-white" style="background:linear-gradient(135deg,#f59e0b,#ec4899)" onclick="gkAiAutoDesign()">🪄 AI一键网红排版</button>
         <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold" onclick="gkClearGuka()">🧹 重做</button>
         <button type="button" class="btn btn-sm btn-warning rounded-pill px-3 fw-bold text-dark" onclick="gkExportGuka()">📸 保存领积分</button>
       </div>
@@ -182,6 +183,31 @@ function gkAddCharm(em) {
   };
   document.getElementById('gkCharmsLayer').appendChild(el);
   if (window.ZXCreative) ZXCreative.sfx('bead_snap');
+}
+function gkAiAutoDesign() {
+  gkClearGuka();
+  const cvs = document.getElementById('gkCanvas'), ctx = cvs.getContext('2d');
+  const col = GK_CREAMS[Math.floor(Math.random() * 5)];
+  // 自动沿外圈挤出一圈 3D 奶油花边
+  for (let i = 0; i < 28; i++) {
+    const a = (i / 28) * Math.PI * 2;
+    const x = 170 + Math.cos(a) * 136, y = 170 + Math.sin(a) * 136;
+    ctx.save(); ctx.fillStyle = col; ctx.shadowColor = 'rgba(0,0,0,0.16)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 3;
+    ctx.beginPath(); ctx.arc(x, y, 16, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.72)'; ctx.beginPath(); ctx.arc(x - 4, y - 4, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  gkSprinkleGlitter();
+  const heroes = ['🦫','🐱','🦄','🧸','🐼'];
+  const h = heroes[Math.floor(Math.random() * heroes.length)];
+  [{em:'👑',x:50,y:25},{em:h,x:50,y:52},{em:'🎀',x:26,y:50},{em:'🍓',x:74,y:50},{em:'✨',x:50,y:76}].forEach(pt => {
+    const id = 'ch_' + Date.now() + '_' + Math.random();
+    gkCharms.push({ id, em: pt.em, x: pt.x, y: pt.y });
+    const el = document.createElement('div');
+    el.className = 'gk-charm'; el.textContent = pt.em; el.style.left = pt.x + '%'; el.style.top = pt.y + '%';
+    document.getElementById('gkCharmsLayer').appendChild(el);
+  });
+  if (window.ZXCreative) { ZXCreative.sfx('win'); ZXCreative.toast('🪄 AI 已为你自动挤好 3D 奶油花边并完成网红排版！'); }
 }
 function gkSprinkleGlitter() {
   const c = document.getElementById('gkCanvas'), ctx = c.getContext('2d');

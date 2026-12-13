@@ -20512,6 +20512,79 @@ def zhixu_dream_town():
     return render_template('zhixu/dream_town.html', brand=(get_setting('brand_name', '知序 AI') or '知序 AI'))
 
 
+@app.route('/api/zhixu/creative/ai-assist', methods=['POST'])
+def api_zhixu_creative_ai_assist():
+    """🤖 知序小豆 · 创意工坊统一 AI 智能助手（绘本实时续写 · 科学十万个为什么 · 创意灵感与配色导师）。"""
+    d = request.get_json(silent=True) or {}
+    mode = str(d.get('mode') or 'coach').strip()[:20]
+    prompt_in = str(d.get('prompt') or '').strip()[:260]
+    module = str(d.get('module') or 'creative').strip()[:40]
+    hero = str(d.get('hero') or '小宝').strip()[:20]
+    partner = str(d.get('partner') or '卡皮巴拉').strip()[:20]
+    if not prompt_in:
+        return jsonify({'ok': False, 'error': '请先输入你想问或想创作的内容哦～'}), 400
+
+    if mode == 'story':
+        try:
+            sys_p = (
+                f'你是儿童绘本魔法作家。主角是「{hero}」，伙伴是「{partner}」。'
+                f'孩子想续写的奇遇是：「{prompt_in}」。'
+                '请严格返回 JSON（不要 markdown 代码块）：'
+                '{"chap":"章节标题(12字内)","icons":"3个贴合剧情的Emoji(空格分隔)","text":"80字内生动温暖的中文绘本故事",'
+                '"en":"1句简洁优美的对应英文句子","choices":["下一步趣味选择1(16字内)","下一步趣味选择2(16字内)"]}'
+            )
+            ok, res = _ai_call([{'role': 'user', 'content': sys_p}], max_tokens=420, temperature=0.8, source='story_book')
+            if ok and res:
+                m = re.search(r'\{[\s\S]*\}', str(res))
+                if m:
+                    parsed = json.loads(m.group(0))
+                    if parsed.get('text'):
+                        return jsonify({'ok': True, 'story': parsed, 'ai': True})
+        except Exception:
+            pass
+        return jsonify({
+            'ok': True, 'ai': False,
+            'story': {
+                'chap': f'{hero}的奇思妙想',
+                'icons': '🪄 🌈 ✨',
+                'text': f'机智的{hero}灵机一动，大声说出自己的神奇计划：“{prompt_in}！”{partner}开心地拍手欢呼，魔法星光瞬间点亮了前方的奇幻之路，大家一起开启了超棒的新冒险！',
+                'en': f'Brave {hero} and {partner} made a wonderful wish and unlocked a sparkling new adventure!',
+                'choices': ['🏆 带着神奇宝藏迎接荣耀大结局', '🧭 继续探索下一座神秘星光岛']
+            }
+        })
+
+    if mode == 'science':
+        try:
+            sys_p = (
+                f'你是深受小学生喜爱的「知序 AI 小小科学家导师」。请用通俗有趣、充满童趣的语言回答孩子提出的科学问题：「{prompt_in}」。'
+                '控制在 110 字以内，先给一句生动比喻，再讲核心科学原理，适当加 2 个 Emoji。'
+            )
+            ok, res = _ai_call([{'role': 'user', 'content': sys_p}], max_tokens=260, temperature=0.7, source='science_lab')
+            if ok and res and str(res).strip():
+                return jsonify({'ok': True, 'reply': str(res).strip(), 'ai': True})
+        except Exception:
+            pass
+        return jsonify({
+            'ok': True, 'ai': False,
+            'reply': f'🔬 好棒的科学问题！关于「{prompt_in}」，科学家们通过细心观察和动手实验发现：万物背后都有能量、力与物质变化的规律。你可以先在左边的 3D 实验台亲手调一调参数，看看现象有什么变化哦！✨'
+        })
+
+    try:
+        sys_p = (
+            f'你是「知序小豆 · AI 创意精灵」，正陪伴小朋友在「{module}」创意工坊里玩耍。'
+            f'小朋友问：「{prompt_in}」。请用温柔、鼓励、充满创意的儿童口吻回复，控制在 90 字以内，给出具体可立刻动手的小点子，带 2 个可爱 Emoji。'
+        )
+        ok, res = _ai_call([{'role': 'user', 'content': sys_p}], max_tokens=220, temperature=0.75, source='creative_coach')
+        if ok and res and str(res).strip():
+            return jsonify({'ok': True, 'reply': str(res).strip(), 'ai': True})
+    except Exception:
+        pass
+    return jsonify({
+        'ok': True, 'ai': False,
+        'reply': f'✨ 小豆觉得「{prompt_in}」这个想法超级棒！你可以试试大胆撞色（比如樱花粉配晴空蓝、暖金黄配薄荷绿），完成后记得点保存收藏进你的「🏛 创意博物馆」哦！🎨'
+    })
+
+
 @app.route('/zhixu/ai-apps')
 @login_required
 def zhixu_ai_apps_plaza():

@@ -317,18 +317,124 @@ window.ZXCreative = (function () {
     try { mCnt = (JSON.parse(localStorage.getItem('zx_creative_museum_v1') || '[]') || []).length; } catch (_) {}
     bar.innerHTML = items.map(function (it) {
       var act = p.indexOf(it.url) === 0;
-      return '<a href="' + it.url + '" style="flex:0 0 auto;text-decoration:none;border-radius:999px;padding:6px 14px;font-size:12px;font-weight:800;' +
-        (act ? 'background:linear-gradient(135deg,#ec4899,#8b5cf6);color:#fff;box-shadow:0 5px 14px rgba(236,72,153,.26)' : 'background:#fff;color:#475569;border:1px solid #e2e8f0') + '">' + it.lbl + '</a>';
+      return '<a href="' + it.url + '" style="flex:0 0 auto;text-decoration:none;border-radius:999px;padding:6px 14px;font-size:12px;font-weight:800;transition:all .18s;' +
+        (act ? 'background:linear-gradient(135deg,#ec4899,#8b5cf6);color:#fff;box-shadow:0 6px 16px rgba(236,72,153,.30)' : 'background:rgba(255,255,255,.92);color:#475569;border:1px solid rgba(226,232,240,.9)') + '">' + it.lbl + '</a>';
     }).join('') +
-    '<button type="button" id="zxDailyTaskBtn" onclick="ZXCreative.openMuseumModal()" style="margin-left:auto;flex:0 0 auto;border-radius:999px;padding:6px 12px;font-size:11.5px;font-weight:800;background:#fffbeb;color:#b45309;border:1px solid #fde68a;cursor:pointer">🎯 今日任务 ' + Math.min(3, st.mods.length) + '/3</button>' +
+    '<span style="margin-left:auto;display:inline-flex;align-items:center;gap:4px;background:rgba(255,255,255,.9);border:1px solid #e2e8f0;border-radius:999px;padding:4px 8px" title="一键切换高颜值极光皮肤">' +
+      '<span onclick="ZXCreative.setSkin(\'sakura\')" style="width:14px;height:14px;border-radius:50%;background:linear-gradient(135deg,#fbcfe8,#f472b6);cursor:pointer;border:1.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.2)"></span>' +
+      '<span onclick="ZXCreative.setSkin(\'sky\')" style="width:14px;height:14px;border-radius:50%;background:linear-gradient(135deg,#bae6fd,#38bdf8);cursor:pointer;border:1.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.2)"></span>' +
+      '<span onclick="ZXCreative.setSkin(\'matcha\')" style="width:14px;height:14px;border-radius:50%;background:linear-gradient(135deg,#bbf7d0,#34d399);cursor:pointer;border:1.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.2)"></span>' +
+      '<span onclick="ZXCreative.setSkin(\'star\')" style="width:14px;height:14px;border-radius:50%;background:linear-gradient(135deg,#312e81,#8b5cf6);cursor:pointer;border:1.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.2)"></span>' +
+    '</span>' +
+    '<button type="button" id="zxDailyTaskBtn" onclick="ZXCreative.openMuseumModal()" style="flex:0 0 auto;border-radius:999px;padding:6px 12px;font-size:11.5px;font-weight:800;background:#fffbeb;color:#b45309;border:1px solid #fde68a;cursor:pointer">🎯 今日任务 ' + Math.min(3, st.mods.length) + '/3</button>' +
     '<button type="button" id="zxMuseumBtn" onclick="ZXCreative.openMuseumModal()" style="flex:0 0 auto;border-radius:999px;padding:6px 12px;font-size:11.5px;font-weight:800;background:#fdf2f8;color:#be185d;border:1px solid #fbcfe8;cursor:pointer">🏛 博物馆 (' + mCnt + ')</button>' +
     '<button type="button" id="zxCreativeMuteBtn" onclick="ZXCreative.toggleMute()" style="flex:0 0 auto;border-radius:999px;padding:6px 12px;font-size:11.5px;font-weight:800;background:#fff;color:#334155;border:1px solid #e2e8f0;cursor:pointer">' +
     (muted ? '🔇 音效：关' : '🔊 音效：开') + '</button>';
     var host = document.querySelector('.bb-shell,.pb-shell,.gk-shell,.sl-shell,.sb-shell,.dt-shell');
     if (host && host.firstChild) host.insertBefore(bar, host.firstChild);
+    mountProVisualAndAiBuddy();
+  }
+
+  // ===== 全站高颜值极光皮肤 + 悬浮「🤖 知序小豆 AI 创意精灵」 =====
+  function setSkin(skin) {
+    try { localStorage.setItem('zx_creative_skin_v1', skin); } catch (_) {}
+    var bgs = {
+      sakura: 'radial-gradient(circle at 12% 10%,rgba(251,207,232,.46),transparent 40%),radial-gradient(circle at 88% 12%,rgba(221,214,254,.44),transparent 42%),radial-gradient(circle at 50% 92%,rgba(254,243,199,.45),transparent 46%),#fff9fb',
+      sky: 'radial-gradient(circle at 15% 10%,rgba(186,230,253,.52),transparent 42%),radial-gradient(circle at 85% 18%,rgba(199,210,254,.44),transparent 42%),radial-gradient(circle at 50% 90%,rgba(224,242,254,.5),transparent 46%),#f4faff',
+      matcha: 'radial-gradient(circle at 14% 12%,rgba(187,247,208,.48),transparent 42%),radial-gradient(circle at 86% 16%,rgba(254,240,138,.38),transparent 42%),radial-gradient(circle at 50% 90%,rgba(236,253,245,.5),transparent 46%),#f6fdf8',
+      star: 'radial-gradient(circle at 15% 10%,rgba(139,92,246,.32),transparent 40%),radial-gradient(circle at 85% 15%,rgba(236,72,153,.26),transparent 40%),linear-gradient(145deg,#1e1b4b,#312e81 55%,#1e293b)'
+    };
+    var host = document.querySelector('.bb-shell,.pb-shell,.gk-shell,.sl-shell,.sb-shell,.dt-shell');
+    if (host) {
+      host.style.background = bgs[skin] || bgs.sakura;
+      host.style.borderRadius = '32px';
+      host.style.padding = '16px 18px 44px';
+      host.style.transition = 'background .45s ease';
+    }
+    sfx('sparkle');
+  }
+
+  function mountProVisualAndAiBuddy() {
+    if (!document.getElementById('zxCreativeProStyle')) {
+      var st = document.createElement('style');
+      st.id = 'zxCreativeProStyle';
+      st.textContent =
+        '.bb-nav,.pb-nav,.gk-nav,.sl-nav,.sb-nav,.dt-nav{background:rgba(255,255,255,.88)!important;backdrop-filter:blur(18px);border:2px solid rgba(255,255,255,.95)!important;box-shadow:0 14px 36px rgba(139,92,246,.10),0 2px 8px rgba(15,23,42,.04)!important}' +
+        '.pb-card,.dt-upg-card,.sl-ctrl-card{background:rgba(255,255,255,.92)!important;backdrop-filter:blur(14px);border:1.5px solid rgba(255,255,255,.95)!important}' +
+        '.btn{transition:transform .16s cubic-bezier(.34,1.56,.64,1),box-shadow .16s!important}' +
+        '.btn:hover{transform:translateY(-2px)}' +
+        '.zx-ai-fab{position:fixed;right:20px;bottom:84px;z-index:2400;display:flex;align-items:center;gap:8px;border:2.5px solid #fff;border-radius:999px;padding:9px 16px 9px 11px;background:linear-gradient(135deg,#ec4899,#8b5cf6 60%,#38bdf8);color:#fff;font-size:13px;font-weight:900;cursor:pointer;box-shadow:0 14px 32px rgba(139,92,246,.38);animation:zxAiFloat 3.2s ease-in-out infinite}' +
+        '@keyframes zxAiFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}' +
+        '.zx-ai-panel{position:fixed;right:20px;bottom:142px;z-index:2410;width:min(340px,90vw);background:rgba(255,255,255,.97);backdrop-filter:blur(18px);border:2px solid #fbcfe8;border-radius:26px;padding:16px;box-shadow:0 24px 56px rgba(45,36,56,.22);display:none}' +
+        '.zx-ai-panel.show{display:block}' +
+        '.zx-ai-chip{border:1px solid #e9d5ff;background:#faf5ff;color:#6b21a8;border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:800;cursor:pointer}';
+      document.head.appendChild(st);
+    }
+    var savedSkin = 'sakura';
+    try { savedSkin = localStorage.getItem('zx_creative_skin_v1') || 'sakura'; } catch (_) {}
+    setSkin(savedSkin);
+
+    if (document.getElementById('zxAiFab')) return;
+    var path = location.pathname || '';
+    var modMap = {
+      'perler-beads': { name: '3D 立体拼豆工坊', tips: ['帮我推荐一个好看的配色方案', '拼豆怎么拼出立体感？', '给我一个创意图案灵感'] },
+      'guka-squishy': { name: '奶油胶咕卡工坊', tips: ['帮我设计一个网红爆款咕卡搭配', '奶油胶怎么挤出花边更好看？', '夸夸我今天的创意作品'] },
+      'beatbox': { name: '萌宠节奏盒子', tips: ['教我怎么搭配出超燃电音节奏', '国风古筝配什么鼓点好听？', '给我一个小音乐家灵感'] },
+      'science-lab': { name: '3D 科学实验台', tips: ['为什么天空是蓝色的？', '彩虹为什么有七种颜色？', '火箭是怎么飞上太空的？'] },
+      'story-book': { name: 'AI 魔法冒险绘本', tips: ['帮我想一个超酷的故事转折！', '给我的魔法伙伴起个响亮外号', '怎么让故事结尾更感人？'] },
+      'dream-town': { name: '梦想小镇财商', tips: ['教我快速口算找零的小技巧！', '什么是营业额和净利润？', '小店怎么经营赚更多金币？'] }
+    };
+    var curKey = Object.keys(modMap).find(function (k) { return path.indexOf(k) !== -1; }) || 'perler-beads';
+    var curMod = modMap[curKey];
+
+    var fab = document.createElement('button');
+    fab.type = 'button'; fab.id = 'zxAiFab'; fab.className = 'zx-ai-fab';
+    fab.innerHTML = '<span style="font-size:20px">🤖</span><span>问小豆 AI</span>';
+    fab.onclick = function () {
+      var pn = document.getElementById('zxAiPanel');
+      if (pn) { pn.classList.toggle('show'); sfx('sparkle'); }
+    };
+    document.body.appendChild(fab);
+
+    var pn = document.createElement('div');
+    pn.id = 'zxAiPanel'; pn.className = 'zx-ai-panel';
+    pn.innerHTML =
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">' +
+        '<div style="font-weight:900;color:#4c1d95;font-size:14px">🤖 知序小豆 · AI 创意精灵</div>' +
+        '<button type="button" onclick="document.getElementById(\'zxAiPanel\').classList.remove(\'show\')" style="border:0;background:#f3e8ff;color:#6b21a8;border-radius:999px;padding:2px 9px;font-size:11px;font-weight:900;cursor:pointer">收起</button>' +
+      '</div>' +
+      '<div id="zxAiReply" style="font-size:12.5px;line-height:1.65;color:#334155;background:#fdf4ff;border:1px solid #f3e8ff;border-radius:16px;padding:10px 12px;margin-bottom:10px;min-height:54px">嗨小创作者！我正在「' + curMod.name + '」陪你玩，点下方灵感或直接问我任何问题哦～ ✨</div>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px">' +
+        curMod.tips.map(function (t) { return '<button type="button" class="zx-ai-chip" onclick="ZXCreative.askAi(\'' + t + '\',\'' + curMod.name + '\')">✨ ' + t + '</button>'; }).join('') +
+      '</div>' +
+      '<div style="display:flex;gap:6px">' +
+        '<input id="zxAiInp" class="form-control form-control-sm rounded-pill" placeholder="问小豆任何创意或科学问题…" onkeydown="if(event.key===\'Enter\')ZXCreative.askAi(this.value,\'' + curMod.name + '\')">' +
+        '<button type="button" class="btn btn-sm rounded-pill px-3 fw-bold text-white" style="background:linear-gradient(135deg,#ec4899,#8b5cf6);white-space:nowrap" onclick="ZXCreative.askAi(document.getElementById(\'zxAiInp\').value,\'' + curMod.name + '\')">发送</button>' +
+      '</div>';
+    document.body.appendChild(pn);
+  }
+
+  function askAi(q, modName) {
+    q = String(q || '').trim();
+    if (!q) return;
+    var inp = document.getElementById('zxAiInp');
+    if (inp) inp.value = '';
+    var box = document.getElementById('zxAiReply');
+    if (box) box.textContent = '✨ 小豆正在开动 AI 小脑瓜思考中…';
+    sfx('pop');
+    fetch('/api/zhixu/creative/ai-assist', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode: (modName || '').indexOf('科学') !== -1 ? 'science' : 'coach', module: modName || '创意工坊', prompt: q })
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      var ans = (d && d.reply) || '✨ 这个想法超赞，大胆去试试吧！';
+      if (box) box.textContent = ans;
+      speak(ans);
+    }).catch(function () {
+      if (box) box.textContent = '✨ 小豆觉得这个创意太棒了！大胆动手试试看，一定能做出独一无二的作品！';
+    });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountCreativeSwitcher);
   else mountCreativeSwitcher();
 
-  return { sfx: sfx, fireworks: fireworks, toast: toast, reward: reward, speak: speak, isMuted: isMuted, toggleMute: toggleMute, saveMuseumWork: saveMuseumWork, openMuseumModal: openMuseumModal };
+  return { sfx: sfx, fireworks: fireworks, toast: toast, reward: reward, speak: speak, isMuted: isMuted, toggleMute: toggleMute, saveMuseumWork: saveMuseumWork, openMuseumModal: openMuseumModal, setSkin: setSkin, askAi: askAi };
 })();

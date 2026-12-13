@@ -147,24 +147,40 @@ function sbGoNode(key) {
     box.innerHTML = `<button type="button" class="btn btn-success rounded-pill py-2 fw-bold" onclick="sbStartStory()">🎉 故事圆满结束！再选另一条分支重玩一次</button>`;
   }
 }
-function sbContinueCustom() {
+async function sbContinueCustom() {
   const inp = document.getElementById('sbCustomIdea');
   const idea = (inp && inp.value || '').trim();
   if (!idea) { if (inp) inp.focus(); return; }
   const chapNo = sbHistory.length + 1;
+  if (window.ZXCreative) ZXCreative.toast('🪄 AI 魔法作家正在为你构思专属双语剧情…');
+  inp.disabled = true;
+  let st = null;
+  try {
+    const r = await fetch('/api/zhixu/creative/ai-assist', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode: 'story', prompt: idea, hero: sbHero, partner: sbPartner })
+    });
+    const d = await r.json();
+    if (d && d.ok && d.story) st = d.story;
+  } catch (_) {}
+  inp.disabled = false;
+  const chs = (st && Array.isArray(st.choices) && st.choices.length >= 2) ? st.choices : ['🏆 带着神奇收获迎接荣耀大结局', '🧭 继续探索下一处神秘星光宝藏'];
   const customNode = {
-    chap: `第 ${chapNo} 章 · ${sbHero}的奇思妙想`,
-    icons: '🪄 🌈 ✨ 🎇',
-    text: `就在这时，机智的 ${sbHero} 灵机一动，大声说出自己的神奇计划：“${idea}！” ${sbPartner} 听完激动地拍手欢呼，魔法光芒瞬间笼罩四周，大家真的实现了这个超酷的冒险奇遇，收获了满天闪耀的星光！`,
+    chap: `第 ${chapNo} 章 · ${(st && st.chap) || (sbHero + '的奇思妙想')}`,
+    icons: (st && st.icons) || '🪄 🌈 ✨ 🎇',
+    text: (st && st.text) || `机智的 ${sbHero} 灵机一动，大声说出自己的神奇计划：“${idea}！” ${sbPartner} 听完激动地拍手欢呼，魔法光芒瞬间笼罩四周，大家真的实现了这个超酷的冒险奇遇！`,
+    en: (st && st.en) || `Brave ${sbHero} and ${sbPartner} unlocked a magical new chapter full of wonder!`,
     choices: [
-      { label: '🏆 带着神奇收获凯旋，迎接荣耀大结局', next: 'win_magic' },
-      { label: '🧭 继续探索下一处神秘宝藏', next: 'win_smart' }
+      { label: chs[0], next: 'win_magic' },
+      { label: chs[1], next: 'win_smart' }
     ]
   };
   sbTree['custom_' + chapNo] = customNode;
   inp.value = '';
   if (window.ZXCreative) ZXCreative.sfx('page_flip');
   sbGoNode('custom_' + chapNo);
+  const enEl = document.getElementById('sbEnText');
+  if (enEl && customNode.en) { enEl.textContent = '🇬🇧 ' + customNode.en; enEl.style.display = sbBilingual ? 'block' : 'none'; }
 }
 function sbAutoPlayBedtime() {
   if (!sbHistory.length || !window.speechSynthesis) return;
