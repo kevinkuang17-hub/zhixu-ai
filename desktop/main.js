@@ -1445,16 +1445,40 @@ ${reasonSafe ? `<div style="background:#fef2f2;border-bottom:1.5px solid #fca5a5
     <div id="quizPlayBox" style="display:none;flex-direction:column;height:100%">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid #efe9dc;gap:8px;flex-wrap:wrap">
         <div><strong id="qStuBadge" style="font-size:16px;color:#1d4ed8"></strong> <span id="qProgText" style="font-size:13px;color:#64748b;margin-left:8px"></span></div>
-        <div style="display:flex;align-items:center;gap:6px">
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+          <span id="qReviewTag" style="display:none;background:#fee2e2;color:#b91c1c;padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:800">🔁 错题重练</span>
           <span id="qSubTag" style="background:#eff6ff;color:#1d4ed8;padding:4px 12px;border-radius:999px;font-size:12px;font-weight:800">数学</span>
-          <button type="button" onclick="window.__restartQuiz()" style="width:auto;margin:0;padding:5px 12px;border-radius:999px;background:#fef3c7;color:#b45309;font-size:12px">↻ 重新出题</button>
-          <button type="button" onclick="window.__returnToLockHome()" style="width:auto;margin:0;padding:5px 12px;border-radius:999px;background:#f1f5f9;color:#334155;font-size:12px">↩ 返回重选</button>
+          <button type="button" id="btnWrongBook" onclick="window.__openWrongBook()" style="width:auto;margin:0;padding:5px 11px;border-radius:999px;background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;font-size:12px">📕 错题汇总</button>
+          <button type="button" onclick="window.__restartQuiz()" style="width:auto;margin:0;padding:5px 11px;border-radius:999px;background:#fef3c7;color:#b45309;font-size:12px">↻ 重新出题</button>
+          <button type="button" onclick="window.__returnToLockHome()" style="width:auto;margin:0;padding:5px 11px;border-radius:999px;background:#f1f5f9;color:#334155;font-size:12px">↩ 返回重选</button>
         </div>
       </div>
-      <div id="qQuestionText" style="font-size:24px;font-weight:900;color:#0f172a;padding:22px 18px;background:#fff;border:1.5px solid #e2e8f0;border-radius:18px;margin-bottom:16px;line-height:1.5"></div>
+      <div id="qQuestionText" style="font-size:23px;font-weight:900;color:#0f172a;padding:18px 18px;background:#fff;border:1.5px solid #e2e8f0;border-radius:18px;margin-bottom:12px;line-height:1.5"></div>
+      <div id="qAudioBar" style="display:none;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px;padding:10px 14px;border-radius:14px;background:#eff6ff;border:1px solid #bfdbfe">
+        <span style="font-size:13px;font-weight:800;color:#1e40af">🎧 听写朗读：</span>
+        <button type="button" onclick="window.__playDictation(1.0)" style="width:auto;margin:0;padding:7px 14px;border-radius:999px;background:#2563eb;color:#fff;font-size:12.5px">🔊 重复听（正常）</button>
+        <button type="button" onclick="window.__playDictation(0.62)" style="width:auto;margin:0;padding:7px 14px;border-radius:999px;background:#0891b2;color:#fff;font-size:12.5px">🐢 放慢听（慢速清晰）</button>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px">
+        <button type="button" id="btnShowHint" onclick="window.__toggleHintBox()" style="width:auto;margin:0;padding:6px 14px;border-radius:999px;background:#fffbeb;color:#b45309;border:1px solid #fcd34d;font-size:12.5px">💡 没思路？看引导提示（不直接给答案）</button>
+      </div>
+      <div id="qHintBox" style="display:none;margin-bottom:12px;padding:11px 14px;border-radius:14px;background:#fffbeb;border:1.5px dashed #f59e0b;color:#92400e;font-size:13.5px;line-height:1.65;font-weight:700"></div>
       <div id="qOptsGrid" style="display:grid;grid-template-columns:1fr 1fr;gap:12px"></div>
-      <div id="qFeedback" style="margin-top:16px;font-size:14px;font-weight:800;min-height:24px;text-align:center"></div>
+      <div id="qFeedback" style="margin-top:14px;font-size:14px;font-weight:800;min-height:24px;text-align:center"></div>
     </div>
+  </div>
+</div>
+<!-- 错题汇总本弹窗 -->
+<div id="zxWrongModal" style="display:none;position:fixed;inset:0;z-index:9997;background:rgba(15,23,42,.72);align-items:center;justify-content:center;padding:18px">
+  <div style="width:min(660px,94vw);max-height:82vh;background:#fff;border-radius:24px;padding:22px;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,.4)">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <h3 style="margin:0;font-size:18px;font-weight:900">📕 我的错题汇总本（答错的题下次自动重出）</h3>
+      <div style="display:flex;gap:8px">
+        <button type="button" onclick="window.__practiceWrongOnly()" style="width:auto;margin:0;padding:6px 14px;border-radius:999px;background:#2563eb;color:#fff;font-size:12.5px">🎯 专练错题</button>
+        <button type="button" onclick="document.getElementById('zxWrongModal').style.display='none'" style="width:auto;margin:0;padding:6px 14px;border-radius:999px;background:#f1f5f9;color:#334155;font-size:12.5px">关闭</button>
+      </div>
+    </div>
+    <div id="zxWrongList" style="overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:10px;padding-right:4px"></div>
   </div>
 </div>
 <!-- 内置触屏软键盘（始终浮在 Kiosk 锁屏最顶层，100% 有效） -->
@@ -1536,6 +1560,55 @@ window.__wakeFromIdle=()=>{
 let selectedMember=null;
 let faceOk=false;
 let quizList=[], quizIdx=0, quizCorrect=0, quizPassScore=80;
+let quizWrongItems=[], quizCorrectQs=[];
+let curDictText='', curDictLang='zh-CN';
+
+window.__playDictation=(rate)=>{
+  if(!curDictText) return;
+  try{
+    if('speechSynthesis' in window){
+      window.speechSynthesis.cancel();
+      const u=new SpeechSynthesisUtterance(curDictText);
+      u.lang=curDictLang||'zh-CN';
+      u.rate=Number(rate||1.0);
+      u.pitch=1.0;
+      window.speechSynthesis.speak(u);
+    }
+  }catch(_){}
+};
+window.__toggleHintBox=()=>{
+  const hb=document.getElementById('qHintBox');
+  if(!hb) return;
+  hb.style.display=(hb.style.display==='none'?'block':'none');
+};
+window.__openWrongBook=async()=>{
+  if(!selectedMember||!DEV_KEY) return;
+  const m=document.getElementById('zxWrongModal'), box=document.getElementById('zxWrongList');
+  if(!m||!box) return;
+  m.style.display='flex';
+  box.innerHTML='<div style="text-align:center;color:#64748b;padding:24px">正在加载错题汇总本…</div>';
+  try{
+    const r=await fetch(BASE_URL+'/api/lockquiz/lock-wrong-book?device_token='+encodeURIComponent(DEV_KEY)+'&member='+encodeURIComponent(selectedMember.name));
+    const d=await r.json();
+    const items=(d&&d.ok&&Array.isArray(d.items))?d.items:[];
+    if(!items.length){
+      box.innerHTML='<div style="text-align:center;color:#059669;padding:32px;font-weight:800">🎉 太棒啦！目前还没有错题，继续保持全对记录！</div>';
+      return;
+    }
+    box.innerHTML=items.slice().reverse().map(w=>
+      '<div style="padding:12px 14px;border-radius:14px;border:1px solid '+(w.mastered?'#bbf7d0;background:#f0fdf4':'#fecaca;background:#fff7f7')+'">'
+      +'<div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px"><strong style="color:#1e293b">['+(w.subject||'综合')+']</strong>'
+      +'<span style="font-weight:800;color:'+(w.mastered?'#15803d':'#dc2626')+'">'+(w.mastered?'✅ 已掌握':'🔁 待重练（错 '+(w.wrong_times||1)+' 次）')+'</span></div>'
+      +'<div style="font-size:14px;font-weight:800;color:#0f172a;margin-bottom:4px">'+String(w.q||'').replace(/</g,'&lt;')+'</div>'
+      +(w.hint?'<div style="font-size:12.5px;color:#92400e">'+String(w.hint).replace(/</g,'&lt;')+'</div>':'')
+      +'</div>'
+    ).join('');
+  }catch(_){ box.innerHTML='<div style="text-align:center;color:#dc2626;padding:24px">加载失败，请重试</div>'; }
+};
+window.__practiceWrongOnly=()=>{
+  document.getElementById('zxWrongModal').style.display='none';
+  startSystemQuiz(true);
+};
 
 async function loadMembers(){
   const grid=document.getElementById('memberGrid');
@@ -1610,7 +1683,7 @@ async function startCam(){
   }
 }
 
-async function startSystemQuiz(){
+async function startSystemQuiz(reviewOnly){
   if(!selectedMember||!faceOk) return;
   document.getElementById('step2Pill').style.background='#dbeafe';
   document.getElementById('step2Pill').style.color='#1d4ed8';
@@ -1624,11 +1697,14 @@ async function startSystemQuiz(){
     const r=await fetch(BASE_URL+'/api/lockquiz/lock-quiz-start',{
       method:'POST',
       headers:{'Content-Type':'application/json',...(DEV_KEY?{'X-Device-Key':DEV_KEY}:{})},
-      body:JSON.stringify({device_token:DEV_KEY,member:selectedMember.name,grade:selectedMember.grade})
+      body:JSON.stringify({device_token:DEV_KEY,member:selectedMember.name,grade:selectedMember.grade,review_only:!!reviewOnly})
     });
     const d=await r.json();
     if(d&&d.ok&&Array.isArray(d.questions)&&d.questions.length){
       quizList=d.questions; quizIdx=0; quizCorrect=0; quizPassScore=d.pass_score||80;
+      quizWrongItems=[]; quizCorrectQs=[];
+      const wbBtn=document.getElementById('btnWrongBook');
+      if(wbBtn) wbBtn.textContent='📕 错题汇总'+(d.wrong_count?(' ('+d.wrong_count+')'):'');
       renderCurQuestion();
       return;
     }
@@ -1641,8 +1717,17 @@ function renderCurQuestion(){
   const item=quizList[quizIdx];
   document.getElementById('qProgText').textContent='第 '+(quizIdx+1)+' / '+quizList.length+' 题（已答对 '+quizCorrect+' 题）';
   document.getElementById('qSubTag').textContent=item.subject||'综合';
+  document.getElementById('qReviewTag').style.display=item.is_review?'inline-block':'none';
   document.getElementById('qQuestionText').textContent=item.q;
-  document.getElementById('qFeedback').textContent='请点击正确答案完成智学中心打卡：';
+  const hb=document.getElementById('qHintBox');
+  if(hb){ hb.style.display='none'; hb.textContent=item.hint||'💡 思路引导：先读懂题干关键词，再用排除法思考哦！'; }
+  const ab=document.getElementById('qAudioBar');
+  curDictText=item.audio_text||''; curDictLang=item.audio_lang||'zh-CN';
+  if(ab){
+    ab.style.display=curDictText?'flex':'none';
+    if(curDictText) setTimeout(()=>window.__playDictation(1.0), 250);
+  }
+  document.getElementById('qFeedback').textContent=curDictText?'🎧 可无限次点「重复听」或「放慢听」，不懂可点「思路提示」！':'请点击正确答案完成智学中心打卡（不懂可点上方「思路提示」）：';
   document.getElementById('qFeedback').style.color='#64748b';
   const grid=document.getElementById('qOptsGrid');
   grid.innerHTML='';
@@ -1650,20 +1735,23 @@ function renderCurQuestion(){
     const b=document.createElement('button');
     b.type='button';
     b.textContent=op;
-    b.style.cssText='margin:0;padding:18px 14px;border-radius:16px;background:#fff;color:#0f172a;border:2px solid #cbd5e1;font-size:18px;font-weight:800;cursor:pointer';
+    b.style.cssText='margin:0;padding:16px 14px;border-radius:16px;background:#fff;color:#0f172a;border:2px solid #cbd5e1;font-size:18px;font-weight:800;cursor:pointer';
     b.onclick=()=>{
       Array.from(grid.children).forEach(x=>x.disabled=true);
       if(op===item.ans){
         quizCorrect++;
+        quizCorrectQs.push(item.q);
         b.style.background='#dcfce7';b.style.borderColor='#16a34a';b.style.color='#15803d';
-        document.getElementById('qFeedback').textContent='🎉 答对啦！真棒！';
+        document.getElementById('qFeedback').textContent=item.is_review?'🎉 太棒了！上次的错题已经彻底掌握啦！':'🎉 答对啦！真棒！';
         document.getElementById('qFeedback').style.color='#15803d';
       }else{
+        quizWrongItems.push(item);
         b.style.background='#fee2e2';b.style.borderColor='#dc2626';b.style.color='#b91c1c';
-        document.getElementById('qFeedback').textContent='💡 正确答案是：'+item.ans+'，下一题加油！';
+        if(hb) hb.style.display='block';
+        document.getElementById('qFeedback').textContent='💡 没关系，已自动收入「错题汇总本」（下次重练），看看上方思路引导理解一下再进入下一题！';
         document.getElementById('qFeedback').style.color='#dc2626';
       }
-      setTimeout(()=>{ quizIdx++; renderCurQuestion(); }, 950);
+      setTimeout(()=>{ quizIdx++; renderCurQuestion(); }, op===item.ans ? 950 : 2200);
     };
     grid.appendChild(b);
   });
@@ -1671,12 +1759,12 @@ function renderCurQuestion(){
 
 async function finishSystemQuiz(){
   const fb=document.getElementById('qFeedback');
-  fb.textContent='正在提交成绩并校验通关…';
+  fb.textContent='正在提交成绩并同步错题汇总本…';
   try{
     const r=await fetch(BASE_URL+'/api/lockquiz/lock-quiz-submit',{
       method:'POST',
       headers:{'Content-Type':'application/json',...(DEV_KEY?{'X-Device-Key':DEV_KEY}:{})},
-      body:JSON.stringify({device_token:DEV_KEY,member:selectedMember.name,total:quizList.length,correct:quizCorrect,pass_score:quizPassScore})
+      body:JSON.stringify({device_token:DEV_KEY,member:selectedMember.name,total:quizList.length,correct:quizCorrect,pass_score:quizPassScore,wrong_items:quizWrongItems,correct_qs:quizCorrectQs})
     });
     const d=await r.json();
     if(d&&d.ok&&d.passed){

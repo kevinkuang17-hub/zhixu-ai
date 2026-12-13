@@ -21595,46 +21595,83 @@ def lq_api_lock_quiz_start():
     pass_score = max(60, min(100, int((matched or {}).get('pass_score') or 80)))
 
     qs = []
-    # 1. 严格按对应年级生成数学/启蒙计算题（绝不跨年级超纲）
-    math_cnt = 2 if count >= 4 else 1
+    # 0. 先从该学生的「错题汇总本」自动抽取最多 2 道未掌握错题，实现「答错下次必重出」！
+    wb_key = f'lock_wrong_book:{dev.owner_id}:{member_name or "小同学"}'
+    try:
+        wb_list = json.loads(get_setting(wb_key, '[]') or '[]')
+        if not isinstance(wb_list, list):
+            wb_list = []
+    except Exception:
+        wb_list = []
+    review_only = bool(data.get('review_only'))
+    unmastered = [w for w in wb_list if isinstance(w, dict) and not w.get('mastered') and w.get('q') and w.get('ans')]
+    _rnd_q.shuffle(unmastered)
+    take_review = unmastered[:count] if review_only else unmastered[:min(2, max(1, count - 2))]
+    seen_qs = set()
+    for w in take_review:
+        o = list(w.get('opts') or [w['ans']])
+        _rnd_q.shuffle(o)
+        item_r = {
+            'subject': w.get('subject') or '错题重练',
+            'q': w['q'], 'opts': o, 'ans': str(w['ans']),
+            'hint': w.get('hint') or '💡 思路引导：这道题上次答错过，先认真读一遍关键词，排除明显不对的选项再思考哦！',
+            'kind': w.get('kind') or 'choice',
+            'audio_text': w.get('audio_text') or '',
+            'audio_lang': w.get('audio_lang') or 'zh-CN',
+            'is_review': True,
+        }
+        qs.append(item_r)
+        seen_qs.add(w['q'])
+
+    # 1. 严格按对应年级生成数学/启蒙计算题（带启发式思路提示，绝不直接告知答案）
+    math_cnt = 0 if (review_only and len(qs) >= count) else max(1, (2 if count >= 4 else 1) - (1 if len(qs) >= 2 else 0))
     for _ in range(math_cnt):
-        if grade == 0:  # 幼儿园：10 以内数数与简单加减
+        if grade == 0:
             a, b = _rnd_q.randint(1, 5), _rnd_q.randint(1, 4)
             ans = a + b
             qtxt = f'🍎 {a} 个苹果再加 {b} 个苹果，一共是几个？'
-        elif grade == 1:  # 一年级：20 以内加减法
+            hint = f'💡 思路引导：伸出小手指，先数出 {a} 个，再接着往后数 {b} 个，看看一共数到几哦！'
+        elif grade == 1:
             a, b = _rnd_q.randint(5, 15), _rnd_q.randint(2, 9)
             op = _rnd_q.choice(['+', '-'])
             if op == '-' and a < b: a, b = b, a
             ans = a + b if op == '+' else a - b
             qtxt = f'{a} {op} {b} = ?'
-        elif grade == 2:  # 二年级：100 以内加减或表内乘法
+            hint = f'💡 思路引导：可以用「凑十法」或把 {b} 拆成小份，从 {a} 开始{"往后加" if op == "+" else "往前减"}，慢慢算就不会错！'
+        elif grade == 2:
             if _rnd_q.random() < 0.5:
                 a, b = _rnd_q.randint(2, 9), _rnd_q.randint(2, 9)
                 ans, qtxt = a * b, f'{a} × {b} = ?'
+                hint = f'💡 思路引导：默背一下关于 {min(a, b)} 的乘法口诀，想想 {a} 个 {b} 相加是多少？'
             else:
                 a, b = _rnd_q.randint(21, 68), _rnd_q.randint(12, 31)
                 ans, qtxt = a + b, f'{a} + {b} = ?'
-        elif grade == 3:  # 三年级：两位数乘一位数 / 三位数加减 / 表内除法
+                hint = f'💡 思路引导：先把十位和十位相加（{a // 10 * 10}+{b // 10 * 10}），再把个位和个位相加（{a % 10}+{b % 10}），最后合起来！'
+        elif grade == 3:
             if _rnd_q.random() < 0.5:
                 a, b = _rnd_q.randint(12, 39), _rnd_q.randint(3, 8)
                 ans, qtxt = a * b, f'{a} × {b} = ?'
+                hint = f'💡 思路引导：把 {a} 拆成整十数 {a // 10 * 10} 和个位数 {a % 10}，分别乘以 {b} 后再把两个积相加！'
             else:
                 b = _rnd_q.randint(3, 9)
                 ans = _rnd_q.randint(4, 12)
                 a = b * ans
                 qtxt = f'{a} ÷ {b} = ?'
-        elif grade == 4:  # 四年级：两位数乘两位数 / 运算律
+                hint = f'💡 思路引导：想一想「几乘以 {b} 刚好等于 {a}」？用乘法口诀倒推就很快能找到思路！'
+        elif grade == 4:
             a, b = _rnd_q.randint(12, 28), _rnd_q.randint(11, 19)
             ans, qtxt = a * b, f'{a} × {b} = ?'
-        elif grade in (5, 6):  # 五六年级：方程 / 百分数 / 几何周长面积
+            hint = f'💡 思路引导：利用乘法分配律，把 {b} 拆成 10 + {b - 10}，先算 {a}×10，再算 {a}×{b - 10}，最后把两部分相加！'
+        elif grade in (5, 6):
             a, b = _rnd_q.randint(3, 9), _rnd_q.randint(4, 15)
             ans = b
             qtxt = f'解方程：{a}x + {a} = {a * b + a}，则 x = ?'
-        else:  # 七到九年级：初中代数与一元一次方程
+            hint = f'💡 思路引导：第一步等式两边同时减去 {a}，得到 {a}x = {a * b}；第二步两边再同时除以 {a} 就能算出 x！'
+        else:
             a, b, c = _rnd_q.randint(2, 7), _rnd_q.randint(3, 12), _rnd_q.randint(2, 9)
             ans = b
             qtxt = f'已知 {a}x - {c} = {a * b - c}，求 x 的值？'
+            hint = f'💡 思路引导：先把常数项 -{c} 移到等号右边变成 +{c}，合并后再把等号两边同时除以系数 {a}！'
         opts = {str(ans)}
         while len(opts) < 4:
             step = _rnd_q.choice([-2, -1, 1, 2, 3]) if grade <= 1 else _rnd_q.choice([-10, -3, -2, -1, 1, 2, 3, 10])
@@ -21643,82 +21680,182 @@ def lq_api_lock_quiz_start():
                 opts.add(str(cand))
         opt_list = list(opts)
         _rnd_q.shuffle(opt_list)
-        qs.append({'subject': '数学启蒙' if grade == 0 else '数学', 'q': qtxt, 'opts': opt_list, 'ans': str(ans)})
+        qs.append({'subject': '数学启蒙' if grade == 0 else '数学', 'q': qtxt, 'opts': opt_list, 'ans': str(ans), 'hint': hint, 'kind': 'choice', 'audio_text': '', 'audio_lang': 'zh-CN', 'is_review': False})
 
-    # 2. 严格分年级（0=幼儿园, 1..9=一至九年级）专属多学科题库，绝不串年级！
+    # 2. 严格分年级（0=幼儿园, 1..9=一至九年级）专属多学科题库（含语文听写 + 英语听写 + 启发式提示）
     STRICT_GRADE_BANKS = {
         0: [
-            {'subject': '语言启蒙', 'q': '过马路时，红灯停，绿灯应该怎么走？', 'opts': ['绿灯行', '快跑过去', '原地转圈', '闭眼睛走'], 'ans': '绿灯行'},
-            {'subject': '语言启蒙', 'q': '小兔子最喜欢吃下面哪种食物？', 'opts': ['胡萝卜', '石头', '电池', '橡皮擦'], 'ans': '胡萝卜'},
-            {'subject': '英语启蒙', 'q': '小猫的英文单词是？', 'opts': ['cat', 'dog', 'fish', 'bird'], 'ans': 'cat'},
-            {'subject': '英语启蒙', 'q': '红色的英文单词是？', 'opts': ['red', 'blue', 'green', 'black'], 'ans': 'red'},
-            {'subject': '自然常识', 'q': '白天挂在天上、带给我们阳光和温暖的是？', 'opts': ['太阳', '月亮', '路灯', '气球'], 'ans': '太阳'},
-            {'subject': '自然常识', 'q': '一年有几个季节（春夏秋冬）？', 'opts': ['4 个', '2 个', '6 个', '10 个'], 'ans': '4 个'},
+            {'subject': '语文听写', 'kind': 'dictation', 'audio_text': '大苹果', 'audio_lang': 'zh-CN', 'q': '🎧 请听读音，选出听到的中文词语：', 'opts': ['大苹果', '小香蕉', '红番茄', '黄橘子'], 'ans': '大苹果', 'hint': '💡 思路引导：仔细听第一个字是「大」，后面是一种圆圆红红的水果名字哦，可以点「放慢听」再听一遍！'},
+            {'subject': '英语听写', 'kind': 'dictation', 'audio_text': 'cat', 'audio_lang': 'en-US', 'q': '🎧 请听英语发音，选出对应的小动物单词：', 'opts': ['cat', 'dog', 'fish', 'bird'], 'ans': 'cat', 'hint': '💡 思路引导：注意听开头是 /k/ 的声音，代表爱吃鱼、会喵喵叫的小动物！'},
+            {'subject': '语言启蒙', 'kind': 'choice', 'q': '过马路时，红灯停，绿灯应该怎么走？', 'opts': ['绿灯行', '快跑过去', '原地转圈', '闭眼睛走'], 'ans': '绿灯行', 'hint': '💡 思路引导：背一背交通安全儿歌：「红灯停，绿灯___，黄灯亮了等一等」！'},
+            {'subject': '自然常识', 'kind': 'choice', 'q': '白天挂在天上、带给我们阳光和温暖的是？', 'opts': ['太阳', '月亮', '路灯', '气球'], 'ans': '太阳', 'hint': '💡 思路引导：想一想白天亮晶晶照亮大地、晚上才下山的是天上的哪颗星？'},
         ],
         1: [
-            {'subject': '语文', 'q': '「鹅，鹅，鹅，曲项向天歌」出自哪首古诗？', 'opts': ['《咏鹅》', '《静夜思》', '《春晓》', '《悯农》'], 'ans': '《咏鹅》'},
-            {'subject': '英语', 'q': '「苹果」的英文单词是？', 'opts': ['apple', 'book', 'pen', 'desk'], 'ans': 'apple'},
-            {'subject': '地理常识', 'q': '我们的祖国叫什么名字？', 'opts': ['中国', '英国', '法国', '巴西'], 'ans': '中国'},
-            {'subject': '科学', 'q': '鱼儿在水里呼吸主要靠什么器官？', 'opts': ['鳃', '耳朵', '鼻子', '翅膀'], 'ans': '鳃'},
+            {'subject': '语文听写', 'kind': 'dictation', 'audio_text': '春天', 'audio_lang': 'zh-CN', 'q': '🎧 语文听写：请仔细听读音，选出正确的词语：', 'opts': ['春天', '夏天', '秋天', '冬天'], 'ans': '春天', 'hint': '💡 思路引导：听一听声母是 ch-，描写百花盛开、燕子飞回来的季节！'},
+            {'subject': '英语听写', 'kind': 'dictation', 'audio_text': 'apple', 'audio_lang': 'en-US', 'q': '🎧 英语听写：请听发音，选出对应的英文单词：', 'opts': ['apple', 'book', 'pen', 'desk'], 'ans': 'apple', 'hint': '💡 思路引导：注意开头字母发 /æ/ 音，双写 p，是一种常见水果！'},
+            {'subject': '地理常识', 'kind': 'choice', 'q': '我们的祖国叫什么名字？', 'opts': ['中国', '英国', '法国', '巴西'], 'ans': '中国', 'hint': '💡 思路引导：五星红旗代表的是我们伟大祖国的简称哦！'},
+            {'subject': '科学', 'kind': 'choice', 'q': '鱼儿在水里呼吸主要靠什么器官？', 'opts': ['鳃', '耳朵', '鼻子', '翅膀'], 'ans': '鳃', 'hint': '💡 思路引导：观察鱼头两侧一张一合的部位，专门用来过滤水里的氧气！'},
         ],
         2: [
-            {'subject': '语文', 'q': '「春眠不觉晓，处处闻啼鸟」的作者是？', 'opts': ['孟浩然', '李白', '杜甫', '白居易'], 'ans': '孟浩然'},
-            {'subject': '英语', 'q': '早上向老师问好应该说？', 'opts': ['Good morning', 'Good night', 'Goodbye', 'Thank you'], 'ans': 'Good morning'},
-            {'subject': '地理常识', 'q': '太阳每天从哪个方向升起？', 'opts': ['东方', '西方', '南方', '北方'], 'ans': '东方'},
-            {'subject': '科学', 'q': '水结成冰需要降到多少摄氏度以下？', 'opts': ['0℃', '50℃', '100℃', '37℃'], 'ans': '0℃'},
+            {'subject': '语文听写', 'kind': 'dictation', 'audio_text': '温暖', 'audio_lang': 'zh-CN', 'q': '🎧 语文听写：请听读音，选出字形完全正确的词语：', 'opts': ['温暖', '温暧', '湿暖', '温缓'], 'ans': '温暖', 'hint': '💡 思路引导：第二个字跟太阳有关所以是「日」字旁，不要和「爱」字混在一起哦！'},
+            {'subject': '英语听写', 'kind': 'dictation', 'audio_text': 'Good morning', 'audio_lang': 'en-US', 'q': '🎧 英语听写：请听句子，选出听到的英文问候语：', 'opts': ['Good morning', 'Good night', 'Goodbye', 'Thank you'], 'ans': 'Good morning', 'hint': '💡 思路引导：听一听第二个词以 m- 开头，代表早上起床见面的问候！'},
+            {'subject': '地理常识', 'kind': 'choice', 'q': '太阳每天从哪个方向升起？', 'opts': ['东方', '西方', '南方', '北方'], 'ans': '东方', 'hint': '💡 思路引导：记住口诀「早起面向太阳，前面是东，后面是西」！'},
+            {'subject': '科学', 'kind': 'choice', 'q': '水结成冰需要降到多少摄氏度以下？', 'opts': ['0℃', '50℃', '100℃', '37℃'], 'ans': '0℃', 'hint': '💡 思路引导：水的冰点是最基础的温度分界点，比人体体温 37℃ 低得多！'},
         ],
         3: [
-            {'subject': '语文', 'q': '「停车坐爱枫林晚，霜叶红于二月花」描写的是什么季节？', 'opts': ['秋季', '春季', '夏季', '冬季'], 'ans': '秋季'},
-            {'subject': '语文', 'q': '下列成语书写完全正确的是？', 'opts': ['专心致志', '专心至志', '画蛇天足', '刻舟求健'], 'ans': '专心致志'},
-            {'subject': '英语', 'q': '「图书馆」的英文单词是？', 'opts': ['library', 'school', 'hospital', 'park'], 'ans': 'library'},
-            {'subject': '地理', 'q': '中国的首都是哪座城市？', 'opts': ['北京', '上海', '广州', '成都'], 'ans': '北京'},
-            {'subject': '科学', 'q': '水在标准大气压下沸腾的温度是？', 'opts': ['100℃', '0℃', '60℃', '80℃'], 'ans': '100℃'},
+            {'subject': '语文听写', 'kind': 'dictation', 'audio_text': '专心致志', 'audio_lang': 'zh-CN', 'q': '🎧 语文听写：请听成语读音，选出书写完全正确的一项：', 'opts': ['专心致志', '专心至志', '砖心致志', '专新致志'], 'ans': '专心致志', 'hint': '💡 思路引导：第三个字是「到达、集中」的意思（左边至、右边反文旁），形容一心一意学习！'},
+            {'subject': '英语听写', 'kind': 'dictation', 'audio_text': 'library', 'audio_lang': 'en-US', 'q': '🎧 英语听写：请听发音（可点放慢听），选出正确拼写：', 'opts': ['library', 'libary', 'school', 'hospital'], 'ans': 'library', 'hint': '💡 思路引导：按音节拆成 li-bra-ry，中间有个 r 音不要漏掉，意思是借书看书的地方！'},
+            {'subject': '地理', 'kind': 'choice', 'q': '中国的首都是哪座城市？', 'opts': ['北京', '上海', '广州', '成都'], 'ans': '北京', 'hint': '💡 思路引导：天安门广场和故宫就坐落在这座北方历史名城！'},
+            {'subject': '科学', 'kind': 'choice', 'q': '水在标准大气压下沸腾的温度是？', 'opts': ['100℃', '0℃', '60℃', '80℃'], 'ans': '100℃', 'hint': '💡 思路引导：0℃ 是结冰点，水烧开冒泡的沸点刚好是一个整百数！'},
         ],
         4: [
-            {'subject': '语文', 'q': '「横看成岭侧成峰，远近高低各不同」写的是哪座名山？', 'opts': ['庐山', '泰山', '黄山', '华山'], 'ans': '庐山'},
-            {'subject': '英语', 'q': '句子 "What time is it?" 的中文意思是？', 'opts': ['现在几点了？', '你叫什么名字？', '今天星期几？', '你在哪里？'], 'ans': '现在几点了？'},
-            {'subject': '地理', 'q': '中国最长的河流是哪一条？', 'opts': ['长江', '黄河', '珠江', '松花江'], 'ans': '长江'},
-            {'subject': '科学', 'q': '电路中能让小灯泡亮起来的必须条件是形成？', 'opts': ['闭合回路', '断路', '单根导线', '塑料连接'], 'ans': '闭合回路'},
+            {'subject': '语文听写', 'kind': 'dictation', 'audio_text': '横看成岭侧成峰', 'audio_lang': 'zh-CN', 'q': '🎧 语文听写：请听诗句，选出字形完全正确的一句：', 'opts': ['横看成岭侧成峰', '横看成领侧成峰', '横看成岭测成峰', '横看成岭侧成锋'], 'ans': '横看成岭侧成峰', 'hint': '💡 思路引导：「岭」和「峰」都是描写山的，所以两个字都带「山」字旁哦！'},
+            {'subject': '英语听写', 'kind': 'dictation', 'audio_text': 'breakfast', 'audio_lang': 'en-US', 'q': '🎧 英语听写：请听单词发音，选出正确拼写：', 'opts': ['breakfast', 'breakfest', 'lunch', 'dinner'], 'ans': 'breakfast', 'hint': '💡 思路引导：这是一个合成词，由 break（打破）+ fast（禁食）组成，意思是每天的第一顿饭！'},
+            {'subject': '地理', 'kind': 'choice', 'q': '中国最长的河流是哪一条？', 'opts': ['长江', '黄河', '珠江', '松花江'], 'ans': '长江', 'hint': '💡 思路引导：它全长约 6300 千米，横贯我国中部，名字里就带一个「长」字！'},
+            {'subject': '科学', 'kind': 'choice', 'q': '电路中能让小灯泡亮起来的必须条件是形成？', 'opts': ['闭合回路', '断路', '单根导线', '塑料连接'], 'ans': '闭合回路', 'hint': '💡 思路引导：电流必须从电池正极出发，经过灯泡再回到负极，不能中间断开！'},
         ],
         5: [
-            {'subject': '语文', 'q': '中国四大名著中，讲述唐僧师徒西天取经的是？', 'opts': ['《西游记》', '《三国演义》', '《水浒传》', '《红楼梦》'], 'ans': '《西游记》'},
-            {'subject': '英语', 'q': '句子 "She ___ to school every day." 应填？', 'opts': ['goes', 'go', 'going', 'went'], 'ans': 'goes'},
-            {'subject': '地理', 'q': '世界上面积最大的大洋是？', 'opts': ['太平洋', '大西洋', '印度洋', '北冰洋'], 'ans': '太平洋'},
-            {'subject': '科学', 'q': '植物进行光合作用主要需要？', 'opts': ['阳光、水和二氧化碳', '只要泥土', '只需要氧气', '不需要阳光'], 'ans': '阳光、水和二氧化碳'},
+            {'subject': '语文听写', 'kind': 'dictation', 'audio_text': '栩栩如生', 'audio_lang': 'zh-CN', 'q': '🎧 语文听写：请听成语，选出书写完全正确的一项：', 'opts': ['栩栩如生', '诩诩如生', '栩栩入生', '羽羽如生'], 'ans': '栩栩如生', 'hint': '💡 思路引导：前两个字左边是「木」字旁，右边是「羽」，形容艺术形象非常逼真像活的一样！'},
+            {'subject': '英语听写', 'kind': 'dictation', 'audio_text': 'favorite', 'audio_lang': 'en-US', 'q': '🎧 英语听写：请听发音，选出拼写正确的单词：', 'opts': ['favorite', 'faverite', 'family', 'festival'], 'ans': 'favorite', 'hint': '💡 思路引导：按音节拆成 fa-vo-rite，意思是「最喜欢的」，注意中间是 o 不是 e！'},
+            {'subject': '地理', 'kind': 'choice', 'q': '世界上面积最大的大洋是？', 'opts': ['太平洋', '大西洋', '印度洋', '北冰洋'], 'ans': '太平洋', 'hint': '💡 思路引导：它位于亚洲、大洋洲和美洲之间，占了地球海洋总面积的近一半！'},
+            {'subject': '科学', 'kind': 'choice', 'q': '植物进行光合作用主要需要？', 'opts': ['阳光、水和二氧化碳', '只要泥土', '只需要氧气', '不需要阳光'], 'ans': '阳光、水和二氧化碳', 'hint': '💡 思路引导：植物在太阳照射下吸收空气中的二氧化碳和根部水分，制造养分并释放氧气！'},
         ],
         6: [
-            {'subject': '语文', 'q': '「会当凌绝顶，一览众山小」的作者是唐代诗人？', 'opts': ['杜甫', '李白', '王维', '白居易'], 'ans': '杜甫'},
-            {'subject': '英语', 'q': '单词 "science" 的中文意思是？', 'opts': ['科学', '历史', '地理', '音乐'], 'ans': '科学'},
-            {'subject': '地理', 'q': '地球自转一周大约需要多长时间？', 'opts': ['24 小时', '365 天', '30 天', '12 小时'], 'ans': '24 小时'},
-            {'subject': '科学', 'q': '太阳系中离太阳最近的行星是？', 'opts': ['水星', '金星', '地球', '火星'], 'ans': '水星'},
+            {'subject': '语文听写', 'kind': 'dictation', 'audio_text': '精益求精', 'audio_lang': 'zh-CN', 'q': '🎧 语文听写：请听成语，选出字形完全正确的一项：', 'opts': ['精益求精', '精意求精', '精易求精', '经益求精'], 'ans': '精益求精', 'hint': '💡 思路引导：第二个字表示「更加」，意思是已经很好了还要追求更好！'},
+            {'subject': '英语听写', 'kind': 'dictation', 'audio_text': 'science', 'audio_lang': 'en-US', 'q': '🎧 英语听写：请听发音，选出正确拼写：', 'opts': ['science', 'scence', 'sience', 'silence'], 'ans': 'science', 'hint': '💡 思路引导：开头是 sc- 组合，后面接 -ience，注意不要漏掉字母 c 哦！'},
+            {'subject': '地理', 'kind': 'choice', 'q': '地球自转一周大约需要多长时间？', 'opts': ['24 小时', '365 天', '30 天', '12 小时'], 'ans': '24 小时', 'hint': '💡 思路引导：地球自转产生昼夜交替，白天加黑夜合起来正好是一天！'},
+            {'subject': '科学', 'kind': 'choice', 'q': '太阳系中离太阳最近的行星是？', 'opts': ['水星', '金星', '地球', '火星'], 'ans': '水星', 'hint': '💡 思路引导：按由近到远背诵八大行星顺序：「___、金、地、火、木、土、天、海」！'},
         ],
         7: [
-            {'subject': '语文', 'q': '「学而不思则罔，思而不学则殆」出自哪部经典？', 'opts': ['《论语》', '《孟子》', '《道德经》', '《史记》'], 'ans': '《论语》'},
-            {'subject': '英语', 'q': '单词 "environment" 的中文意思是？', 'opts': ['环境', '发明', '政府', '实验'], 'ans': '环境'},
-            {'subject': '地理', 'q': '划分地球南北半球的分界线是？', 'opts': ['赤道', '本初子午线', '北回归线', '南极圈'], 'ans': '赤道'},
-            {'subject': '科学', 'q': '细胞中控制生物遗传信息的结构是？', 'opts': ['细胞核', '细胞壁', '液泡', '细胞膜'], 'ans': '细胞核'},
+            {'subject': '语文听写', 'kind': 'dictation', 'audio_text': '锲而不舍', 'audio_lang': 'zh-CN', 'q': '🎧 语文听写：请听成语，选出书写完全正确的一项：', 'opts': ['锲而不舍', '契而不舍', '锲尔不舍', '窃而不舍'], 'ans': '锲而不舍', 'hint': '💡 思路引导：「锲」是用刀雕刻的意思，所以是「金」字旁，比喻有恒心不放弃！'},
+            {'subject': '英语听写', 'kind': 'dictation', 'audio_text': 'environment', 'audio_lang': 'en-US', 'q': '🎧 英语听写：请听发音（可放慢听），选出正确拼写：', 'opts': ['environment', 'enviroment', 'experiment', 'government'], 'ans': 'environment', 'hint': '💡 思路引导：按音节拆成 en-vi-ron-ment，注意中间有一个常被漏掉的字母 n！'},
+            {'subject': '地理', 'kind': 'choice', 'q': '划分地球南北半球的分界线是？', 'opts': ['赤道', '本初子午线', '北回归线', '南极圈'], 'ans': '赤道', 'hint': '💡 思路引导：它是 0° 纬线，也是地球上最长的一条纬线圈！'},
+            {'subject': '科学', 'kind': 'choice', 'q': '细胞中控制生物遗传信息的结构是？', 'opts': ['细胞核', '细胞壁', '液泡', '细胞膜'], 'ans': '细胞核', 'hint': '💡 思路引导：它就像细胞的「司令部」，里面藏着决定性状的 DNA！'},
         ],
         8: [
-            {'subject': '语文', 'q': '《岳阳楼记》中「先天下之忧而忧」的作者是？', 'opts': ['范仲淹', '欧阳修', '苏轼', '柳宗元'], 'ans': '范仲淹'},
-            {'subject': '英语', 'q': '短语 "look forward to" 后面接动词应用什么形式？', 'opts': ['动名词 (doing)', '动词原形', '过去分词', '不定式'], 'ans': '动名词 (doing)'},
-            {'subject': '地理', 'q': '我国地势的总体特征是？', 'opts': ['西高东低，呈三级阶梯', '东高西低', '南高北低', '四周高中间低'], 'ans': '西高东低，呈三级阶梯'},
-            {'subject': '科学', 'q': '声音在下列哪种介质中传播速度最快？', 'opts': ['钢铁（固体）', '水（液体）', '空气（气体）', '真空'], 'ans': '钢铁（固体）'},
+            {'subject': '语文听写', 'kind': 'dictation', 'audio_text': '相得益彰', 'audio_lang': 'zh-CN', 'q': '🎧 语文听写：请听成语，选出书写完全正确的一项：', 'opts': ['相得益彰', '相得义彰', '相得益章', '相得溢彰'], 'ans': '相得益彰', 'hint': '💡 思路引导：「彰」是显著、明显的意思（带三撇），指两者互相配合更能显出长处！'},
+            {'subject': '英语听写', 'kind': 'dictation', 'audio_text': 'responsibility', 'audio_lang': 'en-US', 'q': '🎧 英语听写：请听单词发音，选出正确拼写：', 'opts': ['responsibility', 'responsability', 'possibility', 'university'], 'ans': 'responsibility', 'hint': '💡 思路引导：词根是 responsible（负责的），变名词时把 -le 改为 -ility，中间是 i 不是 a！'},
+            {'subject': '地理', 'kind': 'choice', 'q': '我国地势的总体特征是？', 'opts': ['西高东低，呈三级阶梯', '东高西低', '南高北低', '四周高中间低'], 'ans': '西高东低，呈三级阶梯', 'hint': '💡 思路引导：想想「一江春水向东流」，大河大多从西部青藏高原流向东部海洋！'},
+            {'subject': '科学', 'kind': 'choice', 'q': '声音在下列哪种介质中传播速度最快？', 'opts': ['钢铁（固体）', '水（液体）', '空气（气体）', '真空'], 'ans': '钢铁（固体）', 'hint': '💡 思路引导：分子排列越紧密，振动传递越快；记住「固 > 液 > 气」，真空不能传声！'},
         ],
         9: [
-            {'subject': '语文', 'q': '「长风破浪会有时，直挂云帆济沧海」出自李白的哪首诗？', 'opts': ['《行路难》', '《将进酒》', '《蜀道难》', '《早发白帝城》'], 'ans': '《行路难》'},
-            {'subject': '英语', 'q': '单词 "achievement" 的中文意思是？', 'opts': ['成就', '协议', '冒险', '注意'], 'ans': '成就'},
-            {'subject': '地理', 'q': '秦岭—淮河一线大致与我国哪条等温线重合？', 'opts': ['1月 0℃ 等温线', '1月 10℃ 等温线', '7月 20℃ 等温线', '年均 25℃ 线'], 'ans': '1月 0℃ 等温线'},
-            {'subject': '科学', 'q': '欧姆定律的数学表达式是？', 'opts': ['I = U / R', 'P = U / I', 'F = m / a', 'W = F / s'], 'ans': 'I = U / R'},
+            {'subject': '语文听写', 'kind': 'dictation', 'audio_text': '恪尽职守', 'audio_lang': 'zh-CN', 'q': '🎧 语文听写：请听成语，选出字形完全正确的一项：', 'opts': ['恪尽职守', '格尽职守', '恪进职守', '客尽职守'], 'ans': '恪尽职守', 'hint': '💡 思路引导：第一个字读 kè，表示恭敬谨慎地对待职责，所以是「竖心旁」而不是「木」字旁！'},
+            {'subject': '英语听写', 'kind': 'dictation', 'audio_text': 'achievement', 'audio_lang': 'en-US', 'q': '🎧 英语听写：请听发音，选出拼写正确的单词：', 'opts': ['achievement', 'acheivement', 'agreement', 'advertisement'], 'ans': 'achievement', 'hint': '💡 思路引导：牢记拼写规则 "i before e except after c"，动词 achieve 直接加 -ment！'},
+            {'subject': '地理', 'kind': 'choice', 'q': '秦岭—淮河一线大致与我国哪条等温线重合？', 'opts': ['1月 0℃ 等温线', '1月 10℃ 等温线', '7月 20℃ 等温线', '年均 25℃ 线'], 'ans': '1月 0℃ 等温线', 'hint': '💡 思路引导：它是我国南北方分界线，冬季以北河流会结冰、以南一般不结冰，对应结冰点温度！'},
+            {'subject': '科学', 'kind': 'choice', 'q': '欧姆定律的数学表达式是？', 'opts': ['I = U / R', 'P = U / I', 'F = m / a', 'W = F / s'], 'ans': 'I = U / R', 'hint': '💡 思路引导：导体中的电流与电压成正比、与电阻成反比，把电压放在分子、电阻放在分母！'},
         ],
     }
     bank = list(STRICT_GRADE_BANKS.get(grade, STRICT_GRADE_BANKS[3]))
     _rnd_q.shuffle(bank)
-    for item in bank[:max(2, count - len(qs))]:
+    for item in bank:
+        if len(qs) >= count:
+            break
+        if item['q'] in seen_qs:
+            continue
         o = list(item['opts'])
         _rnd_q.shuffle(o)
-        qs.append({'subject': item['subject'], 'q': item['q'], 'opts': o, 'ans': item['ans']})
+        qs.append({
+            'subject': item['subject'], 'q': item['q'], 'opts': o, 'ans': item['ans'],
+            'hint': item.get('hint') or '💡 思路引导：先读懂题干关键词，再用排除法仔细思考哦！',
+            'kind': item.get('kind') or 'choice',
+            'audio_text': item.get('audio_text') or '',
+            'audio_lang': item.get('audio_lang') or 'zh-CN',
+            'is_review': False,
+        })
 
-    return jsonify({'ok': True, 'member': member_name or '小同学', 'grade': grade, 'grade_label': grade_label, 'pass_score': pass_score, 'questions': qs[:count]})
+    return jsonify({
+        'ok': True, 'member': member_name or '小同学', 'grade': grade, 'grade_label': grade_label,
+        'pass_score': pass_score, 'wrong_count': len(unmastered), 'questions': qs[:count],
+    })
+
+
+@app.route('/api/lockquiz/lock-wrong-book', methods=['GET'])
+def lq_api_lock_wrong_book():
+    """锁屏端免登录：拉取当前学生的错题汇总列表。"""
+    raw_key = (request.headers.get('X-Device-Key') or request.args.get('device_token') or '').strip()
+    dev = _auth_device_key(raw_key)
+    if not dev:
+        return jsonify({'ok': False, 'error': '设备未配对'}), 401
+    member = str(request.args.get('member') or '小同学').strip()[:40]
+    wb_key = f'lock_wrong_book:{dev.owner_id}:{member}'
+    try:
+        wb_list = json.loads(get_setting(wb_key, '[]') or '[]')
+        if not isinstance(wb_list, list):
+            wb_list = []
+    except Exception:
+        wb_list = []
+    return jsonify({'ok': True, 'member': member, 'items': wb_list})
+
+
+@app.route('/api/lockquiz/lock-quiz-submit', methods=['POST'])
+def lq_api_lock_quiz_submit():
+    """锁屏端免登录：提交答题打卡结果，自动将答错题记入错题汇总本（下次必重出），已答对的旧错题标记已掌握。"""
+    raw_key = (request.headers.get('X-Device-Key') or (request.get_json(silent=True) or {}).get('device_token') or '').strip()
+    dev = _auth_device_key(raw_key)
+    if not dev:
+        return jsonify({'ok': False, 'error': '设备未配对'}), 401
+    data = request.get_json(silent=True) or {}
+    member = str(data.get('member') or '小同学').strip()[:40]
+    total = max(1, int(data.get('total') or 1))
+    correct = max(0, min(total, int(data.get('correct') or 0)))
+    pass_score = max(60, min(100, int(data.get('pass_score') or 80)))
+    score = int(round((correct / total) * 100))
+    passed = score >= pass_score
+    owner_id = dev.owner_id or 0
+
+    # 更新错题汇总本：错题入本（下次必出），本次答对的旧错题自动标记已掌握
+    wb_key = f'lock_wrong_book:{owner_id}:{member}'
+    try:
+        wb_list = json.loads(get_setting(wb_key, '[]') or '[]')
+        if not isinstance(wb_list, list):
+            wb_list = []
+    except Exception:
+        wb_list = []
+    wb_by_q = {str(x.get('q') or ''): x for x in wb_list if isinstance(x, dict) and x.get('q')}
+    now_str = get_local_now().strftime('%m-%d %H:%M')
+    for cq in (data.get('correct_qs') or []):
+        cqs = str(cq or '')
+        if cqs in wb_by_q:
+            wb_by_q[cqs]['mastered'] = True
+            wb_by_q[cqs]['mastered_at'] = now_str
+    wrong_added = 0
+    for wi in (data.get('wrong_items') or []):
+        if not isinstance(wi, dict) or not wi.get('q') or not wi.get('ans'):
+            continue
+        q_str = str(wi['q'])[:240]
+        prev = wb_by_q.get(q_str) or {}
+        wb_by_q[q_str] = {
+            'subject': str(wi.get('subject') or '综合')[:20],
+            'q': q_str,
+            'opts': list(wi.get('opts') or [str(wi['ans'])])[:6],
+            'ans': str(wi['ans'])[:100],
+            'hint': str(wi.get('hint') or '')[:260],
+            'kind': str(wi.get('kind') or 'choice')[:20],
+            'audio_text': str(wi.get('audio_text') or '')[:120],
+            'audio_lang': str(wi.get('audio_lang') or 'zh-CN')[:12],
+            'wrong_times': int(prev.get('wrong_times') or 0) + 1,
+            'mastered': False,
+            'updated_at': now_str,
+        }
+        wrong_added += 1
+    new_wb = list(wb_by_q.values())[-50:]
+    set_setting(wb_key, json.dumps(new_wb, ensure_ascii=False))
+    unmastered_cnt = sum(1 for x in new_wb if not x.get('mastered'))
+
+    if passed:
+        today = get_local_now().strftime('%Y-%m-%d')
+        set_setting(f'daily_bonus:{dev.id}:{today}', '1')
+        try:
+            db.session.add(LqPointLog(owner_id=owner_id, member=member, delta=10, reason=f'锁屏人脸+智学中心答题通关（{correct}/{total}，{score}分）'))
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+    return jsonify({
+        'ok': True, 'passed': passed, 'score': score, 'correct': correct, 'total': total,
+        'wrong_added': wrong_added, 'unmastered_count': unmastered_cnt,
+        'unlock_minutes': 20 if passed else 0,
+        'msg': f'🎉 恭喜 {member} 打卡通关（{score}分）！奖励 +10 积分，电脑已开放 20 分钟！' if passed else f'本次得分 {score} 分（需 ≥ {pass_score} 分），{wrong_added} 道错题已记入错题本、下轮自动重考！',
+    })
 
 
 _QR_UNLOCK_TOKENS = {}
@@ -21790,36 +21927,6 @@ def lq_qr_unlock_approve(tok):
         '<button type="submit" name="minutes" value="180" style="padding:13px;border:0;border-radius:14px;background:#f59e0b;color:#0f172a;font-size:15px;font-weight:800">🔓 开放 3 小时</button>'
         '</form></div></body>'
     )
-
-
-@app.route('/api/lockquiz/lock-quiz-submit', methods=['POST'])
-def lq_api_lock_quiz_submit():
-    """锁屏端免登录：提交答题打卡结果，达到及格线后记录学习日志、奖励积分并允许开放电脑 20 分钟。"""
-    raw_key = (request.headers.get('X-Device-Key') or (request.get_json(silent=True) or {}).get('device_token') or '').strip()
-    dev = _auth_device_key(raw_key)
-    if not dev:
-        return jsonify({'ok': False, 'error': '设备未配对'}), 401
-    data = request.get_json(silent=True) or {}
-    member = str(data.get('member') or '小同学').strip()[:40]
-    total = max(1, int(data.get('total') or 1))
-    correct = max(0, min(total, int(data.get('correct') or 0)))
-    pass_score = max(60, min(100, int(data.get('pass_score') or 80)))
-    score = int(round((correct / total) * 100))
-    passed = score >= pass_score
-    owner_id = dev.owner_id or 0
-    if passed:
-        today = get_local_now().strftime('%Y-%m-%d')
-        set_setting(f'daily_bonus:{dev.id}:{today}', '1')
-        try:
-            db.session.add(LqPointLog(owner_id=owner_id, member=member, delta=10, reason=f'锁屏人脸+智学中心答题通关（{correct}/{total}，{score}分）'))
-            db.session.commit()
-        except Exception:
-            db.session.rollback()
-    return jsonify({
-        'ok': True, 'passed': passed, 'score': score, 'correct': correct, 'total': total,
-        'unlock_minutes': 20 if passed else 0,
-        'msg': f'🎉 恭喜 {member} 打卡通关（{score}分）！奖励 +10 积分，电脑已开放 20 分钟！' if passed else f'本次得分 {score} 分（需 ≥ {pass_score} 分），再认真答一轮就能开放电脑哦！',
-    })
 
 
 def _owner_points_balance(owner_id):
