@@ -21334,6 +21334,7 @@ _DEFAULT_REMOTE_CONTROL = {
     'allow_learning': True,
     'allow_pets': True,
     'allow_ai_apps': False,
+    'allow_wechat_checkin': True,
     'allow_screen_tools': False,
     'video_guard_enabled': True,
     'video_guard_keywords': _DEFAULT_VIDEO_KEYWORDS,
@@ -21341,6 +21342,7 @@ _DEFAULT_REMOTE_CONTROL = {
     'pet_time_limit_min': 15,
     'ai_apps_time_limit_min': 20,
     'xiaodou_time_limit_min': 30,
+    'wechat_time_limit_min': 10,
     'lock_message': '家长已在后台暂时关闭本电脑的使用，请先休息一下或联系家长重新开启。',
 }
 
@@ -21358,12 +21360,14 @@ def _get_device_remote_control(dev):
                 rc['allow_learning'] = bool(raw.get('allow_learning', True))
                 rc['allow_pets'] = bool(raw.get('allow_pets', True))
                 rc['allow_ai_apps'] = bool(raw.get('allow_ai_apps', False))
+                rc['allow_wechat_checkin'] = bool(raw.get('allow_wechat_checkin', True))
                 rc['allow_screen_tools'] = bool(raw.get('allow_screen_tools', False))
                 rc['video_guard_enabled'] = bool(raw.get('video_guard_enabled', True))
                 rc['eye_care_enabled'] = bool(raw.get('eye_care_enabled', True))
                 rc['pet_time_limit_min'] = max(5, min(180, int(raw.get('pet_time_limit_min') or 15)))
                 rc['ai_apps_time_limit_min'] = max(5, min(180, int(raw.get('ai_apps_time_limit_min') or 20)))
                 rc['xiaodou_time_limit_min'] = max(5, min(180, int(raw.get('xiaodou_time_limit_min') or 30)))
+                rc['wechat_time_limit_min'] = max(3, min(60, int(raw.get('wechat_time_limit_min') or 10)))
                 rc['study_lock_seq'] = int(raw.get('study_lock_seq') or 0)
                 rc['unlock_now_seq'] = int(raw.get('unlock_now_seq') or 0)
                 kw = str(raw.get('video_guard_keywords') or '').strip()
@@ -21393,12 +21397,14 @@ def _save_device_remote_control(dev, rc):
         'allow_learning': bool(rc.get('allow_learning', True)),
         'allow_pets': bool(rc.get('allow_pets', True)),
         'allow_ai_apps': bool(rc.get('allow_ai_apps', False)),
+        'allow_wechat_checkin': bool(rc.get('allow_wechat_checkin', True)),
         'allow_screen_tools': bool(rc.get('allow_screen_tools', False)),
         'video_guard_enabled': bool(rc.get('video_guard_enabled', True)),
         'eye_care_enabled': bool(rc.get('eye_care_enabled', True)),
         'pet_time_limit_min': max(5, min(180, int(rc.get('pet_time_limit_min') or 15))),
         'ai_apps_time_limit_min': max(5, min(180, int(rc.get('ai_apps_time_limit_min') or 20))),
         'xiaodou_time_limit_min': max(5, min(180, int(rc.get('xiaodou_time_limit_min') or 30))),
+        'wechat_time_limit_min': max(3, min(60, int(rc.get('wechat_time_limit_min') or 10))),
         'study_lock_seq': int(rc.get('study_lock_seq') or 0),
         'unlock_now_seq': int(rc.get('unlock_now_seq') or 0),
         'video_guard_keywords': str(rc.get('video_guard_keywords') or _DEFAULT_VIDEO_KEYWORDS).strip()[:500],
@@ -21476,6 +21482,7 @@ def lq_api_remote_control():
         'allow_learning': rc['allow_learning'],
         'allow_pets': rc['allow_pets'],
         'allow_ai_apps': rc['allow_ai_apps'],
+        'allow_wechat_checkin': rc['allow_wechat_checkin'],
         'allow_screen_tools': rc['allow_screen_tools'],
         'video_guard_enabled': rc['video_guard_enabled'],
         'video_guard_keywords': rc['video_guard_keywords'],
@@ -21483,6 +21490,7 @@ def lq_api_remote_control():
         'pet_time_limit_min': rc['pet_time_limit_min'],
         'ai_apps_time_limit_min': rc['ai_apps_time_limit_min'],
         'xiaodou_time_limit_min': rc['xiaodou_time_limit_min'],
+        'wechat_time_limit_min': rc['wechat_time_limit_min'],
         'lock_message': rc['lock_message'] if rc.get('lock_message') else ('家长已锁住这台电脑（答题也解不开），点「立即开放」或「恢复正常」解除。' if hard_lock_active else ''),
         'study_lock_seq': int(rc.get('study_lock_seq') or 0),
         'unlock_now_seq': int(rc.get('unlock_now_seq') or 0),

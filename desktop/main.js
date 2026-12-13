@@ -45,13 +45,151 @@ let unlockWarnedTwoMin = false;
 let remotePolicy = {
   allow_pets: true,
   allow_ai_apps: false,
+  allow_wechat_checkin: true,
   xiaodou_enabled: true,
   allow_learning: true,
   pet_time_limit_min: 15,
   ai_apps_time_limit_min: 20,
   xiaodou_time_limit_min: 30,
+  wechat_time_limit_min: 10,
   eye_care_enabled: true
 };
+
+let wechatSandboxActive = false;
+let wechatSandboxGuard = null;
+let wechatCountdownTimer = null;
+let wechatDockWin = null;
+
+function findAndLaunchWechatWindows() {
+  if (process.platform !== 'win32') return;
+  const ps = [
+    "$ErrorActionPreference='SilentlyContinue'",
+    "$running = Get-Process -Name WeChat,Weixin | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1",
+    "Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public class WxWin { [DllImport(\"user32.dll\")] public static extern bool ShowWindow(IntPtr h, int n); [DllImport(\"user32.dll\")] public static extern bool SetForegroundWindow(IntPtr h); }'",
+    "if ($running) { [WxWin]::ShowWindow($running.MainWindowHandle, 9) | Out-Null; [WxWin]::SetForegroundWindow($running.MainWindowHandle) | Out-Null; exit 0 }",
+    "$paths = @(",
+    "  (Get-ItemProperty -Path 'HKCU:\\Software\\Tencent\\WeChat' -Name InstallPath).InstallPath + '\\WeChat.exe',",
+    "  (Get-ItemProperty -Path 'HKCU:\\Software\\Tencent\\Weixin' -Name InstallPath).InstallPath + '\\Weixin.exe',",
+    "  'C:\\Program Files\\Tencent\\WeChat\\WeChat.exe',",
+    "  'C:\\Program Files (x86)\\Tencent\\WeChat\\WeChat.exe',",
+    "  'C:\\Program Files\\Tencent\\Weixin\\Weixin.exe',",
+    "  'D:\\Program Files\\Tencent\\WeChat\\WeChat.exe',",
+    "  'D:\\Program Files (x86)\\Tencent\\WeChat\\WeChat.exe',",
+    "  'D:\\Program Files\\Tencent\\Weixin\\Weixin.exe'",
+    ")",
+    "foreach ($p in $paths) { if ($p -and (Test-Path $p)) { Start-Process -FilePath $p; exit 0 } }",
+    "exit 1"
+  ].join('\n');
+  try {
+    execFile('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', ps], { windowsHide: true }, () => {});
+  } catch (_) {}
+}
+
+function enforceWechatOnlyForeground() {
+  if (process.platform !== 'win32' || !wechatSandboxActive) return;
+  const ps = [
+    "$ErrorActionPreference='SilentlyContinue'",
+    "Add-Type -TypeDefinition 'using System; using System.Text; using System.Runtime.InteropServices; public class WxGuard { [DllImport(\"user32.dll\")] public static extern IntPtr GetForegroundWindow(); [DllImport(\"user32.dll\")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid); [DllImport(\"user32.dll\")] public static extern bool ShowWindow(IntPtr h, int n); [DllImport(\"user32.dll\")] public static extern int GetClassName(IntPtr h, StringBuilder sb, int max); [DllImport(\"user32.dll\")] public static extern bool SetForegroundWindow(IntPtr h); }'",
+    "$h = [WxGuard]::GetForegroundWindow()",
+    "if ($h -eq [IntPtr]::Zero) { exit 0 }",
+    "[uint32]$pidVal = 0",
+    "[WxGuard]::GetWindowThreadProcessId($h, [ref]$pidVal) | Out-Null",
+    "$proc = Get-Process -Id $pidVal",
+    "$pname = if ($proc) { $proc.ProcessName.ToLower() } else { '' }",
+    "$sb = New-Object System.Text.StringBuilder 128",
+    "[WxGuard]::GetClassName($h, $sb, 128) | Out-Null",
+    "$cls = $sb.ToString()",
+    "$allow = @('wechat','wechatappex','weixin','weixinappex','wechatplayer','wechatbrowser','electron','zhixu','zhixuai','zhixu-ai','ctfmon','textinputhost','applicationframehost')",
+    "$isFileDlg = ($pname -eq 'explorer' -and $cls -eq '#32770')",
+    "$ok = $isFileDlg -or ($allow -contains $pname) -or ($pname -like 'zhixu*') -or ($pname -like 'wechat*') -or ($pname -like 'weixin*')",
+    "if (-not $ok) {",
+    "  [WxGuard]::ShowWindow($h, 6) | Out-Null",
+    "  $wx = Get-Process -Name WeChat,Weixin,WeChatAppEx,WeixinAppEx | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1",
+    "  if ($wx) { [WxGuard]::ShowWindow($wx.MainWindowHandle, 9) | Out-Null; [WxGuard]::SetForegroundWindow($wx.MainWindowHandle) | Out-Null }",
+    "}"
+  ].join('\n');
+  try {
+    execFile('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', ps], { windowsHide: true }, () => {});
+  } catch (_) {}
+}
+
+function stopWechatCheckinSandbox() {
+  wechatSandboxActive = false;
+  if (wechatSandboxGuard) { clearInterval(wechatSandboxGuard); wechatSandboxGuard = null; }
+  if (wechatCountdownTimer) { clearInterval(wechatCountdownTimer); wechatCountdownTimer = null; }
+  if (wechatDockWin && !wechatDockWin.isDestroyed()) {
+    try { wechatDockWin.destroy(); } catch (_) {}
+  }
+  wechatDockWin = null;
+  flushActiveAppUsage();
+  // 立即把微信窗口最小化，不留在锁屏之上
+  if (process.platform === 'win32') {
+    const ps = "$ErrorActionPreference='SilentlyContinue'; Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public class WxMin { [DllImport(\"user32.dll\")] public static extern bool ShowWindow(IntPtr h, int n); }'; Get-Process -Name WeChat,Weixin,WeChatAppEx,WeixinAppEx | Where-Object { $_.MainWindowHandle -ne 0 } | ForEach-Object { [WxMin]::ShowWindow($_.MainWindowHandle, 6) | Out-Null }";
+    try { execFile('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', ps], { windowsHide: true }, () => {}); } catch (_) {}
+  }
+  if (lockWin && !lockWin.isDestroyed()) {
+    lockWin.setAlwaysOnTop(true, 'screen-saver');
+    lockWin.setKiosk(true);
+    lockWin.focus();
+  }
+}
+
+function startWechatCheckinSandbox(memberName, mins) {
+  const limitMin = Math.max(3, Math.min(60, Number(mins) || 10));
+  const nowIso = new Date().toISOString().slice(0, 19).replace('T', ' ');
+  activeAppUsage = { member: memberName || '已核验同学', app: 'wechat_checkin', appName: '微信/小程序打卡', startedAt: Date.now(), startedIso: nowIso, limitMin };
+  wechatSandboxActive = true;
+  // 保持 Windows 任务栏持续隐藏 + 保持锁屏全屏垫底（孩子绝不可进入桌面！）
+  setWindowsTaskbarHidden(true);
+  if (lockWin && !lockWin.isDestroyed()) {
+    lockWin.setKiosk(false);
+    lockWin.setAlwaysOnTop(false);
+    lockWin.setFullScreen(true);
+  }
+  findAndLaunchWechatWindows();
+  // 顶部置顶迷你悬浮条：显示倒计时 + 一键完成打卡并锁回
+  if (wechatDockWin && !wechatDockWin.isDestroyed()) {
+    try { wechatDockWin.destroy(); } catch (_) {}
+  }
+  const { width: scrW } = screen.getPrimaryDisplay().bounds;
+  wechatDockWin = new BrowserWindow({
+    width: 540,
+    height: 48,
+    x: Math.max(0, Math.round((scrW - 540) / 2)),
+    y: 8,
+    frame: false,
+    alwaysOnTop: true,
+    resizable: false,
+    movable: true,
+    skipTaskbar: true,
+    transparent: true,
+    webPreferences: { contextIsolation: true, nodeIntegration: false }
+  });
+  wechatDockWin.setAlwaysOnTop(true, 'screen-saver');
+  const endAt = Date.now() + limitMin * 60 * 1000;
+  const dockHtml = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>
+    html,body{margin:0;padding:0;background:transparent;font-family:"Microsoft YaHei",sans-serif;overflow:hidden;user-select:none}
+    .pill{display:flex;align-items:center;justify-content:space-between;gap:10px;background:rgba(15,23,42,.93);color:#fff;padding:7px 14px;border-radius:999px;border:1.5px solid rgba(52,211,153,.55);box-shadow:0 8px 24px rgba(0,0,0,.35);-webkit-app-region:drag}
+    .txt{font-size:12.5px;font-weight:800;white-space:nowrap}
+    .clk{color:#34d399;font-variant-numeric:tabular-nums;margin-left:4px}
+    .btn{-webkit-app-region:no-drag;border:0;border-radius:999px;padding:6px 14px;background:linear-gradient(135deg,#059669,#10b981);color:#fff;font-size:12px;font-weight:900;cursor:pointer;white-space:nowrap}
+  </style></head><body><div class="pill">
+    <div class="txt">💬 微信打卡模式（${String(memberName || '').replace(/</g, '&lt;')}）· 仅允许微信/小程序 <span class="clk" id="cd">--:--</span></div>
+    <button class="btn" onclick="location.hash='#__zx_wx=done&_t='+Date.now()">✅ 完成打卡并锁回</button>
+  </div><script>
+    const END=${endAt};
+    function t(){ const s=Math.max(0,Math.ceil((END-Date.now())/1000)); const m=String(Math.floor(s/60)).padStart(2,'0'); const r=String(s%60).padStart(2,'0'); document.getElementById('cd').textContent=m+':'+r; if(s<=0) location.hash='#__zx_wx=done&_t='+Date.now(); }
+    t(); setInterval(t, 1000);
+  </script></body></html>`;
+  wechatDockWin.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(dockHtml));
+  wechatDockWin.webContents.on('did-navigate-in-page', (_ev, url) => {
+    if (String(url || '').includes('#__zx_wx=done')) stopWechatCheckinSandbox();
+  });
+  if (wechatSandboxGuard) clearInterval(wechatSandboxGuard);
+  wechatSandboxGuard = setInterval(enforceWechatOnlyForeground, 1200);
+  if (wechatCountdownTimer) clearTimeout(wechatCountdownTimer);
+  wechatCountdownTimer = setTimeout(() => { stopWechatCheckinSandbox(); }, limitMin * 60 * 1000 + 1500);
+}
 
 function applyEyeCareOverlayToWindow(targetWin, enabled) {
   if (!targetWin || targetWin.isDestroyed()) return;
@@ -1454,7 +1592,10 @@ ${reasonSafe ? `<div style="background:#fef2f2;border-bottom:1.5px solid #fca5a5
     <div id="quizLockedMask" style="text-align:center;padding:18px">
       <div style="font-size:52px;margin-bottom:8px">🎯</div>
       <h2 style="margin:0 0 6px;font-size:24px;font-weight:900;color:#0f172a">智学中心 · 闯关答题与单元考试</h2>
-      <p style="font-size:14px;color:#64748b;line-height:1.7;max-width:520px;margin:0 auto 18px">请在左侧完成 <strong>① 选名字</strong> 与 <strong>② 人脸核验</strong>，系统将按年级自动出题（含日常五科打卡、单元测、期中/期末考试），答对通关即刻开放电脑！</p>
+      <p style="font-size:14px;color:#64748b;line-height:1.7;max-width:520px;margin:0 auto 14px">请在左侧完成 <strong>① 选名字</strong> 与 <strong>② 人脸核验</strong>，系统将按年级自动出题（含日常五科打卡、单元测、期中/期末考试），答对通关即刻开放电脑！</p>
+      ${remotePolicy.allow_wechat_checkin ? `<div style="margin:0 auto 16px;max-width:520px">
+        <button type="button" onclick="window.__openAuthorizedApp('wechat_checkin')" style="width:auto;margin:0;padding:10px 22px;border-radius:999px;background:linear-gradient(135deg,#07c160,#10b981);color:#fff;font-size:13.5px;font-weight:900;box-shadow:0 8px 20px rgba(7,193,96,.28)">💬 微信 / 小程序老师打卡（不进电脑桌面 · 限时 ${remotePolicy.wechat_time_limit_min} 分钟）</button>
+      </div>` : ''}
       <div id="zxAuthAppsPanel" style="display:none;background:#f8fafc;border:1px solid #e2e8f0;border-radius:18px;padding:16px 18px;max-width:600px;margin:0 auto">
         <div style="font-size:12.5px;font-weight:800;color:#334155;margin-bottom:10px">✨ 家长授权限时专区（进入任意专区均需先完成本人人脸核验以记录使用时长 · 超时自动锁回）</div>
         <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">
@@ -1683,7 +1824,7 @@ window.__practiceWrongOnly=()=>{
 };
 
 let pendingAuthorizedApp = null;
-const APP_LABEL_MAP = { pets: 'AI 萌宠乐园', ai_apps: 'AI 教师应用广场', xiaodou: '知序小豆辅导' };
+const APP_LABEL_MAP = { pets: 'AI 萌宠乐园', ai_apps: 'AI 教师应用广场', xiaodou: '知序小豆辅导', wechat_checkin: '微信/小程序老师打卡' };
 
 function onMemberPicked(m, triggerCam){
   selectedMember=m; faceOk=false;
@@ -2139,7 +2280,7 @@ window.__pinErr=()=>{document.getElementById('faceMsg').textContent='家长密�
     });
     lockWin.on('close', (e) => { if (lockActive) e.preventDefault(); });
     lockWin.on('blur', () => {
-      if (lockActive && lockWin && !lockWin.isDestroyed()) {
+      if (lockActive && !wechatSandboxActive && lockWin && !lockWin.isDestroyed()) {
         lockWin.setAlwaysOnTop(true, 'screen-saver');
         lockWin.setKiosk(true);
         lockWin.focus();
@@ -2147,7 +2288,7 @@ window.__pinErr=()=>{document.getElementById('faceMsg').textContent='家长密�
     });
     if (lockFocusGuard) clearInterval(lockFocusGuard);
     lockFocusGuard = setInterval(() => {
-      if (lockActive && lockWin && !lockWin.isDestroyed()) {
+      if (lockActive && !wechatSandboxActive && lockWin && !lockWin.isDestroyed()) {
         lockWin.setAlwaysOnTop(true, 'screen-saver');
         if (!lockWin.isFocused()) lockWin.focus();
       }
@@ -2169,6 +2310,12 @@ window.__pinErr=()=>{document.getElementById('faceMsg').textContent='家长密�
         const lcfg = (readConfig().lockQuiz) || {};
         const tokQs = lcfg.deviceKey ? ('?device_token=' + encodeURIComponent(lcfg.deviceKey)) : '';
         const nowIso = new Date().toISOString().slice(0, 19).replace('T', ' ');
+        if (which === 'wechat_checkin') {
+          if (!remotePolicy.allow_wechat_checkin) return;
+          const mins = Math.max(3, Math.min(60, Number(remotePolicy.wechat_time_limit_min || 10)));
+          startWechatCheckinSandbox(memberName, mins);
+          return;
+        }
         if (which === 'pets') {
           if (!remotePolicy.allow_pets) return;
           const mins = Math.max(5, Math.min(180, Number(remotePolicy.pet_time_limit_min || 15)));
@@ -2468,11 +2615,13 @@ function startRemoteControlPoller() {
       }
       if (typeof data.allow_pets === 'boolean') remotePolicy.allow_pets = data.allow_pets;
       if (typeof data.allow_ai_apps === 'boolean') remotePolicy.allow_ai_apps = data.allow_ai_apps;
+      if (typeof data.allow_wechat_checkin === 'boolean') remotePolicy.allow_wechat_checkin = data.allow_wechat_checkin;
       if (typeof data.xiaodou_enabled === 'boolean') remotePolicy.xiaodou_enabled = data.xiaodou_enabled;
       if (typeof data.allow_learning === 'boolean') remotePolicy.allow_learning = data.allow_learning;
       if (data.pet_time_limit_min) remotePolicy.pet_time_limit_min = Number(data.pet_time_limit_min);
       if (data.ai_apps_time_limit_min) remotePolicy.ai_apps_time_limit_min = Number(data.ai_apps_time_limit_min);
       if (data.xiaodou_time_limit_min) remotePolicy.xiaodou_time_limit_min = Number(data.xiaodou_time_limit_min);
+      if (data.wechat_time_limit_min) remotePolicy.wechat_time_limit_min = Number(data.wechat_time_limit_min);
       if (typeof data.video_guard_keywords === 'string' && data.video_guard_keywords.trim()) {
         videoGuardKeywords = data.video_guard_keywords.trim();
       }
