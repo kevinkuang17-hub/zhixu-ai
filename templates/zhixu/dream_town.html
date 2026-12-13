@@ -40,6 +40,7 @@
           <button type="button" class="btn btn-sm btn-warning rounded-pill px-3 fw-bold text-dark" onclick="dtSwitchShop('boba')">🧋 奶茶屋</button>
           <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-bold" onclick="dtSwitchShop('pizza')">🍕 披萨店</button>
           <button type="button" class="btn btn-sm btn-outline-info rounded-pill px-3 fw-bold" onclick="dtSwitchShop('clinic')">🐾 萌宠诊所</button>
+          <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-bold" onclick="dtSwitchShop('bakery')">🍰 甜品烘焙坊</button>
         </div>
         <select id="dtGradeSel" class="form-select form-select-sm rounded-pill" style="width:auto;font-weight:800;border-color:#f59e0b" onchange="dtChangeGrade(this.value)">
           <option value="1">🎒 一年级（20以内找零）</option>
@@ -88,7 +89,8 @@
 const DT_SHOPS = {
   boba: { title:'🧋 彩虹波波奶茶甜品屋', items:[{id:'boba',em:'🧋',name:'波波奶茶',price:8},{id:'cake',em:'🍰',name:'草莓蛋糕',price:12},{id:'donut',em:'🍩',name:'甜甜圈',price:6},{id:'ice',em:'🍦',name:'冰淇淋',price:5},{id:'juice',em:'🍊',name:'鲜榨橙汁',price:7},{id:'pudding',em:'🍮',name:'焦糖布丁',price:9}] },
   pizza: { title:'🍕 意式手工窑炉披萨店', items:[{id:'pz',em:'🍕',name:'拉丝披萨',price:18},{id:'ps',em:'🍝',name:'肉酱意面',price:14},{id:'sl',em:'🥗',name:'田园沙拉',price:9},{id:'bg',em:'🥖',name:'蒜香法棍',price:6},{id:'fr',em:'🍟',name:'黄金薯条',price:7},{id:'ck',em:'🥤',name:'气泡可乐',price:5}] },
-  clinic: { title:'🐾 萌宠爱心小诊所', items:[{id:'st',em:'🩺',name:'健康体检',price:15},{id:'bd',em:'🩹',name:'卡通创可贴',price:4},{id:'vt',em:'💊',name:'维生素糖',price:8},{id:'bt',em:'🛁',name:'香香泡泡浴',price:16},{id:'tb',em:'🪥',name:'护牙护理',price:11},{id:'tr',em:'🦴',name:'营养零食',price:6}] }
+  clinic: { title:'🐾 萌宠爱心小诊所', items:[{id:'st',em:'🩺',name:'健康体检',price:15},{id:'bd',em:'🩹',name:'卡通创可贴',price:4},{id:'vt',em:'💊',name:'维生素糖',price:8},{id:'bt',em:'🛁',name:'香香泡泡浴',price:16},{id:'tb',em:'🪥',name:'护牙护理',price:11},{id:'tr',em:'🦴',name:'营养零食',price:6}] },
+  bakery: { title:'🍰 草莓熊甜品烘焙坊', items:[{id:'sf',em:'🥞',name:'焦糖舒芙蕾',price:16},{id:'mc',em:'🧁',name:'马卡龙塔',price:12},{id:'st2',em:'🍓',name:'草莓奶油塔',price:14},{id:'cr',em:'🥐',name:'黄油可颂',price:7},{id:'lt',em:'☕',name:'萌熊拿铁',price:11},{id:'pf',em:'🍨',name:'樱花芭菲',price:13}] }
 };
 let dtShopKey = 'boba';
 let DT_ITEMS = DT_SHOPS.boba.items;

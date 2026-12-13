@@ -38,6 +38,7 @@
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
       <strong id="sbBookTitle" style="font-size:19px;color:#78350f"></strong>
       <div class="d-flex gap-2 flex-wrap">
+        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold" onclick="sbCyclePaper()">🎨 绘本纸色</button>
         <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-bold" id="sbEnToggle" onclick="sbToggleBilingual()">🌐 中英双语：关</button>
         <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 fw-bold" onclick="sbSpeakPage()">🔊 朗读本页</button>
         <button type="button" class="btn btn-sm btn-success rounded-pill px-3 fw-bold" onclick="sbAutoPlayBedtime()">🎧 睡前故事机连播</button>
@@ -65,6 +66,19 @@
 <script src="{{ url_for('static', filename='zhixu_creative_kit.js') }}?v={{ BUILD_STAMP }}"></script>
 <script>
 let sbHistory = [], sbCurNode = null, sbHero = '小宝', sbPartner = '🦫 卡皮巴拉', sbWorld = 'space', sbBilingual = false;
+let sbPaperIdx = 0;
+function sbCyclePaper() {
+  const papers = [
+    ['linear-gradient(160deg,#fffdf8,#fef9ee)','#1e293b'],
+    ['linear-gradient(160deg,#fff1f5,#fdf2f8)','#4a044e'],
+    ['linear-gradient(160deg,#1e1b4b,#312e81)','#f8fafc']
+  ];
+  sbPaperIdx = (sbPaperIdx + 1) % papers.length;
+  const bk = document.getElementById('sbBook'), tx = document.getElementById('sbText');
+  if (bk) bk.style.background = papers[sbPaperIdx][0];
+  if (tx) tx.style.color = papers[sbPaperIdx][1];
+  if (window.ZXCreative) ZXCreative.sfx('page_flip');
+}
 function sbToggleBilingual() {
   sbBilingual = !sbBilingual;
   const b = document.getElementById('sbEnToggle');

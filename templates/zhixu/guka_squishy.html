@@ -50,6 +50,7 @@
         <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-bold" onclick="gkSetShape('shape-round')">⭕ 圆形咕卡</button>
         <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-bold" onclick="gkSetShape('shape-card')">🪪 方形咕卡</button>
         <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-3 fw-bold" onclick="gkSetShape('shape-pill')">☁️ 云朵椭圆</button>
+        <button type="button" class="btn btn-sm btn-outline-info rounded-pill px-3 fw-bold" onclick="gkCycleDiskBg()">🎨 换底盘色</button>
         <button type="button" class="btn btn-sm rounded-pill px-3 fw-bold text-white" style="background:linear-gradient(135deg,#ec4899,#8b5cf6)" onclick="gkSprinkleGlitter()">✨ 撒闪粉亮片</button>
         <button type="button" class="btn btn-sm rounded-pill px-3 fw-bold text-white" style="background:linear-gradient(135deg,#f59e0b,#ec4899)" onclick="gkAiAutoDesign()">🪄 AI一键网红排版</button>
         <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold" onclick="gkClearGuka()">🧹 重做</button>
@@ -105,8 +106,24 @@ const SQ_TOYS = [
   { name:'奶油草莓熊捏捏', emoji:'🧸', bg:'linear-gradient(145deg,#ffe4e6,#fda4af)' },
   { name:'软乎乎吐司捏捏', emoji:'🍞', bg:'linear-gradient(145deg,#fef9c3,#fcd34d)' },
   { name:'焦糖布丁捏捏', emoji:'🍮', bg:'linear-gradient(145deg,#ffedd5,#fb923c)' },
-  { name:'爆汁水蜜桃捏捏', emoji:'🍑', bg:'linear-gradient(145deg,#fdf2f8,#f472b6)' }
+  { name:'爆汁水蜜桃捏捏', emoji:'🍑', bg:'linear-gradient(145deg,#fdf2f8,#f472b6)' },
+  { name:'国宝熊猫团子捏捏', emoji:'🐼', bg:'linear-gradient(145deg,#f0fdf4,#86efac)' },
+  { name:'草莓奶冻大福捏捏', emoji:'🍓', bg:'linear-gradient(145deg,#fff1f2,#fb7185)' }
 ];
+const GK_DISK_BGS = [
+  'linear-gradient(145deg,rgba(255,255,255,.94),rgba(253,242,248,.90))',
+  'linear-gradient(145deg,rgba(224,242,254,.94),rgba(240,249,255,.92))',
+  'linear-gradient(145deg,rgba(243,232,255,.94),rgba(253,244,255,.92))',
+  'linear-gradient(145deg,rgba(254,249,195,.94),rgba(255,251,235,.92))',
+  'linear-gradient(145deg,#1e1b4b,#4c1d95)'
+];
+let gkDiskBgIdx = 0;
+function gkCycleDiskBg() {
+  gkDiskBgIdx = (gkDiskBgIdx + 1) % GK_DISK_BGS.length;
+  const d = document.getElementById('gkDisk');
+  if (d) d.style.background = GK_DISK_BGS[gkDiskBgIdx];
+  if (window.ZXCreative) ZXCreative.sfx('sparkle');
+}
 
 let gkCreamCol = GK_CREAMS[0], gkNozzle = 'round', gkHoloOn = false, gkDrawing = false, gkCharms = [], sqTotal = 0, gkCtxAudio = null;
 function gkSetNozzle(n, btn) {

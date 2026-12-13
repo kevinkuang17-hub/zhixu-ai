@@ -347,7 +347,7 @@ window.ZXCreative = (function () {
     var p = location.pathname || '';
     var bar = document.createElement('div');
     bar.id = 'zxCreativeQuickBar';
-    bar.style.cssText = 'max-width:1320px;margin:0 auto 12px;display:flex;align-items:center;gap:7px;overflow-x:auto;padding:4px 2px';
+    bar.style.cssText = 'position:sticky;top:56px;z-index:1020;max-width:1340px;margin:0 auto 14px;display:flex;align-items:center;gap:6px;overflow-x:auto;scrollbar-width:none;-ms-overflow-style:none;padding:8px 12px;background:rgba(255,255,255,.92);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1.5px solid rgba(255,255,255,.96);border-radius:20px;box-shadow:0 8px 24px rgba(15,23,42,.08)';
     var st = getDailyState();
     var mCnt = 0;
     try { mCnt = (JSON.parse(localStorage.getItem('zx_creative_museum_v1') || '[]') || []).length; } catch (_) {}
@@ -367,7 +367,7 @@ window.ZXCreative = (function () {
     '<button type="button" id="zxMuseumBtn" onclick="ZXCreative.openMuseumModal()" style="flex:0 0 auto;border-radius:999px;padding:6px 12px;font-size:11.5px;font-weight:800;background:#fdf2f8;color:#be185d;border:1px solid #fbcfe8;cursor:pointer">🏛 博物馆 (' + mCnt + ')</button>' +
     '<button type="button" id="zxCreativeMuteBtn" onclick="ZXCreative.toggleMute()" style="flex:0 0 auto;border-radius:999px;padding:6px 12px;font-size:11.5px;font-weight:800;background:#fff;color:#334155;border:1px solid #e2e8f0;cursor:pointer">' +
     (muted ? '🔇 音效：关' : '🔊 音效：开') + '</button>';
-    var host = document.querySelector('.bb-shell,.pb-shell,.gk-shell,.sl-shell,.sb-shell,.dt-shell,.duo-app');
+    var host = document.querySelector('.bb-shell,.pb-shell,.gk-shell,.sl-shell,.sb-shell,.dt-shell,.duo-app,.qb-app');
     if (host && host.firstChild) host.insertBefore(bar, host.firstChild);
     mountProVisualAndAiBuddy();
     fetch('/api/zhixu/creative/pet-sync').then(function (r) { return r.json(); }).then(function (d) {
@@ -404,6 +404,7 @@ window.ZXCreative = (function () {
       var st = document.createElement('style');
       st.id = 'zxCreativeProStyle';
       st.textContent =
+        '#zxCreativeQuickBar::-webkit-scrollbar{display:none}' +
         '.bb-nav,.pb-nav,.gk-nav,.sl-nav,.sb-nav,.dt-nav{background:rgba(255,255,255,.88)!important;backdrop-filter:blur(18px);border:2px solid rgba(255,255,255,.95)!important;box-shadow:0 14px 36px rgba(139,92,246,.10),0 2px 8px rgba(15,23,42,.04)!important}' +
         '.pb-card,.dt-upg-card,.sl-ctrl-card{background:rgba(255,255,255,.92)!important;backdrop-filter:blur(14px);border:1.5px solid rgba(255,255,255,.95)!important}' +
         '.btn{transition:transform .16s cubic-bezier(.34,1.56,.64,1),box-shadow .16s!important}' +
