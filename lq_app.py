@@ -20252,6 +20252,162 @@ def zhixu_class_pets_votes_api():
     return jsonify(_build_pet_votes_payload(current_user.id))
 
 
+@app.route('/zhixu/quiet-book')
+def zhixu_quiet_book():
+    """3D 互动立体安静书工坊（可反复撕贴、3D 翻页动画、中英双语发音、AI 一键生成与 A4 DIY 打印）。"""
+    return render_template('zhixu/quiet_book.html', brand=get_brand_name())
+
+
+@app.route('/api/zhixu/quiet-book/books', methods=['GET', 'POST'])
+def zhixu_quiet_book_books():
+    """保存、读取与删除孩子的 3D 安静书书架与贴纸状态（支持反复游玩与跨设备同步）。"""
+    d = request.get_json(silent=True) or {}
+    owner_id = current_user.id if current_user.is_authenticated else None
+    if not owner_id:
+        raw_key = (request.headers.get('X-Device-Key') or request.args.get('device_token') or str(d.get('device_token') or '')).strip()
+        dev = _auth_device_key(raw_key)
+        if dev:
+            owner_id = dev.owner_id
+    if not owner_id:
+        return jsonify({'ok': True, 'books': [], 'states': {}})
+
+    bkey = f'zhixu_quiet_books:{owner_id}'
+    skey = f'zhixu_quiet_states:{owner_id}'
+    try:
+        books = json.loads(get_setting(bkey, '[]') or '[]')
+        if not isinstance(books, list):
+            books = []
+    except Exception:
+        books = []
+    try:
+        states = json.loads(get_setting(skey, '{}') or '{}')
+        if not isinstance(states, dict):
+            states = {}
+    except Exception:
+        states = {}
+
+    if request.method == 'GET':
+        return jsonify({'ok': True, 'books': books, 'states': states})
+
+    act = str(d.get('act') or 'save_state').strip()
+    if act == 'save_state':
+        bid = str(d.get('book_id') or '').strip()[:60]
+        placed = d.get('placed')
+        if bid and isinstance(placed, dict):
+            states[bid] = placed
+            set_setting(skey, json.dumps(states, ensure_ascii=False))
+        return jsonify({'ok': True})
+    if act == 'save_book':
+        bk = d.get('book')
+        if isinstance(bk, dict) and bk.get('id') and bk.get('title'):
+            books = [x for x in books if str(x.get('id')) != str(bk['id'])]
+            books.insert(0, bk)
+            set_setting(bkey, json.dumps(books[:30], ensure_ascii=False))
+        return jsonify({'ok': True, 'books': books[:30]})
+    if act == 'delete_book':
+        bid = str(d.get('book_id') or '').strip()
+        books = [x for x in books if str(x.get('id')) != bid]
+        set_setting(bkey, json.dumps(books, ensure_ascii=False))
+        return jsonify({'ok': True, 'books': books})
+    return jsonify({'ok': False, 'error': '未知操作'}), 400
+
+
+@app.route('/api/zhixu/quiet-book/generate', methods=['POST'])
+def zhixu_quiet_book_generate():
+    """AI 一键生成专属主题 3D 互动安静书（3 页立体场景 + 可反复撕贴中英双语磁力贴纸）。"""
+    d = request.get_json(silent=True) or {}
+    theme = str(d.get('theme') or '').strip()[:40]
+    if not theme:
+        return jsonify({'ok': False, 'error': '请输入想制作的安静书主题，例如：海底美人鱼、消防车出动'}), 400
+
+    book_id = 'custom_' + str(int(time.time() * 1000))[-8:]
+    generated = None
+    try:
+        prompt = (
+            f'请为儿童设计一本主题为「{theme}」的 3D 互动安静书，严格返回 JSON（不要 markdown 代码块），结构如下：\n'
+            '{"title":"书名(8字内)","subtitle":"一句话简介","cover_emoji":"1个代表Emoji","theme_color":"#ec4899",'
+            '"pages":[{"title":"第1页标题","bg":"linear-gradient(135deg,#fce7f3,#fbcfe8)","scene_emoji":"🏠","story":"一句童趣旁白",'
+            '"stickers":[{"id":"s1","emoji":"🎀","zh":"中文名","en":"English Word","x":22,"y":38}]}]}\n'
+            '要求：共 3 页，每页 5 个可反复撕贴的互动贴纸，x 在 16~82 之间，y 在 24~74 之间，坐标分散不重叠。'
+        )
+        ok, res = _ai_call(
+            [{'role': 'user', 'content': prompt}],
+            max_tokens=1100, temperature=0.7, source='quiet_book',
+        )
+        if ok and res:
+            m = re.search(r'\{[\s\S]*\}', str(res))
+            if m:
+                parsed = json.loads(m.group(0))
+                if isinstance(parsed.get('pages'), list) and parsed['pages']:
+                    generated = parsed
+    except Exception:
+        generated = None
+
+    if not generated:
+        generated = {
+            'title': f'{theme} · 3D安静书',
+            'subtitle': f'专属定制「{theme}」立体翻页磁力贴纸书，可无限次撕贴复玩',
+            'cover_emoji': '✨',
+            'theme_color': '#ec4899',
+            'pages': [
+                {
+                    'title': f'第 1 页 · {theme}欢迎来到乐园',
+                    'bg': 'linear-gradient(135deg,#fdf2f8,#e0e7ff)',
+                    'scene_emoji': '🏰',
+                    'story': f'欢迎来到{theme}的魔法世界，快把贴纸贴到发光虚线框里吧！',
+                    'stickers': [
+                        {'id': 'c1', 'emoji': '⭐', 'zh': '闪亮星星', 'en': 'Shining Star', 'x': 22, 'y': 28},
+                        {'id': 'c2', 'emoji': '🌈', 'zh': '彩虹桥', 'en': 'Rainbow Bridge', 'x': 74, 'y': 26},
+                        {'id': 'c3', 'emoji': '🎈', 'zh': '彩色气球', 'en': 'Balloon', 'x': 30, 'y': 64},
+                        {'id': 'c4', 'emoji': '🎁', 'zh': '惊喜礼盒', 'en': 'Gift Box', 'x': 68, 'y': 64},
+                        {'id': 'c5', 'emoji': '🦋', 'zh': '魔法蝴蝶', 'en': 'Butterfly', 'x': 50, 'y': 44},
+                    ],
+                },
+                {
+                    'title': f'第 2 页 · {theme}美食与装扮角',
+                    'bg': 'linear-gradient(135deg,#fffbeb,#fef3c7)',
+                    'scene_emoji': '🍰',
+                    'story': '给小伙伴们准备好吃的点心和漂亮装饰吧！',
+                    'stickers': [
+                        {'id': 'c6', 'emoji': '🧁', 'zh': '纸杯蛋糕', 'en': 'Cupcake', 'x': 24, 'y': 34},
+                        {'id': 'c7', 'emoji': '🍓', 'zh': '甜草莓', 'en': 'Strawberry', 'x': 72, 'y': 32},
+                        {'id': 'c8', 'emoji': '👑', 'zh': '小皇冠', 'en': 'Little Crown', 'x': 48, 'y': 26},
+                        {'id': 'c9', 'emoji': '🧸', 'zh': '泰迪熊', 'en': 'Teddy Bear', 'x': 28, 'y': 66},
+                        {'id': 'c10', 'emoji': '🎀', 'zh': '蝴蝶结', 'en': 'Ribbon Bow', 'x': 72, 'y': 66},
+                    ],
+                },
+                {
+                    'title': f'第 3 页 · {theme}快乐大合影',
+                    'bg': 'linear-gradient(135deg,#ecfdf5,#cffafe)',
+                    'scene_emoji': '🎉',
+                    'story': '所有贴纸都找到家啦，一起来拍张 3D 魔法大合影吧！',
+                    'stickers': [
+                        {'id': 'c11', 'emoji': '🏆', 'zh': '小小奖杯', 'en': 'Trophy', 'x': 50, 'y': 32},
+                        {'id': 'c12', 'emoji': '🎵', 'zh': '快乐音符', 'en': 'Music Note', 'x': 24, 'y': 36},
+                        {'id': 'c13', 'emoji': '🌸', 'zh': '春天花朵', 'en': 'Blossom', 'x': 76, 'y': 36},
+                        {'id': 'c14', 'emoji': '🚀', 'zh': '梦想火箭', 'en': 'Dream Rocket', 'x': 30, 'y': 66},
+                        {'id': 'c15', 'emoji': '💖', 'zh': '爱心徽章', 'en': 'Love Badge', 'x': 70, 'y': 66},
+                    ],
+                },
+            ],
+        }
+    generated['id'] = book_id
+    generated['custom'] = True
+
+    owner_id = current_user.id if current_user.is_authenticated else None
+    if owner_id:
+        bkey = f'zhixu_quiet_books:{owner_id}'
+        try:
+            books = json.loads(get_setting(bkey, '[]') or '[]')
+            if not isinstance(books, list):
+                books = []
+        except Exception:
+            books = []
+        books.insert(0, generated)
+        set_setting(bkey, json.dumps(books[:30], ensure_ascii=False))
+    return jsonify({'ok': True, 'book': generated})
+
+
 @app.route('/zhixu/ai-apps')
 @login_required
 def zhixu_ai_apps_plaza():

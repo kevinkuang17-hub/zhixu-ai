@@ -34,6 +34,7 @@
 .ap-card[data-app-id="school"] .ap-icon{background:#ecfdf5;color:#0f9d7a}
 .ap-card[data-app-id="learning"] .ap-icon{background:#f0f9ff;color:#0284c7}
 .ap-card[data-app-id="pets"] .ap-icon{background:#fff7ed;color:#ea580c}
+.ap-card[data-app-id="quiet_book"] .ap-icon{background:#fdf2f8;color:#ec4899}
 .ap-card[data-app-id="grading"] .ap-icon{background:#fdf2f8;color:#db2777}
 .ap-card[data-app-id="wsi"] .ap-icon{background:#f5f3ff;color:#7c3aed}
 .ap-card[data-app-id="downloads"] .ap-icon{background:#fefce8;color:#ca8a04}
@@ -116,6 +117,12 @@ if(localStorage.getItem('ap_notice_closed_{{ home_announcement.sig }}')==='1'){
   <h4>知序小豆 · AI 语音助手</h4>
   <p>像豆包一样支持文字对话与实时语音通话，提供启发式作业辅导、英语口语陪练与暖心聊天陪伴。</p>
   <div class="ap-card-foot"><span>语音对话学习伙伴</span><a class="ap-enter stretched-link" href="{{ url_for('zhixu_ai_assistant') }}">立即对话 <span class="ap-arrow">→</span></a></div>
+</article>
+<article class="ap-card" data-app-id="quiet_book" data-app-title="3D 互动立体安静书" data-keywords="安静书 3D 动画 磁力贴纸 换装 恐龙 太空 甜品 幼教 启蒙 DIY 打印 反复撕贴">
+  <div class="ap-card-top"><div class="ap-icon"><i class="bi bi-book-half"></i></div><div class="ap-card-right"><span class="ap-state">3D翻页 · 无限复玩</span><button type="button" class="ap-pin" data-pin="quiet_book" title="置顶常用应用" aria-label="置顶 3D 互动安静书"><i class="bi bi-star"></i></button></div></div>
+  <h4>3D 互动立体安静书</h4>
+  <p>内置公主换装、甜品店、太空探险、恐龙乐园、萌宠小窝 5 套 3D 翻页安静书，支持可反复撕贴、中英双语点读、AI 一键定制与 A4 DIY 打印。</p>
+  <div class="ap-card-foot"><span>儿童 3D 创意启蒙</span><a class="ap-enter stretched-link" href="{{ url_for('zhixu_quiet_book') }}">进入安静书 <span class="ap-arrow">→</span></a></div>
 </article>
 <article class="ap-card" data-app-id="screen_tools" data-app-title="智能截屏与电子书工坊" data-keywords="截屏 监控 滚屏截图 拼长图 转PDF JPG Word 电子书 教材采集 智能学习中心 插件 Chrome 独立安装包">
   <div class="ap-card-top"><div class="ap-icon"><i class="bi bi-journal-richtext"></i></div><div class="ap-card-right"><span class="ap-state">网页/插件/电子书</span><button type="button" class="ap-pin" data-pin="screen_tools" title="置顶常用应用" aria-label="置顶智能截屏与电子书工坊"><i class="bi bi-star"></i></button></div></div>
