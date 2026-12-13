@@ -50,6 +50,28 @@ function closeUnlockCountdownHud() {
   unlockHudWin = null;
 }
 
+function unlockSessionPath() {
+  return path.join(app.getPath('userData'), 'unlock_session.json');
+}
+function saveUnlockSession(expiresAtMs) {
+  try {
+    fs.mkdirSync(path.dirname(unlockSessionPath()), { recursive: true });
+    fs.writeFileSync(unlockSessionPath(), JSON.stringify({ expiresAt: Number(expiresAtMs || 0) }), { mode: 0o600 });
+  } catch (_) {}
+}
+function getPersistedUnlockUntil() {
+  try {
+    const p = unlockSessionPath();
+    if (!fs.existsSync(p)) return 0;
+    const d = JSON.parse(fs.readFileSync(p, 'utf8'));
+    return Number(d && d.expiresAt) || 0;
+  } catch (_) { return 0; }
+}
+function clearUnlockSession() {
+  unlockExpiresAt = 0;
+  try { fs.unlinkSync(unlockSessionPath()); } catch (_) {}
+}
+
 function showUnlockCountdownHud(endAtMs) {
   closeUnlockCountdownHud();
   try {
@@ -413,6 +435,7 @@ function startTimedUnlock(minutes, reason) {
   }
   const mins = Math.max(1, Math.min(240, Number(minutes) || 20));
   unlockExpiresAt = Date.now() + mins * 60 * 1000;
+  saveUnlockSession(unlockExpiresAt);
   unlockWarnedTwoMin = false;
   closeLockScreenSafely();
   showUnlockCountdownHud(unlockExpiresAt);
@@ -425,7 +448,7 @@ function startTimedUnlock(minutes, reason) {
     if (leftMs <= 0) {
       clearInterval(unlockCountdownTimer);
       unlockCountdownTimer = null;
-      unlockExpiresAt = 0;
+      clearUnlockSession();
       closeUnlockCountdownHud();
       if (tray) { try { tray.setToolTip(`${PRODUCT_NAME} V${PRODUCT_VERSION} · 学习锁屏守护中`); } catch (_) {} }
       flushActiveAppUsage();
@@ -1899,6 +1922,7 @@ function closeLockScreenSafely() {
 }
 
 function createLockScreenWindow(triggerReason = '', opts = {}) {
+  clearUnlockSession();
   closeUnlockCountdownHud();
   flushActiveAppUsage();
   if (lockWin && !lockWin.isDestroyed()) { lockWin.focus(); return; }
@@ -3777,15 +3801,25 @@ function startRemoteControlPoller() {
         remoteLockWin.destroy();
         remoteLockWin = null;
       }
-      // 2. 家长「立即开放」/「恢复正常」：立刻关闭锁屏并恢复任务栏
-      if (lastOpenNowAt < 0) lastOpenNowAt = oAt;
-      else if (oAt > lastOpenNowAt) {
+      // 2. 家长「立即开放」/「恢复正常」：立刻关闭锁屏、恢复任务栏、记录今日开放凭证且保持后台常驻不关闭 APP
+      const saveParentOpenUntilTonight = () => {
+        const endToday = new Date();
+        endToday.setHours(23, 59, 59, 999);
+        unlockExpiresAt = endToday.getTime();
+        saveUnlockSession(unlockExpiresAt);
+      };
+      if (lastOpenNowAt < 0) {
         lastOpenNowAt = oAt;
+        if (oAt > 0 && oAt >= fAt && oAt >= Number(data.hard_lock_at || 0)) saveParentOpenUntilTonight();
+      } else if (oAt > lastOpenNowAt) {
+        lastOpenNowAt = oAt;
+        saveParentOpenUntilTonight();
         closeLockScreenSafely();
       }
       if (lastUnlockNowSeq < 0) lastUnlockNowSeq = uSeq;
       else if (uSeq > lastUnlockNowSeq) {
         lastUnlockNowSeq = uSeq;
+        saveParentOpenUntilTonight();
         closeLockScreenSafely();
       }
       // 3. 家长「现在来一轮题」或「一键远程锁屏学习」：隐藏任务栏 + 全屏摄像头人脸识别 + 答题打卡锁屏
@@ -3817,6 +3851,8 @@ function scheduleAutoLock() {
   const mins = Number(lockCfg.intervalMin || 0);
   if (mins >= 5 && mins <= 240) {
     autoLockTimer = setInterval(() => {
+      const activeUntil = Math.max(unlockExpiresAt, getPersistedUnlockUntil());
+      if (activeUntil > Date.now()) return;
       if (!lockWin || lockWin.isDestroyed()) createLockScreenWindow();
     }, mins * 60 * 1000);
     if (autoLockTimer && typeof autoLockTimer.unref === 'function') autoLockTimer.unref();
@@ -3832,6 +3868,15 @@ async function openApplication() {
   else {
     createMainWindow(url, locale, cfg.theme);
     scheduleAutoLock();
+    const activeUntil = Math.max(unlockExpiresAt, getPersistedUnlockUntil());
+    if (activeUntil > Date.now() && !process.argv.includes('--reenter-lock')) {
+      unlockExpiresAt = activeUntil;
+      const remainMin = Math.ceil((activeUntil - Date.now()) / 60000);
+      if (remainMin > 0 && remainMin <= 240) {
+        startTimedUnlock(remainMin, '恢复剩余开放时长');
+      }
+      return;
+    }
     const shouldReenterLock = process.argv.includes('--reenter-lock') || fs.existsSync(lockStatePath());
     if ((cfg.lockQuiz && cfg.lockQuiz.lockOnStart) || shouldReenterLock) createLockScreenWindow();
   }
