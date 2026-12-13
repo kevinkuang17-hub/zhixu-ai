@@ -7720,11 +7720,33 @@ def _download_published(kind):
         A.audit('download', 'release', target=kind + ' ' + item['file'])
     directory = 'chrome' if kind == 'website_intelligence' else kind
     return send_from_directory(os.path.join(A.BASE_DIR, 'static', 'updates', directory),
-                               item['file'], as_attachment=True)
+                               item['file'], as_attachment=True, conditional=True)
+
+
+def _github_release_mirrors(ver, fname):
+    v = str(ver or '').strip().lstrip('vV')
+    f = str(fname or '').strip()
+    if not v or not f:
+        return []
+    gh_raw = f'https://github.com/kevinkuang17-hub/zhixu-ai/releases/download/v{v}/{f}'
+    return [
+        f'https://ghfast.top/{gh_raw}',
+        f'https://gh-proxy.com/{gh_raw}',
+        gh_raw,
+    ]
 
 
 @app.route('/downloads/windows')
 def download_windows_client():
+    mirror = (request.args.get('mirror') or '').strip().lower()
+    item = _published_clients().get('windows')
+    if mirror in ('ghfast', 'ghproxy', 'github') and item and item.get('file') and item.get('version'):
+        mirrors = _github_release_mirrors(item['version'], item['file'])
+        idx = {'ghfast': 0, 'ghproxy': 1, 'github': 2}.get(mirror, 0)
+        if idx < len(mirrors):
+            if getattr(current_user, 'is_authenticated', False):
+                A.audit('download', 'release', target=f'Windows {item["file"]} ({mirror})')
+            return redirect(mirrors[idx], code=302)
     response = _download_published('windows')
     if response is not None:
         return response
@@ -7964,6 +7986,7 @@ def api_client_release_manifest():
             'version': str(win.get('version') or ver),
             'updated_at': str(win.get('updated_at') or updated_at),
             'download_url': origin + '/downloads/windows',
+            'mirrors': _github_release_mirrors(ver, win_pub.get('file') or '') + [origin + '/downloads/windows'],
             'auto_update_feed': origin + '/downloads/desktop/win/',
             'file': win.get('file') or '',
             'size': int(win.get('size') or 0),

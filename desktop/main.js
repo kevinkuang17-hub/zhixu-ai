@@ -1505,7 +1505,21 @@ async function runDirectFallbackUpdate(reason) {
       return;
     }
     const dlPath = (manifest.target && manifest.target.download_url) || '/downloads/windows';
-    const dlUrl = /^https?:\/\//i.test(dlPath) ? dlPath : (baseUrl + dlPath);
+    const originUrl = /^https?:\/\//i.test(dlPath) ? dlPath : (baseUrl + dlPath);
+    const mirrorList = (manifest.target && Array.isArray(manifest.target.mirrors) && manifest.target.mirrors.length)
+      ? manifest.target.mirrors
+      : [originUrl];
+    // 自动优选最快的可用加速镜像（国内镜像优先，失效自动秒切源站）
+    let dlUrl = originUrl;
+    for (const cand of mirrorList) {
+      try {
+        const probe = await fetch(cand, { method: 'HEAD', redirect: 'follow', signal: AbortSignal.timeout(4500) });
+        if (probe.ok && Number(probe.headers.get('content-length') || 0) > 5 * 1024 * 1024) {
+          dlUrl = cand;
+          break;
+        }
+      } catch (_) {}
+    }
     inPageUpdState = {
       phase: 'downloading', ver: targetVer, pct: 6, notes: manifest.changelog || [],
       title: '🚀 自动切换高速直连通道升级',

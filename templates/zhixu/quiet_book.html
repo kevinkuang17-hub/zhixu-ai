@@ -21,7 +21,23 @@
 .qb-book{position:relative;width:100%;aspect-ratio:16/10;min-height:390px;transform-style:preserve-3d;transition:transform .55s cubic-bezier(.22,.9,.32,1);border-radius:22px;box-shadow:0 22px 45px rgba(15,23,42,.18),0 0 0 6px #fff,0 0 0 8px #e2e8f0}
 .qb-book.flipping-next{transform:rotateY(-22deg) scale(.97)}
 .qb-book.flipping-prev{transform:rotateY(22deg) scale(.97)}
-.qb-page{position:relative;width:100%;height:100%;border-radius:22px;overflow:hidden;user-select:none;touch-action:none}
+.qb-page{position:relative;width:100%;height:100%;border-radius:22px;overflow:hidden;user-select:none;touch-action:none;background-size:cover!important;background-position:center!important;transition:filter .35s ease}
+.qb-page.night-mode{filter:brightness(.72) contrast(1.08) saturate(1.15)}
+.qb-page-veil{position:absolute;inset:0;background:radial-gradient(circle at 50% 45%,rgba(255,255,255,.06),rgba(15,23,42,.18));pointer-events:none;z-index:2}
+/* 右侧实体安静书彩色侧边标签页 */
+.qb-side-tabs{position:absolute;right:-16px;top:24px;display:flex;flex-direction:column;gap:8px;z-index:20}
+.qb-side-tab{border:0;border-radius:0 12px 12px 0;padding:8px 10px 8px 14px;font-size:11.5px;font-weight:900;color:#fff;cursor:pointer;box-shadow:4px 4px 12px rgba(15,23,42,.16);transition:transform .16s}
+.qb-side-tab:hover,.qb-side-tab.active{transform:translateX(5px)}
+/* 3D 立体可开关机关翻盖门 */
+.qb-flap-wrap{position:absolute;left:16px;top:16px;width:128px;height:112px;perspective:900px;z-index:12;cursor:pointer}
+.qb-flap-inside{position:absolute;inset:0;border-radius:18px;background:linear-gradient(135deg,#fffbeb,#fef3c7);border:2.5px solid #fcd34d;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:inset 0 4px 14px rgba(245,158,11,.25)}
+.qb-flap-door{position:absolute;inset:0;border-radius:18px;background:linear-gradient(135deg,#ec4899,#8b5cf6);color:#fff;border:2.5px solid #fff;display:flex;flex-direction:column;align-items:center;justify-content:center;transform-origin:left center;transition:transform .55s cubic-bezier(.34,1.56,.64,1);box-shadow:0 10px 22px rgba(139,92,246,.32);backface-visibility:hidden}
+.qb-flap-wrap.opened .qb-flap-door{transform:rotateY(-128deg)}
+/* 选中贴纸 3D 缩放/旋转/翻转浮条 */
+.qb-xform-bar{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:18;display:none;gap:6px;align-items:center;background:rgba(15,23,42,.88);backdrop-filter:blur(8px);padding:6px 12px;border-radius:999px;box-shadow:0 8px 22px rgba(0,0,0,.28)}
+.qb-xform-bar button{border:0;border-radius:999px;padding:4px 10px;background:rgba(255,255,255,.15);color:#fff;font-size:12px;font-weight:800;cursor:pointer}
+.qb-xform-bar button:hover{background:#ec4899}
+.qb-placed.selected{border-color:#ec4899;box-shadow:0 0 0 4px rgba(236,72,153,.28),0 14px 26px rgba(15,23,42,.22)}
 .qb-spine{position:absolute;top:0;bottom:0;left:50%;width:24px;transform:translateX(-50%);background:linear-gradient(90deg,rgba(15,23,42,.01),rgba(15,23,42,.14) 48%,rgba(255,255,255,.45) 52%,rgba(15,23,42,.01));pointer-events:none;z-index:4}
 .qb-scene-bg-icon{position:absolute;left:50%;top:50%;transform:translate(-50%,-52%);font-size:150px;opacity:.16;pointer-events:none;filter:drop-shadow(0 12px 18px rgba(0,0,0,.12));animation:qbFloat 4.2s ease-in-out infinite}
 @keyframes qbFloat{0%,100%{transform:translate(-50%,-52%) translateY(0) scale(1)}50%{transform:translate(-50%,-52%) translateY(-10px) scale(1.04)}}
@@ -66,6 +82,8 @@
     <div class="d-flex gap-2 flex-wrap">
       <a href="{{ url_for('app_portal') }}" class="btn btn-outline-light btn-sm rounded-pill px-3 fw-bold">← 返回门户</a>
       <button type="button" class="btn btn-light btn-sm rounded-pill px-3 fw-bold text-primary" onclick="qbAutoPlayDemo()">🎬 3D 动画演示</button>
+      <button type="button" class="btn btn-light btn-sm rounded-pill px-3 fw-bold" id="qbLampBtn" onclick="qbToggleNight()">💡 白天 / 夜灯</button>
+      <button type="button" class="btn btn-light btn-sm rounded-pill px-3 fw-bold" onclick="qbSavePhoto()">📸 拍照留念</button>
       <button type="button" class="btn btn-light btn-sm rounded-pill px-3 fw-bold" onclick="window.print()">🖨 A4 裁剪打印</button>
       <button type="button" class="btn btn-warning btn-sm rounded-pill px-3 fw-bold text-dark" id="qbFullBtn" onclick="qbToggleFull()">⛶ 全屏玩</button>
     </div>
@@ -91,9 +109,24 @@
       </div>
 
       <div class="qb-book" id="qbBook">
+        <div class="qb-side-tabs" id="qbSideTabs"></div>
         <div class="qb-page" id="qbPage">
+          <div class="qb-page-veil"></div>
           <div class="qb-spine"></div>
           <div class="qb-scene-bg-icon" id="qbSceneIcon">🏰</div>
+          <div class="qb-flap-wrap" id="qbFlap" onclick="qbToggleFlap()" title="点击打开/合上 3D 立体机关门">
+            <div class="qb-flap-inside"><div id="qbFlapPrize" style="font-size:38px">🎁</div><div id="qbFlapPrizeTxt" style="font-size:11px;font-weight:900;color:#b45309">惊喜彩蛋！</div></div>
+            <div class="qb-flap-door"><div id="qbFlapDoorIcon" style="font-size:30px">🚪</div><div id="qbFlapDoorTxt" style="font-size:11.5px;font-weight:900;margin-top:3px">点开3D机关</div></div>
+          </div>
+          <div class="qb-xform-bar" id="qbXformBar">
+            <span id="qbXformName" style="color:#f9a8d4;font-size:12px;font-weight:900;margin-right:4px"></span>
+            <button type="button" onclick="qbTransformSelected('scale',0.15)">🔍 放大</button>
+            <button type="button" onclick="qbTransformSelected('scale',-0.15)">🔎 缩小</button>
+            <button type="button" onclick="qbTransformSelected('rot',-15)">↺ 左转</button>
+            <button type="button" onclick="qbTransformSelected('rot',15)">↻ 右转</button>
+            <button type="button" onclick="qbTransformSelected('flip',1)">⇄ 翻转</button>
+            <button type="button" style="background:#ef4444" onclick="qbPeelSelected()">✕ 撕下</button>
+          </div>
           <div id="qbSlotsLayer"></div>
           <div id="qbPlacedLayer"></div>
           <div class="qb-story-banner">
@@ -420,9 +453,41 @@ function qbRenderPage() {
   document.getElementById('qbProgressBadge').textContent = `已贴 ${placedCount} / ${(p.stickers || []).length}`;
 
   const pageEl = document.getElementById('qbPage');
-  pageEl.style.background = p.bg || 'linear-gradient(135deg,#fce7f3,#e0e7ff)';
-  document.getElementById('qbSceneIcon').textContent = p.scene_emoji || '✨';
+  const SCENE_BG_MAP = {
+    princess_dressup: "url('/static/quiet_book/scene_princess.webp')",
+    sweet_bakery: "url('/static/quiet_book/scene_bakery.webp')",
+    space_adventure: "url('/static/quiet_book/scene_adventure.webp')",
+    dino_park: "url('/static/quiet_book/scene_adventure.webp')",
+    pet_house: "url('/static/quiet_book/scene_princess.webp')"
+  };
+  const imgBg = SCENE_BG_MAP[b.id];
+  pageEl.style.background = imgBg ? `${imgBg}, ${p.bg || '#fdf2f8'}` : (p.bg || 'linear-gradient(135deg,#fce7f3,#e0e7ff)');
+  document.getElementById('qbSceneIcon').textContent = imgBg ? '' : (p.scene_emoji || '✨');
   document.getElementById('qbStoryText').textContent = p.story || '';
+  // 右侧实体安静书彩色侧边标签
+  const tabCols = ['#ec4899','#f59e0b','#3b82f6','#10b981','#8b5cf6'];
+  const stEl = document.getElementById('qbSideTabs');
+  if (stEl) {
+    stEl.innerHTML = qbBooks.slice(0, 5).map((bk, idx) =>
+      `<button type="button" class="qb-side-tab ${idx === qbCurBookIdx ? 'active' : ''}" style="background:${tabCols[idx % tabCols.length]}" onclick="qbSelectBook(${idx})">${bk.cover_emoji || '📚'} ${bk.title.slice(0, 3)}</button>`
+    ).join('');
+  }
+  // 3D 机关门内容按主题定制
+  const flapEl = document.getElementById('qbFlap');
+  if (flapEl) {
+    flapEl.classList.remove('opened');
+    const flapCfg = {
+      princess_dressup: ['🚪','打开魔法衣柜','💎','隐藏皇冠宝石'],
+      sweet_bakery: ['🧁','打开草莓烤箱','🍰','刚出炉小蛋糕'],
+      space_adventure: ['🚀','打开太空舱门','🛸','外星彩蛋飞船'],
+      dino_park: ['🥚','敲开恐龙蛋','🦖','迷你霸王龙'],
+      pet_house: ['🎁','打开萌宠盲盒','🦴','黄金大骨头']
+    }[b.id] || ['🎁','点开3D机关','🌟','发现隐藏惊喜'];
+    document.getElementById('qbFlapDoorIcon').textContent = flapCfg[0];
+    document.getElementById('qbFlapDoorTxt').textContent = flapCfg[1];
+    document.getElementById('qbFlapPrize').textContent = flapCfg[2];
+    document.getElementById('qbFlapPrizeTxt').textContent = flapCfg[3];
+  }
 
   // 渲染魔术贴虚线槽位
   document.getElementById('qbSlotsLayer').innerHTML = (p.stickers || []).map(s => {
@@ -433,22 +498,28 @@ function qbRenderPage() {
     </div>`;
   }).join('');
 
-  // 渲染已贴上的 3D 贴纸（支持拖动 + 点击撕下/发音）
+  // 渲染已贴上的 3D 贴纸（支持拖动 + 缩放/旋转/翻转 + 点击发音）
   const placedLayer = document.getElementById('qbPlacedLayer');
   placedLayer.innerHTML = '';
+  let hasSel = false;
   (p.stickers || []).forEach(s => {
     const pos = st[s.id];
     if (!pos) return;
+    const sc = Number(pos.scale || 1), rt = Number(pos.rot || 0), fl = Number(pos.flip || 1);
+    const isSel = (window._qbSelectedSid === s.id);
+    if (isSel) hasSel = true;
     const node = document.createElement('div');
-    node.className = 'qb-placed';
+    node.className = 'qb-placed' + (isSel ? ' selected' : '');
     node.style.left = pos.x + '%';
     node.style.top = pos.y + '%';
-    node.title = '拖动自由摆放，双击撕下放回托盘';
+    node.style.transform = `translate(-50%,-50%) scale(${sc}) rotate(${rt}deg) scaleX(${fl})`;
+    node.title = '拖动自由摆放，点击弹出放大/旋转工具条，双击撕下';
     node.innerHTML = `<div class="em">${s.emoji}</div><div class="zh">${s.zh}</div><div class="en">${s.en || ''}</div>`;
     let moved = false;
     const onDown = (ev) => {
       ev.preventDefault();
       moved = false;
+      window._qbSelectedSid = s.id;
       const rect = pageEl.getBoundingClientRect();
       const move = (mv) => {
         const pt = mv.touches ? mv.touches[0] : mv;
@@ -456,16 +527,15 @@ function qbRenderPage() {
         const ny = Math.max(12, Math.min(82, ((pt.clientY - rect.top) / rect.height) * 100));
         moved = true;
         node.style.left = nx + '%'; node.style.top = ny + '%';
-        st[s.id] = { x: Math.round(nx), y: Math.round(ny) };
+        st[s.id] = Object.assign({}, pos, { x: Math.round(nx), y: Math.round(ny) });
       };
       const up = () => {
         window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up);
         window.removeEventListener('touchmove', move); window.removeEventListener('touchend', up);
         if (moved) { qbSfx('stick'); qbPersistState(); }
         else {
-          node.classList.add('wiggle');
-          setTimeout(() => node.classList.remove('wiggle'), 550);
           qbSpeakBilingual(s.en, s.zh);
+          qbRenderPage();
         }
       };
       window.addEventListener('mousemove', move); window.addEventListener('mouseup', up);
@@ -476,6 +546,16 @@ function qbRenderPage() {
     node.addEventListener('dblclick', () => qbToggleSticker(s.id));
     placedLayer.appendChild(node);
   });
+  const xbar = document.getElementById('qbXformBar');
+  if (xbar) {
+    if (hasSel) {
+      const sObj = (p.stickers || []).find(x => x.id === window._qbSelectedSid);
+      document.getElementById('qbXformName').textContent = sObj ? sObj.zh : '';
+      xbar.style.display = 'flex';
+    } else {
+      xbar.style.display = 'none';
+    }
+  }
 
   // 渲染右侧托盘
   document.getElementById('qbTrayGrid').innerHTML = (p.stickers || []).map(s => {
@@ -544,6 +624,72 @@ function qbToggleFull() {
   const btn = document.getElementById('qbFullBtn');
   const on = sh.classList.toggle('is-full');
   btn.textContent = on ? '✕ 退出全屏' : '⛶ 全屏玩';
+}
+
+function qbToggleFlap() {
+  const f = document.getElementById('qbFlap');
+  if (!f) return;
+  const opened = f.classList.toggle('opened');
+  qbSfx(opened ? 'win' : 'peel');
+  if (opened) qbFireworks();
+}
+
+function qbToggleNight() {
+  const pg = document.getElementById('qbPage');
+  if (!pg) return;
+  const night = pg.classList.toggle('night-mode');
+  document.getElementById('qbLampBtn').textContent = night ? '🌙 夜灯模式' : '💡 白天 / 夜灯';
+  qbSfx('flip');
+}
+
+function qbTransformSelected(prop, delta) {
+  const sid = window._qbSelectedSid;
+  if (!sid) return;
+  const st = qbGetPageState();
+  if (!st[sid]) return;
+  if (prop === 'scale') st[sid].scale = Math.max(0.6, Math.min(1.8, Number((Number(st[sid].scale || 1) + delta).toFixed(2))));
+  else if (prop === 'rot') st[sid].rot = (Number(st[sid].rot || 0) + delta) % 360;
+  else if (prop === 'flip') st[sid].flip = (Number(st[sid].flip || 1) * -1);
+  qbSfx('stick');
+  qbPersistState();
+  qbRenderPage();
+}
+
+function qbPeelSelected() {
+  const sid = window._qbSelectedSid;
+  if (!sid) return;
+  window._qbSelectedSid = null;
+  qbToggleSticker(sid);
+}
+
+function qbSavePhoto() {
+  const b = qbCurBook(), p = qbCurPage(), st = qbGetPageState();
+  const c = document.createElement('canvas');
+  c.width = 1200; c.height = 750;
+  const ctx = c.getContext('2d');
+  const grad = ctx.createLinearGradient(0, 0, 1200, 750);
+  grad.addColorStop(0, '#fdf2f8'); grad.addColorStop(1, '#e0e7ff');
+  ctx.fillStyle = grad; ctx.fillRect(0, 0, 1200, 750);
+  ctx.fillStyle = '#0f172a'; ctx.font = 'bold 34px "Microsoft YaHei",sans-serif';
+  ctx.fillText(`${b.cover_emoji || '📚'} ${b.title} · ${p.title}`, 40, 62);
+  (p.stickers || []).forEach(s => {
+    const pos = st[s.id]; if (!pos) return;
+    ctx.save();
+    ctx.translate((pos.x / 100) * 1200, (pos.y / 100) * 750);
+    ctx.rotate((Number(pos.rot || 0) * Math.PI) / 180);
+    ctx.scale(Number(pos.scale || 1) * Number(pos.flip || 1), Number(pos.scale || 1));
+    ctx.font = '74px "Segoe UI Emoji","Apple Color Emoji",sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(s.emoji, 0, 0);
+    ctx.restore();
+  });
+  ctx.fillStyle = '#64748b'; ctx.font = 'bold 20px "Microsoft YaHei",sans-serif';
+  ctx.fillText('知序 AI · 3D 互动立体安静书作品留念', 40, 718);
+  const a = document.createElement('a');
+  a.download = `${b.title}_安静书作品.png`;
+  a.href = c.toDataURL('image/png');
+  a.click();
+  qbSfx('win');
 }
 
 async function qbGenerateCustom() {
