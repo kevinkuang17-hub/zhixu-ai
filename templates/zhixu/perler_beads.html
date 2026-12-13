@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}🧩 3D 立体拼豆工坊 8.0 · 48色全色盘 & 128套全年龄模板 · {{ brand }}{% endblock %}
+{% block title %}🧩 3D 立体拼豆工坊 9.0 · 312色全谱色盘 & 210套全龄模板 · {{ brand }}{% endblock %}
 {% block page_title %}🧩 3D 立体拼豆工坊{% endblock %}
 {% block content %}
 <style>
@@ -34,8 +34,8 @@
 .pb-board.ironed .pb-cell.filled::after{inset:42%;opacity:.32}
 .pb-iron-anim{position:absolute;top:24%;left:-140px;font-size:88px;z-index:20;pointer-events:none;transition:left 1.45s ease-in-out;filter:drop-shadow(0 16px 20px rgba(0,0,0,.28))}
 .pb-iron-anim.run{left:108%}
-.pb-swatch-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:10px}
-.pb-swatch{height:30px;border-radius:9px;border:2px solid #fff;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.14);transition:transform .14s;display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:900;text-shadow:0 1px 2px rgba(0,0,0,.45);color:#fff}
+.pb-swatch-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin-top:8px;max-height:230px;overflow-y:auto;padding:3px}
+.pb-swatch{height:28px;border-radius:8px;border:2px solid #fff;cursor:pointer;box-shadow:0 2px 5px rgba(0,0,0,.14);transition:transform .14s;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:900;text-shadow:0 1px 2px rgba(0,0,0,.45);color:#fff}
 .pb-swatch.light-txt{color:#1e293b;text-shadow:none}
 .pb-swatch.active{transform:scale(1.12);box-shadow:0 0 0 3px #1e293b}
 .pb-tpl-scroll{max-height:420px;overflow-y:auto;padding-right:4px}
@@ -54,8 +54,8 @@
     <div class="d-flex align-items-center gap-3">
       <div style="width:46px;height:46px;border-radius:16px;background:linear-gradient(135deg,#f59e0b,#ec4899);color:#fff;font-size:24px;display:flex;align-items:center;justify-content:center">🧩</div>
       <div>
-        <div style="font-size:18px;font-weight:900;color:#1e293b">3D 立体拼豆工坊 <span class="badge rounded-pill bg-warning-subtle text-dark" style="font-size:10.5px">8.0 旗舰 · 48色 · 128套全龄</span></div>
-        <div style="font-size:12px;color:#64748b">MARD级 48 色编号色盘 · 128 套幼儿/小学/青少年/成人潮玩模板 · 编号填色 · 照片转图纸</div>
+        <div style="font-size:18px;font-weight:900;color:#1e293b">3D 立体拼豆工坊 <span class="badge rounded-pill bg-warning-subtle text-dark" style="font-size:10.5px">9.0 大师版 · 312色 · 210套全龄</span></div>
+        <div style="font-size:12px;color:#64748b">行业顶配 312 色全谱原色盘 · 210 套幼儿/小学/青少年/成人潮玩模板 · 编号填色 · 照片312色还原</div>
       </div>
     </div>
     <div class="d-flex gap-2 flex-wrap align-items-center">
@@ -78,8 +78,8 @@
   <div class="pb-grid-layout">
     <div class="pb-card">
       <div class="d-flex justify-content-between align-items-center">
-        <strong style="font-size:14.5px">🎨 128 套全年龄像素模板</strong>
-        <span class="badge bg-primary-subtle text-primary rounded-pill" id="pbTplCount">128套</span>
+        <strong style="font-size:14.5px">🎨 210 套全年龄像素模板</strong>
+        <span class="badge bg-primary-subtle text-primary rounded-pill" id="pbTplCount">210套</span>
       </div>
       <div class="pb-cat-bar" id="pbAgeBar">
         <button type="button" class="pb-cat-btn active" onclick="pbFilterAge('all',this)">全年龄</button>
@@ -141,8 +141,19 @@
     </div>
 
     <div class="pb-card">
-      <strong style="font-size:14.5px">🌈 48 色全谱编号拼豆色盘（1–48）</strong>
-      <div class="small text-muted mt-1">对标专业 48 色原色盘！在「🎯 编号填色」下选色自动脉冲高亮！</div>
+      <div class="d-flex justify-content-between align-items-center">
+        <strong style="font-size:14px">🌈 312 色专业原色盘</strong>
+        <span class="badge bg-dark rounded-pill" id="pbCurColTag">#10</span>
+      </div>
+      <div class="pb-cat-bar" id="pbColFamBar">
+        <button type="button" class="pb-cat-btn active" onclick="pbRenderSwatches('top48',this)">🔥常用48</button>
+        <button type="button" class="pb-cat-btn" onclick="pbRenderSwatches('red',this)">🔴红粉</button>
+        <button type="button" class="pb-cat-btn" onclick="pbRenderSwatches('yel',this)">🟡橙黄</button>
+        <button type="button" class="pb-cat-btn" onclick="pbRenderSwatches('grn',this)">🟢绿青</button>
+        <button type="button" class="pb-cat-btn" onclick="pbRenderSwatches('blu',this)">🔵蓝紫</button>
+        <button type="button" class="pb-cat-btn" onclick="pbRenderSwatches('neu',this)">🤎肤灰</button>
+        <button type="button" class="pb-cat-btn" onclick="pbRenderSwatches('all',this)">🌈全312</button>
+      </div>
       <div class="pb-swatch-grid" id="pbSwatches"></div>
       <div class="mt-3 p-3 rounded-4" style="background:linear-gradient(135deg,#fdf4ff,#eff6ff);border:1.5px solid #e9d5ff">
         <strong style="font-size:12.5px;color:#581c87">✨ AI 一键大师换色（保留轮廓）</strong>
@@ -161,13 +172,10 @@
   </div>
 </div>
 
-<script src="/static/quiet_book/perler_templates.js?v=8"></script>
+<script src="/static/quiet_book/perler_templates.js?v=9"></script>
 <script src="{{ url_for('static', filename='zhixu_creative_kit.js') }}?v={{ BUILD_STAMP }}"></script>
 <script>
-const PB_COLORS = Array.isArray(window.PB_COLORS_48) && window.PB_COLORS_48.length ? window.PB_COLORS_48 : [
-  '#1e293b','#ffffff','#ef4444','#f97316','#facc15','#22c55e','#06b6d4','#3b82f6',
-  '#8b5cf6','#ec4899','#fbcfe8','#fde68a','#b45309','#d97706','#94a3b8','#10b981'
-];
+const PB_COLORS = Array.isArray(window.PB_COLORS_312) && window.PB_COLORS_312.length ? window.PB_COLORS_312 : (window.PB_COLORS_48 || []);
 const PB_CHAR_MAP = window.PB_CHAR_MAP || '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKL';
 const PB_TPLS = Array.isArray(window.PB_TPLS_EXT) && window.PB_TPLS_EXT.length ? window.PB_TPLS_EXT : [];
 
@@ -317,6 +325,8 @@ function pbSelectColor(col) {
   document.getElementById('pbEraserBtn').className = 'btn btn-sm btn-outline-dark rounded-pill px-3 fw-bold';
   document.getElementById('pbDropperBtn').className = 'btn btn-sm btn-outline-info rounded-pill px-3 fw-bold';
   document.querySelectorAll('.pb-swatch').forEach(x => x.classList.toggle('active', x.dataset.col === col));
+  const tag = document.getElementById('pbCurColTag');
+  if (tag) { tag.textContent = '#' + pbColorNum(col) + ' ' + col; tag.style.background = col; }
   pbPlaySfx('place');
   if (pbPlayMode === 'number') pbRenderBoard();
 }
@@ -544,11 +554,36 @@ function pbRenderTplList() {
     .join('');
 }
 
-document.getElementById('pbSwatches').innerHTML = PB_COLORS.map((col, i) => {
-  const r = parseInt(col.slice(1,3),16), g = parseInt(col.slice(3,5),16), b = parseInt(col.slice(5,7),16);
-  const light = (r * 0.299 + g * 0.587 + b * 0.114) > 178;
-  return `<div class="pb-swatch ${col === pbCurColor ? 'active' : ''} ${light ? 'light-txt' : ''}" data-col="${col}" style="background:${col}" onclick="pbSelectColor('${col}')">${i + 1}</div>`;
-}).join('');
+function pbColorHueSat(hex) {
+  const r = parseInt(hex.slice(1,3),16)/255, g = parseInt(hex.slice(3,5),16)/255, b = parseInt(hex.slice(5,7),16)/255;
+  const mx = Math.max(r,g,b), mn = Math.min(r,g,b), d = mx - mn;
+  const s = mx === 0 ? 0 : d / mx;
+  let h = 0;
+  if (d > 0) {
+    if (mx === r) h = ((g - b) / d + (g < b ? 6 : 0)) * 60;
+    else if (mx === g) h = ((b - r) / d + 2) * 60;
+    else h = ((r - g) / d + 4) * 60;
+  }
+  return { h, s, lum: r * 0.299 + g * 0.587 + b * 0.114 };
+}
+function pbRenderSwatches(fam, btn) {
+  if (btn) { document.querySelectorAll('#pbColFamBar .pb-cat-btn').forEach(x => x.classList.remove('active')); btn.classList.add('active'); }
+  const items = PB_COLORS.map((col, i) => ({ col, i, hs: pbColorHueSat(col) })).filter(({ i, hs }) => {
+    if (fam === 'top48') return i < 48;
+    if (fam === 'all') return true;
+    if (fam === 'neu') return hs.s < 0.24 || (hs.h >= 15 && hs.h <= 45 && hs.lum < 0.55);
+    if (fam === 'red') return hs.s >= 0.22 && (hs.h < 18 || hs.h >= 310);
+    if (fam === 'yel') return hs.s >= 0.22 && hs.h >= 18 && hs.h < 72;
+    if (fam === 'grn') return hs.s >= 0.22 && hs.h >= 72 && hs.h < 185;
+    if (fam === 'blu') return hs.s >= 0.22 && hs.h >= 185 && hs.h < 310;
+    return true;
+  });
+  document.getElementById('pbSwatches').innerHTML = items.map(({ col, i, hs }) => {
+    const light = hs.lum > 0.70;
+    return `<div class="pb-swatch ${col === pbCurColor ? 'active' : ''} ${light ? 'light-txt' : ''}" data-col="${col}" title="#${i + 1} ${col}" style="background:${col}" onclick="pbSelectColor('${col}')">${i + 1}</div>`;
+  }).join('');
+}
+pbRenderSwatches('top48');
 pbRenderTplList();
 pbInitBoardDom();
 pbGrid = pbParseTpl(0); pbGhostGrid = pbParseTpl(0); pbRenderBoard();
