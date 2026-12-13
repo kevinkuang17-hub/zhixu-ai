@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}3D 互动立体安静书馆 · 50套全学段精装版 · {{ brand }}{% endblock %}
+{% block title %}3D 互动立体安静书馆 · 18套王牌精装 · 每本45枚贴纸 · {{ brand }}{% endblock %}
 {% block page_title %}📚 3D 互动立体安静书馆{% endblock %}
 {% block content %}
 <style>
@@ -101,7 +101,14 @@
 .qb-studio-desk.desk-cloud{background-color:#eef7ff;background-image:radial-gradient(#93c5fd 1.2px, transparent 1.2px),linear-gradient(135deg,#e0f2fe 0%,#f0f9ff 55%,#fdf4ff 100%)}
 .qb-studio-desk.desk-matcha{background-color:#f2fbf5;background-image:radial-gradient(#86efac 1.2px, transparent 1.2px),linear-gradient(135deg,#ecfdf5 0%,#fefce8 55%,#fff7ed 100%)}
 .qb-studio-desk.desk-star{background-color:#1e1b4b;background-image:radial-gradient(rgba(253,230,138,.35) 1.2px, transparent 1.2px),linear-gradient(145deg,#1e1b4b 0%,#312e81 52%,#4c1d95 100%);border-color:rgba(255,255,255,.22)}
-.qb-studio-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:rgba(255,255,255,.94);backdrop-filter:blur(14px);border:1.5px solid #fff;border-radius:22px;padding:9px 16px;margin-bottom:16px;box-shadow:0 10px 26px rgba(236,72,153,.09)}
+.qb-studio-bar{position:relative;z-index:40;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:rgba(255,255,255,.94);backdrop-filter:blur(14px);border:1.5px solid #fff;border-radius:22px;padding:9px 16px;margin-bottom:16px;box-shadow:0 10px 26px rgba(236,72,153,.09)}
+.qb-more-wrap{position:relative;display:inline-block}
+.qb-more-pop{position:absolute;right:0;top:calc(100% + 10px);z-index:60;width:300px;background:rgba(255,255,255,.98);backdrop-filter:blur(16px);border:1.5px solid #f3e4ec;border-radius:22px;padding:14px;box-shadow:0 22px 48px rgba(45,36,56,.18);display:none}
+.qb-more-pop.show{display:block;animation:qbJellyPop .2s ease}
+.qb-more-sec{font-size:11px;font-weight:900;color:#9d8ea8;letter-spacing:.3px;margin:8px 0 6px}
+.qb-more-sec:first-child{margin-top:0}
+.qb-more-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.qb-more-grid .qb-btn-soft{justify-content:center;padding:7px 8px;font-size:12px;border-radius:14px}
 .qb-mode-seg{display:inline-flex;background:#fdf2f8;padding:4px;border-radius:999px;gap:3px;border:1px solid #fbcfe8}
 .qb-mode-chip{border:0;background:transparent;color:#7c6f89;border-radius:999px;padding:5px 13px;font-size:12px;font-weight:800;cursor:pointer;transition:all .16s}
 .qb-mode-chip.active{background:linear-gradient(135deg,#ec4899,#8b5cf6);color:#fff;box-shadow:0 4px 12px rgba(236,72,153,.28)}
@@ -227,8 +234,8 @@
     <div class="qb-logo-wrap">
       <div class="qb-logo-mark">📚</div>
       <div>
-        <div class="qb-logo-title">3D 互动立体安静书馆 <span class="qb-ed-tag">50套精装 · 国际旗舰 9.0</span></div>
-        <div class="qb-logo-sub">1200+专属贴纸 · 4种玩法(含双语听音寻物) · 魔法星光画笔 · 物理机关 · 图鉴护照 · 整本 1:1 实体打印</div>
+        <div class="qb-logo-title">3D 互动立体安静书馆 <span class="qb-ed-tag">18套王牌精装 · 极简旗舰 10.0</span></div>
+        <div class="qb-logo-sub">每页 15 枚双语模切贴纸（每本 45 枚 · 全馆 810 枚 + 48 枚百宝箱）· 物理机关 · 图鉴护照 · 整本 1:1 实体打印</div>
       </div>
     </div>
     <div class="qb-header-actions">
@@ -281,21 +288,21 @@
     </div>
     <div class="qb-featured-row" id="qbFeaturedRow"></div>
 
-    <!-- 全部 50 套馆藏筛选与书城 -->
+    <!-- 全部 18 套王牌馆藏筛选与书城 -->
     <div class="qb-sec-head" style="margin-top:4px">
-      <div class="qb-sec-title">🏛 全部馆藏精装书架 <span id="qbMatchCount" style="font-size:13px;font-weight:700;color:#78716c">(50 套)</span></div>
-      <div class="qb-sec-sub">支持按 6 大主题馆 + 幼儿园至六年级精准筛选</div>
+      <div class="qb-sec-title">🏛 18 套王牌精装书架 <span id="qbMatchCount" style="font-size:13px;font-weight:700;color:#78716c">(18 套)</span></div>
+      <div class="qb-sec-sub">精选 18 套高人气大厂画风 · 每本 45 枚专属贴纸 · 幼儿园至六年级精准筛选</div>
     </div>
 
     <div class="qb-filter-card">
       <div class="qb-filter-row" id="qbCatBar">
-        <button type="button" class="qb-cat-pill active" onclick="qbFilterCat('all',this)">🌈 全部精装 (50)</button>
-        <button type="button" class="qb-cat-pill" onclick="qbFilterCat('animals',this)">🦫 萌宠动物馆 (10)</button>
-        <button type="button" class="qb-cat-pill" onclick="qbFilterCat('dress',this)">👑 换装与咕卡馆 (6)</button>
-        <button type="button" class="qb-cat-pill" onclick="qbFilterCat('shop',this)">🧁 美食与职业馆 (9)</button>
-        <button type="button" class="qb-cat-pill" onclick="qbFilterCat('assembly',this)">🧩 机械与古建馆 (9)</button>
-        <button type="button" class="qb-cat-pill" onclick="qbFilterCat('adventure',this)">🔭 科学与编程馆 (9)</button>
-        <button type="button" class="qb-cat-pill" onclick="qbFilterCat('cozy',this)">🏮 诗词运动节日馆 (7)</button>
+        <button type="button" class="qb-cat-pill active" onclick="qbFilterCat('all',this)">🌈 全部王牌 (18)</button>
+        <button type="button" class="qb-cat-pill" onclick="qbFilterCat('animals',this)">🦫 萌宠动物馆 (4)</button>
+        <button type="button" class="qb-cat-pill" onclick="qbFilterCat('dress',this)">👑 换装与咕卡馆 (3)</button>
+        <button type="button" class="qb-cat-pill" onclick="qbFilterCat('shop',this)">🧁 美食与校园馆 (3)</button>
+        <button type="button" class="qb-cat-pill" onclick="qbFilterCat('assembly',this)">🧩 机械与古建馆 (4)</button>
+        <button type="button" class="qb-cat-pill" onclick="qbFilterCat('adventure',this)">🔭 科学与航天馆 (2)</button>
+        <button type="button" class="qb-cat-pill" onclick="qbFilterCat('cozy',this)">🏮 诗词与节日馆 (2)</button>
       </div>
       <div class="qb-filter-row" id="qbAgeBar" style="justify-content:space-between">
         <div class="d-flex align-items-center gap-2 flex-wrap">
@@ -321,36 +328,50 @@
       <div class="qb-studio-bar">
         <div class="d-flex align-items-center gap-2 flex-wrap">
           <button type="button" class="qb-btn-gold" style="padding:6px 14px" onclick="qbBackToLobby()">← 返回书馆</button>
-          <strong id="qbBookTitle" style="font-size:15px;color:#2d2438"></strong>
+          <strong id="qbBookTitle" style="font-size:15.5px;color:#2d2438"></strong>
           <span id="qbPageBadge" class="badge rounded-pill px-3" style="background:#fdf2f8;color:#be185d;border:1px solid #fbcfe8">第 1 / 3 页</span>
-          <span id="qbProgressBadge" class="badge bg-success-subtle text-success rounded-pill px-3">已拼 0 / 8</span>
-          <span class="qb-desk-swatches" title="切换书桌皮肤">
-            <span style="font-size:10.5px;font-weight:800;color:#7c6f89">桌垫</span>
-            <span class="qb-swatch" style="background:linear-gradient(135deg,#fbcfe8,#fdf2f8)" onclick="qbSetDeskTheme('')" title="🌸 樱花奶油桌"></span>
-            <span class="qb-swatch" style="background:linear-gradient(135deg,#93c5fd,#e0f2fe)" onclick="qbSetDeskTheme('desk-cloud')" title="☁️ 晴空云朵桌"></span>
-            <span class="qb-swatch" style="background:linear-gradient(135deg,#86efac,#fefce8)" onclick="qbSetDeskTheme('desk-matcha')" title="🍵 抹茶卡皮巴拉桌"></span>
-            <span class="qb-swatch" style="background:linear-gradient(135deg,#312e81,#6d28d9)" onclick="qbSetDeskTheme('desk-star')" title="🌌 梦幻星夜桌"></span>
-          </span>
+          <span id="qbProgressBadge" class="badge bg-success-subtle text-success rounded-pill px-3">已拼 0 / 15</span>
         </div>
 
         <div class="qb-mode-seg">
-          <button type="button" class="qb-mode-chip active" data-mode="magnet" onclick="qbSetPlayMode('magnet',this)">🧲 磁力对位</button>
-          <button type="button" class="qb-mode-chip" data-mode="step" onclick="qbSetPlayMode('step',this)">🧩 分块拼装</button>
+          <button type="button" class="qb-mode-chip active" data-mode="magnet" onclick="qbSetPlayMode('magnet',this)">🧲 磁吸拼贴</button>
           <button type="button" class="qb-mode-chip" data-mode="listen" onclick="qbSetPlayMode('listen',this)">🎧 听音寻物</button>
-          <button type="button" class="qb-mode-chip" data-mode="free" onclick="qbSetPlayMode('free',this)">🎨 自由DIY</button>
         </div>
 
-        <div class="d-flex gap-2 flex-wrap">
-          <button type="button" class="qb-btn-soft" style="padding:5px 11px" id="qbDrawBtn" onclick="qbToggleDrawMode()">🖌️ 星光画笔</button>
-          <button type="button" class="qb-btn-soft" style="padding:5px 11px" id="qbRecBtn" onclick="qbToggleRecord()">🎙️ 配音</button>
-          <button type="button" class="qb-btn-soft" style="padding:5px 11px" onclick="qbPlayTheater()">▶ 演剧场</button>
-          <button type="button" class="qb-btn-soft" style="padding:5px 11px" onclick="qbReplayCreation()">🎞 回放</button>
-          <button type="button" class="qb-btn-soft" style="padding:5px 11px" id="qbBgmBtn" onclick="qbToggleAmbientBgm()">🎵 氛围音</button>
-          <button type="button" class="qb-btn-soft" style="padding:5px 11px" id="qbLampBtn" onclick="qbToggleNight()">💡 夜灯</button>
-          <button type="button" class="qb-btn-soft" style="padding:5px 11px" onclick="qbPublishToGallery()">📌 发画廊</button>
-          <button type="button" class="qb-btn-soft" style="padding:5px 11px" onclick="qbSavePhoto()">📸 拍照</button>
-          <button type="button" class="qb-btn-gold" style="padding:5px 13px;background:linear-gradient(135deg,#d97706,#b45309)" onclick="qbOpenPrintKit()">🖨 1:1打印</button>
-          <button type="button" class="qb-btn-soft" style="padding:5px 11px" id="qbFullBtn" onclick="qbToggleFull()">⛶ 全屏</button>
+        <div class="d-flex align-items-center gap-2">
+          <button type="button" class="qb-btn-gold" style="padding:6px 15px;background:linear-gradient(135deg,#d97706,#b45309)" onclick="qbOpenPrintKit()">🖨 1:1打印</button>
+          <div class="qb-more-wrap">
+            <button type="button" class="qb-btn-soft" id="qbMoreBtn" style="padding:6px 14px" onclick="qbToggleMoreMenu(event)">⋯ 更多工具</button>
+            <div class="qb-more-pop" id="qbMoreMenu" onclick="event.stopPropagation()">
+              <div class="qb-more-sec">✨ 创意玩法与画笔</div>
+              <div class="qb-more-grid">
+                <button type="button" class="qb-btn-soft" id="qbDrawBtn" onclick="qbToggleDrawMode();qbCloseMoreMenu()">🖌️ 星光画笔</button>
+                <button type="button" class="qb-btn-soft" id="qbRecBtn" onclick="qbToggleRecord()">🎙️ 配音</button>
+                <button type="button" class="qb-btn-soft" onclick="qbPlayTheater();qbCloseMoreMenu()">▶ 演剧场</button>
+                <button type="button" class="qb-btn-soft" onclick="qbReplayCreation();qbCloseMoreMenu()">🎞 回放</button>
+                <button type="button" class="qb-btn-soft" onclick="qbSetPlayMode('step',null);qbCloseMoreMenu()">🧩 顺序拼装</button>
+                <button type="button" class="qb-btn-soft" onclick="qbSetPlayMode('free',null);qbCloseMoreMenu()">🎨 自由DIY</button>
+              </div>
+              <div class="qb-more-sec">🎵 氛围、分享与大屏</div>
+              <div class="qb-more-grid">
+                <button type="button" class="qb-btn-soft" id="qbBgmBtn" onclick="qbToggleAmbientBgm()">🎵 氛围音</button>
+                <button type="button" class="qb-btn-soft" id="qbLampBtn" onclick="qbToggleNight()">💡 夜灯</button>
+                <button type="button" class="qb-btn-soft" onclick="qbSavePhoto();qbCloseMoreMenu()">📸 拍照</button>
+                <button type="button" class="qb-btn-soft" onclick="qbPublishToGallery();qbCloseMoreMenu()">📌 发画廊</button>
+                <button type="button" class="qb-btn-soft" id="qbFullBtn" style="grid-column:1/-1" onclick="qbToggleFull();qbCloseMoreMenu()">⛶ 切换沉浸全屏</button>
+              </div>
+              <div class="qb-more-sec">🎨 切换书桌皮肤</div>
+              <div class="d-flex align-items-center justify-content-between px-2 py-1" style="background:#faf5ff;border-radius:14px;border:1px solid #e9d5ff">
+                <span style="font-size:11.5px;font-weight:800;color:#7c6f89">4款梦幻桌垫</span>
+                <div class="d-flex gap-2">
+                  <span class="qb-swatch" style="background:linear-gradient(135deg,#fbcfe8,#fdf2f8)" onclick="qbSetDeskTheme('')" title="🌸 樱花奶油桌"></span>
+                  <span class="qb-swatch" style="background:linear-gradient(135deg,#93c5fd,#e0f2fe)" onclick="qbSetDeskTheme('desk-cloud')" title="☁️ 晴空云朵桌"></span>
+                  <span class="qb-swatch" style="background:linear-gradient(135deg,#86efac,#fefce8)" onclick="qbSetDeskTheme('desk-matcha')" title="🍵 抹茶卡皮巴拉桌"></span>
+                  <span class="qb-swatch" style="background:linear-gradient(135deg,#312e81,#6d28d9)" onclick="qbSetDeskTheme('desk-star')" title="🌌 梦幻星夜桌"></span>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -487,7 +508,7 @@
       <h4 style="margin:0;font-weight:900;color:#2d2438">📖 我的 3D 安静书贴纸收集图鉴</h4>
       <button type="button" class="qb-btn-soft" onclick="document.getElementById('qbAlbumModal').classList.remove('show')">关闭</button>
     </div>
-    <div class="small text-muted mt-1" id="qbAlbumSub">每贴上一枚新贴纸即可点亮图鉴，快来集齐 1,200 枚全馆贴纸吧！</div>
+    <div class="small text-muted mt-1" id="qbAlbumSub">每贴上一枚新贴纸即可点亮图鉴，快来集齐全馆 810 枚双语模切贴纸吧！</div>
     <div class="qb-album-grid" id="qbAlbumGrid"></div>
   </div>
 </div>
@@ -495,7 +516,7 @@
 <!-- 联动奖励浮空 Toast -->
 <div class="qb-toast" id="qbToast"></div>
 
-<script src="/static/quiet_book/books_catalog.js?v=7"></script>
+<script src="/static/quiet_book/books_catalog.js?v=10"></script>
 <script>
 const QB_PRESETS = Array.isArray(window.QB_PRESETS) ? window.QB_PRESETS : [];
 const QB_TOYBOX = {
@@ -918,7 +939,7 @@ function qbBookProgress(b) {
 }
 
 function qbRenderFeatured() {
-  const topIds = ['capybara_onsen','cream_cat_cafe','fox_detective_forest','grade5_guka_journal','forbidden_city_build','ai_coding_city_g6','bunny_carrot_farm','dunhuang_feitian'];
+  const topIds = ['capybara_onsen','cream_cat_cafe','fox_detective_forest','grade5_guka_journal','forbidden_city_build','space_adventure','bunny_carrot_farm','hanfu_fairy'];
   const row = document.getElementById('qbFeaturedRow');
   const picks = topIds.map(id => qbBooks.findIndex(b => b.id === id)).filter(i => i >= 0);
   row.innerHTML = picks.map(i => {
@@ -1501,6 +1522,17 @@ async function qbGenerateCustom() {
   } catch (_) { msg.className = 'small fw-bold mt-1 text-danger'; msg.textContent = '网络异常，请重试'; }
   finally { btn.disabled = false; btn.textContent = '✨ 生成'; }
 }
+
+function qbToggleMoreMenu(e) {
+  if (e) e.stopPropagation();
+  const m = document.getElementById('qbMoreMenu');
+  if (m) m.classList.toggle('show');
+}
+function qbCloseMoreMenu() {
+  const m = document.getElementById('qbMoreMenu');
+  if (m) m.classList.remove('show');
+}
+document.addEventListener('click', () => qbCloseMoreMenu());
 
 (async function initQuietBooks() {
   qbLoadStats();
