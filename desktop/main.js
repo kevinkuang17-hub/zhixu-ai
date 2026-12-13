@@ -502,7 +502,7 @@ function setLockGuardianState(active) {
         const exe = process.execPath.replace(/'/g, "''");
         const stateFile = fp.replace(/'/g, "''");
         const ps = [
-          'Add-Type -TypeDefinition \'using System; using System.Runtime.InteropServices; public class ZxG { [DllImport("user32.dll")] public static extern IntPtr FindWindow(string c, string n); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd); [DllImport("user32.dll")] public static extern bool EnableWindow(IntPtr h, bool en); }\';',
+          'Add-Type -TypeDefinition \'using System; using System.Text; using System.Runtime.InteropServices; public class ZxG { [DllImport("user32.dll")] public static extern IntPtr FindWindow(string c, string n); [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid); [DllImport("user32.dll")] public static extern int GetClassName(IntPtr h, StringBuilder sb, int max); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd); [DllImport("user32.dll")] public static extern bool EnableWindow(IntPtr h, bool en); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo); }\';',
           `$sf='${stateFile}';$exe='${exe}';`,
           `while(Test-Path $sf){`,
           `  try{$st=Get-Content $sf -Raw|ConvertFrom-Json}catch{break}`,
@@ -510,9 +510,22 @@ function setLockGuardianState(active) {
           `  Stop-Process -Name Taskmgr -Force -ErrorAction SilentlyContinue;`,
           `  $h1=[ZxG]::FindWindow('Shell_TrayWnd',$null); if($h1 -ne [IntPtr]::Zero){[ZxG]::EnableWindow($h1,$false)|Out-Null;[ZxG]::ShowWindow($h1,0)|Out-Null};`,
           `  $h2=[ZxG]::FindWindow('Shell_SecondaryTrayWnd',$null); if($h2 -ne [IntPtr]::Zero){[ZxG]::EnableWindow($h2,$false)|Out-Null;[ZxG]::ShowWindow($h2,0)|Out-Null};`,
+          `  $fg=[ZxG]::GetForegroundWindow();`,
+          `  if($fg -ne [IntPtr]::Zero){`,
+          `    [uint32]$fpid=0; [ZxG]::GetWindowThreadProcessId($fg,[ref]$fpid)|Out-Null;`,
+          `    $fproc=Get-Process -Id $fpid -ErrorAction SilentlyContinue;`,
+          `    $fpn=if($fproc){$fproc.ProcessName.ToLower()}else{''};`,
+          `    $sb=New-Object System.Text.StringBuilder 128; [ZxG]::GetClassName($fg,$sb,128)|Out-Null; $fcls=$sb.ToString();`,
+          `    if($fpn -in @('startmenuexperiencehost','shellexperiencehost','searchhost','searchapp','explorer') -or $fcls -in @('MultitaskingViewFrame','Windows.UI.Core.CoreWindow','TaskListThumbnailWnd','LauncherTipWnd')){`,
+          `      [ZxG]::ShowWindow($fg,0)|Out-Null;`,
+          `      [ZxG]::keybd_event(0x1B,0,0,[UIntPtr]::Zero); [ZxG]::keybd_event(0x1B,0,2,[UIntPtr]::Zero);`,
+          `      $lp=Get-Process -Id $st.pid -ErrorAction SilentlyContinue;`,
+          `      if($lp -and $lp.MainWindowHandle -ne 0){ [ZxG]::SetForegroundWindow($lp.MainWindowHandle)|Out-Null }`,
+          `    }`,
+          `  }`,
           `  $alive=Get-Process -Id $st.pid -ErrorAction SilentlyContinue;`,
           `  if(-not $alive){Start-Process -FilePath $exe -ArgumentList '--reenter-lock';break}`,
-          `  Start-Sleep -Milliseconds 800`,
+          `  Start-Sleep -Milliseconds 450`,
           `}`
         ].join(' ');
         const child = spawn('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', ps], {
