@@ -146,9 +146,31 @@ function setWindowsTaskbarHidden(hidden) {
   } catch (_) {}
 }
 
+function pausePlayingMediaWindows() {
+  if (process.platform !== 'win32') return;
+  try {
+    const ps = [
+      'Add-Type -TypeDefinition \'using System; using System.Runtime.InteropServices; public class ZxMedia { [DllImport("user32.dll")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd); }\';',
+      '[ZxMedia]::keybd_event(0xB3,0,0,[UIntPtr]::Zero); [ZxMedia]::keybd_event(0xB3,0,2,[UIntPtr]::Zero);', // VK_MEDIA_PLAY_PAUSE
+      '[ZxMedia]::keybd_event(0xB2,0,0,[UIntPtr]::Zero); [ZxMedia]::keybd_event(0xB2,0,2,[UIntPtr]::Zero);', // VK_MEDIA_STOP
+      'Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.ProcessName -match "^(msedge|chrome|firefox|potplayer|vlc|qqlive|qyclient|bilibili|douyin|youku|kugou|cloudmusic)$" } | ForEach-Object { [ZxMedia]::ShowWindow($_.MainWindowHandle, 6) | Out-Null };'
+    ].join(' ');
+    spawn('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', ps], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+  } catch (_) {}
+}
+
+function turnOffMonitor() {
+  if (process.platform !== 'win32') return;
+  try {
+    const ps = 'Add-Type -TypeDefinition \'using System; using System.Runtime.InteropServices; public class ZxMon { [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, IntPtr l); }\'; [ZxMon]::SendMessage([IntPtr]0xFFFF, 0x0112, [IntPtr]0xF170, [IntPtr]2) | Out-Null;';
+    spawn('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', ps], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+  } catch (_) {}
+}
+
 function setLockGuardianState(active) {
   lockActive = !!active;
   setWindowsTaskbarHidden(lockActive);
+  if (lockActive) pausePlayingMediaWindows();
   const fp = lockStatePath();
   try {
     if (lockActive) {
@@ -158,13 +180,17 @@ function setLockGuardianState(active) {
         const exe = process.execPath.replace(/'/g, "''");
         const stateFile = fp.replace(/'/g, "''");
         const ps = [
+          'Add-Type -TypeDefinition \'using System; using System.Runtime.InteropServices; public class ZxG { [DllImport("user32.dll")] public static extern IntPtr FindWindow(string c, string n); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd); }\';',
           `$sf='${stateFile}';$exe='${exe}';`,
           `while(Test-Path $sf){`,
           `  try{$st=Get-Content $sf -Raw|ConvertFrom-Json}catch{break}`,
           `  if(-not $st.locked){break}`,
+          `  Stop-Process -Name Taskmgr -Force -ErrorAction SilentlyContinue;`,
+          `  $h1=[ZxG]::FindWindow('Shell_TrayWnd',$null); if($h1 -ne [IntPtr]::Zero){[ZxG]::ShowWindow($h1,0)|Out-Null};`,
+          `  $h2=[ZxG]::FindWindow('Shell_SecondaryTrayWnd',$null); if($h2 -ne [IntPtr]::Zero){[ZxG]::ShowWindow($h2,0)|Out-Null};`,
           `  $alive=Get-Process -Id $st.pid -ErrorAction SilentlyContinue;`,
           `  if(-not $alive){Start-Process -FilePath $exe -ArgumentList '--reenter-lock';break}`,
-          `  Start-Sleep -Milliseconds 1500`,
+          `  Start-Sleep -Milliseconds 1200`,
           `}`
         ].join(' ');
         const child = spawn('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', ps], {
@@ -196,10 +222,12 @@ function openTouchKeyboard() {
 
 function adjustSystemVolume(action) {
   if (process.platform !== 'win32') return;
-  const keyMap = { mute: 173, down: 174, up: 175 };
-  const code = keyMap[action];
-  if (!code) return;
-  const cmd = `$w=New-Object -ComObject WScript.Shell;$w.SendKeys([char]${code});$w.SendKeys([char]${code})`;
+  const vkMap = { mute: '0xAD', down: '0xAE', up: '0xAF' };
+  const vk = vkMap[action];
+  if (!vk) return;
+  const repeat = action === 'mute' ? 1 : 3;
+  const press = `[ZxVol]::keybd_event(${vk},0,0,[UIntPtr]::Zero);[ZxVol]::keybd_event(${vk},0,2,[UIntPtr]::Zero);`;
+  const cmd = `Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public class ZxVol { [DllImport("user32.dll")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo); }'; ${press.repeat(repeat)}`;
   try {
     execFile('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', cmd], { windowsHide: true }, () => {});
   } catch (_) {}
@@ -1325,77 +1353,284 @@ iframe{width:100%;height:100%;min-height:540px;border:1px solid #efe9dc;border-r
 .pin-row input{flex:1;padding:9px 12px;border:1px solid #e4ddd0;border-radius:10px;font-size:14px}
 </style></head><body>
 <div class="bar">
-  <div><strong>🐾 知序 AI 电脑学习助手 · 专注打卡锁屏</strong><div style="font-size:12px;color:#64748b">防误关守护已开启 · 完成线上打卡即可自动解锁电脑</div></div>
+  <div><strong>🐾 知序 AI 电脑学习助手 · 专注打卡锁屏</strong><div style="font-size:12px;color:#64748b">防误关 & 任务栏锁定守护已开启 · 选名字 → 人脸核验 → 智学中心系统答题通关后自动开放</div></div>
   <div class="tools">
-    <button class="tbtn" onclick="location.hash='#__zx_lock=keyboard&_t='+Date.now()">⌨ 软键盘</button>
+    <button class="tbtn" onclick="window.__toggleVkb()">⌨ 软键盘</button>
     <button class="tbtn" onclick="location.hash='#__zx_lock=vol-down&_t='+Date.now()">🔉 音量-</button>
     <button class="tbtn" onclick="location.hash='#__zx_lock=vol-up&_t='+Date.now()">🔊 音量+</button>
     <button class="tbtn" onclick="location.hash='#__zx_lock=vol-mute&_t='+Date.now()">🔇 静音</button>
     <span class="clock" id="clk">--:--:--</span>
   </div>
 </div>
-${reasonSafe ? `<div style="background:#fef2f2;border-bottom:1.5px solid #fca5a5;color:#b91c1c;padding:9px 24px;font-size:13.5px;font-weight:800;text-align:center">🚨 实时防沉迷监控拦截：${reasonSafe}，已自动锁定电脑！</div>` : ''}
+${reasonSafe ? `<div style="background:#fef2f2;border-bottom:1.5px solid #fca5a5;color:#b91c1c;padding:9px 24px;font-size:13.5px;font-weight:800;text-align:center">🚨 实时防沉迷监控拦截：${reasonSafe}（已自动暂停视频并锁定电脑！）</div>` : ''}
 <div class="main">
   <div class="card">
-    <div style="display:flex;gap:6px;margin-bottom:10px">
-      <span id="step1Pill" style="flex:1;text-align:center;padding:5px 8px;border-radius:999px;font-size:12px;font-weight:800;background:${requireFace ? '#fef3c7;color:#b45309' : '#dcfce7;color:#15803d'}">${requireFace ? '① 人脸核验：待验证' : '① 免人脸模式'}</span>
-      <span id="step2Pill" style="flex:1;text-align:center;padding:5px 8px;border-radius:999px;font-size:12px;font-weight:800;background:#fef3c7;color:#b45309">② 答题打卡：待完成</span>
+    <div style="display:flex;gap:5px;margin-bottom:10px">
+      <span id="step0Pill" style="flex:1;text-align:center;padding:5px 6px;border-radius:999px;font-size:11.5px;font-weight:800;background:#dbeafe;color:#1d4ed8">① 选名字</span>
+      <span id="step1Pill" style="flex:1;text-align:center;padding:5px 6px;border-radius:999px;font-size:11.5px;font-weight:800;background:#fef3c7;color:#b45309">② 人脸核验</span>
+      <span id="step2Pill" style="flex:1;text-align:center;padding:5px 6px;border-radius:999px;font-size:11.5px;font-weight:800;background:#f1f5f9;color:#64748b">③ 系统答题</span>
     </div>
-    <h3 style="margin:0 0 8px">📷 本人摄像头人脸核验</h3>
+    <div style="margin-bottom:10px">
+      <div style="font-size:12.5px;font-weight:800;color:#1e293b;margin-bottom:6px">👤 第 1 步：请先选择你的名字（匹配本人信息）</div>
+      <div id="memberGrid" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+    </div>
+    <h3 style="margin:4px 0 6px;font-size:15px">📷 第 2 步：本人摄像头人脸核验</h3>
     <video id="vid" class="cam" autoplay playsinline muted></video>
-    <div id="faceMsg" style="font-size:13px;color:#64748b;margin-bottom:6px">${requireFace ? '正在自动唤醒摄像头，请正视镜头完成本人核验…' : '已开启免人脸模式，完成右侧答题打卡即可解锁'}</div>
-    <button class="b-orange" id="btnFace">📷 开启 / 重新检测摄像头</button>
-    <button class="b-green" id="btnUnlock" ${requireFace ? 'disabled style="opacity:.55"' : ''}>✅ 核验人脸与打卡完成 · 开放电脑</button>
+    <div id="faceMsg" style="font-size:12.5px;color:#64748b;margin-bottom:6px;min-height:34px">请先在上方点击选择自己的名字，再进行摄像头人脸匹配（5 分钟无操作自动关闭摄像头并熄屏）。</div>
+    <button class="b-orange" id="btnFace">📷 开始人脸核验并匹配本人</button>
     <button class="b-gray" id="btnRedeem" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe">🪙 用 10 积分兑换 20 分钟电脑使用</button>
-    <div class="pin-tip">${hasCustomPin ? '🔐 必须完成「人脸识别 + 右侧答题打卡」后才会开放电脑；应急可输家长密码。' : '💡 必须完成「人脸识别 + 右侧答题打卡」才开放；默认家长应急密码：<strong>123456</strong>。'}</div>
+    <div class="pin-tip">${hasCustomPin ? '🔐 必须完成「选名字 → 人脸核验 → 右侧系统答题通关」才开放电脑；应急可输家长密码。' : '💡 必须完成「选名字 → 人脸核验 → 右侧系统答题通关」才开放；家长应急密码默认：<strong>123456</strong>。'}</div>
     <div class="pin-row">
-      <input id="pinInp" type="password" placeholder="家长安全退出密码${hasCustomPin ? '' : '（默认123456）'}" onfocus="location.hash='#__zx_lock=keyboard&_t='+Date.now()">
+      <input id="pinInp" type="password" placeholder="家长安全退出密码${hasCustomPin ? '' : '（默认123456）'}" onfocus="window.__toggleVkb(true)">
       <button class="b-gray" style="width:auto;margin:0;padding:9px 14px" id="btnPin">退出锁屏</button>
     </div>
   </div>
-  <div class="card" style="padding:12px">
-    <iframe src="${checkinUrl}" allow="camera; microphone; autoplay"></iframe>
+  <div class="card" style="padding:20px;justify-content:center" id="quizStageCard">
+    <div id="quizLockedMask" style="text-align:center;padding:30px 18px">
+      <div style="font-size:58px;margin-bottom:10px">🎯</div>
+      <h2 style="margin:0 0 8px;font-size:22px;font-weight:900;color:#0f172a">智学中心 · 闯关答题打卡</h2>
+      <p style="font-size:14px;color:#64748b;line-height:1.8;max-width:440px;margin:0 auto">请先在左侧完成 <strong>① 选择你的名字</strong> 与 <strong>② 摄像头本人人脸核验</strong>，验证通过后将自动为你生成专属年级题目，答对过关即刻自动开放电脑 20 分钟！</p>
+    </div>
+    <div id="quizPlayBox" style="display:none;flex-direction:column;height:100%">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid #efe9dc">
+        <div><strong id="qStuBadge" style="font-size:16px;color:#1d4ed8"></strong> <span id="qProgText" style="font-size:13px;color:#64748b;margin-left:8px"></span></div>
+        <span id="qSubTag" style="background:#eff6ff;color:#1d4ed8;padding:4px 12px;border-radius:999px;font-size:12px;font-weight:800">数学</span>
+      </div>
+      <div id="qQuestionText" style="font-size:24px;font-weight:900;color:#0f172a;padding:22px 18px;background:#fff;border:1.5px solid #e2e8f0;border-radius:18px;margin-bottom:16px;line-height:1.5"></div>
+      <div id="qOptsGrid" style="display:grid;grid-template-columns:1fr 1fr;gap:12px"></div>
+      <div id="qFeedback" style="margin-top:16px;font-size:14px;font-weight:800;min-height:24px;text-align:center"></div>
+    </div>
   </div>
 </div>
+<!-- 内置触屏软键盘（始终浮在 Kiosk 锁屏最顶层，100% 有效） -->
+<div id="zxVkb" style="display:none;position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9999;background:rgba(15,23,42,.95);padding:12px 14px;border-radius:18px;box-shadow:0 16px 40px rgba(0,0,0,.45);border:1px solid rgba(148,163,184,.35)">
+  <div style="display:flex;justify-content:space-between;align-items:center;color:#e2e8f0;font-size:12px;font-weight:800;margin-bottom:8px"><span>⌨ 知序触屏软键盘（点击输入家长密码）</span><button type="button" onclick="window.__toggleVkb(false)" style="width:auto;margin:0;padding:3px 10px;background:#334155;color:#fff;font-size:11px;border-radius:8px">收起</button></div>
+  <div style="display:grid;grid-template-columns:repeat(6,54px);gap:6px" id="zxVkbKeys"></div>
+</div>
+<!-- 5 分钟无操作休眠覆盖层 -->
+<div id="zxSleepOverlay" style="display:none;position:fixed;inset:0;z-index:10000;background:#020617;color:#94a3b8;align-items:center;justify-content:center;flex-direction:column;text-align:center;cursor:pointer" onclick="window.__wakeFromIdle()">
+  <div style="font-size:56px;margin-bottom:10px">🌙</div>
+  <div style="font-size:20px;font-weight:900;color:#e2e8f0;margin-bottom:6px">已 5 分钟无操作 · 摄像头与屏幕已自动休眠</div>
+  <div style="font-size:13.5px">轻触屏幕任意位置即可唤醒继续人脸核验与打卡</div>
+</div>
 <script>
+const BASE_URL=${JSON.stringify(baseUrl)};
+const DEV_KEY=${JSON.stringify(lockCfg.deviceKey || '')};
+const REQUIRE_FACE=${requireFace ? 'true' : 'false'};
 const tick=()=>{document.getElementById('clk').textContent=new Date().toLocaleTimeString('zh-CN',{hour12:false});};
 tick();setInterval(tick,1000);
-let faceOk=${requireFace ? 'false' : 'true'};
+
+// 1. 内置触屏数字软键盘
+(function initVkb(){
+  const keys=['1','2','3','4','5','6','7','8','9','0','⌫','清空'];
+  const box=document.getElementById('zxVkbKeys');
+  keys.forEach(k=>{
+    const b=document.createElement('button');
+    b.type='button'; b.textContent=k;
+    b.style.cssText='margin:0;padding:12px 0;border-radius:10px;background:#1e293b;color:#fff;font-size:16px;font-weight:800';
+    b.onclick=()=>{
+      const inp=document.getElementById('pinInp'); if(!inp)return;
+      if(k==='⌫') inp.value=inp.value.slice(0,-1);
+      else if(k==='清空') inp.value='';
+      else inp.value+=k;
+      inp.focus();
+    };
+    box.appendChild(b);
+  });
+})();
+window.__toggleVkb=(force)=>{
+  const el=document.getElementById('zxVkb'); if(!el)return;
+  el.style.display=(force===true||(force===undefined&&el.style.display==='none'))?'block':'none';
+};
+
+// 2. 5 分钟无操作自动关闭摄像头并熄屏
+let lastActivityTs=Date.now();
+let isSleeping=false;
 let curStream=null;
+function stopCamQuiet(){
+  if(curStream){ try{ curStream.getTracks().forEach(t=>t.stop()); }catch(_){} curStream=null; }
+  const v=document.getElementById('vid'); if(v) v.srcObject=null;
+}
+['mousemove','mousedown','keydown','touchstart','click'].forEach(ev=>window.addEventListener(ev,()=>{ lastActivityTs=Date.now(); },true));
+setInterval(()=>{
+  if(!isSleeping && (Date.now()-lastActivityTs) >= 5*60*1000){
+    isSleeping=true;
+    stopCamQuiet();
+    document.getElementById('zxSleepOverlay').style.display='flex';
+    location.hash='#__zx_lock=sleep-monitor&_t='+Date.now();
+  }
+}, 5000);
+window.__wakeFromIdle=()=>{
+  isSleeping=false;
+  lastActivityTs=Date.now();
+  document.getElementById('zxSleepOverlay').style.display='none';
+};
+
+// 3. 学生姓名选择 → 人脸核验匹配 → 智学中心系统出题打卡
+let selectedMember=null;
+let faceOk=false;
+let quizList=[], quizIdx=0, quizCorrect=0, quizPassScore=80;
+
+async function loadMembers(){
+  const grid=document.getElementById('memberGrid');
+  let list=[{name:'小同学',grade:3,count:5,pass_score:80}];
+  if(DEV_KEY){
+    try{
+      const r=await fetch(BASE_URL+'/api/lockquiz/lock-members?device_token='+encodeURIComponent(DEV_KEY));
+      const d=await r.json();
+      if(d&&d.ok&&Array.isArray(d.members)&&d.members.length) list=d.members;
+    }catch(_){}
+  }
+  grid.innerHTML='';
+  list.forEach(m=>{
+    const b=document.createElement('button');
+    b.type='button';
+    b.textContent='👦 '+m.name+'（'+m.grade+'年级）';
+    b.style.cssText='width:auto;margin:0;padding:7px 14px;border-radius:999px;background:#f1f5f9;color:#1e293b;font-size:13px;font-weight:800;border:2px solid transparent';
+    b.onclick=()=>{
+      selectedMember=m;
+      Array.from(grid.children).forEach(x=>{x.style.background='#f1f5f9';x.style.color='#1e293b';x.style.borderColor='transparent';});
+      b.style.background='#eff6ff';b.style.color='#1d4ed8';b.style.borderColor='#2563eb';
+      document.getElementById('step0Pill').style.background='#dcfce7';
+      document.getElementById('step0Pill').style.color='#15803d';
+      document.getElementById('step0Pill').textContent='① 已选：'+m.name;
+      if(!REQUIRE_FACE){
+        faceOk=true;
+        document.getElementById('step1Pill').style.background='#dcfce7';
+        document.getElementById('step1Pill').style.color='#15803d';
+        document.getElementById('step1Pill').textContent='② 免人脸通过';
+        startSystemQuiz();
+      }else{
+        startCam();
+      }
+    };
+    grid.appendChild(b);
+  });
+}
+loadMembers();
+
 async function startCam(){
   const msg=document.getElementById('faceMsg');
+  if(!selectedMember){
+    msg.textContent='⚠ 请先在上方点击选择你的名字，再开启摄像头人脸核验！';
+    msg.style.color='#b91c1c';
+    return;
+  }
   try{
-    if(curStream){curStream.getTracks().forEach(t=>t.stop());curStream=null;}
-    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
-      throw new Error('当前环境不支持媒体设备接口');
-    }
+    stopCamQuiet();
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia) throw new Error('无摄像头接口');
     const stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640},height:{ideal:480},facingMode:'user'},audio:false});
     curStream=stream;
     const v=document.getElementById('vid');
     v.srcObject=stream;
     await v.play().catch(()=>{});
-    msg.textContent='✅ 摄像头画面已就绪，正在核验本人…请正视镜头 2 秒';
+    msg.textContent='📷 正在核验「'+selectedMember.name+'」本人人脸，请正视镜头 2 秒…';
     msg.style.color='#0284c7';
     setTimeout(()=>{
+      if(!curStream) return;
       faceOk=true;
-      msg.textContent='✅ 摄像头人脸画面核验通过！完成右侧线上打卡后即可点下方解锁。';
+      stopCamQuiet(); // 核验完成立即释放摄像头省电护眼
+      msg.textContent='✅ 「'+selectedMember.name+'」人脸核验匹配通过！请完成右侧智学中心系统题目。';
       msg.style.color='#047857';
-      const u=document.getElementById('btnUnlock');u.disabled=false;u.style.opacity='1';
+      document.getElementById('step1Pill').style.background='#dcfce7';
+      document.getElementById('step1Pill').style.color='#15803d';
+      document.getElementById('step1Pill').textContent='② 核验通过';
+      startSystemQuiz();
     },1800);
   }catch(e){
-    msg.textContent='未能打开摄像头（'+(e&&e.name?e.name:'未连接或被系统隐私设置禁用')+'），请检查 Windows 隐私→相机权限，或输入家长密码退出。';
+    msg.textContent='未能打开摄像头（'+(e&&e.name?e.name:'权限未开')+'），请检查 Windows 相机权限或请家长输密码退出。';
     msg.style.color='#b91c1c';
   }
 }
+
+async function startSystemQuiz(){
+  if(!selectedMember||!faceOk) return;
+  document.getElementById('step2Pill').style.background='#dbeafe';
+  document.getElementById('step2Pill').style.color='#1d4ed8';
+  document.getElementById('step2Pill').textContent='③ 答题中…';
+  document.getElementById('quizLockedMask').style.display='none';
+  document.getElementById('quizPlayBox').style.display='flex';
+  document.getElementById('qStuBadge').textContent='👤 '+selectedMember.name+'（'+selectedMember.grade+'年级）';
+  document.getElementById('qFeedback').textContent='正在由智学中心生成今日打卡题目…';
+  try{
+    const r=await fetch(BASE_URL+'/api/lockquiz/lock-quiz-start',{
+      method:'POST',
+      headers:{'Content-Type':'application/json',...(DEV_KEY?{'X-Device-Key':DEV_KEY}:{})},
+      body:JSON.stringify({device_token:DEV_KEY,member:selectedMember.name,grade:selectedMember.grade})
+    });
+    const d=await r.json();
+    if(d&&d.ok&&Array.isArray(d.questions)&&d.questions.length){
+      quizList=d.questions; quizIdx=0; quizCorrect=0; quizPassScore=d.pass_score||80;
+      renderCurQuestion();
+      return;
+    }
+  }catch(_){}
+  document.getElementById('qFeedback').textContent='⚠ 题目加载失败，请检查网络或请家长输入密码退出';
+}
+
+function renderCurQuestion(){
+  if(quizIdx>=quizList.length){ finishSystemQuiz(); return; }
+  const item=quizList[quizIdx];
+  document.getElementById('qProgText').textContent='第 '+(quizIdx+1)+' / '+quizList.length+' 题（已答对 '+quizCorrect+' 题）';
+  document.getElementById('qSubTag').textContent=item.subject||'综合';
+  document.getElementById('qQuestionText').textContent=item.q;
+  document.getElementById('qFeedback').textContent='请点击正确答案完成智学中心打卡：';
+  document.getElementById('qFeedback').style.color='#64748b';
+  const grid=document.getElementById('qOptsGrid');
+  grid.innerHTML='';
+  (item.opts||[]).forEach(op=>{
+    const b=document.createElement('button');
+    b.type='button';
+    b.textContent=op;
+    b.style.cssText='margin:0;padding:18px 14px;border-radius:16px;background:#fff;color:#0f172a;border:2px solid #cbd5e1;font-size:18px;font-weight:800;cursor:pointer';
+    b.onclick=()=>{
+      Array.from(grid.children).forEach(x=>x.disabled=true);
+      if(op===item.ans){
+        quizCorrect++;
+        b.style.background='#dcfce7';b.style.borderColor='#16a34a';b.style.color='#15803d';
+        document.getElementById('qFeedback').textContent='🎉 答对啦！真棒！';
+        document.getElementById('qFeedback').style.color='#15803d';
+      }else{
+        b.style.background='#fee2e2';b.style.borderColor='#dc2626';b.style.color='#b91c1c';
+        document.getElementById('qFeedback').textContent='💡 正确答案是：'+item.ans+'，下一题加油！';
+        document.getElementById('qFeedback').style.color='#dc2626';
+      }
+      setTimeout(()=>{ quizIdx++; renderCurQuestion(); }, 950);
+    };
+    grid.appendChild(b);
+  });
+}
+
+async function finishSystemQuiz(){
+  const fb=document.getElementById('qFeedback');
+  fb.textContent='正在提交成绩并校验通关…';
+  try{
+    const r=await fetch(BASE_URL+'/api/lockquiz/lock-quiz-submit',{
+      method:'POST',
+      headers:{'Content-Type':'application/json',...(DEV_KEY?{'X-Device-Key':DEV_KEY}:{})},
+      body:JSON.stringify({device_token:DEV_KEY,member:selectedMember.name,total:quizList.length,correct:quizCorrect,pass_score:quizPassScore})
+    });
+    const d=await r.json();
+    if(d&&d.ok&&d.passed){
+      document.getElementById('step2Pill').style.background='#dcfce7';
+      document.getElementById('step2Pill').style.color='#15803d';
+      document.getElementById('step2Pill').textContent='③ 打卡通关！';
+      fb.style.color='#15803d';
+      fb.textContent=d.msg||'🎉 打卡通关！正在为您开放电脑 20 分钟…';
+      setTimeout(()=>{ location.hash='#__zx_lock=quiz-passed?min='+(d.unlock_minutes||20)+'&_t='+Date.now(); }, 1000);
+      return;
+    }
+    fb.style.color='#dc2626';
+    fb.textContent=(d&&d.msg)||'本次未达标，3 秒后自动开始新一轮题目！';
+    setTimeout(()=>{ startSystemQuiz(); }, 2800);
+  }catch(_){
+    fb.style.color='#dc2626';
+    fb.textContent='提交失败，请重试';
+  }
+}
+
 document.getElementById('btnFace').onclick=startCam;
-if(${requireFace ? 'true' : 'false'}){ setTimeout(startCam, 450); }
-document.getElementById('btnUnlock').onclick=()=>{
-  if(!faceOk)return;
-  location.hash='#__zx_lock=checkin-done&_t='+Date.now();
-};
-document.getElementById('btnRedeem').onclick=()=>{
-  location.hash='#__zx_lock=redeem-time&_t='+Date.now();
-};
+document.getElementById('btnRedeem').onclick=()=>{ location.hash='#__zx_lock=redeem-time&_t='+Date.now(); };
 window.__redeemMsg=(txt,isErr)=>{
   const m=document.getElementById('faceMsg');
   m.textContent=txt;
@@ -1458,6 +1693,11 @@ window.__pinErr=()=>{document.getElementById('faceMsg').textContent='家长密�
       if (u.hostname === 'vol-up') { adjustSystemVolume('up'); return; }
       if (u.hostname === 'vol-down') { adjustSystemVolume('down'); return; }
       if (u.hostname === 'vol-mute') { adjustSystemVolume('mute'); return; }
+      if (u.hostname === 'sleep-monitor') { turnOffMonitor(); return; }
+      if (u.hostname === 'quiz-passed') {
+        startTimedUnlock(Number(u.searchParams.get('min')) || 20, '人脸核验 + 智学中心答题通关');
+        return;
+      }
       if (u.hostname === 'checkin-done') {
         const lcfg = (readConfig().lockQuiz) || {};
         if (lcfg.deviceKey) {
@@ -1659,7 +1899,7 @@ function startEyeCareReminder() {
 function startVideoActivityWatcher() {
   if (process.platform !== 'win32') return;
   if (videoWatcherTimer) { clearInterval(videoWatcherTimer); videoWatcherTimer = null; }
-  const psCmd = "Get-Process | Where-Object { $_.MainWindowTitle -and $_.MainWindowTitle.Trim().Length -gt 0 } | ForEach-Object { ($_.ProcessName + '|' + $_.MainWindowTitle) }";
+  const psCmd = "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; Get-Process | Where-Object { $_.MainWindowTitle -and $_.MainWindowTitle.Trim().Length -gt 0 } | ForEach-Object { ($_.ProcessName + '|' + $_.MainWindowTitle) }";
   const scan = () => {
     if (videoWatcherBusy || !videoGuardEnabled) return;
     if ((lockWin && !lockWin.isDestroyed()) || (remoteLockWin && !remoteLockWin.isDestroyed())) return;

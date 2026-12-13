@@ -21510,6 +21510,139 @@ def lq_api_checkin_today_status():
     return jsonify({'ok': True, 'passed_today': passed, 'answered_today': answered})
 
 
+@app.route('/api/lockquiz/lock-members', methods=['GET'])
+def lq_api_lock_members():
+    """锁屏端免登录拉取本设备配置的学生名单（供孩子先选名字再做人脸匹配与系统出题）。"""
+    raw_key = (request.headers.get('X-Device-Key') or request.args.get('device_token') or '').strip()
+    dev = _auth_device_key(raw_key)
+    if not dev:
+        return jsonify({'ok': False, 'error': '设备未配对'}), 401
+    cfg = _lq_load_cfg(dev)
+    members = []
+    for m in (cfg.get('members') or []):
+        if isinstance(m, dict) and (m.get('name') or '').strip():
+            members.append({
+                'name': str(m.get('name')).strip(),
+                'grade': int(m.get('grade') or 3),
+                'count': max(3, min(15, int(m.get('count') or 5))),
+                'pass_score': max(60, min(100, int(m.get('pass_score') or 80))),
+                'subjects': list(m.get('subjects') or ['math', 'chinese', 'english']),
+            })
+    if not members:
+        try:
+            stus = ZhixuClassStudent.query.filter_by(owner_id=dev.owner_id).limit(12).all()
+            for s in stus:
+                members.append({'name': s.name, 'grade': 3, 'count': 5, 'pass_score': 80, 'subjects': ['math', 'chinese', 'english']})
+        except Exception:
+            pass
+    if not members:
+        members.append({'name': '小同学', 'grade': 3, 'count': 5, 'pass_score': 80, 'subjects': ['math', 'chinese', 'english']})
+    face_skip = bool(time.time() < float(cfg.get('face_skip_until') or 0))
+    return jsonify({'ok': True, 'device_name': dev.name or f'设备#{dev.id}', 'members': members, 'face_skip': face_skip})
+
+
+@app.route('/api/lockquiz/lock-quiz-start', methods=['POST'])
+def lq_api_lock_quiz_start():
+    """锁屏端免登录：按所选学生的年级与规则，由系统自动生成一轮智学中心打卡题目。"""
+    import random as _rnd_q
+    raw_key = (request.headers.get('X-Device-Key') or (request.get_json(silent=True) or {}).get('device_token') or '').strip()
+    dev = _auth_device_key(raw_key)
+    if not dev:
+        return jsonify({'ok': False, 'error': '设备未配对'}), 401
+    data = request.get_json(silent=True) or {}
+    member_name = str(data.get('member') or '').strip()
+    cfg = _lq_load_cfg(dev)
+    matched = None
+    for m in (cfg.get('members') or []):
+        if isinstance(m, dict) and str(m.get('name') or '').strip() == member_name:
+            matched = m
+            break
+    grade = int((matched or {}).get('grade') or data.get('grade') or 3)
+    count = max(3, min(10, int((matched or {}).get('count') or 5)))
+    pass_score = max(60, min(100, int((matched or {}).get('pass_score') or 80)))
+
+    qs = []
+    # 1. 动态数学计算题（按年级自适应难度）
+    math_cnt = max(2, count - 2)
+    for _ in range(math_cnt):
+        if grade <= 2:
+            a, b = _rnd_q.randint(6, 35), _rnd_q.randint(4, 28)
+            op = _rnd_q.choice(['+', '-'])
+            if op == '-' and a < b:
+                a, b = b, a
+            ans = a + b if op == '+' else a - b
+            qtxt = f'{a} {op} {b} = ?'
+        elif grade <= 4:
+            if _rnd_q.random() < 0.5:
+                a, b = _rnd_q.randint(3, 12), _rnd_q.randint(4, 12)
+                ans = a * b
+                qtxt = f'{a} × {b} = ?'
+            else:
+                a, b = _rnd_q.randint(25, 180), _rnd_q.randint(15, 95)
+                ans = a + b
+                qtxt = f'{a} + {b} = ?'
+        else:
+            a, b = _rnd_q.randint(11, 29), _rnd_q.randint(3, 9)
+            ans = a * b
+            qtxt = f'{a} × {b} = ?'
+        opts = {str(ans)}
+        while len(opts) < 4:
+            delta = _rnd_q.choice([-10, -3, -2, -1, 1, 2, 3, 10])
+            cand = ans + delta
+            if cand >= 0:
+                opts.add(str(cand))
+        opt_list = list(opts)
+        _rnd_q.shuffle(opt_list)
+        qs.append({'subject': '数学', 'q': qtxt, 'opts': opt_list, 'ans': str(ans)})
+
+    # 2. 语文与英语同步基础题
+    extra_pool = [
+        {'subject': '语文', 'q': '「床前明月光」的下一句是？', 'opts': ['疑是地上霜', '举头望明月', '低头思故乡', '春眠不觉晓'], 'ans': '疑是地上霜'},
+        {'subject': '语文', 'q': '「春眠不觉晓」的作者是哪位诗人？', 'opts': ['孟浩然', '李白', '杜甫', '白居易'], 'ans': '孟浩然'},
+        {'subject': '语文', 'q': '下列成语中没有错别字的是？', 'opts': ['专心致志', '专心至志', '画蛇添足儿', '刻舟求健'], 'ans': '专心致志'},
+        {'subject': '英语', 'q': '「图书馆」的英文单词是？', 'opts': ['library', 'school', 'garden', 'hospital'], 'ans': 'library'},
+        {'subject': '英语', 'q': '「苹果」的英文单词是？', 'opts': ['apple', 'banana', 'orange', 'grape'], 'ans': 'apple'},
+        {'subject': '科学', 'q': '植物进行光合作用主要需要什么？', 'opts': ['阳光、水和二氧化碳', '只要泥土', '只需要月亮', '不需要水'], 'ans': '阳光、水和二氧化碳'},
+    ]
+    _rnd_q.shuffle(extra_pool)
+    for item in extra_pool[:max(1, count - len(qs))]:
+        o = list(item['opts'])
+        _rnd_q.shuffle(o)
+        qs.append({'subject': item['subject'], 'q': item['q'], 'opts': o, 'ans': item['ans']})
+
+    return jsonify({'ok': True, 'member': member_name or '小同学', 'grade': grade, 'pass_score': pass_score, 'questions': qs[:count]})
+
+
+@app.route('/api/lockquiz/lock-quiz-submit', methods=['POST'])
+def lq_api_lock_quiz_submit():
+    """锁屏端免登录：提交答题打卡结果，达到及格线后记录学习日志、奖励积分并允许开放电脑 20 分钟。"""
+    raw_key = (request.headers.get('X-Device-Key') or (request.get_json(silent=True) or {}).get('device_token') or '').strip()
+    dev = _auth_device_key(raw_key)
+    if not dev:
+        return jsonify({'ok': False, 'error': '设备未配对'}), 401
+    data = request.get_json(silent=True) or {}
+    member = str(data.get('member') or '小同学').strip()[:40]
+    total = max(1, int(data.get('total') or 1))
+    correct = max(0, min(total, int(data.get('correct') or 0)))
+    pass_score = max(60, min(100, int(data.get('pass_score') or 80)))
+    score = int(round((correct / total) * 100))
+    passed = score >= pass_score
+    owner_id = dev.owner_id or 0
+    if passed:
+        today = get_local_now().strftime('%Y-%m-%d')
+        set_setting(f'daily_bonus:{dev.id}:{today}', '1')
+        try:
+            db.session.add(LqPointLog(owner_id=owner_id, member=member, delta=10, reason=f'锁屏人脸+智学中心答题通关（{correct}/{total}，{score}分）'))
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+    return jsonify({
+        'ok': True, 'passed': passed, 'score': score, 'correct': correct, 'total': total,
+        'unlock_minutes': 20 if passed else 0,
+        'msg': f'🎉 恭喜 {member} 打卡通关（{score}分）！奖励 +10 积分，电脑已开放 20 分钟！' if passed else f'本次得分 {score} 分（需 ≥ {pass_score} 分），再认真答一轮就能开放电脑哦！',
+    })
+
+
 def _owner_points_balance(owner_id):
     try:
         rows = LqPointLog.query.filter_by(owner_id=owner_id).all()
