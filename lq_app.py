@@ -20475,6 +20475,43 @@ def zhixu_quiet_book_reward():
     return jsonify({'ok': True, 'added': pts, 'total_points': total_pts, 'pet_reward': reward_toy})
 
 
+# ===== 6 大热门独立儿童创意互动模块（大厂布局排版 · 全终端自适应）=====
+@app.route('/zhixu/beatbox')
+def zhixu_beatbox():
+    """🎵 萌宠节奏盒子（多轨 Web Audio 步进编曲 · 6只3D萌宠合奏）。"""
+    return render_template('zhixu/beatbox_studio.html', brand=(get_setting('brand_name', '知序 AI') or '知序 AI'))
+
+
+@app.route('/zhixu/perler-beads')
+def zhixu_perler_beads():
+    """🧩 3D 立体拼豆工坊（16x16 立体拼豆 · 魔法熨斗定型 · 1:1 图纸打印）。"""
+    return render_template('zhixu/perler_beads.html', brand=(get_setting('brand_name', '知序 AI') or '知序 AI'))
+
+
+@app.route('/zhixu/guka-squishy')
+def zhixu_guka_squishy():
+    """🍡 奶油胶咕卡 & 3D 解压捏捏乐工坊（DIY 咕卡盘 + 软萌物理挤压捏捏乐）。"""
+    return render_template('zhixu/guka_squishy.html', brand=(get_setting('brand_name', '知序 AI') or '知序 AI'))
+
+
+@app.route('/zhixu/science-lab')
+def zhixu_science_lab():
+    """🧪 3D 互动科学实验台（火山喷发/密度分层/串联电路/三棱镜/太阳系）。"""
+    return render_template('zhixu/science_lab.html', brand=(get_setting('brand_name', '知序 AI') or '知序 AI'))
+
+
+@app.route('/zhixu/story-book')
+def zhixu_story_book():
+    """📖 AI 魔法互动冒险绘本（孩子当主角 · 分支选择剧情 · 1:1 故事书打印）。"""
+    return render_template('zhixu/story_book.html', brand=(get_setting('brand_name', '知序 AI') or '知序 AI'))
+
+
+@app.route('/zhixu/dream-town')
+def zhixu_dream_town():
+    """🏪 梦想小镇 · 小小财商模拟经营（点单制作 · 口算找零 · 店铺升级）。"""
+    return render_template('zhixu/dream_town.html', brand=(get_setting('brand_name', '知序 AI') or '知序 AI'))
+
+
 @app.route('/zhixu/ai-apps')
 @login_required
 def zhixu_ai_apps_plaza():

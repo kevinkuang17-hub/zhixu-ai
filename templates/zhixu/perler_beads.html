@@ -1,0 +1,181 @@
+{% extends "base.html" %}
+{% block title %}🧩 3D 立体拼豆工坊 · {{ brand }}{% endblock %}
+{% block page_title %}🧩 3D 立体拼豆工坊{% endblock %}
+{% block content %}
+<style>
+.pb-shell{max-width:1320px;margin:0 auto;padding:8px 4px 44px;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+.pb-nav{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:#fff;border:2px solid #f3e4ec;border-radius:24px;padding:12px 20px;box-shadow:0 10px 28px rgba(236,72,153,.08);margin-bottom:18px}
+.pb-grid-layout{display:grid;grid-template-columns:280px 1fr 270px;gap:18px;align-items:start}
+@media(max-width:1060px){.pb-grid-layout{grid-template-columns:1fr}}
+.pb-card{background:#fff;border:1.5px solid #f1e8dc;border-radius:24px;padding:16px;box-shadow:0 10px 26px rgba(15,23,42,.06)}
+.pb-board-wrap{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 40%,#fffdf9,#f5efe6);border:2px solid #e7dfd1;border-radius:28px;padding:22px;overflow:hidden}
+.pb-board{display:grid;grid-template-columns:repeat(16,1fr);gap:3px;width:min(496px,86vw);aspect-ratio:1/1;background:#ebe3d5;padding:10px;border-radius:18px;box-shadow:inset 0 4px 12px rgba(0,0,0,.10),0 14px 32px rgba(15,23,42,.12);touch-action:none;user-select:none}
+.pb-cell{position:relative;border-radius:50%;background:rgba(255,255,255,.65);cursor:pointer;transition:transform .1s}
+.pb-cell:hover{transform:scale(1.14);z-index:2}
+.pb-cell.filled{box-shadow:inset 0 3px 5px rgba(255,255,255,.55),inset 0 -3px 5px rgba(0,0,0,.25),0 2px 4px rgba(0,0,0,.22)}
+.pb-cell.filled::after{content:"";position:absolute;inset:30%;border-radius:50%;background:rgba(245,239,230,.82);transition:all .4s}
+.pb-board.ironed .pb-cell.filled{border-radius:26%;box-shadow:inset 0 2px 4px rgba(255,255,255,.6),0 1px 2px rgba(0,0,0,.15)}
+.pb-board.ironed .pb-cell.filled::after{inset:42%;opacity:.35}
+.pb-iron-anim{position:absolute;top:24%;left:-140px;font-size:88px;z-index:20;pointer-events:none;transition:left 1.6s ease-in-out;filter:drop-shadow(0 16px 20px rgba(0,0,0,.28))}
+.pb-iron-anim.run{left:108%}
+.pb-swatch-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+.pb-swatch{height:38px;border-radius:12px;border:2.5px solid #fff;cursor:pointer;box-shadow:0 3px 8px rgba(0,0,0,.14);transition:transform .14s}
+.pb-swatch.active{transform:scale(1.12);box-shadow:0 0 0 3px #1e293b}
+.pb-tpl-btn{width:100%;text-align:left;border:1.5px solid #e2e8f0;background:#faf8f4;border-radius:14px;padding:9px 12px;margin-bottom:8px;font-size:13px;font-weight:800;cursor:pointer;display:flex;align-items:center;gap:8px;transition:all .15s}
+.pb-tpl-btn:hover{border-color:#ec4899;background:#fdf2f8}
+</style>
+
+<div class="pb-shell">
+  <div class="pb-nav">
+    <div class="d-flex align-items-center gap-3">
+      <div style="width:46px;height:46px;border-radius:16px;background:linear-gradient(135deg,#f59e0b,#ec4899);color:#fff;font-size:24px;display:flex;align-items:center;justify-content:center">🧩</div>
+      <div>
+        <div style="font-size:18px;font-weight:900;color:#1e293b">3D 立体拼豆工坊 <span class="badge rounded-pill bg-warning-subtle text-dark" style="font-size:10.5px">Perler Beads · 专注力神器</span></div>
+        <div style="font-size:12px;color:#64748b">16×16 立体豆盘 · 8款爆款模板 · 魔法熨斗定型挂件 · 1:1 实体图纸打印</div>
+      </div>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+      <button type="button" class="btn btn-sm btn-danger rounded-pill px-3 fw-bold" onclick="pbRunIron()">🔥 魔法熨斗定型</button>
+      <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 fw-bold" onclick="pbSavePng()">📸 导出挂件图</button>
+      <button type="button" class="btn btn-sm btn-warning rounded-pill px-3 fw-bold text-dark" onclick="pbPrintPattern()">🖨 1:1 打印图纸</button>
+      <a href="{{ url_for('app_portal') }}" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold">← 返回门户</a>
+    </div>
+  </div>
+
+  <div class="pb-grid-layout">
+    <div class="pb-card">
+      <strong style="font-size:14.5px">🎨 精选像素模板（一键载入）</strong>
+      <div class="small text-muted mb-2 mt-1">点击一键铺好模板，也可以自己改色再创作！</div>
+      <div id="pbTplList"></div>
+    </div>
+
+    <div class="pb-board-wrap">
+      <div class="pb-iron-anim" id="pbIron">♨️</div>
+      <div class="pb-board" id="pbBoard"></div>
+      <div class="d-flex gap-2 mt-3 flex-wrap justify-content-center">
+        <button type="button" class="btn btn-sm btn-outline-dark rounded-pill px-3 fw-bold" id="pbEraserBtn" onclick="pbToggleEraser()">🧽 橡皮擦</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold" onclick="pbClearBoard()">🔄 清空豆盘</button>
+        <span class="badge bg-success-subtle text-success rounded-pill px-3 align-self-center" id="pbCountBadge">已拼 0 颗豆</span>
+      </div>
+    </div>
+
+    <div class="pb-card">
+      <strong style="font-size:14.5px">🌈 16 色马卡龙拼豆色盘</strong>
+      <div class="small text-muted mt-1">支持点放或按住鼠标/手指连续滑动铺豆！</div>
+      <div class="pb-swatch-grid" id="pbSwatches"></div>
+      <div class="mt-3 p-3 rounded-4" style="background:#fffbeb;border:1px solid #fde68a;font-size:12px;color:#92400e;line-height:1.6">
+        <strong>💡 亲子手工玩法：</strong><br>
+        拼好图案后点击「🔥 魔法熨斗定型」看拼豆融合变挂件，还能点「🖨 1:1 打印图纸」照着在家里拼实体拼豆！
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const PB_COLORS = [
+  '#1e293b','#ffffff','#ef4444','#f97316','#facc15','#22c55e','#06b6d4','#3b82f6',
+  '#8b5cf6','#ec4899','#fbcfe8','#fde68a','#b45309','#d97706','#94a3b8','#10b981'
+];
+const PB_TPLS = [
+  { name:'💖 彩虹爱心', rows:['................','..222....222....','.22222..22222...','22222222222222..','22333333333322..','22444444444422..','.255555555552...','..2666666662....','...27777772.....','....288882......','.....2992.......','......22........','................','................','................','................'] },
+  { name:'🦫 卡皮巴拉', rows:['................','......33........','.....3333.......','......55........','....ccccccc.....','...ccccccccc....','..cc0ccccc0cc...','..ccccccccccc...','..cccc000cccc...','..ccccccccccc...','...ccccccccc....','...ddcccccdd....','...ddcccccdd....','....cc...cc.....','................','................'] },
+  { name:'🐱 奶油小猫', rows:['................','..11......11....','..1a1....1a1....','..1111111111....','.111111111111...','.110111111011...','.11111aa11111...','.1a11111111a1...','..1111111111....','...11999911.....','...11111111.....','...11111111.....','....11..11......','................','................','................'] },
+  { name:'🚀 太空火箭', rows:['.......2........','......222.......','.....22222......','.....11111......','....1166611.....','....1166611.....','....1111111.....','...711111117....','..77111111177...','..77111111177...','..7..11111..7...','.....34443......','......343.......','.......4........','................','................'] },
+  { name:'👑 闪亮皇冠', rows:['................','................','..4....4....4...','..44..444..44...','..444.444.444...','..44444444444...','..42444644424...','..44444444444...','..44444444444...','..33333333333...','................','................','................','................','................','................'] },
+  { name:'🍓 甜美大草莓', rows:['......555.......','....5555555.....','.....55555......','...222222222....','..22422224222...','..22222222222...','..22242222242...','...222224222....','...242222222....','....2222422.....','.....22222......','......222.......','.......2........','................','................','................'] }
+];
+
+let pbGrid = Array.from({length:16}, () => Array(16).fill(''));
+let pbCurColor = PB_COLORS[9];
+let pbEraser = false;
+let pbDrawing = false;
+
+function pbRenderBoard() {
+  const el = document.getElementById('pbBoard');
+  let cnt = 0;
+  el.innerHTML = '';
+  for (let r = 0; r < 16; r++) {
+    for (let c = 0; c < 16; c++) {
+      const col = pbGrid[r][c];
+      if (col) cnt++;
+      const div = document.createElement('div');
+      div.className = 'pb-cell' + (col ? ' filled' : '');
+      if (col) div.style.background = col;
+      div.dataset.r = r; div.dataset.c = c;
+      div.onpointerdown = (e) => { pbDrawing = true; pbPaint(r, c, div); };
+      div.onpointerenter = () => { if (pbDrawing) pbPaint(r, c, div); };
+      el.appendChild(div);
+    }
+  }
+  document.getElementById('pbCountBadge').textContent = `已拼 ${cnt} 颗豆`;
+}
+window.addEventListener('pointerup', () => { pbDrawing = false; });
+
+function pbPaint(r, c, div) {
+  document.getElementById('pbBoard').classList.remove('ironed');
+  pbGrid[r][c] = pbEraser ? '' : pbCurColor;
+  div.className = 'pb-cell' + (pbGrid[r][c] ? ' filled' : '');
+  div.style.background = pbGrid[r][c] || '';
+  let cnt = 0; pbGrid.forEach(row => row.forEach(x => { if (x) cnt++; }));
+  document.getElementById('pbCountBadge').textContent = `已拼 ${cnt} 颗豆`;
+}
+function pbToggleEraser() {
+  pbEraser = !pbEraser;
+  document.getElementById('pbEraserBtn').className = pbEraser ? 'btn btn-sm btn-dark rounded-pill px-3 fw-bold' : 'btn btn-sm btn-outline-dark rounded-pill px-3 fw-bold';
+}
+function pbClearBoard() {
+  pbGrid = Array.from({length:16}, () => Array(16).fill(''));
+  document.getElementById('pbBoard').classList.remove('ironed');
+  pbRenderBoard();
+}
+function pbLoadTpl(idx) {
+  const t = PB_TPLS[idx]; if (!t) return;
+  const hexMap = '0123456789abcdef';
+  pbGrid = Array.from({length:16}, (_, r) => Array.from({length:16}, (__, c) => {
+    const ch = (t.rows[r] || '')[c] || '.';
+    const ci = hexMap.indexOf(ch);
+    return ci >= 0 ? PB_COLORS[ci] : '';
+  }));
+  document.getElementById('pbBoard').classList.remove('ironed');
+  pbRenderBoard();
+}
+function pbRunIron() {
+  const iron = document.getElementById('pbIron');
+  iron.classList.remove('run'); void iron.offsetWidth; iron.classList.add('run');
+  setTimeout(() => {
+    document.getElementById('pbBoard').classList.add('ironed');
+    alert('🔥 魔法熨斗定型完成！你的 3D 立体拼豆挂件已经融合成型啦，可点击「📸 导出挂件图」保存！');
+  }, 950);
+}
+function pbSavePng() {
+  const c = document.createElement('canvas'); c.width = 640; c.height = 640;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#fffdf9'; ctx.fillRect(0, 0, 640, 640);
+  for (let r = 0; r < 16; r++) for (let col = 0; col < 16; col++) {
+    const fill = pbGrid[r][col]; if (!fill) continue;
+    const x = 32 + col * 36 + 18, y = 32 + r * 36 + 18;
+    ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(x, y, 16, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fffdf9'; ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fill();
+  }
+  const a = document.createElement('a'); a.download = '知序AI_3D立体拼豆作品.png'; a.href = c.toDataURL('image/png'); a.click();
+}
+function pbPrintPattern() {
+  const w = window.open('', '_blank', 'width=820,height=860');
+  if (!w) return;
+  let cells = '';
+  for (let r = 0; r < 16; r++) for (let c = 0; c < 16; c++) {
+    cells += `<div style="border:1px solid #cbd5e1;border-radius:50%;background:${pbGrid[r][c] || '#fff'};width:32px;height:32px"></div>`;
+  }
+  w.document.write(`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>1:1 拼豆实体图纸</title></head><body style="font-family:sans-serif;text-align:center;padding:24px"><h2>🧩 知序 AI · 1:1 实体拼豆图纸</h2><p>打印后铺在透明拼豆板下方，照着颜色一颗颗放入拼豆即可！</p><div style="display:grid;grid-template-columns:repeat(16,32px);gap:4px;justify-content:center;margin:20px auto">${cells}</div><button onclick="window.print()" style="padding:10px 24px;border-radius:999px;background:#ec4899;color:#fff;border:0;font-weight:900">🖨 立即打印 / 存 PDF</button></body></html>`);
+  w.document.close();
+}
+
+document.getElementById('pbSwatches').innerHTML = PB_COLORS.map((col, i) =>
+  `<div class="pb-swatch ${col === pbCurColor ? 'active' : ''}" style="background:${col}" onclick="pbEraser=false;pbCurColor='${col}';document.querySelectorAll('.pb-swatch').forEach(x=>x.classList.remove('active'));this.classList.add('active')"></div>`
+).join('');
+document.getElementById('pbTplList').innerHTML = PB_TPLS.map((t, i) =>
+  `<button type="button" class="pb-tpl-btn" onclick="pbLoadTpl(${i})">${t.name}</button>`
+).join('');
+pbLoadTpl(1);
+</script>
+{% endblock %}

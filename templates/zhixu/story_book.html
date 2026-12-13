@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% block title %}📖 AI 魔法互动冒险绘本 · {{ brand }}{% endblock %}
+{% block page_title %}📖 AI 魔法互动冒险绘本{% endblock %}
+{% block content %}
+<style>
+.sb-shell{max-width:1180px;margin:0 auto;padding:8px 4px 44px;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+.sb-nav{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:#fff;border:2px solid #e9d5ff;border-radius:26px;padding:12px 20px;box-shadow:0 12px 28px rgba(139,92,246,.08);margin-bottom:18px}
+.sb-setup{background:linear-gradient(135deg,#fff,#fdf4ff 60%,#eff6ff);border:2px solid #e9d5ff;border-radius:28px;padding:24px;box-shadow:0 16px 36px rgba(139,92,246,.08);margin-bottom:20px}
+.sb-book-card{background:linear-gradient(160deg,#fffdf8,#fef9ee);border:3px solid #fde68a;border-radius:30px;padding:28px 30px;box-shadow:0 22px 48px rgba(180,83,9,.12);display:none}
+.sb-scene-box{background:linear-gradient(135deg,#eff6ff,#fdf2f8);border-radius:22px;padding:24px;text-align:center;margin-bottom:18px;border:1.5px solid #fff}
+.sb-choice-btn{border:2px solid #c084fc;background:#fff;color:#581c87;border-radius:18px;padding:14px 18px;font-size:15px;font-weight:900;cursor:pointer;transition:all .18s;text-align:left}
+.sb-choice-btn:hover{transform:translateY(-3px);background:linear-gradient(135deg,#ec4899,#8b5cf6);color:#fff;border-color:transparent;box-shadow:0 10px 22px rgba(236,72,153,.26)}
+</style>
+
+<div class="sb-shell">
+  <div class="sb-nav">
+    <div class="d-flex align-items-center gap-3">
+      <div style="width:46px;height:46px;border-radius:16px;background:linear-gradient(135deg,#8b5cf6,#ec4899);color:#fff;font-size:24px;display:flex;align-items:center;justify-content:center">📖</div>
+      <div>
+        <div style="font-size:18px;font-weight:900;color:#2d2438">AI 魔法互动冒险绘本 <span class="badge bg-primary-subtle text-primary rounded-pill" style="font-size:10.5px">把孩子写成故事主角</span></div>
+        <div style="font-size:12px;color:#64748b">每章由孩子亲自做选择决定剧情结局 · 支持双语朗读与 1:1 专属故事书打印</div>
+      </div>
+    </div>
+    <a href="{{ url_for('app_portal') }}" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold">← 返回门户</a>
+  </div>
+
+  <div class="sb-setup" id="sbSetup">
+    <h4 style="font-weight:900;color:#4c1d95;margin:0 0 14px">✨ 3 秒定制孩子的专属冒险绘本</h4>
+    <div class="row g-3">
+      <div class="col-md-4"><label class="form-label fw-bold small">👧 小主角名字</label><input id="sbHeroName" class="form-control rounded-pill" value="小宝" placeholder="输入孩子名字"></div>
+      <div class="col-md-4"><label class="form-label fw-bold small">🐾 魔法冒险伙伴</label><select id="sbPartner" class="form-select rounded-pill"><option value="🦫 卡皮巴拉">🦫 佛系卡皮巴拉</option><option value="🐱 奶油布偶猫">🐱 奶油布偶猫</option><option value="🦕 小恐龙多多">🦕 小恐龙多多</option><option value="🤖 AI 机器人小豆">🤖 AI 机器人小豆</option></select></div>
+      <div class="col-md-4"><label class="form-label fw-bold small">🌍 奇幻冒险世界</label><select id="sbWorld" class="form-select rounded-pill"><option value="space">🚀 神秘星际太空站</option><option value="ocean">🌊 海底珍珠王国</option><option value="forest">🌲 魔法水晶森林</option></select></div>
+    </div>
+    <div class="mt-3"><button type="button" class="btn rounded-pill px-4 py-2 fw-bold text-white" style="background:linear-gradient(135deg,#ec4899,#8b5cf6)" onclick="sbStartStory()">🪄 生成专属互动冒险绘本 →</button></div>
+  </div>
+
+  <div class="sb-book-card" id="sbBook">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+      <strong id="sbBookTitle" style="font-size:19px;color:#78350f"></strong>
+      <div class="d-flex gap-2">
+        <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 fw-bold" onclick="sbSpeakPage()">🔊 朗读本页</button>
+        <button type="button" class="btn btn-sm btn-warning rounded-pill px-3 fw-bold text-dark" onclick="sbPrintBook()">🖨 打印专属故事书</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold" onclick="document.getElementById('sbBook').style.display='none'">↻ 重新定制</button>
+      </div>
+    </div>
+    <div class="sb-scene-box">
+      <div id="sbSceneEmojis" style="font-size:64px;letter-spacing:8px"></div>
+      <div id="sbChapterBadge" class="badge bg-warning text-dark rounded-pill px-3 mt-2"></div>
+    </div>
+    <p id="sbText" style="font-size:17px;line-height:1.9;color:#1e293b;font-weight:700;margin-bottom:20px"></p>
+    <div id="sbChoices" class="d-grid gap-3"></div>
+  </div>
+</div>
+
+<script>
+let sbHistory = [], sbCurNode = null, sbHero = '小宝', sbPartner = '🦫 卡皮巴拉', sbWorld = 'space';
+function sbBuildTree(hero, partner, world) {
+  const wName = { space:'星际太空站', ocean:'海底珍珠王国', forest:'魔法水晶森林' }[world] || '奇幻王国';
+  const wIcon = { space:'🚀 🪐 ⭐', ocean:'🧜‍♀️ 🐬 🪸', forest:'🏰 🦄 🌸' }[world] || '✨';
+  return {
+    title: `《${hero}与${partner.split(' ')[1] || partner}的${wName}大冒险》`,
+    start: {
+      chap:'第一章 · 神秘启程', icons: `${partner.split(' ')[0]} ${wIcon}`,
+      text: `阳光明媚的早晨，勇敢的 ${hero} 收到了一封发光的金色邀请函！${partner} 蹦蹦跳跳地跑过来，邀请 ${hero} 一起前往神奇的${wName}寻找失落的智慧宝石。刚到入口，眼前出现了两条路——`,
+      choices: [
+        { label: '🚪 推开左边闪着蓝光的「水晶传送门」', next: 'crystal' },
+        { label: '🛶 坐上右边飘着花香的「彩虹飞船」', next: 'rainbow' }
+      ]
+    },
+    crystal: {
+      chap:'第二章 · 水晶迷宫的考验', icons: '💎 🔮 ✨',
+      text: `${hero} 和 ${partner} 穿过水晶传送门，来到一座亮晶晶的水晶迷宫！一只戴眼镜的猫头鹰守卫笑眯眯地说：“想要拿到地图，你们打算怎么通过迷宫呢？”`,
+      choices: [
+        { label: '🧭 用指南针和数学线索一起破解路线', next: 'win_smart' },
+        { label: '🎵 吹响音乐笛子请萤火虫带路', next: 'win_magic' }
+      ]
+    },
+    rainbow: {
+      chap:'第二章 · 云端彩虹奇遇', icons: '🌈 🎈 🦄',
+      text: `彩虹飞船载着 ${hero} 和 ${partner} 飞过软绵绵的云海！突然一颗调皮的小流星掉进了树洞里，请求大家帮忙把它送回天空——`,
+      choices: [
+        { label: '🤝 齐心协力搭起积木滑梯送流星回家', next: 'win_smart' },
+        { label: '🪄 用魔法星光吹泡泡托起小流星', next: 'win_magic' }
+      ]
+    },
+    win_smart: {
+      chap:'大结局 · 智慧探险家勋章', icons: '🏆 🌟 🎉',
+      text: `太棒啦！凭借 ${hero} 的聪明才智与 ${partner} 的默契配合，大家成功找到了闪耀的智慧宝石！${wName}的伙伴们举行了盛大的烟花庆典，授予 ${hero} 「最佳小小探险家」金色勋章！`,
+      choices: []
+    },
+    win_magic: {
+      chap:'大结局 · 爱心魔法守护者', icons: '👑 💖 🎆',
+      text: `温柔善良的 ${hero} 和 ${partner} 用爱心与创造力赢得了所有小伙伴的掌声！天空绽放出绚丽彩虹烟花，${hero} 的名字被刻在了${wName}的荣誉星光墙上，成为人人喜爱的魔法守护者！`,
+      choices: []
+    }
+  };
+}
+let sbTree = null;
+function sbStartStory() {
+  sbHero = (document.getElementById('sbHeroName').value || '小宝').trim();
+  sbPartner = document.getElementById('sbPartner').value;
+  sbWorld = document.getElementById('sbWorld').value;
+  sbTree = sbBuildTree(sbHero, sbPartner, sbWorld);
+  sbHistory = [];
+  document.getElementById('sbBookTitle').textContent = sbTree.title;
+  document.getElementById('sbBook').style.display = 'block';
+  sbGoNode('start');
+}
+function sbGoNode(key) {
+  sbCurNode = sbTree[key];
+  sbHistory.push(sbCurNode);
+  document.getElementById('sbSceneEmojis').textContent = sbCurNode.icons;
+  document.getElementById('sbChapterBadge').textContent = sbCurNode.chap;
+  document.getElementById('sbText').textContent = sbCurNode.text;
+  const box = document.getElementById('sbChoices');
+  if (sbCurNode.choices && sbCurNode.choices.length) {
+    box.innerHTML = sbCurNode.choices.map(c => `<button type="button" class="sb-choice-btn" onclick="sbGoNode('${c.next}')">${c.label}</button>`).join('');
+  } else {
+    box.innerHTML = `<button type="button" class="btn btn-success rounded-pill py-2 fw-bold" onclick="sbStartStory()">🎉 故事圆满结束！再选另一条分支重玩一次</button>`;
+  }
+}
+function sbSpeakPage() {
+  if (!sbCurNode || !window.speechSynthesis) return;
+  window.speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(sbCurNode.chap + '。' + sbCurNode.text);
+  u.lang = 'zh-CN'; u.rate = 0.98; u.pitch = 1.1; window.speechSynthesis.speak(u);
+}
+function sbPrintBook() {
+  const w = window.open('', '_blank', 'width=860,height=800'); if (!w) return;
+  const pages = sbHistory.map(n => `<div style="border:2px solid #fde68a;border-radius:18px;padding:20px;margin-bottom:16px;page-break-inside:avoid"><div style="font-size:44px;text-align:center">${n.icons}</div><h3>${n.chap}</h3><p style="font-size:16px;line-height:1.9">${n.text}</p></div>`).join('');
+  w.document.write(`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>${sbTree.title}</title></head><body style="font-family:sans-serif;max-width:760px;margin:0 auto;padding:24px"><h1 style="text-align:center">${sbTree.title}</h1><p style="text-align:center;color:#64748b">专属小作者：${sbHero} · 知序 AI 魔法绘本馆</p>${pages}<div style="text-align:center"><button onclick="window.print()" style="padding:10px 24px;border-radius:999px;background:#8b5cf6;color:#fff;border:0;font-weight:900">🖨 立即打印专属绘本</button></div></body></html>`);
+  w.document.close();
+}
+sbStartStory();
+</script>
+{% endblock %}

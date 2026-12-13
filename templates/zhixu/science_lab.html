@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% block title %}🧪 3D 互动科学实验台 · {{ brand }}{% endblock %}
+{% block page_title %}🧪 3D 互动科学实验台{% endblock %}
+{% block content %}
+<style>
+.sl-shell{max-width:1320px;margin:0 auto;padding:8px 4px 44px;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+.sl-nav{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:#fff;border:2px solid #dbeafe;border-radius:26px;padding:12px 20px;box-shadow:0 12px 28px rgba(37,99,235,.08);margin-bottom:18px}
+.sl-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.sl-tab{border:1.5px solid #e2e8f0;background:#fff;color:#334155;border-radius:999px;padding:8px 16px;font-size:13px;font-weight:900;cursor:pointer;transition:all .16s}
+.sl-tab.active{background:linear-gradient(135deg,#2563eb,#0891b2);color:#fff;border-color:transparent;box-shadow:0 6px 16px rgba(37,99,235,.28)}
+.sl-main{display:grid;grid-template-columns:1.45fr 1fr;gap:20px;align-items:start}
+@media(max-width:960px){.sl-main{grid-template-columns:1fr}}
+.sl-stage{background:linear-gradient(145deg,#0f172a,#1e293b);border-radius:28px;padding:18px;box-shadow:0 22px 48px rgba(15,23,42,.24);border:2px solid #334155;position:relative}
+.sl-canvas{width:100%;height:420px;border-radius:20px;display:block;background:#0b1220}
+.sl-ctrl-card{background:#fff;border:1.5px solid #e2e8f0;border-radius:26px;padding:20px;box-shadow:0 12px 28px rgba(15,23,42,.06)}
+</style>
+
+<div class="sl-shell">
+  <div class="sl-nav">
+    <div class="d-flex align-items-center gap-3">
+      <div style="width:46px;height:46px;border-radius:16px;background:linear-gradient(135deg,#0ea5e9,#6366f1);color:#fff;font-size:24px;display:flex;align-items:center;justify-content:center">🧪</div>
+      <div>
+        <div style="font-size:18px;font-weight:900;color:#0f172a">3D 互动科学实验台 <span class="badge bg-info-subtle text-info rounded-pill" style="font-size:10.5px">1–6 年级 STEM 科学课标</span></div>
+        <div style="font-size:12px;color:#64748b">安全在线亲手操作 5 大经典物理/化学/天文实验，边玩边懂科学原理</div>
+      </div>
+    </div>
+    <a href="{{ url_for('app_portal') }}" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold">← 返回门户</a>
+  </div>
+
+  <div class="sl-tabs" id="slTabs">
+    <button type="button" class="sl-tab active" onclick="slSwitch('volcano',this)">🌋 火山喷发化学实验</button>
+    <button type="button" class="sl-tab" onclick="slSwitch('density',this)">🌈 七色彩虹密度塔</button>
+    <button type="button" class="sl-tab" onclick="slSwitch('circuit',this)">💡 串联电路点亮灯泡</button>
+    <button type="button" class="sl-tab" onclick="slSwitch('prism',this)">🔺 三棱镜光学色散</button>
+    <button type="button" class="sl-tab" onclick="slSwitch('solar',this)">🪐 太阳系行星公转</button>
+  </div>
+
+  <div class="sl-main">
+    <div class="sl-stage">
+      <canvas class="sl-canvas" id="slCanvas" width="760" height="420"></canvas>
+    </div>
+    <div class="sl-ctrl-card">
+      <span class="badge bg-primary-subtle text-primary rounded-pill px-3 mb-2" id="slGradeBadge">小学三年级 · 化学反应</span>
+      <h3 id="slTitle" style="font-size:20px;font-weight:900;color:#0f172a;margin:0 0 8px">🌋 小苏打 + 白醋火山喷发</h3>
+      <p id="slDesc" style="font-size:13px;color:#475569;line-height:1.7;margin-bottom:16px"></p>
+      <div id="slControls" class="d-flex flex-column gap-3 mb-3"></div>
+      <div class="p-3 rounded-4" style="background:#f0fdf4;border:1px solid #bbf7d0;font-size:12.5px;color:#166534;line-height:1.7">
+        <strong>🔬 科学原理解密：</strong>
+        <div id="slPrinciple" class="mt-1"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const SL_META = {
+  volcano: { grade:'三年级 · 酸碱反应', title:'🌋 小苏打 + 白醋火山喷发', desc:'拖动滑块调节小苏打与白醋的用量，点击「混合引爆」观察二氧化碳泡沫从火山口喷涌而出！', principle:'小苏打（碳酸氢钠）与白醋（醋酸）发生酸碱反应，瞬间产生大量二氧化碳（CO₂）气体，将红色洗洁精液体推挤成壮观的火山泡沫！' },
+  density: { grade:'四年级 · 液体密度', title:'🌈 七色彩虹液体密度塔', desc:'依次点击倒入不同密度的液体，看看它们为什么不会混在一起，而是乖乖叠成漂亮彩虹塔！', principle:'密度越大的液体（如蜂蜜 1.42 g/cm³）越重、沉在最底层；密度越小的液体（如食用油 0.91 g/cm³、酒精 0.79 g/cm³）越轻、浮在最上面。' },
+  circuit: { grade:'四年级 · 物理电学', title:'💡 串联电路点亮小灯泡', desc:'拨动开关接通闭合回路，尝试增加电池节数，观察电子流动速度与小灯泡亮度的变化！', principle:'只有当电源（电池）、导线、开关和用电器（小灯泡）连成「闭合回路」时，电流才能通过灯丝发光；串联电池越多，电压越高，灯泡越亮！' },
+  prism: { grade:'五年级 · 物理光学', title:'🔺 牛顿三棱镜色散实验', desc:'拖动光线入射角度，观察一束白色太阳光穿过玻璃三棱镜后折射出的七彩光谱！', principle:'太阳白光其实是由红、橙、黄、绿、蓝、靛、紫七种色光混合而成的。不同色光在玻璃中的折射率不同，红光偏折最小、紫光偏折最大，因而色散展开。' },
+  solar: { grade:'六年级 · 宇宙天文', title:'🪐 太阳系八大行星公转模拟', desc:'调节时间加速倍率，直观观察水、金、地、火、木、土、天王、海王八大行星绕太阳公转！', principle:'太阳占据太阳系 99.86% 的质量，它的强大万有引力牵引着八大行星在各自椭圆轨道上不停公转，离太阳越近的行星公转速度越快！' }
+};
+
+let slMode = 'volcano', slState = { soda: 5, vinegar: 5, erupting: 0, layers: 1, swOn: true, batteries: 2, angle: 28, speed: 1.2 };
+let slParts = [], slTick = 0;
+
+function slSwitch(mode, btn) {
+  slMode = mode; slParts = [];
+  document.querySelectorAll('#slTabs .sl-tab').forEach(x => x.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  const m = SL_META[mode];
+  document.getElementById('slGradeBadge').textContent = m.grade;
+  document.getElementById('slTitle').textContent = m.title;
+  document.getElementById('slDesc').textContent = m.desc;
+  document.getElementById('slPrinciple').textContent = m.principle;
+  const ctrl = document.getElementById('slControls');
+  if (mode === 'volcano') {
+    ctrl.innerHTML = `<label class="small fw-bold">🥄 小苏打用量：<span id="vSoda">${slState.soda}</span> 勺<input type="range" class="form-range" min="1" max="10" value="${slState.soda}" oninput="slState.soda=+this.value;document.getElementById('vSoda').textContent=this.value"></label>
+      <label class="small fw-bold">🍶 白醋用量：<span id="vVin">${slState.vinegar}</span> 毫升<input type="range" class="form-range" min="1" max="10" value="${slState.vinegar}" oninput="slState.vinegar=+this.value;document.getElementById('vVin').textContent=this.value"></label>
+      <button type="button" class="btn btn-danger rounded-pill fw-bold" onclick="slState.erupting=140">🌋 混合引爆火山！</button>`;
+  } else if (mode === 'density') {
+    ctrl.innerHTML = `<button type="button" class="btn btn-primary rounded-pill fw-bold" onclick="slState.layers=Math.min(5,slState.layers+1)">💧 倒入下一层液体（当前 ${slState.layers}/5 层）</button>
+      <button type="button" class="btn btn-outline-secondary rounded-pill fw-bold" onclick="slState.layers=1">🔄 清空烧杯重倒</button>`;
+  } else if (mode === 'circuit') {
+    ctrl.innerHTML = `<button type="button" class="btn btn-success rounded-pill fw-bold" onclick="slState.swOn=!slState.swOn">⚡ 切换电路开关（开 / 关）</button>
+      <label class="small fw-bold">🔋 串联电池数量：<span id="vBat">${slState.batteries}</span> 节<input type="range" class="form-range" min="1" max="3" value="${slState.batteries}" oninput="slState.batteries=+this.value;document.getElementById('vBat').textContent=this.value"></label>`;
+  } else if (mode === 'prism') {
+    ctrl.innerHTML = `<label class="small fw-bold">🔦 调节光源入射角度：<span id="vAng">${slState.angle}</span>°<input type="range" class="form-range" min="10" max="50" value="${slState.angle}" oninput="slState.angle=+this.value;document.getElementById('vAng').textContent=this.value"></label>`;
+  } else {
+    ctrl.innerHTML = `<label class="small fw-bold">⏱️ 公转时间倍速：<span id="vSpd">${slState.speed}</span>x<input type="range" class="form-range" min="0.2" max="4" step="0.2" value="${slState.speed}" oninput="slState.speed=+this.value;document.getElementById('vSpd').textContent=this.value"></label>`;
+  }
+}
+
+(function slLoop() {
+  const cvs = document.getElementById('slCanvas'), ctx = cvs.getContext('2d');
+  slTick++;
+  ctx.clearRect(0, 0, 760, 420);
+  if (slMode === 'volcano') {
+    ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, 760, 420);
+    ctx.fillStyle = '#7c2d12'; ctx.beginPath(); ctx.moveTo(200, 390); ctx.lineTo(340, 170); ctx.lineTo(420, 170); ctx.lineTo(560, 390); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ea580c'; ctx.fillRect(348, 166, 64, 14);
+    if (slState.erupting > 0) {
+      slState.erupting--;
+      const power = (slState.soda + slState.vinegar) * 0.6;
+      for (let i = 0; i < 4; i++) slParts.push({ x: 380 + (Math.random() - 0.5) * 40, y: 170, vx: (Math.random() - 0.5) * 5, vy: -(4 + Math.random() * power), r: 6 + Math.random() * 8, c: Math.random() > 0.4 ? '#fb923c' : '#ef4444', l: 1 });
+    }
+    slParts.forEach(p => { p.x += p.vx; p.y += p.vy; p.vy += 0.22; p.l -= 0.015; ctx.globalAlpha = Math.max(0, p.l); ctx.fillStyle = p.c; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill(); });
+    ctx.globalAlpha = 1; slParts = slParts.filter(p => p.l > 0);
+  } else if (slMode === 'density') {
+    const ls = [{c:'#b45309',t:'🍯 蜂蜜 (1.42)'},{c:'#2563eb',t:'🧴 洗洁精 (1.06)'},{c:'#06b6d4',t:'💧 清水 (1.00)'},{c:'#facc15',t:'🫒 食用油 (0.91)'},{c:'#ec4899',t:'🧪 染色酒精 (0.79)'}];
+    ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 4; ctx.strokeRect(270, 50, 220, 330);
+    for (let i = 0; i < slState.layers; i++) {
+      const y = 380 - (i + 1) * 62;
+      ctx.fillStyle = ls[i].c; ctx.fillRect(272, y, 216, 60);
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 14px sans-serif'; ctx.fillText(ls[i].t, 316, y + 36);
+    }
+  } else if (slMode === 'circuit') {
+    ctx.strokeStyle = slState.swOn ? '#38bdf8' : '#64748b'; ctx.lineWidth = 5;
+    ctx.strokeRect(160, 100, 440, 220);
+    ctx.fillStyle = '#f59e0b'; ctx.fillRect(140, 170, 40, 80);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 13px sans-serif'; ctx.fillText(slState.batteries + '节电池', 130, 275);
+    const bright = slState.swOn ? (0.35 + slState.batteries * 0.22) : 0.08;
+    ctx.fillStyle = slState.swOn ? `rgba(253,224,71,${bright})` : '#334155';
+    ctx.beginPath(); ctx.arc(600, 210, 44, 0, Math.PI * 2); ctx.fill();
+    ctx.font = '38px sans-serif'; ctx.fillText('💡', 581, 224);
+    if (slState.swOn) {
+      for (let i = 0; i < 12; i++) {
+        const d = ((slTick * slState.batteries * 2 + i * 110) % 1320);
+        let ex = 160, ey = 100;
+        if (d < 440) { ex = 160 + d; ey = 100; } else if (d < 660) { ex = 600; ey = 100 + (d - 440); } else if (d < 1100) { ex = 600 - (d - 660); ey = 320; } else { ex = 160; ey = 320 - (d - 1100); }
+        ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(ex, ey, 5, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+  } else if (slMode === 'prism') {
+    ctx.fillStyle = 'rgba(186,230,253,0.28)'; ctx.strokeStyle = '#7dd3fc'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(380, 90); ctx.lineTo(280, 320); ctx.lineTo(480, 320); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.moveTo(60, 230 + slState.angle * 1.6); ctx.lineTo(332, 200); ctx.stroke();
+    const cols = ['#ef4444','#f97316','#facc15','#22c55e','#3b82f6','#6366f1','#a855f7'];
+    cols.forEach((c, i) => {
+      ctx.strokeStyle = c; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(426, 204 + i * 3); ctx.lineTo(720, 140 + i * 26 + slState.angle * 0.6); ctx.stroke();
+    });
+  } else {
+    ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(380, 210, 24, 0, Math.PI * 2); ctx.fill();
+    const pls = [[52,'#94a3b8',4,2.8],[78,'#fcd34d',6,2.1],[106,'#38bdf8',7,1.6],[134,'#f87171',5,1.2],[168,'#fdba74',11,0.8],[204,'#fde68a',9,0.55]];
+    pls.forEach(([r, c, sz, spd]) => {
+      ctx.strokeStyle = 'rgba(148,163,184,.25)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(380, 210, r, 0, Math.PI * 2); ctx.stroke();
+      const a = slTick * 0.015 * spd * slState.speed;
+      ctx.fillStyle = c; ctx.beginPath(); ctx.arc(380 + Math.cos(a) * r, 210 + Math.sin(a) * r, sz, 0, Math.PI * 2); ctx.fill();
+    });
+  }
+  requestAnimationFrame(slLoop);
+})();
+
+slSwitch('volcano', document.querySelector('#slTabs .sl-tab'));
+</script>
+{% endblock %}

@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+{% block title %}🏪 梦想小镇 · 小小财商模拟经营 · {{ brand }}{% endblock %}
+{% block page_title %}🏪 梦想小镇 · 小小财商模拟经营{% endblock %}
+{% block content %}
+<style>
+.dt-shell{max-width:1240px;margin:0 auto;padding:8px 4px 44px;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+.dt-nav{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:#fff;border:2px solid #fde68a;border-radius:26px;padding:12px 20px;box-shadow:0 12px 28px rgba(245,158,11,.10);margin-bottom:18px}
+.dt-grid{display:grid;grid-template-columns:1.35fr 1fr;gap:20px;align-items:start}
+@media(max-width:960px){.dt-grid{grid-template-columns:1fr}}
+.dt-shop{background:linear-gradient(155deg,#fffbeb,#fdf2f8 60%,#eff6ff);border:2.5px solid #fff;border-radius:30px;padding:22px;box-shadow:0 18px 40px rgba(245,158,11,.12)}
+.dt-cust-box{background:#fff;border:2px solid #fde68a;border-radius:22px;padding:18px;display:flex;align-items:center;gap:16px;margin-bottom:18px}
+.dt-menu{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.dt-item-btn{border:2px solid #e2e8f0;background:#fff;border-radius:18px;padding:12px 8px;text-align:center;cursor:pointer;transition:all .15s}
+.dt-item-btn:hover{transform:translateY(-3px);border-color:#f59e0b}
+.dt-item-btn.picked{border-color:#10b981;background:#ecfdf5;box-shadow:0 0 0 3px rgba(16,185,129,.2)}
+.dt-upg-card{background:#fff;border:1.5px solid #e2e8f0;border-radius:24px;padding:18px;box-shadow:0 10px 26px rgba(15,23,42,.06)}
+</style>
+
+<div class="dt-shell">
+  <div class="dt-nav">
+    <div class="d-flex align-items-center gap-3">
+      <div style="width:46px;height:46px;border-radius:16px;background:linear-gradient(135deg,#f59e0b,#ec4899);color:#fff;font-size:24px;display:flex;align-items:center;justify-content:center">🏪</div>
+      <div>
+        <div style="font-size:18px;font-weight:900;color:#1e293b">梦想小镇 · 小小财商模拟经营</div>
+        <div style="font-size:12px;color:#64748b">萌宠顾客点单 → 制作配餐 → 口算找零赚金币 → 升级你的梦想小店！</div>
+      </div>
+    </div>
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+      <span class="badge bg-warning text-dark rounded-pill px-3 py-2 fs-6" id="dtCoinsBadge">🪙 金币：30</span>
+      <span class="badge bg-success-subtle text-success rounded-pill px-3 py-2" id="dtOrdersBadge">✅ 已完成订单：0</span>
+      <a href="{{ url_for('app_portal') }}" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold">← 返回门户</a>
+    </div>
+  </div>
+
+  <div class="dt-grid">
+    <div class="dt-shop">
+      <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <strong style="font-size:16px;color:#92400e" id="dtShopName">🧋 彩虹波波奶茶甜品屋 · Lv.1</strong>
+        <div id="dtDecorBar" style="font-size:22px;letter-spacing:4px"></div>
+      </div>
+
+      <div class="dt-cust-box">
+        <div id="dtCustEmoji" style="font-size:58px">🦫</div>
+        <div style="flex:1">
+          <div id="dtCustTitle" style="font-size:15px;font-weight:900;color:#0f172a"></div>
+          <div id="dtOrderDesc" style="font-size:14px;color:#be185d;font-weight:800;margin-top:4px"></div>
+        </div>
+      </div>
+
+      <div class="small fw-bold text-muted mb-2">① 点击配齐顾客点的商品：</div>
+      <div class="dt-menu" id="dtMenuGrid"></div>
+
+      <div id="dtMathBox" style="display:none;margin-top:16px;background:#fff;border:2px solid #93c5fd;border-radius:18px;padding:16px">
+        <div id="dtMathPrompt" style="font-size:15px;font-weight:900;color:#1e3a8a;margin-bottom:10px"></div>
+        <div class="d-flex gap-2 flex-wrap" id="dtMathOpts"></div>
+      </div>
+      <div id="dtMsg" class="small fw-bold mt-2"></div>
+    </div>
+
+    <div class="dt-upg-card">
+      <strong style="font-size:15px;color:#0f172a">✨ 用赚到的金币升级店铺装潢</strong>
+      <div class="small text-muted mt-1 mb-3">学会精打细算、合理储蓄与消费，把小店打造成五星网红店！</div>
+      <div id="dtUpgList" class="d-flex flex-column gap-2"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const DT_ITEMS = [
+  { id:'boba', em:'🧋', name:'波波奶茶', price:8 }, { id:'cake', em:'🍰', name:'草莓蛋糕', price:12 },
+  { id:'donut', em:'🍩', name:'甜甜圈', price:6 }, { id:'ice', em:'🍦', name:'冰淇淋', price:5 },
+  { id:'juice', em:'🍊', name:'鲜榨橙汁', price:7 }, { id:'pudding', em:'🍮', name:'焦糖布丁', price:9 }
+];
+const DT_CUSTS = [['🦫','卡皮巴拉顾客'],['🐱','布偶猫顾客'],['🐰','垂耳兔顾客'],['🐼','熊猫顾客'],['🦊','小狐狸顾客']];
+const DT_UPGS = [
+  { id:'lamp', em:'🏮', name:'暖光星辰吊灯', cost:20 },
+  { id:'plant', em:'🪴', name:'门口招财盆栽', cost:35 },
+  { id:'cat', em:'🛎️', name:'叮咚收银台', cost:50 },
+  { id:'crown', em:'🏆', name:'五星网红金招牌', cost:80 }
+];
+let dtCoins = 30, dtDone = 0, dtOwned = [], dtOrder = [], dtPicked = [], dtPaid = 20, dtTotal = 0;
+
+function dtNewOrder() {
+  dtPicked = [];
+  const cust = DT_CUSTS[Math.floor(Math.random() * DT_CUSTS.length)];
+  const shuffled = [...DT_ITEMS].sort(() => Math.random() - 0.5);
+  dtOrder = shuffled.slice(0, 2);
+  dtTotal = dtOrder.reduce((s, x) => s + x.price, 0);
+  dtPaid = dtTotal <= 15 ? 20 : (dtTotal <= 25 ? 30 : 50);
+  document.getElementById('dtCustEmoji').textContent = cust[0];
+  document.getElementById('dtCustTitle').textContent = `${cust[1]}进店点单啦！`;
+  document.getElementById('dtOrderDesc').textContent = `想要：${dtOrder.map(x => `${x.em}${x.name}(¥${x.price})`).join(' + ')}（合计 ¥${dtTotal}）`;
+  document.getElementById('dtMathBox').style.display = 'none';
+  document.getElementById('dtMsg').textContent = '';
+  dtRenderMenu();
+}
+function dtRenderMenu() {
+  document.getElementById('dtMenuGrid').innerHTML = DT_ITEMS.map(x =>
+    `<button type="button" class="dt-item-btn ${dtPicked.includes(x.id) ? 'picked' : ''}" onclick="dtPick('${x.id}')">
+      <div style="font-size:34px">${x.em}</div><div style="font-size:13px;font-weight:900">${x.name}</div><div style="font-size:11.5px;color:#d97706;font-weight:800">¥ ${x.price}</div>
+    </button>`
+  ).join('');
+}
+function dtPick(id) {
+  if (!dtOrder.some(x => x.id === id)) { document.getElementById('dtMsg').textContent = '💡 顾客没有点这个哦，看清楚上方订单再选！'; document.getElementById('dtMsg').style.color = '#dc2626'; return; }
+  if (!dtPicked.includes(id)) dtPicked.push(id);
+  dtRenderMenu();
+  if (dtOrder.every(x => dtPicked.includes(x.id))) {
+    const change = dtPaid - dtTotal;
+    const opts = Array.from(new Set([change, Math.max(0, change + 2), Math.max(1, change - 1), change + 5])).sort((a, b) => a - b);
+    document.getElementById('dtMathBox').style.display = 'block';
+    document.getElementById('dtMathPrompt').textContent = `② 口算找零：订单共 ¥${dtTotal}，顾客付了 ¥${dtPaid}，应该找零多少元？`;
+    document.getElementById('dtMathOpts').innerHTML = opts.map(v =>
+      `<button type="button" class="btn btn-outline-primary rounded-pill px-4 fw-bold" onclick="dtCheckChange(${v},${change})">找零 ¥${v}</button>`
+    ).join('');
+  }
+}
+function dtCheckChange(val, ans) {
+  if (val === ans) {
+    dtCoins += 15; dtDone++;
+    document.getElementById('dtCoinsBadge').textContent = `🪙 金币：${dtCoins}`;
+    document.getElementById('dtOrdersBadge').textContent = `✅ 已完成订单：${dtDone}`;
+    document.getElementById('dtMsg').textContent = '🎉 找零完全正确！顾客点赞好评，赚取 +15 金币！';
+    document.getElementById('dtMsg').style.color = '#15803d';
+    dtRenderUpgs();
+    setTimeout(dtNewOrder, 1200);
+  } else {
+    document.getElementById('dtMsg').textContent = `💡 再算一算哦：${dtPaid} 减去 ${dtTotal} 等于多少呢？`;
+    document.getElementById('dtMsg').style.color = '#dc2626';
+  }
+}
+function dtBuyUpg(id) {
+  const u = DT_UPGS.find(x => x.id === id);
+  if (!u || dtOwned.includes(id) || dtCoins < u.cost) return;
+  dtCoins -= u.cost; dtOwned.push(id);
+  document.getElementById('dtCoinsBadge').textContent = `🪙 金币：${dtCoins}`;
+  document.getElementById('dtDecorBar').textContent = dtOwned.map(oid => (DT_UPGS.find(z => z.id === oid) || {}).em || '').join(' ');
+  document.getElementById('dtShopName').textContent = `🧋 彩虹波波奶茶甜品屋 · Lv.${1 + dtOwned.length}`;
+  dtRenderUpgs();
+}
+function dtRenderUpgs() {
+  document.getElementById('dtUpgList').innerHTML = DT_UPGS.map(u => {
+    const has = dtOwned.includes(u.id);
+    return `<div class="d-flex justify-content-between align-items-center p-2 rounded-3 border" style="background:${has ? '#f0fdf4' : '#faf8f4'}">
+      <div><span style="font-size:22px;margin-right:6px">${u.em}</span><strong style="font-size:13px">${u.name}</strong><div class="small text-muted">需 ${u.cost} 金币</div></div>
+      <button type="button" class="btn btn-sm ${has ? 'btn-success' : (dtCoins >= u.cost ? 'btn-warning text-dark' : 'btn-outline-secondary')} rounded-pill px-3 fw-bold" ${has || dtCoins < u.cost ? 'disabled' : ''} onclick="dtBuyUpg('${u.id}')">${has ? '✓ 已装潢' : '购买'}</button>
+    </div>`;
+  }).join('');
+}
+dtRenderUpgs(); dtNewOrder();
+</script>
+{% endblock %}

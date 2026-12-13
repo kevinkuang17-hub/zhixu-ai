@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% block title %}🍡 奶油胶咕卡 & 3D 捏捏乐工坊 · {{ brand }}{% endblock %}
+{% block page_title %}🍡 奶油胶咕卡 & 捏捏乐工坊{% endblock %}
+{% block content %}
+<style>
+.gk-shell{max-width:1320px;margin:0 auto;padding:8px 4px 44px;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+.gk-nav{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:#fff;border:2px solid #fbcfe8;border-radius:26px;padding:12px 20px;box-shadow:0 12px 30px rgba(236,72,153,.10);margin-bottom:18px}
+.gk-seg{display:inline-flex;background:#fdf2f8;padding:4px;border-radius:999px;border:1px solid #fbcfe8}
+.gk-seg button{border:0;background:transparent;padding:7px 18px;border-radius:999px;font-size:13px;font-weight:900;color:#9d174d;cursor:pointer}
+.gk-seg button.active{background:linear-gradient(135deg,#ec4899,#a855f7);color:#fff;box-shadow:0 5px 14px rgba(236,72,153,.28)}
+.gk-grid{display:grid;grid-template-columns:1fr 330px;gap:20px;align-items:start}
+@media(max-width:960px){.gk-grid{grid-template-columns:1fr}}
+.gk-stage{position:relative;min-height:480px;border-radius:30px;background:radial-gradient(circle at 50% 45%,#fff5f8,#f5f0ff 60%,#eef6ff);border:2.5px solid #fff;box-shadow:0 20px 44px rgba(236,72,153,.12);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px}
+.gk-disk{position:relative;width:340px;height:340px;background:linear-gradient(145deg,rgba(255,255,255,.92),rgba(253,242,248,.88));border:6px solid #fff;box-shadow:0 20px 40px rgba(236,72,153,.22),inset 0 4px 14px rgba(255,255,255,.95);overflow:hidden;transition:border-radius .3s}
+.gk-disk.shape-round{border-radius:50%}
+.gk-disk.shape-card{border-radius:32px}
+.gk-disk.shape-pill{border-radius:90px}
+.gk-cream-canvas{position:absolute;inset:0;width:100%;height:100%;z-index:4;cursor:crosshair;touch-action:none}
+.gk-charm{position:absolute;transform:translate(-50%,-50%);z-index:8;font-size:44px;cursor:grab;user-select:none;filter:drop-shadow(0 6px 10px rgba(0,0,0,.20))}
+
+/* 3D 解压捏捏乐 */
+.sq-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+@media(max-width:860px){.sq-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:520px){.sq-grid{grid-template-columns:1fr}}
+.sq-card{background:linear-gradient(160deg,#fff,#fdf2f8);border:2.5px solid #fff;border-radius:28px;padding:24px 16px;text-align:center;box-shadow:0 16px 34px rgba(236,72,153,.10);cursor:pointer;user-select:none}
+.sq-toy{display:inline-flex;width:146px;height:146px;border-radius:46% 54% 48% 52% / 50% 46% 54% 50%;align-items:center;justify-content:center;font-size:78px;box-shadow:inset 0 12px 20px rgba(255,255,255,.85),inset 0 -14px 24px rgba(0,0,0,.14),0 18px 30px rgba(236,72,153,.20);transition:transform .42s cubic-bezier(.34,1.56,.64,1)}
+.sq-card.squished .sq-toy{transform:scale(1.26,0.68) translateY(14px);transition:transform .09s ease-out}
+</style>
+
+<div class="gk-shell">
+  <div class="gk-nav">
+    <div class="d-flex align-items-center gap-3">
+      <div style="width:46px;height:46px;border-radius:16px;background:linear-gradient(135deg,#ff7eb3,#f59e0b);color:#fff;font-size:24px;display:flex;align-items:center;justify-content:center">🍡</div>
+      <div>
+        <div style="font-size:18px;font-weight:900;color:#2d2438">奶油胶咕卡 & 3D 解压捏捏乐工坊</div>
+        <div style="font-size:12px;color:#7c6f89">挤 3D 立体奶油胶 + 贴珍珠小熊咕卡盘 + 6 款慢回弹 ASMR 解压捏捏乐</div>
+      </div>
+    </div>
+    <div class="gk-seg">
+      <button type="button" class="active" id="tabGukaBtn" onclick="gkSwitchMode('guka')">✨ 奶油胶咕卡 DIY</button>
+      <button type="button" id="tabSquishBtn" onclick="gkSwitchMode('squish')">🍡 3D 解压捏捏乐</button>
+    </div>
+    <a href="{{ url_for('app_portal') }}" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold">← 返回门户</a>
+  </div>
+
+  <div id="gkPanelGuka" class="gk-grid">
+    <div class="gk-stage">
+      <div class="d-flex gap-2 mb-3 flex-wrap justify-content-center">
+        <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-bold" onclick="gkSetShape('shape-round')">⭕ 圆形咕卡</button>
+        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-bold" onclick="gkSetShape('shape-card')">🪪 方形咕卡</button>
+        <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-3 fw-bold" onclick="gkSetShape('shape-pill')">☁️ 云朵椭圆</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold" onclick="gkClearGuka()">🧹 重做</button>
+        <button type="button" class="btn btn-sm btn-warning rounded-pill px-3 fw-bold text-dark" onclick="gkExportGuka()">📸 保存咕卡</button>
+      </div>
+      <div class="gk-disk shape-round" id="gkDisk">
+        <canvas class="gk-cream-canvas" id="gkCanvas" width="340" height="340"></canvas>
+        <div id="gkCharmsLayer"></div>
+      </div>
+      <div class="small text-muted mt-3">💡 直接在咕卡盘上拖动鼠标/手指即可挤出 3D 立体奶油胶，再点右侧配件贴上去！</div>
+    </div>
+
+    <div class="p-3 bg-white rounded-4 border shadow-sm">
+      <strong style="font-size:14px">🍦 选择奶油胶颜色</strong>
+      <div class="d-flex gap-2 flex-wrap my-2" id="gkCreamSwatches"></div>
+      <strong style="font-size:14px;display:block;margin-top:14px">🎀 点击贴上咕卡滴胶配件</strong>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px" id="gkCharmGrid"></div>
+    </div>
+  </div>
+
+  <div id="gkPanelSquish" style="display:none">
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+      <strong style="font-size:16px;color:#9d174d">🍡 按住不放体验慢回弹 3D 果冻挤压 + ASMR 软糯音效！</strong>
+      <span class="badge bg-danger rounded-pill px-3 py-2" id="sqCountBadge">今日已解压：0 次</span>
+    </div>
+    <div class="sq-grid" id="sqGrid"></div>
+  </div>
+</div>
+
+<script>
+const GK_CREAMS = ['#fbcfe8','#fde68a','#bfdbfe','#bbf7d0','#ddd6fe','#ffffff'];
+const GK_CHARMS = ['🦫','🐱','🧸','🎀','👑','💎','🍓','🧁','🦋','🌈','⭐','🌸','🦄','🐼','🫧','💖'];
+const SQ_TOYS = [
+  { name:'柚子卡皮巴拉捏捏', emoji:'🦫', bg:'linear-gradient(145deg,#fef3c7,#fdba74)' },
+  { name:'粉嫩猫爪捏捏', emoji:'🐾', bg:'linear-gradient(145deg,#fce7f3,#f9a8d4)' },
+  { name:'奶油草莓熊捏捏', emoji:'🧸', bg:'linear-gradient(145deg,#ffe4e6,#fda4af)' },
+  { name:'软乎乎吐司捏捏', emoji:'🍞', bg:'linear-gradient(145deg,#fef9c3,#fcd34d)' },
+  { name:'焦糖布丁捏捏', emoji:'🍮', bg:'linear-gradient(145deg,#ffedd5,#fb923c)' },
+  { name:'爆汁水蜜桃捏捏', emoji:'🍑', bg:'linear-gradient(145deg,#fdf2f8,#f472b6)' }
+];
+
+let gkCreamCol = GK_CREAMS[0], gkDrawing = false, gkCharms = [], sqTotal = 0, gkCtxAudio = null;
+
+function gkSwitchMode(m) {
+  document.getElementById('gkPanelGuka').style.display = m === 'guka' ? 'grid' : 'none';
+  document.getElementById('gkPanelSquish').style.display = m === 'squish' ? 'block' : 'none';
+  document.getElementById('tabGukaBtn').classList.toggle('active', m === 'guka');
+  document.getElementById('tabSquishBtn').classList.toggle('active', m === 'squish');
+}
+function gkSetShape(cls) { document.getElementById('gkDisk').className = 'gk-disk ' + cls; }
+function gkClearGuka() {
+  const c = document.getElementById('gkCanvas'); c.getContext('2d').clearRect(0, 0, 340, 340);
+  gkCharms = []; document.getElementById('gkCharmsLayer').innerHTML = '';
+}
+function gkAddCharm(em) {
+  const id = 'ch_' + Date.now();
+  const x = 30 + Math.floor(Math.random() * 40), y = 30 + Math.floor(Math.random() * 40);
+  gkCharms.push({ id, em, x, y });
+  const el = document.createElement('div');
+  el.className = 'gk-charm'; el.textContent = em; el.style.left = x + '%'; el.style.top = y + '%';
+  el.onpointerdown = e => {
+    e.stopPropagation(); el.setPointerCapture(e.pointerId);
+    const rect = document.getElementById('gkDisk').getBoundingClientRect();
+    const mv = ev => {
+      const nx = Math.max(10, Math.min(90, ((ev.clientX - rect.left) / rect.width) * 100));
+      const ny = Math.max(10, Math.min(90, ((ev.clientY - rect.top) / rect.height) * 100));
+      el.style.left = nx + '%'; el.style.top = ny + '%';
+      const obj = gkCharms.find(z => z.id === id); if (obj) { obj.x = nx; obj.y = ny; }
+    };
+    const up = () => { el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); };
+    el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up);
+  };
+  document.getElementById('gkCharmsLayer').appendChild(el);
+}
+function gkExportGuka() {
+  const c = document.createElement('canvas'); c.width = 340; c.height = 340;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#fff5f8'; ctx.fillRect(0, 0, 340, 340);
+  ctx.drawImage(document.getElementById('gkCanvas'), 0, 0);
+  ctx.font = '44px "Segoe UI Emoji","Apple Color Emoji",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  gkCharms.forEach(ch => ctx.fillText(ch.em, (ch.x / 100) * 340, (ch.y / 100) * 340));
+  const a = document.createElement('a'); a.download = '知序AI_奶油胶咕卡作品.png'; a.href = c.toDataURL('image/png'); a.click();
+}
+function sqPlayAsmr() {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    if (!gkCtxAudio) gkCtxAudio = new AC(); if (gkCtxAudio.state === 'suspended') gkCtxAudio.resume();
+    const now = gkCtxAudio.currentTime, o = gkCtxAudio.createOscillator(), g = gkCtxAudio.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(220, now); o.frequency.exponentialRampToValueAtTime(110, now + 0.14);
+    g.gain.setValueAtTime(0.18, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+    o.connect(g); g.connect(gkCtxAudio.destination); o.start(now); o.stop(now + 0.2);
+  } catch (_) {}
+}
+
+// 奶油胶 3D 挤花画笔
+(function initCream() {
+  const cvs = document.getElementById('gkCanvas'), ctx = cvs.getContext('2d');
+  const drawPiping = (x, y) => {
+    ctx.save(); ctx.fillStyle = gkCreamCol; ctx.shadowColor = 'rgba(0,0,0,0.16)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 3;
+    ctx.beginPath(); ctx.arc(x, y, 13, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.65)'; ctx.beginPath(); ctx.arc(x - 4, y - 4, 4, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  };
+  const pt = e => { const r = cvs.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * 340, ((e.clientY - r.top) / r.height) * 340]; };
+  cvs.onpointerdown = e => { gkDrawing = true; cvs.setPointerCapture(e.pointerId); const [x, y] = pt(e); drawPiping(x, y); };
+  cvs.onpointermove = e => { if (!gkDrawing) return; const [x, y] = pt(e); drawPiping(x, y); };
+  cvs.onpointerup = () => { gkDrawing = false; };
+})();
+
+document.getElementById('gkCreamSwatches').innerHTML = GK_CREAMS.map(c =>
+  `<div onclick="gkCreamCol='${c}'" style="width:34px;height:34px;border-radius:50%;background:${c};border:2.5px solid #e2e8f0;cursor:pointer;box-shadow:0 3px 8px rgba(0,0,0,.1)"></div>`
+).join('');
+document.getElementById('gkCharmGrid').innerHTML = GK_CHARMS.map(em =>
+  `<button type="button" onclick="gkAddCharm('${em}')" style="border:1.5px solid #f3e4ec;background:#fff;border-radius:14px;padding:8px;font-size:28px;cursor:pointer">${em}</button>`
+).join('');
+document.getElementById('sqGrid').innerHTML = SQ_TOYS.map((t, i) =>
+  `<div class="sq-card" id="sqCard_${i}" onpointerdown="this.classList.add('squished');sqPlayAsmr();sqTotal++;document.getElementById('sqCountBadge').textContent='今日已解压：'+sqTotal+' 次'" onpointerup="this.classList.remove('squished')" onpointerleave="this.classList.remove('squished')">
+    <div class="sq-toy" style="background:${t.bg}">${t.emoji}</div>
+    <div style="font-size:15px;font-weight:900;color:#2d2438;margin-top:14px">${t.name}</div>
+    <div style="font-size:12px;color:#9d174d;margin-top:4px">按住揉捏 · 慢回弹解压</div>
+  </div>`
+).join('');
+</script>
+{% endblock %}
