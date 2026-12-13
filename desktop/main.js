@@ -1250,17 +1250,22 @@ function cancelAutoInstallCountdown() {
   }
 }
 
-function launchUpdateProtectionShield(targetVer, installerPath) {
+function postUpdateRestorePath() {
+  return path.join(app.getPath('userData'), 'post_update_restore.json');
+}
+
+function launchUpdateProtectionShield(targetVer, installerPath, wasLocked) {
   if (process.platform !== 'win32') return;
   try {
     const exePath = process.execPath.replace(/'/g, "''");
     const instEsc = String(installerPath || '').replace(/'/g, "''");
     const verEsc = String(targetVer || '').replace(/[^0-9a-zA-Z._-]/g, '');
+    const launchArg = wasLocked ? '--reenter-lock' : '';
     const oldPid = process.pid;
     const ps = [
       'Add-Type -AssemblyName System.Windows.Forms,System.Drawing;',
       'Add-Type -TypeDefinition \'using System; using System.Runtime.InteropServices; public class ZxUpdSh { [DllImport("user32.dll")] public static extern IntPtr FindWindow(string c, string n); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd); [DllImport("user32.dll")] public static extern bool EnableWindow(IntPtr h, bool en); }\';',
-      `$oldPid=${oldPid}; $exe='${exePath}'; $inst='${instEsc}'; $ver='${verEsc}';`,
+      `$oldPid=${oldPid}; $exe='${exePath}'; $inst='${instEsc}'; $ver='${verEsc}'; $larg='${launchArg}';`,
       '$f = New-Object System.Windows.Forms.Form;',
       '$f.FormBorderStyle = "None"; $f.WindowState = "Maximized"; $f.TopMost = $true; $f.ShowInTaskbar = $false; $f.ControlBox = $false;',
       '$f.BackColor = [System.Drawing.Color]::FromArgb(15, 23, 42);',
@@ -1268,9 +1273,9 @@ function launchUpdateProtectionShield(targetVer, installerPath) {
       '$lbl = New-Object System.Windows.Forms.Label;',
       '$lbl.Dock = "Fill"; $lbl.TextAlign = "MiddleCenter"; $lbl.ForeColor = [System.Drawing.Color]::White;',
       '$lbl.Font = New-Object System.Drawing.Font("Microsoft YaHei", 22, [System.Drawing.FontStyle]::Bold);',
-      '$lbl.Text = "知序 AI 正在安全升级中 " + $(if($ver){"V"+$ver}else{""}) + "`r`n`r`n系统更新保护屏守护中，禁止操作其他程序`r`n升级完成后将自动恢复，请稍候…";',
+      '$lbl.Text = "知序 AI 正在安全升级中 " + $(if($ver){"V"+$ver}else{""}) + "`r`n`r`n系统更新保护屏守护中，禁止操作其他程序`r`n升级完成后将自动拉起程序并恢复原状态，请稍候…";',
       '$f.Controls.Add($lbl);',
-      '$script:allowClose = $false; $script:instStarted = $false; $script:startTs = Get-Date;',
+      '$script:allowClose = $false; $script:instStarted = $false; $script:startTs = Get-Date; $script:lastLaunchTs = 0; $script:instExitTs = 0;',
       '$tm = New-Object System.Windows.Forms.Timer; $tm.Interval = 500;',
       '$tm.Add_Tick({',
       '  $f.TopMost = $true; $f.Activate();',
@@ -1285,12 +1290,20 @@ function launchUpdateProtectionShield(targetVer, installerPath) {
       '      $script:instProc = $p;',
       '    }',
       '  }',
-      '  if ($script:instProc -and $script:instProc.HasExited -and (-not $script:restarted)) {',
-      '    $script:restarted = $true;',
-      '    if (Test-Path $exe) { Start-Process -FilePath $exe }',
+      '  if ($script:instProc -and $script:instProc.HasExited -and $script:instExitTs -eq 0) { $script:instExitTs = $elapsed }',
+      '  $newApp = Get-Process | Where-Object { ($_.Path -eq $exe -or $_.ProcessName -like "*知序*") -and $_.Id -ne $oldPid } | Select-Object -First 1;',
+      '  $readyToLaunch = ($script:instExitTs -gt 0 -and ($elapsed - $script:instExitTs) -ge 1.5) -or ((-not $inst) -and $elapsed -ge 12);',
+      '  if ($readyToLaunch -and (-not $newApp) -and (($elapsed - $script:lastLaunchTs) -ge 2.5)) {',
+      '    $script:lastLaunchTs = $elapsed;',
+      '    $cands = @($exe, (Join-Path $env:LOCALAPPDATA "Programs\\zhixu-ai-desktop\\知序 AI 电脑学习助手.exe"), "C:\\Program Files\\知序 AI 电脑学习助手\\知序 AI 电脑学习助手.exe");',
+      '    foreach ($c in $cands) {',
+      '      if ($c -and (Test-Path $c)) {',
+      '        if ($larg) { Start-Process -FilePath $c -ArgumentList $larg } else { Start-Process -FilePath $c }',
+      '        break;',
+      '      }',
+      '    }',
       '  }',
-      '  $newApp = Get-Process | Where-Object { $_.Path -eq $exe -and $_.Id -ne $oldPid } | Select-Object -First 1;',
-      '  if (($newApp -and $elapsed -gt 4) -or $elapsed -gt 75) {',
+      '  if (($newApp -and $elapsed -gt 4) -or $elapsed -gt 85) {',
       '    $script:allowClose = $true; $tm.Stop(); $f.Close();',
       '  }',
       '});',
@@ -1305,12 +1318,17 @@ function launchUpdateProtectionShield(targetVer, installerPath) {
 
 function executePendingUpdateInstall() {
   cancelAutoInstallCountdown();
+  const wasLockedBeforeUpdate = Boolean(lockActive || (lockWin && !lockWin.isDestroyed()) || (remoteLockWin && !remoteLockWin.isDestroyed()));
+  try {
+    fs.mkdirSync(path.dirname(postUpdateRestorePath()), { recursive: true });
+    fs.writeFileSync(postUpdateRestorePath(), JSON.stringify({ wasLocked: wasLockedBeforeUpdate, ts: Date.now() }), { mode: 0o600 });
+  } catch (_) {}
   isInstallingUpdate = true;
   appIsQuitting = true;
   const targetVer = (inPageUpdState && inPageUpdState.ver) || '';
   const hasDirect = Boolean(directInstallerPath && fs.existsSync(directInstallerPath));
-  // 退出旧版程序前先拉起独立系统级全屏「更新保护屏」，全程隐藏任务栏禁止孩子玩电脑，更新完自动恢复！
-  launchUpdateProtectionShield(targetVer, hasDirect ? directInstallerPath : '');
+  // 退出旧版程序前先拉起独立系统级全屏「更新保护屏」，全程隐藏任务栏禁止孩子玩电脑，更新完自动重拉程序并恢复原锁屏状态！
+  launchUpdateProtectionShield(targetVer, hasDirect ? directInstallerPath : '', wasLockedBeforeUpdate);
   // 仅停止旧版看门狗文件，不恢复任务栏（由保护屏无缝接管）
   lockActive = false;
   try { fs.unlinkSync(lockStatePath()); } catch (_) {}
@@ -3821,6 +3839,21 @@ app.whenReady().then(async () => {
   startRemoteControlPoller();
   startVideoActivityWatcher();
   startEyeCareReminder();
+  // 升级重启后自动恢复升级前的锁屏状态（若升级前正处于锁屏或携带 --reenter-lock，立刻无缝恢复锁屏！）
+  try {
+    let shouldRestoreLock = process.argv.includes('--reenter-lock');
+    const rp = postUpdateRestorePath();
+    if (fs.existsSync(rp)) {
+      const rdata = JSON.parse(fs.readFileSync(rp, 'utf8'));
+      try { fs.unlinkSync(rp); } catch (_) {}
+      if (rdata && rdata.wasLocked && (Date.now() - Number(rdata.ts || 0)) < 15 * 60 * 1000) {
+        shouldRestoreLock = true;
+      }
+    }
+    if (shouldRestoreLock) {
+      setTimeout(() => createLockScreenWindow('客户端已自动升级至最新版 V' + PRODUCT_VERSION + '，已恢复专注学习锁屏'), 600);
+    }
+  } catch (_) {}
   // 防休眠/合盖绕过锁屏守卫：系统从睡眠或锁屏唤醒时立即复查任务栏与硬锁状态
   try {
     const onWakeGuard = () => {
