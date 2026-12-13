@@ -734,56 +734,78 @@ function lqTheme(k) {
     } catch (_) {}
   })();
 
-  if (isElectron) return;
-  const plat = /iPhone|iPad|iPod/i.test(ua) ? 'ios' : (/Android/i.test(ua) ? 'android' : 'web');
+  const plat = isElectron ? 'windows' : (/iPhone|iPad|iPod/i.test(ua) ? 'ios' : (/Android/i.test(ua) ? 'android' : 'web'));
   const KEY = 'zhixu_unified_release_key';
   let lastCheck = 0;
+  let autoSyncTimer = null;
+  function isUserBusyTyping(){
+    const el = document.activeElement;
+    if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return true;
+    if (document.querySelector('.modal.show')) return true;
+    return false;
+  }
+  async function runAutoSyncNow(ver, changelog){
+    const btn = document.getElementById('zxUnifiedSyncBtn');
+    const pw = document.getElementById('zxSyncProgWrap');
+    const fill = document.getElementById('zxSyncFill');
+    const st = document.getElementById('zxSyncStepTxt');
+    const pt = document.getElementById('zxSyncPctTxt');
+    if (btn) { btn.disabled = true; btn.textContent = '自动更新中…'; }
+    if (pw) pw.style.display = 'block';
+    const step = (pct, txt) => { if (fill) fill.style.width = pct + '%'; if (pt) pt.textContent = pct + '%'; if (st) st.textContent = txt; };
+    step(25, '正在自动校验全端统一版本清单…');
+    await new Promise(r => setTimeout(r, 260));
+    step(60, '正在清理旧版缓存并拉取最新模块…');
+    try {
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map(k => caches.delete(k)));
+      }
+    } catch (_) {}
+    await new Promise(r => setTimeout(r, 300));
+    step(95, '新版本就绪，正在自动刷新生效…');
+    localStorage.setItem('zhixu_just_updated_info', JSON.stringify({ version: ver, changelog: changelog || [] }));
+    await new Promise(r => setTimeout(r, 240));
+    step(100, '🎉 自动更新完成！');
+    location.reload();
+  }
   function showSyncBar(ver, changelog){
     if (document.getElementById('zxUnifiedSyncBar')) return;
+    let countdown = 4;
     const bar = document.createElement('div');
     bar.id = 'zxUnifiedSyncBar';
-    bar.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:2050;width:min(420px,92vw);padding:12px 16px;border-radius:18px;background:rgba(15,23,42,.94);backdrop-filter:blur(10px);color:#fff;font-size:13px;font-weight:700;box-shadow:0 14px 36px rgba(15,23,42,.36);border:1px solid rgba(96,165,250,.4)';
+    bar.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:2050;width:min(440px,92vw);padding:12px 16px;border-radius:18px;background:rgba(15,23,42,.95);color:#fff;font-size:13px;font-weight:700;box-shadow:0 14px 36px rgba(15,23,42,.36);border:1px solid rgba(96,165,250,.45)';
     bar.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px">'
-      + '<span>🚀 发现全端统一新版 V' + String(ver || '').replace(/</g,'') + '</span>'
+      + '<span id="zxUnifiedSyncHead">🚀 发现新版 V' + String(ver || '').replace(/</g,'') + ' · ' + countdown + 's 后自动更新</span>'
       + '<div style="display:flex;align-items:center;gap:6px">'
-      + '<button type="button" id="zxUnifiedSyncBtn" style="border:0;border-radius:999px;background:linear-gradient(135deg,#2563eb,#06b6d4);color:#fff;padding:5px 14px;font-size:12px;font-weight:800;cursor:pointer">一键同步更新</button>'
-      + '<button type="button" id="zxUnifiedSyncClose" style="border:0;background:transparent;color:#94a3b8;font-size:15px;cursor:pointer;padding:0 4px">✕</button>'
+      + '<button type="button" id="zxUnifiedSyncBtn" style="border:0;border-radius:999px;background:linear-gradient(135deg,#2563eb,#06b6d4);color:#fff;padding:5px 14px;font-size:12px;font-weight:800;cursor:pointer">立即更新</button>'
+      + '<button type="button" id="zxUnifiedSyncClose" style="border:0;background:transparent;color:#94a3b8;font-size:15px;cursor:pointer;padding:0 4px" title="稍后自动更新">✕</button>'
       + '</div></div>'
-      + '<div id="zxSyncProgWrap" style="display:none;margin-top:10px">'
-      + '<div style="display:flex;justify-content:space-between;font-size:11.5px;color:#cbd5e1;margin-bottom:5px"><span id="zxSyncStepTxt">正在校验最新资源…</span><span id="zxSyncPctTxt">10%</span></div>'
-      + '<div style="height:7px;background:rgba(255,255,255,.15);border-radius:999px;overflow:hidden"><div id="zxSyncFill" style="height:100%;width:10%;background:linear-gradient(90deg,#3b82f6,#06b6d4);border-radius:999px;transition:width .35s ease"></div></div>'
+      + '<div id="zxSyncProgWrap" style="display:block;margin-top:10px">'
+      + '<div style="display:flex;justify-content:space-between;font-size:11.5px;color:#cbd5e1;margin-bottom:5px"><span id="zxSyncStepTxt">已检测到全端统一新版本，准备自动同步…</span><span id="zxSyncPctTxt">15%</span></div>'
+      + '<div style="height:7px;background:rgba(255,255,255,.15);border-radius:999px;overflow:hidden"><div id="zxSyncFill" style="height:100%;width:15%;background:linear-gradient(90deg,#3b82f6,#06b6d4);border-radius:999px;transition:width .35s ease"></div></div>'
       + '</div>';
     document.body.appendChild(bar);
-    document.getElementById('zxUnifiedSyncClose').onclick = () => bar.remove();
-    document.getElementById('zxUnifiedSyncBtn').onclick = async () => {
-      const btn = document.getElementById('zxUnifiedSyncBtn');
-      const pw = document.getElementById('zxSyncProgWrap');
-      const fill = document.getElementById('zxSyncFill');
-      const st = document.getElementById('zxSyncStepTxt');
-      const pt = document.getElementById('zxSyncPctTxt');
-      if (btn) { btn.disabled = true; btn.textContent = '同步中…'; }
-      if (pw) pw.style.display = 'block';
-      const step = (pct, txt) => { if (fill) fill.style.width = pct + '%'; if (pt) pt.textContent = pct + '%'; if (st) st.textContent = txt; };
-      step(25, '正在校验全端统一版本清单…');
-      await new Promise(r => setTimeout(r, 280));
-      step(58, '正在清理旧版缓存并拉取最新模块…');
-      try {
-        if ('caches' in window) {
-          const keys = await caches.keys();
-          await Promise.all(keys.map(k => caches.delete(k)));
-        }
-      } catch (_) {}
-      await new Promise(r => setTimeout(r, 320));
-      step(92, '新版本就绪，正在刷新生效…');
-      localStorage.setItem('zhixu_just_updated_info', JSON.stringify({ version: ver, changelog: changelog || [] }));
-      await new Promise(r => setTimeout(r, 260));
-      step(100, '🎉 同步完成！');
-      location.reload();
-    };
+    const stopTimer = () => { if (autoSyncTimer) { clearInterval(autoSyncTimer); autoSyncTimer = null; } };
+    document.getElementById('zxUnifiedSyncClose').onclick = () => { stopTimer(); bar.remove(); };
+    document.getElementById('zxUnifiedSyncBtn').onclick = () => { stopTimer(); runAutoSyncNow(ver, changelog); };
+    autoSyncTimer = setInterval(() => {
+      const head = document.getElementById('zxUnifiedSyncHead');
+      if (isUserBusyTyping()) {
+        if (head) head.textContent = '🚀 新版 V' + String(ver || '') + ' 就绪（待您输入完成后自动更新）';
+        return;
+      }
+      countdown -= 1;
+      if (head) head.textContent = '🚀 发现新版 V' + String(ver || '') + ' · ' + Math.max(0, countdown) + 's 后自动更新';
+      if (countdown <= 0) {
+        stopTimer();
+        runAutoSyncNow(ver, changelog);
+      }
+    }, 1000);
   }
   async function checkUnifiedRelease(){
     const now = Date.now();
-    if (now - lastCheck < 60000) return;
+    if (now - lastCheck < 45000) return;
     lastCheck = now;
     try {
       const r = await fetch('/api/client/release-manifest?platform=' + plat + '&_t=' + now, { cache: 'no-store' });
@@ -799,8 +821,8 @@ function lqTheme(k) {
       }
     } catch (_) {}
   }
-  setTimeout(checkUnifiedRelease, 4000);
-  setInterval(checkUnifiedRelease, 5 * 60 * 1000);
+  setTimeout(checkUnifiedRelease, 3500);
+  setInterval(checkUnifiedRelease, 2 * 60 * 1000);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') checkUnifiedRelease();
   });

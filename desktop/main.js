@@ -107,10 +107,10 @@ function dispatchDesktopToolAction(act, params) {
   else if (a === 'vol-mute') adjustSystemVolume('mute');
   else if (a === 'check-update') triggerManualUpdateCheck();
   else if (a === 'install-update') {
-    setLockGuardianState(false);
-    autoUpdater.quitAndInstall(false, true);
+    executePendingUpdateInstall();
   }
   else if (a === 'dismiss-update') {
+    cancelAutoInstallCountdown();
     inPageUpdState = null;
     pushInPageUpdateOverlay();
   }
@@ -774,6 +774,173 @@ function triggerManualUpdateCheck() {
   });
 }
 
+let directInstallerPath = '';
+let autoInstallTimer = null;
+let directFallbackBusy = false;
+
+function cancelAutoInstallCountdown() {
+  if (autoInstallTimer) {
+    clearInterval(autoInstallTimer);
+    autoInstallTimer = null;
+  }
+}
+
+function executePendingUpdateInstall() {
+  cancelAutoInstallCountdown();
+  setLockGuardianState(false);
+  if (directInstallerPath && fs.existsSync(directInstallerPath)) {
+    try {
+      const child = spawn(directInstallerPath, ['/S'], { detached: true, stdio: 'ignore' });
+      child.unref();
+      appIsQuitting = true;
+      setTimeout(() => app.exit(0), 600);
+      return;
+    } catch (e) {
+      console.error('[Zhixu AI updater] direct silent install failed', e);
+    }
+  }
+  try {
+    autoUpdater.quitAndInstall(true, true);
+  } catch (e) {
+    console.error('[Zhixu AI updater] quitAndInstall failed', e);
+  }
+}
+
+function startAutoInstallCountdown(ver, notes) {
+  cancelAutoInstallCountdown();
+  let sec = 5;
+  const push = () => {
+    inPageUpdState = {
+      phase: 'ready', ver, pct: 100, notes: notes || [],
+      title: '✅ 新版本已同步就绪！',
+      desc: `知序 AI V${ver} 已自动下载完成，${sec} 秒后自动静默升级并重启…`,
+      leftMeta: '100% · 自动升级中',
+      rightMeta: `${sec}s 后重启`
+    };
+    pushInPageUpdateOverlay();
+  };
+  push();
+  autoInstallTimer = setInterval(() => {
+    sec -= 1;
+    if (sec <= 0) {
+      executePendingUpdateInstall();
+      return;
+    }
+    push();
+  }, 1000);
+}
+
+function compareSemverStr(a, b) {
+  const pa = String(a || '0').replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0);
+  const pb = String(b || '0').replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const da = pa[i] || 0, db = pb[i] || 0;
+    if (da > db) return 1;
+    if (da < db) return -1;
+  }
+  return 0;
+}
+
+async function runDirectFallbackUpdate(reason) {
+  if (directFallbackBusy) return;
+  directFallbackBusy = true;
+  const baseUrl = validBaseUrl(readConfig().serverUrl) ? readConfig().serverUrl.replace(/\/$/, '') : DEFAULT_URL;
+  try {
+    let manifest = null;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        const resp = await fetch(`${baseUrl}/api/client/release-manifest?platform=windows&_t=${Date.now()}`, { cache: 'no-store' });
+        if (resp.ok) { manifest = await resp.json(); break; }
+      } catch (_) {}
+      await new Promise(r => setTimeout(r, attempt * 1500));
+    }
+    if (!manifest || !manifest.ok || !manifest.version) {
+      throw new Error('无法拉取官方更新清单');
+    }
+    const targetVer = String(manifest.version);
+    if (compareSemverStr(targetVer, PRODUCT_VERSION) <= 0) {
+      if (manualUpdateCheck) {
+        manualUpdateCheck = false;
+        inPageUpdState = {
+          phase: 'latest', ver: PRODUCT_VERSION, pct: 100,
+          title: '✅ 当前已是最新版本',
+          desc: `版本 V${PRODUCT_VERSION} 已是最新，页面缓存已同步刷新。`,
+          leftMeta: '100%', rightMeta: '已是最新'
+        };
+        pushInPageUpdateOverlay();
+        setTimeout(() => { inPageUpdState = null; pushInPageUpdateOverlay(); }, 3500);
+      }
+      return;
+    }
+    const dlPath = (manifest.target && manifest.target.download_url) || '/downloads/windows';
+    const dlUrl = /^https?:\/\//i.test(dlPath) ? dlPath : (baseUrl + dlPath);
+    inPageUpdState = {
+      phase: 'downloading', ver: targetVer, pct: 6, notes: manifest.changelog || [],
+      title: '🚀 自动切换高速直连通道升级',
+      desc: `正在自动下载知序 AI V${targetVer} 完整安装包（断点自愈通道）…`,
+      leftMeta: '连接中…', rightMeta: '高速通道'
+    };
+    pushInPageUpdateOverlay();
+    const dlResp = await fetch(dlUrl, { redirect: 'follow' });
+    if (!dlResp.ok || !dlResp.body) throw new Error(`安装包下载失败 (HTTP ${dlResp.status})`);
+    const total = Number(dlResp.headers.get('content-length') || 0);
+    const outFile = path.join(app.getPath('temp'), `ZhixuAI-AutoUpdate-${targetVer}.exe`);
+    const ws = fs.createWriteStream(outFile);
+    const reader = dlResp.body.getReader();
+    let received = 0;
+    let lastPush = 0;
+    const t0 = Date.now();
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      if (value) {
+        ws.write(Buffer.from(value));
+        received += value.byteLength;
+        const now = Date.now();
+        if (now - lastPush > 260) {
+          lastPush = now;
+          const pct = total > 0 ? Math.min(99, Math.round((received / total) * 100)) : Math.min(95, 10 + Math.round(received / 1048576));
+          const spd = (received / 1048576 / Math.max(0.2, (now - t0) / 1000)).toFixed(1);
+          if (win && !win.isDestroyed()) win.setProgressBar(pct / 100);
+          inPageUpdState = {
+            phase: 'downloading', ver: targetVer, pct, notes: manifest.changelog || [],
+            title: '🚀 正在全自动同步知序 AI 新版本',
+            desc: '高速直连通道下载中，完成后自动静默安装升级…',
+            leftMeta: `${pct}%（${(received / 1048576).toFixed(1)}${total ? ' / ' + (total / 1048576).toFixed(1) : ''} MB）`,
+            rightMeta: `${spd} MB/s`
+          };
+          pushInPageUpdateOverlay();
+        }
+      }
+    }
+    await new Promise((resolve, reject) => { ws.on('finish', resolve); ws.on('error', reject); ws.end(); });
+    const stat = fs.statSync(outFile);
+    if (!stat || stat.size < 5 * 1024 * 1024) throw new Error('安装包不完整，将在稍后自动重试');
+    directInstallerPath = outFile;
+    if (win && !win.isDestroyed()) {
+      win.setProgressBar(-1);
+      win.setTitle(`${PRODUCT_NAME} · V${PRODUCT_VERSION}`);
+    }
+    startAutoInstallCountdown(targetVer, manifest.changelog || []);
+  } catch (err) {
+    console.error('[Zhixu AI updater] direct fallback failed:', err, 'origin:', reason);
+    if (win && !win.isDestroyed()) {
+      win.setProgressBar(-1);
+      win.setTitle(`${PRODUCT_NAME} · V${PRODUCT_VERSION}`);
+    }
+    inPageUpdState = {
+      phase: 'error', ver: PRODUCT_VERSION, pct: 0,
+      title: '⚠ 网络波动，1 分钟后将自动重试更新',
+      desc: (err && err.message) ? String(err.message).slice(0, 70) : '网络连接异常',
+      leftMeta: '自动重试中', rightMeta: '也可点右侧下载'
+    };
+    pushInPageUpdateOverlay();
+    setTimeout(() => { directFallbackBusy = false; runDirectFallbackUpdate('retry'); }, 60 * 1000);
+    return;
+  }
+  directFallbackBusy = false;
+}
+
 function configureAutoUpdates() {
   // Only the packaged Windows build has a published generic update feed.
   if (!app.isPackaged || process.platform !== 'win32') return;
@@ -781,24 +948,15 @@ function configureAutoUpdates() {
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
   autoUpdater.allowDowngrade = false;
+  try { autoUpdater.disableDifferentialDownload = true; } catch (_) {}
   try { autoUpdater.verifyUpdateCodeSignature = false; } catch (_) {}
 
   let downloadingVer = '';
   autoUpdater.on('error', (error) => {
-    console.error('[Zhixu AI updater]', error);
-    manualUpdateCheck = false;
-    const msg = (error && error.message) ? String(error.message).slice(0, 70) : '网络连接异常';
-    if (win && !win.isDestroyed()) {
-      win.setProgressBar(-1);
-      win.setTitle(`${PRODUCT_NAME} · V${PRODUCT_VERSION}`);
-    }
-    inPageUpdState = {
-      phase: 'error', ver: downloadingVer || PRODUCT_VERSION, pct: 0,
-      title: '⚠ 更新同步中断',
-      desc: msg,
-      leftMeta: '下载失败', rightMeta: '点击重试'
-    };
-    pushInPageUpdateOverlay();
+    console.error('[Zhixu AI updater] primary channel error, switching to direct fallback:', error);
+    const msg = (error && error.message) ? String(error.message).slice(0, 70) : '主通道异常';
+    // 不再直接报错放弃！自动无感切换高速直连安装包下载与静默升级通道
+    runDirectFallbackUpdate(msg).catch(() => {});
   });
 
   autoUpdater.on('update-not-available', () => {
@@ -855,21 +1013,16 @@ function configureAutoUpdates() {
       win.setProgressBar(-1);
       win.setTitle(`${PRODUCT_NAME} · V${PRODUCT_VERSION}`);
     }
-    inPageUpdState = {
-      phase: 'ready', ver, pct: 100,
-      title: '✅ 新版本已同步就绪！',
-      desc: `知序 AI V${ver} 安装包已下载并校验完成，点击立即重启安装。`,
-      leftMeta: '100% · 校验通过',
-      rightMeta: '随时安装'
-    };
-    pushInPageUpdateOverlay();
+    directInstallerPath = '';
+    startAutoInstallCountdown(ver, []);
   });
 
   const check = () => autoUpdater.checkForUpdates().catch((error) => {
-    console.error('[Zhixu AI updater] check failed', error);
+    console.error('[Zhixu AI updater] check failed, invoking direct fallback', error);
+    runDirectFallbackUpdate('check-failed').catch(() => {});
   });
   setTimeout(check, 2500);
-  const timer = setInterval(check, 30 * 60 * 1000);
+  const timer = setInterval(check, 15 * 60 * 1000);
   if (timer && typeof timer.unref === 'function') timer.unref();
 }
 
