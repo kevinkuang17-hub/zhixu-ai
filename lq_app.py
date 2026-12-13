@@ -20454,25 +20454,75 @@ def zhixu_quiet_book_gallery():
 
 @app.route('/api/zhixu/quiet-book/reward', methods=['POST'])
 def zhixu_quiet_book_reward():
-    """安静书通关联动智学中心积分与 AI 萌宠零食玩具奖励。"""
+    """跨模块（多邻国英语/安静书/6大创意工坊）通关联动智学积分 + AI 萌宠升级经验与专属道具。"""
     import random
     d = request.get_json(silent=True) or {}
-    pts = max(1, min(20, int(d.get('points') or 5)))
-    toys = [
-        '🍓 草莓布丁零食', '🦴 黄金磨牙骨', '🧶 彩虹毛线球',
-        '🍊 卡皮巴拉小橘子', '🎀 星光蝴蝶结', '🏆 创意小星星'
-    ]
-    reward_toy = random.choice(toys)
+    pts = max(1, min(30, int(d.get('points') or 5)))
+    mod = str(d.get('book_id') or d.get('module') or 'creative').lower()
+    mod_rewards = {
+        'duolingo': ['🦉 英语猫头鹰智慧果', '🎓 双语学霸小礼帽', '💎 多邻国魔法蓝宝石', '⏱️ 电脑解锁+5分钟券'],
+        'perler': ['🧩 彩虹拼豆钥匙扣', '🔥 魔法熨斗星星糖', '🎨 像素艺术小皇冠'],
+        'science': ['🔬 科学博士护目镜', '🚀 太空能量结晶', '⚡ 爱迪生小灯泡'],
+        'guka': ['🍡 奶油胶草莓甜筒', '🎀 珍珠蝴蝶结挂饰', '✨ 镭射星光亮片'],
+        'beatbox': ['🎧 潮酷DJ小耳机', '🎸 摇滚萌宠吉他', '🎵 金色音符徽章'],
+        'story': ['📖 魔法鹅毛笔', '👑 小小作家金冠', '🌟 故事星光灯'],
+        'dream_town': ['🪙 财商小金库', '🧋 黑糖波波奶茶', '🏆 五星店长金牌'],
+    }
+    pool = None
+    for k, v in mod_rewards.items():
+        if k in mod:
+            pool = v
+            break
+    if not pool:
+        pool = ['🍓 草莓布丁零食', '🦴 黄金磨牙骨', '🧶 彩虹毛线球', '🍊 卡皮巴拉小橘子', '🎀 星光蝴蝶结', '🏆 创意小星星']
+    reward_toy = random.choice(pool)
+    pet_xp_add = pts * 4
     total_pts = pts
+    total_pet_xp = pet_xp_add
+    leveled_up = False
+    pet_level = 1
     if current_user.is_authenticated:
         rkey = f'zhixu_qb_points:{current_user.id}'
+        xkey = f'zhixu_creative_pet_xp:{current_user.id}'
         try:
             cur = int(get_setting(rkey, '0') or 0)
+            cur_xp = int(get_setting(xkey, '0') or 0)
         except Exception:
-            cur = 0
+            cur, cur_xp = 0, 0
+        old_lv = 1 + (cur_xp // 100)
         total_pts = cur + pts
+        total_pet_xp = cur_xp + pet_xp_add
+        pet_level = 1 + (total_pet_xp // 100)
+        leveled_up = pet_level > old_lv
         set_setting(rkey, str(total_pts))
-    return jsonify({'ok': True, 'added': pts, 'total_points': total_pts, 'pet_reward': reward_toy})
+        set_setting(xkey, str(total_pet_xp))
+        # 同步喂养当前账号下的家庭打卡萌宠（LqKid）积分
+        try:
+            kids = LqKid.query.filter_by(user_id=current_user.id).all()
+            if kids:
+                kids[0].points = int(kids[0].points or 0) + pts
+                db.session.commit()
+        except Exception:
+            db.session.rollback()
+    return jsonify({
+        'ok': True, 'added': pts, 'total_points': total_pts,
+        'pet_reward': reward_toy, 'pet_xp_added': pet_xp_add,
+        'pet_xp': total_pet_xp, 'pet_level': pet_level, 'leveled_up': leveled_up,
+    })
+
+
+@app.route('/api/zhixu/creative/pet-sync', methods=['GET'])
+def api_zhixu_creative_pet_sync():
+    """读取跨模块联动的 AI 萌宠成长等级与智学积分状态。"""
+    pts, xp = 0, 0
+    if current_user.is_authenticated:
+        try:
+            pts = int(get_setting(f'zhixu_qb_points:{current_user.id}', '0') or 0)
+            xp = int(get_setting(f'zhixu_creative_pet_xp:{current_user.id}', '0') or 0)
+        except Exception:
+            pass
+    lv = 1 + (xp // 100)
+    return jsonify({'ok': True, 'points': pts, 'pet_xp': xp, 'pet_level': lv, 'xp_in_level': xp % 100})
 
 
 # ===== 6 大热门独立儿童创意互动模块（大厂布局排版 · 全终端自适应）=====

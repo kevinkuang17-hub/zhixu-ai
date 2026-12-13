@@ -194,18 +194,40 @@ window.ZXCreative = (function () {
     window._zxCrToastT = setTimeout(function () { el.style.transform = 'translateX(-50%) translateY(-110px)'; }, 3400);
   }
 
+  function updatePetBadge(lv, xp) {
+    var b = document.getElementById('zxPetSyncPill');
+    if (b) {
+      var stages = ['🥚','🐣','🐥','🦫','🦄','🐉'];
+      var av = stages[Math.min(stages.length - 1, Math.floor((lv - 1) / 2))];
+      b.innerHTML = av + ' 萌宠 Lv.' + lv + ' <span style="opacity:.78;font-size:10.5px">(' + (xp % 100) + '/100XP)</span>';
+    }
+  }
   function reward(moduleId, points, label) {
     sfx('win');
     fireworks();
     markDailyTask(moduleId);
+    var addPts = points || 5;
     fetch('/api/zhixu/quiet-book/reward', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ points: points || 5, book_id: moduleId || 'creative' })
+      body: JSON.stringify({ points: addPts, book_id: moduleId || 'creative' })
     }).then(function (r) { return r.json(); }).then(function (d) {
-      if (d && d.ok) toast('🎉 ' + (label || '太棒啦！') + ' +' + d.added + ' 智学积分 · 获赠萌宠道具【' + d.pet_reward + '】');
-      else toast('🎉 ' + (label || '太棒啦！') + ' 获得 +' + (points || 5) + ' 成就积分！');
+      if (d && d.ok) {
+        updatePetBadge(d.pet_level || 1, d.pet_xp || 0);
+        try { localStorage.setItem('zx_pet_sync_v1', JSON.stringify({ lv: d.pet_level || 1, xp: d.pet_xp || 0 })); } catch (_) {}
+        if (d.leveled_up) {
+          setTimeout(function () {
+            fireworks();
+            toast('🎊 恭喜升级！你的 AI 萌宠突破至 Lv.' + d.pet_level + '！获赠【' + d.pet_reward + '】');
+            speak('太棒啦！你的 AI 萌宠升级啦！');
+          }, 900);
+        } else {
+          toast('🎉 ' + (label || '太棒啦！') + ' +' + d.added + '积分 · 萌宠+' + (d.pet_xp_added || 20) + 'XP · 获赠【' + d.pet_reward + '】');
+        }
+      } else {
+        toast('🎉 ' + (label || '太棒啦！') + ' 获得 +' + addPts + ' 成就积分！');
+      }
     }).catch(function () {
-      toast('🎉 ' + (label || '太棒啦！') + ' 获得 +' + (points || 5) + ' 成就积分！');
+      toast('🎉 ' + (label || '太棒啦！') + ' 获得 +' + addPts + ' 成就积分！');
     });
   }
 
@@ -327,13 +349,22 @@ window.ZXCreative = (function () {
       '<span onclick="ZXCreative.setSkin(\'matcha\')" style="width:14px;height:14px;border-radius:50%;background:linear-gradient(135deg,#bbf7d0,#34d399);cursor:pointer;border:1.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.2)"></span>' +
       '<span onclick="ZXCreative.setSkin(\'star\')" style="width:14px;height:14px;border-radius:50%;background:linear-gradient(135deg,#312e81,#8b5cf6);cursor:pointer;border:1.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.2)"></span>' +
     '</span>' +
+    '<a href="/lqf/pet" id="zxPetSyncPill" title="去 AI 萌宠乐园喂养与装扮" style="flex:0 0 auto;text-decoration:none;border-radius:999px;padding:6px 12px;font-size:11.5px;font-weight:900;background:linear-gradient(135deg,#fef3c7,#fce7f3);color:#9d174d;border:1.5px solid #f9a8d4">🦫 萌宠 Lv.1</a>' +
     '<button type="button" id="zxDailyTaskBtn" onclick="ZXCreative.openMuseumModal()" style="flex:0 0 auto;border-radius:999px;padding:6px 12px;font-size:11.5px;font-weight:800;background:#fffbeb;color:#b45309;border:1px solid #fde68a;cursor:pointer">🎯 今日任务 ' + Math.min(3, st.mods.length) + '/3</button>' +
     '<button type="button" id="zxMuseumBtn" onclick="ZXCreative.openMuseumModal()" style="flex:0 0 auto;border-radius:999px;padding:6px 12px;font-size:11.5px;font-weight:800;background:#fdf2f8;color:#be185d;border:1px solid #fbcfe8;cursor:pointer">🏛 博物馆 (' + mCnt + ')</button>' +
     '<button type="button" id="zxCreativeMuteBtn" onclick="ZXCreative.toggleMute()" style="flex:0 0 auto;border-radius:999px;padding:6px 12px;font-size:11.5px;font-weight:800;background:#fff;color:#334155;border:1px solid #e2e8f0;cursor:pointer">' +
     (muted ? '🔇 音效：关' : '🔊 音效：开') + '</button>';
-    var host = document.querySelector('.bb-shell,.pb-shell,.gk-shell,.sl-shell,.sb-shell,.dt-shell');
+    var host = document.querySelector('.bb-shell,.pb-shell,.gk-shell,.sl-shell,.sb-shell,.dt-shell,.duo-app');
     if (host && host.firstChild) host.insertBefore(bar, host.firstChild);
     mountProVisualAndAiBuddy();
+    fetch('/api/zhixu/creative/pet-sync').then(function (r) { return r.json(); }).then(function (d) {
+      if (d && d.ok) updatePetBadge(d.pet_level || 1, d.pet_xp || 0);
+    }).catch(function () {
+      try {
+        var sv = JSON.parse(localStorage.getItem('zx_pet_sync_v1') || 'null');
+        if (sv) updatePetBadge(sv.lv || 1, sv.xp || 0);
+      } catch (_) {}
+    });
   }
 
   // ===== 全站高颜值极光皮肤 + 悬浮「🤖 知序小豆 AI 创意精灵」 =====

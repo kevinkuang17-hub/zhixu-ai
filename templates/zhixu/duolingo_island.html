@@ -122,7 +122,9 @@
           <div style="font-size:11px;font-weight:800;color:#94a3b8">Zhixu Duo · 1:1 英语岛</div>
         </div>
       </div>
-      <button type="button" class="duo-nav-item active" onclick="duoSwitchTab('map',this)"><span>🏠</span><span>闯关地图</span></button>
+      <button type="button" class="duo-nav-item active" onclick="duoSwitchTab('map',this)"><span>🏠</span><span>闯关地图 (16课)</span></button>
+      <button type="button" class="duo-nav-item" onclick="duoSwitchTab('stories',this)"><span>🎭</span><span>英语小剧场</span></button>
+      <button type="button" class="duo-nav-item" onclick="duoSwitchTab('shop',this)"><span>🛒</span><span>宝石商店 & 养宠</span></button>
       <button type="button" class="duo-nav-item" onclick="duoSwitchTab('vocab',this)"><span>📖</span><span>生词本 (<span id="duoVocabCnt">0</span>)</span></button>
       <button type="button" class="duo-nav-item" onclick="duoStartQuickReview()"><span>⚡</span><span>错题闪电复盘</span></button>
       <a href="{{ url_for('app_portal') }}" class="duo-nav-item" id="duoBackPortal"><span>←</span><span>返回门户</span></a>
@@ -143,6 +145,42 @@
       </div>
 
       <div id="duoMapView"></div>
+      <div id="duoStoriesView" style="display:none" class="duo-card">
+        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+          <div>
+            <h4 style="font-weight:900;margin:0;color:#3c3c3c">🎭 多邻国互动英语小剧场 (Duolingo Stories)</h4>
+            <div class="small text-muted">听双角色趣味对话，答对剧情小问答，赚 +25 XP 与 AI 萌宠升级大礼包！</div>
+          </div>
+          <div class="d-flex gap-2">
+            <button type="button" class="duo-g-pill active" onclick="duoStartStory(0)">🧋 卡皮巴拉奶茶店</button>
+            <button type="button" class="duo-g-pill" onclick="duoStartStory(1)">🚀 飞向月球的神秘票</button>
+          </div>
+        </div>
+        <div id="duoStoryStage" class="d-flex flex-column gap-2"></div>
+        <div id="duoStoryCtrl" class="mt-3 text-end"></div>
+      </div>
+      <div id="duoShopView" style="display:none" class="duo-card">
+        <h4 style="font-weight:900;margin:0 0 6px;color:#3c3c3c">🛒 多邻国宝石商店 & AI 萌宠联动补给站</h4>
+        <div class="small text-muted mb-3">用英语闯关赚到的 💎 蓝宝石购买道具，或直接兑换给你的 AI 萌宠升级！</div>
+        <div class="d-grid gap-3">
+          <div class="d-flex justify-content-between align-items-center p-3 rounded-4 border">
+            <div><strong style="font-size:15px">🦉 喂养 AI 萌宠智慧果大礼包（宠物 +40 XP + 智学积分）</strong><div class="small text-muted">直接同步喂养你的家庭打卡 AI 萌宠，加速进化！</div></div>
+            <button type="button" class="duo-btn-3d duo-btn-green" style="padding:9px 18px;font-size:13px" onclick="duoBuyItem('pet_pack',45)">💎 45 兑换</button>
+          </div>
+          <div class="d-flex justify-content-between align-items-center p-3 rounded-4 border">
+            <div><strong style="font-size:15px">⚡ 双倍经验狂暴药水 (2x XP Boost)</strong><div class="small text-muted">下一节多邻国闯关课经验值直接翻倍（+40 XP）！</div></div>
+            <button type="button" class="duo-btn-3d" style="background:#ce82ff;color:#fff;box-shadow:0 4px 0 #a560e8;padding:9px 18px;font-size:13px" onclick="duoBuyItem('xp2x',40)">💎 40 购买</button>
+          </div>
+          <div class="d-flex justify-content-between align-items-center p-3 rounded-4 border">
+            <div><strong style="font-size:15px">❄️ 连胜冻结冰盾 (Streak Freeze)</strong><div class="small text-muted">万一有一天忘记打卡，冰盾自动帮你保住连胜火焰！</div></div>
+            <button type="button" class="duo-btn-3d" style="background:#1cb0f6;color:#fff;box-shadow:0 4px 0 #1899d6;padding:9px 18px;font-size:13px" onclick="duoBuyItem('freeze',50)">💎 50 购买</button>
+          </div>
+          <div class="d-flex justify-content-between align-items-center p-3 rounded-4 border">
+            <div><strong style="font-size:15px">❤️ 红心体力全满恢复</strong><div class="small text-muted">立刻补满 5/5 颗红心，无惧挑战！</div></div>
+            <button type="button" class="duo-btn-3d duo-btn-red" style="padding:9px 18px;font-size:13px" onclick="duoRefillHearts()">💎 30 恢复</button>
+          </div>
+        </div>
+      </div>
       <div id="duoVocabView" style="display:none" class="duo-card">
         <h4 style="font-weight:900;margin:0 0 12px">📖 我的多邻国英语生词本（点击发音）</h4>
         <div id="duoVocabList" class="d-flex flex-wrap gap-2"></div>
@@ -262,6 +300,73 @@ const DUO_UNITS = [
         { type:'match', prompt:'王者词汇配对！', pairs:[['太空','space'],['地球','earth'],['梦想','dream'],['未来','future']] }
       ]}
     ]
+  },
+  {
+    id:'u3', title:'第 3 单元 · 温馨家庭与快乐周末', sub:'介绍爸爸妈妈、房间物品与周末活动', color:'#ff9600', shadow:'#e07b00',
+    lessons:[
+      { id:'u3_l1', icon:'👨‍👩‍👧', name:'相亲相爱一家人', qs:[
+        { type:'img_pick', prompt:'哪一个是“爸爸” (father)？', target:'father', opts:[{em:'👨',wd:'father'},{em:'👩',wd:'mother'},{em:'👧',wd:'sister'},{em:'👦',wd:'brother'}] },
+        { type:'word_bank', prompt:'用英语拼出这句话', zh:'我非常爱我的妈妈。', ans:['I','love','my','mother','very','much'], bank:['I','love','my','mother','very','much','father','is'] },
+        { type:'match', prompt:'家庭成员连连看！', pairs:[['爸爸','father'],['妈妈','mother'],['爷爷','grandpa'],['奶奶','grandma']] }
+      ]},
+      { id:'u3_l2', icon:'⚽', name:'周末运动公园', qs:[
+        { type:'img_pick', prompt:'哪一个是“踢足球” (football)？', target:'football', opts:[{em:'⚽',wd:'football'},{em:'🏀',wd:'basketball'},{em:'🚲',wd:'bike'},{em:'🏊',wd:'swim'}] },
+        { type:'listen', prompt:'听音选正确句子！', audio:'Let us play football', opts:['我们去踢足球吧','我们去游泳吧','我喜欢画画','今天很开心'], ans:'我们去踢足球吧' },
+        { type:'speak', prompt:'大声跟读！', text:'I like riding my bike.', zh:'我喜欢骑自行车。' }
+      ]},
+      { id:'u3_l3', icon:'🛏️', name:'整理我的小卧室', qs:[
+        { type:'word_bank', prompt:'拼出英语句子', zh:'我的房间很干净。', ans:['My','room','is','very','clean'], bank:['My','room','is','very','clean','big','bed'] },
+        { type:'match', prompt:'房间物品配对！', pairs:[['床','bed'],['书桌','desk'],['台灯','lamp'],['窗户','window']] }
+      ]},
+      { id:'u3_l4', icon:'🎁', name:'家庭宝箱挑战', qs:[
+        { type:'listen', prompt:'听音选意', audio:'Happy weekend my friend', opts:['朋友周末愉快','早上好老师','祝你生日快乐','晚安宝贝'], ans:'朋友周末愉快' },
+        { type:'word_bank', prompt:'翻译成英语', zh:'我们星期天去公园。', ans:['We','go','to','the','park','on','Sunday'], bank:['We','go','to','the','park','on','Sunday','Monday'] }
+      ]}
+    ]
+  },
+  {
+    id:'u4', title:'第 4 单元 · 环球旅行与节日故事', sub:'乘坐飞机高铁环游世界，畅聊中西节日', color:'#1cb0f6', shadow:'#1899d6',
+    lessons:[
+      { id:'u4_l1', icon:'✈️', name:'出发去旅行', qs:[
+        { type:'img_pick', prompt:'哪一个是“飞机” (plane)？', target:'plane', opts:[{em:'✈️',wd:'plane'},{em:'🚄',wd:'train'},{em:'🚢',wd:'ship'},{em:'🚗',wd:'car'}] },
+        { type:'word_bank', prompt:'翻译成英语', zh:'我坐高铁去北京。', ans:['I','go','to','Beijing','by','train'], bank:['I','go','to','Beijing','by','train','bus','fly'] },
+        { type:'match', prompt:'交通工具连连看！', pairs:[['飞机','plane'],['高铁','train'],['轮船','ship'],['地铁','subway']] }
+      ]},
+      { id:'u4_l2', icon:'🏮', name:'欢度春节与圣诞', qs:[
+        { type:'listen', prompt:'听节日祝福！', audio:'Happy New Year to you', opts:['祝你新年快乐','祝你圣诞快乐','生日快乐','教师节快乐'], ans:'祝你新年快乐' },
+        { type:'speak', prompt:'大声送出节日祝福！', text:'Happy Chinese New Year!', zh:'春节快乐！' }
+      ]},
+      { id:'u4_l3', icon:'🗺️', name:'世界名胜打卡', qs:[
+        { type:'word_bank', prompt:'翻译成英语', zh:'长城非常壮观。', ans:['The','Great','Wall','is','amazing'], bank:['The','Great','Wall','is','amazing','small','red'] },
+        { type:'match', prompt:'旅行词汇配对！', pairs:[['地图','map'],['相机','camera'],['护照','passport'],['海洋','ocean']] }
+      ]},
+      { id:'u4_l4', icon:'👑', name:'英语岛终极总决赛', qs:[
+        { type:'word_bank', prompt:'终极挑战翻译', zh:'我爱学习英语和科学！', ans:['I','love','learning','English','and','science'], bank:['I','love','learning','English','and','science','play','cat'] },
+        { type:'speak', prompt:'大声读出王者宣言！', text:'I am a super English star!', zh:'我是超级英语之星！' }
+      ]}
+    ]
+  }
+];
+
+const DUO_STORIES = [
+  {
+    title:'🧋 卡皮巴拉的奶茶店 (Capybara Tea Shop)',
+    steps:[
+      { who:'🦫 卡皮巴拉店长', en:'Welcome! What would you like today?', zh:'欢迎光临！今天想喝点什么？' },
+      { who:'🐱 小猫顾客', en:'I want a strawberry milk tea, please.', zh:'我想要一杯草莓奶茶，谢谢。' },
+      { q:'小猫顾客点了什么饮料？', opts:['草莓奶茶','冰美式咖啡','橙汁'], ans:'草莓奶茶' },
+      { who:'🦫 卡皮巴拉店长', en:'Here you are! It is sweet and yummy!', zh:'给您！又甜又好喝哦！' },
+      { who:'🐱 小猫顾客', en:'Thank you! You are the best!', zh:'谢谢你！你是最棒的！' }
+    ]
+  },
+  {
+    title:'🚀 飞向月球的神秘票 (Ticket to the Moon)',
+    steps:[
+      { who:'🦉 猫头鹰船长', en:'Hello! Do you have your space ticket?', zh:'你好！你带太空船票了吗？' },
+      { who:'🦊 小狐狸宇航员', en:'Yes! Look, it is in my blue backpack!', zh:'带啦！看，就在我的蓝色书包里！' },
+      { q:'小狐狸把太空船票放在哪里了？', opts:['蓝色书包里','红色帽子里','口袋里'], ans:'蓝色书包里' },
+      { who:'🦉 猫头鹰船长', en:'Awesome! Three, two, one, blast off!', zh:'太棒了！三、二、一，发射升空！' }
+    ]
   }
 ];
 
@@ -344,11 +449,74 @@ function duoSwitchTab(tab, btn) {
   document.querySelectorAll('.duo-left .duo-nav-item').forEach(x => x.classList.remove('active'));
   if (btn) btn.classList.add('active');
   document.getElementById('duoMapView').style.display = tab === 'map' ? 'block' : 'none';
+  document.getElementById('duoStoriesView').style.display = tab === 'stories' ? 'block' : 'none';
+  document.getElementById('duoShopView').style.display = tab === 'shop' ? 'block' : 'none';
   document.getElementById('duoVocabView').style.display = tab === 'vocab' ? 'block' : 'none';
+  if (tab === 'stories') duoStartStory(0);
   if (tab === 'vocab') {
     document.getElementById('duoVocabList').innerHTML = duoState.vocab.map(w =>
       `<button type="button" class="duo-tile" onclick="duoSpeak('${w.split('·')[0].trim()}')">🔊 ${w}</button>`
     ).join('');
+  }
+}
+function duoBuyItem(item, cost) {
+  if (duoState.gems < cost) {
+    if (window.ZXCreative) { ZXCreative.sfx('err'); ZXCreative.toast('💎 蓝宝石不足哦，快去多邻国闯关赚宝石吧！'); }
+    return;
+  }
+  duoState.gems -= cost;
+  if (item === 'xp2x') {
+    duoState.xp2x = true;
+    if (window.ZXCreative) { ZXCreative.sfx('win'); ZXCreative.toast('⚡ 双倍经验药水已激活！下节英语课直接获 +40 XP！'); }
+  } else if (item === 'freeze') {
+    duoState.freeze = (duoState.freeze || 0) + 1;
+    if (window.ZXCreative) { ZXCreative.sfx('sparkle'); ZXCreative.toast('❄️ 连胜冻结冰盾已装备！漏打卡也不掉连胜啦！'); }
+  } else if (item === 'pet_pack') {
+    if (window.ZXCreative) ZXCreative.reward('duolingo_pet_pack', 10, '🦉 成功用多邻国宝石喂养 AI 萌宠智慧果！');
+  }
+  duoSave(); duoRenderStats();
+}
+let duoStoryIdx = 0, duoStoryStep = 0;
+function duoStartStory(idx) {
+  duoStoryIdx = idx; duoStoryStep = 0;
+  document.getElementById('duoStoryStage').innerHTML = '';
+  duoNextStoryStep();
+}
+function duoNextStoryStep() {
+  const st = DUO_STORIES[duoStoryIdx];
+  const stage = document.getElementById('duoStoryStage');
+  const ctrl = document.getElementById('duoStoryCtrl');
+  if (!st || duoStoryStep >= st.steps.length) {
+    duoState.xp += 25; duoState.todayXp += 25; duoState.gems += 15; duoSave(); duoRenderStats();
+    ctrl.innerHTML = `<button type="button" class="duo-btn-3d duo-btn-green" onclick="duoStartStory((duoStoryIdx+1)%DUO_STORIES.length)">🎉 剧场通关 (+25 XP) · 听下一个故事</button>`;
+    if (window.ZXCreative) ZXCreative.reward('duolingo_story', 6, `🎭 完成多邻国英语小剧场《${st.title}》！`);
+    return;
+  }
+  const item = st.steps[duoStoryStep++];
+  if (item.q) {
+    const qDiv = document.createElement('div');
+    qDiv.className = 'p-3 rounded-4 border'; qDiv.style.background = '#fffbeb';
+    qDiv.innerHTML = `<div class="fw-bold mb-2">❓ 剧情小问答：${item.q}</div><div class="d-flex gap-2 flex-wrap">` +
+      item.opts.map(o => `<button type="button" class="duo-g-pill" onclick="duoAnsStory(this,'${o}','${item.ans}')">${o}</button>`).join('') + '</div>';
+    stage.appendChild(qDiv);
+    ctrl.innerHTML = '';
+  } else {
+    const row = document.createElement('div');
+    row.className = 'p-3 rounded-4 border d-flex align-items-center gap-3';
+    row.style.background = '#f8fafc';
+    row.innerHTML = `<button type="button" class="duo-spk-btn" onclick="duoSpeak('${item.en.replace(/'/g,"\\'")}')">🔊</button>
+      <div><div class="small fw-bold text-primary">${item.who}</div><div style="font-size:16px;font-weight:900">${item.en}</div><div class="small text-muted">${item.zh}</div></div>`;
+    stage.appendChild(row);
+    duoSpeak(item.en);
+    ctrl.innerHTML = `<button type="button" class="duo-btn-3d duo-btn-green" onclick="duoNextStoryStep()">继续下一句 →</button>`;
+  }
+}
+function duoAnsStory(btn, chosen, ans) {
+  if (chosen === ans) {
+    duoSfx('ok'); btn.style.background = '#d7ffb8'; btn.style.borderColor = '#58cc02';
+    duoNextStoryStep();
+  } else {
+    duoSfx('bad'); btn.style.background = '#ffdfe0';
   }
 }
 function duoRefillHearts() {
@@ -567,22 +735,38 @@ function duoShowWin() {
   document.getElementById('duoFootMsg').innerHTML = '<span style="color:#46a302">🏆 课程圆满完成！</span>';
 
   const acc = Math.min(100, Math.round((curCorrectCnt / Math.max(1, curQueue.length)) * 100));
-  duoState.xp += 20; duoState.todayXp += 20; duoState.gems += 10; duoState.todayLessons++;
+  const earnedXp = duoState.xp2x ? 40 : 20;
+  duoState.xp2x = false;
+  duoState.xp += earnedXp; duoState.todayXp += earnedXp; duoState.gems += 10; duoState.todayLessons++;
   if (curLesson && !duoState.done.includes(curLesson.id)) duoState.done.push(curLesson.id);
   duoSave();
-  if (window.ZXCreative) ZXCreative.reward('duolingo', 5, `🦉 完成多邻国英语闯关《${curLesson ? curLesson.name : ''}》！+20 XP`);
+  if (window.ZXCreative) ZXCreative.reward('duolingo', 6, `🦉 完成多邻国英语闯关《${curLesson ? curLesson.name : ''}》！+${earnedXp} XP`);
 
   document.getElementById('duoLessonBody').innerHTML = `<div class="duo-win-box">
     <div style="font-size:84px;animation:duoBounce 1.2s infinite">🦉</div>
     <h1 style="font-weight:900;color:#ffc800;margin:8px 0">课程通关啦！Lesson Complete!</h1>
-    <p style="color:#777;font-weight:800">你坚持完成了本节英语听说读写闯关，智学积分与萌宠奖励已发放！</p>
+    <p style="color:#777;font-weight:800">你坚持完成了本节英语听说读写闯关，AI 萌宠经验与智学积分已自动同步！</p>
     <div class="duo-stat-cards">
-      <div class="duo-stat-pill" style="background:#ffc800"><div style="font-size:12px">总经验 XP</div><div style="font-size:26px">+20</div></div>
+      <div class="duo-stat-pill" style="background:#ffc800"><div style="font-size:12px">总经验 XP</div><div style="font-size:26px">+${earnedXp}</div></div>
       <div class="duo-stat-pill" style="background:#58cc02"><div style="font-size:12px">正确率</div><div style="font-size:26px">${acc}%</div></div>
       <div class="duo-stat-pill" style="background:#1cb0f6"><div style="font-size:12px">蓝宝石</div><div style="font-size:26px">+10 💎</div></div>
     </div>
   </div>`;
 }
+
+// 电脑助手键盘快捷键支持（Enter 检查/继续，1-4 快选）
+document.addEventListener('keydown', function (e) {
+  const mask = document.getElementById('duoLessonMask');
+  if (!mask || !mask.classList.contains('show')) return;
+  if (e.key === 'Enter') {
+    const chk = document.getElementById('duoCheckBtn');
+    if (chk && !chk.disabled) chk.click();
+  } else if (['1','2','3','4'].includes(e.key) && curPhase === 'answer') {
+    const idx = Number(e.key) - 1;
+    const cards = mask.querySelectorAll('.duo-img-card, .duo-match-btn');
+    if (cards[idx]) cards[idx].click();
+  }
+});
 
 if (location.search.indexOf('pc_mode=1') !== -1) {
   const bp = document.getElementById('duoBackPortal');
