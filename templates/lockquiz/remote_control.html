@@ -308,7 +308,10 @@ async function rcLoadAnalytics(){
       return `<div class="col-md-6"><div class="p-3 rounded-4 border bg-white h-100">
         <div class="d-flex justify-content-between align-items-center mb-2">
           <strong class="fs-6">👦 ${s.member}</strong>
-          <span class="badge bg-success-subtle text-success rounded-pill px-2">🏅 连续打卡 ${s.streak_days||0} 天</span>
+          <div class="d-flex align-items-center gap-1">
+            <span class="badge bg-success-subtle text-success rounded-pill px-2">🏅 连续打卡 ${s.streak_days||0} 天</span>
+            <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 rounded-pill" style="font-size:11px" onclick="rcResetFace('${s.member}')">🔄 重置人脸</button>
+          </div>
         </div>
         <div class="small mb-2"><strong>今日实名总用时：</strong><span class="text-primary fw-bold">${s.today_total_min} 分钟</span><div class="mt-1">${apps}</div></div>
         <div class="small mb-2"><strong>错题本攻克率：</strong><span class="fw-bold text-success">${s.mastery_rate}%</span>（已掌握 ${s.wrong_mastered}/${s.wrong_total} 题）</div>
@@ -351,6 +354,12 @@ async function rcAddDailyTask(){
 async function rcDelDailyTask(id){
   await fetch('/api/lockquiz/daily-tasks',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({act:'delete',id})});
   rcLoadDailyTasks();
+}
+async function rcResetFace(member){
+  if(!confirm('确定重置「'+member+'」的已录入人脸档案吗？下次该同学刷脸时将重新建档。')) return;
+  const r=await fetch('/api/lockquiz/lock-face-reset',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({member})});
+  const d=await r.json();
+  alert((d&&d.msg)||(d&&d.error)||'操作完成');
 }
 document.addEventListener('DOMContentLoaded',()=>{ rcLoadAnalytics(); rcLoadDailyTasks(); });
 </script>

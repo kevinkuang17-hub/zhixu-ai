@@ -21952,6 +21952,26 @@ def lq_api_lock_face_verify():
     })
 
 
+@app.route('/api/lockquiz/lock-face-reset', methods=['POST'])
+@login_required
+def lq_api_lock_face_reset():
+    """家长一键重置指定孩子的人脸档案（换发型/戴眼镜/光线变化后可重新首次建档）。"""
+    d = request.get_json(silent=True) or {}
+    member = str(d.get('member') or '').strip()[:40]
+    if not member:
+        return jsonify({'ok': False, 'error': '缺少学生姓名'}), 400
+    prof_key = f'lock_face_profiles:{current_user.id}'
+    try:
+        profiles = json.loads(get_setting(prof_key, '{}') or '{}')
+        if not isinstance(profiles, dict):
+            profiles = {}
+    except Exception:
+        profiles = {}
+    profiles.pop(member, None)
+    set_setting(prof_key, json.dumps(profiles, ensure_ascii=False))
+    return jsonify({'ok': True, 'msg': f'已重置「{member}」的人脸档案，下次刷脸将自动重新建档！'})
+
+
 @app.route('/api/lockquiz/app-usage-log', methods=['GET', 'POST'])
 def lq_api_app_usage_log():
     """记录与查询每个孩子进入授权应用（AI 萌宠 / AI 教师应用广场 / 知序小豆）的实名使用时长日志。"""

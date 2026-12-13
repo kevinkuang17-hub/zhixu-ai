@@ -1,4 +1,4 @@
-const { app, BrowserWindow, shell, dialog, Menu, session, Tray } = require('electron');
+const { app, BrowserWindow, shell, dialog, Menu, session, Tray, powerMonitor, Notification } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const { execFile, spawn } = require('child_process');
 const http = require('http');
@@ -383,6 +383,11 @@ function startTimedUnlock(minutes, reason) {
     }
     if (!unlockWarnedTwoMin && leftMs <= 2 * 60 * 1000 && win && !win.isDestroyed()) {
       unlockWarnedTwoMin = true;
+      try {
+        if (Notification && Notification.isSupported()) {
+          new Notification({ title: '⏰ 还有 2 分钟就要自动锁屏啦', body: '请提前保存正在做的作业或文档，准备休息一下眼睛哦！' }).show();
+        }
+      } catch (_) {}
       dialog.showMessageBox(win, {
         type: 'info',
         title: PRODUCT_NAME + ' 使用时长提醒',
@@ -2349,7 +2354,22 @@ async function startSystemQuiz(reviewOnly){
       return;
     }
   }catch(_){}
-  document.getElementById('qFeedback').textContent='⚠ 题目加载失败，请检查网络或请家长输入密码退出';
+  // 断网/弱网离线兜底：自动启用内置按年级离线题库，避免家里断网导致孩子卡死无法打卡
+  const gNum = Number((selectedMember && selectedMember.grade) || 3);
+  const offPool = gNum === 0
+    ? [
+        { subject:'启蒙数学', q:'3 个苹果加上 2 个苹果，一共有几个？', opts:['4 个','5 个','6 个','3 个'], ans:'5 个', hint:'伸出小手数一数，3 后面再数 2 下！' },
+        { subject:'启蒙语文', q:'太阳公公早上从哪个方向升起？', opts:['东边','西边','南边','北边'], ans:'东边', hint:'记住口诀：日出东方，日落西山！' },
+        { subject:'启蒙英语', q:'「苹果」的英文单词是哪一个？', opts:['Apple','Banana','Cat','Dog'], ans:'Apple', hint:'以字母 A 开头，读作「阿波」哦！' }
+      ]
+    : [
+        { subject:'数学', q:(gNum<=2?'15 + 18 等于多少？':'24 × 5 等于多少？'), opts:(gNum<=2?['31','33','35','23']:['100','110','120','130']), ans:(gNum<=2?'33':'120'), hint:'先算个位再算十位，仔细检查进位哦！' },
+        { subject:'语文', q:'「春眠不觉晓」的下一句是什么？', opts:['处处闻啼鸟','夜来风雨声','花落知多少','红掌拨清波'], ans:'处处闻啼鸟', hint:'想想春天早晨醒来听见小鸟叫声的画面！' },
+        { subject:'英语', q:'早上见到老师应该怎么问好？', opts:['Good morning!','Good night!','Goodbye!','Thank you!'], ans:'Good morning!', hint:'morning 表示早晨，早上好就是 Good morning！' }
+      ];
+  quizList=offPool; quizIdx=0; quizCorrect=0; quizPassScore=66; quizWrongItems=[]; quizCorrectQs=[];
+  document.getElementById('qFeedback').textContent='📡 当前网络波动，已自动切换「离线护航题库」，答完照样可通关！';
+  renderCurQuestion();
 }
 
 window.__openUnitExamModal=()=>{
@@ -2791,8 +2811,15 @@ async function finishSystemQuiz(){
     });
     setTimeout(()=>{ startSystemQuiz(); }, 3400);
   }catch(_){
+    const pct = quizList.length ? Math.round((quizCorrect / quizList.length) * 100) : 0;
+    if(pct >= 66){
+      window.__showCelebration({ passed: true, title: '🎉 离线护航通关！太棒啦！', sub: '本次得分 ' + pct + ' 分，电脑即将为您开放 20 分钟！', points: 10, toy: '🧶 彩虹毛线球' });
+      setTimeout(()=>{ location.hash='#__zx_lock=quiz-passed?min=20&_t='+Date.now(); }, 3000);
+      return;
+    }
     fb.style.color='#dc2626';
-    fb.textContent='提交失败，请重试';
+    fb.textContent='网络暂不可用且得分未达标（'+pct+'分），3 秒后重新出题！';
+    setTimeout(()=>{ startSystemQuiz(); }, 3000);
   }
 }
 
@@ -3383,6 +3410,28 @@ app.whenReady().then(async () => {
   startRemoteControlPoller();
   startVideoActivityWatcher();
   startEyeCareReminder();
+  // 防休眠/合盖绕过锁屏守卫：系统从睡眠或锁屏唤醒时立即复查任务栏与硬锁状态
+  try {
+    const onWakeGuard = () => {
+      if (remotePolicy.bedtime_lock_enabled && isInBedtimeWindow(remotePolicy.bedtime_start, remotePolicy.bedtime_end)) {
+        enforceHardDisableLock(`🌙 已进入夜间睡眠守护时段（${remotePolicy.bedtime_start}–${remotePolicy.bedtime_end}），请早点休息保护视力！`);
+        return;
+      }
+      if (lockActive && !wechatSandboxActive) {
+        setWindowsTaskbarHidden(true);
+        if (lockWin && !lockWin.isDestroyed()) {
+          lockWin.setAlwaysOnTop(true, 'screen-saver');
+          lockWin.setKiosk(true);
+          lockWin.focus();
+        }
+      } else if (unlockExpiresAt > 0 && Date.now() >= unlockExpiresAt) {
+        unlockExpiresAt = 0;
+        createLockScreenWindow('电脑休眠唤醒后使用时长已结束，请重新完成打卡！');
+      }
+    };
+    powerMonitor.on('resume', onWakeGuard);
+    powerMonitor.on('unlock-screen', onWakeGuard);
+  } catch (_) {}
   const brandTimer = setInterval(() => {
     const cfg = readConfig();
     const url = validBaseUrl(cfg.serverUrl) ? cfg.serverUrl.replace(/\/$/, '') : DEFAULT_URL;
