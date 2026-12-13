@@ -446,26 +446,26 @@ window.ZXCreative = (function () {
     var p = location.pathname || '';
     var bar = document.createElement('div');
     bar.id = 'zxCreativeQuickBar';
-    bar.style.cssText = 'position:sticky;top:56px;z-index:1020;max-width:1340px;margin:0 auto 14px;display:flex;align-items:center;gap:6px;overflow-x:auto;scrollbar-width:none;-ms-overflow-style:none;padding:8px 12px;background:rgba(255,255,255,.92);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1.5px solid rgba(255,255,255,.96);border-radius:20px;box-shadow:0 8px 24px rgba(15,23,42,.08)';
+    bar.style.cssText = 'position:sticky;top:52px;z-index:1030;max-width:1360px;margin:0 auto 12px;display:flex;align-items:center;gap:5px;overflow-x:auto;scrollbar-width:none;-ms-overflow-style:none;padding:7px 12px;background:rgba(255,255,255,.94);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1.5px solid rgba(255,255,255,.98);border-radius:18px;box-shadow:0 8px 24px rgba(15,23,42,.08)';
     var st = getDailyState();
     var mCnt = 0;
     try { mCnt = (JSON.parse(localStorage.getItem('zx_creative_museum_v1') || '[]') || []).length; } catch (_) {}
     bar.innerHTML = items.map(function (it) {
       var act = p.indexOf(it.url) === 0;
-      return '<a href="' + it.url + '" style="flex:0 0 auto;text-decoration:none;border-radius:999px;padding:6px 14px;font-size:12px;font-weight:800;transition:all .18s;' +
-        (act ? 'background:linear-gradient(135deg,#ec4899,#8b5cf6);color:#fff;box-shadow:0 6px 16px rgba(236,72,153,.30)' : 'background:rgba(255,255,255,.92);color:#475569;border:1px solid rgba(226,232,240,.9)') + '">' + it.lbl + '</a>';
+      return '<a href="' + it.url + '" style="flex:0 0 auto;text-decoration:none;border-radius:999px;padding:5px 11px;font-size:11.5px;font-weight:800;transition:all .18s;white-space:nowrap;' +
+        (act ? 'background:linear-gradient(135deg,#ec4899,#8b5cf6);color:#fff;box-shadow:0 5px 14px rgba(236,72,153,.30)' : 'background:rgba(255,255,255,.95);color:#475569;border:1px solid rgba(226,232,240,.9)') + '">' + it.lbl + '</a>';
     }).join('') +
-    '<span style="margin-left:auto;display:inline-flex;align-items:center;gap:4px;background:rgba(255,255,255,.9);border:1px solid #e2e8f0;border-radius:999px;padding:4px 8px" title="一键切换高颜值极光皮肤">' +
-      '<span onclick="ZXCreative.setSkin(\'sakura\')" style="width:14px;height:14px;border-radius:50%;background:linear-gradient(135deg,#fbcfe8,#f472b6);cursor:pointer;border:1.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.2)"></span>' +
-      '<span onclick="ZXCreative.setSkin(\'sky\')" style="width:14px;height:14px;border-radius:50%;background:linear-gradient(135deg,#bae6fd,#38bdf8);cursor:pointer;border:1.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.2)"></span>' +
-      '<span onclick="ZXCreative.setSkin(\'matcha\')" style="width:14px;height:14px;border-radius:50%;background:linear-gradient(135deg,#bbf7d0,#34d399);cursor:pointer;border:1.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.2)"></span>' +
-      '<span onclick="ZXCreative.setSkin(\'star\')" style="width:14px;height:14px;border-radius:50%;background:linear-gradient(135deg,#312e81,#8b5cf6);cursor:pointer;border:1.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.2)"></span>' +
+    '<span style="margin-left:auto;display:inline-flex;align-items:center;gap:4px;background:rgba(255,255,255,.92);border:1px solid #e2e8f0;border-radius:999px;padding:3px 7px;flex:0 0 auto" title="一键切换高颜值极光皮肤">' +
+      '<span onclick="ZXCreative.setSkin(\'sakura\')" style="width:13px;height:13px;border-radius:50%;background:linear-gradient(135deg,#fbcfe8,#f472b6);cursor:pointer;border:1.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.2)"></span>' +
+      '<span onclick="ZXCreative.setSkin(\'sky\')" style="width:13px;height:13px;border-radius:50%;background:linear-gradient(135deg,#bae6fd,#38bdf8);cursor:pointer;border:1.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.2)"></span>' +
+      '<span onclick="ZXCreative.setSkin(\'matcha\')" style="width:13px;height:13px;border-radius:50%;background:linear-gradient(135deg,#bbf7d0,#34d399);cursor:pointer;border:1.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.2)"></span>' +
+      '<span onclick="ZXCreative.setSkin(\'star\')" style="width:13px;height:13px;border-radius:50%;background:linear-gradient(135deg,#312e81,#8b5cf6);cursor:pointer;border:1.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.2)"></span>' +
     '</span>' +
-    '<a href="/lqf/pet" id="zxPetSyncPill" title="去 AI 萌宠乐园喂养与装扮" style="flex:0 0 auto;text-decoration:none;border-radius:999px;padding:6px 12px;font-size:11.5px;font-weight:900;background:linear-gradient(135deg,#fef3c7,#fce7f3);color:#9d174d;border:1.5px solid #f9a8d4">🦫 萌宠 Lv.1</a>' +
-    '<button type="button" id="zxDailyTaskBtn" onclick="ZXCreative.openCheckinModal()" style="flex:0 0 auto;border-radius:999px;padding:6px 12px;font-size:11.5px;font-weight:900;background:linear-gradient(135deg,#fffbeb,#fef3c7);color:#b45309;border:1.5px solid #f59e0b;cursor:pointer">🔥 打卡 ' + Math.min(3, st.mods.length) + '/3</button>' +
-    '<button type="button" id="zxMuseumBtn" onclick="ZXCreative.openMuseumModal()" style="flex:0 0 auto;border-radius:999px;padding:6px 12px;font-size:11.5px;font-weight:800;background:#fdf2f8;color:#be185d;border:1px solid #fbcfe8;cursor:pointer">🏛 博物馆 (' + mCnt + ')</button>' +
-    '<button type="button" id="zxCreativeMuteBtn" onclick="ZXCreative.toggleMute()" style="flex:0 0 auto;border-radius:999px;padding:6px 12px;font-size:11.5px;font-weight:800;background:#fff;color:#334155;border:1px solid #e2e8f0;cursor:pointer">' +
-    (muted ? '🔇 音效：关' : '🔊 音效：开') + '</button>';
+    '<a href="/lqf/pet" id="zxPetSyncPill" title="去 AI 萌宠乐园喂养与装扮" style="flex:0 0 auto;text-decoration:none;border-radius:999px;padding:5px 10px;font-size:11px;font-weight:900;white-space:nowrap;background:linear-gradient(135deg,#fef3c7,#fce7f3);color:#9d174d;border:1.5px solid #f9a8d4">🦫 萌宠 Lv.1</a>' +
+    '<button type="button" id="zxDailyTaskBtn" onclick="ZXCreative.openCheckinModal()" style="flex:0 0 auto;border-radius:999px;padding:5px 10px;font-size:11px;font-weight:900;white-space:nowrap;background:linear-gradient(135deg,#fffbeb,#fef3c7);color:#b45309;border:1.5px solid #f59e0b;cursor:pointer">🔥 打卡 ' + Math.min(3, st.mods.length) + '/3</button>' +
+    '<button type="button" id="zxMuseumBtn" onclick="ZXCreative.openMuseumModal()" style="flex:0 0 auto;border-radius:999px;padding:5px 10px;font-size:11px;font-weight:800;white-space:nowrap;background:#fdf2f8;color:#be185d;border:1px solid #fbcfe8;cursor:pointer">🏛 博物馆 (' + mCnt + ')</button>' +
+    '<button type="button" id="zxCreativeMuteBtn" onclick="ZXCreative.toggleMute()" style="flex:0 0 auto;border-radius:999px;padding:5px 10px;font-size:11px;font-weight:800;white-space:nowrap;background:#fff;color:#334155;border:1px solid #e2e8f0;cursor:pointer">' +
+    (muted ? '🔇' : '🔊') + '</button>';
     var host = document.querySelector('.bb-shell,.pb-shell,.gk-shell,.sl-shell,.sb-shell,.dt-shell,.duo-app,.qb-app');
     if (host && host.firstChild) host.insertBefore(bar, host.firstChild);
     mountProVisualAndAiBuddy();
@@ -513,6 +513,7 @@ window.ZXCreative = (function () {
       var st = document.createElement('style');
       st.id = 'zxCreativeProStyle';
       st.textContent =
+        'html,body,.main-area,.content{overflow-x:clip!important}' +
         '#zxCreativeQuickBar::-webkit-scrollbar{display:none}' +
         '.bb-nav,.pb-nav,.gk-nav,.sl-nav,.sb-nav,.dt-nav{background:rgba(255,255,255,.88)!important;backdrop-filter:blur(18px);border:2px solid rgba(255,255,255,.95)!important;box-shadow:0 14px 36px rgba(139,92,246,.10),0 2px 8px rgba(15,23,42,.04)!important}' +
         '.pb-card,.dt-upg-card,.sl-ctrl-card{background:rgba(255,255,255,.92)!important;backdrop-filter:blur(14px);border:1.5px solid rgba(255,255,255,.95)!important}' +
