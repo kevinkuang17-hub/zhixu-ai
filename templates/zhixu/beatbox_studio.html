@@ -81,7 +81,13 @@
 
     <div class="bb-eq" id="bbEqBars"></div>
     <div class="bb-pets" id="bbPetsGrid"></div>
-    <div style="text-align:center;font-size:12.5px;opacity:.88">💡 玩法：先点下方任意一个「乐器帽子」，再点上方萌宠即可戴上演奏（也可直接点「✨ 一键神曲合奏」体验！）</div>
+    <div class="d-flex justify-content-center gap-2 flex-wrap my-2">
+      <button type="button" class="bb-mini-btn" style="padding:6px 14px;background:rgba(244,114,182,.35)" onclick="bbLivePad('sparkle')">✨ 星光音效</button>
+      <button type="button" class="bb-mini-btn" style="padding:6px 14px;background:rgba(56,189,248,.35)" onclick="bbLivePad('laser')">⚡ 赛博激光</button>
+      <button type="button" class="bb-mini-btn" style="padding:6px 14px;background:rgba(250,204,21,.35)" onclick="bbLivePad('bell')">🔔 叮咚彩蛋</button>
+      <button type="button" class="bb-mini-btn" style="padding:6px 14px;background:rgba(52,211,153,.35)" onclick="bbLivePad('cheer')">🎉 欢呼喝彩</button>
+    </div>
+    <div style="text-align:center;font-size:12.5px;opacity:.88">💡 玩法：支持<strong>直接拖拽</strong>或点击下方乐器帽子戴到萌宠头上，点 🎧 可 Solo 独奏！</div>
   </div>
 
   <div class="bb-dock">
@@ -257,6 +263,23 @@ function bbToggleMute(idx, ev) {
   bbMuted[idx] = !bbMuted[idx];
   bbRenderPets();
 }
+function bbToggleSolo(idx, ev) {
+  ev.stopPropagation();
+  const othersMuted = bbMuted.every((m, i) => i === idx ? !m : m);
+  if (othersMuted) { bbMuted = [false,false,false,false,false,false]; }
+  else { bbMuted = bbMuted.map((_, i) => i !== idx); }
+  bbRenderPets();
+}
+function bbLivePad(kind) {
+  const ctx = bbEnsureAudio(); if (!ctx) return;
+  const now = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
+  if (kind === 'laser') { o.type = 'sawtooth'; o.frequency.setValueAtTime(1200, now); o.frequency.exponentialRampToValueAtTime(180, now + 0.22); }
+  else if (kind === 'sparkle') { o.type = 'sine'; o.frequency.setValueAtTime(880, now); o.frequency.exponentialRampToValueAtTime(1760, now + 0.18); }
+  else if (kind === 'bell') { o.type = 'triangle'; o.frequency.setValueAtTime(1318, now); }
+  else { if (window.ZXCreative) ZXCreative.fireworks(); o.type = 'triangle'; o.frequency.setValueAtTime(659, now); o.frequency.exponentialRampToValueAtTime(1046, now + 0.2); }
+  g.gain.setValueAtTime(0.2, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+  o.connect(g); g.connect(ctx.destination); o.start(now); o.stop(now + 0.25);
+}
 function bbAutoMix() {
   bbEnsureAudio();
   bbSlots = ['kick', 'hat', 'bass', 'piano', 'marimba', 'bell'];
@@ -278,20 +301,20 @@ function bbSelectHat(id) {
 function bbRenderPets() {
   document.getElementById('bbPetsGrid').innerHTML = BB_PETS.map((p, i) => {
     const tr = BB_TRACKS.find(t => t.id === bbSlots[i]);
-    return `<div id="bbPet_${i}" class="bb-pet-slot ${tr ? 'active' : ''} ${bbMuted[i] ? 'muted' : ''}" onclick="bbAssignSlot(${i})">
+    return `<div id="bbPet_${i}" class="bb-pet-slot ${tr ? 'active' : ''} ${bbMuted[i] ? 'muted' : ''}" onclick="bbAssignSlot(${i})" ondragover="event.preventDefault()" ondrop="event.preventDefault();const tid=event.dataTransfer.getData('text/plain');if(tid){bbSelectedHat=tid;bbAssignSlot(${i});}">
       <div class="bb-pet-hat">${tr ? tr.icon : '➕'}</div>
       <div class="bb-pet-av">${p.emoji}</div>
       <div>
         <div class="bb-pet-name">${p.name}</div>
-        <div class="bb-pet-track">${tr ? tr.name : '点我戴帽子'}</div>
+        <div class="bb-pet-track">${tr ? tr.name : '拖/点帽子戴上'}</div>
       </div>
-      ${tr ? `<div class="bb-pet-ctrl"><button type="button" class="bb-mini-btn" onclick="bbToggleMute(${i},event)">${bbMuted[i] ? '🔊' : '🔇'}</button><button type="button" class="bb-mini-btn" onclick="bbRemoveSlot(${i},event)">✕</button></div>` : '<div style="height:24px"></div>'}
+      ${tr ? `<div class="bb-pet-ctrl"><button type="button" class="bb-mini-btn" title="独奏 Solo" onclick="bbToggleSolo(${i},event)">🎧</button><button type="button" class="bb-mini-btn" onclick="bbToggleMute(${i},event)">${bbMuted[i] ? '🔊' : '🔇'}</button><button type="button" class="bb-mini-btn" onclick="bbRemoveSlot(${i},event)">✕</button></div>` : '<div style="height:24px"></div>'}
     </div>`;
   }).join('');
 }
 function bbRenderHats() {
   document.getElementById('bbHatsGrid').innerHTML = BB_TRACKS.map(t =>
-    `<div class="bb-hat-card ${bbSelectedHat === t.id ? 'selected' : ''}" onclick="bbSelectHat('${t.id}')">
+    `<div class="bb-hat-card ${bbSelectedHat === t.id ? 'selected' : ''}" draggable="true" ondragstart="event.dataTransfer.setData('text/plain','${t.id}');bbSelectHat('${t.id}')" onclick="bbSelectHat('${t.id}')">
       <div style="font-size:30px;line-height:1.1">${t.icon}</div>
       <div style="font-size:12px;font-weight:900;color:#1e293b;margin-top:4px">${t.name}</div>
     </div>`

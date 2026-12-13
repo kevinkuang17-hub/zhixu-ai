@@ -37,9 +37,10 @@
   <div class="sb-book-card" id="sbBook">
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
       <strong id="sbBookTitle" style="font-size:19px;color:#78350f"></strong>
-      <div class="d-flex gap-2">
+      <div class="d-flex gap-2 flex-wrap">
+        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-bold" id="sbEnToggle" onclick="sbToggleBilingual()">🌐 中英双语：关</button>
         <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 fw-bold" onclick="sbSpeakPage()">🔊 朗读本页</button>
-        <button type="button" class="btn btn-sm btn-warning rounded-pill px-3 fw-bold text-dark" onclick="sbPrintBook()">🖨 打印专属故事书</button>
+        <button type="button" class="btn btn-sm btn-warning rounded-pill px-3 fw-bold text-dark" onclick="sbPrintBook()">🖨 打印故事书+证书</button>
         <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold" onclick="document.getElementById('sbBook').style.display='none'">↻ 重新定制</button>
       </div>
     </div>
@@ -47,14 +48,22 @@
       <div id="sbSceneEmojis" style="font-size:64px;letter-spacing:8px"></div>
       <div id="sbChapterBadge" class="badge bg-warning text-dark rounded-pill px-3 mt-2"></div>
     </div>
-    <p id="sbText" style="font-size:17px;line-height:1.9;color:#1e293b;font-weight:700;margin-bottom:20px"></p>
+    <p id="sbText" style="font-size:17px;line-height:1.9;color:#1e293b;font-weight:700;margin-bottom:8px"></p>
+    <p id="sbEnText" style="display:none;font-size:14.5px;line-height:1.7;color:#4f46e5;font-weight:700;background:#eef2ff;padding:10px 14px;border-radius:14px;margin-bottom:18px"></p>
     <div id="sbChoices" class="d-grid gap-3"></div>
   </div>
 </div>
 
 <script src="{{ url_for('static', filename='zhixu_creative_kit.js') }}?v={{ BUILD_STAMP }}"></script>
 <script>
-let sbHistory = [], sbCurNode = null, sbHero = '小宝', sbPartner = '🦫 卡皮巴拉', sbWorld = 'space';
+let sbHistory = [], sbCurNode = null, sbHero = '小宝', sbPartner = '🦫 卡皮巴拉', sbWorld = 'space', sbBilingual = false;
+function sbToggleBilingual() {
+  sbBilingual = !sbBilingual;
+  const b = document.getElementById('sbEnToggle');
+  b.textContent = sbBilingual ? '🌐 中英双语：开' : '🌐 中英双语：关';
+  const enEl = document.getElementById('sbEnText');
+  if (enEl) enEl.style.display = sbBilingual ? 'block' : 'none';
+}
 function sbBuildTree(hero, partner, world) {
   const wName = { space:'星际太空站', ocean:'海底珍珠王国', forest:'魔法水晶森林', dino:'史前恐龙山谷', candy:'甜蜜糖果城堡' }[world] || '奇幻王国';
   const wIcon = { space:'🚀 🪐 ⭐', ocean:'🧜‍♀️ 🐬 🪸', forest:'🏰 🦄 🌸', dino:'🦖 🌋 🥚', candy:'🍭 🧁 🌈' }[world] || '✨';
@@ -113,6 +122,15 @@ function sbGoNode(key) {
   document.getElementById('sbSceneEmojis').textContent = sbCurNode.icons;
   document.getElementById('sbChapterBadge').textContent = sbCurNode.chap;
   document.getElementById('sbText').textContent = sbCurNode.text;
+  const enMap = {
+    start: `One sunny morning, brave ${sbHero} received a glowing golden invitation to explore a magical world with ${sbPartner}! Two mysterious paths appeared ahead.`,
+    crystal: `${sbHero} stepped into the sparkling Crystal Maze! A wise owl guardian smiled and asked how you will solve the puzzle.`,
+    rainbow: `Flying over fluffy clouds on the Rainbow Ship, ${sbHero} met a tiny falling star who needed help returning to the sky!`,
+    win_smart: `Hooray! With clever thinking and teamwork, ${sbHero} found the Wisdom Gem and won the Golden Explorer Medal!`,
+    win_magic: `Amazing! With kindness and creativity, ${sbHero} lit up the sky with rainbow fireworks and became the Magic Guardian!`
+  };
+  const enEl = document.getElementById('sbEnText');
+  if (enEl) { enEl.textContent = '🇬🇧 ' + (enMap[key] || ''); enEl.style.display = sbBilingual ? 'block' : 'none'; }
   const box = document.getElementById('sbChoices');
   if (sbCurNode.choices && sbCurNode.choices.length) {
     box.innerHTML = sbCurNode.choices.map(c => `<button type="button" class="sb-choice-btn" onclick="if(window.ZXCreative)ZXCreative.sfx('pop');sbGoNode('${c.next}')">${c.label}</button>`).join('');
@@ -129,7 +147,8 @@ function sbSpeakPage() {
 }
 function sbPrintBook() {
   const w = window.open('', '_blank', 'width=860,height=800'); if (!w) return;
-  const pages = sbHistory.map(n => `<div style="border:2px solid #fde68a;border-radius:18px;padding:20px;margin-bottom:16px;page-break-inside:avoid"><div style="font-size:44px;text-align:center">${n.icons}</div><h3>${n.chap}</h3><p style="font-size:16px;line-height:1.9">${n.text}</p></div>`).join('');
+  const pages = sbHistory.map(n => `<div style="border:2px solid #fde68a;border-radius:18px;padding:20px;margin-bottom:16px;page-break-inside:avoid"><div style="font-size:44px;text-align:center">${n.icons}</div><h3>${n.chap}</h3><p style="font-size:16px;line-height:1.9">${n.text}</p></div>`).join('')
+    + `<div style="border:6px double #d97706;border-radius:20px;padding:28px;text-align:center;page-break-inside:avoid;margin-top:20px"><div style="font-size:48px">🏆</div><h2 style="color:#92400e">小小魔法作家荣誉证书</h2><p style="font-size:16px">特此授予 <strong>${sbHero}</strong>，成功独立创作并完成互动冒险绘本${sbTree.title}！</p></div>`;
   w.document.write(`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>${sbTree.title}</title></head><body style="font-family:sans-serif;max-width:760px;margin:0 auto;padding:24px"><h1 style="text-align:center">${sbTree.title}</h1><p style="text-align:center;color:#64748b">专属小作者：${sbHero} · 知序 AI 魔法绘本馆</p>${pages}<div style="text-align:center"><button onclick="window.print()" style="padding:10px 24px;border-radius:999px;background:#8b5cf6;color:#fff;border:0;font-weight:900">🖨 立即打印专属绘本</button></div></body></html>`);
   w.document.close();
 }
