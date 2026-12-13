@@ -200,8 +200,8 @@
     <div class="qb-logo-wrap">
       <div class="qb-logo-mark">📚</div>
       <div>
-        <div class="qb-logo-title">3D 互动立体安静书馆 <span class="qb-ed-tag">50套精装 · 7.0 旗舰互动版</span></div>
-        <div class="qb-logo-sub">物理机关 · 分层换装 · 童声配音剧场 · 延时回放 · 氛围白噪音 · 作品画廊 · 智学积分与萌宠联动</div>
+        <div class="qb-logo-title">3D 互动立体安静书馆 <span class="qb-ed-tag">50套精装 · 1200+道具贴纸</span></div>
+        <div class="qb-logo-sub">50套主题 · 1200枚专属道具贴纸 + 48枚百宝箱玩具 + 24枚盲盒隐藏款 · 物理机关 · 配音剧场 · 1:1 实体打印</div>
       </div>
     </div>
     <div class="qb-header-actions">
@@ -381,12 +381,15 @@
         </div>
       </div>
 
-      <!-- 底部模切立体贴纸盒 -->
+      <!-- 底部模切立体贴纸盒 + 48枚玩具道具百宝箱 -->
       <div class="qb-dock">
         <div class="qb-dock-head">
-          <div class="d-flex align-items-center gap-2 flex-wrap">
-            <strong style="font-size:14px;color:#1c1917">✨ 模切覆膜磁力贴纸盒</strong>
-            <span style="font-size:12px;color:#78716c">点击即吸附贴上，支持自由拖拽、缩放旋转、无限次反复撕贴</span>
+          <div class="d-flex align-items-center gap-2 flex-wrap" id="qbDockTabs">
+            <button type="button" class="qb-grade-pill active" onclick="qbSwitchDockTab('page',this)">✨ 本页专属配件</button>
+            <button type="button" class="qb-grade-pill" onclick="qbSwitchDockTab('toys',this)">🧸 玩具公仔(12)</button>
+            <button type="button" class="qb-grade-pill" onclick="qbSwitchDockTab('food',this)">🍰 美食零食(12)</button>
+            <button type="button" class="qb-grade-pill" onclick="qbSwitchDockTab('bling',this)">🎀 闪耀饰品(12)</button>
+            <button type="button" class="qb-grade-pill" onclick="qbSwitchDockTab('party',this)">🎈 派对道具(12)</button>
           </div>
           <div class="d-flex gap-2 flex-wrap">
             <button type="button" class="qb-btn-soft" style="padding:5px 12px" onclick="qbResetPage()">🔄 复原重玩</button>
@@ -426,9 +429,76 @@
 <!-- 联动奖励浮空 Toast -->
 <div class="qb-toast" id="qbToast"></div>
 
-<script src="/static/quiet_book/books_catalog.js?v=6"></script>
+<script src="/static/quiet_book/books_catalog.js?v=7"></script>
 <script>
 const QB_PRESETS = Array.isArray(window.QB_PRESETS) ? window.QB_PRESETS : [];
+const QB_TOYBOX = {
+  toys: [
+    {id:'tb_t1',emoji:'🧸',zh:'毛绒泰迪熊',en:'Teddy Bear'},{id:'tb_t2',emoji:'🪀',zh:'彩虹悠悠球',en:'Yo-Yo'},
+    {id:'tb_t3',emoji:'🪁',zh:'卡通大风筝',en:'Cartoon Kite'},{id:'tb_t4',emoji:'🧩',zh:'益智拼图块',en:'Puzzle Piece'},
+    {id:'tb_t5',emoji:'🎠',zh:'迷你小木马',en:'Rocking Horse'},{id:'tb_t6',emoji:'🪆',zh:'俄罗斯套娃',en:'Nesting Doll'},
+    {id:'tb_t7',emoji:'🚂',zh:'玩具小火车',en:'Toy Train'},{id:'tb_t8',emoji:'🫧',zh:'七彩泡泡机',en:'Bubble Toy'},
+    {id:'tb_t9',emoji:'🛸',zh:'遥控小飞碟',en:'RC Saucer'},{id:'tb_t10',emoji:'🤖',zh:'积木机器人',en:'Toy Robot'},
+    {id:'tb_t11',emoji:'🛴',zh:'儿童滑板车',en:'Scooter'},{id:'tb_t12',emoji:'🥁',zh:'拨浪小鼓',en:'Toy Drum'}
+  ],
+  food: [
+    {id:'tb_f1',emoji:'🎂',zh:'草莓奶油糕',en:'Berry Cake'},{id:'tb_f2',emoji:'🧋',zh:'黑糖波波茶',en:'Boba Tea'},
+    {id:'tb_f3',emoji:'🍩',zh:'粉红甜甜圈',en:'Pink Donut'},{id:'tb_f4',emoji:'🍦',zh:'双球冰淇淋',en:'Ice Cream'},
+    {id:'tb_f5',emoji:'🍭',zh:'彩虹波板糖',en:'Lollipop'},{id:'tb_f6',emoji:'🧁',zh:'纸杯小蛋糕',en:'Cupcake'},
+    {id:'tb_f7',emoji:'🍪',zh:'巧克力曲奇',en:'Cookie'},{id:'tb_f8',emoji:'🥪',zh:'元气三明治',en:'Sandwich'},
+    {id:'tb_f9',emoji:'🍣',zh:'三文鱼寿司',en:'Sushi'},{id:'tb_f10',emoji:'🍡',zh:'冰糖葫芦串',en:'Tanghulu'},
+    {id:'tb_f11',emoji:'🍓',zh:'爆汁大草莓',en:'Strawberry'},{id:'tb_f12',emoji:'🍉',zh:'冰甜大西瓜',en:'Watermelon'}
+  ],
+  bling: [
+    {id:'tb_b1',emoji:'👑',zh:'闪耀小皇冠',en:'Crown'},{id:'tb_b2',emoji:'🎀',zh:'丝带蝴蝶结',en:'Ribbon Bow'},
+    {id:'tb_b3',emoji:'💎',zh:'海洋之心钻',en:'Diamond'},{id:'tb_b4',emoji:'🪄',zh:'星光魔法棒',en:'Magic Wand'},
+    {id:'tb_b5',emoji:'👠',zh:'水晶公主鞋',en:'Crystal Shoe'},{id:'tb_b6',emoji:'🦋',zh:'蓝晶蝴蝶卡',en:'Butterfly Clip'},
+    {id:'tb_b7',emoji:'🕶️',zh:'酷炫太阳镜',en:'Sunglasses'},{id:'tb_b8',emoji:'👒',zh:'蕾丝遮阳帽',en:'Sun Hat'},
+    {id:'tb_b9',emoji:'🪭',zh:'国风小团扇',en:'Silk Fan'},{id:'tb_b10',emoji:'👜',zh:'珍珠迷你包',en:'Pearl Bag'},
+    {id:'tb_b11',emoji:'📷',zh:'拍立得相机',en:'Polaroid'},{id:'tb_b12',emoji:'💐',zh:'浪漫花束',en:'Bouquet'}
+  ],
+  party: [
+    {id:'tb_p1',emoji:'🌈',zh:'七色彩虹桥',en:'Rainbow'},{id:'tb_p2',emoji:'🌠',zh:'许愿小流星',en:'Shooting Star'},
+    {id:'tb_p3',emoji:'🎆',zh:'璀璨烟花',en:'Fireworks'},{id:'tb_p4',emoji:'🎁',zh:'惊喜大礼盒',en:'Gift Box'},
+    {id:'tb_p5',emoji:'🎈',zh:'派对气球',en:'Balloon'},{id:'tb_p6',emoji:'🏮',zh:'暖光小灯笼',en:'Lantern'},
+    {id:'tb_p7',emoji:'🎵',zh:'欢快小音符',en:'Music Note'},{id:'tb_p8',emoji:'🏆',zh:'金色小奖杯',en:'Gold Trophy'},
+    {id:'tb_p9',emoji:'🍀',zh:'幸运四叶草',en:'Clover'},{id:'tb_p10',emoji:'💖',zh:'闪亮爱心',en:'Sparkle Heart'},
+    {id:'tb_p11',emoji:'☀️',zh:'微笑小太阳',en:'Happy Sun'},{id:'tb_p12',emoji:'🌙',zh:'星月夜灯',en:'Moon Lamp'}
+  ]
+};
+let qbDockTab = 'page';
+function qbSwitchDockTab(tab, btn) {
+  qbDockTab = tab;
+  document.querySelectorAll('#qbDockTabs .qb-grade-pill').forEach(x => x.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  qbRenderDockTray();
+}
+function qbAddToyboxSticker(tab, tid) {
+  const item = (QB_TOYBOX[tab] || []).find(x => x.id === tid);
+  const p = qbCurPage();
+  if (!item || !p) return;
+  const exist = (p.stickers || []).find(x => x.id === tid);
+  if (!exist) {
+    const rx = 24 + Math.floor(Math.random() * 52);
+    const ry = 26 + Math.floor(Math.random() * 44);
+    p.stickers.push({ id: item.id, emoji: item.emoji, zh: item.zh, en: item.en, x: rx, y: ry });
+  }
+  qbToggleSticker(item.id);
+}
+function qbRenderDockTray() {
+  const p = qbCurPage(), st = qbGetPageState();
+  const el = document.getElementById('qbTrayGrid');
+  if (!el || !p) return;
+  if (qbDockTab === 'page') {
+    el.innerHTML = (p.stickers || []).map(s =>
+      `<button type="button" class="qb-sticker-btn ${st[s.id] ? 'used' : ''}" onclick="qbToggleSticker('${s.id}')"><div class="em">${s.emoji}</div><div class="zh">${s.zh}</div><div class="en">${s.en || ''}</div></button>`
+    ).join('');
+  } else {
+    el.innerHTML = (QB_TOYBOX[qbDockTab] || []).map(s =>
+      `<button type="button" class="qb-sticker-btn ${st[s.id] ? 'used' : ''}" onclick="qbAddToyboxSticker('${qbDockTab}','${s.id}')"><div class="em">${s.emoji}</div><div class="zh">${s.zh}</div><div class="en">${s.en || ''}</div></button>`
+    ).join('');
+  }
+}
 let qbBooks = [...QB_PRESETS];
 let qbCurCat = 'all';
 let qbCurAge = 'all';
@@ -537,12 +607,30 @@ function qbFireworks() {
 
 function qbDrawBlindBox() {
   const pool = [
-    { id:'bb_capy', emoji:'🦫', zh:'柚子卡皮巴拉', en:'Yuzu Capybara' },
-    { id:'bb_unicorn', emoji:'🦄', zh:'彩虹独角兽', en:'Rainbow Unicorn' },
-    { id:'bb_dragon', emoji:'🐉', zh:'祥瑞小金龙', en:'Golden Dragon' },
-    { id:'bb_fox', emoji:'🦊', zh:'星光小狐狸', en:'Starlight Fox' },
-    { id:'bb_panda', emoji:'🐼', zh:'国宝大熊猫', en:'Giant Panda' },
-    { id:'bb_diamond', emoji:'💎', zh:'海洋之心钻', en:'Ocean Diamond' }
+    { id:'bb_capy', emoji:'🦫', zh:'柚子卡皮巴拉王', en:'Capybara King' },
+    { id:'bb_unicorn', emoji:'🦄', zh:'彩虹星光独角兽', en:'Rainbow Unicorn' },
+    { id:'bb_dragon', emoji:'🐉', zh:'祥瑞黄金小龙', en:'Golden Dragon' },
+    { id:'bb_fox', emoji:'🦊', zh:'侦探星光小狐狸', en:'Starlight Fox' },
+    { id:'bb_panda', emoji:'🐼', zh:'竹林国宝大熊猫', en:'Giant Panda' },
+    { id:'bb_diamond', emoji:'💎', zh:'海洋之心宝石', en:'Ocean Diamond' },
+    { id:'bb_mermaid', emoji:'🧜‍♀️', zh:'深海珍珠人鱼', en:'Pearl Mermaid' },
+    { id:'bb_cat', emoji:'😻', zh:'樱花奶油布偶猫', en:'Sakura Kitty' },
+    { id:'bb_whale', emoji:'🐋', zh:'星海水晶蓝鲸', en:'Crystal Whale' },
+    { id:'bb_deer', emoji:'🦌', zh:'敦煌九色神鹿', en:'Nine-Color Deer' },
+    { id:'bb_dino', emoji:'🦖', zh:'黄金霸王龙', en:'Golden T-Rex' },
+    { id:'bb_ufo', emoji:'🛸', zh:'星际彩虹飞碟', en:'Starlight UFO' },
+    { id:'bb_penguin', emoji:'🐧', zh:'极光小企鹅', en:'Aurora Penguin' },
+    { id:'bb_koala', emoji:'🐨', zh:'云朵桉树考拉', en:'Cloud Koala' },
+    { id:'bb_rabbit', emoji:'🐇', zh:'广寒宫月兔', en:'Moon Rabbit' },
+    { id:'bb_parrot', emoji:'🦜', zh:'热带七彩鹦鹉', en:'Rainbow Parrot' },
+    { id:'bb_swan', emoji:'🦢', zh:'水晶白天鹅', en:'Crystal Swan' },
+    { id:'bb_rocket', emoji:'🚀', zh:'超光速金火箭', en:'Gold Rocket' },
+    { id:'bb_castle', emoji:'🏰', zh:'云端童话城堡', en:'Cloud Castle' },
+    { id:'bb_crown', emoji:'👑', zh:'女王星钻王冠', en:'Star Crown' },
+    { id:'bb_bear', emoji:'🧸', zh:'草莓奶油熊', en:'Strawberry Bear' },
+    { id:'bb_lion', emoji:'🦁', zh:'国潮贺岁醒狮', en:'Lion Dance' },
+    { id:'bb_bot', emoji:'🤖', zh:'未来AI机甲宝', en:'AI Mecha Bot' },
+    { id:'bb_butterfly', emoji:'🦋', zh:'幻彩蓝闪蝶', en:'Morpho Butterfly' }
   ];
   const today = qbTodayKey();
   const pick = pool[Math.floor(Math.random() * pool.length)];
@@ -770,7 +858,7 @@ function qbRenderPage() {
   document.getElementById('qbProgressBadge').textContent = `已拼 ${placedCount} / ${stickers.length}`;
   document.getElementById('qbSlotsLayer').innerHTML = slotsHtml.join('');
   document.getElementById('qbPlacedLayer').innerHTML = placedHtml.join('');
-  document.getElementById('qbTrayGrid').innerHTML = trayHtml.join('');
+  qbRenderDockTray();
 
   const xbar = document.getElementById('qbXformBar');
   const selSticker = stickers.find(s => s.id === window._qbSelectedSid && st[s.id]);
