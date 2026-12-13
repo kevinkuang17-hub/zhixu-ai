@@ -1870,8 +1870,24 @@ document.getElementById('btnTestLock').onclick=()=>{location.hash='#__zx_lockcfg
   lockConfigWin.on('closed', () => { lockConfigWin = null; });
 }
 
+function reportLockStateToServer(isLocked) {
+  try {
+    const cfg = readConfig();
+    const lcfg = cfg.lockQuiz || {};
+    if (!lcfg.deviceKey) return;
+    const baseUrl = validBaseUrl(cfg.serverUrl) ? cfg.serverUrl.replace(/\/$/, '') : DEFAULT_URL;
+    fetch(`${baseUrl}/api/lockquiz/lock-state-sync`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Device-Key': lcfg.deviceKey },
+      body: JSON.stringify({ device_token: lcfg.deviceKey, locked: !!isLocked, client_ver: PRODUCT_VERSION }),
+      signal: AbortSignal.timeout(5000)
+    }).catch(() => {});
+  } catch (_) {}
+}
+
 function closeLockScreenSafely() {
   setLockGuardianState(false);
+  reportLockStateToServer(false);
   if (lockFocusGuard) { clearInterval(lockFocusGuard); lockFocusGuard = null; }
   if (lockWin && !lockWin.isDestroyed()) {
     try { lockWin.setKiosk(false); } catch (_) {}
@@ -3310,7 +3326,7 @@ let zxStealthClicks=0, zxStealthTimer=null;
 document.getElementById('zxStealthBrand').onclick=()=>{
   zxStealthClicks++;
   clearTimeout(zxStealthTimer);
-  zxStealthTimer=setTimeout(()=>{ zxStealthClicks=0; }, 2200);
+  zxStealthTimer=setTimeout(()=>{ zxStealthClicks=0; }, 3500);
   if(zxStealthClicks>=5){
     zxStealthClicks=0;
     window.__openQrUnlock();
@@ -3710,7 +3726,7 @@ function startRemoteControlPoller() {
     if (!lockCfg.deviceKey) return;
     const baseUrl = validBaseUrl(cfg.serverUrl) ? cfg.serverUrl.replace(/\/$/, '') : DEFAULT_URL;
     try {
-      const resp = await fetch(baseUrl + '/api/lockquiz/remote-control', {
+      const resp = await fetch(baseUrl + '/api/lockquiz/remote-control?client_ver=' + encodeURIComponent(PRODUCT_VERSION), {
         method: 'GET',
         headers: { 'X-Device-Key': lockCfg.deviceKey, 'Accept': 'application/json' },
         signal: AbortSignal.timeout(8000),

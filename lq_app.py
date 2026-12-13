@@ -21504,6 +21504,9 @@ def lq_api_remote_control():
     if not dev:
         return jsonify({'ok': False, 'error': '设备未配对或令牌无效'}), 401
     dev.last_seen = get_local_now()
+    cver = (request.args.get('client_ver') or '').strip()[:30]
+    if cver and hasattr(dev, 'client_version'):
+        dev.client_version = cver
     db.session.commit()
     rc = _get_device_remote_control(dev)
     dev_cfg = _lq_load_cfg(dev)
@@ -21546,6 +21549,31 @@ def lq_api_remote_control():
         'study_lock_seq': int(rc.get('study_lock_seq') or 0),
         'unlock_now_seq': int(rc.get('unlock_now_seq') or 0),
     })
+
+
+@app.route('/api/lockquiz/lock-state-sync', methods=['POST'])
+def lq_api_lock_state_sync():
+    """客户端本地解锁（家长密码 / 扫码 / 答题通关）后立即同步服务端状态，清除「家长已锁定」残留标签。"""
+    d = request.get_json(silent=True) or {}
+    raw_key = (request.headers.get('X-Device-Key') or str(d.get('device_token') or '')).strip()
+    dev = _auth_device_key(raw_key)
+    if not dev:
+        return jsonify({'ok': False}), 401
+    dev.last_seen = get_local_now()
+    cver = str(d.get('client_ver') or '').strip()[:30]
+    if cver and hasattr(dev, 'client_version'):
+        dev.client_version = cver
+    locked = bool(d.get('locked', False))
+    if not locked:
+        dev_cfg = _lq_load_cfg(dev)
+        dev_cfg['hard_lock_at'] = 0
+        dev_cfg['open_now_at'] = int(time.time())
+        dev.config_json = json.dumps(dev_cfg, ensure_ascii=False)
+        rc = _get_device_remote_control(dev)
+        rc['computer_enabled'] = True
+        _save_device_remote_control(dev, rc)
+    db.session.commit()
+    return jsonify({'ok': True, 'locked': locked})
 
 
 @app.route('/api/lockquiz/checkin-today-status', methods=['GET'])
