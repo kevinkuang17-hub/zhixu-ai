@@ -8390,7 +8390,7 @@ def _lq_exam_api(dev, cfg, m, act, d):
 @app.route('/lockquiz/manual')
 def lq_manual():
     """打卡学习助手中英双语用户手册与互动语音英语跟读页面。"""
-    return render_template('lockquiz/manual.html', brand=get_brand_name())
+    return render_template('lockquiz/manual.html', brand=(get_setting('brand_name', '知序 AI') or '知序 AI'))
 
 
 @app.route('/lockquiz/exams', methods=['GET', 'POST'])
@@ -20255,7 +20255,7 @@ def zhixu_class_pets_votes_api():
 @app.route('/zhixu/quiet-book')
 def zhixu_quiet_book():
     """3D 互动立体安静书工坊（可反复撕贴、3D 翻页动画、中英双语发音、AI 一键生成与 A4 DIY 打印）。"""
-    return render_template('zhixu/quiet_book.html', brand=get_brand_name())
+    return render_template('zhixu/quiet_book.html', brand=(get_setting('brand_name', '知序 AI') or '知序 AI'))
 
 
 @app.route('/api/zhixu/quiet-book/books', methods=['GET', 'POST'])
