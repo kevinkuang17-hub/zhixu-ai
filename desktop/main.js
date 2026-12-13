@@ -1745,6 +1745,7 @@ ${reasonSafe ? `<div style="background:#fef2f2;border-bottom:1.5px solid #fca5a5
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
           <span id="qReviewTag" style="display:none;background:#fee2e2;color:#b91c1c;padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:800">🔁 错题重练</span>
           <span id="qSubTag" style="background:#eff6ff;color:#1d4ed8;padding:4px 12px;border-radius:999px;font-size:12px;font-weight:800">数学</span>
+          <button type="button" id="btnReadAloud" onclick="window.__startReadAloudQuiz()" style="width:auto;margin:0;padding:5px 11px;border-radius:999px;background:#ecfdf5;color:#047857;border:1px solid #6ee7b7;font-size:12px">🎤 语音朗读闯关</button>
           <button type="button" id="btnUnitExam" onclick="window.__openUnitExamModal()" style="width:auto;margin:0;padding:5px 11px;border-radius:999px;background:#eef2ff;color:#4338ca;border:1px solid #c7d2fe;font-size:12px">📝 单元/期中/期末考</button>
           <button type="button" id="btnWrongBook" onclick="window.__openWrongBook()" style="width:auto;margin:0;padding:5px 11px;border-radius:999px;background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;font-size:12px">📕 错题汇总</button>
           <button type="button" onclick="window.__restartQuiz()" style="width:auto;margin:0;padding:5px 11px;border-radius:999px;background:#fef3c7;color:#b45309;font-size:12px">↻ 重新出题</button>
@@ -1753,9 +1754,18 @@ ${reasonSafe ? `<div style="background:#fef2f2;border-bottom:1.5px solid #fca5a5
       </div>
       <div id="qQuestionText" style="font-size:23px;font-weight:900;color:#0f172a;padding:18px 18px;background:#fff;border:1.5px solid #e2e8f0;border-radius:18px;margin-bottom:12px;line-height:1.5"></div>
       <div id="qAudioBar" style="display:none;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px;padding:10px 14px;border-radius:14px;background:#eff6ff;border:1px solid #bfdbfe">
-        <span style="font-size:13px;font-weight:800;color:#1e40af">🎧 听写朗读：</span>
+        <span style="font-size:13px;font-weight:800;color:#1e40af">🎧 可爱童声听写：</span>
         <button type="button" onclick="window.__playDictation(1.0)" style="width:auto;margin:0;padding:7px 14px;border-radius:999px;background:#2563eb;color:#fff;font-size:12.5px">🔊 重复听（正常）</button>
-        <button type="button" onclick="window.__playDictation(0.62)" style="width:auto;margin:0;padding:7px 14px;border-radius:999px;background:#0891b2;color:#fff;font-size:12.5px">🐢 放慢听（慢速清晰）</button>
+        <button type="button" onclick="window.__playDictation(0.65)" style="width:auto;margin:0;padding:7px 14px;border-radius:999px;background:#0891b2;color:#fff;font-size:12.5px">🐢 放慢听（慢速清晰）</button>
+      </div>
+      <div id="qReadBar" style="display:none;flex-direction:column;gap:10px;margin-bottom:12px;padding:14px 16px;border-radius:16px;background:linear-gradient(135deg,#f0fdf4,#ecfeff);border:1.5px solid #6ee7b7">
+        <div id="qReadPhonetic" style="font-size:15px;font-weight:800;color:#0369a1;letter-spacing:.5px"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <button type="button" onclick="window.__playReadDemo(1.0)" style="width:auto;margin:0;padding:8px 15px;border-radius:999px;background:#2563eb;color:#fff;font-size:13px">🔊 可爱老师示范读</button>
+          <button type="button" onclick="window.__playReadDemo(0.65)" style="width:auto;margin:0;padding:8px 15px;border-radius:999px;background:#0891b2;color:#fff;font-size:13px">🐢 慢速逐字教读</button>
+          <button type="button" id="btnReadMic" onclick="window.__doReadAloudMic()" style="width:auto;margin:0;padding:9px 20px;border-radius:999px;background:linear-gradient(135deg,#059669,#10b981);color:#fff;font-size:13.5px;box-shadow:0 6px 16px rgba(16,185,129,.28)">🎤 按下开始朗读（AI 判准）</button>
+        </div>
+        <div id="qReadCoachBox" style="display:none;padding:10px 13px;border-radius:12px;background:#fff7ed;border:1.5px dashed #f97316;color:#9a3412;font-size:13.5px;line-height:1.65;font-weight:800"></div>
       </div>
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px">
         <button type="button" id="btnShowHint" onclick="window.__toggleHintBox()" style="width:auto;margin:0;padding:6px 14px;border-radius:999px;background:#fffbeb;color:#b45309;border:1px solid #fcd34d;font-size:12.5px">💡 没思路？看引导提示（不直接给答案）</button>
@@ -1974,18 +1984,118 @@ let quizList=[], quizIdx=0, quizCorrect=0, quizPassScore=80;
 let quizWrongItems=[], quizCorrectQs=[];
 let curDictText='', curDictLang='zh-CN';
 
-window.__playDictation=(rate)=>{
-  if(!curDictText) return;
+let _cuteAudioEl = null;
+async function playCuteVoice(text, lang, rate){
+  const t = String(text || '').trim();
+  if(!t) return;
+  const spd = Number(rate || 1.0);
+  try{ if(_cuteAudioEl){ _cuteAudioEl.pause(); _cuteAudioEl = null; } }catch(_){}
+  try{ if(window.speechSynthesis) window.speechSynthesis.cancel(); }catch(_){}
+  if(DEV_KEY && BASE_URL){
+    try{
+      const voice = (lang && String(lang).startsWith('en')) ? 'en-US-JennyNeural' : 'zh-CN-XiaoshuangNeural';
+      const r = await fetch(BASE_URL + '/api/zhixu/ai-assistant/tts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Device-Key': DEV_KEY },
+        body: JSON.stringify({ device_token: DEV_KEY, text: t, voice_override: voice })
+      });
+      if(r.ok && (r.headers.get('content-type') || '').includes('audio')){
+        const blob = await r.blob();
+        const url = URL.createObjectURL(blob);
+        const a = new Audio(url);
+        a.playbackRate = Math.max(0.55, Math.min(1.3, spd));
+        _cuteAudioEl = a;
+        a.onended = () => { try{ URL.revokeObjectURL(url); }catch(_){} };
+        await a.play();
+        return;
+      }
+    }catch(_){}
+  }
   try{
     if('speechSynthesis' in window){
-      window.speechSynthesis.cancel();
-      const u=new SpeechSynthesisUtterance(curDictText);
-      u.lang=curDictLang||'zh-CN';
-      u.rate=Number(rate||1.0);
-      u.pitch=1.0;
+      const u = new SpeechSynthesisUtterance(t);
+      u.lang = lang || 'zh-CN';
+      u.rate = spd;
+      u.pitch = 1.24;
       window.speechSynthesis.speak(u);
     }
   }catch(_){}
+}
+window.__playDictation=(rate)=>{
+  if(!curDictText) return;
+  playCuteVoice(curDictText, curDictLang || 'zh-CN', rate || 1.0);
+};
+window.__playReadDemo=(rate)=>{
+  const item = quizList[quizIdx];
+  if(!item || !item.read_target) return;
+  playCuteVoice(item.read_target, item.read_lang || 'zh-CN', rate || 1.0);
+};
+window.__startReadAloudQuiz=async()=>{
+  if(!selectedMember) return;
+  document.getElementById('qFeedback').textContent='🎤 正在为你准备专属中英朗读闯关题…';
+  try{
+    const r=await fetch(BASE_URL+'/api/lockquiz/read-quiz-start',{
+      method:'POST',
+      headers:{'Content-Type':'application/json',...(DEV_KEY?{'X-Device-Key':DEV_KEY}:{})},
+      body:JSON.stringify({device_token:DEV_KEY,grade:selectedMember.grade})
+    });
+    const d=await r.json();
+    if(d&&d.ok&&Array.isArray(d.questions)&&d.questions.length){
+      quizList=d.questions; quizIdx=0; quizCorrect=0; quizPassScore=80;
+      quizWrongItems=[]; quizCorrectQs=[];
+      document.getElementById('qStuBadge').textContent='🎤 '+selectedMember.name+' · 语音朗读闯关（'+d.grade_label+'）';
+      renderCurQuestion();
+      return;
+    }
+  }catch(_){}
+  document.getElementById('qFeedback').textContent='⚠ 朗读题加载失败，请检查网络重试';
+};
+window.__doReadAloudMic=()=>{
+  const item=quizList[quizIdx];
+  if(!item||!item.read_target) return;
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  const btn=document.getElementById('btnReadMic');
+  const coach=document.getElementById('qReadCoachBox');
+  const fb=document.getElementById('qFeedback');
+  if(!SR){
+    if(coach){ coach.style.display='block'; coach.textContent='💡 语音识别接口未就绪，请先点「🔊 可爱老师示范读」大声跟读练习！'; }
+    return;
+  }
+  const rec=new SR();
+  rec.lang=item.read_lang||'zh-CN';
+  rec.interimResults=false;
+  rec.maxAlternatives=1;
+  btn.disabled=true; btn.textContent='🎙 正在认真听你读，请大声朗读…';
+  fb.style.color='#0284c7'; fb.textContent='🎧 请对着麦克风清晰朗读上方句子…';
+  rec.onresult=async(ev)=>{
+    const spoken=String((ev.results&&ev.results[0]&&ev.results[0][0]&&ev.results[0][0].transcript)||'').trim();
+    try{
+      const r=await fetch(BASE_URL+'/api/lockquiz/read-eval',{
+        method:'POST',
+        headers:{'Content-Type':'application/json',...(DEV_KEY?{'X-Device-Key':DEV_KEY}:{})},
+        body:JSON.stringify({device_token:DEV_KEY,target:item.read_target,spoken,lang:item.read_lang,read_guide:item.read_guide})
+      });
+      const d=await r.json();
+      if(d&&d.ok&&d.passed){
+        quizCorrect++;
+        playQuizSfx('correct');
+        if(coach){ coach.style.display='block'; coach.style.background='#f0fdf4'; coach.style.borderColor='#16a34a'; coach.style.color='#15803d'; coach.textContent='🌟 '+(d.coaching_text||'读得太标准啦！')+'（识别内容：「'+spoken+'」）'; }
+        fb.style.color='#15803d'; fb.textContent='🎉 朗读准确通过（'+d.score+'分）！太棒啦！';
+        playCuteVoice(d.coaching_text||'哇塞，读得太标准啦！真棒！', 'zh-CN', 1.05);
+        setTimeout(()=>{ quizIdx++; renderCurQuestion(); }, 2200);
+      }else{
+        playQuizSfx('wrong');
+        const msg=(d&&d.coaching_text)||('差一点点哦，跟着老师慢速再读一遍：'+(item.read_guide||''));
+        if(coach){ coach.style.display='block'; coach.style.background='#fff7ed'; coach.style.borderColor='#f97316'; coach.style.color='#9a3412'; coach.innerHTML='🗣 <strong>老师教你这样读：</strong>'+String(msg).replace(/</g,'&lt;')+'<div style="margin-top:4px;font-size:12px;color:#64748b">刚才识别到：「'+String(spoken).replace(/</g,'&lt;')+'」· 听完示范后点击上方绿色按钮再读一次哦！</div>'; }
+        fb.style.color='#dc2626'; fb.textContent='💡 读音还不够准确，听可爱老师慢速示范后再读一次吧！';
+        playCuteVoice(msg, 'zh-CN', 0.96);
+        setTimeout(()=>{ playCuteVoice(item.read_target, item.read_lang||'zh-CN', 0.68); }, 3800);
+      }
+    }catch(_){ fb.textContent='⚠ 评测请求失败，请重试'; }
+  };
+  rec.onerror=()=>{ fb.style.color='#dc2626'; fb.textContent='⚠ 没听到声音哦，请检查麦克风权限后再试一次！'; };
+  rec.onend=()=>{ btn.disabled=false; btn.textContent='🎤 按下开始朗读（AI 判准）'; };
+  try{ rec.start(); }catch(_){ btn.disabled=false; btn.textContent='🎤 按下开始朗读（AI 判准）'; }
 };
 window.__toggleHintBox=()=>{
   const hb=document.getElementById('qHintBox');
@@ -2282,15 +2392,26 @@ function renderCurQuestion(){
   const hb=document.getElementById('qHintBox');
   if(hb){ hb.style.display='none'; hb.textContent=item.hint||'💡 思路引导：先读懂题干关键词，再用排除法思考哦！'; }
   const ab=document.getElementById('qAudioBar');
+  const rb=document.getElementById('qReadBar');
+  const rph=document.getElementById('qReadPhonetic');
+  const rcb=document.getElementById('qReadCoachBox');
   curDictText=item.audio_text||''; curDictLang=item.audio_lang||'zh-CN';
   if(ab){
     ab.style.display=curDictText?'flex':'none';
     if(curDictText) setTimeout(()=>window.__playDictation(1.0), 250);
   }
-  document.getElementById('qFeedback').textContent=curDictText?'🎧 可无限次点「重复听」或「放慢听」，不懂可点「思路提示」！':'请点击正确答案完成智学中心打卡（不懂可点上方「思路提示」）：';
+  const isRead = item.kind === 'read_aloud' && !!item.read_target;
+  if(rb){
+    rb.style.display = isRead ? 'flex' : 'none';
+    if(rph) rph.textContent = isRead ? ('🔤 拼音 / 音标：' + (item.phonetic || '')) : '';
+    if(rcb) { rcb.style.display = 'none'; rcb.textContent = ''; }
+    if(isRead) setTimeout(()=>window.__playReadDemo(0.95), 350);
+  }
+  document.getElementById('qFeedback').textContent=isRead?'🎤 先听可爱老师示范读一遍，再点绿色按钮大声朗读，系统会判断准不准并教你读哦！':(curDictText?'🎧 可无限次点「重复听」或「放慢听」，不懂可点「思路提示」！':'请点击正确答案完成智学中心打卡（不懂可点上方「思路提示」）：');
   document.getElementById('qFeedback').style.color='#64748b';
   const grid=document.getElementById('qOptsGrid');
   grid.innerHTML='';
+  if(isRead) return;
   (item.opts||[]).forEach(op=>{
     const b=document.createElement('button');
     b.type='button';
@@ -2302,12 +2423,15 @@ function renderCurQuestion(){
         quizCorrect++;
         quizCorrectQs.push(item.q);
         playQuizSfx('correct');
+        const _praiseList=['哇塞，答对啦！你太聪明啦！','太棒啦，一百分小天才！','答对咯，继续加油呀！'];
+        playCuteVoice(_praiseList[quizCorrect % _praiseList.length], 'zh-CN', 1.08);
         b.style.background='#dcfce7';b.style.borderColor='#16a34a';b.style.color='#15803d';
         document.getElementById('qFeedback').textContent=item.is_review?'🎉 太棒了！上次的错题已经彻底掌握啦！':'🎉 答对啦！真棒！';
         document.getElementById('qFeedback').style.color='#15803d';
       }else{
         quizWrongItems.push(item);
         playQuizSfx('wrong');
+        playCuteVoice('没关系哦，我们看看提示再想想吧！', 'zh-CN', 1.02);
         b.style.background='#fee2e2';b.style.borderColor='#dc2626';b.style.color='#b91c1c';
         if(hb) hb.style.display='block';
         document.getElementById('qFeedback').textContent='💡 没关系，已自动收入「错题汇总本」（下次重练），看看上方思路引导理解一下再进入下一题！';

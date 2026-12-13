@@ -22163,6 +22163,107 @@ def lq_api_pomodoro_finish():
     return jsonify({'ok': True, 'member': member, 'minutes': mins, 'reward_points': pts, 'reward_toy': toy, 'streak_days': streak_days, 'badges': badges})
 
 
+@app.route('/api/lockquiz/read-quiz-start', methods=['POST'])
+def lq_api_read_quiz_start():
+    """按年级生成 5 道中英双语「语音朗读闯关题」（含拼音/音标与精准发音教学指导）。"""
+    import random as _rnd_rd
+    d = request.get_json(silent=True) or {}
+    raw_key = (request.headers.get('X-Device-Key') or str(d.get('device_token') or '')).strip()
+    if not current_user.is_authenticated and not _auth_device_key(raw_key):
+        return jsonify({'ok': False, 'error': '设备未配对'}), 401
+    raw_g = d.get('grade')
+    grade = 0 if str(raw_g or '').strip() in ('0', '幼儿园') else max(0, min(9, int(raw_g or 3)))
+    grade_label = '幼儿园' if grade == 0 else f'{grade}年级'
+
+    bank_k = [
+        {'subject': '语文朗读', 'read_lang': 'zh-CN', 'read_target': '鹅鹅鹅，曲项向天歌', 'phonetic': 'é é é，qū xiàng xiàng tiān gē', 'read_guide': '三个「鹅」读第二声向上扬，「曲 qū」读第一声不要读成 qǔ，「天歌」读得响亮开心哦！'},
+        {'subject': '语文朗读', 'read_lang': 'zh-CN', 'read_target': '小白兔，白又白，两只耳朵竖起来', 'phonetic': 'xiǎo bái tù，bái yòu bái，liǎng zhī ěr duo shù qǐ lái', 'read_guide': '注意「只 zhī」和「竖 shù」是翘舌音，舌尖轻轻向上卷，「耳朵」的「朵」读轻声哦！'},
+        {'subject': '英语跟读', 'read_lang': 'en-US', 'read_target': 'Good morning, teacher!', 'phonetic': '/ɡʊd ˈmɔːrnɪŋ ˈtiːtʃər/', 'read_guide': '分三拍读：Good（古德）- mor-ning（莫宁）- tea-cher（提彻），注意 morning 的重音在 mor 上，尾音轻轻带出！'},
+        {'subject': '英语跟读', 'read_lang': 'en-US', 'read_target': 'I like red apples.', 'phonetic': '/aɪ laɪk red ˈæpəlz/', 'read_guide': 'apple 后面加了 s 读作 /æpəlz/，张大嘴巴发 /æ/，red 卷舌轻轻带过，整句连起来超可爱！'},
+        {'subject': '语文朗读', 'read_lang': 'zh-CN', 'read_target': '床前明月光，疑是地上霜', 'phonetic': 'chuáng qián míng yuè guāng，yí shì dì shàng shuāng', 'read_guide': '注意「床 chuáng」和「霜 shuāng」都是翘舌后鼻音，读「光」和「霜」时嘴巴圆圆的、声音拖饱满一点！'},
+    ]
+    bank_low = [
+        {'subject': '语文朗读', 'read_lang': 'zh-CN', 'read_target': '春眠不觉晓，处处闻啼鸟', 'phonetic': 'chūn mián bù jué xiǎo，chù chù wén tí niǎo', 'read_guide': '「春 chūn」和「处 chù」是翘舌音，「觉 jué」读第二声不要读成 jiào，「鸟 niǎo」鼻音清晰哦！'},
+        {'subject': '语文朗读', 'read_lang': 'zh-CN', 'read_target': '小荷才露尖尖角，早有蜻蜓立上头', 'phonetic': 'xiǎo hé cái lù jiān jiān jiǎo，zǎo yǒu qīng tíng lì shàng tóu', 'read_guide': '注意「露」在这里读 lù（露出），「蜻蜓 qīng tíng」都是后鼻音，读出轻快活泼的画面感！'},
+        {'subject': '英语跟读', 'read_lang': 'en-US', 'read_target': 'How are you today? I am very happy!', 'phonetic': '/haʊ ɑːr juː təˈdeɪ / aɪ æm ˈveri ˈhæpi/', 'read_guide': 'today 重音在 day 上（读 tə-DAY）；very 的 v 要上齿轻咬下唇震动，happy 读得开心上扬！'},
+        {'subject': '英语跟读', 'read_lang': 'en-US', 'read_target': 'This is my favorite storybook.', 'phonetic': '/ðɪs ɪz maɪ ˈfeɪvərɪt ˈstɔːribʊk/', 'read_guide': 'This 的 th 要把舌尖轻轻放在上下牙齿之间咬住发浊音，favorite 读成「费-沃-瑞特」三音节！'},
+        {'subject': '语文朗读', 'read_lang': 'zh-CN', 'read_target': '欲穷千里目，更上一层楼', 'phonetic': 'yù qióng qiān lǐ mù，gèng shàng yī céng lóu', 'read_guide': '「层 céng」是平舌音+后鼻音，不要翘舌；「更上」停顿半拍，气势向上昂扬！'},
+    ]
+    bank_high = [
+        {'subject': '语文朗读', 'read_lang': 'zh-CN', 'read_target': '落霞与孤鹜齐飞，秋水共长天一色', 'phonetic': 'luò xiá yǔ gū wù qí fēi，qiū shuǐ gòng cháng tiān yī sè', 'read_guide': '「鹜 wù」读第四声（野鸭），节奏按「落霞 / 与孤鹜 / 齐飞」2-3-2 停顿，语调舒展大气！'},
+        {'subject': '语文朗读', 'read_lang': 'zh-CN', 'read_target': '海内存知己，天涯若比邻', 'phonetic': 'hǎi nèi cún zhī jǐ，tiān yá ruò bǐ lín', 'read_guide': '「存 cún」平舌音，「知 zhī」翘舌音对比要分明，「比邻 bǐ lín」前鼻音收尾利落！'},
+        {'subject': '英语跟读', 'read_lang': 'en-US', 'read_target': 'Practice makes perfect, never give up!', 'phonetic': '/ˈpræktɪs meɪks ˈpɜːrfɪkt ˈnevər ɡɪv ʌp/', 'read_guide': 'Practice 重音在第一音节，perfect 卷舌音 /ɜːr/ 要饱满，give up 可以自然连读成 gi-vup！'},
+        {'subject': '英语跟读', 'read_lang': 'en-US', 'read_target': 'Reading opens a window to the whole world.', 'phonetic': '/ˈriːdɪŋ ˈoʊpənz ə ˈwɪndoʊ tuː ðə hoʊl wɜːrld/', 'read_guide': 'window 读 /ˈwɪndoʊ/ 不要漏掉尾音 oʊ；world 卷舌并轻抬舌尖收 l-d 音！'},
+        {'subject': '语文朗读', 'read_lang': 'zh-CN', 'read_target': '长风破浪会有时，直挂云帆济沧海', 'phonetic': 'cháng fēng pò làng huì yǒu shí，zhí guà yún fān jì cāng hǎi', 'read_guide': '「长 cháng」和「直 zhí」都是翘舌音，「沧 cāng」平舌后鼻音，读出自信豪迈的语气！'},
+    ]
+    pool = bank_k if grade == 0 else (bank_low if grade <= 4 else bank_high)
+    picked = _rnd_rd.sample(pool, min(5, len(pool)))
+    qs = []
+    for it in picked:
+        qs.append({
+            'kind': 'read_aloud',
+            'subject': it['subject'],
+            'q': f'请大声朗读：{it["read_target"]}',
+            'read_target': it['read_target'],
+            'read_lang': it['read_lang'],
+            'phonetic': it['phonetic'],
+            'read_guide': it['read_guide'],
+            'hint': f'🗣 发音小秘诀：{it["read_guide"]}',
+            'ans': it['read_target'],
+            'opts': [],
+        })
+    return jsonify({'ok': True, 'grade_label': grade_label, 'questions': qs})
+
+
+@app.route('/api/lockquiz/read-eval', methods=['POST'])
+def lq_api_read_eval():
+    """精准判定孩子朗读是否准确；若不准确，逐字/逐词指出漏读误读并给出可爱教学指导。"""
+    d = request.get_json(silent=True) or {}
+    raw_key = (request.headers.get('X-Device-Key') or str(d.get('device_token') or '')).strip()
+    if not current_user.is_authenticated and not _auth_device_key(raw_key):
+        return jsonify({'ok': False, 'error': '设备未配对'}), 401
+    target = str(d.get('target') or '').strip()
+    spoken = str(d.get('spoken') or '').strip()
+    lang = str(d.get('lang') or 'zh-CN').strip()
+    guide = str(d.get('read_guide') or '').strip()
+    if not target:
+        return jsonify({'ok': False, 'error': '缺少目标文本'}), 400
+
+    if lang.startswith('en'):
+        t_words = re.findall(r"[a-z0-9']+", target.lower())
+        s_words = re.findall(r"[a-z0-9']+", spoken.lower())
+        missed = [w for w in t_words if w not in s_words]
+        hit = len(t_words) - len(missed)
+        score = int(round((hit / max(1, len(t_words))) * 100))
+        passed = score >= 75
+        if passed:
+            coach = f'哇塞！读得超标准（得分 {score} 分）！发音真好听，给你点个大大的赞！'
+        else:
+            miss_str = '、'.join(missed[:4]) if missed else '部分单词'
+            coach = f'加油哦！刚才「{miss_str}」还差一点点准确（得分 {score} 分）。听老师慢速示范一遍：{guide or "跟着节奏一词一词清楚读出来哦！"}'
+        return jsonify({'ok': True, 'passed': passed, 'score': score, 'missed': missed[:6], 'coaching_text': coach})
+
+    # 中文逐字比对（剔除标点与空白）
+    t_chars = re.findall(r'[\u4e00-\u9fff0-9a-zA-Z]', target)
+    s_chars = re.findall(r'[\u4e00-\u9fff0-9a-zA-Z]', spoken)
+    s_pool = list(s_chars)
+    missed = []
+    for ch in t_chars:
+        if ch in s_pool:
+            s_pool.remove(ch)
+        else:
+            missed.append(ch)
+    hit = len(t_chars) - len(missed)
+    score = int(round((hit / max(1, len(t_chars))) * 100))
+    passed = score >= 75
+    if passed:
+        coach = f'哇！声音洪亮又标准（得分 {score} 分）！你简直是小小朗诵家！'
+    else:
+        miss_str = '、'.join(dict.fromkeys(missed))[:12] or '个别字音'
+        coach = f'差一点点就满分啦（得分 {score} 分）！注意「{miss_str}」要读清楚哦。{guide or "跟着老师慢速再读一遍试试看！"}'
+    return jsonify({'ok': True, 'passed': passed, 'score': score, 'missed': missed[:8], 'coaching_text': coach})
+
+
 @app.route('/api/lockquiz/analytics-board', methods=['GET'])
 @login_required
 def lq_api_analytics_board():
