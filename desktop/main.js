@@ -2092,24 +2092,30 @@ ${reasonSafe ? `<div style="background:#fef2f2;border-bottom:1.5px solid #fca5a5
       </div>
       <div id="zxAuthAppsPanel" style="display:none;background:#fff;border:1.5px solid #e2e8f0;border-radius:20px;padding:18px 20px;margin:0 auto;box-shadow:0 10px 28px rgba(15,23,42,.06)">
         <div style="font-size:13px;font-weight:900;color:#1e293b;margin-bottom:12px;text-align:left">✨ 家长授权限时专区（进入任意专区均需本人刷脸计时 · 超时自动锁回）</div>
-        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px">
-          <button type="button" ${remotePolicy.allow_pets ? '' : 'disabled'} onclick="window.__openAuthorizedApp('pets')" style="margin:0;padding:18px 14px;border-radius:16px;background:${remotePolicy.allow_pets ? 'linear-gradient(180deg,#fffbeb,#fef3c7)' : '#f8fafc'};color:${remotePolicy.allow_pets ? '#92400e' : '#94a3b8'};border:1.5px solid ${remotePolicy.allow_pets ? '#fcd34d' : '#e2e8f0'};display:flex;flex-direction:column;align-items:center;gap:6px">
-            <div style="font-size:34px">🐾</div>
-            <div style="font-size:15px;font-weight:900">AI 萌宠乐园</div>
-            <div style="font-size:11.5px;font-weight:700;padding:3px 10px;border-radius:999px;background:${remotePolicy.allow_pets ? 'rgba(245,158,11,.18)' : '#e2e8f0'}">${remotePolicy.allow_pets ? ('限时 ' + remotePolicy.pet_time_limit_min + ' 分钟 · 需刷脸') : '🔒 家长未授权'}</div>
-            <div style="font-size:12px;font-weight:800;margin-top:4px;padding:6px 18px;border-radius:999px;background:${remotePolicy.allow_pets ? '#f59e0b' : '#cbd5e1'};color:#fff">${remotePolicy.allow_pets ? '进入专区 →' : '未开放'}</div>
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px">
+          <button type="button" ${remotePolicy.allow_pets ? '' : 'disabled'} onclick="window.__openAuthorizedApp('pets')" style="margin:0;padding:16px 12px;border-radius:16px;background:${remotePolicy.allow_pets ? 'linear-gradient(180deg,#fffbeb,#fef3c7)' : '#f8fafc'};color:${remotePolicy.allow_pets ? '#92400e' : '#94a3b8'};border:1.5px solid ${remotePolicy.allow_pets ? '#fcd34d' : '#e2e8f0'};display:flex;flex-direction:column;align-items:center;gap:6px">
+            <div style="font-size:32px">🐾</div>
+            <div style="font-size:14.5px;font-weight:900">AI 萌宠乐园</div>
+            <div style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;background:${remotePolicy.allow_pets ? 'rgba(245,158,11,.18)' : '#e2e8f0'}">${remotePolicy.allow_pets ? ('限时 ' + remotePolicy.pet_time_limit_min + ' 分钟 · 需刷脸') : '🔒 家长未授权'}</div>
+            <div style="font-size:11.5px;font-weight:800;margin-top:4px;padding:5px 16px;border-radius:999px;background:${remotePolicy.allow_pets ? '#f59e0b' : '#cbd5e1'};color:#fff">${remotePolicy.allow_pets ? '进入专区 →' : '未开放'}</div>
           </button>
-          <button type="button" ${remotePolicy.allow_ai_apps ? '' : 'disabled'} onclick="window.__openAuthorizedApp('ai_apps')" style="margin:0;padding:18px 14px;border-radius:16px;background:${remotePolicy.allow_ai_apps ? 'linear-gradient(180deg,#eff6ff,#dbeafe)' : '#f8fafc'};color:${remotePolicy.allow_ai_apps ? '#1e40af' : '#94a3b8'};border:1.5px solid ${remotePolicy.allow_ai_apps ? '#93c5fd' : '#e2e8f0'};display:flex;flex-direction:column;align-items:center;gap:6px">
-            <div style="font-size:34px">🚀</div>
-            <div style="font-size:15px;font-weight:900">AI 教师应用广场</div>
-            <div style="font-size:11.5px;font-weight:700;padding:3px 10px;border-radius:999px;background:${remotePolicy.allow_ai_apps ? 'rgba(37,99,235,.15)' : '#e2e8f0'}">${remotePolicy.allow_ai_apps ? ('限时 ' + remotePolicy.ai_apps_time_limit_min + ' 分钟 · 需刷脸') : '🔒 家长未授权'}</div>
-            <div style="font-size:12px;font-weight:800;margin-top:4px;padding:6px 18px;border-radius:999px;background:${remotePolicy.allow_ai_apps ? '#2563eb' : '#cbd5e1'};color:#fff">${remotePolicy.allow_ai_apps ? '进入专区 →' : '未开放'}</div>
+          <button type="button" ${remotePolicy.allow_pets ? '' : 'disabled'} onclick="window.__openAuthorizedApp('quiet_book')" style="margin:0;padding:16px 12px;border-radius:16px;background:${remotePolicy.allow_pets ? 'linear-gradient(180deg,#fdf2f8,#fce7f3)' : '#f8fafc'};color:${remotePolicy.allow_pets ? '#9d174d' : '#94a3b8'};border:1.5px solid ${remotePolicy.allow_pets ? '#f9a8d4' : '#e2e8f0'};display:flex;flex-direction:column;align-items:center;gap:6px">
+            <div style="font-size:32px">📚</div>
+            <div style="font-size:14.5px;font-weight:900">3D 立体安静书</div>
+            <div style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;background:${remotePolicy.allow_pets ? 'rgba(236,72,153,.15)' : '#e2e8f0'}">${remotePolicy.allow_pets ? ('50套精装 · 限时 ' + remotePolicy.pet_time_limit_min + ' 分') : '🔒 家长未授权'}</div>
+            <div style="font-size:11.5px;font-weight:800;margin-top:4px;padding:5px 16px;border-radius:999px;background:${remotePolicy.allow_pets ? '#db2777' : '#cbd5e1'};color:#fff">${remotePolicy.allow_pets ? '翻开绘本 →' : '未开放'}</div>
           </button>
-          <button type="button" ${remotePolicy.xiaodou_enabled ? '' : 'disabled'} onclick="window.__openAuthorizedApp('xiaodou')" style="margin:0;padding:18px 14px;border-radius:16px;background:${remotePolicy.xiaodou_enabled ? 'linear-gradient(180deg,#ecfdf5,#d1fae5)' : '#f8fafc'};color:${remotePolicy.xiaodou_enabled ? '#065f46' : '#94a3b8'};border:1.5px solid ${remotePolicy.xiaodou_enabled ? '#6ee7b7' : '#e2e8f0'};display:flex;flex-direction:column;align-items:center;gap:6px">
-            <div style="font-size:34px">🎙</div>
-            <div style="font-size:15px;font-weight:900">知序小豆辅导</div>
-            <div style="font-size:11.5px;font-weight:700;padding:3px 10px;border-radius:999px;background:${remotePolicy.xiaodou_enabled ? 'rgba(16,185,129,.18)' : '#e2e8f0'}">${remotePolicy.xiaodou_enabled ? ('限时 ' + remotePolicy.xiaodou_time_limit_min + ' 分钟 · 需刷脸') : '🔒 家长未授权'}</div>
-            <div style="font-size:12px;font-weight:800;margin-top:4px;padding:6px 18px;border-radius:999px;background:${remotePolicy.xiaodou_enabled ? '#10b981' : '#cbd5e1'};color:#fff">${remotePolicy.xiaodou_enabled ? '进入专区 →' : '未开放'}</div>
+          <button type="button" ${remotePolicy.allow_ai_apps ? '' : 'disabled'} onclick="window.__openAuthorizedApp('ai_apps')" style="margin:0;padding:16px 12px;border-radius:16px;background:${remotePolicy.allow_ai_apps ? 'linear-gradient(180deg,#eff6ff,#dbeafe)' : '#f8fafc'};color:${remotePolicy.allow_ai_apps ? '#1e40af' : '#94a3b8'};border:1.5px solid ${remotePolicy.allow_ai_apps ? '#93c5fd' : '#e2e8f0'};display:flex;flex-direction:column;align-items:center;gap:6px">
+            <div style="font-size:32px">🚀</div>
+            <div style="font-size:14.5px;font-weight:900">AI 教师应用广场</div>
+            <div style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;background:${remotePolicy.allow_ai_apps ? 'rgba(37,99,235,.15)' : '#e2e8f0'}">${remotePolicy.allow_ai_apps ? ('限时 ' + remotePolicy.ai_apps_time_limit_min + ' 分钟 · 需刷脸') : '🔒 家长未授权'}</div>
+            <div style="font-size:11.5px;font-weight:800;margin-top:4px;padding:5px 16px;border-radius:999px;background:${remotePolicy.allow_ai_apps ? '#2563eb' : '#cbd5e1'};color:#fff">${remotePolicy.allow_ai_apps ? '进入专区 →' : '未开放'}</div>
+          </button>
+          <button type="button" ${remotePolicy.xiaodou_enabled ? '' : 'disabled'} onclick="window.__openAuthorizedApp('xiaodou')" style="margin:0;padding:16px 12px;border-radius:16px;background:${remotePolicy.xiaodou_enabled ? 'linear-gradient(180deg,#ecfdf5,#d1fae5)' : '#f8fafc'};color:${remotePolicy.xiaodou_enabled ? '#065f46' : '#94a3b8'};border:1.5px solid ${remotePolicy.xiaodou_enabled ? '#6ee7b7' : '#e2e8f0'};display:flex;flex-direction:column;align-items:center;gap:6px">
+            <div style="font-size:32px">🎙</div>
+            <div style="font-size:14.5px;font-weight:900">知序小豆辅导</div>
+            <div style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;background:${remotePolicy.xiaodou_enabled ? 'rgba(16,185,129,.18)' : '#e2e8f0'}">${remotePolicy.xiaodou_enabled ? ('限时 ' + remotePolicy.xiaodou_time_limit_min + ' 分钟 · 需刷脸') : '🔒 家长未授权'}</div>
+            <div style="font-size:11.5px;font-weight:800;margin-top:4px;padding:5px 16px;border-radius:999px;background:${remotePolicy.xiaodou_enabled ? '#10b981' : '#cbd5e1'};color:#fff">${remotePolicy.xiaodou_enabled ? '进入专区 →' : '未开放'}</div>
           </button>
         </div>
       </div>
@@ -2507,7 +2513,7 @@ window.__practiceWrongOnly=()=>{
 };
 
 let pendingAuthorizedApp = null;
-const APP_LABEL_MAP = { pets: 'AI 萌宠乐园', ai_apps: 'AI 教师应用广场', xiaodou: '知序小豆辅导', wechat_checkin: '微信/小程序老师打卡', online_class: '网课专属沙盒' };
+const APP_LABEL_MAP = { pets: 'AI 萌宠乐园', quiet_book: '3D 立体安静书馆', ai_apps: 'AI 教师应用广场', xiaodou: '知序小豆辅导', wechat_checkin: '微信/小程序老师打卡', online_class: '网课专属沙盒' };
 
 function onMemberPicked(m, triggerCam){
   selectedMember=m; faceOk=false;
@@ -3524,6 +3530,14 @@ window.__pinErr=()=>{document.getElementById('faceMsg').textContent='家长密�
           activeAppUsage = { member: memberName, app: 'pets', appName: 'AI 萌宠乐园', startedAt: Date.now(), startedIso: nowIso, limitMin: mins };
           startTimedUnlock(mins, `${memberName} · AI 萌宠乐园限时使用`);
           openInApp('/zhixu/class-pets' + tokQs);
+          return;
+        }
+        if (which === 'quiet_book') {
+          if (!remotePolicy.allow_pets) return;
+          const mins = Math.max(5, Math.min(180, Number(remotePolicy.pet_time_limit_min || 20)));
+          activeAppUsage = { member: memberName, app: 'quiet_book', appName: '3D 立体安静书馆', startedAt: Date.now(), startedIso: nowIso, limitMin: mins };
+          startTimedUnlock(mins, `${memberName} · 3D 互动立体安静书限时玩乐`);
+          openInApp('/zhixu/quiet-book' + tokQs);
           return;
         }
         if (which === 'ai_apps') {
