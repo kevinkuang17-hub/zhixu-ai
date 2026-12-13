@@ -106,7 +106,7 @@ const DT_UPGS = [
   { id:'cat', em:'🛎️', name:'叮咚收银台', cost:50 },
   { id:'crown', em:'🏆', name:'五星网红金招牌', cost:80 }
 ];
-let dtCoins = 30, dtDone = 0, dtOwned = [], dtOrder = [], dtPicked = [], dtPaid = 20, dtTotal = 0, dtGrade = 1, dtRev = 0, dtCost = 0;
+let dtCoins = 30, dtDone = 0, dtOwned = [], dtOrder = [], dtPicked = [], dtPaid = 20, dtTotal = 0, dtGrade = 1, dtRev = 0, dtCost = 0, dtStreak = 0;
 function dtChangeGrade(g) {
   dtGrade = Number(g) || 1;
   if (window.ZXCreative) ZXCreative.toast(dtGrade === 1 ? '🎒 已切换：一年级 20以内加减找零' : (dtGrade === 3 ? '📗 已切换：三年级 双份乘加找零' : '📕 已切换：五年级 满20减5优惠核算'));
@@ -182,10 +182,14 @@ function dtPick(id) {
 }
 function dtCheckChange(val, ans) {
   if (val === ans) {
-    dtCoins += 15; dtDone++; dtRev += dtTotal; dtCost += Math.max(3, Math.round(dtTotal * 0.4)); dtSave(); dtUpdateLedger();
+    dtStreak++;
+    const bonus = dtStreak >= 3 ? 30 : 15;
+    dtCoins += bonus; dtDone++; dtRev += dtTotal; dtCost += Math.max(3, Math.round(dtTotal * 0.4)); dtSave(); dtUpdateLedger();
     document.getElementById('dtCoinsBadge').textContent = `🪙 金币：${dtCoins}`;
-    document.getElementById('dtOrdersBadge').textContent = `✅ 已完成订单：${dtDone}`;
-    document.getElementById('dtMsg').textContent = '🎉 找零完全正确！顾客点赞好评，赚取 +15 金币！';
+    document.getElementById('dtOrdersBadge').textContent = `✅ 已完成订单：${dtDone}${dtStreak >= 2 ? ' · 🔥连胜×' + dtStreak : ''}`;
+    document.getElementById('dtMsg').textContent = dtStreak >= 3
+      ? `🔥 连胜狂欢 ×${dtStreak}！顾客送出双倍小费，赚取 +${bonus} 金币！`
+      : '🎉 找零完全正确！顾客点赞好评，赚取 +15 金币！';
     document.getElementById('dtMsg').style.color = '#15803d';
     if (window.ZXCreative) {
       if (dtDone % 3 === 0) ZXCreative.reward('dream_town', 5, '🏪 连续完成 ' + dtDone + ' 单小店经营！');
@@ -194,6 +198,7 @@ function dtCheckChange(val, ans) {
     dtRenderUpgs();
     setTimeout(dtNewOrder, 1200);
   } else {
+    dtStreak = 0;
     const tens = Math.floor(dtTotal / 10) * 10, ones = dtTotal % 10;
     const tip = tens > 0
       ? `💡 AI 巧算提示：先算 ${dtPaid} - ${tens} = ${dtPaid - tens}，再减去个位 ${ones}，就是答案啦！`

@@ -298,11 +298,24 @@ window.ZXCreative = (function () {
         (it.img ? '<a href="' + it.img + '" download="' + it.title + '.png" style="display:inline-block;margin-top:6px;font-size:11px;font-weight:800;color:#db2777;text-decoration:none">⬇ 下载高清原图</a>' : '') +
         '</div></div>';
     }).join('') : '<div style="grid-column:1/-1;text-align:center;padding:34px 12px;color:#64748b;font-weight:700">🌟 博物馆还是空的哦～ 快去拼豆、做咕卡、拍安静书作品，导出时会自动收藏到这里！</div>';
+    var allMods = [
+      { k:'duolingo', lbl:'🦉 多邻国英语' }, { k:'quiet', lbl:'📚 3D安静书' }, { k:'perler', lbl:'🧩 3D拼豆' },
+      { k:'guka', lbl:'🍡 咕卡捏捏' }, { k:'beatbox', lbl:'🎵 节奏盒子' }, { k:'science', lbl:'🧪 科学实验' },
+      { k:'story', lbl:'📖 魔法绘本' }, { k:'dream', lbl:'🏪 梦想小镇' }
+    ];
+    var badgesHtml = allMods.map(function (bm) {
+      var lit = (st.mods || []).some(function (x) { return String(x).indexOf(bm.k) !== -1; });
+      return '<span style="padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:800;' +
+        (lit ? 'background:linear-gradient(135deg,#fef08a,#f59e0b);color:#78350f;box-shadow:0 3px 8px rgba(245,158,11,.25)' : 'background:#f1f5f9;color:#94a3b8') + '">' +
+        (lit ? '✅ ' : '🔒 ') + bm.lbl + '</span>';
+    }).join('');
     m.innerHTML = '<div style="background:#fffdf9;border-radius:26px;max-width:820px;width:100%;max-height:86vh;overflow-y:auto;padding:22px 24px;box-shadow:0 28px 64px rgba(0,0,0,.35)">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">' +
-      '<div><h4 style="margin:0;font-weight:900;color:#1e293b">🏛 我的小小创作者博物馆</h4>' +
-      '<div style="font-size:12px;color:#64748b;margin-top:3px">今日创意三选一任务进度：<strong>' + Math.min(3, st.mods.length) + ' / 3</strong>（在任意 3 个创意模块完成创作即领 +15 额外积分！）</div></div>' +
-      '<button type="button" onclick="document.getElementById(\'zxMuseumModal\').style.display=\'none\'" style="border:1px solid #cbd5e1;background:#fff;border-radius:999px;padding:6px 16px;font-weight:800;cursor:pointer">关闭</button></div>' +
+      '<div><h4 style="margin:0;font-weight:900;color:#1e293b">🏛 我的小小创作者博物馆 & 8大模块勋章墙</h4>' +
+      '<div style="font-size:12px;color:#64748b;margin-top:3px">今日创意三选一任务进度：<strong>' + Math.min(3, st.mods.length) + ' / 3</strong>（完成任意 3 个模块即领 +15 额外积分！）</div></div>' +
+      '<div style="display:flex;gap:8px"><button type="button" onclick="window.print()" style="border:0;background:linear-gradient(135deg,#ec4899,#8b5cf6);color:#fff;border-radius:999px;padding:6px 14px;font-size:12px;font-weight:800;cursor:pointer">🖨 打印成长荣誉单</button>' +
+      '<button type="button" onclick="document.getElementById(\'zxMuseumModal\').style.display=\'none\'" style="border:1px solid #cbd5e1;background:#fff;border-radius:999px;padding:6px 16px;font-weight:800;cursor:pointer">关闭</button></div></div>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;padding:10px 12px;background:#faf5ff;border:1px solid #e9d5ff;border-radius:16px">' + badgesHtml + '</div>' +
       '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px;margin-top:16px">' + cards + '</div></div>';
     m.style.display = 'flex';
   }
