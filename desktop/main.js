@@ -134,10 +134,11 @@ function setWindowsTaskbarHidden(hidden) {
   if (process.platform !== 'win32') return;
   try {
     const swCmd = hidden ? 0 : 5; // SW_HIDE = 0, SW_SHOW = 5
+    const enVal = hidden ? '$false' : '$true';
     const ps = [
-      'Add-Type -TypeDefinition \'using System; using System.Runtime.InteropServices; public class ZxTb { [DllImport("user32.dll")] public static extern IntPtr FindWindow(string c, string n); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd); }\';',
-      `$h1=[ZxTb]::FindWindow('Shell_TrayWnd',$null); if($h1 -ne [IntPtr]::Zero){[ZxTb]::ShowWindow($h1,${swCmd})|Out-Null};`,
-      `$h2=[ZxTb]::FindWindow('Shell_SecondaryTrayWnd',$null); if($h2 -ne [IntPtr]::Zero){[ZxTb]::ShowWindow($h2,${swCmd})|Out-Null};`
+      'Add-Type -TypeDefinition \'using System; using System.Runtime.InteropServices; public class ZxTb { [DllImport("user32.dll")] public static extern IntPtr FindWindow(string c, string n); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd); [DllImport("user32.dll")] public static extern bool EnableWindow(IntPtr h, bool en); }\';',
+      `$h1=[ZxTb]::FindWindow('Shell_TrayWnd',$null); if($h1 -ne [IntPtr]::Zero){[ZxTb]::EnableWindow($h1,${enVal})|Out-Null; [ZxTb]::ShowWindow($h1,${swCmd})|Out-Null};`,
+      `$h2=[ZxTb]::FindWindow('Shell_SecondaryTrayWnd',$null); if($h2 -ne [IntPtr]::Zero){[ZxTb]::EnableWindow($h2,${enVal})|Out-Null; [ZxTb]::ShowWindow($h2,${swCmd})|Out-Null};`
     ].join(' ');
     const child = spawn('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', ps], {
       detached: true, stdio: 'ignore', windowsHide: true
@@ -180,17 +181,17 @@ function setLockGuardianState(active) {
         const exe = process.execPath.replace(/'/g, "''");
         const stateFile = fp.replace(/'/g, "''");
         const ps = [
-          'Add-Type -TypeDefinition \'using System; using System.Runtime.InteropServices; public class ZxG { [DllImport("user32.dll")] public static extern IntPtr FindWindow(string c, string n); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd); }\';',
+          'Add-Type -TypeDefinition \'using System; using System.Runtime.InteropServices; public class ZxG { [DllImport("user32.dll")] public static extern IntPtr FindWindow(string c, string n); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd); [DllImport("user32.dll")] public static extern bool EnableWindow(IntPtr h, bool en); }\';',
           `$sf='${stateFile}';$exe='${exe}';`,
           `while(Test-Path $sf){`,
           `  try{$st=Get-Content $sf -Raw|ConvertFrom-Json}catch{break}`,
           `  if(-not $st.locked){break}`,
           `  Stop-Process -Name Taskmgr -Force -ErrorAction SilentlyContinue;`,
-          `  $h1=[ZxG]::FindWindow('Shell_TrayWnd',$null); if($h1 -ne [IntPtr]::Zero){[ZxG]::ShowWindow($h1,0)|Out-Null};`,
-          `  $h2=[ZxG]::FindWindow('Shell_SecondaryTrayWnd',$null); if($h2 -ne [IntPtr]::Zero){[ZxG]::ShowWindow($h2,0)|Out-Null};`,
+          `  $h1=[ZxG]::FindWindow('Shell_TrayWnd',$null); if($h1 -ne [IntPtr]::Zero){[ZxG]::EnableWindow($h1,$false)|Out-Null;[ZxG]::ShowWindow($h1,0)|Out-Null};`,
+          `  $h2=[ZxG]::FindWindow('Shell_SecondaryTrayWnd',$null); if($h2 -ne [IntPtr]::Zero){[ZxG]::EnableWindow($h2,$false)|Out-Null;[ZxG]::ShowWindow($h2,0)|Out-Null};`,
           `  $alive=Get-Process -Id $st.pid -ErrorAction SilentlyContinue;`,
           `  if(-not $alive){Start-Process -FilePath $exe -ArgumentList '--reenter-lock';break}`,
-          `  Start-Sleep -Milliseconds 1200`,
+          `  Start-Sleep -Milliseconds 800`,
           `}`
         ].join(' ');
         const child = spawn('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', ps], {
@@ -1336,21 +1337,23 @@ function createLockScreenWindow(triggerReason = '', opts = {}) {
   const reasonSafe = String(triggerReason || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>知序 AI · 学习打卡锁屏</title>
 <style>
-*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#fdfbf7;background-image:radial-gradient(#e6e0d4 1.2px,transparent 1.2px);background-size:22px 22px;font:15px "PingFang SC","Microsoft YaHei UI",sans-serif;color:#1e293b;display:flex;flex-direction:column}
-.bar{display:flex;justify-content:space-between;align-items:center;padding:12px 24px;background:#fffefa;border-bottom:1px solid #efe9dc;gap:12px;flex-wrap:wrap}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100vh;width:100vw;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;user-select:none;-webkit-user-select:none;background:linear-gradient(145deg,#0f172a 0%,#1e293b 45%,#0f172a 100%);font:15px "PingFang SC","Microsoft YaHei UI",sans-serif;color:#1e293b;display:flex;flex-direction:column}
+.bar{display:flex;justify-content:space-between;align-items:center;padding:12px 26px;background:rgba(15,23,42,.88);border-bottom:1px solid rgba(148,163,184,.2);color:#fff;gap:12px;flex-shrink:0}
 .tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.tbtn{border:1px solid #e2e8f0;background:#fff;color:#1e293b;border-radius:10px;padding:7px 12px;font-size:13px;font-weight:700;cursor:pointer;width:auto;margin:0}
-.tbtn:hover{background:#eff6ff;border-color:#93c5fd;color:#1d4ed8}
-.clock{font-size:22px;font-weight:900;color:#0f9d7a;font-variant-numeric:tabular-nums;margin-left:6px}
-.main{flex:1;display:grid;grid-template-columns:370px 1fr;gap:18px;padding:18px 24px;max-width:1460px;width:100%;margin:0 auto}
-.card{background:#fffdf8;border:1.5px solid #f4e4c1;border-radius:22px;padding:18px;display:flex;flex-direction:column}
-.cam{width:100%;height:228px;border-radius:16px;background:#0f172a;object-fit:cover;margin-bottom:10px;transform:scaleX(-1)}
-button{border:0;border-radius:12px;padding:11px 16px;font-weight:800;cursor:pointer;font-size:14px;width:100%;margin-top:8px}
-.b-green{background:#0f9d7a;color:#fff}.b-orange{background:linear-gradient(90deg,#fb923c,#f97316);color:#fff}.b-gray{background:#f1ece2;color:#475569}
-iframe{width:100%;height:100%;min-height:540px;border:1px solid #efe9dc;border-radius:18px;background:#fff}
-.pin-tip{font-size:12px;color:#64748b;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:8px 10px;margin-top:12px;line-height:1.55}
-.pin-row{display:flex;gap:8px;margin-top:10px;padding-top:10px;border-top:1px dashed #efe9dc}
-.pin-row input{flex:1;padding:9px 12px;border:1px solid #e4ddd0;border-radius:10px;font-size:14px}
+.tbtn{border:1px solid rgba(148,163,184,.32);background:rgba(255,255,255,.1);color:#fff;border-radius:12px;padding:7px 14px;font-size:13px;font-weight:700;cursor:pointer;width:auto;margin:0}
+.tbtn:hover,.tbtn:active{background:#2563eb;border-color:#60a5fa}
+.clock{font-size:22px;font-weight:900;color:#38bdf8;font-variant-numeric:tabular-nums;margin-left:8px}
+.main{flex:1;min-height:0;display:grid;grid-template-columns:360px 1fr;gap:20px;padding:18px 26px 22px;max-width:1480px;width:100%;margin:0 auto}
+.card{background:rgba(255,253,248,.98);border:1px solid rgba(255,255,255,.35);border-radius:24px;padding:18px 20px;display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(0,0,0,.28);min-height:0;overflow:hidden}
+.cam{width:100%;height:198px;border-radius:18px;background:#020617;object-fit:cover;margin-bottom:8px;transform:scaleX(-1);border:2px solid #cbd5e1}
+button{border:0;border-radius:14px;padding:11px 16px;font-weight:800;cursor:pointer;font-size:14px;width:100%;margin-top:8px;transition:transform .12s ease}
+button:active{transform:scale(.98)}
+.b-green{background:linear-gradient(135deg,#059669,#10b981);color:#fff}.b-orange{background:linear-gradient(135deg,#f97316,#ea580c);color:#fff}.b-gray{background:#f1f5f9;color:#334155}
+.pin-tip{font-size:11.5px;color:#64748b;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:7px 10px;margin-top:auto;line-height:1.5}
+.pin-row{display:flex;gap:8px;margin-top:8px;padding-top:8px;border-top:1px dashed #e2e8f0}
+.pin-row input{flex:1;padding:9px 12px;border:1.5px solid #cbd5e1;border-radius:12px;font-size:14px;outline:none}
+.redeem-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 </style></head><body>
 <div class="bar">
   <div><strong>🐾 知序 AI 电脑学习助手 · 专注打卡锁屏</strong><div style="font-size:12px;color:#64748b">防误关 & 任务栏锁定守护已开启 · 选名字 → 人脸核验 → 智学中心系统答题通关后自动开放</div></div>
@@ -1378,7 +1381,10 @@ ${reasonSafe ? `<div style="background:#fef2f2;border-bottom:1.5px solid #fca5a5
     <video id="vid" class="cam" autoplay playsinline muted></video>
     <div id="faceMsg" style="font-size:12.5px;color:#64748b;margin-bottom:6px;min-height:34px">请先在上方点击选择自己的名字，再进行摄像头人脸匹配（5 分钟无操作自动关闭摄像头并熄屏）。</div>
     <button class="b-orange" id="btnFace">📷 开始人脸核验并匹配本人</button>
-    <button class="b-gray" id="btnRedeem" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe">🪙 用 10 积分兑换 20 分钟电脑使用</button>
+    <div class="redeem-grid">
+      <button class="b-gray" id="btnRedeem" style="margin:0;padding:9px 8px;font-size:12.5px;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe">🪙 10分换20分钟</button>
+      <button class="b-gray" id="btnRedeem40" style="margin:0;padding:9px 8px;font-size:12.5px;background:#f5f3ff;color:#6d28d9;border:1px solid #ddd6fe">🪙 20分换40分钟</button>
+    </div>
     <div class="pin-tip">${hasCustomPin ? '🔐 必须完成「选名字 → 人脸核验 → 右侧系统答题通关」才开放电脑；应急可输家长密码。' : '💡 必须完成「选名字 → 人脸核验 → 右侧系统答题通关」才开放；家长应急密码默认：<strong>123456</strong>。'}</div>
     <div class="pin-row">
       <input id="pinInp" type="password" placeholder="家长安全退出密码${hasCustomPin ? '' : '（默认123456）'}" onfocus="window.__toggleVkb(true)">
@@ -1630,7 +1636,10 @@ async function finishSystemQuiz(){
 }
 
 document.getElementById('btnFace').onclick=startCam;
-document.getElementById('btnRedeem').onclick=()=>{ location.hash='#__zx_lock=redeem-time&_t='+Date.now(); };
+document.getElementById('btnRedeem').onclick=()=>{ location.hash='#__zx_lock=redeem-time?min=20&cost=10&_t='+Date.now(); };
+document.getElementById('btnRedeem40').onclick=()=>{ location.hash='#__zx_lock=redeem-time?min=40&cost=20&_t='+Date.now(); };
+window.addEventListener('touchmove', (e) => { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
+window.addEventListener('contextmenu', (e) => e.preventDefault());
 window.__redeemMsg=(txt,isErr)=>{
   const m=document.getElementById('faceMsg');
   m.textContent=txt;
@@ -1668,8 +1677,11 @@ window.__pinErr=()=>{document.getElementById('faceMsg').textContent='家长密�
     lockWin.loadURL(lockUrl);
     lockWin.webContents.on('before-input-event', (event, input) => {
       const k = String(input.key || '').toLowerCase();
-      if ((input.alt && k === 'f4') || (input.control && ['w', 'q', 'r'].includes(k)) ||
-          (input.control && input.shift && k === 'i') || k === 'f11' || k === 'f12') {
+      if (input.meta || k === 'meta' || k === 'super' ||
+          (input.alt && ['f4', 'tab', 'escape'].includes(k)) ||
+          (input.control && ['w', 'q', 'r', 'escape'].includes(k)) ||
+          (input.control && input.shift && ['i', 'escape'].includes(k)) ||
+          k === 'f11' || k === 'f12') {
         event.preventDefault();
       }
     });
@@ -1677,6 +1689,7 @@ window.__pinErr=()=>{document.getElementById('faceMsg').textContent='家长密�
     lockWin.on('blur', () => {
       if (lockActive && lockWin && !lockWin.isDestroyed()) {
         lockWin.setAlwaysOnTop(true, 'screen-saver');
+        lockWin.setKiosk(true);
         lockWin.focus();
       }
     });
@@ -1686,7 +1699,7 @@ window.__pinErr=()=>{document.getElementById('faceMsg').textContent='家长密�
         lockWin.setAlwaysOnTop(true, 'screen-saver');
         if (!lockWin.isFocused()) lockWin.focus();
       }
-    }, 900);
+    }, 500);
     const handleLockAction = (hostname, searchParams) => {
       const u = { hostname, searchParams };
       if (u.hostname === 'keyboard') { openTouchKeyboard(); return; }
@@ -1731,13 +1744,15 @@ window.__pinErr=()=>{document.getElementById('faceMsg').textContent='家长密�
           return;
         }
         const bUrl = validBaseUrl(readConfig().serverUrl) ? readConfig().serverUrl.replace(/\/$/, '') : DEFAULT_URL;
+        const reqMin = Math.max(5, Math.min(120, Number(u.searchParams.get('min') || 20)));
+        const reqCost = Math.max(1, Math.min(200, Number(u.searchParams.get('cost') || 10)));
         fetch(bUrl + '/api/lockquiz/redeem-pc-time', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'X-Device-Key': lcfg.deviceKey },
-          body: JSON.stringify({ device_token: lcfg.deviceKey, minutes: 20, cost: 10 })
+          body: JSON.stringify({ device_token: lcfg.deviceKey, minutes: reqMin, cost: reqCost })
         }).then(r => r.json()).then(d => {
           if (d && d.ok) {
-            startTimedUnlock(d.minutes || 20, '积分兑换电脑使用时间');
+            startTimedUnlock(d.minutes || reqMin, '积分兑换电脑使用时间');
           } else if (lockWin && !lockWin.isDestroyed()) {
             lockWin.webContents.executeJavaScript(`window.__redeemMsg(${JSON.stringify((d && d.error) || '积分不足，先完成打卡赚积分吧！')}, true);`).catch(() => {});
           }
