@@ -2054,18 +2054,19 @@ button:active{transform:scale(.98)}
 .redeem-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 </style></head><body>
 <div class="bar">
-  <div id="zxStealthBrand" style="cursor:default"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><strong>🐾 知序 AI 电脑学习助手 · 专注打卡锁屏</strong><span style="padding:2px 9px;border-radius:999px;background:rgba(56,189,248,.22);border:1px solid rgba(56,189,248,.45);color:#7dd3fc;font-size:11.5px;font-weight:800">V${PRODUCT_VERSION}</span></div><div style="font-size:12px;color:#94a3b8">防误关 & 任务栏锁定守护已开启 · 选名字 → 人脸核验 → 智学中心五科自动出题通关解锁</div></div>
+  <div id="zxStealthBrand" style="cursor:default"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><strong>🐾 知序 AI 电脑学习助手 · 专注打卡锁屏</strong><span style="padding:2px 9px;border-radius:999px;background:rgba(56,189,248,.22);border:1px solid rgba(56,189,248,.45);color:#7dd3fc;font-size:11.5px;font-weight:800">V${PRODUCT_VERSION}</span></div><div style="font-size:12px;color:#94a3b8">防误关 & 任务栏锁定守护已开启 · 选名字 → 刷脸核验 → 智学中心五科闯关解锁（支持键盘 1-4 / A-D 极速作答）</div></div>
   <div class="tools">
-    <button class="tbtn" id="btnEyeToggle" onclick="window.__toggleEyeShield()" style="background:rgba(16,185,129,.28);border-color:#34d399">${eyeShieldOn ? '👁 护眼已开' : '👁 护眼已关'}</button>
+    <button class="tbtn" id="btnEyeToggle" onclick="window.__toggleEyeShield();window.__lockToast('🌿 已切换护眼滤镜模式')" style="background:rgba(16,185,129,.28);border-color:#34d399">${eyeShieldOn ? '👁 护眼已开' : '👁 护眼已关'}</button>
     <button class="tbtn" onclick="window.__openManualModal()" style="background:rgba(59,130,246,.28);border-color:#60a5fa">📖 手册·英语跟读</button>
-    <button class="tbtn" onclick="location.hash='#__zx_lock=check-update&_t='+Date.now()" style="background:rgba(139,92,246,.28);border-color:#a78bfa">🔄 检查更新</button>
-    <button class="tbtn" onclick="window.__toggleVkb()">⌨ 软键盘</button>
-    <button class="tbtn" onclick="location.hash='#__zx_lock=vol-down&_t='+Date.now()">🔉 音量-</button>
-    <button class="tbtn" onclick="location.hash='#__zx_lock=vol-up&_t='+Date.now()">🔊 音量+</button>
-    <button class="tbtn" onclick="location.hash='#__zx_lock=vol-mute&_t='+Date.now()">🔇 静音</button>
+    <button class="tbtn" onclick="window.__lockToast('🔄 正在检查最新版本…');location.hash='#__zx_lock=check-update&_t='+Date.now()" style="background:rgba(139,92,246,.28);border-color:#a78bfa">🔄 检查更新</button>
+    <button class="tbtn" onclick="window.__toggleVkb();window.__lockToast('⌨ 已切换屏幕软键盘')">⌨ 软键盘</button>
+    <button class="tbtn" onclick="window.__lockToast('🔉 音量已调低');location.hash='#__zx_lock=vol-down&_t='+Date.now()">🔉 音量-</button>
+    <button class="tbtn" onclick="window.__lockToast('🔊 音量已调高');location.hash='#__zx_lock=vol-up&_t='+Date.now()">🔊 音量+</button>
+    <button class="tbtn" onclick="window.__lockToast('🔇 已切换静音状态');location.hash='#__zx_lock=vol-mute&_t='+Date.now()">🔇 静音</button>
     <span class="clock" id="clk">--:--:--</span>
   </div>
 </div>
+<div id="zxLockToast" style="position:fixed;top:68px;left:50%;transform:translateX(-50%) translateY(-80px);z-index:9995;background:rgba(15,23,42,.92);color:#fef3c7;border:1px solid rgba(251,191,36,.5);border-radius:999px;padding:8px 20px;font-size:13px;font-weight:800;box-shadow:0 12px 30px rgba(0,0,0,.35);transition:transform .25s ease;pointer-events:none"></div>
 <div id="zxLockEyeOverlay" style="position:fixed;inset:0;z-index:9990;pointer-events:none;background:rgba(255,204,102,0.13);mix-blend-mode:multiply;display:${eyeShieldOn ? 'block' : 'none'}"></div>
 ${reasonSafe ? `<div style="background:#fef2f2;border-bottom:1.5px solid #fca5a5;color:#b91c1c;padding:9px 24px;font-size:13.5px;font-weight:800;text-align:center">🚨 实时防沉迷监控拦截：${reasonSafe}（已自动暂停视频并锁定电脑！）</div>` : ''}
 <div class="main" id="zxMainGrid">
@@ -2096,9 +2097,12 @@ ${reasonSafe ? `<div style="background:#fef2f2;border-bottom:1.5px solid #fca5a5
   </div>
   <div class="card" style="padding:22px 26px;justify-content:center" id="quizStageCard">
     <div id="quizLockedMask" style="text-align:center;padding:12px 16px;max-width:860px;width:100%;margin:0 auto">
-      <div style="font-size:46px;margin-bottom:6px">🎯</div>
-      <h2 style="margin:0 0 6px;font-size:25px;font-weight:900;color:#0f172a">智学中心 · 闯关答题与单元考试</h2>
-      <p style="font-size:13.5px;color:#64748b;line-height:1.65;max-width:560px;margin:0 auto 12px">请在左侧完成 <strong>① 选名字</strong> 与 <strong>② 人脸核验</strong>，系统将按年级自动出题（含日常五科打卡、单元测、期中/期末考试、语音朗读），答对通关即刻开放电脑！</p>
+      <div style="font-size:44px;margin-bottom:4px">🎯</div>
+      <h2 style="margin:0 0 6px;font-size:26px;font-weight:900;color:#0f172a">智学中心 · 闯关答题与单元考试</h2>
+      <p style="font-size:13.5px;color:#64748b;line-height:1.65;max-width:580px;margin:0 auto 14px">点击下方大按钮一键开始今日五科打卡（按年级自动出题），答对通关即放烟花开放电脑！</p>
+      <div style="margin:0 auto 14px">
+        <button type="button" onclick="window.__quickStartCheckin()" style="width:auto;margin:0;padding:13px 34px;border-radius:999px;background:linear-gradient(135deg,#2563eb,#4f46e5);color:#fff;font-size:16px;font-weight:900;box-shadow:0 12px 28px rgba(37,99,235,.32)">🚀 一键开始今日五科打卡（通关开放电脑）</button>
+      </div>
       <div id="zxStreakBar" style="display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin:0 auto 16px"></div>
       <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:0 auto 18px;text-align:left">
         ${remotePolicy.allow_wechat_checkin ? `<button type="button" onclick="window.__openAuthorizedApp('wechat_checkin')" style="margin:0;padding:16px 14px;border-radius:18px;background:#fff;color:#0f172a;border:1.5px solid #bbf7d0;box-shadow:0 8px 22px rgba(15,23,42,.06);display:flex;flex-direction:column;gap:6px;text-align:left">
@@ -2157,8 +2161,9 @@ ${reasonSafe ? `<div style="background:#fef2f2;border-bottom:1.5px solid #fca5a5
       </div>
     </div>
     <div id="quizPlayBox" style="display:none;flex-direction:column;height:100%">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid #efe9dc;gap:8px;flex-wrap:wrap">
-        <div><strong id="qStuBadge" style="font-size:16px;color:#1d4ed8"></strong> <span id="qProgText" style="font-size:13px;color:#64748b;margin-left:8px"></span></div>
+      <div style="height:8px;border-radius:999px;background:#e2e8f0;overflow:hidden;margin-bottom:10px"><div id="qProgBar" style="width:0%;height:100%;background:linear-gradient(90deg,#2563eb,#10b981);transition:width .35s ease"></div></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #efe9dc;gap:8px;flex-wrap:wrap">
+        <div><strong id="qStuBadge" style="font-size:16px;color:#1d4ed8"></strong> <span id="qProgText" style="font-size:13px;color:#64748b;margin-left:8px"></span> <span id="qComboTag" style="display:none;margin-left:8px;background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;padding:2px 10px;border-radius:999px;font-size:11.5px;font-weight:900">🔥 2连对</span></div>
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
           <span id="qReviewTag" style="display:none;background:#fee2e2;color:#b91c1c;padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:800">🔁 错题重练</span>
           <span id="qSubTag" style="background:#eff6ff;color:#1d4ed8;padding:4px 12px;border-radius:999px;font-size:12px;font-weight:800">数学</span>
@@ -2549,6 +2554,29 @@ window.__practiceWrongOnly=()=>{
 };
 
 let pendingAuthorizedApp = null;
+let quizCombo = 0;
+window.__lockToast = (txt) => {
+  const el = document.getElementById('zxLockToast');
+  if (!el) return;
+  el.textContent = txt;
+  el.style.transform = 'translateX(-50%) translateY(0)';
+  clearTimeout(window._zxLockToastT);
+  window._zxLockToastT = setTimeout(() => { el.style.transform = 'translateX(-50%) translateY(-80px)'; }, 2200);
+};
+window.__quickStartCheckin = () => {
+  if (!selectedMember) {
+    const firstBtn = document.querySelector('#memberGrid button');
+    if (firstBtn) { firstBtn.click(); return; }
+    const sel = document.getElementById('memberSelect');
+    if (sel && sel.options.length > 1) { sel.selectedIndex = 1; sel.dispatchEvent(new Event('change')); return; }
+    window.__lockToast('请先在左侧选择你的名字');
+    return;
+  }
+  if (faceOk) { startSystemQuiz(); return; }
+  if (!REQUIRE_FACE) { faceOk = true; startSystemQuiz(); return; }
+  window.__lockToast('📷 正在启动人脸核验，通过后立即出题…');
+  startCam();
+};
 const APP_LABEL_MAP = { pets: 'AI 萌宠乐园', quiet_book: '3D 立体安静书馆', ai_apps: 'AI 教师应用广场', xiaodou: '知序小豆辅导', wechat_checkin: '微信/小程序老师打卡', online_class: '网课专属沙盒' };
 
 function onMemberPicked(m, triggerCam){
@@ -2647,7 +2675,7 @@ async function loadMembers(){
   }catch(_){}
   if(DEV_KEY){
     try{
-      const r=await fetch(BASE_URL+'/api/lockquiz/lock-members?device_token='+encodeURIComponent(DEV_KEY));
+      const r=await fetch(BASE_URL+'/api/lockquiz/lock-members?device_token='+encodeURIComponent(DEV_KEY), { signal: AbortSignal.timeout(4000) });
       const d=await r.json();
       if(d&&d.ok&&Array.isArray(d.members)&&d.members.length){
         list=d.members;
@@ -2959,6 +2987,10 @@ window.__startUnitExam=async()=>{
 function renderCurQuestion(){
   if(quizIdx>=quizList.length){ finishSystemQuiz(); return; }
   const item=quizList[quizIdx];
+  const pBar=document.getElementById('qProgBar');
+  if(pBar) pBar.style.width=Math.round(((quizIdx)/Math.max(1,quizList.length))*100)+'%';
+  const cTag=document.getElementById('qComboTag');
+  if(cTag){ cTag.style.display=quizCombo>=2?'inline-block':'none'; cTag.textContent='🔥 '+quizCombo+'连对！'; }
   document.getElementById('qProgText').textContent='第 '+(quizIdx+1)+' / '+quizList.length+' 题（已答对 '+quizCorrect+' 题）';
   document.getElementById('qSubTag').textContent=item.subject||'综合';
   document.getElementById('qReviewTag').style.display=item.is_review?'inline-block':'none';
@@ -2986,23 +3018,26 @@ function renderCurQuestion(){
   const grid=document.getElementById('qOptsGrid');
   grid.innerHTML='';
   if(isRead) return;
-  (item.opts||[]).forEach(op=>{
+  const optLetters=['A','B','C','D','E','F'];
+  (item.opts||[]).forEach((op, oIdx)=>{
     const b=document.createElement('button');
     b.type='button';
-    b.textContent=op;
-    b.style.cssText='margin:0;padding:16px 14px;border-radius:16px;background:#fff;color:#0f172a;border:2px solid #cbd5e1;font-size:18px;font-weight:800;cursor:pointer';
+    b.innerHTML='<span style="display:inline-flex;width:28px;height:28px;border-radius:999px;background:#eff6ff;color:#1d4ed8;align-items:center;justify-content:center;font-size:14px;font-weight:900;margin-right:10px;flex-shrink:0">'+(optLetters[oIdx]||oIdx+1)+'</span><span>'+String(op).replace(/</g,'&lt;')+'</span>';
+    b.style.cssText='margin:0;padding:16px 16px;border-radius:16px;background:#fff;color:#0f172a;border:2px solid #cbd5e1;font-size:18px;font-weight:800;cursor:pointer;display:flex;align-items:center;text-align:left;box-shadow:0 4px 12px rgba(15,23,42,.05)';
     b.onclick=()=>{
       Array.from(grid.children).forEach(x=>x.disabled=true);
       if(op===item.ans){
         quizCorrect++;
+        quizCombo++;
         quizCorrectQs.push(item.q);
         playQuizSfx('correct');
         const _praiseList=['哇塞，答对啦！你太聪明啦！','太棒啦，一百分小天才！','答对咯，继续加油呀！'];
         playCuteVoice(_praiseList[quizCorrect % _praiseList.length], 'zh-CN', 1.08);
         b.style.background='#dcfce7';b.style.borderColor='#16a34a';b.style.color='#15803d';
-        document.getElementById('qFeedback').textContent=item.is_review?'🎉 太棒了！上次的错题已经彻底掌握啦！':'🎉 答对啦！真棒！';
+        document.getElementById('qFeedback').textContent=item.is_review?'🎉 太棒了！上次的错题已经彻底掌握啦！':(quizCombo>=2?'🔥 '+quizCombo+' 连对！太厉害啦！':'🎉 答对啦！真棒！');
         document.getElementById('qFeedback').style.color='#15803d';
       }else{
+        quizCombo=0;
         quizWrongItems.push(item);
         playQuizSfx('wrong');
         playCuteVoice('没关系哦，我们看看提示再想想吧！', 'zh-CN', 1.02);
@@ -3016,6 +3051,19 @@ function renderCurQuestion(){
     grid.appendChild(b);
   });
 }
+window.addEventListener('keydown', (ev) => {
+  const pb = document.getElementById('quizPlayBox');
+  if (!pb || pb.style.display === 'none') return;
+  const tag = (ev.target && ev.target.tagName) || '';
+  if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+  const k = String(ev.key || '').toUpperCase();
+  const map = { '1':0, '2':1, '3':2, '4':3, 'A':0, 'B':1, 'C':2, 'D':3 };
+  if (k in map) {
+    const btns = document.querySelectorAll('#qOptsGrid button');
+    const target = btns[map[k]];
+    if (target && !target.disabled) { ev.preventDefault(); target.click(); }
+  }
+});
 
 // 音效引擎（Web Audio API 零延迟清脆音效：答对 / 答错 / 通关烟花庆祝 / 鼓励）
 let _zxAudioCtx = null;
