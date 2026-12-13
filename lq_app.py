@@ -21908,11 +21908,14 @@ def lq_api_exam_paper_analyze():
 
 
 @app.route('/api/lockquiz/exam-generate', methods=['POST'])
-@login_required
 def lq_api_exam_generate():
-    """按年级 + 学科 + 单元/期中/期末 一键生成标准化测验卷（支持在线答题、打印及错题自动同步锁屏错题本）。"""
+    """按年级 + 学科 + 单元/期中/期末 一键生成标准化测验卷（支持网页登录态与电脑锁屏端 device_token 免登录）。"""
     import random as _rnd_x
     d = request.get_json(silent=True) or {}
+    if not current_user.is_authenticated:
+        raw_key = (request.headers.get('X-Device-Key') or request.args.get('device_token') or str(d.get('device_token') or '')).strip()
+        if not _auth_device_key(raw_key):
+            return jsonify({'ok': False, 'error': '请先登录或完成电脑配对'}), 401
     member = str(d.get('member') or '小同学').strip()[:40]
     raw_g = d.get('grade')
     grade = 0 if str(raw_g or '').strip() in ('0', '幼儿园') else max(0, min(9, int(raw_g or 3)))

@@ -1448,6 +1448,7 @@ ${reasonSafe ? `<div style="background:#fef2f2;border-bottom:1.5px solid #fca5a5
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
           <span id="qReviewTag" style="display:none;background:#fee2e2;color:#b91c1c;padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:800">🔁 错题重练</span>
           <span id="qSubTag" style="background:#eff6ff;color:#1d4ed8;padding:4px 12px;border-radius:999px;font-size:12px;font-weight:800">数学</span>
+          <button type="button" id="btnUnitExam" onclick="window.__openUnitExamModal()" style="width:auto;margin:0;padding:5px 11px;border-radius:999px;background:#eef2ff;color:#4338ca;border:1px solid #c7d2fe;font-size:12px">📝 单元/期中/期末考</button>
           <button type="button" id="btnWrongBook" onclick="window.__openWrongBook()" style="width:auto;margin:0;padding:5px 11px;border-radius:999px;background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;font-size:12px">📕 错题汇总</button>
           <button type="button" onclick="window.__restartQuiz()" style="width:auto;margin:0;padding:5px 11px;border-radius:999px;background:#fef3c7;color:#b45309;font-size:12px">↻ 重新出题</button>
           <button type="button" onclick="window.__returnToLockHome()" style="width:auto;margin:0;padding:5px 11px;border-radius:999px;background:#f1f5f9;color:#334155;font-size:12px">↩ 返回重选</button>
@@ -1466,6 +1467,45 @@ ${reasonSafe ? `<div style="background:#fef2f2;border-bottom:1.5px solid #fca5a5
       <div id="qOptsGrid" style="display:grid;grid-template-columns:1fr 1fr;gap:12px"></div>
       <div id="qFeedback" style="margin-top:14px;font-size:14px;font-weight:800;min-height:24px;text-align:center"></div>
     </div>
+  </div>
+</div>
+<!-- 单元测 / 期中 / 期末考试选择弹窗 -->
+<div id="zxExamModal" style="display:none;position:fixed;inset:0;z-index:9997;background:rgba(15,23,42,.72);align-items:center;justify-content:center;padding:18px">
+  <div style="width:min(620px,94vw);background:#fff;border-radius:24px;padding:22px;box-shadow:0 24px 60px rgba(0,0,0,.4)">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+      <h3 style="margin:0;font-size:18px;font-weight:900">📝 单元考试 / 期中考试 / 期末考试</h3>
+      <button type="button" onclick="document.getElementById('zxExamModal').style.display='none'" style="width:auto;margin:0;padding:6px 14px;border-radius:999px;background:#f1f5f9;color:#334155;font-size:12.5px">关闭</button>
+    </div>
+    <div style="font-size:12.5px;color:#64748b;margin-bottom:12px">自动严格匹配当前同学的年级，考完自动批改，答错的题目自动加入错题本下次重练！</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px">
+      <div>
+        <div style="font-size:12px;font-weight:800;color:#334155;margin-bottom:4px">考试范围</div>
+        <select id="zxExamTypeSel" style="width:100%;padding:9px 10px;border-radius:12px;border:1.5px solid #cbd5e1;font-size:13.5px;font-weight:700">
+          <option value="unit1">第 1 单元测试</option>
+          <option value="unit2">第 2 单元测试</option>
+          <option value="unit3">第 3 单元测试</option>
+          <option value="unit4">第 4 单元测试</option>
+          <option value="unit5">第 5 单元测试</option>
+          <option value="unit6">第 6 单元测试</option>
+          <option value="unit7">第 7 单元测试</option>
+          <option value="unit8">第 8 单元测试</option>
+          <option value="midterm">📘 期中综合考试（1–4单元）</option>
+          <option value="final">🏆 期末模拟大考（全册综合）</option>
+        </select>
+      </div>
+      <div>
+        <div style="font-size:12px;font-weight:800;color:#334155;margin-bottom:4px">考试学科</div>
+        <select id="zxExamSubSel" style="width:100%;padding:9px 10px;border-radius:12px;border:1.5px solid #cbd5e1;font-size:13.5px;font-weight:700">
+          <option value="全科综合">全科综合</option>
+          <option value="数学">数学</option>
+          <option value="语文">语文</option>
+          <option value="英语">英语</option>
+          <option value="地理">地理</option>
+          <option value="科学">科学</option>
+        </select>
+      </div>
+    </div>
+    <button type="button" onclick="window.__startUnitExam()" style="width:100%;margin:0;padding:12px;border-radius:14px;background:linear-gradient(135deg,#4f46e5,#2563eb);color:#fff;font-size:15px;font-weight:900">🚀 立即开始本场考试</button>
   </div>
 </div>
 <!-- 错题汇总本弹窗 -->
@@ -1711,6 +1751,36 @@ async function startSystemQuiz(reviewOnly){
   }catch(_){}
   document.getElementById('qFeedback').textContent='⚠ 题目加载失败，请检查网络或请家长输入密码退出';
 }
+
+window.__openUnitExamModal=()=>{
+  if(!selectedMember) return;
+  const m=document.getElementById('zxExamModal');
+  if(m) m.style.display='flex';
+};
+window.__startUnitExam=async()=>{
+  if(!selectedMember) return;
+  const examType=(document.getElementById('zxExamTypeSel')||{}).value||'unit1';
+  const subject=(document.getElementById('zxExamSubSel')||{}).value||'全科综合';
+  const m=document.getElementById('zxExamModal');
+  if(m) m.style.display='none';
+  document.getElementById('qFeedback').textContent='⏳ 正在为您智能组卷，请稍候…';
+  try{
+    const r=await fetch(BASE_URL+'/api/lockquiz/exam-generate',{
+      method:'POST',
+      headers:{'Content-Type':'application/json',...(DEV_KEY?{'X-Device-Key':DEV_KEY}:{})},
+      body:JSON.stringify({device_token:DEV_KEY,member:selectedMember.name,grade:selectedMember.grade,subject,exam_type:examType})
+    });
+    const d=await r.json();
+    if(d&&d.ok&&Array.isArray(d.questions)&&d.questions.length){
+      quizList=d.questions; quizIdx=0; quizCorrect=0; quizPassScore=80;
+      quizWrongItems=[]; quizCorrectQs=[];
+      document.getElementById('qStuBadge').textContent='📝 '+(d.exam_title||'单元考试');
+      renderCurQuestion();
+      return;
+    }
+  }catch(_){}
+  document.getElementById('qFeedback').textContent='⚠ 试卷加载失败，请检查网络后重试';
+};
 
 function renderCurQuestion(){
   if(quizIdx>=quizList.length){ finishSystemQuiz(); return; }
