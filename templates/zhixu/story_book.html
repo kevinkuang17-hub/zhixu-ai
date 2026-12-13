@@ -165,11 +165,12 @@ async function sbContinueCustom() {
   } catch (_) {}
   inp.disabled = false;
   const chs = (st && Array.isArray(st.choices) && st.choices.length >= 2) ? st.choices : ['🏆 带着神奇收获迎接荣耀大结局', '🧭 继续探索下一处神秘星光宝藏'];
+  const localIcons = /恐龙/.test(idea) ? '🦖 🌋 ✨' : (/月球|太空|火箭/.test(idea) ? '🚀 🌙 ⭐' : (/猫|狗|熊猫|卡皮/.test(idea) ? '🐾 💖 🌈' : (/糖|蛋糕|冰淇淋|奶茶/.test(idea) ? '🍦 🎂 🍓' : '🪄 🌈 ✨')));
   const customNode = {
     chap: `第 ${chapNo} 章 · ${(st && st.chap) || (sbHero + '的奇思妙想')}`,
-    icons: (st && st.icons) || '🪄 🌈 ✨ 🎇',
-    text: (st && st.text) || `机智的 ${sbHero} 灵机一动，大声说出自己的神奇计划：“${idea}！” ${sbPartner} 听完激动地拍手欢呼，魔法光芒瞬间笼罩四周，大家真的实现了这个超酷的冒险奇遇！`,
-    en: (st && st.en) || `Brave ${sbHero} and ${sbPartner} unlocked a magical new chapter full of wonder!`,
+    icons: (st && st.icons) || localIcons,
+    text: (st && st.text) || `机智的 ${sbHero} 灵机一动，大声说出自己的神奇计划：“${idea}！” ${sbPartner} 听完激动地拍手欢呼，魔法光芒瞬间点亮前方，大家真的开启了这段超酷的奇幻经历！`,
+    en: (st && st.en) || `Brave ${sbHero} and ${sbPartner} unlocked a magical new adventure full of wonder!`,
     choices: [
       { label: chs[0], next: 'win_magic' },
       { label: chs[1], next: 'win_smart' }

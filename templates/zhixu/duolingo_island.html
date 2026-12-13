@@ -151,13 +151,14 @@
     <main class="duo-center">
       <div class="duo-grade-bar">
         <div>
-          <strong style="font-size:15px">🎓 选择英语学习级别</strong>
-          <div style="font-size:11.5px;color:#777">贴合新课标，自动匹配对应年级词汇与句型</div>
+          <strong style="font-size:15px">🎓 按年级切换新课标词库（192 核心词 · 免 API 即开即用）</strong>
+          <div style="font-size:11.5px;color:#777" id="duoGradeSub">当前：🎒 1-2年级（48 个核心词 · 16 节闯关课 · 拼词与闪电词王同步切换）</div>
         </div>
         <div class="d-flex gap-2 flex-wrap" id="duoGradeBar">
-          <button type="button" class="duo-g-pill active" onclick="duoSetGrade('g1',this)">🎒 启蒙 / 1-2年级</button>
-          <button type="button" class="duo-g-pill" onclick="duoSetGrade('g3',this)">📘 3-4年级</button>
-          <button type="button" class="duo-g-pill" onclick="duoSetGrade('g5',this)">📕 5-6年级</button>
+          <button type="button" class="duo-g-pill" data-g="kg" onclick="duoSetGrade('kg',this)">👶 幼儿园</button>
+          <button type="button" class="duo-g-pill active" data-g="g12" onclick="duoSetGrade('g12',this)">🎒 1-2年级</button>
+          <button type="button" class="duo-g-pill" data-g="g34" onclick="duoSetGrade('g34',this)">📘 3-4年级</button>
+          <button type="button" class="duo-g-pill" data-g="g56" onclick="duoSetGrade('g56',this)">📕 5-6年级</button>
         </div>
       </div>
 
@@ -268,8 +269,14 @@
         </div>
       </div>
       <div id="duoVocabView" style="display:none" class="duo-card">
-        <h4 style="font-weight:900;margin:0 0 12px">📖 我的多邻国英语生词本（点击发音）</h4>
-        <div id="duoVocabList" class="d-flex flex-wrap gap-2"></div>
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+          <div>
+            <h4 style="font-weight:900;margin:0">📖 本年级新课标单词背诵表（点卡发音 · 点 ✓ 打卡掌握）</h4>
+            <div class="small text-muted" id="duoMasterProg">本年级已掌握：0 / 48 词</div>
+          </div>
+          <button type="button" class="duo-btn-3d duo-btn-green" style="padding:7px 16px;font-size:12.5px" onclick="duoAutoReadVocab()">🔊 自动连读本页单词</button>
+        </div>
+        <div id="duoVocabList" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px"></div>
       </div>
     </main>
 
@@ -340,114 +347,47 @@
   </div>
 </div>
 
+<script src="/static/quiet_book/duolingo_curriculum.js?v=6"></script>
 <script src="{{ url_for('static', filename='zhixu_creative_kit.js') }}?v={{ BUILD_STAMP }}"></script>
 <script>
-const DUO_UNITS = [
-  {
-    id:'u1', title:'第 1 单元 · 问候与萌宠世界', sub:'学会用英语打招呼，认识可爱小动物', color:'#58cc02', shadow:'#46a302',
-    lessons:[
-      { id:'u1_l1', icon:'👋', name:'打招呼 Hello', qs:[
-        { type:'img_pick', prompt:'哪一个是“猫” (cat)？', target:'cat', opts:[{em:'🐱',wd:'cat'},{em:'🐶',wd:'dog'},{em:'🐼',wd:'panda'},{em:'🦊',wd:'fox'}] },
-        { type:'listen', prompt:'听音频，选出你听到的英语！', audio:'Good morning', opts:['Good morning','Good night','Thank you','Goodbye'], ans:'Good morning' },
-        { type:'word_bank', prompt:'用英语拼出这句话', zh:'我爱我的猫。', ans:['I','love','my','cat'], bank:['I','love','my','cat','dog','is','happy'] },
-        { type:'match', prompt:'点击配对中英文！', pairs:[['猫','cat'],['狗','dog'],['你好','hello'],['谢谢','thanks']] },
-        { type:'speak', prompt:'大声跟读这句英语！', text:'Hello, nice to meet you!', zh:'你好，很高兴认识你！' }
-      ]},
-      { id:'u1_l2', icon:'🐼', name:'萌宠动物园', qs:[
-        { type:'img_pick', prompt:'哪一个是“大熊猫” (panda)？', target:'panda', opts:[{em:'🐼',wd:'panda'},{em:'🐰',wd:'rabbit'},{em:'🦁',wd:'lion'},{em:'🐘',wd:'elephant'}] },
-        { type:'word_bank', prompt:'用英语拼出这句话', zh:'这只小狗很可爱。', ans:['This','dog','is','cute'], bank:['This','dog','is','cute','cat','big','run'] },
-        { type:'listen', prompt:'听音频，选出正确的意思！', audio:'A happy rabbit', opts:['一只快乐的兔子','一只困倦的猫','一只大狮子','一只小鸟'], ans:'一只快乐的兔子' },
-        { type:'match', prompt:'点击配对中英文！', pairs:[['兔子','rabbit'],['狮子','lion'],['小鸟','bird'],['老虎','tiger']] },
-        { type:'speak', prompt:'大声跟读这句英语！', text:'I have a cute panda.', zh:'我有一只可爱的熊猫。' }
-      ]},
-      { id:'u1_l3', icon:'🍎', name:'水果与美食', qs:[
-        { type:'img_pick', prompt:'哪一个是“草莓” (strawberry)？', target:'strawberry', opts:[{em:'🍓',wd:'strawberry'},{em:'🍎',wd:'apple'},{em:'🍌',wd:'banana'},{em:'🍉',wd:'watermelon'}] },
-        { type:'word_bank', prompt:'用英语拼出这句话', zh:'我想要一杯牛奶。', ans:['I','want','some','milk'], bank:['I','want','some','milk','cake','eat','tea'] },
-        { type:'listen', prompt:'听音频，选出你听到的句子！', audio:'This cake is sweet', opts:['This cake is sweet','This apple is red','I like ice cream','Drink some water'], ans:'This cake is sweet' },
-        { type:'match', prompt:'点击配对中英文！', pairs:[['苹果','apple'],['蛋糕','cake'],['牛奶','milk'],['西瓜','watermelon']] }
-      ]},
-      { id:'u1_l4', icon:'🏆', name:'单元王者挑战', qs:[
-        { type:'word_bank', prompt:'翻译成英语', zh:'我的小猫喜欢吃鱼。', ans:['My','cat','likes','fish'], bank:['My','cat','likes','fish','dog','milk','blue'] },
-        { type:'listen', prompt:'听音选词', audio:'Thank you very much', opts:['非常感谢','早上好','再见','没关系'], ans:'非常感谢' },
-        { type:'match', prompt:'终极连连看！', pairs:[['朋友','friend'],['老师','teacher'],['学校','school'],['书本','book']] },
-        { type:'speak', prompt:'大声读出通关咒语！', text:'English is fun and easy!', zh:'英语既有趣又简单！' }
-      ]}
-    ]
-  },
-  {
-    id:'u2', title:'第 2 单元 · 校园与科学探索', sub:'聊聊教室、颜色、天气与太空梦想', color:'#ce82ff', shadow:'#a560e8',
-    lessons:[
-      { id:'u2_l1', icon:'🏫', name:'我的快乐校园', qs:[
-        { type:'img_pick', prompt:'哪一个是“书包” (schoolbag)？', target:'schoolbag', opts:[{em:'🎒',wd:'schoolbag'},{em:'✏️',wd:'pencil'},{em:'📚',wd:'books'},{em:'🏫',wd:'school'}] },
-        { type:'word_bank', prompt:'用英语拼出这句话', zh:'我每天去上学。', ans:['I','go','to','school'], bank:['I','go','to','school','home','play','book'] },
-        { type:'match', prompt:'配对校园词汇！', pairs:[['铅笔','pencil'],['教室','classroom'],['同学','classmate'],['音乐','music']] },
-        { type:'speak', prompt:'大声跟读！', text:'I love my classroom.', zh:'我爱我的教室。' }
-      ]},
-      { id:'u2_l2', icon:'🌈', name:'彩虹与天气', qs:[
-        { type:'img_pick', prompt:'哪一个是“彩虹” (rainbow)？', target:'rainbow', opts:[{em:'🌈',wd:'rainbow'},{em:'☀️',wd:'sunny'},{em:'🌧️',wd:'rainy'},{em:'❄️',wd:'snowy'}] },
-        { type:'listen', prompt:'听天气预报选正确中文！', audio:'It is sunny today', opts:['今天天气晴朗','今天正在下雨','今天在下雪','今天风很大'], ans:'今天天气晴朗' },
-        { type:'word_bank', prompt:'拼出英语句子', zh:'天空是蓝色的。', ans:['The','sky','is','blue'], bank:['The','sky','is','blue','red','sun','cloud'] },
-        { type:'match', prompt:'天气连连看！', pairs:[['晴朗的','sunny'],['下雨的','rainy'],['下雪的','snowy'],['有风的','windy']] }
-      ]},
-      { id:'u2_l3', icon:'🚀', name:'太空小宇航员', qs:[
-        { type:'img_pick', prompt:'哪一个是“火箭” (rocket)？', target:'rocket', opts:[{em:'🚀',wd:'rocket'},{em:'🌙',wd:'moon'},{em:'⭐',wd:'star'},{em:'🌍',wd:'earth'}] },
-        { type:'word_bank', prompt:'拼出太空梦想', zh:'我想飞向月球。', ans:['I','want','to','fly','to','the','moon'], bank:['I','want','to','fly','to','the','moon','sun','car'] },
-        { type:'speak', prompt:'大声朗读！', text:'Look at the bright stars!', zh:'看那些闪亮的星星！' }
-      ]},
-      { id:'u2_l4', icon:'👑', name:'钻石段位晋级赛', qs:[
-        { type:'listen', prompt:'听音辨句', audio:'We are good friends', opts:['我们是好朋友','我们爱科学','这是我的书','祝你好运'], ans:'我们是好朋友' },
-        { type:'word_bank', prompt:'翻译成英语', zh:'科学非常有趣！', ans:['Science','is','very','interesting'], bank:['Science','is','very','interesting','math','fun','easy'] },
-        { type:'match', prompt:'王者词汇配对！', pairs:[['太空','space'],['地球','earth'],['梦想','dream'],['未来','future']] }
-      ]}
-    ]
-  },
-  {
-    id:'u3', title:'第 3 单元 · 温馨家庭与快乐周末', sub:'介绍爸爸妈妈、房间物品与周末活动', color:'#ff9600', shadow:'#e07b00',
-    lessons:[
-      { id:'u3_l1', icon:'👨‍👩‍👧', name:'相亲相爱一家人', qs:[
-        { type:'img_pick', prompt:'哪一个是“爸爸” (father)？', target:'father', opts:[{em:'👨',wd:'father'},{em:'👩',wd:'mother'},{em:'👧',wd:'sister'},{em:'👦',wd:'brother'}] },
-        { type:'word_bank', prompt:'用英语拼出这句话', zh:'我非常爱我的妈妈。', ans:['I','love','my','mother','very','much'], bank:['I','love','my','mother','very','much','father','is'] },
-        { type:'match', prompt:'家庭成员连连看！', pairs:[['爸爸','father'],['妈妈','mother'],['爷爷','grandpa'],['奶奶','grandma']] }
-      ]},
-      { id:'u3_l2', icon:'⚽', name:'周末运动公园', qs:[
-        { type:'img_pick', prompt:'哪一个是“踢足球” (football)？', target:'football', opts:[{em:'⚽',wd:'football'},{em:'🏀',wd:'basketball'},{em:'🚲',wd:'bike'},{em:'🏊',wd:'swim'}] },
-        { type:'listen', prompt:'听音选正确句子！', audio:'Let us play football', opts:['我们去踢足球吧','我们去游泳吧','我喜欢画画','今天很开心'], ans:'我们去踢足球吧' },
-        { type:'speak', prompt:'大声跟读！', text:'I like riding my bike.', zh:'我喜欢骑自行车。' }
-      ]},
-      { id:'u3_l3', icon:'🛏️', name:'整理我的小卧室', qs:[
-        { type:'word_bank', prompt:'拼出英语句子', zh:'我的房间很干净。', ans:['My','room','is','very','clean'], bank:['My','room','is','very','clean','big','bed'] },
-        { type:'match', prompt:'房间物品配对！', pairs:[['床','bed'],['书桌','desk'],['台灯','lamp'],['窗户','window']] }
-      ]},
-      { id:'u3_l4', icon:'🎁', name:'家庭宝箱挑战', qs:[
-        { type:'listen', prompt:'听音选意', audio:'Happy weekend my friend', opts:['朋友周末愉快','早上好老师','祝你生日快乐','晚安宝贝'], ans:'朋友周末愉快' },
-        { type:'word_bank', prompt:'翻译成英语', zh:'我们星期天去公园。', ans:['We','go','to','the','park','on','Sunday'], bank:['We','go','to','the','park','on','Sunday','Monday'] }
-      ]}
-    ]
-  },
-  {
-    id:'u4', title:'第 4 单元 · 环球旅行与节日故事', sub:'乘坐飞机高铁环游世界，畅聊中西节日', color:'#1cb0f6', shadow:'#1899d6',
-    lessons:[
-      { id:'u4_l1', icon:'✈️', name:'出发去旅行', qs:[
-        { type:'img_pick', prompt:'哪一个是“飞机” (plane)？', target:'plane', opts:[{em:'✈️',wd:'plane'},{em:'🚄',wd:'train'},{em:'🚢',wd:'ship'},{em:'🚗',wd:'car'}] },
-        { type:'word_bank', prompt:'翻译成英语', zh:'我坐高铁去北京。', ans:['I','go','to','Beijing','by','train'], bank:['I','go','to','Beijing','by','train','bus','fly'] },
-        { type:'match', prompt:'交通工具连连看！', pairs:[['飞机','plane'],['高铁','train'],['轮船','ship'],['地铁','subway']] }
-      ]},
-      { id:'u4_l2', icon:'🏮', name:'欢度春节与圣诞', qs:[
-        { type:'listen', prompt:'听节日祝福！', audio:'Happy New Year to you', opts:['祝你新年快乐','祝你圣诞快乐','生日快乐','教师节快乐'], ans:'祝你新年快乐' },
-        { type:'speak', prompt:'大声送出节日祝福！', text:'Happy Chinese New Year!', zh:'春节快乐！' }
-      ]},
-      { id:'u4_l3', icon:'🗺️', name:'世界名胜打卡', qs:[
-        { type:'word_bank', prompt:'翻译成英语', zh:'长城非常壮观。', ans:['The','Great','Wall','is','amazing'], bank:['The','Great','Wall','is','amazing','small','red'] },
-        { type:'match', prompt:'旅行词汇配对！', pairs:[['地图','map'],['相机','camera'],['护照','passport'],['海洋','ocean']] }
-      ]},
-      { id:'u4_l4', icon:'👑', name:'英语岛终极总决赛', qs:[
-        { type:'word_bank', prompt:'终极挑战翻译', zh:'我爱学习英语和科学！', ans:['I','love','learning','English','and','science'], bank:['I','love','learning','English','and','science','play','cat'] },
-        { type:'speak', prompt:'大声读出王者宣言！', text:'I am a super English star!', zh:'我是超级英语之星！' }
-      ]}
-    ]
-  }
-];
-
+// 按当前年级动态生成 4 单元 × 4 课 = 16 节完整免 API 课程（64 课全覆盖 192 新课标词！）
+function duoBuildUnitsForGrade(gradeKey) {
+  const cur = (window.DUO_CURRICULUM && window.DUO_CURRICULUM[gradeKey]) || (window.DUO_CURRICULUM && window.DUO_CURRICULUM.g12);
+  if (!cur) return [];
+  const allW = cur.units.flatMap(u => u.words);
+  const pickOthers = (wd, n) => allW.filter(x => x[0] !== wd).sort(() => Math.random() - 0.5).slice(0, n);
+  return cur.units.map((u) => {
+    const lessons = [];
+    for (let li = 0; li < 4; li++) {
+      const slice = u.words.slice(li * 3, li * 3 + 3);
+      const w0 = slice[0], w1 = slice[1], w2 = slice[2];
+      const opts0 = [w0, ...pickOthers(w0[0], 3)].sort(() => Math.random() - 0.5).map(x => ({ em: x[2], wd: x[0] }));
+      const lOpts = [w1[0], ...pickOthers(w1[0], 3).map(x => x[0])].sort(() => Math.random() - 0.5);
+      const sentWords = w2[3].replace(/[.!?]/g, '').split(/\s+/).filter(Boolean);
+      const bank = [...sentWords, ...pickOthers(w2[0], 2).map(x => x[0])];
+      const matchPairs = slice.map(x => [x[1], x[0]]).concat([[pickOthers(w0[0], 1)[0][1], pickOthers(w0[0], 1)[0][0]]]);
+      lessons.push({
+        id: `${u.id}_l${li + 1}`,
+        icon: li === 3 ? '🏆' : w0[2],
+        name: li === 3 ? '单元王者测验' : `${w0[1]} · ${w1[1]}`,
+        qs: [
+          { type:'img_pick', prompt:`哪一个是“${w0[1]}” (${w0[0]})？`, target:w0[0], opts:opts0 },
+          { type:'listen', prompt:'听地道发音，选出你听到的单词！', audio:w1[0], opts:lOpts, ans:w1[0] },
+          { type:'word_bank', prompt:'用英语积木拼出这句话', zh:`例句提示：${w2[1]} (${w2[0]})`, ans:sentWords, bank:bank },
+          { type:'match', prompt:'点击配对中英文！', pairs:matchPairs.slice(0, 4) },
+          { type:'speak', prompt:'大声跟读这句英语！', text:w2[3], zh:`重点词：${w2[0]} (${w2[1]})` }
+        ]
+      });
+    }
+    return { id: u.id, title: u.title, sub: u.sub, color: u.color, shadow: u.shadow, lessons };
+  });
+}
+function duoGetGradeWords() {
+  const g = duoState.grade || 'g12';
+  const cur = (window.DUO_CURRICULUM && window.DUO_CURRICULUM[g]) || (window.DUO_CURRICULUM && window.DUO_CURRICULUM.g12);
+  return cur ? cur.units.flatMap(u => u.words) : [];
+}
+let DUO_UNITS = [];
 const DUO_STORIES = [
   {
     title:'🧋 卡皮巴拉的奶茶店 (Capybara Tea Shop)',
@@ -470,7 +410,7 @@ const DUO_STORIES = [
   }
 ];
 
-let duoState = { xp: 40, todayXp: 0, streak: 3, gems: 120, hearts: 5, done: [], vocab: ['cat · 猫','panda · 大熊猫','rainbow · 彩虹','rocket · 火箭'], grade: 'g1', todayLessons: 0, cards: ['c_cat','c_panda'], chests: [], bestBlitz: 0, outfit: '🦉' };
+let duoState = { xp: 40, todayXp: 0, streak: 3, gems: 120, hearts: 5, done: [], mastered: [], vocab: ['cat · 猫','panda · 大熊猫','rainbow · 彩虹','rocket · 火箭'], grade: 'g12', todayLessons: 0, cards: ['c_cat','c_panda'], chests: [], bestBlitz: 0, outfit: '🦉' };
 
 const DUO_CARDS_POOL = [
   { id:'c_cat', em:'🐱', en:'Cat', zh:'奶油小猫', sent:'The cute cat loves milk!', r:'common' },
@@ -580,10 +520,54 @@ function duoRenderMap() {
 }
 
 function duoSetGrade(g, btn) {
+  if (!window.DUO_CURRICULUM || !window.DUO_CURRICULUM[g]) g = 'g12';
   duoState.grade = g; duoSave();
-  document.querySelectorAll('#duoGradeBar .duo-g-pill').forEach(x => x.classList.remove('active'));
-  if (btn) btn.classList.add('active');
+  DUO_UNITS = duoBuildUnitsForGrade(g);
+  document.querySelectorAll('#duoGradeBar .duo-g-pill').forEach(x => x.classList.toggle('active', x.dataset.g === g));
+  const sub = document.getElementById('duoGradeSub');
+  if (sub && window.DUO_CURRICULUM[g]) sub.textContent = `当前：${window.DUO_CURRICULUM[g].label}（48 个核心词 · 16 节闯关课 · 拼词与闪电词王已同步切换）`;
+  duoRenderMap(); duoRenderStats();
+  if (document.getElementById('duoVocabView').style.display === 'block') duoRenderVocab();
+  if (document.getElementById('duoSpellView').style.display === 'block') duoNextSpellWord();
   duoSfx('pop');
+}
+function duoRenderVocab() {
+  const words = duoGetGradeWords();
+  const mastered = duoState.mastered || [];
+  const mCnt = words.filter(w => mastered.includes(w[0])).length;
+  const mp = document.getElementById('duoMasterProg');
+  if (mp) mp.textContent = `本年级已掌握：${mCnt} / ${words.length} 词（点击卡片听读音，点右侧 ✓ 打卡记住！）`;
+  document.getElementById('duoVocabCnt').textContent = words.length;
+  document.getElementById('duoVocabList').innerHTML = words.map(w => {
+    const ok = mastered.includes(w[0]);
+    return `<div style="border:2px solid ${ok ? '#86efac' : '#e5e5e5'};background:${ok ? '#f0fdf4' : '#fff'};border-radius:16px;padding:10px 12px;display:flex;flex-direction:column;gap:4px">
+      <div class="d-flex justify-content-between align-items-center">
+        <span style="font-size:24px;cursor:pointer" onclick="duoSpeak('${w[0]}. ${w[3]}')">${w[2]}</span>
+        <button type="button" class="btn btn-xs ${ok ? 'btn-success' : 'btn-outline-secondary'} rounded-pill px-2 py-0 fw-bold" style="font-size:11px" onclick="duoToggleMastered('${w[0]}')">${ok ? '✓ 已掌握' : '记住了'}</button>
+      </div>
+      <div style="font-size:16px;font-weight:900;color:#1e293b;cursor:pointer" onclick="duoSpeak('${w[0]}')">🔊 ${w[0]}</div>
+      <div style="font-size:12px;color:#64748b;font-weight:700">${w[1]}</div>
+      <div style="font-size:11px;color:#4f46e5;cursor:pointer" onclick="duoSpeak('${w[3]}')">${w[3]}</div>
+    </div>`;
+  }).join('');
+}
+function duoToggleMastered(wd) {
+  if (!Array.isArray(duoState.mastered)) duoState.mastered = [];
+  const idx = duoState.mastered.indexOf(wd);
+  if (idx >= 0) duoState.mastered.splice(idx, 1);
+  else { duoState.mastered.push(wd); duoState.xp += 3; duoSfx('ok'); }
+  duoSave(); duoRenderStats(); duoRenderVocab();
+}
+function duoAutoReadVocab() {
+  const words = duoGetGradeWords().slice(0, 12);
+  if (!words.length || !window.speechSynthesis) return;
+  window.speechSynthesis.cancel();
+  if (window.ZXCreative) ZXCreative.toast('🔊 正在连读本年级前 12 个核心词，跟着一起大声读吧！');
+  words.forEach(w => {
+    const u = new SpeechSynthesisUtterance(w[0] + '. ' + w[3]);
+    u.lang = 'en-US'; u.rate = 0.9;
+    window.speechSynthesis.speak(u);
+  });
 }
 function duoSwitchTab(tab, btn) {
   document.querySelectorAll('.duo-left .duo-nav-item').forEach(x => x.classList.remove('active'));
@@ -597,11 +581,7 @@ function duoSwitchTab(tab, btn) {
   if (tab === 'roleplay') duoStartRoleplay('tea');
   if (tab === 'phonics') duoRenderPhonics();
   if (tab === 'spell') duoNextSpellWord();
-  if (tab === 'vocab') {
-    document.getElementById('duoVocabList').innerHTML = duoState.vocab.map(w =>
-      `<button type="button" class="duo-tile" onclick="duoSpeak('${w.split('·')[0].trim()}')">🔊 ${w}</button>`
-    ).join('');
-  }
+  if (tab === 'vocab') duoRenderVocab();
 }
 
 // ===== 🗣️ 自然拼读 26 字母魔法屋 (Duolingo ABC Phonics) =====
@@ -673,6 +653,15 @@ function duoRpPush(who, en, zh) {
     : `<div>👧 ${en}</div>`;
   box.appendChild(d); box.scrollTop = box.scrollHeight;
 }
+function duoLocalRoleplayReply(txt) {
+  const low = txt.toLowerCase();
+  if (/hello|hi|morning|name/.test(low)) return ['Nice to meet you! You speak great English! What is your favorite animal?', '很高兴认识你！你英语说得真棒！你最喜欢什么动物？'];
+  if (/tea|milk|juice|cake|apple|food|eat|drink|yummy|strawberry/.test(low)) return ['Yummy! Here is your order! Would you like a sweet cookie too?', '好美味呀！这是你的餐点！还想要一块甜甜的曲奇吗？'];
+  if (/cat|dog|panda|rabbit|animal|bird|lion|tiger/.test(low)) return ['So cute! Animals are our best friends! Can you tell me its color?', '太可爱啦！动物是我们最好的朋友！你能告诉我它的颜色吗？'];
+  if (/space|moon|star|rocket|earth|planet/.test(low)) return ['Whoa! Look at those bright stars! Let us fly our rocket higher!', '哇！快看那些闪亮的星星！我们把火箭飞得更高吧！'];
+  if (/thank|thanks/.test(low)) return ['You are very welcome! You are such a polite English star!', '不客气！你真是有礼貌的英语小明星！'];
+  return ['Awesome! I love talking with you in English! Tell me more!', '太棒啦！我超喜欢用英语和你聊天！再多跟我说说吧！'];
+}
 async function duoRpSend() {
   const inp = document.getElementById('duoRpInp');
   const txt = (inp && inp.value || '').trim(); if (!txt) return;
@@ -680,17 +669,18 @@ async function duoRpSend() {
   duoRpPush('me', txt, '');
   duoRpTurns++;
   duoSfx('ok');
-  let replyEn = 'Awesome English! You spoke so clearly! What else do you like?', replyZh = '英语说得太棒啦！你还喜欢什么呢？';
+  const [locEn, locZh] = duoLocalRoleplayReply(txt);
+  let replyEn = locEn, replyZh = locZh;
   try {
     const r = await fetch('/api/zhixu/creative/ai-assist', {
       method:'POST', headers:{'Content-Type':'application/json'},
       body: JSON.stringify({ mode:'coach', module:'Duolingo English Roleplay', prompt:`请扮演英语猫头鹰伙伴，用1句小学生能懂的简单英文回复孩子的这句话：「${txt}」，并在括号里附一句简短中文翻译。` })
     });
     const d = await r.json();
-    if (d && d.reply) { replyEn = d.reply; replyZh = ''; }
+    if (d && d.ok && d.ai && d.reply) { replyEn = d.reply; replyZh = ''; }
   } catch (_) {}
   duoRpPush('ai', replyEn, replyZh);
-  duoSpeak(replyEn.replace(/[\u4e00-\u9fa5（）()]/g, '').trim() || 'Great job!');
+  duoSpeak(replyEn.replace(/[\u4e00-\u9fa5（）()]/g, '').trim() || locEn);
   if (duoRpTurns === 3) {
     duoState.xp += 25; duoState.todayXp += 25; duoState.gems += 15; duoSave(); duoRenderStats();
     if (window.ZXCreative) ZXCreative.reward('duolingo_roleplay', 6, '💬 完成 AI 情景英语对话 3 轮！+25 XP');
@@ -717,7 +707,9 @@ const DUO_SPELL_LIST = [
 ];
 let spCur = null, spTyped = [], spDoneCnt = 0;
 function duoNextSpellWord() {
-  spCur = DUO_SPELL_LIST[Math.floor(Math.random() * DUO_SPELL_LIST.length)];
+  const gWords = duoGetGradeWords().filter(w => /^[a-zA-Z]{3,9}$/.test(w[0]));
+  const pool = gWords.length ? gWords.map(w => ({ em: w[2], word: w[0].toUpperCase(), zh: w[1] })) : DUO_SPELL_LIST;
+  spCur = pool[Math.floor(Math.random() * pool.length)];
   spTyped = [];
   const letters = spCur.word.split('').sort(() => Math.random() - 0.5);
   spCur._letters = letters;
@@ -769,17 +761,15 @@ function duoPrintCert() {
 }
 async function duoExplainWrong(rightAns) {
   const msg = document.getElementById('duoFootMsg');
-  if (msg) msg.innerHTML = `<div style="color:#4f46e5">🤖 AI 小多正在分析这道题的巧记口诀…</div>`;
-  try {
-    const r = await fetch('/api/zhixu/creative/ai-assist', {
-      method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({ mode:'coach', module:'Duolingo English', prompt:`小朋友做英语题答错了，正确答案是「${rightAns}」。请用1句超可爱的中文给小学生讲清楚怎么记住这个正确答案（45字内）。` })
-    });
-    const d = await r.json();
-    const ans = (d && d.reply) || `💡 记住「${rightAns}」的读音和意思，大声读两遍马上就记牢啦！`;
-    if (msg) msg.innerHTML = `<div style="color:#4f46e5">${ans}</div>`;
-    if (window.ZXCreative) ZXCreative.speak(ans);
-  } catch (_) {}
+  const s = String(rightAns || '');
+  // 100% 免 API 即时自然拼读/语法巧记点拨
+  let localTip = '';
+  if (s.includes(' ')) localTip = `💡 句型巧记：「${s}」注意英语主语在前、动词在后，大声跟读两遍就记牢啦！`;
+  else if (s.length >= 6) localTip = `💡 拆音节巧记：「${s.slice(0, Math.ceil(s.length/2))}-${s.slice(Math.ceil(s.length/2))}」，把长单词拆成两段读，一秒记住拼写！`;
+  else localTip = `💡 自然拼读巧记：记住「${s}」首字母 ${s[0].toUpperCase()} 的发音，听两遍马上印在脑海里！`;
+  if (msg) msg.innerHTML = `<div style="color:#4f46e5">${localTip}</div>`;
+  duoSpeak(s);
+  if (window.ZXCreative) ZXCreative.speak(localTip.replace('💡 ', ''));
 }
 function duoPetOwl() {
   const cheers = ['Awesome! Let us learn English!', 'You are a superstar!', 'I believe in you!', 'Keep going, little genius!'];
@@ -856,7 +846,9 @@ function duoStartBlitz() {
   }, 1000);
 }
 function duoRenderBlitzBatch() {
-  bzPairs = [...DUO_BLITZ_POOL].sort(() => Math.random() - 0.5).slice(0, 5);
+  const gWords = duoGetGradeWords();
+  const src = gWords.length ? gWords.map(w => [w[1], w[0]]) : DUO_BLITZ_POOL;
+  bzPairs = [...src].sort(() => Math.random() - 0.5).slice(0, 5);
   const left = bzPairs.map((p, i) => ({ txt: p[0], k: i })).sort(() => Math.random() - 0.5);
   const right = bzPairs.map((p, i) => ({ txt: p[1], k: i })).sort(() => Math.random() - 0.5);
   document.getElementById('duoBlitzArena').innerHTML = `
@@ -1202,6 +1194,9 @@ if (location.search.indexOf('pc_mode=1') !== -1) {
   const bp = document.getElementById('duoBackPortal');
   if (bp) bp.style.display = 'none';
 }
+if (!['kg','g12','g34','g56'].includes(duoState.grade)) duoState.grade = 'g12';
+DUO_UNITS = duoBuildUnitsForGrade(duoState.grade);
+document.querySelectorAll('#duoGradeBar .duo-g-pill').forEach(x => x.classList.toggle('active', x.dataset.g === duoState.grade));
 duoRenderStats();
 duoRenderMap();
 </script>

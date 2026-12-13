@@ -459,23 +459,36 @@ window.ZXCreative = (function () {
     document.body.appendChild(pn);
   }
 
+  function localSmartReply(q, modName) {
+    var s = String(q || '');
+    if (/配色|颜色|好看|搭配/.test(s)) return '🎨 配色秘诀：主色占 70%（如奶油白或浅粉），点缀色占 30%（如暖金黄或晴空蓝），再用深色勾出眼睛和轮廓，作品瞬间高级！';
+    if (/立体|拼豆|怎么拼/.test(s)) return '🧩 拼豆技巧：先开启「🎯 编号填色」或「🪞 对称画笔」拼出外轮廓，再填内部颜色，最后点「🔥 蒸汽熨斗」立刻变 3D 挂件！';
+    if (/蓝|天空/.test(s)) return '🌤️ 阳光里的蓝光波长短，最容易被空气分子向四面八方散射开，所以我们抬头看到的天空是蔚蓝色的哦！';
+    if (/彩虹|七种/.test(s)) return '🌈 雨后空气中的小水滴就像无数微型三棱镜，把太阳白光折射色散成红、橙、黄、绿、蓝、靛、紫七种颜色！';
+    if (/火箭|太空/.test(s)) return '🚀 火箭利用牛顿第三定律（反作用力）：向下高速喷出炽热燃气，就能产生巨大向上的推力冲出地球引力！';
+    if (/口算|找零|利润|营业额/.test(s)) return '🧮 巧算秘诀：找零用「凑十法/拆十法」，比如 50-18，先算 50-10=40，再算 40-8=32！净利润 = 总营收 − 原料成本哦！';
+    if (/节奏|鼓点|古筝|电音/.test(s)) return '🎵 编曲公式：先给 1 号萌宠戴「🥁 动感底鼓」，2 号戴「🎸 弹跳贝斯」打好地基，再叠 2 个旋律帽子就超燃！';
+    if (/故事|开头|转折|结尾/.test(s)) return '📖 魔法故事公式：主角遇到一个小难题 → 神奇伙伴带来意想不到的道具 → 勇敢合作化解危机并收获成长！';
+    return '✨ 小豆觉得「' + s + '」超有想法！大胆动手试试看，完成后点保存自动收藏进你的「🏛 创意博物馆」还能给 AI 萌宠加经验哦！';
+  }
   function askAi(q, modName) {
     q = String(q || '').trim();
     if (!q) return;
     var inp = document.getElementById('zxAiInp');
     if (inp) inp.value = '';
     var box = document.getElementById('zxAiReply');
-    if (box) box.textContent = '✨ 小豆正在开动 AI 小脑瓜思考中…';
+    var fallback = localSmartReply(q, modName);
+    if (box) box.textContent = fallback;
     sfx('pop');
     fetch('/api/zhixu/creative/ai-assist', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ mode: (modName || '').indexOf('科学') !== -1 ? 'science' : 'coach', module: modName || '创意工坊', prompt: q })
     }).then(function (r) { return r.json(); }).then(function (d) {
-      var ans = (d && d.reply) || '✨ 这个想法超赞，大胆去试试吧！';
+      var ans = (d && d.ok && d.ai && d.reply) ? d.reply : fallback;
       if (box) box.textContent = ans;
       speak(ans);
     }).catch(function () {
-      if (box) box.textContent = '✨ 小豆觉得这个创意太棒了！大胆动手试试看，一定能做出独一无二的作品！';
+      speak(fallback);
     });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountCreativeSwitcher);
