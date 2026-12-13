@@ -1481,13 +1481,36 @@ async function runDirectFallbackUpdate(reason) {
     let manifest = null;
     for (let attempt = 1; attempt <= 3; attempt++) {
       try {
-        const resp = await fetch(`${baseUrl}/api/client/release-manifest?platform=windows&_t=${Date.now()}`, { cache: 'no-store' });
+        const resp = await fetch(`${baseUrl}/api/client/release-manifest?platform=windows&_t=${Date.now()}`, { cache: 'no-store', signal: AbortSignal.timeout(8000) });
         if (resp.ok) { manifest = await resp.json(); break; }
       } catch (_) {}
-      await new Promise(r => setTimeout(r, attempt * 1500));
+      await new Promise(r => setTimeout(r, attempt * 1200));
+    }
+    // 兜底：若 manifest 接口临时波动，自动解析 latest.yml 获取最新版本号与安装包路径
+    if (!manifest || !manifest.ok || !manifest.version) {
+      try {
+        const ymlResp = await fetch(`${baseUrl}/downloads/desktop/win/latest.yml?_t=${Date.now()}`, { cache: 'no-store', signal: AbortSignal.timeout(8000) });
+        if (ymlResp.ok) {
+          const ymlText = await ymlResp.text();
+          const mVer = ymlText.match(/^version:\s*([^\s\r\n]+)/m);
+          const mPath = ymlText.match(/^path:\s*([^\s\r\n]+)/m);
+          if (mVer && mVer[1]) {
+            const v = mVer[1].trim().replace(/^v/i, '');
+            const fname = (mPath && mPath[1]) ? mPath[1].trim() : `ZhixuAI-Setup-${v}-x64.exe`;
+            const ghRaw = `https://github.com/kevinkuang17-hub/zhixu-ai/releases/download/v${v}/${fname}`;
+            manifest = {
+              ok: true, version: v, changelog: [],
+              target: {
+                download_url: `${baseUrl}/downloads/windows`,
+                mirrors: [`https://ghfast.top/${ghRaw}`, `https://gh-proxy.com/${ghRaw}`, `https://ghproxy.net/${ghRaw}`, `${baseUrl}/downloads/windows`]
+              }
+            };
+          }
+        }
+      } catch (_) {}
     }
     if (!manifest || !manifest.ok || !manifest.version) {
-      throw new Error('无法拉取官方更新清单');
+      throw new Error('无法拉取官方更新清单，请检查网络连接');
     }
     const targetVer = String(manifest.version);
     if (compareSemverStr(targetVer, PRODUCT_VERSION) <= 0) {
@@ -1590,21 +1613,34 @@ async function runDirectFallbackUpdate(reason) {
     }
 
     if (!parallelOk) {
-      const dlResp = await fetch(dlUrl, { redirect: 'follow' });
-      if (!dlResp.ok || !dlResp.body) throw new Error(`安装包下载失败 (HTTP ${dlResp.status})`);
-      const total = Number(dlResp.headers.get('content-length') || 0);
-      const ws = fs.createWriteStream(outFile);
-      const reader = dlResp.body.getReader();
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        if (value) {
-          ws.write(Buffer.from(value));
-          received += value.byteLength;
-          reportProg(total);
+      const fallbackUrls = Array.from(new Set([dlUrl, ...mirrorList, originUrl]));
+      let singleOk = false;
+      let lastErr = null;
+      for (const tryUrl of fallbackUrls) {
+        try {
+          received = 0;
+          const dlResp = await fetch(tryUrl, { redirect: 'follow', signal: AbortSignal.timeout(180000) });
+          if (!dlResp.ok || !dlResp.body) throw new Error(`HTTP ${dlResp.status}`);
+          const total = Number(dlResp.headers.get('content-length') || 0);
+          const ws = fs.createWriteStream(outFile);
+          const reader = dlResp.body.getReader();
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            if (value) {
+              ws.write(Buffer.from(value));
+              received += value.byteLength;
+              reportProg(total);
+            }
+          }
+          await new Promise((resolve, reject) => { ws.on('finish', resolve); ws.on('error', reject); ws.end(); });
+          const stCheck = fs.statSync(outFile);
+          if (stCheck && stCheck.size >= 5 * 1024 * 1024) { singleOk = true; break; }
+        } catch (errTry) {
+          lastErr = errTry;
         }
       }
-      await new Promise((resolve, reject) => { ws.on('finish', resolve); ws.on('error', reject); ws.end(); });
+      if (!singleOk) throw new Error(`所有镜像与源站下载均失败 (${lastErr ? lastErr.message : 'network'})`);
     }
     const stat = fs.statSync(outFile);
     if (!stat || stat.size < 5 * 1024 * 1024) throw new Error('安装包不完整，将在稍后自动重试');

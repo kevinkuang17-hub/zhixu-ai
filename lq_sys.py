@@ -7732,6 +7732,7 @@ def _github_release_mirrors(ver, fname):
     return [
         f'https://ghfast.top/{gh_raw}',
         f'https://gh-proxy.com/{gh_raw}',
+        f'https://ghproxy.net/{gh_raw}',
         gh_raw,
     ]
 
@@ -7986,7 +7987,7 @@ def api_client_release_manifest():
             'version': str(win.get('version') or ver),
             'updated_at': str(win.get('updated_at') or updated_at),
             'download_url': origin + '/downloads/windows',
-            'mirrors': _github_release_mirrors(ver, win_pub.get('file') or '') + [origin + '/downloads/windows'],
+            'mirrors': _github_release_mirrors(str(win.get('version') or ver), win.get('file') or '') + [origin + '/downloads/windows'],
             'auto_update_feed': origin + '/downloads/desktop/win/',
             'file': win.get('file') or '',
             'size': int(win.get('size') or 0),
@@ -8049,7 +8050,7 @@ def api_client_release_manifest():
     if not changelog_items:
         # 优先读取构建/发布时自动生成的实际版本更新日志 static/release_notes.json
         try:
-            rn_path = os.path.join(BASE_DIR, 'static', 'release_notes.json')
+            rn_path = os.path.join(A.BASE_DIR, 'static', 'release_notes.json')
             if os.path.isfile(rn_path):
                 with open(rn_path, 'r', encoding='utf-8') as _rnf:
                     rn_data = json.load(_rnf)
@@ -8063,7 +8064,7 @@ def api_client_release_manifest():
         # 兜底：动态读取最新 git 提交记录，确保每次升级展示真实变更
         try:
             import subprocess as _sp
-            out = _sp.check_output(['git', 'log', '-n', '6', '--pretty=format:%s'], cwd=BASE_DIR, timeout=2, stderr=_sp.DEVNULL).decode('utf-8', 'ignore')
+            out = _sp.check_output(['git', 'log', '-n', '6', '--pretty=format:%s'], cwd=A.BASE_DIR, timeout=2, stderr=_sp.DEVNULL).decode('utf-8', 'ignore')
             changelog_items = [ln.strip() for ln in out.splitlines() if ln.strip()]
         except Exception:
             pass
