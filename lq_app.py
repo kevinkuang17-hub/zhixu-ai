@@ -4646,6 +4646,18 @@ def lq_device(did):
             else:
                 abort(400)
             _lq_save_cfg(dev, cfg)
+            # 同步写入 remote_control 状态，确保「学习总览→设备页」与「电脑远程管控台」双向实时联动
+            _rc_sync = _get_device_remote_control(dev)
+            if q == 'lock':
+                _rc_sync['computer_enabled'] = False
+                _rc_sync['lock_message'] = '家长已锁住这台电脑（答题也解不开），请在家长端点击「立即开放」或「恢复正常」解除。'
+            elif q == 'force':
+                _rc_sync['computer_enabled'] = True
+                _rc_sync['study_lock_seq'] = int(_rc_sync.get('study_lock_seq') or 0) + 1
+            elif q in ('open_now', 'open', 'unpause', 'pause'):
+                _rc_sync['computer_enabled'] = True
+                _rc_sync['unlock_now_seq'] = int(_rc_sync.get('unlock_now_seq') or 0) + 1
+            _set_device_remote_control(dev, _rc_sync)
             db.session.commit()
             audit('update', 'lockquiz', target='device:%s' % dev.id, detail='远程操作：' + _msg)
             flash(_msg + ('。电脑在线，几秒内生效（电脑端 2.80 起；旧版本约半分钟）。' if _lq_online(dev) else '。电脑现在离线，下次开机联网后生效。'), 'success')
@@ -21430,11 +21442,22 @@ def lq_api_remote_control():
     dev.last_seen = get_local_now()
     db.session.commit()
     rc = _get_device_remote_control(dev)
+    dev_cfg = _lq_load_cfg(dev)
+    hard_lock_at = float(dev_cfg.get('hard_lock_at') or 0)
+    force_lock_at = float(dev_cfg.get('force_lock_at') or 0)
+    open_now_at = float(dev_cfg.get('open_now_at') or 0)
+    face_skip_until = float(dev_cfg.get('face_skip_until') or 0)
+    hard_lock_active = hard_lock_at > 0 and hard_lock_at >= open_now_at
     return jsonify({
         'ok': True,
         'device_id': dev.id,
         'device_name': dev.name or f'设备#{dev.id}',
-        'computer_enabled': rc['computer_enabled'],
+        'computer_enabled': bool(rc['computer_enabled']) and not hard_lock_active,
+        'hard_lock_active': hard_lock_active,
+        'hard_lock_at': hard_lock_at,
+        'force_lock_at': force_lock_at,
+        'open_now_at': open_now_at,
+        'face_skip_active': bool(time.time() < face_skip_until),
         'xiaodou_enabled': rc['xiaodou_enabled'],
         'xiaodou_homework_only': rc['xiaodou_homework_only'],
         'allow_learning': rc['allow_learning'],
@@ -21444,7 +21467,7 @@ def lq_api_remote_control():
         'video_guard_enabled': rc['video_guard_enabled'],
         'video_guard_keywords': rc['video_guard_keywords'],
         'eye_care_enabled': rc['eye_care_enabled'],
-        'lock_message': rc['lock_message'],
+        'lock_message': rc['lock_message'] if rc.get('lock_message') else ('家长已锁住这台电脑（答题也解不开），点「立即开放」或「恢复正常」解除。' if hard_lock_active else ''),
         'study_lock_seq': int(rc.get('study_lock_seq') or 0),
         'unlock_now_seq': int(rc.get('unlock_now_seq') or 0),
     })

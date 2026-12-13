@@ -130,8 +130,25 @@ function lockStatePath() {
   return path.join(app.getPath('userData'), 'lock_state.json');
 }
 
+function setWindowsTaskbarHidden(hidden) {
+  if (process.platform !== 'win32') return;
+  try {
+    const swCmd = hidden ? 0 : 5; // SW_HIDE = 0, SW_SHOW = 5
+    const ps = [
+      'Add-Type -TypeDefinition \'using System; using System.Runtime.InteropServices; public class ZxTb { [DllImport("user32.dll")] public static extern IntPtr FindWindow(string c, string n); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd); }\';',
+      `$h1=[ZxTb]::FindWindow('Shell_TrayWnd',$null); if($h1 -ne [IntPtr]::Zero){[ZxTb]::ShowWindow($h1,${swCmd})|Out-Null};`,
+      `$h2=[ZxTb]::FindWindow('Shell_SecondaryTrayWnd',$null); if($h2 -ne [IntPtr]::Zero){[ZxTb]::ShowWindow($h2,${swCmd})|Out-Null};`
+    ].join(' ');
+    const child = spawn('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', ps], {
+      detached: true, stdio: 'ignore', windowsHide: true
+    });
+    child.unref();
+  } catch (_) {}
+}
+
 function setLockGuardianState(active) {
   lockActive = !!active;
+  setWindowsTaskbarHidden(lockActive);
   const fp = lockStatePath();
   try {
     if (lockActive) {
@@ -1274,14 +1291,17 @@ function closeLockScreenSafely() {
   if (lockServer) { try { lockServer.close(); } catch (_) {} lockServer = null; }
 }
 
-function createLockScreenWindow(triggerReason = '') {
+function createLockScreenWindow(triggerReason = '', opts = {}) {
   if (lockWin && !lockWin.isDestroyed()) { lockWin.focus(); return; }
   const cfg = readConfig();
   const lockCfg = cfg.lockQuiz || {};
   const hasCustomPin = Boolean(lockCfg.pinHash);
   const baseUrl = validBaseUrl(cfg.serverUrl) ? cfg.serverUrl.replace(/\/$/, '') : DEFAULT_URL;
-  const checkinUrl = validBaseUrl(lockCfg.checkinUrl) ? lockCfg.checkinUrl : (baseUrl + '/desktop');
-  const requireFace = lockCfg.requireFace !== false;
+  const defaultStudyUrl = lockCfg.deviceKey
+    ? (baseUrl + '/desktop/bound?device_token=' + encodeURIComponent(lockCfg.deviceKey))
+    : (baseUrl + '/lockquiz');
+  const checkinUrl = validBaseUrl(lockCfg.checkinUrl) ? lockCfg.checkinUrl : defaultStudyUrl;
+  const requireFace = (typeof opts.requireFace === 'boolean') ? opts.requireFace : (lockCfg.requireFace !== false);
   const reasonSafe = String(triggerReason || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>知序 AI · 学习打卡锁屏</title>
 <style>
@@ -1549,9 +1569,10 @@ button{padding:10px 18px;border-radius:10px;border:none;background:#3b82f6;color
 window.__rpinErr=()=>{document.getElementById('err').textContent='PIN 码不正确（未设置时默认 123456）';};
 document.getElementById('btn').onclick=()=>{location.hash='#__zx_rlock=pin?v='+encodeURIComponent(document.getElementById('pin').value)+'&_t='+Date.now();};
 </script></body></html>`;
+  setWindowsTaskbarHidden(true);
   remoteLockWin = new BrowserWindow({
     fullscreen: true, kiosk: true, alwaysOnTop: true, frame: false, closable: false,
-    minimizable: false, maximizable: false, skipTaskbar: false,
+    minimizable: false, maximizable: false, skipTaskbar: true,
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
   remoteLockWin.setAlwaysOnTop(true, 'screen-saver');
@@ -1560,6 +1581,7 @@ document.getElementById('btn').onclick=()=>{location.hash='#__zx_rlock=pin?v='+e
     const lockCfg = (readConfig().lockQuiz) || {};
     const expected = lockCfg.pinHash || hashPin('123456');
     if (hashPin(pin) === expected || (!lockCfg.pinHash && pin === '1234')) {
+      setWindowsTaskbarHidden(false);
       if (remoteLockWin && !remoteLockWin.isDestroyed()) remoteLockWin.destroy();
       remoteLockWin = null;
     } else if (remoteLockWin && !remoteLockWin.isDestroyed()) {
@@ -1654,6 +1676,8 @@ function startVideoActivityWatcher() {
 
 let lastStudyLockSeq = -1;
 let lastUnlockNowSeq = -1;
+let lastForceLockAt = -1;
+let lastOpenNowAt = -1;
 function startRemoteControlPoller() {
   if (remoteControlTimer) { clearInterval(remoteControlTimer); remoteControlTimer = null; }
   const poll = async () => {
@@ -1677,21 +1701,44 @@ function startRemoteControlPoller() {
       }
       const sSeq = Number(data.study_lock_seq || 0);
       const uSeq = Number(data.unlock_now_seq || 0);
-      if (lastStudyLockSeq < 0) lastStudyLockSeq = sSeq;
-      else if (sSeq > lastStudyLockSeq) {
-        lastStudyLockSeq = sSeq;
-        createLockScreenWindow('家长已远程下发专注学习锁屏指令');
+      const fAt = Number(data.force_lock_at || 0);
+      const oAt = Number(data.open_now_at || 0);
+      const faceSkip = Boolean(data.face_skip_active);
+      // 1. 家长「立即锁定」或「停用整台电脑」：最高优先级，隐藏任务栏 + 全屏硬锁（答题也解不开）
+      if (data.hard_lock_active === true || data.computer_enabled === false) {
+        createRemoteDisabledWindow(data.lock_message);
+        return;
+      } else if (remoteLockWin && !remoteLockWin.isDestroyed()) {
+        setWindowsTaskbarHidden(false);
+        remoteLockWin.destroy();
+        remoteLockWin = null;
+      }
+      // 2. 家长「立即开放」/「恢复正常」：立刻关闭锁屏并恢复任务栏
+      if (lastOpenNowAt < 0) lastOpenNowAt = oAt;
+      else if (oAt > lastOpenNowAt) {
+        lastOpenNowAt = oAt;
+        closeLockScreenSafely();
       }
       if (lastUnlockNowSeq < 0) lastUnlockNowSeq = uSeq;
       else if (uSeq > lastUnlockNowSeq) {
         lastUnlockNowSeq = uSeq;
         closeLockScreenSafely();
       }
-      if (data.computer_enabled === false) {
-        createRemoteDisabledWindow(data.lock_message);
-      } else if (remoteLockWin && !remoteLockWin.isDestroyed()) {
-        remoteLockWin.destroy();
-        remoteLockWin = null;
+      // 3. 家长「现在来一轮题」或「一键远程锁屏学习」：隐藏任务栏 + 全屏摄像头人脸识别 + 答题打卡锁屏
+      const nowSec = Date.now() / 1000;
+      if (lastForceLockAt < 0) {
+        lastForceLockAt = fAt;
+        if (fAt > 0 && fAt > oAt && (nowSec - fAt) < 600) {
+          createLockScreenWindow('家长已要求现在完成摄像头人脸核验与答题打卡', { requireFace: !faceSkip });
+        }
+      } else if (fAt > lastForceLockAt && fAt > oAt) {
+        lastForceLockAt = fAt;
+        createLockScreenWindow('家长已要求现在完成摄像头人脸核验与答题打卡', { requireFace: !faceSkip });
+      }
+      if (lastStudyLockSeq < 0) lastStudyLockSeq = sSeq;
+      else if (sSeq > lastStudyLockSeq) {
+        lastStudyLockSeq = sSeq;
+        createLockScreenWindow('家长已远程下发专注学习锁屏指令', { requireFace: !faceSkip });
       }
     } catch (_) {}
   };
@@ -1754,6 +1801,10 @@ app.whenReady().then(async () => {
     if (!BrowserWindow.getAllWindows().length) openApplication();
   });
 });
+app.on('will-quit', () => {
+  setWindowsTaskbarHidden(false);
+});
 app.on('window-all-closed', () => {
+  setWindowsTaskbarHidden(false);
   if (process.platform !== 'darwin') app.quit();
 });
