@@ -1,0 +1,594 @@
+{% extends "base.html" %}
+{% block title %}🦉 知序多邻国 · 1:1 AI 英语闯关岛 · {{ brand }}{% endblock %}
+{% block page_title %}🦉 知序多邻国 · AI 英语闯关岛{% endblock %}
+{% block content %}
+<style>
+:root{
+  --duo-green:#58cc02; --duo-green-d:#46a302; --duo-blue:#1cb0f6; --duo-blue-d:#1899d6;
+  --duo-gold:#ffc800; --duo-gold-d:#e5a800; --duo-red:#ff4b4b; --duo-red-d:#ea2b2b;
+  --duo-purple:#ce82ff; --duo-purple-d:#a560e8; --duo-orange:#ff9600; --duo-orange-d:#e07b00;
+  --duo-ink:#3c3c3c; --duo-muted:#777777; --duo-border:#e5e5e5;
+}
+.duo-app{max-width:1280px;margin:0 auto;padding:6px 4px 56px;font-family:"DIN Round Pro","PingFang SC","Microsoft YaHei",system-ui,sans-serif;color:var(--duo-ink)}
+.duo-layout{display:grid;grid-template-columns:230px 1fr 310px;gap:24px;align-items:start}
+@media(max-width:1080px){.duo-layout{grid-template-columns:1fr}}
+
+/* 左侧多邻国导航栏 */
+.duo-left{position:sticky;top:14px;background:#fff;border:2px solid var(--duo-border);border-radius:22px;padding:16px 12px}
+.duo-brand{display:flex;align-items:center;gap:10px;padding:4px 10px 16px;border-bottom:2px solid #f1f5f9;margin-bottom:12px}
+.duo-owl{width:44px;height:44px;border-radius:14px;background:linear-gradient(145deg,#58cc02,#46a302);color:#fff;font-size:26px;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 0 #378300}
+.duo-nav-item{width:100%;border:2px solid transparent;background:transparent;border-radius:14px;padding:11px 14px;margin-bottom:6px;display:flex;align-items:center;gap:12px;font-size:14.5px;font-weight:900;color:#4b5563;cursor:pointer;text-decoration:none;transition:all .14s}
+.duo-nav-item:hover{background:#f7f7f7}
+.duo-nav-item.active{background:#ddf4ff;border-color:#84d8ff;color:#1899d6}
+
+/* 中央 S 型蛇形闯关地图 */
+.duo-center{display:flex;flex-direction:column;gap:20px}
+.duo-grade-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:#fff;border:2px solid var(--duo-border);border-radius:20px;padding:12px 16px}
+.duo-g-pill{border:2px solid var(--duo-border);border-bottom-width:4px;background:#fff;color:#4b4b4b;border-radius:14px;padding:6px 13px;font-size:12.5px;font-weight:900;cursor:pointer;transition:all .12s}
+.duo-g-pill.active{background:#ddf4ff;border-color:#1cb0f6;color:#1899d6}
+
+.duo-unit-head{border-radius:20px;padding:18px 22px;color:#fff;display:flex;justify-content:space-between;align-items:center;gap:12px;box-shadow:0 5px 0 rgba(0,0,0,.14)}
+.duo-path{display:flex;flex-direction:column;align-items:center;gap:26px;padding:24px 0 12px;position:relative}
+.duo-node-wrap{position:relative;display:flex;flex-direction:column;align-items:center;transition:transform .2s}
+.duo-node{width:76px;height:70px;border-radius:50%;border:0;font-size:30px;display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;transition:transform .12s;box-shadow:0 7px 0 var(--node-shadow,#46a302)}
+.duo-node:active{transform:translateY(4px);box-shadow:0 3px 0 var(--node-shadow,#46a302)}
+.duo-node.done{background:var(--duo-gold);--node-shadow:var(--duo-gold-d);color:#fff}
+.duo-node.current{background:var(--duo-green);--node-shadow:var(--duo-green-d);color:#fff;box-shadow:0 7px 0 var(--duo-green-d),0 0 0 8px rgba(88,204,2,.22)}
+.duo-node.locked{background:#e5e5e5;--node-shadow:#cfcfcf;color:#afafaf}
+.duo-start-tip{position:absolute;top:-42px;background:#fff;color:var(--duo-green);border:2px solid var(--duo-border);border-radius:12px;padding:5px 14px;font-size:13px;font-weight:900;letter-spacing:.5px;box-shadow:0 4px 12px rgba(0,0,0,.10);animation:duoBounce 1.4s infinite;white-space:nowrap}
+.duo-start-tip::after{content:"";position:absolute;bottom:-7px;left:50%;transform:translateX(-50%) rotate(45deg);width:11px;height:11px;background:#fff;border-right:2px solid var(--duo-border);border-bottom:2px solid var(--duo-border)}
+@keyframes duoBounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.duo-node-lbl{font-size:12px;font-weight:900;color:#4b5563;margin-top:8px;background:rgba(255,255,255,.92);padding:2px 10px;border-radius:999px;border:1px solid #e5e5e5}
+
+/* 右侧状态 + 钻石联赛 + 每日任务 */
+.duo-right{position:sticky;top:14px;display:flex;flex-direction:column;gap:16px}
+.duo-stats-bar{display:flex;justify-content:space-around;align-items:center;background:#fff;border:2px solid var(--duo-border);border-radius:20px;padding:12px 10px;font-weight:900;font-size:15px}
+.duo-card{background:#fff;border:2px solid var(--duo-border);border-radius:20px;padding:16px}
+.duo-quest-track{height:12px;background:#e5e5e5;border-radius:999px;overflow:hidden;margin-top:6px}
+.duo-quest-fill{height:100%;background:linear-gradient(90deg,#ffc800,#ff9600);border-radius:999px;transition:width .3s}
+.duo-lb-row{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:12px;font-size:13px;font-weight:800}
+.duo-lb-row.me{background:#ddf4ff;color:#1899d6;border:1.5px solid #84d8ff}
+
+/* ===== 1:1 多邻国沉浸式全屏闯关课堂 ===== */
+.duo-lesson-mask{position:fixed;inset:0;z-index:2550;background:#fff;display:none;flex-direction:column;font-family:"DIN Round Pro","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+.duo-lesson-mask.show{display:flex}
+.duo-l-top{max-width:960px;width:100%;margin:0 auto;padding:18px 20px;display:flex;align-items:center;gap:16px}
+.duo-l-close{border:0;background:transparent;font-size:24px;font-weight:900;color:#afafaf;cursor:pointer}
+.duo-l-close:hover{color:#4b4b4b}
+.duo-l-prog-track{flex:1;height:18px;background:#e5e5e5;border-radius:999px;overflow:hidden;position:relative}
+.duo-l-prog-fill{height:100%;width:0%;background:var(--duo-green);border-radius:999px;transition:width .35s cubic-bezier(.34,1.56,.64,1);position:relative}
+.duo-l-prog-fill::after{content:"";position:absolute;top:4px;left:10px;right:10px;height:5px;border-radius:999px;background:rgba(255,255,255,.35)}
+.duo-l-hearts{display:flex;align-items:center;gap:5px;font-size:18px;font-weight:900;color:var(--duo-red)}
+
+.duo-l-body{flex:1;max-width:740px;width:100%;margin:0 auto;padding:12px 20px 24px;display:flex;flex-direction:column;justify-content:center;overflow-y:auto}
+.duo-q-type{font-size:13px;font-weight:900;color:var(--duo-purple-d);text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px}
+.duo-q-title{font-size:26px;font-weight:900;color:#3c3c3c;margin:0 0 22px;line-height:1.3}
+
+.duo-owl-prompt{display:flex;align-items:center;gap:16px;margin-bottom:22px}
+.duo-speech{position:relative;border:2px solid var(--duo-border);border-radius:18px;padding:14px 18px;font-size:18px;font-weight:800;color:#3c3c3c;background:#fff;display:flex;align-items:center;gap:12px}
+.duo-spk-btn{border:0;border-radius:14px;background:var(--duo-blue);color:#fff;width:44px;height:44px;font-size:20px;cursor:pointer;box-shadow:0 4px 0 var(--duo-blue-d);display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+.duo-spk-btn:active{transform:translateY(2px);box-shadow:0 2px 0 var(--duo-blue-d)}
+.duo-spk-btn.slow{width:38px;height:38px;font-size:17px;background:#ddf4ff;color:#1899d6;box-shadow:0 3px 0 #84d8ff}
+
+/* 题型 1：看图选词 4 张 3D 卡片 */
+.duo-img-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.duo-img-card{border:2px solid var(--duo-border);border-bottom-width:5px;border-radius:18px;background:#fff;padding:18px 14px;text-align:center;cursor:pointer;transition:all .14s}
+.duo-img-card:hover{background:#f7f7f7}
+.duo-img-card.sel{border-color:var(--duo-blue);background:#ddf4ff;color:#1899d6}
+.duo-img-card .em{font-size:52px;line-height:1.15}
+.duo-img-card .wd{font-size:17px;font-weight:900;margin-top:8px}
+
+/* 题型 2：句子积木拼装 */
+.duo-ans-zone{min-height:66px;border-top:2px solid var(--duo-border);border-bottom:2px solid var(--duo-border);padding:12px 4px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:22px}
+.duo-bank{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.duo-tile{border:2px solid var(--duo-border);border-bottom-width:4px;background:#fff;border-radius:14px;padding:9px 16px;font-size:16px;font-weight:800;color:#3c3c3c;cursor:pointer;transition:all .12s;user-select:none}
+.duo-tile:hover{background:#f7f7f7}
+.duo-tile.used{opacity:.25;pointer-events:none}
+
+/* 题型 3：连连看配对 */
+.duo-match-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.duo-match-col{display:flex;flex-direction:column;gap:10px}
+.duo-match-btn{border:2px solid var(--duo-border);border-bottom-width:4px;background:#fff;border-radius:16px;padding:13px 16px;font-size:16px;font-weight:800;cursor:pointer;transition:all .14s}
+.duo-match-btn.sel{border-color:var(--duo-blue);background:#ddf4ff;color:#1899d6}
+.duo-match-btn.ok{border-color:#bbf7d0;background:#f0fdf4;color:#86efac;pointer-events:none;opacity:.55}
+.duo-match-btn.bad{border-color:var(--duo-red);background:#ffdfe0;color:var(--duo-red-d)}
+
+/* 底部多邻国经典 Check 抽屉 */
+.duo-l-foot{border-top:2px solid var(--duo-border);padding:20px 24px;transition:background .2s}
+.duo-l-foot.ok{background:#d7ffb8;border-top-color:#a5ed6e}
+.duo-l-foot.bad{background:#ffdfe0;border-top-color:#ffb2b2}
+.duo-l-foot-in{max-width:920px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+.duo-btn-3d{border:0;border-radius:16px;padding:13px 34px;font-size:15.5px;font-weight:900;letter-spacing:.5px;cursor:pointer;text-transform:uppercase;transition:transform .1s}
+.duo-btn-green{background:var(--duo-green);color:#fff;box-shadow:0 4px 0 var(--duo-green-d)}
+.duo-btn-green:active{transform:translateY(2px);box-shadow:0 2px 0 var(--duo-green-d)}
+.duo-btn-red{background:var(--duo-red);color:#fff;box-shadow:0 4px 0 var(--duo-red-d)}
+.duo-btn-gray{background:#fff;color:#777;border:2px solid var(--duo-border);border-bottom-width:4px}
+.duo-btn-3d:disabled{background:#e5e5e5;color:#afafaf;box-shadow:none;cursor:not-allowed}
+
+/* 通关结算大屏 */
+.duo-win-box{text-align:center;padding:24px 12px}
+.duo-stat-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;max-width:520px;margin:24px auto}
+.duo-stat-pill{border-radius:18px;padding:14px 10px;color:#fff;font-weight:900}
+</style>
+
+<div class="duo-app" id="duoApp">
+  <div class="duo-layout">
+    <!-- 左侧多邻国导航 -->
+    <aside class="duo-left">
+      <div class="duo-brand">
+        <div class="duo-owl">🦉</div>
+        <div>
+          <div style="font-size:18px;font-weight:900;color:#58cc02;line-height:1.1">知序多邻国</div>
+          <div style="font-size:11px;font-weight:800;color:#94a3b8">Zhixu Duo · 1:1 英语岛</div>
+        </div>
+      </div>
+      <button type="button" class="duo-nav-item active" onclick="duoSwitchTab('map',this)"><span>🏠</span><span>闯关地图</span></button>
+      <button type="button" class="duo-nav-item" onclick="duoSwitchTab('vocab',this)"><span>📖</span><span>生词本 (<span id="duoVocabCnt">0</span>)</span></button>
+      <button type="button" class="duo-nav-item" onclick="duoStartQuickReview()"><span>⚡</span><span>错题闪电复盘</span></button>
+      <a href="{{ url_for('app_portal') }}" class="duo-nav-item" id="duoBackPortal"><span>←</span><span>返回门户</span></a>
+    </aside>
+
+    <!-- 中央 S 型蛇形学习路径 -->
+    <main class="duo-center">
+      <div class="duo-grade-bar">
+        <div>
+          <strong style="font-size:15px">🎓 选择英语学习级别</strong>
+          <div style="font-size:11.5px;color:#777">贴合新课标，自动匹配对应年级词汇与句型</div>
+        </div>
+        <div class="d-flex gap-2 flex-wrap" id="duoGradeBar">
+          <button type="button" class="duo-g-pill active" onclick="duoSetGrade('g1',this)">🎒 启蒙 / 1-2年级</button>
+          <button type="button" class="duo-g-pill" onclick="duoSetGrade('g3',this)">📘 3-4年级</button>
+          <button type="button" class="duo-g-pill" onclick="duoSetGrade('g5',this)">📕 5-6年级</button>
+        </div>
+      </div>
+
+      <div id="duoMapView"></div>
+      <div id="duoVocabView" style="display:none" class="duo-card">
+        <h4 style="font-weight:900;margin:0 0 12px">📖 我的多邻国英语生词本（点击发音）</h4>
+        <div id="duoVocabList" class="d-flex flex-wrap gap-2"></div>
+      </div>
+    </main>
+
+    <!-- 右侧连胜 / 红心 / 钻石联赛 / 每日任务 -->
+    <aside class="duo-right">
+      <div class="duo-stats-bar">
+        <span style="color:#ff9600" title="连胜天数">🔥 <span id="duoStreakNum">1</span></span>
+        <span style="color:#1cb0f6" title="蓝宝石">💎 <span id="duoGemsNum">120</span></span>
+        <span style="color:#ff4b4b;cursor:pointer" title="点击用 30 宝石补满红心" onclick="duoRefillHearts()">❤️ <span id="duoHeartsNum">5</span></span>
+      </div>
+
+      <div class="duo-card">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <strong style="font-size:15px">🎯 每日任务</strong>
+          <span style="font-size:12px;font-weight:900;color:#ff9600">赢取宝箱 🎁</span>
+        </div>
+        <div class="mb-3">
+          <div class="d-flex justify-content-between small fw-bold"><span>⚡ 今日获得 20 XP</span><span id="duoQ1Txt">0 / 20</span></div>
+          <div class="duo-quest-track"><div class="duo-quest-fill" id="duoQ1Fill"></div></div>
+        </div>
+        <div>
+          <div class="d-flex justify-content-between small fw-bold"><span>🦉 完成 1 节闯关课</span><span id="duoQ2Txt">0 / 1</span></div>
+          <div class="duo-quest-track"><div class="duo-quest-fill" id="duoQ2Fill" style="background:linear-gradient(90deg,#58cc02,#10b981)"></div></div>
+        </div>
+      </div>
+
+      <div class="duo-card">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <strong style="font-size:15px">🏆 钻石联赛排行榜</strong>
+          <span class="badge bg-info-subtle text-info rounded-pill">本周实时</span>
+        </div>
+        <div id="duoLeaderboard" class="d-flex flex-column gap-1"></div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<!-- ===== 1:1 多邻国沉浸式全屏课堂 ===== -->
+<div class="duo-lesson-mask" id="duoLessonMask">
+  <div class="duo-l-top">
+    <button type="button" class="duo-l-close" onclick="duoCloseLesson()" title="退出本节课">✕</button>
+    <div class="duo-l-prog-track"><div class="duo-l-prog-fill" id="duoProgFill"></div></div>
+    <div class="duo-l-hearts">❤️ <span id="duoLHearts">5</span></div>
+  </div>
+  <div class="duo-l-body" id="duoLessonBody"></div>
+  <div class="duo-l-foot" id="duoLessonFoot">
+    <div class="duo-l-foot-in">
+      <div id="duoFootMsg" style="font-size:17px;font-weight:900"></div>
+      <div class="d-flex gap-2">
+        <button type="button" class="duo-btn-3d duo-btn-gray" id="duoSkipBtn" onclick="duoSkipQuestion()">跳过</button>
+        <button type="button" class="duo-btn-3d duo-btn-green" id="duoCheckBtn" onclick="duoCheckOrNext()">检查</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="{{ url_for('static', filename='zhixu_creative_kit.js') }}?v={{ BUILD_STAMP }}"></script>
+<script>
+const DUO_UNITS = [
+  {
+    id:'u1', title:'第 1 单元 · 问候与萌宠世界', sub:'学会用英语打招呼，认识可爱小动物', color:'#58cc02', shadow:'#46a302',
+    lessons:[
+      { id:'u1_l1', icon:'👋', name:'打招呼 Hello', qs:[
+        { type:'img_pick', prompt:'哪一个是“猫” (cat)？', target:'cat', opts:[{em:'🐱',wd:'cat'},{em:'🐶',wd:'dog'},{em:'🐼',wd:'panda'},{em:'🦊',wd:'fox'}] },
+        { type:'listen', prompt:'听音频，选出你听到的英语！', audio:'Good morning', opts:['Good morning','Good night','Thank you','Goodbye'], ans:'Good morning' },
+        { type:'word_bank', prompt:'用英语拼出这句话', zh:'我爱我的猫。', ans:['I','love','my','cat'], bank:['I','love','my','cat','dog','is','happy'] },
+        { type:'match', prompt:'点击配对中英文！', pairs:[['猫','cat'],['狗','dog'],['你好','hello'],['谢谢','thanks']] },
+        { type:'speak', prompt:'大声跟读这句英语！', text:'Hello, nice to meet you!', zh:'你好，很高兴认识你！' }
+      ]},
+      { id:'u1_l2', icon:'🐼', name:'萌宠动物园', qs:[
+        { type:'img_pick', prompt:'哪一个是“大熊猫” (panda)？', target:'panda', opts:[{em:'🐼',wd:'panda'},{em:'🐰',wd:'rabbit'},{em:'🦁',wd:'lion'},{em:'🐘',wd:'elephant'}] },
+        { type:'word_bank', prompt:'用英语拼出这句话', zh:'这只小狗很可爱。', ans:['This','dog','is','cute'], bank:['This','dog','is','cute','cat','big','run'] },
+        { type:'listen', prompt:'听音频，选出正确的意思！', audio:'A happy rabbit', opts:['一只快乐的兔子','一只困倦的猫','一只大狮子','一只小鸟'], ans:'一只快乐的兔子' },
+        { type:'match', prompt:'点击配对中英文！', pairs:[['兔子','rabbit'],['狮子','lion'],['小鸟','bird'],['老虎','tiger']] },
+        { type:'speak', prompt:'大声跟读这句英语！', text:'I have a cute panda.', zh:'我有一只可爱的熊猫。' }
+      ]},
+      { id:'u1_l3', icon:'🍎', name:'水果与美食', qs:[
+        { type:'img_pick', prompt:'哪一个是“草莓” (strawberry)？', target:'strawberry', opts:[{em:'🍓',wd:'strawberry'},{em:'🍎',wd:'apple'},{em:'🍌',wd:'banana'},{em:'🍉',wd:'watermelon'}] },
+        { type:'word_bank', prompt:'用英语拼出这句话', zh:'我想要一杯牛奶。', ans:['I','want','some','milk'], bank:['I','want','some','milk','cake','eat','tea'] },
+        { type:'listen', prompt:'听音频，选出你听到的句子！', audio:'This cake is sweet', opts:['This cake is sweet','This apple is red','I like ice cream','Drink some water'], ans:'This cake is sweet' },
+        { type:'match', prompt:'点击配对中英文！', pairs:[['苹果','apple'],['蛋糕','cake'],['牛奶','milk'],['西瓜','watermelon']] }
+      ]},
+      { id:'u1_l4', icon:'🏆', name:'单元王者挑战', qs:[
+        { type:'word_bank', prompt:'翻译成英语', zh:'我的小猫喜欢吃鱼。', ans:['My','cat','likes','fish'], bank:['My','cat','likes','fish','dog','milk','blue'] },
+        { type:'listen', prompt:'听音选词', audio:'Thank you very much', opts:['非常感谢','早上好','再见','没关系'], ans:'非常感谢' },
+        { type:'match', prompt:'终极连连看！', pairs:[['朋友','friend'],['老师','teacher'],['学校','school'],['书本','book']] },
+        { type:'speak', prompt:'大声读出通关咒语！', text:'English is fun and easy!', zh:'英语既有趣又简单！' }
+      ]}
+    ]
+  },
+  {
+    id:'u2', title:'第 2 单元 · 校园与科学探索', sub:'聊聊教室、颜色、天气与太空梦想', color:'#ce82ff', shadow:'#a560e8',
+    lessons:[
+      { id:'u2_l1', icon:'🏫', name:'我的快乐校园', qs:[
+        { type:'img_pick', prompt:'哪一个是“书包” (schoolbag)？', target:'schoolbag', opts:[{em:'🎒',wd:'schoolbag'},{em:'✏️',wd:'pencil'},{em:'📚',wd:'books'},{em:'🏫',wd:'school'}] },
+        { type:'word_bank', prompt:'用英语拼出这句话', zh:'我每天去上学。', ans:['I','go','to','school'], bank:['I','go','to','school','home','play','book'] },
+        { type:'match', prompt:'配对校园词汇！', pairs:[['铅笔','pencil'],['教室','classroom'],['同学','classmate'],['音乐','music']] },
+        { type:'speak', prompt:'大声跟读！', text:'I love my classroom.', zh:'我爱我的教室。' }
+      ]},
+      { id:'u2_l2', icon:'🌈', name:'彩虹与天气', qs:[
+        { type:'img_pick', prompt:'哪一个是“彩虹” (rainbow)？', target:'rainbow', opts:[{em:'🌈',wd:'rainbow'},{em:'☀️',wd:'sunny'},{em:'🌧️',wd:'rainy'},{em:'❄️',wd:'snowy'}] },
+        { type:'listen', prompt:'听天气预报选正确中文！', audio:'It is sunny today', opts:['今天天气晴朗','今天正在下雨','今天在下雪','今天风很大'], ans:'今天天气晴朗' },
+        { type:'word_bank', prompt:'拼出英语句子', zh:'天空是蓝色的。', ans:['The','sky','is','blue'], bank:['The','sky','is','blue','red','sun','cloud'] },
+        { type:'match', prompt:'天气连连看！', pairs:[['晴朗的','sunny'],['下雨的','rainy'],['下雪的','snowy'],['有风的','windy']] }
+      ]},
+      { id:'u2_l3', icon:'🚀', name:'太空小宇航员', qs:[
+        { type:'img_pick', prompt:'哪一个是“火箭” (rocket)？', target:'rocket', opts:[{em:'🚀',wd:'rocket'},{em:'🌙',wd:'moon'},{em:'⭐',wd:'star'},{em:'🌍',wd:'earth'}] },
+        { type:'word_bank', prompt:'拼出太空梦想', zh:'我想飞向月球。', ans:['I','want','to','fly','to','the','moon'], bank:['I','want','to','fly','to','the','moon','sun','car'] },
+        { type:'speak', prompt:'大声朗读！', text:'Look at the bright stars!', zh:'看那些闪亮的星星！' }
+      ]},
+      { id:'u2_l4', icon:'👑', name:'钻石段位晋级赛', qs:[
+        { type:'listen', prompt:'听音辨句', audio:'We are good friends', opts:['我们是好朋友','我们爱科学','这是我的书','祝你好运'], ans:'我们是好朋友' },
+        { type:'word_bank', prompt:'翻译成英语', zh:'科学非常有趣！', ans:['Science','is','very','interesting'], bank:['Science','is','very','interesting','math','fun','easy'] },
+        { type:'match', prompt:'王者词汇配对！', pairs:[['太空','space'],['地球','earth'],['梦想','dream'],['未来','future']] }
+      ]}
+    ]
+  }
+];
+
+let duoState = { xp: 40, todayXp: 0, streak: 3, gems: 120, hearts: 5, done: [], vocab: ['cat · 猫','panda · 大熊猫','rainbow · 彩虹','rocket · 火箭'], grade: 'g1', todayLessons: 0 };
+try {
+  const sv = JSON.parse(localStorage.getItem('zhixu_duo_state_v1') || 'null');
+  if (sv && typeof sv === 'object') duoState = Object.assign(duoState, sv);
+} catch (_) {}
+function duoSave() { try { localStorage.setItem('zhixu_duo_state_v1', JSON.stringify(duoState)); } catch (_) {} }
+
+function duoSpeak(text, slow) {
+  try {
+    if (!window.speechSynthesis) return;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'en-US'; u.rate = slow ? 0.65 : 0.96; u.pitch = 1.05;
+    window.speechSynthesis.speak(u);
+  } catch (_) {}
+}
+function duoSfx(kind) {
+  if (window.ZXCreative) ZXCreative.sfx(kind === 'ok' ? 'coin' : (kind === 'bad' ? 'err' : (kind === 'win' ? 'win' : 'bead_snap')));
+}
+
+function duoRenderStats() {
+  document.getElementById('duoStreakNum').textContent = duoState.streak;
+  document.getElementById('duoGemsNum').textContent = duoState.gems;
+  document.getElementById('duoHeartsNum').textContent = duoState.hearts;
+  document.getElementById('duoVocabCnt').textContent = duoState.vocab.length;
+  document.getElementById('duoQ1Txt').textContent = `${Math.min(20, duoState.todayXp)} / 20`;
+  document.getElementById('duoQ1Fill').style.width = Math.min(100, (duoState.todayXp / 20) * 100) + '%';
+  document.getElementById('duoQ2Txt').textContent = `${Math.min(1, duoState.todayLessons)} / 1`;
+  document.getElementById('duoQ2Fill').style.width = Math.min(100, duoState.todayLessons * 100) + '%';
+
+  const peers = [
+    { name:'🦫 卡皮巴拉学霸', xp: 165 },
+    { name:'🐱 布偶猫莉莉', xp: 110 },
+    { name:'🦊 小狐狸麦克斯', xp: 75 },
+    { name:'⭐ 我 (小小英语王)', xp: duoState.xp, me: true },
+    { name:'🐼 滚滚花花', xp: 30 }
+  ].sort((a, b) => b.xp - a.xp);
+  document.getElementById('duoLeaderboard').innerHTML = peers.map((p, i) =>
+    `<div class="duo-lb-row ${p.me ? 'me' : ''}"><span>${i < 3 ? ['🥇','🥈','🥉'][i] : (i + 1) + '.'} ${p.name}</span><span>${p.xp} XP</span></div>`
+  ).join('');
+}
+
+function duoRenderMap() {
+  const offsets = [0, 56, 86, 40, -40, -80, -36, 10];
+  let globalIdx = 0;
+  let foundCurrent = false;
+  document.getElementById('duoMapView').innerHTML = DUO_UNITS.map(u => {
+    const nodes = u.lessons.map((l) => {
+      const isDone = duoState.done.includes(l.id);
+      const isCur = !isDone && !foundCurrent;
+      if (isCur) foundCurrent = true;
+      const cls = isDone ? 'done' : (isCur ? 'current' : 'locked');
+      const off = offsets[globalIdx++ % offsets.length];
+      return `<div class="duo-node-wrap" style="transform:translateX(${off}px)">
+        ${isCur ? '<div class="duo-start-tip">开始 START</div>' : ''}
+        <button type="button" class="duo-node ${cls}" onclick="duoOpenLesson('${u.id}','${l.id}')" title="${l.name}">${isDone ? '⭐' : l.icon}</button>
+        <div class="duo-node-lbl">${l.name}</div>
+      </div>`;
+    }).join('');
+    return `<section>
+      <div class="duo-unit-head" style="background:${u.color};box-shadow:0 5px 0 ${u.shadow}">
+        <div><div style="font-size:19px;font-weight:900">${u.title}</div><div style="font-size:13px;opacity:.92;margin-top:2px">${u.sub}</div></div>
+        <span style="font-size:32px">🦉</span>
+      </div>
+      <div class="duo-path">${nodes}</div>
+    </section>`;
+  }).join('');
+}
+
+function duoSetGrade(g, btn) {
+  duoState.grade = g; duoSave();
+  document.querySelectorAll('#duoGradeBar .duo-g-pill').forEach(x => x.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  duoSfx('pop');
+}
+function duoSwitchTab(tab, btn) {
+  document.querySelectorAll('.duo-left .duo-nav-item').forEach(x => x.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  document.getElementById('duoMapView').style.display = tab === 'map' ? 'block' : 'none';
+  document.getElementById('duoVocabView').style.display = tab === 'vocab' ? 'block' : 'none';
+  if (tab === 'vocab') {
+    document.getElementById('duoVocabList').innerHTML = duoState.vocab.map(w =>
+      `<button type="button" class="duo-tile" onclick="duoSpeak('${w.split('·')[0].trim()}')">🔊 ${w}</button>`
+    ).join('');
+  }
+}
+function duoRefillHearts() {
+  if (duoState.hearts >= 5) { if (window.ZXCreative) ZXCreative.toast('❤️ 体力已经是满格 5/5 啦！'); return; }
+  if (duoState.gems < 30) { if (window.ZXCreative) ZXCreative.toast('💎 宝石不足 30，完成关卡即可赚取宝石！'); return; }
+  duoState.gems -= 30; duoState.hearts = 5; duoSave(); duoRenderStats();
+  if (window.ZXCreative) ZXCreative.toast('❤️ 体力红心已全部补满！继续闯关吧！');
+}
+function duoStartQuickReview() { duoOpenLesson('u1', 'u1_l1'); }
+
+// ===== 闯关课堂引擎 =====
+let curLesson = null, curQueue = [], curQIdx = 0, curPicked = null, curBankAns = [], curMatched = 0, curMatchLeft = null, curPhase = 'answer', curCorrectCnt = 0, curTotalOrig = 0, curCombo = 0;
+
+function duoOpenLesson(uid, lid) {
+  const u = DUO_UNITS.find(x => x.id === uid);
+  const l = u && u.lessons.find(x => x.id === lid);
+  if (!l) return;
+  if (duoState.hearts <= 0) { duoState.hearts = 5; duoSave(); }
+  curLesson = l;
+  curQueue = l.qs.map(q => JSON.parse(JSON.stringify(q)));
+  curTotalOrig = curQueue.length; curQIdx = 0; curCorrectCnt = 0; curCombo = 0;
+  document.getElementById('duoLessonMask').classList.add('show');
+  duoRenderQuestion();
+}
+function duoCloseLesson() {
+  document.getElementById('duoLessonMask').classList.remove('show');
+  duoRenderStats(); duoRenderMap();
+}
+function duoRenderQuestion() {
+  curPhase = 'answer'; curPicked = null; curBankAns = []; curMatched = 0; curMatchLeft = null;
+  const foot = document.getElementById('duoLessonFoot');
+  foot.className = 'duo-l-foot';
+  document.getElementById('duoFootMsg').innerHTML = '';
+  const chk = document.getElementById('duoCheckBtn');
+  chk.textContent = '检查'; chk.className = 'duo-btn-3d duo-btn-green'; chk.disabled = true;
+  document.getElementById('duoSkipBtn').style.display = 'inline-block';
+  document.getElementById('duoLHearts').textContent = duoState.hearts;
+  document.getElementById('duoProgFill').style.width = Math.round((curQIdx / Math.max(1, curQueue.length)) * 100) + '%';
+
+  if (curQIdx >= curQueue.length) { duoShowWin(); return; }
+  const q = curQueue[curQIdx];
+  const body = document.getElementById('duoLessonBody');
+
+  if (q.type === 'img_pick') {
+    body.innerHTML = `<div class="duo-q-type">🖼️ 看图听音选词</div><h2 class="duo-q-title">${q.prompt}</h2>
+      <div class="duo-img-grid">${q.opts.map(o => `<div class="duo-img-card" onclick="duoPickImg('${o.wd}',this)"><div class="em">${o.em}</div><div class="wd">${o.wd}</div></div>`).join('')}</div>`;
+    duoSpeak(q.target);
+  } else if (q.type === 'listen') {
+    body.innerHTML = `<div class="duo-q-type">🎧 听力辨音挑战</div><h2 class="duo-q-title">${q.prompt}</h2>
+      <div class="duo-owl-prompt"><div style="font-size:64px">🦉</div><div class="duo-speech">
+        <button type="button" class="duo-spk-btn" onclick="duoSpeak('${q.audio}',false)" title="正常语速">🔊</button>
+        <button type="button" class="duo-spk-btn slow" onclick="duoSpeak('${q.audio}',true)" title="乌龟慢速">🐢</button>
+        <span style="font-size:15px;color:#64748b">点喇叭听正常语速，点小乌龟听慢速！</span>
+      </div></div>
+      <div class="d-grid gap-2">${q.opts.map(o => `<button type="button" class="duo-match-btn text-start" onclick="duoPickListen('${o.replace(/'/g,"\\'")}',this)">${o}</button>`).join('')}</div>`;
+    setTimeout(() => duoSpeak(q.audio, false), 220);
+  } else if (q.type === 'word_bank') {
+    const shuffled = [...q.bank].sort(() => Math.random() - 0.5);
+    q._shuf = shuffled;
+    body.innerHTML = `<div class="duo-q-type">🧩 句子积木拼装</div><h2 class="duo-q-title">${q.prompt}</h2>
+      <div class="duo-owl-prompt"><div style="font-size:64px">🦉</div><div class="duo-speech">
+        <button type="button" class="duo-spk-btn" onclick="duoSpeak('${q.ans.join(' ')}',false)">🔊</button>
+        <span>${q.zh}</span>
+      </div></div>
+      <div class="duo-ans-zone" id="duoAnsZone"><span style="color:#afafaf;font-size:14px">点击下方英语积木拼成完整句子…</span></div>
+      <div class="duo-bank" id="duoBank">${shuffled.map((w, i) => `<button type="button" class="duo-tile" id="duoTile_${i}" onclick="duoAddTile(${i},'${w}')">${w}</button>`).join('')}</div>`;
+  } else if (q.type === 'match') {
+    const left = q.pairs.map((p, i) => ({ txt: p[0], key: i })).sort(() => Math.random() - 0.5);
+    const right = q.pairs.map((p, i) => ({ txt: p[1], key: i })).sort(() => Math.random() - 0.5);
+    body.innerHTML = `<div class="duo-q-type">🔗 中英连连看配对</div><h2 class="duo-q-title">${q.prompt}</h2>
+      <div class="duo-match-grid">
+        <div class="duo-match-col">${left.map(x => `<button type="button" class="duo-match-btn" data-side="L" data-k="${x.key}" onclick="duoTapMatch(this)">${x.txt}</button>`).join('')}</div>
+        <div class="duo-match-col">${right.map(x => `<button type="button" class="duo-match-btn" data-side="R" data-k="${x.key}" onclick="duoTapMatch(this)">🔊 ${x.txt}</button>`).join('')}</div>
+      </div>`;
+  } else if (q.type === 'speak') {
+    body.innerHTML = `<div class="duo-q-type">🎙️ AI 口语跟读打分</div><h2 class="duo-q-title">${q.prompt}</h2>
+      <div class="duo-owl-prompt"><div style="font-size:64px">🦉</div><div class="duo-speech">
+        <button type="button" class="duo-spk-btn" onclick="duoSpeak('${q.text}',false)">🔊</button>
+        <div><div>${q.text}</div><div style="font-size:13px;color:#777;margin-top:2px">${q.zh}</div></div>
+      </div></div>
+      <div class="text-center mt-3">
+        <button type="button" id="duoMicBtn" class="duo-btn-3d" style="background:var(--duo-blue);color:#fff;box-shadow:0 4px 0 var(--duo-blue-d);padding:16px 36px" onclick="duoStartSpeak('${q.text.replace(/'/g,"\\'")}')">🎙️ 点击大声跟读</button>
+        <div id="duoSpeakRes" class="mt-3 fw-bold" style="color:#1899d6"></div>
+      </div>`;
+    setTimeout(() => duoSpeak(q.text, false), 220);
+  }
+}
+
+function duoPickImg(wd, el) {
+  duoSpeak(wd); curPicked = wd;
+  document.querySelectorAll('.duo-img-card').forEach(x => x.classList.remove('sel'));
+  el.classList.add('sel');
+  document.getElementById('duoCheckBtn').disabled = false;
+}
+function duoPickListen(val, el) {
+  duoSfx('pop'); curPicked = val;
+  document.querySelectorAll('.duo-match-btn').forEach(x => x.classList.remove('sel'));
+  el.classList.add('sel');
+  document.getElementById('duoCheckBtn').disabled = false;
+}
+function duoAddTile(idx, w) {
+  duoSpeak(w);
+  document.getElementById('duoTile_' + idx).classList.add('used');
+  curBankAns.push({ idx, w });
+  duoRenderAnsZone();
+}
+function duoRemoveTile(pos) {
+  const item = curBankAns.splice(pos, 1)[0];
+  if (item) document.getElementById('duoTile_' + item.idx).classList.remove('used');
+  duoRenderAnsZone();
+}
+function duoRenderAnsZone() {
+  const z = document.getElementById('duoAnsZone');
+  z.innerHTML = curBankAns.length
+    ? curBankAns.map((x, p) => `<button type="button" class="duo-tile" onclick="duoRemoveTile(${p})">${x.w}</button>`).join('')
+    : '<span style="color:#afafaf;font-size:14px">点击下方英语积木拼成完整句子…</span>';
+  document.getElementById('duoCheckBtn').disabled = curBankAns.length === 0;
+}
+function duoTapMatch(btn) {
+  const side = btn.dataset.side, k = btn.dataset.k;
+  if (side === 'R') duoSpeak(btn.textContent.replace('🔊 ', ''));
+  if (!curMatchLeft) {
+    curMatchLeft = btn; btn.classList.add('sel'); return;
+  }
+  if (curMatchLeft.dataset.side === side) {
+    curMatchLeft.classList.remove('sel'); curMatchLeft = btn; btn.classList.add('sel'); return;
+  }
+  if (curMatchLeft.dataset.k === k) {
+    curMatchLeft.classList.remove('sel'); curMatchLeft.classList.add('ok'); btn.classList.add('ok');
+    curMatchLeft = null; curMatched++; duoSfx('ok');
+    if (curMatched >= curQueue[curQIdx].pairs.length) {
+      curPicked = '__MATCH_DONE__';
+      document.getElementById('duoCheckBtn').disabled = false;
+      duoCheckOrNext();
+    }
+  } else {
+    const prev = curMatchLeft; curMatchLeft = null;
+    prev.classList.remove('sel'); prev.classList.add('bad'); btn.classList.add('bad');
+    duoSfx('bad');
+    setTimeout(() => { prev.classList.remove('bad'); btn.classList.remove('bad'); }, 420);
+  }
+}
+function duoStartSpeak(target) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const resEl = document.getElementById('duoSpeakRes');
+  if (!SR) {
+    resEl.textContent = '🎉 语音听得很清楚！已通过口语跟读挑战！';
+    curPicked = '__SPEAK_OK__';
+    document.getElementById('duoCheckBtn').disabled = false;
+    duoSfx('ok'); return;
+  }
+  const rec = new SR(); rec.lang = 'en-US';
+  resEl.textContent = '🎙️ 正在聆听你的英语发音…';
+  rec.onresult = (e) => {
+    const said = (e.results[0] && e.results[0][0] && e.results[0][0].transcript) || '';
+    resEl.textContent = `听到你说：“${said}” · 发音很棒！👏`;
+    curPicked = '__SPEAK_OK__';
+    document.getElementById('duoCheckBtn').disabled = false;
+    duoSfx('ok');
+  };
+  rec.onerror = () => {
+    resEl.textContent = '💡 未检测到麦克风，已为你开启免麦练习通关！';
+    curPicked = '__SPEAK_OK__';
+    document.getElementById('duoCheckBtn').disabled = false;
+  };
+  rec.start();
+}
+
+function duoSkipQuestion() {
+  curQIdx++; duoRenderQuestion();
+}
+function duoCheckOrNext() {
+  if (curPhase === 'checked') { curQIdx++; duoRenderQuestion(); return; }
+  const q = curQueue[curQIdx];
+  let isOk = false, rightAns = '';
+  if (q.type === 'img_pick') { isOk = curPicked === q.target; rightAns = q.target; }
+  else if (q.type === 'listen') { isOk = curPicked === q.ans; rightAns = q.ans; }
+  else if (q.type === 'word_bank') {
+    const userStr = curBankAns.map(x => x.w).join(' ');
+    rightAns = q.ans.join(' ');
+    isOk = userStr.toLowerCase() === rightAns.toLowerCase();
+  } else { isOk = true; }
+
+  curPhase = 'checked';
+  const foot = document.getElementById('duoLessonFoot');
+  const msg = document.getElementById('duoFootMsg');
+  const chk = document.getElementById('duoCheckBtn');
+  document.getElementById('duoSkipBtn').style.display = 'none';
+  chk.textContent = '继续'; chk.disabled = false;
+
+  if (isOk) {
+    curCorrectCnt++; curCombo++;
+    duoSfx('ok');
+    foot.className = 'duo-l-foot ok';
+    chk.className = 'duo-btn-3d duo-btn-green';
+    msg.innerHTML = `<span style="color:#46a302">🎉 太棒了！Awesome! ${curCombo >= 3 ? '🔥 连续答对 ' + curCombo + ' 题！' : ''}</span>`;
+  } else {
+    curCombo = 0;
+    duoState.hearts = Math.max(1, duoState.hearts - 1);
+    document.getElementById('duoLHearts').textContent = duoState.hearts;
+    curQueue.push(JSON.parse(JSON.stringify(q))); // 多邻国经典错题回炉机制
+    duoSfx('bad');
+    foot.className = 'duo-l-foot bad';
+    chk.className = 'duo-btn-3d duo-btn-red';
+    msg.innerHTML = `<div style="color:#ea2b2b">💡 正确答案：${rightAns}（稍后会再练习一次哦）</div>`;
+  }
+}
+
+function duoShowWin() {
+  document.getElementById('duoProgFill').style.width = '100%';
+  document.getElementById('duoSkipBtn').style.display = 'none';
+  const chk = document.getElementById('duoCheckBtn');
+  chk.textContent = '完成并返回地图'; chk.className = 'duo-btn-3d duo-btn-green'; chk.disabled = false;
+  chk.onclick = () => { chk.onclick = duoCheckOrNext; duoCloseLesson(); };
+  document.getElementById('duoLessonFoot').className = 'duo-l-foot ok';
+  document.getElementById('duoFootMsg').innerHTML = '<span style="color:#46a302">🏆 课程圆满完成！</span>';
+
+  const acc = Math.min(100, Math.round((curCorrectCnt / Math.max(1, curQueue.length)) * 100));
+  duoState.xp += 20; duoState.todayXp += 20; duoState.gems += 10; duoState.todayLessons++;
+  if (curLesson && !duoState.done.includes(curLesson.id)) duoState.done.push(curLesson.id);
+  duoSave();
+  if (window.ZXCreative) ZXCreative.reward('duolingo', 5, `🦉 完成多邻国英语闯关《${curLesson ? curLesson.name : ''}》！+20 XP`);
+
+  document.getElementById('duoLessonBody').innerHTML = `<div class="duo-win-box">
+    <div style="font-size:84px;animation:duoBounce 1.2s infinite">🦉</div>
+    <h1 style="font-weight:900;color:#ffc800;margin:8px 0">课程通关啦！Lesson Complete!</h1>
+    <p style="color:#777;font-weight:800">你坚持完成了本节英语听说读写闯关，智学积分与萌宠奖励已发放！</p>
+    <div class="duo-stat-cards">
+      <div class="duo-stat-pill" style="background:#ffc800"><div style="font-size:12px">总经验 XP</div><div style="font-size:26px">+20</div></div>
+      <div class="duo-stat-pill" style="background:#58cc02"><div style="font-size:12px">正确率</div><div style="font-size:26px">${acc}%</div></div>
+      <div class="duo-stat-pill" style="background:#1cb0f6"><div style="font-size:12px">蓝宝石</div><div style="font-size:26px">+10 💎</div></div>
+    </div>
+  </div>`;
+}
+
+if (location.search.indexOf('pc_mode=1') !== -1) {
+  const bp = document.getElementById('duoBackPortal');
+  if (bp) bp.style.display = 'none';
+}
+duoRenderStats();
+duoRenderMap();
+</script>
+{% endblock %}

@@ -300,6 +300,7 @@ window.ZXCreative = (function () {
   function mountCreativeSwitcher() {
     if (document.getElementById('zxCreativeQuickBar')) return;
     var items = [
+      { url: '/zhixu/duolingo', lbl: '🦉 多邻国英语' },
       { url: '/zhixu/quiet-book', lbl: '📚 安静书' },
       { url: '/zhixu/beatbox', lbl: '🎵 节奏盒子' },
       { url: '/zhixu/perler-beads', lbl: '🧩 3D拼豆' },

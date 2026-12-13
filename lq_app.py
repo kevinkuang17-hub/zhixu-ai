@@ -20512,6 +20512,12 @@ def zhixu_dream_town():
     return render_template('zhixu/dream_town.html', brand=(get_setting('brand_name', '知序 AI') or '知序 AI'))
 
 
+@app.route('/zhixu/duolingo')
+def zhixu_duolingo():
+    """🦉 知序多邻国 · 1:1 复刻 AI 英语闯关岛（S型地图 · 5大题型 · 钻石联赛 · 电脑助手内置直连）。"""
+    return render_template('zhixu/duolingo_island.html', brand=(get_setting('brand_name', '知序 AI') or '知序 AI'))
+
+
 @app.route('/api/zhixu/creative/ai-assist', methods=['POST'])
 def api_zhixu_creative_ai_assist():
     """🤖 知序小豆 · 创意工坊统一 AI 智能助手（绘本实时续写 · 科学十万个为什么 · 创意灵感与配色导师）。"""

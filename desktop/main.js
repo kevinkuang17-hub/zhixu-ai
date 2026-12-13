@@ -2139,6 +2139,11 @@ ${reasonSafe ? `<div style="background:#fef2f2;border-bottom:1.5px solid #fca5a5
             <div style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;background:${remotePolicy.allow_pets ? 'rgba(245,158,11,.18)' : '#e2e8f0'}">${remotePolicy.allow_pets ? ('限时 ' + remotePolicy.pet_time_limit_min + ' 分钟 · 需刷脸') : '🔒 家长未授权'}</div>
             <div style="font-size:11.5px;font-weight:800;margin-top:4px;padding:5px 16px;border-radius:999px;background:${remotePolicy.allow_pets ? '#f59e0b' : '#cbd5e1'};color:#fff">${remotePolicy.allow_pets ? '进入专区 →' : '未开放'}</div>
           </button>
+          <button type="button" onclick="window.__openAuthorizedApp('duolingo')" style="margin:0;padding:16px 12px;border-radius:16px;background:linear-gradient(180deg,#f0fdf4,#d7ffb8);color:#378300;border:2px solid #58cc02;display:flex;flex-direction:column;align-items:center;gap:6px;box-shadow:0 4px 0 #46a302">
+            <div style="font-size:32px">🦉</div>
+            <div style="font-size:14.5px;font-weight:900">知序多邻国英语</div>
+            <div style="font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;background:rgba(88,204,2,.20)">1:1 英语闯关 →</div>
+          </button>
           <button type="button" ${remotePolicy.allow_pets ? '' : 'disabled'} onclick="window.__openAuthorizedApp('quiet_book')" style="margin:0;padding:16px 12px;border-radius:16px;background:${remotePolicy.allow_pets ? 'linear-gradient(180deg,#fdf2f8,#fce7f3)' : '#f8fafc'};color:${remotePolicy.allow_pets ? '#9d174d' : '#94a3b8'};border:1.5px solid ${remotePolicy.allow_pets ? '#f9a8d4' : '#e2e8f0'};display:flex;flex-direction:column;align-items:center;gap:6px">
             <div style="font-size:32px">📚</div>
             <div style="font-size:14.5px;font-weight:900">安静书与创意乐园</div>
@@ -2577,7 +2582,7 @@ window.__quickStartCheckin = () => {
   window.__lockToast('📷 正在启动人脸核验，通过后立即出题…');
   startCam();
 };
-const APP_LABEL_MAP = { pets: 'AI 萌宠乐园', quiet_book: '3D 立体安静书馆', ai_apps: 'AI 教师应用广场', xiaodou: '知序小豆辅导', wechat_checkin: '微信/小程序老师打卡', online_class: '网课专属沙盒' };
+const APP_LABEL_MAP = { pets: 'AI 萌宠乐园', duolingo: '🦉 知序多邻国英语闯关', quiet_book: '3D 立体安静书馆', ai_apps: 'AI 教师应用广场', xiaodou: '知序小豆辅导', wechat_checkin: '微信/小程序老师打卡', online_class: '网课专属沙盒' };
 
 function onMemberPicked(m, triggerCam){
   selectedMember=m; faceOk=false;
@@ -3614,6 +3619,13 @@ window.__pinErr=()=>{document.getElementById('faceMsg').textContent='家长密�
           activeAppUsage = { member: memberName, app: 'pets', appName: 'AI 萌宠乐园', startedAt: Date.now(), startedIso: nowIso, limitMin: mins };
           startTimedUnlock(mins, `${memberName} · AI 萌宠乐园限时使用`);
           openInApp('/zhixu/class-pets' + tokQs);
+          return;
+        }
+        if (which === 'duolingo') {
+          const mins = Math.max(10, Math.min(180, Number(remotePolicy.xiaodou_time_limit_min || 30)));
+          activeAppUsage = { member: memberName, app: 'duolingo', appName: '知序多邻国英语闯关', startedAt: Date.now(), startedIso: nowIso, limitMin: mins };
+          startTimedUnlock(mins, `${memberName} · 🦉 知序多邻国英语闯关`);
+          openInApp('/zhixu/duolingo' + (tokQs ? (tokQs + '&pc_mode=1') : '?pc_mode=1'));
           return;
         }
         if (which === 'quiet_book') {
