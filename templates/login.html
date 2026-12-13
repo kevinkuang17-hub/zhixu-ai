@@ -107,16 +107,15 @@ body.is-electron .zx-app-only{display:inline}
       </div>
       <div id="btnWrap"><button type="submit" class="login-submit" id="lgBtn" disabled>登录知序 AI</button></div>
     </form>
-    <div style="margin-top:16px;padding:13px 14px;border-radius:14px;background:linear-gradient(135deg,#eff6ff,#f0fdf4);border:1px solid #bfdbfe">
-      <div style="font-size:12.5px;font-weight:800;color:#1e3a8a;margin-bottom:6px">🔗 孩子电脑配对绑定（输入家长端生成的 8 位配对码，免账号密码进入）</div>
-      <div style="display:flex;gap:8px;align-items:center">
-        <input id="loginPairCode" type="text" class="form-control form-control-sm" maxlength="10" placeholder="输入 8 位配对码，例如 ABCD1234" style="text-transform:uppercase;letter-spacing:1.5px;font-weight:700">
-        <button type="button" id="loginPairBtn" class="btn btn-primary btn-sm text-nowrap fw-bold" style="border-radius:10px;padding:7px 14px">立即配对</button>
-      </div>
-      <div id="loginPairMsg" style="font-size:12px;margin-top:6px;display:none"></div>
-      <div class="zx-app-only" style="margin-top:10px;padding-top:9px;border-top:1px dashed #cbd5e1;display:flex;gap:8px;flex-wrap:wrap">
-        <a href="#__zx_cmd=lock" style="flex:1;text-align:center;text-decoration:none;padding:7px 10px;border-radius:10px;background:#fff7ed;border:1px solid #fed7aa;color:#c2410c;font-size:12px;font-weight:800">🔒 立即进入学习锁屏</a>
-        <a href="#__zx_cmd=lock-cfg" style="flex:1;text-align:center;text-decoration:none;padding:7px 10px;border-radius:10px;background:#ffffff;border:1px solid #bfdbfe;color:#1d4ed8;font-size:12px;font-weight:800">⚙ 本机锁屏高级设置</a>
+    <div style="margin-top:14px;text-align:center">
+      <a href="javascript:void(0)" id="togglePairEntry" onclick="var p=document.getElementById('loginPairPanel');if(p){p.style.display=p.style.display==='none'?'block':'none';}" style="font-size:12px;font-weight:700;color:#64748b;text-decoration:none">🔗 不登录家长账号？使用 8 位配对码免密绑定孩子电脑 ›</a>
+      <div id="loginPairPanel" style="display:none;margin-top:10px;padding:12px 14px;border-radius:14px;background:#f8fafc;border:1px solid #e2e8f0;text-align:left">
+        <div style="font-size:12px;font-weight:800;color:#334155;margin-bottom:6px">输入家长端生成的 8 位配对码（免家长密码绑定本机）</div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <input id="loginPairCode" type="text" class="form-control form-control-sm" maxlength="10" placeholder="输入 8 位配对码，例如 ABCD1234" style="text-transform:uppercase;letter-spacing:1.5px;font-weight:700">
+          <button type="button" id="loginPairBtn" class="btn btn-primary btn-sm text-nowrap fw-bold" style="border-radius:10px;padding:7px 14px">立即配对</button>
+        </div>
+        <div id="loginPairMsg" style="font-size:12px;margin-top:6px;display:none"></div>
       </div>
     </div>
     <div class="login-help">忘记密码：请联系所在学校管理员或知序 AI 系统管理员。</div>
