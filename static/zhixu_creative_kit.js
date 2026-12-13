@@ -11,6 +11,25 @@ window.ZXCreative = (function () {
   var muted = false;
   try { muted = localStorage.getItem('zx_creative_muted') === '1'; } catch (_) {}
 
+  // 全局稳定性护盾：首次交互自动唤醒 WebAudio，防止 iOS/Safari/PC 端静音失效
+  function unlockAudioOnce() {
+    try {
+      var ac = getCtx();
+      if (ac && ac.state === 'suspended') ac.resume();
+    } catch (_) {}
+    window.removeEventListener('pointerdown', unlockAudioOnce);
+  }
+  window.addEventListener('pointerdown', unlockAudioOnce, { passive: true });
+
+  function getCreatorRank(xp, streak) {
+    var score = (Number(xp) || 0) + (Number(streak) || 1) * 25;
+    if (score >= 500) return { icon:'👑', name:'超级智学王者', col:'#f59e0b' };
+    if (score >= 300) return { icon:'💎', name:'钻石创客大师', col:'#0284c7' };
+    if (score >= 160) return { icon:'🥇', name:'黄金创意达人', col:'#d97706' };
+    if (score >= 60)  return { icon:'🥈', name:'白银探索少年', col:'#64748b' };
+    return { icon:'🥉', name:'青铜启航新星', col:'#b45309' };
+  }
+
   function getCtx() {
     var AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
@@ -295,9 +314,10 @@ window.ZXCreative = (function () {
         '<div style="font-size:18px;margin:2px 0">' + (done ? '🔥' : '🎁') + '</div>' +
         '<div style="font-size:10px;font-weight:800;color:#b45309">' + prizes[d - 1] + '</div></div>';
     }).join('');
+    var rk = getCreatorRank((st.mods || []).length * 30, ck.streak);
     m.innerHTML = '<div style="background:#fffdf9;border-radius:28px;max-width:620px;width:100%;padding:22px 24px;box-shadow:0 28px 64px rgba(0,0,0,.35);border:2px solid #fde68a">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">' +
-        '<div><h4 style="margin:0;font-weight:900;color:#1e293b">🔥 每日大厂打卡中心 · 连签 ' + ck.streak + ' 天</h4>' +
+        '<div><h4 style="margin:0;font-weight:900;color:#1e293b">🔥 每日大厂打卡中心 · 连签 ' + ck.streak + ' 天 <span style="font-size:12px;padding:3px 9px;border-radius:999px;background:#fef3c7;color:' + rk.col + ';vertical-align:middle">' + rk.icon + ' ' + rk.name + '</span></h4>' +
         '<div style="font-size:12px;color:#64748b;margin-top:2px">每天打卡转转盘、点亮学习三环，喂养你的 AI 萌宠快速进化！</div></div>' +
         '<button type="button" onclick="document.getElementById(\'zxCheckinModal\').style.display=\'none\'" style="border:1px solid #cbd5e1;background:#fff;border-radius:999px;padding:5px 14px;font-weight:800;cursor:pointer">关闭</button>' +
       '</div>' +
@@ -457,6 +477,16 @@ window.ZXCreative = (function () {
         if (sv) updatePetBadge(sv.lv || 1, sv.xp || 0);
       } catch (_) {}
     });
+    // 每日首次上线温柔引导领取免费转盘与连签礼包
+    try {
+      var ck = getCheckinState();
+      if (ck.lastDay !== todayKey() && !sessionStorage.getItem('zx_greeted_today')) {
+        sessionStorage.setItem('zx_greeted_today', '1');
+        setTimeout(function () {
+          toast('🎁 欢迎回来！点顶部「🔥 打卡」领取今日签到 +10 积分与免费幸运转盘！');
+        }, 1600);
+      }
+    } catch (_) {}
   }
 
   // ===== 全站高颜值极光皮肤 + 悬浮「🤖 知序小豆 AI 创意精灵」 =====

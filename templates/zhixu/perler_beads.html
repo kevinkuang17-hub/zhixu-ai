@@ -70,6 +70,7 @@
       </div>
       <button type="button" class="btn btn-sm btn-danger rounded-pill px-3 fw-bold" onclick="pbRunIron()">🔥 蒸汽熨斗</button>
       <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 fw-bold" onclick="pbSavePng()">📸 存挂件</button>
+      <button type="button" class="btn btn-sm btn-success rounded-pill px-3 fw-bold" onclick="pbMakeGreetingCard()">💌 制贺卡</button>
       <button type="button" class="btn btn-sm btn-warning rounded-pill px-3 fw-bold text-dark" onclick="pbPrintPattern()">🖨 1:1编号图纸</button>
       <a href="{{ url_for('app_portal') }}" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold">← 门户</a>
     </div>
@@ -504,6 +505,32 @@ function pbRunIron() {
     document.getElementById('pbKeyRing').classList.add('show');
     if (window.ZXCreative) ZXCreative.reward('perler_beads', 5, '🔥 蒸汽熨斗定型成功！3D 拼豆钥匙扣挂件完成');
   }, 1050);
+}
+function pbMakeGreetingCard() {
+  const wish = prompt('💌 写一句祝福语印在你的 3D 拼豆贺卡上（例如：送给最爱的妈妈，天天开心！）', '送给最棒的你 · 每天都开心！');
+  if (wish === null) return;
+  const c = document.createElement('canvas'); c.width = 720; c.height = 860;
+  const ctx = c.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 720, 860); g.addColorStop(0, '#fdf2f8'); g.addColorStop(0.5, '#f5f3ff'); g.addColorStop(1, '#eff6ff');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 720, 860);
+  ctx.strokeStyle = '#f472b6'; ctx.lineWidth = 10; ctx.strokeRect(24, 24, 672, 812);
+  ctx.fillStyle = '#be185d'; ctx.font = 'bold 30px "Microsoft YaHei",sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('✨ 3D 立体拼豆专属手工贺卡 ✨', 360, 84);
+  const cellPx = Math.floor(540 / pbSize), rad = Math.max(5, Math.floor(cellPx * 0.44));
+  for (let r = 0; r < pbSize; r++) for (let col = 0; col < pbSize; col++) {
+    const fill = pbGrid[r][col]; if (!fill) continue;
+    const x = 90 + col * cellPx + cellPx / 2, y = 120 + r * cellPx + cellPx / 2;
+    ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, rad * 0.25, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.fillStyle = '#1e293b'; ctx.font = 'bold 24px "Microsoft YaHei",sans-serif';
+  ctx.fillText(wish.slice(0, 26), 360, 730);
+  ctx.fillStyle = '#64748b'; ctx.font = 'bold 16px "Microsoft YaHei",sans-serif';
+  ctx.fillText('知序 AI 3D 立体拼豆工坊 · ' + new Date().toLocaleDateString(), 360, 785);
+  const url = c.toDataURL('image/png');
+  pbPlaySfx('sparkle');
+  if (window.ZXCreative) { ZXCreative.saveMuseumWork('💌 拼豆手工贺卡', wish.slice(0, 16) || '拼豆贺卡', url); ZXCreative.reward('perler_card', 5, '💌 专属 3D 拼豆贺卡已生成并存入博物馆！'); }
+  const a = document.createElement('a'); a.download = '知序AI_3D拼豆贺卡.png'; a.href = url; a.click();
 }
 function pbSavePng() {
   const c = document.createElement('canvas'); c.width = 640; c.height = 680;

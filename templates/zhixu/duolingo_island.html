@@ -346,11 +346,13 @@
             <h4 style="font-weight:900;margin:0">📖 本年级新课标单词背诵表（点卡发音 · 点 ✓ 打卡掌握）</h4>
             <div class="small text-muted" id="duoMasterProg">本年级已掌握：0 / 48 词</div>
           </div>
-          <div class="d-flex gap-2">
-            <button type="button" class="duo-btn-3d duo-btn-green" style="padding:7px 16px;font-size:12.5px" onclick="duoAutoReadVocab()">🔊 自动连读本页</button>
-            <button type="button" class="duo-btn-3d" style="background:#ce82ff;color:#fff;box-shadow:0 3px 0 #a560e8;padding:7px 16px;font-size:12.5px" onclick="duoToggleEarLoop()" id="duoEarBtn">🌙 睡前磨耳朵</button>
+          <div class="d-flex gap-2 flex-wrap">
+            <button type="button" class="duo-btn-3d duo-btn-green" style="padding:7px 14px;font-size:12.5px" onclick="duoAutoReadVocab()">🔊 自动连读</button>
+            <button type="button" class="duo-btn-3d" style="background:#ce82ff;color:#fff;box-shadow:0 3px 0 #a560e8;padding:7px 14px;font-size:12.5px" onclick="duoToggleEarLoop()" id="duoEarBtn">🌙 睡前磨耳朵</button>
+            <button type="button" class="duo-btn-3d" style="background:#1cb0f6;color:#fff;box-shadow:0 3px 0 #1899d6;padding:7px 14px;font-size:12.5px" onclick="duoStartDictation()">✍️ 在线听写本</button>
           </div>
         </div>
+        <div id="duoDictationBox" style="display:none;background:#eff6ff;border:2px solid #93c5fd;border-radius:18px;padding:16px;margin-bottom:14px"></div>
         <div id="duoVocabList" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px"></div>
       </div>
     </main>
@@ -661,6 +663,42 @@ function duoToggleEarLoop() {
     window.speechSynthesis.speak(u);
   }
   nextW();
+}
+let duoDictCur = null, duoDictOk = 0;
+function duoStartDictation() {
+  const words = duoGetGradeWords();
+  if (!words.length) return;
+  duoDictCur = words[Math.floor(Math.random() * words.length)];
+  const box = document.getElementById('duoDictationBox');
+  box.style.display = 'block';
+  box.innerHTML = `<div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+    <strong style="color:#1e3a8a">✍️ 英语在线听写本（已听写正确 ${duoDictOk} 词 · 提示：${duoDictCur[2]} ${duoDictCur[1]}）</strong>
+    <div class="d-flex gap-2">
+      <button type="button" class="duo-g-pill" style="padding:3px 10px;font-size:12px" onclick="duoSpeak('${duoDictCur[0]}',false)">🔊 正常读</button>
+      <button type="button" class="duo-g-pill" style="padding:3px 10px;font-size:12px" onclick="duoSpeak('${duoDictCur[0]}',true)">🐢 慢速读</button>
+      <button type="button" class="duo-g-pill" style="padding:3px 10px;font-size:12px" onclick="document.getElementById('duoDictationBox').style.display='none'">关闭</button>
+    </div>
+  </div>
+  <div class="d-flex gap-2">
+    <input id="duoDictInp" class="form-control rounded-pill" placeholder="听读音拼写出这个英文单词…" onkeydown="if(event.key==='Enter')duoCheckDictation()">
+    <button type="button" class="duo-btn-3d duo-btn-green" style="padding:8px 20px;font-size:13.5px;white-space:nowrap" onclick="duoCheckDictation()">提交听写</button>
+  </div>
+  <div id="duoDictMsg" class="small fw-bold mt-2"></div>`;
+  duoSpeak(duoDictCur[0], false);
+  setTimeout(() => { const el = document.getElementById('duoDictInp'); if (el) el.focus(); }, 80);
+}
+function duoCheckDictation() {
+  const inp = document.getElementById('duoDictInp'), msg = document.getElementById('duoDictMsg');
+  if (!inp || !duoDictCur) return;
+  const got = (inp.value || '').trim().toLowerCase(), ans = duoDictCur[0].toLowerCase();
+  if (got === ans) {
+    duoDictOk++; duoState.xp += 10; duoState.gems += 8; duoSave(); duoRenderStats(); duoSfx('ok');
+    msg.style.color = '#15803d'; msg.textContent = `🎉 拼写全对！${duoDictCur[0]} (${duoDictCur[1]}) +8💎 +10XP！正在报下一个词…`;
+    setTimeout(duoStartDictation, 900);
+  } else {
+    duoSfx('bad'); msg.style.color = '#dc2626';
+    msg.innerHTML = `💡 正确拼写是：<strong>${duoDictCur[0]}</strong>（你写了：${got || '空'}） <button type="button" class="btn btn-xs btn-outline-info rounded-pill px-2 py-0 ms-1" onclick="duoJumpPhonicsBlend('${duoDictCur[0]}','${duoDictCur[1]}','${duoDictCur[2]}')">🗣️ 去拆解拼读</button>`;
+  }
 }
 function duoAutoReadVocab() {
   const words = duoGetGradeWords().slice(0, 12);
