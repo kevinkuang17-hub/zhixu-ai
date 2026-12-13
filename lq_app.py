@@ -21473,6 +21473,43 @@ def lq_api_remote_control():
     })
 
 
+@app.route('/api/lockquiz/checkin-today-status', methods=['GET'])
+def lq_api_checkin_today_status():
+    """桌面端锁屏强校验：必须确认孩子今天已在服务端完成答题或每日打卡，才允许开放电脑。"""
+    raw_key = (request.headers.get('X-Device-Key') or request.args.get('device_token') or '').strip()
+    dev = _auth_device_key(raw_key)
+    if not dev:
+        return jsonify({'ok': False, 'error': '设备未配对'}), 401
+    owner_id = dev.owner_id or 0
+    today = get_local_now().strftime('%Y-%m-%d')
+    today_start = get_local_now().replace(hour=0, minute=0, second=0, microsecond=0)
+    passed = False
+    answered = 0
+    try:
+        answered = LqAttempt.query.filter(
+            LqAttempt.owner_id == owner_id,
+            LqAttempt.created_at >= today_start,
+        ).count()
+        if answered >= 1:
+            passed = True
+    except Exception:
+        pass
+    if not passed:
+        try:
+            pts_today = LqPointLog.query.filter(
+                LqPointLog.owner_id == owner_id,
+                LqPointLog.created_at >= today_start,
+                LqPointLog.delta > 0,
+            ).count()
+            if pts_today >= 1:
+                passed = True
+        except Exception:
+            pass
+    if not passed and get_setting(f'daily_bonus:{dev.id}:{today}', '') == '1':
+        passed = True
+    return jsonify({'ok': True, 'passed_today': passed, 'answered_today': answered})
+
+
 def _owner_points_balance(owner_id):
     try:
         rows = LqPointLog.query.filter_by(owner_id=owner_id).all()

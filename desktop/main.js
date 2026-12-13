@@ -380,9 +380,9 @@ function createMainWindow(url, locale = 'zh', theme = 'blue') {
       const idx = target.indexOf('#__zx_cmd=');
       if (idx < 0) return;
       const raw = target.slice(idx + '#__zx_cmd='.length);
-      const qIdx = raw.indexOf('?');
-      const act = qIdx >= 0 ? raw.slice(0, qIdx) : raw;
-      const params = qIdx >= 0 ? new URLSearchParams(raw.slice(qIdx + 1)) : new URLSearchParams();
+      const sepIdx = raw.search(/[?&]/);
+      const act = sepIdx >= 0 ? raw.slice(0, sepIdx) : raw;
+      const params = sepIdx >= 0 ? new URLSearchParams(raw.slice(sepIdx + 1)) : new URLSearchParams();
       dispatchDesktopToolAction(act, params);
       win.webContents.executeJavaScript("history.replaceState(null,'',location.pathname+location.search);").catch(() => {});
     } catch (_) {}
@@ -804,13 +804,16 @@ function cancelAutoInstallCountdown() {
 
 function executePendingUpdateInstall() {
   cancelAutoInstallCountdown();
+  appIsQuitting = true;
   setLockGuardianState(false);
+  if (lockWin && !lockWin.isDestroyed()) { try { lockWin.destroy(); } catch (_) {} lockWin = null; }
+  if (remoteLockWin && !remoteLockWin.isDestroyed()) { try { remoteLockWin.destroy(); } catch (_) {} remoteLockWin = null; }
+  if (tray) { try { tray.destroy(); } catch (_) {} tray = null; }
   if (directInstallerPath && fs.existsSync(directInstallerPath)) {
     try {
       const child = spawn(directInstallerPath, ['/S'], { detached: true, stdio: 'ignore' });
       child.unref();
-      appIsQuitting = true;
-      setTimeout(() => app.exit(0), 600);
+      setTimeout(() => app.exit(0), 500);
       return;
     } catch (e) {
       console.error('[Zhixu AI updater] direct silent install failed', e);
@@ -1334,13 +1337,17 @@ iframe{width:100%;height:100%;min-height:540px;border:1px solid #efe9dc;border-r
 ${reasonSafe ? `<div style="background:#fef2f2;border-bottom:1.5px solid #fca5a5;color:#b91c1c;padding:9px 24px;font-size:13.5px;font-weight:800;text-align:center">🚨 实时防沉迷监控拦截：${reasonSafe}，已自动锁定电脑！</div>` : ''}
 <div class="main">
   <div class="card">
+    <div style="display:flex;gap:6px;margin-bottom:10px">
+      <span id="step1Pill" style="flex:1;text-align:center;padding:5px 8px;border-radius:999px;font-size:12px;font-weight:800;background:${requireFace ? '#fef3c7;color:#b45309' : '#dcfce7;color:#15803d'}">${requireFace ? '① 人脸核验：待验证' : '① 免人脸模式'}</span>
+      <span id="step2Pill" style="flex:1;text-align:center;padding:5px 8px;border-radius:999px;font-size:12px;font-weight:800;background:#fef3c7;color:#b45309">② 答题打卡：待完成</span>
+    </div>
     <h3 style="margin:0 0 8px">📷 本人摄像头人脸核验</h3>
     <video id="vid" class="cam" autoplay playsinline muted></video>
-    <div id="faceMsg" style="font-size:13px;color:#64748b;margin-bottom:6px">${requireFace ? '正在自动唤醒摄像头，请正视镜头完成本人核验…' : '已开启免核验模式，可直接线上打卡解锁'}</div>
+    <div id="faceMsg" style="font-size:13px;color:#64748b;margin-bottom:6px">${requireFace ? '正在自动唤醒摄像头，请正视镜头完成本人核验…' : '已开启免人脸模式，完成右侧答题打卡即可解锁'}</div>
     <button class="b-orange" id="btnFace">📷 开启 / 重新检测摄像头</button>
-    <button class="b-green" id="btnUnlock" ${requireFace ? 'disabled style="opacity:.55"' : ''}>✅ 打卡通过 · 解锁电脑 20 分钟</button>
+    <button class="b-green" id="btnUnlock" ${requireFace ? 'disabled style="opacity:.55"' : ''}>✅ 核验人脸与打卡完成 · 开放电脑</button>
     <button class="b-gray" id="btnRedeem" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe">🪙 用 10 积分兑换 20 分钟电脑使用</button>
-    <div class="pin-tip">${hasCustomPin ? '🔐 已启用家长专属解锁密码；到时自动锁回本打卡页。' : '💡 默认应急退出密码：<strong>123456</strong>（打卡或积分兑换解锁 20 分钟后自动锁回）。'}</div>
+    <div class="pin-tip">${hasCustomPin ? '🔐 必须完成「人脸识别 + 右侧答题打卡」后才会开放电脑；应急可输家长密码。' : '💡 必须完成「人脸识别 + 右侧答题打卡」才开放；默认家长应急密码：<strong>123456</strong>。'}</div>
     <div class="pin-row">
       <input id="pinInp" type="password" placeholder="家长安全退出密码${hasCustomPin ? '' : '（默认123456）'}" onfocus="location.hash='#__zx_lock=keyboard&_t='+Date.now()">
       <button class="b-gray" style="width:auto;margin:0;padding:9px 14px" id="btnPin">退出锁屏</button>
@@ -1452,6 +1459,26 @@ window.__pinErr=()=>{document.getElementById('faceMsg').textContent='家长密�
       if (u.hostname === 'vol-down') { adjustSystemVolume('down'); return; }
       if (u.hostname === 'vol-mute') { adjustSystemVolume('mute'); return; }
       if (u.hostname === 'checkin-done') {
+        const lcfg = (readConfig().lockQuiz) || {};
+        if (lcfg.deviceKey) {
+          const bUrl = validBaseUrl(readConfig().serverUrl) ? readConfig().serverUrl.replace(/\/$/, '') : DEFAULT_URL;
+          fetch(bUrl + '/api/lockquiz/checkin-today-status', {
+            method: 'GET',
+            headers: { 'X-Device-Key': lcfg.deviceKey, 'Accept': 'application/json' },
+            signal: AbortSignal.timeout(6000)
+          }).then(r => r.json()).then(d => {
+            if (d && d.ok && d.passed_today) {
+              startTimedUnlock(20, '人脸核验 + 答题打卡通过，奖励开放 20 分钟');
+            } else if (lockWin && !lockWin.isDestroyed()) {
+              lockWin.webContents.executeJavaScript("window.__redeemMsg('请先在右侧完成今天的线上答题/每日打卡，完成后再点击开放电脑！', true);").catch(() => {});
+            }
+          }).catch(() => {
+            if (lockWin && !lockWin.isDestroyed()) {
+              lockWin.webContents.executeJavaScript("window.__redeemMsg('无法校验今日打卡状态，请检查网络或请家长输入密码解锁', true);").catch(() => {});
+            }
+          });
+          return;
+        }
         startTimedUnlock(20, '打卡通过奖励 20 分钟');
         return;
       }

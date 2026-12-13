@@ -68,12 +68,12 @@
 <div class="tab-content">
 {# ───────── 状态 ───────── #}
 <div class="tab-pane fade {% if pc %}show active{% endif %}" id="tStatus">
-  {# ★ 2026-10-18「智能学习中心，还需要支持可以远程开机，因为小孩关机了我们就无法开机了」：家里接入「路由器监控」的路由器替你发开机信号（网络唤醒） #}
+  {% if (wol.rid and wol.mac) or wol_routers %}
   <div class="card lq-card mb-3"><div class="card-body py-2">
     <div class="d-flex align-items-center flex-wrap gap-2">
       <i class="bi bi-power fs-5 text-primary"></i><b>远程开机</b>
       {% if wol.rid and wol.mac %}<span class="small text-secondary">经路由器「{{ (wol_routers|selectattr('id', 'equalto', wol.rid)|map(attribute='name')|first) or wol.rid }}」唤醒 · MAC {{ wol.mac }}{% if wol.last_wake %} · 上次开机 {{ wol.last_wake }}{% endif %}</span>
-      {% else %}<span class="small text-secondary">还没设置：电脑关机后在这里一点就能开机（要家里的路由器已接入「路由器监控」）</span>{% endif %}
+      {% else %}<span class="small text-secondary">设置后可远程唤醒关机电脑</span>{% endif %}
       <span class="ms-auto"></span>
       {% if can_edit %}<button type="button" class="btn btn-primary btn-sm" id="lqWake" data-std-icon="off" {% if not (wol.rid and wol.mac) %}disabled{% endif %}><i class="bi bi-power"></i> 远程开机</button>
       {% if wol_routers %}<button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="collapse" data-bs-target="#lqWolSet" data-std-icon="off"><i class="bi bi-gear"></i> 设置</button>{% endif %}{% endif %}
@@ -81,32 +81,55 @@
     {% if can_edit and wol_routers %}
     <div class="collapse {% if not (wol.rid and wol.mac) %}show{% endif %}" id="lqWolSet"><hr class="my-2">
       <div class="row g-2 align-items-end small">
-        <div class="col-md-4"><label class="form-label small mb-0" for="lqWolR">用哪台路由器唤醒（和这台电脑在同一个家里网络）</label>
+        <div class="col-md-4"><label class="form-label small mb-0" for="lqWolR">用哪台路由器唤醒</label>
           <select id="lqWolR" class="form-select form-select-sm" data-search="on"><option value="">— 选路由器 —</option>
             {% for r in wol_routers %}<option value="{{ r.id }}" {% if wol.rid == r.id %}selected{% endif %}>{{ r.name }}</option>{% endfor %}</select></div>
         <div class="col-md-4"><label class="form-label small mb-0" for="lqWolM">电脑网卡 MAC</label>
           <div class="input-group input-group-sm"><input id="lqWolM" class="form-control font-monospace" value="{{ wol.mac or '' }}" placeholder="AA:BB:CC:DD:EE:FF">
-            <button type="button" class="btn btn-outline-secondary" id="lqWolFind" data-std-icon="off" title="按电脑主机名「{{ dev.hostname or '—' }}」在路由器的在线设备里找"><i class="bi bi-search"></i> 自动查找</button></div></div>
+            <button type="button" class="btn btn-outline-secondary" id="lqWolFind" data-std-icon="off"><i class="bi bi-search"></i> 自动查找</button></div></div>
         <div class="col-md-4"><button type="button" class="btn btn-primary btn-sm" id="lqWolSave">保存</button></div>
       </div>
-      <div class="small text-secondary mt-2">第一次用要在孩子电脑上做好三件事（只做一次）：① 开机进 BIOS，打开 <b>Wake on LAN</b>（有的叫「PCI-E 唤醒 / Power On By PCI-E」）；
-        ② Windows「控制面板 → 电源选项 → 选择电源按钮的功能」里<b>关掉「启用快速启动」</b>；③ 设备管理器 → 网卡 → 电源管理，勾上「允许此设备唤醒计算机」。
-        电脑要<b>插网线</b>（无线网卡大多不支持唤醒）并接着电源。自动查找时电脑要开着。</div>
     </div>{% endif %}
   </div></div>
+  {% endif %}
+  <div class="row g-3 mb-3">
+    <div class="col-md-4">
+      <div class="card lq-card h-100 border-0 shadow-sm" style="background:linear-gradient(135deg,#f0fdf4,#fff)">
+        <div class="card-body">
+          <div class="small text-secondary mb-1">🟢 设备连接与版本</div>
+          <div class="fs-5 fw-bold mb-1" data-lq-live="{{ dev.id }}">{% if not dev.key_hash %}待配对{% elif online %}<span class="text-success">● 实时在线</span>{% else %}<span class="text-secondary">○ 离线</span>{% endif %}</div>
+          <div class="small text-secondary">主机：{{ dev.hostname or '—' }} · V{{ dev.client_version or '—' }}</div>
+          <div class="small text-secondary">最后同步：<span data-lq-last="{{ dev.id }}">{{ dev.last_seen.strftime('%m-%d %H:%M:%S') if dev.last_seen else '—' }}</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card lq-card h-100 border-0 shadow-sm" style="background:linear-gradient(135deg,#eff6ff,#fff)">
+        <div class="card-body">
+          <div class="small text-secondary mb-1">🔒 锁屏与任务栏守护</div>
+          <div class="fs-5 fw-bold mb-1">{% if (cfg.get('hard_lock_at') or 0) > 0 %}<span class="text-danger">已强制硬锁屏</span>{% elif (cfg.get('remote_override_until') or 0) > now_ts %}<span class="text-success">临时开放中</span>{% else %}<span class="text-primary">正常学习守护中</span>{% endif %}</div>
+          <div class="small text-secondary">锁屏时自动隐藏 Windows 任务栏并拦截无关程序，仅完成打卡或家长解锁才开放。</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card lq-card h-100 border-0 shadow-sm" style="background:linear-gradient(135deg,#fffbeb,#fff)">
+        <div class="card-body">
+          <div class="small text-secondary mb-1">📷 人脸识别 + 答题双核验</div>
+          <div class="fs-5 fw-bold mb-1">{% if (cfg.get('face_skip_until') or 0) > now_ts %}<span class="text-warning-emphasis">免人脸测试中</span>{% else %}<span class="text-success">已开启严格双核验</span>{% endif %}</div>
+          <div class="small text-secondary">必须完成「摄像头本人核验 + 线上答题打卡」两步后才自动开放电脑。</div>
+        </div>
+      </div>
+    </div>
+  </div>
   <div class="card lq-card mb-3"><div class="card-body">
-    <div class="row g-3 small">
-      <div class="col-6 col-md-3"><div class="text-secondary">连接</div>
-        <div class="fw-semibold" data-lq-live="{{ dev.id }}">{% if not dev.key_hash %}待配对{% elif online %}<span class="text-success">在线</span>{% else %}离线{% endif %}</div></div>
-      <div class="col-6 col-md-3"><div class="text-secondary">最后同步</div><div class="fw-semibold" data-lq-last="{{ dev.id }}">{{ dev.last_seen.strftime('%m-%d %H:%M:%S') if dev.last_seen else '—' }}</div></div>
-      <div class="col-6 col-md-3"><div class="text-secondary">电脑名 / 版本</div><div class="fw-semibold">{{ dev.hostname or '—' }} / {{ dev.client_version or '—' }}</div></div>
-      <div class="col-6 col-md-3"><div class="text-secondary">设置版本</div><div class="fw-semibold">第 {{ dev.config_version or 0 }} 版</div></div>
+    <div class="row g-3 small d-none">
+      <div class="col-6 col-md-3">第 {{ dev.config_version or 0 }} 版</div>
     </div>
     {% if dev.kind != 'web' and dev.key_hash %}
-    {# ★ 2026-10-22 现场：「在 CRM 系统端展示电脑目前的状态，是解锁，还是答题，还是休息」+ 「做个监控软件…一律发现马上关闭回到主页」—— 锁屏界面每 15 秒报一次细分状态和监控动作 #}
-    <hr class="my-2"><div class="small d-flex flex-wrap align-items-center gap-2"><b>电脑现在：</b>
-      <span data-lq-state="{{ dev.id }}">{% if pc_state.text %}<span class="badge text-bg-{{ pc_state.cls }}" data-lq-cd="{{ pc_state.left }}">{{ pc_state.text }}</span>{% if pc_state.why %} <span class="text-secondary">{{ pc_state.why }}</span>{% endif %}{% else %}<span class="text-secondary">还没收到状态（电脑端 2.59 起每 15 秒上报）</span>{% endif %}</span>
-      <span class="text-secondary">锁屏时监控会藏起任务栏、关掉冒出来的浏览器 / 播放器、把别的程序最小化；只有答题通过或家长解锁才放开。</span></div>
+    <div class="small d-flex flex-wrap align-items-center gap-2"><b>实时运行态：</b>
+      <span data-lq-state="{{ dev.id }}">{% if pc_state.text %}<span class="badge text-bg-{{ pc_state.cls }}" data-lq-cd="{{ pc_state.left }}">{{ pc_state.text }}</span>{% if pc_state.why %} <span class="text-secondary">{{ pc_state.why }}</span>{% endif %}{% else %}<span class="badge text-bg-light border text-secondary">5 秒远程指令通道已就绪</span>{% endif %}</span>
+    </div>
     <div class="small mt-1" data-lq-guard="{{ dev.id }}">{% if pc_state.guard %}<div class="text-secondary">监控最近处理：</div>
       <ul class="mb-0 ps-3">{% for g in pc_state.guard|reverse %}<li>{{ g.t }} {{ guard_acts.get(g.act, g.act) }} <code>{{ g.exe }}</code>{% if g.title %} 「{{ g.title }}」{% endif %}</li>{% endfor %}</ul>{% endif %}</div>
     {% endif %}
@@ -147,22 +170,21 @@
     {% if (cfg.get('remote_override_until') or 0) > now_ts %}<div class="alert alert-info py-1 small mt-2 mb-0">临时开放中，还剩约 {{ (((cfg.get('remote_override_until') or 0) - now_ts) / 60)|round|int }} 分钟</div>{% endif %}
   </div></div>
   {% if can_edit and dev.key_hash %}
-  <div class="card lq-card"><div class="card-header py-2 fw-semibold">远程操作</div><div class="card-body">
+  <div class="card lq-card shadow-sm"><div class="card-header py-2 d-flex justify-content-between align-items-center"><span class="fw-bold">🎛 实时远程管控（5 秒内生效）</span><a href="{{ url_for('lq_remote_control') }}" class="btn btn-outline-primary btn-sm rounded-pill px-3">⚙ 小豆权限与防沉迷设置 →</a></div><div class="card-body">
     <form method="post" class="d-flex flex-wrap gap-2 align-items-center">
       <input type="hidden" name="act" value="quick">
-      <button name="q" value="lock" class="btn btn-sm btn-danger"><i class="bi bi-lock-fill"></i> 立即锁定</button>
-      <button name="q" value="open_now" class="btn btn-sm btn-success"><i class="bi bi-unlock-fill"></i> 立即开放（到今晚）</button>
-      {% if (cfg.get('face_skip_until') or 0) > now_ts %}<button name="q" value="face_unskip" class="btn btn-sm btn-outline-dark">🧪 恢复人脸识别</button>
-      {% else %}<button name="q" value="face_skip" class="btn btn-sm btn-outline-dark" title="家长测试用：1 小时内选名字、答题都不用人脸识别，到点自动恢复">🧪 测试：免人脸识别 1 小时</button>{% endif %}
+      <button name="q" value="lock" class="btn btn-sm btn-danger rounded-pill px-3 fw-bold"><i class="bi bi-lock-fill"></i> 立即锁定（隐藏任务栏）</button>
+      <button name="q" value="force" class="btn btn-sm btn-warning rounded-pill px-3 fw-bold text-dark"><i class="bi bi-camera-video-fill"></i> 立即人脸识别 + 答题锁屏</button>
+      <button name="q" value="open_now" class="btn btn-sm btn-success rounded-pill px-3 fw-bold"><i class="bi bi-unlock-fill"></i> 立即开放（到今晚）</button>
+      {% if (cfg.get('face_skip_until') or 0) > now_ts %}<button name="q" value="face_unskip" class="btn btn-sm btn-outline-dark rounded-pill px-3">🧪 恢复人脸识别</button>
+      {% else %}<button name="q" value="face_skip" class="btn btn-sm btn-outline-secondary rounded-pill px-3" title="家长测试用：1 小时内免人脸识别，到点自动恢复">🧪 免人脸测试 1 小时</button>{% endif %}
       <div class="input-group input-group-sm" style="width:auto">
-        <input type="number" name="minutes" value="60" min="5" max="600" step="1" class="form-control" style="width:80px">
-        <button name="q" value="open" class="btn btn-light"><i class="bi bi-unlock"></i> 分钟 · 临时开放</button></div>
-      <button name="q" value="force" class="btn btn-sm btn-light"><i class="bi bi-pencil-square"></i> 现在答一轮题</button>
-      <button name="q" value="pause" class="btn btn-sm btn-light"><i class="bi bi-pause-circle"></i> 今天暂停答题</button>
-      <button name="q" value="unpause" class="btn btn-sm btn-light"><i class="bi bi-arrow-counterclockwise"></i> 恢复正常</button>
+        <input type="number" name="minutes" value="60" min="5" max="600" step="1" class="form-control" style="width:76px">
+        <button name="q" value="open" class="btn btn-outline-primary"><i class="bi bi-unlock"></i> 分钟·临时开放</button></div>
+      <button name="q" value="pause" class="btn btn-sm btn-outline-secondary rounded-pill px-3"><i class="bi bi-pause-circle"></i> 今天暂停</button>
+      <button name="q" value="unpause" class="btn btn-sm btn-outline-success rounded-pill px-3"><i class="bi bi-arrow-counterclockwise"></i> 恢复正常</button>
     </form>
-    <div class="form-text">电脑在线时几秒内生效（电脑端 2.80 起；旧版本约半分钟）；离线的话下次联网生效。「立即锁定」：整屏锁住、答题也解不开，点「立即开放」或「恢复正常」解除（在电脑上输家长密码也能开）；
-      「立即开放」：不用答题，放行到今晚 24 点，正在显示的答题 / 休息界面马上关，明天恢复正常规则。电脑端 2.80 起支持（旧版本「立即锁定」只会弹出答题）。</div>
+    <div class="form-text mt-2">「立即锁定」：5 秒内隐藏任务栏并全屏硬锁（答题也解不开，点「立即开放」或输家长密码解除）；「立即人脸识别 + 答题锁屏」：5 秒内全屏弹出摄像头核验与线上答题页，孩子完成人脸核验且完成今日打卡后自动开放电脑。</div>
   </div></div>
   {% endif %}
 </div>
