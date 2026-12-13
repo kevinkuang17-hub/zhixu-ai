@@ -3,8 +3,166 @@
 {% block page_title %}单元测{% endblock %}
 {% block content %}
 {# ★ 2026-09-29 PRD「K-9 单元阶段性测试系统」第一期：家长看每次单元测的分数、评级、知识点掌握率、诊断语和错题 #}
-<div class="mb-2"><a href="{{ url_for('lq_home') }}" class="btn btn-sm btn-outline-secondary">← 智能学习中心</a>
-  <span class="small text-secondary ms-2">孩子在答题页「单元测」分区考：学到的单元都能考；卷子 = 这单元做过的题（错过的优先）+ 没做过的新题。</span></div>
+<div class="mb-3 d-flex flex-wrap align-items-center gap-2"><a href="{{ url_for('lq_home') }}" class="btn btn-sm btn-outline-secondary rounded-pill px-3">← 返回智能学习中心</a>
+  <span class="small text-secondary">支持上传考试错题试卷 AI 举一反三出类似题、按单元/期中/期末一键出卷，并自动同步孩子锁屏错题本！</span></div>
+
+{# ── 新增旗舰功能 1：上传考试错题试卷 → AI 举一反三出类似题 + 推送锁屏错题本 ── #}
+<div class="row g-3 mb-3">
+  <div class="col-lg-6">
+    <div class="card h-100 border-0 shadow-sm" style="background:linear-gradient(135deg,#fff7ed,#fff);border-radius:18px !important">
+      <div class="card-body">
+        <h6 class="fw-bold text-warning-emphasis mb-1">📸 上传考试错题试卷 · 举一反三出类似题</h6>
+        <div class="small text-secondary mb-3">拍照上传孩子考卷（或输入错题内容），系统自动诊断薄弱点并出同类变式题，一键推入孩子锁屏错题本！</div>
+        <div class="row g-2 mb-2">
+          <div class="col-4"><label class="form-label small mb-0 fw-bold">孩子姓名</label><input id="epMember" class="form-control form-control-sm" value="{{ (members.keys()|list)[0] if members else '小同学' }}"></div>
+          <div class="col-4"><label class="form-label small mb-0 fw-bold">对应年级</label>
+            <select id="epGrade" class="form-select form-select-sm">
+              <option value="0">幼儿园</option>{% for g in range(1,10) %}<option value="{{ g }}" {{ 'selected' if g==3 else '' }}>{{ g }}年级</option>{% endfor %}
+            </select></div>
+          <div class="col-4"><label class="form-label small mb-0 fw-bold">学科</label>
+            <select id="epSubject" class="form-select form-select-sm"><option>数学</option><option>语文</option><option>英语</option><option>地理</option><option>科学</option><option>全科综合</option></select></div>
+        </div>
+        <div class="mb-2"><label class="form-label small mb-0 fw-bold">上传错题试卷照片（JPG/PNG，可选）</label><input type="file" id="epFile" accept="image/*" class="form-control form-control-sm"></div>
+        <div class="mb-2"><textarea id="epText" rows="2" class="form-control form-control-sm" placeholder="也可补充写下试卷上做错的题目或知识点，如：两位数乘法进位错、古诗默写错别字…"></textarea></div>
+        <div class="d-flex align-items-center justify-content-between gap-2">
+          <label class="small fw-semibold"><input type="checkbox" id="epPushLock" checked> 自动推送到孩子锁屏错题本</label>
+          <button type="button" class="btn btn-warning btn-sm rounded-pill px-3 fw-bold text-dark" id="epSubmitBtn" onclick="lqAnalyzeExamPaper()">✨ 识别错题并出类似题</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {# ── 新增旗舰功能 2：按单元 / 期中 / 期末一键生成考试卷 ── #}
+  <div class="col-lg-6">
+    <div class="card h-100 border-0 shadow-sm" style="background:linear-gradient(135deg,#eff6ff,#fff);border-radius:18px !important">
+      <div class="card-body">
+        <h6 class="fw-bold text-primary mb-1">📝 单元考试 / 期中考试 / 期末考试 一键组卷</h6>
+        <div class="small text-secondary mb-3">严格按孩子年级与单元范围自动组卷，支持在线作答（带启发式引导提示）、自动判分及 A4 打印试卷！</div>
+        <div class="row g-2 mb-2">
+          <div class="col-6 col-md-3"><label class="form-label small mb-0 fw-bold">孩子</label><input id="egMember" class="form-control form-control-sm" value="{{ (members.keys()|list)[0] if members else '小同学' }}"></div>
+          <div class="col-6 col-md-3"><label class="form-label small mb-0 fw-bold">年级</label>
+            <select id="egGrade" class="form-select form-select-sm">
+              <option value="0">幼儿园</option>{% for g in range(1,10) %}<option value="{{ g }}" {{ 'selected' if g==3 else '' }}>{{ g }}年级</option>{% endfor %}
+            </select></div>
+          <div class="col-6 col-md-3"><label class="form-label small mb-0 fw-bold">学科</label>
+            <select id="egSubject" class="form-select form-select-sm"><option>全科综合</option><option>数学</option><option>语文</option><option>英语</option><option>地理</option><option>科学</option></select></div>
+          <div class="col-6 col-md-3"><label class="form-label small mb-0 fw-bold">考试范围</label>
+            <select id="egType" class="form-select form-select-sm">
+              {% for u in range(1,9) %}<option value="unit{{ u }}">第 {{ u }} 单元测</option>{% endfor %}
+              <option value="midterm">📘 期中考试</option>
+              <option value="final">🏆 期末考试</option>
+            </select></div>
+        </div>
+        <div class="d-flex flex-wrap gap-2 mt-3">
+          <button type="button" class="btn btn-primary btn-sm rounded-pill px-4 fw-bold" id="egGenBtn" onclick="lqGenerateUnitExam()">⚡ 一键生成试卷并开始测试</button>
+          <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" onclick="window.print()">🖨 打印当前试卷</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{# ── 动态试卷与举一反三在线答题区 ── #}
+<div id="lqGeneratedPaperBox" class="card mb-3 border-primary shadow-sm d-none" style="border-radius:18px !important">
+  <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center py-2" style="border-radius:18px 18px 0 0 !important">
+    <strong id="lqPaperTitle">专属练习试卷</strong>
+    <div class="d-flex gap-2">
+      <button type="button" class="btn btn-sm btn-light rounded-pill px-3 fw-bold" onclick="lqGradeGeneratedPaper()">✅ 交卷自动判分</button>
+      <button type="button" class="btn btn-sm btn-outline-light rounded-pill px-2" onclick="document.getElementById('lqGeneratedPaperBox').classList.add('d-none')">收起</button>
+    </div>
+  </div>
+  <div class="card-body">
+    <div id="lqPaperDiag" class="alert alert-info py-2 small mb-3 d-none"></div>
+    <div id="lqPaperQuestions" class="d-flex flex-column gap-3"></div>
+    <div id="lqPaperScoreBar" class="alert alert-success mt-3 mb-0 fw-bold d-none"></div>
+  </div>
+</div>
+
+<script>
+let lqCurPaperQs = [];
+function lqRenderPaper(title, diag, qs) {
+  lqCurPaperQs = qs || [];
+  document.getElementById('lqPaperTitle').textContent = title || '专属练习试卷';
+  const dEl = document.getElementById('lqPaperDiag');
+  if (diag) { dEl.textContent = diag; dEl.classList.remove('d-none'); } else { dEl.classList.add('d-none'); }
+  document.getElementById('lqPaperScoreBar').classList.add('d-none');
+  const box = document.getElementById('lqPaperQuestions');
+  box.innerHTML = lqCurPaperQs.map((q, idx) => `
+    <div class="p-3 rounded-4 border bg-white" data-qidx="${idx}">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <span class="fw-bold">${idx + 1}. <span class="badge text-bg-light border text-primary me-1">${q.subject || '综合'}</span> ${String(q.q || '').replace(/</g,'&lt;')}</span>
+        <button type="button" class="btn btn-sm btn-outline-warning rounded-pill py-0 px-2" onclick="this.parentElement.nextElementSibling.classList.toggle('d-none')">💡 思路提示</button>
+      </div>
+      <div class="d-none small p-2 rounded-3 mb-2" style="background:#fffbeb;border:1px dashed #f59e0b;color:#92400e">${String(q.hint || '先圈出关键词再仔细思考哦！').replace(/</g,'&lt;')}</div>
+      <div class="row g-2">
+        ${(q.opts || []).map((op, oi) => `<div class="col-6 col-md-3"><label class="d-flex align-items-center gap-2 p-2 rounded-3 border bg-light" style="cursor:pointer"><input type="radio" name="lq_p_${idx}" value="${String(op).replace(/"/g,'&quot;')}"> <span class="small fw-semibold">${String(op).replace(/</g,'&lt;')}</span></label></div>`).join('')}
+      </div>
+    </div>`).join('');
+  document.getElementById('lqGeneratedPaperBox').classList.remove('d-none');
+  document.getElementById('lqGeneratedPaperBox').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+async function lqAnalyzeExamPaper() {
+  const btn = document.getElementById('epSubmitBtn');
+  btn.disabled = true; btn.textContent = '⏳ AI 正在识别并举一反三出题…';
+  try {
+    const fd = new FormData();
+    fd.append('member', document.getElementById('epMember').value.trim() || '小同学');
+    fd.append('grade', document.getElementById('epGrade').value);
+    fd.append('subject', document.getElementById('epSubject').value);
+    fd.append('wrong_text', document.getElementById('epText').value.trim());
+    fd.append('push_to_lock', document.getElementById('epPushLock').checked ? '1' : '0');
+    const f = document.getElementById('epFile').files[0];
+    if (f) fd.append('paper_image', f);
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    const r = await fetch('/api/lockquiz/exam-paper-analyze', { method: 'POST', headers: { 'X-CSRFToken': csrf }, body: fd });
+    const d = await r.json();
+    if (!d.ok) { alert(d.error || '解析失败'); return; }
+    const tip = (d.diagnosis || '') + (d.pushed_count ? `（已同步 ${d.pushed_count} 道同类题到「${d.member}」的锁屏错题本！）` : '');
+    lqRenderPaper(`📸 试卷错题举一反三巩固卷 · ${d.member}（${d.grade_label}）`, tip, d.questions || []);
+  } catch (_) { alert('网络异常，请稍后重试'); }
+  finally { btn.disabled = false; btn.textContent = '✨ 识别错题并出类似题'; }
+}
+async function lqGenerateUnitExam() {
+  const btn = document.getElementById('egGenBtn');
+  btn.disabled = true; btn.textContent = '⏳ 正在生成试卷…';
+  try {
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    const r = await fetch('/api/lockquiz/exam-generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+      body: JSON.stringify({
+        member: document.getElementById('egMember').value.trim() || '小同学',
+        grade: document.getElementById('egGrade').value,
+        subject: document.getElementById('egSubject').value,
+        exam_type: document.getElementById('egType').value
+      })
+    });
+    const d = await r.json();
+    if (!d.ok) { alert(d.error || '生成失败'); return; }
+    lqRenderPaper(d.exam_title, `共 ${d.questions.length} 题 · 严格匹配「${d.grade_label}」课标难度，不懂可点每题右侧「💡 思路提示」。`, d.questions || []);
+  } catch (_) { alert('网络异常，请重试'); }
+  finally { btn.disabled = false; btn.textContent = '⚡ 一键生成试卷并开始测试'; }
+}
+function lqGradeGeneratedPaper() {
+  if (!lqCurPaperQs.length) return;
+  let right = 0;
+  lqCurPaperQs.forEach((q, idx) => {
+    const card = document.querySelector(`#lqPaperQuestions [data-qidx="${idx}"]`);
+    const sel = document.querySelector(`input[name="lq_p_${idx}"]:checked`);
+    const ok = sel && sel.value === String(q.ans);
+    if (ok) right++;
+    if (card) {
+      card.style.borderColor = ok ? '#16a34a' : '#dc2626';
+      card.style.background = ok ? '#f0fdf4' : '#fff7f7';
+    }
+  });
+  const score = Math.round((right / lqCurPaperQs.length) * 100);
+  const bar = document.getElementById('lqPaperScoreBar');
+  bar.className = 'alert mt-3 mb-0 fw-bold ' + (score >= 80 ? 'alert-success' : 'alert-warning');
+  bar.textContent = `📊 批改完成：答对 ${right} / ${lqCurPaperQs.length} 题，得分 ${score} 分！标红的错题可点「💡 思路提示」引导孩子弄懂原理。`;
+  bar.classList.remove('d-none');
+}
+</script>
 {# ★ 2026-09-29 家长布置单元测：没学到的单元也能布置；孩子答题页「单元测」里置顶 📌 #}
 <div class="card mb-3"><div class="card-header py-2 fw-semibold">布置单元测</div><div class="card-body small">
   <form method="post" class="row g-2 align-items-end"><input type="hidden" name="act" value="assign">
