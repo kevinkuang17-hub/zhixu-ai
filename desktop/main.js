@@ -1558,6 +1558,7 @@ button:active{transform:scale(.98)}
   <div id="zxStealthBrand" style="cursor:default"><strong>🐾 知序 AI 电脑学习助手 · 专注打卡锁屏</strong><div style="font-size:12px;color:#94a3b8">防误关 & 任务栏锁定守护已开启 · 选名字 → 人脸核验 → 智学中心五科自动出题通关解锁</div></div>
   <div class="tools">
     <button class="tbtn" id="btnEyeToggle" onclick="window.__toggleEyeShield()" style="background:rgba(16,185,129,.28);border-color:#34d399">${eyeShieldOn ? '👁 护眼已开' : '👁 护眼已关'}</button>
+    <button class="tbtn" onclick="window.__openManualModal()" style="background:rgba(59,130,246,.28);border-color:#60a5fa">📖 手册·英语跟读</button>
     <button class="tbtn" onclick="window.__toggleVkb()">⌨ 软键盘</button>
     <button class="tbtn" onclick="location.hash='#__zx_lock=vol-down&_t='+Date.now()">🔉 音量-</button>
     <button class="tbtn" onclick="location.hash='#__zx_lock=vol-up&_t='+Date.now()">🔊 音量+</button>
@@ -1709,6 +1710,39 @@ ${reasonSafe ? `<div style="background:#fef2f2;border-bottom:1.5px solid #fca5a5
       <button class="b-gray" style="width:auto;margin:0;padding:9px 14px;background:#1e293b;color:#fff" id="btnPin">密码解锁</button>
     </div>
     <div style="margin-top:12px"><button type="button" onclick="window.__closeQrUnlock()" style="width:auto;margin:0;padding:8px 24px;border-radius:999px;background:#f1f5f9;color:#334155">关闭</button></div>
+  </div>
+</div>
+<!-- 锁屏内置：中英双语使用手册 & 语音英语跟读弹窗（不离锁屏、孩子随时看怎么玩） -->
+<div id="zxManualModal" style="display:none;position:fixed;inset:0;z-index:10005;background:rgba(15,23,42,.75);align-items:center;justify-content:center;padding:18px">
+  <div style="width:min(760px,95vw);max-height:86vh;background:#fffdf9;border-radius:24px;padding:20px 22px;display:flex;flex-direction:column;box-shadow:0 24px 64px rgba(0,0,0,.45)">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <strong style="font-size:18px;color:#0f172a">📖 打卡助手双语手册 & 英语跟读</strong>
+        <button type="button" id="zxManTabGuide" onclick="window.__switchManualTab('guide')" style="width:auto;margin:0;padding:5px 13px;border-radius:999px;background:#2563eb;color:#fff;font-size:12.5px">🎮 怎么玩（中英）</button>
+        <button type="button" id="zxManTabRead" onclick="window.__switchManualTab('read')" style="width:auto;margin:0;padding:5px 13px;border-radius:999px;background:#f1f5f9;color:#334155;font-size:12.5px">🎙 语音英语跟读</button>
+      </div>
+      <button type="button" onclick="window.__closeManualModal()" style="width:auto;margin:0;padding:6px 14px;border-radius:999px;background:#f1f5f9;color:#334155;font-size:12.5px">✕ 关闭</button>
+    </div>
+    <div id="zxManGuidePane" style="overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:10px;padding-right:4px">
+      <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:14px;padding:12px 14px;font-size:13px;line-height:1.7">
+        <strong style="color:#1d4ed8">① 选名字 & 本人刷脸 / Select Name & Face Verify</strong><br>
+        在左侧点击（或下拉选择）自己的名字，正视左下角摄像头完成本人核验（他人不能代替刷脸哦）。<br>
+        <span style="color:#1e40af">Select your name on the left and look at the camera to verify your identity.</span>
+      </div>
+      <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:14px;padding:12px 14px;font-size:13px;line-height:1.7">
+        <strong style="color:#15803d">② 闯关答题、单元考或微信打卡 / Quiz, Unit Exams & WeChat Check-in</strong><br>
+        • 核验通过即刻按你的年级出题（数学/语文/英语/地理/科学），还可点「📝 单元/期中/期末考」挑战试卷。<br>
+        • 不懂可以点「💡 思路提示」看引导，语/英听写可无限次点「🔊 重复听 / 🐢 放慢听」。<br>
+        • 需要交老师微信接龙作业？点首页绿色「💬 微信/小程序老师打卡」刷脸即可直达，完成后点顶部「✅ 完成打卡并锁回」。<br>
+        <span style="color:#166534">Complete grade-locked quizzes, unit exams, or WeChat check-in with Socratic hints & slow dictation!</span>
+      </div>
+      <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:14px;padding:12px 14px;font-size:13px;line-height:1.7">
+        <strong style="color:#b45309">③ 赢烟花、积分与宠物玩具 / Fireworks, Points & Pet Toys</strong><br>
+        通关或打卡完成会绽放全屏庆祝烟花，获得积分和宠物玩具盲盒奖励，并自动开放电脑 20 分钟！点击「↩ 返回重选」还能刷脸进入家长授权的 AI 萌宠、应用广场与知序小豆。<br>
+        <span style="color:#92400e">Pass to unlock fullscreen fireworks, bonus points, Pet Toy rewards, and 20 minutes of computer time!</span>
+      </div>
+    </div>
+    <div id="zxManReadPane" style="display:none;overflow-y:auto;flex:1;flex-direction:column;gap:9px;padding-right:4px"></div>
   </div>
 </div>
 <!-- 全屏庆祝烟花画布 & 答题/打卡完成奖励弹窗 -->
@@ -2219,6 +2253,80 @@ function launchCelebrationFireworks(durationMs){
 window.__closeCelebration=()=>{
   const m = document.getElementById('zxCelebrateModal'); if(m) m.style.display = 'none';
   const c = document.getElementById('zxFireworksCanvas'); if(c) c.style.display = 'none';
+};
+
+const ZX_MAN_SENTENCES = [
+  { en: "Hello! Welcome to Zhixu AI Study Assistant.", zh: "你好！欢迎使用知序 AI 电脑学习助手。" },
+  { en: "Please select your name and look at the camera.", zh: "请先选择你的名字，然后正视摄像头。" },
+  { en: "Face verification passed! Let's start today's check-in.", zh: "人脸核验通过啦！让我们开始今天的打卡吧。" },
+  { en: "Eye-care mode is on to protect my eyes.", zh: "护眼模式已经开启，保护我的眼睛。" },
+  { en: "I need a hint to understand how to solve this problem.", zh: "我需要一个思路提示来理解这道题怎么做。" },
+  { en: "Please read the English dictation slowly again.", zh: "请再慢速朗读一遍这个英语听写。" },
+  { en: "I will practice my wrong questions until I master them.", zh: "我会把错题再练一遍，直到彻底掌握。" },
+  { en: "Hooray! I finished my check-in and earned a pet toy reward!", zh: "太棒啦！我完成了打卡，还赢得了宠物玩具奖励！" },
+  { en: "Keep up the good work and try even harder next time!", zh: "继续保持，下次再接再厉！" }
+];
+window.__zxManSpeak=(txt, rate)=>{
+  try{
+    if(!window.speechSynthesis) return;
+    window.speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(txt);
+    u.lang='en-US'; u.rate=rate||1.0;
+    window.speechSynthesis.speak(u);
+  }catch(_){}
+};
+window.__zxManMic=(idx, btn)=>{
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  const res=document.getElementById('zxManRes_'+idx);
+  if(!SR){ if(res){ res.style.color='#b45309'; res.textContent='💡 请先点🔊听标准发音大声跟读练习！'; } return; }
+  const rec=new SR(); rec.lang='en-US'; rec.interimResults=false;
+  btn.textContent='🎙 聆听中…';
+  rec.onresult=(ev)=>{
+    const sp=String((ev.results&&ev.results[0]&&ev.results[0][0]&&ev.results[0][0].transcript)||'').trim();
+    const tw=ZX_MAN_SENTENCES[idx].en.toLowerCase().replace(/[^a-z0-9\s]/g,'').split(/\s+/).filter(Boolean);
+    const sw=sp.toLowerCase().replace(/[^a-z0-9\s]/g,'').split(/\s+/).filter(Boolean);
+    let hit=0; tw.forEach(w=>{ if(sw.includes(w)) hit++; });
+    const pct=tw.length?Math.round(hit/tw.length*100):0;
+    if(pct>=70){ playQuizSfx('correct'); res.style.color='#15803d'; res.textContent='🌟🌟🌟 太棒啦！「'+sp+'」匹配度 '+pct+'%！'; }
+    else{ playQuizSfx('wrong'); res.style.color='#b45309'; res.textContent='💪 再试一次！「'+sp+'」（'+pct+'%），先点🐢慢速听清再读！'; }
+  };
+  rec.onend=()=>{ btn.textContent='🎤 跟读测评'; };
+  try{ rec.start(); }catch(_){}
+};
+window.__switchManualTab=(tab)=>{
+  const gp=document.getElementById('zxManGuidePane'), rp=document.getElementById('zxManReadPane');
+  const tg=document.getElementById('zxManTabGuide'), tr=document.getElementById('zxManTabRead');
+  if(!gp||!rp) return;
+  if(tab==='read'){
+    gp.style.display='none'; rp.style.display='flex';
+    tg.style.background='#f1f5f9'; tg.style.color='#334155';
+    tr.style.background='#2563eb'; tr.style.color='#fff';
+    if(!rp.dataset.inited){
+      rp.dataset.inited='1';
+      rp.innerHTML=ZX_MAN_SENTENCES.map((s,i)=>
+        '<div style="background:#fff;border:1.5px solid #e2e8f0;border-radius:14px;padding:11px 13px">'
+        +'<div style="font-size:14.5px;font-weight:800;color:#0f172a">'+(i+1)+'. '+s.en+'</div>'
+        +'<div style="font-size:12px;color:#64748b;margin:2px 0 8px">'+s.zh+'</div>'
+        +'<div style="display:flex;gap:6px;flex-wrap:wrap">'
+        +'<button type="button" onclick="window.__zxManSpeak(ZX_MAN_SENTENCES['+i+'].en,1.0)" style="width:auto;margin:0;padding:5px 12px;border-radius:999px;background:#2563eb;color:#fff;font-size:12px">🔊 正常听</button>'
+        +'<button type="button" onclick="window.__zxManSpeak(ZX_MAN_SENTENCES['+i+'].en,0.65)" style="width:auto;margin:0;padding:5px 12px;border-radius:999px;background:#0891b2;color:#fff;font-size:12px">🐢 慢速跟读</button>'
+        +'<button type="button" onclick="window.__zxManMic('+i+',this)" style="width:auto;margin:0;padding:5px 12px;border-radius:999px;background:#10b981;color:#fff;font-size:12px">🎤 跟读测评</button>'
+        +'</div><div id="zxManRes_'+i+'" style="font-size:12px;font-weight:800;margin-top:6px"></div></div>'
+      ).join('');
+    }
+  }else{
+    rp.style.display='none'; gp.style.display='flex';
+    tr.style.background='#f1f5f9'; tr.style.color='#334155';
+    tg.style.background='#2563eb'; tg.style.color='#fff';
+  }
+};
+window.__openManualModal=()=>{
+  const m=document.getElementById('zxManualModal'); if(m) m.style.display='flex';
+  window.__switchManualTab('guide');
+};
+window.__closeManualModal=()=>{
+  try{ if(window.speechSynthesis) window.speechSynthesis.cancel(); }catch(_){}
+  const m=document.getElementById('zxManualModal'); if(m) m.style.display='none';
 };
 window.__showCelebration=(opts)=>{
   const o = opts || {};
