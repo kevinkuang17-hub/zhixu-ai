@@ -105,10 +105,22 @@
 .duo-btn-gray{background:#fff;color:#777;border:2px solid var(--duo-border);border-bottom-width:4px}
 .duo-btn-3d:disabled{background:#e5e5e5;color:#afafaf;box-shadow:none;cursor:not-allowed}
 
-/* 通关结算大屏 */
+/* 通关结算大屏 + 3.0 闪卡图鉴 / 60秒闪电词王 / 换装小多 */
 .duo-win-box{text-align:center;padding:24px 12px}
 .duo-stat-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;max-width:520px;margin:24px auto}
 .duo-stat-pill{border-radius:18px;padding:14px 10px;color:#fff;font-weight:900}
+.duo-cards-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+@media(max-width:720px){.duo-cards-grid{grid-template-columns:repeat(2,1fr)}}
+.duo-fcard{border-radius:18px;padding:14px 10px;text-align:center;cursor:pointer;transition:transform .18s;border:2.5px solid #e2e8f0;background:#fff;position:relative;overflow:hidden}
+.duo-fcard:hover{transform:translateY(-4px) scale(1.03)}
+.duo-fcard.rare{border-color:#c084fc;background:linear-gradient(155deg,#faf5ff,#f3e8ff);box-shadow:0 8px 20px rgba(168,85,247,.16)}
+.duo-fcard.legend{border-color:#f59e0b;background:linear-gradient(155deg,#fffbeb,#fef3c7 60%,#fde68a);box-shadow:0 10px 24px rgba(245,158,11,.24)}
+.duo-fcard.locked{filter:grayscale(1);opacity:.48;background:#f1f5f9}
+.duo-chest-btn{border:2.5px solid #f59e0b;border-bottom-width:5px;background:linear-gradient(135deg,#fffbeb,#fde68a);color:#92400e;border-radius:18px;padding:8px 18px;font-size:13px;font-weight:900;cursor:pointer;box-shadow:0 8px 18px rgba(245,158,11,.22)}
+.duo-chest-btn.opened{opacity:.55;border-style:dashed;box-shadow:none}
+.duo-owl-hero{background:linear-gradient(145deg,#f0fdf4,#d7ffb8);border:2px solid #86efac;border-radius:20px;padding:14px;text-align:center}
+.duo-owl-avatar{font-size:52px;line-height:1.1;cursor:pointer;display:inline-block;transition:transform .2s}
+.duo-owl-avatar:hover{transform:scale(1.16) rotate(-6deg)}
 </style>
 
 <div class="duo-app" id="duoApp">
@@ -123,10 +135,11 @@
         </div>
       </div>
       <button type="button" class="duo-nav-item active" onclick="duoSwitchTab('map',this)"><span>🏠</span><span>闯关地图 (16课)</span></button>
+      <button type="button" class="duo-nav-item" onclick="duoSwitchTab('blitz',this)"><span>⚡</span><span>60秒闪电词王</span></button>
+      <button type="button" class="duo-nav-item" onclick="duoSwitchTab('cards',this)"><span>🎴</span><span>魔法闪卡 (<span id="duoCardCnt">0</span>/16)</span></button>
       <button type="button" class="duo-nav-item" onclick="duoSwitchTab('stories',this)"><span>🎭</span><span>英语小剧场</span></button>
       <button type="button" class="duo-nav-item" onclick="duoSwitchTab('shop',this)"><span>🛒</span><span>宝石商店 & 养宠</span></button>
       <button type="button" class="duo-nav-item" onclick="duoSwitchTab('vocab',this)"><span>📖</span><span>生词本 (<span id="duoVocabCnt">0</span>)</span></button>
-      <button type="button" class="duo-nav-item" onclick="duoStartQuickReview()"><span>⚡</span><span>错题闪电复盘</span></button>
       <a href="{{ url_for('app_portal') }}" class="duo-nav-item" id="duoBackPortal"><span>←</span><span>返回门户</span></a>
     </aside>
 
@@ -145,6 +158,34 @@
       </div>
 
       <div id="duoMapView"></div>
+      <div id="duoBlitzView" style="display:none" class="duo-card">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+          <div>
+            <h4 style="font-weight:900;margin:0;color:#b45309">⚡ 60 秒闪电词王大挑战 (Match Madness)</h4>
+            <div class="small text-muted">极速消除中英词卡！连击越高分越高，破纪录赢 +30 XP、+20 💎 与 AI 萌宠升级经验！</div>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <span class="badge bg-danger rounded-pill px-3 py-2 fs-6" id="duoBlitzTimer">⏱️ 60s</span>
+            <span class="badge bg-warning text-dark rounded-pill px-3 py-2 fs-6" id="duoBlitzScore">🏆 0 分</span>
+            <span class="badge bg-primary rounded-pill px-3 py-2" id="duoBlitzBest">最高：0</span>
+          </div>
+        </div>
+        <div id="duoBlitzArena" class="text-center py-4">
+          <div style="font-size:64px">⚡🦉⚡</div>
+          <p class="fw-bold text-muted my-2">准备好了吗？60 秒内疯狂配对中英文单词，看看你能连消多少对！</p>
+          <button type="button" class="duo-btn-3d duo-btn-green" onclick="duoStartBlitz()">🚀 开始 60 秒闪电挑战！</button>
+        </div>
+      </div>
+      <div id="duoCardsView" style="display:none" class="duo-card">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+          <div>
+            <h4 style="font-weight:900;margin:0;color:#6b21a8">🎴 英语魔法闪卡图鉴盲盒册</h4>
+            <div class="small text-muted">每完成 1 节闯关课或开启黄金宝箱，随机解锁 1 张稀有闪卡！点击已解锁闪卡听地道例句！</div>
+          </div>
+          <button type="button" class="duo-btn-3d" style="background:#ce82ff;color:#fff;box-shadow:0 4px 0 #a560e8;padding:8px 18px;font-size:13px" onclick="duoDrawWordCard(true)">🎁 25💎 抽一张闪卡</button>
+        </div>
+        <div class="duo-cards-grid" id="duoCardsGrid"></div>
+      </div>
       <div id="duoStoriesView" style="display:none" class="duo-card">
         <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
           <div>
@@ -193,6 +234,17 @@
         <span style="color:#ff9600" title="连胜天数">🔥 <span id="duoStreakNum">1</span></span>
         <span style="color:#1cb0f6" title="蓝宝石">💎 <span id="duoGemsNum">120</span></span>
         <span style="color:#ff4b4b;cursor:pointer" title="点击用 30 宝石补满红心" onclick="duoRefillHearts()">❤️ <span id="duoHeartsNum">5</span></span>
+      </div>
+
+      <div class="duo-owl-hero">
+        <div class="duo-owl-avatar" id="duoOwlAvatar" onclick="duoPetOwl()" title="点我互动说话！">🦉</div>
+        <div style="font-size:13.5px;font-weight:900;color:#166534;margin-top:4px" id="duoOwlLine">嗨小天才！点我换装或一起闯关吧！</div>
+        <div class="d-flex justify-content-center gap-1 mt-2 flex-wrap">
+          <button type="button" class="duo-g-pill" style="padding:3px 9px;font-size:11px" onclick="duoWearOutfit('🦉','经典小多')">🦉 经典</button>
+          <button type="button" class="duo-g-pill" style="padding:3px 9px;font-size:11px" onclick="duoWearOutfit('🦸‍♂️','超级英雄小多')">🦸‍♂️ 英雄</button>
+          <button type="button" class="duo-g-pill" style="padding:3px 9px;font-size:11px" onclick="duoWearOutfit('👑','黄金国王小多')">👑 国王</button>
+          <button type="button" class="duo-g-pill" style="padding:3px 9px;font-size:11px" onclick="duoWearOutfit('🚀','太空宇航小多')">🚀 太空</button>
+        </div>
       </div>
 
       <div class="duo-card">
@@ -370,7 +422,32 @@ const DUO_STORIES = [
   }
 ];
 
-let duoState = { xp: 40, todayXp: 0, streak: 3, gems: 120, hearts: 5, done: [], vocab: ['cat · 猫','panda · 大熊猫','rainbow · 彩虹','rocket · 火箭'], grade: 'g1', todayLessons: 0 };
+let duoState = { xp: 40, todayXp: 0, streak: 3, gems: 120, hearts: 5, done: [], vocab: ['cat · 猫','panda · 大熊猫','rainbow · 彩虹','rocket · 火箭'], grade: 'g1', todayLessons: 0, cards: ['c_cat','c_panda'], chests: [], bestBlitz: 0, outfit: '🦉' };
+
+const DUO_CARDS_POOL = [
+  { id:'c_cat', em:'🐱', en:'Cat', zh:'奶油小猫', sent:'The cute cat loves milk!', r:'common' },
+  { id:'c_panda', em:'🐼', en:'Panda', zh:'国宝熊猫', sent:'Pandas eat fresh bamboo.', r:'common' },
+  { id:'c_capy', em:'🦫', en:'Capybara', zh:'佛系卡皮巴拉', sent:'Capybara is super chill!', r:'rare' },
+  { id:'c_uni', em:'🦄', en:'Unicorn', zh:'彩虹独角兽', sent:'The unicorn flies over the rainbow!', r:'legend' },
+  { id:'c_dragon', em:'🐉', en:'Dragon', zh:'黄金神龙', sent:'A golden dragon guards the sky!', r:'legend' },
+  { id:'c_rocket', em:'🚀', en:'Rocket', zh:'太空火箭', sent:'Our rocket blasts off to the moon!', r:'rare' },
+  { id:'c_fox', em:'🦊', en:'Fox', zh:'机智小狐狸', sent:'The clever fox finds the treasure.', r:'common' },
+  { id:'c_dino', em:'🦖', en:'Dinosaur', zh:'霸王龙', sent:'The green dinosaur roars loudly!', r:'rare' },
+  { id:'c_castle', em:'🏰', en:'Castle', zh:'魔法城堡', sent:'Welcome to the magic castle!', r:'rare' },
+  { id:'c_crown', em:'👑', en:'Crown', zh:'星钻王冠', sent:'You won the golden crown!', r:'legend' },
+  { id:'c_boba', em:'🧋', en:'Milk Tea', zh:'黑糖奶茶', sent:'This milk tea is yummy!', r:'common' },
+  { id:'c_berry', em:'🍓', en:'Strawberry', zh:'爆汁草莓', sent:'Sweet red strawberries!', r:'common' },
+  { id:'c_rainbow', em:'🌈', en:'Rainbow', zh:'七色彩虹', sent:'Look at the bright rainbow!', r:'common' },
+  { id:'c_robot', em:'🤖', en:'Robot', zh:'AI 机器人', sent:'My robot helps me learn English!', r:'rare' },
+  { id:'c_whale', em:'🐋', en:'Whale', zh:'星海蓝鲸', sent:'The giant whale swims in the ocean.', r:'rare' },
+  { id:'c_star', em:'🌟', en:'Superstar', zh:'英语超级之星', sent:'You are an English superstar!', r:'legend' }
+];
+const DUO_BLITZ_POOL = [
+  ['猫','cat'],['狗','dog'],['熊猫','panda'],['兔子','rabbit'],['狮子','lion'],['苹果','apple'],['蛋糕','cake'],['牛奶','milk'],
+  ['彩虹','rainbow'],['火箭','rocket'],['学校','school'],['老师','teacher'],['朋友','friend'],['太阳','sun'],['月亮','moon'],
+  ['星星','star'],['蓝色','blue'],['红色','red'],['快乐','happy'],['谢谢','thanks'],['爸爸','father'],['妈妈','mother'],
+  ['飞机','plane'],['高铁','train'],['海洋','ocean'],['梦想','dream'],['书本','book'],['铅笔','pencil'],['西瓜','watermelon'],['音乐','music']
+];
 try {
   const sv = JSON.parse(localStorage.getItem('zhixu_duo_state_v1') || 'null');
   if (sv && typeof sv === 'object') duoState = Object.assign(duoState, sv);
@@ -395,6 +472,9 @@ function duoRenderStats() {
   document.getElementById('duoGemsNum').textContent = duoState.gems;
   document.getElementById('duoHeartsNum').textContent = duoState.hearts;
   document.getElementById('duoVocabCnt').textContent = duoState.vocab.length;
+  const cc = document.getElementById('duoCardCnt'); if (cc) cc.textContent = (duoState.cards || []).length;
+  const bb = document.getElementById('duoBlitzBest'); if (bb) bb.textContent = '最高：' + (duoState.bestBlitz || 0);
+  const oa = document.getElementById('duoOwlAvatar'); if (oa) oa.textContent = duoState.outfit || '🦉';
   document.getElementById('duoQ1Txt').textContent = `${Math.min(20, duoState.todayXp)} / 20`;
   document.getElementById('duoQ1Fill').style.width = Math.min(100, (duoState.todayXp / 20) * 100) + '%';
   document.getElementById('duoQ2Txt').textContent = `${Math.min(1, duoState.todayLessons)} / 1`;
@@ -429,12 +509,15 @@ function duoRenderMap() {
         <div class="duo-node-lbl">${l.name}</div>
       </div>`;
     }).join('');
+    const chestOpened = (duoState.chests || []).includes(u.id);
     return `<section>
       <div class="duo-unit-head" style="background:${u.color};box-shadow:0 5px 0 ${u.shadow}">
         <div><div style="font-size:19px;font-weight:900">${u.title}</div><div style="font-size:13px;opacity:.92;margin-top:2px">${u.sub}</div></div>
-        <span style="font-size:32px">🦉</span>
+        <span style="font-size:32px">${duoState.outfit || '🦉'}</span>
       </div>
-      <div class="duo-path">${nodes}</div>
+      <div class="duo-path">${nodes}
+        <button type="button" class="duo-chest-btn ${chestOpened ? 'opened' : ''}" onclick="duoOpenChest('${u.id}')">${chestOpened ? '✅ 本单元黄金宝箱已开启' : '🎁 开启本单元黄金神秘宝箱 (+30💎 + 闪卡)'}</button>
+      </div>
     </section>`;
   }).join('');
 }
@@ -448,15 +531,121 @@ function duoSetGrade(g, btn) {
 function duoSwitchTab(tab, btn) {
   document.querySelectorAll('.duo-left .duo-nav-item').forEach(x => x.classList.remove('active'));
   if (btn) btn.classList.add('active');
-  document.getElementById('duoMapView').style.display = tab === 'map' ? 'block' : 'none';
-  document.getElementById('duoStoriesView').style.display = tab === 'stories' ? 'block' : 'none';
-  document.getElementById('duoShopView').style.display = tab === 'shop' ? 'block' : 'none';
-  document.getElementById('duoVocabView').style.display = tab === 'vocab' ? 'block' : 'none';
+  ['map','blitz','cards','stories','shop','vocab'].forEach(k => {
+    const el = document.getElementById('duo' + k.charAt(0).toUpperCase() + k.slice(1) + 'View');
+    if (el) el.style.display = tab === k ? 'block' : 'none';
+  });
   if (tab === 'stories') duoStartStory(0);
+  if (tab === 'cards') duoRenderCards();
   if (tab === 'vocab') {
     document.getElementById('duoVocabList').innerHTML = duoState.vocab.map(w =>
       `<button type="button" class="duo-tile" onclick="duoSpeak('${w.split('·')[0].trim()}')">🔊 ${w}</button>`
     ).join('');
+  }
+}
+function duoPetOwl() {
+  const cheers = ['Awesome! Let us learn English!', 'You are a superstar!', 'I believe in you!', 'Keep going, little genius!'];
+  const pick = cheers[Math.floor(Math.random() * cheers.length)];
+  duoSpeak(pick);
+  duoSfx('ok');
+  document.getElementById('duoOwlLine').textContent = '🦉 “' + pick + '”';
+}
+function duoWearOutfit(icon, name) {
+  duoState.outfit = icon; duoSave(); duoRenderStats(); duoRenderMap();
+  duoSfx('sparkle');
+  document.getElementById('duoOwlLine').textContent = `✨ 已换装为【${name}】！超酷！`;
+}
+function duoOpenChest(uid) {
+  if (!Array.isArray(duoState.chests)) duoState.chests = [];
+  if (duoState.chests.includes(uid)) { if (window.ZXCreative) ZXCreative.toast('🎁 这个单元的宝箱已经领过啦，去挑战下一单元吧！'); return; }
+  duoState.chests.push(uid);
+  duoState.gems += 30;
+  duoSave(); duoRenderStats(); duoRenderMap();
+  const card = duoDrawWordCard(false);
+  if (window.ZXCreative) ZXCreative.reward('duolingo_chest', 8, `🎁 黄金宝箱大爆发！+30💎 · 解锁闪卡【${card ? card.en : 'Superstar'}】`);
+}
+function duoRenderCards() {
+  const owned = duoState.cards || [];
+  document.getElementById('duoCardsGrid').innerHTML = DUO_CARDS_POOL.map(c => {
+    const has = owned.includes(c.id);
+    const rLbl = c.r === 'legend' ? '👑 传说金卡' : (c.r === 'rare' ? '💎 稀有紫卡' : '⭐ 萌趣卡');
+    return `<div class="duo-fcard ${has ? c.r : 'locked'}" onclick="${has ? `duoSpeak('${c.en}. ${c.sent}');if(window.ZXCreative)ZXCreative.toast('🔊 ${c.en} (${c.zh}) · ${c.sent}')` : `if(window.ZXCreative)ZXCreative.toast('🔒 通关闯关课或用宝石抽卡即可解锁这张闪卡！')`}">
+      <div style="font-size:10px;font-weight:900;color:#b45309">${rLbl}</div>
+      <div style="font-size:44px;margin:6px 0">${has ? c.em : '❓'}</div>
+      <div style="font-size:15px;font-weight:900">${has ? c.en : '待解锁'}</div>
+      <div style="font-size:11.5px;color:#64748b">${has ? c.zh : '???'}</div>
+    </div>`;
+  }).join('');
+}
+function duoDrawWordCard(payGems) {
+  if (!Array.isArray(duoState.cards)) duoState.cards = [];
+  if (payGems) {
+    if (duoState.gems < 25) { if (window.ZXCreative) { ZXCreative.sfx('err'); ZXCreative.toast('💎 宝石不足 25，快去闯关或玩闪电词王赚宝石！'); } return null; }
+    duoState.gems -= 25;
+  }
+  const locked = DUO_CARDS_POOL.filter(c => !duoState.cards.includes(c.id));
+  const pick = (locked.length ? locked : DUO_CARDS_POOL)[Math.floor(Math.random() * (locked.length || DUO_CARDS_POOL.length))];
+  if (pick && !duoState.cards.includes(pick.id)) duoState.cards.push(pick.id);
+  duoSave(); duoRenderStats(); duoRenderCards();
+  if (payGems && pick && window.ZXCreative) {
+    ZXCreative.sfx('win'); ZXCreative.fireworks();
+    ZXCreative.toast(`🎴 恭喜抽中英语魔法闪卡：${pick.em} ${pick.en} (${pick.zh})！`);
+    duoSpeak(pick.en + '! ' + pick.sent);
+  }
+  return pick;
+}
+
+// ⚡ 60 秒闪电词王大挑战 (Match Madness)
+let bzTimer = null, bzSec = 60, bzScore = 0, bzCombo = 0, bzPick = null, bzPairs = [];
+function duoStartBlitz() {
+  clearInterval(bzTimer);
+  bzSec = 60; bzScore = 0; bzCombo = 0; bzPick = null;
+  document.getElementById('duoBlitzTimer').textContent = '⏱️ 60s';
+  document.getElementById('duoBlitzScore').textContent = '🏆 0 分';
+  duoRenderBlitzBatch();
+  bzTimer = setInterval(() => {
+    bzSec--;
+    document.getElementById('duoBlitzTimer').textContent = `⏱️ ${bzSec}s`;
+    if (bzSec <= 0) {
+      clearInterval(bzTimer);
+      const isNew = bzScore > (duoState.bestBlitz || 0);
+      if (isNew) duoState.bestBlitz = bzScore;
+      duoState.xp += 30; duoState.todayXp += 30; duoState.gems += 20;
+      duoSave(); duoRenderStats();
+      document.getElementById('duoBlitzArena').innerHTML = `<div style="font-size:66px">🏆</div><h3 style="font-weight:900;color:#b45309">闪电挑战结束！得分 ${bzScore} 分 ${isNew ? '🎉 新纪录！' : ''}</h3><p class="fw-bold text-muted">获赠 +30 XP、+20 💎 蓝宝石与 AI 萌宠经验！</p><button type="button" class="duo-btn-3d duo-btn-green" onclick="duoStartBlitz()">⚡ 再挑战一次！</button>`;
+      if (window.ZXCreative) ZXCreative.reward('duolingo_blitz', 8, `⚡ 60秒闪电词王得分 ${bzScore} 分！`);
+    }
+  }, 1000);
+}
+function duoRenderBlitzBatch() {
+  bzPairs = [...DUO_BLITZ_POOL].sort(() => Math.random() - 0.5).slice(0, 5);
+  const left = bzPairs.map((p, i) => ({ txt: p[0], k: i })).sort(() => Math.random() - 0.5);
+  const right = bzPairs.map((p, i) => ({ txt: p[1], k: i })).sort(() => Math.random() - 0.5);
+  document.getElementById('duoBlitzArena').innerHTML = `
+    <div class="mb-2 fw-bold" style="color:#db2777">${bzCombo >= 3 ? '🔥 闪电连击 ×' + bzCombo + '！势不可挡！' : '⚡ 快速点击左右配对消除，消完自动刷新下一波！'}</div>
+    <div class="duo-match-grid">
+      <div class="duo-match-col">${left.map(x => `<button type="button" class="duo-match-btn" data-side="L" data-k="${x.k}" onclick="duoTapBlitz(this)">${x.txt}</button>`).join('')}</div>
+      <div class="duo-match-col">${right.map(x => `<button type="button" class="duo-match-btn" data-side="R" data-k="${x.k}" onclick="duoTapBlitz(this)">🔊 ${x.txt}</button>`).join('')}</div>
+    </div>`;
+}
+function duoTapBlitz(btn) {
+  const side = btn.dataset.side, k = btn.dataset.k;
+  if (side === 'R') duoSpeak(btn.textContent.replace('🔊 ', ''));
+  if (!bzPick) { bzPick = btn; btn.classList.add('sel'); return; }
+  if (bzPick.dataset.side === side) { bzPick.classList.remove('sel'); bzPick = btn; btn.classList.add('sel'); return; }
+  if (bzPick.dataset.k === k) {
+    bzPick.classList.remove('sel'); bzPick.classList.add('ok'); btn.classList.add('ok');
+    bzPick = null; bzCombo++; bzScore += 10 + Math.min(20, bzCombo * 2);
+    document.getElementById('duoBlitzScore').textContent = `🏆 ${bzScore} 分`;
+    duoSfx('ok');
+    if (document.querySelectorAll('#duoBlitzArena .duo-match-btn:not(.ok)').length === 0) {
+      setTimeout(duoRenderBlitzBatch, 180);
+    }
+  } else {
+    const p = bzPick; bzPick = null; bzCombo = 0;
+    p.classList.remove('sel'); p.classList.add('bad'); btn.classList.add('bad');
+    duoSfx('bad');
+    setTimeout(() => { p.classList.remove('bad'); btn.classList.remove('bad'); }, 320);
   }
 }
 function duoBuyItem(item, cost) {
@@ -710,9 +899,10 @@ function duoCheckOrNext() {
   if (isOk) {
     curCorrectCnt++; curCombo++;
     duoSfx('ok');
+    if (curCombo === 3 || curCombo === 5) duoSpeak(curCombo === 5 ? 'Unstoppable! Superstar!' : 'Awesome!');
     foot.className = 'duo-l-foot ok';
     chk.className = 'duo-btn-3d duo-btn-green';
-    msg.innerHTML = `<span style="color:#46a302">🎉 太棒了！Awesome! ${curCombo >= 3 ? '🔥 连续答对 ' + curCombo + ' 题！' : ''}</span>`;
+    msg.innerHTML = `<span style="color:#46a302">${duoState.outfit || '🦉'} 太棒了！Awesome! ${curCombo >= 3 ? '🔥 连续答对 ' + curCombo + ' 题！' : ''}</span>`;
   } else {
     curCombo = 0;
     duoState.hearts = Math.max(1, duoState.hearts - 1);
@@ -740,12 +930,14 @@ function duoShowWin() {
   duoState.xp += earnedXp; duoState.todayXp += earnedXp; duoState.gems += 10; duoState.todayLessons++;
   if (curLesson && !duoState.done.includes(curLesson.id)) duoState.done.push(curLesson.id);
   duoSave();
+  const newCard = duoDrawWordCard(false);
   if (window.ZXCreative) ZXCreative.reward('duolingo', 6, `🦉 完成多邻国英语闯关《${curLesson ? curLesson.name : ''}》！+${earnedXp} XP`);
 
   document.getElementById('duoLessonBody').innerHTML = `<div class="duo-win-box">
-    <div style="font-size:84px;animation:duoBounce 1.2s infinite">🦉</div>
+    <div style="font-size:84px;animation:duoBounce 1.2s infinite">${duoState.outfit || '🦉'}</div>
     <h1 style="font-weight:900;color:#ffc800;margin:8px 0">课程通关啦！Lesson Complete!</h1>
     <p style="color:#777;font-weight:800">你坚持完成了本节英语听说读写闯关，AI 萌宠经验与智学积分已自动同步！</p>
+    ${newCard ? `<div style="display:inline-block;margin:8px auto 4px;padding:10px 22px;border-radius:18px;background:linear-gradient(135deg,#fffbeb,#fef3c7);border:2px solid #f59e0b;font-weight:900;color:#92400e">🎴 惊喜掉落英语魔法闪卡：${newCard.em} ${newCard.en} (${newCard.zh})！</div>` : ''}
     <div class="duo-stat-cards">
       <div class="duo-stat-pill" style="background:#ffc800"><div style="font-size:12px">总经验 XP</div><div style="font-size:26px">+${earnedXp}</div></div>
       <div class="duo-stat-pill" style="background:#58cc02"><div style="font-size:12px">正确率</div><div style="font-size:26px">${acc}%</div></div>
