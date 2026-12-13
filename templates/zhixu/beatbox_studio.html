@@ -233,6 +233,10 @@ function bbTick() {
   document.querySelectorAll('#bbEqBars .bb-eq-bar').forEach(b => {
     b.style.height = activeHits ? (8 + Math.floor(Math.random() * (14 + activeHits * 5))) + 'px' : '6px';
   });
+  if (activeHits > 0 && bbStep % 4 === 0) {
+    const stg = document.getElementById('bbStage');
+    if (stg) { stg.style.boxShadow = '0 24px 64px rgba(236,72,153,.48), 0 0 0 3px rgba(253,224,71,.65)'; setTimeout(() => { stg.style.boxShadow = ''; }, 130); }
+  }
   bbStep = (bbStep + 1) % 16;
 }
 

@@ -42,6 +42,10 @@
     <button type="button" class="sl-cat-btn" onclick="slFilterCat('phy',this)">⚗️ 物理化学 (6)</button>
     <button type="button" class="sl-cat-btn" onclick="slFilterCat('astro',this)">🌍 天文地理 (3)</button>
     <button type="button" class="sl-cat-btn" onclick="slFilterCat('bio',this)">🌱 生物声光 (3)</button>
+    <div style="margin-left:auto;display:flex;align-items:center;gap:8px;min-width:190px">
+      <div style="flex:1;height:10px;background:#e2e8f0;border-radius:999px;overflow:hidden"><div id="slProgBar" style="height:100%;width:0%;background:linear-gradient(90deg,#2563eb,#10b981);transition:width .35s"></div></div>
+      <span id="slProgPct" style="font-size:11.5px;font-weight:900;color:#2563eb">0%</span>
+    </div>
   </div>
   <div class="sl-tabs" id="slTabs"></div>
 
@@ -111,6 +115,10 @@ function slSetAiTip(txt) {
 function slUpdatePassport() {
   const el = document.getElementById('slPassportBadge');
   if (el) el.textContent = `🏅 实验护照：${slPassed.length} / 12`;
+  const pct = Math.round((slPassed.length / 12) * 100);
+  const pb = document.getElementById('slProgBar'), pt = document.getElementById('slProgPct');
+  if (pb) pb.style.width = pct + '%';
+  if (pt) pt.textContent = pct + '%';
   slRenderTabs();
 }
 function slFilterCat(cat, btn) {

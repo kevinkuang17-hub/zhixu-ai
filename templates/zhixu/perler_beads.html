@@ -136,6 +136,8 @@
         <button type="button" class="btn btn-sm btn-outline-info rounded-pill px-3 fw-bold" id="pbDropperBtn" onclick="pbToggleDropper()">💉 吸管</button>
         <button type="button" class="btn btn-sm btn-outline-dark rounded-pill px-3 fw-bold" id="pbEraserBtn" onclick="pbToggleEraser()">🧽 橡皮擦</button>
         <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold" onclick="pbUndo()">↩ 撤销</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold" onclick="pbRotate90()" title="顺时针旋转 90°">↻ 旋转</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold" onclick="pbFlipH()" title="左右镜像翻转">⇄ 翻转</button>
         <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-bold" onclick="pbClearBoard()">🔄 清空</button>
         <span class="badge bg-success-subtle text-success rounded-pill px-3 align-self-center" id="pbCountBadge">已拼 0 颗豆</span>
       </div>
@@ -385,6 +387,17 @@ function pbPaint(r, c, isStart) {
 function pbToggleMirror() {
   pbMirror = !pbMirror;
   document.getElementById('pbMirrorBtn').className = pbMirror ? 'btn btn-sm btn-primary rounded-pill px-3 fw-bold' : 'btn btn-sm btn-outline-primary rounded-pill px-3 fw-bold';
+}
+function pbRotate90() {
+  pbHistory.push(pbGrid.map(r => r.slice()));
+  const ng = Array.from({length:pbSize}, () => Array(pbSize).fill(''));
+  for (let r = 0; r < pbSize; r++) for (let c = 0; c < pbSize; c++) ng[c][pbSize - 1 - r] = pbGrid[r][c];
+  pbGrid = ng; pbPlaySfx('sparkle'); pbRenderBoard();
+}
+function pbFlipH() {
+  pbHistory.push(pbGrid.map(r => r.slice()));
+  pbGrid = pbGrid.map(r => r.slice().reverse());
+  pbPlaySfx('sparkle'); pbRenderBoard();
 }
 function pbUndo() {
   if (!pbHistory.length) return;

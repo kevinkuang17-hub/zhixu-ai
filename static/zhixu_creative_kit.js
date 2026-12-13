@@ -252,14 +252,93 @@ window.ZXCreative = (function () {
       if (st.mods.length >= 3 && !st.bonusClaimed) {
         st.bonusClaimed = true;
         setTimeout(function () {
-          toast('🏆 今日创意三选一任务全部达成！额外获赠 +15 智学积分 & 神秘装扮！');
+          toast('🏆 今日三环完美打卡达成！额外获赠 +15 智学积分 & 萌宠升级大礼包！');
           fireworks();
         }, 1400);
       }
       try { localStorage.setItem('zx_creative_daily_v1', JSON.stringify(st)); } catch (_) {}
       var b = document.getElementById('zxDailyTaskBtn');
-      if (b) b.textContent = '🎯 今日任务 ' + Math.min(3, st.mods.length) + '/3';
+      if (b) b.textContent = '🔥 打卡 ' + Math.min(3, st.mods.length) + '/3';
     }
+  }
+
+  // ===== 大厂级每日打卡中心：7天连签日历 + 幸运大转盘 + 每日三环 =====
+  function getCheckinState() {
+    try {
+      var c = JSON.parse(localStorage.getItem('zx_daily_checkin_v1') || '{}');
+      if (c && typeof c === 'object') return Object.assign({ streak: 1, lastDay: '', spunDay: '' }, c);
+    } catch (_) {}
+    return { streak: 1, lastDay: '', spunDay: '' };
+  }
+  function saveCheckinState(c) { try { localStorage.setItem('zx_daily_checkin_v1', JSON.stringify(c)); } catch (_) {} }
+  function openCheckinModal() {
+    var m = document.getElementById('zxCheckinModal');
+    if (!m) {
+      m = document.createElement('div');
+      m.id = 'zxCheckinModal';
+      m.style.cssText = 'position:fixed;inset:0;z-index:2750;background:rgba(15,23,42,.68);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px';
+      m.onclick = function (e) { if (e.target === m) m.style.display = 'none'; };
+      document.body.appendChild(m);
+    }
+    var st = getDailyState(), ck = getCheckinState(), td = todayKey();
+    var signed = ck.lastDay === td;
+    var spun = ck.spunDay === td;
+    var mods = st.mods || [];
+    var r1 = mods.some(function (x) { return /duolingo|story/.test(x); });
+    var r2 = mods.some(function (x) { return /science|dream/.test(x); });
+    var r3 = mods.some(function (x) { return /quiet|perler|guka|beatbox/.test(x); });
+    var daysHtml = [1,2,3,4,5,6,7].map(function (d) {
+      var done = d <= Math.min(7, ck.streak) && (signed || d < ck.streak);
+      var prizes = ['+10分','+30XP','🍓零食','+15💎','🎴闪卡','+20分','👑王冠'];
+      return '<div style="flex:1;min-width:54px;border-radius:14px;padding:8px 4px;text-align:center;border:1.5px solid ' + (done ? '#f59e0b' : '#e2e8f0') + ';background:' + (done ? 'linear-gradient(145deg,#fffbeb,#fef3c7)' : '#f8fafc') + '">' +
+        '<div style="font-size:10.5px;font-weight:900;color:#64748b">第' + d + '天</div>' +
+        '<div style="font-size:18px;margin:2px 0">' + (done ? '🔥' : '🎁') + '</div>' +
+        '<div style="font-size:10px;font-weight:800;color:#b45309">' + prizes[d - 1] + '</div></div>';
+    }).join('');
+    m.innerHTML = '<div style="background:#fffdf9;border-radius:28px;max-width:620px;width:100%;padding:22px 24px;box-shadow:0 28px 64px rgba(0,0,0,.35);border:2px solid #fde68a">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">' +
+        '<div><h4 style="margin:0;font-weight:900;color:#1e293b">🔥 每日大厂打卡中心 · 连签 ' + ck.streak + ' 天</h4>' +
+        '<div style="font-size:12px;color:#64748b;margin-top:2px">每天打卡转转盘、点亮学习三环，喂养你的 AI 萌宠快速进化！</div></div>' +
+        '<button type="button" onclick="document.getElementById(\'zxCheckinModal\').style.display=\'none\'" style="border:1px solid #cbd5e1;background:#fff;border-radius:999px;padding:5px 14px;font-weight:800;cursor:pointer">关闭</button>' +
+      '</div>' +
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px">' + daysHtml + '</div>' +
+      '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px">' +
+        '<div style="padding:10px;border-radius:16px;text-align:center;background:' + (r1 ? '#dcfce7;border:1.5px solid #22c55e' : '#f8fafc;border:1.5px solid #e2e8f0') + '"><div style="font-size:20px">' + (r1 ? '🟢' : '⚪') + '</div><div style="font-size:12px;font-weight:900;margin-top:2px">英语语言环</div><div style="font-size:10.5px;color:#64748b">多邻国/绘本</div></div>' +
+        '<div style="padding:10px;border-radius:16px;text-align:center;background:' + (r2 ? '#dbeafe;border:1.5px solid #3b82f6' : '#f8fafc;border:1.5px solid #e2e8f0') + '"><div style="font-size:20px">' + (r2 ? '🔵' : '⚪') + '</div><div style="font-size:12px;font-weight:900;margin-top:2px">科学思维环</div><div style="font-size:10.5px;color:#64748b">科学/梦想小镇</div></div>' +
+        '<div style="padding:10px;border-radius:16px;text-align:center;background:' + (r3 ? '#fce7f3;border:1.5px solid #ec4899' : '#f8fafc;border:1.5px solid #e2e8f0') + '"><div style="font-size:20px">' + (r3 ? '🩷' : '⚪') + '</div><div style="font-size:12px;font-weight:900;margin-top:2px">艺术专注环</div><div style="font-size:10.5px;color:#64748b">安静书/拼豆/咕卡</div></div>' +
+      '</div>' +
+      '<div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">' +
+        '<button type="button" id="zxSignBtn" onclick="ZXCreative.doDailySign()" ' + (signed ? 'disabled' : '') + ' style="border:0;border-radius:999px;padding:10px 24px;font-size:14px;font-weight:900;color:#fff;cursor:pointer;background:' + (signed ? '#94a3b8' : 'linear-gradient(135deg,#58cc02,#10b981)') + '">' + (signed ? '✅ 今日已签到' : '📅 立即签到领 +10 积分') + '</button>' +
+        '<button type="button" id="zxSpinBtn" onclick="ZXCreative.doDailySpin()" ' + (spun ? 'disabled' : '') + ' style="border:0;border-radius:999px;padding:10px 24px;font-size:14px;font-weight:900;color:#fff;cursor:pointer;background:' + (spun ? '#94a3b8' : 'linear-gradient(135deg,#f59e0b,#ec4899)') + '">' + (spun ? '🎡 今日转盘已抽' : '🎡 免费转动今日幸运转盘！') + '</button>' +
+      '</div></div>';
+    m.style.display = 'flex';
+  }
+  function doDailySign() {
+    var ck = getCheckinState(), td = todayKey();
+    if (ck.lastDay === td) return;
+    ck.streak = (ck.lastDay ? ck.streak + 1 : 1);
+    ck.lastDay = td;
+    saveCheckinState(ck);
+    reward('daily_checkin', 10, '🔥 第 ' + ck.streak + ' 天每日打卡签到成功！');
+    openCheckinModal();
+  }
+  function doDailySpin() {
+    var ck = getCheckinState(), td = todayKey();
+    if (ck.spunDay === td) return;
+    ck.spunDay = td;
+    saveCheckinState(ck);
+    var prizes = [
+      { pts: 15, lbl: '🎉 转盘特等奖！+15 智学积分 & 萌宠+60XP' },
+      { pts: 10, lbl: '💎 幸运大奖！+10 智学积分 & 萌宠智慧果' },
+      { pts: 8,  lbl: '🍓 萌宠美食包！+8 智学积分 & 草莓布丁' },
+      { pts: 12, lbl: '⚡ 能量爆发奖！+12 智学积分 & 双倍灵感' }
+    ];
+    var pick = prizes[Math.floor(Math.random() * prizes.length)];
+    sfx('bead_pour');
+    setTimeout(function () {
+      reward('daily_wheel', pick.pts, pick.lbl);
+      openCheckinModal();
+    }, 350);
   }
   function saveMuseumWork(moduleName, title, dataUrl) {
     try {
@@ -363,7 +442,7 @@ window.ZXCreative = (function () {
       '<span onclick="ZXCreative.setSkin(\'star\')" style="width:14px;height:14px;border-radius:50%;background:linear-gradient(135deg,#312e81,#8b5cf6);cursor:pointer;border:1.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.2)"></span>' +
     '</span>' +
     '<a href="/lqf/pet" id="zxPetSyncPill" title="去 AI 萌宠乐园喂养与装扮" style="flex:0 0 auto;text-decoration:none;border-radius:999px;padding:6px 12px;font-size:11.5px;font-weight:900;background:linear-gradient(135deg,#fef3c7,#fce7f3);color:#9d174d;border:1.5px solid #f9a8d4">🦫 萌宠 Lv.1</a>' +
-    '<button type="button" id="zxDailyTaskBtn" onclick="ZXCreative.openMuseumModal()" style="flex:0 0 auto;border-radius:999px;padding:6px 12px;font-size:11.5px;font-weight:800;background:#fffbeb;color:#b45309;border:1px solid #fde68a;cursor:pointer">🎯 今日任务 ' + Math.min(3, st.mods.length) + '/3</button>' +
+    '<button type="button" id="zxDailyTaskBtn" onclick="ZXCreative.openCheckinModal()" style="flex:0 0 auto;border-radius:999px;padding:6px 12px;font-size:11.5px;font-weight:900;background:linear-gradient(135deg,#fffbeb,#fef3c7);color:#b45309;border:1.5px solid #f59e0b;cursor:pointer">🔥 打卡 ' + Math.min(3, st.mods.length) + '/3</button>' +
     '<button type="button" id="zxMuseumBtn" onclick="ZXCreative.openMuseumModal()" style="flex:0 0 auto;border-radius:999px;padding:6px 12px;font-size:11.5px;font-weight:800;background:#fdf2f8;color:#be185d;border:1px solid #fbcfe8;cursor:pointer">🏛 博物馆 (' + mCnt + ')</button>' +
     '<button type="button" id="zxCreativeMuteBtn" onclick="ZXCreative.toggleMute()" style="flex:0 0 auto;border-radius:999px;padding:6px 12px;font-size:11.5px;font-weight:800;background:#fff;color:#334155;border:1px solid #e2e8f0;cursor:pointer">' +
     (muted ? '🔇 音效：关' : '🔊 音效：开') + '</button>';
@@ -495,5 +574,5 @@ window.ZXCreative = (function () {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountCreativeSwitcher);
   else mountCreativeSwitcher();
 
-  return { sfx: sfx, fireworks: fireworks, toast: toast, reward: reward, speak: speak, isMuted: isMuted, toggleMute: toggleMute, saveMuseumWork: saveMuseumWork, openMuseumModal: openMuseumModal, setSkin: setSkin, askAi: askAi };
+  return { sfx: sfx, fireworks: fireworks, toast: toast, reward: reward, speak: speak, isMuted: isMuted, toggleMute: toggleMute, saveMuseumWork: saveMuseumWork, openMuseumModal: openMuseumModal, setSkin: setSkin, askAi: askAi, openCheckinModal: openCheckinModal, doDailySign: doDailySign, doDailySpin: doDailySpin };
 })();
