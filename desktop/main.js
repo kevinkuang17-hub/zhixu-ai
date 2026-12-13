@@ -41,6 +41,59 @@ let lockActive = false;
 let unlockExpiresAt = 0;
 let unlockCountdownTimer = null;
 let unlockWarnedTwoMin = false;
+let unlockHudWin = null;
+
+function closeUnlockCountdownHud() {
+  if (unlockHudWin && !unlockHudWin.isDestroyed()) {
+    try { unlockHudWin.destroy(); } catch (_) {}
+  }
+  unlockHudWin = null;
+}
+
+function showUnlockCountdownHud(endAtMs) {
+  closeUnlockCountdownHud();
+  try {
+    const { width: scrW, height: scrH } = screen.getPrimaryDisplay().workAreaSize;
+    unlockHudWin = new BrowserWindow({
+      width: 214,
+      height: 46,
+      x: Math.max(0, scrW - 230),
+      y: Math.max(0, scrH - 60),
+      frame: false,
+      transparent: true,
+      alwaysOnTop: true,
+      resizable: false,
+      closable: false,
+      minimizable: false,
+      maximizable: false,
+      skipTaskbar: true,
+      focusable: false,
+      webPreferences: { contextIsolation: true, nodeIntegration: false }
+    });
+    unlockHudWin.setAlwaysOnTop(true, 'screen-saver');
+    unlockHudWin.on('close', (e) => { if (!appIsQuitting && unlockExpiresAt > Date.now()) e.preventDefault(); });
+    const hudHtml = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>
+      html,body{margin:0;padding:0;background:transparent;font-family:"Microsoft YaHei",sans-serif;overflow:hidden;user-select:none}
+      .hud{display:flex;align-items:center;justify-content:space-between;gap:8px;height:42px;padding:0 14px;border-radius:999px;background:rgba(15,23,42,.90);color:#f8fafc;border:1.5px solid rgba(56,189,248,.55);box-shadow:0 8px 24px rgba(0,0,0,.32);-webkit-app-region:drag}
+      .hud.warn{border-color:#f59e0b;background:rgba(120,53,15,.94)}
+      .hud.crit{border-color:#ef4444;background:rgba(127,29,29,.95)}
+      .lbl{font-size:12px;font-weight:800;color:#cbd5e1}
+      .tm{font-size:17px;font-weight:900;color:#38bdf8;font-variant-numeric:tabular-nums;letter-spacing:.5px}
+      .hud.warn .tm{color:#fcd34d}.hud.crit .tm{color:#fca5a5}
+    </style></head><body><div class="hud" id="h"><span class="lbl">⏱ 电脑剩余</span><span class="tm" id="t">--:--</span></div><script>
+      const END=${endAtMs};
+      function u(){
+        const s=Math.max(0,Math.ceil((END-Date.now())/1000));
+        const m=String(Math.floor(s/60)).padStart(2,'0'), r=String(s%60).padStart(2,'0');
+        document.getElementById('t').textContent=m+':'+r;
+        const h=document.getElementById('h');
+        h.className='hud'+(s<=30?' crit':(s<=120?' warn':''));
+      }
+      u(); setInterval(u,1000);
+    </script></body></html>`;
+    unlockHudWin.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(hudHtml));
+  } catch (_) {}
+}
 
 let remotePolicy = {
   allow_pets: true,
@@ -362,6 +415,7 @@ function startTimedUnlock(minutes, reason) {
   unlockExpiresAt = Date.now() + mins * 60 * 1000;
   unlockWarnedTwoMin = false;
   closeLockScreenSafely();
+  showUnlockCountdownHud(unlockExpiresAt);
   if (unlockCountdownTimer) { clearInterval(unlockCountdownTimer); unlockCountdownTimer = null; }
   if (tray) {
     try { tray.setToolTip(`${PRODUCT_NAME} · 剩余使用时间 ${mins} 分钟`); } catch (_) {}
@@ -372,6 +426,7 @@ function startTimedUnlock(minutes, reason) {
       clearInterval(unlockCountdownTimer);
       unlockCountdownTimer = null;
       unlockExpiresAt = 0;
+      closeUnlockCountdownHud();
       if (tray) { try { tray.setToolTip(`${PRODUCT_NAME} V${PRODUCT_VERSION} · 学习锁屏守护中`); } catch (_) {} }
       flushActiveAppUsage();
       createLockScreenWindow(`本次 ${mins} 分钟电脑使用时长已结束，请重新完成打卡或用积分兑换使用时间`);
@@ -1809,6 +1864,7 @@ function closeLockScreenSafely() {
 }
 
 function createLockScreenWindow(triggerReason = '', opts = {}) {
+  closeUnlockCountdownHud();
   flushActiveAppUsage();
   if (lockWin && !lockWin.isDestroyed()) { lockWin.focus(); return; }
   const cfg = readConfig();
@@ -1885,28 +1941,57 @@ ${reasonSafe ? `<div style="background:#fef2f2;border-bottom:1.5px solid #fca5a5
     </div>
   </div>
   <div class="card" style="padding:22px 26px;justify-content:center" id="quizStageCard">
-    <div id="quizLockedMask" style="text-align:center;padding:18px">
-      <div style="font-size:52px;margin-bottom:8px">🎯</div>
-      <h2 style="margin:0 0 6px;font-size:24px;font-weight:900;color:#0f172a">智学中心 · 闯关答题与单元考试</h2>
-      <p style="font-size:14px;color:#64748b;line-height:1.7;max-width:520px;margin:0 auto 12px">请在左侧完成 <strong>① 选名字</strong> 与 <strong>② 人脸核验</strong>，系统将按年级自动出题（含日常五科打卡、单元测、期中/期末考试），答对通关即刻开放电脑！</p>
-      <div id="zxStreakBar" style="display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin:0 auto 14px"></div>
-      <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:0 auto 16px;max-width:640px">
-        ${remotePolicy.allow_wechat_checkin ? `<button type="button" onclick="window.__openAuthorizedApp('wechat_checkin')" style="width:auto;margin:0;padding:9px 18px;border-radius:999px;background:linear-gradient(135deg,#07c160,#10b981);color:#fff;font-size:13px;font-weight:900;box-shadow:0 6px 16px rgba(7,193,96,.25)">💬 微信/小程序打卡（${remotePolicy.wechat_time_limit_min}分）</button>` : ''}
-        ${remotePolicy.allow_online_class ? `<button type="button" onclick="window.__openAuthorizedApp('online_class')" style="width:auto;margin:0;padding:9px 18px;border-radius:999px;background:linear-gradient(135deg,#2563eb,#4f46e5);color:#fff;font-size:13px;font-weight:900;box-shadow:0 6px 16px rgba(37,99,235,.25)">🎓 网课沙盒模式（${remotePolicy.online_class_time_limit_min}分）</button>` : ''}
-        <button type="button" onclick="window.__openTasksModal()" style="width:auto;margin:0;padding:9px 18px;border-radius:999px;background:linear-gradient(135deg,#f59e0b,#ea580c);color:#fff;font-size:13px;font-weight:900;box-shadow:0 6px 16px rgba(245,158,11,.25)">📋 今日作业清单</button>
-        <button type="button" onclick="window.__openPomoModal()" style="width:auto;margin:0;padding:9px 18px;border-radius:999px;background:linear-gradient(135deg,#ec4899,#e11d48);color:#fff;font-size:13px;font-weight:900;box-shadow:0 6px 16px rgba(236,72,153,.25)">🍅 番茄专注钟</button>
+    <div id="quizLockedMask" style="text-align:center;padding:12px 16px;max-width:860px;width:100%;margin:0 auto">
+      <div style="font-size:46px;margin-bottom:6px">🎯</div>
+      <h2 style="margin:0 0 6px;font-size:25px;font-weight:900;color:#0f172a">智学中心 · 闯关答题与单元考试</h2>
+      <p style="font-size:13.5px;color:#64748b;line-height:1.65;max-width:560px;margin:0 auto 12px">请在左侧完成 <strong>① 选名字</strong> 与 <strong>② 人脸核验</strong>，系统将按年级自动出题（含日常五科打卡、单元测、期中/期末考试、语音朗读），答对通关即刻开放电脑！</p>
+      <div id="zxStreakBar" style="display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin:0 auto 16px"></div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:0 auto 18px;text-align:left">
+        ${remotePolicy.allow_wechat_checkin ? `<button type="button" onclick="window.__openAuthorizedApp('wechat_checkin')" style="margin:0;padding:16px 14px;border-radius:18px;background:#fff;color:#0f172a;border:1.5px solid #bbf7d0;box-shadow:0 8px 22px rgba(15,23,42,.06);display:flex;flex-direction:column;gap:6px;text-align:left">
+          <div style="width:44px;height:44px;border-radius:13px;background:#dcfce7;display:flex;align-items:center;justify-content:center;font-size:22px">💬</div>
+          <div style="font-size:15px;font-weight:900;color:#065f46">微信 / 小程序打卡</div>
+          <div style="font-size:11.5px;color:#64748b;line-height:1.45;font-weight:600">不进桌面直达老师接龙 · 限时 ${remotePolicy.wechat_time_limit_min} 分钟</div>
+          <div style="margin-top:auto;padding-top:6px;font-size:12px;font-weight:800;color:#059669">进入打卡 →</div>
+        </button>` : ''}
+        ${remotePolicy.allow_online_class ? `<button type="button" onclick="window.__openAuthorizedApp('online_class')" style="margin:0;padding:16px 14px;border-radius:18px;background:#fff;color:#0f172a;border:1.5px solid #bfdbfe;box-shadow:0 8px 22px rgba(15,23,42,.06);display:flex;flex-direction:column;gap:6px;text-align:left">
+          <div style="width:44px;height:44px;border-radius:13px;background:#dbeafe;display:flex;align-items:center;justify-content:center;font-size:22px">🎓</div>
+          <div style="font-size:15px;font-weight:900;color:#1e3a8a">网课专属沙盒</div>
+          <div style="font-size:11.5px;color:#64748b;line-height:1.45;font-weight:600">仅放行钉钉/腾讯会议/希沃 · ${remotePolicy.online_class_time_limit_min} 分钟</div>
+          <div style="margin-top:auto;padding-top:6px;font-size:12px;font-weight:800;color:#2563eb">进入网课 →</div>
+        </button>` : ''}
+        <button type="button" onclick="window.__openTasksModal()" style="margin:0;padding:16px 14px;border-radius:18px;background:#fff;color:#0f172a;border:1.5px solid #fde68a;box-shadow:0 8px 22px rgba(15,23,42,.06);display:flex;flex-direction:column;gap:6px;text-align:left">
+          <div style="width:44px;height:44px;border-radius:13px;background:#fef3c7;display:flex;align-items:center;justify-content:center;font-size:22px">📋</div>
+          <div style="font-size:15px;font-weight:900;color:#92400e">今日作业清单</div>
+          <div style="font-size:11.5px;color:#64748b;line-height:1.45;font-weight:600">书面作业拍照/勾选完成即解锁电脑</div>
+          <div style="margin-top:auto;padding-top:6px;font-size:12px;font-weight:800;color:#d97706">查看作业 →</div>
+        </button>
+        <button type="button" onclick="window.__openPomoModal()" style="margin:0;padding:16px 14px;border-radius:18px;background:#fff;color:#0f172a;border:1.5px solid #fbcfe8;box-shadow:0 8px 22px rgba(15,23,42,.06);display:flex;flex-direction:column;gap:6px;text-align:left">
+          <div style="width:44px;height:44px;border-radius:13px;background:#fce7f3;display:flex;align-items:center;justify-content:center;font-size:22px">🍅</div>
+          <div style="font-size:15px;font-weight:900;color:#9d174d">番茄专注自习钟</div>
+          <div style="font-size:11.5px;color:#64748b;line-height:1.45;font-weight:600">写作业专注倒计时 + 白噪音赢积分</div>
+          <div style="margin-top:auto;padding-top:6px;font-size:12px;font-weight:800;color:#db2777">开始专注 →</div>
+        </button>
       </div>
-      <div id="zxAuthAppsPanel" style="display:none;background:#f8fafc;border:1px solid #e2e8f0;border-radius:18px;padding:16px 18px;max-width:600px;margin:0 auto">
-        <div style="font-size:12.5px;font-weight:800;color:#334155;margin-bottom:10px">✨ 家长授权限时专区（进入任意专区均需先完成本人人脸核验以记录使用时长 · 超时自动锁回）</div>
-        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">
-          <button type="button" ${remotePolicy.allow_pets ? '' : 'disabled'} onclick="window.__openAuthorizedApp('pets')" style="margin:0;padding:12px 8px;border-radius:14px;background:${remotePolicy.allow_pets ? 'linear-gradient(135deg,#fff7ed,#fef3c7)' : '#f1f5f9'};color:${remotePolicy.allow_pets ? '#b45309' : '#94a3b8'};border:1.5px solid ${remotePolicy.allow_pets ? '#fdba74' : '#e2e8f0'};font-size:12.5px">
-            <div style="font-size:24px;margin-bottom:3px">🐾</div>AI 萌宠乐园<div style="font-size:11px;font-weight:700;margin-top:2px">${remotePolicy.allow_pets ? ('限时 ' + remotePolicy.pet_time_limit_min + ' 分钟 · 需刷脸') : '🔒 未授权'}</div>
+      <div id="zxAuthAppsPanel" style="display:none;background:#fff;border:1.5px solid #e2e8f0;border-radius:20px;padding:18px 20px;margin:0 auto;box-shadow:0 10px 28px rgba(15,23,42,.06)">
+        <div style="font-size:13px;font-weight:900;color:#1e293b;margin-bottom:12px;text-align:left">✨ 家长授权限时专区（进入任意专区均需本人刷脸计时 · 超时自动锁回）</div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px">
+          <button type="button" ${remotePolicy.allow_pets ? '' : 'disabled'} onclick="window.__openAuthorizedApp('pets')" style="margin:0;padding:18px 14px;border-radius:16px;background:${remotePolicy.allow_pets ? 'linear-gradient(180deg,#fffbeb,#fef3c7)' : '#f8fafc'};color:${remotePolicy.allow_pets ? '#92400e' : '#94a3b8'};border:1.5px solid ${remotePolicy.allow_pets ? '#fcd34d' : '#e2e8f0'};display:flex;flex-direction:column;align-items:center;gap:6px">
+            <div style="font-size:34px">🐾</div>
+            <div style="font-size:15px;font-weight:900">AI 萌宠乐园</div>
+            <div style="font-size:11.5px;font-weight:700;padding:3px 10px;border-radius:999px;background:${remotePolicy.allow_pets ? 'rgba(245,158,11,.18)' : '#e2e8f0'}">${remotePolicy.allow_pets ? ('限时 ' + remotePolicy.pet_time_limit_min + ' 分钟 · 需刷脸') : '🔒 家长未授权'}</div>
+            <div style="font-size:12px;font-weight:800;margin-top:4px;padding:6px 18px;border-radius:999px;background:${remotePolicy.allow_pets ? '#f59e0b' : '#cbd5e1'};color:#fff">${remotePolicy.allow_pets ? '进入专区 →' : '未开放'}</div>
           </button>
-          <button type="button" ${remotePolicy.allow_ai_apps ? '' : 'disabled'} onclick="window.__openAuthorizedApp('ai_apps')" style="margin:0;padding:12px 8px;border-radius:14px;background:${remotePolicy.allow_ai_apps ? 'linear-gradient(135deg,#eff6ff,#e0e7ff)' : '#f1f5f9'};color:${remotePolicy.allow_ai_apps ? '#1d4ed8' : '#94a3b8'};border:1.5px solid ${remotePolicy.allow_ai_apps ? '#93c5fd' : '#e2e8f0'};font-size:12.5px">
-            <div style="font-size:24px;margin-bottom:3px">🚀</div>AI 教师应用广场<div style="font-size:11px;font-weight:700;margin-top:2px">${remotePolicy.allow_ai_apps ? ('限时 ' + remotePolicy.ai_apps_time_limit_min + ' 分钟 · 需刷脸') : '🔒 未授权'}</div>
+          <button type="button" ${remotePolicy.allow_ai_apps ? '' : 'disabled'} onclick="window.__openAuthorizedApp('ai_apps')" style="margin:0;padding:18px 14px;border-radius:16px;background:${remotePolicy.allow_ai_apps ? 'linear-gradient(180deg,#eff6ff,#dbeafe)' : '#f8fafc'};color:${remotePolicy.allow_ai_apps ? '#1e40af' : '#94a3b8'};border:1.5px solid ${remotePolicy.allow_ai_apps ? '#93c5fd' : '#e2e8f0'};display:flex;flex-direction:column;align-items:center;gap:6px">
+            <div style="font-size:34px">🚀</div>
+            <div style="font-size:15px;font-weight:900">AI 教师应用广场</div>
+            <div style="font-size:11.5px;font-weight:700;padding:3px 10px;border-radius:999px;background:${remotePolicy.allow_ai_apps ? 'rgba(37,99,235,.15)' : '#e2e8f0'}">${remotePolicy.allow_ai_apps ? ('限时 ' + remotePolicy.ai_apps_time_limit_min + ' 分钟 · 需刷脸') : '🔒 家长未授权'}</div>
+            <div style="font-size:12px;font-weight:800;margin-top:4px;padding:6px 18px;border-radius:999px;background:${remotePolicy.allow_ai_apps ? '#2563eb' : '#cbd5e1'};color:#fff">${remotePolicy.allow_ai_apps ? '进入专区 →' : '未开放'}</div>
           </button>
-          <button type="button" ${remotePolicy.xiaodou_enabled ? '' : 'disabled'} onclick="window.__openAuthorizedApp('xiaodou')" style="margin:0;padding:12px 8px;border-radius:14px;background:${remotePolicy.xiaodou_enabled ? 'linear-gradient(135deg,#ecfdf5,#d1fae5)' : '#f1f5f9'};color:${remotePolicy.xiaodou_enabled ? '#047857' : '#94a3b8'};border:1.5px solid ${remotePolicy.xiaodou_enabled ? '#6ee7b7' : '#e2e8f0'};font-size:12.5px">
-            <div style="font-size:24px;margin-bottom:3px">🎙</div>知序小豆辅导<div style="font-size:11px;font-weight:700;margin-top:2px">${remotePolicy.xiaodou_enabled ? ('限时 ' + remotePolicy.xiaodou_time_limit_min + ' 分钟 · 需刷脸') : '🔒 未授权'}</div>
+          <button type="button" ${remotePolicy.xiaodou_enabled ? '' : 'disabled'} onclick="window.__openAuthorizedApp('xiaodou')" style="margin:0;padding:18px 14px;border-radius:16px;background:${remotePolicy.xiaodou_enabled ? 'linear-gradient(180deg,#ecfdf5,#d1fae5)' : '#f8fafc'};color:${remotePolicy.xiaodou_enabled ? '#065f46' : '#94a3b8'};border:1.5px solid ${remotePolicy.xiaodou_enabled ? '#6ee7b7' : '#e2e8f0'};display:flex;flex-direction:column;align-items:center;gap:6px">
+            <div style="font-size:34px">🎙</div>
+            <div style="font-size:15px;font-weight:900">知序小豆辅导</div>
+            <div style="font-size:11.5px;font-weight:700;padding:3px 10px;border-radius:999px;background:${remotePolicy.xiaodou_enabled ? 'rgba(16,185,129,.18)' : '#e2e8f0'}">${remotePolicy.xiaodou_enabled ? ('限时 ' + remotePolicy.xiaodou_time_limit_min + ' 分钟 · 需刷脸') : '🔒 家长未授权'}</div>
+            <div style="font-size:12px;font-weight:800;margin-top:4px;padding:6px 18px;border-radius:999px;background:${remotePolicy.xiaodou_enabled ? '#10b981' : '#cbd5e1'};color:#fff">${remotePolicy.xiaodou_enabled ? '进入专区 →' : '未开放'}</div>
           </button>
         </div>
       </div>
