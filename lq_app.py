@@ -22211,11 +22211,34 @@ def lq_api_lock_quiz_submit():
     set_setting(wb_key, json.dumps(new_wb, ensure_ascii=False))
     unmastered_cnt = sum(1 for x in new_wb if not x.get('mastered'))
 
+    import random as _rnd_rew
+    _PET_TOY_REWARDS = [
+        '🧶 彩虹毛线球', '🦴 黄金磨牙骨', '🎀 星空蝴蝶结', '🧸 棉花糖抱枕',
+        '🐟 三文鱼脆脆', '🎡 迷你摩天轮', '🚀 火箭小飞船', '👑 荣耀小皇冠',
+    ]
+    reward_points = (20 if score >= 100 else 15) if passed else 3
+    reward_toy = _rnd_rew.choice(_PET_TOY_REWARDS) if passed else ''
     if passed:
         today = get_local_now().strftime('%Y-%m-%d')
         set_setting(f'daily_bonus:{dev.id}:{today}', '1')
+        # 持久化宠物玩具奖励到学生萌宠背包
+        rew_key = f'lock_student_rewards:{owner_id}:{member}'
         try:
-            db.session.add(LqPointLog(owner_id=owner_id, member=member, delta=10, reason=f'锁屏人脸+智学中心答题通关（{correct}/{total}，{score}分）'))
+            rew_list = json.loads(get_setting(rew_key, '[]') or '[]')
+            if not isinstance(rew_list, list):
+                rew_list = []
+        except Exception:
+            rew_list = []
+        rew_list.append({'toy': reward_toy, 'points': reward_points, 'score': score, 'at': now_str})
+        set_setting(rew_key, json.dumps(rew_list[-60:], ensure_ascii=False))
+        try:
+            db.session.add(LqPointLog(owner_id=owner_id, member=member, delta=reward_points, reason=f'锁屏人脸+智学中心答题通关（{correct}/{total}，{score}分）+ 掉落宠物玩具「{reward_toy}」'))
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+    else:
+        try:
+            db.session.add(LqPointLog(owner_id=owner_id, member=member, delta=reward_points, reason=f'坚持答题鼓励奖（{correct}/{total}，{score}分）'))
             db.session.commit()
         except Exception:
             db.session.rollback()
@@ -22223,7 +22246,11 @@ def lq_api_lock_quiz_submit():
         'ok': True, 'passed': passed, 'score': score, 'correct': correct, 'total': total,
         'wrong_added': wrong_added, 'unmastered_count': unmastered_cnt,
         'unlock_minutes': 20 if passed else 0,
-        'msg': f'🎉 恭喜 {member} 打卡通关（{score}分）！奖励 +10 积分，电脑已开放 20 分钟！' if passed else f'本次得分 {score} 分（需 ≥ {pass_score} 分），{wrong_added} 道错题已记入错题本、下轮自动重考！',
+        'reward_points': reward_points,
+        'reward_toy': reward_toy,
+        'celebrate_title': f'🎉 打卡完成！{member} 答题通关！' if passed else f'💪 答题完成！{member} 再接再厉！',
+        'celebrate_sub': f'本次满分/高分 {score} 分！奖励 +{reward_points} 积分 & 宠物玩具「{reward_toy}」，电脑即将开放 20 分钟！' if passed else f'本次得分 {score} 分（需 ≥ {pass_score} 分），奖励坚持参与 +{reward_points} 积分！{wrong_added} 道错题已进错题本，再接再厉！',
+        'msg': f'🎉 恭喜 {member} 打卡通关（{score}分）！奖励 +{reward_points} 积分 & {reward_toy}，电脑已开放 20 分钟！' if passed else f'本次得分 {score} 分（需 ≥ {pass_score} 分），坚持鼓励 +{reward_points} 积分，{wrong_added} 道错题已记入错题本！',
     })
 
 

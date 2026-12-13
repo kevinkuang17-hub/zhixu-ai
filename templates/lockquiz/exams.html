@@ -143,6 +143,47 @@ async function lqGenerateUnitExam() {
   } catch (_) { alert('网络异常，请重试'); }
   finally { btn.disabled = false; btn.textContent = '⚡ 一键生成试卷并开始测试'; }
 }
+function _lqExamSfx(ok) {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    const ctx = new AC(), now = ctx.currentTime;
+    const seq = ok ? [523.25, 659.25, 783.99, 1046.5] : [440, 523.25, 587.33];
+    seq.forEach((f, i) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(f, now + i * 0.11);
+      g.gain.setValueAtTime(0.001, now + i * 0.11);
+      g.gain.exponentialRampToValueAtTime(0.22, now + i * 0.11 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.11 + 0.25);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(now + i * 0.11); o.stop(now + i * 0.11 + 0.28);
+    });
+  } catch (_) {}
+}
+function _lqExamFireworks() {
+  const cvs = document.createElement('canvas');
+  cvs.style.cssText = 'position:fixed;inset:0;z-index:99999;pointer-events:none;width:100vw;height:100vh';
+  cvs.width = window.innerWidth; cvs.height = window.innerHeight;
+  document.body.appendChild(cvs);
+  const ctx = cvs.getContext('2d'), cols = ['#f43f5e','#f59e0b','#10b981','#3b82f6','#a855f7'];
+  let ps = [];
+  const burst = () => {
+    const cx = cvs.width*(0.2+Math.random()*0.6), cy = cvs.height*(0.15+Math.random()*0.4);
+    const col = cols[Math.floor(Math.random()*cols.length)];
+    for (let i=0;i<36;i++) {
+      const a = Math.PI*2*i/36, s = 2+Math.random()*5;
+      ps.push({x:cx,y:cy,vx:Math.cos(a)*s,vy:Math.sin(a)*s,al:1,col,r:2.5+Math.random()*2});
+    }
+  };
+  burst(); setTimeout(burst, 350); setTimeout(burst, 750);
+  const stop = Date.now() + 2600;
+  (function step(){
+    ctx.clearRect(0,0,cvs.width,cvs.height);
+    ps.forEach(p=>{ p.x+=p.vx; p.y+=p.vy; p.vy+=0.08; p.al-=0.018; if(p.al>0){ ctx.globalAlpha=p.al; ctx.fillStyle=p.col; ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2); ctx.fill(); } });
+    ps = ps.filter(p=>p.al>0);
+    if (Date.now() < stop || ps.length) requestAnimationFrame(step); else cvs.remove();
+  })();
+}
 function lqGradeGeneratedPaper() {
   if (!lqCurPaperQs.length) return;
   let right = 0;
@@ -157,9 +198,17 @@ function lqGradeGeneratedPaper() {
     }
   });
   const score = Math.round((right / lqCurPaperQs.length) * 100);
+  const toys = ['🧶 彩虹毛线球','🦴 黄金磨牙骨','🎀 星空蝴蝶结','🧸 棉花糖抱枕','🐟 三文鱼脆脆','🚀 火箭小飞船'];
+  const toy = toys[Math.floor(Math.random() * toys.length)];
   const bar = document.getElementById('lqPaperScoreBar');
   bar.className = 'alert mt-3 mb-0 fw-bold ' + (score >= 80 ? 'alert-success' : 'alert-warning');
-  bar.textContent = `📊 批改完成：答对 ${right} / ${lqCurPaperQs.length} 题，得分 ${score} 分！标红的错题可点「💡 思路提示」引导孩子弄懂原理。`;
+  if (score >= 80) {
+    _lqExamSfx(true); _lqExamFireworks();
+    bar.textContent = `🎆 答题完成！太棒啦！答对 ${right} / ${lqCurPaperQs.length} 题，得分 ${score} 分！奖励 +15 积分 & 宠物玩具「${toy}」，继续保持再接再厉！`;
+  } else {
+    _lqExamSfx(false);
+    bar.textContent = `💪 答题完成！再接再厉！答对 ${right} / ${lqCurPaperQs.length} 题（${score} 分），奖励坚持参与 +3 积分，标红错题可点「💡 思路提示」引导孩子弄懂原理！`;
+  }
   bar.classList.remove('d-none');
 }
 </script>

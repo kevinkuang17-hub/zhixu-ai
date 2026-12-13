@@ -131,6 +131,7 @@ function stopWechatCheckinSandbox() {
     lockWin.setAlwaysOnTop(true, 'screen-saver');
     lockWin.setKiosk(true);
     lockWin.focus();
+    lockWin.webContents.executeJavaScript("window.__showCelebration && window.__showCelebration({passed:true,title:'🎉 微信打卡完成！太棒啦！',sub:'老师布置的微信/小程序打卡已完成，继续保持、再接再厉！',points:10,toy:'🎀 星空蝴蝶结',autoHideMs:3600})").catch(() => {});
   }
 }
 
@@ -1710,6 +1711,17 @@ ${reasonSafe ? `<div style="background:#fef2f2;border-bottom:1.5px solid #fca5a5
     <div style="margin-top:12px"><button type="button" onclick="window.__closeQrUnlock()" style="width:auto;margin:0;padding:8px 24px;border-radius:999px;background:#f1f5f9;color:#334155">关闭</button></div>
   </div>
 </div>
+<!-- 全屏庆祝烟花画布 & 答题/打卡完成奖励弹窗 -->
+<canvas id="zxFireworksCanvas" style="display:none;position:fixed;inset:0;z-index:10010;pointer-events:none;width:100vw;height:100vh"></canvas>
+<div id="zxCelebrateModal" style="display:none;position:fixed;inset:0;z-index:10011;background:rgba(15,23,42,.55);align-items:center;justify-content:center;padding:18px">
+  <div style="width:min(480px,92vw);background:linear-gradient(180deg,#ffffff,#fffbeb);border:2px solid #fde68a;border-radius:28px;padding:26px 24px;text-align:center;box-shadow:0 24px 64px rgba(0,0,0,.38)">
+    <div id="zxCelIcon" style="font-size:58px;line-height:1.1;margin-bottom:8px">🎆</div>
+    <h2 id="zxCelTitle" style="margin:0 0 8px;font-size:24px;font-weight:900;color:#0f172a">🎉 打卡完成！太棒啦！</h2>
+    <p id="zxCelSub" style="margin:0 0 16px;font-size:14px;color:#475569;line-height:1.65;font-weight:700"></p>
+    <div id="zxCelRewards" style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-bottom:16px"></div>
+    <button type="button" onclick="window.__closeCelebration()" style="width:auto;margin:0;padding:10px 28px;border-radius:999px;background:linear-gradient(135deg,#f59e0b,#ea580c);color:#fff;font-size:14px;font-weight:900">✨ 太开心啦！收下奖励</button>
+  </div>
+</div>
 <!-- 5 分钟无操作休眠覆盖层 -->
 <div id="zxSleepOverlay" style="display:none;position:fixed;inset:0;z-index:10000;background:#020617;color:#94a3b8;align-items:center;justify-content:center;flex-direction:column;text-align:center;cursor:pointer" onclick="window.__wakeFromIdle()">
   <div style="font-size:56px;margin-bottom:10px">🌙</div>
@@ -2103,11 +2115,13 @@ function renderCurQuestion(){
       if(op===item.ans){
         quizCorrect++;
         quizCorrectQs.push(item.q);
+        playQuizSfx('correct');
         b.style.background='#dcfce7';b.style.borderColor='#16a34a';b.style.color='#15803d';
         document.getElementById('qFeedback').textContent=item.is_review?'🎉 太棒了！上次的错题已经彻底掌握啦！':'🎉 答对啦！真棒！';
         document.getElementById('qFeedback').style.color='#15803d';
       }else{
         quizWrongItems.push(item);
+        playQuizSfx('wrong');
         b.style.background='#fee2e2';b.style.borderColor='#dc2626';b.style.color='#b91c1c';
         if(hb) hb.style.display='block';
         document.getElementById('qFeedback').textContent='💡 没关系，已自动收入「错题汇总本」（下次重练），看看上方思路引导理解一下再进入下一题！';
@@ -2118,6 +2132,125 @@ function renderCurQuestion(){
     grid.appendChild(b);
   });
 }
+
+// 音效引擎（Web Audio API 零延迟清脆音效：答对 / 答错 / 通关烟花庆祝 / 鼓励）
+let _zxAudioCtx = null;
+function playQuizSfx(kind){
+  try{
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if(!AC) return;
+    if(!_zxAudioCtx) _zxAudioCtx = new AC();
+    if(_zxAudioCtx.state === 'suspended') _zxAudioCtx.resume();
+    const now = _zxAudioCtx.currentTime;
+    const tone = (freq, start, dur, type, vol) => {
+      const o = _zxAudioCtx.createOscillator();
+      const g = _zxAudioCtx.createGain();
+      o.type = type || 'sine';
+      o.frequency.setValueAtTime(freq, now + start);
+      g.gain.setValueAtTime(0.001, now + start);
+      g.gain.exponentialRampToValueAtTime(vol || 0.22, now + start + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, now + start + dur);
+      o.connect(g); g.connect(_zxAudioCtx.destination);
+      o.start(now + start); o.stop(now + start + dur + 0.02);
+    };
+    if(kind === 'correct'){
+      tone(523.25, 0, 0.14, 'triangle', 0.24);
+      tone(659.25, 0.10, 0.14, 'triangle', 0.24);
+      tone(783.99, 0.20, 0.24, 'sine', 0.26);
+    }else if(kind === 'wrong'){
+      tone(329.63, 0, 0.18, 'sine', 0.20);
+      tone(246.94, 0.16, 0.28, 'sine', 0.20);
+    }else if(kind === 'celebrate'){
+      [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5].forEach((f, i) => {
+        tone(f, i * 0.11, i === 5 ? 0.45 : 0.16, 'triangle', 0.24);
+      });
+    }else if(kind === 'encourage'){
+      tone(440, 0, 0.16, 'sine', 0.20);
+      tone(523.25, 0.15, 0.22, 'sine', 0.22);
+      tone(587.33, 0.30, 0.28, 'sine', 0.20);
+    }
+  }catch(_){}
+}
+
+let _fwRaf = null;
+function launchCelebrationFireworks(durationMs){
+  const cvs = document.getElementById('zxFireworksCanvas');
+  if(!cvs) return;
+  cvs.style.display = 'block';
+  cvs.width = window.innerWidth;
+  cvs.height = window.innerHeight;
+  const ctx = cvs.getContext('2d');
+  const colors = ['#f43f5e','#f59e0b','#10b981','#3b82f6','#a855f7','#ec4899','#eab308'];
+  let particles = [];
+  const spawnBurst = () => {
+    const cx = cvs.width * (0.18 + Math.random() * 0.64);
+    const cy = cvs.height * (0.16 + Math.random() * 0.42);
+    const col = colors[Math.floor(Math.random() * colors.length)];
+    for(let i=0;i<42;i++){
+      const ang = (Math.PI * 2 * i) / 42 + (Math.random() - 0.5) * 0.18;
+      const spd = 2.2 + Math.random() * 5.2;
+      particles.push({ x: cx, y: cy, vx: Math.cos(ang)*spd, vy: Math.sin(ang)*spd, alpha: 1, col, r: 2.5 + Math.random()*2.5 });
+    }
+  };
+  spawnBurst(); setTimeout(spawnBurst, 420); setTimeout(spawnBurst, 900); setTimeout(spawnBurst, 1450);
+  const stopAt = Date.now() + (durationMs || 3200);
+  if(_fwRaf) cancelAnimationFrame(_fwRaf);
+  const step = () => {
+    ctx.clearRect(0, 0, cvs.width, cvs.height);
+    particles.forEach(p => {
+      p.x += p.vx; p.y += p.vy; p.vy += 0.08; p.alpha -= 0.016;
+      if(p.alpha > 0){
+        ctx.globalAlpha = Math.max(0, p.alpha);
+        ctx.fillStyle = p.col;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+      }
+    });
+    particles = particles.filter(p => p.alpha > 0);
+    if(Date.now() < stopAt || particles.length > 0){
+      _fwRaf = requestAnimationFrame(step);
+    }else{
+      cvs.style.display = 'none';
+      _fwRaf = null;
+    }
+  };
+  _fwRaf = requestAnimationFrame(step);
+}
+
+window.__closeCelebration=()=>{
+  const m = document.getElementById('zxCelebrateModal'); if(m) m.style.display = 'none';
+  const c = document.getElementById('zxFireworksCanvas'); if(c) c.style.display = 'none';
+};
+window.__showCelebration=(opts)=>{
+  const o = opts || {};
+  const m = document.getElementById('zxCelebrateModal');
+  if(!m) return;
+  document.getElementById('zxCelIcon').textContent = o.passed ? '🎆' : '🌟';
+  document.getElementById('zxCelTitle').textContent = o.title || (o.passed ? '🎉 打卡完成！太棒啦！' : '💪 答题完成！再接再厉！');
+  document.getElementById('zxCelSub').textContent = o.sub || '';
+  const rewBox = document.getElementById('zxCelRewards');
+  const chips = [];
+  if(o.points) chips.push('<span style="background:#fef3c7;color:#b45309;border:1.5px solid #fcd34d;padding:7px 14px;border-radius:999px;font-size:13.5px;font-weight:900">🪙 奖励积分 +' + o.points + '</span>');
+  if(o.toy) chips.push('<span style="background:#fce7f3;color:#be185d;border:1.5px solid #f9a8d4;padding:7px 14px;border-radius:999px;font-size:13.5px;font-weight:900">🎁 宠物玩具：' + o.toy + '</span>');
+  rewBox.innerHTML = chips.join('');
+  m.style.display = 'flex';
+  if(o.passed){
+    playQuizSfx('celebrate');
+    launchCelebrationFireworks(o.autoHideMs || 3400);
+  }else{
+    playQuizSfx('encourage');
+  }
+  try{
+    if(window.speechSynthesis){
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(o.passed ? ('太棒啦！打卡完成！奖励积分和宠物玩具！再接再厉！') : ('答题完成！再接再厉，下次一定能通关！'));
+      u.lang = 'zh-CN'; u.rate = 1.05;
+      window.speechSynthesis.speak(u);
+    }
+  }catch(_){}
+  if(o.autoHideMs){
+    setTimeout(() => { window.__closeCelebration(); }, o.autoHideMs);
+  }
+};
 
 async function finishSystemQuiz(){
   const fb=document.getElementById('qFeedback');
@@ -2135,12 +2268,26 @@ async function finishSystemQuiz(){
       document.getElementById('step2Pill').textContent='③ 打卡通关！';
       fb.style.color='#15803d';
       fb.textContent=d.msg||'🎉 打卡通关！正在为您开放电脑 20 分钟…';
-      setTimeout(()=>{ location.hash='#__zx_lock=quiz-passed?min='+(d.unlock_minutes||20)+'&_t='+Date.now(); }, 1000);
+      window.__showCelebration({
+        passed: true,
+        title: d.celebrate_title || '🎉 打卡完成！答题通关！',
+        sub: d.celebrate_sub || (d.msg || '太棒啦！继续保持，电脑即将开放 20 分钟！'),
+        points: d.reward_points || 15,
+        toy: d.reward_toy || '🧶 彩虹毛线球'
+      });
+      setTimeout(()=>{ location.hash='#__zx_lock=quiz-passed?min='+(d.unlock_minutes||20)+'&_t='+Date.now(); }, 3400);
       return;
     }
     fb.style.color='#dc2626';
     fb.textContent=(d&&d.msg)||'本次未达标，3 秒后自动开始新一轮题目！';
-    setTimeout(()=>{ startSystemQuiz(); }, 2800);
+    window.__showCelebration({
+      passed: false,
+      title: (d && d.celebrate_title) || '💪 答题完成！再接再厉！',
+      sub: (d && d.celebrate_sub) || '答错的题目已收进错题本，再挑战一次一定能通关！',
+      points: (d && d.reward_points) || 3,
+      autoHideMs: 3200
+    });
+    setTimeout(()=>{ startSystemQuiz(); }, 3400);
   }catch(_){
     fb.style.color='#dc2626';
     fb.textContent='提交失败，请重试';
