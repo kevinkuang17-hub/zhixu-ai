@@ -1154,10 +1154,11 @@ window.__updErr=(msg)=>{
 
 let inPageUpdState = null;
 function pushInPageUpdateOverlay() {
-  if (!win || win.isDestroyed()) return;
+  const targets = [win, lockWin].filter(w => w && !w.isDestroyed());
+  if (!targets.length) return;
   const st = inPageUpdState;
   if (!st) {
-    win.webContents.executeJavaScript("var e=document.getElementById('__zxAppUpdBar');if(e)e.remove();").catch(() => {});
+    targets.forEach(w => { w.webContents.executeJavaScript("var e=document.getElementById('__zxAppUpdBar');if(e)e.remove();").catch(() => {}); });
     return;
   }
   const js = `(function(s){
@@ -1192,7 +1193,7 @@ function pushInPageUpdateOverlay() {
       +'<div style="display:flex;justify-content:space-between;font-size:11px;color:#94a3b8;margin-top:5px"><span>'+s.leftMeta+'</span><span>'+s.rightMeta+'</span></div>'
       +notesHtml+btnHtml;
   })(${JSON.stringify(st)});`;
-  win.webContents.executeJavaScript(js).catch(() => {});
+  targets.forEach(w => { w.webContents.executeJavaScript(js).catch(() => {}); });
 }
 
 function triggerManualUpdateCheck() {
@@ -1901,10 +1902,11 @@ button:active{transform:scale(.98)}
 .redeem-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 </style></head><body>
 <div class="bar">
-  <div id="zxStealthBrand" style="cursor:default"><strong>🐾 知序 AI 电脑学习助手 · 专注打卡锁屏</strong><div style="font-size:12px;color:#94a3b8">防误关 & 任务栏锁定守护已开启 · 选名字 → 人脸核验 → 智学中心五科自动出题通关解锁</div></div>
+  <div id="zxStealthBrand" style="cursor:default"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><strong>🐾 知序 AI 电脑学习助手 · 专注打卡锁屏</strong><span style="padding:2px 9px;border-radius:999px;background:rgba(56,189,248,.22);border:1px solid rgba(56,189,248,.45);color:#7dd3fc;font-size:11.5px;font-weight:800">V${PRODUCT_VERSION}</span></div><div style="font-size:12px;color:#94a3b8">防误关 & 任务栏锁定守护已开启 · 选名字 → 人脸核验 → 智学中心五科自动出题通关解锁</div></div>
   <div class="tools">
     <button class="tbtn" id="btnEyeToggle" onclick="window.__toggleEyeShield()" style="background:rgba(16,185,129,.28);border-color:#34d399">${eyeShieldOn ? '👁 护眼已开' : '👁 护眼已关'}</button>
     <button class="tbtn" onclick="window.__openManualModal()" style="background:rgba(59,130,246,.28);border-color:#60a5fa">📖 手册·英语跟读</button>
+    <button class="tbtn" onclick="location.hash='#__zx_lock=check-update&_t='+Date.now()" style="background:rgba(139,92,246,.28);border-color:#a78bfa">🔄 检查更新</button>
     <button class="tbtn" onclick="window.__toggleVkb()">⌨ 软键盘</button>
     <button class="tbtn" onclick="location.hash='#__zx_lock=vol-down&_t='+Date.now()">🔉 音量-</button>
     <button class="tbtn" onclick="location.hash='#__zx_lock=vol-up&_t='+Date.now()">🔊 音量+</button>
@@ -3371,6 +3373,9 @@ window.__pinErr=()=>{document.getElementById('faceMsg').textContent='家长密�
     const handleLockAction = (hostname, searchParams) => {
       const u = { hostname, searchParams };
       if (u.hostname === 'keyboard') { openTouchKeyboard(); return; }
+      if (u.hostname === 'check-update') { triggerManualUpdateCheck(); return; }
+      if (u.hostname === 'install-update') { executePendingUpdateInstall(); return; }
+      if (u.hostname === 'dismiss-update') { cancelAutoInstallCountdown(); inPageUpdState = null; pushInPageUpdateOverlay(); return; }
       if (u.hostname === 'vol-up') { adjustSystemVolume('up'); return; }
       if (u.hostname === 'vol-down') { adjustSystemVolume('down'); return; }
       if (u.hostname === 'vol-mute') { adjustSystemVolume('mute'); return; }
@@ -3486,6 +3491,13 @@ window.__pinErr=()=>{document.getElementById('faceMsg').textContent='家长密�
       }
     };
     lockWin.webContents.on('did-navigate-in-page', (_event, target) => {
+      const cmdIdx = target.indexOf('#__zx_cmd=');
+      if (cmdIdx >= 0) {
+        const cRaw = target.slice(cmdIdx + '#__zx_cmd='.length).split(/[?&]/)[0];
+        if (cRaw === 'install-update') { executePendingUpdateInstall(); return; }
+        if (cRaw === 'dismiss-update') { cancelAutoInstallCountdown(); inPageUpdState = null; pushInPageUpdateOverlay(); return; }
+        if (cRaw === 'check-update') { triggerManualUpdateCheck(); return; }
+      }
       const idx = target.indexOf('#__zx_lock=');
       if (idx < 0) return;
       const raw = target.slice(idx + '#__zx_lock='.length);
