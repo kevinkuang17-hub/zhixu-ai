@@ -41,16 +41,83 @@
   </div>
 
   <div class="sl-cats" id="slCatBar">
-    <button type="button" class="sl-cat-btn active" onclick="slFilterCat('all',this)">🌈 全部实验 (12)</button>
-    <button type="button" class="sl-cat-btn" onclick="slFilterCat('phy',this)">⚗️ 物理化学 (6)</button>
-    <button type="button" class="sl-cat-btn" onclick="slFilterCat('astro',this)">🌍 天文地理 (3)</button>
-    <button type="button" class="sl-cat-btn" onclick="slFilterCat('bio',this)">🌱 生物声光 (3)</button>
+    <button type="button" class="sl-cat-btn active" onclick="slShowStemMode('all',this)">🌈 全部实验 (12)</button>
+    <button type="button" class="sl-cat-btn" onclick="slShowStemMode('phy',this)">⚗️ 物理化学 (6)</button>
+    <button type="button" class="sl-cat-btn" onclick="slShowStemMode('astro',this)">🌍 天文地理 (3)</button>
+    <button type="button" class="sl-cat-btn" onclick="slShowStemMode('bio',this)">🌱 生物声光 (3)</button>
+    <button type="button" class="sl-cat-btn" id="slSnapTabBtn" style="background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;border-color:transparent" onclick="slShowSnapMode(this)">⚡ 电子百拼 & 创意电路 (小/初/高)</button>
     <div style="margin-left:auto;display:flex;align-items:center;gap:8px;min-width:190px">
       <div style="flex:1;height:10px;background:#e2e8f0;border-radius:999px;overflow:hidden"><div id="slProgBar" style="height:100%;width:0%;background:linear-gradient(90deg,#2563eb,#10b981);transition:width .35s"></div></div>
       <span id="slProgPct" style="font-size:11.5px;font-weight:900;color:#2563eb">0%</span>
     </div>
   </div>
   <div class="sl-tabs" id="slTabs"></div>
+
+  <!-- ===== ⚡ 3D 电子百拼 & 创意电路拼装工坊（小学/初中/高中全兼容） ===== -->
+  <div id="slSnapStudio" style="display:none;background:rgba(255,255,255,.94);border:2px solid #fde68a;border-radius:26px;padding:18px;box-shadow:0 16px 40px rgba(245,158,11,.12)">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+      <div>
+        <h4 style="margin:0;font-weight:900;color:#92400e">⚡ 3D 电子百拼 & 创意电路拼装台 <span class="badge bg-warning text-dark rounded-pill" style="font-size:11px">小学 · 初中 · 高中全兼容</span></h4>
+        <div class="small text-muted">先选下方「经典百拼图纸」一键拼装，或选元器件在 6×5 按扣底板上自由创意拼装！点击开关可实时通断！</div>
+      </div>
+      <div class="d-flex gap-1 flex-wrap">
+        <button type="button" class="btn btn-sm btn-warning rounded-pill px-3 fw-bold text-dark" onclick="scFilterGrade('elem',this)">🎒 小学启蒙(4)</button>
+        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-bold" onclick="scFilterGrade('mid',this)">🏫 初中物理(4)</button>
+        <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-bold" onclick="scFilterGrade('high',this)">🎓 高中电路(4)</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold" onclick="scClearBoard()">🧹 清空自由拼</button>
+        <button type="button" class="btn btn-sm btn-success rounded-pill px-3 fw-bold" onclick="scSaveCreation()">💾 收藏作品(+20分)</button>
+      </div>
+    </div>
+
+    <div id="scBlueprintBar" class="d-flex gap-2 flex-wrap mb-3"></div>
+
+    <div style="display:grid;grid-template-columns:1.35fr 1fr;gap:16px;align-items:start" class="sc-grid-wrap">
+      <div>
+        <div style="background:#0f172a;border-radius:20px;padding:14px;border:3px solid #334155">
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2 px-1" style="color:#e2e8f0;font-size:12px;font-weight:800">
+            <span id="scStatusPill" class="badge bg-secondary rounded-pill px-3 py-1">⚪ 待闭合回路</span>
+            <div class="d-flex gap-3 flex-wrap">
+              <span>🔋 U=<strong id="scMeterU" style="color:#fde047">6.0</strong>V</span>
+              <span>🎚️ R=<strong id="scMeterR" style="color:#38bdf8">20</strong>Ω</span>
+              <span>⚡ I=<strong id="scMeterI" style="color:#4ade80">0.00</strong>A</span>
+              <span>🔥 P=<strong id="scMeterP" style="color:#f472b6">0.00</strong>W</span>
+            </div>
+          </div>
+          <div id="scBoard" style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px;background:radial-gradient(circle at 50% 50%,#1e293b,#0f172a);padding:10px;border-radius:14px"></div>
+          <div id="scPrincipleBox" class="mt-2 p-2 rounded-3" style="background:rgba(30,41,59,.9);color:#cbd5e1;font-size:12px;line-height:1.6"></div>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:12px">
+        <div class="p-3 rounded-4 border" style="background:#fffdf8">
+          <strong style="font-size:13.5px;color:#1e293b">🧰 电子百拼按扣元件箱（点击选中后点左侧底板安装）</strong>
+          <div id="scPartsTray" class="d-flex flex-wrap gap-1 mt-2"></div>
+        </div>
+        <div class="p-3 rounded-4 border" style="background:#f8fafc">
+          <strong style="font-size:13.5px;color:#1e293b">🎛️ 物理实验参数实时调节（欧姆定律 / 光控 / 逻辑门）</strong>
+          <div class="mt-2 small fw-bold">
+            <div class="d-flex justify-content-between"><span>🔋 电源电压 U</span><span id="scValU">6 V</span></div>
+            <input type="range" min="1.5" max="12" step="1.5" value="6" class="form-range" oninput="scVolt=parseFloat(this.value);document.getElementById('scValU').textContent=this.value+' V';scSimulate()">
+            <div class="d-flex justify-content-between"><span>🎚️ 滑动变阻器阻值 R</span><span id="scValR">20 Ω</span></div>
+            <input type="range" min="5" max="100" step="5" value="20" class="form-range" oninput="scRes=parseInt(this.value,10);document.getElementById('scValR').textContent=this.value+' Ω';scSimulate()">
+            <div class="d-flex justify-content-between"><span>☀️ 环境光照强度（光敏路灯）</span><span id="scValL">20 % (夜晚)</span></div>
+            <input type="range" min="0" max="100" step="10" value="20" class="form-range" oninput="scLight=parseInt(this.value,10);document.getElementById('scValL').textContent=this.value+' % '+(scLight<40?'(夜晚亮灯)':'(白天熄灭)');scSimulate()">
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <style>
+  @media(max-width:900px){.sc-grid-wrap{grid-template-columns:1fr!important}}
+  @keyframes scSpin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+  .sc-cell{aspect-ratio:1/1;border-radius:12px;border:2px dashed #334155;background:rgba(15,23,42,.55);display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;position:relative;transition:all .16s;color:#e2e8f0;font-size:10.5px;font-weight:800;user-select:none}
+  .sc-cell:hover{border-color:#38bdf8;background:rgba(56,189,248,.14)}
+  .sc-cell.has{border-style:solid;border-color:#475569;background:linear-gradient(145deg,#1e293b,#334155)}
+  .sc-cell.live{border-color:#fde047!important;box-shadow:0 0 14px rgba(250,204,21,.45),inset 0 0 10px rgba(250,204,21,.22)}
+  .sc-cell.short{border-color:#ef4444!important;box-shadow:0 0 18px rgba(239,68,68,.75);background:rgba(127,29,29,.6)!important}
+  .sc-cell .sc-ico{font-size:24px;line-height:1}
+  .sc-cell.live .sc-fan-spin{display:inline-block;animation:scSpin .45s linear infinite}
+  </style>
 
   <div class="sl-main">
     <div class="sl-stage">
@@ -459,6 +526,218 @@ function slSaveLabNote(id) {
   if (window.ZXCreative) {
     ZXCreative.recordCheckinLog('3D 科学实验台', '记录科学观察笔记', 15);
     ZXCreative.reward('science_note', 15, '📝 实验观察笔记已归档！');
+  }
+}
+// ===== ⚡ 3D 电子百拼 & 创意电路拼装引擎（小学/初中/高中全兼容） =====
+function slShowStemMode(cat, btn) {
+  document.getElementById('slSnapStudio').style.display = 'none';
+  document.querySelector('.sl-main').style.display = '';
+  document.getElementById('slTabs').style.display = '';
+  slFilterCat(cat, btn);
+}
+function slShowSnapMode(btn) {
+  document.querySelectorAll('#slCatBar .sl-cat-btn').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  document.querySelector('.sl-main').style.display = 'none';
+  document.getElementById('slTabs').style.display = 'none';
+  document.getElementById('slSnapStudio').style.display = 'block';
+  if (!window._scInited) { window._scInited = true; scInit(); }
+}
+
+const SC_PARTS = [
+  { id:'bat', ico:'🔋', name:'电源', desc:'提供电能', r:0 },
+  { id:'wire', ico:'🔌', name:'导线', desc:'传导电流', r:0 },
+  { id:'sw', ico:'🔘', name:'开关', desc:'点击通断', r:0 },
+  { id:'led', ico:'💡', name:'LED灯', desc:'电变光', r:15 },
+  { id:'fan', ico:'🌀', name:'小风扇', desc:'电变动能', r:20 },
+  { id:'buzz', ico:'🔊', name:'蜂鸣器', desc:'电变声', r:25 },
+  { id:'res', ico:'🎚️', name:'变阻器', desc:'调节电流', r:20 },
+  { id:'ldr', ico:'☀️', name:'光敏电阻', desc:'暗通亮断', r:15 },
+  { id:'diode', ico:'➡️', name:'二极管', desc:'单向导电', r:5 },
+  { id:'cap', ico:'⚡', name:'电容', desc:'储能延时', r:10 },
+  { id:'and', ico:'🧠', name:'与门AND', desc:'双开才通', r:10 },
+  { id:'erase', ico:'🧽', name:'拆件', desc:'移除元件', r:0 }
+];
+const SC_BLUEPRINTS = [
+  { id:'e1', g:'elem', name:'💡 点亮第一盏小灯', tip:'🎒 小学科学：电流从电池出发，经过闭合开关和导线流过小灯泡形成完整回路，小灯就会亮起来！点击开关试试通断吧！',
+    cells:[[1,1,'bat'],[1,2,'wire'],[1,3,'sw',1],[1,4,'wire'],[2,4,'led'],[3,4,'wire'],[3,3,'wire'],[3,2,'wire'],[3,1,'wire'],[2,1,'wire']] },
+  { id:'e2', g:'elem', name:'🌀 开关控制小风扇', tip:'🎒 小学科学：电能流过直流电机转化为机械能，驱动小风扇高速旋转！试试调高电压，看看风速变快！',
+    cells:[[1,1,'bat'],[1,2,'sw',1],[1,3,'wire'],[1,4,'fan'],[2,4,'wire'],[3,4,'wire'],[3,3,'wire'],[3,2,'wire'],[3,1,'wire'],[2,1,'wire']] },
+  { id:'e3', g:'elem', name:'🚨 叮咚门铃警报器', tip:'🎒 小学科学：按下按钮开关，电流驱动音乐蜂鸣器发声，这就是家里门铃和防盗警报器的工作原理！',
+    cells:[[1,1,'bat'],[1,2,'sw',1],[1,3,'buzz'],[1,4,'led'],[2,4,'wire'],[3,4,'wire'],[3,3,'wire'],[3,2,'wire'],[3,1,'wire'],[2,1,'wire']] },
+  { id:'e4', g:'elem', name:'🚦 串联双灯大比拼', tip:'🎒 小学科学：两盏灯泡首尾相连构成串联电路，共用同一条电流通路，一个开关可以同时控制两盏灯！',
+    cells:[[1,1,'bat'],[1,2,'sw',1],[1,3,'led'],[1,4,'led'],[2,4,'wire'],[3,4,'wire'],[3,3,'wire'],[3,2,'wire'],[3,1,'wire'],[2,1,'wire']] },
+  { id:'m1', g:'mid', name:'🎚️ 欧姆定律调光台灯', tip:'🏫 初中物理（欧姆定律 I = U / R）：拖动右侧「滑动变阻器 R」滑块！阻值越大，电流 I 越小，LED 灯越暗！',
+    cells:[[1,1,'bat'],[1,2,'sw',1],[1,3,'res'],[1,4,'led'],[2,4,'wire'],[3,4,'wire'],[3,3,'wire'],[3,2,'wire'],[3,1,'wire'],[2,1,'wire']] },
+  { id:'m2', g:'mid', name:'🌙 声光控自动路灯', tip:'🏫 初中物理（传感器应用）：拖动右侧「环境光照」滑块！白天光照强(>40%)路灯自动熄灭省电，天黑(<40%)自动亮灯！',
+    cells:[[1,1,'bat'],[1,2,'ldr'],[1,3,'wire'],[1,4,'led'],[2,4,'wire'],[3,4,'wire'],[3,3,'wire'],[3,2,'wire'],[3,1,'wire'],[2,1,'wire']] },
+  { id:'m3', g:'mid', name:'🔀 并联独立双支路', tip:'🏫 初中物理（并联电路）：小风扇与 LED 分别位于两条并联支路，各支路电压相等，互不影响！',
+    cells:[[0,1,'bat'],[0,2,'wire'],[0,3,'led'],[0,4,'wire'],[1,1,'wire'],[1,4,'wire'],[2,1,'wire'],[2,2,'sw',1],[2,3,'fan'],[2,4,'wire']] },
+  { id:'m4', g:'mid', name:'⚠️ 短路危害体验实验', tip:'🏫 初中安全用电：电池正负极之间没有任何用电器或电阻直接连导线会造成「短路」，电流瞬间飙升引发过热警报！快加一个灯泡或电阻化解短路吧！',
+    cells:[[1,1,'bat'],[1,2,'wire'],[1,3,'sw',1],[1,4,'wire'],[2,4,'wire'],[2,1,'wire'],[2,2,'wire'],[2,3,'wire']] },
+  { id:'h1', g:'high', name:'➡️ 二极管单向导电', tip:'🎓 高中物理（半导体二极管）：二极管只允许正向电流通过！观察正向导通发光，结合变阻器验证非纯电阻伏安特性！',
+    cells:[[1,1,'bat'],[1,2,'sw',1],[1,3,'diode'],[1,4,'led'],[2,4,'res'],[3,4,'wire'],[3,3,'wire'],[3,2,'wire'],[3,1,'wire'],[2,1,'wire']] },
+  { id:'h2', g:'high', name:'⚡ RC 电容储能延时灯', tip:'🎓 高中物理（电容充放电）：闭合开关给电容器充电储能，断开开关瞬间电容器还能释放储存电荷，实现楼道延时熄灯效果！',
+    cells:[[1,1,'bat'],[1,2,'sw',1],[1,3,'cap'],[1,4,'led'],[2,4,'res'],[3,4,'wire'],[3,3,'wire'],[3,2,'wire'],[3,1,'wire'],[2,1,'wire']] },
+  { id:'h3', g:'high', name:'🧠 数字逻辑门 (AND与门)', tip:'🎓 高中选修（数字逻辑电路）：两个输入开关必须同时闭合（1 AND 1 = 1），输出端 LED 才会点亮！试试断开任意一个开关！',
+    cells:[[1,1,'bat'],[1,2,'sw',1],[1,3,'sw',1],[1,4,'and'],[2,4,'led'],[3,4,'wire'],[3,3,'wire'],[3,2,'wire'],[3,1,'wire'],[2,1,'wire']] },
+  { id:'h4', g:'high', name:'⚖️ 闭合电路最大输出功率', tip:'🎓 高中物理（闭合电路欧姆定律）：调节外电路滑动变阻器 R，当外电阻 R 接近等效内阻时，观察实时输出功率 P = I²R 的峰值变化！',
+    cells:[[1,1,'bat'],[1,2,'res'],[1,3,'res'],[1,4,'fan'],[2,4,'led'],[3,4,'wire'],[3,3,'wire'],[3,2,'wire'],[3,1,'wire'],[2,1,'wire']] }
+];
+
+let scGrid = Array.from({length: 5}, () => Array(6).fill(null));
+let scTool = 'wire', scVolt = 6, scRes = 20, scLight = 20, scCurTip = '', scCurName = '自由创意电路';
+
+function scInit() {
+  const tray = document.getElementById('scPartsTray');
+  tray.innerHTML = SC_PARTS.map(p =>
+    `<button type="button" id="scPart_${p.id}" onclick="scPickTool('${p.id}')" style="border:1.5px solid ${p.id === scTool ? '#f59e0b' : '#e2e8f0'};background:${p.id === scTool ? '#fffbeb' : '#fff'};border-radius:12px;padding:6px 10px;font-size:12px;font-weight:800;cursor:pointer;display:flex;align-items:center;gap:4px">${p.ico} ${p.name}</button>`
+  ).join('');
+  scFilterGrade('elem');
+  scLoadBlueprint('e1');
+}
+function scPickTool(id) {
+  scTool = id;
+  SC_PARTS.forEach(p => {
+    const b = document.getElementById('scPart_' + p.id);
+    if (b) {
+      b.style.borderColor = p.id === id ? '#f59e0b' : '#e2e8f0';
+      b.style.background = p.id === id ? '#fffbeb' : '#fff';
+    }
+  });
+  if (window.ZXCreative) ZXCreative.sfx('pop');
+}
+function scFilterGrade(g) {
+  const bar = document.getElementById('scBlueprintBar');
+  const list = SC_BLUEPRINTS.filter(b => b.g === g);
+  bar.innerHTML = list.map(b =>
+    `<button type="button" class="btn btn-sm btn-outline-warning rounded-pill px-3 fw-bold text-dark" style="background:#fffbeb" onclick="scLoadBlueprint('${b.id}')">${b.name}</button>`
+  ).join('');
+}
+function scClearBoard() {
+  scGrid = Array.from({length: 5}, () => Array(6).fill(null));
+  scCurName = '自由创意百拼电路';
+  scCurTip = '🎨 自由创意模式：先放 1 个「🔋 电源」，再用「🔌 导线 / 🔘 开关 / 💡 LED / 🌀 风扇 / 🔊 蜂鸣器」拼成一个闭合回路试试看！';
+  scRenderBoard(); scSimulate();
+}
+function scLoadBlueprint(id) {
+  const bp = SC_BLUEPRINTS.find(x => x.id === id);
+  if (!bp) return;
+  scGrid = Array.from({length: 5}, () => Array(6).fill(null));
+  bp.cells.forEach(([r, c, type, on]) => { scGrid[r][c] = { type, on: on !== 0 }; });
+  scCurName = bp.name; scCurTip = bp.tip;
+  scRenderBoard(); scSimulate();
+  if (window.ZXCreative) ZXCreative.sfx('bead_snap');
+}
+function scClickCell(r, c) {
+  const cur = scGrid[r][c];
+  if (cur && cur.type === 'sw' && scTool !== 'erase') {
+    cur.on = !cur.on;
+    if (window.ZXCreative) ZXCreative.sfx('pop');
+    scRenderBoard(); scSimulate();
+    return;
+  }
+  if (scTool === 'erase') scGrid[r][c] = null;
+  else scGrid[r][c] = { type: scTool, on: true };
+  if (window.ZXCreative) ZXCreative.sfx('bead_snap');
+  scRenderBoard(); scSimulate();
+}
+function scRenderBoard() {
+  const bd = document.getElementById('scBoard');
+  let html = '';
+  for (let r = 0; r < 5; r++) {
+    for (let c = 0; c < 6; c++) {
+      const cell = scGrid[r][c];
+      const meta = cell ? SC_PARTS.find(p => p.id === cell.type) : null;
+      const lbl = cell ? (cell.type === 'sw' ? (cell.on ? '开(通)' : '关(断)') : meta.name) : '按扣';
+      const icoCls = (cell && cell.type === 'fan') ? 'sc-ico sc-fan-spin' : 'sc-ico';
+      html += `<div class="sc-cell ${cell ? 'has' : ''}" id="scC_${r}_${c}" onclick="scClickCell(${r},${c})">
+        <span class="${icoCls}">${meta ? meta.ico : '·'}</span>
+        <span>${lbl}</span>
+      </div>`;
+    }
+  }
+  bd.innerHTML = html;
+}
+function scSimulate() {
+  // 简化 BFS 闭合回路检测：从电池出发找是否存在不含断开开关/遮光光敏的闭合环
+  let batPos = null, totalR = 0, loads = [], openSw = false, ldrBlocked = false, hasAnd = false, swCount = 0, swOnCount = 0;
+  const activeCells = [];
+  for (let r = 0; r < 5; r++) for (let c = 0; c < 6; c++) {
+    const cell = scGrid[r][c];
+    const el = document.getElementById(`scC_${r}_${c}`);
+    if (el) el.classList.remove('live', 'short');
+    if (!cell) continue;
+    activeCells.push([r, c, cell]);
+    if (cell.type === 'bat') batPos = [r, c];
+    if (cell.type === 'sw') { swCount++; if (cell.on) swOnCount++; else openSw = true; }
+    if (cell.type === 'ldr' && scLight >= 40) ldrBlocked = true;
+    if (cell.type === 'and') hasAnd = true;
+    if (['led','fan','buzz','res','ldr','diode','cap','and'].includes(cell.type)) {
+      loads.push(cell.type);
+      totalR += (cell.type === 'res' ? scRes : (SC_PARTS.find(p => p.id === cell.type)?.r || 10));
+    }
+  }
+  // 检查电池是否有至少 2 个相邻导通元件形成环路
+  let isClosed = false;
+  if (batPos && activeCells.length >= 4) {
+    const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+    const passable = (r, c) => {
+      if (r < 0 || r >= 5 || c < 0 || c >= 6) return false;
+      const x = scGrid[r][c];
+      if (!x) return false;
+      if (x.type === 'sw' && !x.on) return false;
+      if (x.type === 'ldr' && scLight >= 40) return false;
+      return true;
+    };
+    const nbs = dirs.map(([dr, dc]) => [batPos[0] + dr, batPos[1] + dc]).filter(([nr, nc]) => passable(nr, nc));
+    if (nbs.length >= 2) {
+      // BFS from nbs[0] avoiding batPos to reach nbs[1]
+      const vis = new Set([batPos[0] + ',' + batPos[1]]);
+      const q = [nbs[0]]; vis.add(nbs[0][0] + ',' + nbs[0][1]);
+      while (q.length) {
+        const [cr, cc] = q.shift();
+        if (cr === nbs[1][0] && cc === nbs[1][1]) { isClosed = true; break; }
+        for (const [dr, dc] of dirs) {
+          const nr = cr + dr, nc = cc + dc, k = nr + ',' + nc;
+          if (!vis.has(k) && passable(nr, nc)) { vis.add(k); q.push([nr, nc]); }
+        }
+      }
+    }
+  }
+  if (hasAnd && swCount >= 2 && swOnCount < 2) isClosed = false;
+
+  const pill = document.getElementById('scStatusPill');
+  const uEl = document.getElementById('scMeterU'), rEl = document.getElementById('scMeterR'), iEl = document.getElementById('scMeterI'), pEl = document.getElementById('scMeterP');
+  uEl.textContent = scVolt.toFixed(1);
+  if (isClosed && loads.length === 0) {
+    pill.className = 'badge bg-danger rounded-pill px-3 py-1';
+    pill.textContent = '⚠️ 短路警报！电流过大，请串联用电器或电阻！';
+    rEl.textContent = '0.1'; iEl.textContent = (scVolt / 0.1).toFixed(1); pEl.textContent = (scVolt * scVolt / 0.1).toFixed(0);
+    activeCells.forEach(([r, c]) => document.getElementById(`scC_${r}_${c}`)?.classList.add('short'));
+    if (window.ZXCreative) ZXCreative.sfx('err');
+  } else if (isClosed) {
+    const rVal = Math.max(5, totalR);
+    const curI = scVolt / rVal;
+    const pwr = scVolt * curI;
+    pill.className = 'badge bg-success rounded-pill px-3 py-1';
+    pill.textContent = '🟢 闭合回路通电成功！用电器正在工作！';
+    rEl.textContent = rVal; iEl.textContent = curI.toFixed(2); pEl.textContent = pwr.toFixed(2);
+    activeCells.forEach(([r, c, cell]) => {
+      if (cell.type !== 'sw' || cell.on) document.getElementById(`scC_${r}_${c}`)?.classList.add('live');
+    });
+    if (loads.includes('buzz') && window.ZXCreative) ZXCreative.sfx('sparkle');
+  } else {
+    pill.className = 'badge bg-secondary rounded-pill px-3 py-1';
+    pill.textContent = ldrBlocked ? '☀️ 白天光照充足 · 光敏自动断电省电中' : (openSw ? '⚪ 开关已断开 · 点击开关合上通电' : '⚪ 尚未形成闭合回路');
+    rEl.textContent = loads.length ? totalR : '∞'; iEl.textContent = '0.00'; pEl.textContent = '0.00';
+  }
+  document.getElementById('scPrincipleBox').innerHTML = `💡 <strong>${scCurName}：</strong>${scCurTip}`;
+}
+function scSaveCreation() {
+  if (window.ZXCreative) {
+    ZXCreative.recordCheckinLog('3D 电子百拼', `完成电路拼装：${scCurName}`, 20);
+    ZXCreative.reward('science_snap_circuit', 20, `⚡ 电子百拼创意电路《${scCurName}》拼装打卡成功！`);
   }
 }
 slUpdatePassport();
