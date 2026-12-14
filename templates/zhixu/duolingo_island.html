@@ -372,11 +372,13 @@
     <aside class="duo-right">
       <div class="duo-stats-bar" style="flex-direction:column;gap:8px">
         <div class="d-flex justify-content-around w-100">
-          <span style="color:#ff9600" title="连胜天数">🔥 <span id="duoStreakNum">1</span></span>
+          <span style="color:#ff9600;cursor:pointer" title="点击展开每日打卡时间记录" onclick="duoToggleCalDrawer()">🔥 <span id="duoStreakNum">1</span></span>
           <span style="color:#1cb0f6" title="蓝宝石">💎 <span id="duoGemsNum">120</span></span>
           <span style="color:#ff4b4b;cursor:pointer" title="点击用 30 宝石补满红心" onclick="duoRefillHearts()">❤️ <span id="duoHeartsNum">5</span></span>
         </div>
-        <div id="duoWeekCal" class="d-flex justify-content-between w-100 px-2 pt-1" style="border-top:1px solid #f1f5f9;font-size:11px;font-weight:900"></div>
+        <div id="duoWeekCal" class="d-flex justify-content-between w-100 px-2 pt-1" style="border-top:1px solid #f1f5f9;font-size:11px;font-weight:900;cursor:pointer" onclick="duoToggleCalDrawer()" title="点击展开完整月度打卡日历与每天打卡时间"></div>
+        <button type="button" id="duoCalToggleBtn" onclick="duoToggleCalDrawer()" style="width:100%;border:1px dashed #cbd5e1;background:#f8fafc;color:#475569;border-radius:10px;padding:4px 8px;font-size:11px;font-weight:800;cursor:pointer">📅 展开打卡日历 · 查看每天打卡时间 ▾</button>
+        <div id="duoCalExpandDrawer" style="display:none;width:100%"></div>
       </div>
 
       <div class="duo-owl-hero">
@@ -393,7 +395,7 @@
       <div class="duo-card">
         <div class="d-flex justify-content-between align-items-center mb-2">
           <strong style="font-size:15px">🎯 每日任务</strong>
-          <span style="font-size:12px;font-weight:900;color:#ff9600">赢取宝箱 🎁</span>
+          <span style="font-size:12px;font-weight:900;color:#ff9600;cursor:pointer" onclick="ZXCreative && ZXCreative.openCheckinModal()">赢取宝箱 🎁</span>
         </div>
         <div class="mb-3">
           <div class="d-flex justify-content-between small fw-bold"><span>⚡ 今日获得 20 XP</span><span id="duoQ1Txt">0 / 20</span></div>
@@ -405,14 +407,34 @@
         </div>
       </div>
 
-      <div class="duo-card">
+      <div class="duo-card" id="duoLeagueCard" onclick="duoOpenLeagueModal()" style="cursor:pointer;transition:transform .16s,border-color .16s" onmouseover="this.style.borderColor='#38bdf8';this.style.transform='translateY(-2px)'" onmouseout="this.style.borderColor='#e5e7eb';this.style.transform=''" title="点击进入钻石联赛排行榜详情与冲榜大厅">
         <div class="d-flex justify-content-between align-items-center mb-2">
           <strong style="font-size:15px">🏆 钻石联赛排行榜</strong>
-          <span class="badge bg-info-subtle text-info rounded-pill">本周实时</span>
+          <span class="badge bg-info-subtle text-info rounded-pill">进入详情 ▸</span>
         </div>
         <div id="duoLeaderboard" class="d-flex flex-column gap-1"></div>
+        <div style="margin-top:8px;text-align:center;font-size:11.5px;font-weight:800;color:#0284c7;background:#f0f9ff;border-radius:10px;padding:5px">💎 点击进入联赛大厅 · 冲榜赢宝箱与徽章 →</div>
       </div>
     </aside>
+  </div>
+</div>
+
+<!-- ===== 💎 钻石联赛排行榜详情大厅弹窗 ===== -->
+<div id="duoLeagueModal" style="position:fixed;inset:0;z-index:2680;background:rgba(15,23,42,.68);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;padding:16px" onclick="if(event.target===this)this.style.display='none'">
+  <div style="background:#fff;border-radius:28px;max-width:660px;width:100%;max-height:88vh;overflow-y:auto;padding:22px 24px;box-shadow:0 28px 64px rgba(0,0,0,.35);border:2px solid #bae6fd">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <div>
+        <h4 style="margin:0;font-weight:900;color:#0f172a">💎 钻石联赛 · 本周荣耀排行榜</h4>
+        <div style="font-size:12px;color:#64748b;margin-top:2px" id="duoLeagueTimer">前 3 名晋级冠军殿堂赢取 100 蓝宝石 · 给小伙伴点赞加油还能领宝石！</div>
+      </div>
+      <button type="button" onclick="document.getElementById('duoLeagueModal').style.display='none'" style="border:1px solid #cbd5e1;background:#fff;border-radius:999px;padding:5px 14px;font-weight:800;cursor:pointer">关闭</button>
+    </div>
+    <div style="display:flex;gap:5px;overflow-x:auto;padding-bottom:8px;margin-bottom:10px" id="duoLeagueTiers"></div>
+    <div id="duoLeagueFullList" style="display:flex;flex-direction:column;gap:7px"></div>
+    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px">
+      <button type="button" onclick="document.getElementById('duoLeagueModal').style.display='none';duoTab('blitz',document.querySelectorAll('.duo-nav-btn')[2])" style="border:0;border-radius:999px;padding:10px 22px;background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;font-size:13.5px;font-weight:900;cursor:pointer">⚡ 立刻去闪电词王冲榜 (+30 XP)</button>
+      <button type="button" onclick="duoClaimLeagueChest()" style="border:0;border-radius:999px;padding:10px 22px;background:linear-gradient(135deg,#0ea5e9,#6366f1);color:#fff;font-size:13.5px;font-weight:900;cursor:pointer">🎁 领取今日冲榜鼓励奖 (+15 💎)</button>
+    </div>
   </div>
 </div>
 
@@ -575,6 +597,112 @@ function duoRenderStats() {
   document.getElementById('duoLeaderboard').innerHTML = peers.map((p, i) =>
     `<div class="duo-lb-row ${p.me ? 'me' : ''}"><span>${i < 3 ? ['🥇','🥈','🥉'][i] : (i + 1) + '.'} ${p.name}</span><span>${p.xp} XP</span></div>`
   ).join('');
+  if (document.getElementById('duoCalExpandDrawer') && document.getElementById('duoCalExpandDrawer').style.display !== 'none') {
+    duoRenderCalDrawer();
+  }
+}
+
+let _duoCalSelDay = '';
+function duoToggleCalDrawer() {
+  const dr = document.getElementById('duoCalExpandDrawer');
+  const btn = document.getElementById('duoCalToggleBtn');
+  if (!dr) return;
+  const open = dr.style.display === 'none';
+  dr.style.display = open ? 'block' : 'none';
+  if (btn) btn.textContent = open ? '📅 收起打卡日历 ▴' : '📅 展开打卡日历 · 查看每天打卡时间 ▾';
+  if (open) duoRenderCalDrawer();
+}
+function duoSelectCalDay(k) {
+  _duoCalSelDay = k;
+  duoRenderCalDrawer();
+}
+function duoRenderCalDrawer() {
+  const dr = document.getElementById('duoCalExpandDrawer');
+  if (!dr) return;
+  const now = new Date();
+  if (window.ZXCreative && ZXCreative.renderMonthlyCalendarHtml) {
+    dr.innerHTML = ZXCreative.renderMonthlyCalendarHtml(now.getFullYear(), now.getMonth(), _duoCalSelDay, 'duoSelectCalDay')
+      + `<button type="button" onclick="duoRecordManualCheckin()" style="margin-top:8px;width:100%;border:0;border-radius:12px;padding:7px;background:linear-gradient(135deg,#58cc02,#10b981);color:#fff;font-size:12px;font-weight:900;cursor:pointer">🕒 立刻记录此刻英语打卡时间 (+10 XP)</button>`;
+  }
+}
+function duoRecordManualCheckin() {
+  duoState.xp += 10; duoState.todayXp += 10; duoState.gems += 5;
+  duoSave();
+  if (window.ZXCreative && ZXCreative.recordCheckinLog) {
+    ZXCreative.recordCheckinLog('知序多邻国', '手动记录今日英语打卡', 10);
+    ZXCreative.sfx('win');
+    ZXCreative.toast('🕒 已精准记录此刻打卡时间！+10 XP · +5 💎');
+  }
+  duoRenderStats();
+  duoRenderCalDrawer();
+}
+
+const DUO_LEAGUE_PEERS = [
+  { id:'p1', name:'🦫 卡皮巴拉学霸', xp: 240, streak: 14, badge:'💎 钻石卫冕' },
+  { id:'p2', name:'🐱 布偶猫莉莉', xp: 185, streak: 11, badge:'🔥 11连胜' },
+  { id:'p3', name:'🦁 狮子王阿宝', xp: 145, streak: 9, badge:'⚡ 闪电磁铁' },
+  { id:'p4', name:'🦊 小狐狸麦克斯', xp: 105, streak: 6, badge:'📚 词汇达人' },
+  { id:'p5', name:'🐰 软萌兔米可', xp: 82, streak: 5, badge:'🎙️ 口语之星' },
+  { id:'p6', name:'🐼 滚滚花花', xp: 55, streak: 4, badge:'🌱 稳定进步' },
+  { id:'p7', name:'🐶 柯基豆豆', xp: 35, streak: 2, badge:'✨ 新锐黑马' },
+  { id:'p8', name:'🐸 青蛙呱呱', xp: 18, streak: 1, badge:'🛡️ 努力保级' }
+];
+function duoOpenLeagueModal() {
+  const m = document.getElementById('duoLeagueModal');
+  if (!m) return;
+  const tiers = ['🥉 青铜','🥈 白银','🥇 黄金','🔵 蓝宝石','🔴 红宝石','💚 翡翠','💜 紫水晶','🤍 珍珠','🖤 黑曜石','💎 钻石联赛'];
+  const tb = document.getElementById('duoLeagueTiers');
+  if (tb) tb.innerHTML = tiers.map((t, i) => `<span style="flex:0 0 auto;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:900;background:${i === 9 ? 'linear-gradient(135deg,#0ea5e9,#6366f1);color:#fff' : '#f1f5f9;color:#64748b'}">${t}</span>`).join('');
+  const now = new Date();
+  const daysLeft = 7 - ((now.getDay() + 6) % 7);
+  const tm = document.getElementById('duoLeagueTimer');
+  if (tm) tm.textContent = `⏳ 本周联赛剩余 ${daysLeft} 天 · 前 3 名晋级冠军殿堂赢取 100 蓝宝石，给小伙伴点赞加油还能领宝石！`;
+  const cheered = duoState.cheered || [];
+  const all = DUO_LEAGUE_PEERS.map(p => ({ ...p })).concat([{ id:'me', name:'⭐ 我 (小小英语王)', xp: duoState.xp, streak: duoState.streak, badge: '🦉 本人实时战绩', me: true }]).sort((a, b) => b.xp - a.xp);
+  const maxXp = Math.max(250, all[0].xp || 250);
+  document.getElementById('duoLeagueFullList').innerHTML = all.map((p, idx) => {
+    const rank = idx + 1;
+    const zoneTag = rank <= 3 ? '<span style="font-size:10px;padding:2px 7px;border-radius:999px;background:#dcfce7;color:#15803d;font-weight:900">🟢 晋级区</span>' : (rank >= all.length - 1 ? '<span style="font-size:10px;padding:2px 7px;border-radius:999px;background:#fee2e2;color:#b91c1c;font-weight:900">🔴 保级区</span>' : '');
+    const didCheer = cheered.includes(p.id);
+    return `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-radius:16px;border:2px solid ${p.me ? '#38bdf8' : '#e2e8f0'};background:${p.me ? 'linear-gradient(135deg,#f0f9ff,#e0f2fe)' : '#fff'}">
+      <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1">
+        <span style="font-size:17px;font-weight:900;width:28px;text-align:center">${rank <= 3 ? ['🥇','🥈','🥉'][rank - 1] : rank}</span>
+        <div style="min-width:0;flex:1">
+          <div style="font-size:13.5px;font-weight:900;color:#0f172a;display:flex;align-items:center;gap:6px;flex-wrap:wrap">${p.name} ${zoneTag} <span style="font-size:10.5px;color:#64748b;font-weight:700">${p.badge}</span></div>
+          <div style="height:6px;background:#e2e8f0;border-radius:999px;margin-top:5px;overflow:hidden"><div style="height:100%;width:${Math.min(100, Math.round(p.xp / maxXp * 100))}%;background:${p.me ? 'linear-gradient(90deg,#0ea5e9,#6366f1)' : 'linear-gradient(90deg,#f59e0b,#fbbf24)'}"></div></div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;flex:0 0 auto">
+        <strong style="font-size:14px;color:${p.me ? '#0284c7' : '#d97706'}">${p.xp} XP</strong>
+        ${p.me ? '' : `<button type="button" onclick="duoCheerPeer('${p.id}','${p.name}')" ${didCheer ? 'disabled' : ''} style="border:1px solid #cbd5e1;background:${didCheer ? '#f1f5f9' : '#fffbeb'};color:${didCheer ? '#94a3b8' : '#b45309'};border-radius:999px;padding:4px 10px;font-size:11px;font-weight:900;cursor:pointer">${didCheer ? '👏 已加油' : '👏 加油+2💎'}</button>`}
+      </div>
+    </div>`;
+  }).join('');
+  m.style.display = 'flex';
+  duoSfx('pop');
+}
+function duoCheerPeer(id, name) {
+  duoState.cheered = duoState.cheered || [];
+  if (duoState.cheered.includes(id)) return;
+  duoState.cheered.push(id);
+  duoState.gems += 2;
+  duoSave(); duoRenderStats(); duoOpenLeagueModal();
+  if (window.ZXCreative) { ZXCreative.sfx('coin'); ZXCreative.toast(`👏 你给 ${name} 点赞加油啦！获得 +2 💎 友谊宝石！`); }
+}
+function duoClaimLeagueChest() {
+  const td = new Date().toISOString().slice(0, 10);
+  if (duoState.leagueClaimDay === td) {
+    if (window.ZXCreative) ZXCreative.toast('🎁 今日联赛鼓励奖已领取，明天再来继续冲榜哦！');
+    return;
+  }
+  duoState.leagueClaimDay = td;
+  duoState.gems += 15; duoState.xp += 15; duoState.todayXp += 15;
+  duoSave(); duoRenderStats(); duoOpenLeagueModal();
+  if (window.ZXCreative) {
+    ZXCreative.recordCheckinLog('钻石联赛', '领取冲榜鼓励宝箱', 15);
+    ZXCreative.fireworks();
+    ZXCreative.toast('🎁 领取钻石联赛冲榜大礼包成功！+15 💎 · +15 XP！');
+  }
 }
 
 function duoRenderMap() {

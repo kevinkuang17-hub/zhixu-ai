@@ -133,12 +133,13 @@
       <div class="pb-board" id="pbBoard"></div>
       <div class="d-flex gap-2 mt-3 flex-wrap justify-content-center">
         <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-3 fw-bold" id="pbBucketBtn" onclick="pbToggleBucket()">🪣 油漆桶</button>
-        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-bold" id="pbMirrorBtn" onclick="pbToggleMirror()">🪞 对称笔</button>
+        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-bold" id="pbMirrorBtn" onclick="pbToggleMirror()">🪞 对称：关</button>
         <button type="button" class="btn btn-sm btn-outline-info rounded-pill px-3 fw-bold" id="pbDropperBtn" onclick="pbToggleDropper()">💉 吸管</button>
         <button type="button" class="btn btn-sm btn-outline-dark rounded-pill px-3 fw-bold" id="pbEraserBtn" onclick="pbToggleEraser()">🧽 橡皮擦</button>
         <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold" onclick="pbUndo()">↩ 撤销</button>
         <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold" onclick="pbRotate90()" title="顺时针旋转 90°">↻ 旋转</button>
         <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold" onclick="pbFlipH()" title="左右镜像翻转">⇄ 翻转</button>
+        <button type="button" class="btn btn-sm btn-outline-warning rounded-pill px-3 fw-bold" onclick="pbReplayTimelapse()" title="延时动画回放整幅拼豆创作过程">🎬 创作回放</button>
         <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-bold" onclick="pbClearBoard()">🔄 清空</button>
         <span class="badge bg-success-subtle text-success rounded-pill px-3 align-self-center" id="pbCountBadge">已拼 0 颗豆</span>
       </div>
@@ -368,7 +369,8 @@ function pbPaint(r, c, isStart) {
     }
   }
   const mc = pbSize - 1 - c;
-  if (!pbBucket && pbGrid[r][c] === val && (!pbMirror || pbGrid[r][mc] === val)) return;
+  const mr = pbSize - 1 - r;
+  if (!pbBucket && pbGrid[r][c] === val && (!pbMirror || (pbGrid[r][mc] === val && (pbMirror < 2 || (pbGrid[mr][c] === val && pbGrid[mr][mc] === val))))) return;
   document.getElementById('pbBoard').classList.remove('ironed');
   document.getElementById('pbKeyRing').classList.remove('show');
   if (isStart || !pbHistory.length) {
@@ -379,15 +381,51 @@ function pbPaint(r, c, isStart) {
     if (pbFloodFill(r, c, pbGrid[r][c], val)) { pbPlaySfx(val ? 'bead_pour' : 'bead_erase'); pbRenderBoard(); }
   } else {
     pbGrid[r][c] = val; pbSyncCell(r, c, !!val);
-    if (pbMirror && pbPlayMode === 'free') { pbGrid[r][mc] = val; pbSyncCell(r, mc, !!val); }
+    if (pbMirror && pbPlayMode === 'free') {
+      pbGrid[r][mc] = val; pbSyncCell(r, mc, !!val);
+      if (pbMirror === 2) {
+        pbGrid[mr][c] = val; pbSyncCell(mr, c, !!val);
+        pbGrid[mr][mc] = val; pbSyncCell(mr, mc, !!val);
+      }
+    }
     if (val) pbCombo++; else pbCombo = 0;
     pbPlaySfx(val ? 'place' : 'bead_erase');
     pbUpdateStats();
   }
 }
 function pbToggleMirror() {
-  pbMirror = !pbMirror;
-  document.getElementById('pbMirrorBtn').className = pbMirror ? 'btn btn-sm btn-primary rounded-pill px-3 fw-bold' : 'btn btn-sm btn-outline-primary rounded-pill px-3 fw-bold';
+  pbMirror = ((Number(pbMirror) || 0) + 1) % 3;
+  const labels = ['🪞 对称：关', '🪞 左右镜像', '❄️ 四向万花筒'];
+  const btn = document.getElementById('pbMirrorBtn');
+  if (btn) {
+    btn.textContent = labels[pbMirror];
+    btn.className = pbMirror ? 'btn btn-sm btn-primary rounded-pill px-3 fw-bold' : 'btn btn-sm btn-outline-primary rounded-pill px-3 fw-bold';
+  }
+  if (window.ZXCreative) ZXCreative.toast(pbMirror === 2 ? '❄️ 已开启四向万花筒对称笔！画一笔变四笔！' : (pbMirror === 1 ? '🪞 已开启左右镜像对称笔！' : '已关闭对称画笔'));
+}
+let _pbReplayTimer = null;
+function pbReplayTimelapse() {
+  if (_pbReplayTimer) { clearInterval(_pbReplayTimer); _pbReplayTimer = null; pbRenderBoard(); return; }
+  const coords = [];
+  for (let r = 0; r < pbSize; r++) for (let c = 0; c < pbSize; c++) if (pbGrid[r][c]) coords.push([r, c, pbGrid[r][c]]);
+  if (!coords.length) { if (window.ZXCreative) ZXCreative.toast('先拼几颗豆子再来播放创作延时回放吧！'); return; }
+  const saved = pbGrid.map(row => row.slice());
+  pbGrid = Array.from({length: pbSize}, () => Array(pbSize).fill(''));
+  pbRenderBoard();
+  let idx = 0;
+  const stepMs = Math.max(14, Math.min(48, Math.floor(2400 / coords.length)));
+  if (window.ZXCreative) ZXCreative.toast(`🎬 开始回放你的 ${coords.length} 颗拼豆创作过程！`);
+  _pbReplayTimer = setInterval(() => {
+    if (idx >= coords.length) {
+      clearInterval(_pbReplayTimer); _pbReplayTimer = null;
+      pbGrid = saved; pbRenderBoard();
+      if (window.ZXCreative) { ZXCreative.sfx('win'); ZXCreative.fireworks(); }
+      return;
+    }
+    const [r, c, col] = coords[idx++];
+    pbGrid[r][c] = col; pbSyncCell(r, c, true);
+    if (idx % 3 === 0) pbPlaySfx('place');
+  }, stepMs);
 }
 function pbRotate90() {
   pbHistory.push(pbGrid.map(r => r.slice()));

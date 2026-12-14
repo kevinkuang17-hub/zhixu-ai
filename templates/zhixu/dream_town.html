@@ -28,6 +28,7 @@
     <div class="d-flex align-items-center gap-2 flex-wrap">
       <span class="badge bg-warning text-dark rounded-pill px-3 py-2 fs-6" id="dtCoinsBadge">🪙 金币：30</span>
       <span class="badge bg-success-subtle text-success rounded-pill px-3 py-2" id="dtOrdersBadge">✅ 已完成订单：0</span>
+      <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 fw-bold" onclick="dtOpenFinanceReport()">📊 小老板财报</button>
       <a href="{{ url_for('app_portal') }}" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold">← 返回门户</a>
     </div>
   </div>
@@ -233,6 +234,44 @@ document.getElementById('dtCoinsBadge').textContent = `🪙 金币：${dtCoins}`
 document.getElementById('dtOrdersBadge').textContent = `✅ 已完成订单：${dtDone}`;
 document.getElementById('dtDecorBar').textContent = dtOwned.map(oid => (DT_UPGS.find(z => z.id === oid) || {}).em || '').join(' ');
 document.getElementById('dtShopName').textContent = `🧋 彩虹波波奶茶甜品屋 · Lv.${1 + dtOwned.length}`;
+function dtOpenFinanceReport() {
+  const lv = 1 + dtOwned.length;
+  const title = lv >= 4 ? '👑 梦想小镇商业大亨' : (lv >= 2 ? '🌟 金牌明星小掌柜' : '🌱 新锐创业小老板');
+  const old = document.getElementById('dtReportModal');
+  if (old) old.remove();
+  const m = document.createElement('div');
+  m.id = 'dtReportModal';
+  m.style.cssText = 'position:fixed;inset:0;z-index:2690;background:rgba(15,23,42,.65);backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;padding:16px';
+  m.onclick = (e) => { if (e.target === m) m.remove(); };
+  m.innerHTML = `<div style="background:#fffdf8;border-radius:26px;max-width:440px;width:100%;padding:22px;box-shadow:0 24px 56px rgba(0,0,0,.32);border:2px solid #fde68a;text-align:center">
+    <div style="font-size:44px">📊</div>
+    <h4 style="font-weight:900;color:#92400e;margin:6px 0">今日梦想小店经营财报</h4>
+    <div class="badge bg-warning-subtle text-warning-emphasis rounded-pill px-3 py-1 mb-3">${title} · Lv.${lv}</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px">
+      <div style="background:#fff;border:1.5px solid #fde68a;border-radius:16px;padding:12px"><div class="small text-muted">当前金库</div><strong style="font-size:20px;color:#d97706">🪙 ${dtCoins}</strong></div>
+      <div style="background:#fff;border:1.5px solid #bbf7d0;border-radius:16px;padding:12px"><div class="small text-muted">累计成交</div><strong style="font-size:20px;color:#16a34a">✅ ${dtDone} 单</strong></div>
+    </div>
+    <button type="button" onclick="dtClaimBossBonus()" style="border:0;border-radius:999px;padding:10px 22px;background:linear-gradient(135deg,#f59e0b,#ec4899);color:#fff;font-size:13.5px;font-weight:900;cursor:pointer">🎁 领取今日店长分红 (+20 🪙)</button>
+  </div>`;
+  document.body.appendChild(m);
+}
+function dtClaimBossBonus() {
+  const td = new Date().toISOString().slice(0, 10);
+  if (localStorage.getItem('zx_dt_bonus_day') === td) {
+    if (window.ZXCreative) ZXCreative.toast('🎁 今日店长分红已领过啦，明天再来经营领取！');
+    return;
+  }
+  localStorage.setItem('zx_dt_bonus_day', td);
+  dtCoins += 20;
+  localStorage.setItem('zx_dt_coins', String(dtCoins));
+  document.getElementById('dtCoinsBadge').textContent = `🪙 金币：${dtCoins}`;
+  dtRenderUpgs();
+  const m = document.getElementById('dtReportModal'); if (m) m.remove();
+  if (window.ZXCreative) {
+    ZXCreative.recordCheckinLog('梦想小镇财商', '领取店长分红并查看经营财报', 15);
+    ZXCreative.reward('dream_town_bonus', 15, '👑 领取今日店长分红 +20 金币！');
+  }
+}
 dtRenderUpgs(); dtNewOrder();
 </script>
 {% endblock %}

@@ -88,6 +88,7 @@
     <div class="d-flex justify-content-center gap-2 flex-wrap my-2">
       <button type="button" class="bb-mini-btn" style="padding:6px 14px;background:rgba(244,114,182,.35)" onclick="bbLivePad('sparkle')">✨ 星光音效</button>
       <button type="button" class="bb-mini-btn" style="padding:6px 14px;background:rgba(56,189,248,.35)" onclick="bbLivePad('laser')">⚡ 赛博激光</button>
+      <button type="button" class="bb-mini-btn" id="bbTapComboBtn" style="padding:6px 16px;background:linear-gradient(135deg,#f59e0b,#ec4899);color:#fff" onclick="bbBeatTapChallenge()">🥁 跟着节拍打节奏 (连击 0)</button>
       <button type="button" class="bb-mini-btn" style="padding:6px 14px;background:rgba(250,204,21,.35)" onclick="bbLivePad('bell')">🔔 叮咚彩蛋</button>
       <button type="button" class="bb-mini-btn" style="padding:6px 14px;background:rgba(52,211,153,.35)" onclick="bbLivePad('cheer')">🎉 欢呼喝彩</button>
     </div>
@@ -382,6 +383,17 @@ function bbRenderHats() {
 }
 document.getElementById('bbBeatDots').innerHTML = Array.from({length:8}, () => '<span class="bb-dot"></span>').join('');
 document.getElementById('bbEqBars').innerHTML = Array.from({length:16}, () => '<span class="bb-eq-bar"></span>').join('');
+let _bbTapCombo = 0;
+function bbBeatTapChallenge() {
+  _bbTapCombo++;
+  const btn = document.getElementById('bbTapComboBtn');
+  if (btn) btn.textContent = `🥁 跟着节拍打节奏 (🔥 连击 ${_bbTapCombo})`;
+  if (window.ZXCreative) ZXCreative.sfx(_bbTapCombo % 4 === 0 ? 'sparkle' : 'pop');
+  if (_bbTapCombo > 0 && _bbTapCombo % 8 === 0 && window.ZXCreative) {
+    ZXCreative.recordCheckinLog('萌宠节奏盒子', `节拍连击达成 ×${_bbTapCombo}`, 15);
+    ZXCreative.reward('beatbox_combo', 15, `🥁 节奏大师连击 ×${_bbTapCombo} 达成！`);
+  }
+}
 bbRenderPets(); bbRenderHats();
 </script>
 {% endblock %}

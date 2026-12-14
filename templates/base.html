@@ -506,10 +506,20 @@ function lqTheme(k) {
 <style>
 #zxTopLoader{position:fixed;top:0;left:0;height:2.5px;width:0;z-index:2000;background:linear-gradient(90deg,#2563eb,#06b6d4,#8b5cf6);transition:width .25s ease,opacity .2s ease;opacity:0;pointer-events:none}
 #zxTopLoader.on{opacity:1}
-#zxDoubaoFab{position:fixed;right:20px;bottom:22px;z-index:1045;display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:999px;background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;font-size:13px;font-weight:800;text-decoration:none;box-shadow:0 8px 24px rgba(37,99,235,.32);transition:transform .16s}
+/* 自动贴边隐藏悬浮工具坞：4秒无操作自动半隐藏贴边，鼠标移入或点击展开，支持独立隐藏快捷直达；创意页自动去重知序小豆 */
+#zxFloatDock{position:fixed;right:14px;bottom:18px;z-index:1045;display:flex;flex-direction:column;align-items:flex-end;gap:8px;transition:transform .32s cubic-bezier(.22,1,.36,1),opacity .28s ease}
+#zxFloatDock.zx-dock-hidden{transform:translateX(calc(100% - 26px));opacity:.52}
+#zxFloatDock.zx-dock-hidden:hover{transform:translateX(0);opacity:1}
+.zx-dock-row{display:inline-flex;align-items:center;gap:4px}
+.zx-dock-mini-btn{border:1px solid #cbd5e1;background:rgba(255,255,255,.94);color:#64748b;width:22px;height:22px;border-radius:50%;font-size:11px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 3px 10px rgba(15,23,42,.12);padding:0;line-height:1}
+.zx-dock-mini-btn:hover{background:#ef4444;color:#fff;border-color:#ef4444}
+#zxDockToggleBtn{border:1px solid #cbd5e1;background:rgba(255,255,255,.92);color:#475569;border-radius:999px;padding:3px 9px;font-size:11px;font-weight:800;cursor:pointer;box-shadow:0 4px 12px rgba(15,23,42,.12)}
+#zxDoubaoFab{display:inline-flex;align-items:center;gap:7px;padding:9px 15px;border-radius:999px;background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;font-size:13px;font-weight:800;text-decoration:none;box-shadow:0 8px 22px rgba(37,99,235,.32);transition:transform .16s}
 #zxDoubaoFab:hover{transform:translateY(-2px);color:#fff}
-#zxCmdFab{position:fixed;right:20px;bottom:70px;z-index:1045;border:1px solid #dbe2ee;background:rgba(255,255,255,.94);backdrop-filter:blur(8px);color:#1e293b;border-radius:999px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 6px 18px rgba(15,23,42,.10)}
+#zxCmdFab{border:1px solid #dbe2ee;background:rgba(255,255,255,.94);backdrop-filter:blur(8px);color:#1e293b;border-radius:999px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 6px 18px rgba(15,23,42,.10)}
 #zxCmdFab:hover{border-color:#2563eb;color:#2563eb}
+body.zx-has-creative-ai #zxDoubaoFabWrap{display:none!important}
+body.zx-hide-cmd-fab #zxCmdFabWrap{display:none!important}
 #zxCmdModal{position:fixed;inset:0;z-index:2100;display:none;align-items:flex-start;justify-content:center;padding-top:11vh;background:rgba(15,23,42,.45);backdrop-filter:blur(4px)}
 #zxCmdModal.open{display:flex}
 .zx-cmd-box{width:min(580px,92vw);background:#fff;border:1px solid #dbe2ee;border-radius:18px;box-shadow:0 24px 64px rgba(15,23,42,.26);overflow:hidden}
@@ -522,8 +532,50 @@ function lqTheme(k) {
 .zx-cmd-foot{padding:8px 14px;background:#f8fafc;border-top:1px solid #e2e8f0;font-size:11.5px;color:#64748b;display:flex;justify-content:space-between}
 </style>
 <div id="zxTopLoader"></div>
-<button type="button" id="zxCmdFab" onclick="window.__zxOpenCmd && window.__zxOpenCmd()" title="全局快捷命令搜索 (Ctrl+K)">🔍 快捷直达 <kbd style="background:#f1f5f9;color:#475569;padding:1px 5px;border-radius:5px;font-size:10px">Ctrl+K</kbd></button>
-<a id="zxDoubaoFab" href="{{ url_for('zhixu_ai_assistant') }}" title="打开知序小豆 AI 语音对话学习助手">🎙 知序小豆</a>
+<div id="zxFloatDock" aria-label="快捷工具坞">
+  <div class="zx-dock-row">
+    <button type="button" id="zxDockToggleBtn" title="收起或展开悬浮按钮（4秒无操作也会自动贴边隐藏）">» 收起</button>
+  </div>
+  <div class="zx-dock-row" id="zxCmdFabWrap">
+    <button type="button" class="zx-dock-mini-btn" id="zxHideCmdBtn" title="隐藏快捷直达按钮（仍可按 Ctrl+K 呼出）">×</button>
+    <button type="button" id="zxCmdFab" onclick="window.__zxOpenCmd && window.__zxOpenCmd()" title="全局快捷命令搜索 (Ctrl+K)">🔍 快捷直达 <kbd style="background:#f1f5f9;color:#475569;padding:1px 5px;border-radius:5px;font-size:10px">Ctrl+K</kbd></button>
+  </div>
+  <div class="zx-dock-row" id="zxDoubaoFabWrap">
+    <a id="zxDoubaoFab" href="{{ url_for('zhixu_ai_assistant') }}" title="打开知序小豆 AI 语音对话学习助手">🎙 知序小豆</a>
+  </div>
+</div>
+<script>
+(function(){
+  var dock = document.getElementById('zxFloatDock');
+  var tog = document.getElementById('zxDockToggleBtn');
+  var hideCmd = document.getElementById('zxHideCmdBtn');
+  if (!dock) return;
+  try { if (localStorage.getItem('zx_hide_cmd_fab') === '1') document.body.classList.add('zx-hide-cmd-fab'); } catch (_) {}
+  var autoTimer = null;
+  function setHidden(v) {
+    dock.classList.toggle('zx-dock-hidden', !!v);
+    if (tog) tog.textContent = v ? '‹ 展开' : '» 收起';
+  }
+  function scheduleAutoHide() {
+    clearTimeout(autoTimer);
+    autoTimer = setTimeout(function(){ setHidden(true); }, 4200);
+  }
+  if (tog) tog.onclick = function(){
+    var willHide = !dock.classList.contains('zx-dock-hidden');
+    setHidden(willHide);
+    if (!willHide) scheduleAutoHide();
+  };
+  if (hideCmd) hideCmd.onclick = function(e){
+    e.stopPropagation();
+    document.body.classList.add('zx-hide-cmd-fab');
+    try { localStorage.setItem('zx_hide_cmd_fab', '1'); } catch (_) {}
+  };
+  dock.addEventListener('mouseenter', function(){ clearTimeout(autoTimer); setHidden(false); });
+  dock.addEventListener('mouseleave', scheduleAutoHide);
+  window.addEventListener('scroll', function(){ setHidden(true); }, { passive: true });
+  scheduleAutoHide();
+})();
+</script>
 <div id="zxCmdModal" onclick="if(event.target===this)this.classList.remove('open')">
   <div class="zx-cmd-box">
     <div class="zx-cmd-head">

@@ -262,10 +262,79 @@ window.ZXCreative = (function () {
     } catch (_) {}
     return { day: todayKey(), mods: [], bonusClaimed: false };
   }
+  function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+  function isoDayKey(dt) {
+    var d = dt || new Date();
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  }
+  function getCheckinLogs() {
+    try {
+      var raw = JSON.parse(localStorage.getItem('zx_checkin_time_log_v1') || '{}');
+      if (raw && typeof raw === 'object') return raw;
+    } catch (_) {}
+    return {};
+  }
+  function recordCheckinLog(modLabel, detail, xp) {
+    try {
+      var logs = getCheckinLogs();
+      var dk = isoDayKey();
+      var now = new Date();
+      var tm = pad2(now.getHours()) + ':' + pad2(now.getMinutes()) + ':' + pad2(now.getSeconds());
+      if (!Array.isArray(logs[dk])) logs[dk] = [];
+      logs[dk].unshift({ time: tm, mod: String(modLabel || '学习打卡'), detail: String(detail || '完成打卡'), xp: Number(xp || 0) });
+      if (logs[dk].length > 30) logs[dk] = logs[dk].slice(0, 30);
+      localStorage.setItem('zx_checkin_time_log_v1', JSON.stringify(logs));
+    } catch (_) {}
+  }
+  function renderMonthlyCalendarHtml(year, month, selectedKey, onSelectFnName) {
+    var logs = getCheckinLogs();
+    var first = new Date(year, month, 1);
+    var daysInMonth = new Date(year, month + 1, 0).getDate();
+    var startDow = (first.getDay() + 6) % 7;
+    var td = isoDayKey();
+    var sel = selectedKey || td;
+    var cells = [];
+    for (var b = 0; b < startDow; b++) cells.push('<div></div>');
+    for (var day = 1; day <= daysInMonth; day++) {
+      var k = year + '-' + pad2(month + 1) + '-' + pad2(day);
+      var arr = logs[k] || [];
+      var has = arr.length > 0;
+      var isTd = k === td;
+      var isSel = k === sel;
+      cells.push(
+        '<button type="button" onclick="' + onSelectFnName + '(\'' + k + '\')" style="border:' +
+        (isSel ? '2px solid #2563eb' : (has ? '1.5px solid #f59e0b' : '1px solid #e2e8f0')) +
+        ';background:' + (has ? 'linear-gradient(145deg,#fffbeb,#fef3c7)' : (isTd ? '#eff6ff' : '#fff')) +
+        ';border-radius:10px;padding:4px 2px;text-align:center;cursor:pointer;line-height:1.15">' +
+        '<div style="font-size:11px;font-weight:900;color:' + (isTd ? '#1d4ed8' : '#334155') + '">' + day + '</div>' +
+        '<div style="font-size:10px">' + (has ? '🔥' : '·') + '</div>' +
+        (has ? '<div style="font-size:8.5px;color:#b45309;font-weight:800">' + arr[arr.length - 1].time.slice(0, 5) + '</div>' : '') +
+        '</button>'
+      );
+    }
+    var selLogs = logs[sel] || [];
+    var detailHtml = selLogs.length
+      ? selLogs.map(function (it) {
+          return '<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 10px;border-radius:10px;background:#fff;border:1px solid #f1f5f9;font-size:11.5px">' +
+            '<span><strong style="color:#0284c7">🕒 ' + it.time + '</strong> · ' + it.mod + ' <span style="color:#64748b">(' + it.detail + ')</span></span>' +
+            (it.xp ? '<span style="font-weight:900;color:#d97706">+' + it.xp + '</span>' : '') + '</div>';
+        }).join('')
+      : '<div style="font-size:11.5px;color:#94a3b8;text-align:center;padding:8px">' + sel + ' 暂无打卡时间记录，完成任意学习或签到即可自动记录精确时间！</div>';
+    return '<div style="background:#f8fafc;border:1.5px solid #e2e8f0;border-radius:18px;padding:12px">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">' +
+        '<strong style="font-size:13px;color:#1e293b">📅 ' + year + '年' + (month + 1) + '月 每日打卡时间日历</strong>' +
+        '<span style="font-size:11px;color:#64748b">点击任意日期查看精确打卡时间</span>' +
+      '</div>' +
+      '<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:10.5px;font-weight:800;color:#64748b;margin-bottom:4px"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>' +
+      '<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px">' + cells.join('') + '</div>' +
+      '<div style="margin-top:10px;display:flex;flex-direction:column;gap:5px;max-height:110px;overflow-y:auto">' + detailHtml + '</div>' +
+    '</div>';
+  }
   function markDailyTask(mod) {
     if (!mod) return;
     var st = getDailyState();
     var norm = String(mod).split('_')[0];
+    recordCheckinLog(norm, '完成创意/学习任务', 10);
     if (st.mods.indexOf(norm) === -1) {
       st.mods.push(norm);
       if (st.mods.length >= 3 && !st.bonusClaimed) {
@@ -281,7 +350,9 @@ window.ZXCreative = (function () {
     }
   }
 
-  // ===== 大厂级每日打卡中心：7天连签日历 + 幸运大转盘 + 每日三环 =====
+  // ===== 大厂级每日打卡中心：7天连签日历 + 月度打卡时间记录 + 幸运大转盘 + 每日三环 =====
+  var _zxCalSelected = isoDayKey();
+  function selectCheckinCalDay(k) { _zxCalSelected = k; openCheckinModal(); }
   function getCheckinState() {
     try {
       var c = JSON.parse(localStorage.getItem('zx_daily_checkin_v1') || '{}');
@@ -315,18 +386,21 @@ window.ZXCreative = (function () {
         '<div style="font-size:10px;font-weight:800;color:#b45309">' + prizes[d - 1] + '</div></div>';
     }).join('');
     var rk = getCreatorRank((st.mods || []).length * 30, ck.streak);
-    m.innerHTML = '<div style="background:#fffdf9;border-radius:28px;max-width:620px;width:100%;padding:22px 24px;box-shadow:0 28px 64px rgba(0,0,0,.35);border:2px solid #fde68a">' +
-      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">' +
+    var nowDt = new Date();
+    var calHtml = renderMonthlyCalendarHtml(nowDt.getFullYear(), nowDt.getMonth(), _zxCalSelected, 'ZXCreative.selectCheckinCalDay');
+    m.innerHTML = '<div style="background:#fffdf9;border-radius:28px;max-width:650px;width:100%;max-height:90vh;overflow-y:auto;padding:20px 22px;box-shadow:0 28px 64px rgba(0,0,0,.35);border:2px solid #fde68a">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">' +
         '<div><h4 style="margin:0;font-weight:900;color:#1e293b">🔥 每日大厂打卡中心 · 连签 ' + ck.streak + ' 天 <span style="font-size:12px;padding:3px 9px;border-radius:999px;background:#fef3c7;color:' + rk.col + ';vertical-align:middle">' + rk.icon + ' ' + rk.name + '</span></h4>' +
-        '<div style="font-size:12px;color:#64748b;margin-top:2px">每天打卡转转盘、点亮学习三环，喂养你的 AI 萌宠快速进化！</div></div>' +
+        '<div style="font-size:12px;color:#64748b;margin-top:2px">精确记录每天打卡时间、点亮三环、转幸运转盘，喂养你的 AI 萌宠！</div></div>' +
         '<button type="button" onclick="document.getElementById(\'zxCheckinModal\').style.display=\'none\'" style="border:1px solid #cbd5e1;background:#fff;border-radius:999px;padding:5px 14px;font-weight:800;cursor:pointer">关闭</button>' +
       '</div>' +
-      '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px">' + daysHtml + '</div>' +
-      '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px">' +
-        '<div style="padding:10px;border-radius:16px;text-align:center;background:' + (r1 ? '#dcfce7;border:1.5px solid #22c55e' : '#f8fafc;border:1.5px solid #e2e8f0') + '"><div style="font-size:20px">' + (r1 ? '🟢' : '⚪') + '</div><div style="font-size:12px;font-weight:900;margin-top:2px">英语语言环</div><div style="font-size:10.5px;color:#64748b">多邻国/绘本</div></div>' +
-        '<div style="padding:10px;border-radius:16px;text-align:center;background:' + (r2 ? '#dbeafe;border:1.5px solid #3b82f6' : '#f8fafc;border:1.5px solid #e2e8f0') + '"><div style="font-size:20px">' + (r2 ? '🔵' : '⚪') + '</div><div style="font-size:12px;font-weight:900;margin-top:2px">科学思维环</div><div style="font-size:10.5px;color:#64748b">科学/梦想小镇</div></div>' +
-        '<div style="padding:10px;border-radius:16px;text-align:center;background:' + (r3 ? '#fce7f3;border:1.5px solid #ec4899' : '#f8fafc;border:1.5px solid #e2e8f0') + '"><div style="font-size:20px">' + (r3 ? '🩷' : '⚪') + '</div><div style="font-size:12px;font-weight:900;margin-top:2px">艺术专注环</div><div style="font-size:10.5px;color:#64748b">安静书/拼豆/咕卡</div></div>' +
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">' + daysHtml + '</div>' +
+      '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px">' +
+        '<div style="padding:8px;border-radius:14px;text-align:center;background:' + (r1 ? '#dcfce7;border:1.5px solid #22c55e' : '#f8fafc;border:1.5px solid #e2e8f0') + '"><div style="font-size:18px">' + (r1 ? '🟢' : '⚪') + '</div><div style="font-size:11.5px;font-weight:900">英语语言环</div></div>' +
+        '<div style="padding:8px;border-radius:14px;text-align:center;background:' + (r2 ? '#dbeafe;border:1.5px solid #3b82f6' : '#f8fafc;border:1.5px solid #e2e8f0') + '"><div style="font-size:18px">' + (r2 ? '🔵' : '⚪') + '</div><div style="font-size:11.5px;font-weight:900">科学思维环</div></div>' +
+        '<div style="padding:8px;border-radius:14px;text-align:center;background:' + (r3 ? '#fce7f3;border:1.5px solid #ec4899' : '#f8fafc;border:1.5px solid #e2e8f0') + '"><div style="font-size:18px">' + (r3 ? '🩷' : '⚪') + '</div><div style="font-size:11.5px;font-weight:900">艺术专注环</div></div>' +
       '</div>' +
+      '<div style="margin-bottom:14px">' + calHtml + '</div>' +
       '<div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">' +
         '<button type="button" id="zxSignBtn" onclick="ZXCreative.doDailySign()" ' + (signed ? 'disabled' : '') + ' style="border:0;border-radius:999px;padding:10px 24px;font-size:14px;font-weight:900;color:#fff;cursor:pointer;background:' + (signed ? '#94a3b8' : 'linear-gradient(135deg,#58cc02,#10b981)') + '">' + (signed ? '✅ 今日已签到' : '📅 立即签到领 +10 积分') + '</button>' +
         '<button type="button" id="zxSpinBtn" onclick="ZXCreative.doDailySpin()" ' + (spun ? 'disabled' : '') + ' style="border:0;border-radius:999px;padding:10px 24px;font-size:14px;font-weight:900;color:#fff;cursor:pointer;background:' + (spun ? '#94a3b8' : 'linear-gradient(135deg,#f59e0b,#ec4899)') + '">' + (spun ? '🎡 今日转盘已抽' : '🎡 免费转动今日幸运转盘！') + '</button>' +
@@ -339,6 +413,7 @@ window.ZXCreative = (function () {
     ck.streak = (ck.lastDay ? ck.streak + 1 : 1);
     ck.lastDay = td;
     saveCheckinState(ck);
+    recordCheckinLog('每日签到', '第 ' + ck.streak + ' 天连续打卡', 10);
     reward('daily_checkin', 10, '🔥 第 ' + ck.streak + ' 天每日打卡签到成功！');
     speak('太棒啦！第' + ck.streak + '天打卡成功！你的 AI 萌宠好开心！');
     openCheckinModal();
@@ -538,9 +613,8 @@ window.ZXCreative = (function () {
         '.pb-card,.dt-upg-card,.sl-ctrl-card{background:rgba(255,255,255,.92)!important;backdrop-filter:blur(14px);border:1.5px solid rgba(255,255,255,.95)!important}' +
         '.btn{transition:transform .16s cubic-bezier(.34,1.56,.64,1),box-shadow .16s!important}' +
         '.btn:hover{transform:translateY(-2px)}' +
-        '.zx-ai-fab{position:fixed;right:20px;bottom:84px;z-index:2400;display:flex;align-items:center;gap:8px;border:2.5px solid #fff;border-radius:999px;padding:9px 16px 9px 11px;background:linear-gradient(135deg,#ec4899,#8b5cf6 60%,#38bdf8);color:#fff;font-size:13px;font-weight:900;cursor:pointer;box-shadow:0 14px 32px rgba(139,92,246,.38);animation:zxAiFloat 3.2s ease-in-out infinite}' +
-        '@keyframes zxAiFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}' +
-        '.zx-ai-panel{position:fixed;right:20px;bottom:142px;z-index:2410;width:min(340px,90vw);background:rgba(255,255,255,.97);backdrop-filter:blur(18px);border:2px solid #fbcfe8;border-radius:26px;padding:16px;box-shadow:0 24px 56px rgba(45,36,56,.22);display:none}' +
+        '.zx-ai-fab{display:inline-flex;align-items:center;gap:7px;border:2px solid #fff;border-radius:999px;padding:8px 15px 8px 11px;background:linear-gradient(135deg,#ec4899,#8b5cf6 60%,#38bdf8);color:#fff;font-size:13px;font-weight:900;cursor:pointer;box-shadow:0 10px 26px rgba(139,92,246,.35)}' +
+        '.zx-ai-panel{position:fixed;right:20px;bottom:84px;z-index:2410;width:min(340px,90vw);background:rgba(255,255,255,.97);backdrop-filter:blur(18px);border:2px solid #fbcfe8;border-radius:26px;padding:16px;box-shadow:0 24px 56px rgba(45,36,56,.22);display:none}' +
         '.zx-ai-panel.show{display:block}' +
         '.zx-ai-chip{border:1px solid #e9d5ff;background:#faf5ff;color:#6b21a8;border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:800;cursor:pointer}';
       document.head.appendChild(st);
@@ -550,8 +624,11 @@ window.ZXCreative = (function () {
     setSkin(savedSkin);
 
     if (document.getElementById('zxAiFab')) return;
+    document.body.classList.add('zx-has-creative-ai'); // 创意/多邻国页与全局「知序小豆」合并去重，只保留一个自动贴边隐藏的 AI 入口
     var path = location.pathname || '';
     var modMap = {
+      'duolingo': { name: '知序多邻国英语', tips: ['教我快速记住今天的新单词', '怎么练好自然拼读发音？', '出 1 道趣味英语小测验考考我'] },
+      'quiet-book': { name: '3D 互动安静书', tips: ['帮我构思一个有趣的安静书故事', '推荐一套超好看的贴纸搭配', '用英语夸夸我的安静书作品'] },
       'perler-beads': { name: '3D 立体拼豆工坊', tips: ['帮我推荐一个好看的配色方案', '拼豆怎么拼出立体感？', '给我一个创意图案灵感'] },
       'guka-squishy': { name: '奶油胶咕卡工坊', tips: ['帮我设计一个网红爆款咕卡搭配', '奶油胶怎么挤出花边更好看？', '夸夸我今天的创意作品'] },
       'beatbox': { name: '萌宠节奏盒子', tips: ['教我怎么搭配出超燃电音节奏', '国风古筝配什么鼓点好听？', '给我一个小音乐家灵感'] },
@@ -564,19 +641,32 @@ window.ZXCreative = (function () {
 
     var fab = document.createElement('button');
     fab.type = 'button'; fab.id = 'zxAiFab'; fab.className = 'zx-ai-fab';
-    fab.innerHTML = '<span style="font-size:20px">🤖</span><span>问小豆 AI</span>';
+    fab.innerHTML = '<span style="font-size:18px">🤖</span><span>知序小豆 AI</span>';
     fab.onclick = function () {
       var pn = document.getElementById('zxAiPanel');
       if (pn) { pn.classList.toggle('show'); sfx('sparkle'); }
     };
-    document.body.appendChild(fab);
+    var dock = document.getElementById('zxFloatDock');
+    if (dock) {
+      var row = document.createElement('div');
+      row.className = 'zx-dock-row';
+      row.appendChild(fab);
+      dock.appendChild(row);
+    } else {
+      fab.style.cssText = 'position:fixed;right:16px;bottom:20px;z-index:2400';
+      document.body.appendChild(fab);
+    }
 
     var pn = document.createElement('div');
     pn.id = 'zxAiPanel'; pn.className = 'zx-ai-panel';
     pn.innerHTML =
       '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">' +
         '<div style="font-weight:900;color:#4c1d95;font-size:14px">🤖 知序小豆 · AI 创意精灵</div>' +
-        '<button type="button" onclick="document.getElementById(\'zxAiPanel\').classList.remove(\'show\')" style="border:0;background:#f3e8ff;color:#6b21a8;border-radius:999px;padding:2px 9px;font-size:11px;font-weight:900;cursor:pointer">收起</button>' +
+        '<div style="display:flex;gap:5px;align-items:center">' +
+          '<a href="/zhixu/ai-assistant" style="font-size:11px;font-weight:800;color:#2563eb;text-decoration:none;background:#eff6ff;padding:2px 8px;border-radius:999px">🎙 全屏语音</a>' +
+          '<button type="button" onclick="ZXCreative.toggleCmdFab()" style="border:0;background:#f1f5f9;color:#475569;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:800;cursor:pointer" title="显示或隐藏快捷直达按钮">🔍 直达开关</button>' +
+          '<button type="button" onclick="document.getElementById(\'zxAiPanel\').classList.remove(\'show\')" style="border:0;background:#f3e8ff;color:#6b21a8;border-radius:999px;padding:2px 9px;font-size:11px;font-weight:900;cursor:pointer">收起</button>' +
+        '</div>' +
       '</div>' +
       '<div id="zxAiReply" style="font-size:12.5px;line-height:1.65;color:#334155;background:#fdf4ff;border:1px solid #f3e8ff;border-radius:16px;padding:10px 12px;margin-bottom:10px;min-height:54px">嗨小创作者！我正在「' + curMod.name + '」陪你玩，点下方灵感或直接问我任何问题哦～ ✨</div>' +
       '<div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px">' +
@@ -629,8 +719,13 @@ window.ZXCreative = (function () {
       speak(fallback);
     });
   }
+  function toggleCmdFab() {
+    var hidden = document.body.classList.toggle('zx-hide-cmd-fab');
+    try { localStorage.setItem('zx_hide_cmd_fab', hidden ? '1' : '0'); } catch (_) {}
+    toast(hidden ? '🙈 已隐藏「快捷直达」按钮（仍可按 Ctrl+K 呼出）' : '🔍 已恢复显示「快捷直达」按钮');
+  }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountCreativeSwitcher);
   else mountCreativeSwitcher();
 
-  return { sfx: sfx, fireworks: fireworks, toast: toast, reward: reward, speak: speak, isMuted: isMuted, toggleMute: toggleMute, saveMuseumWork: saveMuseumWork, openMuseumModal: openMuseumModal, setSkin: setSkin, askAi: askAi, openCheckinModal: openCheckinModal, doDailySign: doDailySign, doDailySpin: doDailySpin };
+  return { sfx: sfx, fireworks: fireworks, toast: toast, reward: reward, speak: speak, isMuted: isMuted, toggleMute: toggleMute, saveMuseumWork: saveMuseumWork, openMuseumModal: openMuseumModal, setSkin: setSkin, askAi: askAi, openCheckinModal: openCheckinModal, doDailySign: doDailySign, doDailySpin: doDailySpin, recordCheckinLog: recordCheckinLog, getCheckinLogs: getCheckinLogs, renderMonthlyCalendarHtml: renderMonthlyCalendarHtml, selectCheckinCalDay: selectCheckinCalDay, toggleCmdFab: toggleCmdFab };
 })();

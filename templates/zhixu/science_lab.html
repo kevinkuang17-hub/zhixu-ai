@@ -32,6 +32,7 @@
     </div>
     <div class="d-flex align-items-center gap-2 flex-wrap">
       <span class="badge bg-warning text-dark rounded-pill px-3 py-2" id="slPassportBadge">🏅 实验护照：0 / 12</span>
+      <button type="button" class="btn btn-sm btn-success rounded-pill px-3 fw-bold" onclick="slRunQuickQuiz()">🧠 实验闯关测验</button>
       <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 fw-bold" onclick="slPrintCert()">📜 打印科学家证书</button>
       <a href="{{ url_for('app_portal') }}" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold">← 返回门户</a>
     </div>
@@ -366,6 +367,50 @@ function slSwitch(mode) {
   requestAnimationFrame(slLoop);
 })();
 
+const SL_QUIZ_BANK = {
+  volcano: { q: '小苏打和白醋混合剧烈冒泡，产生的主要气体是什么？', opts: ['二氧化碳 (CO₂)', '氧气 (O₂)', '氢气 (H₂)'], ans: 0 },
+  density: { q: '液体密度塔中，总是沉在最底层的是哪一种液体？', opts: ['蜂蜜（密度最大）', '食用油', '清水'], ans: 0 },
+  circuit: { q: '串联电路中，如果开关断开，小灯泡会怎样？', opts: ['全部熄灭', '变得更亮', '只亮一半'], ans: 0 },
+  magnet: { q: '磁铁的两极靠近时，遵循什么物理规律？', opts: ['同极相斥，异极相吸', '同极相吸，异极相斥', '永远互不影响'], ans: 0 },
+  lever: { q: '想要用较小的力撬动很重的石头，应该怎么做？', opts: ['把支点靠近重物（加长动力臂）', '把支点靠近手', '缩短木棒'], ans: 0 },
+  balloon: { q: '热气球能飞上蓝天是因为加热后球内空气怎样变化？', opts: ['受热膨胀变轻、密度变小', '变重下沉', '变成水滴'], ans: 0 },
+  solar: { q: '太阳系中，围绕太阳公转的八大行星里最靠近太阳的是？', opts: ['水星', '火星', '木星'], ans: 0 },
+  moon: { q: '我们看到月亮有阴晴圆缺（月相变化）的主要原因是？', opts: ['月球绕地球公转，太阳照亮角度变化', '月亮自己会变形', '被云挡住了'], ans: 0 },
+  water: { q: '江河湖海的水在太阳照射下变成水蒸气升上天空叫什么？', opts: ['蒸发', '凝结', '降水'], ans: 0 },
+  prism: { q: '太阳白光穿过三棱镜色散成七彩光带，说明白光是？', opts: ['由多种色光混合而成的复色光', '纯蓝色光', '不会折射的光'], ans: 0 },
+  plant: { q: '绿色植物进行光合作用时，吸收二氧化碳并释放什么气体？', opts: ['氧气', '氮气', '一氧化碳'], ans: 0 },
+  sound: { q: '声音的“音调高低”主要由声波的什么决定？', opts: ['振动频率 (Hz)', '颜色', '温度'], ans: 0 }
+};
+function slRunQuickQuiz() {
+  const curId = (typeof slCur !== 'undefined' && slCur) ? slCur : 'volcano';
+  const item = SL_QUIZ_BANK[curId] || SL_QUIZ_BANK.volcano;
+  const old = document.getElementById('slQuizModal');
+  if (old) old.remove();
+  const m = document.createElement('div');
+  m.id = 'slQuizModal';
+  m.style.cssText = 'position:fixed;inset:0;z-index:2690;background:rgba(15,23,42,.65);backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;padding:16px';
+  m.onclick = (e) => { if (e.target === m) m.remove(); };
+  m.innerHTML = `<div style="background:#fff;border-radius:26px;max-width:460px;width:100%;padding:22px;box-shadow:0 24px 56px rgba(0,0,0,.32);border:2px solid #93c5fd">
+    <h5 style="font-weight:900;color:#1e3a8a;margin:0 0 10px">🧠 AI 科学家随堂挑战</h5>
+    <p style="font-size:15px;font-weight:800;color:#0f172a;line-height:1.6">${item.q}</p>
+    <div style="display:flex;flex-direction:column;gap:8px;margin-top:12px">
+      ${item.opts.map((o, i) => `<button type="button" onclick="slAnsQuiz(${i},${item.ans})" style="border:2px solid #e2e8f0;background:#f8fafc;border-radius:14px;padding:10px 14px;font-size:14px;font-weight:800;text-align:left;cursor:pointer">${['A','B','C'][i]}. ${o}</button>`).join('')}
+    </div>
+  </div>`;
+  document.body.appendChild(m);
+}
+function slAnsQuiz(pick, ans) {
+  const m = document.getElementById('slQuizModal');
+  if (pick === ans) {
+    if (m) m.remove();
+    if (window.ZXCreative) {
+      ZXCreative.recordCheckinLog('3D 科学实验台', '随堂科学测验满分通关', 20);
+      ZXCreative.reward('science_quiz', 20, '🧪 回答正确！解锁黄金科学家勋章 +20 积分！');
+    }
+  } else {
+    if (window.ZXCreative) { ZXCreative.sfx('err'); ZXCreative.toast('再观察一下实验现象，选另一个答案试试吧！'); }
+  }
+}
 slUpdatePassport();
 slSwitch('volcano');
 </script>

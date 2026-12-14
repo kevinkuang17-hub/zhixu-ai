@@ -369,6 +369,7 @@
                 <button type="button" class="qb-btn-soft" onclick="qbSavePhoto();qbCloseMoreMenu()">📸 拍单页</button>
                 <button type="button" class="qb-btn-soft" onclick="qbExportBookPoster();qbCloseMoreMenu()">🎬 3页海报</button>
                 <button type="button" class="qb-btn-soft" onclick="qbPublishToGallery();qbCloseMoreMenu()">📌 发画廊</button>
+                <button type="button" class="qb-btn-soft" onclick="qbSpeakPlacedStory();qbCloseMoreMenu()">🎙️ 朗读故事</button>
                 <button type="button" class="qb-btn-soft" onclick="document.getElementById('qbPhotoStickerInp').click();qbCloseMoreMenu()">📷 照片贴纸</button>
                 <button type="button" class="qb-btn-soft" id="qbFullBtn" onclick="qbToggleFull();qbCloseMoreMenu()">⛶ 沉浸全屏</button>
               </div>
@@ -1806,6 +1807,22 @@ function qbCycleFx() {
   if (b) b.textContent = m.lbl;
   qbSfx('flip');
   qbShowToast('✨ 已切换书页氛围特效：' + m.lbl);
+}
+function qbSpeakPlacedStory() {
+  const b = qbCurBook(), p = qbCurPage(), st = qbGetPageState();
+  const names = Object.keys(st).map(sid => {
+    const found = (p && p.stickers ? p.stickers : []).find(x => x.id === sid);
+    return found ? `${found.zh}${found.en ? ' (' + found.en + ')' : ''}` : '';
+  }).filter(Boolean);
+  const story = names.length
+    ? `欢迎来到《${b ? b.title : '3D 安静书'}》！今天在「${p ? p.title : '魔法场景'}」里，我们贴好了 ${names.slice(0, 6).join('、')}，大家一起开启快乐冒险啦！`
+    : `欢迎来到《${b ? b.title : '3D 安静书'}》！先贴上几枚喜欢的双语贴纸，我就能把你的画面编成有声故事读给你听哦！`;
+  qbShowToast('🎙️ ' + story);
+  qbSpeakBilingual('', story);
+  if (names.length && window.ZXCreative) {
+    ZXCreative.recordCheckinLog('3D 安静书', `朗读《${b ? b.title : '安静书'}》故事`, 10);
+    ZXCreative.reward('quiet_book_story', 10, '🎙️ 安静书有声故事演绎完成！');
+  }
 }
 async function qbAskAiIdea() {
   const b = qbCurBook(), p = qbCurPage();

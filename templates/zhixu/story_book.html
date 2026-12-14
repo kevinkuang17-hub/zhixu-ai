@@ -40,6 +40,7 @@
       <div class="d-flex gap-2 flex-wrap">
         <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold" onclick="sbCyclePaper()">🎨 绘本纸色</button>
         <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-bold" id="sbEnToggle" onclick="sbToggleBilingual()">🌐 中英双语：关</button>
+        <button type="button" class="btn btn-sm btn-outline-info rounded-pill px-3 fw-bold" id="sbSpeedBtn" onclick="sbToggleSpeed()">🐇 语速：正常</button>
         <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 fw-bold" onclick="sbSpeakPage()">🔊 朗读本页</button>
         <button type="button" class="btn btn-sm btn-success rounded-pill px-3 fw-bold" onclick="sbAutoPlayBedtime()">🎧 睡前故事机连播</button>
         <button type="button" class="btn btn-sm btn-warning rounded-pill px-3 fw-bold text-dark" onclick="sbPrintBook()">🖨 打印故事书+证书</button>
@@ -213,11 +214,19 @@ function sbAutoPlayBedtime() {
     window.speechSynthesis.speak(u);
   });
 }
+let sbRate = 0.98;
+function sbToggleSpeed() {
+  sbRate = sbRate > 0.9 ? 0.78 : 0.98;
+  const b = document.getElementById('sbSpeedBtn');
+  if (b) b.textContent = sbRate < 0.9 ? '🐢 语速：睡前慢读' : '🐇 语速：正常';
+  if (window.ZXCreative) ZXCreative.toast(sbRate < 0.9 ? '🐢 已切换睡前轻柔慢读模式' : '🐇 已切换活力正常语速');
+}
 function sbSpeakPage() {
   if (!sbCurNode || !window.speechSynthesis) return;
   window.speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(sbCurNode.chap + '。' + sbCurNode.text);
-  u.lang = 'zh-CN'; u.rate = 0.98; u.pitch = 1.1; window.speechSynthesis.speak(u);
+  u.lang = 'zh-CN'; u.rate = sbRate; u.pitch = 1.08; window.speechSynthesis.speak(u);
+  if (window.ZXCreative) ZXCreative.recordCheckinLog('AI 魔法绘本', `朗读《${sbTree ? sbTree.title : '绘本'}》`, 8);
 }
 function sbPrintBook() {
   const w = window.open('', '_blank', 'width=860,height=800'); if (!w) return;
