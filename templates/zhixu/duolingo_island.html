@@ -489,7 +489,7 @@
   </div>
 </div>
 
-<script src="/static/quiet_book/duolingo_curriculum.js?v=7"></script>
+<script src="{{ url_for('static', filename='quiet_book/duolingo_curriculum.js') }}?v={{ BUILD_STAMP }}"></script>
 <script src="{{ url_for('static', filename='zhixu_creative_kit.js') }}?v={{ BUILD_STAMP }}"></script>
 <script>
 // 按当前年级动态生成 4 单元 × 4 课 = 16 节完整免 API 课程（64 课全覆盖 192 新课标词！）
@@ -836,7 +836,32 @@ function duoRenderMap() {
   const offsets = [0, 56, 86, 40, -40, -80, -36, 10];
   let globalIdx = 0;
   let foundCurrent = false;
-  document.getElementById('duoMapView').innerHTML = DUO_UNITS.map(u => {
+  const totalLessons = DUO_UNITS.reduce((s, u) => s + u.lessons.length, 0);
+  const doneInGrade = DUO_UNITS.reduce((s, u) => s + u.lessons.filter(l => duoState.done.includes(l.id)).length, 0);
+  const pct = totalLessons ? Math.round((doneInGrade / totalLessons) * 100) : 0;
+  const gradeOrder = ['kg','g12','g34','g56','junior','senior','college'];
+  const curG = duoState.grade || 'g12';
+  const nextG = gradeOrder[gradeOrder.indexOf(curG) + 1] || '';
+  const nextLabel = (nextG && window.DUO_CURRICULUM && window.DUO_CURRICULUM[nextG]) ? window.DUO_CURRICULUM[nextG].label : '';
+  const endlessCnt = duoState.endlessDone || 0;
+
+  const navMapBtn = document.querySelector('.duo-left .duo-nav-item');
+  if (navMapBtn && navMapBtn.textContent.includes('闯关地图')) {
+    navMapBtn.innerHTML = `<span>🏠</span><span>闯关地图 (${totalLessons}课·无限)</span>`;
+  }
+
+  const jumpHtml = `<div class="duo-card mb-3" style="padding:12px 14px">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+      <strong style="font-size:13.5px;color:#1e293b">🗺️ 本学段闯关进度：${doneInGrade} / ${totalLessons} 课 (${pct}%) · 传奇无限关已通 ${endlessCnt} 关</strong>
+      <button type="button" onclick="duoStartEndlessMasterLesson()" style="border:0;border-radius:999px;padding:4px 12px;background:linear-gradient(135deg,#f59e0b,#ec4899);color:#fff;font-size:11.5px;font-weight:900;cursor:pointer">♾️ 传奇无限新关</button>
+    </div>
+    <div style="height:8px;background:#e2e8f0;border-radius:999px;overflow:hidden;margin-bottom:8px"><div style="height:100%;width:${pct}%;background:linear-gradient(90deg,#58cc02,#10b981);transition:width .3s"></div></div>
+    <div class="d-flex gap-1 flex-wrap">
+      ${DUO_UNITS.map((u, i) => `<button type="button" onclick="document.getElementById('duoSec_${u.id}')?.scrollIntoView({behavior:'smooth',block:'start'})" style="border:1px solid #e2e8f0;background:#f8fafc;color:#475569;border-radius:999px;padding:2px 9px;font-size:11px;font-weight:800;cursor:pointer">U${i + 1}</button>`).join('')}
+    </div>
+  </div>`;
+
+  const unitsHtml = DUO_UNITS.map(u => {
     const nodes = u.lessons.map((l) => {
       const isDone = duoState.done.includes(l.id);
       const isCur = !isDone && !foundCurrent;
@@ -850,7 +875,7 @@ function duoRenderMap() {
       </div>`;
     }).join('');
     const chestOpened = (duoState.chests || []).includes(u.id);
-    return `<section>
+    return `<section id="duoSec_${u.id}">
       <div class="duo-unit-head" style="background:${u.color};box-shadow:0 5px 0 ${u.shadow}">
         <div><div style="font-size:19px;font-weight:900">${u.title}</div><div style="font-size:13px;opacity:.92;margin-top:2px">${u.sub}</div></div>
         <span style="font-size:32px">${duoState.outfit || '🦉'}</span>
@@ -860,6 +885,48 @@ function duoRenderMap() {
       </div>
     </section>`;
   }).join('');
+
+  const finaleHtml = `<div class="duo-card mt-4 text-center" style="background:linear-gradient(145deg,#fffbeb,#fef3c7,#fdf2f8);border:2.5px solid #f59e0b">
+    <div style="font-size:48px">👑🦉♾️</div>
+    <h4 style="font-weight:900;color:#92400e;margin:6px 0">学完这 ${totalLessons} 课永不停步！自动接续下一阶段</h4>
+    <p class="small text-muted mb-3">所有 7 大全学段共 <strong>448 节固定课程</strong> 无缝衔接，还支持 <strong>无限传奇随机新关卡</strong>，天天打卡永远有新课！</p>
+    <div class="d-flex justify-content-center gap-2 flex-wrap">
+      <button type="button" class="duo-btn-3d" style="background:linear-gradient(135deg,#f59e0b,#ec4899);color:#fff;box-shadow:0 4px 0 #be185d;padding:10px 22px;font-size:14px" onclick="duoStartEndlessMasterLesson()">♾️ 开启传奇无限第 ${endlessCnt + 1} 关 (+35 XP)</button>
+      ${nextG ? `<button type="button" class="duo-btn-3d duo-btn-green" style="padding:10px 22px;font-size:14px" onclick="duoSetGrade('${nextG}')">🚀 无缝晋级下一学段：${nextLabel} →</button>` : ''}
+    </div>
+  </div>`;
+
+  document.getElementById('duoMapView').innerHTML = jumpHtml + unitsHtml + finaleHtml;
+}
+
+function duoStartEndlessMasterLesson() {
+  const words = duoGetGradeWords();
+  if (words.length < 4) return;
+  const pick = [...words].sort(() => Math.random() - 0.5);
+  const w0 = pick[0], w1 = pick[1], w2 = pick[2], w3 = pick[3];
+  const pickOthers = (wd, n) => words.filter(x => x[0] !== wd).sort(() => Math.random() - 0.5).slice(0, n);
+  const sentWords = w2[3].replace(/[.!?]/g, '').split(/\s+/).filter(Boolean);
+  const endlessNum = (duoState.endlessDone || 0) + 1;
+  const dynLesson = {
+    id: 'endless_' + endlessNum + '_' + Date.now(),
+    icon: '👑',
+    name: `传奇无限第 ${endlessNum} 关`,
+    isEndless: true,
+    qs: [
+      { type:'img_pick', prompt:`【传奇挑战】哪一个是“${w0[1]}” (${w0[0]})？`, target:w0[0], opts:[w0, ...pickOthers(w0[0], 3)].sort(() => Math.random() - 0.5).map(x => ({ em:x[2], wd:x[0] })) },
+      { type:'listen', prompt:'【传奇听力】听地道发音，选出你听到的单词！', audio:w1[0], opts:[w1[0], ...pickOthers(w1[0], 3).map(x => x[0])].sort(() => Math.random() - 0.5), ans:w1[0] },
+      { type:'word_bank', prompt:'【传奇造句】用英语积木拼出这句话', zh:`提示：${w2[1]} (${w2[0]})`, ans:sentWords, bank:[...sentWords, ...pickOthers(w2[0], 2).map(x => x[0])] },
+      { type:'match', prompt:'【传奇速配】点击配对中英文！', pairs:[[w0[1],w0[0]],[w1[1],w1[0]],[w2[1],w2[0]],[w3[1],w3[0]]] },
+      { type:'speak', prompt:'【传奇口语】大声自信跟读这句英语！', text:w2[3], zh:`重点词：${w2[0]} (${w2[1]})` }
+    ]
+  };
+  curLesson = dynLesson;
+  curQIdx = 0; curSel = null; curWB = []; curMatchSel = null; curMatchDone = 0; curChecked = false;
+  duoState.endlessDone = endlessNum;
+  duoSave();
+  document.getElementById('duoLessonMask').classList.add('open');
+  duoRenderQ();
+  if (window.ZXCreative) ZXCreative.toast(`♾️ 已生成全新【传奇无限第 ${endlessNum} 关】，祝你满星通关！`);
 }
 
 function duoSetGrade(g, btn) {
