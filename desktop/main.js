@@ -1902,20 +1902,23 @@ function createLockScreenWindow(triggerReason = '', opts = {}) {
       }
     });
     lockWin.on('close', (e) => { if (lockActive) e.preventDefault(); });
+    let blurDebounceTimer = null;
     lockWin.on('blur', () => {
-      if (lockActive && !wechatSandboxActive && lockWin && !lockWin.isDestroyed()) {
-        lockWin.setAlwaysOnTop(true, 'screen-saver');
-        lockWin.setKiosk(true);
-        lockWin.focus();
-      }
+      if (!lockActive || wechatSandboxActive || !lockWin || lockWin.isDestroyed()) return;
+      if (blurDebounceTimer) clearTimeout(blurDebounceTimer);
+      blurDebounceTimer = setTimeout(() => {
+        blurDebounceTimer = null;
+        if (lockActive && !wechatSandboxActive && lockWin && !lockWin.isDestroyed() && !lockWin.isFocused()) {
+          try { lockWin.moveTop(); lockWin.focus(); } catch (_) {}
+        }
+      }, 180);
     });
     if (lockFocusGuard) clearInterval(lockFocusGuard);
     lockFocusGuard = setInterval(() => {
-      if (lockActive && !wechatSandboxActive && lockWin && !lockWin.isDestroyed()) {
-        lockWin.setAlwaysOnTop(true, 'screen-saver');
-        if (!lockWin.isFocused()) lockWin.focus();
+      if (lockActive && !wechatSandboxActive && lockWin && !lockWin.isDestroyed() && !lockWin.isFocused()) {
+        try { lockWin.moveTop(); lockWin.focus(); } catch (_) {}
       }
-    }, 500);
+    }, 1500);
     const handleLockAction = (hostname, searchParams) => {
       const u = { hostname, searchParams };
       if (u.hostname === 'keyboard') { openTouchKeyboard(); return; }
@@ -2234,6 +2237,12 @@ function startVideoActivityWatcher() {
         if (lower.includes('zhixu') || lower.includes('知序') || proc.toLowerCase() === 'electron') continue;
         const hit = kwList.find(k => lower.includes(k));
         if (hit) {
+          // 先最小化视频窗口并发送一次暂停媒体键，彻底防止底层硬件视频播放与锁屏抢焦点导致闪屏！
+          try {
+            const safeProc = proc.replace(/[^a-zA-Z0-9._-]/g, '');
+            const minCmd = `Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public class ZxMin { [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c); [DllImport("user32.dll")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo); }'; [ZxMin]::keybd_event(0xB3,0,0,[UIntPtr]::Zero); [ZxMin]::keybd_event(0xB3,0,2,[UIntPtr]::Zero); Get-Process -Name '${safeProc}' -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | ForEach-Object { [ZxMin]::ShowWindow($_.MainWindowHandle, 6) | Out-Null }`;
+            execFile('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', minCmd], { windowsHide: true }, () => {});
+          } catch (_) {}
           const reason = `检测到打开了视频/娱乐内容「${title.slice(0, 40)}」（进程：${proc}，命中规则：${hit}）`;
           createLockScreenWindow(reason);
           // Notify parent console asynchronously
