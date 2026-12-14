@@ -20511,6 +20511,12 @@ def zhixu_quiet_book_reward():
     })
 
 
+@app.route('/lqf/pet')
+def zhixu_pet_legacy_redirect():
+    """兼容旧版 /lqf/pet 链接，统一跳转到 AI 萌宠乐园。"""
+    return redirect('/zhixu/class-pets')
+
+
 @app.route('/api/zhixu/creative/pet-sync', methods=['GET'])
 def api_zhixu_creative_pet_sync():
     """读取跨模块联动的 AI 萌宠成长等级与智学积分状态。"""
