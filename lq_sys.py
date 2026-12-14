@@ -286,13 +286,18 @@ def _idle_gate():
         actual_role = str(current_user.role or '')
         expected_password_stamp = current_user.password_changed_at.isoformat() if current_user.password_changed_at else ''
         expected_security_revision = int(current_user.security_revision or 1)
+        _pw_stamp = session.get('zhixu_password_stamp')
+        _pw_missing = (_pw_stamp is None) if session.get('zx_device_child_mode') else (not _pw_stamp)
         if (not current_user.is_active or not expected_role
                 or not hmac.compare_digest(str(expected_role), actual_role)
-                or not session.get('zhixu_password_stamp')
-                or not hmac.compare_digest(str(session.get('zhixu_password_stamp')), expected_password_stamp)
+                or _pw_missing
+                or not hmac.compare_digest(str(_pw_stamp or ''), expected_password_stamp)
                 or int(session.get('zhixu_security_revision') or 0) != expected_security_revision):
             logout_user()
             session.clear()
+            # 配对接口或携带设备密钥的接口：清掉旧 Cookie 会话后直接放行，绝不误报「账号状态已变更」阻断配对！
+            if request.path == '/api/lockquiz/pair' or request.headers.get('X-Device-Key') or request.args.get('device_token'):
+                return None
             if request.path.startswith('/api/') or request.is_json:
                 response = jsonify(ok=False, error='账号状态或角色已变更，请重新登录')
                 response.status_code = 401

@@ -192,8 +192,11 @@ def _device_token_auto_auth():
         dev = _auth_device_key(raw_tok)
         if dev and dev.owner_id:
             owner = db.session.get(User, int(dev.owner_id))
-            if owner:
+            if owner and owner.is_active:
                 login_user(owner, remember=False)
+                session['zhixu_account_role'] = str(owner.role or '')
+                session['zhixu_password_stamp'] = owner.password_changed_at.isoformat() if owner.password_changed_at else ''
+                session['zhixu_security_revision'] = int(owner.security_revision or 1)
                 session['zx_device_child_mode'] = int(dev.id)
                 g._zx_set_dev_cookie = raw_tok
     except Exception:
