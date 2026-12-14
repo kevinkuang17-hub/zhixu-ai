@@ -171,7 +171,7 @@ window.ZXCreative = (function () {
     muted = !muted;
     try { localStorage.setItem('zx_creative_muted', muted ? '1' : '0'); } catch (_) {}
     var b = document.getElementById('zxCreativeMuteBtn');
-    if (b) b.textContent = muted ? '🔇 音效：关' : '🔊 音效：开';
+    if (b) b.textContent = muted ? '🔇' : '🔊';
     if (!muted) sfx('sparkle');
     return muted;
   }
@@ -218,7 +218,7 @@ window.ZXCreative = (function () {
     if (b) {
       var stages = ['🥚','🐣','🐥','🦫','🦄','🐉'];
       var av = stages[Math.min(stages.length - 1, Math.floor((lv - 1) / 2))];
-      b.innerHTML = av + ' 萌宠 Lv.' + lv + ' <span style="opacity:.78;font-size:10.5px">(' + (xp % 100) + '/100XP)</span>';
+      b.innerHTML = av + ' Lv.' + lv + ' <span style="opacity:.82;font-size:10px">' + (xp % 100) + 'XP</span>';
     }
   }
   function reward(moduleId, points, label) {
@@ -340,6 +340,7 @@ window.ZXCreative = (function () {
     ck.lastDay = td;
     saveCheckinState(ck);
     reward('daily_checkin', 10, '🔥 第 ' + ck.streak + ' 天每日打卡签到成功！');
+    speak('太棒啦！第' + ck.streak + '天打卡成功！你的 AI 萌宠好开心！');
     openCheckinModal();
   }
   function doDailySpin() {
@@ -374,7 +375,7 @@ window.ZXCreative = (function () {
       if (list.length > 24) list = list.slice(0, 24);
       localStorage.setItem('zx_creative_museum_v1', JSON.stringify(list));
       var mb = document.getElementById('zxMuseumBtn');
-      if (mb) mb.textContent = '🏛 博物馆 (' + list.length + ')';
+      if (mb) mb.textContent = '🏛 馆(' + list.length + ')';
     } catch (_) {}
   }
   function openMuseumModal() {
@@ -446,28 +447,46 @@ window.ZXCreative = (function () {
     var p = location.pathname || '';
     var bar = document.createElement('div');
     bar.id = 'zxCreativeQuickBar';
-    bar.style.cssText = 'position:sticky;top:52px;z-index:1030;max-width:1360px;margin:0 auto 12px;display:flex;align-items:center;gap:5px;overflow-x:auto;scrollbar-width:none;-ms-overflow-style:none;padding:7px 12px;background:rgba(255,255,255,.94);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1.5px solid rgba(255,255,255,.98);border-radius:18px;box-shadow:0 8px 24px rgba(15,23,42,.08)';
+    bar.style.cssText = 'width:100%;margin:0 auto 10px;display:flex;align-items:center;gap:4px;overflow-x:auto;scrollbar-width:none;-ms-overflow-style:none;padding:6px 10px;background:rgba(255,255,255,.95);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1.5px solid rgba(255,255,255,.98);border-radius:18px;box-shadow:0 6px 20px rgba(15,23,42,.07)';
     var st = getDailyState();
     var mCnt = 0;
     try { mCnt = (JSON.parse(localStorage.getItem('zx_creative_museum_v1') || '[]') || []).length; } catch (_) {}
     bar.innerHTML = items.map(function (it) {
       var act = p.indexOf(it.url) === 0;
-      return '<a href="' + it.url + '" style="flex:0 0 auto;text-decoration:none;border-radius:999px;padding:5px 11px;font-size:11.5px;font-weight:800;transition:all .18s;white-space:nowrap;' +
-        (act ? 'background:linear-gradient(135deg,#ec4899,#8b5cf6);color:#fff;box-shadow:0 5px 14px rgba(236,72,153,.30)' : 'background:rgba(255,255,255,.95);color:#475569;border:1px solid rgba(226,232,240,.9)') + '">' + it.lbl + '</a>';
+      return '<a href="' + it.url + '" style="flex:0 0 auto;text-decoration:none;border-radius:999px;padding:4px 9px;font-size:11.5px;font-weight:800;transition:all .18s;white-space:nowrap;' +
+        (act ? 'background:linear-gradient(135deg,#ec4899,#8b5cf6);color:#fff;box-shadow:0 4px 12px rgba(236,72,153,.30)' : 'background:rgba(255,255,255,.95);color:#475569;border:1px solid rgba(226,232,240,.9)') + '">' + it.lbl + '</a>';
     }).join('') +
-    '<span style="margin-left:auto;display:inline-flex;align-items:center;gap:4px;background:rgba(255,255,255,.92);border:1px solid #e2e8f0;border-radius:999px;padding:3px 7px;flex:0 0 auto" title="一键切换高颜值极光皮肤">' +
-      '<span onclick="ZXCreative.setSkin(\'sakura\')" style="width:13px;height:13px;border-radius:50%;background:linear-gradient(135deg,#fbcfe8,#f472b6);cursor:pointer;border:1.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.2)"></span>' +
-      '<span onclick="ZXCreative.setSkin(\'sky\')" style="width:13px;height:13px;border-radius:50%;background:linear-gradient(135deg,#bae6fd,#38bdf8);cursor:pointer;border:1.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.2)"></span>' +
-      '<span onclick="ZXCreative.setSkin(\'matcha\')" style="width:13px;height:13px;border-radius:50%;background:linear-gradient(135deg,#bbf7d0,#34d399);cursor:pointer;border:1.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.2)"></span>' +
-      '<span onclick="ZXCreative.setSkin(\'star\')" style="width:13px;height:13px;border-radius:50%;background:linear-gradient(135deg,#312e81,#8b5cf6);cursor:pointer;border:1.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.2)"></span>' +
+    '<span style="margin-left:auto;display:inline-flex;align-items:center;gap:3px;background:rgba(255,255,255,.92);border:1px solid #e2e8f0;border-radius:999px;padding:3px 6px;flex:0 0 auto" title="一键切换极光皮肤">' +
+      '<span onclick="ZXCreative.setSkin(\'sakura\')" style="width:12px;height:12px;border-radius:50%;background:linear-gradient(135deg,#fbcfe8,#f472b6);cursor:pointer;border:1.5px solid #fff"></span>' +
+      '<span onclick="ZXCreative.setSkin(\'sky\')" style="width:12px;height:12px;border-radius:50%;background:linear-gradient(135deg,#bae6fd,#38bdf8);cursor:pointer;border:1.5px solid #fff"></span>' +
+      '<span onclick="ZXCreative.setSkin(\'matcha\')" style="width:12px;height:12px;border-radius:50%;background:linear-gradient(135deg,#bbf7d0,#34d399);cursor:pointer;border:1.5px solid #fff"></span>' +
+      '<span onclick="ZXCreative.setSkin(\'star\')" style="width:12px;height:12px;border-radius:50%;background:linear-gradient(135deg,#312e81,#8b5cf6);cursor:pointer;border:1.5px solid #fff"></span>' +
     '</span>' +
-    '<a href="/lqf/pet" id="zxPetSyncPill" title="去 AI 萌宠乐园喂养与装扮" style="flex:0 0 auto;text-decoration:none;border-radius:999px;padding:5px 10px;font-size:11px;font-weight:900;white-space:nowrap;background:linear-gradient(135deg,#fef3c7,#fce7f3);color:#9d174d;border:1.5px solid #f9a8d4">🦫 萌宠 Lv.1</a>' +
-    '<button type="button" id="zxDailyTaskBtn" onclick="ZXCreative.openCheckinModal()" style="flex:0 0 auto;border-radius:999px;padding:5px 10px;font-size:11px;font-weight:900;white-space:nowrap;background:linear-gradient(135deg,#fffbeb,#fef3c7);color:#b45309;border:1.5px solid #f59e0b;cursor:pointer">🔥 打卡 ' + Math.min(3, st.mods.length) + '/3</button>' +
-    '<button type="button" id="zxMuseumBtn" onclick="ZXCreative.openMuseumModal()" style="flex:0 0 auto;border-radius:999px;padding:5px 10px;font-size:11px;font-weight:800;white-space:nowrap;background:#fdf2f8;color:#be185d;border:1px solid #fbcfe8;cursor:pointer">🏛 博物馆 (' + mCnt + ')</button>' +
-    '<button type="button" id="zxCreativeMuteBtn" onclick="ZXCreative.toggleMute()" style="flex:0 0 auto;border-radius:999px;padding:5px 10px;font-size:11px;font-weight:800;white-space:nowrap;background:#fff;color:#334155;border:1px solid #e2e8f0;cursor:pointer">' +
+    '<a href="/lqf/pet" id="zxPetSyncPill" title="去 AI 萌宠乐园喂养与装扮" style="flex:0 0 auto;text-decoration:none;border-radius:999px;padding:4px 9px;font-size:11px;font-weight:900;white-space:nowrap;background:linear-gradient(135deg,#fef3c7,#fce7f3);color:#9d174d;border:1.5px solid #f9a8d4">🦫 Lv.1</a>' +
+    '<button type="button" id="zxDailyTaskBtn" onclick="ZXCreative.openCheckinModal()" style="flex:0 0 auto;border-radius:999px;padding:4px 9px;font-size:11px;font-weight:900;white-space:nowrap;background:linear-gradient(135deg,#fffbeb,#fef3c7);color:#b45309;border:1.5px solid #f59e0b;cursor:pointer">🔥 打卡 ' + Math.min(3, st.mods.length) + '/3</button>' +
+    '<button type="button" id="zxMuseumBtn" onclick="ZXCreative.openMuseumModal()" style="flex:0 0 auto;border-radius:999px;padding:4px 9px;font-size:11px;font-weight:800;white-space:nowrap;background:#fdf2f8;color:#be185d;border:1px solid #fbcfe8;cursor:pointer">🏛 馆(' + mCnt + ')</button>' +
+    '<button type="button" id="zxCreativeMuteBtn" onclick="ZXCreative.toggleMute()" title="开关音效" style="flex:0 0 auto;border-radius:999px;padding:4px 8px;font-size:11.5px;font-weight:800;white-space:nowrap;background:#fff;color:#334155;border:1px solid #e2e8f0;cursor:pointer">' +
     (muted ? '🔇' : '🔊') + '</button>';
+
     var host = document.querySelector('.bb-shell,.pb-shell,.gk-shell,.sl-shell,.sb-shell,.dt-shell,.duo-app,.qb-app');
-    if (host && host.firstChild) host.insertBefore(bar, host.firstChild);
+    if (host && host.firstChild) {
+      // 统一封装为「永久吸顶固定头部区」：包含 8 大模块栏 + 本模块主导航条（截图红框全部固定不随页面滚动）
+      var stickyWrap = document.createElement('div');
+      stickyWrap.id = 'zxStickyHeaderWrap';
+      stickyWrap.style.cssText = 'position:sticky;top:52px;z-index:1030;padding:4px 0 6px;margin-bottom:10px;background:rgba(255,248,252,.92);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-radius:0 0 22px 22px';
+      stickyWrap.appendChild(bar);
+      var modNav = host.querySelector(':scope > .qb-header, :scope > .bb-nav, :scope > .pb-nav, :scope > .gk-nav, :scope > .sl-nav, :scope > .sb-nav, :scope > .dt-nav');
+      if (modNav) {
+        modNav.style.marginBottom = '6px';
+        stickyWrap.appendChild(modNav);
+      }
+      // 科学实验台同时固定学科分类与 12 项实验快捷胶囊栏
+      var slCats = host.querySelector(':scope > .sl-cats');
+      var slTabs = host.querySelector(':scope > .sl-tabs');
+      if (slCats) { slCats.style.marginBottom = '6px'; slCats.style.paddingRight = '8px'; stickyWrap.appendChild(slCats); }
+      if (slTabs) { slTabs.style.marginBottom = '2px'; stickyWrap.appendChild(slTabs); }
+      host.insertBefore(stickyWrap, host.firstChild);
+    }
     mountProVisualAndAiBuddy();
     fetch('/api/zhixu/creative/pet-sync').then(function (r) { return r.json(); }).then(function (d) {
       if (d && d.ok) updatePetBadge(d.pet_level || 1, d.pet_xp || 0);
@@ -568,6 +587,14 @@ window.ZXCreative = (function () {
         '<button type="button" class="btn btn-sm rounded-pill px-3 fw-bold text-white" style="background:linear-gradient(135deg,#ec4899,#8b5cf6);white-space:nowrap" onclick="ZXCreative.askAi(document.getElementById(\'zxAiInp\').value,\'' + curMod.name + '\')">发送</button>' +
       '</div>';
     document.body.appendChild(pn);
+    if (!document.getElementById('zxBackTopBtn')) {
+      var bt = document.createElement('button');
+      bt.id = 'zxBackTopBtn'; bt.type = 'button'; bt.title = '一键回到顶部'; bt.textContent = '⬆️';
+      bt.style.cssText = 'position:fixed;right:24px;bottom:146px;z-index:2390;width:40px;height:40px;border-radius:50%;border:2px solid #fff;background:rgba(255,255,255,.92);box-shadow:0 8px 20px rgba(15,23,42,.16);cursor:pointer;display:none;font-size:17px';
+      bt.onclick = function () { window.scrollTo({ top: 0, behavior: 'smooth' }); sfx('pop'); };
+      document.body.appendChild(bt);
+      window.addEventListener('scroll', function () { bt.style.display = window.scrollY > 280 ? 'block' : 'none'; }, { passive: true });
+    }
   }
 
   function localSmartReply(q, modName) {
