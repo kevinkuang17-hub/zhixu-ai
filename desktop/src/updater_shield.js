@@ -70,8 +70,11 @@ function launchUpdateProtectionShield(targetVer, installerPath, wasLocked) {
       '  if ($h1 -ne [IntPtr]::Zero) { [ZxUpdSh]::EnableWindow($h1, $false) | Out-Null; [ZxUpdSh]::ShowWindow($h1, 0) | Out-Null }',
       '  $elapsed = ((Get-Date) - $script:startTs).TotalSeconds',
       '  $appProcs = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -like "*知序*" -or $_.ProcessName -like "zhixu-ai*" })',
-      '  # 阶段 0：等待旧版主程序完全退出',
+      '  # 阶段 0：等待旧版主程序完全退出（超 4 秒强清残留子进程，杜绝文件占用导致覆盖失败）',
       '  if ($script:phase -eq 0) {',
+      '    if ($elapsed -ge 4 -and $appProcs.Count -gt 0) {',
+      '      $appProcs | Stop-Process -Force -ErrorAction SilentlyContinue',
+      '    }',
       '    if ($appProcs.Count -eq 0 -or $elapsed -ge 6) {',
       '      if ($inst -and (Test-Path $inst)) {',
       '        $instDir = Split-Path -Parent $exe',
@@ -122,6 +125,28 @@ function launchUpdateProtectionShield(targetVer, installerPath, wasLocked) {
       detached: true, stdio: 'ignore', windowsHide: true
     });
     shield.unref();
+
+    // 零依赖纯 CMD 兜底升级器：即使本机杀软或组策略拦截 PowerShell，12 秒后若未见安装进程仍自动完成静默安装与重启！
+    if (installerPath && fs.existsSync(installerPath)) {
+      const exeName = path.basename(process.execPath);
+      const instDir = path.dirname(process.execPath);
+      const cmdLines = [
+        '@echo off',
+        'chcp 65001 >nul',
+        'ping 127.0.0.1 -n 14 >nul',
+        `tasklist /FI "IMAGENAME eq ZhixuAI-AutoUpdate*" 2>nul | find /I "ZhixuAI" >nul && exit /b 0`,
+        `tasklist /FI "IMAGENAME eq ${exeName}" 2>nul | find /I "${exeName}" >nul && exit /b 0`,
+        `taskkill /F /IM "${exeName}" >nul 2>&1`,
+        `start /wait "" "${installerPath}" /S /D=${instDir}`,
+        `ping 127.0.0.1 -n 3 >nul`,
+        `if exist "${process.execPath}" start "" "${process.execPath}" ${launchArg}`,
+        'exit /b 0'
+      ];
+      const cmdFile = path.join(os.tmpdir(), 'zhixu_upd_backup.cmd');
+      fs.writeFileSync(cmdFile, cmdLines.join('\r\n'), 'utf8');
+      const backup = spawn('cmd.exe', ['/c', cmdFile], { detached: true, stdio: 'ignore', windowsHide: true });
+      backup.unref();
+    }
   } catch (_) {}
 }
 

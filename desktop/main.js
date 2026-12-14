@@ -1169,6 +1169,9 @@ function cancelAutoInstallCountdown() {
 function postUpdateRestorePath() {
   return path.join(app.getPath('userData'), 'post_update_restore.json');
 }
+function pendingUpdateCheckPath() {
+  return path.join(app.getPath('userData'), 'pending_update_check.json');
+}
 
 // 全屏更新保护屏模块已拆分至 desktop/src/updater_shield.js
 
@@ -1183,7 +1186,14 @@ function executePendingUpdateInstall() {
   appIsQuitting = true;
   const targetVer = (inPageUpdState && inPageUpdState.ver) || '';
   const hasDirect = Boolean(directInstallerPath && fs.existsSync(directInstallerPath));
-  // 0 毫秒立即弹出 Electron 全屏更新保护屏 + 拉起独立 .ps1 系统级更新保护屏，确保更新全程无空窗、100% 自动重启！
+  // 写入升级核验凭证：重启后自动核验版本号是否真的更新，防止静默安装被杀软拦截后无限循环下载！
+  try {
+    fs.mkdirSync(path.dirname(pendingUpdateCheckPath()), { recursive: true });
+    fs.writeFileSync(pendingUpdateCheckPath(), JSON.stringify({
+      targetVer, fromVer: PRODUCT_VERSION, installerPath: hasDirect ? directInstallerPath : '', ts: Date.now()
+    }), { mode: 0o600 });
+  } catch (_) {}
+  // 0 毫秒立即弹出 Electron 全屏更新保护屏 + 拉起独立 .ps1 与纯 .cmd 双保险升级器，确保更新全程无空窗、100% 自动重启！
   showImmediateUpdateShieldWin(targetVer, setWindowsTaskbarHidden);
   launchUpdateProtectionShield(targetVer, hasDirect ? directInstallerPath : '', wasLockedBeforeUpdate);
   lockActive = false;
@@ -1534,6 +1544,29 @@ function configureAutoUpdates() {
     directInstallerPath = '';
     startAutoInstallCountdown(ver, []);
   });
+
+  // 启动后自检上次自动更新是否真正升上去了：成功则清临时包；若被杀软/UAC 拦截未升上去，则熔断防死循环并直接拉起可视化安装向导自愈！
+  try {
+    const chkPath = pendingUpdateCheckPath();
+    if (fs.existsSync(chkPath)) {
+      const rec = JSON.parse(fs.readFileSync(chkPath, 'utf8') || '{}');
+      try { fs.unlinkSync(chkPath); } catch (_) {}
+      if (rec.targetVer && compareSemverStr(PRODUCT_VERSION, rec.targetVer) >= 0) {
+        if (rec.installerPath && fs.existsSync(rec.installerPath)) {
+          try { fs.unlinkSync(rec.installerPath); } catch (_) {}
+        }
+      } else if (rec.targetVer && (Date.now() - Number(rec.ts || 0)) < 15 * 60 * 1000) {
+        // 静默覆写失败：暂停 4 小时自动下载防止死循环，并直接拉起已下载好的安装包（带 UAC 提权）一次搞定！
+        const cNow = readConfig();
+        saveConfig({ ...cNow, lastAutoUpdateCheckTs: Date.now() });
+        if (rec.installerPath && fs.existsSync(rec.installerPath)) {
+          setTimeout(() => {
+            try { shell.openPath(rec.installerPath); } catch (_) {}
+          }, 2500);
+        }
+      }
+    }
+  } catch (_) {}
 
   const check = () => {
     // 非手动点击「检查更新」时，4 小时内仅静默检查一次，避免每次打开 APP 都反复弹窗更新
