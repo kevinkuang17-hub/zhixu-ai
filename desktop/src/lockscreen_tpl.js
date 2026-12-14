@@ -1,5 +1,5 @@
 'use strict';
-function buildLockScreenHtml({ PRODUCT_VERSION, eyeShieldOn, reasonSafe, remotePolicy, baseUrl, lockCfg, requireFace, loadDesktopSrc }) {
+function buildLockScreenHtml({ PRODUCT_VERSION, eyeShieldOn, reasonSafe, remotePolicy, baseUrl, lockCfg, requireFace, hasCustomPin, loadDesktopSrc }) {
   const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>知序 AI · 学习打卡锁屏</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}

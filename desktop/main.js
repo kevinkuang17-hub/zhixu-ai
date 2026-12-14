@@ -1867,7 +1867,7 @@ function createLockScreenWindow(triggerReason = '', opts = {}) {
   const requireFace = (typeof opts.requireFace === 'boolean') ? opts.requireFace : (lockCfg.requireFace !== false);
   const reasonSafe = String(triggerReason || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const eyeShieldOn = remotePolicy.eye_care_enabled !== false;
-  const html = buildLockScreenHtml({ PRODUCT_VERSION, eyeShieldOn, reasonSafe, remotePolicy, baseUrl, lockCfg, requireFace, loadDesktopSrc });
+  const html = buildLockScreenHtml({ PRODUCT_VERSION, eyeShieldOn, reasonSafe, remotePolicy, baseUrl, lockCfg, requireFace, hasCustomPin, loadDesktopSrc });
 
   const launchLockWithUrl = (lockUrl) => {
     setLockGuardianState(true);
@@ -2459,7 +2459,8 @@ app.whenReady().then(async () => {
     await openApplication();
   } catch (error) {
     console.error('[Zhixu AI startup failure]', error);
-    dialog.showErrorBox(readConfig().locale === 'en' ? 'Zhixu AI failed to start' : '知序 AI 启动失败', readConfig().locale === 'en' ? 'The desktop app could not start. Reinstall the latest version. If the problem continues, contact your administrator and provide the startup log.' : '客户端无法正常启动。请重新安装最新版；如果问题持续，请联系管理员并提供启动日志。');
+    const errDetail = (error && error.message) ? ('\n\n错误详情：' + String(error.message).slice(0, 200)) : '';
+    dialog.showErrorBox(readConfig().locale === 'en' ? 'Zhixu AI failed to start' : '知序 AI 启动失败', (readConfig().locale === 'en' ? 'The desktop app could not start. Reinstall the latest version.' : '客户端无法正常启动。请重新安装最新版；如果问题持续，请联系管理员并提供以下错误：') + errDetail);
     app.quit();
     return;
   }
