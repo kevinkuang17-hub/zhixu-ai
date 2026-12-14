@@ -288,7 +288,7 @@ function slCheckQuiz(chosen, ans) {
     }
     if (window.ZXCreative) ZXCreative.reward('science_lab', 5, `🧪 科学原理完全掌握！（护照 ${slPassed.length}/12）`);
   } else {
-    if (window.ZXCreative) { ZXCreative.sfx('err'); ZXCreative.toast('💡 再读一遍上方「科学原理解密」试试看哦！'); }
+    if (window.ZXCreative && ZXCreative.penalize) ZXCreative.penalize('science_lab', 2, '科学实验原理解密答错');
   }
 }
 async function slAskScientist() {
@@ -553,7 +553,7 @@ function slAnsQuiz(pick, ans) {
       ZXCreative.reward('science_quiz', 20, '🧪 回答正确！解锁黄金科学家勋章 +20 积分！');
     }
   } else {
-    if (window.ZXCreative) { ZXCreative.sfx('err'); ZXCreative.toast('再观察一下实验现象，选另一个答案试试吧！'); }
+    if (window.ZXCreative && ZXCreative.penalize) ZXCreative.penalize('science_quiz', 2, '科学随堂测验答错');
   }
 }
 function slSnapLabPhoto() {
@@ -783,6 +783,8 @@ function cuStep() {
     if (score >= 70 && window.ZXCreative) {
       ZXCreative.recordCheckinLog('3D 物理冰壶', `${cuGrade === 'high' ? '高中动量碰撞' : '冰壶进营'} 得分 ${score}`, 20);
       ZXCreative.reward('science_curling', 20, `🥌 ${msg}`);
+    } else if (score <= 40 && window.ZXCreative && ZXCreative.penalize) {
+      ZXCreative.penalize('science_curling', 2, '冰壶严重偏离大本营，请先算好物理参数再投');
     }
     return;
   }
@@ -1021,7 +1023,7 @@ function scSimulate() {
     pill.textContent = '⚠️ 短路警报！电流过大，请串联用电器或电阻！';
     rEl.textContent = '0.1'; iEl.textContent = (scVolt / 0.1).toFixed(1); pEl.textContent = (scVolt * scVolt / 0.1).toFixed(0);
     activeCells.forEach(([r, c]) => document.getElementById(`scC_${r}_${c}`)?.classList.add('short'));
-    if (window.ZXCreative) ZXCreative.sfx('err');
+    if (window.ZXCreative && ZXCreative.penalize) ZXCreative.penalize('science_snap', 3, '电子百拼电路危险短路');
   } else if (isClosed) {
     const rVal = Math.max(5, totalR);
     const curI = scVolt / rVal;

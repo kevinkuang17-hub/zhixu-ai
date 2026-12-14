@@ -210,7 +210,7 @@ function dtCheckChange(val, ans) {
       : `💡 AI 巧算提示：想一想 ${dtTotal} 加上几等于 ${dtPaid} 呢？`;
     document.getElementById('dtMsg').textContent = tip;
     document.getElementById('dtMsg').style.color = '#dc2626';
-    if (window.ZXCreative) { ZXCreative.sfx('err'); ZXCreative.speak(tip.replace('💡 ', '')); }
+    if (window.ZXCreative && ZXCreative.penalize) { ZXCreative.penalize('dream_town', 2, '梦想小镇口算找零算错'); ZXCreative.speak(tip.replace('💡 ', '')); }
   }
 }
 function dtBuyUpg(id) {

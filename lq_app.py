@@ -20888,6 +20888,59 @@ def api_zhixu_duolingo_lockquiz_summary():
     return jsonify({'ok': True, 'summary': cur})
 
 
+@app.route('/api/zhixu/creative/penalty', methods=['POST'])
+def api_zhixu_creative_penalty():
+    """⚠️ 防乱来惩罚机制：答错/做错/短路时真实扣除学习积分（不可手动加分，仅通过学习赚取）。"""
+    data = request.get_json(silent=True) or {}
+    cost = max(1, min(20, int(data.get('points') or 2)))
+    pts = 0
+    if current_user.is_authenticated:
+        try:
+            k = f'zhixu_qb_points:{current_user.id}'
+            cur_pts = int(get_setting(k, '0') or 0)
+            pts = max(0, cur_pts - cost)
+            set_setting(k, str(pts))
+            kid = LqKid.query.filter_by(owner_id=current_user.id).order_by(LqKid.id).first()
+            if kid is not None:
+                kid.points = max(0, int(kid.points or 0) - cost)
+                db.session.commit()
+        except Exception:
+            try:
+                db.session.rollback()
+            except Exception:
+                pass
+    return jsonify({'ok': True, 'deducted': cost, 'points': pts})
+
+
+@app.route('/api/zhixu/creative/redeem-unlock', methods=['POST'])
+def api_zhixu_creative_redeem_unlock():
+    """🎟️ 多次做错受限后，使用通过学习赚来的真实积分兑换解封继续使用。"""
+    data = request.get_json(silent=True) or {}
+    cost = max(5, min(50, int(data.get('cost') or 10)))
+    if not current_user.is_authenticated:
+        return jsonify({'ok': True, 'unlocked': True, 'points': 0, 'guest': True})
+    try:
+        k = f'zhixu_qb_points:{current_user.id}'
+        cur_pts = int(get_setting(k, '0') or 0)
+        kid = LqKid.query.filter_by(owner_id=current_user.id).order_by(LqKid.id).first()
+        kid_pts = int(kid.points or 0) if kid is not None else 0
+        avail = max(cur_pts, kid_pts)
+        if avail < cost:
+            return jsonify({'ok': False, 'error': f'学习积分不足（当前 {avail} 分，需要 {cost} 分），请先去认真答题学习赚取积分！', 'points': avail}), 400
+        new_pts = max(0, avail - cost)
+        set_setting(k, str(new_pts))
+        if kid is not None:
+            kid.points = max(0, kid_pts - cost)
+            db.session.commit()
+        return jsonify({'ok': True, 'unlocked': True, 'cost': cost, 'points': new_pts})
+    except Exception:
+        try:
+            db.session.rollback()
+        except Exception:
+            pass
+        return jsonify({'ok': False, 'error': '积分核验失败，请稍后重试'}), 500
+
+
 # ===== 6 大热门独立儿童创意互动模块（大厂布局排版 · 全终端自适应）=====
 @app.route('/zhixu/beatbox')
 def zhixu_beatbox():

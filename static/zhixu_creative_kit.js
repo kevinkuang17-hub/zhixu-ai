@@ -234,6 +234,8 @@ window.ZXCreative = (function () {
     sfx('win');
     fireworks();
     markDailyTask(moduleId);
+    // 认真学习答对/完成任务后，自动清零连续失误计数（鼓励认真学习）
+    try { localStorage.setItem('zx_strike_count_v1', '0'); } catch (_) {}
     var boosted = isDoubleXpActive();
     var addPts = (points || 5) * (boosted ? 2 : 1);
     var prefix = boosted ? '⚡[2×双倍] ' : '';
@@ -991,8 +993,86 @@ window.ZXCreative = (function () {
         }
       }).catch(function () {});
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { mountCreativeSwitcher(); setTimeout(cloudPull, 900); });
-  else { mountCreativeSwitcher(); setTimeout(cloudPull, 900); }
+  // ===== ⚠️ 防乱来惩罚引擎：答错扣分 + 连续 3 次限制玩乐 + 仅限真实学习积分兑换解封 =====
+  function getStrikes() {
+    try { return parseInt(localStorage.getItem('zx_strike_count_v1') || '0', 10) || 0; } catch (_) { return 0; }
+  }
+  function isRestricted() {
+    try { return localStorage.getItem('zx_restricted_until_redeem') === '1'; } catch (_) { return false; }
+  }
+  function showRestrictionOverlay(reasonText) {
+    var old = document.getElementById('zxRestrictMask'); if (old) old.remove();
+    var m = document.createElement('div');
+    m.id = 'zxRestrictMask';
+    m.style.cssText = 'position:fixed;inset:0;z-index:2950;background:rgba(15,23,42,.78);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:16px';
+    m.innerHTML =
+      '<div style="background:#fffdf9;border:3px solid #f87171;border-radius:28px;max-width:460px;width:100%;padding:24px;text-align:center;box-shadow:0 28px 64px rgba(0,0,0,.45)">' +
+        '<div style="font-size:56px">🛑🦉</div>' +
+        '<h4 style="margin:8px 0;font-weight:900;color:#b91c1c">防乱来冷静保护已触发！</h4>' +
+        '<p style="font-size:13.5px;color:#475569;line-height:1.7;margin-bottom:12px">' + (reasonText || '你刚刚连续答错或乱操作达到 3 次啦～ 为了养成认真思考的好习惯，创意玩乐已暂时锁定！') + '</p>' +
+        '<div id="zxRestrictPtsInfo" style="background:#fffbeb;border:1.5px solid #fde68a;border-radius:14px;padding:10px;font-size:13px;font-weight:900;color:#92400e;margin-bottom:14px">⏳ 正在核验你的真实学习积分…（积分只能通过认真学习获得，不能手动增加）</div>' +
+        '<div style="display:flex;flex-direction:column;gap:8px">' +
+          '<button type="button" id="zxRedeemUnlockBtn" onclick="ZXCreative.redeemUnlock()" style="border:0;border-radius:999px;padding:11px 20px;background:linear-gradient(135deg,#f59e0b,#ec4899);color:#fff;font-size:14px;font-weight:900;cursor:pointer">💎 花费 10 学习积分兑换解封继续</button>' +
+          '<a href="/zhixu/duolingo" onclick="try{localStorage.setItem(\'zx_strike_count_v1\',\'0\');}catch(_){}" style="text-decoration:none;border:2px solid #58cc02;border-radius:999px;padding:9px 20px;background:#f0fdf4;color:#15803d;font-size:13.5px;font-weight:900">🦉 积分不够？去知序多邻国认真答题赚积分 →</a>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(m);
+    fetch('/api/zhixu/creative/pet-sync').then(function (r) { return r.json(); }).then(function (d) {
+      var el = document.getElementById('zxRestrictPtsInfo');
+      if (el && d && d.ok) {
+        el.textContent = '🪙 你当前通过学习赚取的真实积分：' + (d.points || 0) + ' 分（解封需 10 分）';
+      }
+    }).catch(function () {});
+  }
+  function redeemUnlock() {
+    var btn = document.getElementById('zxRedeemUnlockBtn');
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ 正在核验并扣除 10 学习积分…'; }
+    fetch('/api/zhixu/creative/redeem-unlock', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cost: 10 })
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d && d.ok && d.unlocked) {
+        try {
+          localStorage.setItem('zx_restricted_until_redeem', '0');
+          localStorage.setItem('zx_strike_count_v1', '0');
+        } catch (_) {}
+        var m = document.getElementById('zxRestrictMask'); if (m) m.remove();
+        sfx('coin');
+        toast('✅ 已扣除 10 学习积分成功解封！接下来要认真思考，不要再乱点啦！');
+      } else {
+        if (btn) { btn.disabled = false; btn.textContent = '💎 花费 10 学习积分兑换解封继续'; }
+        sfx('err');
+        toast((d && d.error) || '学习积分不足，请先去认真学习赚取积分！');
+      }
+    }).catch(function () {
+      if (btn) { btn.disabled = false; btn.textContent = '💎 花费 10 学习积分兑换解封继续'; }
+    });
+  }
+  function penalize(moduleId, costPts, reason) {
+    var pts = Math.max(1, Number(costPts) || 2);
+    var strikes = getStrikes() + 1;
+    try { localStorage.setItem('zx_strike_count_v1', String(strikes)); } catch (_) {}
+    sfx('err');
+    fetch('/api/zhixu/creative/penalty', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ module: moduleId || 'creative', points: pts, reason: reason || '' })
+    }).catch(function () {});
+    if (strikes >= 3) {
+      try { localStorage.setItem('zx_restricted_until_redeem', '1'); } catch (_) {}
+      showRestrictionOverlay((reason || '多次答错或乱操作') + '（已扣除 ' + pts + ' 学习积分，连续失误达 3 次触发限制！）');
+    } else {
+      toast('⚠️ ' + (reason || '答错/操作失误') + '：扣除 ' + pts + ' 学习积分！（连续失误 ' + strikes + '/3 次，满 3 次将限制玩乐）');
+    }
+  }
+  function checkRestrictionOnBoot() {
+    var path = location.pathname || '';
+    // 创意娱乐馆启动时严格检查冷静限制（知序多邻国允许进入认真答题赚积分）
+    if (isRestricted() && /\/zhixu\/(quiet-book|beatbox|perler-beads|guka-squishy|story-book|dream-town|science-lab)/i.test(path)) {
+      setTimeout(function () { showRestrictionOverlay(); }, 350);
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { mountCreativeSwitcher(); setTimeout(cloudPull, 900); checkRestrictionOnBoot(); });
+  else { mountCreativeSwitcher(); setTimeout(cloudPull, 900); checkRestrictionOnBoot(); }
 
-  return { sfx: sfx, fireworks: fireworks, toast: toast, reward: reward, speak: speak, isMuted: isMuted, toggleMute: toggleMute, saveMuseumWork: saveMuseumWork, openMuseumModal: openMuseumModal, setSkin: setSkin, askAi: askAi, openCheckinModal: openCheckinModal, doDailySign: doDailySign, doDailySpin: doDailySpin, recordCheckinLog: recordCheckinLog, getCheckinLogs: getCheckinLogs, renderMonthlyCalendarHtml: renderMonthlyCalendarHtml, selectCheckinCalDay: selectCheckinCalDay, toggleCmdFab: toggleCmdFab, activateDoubleXp: activateDoubleXp, isDoubleXpActive: isDoubleXpActive, openDailyMysteryBox: openDailyMysteryBox, exportWeeklyPoster: exportWeeklyPoster, getPlayCredits: getPlayCredits, addPlayCredits: addPlayCredits, cloudPush: cloudPush, cloudPull: cloudPull, openParentReportModal: openParentReportModal, sendParentCheer: sendParentCheer, openPlazaModal: openPlazaModal, publishMuseumWorkToPlaza: publishMuseumWorkToPlaza, likePlazaWork: likePlazaWork };
+  return { sfx: sfx, fireworks: fireworks, toast: toast, reward: reward, speak: speak, isMuted: isMuted, toggleMute: toggleMute, saveMuseumWork: saveMuseumWork, openMuseumModal: openMuseumModal, setSkin: setSkin, askAi: askAi, openCheckinModal: openCheckinModal, doDailySign: doDailySign, doDailySpin: doDailySpin, recordCheckinLog: recordCheckinLog, getCheckinLogs: getCheckinLogs, renderMonthlyCalendarHtml: renderMonthlyCalendarHtml, selectCheckinCalDay: selectCheckinCalDay, toggleCmdFab: toggleCmdFab, activateDoubleXp: activateDoubleXp, isDoubleXpActive: isDoubleXpActive, openDailyMysteryBox: openDailyMysteryBox, exportWeeklyPoster: exportWeeklyPoster, getPlayCredits: getPlayCredits, addPlayCredits: addPlayCredits, cloudPush: cloudPush, cloudPull: cloudPull, openParentReportModal: openParentReportModal, sendParentCheer: sendParentCheer, openPlazaModal: openPlazaModal, publishMuseumWorkToPlaza: publishMuseumWorkToPlaza, likePlazaWork: likePlazaWork, penalize: penalize, redeemUnlock: redeemUnlock, showRestrictionOverlay: showRestrictionOverlay };
 })();

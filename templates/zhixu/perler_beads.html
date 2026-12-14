@@ -367,7 +367,7 @@ function pbPaint(r, c, isStart) {
   if (pbPlayMode === 'number' && !pbEraser && pbGhostGrid && pbGhostGrid[r]) {
     const need = pbGhostGrid[r][c];
     if (!need || need !== val) {
-      if (isStart && need) { pbPlaySfx('err'); if (window.ZXCreative) ZXCreative.toast(`🎯 这格需要 #${pbColorNum(need)} 号拼豆哦，点右侧对应编号试试！`); }
+      if (isStart && need) { if (window.ZXCreative && ZXCreative.penalize) ZXCreative.penalize('perler_beads', 1, `编号填色放错啦，这格需要 #${pbColorNum(need)} 号拼豆`); }
       return;
     }
   }

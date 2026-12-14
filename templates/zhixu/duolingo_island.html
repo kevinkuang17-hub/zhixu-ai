@@ -718,15 +718,9 @@ function duoRenderCalDrawer() {
   }
 }
 function duoRecordManualCheckin() {
-  duoState.xp += 10; duoState.todayXp += 10; duoState.gems += 5;
-  duoSave();
-  if (window.ZXCreative && ZXCreative.recordCheckinLog) {
-    ZXCreative.recordCheckinLog('知序多邻国', '手动记录今日英语打卡', 10);
-    ZXCreative.sfx('win');
-    ZXCreative.toast('🕒 已精准记录此刻打卡时间！+10 XP · +5 💎');
-  }
-  duoRenderStats();
-  duoRenderCalDrawer();
+  // 积分与经验只能通过真实学习答题获得，不能手动增加：点击直接进入真实复习闯关课！
+  if (window.ZXCreative) ZXCreative.toast('📚 积分只能通过认真答题学习赚取哦，正在为你开启今日英语闯关！');
+  duoStartDailyReview();
 }
 
 const DUO_LEAGUE_PEERS = [
@@ -1731,7 +1725,7 @@ function duoPickBuildSeg(idx, seg) {
       setTimeout(duoStartPhonicsBuildQuiz, 1100);
     } else {
       duoSfx('bad');
-      if (window.ZXCreative) ZXCreative.toast(`顺序不对哦～ 正确顺序是 ${_phBuildTarget.segs.join(' + ')}，再试一次！`);
+      if (window.ZXCreative && ZXCreative.penalize) ZXCreative.penalize('duolingo_phonics', 1, '自然拼读积木顺序放错');
       setTimeout(duoStartPhonicsBuildQuiz, 1200);
     }
   }
@@ -2327,6 +2321,7 @@ function duoCheckOrNext() {
     document.getElementById('duoLHearts').textContent = duoState.hearts;
     curQueue.push(JSON.parse(JSON.stringify(q))); // 多邻国经典错题回炉机制
     duoRecordMistake(q.target || q.audio || (Array.isArray(q.ans) ? q.ans[0] : rightAns), q.zh || '课堂错词', Array.isArray(q.ans) ? q.ans.join(' ') : '');
+    if (window.ZXCreative && ZXCreative.penalize) ZXCreative.penalize('duolingo', 2, '多邻国答题错误');
     duoSfx('bad');
     foot.className = 'duo-l-foot bad';
     chk.className = 'duo-btn-3d duo-btn-red';
