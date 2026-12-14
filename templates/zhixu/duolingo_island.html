@@ -183,8 +183,8 @@
     <main class="duo-center">
       <div class="duo-grade-bar">
         <div>
-          <strong style="font-size:15px">🎓 7 大全学段切换（幼→小→初→高→大 · 504+ 核心词与例句 · 42 单元 · 免 API）</strong>
-          <div style="font-size:11.5px;color:#777" id="duoGradeSub">当前：🎒 1-2年级（72 个核心词 · 6 大单元 · 24 节闯关课 · 同步自然拼读与全真试卷）</div>
+          <strong style="font-size:15px">🎓 7 大全学段切换（幼→小→初→高→大 · 840+ 核心词与例句 · 70 单元 · 280 课 · 免 API）</strong>
+          <div style="font-size:11.5px;color:#777" id="duoGradeSub">当前：🎒 1-2年级（120 个核心词与例句 · 10 大单元 · 40 节闯关课 · 12阶拼读与8大题型全真卷）</div>
         </div>
         <div class="duo-grade-scroll" id="duoGradeBar">
           <button type="button" class="duo-g-pill" data-g="kg" onclick="duoSetGrade('kg',this)">👶 幼儿园</button>
@@ -208,15 +208,19 @@
           <span class="badge bg-danger rounded-pill px-3 py-2" id="duoExamTimerBadge" style="display:none">⏱️ 00:00</span>
         </div>
         <div class="d-flex flex-wrap gap-2 mb-3" id="duoExamPicker">
-          <button type="button" class="duo-g-pill" onclick="duoStartExam('u1')">📘 第1单元测试(12题)</button>
-          <button type="button" class="duo-g-pill" onclick="duoStartExam('u2')">📗 第2单元测试(12题)</button>
-          <button type="button" class="duo-g-pill" onclick="duoStartExam('u3')">📙 第3单元测试(12题)</button>
-          <button type="button" class="duo-g-pill" onclick="duoStartExam('u4')">📕 第4单元测试(12题)</button>
-          <button type="button" class="duo-g-pill" onclick="duoStartExam('u5')">🩷 第5单元测试(12题)</button>
-          <button type="button" class="duo-g-pill" onclick="duoStartExam('u6')">🩵 第6单元测试(12题)</button>
-          <button type="button" class="duo-g-pill" style="border-color:#8b5cf6;color:#6d28d9;background:#f5f3ff" onclick="duoStartExam('special')">🧩 语法·对话·辨音专项卷(12题)</button>
-          <button type="button" class="duo-g-pill" style="border-color:#f59e0b;color:#b45309" onclick="duoStartExam('midterm')">⭐ 期中综合考试(16题)</button>
-          <button type="button" class="duo-g-pill" style="border-color:#ef4444;color:#b91c1c;background:#fef2f2" onclick="duoStartExam('final')">🏆 期末总决赛模拟卷(20题)</button>
+          <button type="button" class="duo-g-pill" onclick="duoStartExam('u1')">📘 U1(12题)</button>
+          <button type="button" class="duo-g-pill" onclick="duoStartExam('u2')">📗 U2(12题)</button>
+          <button type="button" class="duo-g-pill" onclick="duoStartExam('u3')">📙 U3(12题)</button>
+          <button type="button" class="duo-g-pill" onclick="duoStartExam('u4')">📕 U4(12题)</button>
+          <button type="button" class="duo-g-pill" onclick="duoStartExam('u5')">🩷 U5(12题)</button>
+          <button type="button" class="duo-g-pill" onclick="duoStartExam('u6')">🩵 U6(12题)</button>
+          <button type="button" class="duo-g-pill" onclick="duoStartExam('u7')">💜 U7(12题)</button>
+          <button type="button" class="duo-g-pill" onclick="duoStartExam('u8')">🧡 U8(12题)</button>
+          <button type="button" class="duo-g-pill" onclick="duoStartExam('u9')">💛 U9(12题)</button>
+          <button type="button" class="duo-g-pill" onclick="duoStartExam('u10')">💚 U10(12题)</button>
+          <button type="button" class="duo-g-pill" style="border-color:#8b5cf6;color:#6d28d9;background:#f5f3ff" onclick="duoStartExam('special')">🧩 语法·对话·阅读专项(15题)</button>
+          <button type="button" class="duo-g-pill" style="border-color:#f59e0b;color:#b45309" onclick="duoStartExam('midterm')">⭐ 期中大考(18题)</button>
+          <button type="button" class="duo-g-pill" style="border-color:#ef4444;color:#b91c1c;background:#fef2f2" onclick="duoStartExam('final')">🏆 期末总决赛(24题)</button>
         </div>
         <div id="duoExamPaper">
           <div class="text-center py-4" style="background:#f8fafc;border-radius:18px;border:1.5px dashed #cbd5e1">
@@ -252,8 +256,9 @@
             <h4 style="font-weight:900;margin:0;color:#0284c7">🗣️ 自然拼读拆解实验室 (Phonics Blending Lab)</h4>
             <div class="small text-muted">看音素分色拆解 + 逐块亮灯慢速拼读 + 中文口诀，真正教会孩子“见词能读、听音能拼”！</div>
           </div>
-          <div class="d-flex gap-2">
-            <button type="button" class="duo-g-pill active" id="phModeBlendBtn" onclick="duoPhonicsMode('blend',this)">🧩 拆解拼读台</button>
+          <div class="d-flex gap-2 flex-wrap">
+            <button type="button" class="duo-g-pill active" id="phModeBlendBtn" onclick="duoPhonicsMode('blend',this)">🧩 12阶拆解台(104词)</button>
+            <button type="button" class="duo-g-pill" style="border-color:#f59e0b;color:#b45309" onclick="duoStartPhonicsBuildQuiz()">🎮 听音拼积木挑战</button>
             <button type="button" class="duo-g-pill" id="phModeAzBtn" onclick="duoPhonicsMode('az',this)">🔤 26字母口诀</button>
           </div>
         </div>
@@ -975,29 +980,30 @@ function duoSwitchTab(tab, btn) {
 }
 
 // ===== 📝 单元测试 / 期中考试 / 期末全真英语考试引擎 =====
-let exQuestions = [], exAnswers = {}, exTimer = null, exSec = 0, exTitle = '';
+let exQuestions = [], exAnswers = {}, exTimer = null, exSec = 0, exTitle = '', exLastWrongs = [];
 function duoStartExam(scope) {
   clearInterval(exTimer);
   const gKey = duoState.grade || 'g12';
   const cur = (window.DUO_CURRICULUM && window.DUO_CURRICULUM[gKey]) || (window.DUO_CURRICULUM && window.DUO_CURRICULUM.g12);
   if (!cur) return;
   const allW = cur.units.flatMap(u => u.words);
-  const bank = window.DUO_EXAM_BANK || { grammar: [], dialogue: [], phonics: [] };
+  const bank = window.DUO_EXAM_BANK || { grammar: [], dialogue: [], phonics: [], reading: [] };
   const grList = (bank.grammar || []).filter(x => x.g === gKey).concat((bank.grammar || []).filter(x => x.g !== gKey));
   const dlList = (bank.dialogue || []).filter(x => x.g === gKey).concat((bank.dialogue || []).filter(x => x.g !== gKey));
   const phList = (bank.phonics || []).slice().sort(() => Math.random() - 0.5);
+  const rdList = (bank.reading || []).filter(x => x.g === gKey).concat((bank.reading || []).filter(x => x.g !== gKey));
 
   let pool = [], count = 12;
-  if (/^u[1-6]$/.test(scope)) {
-    const ui = parseInt(scope[1], 10) - 1;
+  if (/^u([1-9]|10)$/.test(scope)) {
+    const ui = parseInt(scope.slice(1), 10) - 1;
     const uObj = cur.units[ui] || cur.units[0];
-    pool = uObj.words; exTitle = `${cur.label} · ${uObj.title} 测试卷`; count = 12;
+    pool = uObj.words; exTitle = `${cur.label} · ${uObj.title} 全真测试卷`; count = 12;
   } else if (scope === 'special') {
-    pool = allW; exTitle = `${cur.label} · 语法·情景对话·自然拼读专项卷`; count = 12;
+    pool = allW; exTitle = `${cur.label} · 语法·对话·阅读·辨音专项卷`; count = 15;
   } else if (scope === 'midterm') {
-    pool = cur.units.slice(0, 3).flatMap(u => u.words); exTitle = `${cur.label} · 期中综合考试卷（6大题型）`; count = 16;
+    pool = cur.units.slice(0, 5).flatMap(u => u.words); exTitle = `${cur.label} · 期中综合大考（8大题型）`; count = 18;
   } else {
-    pool = allW; exTitle = `${cur.label} · 期末全真模拟考试卷（6大题型）`; count = 20;
+    pool = allW; exTitle = `${cur.label} · 期末总决赛全真卷（8大题型）`; count = 24;
   }
 
   const pickDist = (wd, n) => allW.filter(x => x[0] !== wd).sort(() => Math.random() - 0.5).slice(0, n);
@@ -1005,7 +1011,7 @@ function duoStartExam(scope) {
   exQuestions = [];
   for (let idx = 0; idx < count; idx++) {
     const w = shuffledPool[idx % shuffledPool.length];
-    const mode = scope === 'special' ? (3 + (idx % 3)) : (idx % 6);
+    const mode = scope === 'special' ? ([3, 4, 5, 7][idx % 4]) : (idx % 8);
     if (mode === 0) {
       const opts = [w[1], ...pickDist(w[0], 3).map(x => x[1])].sort(() => Math.random() - 0.5);
       exQuestions.push({ idx, sec:'一、听力选意', audio:w[0], stem:`听英语发音，选出正确的中文意思：`, opts, ans:w[1], wd:w[0], zh:w[1], em:w[2], exp:`单词 ${w[0]} 意思是“${w[1]}”，例句：${w[3]}` });
@@ -1026,11 +1032,20 @@ function duoStartExam(scope) {
       const ansTxt = dq.opts[dq.ans];
       const opts = [...dq.opts].sort(() => Math.random() - 0.5);
       exQuestions.push({ idx, sec:'五、情景对话', audio:dq.q.split('B:')[0].replace('A:',''), stem:dq.q, opts, ans:ansTxt, wd:ansTxt, zh:'情景交际', em:'💬', exp:dq.exp });
-    } else if (phList.length) {
+    } else if (mode === 5 && phList.length) {
       const pq = phList[idx % phList.length];
       const ansTxt = pq.opts[pq.ans];
       const opts = [...pq.opts].sort(() => Math.random() - 0.5);
       exQuestions.push({ idx, sec:'六、拼读辨音', audio:ansTxt, stem:pq.q, opts, ans:ansTxt, wd:ansTxt, zh:'自然拼读辨音', em:'🔤', exp:pq.exp });
+    } else if (mode === 6) {
+      const alt = pickDist(w[0], 2).map(x => x[3]);
+      const opts = [w[3], ...alt].sort(() => Math.random() - 0.5);
+      exQuestions.push({ idx, sec:'七、听句选原句', audio:w[3], stem:`听地道英语整句发音，选出与录音完全一致的英语句子：`, opts, ans:w[3], wd:w[0], zh:w[1], em:w[2], exp:`原句：${w[3]}（关键词 ${w[0]} = ${w[1]}）` });
+    } else if (rdList.length) {
+      const rq = rdList[idx % rdList.length];
+      const ansTxt = rq.opts[rq.ans];
+      const opts = [...rq.opts].sort(() => Math.random() - 0.5);
+      exQuestions.push({ idx, sec:'八、阅读理解', audio:'', stem:rq.q, opts, ans:ansTxt, wd:'', zh:'短文阅读理解', em:'📖', exp:rq.exp });
     }
   }
   exAnswers = {}; exSec = 0;
@@ -1041,6 +1056,13 @@ function duoStartExam(scope) {
     const mm = String(Math.floor(exSec / 60)).padStart(2, '0'), ss = String(exSec % 60).padStart(2, '0');
     tb.textContent = `⏱️ ${mm}:${ss}`;
   }, 1000);
+  duoRenderExamPaper();
+}
+function duoRetakeWrongs() {
+  if (!exLastWrongs || !exLastWrongs.length) return;
+  exQuestions = exLastWrongs.map((w, i) => ({ ...w.q, idx: i }));
+  exTitle = '🔁 错题专项清零重考卷';
+  exAnswers = {}; exSec = 0;
   duoRenderExamPaper();
 }
 function duoRenderExamPaper() {
@@ -1087,6 +1109,7 @@ function duoSubmitExam() {
       }
     }
   });
+  exLastWrongs = wrongs;
   const score = Math.round((correct / Math.max(1, exQuestions.length)) * 100);
   const rank = score >= 95 ? '🏆 S+ 英语学霸' : (score >= 85 ? '🌟 A 优秀' : (score >= 70 ? '👍 B 良好' : '💪 继续加油'));
   const xpAdd = score >= 80 ? 35 : 15;
@@ -1110,6 +1133,7 @@ function duoSubmitExam() {
     <div class="fw-bold text-muted">试卷：${exTitle} · 答对 ${correct}/${exQuestions.length} 题 · 用时 ${exSec} 秒 · 获 +${xpAdd} XP</div>
     ${wrongHtml}
     <div class="d-flex justify-content-center gap-2 mt-4 flex-wrap">
+      ${wrongs.length ? `<button type="button" class="duo-btn-3d" style="background:#f59e0b;color:#fff;box-shadow:0 4px 0 #d97706;padding:10px 20px;font-size:14px" onclick="duoRetakeWrongs()">🔁 仅重考这 ${wrongs.length} 道错题</button>` : ''}
       <button type="button" class="duo-btn-3d" style="background:#1cb0f6;color:#fff;box-shadow:0 4px 0 #1899d6;padding:10px 22px;font-size:14px" onclick="window.print()">🖨 打印成绩单与错题</button>
       <button type="button" class="duo-btn-3d duo-btn-green" style="padding:10px 22px;font-size:14px" onclick="duoStartExam('final')">↻ 再刷一套期末模拟卷</button>
     </div>
@@ -1251,6 +1275,50 @@ async function duoPlayBlendingAnim() {
   setTimeout(() => it.parts.forEach((_, i) => { const el = document.getElementById('duoPt_' + i); if (el) el.classList.remove('lit'); }), 850);
 }
 let phQuizTarget = null;
+let _phBuildTarget = null, _phBuildPicked = [];
+function duoStartPhonicsBuildQuiz() {
+  const bank = window.DUO_PHONICS_BANK || [];
+  const allItems = bank.flatMap(lv => lv.items);
+  if (!allItems.length) return;
+  const pick = allItems[Math.floor(Math.random() * allItems.length)];
+  _phBuildTarget = { wd: pick[0], segs: pick[1], ipa: pick[2], zh: pick[3], rule: pick[4] };
+  _phBuildPicked = [];
+  const shuffled = [...pick[1]].sort(() => Math.random() - 0.5);
+  const st = document.getElementById('duoPhonStage');
+  if (!st) return;
+  st.innerHTML = `<div style="font-size:15px;font-weight:900;color:#b45309;margin-bottom:8px">🎮 听音拼积木挑战：听发音，按顺序点击音素积木拼出「${pick[3]}」！</div>
+    <div class="mb-2"><button type="button" class="duo-g-pill" onclick="duoSpeak('${pick[0]}',false)">🔊 播放目标单词</button> <button type="button" class="duo-g-pill" onclick="duoSpeak('${pick[0]}',true)">🐢 慢速听音</button></div>
+    <div id="duoPhBuildSlots" style="min-height:48px;display:flex;justify-content:center;gap:8px;align-items:center;margin:10px 0;padding:8px;border-radius:14px;background:#fffbeb;border:2px dashed #f59e0b;font-size:22px;font-weight:900;color:#0f172a">点下方积木开始拼词…</div>
+    <div class="d-flex justify-content-center gap-2 flex-wrap my-2">
+      ${shuffled.map((s, i) => `<button type="button" id="phBldBtn_${i}" onclick="duoPickBuildSeg(${i},'${s}')" class="duo-btn-3d" style="background:#0ea5e9;color:#fff;box-shadow:0 3px 0 #0284c7;padding:8px 18px;font-size:18px">${s.replace('_e','·e')}</button>`).join('')}
+    </div>
+    <div class="mt-2"><button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" onclick="duoStartPhonicsBuildQuiz()">↻ 换一个词</button></div>`;
+  duoSpeak(pick[0], false);
+}
+function duoPickBuildSeg(idx, seg) {
+  if (!_phBuildTarget) return;
+  const b = document.getElementById('phBldBtn_' + idx);
+  if (b) { b.disabled = true; b.style.opacity = '0.4'; }
+  _phBuildPicked.push(seg);
+  const slots = document.getElementById('duoPhBuildSlots');
+  if (slots) slots.textContent = _phBuildPicked.map(x => x.replace('_e', '·e')).join(' + ');
+  duoSfx('pop');
+  if (_phBuildPicked.length === _phBuildTarget.segs.length) {
+    if (_phBuildPicked.join('|') === _phBuildTarget.segs.join('|')) {
+      duoState.xp += 10; duoState.todayXp += 10; duoState.gems += 5; duoSave(); duoRenderStats();
+      if (window.ZXCreative) {
+        ZXCreative.recordCheckinLog('自然拼读', `听音拼积木成功：${_phBuildTarget.wd}`, 10);
+        ZXCreative.sfx('win');
+        ZXCreative.toast(`🎉 拼对啦！${_phBuildTarget.wd} (${_phBuildTarget.zh})！+10 XP · +5 💎`);
+      }
+      setTimeout(duoStartPhonicsBuildQuiz, 1100);
+    } else {
+      duoSfx('bad');
+      if (window.ZXCreative) ZXCreative.toast(`顺序不对哦～ 正确顺序是 ${_phBuildTarget.segs.join(' + ')}，再试一次！`);
+      setTimeout(duoStartPhonicsBuildQuiz, 1200);
+    }
+  }
+}
 function duoRenderPhonics() {
   const bank = window.DUO_PHONICS_BANK || [];
   const bar = document.getElementById('duoPhRuleBar');
