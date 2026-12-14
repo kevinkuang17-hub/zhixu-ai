@@ -1203,24 +1203,18 @@ function executePendingUpdateInstall() {
 
 function startAutoInstallCountdown(ver, notes) {
   cancelAutoInstallCountdown();
-  // 若非手动点更新，空闲 30 秒无人操作（且不在微信/网课沙盒中）即自动拉起保护屏静默升级并重启
-  const isBusyNow = () => {
-    try {
-      const idleSec = (powerMonitor && typeof powerMonitor.getSystemIdleTime === 'function') ? powerMonitor.getSystemIdleTime() : 0;
-      return wechatSandboxActive || idleSec < 30;
-    } catch (_) { return false; }
-  };
-  if (!manualUpdateCheck && isBusyNow()) {
+  // 仅当正在微信/网课沙盒中时才暂缓；其余场景下载完 100% 自动倒计时 5 秒静默安装并自动重启，无需任何人工点击！
+  if (wechatSandboxActive) {
     inPageUpdState = {
       phase: 'ready', ver, pct: 100, notes: notes || [],
-      title: '⏳ 新版本已下载就绪（空闲 30s 自动升级）',
-      desc: `知序 AI V${ver} 已下载完成，空闲 30 秒后将自动开启全屏更新保护屏静默安装并自动重启。`,
-      leftMeta: '100% · 等待空闲',
-      rightMeta: '30s 空闲自动升'
+      title: '⏳ 新版本已就绪（退出网课/打卡后自动重启升级）',
+      desc: `知序 AI V${ver} 已下载完成，当前正在沙盒中不打断使用，退出后自动开启保护屏安装并重启。`,
+      leftMeta: '100% · 待沙盒结束',
+      rightMeta: '自动无感升级'
     };
     pushInPageUpdateOverlay();
     idleUpdateWaitTimer = setInterval(() => {
-      if (!isBusyNow()) {
+      if (!wechatSandboxActive) {
         clearInterval(idleUpdateWaitTimer);
         idleUpdateWaitTimer = null;
         startAutoInstallCountdown(ver, notes);
@@ -1232,10 +1226,10 @@ function startAutoInstallCountdown(ver, notes) {
   const push = () => {
     inPageUpdState = {
       phase: 'ready', ver, pct: 100, notes: notes || [],
-      title: '🛡 即将开启更新保护屏升级',
-      desc: `知序 AI V${ver} 将在 ${sec} 秒后开启全屏保护屏静默升级，升级完成自动恢复…`,
-      leftMeta: '100% · 保护屏升级',
-      rightMeta: `${sec}s 后升级`
+      title: '🛡 升级包已就绪 · 即将全自动安装并重启',
+      desc: `知序 AI V${ver} 将在 ${sec} 秒后自动开启全屏保护屏静默安装并自动重启恢复，无需人工点击…`,
+      leftMeta: '100% · 自动重启升级',
+      rightMeta: `${sec}s 后自动执行`
     };
     pushInPageUpdateOverlay();
   };
