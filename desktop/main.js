@@ -692,9 +692,11 @@ function attachInAppDownloadHandler(targetWin) {
 function createMainWindow(url, locale = 'zh', theme = 'blue') {
   theme = validTheme(theme);
   const windowIcon = fs.existsSync(WINDOW_ICON) ? WINDOW_ICON : undefined;
+  const initLockCfg = (readConfig().lockQuiz) || {};
+  const initPairTag = initLockCfg.deviceKey ? ('🟢 已配对 · ' + (initLockCfg.deviceName || '学习电脑')) : '⚪ 未配对';
   win = new BrowserWindow({
     width: 1440, height: 920, minWidth: 1024, minHeight: 680,
-    title: `${PRODUCT_NAME} · V${PRODUCT_VERSION}`,
+    title: `${PRODUCT_NAME} · V${PRODUCT_VERSION} · ${initPairTag}`,
     ...(windowIcon ? { icon: windowIcon } : {}),
     backgroundColor: '#fdfbf7',
     autoHideMenuBar: true,
@@ -2234,6 +2236,25 @@ function startRemoteControlPoller() {
         headers: { 'X-Device-Key': lockCfg.deviceKey, 'Accept': 'application/json' },
         signal: AbortSignal.timeout(8000),
       });
+      if (resp.status === 401) {
+        // 家长已在网页端解除配对或作废密钥：电脑端立即自动解绑、解除锁屏并恢复任务栏，不再孤立锁死！
+        const cNow = readConfig();
+        const oldLk = cNow.lockQuiz || {};
+        saveConfig({ ...cNow, lockQuiz: { ...oldLk, deviceId: 0, deviceKey: '', deviceName: '' } });
+        lockActive = false;
+        clearUnlockSession();
+        closeUnlockCountdownHud();
+        try { syncLockWatchdogState(false); } catch (_) {}
+        try { setWindowsTaskbarHidden(false); } catch (_) {}
+        if (lockWin && !lockWin.isDestroyed()) { try { lockWin.destroy(); } catch (_) {} lockWin = null; }
+        if (remoteLockWin && !remoteLockWin.isDestroyed()) { try { remoteLockWin.destroy(); } catch (_) {} remoteLockWin = null; }
+        if (win && !win.isDestroyed()) {
+          win.setTitle(`${PRODUCT_NAME} · V${PRODUCT_VERSION} · ⚪ 未配对`);
+          win.show();
+          win.loadURL(baseUrl + '/login').catch(() => {});
+        }
+        return;
+      }
       if (!resp.ok) return;
       const data = await resp.json();
       if (!data || !data.ok) return;

@@ -80,6 +80,7 @@
         <strong class="fs-5">💻 {{ d.name or ('设备 #' ~ d.id) }}</strong>
         <span class="badge {{ 'bg-success' if item.online else 'bg-secondary' }} ms-1">{{ '🟢 实时在线' if item.online else '⚪ 离线' }}</span>
         <span class="badge {{ 'bg-primary' if rc.computer_enabled else 'bg-danger' }} ms-1">{{ '正常使用中' if rc.computer_enabled else '🔒 已远程停用/锁机' }}</span>
+        {% if item.is_shared_to_me %}<span class="badge bg-info text-dark ms-1">🤝 授权共享查看</span>{% endif %}
         <span class="small text-muted ms-2">主机：{{ d.hostname or '待配对' }} · 最近心跳：{{ d.last_seen.strftime('%m-%d %H:%M:%S') if d.last_seen else '从未连接' }}</span>
       </div>
       <div class="d-flex gap-1 flex-wrap">
@@ -100,18 +101,20 @@
             <button type="submit" class="btn btn-success btn-sm rounded-pill px-3 fw-bold">🔓 一键解锁恢复</button>
           {% endif %}
         </form>
+        {% if item.can_manage_owner %}
         <form method="post" class="d-inline">
           <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
           <input type="hidden" name="device_id" value="{{ d.id }}">
           <input type="hidden" name="quick_action" value="regen_code">
           <button type="submit" class="btn btn-outline-primary btn-sm rounded-pill px-2 fw-bold">🔑 生成配对码</button>
         </form>
-        <form method="post" class="d-inline" onsubmit="return confirm('确认解绑设备「{{ (d.name or d.id)|e }}」？')">
+        <form method="post" class="d-inline" onsubmit="return confirm('确认解绑设备「{{ (d.name or d.id)|e }}」？解绑后孩子电脑将自动解除管控。')">
           <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
           <input type="hidden" name="device_id" value="{{ d.id }}">
           <input type="hidden" name="quick_action" value="unbind_device">
           <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill px-2">🗑 解绑</button>
         </form>
+        {% endif %}
       </div>
     </div>
 
@@ -123,6 +126,19 @@
       </div>
       <button type="button" class="btn btn-sm btn-dark rounded-pill px-3 fw-bold" onclick="navigator.clipboard&&navigator.clipboard.writeText('{{ d.pair_code }}');this.textContent='✅ 已复制'">📋 复制配对码</button>
     </div>
+    {% endif %}
+
+    {% if item.can_manage_owner %}
+    <form method="post" class="mt-2 p-2 px-3 rounded-3 d-flex align-items-center justify-content-between flex-wrap gap-2" style="background:#f0f9ff;border:1px solid #bae6fd">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}">
+      <input type="hidden" name="device_id" value="{{ d.id }}">
+      <input type="hidden" name="quick_action" value="update_shared_viewers">
+      <div class="small fw-bold text-primary">👥 授权查看人（共享给其他家长/老师账号查看与管控）：</div>
+      <div class="d-flex gap-2 flex-grow-1" style="max-width:460px">
+        <input type="text" name="shared_viewers" value="{{ item.shared_viewers_str }}" class="form-control form-control-sm" placeholder="输入对方账号名，多个用逗号隔开，如：lily1, mama">
+        <button type="submit" class="btn btn-primary btn-sm rounded-pill text-nowrap px-3 fw-bold">💾 保存授权</button>
+      </div>
+    </form>
     {% endif %}
 
     <form method="post" class="mt-2">

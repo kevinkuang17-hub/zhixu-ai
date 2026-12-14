@@ -1523,10 +1523,19 @@ def lq_remote_control():
     if getattr(current_user, 'role', '') == 'student':
         abort(403)
     is_admin = getattr(current_user, 'role', '') == 'admin'
-    q = LqDevice.query.filter_by(is_active=True)
-    if not is_admin:
-        q = q.filter_by(owner_id=current_user.id)
-    devices = q.order_by(LqDevice.id.desc()).all()
+    all_active = LqDevice.query.filter_by(is_active=True).order_by(LqDevice.id.desc()).all()
+    cur_uname = (getattr(current_user, 'username', '') or '').strip().lower()
+    if is_admin:
+        devices = all_active
+    else:
+        devices = []
+        for d in all_active:
+            if d.owner_id == current_user.id:
+                devices.append(d)
+                continue
+            sv = [str(x).strip().lower() for x in (_lq_load_cfg(d).get('shared_viewers') or []) if str(x).strip()]
+            if cur_uname and cur_uname in sv:
+                devices.append(d)
 
     if request.method == 'POST':
         quick = (request.form.get('quick_action') or '').strip()
@@ -1558,11 +1567,38 @@ def lq_remote_control():
             flash(f'已为设备「{dev.name or dev.id}」重新生成 8 位配对码：{code}（30 分钟有效）', 'success')
             return redirect(url_for('lq_remote_control'))
         if quick == 'unbind_device':
+            if not (is_admin or dev.owner_id == current_user.id):
+                flash('仅设备创建者或管理员可以解绑设备', 'danger')
+                return redirect(url_for('lq_remote_control'))
             dev.is_active = False
             dev.pair_code = None
             dev.key_hash = None
             db.session.commit()
-            flash(f'已解绑设备「{dev.name or dev.id}」', 'info')
+            flash(f'已解绑设备「{dev.name or dev.id}」（电脑端将在 5 秒内自动解除管控）', 'info')
+            return redirect(url_for('lq_remote_control'))
+        if quick == 'update_shared_viewers':
+            if not (is_admin or dev.owner_id == current_user.id):
+                flash('仅设备创建者或管理员可以设置授权查看人', 'danger')
+                return redirect(url_for('lq_remote_control'))
+            raw_v = (request.form.get('shared_viewers') or '').replace('，', ',').replace(';', ',').replace(' ', ',')
+            cand_names = [x.strip() for x in raw_v.split(',') if x.strip()]
+            valid_names = []
+            not_found = []
+            for uname in cand_names:
+                uobj = User.query.filter(db.func.lower(User.username) == uname.lower(), User.is_active == True).first()
+                if uobj and getattr(uobj, 'role', '') != 'student':
+                    if uobj.username not in valid_names:
+                        valid_names.append(uobj.username)
+                else:
+                    not_found.append(uname)
+            dcfg = _lq_load_cfg(dev)
+            dcfg['shared_viewers'] = valid_names
+            dev.config_json = json.dumps(dcfg, ensure_ascii=False)
+            db.session.commit()
+            tip = f'已更新设备「{dev.name or dev.id}」授权查看人：' + ('、'.join(valid_names) if valid_names else '无（仅创建者与管理员可见）')
+            if not_found:
+                tip += '；未找到或不可授权的账号：' + '、'.join(not_found)
+            flash(tip, 'success' if not not_found else 'warning')
             return redirect(url_for('lq_remote_control'))
 
         rc = _get_device_remote_control(dev)
@@ -1623,7 +1659,19 @@ def lq_remote_control():
     for d in devices:
         online = bool(d.last_seen and abs((now_dt - d.last_seen).total_seconds()) <= 45)
         code_valid = bool(d.pair_code and d.pair_expires and d.pair_expires > now_dt)
-        rows.append({'device': d, 'rc': _get_device_remote_control(d), 'online': online, 'code_valid': code_valid})
+        dcfg = _lq_load_cfg(d)
+        sv_list = [str(x).strip() for x in (dcfg.get('shared_viewers') or []) if str(x).strip()]
+        can_manage_owner = bool(is_admin or d.owner_id == current_user.id)
+        rows.append({
+            'device': d,
+            'rc': _get_device_remote_control(d),
+            'online': online,
+            'code_valid': code_valid,
+            'shared_viewers': sv_list,
+            'shared_viewers_str': ', '.join(sv_list),
+            'can_manage_owner': can_manage_owner,
+            'is_shared_to_me': bool(not is_admin and d.owner_id != current_user.id),
+        })
     return render_template('lockquiz/remote_control.html', rows=rows)
 
 
