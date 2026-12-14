@@ -83,7 +83,17 @@
           <div class="d-flex justify-content-center gap-2 flex-wrap mt-3">
             <button type="button" class="btn btn-primary rounded-pill px-4 fw-bold" onclick="cuLaunch()">🚀 投出冰壶！</button>
             <button type="button" id="cuSweepBtn" class="btn btn-warning rounded-pill px-4 fw-bold text-dark" onpointerdown="cuSweepStart()" onpointerup="cuSweepEnd()" onpointerleave="cuSweepEnd()" onclick="cuSweepBurst()">🧹 疯狂扫冰降摩擦！(按住/狂点)</button>
+            <button type="button" class="btn btn-info rounded-pill px-3 fw-bold text-white" onclick="cuAiCoach()">🤖 AI教练算参数</button>
+            <button type="button" class="btn btn-outline-warning rounded-pill px-3 fw-bold" id="cuGuideBtn" onclick="cuShowGuide=!cuShowGuide;this.textContent=cuShowGuide?'🎯 预测线：开':'🎯 预测线：关';cuDraw()">🎯 预测线：开</button>
             <button type="button" class="btn btn-outline-light rounded-pill px-3 fw-bold" onclick="cuReset()">🔄 重置冰道</button>
+          </div>
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-2 px-2 py-1 rounded-3" style="background:rgba(30,41,59,.85);color:#e2e8f0;font-size:12px;font-weight:800">
+            <span id="cuMatchScore">🏆 冬奥 3 局积分赛：第 1 / 3 局 · 累计总分 0 分</span>
+            <div class="d-flex gap-1">
+              <button type="button" class="btn btn-xs btn-outline-info rounded-pill px-2 py-0" style="font-size:11px" onclick="cuSetIce(0.015,'极滑比赛冰')">🧊 比赛冰</button>
+              <button type="button" class="btn btn-xs btn-outline-info rounded-pill px-2 py-0" style="font-size:11px" onclick="cuSetIce(0.025,'标准训练冰')">❄️ 标准冰</button>
+              <button type="button" class="btn btn-xs btn-outline-info rounded-pill px-2 py-0" style="font-size:11px" onclick="cuSetIce(0.040,'粗糙霜冰')">🏔️ 霜冰</button>
+            </div>
           </div>
         </div>
       </div>
@@ -93,13 +103,15 @@
           <strong style="font-size:13.5px;color:#0369a1">🎛️ 冰壶物理参数控制台</strong>
           <div class="mt-2 small fw-bold">
             <div class="d-flex justify-content-between"><span>🚀 初始推力速度 v₀</span><span id="cuValV0">4.2 m/s</span></div>
-            <input type="range" min="1.8" max="7.5" step="0.1" value="4.2" class="form-range" oninput="cuV0=parseFloat(this.value);document.getElementById('cuValV0').textContent=this.value+' m/s';cuUpdateFormula()">
+            <input type="range" min="1.8" max="7.5" step="0.1" value="4.2" class="form-range" oninput="cuV0=parseFloat(this.value);document.getElementById('cuValV0').textContent=this.value+' m/s';cuUpdateFormula();cuDraw()">
             <div class="d-flex justify-content-between"><span>⚖️ 红壶质量 m₁</span><span id="cuValM">20 kg</span></div>
             <input type="range" min="10" max="30" step="2" value="20" class="form-range" oninput="cuM1=parseFloat(this.value);document.getElementById('cuValM').textContent=this.value+' kg';cuUpdateFormula()">
             <div class="d-flex justify-content-between"><span>🧊 冰面摩擦系数 μ</span><span id="cuValMu">0.025</span></div>
-            <input type="range" min="0.012" max="0.048" step="0.002" value="0.025" class="form-range" oninput="cuMu=parseFloat(this.value);document.getElementById('cuValMu').textContent=this.value;cuUpdateFormula()">
+            <input type="range" min="0.012" max="0.048" step="0.002" value="0.025" class="form-range" oninput="cuMu=parseFloat(this.value);document.getElementById('cuValMu').textContent=this.value;cuUpdateFormula();cuDraw()">
             <div class="d-flex justify-content-between"><span>🎯 投壶偏角 θ</span><span id="cuValAng">0°</span></div>
-            <input type="range" min="-8" max="8" step="1" value="0" class="form-range" oninput="cuAng=parseFloat(this.value);document.getElementById('cuValAng').textContent=this.value+'°'">
+            <input type="range" min="-8" max="8" step="1" value="0" class="form-range" oninput="cuAng=parseFloat(this.value);document.getElementById('cuValAng').textContent=this.value+'°';cuDraw()">
+            <div class="d-flex justify-content-between"><span>🌪️ 旋壶弧线 (Curl)</span><span id="cuValSpin">0 (直行)</span></div>
+            <input type="range" min="-4" max="4" step="1" value="0" class="form-range" oninput="cuSpin=parseInt(this.value,10);document.getElementById('cuValSpin').textContent=cuSpin===0?'0 (直行)':(cuSpin>0?'+'+cuSpin+' 右旋弧线':cuSpin+' 左旋弧线');cuDraw()">
           </div>
         </div>
         <div class="p-3 rounded-4 border" style="background:#fffdf8;font-size:12.5px;line-height:1.7;color:#334155" id="cuFormulaCard"></div>
@@ -118,8 +130,18 @@
         <button type="button" class="btn btn-sm btn-warning rounded-pill px-3 fw-bold text-dark" onclick="scFilterGrade('elem',this)">🎒 小学启蒙(4)</button>
         <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-bold" onclick="scFilterGrade('mid',this)">🏫 初中物理(4)</button>
         <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-bold" onclick="scFilterGrade('high',this)">🎓 高中电路(4)</button>
+        <button type="button" class="btn btn-sm rounded-pill px-3 fw-bold text-white" style="background:linear-gradient(135deg,#8b5cf6,#ec4899)" onclick="scStartMission()">🎯 AI智能闯关(6关)</button>
+        <button type="button" class="btn btn-sm btn-info rounded-pill px-3 fw-bold text-white" onclick="scAiDiagnose()">🤖 AI电路诊断</button>
         <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold" onclick="scClearBoard()">🧹 清空自由拼</button>
         <button type="button" class="btn btn-sm btn-success rounded-pill px-3 fw-bold" onclick="scSaveCreation()">💾 收藏作品(+20分)</button>
+      </div>
+    </div>
+
+    <div id="scMissionBar" style="display:none;margin-bottom:10px;padding:10px 14px;border-radius:16px;background:linear-gradient(135deg,#fdf4ff,#eff6ff);border:1.5px solid #d8b4fe;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+      <div id="scMissionTxt" style="font-size:13px;font-weight:900;color:#5b21b6"></div>
+      <div class="d-flex gap-1">
+        <button type="button" class="btn btn-sm btn-success rounded-pill px-3 fw-bold" onclick="scVerifyMission()">✅ 提交验收闯关</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2" onclick="document.getElementById('scMissionBar').style.display='none'">关闭</button>
       </div>
     </div>
 
@@ -610,7 +632,23 @@ function slShowCurlMode(btn) {
 }
 
 // ===== 🥌 3D 物理冰壶运动实验室引擎（小学/初中/高中全兼容） =====
-let cuGrade = 'elem', cuV0 = 4.2, cuM1 = 20, cuMu = 0.025, cuAng = 0;
+let cuGrade = 'elem', cuV0 = 4.2, cuM1 = 20, cuMu = 0.025, cuAng = 0, cuSpin = 0, cuShowGuide = true;
+let cuEndNum = 1, cuTotalScore = 0;
+function cuSetIce(muVal, label) {
+  cuMu = muVal;
+  const el = document.getElementById('cuValMu'); if (el) el.textContent = String(muVal);
+  cuUpdateFormula(); cuDraw();
+  if (window.ZXCreative) ZXCreative.toast(`🧊 已切换冰面材质：【${label}】(μ=${muVal})，观察预测落点变化！`);
+}
+function cuAiCoach() {
+  const targetM = (CU_TARGET_X - cuStartX) / CU_PX_PER_M;
+  const idealV = Math.sqrt(2 * cuMu * 9.8 * targetM);
+  const tip = cuGrade === 'high'
+    ? `🤖 AI 物理教练：高中动量击打模式建议初速度 v₀ ≈ ${(idealV * 1.15).toFixed(1)} m/s，既能把对手黄壶击出大本营，红壶也能稳留营内！`
+    : `🤖 AI 物理教练：当前冰面 μ=${cuMu}，圆心距离 ${targetM.toFixed(1)} m，由动能定理 v₀ = √(2μgs) 算出最佳初速度约 ${idealV.toFixed(1)} m/s！你可以设为 ${(idealV - 0.3).toFixed(1)} m/s 再靠扫冰精准微调！`;
+  document.getElementById('cuFormulaCard').innerHTML = tip;
+  if (window.ZXCreative) { ZXCreative.toast(tip); ZXCreative.speak(tip.replace(/[🤖√]/g, '')); }
+}
 let cuSweeping = false, cuRunning = false, cuRaf = null, cuParticles = [];
 let cuS1 = { x: 85, y: 155, vx: 0, vy: 0, m: 20, col: '#ef4444' };
 let cuS2 = { x: 560, y: 155, vx: 0, vy: 0, m: 20, col: '#eab308', active: false };
@@ -682,6 +720,7 @@ function cuStep() {
       const nextSpd = Math.max(0, spd - decel * dt);
       const ratio = nextSpd / spd;
       st.vx *= ratio; st.vy *= ratio;
+      if (st === cuS1 && cuSpin !== 0) st.vy += cuSpin * 0.14 * dt; // 真实冬奥旋壶弧线效应 (Curl)
       st.x += st.vx * CU_PX_PER_M * dt;
       st.y += st.vy * CU_PX_PER_M * dt;
       if (st.y < 24) { st.y = 24; st.vy *= -0.7; }
@@ -731,6 +770,16 @@ function cuStep() {
     const b = document.getElementById('cuStatusBadge');
     b.textContent = msg;
     b.className = score >= 85 ? 'badge bg-success rounded-pill px-3 py-1' : 'badge bg-primary rounded-pill px-3 py-1';
+    cuTotalScore += score;
+    const ms = document.getElementById('cuMatchScore');
+    if (cuEndNum >= 3) {
+      if (ms) ms.textContent = `🏆 3局冬奥赛完赛！最终总分 ${cuTotalScore} 分（再次投壶开启新赛季）`;
+      if (window.ZXCreative) ZXCreative.toast(`🏅 3 局冬奥冰壶赛圆满完赛！总分 ${cuTotalScore} 分！`);
+      cuEndNum = 1; cuTotalScore = 0;
+    } else {
+      cuEndNum++;
+      if (ms) ms.textContent = `🏆 冬奥 3 局积分赛：第 ${cuEndNum} / 3 局 · 累计总分 ${cuTotalScore} 分`;
+    }
     if (score >= 70 && window.ZXCreative) {
       ZXCreative.recordCheckinLog('3D 物理冰壶', `${cuGrade === 'high' ? '高中动量碰撞' : '冰壶进营'} 得分 ${score}`, 20);
       ZXCreative.reward('science_curling', 20, `🥌 ${msg}`);
@@ -758,6 +807,20 @@ function cuDraw() {
     ctx.fillStyle = col; ctx.fill();
   });
   ctx.fillStyle = '#0369a1'; ctx.fillText('🎯 大本营圆心 (100分)', CU_TARGET_X - 52, 58);
+  // AI 物理预测落点虚线轨迹
+  if (cuShowGuide && !cuRunning) {
+    const predM = (cuV0 * cuV0) / (2 * cuMu * 9.8);
+    const rad = (cuAng * Math.PI) / 180;
+    const endX = Math.min(745, cuStartX + predM * CU_PX_PER_M * Math.cos(rad));
+    const endY = Math.max(24, Math.min(286, 155 + predM * CU_PX_PER_M * Math.sin(rad) + cuSpin * 10));
+    ctx.save();
+    ctx.setLineDash([6, 6]); ctx.strokeStyle = 'rgba(245,158,11,.85)'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(cuStartX, 155); ctx.quadraticCurveTo((cuStartX + endX)/2, (155 + endY)/2 - cuSpin * 4, endX, endY); ctx.stroke();
+    ctx.setLineDash([]); ctx.beginPath(); ctx.arc(endX, endY, 10, 0, Math.PI * 2);
+    ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.fillStyle = '#b45309'; ctx.font = 'bold 10px sans-serif'; ctx.fillText(`AI预测停点 ${predM.toFixed(1)}m`, Math.max(100, endX - 42), Math.max(20, endY - 14));
+    ctx.restore();
+  }
   // 粒子
   cuParticles.forEach(pt => {
     ctx.fillStyle = pt.col; ctx.globalAlpha = pt.life / 22;
@@ -949,6 +1012,10 @@ function scSimulate() {
   const pill = document.getElementById('scStatusPill');
   const uEl = document.getElementById('scMeterU'), rEl = document.getElementById('scMeterR'), iEl = document.getElementById('scMeterI'), pEl = document.getElementById('scMeterP');
   uEl.textContent = scVolt.toFixed(1);
+  const rValNow = Math.max(5, totalR);
+  const iValNow = (isClosed && loads.length > 0) ? (scVolt / rValNow) : 0;
+  const pValNow = scVolt * iValNow;
+  scLastSim = { closed: isClosed, short: isClosed && loads.length === 0, loads, I: iValNow, P: pValNow, R: rValNow, hasBat: !!batPos, openSw, ldrBlocked, hasAnd, swOn: swOnCount };
   if (isClosed && loads.length === 0) {
     pill.className = 'badge bg-danger rounded-pill px-3 py-1';
     pill.textContent = '⚠️ 短路警报！电流过大，请串联用电器或电阻！';
@@ -972,6 +1039,53 @@ function scSimulate() {
     rEl.textContent = loads.length ? totalR : '∞'; iEl.textContent = '0.00'; pEl.textContent = '0.00';
   }
   document.getElementById('scPrincipleBox').innerHTML = `💡 <strong>${scCurName}：</strong>${scCurTip}`;
+}
+let scLastSim = { closed: false, short: false, loads: [], I: 0, P: 0, R: 0, hasBat: false, openSw: false, ldrBlocked: false, hasAnd: false, swOn: 0 };
+const SC_MISSIONS = [
+  { id: 1, title: '第 1 关（小学）· 点亮希望之灯', desc: '拼出闭合回路，让至少 1 盏 💡 LED 小灯正常通电发光！', check: s => s.closed && !s.short && s.loads.includes('led') },
+  { id: 2, title: '第 2 关（小学）· 声风联动派对', desc: '在闭合回路里同时接入 🌀 小风扇 与 🔊 蜂鸣器 并成功通电！', check: s => s.closed && !s.short && s.loads.includes('fan') && s.loads.includes('buzz') },
+  { id: 3, title: '第 3 关（初中）· 欧姆定律精准控流', desc: '接入 🎚️ 滑动变阻器，调节电压/电阻使实时电流 I 精准落在 0.15A ~ 0.30A 之间！', check: s => s.closed && !s.short && s.loads.includes('res') && s.I >= 0.15 && s.I <= 0.30 },
+  { id: 4, title: '第 4 关（初中）· 夜间自动路灯', desc: '接入 ☀️ 光敏电阻 + 💡 LED灯，并把光照调至夜晚(<40%)让路灯自动亮起！', check: s => s.closed && !s.short && s.loads.includes('ldr') && s.loads.includes('led') && scLight < 40 },
+  { id: 5, title: '第 5 关（高中）· 数字与门安全锁', desc: '搭建 🧠 与门 (AND) + 2 个闭合开关 + 💡 LED灯，验证双开才通的逻辑电路！', check: s => s.closed && !s.short && s.hasAnd && s.swOn >= 2 && s.loads.includes('led') },
+  { id: 6, title: '第 6 关（高中）· 高功率绿色驱动', desc: '确保不短路的前提下，通过调节电源电压 U 与负载，让实时输出功率 P ≥ 1.50 W！', check: s => s.closed && !s.short && s.P >= 1.5 }
+];
+let scMissionIdx = 0;
+function scStartMission() {
+  const bar = document.getElementById('scMissionBar');
+  const txt = document.getElementById('scMissionTxt');
+  const m = SC_MISSIONS[scMissionIdx % SC_MISSIONS.length];
+  if (bar) bar.style.display = 'flex';
+  if (txt) txt.innerHTML = `🎯 <strong>${m.title}</strong>：${m.desc}`;
+  if (window.ZXCreative) ZXCreative.toast(`🎯 挑战任务已开启：${m.title}`);
+}
+function scVerifyMission() {
+  scSimulate();
+  const m = SC_MISSIONS[scMissionIdx % SC_MISSIONS.length];
+  if (m.check(scLastSim)) {
+    scMissionIdx = (scMissionIdx + 1) % SC_MISSIONS.length;
+    if (window.ZXCreative) {
+      ZXCreative.recordCheckinLog('3D 电子百拼', `闯关验收通过：${m.title}`, 25);
+      ZXCreative.reward('science_snap_mission', 25, `🏆 恭喜通过【${m.title}】！自动解锁下一关！`);
+    }
+    scStartMission();
+  } else {
+    if (window.ZXCreative) { ZXCreative.sfx('err'); ZXCreative.toast('💡 还没满足本关要求哦～ 点一下「🤖 AI电路诊断」看看哪里需要调整！'); }
+    scAiDiagnose();
+  }
+}
+function scAiDiagnose() {
+  scSimulate();
+  const s = scLastSim;
+  let diag = '';
+  if (!s.hasBat) diag = '🤖 AI 电路医生：底板上还缺少「🔋 电源」，先选中电源安放在底板上作为能量心脏！';
+  else if (s.short) diag = '⚠️ AI 安全警报：检测到「短路」！电源正负极之间不能只连导线，请至少放 1 个「💡 LED灯」或「🎚️ 变阻器」分担电流！';
+  else if (s.ldrBlocked) diag = '☀️ AI 提示：现在是白天（光照≥40%），光敏电阻自动断电省电。把右侧光照滑块拖到 30% 以下（夜晚）路灯就亮啦！';
+  else if (s.openSw) diag = '🔘 AI 提示：电路中有开关处于「关(断)」状态！直接点击底板上的开关就能合上通电！';
+  else if (s.hasAnd && s.swOn < 2) diag = '🧠 AI 提示：与门 (AND) 需要至少 2 个闭合开关同时为 1 才会输出高电平点亮小灯！';
+  else if (!s.closed) diag = '🔌 AI 提示：当前还没连成一圈完整的「闭合回路」哦！确保电源上下左右相邻两格出发能沿着元件连成闭环。';
+  else diag = `✅ AI 诊断满分！闭合回路运行极佳：U=${scVolt.toFixed(1)}V，R=${s.R}Ω，电流 I=${s.I.toFixed(2)}A，功率 P=${s.P.toFixed(2)}W！`;
+  document.getElementById('scPrincipleBox').innerHTML = diag;
+  if (window.ZXCreative) { ZXCreative.toast(diag); ZXCreative.speak(diag.replace(/[🤖⚠️☀️🔘🧠🔌✅]/g, '')); }
 }
 function scSaveCreation() {
   if (window.ZXCreative) {
