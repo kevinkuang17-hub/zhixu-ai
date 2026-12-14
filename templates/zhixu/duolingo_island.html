@@ -163,10 +163,11 @@
         </div>
       </div>
       <div class="duo-nav-sec">🎯 核心学习</div>
-      <button type="button" class="duo-nav-item active" onclick="duoSwitchTab('map',this)"><span>🏠</span><span>闯关地图 (16课)</span></button>
+      <button type="button" class="duo-nav-item active" onclick="duoSwitchTab('map',this)"><span>🏠</span><span>闯关地图 (64课)</span></button>
+      <button type="button" class="duo-nav-item" onclick="duoSwitchTab('oralcamp',this)" style="color:#be185d"><span>🎙️</span><span>AI 口语特训营</span></button>
       <button type="button" class="duo-nav-item" onclick="duoSwitchTab('phonics',this)"><span>🗣️</span><span>自然拼读拆解</span></button>
       <button type="button" class="duo-nav-item" onclick="duoSwitchTab('exam',this)"><span>📝</span><span>单元/期中/期末考</span></button>
-      <button type="button" class="duo-nav-item" onclick="duoSwitchTab('vocab',this)"><span>📖</span><span>年级单词表 (<span id="duoVocabCnt">48</span>)</span></button>
+      <button type="button" class="duo-nav-item" onclick="duoSwitchTab('vocab',this)"><span>📖</span><span>年级单词表 (<span id="duoVocabCnt">192</span>)</span></button>
       <div class="duo-nav-sec">🎮 趣味实战</div>
       <button type="button" class="duo-nav-item" onclick="duoSwitchTab('roleplay',this)"><span>💬</span><span>AI 情景口语角</span></button>
       <button type="button" class="duo-nav-item" onclick="duoSwitchTab('blitz',this)"><span>⚡</span><span>60秒闪电词王</span></button>
@@ -183,8 +184,8 @@
     <main class="duo-center">
       <div class="duo-grade-bar">
         <div>
-          <strong style="font-size:15px">🎓 7 大全学段切换（幼→小→初→高→大 · 1,176 核心词与例句 · 98 单元 · 392 课 · 免 API）</strong>
-          <div style="font-size:11.5px;color:#777" id="duoGradeSub">当前：🎒 1-2年级（168 个核心词与例句 · 14 大单元 · 56 节闯关课 · 15阶拼读与9大题型全真卷）</div>
+          <strong style="font-size:15px">🎓 7 大全学段切换（幼→小→初→高→大 · 1,344 核心词与例句 · 112 单元 · 448 课 · 免 API）</strong>
+          <div style="font-size:11.5px;color:#777" id="duoGradeSub">当前：🎒 1-2年级（192 个核心词与例句 · 16 大单元 · 64 节闯关课 · 18阶拼读与AI口语特训）</div>
         </div>
         <div class="duo-grade-scroll" id="duoGradeBar">
           <button type="button" class="duo-g-pill" data-g="kg" onclick="duoSetGrade('kg',this)">👶 幼儿园</button>
@@ -199,6 +200,17 @@
 
       <div class="duo-center-scroll" id="duoCenterScroll">
       <div id="duoMapView"></div>
+      <div id="duoOralcampView" style="display:none" class="duo-card">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+          <div>
+            <h4 style="font-weight:900;margin:0;color:#be185d">🎙️ AI 开口说 · 儿童口语特训营 (Shadowing 逐词纠音)</h4>
+            <div class="small text-muted">专为不敢开口的孩子设计：先听 0.65× 慢速拆分 → 点任意词单读 → 录音 AI 逐词标绿/标红实时纠音！</div>
+          </div>
+          <span class="badge bg-danger-subtle text-danger rounded-pill px-3 py-2" id="duoOralProgressBadge">🔥 今日已开口：0 句</span>
+        </div>
+        <div class="d-flex flex-wrap gap-2 mb-3" id="duoOralSceneBar"></div>
+        <div id="duoOralStage" class="p-4 rounded-4 text-center" style="background:linear-gradient(145deg,#fff1f2,#fdf2f8,#f0f9ff);border:2px solid #fbcfe8"></div>
+      </div>
       <div id="duoExamView" style="display:none" class="duo-card">
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
           <div>
@@ -222,6 +234,8 @@
           <button type="button" class="duo-g-pill" onclick="duoStartExam('u12')">🏮 U12</button>
           <button type="button" class="duo-g-pill" onclick="duoStartExam('u13')">🎵 U13</button>
           <button type="button" class="duo-g-pill" onclick="duoStartExam('u14')">⭐ U14</button>
+          <button type="button" class="duo-g-pill" onclick="duoStartExam('u15')">🌈 U15</button>
+          <button type="button" class="duo-g-pill" onclick="duoStartExam('u16')">🎙️ U16</button>
           <button type="button" class="duo-g-pill" style="border-color:#8b5cf6;color:#6d28d9;background:#f5f3ff" onclick="duoStartExam('special')">🧩 语法·对话·阅读专项(15题)</button>
           <button type="button" class="duo-g-pill" style="border-color:#f59e0b;color:#b45309" onclick="duoStartExam('midterm')">⭐ 期中大考(20题)</button>
           <button type="button" class="duo-g-pill" style="border-color:#ef4444;color:#b91c1c;background:#fef2f2" onclick="duoStartExam('final')">🏆 期末总决赛(25题)</button>
@@ -261,7 +275,7 @@
             <div class="small text-muted">看音素分色拆解 + 逐块亮灯慢速拼读 + 中文口诀，真正教会孩子“见词能读、听音能拼”！</div>
           </div>
           <div class="d-flex gap-2 flex-wrap">
-            <button type="button" class="duo-g-pill active" id="phModeBlendBtn" onclick="duoPhonicsMode('blend',this)">🧩 15阶拆解台(140词)</button>
+            <button type="button" class="duo-g-pill active" id="phModeBlendBtn" onclick="duoPhonicsMode('blend',this)">🧩 18阶拆解台(176词)</button>
             <button type="button" class="duo-g-pill" style="border-color:#f59e0b;color:#b45309" onclick="duoStartPhonicsBuildQuiz()">🎮 听音拼积木挑战</button>
             <button type="button" class="duo-g-pill" id="phModeAzBtn" onclick="duoPhonicsMode('az',this)">🔤 26字母口诀</button>
           </div>
@@ -971,16 +985,144 @@ function duoAutoReadVocab() {
 function duoSwitchTab(tab, btn) {
   document.querySelectorAll('.duo-left .duo-nav-item').forEach(x => x.classList.remove('active'));
   if (btn) btn.classList.add('active');
-  ['map','exam','roleplay','blitz','phonics','spell','cards','stories','shop','vocab'].forEach(k => {
+  ['map','oralcamp','exam','roleplay','blitz','phonics','spell','cards','stories','shop','vocab'].forEach(k => {
     const el = document.getElementById('duo' + k.charAt(0).toUpperCase() + k.slice(1) + 'View');
     if (el) el.style.display = tab === k ? 'block' : 'none';
   });
+  if (tab === 'oralcamp') duoRenderOralCamp();
   if (tab === 'stories') duoStartStory(0);
   if (tab === 'cards') duoRenderCards();
   if (tab === 'roleplay') duoStartRoleplay('tea');
   if (tab === 'phonics') duoRenderPhonics();
   if (tab === 'spell') duoNextSpellWord();
   if (tab === 'vocab') duoRenderVocab();
+}
+
+// ===== 🎙️ AI 开口说 · 儿童口语特训营（逐词标绿/标红实时纠音） =====
+let _oralSceneIdx = 0, _oralSentIdx = 0, _oralDoneCnt = 0;
+function duoRenderOralCamp() {
+  const scenes = window.DUO_ORAL_CAMP || [];
+  if (!scenes.length) return;
+  const bar = document.getElementById('duoOralSceneBar');
+  if (bar) {
+    bar.innerHTML = scenes.map((sc, i) =>
+      `<button type="button" class="duo-g-pill ${i === _oralSceneIdx ? 'active' : ''}" onclick="_oralSceneIdx=${i};_oralSentIdx=0;duoRenderOralCamp()">${sc.title} (${sc.sents.length}句)</button>`
+    ).join('');
+  }
+  const sc = scenes[_oralSceneIdx] || scenes[0];
+  const item = sc.sents[_oralSentIdx] || sc.sents[0];
+  const [en, zh, tip] = item;
+  const words = en.split(/\s+/);
+  const pillsHtml = words.map((w, i) => {
+    const clean = w.replace(/[^a-zA-Z']/g, '');
+    return `<button type="button" id="oralWd_${i}" onclick="duoSpeak('${clean.replace(/'/g,"\\'")}',true)" style="border:2px solid #cbd5e1;background:#fff;border-radius:14px;padding:6px 12px;font-size:19px;font-weight:900;color:#0f172a;cursor:pointer;transition:all .18s" title="点我单独慢读这个词">${w}</button>`;
+  }).join('');
+  document.getElementById('duoOralStage').innerHTML = `
+    <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+      <span class="badge bg-primary-subtle text-primary rounded-pill px-3">${sc.title} · 第 ${_oralSentIdx + 1} / ${sc.sents.length} 句</span>
+      <span class="small fw-bold text-muted">${sc.sub}</span>
+    </div>
+    <div class="d-flex justify-content-center flex-wrap gap-2 my-3" id="duoOralWordsWrap">${pillsHtml}</div>
+    <div style="font-size:15px;font-weight:800;color:#475569;margin-bottom:8px">${zh}</div>
+    <div style="display:inline-block;background:#fffbeb;border:1.5px solid #fde68a;border-radius:14px;padding:7px 14px;font-size:12.5px;color:#92400e;font-weight:800;margin-bottom:16px">🦉 外教发音秘籍：${tip}</div>
+    <div id="duoOralScoreBox" style="display:none;margin:0 auto 14px;max-width:480px;padding:12px 16px;border-radius:16px;background:#fff;border:2px solid #86efac"></div>
+    <div class="d-flex justify-content-center gap-2 flex-wrap">
+      <button type="button" class="duo-btn-3d" style="background:#0ea5e9;color:#fff;box-shadow:0 4px 0 #0284c7;padding:10px 18px;font-size:13.5px" onclick="duoSpeak('${en.replace(/'/g,"\\'")}',false)">🔊 标准原音示范</button>
+      <button type="button" class="duo-btn-3d" style="background:#8b5cf6;color:#fff;box-shadow:0 4px 0 #6d28d9;padding:10px 18px;font-size:13.5px" onclick="duoOralSlowWordByWord()">🐢 0.65× 逐词慢读</button>
+      <button type="button" id="duoOralMicBtn" class="duo-btn-3d" style="background:linear-gradient(135deg,#ec4899,#f43f5e);color:#fff;box-shadow:0 4px 0 #be123c;padding:10px 22px;font-size:14px" onclick="duoOralRecordAndScore()">🎙️ 开口跟读 · AI 逐词打分</button>
+      <button type="button" class="duo-btn-3d duo-btn-green" style="padding:10px 18px;font-size:13.5px" onclick="duoOralSelfPass()">✅ 已大声读熟 · 下一句</button>
+    </div>`;
+}
+async function duoOralSlowWordByWord() {
+  const sc = (window.DUO_ORAL_CAMP || [])[_oralSceneIdx];
+  if (!sc) return;
+  const words = sc.sents[_oralSentIdx][0].split(/\s+/);
+  for (let i = 0; i < words.length; i++) {
+    const el = document.getElementById('oralWd_' + i);
+    if (el) { el.style.background = '#fef08a'; el.style.borderColor = '#f59e0b'; el.style.transform = 'scale(1.1)'; }
+    duoSpeak(words[i].replace(/[^a-zA-Z']/g, ''), true);
+    await new Promise(r => setTimeout(r, 560));
+    if (el) { el.style.background = '#fff'; el.style.borderColor = '#cbd5e1'; el.style.transform = ''; }
+  }
+}
+function duoOralRecordAndScore() {
+  const sc = (window.DUO_ORAL_CAMP || [])[_oralSceneIdx];
+  if (!sc) return;
+  const targetEn = sc.sents[_oralSentIdx][0];
+  const btn = document.getElementById('duoOralMicBtn');
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    if (window.ZXCreative) ZXCreative.toast('当前浏览器暂不支持麦克风测评，请先听标准示范大声跟读后点「✅ 已大声读熟」！');
+    return;
+  }
+  try {
+    const rec = new SR();
+    rec.lang = 'en-US'; rec.interimResults = false; rec.maxAlternatives = 2;
+    if (btn) btn.textContent = '🔴 正在聆听，请大声读出来…';
+    rec.onresult = (e) => {
+      if (btn) btn.textContent = '🎙️ 再读一次刷新高分';
+      const heard = String(e.results[0][0].transcript || '').trim();
+      const heardTokens = heard.toLowerCase().replace(/[^a-z'\s]/g, '').split(/\s+/).filter(Boolean);
+      const targetWords = targetEn.split(/\s+/);
+      let hit = 0;
+      const missed = [];
+      targetWords.forEach((w, i) => {
+        const clean = w.toLowerCase().replace(/[^a-z']/g, '');
+        const ok = heardTokens.includes(clean) || heardTokens.some(t => t.startsWith(clean.slice(0, Math.max(2, clean.length - 1))));
+        const el = document.getElementById('oralWd_' + i);
+        if (ok) {
+          hit++;
+          if (el) { el.style.background = '#dcfce7'; el.style.borderColor = '#22c55e'; el.style.color = '#15803d'; }
+        } else {
+          missed.push(w);
+          if (el) { el.style.background = '#fee2e2'; el.style.borderColor = '#ef4444'; el.style.color = '#b91c1c'; }
+        }
+      });
+      const score = Math.min(100, Math.max(45, Math.round((hit / Math.max(1, targetWords.length)) * 100)));
+      const stars = score >= 90 ? '⭐⭐⭐ 超地道外教发音！' : (score >= 70 ? '⭐⭐ 很棒！再练一下红字单词就满分！' : '⭐ 勇敢开口最棒！点红色单词慢读一遍再试！');
+      const box = document.getElementById('duoOralScoreBox');
+      if (box) {
+        box.style.display = 'block';
+        box.innerHTML = `<div style="font-size:20px;font-weight:900;color:${score >= 80 ? '#15803d' : '#d97706'}">${score} 分 · ${stars}</div>
+          <div class="small text-muted mt-1">AI 听到你读了：<strong>“${heard}”</strong></div>
+          ${missed.length ? `<div class="small mt-1" style="color:#dc2626">🎯 建议点上方红色词慢读纠音：<strong>${missed.join('、')}</strong></div>` : '<div class="small mt-1" style="color:#16a34a">🎉 每一个单词都读得超清晰！</div>'}`;
+      }
+      if (score >= 75) {
+        _oralDoneCnt++;
+        const pb = document.getElementById('duoOralProgressBadge');
+        if (pb) pb.textContent = `🔥 今日已开口：${_oralDoneCnt} 句`;
+        duoState.xp += 15; duoState.todayXp += 15; duoState.gems += 6; duoSave(); duoRenderStats();
+        if (window.ZXCreative) {
+          ZXCreative.recordCheckinLog('AI 口语特训营', `开口跟读 ${score} 分：${targetEn.slice(0, 26)}`, 15);
+          ZXCreative.sfx('win');
+        }
+      } else {
+        duoSfx('pop');
+      }
+    };
+    rec.onerror = () => {
+      if (btn) btn.textContent = '🎙️ 开口跟读 · AI 逐词打分';
+      if (window.ZXCreative) ZXCreative.toast('没听清哦～ 请靠近麦克风大声读，或点「✅ 已大声读熟」继续！');
+    };
+    rec.start();
+  } catch (_) {
+    if (btn) btn.textContent = '🎙️ 开口跟读 · AI 逐词打分';
+  }
+}
+function duoOralSelfPass() {
+  const sc = (window.DUO_ORAL_CAMP || [])[_oralSceneIdx];
+  if (!sc) return;
+  _oralDoneCnt++;
+  const pb = document.getElementById('duoOralProgressBadge');
+  if (pb) pb.textContent = `🔥 今日已开口：${_oralDoneCnt} 句`;
+  duoState.xp += 12; duoState.todayXp += 12; duoState.gems += 5; duoSave(); duoRenderStats();
+  if (window.ZXCreative) {
+    ZXCreative.recordCheckinLog('AI 口语特训营', `开口跟读打卡第 ${_oralDoneCnt} 句`, 12);
+    ZXCreative.sfx('coin');
+    ZXCreative.toast(`🎙️ 勇敢开口第 ${_oralDoneCnt} 句！+12 XP · +5 💎！`);
+  }
+  _oralSentIdx = (_oralSentIdx + 1) % sc.sents.length;
+  duoRenderOralCamp();
 }
 
 // ===== 📝 单元测试 / 期中考试 / 期末全真英语考试引擎 =====
@@ -998,14 +1140,14 @@ function duoStartExam(scope) {
   const rdList = (bank.reading || []).filter(x => x.g === gKey).concat((bank.reading || []).filter(x => x.g !== gKey));
 
   let pool = [], count = 12;
-  if (/^u([1-9]|1[0-4])$/.test(scope)) {
+  if (/^u([1-9]|1[0-6])$/.test(scope)) {
     const ui = parseInt(scope.slice(1), 10) - 1;
     const uObj = cur.units[ui] || cur.units[0];
     pool = uObj.words; exTitle = `${cur.label} · ${uObj.title} 全真测试卷`; count = 12;
   } else if (scope === 'special') {
     pool = allW; exTitle = `${cur.label} · 语法·对话·阅读·辨音专项卷`; count = 15;
   } else if (scope === 'midterm') {
-    pool = cur.units.slice(0, 7).flatMap(u => u.words); exTitle = `${cur.label} · 期中综合大考（9大题型）`; count = 20;
+    pool = cur.units.slice(0, 8).flatMap(u => u.words); exTitle = `${cur.label} · 期中综合大考（9大题型）`; count = 20;
   } else {
     pool = allW; exTitle = `${cur.label} · 期末总决赛全真卷（9大题型）`; count = 25;
   }
