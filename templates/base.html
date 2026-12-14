@@ -506,6 +506,8 @@ function lqTheme(k) {
 <style>
 #zxTopLoader{position:fixed;top:0;left:0;height:2.5px;width:0;z-index:2000;background:linear-gradient(90deg,#2563eb,#06b6d4,#8b5cf6);transition:width .25s ease,opacity .2s ease;opacity:0;pointer-events:none}
 #zxTopLoader.on{opacity:1}
+.topbar{z-index:1060!important}
+.topbar .dropdown-menu{z-index:1080!important}
 /* 自动贴边隐藏悬浮工具坞：4秒无操作自动半隐藏贴边，鼠标移入或点击展开，支持独立隐藏快捷直达；创意页自动去重知序小豆 */
 #zxFloatDock{position:fixed;right:14px;bottom:18px;z-index:1045;display:flex;flex-direction:column;align-items:flex-end;gap:8px;transition:transform .32s cubic-bezier(.22,1,.36,1),opacity .28s ease}
 #zxFloatDock.zx-dock-hidden{transform:translateX(calc(100% - 26px));opacity:.52}

@@ -584,7 +584,7 @@ window.ZXCreative = (function () {
       // 统一封装为「永久吸顶固定头部区」：包含 8 大模块栏 + 本模块主导航条（截图红框全部固定不随页面滚动）
       var stickyWrap = document.createElement('div');
       stickyWrap.id = 'zxStickyHeaderWrap';
-      stickyWrap.style.cssText = 'position:sticky;top:52px;z-index:1030;padding:4px 0 6px;margin-bottom:10px;background:rgba(255,248,252,.92);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-radius:0 0 22px 22px';
+      stickyWrap.style.cssText = 'position:sticky;top:52px;z-index:30;padding:4px 0 6px;margin-bottom:10px;background:rgba(255,248,252,.92);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-radius:0 0 22px 22px';
       stickyWrap.appendChild(bar);
       var modNav = host.querySelector(':scope > .qb-header, :scope > .bb-nav, :scope > .pb-nav, :scope > .gk-nav, :scope > .sl-nav, :scope > .sb-nav, :scope > .dt-nav');
       if (modNav) {
