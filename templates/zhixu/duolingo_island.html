@@ -960,6 +960,7 @@ function duoRenderVocab() {
         <span style="font-size:24px;cursor:pointer" onclick="duoSpeak('${w[0]}. ${w[3]}')">${w[2]}</span>
         <div class="d-flex gap-1">
           <button type="button" class="btn btn-xs btn-outline-info rounded-pill px-2 py-0 fw-bold" style="font-size:10.5px" onclick="duoJumpPhonicsBlend('${w[0]}','${w[1]}','${w[2]}')">🗣️拼读</button>
+          <button type="button" class="btn btn-xs btn-outline-danger rounded-pill px-2 py-0 fw-bold" style="font-size:10.5px" onclick="duoJumpOralPractice('${String(w[3]).replace(/'/g,"\\'")}','${w[1]}（${w[0]}）')">🎙️跟读</button>
           <button type="button" class="btn btn-xs ${ok ? 'btn-success' : 'btn-outline-secondary'} rounded-pill px-2 py-0 fw-bold" style="font-size:10.5px" onclick="duoToggleMastered('${w[0]}')">${ok ? '✓ 已掌握' : '记住了'}</button>
         </div>
       </div>
@@ -1066,6 +1067,16 @@ function duoSwitchTab(tab, btn) {
 }
 
 // ===== 🎙️ AI 开口说 · 儿童口语特训营（逐词标绿/标红实时纠音） =====
+function duoJumpOralPractice(sent, zh) {
+  const navBtn = Array.from(document.querySelectorAll('.duo-left .duo-nav-item')).find(x => x.textContent.includes('口语特训'));
+  duoSwitchTab('oralcamp', navBtn);
+  const scenes = window.DUO_ORAL_CAMP || [];
+  if (scenes.length) {
+    scenes[0].sents.unshift([sent, zh || '词汇例句跟读特训', '点任意单词可 0.65× 慢速听读，再点红色麦克风实时打分！']);
+    _oralSceneIdx = 0; _oralSentIdx = 0;
+    duoRenderOralCamp();
+  }
+}
 let _oralSceneIdx = 0, _oralSentIdx = 0, _oralDoneCnt = 0;
 function duoRenderOralCamp() {
   const scenes = window.DUO_ORAL_CAMP || [];
@@ -2000,10 +2011,15 @@ function duoRenderQuestion() {
         <div class="duo-match-col">${right.map(x => `<button type="button" class="duo-match-btn" data-side="R" data-k="${x.key}" onclick="duoTapMatch(this)">🔊 ${x.txt}</button>`).join('')}</div>
       </div>`;
   } else if (q.type === 'speak') {
-    body.innerHTML = `<div class="duo-q-type">🎙️ AI 口语跟读打分</div><h2 class="duo-q-title">${q.prompt}</h2>
+    const spWords = String(q.text || '').split(/\s+/).map(w => {
+      const c = w.replace(/[^a-zA-Z']/g, '');
+      return `<button type="button" onclick="duoSpeak('${c.replace(/'/g,"\\'")}',true)" style="border:1.5px solid #cbd5e1;background:#fff;border-radius:10px;padding:3px 9px;font-size:16px;font-weight:900;color:#0f172a;cursor:pointer" title="点我单独慢读">${w}</button>`;
+    }).join(' ');
+    body.innerHTML = `<div class="duo-q-type">🎙️ AI 口语跟读打分（点任意词可慢速单读）</div><h2 class="duo-q-title">${q.prompt}</h2>
       <div class="duo-owl-prompt"><div style="font-size:64px">🦉</div><div class="duo-speech">
-        <button type="button" class="duo-spk-btn" onclick="duoSpeak('${q.text}',false)">🔊</button>
-        <div><div>${q.text}</div><div style="font-size:13px;color:#777;margin-top:2px">${q.zh}</div></div>
+        <button type="button" class="duo-spk-btn" onclick="duoSpeak('${q.text.replace(/'/g,"\\'")}',false)" title="标准原音">🔊</button>
+        <button type="button" class="duo-spk-btn" style="background:#8b5cf6;box-shadow:0 3px 0 #6d28d9;font-size:16px" onclick="duoSpeak('${q.text.replace(/'/g,"\\'")}',true)" title="0.65×慢速示范">🐢</button>
+        <div><div class="d-flex flex-wrap gap-1">${spWords}</div><div style="font-size:13px;color:#777;margin-top:4px">${q.zh}</div></div>
       </div></div>
       <div class="text-center mt-3">
         <button type="button" id="duoMicBtn" class="duo-btn-3d" style="background:var(--duo-blue);color:#fff;box-shadow:0 4px 0 var(--duo-blue-d);padding:16px 36px" onclick="duoStartSpeak('${q.text.replace(/'/g,"\\'")}')">🎙️ 点击大声跟读</button>
