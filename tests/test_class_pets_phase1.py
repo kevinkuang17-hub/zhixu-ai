@@ -36,10 +36,9 @@ class ClassPetsPhase1Tests(unittest.TestCase):
             self.assertIn(token, html)
 
     def test_backend_supports_26_art_species_and_phase1_actions(self):
-        source = (ROOT / "lq_app.py").read_text(encoding="utf-8")
+        source = (ROOT / "routes" / "class_pets_routes.py").read_text(encoding="utf-8")
         start = source.index("def zhixu_class_pets():")
-        end = source.index("def zhixu_downloads():", start)
-        block = source[start:end]
+        block = source[start:]
         for token in (
             "if current_user.role == 'student':",
             "abort(403)",
@@ -68,10 +67,9 @@ class ClassPetsPhase1Tests(unittest.TestCase):
         ):
             self.assertIn(cls_name, models_src)
 
-        app_src = (ROOT / "lq_app.py").read_text(encoding="utf-8")
+        app_src = (ROOT / "routes" / "class_pets_routes.py").read_text(encoding="utf-8")
         start = app_src.index("def zhixu_class_pets():")
-        end = app_src.index("def zhixu_downloads():", start)
-        block = app_src[start:end]
+        block = app_src[start:]
         for token in (
             "if act == 'group_save':",
             "if act == 'group_delete':",
@@ -112,10 +110,9 @@ class ClassPetsPhase1Tests(unittest.TestCase):
         models_src = (ROOT / "lq_models.py").read_text(encoding="utf-8")
         self.assertIn("class ZhixuClassBoardConfig(db.Model):", models_src)
 
-        app_src = (ROOT / "lq_app.py").read_text(encoding="utf-8")
+        app_src = (ROOT / "routes" / "class_pets_routes.py").read_text(encoding="utf-8")
         start = app_src.index("def zhixu_class_pets():")
-        end = app_src.index("def zhixu_downloads():", start)
-        block = app_src[start:end]
+        block = app_src[start:]
         for token in (
             "if act == 'board_save':",
             "if act == 'class_all_points':",
@@ -153,10 +150,9 @@ class ClassPetsPhase1Tests(unittest.TestCase):
         self.assertIn("class ZhixuClassPoll(db.Model):", models_src)
         self.assertIn("class ZhixuClassCycleReward(db.Model):", models_src)
 
-        app_src = (ROOT / "lq_app.py").read_text(encoding="utf-8")
+        app_src = (ROOT / "routes" / "class_pets_routes.py").read_text(encoding="utf-8")
         start = app_src.index("def zhixu_class_pets():")
-        end = app_src.index("def zhixu_downloads():", start)
-        block = app_src[start:end]
+        block = app_src[start:]
         for token in (
             "if act == 'poll_create':",
             "if act == 'poll_vote':",
@@ -184,10 +180,9 @@ class ClassPetsPhase1Tests(unittest.TestCase):
         models_src = (ROOT / "lq_models.py").read_text(encoding="utf-8")
         self.assertIn("class ZhixuCustomPet(db.Model):", models_src)
 
-        app_src = (ROOT / "lq_app.py").read_text(encoding="utf-8")
+        app_src = (ROOT / "routes" / "class_pets_routes.py").read_text(encoding="utf-8")
         start = app_src.index("def zhixu_class_pets():")
-        end = app_src.index("def zhixu_downloads():", start)
-        block = app_src[start:end]
+        block = app_src[start:]
         for token in (
             "if act == 'ai_pet_generate':",
             "if act == 'ai_pet_status':",

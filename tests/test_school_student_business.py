@@ -486,7 +486,7 @@ class SchoolStudentBusinessTests(unittest.TestCase):
         self.assertIn("session['zhixu_student_auth_stamp']", change)
 
     def test_student_role_cannot_open_teacher_pet_management(self):
-        source = (ROOT / "lq_app.py").read_text(encoding="utf-8")
+        source = (ROOT / "routes" / "class_pets_routes.py").read_text(encoding="utf-8")
         start = source.index("def zhixu_class_pets():")
         rendered = source[start:start + 500]
         self.assertIn("if current_user.role == 'student':", rendered)
