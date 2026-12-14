@@ -121,32 +121,17 @@ function launchUpdateProtectionShield(targetVer, installerPath, wasLocked) {
     ];
     const psFile = path.join(os.tmpdir(), 'zhixu_upd_shield.ps1');
     fs.writeFileSync(psFile, '\uFEFF' + psLines.join('\r\n'), 'utf8');
-    const shield = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-STA', '-File', psFile], {
+    // 使用 Windows GUI 子系统 wscript.exe（窗口模式 0）彻底杜绝任何黑框 CMD 窗口闪烁！
+    const vbsLines = [
+      'Set sh = CreateObject("WScript.Shell")',
+      `sh.Run "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File """ & "${psFile.replace(/"/g, '""')}" & """", 0, False`
+    ];
+    const vbsFile = path.join(os.tmpdir(), 'zhixu_upd_launch.vbs');
+    fs.writeFileSync(vbsFile, vbsLines.join('\r\n'), 'utf8');
+    const shield = spawn('wscript.exe', ['//Nologo', vbsFile], {
       detached: true, stdio: 'ignore', windowsHide: true
     });
     shield.unref();
-
-    // 零依赖纯 CMD 兜底升级器：即使本机杀软或组策略拦截 PowerShell，12 秒后若未见安装进程仍自动完成静默安装与重启！
-    if (installerPath && fs.existsSync(installerPath)) {
-      const exeName = path.basename(process.execPath);
-      const instDir = path.dirname(process.execPath);
-      const cmdLines = [
-        '@echo off',
-        'chcp 65001 >nul',
-        'ping 127.0.0.1 -n 14 >nul',
-        `tasklist /FI "IMAGENAME eq ZhixuAI-AutoUpdate*" 2>nul | find /I "ZhixuAI" >nul && exit /b 0`,
-        `tasklist /FI "IMAGENAME eq ${exeName}" 2>nul | find /I "${exeName}" >nul && exit /b 0`,
-        `taskkill /F /IM "${exeName}" >nul 2>&1`,
-        `start /wait "" "${installerPath}" /S /D=${instDir}`,
-        `ping 127.0.0.1 -n 3 >nul`,
-        `if exist "${process.execPath}" start "" "${process.execPath}" ${launchArg}`,
-        'exit /b 0'
-      ];
-      const cmdFile = path.join(os.tmpdir(), 'zhixu_upd_backup.cmd');
-      fs.writeFileSync(cmdFile, cmdLines.join('\r\n'), 'utf8');
-      const backup = spawn('cmd.exe', ['/c', cmdFile], { detached: true, stdio: 'ignore', windowsHide: true });
-      backup.unref();
-    }
   } catch (_) {}
 }
 
