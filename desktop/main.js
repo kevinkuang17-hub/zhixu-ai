@@ -864,6 +864,8 @@ function createMainWindow(url, locale = 'zh', theme = 'blue') {
   try { Menu.setApplicationMenu(null); } catch (_) {}
   try { win.removeMenu(); } catch (_) {}
   win.setMenuBarVisibility(false);
+  // 启动后自动最大化，防止窗口缩在桌面中间露出桌面图标与其它软件
+  try { win.maximize(); } catch (_) {}
   win.webContents.on('did-finish-load', () => {
     const isBound = Boolean((readConfig().lockQuiz || {}).deviceKey);
     win.webContents.executeJavaScript(`window.__zxPcBound=${isBound ? 'true' : 'false'};`).catch(() => {});
@@ -1321,6 +1323,29 @@ function postUpdateRestorePath() {
   return path.join(app.getPath('userData'), 'post_update_restore.json');
 }
 
+let updateShieldWin = null;
+function showImmediateUpdateShieldWin(targetVer) {
+  try {
+    if (updateShieldWin && !updateShieldWin.isDestroyed()) return;
+    setWindowsTaskbarHidden(true);
+    updateShieldWin = new BrowserWindow({
+      fullscreen: true, kiosk: true, alwaysOnTop: true, frame: false,
+      closable: false, minimizable: false, maximizable: false, skipTaskbar: true,
+      backgroundColor: '#0f172a',
+      webPreferences: { contextIsolation: true, nodeIntegration: false }
+    });
+    updateShieldWin.setAlwaysOnTop(true, 'screen-saver');
+    const verTxt = targetVer ? ('V' + String(targetVer).replace(/[^0-9a-zA-Z._-]/g, '')) : '';
+    const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>
+      html,body{margin:0;height:100%;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 30% 20%,#1e3a8a,#0f172a 70%);color:#fff;font-family:"Microsoft YaHei",sans-serif;user-select:none;text-align:center}
+      .card{max-width:560px;padding:42px 48px;border-radius:30px;background:rgba(15,23,42,.72);border:2px solid rgba(56,189,248,.45);box-shadow:0 28px 70px rgba(0,0,0,.5)}
+      .spin{width:54px;height:54px;border:5px solid rgba(56,189,248,.25);border-top-color:#38bdf8;border-radius:50%;margin:0 auto 20px;animation:sp 1s linear infinite}
+      @keyframes sp{to{transform:rotate(360deg)}}
+    </style></head><body><div class="card"><div class="spin"></div><h2 style="margin:0 0 12px;font-size:26px">🛡 知序 AI 正在安全升级 ${verTxt}</h2><p style="margin:0;font-size:15px;color:#cbd5e1;line-height:1.8">全屏更新保护屏已开启，升级期间禁止操作桌面与其它程序<br>安装完成后将自动重启软件并恢复原状态，请稍候…</p></div></body></html>`;
+    updateShieldWin.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
+  } catch (_) {}
+}
+
 function launchUpdateProtectionShield(targetVer, installerPath, wasLocked) {
   if (process.platform !== 'win32') return;
   try {
@@ -1328,55 +1353,87 @@ function launchUpdateProtectionShield(targetVer, installerPath, wasLocked) {
     const instEsc = String(installerPath || '').replace(/'/g, "''");
     const verEsc = String(targetVer || '').replace(/[^0-9a-zA-Z._-]/g, '');
     const launchArg = wasLocked ? '--reenter-lock' : '';
-    const oldPid = process.pid;
-    const ps = [
-      'Add-Type -AssemblyName System.Windows.Forms,System.Drawing;',
-      'Add-Type -TypeDefinition \'using System; using System.Runtime.InteropServices; public class ZxUpdSh { [DllImport("user32.dll")] public static extern IntPtr FindWindow(string c, string n); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd); [DllImport("user32.dll")] public static extern bool EnableWindow(IntPtr h, bool en); }\';',
-      `$oldPid=${oldPid}; $exe='${exePath}'; $inst='${instEsc}'; $ver='${verEsc}'; $larg='${launchArg}';`,
-      '$f = New-Object System.Windows.Forms.Form;',
-      '$f.FormBorderStyle = "None"; $f.WindowState = "Maximized"; $f.TopMost = $true; $f.ShowInTaskbar = $false; $f.ControlBox = $false;',
-      '$f.BackColor = [System.Drawing.Color]::FromArgb(15, 23, 42);',
-      '$f.Add_FormClosing({ param($s,$e) if (-not $script:allowClose) { $e.Cancel = $true } });',
-      '$lbl = New-Object System.Windows.Forms.Label;',
-      '$lbl.Dock = "Fill"; $lbl.TextAlign = "MiddleCenter"; $lbl.ForeColor = [System.Drawing.Color]::White;',
-      '$lbl.Font = New-Object System.Drawing.Font("Microsoft YaHei", 22, [System.Drawing.FontStyle]::Bold);',
-      '$lbl.Text = "知序 AI 正在安全升级中 " + $(if($ver){"V"+$ver}else{""}) + "`r`n`r`n系统更新保护屏守护中，禁止操作其他程序`r`n升级完成后将自动拉起程序并恢复原状态，请稍候…";',
-      '$f.Controls.Add($lbl);',
-      '$script:allowClose = $false; $script:instStarted = $false; $script:startTs = Get-Date; $script:lastLaunchTs = 0; $script:instExitTs = 0;',
-      '$tm = New-Object System.Windows.Forms.Timer; $tm.Interval = 500;',
+    const restoreTaskbarAfter = wasLocked ? '$false' : '$true';
+    const psLines = [
+      'Add-Type -AssemblyName System.Windows.Forms,System.Drawing',
+      'Add-Type -TypeDefinition @"',
+      'using System;',
+      'using System.Runtime.InteropServices;',
+      'public class ZxUpdSh {',
+      '  [DllImport("user32.dll")] public static extern IntPtr FindWindow(string c, string n);',
+      '  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);',
+      '  [DllImport("user32.dll")] public static extern bool EnableWindow(IntPtr h, bool en);',
+      '}',
+      '"@',
+      `$exe = '${exePath}'`,
+      `$inst = '${instEsc}'`,
+      `$ver = '${verEsc}'`,
+      `$larg = '${launchArg}'`,
+      `$restoreTb = ${restoreTaskbarAfter}`,
+      '$f = New-Object System.Windows.Forms.Form',
+      '$f.FormBorderStyle = "None"; $f.WindowState = "Maximized"; $f.TopMost = $true; $f.ShowInTaskbar = $false; $f.ControlBox = $false',
+      '$f.BackColor = [System.Drawing.Color]::FromArgb(15, 23, 42)',
+      '$f.Add_FormClosing({ param($s,$e) if (-not $script:allowClose) { $e.Cancel = $true } })',
+      '$lbl = New-Object System.Windows.Forms.Label',
+      '$lbl.Dock = "Fill"; $lbl.TextAlign = "MiddleCenter"; $lbl.ForeColor = [System.Drawing.Color]::White',
+      '$lbl.Font = New-Object System.Drawing.Font("Microsoft YaHei", 22, [System.Drawing.FontStyle]::Bold)',
+      '$lbl.Text = "知序 AI 正在安全升级中 " + $(if($ver){"V"+$ver}else{""}) + "`r`n`r`n🛡 全屏更新保护屏守护中 · 禁止操作桌面与其它程序`r`n升级完成后将自动重启程序并恢复原状态，请稍候…"',
+      '$f.Controls.Add($lbl)',
+      '$script:allowClose = $false; $script:phase = 0; $script:startTs = Get-Date; $script:lastLaunchTs = 0; $script:newAliveSince = 0; $script:instProc = $null',
+      '$tm = New-Object System.Windows.Forms.Timer; $tm.Interval = 500',
       '$tm.Add_Tick({',
-      '  $f.TopMost = $true; $f.Activate();',
-      '  Stop-Process -Name Taskmgr -Force -ErrorAction SilentlyContinue;',
-      '  $h1=[ZxUpdSh]::FindWindow("Shell_TrayWnd",$null); if($h1 -ne [IntPtr]::Zero){[ZxUpdSh]::EnableWindow($h1,$false)|Out-Null;[ZxUpdSh]::ShowWindow($h1,0)|Out-Null};',
-      '  $elapsed = ((Get-Date) - $script:startTs).TotalSeconds;',
-      '  if ($inst -and (-not $script:instStarted) -and (Test-Path $inst)) {',
-      '    $oldAlive = Get-Process -Id $oldPid -ErrorAction SilentlyContinue;',
-      '    if (-not $oldAlive -or $elapsed -gt 2) {',
-      '      $script:instStarted = $true;',
-      '      $p = Start-Process -FilePath $inst -ArgumentList "/S" -PassThru;',
-      '      $script:instProc = $p;',
+      '  $f.TopMost = $true; $f.Activate()',
+      '  Stop-Process -Name Taskmgr -Force -ErrorAction SilentlyContinue',
+      '  $h1 = [ZxUpdSh]::FindWindow("Shell_TrayWnd", $null)',
+      '  if ($h1 -ne [IntPtr]::Zero) { [ZxUpdSh]::EnableWindow($h1, $false) | Out-Null; [ZxUpdSh]::ShowWindow($h1, 0) | Out-Null }',
+      '  $elapsed = ((Get-Date) - $script:startTs).TotalSeconds',
+      '  $appProcs = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -like "*知序*" -or $_.ProcessName -like "zhixu-ai*" })',
+      '  # 阶段 0：等待旧版主程序完全退出',
+      '  if ($script:phase -eq 0) {',
+      '    if ($appProcs.Count -eq 0 -or $elapsed -ge 6) {',
+      '      if ($inst -and (Test-Path $inst)) {',
+      '        $script:instProc = Start-Process -FilePath $inst -ArgumentList "/S" -PassThru',
+      '      }',
+      '      $script:phase = 1; $script:p1Ts = $elapsed',
       '    }',
+      '    return',
       '  }',
-      '  if ($script:instProc -and $script:instProc.HasExited -and $script:instExitTs -eq 0) { $script:instExitTs = $elapsed }',
-      '  $newApp = Get-Process | Where-Object { ($_.Path -eq $exe -or $_.ProcessName -like "*知序*") -and $_.Id -ne $oldPid } | Select-Object -First 1;',
-      '  $readyToLaunch = ($script:instExitTs -gt 0 -and ($elapsed - $script:instExitTs) -ge 1.5) -or ((-not $inst) -and $elapsed -ge 12);',
-      '  if ($readyToLaunch -and (-not $newApp) -and (($elapsed - $script:lastLaunchTs) -ge 2.5)) {',
-      '    $script:lastLaunchTs = $elapsed;',
-      '    $cands = @($exe, (Join-Path $env:LOCALAPPDATA "Programs\\zhixu-ai-desktop\\知序 AI 电脑学习助手.exe"), "C:\\Program Files\\知序 AI 电脑学习助手\\知序 AI 电脑学习助手.exe");',
+      '  # 阶段 1：等待静默安装包执行完毕',
+      '  if ($script:phase -eq 1) {',
+      '    $nsisRunning = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -like "*ZhixuAI-Setup*" -or $_.ProcessName -like "*un_*" -or $_.ProcessName -like "*Setup*" })',
+      '    $instDone = ($script:instProc -ne $null -and $script:instProc.HasExited) -or ($script:instProc -eq $null -and $nsisRunning.Count -eq 0 -and ($elapsed - $script:p1Ts) -ge 8)',
+      '    if ($instDone -or ($elapsed - $script:p1Ts) -ge 45) {',
+      '      $script:phase = 2; $script:p2Ts = $elapsed',
+      '    }',
+      '    return',
+      '  }',
+      '  # 阶段 2：强制自动重启新版程序并确认存活后再关闭保护屏',
+      '  if ($appProcs.Count -eq 0 -and (($elapsed - $script:lastLaunchTs) -ge 2.5)) {',
+      '    $script:lastLaunchTs = $elapsed',
+      '    $cands = @($exe, (Join-Path $env:LOCALAPPDATA "Programs\\zhixu-ai-desktop\\知序 AI 电脑学习助手.exe"), "C:\\Program Files\\知序 AI 电脑学习助手\\知序 AI 电脑学习助手.exe")',
       '    foreach ($c in $cands) {',
       '      if ($c -and (Test-Path $c)) {',
       '        if ($larg) { Start-Process -FilePath $c -ArgumentList $larg } else { Start-Process -FilePath $c }',
-      '        break;',
+      '        break',
       '      }',
       '    }',
+      '  } elseif ($appProcs.Count -gt 0) {',
+      '    if ($script:newAliveSince -eq 0) { $script:newAliveSince = $elapsed }',
+      '    if (($elapsed - $script:newAliveSince) -ge 2.5) {',
+      '      if ($restoreTb -and $h1 -ne [IntPtr]::Zero) { [ZxUpdSh]::EnableWindow($h1, $true) | Out-Null; [ZxUpdSh]::ShowWindow($h1, 5) | Out-Null }',
+      '      $script:allowClose = $true; $tm.Stop(); $f.Close()',
+      '    }',
       '  }',
-      '  if (($newApp -and $elapsed -gt 4) -or $elapsed -gt 85) {',
-      '    $script:allowClose = $true; $tm.Stop(); $f.Close();',
+      '  if ($elapsed -ge 95) {',
+      '    if ($restoreTb -and $h1 -ne [IntPtr]::Zero) { [ZxUpdSh]::EnableWindow($h1, $true) | Out-Null; [ZxUpdSh]::ShowWindow($h1, 5) | Out-Null }',
+      '    $script:allowClose = $true; $tm.Stop(); $f.Close()',
       '  }',
-      '});',
-      '$tm.Start(); [System.Windows.Forms.Application]::Run($f);'
-    ].join('\n');
-    const shield = spawn('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-STA', '-Command', ps], {
+      '})',
+      '$tm.Start(); [System.Windows.Forms.Application]::Run($f)'
+    ];
+    const psFile = path.join(os.tmpdir(), 'zhixu_upd_shield.ps1');
+    fs.writeFileSync(psFile, '\uFEFF' + psLines.join('\r\n'), 'utf8');
+    const shield = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-STA', '-File', psFile], {
       detached: true, stdio: 'ignore', windowsHide: true
     });
     shield.unref();
@@ -1394,41 +1451,42 @@ function executePendingUpdateInstall() {
   appIsQuitting = true;
   const targetVer = (inPageUpdState && inPageUpdState.ver) || '';
   const hasDirect = Boolean(directInstallerPath && fs.existsSync(directInstallerPath));
-  // 退出旧版程序前先拉起独立系统级全屏「更新保护屏」，全程隐藏任务栏禁止孩子玩电脑，更新完自动重拉程序并恢复原锁屏状态！
+  // 0 毫秒立即弹出 Electron 全屏更新保护屏 + 拉起独立 .ps1 系统级更新保护屏，确保更新全程无空窗、100% 自动重启！
+  showImmediateUpdateShieldWin(targetVer);
   launchUpdateProtectionShield(targetVer, hasDirect ? directInstallerPath : '', wasLockedBeforeUpdate);
-  // 仅停止旧版看门狗文件，不恢复任务栏（由保护屏无缝接管）
   lockActive = false;
   try { fs.unlinkSync(lockStatePath()); } catch (_) {}
   if (lockWin && !lockWin.isDestroyed()) { try { lockWin.destroy(); } catch (_) {} lockWin = null; }
   if (remoteLockWin && !remoteLockWin.isDestroyed()) { try { remoteLockWin.destroy(); } catch (_) {} remoteLockWin = null; }
   if (tray) { try { tray.destroy(); } catch (_) {} tray = null; }
   if (hasDirect) {
-    setTimeout(() => app.exit(0), 600);
+    setTimeout(() => app.exit(0), 1200);
     return;
   }
   try {
-    setTimeout(() => { autoUpdater.quitAndInstall(true, true); }, 500);
+    setTimeout(() => { autoUpdater.quitAndInstall(true, true); }, 1100);
   } catch (e) {
     console.error('[Zhixu AI updater] quitAndInstall failed', e);
+    setTimeout(() => app.exit(0), 1200);
   }
 }
 
 function startAutoInstallCountdown(ver, notes) {
   cancelAutoInstallCountdown();
-  // 若非手动点更新，必须等待电脑空闲无人使用（连续 90 秒无操作且不在微信/网课沙盒中）才自动静默更新
+  // 若非手动点更新，空闲 30 秒无人操作（且不在微信/网课沙盒中）即自动拉起保护屏静默升级并重启
   const isBusyNow = () => {
     try {
       const idleSec = (powerMonitor && typeof powerMonitor.getSystemIdleTime === 'function') ? powerMonitor.getSystemIdleTime() : 0;
-      return wechatSandboxActive || idleSec < 90;
+      return wechatSandboxActive || idleSec < 30;
     } catch (_) { return false; }
   };
   if (!manualUpdateCheck && isBusyNow()) {
     inPageUpdState = {
       phase: 'ready', ver, pct: 100, notes: notes || [],
-      title: '⏳ 新版本已下载就绪（空闲时自动更新）',
-      desc: `知序 AI V${ver} 已在后台准备就绪，将在电脑无人使用时自动开启更新保护屏完成升级，不打断当前使用。`,
+      title: '⏳ 新版本已下载就绪（空闲 30s 自动升级）',
+      desc: `知序 AI V${ver} 已下载完成，空闲 30 秒后将自动开启全屏更新保护屏静默安装并自动重启。`,
       leftMeta: '100% · 等待空闲',
-      rightMeta: '不打断使用'
+      rightMeta: '30s 空闲自动升'
     };
     pushInPageUpdateOverlay();
     idleUpdateWaitTimer = setInterval(() => {
@@ -1437,7 +1495,7 @@ function startAutoInstallCountdown(ver, notes) {
         idleUpdateWaitTimer = null;
         startAutoInstallCountdown(ver, notes);
       }
-    }, 15000);
+    }, 5000);
     return;
   }
   let sec = 5;
