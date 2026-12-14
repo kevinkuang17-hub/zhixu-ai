@@ -174,8 +174,11 @@
 
       <div style="display:flex;flex-direction:column;gap:12px">
         <div class="p-3 rounded-4 border" style="background:#fffdf8">
-          <strong style="font-size:13.5px;color:#1e293b">🧰 电子百拼按扣元件箱（点击选中后点左侧底板安装）</strong>
-          <div id="scPartsTray" class="d-flex flex-wrap gap-1 mt-2"></div>
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-1">
+            <strong style="font-size:13.5px;color:#1e293b">🧰 电子百拼全套零件箱（20件 · 拖拽或点选自由拼装）</strong>
+            <span style="font-size:11px;color:#b45309;font-weight:800">💡 拆件：点零件左上角红色 × 或右键即秒拆</span>
+          </div>
+          <div id="scPartsTray" class="d-flex flex-wrap gap-1 mt-2" style="max-height:240px;overflow-y:auto"></div>
         </div>
         <div class="p-3 rounded-4 border" style="background:#f8fafc">
           <strong style="font-size:13.5px;color:#1e293b">🎛️ 物理实验参数实时调节（欧姆定律 / 光控 / 逻辑门）</strong>
@@ -201,6 +204,11 @@
   .sc-cell.short{border-color:#ef4444!important;box-shadow:0 0 18px rgba(239,68,68,.75);background:rgba(127,29,29,.6)!important}
   .sc-cell .sc-ico{font-size:24px;line-height:1}
   .sc-cell.live .sc-fan-spin{display:inline-block;animation:scSpin .45s linear infinite}
+  @keyframes scRgb{0%{box-shadow:0 0 18px #f43f5e}33%{box-shadow:0 0 18px #22c55e}66%{box-shadow:0 0 18px #3b82f6}100%{box-shadow:0 0 18px #f43f5e}}
+  .sc-cell.live .sc-rgb-ico{display:inline-block;animation:scRgb 1.2s linear infinite;border-radius:50%}
+  .sc-cell.drag-over{border-color:#38bdf8!important;background:rgba(56,189,248,.28)!important;transform:scale(1.04)}
+  .sc-del-btn{position:absolute;top:2px;left:2px;width:17px;height:17px;border-radius:50%;border:0;background:rgba(239,68,68,.92);color:#fff;font-size:11px;line-height:1;font-weight:900;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;z-index:6;opacity:.85;transition:transform .12s,opacity .12s}
+  .sc-del-btn:hover{opacity:1;transform:scale(1.18);background:#dc2626}
   </style>
 
   <div class="sl-main">

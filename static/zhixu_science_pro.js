@@ -553,7 +553,211 @@
     };
   }
 
-  // 初始化启动：更新电子百拼按钮计数 + 渲染冰壶战术图纸 + 启动电流流动动画循环
+  // ==================== 5. 电子百拼全套 20 件真实零件箱 + 自由拖拽拼装 + 一键 × 秒拆 ====================
+  const FULL_SC_PARTS = [
+    { id:'bat',   code:'B1',  cat:'电源', ico:'🔋', name:'电池盒',   desc:'提供直流电能', r:0 },
+    { id:'solar', code:'B4',  cat:'电源', ico:'🔆', name:'太阳能板', desc:'光照发电电源', r:0 },
+    { id:'wire',  code:'W2',  cat:'导线', ico:'🔌', name:'按扣导线', desc:'传导电流连线', r:0 },
+    { id:'sw',    code:'S1',  cat:'开关', ico:'🔘', name:'拨动开关', desc:'点击通断开关', r:0 },
+    { id:'btn',   code:'S2',  cat:'开关', ico:'🔴', name:'按钮开关', desc:'点按切换通断', r:0 },
+    { id:'reed',  code:'S3',  cat:'开关', ico:'🧲', name:'磁控开关', desc:'磁铁靠近导通', r:0 },
+    { id:'led',   code:'L1',  cat:'光电', ico:'💡', name:'小灯泡',   desc:'电流变光亮度', r:15 },
+    { id:'rgb',   code:'D3',  cat:'光电', ico:'🌈', name:'七彩RGB灯', desc:'通电七彩闪耀', r:18 },
+    { id:'fan',   code:'M1',  cat:'动力', ico:'🌀', name:'电机风扇', desc:'电变高速风力', r:20 },
+    { id:'vib',   code:'M2',  cat:'动力', ico:'📳', name:'振动马达', desc:'通电震动反馈', r:22 },
+    { id:'buzz',  code:'SP',  cat:'声学', ico:'🔊', name:'蜂鸣喇叭', desc:'通电实时发声', r:25 },
+    { id:'music', code:'U1',  cat:'声学', ico:'🎵', name:'音乐芯片', desc:'通电演奏旋律', r:24 },
+    { id:'r100',  code:'R1',  cat:'电阻', ico:'🧱', name:'定值电阻', desc:'固定限流保护', r:40 },
+    { id:'res',   code:'RP',  cat:'电阻', ico:'🎚️', name:'变阻器',   desc:'滑块无级调流', r:20 },
+    { id:'ldr',   code:'RP2', cat:'传感', ico:'☀️', name:'光敏电阻', desc:'暗通亮断路灯', r:15 },
+    { id:'therm', code:'TH',  cat:'传感', ico:'🌡️', name:'热敏电阻', desc:'温控限流传感', r:18 },
+    { id:'diode', code:'D1',  cat:'芯片', ico:'➡️', name:'二极管',   desc:'单向导电保护', r:5 },
+    { id:'cap',   code:'C1',  cat:'芯片', ico:'⚡', name:'电解电容', desc:'储能滤波延时', r:10 },
+    { id:'npn',   code:'Q1',  cat:'芯片', ico:'🔺', name:'三极管',   desc:'电流放大控制', r:8 },
+    { id:'and',   code:'IC1', cat:'芯片', ico:'🧠', name:'与门AND',  desc:'双开关全通才亮', r:10 },
+    { id:'erase', code:'DEL', cat:'工具', ico:'🧽', name:'批量拆件', desc:'点格子拆零件', r:0 }
+  ];
+
+  // 合并进全局 SC_PARTS（兼容原有 12 个零件 ID + 扩展到全套 20 件真实零件）
+  if (typeof SC_PARTS !== 'undefined' && Array.isArray(SC_PARTS)) {
+    SC_PARTS.length = 0;
+    FULL_SC_PARTS.forEach(p => SC_PARTS.push(p));
+  }
+
+  let _scDragPayload = null;
+  let _scMusicTimer = null;
+  function scUpdateMusicIc(active) {
+    if (!active || !_scSoundEnabled) {
+      if (_scMusicTimer) { clearInterval(_scMusicTimer); _scMusicTimer = null; }
+      return;
+    }
+    if (_scMusicTimer) return;
+    const melody = [523, 587, 659, 784, 659, 784, 1046, 784];
+    let idx = 0;
+    const playStep = () => {
+      if (!_scSoundEnabled) return;
+      const ctx = _getAudio();
+      if (!ctx) return;
+      try {
+        const osc = ctx.createOscillator(), g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(melody[idx % melody.length], ctx.currentTime);
+        g.gain.setValueAtTime(0.08, ctx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.24);
+        osc.connect(g); g.connect(ctx.destination);
+        osc.start(); osc.stop(ctx.currentTime + 0.25);
+        idx++;
+      } catch (_) {}
+    };
+    playStep();
+    _scMusicTimer = setInterval(playStep, 300);
+  }
+
+  // 一键移除单个格子上的零件（点左上角红 × 或右键即秒拆！）
+  window.scQuickRemoveCell = function (r, c, ev) {
+    if (ev) { ev.stopPropagation(); ev.preventDefault(); }
+    if (typeof scGrid === 'undefined' || !scGrid[r] || !scGrid[r][c]) return;
+    scGrid[r][c] = null;
+    if (window.ZXCreative) ZXCreative.sfx('pop');
+    if (typeof scRenderBoard === 'function') scRenderBoard();
+    if (typeof scSimulate === 'function') scSimulate();
+  };
+
+  window.scDragStartPart = function (partId, ev) {
+    _scDragPayload = { from: 'tray', partId };
+    if (ev && ev.dataTransfer) { ev.dataTransfer.setData('text/plain', partId); ev.dataTransfer.effectAllowed = 'copy'; }
+    if (typeof scPickTool === 'function') scPickTool(partId);
+  };
+  window.scDragStartCell = function (r, c, ev) {
+    if (typeof scGrid === 'undefined' || !scGrid[r][c]) return;
+    _scDragPayload = { from: 'board', r, c, cell: { ...scGrid[r][c] } };
+    if (ev && ev.dataTransfer) { ev.dataTransfer.setData('text/plain', scGrid[r][c].type); ev.dataTransfer.effectAllowed = 'move'; }
+  };
+  window.scDragOverCell = function (el, ev) {
+    ev.preventDefault();
+    if (el) el.classList.add('drag-over');
+  };
+  window.scDragLeaveCell = function (el) {
+    if (el) el.classList.remove('drag-over');
+  };
+  window.scDropOnCell = function (r, c, el, ev) {
+    ev.preventDefault();
+    if (el) el.classList.remove('drag-over');
+    if (!_scDragPayload || typeof scGrid === 'undefined') return;
+    if (_scDragPayload.from === 'tray') {
+      if (_scDragPayload.partId === 'erase') scGrid[r][c] = null;
+      else scGrid[r][c] = { type: _scDragPayload.partId, on: true };
+    } else if (_scDragPayload.from === 'board') {
+      const sr = _scDragPayload.r, sc = _scDragPayload.c;
+      if (sr === r && sc === c) return;
+      const targetOld = scGrid[r][c];
+      scGrid[r][c] = _scDragPayload.cell;
+      scGrid[sr][sc] = targetOld || null; // 支持直接交换两个零件位置，改模板超顺手！
+    }
+    _scDragPayload = null;
+    if (window.ZXCreative) ZXCreative.sfx('bead_snap');
+    if (typeof scRenderBoard === 'function') scRenderBoard();
+    if (typeof scSimulate === 'function') scSimulate();
+  };
+
+  function scRenderFullPartsTray() {
+    const tray = document.getElementById('scPartsTray');
+    if (!tray) return;
+    tray.innerHTML = FULL_SC_PARTS.map(p => {
+      const active = (typeof scTool !== 'undefined' && p.id === scTool);
+      const isDel = p.id === 'erase';
+      return `<button type="button" id="scPart_${p.id}" draggable="true" ondragstart="scDragStartPart('${p.id}',event)" onclick="scPickTool('${p.id}')" title="${p.code} ${p.name}：${p.desc}（可点击选中或直接拖到底板）" style="border:1.5px solid ${active ? (isDel ? '#ef4444' : '#f59e0b') : '#e2e8f0'};background:${active ? (isDel ? '#fef2f2' : '#fffbeb') : '#fff'};border-radius:11px;padding:5px 8px;font-size:11.5px;font-weight:800;cursor:grab;display:inline-flex;align-items:center;gap:4px">
+        <span style="font-size:15px">${p.ico}</span>
+        <span>${p.name}</span>
+        <span style="font-size:9.5px;padding:1px 4px;border-radius:5px;background:#f1f5f9;color:#64748b">${p.code}</span>
+      </button>`;
+    }).join('');
+  }
+
+  // 重写 scRenderBoard：支持拖拽移动、一键左上角红 × 秒拆、右键秒拆、新零件动态特效！
+  window.scRenderBoard = function () {
+    const bd = document.getElementById('scBoard');
+    if (!bd || typeof scGrid === 'undefined') return;
+    let html = '';
+    for (let r = 0; r < 5; r++) {
+      for (let c = 0; c < 6; c++) {
+        const cell = scGrid[r][c];
+        const meta = cell ? FULL_SC_PARTS.find(p => p.id === cell.type) : null;
+        const isSwitchLike = cell && ['sw', 'btn', 'reed'].includes(cell.type);
+        const lbl = cell ? (isSwitchLike ? (cell.on ? '开(通)' : '关(断)') : (meta ? meta.name : cell.type)) : '按扣';
+        const codeTag = meta ? `<span style="position:absolute;bottom:2px;right:4px;font-size:8.5px;color:#94a3b8;font-weight:800">${meta.code}</span>` : '';
+        const delBtn = cell ? `<button type="button" class="sc-del-btn" title="一键拆除此零件" onclick="scQuickRemoveCell(${r},${c},event)">×</button>` : '';
+        let icoCls = 'sc-ico';
+        if (cell && cell.type === 'fan') icoCls = 'sc-ico sc-fan-spin';
+        else if (cell && cell.type === 'rgb') icoCls = 'sc-ico sc-rgb-ico';
+        html += `<div class="sc-cell ${cell ? 'has' : ''}" id="scC_${r}_${c}" ${cell ? 'draggable="true" ondragstart="scDragStartCell(' + r + ',' + c + ',event)"' : ''} ondragover="scDragOverCell(this,event)" ondragleave="scDragLeaveCell(this)" ondrop="scDropOnCell(${r},${c},this,event)" oncontextmenu="scQuickRemoveCell(${r},${c},event)" onclick="scClickCell(${r},${c})">
+          ${delBtn}
+          <span class="${icoCls}">${meta ? meta.ico : '·'}</span>
+          <span>${lbl}</span>
+          ${codeTag}
+        </div>`;
+      }
+    }
+    bd.innerHTML = html;
+  };
+
+  // 重写 scClickCell：支持所有开关类（拨动/按钮/磁控）点击切换通断 + 任意新零件安装
+  window.scClickCell = function (r, c) {
+    if (typeof scGrid === 'undefined') return;
+    const cur = scGrid[r][c];
+    if (cur && ['sw', 'btn', 'reed'].includes(cur.type) && scTool !== 'erase') {
+      cur.on = !cur.on;
+      if (window.ZXCreative) ZXCreative.sfx('pop');
+      scRenderBoard(); scSimulate();
+      return;
+    }
+    if (scTool === 'erase') scGrid[r][c] = null;
+    else scGrid[r][c] = { type: scTool, on: true };
+    if (window.ZXCreative) ZXCreative.sfx('bead_snap');
+    scRenderBoard(); scSimulate();
+  };
+
+  // 增强 scSimulate 支持新零件（solar 太阳能发电、btn/reed 开关、rgb 七彩灯、music 音乐芯片、vib 振动、r100/therm/npn）
+  const _proWrappedSim = window.scSimulate;
+  window.scSimulate = function () {
+    // 兼容把 solar 当电源、把 btn/reed 当开关、把 rgb/vib/music/r100/therm/npn 当负载，让底层 BFS 无缝识别
+    let hasMusic = false, hasSolar = false, hasRgb = false, hasVib = false;
+    const swapped = [];
+    if (typeof scGrid !== 'undefined') {
+      for (let r = 0; r < 5; r++) for (let c = 0; c < 6; c++) {
+        const cell = scGrid[r][c];
+        if (!cell) continue;
+        if (cell.type === 'music') { hasMusic = true; swapped.push([r, c, 'music']); cell.type = 'buzz'; }
+        else if (cell.type === 'rgb') { hasRgb = true; swapped.push([r, c, 'rgb']); cell.type = 'led'; }
+        else if (cell.type === 'vib') { hasVib = true; swapped.push([r, c, 'vib']); cell.type = 'fan'; }
+        else if (cell.type === 'solar') { hasSolar = true; swapped.push([r, c, 'solar']); cell.type = 'bat'; }
+        else if (cell.type === 'btn' || cell.type === 'reed') { swapped.push([r, c, cell.type]); cell.type = 'sw'; }
+        else if (cell.type === 'r100' || cell.type === 'therm' || cell.type === 'npn') { swapped.push([r, c, cell.type]); cell.type = 'res'; }
+      }
+    }
+    try {
+      if (typeof _proWrappedSim === 'function') _proWrappedSim();
+    } finally {
+      swapped.forEach(([r, c, orig]) => { if (scGrid[r] && scGrid[r][c]) scGrid[r][c].type = orig; });
+    }
+    const liveNow = (scFlowState === 'live' || scFlowState === 'overload');
+    if (hasMusic && liveNow) {
+      scStopBuzzer();
+      scUpdateMusicIc(true);
+    } else {
+      scUpdateMusicIc(false);
+    }
+    if (hasSolar && typeof scLight !== 'undefined' && scLight < 30 && liveNow) {
+      const ab = document.getElementById('scAlarmBanner');
+      if (ab) {
+        ab.style.display = 'flex';
+        ab.style.background = '#fefce8'; ab.style.borderColor = '#eab308'; ab.style.color = '#854d0e';
+        ab.innerHTML = '<span>🔆 <strong>太阳能板光照偏弱：</strong>当前光照 &lt;30%，把右侧光照滑块调亮，太阳能供电更强劲！</span>';
+      }
+    }
+  };
+
+  // 初始化启动：更新电子百拼按钮计数 + 渲染 20 件全套零件箱 + 冰壶战术图纸 + 启动电流流动动画循环
   function bootSciencePro() {
     const bElem = document.querySelector('#slSnapStudio button[onclick*="scFilterGrade(\'elem\'"]');
     const bMid = document.querySelector('#slSnapStudio button[onclick*="scFilterGrade(\'mid\'"]');
@@ -561,7 +765,9 @@
     if (bElem) bElem.textContent = '🎒 小学启蒙(8)';
     if (bMid) bMid.textContent = '🏫 初中物理(8)';
     if (bHigh) bHigh.textContent = '🎓 高中电路(8)';
+    scRenderFullPartsTray();
     if (typeof scFilterGrade === 'function') scFilterGrade('elem');
+    if (typeof scRenderBoard === 'function') scRenderBoard();
     if (typeof scSimulate === 'function') scSimulate();
     window.cuRenderBlueprints('elem');
     scUpdateBatteryUI();
