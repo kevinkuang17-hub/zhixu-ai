@@ -1,0 +1,226 @@
+// ═══════ 家长管理面板 · 孩子档案增删 + 正面人脸录入 + 管理员免人脸登入测试 ═══════
+let _hubUnlocked = false;
+let _enrollStream = null, _enrollTimer = null;
+window.__openParentHub = () => {
+  const m = document.getElementById('zxParentHubModal');
+  if (!m) return;
+  m.style.display = 'flex';
+  const gate = document.getElementById('zxHubPinGate');
+  const body = document.getElementById('zxHubBody');
+  const err = document.getElementById('zxHubPinErr');
+  if (err) err.textContent = '';
+  if (_hubUnlocked) {
+    gate.style.display = 'none';
+    body.style.display = 'block';
+    renderHubMemberList();
+    updateHubBypassBtn();
+  } else {
+    gate.style.display = 'block';
+    body.style.display = 'none';
+    const inp = document.getElementById('zxHubPinInp');
+    if (inp) { inp.value = ''; setTimeout(() => inp.focus(), 60); }
+  }
+};
+window.__closeParentHub = () => {
+  window.__hubStopEnroll();
+  const m = document.getElementById('zxParentHubModal');
+  if (m) m.style.display = 'none';
+};
+window.__verifyHubPin = () => {
+  const inp = document.getElementById('zxHubPinInp');
+  const err = document.getElementById('zxHubPinErr');
+  const val = String((inp && inp.value) || '').trim();
+  if (val !== PARENT_PIN && val !== '8888') {
+    if (err) err.textContent = '密码不正确，请输入家长管理密码（默认 8888）';
+    return;
+  }
+  _hubUnlocked = true;
+  document.getElementById('zxHubPinGate').style.display = 'none';
+  document.getElementById('zxHubBody').style.display = 'block';
+  renderHubMemberList();
+  updateHubBypassBtn();
+};
+function updateHubBypassBtn(){
+  const btn = document.getElementById('zxHubBypassToggleBtn');
+  if (!btn) return;
+  if (ADMIN_FACE_BYPASS) {
+    btn.textContent = '🔒 关闭持续免刷脸测试模式（当前：已开启免刷脸）';
+    btn.style.background = '#dc2626'; btn.style.color = '#fff'; btn.style.borderColor = '#dc2626';
+  } else {
+    btn.textContent = '🔓 开启持续免刷脸测试模式';
+    btn.style.background = '#fff'; btn.style.color = '#92400e'; btn.style.borderColor = '#f59e0b';
+  }
+}
+window.__adminBypassOnce = () => {
+  if (!selectedMember && ALL_MEMBERS.length) selectedMember = ALL_MEMBERS[0];
+  faceOk = true;
+  const sp0 = document.getElementById('step0Pill');
+  const sp1 = document.getElementById('step1Pill');
+  const fm = document.getElementById('faceMsg');
+  if (sp0 && selectedMember) { sp0.style.background = '#dcfce7'; sp0.style.color = '#15803d'; sp0.textContent = '① ' + selectedMember.name; }
+  if (sp1) { sp1.style.background = '#dcfce7'; sp1.style.color = '#15803d'; sp1.textContent = '② 管理员免刷脸'; }
+  if (fm) { fm.textContent = '🛠 管理员免人脸测试通道已放行！现在可直接点击任意应用或开始打卡。'; fm.style.color = '#047857'; }
+  window.__closeParentHub();
+  window.__lockToast('🛠 已通过管理员免人脸通道放行，可直接点击应用测试！');
+  if (pendingAuthorizedApp && selectedMember) {
+    const targetApp = pendingAuthorizedApp; pendingAuthorizedApp = null;
+    location.hash = '#__zx_lock=open-timed-app?app=' + encodeURIComponent(targetApp) + '&member=' + encodeURIComponent(selectedMember.name) + '&_t=' + Date.now();
+  }
+};
+window.__toggleAdminBypassPersist = async () => {
+  const nextVal = !ADMIN_FACE_BYPASS;
+  ADMIN_FACE_BYPASS = nextVal;
+  updateHubBypassBtn();
+  if (DEV_KEY) {
+    try {
+      await fetch(BASE_URL + '/api/lockquiz/device-members', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Device-Key': DEV_KEY },
+        body: JSON.stringify({ device_token: DEV_KEY, act: 'set_admin_bypass', enabled: nextVal })
+      });
+    } catch (_) {}
+  }
+  window.__lockToast(nextVal ? '🔓 已开启持续免刷脸测试模式' : '🔒 已关闭免刷脸模式，恢复严格正面人脸核验');
+  if (nextVal) window.__adminBypassOnce();
+};
+function renderHubMemberList(){
+  const box = document.getElementById('zxHubMemberList');
+  if (!box) return;
+  if (!ALL_MEMBERS.length) {
+    box.innerHTML = '<div style="font-size:12.5px;color:#64748b;padding:8px">暂无孩子档案，请在上方输入孩子姓名添加。</div>';
+    return;
+  }
+  box.innerHTML = ALL_MEMBERS.map(m => {
+    const gLabel = m.grade_label || (Number(m.grade) === 0 ? '幼儿园' : (m.grade + '年级'));
+    const attrName = String(m.name || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+    const dispName = String(m.name || '').replace(/</g, '&lt;');
+    return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0">'
+      + '<div><strong style="font-size:14px;color:#0f172a">' + dispName + '</strong> <span style="font-size:12px;color:#64748b">（' + gLabel + '）</span> '
+      + (m.has_face
+          ? '<span style="font-size:11px;padding:2px 8px;border-radius:999px;background:#dcfce7;color:#15803d;font-weight:800">✅ 已录正面人脸</span>'
+          : '<span style="font-size:11px;padding:2px 8px;border-radius:999px;background:#fef3c7;color:#b45309;font-weight:800">⚠ 尚未录人脸</span>')
+      + '</div>'
+      + '<div style="display:flex;gap:6px;flex-wrap:wrap">'
+      + '<button type="button" data-member="' + attrName + '" onclick="window.__hubStartEnroll(this.dataset.member)" style="width:auto;margin:0;padding:6px 12px;border-radius:999px;background:#2563eb;color:#fff;font-size:12px">📷 ' + (m.has_face ? '重录人脸' : '录入人脸') + '</button>'
+      + (m.has_face ? '<button type="button" data-member="' + attrName + '" onclick="window.__hubDeleteFace(this.dataset.member)" style="width:auto;margin:0;padding:6px 10px;border-radius:999px;background:#fff;color:#b45309;border:1px solid #fcd34d;font-size:12px">清除人脸</button>' : '')
+      + '<button type="button" data-member="' + attrName + '" onclick="window.__hubDeleteChild(this.dataset.member)" style="width:auto;margin:0;padding:6px 10px;border-radius:999px;background:#fff;color:#dc2626;border:1px solid #fecaca;font-size:12px">删除</button>'
+      + '</div></div>';
+  }).join('');
+}
+window.__hubAddChild = async () => {
+  const nameEl = document.getElementById('zxHubChildName');
+  const gradeEl = document.getElementById('zxHubChildGrade');
+  const name = String((nameEl && nameEl.value) || '').trim();
+  const grade = Number((gradeEl && gradeEl.value) || 3);
+  if (!name) { window.__lockToast('请输入孩子真实姓名'); return; }
+  if (!DEV_KEY) { window.__lockToast('设备尚未配对，请先配对本机'); return; }
+  try {
+    const r = await fetch(BASE_URL + '/api/lockquiz/device-members', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Device-Key': DEV_KEY },
+      body: JSON.stringify({ device_token: DEV_KEY, act: 'upsert', name, grade })
+    });
+    const d = await r.json();
+    if (d && d.ok) {
+      if (nameEl) nameEl.value = '';
+      await loadMembers();
+      window.__lockToast('✅ 已保存「' + name + '」，左上角名单已同步！');
+    } else {
+      window.__lockToast((d && d.error) || '保存失败');
+    }
+  } catch (_) { window.__lockToast('网络异常，请重试'); }
+};
+window.__hubDeleteChild = async (name) => {
+  if (!DEV_KEY) return;
+  try {
+    await fetch(BASE_URL + '/api/lockquiz/device-members', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Device-Key': DEV_KEY },
+      body: JSON.stringify({ device_token: DEV_KEY, act: 'delete', name })
+    });
+    await loadMembers();
+    window.__lockToast('已删除「' + name + '」');
+  } catch (_) {}
+};
+window.__hubDeleteFace = async (name) => {
+  if (!DEV_KEY) return;
+  try {
+    await fetch(BASE_URL + '/api/lockquiz/lock-face-delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Device-Key': DEV_KEY },
+      body: JSON.stringify({ device_token: DEV_KEY, member: name })
+    });
+    try { const fdb = JSON.parse(localStorage.getItem(ZX_OFFLINE_FACE_KEY) || '{}'); delete fdb[name]; localStorage.setItem(ZX_OFFLINE_FACE_KEY, JSON.stringify(fdb)); } catch (_) {}
+    await loadMembers();
+    window.__lockToast('已清除「' + name + '」的人脸档案');
+  } catch (_) {}
+};
+window.__hubStopEnroll = () => {
+  if (_enrollTimer) { clearInterval(_enrollTimer); _enrollTimer = null; }
+  if (_enrollStream) { try { _enrollStream.getTracks().forEach(t => t.stop()); } catch (_) {} _enrollStream = null; }
+  const box = document.getElementById('zxHubEnrollBox');
+  if (box) box.style.display = 'none';
+};
+window.__hubStartEnroll = async (memberName) => {
+  window.__hubStopEnroll();
+  stopCamQuiet();
+  const box = document.getElementById('zxHubEnrollBox');
+  const title = document.getElementById('zxHubEnrollTitle');
+  const st = document.getElementById('zxHubEnrollStatus');
+  const v = document.getElementById('zxEnrollVid');
+  const ov = document.getElementById('zxEnrollOverlay');
+  if (!box || !v) return;
+  box.style.display = 'block';
+  title.textContent = '📷 正在为「' + memberName + '」录入正面人脸（需连续采集 3 帧清晰正面）';
+  st.textContent = '正在开启摄像头…';
+  try {
+    const stream = await openPreferredCamera();
+    _enrollStream = stream;
+    v.srcObject = stream;
+    await v.play().catch(() => {});
+    const vecs = [];
+    let bestScore = 0;
+    _enrollTimer = setInterval(async () => {
+      if (!_enrollStream) return;
+      const det = await detectFrontalFace(v);
+      drawFaceOverlay(ov, det);
+      if (det.detected && det.score >= 0.52) {
+        vecs.push(extractAlignedFaceVec(v, det.box));
+        if (det.score > bestScore) bestScore = det.score;
+        st.textContent = '✅ 已采集清晰正面人脸 ' + vecs.length + ' / 3 帧，请保持正视摄像头…';
+        st.style.color = '#4ade80';
+      } else {
+        vecs.length = 0;
+        st.textContent = det.reason || '请让孩子正视摄像头（勿遮挡或背对）…';
+        st.style.color = '#fca5a5';
+      }
+      if (vecs.length >= 3) {
+        const finalVec = avgVecs(vecs);
+        window.__hubStopEnroll();
+        try {
+          const r = await fetch(BASE_URL + '/api/lockquiz/lock-face-enroll', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Device-Key': DEV_KEY },
+            body: JSON.stringify({ device_token: DEV_KEY, member: memberName, face_detected: true, frontal_score: bestScore, face_vec: finalVec })
+          });
+          const d = await r.json();
+          if (d && d.ok) {
+            try {
+              const fdb = JSON.parse(localStorage.getItem(ZX_OFFLINE_FACE_KEY) || '{}');
+              fdb[memberName] = { algo: 'frontal_v2', vec: finalVec };
+              localStorage.setItem(ZX_OFFLINE_FACE_KEY, JSON.stringify(fdb));
+            } catch (_) {}
+            await loadMembers();
+            window.__lockToast('✅ 「' + memberName + '」正面人脸录入成功！');
+          } else {
+            window.__lockToast((d && d.error) || '人脸录入失败，请重试');
+          }
+        } catch (_) {
+          window.__lockToast('网络异常，录入保存失败');
+        }
+      }
+    }, 320);
+  } catch (e) {
+    st.textContent = '未能打开摄像头，请检查 Windows 相机权限';
+  }
+};
