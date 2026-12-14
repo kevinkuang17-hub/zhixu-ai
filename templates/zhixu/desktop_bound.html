@@ -41,22 +41,22 @@ body{margin:0;min-height:100vh;background:linear-gradient(145deg,#eff6ff 0%,#fdf
   </a>
   {% endif %}
   {% if rc.allow_learning %}
-  <a class="zx-dock-item" href="{{ url_for('lq_home') }}" data-tip="智能学习中心 & 电子书">
+  <a class="zx-dock-item" href="{{ url_for('lq_home', device_token=device_token) }}" data-tip="智能学习中心 & 电子书">
     <svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
   </a>
   {% endif %}
   {% if rc.allow_pets %}
-  <a class="zx-dock-item" href="{{ url_for('lqf_pet') }}" data-tip="AI 萌宠成长乐园">
+  <a class="zx-dock-item" href="/zhixu/class-pets?device_token={{ device_token }}" data-tip="AI 萌宠成长乐园">
     <svg viewBox="0 0 24 24"><path d="M12 21s-7-4.4-9-8.5C1.5 9.2 3.8 6 7 6c1.9 0 3.6 1 5 2.6C13.4 7 15.1 6 17 6c3.2 0 5.5 3.2 4 6.5-2 4.1-9 8.5-9 8.5z"/></svg>
   </a>
   {% endif %}
   {% if rc.allow_ai_apps %}
-  <a class="zx-dock-item" href="{{ url_for('zhixu_ai_apps_plaza') }}" data-tip="AI 应用广场">
+  <a class="zx-dock-item" href="{{ url_for('zhixu_ai_apps_plaza', device_token=device_token) }}" data-tip="AI 应用广场">
     <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
   </a>
   {% endif %}
   {% if rc.allow_screen_tools %}
-  <a class="zx-dock-item" href="{{ url_for('zhixu_screen_tools') }}" data-tip="智能截屏与电子书工坊">
+  <a class="zx-dock-item" href="{{ url_for('zhixu_screen_tools', device_token=device_token) }}" data-tip="智能截屏与电子书工坊">
     <svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
   </a>
   {% endif %}
@@ -269,7 +269,7 @@ body{margin:0;min-height:100vh;background:linear-gradient(145deg,#eff6ff 0%,#fdf
     {% endif %}
 
     {% if rc.allow_learning %}
-    <a class="card" href="{{ url_for('lq_home') }}">
+    <a class="card" href="{{ url_for('lq_home', device_token=device_token) }}">
       <div class="icon">📚</div>
       <h3>智能学习中心 &amp; 电子书</h3>
       <p>每日打卡答题、错题本巩固以及家长推送的电脑电子书阅读资料。</p>
@@ -277,8 +277,80 @@ body{margin:0;min-height:100vh;background:linear-gradient(145deg,#eff6ff 0%,#fdf
     </a>
     {% endif %}
 
+    {% if rc.allow_duolingo %}
+    <a class="card" href="/zhixu/duolingo?device_token={{ device_token }}&pc_mode=1">
+      <div class="icon">🦉</div>
+      <h3>知序多邻国 · 英语闯关岛</h3>
+      <p>1,400+ 词句闯关、自然拼读拆解、AI 开口说口语特训与单元期中期末考。</p>
+      <span class="go">开始英语闯关 →</span>
+    </a>
+    {% endif %}
+
+    {% if rc.allow_science_lab %}
+    <a class="card" href="/zhixu/science-lab?device_token={{ device_token }}&pc_mode=1">
+      <div class="icon">🧪</div>
+      <h3>3D 科学实验 · 电子百拼 &amp; 冰壶</h3>
+      <p>3D 电子百拼创意电路、物理冰壶竞赛与化学物理互动实验台。</p>
+      <span class="go">进入实验室 →</span>
+    </a>
+    {% endif %}
+
+    {% if rc.allow_quiet_book %}
+    <a class="card" href="/zhixu/quiet-book?device_token={{ device_token }}&pc_mode=1">
+      <div class="icon">📖</div>
+      <h3>3D 互动立体安静书馆</h3>
+      <p>50 套全学段精装立体书、1200+ 贴纸机关与整本 1:1 打印。</p>
+      <span class="go">打开安静书 →</span>
+    </a>
+    {% endif %}
+
+    {% if rc.allow_perler_beads %}
+    <a class="card" href="/zhixu/perler-beads?device_token={{ device_token }}&pc_mode=1">
+      <div class="icon">🧩</div>
+      <h3>3D 立体拼豆工坊</h3>
+      <p>400+ 色盘、100+ 分级像素模板与立体熨烫成品收藏。</p>
+      <span class="go">开始拼豆 →</span>
+    </a>
+    {% endif %}
+
+    {% if rc.allow_beatbox %}
+    <a class="card" href="/zhixu/beatbox?device_token={{ device_token }}&pc_mode=1">
+      <div class="icon">🎵</div>
+      <h3>萌宠节奏盒子</h3>
+      <p>拖拽戴帽混音、钢琴合成器与节奏创作录播舞台。</p>
+      <span class="go">去玩节奏盒子 →</span>
+    </a>
+    {% endif %}
+
+    {% if rc.allow_guka_squishy %}
+    <a class="card" href="/zhixu/guka-squishy?device_token={{ device_token }}&pc_mode=1">
+      <div class="icon">🎨</div>
+      <h3>奶油胶咕卡与捏捏乐</h3>
+      <p>奶油胶 DIY、挂件串珠与解压捏捏乐创意手工台。</p>
+      <span class="go">打开咕卡台 →</span>
+    </a>
+    {% endif %}
+
+    {% if rc.allow_story_book %}
+    <a class="card" href="/zhixu/story-book?device_token={{ device_token }}&pc_mode=1">
+      <div class="icon">✨</div>
+      <h3>AI 魔法冒险绘本</h3>
+      <p>中英双语互动绘本创作与有声朗读小剧场。</p>
+      <span class="go">打开魔法绘本 →</span>
+    </a>
+    {% endif %}
+
+    {% if rc.allow_dream_town %}
+    <a class="card" href="/zhixu/dream-town?device_token={{ device_token }}&pc_mode=1">
+      <div class="icon">🏪</div>
+      <h3>梦想小镇财商</h3>
+      <p>经营连锁小店、学习记账理财与小小商业大亨任务。</p>
+      <span class="go">进入梦想小镇 →</span>
+    </a>
+    {% endif %}
+
     {% if rc.allow_pets %}
-    <a class="card" href="{{ url_for('lqf_pet') }}">
+    <a class="card" href="/zhixu/class-pets?device_token={{ device_token }}">
       <div class="icon">🐾</div>
       <h3>AI 萌宠成长乐园</h3>
       <p>查看你的守护宠物成长等级、打卡积分兑换与荣誉档案。</p>
@@ -287,7 +359,7 @@ body{margin:0;min-height:100vh;background:linear-gradient(145deg,#eff6ff 0%,#fdf
     {% endif %}
 
     {% if rc.allow_ai_apps %}
-    <a class="card" href="{{ url_for('zhixu_ai_apps_plaza') }}">
+    <a class="card" href="{{ url_for('zhixu_ai_apps_plaza', device_token=device_token) }}">
       <div class="icon">🚀</div>
       <h3>AI 学习应用广场</h3>
       <p>学科小游戏、古诗背诵、英语练习等 370+ 款智能互动应用。</p>
@@ -296,7 +368,7 @@ body{margin:0;min-height:100vh;background:linear-gradient(145deg,#eff6ff 0%,#fdf
     {% endif %}
 
     {% if rc.allow_screen_tools %}
-    <a class="card" href="{{ url_for('zhixu_screen_tools') }}">
+    <a class="card" href="{{ url_for('zhixu_screen_tools', device_token=device_token) }}">
       <div class="icon">📸</div>
       <h3>智能截屏与电子书工坊</h3>
       <p>截图自动去重拼图、转 PDF / JPG / Word 并直存电子书库。</p>

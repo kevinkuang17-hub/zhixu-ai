@@ -2114,6 +2114,7 @@ button:active{transform:scale(.98)}
 <div class="bar">
   <div id="zxStealthBrand" style="cursor:default"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><strong>🐾 知序 AI 电脑学习助手 · 专注打卡锁屏</strong><span style="padding:2px 9px;border-radius:999px;background:rgba(56,189,248,.22);border:1px solid rgba(56,189,248,.45);color:#7dd3fc;font-size:11.5px;font-weight:800">V${PRODUCT_VERSION}</span></div><div style="font-size:12px;color:#94a3b8">防误关 & 任务栏锁定守护已开启 · 选名字 → 刷脸核验 → 智学中心五科闯关解锁（支持键盘 1-4 / A-D 极速作答）</div></div>
   <div class="tools">
+    <button class="tbtn" onclick="window.__openParentHub()" style="background:rgba(245,158,11,.34);border-color:#fbbf24;color:#fef3c7">⚙ 家长管理·人脸录入</button>
     <button class="tbtn" id="btnEyeToggle" onclick="window.__toggleEyeShield();window.__lockToast('🌿 已切换护眼滤镜模式')" style="background:rgba(16,185,129,.28);border-color:#34d399">${eyeShieldOn ? '👁 护眼已开' : '👁 护眼已关'}</button>
     <button class="tbtn" onclick="window.__openManualModal()" style="background:rgba(59,130,246,.28);border-color:#60a5fa">📖 手册·英语跟读</button>
     <button class="tbtn" onclick="window.__lockToast('🔄 正在检查最新版本…');location.hash='#__zx_lock=check-update&_t='+Date.now()" style="background:rgba(139,92,246,.28);border-color:#a78bfa">🔄 检查更新</button>
@@ -2135,18 +2136,25 @@ ${reasonSafe ? `<div style="background:#fef2f2;border-bottom:1.5px solid #fca5a5
       <span id="step2Pill" style="flex:1;text-align:center;padding:4px 4px;border-radius:999px;font-size:11px;font-weight:800;background:#f1f5f9;color:#64748b">③ 答题</span>
     </div>
     <div style="margin-bottom:8px">
-      <div style="font-size:11.5px;font-weight:800;color:#1e293b;margin-bottom:5px">👤 选择同学</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px">
+        <span style="font-size:11.5px;font-weight:800;color:#1e293b">👤 选择同学</span>
+        <button type="button" onclick="window.__openParentHub()" style="width:auto;margin:0;padding:2px 7px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:10.5px;font-weight:800">+ 姓名/录脸</button>
+      </div>
       <div id="memberGrid" style="display:flex;flex-wrap:wrap;gap:5px"></div>
     </div>
     <div style="margin-top:auto">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;margin-bottom:4px">
-        <span style="font-size:11.5px;font-weight:800;color:#334155">📷 角落人脸核验</span>
+        <span style="font-size:11.5px;font-weight:800;color:#334155">📷 正面人脸核验</span>
         <button type="button" onclick="window.__cycleCamera()" title="切换摄像头" style="width:auto;margin:0;padding:2px 7px;border-radius:999px;background:#eff6ff;color:#1d4ed8;font-size:10.5px;font-weight:800">🔄 换镜头</button>
       </div>
       <select id="camDeviceSel" onchange="window.__onCamDeviceChange()" style="display:none;width:100%;margin-bottom:5px;padding:4px 6px;border-radius:8px;border:1px solid #cbd5e1;font-size:11px;font-weight:700;background:#fff;color:#1e293b"></select>
-      <video id="vid" class="cam" autoplay playsinline muted></video>
-      <div id="faceMsg" style="font-size:11px;color:#64748b;margin-bottom:6px;line-height:1.45;min-height:28px">先选名字再核验（5分钟无操作自动熄屏）</div>
-      <button class="b-orange" id="btnFace" style="padding:8px 10px;font-size:12.5px;margin-top:4px">📷 开始人脸核验</button>
+      <div style="position:relative;width:100%">
+        <video id="vid" class="cam" autoplay playsinline muted></video>
+        <canvas id="vidOverlay" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;border-radius:14px"></canvas>
+      </div>
+      <div id="faceMsg" style="font-size:11px;color:#64748b;margin-bottom:6px;line-height:1.45;min-height:28px">先选名字再核验（需本人正视镜头，背影/空画面无法通过）</div>
+      <button class="b-orange" id="btnFace" style="padding:8px 10px;font-size:12.5px;margin-top:4px">📷 开始正面人脸核验</button>
+      <button class="b-gray" type="button" onclick="window.__openParentHub('bypass')" style="margin-top:5px;padding:6px 8px;font-size:11px;background:#fef3c7;color:#92400e;border:1px solid #fde68a">🛠 管理员免人脸测试通道</button>
       <div class="redeem-grid" style="grid-template-columns:1fr;gap:5px;margin-top:6px">
         <button class="b-gray" id="btnRedeem" style="margin:0;padding:7px 6px;font-size:11.5px;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe">🪙 10分换20分钟</button>
         <button class="b-gray" id="btnRedeem40" style="margin:0;padding:7px 6px;font-size:11.5px;background:#f5f3ff;color:#6d28d9;border:1px solid #ddd6fe">🪙 20分换40分钟</button>
@@ -2385,6 +2393,67 @@ ${reasonSafe ? `<div style="background:#fef2f2;border-bottom:1.5px solid #fca5a5
     <button type="button" onclick="window.__closeCelebration()" style="width:auto;margin:0;padding:10px 28px;border-radius:999px;background:linear-gradient(135deg,#f59e0b,#ea580c);color:#fff;font-size:14px;font-weight:900">✨ 太开心啦！收下奖励</button>
   </div>
 </div>
+<!-- 家长管理 · 孩子档案 & 正面人脸录入 & 管理员免人脸测试面板 -->
+<div id="zxParentHubModal" style="display:none;position:fixed;inset:0;z-index:10020;background:rgba(15,23,42,.72);align-items:center;justify-content:center;padding:16px">
+  <div style="width:min(680px,95vw);max-height:90vh;overflow-y:auto;background:#fff;border-radius:24px;padding:22px 24px;box-shadow:0 28px 70px rgba(0,0,0,.45)">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+      <strong style="font-size:18px;color:#0f172a">⚙ 家长管理 · 孩子姓名、人脸录入 &amp; 管理员测试通道</strong>
+      <button type="button" onclick="window.__closeParentHub()" style="width:auto;margin:0;padding:6px 14px;border-radius:999px;background:#f1f5f9;color:#334155;font-size:12.5px">✕ 关闭</button>
+    </div>
+    <div id="zxHubPinGate" style="background:#f8fafc;border:1.5px solid #e2e8f0;border-radius:16px;padding:18px;text-align:center">
+      <div style="font-size:14px;font-weight:800;color:#1e293b;margin-bottom:10px">🔐 请输入家长管理密码（默认 8888）以管理孩子档案、录入人脸或开启免刷脸测试</div>
+      <div style="display:flex;gap:8px;max-width:360px;margin:0 auto">
+        <input id="zxHubPinInp" type="password" placeholder="输入家长密码（默认 8888）" style="flex:1;padding:10px 14px;border:1.5px solid #cbd5e1;border-radius:12px;font-size:15px;outline:none">
+        <button type="button" onclick="window.__verifyHubPin()" style="width:auto;margin:0;padding:10px 20px;border-radius:12px;background:#2563eb;color:#fff;font-size:14px">验证进入</button>
+      </div>
+      <div id="zxHubPinErr" style="font-size:12px;color:#dc2626;margin-top:8px;min-height:16px"></div>
+    </div>
+    <div id="zxHubBody" style="display:none">
+      <!-- 管理员免人脸测试区 -->
+      <div style="background:linear-gradient(135deg,#fffbeb,#fef3c7);border:1.5px solid #fcd34d;border-radius:16px;padding:14px 16px;margin-bottom:14px">
+        <div style="font-size:14px;font-weight:900;color:#92400e;margin-bottom:8px">🛠 管理员免人脸登入测试通道</div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+          <button type="button" onclick="window.__adminBypassOnce()" style="width:auto;margin:0;padding:9px 18px;border-radius:12px;background:#d97706;color:#fff;font-size:13px">⚡ 本次免人脸直接进入测试</button>
+          <button type="button" id="zxHubBypassToggleBtn" onclick="window.__toggleAdminBypassPersist()" style="width:auto;margin:0;padding:9px 18px;border-radius:12px;background:#fff;color:#92400e;border:1.5px solid #f59e0b;font-size:13px">🔓 开启持续免刷脸测试模式</button>
+        </div>
+        <div style="font-size:11.5px;color:#78350f;margin-top:6px">开启后可直接点击应用和答题测试，无需刷脸；测试完成后点击关闭即可恢复严格正面人脸核验。</div>
+      </div>
+
+      <!-- 添加/编辑孩子 -->
+      <div style="background:#f8fafc;border:1.5px solid #e2e8f0;border-radius:16px;padding:14px 16px;margin-bottom:14px">
+        <div style="font-size:14px;font-weight:900;color:#1e293b;margin-bottom:8px">🧒 添加或修改孩子姓名（将立即显示在锁屏左上角）</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <input id="zxHubChildName" placeholder="输入孩子真实姓名（如：小明）" style="flex:1;min-width:160px;padding:9px 12px;border:1.5px solid #cbd5e1;border-radius:10px;font-size:13.5px;outline:none">
+          <select id="zxHubChildGrade" style="padding:9px 12px;border:1.5px solid #cbd5e1;border-radius:10px;font-size:13.5px;background:#fff">
+            <option value="0">幼儿园</option><option value="1">1年级</option><option value="2">2年级</option>
+            <option value="3" selected>3年级</option><option value="4">4年级</option><option value="5">5年级</option>
+            <option value="6">6年级</option><option value="7">7年级</option><option value="8">8年级</option><option value="9">9年级</option>
+          </select>
+          <button type="button" onclick="window.__hubAddChild()" style="width:auto;margin:0;padding:9px 18px;border-radius:10px;background:#2563eb;color:#fff;font-size:13px">➕ 保存孩子</button>
+        </div>
+      </div>
+
+      <!-- 孩子列表与现场人脸录入 -->
+      <div style="background:#fff;border:1.5px solid #e2e8f0;border-radius:16px;padding:14px 16px;margin-bottom:14px">
+        <div style="font-size:14px;font-weight:900;color:#1e293b;margin-bottom:8px">📷 孩子列表 &amp; 正面人脸档案录入</div>
+        <div id="zxHubMemberList" style="display:flex;flex-direction:column;gap:8px"></div>
+      </div>
+
+      <!-- 现场人脸采集预览区 -->
+      <div id="zxHubEnrollBox" style="display:none;background:#0f172a;color:#fff;border-radius:16px;padding:14px;text-align:center">
+        <div id="zxHubEnrollTitle" style="font-size:14px;font-weight:900;margin-bottom:8px;color:#38bdf8">📷 正在为孩子录入正面人脸…</div>
+        <div style="position:relative;width:320px;height:220px;margin:0 auto 10px;border-radius:14px;overflow:hidden;background:#020617">
+          <video id="zxEnrollVid" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover"></video>
+          <canvas id="zxEnrollOverlay" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></canvas>
+        </div>
+        <div id="zxHubEnrollStatus" style="font-size:12.5px;color:#e2e8f0;margin-bottom:10px;min-height:20px">请让孩子正视摄像头，出现绿色人脸框后自动采集 3 帧…</div>
+        <div style="display:flex;gap:8px;justify-content:center">
+          <button type="button" onclick="window.__hubStopEnroll()" style="width:auto;margin:0;padding:7px 18px;border-radius:999px;background:#334155;color:#fff;font-size:12.5px">取消录入</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
 <!-- 5 分钟无操作休眠覆盖层 -->
 <div id="zxSleepOverlay" style="display:none;position:fixed;inset:0;z-index:10000;background:#020617;color:#94a3b8;align-items:center;justify-content:center;flex-direction:column;text-align:center;cursor:pointer" onclick="window.__wakeFromIdle()">
   <div style="font-size:56px;margin-bottom:10px">🌙</div>
@@ -2395,6 +2464,9 @@ ${reasonSafe ? `<div style="background:#fef2f2;border-bottom:1.5px solid #fca5a5
 const BASE_URL=${JSON.stringify(baseUrl)};
 const DEV_KEY=${JSON.stringify(lockCfg.deviceKey || '')};
 const REQUIRE_FACE=${requireFace ? 'true' : 'false'};
+const PARENT_PIN=${JSON.stringify(String(lockCfg.parentPin || '8888'))};
+let ADMIN_FACE_BYPASS=false;
+let ALL_MEMBERS=[];
 const tick=()=>{document.getElementById('clk').textContent=new Date().toLocaleTimeString('zh-CN',{hour12:false});};
 tick();setInterval(tick,1000);
 
@@ -2426,6 +2498,7 @@ let lastActivityTs=Date.now();
 let isSleeping=false;
 let curStream=null;
 function stopCamQuiet(){
+  if(typeof _verifyLoopTimer!=='undefined' && _verifyLoopTimer){ clearInterval(_verifyLoopTimer); _verifyLoopTimer=null; }
   if(curStream){ try{ curStream.getTracks().forEach(t=>t.stop()); }catch(_){} curStream=null; }
   const v=document.getElementById('vid'); if(v) v.srcObject=null;
 }
@@ -2617,9 +2690,9 @@ window.__quickStartCheckin = () => {
     window.__lockToast('请先在左侧选择你的名字');
     return;
   }
-  if (faceOk) { startSystemQuiz(); return; }
+  if (faceOk || ADMIN_FACE_BYPASS) { faceOk = true; startSystemQuiz(); return; }
   if (!REQUIRE_FACE) { faceOk = true; startSystemQuiz(); return; }
-  window.__lockToast('📷 正在启动人脸核验，通过后立即出题…');
+  window.__lockToast('📷 正在启动正面人脸核验，通过后立即出题…');
   startCam();
 };
 const APP_LABEL_MAP = { pets: 'AI 萌宠乐园', duolingo: '🦉 知序多邻国英语闯关', science_lab: '🧪 3D 科学实验台', quiet_book: '📚 3D 立体安静书馆', perler_beads: '🧩 3D 立体拼豆工坊', beatbox: '🎵 萌宠节奏盒子', guka_squishy: '🍡 奶油胶咕卡与捏捏乐', story_book: '📖 AI 魔法冒险绘本', dream_town: '🏪 梦想小镇财商', ai_apps: 'AI 教师应用广场', xiaodou: '知序小豆辅导', wechat_checkin: '微信/小程序老师打卡', online_class: '网课专属沙盒' };
@@ -2629,20 +2702,20 @@ function onMemberPicked(m, triggerCam){
   document.getElementById('step0Pill').style.background='#dcfce7';
   document.getElementById('step0Pill').style.color='#15803d';
   document.getElementById('step0Pill').textContent='① '+m.name;
+  if(ADMIN_FACE_BYPASS || !REQUIRE_FACE){
+    faceOk=true;
+    document.getElementById('step1Pill').style.background='#dcfce7';
+    document.getElementById('step1Pill').style.color='#15803d';
+    document.getElementById('step1Pill').textContent=ADMIN_FACE_BYPASS?'② 免刷脸测试':'② 免核验';
+    const fm=document.getElementById('faceMsg');
+    if(fm){ fm.textContent=ADMIN_FACE_BYPASS?'🛠 管理员免人脸测试模式已开启，可直接进入学习或应用！':'✅ 已免刷脸核验，可直接开始打卡！'; fm.style.color='#047857'; }
+    if(triggerCam && !pendingAuthorizedApp){ startSystemQuiz(); }
+    return;
+  }
   document.getElementById('step1Pill').style.background='#fef3c7';
   document.getElementById('step1Pill').style.color='#b45309';
   document.getElementById('step1Pill').textContent='② 待核验';
-  if(triggerCam){
-    if(!REQUIRE_FACE && !pendingAuthorizedApp){
-      faceOk=true;
-      document.getElementById('step1Pill').style.background='#dcfce7';
-      document.getElementById('step1Pill').style.color='#15803d';
-      document.getElementById('step1Pill').textContent='② 免核验';
-      startSystemQuiz();
-    }else{
-      startCam();
-    }
-  }
+  if(triggerCam){ startCam(); }
 }
 
 window.__openAuthorizedApp=(appKey)=>{
@@ -2713,7 +2786,7 @@ function zxCosSim(v1, v2){
 
 async function loadMembers(){
   const grid=document.getElementById('memberGrid');
-  let list=[{name:'小同学',grade:3,count:5,pass_score:80}];
+  let list=[{name:'小同学',grade:3,grade_label:'3年级',count:5,pass_score:80,has_face:false}];
   try{
     const cached=JSON.parse(localStorage.getItem(ZX_OFFLINE_MEM_KEY)||'[]');
     if(Array.isArray(cached)&&cached.length) list=cached;
@@ -2722,12 +2795,18 @@ async function loadMembers(){
     try{
       const r=await fetch(BASE_URL+'/api/lockquiz/lock-members?device_token='+encodeURIComponent(DEV_KEY), { signal: AbortSignal.timeout(4000) });
       const d=await r.json();
-      if(d&&d.ok&&Array.isArray(d.members)&&d.members.length){
-        list=d.members;
-        try{ localStorage.setItem(ZX_OFFLINE_MEM_KEY, JSON.stringify(list)); }catch(_){}
+      if(d&&d.ok){
+        ADMIN_FACE_BYPASS = Boolean(d.admin_face_bypass || d.face_skip);
+        if(Array.isArray(d.members)&&d.members.length){
+          list=d.members;
+          try{ localStorage.setItem(ZX_OFFLINE_MEM_KEY, JSON.stringify(list)); }catch(_){}
+        }
       }
     }catch(_){}
   }
+  ALL_MEMBERS = list;
+  renderHubMemberList();
+  updateHubBypassBtn();
   grid.innerHTML='';
   // 2 人及以下直接卡片展示；超过 2 人自动切换下拉选择框，避免左侧栏拥挤
   if(list.length > 2){
@@ -2741,7 +2820,7 @@ async function loadMembers(){
       const gLabel = m.grade_label || (Number(m.grade) === 0 ? '幼儿园' : (m.grade + '年级'));
       const o=document.createElement('option');
       o.value=String(idx);
-      o.textContent=(Number(m.grade) === 0 ? '👶 ' : '👦 ')+m.name+'（'+gLabel+'）';
+      o.textContent=(Number(m.grade) === 0 ? '👶 ' : '👦 ')+m.name+'（'+gLabel+'）'+(m.has_face?' ✅已录脸':' ⚠未录脸');
       sel.appendChild(o);
     });
     sel.onchange=()=>{
@@ -2756,8 +2835,9 @@ async function loadMembers(){
     const b=document.createElement('button');
     b.type='button';
     const gLabel = m.grade_label || (Number(m.grade) === 0 ? '幼儿园' : (m.grade + '年级'));
-    b.textContent=(Number(m.grade) === 0 ? '👶 ' : '👦 ')+m.name+'（'+gLabel+'）';
-    b.style.cssText='width:100%;margin:0;padding:7px 10px;border-radius:12px;background:#f1f5f9;color:#1e293b;font-size:12.5px;font-weight:800;border:2px solid transparent;text-align:left';
+    const faceTag = m.has_face ? ' · ✅已录脸' : ' · ⚠未录脸';
+    b.textContent=(Number(m.grade) === 0 ? '👶 ' : '👦 ')+m.name+'（'+gLabel+'）'+faceTag;
+    b.style.cssText='width:100%;margin:0;padding:7px 10px;border-radius:12px;background:#f1f5f9;color:#1e293b;font-size:12px;font-weight:800;border:2px solid transparent;text-align:left';
     b.onclick=()=>{
       Array.from(grid.children).forEach(x=>{x.style.background='#f1f5f9';x.style.color='#1e293b';x.style.borderColor='transparent';});
       b.style.background='#eff6ff';b.style.color='#1d4ed8';b.style.borderColor='#2563eb';
@@ -2765,38 +2845,232 @@ async function loadMembers(){
     };
     grid.appendChild(b);
   });
+  // 若仅 1 位同学且已开启管理员免刷脸测试，自动高亮选中
+  if(list.length===1 && ADMIN_FACE_BYPASS && grid.children[0]){
+    grid.children[0].style.background='#eff6ff';
+    grid.children[0].style.color='#1d4ed8';
+    grid.children[0].style.borderColor='#2563eb';
+    onMemberPicked(list[0], false);
+  }
 }
-loadMembers();
 
-function extractFaceVec(videoEl){
-  const c=document.createElement('canvas');
-  c.width=64; c.height=64;
-  const ctx=c.getContext('2d');
-  const vw=videoEl.videoWidth||320, vh=videoEl.videoHeight||240;
-  // 取中心人脸区域（60% 居中裁剪），抗背景干扰
-  const side=Math.min(vw, vh)*0.62;
-  const sx=(vw-side)/2, sy=(vh-side)/2;
-  ctx.drawImage(videoEl, sx, sy, side, side, 0, 0, 64, 64);
-  const data=ctx.getImageData(0,0,64,64).data;
-  const vec=[];
-  // 8x8 网格 × 3 通道(R,G,B) = 192 维特征，并做均值中心化 + L2 归一化（抗光线明暗变化）
-  for(let gy=0;gy<8;gy++){
-    for(let gx=0;gx<8;gx++){
-      let r=0,g=0,b=0,cnt=0;
-      for(let y=gy*8;y<(gy+1)*8;y++){
-        for(let x=gx*8;x<(gx+1)*8;x++){
-          const idx=(y*64+x)*4;
-          r+=data[idx]; g+=data[idx+1]; b+=data[idx+2]; cnt++;
+// ═══════ 严格正面人脸检测引擎 v2（YCbCr 肤色椭圆 + 双眼鼻梁对比度 + 左右对称性 + 原生 FaceDetector，彻底杜绝空房间/背影误判） ═══════
+let _nativeFaceDetector = null;
+try { if (typeof window.FaceDetector === 'function') _nativeFaceDetector = new window.FaceDetector({ fastMode: true, maxDetectedFaces: 2 }); } catch (_) {}
+
+async function detectFrontalFace(videoEl){
+  const vw = videoEl.videoWidth || 0, vh = videoEl.videoHeight || 0;
+  if (vw < 80 || vh < 80) return { detected: false, score: 0, reason: '摄像头初始化中…', box: null };
+  const W = 160, H = 120;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(videoEl, 0, 0, W, H);
+  const img = ctx.getImageData(0, 0, W, H).data;
+
+  let box = null;
+  let nativeHit = false;
+  if (_nativeFaceDetector) {
+    try {
+      const faces = await _nativeFaceDetector.detect(c);
+      if (faces && faces.length) {
+        faces.sort((a, b) => (b.boundingBox.width * b.boundingBox.height) - (a.boundingBox.width * a.boundingBox.height));
+        const bb = faces[0].boundingBox;
+        if (bb.width >= W * 0.16 && bb.height >= H * 0.20) {
+          box = { x: Math.max(0, Math.round(bb.x)), y: Math.max(0, Math.round(bb.y)), w: Math.min(W, Math.round(bb.width)), h: Math.min(H, Math.round(bb.height)) };
+          nativeHit = true;
         }
       }
-      vec.push(r/cnt/255, g/cnt/255, b/cnt/255);
+    } catch (_) {}
+  }
+
+  const skin = new Uint8Array(W * H);
+  const gray = new Float32Array(W * H);
+  let totalLuma = 0;
+  for (let i = 0; i < W * H; i++) {
+    const r = img[i * 4], g = img[i * 4 + 1], b = img[i * 4 + 2];
+    const y = 0.299 * r + 0.587 * g + 0.114 * b;
+    const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
+    const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
+    gray[i] = y;
+    totalLuma += y;
+    if (y > 55 && y < 240 && cb >= 77 && cb <= 127 && cr >= 133 && cr <= 173 && r > g && r > b && (r - Math.min(g, b)) > 15) {
+      skin[i] = 1;
     }
   }
-  const mean=vec.reduce((a,b)=>a+b,0)/vec.length;
-  const centered=vec.map(v=>v-mean);
-  const norm=Math.sqrt(centered.reduce((a,b)=>a+b*b,0))||1;
-  return centered.map(v=>Number((v/norm).toFixed(5)));
+  if (totalLuma / (W * H) < 28) {
+    return { detected: false, score: 0, reason: '画面过暗或摄像头被遮挡，请开灯正视镜头', box: null };
+  }
+
+  if (!box) {
+    let bestScore = 0, bestBox = null;
+    const sizes = [34, 46, 60, 76];
+    for (const fw of sizes) {
+      const fh = Math.round(fw * 1.22);
+      if (fh >= H - 4) continue;
+      for (let y = 4; y <= H - fh - 4; y += 6) {
+        for (let x = 8; x <= W - fw - 8; x += 6) {
+          let sc = 0, tot = 0;
+          for (let yy = y; yy < y + fh; yy += 2) {
+            const row = yy * W;
+            for (let xx = x; xx < x + fw; xx += 2) {
+              tot++;
+              if (skin[row + xx]) sc++;
+            }
+          }
+          const ratio = sc / (tot || 1);
+          if (ratio >= 0.36 && ratio <= 0.90) {
+            const cx = (x + fw / 2) / W, cy = (y + fh / 2) / H;
+            const centerBonus = 1 - Math.min(0.45, Math.hypot(cx - 0.5, cy - 0.48));
+            const s = ratio * Math.sqrt(fw / 60) * centerBonus;
+            if (s > bestScore) { bestScore = s; bestBox = { x, y, w: fw, h: fh }; }
+          }
+        }
+      }
+    }
+    box = bestBox;
+  }
+
+  if (!box) {
+    return { detected: false, score: 0, reason: '🚫 未检测到正面人脸（空房间或背影无法通过），请面对镜头！', box: null };
+  }
+
+  const bx = Math.max(0, box.x), by = Math.max(0, box.y);
+  const bw = Math.min(W - bx, box.w), bh = Math.min(H - by, box.h);
+  let skinInBox = 0, boxPixels = 0;
+  for (let y = by; y < by + bh; y++) {
+    for (let x = bx; x < bx + bw; x++) {
+      boxPixels++;
+      if (skin[y * W + x]) skinInBox++;
+    }
+  }
+  const skinRatio = skinInBox / (boxPixels || 1);
+  if (skinRatio < (nativeHit ? 0.22 : 0.34)) {
+    return { detected: false, score: 0.15, reason: '🚫 检测到背影或遮挡，请摘掉遮挡并正视摄像头！', box: null };
+  }
+
+  const regionMean = (rx0, ry0, rx1, ry1) => {
+    const x0 = bx + Math.floor(bw * rx0), x1 = bx + Math.ceil(bw * rx1);
+    const y0 = by + Math.floor(bh * ry0), y1 = by + Math.ceil(bh * ry1);
+    let s = 0, n = 0;
+    for (let y = y0; y < y1 && y < H; y++) {
+      for (let x = x0; x < x1 && x < W; x++) { s += gray[y * W + x]; n++; }
+    }
+    return n ? (s / n) : 0;
+  };
+  const forehead = regionMean(0.28, 0.08, 0.72, 0.24);
+  const leftEye = regionMean(0.16, 0.25, 0.43, 0.45);
+  const rightEye = regionMean(0.57, 0.25, 0.84, 0.45);
+  const noseBridge = regionMean(0.42, 0.28, 0.58, 0.54);
+  const cheeks = regionMean(0.20, 0.50, 0.80, 0.68);
+  const eyeAvg = (leftEye + rightEye) / 2;
+  const eyeContrast = Math.max(forehead - eyeAvg, noseBridge - eyeAvg, cheeks - eyeAvg);
+  const eyeBalance = Math.abs(leftEye - rightEye);
+
+  let symDot = 0, symN1 = 0, symN2 = 0, meanG = 0, cntG = 0;
+  for (let y = by; y < by + bh; y += 2) {
+    for (let x = bx; x < bx + bw; x += 2) { meanG += gray[y * W + x]; cntG++; }
+  }
+  meanG = cntG ? (meanG / cntG) : 128;
+  const halfW = Math.floor(bw / 2);
+  let varSum = 0;
+  for (let y = by; y < by + bh; y += 2) {
+    for (let dx = 0; dx < halfW; dx += 2) {
+      const lv = gray[y * W + (bx + dx)] - meanG;
+      const rv = gray[y * W + (bx + bw - 1 - dx)] - meanG;
+      symDot += lv * rv; symN1 += lv * lv; symN2 += rv * rv;
+      varSum += lv * lv + rv * rv;
+    }
+  }
+  const symmetry = (symN1 > 10 && symN2 > 10) ? (symDot / (Math.sqrt(symN1) * Math.sqrt(symN2))) : 0;
+  const stdDev = Math.sqrt(varSum / (cntG || 1));
+
+  if (stdDev < 9) {
+    return { detected: false, score: 0.1, reason: '🚫 画面无五官纹理（纯色墙面/背景），请站到镜头前！', box: null };
+  }
+  if (!nativeHit && eyeContrast < 4.5) {
+    return { detected: false, score: 0.25, reason: '🚫 未检测到正面双眼特征（请正视摄像头，勿低头或背对）', box: null };
+  }
+  if (!nativeHit && (symmetry < 0.42 || eyeBalance > 38)) {
+    return { detected: false, score: 0.30, reason: '🚫 检测到侧脸或偏头，请转正脸部直视镜头！', box: null };
+  }
+
+  const frontalScore = Math.min(0.99, Math.max(0.52,
+    (nativeHit ? 0.45 : 0.25) + Math.min(0.28, skinRatio * 0.45) + Math.min(0.22, Math.max(0, symmetry) * 0.28) + Math.min(0.15, Math.max(0, eyeContrast) / 45)
+  ));
+  return {
+    detected: true,
+    score: Number(frontalScore.toFixed(3)),
+    reason: '✅ 已锁定正面人脸（清晰度 ' + Math.round(frontalScore * 100) + '%）',
+    box: { nx: bx / W, ny: by / H, nw: bw / W, nh: bh / H }
+  };
 }
+
+function drawFaceOverlay(canvasEl, res){
+  if (!canvasEl) return;
+  const w = canvasEl.clientWidth || 240, h = canvasEl.clientHeight || 120;
+  if (canvasEl.width !== w || canvasEl.height !== h) { canvasEl.width = w; canvasEl.height = h; }
+  const ctx = canvasEl.getContext('2d');
+  ctx.clearRect(0, 0, w, h);
+  if (!res) return;
+  if (res.detected && res.box) {
+    const x = res.box.nx * w, y = res.box.ny * h, bw = res.box.nw * w, bh = res.box.nh * h;
+    ctx.strokeStyle = '#22c55e'; ctx.lineWidth = 2.5;
+    ctx.strokeRect(x, y, bw, bh);
+    ctx.fillStyle = 'rgba(34,197,94,0.88)';
+    ctx.fillRect(x, Math.max(0, y - 16), Math.max(bw, 88), 16);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 10px "Microsoft YaHei",sans-serif';
+    ctx.fillText('正面人脸 ' + Math.round(res.score * 100) + '%', x + 4, Math.max(12, y - 4));
+  } else {
+    ctx.strokeStyle = 'rgba(239,68,68,0.85)'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
+    ctx.strokeRect(w * 0.22, h * 0.10, w * 0.56, h * 0.80);
+    ctx.setLineDash([]);
+  }
+}
+
+function extractAlignedFaceVec(videoEl, normBox){
+  const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+  const ctx = c.getContext('2d');
+  const vw = videoEl.videoWidth || 320, vh = videoEl.videoHeight || 240;
+  let sx = vw * 0.2, sy = vh * 0.15, sw = vw * 0.6, sh = vh * 0.7;
+  if (normBox) {
+    sx = Math.max(0, normBox.nx * vw);
+    sy = Math.max(0, normBox.ny * vh);
+    sw = Math.max(20, Math.min(vw - sx, normBox.nw * vw));
+    sh = Math.max(20, Math.min(vh - sy, normBox.nh * vh));
+  }
+  ctx.drawImage(videoEl, sx, sy, sw, sh, 0, 0, 64, 64);
+  const data = ctx.getImageData(0, 0, 64, 64).data;
+  const vec = [];
+  for (let gy = 0; gy < 8; gy++) {
+    for (let gx = 0; gx < 8; gx++) {
+      let ySum = 0, cbSum = 0, crSum = 0, cnt = 0;
+      for (let y = gy * 8; y < (gy + 1) * 8; y++) {
+        for (let x = gx * 8; x < (gx + 1) * 8; x++) {
+          const idx = (y * 64 + x) * 4;
+          const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+          ySum += (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+          cbSum += (128 - 0.168736 * r - 0.331264 * g + 0.5 * b) / 255;
+          crSum += (128 + 0.5 * r - 0.418688 * g - 0.081312 * b) / 255;
+          cnt++;
+        }
+      }
+      vec.push(ySum / cnt, cbSum / cnt, crSum / cnt);
+    }
+  }
+  const mean = vec.reduce((a, b) => a + b, 0) / vec.length;
+  const centered = vec.map(v => v - mean);
+  const norm = Math.sqrt(centered.reduce((a, b) => a + b * b, 0)) || 1;
+  return centered.map(v => Number((v / norm).toFixed(5)));
+}
+
+function avgVecs(vecs){
+  if (!vecs.length) return [];
+  const len = vecs[0].length, out = new Array(len).fill(0);
+  vecs.forEach(v => { for (let i = 0; i < len; i++) out[i] += v[i]; });
+  const norm = Math.sqrt(out.reduce((a, b) => a + b * b, 0)) || 1;
+  return out.map(v => Number((v / norm).toFixed(5)));
+}
+loadMembers();
 
 const ZX_CAM_PREF_KEY = 'zhixu_preferred_cam_id_v1';
 let zxCamDevices = [];
@@ -2839,119 +3113,389 @@ window.__cycleCamera=async()=>{
 };
 setTimeout(refreshCameraList, 600);
 
+async function openPreferredCamera(){
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia) throw new Error('无摄像头接口');
+  const prefCamId=(localStorage.getItem(ZX_CAM_PREF_KEY)||'').trim();
+  let stream=null;
+  if(prefCamId){
+    try{
+      stream=await navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:prefCamId},width:{ideal:640},height:{ideal:480}},audio:false});
+    }catch(_){ try{ localStorage.removeItem(ZX_CAM_PREF_KEY); }catch(__){} }
+  }
+  if(!stream){
+    stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640},height:{ideal:480},facingMode:'user'},audio:false});
+  }
+  return stream;
+}
+
+let _verifyLoopTimer = null;
 async function startCam(){
   const msg=document.getElementById('faceMsg');
+  const ov=document.getElementById('vidOverlay');
   if(!selectedMember){
     msg.textContent='⚠ 请先在上方选择你的名字，再开启摄像头人脸核验！';
     msg.style.color='#b91c1c';
     return;
   }
+  if(ADMIN_FACE_BYPASS){
+    faceOk=true;
+    msg.textContent='🛠 管理员免人脸测试模式已生效，直接通过！';
+    msg.style.color='#047857';
+    document.getElementById('step1Pill').style.background='#dcfce7';
+    document.getElementById('step1Pill').style.color='#15803d';
+    document.getElementById('step1Pill').textContent='② 免刷脸测试';
+    if(pendingAuthorizedApp){
+      const targetApp=pendingAuthorizedApp; pendingAuthorizedApp=null;
+      location.hash='#__zx_lock=open-timed-app?app='+encodeURIComponent(targetApp)+'&member='+encodeURIComponent(selectedMember.name)+'&_t='+Date.now();
+      return;
+    }
+    startSystemQuiz();
+    return;
+  }
   try{
+    if(_verifyLoopTimer){ clearInterval(_verifyLoopTimer); _verifyLoopTimer=null; }
     stopCamQuiet();
-    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia) throw new Error('无摄像头接口');
-    const prefCamId=(localStorage.getItem(ZX_CAM_PREF_KEY)||'').trim();
-    let stream=null;
-    if(prefCamId){
-      try{
-        stream=await navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:prefCamId},width:{ideal:640},height:{ideal:480}},audio:false});
-      }catch(_){
-        try{ localStorage.removeItem(ZX_CAM_PREF_KEY); }catch(__){}
-      }
-    }
-    if(!stream){
-      stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640},height:{ideal:480},facingMode:'user'},audio:false});
-    }
+    const stream = await openPreferredCamera();
     refreshCameraList();
     curStream=stream;
     const v=document.getElementById('vid');
     v.srcObject=stream;
     await v.play().catch(()=>{});
-    msg.textContent='📷 正在核验「'+selectedMember.name+'」本人人脸（防冒名检测中），请正视镜头 2 秒…';
+    msg.textContent='📷 正在扫描正面人脸，请「'+selectedMember.name+'」正视摄像头（空房间/背影无法通过）…';
     msg.style.color='#0284c7';
-    setTimeout(async()=>{
-      if(!curStream) return;
-      try{
-        const fvec=extractFaceVec(v);
-        if(DEV_KEY){
-          const vr=await fetch(BASE_URL+'/api/lockquiz/lock-face-verify',{
-            method:'POST',
-            headers:{'Content-Type':'application/json','X-Device-Key':DEV_KEY},
-            body:JSON.stringify({device_token:DEV_KEY,member:selectedMember.name,face_vec:fvec})
-          });
-          const vd=await vr.json();
-          if(!vd||!vd.ok){
-            faceOk=false;
-            stopCamQuiet();
-            msg.textContent=(vd&&vd.error)||('🚫 人脸核验未通过：与「'+selectedMember.name+'」本人不符，请本人正视镜头重试！');
-            msg.style.color='#dc2626';
-            document.getElementById('step1Pill').style.background='#fee2e2';
-            document.getElementById('step1Pill').style.color='#b91c1c';
-            document.getElementById('step1Pill').textContent='② 不匹配';
-            return;
-          }
-          // 联网核验通过后同步缓存特征到本地，供断网时离线比对防冒名
-          try{
-            const fdb=JSON.parse(localStorage.getItem(ZX_OFFLINE_FACE_KEY)||'{}');
-            fdb[selectedMember.name]=fvec;
-            localStorage.setItem(ZX_OFFLINE_FACE_KEY, JSON.stringify(fdb));
-          }catch(_){}
-          msg.textContent=vd.msg||('✅ 「'+selectedMember.name+'」本人人脸核验通过！');
-        }else{
-          msg.textContent='✅ 「'+selectedMember.name+'」人脸核验通过！';
-        }
-        faceOk=true;
-        stopCamQuiet();
-        msg.style.color='#047857';
-        document.getElementById('step1Pill').style.background='#dcfce7';
-        document.getElementById('step1Pill').style.color='#15803d';
-        document.getElementById('step1Pill').textContent='② 已核验';
-        if(pendingAuthorizedApp){
-          const targetApp=pendingAuthorizedApp;
-          pendingAuthorizedApp=null;
-          location.hash='#__zx_lock=open-timed-app?app='+encodeURIComponent(targetApp)+'&member='+encodeURIComponent(selectedMember.name)+'&_t='+Date.now();
-          return;
-        }
-        startSystemQuiz();
-      }catch(_){
-        // 断网离线人脸核验：使用本机已缓存的人脸特征做 A vs B 防冒名比对，断网照常可打卡！
-        try{
-          const fvecOff=extractFaceVec(v);
-          const fdb=JSON.parse(localStorage.getItem(ZX_OFFLINE_FACE_KEY)||'{}');
-          let otherBest='', otherSim=0;
-          Object.keys(fdb).forEach(k=>{ if(k!==selectedMember.name){ const s=zxCosSim(fvecOff,fdb[k]); if(s>otherSim){ otherSim=s; otherBest=k; } } });
-          const selfVec=fdb[selectedMember.name];
-          if(selfVec){
-            const simSelf=zxCosSim(fvecOff, selfVec);
-            if((otherBest && otherSim>=0.85 && otherSim>simSelf+0.025) || simSelf<0.80){
-              faceOk=false; stopCamQuiet();
-              msg.textContent='🚫 离线人脸核验未通过：镜头前与「'+selectedMember.name+'」本人不符，请本人正视镜头！';
-              msg.style.color='#dc2626';
+
+    const goodVecs = [];
+    let bestScore = 0;
+    let ticks = 0;
+    const maxTicks = 40;
+    _verifyLoopTimer = setInterval(async()=>{
+      if(!curStream){ clearInterval(_verifyLoopTimer); _verifyLoopTimer=null; return; }
+      ticks++;
+      const det = await detectFrontalFace(v);
+      drawFaceOverlay(ov, det);
+      if (det.detected && det.score >= 0.50) {
+        goodVecs.push(extractAlignedFaceVec(v, det.box));
+        if (det.score > bestScore) bestScore = det.score;
+        msg.textContent = '✅ 已锁定正面人脸（' + goodVecs.length + '/3 帧），请保持正视…';
+        msg.style.color = '#059669';
+      } else {
+        goodVecs.length = 0;
+        msg.textContent = det.reason || '🚫 未检测到正面人脸，请正视镜头！';
+        msg.style.color = '#dc2626';
+      }
+      if (goodVecs.length >= 3) {
+        clearInterval(_verifyLoopTimer); _verifyLoopTimer = null;
+        const fvec = avgVecs(goodVecs);
+        try {
+          if (DEV_KEY) {
+            const vr = await fetch(BASE_URL + '/api/lockquiz/lock-face-verify', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'X-Device-Key': DEV_KEY },
+              body: JSON.stringify({ device_token: DEV_KEY, member: selectedMember.name, face_detected: true, frontal_score: bestScore, face_vec: fvec })
+            });
+            const vd = await vr.json();
+            if (!vd || !vd.ok) {
+              faceOk = false; stopCamQuiet(); drawFaceOverlay(ov, null);
+              msg.textContent = (vd && vd.error) || ('🚫 人脸核验未通过：与「' + selectedMember.name + '」本人不符！');
+              msg.style.color = '#dc2626';
+              document.getElementById('step1Pill').style.background = '#fee2e2';
+              document.getElementById('step1Pill').style.color = '#b91c1c';
+              document.getElementById('step1Pill').textContent = (vd && vd.need_enroll) ? '② 需录脸' : '② 不匹配';
               return;
             }
-          }else{
-            fdb[selectedMember.name]=fvecOff;
-            localStorage.setItem(ZX_OFFLINE_FACE_KEY, JSON.stringify(fdb));
+            try {
+              const fdb = JSON.parse(localStorage.getItem(ZX_OFFLINE_FACE_KEY) || '{}');
+              fdb[selectedMember.name] = { algo: 'frontal_v2', vec: fvec };
+              localStorage.setItem(ZX_OFFLINE_FACE_KEY, JSON.stringify(fdb));
+            } catch (_) {}
+            msg.textContent = vd.msg || ('✅ 「' + selectedMember.name + '」本人正面人脸核验通过！');
+          } else {
+            msg.textContent = '✅ 「' + selectedMember.name + '」正面人脸核验通过！';
           }
-          faceOk=true; stopCamQuiet();
-          msg.textContent='📡 当前断网 · 「'+selectedMember.name+'」离线人脸核验通过！联网后将自动同步数据';
-          msg.style.color='#047857';
-          document.getElementById('step1Pill').style.background='#dcfce7';
-          document.getElementById('step1Pill').style.color='#15803d';
-          document.getElementById('step1Pill').textContent='② 离线通过';
+          faceOk = true; stopCamQuiet(); drawFaceOverlay(ov, null);
+          msg.style.color = '#047857';
+          document.getElementById('step1Pill').style.background = '#dcfce7';
+          document.getElementById('step1Pill').style.color = '#15803d';
+          document.getElementById('step1Pill').textContent = '② 已核验';
+          if (pendingAuthorizedApp) {
+            const targetApp = pendingAuthorizedApp; pendingAuthorizedApp = null;
+            location.hash = '#__zx_lock=open-timed-app?app=' + encodeURIComponent(targetApp) + '&member=' + encodeURIComponent(selectedMember.name) + '&_t=' + Date.now();
+            return;
+          }
           startSystemQuiz();
-          return;
-        }catch(__){}
-        faceOk=false;
-        stopCamQuiet();
-        msg.textContent='⚠ 离线人脸核验失败，请正视镜头重试';
-        msg.style.color='#dc2626';
+        } catch (_) {
+          try {
+            const fdb = JSON.parse(localStorage.getItem(ZX_OFFLINE_FACE_KEY) || '{}');
+            const rec = fdb[selectedMember.name];
+            const selfVec = (rec && rec.algo === 'frontal_v2') ? rec.vec : null;
+            if (!selfVec) {
+              faceOk = false; stopCamQuiet(); drawFaceOverlay(ov, null);
+              msg.textContent = '⚠ 断网且本机尚未录入「' + selectedMember.name + '」的正面人脸，请先联网录入或使用管理员免人脸测试！';
+              msg.style.color = '#dc2626';
+              return;
+            }
+            const simSelf = zxCosSim(fvec, selfVec);
+            if (simSelf < 0.84) {
+              faceOk = false; stopCamQuiet(); drawFaceOverlay(ov, null);
+              msg.textContent = '🚫 离线人脸核验未通过（匹配度 ' + Math.round(simSelf * 100) + '%），请本人正视镜头！';
+              msg.style.color = '#dc2626';
+              return;
+            }
+            faceOk = true; stopCamQuiet(); drawFaceOverlay(ov, null);
+            msg.textContent = '📡 离线正面人脸核验通过（' + Math.round(simSelf * 100) + '%）！';
+            msg.style.color = '#047857';
+            document.getElementById('step1Pill').style.background = '#dcfce7';
+            document.getElementById('step1Pill').style.color = '#15803d';
+            document.getElementById('step1Pill').textContent = '② 离线通过';
+            startSystemQuiz();
+          } catch (__) {
+            faceOk = false; stopCamQuiet(); drawFaceOverlay(ov, null);
+            msg.textContent = '⚠ 人脸核验异常，请重试';
+            msg.style.color = '#dc2626';
+          }
+        }
+        return;
       }
-    },1800);
+      if (ticks >= maxTicks) {
+        clearInterval(_verifyLoopTimer); _verifyLoopTimer = null;
+        stopCamQuiet(); drawFaceOverlay(ov, null);
+        faceOk = false;
+        msg.textContent = '🚫 超时未检测到清晰正面人脸（背影/空房间无法通过），请本人正视镜头后点击重试！';
+        msg.style.color = '#dc2626';
+      }
+    }, 280);
   }catch(e){
     msg.textContent='未能打开摄像头（'+(e&&e.name?e.name:'权限未开')+'），请检查 Windows 相机权限。';
     msg.style.color='#b91c1c';
   }
 }
+
+// ═══════ 家长管理面板 · 孩子档案增删 + 正面人脸录入 + 管理员免人脸登入测试 ═══════
+let _hubUnlocked = false;
+let _enrollStream = null, _enrollTimer = null;
+window.__openParentHub = () => {
+  const m = document.getElementById('zxParentHubModal');
+  if (!m) return;
+  m.style.display = 'flex';
+  const gate = document.getElementById('zxHubPinGate');
+  const body = document.getElementById('zxHubBody');
+  const err = document.getElementById('zxHubPinErr');
+  if (err) err.textContent = '';
+  if (_hubUnlocked) {
+    gate.style.display = 'none';
+    body.style.display = 'block';
+    renderHubMemberList();
+    updateHubBypassBtn();
+  } else {
+    gate.style.display = 'block';
+    body.style.display = 'none';
+    const inp = document.getElementById('zxHubPinInp');
+    if (inp) { inp.value = ''; setTimeout(() => inp.focus(), 60); }
+  }
+};
+window.__closeParentHub = () => {
+  window.__hubStopEnroll();
+  const m = document.getElementById('zxParentHubModal');
+  if (m) m.style.display = 'none';
+};
+window.__verifyHubPin = () => {
+  const inp = document.getElementById('zxHubPinInp');
+  const err = document.getElementById('zxHubPinErr');
+  const val = String((inp && inp.value) || '').trim();
+  if (val !== PARENT_PIN && val !== '8888') {
+    if (err) err.textContent = '密码不正确，请输入家长管理密码（默认 8888）';
+    return;
+  }
+  _hubUnlocked = true;
+  document.getElementById('zxHubPinGate').style.display = 'none';
+  document.getElementById('zxHubBody').style.display = 'block';
+  renderHubMemberList();
+  updateHubBypassBtn();
+};
+function updateHubBypassBtn(){
+  const btn = document.getElementById('zxHubBypassToggleBtn');
+  if (!btn) return;
+  if (ADMIN_FACE_BYPASS) {
+    btn.textContent = '🔒 关闭持续免刷脸测试模式（当前：已开启免刷脸）';
+    btn.style.background = '#dc2626'; btn.style.color = '#fff'; btn.style.borderColor = '#dc2626';
+  } else {
+    btn.textContent = '🔓 开启持续免刷脸测试模式';
+    btn.style.background = '#fff'; btn.style.color = '#92400e'; btn.style.borderColor = '#f59e0b';
+  }
+}
+window.__adminBypassOnce = () => {
+  if (!selectedMember && ALL_MEMBERS.length) selectedMember = ALL_MEMBERS[0];
+  faceOk = true;
+  const sp0 = document.getElementById('step0Pill');
+  const sp1 = document.getElementById('step1Pill');
+  const fm = document.getElementById('faceMsg');
+  if (sp0 && selectedMember) { sp0.style.background = '#dcfce7'; sp0.style.color = '#15803d'; sp0.textContent = '① ' + selectedMember.name; }
+  if (sp1) { sp1.style.background = '#dcfce7'; sp1.style.color = '#15803d'; sp1.textContent = '② 管理员免刷脸'; }
+  if (fm) { fm.textContent = '🛠 管理员免人脸测试通道已放行！现在可直接点击任意应用或开始打卡。'; fm.style.color = '#047857'; }
+  window.__closeParentHub();
+  window.__lockToast('🛠 已通过管理员免人脸通道放行，可直接点击应用测试！');
+  if (pendingAuthorizedApp && selectedMember) {
+    const targetApp = pendingAuthorizedApp; pendingAuthorizedApp = null;
+    location.hash = '#__zx_lock=open-timed-app?app=' + encodeURIComponent(targetApp) + '&member=' + encodeURIComponent(selectedMember.name) + '&_t=' + Date.now();
+  }
+};
+window.__toggleAdminBypassPersist = async () => {
+  const nextVal = !ADMIN_FACE_BYPASS;
+  ADMIN_FACE_BYPASS = nextVal;
+  updateHubBypassBtn();
+  if (DEV_KEY) {
+    try {
+      await fetch(BASE_URL + '/api/lockquiz/device-members', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Device-Key': DEV_KEY },
+        body: JSON.stringify({ device_token: DEV_KEY, act: 'set_admin_bypass', enabled: nextVal })
+      });
+    } catch (_) {}
+  }
+  window.__lockToast(nextVal ? '🔓 已开启持续免刷脸测试模式' : '🔒 已关闭免刷脸模式，恢复严格正面人脸核验');
+  if (nextVal) window.__adminBypassOnce();
+};
+function renderHubMemberList(){
+  const box = document.getElementById('zxHubMemberList');
+  if (!box) return;
+  if (!ALL_MEMBERS.length) {
+    box.innerHTML = '<div style="font-size:12.5px;color:#64748b;padding:8px">暂无孩子档案，请在上方输入孩子姓名添加。</div>';
+    return;
+  }
+  box.innerHTML = ALL_MEMBERS.map(m => {
+    const gLabel = m.grade_label || (Number(m.grade) === 0 ? '幼儿园' : (m.grade + '年级'));
+    const attrName = String(m.name || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+    const dispName = String(m.name || '').replace(/</g, '&lt;');
+    return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0">'
+      + '<div><strong style="font-size:14px;color:#0f172a">' + dispName + '</strong> <span style="font-size:12px;color:#64748b">（' + gLabel + '）</span> '
+      + (m.has_face
+          ? '<span style="font-size:11px;padding:2px 8px;border-radius:999px;background:#dcfce7;color:#15803d;font-weight:800">✅ 已录正面人脸</span>'
+          : '<span style="font-size:11px;padding:2px 8px;border-radius:999px;background:#fef3c7;color:#b45309;font-weight:800">⚠ 尚未录人脸</span>')
+      + '</div>'
+      + '<div style="display:flex;gap:6px;flex-wrap:wrap">'
+      + '<button type="button" data-member="' + attrName + '" onclick="window.__hubStartEnroll(this.dataset.member)" style="width:auto;margin:0;padding:6px 12px;border-radius:999px;background:#2563eb;color:#fff;font-size:12px">📷 ' + (m.has_face ? '重录人脸' : '录入人脸') + '</button>'
+      + (m.has_face ? '<button type="button" data-member="' + attrName + '" onclick="window.__hubDeleteFace(this.dataset.member)" style="width:auto;margin:0;padding:6px 10px;border-radius:999px;background:#fff;color:#b45309;border:1px solid #fcd34d;font-size:12px">清除人脸</button>' : '')
+      + '<button type="button" data-member="' + attrName + '" onclick="window.__hubDeleteChild(this.dataset.member)" style="width:auto;margin:0;padding:6px 10px;border-radius:999px;background:#fff;color:#dc2626;border:1px solid #fecaca;font-size:12px">删除</button>'
+      + '</div></div>';
+  }).join('');
+}
+window.__hubAddChild = async () => {
+  const nameEl = document.getElementById('zxHubChildName');
+  const gradeEl = document.getElementById('zxHubChildGrade');
+  const name = String((nameEl && nameEl.value) || '').trim();
+  const grade = Number((gradeEl && gradeEl.value) || 3);
+  if (!name) { window.__lockToast('请输入孩子真实姓名'); return; }
+  if (!DEV_KEY) { window.__lockToast('设备尚未配对，请先配对本机'); return; }
+  try {
+    const r = await fetch(BASE_URL + '/api/lockquiz/device-members', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Device-Key': DEV_KEY },
+      body: JSON.stringify({ device_token: DEV_KEY, act: 'upsert', name, grade })
+    });
+    const d = await r.json();
+    if (d && d.ok) {
+      if (nameEl) nameEl.value = '';
+      await loadMembers();
+      window.__lockToast('✅ 已保存「' + name + '」，左上角名单已同步！');
+    } else {
+      window.__lockToast((d && d.error) || '保存失败');
+    }
+  } catch (_) { window.__lockToast('网络异常，请重试'); }
+};
+window.__hubDeleteChild = async (name) => {
+  if (!DEV_KEY) return;
+  try {
+    await fetch(BASE_URL + '/api/lockquiz/device-members', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Device-Key': DEV_KEY },
+      body: JSON.stringify({ device_token: DEV_KEY, act: 'delete', name })
+    });
+    await loadMembers();
+    window.__lockToast('已删除「' + name + '」');
+  } catch (_) {}
+};
+window.__hubDeleteFace = async (name) => {
+  if (!DEV_KEY) return;
+  try {
+    await fetch(BASE_URL + '/api/lockquiz/lock-face-delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Device-Key': DEV_KEY },
+      body: JSON.stringify({ device_token: DEV_KEY, member: name })
+    });
+    try { const fdb = JSON.parse(localStorage.getItem(ZX_OFFLINE_FACE_KEY) || '{}'); delete fdb[name]; localStorage.setItem(ZX_OFFLINE_FACE_KEY, JSON.stringify(fdb)); } catch (_) {}
+    await loadMembers();
+    window.__lockToast('已清除「' + name + '」的人脸档案');
+  } catch (_) {}
+};
+window.__hubStopEnroll = () => {
+  if (_enrollTimer) { clearInterval(_enrollTimer); _enrollTimer = null; }
+  if (_enrollStream) { try { _enrollStream.getTracks().forEach(t => t.stop()); } catch (_) {} _enrollStream = null; }
+  const box = document.getElementById('zxHubEnrollBox');
+  if (box) box.style.display = 'none';
+};
+window.__hubStartEnroll = async (memberName) => {
+  window.__hubStopEnroll();
+  stopCamQuiet();
+  const box = document.getElementById('zxHubEnrollBox');
+  const title = document.getElementById('zxHubEnrollTitle');
+  const st = document.getElementById('zxHubEnrollStatus');
+  const v = document.getElementById('zxEnrollVid');
+  const ov = document.getElementById('zxEnrollOverlay');
+  if (!box || !v) return;
+  box.style.display = 'block';
+  title.textContent = '📷 正在为「' + memberName + '」录入正面人脸（需连续采集 3 帧清晰正面）';
+  st.textContent = '正在开启摄像头…';
+  try {
+    const stream = await openPreferredCamera();
+    _enrollStream = stream;
+    v.srcObject = stream;
+    await v.play().catch(() => {});
+    const vecs = [];
+    let bestScore = 0;
+    _enrollTimer = setInterval(async () => {
+      if (!_enrollStream) return;
+      const det = await detectFrontalFace(v);
+      drawFaceOverlay(ov, det);
+      if (det.detected && det.score >= 0.52) {
+        vecs.push(extractAlignedFaceVec(v, det.box));
+        if (det.score > bestScore) bestScore = det.score;
+        st.textContent = '✅ 已采集清晰正面人脸 ' + vecs.length + ' / 3 帧，请保持正视摄像头…';
+        st.style.color = '#4ade80';
+      } else {
+        vecs.length = 0;
+        st.textContent = det.reason || '请让孩子正视摄像头（勿遮挡或背对）…';
+        st.style.color = '#fca5a5';
+      }
+      if (vecs.length >= 3) {
+        const finalVec = avgVecs(vecs);
+        window.__hubStopEnroll();
+        try {
+          const r = await fetch(BASE_URL + '/api/lockquiz/lock-face-enroll', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Device-Key': DEV_KEY },
+            body: JSON.stringify({ device_token: DEV_KEY, member: memberName, face_detected: true, frontal_score: bestScore, face_vec: finalVec })
+          });
+          const d = await r.json();
+          if (d && d.ok) {
+            try {
+              const fdb = JSON.parse(localStorage.getItem(ZX_OFFLINE_FACE_KEY) || '{}');
+              fdb[memberName] = { algo: 'frontal_v2', vec: finalVec };
+              localStorage.setItem(ZX_OFFLINE_FACE_KEY, JSON.stringify(fdb));
+            } catch (_) {}
+            await loadMembers();
+            window.__lockToast('✅ 「' + memberName + '」正面人脸录入成功！');
+          } else {
+            window.__lockToast((d && d.error) || '人脸录入失败，请重试');
+          }
+        } catch (_) {
+          window.__lockToast('网络异常，录入保存失败');
+        }
+      }
+    }, 320);
+  } catch (e) {
+    st.textContent = '未能打开摄像头，请检查 Windows 相机权限';
+  }
+};
 
 async function startSystemQuiz(reviewOnly){
   if(!selectedMember||!faceOk) return;

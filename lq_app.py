@@ -164,6 +164,54 @@ def _reset_settings_cache():
     g._settings_cache = None
 
 
+@app.before_request
+def _device_token_auto_auth():
+    """已配对的学习电脑免密直达授权应用：凭有效 device_token 自动建立受限学习会话，不再弹窗要账号密码，且严格禁止访问家长/管理员后台。"""
+    p = request.path or ''
+    if p.startswith('/static/') or p == '/favicon.ico':
+        return None
+    # 若当前是已配对孩子电脑的受限免密会话，禁止越权访问系统后台与家长远程管控页
+    if session.get('zx_device_child_mode'):
+        if (p == '/users' or p.startswith('/users/') or p.startswith('/admin')
+                or p.startswith('/lockquiz/remote') or p.startswith('/lockquiz/device/')):
+            return redirect(url_for('desktop_bound_space'))
+        return None
+    if current_user.is_authenticated:
+        return None
+    raw_tok = (request.args.get('device_token') or request.headers.get('X-Device-Key') or request.cookies.get('zhixu_dev_token') or '').strip()
+    if not raw_tok:
+        return None
+    # 仅允许孩子学习空间与创意/打卡应用免密进入，绝不放行管理后台
+    blocked_prefixes = ('/users', '/admin', '/lockquiz/remote', '/lockquiz/device/', '/login', '/logout')
+    if any(p == bp or p.startswith(bp) for bp in blocked_prefixes):
+        return None
+    allowed_prefixes = ('/desktop/bound', '/zhixu/', '/lockquiz', '/lqf/', '/api/zhixu/', '/api/lockquiz/')
+    if not any(p == ap or p.startswith(ap) for ap in allowed_prefixes):
+        return None
+    try:
+        dev = _auth_device_key(raw_tok)
+        if dev and dev.owner_id:
+            owner = db.session.get(User, int(dev.owner_id))
+            if owner:
+                login_user(owner, remember=False)
+                session['zx_device_child_mode'] = int(dev.id)
+                g._zx_set_dev_cookie = raw_tok
+    except Exception:
+        pass
+    return None
+
+
+@app.after_request
+def _device_token_persist_cookie(resp):
+    tok = getattr(g, '_zx_set_dev_cookie', None)
+    if tok:
+        try:
+            resp.set_cookie('zhixu_dev_token', tok, httponly=False, samesite='Lax', max_age=86400 * 30)
+        except Exception:
+            pass
+    return resp
+
+
 def get_setting(key, default=None):
     c = _settings_cache()
     if c is not None:
@@ -22495,9 +22543,76 @@ def lq_api_lock_members():
         except Exception:
             pass
     if not members:
-        members.append({'name': '小同学', 'grade': 3, 'count': 5, 'pass_score': 80, 'subjects': ['math', 'chinese', 'english']})
-    face_skip = bool(time.time() < float(cfg.get('face_skip_until') or 0))
-    return jsonify({'ok': True, 'device_name': dev.name or f'设备#{dev.id}', 'members': members, 'face_skip': face_skip})
+        members.append({'name': '小同学', 'grade': 3, 'grade_label': '3年级', 'count': 5, 'pass_score': 80, 'subjects': ['math', 'chinese', 'english']})
+    prof_key = f'lock_face_profiles:{dev.owner_id}'
+    try:
+        profiles = json.loads(get_setting(prof_key, '{}') or '{}')
+        if not isinstance(profiles, dict):
+            profiles = {}
+    except Exception:
+        profiles = {}
+    for m in members:
+        pinfo = profiles.get(m['name'])
+        m['has_face'] = bool(isinstance(pinfo, dict) and pinfo.get('algo') == 'frontal_v2' and isinstance(pinfo.get('vec'), list) and len(pinfo.get('vec')) >= 32)
+        m['enrolled_at'] = str(pinfo.get('enrolled_at') or '') if isinstance(pinfo, dict) else ''
+    admin_bypass = bool(cfg.get('admin_face_bypass'))
+    face_skip = bool(time.time() < float(cfg.get('face_skip_until') or 0)) or admin_bypass
+    return jsonify({
+        'ok': True,
+        'device_name': dev.name or f'设备#{dev.id}',
+        'members': members,
+        'face_skip': face_skip,
+        'admin_face_bypass': admin_bypass,
+    })
+
+
+@app.route('/api/lockquiz/device-members', methods=['POST'])
+def lq_api_device_members_manage():
+    """家长/管理员在电脑端直接添加、修改或删除孩子姓名与年级，立即同步锁屏左上角名单。"""
+    d = request.get_json(silent=True) or {}
+    raw_key = (request.headers.get('X-Device-Key') or str(d.get('device_token') or '')).strip()
+    dev = _auth_device_key(raw_key)
+    if not dev:
+        return jsonify({'ok': False, 'error': '设备未配对'}), 401
+    cfg = _lq_load_cfg(dev)
+    act = str(d.get('act') or 'upsert').strip()
+    members = [m for m in (cfg.get('members') or []) if isinstance(m, dict) and (m.get('name') or '').strip()]
+    if act == 'delete':
+        target_name = str(d.get('name') or '').strip()[:40]
+        members = [m for m in members if str(m.get('name') or '').strip() != target_name]
+    elif act == 'upsert':
+        name = str(d.get('name') or '').strip()[:40]
+        if not name:
+            return jsonify({'ok': False, 'error': '请输入孩子姓名'}), 400
+        try:
+            grade = max(0, min(9, int(d.get('grade', 3))))
+        except Exception:
+            grade = 3
+        old_name = str(d.get('old_name') or '').strip()[:40]
+        found = False
+        for m in members:
+            if str(m.get('name') or '').strip() in (name, old_name) and (old_name or str(m.get('name') or '').strip() == name):
+                m['name'] = name
+                m['grade'] = grade
+                found = True
+                break
+        if not found:
+            members.append({
+                'name': name,
+                'grade': grade,
+                'count': 5,
+                'pass_score': 80,
+                'subjects': ['math', 'chinese', 'english', 'geography', 'science'],
+            })
+    elif act == 'set_admin_bypass':
+        cfg['admin_face_bypass'] = bool(d.get('enabled'))
+        dev.config_json = json.dumps(cfg, ensure_ascii=False)
+        db.session.commit()
+        return jsonify({'ok': True, 'admin_face_bypass': bool(cfg['admin_face_bypass'])})
+    cfg['members'] = members
+    dev.config_json = json.dumps(cfg, ensure_ascii=False)
+    db.session.commit()
+    return jsonify({'ok': True, 'members': members})
 
 
 @app.route('/api/lockquiz/lock-quiz-start', methods=['POST'])
@@ -22750,7 +22865,13 @@ def lq_api_lock_face_verify():
         vec_f = [round(float(x), 5) for x in vec[:256]]
     except Exception:
         return jsonify({'ok': False, 'error': '人脸特征数据异常，请重试'}), 400
-    # 拒绝纯黑/遮挡摄像头画面（方差过低）
+    # 拒绝纯黑/遮挡/非正面人脸画面（禁止把空房间或背影误判为人脸）
+    if d.get('face_detected') is False or float(d.get('frontal_score') or 0) < 0.45:
+        return jsonify({
+            'ok': False,
+            'matched': False,
+            'error': '🚫 未检测到清晰正面人脸（空房间、背影或侧脸无法通过），请本人正视摄像头！',
+        })
     energy = sum(x * x for x in vec_f)
     if energy < 0.05:
         return jsonify({'ok': False, 'error': '摄像头画面过暗或被遮挡，请正视镜头重试'}), 400
@@ -22769,6 +22890,8 @@ def lq_api_lock_face_verify():
     for other_name, info in profiles.items():
         if other_name == member or not isinstance(info, dict):
             continue
+        if info.get('algo') != 'frontal_v2':
+            continue
         o_vec = info.get('vec')
         if isinstance(o_vec, list) and len(o_vec) == len(vec_f):
             s = _face_cosine_sim(vec_f, o_vec)
@@ -22776,55 +22899,105 @@ def lq_api_lock_face_verify():
                 best_other_sim, best_other_name = s, other_name
 
     cur_info = profiles.get(member)
-    if isinstance(cur_info, dict) and isinstance(cur_info.get('vec'), list) and len(cur_info.get('vec')) == len(vec_f):
-        sim_self = _face_cosine_sim(vec_f, cur_info['vec'])
-        # 若明显更像另一个已建档同学 B，直接拦截
-        if best_other_name and best_other_sim >= 0.85 and best_other_sim > (sim_self + 0.025):
-            return jsonify({
-                'ok': False,
-                'matched': False,
-                'error': f'🚫 人脸核验未通过：检测到镜头前更像「{best_other_name}」同学，与所选「{member}」不符！不能代替他人打卡或使用应用。',
-                'sim_self': round(sim_self, 3),
-                'suspected_other': best_other_name,
-            })
-        if sim_self < 0.82:
-            return jsonify({
-                'ok': False,
-                'matched': False,
-                'error': f'🚫 人脸核验未通过：当前画面与「{member}」本人已录入人脸不匹配（相似度 {int(sim_self * 100)}%），请本人正视镜头！',
-                'sim_self': round(sim_self, 3),
-            })
-        # 匹配通过：轻量滑动更新特征以适应光线微变
-        blended = [round(0.85 * a + 0.15 * b, 5) for a, b in zip(cur_info['vec'], vec_f)]
-        cur_info['vec'] = blended
-        cur_info['last_verified_at'] = now_iso
-        profiles[member] = cur_info
-        set_setting(prof_key, json.dumps(profiles, ensure_ascii=False))
-        return jsonify({
-            'ok': True,
-            'matched': True,
-            'member': member,
-            'sim_self': round(sim_self, 3),
-            'msg': f'✅ 「{member}」本人人脸核验通过（匹配度 {int(sim_self * 100)}%）！',
-        })
-
-    # 首次为该同学建档前，仍校验是否与已建档的其他同学 B 高度一致（防止 B 冒名首次建档 A）
-    if best_other_name and best_other_sim >= 0.90:
+    if not (isinstance(cur_info, dict) and cur_info.get('algo') == 'frontal_v2' and isinstance(cur_info.get('vec'), list) and len(cur_info.get('vec')) == len(vec_f)):
         return jsonify({
             'ok': False,
             'matched': False,
-            'error': f'🚫 冒名拦截：检测到镜头前是已建档的「{best_other_name}」同学，不能代替「{member}」进行首次人脸建档！',
+            'need_enroll': True,
+            'error': f'⚠ 「{member}」尚未录入本人正面人脸！请家长点击顶部「⚙ 家长管理 / 录入人脸」先完成建档，或使用「管理员免人脸测试」进入。',
+        })
+
+    sim_self = _face_cosine_sim(vec_f, cur_info['vec'])
+    # 若明显更像另一个已建档同学 B，直接拦截
+    if best_other_name and best_other_sim >= 0.86 and best_other_sim > (sim_self + 0.02):
+        return jsonify({
+            'ok': False,
+            'matched': False,
+            'error': f'🚫 人脸核验未通过：检测到镜头前更像「{best_other_name}」同学，与所选「{member}」不符！不能代替他人打卡或使用应用。',
+            'sim_self': round(sim_self, 3),
             'suspected_other': best_other_name,
         })
-    profiles[member] = {'vec': vec_f, 'enrolled_at': now_iso, 'last_verified_at': now_iso}
+    if sim_self < 0.85:
+        return jsonify({
+            'ok': False,
+            'matched': False,
+            'error': f'🚫 人脸核验未通过：当前人脸与「{member}」已录入人脸不匹配（匹配度 {int(sim_self * 100)}%），请本人正视镜头重试！',
+            'sim_self': round(sim_self, 3),
+        })
+    # 匹配通过：极轻度平滑更新特征（保持 92% 原始基准防漂移）
+    blended = [round(0.92 * a + 0.08 * b, 5) for a, b in zip(cur_info['vec'], vec_f)]
+    cur_info['vec'] = blended
+    cur_info['last_verified_at'] = now_iso
+    profiles[member] = cur_info
     set_setting(prof_key, json.dumps(profiles, ensure_ascii=False))
     return jsonify({
         'ok': True,
         'matched': True,
-        'enrolled_now': True,
         'member': member,
-        'msg': f'✅ 已为「{member}」完成首次本人人脸建档并核验通过！',
+        'sim_self': round(sim_self, 3),
+        'msg': f'✅ 「{member}」本人正面人脸核验通过（匹配度 {int(sim_self * 100)}%）！',
     })
+
+
+@app.route('/api/lockquiz/lock-face-enroll', methods=['POST'])
+def lq_api_lock_face_enroll():
+    """家长在电脑端明确为指定孩子录入正面人脸档案（含严格正面检测校验，绝不把空房间当人脸）。"""
+    d = request.get_json(silent=True) or {}
+    raw_key = (request.headers.get('X-Device-Key') or str(d.get('device_token') or '')).strip()
+    dev = _auth_device_key(raw_key)
+    if not dev:
+        return jsonify({'ok': False, 'error': '设备未配对，请先配对本机'}), 401
+    member = str(d.get('member') or '').strip()[:40]
+    if not member:
+        return jsonify({'ok': False, 'error': '请先选择要录入人脸的孩子'}), 400
+    if d.get('face_detected') is False or float(d.get('frontal_score') or 0) < 0.50:
+        return jsonify({'ok': False, 'error': '未检测到清晰正面人脸，请让孩子正视摄像头、光线充足后再录入'}), 400
+    vec = d.get('face_vec')
+    if not isinstance(vec, list) or len(vec) < 32:
+        return jsonify({'ok': False, 'error': '人脸特征数据不完整，请重试'}), 400
+    try:
+        vec_f = [round(float(x), 5) for x in vec[:256]]
+    except Exception:
+        return jsonify({'ok': False, 'error': '人脸特征格式异常'}), 400
+    prof_key = f'lock_face_profiles:{dev.owner_id}'
+    try:
+        profiles = json.loads(get_setting(prof_key, '{}') or '{}')
+        if not isinstance(profiles, dict):
+            profiles = {}
+    except Exception:
+        profiles = {}
+    now_iso = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+    profiles[member] = {
+        'algo': 'frontal_v2',
+        'vec': vec_f,
+        'enrolled_at': now_iso,
+        'last_verified_at': now_iso,
+    }
+    set_setting(prof_key, json.dumps(profiles, ensure_ascii=False))
+    return jsonify({'ok': True, 'member': member, 'enrolled_at': now_iso, 'msg': f'✅ 已成功为「{member}」录入正面人脸档案！'})
+
+
+@app.route('/api/lockquiz/lock-face-delete', methods=['POST'])
+def lq_api_lock_face_delete():
+    """在电脑端家长管理面板中一键清除指定孩子的人脸档案，方便重新录入。"""
+    d = request.get_json(silent=True) or {}
+    raw_key = (request.headers.get('X-Device-Key') or str(d.get('device_token') or '')).strip()
+    dev = _auth_device_key(raw_key)
+    if not dev:
+        return jsonify({'ok': False, 'error': '设备未配对'}), 401
+    member = str(d.get('member') or '').strip()[:40]
+    if not member:
+        return jsonify({'ok': False, 'error': '缺少孩子姓名'}), 400
+    prof_key = f'lock_face_profiles:{dev.owner_id}'
+    try:
+        profiles = json.loads(get_setting(prof_key, '{}') or '{}')
+        if not isinstance(profiles, dict):
+            profiles = {}
+    except Exception:
+        profiles = {}
+    profiles.pop(member, None)
+    set_setting(prof_key, json.dumps(profiles, ensure_ascii=False))
+    return jsonify({'ok': True, 'msg': f'已清除「{member}」的人脸档案，请重新录入'})
 
 
 @app.route('/api/lockquiz/lock-face-reset', methods=['POST'])
