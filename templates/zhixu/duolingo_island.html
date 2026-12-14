@@ -202,14 +202,21 @@
       <div class="duo-center-scroll" id="duoCenterScroll">
       <div id="duoMapView"></div>
       <div id="duoOralcampView" style="display:none" class="duo-card">
-        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
           <div>
-            <h4 style="font-weight:900;margin:0;color:#be185d">🎙️ AI 开口说 · 儿童口语特训营 (Shadowing 逐词纠音)</h4>
-            <div class="small text-muted">专为不敢开口的孩子设计：先听 0.65× 慢速拆分 → 点任意词单读 → 录音 AI 逐词标绿/标红实时纠音！</div>
+            <h4 style="font-weight:900;margin:0;color:#be185d">🎙️ AI 开口说 · 儿童口语特训营 <span class="badge bg-danger rounded-pill" style="font-size:11px">1,442+ 词句全库 · 逐词标绿纠音</span></h4>
+            <div class="small text-muted">融合 8 大生活情景金句 + 幼小初高大全部 1,344 核心词与地道例句：先听 0.65× 慢速拆分 → 点任意词单读 → 录音 AI 逐词标绿/标红实时打分！</div>
           </div>
           <span class="badge bg-danger-subtle text-danger rounded-pill px-3 py-2" id="duoOralProgressBadge">🔥 今日已开口：0 句</span>
         </div>
-        <div class="d-flex flex-wrap gap-2 mb-3" id="duoOralSceneBar"></div>
+        <div class="d-flex gap-2 flex-wrap mb-2">
+          <input id="duoOralSearchInp" class="form-control form-control-sm rounded-pill" style="max-width:260px" placeholder="🔍 搜任意单词或中文立刻跟读（如 apple / 火箭）" onkeydown="if(event.key==='Enter')duoOralSearchJump()">
+          <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-bold" onclick="duoOralSearchJump()">🔍 直达跟读</button>
+          <button type="button" class="btn btn-sm btn-warning rounded-pill px-3 fw-bold text-dark" onclick="duoOralRandomJump()">🎲 随机抽 1 句挑战</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold" onclick="duoOralStepSent(-1)">⬅ 上一句</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold" onclick="duoOralStepSent(1)">下一句 ➡</button>
+        </div>
+        <div class="d-flex flex-wrap gap-1 mb-3" id="duoOralSceneBar"></div>
         <div id="duoOralStage" class="p-4 rounded-4 text-center" style="background:linear-gradient(145deg,#fff1f2,#fdf2f8,#f0f9ff);border:2px solid #fbcfe8"></div>
       </div>
       <div id="duoExamView" style="display:none" class="duo-card">
@@ -1154,13 +1161,61 @@ function duoJumpOralPractice(sent, zh) {
   }
 }
 let _oralSceneIdx = 0, _oralSentIdx = 0, _oralDoneCnt = 0;
+let _oralCacheScenes = null;
+function duoGetAllOralScenes() {
+  if (_oralCacheScenes) return _oralCacheScenes;
+  const base = (window.DUO_ORAL_CAMP || []).map(sc => ({ ...sc, sents: sc.sents.slice() }));
+  const cur = window.DUO_CURRICULUM || {};
+  ['kg','g12','g34','g56','junior','senior','college'].forEach(g => {
+    if (!cur[g]) return;
+    const allW = cur[g].units.flatMap(u => u.words);
+    base.push({
+      id: 'grade_' + g,
+      title: `${cur[g].label}口语`,
+      sub: `包含本学段全部 ${allW.length} 个核心词与地道例句跟读`,
+      sents: allW.map(w => [w[3], `【核心词：${w[0]} ${w[2]} ${w[1]}】`, `重点单词「${w[0]}」可点击下方单独慢读，整句大声跟读 AI 自动标绿打分！`])
+    });
+  });
+  _oralCacheScenes = base;
+  return base;
+}
+function duoOralStepSent(delta) {
+  const scenes = duoGetAllOralScenes();
+  const sc = scenes[_oralSceneIdx] || scenes[0];
+  if (!sc) return;
+  _oralSentIdx = (_oralSentIdx + delta + sc.sents.length) % sc.sents.length;
+  duoRenderOralCamp();
+}
+function duoOralRandomJump() {
+  const scenes = duoGetAllOralScenes();
+  if (!scenes.length) return;
+  _oralSceneIdx = Math.floor(Math.random() * scenes.length);
+  _oralSentIdx = Math.floor(Math.random() * scenes[_oralSceneIdx].sents.length);
+  duoRenderOralCamp();
+  if (window.ZXCreative) ZXCreative.sfx('pop');
+}
+function duoOralSearchJump() {
+  const q = ((document.getElementById('duoOralSearchInp') && document.getElementById('duoOralSearchInp').value) || '').trim().toLowerCase();
+  if (!q) return;
+  const scenes = duoGetAllOralScenes();
+  for (let si = 0; si < scenes.length; si++) {
+    const idx = scenes[si].sents.findIndex(s => (s[0] + ' ' + s[1]).toLowerCase().includes(q));
+    if (idx >= 0) {
+      _oralSceneIdx = si; _oralSentIdx = idx;
+      duoRenderOralCamp();
+      if (window.ZXCreative) ZXCreative.toast(`🔍 已定位到「${scenes[si].title}」第 ${idx + 1} 句！`);
+      return;
+    }
+  }
+  if (window.ZXCreative) ZXCreative.toast(`未找到包含「${q}」的词句，换个关键词试试吧！`);
+}
 function duoRenderOralCamp() {
-  const scenes = window.DUO_ORAL_CAMP || [];
+  const scenes = duoGetAllOralScenes();
   if (!scenes.length) return;
   const bar = document.getElementById('duoOralSceneBar');
   if (bar) {
     bar.innerHTML = scenes.map((sc, i) =>
-      `<button type="button" class="duo-g-pill ${i === _oralSceneIdx ? 'active' : ''}" onclick="_oralSceneIdx=${i};_oralSentIdx=0;duoRenderOralCamp()">${sc.title} (${sc.sents.length}句)</button>`
+      `<button type="button" class="duo-g-pill ${i === _oralSceneIdx ? 'active' : ''}" style="padding:4px 10px;font-size:11.5px" onclick="_oralSceneIdx=${i};_oralSentIdx=0;duoRenderOralCamp()">${sc.title} (${sc.sents.length})</button>`
     ).join('');
   }
   const sc = scenes[_oralSceneIdx] || scenes[0];
@@ -1188,7 +1243,7 @@ function duoRenderOralCamp() {
     </div>`;
 }
 async function duoOralSlowWordByWord() {
-  const sc = (window.DUO_ORAL_CAMP || [])[_oralSceneIdx];
+  const sc = duoGetAllOralScenes()[_oralSceneIdx];
   if (!sc) return;
   const words = sc.sents[_oralSentIdx][0].split(/\s+/);
   for (let i = 0; i < words.length; i++) {
@@ -1200,7 +1255,7 @@ async function duoOralSlowWordByWord() {
   }
 }
 function duoOralRecordAndScore() {
-  const sc = (window.DUO_ORAL_CAMP || [])[_oralSceneIdx];
+  const sc = duoGetAllOralScenes()[_oralSceneIdx];
   if (!sc) return;
   const targetEn = sc.sents[_oralSentIdx][0];
   const btn = document.getElementById('duoOralMicBtn');
@@ -1264,7 +1319,7 @@ function duoOralRecordAndScore() {
   }
 }
 function duoOralSelfPass() {
-  const sc = (window.DUO_ORAL_CAMP || [])[_oralSceneIdx];
+  const sc = duoGetAllOralScenes()[_oralSceneIdx];
   if (!sc) return;
   _oralDoneCnt++;
   const pb = document.getElementById('duoOralProgressBadge');
