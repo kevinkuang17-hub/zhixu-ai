@@ -1,0 +1,573 @@
+/* 知序 AI · 3D 电子百拼 3.0（电量/动态电流走势/灯泡亮度/蜂鸣发声/错误报警/24套图纸） & 3D 物理冰壶 3.0（18套战术图纸/动能曲线/犯规报警） */
+(function () {
+  'use strict';
+
+  // ==================== 1. 通用 WebAudio 真实物理声效（蜂鸣器/警报器/冰壶哨声） ====================
+  let _proAudioCtx = null;
+  let _scSoundEnabled = true;
+  let _scBuzzOsc = null, _scBuzzGain = null;
+  let _scAlarmTimer = null;
+
+  function _getAudio() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      if (!_proAudioCtx) _proAudioCtx = new AC();
+      if (_proAudioCtx.state === 'suspended') _proAudioCtx.resume().catch(() => {});
+      return _proAudioCtx;
+    } catch (_) { return null; }
+  }
+
+  function scStopBuzzer() {
+    try {
+      if (_scBuzzOsc) { _scBuzzOsc.stop(); _scBuzzOsc.disconnect(); _scBuzzOsc = null; }
+      if (_scBuzzGain) { _scBuzzGain.disconnect(); _scBuzzGain = null; }
+    } catch (_) {}
+  }
+
+  function scUpdateBuzzer(active, currentA) {
+    if (!active || !_scSoundEnabled || currentA <= 0.01) {
+      scStopBuzzer();
+      return;
+    }
+    const ctx = _getAudio();
+    if (!ctx) return;
+    try {
+      const freq = Math.round(420 + Math.min(900, currentA * 950));
+      const vol = Math.min(0.14, 0.03 + currentA * 0.14);
+      if (!_scBuzzOsc) {
+        _scBuzzOsc = ctx.createOscillator();
+        _scBuzzGain = ctx.createGain();
+        _scBuzzOsc.type = 'triangle';
+        _scBuzzOsc.frequency.setValueAtTime(freq, ctx.currentTime);
+        _scBuzzGain.gain.setValueAtTime(vol, ctx.currentTime);
+        _scBuzzOsc.connect(_scBuzzGain);
+        _scBuzzGain.connect(ctx.destination);
+        _scBuzzOsc.start();
+      } else {
+        _scBuzzOsc.frequency.setTargetAtTime(freq, ctx.currentTime, 0.05);
+        _scBuzzGain.gain.setTargetAtTime(vol, ctx.currentTime, 0.05);
+      }
+    } catch (_) {}
+  }
+
+  function playAlarmSiren(kind) {
+    if (!_scSoundEnabled) return;
+    const ctx = _getAudio();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const notes = kind === 'short'
+        ? [[880, 0.12], [620, 0.12], [880, 0.12], [620, 0.14]]
+        : kind === 'foul'
+          ? [[740, 0.15], [520, 0.22]]
+          : [[660, 0.10], [500, 0.12]];
+      let t = now;
+      notes.forEach(([f, dur]) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = kind === 'short' ? 'sawtooth' : 'sine';
+        osc.frequency.setValueAtTime(f, t);
+        g.gain.setValueAtTime(0.09, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        osc.connect(g); g.connect(ctx.destination);
+        osc.start(t); osc.stop(t + dur);
+        t += dur + 0.02;
+      });
+    } catch (_) {}
+  }
+
+  window.scToggleSound = function (btn) {
+    _scSoundEnabled = !_scSoundEnabled;
+    if (!_scSoundEnabled) scStopBuzzer();
+    if (btn) btn.textContent = _scSoundEnabled ? '🔊 音效：开' : '🔇 音效：关';
+  };
+
+  // ==================== 2. 扩充电子百拼图纸至 24 套（小学 8 + 初中 8 + 高中 8） ====================
+  const EXTRA_SC_BLUEPRINTS = [
+    // 小学新增 4 套（共 8 套）
+    { id: 'e5', g: 'elem', name: '🌙 声光床头小夜灯', tip: '🎒 小学科学：小灯泡和蜂鸣器一起串联，按下开关既有柔和灯光又有欢迎提示音！',
+      cells: [[0,1,'bat'],[0,2,'sw',1],[0,3,'led'],[0,4,'wire'],[1,4,'buzz'],[2,4,'wire'],[2,3,'wire'],[2,2,'wire'],[2,1,'wire'],[1,1,'wire']] },
+    { id: 'e6', g: 'elem', name: '🌬️ 迷你静音小风扇', tip: '🎒 小学科学：串联一个变阻器给风扇减速，感受风力变温柔的同时也更省电！',
+      cells: [[1,0,'bat'],[1,1,'sw',1],[1,2,'res'],[1,3,'fan'],[1,4,'wire'],[2,4,'wire'],[3,4,'wire'],[3,3,'wire'],[3,2,'wire'],[3,1,'wire'],[3,0,'wire'],[2,0,'wire']] },
+    { id: 'e7', g: 'elem', name: '✨ 音乐闪光魔法棒', tip: '🎒 小学科学：两盏 LED 灯加音乐蜂鸣器同时工作，看看串联三个用电器时亮度有什么变化！',
+      cells: [[0,0,'bat'],[0,1,'sw',1],[0,2,'led'],[0,3,'led'],[0,4,'buzz'],[1,4,'wire'],[2,4,'wire'],[2,3,'wire'],[2,2,'wire'],[2,1,'wire'],[2,0,'wire'],[1,0,'wire']] },
+    { id: 'e8', g: 'elem', name: '🛟 卧室安全小警报', tip: '🎒 小学科学：风扇+警报灯+蜂鸣器三合一！点击开关体验快速启停安全警报！',
+      cells: [[0,1,'bat'],[0,2,'sw',1],[0,3,'fan'],[0,4,'led'],[1,4,'buzz'],[2,4,'wire'],[2,3,'wire'],[2,2,'wire'],[2,1,'wire'],[1,1,'wire']] },
+    // 初中新增 4 套（共 8 套）
+    { id: 'm5', g: 'mid', name: '🌀 变阻器无级调速风扇', tip: '🏫 初中物理（欧姆定律）：拖动变阻器 R 滑块，电阻越小电流越大，观察风扇转速肉眼可见地飙升！',
+      cells: [[1,1,'bat'],[1,2,'sw',1],[1,3,'res'],[1,4,'fan'],[2,4,'wire'],[3,4,'wire'],[3,3,'wire'],[3,2,'wire'],[3,1,'wire'],[2,1,'wire']] },
+    { id: 'm6', g: 'mid', name: '🛡️ 夜间防盗声光报警器', tip: '🏫 初中物理（传感器联动）：把光照调到夜晚(<40%)，光敏电阻导通，自动触发警报灯和蜂鸣器！',
+      cells: [[0,1,'bat'],[0,2,'ldr'],[0,3,'sw',1],[0,4,'buzz'],[1,4,'led'],[2,4,'wire'],[2,3,'wire'],[2,2,'wire'],[2,1,'wire'],[1,1,'wire']] },
+    { id: 'm7', g: 'mid', name: '📊 串联分压亮度对比', tip: '🏫 初中物理（串联分压 U=U₁+U₂）：三盏灯串联总电阻翻倍，电流减小，每盏灯都明显变暗！',
+      cells: [[1,0,'bat'],[1,1,'sw',1],[1,2,'led'],[1,3,'led'],[1,4,'led'],[2,4,'wire'],[3,4,'wire'],[3,3,'wire'],[3,2,'wire'],[3,1,'wire'],[3,0,'wire'],[2,0,'wire']] },
+    { id: 'm8', g: 'mid', name: '🏠 客厅并联节能灯组', tip: '🏫 初中物理（家庭电路并联）：家里每盏灯都是并联的，断开其中一条支路开关，另一盏灯照常明亮！',
+      cells: [[0,1,'bat'],[0,2,'wire'],[0,3,'led'],[0,4,'wire'],[1,1,'wire'],[1,4,'wire'],[2,1,'wire'],[2,2,'sw',1],[2,3,'led'],[2,4,'wire'],[3,1,'wire'],[3,2,'wire'],[3,3,'fan'],[3,4,'wire']] },
+    // 高中新增 4 套（共 8 套）
+    { id: 'h5', g: 'high', name: '🛡️ 二极管防反接保护', tip: '🎓 高中物理（单向导电保护）：串联二极管防止电源接反烧毁昂贵电子元件，同时串联变阻器限流！',
+      cells: [[0,1,'bat'],[0,2,'diode'],[0,3,'res'],[0,4,'fan'],[1,4,'led'],[2,4,'wire'],[2,3,'wire'],[2,2,'wire'],[2,1,'wire'],[1,1,'wire']] },
+    { id: 'h6', g: 'high', name: '🔋 电容滤波稳压指示灯', tip: '🎓 高中物理（电容储能滤波）：电容器与限流电阻协同工作，稳定供电并减少电流突变冲击！',
+      cells: [[0,1,'bat'],[0,2,'sw',1],[0,3,'cap'],[0,4,'res'],[1,4,'led'],[2,4,'buzz'],[3,4,'wire'],[3,3,'wire'],[3,2,'wire'],[3,1,'wire'],[2,1,'wire'],[1,1,'wire']] },
+    { id: 'h7', g: 'high', name: '🎛️ 多级限流声光监测台', tip: '🎓 高中物理（串联总电阻与电功率）：双变阻器精细调节电流，观察电功率 P = I²R 变化！',
+      cells: [[0,0,'bat'],[0,1,'sw',1],[0,2,'res'],[0,3,'res'],[0,4,'led'],[1,4,'buzz'],[2,4,'wire'],[2,3,'wire'],[2,2,'wire'],[2,1,'wire'],[2,0,'wire'],[1,0,'wire']] },
+    { id: 'h8', g: 'high', name: '🔐 双重安全门禁报警', tip: '🎓 高中数字电路（AND与门+声光执行）：两把安全开关同时闭合，与门输出高电平触发声光警报！',
+      cells: [[0,0,'bat'],[0,1,'sw',1],[0,2,'sw',1],[0,3,'and'],[0,4,'led'],[1,4,'buzz'],[2,4,'wire'],[2,3,'wire'],[2,2,'wire'],[2,1,'wire'],[2,0,'wire'],[1,0,'wire']] }
+  ];
+
+  if (typeof SC_BLUEPRINTS !== 'undefined' && Array.isArray(SC_BLUEPRINTS)) {
+    EXTRA_SC_BLUEPRINTS.forEach(bp => {
+      if (!SC_BLUEPRINTS.some(x => x.id === bp.id)) SC_BLUEPRINTS.push(bp);
+    });
+  }
+
+  // ==================== 3. 电子百拼实时电量 + 电流线路动画 + 亮度/声音/转速 + 错误报警 ====================
+  let scBatteryPct = 100;
+  let scFlowPath = [];
+  let scFlowState = 'idle'; // 'idle' | 'live' | 'overload' | 'short' | 'dead'
+  let scFlowI = 0;
+  let scFlowOffset = 0;
+  let scSparks = [];
+  let scAnimRaf = null;
+  let scLastAlarmKey = '';
+
+  window.scRechargeBattery = function () {
+    scBatteryPct = 100;
+    scUpdateBatteryUI();
+    if (typeof scSimulate === 'function') scSimulate();
+    if (window.ZXCreative) { ZXCreative.sfx('sparkle'); ZXCreative.toast('🔋 已更换全新满格电池（电量 100%）！'); }
+  };
+
+  function scUpdateBatteryUI() {
+    const bar = document.getElementById('scBatBar');
+    const txt = document.getElementById('scBatPctTxt');
+    if (bar) {
+      bar.style.width = Math.max(0, Math.min(100, scBatteryPct)).toFixed(0) + '%';
+      bar.style.background = scBatteryPct > 40 ? 'linear-gradient(90deg,#22c55e,#4ade80)' : (scBatteryPct > 15 ? '#f59e0b' : '#ef4444');
+    }
+    if (txt) txt.textContent = Math.max(0, Math.round(scBatteryPct)) + '%';
+  }
+
+  // 电量实时消耗定时（每秒按电流消耗，短路消耗极快）
+  setInterval(() => {
+    const studio = document.getElementById('slSnapStudio');
+    if (!studio || studio.style.display === 'none') { scStopBuzzer(); return; }
+    if (scFlowState === 'short' && scBatteryPct > 0) {
+      scBatteryPct = Math.max(0, scBatteryPct - 6);
+      scUpdateBatteryUI();
+      if (scBatteryPct <= 0 && typeof scSimulate === 'function') scSimulate();
+    } else if ((scFlowState === 'live' || scFlowState === 'overload') && scBatteryPct > 0) {
+      const drain = Math.min(2.2, 0.25 + scFlowI * 1.1);
+      scBatteryPct = Math.max(0, scBatteryPct - drain);
+      scUpdateBatteryUI();
+      if (scBatteryPct <= 0 && typeof scSimulate === 'function') scSimulate();
+    }
+  }, 1000);
+
+  // BFS 找出从电池出发的真实闭合路径（返回有序格子坐标数组，用来画流动电流线）
+  function scFindClosedPath() {
+    if (typeof scGrid === 'undefined') return [];
+    let bat = null;
+    for (let r = 0; r < 5; r++) for (let c = 0; c < 6; c++) {
+      if (scGrid[r][c] && scGrid[r][c].type === 'bat') bat = [r, c];
+    }
+    if (!bat) return [];
+    const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    const passable = (r, c) => {
+      if (r < 0 || r >= 5 || c < 0 || c >= 6) return false;
+      const x = scGrid[r][c];
+      if (!x) return false;
+      if (x.type === 'sw' && !x.on) return false;
+      if (x.type === 'ldr' && typeof scLight !== 'undefined' && scLight >= 40) return false;
+      return true;
+    };
+    const nbs = dirs.map(([dr, dc]) => [bat[0] + dr, bat[1] + dc]).filter(([nr, nc]) => passable(nr, nc));
+    if (nbs.length < 2) return [];
+    // BFS parent tracking from nbs[0] to nbs[1] without passing through bat
+    const startK = nbs[0][0] + ',' + nbs[0][1];
+    const endK = nbs[1][0] + ',' + nbs[1][1];
+    const batK = bat[0] + ',' + bat[1];
+    const parent = {};
+    const vis = new Set([batK, startK]);
+    const q = [nbs[0]];
+    let found = false;
+    while (q.length) {
+      const [cr, cc] = q.shift();
+      const ck = cr + ',' + cc;
+      if (ck === endK) { found = true; break; }
+      for (const [dr, dc] of dirs) {
+        const nr = cr + dr, nc = cc + dc, nk = nr + ',' + nc;
+        if (!vis.has(nk) && passable(nr, nc)) {
+          vis.add(nk);
+          parent[nk] = [cr, cc];
+          q.push([nr, nc]);
+        }
+      }
+    }
+    if (!found) return [];
+    const path = [bat];
+    const rev = [];
+    let cur = nbs[1];
+    while (cur) {
+      rev.push(cur);
+      const pk = cur[0] + ',' + cur[1];
+      if (pk === startK) break;
+      cur = parent[pk];
+    }
+    rev.reverse().forEach(p => path.push(p));
+    path.push(bat); // 闭环回到电池
+    return path;
+  }
+
+  function scDrawFlowOverlay() {
+    const cvs = document.getElementById('scFlowCanvas');
+    const bd = document.getElementById('scBoard');
+    if (!cvs || !bd) return;
+    const rect = bd.getBoundingClientRect();
+    if (rect.width < 20 || rect.height < 20) {
+      scAnimRaf = requestAnimationFrame(scDrawFlowOverlay);
+      return;
+    }
+    if (cvs.width !== Math.round(rect.width) || cvs.height !== Math.round(rect.height)) {
+      cvs.width = Math.round(rect.width);
+      cvs.height = Math.round(rect.height);
+    }
+    const ctx = cvs.getContext('2d');
+    ctx.clearRect(0, 0, cvs.width, cvs.height);
+
+    if (scFlowPath.length >= 4 && (scFlowState === 'live' || scFlowState === 'overload' || scFlowState === 'short')) {
+      const pts = scFlowPath.map(([r, c]) => {
+        const el = document.getElementById(`scC_${r}_${c}`);
+        if (!el) return null;
+        const er = el.getBoundingClientRect();
+        return { x: er.left - rect.left + er.width / 2, y: er.top - rect.top + er.height / 2 };
+      }).filter(Boolean);
+
+      if (pts.length >= 4) {
+        const isShort = scFlowState === 'short';
+        const isOver = scFlowState === 'overload';
+        const lineCol = isShort ? '#ef4444' : (isOver ? '#f97316' : '#38bdf8');
+        const dotCol = isShort ? '#fef08a' : (isOver ? '#fed7aa' : '#fde047');
+
+        ctx.save();
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        // 发光导线主干
+        ctx.strokeStyle = lineCol;
+        ctx.lineWidth = isShort ? 5 : (2.5 + Math.min(3, scFlowI * 3.5));
+        ctx.globalAlpha = isShort ? (0.55 + 0.4 * Math.abs(Math.sin(Date.now() / 90))) : 0.72;
+        ctx.beginPath();
+        pts.forEach((p, idx) => { if (idx === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); });
+        ctx.stroke();
+
+        // 沿闭合路径绘制流动的发光电流光点 + 方向箭头
+        const speed = isShort ? 4.2 : Math.max(0.7, Math.min(3.4, 0.5 + scFlowI * 3.8));
+        scFlowOffset = (scFlowOffset + speed) % 28;
+        ctx.globalAlpha = 1;
+        for (let i = 0; i < pts.length - 1; i++) {
+          const a = pts[i], b = pts[i + 1];
+          const segLen = Math.hypot(b.x - a.x, b.y - a.y);
+          if (segLen < 4) continue;
+          const ux = (b.x - a.x) / segLen, uy = (b.y - a.y) / segLen;
+          for (let d = scFlowOffset; d < segLen; d += 28) {
+            const px = a.x + ux * d, py = a.y + uy * d;
+            ctx.beginPath();
+            ctx.arc(px, py, isShort ? 4.8 : 3.8, 0, Math.PI * 2);
+            ctx.fillStyle = dotCol;
+            ctx.shadowColor = dotCol;
+            ctx.shadowBlur = 8;
+            ctx.fill();
+          }
+          // 段落中点方向小箭头
+          const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+          const ang = Math.atan2(uy, ux);
+          ctx.save();
+          ctx.translate(mx, my); ctx.rotate(ang);
+          ctx.fillStyle = '#fff';
+          ctx.beginPath(); ctx.moveTo(5, 0); ctx.lineTo(-4, -3.5); ctx.lineTo(-4, 3.5); ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // 短路火星粒子特效
+        if (isShort && pts[0]) {
+          if (scSparks.length < 24) {
+            scSparks.push({
+              x: pts[0].x + (Math.random() - 0.5) * 14,
+              y: pts[0].y + (Math.random() - 0.5) * 14,
+              vx: (Math.random() - 0.5) * 4.5,
+              vy: (Math.random() - 0.5) * 4.5 - 1,
+              life: 20
+            });
+          }
+        }
+        scSparks = scSparks.filter(sp => {
+          sp.x += sp.vx; sp.y += sp.vy; sp.life--;
+          ctx.fillStyle = sp.life > 10 ? '#fef08a' : '#ef4444';
+          ctx.globalAlpha = sp.life / 20;
+          ctx.beginPath(); ctx.arc(sp.x, sp.y, 3, 0, Math.PI * 2); ctx.fill();
+          return sp.life > 0;
+        });
+        ctx.restore();
+      }
+    }
+    scAnimRaf = requestAnimationFrame(scDrawFlowOverlay);
+  }
+
+  // 增强原 scSimulate()：注入电量校验、动态亮度/风扇转速/蜂鸣器发声、错误报警横幅、真实线路流向
+  const _origScSimulate = window.scSimulate;
+  if (typeof _origScSimulate === 'function') {
+    window.scSimulate = function () {
+      _origScSimulate();
+      const s = (typeof scLastSim !== 'undefined' && scLastSim) ? scLastSim : {};
+      const alarmBox = document.getElementById('scAlarmBanner');
+      scFlowPath = scFindClosedPath();
+      const pathOk = scFlowPath.length >= 4;
+
+      // 清理每个格子的动态效果样式
+      for (let r = 0; r < 5; r++) for (let c = 0; c < 6; c++) {
+        const el = document.getElementById(`scC_${r}_${c}`);
+        if (!el) continue;
+        el.style.boxShadow = '';
+        const sp = el.querySelector('.sc-dyn-tag');
+        if (sp) sp.remove();
+        const fanIco = el.querySelector('.sc-fan-spin');
+        if (fanIco) fanIco.style.animationDuration = '';
+      }
+
+      if (scBatteryPct <= 0 && s.hasBat) {
+        scFlowState = 'dead'; scFlowI = 0;
+        scStopBuzzer();
+        if (alarmBox) {
+          alarmBox.style.display = 'flex';
+          alarmBox.style.background = '#fef2f2'; alarmBox.style.borderColor = '#ef4444'; alarmBox.style.color = '#991b1b';
+          alarmBox.innerHTML = '<span>🚨 <strong>电池电量已耗尽 (0%)！</strong>电路已自动断电，请点右侧「⚡ 换新电池」补充电能！</span>';
+        }
+        return;
+      }
+
+      if (s.short) {
+        scFlowState = 'short'; scFlowI = 2.5;
+        scStopBuzzer();
+        if (scLastAlarmKey !== 'short') { scLastAlarmKey = 'short'; playAlarmSiren('short'); }
+        if (alarmBox) {
+          alarmBox.style.display = 'flex';
+          alarmBox.style.background = '#fee2e2'; alarmBox.style.borderColor = '#dc2626'; alarmBox.style.color = '#991b1b';
+          alarmBox.innerHTML = '<span>🚨 <strong>严重短路报警！</strong>正负极直接用导线连通，电流瞬间飙升且电池极速发热耗电！请立即串联 💡 LED灯 或 🎚️ 变阻器！</span>';
+        }
+        return;
+      }
+
+      if (s.closed && pathOk) {
+        scFlowI = s.I || 0;
+        const isOver = scFlowI > 0.85;
+        scFlowState = isOver ? 'overload' : 'live';
+        if (isOver) {
+          if (scLastAlarmKey !== 'overload') { scLastAlarmKey = 'overload'; playAlarmSiren('warn'); }
+          if (alarmBox) {
+            alarmBox.style.display = 'flex';
+            alarmBox.style.background = '#fff7ed'; alarmBox.style.borderColor = '#f97316'; alarmBox.style.color = '#9a3412';
+            alarmBox.innerHTML = `<span>⚠️ <strong>过流警告（I = ${scFlowI.toFixed(2)}A）！</strong>电流偏大容易烧毁灯泡，建议调低电压 U 或调大变阻器 R！</span>`;
+          }
+        } else {
+          scLastAlarmKey = '';
+          if (alarmBox) alarmBox.style.display = 'none';
+        }
+
+        // 依据真实电流 I 与功率 P 动态渲染灯泡亮度、风扇转速、蜂鸣器真实发声
+        const ledCnt = (s.loads || []).filter(x => x === 'led').length || 1;
+        const brightPct = Math.min(100, Math.max(18, Math.round((scFlowI / 0.35) * 100 / Math.sqrt(ledCnt))));
+        const hasBuzz = (s.loads || []).includes('buzz');
+        scUpdateBuzzer(hasBuzz, scFlowI);
+
+        for (let r = 0; r < 5; r++) for (let c = 0; c < 6; c++) {
+          const cell = scGrid[r][c];
+          const el = document.getElementById(`scC_${r}_${c}`);
+          if (!cell || !el) continue;
+          if (cell.type === 'led') {
+            const glow = Math.round(8 + brightPct * 0.28);
+            const alpha = (0.28 + brightPct * 0.007).toFixed(2);
+            el.style.boxShadow = `0 0 ${glow}px rgba(250,204,21,${alpha}), inset 0 0 ${Math.round(glow * 0.7)}px rgba(254,240,138,${alpha})`;
+            const tag = document.createElement('span');
+            tag.className = 'sc-dyn-tag';
+            tag.style.cssText = 'position:absolute;top:2px;right:4px;font-size:9px;color:#fef08a;font-weight:900';
+            tag.textContent = brightPct + '%亮';
+            el.appendChild(tag);
+          } else if (cell.type === 'fan') {
+            const fanIco = el.querySelector('.sc-fan-spin');
+            const dur = Math.max(0.14, 0.95 / (0.5 + scFlowI * 3.5)).toFixed(2);
+            if (fanIco) fanIco.style.animationDuration = dur + 's';
+            const tag = document.createElement('span');
+            tag.className = 'sc-dyn-tag';
+            tag.style.cssText = 'position:absolute;top:2px;right:4px;font-size:9px;color:#7dd3fc;font-weight:900';
+            tag.textContent = Math.round(600 + scFlowI * 3200) + 'rpm';
+            el.appendChild(tag);
+          } else if (cell.type === 'buzz') {
+            el.style.boxShadow = '0 0 18px rgba(56,189,248,.65), inset 0 0 10px rgba(56,189,248,.35)';
+            const tag = document.createElement('span');
+            tag.className = 'sc-dyn-tag';
+            tag.style.cssText = 'position:absolute;top:2px;right:4px;font-size:9px;color:#38bdf8;font-weight:900';
+            tag.textContent = '🎵发声中';
+            el.appendChild(tag);
+          }
+        }
+      } else {
+        scFlowState = 'idle'; scFlowI = 0; scLastAlarmKey = '';
+        scStopBuzzer();
+        if (alarmBox) {
+          if (!s.hasBat) {
+            alarmBox.style.display = 'flex';
+            alarmBox.style.background = '#fefce8'; alarmBox.style.borderColor = '#eab308'; alarmBox.style.color = '#854d0e';
+            alarmBox.innerHTML = '<span>💡 <strong>缺少电源：</strong>请先放置 1 个「🔋 电源」为电路提供电能！</span>';
+          } else if (s.hasAnd && s.swOn < 2) {
+            alarmBox.style.display = 'flex';
+            alarmBox.style.background = '#eff6ff'; alarmBox.style.borderColor = '#3b82f6'; alarmBox.style.color = '#1e40af';
+            alarmBox.innerHTML = '<span>🧠 <strong>与门未导通：</strong>请闭合全部 2 个开关（1 AND 1 = 1）才能输出电流！</span>';
+          } else {
+            alarmBox.style.display = 'none';
+          }
+        }
+      }
+    };
+  }
+
+  // ==================== 4. 3D 物理冰壶 3.0：18 套 K12 战术图纸 + 动能曲线 + 犯规报警 ====================
+  const CU_BLUEPRINTS = [
+    // 小学 6 套
+    { id:'ce1', g:'elem', name:'① 直线进营初体验', mu:0.025, v0:4.2, ang:0, spin:0, s2:null, tip:'🎒 小学：观察冰壶依靠惯性直线滑进大本营，途中点击「🧹 扫冰」可以滑得更远！' },
+    { id:'ce2', g:'elem', name:'② 极滑比赛冰控速', mu:0.015, v0:3.2, ang:0, spin:0, s2:null, tip:'🎒 小学：比赛冰摩擦力极小(μ=0.015)，推力太大容易冲出底线，轻轻推就能滑进圆心！' },
+    { id:'ce3', g:'elem', name:'③ 粗糙霜冰疯狂扫冰', mu:0.040, v0:5.2, ang:0, spin:0, s2:null, tip:'🎒 小学：霜冰阻力大(μ=0.040)，投出后立刻疯狂按住「🧹 扫冰」融化表层霜降低摩擦！' },
+    { id:'ce4', g:'elem', name:'④ 轻壶 vs 重壶对比', mu:0.025, v0:4.3, ang:0, spin:0, s2:null, tip:'🎒 小学：试着调大或调小红壶质量 m₁，看看自由滑行距离与质量有没有关系！' },
+    { id:'ce5', g:'elem', name:'⑤ 偏角回正微调局', mu:0.025, v0:4.4, ang:-3, spin:2, s2:null, tip:'🎒 小学：投偏了怎么办？加上「右旋弧线」把冰壶优雅地弯回大本营！' },
+    { id:'ce6', g:'elem', name:'⑥ 靶心百步穿杨', mu:0.020, v0:3.8, ang:0, spin:0, s2:null, tip:'🎒 小学终极局：精准控制停在红色靶心 18px 内，拿下 100 分大满贯！' },
+    // 初中 6 套
+    { id:'cm1', g:'mid', name:'① 动能定理精准刹车', mu:0.026, v0:4.5, ang:0, spin:0, s2:null, tip:'🏫 初中（W = -μmgs = 0 - ½mv₀²）：先用公式算出 s = v₀²/(2μg)，一投定圆心！' },
+    { id:'cm2', g:'mid', name:'② 守门黄壶正面清障', mu:0.024, v0:4.9, ang:0, spin:0, s2:{x:575,y:155,m:20}, tip:'🏫 初中（力的相互作用）：正撞对手守在大本营里的黄壶，把黄壶顶出圈外！' },
+    { id:'cm3', g:'mid', name:'③ 绕开前场防守壶', mu:0.022, v0:4.3, ang:-4, spin:3, s2:{x:430,y:155,m:20}, tip:'🏫 初中（曲线运动）：中线有防守壶挡路！调好偏角 + 旋壶弧线绕过它溜进圆心！' },
+    { id:'cm4', g:'mid', name:'④ 大质量重壶冲击', mu:0.025, v0:5.0, ang:0, spin:0, s2:{x:600,y:155,m:14}, tip:'🏫 初中（惯性与质量）：把红壶质量调到 28kg 撞击 14kg 轻黄壶，观察碰撞后红壶继续前进！' },
+    { id:'cm5', g:'mid', name:'⑤ 边线反弹几何局', mu:0.020, v0:5.2, ang:-7, spin:2, s2:{x:510,y:145,m:20}, tip:'🏫 初中（反射角=入射角）：利用上方冰道边墙反弹绕过障碍进营！' },
+    { id:'cm6', g:'mid', name:'⑥ 双区变速控距赛', mu:0.032, v0:4.8, ang:1, spin:-1, s2:{x:635,y:155,m:20}, tip:'🏫 初中挑战：对手壶卡在圆心后方，轻磕对手壶停在圆心拿下 100 分！' },
+    // 高中 6 套
+    { id:'ch1', g:'high', name:'① 经典等质量弹性正碰', mu:0.022, v0:4.8, ang:0, spin:0, s2:{x:590,y:155,m:20}, tip:'🎓 高中（动量守恒 m₁v₁=m₁v₁\'+m₂v₂\'）：等质量弹性正碰交换速度，红壶定停圆心、黄壶飞出！' },
+    { id:'ch2', g:'high', name:'② 轻撞重反弹验证', mu:0.022, v0:5.2, ang:0, spin:0, s2:{x:560,y:155,m:30}, tip:'🎓 高中（弹性碰撞特例）：把红壶质量调到 12kg 撞 30kg 重黄壶，观察红壶反向弹回！' },
+    { id:'ch3', g:'high', name:'③ 斜碰矢量动量分解', mu:0.022, v0:5.1, ang:2, spin:-1, s2:{x:585,y:168,m:20}, tip:'🎓 高中（二维动量守恒）：斜向击打黄壶侧面，按 90° 分离角将黄壶清出大本营！' },
+    { id:'ch4', g:'high', name:'④ 冬奥弧线旋球绝杀', mu:0.018, v0:4.0, ang:-5, spin:4, s2:{x:470,y:148,m:20}, tip:'🎓 高中（马格努斯/冰面非对称摩擦旋壶）：大弧线绕过前场防守壶精准落入圆心！' },
+    { id:'ch5', g:'high', name:'⑤ 高速 Takeout 暴力清场', mu:0.016, v0:6.2, ang:0, spin:0, s2:{x:600,y:155,m:22}, tip:'🎓 高中（高动能碰撞）：高速清掉圆心黄壶，注意控制红壶不要冲出底线犯规！' },
+    { id:'ch6', g:'high', name:'⑥ 冬奥金牌决赛决胜局', mu:0.017, v0:4.4, ang:3, spin:-3, s2:{x:540,y:165,m:20}, tip:'🎓 高中大师局：结合斜碰、左旋弧线与中途扫冰，打出教科书级冠军一投！' }
+  ];
+
+  window.cuRenderBlueprints = function (g) {
+    const bar = document.getElementById('cuBlueprintBar');
+    if (!bar) return;
+    const list = CU_BLUEPRINTS.filter(x => x.g === g);
+    bar.innerHTML = list.map(b =>
+      `<button type="button" class="btn btn-sm btn-outline-info rounded-pill px-3 fw-bold text-dark" style="background:#f0f9ff" onclick="cuLoadBlueprint('${b.id}')">${b.name}</button>`
+    ).join('');
+  };
+
+  window.cuLoadBlueprint = function (id) {
+    const b = CU_BLUEPRINTS.find(x => x.id === id);
+    if (!b) return;
+    if (typeof cuReset === 'function') cuReset();
+    if (typeof cuMu !== 'undefined') cuMu = b.mu;
+    if (typeof cuV0 !== 'undefined') cuV0 = b.v0;
+    if (typeof cuAng !== 'undefined') cuAng = b.ang;
+    if (typeof cuSpin !== 'undefined') cuSpin = b.spin;
+    const vEl = document.getElementById('cuValV0'); if (vEl) vEl.textContent = b.v0.toFixed(1) + ' m/s';
+    const mEl = document.getElementById('cuValMu'); if (mEl) mEl.textContent = b.mu.toFixed(3);
+    const aEl = document.getElementById('cuValAng'); if (aEl) aEl.textContent = b.ang + '°';
+    const sEl = document.getElementById('cuValSpin'); if (sEl) sEl.textContent = b.spin === 0 ? '0 (直行)' : (b.spin > 0 ? '+' + b.spin + ' 右旋弧线' : b.spin + ' 左旋弧线');
+    if (typeof cuS2 !== 'undefined') {
+      if (b.s2) { cuS2.active = true; cuS2.x = b.s2.x; cuS2.y = b.s2.y; cuS2.m = b.s2.m || 20; cuS2.vx = 0; cuS2.vy = 0; }
+      else { cuS2.active = false; }
+    }
+    const fc = document.getElementById('cuFormulaCard');
+    if (fc) fc.innerHTML = `<strong>📐 当前战术图纸《${b.name}》：</strong><br>${b.tip}`;
+    const st = document.getElementById('cuStatusBadge');
+    if (st) { st.className = 'badge bg-info text-dark rounded-pill px-3 py-1'; st.textContent = `📐 已载入图纸：${b.name}，点击「🚀 投出冰壶」开始！`; }
+    if (typeof cuDraw === 'function') cuDraw();
+    if (window.ZXCreative) ZXCreative.sfx('pop');
+  };
+
+  // 挂钩 cuSetGrade，切换学段自动刷新 6 套对应冰壶战术图纸
+  const _origCuSetGrade = window.cuSetGrade;
+  if (typeof _origCuSetGrade === 'function') {
+    window.cuSetGrade = function (g) {
+      _origCuSetGrade(g);
+      window.cuRenderBlueprints(g);
+    };
+  }
+
+  // 增强冰壶物理步进：增加实时动能 Ek 显示 + 未过前掷线/冲出底线犯规报警！
+  const _origCuDraw = window.cuDraw;
+  if (typeof _origCuDraw === 'function') {
+    window.cuDraw = function () {
+      _origCuDraw();
+      const cvs = document.getElementById('cuCanvas');
+      if (!cvs || typeof cuS1 === 'undefined') return;
+      const ctx = cvs.getContext('2d');
+      // 绘制实时动能条 & 出界底线
+      const v1 = Math.hypot(cuS1.vx || 0, cuS1.vy || 0);
+      const ek = 0.5 * (cuS1.m || 20) * v1 * v1;
+      const ekPct = Math.min(100, (ek / 420) * 100);
+      ctx.save();
+      ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 2; ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.moveTo(735, 0); ctx.lineTo(735, 310); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#dc2626'; ctx.font = 'bold 10px sans-serif'; ctx.fillText('出界底线', 692, 16);
+      // 左下角实时动能条
+      ctx.fillStyle = 'rgba(15,23,42,.78)';
+      ctx.fillRect(10, 274, 175, 26);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(14, 290, 1.65 * ekPct, 6);
+      ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 10.5px sans-serif';
+      ctx.fillText(`⚡ 动能 Ek=${ek.toFixed(0)}J · μ=${(typeof cuSweeping !== 'undefined' && cuSweeping ? cuMu * 0.52 : cuMu).toFixed(3)}`, 14, 286);
+      // 若冰壶正在运动，画速度矢量箭头
+      if (v1 > 0.15) {
+        ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.moveTo(cuS1.x, cuS1.y); ctx.lineTo(cuS1.x + cuS1.vx * 14, cuS1.y + cuS1.vy * 14); ctx.stroke();
+      }
+      ctx.restore();
+
+      // 犯规实时检测（静止后未过前掷线 或 滑行冲出底线）
+      if (typeof cuRunning !== 'undefined' && !cuRunning && cuS1.x > 65) {
+        const b = document.getElementById('cuStatusBadge');
+        if (cuS1.x < 155) {
+          if (b && !b.dataset.foulWarned) {
+            b.dataset.foulWarned = '1';
+            b.className = 'badge bg-danger rounded-pill px-3 py-1';
+            b.textContent = '🚨 犯规报警：未过前掷线 (Hog Line)！初速度 v₀ 太小，请调大推力再投！';
+            playAlarmSiren('foul');
+          }
+        } else if (cuS1.x >= 735) {
+          if (b && !b.dataset.foulWarned) {
+            b.dataset.foulWarned = '1';
+            b.className = 'badge bg-danger rounded-pill px-3 py-1';
+            b.textContent = '🚨 出界报警：动能过剩冲出底线！请调小初速度 v₀ 或减少扫冰！';
+            playAlarmSiren('foul');
+          }
+        }
+      } else {
+        const b = document.getElementById('cuStatusBadge');
+        if (b) delete b.dataset.foulWarned;
+      }
+    };
+  }
+
+  // 初始化启动：更新电子百拼按钮计数 + 渲染冰壶战术图纸 + 启动电流流动动画循环
+  function bootSciencePro() {
+    const bElem = document.querySelector('#slSnapStudio button[onclick*="scFilterGrade(\'elem\'"]');
+    const bMid = document.querySelector('#slSnapStudio button[onclick*="scFilterGrade(\'mid\'"]');
+    const bHigh = document.querySelector('#slSnapStudio button[onclick*="scFilterGrade(\'high\'"]');
+    if (bElem) bElem.textContent = '🎒 小学启蒙(8)';
+    if (bMid) bMid.textContent = '🏫 初中物理(8)';
+    if (bHigh) bHigh.textContent = '🎓 高中电路(8)';
+    if (typeof scFilterGrade === 'function') scFilterGrade('elem');
+    if (typeof scSimulate === 'function') scSimulate();
+    window.cuRenderBlueprints('elem');
+    scUpdateBatteryUI();
+    if (!scAnimRaf) scAnimRaf = requestAnimationFrame(scDrawFlowOverlay);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(bootSciencePro, 120));
+  else setTimeout(bootSciencePro, 120);
+})();
