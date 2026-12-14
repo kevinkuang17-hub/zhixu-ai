@@ -142,6 +142,7 @@
         <button type="button" class="btn btn-sm btn-outline-warning rounded-pill px-3 fw-bold" onclick="pbReplayTimelapse()" title="延时动画回放整幅拼豆创作过程">🎬 创作回放</button>
         <button type="button" class="btn btn-sm rounded-pill px-3 fw-bold text-white" style="background:linear-gradient(135deg,#f59e0b,#ec4899)" onclick="pbStartDailyChallenge()" title="每天自动更新1款限定像素挑战模板">🏆 今日挑战</button>
         <button type="button" class="btn btn-sm btn-outline-info rounded-pill px-3 fw-bold" onclick="pbMagicPaletteSwap()" title="一键将整幅拼豆切换为糖果/霓虹/森系/暖阳限定色系">🎨 魔法换色</button>
+        <button type="button" class="btn btn-sm rounded-pill px-3 fw-bold text-white" style="background:linear-gradient(135deg,#8b5cf6,#06b6d4)" onclick="pbVoiceToBeads()" title="说出或输入想拼的图案，AI立刻生成对应拼豆像素图">🎙️ 口述生图</button>
         <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-bold" onclick="pbClearBoard()">🔄 清空</button>
         <span class="badge bg-success-subtle text-success rounded-pill px-3 align-self-center" id="pbCountBadge">已拼 0 颗豆</span>
       </div>
@@ -407,6 +408,34 @@ function pbToggleMirror() {
 }
 let _pbReplayTimer = null;
 let _pbMagicPalIdx = 0;
+function pbVoiceToBeads() {
+  const applyPrompt = (text) => {
+    const q = String(text || '').trim();
+    if (!q || typeof PB_TEMPLATES === 'undefined') return;
+    const hit = PB_TEMPLATES.find(t => (t.name + ' ' + (t.cat || '')).toLowerCase().includes(q.toLowerCase()))
+      || PB_TEMPLATES.find(t => q.split('').some(ch => ch.trim() && t.name.includes(ch)))
+      || PB_TEMPLATES[Math.floor(Math.random() * PB_TEMPLATES.length)];
+    pbLoadTpl(hit.id);
+    if (window.ZXCreative) {
+      ZXCreative.sfx('win');
+      ZXCreative.recordCheckinLog('3D 立体拼豆', `AI口述生成：${hit.name}`, 10);
+      ZXCreative.toast(`🎙️ AI 已听懂「${q}」，为你瞬间生成《${hit.name}》像素图纸！`);
+    }
+  };
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (SR) {
+    try {
+      const rec = new SR(); rec.lang = 'zh-CN'; rec.interimResults = false;
+      if (window.ZXCreative) ZXCreative.toast('🎙️ 请说出你想拼的图案（如：卡皮巴拉、猫、火箭、爱心、恐龙）…');
+      rec.onresult = (e) => applyPrompt(e.results[0][0].transcript);
+      rec.onerror = () => { const p = prompt('🎙️ 输入你想让 AI 生成的拼豆图案（如：卡皮巴拉、火箭、猫咪、皇冠）：', '卡皮巴拉'); if (p) applyPrompt(p); };
+      rec.start();
+      return;
+    } catch (_) {}
+  }
+  const p = prompt('🎙️ 说出或输入你想让 AI 生成的拼豆图案（如：卡皮巴拉、火箭、猫咪、皇冠）：', '卡皮巴拉');
+  if (p) applyPrompt(p);
+}
 function pbMagicPaletteSwap() {
   const palettes = [
     { name: '🌸 马卡龙糖果限定', cols: ['#ff8fb1','#ffd166','#a7f3d0','#bae6fd','#e9d5ff','#ffffff'] },

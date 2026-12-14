@@ -372,6 +372,7 @@
                 <button type="button" class="qb-btn-soft" onclick="qbSpeakPlacedStory();qbCloseMoreMenu()">🎙️ 朗读故事</button>
                 <button type="button" class="qb-btn-soft" onclick="qbStickerDanceShow();qbCloseMoreMenu()">🎭 贴纸动画秀</button>
                 <button type="button" class="qb-btn-soft" onclick="qbStartTreasureHunt();qbCloseMoreMenu()">🔍 听音寻宝</button>
+                <button type="button" class="qb-btn-soft" onclick="qbVoiceAddSticker();qbCloseMoreMenu()">🎙️ 口述贴纸</button>
                 <button type="button" class="qb-btn-soft" onclick="document.getElementById('qbPhotoStickerInp').click();qbCloseMoreMenu()">📷 照片贴纸</button>
                 <button type="button" class="qb-btn-soft" id="qbFullBtn" onclick="qbToggleFull();qbCloseMoreMenu()">⛶ 沉浸全屏</button>
               </div>
@@ -1809,6 +1810,33 @@ function qbCycleFx() {
   if (b) b.textContent = m.lbl;
   qbSfx('flip');
   qbShowToast('✨ 已切换书页氛围特效：' + m.lbl);
+}
+function qbVoiceAddSticker() {
+  const dropMatch = (q) => {
+    const p = qbCurPage();
+    const list = (p && p.stickers && p.stickers.length) ? p.stickers : [];
+    if (!list.length) return;
+    const hit = list.find(s => (s.zh + ' ' + (s.en || '')).toLowerCase().includes(String(q || '').toLowerCase()))
+      || list[Math.floor(Math.random() * list.length)];
+    const st = qbGetPageState();
+    st[hit.id] = { x: 24 + Math.round(Math.random() * 48), y: 24 + Math.round(Math.random() * 44), s: 1.05, r: 0, z: ++qbTopZ };
+    qbPersistState(); qbRenderPage(); qbSfx('stick');
+    qbShowToast(`🎙️ AI 已把「${hit.zh} (${hit.en || ''})」贴到书页上啦！`);
+    qbSpeakBilingual(hit.en || '', `已为你贴上${hit.zh}`);
+  };
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (SR) {
+    try {
+      const rec = new SR(); rec.lang = 'zh-CN'; rec.interimResults = false;
+      qbShowToast('🎙️ 请说出你想贴到安静书上的物品名称…');
+      rec.onresult = (e) => dropMatch(e.results[0][0].transcript);
+      rec.onerror = () => { const t = prompt('🎙️ 输入你想贴到安静书上的贴纸名称（留空则随机召唤一枚）：', ''); if (t !== null) dropMatch(t); };
+      rec.start();
+      return;
+    } catch (_) {}
+  }
+  const t = prompt('🎙️ 输入你想贴到安静书上的贴纸名称（留空则随机召唤一枚）：', '');
+  if (t !== null) dropMatch(t);
 }
 function qbStartTreasureHunt() {
   const p = qbCurPage();

@@ -20525,6 +20525,277 @@ def api_zhixu_creative_pet_sync():
     return jsonify({'ok': True, 'points': pts, 'pet_xp': xp, 'pet_level': lv, 'xp_in_level': xp % 100})
 
 
+def _zx_uid_and_name():
+    if current_user.is_authenticated:
+        nm = (getattr(current_user, 'real_name', None) or getattr(current_user, 'username', None) or f'同学{current_user.id}')
+        return str(current_user.id), str(nm)[:24]
+    return 'guest', '小小创作者'
+
+
+@app.route('/api/zhixu/creative/cloud-sync', methods=['GET', 'POST'])
+def api_zhixu_creative_cloud_sync():
+    """☁️ 跨设备云端数据同步（打卡时间日历、盲盒藏品、多邻国进度、学玩时长券、家长小红花）。"""
+    uid, uname = _zx_uid_and_name()
+    key = f'zhixu_creative_cloud:{uid}'
+    cheer_key = f'zhixu_parent_cheers:{uid}'
+    try:
+        cloud = json.loads(get_setting(key, '{}') or '{}')
+        if not isinstance(cloud, dict):
+            cloud = {}
+    except Exception:
+        cloud = {}
+    try:
+        cheers = json.loads(get_setting(cheer_key, '[]') or '[]')
+        if not isinstance(cheers, list):
+            cheers = []
+    except Exception:
+        cheers = []
+
+    if request.method == 'POST':
+        data = request.get_json(silent=True) or {}
+        # 1. 合并打卡时间日历（按天去重合并，防多端覆盖丢数据）
+        in_logs = data.get('checkin_logs')
+        if isinstance(in_logs, dict):
+            c_logs = cloud.get('checkin_logs') if isinstance(cloud.get('checkin_logs'), dict) else {}
+            for dk, arr in in_logs.items():
+                if not isinstance(arr, list):
+                    continue
+                cur = c_logs.get(dk) if isinstance(c_logs.get(dk), list) else []
+                seen = {(x.get('time'), x.get('mod'), x.get('detail')) for x in cur if isinstance(x, dict)}
+                for it in arr[:30]:
+                    if isinstance(it, dict):
+                        sig = (it.get('time'), it.get('mod'), it.get('detail'))
+                        if sig not in seen:
+                            cur.append(it)
+                            seen.add(sig)
+                c_logs[str(dk)[:12]] = cur[:30]
+            cloud['checkin_logs'] = c_logs
+        # 2. 合并盲盒藏品（取并集）
+        in_bb = data.get('blindbox')
+        if isinstance(in_bb, list):
+            c_bb = cloud.get('blindbox') if isinstance(cloud.get('blindbox'), list) else []
+            for item in in_bb:
+                if isinstance(item, str) and item not in c_bb:
+                    c_bb.append(item[:30])
+            cloud['blindbox'] = c_bb[:16]
+        # 3. 合并每日连签与多邻国核心进度（取更高值）
+        if isinstance(data.get('daily_checkin'), dict):
+            dc = cloud.get('daily_checkin') if isinstance(cloud.get('daily_checkin'), dict) else {}
+            in_dc = data['daily_checkin']
+            dc['streak'] = max(int(dc.get('streak') or 1), int(in_dc.get('streak') or 1))
+            if in_dc.get('lastDay'):
+                dc['lastDay'] = max(str(dc.get('lastDay') or ''), str(in_dc.get('lastDay') or ''))
+            cloud['daily_checkin'] = dc
+        if isinstance(data.get('duolingo'), dict):
+            dl = cloud.get('duolingo') if isinstance(cloud.get('duolingo'), dict) else {}
+            in_dl = data['duolingo']
+            dl['xp'] = max(int(dl.get('xp') or 0), int(in_dl.get('xp') or 0))
+            dl['streak'] = max(int(dl.get('streak') or 1), int(in_dl.get('streak') or 1))
+            dl['gems'] = max(int(dl.get('gems') or 0), int(in_dl.get('gems') or 0))
+            cloud['duolingo'] = dl
+            # 同步更新全校真实排行榜
+            try:
+                lb = json.loads(get_setting('zhixu_creative_lb_v1', '{}') or '{}')
+                if not isinstance(lb, dict):
+                    lb = {}
+                lb[uid] = {
+                    'uid': uid,
+                    'name': uname,
+                    'xp': dl['xp'],
+                    'streak': dl['streak'],
+                    'updated_at': datetime.now().strftime('%Y-%m-%d %H:%M'),
+                }
+                set_setting('zhixu_creative_lb_v1', json.dumps(lb, ensure_ascii=False))
+            except Exception:
+                pass
+        if data.get('play_credits_min') is not None:
+            try:
+                cloud['play_credits_min'] = max(0, min(180, int(data.get('play_credits_min') or 0)))
+            except Exception:
+                pass
+        cloud['updated_at'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+        try:
+            set_setting(key, json.dumps(cloud, ensure_ascii=False))
+        except Exception:
+            pass
+        # 标记已读家长小红花
+        if data.get('claim_cheers'):
+            for ch in cheers:
+                if isinstance(ch, dict):
+                    ch['claimed'] = True
+            try:
+                set_setting(cheer_key, json.dumps(cheers[-20:], ensure_ascii=False))
+            except Exception:
+                pass
+
+    unclaimed = [c for c in cheers if isinstance(c, dict) and not c.get('claimed')]
+    return jsonify({'ok': True, 'uid': uid, 'name': uname, 'cloud': cloud, 'unclaimed_cheers': unclaimed})
+
+
+@app.route('/api/zhixu/creative/parent-report', methods=['GET'])
+def api_zhixu_creative_parent_report():
+    """👨‍👩‍👧 家长端「每日成长报告」实时聚合接口。"""
+    uid, uname = _zx_uid_and_name()
+    try:
+        cloud = json.loads(get_setting(f'zhixu_creative_cloud:{uid}', '{}') or '{}')
+    except Exception:
+        cloud = {}
+    try:
+        plaza = json.loads(get_setting('zhixu_creative_plaza_v1', '[]') or '[]')
+    except Exception:
+        plaza = []
+    my_works = [w for w in plaza if isinstance(w, dict) and str(w.get('uid')) == uid][:6]
+    today = datetime.now().strftime('%Y-%m-%d')
+    logs = cloud.get('checkin_logs') if isinstance(cloud.get('checkin_logs'), dict) else {}
+    today_logs = logs.get(today) or []
+    return jsonify({
+        'ok': True,
+        'student_name': uname,
+        'today': today,
+        'streak': int((cloud.get('daily_checkin') or {}).get('streak') or 1),
+        'duolingo': cloud.get('duolingo') or {'xp': 0, 'streak': 1, 'gems': 120},
+        'blindbox': cloud.get('blindbox') or [],
+        'play_credits_min': int(cloud.get('play_credits_min') or 15),
+        'today_logs': today_logs,
+        'total_days': len(logs),
+        'recent_works': my_works,
+    })
+
+
+@app.route('/api/zhixu/creative/parent-cheer', methods=['POST'])
+def api_zhixu_creative_parent_cheer():
+    """🌟 家长一键发送小红花、蓝宝石与创意奖励时长。"""
+    uid, uname = _zx_uid_and_name()
+    data = request.get_json(silent=True) or {}
+    msg = str(data.get('message') or '宝贝今天坚持打卡真棒！爸爸妈妈为你点赞！🌟').strip()[:120]
+    gems = max(5, min(100, int(data.get('bonus_gems') or 30)))
+    mins = max(5, min(60, int(data.get('bonus_minutes') or 15)))
+    cheer_key = f'zhixu_parent_cheers:{uid}'
+    try:
+        cheers = json.loads(get_setting(cheer_key, '[]') or '[]')
+        if not isinstance(cheers, list):
+            cheers = []
+    except Exception:
+        cheers = []
+    item = {
+        'id': f'ch_{int(time.time() * 1000)}',
+        'parent_name': str(data.get('parent_name') or '爸爸妈妈')[:20],
+        'message': msg,
+        'bonus_gems': gems,
+        'bonus_minutes': mins,
+        'claimed': False,
+        'created_at': datetime.now().strftime('%Y-%m-%d %H:%M'),
+    }
+    cheers.append(item)
+    try:
+        set_setting(cheer_key, json.dumps(cheers[-20:], ensure_ascii=False))
+    except Exception:
+        pass
+    return jsonify({'ok': True, 'cheer': item})
+
+
+@app.route('/api/zhixu/creative/leaderboard', methods=['GET'])
+def api_zhixu_creative_leaderboard():
+    """🏆 同班/全校真实钻石联赛排行榜（融合真实用户战绩 + 趣味同伴）。"""
+    uid, _ = _zx_uid_and_name()
+    try:
+        lb = json.loads(get_setting('zhixu_creative_lb_v1', '{}') or '{}')
+        if not isinstance(lb, dict):
+            lb = {}
+    except Exception:
+        lb = {}
+    rows = []
+    for k, v in lb.items():
+        if isinstance(v, dict):
+            rows.append({
+                'id': str(k),
+                'name': ('⭐ ' if str(k) == uid else '🎓 ') + str(v.get('name') or '同学'),
+                'xp': int(v.get('xp') or 0),
+                'streak': int(v.get('streak') or 1),
+                'badge': '🏆 本校实名战绩' if str(k) != uid else '🦉 本人云端同步',
+                'me': str(k) == uid,
+                'real': True,
+            })
+    bots = [
+        {'id': 'b1', 'name': '🦫 卡皮巴拉学霸', 'xp': 240, 'streak': 14, 'badge': '💎 钻石卫冕'},
+        {'id': 'b2', 'name': '🐱 布偶猫莉莉', 'xp': 185, 'streak': 11, 'badge': '🔥 11连胜'},
+        {'id': 'b3', 'name': '🦁 狮子王阿宝', 'xp': 145, 'streak': 9, 'badge': '⚡ 闪电磁铁'},
+        {'id': 'b4', 'name': '🦊 小狐狸麦克斯', 'xp': 105, 'streak': 6, 'badge': '📚 词汇达人'},
+        {'id': 'b5', 'name': '🐼 滚滚花花', 'xp': 55, 'streak': 4, 'badge': '🌱 稳定进步'},
+    ]
+    if len(rows) < 6:
+        rows.extend(bots)
+    rows.sort(key=lambda x: x.get('xp', 0), reverse=True)
+    return jsonify({'ok': True, 'items': rows[:12]})
+
+
+@app.route('/api/zhixu/creative/plaza', methods=['GET'])
+def api_zhixu_creative_plaza():
+    """🌟 班级/全校创意作品点赞广场列表。"""
+    try:
+        items = json.loads(get_setting('zhixu_creative_plaza_v1', '[]') or '[]')
+        if not isinstance(items, list):
+            items = []
+    except Exception:
+        items = []
+    return jsonify({'ok': True, 'items': items[:36]})
+
+
+@app.route('/api/zhixu/creative/plaza/publish', methods=['POST'])
+def api_zhixu_creative_plaza_publish():
+    """发布作品到班级/全校创意点赞广场。"""
+    uid, uname = _zx_uid_and_name()
+    data = request.get_json(silent=True) or {}
+    img = str(data.get('img') or '')
+    if not img.startswith('data:image/') or len(img) > 450000:
+        return jsonify({'ok': False, 'error': '作品图片无效或过大'}), 400
+    try:
+        items = json.loads(get_setting('zhixu_creative_plaza_v1', '[]') or '[]')
+        if not isinstance(items, list):
+            items = []
+    except Exception:
+        items = []
+    work = {
+        'id': f'w_{int(time.time() * 1000)}',
+        'uid': uid,
+        'author': uname,
+        'mod': str(data.get('mod') or '创意工坊')[:24],
+        'title': str(data.get('title') or '我的得意之作')[:40],
+        'img': img,
+        'likes': 1,
+        'at': datetime.now().strftime('%m-%d %H:%M'),
+    }
+    items.insert(0, work)
+    items = items[:36]
+    try:
+        set_setting('zhixu_creative_plaza_v1', json.dumps(items, ensure_ascii=False))
+    except Exception:
+        pass
+    return jsonify({'ok': True, 'work': work})
+
+
+@app.route('/api/zhixu/creative/plaza/<work_id>/like', methods=['POST'])
+def api_zhixu_creative_plaza_like(work_id):
+    """给广场里的同学作品点赞送花。"""
+    try:
+        items = json.loads(get_setting('zhixu_creative_plaza_v1', '[]') or '[]')
+        if not isinstance(items, list):
+            items = []
+    except Exception:
+        items = []
+    new_likes = 0
+    for it in items:
+        if isinstance(it, dict) and str(it.get('id')) == str(work_id):
+            it['likes'] = int(it.get('likes') or 0) + 1
+            new_likes = it['likes']
+            break
+    try:
+        set_setting('zhixu_creative_plaza_v1', json.dumps(items, ensure_ascii=False))
+    except Exception:
+        pass
+    return jsonify({'ok': True, 'likes': new_likes})
+
+
 # ===== 6 大热门独立儿童创意互动模块（大厂布局排版 · 全终端自适应）=====
 @app.route('/zhixu/beatbox')
 def zhixu_beatbox():

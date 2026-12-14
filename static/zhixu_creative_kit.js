@@ -295,6 +295,10 @@ window.ZXCreative = (function () {
       logs[dk].unshift({ time: tm, mod: String(modLabel || '学习打卡'), detail: String(detail || '完成打卡'), xp: Number(xp || 0) });
       if (logs[dk].length > 30) logs[dk] = logs[dk].slice(0, 30);
       localStorage.setItem('zx_checkin_time_log_v1', JSON.stringify(logs));
+      if (/多邻国|duolingo|科学|science|财商|dream/i.test(String(modLabel || ''))) {
+        addPlayCredits(15, true);
+      }
+      scheduleCloudPush();
     } catch (_) {}
   }
   function renderMonthlyCalendarHtml(year, month, selectedKey, onSelectFnName) {
@@ -416,7 +420,8 @@ window.ZXCreative = (function () {
       '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">' +
         '<div><h4 style="margin:0;font-weight:900;color:#1e293b">🔥 每日大厂打卡中心 · 连签 ' + ck.streak + ' 天 <span style="font-size:12px;padding:3px 9px;border-radius:999px;background:#fef3c7;color:' + rk.col + ';vertical-align:middle">' + rk.icon + ' ' + rk.name + '</span></h4>' +
         '<div style="font-size:12px;color:#64748b;margin-top:2px">精确记录每天打卡时间、集齐 8 馆印章、拆稀有宠物盲盒！</div></div>' +
-        '<div style="display:flex;gap:6px"><button type="button" onclick="ZXCreative.exportWeeklyPoster()" style="border:1px solid #f59e0b;background:#fffbeb;color:#b45309;border-radius:999px;padding:5px 12px;font-size:12px;font-weight:900;cursor:pointer">📜 荣誉海报</button>' +
+        '<div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" onclick="ZXCreative.openParentReportModal()" style="border:1px solid #10b981;background:#ecfdf5;color:#047857;border-radius:999px;padding:5px 11px;font-size:12px;font-weight:900;cursor:pointer">👨‍👩‍👧 家长日报</button>' +
+        '<button type="button" onclick="ZXCreative.exportWeeklyPoster()" style="border:1px solid #f59e0b;background:#fffbeb;color:#b45309;border-radius:999px;padding:5px 11px;font-size:12px;font-weight:900;cursor:pointer">📜 荣誉海报</button>' +
         '<button type="button" onclick="document.getElementById(\'zxCheckinModal\').style.display=\'none\'" style="border:1px solid #cbd5e1;background:#fff;border-radius:999px;padding:5px 14px;font-weight:800;cursor:pointer">关闭</button></div>' +
       '</div>' +
       '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">' + daysHtml + '</div>' +
@@ -493,13 +498,15 @@ window.ZXCreative = (function () {
     var list = [];
     try { list = JSON.parse(localStorage.getItem('zx_creative_museum_v1') || '[]') || []; } catch (_) {}
     var st = getDailyState();
-    var cards = list.length ? list.map(function (it) {
+    var cards = list.length ? list.map(function (it, idx) {
       return '<div style="background:#fff;border:1.5px solid #f1e8dc;border-radius:18px;overflow:hidden;box-shadow:0 6px 16px rgba(15,23,42,.08)">' +
         (it.img ? '<img src="' + it.img + '" style="width:100%;height:140px;object-fit:contain;background:#fffdf9;display:block">' : '<div style="height:120px;display:flex;align-items:center;justify-content:center;font-size:40px;background:#fdf2f8">🎨</div>') +
         '<div style="padding:10px 12px"><div style="font-size:12.5px;font-weight:900;color:#1e293b">' + it.title + '</div>' +
         '<div style="font-size:10.5px;color:#64748b;margin-top:2px">' + it.mod + ' · ' + it.time + '</div>' +
-        (it.img ? '<a href="' + it.img + '" download="' + it.title + '.png" style="display:inline-block;margin-top:6px;font-size:11px;font-weight:800;color:#db2777;text-decoration:none">⬇ 下载高清原图</a>' : '') +
-        '</div></div>';
+        '<div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap">' +
+          (it.img ? '<a href="' + it.img + '" download="' + it.title + '.png" style="font-size:11px;font-weight:800;color:#db2777;text-decoration:none">⬇ 下载原图</a>' : '') +
+          (it.img ? '<button type="button" onclick="ZXCreative.publishMuseumWorkToPlaza(' + idx + ')" style="border:0;background:#eff6ff;color:#2563eb;border-radius:999px;padding:2px 9px;font-size:11px;font-weight:800;cursor:pointer">🚀 发到班级广场</button>' : '') +
+        '</div></div></div>';
     }).join('') : '<div style="grid-column:1/-1;text-align:center;padding:34px 12px;color:#64748b;font-weight:700">🌟 博物馆还是空的哦～ 快去拼豆、做咕卡、拍安静书作品，导出时会自动收藏到这里！</div>';
     var allMods = [
       { k:'duolingo', lbl:'🦉 多邻国英语' }, { k:'quiet', lbl:'📚 3D安静书' }, { k:'perler', lbl:'🧩 3D拼豆' },
@@ -516,7 +523,8 @@ window.ZXCreative = (function () {
       '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">' +
       '<div><h4 style="margin:0;font-weight:900;color:#1e293b">🏛 我的小小创作者博物馆 & 8大模块勋章墙</h4>' +
       '<div style="font-size:12px;color:#64748b;margin-top:3px">今日创意三选一任务进度：<strong>' + Math.min(3, st.mods.length) + ' / 3</strong>（完成任意 3 个模块即领 +15 额外积分！）</div></div>' +
-      '<div style="display:flex;gap:8px"><button type="button" onclick="window.print()" style="border:0;background:linear-gradient(135deg,#ec4899,#8b5cf6);color:#fff;border-radius:999px;padding:6px 14px;font-size:12px;font-weight:800;cursor:pointer">🖨 打印成长荣誉单</button>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" onclick="ZXCreative.openPlazaModal()" style="border:0;background:linear-gradient(135deg,#0ea5e9,#6366f1);color:#fff;border-radius:999px;padding:6px 14px;font-size:12px;font-weight:800;cursor:pointer">🌟 班级作品广场</button>' +
+      '<button type="button" onclick="window.print()" style="border:0;background:linear-gradient(135deg,#ec4899,#8b5cf6);color:#fff;border-radius:999px;padding:6px 14px;font-size:12px;font-weight:800;cursor:pointer">🖨 打印成长荣誉单</button>' +
       '<button type="button" onclick="document.getElementById(\'zxMuseumModal\').style.display=\'none\'" style="border:1px solid #cbd5e1;background:#fff;border-radius:999px;padding:6px 16px;font-weight:800;cursor:pointer">关闭</button></div></div>' +
       '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;padding:10px 12px;background:#faf5ff;border:1px solid #e9d5ff;border-radius:16px">' + badgesHtml + '</div>' +
       '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px;margin-top:16px">' + cards + '</div></div>';
@@ -799,8 +807,180 @@ window.ZXCreative = (function () {
     try { localStorage.setItem('zx_hide_cmd_fab', hidden ? '1' : '0'); } catch (_) {}
     toast(hidden ? '🙈 已隐藏「快捷直达」按钮（仍可按 Ctrl+K 呼出）' : '🔍 已恢复显示「快捷直达」按钮');
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountCreativeSwitcher);
-  else mountCreativeSwitcher();
+  // ===== ☁️ 跨设备云端同步 + 🎟️ 学玩时长券 + 👨‍👩‍👧 家长日报 + 🌟 班级作品广场 =====
+  function getPlayCredits() {
+    try { return Math.max(0, parseInt(localStorage.getItem('zx_play_credits_min') || '15', 10) || 15); } catch (_) { return 15; }
+  }
+  function addPlayCredits(mins, silent) {
+    var next = Math.min(180, getPlayCredits() + (mins || 15));
+    try { localStorage.setItem('zx_play_credits_min', String(next)); } catch (_) {}
+    if (!silent) toast('🎟️ 学玩奖励：获得 +' + (mins || 15) + ' 分钟创意娱乐时长券（当前共 ' + next + ' 分钟）！');
+    scheduleCloudPush();
+  }
+  var _cloudPushTimer = null;
+  function scheduleCloudPush() {
+    clearTimeout(_cloudPushTimer);
+    _cloudPushTimer = setTimeout(cloudPush, 1200);
+  }
+  function cloudPush(claimCheers) {
+    try {
+      var dl = {};
+      try { dl = JSON.parse(localStorage.getItem('zhixu_duo_v2') || '{}') || {}; } catch (_) {}
+      var bb = [];
+      try { bb = JSON.parse(localStorage.getItem('zx_blindbox_collection_v1') || '[]') || []; } catch (_) {}
+      fetch('/api/zhixu/creative/cloud-sync', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          checkin_logs: getCheckinLogs(),
+          daily_checkin: getCheckinState(),
+          blindbox: bb,
+          duolingo: { xp: dl.xp || 0, streak: dl.streak || 1, gems: dl.gems || 120 },
+          play_credits_min: getPlayCredits(),
+          claim_cheers: !!claimCheers
+        })
+      }).catch(function () {});
+    } catch (_) {}
+  }
+  function cloudPull() {
+    fetch('/api/zhixu/creative/cloud-sync').then(function (r) { return r.json(); }).then(function (d) {
+      if (!d || !d.ok) return;
+      var cl = d.cloud || {};
+      if (cl.checkin_logs && typeof cl.checkin_logs === 'object') {
+        var localLogs = getCheckinLogs();
+        Object.keys(cl.checkin_logs).forEach(function (dk) {
+          if (!localLogs[dk] || (cl.checkin_logs[dk] || []).length > (localLogs[dk] || []).length) {
+            localLogs[dk] = cl.checkin_logs[dk];
+          }
+        });
+        try { localStorage.setItem('zx_checkin_time_log_v1', JSON.stringify(localLogs)); } catch (_) {}
+      }
+      if (Array.isArray(cl.blindbox) && cl.blindbox.length) {
+        var locBb = [];
+        try { locBb = JSON.parse(localStorage.getItem('zx_blindbox_collection_v1') || '[]') || []; } catch (_) {}
+        cl.blindbox.forEach(function (x) { if (locBb.indexOf(x) === -1) locBb.push(x); });
+        try { localStorage.setItem('zx_blindbox_collection_v1', JSON.stringify(locBb)); } catch (_) {}
+      }
+      if (cl.play_credits_min) {
+        try { localStorage.setItem('zx_play_credits_min', String(Math.max(getPlayCredits(), cl.play_credits_min))); } catch (_) {}
+      }
+      if (Array.isArray(d.unclaimed_cheers) && d.unclaimed_cheers.length) {
+        var ch = d.unclaimed_cheers[d.unclaimed_cheers.length - 1];
+        addPlayCredits(ch.bonus_minutes || 15, true);
+        setTimeout(function () {
+          fireworks();
+          toast('🌟 收到来自【' + ch.parent_name + '】的小红花鼓励：“' + ch.message + '” (+' + (ch.bonus_gems || 30) + '💎 · +' + (ch.bonus_minutes || 15) + '分钟创意时长！)');
+          speak('太开心啦！收到爸爸妈妈发来的小红花鼓励！');
+          cloudPush(true);
+        }, 1200);
+      }
+    }).catch(function () {});
+  }
+  function openParentReportModal() {
+    var old = document.getElementById('zxParentReportModal'); if (old) old.remove();
+    var m = document.createElement('div');
+    m.id = 'zxParentReportModal';
+    m.style.cssText = 'position:fixed;inset:0;z-index:2780;background:rgba(15,23,42,.68);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px';
+    m.onclick = function (e) { if (e.target === m) m.remove(); };
+    m.innerHTML = '<div style="background:#fffdf9;border-radius:26px;max-width:580px;width:100%;max-height:88vh;overflow-y:auto;padding:22px 24px;box-shadow:0 28px 64px rgba(0,0,0,.35);border:2px solid #86efac"><div style="text-align:center;padding:24px;color:#64748b">⏳ 正在同步跨端云端成长日报…</div></div>';
+    document.body.appendChild(m);
+    cloudPush();
+    fetch('/api/zhixu/creative/parent-report').then(function (r) { return r.json(); }).then(function (d) {
+      if (!d || !d.ok) return;
+      var tl = (d.today_logs || []).length
+        ? d.today_logs.map(function (x) { return '<div style="padding:6px 10px;border-radius:10px;background:#fff;border:1px solid #e2e8f0;font-size:12px">🕒 <strong>' + x.time + '</strong> · ' + x.mod + '（' + x.detail + '）</div>'; }).join('')
+        : '<div style="font-size:12px;color:#94a3b8;text-align:center;padding:8px">今天还没有打卡时间记录，完成任意学习或签到立刻同步到这里！</div>';
+      m.firstChild.innerHTML =
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">' +
+          '<div><h4 style="margin:0;font-weight:900;color:#166534">👨‍👩‍👧 家长端 · 每日成长报告与一键激励</h4><div style="font-size:12px;color:#64748b">孩子：<strong>' + d.student_name + '</strong> · ☁️ 手机/平板/电脑云端实时互通</div></div>' +
+          '<button type="button" onclick="document.getElementById(\'zxParentReportModal\').remove()" style="border:1px solid #cbd5e1;background:#fff;border-radius:999px;padding:5px 14px;font-weight:800;cursor:pointer">关闭</button>' +
+        '</div>' +
+        '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px;text-align:center">' +
+          '<div style="background:#fffbeb;border-radius:14px;padding:10px"><div style="font-size:11px;color:#64748b">连续打卡</div><strong style="font-size:18px;color:#d97706">🔥 ' + d.streak + '天</strong></div>' +
+          '<div style="background:#eff6ff;border-radius:14px;padding:10px"><div style="font-size:11px;color:#64748b">英语经验</div><strong style="font-size:18px;color:#2563eb">⚡ ' + ((d.duolingo && d.duolingo.xp) || 0) + '</strong></div>' +
+          '<div style="background:#fdf2f8;border-radius:14px;padding:10px"><div style="font-size:11px;color:#64748b">稀有盲盒</div><strong style="font-size:18px;color:#db2777">🎁 ' + (d.blindbox || []).length + '/8</strong></div>' +
+          '<div style="background:#ecfdf5;border-radius:14px;padding:10px"><div style="font-size:11px;color:#64748b">创意时长券</div><strong style="font-size:18px;color:#059669">🎟️ ' + (d.play_credits_min || 15) + '分</strong></div>' +
+        '</div>' +
+        '<div style="font-size:12.5px;font-weight:900;color:#334155;margin-bottom:6px">📅 今日精确打卡时间线 (' + d.today + ')</div>' +
+        '<div style="display:flex;flex-direction:column;gap:5px;max-height:140px;overflow-y:auto;margin-bottom:14px">' + tl + '</div>' +
+        '<div style="background:#f0fdf4;border:1.5px solid #86efac;border-radius:18px;padding:14px">' +
+          '<div style="font-size:13px;font-weight:900;color:#166534;margin-bottom:8px">🌟 家长一键发送小红花鼓励（孩子打开即弹出烟花与奖励！）</div>' +
+          '<div style="display:flex;gap:8px">' +
+            '<input id="zxParentCheerMsg" class="form-control form-control-sm rounded-pill" value="宝贝今天坚持打卡太棒啦！奖励你 30 蓝宝石和 15 分钟创意时间！" placeholder="写一句给孩子的夸奖…">' +
+            '<button type="button" onclick="ZXCreative.sendParentCheer()" style="border:0;border-radius:999px;padding:6px 16px;background:linear-gradient(135deg,#f59e0b,#ec4899);color:#fff;font-size:12.5px;font-weight:900;white-space:nowrap;cursor:pointer">🌟 发小红花</button>' +
+          '</div></div>';
+    }).catch(function () {});
+  }
+  function sendParentCheer() {
+    var inp = document.getElementById('zxParentCheerMsg');
+    var msg = (inp && inp.value.trim()) || '宝贝今天表现超棒！爸爸妈妈为你骄傲！';
+    fetch('/api/zhixu/creative/parent-cheer', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: msg, bonus_gems: 30, bonus_minutes: 15 })
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d && d.ok) {
+        addPlayCredits(15, true);
+        sfx('win'); fireworks();
+        toast('🌟 家长小红花已发送！孩子端将收到烟花鼓励 +30💎 +15分钟创意时长！');
+        var m = document.getElementById('zxParentReportModal'); if (m) m.remove();
+      }
+    }).catch(function () {});
+  }
+  function publishMuseumWorkToPlaza(idx) {
+    var list = [];
+    try { list = JSON.parse(localStorage.getItem('zx_creative_museum_v1') || '[]') || []; } catch (_) {}
+    var it = list[idx];
+    if (!it || !it.img) return;
+    fetch('/api/zhixu/creative/plaza/publish', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mod: it.mod, title: it.title, img: it.img })
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d && d.ok) {
+        sfx('win'); fireworks();
+        toast('🚀 作品《' + it.title + '》已发布到班级/全校点赞广场！快去看看吧！');
+        openPlazaModal();
+      } else {
+        toast('发布失败，请换一张较小的作品重试～');
+      }
+    }).catch(function () {});
+  }
+  function openPlazaModal() {
+    var old = document.getElementById('zxPlazaModal'); if (old) old.remove();
+    var m = document.createElement('div');
+    m.id = 'zxPlazaModal';
+    m.style.cssText = 'position:fixed;inset:0;z-index:2790;background:rgba(15,23,42,.68);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px';
+    m.onclick = function (e) { if (e.target === m) m.remove(); };
+    m.innerHTML = '<div style="background:#fffdf9;border-radius:26px;max-width:840px;width:100%;max-height:88vh;overflow-y:auto;padding:22px 24px;box-shadow:0 28px 64px rgba(0,0,0,.35);border:2px solid #bae6fd"><div style="text-align:center;padding:28px;color:#64748b">⏳ 正在加载班级/全校创意作品广场…</div></div>';
+    document.body.appendChild(m);
+    fetch('/api/zhixu/creative/plaza').then(function (r) { return r.json(); }).then(function (d) {
+      var items = (d && d.items) || [];
+      var grid = items.length ? items.map(function (w) {
+        return '<div style="background:#fff;border:1.5px solid #e2e8f0;border-radius:18px;overflow:hidden;box-shadow:0 6px 16px rgba(15,23,42,.07)">' +
+          '<img src="' + w.img + '" style="width:100%;height:145px;object-fit:contain;background:#f8fafc;display:block">' +
+          '<div style="padding:10px 12px"><div style="font-size:13px;font-weight:900;color:#0f172a">' + w.title + '</div>' +
+          '<div style="font-size:11px;color:#64748b;margin:2px 0 8px">👤 ' + w.author + ' · ' + w.mod + ' · ' + w.at + '</div>' +
+          '<button type="button" id="zxLikeBtn_' + w.id + '" onclick="ZXCreative.likePlazaWork(\'' + w.id + '\')" style="border:1px solid #fbcfe8;background:#fdf2f8;color:#db2777;border-radius:999px;padding:3px 12px;font-size:12px;font-weight:900;cursor:pointer">❤️ 点赞 (' + (w.likes || 1) + ')</button>' +
+          '</div></div>';
+      }).join('') : '<div style="grid-column:1/-1;text-align:center;padding:36px;color:#64748b;font-weight:700">🌟 广场虚位以待！在「🏛 博物馆」点击作品下方的「🚀 发到班级广场」，成为第一位人气小创作者吧！</div>';
+      m.firstChild.innerHTML =
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">' +
+          '<div><h4 style="margin:0;font-weight:900;color:#0f172a">🌟 班级/全校创意作品点赞广场</h4><div style="font-size:12px;color:#64748b">欣赏同学们的拼豆、咕卡、安静书与科学实验作品，互相点赞送花！</div></div>' +
+          '<button type="button" onclick="document.getElementById(\'zxPlazaModal\').remove()" style="border:1px solid #cbd5e1;background:#fff;border-radius:999px;padding:5px 14px;font-weight:800;cursor:pointer">关闭</button>' +
+        '</div>' +
+        '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(195px,1fr));gap:14px">' + grid + '</div>';
+    }).catch(function () {});
+  }
+  function likePlazaWork(workId) {
+    fetch('/api/zhixu/creative/plaza/' + encodeURIComponent(workId) + '/like', { method: 'POST' })
+      .then(function (r) { return r.json(); }).then(function (d) {
+        if (d && d.ok) {
+          var b = document.getElementById('zxLikeBtn_' + workId);
+          if (b) b.textContent = '❤️ 已赞 (' + d.likes + ')';
+          sfx('coin');
+        }
+      }).catch(function () {});
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { mountCreativeSwitcher(); setTimeout(cloudPull, 900); });
+  else { mountCreativeSwitcher(); setTimeout(cloudPull, 900); }
 
-  return { sfx: sfx, fireworks: fireworks, toast: toast, reward: reward, speak: speak, isMuted: isMuted, toggleMute: toggleMute, saveMuseumWork: saveMuseumWork, openMuseumModal: openMuseumModal, setSkin: setSkin, askAi: askAi, openCheckinModal: openCheckinModal, doDailySign: doDailySign, doDailySpin: doDailySpin, recordCheckinLog: recordCheckinLog, getCheckinLogs: getCheckinLogs, renderMonthlyCalendarHtml: renderMonthlyCalendarHtml, selectCheckinCalDay: selectCheckinCalDay, toggleCmdFab: toggleCmdFab, activateDoubleXp: activateDoubleXp, isDoubleXpActive: isDoubleXpActive, openDailyMysteryBox: openDailyMysteryBox, exportWeeklyPoster: exportWeeklyPoster };
+  return { sfx: sfx, fireworks: fireworks, toast: toast, reward: reward, speak: speak, isMuted: isMuted, toggleMute: toggleMute, saveMuseumWork: saveMuseumWork, openMuseumModal: openMuseumModal, setSkin: setSkin, askAi: askAi, openCheckinModal: openCheckinModal, doDailySign: doDailySign, doDailySpin: doDailySpin, recordCheckinLog: recordCheckinLog, getCheckinLogs: getCheckinLogs, renderMonthlyCalendarHtml: renderMonthlyCalendarHtml, selectCheckinCalDay: selectCheckinCalDay, toggleCmdFab: toggleCmdFab, activateDoubleXp: activateDoubleXp, isDoubleXpActive: isDoubleXpActive, openDailyMysteryBox: openDailyMysteryBox, exportWeeklyPoster: exportWeeklyPoster, getPlayCredits: getPlayCredits, addPlayCredits: addPlayCredits, cloudPush: cloudPush, cloudPull: cloudPull, openParentReportModal: openParentReportModal, sendParentCheer: sendParentCheer, openPlazaModal: openPlazaModal, publishMuseumWorkToPlaza: publishMuseumWorkToPlaza, likePlazaWork: likePlazaWork };
 })();
