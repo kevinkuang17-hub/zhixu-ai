@@ -737,8 +737,10 @@ function lqTheme(k) {
     } catch (_) {}
   })();
 
+  window.__zxUnifiedAutoSyncActive = true;
   const plat = isElectron ? 'windows' : (/iPhone|iPad|iPod/i.test(ua) ? 'ios' : (/Android/i.test(ua) ? 'android' : 'web'));
   const KEY = 'zhixu_unified_release_key';
+  const LEGACY_KEY = 'zx_client_release_key';
   let lastCheck = 0;
   let autoSyncTimer = null;
   function isUserBusyTyping(){
@@ -818,9 +820,13 @@ function lqTheme(k) {
       const prev = localStorage.getItem(KEY) || '';
       if (!prev) {
         localStorage.setItem(KEY, d.release_key);
+        localStorage.setItem(LEGACY_KEY, d.release_key);
       } else if (prev !== d.release_key) {
         localStorage.setItem(KEY, d.release_key);
+        localStorage.setItem(LEGACY_KEY, d.release_key);
         showSyncBar(d.version || '', d.changelog || []);
+      } else {
+        localStorage.setItem(LEGACY_KEY, d.release_key);
       }
     } catch (_) {}
   }

@@ -141,22 +141,14 @@
   }
 
   async function checkUnifiedClientUpdate() {
-    var prof = window.__zxDeviceProfile || detectDeviceProfile();
-    if (prof.isElectron) return; // Electron 桌面端由 main.js 原生 6 线程多镜像引擎接管
+    // 统一由 base.html 中央自动更新引擎与 Electron 原生更新器接管，避免出现“中间已自动更新、右下角又重复弹窗”的问题
     try {
-      var r = await fetch('/api/client/release-manifest?platform=' + encodeURIComponent(prof.clientPlatform) + '&_t=' + Date.now(), { cache: 'no-store' });
-      if (!r.ok) return;
-      var d = await r.json();
-      if (!d || !d.ok || !d.release_key) return;
-      var lastKey = localStorage.getItem('zx_client_release_key') || '';
-      if (!lastKey) {
-        localStorage.setItem('zx_client_release_key', d.release_key);
-        return;
-      }
-      if (lastKey !== d.release_key && sessionStorage.getItem('zx_upd_dismiss_' + d.release_key) !== '1') {
-        showUnifiedUpdateBar(d, prof);
-      }
+      var stale = document.getElementById('zxUnifiedUpdateBar');
+      if (stale) stale.remove();
+      var unifiedKey = localStorage.getItem('zhixu_unified_release_key') || '';
+      if (unifiedKey) localStorage.setItem('zx_client_release_key', unifiedKey);
     } catch (_) {}
+    return;
   }
 
   window.zxCheckUnifiedClientUpdate = checkUnifiedClientUpdate;
@@ -222,12 +214,11 @@
   function bootAll() {
     mountMobileSuperAppNav();
     startCreativeEyeCareGuard();
-    setTimeout(checkUnifiedClientUpdate, 2500);
+    checkUnifiedClientUpdate();
   }
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', bootAll);
   } else {
     bootAll();
   }
-  setInterval(checkUnifiedClientUpdate, 8 * 60 * 1000);
 })();
