@@ -189,6 +189,7 @@
           <div style="font-size:11.5px;color:#777" id="duoGradeSub">当前：🎒 1-2年级（192 个核心词与例句 · 16 大单元 · 64 节闯关课 · 18阶拼读与AI口语特训）</div>
         </div>
         <div class="duo-grade-scroll" id="duoGradeBar">
+          <button type="button" id="duoVoiceToggleBtn" class="duo-g-pill" style="border-color:#ec4899;color:#be185d;background:#fdf2f8" onclick="duoCycleVoice()" title="切换真人美音/英音外教音色">🎙️ 音色：美音外教</button>
           <button type="button" class="duo-g-pill" data-g="kg" onclick="duoSetGrade('kg',this)">👶 幼儿园</button>
           <button type="button" class="duo-g-pill active" data-g="g12" onclick="duoSetGrade('g12',this)">🎒 1-2年级</button>
           <button type="button" class="duo-g-pill" data-g="g34" onclick="duoSetGrade('g34',this)">📘 3-4年级</button>
@@ -592,14 +593,65 @@ try {
 } catch (_) {}
 function duoSave() { try { localStorage.setItem('zhixu_duo_state_v1', JSON.stringify(duoState)); } catch (_) {} }
 
-function duoSpeak(text, slow) {
+let _duoAudioEl = null;
+let _duoVoiceType = localStorage.getItem('zx_duo_voice_type') || '2'; // 2=温柔美音外教, 1=纯正英音外教
+function duoCycleVoice() {
+  _duoVoiceType = _duoVoiceType === '2' ? '1' : '2';
+  try { localStorage.setItem('zx_duo_voice_type', _duoVoiceType); } catch (_) {}
+  const b = document.getElementById('duoVoiceToggleBtn');
+  if (b) b.textContent = _duoVoiceType === '2' ? '🎙️ 音色：美音外教' : '🎙️ 音色：英音外教';
+  duoSpeak('Hello! Nice to meet you!', false);
+  if (window.ZXCreative) ZXCreative.toast(_duoVoiceType === '2' ? '🎙️ 已切换为【温柔真人美音外教】' : '🎙️ 已切换为【纯正真人英音外教】');
+}
+function duoPickWarmVoice() {
+  try {
+    const voices = (window.speechSynthesis && window.speechSynthesis.getVoices()) || [];
+    const prefer = ['Aria', 'Jenny', 'Ana', 'Samantha', 'Google US English', 'Karen', 'Moira', 'Emma', 'Sonia', 'Ava'];
+    const ban = /fred|zarvox|trinoids|whisper|bad news|bells|boing|bubbles|cellos|deranged|hysterical|organ|albert|david|mark/i;
+    const enVoices = voices.filter(v => /^en/i.test(v.lang || '') && !ban.test(v.name || ''));
+    for (const kw of prefer) {
+      const hit = enVoices.find(v => (v.name || '').toLowerCase().includes(kw.toLowerCase()));
+      if (hit) return hit;
+    }
+    return enVoices[0] || null;
+  } catch (_) { return null; }
+}
+function duoSpeakFallback(text, slow) {
   try {
     if (!window.speechSynthesis) return;
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'en-US'; u.rate = slow ? 0.65 : 0.96; u.pitch = 1.05;
+    const v = duoPickWarmVoice();
+    if (v) u.voice = v;
+    u.lang = _duoVoiceType === '1' ? 'en-GB' : 'en-US';
+    u.rate = slow ? 0.78 : 0.92;
+    u.pitch = 1.0;
+    u.volume = 0.88;
     window.speechSynthesis.speak(u);
   } catch (_) {}
+}
+function duoSpeak(text, slow) {
+  const clean = String(text || '').trim();
+  if (!clean) return;
+  try {
+    if (_duoAudioEl) { _duoAudioEl.pause(); _duoAudioEl = null; }
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+    // 优先使用清晰温柔的真人级在线美音/英音（彻底告别机械恐怖系统机器人音！），断网或超长句自动平滑回退温柔神经语音
+    if (clean.length <= 160 && navigator.onLine !== false) {
+      const url = 'https://dict.youdao.com/dictvoice?audio=' + encodeURIComponent(clean) + '&type=' + (_duoVoiceType === '1' ? '1' : '2');
+      const a = new Audio(url);
+      a.volume = 0.88;
+      a.playbackRate = slow ? 0.78 : 0.96;
+      _duoAudioEl = a;
+      let fellBack = false;
+      const fb = () => { if (!fellBack) { fellBack = true; duoSpeakFallback(clean, slow); } };
+      a.onerror = fb;
+      const pr = a.play();
+      if (pr && pr.catch) pr.catch(fb);
+      return;
+    }
+  } catch (_) {}
+  duoSpeakFallback(clean, slow);
 }
 function duoSfx(kind) {
   if (window.ZXCreative) ZXCreative.sfx(kind === 'ok' ? 'coin' : (kind === 'bad' ? 'err' : (kind === 'win' ? 'win' : 'bead_snap')));

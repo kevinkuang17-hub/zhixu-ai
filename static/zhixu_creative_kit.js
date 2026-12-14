@@ -152,16 +152,16 @@ window.ZXCreative = (function () {
         playTone(ac, 540, 0.07, 0, 0.13, 'sine', 780);
         playNoise(ac, 0.016, 0, 0.08, 2800, 2.4);
       } else if (kind === 'coin') {
-        playTone(ac, 987.77, 0.09, 0, 0.14, 'sine');
-        playTone(ac, 1318.51, 0.22, 0.075, 0.15, 'sine');
-        playTone(ac, 1975.53, 0.16, 0.08, 0.05, 'triangle');
+        playTone(ac, 880, 0.08, 0, 0.085, 'sine');
+        playTone(ac, 1174.66, 0.18, 0.07, 0.09, 'sine');
       } else if (kind === 'win') {
-        [523.25, 659.25, 783.99, 1046.5, 1318.51].forEach(function (f, i) {
-          playTone(ac, f, 0.28, i * 0.075, 0.14, 'sine');
-          playTone(ac, f * 2, 0.15, i * 0.075, 0.04, 'triangle');
+        [523.25, 659.25, 783.99, 1046.5].forEach(function (f, i) {
+          playTone(ac, f, 0.24, i * 0.075, 0.09, 'sine');
         });
       } else if (kind === 'err') {
-        playTone(ac, 300, 0.13, 0, 0.12, 'triangle', 210);
+        // 柔和可爱的小木鱼轻提示音（绝不刺耳、绝不吓人）
+        playTone(ac, 392, 0.09, 0, 0.065, 'sine');
+        playTone(ac, 330, 0.12, 0.08, 0.06, 'sine');
       }
     } catch (_) {}
   }
@@ -537,7 +537,19 @@ window.ZXCreative = (function () {
       if (!window.speechSynthesis) return;
       window.speechSynthesis.cancel();
       var u = new SpeechSynthesisUtterance(text);
-      u.lang = lang || 'zh-CN'; u.rate = 1.0; u.pitch = 1.08;
+      var targetLang = lang || 'zh-CN';
+      u.lang = targetLang;
+      u.rate = 0.96;
+      u.pitch = 1.02;
+      u.volume = 0.85;
+      var vs = window.speechSynthesis.getVoices() || [];
+      var pref = targetLang.indexOf('en') === 0
+        ? ['Aria', 'Jenny', 'Samantha', 'Google US English']
+        : ['Xiaoxiao', 'Xiaoyi', 'Tingting', 'Google 普通话', 'Huihui'];
+      for (var i = 0; i < pref.length; i++) {
+        var hit = vs.find(function (v) { return (v.name || '').toLowerCase().indexOf(pref[i].toLowerCase()) !== -1; });
+        if (hit) { u.voice = hit; break; }
+      }
       window.speechSynthesis.speak(u);
     } catch (_) {}
   }
