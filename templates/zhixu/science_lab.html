@@ -33,6 +33,7 @@
     <div class="d-flex align-items-center gap-2 flex-wrap">
       <span class="badge bg-warning text-dark rounded-pill px-3 py-2" id="slPassportBadge">🏅 实验护照：0 / 12</span>
       <button type="button" class="btn btn-sm btn-success rounded-pill px-3 fw-bold" onclick="slRunQuickQuiz()">🧠 实验闯关测验</button>
+      <button type="button" class="btn btn-sm btn-info rounded-pill px-3 fw-bold text-white" onclick="slOpenLabNote()">📝 实验观察笔记</button>
       <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 fw-bold" onclick="slPrintCert()">📜 打印科学家证书</button>
       <a href="{{ url_for('app_portal') }}" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold">← 返回门户</a>
     </div>
@@ -382,7 +383,7 @@ const SL_QUIZ_BANK = {
   sound: { q: '声音的“音调高低”主要由声波的什么决定？', opts: ['振动频率 (Hz)', '颜色', '温度'], ans: 0 }
 };
 function slRunQuickQuiz() {
-  const curId = (typeof slCur !== 'undefined' && slCur) ? slCur : 'volcano';
+  const curId = (typeof slMode !== 'undefined' && slMode) ? slMode : 'volcano';
   const item = SL_QUIZ_BANK[curId] || SL_QUIZ_BANK.volcano;
   const old = document.getElementById('slQuizModal');
   if (old) old.remove();
@@ -409,6 +410,40 @@ function slAnsQuiz(pick, ans) {
     }
   } else {
     if (window.ZXCreative) { ZXCreative.sfx('err'); ZXCreative.toast('再观察一下实验现象，选另一个答案试试吧！'); }
+  }
+}
+function slOpenLabNote() {
+  const curId = (typeof slMode !== 'undefined' && slMode) ? slMode : 'volcano';
+  const notes = JSON.parse(localStorage.getItem('zx_sl_notes_v1') || '{}');
+  const old = document.getElementById('slNoteModal'); if (old) old.remove();
+  const m = document.createElement('div');
+  m.id = 'slNoteModal';
+  m.style.cssText = 'position:fixed;inset:0;z-index:2690;background:rgba(15,23,42,.65);backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;padding:16px';
+  m.onclick = (e) => { if (e.target === m) m.remove(); };
+  m.innerHTML = `<div style="background:#fff;border-radius:26px;max-width:460px;width:100%;padding:22px;box-shadow:0 24px 56px rgba(0,0,0,.32);border:2px solid #a5f3fc">
+    <h5 style="font-weight:900;color:#0e7490;margin:0 0 8px">📝 小科学家实验观察笔记</h5>
+    <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px">
+      <button type="button" onclick="document.getElementById('slNoteTxt').value='我发现调大参数后，实验现象变化超级明显！'" style="border:1px solid #cbd5e1;background:#f8fafc;border-radius:999px;padding:3px 10px;font-size:11px;font-weight:800;cursor:pointer">💡 现象变化明显</button>
+      <button type="button" onclick="document.getElementById('slNoteTxt').value='原来科学原理在生活中到处都能用到，太神奇啦！'" style="border:1px solid #cbd5e1;background:#f8fafc;border-radius:999px;padding:3px 10px;font-size:11px;font-weight:800;cursor:pointer">✨ 原理太神奇</button>
+    </div>
+    <textarea id="slNoteTxt" rows="3" class="form-control rounded-4 mb-3" placeholder="写下你今天的科学新发现…">${notes[curId] || ''}</textarea>
+    <div class="d-flex justify-content-end gap-2">
+      <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" onclick="document.getElementById('slNoteModal').remove()">关闭</button>
+      <button type="button" class="btn btn-sm btn-primary rounded-pill px-4 fw-bold" onclick="slSaveLabNote('${curId}')">💾 保存笔记 (+15 积分)</button>
+    </div>
+  </div>`;
+  document.body.appendChild(m);
+}
+function slSaveLabNote(id) {
+  const txt = (document.getElementById('slNoteTxt').value || '').trim();
+  if (!txt) return;
+  const notes = JSON.parse(localStorage.getItem('zx_sl_notes_v1') || '{}');
+  notes[id] = txt;
+  localStorage.setItem('zx_sl_notes_v1', JSON.stringify(notes));
+  const m = document.getElementById('slNoteModal'); if (m) m.remove();
+  if (window.ZXCreative) {
+    ZXCreative.recordCheckinLog('3D 科学实验台', '记录科学观察笔记', 15);
+    ZXCreative.reward('science_note', 15, '📝 实验观察笔记已归档！');
   }
 }
 slUpdatePassport();

@@ -370,6 +370,7 @@
                 <button type="button" class="qb-btn-soft" onclick="qbExportBookPoster();qbCloseMoreMenu()">🎬 3页海报</button>
                 <button type="button" class="qb-btn-soft" onclick="qbPublishToGallery();qbCloseMoreMenu()">📌 发画廊</button>
                 <button type="button" class="qb-btn-soft" onclick="qbSpeakPlacedStory();qbCloseMoreMenu()">🎙️ 朗读故事</button>
+                <button type="button" class="qb-btn-soft" onclick="qbStickerDanceShow();qbCloseMoreMenu()">🎭 贴纸动画秀</button>
                 <button type="button" class="qb-btn-soft" onclick="document.getElementById('qbPhotoStickerInp').click();qbCloseMoreMenu()">📷 照片贴纸</button>
                 <button type="button" class="qb-btn-soft" id="qbFullBtn" onclick="qbToggleFull();qbCloseMoreMenu()">⛶ 沉浸全屏</button>
               </div>
@@ -1807,6 +1808,25 @@ function qbCycleFx() {
   if (b) b.textContent = m.lbl;
   qbSfx('flip');
   qbShowToast('✨ 已切换书页氛围特效：' + m.lbl);
+}
+function qbStickerDanceShow() {
+  const els = document.querySelectorAll('.qb-placed-sticker');
+  if (!els.length) { qbShowToast('先贴上几枚贴纸，就能让它们在安静书舞台上跳起舞来哦！'); return; }
+  els.forEach((el, idx) => {
+    el.animate([
+      { transform: 'translateY(0) rotate(0deg) scale(1)' },
+      { transform: 'translateY(-16px) rotate(-10deg) scale(1.12)' },
+      { transform: 'translateY(0) rotate(10deg) scale(0.96)' },
+      { transform: 'translateY(-12px) rotate(-6deg) scale(1.08)' },
+      { transform: 'translateY(0) rotate(0deg) scale(1)' }
+    ], { duration: 1100, delay: (idx % 6) * 110, iterations: 2, easing: 'ease-in-out' });
+  });
+  qbSfx('win');
+  if (window.ZXCreative) {
+    ZXCreative.fireworks();
+    ZXCreative.recordCheckinLog('3D 安静书', '导演贴纸3D舞台动画秀', 10);
+    ZXCreative.toast('🎭 哇！你的安静书贴纸全都活过来跳舞啦！');
+  }
 }
 function qbSpeakPlacedStory() {
   const b = qbCurBook(), p = qbCurPage(), st = qbGetPageState();

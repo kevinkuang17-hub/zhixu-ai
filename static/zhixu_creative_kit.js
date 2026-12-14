@@ -221,11 +221,22 @@ window.ZXCreative = (function () {
       b.innerHTML = av + ' Lv.' + lv + ' <span style="opacity:.82;font-size:10px">' + (xp % 100) + 'XP</span>';
     }
   }
+  function isDoubleXpActive() {
+    try { return Number(localStorage.getItem('zx_double_xp_until') || 0) > Date.now(); } catch (_) { return false; }
+  }
+  function activateDoubleXp(mins) {
+    var m = mins || 10;
+    try { localStorage.setItem('zx_double_xp_until', String(Date.now() + m * 60 * 1000)); } catch (_) {}
+    sfx('sparkle'); fireworks();
+    toast('⚡ 已激活全站 2× 双倍积分与萌宠经验狂欢（持续 ' + m + ' 分钟）！');
+  }
   function reward(moduleId, points, label) {
     sfx('win');
     fireworks();
     markDailyTask(moduleId);
-    var addPts = points || 5;
+    var boosted = isDoubleXpActive();
+    var addPts = (points || 5) * (boosted ? 2 : 1);
+    var prefix = boosted ? '⚡[2×双倍] ' : '';
     fetch('/api/zhixu/quiet-book/reward', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ points: addPts, book_id: moduleId || 'creative' })
@@ -240,13 +251,13 @@ window.ZXCreative = (function () {
             speak('太棒啦！你的 AI 萌宠升级啦！');
           }, 900);
         } else {
-          toast('🎉 ' + (label || '太棒啦！') + ' +' + d.added + '积分 · 萌宠+' + (d.pet_xp_added || 20) + 'XP · 获赠【' + d.pet_reward + '】');
+          toast('🎉 ' + prefix + (label || '太棒啦！') + ' +' + d.added + '积分 · 萌宠+' + (d.pet_xp_added || 20) + 'XP · 获赠【' + d.pet_reward + '】');
         }
       } else {
-        toast('🎉 ' + (label || '太棒啦！') + ' 获得 +' + addPts + ' 成就积分！');
+        toast('🎉 ' + prefix + (label || '太棒啦！') + ' 获得 +' + addPts + ' 成就积分！');
       }
     }).catch(function () {
-      toast('🎉 ' + (label || '太棒啦！') + ' 获得 +' + addPts + ' 成就积分！');
+      toast('🎉 ' + prefix + (label || '太棒啦！') + ' 获得 +' + addPts + ' 成就积分！');
     });
   }
 
@@ -404,6 +415,8 @@ window.ZXCreative = (function () {
       '<div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">' +
         '<button type="button" id="zxSignBtn" onclick="ZXCreative.doDailySign()" ' + (signed ? 'disabled' : '') + ' style="border:0;border-radius:999px;padding:10px 24px;font-size:14px;font-weight:900;color:#fff;cursor:pointer;background:' + (signed ? '#94a3b8' : 'linear-gradient(135deg,#58cc02,#10b981)') + '">' + (signed ? '✅ 今日已签到' : '📅 立即签到领 +10 积分') + '</button>' +
         '<button type="button" id="zxSpinBtn" onclick="ZXCreative.doDailySpin()" ' + (spun ? 'disabled' : '') + ' style="border:0;border-radius:999px;padding:10px 24px;font-size:14px;font-weight:900;color:#fff;cursor:pointer;background:' + (spun ? '#94a3b8' : 'linear-gradient(135deg,#f59e0b,#ec4899)') + '">' + (spun ? '🎡 今日转盘已抽' : '🎡 免费转动今日幸运转盘！') + '</button>' +
+        '<button type="button" onclick="ZXCreative.openDailyMysteryBox()" style="border:0;border-radius:999px;padding:10px 20px;font-size:13.5px;font-weight:900;color:#fff;cursor:pointer;background:linear-gradient(135deg,#8b5cf6,#ec4899)">🎁 开启今日神秘宠物盲盒</button>' +
+        '<button type="button" onclick="ZXCreative.activateDoubleXp(10)" style="border:0;border-radius:999px;padding:10px 18px;font-size:13px;font-weight:900;color:#fff;cursor:pointer;background:linear-gradient(135deg,#0ea5e9,#2563eb)">' + (isDoubleXpActive() ? '⚡ 2×双倍生效中！' : '⚡ 激活10分钟2×双倍') + '</button>' +
       '</div></div>';
     m.style.display = 'flex';
   }
@@ -719,6 +732,26 @@ window.ZXCreative = (function () {
       speak(fallback);
     });
   }
+  function openDailyMysteryBox() {
+    var td = isoDayKey();
+    var col = [];
+    try { col = JSON.parse(localStorage.getItem('zx_blindbox_collection_v1') || '[]'); } catch (_) {}
+    if (localStorage.getItem('zx_blindbox_day_v1') === td) {
+      toast('🎁 今日神秘盲盒已开启！已集齐 ' + col.length + ' / 8 款稀有宠物配饰，明天再来拆新盲盒吧！');
+      return;
+    }
+    var pool = ['🌈 彩虹天使翅膀', '👑 黄金王者皇冠', '🚀 星际宇航头盔', '🦄 梦幻独角兽角', '🎸 闪耀摇滚吉他', '🪄 魔法星光权杖', '🧸 奶油草莓泰迪', '💎 传奇钻石徽章'];
+    var remain = pool.filter(function (x) { return col.indexOf(x) === -1; });
+    var pick = (remain.length ? remain : pool)[Math.floor(Math.random() * (remain.length ? remain.length : pool.length))];
+    if (col.indexOf(pick) === -1) col.push(pick);
+    try {
+      localStorage.setItem('zx_blindbox_day_v1', td);
+      localStorage.setItem('zx_blindbox_collection_v1', JSON.stringify(col));
+    } catch (_) {}
+    recordCheckinLog('每日盲盒', '拆出稀有配饰：' + pick, 15);
+    reward('daily_mystery_box', 15, '🎁 拆出限定稀有配饰【' + pick + '】！(已收集 ' + col.length + '/8)');
+    speak('哇塞！你拆出了稀有配饰' + pick + '！');
+  }
   function toggleCmdFab() {
     var hidden = document.body.classList.toggle('zx-hide-cmd-fab');
     try { localStorage.setItem('zx_hide_cmd_fab', hidden ? '1' : '0'); } catch (_) {}
@@ -727,5 +760,5 @@ window.ZXCreative = (function () {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountCreativeSwitcher);
   else mountCreativeSwitcher();
 
-  return { sfx: sfx, fireworks: fireworks, toast: toast, reward: reward, speak: speak, isMuted: isMuted, toggleMute: toggleMute, saveMuseumWork: saveMuseumWork, openMuseumModal: openMuseumModal, setSkin: setSkin, askAi: askAi, openCheckinModal: openCheckinModal, doDailySign: doDailySign, doDailySpin: doDailySpin, recordCheckinLog: recordCheckinLog, getCheckinLogs: getCheckinLogs, renderMonthlyCalendarHtml: renderMonthlyCalendarHtml, selectCheckinCalDay: selectCheckinCalDay, toggleCmdFab: toggleCmdFab };
+  return { sfx: sfx, fireworks: fireworks, toast: toast, reward: reward, speak: speak, isMuted: isMuted, toggleMute: toggleMute, saveMuseumWork: saveMuseumWork, openMuseumModal: openMuseumModal, setSkin: setSkin, askAi: askAi, openCheckinModal: openCheckinModal, doDailySign: doDailySign, doDailySpin: doDailySpin, recordCheckinLog: recordCheckinLog, getCheckinLogs: getCheckinLogs, renderMonthlyCalendarHtml: renderMonthlyCalendarHtml, selectCheckinCalDay: selectCheckinCalDay, toggleCmdFab: toggleCmdFab, activateDoubleXp: activateDoubleXp, isDoubleXpActive: isDoubleXpActive, openDailyMysteryBox: openDailyMysteryBox };
 })();

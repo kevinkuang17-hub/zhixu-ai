@@ -29,6 +29,7 @@
       <span class="badge bg-warning text-dark rounded-pill px-3 py-2 fs-6" id="dtCoinsBadge">🪙 金币：30</span>
       <span class="badge bg-success-subtle text-success rounded-pill px-3 py-2" id="dtOrdersBadge">✅ 已完成订单：0</span>
       <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 fw-bold" onclick="dtOpenFinanceReport()">📊 小老板财报</button>
+      <button type="button" class="btn btn-sm rounded-pill px-3 fw-bold text-white" id="dtHappyBtn" style="background:linear-gradient(135deg,#ef4444,#f59e0b)" onclick="dtStartHappyHour()">⚡ 60s黄金高峰</button>
       <a href="{{ url_for('app_portal') }}" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold">← 返回门户</a>
     </div>
   </div>
@@ -271,6 +272,24 @@ function dtClaimBossBonus() {
     ZXCreative.recordCheckinLog('梦想小镇财商', '领取店长分红并查看经营财报', 15);
     ZXCreative.reward('dream_town_bonus', 15, '👑 领取今日店长分红 +20 金币！');
   }
+}
+let _dtHappyTimer = null;
+function dtStartHappyHour() {
+  if (_dtHappyTimer) return;
+  let sec = 60;
+  const btn = document.getElementById('dtHappyBtn');
+  if (window.ZXCreative) { ZXCreative.activateDoubleXp(1); ZXCreative.toast('⚡ 黄金高峰期开启！60 秒内完成营业奖励翻倍！'); }
+  _dtHappyTimer = setInterval(() => {
+    sec--;
+    if (btn) btn.textContent = `🔥 高峰中 ${sec}s`;
+    if (sec <= 0) {
+      clearInterval(_dtHappyTimer); _dtHappyTimer = null;
+      if (btn) btn.textContent = '⚡ 60s黄金高峰';
+      dtCoins += 15; localStorage.setItem('zx_dt_coins', String(dtCoins));
+      document.getElementById('dtCoinsBadge').textContent = `🪙 金币：${dtCoins}`;
+      if (window.ZXCreative) { ZXCreative.recordCheckinLog('梦想小镇财商', '完成黄金高峰期营业挑战', 15); ZXCreative.toast('🏆 黄金高峰期圆满结束！额外发放 +15 🪙 勤劳奖金！'); }
+    }
+  }, 1000);
 }
 dtRenderUpgs(); dtNewOrder();
 </script>

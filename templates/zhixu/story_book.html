@@ -50,6 +50,15 @@
     <div class="sb-scene-box">
       <div id="sbSceneEmojis" style="font-size:64px;letter-spacing:8px"></div>
       <div id="sbChapterBadge" class="badge bg-warning text-dark rounded-pill px-3 mt-2"></div>
+      <div class="d-flex justify-content-center gap-1 flex-wrap mt-2">
+        <span class="small fw-bold text-muted align-self-center me-1">🎨 印章装饰插画：</span>
+        <button type="button" class="btn btn-sm btn-light rounded-pill px-2 py-0" onclick="sbStampScene('✨')">✨</button>
+        <button type="button" class="btn btn-sm btn-light rounded-pill px-2 py-0" onclick="sbStampScene('🦄')">🦄</button>
+        <button type="button" class="btn btn-sm btn-light rounded-pill px-2 py-0" onclick="sbStampScene('🚀')">🚀</button>
+        <button type="button" class="btn btn-sm btn-light rounded-pill px-2 py-0" onclick="sbStampScene('🌈')">🌈</button>
+        <button type="button" class="btn btn-sm btn-light rounded-pill px-2 py-0" onclick="sbStampScene('👑')">👑</button>
+        <button type="button" class="btn btn-sm btn-light rounded-pill px-2 py-0" onclick="sbStampScene('💎')">💎</button>
+      </div>
     </div>
     <p id="sbText" style="font-size:17px;line-height:1.9;color:#1e293b;font-weight:700;margin-bottom:8px"></p>
     <p id="sbEnText" style="display:none;font-size:14.5px;line-height:1.7;color:#4f46e5;font-weight:700;background:#eef2ff;padding:10px 14px;border-radius:14px;margin-bottom:18px"></p>
@@ -234,6 +243,13 @@ function sbPrintBook() {
     + `<div style="border:6px double #d97706;border-radius:20px;padding:28px;text-align:center;page-break-inside:avoid;margin-top:20px"><div style="font-size:48px">🏆</div><h2 style="color:#92400e">小小魔法作家荣誉证书</h2><p style="font-size:16px">特此授予 <strong>${sbHero}</strong>，成功独立创作并完成互动冒险绘本${sbTree.title}！</p></div>`;
   w.document.write(`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>${sbTree.title}</title></head><body style="font-family:sans-serif;max-width:760px;margin:0 auto;padding:24px"><h1 style="text-align:center">${sbTree.title}</h1><p style="text-align:center;color:#64748b">专属小作者：${sbHero} · 知序 AI 魔法绘本馆</p>${pages}<div style="text-align:center"><button onclick="window.print()" style="padding:10px 24px;border-radius:999px;background:#8b5cf6;color:#fff;border:0;font-weight:900">🖨 立即打印专属绘本</button></div></body></html>`);
   w.document.close();
+}
+function sbStampScene(em) {
+  const el = document.getElementById('sbSceneEmojis');
+  if (!el) return;
+  if ((el.textContent || '').length < 18) el.textContent += em;
+  if (sbCurNode) sbCurNode.icons = el.textContent;
+  if (window.ZXCreative) { ZXCreative.sfx('sparkle'); ZXCreative.toast(`🎨 已给本页绘本插画盖上 ${em} 魔法印章！`); }
 }
 sbStartStory();
 </script>

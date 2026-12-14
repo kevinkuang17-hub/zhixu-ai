@@ -89,6 +89,7 @@
       <button type="button" class="bb-mini-btn" style="padding:6px 14px;background:rgba(244,114,182,.35)" onclick="bbLivePad('sparkle')">✨ 星光音效</button>
       <button type="button" class="bb-mini-btn" style="padding:6px 14px;background:rgba(56,189,248,.35)" onclick="bbLivePad('laser')">⚡ 赛博激光</button>
       <button type="button" class="bb-mini-btn" id="bbTapComboBtn" style="padding:6px 16px;background:linear-gradient(135deg,#f59e0b,#ec4899);color:#fff" onclick="bbBeatTapChallenge()">🥁 跟着节拍打节奏 (连击 0)</button>
+      <button type="button" class="bb-mini-btn" style="padding:6px 14px;background:rgba(168,85,247,.38)" onclick="bbCycleStageLight()">🌈 换演唱会灯光</button>
       <button type="button" class="bb-mini-btn" style="padding:6px 14px;background:rgba(250,204,21,.35)" onclick="bbLivePad('bell')">🔔 叮咚彩蛋</button>
       <button type="button" class="bb-mini-btn" style="padding:6px 14px;background:rgba(52,211,153,.35)" onclick="bbLivePad('cheer')">🎉 欢呼喝彩</button>
     </div>
@@ -393,6 +394,19 @@ function bbBeatTapChallenge() {
     ZXCreative.recordCheckinLog('萌宠节奏盒子', `节拍连击达成 ×${_bbTapCombo}`, 15);
     ZXCreative.reward('beatbox_combo', 15, `🥁 节奏大师连击 ×${_bbTapCombo} 达成！`);
   }
+}
+let _bbLightIdx = 0;
+function bbCycleStageLight() {
+  const themes = [
+    { name:'🌌 赛博紫霓虹', bg:'radial-gradient(circle at 20% 20%,rgba(236,72,153,.35),transparent 45%),radial-gradient(circle at 80% 80%,rgba(56,189,248,.3),transparent 45%),#1e1b4b' },
+    { name:'🌊 深海极光蓝', bg:'radial-gradient(circle at 20% 20%,rgba(14,165,233,.4),transparent 48%),radial-gradient(circle at 80% 80%,rgba(16,185,129,.35),transparent 48%),#0f172a' },
+    { name:'🌅 日落电音橙', bg:'radial-gradient(circle at 25% 25%,rgba(249,115,22,.42),transparent 48%),radial-gradient(circle at 80% 80%,rgba(236,72,153,.35),transparent 48%),#431407' },
+    { name:'🌸 樱花粉派对', bg:'radial-gradient(circle at 20% 20%,rgba(244,114,182,.45),transparent 48%),radial-gradient(circle at 80% 80%,rgba(192,132,252,.4),transparent 48%),#4a044e' }
+  ];
+  _bbLightIdx = (_bbLightIdx + 1) % themes.length;
+  const st = document.getElementById('bbStage');
+  if (st) st.style.background = themes[_bbLightIdx].bg;
+  if (window.ZXCreative) { ZXCreative.sfx('sparkle'); ZXCreative.toast('🌈 已切换演唱会灯光：' + themes[_bbLightIdx].name); }
 }
 bbRenderPets(); bbRenderHats();
 </script>

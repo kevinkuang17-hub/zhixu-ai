@@ -405,6 +405,10 @@
           <div class="d-flex justify-content-between small fw-bold"><span>🦉 完成 1 节闯关课</span><span id="duoQ2Txt">0 / 1</span></div>
           <div class="duo-quest-track"><div class="duo-quest-fill" id="duoQ2Fill" style="background:linear-gradient(90deg,#58cc02,#10b981)"></div></div>
         </div>
+        <div class="d-flex gap-1 mt-3">
+          <button type="button" onclick="duoStartDailyReview()" style="flex:1;border:0;border-radius:12px;padding:7px 8px;background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;font-size:11.5px;font-weight:900;cursor:pointer">⚡ 今日5题复习</button>
+          <button type="button" onclick="ZXCreative && ZXCreative.activateDoubleXp(10)" style="flex:1;border:0;border-radius:12px;padding:7px 8px;background:linear-gradient(135deg,#0ea5e9,#6366f1);color:#fff;font-size:11.5px;font-weight:900;cursor:pointer">🔥 2×经验药水</button>
+        </div>
       </div>
 
       <div class="duo-card" id="duoLeagueCard" onclick="duoOpenLeagueModal()" style="cursor:pointer;transition:transform .16s,border-color .16s" onmouseover="this.style.borderColor='#38bdf8';this.style.transform='translateY(-2px)'" onmouseout="this.style.borderColor='#e5e7eb';this.style.transform=''" title="点击进入钻石联赛排行榜详情与冲榜大厅">
@@ -688,6 +692,13 @@ function duoCheerPeer(id, name) {
   duoState.gems += 2;
   duoSave(); duoRenderStats(); duoOpenLeagueModal();
   if (window.ZXCreative) { ZXCreative.sfx('coin'); ZXCreative.toast(`👏 你给 ${name} 点赞加油啦！获得 +2 💎 友谊宝石！`); }
+}
+function duoStartDailyReview() {
+  if (!DUO_UNITS || !DUO_UNITS.length) return;
+  const u = DUO_UNITS[Math.floor(Math.random() * DUO_UNITS.length)];
+  const l = u.lessons[Math.floor(Math.random() * u.lessons.length)];
+  if (window.ZXCreative) ZXCreative.toast(`⚡ 开启今日专属复习：《${l.name}》，通关必得双倍 XP！`);
+  duoOpenLesson(u.id, l.id);
 }
 function duoClaimLeagueChest() {
   const td = new Date().toISOString().slice(0, 10);

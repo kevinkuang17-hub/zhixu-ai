@@ -335,5 +335,19 @@ function gkShakeQuake() {
     ZXCreative.toast('💫 咕卡流沙亮片闪耀摇动！超治愈！');
   }
 }
+(function(){
+  const origSq = window.sqHit;
+  if (typeof origSq === 'function') {
+    window.sqHit = function(el) {
+      origSq(el);
+      const cnt = (parseInt(localStorage.getItem('zx_sq_total_v1') || '0', 10) || 0) + 1;
+      localStorage.setItem('zx_sq_total_v1', String(cnt));
+      if (cnt % 10 === 0 && window.ZXCreative) {
+        ZXCreative.recordCheckinLog('3D 解压捏捏乐', `累计解压达成 ${cnt} 次`, 10);
+        ZXCreative.reward('squishy_milestone', 10, `🍡 解压大师里程碑！已累计捏捏 ${cnt} 次！`);
+      }
+    };
+  }
+})();
 </script>
 {% endblock %}

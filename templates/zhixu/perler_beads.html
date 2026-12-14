@@ -140,6 +140,7 @@
         <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold" onclick="pbRotate90()" title="顺时针旋转 90°">↻ 旋转</button>
         <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold" onclick="pbFlipH()" title="左右镜像翻转">⇄ 翻转</button>
         <button type="button" class="btn btn-sm btn-outline-warning rounded-pill px-3 fw-bold" onclick="pbReplayTimelapse()" title="延时动画回放整幅拼豆创作过程">🎬 创作回放</button>
+        <button type="button" class="btn btn-sm rounded-pill px-3 fw-bold text-white" style="background:linear-gradient(135deg,#f59e0b,#ec4899)" onclick="pbStartDailyChallenge()" title="每天自动更新1款限定像素挑战模板">🏆 今日挑战</button>
         <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-bold" onclick="pbClearBoard()">🔄 清空</button>
         <span class="badge bg-success-subtle text-success rounded-pill px-3 align-self-center" id="pbCountBadge">已拼 0 颗豆</span>
       </div>
@@ -404,6 +405,19 @@ function pbToggleMirror() {
   if (window.ZXCreative) ZXCreative.toast(pbMirror === 2 ? '❄️ 已开启四向万花筒对称笔！画一笔变四笔！' : (pbMirror === 1 ? '🪞 已开启左右镜像对称笔！' : '已关闭对称画笔'));
 }
 let _pbReplayTimer = null;
+function pbStartDailyChallenge() {
+  if (typeof PB_TEMPLATES === 'undefined' || !PB_TEMPLATES.length) return;
+  const d = new Date();
+  const seed = d.getFullYear() * 1000 + (d.getMonth() + 1) * 40 + d.getDate();
+  const tpl = PB_TEMPLATES[seed % PB_TEMPLATES.length];
+  pbLoadTpl(tpl.id);
+  pbSetPlayMode('number');
+  if (window.ZXCreative) {
+    ZXCreative.sfx('sparkle');
+    ZXCreative.recordCheckinLog('3D 立体拼豆', `开启今日限定挑战：${tpl.name}`, 10);
+    ZXCreative.toast(`🏆 今日限定拼豆挑战：《${tpl.name}》已载入编号填色模式！完成熨烫赢 +30 积分！`);
+  }
+}
 function pbReplayTimelapse() {
   if (_pbReplayTimer) { clearInterval(_pbReplayTimer); _pbReplayTimer = null; pbRenderBoard(); return; }
   const coords = [];
