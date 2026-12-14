@@ -46,12 +46,66 @@
     <button type="button" class="sl-cat-btn" onclick="slShowStemMode('astro',this)">🌍 天文地理 (3)</button>
     <button type="button" class="sl-cat-btn" onclick="slShowStemMode('bio',this)">🌱 生物声光 (3)</button>
     <button type="button" class="sl-cat-btn" id="slSnapTabBtn" style="background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;border-color:transparent" onclick="slShowSnapMode(this)">⚡ 电子百拼 & 创意电路 (小/初/高)</button>
+    <button type="button" class="sl-cat-btn" id="slCurlTabBtn" style="background:linear-gradient(135deg,#0ea5e9,#2563eb);color:#fff;border-color:transparent" onclick="slShowCurlMode(this)">🥌 3D 物理冰壶实验室 (小/初/高)</button>
     <div style="margin-left:auto;display:flex;align-items:center;gap:8px;min-width:190px">
       <div style="flex:1;height:10px;background:#e2e8f0;border-radius:999px;overflow:hidden"><div id="slProgBar" style="height:100%;width:0%;background:linear-gradient(90deg,#2563eb,#10b981);transition:width .35s"></div></div>
       <span id="slProgPct" style="font-size:11.5px;font-weight:900;color:#2563eb">0%</span>
     </div>
   </div>
   <div class="sl-tabs" id="slTabs"></div>
+
+  <!-- ===== 🥌 3D 物理冰壶运动实验室（小学摩擦力 / 初中惯性与动能 / 高中动量守恒弹性碰撞） ===== -->
+  <div id="slCurlStudio" style="display:none;background:rgba(255,255,255,.95);border:2px solid #bae6fd;border-radius:26px;padding:18px;box-shadow:0 16px 40px rgba(14,165,233,.14)">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+      <div>
+        <h4 style="margin:0;font-weight:900;color:#0369a1">🥌 3D 物理冰壶实验室 <span class="badge bg-info text-dark rounded-pill" style="font-size:11px">冬奥物理 · 小学/初中/高中全兼容</span></h4>
+        <div class="small text-muted">调节推力、质量与冰面摩擦系数，投壶后疯狂点击「🧹 扫冰降摩擦」精准控停入大本营，高中模式支持双壶弹性碰撞验证动量守恒！</div>
+      </div>
+      <div class="d-flex gap-1 flex-wrap">
+        <button type="button" class="btn btn-sm btn-info rounded-pill px-3 fw-bold text-white" id="cuBtnElem" onclick="cuSetGrade('elem')">🎒 小学 · 扫冰摩擦力</button>
+        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-bold" id="cuBtnMid" onclick="cuSetGrade('mid')">🏫 初中 · 惯性与动能定理</button>
+        <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-bold" id="cuBtnHigh" onclick="cuSetGrade('high')">🎓 高中 · 动量守恒双壶碰撞</button>
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1.45fr 1fr;gap:16px;align-items:start" class="sc-grid-wrap">
+      <div>
+        <div style="background:#0f172a;border-radius:20px;padding:12px;border:3px solid #38bdf8">
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2 px-1" style="color:#e2e8f0;font-size:12px;font-weight:800">
+            <span id="cuStatusBadge" class="badge bg-info text-dark rounded-pill px-3 py-1">🥌 调好参数点击「投出冰壶」</span>
+            <div class="d-flex gap-3 flex-wrap">
+              <span>⚡ 实时速度 v=<strong id="cuLiveV" style="color:#38bdf8">0.00</strong>m/s</span>
+              <span>📏 滑行 s=<strong id="cuLiveS" style="color:#4ade80">0.0</strong>m</span>
+              <span>💥 动量 p=<strong id="cuLiveP" style="color:#fde047">0.0</strong>kg·m/s</span>
+            </div>
+          </div>
+          <canvas id="cuCanvas" width="760" height="310" style="width:100%;height:auto;border-radius:14px;display:block;background:#e0f2fe"></canvas>
+          <div class="d-flex justify-content-center gap-2 flex-wrap mt-3">
+            <button type="button" class="btn btn-primary rounded-pill px-4 fw-bold" onclick="cuLaunch()">🚀 投出冰壶！</button>
+            <button type="button" id="cuSweepBtn" class="btn btn-warning rounded-pill px-4 fw-bold text-dark" onpointerdown="cuSweepStart()" onpointerup="cuSweepEnd()" onpointerleave="cuSweepEnd()" onclick="cuSweepBurst()">🧹 疯狂扫冰降摩擦！(按住/狂点)</button>
+            <button type="button" class="btn btn-outline-light rounded-pill px-3 fw-bold" onclick="cuReset()">🔄 重置冰道</button>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:12px">
+        <div class="p-3 rounded-4 border" style="background:#f0f9ff">
+          <strong style="font-size:13.5px;color:#0369a1">🎛️ 冰壶物理参数控制台</strong>
+          <div class="mt-2 small fw-bold">
+            <div class="d-flex justify-content-between"><span>🚀 初始推力速度 v₀</span><span id="cuValV0">4.2 m/s</span></div>
+            <input type="range" min="1.8" max="7.5" step="0.1" value="4.2" class="form-range" oninput="cuV0=parseFloat(this.value);document.getElementById('cuValV0').textContent=this.value+' m/s';cuUpdateFormula()">
+            <div class="d-flex justify-content-between"><span>⚖️ 红壶质量 m₁</span><span id="cuValM">20 kg</span></div>
+            <input type="range" min="10" max="30" step="2" value="20" class="form-range" oninput="cuM1=parseFloat(this.value);document.getElementById('cuValM').textContent=this.value+' kg';cuUpdateFormula()">
+            <div class="d-flex justify-content-between"><span>🧊 冰面摩擦系数 μ</span><span id="cuValMu">0.025</span></div>
+            <input type="range" min="0.012" max="0.048" step="0.002" value="0.025" class="form-range" oninput="cuMu=parseFloat(this.value);document.getElementById('cuValMu').textContent=this.value;cuUpdateFormula()">
+            <div class="d-flex justify-content-between"><span>🎯 投壶偏角 θ</span><span id="cuValAng">0°</span></div>
+            <input type="range" min="-8" max="8" step="1" value="0" class="form-range" oninput="cuAng=parseFloat(this.value);document.getElementById('cuValAng').textContent=this.value+'°'">
+          </div>
+        </div>
+        <div class="p-3 rounded-4 border" style="background:#fffdf8;font-size:12.5px;line-height:1.7;color:#334155" id="cuFormulaCard"></div>
+      </div>
+    </div>
+  </div>
 
   <!-- ===== ⚡ 3D 电子百拼 & 创意电路拼装工坊（小学/初中/高中全兼容） ===== -->
   <div id="slSnapStudio" style="display:none;background:rgba(255,255,255,.94);border:2px solid #fde68a;border-radius:26px;padding:18px;box-shadow:0 16px 40px rgba(245,158,11,.12)">
@@ -531,6 +585,7 @@ function slSaveLabNote(id) {
 // ===== ⚡ 3D 电子百拼 & 创意电路拼装引擎（小学/初中/高中全兼容） =====
 function slShowStemMode(cat, btn) {
   document.getElementById('slSnapStudio').style.display = 'none';
+  document.getElementById('slCurlStudio').style.display = 'none';
   document.querySelector('.sl-main').style.display = '';
   document.getElementById('slTabs').style.display = '';
   slFilterCat(cat, btn);
@@ -540,8 +595,192 @@ function slShowSnapMode(btn) {
   if (btn) btn.classList.add('active');
   document.querySelector('.sl-main').style.display = 'none';
   document.getElementById('slTabs').style.display = 'none';
+  document.getElementById('slCurlStudio').style.display = 'none';
   document.getElementById('slSnapStudio').style.display = 'block';
   if (!window._scInited) { window._scInited = true; scInit(); }
+}
+function slShowCurlMode(btn) {
+  document.querySelectorAll('#slCatBar .sl-cat-btn').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  document.querySelector('.sl-main').style.display = 'none';
+  document.getElementById('slTabs').style.display = 'none';
+  document.getElementById('slSnapStudio').style.display = 'none';
+  document.getElementById('slCurlStudio').style.display = 'block';
+  if (!window._cuInited) { window._cuInited = true; cuSetGrade('elem'); cuDraw(); }
+}
+
+// ===== 🥌 3D 物理冰壶运动实验室引擎（小学/初中/高中全兼容） =====
+let cuGrade = 'elem', cuV0 = 4.2, cuM1 = 20, cuMu = 0.025, cuAng = 0;
+let cuSweeping = false, cuRunning = false, cuRaf = null, cuParticles = [];
+let cuS1 = { x: 85, y: 155, vx: 0, vy: 0, m: 20, col: '#ef4444' };
+let cuS2 = { x: 560, y: 155, vx: 0, vy: 0, m: 20, col: '#eab308', active: false };
+let cuCollided = false, cuStartX = 85;
+const CU_TARGET_X = 610, CU_TARGET_Y = 155, CU_PX_PER_M = 16;
+
+function cuSetGrade(g) {
+  cuGrade = g;
+  ['elem','mid','high'].forEach(k => {
+    const b = document.getElementById('cuBtn' + k.charAt(0).toUpperCase() + k.slice(1));
+    if (b) b.className = k === g ? 'btn btn-sm btn-info rounded-pill px-3 fw-bold text-white' : 'btn btn-sm btn-outline-primary rounded-pill px-3 fw-bold';
+  });
+  cuReset();
+  cuUpdateFormula();
+}
+function cuUpdateFormula() {
+  const f = (cuMu * cuM1 * 9.8).toFixed(2);
+  const predS = ((cuV0 * cuV0) / (2 * cuMu * 9.8)).toFixed(1);
+  const ek = (0.5 * cuM1 * cuV0 * cuV0).toFixed(1);
+  const p0 = (cuM1 * cuV0).toFixed(1);
+  const card = document.getElementById('cuFormulaCard');
+  if (!card) return;
+  if (cuGrade === 'elem') {
+    card.innerHTML = `<strong style="color:#0284c7">🎒 小学科学 · 推力与摩擦力</strong><br>• 推力越大（初速度 v₀=${cuV0} m/s），冰壶滑得越远！<br>• 冰壶滑行时点击<strong>「🧹 疯狂扫冰」</strong>可以融化表层冰粒，让冰面更滑，把红壶稳稳送进大本营圆心！`;
+  } else if (cuGrade === 'mid') {
+    card.innerHTML = `<strong style="color:#1d4ed8">🏫 初中物理 · 惯性与动能定理</strong><br>• 滑动摩擦力：<strong>f = μmg = ${f} N</strong><br>• 初始动能：<strong>Eₖ = ½mv₀² = ${ek} J</strong><br>• 理论无扫冰滑行距离：<strong>s = v₀²/(2μg) ≈ ${predS} m</strong>（圆心距起点 32.8 m，试试调好参数精准停在圆心！）`;
+  } else {
+    card.innerHTML = `<strong style="color:#b91c1c">🎓 高中物理 · 动量守恒与弹性碰撞</strong><br>• 初始总动量：<strong>p₀ = m₁v₀ = ${p0} kg·m/s</strong><br>• 前方大本营停着质量 20 kg 的对手黄壶！投出红壶撞击黄壶，观察<strong>弹性碰撞动量传递（m₁v₁ = m₁v₁' + m₂v₂'）</strong>，把黄壶击出大本营（Takeout）！`;
+  }
+}
+function cuReset() {
+  cancelAnimationFrame(cuRaf); cuRunning = false; cuSweeping = false; cuCollided = false; cuParticles = [];
+  cuS1 = { x: 85, y: 155, vx: 0, vy: 0, m: cuM1, col: '#ef4444' };
+  cuS2 = { x: 560, y: 155, vx: 0, vy: 0, m: 20, col: '#eab308', active: cuGrade === 'high' };
+  document.getElementById('cuStatusBadge').textContent = '🥌 调好参数点击「投出冰壶」';
+  document.getElementById('cuStatusBadge').className = 'badge bg-info text-dark rounded-pill px-3 py-1';
+  document.getElementById('cuLiveV').textContent = '0.00';
+  document.getElementById('cuLiveS').textContent = '0.0';
+  document.getElementById('cuLiveP').textContent = '0.0';
+  cuDraw();
+}
+function cuLaunch() {
+  cuReset();
+  const rad = (cuAng * Math.PI) / 180;
+  cuS1.vx = cuV0 * Math.cos(rad);
+  cuS1.vy = cuV0 * Math.sin(rad);
+  cuS1.m = cuM1;
+  cuRunning = true;
+  document.getElementById('cuStatusBadge').textContent = '🚀 冰壶高速滑行中！快点「🧹 疯狂扫冰」微调距离！';
+  document.getElementById('cuStatusBadge').className = 'badge bg-warning text-dark rounded-pill px-3 py-1';
+  if (window.ZXCreative) ZXCreative.sfx('pop');
+  cuStep();
+}
+function cuSweepStart() { cuSweeping = true; }
+function cuSweepEnd() { cuSweeping = false; }
+function cuSweepBurst() {
+  cuSweeping = true;
+  if (window.ZXCreative) ZXCreative.sfx('sparkle');
+  setTimeout(() => { cuSweeping = false; }, 280);
+}
+function cuStep() {
+  if (!cuRunning) return;
+  const dt = 0.032;
+  const effMu = cuSweeping ? cuMu * 0.52 : cuMu;
+  const decel = effMu * 9.8;
+  const updateStone = (st) => {
+    const spd = Math.hypot(st.vx, st.vy);
+    if (spd > 0.03) {
+      const nextSpd = Math.max(0, spd - decel * dt);
+      const ratio = nextSpd / spd;
+      st.vx *= ratio; st.vy *= ratio;
+      st.x += st.vx * CU_PX_PER_M * dt;
+      st.y += st.vy * CU_PX_PER_M * dt;
+      if (st.y < 24) { st.y = 24; st.vy *= -0.7; }
+      if (st.y > 286) { st.y = 286; st.vy *= -0.7; }
+    } else { st.vx = 0; st.vy = 0; }
+  };
+  updateStone(cuS1);
+  if (cuS2.active) {
+    updateStone(cuS2);
+    // 弹性碰撞检测（高中动量守恒！）
+    const dx = cuS2.x - cuS1.x, dy = cuS2.y - cuS1.y, dist = Math.hypot(dx, dy);
+    if (dist < 32 && dist > 0.1 && !cuCollided) {
+      cuCollided = true;
+      const nx = dx / dist, ny = dy / dist;
+      const v1n = cuS1.vx * nx + cuS1.vy * ny;
+      const m1 = cuS1.m, m2 = cuS2.m;
+      const v1nAfter = ((m1 - m2) / (m1 + m2)) * v1n;
+      const v2nAfter = ((2 * m1) / (m1 + m2)) * v1n;
+      cuS1.vx += (v1nAfter - v1n) * nx; cuS1.vy += (v1nAfter - v1n) * ny;
+      cuS2.vx += v2nAfter * nx; cuS2.vy += v2nAfter * ny;
+      if (window.ZXCreative) ZXCreative.sfx('bead_snap');
+      for (let k = 0; k < 14; k++) cuParticles.push({ x: (cuS1.x + cuS2.x)/2, y: (cuS1.y + cuS2.y)/2, vx: (Math.random()-0.5)*5, vy: (Math.random()-0.5)*5, life: 22, col: '#fde047' });
+    }
+  }
+  if (cuSweeping && Math.hypot(cuS1.vx, cuS1.vy) > 0.1) {
+    cuParticles.push({ x: cuS1.x + 20, y: cuS1.y + (Math.random()-0.5)*16, vx: -1.5, vy: (Math.random()-0.5)*2, life: 16, col: '#38bdf8' });
+  }
+  cuParticles = cuParticles.filter(pt => { pt.x += pt.vx; pt.y += pt.vy; pt.life--; return pt.life > 0; });
+
+  const v1 = Math.hypot(cuS1.vx, cuS1.vy), v2 = cuS2.active ? Math.hypot(cuS2.vx, cuS2.vy) : 0;
+  document.getElementById('cuLiveV').textContent = v1.toFixed(2);
+  document.getElementById('cuLiveS').textContent = ((cuS1.x - cuStartX) / CU_PX_PER_M).toFixed(1);
+  document.getElementById('cuLiveP').textContent = (cuS1.m * v1 + (cuS2.active ? cuS2.m * v2 : 0)).toFixed(1);
+  cuDraw();
+
+  if (v1 === 0 && v2 === 0) {
+    cuRunning = false;
+    const dCenter = Math.hypot(cuS1.x - CU_TARGET_X, cuS1.y - CU_TARGET_Y);
+    let score = 0, msg = '';
+    if (dCenter <= 18) { score = 100; msg = '🏆 完美圆心绝杀 100 分！大本营正中靶心！'; }
+    else if (dCenter <= 48) { score = 85; msg = '🌟 精准进入大本营红圈！得分 85 分！'; }
+    else if (dCenter <= 85) { score = 70; msg = '👍 成功进营蓝圈！得分 70 分！'; }
+    else { score = 40; msg = '💪 差一点进大本营！微调初速度或滑行时疯狂扫冰试试！'; }
+    if (cuGrade === 'high' && cuCollided && Math.hypot(cuS2.x - CU_TARGET_X, cuS2.y - CU_TARGET_Y) > 90) {
+      score = 100; msg = '💥 完美弹性碰撞传击（Takeout）！成功将对手黄壶击出大本营！100分！';
+    }
+    const b = document.getElementById('cuStatusBadge');
+    b.textContent = msg;
+    b.className = score >= 85 ? 'badge bg-success rounded-pill px-3 py-1' : 'badge bg-primary rounded-pill px-3 py-1';
+    if (score >= 70 && window.ZXCreative) {
+      ZXCreative.recordCheckinLog('3D 物理冰壶', `${cuGrade === 'high' ? '高中动量碰撞' : '冰壶进营'} 得分 ${score}`, 20);
+      ZXCreative.reward('science_curling', 20, `🥌 ${msg}`);
+    }
+    return;
+  }
+  cuRaf = requestAnimationFrame(cuStep);
+}
+function cuDraw() {
+  const cvs = document.getElementById('cuCanvas'); if (!cvs) return;
+  const ctx = cvs.getContext('2d');
+  // 冰面背景
+  const grad = ctx.createLinearGradient(0, 0, 760, 0);
+  grad.addColorStop(0, '#e0f2fe'); grad.addColorStop(0.5, '#f0f9ff'); grad.addColorStop(1, '#dbeafe');
+  ctx.fillStyle = grad; ctx.fillRect(0, 0, 760, 310);
+  // 中线 & 掷壶线
+  ctx.strokeStyle = '#93c5fd'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(0, 155); ctx.lineTo(760, 155); ctx.stroke();
+  ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(155, 0); ctx.lineTo(155, 310); ctx.stroke();
+  ctx.fillStyle = '#64748b'; ctx.font = 'bold 11px sans-serif'; ctx.fillText('掷壶线 (Hog Line)', 160, 18);
+  // 大本营同心圆 (House)
+  [[85,'#2563eb'],[55,'#ffffff'],[28,'#ef4444'],[10,'#ffffff']].forEach(([r, col]) => {
+    ctx.beginPath(); ctx.arc(CU_TARGET_X, CU_TARGET_Y, r, 0, Math.PI * 2);
+    ctx.fillStyle = col; ctx.fill();
+  });
+  ctx.fillStyle = '#0369a1'; ctx.fillText('🎯 大本营圆心 (100分)', CU_TARGET_X - 52, 58);
+  // 粒子
+  cuParticles.forEach(pt => {
+    ctx.fillStyle = pt.col; ctx.globalAlpha = pt.life / 22;
+    ctx.beginPath(); ctx.arc(pt.x, pt.y, 4, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 1;
+  });
+  // 画冰壶函数
+  const drawStone = (st, label) => {
+    ctx.save();
+    ctx.beginPath(); ctx.arc(st.x, st.y, 16, 0, Math.PI * 2);
+    ctx.fillStyle = '#94a3b8'; ctx.fill();
+    ctx.beginPath(); ctx.arc(st.x, st.y, 11, 0, Math.PI * 2);
+    ctx.fillStyle = st.col; ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(label, st.x, st.y + 3.5);
+    ctx.restore();
+  };
+  if (cuS2.active) drawStone(cuS2, '黄');
+  drawStone(cuS1, '红');
+  if (cuSweeping && cuRunning) {
+    ctx.fillStyle = '#f59e0b'; ctx.font = 'bold 16px sans-serif';
+    ctx.fillText('🧹✨', cuS1.x + 22, cuS1.y - 12);
+  }
 }
 
 const SC_PARTS = [
