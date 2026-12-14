@@ -22112,6 +22112,14 @@ _DEFAULT_REMOTE_CONTROL = {
     'xiaodou_homework_only': False,
     'allow_learning': True,
     'allow_pets': True,
+    'allow_duolingo': True,
+    'allow_science_lab': True,
+    'allow_quiet_book': False,
+    'allow_perler_beads': False,
+    'allow_beatbox': False,
+    'allow_guka_squishy': False,
+    'allow_story_book': False,
+    'allow_dream_town': False,
     'allow_ai_apps': False,
     'allow_wechat_checkin': True,
     'allow_online_class': True,
@@ -22144,6 +22152,14 @@ def _get_device_remote_control(dev):
                 rc['xiaodou_homework_only'] = bool(raw.get('xiaodou_homework_only', False))
                 rc['allow_learning'] = bool(raw.get('allow_learning', True))
                 rc['allow_pets'] = bool(raw.get('allow_pets', True))
+                rc['allow_duolingo'] = bool(raw.get('allow_duolingo', True))
+                rc['allow_science_lab'] = bool(raw.get('allow_science_lab', True))
+                rc['allow_quiet_book'] = bool(raw.get('allow_quiet_book', False))
+                rc['allow_perler_beads'] = bool(raw.get('allow_perler_beads', False))
+                rc['allow_beatbox'] = bool(raw.get('allow_beatbox', False))
+                rc['allow_guka_squishy'] = bool(raw.get('allow_guka_squishy', False))
+                rc['allow_story_book'] = bool(raw.get('allow_story_book', False))
+                rc['allow_dream_town'] = bool(raw.get('allow_dream_town', False))
                 rc['allow_ai_apps'] = bool(raw.get('allow_ai_apps', False))
                 rc['allow_wechat_checkin'] = bool(raw.get('allow_wechat_checkin', True))
                 rc['allow_online_class'] = bool(raw.get('allow_online_class', True))
@@ -22187,6 +22203,14 @@ def _save_device_remote_control(dev, rc):
         'xiaodou_homework_only': bool(rc.get('xiaodou_homework_only', False)),
         'allow_learning': bool(rc.get('allow_learning', True)),
         'allow_pets': bool(rc.get('allow_pets', True)),
+        'allow_duolingo': bool(rc.get('allow_duolingo', True)),
+        'allow_science_lab': bool(rc.get('allow_science_lab', True)),
+        'allow_quiet_book': bool(rc.get('allow_quiet_book', False)),
+        'allow_perler_beads': bool(rc.get('allow_perler_beads', False)),
+        'allow_beatbox': bool(rc.get('allow_beatbox', False)),
+        'allow_guka_squishy': bool(rc.get('allow_guka_squishy', False)),
+        'allow_story_book': bool(rc.get('allow_story_book', False)),
+        'allow_dream_town': bool(rc.get('allow_dream_town', False)),
         'allow_ai_apps': bool(rc.get('allow_ai_apps', False)),
         'allow_wechat_checkin': bool(rc.get('allow_wechat_checkin', True)),
         'allow_online_class': bool(rc.get('allow_online_class', True)),
@@ -22290,6 +22314,14 @@ def lq_api_remote_control():
         'xiaodou_homework_only': rc['xiaodou_homework_only'],
         'allow_learning': rc['allow_learning'],
         'allow_pets': rc['allow_pets'],
+        'allow_duolingo': rc['allow_duolingo'],
+        'allow_science_lab': rc['allow_science_lab'],
+        'allow_quiet_book': rc['allow_quiet_book'],
+        'allow_perler_beads': rc['allow_perler_beads'],
+        'allow_beatbox': rc['allow_beatbox'],
+        'allow_guka_squishy': rc['allow_guka_squishy'],
+        'allow_story_book': rc['allow_story_book'],
+        'allow_dream_town': rc['allow_dream_town'],
         'allow_ai_apps': rc['allow_ai_apps'],
         'allow_wechat_checkin': rc['allow_wechat_checkin'],
         'allow_online_class': rc['allow_online_class'],
@@ -23707,6 +23739,14 @@ def lq_remote_control():
             rc['xiaodou_homework_only'] = request.form.get('xiaodou_homework_only') == '1'
             rc['allow_learning'] = request.form.get('allow_learning') == '1'
             rc['allow_pets'] = request.form.get('allow_pets') == '1'
+            rc['allow_duolingo'] = request.form.get('allow_duolingo') == '1'
+            rc['allow_science_lab'] = request.form.get('allow_science_lab') == '1'
+            rc['allow_quiet_book'] = request.form.get('allow_quiet_book') == '1'
+            rc['allow_perler_beads'] = request.form.get('allow_perler_beads') == '1'
+            rc['allow_beatbox'] = request.form.get('allow_beatbox') == '1'
+            rc['allow_guka_squishy'] = request.form.get('allow_guka_squishy') == '1'
+            rc['allow_story_book'] = request.form.get('allow_story_book') == '1'
+            rc['allow_dream_town'] = request.form.get('allow_dream_town') == '1'
             rc['allow_ai_apps'] = request.form.get('allow_ai_apps') == '1'
             rc['allow_wechat_checkin'] = request.form.get('allow_wechat_checkin') == '1'
             rc['allow_online_class'] = request.form.get('allow_online_class') == '1'

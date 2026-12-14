@@ -164,6 +164,62 @@
           </div>
           <p>允许孩子查看每日打卡喂养的宠物升级、成长档案与奖励兑换。</p>
         </div>
+        <div class="rc-sw" style="border-color:#86efac;background:#f0fdf4">
+          <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" name="allow_duolingo" value="1" id="alDuo{{ d.id }}" {% if rc.allow_duolingo %}checked{% endif %}>
+            <label class="form-check-label text-success" for="alDuo{{ d.id }}">🦉 授权「知序多邻国英语 & AI 口语特训」</label>
+          </div>
+          <p>勾选后在孩子电脑助手显示；不勾选则完全隐藏，不向孩子展示。</p>
+        </div>
+        <div class="rc-sw" style="border-color:#7dd3fc;background:#f0f9ff">
+          <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" name="allow_science_lab" value="1" id="alSci{{ d.id }}" {% if rc.allow_science_lab %}checked{% endif %}>
+            <label class="form-check-label text-primary" for="alSci{{ d.id }}">🧪 授权「3D 科学实验 · 电子百拼 · 物理冰壶」</label>
+          </div>
+          <p>勾选后在孩子电脑助手显示；不勾选则完全隐藏，不向孩子展示。</p>
+        </div>
+        <div class="rc-sw" style="border-color:#fbcfe8;background:#fdf2f8">
+          <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" name="allow_quiet_book" value="1" id="alQb{{ d.id }}" {% if rc.allow_quiet_book %}checked{% endif %}>
+            <label class="form-check-label" style="color:#be185d" for="alQb{{ d.id }}">📚 授权「3D 互动立体安静书馆」（默认关闭）</label>
+          </div>
+          <p>仅家长勾选授权后，孩子电脑助手上才会出现该入口，未授权完全隐藏。</p>
+        </div>
+        <div class="rc-sw" style="border-color:#fde68a;background:#fffbeb">
+          <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" name="allow_perler_beads" value="1" id="alPb{{ d.id }}" {% if rc.allow_perler_beads %}checked{% endif %}>
+            <label class="form-check-label" style="color:#b45309" for="alPb{{ d.id }}">🧩 授权「3D 立体拼豆工坊」（默认关闭）</label>
+          </div>
+          <p>仅家长勾选授权后才在电脑助手展示，防止孩子未完成作业先玩创意模块。</p>
+        </div>
+        <div class="rc-sw">
+          <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" name="allow_beatbox" value="1" id="alBb{{ d.id }}" {% if rc.allow_beatbox %}checked{% endif %}>
+            <label class="form-check-label" for="alBb{{ d.id }}">🎵 授权「萌宠节奏盒子 Studio」（默认关闭）</label>
+          </div>
+          <p>未勾选则电脑助手完全不展示该图标。</p>
+        </div>
+        <div class="rc-sw">
+          <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" name="allow_guka_squishy" value="1" id="alGk{{ d.id }}" {% if rc.allow_guka_squishy %}checked{% endif %}>
+            <label class="form-check-label" for="alGk{{ d.id }}">🍡 授权「奶油胶咕卡 & 解压捏捏乐」（默认关闭）</label>
+          </div>
+          <p>未勾选则电脑助手完全不展示该图标。</p>
+        </div>
+        <div class="rc-sw">
+          <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" name="allow_story_book" value="1" id="alSb{{ d.id }}" {% if rc.allow_story_book %}checked{% endif %}>
+            <label class="form-check-label" for="alSb{{ d.id }}">📖 授权「AI 魔法互动冒险绘本」（默认关闭）</label>
+          </div>
+          <p>未勾选则电脑助手完全不展示该图标。</p>
+        </div>
+        <div class="rc-sw">
+          <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" name="allow_dream_town" value="1" id="alDt{{ d.id }}" {% if rc.allow_dream_town %}checked{% endif %}>
+            <label class="form-check-label" for="alDt{{ d.id }}">🏪 授权「梦想小镇 · 小小财商」（默认关闭）</label>
+          </div>
+          <p>未勾选则电脑助手完全不展示该图标。</p>
+        </div>
         <div class="rc-sw">
           <div class="form-check form-switch">
             <input class="form-check-input" type="checkbox" name="allow_ai_apps" value="1" id="alApps{{ d.id }}" {% if rc.allow_ai_apps %}checked{% endif %}>
