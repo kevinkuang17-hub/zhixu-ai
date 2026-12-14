@@ -1539,12 +1539,21 @@ function configureAutoUpdates() {
     startAutoInstallCountdown(ver, []);
   });
 
-  const check = () => autoUpdater.checkForUpdates().catch((error) => {
-    console.error('[Zhixu AI updater] check failed, invoking direct fallback', error);
-    runDirectFallbackUpdate('check-failed').catch(() => {});
-  });
-  setTimeout(check, 2500);
-  const timer = setInterval(check, 15 * 60 * 1000);
+  const check = () => {
+    // 非手动点击「检查更新」时，4 小时内仅静默检查一次，避免每次打开 APP 都反复弹窗更新
+    if (!manualUpdateCheck) {
+      const cfgNow = readConfig();
+      const lastTs = Number(cfgNow.lastAutoUpdateCheckTs || 0);
+      if (lastTs && (Date.now() - lastTs) < 4 * 60 * 60 * 1000) return;
+      try { saveConfig({ ...cfgNow, lastAutoUpdateCheckTs: Date.now() }); } catch (_) {}
+    }
+    return autoUpdater.checkForUpdates().catch((error) => {
+      console.error('[Zhixu AI updater] check failed, invoking direct fallback', error);
+      runDirectFallbackUpdate('check-failed').catch(() => {});
+    });
+  };
+  setTimeout(check, 6000);
+  const timer = setInterval(check, 4 * 60 * 60 * 1000);
   if (timer && typeof timer.unref === 'function') timer.unref();
 }
 

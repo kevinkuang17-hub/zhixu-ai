@@ -926,7 +926,7 @@ body.zx-hide-cmd-fab #zxCmdFabWrap{display:none!important}
     try {
       const r = await fetch('/api/lockquiz/pair', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': '{{ csrf_token_value }}' },
         body: JSON.stringify({
           code: code,
           hostname: (window.zhixuDesktop && window.zhixuDesktop.platform ? ('PC-' + window.zhixuDesktop.platform) : 'Web-Client'),
@@ -967,11 +967,11 @@ body.zx-hide-cmd-fab #zxCmdFabWrap{display:none!important}
   window.__zxOneClickBindPc = async function(customName, btnEl) {
     if (btnEl) { btnEl.disabled = true; btnEl.textContent = '⏳ 正在全自动匹配绑定…'; }
     try {
-      const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+      const csrf = '{{ csrf_token_value }}' || document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
       const devLabel = (customName || '孩子学习电脑').trim() || '孩子学习电脑';
       const r = await fetch('/api/lockquiz/devices/create-pair-code', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
         body: JSON.stringify({ name: devLabel })
       });
       const d = await r.json().catch(() => ({}));
@@ -983,7 +983,7 @@ body.zx-hide-cmd-fab #zxCmdFabWrap{display:none!important}
       // 直接在同一次点击内自动完成 /api/lockquiz/pair 配对（零手工输码，兼容所有新旧客户端版本！）
       const pr = await fetch('/api/lockquiz/pair', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
         body: JSON.stringify({
           code: d.pair_code,
           hostname: (window.zhixuDesktop && window.zhixuDesktop.platform ? ('PC-' + window.zhixuDesktop.platform) : 'PC-Desktop'),
