@@ -183,8 +183,8 @@
     <main class="duo-center">
       <div class="duo-grade-bar">
         <div>
-          <strong style="font-size:15px">🎓 7 大全学段切换（幼→小→初→高→大 · 840+ 核心词与例句 · 70 单元 · 280 课 · 免 API）</strong>
-          <div style="font-size:11.5px;color:#777" id="duoGradeSub">当前：🎒 1-2年级（120 个核心词与例句 · 10 大单元 · 40 节闯关课 · 12阶拼读与8大题型全真卷）</div>
+          <strong style="font-size:15px">🎓 7 大全学段切换（幼→小→初→高→大 · 1,176 核心词与例句 · 98 单元 · 392 课 · 免 API）</strong>
+          <div style="font-size:11.5px;color:#777" id="duoGradeSub">当前：🎒 1-2年级（168 个核心词与例句 · 14 大单元 · 56 节闯关课 · 15阶拼读与9大题型全真卷）</div>
         </div>
         <div class="duo-grade-scroll" id="duoGradeBar">
           <button type="button" class="duo-g-pill" data-g="kg" onclick="duoSetGrade('kg',this)">👶 幼儿园</button>
@@ -207,20 +207,24 @@
           </div>
           <span class="badge bg-danger rounded-pill px-3 py-2" id="duoExamTimerBadge" style="display:none">⏱️ 00:00</span>
         </div>
-        <div class="d-flex flex-wrap gap-2 mb-3" id="duoExamPicker">
-          <button type="button" class="duo-g-pill" onclick="duoStartExam('u1')">📘 U1(12题)</button>
-          <button type="button" class="duo-g-pill" onclick="duoStartExam('u2')">📗 U2(12题)</button>
-          <button type="button" class="duo-g-pill" onclick="duoStartExam('u3')">📙 U3(12题)</button>
-          <button type="button" class="duo-g-pill" onclick="duoStartExam('u4')">📕 U4(12题)</button>
-          <button type="button" class="duo-g-pill" onclick="duoStartExam('u5')">🩷 U5(12题)</button>
-          <button type="button" class="duo-g-pill" onclick="duoStartExam('u6')">🩵 U6(12题)</button>
-          <button type="button" class="duo-g-pill" onclick="duoStartExam('u7')">💜 U7(12题)</button>
-          <button type="button" class="duo-g-pill" onclick="duoStartExam('u8')">🧡 U8(12题)</button>
-          <button type="button" class="duo-g-pill" onclick="duoStartExam('u9')">💛 U9(12题)</button>
-          <button type="button" class="duo-g-pill" onclick="duoStartExam('u10')">💚 U10(12题)</button>
+        <div class="d-flex flex-wrap gap-1 mb-3" id="duoExamPicker">
+          <button type="button" class="duo-g-pill" onclick="duoStartExam('u1')">📘 U1</button>
+          <button type="button" class="duo-g-pill" onclick="duoStartExam('u2')">📗 U2</button>
+          <button type="button" class="duo-g-pill" onclick="duoStartExam('u3')">📙 U3</button>
+          <button type="button" class="duo-g-pill" onclick="duoStartExam('u4')">📕 U4</button>
+          <button type="button" class="duo-g-pill" onclick="duoStartExam('u5')">🩷 U5</button>
+          <button type="button" class="duo-g-pill" onclick="duoStartExam('u6')">🩵 U6</button>
+          <button type="button" class="duo-g-pill" onclick="duoStartExam('u7')">💜 U7</button>
+          <button type="button" class="duo-g-pill" onclick="duoStartExam('u8')">🧡 U8</button>
+          <button type="button" class="duo-g-pill" onclick="duoStartExam('u9')">💛 U9</button>
+          <button type="button" class="duo-g-pill" onclick="duoStartExam('u10')">💚 U10</button>
+          <button type="button" class="duo-g-pill" onclick="duoStartExam('u11')">🌊 U11</button>
+          <button type="button" class="duo-g-pill" onclick="duoStartExam('u12')">🏮 U12</button>
+          <button type="button" class="duo-g-pill" onclick="duoStartExam('u13')">🎵 U13</button>
+          <button type="button" class="duo-g-pill" onclick="duoStartExam('u14')">⭐ U14</button>
           <button type="button" class="duo-g-pill" style="border-color:#8b5cf6;color:#6d28d9;background:#f5f3ff" onclick="duoStartExam('special')">🧩 语法·对话·阅读专项(15题)</button>
-          <button type="button" class="duo-g-pill" style="border-color:#f59e0b;color:#b45309" onclick="duoStartExam('midterm')">⭐ 期中大考(18题)</button>
-          <button type="button" class="duo-g-pill" style="border-color:#ef4444;color:#b91c1c;background:#fef2f2" onclick="duoStartExam('final')">🏆 期末总决赛(24题)</button>
+          <button type="button" class="duo-g-pill" style="border-color:#f59e0b;color:#b45309" onclick="duoStartExam('midterm')">⭐ 期中大考(20题)</button>
+          <button type="button" class="duo-g-pill" style="border-color:#ef4444;color:#b91c1c;background:#fef2f2" onclick="duoStartExam('final')">🏆 期末总决赛(25题)</button>
         </div>
         <div id="duoExamPaper">
           <div class="text-center py-4" style="background:#f8fafc;border-radius:18px;border:1.5px dashed #cbd5e1">
@@ -257,7 +261,7 @@
             <div class="small text-muted">看音素分色拆解 + 逐块亮灯慢速拼读 + 中文口诀，真正教会孩子“见词能读、听音能拼”！</div>
           </div>
           <div class="d-flex gap-2 flex-wrap">
-            <button type="button" class="duo-g-pill active" id="phModeBlendBtn" onclick="duoPhonicsMode('blend',this)">🧩 12阶拆解台(104词)</button>
+            <button type="button" class="duo-g-pill active" id="phModeBlendBtn" onclick="duoPhonicsMode('blend',this)">🧩 15阶拆解台(140词)</button>
             <button type="button" class="duo-g-pill" style="border-color:#f59e0b;color:#b45309" onclick="duoStartPhonicsBuildQuiz()">🎮 听音拼积木挑战</button>
             <button type="button" class="duo-g-pill" id="phModeAzBtn" onclick="duoPhonicsMode('az',this)">🔤 26字母口诀</button>
           </div>
@@ -994,24 +998,30 @@ function duoStartExam(scope) {
   const rdList = (bank.reading || []).filter(x => x.g === gKey).concat((bank.reading || []).filter(x => x.g !== gKey));
 
   let pool = [], count = 12;
-  if (/^u([1-9]|10)$/.test(scope)) {
+  if (/^u([1-9]|1[0-4])$/.test(scope)) {
     const ui = parseInt(scope.slice(1), 10) - 1;
     const uObj = cur.units[ui] || cur.units[0];
     pool = uObj.words; exTitle = `${cur.label} · ${uObj.title} 全真测试卷`; count = 12;
   } else if (scope === 'special') {
     pool = allW; exTitle = `${cur.label} · 语法·对话·阅读·辨音专项卷`; count = 15;
   } else if (scope === 'midterm') {
-    pool = cur.units.slice(0, 5).flatMap(u => u.words); exTitle = `${cur.label} · 期中综合大考（8大题型）`; count = 18;
+    pool = cur.units.slice(0, 7).flatMap(u => u.words); exTitle = `${cur.label} · 期中综合大考（9大题型）`; count = 20;
   } else {
-    pool = allW; exTitle = `${cur.label} · 期末总决赛全真卷（8大题型）`; count = 24;
+    pool = allW; exTitle = `${cur.label} · 期末总决赛全真卷（9大题型）`; count = 25;
   }
 
+  const makeMisspell = (wd) => {
+    if (wd.length < 4) return [wd + 'e', wd + 's'];
+    const a = wd.slice(0, 1) + wd[2] + wd[1] + wd.slice(3);
+    const b = wd.slice(0, -1) + (wd.endsWith('e') ? 'a' : 'e');
+    return [a === wd ? wd + 's' : a, b === wd ? wd + 'r' : b];
+  };
   const pickDist = (wd, n) => allW.filter(x => x[0] !== wd).sort(() => Math.random() - 0.5).slice(0, n);
   const shuffledPool = [...pool].sort(() => Math.random() - 0.5);
   exQuestions = [];
   for (let idx = 0; idx < count; idx++) {
     const w = shuffledPool[idx % shuffledPool.length];
-    const mode = scope === 'special' ? ([3, 4, 5, 7][idx % 4]) : (idx % 8);
+    const mode = scope === 'special' ? ([3, 4, 5, 7][idx % 4]) : (idx % 9);
     if (mode === 0) {
       const opts = [w[1], ...pickDist(w[0], 3).map(x => x[1])].sort(() => Math.random() - 0.5);
       exQuestions.push({ idx, sec:'一、听力选意', audio:w[0], stem:`听英语发音，选出正确的中文意思：`, opts, ans:w[1], wd:w[0], zh:w[1], em:w[2], exp:`单词 ${w[0]} 意思是“${w[1]}”，例句：${w[3]}` });
@@ -1041,11 +1051,15 @@ function duoStartExam(scope) {
       const alt = pickDist(w[0], 2).map(x => x[3]);
       const opts = [w[3], ...alt].sort(() => Math.random() - 0.5);
       exQuestions.push({ idx, sec:'七、听句选原句', audio:w[3], stem:`听地道英语整句发音，选出与录音完全一致的英语句子：`, opts, ans:w[3], wd:w[0], zh:w[1], em:w[2], exp:`原句：${w[3]}（关键词 ${w[0]} = ${w[1]}）` });
-    } else if (rdList.length) {
+    } else if (mode === 7 && rdList.length) {
       const rq = rdList[idx % rdList.length];
       const ansTxt = rq.opts[rq.ans];
       const opts = [...rq.opts].sort(() => Math.random() - 0.5);
       exQuestions.push({ idx, sec:'八、阅读理解', audio:'', stem:rq.q, opts, ans:ansTxt, wd:'', zh:'短文阅读理解', em:'📖', exp:rq.exp });
+    } else {
+      const [m1, m2] = makeMisspell(w[0]);
+      const opts = [w[0], m1, m2].sort(() => Math.random() - 0.5);
+      exQuestions.push({ idx, sec:'九、拼写辨析', audio:w[0], stem:`火眼金睛：请选出「${w[2]} ${w[1]}」拼写完全正确的英语单词：`, opts, ans:w[0], wd:w[0], zh:w[1], em:w[2], exp:`正确拼写为 ${w[0]}（注意字母顺序与词尾）。` });
     }
   }
   exAnswers = {}; exSec = 0;
