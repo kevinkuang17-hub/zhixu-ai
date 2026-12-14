@@ -4,6 +4,8 @@ const { execFile, spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
+let _kioskLockActive = false;
+
 function lockStatePath() {
   return path.join(app.getPath('userData'), 'lock_state.json');
 }
@@ -47,12 +49,12 @@ function turnOffMonitor() {
 }
 
 function setLockGuardianState(active) {
-  lockActive = !!active;
-  setWindowsTaskbarHidden(lockActive);
-  if (lockActive) pausePlayingMediaWindows();
+  _kioskLockActive = !!active;
+  setWindowsTaskbarHidden(_kioskLockActive);
+  if (_kioskLockActive) pausePlayingMediaWindows();
   const fp = lockStatePath();
   try {
-    if (lockActive) {
+    if (_kioskLockActive) {
       fs.mkdirSync(path.dirname(fp), { recursive: true });
       fs.writeFileSync(fp, JSON.stringify({ locked: true, pid: process.pid, ts: Date.now() }), { mode: 0o600 });
       if (process.platform === 'win32' && app.isPackaged) {
@@ -169,4 +171,13 @@ function adjustSystemVolume(action) {
   } catch (_) {}
 }
 
-module.exports = { lockStatePath, setWindowsTaskbarHidden, syncLockWatchdogState, openTouchKeyboard, adjustSystemVolume };
+module.exports = {
+  lockStatePath,
+  setWindowsTaskbarHidden,
+  pausePlayingMediaWindows,
+  turnOffMonitor,
+  setLockGuardianState,
+  syncLockWatchdogState: setLockGuardianState,
+  openTouchKeyboard,
+  adjustSystemVolume,
+};

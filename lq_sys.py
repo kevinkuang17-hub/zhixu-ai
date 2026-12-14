@@ -7730,7 +7730,6 @@ def _github_release_mirrors(ver, fname):
         return []
     gh_raw = f'https://github.com/kevinkuang17-hub/zhixu-ai/releases/download/v{v}/{f}'
     return [
-        f'https://ghfast.top/{gh_raw}',
         f'https://gh-proxy.com/{gh_raw}',
         f'https://ghproxy.net/{gh_raw}',
         gh_raw,
@@ -7741,13 +7740,13 @@ def _github_release_mirrors(ver, fname):
 def download_windows_client():
     mirror = (request.args.get('mirror') or '').strip().lower()
     item = _published_clients().get('windows')
-    if mirror in ('ghfast', 'ghproxy', 'github') and item and item.get('file') and item.get('version'):
+    # 国内直连优先走本站 VPS 极速源（彻底避免 ghfast.top 等第三方代理 404 或失效）；仅显式指定 mirror=github 时才跳转 GitHub
+    if mirror == 'github' and item and item.get('file') and item.get('version'):
         mirrors = _github_release_mirrors(item['version'], item['file'])
-        idx = {'ghfast': 0, 'ghproxy': 1, 'github': 2}.get(mirror, 0)
-        if idx < len(mirrors):
+        if mirrors:
             if getattr(current_user, 'is_authenticated', False):
-                A.audit('download', 'release', target=f'Windows {item["file"]} ({mirror})')
-            return redirect(mirrors[idx], code=302)
+                A.audit('download', 'release', target=f'Windows {item["file"]} (github)')
+            return redirect(mirrors[-1], code=302)
     response = _download_published('windows')
     if response is not None:
         return response
@@ -7987,7 +7986,7 @@ def api_client_release_manifest():
             'version': str(win.get('version') or ver),
             'updated_at': str(win.get('updated_at') or updated_at),
             'download_url': origin + '/downloads/windows',
-            'mirrors': _github_release_mirrors(str(win.get('version') or ver), win.get('file') or '') + [origin + '/downloads/windows'],
+            'mirrors': [origin + '/downloads/windows'] + _github_release_mirrors(str(win.get('version') or ver), win.get('file') or ''),
             'auto_update_feed': origin + '/downloads/desktop/win/',
             'file': win.get('file') or '',
             'size': int(win.get('size') or 0),

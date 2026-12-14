@@ -7,7 +7,8 @@ const fs = require('fs');
 const os = require('os');
 const crypto = require('crypto');
 const { showImmediateUpdateShieldWin, launchUpdateProtectionShield } = require('./src/updater_shield');
-const { setWindowsTaskbarHidden, syncLockWatchdogState, openTouchKeyboard, adjustSystemVolume } = require('./src/kiosk_guard');
+const { setWindowsTaskbarHidden, turnOffMonitor, setLockGuardianState: _kioskSetLockGuardianState, syncLockWatchdogState, openTouchKeyboard, adjustSystemVolume } = require('./src/kiosk_guard');
+function setLockGuardianState(active) { lockActive = !!active; _kioskSetLockGuardianState(active); }
 const { buildLockScreenHtml } = require('./src/lockscreen_tpl');
 function loadDesktopSrc(fileName) { try { return fs.readFileSync(path.join(__dirname, 'src', fileName), 'utf8'); } catch (_) { return ''; } }
 
