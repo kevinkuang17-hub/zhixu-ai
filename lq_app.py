@@ -20802,6 +20802,92 @@ def api_zhixu_creative_plaza_like(work_id):
     return jsonify({'ok': True, 'likes': new_likes})
 
 
+@app.route('/api/zhixu/duolingo/sync-lockquiz', methods=['POST'])
+def api_zhixu_duolingo_sync_lockquiz():
+    """🎯 将知序多邻国学习进度、高频错词本、口语打卡实时打通同步到「智能学习中心」。"""
+    uid, uname = _zx_uid_and_name()
+    data = request.get_json(silent=True) or {}
+    key = f'zhixu_lockquiz_duo_bridge:{uid}'
+    try:
+        cur = json.loads(get_setting(key, '{}') or '{}')
+        if not isinstance(cur, dict):
+            cur = {}
+    except Exception:
+        cur = {}
+
+    cur['student_name'] = uname
+    cur['xp'] = max(int(cur.get('xp') or 0), int(data.get('xp') or 0))
+    cur['today_xp'] = max(int(cur.get('today_xp') or 0), int(data.get('today_xp') or 0))
+    cur['today_lessons'] = max(int(cur.get('today_lessons') or 0), int(data.get('today_lessons') or 0))
+    cur['streak'] = max(int(cur.get('streak') or 1), int(data.get('streak') or 1))
+    cur['oral_cnt'] = max(int(cur.get('oral_cnt') or 0), int(data.get('oral_cnt') or 0))
+    cur['grade'] = str(data.get('grade') or cur.get('grade') or 'g12')[:16]
+    if isinstance(data.get('mistakes'), list):
+        clean_m = []
+        for m in data['mistakes'][:40]:
+            if isinstance(m, dict) and m.get('en'):
+                clean_m.append({
+                    'en': str(m.get('en'))[:40],
+                    'zh': str(m.get('zh') or '')[:40],
+                    'errCount': max(1, int(m.get('errCount') or 1)),
+                    'stage': int(m.get('stage') or 0),
+                })
+        clean_m.sort(key=lambda x: x['errCount'], reverse=True)
+        cur['mistakes'] = clean_m
+    cur['updated_at'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+    try:
+        set_setting(key, json.dumps(cur, ensure_ascii=False))
+    except Exception:
+        pass
+
+    # 若触发了课程通关，自动在智能学习中心写入一条真实打卡积分记录
+    synced_lq = False
+    if current_user.is_authenticated and data.get('event') == 'lesson_done':
+        try:
+            kid = LqKid.query.filter_by(owner_id=current_user.id).order_by(LqKid.id).first()
+            pts_add = max(2, min(20, int(data.get('points') or 5)))
+            rec = LqRecord(
+                owner_id=current_user.id,
+                member=(kid.name if kid else uname),
+                subject='知序多邻国英语',
+                score=max(60, min(100, int(data.get('score') or 100))),
+                result='通过',
+                points=pts_add,
+                rec_time=datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+            )
+            db.session.add(rec)
+            if kid is not None:
+                kid.points = int(kid.points or 0) + pts_add
+            db.session.commit()
+            synced_lq = True
+        except Exception:
+            try:
+                db.session.rollback()
+            except Exception:
+                pass
+    return jsonify({'ok': True, 'synced_lockquiz': synced_lq, 'summary': cur})
+
+
+@app.route('/api/zhixu/duolingo/lockquiz-summary', methods=['GET'])
+def api_zhixu_duolingo_lockquiz_summary():
+    """读取知序多邻国同步到智能学习中心的实时学习汇总与高频错词榜。"""
+    uid, uname = _zx_uid_and_name()
+    try:
+        cur = json.loads(get_setting(f'zhixu_lockquiz_duo_bridge:{uid}', '{}') or '{}')
+        if not isinstance(cur, dict):
+            cur = {}
+    except Exception:
+        cur = {}
+    cur.setdefault('student_name', uname)
+    cur.setdefault('xp', 0)
+    cur.setdefault('today_xp', 0)
+    cur.setdefault('today_lessons', 0)
+    cur.setdefault('streak', 1)
+    cur.setdefault('oral_cnt', 0)
+    cur.setdefault('mistakes', [])
+    return jsonify({'ok': True, 'summary': cur})
+
+
 # ===== 6 大热门独立儿童创意互动模块（大厂布局排版 · 全终端自适应）=====
 @app.route('/zhixu/beatbox')
 def zhixu_beatbox():

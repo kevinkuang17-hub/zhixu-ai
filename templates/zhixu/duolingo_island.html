@@ -177,6 +177,7 @@
       <button type="button" class="duo-nav-item" onclick="duoSwitchTab('cards',this)"><span>🎴</span><span>魔法闪卡 (<span id="duoCardCnt">0</span>/16)</span></button>
       <button type="button" class="duo-nav-item" onclick="duoSwitchTab('shop',this)"><span>🛒</span><span>宝石商店 & 养宠</span></button>
       <button type="button" class="duo-nav-item" onclick="duoPrintCert()"><span>📜</span><span>打印英语证书</span></button>
+      <a href="/lockquiz" class="duo-nav-item" style="color:#0284c7"><span>🎯</span><span>智能学习中心</span></a>
       <a href="{{ url_for('app_portal') }}" class="duo-nav-item" id="duoBackPortal"><span>←</span><span>返回门户</span></a>
     </aside>
 
@@ -721,27 +722,102 @@ function duoRenderLeagueRows(all) {
     </div>`;
   }).join('');
 }
+function duoRecordMistake(word, zh, sent) {
+  const clean = String(word || '').trim();
+  if (!clean || !/^[a-zA-Z][a-zA-Z\s'-]{0,30}$/.test(clean)) return;
+  duoState.mistakes = duoState.mistakes || [];
+  const exist = duoState.mistakes.find(m => String(m.en).toLowerCase() === clean.toLowerCase());
+  if (exist) {
+    exist.errCount = (exist.errCount || 1) + 1;
+    exist.stage = 0;
+    if (zh && !exist.zh) exist.zh = zh;
+    if (sent && !exist.sent) exist.sent = sent;
+  } else {
+    duoState.mistakes.unshift({ en: clean, zh: zh || '高频易错词', sent: sent || '', errCount: 1, stage: 0 });
+  }
+  duoState.mistakes.sort((a, b) => (b.errCount || 1) - (a.errCount || 1));
+  if (duoState.mistakes.length > 50) duoState.mistakes = duoState.mistakes.slice(0, 50);
+  duoSave();
+  duoSyncToLockquiz('mistake', 0);
+}
+function duoSyncToLockquiz(ev, score) {
+  try {
+    fetch('/api/zhixu/duolingo/sync-lockquiz', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        event: ev || 'sync',
+        score: score || 100,
+        points: 5,
+        xp: duoState.xp || 0,
+        today_xp: duoState.todayXp || 0,
+        today_lessons: duoState.todayLessons || 0,
+        streak: duoState.streak || 1,
+        oral_cnt: typeof _oralDoneCnt !== 'undefined' ? _oralDoneCnt : 0,
+        grade: duoState.grade || 'g12',
+        mistakes: duoState.mistakes || []
+      })
+    }).catch(() => {});
+  } catch (_) {}
+}
+function duoStartMistakeRepeatLesson() {
+  const mModal = document.getElementById('duoEbbModal'); if (mModal) mModal.remove();
+  const allW = duoGetGradeWords();
+  const mList = (duoState.mistakes || []).slice().sort((a, b) => (b.errCount || 1) - (a.errCount || 1));
+  if (!mList.length) {
+    if (window.ZXCreative) ZXCreative.toast('🎉 当前没有错词记录！去闯关或考试自动收集易错词吧！');
+    return;
+  }
+  const pickOthers = (wd, n) => allW.filter(x => x[0].toLowerCase() !== String(wd).toLowerCase()).sort(() => Math.random() - 0.5).slice(0, n);
+  const top = mList.slice(0, 5);
+  const qs = [];
+  top.forEach((m, idx) => {
+    const found = allW.find(x => x[0].toLowerCase() === m.en.toLowerCase());
+    const em = found ? found[2] : '🔴';
+    const zh = (found ? found[1] : m.zh) || '重点错词';
+    const sent = (found ? found[3] : m.sent) || `I can master ${m.en} today!`;
+    const tag = `【错 ${m.errCount || 1} 次重点重复】`;
+    if (idx % 2 === 0) {
+      const opts = [{ em, wd: m.en }, ...pickOthers(m.en, 3).map(x => ({ em: x[2], wd: x[0] }))].sort(() => Math.random() - 0.5);
+      qs.push({ type: 'img_pick', prompt: `${tag} 选出“${zh}” (${m.en})！`, target: m.en, opts });
+    } else {
+      const opts = [m.en, ...pickOthers(m.en, 3).map(x => x[0])].sort(() => Math.random() - 0.5);
+      qs.push({ type: 'listen', prompt: `${tag} 听发音，攻克这个易错单词！`, audio: m.en, opts, ans: m.en });
+    }
+    if (idx === 0) qs.push({ type: 'speak', prompt: `${tag} 大声跟读这句例句，彻底记住它！`, text: sent, zh: `易错词：${m.en} (${zh})` });
+  });
+  curLesson = { id: 'mistake_repeat_' + Date.now(), icon: '🔁', name: `错词重复巩固课 (${top.length}词)`, qs };
+  curQueue = JSON.parse(JSON.stringify(qs));
+  curQIdx = 0; curCorrectCnt = 0; curCombo = 0; curPhase = 'ask';
+  document.getElementById('duoLessonMask').classList.add('open');
+  duoRenderQuestion();
+  if (window.ZXCreative) ZXCreative.toast(`🔁 已为你生成专属错词重学课（优先攻克错得最多的 ${top.length} 个词）！`);
+}
 function duoOpenEbbinghaus() {
   const stages = [1, 2, 4, 7];
-  const pool = (duoState.mistakes && duoState.mistakes.length)
-    ? duoState.mistakes
-    : (duoState.vocab || ['cat','apple','book','star']).slice(0, 6).map(w => ({ en: w, zh: '高频必考复习词', stage: 0 }));
+  const rawM = (duoState.mistakes && duoState.mistakes.length)
+    ? duoState.mistakes.slice().sort((a, b) => (b.errCount || 1) - (a.errCount || 1))
+    : [];
+  const pool = rawM.length
+    ? rawM
+    : (duoState.vocab || ['cat','apple','book','star']).slice(0, 6).map(w => ({ en: w, zh: '高频必考复习词', errCount: 1, stage: 0 }));
   const old = document.getElementById('duoEbbModal'); if (old) old.remove();
   const m = document.createElement('div');
   m.id = 'duoEbbModal';
   m.style.cssText = 'position:fixed;inset:0;z-index:2695;background:rgba(15,23,42,.66);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px';
   m.onclick = (e) => { if (e.target === m) m.remove(); };
-  m.innerHTML = `<div style="background:#fff;border-radius:26px;max-width:520px;width:100%;max-height:85vh;overflow-y:auto;padding:22px;box-shadow:0 26px 60px rgba(0,0,0,.35);border:2px solid #d8b4fe">
-    <div class="d-flex justify-content-between align-items-center mb-3">
-      <div><h5 style="margin:0;font-weight:900;color:#5b21b6">🧠 艾宾浩斯遗忘曲线智能复习</h5><div class="small text-muted">按 第1天 → 第2天 → 第4天 → 第7天 科学强化，永不遗忘！</div></div>
+  m.innerHTML = `<div style="background:#fff;border-radius:26px;max-width:560px;width:100%;max-height:85vh;overflow-y:auto;padding:22px;box-shadow:0 26px 60px rgba(0,0,0,.35);border:2px solid #d8b4fe">
+    <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+      <div><h5 style="margin:0;font-weight:900;color:#5b21b6">🧠 艾宾浩斯错词本 · 多次错词重复特训</h5><div class="small text-muted">自动记录每个词的错误次数并按频次置顶，支持一键生成专属重复闯关课（已同步至智能学习中心）！</div></div>
       <button type="button" class="btn btn-sm btn-light rounded-pill" onclick="document.getElementById('duoEbbModal').remove()">关闭</button>
     </div>
+    ${rawM.length ? `<button type="button" onclick="duoStartMistakeRepeatLesson()" style="width:100%;margin-bottom:12px;border:0;border-radius:14px;padding:10px;background:linear-gradient(135deg,#ef4444,#f59e0b);color:#fff;font-size:13.5px;font-weight:900;cursor:pointer">🔁 立即开启「高频错词专项重学闯关」(${rawM.length} 词待攻克) →</button>` : ''}
     <div style="display:flex;flex-direction:column;gap:8px">
-      ${pool.map((w, i) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-radius:14px;background:#faf5ff;border:1.5px solid #e9d5ff">
-        <div><strong style="font-size:15px;color:#4c1d95">${w.en}</strong> <span class="badge bg-light text-dark ms-1">第 ${stages[Math.min(3, w.stage || 0)]} 天周期</span><div class="small text-muted">${w.zh || ''}</div></div>
+      ${pool.map((w, i) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-radius:14px;background:${(w.errCount || 1) >= 2 ? '#fef2f2' : '#faf5ff'};border:1.5px solid ${(w.errCount || 1) >= 2 ? '#fca5a5' : '#e9d5ff'}">
+        <div><strong style="font-size:15px;color:#4c1d95">${w.en}</strong> ${(w.errCount || 1) >= 2 ? `<span class="badge bg-danger rounded-pill ms-1">🔥 错 ${w.errCount} 次</span>` : `<span class="badge bg-warning text-dark rounded-pill ms-1">错 ${w.errCount || 1} 次</span>`} <span class="badge bg-light text-dark ms-1">第 ${stages[Math.min(3, w.stage || 0)]} 天周期</span><div class="small text-muted">${w.zh || ''}</div></div>
         <div class="d-flex gap-1">
-          <button type="button" onclick="duoSpeak('${String(w.en).replace(/'/g,"\\'")}',0.86)" class="btn btn-sm btn-outline-primary rounded-pill px-2">🔊 听读</button>
-          <button type="button" onclick="duoMasterEbb(${i})" class="btn btn-sm btn-success rounded-pill px-2 fw-bold">✓ 记牢+10XP</button>
+          <button type="button" onclick="duoSpeak('${String(w.en).replace(/'/g,"\\'")}',0.82)" class="btn btn-sm btn-outline-primary rounded-pill px-2">🔊</button>
+          <button type="button" onclick="duoJumpPhonicsBlend('${String(w.en).replace(/'/g,"\\'")}','${String(w.zh||'').replace(/'/g,"\\'")}','🔴');document.getElementById('duoEbbModal')?.remove()" class="btn btn-sm btn-outline-info rounded-pill px-2">🗣️</button>
+          <button type="button" onclick="duoMasterEbb(${i})" class="btn btn-sm btn-success rounded-pill px-2 fw-bold">✓ 记牢</button>
         </div>
       </div>`).join('')}
     </div>
@@ -2143,6 +2219,7 @@ function duoCheckOrNext() {
     duoState.hearts = Math.max(1, duoState.hearts - 1);
     document.getElementById('duoLHearts').textContent = duoState.hearts;
     curQueue.push(JSON.parse(JSON.stringify(q))); // 多邻国经典错题回炉机制
+    duoRecordMistake(q.target || q.audio || (Array.isArray(q.ans) ? q.ans[0] : rightAns), q.zh || '课堂错词', Array.isArray(q.ans) ? q.ans.join(' ') : '');
     duoSfx('bad');
     foot.className = 'duo-l-foot bad';
     chk.className = 'duo-btn-3d duo-btn-red';
@@ -2165,19 +2242,22 @@ function duoShowWin() {
   duoState.xp += earnedXp; duoState.todayXp += earnedXp; duoState.gems += 10; duoState.todayLessons++;
   if (curLesson && !duoState.done.includes(curLesson.id)) duoState.done.push(curLesson.id);
   duoSave();
+  duoSyncToLockquiz('lesson_done', acc);
   const newCard = duoDrawWordCard(false);
   if (window.ZXCreative) ZXCreative.reward('duolingo', 6, `🦉 完成多邻国英语闯关《${curLesson ? curLesson.name : ''}》！+${earnedXp} XP`);
+  const mCnt = (duoState.mistakes || []).length;
 
   document.getElementById('duoLessonBody').innerHTML = `<div class="duo-win-box">
     <div style="font-size:84px;animation:duoBounce 1.2s infinite">${duoState.outfit || '🦉'}</div>
     <h1 style="font-weight:900;color:#ffc800;margin:8px 0">课程通关啦！Lesson Complete!</h1>
-    <p style="color:#777;font-weight:800">你坚持完成了本节英语听说读写闯关，AI 萌宠经验与智学积分已自动同步！</p>
+    <p style="color:#777;font-weight:800">本节成绩与错词记录已自动同步至「🎯 智能学习中心」与 AI 萌宠！</p>
     ${newCard ? `<div style="display:inline-block;margin:8px auto 4px;padding:10px 22px;border-radius:18px;background:linear-gradient(135deg,#fffbeb,#fef3c7);border:2px solid #f59e0b;font-weight:900;color:#92400e">🎴 惊喜掉落英语魔法闪卡：${newCard.em} ${newCard.en} (${newCard.zh})！</div>` : ''}
     <div class="duo-stat-cards">
       <div class="duo-stat-pill" style="background:#ffc800"><div style="font-size:12px">总经验 XP</div><div style="font-size:26px">+${earnedXp}</div></div>
       <div class="duo-stat-pill" style="background:#58cc02"><div style="font-size:12px">正确率</div><div style="font-size:26px">${acc}%</div></div>
       <div class="duo-stat-pill" style="background:#1cb0f6"><div style="font-size:12px">蓝宝石</div><div style="font-size:26px">+10 💎</div></div>
     </div>
+    ${mCnt ? `<div class="mt-3"><button type="button" class="duo-btn-3d" style="background:linear-gradient(135deg,#ef4444,#f59e0b);color:#fff;box-shadow:0 4px 0 #b91c1c;padding:10px 24px;font-size:14px" onclick="duoStartMistakeRepeatLesson()">🔁 立即重复巩固易错单词 (${mCnt} 词)</button></div>` : ''}
   </div>`;
 }
 

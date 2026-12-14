@@ -47,6 +47,46 @@
 </div>
 {% endif %}
 
+<div class="card border-0 shadow-sm mb-3 rounded-4" style="background:linear-gradient(135deg,#f0fdf4,#eff6ff 55%,#fdf2f8);border:1.5px solid #bbf7d0!important">
+  <div class="card-body py-3 px-4">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+      <div>
+        <div class="fw-bold" style="font-size:15.5px;color:#166534">🦉 知序多邻国英语 & 8 大创意馆 · 与智能学习中心实时打通</div>
+        <div class="small text-secondary">多邻国闯关自动记入智学积分与今日打卡，多次答错的单词自动汇总到这里，支持一键重复巩固！</div>
+      </div>
+      <div class="d-flex gap-1 flex-wrap">
+        <a href="/zhixu/duolingo" class="btn btn-sm btn-success rounded-pill px-3 fw-bold">🦉 多邻国闯关</a>
+        <a href="/zhixu/quiet-book" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-bold">📚 安静书</a>
+        <a href="/zhixu/perler-beads" class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-bold">🧩 3D拼豆</a>
+        <a href="/zhixu/science-lab" class="btn btn-sm btn-outline-info rounded-pill px-3 fw-bold">🧪 科学实验</a>
+      </div>
+    </div>
+    <div id="lqDuoBridgeBox" class="d-flex flex-wrap align-items-center gap-2 small">
+      <span class="badge bg-white text-dark border rounded-pill px-3 py-2">⏳ 正在同步多邻国英语与错词数据…</span>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  fetch('/api/zhixu/duolingo/lockquiz-summary').then(function(r){ return r.json(); }).then(function(d){
+    var box = document.getElementById('lqDuoBridgeBox');
+    if (!box || !d || !d.ok) return;
+    var s = d.summary || {};
+    var ms = (s.mistakes || []).slice(0, 6);
+    var mHtml = ms.length
+      ? '<span class="fw-bold text-danger ms-1">🔥 高频错词：</span>' + ms.map(function(m){
+          return '<a href="/zhixu/duolingo" class="badge bg-danger-subtle text-danger text-decoration-none rounded-pill px-2 py-1">' + m.en + ' (错' + (m.errCount || 1) + '次)</a>';
+        }).join(' ')
+      : '<span class="badge bg-success-subtle text-success rounded-pill px-3 py-2">✅ 暂无反复错词，继续保持！</span>';
+    box.innerHTML =
+      '<span class="badge bg-warning-subtle text-warning-emphasis rounded-pill px-3 py-2">🔥 连胜 ' + (s.streak || 1) + ' 天</span>' +
+      '<span class="badge bg-primary-subtle text-primary rounded-pill px-3 py-2">⚡ 今日 ' + (s.today_xp || 0) + ' XP · 累计 ' + (s.xp || 0) + ' XP</span>' +
+      '<span class="badge bg-info-subtle text-info-emphasis rounded-pill px-3 py-2">🎙️ 口语跟读 ' + (s.oral_cnt || 0) + ' 句</span>' +
+      mHtml;
+  }).catch(function(){});
+})();
+</script>
+
 <div class="lq-sec"><span class="lq-sec-t">孩子</span>{% if kids %}<span class="lq-chip">{{ kids|length }}</span>{% endif %}</div>
 {% if kids %}
 <div class="row g-3 mb-4">
