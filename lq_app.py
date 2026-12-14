@@ -14670,19 +14670,10 @@ def _pet_api_err(msg, code=400):
     return jsonify(ok=False, error=msg), code
 
 
-# 家庭端宠物养成、商城、成长墙与报告路由已模块化至 routes/family_pet_routes.py
-from routes.family_pet_routes import register_family_pet_routes as _register_family_pet_routes
-_register_family_pet_routes(app, globals())
 
 
-# 班级宠物养成与互动投票路由已模块化至 routes/class_pets_routes.py
-from routes.class_pets_routes import register_class_pets_routes as _register_class_pets_routes
-_register_class_pets_routes(app, globals())
 
 
-# 8 大创意模块与多邻国同步/积分惩罚路由已模块化至 routes/creative_routes.py
-from routes.creative_routes import register_creative_routes as _register_creative_routes
-_register_creative_routes(app, globals())
 
 
 @app.route('/zhixu/ai-apps')
@@ -15963,12 +15954,23 @@ def _lq_load_cfg(dev):
         return {}
 
 
-# 电脑端远程管控、设备配对、人脸核验与锁屏打卡接口已模块化至 routes/lockquiz_device_routes.py
-from routes.lockquiz_device_routes import register_lockquiz_device_routes as _register_lockquiz_device_routes
-_register_lockquiz_device_routes(app, globals())
 
 
-# /desktop/bound、知序小豆 AI 语音助手、截屏工坊与客户端下载路由已模块化至 routes/desktop_assistant_routes.py
-from routes.desktop_assistant_routes import register_desktop_assistant_routes as _register_desktop_assistant_routes
-_register_desktop_assistant_routes(app, globals())
+
+
+# ═══════ 模块化路由统一加载（在全部模型与底层辅助函数定义完成后执行，彻底杜绝前向引用与 KeyError） ═══════
+def _load_route_module(rel_path: str):
+    _fp = os.path.join(_HERE, rel_path)
+    with open(_fp, 'r', encoding='utf-8') as _f:
+        _src = _f.read()
+    exec(compile(_src, _fp, 'exec'), globals())
+
+for _rmod in (
+    'routes/family_pet_routes.py',
+    'routes/class_pets_routes.py',
+    'routes/creative_routes.py',
+    'routes/lockquiz_device_routes.py',
+    'routes/desktop_assistant_routes.py',
+):
+    _load_route_module(_rmod)
 
