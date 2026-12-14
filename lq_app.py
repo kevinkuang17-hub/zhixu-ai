@@ -4815,7 +4815,6 @@ def lq_device(did):
             flash('已改名', 'success')
         elif act == 'repair':
             dev.prev_key_hash = dev.key_hash or dev.prev_key_hash   # 电脑用新配对码配好、用上新密钥后旧的才作废（配好之前电脑照常在线）
-            dev.key_hash = None
             dev.pair_code, dev.pair_expires = LQR.new_pair_code(), get_local_now() + timedelta(minutes=30)
             db.session.commit()
             audit('update', 'lockquiz', target='device:%s' % dev.id, detail='重新配对（旧密钥作废）')

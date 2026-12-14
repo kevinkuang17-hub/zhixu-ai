@@ -498,10 +498,18 @@ function dispatchDesktopToolAction(act, params) {
     const devName = String((params && params.get('name')) || '').trim();
     if (devKey) {
       const c = readConfig();
-      saveConfig({ ...c, lockQuiz: { ...(c.lockQuiz || {}), deviceId: devId || (c.lockQuiz && c.lockQuiz.deviceId) || 0, deviceKey: devKey, deviceName: devName || (c.lockQuiz && c.lockQuiz.deviceName) || '' } });
+      const finalName = devName || (c.lockQuiz && c.lockQuiz.deviceName) || ('设备#' + devId);
+      saveConfig({ ...c, lockQuiz: { ...(c.lockQuiz || {}), deviceId: devId || (c.lockQuiz && c.lockQuiz.deviceId) || 0, deviceKey: devKey, deviceName: finalName } });
       startRemoteControlPoller();
       if (win && !win.isDestroyed()) {
+        win.setTitle(`${PRODUCT_NAME} · V${PRODUCT_VERSION} · 🟢 已配对 · ${finalName}`);
         win.webContents.executeJavaScript('window.__zxPcBound=true;').catch(() => {});
+        const baseUrl = validBaseUrl(c.serverUrl) ? c.serverUrl.replace(/\/$/, '') : DEFAULT_URL;
+        setTimeout(() => {
+          if (win && !win.isDestroyed()) {
+            win.loadURL(baseUrl + '/desktop/bound?device_token=' + encodeURIComponent(devKey)).catch(() => {});
+          }
+        }, 450);
       }
     }
   }
