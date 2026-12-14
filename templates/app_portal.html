@@ -3,17 +3,20 @@
 {% block page_title %}应用门户{% endblock %}
 {% block content %}
 <style>
-.ap-wrap{max-width:1380px;margin:0 auto;padding:28px 24px 44px}
-.ap-hero{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;padding:24px 28px;border:1px solid var(--border);border-radius:22px;background:linear-gradient(120deg,#fffdf8,#fff7ed 55%,#ecfdf5);box-shadow:0 4px 18px rgba(120,100,70,.04)}
-.ap-eyebrow{font-size:11px;letter-spacing:.14em;font-weight:800;color:var(--primary);text-transform:uppercase}
-.ap-hero h2{font-size:24px;font-weight:800;margin:6px 0;color:var(--ink)}
-.ap-hero p{color:var(--ink-soft);margin:0;font-size:13.5px}
-.ap-mark{width:54px;height:54px;border-radius:16px;background:linear-gradient(135deg,#10b981,#0f9d7a);color:white;display:grid;place-items:center;font-size:24px;box-shadow:0 6px 16px rgba(15,157,122,.22)}
-.ap-recent{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:16px;padding:11px 14px;border:1px dashed var(--border);border-radius:14px;background:var(--surface)}
+html,body,.main-area,.content{overflow-x:clip!important}
+.ap-wrap{max-width:1380px;margin:0 auto;padding:12px 24px 44px}
+.ap-sticky-head{position:sticky;top:0;z-index:45;background:rgba(253,251,247,.95);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);padding:10px 4px 10px;margin:-4px -4px 14px;border-bottom:1px solid rgba(226,232,240,.75);border-radius:0 0 20px 20px}
+.ap-hero{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:14px 22px;border:1px solid var(--border);border-radius:18px;background:linear-gradient(120deg,#fffdf8,#fff7ed 55%,#ecfdf5);box-shadow:0 4px 14px rgba(120,100,70,.04)}
+.ap-eyebrow{font-size:10.5px;letter-spacing:.14em;font-weight:800;color:var(--primary);text-transform:uppercase}
+.ap-hero h2{font-size:20px;font-weight:800;margin:3px 0;color:var(--ink)}
+.ap-hero p{color:var(--ink-soft);margin:0;font-size:12.5px}
+.ap-mark{width:44px;height:44px;border-radius:14px;background:linear-gradient(135deg,#10b981,#0f9d7a);color:white;display:grid;place-items:center;font-size:20px;box-shadow:0 6px 14px rgba(15,157,122,.22)}
+.ap-recent{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;padding:7px 12px;border:1px dashed var(--border);border-radius:12px;background:var(--surface)}
 .ap-recent-label{font-size:12px;font-weight:700;color:var(--ink-soft);display:inline-flex;align-items:center;gap:5px}
-.ap-recent-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;background:var(--primary-soft);color:var(--primary);font-size:12px;font-weight:700;text-decoration:none;transition:transform .14s,background .14s}
+.ap-recent-chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:var(--primary-soft);color:var(--primary);font-size:11.5px;font-weight:700;text-decoration:none;transition:transform .14s,background .14s}
 .ap-recent-chip:hover{transform:translateY(-1px);filter:brightness(.97);color:var(--primary)}
-.ap-section{display:flex;justify-content:space-between;align-items:end;flex-wrap:wrap;margin:24px 0 14px;gap:12px}
+.ap-section{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;margin:10px 0 8px;gap:10px}
+@media(max-width:768px){.ap-sticky-head{position:static;padding:0;margin:0 0 12px;border-bottom:0;background:transparent}}
 .ap-section h3{font-size:17px;font-weight:800;margin:0;color:var(--ink)}
 .ap-section p{font-size:12px;color:var(--ink-soft);margin:4px 0 0}
 .ap-tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
@@ -76,6 +79,7 @@ if(localStorage.getItem('ap_notice_closed_{{ home_announcement.sig }}')==='1'){
 }
 </script>
 {% endif %}
+<div class="ap-sticky-head">
 <section class="ap-hero">
   <div>
     <div class="ap-eyebrow">ZHIXU AI · APPLICATION CENTER</div>
@@ -99,6 +103,22 @@ if(localStorage.getItem('ap_notice_closed_{{ home_announcement.sig }}')==='1'){
     {% if current_user.role == 'admin' %}<a class="small fw-bold text-decoration-none" href="{{ url_for('admin_system_center') }}">系统管理中心 <i class="bi bi-arrow-up-right"></i></a>{% endif %}
   </div>
 </div>
+<div id="zxPortalGrowthHub" style="width:100%;margin:0 auto;background:linear-gradient(135deg,#fffdf8,#fdf2f8 52%,#eff6ff);border:1.5px solid #f3e4ec;border-radius:18px;padding:10px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;box-shadow:0 6px 18px rgba(236,72,153,.06)">
+  <div style="display:flex;align-items:center;gap:10px">
+    <div style="width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,#f59e0b,#ec4899);color:#fff;font-size:19px;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(236,72,153,.24)">🌟</div>
+    <div>
+      <div style="font-size:14.5px;font-weight:900;color:#1e293b">今日成长与创意乐园概览</div>
+      <div style="font-size:11.5px;color:#64748b">全终端自适应（iPhone/安卓/平板/折叠屏/PC）· 8 大儿童创意模块数据实时同步</div>
+    </div>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+    <span class="badge bg-warning-subtle text-dark border border-warning rounded-pill px-3 py-2" id="hubStars">⭐ 成就星星：0</span>
+    <span class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill px-3 py-2" id="hubAlbum">📖 已点亮图鉴：0</span>
+    <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-2" id="hubCoins">🪙 梦想小镇金币：30</span>
+    <a href="{{ url_for('zhixu_quiet_book') }}" class="btn btn-sm rounded-pill px-3 fw-bold text-white" style="background:linear-gradient(135deg,#ec4899,#8b5cf6)">📚 立即玩 3D 安静书 →</a>
+  </div>
+</div>
+</div>
 <section class="ap-grid" id="apGrid">
 <article class="ap-card" data-app-id="teacher" data-app-title="教师工作台" data-keywords="教师工作台 班级教学 AI 备课 智能出题 个人题库 作业管理 教学数据分析 学校班级作业发布">
   <div class="ap-card-top"><div class="ap-icon"><i class="bi bi-mortarboard-fill"></i></div><div class="ap-card-right"><span class="ap-state">已开放</span><button type="button" class="ap-pin" data-pin="teacher" title="置顶常用应用" aria-label="置顶教师工作台"><i class="bi bi-star"></i></button></div></div>
@@ -118,21 +138,6 @@ if(localStorage.getItem('ap_notice_closed_{{ home_announcement.sig }}')==='1'){
   <p>像豆包一样支持文字对话与实时语音通话，提供启发式作业辅导、英语口语陪练与暖心聊天陪伴。</p>
   <div class="ap-card-foot"><span>语音对话学习伙伴</span><a class="ap-enter stretched-link" href="{{ url_for('zhixu_ai_assistant') }}">立即对话 <span class="ap-arrow">→</span></a></div>
 </article>
-<div id="zxPortalGrowthHub" style="grid-column:1/-1;width:100%;margin:0 auto 4px;background:linear-gradient(135deg,#fffdf8,#fdf2f8 52%,#eff6ff);border:1.5px solid #f3e4ec;border-radius:22px;padding:14px 20px;display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;box-shadow:0 10px 26px rgba(236,72,153,.07)">
-  <div style="display:flex;align-items:center;gap:12px">
-    <div style="width:44px;height:44px;border-radius:15px;background:linear-gradient(135deg,#f59e0b,#ec4899);color:#fff;font-size:22px;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 14px rgba(236,72,153,.26)">🌟</div>
-    <div>
-      <div style="font-size:15.5px;font-weight:900;color:#1e293b">今日成长与创意乐园概览</div>
-      <div style="font-size:12px;color:#64748b">全终端自适应（iPhone/安卓/平板/折叠屏/PC）· 7 大儿童创意模块数据实时同步</div>
-    </div>
-  </div>
-  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-    <span class="badge bg-warning-subtle text-dark border border-warning rounded-pill px-3 py-2" id="hubStars">⭐ 成就星星：0</span>
-    <span class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill px-3 py-2" id="hubAlbum">📖 已点亮图鉴：0</span>
-    <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-2" id="hubCoins">🪙 梦想小镇金币：30</span>
-    <a href="{{ url_for('zhixu_quiet_book') }}" class="btn btn-sm rounded-pill px-3 fw-bold text-white" style="background:linear-gradient(135deg,#ec4899,#8b5cf6)">📚 立即玩 3D 安静书 →</a>
-  </div>
-</div>
 <script>
 (function(){
   try {
