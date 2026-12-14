@@ -6,15 +6,13 @@
 <title>{{ brand }} · 学习电脑空间</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;background:linear-gradient(145deg,#eff6ff 0%,#fdfbf7 52%,#ecfdf5 100%);font-family:"Microsoft YaHei","PingFang SC",sans-serif;color:#0f172a;padding-left:82px}
-/* Left-side futuristic floating Dock — strictly permission-filtered */
-.zx-dock{position:fixed;left:16px;top:50%;transform:translateY(-50%);z-index:30;display:flex;flex-direction:column;gap:8px;padding:10px 8px;border-radius:22px;background:rgba(255,255,255,.88);backdrop-filter:blur(16px);border:1px solid rgba(37,99,235,.18);box-shadow:0 16px 40px rgba(15,23,42,.10)}
-.zx-dock-item{position:relative;width:46px;height:46px;border-radius:14px;display:flex;align-items:center;justify-content:center;color:#1e293b;text-decoration:none!important;cursor:pointer;transition:all .18s ease}
-.zx-dock-item svg{width:21px;height:21px;stroke:currentColor;stroke-width:1.9;fill:none;stroke-linecap:round;stroke-linejoin:round}
-.zx-dock-item:hover{background:linear-gradient(135deg,#2563eb,#06b6d4);color:#fff;transform:translateX(3px);box-shadow:0 8px 18px rgba(37,99,235,.28)}
-.zx-dock-item::after{content:attr(data-tip);position:absolute;left:58px;white-space:nowrap;padding:6px 11px;border-radius:10px;background:#0f172a;color:#f8fafc;font-size:12px;font-weight:700;opacity:0;pointer-events:none;transform:translateX(-6px);transition:all .16s ease}
-.zx-dock-item:hover::after{opacity:1;transform:translateX(0)}
-.zx-dock-sep{height:1px;background:#e2e8f0;margin:2px 6px}
+body{margin:0;min-height:100vh;background:linear-gradient(145deg,#eff6ff 0%,#fdfbf7 52%,#ecfdf5 100%);font-family:"Microsoft YaHei","PingFang SC",sans-serif;color:#0f172a;padding-left:118px}
+/* Left-side futuristic floating Dock — strictly permission-filtered, with crisp labels */
+.zx-dock{position:fixed;left:12px;top:50%;transform:translateY(-50%);z-index:30;display:flex;flex-direction:column;gap:4px;padding:10px 8px;border-radius:20px;background:rgba(255,255,255,.94);backdrop-filter:blur(16px);border:1px solid rgba(37,99,235,.18);box-shadow:0 16px 40px rgba(15,23,42,.10);max-height:94vh;overflow-y:auto}
+.zx-dock-item{position:relative;min-width:86px;padding:7px 10px;border-radius:12px;display:flex;align-items:center;gap:7px;color:#1e293b;text-decoration:none!important;cursor:pointer;font-size:12px;font-weight:800;white-space:nowrap;transition:all .16s ease}
+.zx-dock-item svg{width:17px;height:17px;flex-shrink:0;stroke:currentColor;stroke-width:1.9;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.zx-dock-item:hover{background:linear-gradient(135deg,#2563eb,#06b6d4);color:#fff;transform:translateX(2px);box-shadow:0 6px 16px rgba(37,99,235,.25)}
+.zx-dock-sep{height:1px;background:#e2e8f0;margin:3px 4px}
 .wrap{max-width:1080px;margin:0 auto;padding:34px 24px 60px}
 .hero{background:#fff;border:1px solid #dbeafe;border-radius:24px;padding:22px 26px;margin-bottom:22px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;box-shadow:0 10px 28px rgba(37,99,235,.06)}
 .brand{display:flex;align-items:center;gap:12px}
@@ -36,48 +34,58 @@ body{margin:0;min-height:100vh;background:linear-gradient(145deg,#eff6ff 0%,#fdf
 <body>
 <aside class="zx-dock" aria-label="快捷功能栏">
   {% if rc.xiaodou_enabled %}
-  <a class="zx-dock-item" href="{{ url_for('zhixu_ai_assistant', mode='homework', device_token=device_token) }}" data-tip="知序小豆 · AI 语音助手">
-    <svg viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+  <a class="zx-dock-item" href="{{ url_for('zhixu_ai_assistant', mode='homework', device_token=device_token) }}" title="知序小豆 · AI 语音助手">
+    <svg viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg><span>知序小豆</span>
   </a>
   {% endif %}
   {% if rc.allow_learning %}
-  <a class="zx-dock-item" href="{{ url_for('lq_home', device_token=device_token) }}" data-tip="智能学习中心 & 电子书">
-    <svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+  <a class="zx-dock-item" href="{{ url_for('lq_home', device_token=device_token) }}" title="智能学习中心 & 电子书">
+    <svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg><span>学习中心</span>
+  </a>
+  {% endif %}
+  {% if rc.allow_duolingo %}
+  <a class="zx-dock-item" href="/zhixu/duolingo?device_token={{ device_token }}&pc_mode=1" title="知序多邻国英语闯关">
+    <span style="font-size:16px;line-height:1">🦉</span><span>多邻国</span>
+  </a>
+  {% endif %}
+  {% if rc.allow_science_lab %}
+  <a class="zx-dock-item" href="/zhixu/science-lab?device_token={{ device_token }}&pc_mode=1" title="3D 科学实验 · 电子百拼 & 冰壶">
+    <span style="font-size:16px;line-height:1">🧪</span><span>科学实验</span>
   </a>
   {% endif %}
   {% if rc.allow_pets %}
-  <a class="zx-dock-item" href="/zhixu/class-pets?device_token={{ device_token }}" data-tip="AI 萌宠成长乐园">
-    <svg viewBox="0 0 24 24"><path d="M12 21s-7-4.4-9-8.5C1.5 9.2 3.8 6 7 6c1.9 0 3.6 1 5 2.6C13.4 7 15.1 6 17 6c3.2 0 5.5 3.2 4 6.5-2 4.1-9 8.5-9 8.5z"/></svg>
+  <a class="zx-dock-item" href="/zhixu/class-pets?device_token={{ device_token }}" title="AI 萌宠成长乐园">
+    <svg viewBox="0 0 24 24"><path d="M12 21s-7-4.4-9-8.5C1.5 9.2 3.8 6 7 6c1.9 0 3.6 1 5 2.6C13.4 7 15.1 6 17 6c3.2 0 5.5 3.2 4 6.5-2 4.1-9 8.5-9 8.5z"/></svg><span>萌宠乐园</span>
   </a>
   {% endif %}
   {% if rc.allow_ai_apps %}
-  <a class="zx-dock-item" href="{{ url_for('zhixu_ai_apps_plaza', device_token=device_token) }}" data-tip="AI 应用广场">
-    <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+  <a class="zx-dock-item" href="{{ url_for('zhixu_ai_apps_plaza', device_token=device_token) }}" title="AI 应用广场">
+    <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg><span>应用广场</span>
   </a>
   {% endif %}
   {% if rc.allow_screen_tools %}
-  <a class="zx-dock-item" href="{{ url_for('zhixu_screen_tools', device_token=device_token) }}" data-tip="智能截屏与电子书工坊">
-    <svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+  <a class="zx-dock-item" href="{{ url_for('zhixu_screen_tools', device_token=device_token) }}" title="智能截屏与电子书工坊">
+    <svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span>截屏工坊</span>
   </a>
   {% endif %}
   <div class="zx-dock-sep"></div>
-  <a class="zx-dock-item" href="#__zx_cmd=lock" data-tip="进入学习锁屏">
-    <svg viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+  <a class="zx-dock-item" href="#__zx_cmd=lock" title="立即进入学习锁屏">
+    <svg viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>进入锁屏</span>
   </a>
-  <a class="zx-dock-item" href="#__zx_cmd=keyboard" data-tip="触屏软键盘">
-    <svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M8 16h8"/></svg>
+  <a class="zx-dock-item" href="#__zx_cmd=keyboard" title="触屏软键盘">
+    <svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M8 16h8"/></svg><span>软键盘</span>
   </a>
-  <a class="zx-dock-item" href="#__zx_cmd=vol-up" data-tip="调大音量">
-    <svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>
+  <a class="zx-dock-item" href="#__zx_cmd=vol-up" title="调大音量">
+    <svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg><span>音量+</span>
   </a>
-  <a class="zx-dock-item" href="#__zx_cmd=vol-down" data-tip="调小音量">
-    <svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 10a2.8 2.8 0 0 1 0 4"/></svg>
+  <a class="zx-dock-item" href="#__zx_cmd=vol-down" title="调小音量">
+    <svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 10a2.8 2.8 0 0 1 0 4"/></svg><span>音量-</span>
   </a>
-  <a class="zx-dock-item" href="#__zx_cmd=check-update" data-tip="检查更新">
-    <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-15.5 6.3L3 16"/><path d="M3 12a9 9 0 0 1 15.5-6.3L21 8"/></svg>
+  <a class="zx-dock-item" href="#__zx_cmd=check-update" title="检查最新版本">
+    <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-15.5 6.3L3 16"/><path d="M3 12a9 9 0 0 1 15.5-6.3L21 8"/></svg><span>检查更新</span>
   </a>
-  <a class="zx-dock-item" href="{{ url_for('login') }}" data-tip="切换家长/教师账号登录">
-    <svg viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+  <a class="zx-dock-item" href="{{ url_for('login', keep_bound='1') }}" title="临时切换家长/教师账号（不影响本机永久绑定）">
+    <svg viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg><span>家长登录</span>
   </a>
 </aside>
 

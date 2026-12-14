@@ -20,10 +20,10 @@ class DesktopPackagingTests(unittest.TestCase):
         build = package["build"]
         nsis = build["nsis"]
 
-        # electron-builder's assisted NSIS directory page appends APP_FILENAME
-        # immediately before installation when directory selection is enabled.
-        self.assertFalse(nsis["oneClick"])
-        self.assertTrue(nsis["allowToChangeInstallationDirectory"])
+        # Use oneClick single-directory overwrite so reinstalling or auto-updating
+        # always replaces the existing copy cleanly without creating duplicate installs.
+        self.assertTrue(nsis["oneClick"])
+        self.assertFalse(nsis["allowToChangeInstallationDirectory"])
         self.assertEqual(build["productName"], "知序 AI 电脑学习助手")
         self.assertFalse(nsis["perMachine"])
         self.assertTrue(nsis["createDesktopShortcut"])

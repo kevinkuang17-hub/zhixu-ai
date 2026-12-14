@@ -1305,7 +1305,7 @@ async function runDirectFallbackUpdate(reason) {
               ok: true, version: v, changelog: [],
               target: {
                 download_url: `${baseUrl}/downloads/windows`,
-                mirrors: [`https://ghfast.top/${ghRaw}`, `https://gh-proxy.com/${ghRaw}`, `https://ghproxy.net/${ghRaw}`, `${baseUrl}/downloads/windows`]
+                mirrors: [`${baseUrl}/downloads/windows`, `https://gh-proxy.com/${ghRaw}`, `https://ghproxy.net/${ghRaw}`, ghRaw]
               }
             };
           }

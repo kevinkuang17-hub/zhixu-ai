@@ -107,6 +107,25 @@ body.is-electron .zx-app-only{display:inline}
       </div>
       <div id="btnWrap"><button type="submit" class="login-submit" id="lgBtn" disabled>登录知序 AI</button></div>
     </form>
+    <div id="zxBoundReturnBar" style="display:none;margin-top:12px;padding:10px 12px;border-radius:14px;background:#ecfdf5;border:1.5px solid #6ee7b7;text-align:center">
+      <div style="font-size:12px;font-weight:800;color:#065f46;margin-bottom:6px">🟢 本机已永久保持学习设备绑定状态（切换账号不会解绑）</div>
+      <a id="zxBoundReturnLink" href="/desktop/bound" style="display:inline-block;padding:6px 16px;border-radius:999px;background:#059669;color:#fff;font-size:12.5px;font-weight:800;text-decoration:none">↩ 一键返回孩子专属学习空间</a>
+    </div>
+    <script>
+    (function(){
+      try{
+        var tok = localStorage.getItem('zhixu_dev_token') || (document.cookie.match(/(?:^|;\s*)zhixu_dev_token=([^;]+)/)||[])[1] || '';
+        if(tok){
+          var bar = document.getElementById('zxBoundReturnBar');
+          var lnk = document.getElementById('zxBoundReturnLink');
+          if(bar && lnk){
+            lnk.href = '/desktop/bound?device_token=' + encodeURIComponent(decodeURIComponent(tok));
+            bar.style.display = 'block';
+          }
+        }
+      }catch(_){}
+    })();
+    </script>
     <div style="margin-top:14px;text-align:center">
       <a href="javascript:void(0)" id="togglePairEntry" onclick="var p=document.getElementById('loginPairPanel');if(p){p.style.display=p.style.display==='none'?'block':'none';}" style="font-size:12px;font-weight:700;color:#64748b;text-decoration:none">🔗 使用 8 位配对码免密绑定学习设备 ›</a>
       <div id="loginPairPanel" style="display:none;margin-top:10px;padding:12px 14px;border-radius:14px;background:#f8fafc;border:1px solid #e2e8f0;text-align:left">
