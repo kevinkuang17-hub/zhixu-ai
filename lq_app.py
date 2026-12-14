@@ -4666,7 +4666,14 @@ def lq_device_wol(did):
 def lq_device(did):
     _lq_guard('view')
     _lq_load_books()                               # 后台导入的课本也能选（校验成员设置也要认它们）
-    dev = _lq_owned(LqDevice, did)
+    dev = db.session.get(LqDevice, did)
+    if not dev or not dev.is_active:
+        abort(404)
+    _is_adm = getattr(current_user, 'role', '') == 'admin'
+    _cur_u = (getattr(current_user, 'username', '') or '').strip().lower()
+    _sv_u = [str(x).strip().lower() for x in (_lq_cfg(dev).get('shared_viewers') or []) if str(x).strip()]
+    if not (_is_adm or dev.owner_id == current_user.id or (_cur_u and _cur_u in _sv_u)):
+        abort(404)
     cfg = _lq_cfg(dev)
     if request.method == 'POST':
         _lq_guard('edit')
@@ -4676,6 +4683,14 @@ def lq_device(did):
             q = request.form.get('q')
             if q not in ('lock', 'face_skip', 'face_unskip'):
                 cfg['hard_lock_at'] = 0                 # ★ 2026-11-08 除了「立即锁定」（和测试用的免人脸开关），别的操作都解除家长锁定
+            _rc_sync = _get_device_remote_control(dev)
+            if q == 'lock':
+                _rc_sync['computer_enabled'] = False
+            elif q in ('pause', 'unpause', 'override', 'open_now', 'force'):
+                _rc_sync['computer_enabled'] = True
+                if q in ('pause', 'override', 'open_now'):
+                    _rc_sync['unlock_now_seq'] = int(_rc_sync.get('unlock_now_seq') or 0) + 1
+            _save_device_remote_control(dev, _rc_sync)
             if q == 'pause':
                 cfg['pause_date'] = get_local_now().strftime('%Y-%m-%d')
                 _msg = '今天暂停答题（不锁屏）'

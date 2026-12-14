@@ -2265,9 +2265,18 @@ function startRemoteControlPoller() {
         applyEyeCareOverlayToWindow(win, eyeCareEnabled);
       }
       if (typeof data.allow_pets === 'boolean') remotePolicy.allow_pets = data.allow_pets;
+      if (typeof data.allow_duolingo === 'boolean') remotePolicy.allow_duolingo = data.allow_duolingo;
+      if (typeof data.allow_science_lab === 'boolean') remotePolicy.allow_science_lab = data.allow_science_lab;
+      if (typeof data.allow_quiet_book === 'boolean') remotePolicy.allow_quiet_book = data.allow_quiet_book;
+      if (typeof data.allow_perler_beads === 'boolean') remotePolicy.allow_perler_beads = data.allow_perler_beads;
+      if (typeof data.allow_beatbox === 'boolean') remotePolicy.allow_beatbox = data.allow_beatbox;
+      if (typeof data.allow_guka_squishy === 'boolean') remotePolicy.allow_guka_squishy = data.allow_guka_squishy;
+      if (typeof data.allow_story_book === 'boolean') remotePolicy.allow_story_book = data.allow_story_book;
+      if (typeof data.allow_dream_town === 'boolean') remotePolicy.allow_dream_town = data.allow_dream_town;
       if (typeof data.allow_ai_apps === 'boolean') remotePolicy.allow_ai_apps = data.allow_ai_apps;
       if (typeof data.allow_wechat_checkin === 'boolean') remotePolicy.allow_wechat_checkin = data.allow_wechat_checkin;
       if (typeof data.allow_online_class === 'boolean') remotePolicy.allow_online_class = data.allow_online_class;
+      if (typeof data.allow_screen_tools === 'boolean') remotePolicy.allow_screen_tools = data.allow_screen_tools;
       if (typeof data.eye_rest_202020_enabled === 'boolean') remotePolicy.eye_rest_202020_enabled = data.eye_rest_202020_enabled;
       if (typeof data.bedtime_lock_enabled === 'boolean') remotePolicy.bedtime_lock_enabled = data.bedtime_lock_enabled;
       if (data.bedtime_start) remotePolicy.bedtime_start = String(data.bedtime_start);
@@ -2291,6 +2300,8 @@ function startRemoteControlPoller() {
       const uSeq = Number(data.unlock_now_seq || 0);
       const fAt = Number(data.force_lock_at || 0);
       const oAt = Number(data.open_now_at || 0);
+      const overrideUntilSec = Number(data.remote_override_until || 0);
+      const pauseActive = Boolean(data.pause_active);
       const faceSkip = Boolean(data.face_skip_active);
       // 1. 家长「立即锁定」或「停用整台电脑」：最高优先级，隐藏任务栏 + 全屏硬锁（答题也解不开）
       if (data.hard_lock_active === true || data.computer_enabled === false) {
@@ -2301,26 +2312,40 @@ function startRemoteControlPoller() {
         remoteLockWin.destroy();
         remoteLockWin = null;
       }
-      // 2. 家长「立即开放」/「恢复正常」：立刻关闭锁屏、恢复任务栏、记录今日开放凭证且保持后台常驻不关闭 APP
-      const saveParentOpenUntilTonight = () => {
+      // 2. 家长「立即开放」/「临时开放 N 分钟」/「今天暂停」：精准同步时长与状态
+      const applyParentOpen = () => {
+        const nowMs = Date.now();
+        const endToday = new Date();
+        endToday.setHours(23, 59, 59, 999);
+        const overrideMs = overrideUntilSec > 0 ? overrideUntilSec * 1000 : 0;
+        if (overrideMs > nowMs + 15000 && (endToday.getTime() - overrideMs) > 5 * 60 * 1000) {
+          // 家长下发了「临时开放 N 分钟」：启动精确倒计时悬浮条，到期自动锁回！
+          const remMin = Math.max(1, Math.ceil((overrideMs - nowMs) / 60000));
+          startTimedUnlock(remMin, '家长远程临时开放电脑');
+          return;
+        }
+        unlockExpiresAt = endToday.getTime();
+        saveUnlockSession(unlockExpiresAt);
+        closeLockScreenSafely();
+      };
+      if (pauseActive) {
         const endToday = new Date();
         endToday.setHours(23, 59, 59, 999);
         unlockExpiresAt = endToday.getTime();
         saveUnlockSession(unlockExpiresAt);
-      };
+        if (lockWin && !lockWin.isDestroyed()) closeLockScreenSafely();
+      }
       if (lastOpenNowAt < 0) {
         lastOpenNowAt = oAt;
-        if (oAt > 0 && oAt >= fAt && oAt >= Number(data.hard_lock_at || 0)) saveParentOpenUntilTonight();
+        if (oAt > 0 && oAt >= fAt && oAt >= Number(data.hard_lock_at || 0)) applyParentOpen();
       } else if (oAt > lastOpenNowAt) {
         lastOpenNowAt = oAt;
-        saveParentOpenUntilTonight();
-        closeLockScreenSafely();
+        applyParentOpen();
       }
       if (lastUnlockNowSeq < 0) lastUnlockNowSeq = uSeq;
       else if (uSeq > lastUnlockNowSeq) {
         lastUnlockNowSeq = uSeq;
-        saveParentOpenUntilTonight();
-        closeLockScreenSafely();
+        applyParentOpen();
       }
       // 3. 家长「现在来一轮题」或「一键远程锁屏学习」：隐藏任务栏 + 全屏摄像头人脸识别 + 答题打卡锁屏
       const nowSec = Date.now() / 1000;

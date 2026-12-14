@@ -17,7 +17,9 @@ def lq_api_remote_control():
     hard_lock_at = float(dev_cfg.get('hard_lock_at') or 0)
     force_lock_at = float(dev_cfg.get('force_lock_at') or 0)
     open_now_at = float(dev_cfg.get('open_now_at') or 0)
+    remote_override_until = float(dev_cfg.get('remote_override_until') or 0)
     face_skip_until = float(dev_cfg.get('face_skip_until') or 0)
+    pause_active = str(dev_cfg.get('pause_date') or '').strip() == get_local_now().strftime('%Y-%m-%d')
     hard_lock_active = hard_lock_at > 0 and hard_lock_at >= open_now_at
     return jsonify({
         'ok': True,
@@ -28,7 +30,9 @@ def lq_api_remote_control():
         'hard_lock_at': hard_lock_at,
         'force_lock_at': force_lock_at,
         'open_now_at': open_now_at,
-        'face_skip_active': bool(time.time() < face_skip_until),
+        'remote_override_until': remote_override_until,
+        'pause_active': pause_active,
+        'face_skip_active': bool(time.time() < face_skip_until) or bool(dev_cfg.get('admin_face_bypass')),
         'xiaodou_enabled': rc['xiaodou_enabled'],
         'xiaodou_homework_only': rc['xiaodou_homework_only'],
         'allow_learning': rc['allow_learning'],
@@ -1602,16 +1606,30 @@ def lq_remote_control():
             return redirect(url_for('lq_remote_control'))
 
         rc = _get_device_remote_control(dev)
+        dcfg_sync = _lq_load_cfg(dev)
         if quick == 'lock_pc':
             rc['computer_enabled'] = False
+            dcfg_sync['hard_lock_at'] = time.time()
+            dcfg_sync['remote_override_until'] = 0
+            dev.config_json = json.dumps(dcfg_sync, ensure_ascii=False)
             status_txt = '已远程停用/锁死整台电脑使用（约 5 秒内生效）'
         elif quick == 'unlock_pc':
             rc['computer_enabled'] = True
             rc['unlock_now_seq'] = int(rc.get('unlock_now_seq') or 0) + 1
+            dcfg_sync['hard_lock_at'] = 0
+            dcfg_sync['force_lock_at'] = 0
+            dcfg_sync['open_now_at'] = time.time()
+            dcfg_sync['remote_override_until'] = 0
+            dev.config_json = json.dumps(dcfg_sync, ensure_ascii=False)
             status_txt = '已远程解锁并恢复电脑使用（约 5 秒内生效）'
         elif quick == 'study_lock_now':
             rc['computer_enabled'] = True
             rc['study_lock_seq'] = int(rc.get('study_lock_seq') or 0) + 1
+            dcfg_sync['hard_lock_at'] = 0
+            dcfg_sync['force_lock_at'] = time.time()
+            dcfg_sync['remote_override_until'] = 0
+            dcfg_sync['pause_date'] = ''
+            dev.config_json = json.dumps(dcfg_sync, ensure_ascii=False)
             status_txt = '已下发【立即进入全屏学习打卡锁屏】指令（约 5 秒内生效）'
         else:
             rc['computer_enabled'] = request.form.get('computer_enabled') == '1'
