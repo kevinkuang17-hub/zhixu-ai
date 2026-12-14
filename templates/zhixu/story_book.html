@@ -40,6 +40,7 @@
       <div class="d-flex gap-2 flex-wrap">
         <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold" onclick="sbCyclePaper()">🎨 绘本纸色</button>
         <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-bold" id="sbEnToggle" onclick="sbToggleBilingual()">🌐 中英双语：关</button>
+        <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-3 fw-bold" onclick="sbShowStoryVocab()">🔤 本页英文词卡</button>
         <button type="button" class="btn btn-sm btn-outline-info rounded-pill px-3 fw-bold" id="sbSpeedBtn" onclick="sbToggleSpeed()">🐇 语速：正常</button>
         <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 fw-bold" onclick="sbSpeakPage()">🔊 朗读本页</button>
         <button type="button" class="btn btn-sm btn-success rounded-pill px-3 fw-bold" onclick="sbAutoPlayBedtime()">🎧 睡前故事机连播</button>
@@ -243,6 +244,29 @@ function sbPrintBook() {
     + `<div style="border:6px double #d97706;border-radius:20px;padding:28px;text-align:center;page-break-inside:avoid;margin-top:20px"><div style="font-size:48px">🏆</div><h2 style="color:#92400e">小小魔法作家荣誉证书</h2><p style="font-size:16px">特此授予 <strong>${sbHero}</strong>，成功独立创作并完成互动冒险绘本${sbTree.title}！</p></div>`;
   w.document.write(`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>${sbTree.title}</title></head><body style="font-family:sans-serif;max-width:760px;margin:0 auto;padding:24px"><h1 style="text-align:center">${sbTree.title}</h1><p style="text-align:center;color:#64748b">专属小作者：${sbHero} · 知序 AI 魔法绘本馆</p>${pages}<div style="text-align:center"><button onclick="window.print()" style="padding:10px 24px;border-radius:999px;background:#8b5cf6;color:#fff;border:0;font-weight:900">🖨 立即打印专属绘本</button></div></body></html>`);
   w.document.close();
+}
+function sbShowStoryVocab() {
+  const cards = [
+    { en: 'Adventure', zh: '奇幻冒险', em: '🗺️' },
+    { en: 'Brave', zh: '勇敢无畏', em: '🦁' },
+    { en: 'Magic', zh: '神奇魔法', em: '🪄' },
+    { en: 'Friend', zh: '忠实伙伴', em: '🤝' },
+    { en: 'Treasure', zh: '闪耀宝藏', em: '💎' },
+    { en: 'Dream', zh: '璀璨梦想', em: '🌟' }
+  ];
+  const old = document.getElementById('sbVocabModal'); if (old) old.remove();
+  const m = document.createElement('div');
+  m.id = 'sbVocabModal';
+  m.style.cssText = 'position:fixed;inset:0;z-index:2690;background:rgba(15,23,42,.65);backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;padding:16px';
+  m.onclick = (e) => { if (e.target === m) m.remove(); };
+  m.innerHTML = `<div style="background:#fff;border-radius:26px;max-width:480px;width:100%;padding:22px;box-shadow:0 24px 56px rgba(0,0,0,.32);border:2px solid #c4b5fd">
+    <div class="d-flex justify-content-between align-items-center mb-3"><h5 style="margin:0;font-weight:900;color:#5b21b6">🔤 绘本核心英语点读词卡</h5><button type="button" class="btn btn-sm btn-light rounded-pill" onclick="document.getElementById('sbVocabModal').remove()">关闭</button></div>
+    <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px">
+      ${cards.map(c => `<button type="button" onclick="(function(){if(window.speechSynthesis){const u=new SpeechSynthesisUtterance('${c.en}');u.lang='en-US';u.rate=0.88;window.speechSynthesis.speak(u);}if(window.ZXCreative)ZXCreative.sfx('pop');})()" style="border:1.5px solid #e9d5ff;background:#faf5ff;border-radius:16px;padding:12px;text-align:center;cursor:pointer"><div style="font-size:26px">${c.em}</div><div style="font-size:15px;font-weight:900;color:#4c1d95">${c.en}</div><div style="font-size:12px;color:#64748b">${c.zh} 🔊</div></button>`).join('')}
+    </div>
+  </div>`;
+  document.body.appendChild(m);
+  if (window.ZXCreative) ZXCreative.recordCheckinLog('AI 魔法绘本', '学习绘本英语点读词卡', 10);
 }
 function sbStampScene(em) {
   const el = document.getElementById('sbSceneEmojis');

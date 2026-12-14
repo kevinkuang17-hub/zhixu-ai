@@ -90,6 +90,16 @@
       <button type="button" class="bb-mini-btn" style="padding:6px 14px;background:rgba(56,189,248,.35)" onclick="bbLivePad('laser')">⚡ 赛博激光</button>
       <button type="button" class="bb-mini-btn" id="bbTapComboBtn" style="padding:6px 16px;background:linear-gradient(135deg,#f59e0b,#ec4899);color:#fff" onclick="bbBeatTapChallenge()">🥁 跟着节拍打节奏 (连击 0)</button>
       <button type="button" class="bb-mini-btn" style="padding:6px 14px;background:rgba(168,85,247,.38)" onclick="bbCycleStageLight()">🌈 换演唱会灯光</button>
+    </div>
+    <div class="d-flex justify-content-center gap-1 flex-wrap mt-2" aria-label="彩虹电子琴">
+      <button type="button" class="bb-mini-btn" style="background:#ef4444;color:#fff;padding:5px 11px" onclick="bbPlayPiano(261.6,'Do')">🎹 Do</button>
+      <button type="button" class="bb-mini-btn" style="background:#f97316;color:#fff;padding:5px 11px" onclick="bbPlayPiano(293.7,'Re')">Re</button>
+      <button type="button" class="bb-mini-btn" style="background:#eab308;color:#fff;padding:5px 11px" onclick="bbPlayPiano(329.6,'Mi')">Mi</button>
+      <button type="button" class="bb-mini-btn" style="background:#22c55e;color:#fff;padding:5px 11px" onclick="bbPlayPiano(349.2,'Fa')">Fa</button>
+      <button type="button" class="bb-mini-btn" style="background:#06b6d4;color:#fff;padding:5px 11px" onclick="bbPlayPiano(392.0,'Sol')">Sol</button>
+      <button type="button" class="bb-mini-btn" style="background:#3b82f6;color:#fff;padding:5px 11px" onclick="bbPlayPiano(440.0,'La')">La</button>
+      <button type="button" class="bb-mini-btn" style="background:#8b5cf6;color:#fff;padding:5px 11px" onclick="bbPlayPiano(493.9,'Si')">Si</button>
+      <button type="button" class="bb-mini-btn" style="background:#ec4899;color:#fff;padding:5px 11px" onclick="bbPlayPiano(523.3,'Do+')">Do⁺</button>
       <button type="button" class="bb-mini-btn" style="padding:6px 14px;background:rgba(250,204,21,.35)" onclick="bbLivePad('bell')">🔔 叮咚彩蛋</button>
       <button type="button" class="bb-mini-btn" style="padding:6px 14px;background:rgba(52,211,153,.35)" onclick="bbLivePad('cheer')">🎉 欢呼喝彩</button>
     </div>
@@ -407,6 +417,20 @@ function bbCycleStageLight() {
   const st = document.getElementById('bbStage');
   if (st) st.style.background = themes[_bbLightIdx].bg;
   if (window.ZXCreative) { ZXCreative.sfx('sparkle'); ZXCreative.toast('🌈 已切换演唱会灯光：' + themes[_bbLightIdx].name); }
+}
+function bbPlayPiano(freq) {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!window._bbPianoAc) window._bbPianoAc = new AC();
+    if (window._bbPianoAc.state === 'suspended') window._bbPianoAc.resume();
+    const o = window._bbPianoAc.createOscillator(), g = window._bbPianoAc.createGain();
+    o.type = 'triangle'; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.001, window._bbPianoAc.currentTime);
+    g.gain.linearRampToValueAtTime(0.22, window._bbPianoAc.currentTime + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.001, window._bbPianoAc.currentTime + 0.35);
+    o.connect(g); g.connect(window._bbPianoAc.destination);
+    o.start(); o.stop(window._bbPianoAc.currentTime + 0.36);
+  } catch (_) {}
 }
 bbRenderPets(); bbRenderHats();
 </script>

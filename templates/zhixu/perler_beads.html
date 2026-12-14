@@ -141,6 +141,7 @@
         <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold" onclick="pbFlipH()" title="左右镜像翻转">⇄ 翻转</button>
         <button type="button" class="btn btn-sm btn-outline-warning rounded-pill px-3 fw-bold" onclick="pbReplayTimelapse()" title="延时动画回放整幅拼豆创作过程">🎬 创作回放</button>
         <button type="button" class="btn btn-sm rounded-pill px-3 fw-bold text-white" style="background:linear-gradient(135deg,#f59e0b,#ec4899)" onclick="pbStartDailyChallenge()" title="每天自动更新1款限定像素挑战模板">🏆 今日挑战</button>
+        <button type="button" class="btn btn-sm btn-outline-info rounded-pill px-3 fw-bold" onclick="pbMagicPaletteSwap()" title="一键将整幅拼豆切换为糖果/霓虹/森系/暖阳限定色系">🎨 魔法换色</button>
         <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-bold" onclick="pbClearBoard()">🔄 清空</button>
         <span class="badge bg-success-subtle text-success rounded-pill px-3 align-self-center" id="pbCountBadge">已拼 0 颗豆</span>
       </div>
@@ -405,6 +406,25 @@ function pbToggleMirror() {
   if (window.ZXCreative) ZXCreative.toast(pbMirror === 2 ? '❄️ 已开启四向万花筒对称笔！画一笔变四笔！' : (pbMirror === 1 ? '🪞 已开启左右镜像对称笔！' : '已关闭对称画笔'));
 }
 let _pbReplayTimer = null;
+let _pbMagicPalIdx = 0;
+function pbMagicPaletteSwap() {
+  const palettes = [
+    { name: '🌸 马卡龙糖果限定', cols: ['#ff8fb1','#ffd166','#a7f3d0','#bae6fd','#e9d5ff','#ffffff'] },
+    { name: '🌌 赛博霓虹限定', cols: ['#ec4899','#8b5cf6','#06b6d4','#fde047','#1e1b4b','#38bdf8'] },
+    { name: '🌿 森系卡皮巴拉限定', cols: ['#92400e','#d97706','#fde68a','#86efac','#16a34a','#fef3c7'] },
+    { name: '🌅 暖阳复古胶片限定', cols: ['#ef4444','#f97316','#fbbf24','#fef08a','#7c2d12','#fed7aa'] }
+  ];
+  const uniq = [];
+  for (let r = 0; r < pbSize; r++) for (let c = 0; c < pbSize; c++) if (pbGrid[r][c] && !uniq.includes(pbGrid[r][c])) uniq.push(pbGrid[r][c]);
+  if (!uniq.length) { if (window.ZXCreative) ZXCreative.toast('先画几颗豆子或加载模板，再试试魔法换色滤镜哦！'); return; }
+  pbHistory.push(pbGrid.map(row => row.slice()));
+  const pal = palettes[_pbMagicPalIdx++ % palettes.length];
+  const map = {};
+  uniq.forEach((col, i) => { map[col] = pal.cols[i % pal.cols.length]; });
+  for (let r = 0; r < pbSize; r++) for (let c = 0; c < pbSize; c++) if (pbGrid[r][c]) pbGrid[r][c] = map[pbGrid[r][c]];
+  pbRenderBoard();
+  if (window.ZXCreative) { ZXCreative.sfx('sparkle'); ZXCreative.toast(`🎨 已应用魔法配色：${pal.name}！（可点撤销还原）`); }
+}
 function pbStartDailyChallenge() {
   if (typeof PB_TEMPLATES === 'undefined' || !PB_TEMPLATES.length) return;
   const d = new Date();

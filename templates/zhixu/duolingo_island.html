@@ -406,8 +406,9 @@
           <div class="duo-quest-track"><div class="duo-quest-fill" id="duoQ2Fill" style="background:linear-gradient(90deg,#58cc02,#10b981)"></div></div>
         </div>
         <div class="d-flex gap-1 mt-3">
-          <button type="button" onclick="duoStartDailyReview()" style="flex:1;border:0;border-radius:12px;padding:7px 8px;background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;font-size:11.5px;font-weight:900;cursor:pointer">⚡ 今日5题复习</button>
-          <button type="button" onclick="ZXCreative && ZXCreative.activateDoubleXp(10)" style="flex:1;border:0;border-radius:12px;padding:7px 8px;background:linear-gradient(135deg,#0ea5e9,#6366f1);color:#fff;font-size:11.5px;font-weight:900;cursor:pointer">🔥 2×经验药水</button>
+          <button type="button" onclick="duoStartDailyReview()" style="flex:1;border:0;border-radius:12px;padding:7px 6px;background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;font-size:11px;font-weight:900;cursor:pointer">⚡ 今日复习</button>
+          <button type="button" onclick="duoOpenDailyOral()" style="flex:1;border:0;border-radius:12px;padding:7px 6px;background:linear-gradient(135deg,#10b981,#059669);color:#fff;font-size:11px;font-weight:900;cursor:pointer">🎤 今日3句</button>
+          <button type="button" onclick="ZXCreative && ZXCreative.activateDoubleXp(10)" style="flex:1;border:0;border-radius:12px;padding:7px 6px;background:linear-gradient(135deg,#0ea5e9,#6366f1);color:#fff;font-size:11px;font-weight:900;cursor:pointer">🔥 2×药水</button>
         </div>
       </div>
 
@@ -692,6 +693,45 @@ function duoCheerPeer(id, name) {
   duoState.gems += 2;
   duoSave(); duoRenderStats(); duoOpenLeagueModal();
   if (window.ZXCreative) { ZXCreative.sfx('coin'); ZXCreative.toast(`👏 你给 ${name} 点赞加油啦！获得 +2 💎 友谊宝石！`); }
+}
+function duoOpenDailyOral() {
+  const sents = [
+    { en: 'Good morning! I am ready to learn English today.', zh: '早上好！我今天准备好学英语啦。' },
+    { en: 'Can you help me, please? Thank you so much!', zh: '请问你能帮帮我吗？非常感谢！' },
+    { en: 'I did a great job today and I am proud of myself!', zh: '我今天表现太棒了，我为自己感到骄傲！' }
+  ];
+  const old = document.getElementById('duoOralModal'); if (old) old.remove();
+  const m = document.createElement('div');
+  m.id = 'duoOralModal';
+  m.style.cssText = 'position:fixed;inset:0;z-index:2690;background:rgba(15,23,42,.66);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px';
+  m.onclick = (e) => { if (e.target === m) m.remove(); };
+  m.innerHTML = `<div style="background:#fff;border-radius:28px;max-width:540px;width:100%;padding:22px 24px;box-shadow:0 26px 60px rgba(0,0,0,.35);border:2px solid #86efac">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <h4 style="margin:0;font-weight:900;color:#166534">🎤 今日 3 句外教情景口语打卡</h4>
+      <button type="button" onclick="document.getElementById('duoOralModal').remove()" style="border:1px solid #cbd5e1;background:#fff;border-radius:999px;padding:4px 12px;font-weight:800;cursor:pointer">关闭</button>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px">
+      ${sents.map((s, i) => `<div style="padding:12px 14px;border-radius:16px;background:#f0fdf4;border:1.5px solid #bbf7d0">
+        <div style="font-size:15px;font-weight:900;color:#0f172a">${i + 1}. ${s.en}</div>
+        <div style="font-size:12px;color:#475569;margin:3px 0 8px">${s.zh}</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" onclick="duoSpeak('${s.en.replace(/'/g,"\\'")}',0.92)" style="border:0;border-radius:999px;padding:4px 12px;background:#0ea5e9;color:#fff;font-size:12px;font-weight:800;cursor:pointer">🔊 标准跟读</button>
+          <button type="button" onclick="duoSpeak('${s.en.replace(/'/g,"\\'")}',0.68)" style="border:1px solid #93c5fd;border-radius:999px;padding:4px 12px;background:#fff;color:#0284c7;font-size:12px;font-weight:800;cursor:pointer">🐢 慢速拆分</button>
+        </div>
+      </div>`).join('')}
+    </div>
+    <button type="button" onclick="duoFinishDailyOral()" style="margin-top:14px;width:100%;border:0;border-radius:999px;padding:11px;background:linear-gradient(135deg,#58cc02,#10b981);color:#fff;font-size:14.5px;font-weight:900;cursor:pointer">✅ 我已大声跟读完 3 句 · 领取 +20 XP & 记录打卡时间！</button>
+  </div>`;
+  document.body.appendChild(m);
+}
+function duoFinishDailyOral() {
+  const m = document.getElementById('duoOralModal'); if (m) m.remove();
+  duoState.xp += 20; duoState.todayXp += 20; duoState.gems += 8;
+  duoSave(); duoRenderStats();
+  if (window.ZXCreative) {
+    ZXCreative.recordCheckinLog('知序多邻国', '完成今日 3 句情景口语跟读打卡', 20);
+    ZXCreative.reward('duolingo_oral', 20, '🎤 今日 3 句外教口语打卡满分完成！+20 XP · +8 💎');
+  }
 }
 function duoStartDailyReview() {
   if (!DUO_UNITS || !DUO_UNITS.length) return;

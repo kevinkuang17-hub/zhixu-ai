@@ -34,6 +34,7 @@
       <span class="badge bg-warning text-dark rounded-pill px-3 py-2" id="slPassportBadge">🏅 实验护照：0 / 12</span>
       <button type="button" class="btn btn-sm btn-success rounded-pill px-3 fw-bold" onclick="slRunQuickQuiz()">🧠 实验闯关测验</button>
       <button type="button" class="btn btn-sm btn-info rounded-pill px-3 fw-bold text-white" onclick="slOpenLabNote()">📝 实验观察笔记</button>
+      <button type="button" class="btn btn-sm btn-warning rounded-pill px-3 fw-bold text-dark" onclick="slSnapLabPhoto()">📸 拍立得快照</button>
       <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 fw-bold" onclick="slPrintCert()">📜 打印科学家证书</button>
       <a href="{{ url_for('app_portal') }}" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold">← 返回门户</a>
     </div>
@@ -411,6 +412,20 @@ function slAnsQuiz(pick, ans) {
   } else {
     if (window.ZXCreative) { ZXCreative.sfx('err'); ZXCreative.toast('再观察一下实验现象，选另一个答案试试吧！'); }
   }
+}
+function slSnapLabPhoto() {
+  const cvs = document.getElementById('slCanvas');
+  if (!cvs) return;
+  try {
+    const url = cvs.toDataURL('image/png');
+    const title = (document.getElementById('slTitle') && document.getElementById('slTitle').textContent) || '科学实验瞬间';
+    if (window.ZXCreative) {
+      ZXCreative.saveMuseumWork('3D 科学实验台', title, url);
+      ZXCreative.recordCheckinLog('3D 科学实验台', `拍立得收藏：${title}`, 15);
+      ZXCreative.reward('science_snap', 15, `📸 实验快照《${title}》已收入创意博物馆！`);
+    }
+    const a = document.createElement('a'); a.href = url; a.download = 'science_' + Date.now() + '.png'; a.click();
+  } catch (_) {}
 }
 function slOpenLabNote() {
   const curId = (typeof slMode !== 'undefined' && slMode) ? slMode : 'volcano';

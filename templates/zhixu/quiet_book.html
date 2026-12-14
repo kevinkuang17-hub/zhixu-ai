@@ -371,6 +371,7 @@
                 <button type="button" class="qb-btn-soft" onclick="qbPublishToGallery();qbCloseMoreMenu()">📌 发画廊</button>
                 <button type="button" class="qb-btn-soft" onclick="qbSpeakPlacedStory();qbCloseMoreMenu()">🎙️ 朗读故事</button>
                 <button type="button" class="qb-btn-soft" onclick="qbStickerDanceShow();qbCloseMoreMenu()">🎭 贴纸动画秀</button>
+                <button type="button" class="qb-btn-soft" onclick="qbStartTreasureHunt();qbCloseMoreMenu()">🔍 听音寻宝</button>
                 <button type="button" class="qb-btn-soft" onclick="document.getElementById('qbPhotoStickerInp').click();qbCloseMoreMenu()">📷 照片贴纸</button>
                 <button type="button" class="qb-btn-soft" id="qbFullBtn" onclick="qbToggleFull();qbCloseMoreMenu()">⛶ 沉浸全屏</button>
               </div>
@@ -1808,6 +1809,16 @@ function qbCycleFx() {
   if (b) b.textContent = m.lbl;
   qbSfx('flip');
   qbShowToast('✨ 已切换书页氛围特效：' + m.lbl);
+}
+function qbStartTreasureHunt() {
+  const p = qbCurPage();
+  const list = (p && p.stickers && p.stickers.length) ? p.stickers : [];
+  if (!list.length) return;
+  const target = list[Math.floor(Math.random() * list.length)];
+  const msg = `🔍 听音寻宝挑战：请在下方贴纸托盘里找到「${target.zh} (${target.en || ''})」并贴到书页上！`;
+  qbShowToast(msg);
+  qbSpeakBilingual(target.en ? `Find the ${target.en}` : '', `快来找到${target.zh}贴到书页上吧！`);
+  if (window.ZXCreative) ZXCreative.recordCheckinLog('3D 安静书', `听音寻宝：${target.zh}`, 10);
 }
 function qbStickerDanceShow() {
   const els = document.querySelectorAll('.qb-placed-sticker');

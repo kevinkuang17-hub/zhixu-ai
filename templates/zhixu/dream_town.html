@@ -30,6 +30,7 @@
       <span class="badge bg-success-subtle text-success rounded-pill px-3 py-2" id="dtOrdersBadge">✅ 已完成订单：0</span>
       <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 fw-bold" onclick="dtOpenFinanceReport()">📊 小老板财报</button>
       <button type="button" class="btn btn-sm rounded-pill px-3 fw-bold text-white" id="dtHappyBtn" style="background:linear-gradient(135deg,#ef4444,#f59e0b)" onclick="dtStartHappyHour()">⚡ 60s黄金高峰</button>
+      <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-3 fw-bold" onclick="dtDailyFinanceTip()">💡 财商微课堂</button>
       <a href="{{ url_for('app_portal') }}" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold">← 返回门户</a>
     </div>
   </div>
@@ -271,6 +272,36 @@ function dtClaimBossBonus() {
   if (window.ZXCreative) {
     ZXCreative.recordCheckinLog('梦想小镇财商', '领取店长分红并查看经营财报', 15);
     ZXCreative.reward('dream_town_bonus', 15, '👑 领取今日店长分红 +20 金币！');
+  }
+}
+function dtDailyFinanceTip() {
+  const tips = [
+    { t: '🐷 什么是「需要」和「想要」？', b: '「需要」是生活必需品（如书本、温水），「想要」是锦上添花（如限量玩具）。先满足需要，再存钱实现想要，就是小小理财高手！' },
+    { t: '📈 什么是「净利润」？', b: '卖出一杯 15 元奶茶，原料成本 6 元，真正赚进口袋的净利润是 15 - 6 = 9 元哦！小老板一定要会算成本！' },
+    { t: '🌱 神奇的「复利魔法」', b: '每天坚持存下一点点零花钱或每天打卡学 5 个单词，就像滚雪球一样，一年后会变成巨大的财富和知识宝库！' }
+  ];
+  const tip = tips[new Date().getDate() % tips.length];
+  const old = document.getElementById('dtTipModal'); if (old) old.remove();
+  const m = document.createElement('div');
+  m.id = 'dtTipModal';
+  m.style.cssText = 'position:fixed;inset:0;z-index:2690;background:rgba(15,23,42,.65);backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;padding:16px';
+  m.onclick = (e) => { if (e.target === m) m.remove(); };
+  m.innerHTML = `<div style="background:#fffdf8;border-radius:26px;max-width:440px;width:100%;padding:22px;box-shadow:0 24px 56px rgba(0,0,0,.32);border:2px solid #86efac">
+    <h5 style="font-weight:900;color:#166534;margin:0 0 10px">💡 今日小小财商微课堂</h5>
+    <div style="font-size:15px;font-weight:900;color:#0f172a;margin-bottom:6px">${tip.t}</div>
+    <p style="font-size:13.5px;color:#475569;line-height:1.7">${tip.b}</p>
+    <button type="button" onclick="dtFinishFinanceTip()" style="width:100%;border:0;border-radius:999px;padding:10px;background:linear-gradient(135deg,#10b981,#059669);color:#fff;font-size:14px;font-weight:900;cursor:pointer">✅ 我学懂啦！领取 +15 🪙 财商奖学金</button>
+  </div>`;
+  document.body.appendChild(m);
+}
+function dtFinishFinanceTip() {
+  const m = document.getElementById('dtTipModal'); if (m) m.remove();
+  dtCoins += 15; localStorage.setItem('zx_dt_coins', String(dtCoins));
+  document.getElementById('dtCoinsBadge').textContent = `🪙 金币：${dtCoins}`;
+  dtRenderUpgs();
+  if (window.ZXCreative) {
+    ZXCreative.recordCheckinLog('梦想小镇财商', '完成今日财商微课堂学习', 10);
+    ZXCreative.reward('dream_town_tip', 10, '💡 财商微课堂打卡成功！获赠 +15 🪙！');
   }
 }
 let _dtHappyTimer = null;

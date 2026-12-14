@@ -53,6 +53,7 @@
         <button type="button" class="btn btn-sm btn-outline-info rounded-pill px-3 fw-bold" onclick="gkCycleDiskBg()">🎨 换底盘色</button>
         <button type="button" class="btn btn-sm rounded-pill px-3 fw-bold text-white" style="background:linear-gradient(135deg,#ec4899,#8b5cf6)" onclick="gkSprinkleGlitter()">✨ 撒闪粉亮片</button>
         <button type="button" class="btn btn-sm rounded-pill px-3 fw-bold text-white" style="background:linear-gradient(135deg,#06b6d4,#6366f1)" onclick="gkShakeQuake()">💫 摇一摇流沙</button>
+        <button type="button" class="btn btn-sm btn-outline-warning rounded-pill px-3 fw-bold" id="gkChainBtn" onclick="gkCycleKeychain()">⛓️ 挂珠链：银链</button>
         <button type="button" class="btn btn-sm rounded-pill px-3 fw-bold text-white" style="background:linear-gradient(135deg,#f59e0b,#ec4899)" onclick="gkAiAutoDesign()">🪄 AI一键网红排版</button>
         <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold" onclick="gkClearGuka()">🧹 重做</button>
         <button type="button" class="btn btn-sm btn-warning rounded-pill px-3 fw-bold text-dark" onclick="gkExportGuka()">📸 保存领积分</button>
@@ -318,6 +319,22 @@ document.getElementById('sqGrid').innerHTML = SQ_TOYS.map((t, i) =>
     <div style="font-size:12px;color:#9d174d;margin-top:4px">按住揉捏 · 慢回弹解压</div>
   </div>`
 ).join('');
+let _gkChainIdx = 0;
+function gkCycleKeychain() {
+  const chains = [
+    { name: '⛓️ 银色珠链', shadow: '0 0 0 6px rgba(203,213,225,.75), 0 18px 40px rgba(0,0,0,.14)' },
+    { name: '💛 黄金爱心链', shadow: '0 0 0 6px rgba(251,191,36,.8), 0 18px 40px rgba(245,158,11,.22)' },
+    { name: '🩷 樱花粉珠链', shadow: '0 0 0 6px rgba(244,114,182,.75), 0 18px 40px rgba(236,72,153,.22)' },
+    { name: '🌈 彩虹糖果链', shadow: '0 0 0 6px rgba(139,92,246,.75), 0 18px 40px rgba(56,189,248,.24)' }
+  ];
+  _gkChainIdx = (_gkChainIdx + 1) % chains.length;
+  const c = chains[_gkChainIdx];
+  const disk = document.getElementById('gkDisk');
+  if (disk) disk.style.boxShadow = c.shadow;
+  const b = document.getElementById('gkChainBtn');
+  if (b) b.textContent = c.name;
+  if (window.ZXCreative) { ZXCreative.sfx('pop'); ZXCreative.toast('🎀 已切换咕卡专属挂件：' + c.name); }
+}
 function gkShakeQuake() {
   const disk = document.getElementById('gkDisk');
   if (!disk) return;

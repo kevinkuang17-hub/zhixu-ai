@@ -399,13 +399,28 @@ window.ZXCreative = (function () {
     var rk = getCreatorRank((st.mods || []).length * 30, ck.streak);
     var nowDt = new Date();
     var calHtml = renderMonthlyCalendarHtml(nowDt.getFullYear(), nowDt.getMonth(), _zxCalSelected, 'ZXCreative.selectCheckinCalDay');
+    var passportList = [
+      { k: 'duolingo', ic: '🦉', n: '多邻国' }, { k: 'quiet', ic: '📚', n: '安静书' },
+      { k: 'beatbox', ic: '🎵', n: '节奏' }, { k: 'perler', ic: '🧩', n: '拼豆' },
+      { k: 'guka', ic: '🍡', n: '咕卡' }, { k: 'science', ic: '🧪', n: '科学' },
+      { k: 'story', ic: '📖', n: '绘本' }, { k: 'dream', ic: '🏪', n: '小镇' }
+    ];
+    var litCnt = 0;
+    var passHtml = passportList.map(function (p) {
+      var ok = mods.some(function (x) { return String(x).indexOf(p.k) !== -1; });
+      if (ok) litCnt++;
+      return '<div style="flex:1;min-width:60px;padding:5px 2px;border-radius:12px;text-align:center;border:1.5px solid ' + (ok ? '#10b981' : '#e2e8f0') + ';background:' + (ok ? '#ecfdf5' : '#f8fafc') + ';opacity:' + (ok ? '1' : '.62') + '">' +
+        '<div style="font-size:16px">' + p.ic + (ok ? '✅' : '') + '</div><div style="font-size:10px;font-weight:900;color:' + (ok ? '#047857' : '#64748b') + '">' + p.n + '</div></div>';
+    }).join('');
     m.innerHTML = '<div style="background:#fffdf9;border-radius:28px;max-width:650px;width:100%;max-height:90vh;overflow-y:auto;padding:20px 22px;box-shadow:0 28px 64px rgba(0,0,0,.35);border:2px solid #fde68a">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">' +
         '<div><h4 style="margin:0;font-weight:900;color:#1e293b">🔥 每日大厂打卡中心 · 连签 ' + ck.streak + ' 天 <span style="font-size:12px;padding:3px 9px;border-radius:999px;background:#fef3c7;color:' + rk.col + ';vertical-align:middle">' + rk.icon + ' ' + rk.name + '</span></h4>' +
-        '<div style="font-size:12px;color:#64748b;margin-top:2px">精确记录每天打卡时间、点亮三环、转幸运转盘，喂养你的 AI 萌宠！</div></div>' +
-        '<button type="button" onclick="document.getElementById(\'zxCheckinModal\').style.display=\'none\'" style="border:1px solid #cbd5e1;background:#fff;border-radius:999px;padding:5px 14px;font-weight:800;cursor:pointer">关闭</button>' +
+        '<div style="font-size:12px;color:#64748b;margin-top:2px">精确记录每天打卡时间、集齐 8 馆印章、拆稀有宠物盲盒！</div></div>' +
+        '<div style="display:flex;gap:6px"><button type="button" onclick="ZXCreative.exportWeeklyPoster()" style="border:1px solid #f59e0b;background:#fffbeb;color:#b45309;border-radius:999px;padding:5px 12px;font-size:12px;font-weight:900;cursor:pointer">📜 荣誉海报</button>' +
+        '<button type="button" onclick="document.getElementById(\'zxCheckinModal\').style.display=\'none\'" style="border:1px solid #cbd5e1;background:#fff;border-radius:999px;padding:5px 14px;font-weight:800;cursor:pointer">关闭</button></div>' +
       '</div>' +
-      '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">' + daysHtml + '</div>' +
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">' + daysHtml + '</div>' +
+      '<div style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;font-size:11.5px;font-weight:900;color:#334155;margin-bottom:5px"><span>🗺️ 今日 8 馆集章护照</span><span style="color:#059669">已点亮 ' + litCnt + ' / 8 馆</span></div><div style="display:flex;gap:5px;flex-wrap:wrap">' + passHtml + '</div></div>' +
       '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px">' +
         '<div style="padding:8px;border-radius:14px;text-align:center;background:' + (r1 ? '#dcfce7;border:1.5px solid #22c55e' : '#f8fafc;border:1.5px solid #e2e8f0') + '"><div style="font-size:18px">' + (r1 ? '🟢' : '⚪') + '</div><div style="font-size:11.5px;font-weight:900">英语语言环</div></div>' +
         '<div style="padding:8px;border-radius:14px;text-align:center;background:' + (r2 ? '#dbeafe;border:1.5px solid #3b82f6' : '#f8fafc;border:1.5px solid #e2e8f0') + '"><div style="font-size:18px">' + (r2 ? '🔵' : '⚪') + '</div><div style="font-size:11.5px;font-weight:900">科学思维环</div></div>' +
@@ -732,6 +747,33 @@ window.ZXCreative = (function () {
       speak(fallback);
     });
   }
+  function exportWeeklyPoster() {
+    var ck = getCheckinState(), st = getDailyState(), logs = getCheckinLogs();
+    var col = [];
+    try { col = JSON.parse(localStorage.getItem('zx_blindbox_collection_v1') || '[]'); } catch (_) {}
+    var totalDays = Object.keys(logs).length || 1;
+    var rk = getCreatorRank((st.mods || []).length * 30, ck.streak);
+    var w = window.open('', '_blank', 'width=760,height=860');
+    if (!w) { toast('请允许浏览器弹出窗口以查看荣誉海报！'); return; }
+    w.document.write('<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>知序 AI 全能小创作者成长荣誉海报</title></head>' +
+      '<body style="margin:0;padding:28px;background:linear-gradient(135deg,#fffbeb,#fdf2f8,#eff6ff);font-family:sans-serif;text-align:center">' +
+      '<div style="max-width:640px;margin:0 auto;background:#fff;border:6px double #f59e0b;border-radius:28px;padding:30px;box-shadow:0 20px 50px rgba(0,0,0,.12)">' +
+        '<div style="font-size:54px">🏆</div>' +
+        '<h1 style="margin:8px 0;color:#92400e">知序 AI · 每日打卡成长荣誉海报</h1>' +
+        '<div style="display:inline-block;padding:5px 16px;border-radius:999px;background:#fef3c7;color:' + rk.col + ';font-weight:900;font-size:15px">' + rk.icon + ' ' + rk.name + '</div>' +
+        '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:22px 0">' +
+          '<div style="background:#fffbeb;border-radius:16px;padding:14px"><div style="font-size:12px;color:#64748b">连续打卡</div><strong style="font-size:26px;color:#d97706">🔥 ' + ck.streak + ' 天</strong></div>' +
+          '<div style="background:#ecfdf5;border-radius:16px;padding:14px"><div style="font-size:12px;color:#64748b">累计记录天数</div><strong style="font-size:26px;color:#059669">📅 ' + totalDays + ' 天</strong></div>' +
+          '<div style="background:#fdf2f8;border-radius:16px;padding:14px"><div style="font-size:12px;color:#64748b">稀有盲盒藏品</div><strong style="font-size:26px;color:#db2777">🎁 ' + col.length + '/8</strong></div>' +
+        '</div>' +
+        '<div style="background:#f8fafc;border-radius:16px;padding:14px;text-align:left;font-size:13px;color:#334155;line-height:1.8">' +
+          '<strong>🎁 已收集稀有宠物配饰：</strong>' + (col.length ? col.join('、') : '今日开启盲盒即可收集！') + '<br>' +
+          '<strong>📅 生成日期：</strong>' + isoDayKey() +
+        '</div>' +
+        '<button onclick="window.print()" style="margin-top:20px;border:0;border-radius:999px;padding:11px 28px;background:linear-gradient(135deg,#f59e0b,#ec4899);color:#fff;font-size:15px;font-weight:900;cursor:pointer">🖨 打印 / 保存荣誉海报</button>' +
+      '</div></body></html>');
+    w.document.close();
+  }
   function openDailyMysteryBox() {
     var td = isoDayKey();
     var col = [];
@@ -760,5 +802,5 @@ window.ZXCreative = (function () {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountCreativeSwitcher);
   else mountCreativeSwitcher();
 
-  return { sfx: sfx, fireworks: fireworks, toast: toast, reward: reward, speak: speak, isMuted: isMuted, toggleMute: toggleMute, saveMuseumWork: saveMuseumWork, openMuseumModal: openMuseumModal, setSkin: setSkin, askAi: askAi, openCheckinModal: openCheckinModal, doDailySign: doDailySign, doDailySpin: doDailySpin, recordCheckinLog: recordCheckinLog, getCheckinLogs: getCheckinLogs, renderMonthlyCalendarHtml: renderMonthlyCalendarHtml, selectCheckinCalDay: selectCheckinCalDay, toggleCmdFab: toggleCmdFab, activateDoubleXp: activateDoubleXp, isDoubleXpActive: isDoubleXpActive, openDailyMysteryBox: openDailyMysteryBox };
+  return { sfx: sfx, fireworks: fireworks, toast: toast, reward: reward, speak: speak, isMuted: isMuted, toggleMute: toggleMute, saveMuseumWork: saveMuseumWork, openMuseumModal: openMuseumModal, setSkin: setSkin, askAi: askAi, openCheckinModal: openCheckinModal, doDailySign: doDailySign, doDailySpin: doDailySpin, recordCheckinLog: recordCheckinLog, getCheckinLogs: getCheckinLogs, renderMonthlyCalendarHtml: renderMonthlyCalendarHtml, selectCheckinCalDay: selectCheckinCalDay, toggleCmdFab: toggleCmdFab, activateDoubleXp: activateDoubleXp, isDoubleXpActive: isDoubleXpActive, openDailyMysteryBox: openDailyMysteryBox, exportWeeklyPoster: exportWeeklyPoster };
 })();
