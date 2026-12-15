@@ -9,8 +9,8 @@ html,body{margin:0;height:100vh;width:100vw;overflow:hidden;overscroll-behavior:
 .tbtn{border:1px solid rgba(148,163,184,.32);background:rgba(255,255,255,.1);color:#fff;border-radius:12px;padding:7px 14px;font-size:13px;font-weight:700;cursor:pointer;width:auto;margin:0}
 .tbtn:hover,.tbtn:active{background:#2563eb;border-color:#60a5fa}
 .clock{font-size:22px;font-weight:900;color:#38bdf8;font-variant-numeric:tabular-nums;margin-left:8px}
-.main{flex:1;min-height:0;display:grid;grid-template-columns:238px 1fr;gap:16px;padding:14px 20px 18px;max-width:100%;width:100%;margin:0 auto;transition:grid-template-columns .22s ease}
-.main.quiz-active{grid-template-columns:192px 1fr}
+.main{flex:1;min-height:0;display:grid;grid-template-columns:248px 1fr;gap:16px;padding:14px 20px 18px;max-width:100%;width:100%;margin:0 auto}
+.main.quiz-active{grid-template-columns:248px 1fr}
 .card{background:rgba(255,253,248,.98);border:1px solid rgba(255,255,255,.35);border-radius:22px;padding:14px 16px;display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(0,0,0,.28);min-height:0;overflow:hidden}
 .cam{width:100%;height:124px;border-radius:14px;background:#020617;object-fit:cover;margin-bottom:6px;transform:scaleX(-1);border:2px solid #cbd5e1;transition:height .22s ease}
 .main.quiz-active .cam{height:92px}
@@ -741,8 +741,9 @@ async function loadMembers(){
     const b=document.createElement('button');
     b.type='button';
     const gLabel = m.grade_label || (Number(m.grade) === 0 ? '幼儿园' : (m.grade + '年级'));
+    const ptsTag = typeof m.points === 'number' ? (' · 🪙' + m.points + '分') : '';
     const faceTag = m.has_face ? ' · ✅已录脸' : ' · ⚠未录脸';
-    b.textContent=(Number(m.grade) === 0 ? '👶 ' : '👦 ')+m.name+'（'+gLabel+'）'+faceTag;
+    b.textContent=(Number(m.grade) === 0 ? '👶 ' : '👦 ')+m.name+'（'+gLabel+'）'+ptsTag+faceTag;
     b.style.cssText='width:100%;margin:0;padding:7px 10px;border-radius:12px;background:#f1f5f9;color:#1e293b;font-size:12px;font-weight:800;border:2px solid transparent;text-align:left';
     b.onclick=()=>{
       Array.from(grid.children).forEach(x=>{x.style.background='#f1f5f9';x.style.color='#1e293b';x.style.borderColor='transparent';});
@@ -785,8 +786,8 @@ window.addEventListener('keydown',(e)=>{
 });
 
 document.getElementById('btnFace').onclick=startCam;
-document.getElementById('btnRedeem').onclick=()=>{ location.hash='#__zx_lock=redeem-time?min=20&cost=10&_t='+Date.now(); };
-document.getElementById('btnRedeem40').onclick=()=>{ location.hash='#__zx_lock=redeem-time?min=40&cost=20&_t='+Date.now(); };
+document.getElementById('btnRedeem').onclick=()=>{ const mn=selectedMember?encodeURIComponent(selectedMember.name):''; location.hash='#__zx_lock=redeem-time?min=20&cost=10&member='+mn+'&_t='+Date.now(); };
+document.getElementById('btnRedeem40').onclick=()=>{ const mn=selectedMember?encodeURIComponent(selectedMember.name):''; location.hash='#__zx_lock=redeem-time?min=40&cost=20&member='+mn+'&_t='+Date.now(); };
 window.addEventListener('touchmove', (e) => { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
 window.addEventListener('contextmenu', (e) => e.preventDefault());
 window.__redeemMsg=(txt,isErr)=>{

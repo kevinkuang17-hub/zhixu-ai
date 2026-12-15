@@ -2047,10 +2047,11 @@ function createLockScreenWindow(triggerReason = '', opts = {}) {
         const bUrl = validBaseUrl(readConfig().serverUrl) ? readConfig().serverUrl.replace(/\/$/, '') : DEFAULT_URL;
         const reqMin = Math.max(5, Math.min(120, Number(u.searchParams.get('min') || 20)));
         const reqCost = Math.max(1, Math.min(200, Number(u.searchParams.get('cost') || 10)));
+        const reqMember = (u.searchParams.get('member') || '').trim();
         fetch(bUrl + '/api/lockquiz/redeem-pc-time', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'X-Device-Key': lcfg.deviceKey },
-          body: JSON.stringify({ device_token: lcfg.deviceKey, minutes: reqMin, cost: reqCost })
+          body: JSON.stringify({ device_token: lcfg.deviceKey, minutes: reqMin, cost: reqCost, member: reqMember })
         }).then(r => r.json()).then(d => {
           if (d && d.ok) {
             const minsGranted = Number(d.minutes || reqMin) || 20;

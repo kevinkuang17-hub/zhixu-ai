@@ -137,35 +137,75 @@ def lq_api_lock_members():
     if not dev:
         return jsonify({'ok': False, 'error': '设备未配对'}), 401
     cfg = _lq_load_cfg(dev)
-    members = []
-    for m in (cfg.get('members') or []):
-        if isinstance(m, dict) and (m.get('name') or '').strip():
-            raw_g = m.get('grade')
-            if str(raw_g).strip().lower() in ('0', 'k', 'kindergarten', '幼儿园', '小班', '中班', '大班'):
-                g_val = 0
-            else:
-                try:
-                    g_val = max(0, min(9, int(raw_g if raw_g is not None and str(raw_g).strip() != '' else 3)))
-                except Exception:
-                    g_val = 3
-            members.append({
-                'name': str(m.get('name')).strip(),
-                'grade': g_val,
-                'grade_label': '幼儿园' if g_val == 0 else f'{g_val}年级',
-                'count': max(3, min(15, int(m.get('count') or 5))),
-                'pass_score': max(60, min(100, int(m.get('pass_score') or 80))),
-                'subjects': list(m.get('subjects') or ['math', 'chinese', 'english', 'geography', 'science']),
-            })
-    if not members:
+    default_count = max(3, min(30, int(cfg.get('count') or 5)))
+    default_pass = max(60, min(100, int(cfg.get('pass_score') or 80)))
+    default_books = cfg.get('books') if isinstance(cfg.get('books'), dict) else {}
+    # 自动同步：合并「当前设备配置成员 + 同家庭其他设备成员 + 智学中心 LqKid 全部孩子档案与实时积分」
+    kid_points_map = {}
+    kid_names_order = []
+    try:
+        for s in LqKid.query.filter_by(owner_id=dev.owner_id).order_by(LqKid.id.asc()).limit(30).all():
+            nm = (s.name or '').strip()
+            if nm:
+                kid_points_map[nm] = max(0, int(s.points or 0))
+                kid_names_order.append(nm)
+    except Exception:
+        pass
+    member_by_name = {}
+    ordered_names = []
+    def _parse_grade(raw_g):
+        if str(raw_g).strip().lower() in ('0', 'k', 'kindergarten', '幼儿园', '小班', '中班', '大班'):
+            return 0
+        zh_map = {'一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9}
+        s_g = str(raw_g or '').strip()
+        for k, v in zh_map.items():
+            if k in s_g:
+                return v
         try:
-            stus = LqKid.query.filter_by(owner_id=dev.owner_id).limit(12).all()
-            for s in stus:
-                if (s.name or '').strip():
-                    members.append({'name': s.name.strip(), 'grade': 3, 'grade_label': '3年级', 'count': 5, 'pass_score': 80, 'subjects': ['math', 'chinese', 'english', 'geography', 'science']})
+            return max(0, min(9, int(s_g if s_g != '' else 3)))
         except Exception:
-            pass
+            return 3
+    def _ingest_member(m):
+        if not isinstance(m, dict):
+            return
+        nm = str(m.get('name') or '').strip()
+        if not nm:
+            return
+        g_val = _parse_grade(m.get('grade'))
+        rec = {
+            'name': nm,
+            'grade': g_val,
+            'grade_label': '幼儿园' if g_val == 0 else f'{g_val}年级',
+            'count': max(3, min(30, int(m.get('count') or default_count))),
+            'pass_score': max(60, min(100, int(m.get('pass_score') or default_pass))),
+            'subjects': list(m.get('subjects') or cfg.get('subjects') or ['math', 'chinese', 'english', 'geography', 'science']),
+            'books': m.get('books') if isinstance(m.get('books'), dict) else default_books,
+            'points': int(kid_points_map.get(nm, 0)),
+        }
+        if nm not in member_by_name:
+            ordered_names.append(nm)
+            member_by_name[nm] = rec
+        else:
+            # 补充已有条目缺失的课本/题数配置
+            if not member_by_name[nm].get('books') and rec.get('books'):
+                member_by_name[nm]['books'] = rec['books']
+    for m in (cfg.get('members') or []):
+        _ingest_member(m)
+    try:
+        for other_dev in LqDevice.query.filter_by(owner_id=dev.owner_id).limit(10).all():
+            if other_dev.id == dev.id:
+                continue
+            ocfg = _lq_load_cfg(other_dev)
+            for m in (ocfg.get('members') or []):
+                _ingest_member(m)
+    except Exception:
+        pass
+    for nm in kid_names_order:
+        if nm not in member_by_name:
+            _ingest_member({'name': nm, 'grade': cfg.get('grade', 3), 'count': default_count, 'pass_score': default_pass, 'books': default_books})
+    members = [member_by_name[nm] for nm in ordered_names]
     if not members:
-        members.append({'name': '小同学', 'grade': 3, 'grade_label': '3年级', 'count': 5, 'pass_score': 80, 'subjects': ['math', 'chinese', 'english']})
+        members.append({'name': '小同学', 'grade': 3, 'grade_label': '3年级', 'count': default_count, 'pass_score': default_pass, 'subjects': ['math', 'chinese', 'english'], 'books': default_books, 'points': 0})
     prof_key = f'lock_face_profiles:{dev.owner_id}'
     try:
         profiles = json.loads(get_setting(prof_key, '{}') or '{}')
@@ -222,10 +262,17 @@ def lq_api_device_members_manage():
             members.append({
                 'name': name,
                 'grade': grade,
-                'count': 5,
-                'pass_score': 80,
+                'count': max(3, min(30, int(cfg.get('count') or 5))),
+                'pass_score': max(60, min(100, int(cfg.get('pass_score') or 80))),
                 'subjects': ['math', 'chinese', 'english', 'geography', 'science'],
             })
+        # 双向同步至智学中心 LqKid 孩子档案，确保网页端与电脑助手名单与积分完全互通
+        try:
+            exist_kid = LqKid.query.filter_by(owner_id=dev.owner_id, name=name).first()
+            if not exist_kid:
+                db.session.add(LqKid(owner_id=dev.owner_id, name=name, points=0, debt=0))
+        except Exception:
+            pass
     elif act == 'set_admin_bypass':
         cfg['admin_face_bypass'] = bool(d.get('enabled'))
         dev.config_json = json.dumps(cfg, ensure_ascii=False)
@@ -262,8 +309,20 @@ def lq_api_lock_quiz_start():
         except Exception:
             grade = 3
     grade_label = '幼儿园' if grade == 0 else f'{grade}年级'
-    count = max(3, min(10, int((matched or {}).get('count') or 5)))
-    pass_score = max(60, min(100, int((matched or {}).get('pass_score') or 80)))
+    count = max(3, min(30, int((matched or {}).get('count') or cfg.get('count') or 5)))
+    pass_score = max(60, min(100, int((matched or {}).get('pass_score') or cfg.get('pass_score') or 80)))
+    member_books = (matched or {}).get('books') if isinstance((matched or {}).get('books'), dict) else (cfg.get('books') if isinstance(cfg.get('books'), dict) else {})
+    member_subjects = list((matched or {}).get('subjects') or cfg.get('subjects') or ['数学', '语文', '英语'])
+
+    # 读取该孩子近 7 天已出过的题目，保证每天内容新鲜不重复！
+    recent_key = f'lock_recent_qs:{dev.owner_id}:{member_name or "小同学"}'
+    try:
+        recent_list = json.loads(get_setting(recent_key, '[]') or '[]')
+        if not isinstance(recent_list, list):
+            recent_list = []
+    except Exception:
+        recent_list = []
+    recent_set = set(str(x) for x in recent_list[-120:])
 
     qs = []
     # 0. 先从该学生的「错题汇总本」自动抽取最多 2 道未掌握错题，实现「答错下次必重出」！
@@ -293,6 +352,99 @@ def lq_api_lock_quiz_start():
         }
         qs.append(item_r)
         seen_qs.add(w['q'])
+
+    # 0.5 优先调用智学中心课本题库引擎（lq_questions）：严格覆盖所选课本 + 按年级/科目出题 + 结合 recent_set 每天不重复！
+    if not review_only and len(qs) < count:
+        try:
+            import lq_questions as _lqq
+            zh_grades = ['一年级', '一年级', '二年级', '三年级', '四年级', '五年级', '六年级', '七年级', '八年级', '九年级']
+            g_cn = zh_grades[max(0, min(9, grade))]
+            subj_norm_map = {'math': '数学', 'chinese': '语文', 'english': '英语', 'science': '科学', 'geography': '地理',
+                             '数学': '数学', '语文': '语文', '英语': '英语', '科学': '科学', '地理': '地理'}
+            cn_subjs = []
+            for sb in member_subjects:
+                mapped = subj_norm_map.get(str(sb).strip().lower(), subj_norm_map.get(str(sb).strip(), ''))
+                if mapped in ('数学', '语文', '英语') and mapped not in cn_subjs:
+                    cn_subjs.append(mapped)
+            if not cn_subjs:
+                cn_subjs = ['数学', '语文', '英语']
+
+            def _convert_lqq(q_obj, fallback_subj):
+                if not q_obj or not getattr(q_obj, 'text', None):
+                    return None
+                qtxt = str(q_obj.text).strip()
+                ans = str(getattr(q_obj, 'answer', '') or '').strip()
+                if not qtxt or not ans or qtxt in seen_qs:
+                    return None
+                raw_opts = list(getattr(q_obj, 'options', None) or [])
+                if len(raw_opts) < 2:
+                    # 填空/计算题自动补齐 4 个干扰项，适配锁屏极速点选
+                    opt_set = {ans}
+                    try:
+                        num_a = int(ans)
+                        for delta in (-10, -3, -2, -1, 1, 2, 3, 10):
+                            if len(opt_set) >= 4:
+                                break
+                            if num_a + delta >= 0:
+                                opt_set.add(str(num_a + delta))
+                    except Exception:
+                        return None
+                    raw_opts = list(opt_set)
+                if ans not in raw_opts:
+                    raw_opts.append(ans)
+                _rnd_q.shuffle(raw_opts)
+                explain_raw = str(getattr(q_obj, 'explain', '') or '')
+                try:
+                    hint_txt = _lqq.mask_answer(explain_raw, ans) if explain_raw else ''
+                except Exception:
+                    hint_txt = ''
+                unit_tag = f' · {q_obj.unit}' if getattr(q_obj, 'unit', '') else ''
+                return {
+                    'subject': f'{getattr(q_obj, "subject", fallback_subj) or fallback_subj}{unit_tag}',
+                    'q': qtxt,
+                    'opts': raw_opts[:4],
+                    'ans': ans,
+                    'hint': ('💡 课本思路提示：' + hint_txt) if hint_txt else '💡 思路引导：结合课本单元知识点，先排除明显不符的选项再作答哦！',
+                    'kind': 'choice',
+                    'audio_text': '',
+                    'audio_lang': 'zh-CN',
+                    'is_review': False,
+                }
+
+            # 先按家长所选课本（member_books）轮流抽题，确保覆盖每一本已选课本
+            active_books = [(sb, bcfg) for sb, bcfg in (member_books or {}).items() if isinstance(bcfg, dict) and bcfg.get('book')]
+            _rnd_q.shuffle(active_books)
+            book_tries = 0
+            while active_books and len(qs) < count and book_tries < count * 3:
+                sb_k, bcfg = active_books[book_tries % len(active_books)]
+                book_tries += 1
+                try:
+                    q_obj = _lqq.make_book_q(bcfg)
+                    if q_obj and q_obj.text not in recent_set and q_obj.text not in seen_qs:
+                        conv = _convert_lqq(q_obj, sb_k)
+                        if conv:
+                            qs.append(conv)
+                            seen_qs.add(conv['q'])
+                except Exception:
+                    continue
+
+            # 不足题数时按智学中心对应年级+科目继续出每日新题（跳过近 7 天已出过的 recent_set）
+            subj_idx = 0
+            guard = 0
+            while len(qs) < count and guard < count * 4:
+                sb_cn = cn_subjs[subj_idx % len(cn_subjs)]
+                subj_idx += 1
+                guard += 1
+                try:
+                    q_obj = _lqq.make_one(g_cn, sb_cn, seen=seen_qs, history=recent_set)
+                    conv = _convert_lqq(q_obj, sb_cn)
+                    if conv:
+                        qs.append(conv)
+                        seen_qs.add(conv['q'])
+                except Exception:
+                    continue
+        except Exception:
+            pass
 
     # 1. 严格按对应年级生成数学/启蒙计算题（带启发式思路提示，绝不直接告知答案）
     math_cnt = 0 if (review_only and len(qs) >= count) else max(1, (2 if count >= 4 else 1) - (1 if len(qs) >= 2 else 0))
@@ -434,9 +586,16 @@ def lq_api_lock_quiz_start():
             'is_review': False,
         })
 
+    final_qs = qs[:count]
+    # 记录今日已出题目，保证明天及下一轮自动避开重复内容
+    try:
+        new_recent = (recent_list + [x['q'] for x in final_qs if not x.get('is_review')])[-120:]
+        set_setting(recent_key, json.dumps(new_recent, ensure_ascii=False))
+    except Exception:
+        pass
     return jsonify({
         'ok': True, 'member': member_name or '小同学', 'grade': grade, 'grade_label': grade_label,
-        'pass_score': pass_score, 'wrong_count': len(unmastered), 'questions': qs[:count],
+        'pass_score': pass_score, 'count': count, 'wrong_count': len(unmastered), 'questions': final_qs,
     })
 
 
@@ -1453,26 +1612,44 @@ def lq_api_redeem_pc_time():
         return jsonify({'ok': False, 'error': rc['lock_message']}), 403
     minutes = max(5, min(60, int(data.get('minutes') or 20)))
     cost = max(1, min(200, int(data.get('cost') or 10)))
+    member_name = str(data.get('member') or '').strip()
     owner_id = dev.owner_id or 0
-    # Compute available family points from LqPointsLog / LqScoreLog if present
-    bal = 0
+    # 严格按智学中心 LqKid 真实积分余额校验（优先匹配所选孩子，否则匹配家庭下积分最高的孩子）
+    kid = None
     try:
-        rows = LqPointLog.query.filter_by(owner_id=owner_id).all()
-        bal = sum(int(getattr(r, 'delta', 0) or 0) for r in rows)
+        if member_name:
+            kid = LqKid.query.filter_by(owner_id=owner_id, name=member_name).first()
+        if not kid:
+            kid = LqKid.query.filter_by(owner_id=owner_id).order_by(LqKid.points.desc()).first()
     except Exception:
-        bal = 0
+        kid = None
+    bal = max(0, int(kid.points or 0)) if kid else 0
     if bal < cost:
-        return jsonify({'ok': False, 'error': f'当前可用积分 {bal} 分，兑换 {minutes} 分钟电脑使用需要 {cost} 积分，先完成打卡赚积分吧！', 'balance': bal})
+        who = (kid.name if kid else (member_name or '当前同学'))
+        return jsonify({
+            'ok': False,
+            'error': f'「{who}」当前仅有 {bal} 积分，兑换 {minutes} 分钟电脑使用需要 {cost} 积分，请先完成学习打卡赚取积分后再兑换！',
+            'balance': bal
+        })
     try:
-        db.session.add(LqPointLog(owner_id=owner_id, member='', delta=-cost, reason=f'兑换 {minutes} 分钟电脑使用（{dev.name or dev.id}）'))
+        kid.points = max(0, bal - cost)
+        db.session.add(LqPointLog(
+            owner_id=owner_id,
+            kid_id=kid.id,
+            delta=-cost,
+            balance=kid.points,
+            kind='redeem',
+            note=f'兑换 {minutes} 分钟电脑使用（{dev.name or dev.id}）'
+        ))
         db.session.commit()
     except Exception:
         db.session.rollback()
+        return jsonify({'ok': False, 'error': '扣除积分失败，请稍后重试', 'balance': bal}), 500
     try:
-        _lq_notice_add(owner_id, f'🪙 孩子用 {cost} 积分兑换了 {minutes} 分钟电脑使用', f'设备：{dev.name or dev.id}，剩余积分：{max(0, bal - cost)} 分，到时将自动锁回打卡页', category='积分兑换')
+        _lq_notice_add(owner_id, f'🪙 「{kid.name}」用 {cost} 积分兑换了 {minutes} 分钟电脑使用', f'设备：{dev.name or dev.id}，剩余积分：{kid.points} 分，到时将自动锁回打卡页', category='积分兑换')
     except Exception:
         pass
-    return jsonify({'ok': True, 'minutes': minutes, 'cost': cost, 'remaining_points': max(0, bal - cost)})
+    return jsonify({'ok': True, 'minutes': minutes, 'cost': cost, 'member': kid.name, 'remaining_points': kid.points})
 
 
 @app.route('/api/lockquiz/remote-control/alert', methods=['POST'])

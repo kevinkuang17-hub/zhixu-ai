@@ -162,6 +162,14 @@ def _settings_cache():
 @app.before_request
 def _reset_settings_cache():
     g._settings_cache = None
+    p = request.path or ''
+    if request.method == 'OPTIONS' and (p.startswith('/api/lockquiz/') or p.startswith('/api/zhixu/ai-assistant/tts')):
+        resp = app.make_response(('', 204))
+        resp.headers['Access-Control-Allow-Origin'] = '*'
+        resp.headers['Access-Control-Allow-Headers'] = 'Content-Type, X-Device-Key, X-CSRF-Token'
+        resp.headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS'
+        resp.headers['Access-Control-Max-Age'] = '86400'
+        return resp
 
 
 @app.before_request
@@ -206,6 +214,11 @@ def _device_token_auto_auth():
 
 @app.after_request
 def _device_token_persist_cookie(resp):
+    p = request.path or ''
+    if p.startswith('/api/lockquiz/') or p.startswith('/api/zhixu/ai-assistant/tts'):
+        resp.headers['Access-Control-Allow-Origin'] = '*'
+        resp.headers['Access-Control-Allow-Headers'] = 'Content-Type, X-Device-Key, X-CSRF-Token'
+        resp.headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS'
     tok = getattr(g, '_zx_set_dev_cookie', None)
     if tok:
         try:
