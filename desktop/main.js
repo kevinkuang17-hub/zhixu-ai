@@ -487,6 +487,13 @@ function startTimedUnlock(minutes, reason) {
 function dispatchDesktopToolAction(act, params) {
   const a = String(act || '').toLowerCase();
   if (a === 'lock') createLockScreenWindow();
+  else if (a === 'home') {
+    if (win && !win.isDestroyed()) {
+      const c = readConfig();
+      const baseUrl = validBaseUrl(c.serverUrl) ? c.serverUrl.replace(/\/$/, '') : DEFAULT_URL;
+      win.loadURL(desktopHomeUrl(baseUrl)).catch(() => {});
+    }
+  }
   else if (a === 'lock-cfg') createLockConfigWindow();
   else if (a === 'auto-pair') {
     const code = (params && params.get('code') || '').trim();
@@ -725,6 +732,21 @@ function createMainWindow(url, locale = 'zh', theme = 'blue') {
   win.webContents.on('did-finish-load', () => {
     const isBound = Boolean((readConfig().lockQuiz || {}).deviceKey);
     win.webContents.executeJavaScript(`window.__zxPcBound=${isBound ? 'true' : 'false'};`).catch(() => {});
+    // 已配对孩子电脑进入任意子应用时，自动注入统一「返回学习空间 / 返回锁屏打卡」悬浮导航条，绝不困在网页版里
+    if (isBound) {
+      const curUrl = String(win.webContents.getURL() || '');
+      if (!curUrl.includes('/desktop/bound') && !curUrl.includes('/login') && !curUrl.startsWith('data:')) {
+        win.webContents.executeJavaScript(`(function(){
+          if(document.getElementById('zxChildTopbar')||document.getElementById('zxPcFloatingNav')) return;
+          var bar=document.createElement('div');
+          bar.id='zxPcFloatingNav';
+          bar.style.cssText='position:fixed;left:14px;bottom:14px;z-index:2147483000;display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:999px;background:rgba(15,23,42,.88);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.18);box-shadow:0 12px 30px rgba(15,23,42,.32);font-family:"Microsoft YaHei","PingFang SC",sans-serif';
+          bar.innerHTML='<button type="button" onclick="location.hash=\\'#__zx_cmd=home&t=\\'+Date.now()" style="border:0;border-radius:999px;padding:6px 14px;background:linear-gradient(135deg,#3b82f6,#06b6d4);color:#fff;font-size:12.5px;font-weight:800;cursor:pointer">🏠 返回学习空间</button>'
+            +'<button type="button" onclick="location.hash=\\'#__zx_cmd=lock&t=\\'+Date.now()" style="border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:6px 12px;background:rgba(255,255,255,.12);color:#fff;font-size:12px;font-weight:800;cursor:pointer">🔒 返回锁屏打卡</button>';
+          document.body.appendChild(bar);
+        })();`).catch(() => {});
+      }
+    }
     applyEyeCareOverlayToWindow(win, eyeCareEnabled);
     if (inPageUpdState) pushInPageUpdateOverlay();
   });
@@ -776,6 +798,18 @@ function createMainWindow(url, locale = 'zh', theme = 'blue') {
     if (win && !win.isDestroyed()) win.loadURL(desktopHomeUrl(url));
   });
   win.webContents.setWindowOpenHandler(({ url: target }) => {
+    const isBound = Boolean((readConfig().lockQuiz || {}).deviceKey);
+    if (isBound) {
+      // 已配对孩子电脑严禁跳出到外部浏览器（Chrome/Edge），站内链接直接在学习空间窗口内打开
+      try {
+        const tUrl = new URL(target);
+        const baseHost = new URL(validBaseUrl(readConfig().serverUrl) ? readConfig().serverUrl : DEFAULT_URL).host;
+        if (tUrl.host === baseHost && win && !win.isDestroyed()) {
+          win.loadURL(target).catch(() => {});
+        }
+      } catch (_) {}
+      return { action: 'deny' };
+    }
     if (target.startsWith('https://')) shell.openExternal(target);
     return { action: 'deny' };
   });

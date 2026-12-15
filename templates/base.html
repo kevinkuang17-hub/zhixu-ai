@@ -56,6 +56,31 @@
 {% if ui_skin in ('cat', 'dream') %}<link href="{{ url_for('static', filename='lq_' ~ ui_skin ~ '.css') }}?v={{ BUILD_STAMP }}" rel="stylesheet">{% endif %}{% endif %}
 {% block head_extra %}{% endblock %}
 {# 任何页面加 ?embed=1 就只显示正文（弹窗里看人脸复核等，同 CRM） #}
+{% if session.get('zx_device_child_mode') or request.args.get('pc_mode') == '1' %}<meta name="no-tab" content="1">
+<style id="zxChildShellCss">
+  #sidebar, .sidebar, .topbar, .page-tabs-wrap, .sidebar-toggle { display: none !important; }
+  .main-area { margin-left: 0 !important; padding-top: 56px !important; }
+  .content { padding-top: 10px !important; }
+  #zxChildTopbar {
+    position: fixed; top: 0; left: 0; right: 0; height: 54px; z-index: 1060;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 0 16px;
+    background: linear-gradient(90deg, rgba(255,255,255,.96), rgba(239,246,255,.96));
+    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    border-bottom: 1px solid rgba(59,130,246,.18);
+    box-shadow: 0 4px 18px rgba(15,23,42,.06);
+  }
+  .zx-ct-btn {
+    border: 0; border-radius: 999px; padding: 7px 14px; font-size: 13px; font-weight: 800;
+    display: inline-flex; align-items: center; gap: 6px; cursor: pointer; text-decoration: none !important;
+    transition: transform .12s ease, box-shadow .14s ease;
+  }
+  .zx-ct-btn:hover { transform: translateY(-1px); }
+  .zx-ct-home { background: linear-gradient(135deg, #2563eb, #06b6d4); color: #fff !important; box-shadow: 0 4px 12px rgba(37,99,235,.25); }
+  .zx-ct-back { background: #fff; color: #1e293b !important; border: 1px solid #cbd5e1; }
+  .zx-ct-lock { background: linear-gradient(135deg, #f59e0b, #f97316); color: #fff !important; box-shadow: 0 4px 12px rgba(245,158,11,.25); }
+  .zx-ct-title { font-size: 15px; font-weight: 900; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+</style>{% endif %}
 {% if request.args.get('embed') in ('1', 'true') %}<meta name="no-tab" content="1">
 <style id="otEmbed">#sidebar, .sidebar, .topbar, .page-tabs-wrap, .sidebar-toggle { display: none !important; }
   .main-area { margin-left: 0 !important; } body { background: var(--bg, #f6f7fb) !important; } .content { padding-top: 8px !important; }</style>
@@ -84,6 +109,18 @@
 </script>{% endif %}
 </head>
 <body data-is-admin="{{ 'true' if current_user.role == 'admin' else 'false' }}" data-page="{{ request.endpoint or '' }}" data-user-label="{{ (current_user.display_name or current_user.username or '知序会员') if current_user.is_authenticated else '知序会员' }}">
+{% if session.get('zx_device_child_mode') or request.args.get('pc_mode') == '1' %}
+<div id="zxChildTopbar">
+  <div style="display:flex;align-items:center;gap:8px">
+    <a class="zx-ct-btn zx-ct-home" href="{{ url_for('desktop_bound_space') }}" onclick="if(window.__zxPcBound){location.hash='#__zx_cmd=home&t='+Date.now();return false;}">🏠 返回专属学习空间</a>
+    <button type="button" class="zx-ct-btn zx-ct-back" onclick="if(history.length>1){history.back();}else{location.href='{{ url_for('desktop_bound_space') }}';}">← 上一页</button>
+  </div>
+  <div class="zx-ct-title">{{ APP_NAME }} · 专属学习空间</div>
+  <div style="display:flex;align-items:center;gap:8px">
+    <button type="button" class="zx-ct-btn zx-ct-lock" onclick="location.hash='#__zx_cmd=lock&t='+Date.now()">🔒 返回锁屏打卡</button>
+  </div>
+</div>
+{% endif %}
 <div class="app-shell">
   <aside class="sidebar" id="sidebar">
     <div class="sidebar-brand" role="button" tabindex="0" title="点击刷新本页" style="cursor:pointer" onclick="location.reload()">

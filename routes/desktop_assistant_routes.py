@@ -11,7 +11,19 @@ def desktop_bound_space():
     dev.last_seen = get_local_now()
     db.session.commit()
     rc = _get_device_remote_control(dev)
-    points_balance = _owner_points_balance(dev.owner_id or 0)
+    kids = []
+    try:
+        kids = LqKid.query.filter_by(owner_id=dev.owner_id).order_by(LqKid.id.asc()).all()
+    except Exception:
+        kids = []
+    req_kid_id = request.args.get('kid_id', type=int) or 0
+    active_kid = None
+    if kids:
+        active_kid = next((k for k in kids if k.id == req_kid_id), None) or kids[0]
+    if active_kid is not None:
+        points_balance = int(getattr(active_kid, 'points', 0) or 0)
+    else:
+        points_balance = _owner_points_balance(dev.owner_id or 0)
     today_bonus_claimed = get_setting(f'daily_bonus:{dev.id}:{get_local_now().strftime("%Y-%m-%d")}', '') == '1'
     resp = make_response(render_template(
         'zhixu/desktop_bound.html',
@@ -20,6 +32,9 @@ def desktop_bound_space():
         rc=rc,
         device_token=raw_token,
         points_balance=points_balance,
+        kids=[{'id': k.id, 'name': k.name, 'grade': getattr(k, 'grade', '') or '', 'points': int(getattr(k, 'points', 0) or 0)} for k in kids],
+        active_kid={'id': active_kid.id, 'name': active_kid.name, 'grade': getattr(active_kid, 'grade', '') or '', 'points': int(getattr(active_kid, 'points', 0) or 0)} if active_kid else None,
+        blocked_notice=(request.args.get('blocked') == '1'),
         today_bonus_claimed=today_bonus_claimed,
     ))
     resp.set_cookie('zhixu_dev_token', raw_token, httponly=False, samesite='Lax', max_age=86400 * 30)

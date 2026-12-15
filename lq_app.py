@@ -178,11 +178,40 @@ def _device_token_auto_auth():
     p = request.path or ''
     if p.startswith('/static/') or p == '/favicon.ico':
         return None
-    # 若当前是已配对孩子电脑的受限免密会话，禁止越权访问系统后台与家长远程管控页
+    # 若当前是已配对孩子电脑的受限免密会话，严格隔离在家长已授权的孩子应用内，禁止越权跳入网页版门户/管理员后台
     if session.get('zx_device_child_mode'):
-        if (p == '/users' or p.startswith('/users/') or p.startswith('/admin')
-                or p.startswith('/lockquiz/remote') or p.startswith('/lockquiz/device/')):
+        child_blocked = (
+            '/users', '/admin', '/apps', '/security', '/downloads', '/settings', '/notices',
+            '/lockquiz/remote', '/lockquiz/device/', '/lockquiz/kids', '/lockquiz/books',
+        )
+        if any(p == bp or p.startswith(bp) for bp in child_blocked):
             return redirect(url_for('desktop_bound_space'))
+        # 校验具体应用是否获家长授权（防止孩子直接输入未授权应用网址绕过）
+        try:
+            _cdev = db.session.get(LqDevice, int(session.get('zx_device_child_mode')))
+            if _cdev:
+                _crc = _get_device_remote_control(_cdev)
+                _app_perm_map = {
+                    '/zhixu/duolingo': 'allow_duolingo',
+                    '/zhixu/science-lab': 'allow_science_lab',
+                    '/zhixu/quiet-book': 'allow_quiet_book',
+                    '/zhixu/perler-beads': 'allow_perler_beads',
+                    '/zhixu/beatbox': 'allow_beatbox',
+                    '/zhixu/guka-squishy': 'allow_guka_squishy',
+                    '/zhixu/story-book': 'allow_story_book',
+                    '/zhixu/dream-town': 'allow_dream_town',
+                    '/zhixu/class-pets': 'allow_pets',
+                    '/zhixu/ai-assistant': 'xiaodou_enabled',
+                    '/zhixu/ai-apps': 'allow_ai_apps',
+                    '/zhixu/screen-tools': 'allow_screen_tools',
+                }
+                for _apfx, _akey in _app_perm_map.items():
+                    if p == _apfx or p.startswith(_apfx + '/'):
+                        if not _crc.get(_akey, False):
+                            return redirect(url_for('desktop_bound_space', blocked='1'))
+                        break
+        except Exception:
+            pass
         return None
     if current_user.is_authenticated:
         return None

@@ -34,12 +34,12 @@ body{margin:0;min-height:100vh;background:linear-gradient(145deg,#eff6ff 0%,#fdf
 <body>
 <aside class="zx-dock" aria-label="快捷功能栏">
   {% if rc.xiaodou_enabled %}
-  <a class="zx-dock-item" href="{{ url_for('zhixu_ai_assistant', mode='homework', device_token=device_token) }}" title="知序小豆 · AI 语音助手">
+  <a class="zx-dock-item" href="{{ url_for('zhixu_ai_assistant', mode='homework', device_token=device_token, pc_mode='1') }}" title="知序小豆 · AI 语音助手">
     <svg viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg><span>知序小豆</span>
   </a>
   {% endif %}
   {% if rc.allow_learning %}
-  <a class="zx-dock-item" href="{{ url_for('lq_home', device_token=device_token) }}" title="智能学习中心 & 电子书">
+  <a class="zx-dock-item" href="{{ url_for('lq_home', device_token=device_token, pc_mode='1') }}" title="智能学习中心 & 电子书">
     <svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg><span>学习中心</span>
   </a>
   {% endif %}
@@ -54,17 +54,17 @@ body{margin:0;min-height:100vh;background:linear-gradient(145deg,#eff6ff 0%,#fdf
   </a>
   {% endif %}
   {% if rc.allow_pets %}
-  <a class="zx-dock-item" href="/zhixu/class-pets?device_token={{ device_token }}" title="AI 萌宠成长乐园">
+  <a class="zx-dock-item" href="/zhixu/class-pets?device_token={{ device_token }}&pc_mode=1" title="AI 萌宠成长乐园">
     <svg viewBox="0 0 24 24"><path d="M12 21s-7-4.4-9-8.5C1.5 9.2 3.8 6 7 6c1.9 0 3.6 1 5 2.6C13.4 7 15.1 6 17 6c3.2 0 5.5 3.2 4 6.5-2 4.1-9 8.5-9 8.5z"/></svg><span>萌宠乐园</span>
   </a>
   {% endif %}
   {% if rc.allow_ai_apps %}
-  <a class="zx-dock-item" href="{{ url_for('zhixu_ai_apps_plaza', device_token=device_token) }}" title="AI 应用广场">
+  <a class="zx-dock-item" href="{{ url_for('zhixu_ai_apps_plaza', device_token=device_token, pc_mode='1') }}" title="AI 应用广场">
     <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg><span>应用广场</span>
   </a>
   {% endif %}
   {% if rc.allow_screen_tools %}
-  <a class="zx-dock-item" href="{{ url_for('zhixu_screen_tools', device_token=device_token) }}" title="智能截屏与电子书工坊">
+  <a class="zx-dock-item" href="{{ url_for('zhixu_screen_tools', device_token=device_token, pc_mode='1') }}" title="智能截屏与电子书工坊">
     <svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span>截屏工坊</span>
   </a>
   {% endif %}
@@ -84,8 +84,8 @@ body{margin:0;min-height:100vh;background:linear-gradient(145deg,#eff6ff 0%,#fdf
   <a class="zx-dock-item" href="#__zx_cmd=check-update" title="检查最新版本">
     <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-15.5 6.3L3 16"/><path d="M3 12a9 9 0 0 1 15.5-6.3L21 8"/></svg><span>检查更新</span>
   </a>
-  <a class="zx-dock-item" href="{{ url_for('login', keep_bound='1') }}" title="临时切换家长/教师账号（不影响本机永久绑定）">
-    <svg viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg><span>家长登录</span>
+  <a class="zx-dock-item" href="{{ url_for('login', keep_bound='1') }}" onclick="return confirm('此入口仅供家长/老师切换后台使用，孩子请留在专属学习空间哦。确定继续？');" title="家长/教师管理入口（不影响本机永久绑定）" style="opacity:.72">
+    <svg viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg><span>家长入口</span>
   </a>
 </aside>
 
@@ -97,19 +97,40 @@ body{margin:0;min-height:100vh;background:linear-gradient(145deg,#eff6ff 0%,#fdf
     <p style="color:#475569;line-height:1.7">{{ rc.lock_message }}</p>
   </div>
   {% else %}
+  {% if blocked_notice %}
+  <div style="background:#fff7ed;border:1.5px solid #fdba74;color:#9a3412;border-radius:16px;padding:12px 16px;margin-bottom:14px;font-size:13px;font-weight:800">
+    🛡️ 该应用尚未获得家长授权开放，已为你安全留在专属学习空间！
+  </div>
+  {% endif %}
   <section class="hero">
     <div class="brand">
       <img src="{{ url_for('static', filename='zhixu-logo.svg') }}?v=20261209f" alt="{{ brand }}">
       <div>
         <h1>{{ brand }} · 专属学习空间</h1>
-        <p>已绑定本电脑免密直达 · 仅展示家长已授权开放的学习应用</p>
+        <p>已绑定本电脑 · 所有应用均在儿童安全壳内运行，随时可一键返回学习空间或锁屏打卡</p>
       </div>
     </div>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
       <span class="badge" style="background:#fef3c7;color:#92400e">🪙 可用积分：<strong id="ptBal">{{ points_balance or 0 }}</strong> 分</span>
       <span class="badge">✅ {{ device.name or ('学习电脑 #' ~ device.id) }}</span>
+      <a href="#__zx_cmd=lock" style="display:inline-flex;align-items:center;gap:5px;padding:6px 14px;border-radius:999px;background:linear-gradient(135deg,#f59e0b,#f97316);color:#fff;font-size:12.5px;font-weight:800;text-decoration:none;box-shadow:0 6px 14px rgba(245,158,11,.25)">🔒 去刷脸打卡赚积分</a>
     </div>
   </section>
+
+  {% if kids %}
+  <section style="background:#fff;border:1px solid #dbeafe;border-radius:18px;padding:12px 16px;margin-bottom:18px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;box-shadow:0 6px 16px rgba(37,99,235,.04)">
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <span style="font-size:13px;font-weight:800;color:#475569">👧 当前学习小伙伴：</span>
+      {% for k in kids %}
+      <a href="{{ url_for('desktop_bound_space', device_token=device_token, kid_id=k.id) }}" style="display:inline-flex;align-items:center;gap:6px;padding:6px 13px;border-radius:999px;text-decoration:none;font-size:12.5px;font-weight:800;{{ 'background:linear-gradient(135deg,#2563eb,#06b6d4);color:#fff;box-shadow:0 4px 12px rgba(37,99,235,.22)' if (active_kid and active_kid.id == k.id) else 'background:#f1f5f9;color:#334155' }}">
+        <span>{{ k.name }}</span>{% if k.grade %}<span style="opacity:.82;font-size:11px">({{ k.grade }})</span>{% endif %}
+        <span style="background:rgba(255,255,255,.24);padding:1px 7px;border-radius:999px;font-size:11px">🪙 {{ k.points }}</span>
+      </a>
+      {% endfor %}
+    </div>
+    <span style="font-size:12px;color:#64748b">积分与智学中心实时同步 · 点击下方已授权应用即可直接学习</span>
+  </section>
+  {% endif %}
 
   <!-- 激发孩子学习的三大互动卡片：番茄专注钟 + 每日三连闯关 + 积分兑换电脑时长 -->
   <section style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-bottom:22px">
@@ -268,7 +289,7 @@ body{margin:0;min-height:100vh;background:linear-gradient(145deg,#eff6ff 0%,#fdf
 
   <section class="grid">
     {% if rc.xiaodou_enabled %}
-    <a class="card" href="{{ url_for('zhixu_ai_assistant', mode='homework', device_token=device_token) }}">
+    <a class="card" href="{{ url_for('zhixu_ai_assistant', mode='homework', device_token=device_token, pc_mode='1') }}">
       <div class="icon">🎙</div>
       <h3>知序小豆 · AI 语音助手</h3>
       <p>{% if rc.xiaodou_homework_only %}专注作业辅导模式：支持实时语音提问与启发式讲题。{% else %}支持语音对话、作业辅导、英语口语陪练与暖心陪伴。{% endif %}</p>
@@ -277,7 +298,7 @@ body{margin:0;min-height:100vh;background:linear-gradient(145deg,#eff6ff 0%,#fdf
     {% endif %}
 
     {% if rc.allow_learning %}
-    <a class="card" href="{{ url_for('lq_home', device_token=device_token) }}">
+    <a class="card" href="{{ url_for('lq_home', device_token=device_token, pc_mode='1') }}">
       <div class="icon">📚</div>
       <h3>智能学习中心 &amp; 电子书</h3>
       <p>每日打卡答题、错题本巩固以及家长推送的电脑电子书阅读资料。</p>
@@ -358,7 +379,7 @@ body{margin:0;min-height:100vh;background:linear-gradient(145deg,#eff6ff 0%,#fdf
     {% endif %}
 
     {% if rc.allow_pets %}
-    <a class="card" href="/zhixu/class-pets?device_token={{ device_token }}">
+    <a class="card" href="/zhixu/class-pets?device_token={{ device_token }}&pc_mode=1">
       <div class="icon">🐾</div>
       <h3>AI 萌宠成长乐园</h3>
       <p>查看你的守护宠物成长等级、打卡积分兑换与荣誉档案。</p>
@@ -367,7 +388,7 @@ body{margin:0;min-height:100vh;background:linear-gradient(145deg,#eff6ff 0%,#fdf
     {% endif %}
 
     {% if rc.allow_ai_apps %}
-    <a class="card" href="{{ url_for('zhixu_ai_apps_plaza', device_token=device_token) }}">
+    <a class="card" href="{{ url_for('zhixu_ai_apps_plaza', device_token=device_token, pc_mode='1') }}">
       <div class="icon">🚀</div>
       <h3>AI 学习应用广场</h3>
       <p>学科小游戏、古诗背诵、英语练习等 370+ 款智能互动应用。</p>
@@ -376,7 +397,7 @@ body{margin:0;min-height:100vh;background:linear-gradient(145deg,#eff6ff 0%,#fdf
     {% endif %}
 
     {% if rc.allow_screen_tools %}
-    <a class="card" href="{{ url_for('zhixu_screen_tools', device_token=device_token) }}">
+    <a class="card" href="{{ url_for('zhixu_screen_tools', device_token=device_token, pc_mode='1') }}">
       <div class="icon">📸</div>
       <h3>智能截屏与电子书工坊</h3>
       <p>截图自动去重拼图、转 PDF / JPG / Word 并直存电子书库。</p>
