@@ -893,6 +893,43 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  build-android-apk:
+    name: Build native Android APK (Capacitor)
+    needs: [validate]
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build Capacitor Android APK
+        working-directory: mobile
+        run: |
+          npm install --no-audit --no-fund
+          npx cap add android
+          npx cap sync android
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+          mkdir -p ../dist-android
+          cp app/build/outputs/apk/debug/app-debug.apk ../dist-android/ZhixuAI-Android.apk
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: zhixu-android-apk
+          path: mobile/dist-android/ZhixuAI-Android.apk
+          if-no-files-found: warn
+          retention-days: 30
+
   verify-pull-request-builds:
     name: Verify Windows and Chrome build artifacts
     needs: [build-windows, build-chrome, build-desktop-other, wsi-browser-e2e]

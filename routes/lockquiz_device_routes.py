@@ -2066,6 +2066,57 @@ def api_mobile_pc_control():
     return jsonify({'ok': True, 'msg': msg, 'computer_enabled': bool(rc.get('computer_enabled', True))})
 
 
+@app.route('/api/mobile/study-summary')
+@login_required
+def api_mobile_study_summary():
+    """原生移动 App 首页「今日学习战报 & 实时提醒」汇总接口。"""
+    now_dt = get_local_now()
+    today_start = now_dt.replace(hour=0, minute=0, second=0, microsecond=0)
+    unread_notices = 0
+    recent_alerts = []
+    try:
+        unread_notices = LqNotice.query.filter_by(owner_id=current_user.id, is_read=False).count()
+        rows = LqNotice.query.filter(
+            LqNotice.owner_id == current_user.id,
+            LqNotice.created_at >= today_start,
+        ).order_by(LqNotice.id.desc()).limit(5).all()
+        recent_alerts = [
+            {
+                'title': str(n.title or '')[:80],
+                'category': str(n.category or '提醒'),
+                'time': n.created_at.strftime('%H:%M') if n.created_at else '',
+            }
+            for n in rows
+        ]
+    except Exception:
+        pass
+
+    today_earned = 0
+    today_records = 0
+    kids_total_points = 0
+    try:
+        kids = LqKid.query.filter_by(owner_id=current_user.id).all()
+        kids_total_points = sum(int(getattr(k, 'points', 0) or 0) for k in kids)
+        logs = LqPointLog.query.filter(
+            LqPointLog.owner_id == current_user.id,
+            LqPointLog.created_at >= today_start,
+        ).all()
+        today_records = len(logs)
+        today_earned = sum(int(getattr(x, 'delta', 0) or 0) for x in logs if int(getattr(x, 'delta', 0) or 0) > 0)
+    except Exception:
+        pass
+
+    return jsonify({
+        'ok': True,
+        'date': now_dt.strftime('%Y-%m-%d'),
+        'unread_notices': int(unread_notices),
+        'today_earned': int(today_earned),
+        'today_records': int(today_records),
+        'kids_total_points': int(kids_total_points),
+        'alerts': recent_alerts,
+    })
+
+
 @app.route('/lockquiz/remote-control/send-report', methods=['POST'])
 @login_required
 def lq_remote_control_send_report():

@@ -113,9 +113,20 @@ html[data-m-theme="dark"] .m-ico-btn{background:#1e293b!important;color:#e2e8f0!
 .m-q-card span{display:block;font-size:11.5px;color:#64748b;margin-top:2px}
 
 /* 无缝内嵌工作区（URL 始终留在 /mobile-app，iOS 永不弹出网址栏/刷新/转发栏） */
-.m-frame-wrap{position:absolute;inset:0;background:#fff;display:none;z-index:15}
+.m-frame-wrap{position:absolute;inset:0;background:#f8fafc;display:none;z-index:15}
 .m-frame-wrap.open{display:block}
 .m-frame{width:100%;height:100%;border:0;display:block;background:#fff}
+.m-skeleton{position:absolute;inset:0;z-index:5;background:#f8fafc;padding:18px 16px;display:flex;flex-direction:column;gap:14px}
+.m-skel-box{border-radius:18px;background:linear-gradient(90deg,#e2e8f0 25%,#f1f5f9 50%,#e2e8f0 75%);background-size:200% 100%;animation:mSkel 1.2s ease-in-out infinite}
+@keyframes mSkel{0%{background-position:200% 0}100%{background-position:-200% 0}}
+.m-bell-wrap{position:relative;display:inline-flex}
+.m-bell-dot{position:absolute;top:-3px;right:-3px;min-width:16px;height:16px;border-radius:999px;background:#ef4444;color:#fff;font-size:10px;font-weight:900;display:none;align-items:center;justify-content:center;padding:0 4px;border:1.5px solid #fff}
+.m-stat-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.m-stat-item{background:#f8fafc;border-radius:14px;padding:10px 6px}
+.m-stat-item strong{display:block;font-size:17px;font-weight:900;color:#4f46e5}
+.m-stat-item span{font-size:11px;color:#64748b;font-weight:700}
+html[data-m-theme="dark"] .m-stat-item{background:#0f172a}
+html[data-m-theme="dark"] .m-skeleton{background:#0f172a}
 
 /* 底部原生 5-Tab 导航（无刷新、无转发） */
 .m-tabbar{flex-shrink:0;height:calc(62px + env(safe-area-inset-bottom,0px));padding:4px 6px env(safe-area-inset-bottom,0px);background:rgba(255,255,255,.96);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-top:1px solid rgba(148,163,184,.18);display:grid;grid-template-columns:repeat(5,1fr);align-items:center;z-index:30}
@@ -170,7 +181,11 @@ html[data-m-theme="dark"] .m-ico-btn{background:#1e293b!important;color:#e2e8f0!
     </div>
     <div class="m-top-title" id="mTopTitle"></div>
     <div class="m-top-right">
-      <button type="button" class="m-ico-btn" onclick="openModule('通知提醒','/notices?embed=1','home')" title="消息提醒">🔔</button>
+      <button type="button" class="m-ico-btn" onclick="openMobileQrScanner()" title="扫一扫授权孩子电脑">📷</button>
+      <span class="m-bell-wrap">
+        <button type="button" class="m-ico-btn" onclick="openModule('通知提醒','/notices?embed=1','home')" title="消息提醒">🔔</button>
+        <span class="m-bell-dot" id="mBellDot">0</span>
+      </span>
       <button type="button" class="m-ico-btn" onclick="switchTab('me')" title="设置与我的">⚙️</button>
     </div>
   </header>
@@ -195,6 +210,16 @@ html[data-m-theme="dark"] .m-ico-btn{background:#1e293b!important;color:#e2e8f0!
         {% else %}
         <div class="m-kid-row"><span class="m-kid-chip">✨ 点击下方「智学中心」管理孩子学习计划</span></div>
         {% endif %}
+      </div>
+
+      <div class="m-sec-title"><span>📊 今日学习战报 &amp; 提醒</span><span class="m-sec-sub" id="mReportDate">实时汇总</span></div>
+      <div class="m-card" id="mStudyReportCard">
+        <div class="m-stat-row">
+          <div class="m-stat-item"><strong id="mRepEarned">+0</strong><span>今日赚取积分</span></div>
+          <div class="m-stat-item"><strong id="mRepRecords">0</strong><span>今日打卡动态</span></div>
+          <div class="m-stat-item"><strong id="mRepTotal">0</strong><span>孩子总积分</span></div>
+        </div>
+        <div id="mRepAlerts" style="margin-top:10px;font-size:12px;color:#475569;line-height:1.65"></div>
       </div>
 
       <div class="m-sec-title"><span>王牌学习与创意馆</span><span class="m-sec-sub">8 大交互应用</span></div>
@@ -368,8 +393,13 @@ html[data-m-theme="dark"] .m-ico-btn{background:#1e293b!important;color:#e2e8f0!
       </div>
     </div>
 
-    <!-- 内嵌子模块视图（保持 URL 永远是 /mobile-app） -->
+    <!-- 内嵌子模块视图（保持 URL 永远是 /mobile-app，带原生骨架屏过渡） -->
     <div class="m-frame-wrap" id="mFrameWrap">
+      <div class="m-skeleton" id="mFrameSkeleton">
+        <div class="m-skel-box" style="height:110px"></div>
+        <div class="m-skel-box" style="height:180px"></div>
+        <div class="m-skel-box" style="height:120px"></div>
+      </div>
       <iframe id="mFrame" class="m-frame" allow="camera; microphone; autoplay; fullscreen"></iframe>
     </div>
   </main>
@@ -579,15 +609,107 @@ function switchTab(k, devId) {
 function openModule(title, url, tabKey) {
   var fw = document.getElementById('mFrameWrap');
   var fr = document.getElementById('mFrame');
+  var sk = document.getElementById('mFrameSkeleton');
   var tl = document.getElementById('mTopLeft');
   var tt = document.getElementById('mTopTitle');
   if (!fw || !fr) return;
+  if (sk) sk.style.display = 'flex';
+  fr.onload = function () { if (sk) sk.style.display = 'none'; };
   fr.src = url;
   fw.classList.add('open');
   if (tl) tl.innerHTML = '<button type="button" class="m-ico-btn" onclick="switchTab(\'home\')" aria-label="返回">‹</button>';
   if (tt) tt.textContent = title || '{{ brand }}';
   setActiveTab(tabKey || 'home');
 }
+
+// 5. 顶栏原生「📷 扫一扫」授权孩子电脑（扫码后在 App 内无缝完成授权，不跳出浏览器）
+async function openMobileQrScanner() {
+  var old = document.getElementById('mQrOverlay');
+  if (old) old.remove();
+  var ov = document.createElement('div');
+  ov.id = 'mQrOverlay';
+  ov.style.cssText = 'position:fixed;inset:0;z-index:99996;background:rgba(15,23,42,.86);backdrop-filter:blur(8px);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px';
+  ov.innerHTML = '<div style="width:min(380px,94vw);background:#fff;border-radius:26px;padding:18px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.45)">'
+    + '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px"><strong style="font-size:15.5px;color:#0f172a">📷 扫一扫授权孩子电脑</strong><button type="button" id="mQrClose" style="border:0;background:#f1f5f9;border-radius:999px;padding:5px 12px;font-size:12px;font-weight:800;cursor:pointer">关闭</button></div>'
+    + '<div style="position:relative;width:100%;aspect-ratio:4/3;border-radius:16px;overflow:hidden;background:#0f172a;margin-bottom:10px"><video id="mQrVid" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover"></video><div style="position:absolute;inset:15%;border:2.5px dashed #38bdf8;border-radius:14px;pointer-events:none"></div></div>'
+    + '<div id="mQrMsg" style="font-size:12.5px;color:#2563eb;font-weight:700;line-height:1.5">请对准孩子电脑锁屏上的家长授权二维码…</div>'
+    + '</div>';
+  document.body.appendChild(ov);
+  var stream = null, timer = null;
+  function stopQr() {
+    if (timer) { clearInterval(timer); timer = null; }
+    if (stream) { try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} stream = null; }
+    if (ov) ov.remove();
+  }
+  document.getElementById('mQrClose').onclick = stopQr;
+  ov.onclick = function (e) { if (e.target === ov) stopQr(); };
+  var msg = document.getElementById('mQrMsg');
+  try {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('no_cam');
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+    var v = document.getElementById('mQrVid');
+    v.srcObject = stream;
+    await v.play().catch(function () {});
+    if (typeof window.BarcodeDetector === 'function') {
+      var det = new window.BarcodeDetector({ formats: ['qr_code'] });
+      timer = setInterval(async function () {
+        try {
+          var codes = await det.detect(v);
+          if (codes && codes.length) {
+            var raw = String(codes[0].rawValue || '').trim();
+            if (raw.indexOf('/lockquiz/qr-unlock/') >= 0) {
+              stopQr();
+              var u = new URL(raw, location.origin);
+              u.searchParams.set('embed', '1');
+              openModule('扫码授权孩子电脑', u.pathname + u.search, 'control');
+            }
+          }
+        } catch (e) {}
+      }, 350);
+    } else {
+      msg.textContent = '当前系统 WebView 暂不支持自动识别二维码，请用手机系统相机扫码后在知序 AI 中打开。';
+      msg.style.color = '#b45309';
+    }
+  } catch (e) {
+    msg.textContent = '请允许相机权限，或直接使用手机系统相机扫描孩子电脑二维码。';
+    msg.style.color = '#dc2626';
+  }
+}
+
+// 6. 加载「今日学习战报 & 未读提醒红点」
+function loadStudySummary() {
+  if (!document.getElementById('mStudyReportCard')) return;
+  fetch('/api/mobile/study-summary?_t=' + Date.now(), { credentials: 'same-origin' })
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      if (!d || !d.ok) return;
+      var dt = document.getElementById('mReportDate');
+      if (dt && d.date) dt.textContent = d.date;
+      var e1 = document.getElementById('mRepEarned'); if (e1) e1.textContent = '+' + (d.today_earned || 0);
+      var e2 = document.getElementById('mRepRecords'); if (e2) e2.textContent = String(d.today_records || 0);
+      var e3 = document.getElementById('mRepTotal'); if (e3) e3.textContent = String(d.kids_total_points || 0);
+      var dot = document.getElementById('mBellDot');
+      if (dot) {
+        if (d.unread_notices > 0) {
+          dot.textContent = d.unread_notices > 99 ? '99+' : String(d.unread_notices);
+          dot.style.display = 'inline-flex';
+        } else {
+          dot.style.display = 'none';
+        }
+      }
+      var al = document.getElementById('mRepAlerts');
+      if (al) {
+        if (d.alerts && d.alerts.length) {
+          al.innerHTML = d.alerts.slice(0, 3).map(function (a) {
+            return '<div style="padding:4px 0;border-top:1px dashed #e2e8f0">🔔 <strong>' + String(a.time || '') + '</strong> [' + String(a.category || '').replace(/</g, '&lt;') + '] ' + String(a.title || '').replace(/</g, '&lt;') + '</div>';
+          }).join('');
+        } else {
+          al.innerHTML = '<div style="color:#94a3b8;text-align:center">✅ 今日暂无异常提醒，学习状态良好</div>';
+        }
+      }
+    }).catch(function () {});
+}
+setTimeout(loadStudySummary, 400);
 
 async function doNativeLogout() {
   try { await fetch('/logout', { credentials: 'same-origin' }); } catch (e) {}
