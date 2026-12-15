@@ -90,6 +90,7 @@ services:
       - ./data/backups:/data/backups
       - ./static/updates:/app/static/updates:ro
       - ./data/website-intelligence:/data/wsi:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
     environment:
       LQ_INSTANCE: /data/instance
       LQ_MEDIA_DIR: /data/media

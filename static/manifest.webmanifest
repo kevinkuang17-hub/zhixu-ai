@@ -2,7 +2,7 @@
   "name": "知序 AI · 智能学习与教学平台",
   "short_name": "知序 AI",
   "description": "知序 AI 官方原生体验移动客户端（防转发、动态水印、网页端实时同步更新）",
-  "start_url": "/apps?app_shell=1",
+  "start_url": "/mobile-app",
   "scope": "/",
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],

@@ -7868,7 +7868,7 @@ def _find_ios_signing_certs():
         if h not in host_candidates:
             host_candidates.append(h)
     for dom in host_candidates:
-        for base in (f'/etc/letsencrypt/live/{dom}', f'/etc/nginx/ssl/{dom}', '/etc/nginx/ssl', os.path.join(A.BASE_DIR, 'instance', 'certs')):
+        for base in (f'/etc/letsencrypt/live/{dom}', f'/etc/nginx/ssl/{dom}', '/etc/nginx/ssl', '/data/instance/certs', os.path.join(A.BASE_DIR, 'instance', 'certs')):
             cert_p = os.path.join(base, 'cert.pem')
             full_p = os.path.join(base, 'fullchain.pem')
             key_p = os.path.join(base, 'privkey.pem')
@@ -7903,7 +7903,7 @@ def download_ios_mobileconfig():
     from xml.sax.saxutils import escape as _xesc
     brand = get_brand() or '知序 AI'
     origin = request.host_url.rstrip('/')
-    target_url = origin + '/apps?app_shell=1'
+    target_url = origin + '/mobile-app'
     icon_path = os.path.join(A.BASE_DIR, 'static', 'icons', 'icon-180.png')
     icon_b64 = ''
     if os.path.isfile(icon_path):
@@ -7922,7 +7922,7 @@ def download_ios_mobileconfig():
       <key>FullScreen</key>
       <true/>
       <key>IgnoreManifestScope</key>
-      <false/>
+      <true/>
       <key>IsRemovable</key>
       <true/>
       <key>Label</key>
@@ -7983,6 +7983,53 @@ def download_ios_mobileconfig():
     resp.headers['X-Zhixu-Profile-Signed'] = '1' if is_signed else '0'
     resp.headers['Cache-Control'] = 'no-store'
     return resp
+
+
+@app.route('/mobile-app', methods=['GET', 'POST'])
+def mobile_app_shell():
+    """Zero-redirect native mobile App entry (iOS FullScreen WebClip & Android App): keeps URL locked at /mobile-app so iOS never opens SFSafariViewController bars."""
+    if request.method == 'POST':
+        data = request.get_json(silent=True) or request.form
+        uname = (data.get('username') or '').strip()
+        pwd = (data.get('password') or '').strip()
+        if not uname or not pwd:
+            return jsonify({'ok': False, 'error': '请输入账号和密码'}), 400
+        u = User.query.filter((User.username == uname) | (User.phone == uname) | (User.email == uname)).first()
+        if not u or not u.is_active or not check_password_hash(u.password_hash or '', pwd):
+            return jsonify({'ok': False, 'error': '账号或密码不正确'}), 401
+        login_user(u, remember=True)
+        session['zhixu_account_role'] = str(u.role or '')
+        session['zhixu_password_stamp'] = u.password_changed_at.isoformat() if u.password_changed_at else ''
+        session['zhixu_security_revision'] = int(u.security_revision or 1)
+        return jsonify({'ok': True, 'user_label': u.display_name or u.username})
+
+    logged_in = bool(current_user.is_authenticated)
+    kids = []
+    devices = []
+    if logged_in:
+        try:
+            q_kids = LqKid.query.filter_by(owner_id=current_user.id).order_by(LqKid.id.asc()).all()
+            kids = [{'id': k.id, 'name': k.name, 'grade': getattr(k, 'grade', '') or '', 'points': int(getattr(k, 'points', 0) or 0)} for k in q_kids]
+        except Exception:
+            kids = []
+        try:
+            q_devs = LqDevice.query.filter_by(owner_id=current_user.id).order_by(LqDevice.id.asc()).all()
+            now_dt = A.get_local_now()
+            for d in q_devs:
+                online = bool(d.last_seen and (now_dt - d.last_seen).total_seconds() < 180)
+                devices.append({'id': d.id, 'name': d.name or f'学习电脑 #{d.id}', 'online': online})
+        except Exception:
+            devices = []
+    return render_template(
+        'zhixu/mobile_app.html',
+        brand=get_brand() or '知序 AI',
+        version=str(A.VERSION),
+        logged_in=logged_in,
+        user_label=(current_user.display_name or current_user.username) if logged_in else '',
+        is_admin=bool(logged_in and current_user.role == 'admin'),
+        kids=kids,
+        devices=devices,
+    )
 
 
 @app.route('/downloads/mobile/<platform>')

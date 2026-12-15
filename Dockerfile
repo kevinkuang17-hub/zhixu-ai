@@ -6,7 +6,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 TZ=Asia/Shanghai LQ_INSTANCE=/d
 # ffmpeg：作业视频 H.265 → H.264、AI 老师课合成视频；poppler-utils：PDF 课本出页图；libgl1 + libglib2.0-0：本机批改作业（RapidOCR）；
 # tesseract：RapidOCR 用不了时退到它；fonts-wqy-zenhei：生成课件 / 壁纸里的中文字
 RUN (sed -i 's#deb.debian.org#mirrors.aliyun.com#g' /etc/apt/sources.list.d/*.sources 2>/dev/null || true) \
-    && apt-get update && apt-get install -y --no-install-recommends tzdata ffmpeg poppler-utils libgl1 libglib2.0-0 \
+    && apt-get update && apt-get install -y --no-install-recommends tzdata openssl ffmpeg poppler-utils libgl1 libglib2.0-0 \
        tesseract-ocr tesseract-ocr-chi-sim fonts-wqy-zenhei \
     && ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone && rm -rf /var/lib/apt/lists/*
 WORKDIR /app

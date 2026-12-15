@@ -5,7 +5,7 @@
   "bundledWebRuntime": false,
   "appendUserAgent": "ZhixuMobileApp/1.0",
   "server": {
-    "url": "https://portal.aikstar.com/apps?app_shell=1",
+    "url": "https://portal.aikstar.com/mobile-app",
     "cleartext": false,
     "allowNavigation": [
       "portal.aikstar.com",
