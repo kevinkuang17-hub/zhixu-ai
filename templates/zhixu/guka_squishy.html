@@ -41,7 +41,10 @@
       <button type="button" id="tabSquishBtn" onclick="gkSwitchMode('squish')">🍡 3D 解压捏捏乐</button>
       <button type="button" id="tabPopitBtn" onclick="gkSwitchMode('popit')">🫧 彩虹灭鼠先锋</button>
     </div>
-    <a href="{{ url_for('app_portal') }}" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold">← 返回门户</a>
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+      <button type="button" data-zx-fs-btn class="btn btn-sm btn-dark rounded-pill px-3 fw-bold" onclick="ZXCreative.toggleWorkspaceFullscreen('.gk-shell','🍡 奶油胶咕卡捏捏 · 全屏手工创作台（含奶油胶与贴纸）')">🖥️ 全屏沉浸</button>
+      <a href="{{ url_for('app_portal') }}" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold">← 返回门户</a>
+    </div>
   </div>
 
   <div id="gkPanelGuka" class="gk-grid">

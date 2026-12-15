@@ -21,7 +21,10 @@
         <div style="font-size:12px;color:#64748b">每章由孩子亲自做选择决定剧情结局 · 支持双语朗读与 1:1 专属故事书打印</div>
       </div>
     </div>
-    <a href="{{ url_for('app_portal') }}" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold">← 返回门户</a>
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+      <button type="button" data-zx-fs-btn class="btn btn-sm btn-dark rounded-pill px-3 fw-bold" onclick="ZXCreative.toggleWorkspaceFullscreen('.sb-shell','📖 AI 魔法互动绘本 · 全屏阅读创作台')">🖥️ 全屏沉浸</button>
+      <a href="{{ url_for('app_portal') }}" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold">← 返回门户</a>
+    </div>
   </div>
 
   <div class="sb-setup" id="sbSetup">

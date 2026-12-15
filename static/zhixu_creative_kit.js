@@ -1071,8 +1071,127 @@ window.ZXCreative = (function () {
       setTimeout(function () { showRestrictionOverlay(); }, 350);
     }
   }
+  // ===== 🖥️ 全屏沉浸工作台引擎（支持 8 大应用带零件/工具箱一起满屏，兼容桌面助手 & 浏览器 & ESC 退出） =====
+  var _zxFsEl = null;
+  var _zxFsOrigBg = '';
+  function _ensureFsStyle() {
+    if (document.getElementById('zxWsFsStyle')) return;
+    var st = document.createElement('style');
+    st.id = 'zxWsFsStyle';
+    st.textContent = [
+      'body.zx-ws-fs-lock{overflow:hidden!important}',
+      'body.zx-ws-fs-lock #zxCmdFab{display:none!important}',
+      '.zx-ws-fs-active{position:fixed!important;inset:0!important;z-index:9980!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;margin:0!important;border-radius:0!important;border:0!important;overflow-y:auto!important;overflow-x:hidden!important;padding:54px 20px 24px!important;box-sizing:border-box!important;background:var(--zx-fs-bg,#f8fafc)!important}',
+      '.zx-ws-fs-active#slSnapStudio,.zx-ws-fs-active#slCurlStudio{background:linear-gradient(180deg,#fffdf8,#f8fafc)!important}',
+      '.zx-ws-fs-active#slSnapStudio #scPartsTray{max-height:calc(100vh - 340px)!important}',
+      '.zx-ws-fs-active#slSnapStudio .sc-grid-wrap{grid-template-columns:1.45fr 1fr!important;gap:18px!important}',
+      '.zx-ws-fs-active#slCurlStudio .sc-grid-wrap{grid-template-columns:1.55fr 1fr!important;gap:18px!important}',
+      '.zx-ws-fs-active#duoApp{padding:48px 12px 12px!important;height:100vh!important;overflow:hidden!important}',
+      '.zx-ws-fs-active.pb-shell .pb-grid-layout{max-width:none!important}',
+      '.zx-ws-fs-active.sl-main{grid-template-columns:1.55fr 1fr!important;padding-top:58px!important;background:#f8fafc!important}',
+      '#zxWsFsHud{position:fixed;top:10px;right:16px;z-index:9995;display:none;align-items:center;gap:8px;background:rgba(15,23,42,.88);backdrop-filter:blur(10px);color:#f8fafc;padding:6px 10px 6px 14px;border-radius:999px;border:1px solid rgba(148,163,184,.35);box-shadow:0 10px 28px rgba(15,23,42,.38);font-size:12px;font-weight:800}',
+      '#zxWsFsHud.show{display:inline-flex}',
+      '#zxWsFsExitBtn{border:0;border-radius:999px;padding:4px 12px;background:linear-gradient(135deg,#ef4444,#f97316);color:#fff;font-size:11.5px;font-weight:900;cursor:pointer;line-height:1.3}'
+    ].join('\n');
+    document.head.appendChild(st);
+  }
+  function _ensureFsHud() {
+    var hud = document.getElementById('zxWsFsHud');
+    if (hud) return hud;
+    hud = document.createElement('div');
+    hud.id = 'zxWsFsHud';
+    hud.innerHTML = '<span id="zxWsFsTitle">🖥️ 全屏沉浸工作台</span><button type="button" id="zxWsFsExitBtn" onclick="ZXCreative.exitWorkspaceFullscreen()">✕ 退出全屏 (ESC)</button>';
+    document.body.appendChild(hud);
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && _zxFsEl) exitWorkspaceFullscreen();
+    });
+    document.addEventListener('fullscreenchange', function () {
+      if (!document.fullscreenElement && _zxFsEl && _zxFsEl.dataset.zxNativeFs === '1') {
+        _zxFsEl.dataset.zxNativeFs = '0';
+        exitWorkspaceFullscreen(true);
+      }
+    });
+    return hud;
+  }
+  function _resolveDefaultFsTarget() {
+    var snap = document.getElementById('slSnapStudio');
+    if (snap && snap.style.display !== 'none') return { el: snap, title: '⚡ 3D 电子百拼全屏工作台（含 150 件零件箱）' };
+    var curl = document.getElementById('slCurlStudio');
+    if (curl && curl.style.display !== 'none') return { el: curl, title: '🥌 3D 物理冰壶全屏实验室' };
+    var slMain = document.querySelector('.sl-main');
+    if (slMain && slMain.style.display !== 'none') return { el: slMain, title: '🧪 3D 科学实验台全屏模式' };
+    var map = [
+      ['#duoApp', '🦉 知序多邻国 · 全屏沉浸学习岛'],
+      ['#qbApp', '📚 3D 互动立体安静书 · 全屏创作台'],
+      ['.pb-shell', '🧩 3D 立体拼豆工坊 · 420色全屏创作台'],
+      ['.bb-shell', '🎵 萌宠节奏盒子 · 全屏打碟舞台'],
+      ['.gk-shell', '🍡 奶油胶咕卡捏捏 · 全屏手工台'],
+      ['.sb-shell', '📖 AI 魔法互动绘本 · 全屏阅读创作台'],
+      ['.dt-shell', '🏪 梦想小镇 · 全屏 3D 经营舞台']
+    ];
+    for (var i = 0; i < map.length; i++) {
+      var found = document.querySelector(map[i][0]);
+      if (found) return { el: found, title: map[i][1] };
+    }
+    return null;
+  }
+  function _syncFsButtons(active) {
+    document.querySelectorAll('[data-zx-fs-btn]').forEach(function (b) {
+      b.textContent = active ? '↙️ 退出全屏' : '🖥️ 全屏沉浸';
+    });
+  }
+  function exitWorkspaceFullscreen(skipNative) {
+    if (!_zxFsEl) return;
+    _zxFsEl.classList.remove('zx-ws-fs-active');
+    _zxFsEl.dataset.zxNativeFs = '0';
+    _zxFsEl = null;
+    document.body.classList.remove('zx-ws-fs-lock');
+    var hud = document.getElementById('zxWsFsHud');
+    if (hud) hud.classList.remove('show');
+    _syncFsButtons(false);
+    if (!skipNative && document.fullscreenElement && document.exitFullscreen) {
+      try { document.exitFullscreen().catch(function () {}); } catch (_) {}
+    }
+    setTimeout(function () { window.dispatchEvent(new Event('resize')); }, 80);
+  }
+  function toggleWorkspaceFullscreen(selectorOrEl, title) {
+    _ensureFsStyle();
+    var hud = _ensureFsHud();
+    if (_zxFsEl) {
+      exitWorkspaceFullscreen();
+      sfx('pop');
+      return;
+    }
+    var target = null, label = title || '';
+    if (typeof selectorOrEl === 'string' && selectorOrEl) {
+      target = document.querySelector(selectorOrEl);
+    } else if (selectorOrEl && selectorOrEl.nodeType === 1) {
+      target = selectorOrEl;
+    }
+    if (!target) {
+      var auto = _resolveDefaultFsTarget();
+      if (auto) { target = auto.el; if (!label) label = auto.title; }
+    }
+    if (!target) return;
+    _zxFsEl = target;
+    target.classList.add('zx-ws-fs-active');
+    document.body.classList.add('zx-ws-fs-lock');
+    var titleEl = document.getElementById('zxWsFsTitle');
+    if (titleEl) titleEl.textContent = label || '🖥️ 全屏沉浸工作台';
+    hud.classList.add('show');
+    _syncFsButtons(true);
+    sfx('pop');
+    if (document.documentElement && document.documentElement.requestFullscreen && !document.fullscreenElement) {
+      try {
+        var p = document.documentElement.requestFullscreen();
+        if (p && p.then) p.then(function () { if (_zxFsEl) _zxFsEl.dataset.zxNativeFs = '1'; }).catch(function () {});
+      } catch (_) {}
+    }
+    setTimeout(function () { window.dispatchEvent(new Event('resize')); }, 100);
+  }
+
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { mountCreativeSwitcher(); setTimeout(cloudPull, 900); checkRestrictionOnBoot(); });
   else { mountCreativeSwitcher(); setTimeout(cloudPull, 900); checkRestrictionOnBoot(); }
 
-  return { sfx: sfx, fireworks: fireworks, toast: toast, reward: reward, speak: speak, isMuted: isMuted, toggleMute: toggleMute, saveMuseumWork: saveMuseumWork, openMuseumModal: openMuseumModal, setSkin: setSkin, askAi: askAi, openCheckinModal: openCheckinModal, doDailySign: doDailySign, doDailySpin: doDailySpin, recordCheckinLog: recordCheckinLog, getCheckinLogs: getCheckinLogs, renderMonthlyCalendarHtml: renderMonthlyCalendarHtml, selectCheckinCalDay: selectCheckinCalDay, toggleCmdFab: toggleCmdFab, activateDoubleXp: activateDoubleXp, isDoubleXpActive: isDoubleXpActive, openDailyMysteryBox: openDailyMysteryBox, exportWeeklyPoster: exportWeeklyPoster, getPlayCredits: getPlayCredits, addPlayCredits: addPlayCredits, cloudPush: cloudPush, cloudPull: cloudPull, openParentReportModal: openParentReportModal, sendParentCheer: sendParentCheer, openPlazaModal: openPlazaModal, publishMuseumWorkToPlaza: publishMuseumWorkToPlaza, likePlazaWork: likePlazaWork, penalize: penalize, redeemUnlock: redeemUnlock, showRestrictionOverlay: showRestrictionOverlay };
+  return { sfx: sfx, fireworks: fireworks, toast: toast, reward: reward, speak: speak, isMuted: isMuted, toggleMute: toggleMute, saveMuseumWork: saveMuseumWork, openMuseumModal: openMuseumModal, setSkin: setSkin, askAi: askAi, openCheckinModal: openCheckinModal, doDailySign: doDailySign, doDailySpin: doDailySpin, recordCheckinLog: recordCheckinLog, getCheckinLogs: getCheckinLogs, renderMonthlyCalendarHtml: renderMonthlyCalendarHtml, selectCheckinCalDay: selectCheckinCalDay, toggleCmdFab: toggleCmdFab, activateDoubleXp: activateDoubleXp, isDoubleXpActive: isDoubleXpActive, openDailyMysteryBox: openDailyMysteryBox, exportWeeklyPoster: exportWeeklyPoster, getPlayCredits: getPlayCredits, addPlayCredits: addPlayCredits, cloudPush: cloudPush, cloudPull: cloudPull, openParentReportModal: openParentReportModal, sendParentCheer: sendParentCheer, openPlazaModal: openPlazaModal, publishMuseumWorkToPlaza: publishMuseumWorkToPlaza, likePlazaWork: likePlazaWork, penalize: penalize, redeemUnlock: redeemUnlock, showRestrictionOverlay: showRestrictionOverlay, toggleWorkspaceFullscreen: toggleWorkspaceFullscreen, exitWorkspaceFullscreen: exitWorkspaceFullscreen };
 })();

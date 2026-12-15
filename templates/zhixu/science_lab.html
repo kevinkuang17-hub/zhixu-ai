@@ -36,6 +36,7 @@
       <button type="button" class="btn btn-sm btn-info rounded-pill px-3 fw-bold text-white" onclick="slOpenLabNote()">📝 实验观察笔记</button>
       <button type="button" class="btn btn-sm btn-warning rounded-pill px-3 fw-bold text-dark" onclick="slSnapLabPhoto()">📸 拍立得快照</button>
       <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 fw-bold" onclick="slPrintCert()">📜 打印科学家证书</button>
+      <button type="button" data-zx-fs-btn class="btn btn-sm btn-dark rounded-pill px-3 fw-bold" onclick="ZXCreative.toggleWorkspaceFullscreen()">🖥️ 全屏沉浸</button>
       <a href="{{ url_for('app_portal') }}" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold">← 返回门户</a>
     </div>
   </div>
@@ -65,6 +66,7 @@
         <button type="button" class="btn btn-sm btn-info rounded-pill px-3 fw-bold text-white" id="cuBtnElem" onclick="cuSetGrade('elem')">🎒 小学 · 6套图纸</button>
         <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-bold" id="cuBtnMid" onclick="cuSetGrade('mid')">🏫 初中 · 6套图纸</button>
         <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-bold" id="cuBtnHigh" onclick="cuSetGrade('high')">🎓 高中 · 6套图纸</button>
+        <button type="button" data-zx-fs-btn class="btn btn-sm btn-dark rounded-pill px-3 fw-bold" onclick="ZXCreative.toggleWorkspaceFullscreen('#slCurlStudio','🥌 3D 物理冰壶全屏实验室')">🖥️ 全屏沉浸</button>
       </div>
     </div>
     <div id="cuBlueprintBar" class="d-flex gap-2 flex-wrap mb-3"></div>
@@ -135,6 +137,7 @@
         <button type="button" class="btn btn-sm rounded-pill px-3 fw-bold text-white" style="background:linear-gradient(135deg,#f97316,#eab308)" onclick="scRandomChallenge()">🎲 创意自由挑战</button>
         <button type="button" class="btn btn-sm btn-info rounded-pill px-3 fw-bold text-white" onclick="scAiDiagnose()">🤖 AI电路诊断</button>
         <button type="button" class="btn btn-sm btn-dark rounded-pill px-3 fw-bold" id="sc3dToggleBtn" onclick="scToggle3DView(this)">🧊 3D立体：开</button>
+        <button type="button" data-zx-fs-btn class="btn btn-sm rounded-pill px-3 fw-bold text-white" style="background:linear-gradient(135deg,#0ea5e9,#2563eb)" onclick="ZXCreative.toggleWorkspaceFullscreen('#slSnapStudio','⚡ 3D 电子百拼全屏工作台（含150件零件箱）')">🖥️ 全屏沉浸</button>
         <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2 fw-bold" onclick="scUndo()" title="撤销上一步">↩️ 撤销</button>
         <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2 fw-bold" onclick="scRedo()" title="重做下一步">↪️ 重做</button>
         <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold" onclick="scClearBoard()">🧹 清空自由拼</button>
