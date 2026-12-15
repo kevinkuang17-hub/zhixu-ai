@@ -1579,7 +1579,7 @@ def lq_qr_unlock_approve(tok):
         '<div style="font-size:48px">📱</div><h2 style="margin:8px 0">家长扫码远程解锁</h2>'
         '<p style="color:#64748b;font-size:14px">确认允许孩子使用这台电脑？选择开放时长后孩子屏幕 2 秒内自动解锁：</p>'
         '<form method="post" style="display:grid;gap:10px;margin-top:18px">'
-        f'<input type="hidden" name="_csrf_token" value="{_csrf_token_value() if "_csrf_token_value" in globals() else ""}">'
+        f'<input type="hidden" name="_csrf_token" value="{_csrf_value() if "_csrf_value" in globals() else ""}">'
         '<button type="submit" name="minutes" value="20" style="padding:13px;border:0;border-radius:14px;background:#2563eb;color:#fff;font-size:15px;font-weight:800">🔓 开放 20 分钟</button>'
         '<button type="submit" name="minutes" value="60" style="padding:13px;border:0;border-radius:14px;background:#059669;color:#fff;font-size:15px;font-weight:800">🔓 开放 60 分钟</button>'
         '<button type="submit" name="minutes" value="180" style="padding:13px;border:0;border-radius:14px;background:#f59e0b;color:#0f172a;font-size:15px;font-weight:800">🔓 开放 3 小时</button>'
