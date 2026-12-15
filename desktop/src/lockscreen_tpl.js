@@ -23,16 +23,27 @@ button:active{transform:scale(.98)}
 .redeem-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 </style></head><body>
 <div class="bar">
-  <div id="zxStealthBrand" style="cursor:default"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><strong>🐾 知序 AI 电脑学习助手 · 专注打卡锁屏</strong><span style="padding:2px 9px;border-radius:999px;background:rgba(56,189,248,.22);border:1px solid rgba(56,189,248,.45);color:#7dd3fc;font-size:11.5px;font-weight:800">V${PRODUCT_VERSION}</span><span style="padding:2px 10px;border-radius:999px;font-size:11.5px;font-weight:800;${lockCfg.deviceKey ? 'background:rgba(16,185,129,.24);border:1px solid rgba(52,211,153,.5);color:#6ee7b7' : 'background:rgba(245,158,11,.24);border:1px solid rgba(251,191,36,.5);color:#fde68a'}">${lockCfg.deviceKey ? ('🟢 已配对 · ' + String(lockCfg.deviceName || ('设备#' + (lockCfg.deviceId || ''))).replace(/</g, '&lt;')) : '⚪ 未配对（请用 8 位配对码绑定）'}</span></div><div style="font-size:12px;color:#94a3b8">防误关 & 任务栏锁定守护已开启 · 选名字 → 刷脸核验 → 智学中心五科闯关解锁（支持键盘 1-4 / A-D 极速作答）</div></div>
+  <div id="zxStealthBrand" style="cursor:default"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><strong>🐾 知序 AI 电脑学习助手 · 专注打卡锁屏</strong><span style="padding:2px 9px;border-radius:999px;background:rgba(56,189,248,.22);border:1px solid rgba(56,189,248,.45);color:#7dd3fc;font-size:11.5px;font-weight:800">V${PRODUCT_VERSION}</span><span id="zxConnStatusPill" style="padding:2px 10px;border-radius:999px;font-size:11.5px;font-weight:800;${lockCfg.deviceKey ? 'background:rgba(16,185,129,.24);border:1px solid rgba(52,211,153,.5);color:#6ee7b7' : 'background:rgba(245,158,11,.24);border:1px solid rgba(251,191,36,.5);color:#fde68a'}">${lockCfg.deviceKey ? ('🟢 已联网配对 · ' + String(lockCfg.deviceName || ('设备#' + (lockCfg.deviceId || ''))).replace(/</g, '&lt;')) : '⚪ 未配对（请用 8 位配对码绑定）'}</span></div><div style="font-size:12px;color:#94a3b8">防误关 & 任务栏锁定守护已开启 · 选名字 → 刷脸核验 → 智学中心五科闯关解锁（支持键盘 1-4 / A-D 极速作答）</div></div>
   <div class="tools">
     <button class="tbtn" onclick="window.__openParentHub()" style="background:rgba(245,158,11,.34);border-color:#fbbf24;color:#fef3c7">⚙ 家长管理·人脸录入</button>
     <button class="tbtn" id="btnEyeToggle" onclick="window.__toggleEyeShield();window.__lockToast('🌿 已切换护眼滤镜模式')" style="background:rgba(16,185,129,.28);border-color:#34d399">${eyeShieldOn ? '👁 护眼已开' : '👁 护眼已关'}</button>
     <button class="tbtn" onclick="window.__openManualModal()" style="background:rgba(59,130,246,.28);border-color:#60a5fa">📖 手册·英语跟读</button>
     <button class="tbtn" onclick="window.__lockToast('🔄 正在检查最新版本…');location.hash='#__zx_lock=check-update&_t='+Date.now()" style="background:rgba(139,92,246,.28);border-color:#a78bfa">🔄 检查更新</button>
     <button class="tbtn" onclick="window.__toggleVkb();window.__lockToast('⌨ 已切换屏幕软键盘')">⌨ 软键盘</button>
-    <button class="tbtn" onclick="window.__lockToast('🔉 音量已调低');location.hash='#__zx_lock=vol-down&_t='+Date.now()">🔉 音量-</button>
-    <button class="tbtn" onclick="window.__lockToast('🔊 音量已调高');location.hash='#__zx_lock=vol-up&_t='+Date.now()">🔊 音量+</button>
-    <button class="tbtn" onclick="window.__lockToast('🔇 已切换静音状态');location.hash='#__zx_lock=vol-mute&_t='+Date.now()">🔇 静音</button>
+    <div style="position:relative;display:inline-flex;align-items:center">
+      <button class="tbtn" id="zxVolPillBtn" onclick="window.__toggleVolPanel(event)" style="background:rgba(14,165,233,.28);border-color:#38bdf8;min-width:86px">🔊 50%</button>
+      <div id="zxVolPopover" style="display:none;position:absolute;top:44px;right:0;z-index:9996;width:246px;background:rgba(15,23,42,.96);backdrop-filter:blur(12px);border:1.5px solid rgba(56,189,248,.45);border-radius:18px;padding:12px 14px;box-shadow:0 18px 40px rgba(0,0,0,.45);color:#f8fafc">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:12px;font-weight:800">
+          <span id="zxVolTitle">🔊 系统音量 50%</span>
+          <button type="button" id="zxVolMuteBtn" onclick="window.__toggleVolMute()" style="width:auto;margin:0;padding:3px 10px;border-radius:999px;background:rgba(255,255,255,.14);color:#fde68a;font-size:11px;border:1px solid rgba(251,191,36,.4)">🔇 静音</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <button type="button" onclick="window.__stepVol(-10)" style="width:28px;height:28px;margin:0;padding:0;border-radius:50%;background:rgba(255,255,255,.15);color:#fff;font-size:15px">−</button>
+          <input id="zxVolSlider" type="range" min="0" max="100" step="2" value="50" oninput="window.__setVolSlider(this.value)" style="flex:1;accent-color:#38bdf8;cursor:pointer">
+          <button type="button" onclick="window.__stepVol(10)" style="width:28px;height:28px;margin:0;padding:0;border-radius:50%;background:rgba(255,255,255,.15);color:#fff;font-size:15px">+</button>
+        </div>
+      </div>
+    </div>
     <span class="clock" id="clk">--:--:--</span>
   </div>
 </div>
@@ -93,13 +104,13 @@ ${reasonSafe ? `<div style="background:#fef2f2;border-bottom:1.5px solid #fca5a5
           <div style="font-size:11.5px;color:#64748b;line-height:1.45;font-weight:600">仅放行钉钉/腾讯会议/希沃 · ${remotePolicy.online_class_time_limit_min} 分钟</div>
           <div style="margin-top:auto;padding-top:6px;font-size:12px;font-weight:800;color:#2563eb">进入网课 →</div>
         </button>` : ''}
-        <button type="button" onclick="window.__openTasksModal()" style="margin:0;padding:16px 14px;border-radius:18px;background:#fff;color:#0f172a;border:1.5px solid #fde68a;box-shadow:0 8px 22px rgba(15,23,42,.06);display:flex;flex-direction:column;gap:6px;text-align:left">
+        <button type="button" onclick="window.__guardFaceThen('今日作业清单', window.__openTasksModal)" style="margin:0;padding:16px 14px;border-radius:18px;background:#fff;color:#0f172a;border:1.5px solid #fde68a;box-shadow:0 8px 22px rgba(15,23,42,.06);display:flex;flex-direction:column;gap:6px;text-align:left">
           <div style="width:44px;height:44px;border-radius:13px;background:#fef3c7;display:flex;align-items:center;justify-content:center;font-size:22px">📋</div>
           <div style="font-size:15px;font-weight:900;color:#92400e">今日作业清单</div>
           <div style="font-size:11.5px;color:#64748b;line-height:1.45;font-weight:600">书面作业拍照/勾选完成即解锁电脑</div>
           <div style="margin-top:auto;padding-top:6px;font-size:12px;font-weight:800;color:#d97706">查看作业 →</div>
         </button>
-        <button type="button" onclick="window.__openPomoModal()" style="margin:0;padding:16px 14px;border-radius:18px;background:#fff;color:#0f172a;border:1.5px solid #fbcfe8;box-shadow:0 8px 22px rgba(15,23,42,.06);display:flex;flex-direction:column;gap:6px;text-align:left">
+        <button type="button" onclick="window.__guardFaceThen('番茄专注自习钟', window.__openPomoModal)" style="margin:0;padding:16px 14px;border-radius:18px;background:#fff;color:#0f172a;border:1.5px solid #fbcfe8;box-shadow:0 8px 22px rgba(15,23,42,.06);display:flex;flex-direction:column;gap:6px;text-align:left">
           <div style="width:44px;height:44px;border-radius:13px;background:#fce7f3;display:flex;align-items:center;justify-content:center;font-size:22px">🍅</div>
           <div style="font-size:15px;font-weight:900;color:#9d174d">番茄专注自习钟</div>
           <div style="font-size:11.5px;color:#64748b;line-height:1.45;font-weight:600">写作业专注倒计时 + 白噪音赢积分</div>
@@ -386,6 +397,18 @@ ${reasonSafe ? `<div style="background:#fef2f2;border-bottom:1.5px solid #fca5a5
     </div>
   </div>
 </div>
+<!-- 未人脸核验拦截提示弹窗（点击中间任意应用先引导刷脸，避免孩子重复盲点） -->
+<div id="zxNeedFaceModal" style="display:none;position:fixed;inset:0;z-index:10018;background:rgba(15,23,42,.62);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:16px">
+  <div style="width:min(420px,92vw);background:#fff;border-radius:26px;padding:24px 26px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.38);border:2px solid #fed7aa">
+    <div style="font-size:48px;line-height:1.1;margin-bottom:8px">📷</div>
+    <h3 style="margin:0 0 8px;font-size:19px;font-weight:900;color:#0f172a">请先完成正面人脸核验</h3>
+    <p id="zxNeedFaceText" style="margin:0 0 18px;font-size:13.5px;color:#475569;line-height:1.65;font-weight:700">为了确认是本人学习并精准记录积分，请先在左侧选择你的名字并正视摄像头完成人脸核验，通过后将自动进入应用！</p>
+    <div style="display:flex;gap:10px;justify-content:center">
+      <button type="button" onclick="window.__confirmNeedFaceGo()" style="width:auto;margin:0;padding:10px 22px;border-radius:999px;background:linear-gradient(135deg,#f97316,#ea580c);color:#fff;font-size:14px;font-weight:900">📷 立即刷脸核验</button>
+      <button type="button" onclick="document.getElementById('zxNeedFaceModal').style.display='none'" style="width:auto;margin:0;padding:10px 18px;border-radius:999px;background:#f1f5f9;color:#334155;font-size:13.5px;font-weight:800">知道了</button>
+    </div>
+  </div>
+</div>
 <!-- 5 分钟无操作护眼小憩休眠屏（明亮柔和童趣风格，不黑屏不吓人） -->
 <div id="zxSleepOverlay" style="display:none;position:fixed;inset:0;z-index:10000;background:linear-gradient(155deg,#dbeafe 0%,#ede9fe 48%,#fef3c7 100%);color:#1e293b;align-items:center;justify-content:center;flex-direction:column;text-align:center;cursor:pointer;padding:24px" onclick="window.__wakeFromIdle()">
   <div style="max-width:520px;width:92%;background:rgba(255,255,255,.88);backdrop-filter:blur(16px);border:2px solid rgba(255,255,255,.95);border-radius:36px;padding:38px 32px;box-shadow:0 28px 64px rgba(59,130,246,.18)">
@@ -638,22 +661,116 @@ function onMemberPicked(m, triggerCam){
   }
 }
 
+// 右上角合并智能音量控制（不弹出 Windows 左侧丑黑条，直接在右侧丝滑调节 0-100% 与静音）
+let _zxVolVal = 50, _zxVolMuted = false, _zxVolSendT = null;
+function _zxSyncVolUi(){
+  const pill = document.getElementById('zxVolPillBtn');
+  const title = document.getElementById('zxVolTitle');
+  const slider = document.getElementById('zxVolSlider');
+  const mbtn = document.getElementById('zxVolMuteBtn');
+  const ico = (_zxVolMuted || _zxVolVal <= 0) ? '🔇' : (_zxVolVal < 40 ? '🔉' : '🔊');
+  if (pill) pill.textContent = _zxVolMuted ? '🔇 静音' : (ico + ' ' + _zxVolVal + '%');
+  if (title) title.textContent = _zxVolMuted ? '🔇 系统已静音' : (ico + ' 系统音量 ' + _zxVolVal + '%');
+  if (slider) slider.value = String(_zxVolVal);
+  if (mbtn) mbtn.textContent = _zxVolMuted ? '🔊 取消静音' : '🔇 静音';
+}
+function _zxPushVolNative(){
+  clearTimeout(_zxVolSendT);
+  _zxVolSendT = setTimeout(() => {
+    location.hash = '#__zx_lock=vol-set?v=' + _zxVolVal + '&m=' + (_zxVolMuted ? '1' : '0') + '&_t=' + Date.now();
+  }, 60);
+}
+window.__toggleVolPanel = (ev) => {
+  if (ev) ev.stopPropagation();
+  const pop = document.getElementById('zxVolPopover');
+  if (!pop) return;
+  pop.style.display = pop.style.display === 'block' ? 'none' : 'block';
+  _zxSyncVolUi();
+};
+window.__setVolSlider = (v) => {
+  _zxVolVal = Math.max(0, Math.min(100, Number(v) || 0));
+  if (_zxVolVal > 0) _zxVolMuted = false;
+  _zxSyncVolUi();
+  _zxPushVolNative();
+};
+window.__stepVol = (delta) => {
+  window.__setVolSlider(_zxVolVal + delta);
+};
+window.__toggleVolMute = () => {
+  _zxVolMuted = !_zxVolMuted;
+  _zxSyncVolUi();
+  _zxPushVolNative();
+};
+document.addEventListener('click', (e) => {
+  const pop = document.getElementById('zxVolPopover');
+  const btn = document.getElementById('zxVolPillBtn');
+  if (pop && pop.style.display === 'block' && !pop.contains(e.target) && e.target !== btn) pop.style.display = 'none';
+});
+
+// 顶部「已联网配对 / 离线守护」实时状态同步
+function _zxUpdateConnPill(onlineOk, devName){
+  const pill = document.getElementById('zxConnStatusPill');
+  if (!pill || !DEV_KEY) return;
+  const dn = devName || pill.dataset.devName || '';
+  if (dn) pill.dataset.devName = dn;
+  if (onlineOk) {
+    pill.style.background = 'rgba(16,185,129,.24)';
+    pill.style.borderColor = 'rgba(52,211,153,.5)';
+    pill.style.color = '#6ee7b7';
+    pill.textContent = '🟢 已联网配对' + (dn ? (' · ' + dn) : '');
+  } else {
+    pill.style.background = 'rgba(245,158,11,.24)';
+    pill.style.borderColor = 'rgba(251,191,36,.5)';
+    pill.style.color = '#fde68a';
+    pill.textContent = '🟡 已配对（离线守护中）' + (dn ? (' · ' + dn) : '');
+  }
+}
+window.addEventListener('online', () => _zxUpdateConnPill(true));
+window.addEventListener('offline', () => _zxUpdateConnPill(false));
+
+let _pendingModalCb = null;
+function _zxShowNeedFacePopup(appLabel){
+  const m = document.getElementById('zxNeedFaceModal');
+  const t = document.getElementById('zxNeedFaceText');
+  if (t) t.textContent = '进入「' + appLabel + '」前，请先完成本人正面人脸核验（验证通过后将自动打开应用并记录学习积分）！';
+  if (m) m.style.display = 'flex';
+}
+window.__confirmNeedFaceGo = () => {
+  const m = document.getElementById('zxNeedFaceModal');
+  if (m) m.style.display = 'none';
+  if (!selectedMember) {
+    const firstBtn = document.querySelector('#memberGrid button');
+    if (firstBtn) { firstBtn.click(); return; }
+    const sel = document.getElementById('memberSelect');
+    if (sel && sel.options.length > 1) { sel.selectedIndex = 1; sel.dispatchEvent(new Event('change')); return; }
+  }
+  startCam();
+};
+window.__guardFaceThen = (label, fn) => {
+  if (faceOk || ADMIN_FACE_BYPASS || !REQUIRE_FACE) {
+    if (typeof fn === 'function') fn();
+    return;
+  }
+  _pendingModalCb = fn;
+  _zxShowNeedFacePopup(label);
+};
+
 window.__openAuthorizedApp=(appKey)=>{
   const appName=APP_LABEL_MAP[appKey]||'学习专区';
   const msg=document.getElementById('faceMsg');
-  if(!selectedMember){
-    pendingAuthorizedApp=appKey;
-    if(msg){ msg.textContent='🔐 进入「'+appName+'」前，请先在左侧选择你的名字，再完成本人人脸核验（用于统计使用时长）！'; msg.style.color='#b45309'; }
-    return;
-  }
-  if(!faceOk){
-    pendingAuthorizedApp=appKey;
-    if(msg){ msg.textContent='🔐 正在为「'+selectedMember.name+'」启动人脸核验，核验通过后进入「'+appName+'」并开始计时…'; msg.style.color='#0284c7'; }
-    startCam();
-    return;
+  if(!selectedMember || !faceOk){
+    if(ADMIN_FACE_BYPASS || !REQUIRE_FACE){
+      if(!selectedMember && ALL_MEMBERS.length) selectedMember = ALL_MEMBERS[0];
+      faceOk = true;
+    } else {
+      pendingAuthorizedApp=appKey;
+      if(msg){ msg.textContent='🔐 进入「'+appName+'」前，请先完成正面人脸核验！'; msg.style.color='#b45309'; }
+      _zxShowNeedFacePopup(appName);
+      return;
+    }
   }
   pendingAuthorizedApp=null;
-  location.hash='#__zx_lock=open-timed-app?app='+encodeURIComponent(appKey)+'&member='+encodeURIComponent(selectedMember.name)+'&_t='+Date.now();
+  location.hash='#__zx_lock=open-timed-app?app='+encodeURIComponent(appKey)+'&member='+encodeURIComponent(selectedMember ? selectedMember.name : '')+'&_t='+Date.now();
 };
 
 // 离线打卡缓存与联网自动同步队列引擎（断网可照常人脸核验+答题打卡+作业+番茄钟，联网自动补传同步）
@@ -716,13 +833,14 @@ async function loadMembers(){
       const r=await fetch(BASE_URL+'/api/lockquiz/lock-members?device_token='+encodeURIComponent(DEV_KEY), { signal: AbortSignal.timeout(4000) });
       const d=await r.json();
       if(d&&d.ok){
+        _zxUpdateConnPill(true, d.device_name || '');
         ADMIN_FACE_BYPASS = Boolean(d.admin_face_bypass || d.face_skip);
         if(Array.isArray(d.members)&&d.members.length){
           list=d.members;
           try{ localStorage.setItem(ZX_OFFLINE_MEM_KEY, JSON.stringify(list)); }catch(_){}
         }
       }
-    }catch(_){}
+    }catch(_){ _zxUpdateConnPill(false); }
   }
   ALL_MEMBERS = list;
   renderHubMemberList();

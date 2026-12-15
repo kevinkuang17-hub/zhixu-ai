@@ -182,6 +182,63 @@ function openTouchKeyboard() {
   } catch (_) {}
 }
 
+let _volScriptWritten = false;
+function _ensureCoreAudioPs() {
+  const os = require('os');
+  const p = path.join(os.tmpdir(), 'zhixu_core_vol.ps1');
+  if (_volScriptWritten && fs.existsSync(p)) return p;
+  const code = [
+    'param([double]$Level = -1, [int]$Mute = -1)',
+    'Add-Type -TypeDefinition @"',
+    'using System; using System.Runtime.InteropServices;',
+    '[Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]',
+    'interface IAudioEndpointVolume {',
+    '  int _0(); int _1(); int _2(); int _3();',
+    '  int SetMasterVolumeLevelScalar(float fLevel, Guid pguidEventContext);',
+    '  int _5(); int GetMasterVolumeLevelScalar(out float pfLevel);',
+    '  int _7(); int _8(); int _9(); int _10();',
+    '  int SetMute([MarshalAs(UnmanagedType.Bool)] bool bMute, Guid pguidEventContext);',
+    '  int GetMute(out bool pbMute);',
+    '}',
+    '[Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]',
+    'interface IMMDevice { int Activate(ref Guid iid, int dwClsCtx, IntPtr pActivationParams, [MarshalAs(UnmanagedType.IUnknown)] out object ppInterface); }',
+    '[Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]',
+    'interface IMMDeviceEnumerator { int _0(); int GetDefaultAudioEndpoint(int dataFlow, int role, out IMMDevice ppDevice); }',
+    '[ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class MMDeviceEnumerator {}',
+    'public class ZxCoreVol {',
+    '  public static void Apply(double lvl, int mute) {',
+    '    var en = (IMMDeviceEnumerator)(new MMDeviceEnumerator());',
+    '    IMMDevice dev; en.GetDefaultAudioEndpoint(0, 1, out dev);',
+    '    Guid iid = typeof(IAudioEndpointVolume).GUID; object o; dev.Activate(ref iid, 23, IntPtr.Zero, out o);',
+    '    var ep = (IAudioEndpointVolume)o;',
+    '    if (lvl >= 0 && lvl <= 1) ep.SetMasterVolumeLevelScalar((float)lvl, Guid.Empty);',
+    '    if (mute == 0 || mute == 1) ep.SetMute(mute == 1, Guid.Empty);',
+    '  }',
+    '}',
+    '"@',
+    '[ZxCoreVol]::Apply($Level, $Mute)'
+  ].join('\r\n');
+  fs.writeFileSync(p, code, 'utf8');
+  _volScriptWritten = true;
+  return p;
+}
+
+function setSystemVolumeExact(percent, muted) {
+  if (process.platform !== 'win32') return;
+  try {
+    const psFile = _ensureCoreAudioPs();
+    const args = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', psFile];
+    if (typeof percent === 'number' && Number.isFinite(percent)) {
+      const scalar = Math.max(0, Math.min(1, percent / 100)).toFixed(2);
+      args.push('-Level', scalar);
+    }
+    if (typeof muted === 'boolean') {
+      args.push('-Mute', muted ? '1' : '0');
+    }
+    execFile('powershell.exe', args, { windowsHide: true }, () => {});
+  } catch (_) {}
+}
+
 function adjustSystemVolume(action) {
   if (process.platform !== 'win32') return;
   const vkMap = { mute: '0xAD', down: '0xAE', up: '0xAF' };
@@ -204,4 +261,5 @@ module.exports = {
   syncLockWatchdogState: setLockGuardianState,
   openTouchKeyboard,
   adjustSystemVolume,
+  setSystemVolumeExact,
 };

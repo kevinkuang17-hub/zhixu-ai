@@ -193,7 +193,8 @@ def _device_token_auto_auth():
     blocked_prefixes = ('/users', '/admin', '/lockquiz/remote', '/lockquiz/device/', '/login', '/logout')
     if any(p == bp or p.startswith(bp) for bp in blocked_prefixes):
         return None
-    allowed_prefixes = ('/desktop/bound', '/zhixu/', '/lockquiz', '/lqf/', '/api/zhixu/', '/api/lockquiz/')
+    # 仅允许孩子学习空间与创意/打卡页面免密进入；/api/lockquiz/* 已独立校验 X-Device-Key，不走 cookie login_user 避免触发 CSRF 400
+    allowed_prefixes = ('/desktop/bound', '/zhixu/', '/lockquiz', '/lqf/', '/api/zhixu/')
     if not any(p == ap or p.startswith(ap) for ap in allowed_prefixes):
         return None
     try:

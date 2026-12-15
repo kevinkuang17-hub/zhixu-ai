@@ -7,7 +7,7 @@ const fs = require('fs');
 const os = require('os');
 const crypto = require('crypto');
 const { showImmediateUpdateShieldWin, launchUpdateProtectionShield } = require('./src/updater_shield');
-const { setWindowsTaskbarHidden, turnOffMonitor, setLockGuardianState: _kioskSetLockGuardianState, syncLockWatchdogState, openTouchKeyboard, adjustSystemVolume } = require('./src/kiosk_guard');
+const { setWindowsTaskbarHidden, turnOffMonitor, setLockGuardianState: _kioskSetLockGuardianState, syncLockWatchdogState, openTouchKeyboard, adjustSystemVolume, setSystemVolumeExact } = require('./src/kiosk_guard');
 function setLockGuardianState(active) { lockActive = !!active; _kioskSetLockGuardianState(active); }
 const { buildLockScreenHtml } = require('./src/lockscreen_tpl');
 function loadDesktopSrc(fileName) { try { return fs.readFileSync(path.join(__dirname, 'src', fileName), 'utf8'); } catch (_) { return ''; } }
@@ -1937,6 +1937,14 @@ function createLockScreenWindow(triggerReason = '', opts = {}) {
       if (u.hostname === 'vol-up') { adjustSystemVolume('up'); return; }
       if (u.hostname === 'vol-down') { adjustSystemVolume('down'); return; }
       if (u.hostname === 'vol-mute') { adjustSystemVolume('mute'); return; }
+      if (u.hostname === 'vol-set') {
+        const vRaw = u.searchParams.get('v');
+        const mRaw = u.searchParams.get('m');
+        const pct = vRaw !== null && vRaw !== '' ? Math.max(0, Math.min(100, Number(vRaw))) : undefined;
+        const muted = mRaw === '1' ? true : (mRaw === '0' ? false : undefined);
+        setSystemVolumeExact(pct, muted);
+        return;
+      }
       if (u.hostname === 'sleep-monitor') { turnOffMonitor(); return; }
       if (u.hostname === 'quiz-passed') {
         startTimedUnlock(Number(u.searchParams.get('min')) || 20, '人脸核验 + 智学中心答题通关');

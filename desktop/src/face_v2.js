@@ -263,7 +263,7 @@ window.__onCamDeviceChange=()=>{
   const sel=document.getElementById('camDeviceSel');
   if(!sel) return;
   try{ localStorage.setItem(ZX_CAM_PREF_KEY, sel.value || ''); }catch(_){}
-  if(selectedMember) startCam();
+  if(selectedMember) startCam(true);
 };
 window.__cycleCamera=async()=>{
   await refreshCameraList();
@@ -278,7 +278,7 @@ window.__cycleCamera=async()=>{
   try{ localStorage.setItem(ZX_CAM_PREF_KEY, nextDev.deviceId || ''); }catch(_){}
   const sel=document.getElementById('camDeviceSel');
   if(sel) sel.value=nextDev.deviceId||'';
-  if(selectedMember) startCam();
+  if(selectedMember) startCam(true);
 };
 setTimeout(refreshCameraList, 600);
 
@@ -288,17 +288,22 @@ async function openPreferredCamera(){
   let stream=null;
   if(prefCamId){
     try{
-      stream=await navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:prefCamId},width:{ideal:640},height:{ideal:480}},audio:false});
+      // 使用 ideal 而非 exact，且不强制 640x480，兼容 4K AutoFocus 等高清 USB 摄像头
+      stream=await navigator.mediaDevices.getUserMedia({video:{deviceId:{ideal:prefCamId}},audio:false});
     }catch(_){ try{ localStorage.removeItem(ZX_CAM_PREF_KEY); }catch(__){} }
   }
   if(!stream){
-    stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640},height:{ideal:480},facingMode:'user'},audio:false});
+    try{
+      stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false});
+    }catch(_){
+      stream=await navigator.mediaDevices.getUserMedia({video:true,audio:false});
+    }
   }
   return stream;
 }
 
 let _verifyLoopTimer = null;
-async function startCam(){
+async function startCam(forceReopen){
   const msg=document.getElementById('faceMsg');
   const ov=document.getElementById('vidOverlay');
   if(!selectedMember){
@@ -323,22 +328,38 @@ async function startCam(){
   }
   try{
     if(_verifyLoopTimer){ clearInterval(_verifyLoopTimer); _verifyLoopTimer=null; }
-    stopCamQuiet();
-    const stream = await openPreferredCamera();
-    refreshCameraList();
-    curStream=stream;
     const v=document.getElementById('vid');
-    v.srcObject=stream;
-    await v.play().catch(()=>{});
+    const liveTrack = curStream && curStream.active && curStream.getVideoTracks && curStream.getVideoTracks()[0];
+    const canReuse = !forceReopen && liveTrack && liveTrack.readyState === 'live' && v && v.srcObject === curStream;
+    if(!canReuse){
+      stopCamQuiet();
+      msg.textContent='📷 正在唤醒摄像头，请稍候 1~2 秒…';
+      msg.style.color='#0284c7';
+      const stream = await openPreferredCamera();
+      refreshCameraList();
+      curStream=stream;
+      v.srcObject=stream;
+      await v.play().catch(()=>{});
+    } else {
+      await v.play().catch(()=>{});
+    }
     msg.textContent='📷 正在扫描正面人脸，请「'+selectedMember.name+'」正视摄像头（空房间/背影无法通过）…';
     msg.style.color='#0284c7';
 
     const goodVecs = [];
     let bestScore = 0;
     let ticks = 0;
-    const maxTicks = 40;
+    let warmupTicks = 0;
+    const maxTicks = 90;
     _verifyLoopTimer = setInterval(async()=>{
       if(!curStream){ clearInterval(_verifyLoopTimer); _verifyLoopTimer=null; return; }
+      // 等待 4K 摄像头首帧真正出图再开始计次，避免启动黑帧误判超时
+      if((v.readyState < 2 || !v.videoWidth || !v.videoHeight) && warmupTicks < 25){
+        warmupTicks++;
+        msg.textContent='📷 摄像头预热出图中，请正视镜头…';
+        msg.style.color='#0284c7';
+        return;
+      }
       ticks++;
       const det = await detectFrontalFace(v);
       drawFaceOverlay(ov, det);
@@ -391,6 +412,11 @@ async function startCam(){
             location.hash = '#__zx_lock=open-timed-app?app=' + encodeURIComponent(targetApp) + '&member=' + encodeURIComponent(selectedMember.name) + '&_t=' + Date.now();
             return;
           }
+          if (typeof _pendingModalCb === 'function') {
+            const cb = _pendingModalCb; _pendingModalCb = null;
+            cb();
+            return;
+          }
           startSystemQuiz();
         } catch (_) {
           try {
@@ -427,9 +453,10 @@ async function startCam(){
       }
       if (ticks >= maxTicks) {
         clearInterval(_verifyLoopTimer); _verifyLoopTimer = null;
-        stopCamQuiet(); drawFaceOverlay(ov, null);
+        drawFaceOverlay(ov, null);
         faceOk = false;
-        msg.textContent = '🚫 超时未检测到清晰正面人脸（背影/空房间无法通过），请本人正视镜头后点击重试！';
+        // 保持摄像头实时画面不黑屏，方便孩子对准后直接点击「开始正面人脸核验」
+        msg.textContent = '🚫 暂未识别到清晰正面人脸，请正视镜头并点击「开始正面人脸核验」重试！';
         msg.style.color = '#dc2626';
       }
     }, 280);
