@@ -2421,16 +2421,34 @@ function startRemoteControlPoller() {
   if (remoteControlTimer && typeof remoteControlTimer.unref === 'function') remoteControlTimer.unref();
 }
 
+let lastUnlockedSinceTs = Date.now();
 function scheduleAutoLock() {
   if (autoLockTimer) { clearInterval(autoLockTimer); autoLockTimer = null; }
   const lockCfg = (readConfig().lockQuiz) || {};
-  const mins = Number(lockCfg.intervalMin || 0);
+  const isPaired = Boolean(lockCfg.deviceKey);
+  const rawMins = Number(lockCfg.intervalMin);
+  // 已配对孩子电脑默认每 20 分钟自动复锁（除非家长显式设为 -1 关闭）；每 15 秒巡检一次防止休眠/计时漂移漏锁
+  const mins = (Number.isFinite(rawMins) && rawMins >= 5 && rawMins <= 240)
+    ? rawMins
+    : (isPaired && rawMins !== -1 ? 20 : 0);
   if (mins >= 5 && mins <= 240) {
+    lastUnlockedSinceTs = Date.now();
     autoLockTimer = setInterval(() => {
+      if (isInstallingUpdate) return;
+      if (lockWin && !lockWin.isDestroyed()) { lastUnlockedSinceTs = Date.now(); return; }
       const activeUntil = Math.max(unlockExpiresAt, getPersistedUnlockUntil());
-      if (activeUntil > Date.now()) return;
-      if (!lockWin || lockWin.isDestroyed()) createLockScreenWindow();
-    }, mins * 60 * 1000);
+      if (activeUntil > Date.now()) { lastUnlockedSinceTs = Date.now(); return; }
+      if (activeUntil > 0 && activeUntil <= Date.now()) {
+        unlockExpiresAt = 0;
+        clearUnlockSession();
+        createLockScreenWindow('开放使用时长已结束，已自动锁屏，请完成学习打卡！');
+        return;
+      }
+      if ((Date.now() - lastUnlockedSinceTs) >= mins * 60 * 1000) {
+        lastUnlockedSinceTs = Date.now();
+        createLockScreenWindow(`已连续使用 ${mins} 分钟，已自动进入专注学习打卡锁屏！`);
+      }
+    }, 15 * 1000);
     if (autoLockTimer && typeof autoLockTimer.unref === 'function') autoLockTimer.unref();
   }
 }
@@ -2454,7 +2472,8 @@ async function openApplication() {
       return;
     }
     const shouldReenterLock = process.argv.includes('--reenter-lock') || fs.existsSync(lockStatePath());
-    if ((cfg.lockQuiz && cfg.lockQuiz.lockOnStart) || shouldReenterLock) createLockScreenWindow();
+    const pairedAutoLock = Boolean(cfg.lockQuiz && cfg.lockQuiz.deviceKey && cfg.lockQuiz.lockOnStart !== false);
+    if ((cfg.lockQuiz && cfg.lockQuiz.lockOnStart) || pairedAutoLock || shouldReenterLock) createLockScreenWindow();
   }
 }
 app.whenReady().then(async () => {

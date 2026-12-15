@@ -271,8 +271,8 @@ window.__zxManMic=(idx, btn)=>{
   btn.textContent='🎙 聆听中…';
   rec.onresult=(ev)=>{
     const sp=String((ev.results&&ev.results[0]&&ev.results[0][0]&&ev.results[0][0].transcript)||'').trim();
-    const tw=ZX_MAN_SENTENCES[idx].en.toLowerCase().replace(/[^a-z0-9\\s]/g,'').split(/\\s+/).filter(Boolean);
-    const sw=sp.toLowerCase().replace(/[^a-z0-9\\s]/g,'').split(/\\s+/).filter(Boolean);
+    const tw=ZX_MAN_SENTENCES[idx].en.toLowerCase().replace(/[^a-z0-9\s]/g,'').split(/\s+/).filter(Boolean);
+    const sw=sp.toLowerCase().replace(/[^a-z0-9\s]/g,'').split(/\s+/).filter(Boolean);
     let hit=0; tw.forEach(w=>{ if(sw.includes(w)) hit++; });
     const pct=tw.length?Math.round(hit/tw.length*100):0;
     if(pct>=70){ playQuizSfx('correct'); res.style.color='#15803d'; res.textContent='🌟🌟🌟 太棒啦！「'+sp+'」匹配度 '+pct+'%！'; }
@@ -335,7 +335,7 @@ async function refreshStreakAndTasks(){
       listEl.innerHTML=(d.tasks||[]).map(t=>
         '<div style="background:'+(t.done?'#f0fdf4':'#fff')+';border:1.5px solid '+(t.done?'#86efac':'#e2e8f0')+';border-radius:14px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">'
         +'<div style="font-size:14px;font-weight:800;color:#0f172a">'+(t.done?'✅ ':'⬜ ')+String(t.title||'').replace(/</g,'&lt;')+(t.done?'<div style="font-size:11.5px;color:#15803d;margin-top:2px">已完成（'+(t.done_at||'')+'）</div>':'')+'</div>'
-        +(t.done?'<span style="font-size:12px;font-weight:800;color:#15803d">已打卡</span>':('<div style="display:flex;gap:6px"><button type="button" onclick="window.__completeTask(\\''+t.id+'\\',true)" style="width:auto;margin:0;padding:6px 12px;border-radius:999px;background:#2563eb;color:#fff;font-size:12px">📸 拍照完成</button><button type="button" onclick="window.__completeTask(\\''+t.id+'\\',false)" style="width:auto;margin:0;padding:6px 12px;border-radius:999px;background:#10b981;color:#fff;font-size:12px">✅ 勾选完成</button></div>'))
+        +(t.done?'<span style="font-size:12px;font-weight:800;color:#15803d">已打卡</span>':('<div style="display:flex;gap:6px"><button type="button" onclick="window.__completeTask(\''+t.id+'\',true)" style="width:auto;margin:0;padding:6px 12px;border-radius:999px;background:#2563eb;color:#fff;font-size:12px">📸 拍照完成</button><button type="button" onclick="window.__completeTask(\''+t.id+'\',false)" style="width:auto;margin:0;padding:6px 12px;border-radius:999px;background:#10b981;color:#fff;font-size:12px">✅ 勾选完成</button></div>'))
         +'</div>'
       ).join('') || '<div style="text-align:center;color:#64748b;padding:24px">今天没有布置额外作业～</div>';
     }
