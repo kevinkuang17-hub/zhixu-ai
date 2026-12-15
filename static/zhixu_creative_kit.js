@@ -1215,7 +1215,32 @@ window.ZXCreative = (function () {
       /* 5. 梦想小镇：3D 经营台与立体商品卡 */
       '.dt-stage,.dt-shop-card{box-shadow:0 10px 0 rgba(148,163,184,.4),0 20px 36px rgba(15,23,42,.15),inset 0 2px 3px rgba(255,255,255,.9)!important}',
       /* 6. 知序多邻国：实体 3D 浮雕闯关节点 */
-      '.duo-node-btn,.duo-node{box-shadow:0 7px 0 rgba(0,0,0,.24),0 12px 20px rgba(0,0,0,.16),inset 0 2px 3px rgba(255,255,255,.55)!important}'
+      '.duo-node-btn,.duo-node{box-shadow:0 7px 0 rgba(0,0,0,.24),0 12px 20px rgba(0,0,0,.16),inset 0 2px 3px rgba(255,255,255,.55)!important}',
+      /* 7. 手机端全尺寸自适应引擎（Android & iOS：多邻国、安静书、节奏盒子、3D拼豆、咕卡捏捏、科学实验、魔法绘本、梦想小镇） */
+      '@media (max-width: 900px){',
+      '  html,body{max-width:100vw!important;overflow-x:hidden!important;-webkit-text-size-adjust:100%}',
+      '  .content,.container,.container-fluid{padding-left:8px!important;padding-right:8px!important;max-width:100%!important}',
+      '  #zxCreativeBar,.zx-creative-bar{flex-wrap:nowrap!important;overflow-x:auto!important;-webkit-overflow-scrolling:touch;padding:6px 8px!important;gap:6px!important;scrollbar-width:none}',
+      '  #zxCreativeBar::-webkit-scrollbar,.zx-creative-bar::-webkit-scrollbar{display:none}',
+      '  #zxCreativeBar a,#zxCreativeBar button{flex-shrink:0!important;white-space:nowrap!important;font-size:11.5px!important;padding:5px 10px!important}',
+      '  .pb-layout,.qb-layout,.sl-layout,.sc-layout,.sc-workbench,.dt-layout,.gk-layout,.bb-layout,.sb-layout,.duo-layout,.duo-main-grid,.lab-grid,.town-grid,.book-grid{display:flex!important;flex-direction:column!important;grid-template-columns:1fr!important;gap:10px!important}',
+      '  .pb-left,.pb-right,.qb-sidebar,.sl-sidebar,.sc-palette,.dt-sidebar,.gk-palette{width:100%!important;max-width:100%!important;position:static!important;max-height:none!important}',
+      '  .pb-stage,.qb-stage,.sl-stage,.sc-board-wrap,.dt-stage,.gk-stage,.bb-stage,.sb-book-card{width:100%!important;max-width:100%!important;overflow-x:auto!important;padding:10px!important}',
+      '  canvas,svg.sc-svg-board,.pb-grid-canvas{max-width:100%!important;height:auto!important;touch-action:manipulation!important}',
+      '  .bb-chars-row,.bb-stage-row{display:grid!important;grid-template-columns:repeat(3,1fr)!important;gap:8px!important}',
+      '  .bb-hats-grid,.gk-charms-grid{grid-template-columns:repeat(4,1fr)!important;gap:6px!important}',
+      '  .qb-shelf-grid{grid-template-columns:repeat(2,1fr)!important;gap:10px!important}',
+      '  .sc-parts-grid{grid-template-columns:repeat(3,1fr)!important;gap:6px!important}',
+      '  .dt-menu-grid{grid-template-columns:repeat(2,1fr)!important;gap:8px!important}',
+      '  .duo-header,.qb-header,.pb-header,.bb-header,.gk-header,.sl-header,.sb-header,.dt-header{flex-wrap:wrap!important;gap:8px!important;padding:10px 12px!important}',
+      '  .duo-tabs,.sl-tabs,.qb-tabs,.sc-cat-tabs{flex-wrap:nowrap!important;overflow-x:auto!important;-webkit-overflow-scrolling:touch;padding-bottom:4px}',
+      '  .duo-tabs>*,.sl-tabs>*,.qb-tabs>*,.sc-cat-tabs>*{flex-shrink:0!important;white-space:nowrap!important}',
+      '  button,.btn{touch-action:manipulation}',
+      '}',
+      '@media (max-width: 420px){',
+      '  .bb-chars-row,.bb-stage-row{grid-template-columns:repeat(2,1fr)!important}',
+      '  .sc-parts-grid{grid-template-columns:repeat(2,1fr)!important}',
+      '}'
     ].join('\n');
     document.head.appendChild(st);
   }

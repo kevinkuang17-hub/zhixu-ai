@@ -40,13 +40,32 @@ input,textarea{user-select:text;-webkit-user-select:text;-webkit-touch-callout:d
 .m-top-left,.m-top-right{display:flex;align-items:center;gap:8px;min-width:74px}
 .m-top-right{justify-content:flex-end}
 .m-top-title{flex:1;text-align:center;font-size:16px;font-weight:900;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.m-top-brand{display:inline-flex;align-items:center;gap:7px;font-size:15px;font-weight:900;color:#1e293b}
-.m-top-brand img{width:26px;height:26px;border-radius:8px}
+.m-top-brand{display:inline-flex;align-items:center;gap:7px;font-size:15.5px;font-weight:900;color:#0f172a}
+.m-top-brand img{width:28px;height:28px;border-radius:8px}
+.m-edu-tag{font-size:10.5px;font-weight:800;padding:2px 7px;border-radius:999px;background:#eff6ff;color:#2563eb;border:1px solid #dbeafe}
 .m-ico-btn{width:34px;height:34px;border-radius:11px;border:1px solid rgba(148,163,184,.2);background:#f8fafc;color:#1e293b;display:inline-flex;align-items:center;justify-content:center;font-size:16px;font-weight:800;cursor:pointer;padding:0}
 .m-ico-btn:active{transform:scale(.92);background:#e2e8f0}
 
+/* 全面自适应不同尺寸手机（小屏 iPhone SE / 标准安卓与苹果 / 折叠屏与平板） */
 .m-body{flex:1;position:relative;overflow:hidden}
-.m-scroll{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px 14px 24px}
+.m-scroll{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px clamp(10px,3.4vw,18px) 28px}
+@media(max-width:360px){
+  .m-grid-8{gap:6px!important;padding:12px 6px!important}
+  .m-app-ico{width:42px!important;height:42px!important;font-size:20px!important;border-radius:13px!important}
+  .m-app-btn{font-size:10.5px!important}
+  .m-hero-h{font-size:16px!important}
+  .m-ctrl-btn{padding:11px 6px!important;font-size:12.5px!important}
+}
+@media(min-width:680px){
+  .m-scroll{padding:18px max(24px, calc(50% - 310px)) 32px}
+}
+html[data-m-theme="eye"] body,html[data-m-theme="eye"] .m-app{background:#eef5ec!important}
+html[data-m-theme="dark"] body,html[data-m-theme="dark"] .m-app{background:#0f172a!important;color:#f1f5f9!important}
+html[data-m-theme="dark"] .m-topbar,html[data-m-theme="dark"] .m-tabbar{background:rgba(15,23,42,.95)!important;border-color:rgba(148,163,184,.18)!important}
+html[data-m-theme="dark"] .m-top-brand,html[data-m-theme="dark"] .m-top-title,html[data-m-theme="dark"] .m-sec-title,html[data-m-theme="dark"] .m-q-card strong,html[data-m-theme="dark"] .m-switch-row,html[data-m-theme="dark"] .m-me-row{color:#f1f5f9!important}
+html[data-m-theme="dark"] .m-grid-8,html[data-m-theme="dark"] .m-card,html[data-m-theme="dark"] .m-q-card,html[data-m-theme="dark"] .m-me-row{background:#1e293b!important;border-color:rgba(148,163,184,.2)!important}
+html[data-m-theme="dark"] .m-app-btn{color:#e2e8f0!important}
+html[data-m-theme="dark"] .m-ico-btn{background:#1e293b!important;color:#e2e8f0!important;border-color:rgba(148,163,184,.24)!important}
 
 /* 首页卡片 */
 .m-hero-card{border-radius:24px;padding:18px;color:#fff;background:linear-gradient(135deg,#4f46e5 0%,#3b82f6 55%,#06b6d4 100%);box-shadow:0 14px 32px rgba(79,70,229,.24);margin-bottom:16px}
@@ -147,12 +166,12 @@ input,textarea{user-select:text;-webkit-user-select:text;-webkit-touch-callout:d
 <div class="m-app" id="mAppRoot">
   <header class="m-topbar">
     <div class="m-top-left" id="mTopLeft">
-      <span class="m-top-brand"><img src="{{ url_for('static', filename='icons/icon-180.png') }}" alt="{{ brand }}">{{ brand }}</span>
+      <span class="m-top-brand"><img src="{{ url_for('static', filename='zhixu-logo.svg') }}?v={{ version }}" alt="{{ brand }}">{{ brand }}<span class="m-edu-tag">教育版</span></span>
     </div>
     <div class="m-top-title" id="mTopTitle"></div>
     <div class="m-top-right">
       <button type="button" class="m-ico-btn" onclick="openModule('通知提醒','/notices?embed=1','home')" title="消息提醒">🔔</button>
-      <button type="button" class="m-ico-btn" onclick="openModule('账号安全','/security?embed=1','me')" title="个人设置">⚙️</button>
+      <button type="button" class="m-ico-btn" onclick="switchTab('me')" title="设置与我的">⚙️</button>
     </div>
   </header>
 
@@ -190,7 +209,7 @@ input,textarea{user-select:text;-webkit-user-select:text;-webkit-touch-callout:d
         <button type="button" class="m-app-btn" onclick="openModule('梦想小镇财商','/zhixu/dream-town?embed=1','creative')"><span class="m-app-ico" style="background:linear-gradient(135deg,#10b981,#06b6d4)">🏙️</span><span>梦想小镇</span></button>
       </div>
 
-      <div class="m-sec-title"><span>核心功能直达</span><span class="m-sec-sub">与网页端完全一致</span></div>
+      <div class="m-sec-title"><span>全部网页端应用直达</span><span class="m-sec-sub">与网页版 100% 同步</span></div>
       <div class="m-quick-2">
         <button type="button" class="m-q-card" onclick="openModule('智能学习中心','/lockquiz?embed=1','study')">
           <div style="font-size:24px">🎯</div>
@@ -212,6 +231,28 @@ input,textarea{user-select:text;-webkit-user-select:text;-webkit-touch-callout:d
           <strong>AI 应用广场</strong>
           <span>370+ 学科互动小应用</span>
         </button>
+        <button type="button" class="m-q-card" onclick="openModule('截屏与电子书工坊','/zhixu/screen-tools?embed=1','creative')">
+          <div style="font-size:24px">📸</div>
+          <strong>截屏电子书工坊</strong>
+          <span>去重拼图、转 PDF/Word</span>
+        </button>
+        <button type="button" class="m-q-card" onclick="openModule('家长成长中心','/parent?embed=1','study')">
+          <div style="font-size:24px">👨‍👩‍👧</div>
+          <strong>家长成长中心</strong>
+          <span>成绩分析、周报与习惯</span>
+        </button>
+        {% if is_admin %}
+        <button type="button" class="m-q-card" onclick="openModule('系统管理中心','/admin/system-center?embed=1','me')">
+          <div style="font-size:24px">⚙️</div>
+          <strong>系统管理中心</strong>
+          <span>用户、租户与全站配置</span>
+        </button>
+        <button type="button" class="m-q-card" onclick="openModule('学校教学中心','/school?embed=1','study')">
+          <div style="font-size:24px">🏫</div>
+          <strong>学校教学中心</strong>
+          <span>班级、考试与作业管理</span>
+        </button>
+        {% endif %}
       </div>
 
       {% if devices %}
@@ -279,16 +320,52 @@ input,textarea{user-select:text;-webkit-user-select:text;-webkit-touch-callout:d
       </div>
     </div>
 
-    <!-- Tab 5: 我的 -->
+    <!-- Tab 5: 我的与内置设置 -->
     <div class="m-scroll" id="viewMe" style="display:none">
       <div class="m-hero-card" style="background:linear-gradient(135deg,#1e293b,#334155)">
-        <div class="m-hero-h">👤 {{ user_label }}</div>
-        <div class="m-hero-sub">{{ '系统管理员' if is_admin else '家长账号' }} · 原生移动客户端 V{{ version }}</div>
+        <div class="m-hero-top" style="margin-bottom:4px">
+          <div style="display:flex;align-items:center;gap:10px">
+            <img src="{{ url_for('static', filename='zhixu-logo.svg') }}?v={{ version }}" style="width:44px;height:44px;border-radius:12px" alt="{{ brand }}">
+            <div>
+              <div class="m-hero-h">{{ user_label }}</div>
+              <div class="m-hero-sub">{{ '系统管理员' if is_admin else '家长账号' }} · {{ brand }} 教育版</div>
+            </div>
+          </div>
+          <span class="m-pill-light">V{{ version }}</span>
+        </div>
       </div>
-      <button type="button" class="m-me-row" onclick="openModule('账号与安全','/security?embed=1','me')"><span>🛡️ 账号安全与密码设置</span><span>›</span></button>
+
+      <div class="m-sec-title"><span>⚙️ 内置应用设置</span><span class="m-sec-sub">手机端即时生效</span></div>
+      <div class="m-card" style="padding:8px 14px">
+        <div class="m-switch-row">
+          <span>🎨 外观主题</span>
+          <div style="display:flex;gap:6px">
+            <button type="button" onclick="setMobileTheme('blue')" style="border:1px solid #cbd5e1;border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:800;background:#eff6ff;color:#1d4ed8;cursor:pointer">经典蓝</button>
+            <button type="button" onclick="setMobileTheme('eye')" style="border:1px solid #bbf7d0;border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:800;background:#ecfdf5;color:#15803d;cursor:pointer">护眼</button>
+            <button type="button" onclick="setMobileTheme('dark')" style="border:1px solid #334155;border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:800;background:#1e293b;color:#f8fafc;cursor:pointer">深色</button>
+          </div>
+        </div>
+        <div class="m-switch-row">
+          <span>🛡️ 防转发与动态水印保护</span>
+          <span style="font-size:11.5px;color:#059669;font-weight:800">已强制开启 ✓</span>
+        </div>
+        <div class="m-switch-row">
+          <span>📱 当前适配终端</span>
+          <span id="mDeviceMeta" style="font-size:11.5px;color:#64748b;font-weight:700">自动适配中</span>
+        </div>
+      </div>
+
+      <div class="m-sec-title"><span>👤 账号与系统</span><span class="m-sec-sub">版本号 V{{ version }}</span></div>
+      <button type="button" class="m-me-row" onclick="openModule('账号与安全','/security?embed=1','me')"><span>🛡️ 账号安全与密码修改</span><span>›</span></button>
       <button type="button" class="m-me-row" onclick="openModule('通知提醒','/notices?embed=1','me')"><span>🔔 系统通知与打卡提醒</span><span>›</span></button>
-      <button type="button" class="m-me-row" onclick="checkMobileSync(true)"><span>🔄 检查网页端同步更新</span><span id="mSyncTag" style="font-size:12px;color:#4f46e5">V{{ version }}</span></button>
+      <button type="button" class="m-me-row" onclick="checkMobileSync(true)"><span>🔄 检查更新（与网页端实时同步）</span><span id="mSyncTag" style="font-size:12px;color:#4f46e5">V{{ version }}</span></button>
+      <button type="button" class="m-me-row" onclick="clearMobileCache()"><span>🧹 清理本地缓存并刷新</span><span>›</span></button>
       <button type="button" class="m-me-row" style="color:#dc2626" onclick="doNativeLogout()"><span>🚪 退出当前账号</span><span>›</span></button>
+
+      <div style="text-align:center;font-size:11.5px;color:#94a3b8;margin-top:14px;line-height:1.7">
+        {{ brand }} 官方移动客户端 · 版本号 <strong>V{{ version }}</strong><br>
+        Android &amp; iOS 全尺寸自适应 · 网页端更新实时同步
+      </div>
     </div>
 
     <!-- 内嵌子模块视图（保持 URL 永远是 /mobile-app） -->
@@ -516,6 +593,32 @@ async function doNativeLogout() {
   try { await fetch('/logout', { credentials: 'same-origin' }); } catch (e) {}
   location.reload();
 }
+
+function setMobileTheme(t) {
+  document.documentElement.setAttribute('data-m-theme', t || 'blue');
+  try { localStorage.setItem('zx_mobile_theme', t || 'blue'); } catch (e) {}
+  showBanner('🎨 已切换外观主题', 1600);
+}
+function clearMobileCache() {
+  showBanner('🧹 正在清理缓存并同步最新界面…');
+  var tasks = [];
+  if ('caches' in window && caches.keys) {
+    tasks.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }).catch(function () {}));
+  }
+  Promise.all(tasks).finally(function () { setTimeout(function () { location.reload(); }, 450); });
+}
+(function initMobileMeta() {
+  try {
+    var saved = localStorage.getItem('zx_mobile_theme');
+    if (saved) document.documentElement.setAttribute('data-m-theme', saved);
+  } catch (e) {}
+  var el = document.getElementById('mDeviceMeta');
+  if (el) {
+    var ua = navigator.userAgent || '';
+    var os = /iPhone|iPad|iPod/i.test(ua) ? 'Apple iOS' : (/Android/i.test(ua) ? 'Android' : '移动终端');
+    el.textContent = os + ' · ' + window.innerWidth + '×' + window.innerHeight;
+  }
+})();
 
 // 4. 网页端更新自动同步到 Android & iOS
 function showBanner(msg, ms) {
