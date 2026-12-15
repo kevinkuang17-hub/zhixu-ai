@@ -222,14 +222,14 @@
     const cvs = document.getElementById('scFlowCanvas');
     const bd = document.getElementById('scBoard');
     if (!cvs || !bd) return;
-    const rect = bd.getBoundingClientRect();
-    if (rect.width < 20 || rect.height < 20) {
+    const bw = bd.offsetWidth || 0, bh = bd.offsetHeight || 0;
+    if (bw < 20 || bh < 20) {
       scAnimRaf = requestAnimationFrame(scDrawFlowOverlay);
       return;
     }
-    if (cvs.width !== Math.round(rect.width) || cvs.height !== Math.round(rect.height)) {
-      cvs.width = Math.round(rect.width);
-      cvs.height = Math.round(rect.height);
+    if (cvs.width !== bw || cvs.height !== bh) {
+      cvs.width = bw;
+      cvs.height = bh;
     }
     const ctx = cvs.getContext('2d');
     ctx.clearRect(0, 0, cvs.width, cvs.height);
@@ -238,8 +238,7 @@
       const pts = scFlowPath.map(([r, c]) => {
         const el = document.getElementById(`scC_${r}_${c}`);
         if (!el) return null;
-        const er = el.getBoundingClientRect();
-        return { x: er.left - rect.left + er.width / 2, y: er.top - rect.top + er.height / 2 };
+        return { x: el.offsetLeft + el.offsetWidth / 2, y: el.offsetTop + el.offsetHeight / 2 };
       }).filter(Boolean);
 
       if (pts.length >= 4) {
@@ -386,10 +385,10 @@
           if (cell.type === 'led') {
             const glow = Math.round(8 + brightPct * 0.28);
             const alpha = (0.28 + brightPct * 0.007).toFixed(2);
-            el.style.boxShadow = `0 0 ${glow}px rgba(250,204,21,${alpha}), inset 0 0 ${Math.round(glow * 0.7)}px rgba(254,240,138,${alpha})`;
+            el.style.boxShadow = `0 6px 0 var(--brick-wall,#92400e), 0 0 ${glow}px rgba(250,204,21,${alpha}), inset 0 0 ${Math.round(glow * 0.6)}px rgba(254,240,138,${alpha})`;
             const tag = document.createElement('span');
             tag.className = 'sc-dyn-tag';
-            tag.style.cssText = 'position:absolute;top:2px;right:4px;font-size:9px;color:#fef08a;font-weight:900';
+            tag.style.cssText = 'position:absolute;top:-7px;left:50%;transform:translateX(-50%);font-size:9px;color:#713f12;background:#fef08a;padding:0 5px;border-radius:999px;font-weight:900;box-shadow:0 2px 6px rgba(250,204,21,.6);z-index:9;white-space:nowrap';
             tag.textContent = brightPct + '%亮';
             el.appendChild(tag);
           } else if (cell.type === 'fan') {
@@ -398,14 +397,14 @@
             if (fanIco) fanIco.style.animationDuration = dur + 's';
             const tag = document.createElement('span');
             tag.className = 'sc-dyn-tag';
-            tag.style.cssText = 'position:absolute;top:2px;right:4px;font-size:9px;color:#7dd3fc;font-weight:900';
+            tag.style.cssText = 'position:absolute;top:-7px;left:50%;transform:translateX(-50%);font-size:9px;color:#0c4a6e;background:#bae6fd;padding:0 5px;border-radius:999px;font-weight:900;box-shadow:0 2px 6px rgba(56,189,248,.55);z-index:9;white-space:nowrap';
             tag.textContent = Math.round(600 + scFlowI * 3200) + 'rpm';
             el.appendChild(tag);
           } else if (cell.type === 'buzz') {
-            el.style.boxShadow = '0 0 18px rgba(56,189,248,.65), inset 0 0 10px rgba(56,189,248,.35)';
+            el.style.boxShadow = '0 6px 0 var(--brick-wall,#4c1d95), 0 0 18px rgba(192,132,252,.75), inset 0 0 10px rgba(192,132,252,.35)';
             const tag = document.createElement('span');
             tag.className = 'sc-dyn-tag';
-            tag.style.cssText = 'position:absolute;top:2px;right:4px;font-size:9px;color:#38bdf8;font-weight:900';
+            tag.style.cssText = 'position:absolute;top:-7px;left:50%;transform:translateX(-50%);font-size:9px;color:#3b0764;background:#e9d5ff;padding:0 5px;border-radius:999px;font-weight:900;box-shadow:0 2px 6px rgba(168,85,247,.55);z-index:9;white-space:nowrap';
             tag.textContent = '🎵发声中';
             el.appendChild(tag);
           }
@@ -613,10 +612,118 @@
     _scMusicTimer = setInterval(playStep, 300);
   }
 
-  // 一键移除单个格子上的零件（点左上角红 × 或右键即秒拆！）
+  // 撤销 / 重做历史栈 + 3D 视角切换 + 实时 BOM 清单 + 随机创意挑战
+  const _scUndoStack = [];
+  const _scRedoStack = [];
+  function _scCloneGrid() {
+    if (typeof scGrid === 'undefined') return null;
+    return scGrid.map(row => row.map(cell => cell ? { ...cell } : null));
+  }
+  function scPushHistory() {
+    const snap = _scCloneGrid();
+    if (!snap) return;
+    _scUndoStack.push(snap);
+    if (_scUndoStack.length > 30) _scUndoStack.shift();
+    _scRedoStack.length = 0;
+  }
+  window.scUndo = function () {
+    if (!_scUndoStack.length || typeof scGrid === 'undefined') {
+      if (window.ZXCreative) ZXCreative.toast('已回到最初状态啦');
+      return;
+    }
+    _scRedoStack.push(_scCloneGrid());
+    const prev = _scUndoStack.pop();
+    for (let r = 0; r < 5; r++) for (let c = 0; c < 6; c++) scGrid[r][c] = prev[r][c];
+    if (window.ZXCreative) ZXCreative.sfx('pop');
+    scRenderBoard(); scSimulate();
+  };
+  window.scRedo = function () {
+    if (!_scRedoStack.length || typeof scGrid === 'undefined') {
+      if (window.ZXCreative) ZXCreative.toast('没有可重做的步骤了');
+      return;
+    }
+    _scUndoStack.push(_scCloneGrid());
+    const next = _scRedoStack.pop();
+    for (let r = 0; r < 5; r++) for (let c = 0; c < 6; c++) scGrid[r][c] = next[r][c];
+    if (window.ZXCreative) ZXCreative.sfx('pop');
+    scRenderBoard(); scSimulate();
+  };
+  window.scToggle3DView = function (btn) {
+    const stage = document.getElementById('scBoardStage');
+    if (!stage) return;
+    const is3d = stage.classList.toggle('is-3d');
+    if (btn) btn.textContent = is3d ? '🧊 3D立体：开' : '📐 2D平面：开';
+    if (window.ZXCreative) ZXCreative.sfx('pop');
+  };
+
+  const SC_CREATIVE_CHALLENGES = [
+    { title:'🏠 卧室台灯电路', desc:'自由拼出：1 个电源 + 1 个开关 + 1 个灯光零件，闭合开关让台灯发光！', check:(s) => s.closed && s.hasBat && s.swOn >= 1 && (s.loads || []).includes('led') },
+    { title:'🌬️ 夏日清凉小风扇', desc:'自由拼出：1 个电源 + 1 个开关 + 1 个动力风扇零件，通电让风叶呼呼转动！', check:(s) => s.closed && s.hasBat && s.swOn >= 1 && (s.loads || []).includes('fan') },
+    { title:'🎶 派对声光小音箱', desc:'自由拼出：同时包含灯光（小灯泡/RGB）+ 声学（喇叭/音乐芯片）的闭合电路！', check:(s) => s.closed && s.hasBat && (s.loads || []).includes('led') && (s.loads || []).includes('buzz') },
+    { title:'🌙 智能光控小路灯', desc:'放入 1 个光敏电阻 + 1 个灯光零件，调暗环境光照让路灯自动亮起来！', check:(s) => s.closed && s.hasBat && s.hasLdr && (s.loads || []).includes('led') },
+    { title:'🎛️ 无级调光护眼灯', desc:'放入 1 个电阻/变阻器 + 1 个灯光零件，用滑块安全控流护眼发光！', check:(s) => s.closed && s.hasBat && s.hasRes && (s.loads || []).includes('led') },
+    { title:'🔐 双开关安防警报', desc:'放入 1 个与门(AND) + 2 个开关 + 1 个发声/灯光零件，两把锁全开才触发！', check:(s) => s.closed && s.hasBat && s.hasAnd && s.swOn >= 2 }
+  ];
+  let _scCurChallenge = null;
+  window.scRandomChallenge = function () {
+    const ch = SC_CREATIVE_CHALLENGES[Math.floor(Math.random() * SC_CREATIVE_CHALLENGES.length)];
+    _scCurChallenge = ch;
+    const bar = document.getElementById('scMissionBar');
+    const txt = document.getElementById('scMissionTxt');
+    if (bar && txt) {
+      bar.style.display = 'flex';
+      txt.innerHTML = `🎲 创意自由挑战【${ch.title}】：${ch.desc}`;
+    }
+    if (window.ZXCreative) { ZXCreative.sfx('pop'); ZXCreative.toast(`🎲 新挑战：${ch.title}`); }
+  };
+  const _origVerifyMission = window.scVerifyMission;
+  window.scVerifyMission = function () {
+    if (_scCurChallenge) {
+      const s = (typeof scLastSim !== 'undefined' && scLastSim) ? scLastSim : {};
+      if (_scCurChallenge.check(s)) {
+        const name = _scCurChallenge.title;
+        _scCurChallenge = null;
+        const bar = document.getElementById('scMissionBar');
+        if (bar) bar.style.display = 'none';
+        if (window.ZXCreative) {
+          ZXCreative.sfx('win');
+          ZXCreative.reward('snap_creative_challenge', 25, `🎉 创意挑战《${name}》验收通过！`);
+        }
+      } else {
+        if (window.ZXCreative) ZXCreative.toast('❌ 还没完全满足挑战条件哦，检查零件是否齐全并闭合回路！');
+      }
+      return;
+    }
+    if (typeof _origVerifyMission === 'function') _origVerifyMission();
+  };
+
+  function scUpdateBomBar() {
+    const bar = document.getElementById('scBomBar');
+    if (!bar || typeof scGrid === 'undefined') return;
+    const counts = Object.create(null);
+    let total = 0;
+    for (let r = 0; r < 5; r++) for (let c = 0; c < 6; c++) {
+      const cell = scGrid[r][c];
+      if (!cell) continue;
+      counts[cell.type] = (counts[cell.type] || 0) + 1;
+      total++;
+    }
+    if (!total) {
+      bar.innerHTML = '<span style="color:#64748b">📋 当前底板空空如也：从右侧 150 件零件箱拖入电源、导线、开关和灯泡开始拼装吧！</span>';
+      return;
+    }
+    const chips = Object.keys(counts).map(id => {
+      const m = SC_PART_BY_ID[id];
+      return `<span style="background:rgba(30,41,59,.9);border:1px solid #334155;border-radius:999px;padding:1px 7px;color:#e2e8f0">${m ? m.ico : ''} ${m ? m.name : id} <strong style="color:#38bdf8">×${counts[id]}</strong></span>`;
+    }).join('');
+    bar.innerHTML = `<span style="color:#fde047;font-weight:900">📋 用料清单（${total}件）：</span>${chips}`;
+  }
+
+  // 一键移除单个格子上的零件（点左上角精致圆 × 或右键即秒拆！）
   window.scQuickRemoveCell = function (r, c, ev) {
     if (ev) { ev.stopPropagation(); ev.preventDefault(); }
     if (typeof scGrid === 'undefined' || !scGrid[r] || !scGrid[r][c]) return;
+    scPushHistory();
     scGrid[r][c] = null;
     if (window.ZXCreative) ZXCreative.sfx('pop');
     if (typeof scRenderBoard === 'function') scRenderBoard();
@@ -644,6 +751,7 @@
     ev.preventDefault();
     if (el) el.classList.remove('drag-over');
     if (!_scDragPayload || typeof scGrid === 'undefined') return;
+    scPushHistory();
     if (_scDragPayload.from === 'tray') {
       if (_scDragPayload.partId === 'erase') scGrid[r][c] = null;
       else scGrid[r][c] = { type: _scDragPayload.partId, on: true };
@@ -744,7 +852,7 @@
     if (typeof scLoadBlueprint === 'function') scLoadBlueprint('e1');
   };
 
-  // 重写 scRenderBoard：支持 150 件全零件拖拽移动、一键左上角红 × 秒拆、右键秒拆、role 动态特效！
+  // 重写 scRenderBoard：真实 3D 实体塑料电子百拼积木（自动互联宝蓝按扣条、3D拨动滑块、3D玻璃灯泡罩、金属按扣柱、悬停精致圆×）
   window.scRenderBoard = function () {
     const bd = document.getElementById('scBoard');
     if (!bd || typeof scGrid === 'undefined') return;
@@ -755,26 +863,54 @@
         const meta = cell ? (SC_PART_BY_ID[cell.type] || FULL_SC_PARTS.find(p => p.id === cell.type)) : null;
         const role = meta ? (meta.role || cell.type) : (cell ? cell.type : '');
         const isSwitchLike = cell && role === 'sw';
-        const lbl = cell ? (isSwitchLike ? (cell.on ? '开(通)' : '关(断)') : (meta ? meta.name : cell.type)) : '按扣';
-        const codeTag = meta ? `<span style="position:absolute;bottom:2px;right:4px;font-size:8.5px;color:#94a3b8;font-weight:800">${meta.code}</span>` : '';
-        const delBtn = cell ? `<button type="button" class="sc-del-btn" title="一键拆除此零件" onclick="scQuickRemoveCell(${r},${c},event)">×</button>` : '';
-        let icoCls = 'sc-ico';
-        if (cell && role === 'fan') icoCls = 'sc-ico sc-fan-spin';
-        else if (cell && role === 'rgb') icoCls = 'sc-ico sc-rgb-ico';
-        html += `<div class="sc-cell ${cell ? 'has' : ''}" id="scC_${r}_${c}" ${cell ? 'draggable="true" ondragstart="scDragStartCell(' + r + ',' + c + ',event)"' : ''} ondragover="scDragOverCell(this,event)" ondragleave="scDragLeaveCell(this)" ondrop="scDropOnCell(${r},${c},this,event)" oncontextmenu="scQuickRemoveCell(${r},${c},event)" onclick="scClickCell(${r},${c})">
+        const lbl = cell ? (isSwitchLike ? (cell.on ? '开 · ON' : '关 · OFF') : (meta ? meta.name : cell.type)) : '';
+        const codeTag = meta ? `<span class="sc-brick-code">${meta.code}</span>` : '';
+        const delBtn = cell ? `<button type="button" class="sc-del-btn" title="点击移除此零件（或右键秒拆）" onclick="scQuickRemoveCell(${r},${c},event)">×</button>` : '';
+        let cellExtraCls = '';
+        let innerHtml = '';
+        if (!cell) {
+          innerHtml = `<span class="sc-peg-stud"></span><span class="sc-peg-hint">按扣</span>`;
+        } else {
+          cellExtraCls = `brick-${role}` + (isSwitchLike && !cell.on ? ' sw-off' : '');
+          if (role === 'wire') {
+            // 真实电子百拼蓝色按扣导线：自动检测上下左右相邻零件，无缝延伸 3D 宝蓝导电条 + 中央不锈钢按扣！
+            const hasT = r > 0 && !!scGrid[r - 1][c];
+            const hasB = r < 4 && !!scGrid[r + 1][c];
+            const hasL = c > 0 && !!scGrid[r][c - 1];
+            const hasR = c < 5 && !!scGrid[r][c + 1];
+            const anyNb = hasT || hasB || hasL || hasR;
+            const arms = (hasT ? '<span class="sc-wire-arm arm-t"></span>' : '')
+              + (hasB ? '<span class="sc-wire-arm arm-b"></span>' : '')
+              + (hasL || !anyNb ? '<span class="sc-wire-arm arm-l"></span>' : '')
+              + (hasR || !anyNb ? '<span class="sc-wire-arm arm-r"></span>' : '');
+            innerHtml = `${arms}<span class="sc-snap-rivet">${meta && meta.ico !== '🔌' ? meta.ico : '●'}</span><span class="sc-brick-lbl">${lbl}</span>`;
+          } else if (isSwitchLike) {
+            innerHtml = `<div class="sc-sw-track ${cell.on ? 'on' : ''}"><span class="sc-sw-knob"></span></div><span class="sc-brick-lbl">${lbl}</span>`;
+          } else if (role === 'led' || role === 'rgb') {
+            innerHtml = `<span class="sc-bulb-dome ${role === 'rgb' ? 'sc-rgb-ico' : ''}">${meta ? meta.ico : '💡'}</span><span class="sc-brick-lbl">${lbl}</span>`;
+          } else if (role === 'fan') {
+            innerHtml = `<span class="sc-ico sc-fan-spin">${meta ? meta.ico : '🌀'}</span><span class="sc-brick-lbl">${lbl}</span>`;
+          } else if (role === 'buzz' || role === 'music') {
+            innerHtml = `<span class="sc-ico sc-snd-pulse">${meta ? meta.ico : '🔊'}</span><span class="sc-brick-lbl">${lbl}</span>`;
+          } else {
+            innerHtml = `<span class="sc-ico">${meta ? meta.ico : '🧩'}</span><span class="sc-brick-lbl">${lbl}</span>`;
+          }
+        }
+        html += `<div class="sc-cell ${cell ? 'has ' + cellExtraCls : ''}" id="scC_${r}_${c}" ${cell ? 'draggable="true" ondragstart="scDragStartCell(' + r + ',' + c + ',event)"' : ''} ondragover="scDragOverCell(this,event)" ondragleave="scDragLeaveCell(this)" ondrop="scDropOnCell(${r},${c},this,event)" oncontextmenu="scQuickRemoveCell(${r},${c},event)" onclick="scClickCell(${r},${c})">
           ${delBtn}
-          <span class="${icoCls}">${meta ? meta.ico : '·'}</span>
-          <span>${lbl}</span>
           ${codeTag}
+          ${innerHtml}
         </div>`;
       }
     }
     bd.innerHTML = html;
+    scUpdateBomBar();
   };
 
-  // 重写 scClickCell：支持所有 role==='sw' 开关类（18种开关/继电器）点击切换通断 + 任意 150 件零件安装
+  // 重写 scClickCell：支持所有 role==='sw' 开关类（18种开关/继电器）点击切换通断 + 任意 150 件零件安装 + 撤销记录
   window.scClickCell = function (r, c) {
     if (typeof scGrid === 'undefined') return;
+    scPushHistory();
     const cur = scGrid[r][c];
     const curMeta = cur ? SC_PART_BY_ID[cur.type] : null;
     if (cur && ((curMeta && curMeta.role === 'sw') || cur.type === 'sw') && scTool !== 'erase') {
