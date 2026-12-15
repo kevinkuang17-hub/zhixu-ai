@@ -1100,7 +1100,7 @@ window.ZXCreative = (function () {
     if (hud) return hud;
     hud = document.createElement('div');
     hud.id = 'zxWsFsHud';
-    hud.innerHTML = '<span id="zxWsFsTitle">🖥️ 全屏沉浸工作台</span><button type="button" id="zxWsFsExitBtn" onclick="ZXCreative.exitWorkspaceFullscreen()">✕ 退出全屏 (ESC)</button>';
+    hud.innerHTML = '<span id="zxWsFsTitle">🖥️ 全屏沉浸工作台</span><button type="button" onclick="ZXCreative.openSmartCoach()" style="border:0;border-radius:999px;padding:4px 10px;background:linear-gradient(135deg,#06b6d4,#6366f1);color:#fff;font-size:11.5px;font-weight:900;cursor:pointer;line-height:1.3">✨ AI参谋</button><button type="button" id="zxWsFsExitBtn" onclick="ZXCreative.exitWorkspaceFullscreen()">✕ 退出全屏 (ESC)</button>';
     document.body.appendChild(hud);
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && _zxFsEl) exitWorkspaceFullscreen();
@@ -1190,8 +1190,57 @@ window.ZXCreative = (function () {
     setTimeout(function () { window.dispatchEvent(new Event('resize')); }, 100);
   }
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { mountCreativeSwitcher(); setTimeout(cloudPull, 900); checkRestrictionOnBoot(); });
-  else { mountCreativeSwitcher(); setTimeout(cloudPull, 900); checkRestrictionOnBoot(); }
+  // ===== 🧊 全站 8 大应用实体 3D 物理质感增强 + AI 智能创意参谋 =====
+  function _injectPhysical3DTheme() {
+    if (document.getElementById('zxPhysical3dCss')) return;
+    var st = document.createElement('style');
+    st.id = 'zxPhysical3dCss';
+    st.textContent = [
+      /* 1. 3D 互动立体安静书：精装纸艺厚边 + 贴纸实体悬浮阴影 */
+      '.qb-studio-desk,.qb-book-spread,.qb-stage{box-shadow:0 10px 0 rgba(180,155,120,.45),0 22px 44px rgba(15,23,42,.22),inset 0 2px 3px rgba(255,255,255,.85)!important}',
+      '.qb-sticker,.qb-item-chip{box-shadow:0 4px 0 rgba(15,23,42,.16),0 8px 14px rgba(15,23,42,.14)!important;transition:transform .16s cubic-bezier(.3,1.3,.4,1),box-shadow .16s!important}',
+      '.qb-sticker:hover,.qb-item-chip:hover{transform:translateY(-4px) scale(1.06)!important;box-shadow:0 8px 0 rgba(15,23,42,.14),0 14px 22px rgba(15,23,42,.22)!important}',
+      /* 2. 萌宠节奏盒子：3D 立体深邃舞台 + 浮雕音色帽 */
+      '.bb-stage{box-shadow:0 12px 0 #1e1b4b,0 26px 48px rgba(15,23,42,.45),inset 0 2px 3px rgba(255,255,255,.22)!important}',
+      '.bb-hat-btn,.bb-hat{box-shadow:0 5px 0 rgba(15,23,42,.35),0 8px 14px rgba(0,0,0,.22),inset 0 1.5px 1px rgba(255,255,255,.5)!important;transition:transform .16s!important}',
+      '.bb-hat-btn:hover,.bb-hat:hover{transform:translateY(-4px) scale(1.06)!important}',
+      /* 3. 奶油胶咕卡捏捏：实体厚亚克力咕卡盘 + 3D 果冻浮雕 */
+      '#gkDisk,.gk-disk{box-shadow:0 10px 0 rgba(203,213,225,.85),0 22px 40px rgba(236,72,153,.24),inset 0 3px 6px rgba(255,255,255,.95),inset 0 -4px 8px rgba(148,163,184,.35)!important;border:3px solid rgba(255,255,255,.92)!important}',
+      '.gk-charm-btn,.gk-swatch{box-shadow:0 4px 0 rgba(15,23,42,.16),inset 0 2px 2px rgba(255,255,255,.7)!important;transition:transform .15s!important}',
+      '.gk-charm-btn:hover,.gk-swatch:hover{transform:translateY(-3px) scale(1.08)!important}',
+      /* 4. AI 魔法互动绘本：精装 3D 书脊厚度与厚纸质感 */
+      '.sb-book-card{box-shadow:0 12px 0 #d97706,0 24px 48px rgba(180,83,9,.22),inset 0 2px 4px rgba(255,255,255,.95)!important}',
+      '.sb-choice-btn{box-shadow:0 5px 0 rgba(139,92,246,.32),0 10px 18px rgba(139,92,246,.14)!important}',
+      /* 5. 梦想小镇：3D 经营台与立体商品卡 */
+      '.dt-stage,.dt-shop-card{box-shadow:0 10px 0 rgba(148,163,184,.4),0 20px 36px rgba(15,23,42,.15),inset 0 2px 3px rgba(255,255,255,.9)!important}',
+      /* 6. 知序多邻国：实体 3D 浮雕闯关节点 */
+      '.duo-node-btn,.duo-node{box-shadow:0 7px 0 rgba(0,0,0,.24),0 12px 20px rgba(0,0,0,.16),inset 0 2px 3px rgba(255,255,255,.55)!important}'
+    ].join('\n');
+    document.head.appendChild(st);
+  }
+  function openSmartCoach() {
+    var path = location.pathname || '';
+    var tips = {
+      science: '⚡ AI 电子百拼参谋：试试用悬停右上角 ↻ 按钮或按 R 键把零件自由转方向！拼完如果灯没亮，点「✨ AI智能补线修复」会自动帮你查短路、合开关并补全导线！',
+      perler: '🧩 AI 拼豆参谋：已为你开启 3D 透明塑料钉板视角！可切换 2.6mm 迷你豆 / 5mm 大豆实时查看成品厘米尺寸，卡壳时点「✨ AI帮拼8颗」自动填豆！',
+      quiet: '📚 AI 安静书参谋：试试把 3D 立体贴纸叠放营造前后景层次，再开启全屏沉浸模式，用角色配音演一段专属小剧场！',
+      beatbox: '🎵 AI 节奏参谋：推荐黄金编曲公式——先给 1 号萌宠戴鼓点帽定节拍，再加 1 个贝斯 + 2 个旋律 + 1 个人声，点 Solo 按钮还能瞬间制造高潮掉拍！',
+      guka: '🍡 AI 咕卡参谋：试试“浅粉/奶白底胶 + 边框一圈同色系裱花 + 对角线贴 2 个大主图贴纸 + 零星珍珠亮片”的大师构图法，立体感瞬间拉满！',
+      story: '📖 AI 绘本参谋：选一个最意想不到的分支剧情，听完中英双语朗读后再点「🖥️ 全屏沉浸」，像翻实体精装绘本一样读给爸爸妈妈听！',
+      dream: '🏪 AI 小镇参谋：优先满足限时 VIP 顾客订单赚双倍金币，攒够金币升级店面装饰能吸引更多回头客哦！',
+      duolingo: '🦉 AI 英语参谋：先听自然拼读拆解音节，再大声跟读练口语，把今天做错的词在错题本里再过一遍就能稳拿满星！'
+    };
+    var key = /science/.test(path) ? 'science' : /perler/.test(path) ? 'perler' : /quiet/.test(path) ? 'quiet'
+      : /beatbox/.test(path) ? 'beatbox' : /guka/.test(path) ? 'guka' : /story/.test(path) ? 'story'
+      : /dream/.test(path) ? 'dream' : 'duolingo';
+    var msg = tips[key];
+    sfx('pop');
+    toast(msg);
+    speak(msg.replace(/[⚡🧩📚🎵🍡📖🏪🦉✨↻]/g, ''));
+  }
 
-  return { sfx: sfx, fireworks: fireworks, toast: toast, reward: reward, speak: speak, isMuted: isMuted, toggleMute: toggleMute, saveMuseumWork: saveMuseumWork, openMuseumModal: openMuseumModal, setSkin: setSkin, askAi: askAi, openCheckinModal: openCheckinModal, doDailySign: doDailySign, doDailySpin: doDailySpin, recordCheckinLog: recordCheckinLog, getCheckinLogs: getCheckinLogs, renderMonthlyCalendarHtml: renderMonthlyCalendarHtml, selectCheckinCalDay: selectCheckinCalDay, toggleCmdFab: toggleCmdFab, activateDoubleXp: activateDoubleXp, isDoubleXpActive: isDoubleXpActive, openDailyMysteryBox: openDailyMysteryBox, exportWeeklyPoster: exportWeeklyPoster, getPlayCredits: getPlayCredits, addPlayCredits: addPlayCredits, cloudPush: cloudPush, cloudPull: cloudPull, openParentReportModal: openParentReportModal, sendParentCheer: sendParentCheer, openPlazaModal: openPlazaModal, publishMuseumWorkToPlaza: publishMuseumWorkToPlaza, likePlazaWork: likePlazaWork, penalize: penalize, redeemUnlock: redeemUnlock, showRestrictionOverlay: showRestrictionOverlay, toggleWorkspaceFullscreen: toggleWorkspaceFullscreen, exitWorkspaceFullscreen: exitWorkspaceFullscreen };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { _injectPhysical3DTheme(); mountCreativeSwitcher(); setTimeout(cloudPull, 900); checkRestrictionOnBoot(); });
+  else { _injectPhysical3DTheme(); mountCreativeSwitcher(); setTimeout(cloudPull, 900); checkRestrictionOnBoot(); }
+
+  return { sfx: sfx, fireworks: fireworks, toast: toast, reward: reward, speak: speak, isMuted: isMuted, toggleMute: toggleMute, saveMuseumWork: saveMuseumWork, openMuseumModal: openMuseumModal, setSkin: setSkin, askAi: askAi, openCheckinModal: openCheckinModal, doDailySign: doDailySign, doDailySpin: doDailySpin, recordCheckinLog: recordCheckinLog, getCheckinLogs: getCheckinLogs, renderMonthlyCalendarHtml: renderMonthlyCalendarHtml, selectCheckinCalDay: selectCheckinCalDay, toggleCmdFab: toggleCmdFab, activateDoubleXp: activateDoubleXp, isDoubleXpActive: isDoubleXpActive, openDailyMysteryBox: openDailyMysteryBox, exportWeeklyPoster: exportWeeklyPoster, getPlayCredits: getPlayCredits, addPlayCredits: addPlayCredits, cloudPush: cloudPush, cloudPull: cloudPull, openParentReportModal: openParentReportModal, sendParentCheer: sendParentCheer, openPlazaModal: openPlazaModal, publishMuseumWorkToPlaza: publishMuseumWorkToPlaza, likePlazaWork: likePlazaWork, penalize: penalize, redeemUnlock: redeemUnlock, showRestrictionOverlay: showRestrictionOverlay, toggleWorkspaceFullscreen: toggleWorkspaceFullscreen, exitWorkspaceFullscreen: exitWorkspaceFullscreen, openSmartCoach: openSmartCoach };
 })();

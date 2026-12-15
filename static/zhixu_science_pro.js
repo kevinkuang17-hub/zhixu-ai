@@ -723,6 +723,89 @@
     bar.innerHTML = `<span style="color:#fde047;font-weight:900">📋 用料清单（${total}件）：</span>${chips}`;
   }
 
+  // 零件自由旋转（0°/90°/180°/270°） + 快捷键 R + AI 智能一键补线修复
+  let _scLastFocus = null;
+  window.scRotateCell = function (r, c, ev) {
+    if (ev) { ev.stopPropagation(); ev.preventDefault(); }
+    if (typeof scGrid === 'undefined' || !scGrid[r] || !scGrid[r][c]) return;
+    scPushHistory();
+    scGrid[r][c].rot = ((scGrid[r][c].rot || 0) + 90) % 360;
+    _scLastFocus = [r, c];
+    if (window.ZXCreative) ZXCreative.sfx('pop');
+    scRenderBoard(); scSimulate();
+  };
+  window.scRotateSelected = function () {
+    if (_scLastFocus && typeof scGrid !== 'undefined' && scGrid[_scLastFocus[0]] && scGrid[_scLastFocus[0]][_scLastFocus[1]]) {
+      scRotateCell(_scLastFocus[0], _scLastFocus[1]);
+      return;
+    }
+    if (typeof scGrid !== 'undefined') {
+      for (let r = 0; r < 5; r++) for (let c = 0; c < 6; c++) {
+        if (scGrid[r][c]) { scRotateCell(r, c); return; }
+      }
+    }
+    if (window.ZXCreative) ZXCreative.toast('请先在底板上放一个零件，再点 ↻ 或按 R 键自由旋转方向！');
+  };
+  document.addEventListener('keydown', function (e) {
+    if ((e.key === 'r' || e.key === 'R') && !/INPUT|TEXTAREA|SELECT/.test((document.activeElement && document.activeElement.tagName) || '')) {
+      const snap = document.getElementById('slSnapStudio');
+      if (snap && snap.style.display !== 'none') scRotateSelected();
+    }
+  });
+
+  window.scAiAutoFix = function () {
+    if (typeof scGrid === 'undefined') return;
+    scPushHistory();
+    const s = (typeof scLastSim !== 'undefined' && scLastSim) ? scLastSim : {};
+    let msg = '';
+    if (scBatteryPct <= 0) {
+      scRechargeBattery();
+      msg = '✨ AI 已为你更换满电新电池（100%）！';
+    } else if (!s.hasBat) {
+      scGrid[1][1] = { type: 'bat', on: true, rot: 0 };
+      msg = '✨ AI 发现缺少电源，已自动在 (2,2) 放入 1.5V 电池盒！';
+    } else if (s.short) {
+      let fixed = false;
+      for (let r = 0; r < 5 && !fixed; r++) for (let c = 0; c < 6 && !fixed; c++) {
+        const cell = scGrid[r][c];
+        const m = cell ? SC_PART_BY_ID[cell.type] : null;
+        if (cell && ((m && m.role === 'wire') || cell.type === 'wire')) {
+          scGrid[r][c] = { type: 'led', on: true, rot: 0 };
+          fixed = true;
+        }
+      }
+      msg = fixed
+        ? '✨ AI 检测到短路风险！已自动将一段导线替换为 2.5V 小灯泡作为保护负载，回路安全通电！'
+        : '✨ AI 提示：请在电池与导线之间串联小灯泡或电阻防止短路！';
+    } else if (!s.closed) {
+      let toggled = false;
+      for (let r = 0; r < 5; r++) for (let c = 0; c < 6; c++) {
+        const cell = scGrid[r][c];
+        const m = cell ? SC_PART_BY_ID[cell.type] : null;
+        if (cell && ((m && m.role === 'sw') || cell.type === 'sw') && !cell.on) {
+          cell.on = true; toggled = true;
+        }
+      }
+      if (toggled) {
+        msg = '✨ AI 发现电路里有断开的开关，已自动帮你全部闭合！';
+      } else {
+        // 自动沿着标准矩形回路补齐缺口导线
+        const ring = [[1,1,'bat'],[1,2,'wire'],[1,3,'sw'],[1,4,'wire'],[2,4,'led'],[3,4,'wire'],[3,3,'wire'],[3,2,'wire'],[3,1,'wire'],[2,1,'wire']];
+        let filled = 0;
+        ring.forEach(([r, c, tp]) => {
+          if (!scGrid[r][c]) { scGrid[r][c] = { type: tp, on: true, rot: 0 }; filled++; }
+        });
+        msg = filled > 0
+          ? `✨ AI 检测到回路断路，已智能补齐 ${filled} 处按扣连接，闭合回路成功点亮！`
+          : '✨ 当前电路已尝试智能重连，可切换任意 24 套图纸对比接线！';
+      }
+    } else {
+      msg = '🎉 AI 诊断通过：当前闭合回路非常标准，电压电流都在安全范围内！';
+    }
+    scRenderBoard(); scSimulate();
+    if (window.ZXCreative) { ZXCreative.sfx('win'); ZXCreative.toast(msg); ZXCreative.speak(msg.replace(/[✨🎉]/g, '')); }
+  };
+
   // 一键移除单个格子上的零件（点左上角精致圆 × 或右键即秒拆！）
   window.scQuickRemoveCell = function (r, c, ev) {
     if (ev) { ev.stopPropagation(); ev.preventDefault(); }
@@ -874,6 +957,8 @@
         const role = meta ? (meta.role || cell.type) : (cell ? cell.type : '');
         const isSwitchLike = cell && role === 'sw';
         const delBtn = cell ? `<button type="button" class="sc-del-btn" title="点击移除此零件（或右键秒拆）" onclick="scQuickRemoveCell(${r},${c},event)">×</button>` : '';
+        const rotBtn = cell ? `<button type="button" class="sc-rot-btn" title="顺时针旋转 90°（快捷键 R）" onclick="scRotateCell(${r},${c},event)">↻</button>` : '';
+        const rotDeg = (cell && cell.rot) ? cell.rot : 0;
         let cellExtraCls = '';
         let innerHtml = '';
         if (!cell) {
@@ -891,16 +976,16 @@
               + (hasB ? '<span class="sc-wire-arm arm-b"></span>' : '')
               + (hasL || !anyNb ? '<span class="sc-wire-arm arm-l"></span>' : '')
               + (hasR || !anyNb ? '<span class="sc-wire-arm arm-r"></span>' : '');
-            innerHtml = `${arms}<span class="sc-snap-rivet"></span>`;
+            innerHtml = `<div class="sc-rot-wrap" style="transform:rotate(${rotDeg}deg)">${arms}<span class="sc-snap-rivet"></span></div>`;
           } else if (has3d) {
-            innerHtml = window.ZXSnap3D.renderPartSvg(meta || { role, code: cell.type }, { on: cell.on !== false, live: isLiveNow });
+            innerHtml = `<div class="sc-rot-wrap" style="transform:rotate(${rotDeg}deg)">${window.ZXSnap3D.renderPartSvg(meta || { role, code: cell.type }, { on: cell.on !== false, live: isLiveNow })}</div>`;
           } else {
-            innerHtml = `<span class="sc-ico">${meta ? meta.ico : '🧩'}</span>`;
+            innerHtml = `<div class="sc-rot-wrap" style="transform:rotate(${rotDeg}deg)"><span class="sc-ico">${meta ? meta.ico : '🧩'}</span></div>`;
           }
         }
-        const tipTitle = cell && meta ? `${meta.code} ${meta.name}：${meta.desc}（悬停点左上角 × 或右键可拆件）` : '空按扣孔位：点击或拖入零件拼装';
+        const tipTitle = cell && meta ? `${meta.code} ${meta.name}（${rotDeg}°）：${meta.desc}（悬停点 ↻ 旋转方向、× 或右键秒拆）` : '空按扣孔位：点击或拖入零件拼装';
         html += `<div class="sc-cell ${cell ? 'has ' + cellExtraCls : ''}" id="scC_${r}_${c}" title="${tipTitle}" ${cell ? 'draggable="true" ondragstart="scDragStartCell(' + r + ',' + c + ',event)"' : ''} ondragover="scDragOverCell(this,event)" ondragleave="scDragLeaveCell(this)" ondrop="scDropOnCell(${r},${c},this,event)" oncontextmenu="scQuickRemoveCell(${r},${c},event)" onclick="scClickCell(${r},${c})">
-          ${delBtn}
+          ${delBtn}${rotBtn}
           ${innerHtml}
         </div>`;
       }
@@ -913,6 +998,7 @@
   window.scClickCell = function (r, c) {
     if (typeof scGrid === 'undefined') return;
     scPushHistory();
+    _scLastFocus = [r, c];
     const cur = scGrid[r][c];
     const curMeta = cur ? SC_PART_BY_ID[cur.type] : null;
     if (cur && ((curMeta && curMeta.role === 'sw') || cur.type === 'sw') && scTool !== 'erase') {
@@ -922,7 +1008,7 @@
       return;
     }
     if (scTool === 'erase') scGrid[r][c] = null;
-    else scGrid[r][c] = { type: scTool, on: true };
+    else scGrid[r][c] = { type: scTool, on: true, rot: 0 };
     if (window.ZXCreative) ZXCreative.sfx('bead_snap');
     scRenderBoard(); scSimulate();
   };
