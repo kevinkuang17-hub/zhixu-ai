@@ -36,7 +36,7 @@ button:active{transform:scale(.98)}
     <span class="clock" id="clk">--:--:--</span>
   </div>
 </div>
-<div id="zxLockToast" style="position:fixed;top:68px;left:50%;transform:translateX(-50%) translateY(-80px);z-index:9995;background:rgba(15,23,42,.92);color:#fef3c7;border:1px solid rgba(251,191,36,.5);border-radius:999px;padding:8px 20px;font-size:13px;font-weight:800;box-shadow:0 12px 30px rgba(0,0,0,.35);transition:transform .25s ease;pointer-events:none"></div>
+<div id="zxLockToast" style="position:fixed;top:76px;right:24px;opacity:0;transform:translateY(-8px);z-index:9995;background:rgba(15,23,42,.92);color:#fef3c7;border:1px solid rgba(251,191,36,.5);border-radius:999px;padding:9px 20px;font-size:13px;font-weight:800;box-shadow:0 12px 30px rgba(0,0,0,.35);transition:opacity .22s ease,transform .22s ease;pointer-events:none;max-width:460px"></div>
 <div id="zxLockEyeOverlay" style="position:fixed;inset:0;z-index:9990;pointer-events:none;background:rgba(255,204,102,0.13);mix-blend-mode:multiply;display:${eyeShieldOn ? 'block' : 'none'}"></div>
 ${reasonSafe ? `<div style="background:#fef2f2;border-bottom:1.5px solid #fca5a5;color:#b91c1c;padding:9px 24px;font-size:13.5px;font-weight:800;text-align:center">🚨 实时防沉迷监控拦截：${reasonSafe}（已自动暂停视频并锁定电脑！）</div>` : ''}
 <div class="main" id="zxMainGrid">
@@ -65,7 +65,6 @@ ${reasonSafe ? `<div style="background:#fef2f2;border-bottom:1.5px solid #fca5a5
       </div>
       <div id="faceMsg" style="font-size:11px;color:#64748b;margin-bottom:6px;line-height:1.45;min-height:28px">先选名字再核验（需本人正视镜头，背影/空画面无法通过）</div>
       <button class="b-orange" id="btnFace" style="padding:8px 10px;font-size:12.5px;margin-top:4px">📷 开始正面人脸核验</button>
-      <button class="b-gray" type="button" onclick="window.__openParentHub('bypass')" style="margin-top:5px;padding:6px 8px;font-size:11px;background:#fef3c7;color:#92400e;border:1px solid #fde68a">🛠 管理员免人脸测试通道</button>
       <div class="redeem-grid" style="grid-template-columns:1fr;gap:5px;margin-top:6px">
         <button class="b-gray" id="btnRedeem" style="margin:0;padding:7px 6px;font-size:11.5px;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe">🪙 10分换20分钟</button>
         <button class="b-gray" id="btnRedeem40" style="margin:0;padding:7px 6px;font-size:11.5px;background:#f5f3ff;color:#6d28d9;border:1px solid #ddd6fe">🪙 20分换40分钟</button>
@@ -324,22 +323,32 @@ ${reasonSafe ? `<div style="background:#fef2f2;border-bottom:1.5px solid #fca5a5
       <button type="button" onclick="window.__closeParentHub()" style="width:auto;margin:0;padding:6px 14px;border-radius:999px;background:#f1f5f9;color:#334155;font-size:12.5px">✕ 关闭</button>
     </div>
     <div id="zxHubPinGate" style="background:#f8fafc;border:1.5px solid #e2e8f0;border-radius:16px;padding:18px;text-align:center">
-      <div style="font-size:14px;font-weight:800;color:#1e293b;margin-bottom:10px">🔐 请输入家长管理密码，验证通过后方可管理孩子档案、录入人脸或开启测试通道</div>
+      <div style="font-size:14px;font-weight:800;color:#1e293b;margin-bottom:10px">🔐 请输入家长管理密码，或用手机/知序 APP 扫码进入（支持后台修改密码）</div>
       <div style="display:flex;gap:8px;max-width:360px;margin:0 auto">
         <input id="zxHubPinInp" type="password" placeholder="请输入家长管理密码" onfocus="window.__toggleVkb(true)" onkeydown="if(event.key==='Enter')window.__verifyHubPin()" style="flex:1;padding:10px 14px;border:1.5px solid #cbd5e1;border-radius:12px;font-size:15px;outline:none">
         <button type="button" onclick="window.__verifyHubPin()" style="width:auto;margin:0;padding:10px 20px;border-radius:12px;background:#2563eb;color:#fff;font-size:14px">验证进入</button>
       </div>
       <div id="zxHubPinErr" style="font-size:12px;color:#dc2626;margin-top:8px;min-height:16px"></div>
+      <div style="margin-top:12px;padding-top:12px;border-top:1px dashed #cbd5e1;display:flex;flex-direction:column;align-items:center;gap:6px">
+        <div style="font-size:12.5px;font-weight:800;color:#0369a1">📱 家长手机 / 知序 APP 扫一扫直接验证进入</div>
+        <div style="background:#fff;padding:8px;border-radius:14px;border:1.5px solid #bae6fd;min-width:146px;min-height:146px;display:flex;align-items:center;justify-content:center">
+          <img id="zxHubQrImg" src="" alt="家长扫码验证" style="width:136px;height:136px;object-fit:contain;display:none">
+          <span id="zxHubQrHint" style="font-size:11.5px;color:#64748b">正在生成扫码二维码…</span>
+        </div>
+      </div>
     </div>
     <div id="zxHubBody" style="display:none">
-      <!-- 管理员免人脸测试区 -->
+      <!-- 管理员免人脸测试区 & 修改家长密码 -->
       <div style="background:linear-gradient(135deg,#fffbeb,#fef3c7);border:1.5px solid #fcd34d;border-radius:16px;padding:14px 16px;margin-bottom:14px">
-        <div style="font-size:14px;font-weight:900;color:#92400e;margin-bottom:8px">🛠 管理员免人脸登入测试通道</div>
+        <div style="font-size:14px;font-weight:900;color:#92400e;margin-bottom:8px">🛠 管理员免人脸登入测试通道 &amp; 密码管理</div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
           <button type="button" onclick="window.__adminBypassOnce()" style="width:auto;margin:0;padding:9px 18px;border-radius:12px;background:#d97706;color:#fff;font-size:13px">⚡ 本次免人脸直接进入测试</button>
           <button type="button" id="zxHubBypassToggleBtn" onclick="window.__toggleAdminBypassPersist()" style="width:auto;margin:0;padding:9px 18px;border-radius:12px;background:#fff;color:#92400e;border:1.5px solid #f59e0b;font-size:13px">🔓 开启持续免刷脸测试模式</button>
         </div>
-        <div style="font-size:11.5px;color:#78350f;margin-top:6px">开启后可直接点击应用和答题测试，无需刷脸；测试完成后点击关闭即可恢复严格正面人脸核验。</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px;padding-top:10px;border-top:1px dashed #fcd34d">
+          <input id="zxHubNewPin" type="password" placeholder="设置新家长密码（4-20位，同步云端后台）" onfocus="window.__toggleVkb(true)" style="flex:1;min-width:180px;padding:7px 12px;border:1.5px solid #f59e0b;border-radius:10px;font-size:12.5px;outline:none;background:#fff">
+          <button type="button" onclick="window.__hubChangePin()" style="width:auto;margin:0;padding:7px 14px;border-radius:10px;background:#0f172a;color:#fff;font-size:12.5px">🔑 更新密码</button>
+        </div>
       </div>
 
       <!-- 添加/编辑孩子 -->
@@ -584,9 +593,10 @@ window.__lockToast = (txt) => {
   const el = document.getElementById('zxLockToast');
   if (!el) return;
   el.textContent = txt;
-  el.style.transform = 'translateX(-50%) translateY(0)';
+  el.style.opacity = '1';
+  el.style.transform = 'translateY(0)';
   clearTimeout(window._zxLockToastT);
-  window._zxLockToastT = setTimeout(() => { el.style.transform = 'translateX(-50%) translateY(-80px)'; }, 2200);
+  window._zxLockToastT = setTimeout(() => { el.style.opacity = '0'; el.style.transform = 'translateY(-8px)'; }, 2600);
 };
 window.__quickStartCheckin = () => {
   if (!selectedMember) {
@@ -790,8 +800,28 @@ window.addEventListener('keydown',(e)=>{
 });
 
 document.getElementById('btnFace').onclick=startCam;
-document.getElementById('btnRedeem').onclick=()=>{ const mn=selectedMember?encodeURIComponent(selectedMember.name):''; location.hash='#__zx_lock=redeem-time?min=20&cost=10&member='+mn+'&_t='+Date.now(); };
-document.getElementById('btnRedeem40').onclick=()=>{ const mn=selectedMember?encodeURIComponent(selectedMember.name):''; location.hash='#__zx_lock=redeem-time?min=40&cost=20&member='+mn+'&_t='+Date.now(); };
+async function zxDoRedeemTime(reqMin, reqCost){
+  if(!DEV_KEY){ window.__redeemMsg('请先在家长端完成设备配对，才能使用积分兑换电脑时长', true); return; }
+  const mn = selectedMember ? selectedMember.name : (ALL_MEMBERS[0] ? ALL_MEMBERS[0].name : '');
+  try{
+    const r = await fetch(BASE_URL + '/api/lockquiz/redeem-pc-time', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Device-Key': DEV_KEY },
+      body: JSON.stringify({ device_token: DEV_KEY, minutes: reqMin, cost: reqCost, member: mn })
+    });
+    const d = await r.json().catch(() => ({}));
+    if(r.ok && d && d.ok){
+      window.__redeemMsg('🎉 兑换成功！正在开放电脑 ' + (d.minutes || reqMin) + ' 分钟，到时间自动锁屏…', false);
+      location.hash = '#__zx_lock=redeem-ok?min=' + encodeURIComponent(d.minutes || reqMin) + '&cost=' + encodeURIComponent(reqCost) + '&_t=' + Date.now();
+    }else{
+      window.__redeemMsg((d && d.error) || ('当前积分不足（需要 ' + reqCost + ' 积分），请先完成学习打卡赚取积分后再兑换！'), true);
+    }
+  }catch(_){
+    window.__redeemMsg('连接服务器失败，请检查网络后重试', true);
+  }
+}
+document.getElementById('btnRedeem').onclick=()=>{ zxDoRedeemTime(20, 10); };
+document.getElementById('btnRedeem40').onclick=()=>{ zxDoRedeemTime(40, 20); };
 window.addEventListener('touchmove', (e) => { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
 window.addEventListener('contextmenu', (e) => e.preventDefault());
 window.__redeemMsg=(txt,isErr)=>{

@@ -116,6 +116,7 @@
       </div>
       <div class="flex-grow-1 mx-3"></div>
       <div class="d-flex align-items-center flex-shrink-0" style="gap:6px" id="topbarActions">
+        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-2 py-1 fw-bold" style="font-size:12px" title="用手机/APP 扫描电脑锁屏二维码，快速授权解锁或进入家长管理" onclick="window.zxOpenQrScannerModal && window.zxOpenQrScannerModal()"><i class="bi bi-qr-code-scan"></i> 扫一扫</button>
         <label class="d-inline-flex align-items-center gap-1 small text-secondary" title="Language"><i class="bi bi-translate"></i><select class="form-select form-select-sm" data-zhixu-language aria-label="Language" style="width:auto;min-width:92px;padding-top:3px;padding-bottom:3px"><option value="zh">简体中文</option><option value="en">English</option></select></label>
         <span id="pageActions" class="d-flex align-items-center" style="gap:6px">{% block topbar_actions %}{% endblock %}</span>
         {% if request.endpoint != 'app_portal' %}<a class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1" href="{{ url_for('app_portal') }}" title="返回应用门户"><i class="bi bi-grid-1x2"></i><span class="d-none d-md-inline">应用门户</span></a>{% endif %}
@@ -1052,6 +1053,58 @@ body.zx-hide-cmd-fab #zxCmdFabWrap{display:none!important}
     };
   }, 1500);
 })();
+</script>
+<script>
+window.zxOpenQrScannerModal = async function () {
+  let mask = document.getElementById('zxQrScanMask');
+  if (mask) mask.remove();
+  mask = document.createElement('div');
+  mask.id = 'zxQrScanMask';
+  mask.style.cssText = 'position:fixed;inset:0;z-index:10050;background:rgba(15,23,42,.72);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px';
+  mask.innerHTML = '<div style="width:min(400px,95vw);background:#fff;border-radius:24px;padding:18px 20px;box-shadow:0 24px 60px rgba(0,0,0,.4);text-align:center">'
+    + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><strong style="font-size:16px;color:#0f172a">📷 扫一扫授权孩子电脑</strong><button type="button" id="zxQrScanClose" style="border:0;background:#f1f5f9;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:800;cursor:pointer">✕ 关闭</button></div>'
+    + '<div style="position:relative;width:100%;aspect-ratio:4/3;border-radius:16px;overflow:hidden;background:#0f172a;margin-bottom:10px"><video id="zxQrScanVid" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover"></video><div style="position:absolute;inset:16%;border:2.5px dashed #38bdf8;border-radius:14px;pointer-events:none"></div></div>'
+    + '<div id="zxQrScanMsg" style="font-size:12.5px;color:#0369a1;font-weight:700;min-height:20px;margin-bottom:8px">请将镜头对准孩子电脑上的家长扫码二维码…</div>'
+    + '</div>';
+  document.body.appendChild(mask);
+  let stream = null, timer = null;
+  const cleanup = () => {
+    if (timer) { clearInterval(timer); timer = null; }
+    if (stream) { try { stream.getTracks().forEach(t => t.stop()); } catch (_) {} stream = null; }
+    if (mask) mask.remove();
+  };
+  document.getElementById('zxQrScanClose').onclick = cleanup;
+  mask.onclick = (e) => { if (e.target === mask) cleanup(); };
+  const msg = document.getElementById('zxQrScanMsg');
+  try {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('no_cam');
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+    const v = document.getElementById('zxQrScanVid');
+    v.srcObject = stream;
+    await v.play().catch(() => {});
+    if (typeof window.BarcodeDetector === 'function') {
+      const det = new window.BarcodeDetector({ formats: ['qr_code'] });
+      timer = setInterval(async () => {
+        try {
+          const codes = await det.detect(v);
+          if (codes && codes.length) {
+            const raw = String(codes[0].rawValue || '').trim();
+            if (raw.includes('/lockquiz/qr-unlock/')) {
+              cleanup();
+              window.location.href = raw;
+            }
+          }
+        } catch (_) {}
+      }, 350);
+    } else {
+      msg.textContent = '当前浏览器不支持内置扫码解析，请直接使用手机系统相机或微信扫一扫识别电脑二维码！';
+      msg.style.color = '#b45309';
+    }
+  } catch (_) {
+    msg.textContent = '未获取到摄像头权限，请允许相机权限或直接使用微信/系统相机扫描电脑二维码！';
+    msg.style.color = '#dc2626';
+  }
+};
 </script>
 </body>
 </html>

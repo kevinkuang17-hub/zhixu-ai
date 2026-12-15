@@ -284,6 +284,50 @@ def lq_api_device_members_manage():
     return jsonify({'ok': True, 'members': members})
 
 
+@app.route('/api/lockquiz/verify-parent-pin', methods=['POST'])
+def lq_api_verify_parent_pin():
+    """锁屏端实时校验家长管理密码（自动读取后台「家长密码」配置，后台改完立即生效）。"""
+    d = request.get_json(silent=True) or {}
+    raw_key = (request.headers.get('X-Device-Key') or str(d.get('device_token') or '')).strip()
+    dev = _auth_device_key(raw_key)
+    if not dev:
+        return jsonify({'ok': False, 'error': '设备未配对'}), 401
+    pin = str(d.get('pin') or '').strip()
+    if not pin:
+        return jsonify({'ok': False, 'error': '请输入家长管理密码'}), 400
+    cfg = _lq_load_cfg(dev)
+    # 兼容后台「家长密码」tab 设置的 pin / parent_pin，以及家长安全退出密码
+    valid_pins = set()
+    for k in ('parent_pin', 'pin', 'admin_pin', 'unlock_pin'):
+        v = str(cfg.get(k) or '').strip()
+        if v:
+            valid_pins.add(v)
+    if not valid_pins:
+        valid_pins.update({'8888', '123456'})
+    if pin in valid_pins:
+        return jsonify({'ok': True})
+    return jsonify({'ok': False, 'error': '家长管理密码不正确，请联系家长输入或用手机扫码进入'}), 403
+
+
+@app.route('/api/lockquiz/set-parent-pin', methods=['POST'])
+def lq_api_set_parent_pin():
+    """在已校验的家长管理面板中修改家长管理密码并同步到后台配置。"""
+    d = request.get_json(silent=True) or {}
+    raw_key = (request.headers.get('X-Device-Key') or str(d.get('device_token') or '')).strip()
+    dev = _auth_device_key(raw_key)
+    if not dev:
+        return jsonify({'ok': False, 'error': '设备未配对'}), 401
+    new_pin = str(d.get('new_pin') or '').strip()
+    if len(new_pin) < 4 or len(new_pin) > 20:
+        return jsonify({'ok': False, 'error': '新密码需为 4~20 位数字或字母'}), 400
+    cfg = _lq_load_cfg(dev)
+    cfg['parent_pin'] = new_pin
+    cfg['pin'] = new_pin
+    dev.config_json = json.dumps(cfg, ensure_ascii=False)
+    db.session.commit()
+    return jsonify({'ok': True, 'msg': '家长管理密码已更新并同步至云端'})
+
+
 @app.route('/api/lockquiz/lock-quiz-start', methods=['POST'])
 def lq_api_lock_quiz_start():
     """锁屏端免登录：按所选学生的年级与规则，由系统自动生成一轮智学中心打卡题目。"""

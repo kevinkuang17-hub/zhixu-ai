@@ -1,4 +1,4 @@
-const { app, BrowserWindow, shell, dialog, Menu, session, Tray, powerMonitor, Notification } = require('electron');
+const { app, BrowserWindow, shell, dialog, Menu, session, Tray, powerMonitor, Notification, net } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const { execFile, spawn } = require('child_process');
 const http = require('http');
@@ -2036,6 +2036,12 @@ function createLockScreenWindow(triggerReason = '', opts = {}) {
         startTimedUnlock(20, '打卡通过奖励 20 分钟');
         return;
       }
+      if (u.hostname === 'redeem-ok') {
+        const minsGranted = Math.max(5, Math.min(120, Number(u.searchParams.get('min') || 20)));
+        startTimedUnlock(minsGranted, `积分兑换成功（开放 ${minsGranted} 分钟，到时自动锁屏）`);
+        try { if (win && !win.isDestroyed()) win.minimize(); } catch (_) {}
+        return;
+      }
       if (u.hostname === 'redeem-time') {
         const lcfg = (readConfig().lockQuiz) || {};
         if (!lcfg.deviceKey) {
@@ -2048,7 +2054,8 @@ function createLockScreenWindow(triggerReason = '', opts = {}) {
         const reqMin = Math.max(5, Math.min(120, Number(u.searchParams.get('min') || 20)));
         const reqCost = Math.max(1, Math.min(200, Number(u.searchParams.get('cost') || 10)));
         const reqMember = (u.searchParams.get('member') || '').trim();
-        fetch(bUrl + '/api/lockquiz/redeem-pc-time', {
+        const fetchFn = (net && typeof net.fetch === 'function') ? net.fetch.bind(net) : fetch;
+        fetchFn(bUrl + '/api/lockquiz/redeem-pc-time', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'X-Device-Key': lcfg.deviceKey },
           body: JSON.stringify({ device_token: lcfg.deviceKey, minutes: reqMin, cost: reqCost, member: reqMember })

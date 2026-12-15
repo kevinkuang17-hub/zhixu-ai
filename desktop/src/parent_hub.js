@@ -1,10 +1,57 @@
 // ═══════ 家长管理面板 · 孩子档案增删 + 正面人脸录入 + 管理员免人脸登入测试 ═══════
 let _hubUnlocked = false;
-let _enrollStream = null, _enrollTimer = null;
+let _enrollStream = null, _enrollTimer = null, _hubQrPoll = null;
+function _stopHubQrPoll() {
+  if (_hubQrPoll) { clearInterval(_hubQrPoll); _hubQrPoll = null; }
+}
+async function _startHubQrAuth() {
+  _stopHubQrPoll();
+  const img = document.getElementById('zxHubQrImg');
+  const hint = document.getElementById('zxHubQrHint');
+  if (!DEV_KEY || !img || !hint) return;
+  img.style.display = 'none';
+  hint.style.display = 'inline';
+  hint.textContent = '正在生成扫码二维码…';
+  try {
+    const r = await fetch(BASE_URL + '/api/lockquiz/qr-unlock/create', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Device-Key': DEV_KEY },
+      body: JSON.stringify({ device_token: DEV_KEY })
+    });
+    const d = await r.json();
+    if (!d || !d.ok || !d.qr_data_url) { hint.textContent = '二维码暂不可用，请用密码验证'; return; }
+    img.src = d.qr_data_url;
+    img.style.display = 'block';
+    hint.style.display = 'none';
+    const tok = d.token;
+    _hubQrPoll = setInterval(async () => {
+      try {
+        const sr = await fetch(BASE_URL + '/api/lockquiz/qr-unlock/status?token=' + encodeURIComponent(tok));
+        const sd = await sr.json();
+        if (sd && sd.approved) {
+          _stopHubQrPoll();
+          _hubUnlocked = true;
+          document.getElementById('zxHubPinGate').style.display = 'none';
+          document.getElementById('zxHubBody').style.display = 'block';
+          renderHubMemberList();
+          updateHubBypassBtn();
+          window.__lockToast('✅ 手机/APP 扫码验证通过，已进入家长管理！');
+        } else if (sd && sd.expired) {
+          _stopHubQrPoll();
+          hint.style.display = 'inline';
+          hint.textContent = '二维码已过期，重开弹窗刷新';
+          img.style.display = 'none';
+        }
+      } catch (_) {}
+    }, 2000);
+  } catch (_) {
+    hint.textContent = '离线模式请直接输入家长密码';
+  }
+}
 window.__openParentHub = () => {
   const m = document.getElementById('zxParentHubModal');
   if (!m) return;
-  // 每次打开家长管理/人脸录入都强制要求重新输入密码，严防孩子直接点开
+  // 每次打开家长管理/人脸录入都强制要求重新输入密码或手机扫码，严防孩子直接点开
   _hubUnlocked = false;
   m.style.display = 'flex';
   const gate = document.getElementById('zxHubPinGate');
@@ -15,26 +62,72 @@ window.__openParentHub = () => {
   if (body) body.style.display = 'none';
   const inp = document.getElementById('zxHubPinInp');
   if (inp) { inp.value = ''; setTimeout(() => inp.focus(), 60); }
+  _startHubQrAuth();
 };
 window.__closeParentHub = () => {
   window.__hubStopEnroll();
+  _stopHubQrPoll();
   _hubUnlocked = false;
   const m = document.getElementById('zxParentHubModal');
   if (m) m.style.display = 'none';
 };
-window.__verifyHubPin = () => {
+window.__verifyHubPin = async () => {
   const inp = document.getElementById('zxHubPinInp');
   const err = document.getElementById('zxHubPinErr');
   const val = String((inp && inp.value) || '').trim();
-  if (!val || (val !== PARENT_PIN && val !== '8888')) {
+  if (!val) { if (err) err.textContent = '请输入家长管理密码！'; return; }
+  let ok = false;
+  if (DEV_KEY) {
+    try {
+      const r = await fetch(BASE_URL + '/api/lockquiz/verify-parent-pin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Device-Key': DEV_KEY },
+        body: JSON.stringify({ device_token: DEV_KEY, pin: val })
+      });
+      const d = await r.json().catch(() => ({}));
+      if (r.ok && d && d.ok) ok = true;
+      else if (r.status === 403) {
+        if (err) err.textContent = (d && d.error) || '家长管理密码不正确，请联系家长输入！';
+        return;
+      }
+    } catch (_) {
+      ok = (val === PARENT_PIN || val === '8888');
+    }
+  } else {
+    ok = (val === PARENT_PIN || val === '8888');
+  }
+  if (!ok) {
     if (err) err.textContent = '家长管理密码不正确，请联系家长输入！';
     return;
   }
+  _stopHubQrPoll();
   _hubUnlocked = true;
   document.getElementById('zxHubPinGate').style.display = 'none';
   document.getElementById('zxHubBody').style.display = 'block';
   renderHubMemberList();
   updateHubBypassBtn();
+};
+window.__hubChangePin = async () => {
+  const el = document.getElementById('zxHubNewPin');
+  const np = String((el && el.value) || '').trim();
+  if (np.length < 4 || np.length > 20) { window.__lockToast('⚠ 新密码需为 4~20 位数字或字母'); return; }
+  if (!DEV_KEY) { window.__lockToast('⚠ 设备尚未配对'); return; }
+  try {
+    const r = await fetch(BASE_URL + '/api/lockquiz/set-parent-pin', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Device-Key': DEV_KEY },
+      body: JSON.stringify({ device_token: DEV_KEY, new_pin: np })
+    });
+    const d = await r.json().catch(() => ({}));
+    if (r.ok && d && d.ok) {
+      if (el) el.value = '';
+      window.__lockToast('✅ 家长管理密码已更新并同步至云端后台！');
+    } else {
+      window.__lockToast('⚠ ' + ((d && d.error) || '更新失败'));
+    }
+  } catch (_) {
+    window.__lockToast('⚠ 网络异常，请稍后重试');
+  }
 };
 function updateHubBypassBtn(){
   const btn = document.getElementById('zxHubBypassToggleBtn');
