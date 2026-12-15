@@ -553,32 +553,32 @@
     };
   }
 
-  // ==================== 5. 电子百拼全套 20 件真实零件箱 + 自由拖拽拼装 + 一键 × 秒拆 ====================
-  const FULL_SC_PARTS = [
-    { id:'bat',   code:'B1',  cat:'电源', ico:'🔋', name:'电池盒',   desc:'提供直流电能', r:0 },
-    { id:'solar', code:'B4',  cat:'电源', ico:'🔆', name:'太阳能板', desc:'光照发电电源', r:0 },
-    { id:'wire',  code:'W2',  cat:'导线', ico:'🔌', name:'按扣导线', desc:'传导电流连线', r:0 },
-    { id:'sw',    code:'S1',  cat:'开关', ico:'🔘', name:'拨动开关', desc:'点击通断开关', r:0 },
-    { id:'btn',   code:'S2',  cat:'开关', ico:'🔴', name:'按钮开关', desc:'点按切换通断', r:0 },
-    { id:'reed',  code:'S3',  cat:'开关', ico:'🧲', name:'磁控开关', desc:'磁铁靠近导通', r:0 },
-    { id:'led',   code:'L1',  cat:'光电', ico:'💡', name:'小灯泡',   desc:'电流变光亮度', r:15 },
-    { id:'rgb',   code:'D3',  cat:'光电', ico:'🌈', name:'七彩RGB灯', desc:'通电七彩闪耀', r:18 },
-    { id:'fan',   code:'M1',  cat:'动力', ico:'🌀', name:'电机风扇', desc:'电变高速风力', r:20 },
-    { id:'vib',   code:'M2',  cat:'动力', ico:'📳', name:'振动马达', desc:'通电震动反馈', r:22 },
-    { id:'buzz',  code:'SP',  cat:'声学', ico:'🔊', name:'蜂鸣喇叭', desc:'通电实时发声', r:25 },
-    { id:'music', code:'U1',  cat:'声学', ico:'🎵', name:'音乐芯片', desc:'通电演奏旋律', r:24 },
-    { id:'r100',  code:'R1',  cat:'电阻', ico:'🧱', name:'定值电阻', desc:'固定限流保护', r:40 },
-    { id:'res',   code:'RP',  cat:'电阻', ico:'🎚️', name:'变阻器',   desc:'滑块无级调流', r:20 },
-    { id:'ldr',   code:'RP2', cat:'传感', ico:'☀️', name:'光敏电阻', desc:'暗通亮断路灯', r:15 },
-    { id:'therm', code:'TH',  cat:'传感', ico:'🌡️', name:'热敏电阻', desc:'温控限流传感', r:18 },
-    { id:'diode', code:'D1',  cat:'芯片', ico:'➡️', name:'二极管',   desc:'单向导电保护', r:5 },
-    { id:'cap',   code:'C1',  cat:'芯片', ico:'⚡', name:'电解电容', desc:'储能滤波延时', r:10 },
-    { id:'npn',   code:'Q1',  cat:'芯片', ico:'🔺', name:'三极管',   desc:'电流放大控制', r:8 },
-    { id:'and',   code:'IC1', cat:'芯片', ico:'🧠', name:'与门AND',  desc:'双开关全通才亮', r:10 },
-    { id:'erase', code:'DEL', cat:'工具', ico:'🧽', name:'批量拆件', desc:'点格子拆零件', r:0 }
-  ];
+  // ==================== 5. 1-9年级标准电子百拼 150 件全套零件箱 + 分类搜索 + 拖拽拼装 + 一键 × 秒拆 ====================
+  const FULL_SC_PARTS = (Array.isArray(window.ZX_SNAP_PARTS_150) && window.ZX_SNAP_PARTS_150.length)
+    ? window.ZX_SNAP_PARTS_150
+    : [
+      { id:'bat',   code:'B1',  cat:'电源', g:'elem', role:'bat',   ico:'🔋', name:'1.5V电池盒', desc:'提供直流电能', r:0 },
+      { id:'wire',  code:'W2',  cat:'导线', g:'elem', role:'wire',  ico:'🔌', name:'2扣按扣导线', desc:'传导电流连线', r:0 },
+      { id:'sw',    code:'S1',  cat:'开关', g:'elem', role:'sw',    ico:'🔘', name:'拨动总开关', desc:'点击通断开关', r:0 },
+      { id:'led',   code:'L1',  cat:'灯光', g:'elem', role:'led',   ico:'💡', name:'2.5V小灯泡', desc:'电流变光亮度', r:15 },
+      { id:'fan',   code:'M1',  cat:'动力', g:'elem', role:'fan',   ico:'🌀', name:'直流电机风扇', desc:'电变高速风力', r:20 },
+      { id:'buzz',  code:'SP1', cat:'声学', g:'elem', role:'buzz',  ico:'🔊', name:'8Ω动圈小喇叭', desc:'通电实时发声', r:25 },
+      { id:'res',   code:'RP1', cat:'电阻传感', g:'elem', role:'res', ico:'🎚️', name:'滑动变阻器', desc:'滑块无级调流', r:20 },
+      { id:'ldr',   code:'RP3', cat:'电阻传感', g:'elem', role:'ldr', ico:'☀️', name:'光敏电阻', desc:'暗通亮断路灯', r:15 },
+      { id:'diode', code:'D11', cat:'芯片仪表', g:'elem', role:'diode', ico:'➡️', name:'整流二极管', desc:'单向导电保护', r:5 },
+      { id:'cap',   code:'C4',  cat:'电阻传感', g:'elem', role:'cap', ico:'⚡', name:'100μF储能电容', desc:'储能滤波延时', r:10 },
+      { id:'and',   code:'IC1', cat:'芯片仪表', g:'elem', role:'and', ico:'🧠', name:'与门(AND)芯片', desc:'双开关全通才亮', r:10 },
+      { id:'erase', code:'DEL', cat:'工具', g:'elem', role:'erase', ico:'🧽', name:'批量拆件', desc:'点格子快速移除零件', r:0 }
+    ];
 
-  // 合并进全局 SC_PARTS（兼容原有 12 个零件 ID + 扩展到全套 20 件真实零件）
+  const SC_PART_BY_ID = Object.create(null);
+  FULL_SC_PARTS.forEach(p => { SC_PART_BY_ID[p.id] = p; });
+  const SC_PART_CATS = ['全部', '电源', '导线', '开关', '灯光', '声学', '动力', '电阻传感', '芯片仪表'];
+  let scPartGrade = 'elem'; // 默认小学1-6年级(126件)，可一键切换1-9年级全套(150件)
+  let scPartCat = '全部';
+  let scPartQuery = '';
+
+  // 合并进全局 SC_PARTS（兼容原有 12 个基础零件 ID + 扩展到 1-9 年级 150 件完整配置）
   if (typeof SC_PARTS !== 'undefined' && Array.isArray(SC_PARTS)) {
     SC_PARTS.length = 0;
     FULL_SC_PARTS.forEach(p => SC_PARTS.push(p));
@@ -660,21 +660,91 @@
     if (typeof scSimulate === 'function') scSimulate();
   };
 
+  function _scGradePool() {
+    return FULL_SC_PARTS.filter(p => p.id !== 'erase' && (scPartGrade === 'all' || p.g === 'elem'));
+  }
+
+  function scRenderPartCatTabs() {
+    const tabs = document.getElementById('scPartCatTabs');
+    const badge = document.getElementById('scPartCountBadge');
+    const pool = _scGradePool();
+    if (badge) badge.textContent = `${pool.length}件`;
+    const bElem = document.getElementById('scPgElem');
+    const bAll = document.getElementById('scPgAll');
+    if (bElem && bAll) {
+      bElem.className = scPartGrade === 'elem'
+        ? 'btn btn-xs btn-warning rounded-pill px-2 py-0 fw-bold text-dark'
+        : 'btn btn-xs btn-outline-secondary rounded-pill px-2 py-0 fw-bold';
+      bAll.className = scPartGrade === 'all'
+        ? 'btn btn-xs btn-primary rounded-pill px-2 py-0 fw-bold text-white'
+        : 'btn btn-xs btn-outline-primary rounded-pill px-2 py-0 fw-bold';
+    }
+    if (!tabs) return;
+    tabs.innerHTML = SC_PART_CATS.map(cat => {
+      const cnt = cat === '全部' ? pool.length : pool.filter(p => p.cat === cat).length;
+      const act = scPartCat === cat;
+      return `<button type="button" onclick="scSetPartCat('${cat}')" style="border:1px solid ${act ? '#f59e0b' : '#e2e8f0'};background:${act ? '#fef3c7' : '#fff'};color:${act ? '#92400e' : '#475569'};border-radius:999px;padding:2px 8px;font-size:10.5px;font-weight:800;cursor:pointer">${cat}(${cnt})</button>`;
+    }).join('');
+  }
+
+  window.scSetPartGrade = function (g) {
+    scPartGrade = (g === 'all') ? 'all' : 'elem';
+    scRenderPartCatTabs();
+    scRenderFullPartsTray();
+    if (window.ZXCreative) ZXCreative.sfx('pop');
+  };
+
+  window.scSetPartCat = function (cat) {
+    scPartCat = cat || '全部';
+    scRenderPartCatTabs();
+    scRenderFullPartsTray();
+    if (window.ZXCreative) ZXCreative.sfx('pop');
+  };
+
+  window.scFilterPartsSearch = function (q) {
+    scPartQuery = String(q || '').trim().toLowerCase();
+    scRenderFullPartsTray();
+  };
+
   function scRenderFullPartsTray() {
     const tray = document.getElementById('scPartsTray');
     if (!tray) return;
-    tray.innerHTML = FULL_SC_PARTS.map(p => {
+    const pool = _scGradePool();
+    let list = pool.filter(p => {
+      if (scPartCat !== '全部' && p.cat !== scPartCat) return false;
+      if (scPartQuery) {
+        const hay = `${p.name} ${p.code} ${p.cat} ${p.desc} ${p.id}`.toLowerCase();
+        if (!hay.includes(scPartQuery)) return false;
+      }
+      return true;
+    });
+    const erasePart = SC_PART_BY_ID['erase'];
+    if (erasePart && !scPartQuery) list = list.concat([erasePart]);
+    if (!list.length) {
+      tray.innerHTML = `<div class="text-muted small py-2 px-1">未找到匹配「${scPartQuery}」的零件，可切换到「🌟 1-9年级全套(150件)」或清空搜索词。</div>`;
+      return;
+    }
+    tray.innerHTML = list.map(p => {
       const active = (typeof scTool !== 'undefined' && p.id === scTool);
       const isDel = p.id === 'erase';
-      return `<button type="button" id="scPart_${p.id}" draggable="true" ondragstart="scDragStartPart('${p.id}',event)" onclick="scPickTool('${p.id}')" title="${p.code} ${p.name}：${p.desc}（可点击选中或直接拖到底板）" style="border:1.5px solid ${active ? (isDel ? '#ef4444' : '#f59e0b') : '#e2e8f0'};background:${active ? (isDel ? '#fef2f2' : '#fffbeb') : '#fff'};border-radius:11px;padding:5px 8px;font-size:11.5px;font-weight:800;cursor:grab;display:inline-flex;align-items:center;gap:4px">
-        <span style="font-size:15px">${p.ico}</span>
+      const isMid = p.g === 'mid';
+      return `<button type="button" id="scPart_${p.id}" draggable="true" ondragstart="scDragStartPart('${p.id}',event)" onclick="scPickTool('${p.id}')" title="${p.code} ${p.name}（${p.cat}${isMid ? '·初中进阶' : '·小学标准'}）：${p.desc} — 可点击选中或直接拖到底板" style="border:1.5px solid ${active ? (isDel ? '#ef4444' : '#f59e0b') : (isMid ? '#bfdbfe' : '#e2e8f0')};background:${active ? (isDel ? '#fef2f2' : '#fffbeb') : (isMid ? '#f8fbff' : '#fff')};border-radius:10px;padding:4px 7px;font-size:11px;font-weight:800;cursor:grab;display:inline-flex;align-items:center;gap:4px">
+        <span style="font-size:14px">${p.ico}</span>
         <span>${p.name}</span>
-        <span style="font-size:9.5px;padding:1px 4px;border-radius:5px;background:#f1f5f9;color:#64748b">${p.code}</span>
+        <span style="font-size:9px;padding:1px 4px;border-radius:5px;background:${isMid ? '#dbeafe' : '#f1f5f9'};color:${isMid ? '#1d4ed8' : '#64748b'}">${p.code}</span>
       </button>`;
     }).join('');
   }
 
-  // 重写 scRenderBoard：支持拖拽移动、一键左上角红 × 秒拆、右键秒拆、新零件动态特效！
+  // 重写 scInit，确保切换到电子百拼标签时渲染完整 126/150 件分类零件箱而非原始未分类列表
+  window.scInit = function () {
+    scRenderPartCatTabs();
+    scRenderFullPartsTray();
+    if (typeof scFilterGrade === 'function') scFilterGrade('elem');
+    if (typeof scLoadBlueprint === 'function') scLoadBlueprint('e1');
+  };
+
+  // 重写 scRenderBoard：支持 150 件全零件拖拽移动、一键左上角红 × 秒拆、右键秒拆、role 动态特效！
   window.scRenderBoard = function () {
     const bd = document.getElementById('scBoard');
     if (!bd || typeof scGrid === 'undefined') return;
@@ -682,14 +752,15 @@
     for (let r = 0; r < 5; r++) {
       for (let c = 0; c < 6; c++) {
         const cell = scGrid[r][c];
-        const meta = cell ? FULL_SC_PARTS.find(p => p.id === cell.type) : null;
-        const isSwitchLike = cell && ['sw', 'btn', 'reed'].includes(cell.type);
+        const meta = cell ? (SC_PART_BY_ID[cell.type] || FULL_SC_PARTS.find(p => p.id === cell.type)) : null;
+        const role = meta ? (meta.role || cell.type) : (cell ? cell.type : '');
+        const isSwitchLike = cell && role === 'sw';
         const lbl = cell ? (isSwitchLike ? (cell.on ? '开(通)' : '关(断)') : (meta ? meta.name : cell.type)) : '按扣';
         const codeTag = meta ? `<span style="position:absolute;bottom:2px;right:4px;font-size:8.5px;color:#94a3b8;font-weight:800">${meta.code}</span>` : '';
         const delBtn = cell ? `<button type="button" class="sc-del-btn" title="一键拆除此零件" onclick="scQuickRemoveCell(${r},${c},event)">×</button>` : '';
         let icoCls = 'sc-ico';
-        if (cell && cell.type === 'fan') icoCls = 'sc-ico sc-fan-spin';
-        else if (cell && cell.type === 'rgb') icoCls = 'sc-ico sc-rgb-ico';
+        if (cell && role === 'fan') icoCls = 'sc-ico sc-fan-spin';
+        else if (cell && role === 'rgb') icoCls = 'sc-ico sc-rgb-ico';
         html += `<div class="sc-cell ${cell ? 'has' : ''}" id="scC_${r}_${c}" ${cell ? 'draggable="true" ondragstart="scDragStartCell(' + r + ',' + c + ',event)"' : ''} ondragover="scDragOverCell(this,event)" ondragleave="scDragLeaveCell(this)" ondrop="scDropOnCell(${r},${c},this,event)" oncontextmenu="scQuickRemoveCell(${r},${c},event)" onclick="scClickCell(${r},${c})">
           ${delBtn}
           <span class="${icoCls}">${meta ? meta.ico : '·'}</span>
@@ -701,11 +772,12 @@
     bd.innerHTML = html;
   };
 
-  // 重写 scClickCell：支持所有开关类（拨动/按钮/磁控）点击切换通断 + 任意新零件安装
+  // 重写 scClickCell：支持所有 role==='sw' 开关类（18种开关/继电器）点击切换通断 + 任意 150 件零件安装
   window.scClickCell = function (r, c) {
     if (typeof scGrid === 'undefined') return;
     const cur = scGrid[r][c];
-    if (cur && ['sw', 'btn', 'reed'].includes(cur.type) && scTool !== 'erase') {
+    const curMeta = cur ? SC_PART_BY_ID[cur.type] : null;
+    if (cur && ((curMeta && curMeta.role === 'sw') || cur.type === 'sw') && scTool !== 'erase') {
       cur.on = !cur.on;
       if (window.ZXCreative) ZXCreative.sfx('pop');
       scRenderBoard(); scSimulate();
@@ -717,22 +789,29 @@
     scRenderBoard(); scSimulate();
   };
 
-  // 增强 scSimulate 支持新零件（solar 太阳能发电、btn/reed 开关、rgb 七彩灯、music 音乐芯片、vib 振动、r100/therm/npn）
+  // 增强 scSimulate：按 150 件全套零件的 role 自动映射到物理引擎（供电/导线/开关/灯效/动力/声学/音乐IC/电阻传感/逻辑芯片）
   const _proWrappedSim = window.scSimulate;
   window.scSimulate = function () {
-    // 兼容把 solar 当电源、把 btn/reed 当开关、把 rgb/vib/music/r100/therm/npn 当负载，让底层 BFS 无缝识别
-    let hasMusic = false, hasSolar = false, hasRgb = false, hasVib = false;
+    let hasMusic = false, hasSolar = false;
     const swapped = [];
+    const roleMap = {
+      bat: 'bat', wire: 'wire', sw: 'sw', led: 'led', rgb: 'led',
+      fan: 'fan', buzz: 'buzz', music: 'buzz', res: 'res',
+      ldr: 'ldr', diode: 'diode', cap: 'cap', and: 'and'
+    };
     if (typeof scGrid !== 'undefined') {
       for (let r = 0; r < 5; r++) for (let c = 0; c < 6; c++) {
         const cell = scGrid[r][c];
         if (!cell) continue;
-        if (cell.type === 'music') { hasMusic = true; swapped.push([r, c, 'music']); cell.type = 'buzz'; }
-        else if (cell.type === 'rgb') { hasRgb = true; swapped.push([r, c, 'rgb']); cell.type = 'led'; }
-        else if (cell.type === 'vib') { hasVib = true; swapped.push([r, c, 'vib']); cell.type = 'fan'; }
-        else if (cell.type === 'solar') { hasSolar = true; swapped.push([r, c, 'solar']); cell.type = 'bat'; }
-        else if (cell.type === 'btn' || cell.type === 'reed') { swapped.push([r, c, cell.type]); cell.type = 'sw'; }
-        else if (cell.type === 'r100' || cell.type === 'therm' || cell.type === 'npn') { swapped.push([r, c, cell.type]); cell.type = 'res'; }
+        const meta = SC_PART_BY_ID[cell.type];
+        const role = meta ? meta.role : cell.type;
+        if (role === 'music') hasMusic = true;
+        if (cell.type === 'solar') hasSolar = true;
+        const baseType = roleMap[role] || 'wire';
+        if (cell.type !== baseType) {
+          swapped.push([r, c, cell.type]);
+          cell.type = baseType;
+        }
       }
     }
     try {
@@ -757,7 +836,7 @@
     }
   };
 
-  // 初始化启动：更新电子百拼按钮计数 + 渲染 20 件全套零件箱 + 冰壶战术图纸 + 启动电流流动动画循环
+  // 初始化启动：更新电子百拼按钮计数 + 渲染 1-9 年级 150 件标准零件箱 + 冰壶战术图纸 + 启动电流流动动画循环
   function bootSciencePro() {
     const bElem = document.querySelector('#slSnapStudio button[onclick*="scFilterGrade(\'elem\'"]');
     const bMid = document.querySelector('#slSnapStudio button[onclick*="scFilterGrade(\'mid\'"]');
@@ -765,6 +844,7 @@
     if (bElem) bElem.textContent = '🎒 小学启蒙(8)';
     if (bMid) bMid.textContent = '🏫 初中物理(8)';
     if (bHigh) bHigh.textContent = '🎓 高中电路(8)';
+    scRenderPartCatTabs();
     scRenderFullPartsTray();
     if (typeof scFilterGrade === 'function') scFilterGrade('elem');
     if (typeof scRenderBoard === 'function') scRenderBoard();
