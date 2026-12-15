@@ -1082,6 +1082,7 @@ window.ZXCreative = (function () {
       'body.zx-ws-fs-lock{overflow:hidden!important}',
       'body.zx-ws-fs-lock #zxCmdFab{display:none!important}',
       '.zx-ws-fs-active{position:fixed!important;inset:0!important;z-index:9980!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;margin:0!important;border-radius:0!important;border:0!important;overflow-y:auto!important;overflow-x:hidden!important;padding:54px 20px 24px!important;box-sizing:border-box!important;background:var(--zx-fs-bg,#f8fafc)!important}',
+      '.zx-ws-fs-active #zxCreativeTopDock,.zx-ws-fs-active .bb-nav,.zx-ws-fs-active .pb-nav,.zx-ws-fs-active .gk-nav,.zx-ws-fs-active .dt-nav,.zx-ws-fs-active .sb-nav,.zx-ws-fs-active .sl-nav{position:static!important;top:auto!important;margin-bottom:12px!important;z-index:auto!important}',
       '.zx-ws-fs-active#slSnapStudio,.zx-ws-fs-active#slCurlStudio{background:linear-gradient(180deg,#fffdf8,#f8fafc)!important}',
       '.zx-ws-fs-active#slSnapStudio #scPartsTray{max-height:calc(100vh - 340px)!important}',
       '.zx-ws-fs-active#slSnapStudio .sc-grid-wrap{grid-template-columns:1.45fr 1fr!important;gap:18px!important}',
@@ -1118,8 +1119,8 @@ window.ZXCreative = (function () {
     if (snap && snap.style.display !== 'none') return { el: snap, title: '⚡ 3D 电子百拼全屏工作台（含 150 件零件箱）' };
     var curl = document.getElementById('slCurlStudio');
     if (curl && curl.style.display !== 'none') return { el: curl, title: '🥌 3D 物理冰壶全屏实验室' };
-    var slMain = document.querySelector('.sl-main');
-    if (slMain && slMain.style.display !== 'none') return { el: slMain, title: '🧪 3D 科学实验台全屏模式' };
+    var slShell = document.querySelector('.sl-shell');
+    if (slShell) return { el: slShell, title: '🧪 3D 科学实验台全屏模式（含全部实验切换栏）' };
     var map = [
       ['#duoApp', '🦉 知序多邻国 · 全屏沉浸学习岛'],
       ['#qbApp', '📚 3D 互动立体安静书 · 全屏创作台'],
