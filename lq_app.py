@@ -218,6 +218,10 @@ def _device_token_auto_auth():
     raw_tok = (request.args.get('device_token') or request.headers.get('X-Device-Key') or request.cookies.get('zhixu_dev_token') or '').strip()
     if not raw_tok:
         return None
+    # 严禁在普通浏览器(Chrome/Edge等)里凭 device_token 免密进入网页版：仅允许知序 AI 电脑端程序内生效
+    ua = (request.headers.get('User-Agent') or '')
+    if ('ZhixuDesktopApp/' not in ua) and ('Electron/' not in ua):
+        return None
     # 仅允许孩子学习空间与创意/打卡应用免密进入，绝不放行管理后台
     blocked_prefixes = ('/users', '/admin', '/lockquiz/remote', '/lockquiz/device/', '/login', '/logout')
     if any(p == bp or p.startswith(bp) for bp in blocked_prefixes):

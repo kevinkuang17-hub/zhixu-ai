@@ -32,6 +32,22 @@ body{margin:0;min-height:100vh;background:linear-gradient(145deg,#eff6ff 0%,#fdf
 </style>
 </head>
 <body>
+<script>
+window.zxSendCmd = function(act, params) {
+  if (window.zhixuDesktop && typeof window.zhixuDesktop.cmd === 'function') {
+    window.zhixuDesktop.cmd(act, params || {});
+    return false;
+  }
+  var q = '';
+  if (params && typeof params === 'object') {
+    var parts = [];
+    Object.keys(params).forEach(function(k){ parts.push(encodeURIComponent(k) + '=' + encodeURIComponent(params[k])); });
+    if (parts.length) q = '&' + parts.join('&');
+  }
+  location.hash = '#__zx_cmd=' + encodeURIComponent(act) + q + '&t=' + Date.now();
+  return false;
+};
+</script>
 <aside class="zx-dock" aria-label="快捷功能栏">
   {% if rc.xiaodou_enabled %}
   <a class="zx-dock-item" href="{{ url_for('zhixu_ai_assistant', mode='homework', device_token=device_token, pc_mode='1') }}" title="知序小豆 · AI 语音助手">
@@ -53,6 +69,36 @@ body{margin:0;min-height:100vh;background:linear-gradient(145deg,#eff6ff 0%,#fdf
     <span style="font-size:16px;line-height:1">🧪</span><span>科学实验</span>
   </a>
   {% endif %}
+  {% if rc.allow_quiet_book %}
+  <a class="zx-dock-item" href="/zhixu/quiet-book?device_token={{ device_token }}&pc_mode=1" title="3D 互动立体安静书馆">
+    <span style="font-size:16px;line-height:1">📖</span><span>安静书</span>
+  </a>
+  {% endif %}
+  {% if rc.allow_perler_beads %}
+  <a class="zx-dock-item" href="/zhixu/perler-beads?device_token={{ device_token }}&pc_mode=1" title="3D 立体拼豆工坊">
+    <span style="font-size:16px;line-height:1">🧩</span><span>3D拼豆</span>
+  </a>
+  {% endif %}
+  {% if rc.allow_beatbox %}
+  <a class="zx-dock-item" href="/zhixu/beatbox?device_token={{ device_token }}&pc_mode=1" title="萌宠节奏盒子">
+    <span style="font-size:16px;line-height:1">🎵</span><span>节奏盒子</span>
+  </a>
+  {% endif %}
+  {% if rc.allow_guka_squishy %}
+  <a class="zx-dock-item" href="/zhixu/guka-squishy?device_token={{ device_token }}&pc_mode=1" title="奶油胶咕卡与捏捏乐">
+    <span style="font-size:16px;line-height:1">🎨</span><span>咕卡捏捏</span>
+  </a>
+  {% endif %}
+  {% if rc.allow_story_book %}
+  <a class="zx-dock-item" href="/zhixu/story-book?device_token={{ device_token }}&pc_mode=1" title="AI 魔法冒险绘本">
+    <span style="font-size:16px;line-height:1">✨</span><span>魔法绘本</span>
+  </a>
+  {% endif %}
+  {% if rc.allow_dream_town %}
+  <a class="zx-dock-item" href="/zhixu/dream-town?device_token={{ device_token }}&pc_mode=1" title="梦想小镇财商">
+    <span style="font-size:16px;line-height:1">🏪</span><span>梦想小镇</span>
+  </a>
+  {% endif %}
   {% if rc.allow_pets %}
   <a class="zx-dock-item" href="/zhixu/class-pets?device_token={{ device_token }}&pc_mode=1" title="AI 萌宠成长乐园">
     <svg viewBox="0 0 24 24"><path d="M12 21s-7-4.4-9-8.5C1.5 9.2 3.8 6 7 6c1.9 0 3.6 1 5 2.6C13.4 7 15.1 6 17 6c3.2 0 5.5 3.2 4 6.5-2 4.1-9 8.5-9 8.5z"/></svg><span>萌宠乐园</span>
@@ -69,19 +115,19 @@ body{margin:0;min-height:100vh;background:linear-gradient(145deg,#eff6ff 0%,#fdf
   </a>
   {% endif %}
   <div class="zx-dock-sep"></div>
-  <a class="zx-dock-item" href="#__zx_cmd=lock" title="立即进入学习锁屏">
+  <a class="zx-dock-item" href="#__zx_cmd=lock" onclick="return window.zxSendCmd('lock')" title="立即进入学习锁屏">
     <svg viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>进入锁屏</span>
   </a>
-  <a class="zx-dock-item" href="#__zx_cmd=keyboard" title="触屏软键盘">
+  <a class="zx-dock-item" href="#__zx_cmd=keyboard" onclick="return window.zxSendCmd('keyboard')" title="触屏软键盘">
     <svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M8 16h8"/></svg><span>软键盘</span>
   </a>
-  <a class="zx-dock-item" href="#__zx_cmd=vol-up" title="调大音量">
+  <a class="zx-dock-item" href="#__zx_cmd=vol-up" onclick="return window.zxSendCmd('vol-up')" title="调大音量">
     <svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg><span>音量+</span>
   </a>
-  <a class="zx-dock-item" href="#__zx_cmd=vol-down" title="调小音量">
+  <a class="zx-dock-item" href="#__zx_cmd=vol-down" onclick="return window.zxSendCmd('vol-down')" title="调小音量">
     <svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 10a2.8 2.8 0 0 1 0 4"/></svg><span>音量-</span>
   </a>
-  <a class="zx-dock-item" href="#__zx_cmd=check-update" title="检查最新版本">
+  <a class="zx-dock-item" href="#__zx_cmd=check-update" onclick="return window.zxSendCmd('check-update')" title="检查最新版本">
     <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-15.5 6.3L3 16"/><path d="M3 12a9 9 0 0 1 15.5-6.3L21 8"/></svg><span>检查更新</span>
   </a>
   <a class="zx-dock-item" href="{{ url_for('login', keep_bound='1') }}" onclick="return confirm('此入口仅供家长/老师切换后台使用，孩子请留在专属学习空间哦。确定继续？');" title="家长/教师管理入口（不影响本机永久绑定）" style="opacity:.72">
@@ -113,7 +159,7 @@ body{margin:0;min-height:100vh;background:linear-gradient(145deg,#eff6ff 0%,#fdf
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
       <span class="badge" style="background:#fef3c7;color:#92400e">🪙 可用积分：<strong id="ptBal">{{ points_balance or 0 }}</strong> 分</span>
       <span class="badge">✅ {{ device.name or ('学习电脑 #' ~ device.id) }}</span>
-      <a href="#__zx_cmd=lock" style="display:inline-flex;align-items:center;gap:5px;padding:6px 14px;border-radius:999px;background:linear-gradient(135deg,#f59e0b,#f97316);color:#fff;font-size:12.5px;font-weight:800;text-decoration:none;box-shadow:0 6px 14px rgba(245,158,11,.25)">🔒 去刷脸打卡赚积分</a>
+      <a href="#__zx_cmd=lock" onclick="return window.zxSendCmd('lock')" style="display:inline-flex;align-items:center;gap:5px;padding:6px 14px;border-radius:999px;background:linear-gradient(135deg,#f59e0b,#f97316);color:#fff;font-size:12.5px;font-weight:800;text-decoration:none;box-shadow:0 6px 14px rgba(245,158,11,.25)">🔒 去刷脸打卡赚积分</a>
     </div>
   </section>
 

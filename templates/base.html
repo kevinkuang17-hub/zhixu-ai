@@ -112,12 +112,12 @@
 {% if session.get('zx_device_child_mode') or request.args.get('pc_mode') == '1' %}
 <div id="zxChildTopbar">
   <div style="display:flex;align-items:center;gap:8px">
-    <a class="zx-ct-btn zx-ct-home" href="{{ url_for('desktop_bound_space') }}" onclick="if(window.__zxPcBound){location.hash='#__zx_cmd=home&t='+Date.now();return false;}">🏠 返回专属学习空间</a>
+    <a class="zx-ct-btn zx-ct-home" href="{{ url_for('desktop_bound_space') }}" onclick="if(window.zhixuDesktop&&window.zhixuDesktop.cmd){window.zhixuDesktop.cmd('home');return false;}if(window.__zxPcBound){location.hash='#__zx_cmd=home&t='+Date.now();return false;}">🏠 返回专属学习空间</a>
     <button type="button" class="zx-ct-btn zx-ct-back" onclick="if(history.length>1){history.back();}else{location.href='{{ url_for('desktop_bound_space') }}';}">← 上一页</button>
   </div>
   <div class="zx-ct-title">{{ APP_NAME }} · 专属学习空间</div>
   <div style="display:flex;align-items:center;gap:8px">
-    <button type="button" class="zx-ct-btn zx-ct-lock" onclick="location.hash='#__zx_cmd=lock&t='+Date.now()">🔒 返回锁屏打卡</button>
+    <button type="button" class="zx-ct-btn zx-ct-lock" onclick="if(window.zhixuDesktop&&window.zhixuDesktop.cmd){window.zhixuDesktop.cmd('lock');}else{location.hash='#__zx_cmd=lock&t='+Date.now();}">🔒 返回锁屏打卡</button>
   </div>
 </div>
 {% endif %}

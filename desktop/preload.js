@@ -1,4 +1,4 @@
-const { contextBridge } = require('electron');
+const { contextBridge, ipcRenderer } = require('electron');
 let appVersion = '';
 try { appVersion = require('./package.json').version || ''; } catch (_) {}
 contextBridge.exposeInMainWorld('zhixuDesktop', {
@@ -7,5 +7,8 @@ contextBridge.exposeInMainWorld('zhixuDesktop', {
   appVersion,
   hasInPageUpdater: true,
   menuBarRemoved: true,
-  unsignedUpdaterOk: true
+  unsignedUpdaterOk: true,
+  cmd: (action, params) => {
+    try { ipcRenderer.send('zx:tool-cmd', String(action || ''), params && typeof params === 'object' ? params : {}); } catch (_) {}
+  }
 });

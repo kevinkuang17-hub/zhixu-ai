@@ -3,11 +3,26 @@
 
 @app.route('/desktop/bound')
 def desktop_bound_space():
-    """Passwordless desktop workspace for paired child computers; app visibility is controlled by parent remote_control."""
+    """Passwordless desktop workspace for paired child computers; strictly restricted to the Zhixu Desktop App and parent-authorized apps."""
     raw_token = (request.args.get('device_token') or request.cookies.get('zhixu_dev_token') or '').strip()
     dev = _auth_device_key(raw_token)
     if not dev:
         return redirect(url_for('login'))
+    ua = (request.headers.get('User-Agent') or '')
+    is_desktop_app = ('ZhixuDesktopApp/' in ua) or ('Electron/' in ua)
+    is_parent_preview = bool(current_user.is_authenticated and not session.get('zx_device_child_mode') and request.args.get('preview') == '1')
+    if not is_desktop_app and not is_parent_preview:
+        return (
+            '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+            '<title>请使用知序 AI 电脑客户端打开</title></head>'
+            '<body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(145deg,#eff6ff,#ecfdf5);font-family:Microsoft YaHei,PingFang SC,sans-serif;padding:24px;text-align:center">'
+            '<div style="max-width:440px;background:#fff;border:1px solid #dbeafe;border-radius:26px;padding:34px 28px;box-shadow:0 18px 46px rgba(37,99,235,.12)">'
+            '<div style="font-size:50px;margin-bottom:10px">🖥️</div>'
+            '<h2 style="margin:0 0 10px;font-size:20px;color:#0f172a">孩子专属学习空间仅限在「知序 AI 电脑端」打开</h2>'
+            '<p style="margin:0 0 18px;font-size:13.5px;color:#475569;line-height:1.75">为保障孩子学习专注与权限隔离，禁止在普通浏览器直接免密进入专属学习空间。请从电脑桌面启动 <strong>知序 AI 客户端</strong> 使用已授权的学习应用。</p>'
+            '<a href="/login" style="display:inline-block;padding:10px 22px;border-radius:999px;background:linear-gradient(135deg,#2563eb,#06b6d4);color:#fff;font-weight:800;font-size:13.5px;text-decoration:none">家长 / 教师请点此登录网页版</a>'
+            '</div></body></html>'
+        ), 403
     dev.last_seen = get_local_now()
     db.session.commit()
     rc = _get_device_remote_control(dev)
