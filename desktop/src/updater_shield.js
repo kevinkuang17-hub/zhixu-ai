@@ -13,17 +13,20 @@ function showImmediateUpdateShieldWin(targetVer, setWindowsTaskbarHidden) {
     updateShieldWin = new BrowserWindow({
       fullscreen: true, kiosk: true, alwaysOnTop: true, frame: false,
       closable: false, minimizable: false, maximizable: false, skipTaskbar: true,
-      backgroundColor: '#0f172a',
+      backgroundColor: '#e8f4fd',
       webPreferences: { contextIsolation: true, nodeIntegration: false }
     });
     updateShieldWin.setAlwaysOnTop(true, 'screen-saver');
     const verTxt = targetVer ? ('V' + String(targetVer).replace(/[^0-9a-zA-Z._-]/g, '')) : '';
     const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>
-      html,body{margin:0;height:100%;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 30% 20%,#1e3a8a,#0f172a 70%);color:#fff;font-family:"Microsoft YaHei",sans-serif;user-select:none;text-align:center}
-      .card{max-width:560px;padding:42px 48px;border-radius:30px;background:rgba(15,23,42,.72);border:2px solid rgba(56,189,248,.45);box-shadow:0 28px 70px rgba(0,0,0,.5)}
-      .spin{width:54px;height:54px;border:5px solid rgba(56,189,248,.25);border-top-color:#38bdf8;border-radius:50%;margin:0 auto 20px;animation:sp 1s linear infinite}
-      @keyframes sp{to{transform:rotate(360deg)}}
-    </style></head><body><div class="card"><div class="spin"></div><h2 style="margin:0 0 12px;font-size:26px">🛡 知序 AI 正在安全升级 ${verTxt}</h2><p style="margin:0;font-size:15px;color:#cbd5e1;line-height:1.8">全屏更新保护屏已开启，升级期间禁止操作桌面与其它程序<br>安装完成后将自动重启软件并恢复原状态，请稍候…</p></div></body></html>`;
+      html,body{margin:0;height:100%;display:flex;align-items:center;justify-content:center;background:linear-gradient(145deg,#e0f2fe 0%,#ecfdf5 52%,#fef9c3 100%);color:#0f172a;font-family:"PingFang SC","Microsoft YaHei",sans-serif;user-select:none;text-align:center}
+      .card{max-width:560px;width:90%;padding:44px 42px;border-radius:34px;background:rgba(255,255,255,.92);border:2px solid #fff;box-shadow:0 28px 64px rgba(14,165,233,.22)}
+      .mascot{font-size:66px;line-height:1.1;margin-bottom:10px;display:inline-block;animation:fl 2.2s ease-in-out infinite}
+      @keyframes fl{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+      .bar{height:12px;border-radius:999px;background:#e2e8f0;overflow:hidden;margin:20px auto 14px;max-width:380px}
+      .bar-in{height:100%;width:45%;border-radius:999px;background:linear-gradient(90deg,#38bdf8,#6366f1,#f59e0b);animation:mv 1.4s ease-in-out infinite}
+      @keyframes mv{0%{transform:translateX(-110%)}100%{transform:translateX(260%)}}
+    </style></head><body><div class="card"><div class="mascot">🚀🐾</div><h2 style="margin:0 0 10px;font-size:26px;font-weight:900;color:#1e3a8a">知序 AI 正在升级新本领 ${verTxt}</h2><p style="margin:0;font-size:15px;color:#475569;line-height:1.85;font-weight:600">新魔法正在安全安装中，升级完成后会自动回到学习页面<br>趁现在伸个懒腰、远眺窗外 10 秒保护眼睛吧！</p><div class="bar"><div class="bar-in"></div></div><div style="font-size:12.5px;color:#0284c7;font-weight:800">★ 全屏护眼更新守护中 · 请稍候片刻 ★</div></div></body></html>`;
     updateShieldWin.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
   } catch (_) {}
 }
@@ -54,13 +57,36 @@ function launchUpdateProtectionShield(targetVer, installerPath, wasLocked) {
       `$restoreTb = ${restoreTaskbarAfter}`,
       '$f = New-Object System.Windows.Forms.Form',
       '$f.FormBorderStyle = "None"; $f.WindowState = "Maximized"; $f.TopMost = $true; $f.ShowInTaskbar = $false; $f.ControlBox = $false',
-      '$f.BackColor = [System.Drawing.Color]::FromArgb(15, 23, 42)',
+      '$f.BackColor = [System.Drawing.Color]::FromArgb(232, 244, 253)',
       '$f.Add_FormClosing({ param($s,$e) if (-not $script:allowClose) { $e.Cancel = $true } })',
-      '$lbl = New-Object System.Windows.Forms.Label',
-      '$lbl.Dock = "Fill"; $lbl.TextAlign = "MiddleCenter"; $lbl.ForeColor = [System.Drawing.Color]::White',
-      '$lbl.Font = New-Object System.Drawing.Font("Microsoft YaHei", 22, [System.Drawing.FontStyle]::Bold)',
-      '$lbl.Text = "知序 AI 正在安全升级中 " + $(if($ver){"V"+$ver}else{""}) + "`r`n`r`n🛡 全屏更新保护屏守护中 · 禁止操作桌面与其它程序`r`n升级完成后将自动重启程序并恢复原状态，请稍候…"',
-      '$f.Controls.Add($lbl)',
+      '$card = New-Object System.Windows.Forms.Panel',
+      '$card.Width = 700; $card.Height = 340; $card.BackColor = [System.Drawing.Color]::White',
+      '$accent = New-Object System.Windows.Forms.Panel',
+      '$accent.Dock = "Top"; $accent.Height = 10; $accent.BackColor = [System.Drawing.Color]::FromArgb(56, 189, 248)',
+      '$card.Controls.Add($accent)',
+      '$title = New-Object System.Windows.Forms.Label',
+      '$title.Width = 660; $title.Height = 56; $title.Left = 20; $title.Top = 42; $title.TextAlign = "MiddleCenter"',
+      '$title.ForeColor = [System.Drawing.Color]::FromArgb(30, 58, 138)',
+      '$title.Font = New-Object System.Drawing.Font("Microsoft YaHei", 22, [System.Drawing.FontStyle]::Bold)',
+      '$title.Text = "知序 AI 正在升级新本领 " + $(if($ver){"V"+$ver}else{""})',
+      '$card.Controls.Add($title)',
+      '$sub = New-Object System.Windows.Forms.Label',
+      '$sub.Width = 640; $sub.Height = 96; $sub.Left = 30; $sub.Top = 108; $sub.TextAlign = "MiddleCenter"',
+      '$sub.ForeColor = [System.Drawing.Color]::FromArgb(71, 85, 105)',
+      '$sub.Font = New-Object System.Drawing.Font("Microsoft YaHei", 13.5, [System.Drawing.FontStyle]::Regular)',
+      '$sub.Text = "新功能正在安全安装中，升级完成后会自动回到学习页面`r`n趁现在伸个懒腰、远眺窗外 10 秒保护眼睛吧！"',
+      '$card.Controls.Add($sub)',
+      '$pb = New-Object System.Windows.Forms.ProgressBar',
+      '$pb.Style = "Marquee"; $pb.MarqueeAnimationSpeed = 28; $pb.Width = 440; $pb.Height = 18; $pb.Left = 130; $pb.Top = 224',
+      '$card.Controls.Add($pb)',
+      '$tip = New-Object System.Windows.Forms.Label',
+      '$tip.Width = 640; $tip.Height = 36; $tip.Left = 30; $tip.Top = 266; $tip.TextAlign = "MiddleCenter"',
+      '$tip.ForeColor = [System.Drawing.Color]::FromArgb(2, 132, 199)',
+      '$tip.Font = New-Object System.Drawing.Font("Microsoft YaHei", 11.5, [System.Drawing.FontStyle]::Bold)',
+      '$tip.Text = "★ 全屏护眼更新守护中 · 安装完成自动恢复，请稍候片刻 ★"',
+      '$card.Controls.Add($tip)',
+      '$f.Controls.Add($card)',
+      '$f.Add_Layout({ $card.Left = [Math]::Max(0, ($f.ClientSize.Width - $card.Width) / 2); $card.Top = [Math]::Max(0, ($f.ClientSize.Height - $card.Height) / 2) })',
       '$script:allowClose = $false; $script:phase = 0; $script:startTs = Get-Date; $script:lastLaunchTs = 0; $script:newAliveSince = 0; $script:instProc = $null',
       '$tm = New-Object System.Windows.Forms.Timer; $tm.Interval = 500',
       '$tm.Add_Tick({',

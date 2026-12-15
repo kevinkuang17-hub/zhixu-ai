@@ -377,11 +377,15 @@ ${reasonSafe ? `<div style="background:#fef2f2;border-bottom:1.5px solid #fca5a5
     </div>
   </div>
 </div>
-<!-- 5 分钟无操作休眠覆盖层 -->
-<div id="zxSleepOverlay" style="display:none;position:fixed;inset:0;z-index:10000;background:#020617;color:#94a3b8;align-items:center;justify-content:center;flex-direction:column;text-align:center;cursor:pointer" onclick="window.__wakeFromIdle()">
-  <div style="font-size:56px;margin-bottom:10px">🌙</div>
-  <div style="font-size:20px;font-weight:900;color:#e2e8f0;margin-bottom:6px">已 5 分钟无操作 · 摄像头与屏幕已自动休眠</div>
-  <div style="font-size:13.5px">轻触屏幕任意位置即可唤醒继续人脸核验与打卡</div>
+<!-- 5 分钟无操作护眼小憩休眠屏（明亮柔和童趣风格，不黑屏不吓人） -->
+<div id="zxSleepOverlay" style="display:none;position:fixed;inset:0;z-index:10000;background:linear-gradient(155deg,#dbeafe 0%,#ede9fe 48%,#fef3c7 100%);color:#1e293b;align-items:center;justify-content:center;flex-direction:column;text-align:center;cursor:pointer;padding:24px" onclick="window.__wakeFromIdle()">
+  <div style="max-width:520px;width:92%;background:rgba(255,255,255,.88);backdrop-filter:blur(16px);border:2px solid rgba(255,255,255,.95);border-radius:36px;padding:38px 32px;box-shadow:0 28px 64px rgba(59,130,246,.18)">
+    <div style="font-size:62px;line-height:1.1;margin-bottom:10px">🌤️🐾</div>
+    <div id="zxSleepClk" style="font-size:44px;font-weight:900;color:#2563eb;font-variant-numeric:tabular-nums;letter-spacing:2px;margin-bottom:8px">--:--:--</div>
+    <div style="font-size:21px;font-weight:900;color:#0f172a;margin-bottom:8px">眼睛休息小憩时间 · 摄像头已安全休眠</div>
+    <div style="font-size:13.5px;color:#64748b;line-height:1.7;margin-bottom:20px">已 5 分钟没有操作电脑，小豆已经帮你关掉摄像头保护隐私与视力啦～<br>趁现在远眺窗外 20 秒，让眼睛充充电吧！</div>
+    <div style="display:inline-block;padding:11px 28px;border-radius:999px;background:linear-gradient(135deg,#38bdf8,#6366f1);color:#fff;font-size:14.5px;font-weight:900;box-shadow:0 10px 24px rgba(59,130,246,.32)">✨ 轻触屏幕任意位置唤醒继续打卡</div>
+  </div>
 </div>
 <script>
 const BASE_URL=${JSON.stringify(baseUrl)};
@@ -391,7 +395,7 @@ const EYE_SHIELD_ON=${eyeShieldOn ? 'true' : 'false'};
 const PARENT_PIN=${JSON.stringify(String(lockCfg.parentPin || '8888'))};
 let ADMIN_FACE_BYPASS=false;
 let ALL_MEMBERS=[];
-const tick=()=>{document.getElementById('clk').textContent=new Date().toLocaleTimeString('zh-CN',{hour12:false});};
+const tick=()=>{const ts=new Date().toLocaleTimeString('zh-CN',{hour12:false});const c1=document.getElementById('clk');if(c1)c1.textContent=ts;const c2=document.getElementById('zxSleepClk');if(c2)c2.textContent=ts;};
 tick();setInterval(tick,1000);
 
 ${loadDesktopSrc('vkb.js')}
