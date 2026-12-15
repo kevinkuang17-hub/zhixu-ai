@@ -1,4 +1,4 @@
-const { app, BrowserWindow, shell, dialog, Menu, session, Tray, powerMonitor, Notification, net, ipcMain } = require('electron');
+const { app, BrowserWindow, shell, dialog, Menu, session, Tray, powerMonitor, Notification, net } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const { execFile, spawn } = require('child_process');
 const http = require('http');
@@ -736,20 +736,6 @@ function createMainWindow(url, locale = 'zh', theme = 'blue') {
   } catch (_) {}
   // 启动后自动最大化，防止窗口缩在桌面中间露出桌面图标与其它软件
   try { win.maximize(); } catch (_) {}
-  if (!ipcMain._zxToolCmdWired) {
-    ipcMain._zxToolCmdWired = true;
-    ipcMain.on('zx:tool-cmd', (_ev, act, paramsObj) => {
-      try {
-        const sp = new URLSearchParams();
-        if (paramsObj && typeof paramsObj === 'object') {
-          Object.keys(paramsObj).forEach((k) => {
-            if (paramsObj[k] !== undefined && paramsObj[k] !== null) sp.set(k, String(paramsObj[k]));
-          });
-        }
-        dispatchDesktopToolAction(act, sp);
-      } catch (_) {}
-    });
-  }
   win.webContents.on('did-finish-load', () => {
     const isBound = Boolean((readConfig().lockQuiz || {}).deviceKey);
     win.webContents.executeJavaScript(`window.__zxPcBound=${isBound ? 'true' : 'false'};`).catch(() => {});
@@ -762,8 +748,8 @@ function createMainWindow(url, locale = 'zh', theme = 'blue') {
           var bar=document.createElement('div');
           bar.id='zxPcFloatingNav';
           bar.style.cssText='position:fixed;left:14px;bottom:14px;z-index:2147483000;display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:999px;background:rgba(15,23,42,.88);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.18);box-shadow:0 12px 30px rgba(15,23,42,.32);font-family:"Microsoft YaHei","PingFang SC",sans-serif';
-          bar.innerHTML='<button type="button" onclick="if(window.zhixuDesktop&&window.zhixuDesktop.cmd){window.zhixuDesktop.cmd(\\'home\\');}else{location.hash=\\'#__zx_cmd=home&t=\\'+Date.now();}" style="border:0;border-radius:999px;padding:6px 14px;background:linear-gradient(135deg,#3b82f6,#06b6d4);color:#fff;font-size:12.5px;font-weight:800;cursor:pointer">🏠 返回学习空间</button>'
-            +'<button type="button" onclick="if(window.zhixuDesktop&&window.zhixuDesktop.cmd){window.zhixuDesktop.cmd(\\'lock\\');}else{location.hash=\\'#__zx_cmd=lock&t=\\'+Date.now();}" style="border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:6px 12px;background:rgba(255,255,255,.12);color:#fff;font-size:12px;font-weight:800;cursor:pointer">🔒 返回锁屏打卡</button>';
+          bar.innerHTML='<button type="button" onclick="location.hash=\\'#__zx_cmd=home&t=\\'+Date.now()" style="border:0;border-radius:999px;padding:6px 14px;background:linear-gradient(135deg,#3b82f6,#06b6d4);color:#fff;font-size:12.5px;font-weight:800;cursor:pointer">🏠 返回学习空间</button>'
+            +'<button type="button" onclick="location.hash=\\'#__zx_cmd=lock&t=\\'+Date.now()" style="border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:6px 12px;background:rgba(255,255,255,.12);color:#fff;font-size:12px;font-weight:800;cursor:pointer">🔒 返回锁屏打卡</button>';
           document.body.appendChild(bar);
         })();`).catch(() => {});
       }
