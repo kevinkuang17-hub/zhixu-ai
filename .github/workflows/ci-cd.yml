@@ -933,7 +933,7 @@ jobs:
   release:
     name: Publish GitHub Release
     needs: [build-windows, build-chrome, build-desktop-other, wsi-browser-e2e]
-    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    if: always() && needs.build-windows.result == 'success' && needs.build-chrome.result == 'success' && needs.wsi-browser-e2e.result == 'success' && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -951,11 +951,13 @@ jobs:
           name: zhixu-chrome-build
           path: release/chrome
       - name: Download macOS build
+        continue-on-error: true
         uses: actions/download-artifact@v4
         with:
           name: zhixu-macos-build
           path: release/macos
       - name: Download Linux build
+        continue-on-error: true
         uses: actions/download-artifact@v4
         with:
           name: zhixu-linux-build
