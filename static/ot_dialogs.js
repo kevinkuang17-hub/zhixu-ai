@@ -39,24 +39,64 @@ if (!window.otCopyBtn) {
 if (!window.otAlert) {
   (function () {
   // ★ 2026-10-08 现场：「弹窗要有复制功能，原先都有，现在又没有了」—— 提示 / 确认弹窗右上角都带「📋 复制内容」（内容 + 页面地址 + 时间）
-  // ★ 2026-10-09「系统提示做成 3D 图标」：标题前加一个立体图标（html 有 icons-3d 类才显示，见 static/icons3d.css）
+  // ★ 2026-12-15 升级：统一知序 AI 柔和圆角毛玻璃视觉系统（柔和渐变顶栏、胶囊主按钮、精致复制图标、暗色模式自适应）
+  (function injectZxModalCss() {
+    if (document.getElementById('zxSysModalCss')) return;
+    var st = document.createElement('style');
+    st.id = 'zxSysModalCss';
+    st.textContent = [
+      '.zx-sys-modal .modal-dialog{max-width:430px;margin:1rem auto;padding:0 12px}',
+      '.zx-sys-modal .modal-content{border:1px solid rgba(255,255,255,.85)!important;border-radius:26px!important;overflow:hidden;background:linear-gradient(180deg,rgba(255,255,255,.98),rgba(248,250,255,.97))!important;box-shadow:0 24px 64px rgba(15,23,42,.22),0 4px 18px rgba(99,102,241,.12)!important;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}',
+      '.zx-sys-modal .modal-header{border-bottom:1px solid rgba(148,163,184,.16)!important;padding:15px 18px 13px!important;background:linear-gradient(135deg,rgba(238,242,255,.85),rgba(240,249,255,.78))!important;gap:8px}',
+      '.zx-sys-modal.zx-kind-success .modal-header{background:linear-gradient(135deg,rgba(236,253,245,.92),rgba(254,249,195,.55))!important}',
+      '.zx-sys-modal.zx-kind-warning .modal-header{background:linear-gradient(135deg,rgba(255,251,235,.95),rgba(254,243,199,.75))!important}',
+      '.zx-sys-modal.zx-kind-error .modal-header,.zx-sys-modal.zx-kind-danger .modal-header{background:linear-gradient(135deg,rgba(254,242,242,.95),rgba(255,228,230,.78))!important}',
+      '.zx-sys-modal .modal-title{font-size:15.5px!important;font-weight:900!important;color:#0f172a!important;gap:8px;letter-spacing:.2px}',
+      '.zx-sys-modal .zx-m-badge{width:28px;height:28px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0;box-shadow:0 4px 12px rgba(15,23,42,.08)}',
+      '.zx-sys-modal.zx-kind-info .zx-m-badge,.zx-sys-modal.zx-kind-ask .zx-m-badge,.zx-sys-modal.zx-kind-question .zx-m-badge{background:linear-gradient(135deg,#6366f1,#3b82f6);color:#fff}',
+      '.zx-sys-modal.zx-kind-success .zx-m-badge{background:linear-gradient(135deg,#10b981,#14b8a6);color:#fff}',
+      '.zx-sys-modal.zx-kind-warning .zx-m-badge{background:linear-gradient(135deg,#f59e0b,#f97316);color:#fff}',
+      '.zx-sys-modal.zx-kind-error .zx-m-badge,.zx-sys-modal.zx-kind-danger .zx-m-badge{background:linear-gradient(135deg,#ef4444,#e11d48);color:#fff}',
+      '.zx-sys-modal .ot-copy,.zx-sys-modal #crmConfirmCopy,.zx-sys-modal #flashCopy{border-radius:999px!important;border:1px solid rgba(148,163,184,.28)!important;background:rgba(255,255,255,.78)!important;color:#475569!important;font-size:11.5px!important;font-weight:700!important;padding:3px 10px!important;line-height:1.5!important;transition:all .16s ease}',
+      '.zx-sys-modal .ot-copy:hover,.zx-sys-modal #crmConfirmCopy:hover,.zx-sys-modal #flashCopy:hover{background:#fff!important;color:#1e293b!important;border-color:#94a3b8!important}',
+      '.zx-sys-modal .btn-close{width:26px;height:26px;border-radius:999px;background-color:rgba(15,23,42,.06);opacity:.72;transition:all .16s ease}',
+      '.zx-sys-modal .btn-close:hover{background-color:rgba(15,23,42,.12);opacity:1}',
+      '.zx-sys-modal .modal-body{padding:20px 22px 18px!important;font-size:14.5px!important;line-height:1.75!important;color:#1e293b!important;word-break:break-word}',
+      '.zx-sys-modal .modal-footer{border-top:1px solid rgba(148,163,184,.12)!important;padding:12px 18px 16px!important;background:rgba(248,250,252,.65)!important;gap:8px}',
+      '.zx-sys-modal .ot-ok,.zx-sys-modal #crmConfirmOk,.zx-sys-modal #flashOk{border:0!important;border-radius:999px!important;padding:8px 24px!important;font-size:13.5px!important;font-weight:800!important;letter-spacing:.3px;color:#fff!important;background:linear-gradient(135deg,#4f46e5,#6366f1,#06b6d4)!important;box-shadow:0 8px 20px rgba(79,70,229,.28)!important;transition:transform .14s ease,box-shadow .14s ease}',
+      '.zx-sys-modal .ot-ok:hover,.zx-sys-modal #crmConfirmOk:hover,.zx-sys-modal #flashOk:hover{transform:translateY(-1px);box-shadow:0 10px 24px rgba(79,70,229,.35)!important}',
+      '.zx-sys-modal.zx-kind-success .ot-ok,.zx-sys-modal.zx-kind-success #flashOk{background:linear-gradient(135deg,#10b981,#0d9488)!important;box-shadow:0 8px 20px rgba(16,185,129,.28)!important}',
+      '.zx-sys-modal.zx-kind-warning .ot-ok,.zx-sys-modal.zx-kind-warning #flashOk{background:linear-gradient(135deg,#f59e0b,#ea580c)!important;box-shadow:0 8px 20px rgba(245,158,11,.28)!important}',
+      '.zx-sys-modal.zx-kind-error .ot-ok,.zx-sys-modal.zx-kind-danger .ot-ok,.zx-sys-modal.zx-kind-danger #crmConfirmOk,.zx-sys-modal.zx-kind-error #flashOk{background:linear-gradient(135deg,#ef4444,#e11d48)!important;box-shadow:0 8px 20px rgba(239,68,68,.28)!important}',
+      '.zx-sys-modal .btn-outline-secondary:not(.ot-copy):not(#crmConfirmCopy):not(#flashCopy){border-radius:999px!important;padding:7px 18px!important;font-weight:700!important;font-size:13px!important;border-color:rgba(148,163,184,.4)!important;color:#475569!important;background:#fff!important}',
+      'html[data-theme="dark"] .zx-sys-modal .modal-content,html.dark .zx-sys-modal .modal-content{background:linear-gradient(180deg,#1e293b,#0f172a)!important;border-color:rgba(148,163,184,.24)!important}',
+      'html[data-theme="dark"] .zx-sys-modal .modal-header,html.dark .zx-sys-modal .modal-header{background:rgba(30,41,59,.92)!important;border-bottom-color:rgba(148,163,184,.16)!important}',
+      'html[data-theme="dark"] .zx-sys-modal .modal-title,html.dark .zx-sys-modal .modal-title,html[data-theme="dark"] .zx-sys-modal .modal-body,html.dark .zx-sys-modal .modal-body{color:#f1f5f9!important}',
+      'html[data-theme="dark"] .zx-sys-modal .modal-footer,html.dark .zx-sys-modal .modal-footer{background:rgba(15,23,42,.8)!important}'
+    ].join('');
+    (document.head || document.documentElement).appendChild(st);
+  })();
   function kindOf(t) {
     t = String(t || '');
     if (/失败|错误|出错|异常|无法|不能|拒绝|不对|没有权限|超时/.test(t)) { return 'error'; }
-    if (/警告|注意|⚠|过期|即将|小心/.test(t)) { return 'warning'; }
-    if (/成功|已保存|已完成|已复制|已生成|已发送|已提交/.test(t)) { return 'success'; }
+    if (/警告|注意|⚠|过期|即将|小心|扣除|惩罚/.test(t)) { return 'warning'; }
+    if (/恭喜|抽中|奖励|解锁|通关|成功|已保存|已完成|已复制|已生成|已发送|已提交|打卡/.test(t)) { return 'success'; }
     return 'info';
   }
+  function badgeFor(kind) {
+    var map = { success: '🎉', error: '⚠️', danger: '🛡️', warning: '✨', ask: '✏️', question: '💬', info: '💡' };
+    return '<span class="zx-m-badge">' + (map[kind] || '💡') + '</span>';
+  }
   function mk(title, bodyHtml, okText, cancelText, copyText, kind) {
+    var k = kind || 'info';
     var el = document.createElement('div');
-    if (kind) { title = '<span class="i3d i3d-' + kind + '"></span>' + title; }
-    el.className = 'modal fade'; el.tabIndex = -1;
+    el.className = 'modal fade zx-sys-modal zx-kind-' + k; el.tabIndex = -1;
     el.innerHTML = '<div class="modal-dialog modal-dialog-centered"><div class="modal-content">'
-      + '<div class="modal-header py-2"><h6 class="modal-title d-flex align-items-center">' + title + '</h6><div class="ms-auto d-flex align-items-center gap-2">'
-      + (copyText != null ? '<button type="button" class="btn btn-outline-secondary btn-sm py-0 ot-copy" title="把弹窗内容连同页面地址、时间一起复制走"><i class="bi bi-clipboard"></i> 复制内容</button>' : '')
-      + '<button type="button" class="btn-close" data-bs-dismiss="modal"></button></div></div>'
+      + '<div class="modal-header"><h6 class="modal-title d-flex align-items-center">' + badgeFor(k) + '<span>' + title + '</span></h6><div class="ms-auto d-flex align-items-center gap-2">'
+      + (copyText != null ? '<button type="button" class="btn btn-sm ot-copy" title="复制内容（含页面与时间）"><i class="bi bi-clipboard"></i> 复制</button>' : '')
+      + '<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button></div></div>'
       + '<div class="modal-body">' + bodyHtml + '</div>'
-      + '<div class="modal-footer py-2">' + (cancelText ? '<button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">' + cancelText + '</button>' : '')
+      + '<div class="modal-footer">' + (cancelText ? '<button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">' + cancelText + '</button>' : '')
       + '<button type="button" class="btn btn-sm btn-primary ot-ok">' + (okText || '确定') + '</button></div></div></div>';
     document.body.appendChild(el);
     if (copyText != null) { window.otCopyBtn(el.querySelector('.ot-copy'), function () { return copyText; }); }

@@ -1,13 +1,14 @@
 {
   "name": "知序 AI · 智能学习与教学平台",
   "short_name": "知序 AI",
-  "description": "统一智慧教育、AI 语音助手、智能电子书与家校协同移动客户端",
-  "start_url": "/apps",
+  "description": "知序 AI 官方原生体验移动客户端（防转发、动态水印、网页端实时同步更新）",
+  "start_url": "/apps?app_shell=1",
   "scope": "/",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
   "orientation": "portrait",
   "background_color": "#0B1228",
-  "theme_color": "#1E3A8A",
+  "theme_color": "#4F46E5",
   "icons": [
     {
       "src": "/static/icons/icon-192.png",

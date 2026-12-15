@@ -30,20 +30,20 @@
   function build() {
     if (modal) return modal;
     var box = document.createElement('div');
-    box.className = 'modal fade';
+    box.className = 'modal fade zx-sys-modal zx-kind-question';
     box.id = 'crmConfirm';
     box.tabIndex = -1;
     box.setAttribute('aria-hidden', 'true');
     box.innerHTML =
       '<div class="modal-dialog modal-dialog-centered"><div class="modal-content">' +
-      '<div class="modal-header py-2"><h6 class="modal-title"><i class="bi bi-question-circle-fill"></i> <span>请确认</span></h6>' +
-      // ★ 2026-10-08「弹窗要有复制功能」：确认框也带「复制内容」
-      '<div class="ms-auto d-flex align-items-center gap-2"><button type="button" class="btn btn-outline-secondary btn-sm py-0" id="crmConfirmCopy" title="把弹窗内容连同页面地址、时间一起复制走"><i class="bi bi-clipboard"></i> 复制内容</button>' +
+      '<div class="modal-header"><h6 class="modal-title d-flex align-items-center"><span class="zx-m-badge" id="crmConfirmBadge">💬</span><span>请确认</span></h6>' +
+      // ★ 2026-10-08「弹窗要有复制功能」：确认框也带「复制」
+      '<div class="ms-auto d-flex align-items-center gap-2"><button type="button" class="btn btn-sm" id="crmConfirmCopy" title="把弹窗内容连同页面地址、时间一起复制走"><i class="bi bi-clipboard"></i> 复制</button>' +
       '<button type="button" class="btn-close btn-sm" data-bs-dismiss="modal" aria-label="关闭"></button></div></div>' +
       '<div class="modal-body"><div class="d-flex align-items-start gap-2">' +
-      '<i class="bi bi-exclamation-triangle-fill mt-1 flex-shrink-0" id="crmConfirmIcon" style="font-size:16px"></i>' +
+      '<i class="bi bi-exclamation-triangle-fill mt-1 flex-shrink-0" id="crmConfirmIcon" style="font-size:17px"></i>' +
       '<div class="flash-msg flex-grow-1" id="crmConfirmMsg" style="white-space:pre-wrap"></div></div></div>' +
-      '<div class="modal-footer py-2">' +
+      '<div class="modal-footer">' +
       '<button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">取消</button>' +
       '<button type="button" class="btn btn-primary btn-sm" id="crmConfirmOk">确定</button></div>' +
       '</div></div>';
@@ -64,6 +64,10 @@
   function show(msg, ok) {
     var m = build(), box = document.getElementById('crmConfirm');
     var danger = DANGER.test(msg);
+    box.classList.toggle('zx-kind-danger', danger);
+    box.classList.toggle('zx-kind-question', !danger);
+    var bdg = box.querySelector('#crmConfirmBadge');
+    if (bdg) bdg.textContent = danger ? '🛡️' : '💬';
     box.querySelector('#crmConfirmMsg').textContent = msg;       // textContent：不当 HTML 解析
     var okBtn = box.querySelector('#crmConfirmOk');
     okBtn.className = 'btn btn-sm ' + (danger ? 'btn-danger' : 'btn-primary');

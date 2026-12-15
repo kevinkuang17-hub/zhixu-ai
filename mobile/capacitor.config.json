@@ -1,0 +1,37 @@
+{
+  "appId": "com.aikstar.zhixuai",
+  "appName": "知序 AI",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "appendUserAgent": "ZhixuMobileApp/1.0",
+  "server": {
+    "url": "https://portal.aikstar.com/apps?app_shell=1",
+    "cleartext": false,
+    "allowNavigation": [
+      "portal.aikstar.com",
+      "*.aikstar.com"
+    ]
+  },
+  "ios": {
+    "contentInset": "automatic",
+    "allowsLinkPreview": false,
+    "scrollEnabled": true,
+    "limitsNavigationsToAppBoundDomains": true
+  },
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 900,
+      "backgroundColor": "#0B1228",
+      "showSpinner": false
+    },
+    "StatusBar": {
+      "style": "LIGHT",
+      "backgroundColor": "#FFFFFF"
+    }
+  }
+}

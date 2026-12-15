@@ -17,6 +17,8 @@
 <link href="{{ url_for('static', filename='zhixu_themes.css') }}?v={{ BUILD_STAMP }}" rel="stylesheet">
 <link href="{{ url_for('static', filename='zhixu_adaptive.css') }}?v={{ BUILD_STAMP }}" rel="stylesheet">
 <script src="{{ url_for('static', filename='zhixu_adaptive.js') }}?v={{ BUILD_STAMP }}" defer></script>
+<link href="{{ url_for('static', filename='zhixu_mobile_app.css') }}?v={{ BUILD_STAMP }}" rel="stylesheet">
+<script src="{{ url_for('static', filename='zhixu_mobile_app.js') }}?v={{ BUILD_STAMP }}" defer></script>
 <link href="{{ url_for('static', filename='icons3d.css') }}?v={{ BUILD_STAMP }}" rel="stylesheet">
 <link href="{{ url_for('std_css') }}?v={{ BUILD_STAMP }}" rel="stylesheet">
 <script>try { if (localStorage.getItem('crm_icons3d') !== '0') { document.documentElement.classList.add('icons-3d'); } } catch (e) { document.documentElement.classList.add('icons-3d'); }</script>
@@ -81,7 +83,7 @@
 })();
 </script>{% endif %}
 </head>
-<body data-is-admin="{{ 'true' if current_user.role == 'admin' else 'false' }}" data-page="{{ request.endpoint or '' }}">
+<body data-is-admin="{{ 'true' if current_user.role == 'admin' else 'false' }}" data-page="{{ request.endpoint or '' }}" data-user-label="{{ (current_user.display_name or current_user.username or '知序会员') if current_user.is_authenticated else '知序会员' }}">
 <div class="app-shell">
   <aside class="sidebar" id="sidebar">
     <div class="sidebar-brand" role="button" tabindex="0" title="点击刷新本页" style="cursor:pointer" onclick="location.reload()">
@@ -173,12 +175,12 @@
   {% set head = {'success': ('check-circle-fill', '#2e7d42', '已完成'), 'danger': ('x-circle-fill', '#c0392b', '出错了'),
                  'warning': ('exclamation-triangle-fill', '#a0720a', '请注意'), 'info': ('info-circle-fill', '#1a6e9e', '提示')}[worst] %}
   {# 操作结果 = 居中模态弹窗（CRM 口径）：成功 3 秒自动关；出错不自动关，带「复制报错」 #}
-  <div class="modal fade" id="flashAlert" tabindex="-1" {% if worst in ('danger', 'warning') %}data-bs-backdrop="static"{% endif %} data-autoclose="{{ 3000 if worst in ('success', 'info') else 0 }}">
+  <div class="modal fade zx-sys-modal zx-kind-{{ 'error' if worst == 'danger' else worst }}" id="flashAlert" tabindex="-1" {% if worst in ('danger', 'warning') %}data-bs-backdrop="static"{% endif %} data-autoclose="{{ 3000 if worst in ('success', 'info') else 0 }}">
     <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
-      <div class="modal-header py-2"><h6 class="modal-title"><i class="bi bi-{{ head[0] }}" style="color:{{ head[1] }}"></i> {{ head[2] }}</h6>
-        <button type="button" class="btn btn-outline-secondary btn-sm py-0 ms-auto" id="flashCopy" data-std-icon="off"><i class="bi bi-clipboard"></i> {{ '复制报错' if worst == 'danger' else '复制' }}</button></div>
+      <div class="modal-header"><h6 class="modal-title d-flex align-items-center"><span class="zx-m-badge">{{ '🎉' if worst == 'success' else ('⚠️' if worst == 'danger' else ('✨' if worst == 'warning' else '💡')) }}</span><span>{{ head[2] }}</span></h6>
+        <button type="button" class="btn btn-sm ms-auto" id="flashCopy" data-std-icon="off"><i class="bi bi-clipboard"></i> {{ '复制报错' if worst == 'danger' else '复制' }}</button></div>
       <div class="modal-body">{% for cat, m in messages %}<div class="flash-msg mb-1" style="white-space:pre-line">{{ m }}</div>{% endfor %}</div>
-      <div class="modal-footer py-2"><button type="button" class="btn btn-primary btn-sm" data-bs-dismiss="modal" id="flashOk">知道了</button></div>
+      <div class="modal-footer"><button type="button" class="btn btn-primary btn-sm" data-bs-dismiss="modal" id="flashOk">知道了</button></div>
     </div></div>
   </div>
   <script>

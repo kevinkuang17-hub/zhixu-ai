@@ -26,27 +26,27 @@ h1{margin:14px 0 4px;font-size:22px;font-weight:900}
 <div class="card">
   <img class="logo" src="{{ url_for('static', filename='icons/icon-180.png') }}" alt="{{ brand }}">
   <h1>{{ brand }} 手机客户端</h1>
-  <div class="ver">{{ 'Apple iOS 官方描述文件' if platform == 'ios' else 'Android 官方移动版' }} · V{{ version }}</div>
+  <div class="ver">{{ ('Apple iOS 官方已签名描述文件 ✓' if ios_signed else 'Apple iOS 官方描述文件') if platform == 'ios' else 'Android 官方原生移动 App' }} · V{{ version }}</div>
 
   {% if platform == 'ios' %}
-    <a class="btn-main" href="{{ url_for('download_ios_mobileconfig') }}">⬇ 下载 iOS 描述文件（VPN与设备管理安装）</a>
-    <a class="btn-sub" href="{{ url_for('app_portal') }}">🌐 直接进入网页版</a>
+    <a class="btn-main" href="{{ url_for('download_ios_mobileconfig') }}">⬇ 安装 iOS 描述文件（{{ 'SSL 证书已签名 · ' if ios_signed else '' }}VPN与设备管理）</a>
+    <a class="btn-sub" href="{{ url_for('app_portal') }}?app_shell=1">📱 立即进入原生 App 模式</a>
     <div class="steps">
       <div><strong>📱 苹果手机 3 步安装指南（请使用 Safari 浏览器打开）：</strong></div>
-      <div><b>第 1 步</b>：点击上方蓝色按钮，在弹窗中点「<strong>允许</strong>」下载描述文件。</div>
+      <div><b>第 1 步</b>：点击上方蓝色按钮，在弹窗中点「<strong>允许</strong>」下载描述文件（服务端已自动采用域名 SSL 证书进行 CMS 签名校验）。</div>
       <div><b>第 2 步</b>：打开 iPhone <strong>设置 → 通用 → VPN与设备管理</strong>。</div>
-      <div><b>第 3 步</b>：点击已下载的「<strong>{{ brand }} 官方 iOS 客户端</strong>」→ 点右上角「<strong>安装</strong>」，桌面立即生成全屏 App 图标！</div>
+      <div><b>第 3 步</b>：点击已下载的「<strong>{{ brand }} 官方 iOS 客户端</strong>」→ 点右上角「<strong>安装</strong>」，桌面立即生成全屏原生 App（含底部导航、动态防泄密水印、禁用转发、与网页端实时同步更新）！</div>
     </div>
   {% else %}
     {% if has_apk %}
-      <a class="btn-main" href="{{ url_for('download_mobile_guide', platform='android', direct=1) }}">⬇ 下载 Android 安装包 (.apk)</a>
+      <a class="btn-main" href="{{ url_for('download_mobile_guide', platform='android', direct=1) }}">⬇ 下载 Android 原生安装包 (.apk)</a>
     {% else %}
-      <button type="button" id="btnPwaInstall" class="btn-main" onclick="triggerAndroidInstall()">📲 一键安装到安卓手机桌面</button>
+      <button type="button" id="btnPwaInstall" class="btn-main" onclick="triggerAndroidInstall()">📲 一键安装知序 AI 原生移动 App</button>
     {% endif %}
-    <a class="btn-sub" href="{{ url_for('app_portal') }}">🌐 直接进入移动学习空间</a>
+    <a class="btn-sub" href="{{ url_for('app_portal') }}?app_shell=1">📱 立即进入原生 App 模式</a>
     <div id="androidTip" class="steps">
       <div><strong>🤖 安卓手机安装指南：</strong></div>
-      <div><b>方式 1（推荐）</b>：点击上方「一键安装」，或在 Chrome / Edge / 夸克 / 华为浏览器菜单点击「<strong>添加到主屏幕 / 安装应用</strong>」，即享全屏独立 App 体验。</div>
+      <div><b>方式 1（推荐）</b>：点击上方「一键安装」，或在 Chrome / Edge / 夸克 / 华为浏览器菜单点击「<strong>安装应用 / 添加到主屏幕</strong>」，桌面生成独立全屏原生 App（含底部导航、动态防泄密水印、禁止转发、网页端更新实时自动同步）。</div>
       <div><b>方式 2</b>：如在微信内扫码，请点右上角「<strong>…</strong>」选择「<strong>在浏览器打开</strong>」后安装。</div>
     </div>
   {% endif %}

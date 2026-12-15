@@ -7850,14 +7850,60 @@ def download_linux_client():
     return redirect(_github_release_asset_url(ver, fname))
 
 
+def _find_ios_signing_certs():
+    """Locate TLS/code-signing certificate trio (cert, key, chain) for CMS-signing Apple .mobileconfig profiles."""
+    env_cert = (os.environ.get('IOS_PROFILE_CERT') or '').strip()
+    env_key = (os.environ.get('IOS_PROFILE_KEY') or '').strip()
+    env_chain = (os.environ.get('IOS_PROFILE_CHAIN') or '').strip()
+    if env_cert and env_key and os.path.isfile(env_cert) and os.path.isfile(env_key):
+        return env_cert, env_key, (env_chain if env_chain and os.path.isfile(env_chain) else '')
+    host_candidates = []
+    try:
+        h = (request.host or '').split(':')[0].strip().lower()
+        if h:
+            host_candidates.append(h)
+    except Exception:
+        pass
+    for h in ('portal.aikstar.com', 'aikstar.com'):
+        if h not in host_candidates:
+            host_candidates.append(h)
+    for dom in host_candidates:
+        for base in (f'/etc/letsencrypt/live/{dom}', f'/etc/nginx/ssl/{dom}', '/etc/nginx/ssl', os.path.join(A.BASE_DIR, 'instance', 'certs')):
+            cert_p = os.path.join(base, 'cert.pem')
+            full_p = os.path.join(base, 'fullchain.pem')
+            key_p = os.path.join(base, 'privkey.pem')
+            chain_p = os.path.join(base, 'chain.pem')
+            if os.path.isfile(key_p) and (os.path.isfile(cert_p) or os.path.isfile(full_p)):
+                return (cert_p if os.path.isfile(cert_p) else full_p), key_p, (chain_p if os.path.isfile(chain_p) else '')
+    return '', '', ''
+
+
+def _sign_ios_mobileconfig(xml_bytes):
+    """Sign Apple .mobileconfig plist using OpenSSL CMS/SMIME (DER) so iOS displays '已验证 (Verified)' instead of '未签名'."""
+    cert_p, key_p, chain_p = _find_ios_signing_certs()
+    if not cert_p or not key_p:
+        return xml_bytes, False
+    try:
+        import subprocess as _sp
+        cmd = ['openssl', 'smime', '-sign', '-signer', cert_p, '-inkey', key_p, '-nodetach', '-outform', 'der']
+        if chain_p:
+            cmd.extend(['-certfile', chain_p])
+        res = _sp.run(cmd, input=xml_bytes, stdout=_sp.PIPE, stderr=_sp.PIPE, timeout=6)
+        if res.returncode == 0 and res.stdout and len(res.stdout) > 256:
+            return res.stdout, True
+    except Exception:
+        pass
+    return xml_bytes, False
+
+
 @app.route('/downloads/ios-profile')
 def download_ios_mobileconfig():
-    """Generate an Apple iOS WebClip .mobileconfig profile installed via Settings -> General -> VPN & Device Management."""
+    """Generate a CMS-signed Apple iOS WebClip .mobileconfig profile installed via Settings -> General -> VPN & Device Management."""
     import base64 as _b64, uuid as _uu
     from xml.sax.saxutils import escape as _xesc
     brand = get_brand() or '知序 AI'
     origin = request.host_url.rstrip('/')
-    target_url = origin + '/apps'
+    target_url = origin + '/apps?app_shell=1'
     icon_path = os.path.join(A.BASE_DIR, 'static', 'icons', 'icon-180.png')
     icon_b64 = ''
     if os.path.isfile(icon_path):
@@ -7930,9 +7976,11 @@ def download_ios_mobileconfig():
             '<p style="margin:0 0 14px;font-size:14px;color:#475569;line-height:1.75">微信/QQ 内置浏览器不支持直接调用苹果描述文件安装。<br><strong>请点右上角「···」→ 选择「在默认浏览器打开」</strong>，<br>Safari 将自动弹出「允许下载配置描述文件」，再去<br><strong>设置 → 通用 → VPN与设备管理</strong> 点「安装」即可！</p>'
             '</div></body></html>'
         )
-    resp = make_response(xml.encode('utf-8'))
+    payload_bytes, is_signed = _sign_ios_mobileconfig(xml.encode('utf-8'))
+    resp = make_response(payload_bytes)
     resp.headers['Content-Type'] = 'application/x-apple-aspen-config'
     resp.headers['Content-Disposition'] = 'inline; filename="ZhixuAI-iOS.mobileconfig"'
+    resp.headers['X-Zhixu-Profile-Signed'] = '1' if is_signed else '0'
     resp.headers['Cache-Control'] = 'no-store'
     return resp
 
@@ -7944,11 +7992,13 @@ def download_mobile_guide(platform):
         apk = os.path.join(A.BASE_DIR, 'static', 'plugins', 'ZhixuAI-Android.apk')
         if os.path.isfile(apk) and request.args.get('direct') == '1':
             return send_from_directory(os.path.dirname(apk), os.path.basename(apk), as_attachment=True)
+    cert_p, key_p, _ = _find_ios_signing_certs()
     return render_template(
         'zhixu/mobile_install.html',
         brand=get_brand() or '知序 AI',
         platform=('ios' if p == 'ios' else 'android'),
         has_apk=os.path.isfile(os.path.join(A.BASE_DIR, 'static', 'plugins', 'ZhixuAI-Android.apk')),
+        ios_signed=bool(cert_p and key_p),
         version=str(A.VERSION),
     )
 
@@ -8033,18 +8083,23 @@ def api_client_release_manifest():
             'version': ver,
             'updated_at': updated_at,
             'install_url': origin + '/downloads/mobile/android',
+            'app_shell_url': origin + '/apps?app_shell=1',
             'qr_url': origin + '/downloads/qr/android.png',
             'apk_url': (origin + '/downloads/mobile/android?direct=1') if has_apk else '',
             'pwa_sync': True,
+            'live_web_sync': True,
             'ready': True,
         },
         'ios': {
             'version': ver,
             'updated_at': updated_at,
             'install_url': origin + '/downloads/mobile/ios',
+            'app_shell_url': origin + '/apps?app_shell=1',
             'profile_url': origin + '/downloads/ios-profile',
+            'profile_signed': bool(_find_ios_signing_certs()[0]),
             'qr_url': origin + '/downloads/qr/ios.png',
             'pwa_sync': True,
+            'live_web_sync': True,
             'ready': True,
         },
         'web': {

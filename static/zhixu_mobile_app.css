@@ -1,0 +1,381 @@
+/* ============================================================================
+ * 知序 AI · 原生移动 App 外壳样式（Android / iOS 统一原生体验）
+ * - 隐藏网页侧栏与桌面顶栏，提供原生顶栏 + 底部 5-Tab 导航 + 底部抽屉
+ * - 禁止长按转发/复制链接/弹出浏览器菜单
+ * - 动态防泄密水印层
+ * - 适配 iPhone 刘海屏/灵动岛与底部 Home Indicator 安全区
+ * ============================================================================ */
+
+html.zx-mobile-app,
+html.zx-mobile-app body {
+  overscroll-behavior-y: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none !important;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html.zx-mobile-app input,
+html.zx-mobile-app textarea,
+html.zx-mobile-app select,
+html.zx-mobile-app [contenteditable="true"] {
+  user-select: text !important;
+  -webkit-user-select: text !important;
+  -webkit-touch-callout: default !important;
+}
+
+/* 彻底禁用转发 / 分享按钮 */
+html.zx-mobile-app [data-share],
+html.zx-mobile-app [data-action="share"],
+html.zx-mobile-app .share-btn,
+html.zx-mobile-app .btn-share,
+html.zx-mobile-app .zx-share-trigger {
+  display: none !important;
+}
+
+/* 原生 App 模式下隐藏桌面侧边栏与网页顶栏 */
+html.zx-mobile-app #sidebar,
+html.zx-mobile-app .sidebar,
+html.zx-mobile-app .topbar,
+html.zx-mobile-app .page-tabs-wrap,
+html.zx-mobile-app .sidebar-toggle {
+  display: none !important;
+}
+
+html.zx-mobile-app .main-area {
+  margin-left: 0 !important;
+  width: 100% !important;
+  min-height: 100dvh;
+  padding-top: calc(54px + env(safe-area-inset-top, 0px)) !important;
+  padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+html.zx-mobile-app .content {
+  padding: 10px 12px 18px !important;
+  max-width: 100% !important;
+  overflow-x: hidden;
+}
+
+/* 顶部原生导航栏 */
+.zx-app-header {
+  display: none;
+}
+
+html.zx-mobile-app .zx-app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1040;
+  height: calc(54px + env(safe-area-inset-top, 0px));
+  padding: env(safe-area-inset-top, 0px) 12px 0;
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
+}
+
+.zx-app-header-left,
+.zx-app-header-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 78px;
+}
+
+.zx-app-header-right {
+  justify-content: flex-end;
+}
+
+.zx-app-header-title {
+  flex: 1;
+  text-align: center;
+  font-size: 16px;
+  font-weight: 900;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  letter-spacing: 0.2px;
+}
+
+.zx-app-icon-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(248, 250, 252, 0.9);
+  color: #1e293b;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.12s ease, background 0.12s ease;
+}
+
+.zx-app-icon-btn:active {
+  transform: scale(0.92);
+  background: #e2e8f0;
+}
+
+.zx-app-brand-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px 3px 4px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(79, 70, 229, 0.12), rgba(6, 182, 212, 0.12));
+  color: #312e81;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.zx-app-brand-pill img {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+}
+
+/* 底部原生 5-Tab 导航栏 */
+.zx-app-tabbar {
+  display: none;
+}
+
+html.zx-mobile-app .zx-app-tabbar {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  align-items: center;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1045;
+  height: calc(64px + env(safe-area-inset-bottom, 0px));
+  padding: 4px 6px env(safe-area-inset-bottom, 0px);
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: saturate(180%) blur(22px);
+  -webkit-backdrop-filter: saturate(180%) blur(22px);
+  border-top: 1px solid rgba(148, 163, 184, 0.2);
+  box-shadow: 0 -6px 24px rgba(15, 23, 42, 0.08);
+}
+
+.zx-tab-item {
+  border: 0;
+  background: transparent;
+  color: #64748b;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 4px 2px;
+  text-decoration: none !important;
+  font-size: 10.5px;
+  font-weight: 800;
+  border-radius: 14px;
+  cursor: pointer;
+  transition: transform 0.12s ease, color 0.14s ease, background 0.14s ease;
+}
+
+.zx-tab-item:active {
+  transform: scale(0.92);
+}
+
+.zx-tab-item .zx-tab-ico {
+  font-size: 20px;
+  line-height: 1.1;
+}
+
+.zx-tab-item.active {
+  color: #4f46e5;
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.12), rgba(6, 182, 212, 0.08));
+}
+
+/* 原生底部抽屉（创意馆 8 大应用 / 我的） */
+.zx-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1080;
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  display: none;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.zx-sheet-backdrop.open {
+  display: flex;
+}
+
+.zx-sheet-panel {
+  width: 100%;
+  max-width: 540px;
+  background: linear-gradient(180deg, #ffffff, #f8fafc);
+  border-radius: 26px 26px 0 0;
+  padding: 10px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 -16px 48px rgba(15, 23, 42, 0.25);
+  animation: zxSheetUp 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  max-height: 82dvh;
+  overflow-y: auto;
+}
+
+@keyframes zxSheetUp {
+  from { transform: translateY(36px); opacity: 0.4; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.zx-sheet-grab {
+  width: 40px;
+  height: 4px;
+  border-radius: 999px;
+  background: #cbd5e1;
+  margin: 0 auto 12px;
+}
+
+.zx-sheet-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 16px;
+  font-weight: 900;
+  color: #0f172a;
+  margin-bottom: 14px;
+}
+
+.zx-app-grid-8 {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+
+.zx-app-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 12px 6px;
+  border-radius: 18px;
+  background: #fff;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+  text-decoration: none !important;
+  color: #1e293b !important;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+.zx-app-tile:active {
+  transform: scale(0.95);
+}
+
+.zx-app-tile .zx-tile-ico {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  color: #fff;
+  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.14);
+}
+
+.zx-me-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.zx-me-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 13px 14px;
+  border-radius: 16px;
+  background: #fff;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  color: #0f172a !important;
+  text-decoration: none !important;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.zx-me-row:active {
+  background: #f1f5f9;
+}
+
+/* 动态防泄密水印层（不可点击、不可选中、防误删） */
+#zxAppWatermark {
+  position: fixed;
+  inset: 0;
+  z-index: 99990;
+  pointer-events: none !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
+  background-repeat: repeat;
+  opacity: 1;
+}
+
+/* 顶部同步更新提示胶囊 */
+#zxLiveSyncToast {
+  position: fixed;
+  top: calc(62px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 99995;
+  padding: 9px 18px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #4f46e5, #06b6d4);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 800;
+  box-shadow: 0 12px 30px rgba(79, 70, 229, 0.36);
+  white-space: nowrap;
+  display: none;
+}
+
+/* 暗色主题适配 */
+html[data-theme="dark"].zx-mobile-app .zx-app-header,
+html.dark.zx-mobile-app .zx-app-header,
+html[data-theme="dark"].zx-mobile-app .zx-app-tabbar,
+html.dark.zx-mobile-app .zx-app-tabbar {
+  background: rgba(15, 23, 42, 0.92);
+  border-color: rgba(148, 163, 184, 0.18);
+}
+
+html[data-theme="dark"].zx-mobile-app .zx-app-header-title,
+html.dark.zx-mobile-app .zx-app-header-title,
+html[data-theme="dark"].zx-mobile-app .zx-sheet-title,
+html.dark.zx-mobile-app .zx-sheet-title {
+  color: #f8fafc;
+}
+
+html[data-theme="dark"].zx-mobile-app .zx-app-icon-btn,
+html.dark.zx-mobile-app .zx-app-icon-btn {
+  background: rgba(30, 41, 59, 0.9);
+  color: #e2e8f0;
+  border-color: rgba(148, 163, 184, 0.25);
+}
+
+html[data-theme="dark"].zx-mobile-app .zx-sheet-panel,
+html.dark.zx-mobile-app .zx-sheet-panel {
+  background: linear-gradient(180deg, #1e293b, #0f172a);
+}
+
+html[data-theme="dark"].zx-mobile-app .zx-app-tile,
+html.dark.zx-mobile-app .zx-app-tile,
+html[data-theme="dark"].zx-mobile-app .zx-me-row,
+html.dark.zx-mobile-app .zx-me-row {
+  background: #1e293b;
+  color: #f1f5f9 !important;
+  border-color: rgba(148, 163, 184, 0.2);
+}

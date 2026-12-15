@@ -1,0 +1,24 @@
+{
+  "name": "zhixu-ai-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "description": "知序 AI 官方原生 Android & iOS 移动客户端（Capacitor 原生壳 + 网页端实时同步更新）",
+  "scripts": {
+    "sync": "cap sync",
+    "android:add": "cap add android",
+    "ios:add": "cap add ios",
+    "android:open": "cap open android",
+    "ios:open": "cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/core": "^6.2.0",
+    "@capacitor/app": "^6.0.2",
+    "@capacitor/status-bar": "^6.0.2",
+    "@capacitor/splash-screen": "^6.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.0",
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/ios": "^6.2.0"
+  }
+}
