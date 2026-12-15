@@ -606,6 +606,73 @@ function switchTab(k, devId) {
   if (k === 'control') loadPcControl(devId || 0);
 }
 
+// 全局手机端「智适应」引擎：对 App 内打开的任何应用页面自动检测并修复 sticky 重叠、宽网格溢出、固定定位压屏与表格撑破
+function smartAdaptMobileFrame(fr) {
+  try {
+    var doc = fr.contentDocument || (fr.contentWindow && fr.contentWindow.document);
+    var win = fr.contentWindow;
+    if (!doc || !doc.head || !doc.body || !win) return;
+    if (!doc.getElementById('zxSmartMobileAdaptCss')) {
+      var st = doc.createElement('style');
+      st.id = 'zxSmartMobileAdaptCss';
+      st.textContent = [
+        'html,body{max-width:100vw!important;width:100%!important;overflow-x:hidden!important;box-sizing:border-box!important;-webkit-text-size-adjust:100%}',
+        '*,*::before,*::after{box-sizing:border-box}',
+        '#sidebar,.sidebar,.topbar,.page-tabs-wrap,.sidebar-toggle,#zxMobileTabBar,#zxAppTabbar,#zxAppHeader,#zxCreativeBar,#zxCmdFab,.zx-cmd-fab{display:none!important}',
+        '.main-area{margin-left:0!important;padding-top:0!important;width:100%!important;max-width:100%!important}',
+        '.content,.container,.container-fluid{padding:8px 10px 20px!important;max-width:100%!important;width:100%!important;overflow-x:hidden!important}',
+        'img,video,canvas{max-width:100%!important;height:auto!important}',
+        'table{display:block;max-width:100%!important;overflow-x:auto!important;-webkit-overflow-scrolling:touch}',
+        '.btn-group,.d-flex,.toolbar,.header-actions{flex-wrap:wrap!important;max-width:100%!important}',
+        'input,select,textarea{max-width:100%!important}'
+      ].join('\n');
+      doc.head.appendChild(st);
+    }
+    var runHeal = function () {
+      var vw = win.innerWidth || doc.documentElement.clientWidth || 375;
+      if (vw > 900) return;
+      var nodes = doc.body.querySelectorAll('div,section,aside,header,nav,main,article');
+      for (var i = 0; i < nodes.length; i++) {
+        var el = nodes[i];
+        if (!el || el.classList.contains('modal') || el.classList.contains('modal-dialog') || el.classList.contains('modal-backdrop') || el.closest('.modal')) continue;
+        var cs = win.getComputedStyle(el);
+        // 1. 自动解除所有会压住内容的 sticky 定位
+        if (cs.position === 'sticky') {
+          el.style.setProperty('position', 'static', 'important');
+          el.style.setProperty('top', 'auto', 'important');
+          el.style.setProperty('z-index', 'auto', 'important');
+        }
+        // 2. 自动把超出屏幕宽度的多列桌面 Grid 智适应为竖屏单列/双列
+        if (cs.display === 'grid' && cs.gridTemplateColumns && cs.gridTemplateColumns !== 'none') {
+          var cols = cs.gridTemplateColumns.trim().split(/\s+/);
+          var r0 = el.getBoundingClientRect();
+          if (cols.length >= 2 && (r0.width > vw - 4 || cols.some(function (c) { return parseFloat(c) > vw * 0.62; }))) {
+            el.style.setProperty('grid-template-columns', '1fr', 'important');
+            el.style.setProperty('width', '100%', 'important');
+            el.style.setProperty('max-width', '100%', 'important');
+          }
+        }
+        // 3. 自动收敛任何溢出手机右边缘的容器
+        var rect = el.getBoundingClientRect();
+        if (rect.width > vw + 2 || rect.right > vw + 4) {
+          el.style.setProperty('max-width', '100%', 'important');
+          el.style.setProperty('min-width', '0', 'important');
+          if (cs.overflowX === 'visible') {
+            el.style.setProperty('overflow-x', 'auto', 'important');
+          }
+          if (cs.whiteSpace === 'nowrap') {
+            el.style.setProperty('white-space', 'normal', 'important');
+          }
+        }
+      }
+    };
+    runHeal();
+    setTimeout(runHeal, 350);
+    setTimeout(runHeal, 1000);
+    win.addEventListener('resize', runHeal);
+  } catch (e) {}
+}
+
 function openModule(title, url, tabKey) {
   var fw = document.getElementById('mFrameWrap');
   var fr = document.getElementById('mFrame');
@@ -614,7 +681,10 @@ function openModule(title, url, tabKey) {
   var tt = document.getElementById('mTopTitle');
   if (!fw || !fr) return;
   if (sk) sk.style.display = 'flex';
-  fr.onload = function () { if (sk) sk.style.display = 'none'; };
+  fr.onload = function () {
+    smartAdaptMobileFrame(fr);
+    if (sk) sk.style.display = 'none';
+  };
   fr.src = url;
   fw.classList.add('open');
   if (tl) tl.innerHTML = '<button type="button" class="m-ico-btn" onclick="switchTab(\'home\')" aria-label="返回">‹</button>';
