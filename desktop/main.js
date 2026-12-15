@@ -1984,6 +1984,14 @@ function createLockScreenWindow(triggerReason = '', opts = {}) {
           openInApp('/zhixu/duolingo' + (tokQs ? (tokQs + '&pc_mode=1') : '?pc_mode=1'));
           return;
         }
+        if (which === 'lockquiz') {
+          if (remotePolicy.allow_learning === false) return;
+          const mins = Math.max(10, Math.min(180, Number(remotePolicy.xiaodou_time_limit_min || 30)));
+          activeAppUsage = { member: memberName, app: 'lockquiz', appName: '智能学习中心 & 电子书', startedAt: Date.now(), startedIso: nowIso, limitMin: mins };
+          startTimedUnlock(mins, `${memberName} · 📖 智能学习中心 & 电子书`);
+          openInApp('/lockquiz' + (tokQs ? (tokQs + '&pc_mode=1') : '?pc_mode=1'));
+          return;
+        }
         const CREATIVE_ROUTES = {
           science_lab: { flag: 'allow_science_lab', url: '/zhixu/science-lab', name: '3D 科学实验台' },
           quiet_book: { flag: 'allow_quiet_book', url: '/zhixu/quiet-book', name: '3D 立体安静书馆' },
