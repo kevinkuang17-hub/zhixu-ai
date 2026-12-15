@@ -642,11 +642,12 @@ function smartAdaptMobileFrame(fr) {
           el.style.setProperty('top', 'auto', 'important');
           el.style.setProperty('z-index', 'auto', 'important');
         }
-        // 2. 自动把超出屏幕宽度的多列桌面 Grid 智适应为竖屏单列/双列
-        if (cs.display === 'grid' && cs.gridTemplateColumns && cs.gridTemplateColumns !== 'none') {
+        // 2. 自动把超出屏幕宽度的多列桌面 Grid 智适应为竖屏单列（保留多邻国连连看、图片选词、商品格等游戏双列/多列）
+        var keepGrid = el.matches('.duo-match-grid,.duo-img-grid,.duo-stat-cards,.duo-cards-grid,.qb-book-grid,.bb-chars-row,.bb-hats-grid,.gk-charms-grid,.sc-parts-grid,.dt-menu-grid,.m-stat-row,.m-grid-8,.m-ctrl-grid');
+        if (!keepGrid && cs.display === 'grid' && cs.gridTemplateColumns && cs.gridTemplateColumns !== 'none') {
           var cols = cs.gridTemplateColumns.trim().split(/\s+/);
           var r0 = el.getBoundingClientRect();
-          if (cols.length >= 2 && (r0.width > vw - 4 || cols.some(function (c) { return parseFloat(c) > vw * 0.62; }))) {
+          if (cols.length >= 2 && (r0.width > vw + 2 || cols.some(function (c) { return parseFloat(c) > vw * 0.72; }))) {
             el.style.setProperty('grid-template-columns', '1fr', 'important');
             el.style.setProperty('width', '100%', 'important');
             el.style.setProperty('max-width', '100%', 'important');
@@ -683,6 +684,10 @@ function openModule(title, url, tabKey) {
   if (sk) sk.style.display = 'flex';
   fr.onload = function () {
     smartAdaptMobileFrame(fr);
+    try {
+      var dTitle = (fr.contentDocument && fr.contentDocument.title || '').split('·')[0].trim();
+      if (dTitle && tt) tt.textContent = dTitle;
+    } catch (e) {}
     if (sk) sk.style.display = 'none';
   };
   fr.src = url;
@@ -836,15 +841,25 @@ function checkMobileSync(manual) {
       }
       if (prev !== d.release_key) {
         try { localStorage.setItem('zx_mobile_release_key', d.release_key); } catch (e) {}
-        showBanner('✨ 网页端已升级 V' + d.version + '，正在同步…');
-        setTimeout(function () { location.reload(); }, 650);
+        showBanner('✨ 检测到新版本 V' + d.version + '，正在为您自动更新升级…');
+        var tasks = [];
+        if ('caches' in window && caches.keys) {
+          tasks.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }).catch(function () {}));
+        }
+        if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistrations) {
+          tasks.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.update().catch(function () {}); })); }).catch(function () {}));
+        }
+        Promise.all(tasks).finally(function () {
+          setTimeout(function () { location.replace('/mobile-app?_u=' + Date.now()); }, 650);
+        });
       } else if (manual) {
         showBanner('✅ 已是最新版本 V' + d.version, 2200);
       }
     }).catch(function () {});
 }
 if ('serviceWorker' in navigator) { navigator.serviceWorker.register('/static/sw.js').catch(function () {}); }
-setTimeout(function () { checkMobileSync(false); }, 1500);
+setTimeout(function () { checkMobileSync(false); }, 1200);
+setInterval(function () { if (!document.hidden) checkMobileSync(false); }, 60000);
 document.addEventListener('visibilitychange', function () { if (!document.hidden) checkMobileSync(false); });
 </script>
 </body>

@@ -8020,7 +8020,7 @@ def mobile_app_shell():
                 devices.append({'id': d.id, 'name': d.name or f'学习电脑 #{d.id}', 'online': online})
         except Exception:
             devices = []
-    return render_template(
+    resp = make_response(render_template(
         'zhixu/mobile_app.html',
         brand=get_brand() or '知序 AI',
         version=str(A.VERSION),
@@ -8029,7 +8029,9 @@ def mobile_app_shell():
         is_admin=bool(logged_in and current_user.role == 'admin'),
         kids=kids,
         devices=devices,
-    )
+    ))
+    resp.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
+    return resp
 
 
 @app.route('/downloads/mobile/<platform>')
