@@ -940,6 +940,34 @@ async function dbSend(overrideText){
   }
 }
 
+let dbSilenceTimer = null;
+let dbIdleTimer = null;
+let dbFinalBuf = '';
+let dbInterimBuf = '';
+let dbManualStopping = false;
+
+function dbClearListenTimers(){
+  if(dbSilenceTimer){ clearTimeout(dbSilenceTimer); dbSilenceTimer = null; }
+  if(dbIdleTimer){ clearTimeout(dbIdleTimer); dbIdleTimer = null; }
+}
+
+function dbStopAllAudio(){
+  dbVoiceDoneCb = null;
+  try{ if(dbAudioEl){ dbAudioEl.onended = null; dbAudioEl.onerror = null; dbAudioEl.pause(); dbAudioEl.currentTime = 0; } }catch(_){}
+  try{ if('speechSynthesis' in window) window.speechSynthesis.cancel(); }catch(_){}
+}
+
+function dbCommitVoiceText(){
+  const text = (dbFinalBuf + ' ' + dbInterimBuf).trim();
+  dbStopListen(false);
+  if(text){
+    dbSend(text);
+  }else{
+    dbSetStageState('explain', '😊 真人数字人在线', false);
+    document.getElementById('dbCaption').textContent = '刚才没听清哦，点麦克风可以重新开口说话～';
+  }
+}
+
 function dbStartListen(){
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if(!SR){
@@ -948,31 +976,115 @@ function dbStartListen(){
     document.getElementById('dbCallBanner').classList.remove('show');
     return;
   }
-  if(dbRec){ try{ dbRec.abort(); }catch(e){} }
-  dbRec = new SR();
-  dbRec.lang = 'zh-CN';
-  dbRec.interimResults = false;
+  // 智能打断：点麦克风立刻让小豆闭嘴并停止上一轮播报
+  dbStopAllAudio();
+  dbAbortStream();
+  dbClearListenTimers();
+  if(dbRec){
+    try{ dbRec.onresult = dbRec.onerror = dbRec.onend = null; dbRec.abort(); }catch(e){}
+    dbRec = null;
+  }
+  dbFinalBuf = '';
+  dbInterimBuf = '';
+  dbManualStopping = false;
+
+  const rec = new SR();
+  dbRec = rec;
+  rec.lang = 'zh-CN';
+  rec.continuous = true;
+  rec.interimResults = true;
+  rec.maxAlternatives = 1;
   dbListening = true;
   document.getElementById('dbMicBtn').classList.add('listening');
-  dbSetStageState('listening', '👂 正在认真听你说…', false);
-  document.getElementById('dbCaption').textContent = '我在认真听哦，请直接开口说话～';
-  dbRec.onresult = (e) => {
-    const transcript = (e.results && e.results[0] && e.results[0][0] && e.results[0][0].transcript) || '';
-    dbStopListen();
-    if(transcript.trim()) dbSend(transcript.trim());
-    else if(dbCallMode) dbStartListen();
+  dbSetStageState('listening', '👂 正在认真听你说…（说完自动发送，再点停止）', false);
+  document.getElementById('dbCaption').textContent = '我在听哦，请直接开口说话～';
+
+  // 9 秒完全没说话自动收麦，绝不一直卡在「认真听」
+  dbIdleTimer = setTimeout(() => {
+    if(!dbListening || dbRec !== rec) return;
+    if((dbFinalBuf + dbInterimBuf).trim()){
+      dbCommitVoiceText();
+    }else{
+      dbStopListen(true, '🎤 刚才没有听到声音，已自动停止收音，点麦克风随时继续～');
+    }
+  }, 9000);
+
+  rec.onresult = (e) => {
+    if(!dbListening || dbManualStopping || dbRec !== rec) return;
+    if(dbIdleTimer){ clearTimeout(dbIdleTimer); dbIdleTimer = null; }
+    let fin = '', intr = '';
+    for(let i = 0; i < e.results.length; i++){
+      const r = e.results[i];
+      if(!r || !r[0]) continue;
+      if(r.isFinal) fin += r[0].transcript;
+      else intr += r[0].transcript;
+    }
+    dbFinalBuf = fin.trim();
+    dbInterimBuf = intr.trim();
+    const live = (dbFinalBuf + ' ' + dbInterimBuf).trim();
+    if(live){
+      document.getElementById('dbCaption').textContent = '🎙️ 听到：' + live;
+      // 智能停顿检测：说完停顿 1.5 秒自动提交发给小豆
+      if(dbSilenceTimer) clearTimeout(dbSilenceTimer);
+      dbSilenceTimer = setTimeout(() => {
+        if(dbListening && !dbManualStopping && dbRec === rec) dbCommitVoiceText();
+      }, 1500);
+    }
   };
-  dbRec.onerror = () => { dbStopListen(); };
-  dbRec.onend = () => { dbStopListen(); };
-  try{ dbRec.start(); }catch(e){ dbStopListen(); }
+  rec.onerror = (ev) => {
+    if(dbManualStopping || dbRec !== rec) return;
+    const code = (ev && ev.error) || '';
+    if(code === 'not-allowed' || code === 'service-not-allowed'){
+      dbCallMode = false;
+      document.getElementById('dbCallBtn').classList.remove('on');
+      document.getElementById('dbCallBtn').textContent = '📞 实时语音通话';
+      document.getElementById('dbCallBanner').classList.remove('show');
+      dbStopListen(true, '⚠️ 未开启麦克风权限，请在浏览器/系统设置中允许麦克风访问后再试。');
+    }else if(code === 'no-speech'){
+      dbStopListen(true, '🎤 没检测到说话声音，已自动停止收音。');
+    }else{
+      dbStopListen(true, '语音识别已停止（' + (code || '请重试') + '），也可以直接打字提问哦～');
+    }
+  };
+  rec.onend = () => {
+    if(dbRec !== rec) return;
+    if(!dbManualStopping && dbListening && (dbFinalBuf + dbInterimBuf).trim()){
+      dbCommitVoiceText();
+    }else if(dbListening){
+      dbStopListen(true);
+    }
+  };
+  try{ rec.start(); }catch(e){ dbStopListen(true, '麦克风启动失败，请刷新页面或改用打字提问～'); }
 }
 
-function dbStopListen(){
+function dbStopListen(resetUi, customTip){
+  dbManualStopping = true;
   dbListening = false;
+  dbClearListenTimers();
   document.getElementById('dbMicBtn').classList.remove('listening');
-  if(dbRec){ try{ dbRec.stop(); }catch(e){} }
+  if(dbRec){
+    const old = dbRec;
+    dbRec = null;
+    try{ old.onresult = old.onerror = old.onend = null; old.abort(); }catch(e){}
+  }
+  if(resetUi !== false){
+    dbSetStageState('explain', '😊 知序小豆待命中', false);
+    document.getElementById('dbCaption').textContent = customTip || '已停止收音，点麦克风或打字随时继续～';
+  }
 }
-function dbToggleMic(){ if(dbListening) dbStopListen(); else dbStartListen(); }
+
+function dbToggleMic(){
+  if(dbListening){
+    // 如果已经说了一段话再点停止，直接把说过的话发出去；没说话就彻底停止收音
+    if((dbFinalBuf + dbInterimBuf).trim()){
+      dbCommitVoiceText();
+    }else{
+      dbStopListen(true, '已停止收音，点麦克风随时继续说话～');
+    }
+  }else{
+    dbStartListen();
+  }
+}
 
 function dbToggleCall(){
   dbCallMode = !dbCallMode;
@@ -984,9 +1096,10 @@ function dbToggleCall(){
   if(dbCallMode){
     dbSpeak(dbCurrentAvatar.hello, () => { if(dbCallMode) dbStartListen(); });
   }else{
-    dbStopListen();
+    dbStopAllAudio();
+    dbAbortStream();
+    dbStopListen(true, '已挂断实时语音通话，随时可以再次发起或打字聊天～');
     dbStopRealVideo();
-    try{ window.speechSynthesis.cancel(); }catch(e){}
     dbSetStageState('explain', '😊 真人数字人在线', false);
   }
 }
