@@ -194,7 +194,7 @@
             <input id="scPartSearch" type="text" class="form-control form-control-sm rounded-pill ms-auto" style="max-width:150px;font-size:11.5px;padding:2px 10px" placeholder="🔍 搜零件(如:555/灯泡)" oninput="scFilterPartsSearch(this.value)">
           </div>
           <div id="scPartCatTabs" class="d-flex gap-1 flex-wrap mt-2"></div>
-          <div id="scPartsTray" class="d-flex flex-wrap gap-1 mt-2" style="max-height:230px;overflow-y:auto;padding-right:2px"></div>
+          <div id="scPartsTray" class="sc-parts-grid-3d mt-2" style="max-height:290px;overflow-y:auto;padding:2px"></div>
         </div>
         <div class="p-3 rounded-4 border" style="background:#f8fafc">
           <strong style="font-size:13.5px;color:#1e293b">🎛️ 物理实验参数实时调节（欧姆定律 / 光控 / 逻辑门）</strong>
@@ -216,66 +216,54 @@
   @keyframes scRgb{0%{box-shadow:0 0 18px #f43f5e,inset 0 0 10px #f43f5e}33%{box-shadow:0 0 18px #22c55e,inset 0 0 10px #22c55e}66%{box-shadow:0 0 18px #3b82f6,inset 0 0 10px #3b82f6}100%{box-shadow:0 0 18px #f43f5e,inset 0 0 10px #f43f5e}}
   @keyframes scPulseWave{0%,100%{transform:scale(1);opacity:.9}50%{transform:scale(1.16);opacity:1}}
 
-  /* 3D 透明按扣底板舞台 */
-  .sc-stage-3d{perspective:1050px;padding:6px 4px 14px;overflow:visible}
-  .sc-board-wrap-3d{position:relative;border-radius:18px;background:linear-gradient(160deg,#1e293b 0%,#0f172a 55%,#0b1120 100%);border:2px solid #475569;box-shadow:0 10px 0 #020617,0 20px 36px rgba(0,0,0,.55),inset 0 1px 1px rgba(255,255,255,.16);transition:transform .35s cubic-bezier(.2,.8,.2,1)}
-  .sc-stage-3d.is-3d .sc-board-wrap-3d{transform:rotateX(13deg) scale(.985);transform-origin:50% 42%}
-  .sc-stage-3d:not(.is-3d) .sc-board-wrap-3d{transform:none;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+  /* 3D 透明亚克力按扣底板舞台（1:1 还原实体百拼透视质感） */
+  .sc-stage-3d{perspective:1250px;padding:14px 10px 26px;overflow:visible;background:radial-gradient(circle at 50% 45%,#172033 0%,#0b1120 100%);border-radius:16px}
+  .sc-board-wrap-3d{position:relative;border-radius:18px;background:linear-gradient(155deg,rgba(148,163,184,.26) 0%,rgba(71,85,105,.38) 48%,rgba(30,41,59,.62) 100%);border:1.5px solid rgba(226,232,240,.38);box-shadow:0 12px 0 rgba(51,65,85,.72),0 26px 48px rgba(0,0,0,.68),inset 0 1.5px 2px rgba(255,255,255,.32);transition:transform .38s cubic-bezier(.2,.8,.2,1)}
+  .sc-stage-3d.is-3d .sc-board-wrap-3d{transform:rotateX(22deg) rotateZ(-4deg) scale(.94);transform-origin:50% 45%}
+  .sc-stage-3d:not(.is-3d) .sc-board-wrap-3d{transform:none;box-shadow:0 6px 18px rgba(0,0,0,.45)}
 
-  /* 3D 底板空位：透明塑料凹槽 + 中央凸起金属按扣柱 */
-  .sc-cell{aspect-ratio:1/1;border-radius:13px;border:1.5px solid rgba(148,163,184,.22);background:radial-gradient(circle at 50% 42%,rgba(51,65,85,.55),rgba(15,23,42,.82));box-shadow:inset 0 3px 6px rgba(0,0,0,.55),0 1px 0 rgba(255,255,255,.08);display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;position:relative;transition:transform .16s,box-shadow .16s,border-color .16s;color:#e2e8f0;font-size:10px;font-weight:800;user-select:none}
-  .sc-cell:hover{border-color:#38bdf8;background:rgba(56,189,248,.16)}
-  .sc-peg-stud{width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#cbd5e1 0%,#64748b 55%,#1e293b 100%);box-shadow:0 3px 0 #0f172a,0 4px 7px rgba(0,0,0,.5),inset 0 1px 2px rgba(255,255,255,.65);border:1.5px solid rgba(226,232,240,.35);display:flex;align-items:center;justify-content:center}
-  .sc-peg-stud::after{content:"";width:8px;height:8px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#f8fafc,#94a3b8);box-shadow:inset 0 1px 2px rgba(0,0,0,.4)}
-  .sc-peg-hint{font-size:8.5px;color:#64748b;margin-top:4px;letter-spacing:.5px}
+  /* 3D 透明底板按扣孔位（无方框、无冗余文字，纯金属银色按扣柱） */
+  .sc-cell{aspect-ratio:1/1;border-radius:12px;border:1px solid transparent;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;position:relative;transition:transform .16s,filter .16s;color:#e2e8f0;font-size:10px;font-weight:800;user-select:none}
+  .sc-cell:hover{background:rgba(56,189,248,.12);border-color:rgba(125,211,252,.35)}
+  .sc-peg-stud{width:18px;height:18px;border-radius:50%;background:radial-gradient(circle at 35% 28%,#ffffff 0%,#cbd5e1 42%,#64748b 78%,#1e293b 100%);box-shadow:0 4px 0 #1e293b,0 6px 8px rgba(0,0,0,.55),inset 0 1px 2px rgba(255,255,255,.85);border:1px solid rgba(226,232,240,.5);display:flex;align-items:center;justify-content:center}
+  .sc-peg-stud::after{content:"";width:7px;height:7px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#f8fafc,#94a3b8);box-shadow:inset 0 1px 1.5px rgba(0,0,0,.45)}
 
-  /* 3D 实体塑料电子百拼积木块（按真实百拼色彩编码 + 立体厚度底边 + 顶部高光 + 四角金属子母扣） */
-  .sc-cell.has{border-style:solid;border-width:1.5px;transform:translateY(-4px);box-shadow:0 6px 0 var(--brick-wall,#0f172a),0 11px 18px rgba(0,0,0,.48),inset 0 1.5px 1px rgba(255,255,255,.38),inset 0 -2px 4px rgba(0,0,0,.22)}
-  .sc-cell.has:hover{transform:translateY(-6px) scale(1.02);z-index:4}
+  /* 3D 实体零件直接浮贴在透明亚克力底板上（无死板黑底方块！） */
+  .sc-cell.has{border-color:transparent!important;background:transparent!important;box-shadow:none!important;transform:translateY(-3px);z-index:3}
+  .sc-cell.has:hover{transform:translateY(-6px) scale(1.05);z-index:9}
   .sc-cell.has:active{transform:translateY(-1px)}
+  .zx-3d-svg{width:94%;height:82%;display:block;filter:drop-shadow(0 6px 6px rgba(0,0,0,.52));pointer-events:none}
 
-  /* 分类塑料砖配色：电池深灰绿 / 导线经典宝蓝 / 开关森林绿 / 灯光暖金 / 动力活力橙 / 声学魅紫 / 电阻青蓝 / 芯片深靛 */
-  .sc-cell.brick-bat{--brick-wall:#064e3b;border-color:#34d399;background:linear-gradient(155deg,#10b981 0%,#059669 55%,#047857 100%)}
-  .sc-cell.brick-wire{--brick-wall:#1e3a8a;border-color:#60a5fa;background:linear-gradient(155deg,#1e293b 0%,#0f172a 100%)}
-  .sc-cell.brick-sw{--brick-wall:#14532d;border-color:#4ade80;background:linear-gradient(155deg,#22c55e 0%,#16a34a 55%,#15803d 100%)}
-  .sc-cell.brick-sw.sw-off{--brick-wall:#334155;border-color:#94a3b8;background:linear-gradient(155deg,#475569 0%,#334155 100%)}
-  .sc-cell.brick-led,.sc-cell.brick-rgb{--brick-wall:#92400e;border-color:#fbbf24;background:linear-gradient(155deg,#f59e0b 0%,#d97706 60%,#b45309 100%)}
-  .sc-cell.brick-fan{--brick-wall:#9a3412;border-color:#fb923c;background:linear-gradient(155deg,#f97316 0%,#ea580c 60%,#c2410c 100%)}
-  .sc-cell.brick-buzz,.sc-cell.brick-music{--brick-wall:#4c1d95;border-color:#c084fc;background:linear-gradient(155deg,#8b5cf6 0%,#7c3aed 60%,#6d28d9 100%)}
-  .sc-cell.brick-res,.sc-cell.brick-ldr,.sc-cell.brick-cap{--brick-wall:#155e75;border-color:#38bdf8;background:linear-gradient(155deg,#06b6d4 0%,#0891b2 60%,#0e7490 100%)}
-  .sc-cell.brick-diode,.sc-cell.brick-and{--brick-wall:#312e81;border-color:#818cf8;background:linear-gradient(155deg,#6366f1 0%,#4f46e5 60%,#4338ca 100%)}
+  /* 3D 自动互联宝蓝按扣导线（直接贴合底板，无缝延伸至相邻零件） */
+  .sc-wire-arm{position:absolute;background:linear-gradient(180deg,#60a5fa 0%,#2563eb 48%,#1d4ed8 100%);box-shadow:0 4px 0 #1e3a8a,0 6px 10px rgba(0,0,0,.45),inset 0 1.5px 1px rgba(255,255,255,.58);z-index:1;pointer-events:none}
+  .sc-wire-arm.arm-t{top:-6px;left:50%;width:15px;height:58%;transform:translateX(-50%);border-radius:5px 5px 0 0}
+  .sc-wire-arm.arm-b{bottom:-6px;left:50%;width:15px;height:58%;transform:translateX(-50%);border-radius:0 0 5px 5px}
+  .sc-wire-arm.arm-l{left:-6px;top:50%;height:15px;width:58%;transform:translateY(-50%);border-radius:5px 0 0 5px}
+  .sc-wire-arm.arm-r{right:-6px;top:50%;height:15px;width:58%;transform:translateY(-50%);border-radius:0 5px 5px 0}
+  .sc-snap-rivet{position:relative;z-index:2;width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 32% 28%,#ffffff 0%,#e2e8f0 42%,#64748b 82%,#334155 100%);box-shadow:0 3px 0 #1e3a8a,0 5px 8px rgba(0,0,0,.5),inset 0 1px 2px #fff;border:1.5px solid #93c5fd;display:flex;align-items:center;justify-content:center}
+  .sc-snap-rivet::after{content:"";width:9px;height:9px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff,#94a3b8);box-shadow:inset 0 1px 1.5px rgba(0,0,0,.4)}
 
-  /* 3D 自动互联蓝导线（模拟真实电子百拼蓝色按扣条 + 中央不锈钢按扣） */
-  .sc-wire-arm{position:absolute;background:linear-gradient(180deg,#60a5fa 0%,#2563eb 45%,#1d4ed8 100%);box-shadow:0 3px 0 #1e3a8a,inset 0 1px 1px rgba(255,255,255,.55);z-index:1;pointer-events:none}
-  .sc-wire-arm.arm-t{top:-4px;left:50%;width:16px;height:54%;transform:translateX(-50%);border-radius:4px 4px 0 0}
-  .sc-wire-arm.arm-b{bottom:-4px;left:50%;width:16px;height:54%;transform:translateX(-50%);border-radius:0 0 4px 4px}
-  .sc-wire-arm.arm-l{left:-4px;top:50%;height:16px;width:54%;transform:translateY(-50%);border-radius:4px 0 0 4px}
-  .sc-wire-arm.arm-r{right:-4px;top:50%;height:16px;width:54%;transform:translateY(-50%);border-radius:0 4px 4px 0}
-  .sc-snap-rivet{position:relative;z-index:2;width:24px;height:24px;border-radius:50%;background:radial-gradient(circle at 32% 28%,#ffffff 0%,#cbd5e1 45%,#64748b 85%,#334155 100%);box-shadow:0 3px 0 #1e3a8a,0 4px 8px rgba(0,0,0,.45),inset 0 1px 2px #fff;border:1.5px solid #93c5fd;display:flex;align-items:center;justify-content:center;font-size:11px;color:#1e293b}
+  /* 通电发光与短路报警特效 */
+  .sc-cell.live .zx-3d-svg{filter:drop-shadow(0 0 12px rgba(250,204,21,.75)) drop-shadow(0 6px 6px rgba(0,0,0,.48))}
+  .sc-cell.live.brick-rgb .zx-3d-svg{animation:scRgb 1.1s linear infinite}
+  .sc-cell.live .sc-fan-spin{animation:scSpin .45s linear infinite}
+  .sc-cell.short .zx-3d-svg{filter:drop-shadow(0 0 16px rgba(239,68,68,.95)) drop-shadow(0 6px 6px rgba(0,0,0,.5))}
+  .sc-cell.drag-over{background:rgba(56,189,248,.28)!important;border-color:#38bdf8!important;transform:scale(1.06)!important}
 
-  /* 3D 拨动开关滑块 */
-  .sc-sw-track{width:42px;height:20px;border-radius:999px;background:rgba(15,23,42,.55);border:1.5px solid rgba(255,255,255,.35);box-shadow:inset 0 2px 5px rgba(0,0,0,.6);position:relative;display:flex;align-items:center;padding:2px;margin-bottom:2px}
-  .sc-sw-knob{width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#cbd5e1);box-shadow:0 2px 4px rgba(0,0,0,.5);transition:transform .18s cubic-bezier(.3,1.2,.4,1)}
-  .sc-sw-track.on .sc-sw-knob{transform:translateX(20px);background:radial-gradient(circle at 35% 30%,#fef08a,#facc15)}
+  /* 右侧 4 列 3D 实体零件卡片网格（1:1 还原图例风格） */
+  .sc-parts-grid-3d{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+  @media(max-width:520px){.sc-parts-grid-3d{grid-template-columns:repeat(3,minmax(0,1fr))}}
+  .sc-part-card-3d{border:1.5px solid #e2e8f0;background:#fff;border-radius:13px;padding:6px 4px 5px;cursor:grab;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:2px;transition:transform .14s,box-shadow .14s,border-color .14s;min-height:82px;text-align:center}
+  .sc-part-card-3d:hover{transform:translateY(-2px);border-color:#3b82f6;box-shadow:0 6px 14px rgba(37,99,235,.14)}
+  .sc-part-card-3d.active{border-color:#f59e0b;background:#fffbeb;box-shadow:0 0 0 2px rgba(245,158,11,.25)}
+  .sc-part-card-3d.is-del.active{border-color:#ef4444;background:#fef2f2}
+  .sc-part-card-3d .sc-card-svg{width:54px;height:40px;display:flex;align-items:center;justify-content:center}
+  .sc-part-card-3d .sc-card-svg .zx-3d-svg{width:100%;height:100%;filter:drop-shadow(0 2px 3px rgba(15,23,42,.22))}
+  .sc-part-card-3d .sc-card-code{font-size:10.5px;font-weight:900;color:#0f172a;line-height:1.1}
+  .sc-part-card-3d .sc-card-name{font-size:9.5px;font-weight:700;color:#64748b;line-height:1.15;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
-  /* 3D 灯泡玻璃罩 / 电机轮毂 / 喇叭音圈 */
-  .sc-bulb-dome{width:32px;height:32px;border-radius:50%;background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.92) 0%,rgba(254,240,138,.55) 42%,rgba(245,158,11,.35) 100%);border:1.5px solid rgba(255,255,255,.65);box-shadow:0 3px 6px rgba(0,0,0,.35),inset 0 -3px 6px rgba(180,83,9,.35);display:flex;align-items:center;justify-content:center;font-size:18px;margin-bottom:1px;transition:all .2s}
-  .sc-cell.live .sc-bulb-dome{background:radial-gradient(circle at 35% 30%,#ffffff 0%,#fef08a 48%,#facc15 100%);box-shadow:0 0 18px #fde047,0 0 32px rgba(250,204,21,.7),inset 0 0 8px #fff}
-  .sc-cell.live .sc-rgb-ico{animation:scRgb 1.1s linear infinite}
-  .sc-cell.live .sc-fan-spin{display:inline-block;animation:scSpin .45s linear infinite}
-  .sc-cell.live .sc-snd-pulse{display:inline-block;animation:scPulseWave .55s ease-in-out infinite}
-
-  /* 3D 底部标签胶囊 + 丝印编号 */
-  .sc-brick-lbl{position:relative;z-index:3;margin-top:2px;padding:1px 5px;border-radius:6px;background:rgba(15,23,42,.72);color:#f8fafc;font-size:9.5px;font-weight:800;max-width:94%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.25}
-  .sc-brick-code{position:absolute;top:3px;right:4px;z-index:3;font-size:8px;font-weight:900;color:rgba(255,255,255,.82);background:rgba(15,23,42,.38);padding:0 4px;border-radius:4px;line-height:1.35}
-
-  .sc-cell.live{border-color:#fde047!important;box-shadow:0 6px 0 var(--brick-wall,#0f172a),0 0 16px rgba(250,204,21,.55),inset 0 1px 2px rgba(255,255,255,.5)}
-  .sc-cell.short{border-color:#ef4444!important;box-shadow:0 6px 0 #7f1d1d,0 0 20px rgba(239,68,68,.85)!important}
-  .sc-cell .sc-ico{font-size:24px;line-height:1;filter:drop-shadow(0 2px 3px rgba(0,0,0,.38));position:relative;z-index:2}
-  .sc-cell.drag-over{border-color:#38bdf8!important;background:rgba(56,189,248,.3)!important;transform:translateY(-6px) scale(1.05)!important}
-
-  /* 精致正圆玻璃态拆件 × 按钮（彻底修复被全局 button min-height 拉伸成红椭圆的问题！悬停显示，清爽不遮挡） */
-  .sc-del-btn{position:absolute;top:-5px;left:-5px;width:18px!important;height:18px!important;min-width:18px!important;min-height:18px!important;max-width:18px!important;max-height:18px!important;border-radius:50%!important;border:1.5px solid rgba(255,255,255,.85)!important;background:linear-gradient(135deg,#f43f5e,#e11d48)!important;color:#fff!important;font-size:11px!important;line-height:1!important;font-weight:900;display:inline-flex!important;align-items:center;justify-content:center;cursor:pointer;padding:0!important;margin:0!important;box-sizing:border-box!important;z-index:12;box-shadow:0 2px 6px rgba(225,29,72,.55);opacity:0;transform:scale(.72);transition:opacity .16s ease,transform .16s cubic-bezier(.3,1.3,.4,1)}
+  /* 精致正圆玻璃态拆件 × 按钮（悬停显示，清爽不遮挡） */
+  .sc-del-btn{position:absolute;top:-4px;left:-4px;width:18px!important;height:18px!important;min-width:18px!important;min-height:18px!important;max-width:18px!important;max-height:18px!important;border-radius:50%!important;border:1.5px solid rgba(255,255,255,.9)!important;background:linear-gradient(135deg,#f43f5e,#e11d48)!important;color:#fff!important;font-size:11px!important;line-height:1!important;font-weight:900;display:inline-flex!important;align-items:center;justify-content:center;cursor:pointer;padding:0!important;margin:0!important;box-sizing:border-box!important;z-index:14;box-shadow:0 2px 6px rgba(225,29,72,.55);opacity:0;transform:scale(.72);transition:opacity .16s ease,transform .16s cubic-bezier(.3,1.3,.4,1)}
   .sc-cell.has:hover .sc-del-btn,.sc-cell.has:focus-within .sc-del-btn{opacity:1;transform:scale(1)}
   .sc-del-btn:hover{transform:scale(1.18)!important;background:linear-gradient(135deg,#ef4444,#b91c1c)!important}
   @media(hover:none){.sc-cell.has .sc-del-btn{opacity:.88;transform:scale(.92)}}
@@ -1185,5 +1173,6 @@ slUpdatePassport();
 slSwitch('volcano');
 </script>
 <script src="{{ url_for('static', filename='zhixu_snap_parts_150.js') }}?v={{ BUILD_STAMP }}"></script>
+<script src="{{ url_for('static', filename='zhixu_snap_3d_svg.js') }}?v={{ BUILD_STAMP }}"></script>
 <script src="{{ url_for('static', filename='zhixu_science_pro.js') }}?v={{ BUILD_STAMP }}"></script>
 {% endblock %}

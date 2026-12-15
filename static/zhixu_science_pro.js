@@ -327,6 +327,8 @@
         const el = document.getElementById(`scC_${r}_${c}`);
         if (!el) continue;
         el.style.boxShadow = '';
+        const svg = el.querySelector('.zx-3d-svg');
+        if (svg) svg.style.filter = '';
         const sp = el.querySelector('.sc-dyn-tag');
         if (sp) sp.remove();
         const fanIco = el.querySelector('.sc-fan-spin');
@@ -383,12 +385,13 @@
           const el = document.getElementById(`scC_${r}_${c}`);
           if (!cell || !el) continue;
           if (cell.type === 'led') {
-            const glow = Math.round(8 + brightPct * 0.28);
-            const alpha = (0.28 + brightPct * 0.007).toFixed(2);
-            el.style.boxShadow = `0 6px 0 var(--brick-wall,#92400e), 0 0 ${glow}px rgba(250,204,21,${alpha}), inset 0 0 ${Math.round(glow * 0.6)}px rgba(254,240,138,${alpha})`;
+            const glow = Math.round(10 + brightPct * 0.28);
+            const alpha = (0.45 + brightPct * 0.005).toFixed(2);
+            const svg = el.querySelector('.zx-3d-svg');
+            if (svg) svg.style.filter = `drop-shadow(0 0 ${glow}px rgba(250,204,21,${alpha})) drop-shadow(0 0 ${Math.round(glow * 0.45)}px #fef08a) drop-shadow(0 6px 6px rgba(0,0,0,.45))`;
             const tag = document.createElement('span');
             tag.className = 'sc-dyn-tag';
-            tag.style.cssText = 'position:absolute;top:-7px;left:50%;transform:translateX(-50%);font-size:9px;color:#713f12;background:#fef08a;padding:0 5px;border-radius:999px;font-weight:900;box-shadow:0 2px 6px rgba(250,204,21,.6);z-index:9;white-space:nowrap';
+            tag.style.cssText = 'position:absolute;top:-8px;left:50%;transform:translateX(-50%);font-size:9.5px;color:#713f12;background:linear-gradient(135deg,#fef08a,#facc15);padding:1px 7px;border-radius:999px;font-weight:900;box-shadow:0 3px 10px rgba(250,204,21,.65);z-index:11;white-space:nowrap';
             tag.textContent = brightPct + '%亮';
             el.appendChild(tag);
           } else if (cell.type === 'fan') {
@@ -397,14 +400,15 @@
             if (fanIco) fanIco.style.animationDuration = dur + 's';
             const tag = document.createElement('span');
             tag.className = 'sc-dyn-tag';
-            tag.style.cssText = 'position:absolute;top:-7px;left:50%;transform:translateX(-50%);font-size:9px;color:#0c4a6e;background:#bae6fd;padding:0 5px;border-radius:999px;font-weight:900;box-shadow:0 2px 6px rgba(56,189,248,.55);z-index:9;white-space:nowrap';
+            tag.style.cssText = 'position:absolute;top:-8px;left:50%;transform:translateX(-50%);font-size:9.5px;color:#0c4a6e;background:#bae6fd;padding:1px 7px;border-radius:999px;font-weight:900;box-shadow:0 3px 8px rgba(56,189,248,.55);z-index:11;white-space:nowrap';
             tag.textContent = Math.round(600 + scFlowI * 3200) + 'rpm';
             el.appendChild(tag);
           } else if (cell.type === 'buzz') {
-            el.style.boxShadow = '0 6px 0 var(--brick-wall,#4c1d95), 0 0 18px rgba(192,132,252,.75), inset 0 0 10px rgba(192,132,252,.35)';
+            const svg = el.querySelector('.zx-3d-svg');
+            if (svg) svg.style.filter = 'drop-shadow(0 0 16px rgba(192,132,252,.85)) drop-shadow(0 6px 6px rgba(0,0,0,.45))';
             const tag = document.createElement('span');
             tag.className = 'sc-dyn-tag';
-            tag.style.cssText = 'position:absolute;top:-7px;left:50%;transform:translateX(-50%);font-size:9px;color:#3b0764;background:#e9d5ff;padding:0 5px;border-radius:999px;font-weight:900;box-shadow:0 2px 6px rgba(168,85,247,.55);z-index:9;white-space:nowrap';
+            tag.style.cssText = 'position:absolute;top:-8px;left:50%;transform:translateX(-50%);font-size:9.5px;color:#3b0764;background:#e9d5ff;padding:1px 7px;border-radius:999px;font-weight:900;box-shadow:0 3px 8px rgba(168,85,247,.55);z-index:11;white-space:nowrap';
             tag.textContent = '🎵发声中';
             el.appendChild(tag);
           }
@@ -829,17 +833,21 @@
     const erasePart = SC_PART_BY_ID['erase'];
     if (erasePart && !scPartQuery) list = list.concat([erasePart]);
     if (!list.length) {
-      tray.innerHTML = `<div class="text-muted small py-2 px-1">未找到匹配「${scPartQuery}」的零件，可切换到「🌟 1-9年级全套(150件)」或清空搜索词。</div>`;
+      tray.innerHTML = `<div class="text-muted small py-2 px-1" style="grid-column:1/-1">未找到匹配「${scPartQuery}」的零件，可切换到「🌟 1-9年级全套(150件)」或清空搜索词。</div>`;
       return;
     }
+    const has3d = !!(window.ZXSnap3D && window.ZXSnap3D.renderPartSvg);
     tray.innerHTML = list.map(p => {
       const active = (typeof scTool !== 'undefined' && p.id === scTool);
       const isDel = p.id === 'erase';
       const isMid = p.g === 'mid';
-      return `<button type="button" id="scPart_${p.id}" draggable="true" ondragstart="scDragStartPart('${p.id}',event)" onclick="scPickTool('${p.id}')" title="${p.code} ${p.name}（${p.cat}${isMid ? '·初中进阶' : '·小学标准'}）：${p.desc} — 可点击选中或直接拖到底板" style="border:1.5px solid ${active ? (isDel ? '#ef4444' : '#f59e0b') : (isMid ? '#bfdbfe' : '#e2e8f0')};background:${active ? (isDel ? '#fef2f2' : '#fffbeb') : (isMid ? '#f8fbff' : '#fff')};border-radius:10px;padding:4px 7px;font-size:11px;font-weight:800;cursor:grab;display:inline-flex;align-items:center;gap:4px">
-        <span style="font-size:14px">${p.ico}</span>
-        <span>${p.name}</span>
-        <span style="font-size:9px;padding:1px 4px;border-radius:5px;background:${isMid ? '#dbeafe' : '#f1f5f9'};color:${isMid ? '#1d4ed8' : '#64748b'}">${p.code}</span>
+      const svgThumb = (!isDel && has3d)
+        ? window.ZXSnap3D.renderPartSvg(p, { mini: true, on: true, live: false })
+        : `<span style="font-size:24px">${p.ico}</span>`;
+      return `<button type="button" id="scPart_${p.id}" class="sc-part-card-3d ${active ? 'active' : ''} ${isDel ? 'is-del' : ''}" draggable="true" ondragstart="scDragStartPart('${p.id}',event)" onclick="scPickTool('${p.id}')" title="${p.code} ${p.name}（${p.cat}${isMid ? '·初中进阶' : '·小学标准'}）：${p.desc} — 可点击选中或直接拖到底板">
+        <span class="sc-card-svg">${svgThumb}</span>
+        <span class="sc-card-code">${p.code}</span>
+        <span class="sc-card-name">${p.name}</span>
       </button>`;
     }).join('');
   }
@@ -852,10 +860,12 @@
     if (typeof scLoadBlueprint === 'function') scLoadBlueprint('e1');
   };
 
-  // 重写 scRenderBoard：真实 3D 实体塑料电子百拼积木（自动互联宝蓝按扣条、3D拨动滑块、3D玻璃灯泡罩、金属按扣柱、悬停精致圆×）
+  // 重写 scRenderBoard：1:1 真实 3D 透明亚克力底板 + 实体 3D SVG 电子百拼零件（绿电池盒/宝蓝互联导线/绿拨动开关/玻璃灯泡/红电机/紫芯片）
   window.scRenderBoard = function () {
     const bd = document.getElementById('scBoard');
     if (!bd || typeof scGrid === 'undefined') return;
+    const has3d = !!(window.ZXSnap3D && window.ZXSnap3D.renderPartSvg);
+    const isLiveNow = (scFlowState === 'live' || scFlowState === 'overload');
     let html = '';
     for (let r = 0; r < 5; r++) {
       for (let c = 0; c < 6; c++) {
@@ -863,17 +873,15 @@
         const meta = cell ? (SC_PART_BY_ID[cell.type] || FULL_SC_PARTS.find(p => p.id === cell.type)) : null;
         const role = meta ? (meta.role || cell.type) : (cell ? cell.type : '');
         const isSwitchLike = cell && role === 'sw';
-        const lbl = cell ? (isSwitchLike ? (cell.on ? '开 · ON' : '关 · OFF') : (meta ? meta.name : cell.type)) : '';
-        const codeTag = meta ? `<span class="sc-brick-code">${meta.code}</span>` : '';
         const delBtn = cell ? `<button type="button" class="sc-del-btn" title="点击移除此零件（或右键秒拆）" onclick="scQuickRemoveCell(${r},${c},event)">×</button>` : '';
         let cellExtraCls = '';
         let innerHtml = '';
         if (!cell) {
-          innerHtml = `<span class="sc-peg-stud"></span><span class="sc-peg-hint">按扣</span>`;
+          innerHtml = `<span class="sc-peg-stud"></span>`;
         } else {
           cellExtraCls = `brick-${role}` + (isSwitchLike && !cell.on ? ' sw-off' : '');
           if (role === 'wire') {
-            // 真实电子百拼蓝色按扣导线：自动检测上下左右相邻零件，无缝延伸 3D 宝蓝导电条 + 中央不锈钢按扣！
+            // 真实电子百拼宝蓝按扣导线：自动检测上下左右相邻零件，直接浮贴在透明底板上无缝延伸！
             const hasT = r > 0 && !!scGrid[r - 1][c];
             const hasB = r < 4 && !!scGrid[r + 1][c];
             const hasL = c > 0 && !!scGrid[r][c - 1];
@@ -883,22 +891,16 @@
               + (hasB ? '<span class="sc-wire-arm arm-b"></span>' : '')
               + (hasL || !anyNb ? '<span class="sc-wire-arm arm-l"></span>' : '')
               + (hasR || !anyNb ? '<span class="sc-wire-arm arm-r"></span>' : '');
-            innerHtml = `${arms}<span class="sc-snap-rivet">${meta && meta.ico !== '🔌' ? meta.ico : '●'}</span><span class="sc-brick-lbl">${lbl}</span>`;
-          } else if (isSwitchLike) {
-            innerHtml = `<div class="sc-sw-track ${cell.on ? 'on' : ''}"><span class="sc-sw-knob"></span></div><span class="sc-brick-lbl">${lbl}</span>`;
-          } else if (role === 'led' || role === 'rgb') {
-            innerHtml = `<span class="sc-bulb-dome ${role === 'rgb' ? 'sc-rgb-ico' : ''}">${meta ? meta.ico : '💡'}</span><span class="sc-brick-lbl">${lbl}</span>`;
-          } else if (role === 'fan') {
-            innerHtml = `<span class="sc-ico sc-fan-spin">${meta ? meta.ico : '🌀'}</span><span class="sc-brick-lbl">${lbl}</span>`;
-          } else if (role === 'buzz' || role === 'music') {
-            innerHtml = `<span class="sc-ico sc-snd-pulse">${meta ? meta.ico : '🔊'}</span><span class="sc-brick-lbl">${lbl}</span>`;
+            innerHtml = `${arms}<span class="sc-snap-rivet"></span>`;
+          } else if (has3d) {
+            innerHtml = window.ZXSnap3D.renderPartSvg(meta || { role, code: cell.type }, { on: cell.on !== false, live: isLiveNow });
           } else {
-            innerHtml = `<span class="sc-ico">${meta ? meta.ico : '🧩'}</span><span class="sc-brick-lbl">${lbl}</span>`;
+            innerHtml = `<span class="sc-ico">${meta ? meta.ico : '🧩'}</span>`;
           }
         }
-        html += `<div class="sc-cell ${cell ? 'has ' + cellExtraCls : ''}" id="scC_${r}_${c}" ${cell ? 'draggable="true" ondragstart="scDragStartCell(' + r + ',' + c + ',event)"' : ''} ondragover="scDragOverCell(this,event)" ondragleave="scDragLeaveCell(this)" ondrop="scDropOnCell(${r},${c},this,event)" oncontextmenu="scQuickRemoveCell(${r},${c},event)" onclick="scClickCell(${r},${c})">
+        const tipTitle = cell && meta ? `${meta.code} ${meta.name}：${meta.desc}（悬停点左上角 × 或右键可拆件）` : '空按扣孔位：点击或拖入零件拼装';
+        html += `<div class="sc-cell ${cell ? 'has ' + cellExtraCls : ''}" id="scC_${r}_${c}" title="${tipTitle}" ${cell ? 'draggable="true" ondragstart="scDragStartCell(' + r + ',' + c + ',event)"' : ''} ondragover="scDragOverCell(this,event)" ondragleave="scDragLeaveCell(this)" ondrop="scDropOnCell(${r},${c},this,event)" oncontextmenu="scQuickRemoveCell(${r},${c},event)" onclick="scClickCell(${r},${c})">
           ${delBtn}
-          ${codeTag}
           ${innerHtml}
         </div>`;
       }
