@@ -668,7 +668,7 @@ async function zxRefreshAuthorizedApps(){
     ].filter(x => x.on);
     panel.style.display = defs.length ? 'block' : 'none';
     grid.innerHTML = defs.map(it =>
-      '<button type="button" onclick="window.__openAuthorizedApp(\'' + it.key + '\')" style="margin:0;padding:13px 10px;border-radius:16px;background:' + it.bg + ';color:' + it.col + ';border:1.5px solid ' + it.brd + ';display:flex;flex-direction:column;align-items:center;gap:5px">'
+      '<button type="button" data-app="' + it.key + '" onclick="window.__openAuthorizedApp(this.dataset.app)" style="margin:0;padding:13px 10px;border-radius:16px;background:' + it.bg + ';color:' + it.col + ';border:1.5px solid ' + it.brd + ';display:flex;flex-direction:column;align-items:center;gap:5px">'
       + '<div style="font-size:28px">' + it.ico + '</div>'
       + '<div style="font-size:13.5px;font-weight:900">' + it.title + '</div>'
       + '<div style="font-size:10.5px;font-weight:800;padding:2px 9px;border-radius:999px;background:' + it.pill + '">' + it.sub + '</div>'

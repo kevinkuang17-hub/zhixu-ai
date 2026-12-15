@@ -192,6 +192,11 @@ class DesktopPackagingTests(unittest.TestCase):
             if p.name in ("vkb.js", "face_v2.js", "parent_hub.js", "quiz_engine.js"):
                 self.assertNotIn("${", txt, f"{p.name} contains unexpanded template interpolation")
                 self.assertNotIn("\\\\'", txt, f"{p.name} contains broken double-escaped quote")
+        # 1b. lockscreen_tpl.js is a JS template literal: a raw backslash-quote inside its <script> gets unescaped by Node into a SyntaxError!
+        tpl_txt = (ROOT / "desktop/src/lockscreen_tpl.js").read_text(encoding="utf-8")
+        tpl_sm = re.search(r"<script>(.*)</script>", tpl_txt, re.S)
+        self.assertIsNotNone(tpl_sm)
+        self.assertNotIn("\\'", tpl_sm.group(1), "lockscreen_tpl.js <script> must not contain \\' inside template literal (use data-* attributes)")
         # 2. All LqPointLog(...) calls in routes/*.py must use valid columns only
         valid_cols = {"owner_id", "kid_id", "delta", "balance", "kind", "note", "ref_id", "created_at", "created_by_id"}
         for rp in sorted((ROOT / "routes").glob("*.py")):

@@ -739,6 +739,13 @@ jobs:
           Write-Host "Building $brand $version"
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+      - name: Verify Desktop JS & Generated Lockscreen Script in V8
+        run: |
+          node --check main.js
+          node --check src/kiosk_guard.js
+          node --check src/updater_shield.js
+          node --check src/lockscreen_tpl.js
+          node verify_lockscreen.js
       - name: Build Windows installers (x64, ia32, portable) and update metadata
         env:
           CSC_LINK: ${{ secrets.WINDOWS_CSC_LINK }}
