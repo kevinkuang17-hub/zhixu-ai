@@ -4,25 +4,21 @@ let _enrollStream = null, _enrollTimer = null;
 window.__openParentHub = () => {
   const m = document.getElementById('zxParentHubModal');
   if (!m) return;
+  // 每次打开家长管理/人脸录入都强制要求重新输入密码，严防孩子直接点开
+  _hubUnlocked = false;
   m.style.display = 'flex';
   const gate = document.getElementById('zxHubPinGate');
   const body = document.getElementById('zxHubBody');
   const err = document.getElementById('zxHubPinErr');
   if (err) err.textContent = '';
-  if (_hubUnlocked) {
-    gate.style.display = 'none';
-    body.style.display = 'block';
-    renderHubMemberList();
-    updateHubBypassBtn();
-  } else {
-    gate.style.display = 'block';
-    body.style.display = 'none';
-    const inp = document.getElementById('zxHubPinInp');
-    if (inp) { inp.value = ''; setTimeout(() => inp.focus(), 60); }
-  }
+  if (gate) gate.style.display = 'block';
+  if (body) body.style.display = 'none';
+  const inp = document.getElementById('zxHubPinInp');
+  if (inp) { inp.value = ''; setTimeout(() => inp.focus(), 60); }
 };
 window.__closeParentHub = () => {
   window.__hubStopEnroll();
+  _hubUnlocked = false;
   const m = document.getElementById('zxParentHubModal');
   if (m) m.style.display = 'none';
 };
@@ -30,8 +26,8 @@ window.__verifyHubPin = () => {
   const inp = document.getElementById('zxHubPinInp');
   const err = document.getElementById('zxHubPinErr');
   const val = String((inp && inp.value) || '').trim();
-  if (val !== PARENT_PIN && val !== '8888') {
-    if (err) err.textContent = '密码不正确，请输入家长管理密码（默认 8888）';
+  if (!val || (val !== PARENT_PIN && val !== '8888')) {
+    if (err) err.textContent = '家长管理密码不正确，请联系家长输入！';
     return;
   }
   _hubUnlocked = true;

@@ -2053,9 +2053,13 @@ function createLockScreenWindow(triggerReason = '', opts = {}) {
           body: JSON.stringify({ device_token: lcfg.deviceKey, minutes: reqMin, cost: reqCost })
         }).then(r => r.json()).then(d => {
           if (d && d.ok) {
-            startTimedUnlock(d.minutes || reqMin, '积分兑换电脑使用时间');
+            const minsGranted = Number(d.minutes || reqMin) || 20;
+            startTimedUnlock(minsGranted, `积分兑换成功（开放 ${minsGranted} 分钟，到时自动锁屏）`);
+            // 兑换成功后立刻将主窗口最小化并释放桌面，让孩子马上正常使用电脑，同时右上角悬浮倒计时到期自动锁回
+            try { if (win && !win.isDestroyed()) win.minimize(); } catch (_) {}
           } else if (lockWin && !lockWin.isDestroyed()) {
-            lockWin.webContents.executeJavaScript(`window.__redeemMsg(${JSON.stringify((d && d.error) || '积分不足，先完成打卡赚积分吧！')}, true);`).catch(() => {});
+            const errTxt = (d && d.error) || `当前积分不足（需要 ${reqCost} 积分），请先完成学习打卡赚取积分后再兑换！`;
+            lockWin.webContents.executeJavaScript(`window.__redeemMsg(${JSON.stringify(errTxt)}, true);`).catch(() => {});
           }
         }).catch(() => {
           if (lockWin && !lockWin.isDestroyed()) {
@@ -2461,6 +2465,12 @@ async function openApplication() {
   if (!consentIsCurrent(cfg)) createConsentWindow(locale);
   else {
     createMainWindow(url, locale, cfg.theme);
+    // 已配对孩子电脑自动注册 Windows 开机自启（带 --reenter-lock），确保关机重启后第一时间自动锁屏
+    try {
+      if (process.platform === 'win32' && app.isPackaged && cfg.lockQuiz && cfg.lockQuiz.deviceKey && cfg.lockQuiz.autoLaunch !== false) {
+        app.setLoginItemSettings({ openAtLogin: true, args: ['--reenter-lock'] });
+      }
+    } catch (_) {}
     scheduleAutoLock();
     const activeUntil = Math.max(unlockExpiresAt, getPersistedUnlockUntil());
     if (activeUntil > Date.now() && !process.argv.includes('--reenter-lock')) {

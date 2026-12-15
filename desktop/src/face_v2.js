@@ -33,16 +33,26 @@ async function detectFrontalFace(videoEl){
   for (let i = 0; i < W * H; i++) {
     const r = img[i * 4], g = img[i * 4 + 1], b = img[i * 4 + 2];
     const y = 0.299 * r + 0.587 * g + 0.114 * b;
+    gray[i] = y;
+    totalLuma += y;
+  }
+  const avgLuma = totalLuma / (W * H);
+  if (avgLuma < 22) {
+    return { detected: false, score: 0, reason: '画面过暗或摄像头被遮挡，请开灯正视镜头', box: null };
+  }
+  // 自适应室内台灯/逆光亮度增益，显著提升暗光与逆光场景的正面人脸检出率
+  const gain = avgLuma < 90 ? Math.min(1.65, 110 / Math.max(25, avgLuma)) : (avgLuma > 195 ? 0.85 : 1.0);
+  for (let i = 0; i < W * H; i++) {
+    const r = Math.min(255, img[i * 4] * gain);
+    const g = Math.min(255, img[i * 4 + 1] * gain);
+    const b = Math.min(255, img[i * 4 + 2] * gain);
+    const y = 0.299 * r + 0.587 * g + 0.114 * b;
     const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
     const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
     gray[i] = y;
-    totalLuma += y;
-    if (y > 55 && y < 240 && cb >= 77 && cb <= 127 && cr >= 133 && cr <= 173 && r > g && r > b && (r - Math.min(g, b)) > 15) {
+    if (y > 42 && y < 245 && cb >= 74 && cb <= 132 && cr >= 130 && cr <= 178 && r > g * 0.96 && r > b && (r - Math.min(g, b)) > 12) {
       skin[i] = 1;
     }
-  }
-  if (totalLuma / (W * H) < 28) {
-    return { detected: false, score: 0, reason: '画面过暗或摄像头被遮挡，请开灯正视镜头', box: null };
   }
 
   if (!box) {
@@ -160,13 +170,15 @@ function drawFaceOverlay(canvasEl, res){
     const x = res.box.nx * w, y = res.box.ny * h, bw = res.box.nw * w, bh = res.box.nh * h;
     ctx.strokeStyle = '#22c55e'; ctx.lineWidth = 2.5;
     ctx.strokeRect(x, y, bw, bh);
-    ctx.fillStyle = 'rgba(34,197,94,0.88)';
-    ctx.fillRect(x, Math.max(0, y - 16), Math.max(bw, 88), 16);
+    ctx.fillStyle = 'rgba(34,197,94,0.90)';
+    ctx.fillRect(x, Math.max(0, y - 16), Math.max(bw, 92), 16);
     ctx.fillStyle = '#fff'; ctx.font = 'bold 10px "Microsoft YaHei",sans-serif';
-    ctx.fillText('正面人脸 ' + Math.round(res.score * 100) + '%', x + 4, Math.max(12, y - 4));
+    ctx.fillText('正面锁定 ' + Math.round(res.score * 100) + '%', x + 4, Math.max(12, y - 4));
   } else {
-    ctx.strokeStyle = 'rgba(239,68,68,0.85)'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
-    ctx.strokeRect(w * 0.22, h * 0.10, w * 0.56, h * 0.80);
+    ctx.strokeStyle = 'rgba(251,191,36,0.9)'; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
+    ctx.beginPath();
+    ctx.ellipse(w * 0.5, h * 0.5, w * 0.24, h * 0.38, 0, 0, Math.PI * 2);
+    ctx.stroke();
     ctx.setLineDash([]);
   }
 }
@@ -184,15 +196,28 @@ function extractAlignedFaceVec(videoEl, normBox){
   }
   ctx.drawImage(videoEl, sx, sy, sw, sh, 0, 0, 64, 64);
   const data = ctx.getImageData(0, 0, 64, 64).data;
+  // 先对裁剪后人脸做局部亮度均值-方差归一化，抵抗白天/夜晚台灯色温与照度变化
+  const ys = new Float32Array(64 * 64);
+  let yMean = 0;
+  for (let i = 0; i < 64 * 64; i++) {
+    const r = data[i * 4], g = data[i * 4 + 1], b = data[i * 4 + 2];
+    ys[i] = 0.299 * r + 0.587 * g + 0.114 * b;
+    yMean += ys[i];
+  }
+  yMean /= (64 * 64);
+  let yVar = 0;
+  for (let i = 0; i < 64 * 64; i++) { const d = ys[i] - yMean; yVar += d * d; }
+  const yStd = Math.sqrt(yVar / (64 * 64)) || 1;
   const vec = [];
   for (let gy = 0; gy < 8; gy++) {
     for (let gx = 0; gx < 8; gx++) {
       let ySum = 0, cbSum = 0, crSum = 0, cnt = 0;
       for (let y = gy * 8; y < (gy + 1) * 8; y++) {
         for (let x = gx * 8; x < (gx + 1) * 8; x++) {
-          const idx = (y * 64 + x) * 4;
+          const p = y * 64 + x;
+          const idx = p * 4;
           const r = data[idx], g = data[idx + 1], b = data[idx + 2];
-          ySum += (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+          ySum += (ys[p] - yMean) / (yStd * 3);
           cbSum += (128 - 0.168736 * r - 0.331264 * g + 0.5 * b) / 255;
           crSum += (128 + 0.5 * r - 0.418688 * g - 0.081312 * b) / 255;
           cnt++;

@@ -240,7 +240,7 @@ ${reasonSafe ? `<div style="background:#fef2f2;border-bottom:1.5px solid #fca5a5
       <img id="zxQrImg" src="" alt="家长扫码解锁" style="width:180px;height:180px;object-fit:contain;display:block">
     </div>
     <div class="pin-row" style="margin-top:4px;padding-top:12px;border-top:1px dashed #e2e8f0">
-      <input id="pinInp" type="password" placeholder="家长安全退出密码${hasCustomPin ? '' : '（默认123456）'}" onfocus="window.__toggleVkb(true)">
+      <input id="pinInp" type="password" placeholder="请输入家长安全密码" onfocus="window.__toggleVkb(true)" onkeydown="if(event.key==='Enter')document.getElementById('btnPin').click()">
       <button class="b-gray" style="width:auto;margin:0;padding:9px 14px;background:#1e293b;color:#fff" id="btnPin">密码解锁</button>
     </div>
     <div style="margin-top:12px"><button type="button" onclick="window.__closeQrUnlock()" style="width:auto;margin:0;padding:8px 24px;border-radius:999px;background:#f1f5f9;color:#334155">关闭</button></div>
@@ -324,9 +324,9 @@ ${reasonSafe ? `<div style="background:#fef2f2;border-bottom:1.5px solid #fca5a5
       <button type="button" onclick="window.__closeParentHub()" style="width:auto;margin:0;padding:6px 14px;border-radius:999px;background:#f1f5f9;color:#334155;font-size:12.5px">✕ 关闭</button>
     </div>
     <div id="zxHubPinGate" style="background:#f8fafc;border:1.5px solid #e2e8f0;border-radius:16px;padding:18px;text-align:center">
-      <div style="font-size:14px;font-weight:800;color:#1e293b;margin-bottom:10px">🔐 请输入家长管理密码（默认 8888）以管理孩子档案、录入人脸或开启免刷脸测试</div>
+      <div style="font-size:14px;font-weight:800;color:#1e293b;margin-bottom:10px">🔐 请输入家长管理密码，验证通过后方可管理孩子档案、录入人脸或开启测试通道</div>
       <div style="display:flex;gap:8px;max-width:360px;margin:0 auto">
-        <input id="zxHubPinInp" type="password" placeholder="输入家长密码（默认 8888）" style="flex:1;padding:10px 14px;border:1.5px solid #cbd5e1;border-radius:12px;font-size:15px;outline:none">
+        <input id="zxHubPinInp" type="password" placeholder="请输入家长管理密码" onfocus="window.__toggleVkb(true)" onkeydown="if(event.key==='Enter')window.__verifyHubPin()" style="flex:1;padding:10px 14px;border:1.5px solid #cbd5e1;border-radius:12px;font-size:15px;outline:none">
         <button type="button" onclick="window.__verifyHubPin()" style="width:auto;margin:0;padding:10px 20px;border-radius:12px;background:#2563eb;color:#fff;font-size:14px">验证进入</button>
       </div>
       <div id="zxHubPinErr" style="font-size:12px;color:#dc2626;margin-top:8px;min-height:16px"></div>
@@ -618,7 +618,10 @@ function onMemberPicked(m, triggerCam){
   document.getElementById('step1Pill').style.background='#fef3c7';
   document.getElementById('step1Pill').style.color='#b45309';
   document.getElementById('step1Pill').textContent='② 待核验';
-  if(triggerCam){ startCam(); }
+  if(triggerCam){
+    window.__lockToast('📷 已选择「'+m.name+'」，正在自动启动正面人脸识别，请正视镜头…');
+    startCam();
+  }
 }
 
 window.__openAuthorizedApp=(appKey)=>{
@@ -788,14 +791,15 @@ window.addEventListener('touchmove', (e) => { if (e.touches && e.touches.length 
 window.addEventListener('contextmenu', (e) => e.preventDefault());
 window.__redeemMsg=(txt,isErr)=>{
   const m=document.getElementById('faceMsg');
-  m.textContent=txt;
-  m.style.color=isErr?'#b91c1c':'#047857';
+  if(m){ m.textContent=txt; m.style.color=isErr?'#b91c1c':'#047857'; }
+  window.__lockToast((isErr?'⚠️ ':'🎉 ')+txt);
+  if(isErr){ try{ playCuteVoice(txt, 'zh-CN', 1.0); }catch(_){} }
 };
 document.getElementById('btnPin').onclick=()=>{
   const pin=document.getElementById('pinInp').value.trim();
   location.hash='#__zx_lock=unlock?pin='+encodeURIComponent(pin)+'&_t='+Date.now();
 };
-window.__pinErr=()=>{document.getElementById('faceMsg').textContent='家长密码不正确（未修改时默认 123456）';document.getElementById('faceMsg').style.color='#b91c1c';};
+window.__pinErr=()=>{document.getElementById('faceMsg').textContent='家长安全密码不正确，请联系家长输入';document.getElementById('faceMsg').style.color='#b91c1c';window.__lockToast('🔒 家长密码不正确，请联系家长输入');};
 </script></body></html>`;
   return html;
 }
