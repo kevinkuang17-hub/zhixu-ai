@@ -176,5 +176,30 @@ class DesktopPackagingTests(unittest.TestCase):
         self.assertIn("String(Date.now())", source)
         self.assertIn("window.zhixuSetTheme", source)
 
+    def test_desktop_lockscreen_and_backend_contracts_have_no_silent_bugs(self):
+        import re
+        # 1. All /api/lockquiz/* endpoints called by desktop/src/*.js must exist in routes/lockquiz_device_routes.py
+        route_src = (ROOT / "routes/lockquiz_device_routes.py").read_text(encoding="utf-8")
+        defined_routes = set(re.findall(r"@app\.route\(\s*['\"]([^'\"]+)['\"]", route_src))
+        main_src = (ROOT / "desktop/main.js").read_text(encoding="utf-8")
+        handled_ipc = set(re.findall(r"u\.hostname\s*===\s*['\"]([a-zA-Z0-9_-]+)['\"]", main_src))
+        for p in sorted((ROOT / "desktop/src").glob("*.js")):
+            txt = p.read_text(encoding="utf-8")
+            for ep in re.findall(r"['\"](/api/lockquiz/[a-zA-Z0-9_/-]+)", txt):
+                self.assertIn(ep, defined_routes, f"{p.name} calls missing route {ep}")
+            for act in re.findall(r"#__zx_lock=([a-zA-Z0-9_-]+)", txt):
+                self.assertIn(act, handled_ipc, f"{p.name} emits unhandled IPC action {act}")
+            if p.name in ("vkb.js", "face_v2.js", "parent_hub.js", "quiz_engine.js"):
+                self.assertNotIn("${", txt, f"{p.name} contains unexpanded template interpolation")
+                self.assertNotIn("\\\\'", txt, f"{p.name} contains broken double-escaped quote")
+        # 2. All LqPointLog(...) calls in routes/*.py must use valid columns only
+        valid_cols = {"owner_id", "kid_id", "delta", "balance", "kind", "note", "ref_id", "created_at", "created_by_id"}
+        for rp in sorted((ROOT / "routes").glob("*.py")):
+            rtxt = rp.read_text(encoding="utf-8")
+            for m in re.finditer(r"LqPointLog\(([^)]+)\)", rtxt, re.S):
+                kw = set(re.findall(r"\b([a-zA-Z_][a-zA-Z0-9_]*)\s*=", m.group(1)))
+                self.assertEqual(set(), kw - valid_cols, f"Invalid LqPointLog kwargs in {rp.name}: {kw - valid_cols}")
+
+
 if __name__ == "__main__":
     unittest.main()

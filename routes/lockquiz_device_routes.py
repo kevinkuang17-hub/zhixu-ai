@@ -1024,11 +1024,7 @@ def lq_api_daily_tasks():
         all_done = bool(tasks) and all(t.get('done') for t in tasks)
         streak_days, badges = _record_streak_day(owner_id, member)
         reward_pts = 15 if all_done else 5
-        try:
-            db.session.add(LqPointLog(owner_id=owner_id, member=member, delta=reward_pts, reason='今日作业清单全部完成通关奖励' if all_done else '完成单项作业清单打卡'))
-            db.session.commit()
-        except Exception:
-            db.session.rollback()
+        _award_kid_points(owner_id, member, reward_pts, '今日作业清单全部完成通关奖励' if all_done else '完成单项作业清单打卡', kind='quiz')
         return jsonify({'ok': True, 'tasks': tasks, 'all_done': all_done, 'reward_points': reward_pts, 'streak_days': streak_days, 'badges': badges})
     return jsonify({'ok': False, 'error': '不支持的操作'}), 400
 
@@ -1048,11 +1044,7 @@ def lq_api_pomodoro_finish():
     pts = 10 if mins >= 15 else 5
     toy = _rnd_p.choice(['🧶 彩虹毛线球', '🦴 黄金磨牙骨', '🎀 星空蝴蝶结', '🧸 棉花糖抱枕', '🚀 火箭小飞船', '👑 荣耀小皇冠'])
     streak_days, badges = _record_streak_day(owner_id, member)
-    try:
-        db.session.add(LqPointLog(owner_id=owner_id, member=member, delta=pts, reason=f'番茄专注自习钟完成（{mins} 分钟）+ 掉落「{toy}」'))
-        db.session.commit()
-    except Exception:
-        db.session.rollback()
+    _award_kid_points(owner_id, member, pts, f'番茄专注自习钟完成（{mins} 分钟）+ 掉落「{toy}」', kind='quiz')
     return jsonify({'ok': True, 'member': member, 'minutes': mins, 'reward_points': pts, 'reward_toy': toy, 'streak_days': streak_days, 'badges': badges})
 
 
@@ -1493,17 +1485,9 @@ def lq_api_lock_quiz_submit():
             rew_list = []
         rew_list.append({'toy': reward_toy, 'points': reward_points, 'score': score, 'at': now_str})
         set_setting(rew_key, json.dumps(rew_list[-60:], ensure_ascii=False))
-        try:
-            db.session.add(LqPointLog(owner_id=owner_id, member=member, delta=reward_points, reason=f'锁屏人脸+智学中心答题通关（{correct}/{total}，{score}分）+ 掉落宠物玩具「{reward_toy}」'))
-            db.session.commit()
-        except Exception:
-            db.session.rollback()
+        _award_kid_points(owner_id, member, reward_points, f'锁屏人脸+智学中心答题通关（{correct}/{total}，{score}分）+ 掉落宠物玩具「{reward_toy}」', kind='quiz')
     else:
-        try:
-            db.session.add(LqPointLog(owner_id=owner_id, member=member, delta=reward_points, reason=f'坚持答题鼓励奖（{correct}/{total}，{score}分）'))
-            db.session.commit()
-        except Exception:
-            db.session.rollback()
+        _award_kid_points(owner_id, member, reward_points, f'坚持答题鼓励奖（{correct}/{total}，{score}分）', kind='quiz')
     return jsonify({
         'ok': True, 'passed': passed, 'score': score, 'correct': correct, 'total': total,
         'wrong_added': wrong_added, 'unmastered_count': unmastered_cnt,
@@ -1587,10 +1571,47 @@ def lq_qr_unlock_approve(tok):
     )
 
 
+def _award_kid_points(owner_id, member_name, delta, note, kind='quiz'):
+    """安全给孩子增加真实积分并写入合法 LqPointLog 流水（同步更新 LqKid.points）。"""
+    try:
+        delta_i = int(delta or 0)
+        if not owner_id or delta_i == 0:
+            return 0
+        nm = str(member_name or '').strip()
+        kid = None
+        if nm:
+            kid = LqKid.query.filter_by(owner_id=owner_id, name=nm).first()
+        if not kid:
+            kid = LqKid.query.filter_by(owner_id=owner_id).order_by(LqKid.id.asc()).first()
+        if not kid and nm:
+            kid = LqKid(owner_id=owner_id, name=nm, points=0, debt=0)
+            db.session.add(kid)
+            db.session.flush()
+        if not kid:
+            return 0
+        kid.points = max(0, int(kid.points or 0) + delta_i)
+        db.session.add(LqPointLog(
+            owner_id=owner_id,
+            kid_id=kid.id,
+            delta=delta_i,
+            balance=kid.points,
+            kind=str(kind or 'quiz')[:12],
+            note=str(note or '')[:200],
+        ))
+        db.session.commit()
+        return kid.points
+    except Exception:
+        db.session.rollback()
+        return 0
+
+
 def _owner_points_balance(owner_id):
     try:
+        kids = LqKid.query.filter_by(owner_id=owner_id).all()
+        if kids:
+            return sum(max(0, int(getattr(k, 'points', 0) or 0)) for k in kids)
         rows = LqPointLog.query.filter_by(owner_id=owner_id).all()
-        return sum(int(getattr(r, 'delta', 0) or 0) for r in rows)
+        return max(0, sum(int(getattr(r, 'delta', 0) or 0) for r in rows))
     except Exception:
         return 0
 
@@ -1606,11 +1627,7 @@ def lq_api_focus_complete():
     mins = max(5, min(60, int(data.get('minutes') or 25)))
     reward = 5 if mins < 20 else (10 if mins < 40 else 18)
     owner_id = dev.owner_id or 0
-    try:
-        db.session.add(LqPointLog(owner_id=owner_id, member='', delta=reward, reason=f'番茄专注学习 {mins} 分钟（{dev.name or dev.id}）'))
-        db.session.commit()
-    except Exception:
-        db.session.rollback()
+    _award_kid_points(owner_id, str(data.get('member') or ''), reward, f'番茄专注学习 {mins} 分钟（{dev.name or dev.id}）', kind='quiz')
     try:
         _lq_notice_add(owner_id, f'🍅 孩子完成 {mins} 分钟番茄专注学习！', f'设备：{dev.name or dev.id}，已自动奖励 +{reward} 积分', category='专注激励')
     except Exception:
@@ -1631,11 +1648,7 @@ def lq_api_daily_bonus():
     if get_setting(today_key, '') == '1':
         return jsonify({'ok': False, 'error': '今天的每日闯关大礼包已经领过啦，明天继续加油！', 'balance': _owner_points_balance(owner_id)})
     set_setting(today_key, '1')
-    try:
-        db.session.add(LqPointLog(owner_id=owner_id, member='', delta=15, reason=f'每日学习三连闯关大礼包（{dev.name or dev.id}）'))
-        db.session.commit()
-    except Exception:
-        db.session.rollback()
+    _award_kid_points(owner_id, str(data.get('member') or ''), 15, f'每日学习三连闯关大礼包（{dev.name or dev.id}）', kind='quiz')
     try:
         _lq_notice_add(owner_id, '🎁 孩子完成今日学习三连闯关！', f'设备：{dev.name or dev.id}，获得 +15 积分与 15 分钟自由电脑奖励', category='专注激励')
     except Exception:

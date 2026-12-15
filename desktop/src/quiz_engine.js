@@ -351,7 +351,7 @@ window.__completeTask=async(tid, withPhoto)=>{
   let photoB64='';
   if(withPhoto && navigator.mediaDevices && navigator.mediaDevices.getUserMedia){
     try{
-      const st=await navigator.mediaDevices.getUserMedia({video:{width:320,height:240},audio:false});
+      const st=await openPreferredCamera();
       const v=document.createElement('video'); v.srcObject=st; await v.play();
       await new Promise(res=>setTimeout(res, 350));
       const c=document.createElement('canvas'); c.width=320; c.height=240;

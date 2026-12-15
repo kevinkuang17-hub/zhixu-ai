@@ -642,7 +642,7 @@ const APP_LABEL_MAP = { lockquiz: '📖 智能学习中心 & 电子书', pets: '
 async function zxRefreshAuthorizedApps(){
   if (!DEV_KEY || !BASE_URL) return;
   try {
-    const r = await fetch(BASE_URL + '/api/lockquiz/remote-control/poll?device_token=' + encodeURIComponent(DEV_KEY), { signal: AbortSignal.timeout(4500) });
+    const r = await fetch(BASE_URL + '/api/lockquiz/remote-control?device_token=' + encodeURIComponent(DEV_KEY), { signal: AbortSignal.timeout(4500) });
     const d = await r.json();
     if (!d || !d.ok) return;
     _zxUpdateConnPill(true);
