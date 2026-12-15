@@ -155,6 +155,7 @@
 
   // ===== 大厂原生 App 底部毛玻璃导航栏 + 6 大创意工坊快捷抽屉 + 20分钟卡皮巴拉护眼提醒 =====
   function mountMobileSuperAppNav() {
+    if (window.self !== window.top || /[?&]embed=(1|true)/i.test(location.search || '')) return;
     if (document.getElementById('zxMobileTabBar')) return;
     if (/\/login|\/register|\/lockquiz\/manual/i.test(location.pathname)) return;
     var p = location.pathname || '';

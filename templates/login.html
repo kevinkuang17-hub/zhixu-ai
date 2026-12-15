@@ -56,7 +56,7 @@ body.is-electron .zx-app-only{display:inline}
 <main class="login-shell">
   <section class="login-brand" aria-label="知序 AI">
     <div class="login-brand-head">
-      <img class="login-logo" src="{{ url_for('static', filename='zhixu-logo.svg') }}?v=20261209f" alt="知序 AI">
+      <img class="login-logo" src="{{ url_for('static', filename='zhixu-logo.svg') }}?v={{ BUILD_STAMP or '20261216a' }}" alt="知序 AI">
       <div><div class="login-brand-name">{{ APP_NAME }}</div><div class="login-brand-tag">智慧教育 · 教学管理 · 家校协同平台</div></div>
     </div>
     <div class="login-eyebrow">ZHIXU AI · SMART EDUCATION PLATFORM</div>
@@ -70,7 +70,7 @@ body.is-electron .zx-app-only{display:inline}
   </section>
   <section class="login-card" aria-labelledby="loginTitle">
     <div class="login-card-logo">
-      <img src="{{ url_for('static', filename='zhixu-logo.svg') }}?v=20261209f" alt="知序 AI">
+      <img src="{{ url_for('static', filename='zhixu-logo.svg') }}?v={{ BUILD_STAMP or '20261216a' }}" alt="知序 AI">
       <div><h1 id="loginTitle">统一登录</h1><div style="font-size:12px;color:var(--login-muted);margin-top:2px">{{ APP_NAME }} · 智能统一入口</div></div>
     </div>
     <p class="sub">使用您的账号登录，系统将根据账号角色自动进入对应工作空间。</p>

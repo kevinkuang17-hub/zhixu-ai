@@ -1,7 +1,7 @@
 // 知序 AI · 移动 App Service Worker
 // - HTML 页面：Network-First（确保网页端更新立即同步到 Android & iOS）
 // - 静态资源（JS/CSS/SVG/PNG/音频/字体）：Stale-While-Revalidate（弱网秒开 + 后台静默更新）
-const CACHE_NAME = 'zhixu-mobile-shell-v3';
+const CACHE_NAME = 'zhixu-mobile-shell-v4';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

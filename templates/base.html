@@ -82,8 +82,8 @@
   .zx-ct-title { font-size: 15px; font-weight: 900; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 </style>{% endif %}
 {% if request.args.get('embed') in ('1', 'true') %}<meta name="no-tab" content="1">
-<style id="otEmbed">#sidebar, .sidebar, .topbar, .page-tabs-wrap, .sidebar-toggle { display: none !important; }
-  .main-area { margin-left: 0 !important; } body { background: var(--bg, #f6f7fb) !important; } .content { padding-top: 8px !important; }</style>
+<style id="otEmbed">#sidebar, .sidebar, .topbar, .page-tabs-wrap, .sidebar-toggle, #zxMobileTabBar, #zxAppTabbar, #zxAppHeader, .zx-mobile-tabbar, #zxCreativeBar { display: none !important; }
+  .main-area { margin-left: 0 !important; padding-top: 0 !important; padding-bottom: 12px !important; } body { background: var(--bg, #f6f7fb) !important; padding-bottom: 12px !important; overflow-x: hidden !important; } .content { padding: 8px !important; max-width: 100% !important; }</style>
 <script>
 /* ★ 2026-11-10「人脸复核点击全部已处理，左边就会显示侧边栏信息」：弹窗里的页面点「全部 / 待复核」、翻页、查询这类链接 / 表单，
    原来跳过去就丢了 embed=1 → 整个后台（侧栏、顶栏）塞进弹窗。现在弹窗里站内跳转一律带上 embed=1，新窗口打开的不管。 */
@@ -125,7 +125,7 @@
   <aside class="sidebar" id="sidebar">
     <div class="sidebar-brand" role="button" tabindex="0" title="点击刷新本页" style="cursor:pointer" onclick="location.reload()">
       <div class="brand-placeholder">
-        <div class="brand-icon"><img src="{{ url_for('static', filename='zhixu-logo.svg') }}" alt="知序 AI" style="width:30px;height:30px;object-fit:contain"></div>
+        <div class="brand-icon"><img src="{{ url_for('static', filename='zhixu-logo.svg') }}?v={{ BUILD_STAMP }}" alt="知序 AI" style="width:30px;height:30px;object-fit:contain"></div>
         <div class="brand-name">{{ APP_NAME }}</div>
       </div>
     </div>

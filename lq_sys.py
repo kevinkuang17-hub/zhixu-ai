@@ -8013,10 +8013,10 @@ def mobile_app_shell():
         except Exception:
             kids = []
         try:
-            q_devs = LqDevice.query.filter_by(owner_id=current_user.id).order_by(LqDevice.id.asc()).all()
+            q_devs = LqDevice.query.filter_by(owner_id=current_user.id, is_active=True).order_by(LqDevice.id.desc()).all()
             now_dt = A.get_local_now()
             for d in q_devs:
-                online = bool(d.last_seen and (now_dt - d.last_seen).total_seconds() < 180)
+                online = bool(d.last_seen and abs((now_dt - d.last_seen).total_seconds()) <= 90)
                 devices.append({'id': d.id, 'name': d.name or f'学习电脑 #{d.id}', 'online': online})
         except Exception:
             devices = []
