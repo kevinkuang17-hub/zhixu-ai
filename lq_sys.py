@@ -7918,9 +7918,22 @@ def download_ios_mobileconfig():
 </dict>
 </plist>
 '''
+    ua = (request.headers.get('User-Agent') or '').lower()
+    if 'micromessenger' in ua or 'qq/' in ua:
+        return (
+            '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+            '<title>请用 Safari 打开安装 · 知序 AI</title></head>'
+            '<body style="margin:0;min-height:100vh;background:linear-gradient(155deg,#e0f2fe,#eef2ff);font-family:-apple-system,PingFang SC,sans-serif;display:flex;align-items:center;justify-content:center;padding:20px;text-align:center">'
+            '<div style="max-width:400px;background:#fff;border-radius:26px;padding:28px 24px;box-shadow:0 20px 50px rgba(37,99,235,.16)">'
+            '<div style="font-size:48px;margin-bottom:8px">🧭</div>'
+            '<h2 style="margin:0 0 10px;font-size:20px;color:#0f172a">请用苹果 Safari 浏览器打开</h2>'
+            '<p style="margin:0 0 14px;font-size:14px;color:#475569;line-height:1.75">微信/QQ 内置浏览器不支持直接调用苹果描述文件安装。<br><strong>请点右上角「···」→ 选择「在默认浏览器打开」</strong>，<br>Safari 将自动弹出「允许下载配置描述文件」，再去<br><strong>设置 → 通用 → VPN与设备管理</strong> 点「安装」即可！</p>'
+            '</div></body></html>'
+        )
     resp = make_response(xml.encode('utf-8'))
-    resp.mimetype = 'application/x-apple-aspen-config'
-    resp.headers['Content-Disposition'] = 'attachment; filename="ZhixuAI-iOS.mobileconfig"'
+    resp.headers['Content-Type'] = 'application/x-apple-aspen-config'
+    resp.headers['Content-Disposition'] = 'inline; filename="ZhixuAI-iOS.mobileconfig"'
+    resp.headers['Cache-Control'] = 'no-store'
     return resp
 
 
