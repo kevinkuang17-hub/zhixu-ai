@@ -57,12 +57,14 @@
 <ul class="nav nav-tabs lq-tabs mb-3" role="tablist">
   {% set pc = dev.kind != 'web' %}
   {% if pc %}<li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#tStatus">状态</a></li>{% endif %}
-  <li class="nav-item"><a class="nav-link {% if not pc %}active{% endif %}" data-bs-toggle="tab" href="#tMembers">答题成员</a></li>
-  {% if pc %}<li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tPeriods">上学时段</a></li>{% endif %}
-  <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tRules">{{ '其他规则' if pc else '过关规则' }}</a></li>
-  <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tFace">{{ '摄像头与讲解' if pc else '讲解' }}</a></li>
+  <li class="nav-item"><a class="nav-link {% if not pc %}active{% endif %}" data-bs-toggle="tab" href="#tMembers">答题成员与课本</a></li>
+  {% if not pc %}
+  <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tRules">过关规则</a></li>
+  <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tFace">讲解</a></li>
+  {% endif %}
   {% if pc %}<li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tPwd">家长密码</a></li>{% endif %}
-  <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tDev">电脑</a></li>
+  <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tDev">电脑管理</a></li>
+  {% if pc %}<li class="nav-item ms-auto"><a class="nav-link text-primary fw-bold" href="/lockquiz/remote-control"><i class="bi bi-sliders"></i> 应用授权与远程管控 ↗</a></li>{% endif %}
 </ul>
 
 <div class="tab-content">

@@ -296,13 +296,24 @@ def lq_api_verify_parent_pin():
     if not pin:
         return jsonify({'ok': False, 'error': '请输入家长管理密码'}), 400
     cfg = _lq_load_cfg(dev)
-    # 兼容后台「家长密码」tab 设置的 pin / parent_pin，以及家长安全退出密码
+    # 1. 校验网页端「家长密码」tab 保存的哈希密码（salt + admin_hash）
+    if cfg.get('salt') and cfg.get('admin_hash'):
+        try:
+            if LQR.check_parent_password(pin, cfg.get('salt'), cfg.get('admin_hash')):
+                return jsonify({'ok': True})
+        except Exception:
+            try:
+                if LQR.hash_parent_password(pin, cfg.get('salt'))[1] == cfg.get('admin_hash'):
+                    return jsonify({'ok': True})
+            except Exception:
+                pass
+    # 2. 兼容电脑端或新版后台保存的 parent_pin / pin
     valid_pins = set()
     for k in ('parent_pin', 'pin', 'admin_pin', 'unlock_pin'):
         v = str(cfg.get(k) or '').strip()
         if v:
             valid_pins.add(v)
-    if not valid_pins:
+    if not valid_pins and not cfg.get('admin_hash'):
         valid_pins.update({'8888', '123456'})
     if pin in valid_pins:
         return jsonify({'ok': True})

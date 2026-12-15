@@ -4817,6 +4817,7 @@ def lq_device(did):
                 flash('家长解锁密码至少 4 位，两次要一致', 'danger')
             else:
                 cfg['salt'], cfg['admin_hash'] = LQR.hash_parent_password(p1)
+                cfg['parent_pin'] = p1
                 _lq_save_cfg(dev, cfg)
                 db.session.commit()
                 audit('update', 'lockquiz', target='device:%s' % dev.id, detail='远程修改家长解锁密码')

@@ -147,14 +147,17 @@ window.__adminBypassOnce = () => {
   const sp1 = document.getElementById('step1Pill');
   const fm = document.getElementById('faceMsg');
   if (sp0 && selectedMember) { sp0.style.background = '#dcfce7'; sp0.style.color = '#15803d'; sp0.textContent = '① ' + selectedMember.name; }
-  if (sp1) { sp1.style.background = '#dcfce7'; sp1.style.color = '#15803d'; sp1.textContent = '② 管理员免刷脸'; }
-  if (fm) { fm.textContent = '🛠 管理员免人脸测试通道已放行！现在可直接点击任意应用或开始打卡。'; fm.style.color = '#047857'; }
+  if (sp1) { sp1.style.background = '#dcfce7'; sp1.style.color = '#15803d'; sp1.textContent = '② 免刷脸测试中'; }
+  if (fm) { fm.textContent = '🛠 已免人脸进入电脑打卡测试模式！直接点中间任意应用、五科打卡、作业或番茄钟即可体验测试。'; fm.style.color = '#047857'; }
+  // 确保停留在电脑打卡首页（绝不跳走至网页后台），方便管理员直接逐项测试孩子视角全部功能
+  const mask = document.getElementById('quizLockedMask');
+  const play = document.getElementById('quizPlayBox');
+  if (mask) mask.style.display = 'block';
+  if (play) play.style.display = 'none';
+  pendingAuthorizedApp = null;
   window.__closeParentHub();
-  window.__lockToast('🛠 已通过管理员免人脸通道放行，可直接点击应用测试！');
-  if (pendingAuthorizedApp && selectedMember) {
-    const targetApp = pendingAuthorizedApp; pendingAuthorizedApp = null;
-    location.hash = '#__zx_lock=open-timed-app?app=' + encodeURIComponent(targetApp) + '&member=' + encodeURIComponent(selectedMember.name) + '&_t=' + Date.now();
-  }
+  try { if (typeof zxRefreshAuthorizedApps === 'function') zxRefreshAuthorizedApps(); } catch (_) {}
+  window.__lockToast('🛠 已免人脸进入电脑打卡页，可直接点击任意应用和五科打卡测试！');
 };
 window.__toggleAdminBypassPersist = async () => {
   const nextVal = !ADMIN_FACE_BYPASS;
