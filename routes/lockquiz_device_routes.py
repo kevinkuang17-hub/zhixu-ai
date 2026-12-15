@@ -1938,6 +1938,134 @@ def lq_remote_control():
     return render_template('lockquiz/remote_control.html', rows=rows)
 
 
+@app.route('/api/mobile/pc-control', methods=['GET', 'POST'])
+@login_required
+def api_mobile_pc_control():
+    """原生移动 App 专用：一键控制孩子电脑（打开/开放时长/打卡锁屏/关闭停用）、布置学习任务、实时开关应用授权。"""
+    if session.get('zx_device_child_mode') or getattr(current_user, 'role', '') == 'student':
+        return jsonify({'ok': False, 'error': '仅家长或管理员可操作电脑管控'}), 403
+    is_admin = getattr(current_user, 'role', '') == 'admin'
+    all_active = LqDevice.query.filter_by(is_active=True).order_by(LqDevice.id.desc()).all()
+    cur_uname = (getattr(current_user, 'username', '') or '').strip().lower()
+    if is_admin:
+        devices = all_active
+    else:
+        devices = []
+        for d in all_active:
+            if d.owner_id == current_user.id:
+                devices.append(d)
+                continue
+            sv = [str(x).strip().lower() for x in (_lq_load_cfg(d).get('shared_viewers') or []) if str(x).strip()]
+            if cur_uname and cur_uname in sv:
+                devices.append(d)
+    if request.method == 'GET':
+        now_dt = get_local_now()
+        out = []
+        for d in devices:
+            rc = _get_device_remote_control(d)
+            dcfg = _lq_load_cfg(d)
+            online = bool(d.last_seen and abs((now_dt - d.last_seen).total_seconds()) <= 90)
+            out.append({
+                'id': d.id,
+                'name': d.name or f'学习电脑 #{d.id}',
+                'online': online,
+                'last_seen': d.last_seen.strftime('%m-%d %H:%M') if d.last_seen else '从未在线',
+                'computer_enabled': bool(rc.get('computer_enabled', True)),
+                'lock_message': str(rc.get('lock_message') or ''),
+                'daily_task_note': str(dcfg.get('daily_task_note') or ''),
+                'daily_quiz_count': int(dcfg.get('daily_quiz_count') or 5),
+                'apps': {
+                    'xiaodou_enabled': bool(rc.get('xiaodou_enabled', True)),
+                    'allow_learning': bool(rc.get('allow_learning', True)),
+                    'allow_duolingo': bool(rc.get('allow_duolingo', True)),
+                    'allow_science_lab': bool(rc.get('allow_science_lab', True)),
+                    'allow_quiet_book': bool(rc.get('allow_quiet_book', False)),
+                    'allow_perler_beads': bool(rc.get('allow_perler_beads', False)),
+                    'allow_beatbox': bool(rc.get('allow_beatbox', False)),
+                    'allow_guka_squishy': bool(rc.get('allow_guka_squishy', False)),
+                    'allow_story_book': bool(rc.get('allow_story_book', False)),
+                    'allow_dream_town': bool(rc.get('allow_dream_town', False)),
+                    'allow_pets': bool(rc.get('allow_pets', True)),
+                    'allow_ai_apps': bool(rc.get('allow_ai_apps', False)),
+                    'allow_wechat_checkin': bool(rc.get('allow_wechat_checkin', False)),
+                    'allow_online_class': bool(rc.get('allow_online_class', False)),
+                },
+            })
+        return jsonify({'ok': True, 'devices': out})
+
+    data = request.get_json(silent=True) or {}
+    dev_id = int(data.get('device_id') or 0)
+    dev = next((d for d in devices if d.id == dev_id), None)
+    if not dev:
+        return jsonify({'ok': False, 'error': '未找到该学习电脑或无管理权限'}), 404
+    action = str(data.get('action') or '').strip()
+    rc = _get_device_remote_control(dev)
+    dcfg = _lq_load_cfg(dev)
+    msg = '已更新'
+    if action == 'unlock_pc':
+        rc['computer_enabled'] = True
+        rc['unlock_now_seq'] = int(rc.get('unlock_now_seq') or 0) + 1
+        dcfg['hard_lock_at'] = 0
+        dcfg['force_lock_at'] = 0
+        dcfg['open_now_at'] = time.time()
+        dcfg['remote_override_until'] = 0
+        msg = '✅ 已打开并恢复电脑使用（约 5 秒内生效）'
+    elif action == 'timed_unlock':
+        mins = max(5, min(180, int(data.get('minutes') or 20)))
+        rc['computer_enabled'] = True
+        rc['unlock_now_seq'] = int(rc.get('unlock_now_seq') or 0) + 1
+        dcfg['hard_lock_at'] = 0
+        dcfg['force_lock_at'] = 0
+        dcfg['open_now_at'] = time.time()
+        dcfg['remote_override_until'] = time.time() + mins * 60
+        msg = f'✅ 已临时开放电脑 {mins} 分钟，到时自动锁回打卡页'
+    elif action == 'study_lock_now':
+        rc['computer_enabled'] = True
+        rc['study_lock_seq'] = int(rc.get('study_lock_seq') or 0) + 1
+        dcfg['hard_lock_at'] = 0
+        dcfg['force_lock_at'] = time.time()
+        dcfg['remote_override_until'] = 0
+        dcfg['pause_date'] = ''
+        msg = '🔒 已下发【立即进入学习打卡锁屏】（约 5 秒内生效）'
+    elif action == 'lock_pc':
+        rc['computer_enabled'] = False
+        dcfg['hard_lock_at'] = time.time()
+        dcfg['remote_override_until'] = 0
+        msg = '⛔ 已远程关闭/暂停该电脑使用（约 5 秒内生效）'
+    elif action == 'assign_task':
+        task_txt = str(data.get('task_text') or '').strip()[:200]
+        q_cnt = max(3, min(30, int(data.get('quiz_count') or dcfg.get('daily_quiz_count') or 5)))
+        dcfg['daily_task_note'] = task_txt
+        dcfg['daily_quiz_count'] = q_cnt
+        if task_txt:
+            rc['lock_message'] = f'今日学习任务：{task_txt}'
+        if data.get('lock_now'):
+            rc['computer_enabled'] = True
+            rc['study_lock_seq'] = int(rc.get('study_lock_seq') or 0) + 1
+            dcfg['force_lock_at'] = time.time()
+        msg = f'📝 学习任务已下发到「{dev.name or dev.id}」（每日 {q_cnt} 题）'
+    elif action == 'toggle_app':
+        key = str(data.get('key') or '').strip()
+        allowed_keys = {
+            'xiaodou_enabled', 'allow_learning', 'allow_duolingo', 'allow_science_lab',
+            'allow_quiet_book', 'allow_perler_beads', 'allow_beatbox', 'allow_guka_squishy',
+            'allow_story_book', 'allow_dream_town', 'allow_pets', 'allow_ai_apps',
+            'allow_wechat_checkin', 'allow_online_class',
+        }
+        if key not in allowed_keys:
+            return jsonify({'ok': False, 'error': '不支持的授权项'}), 400
+        enabled = bool(data.get('enabled'))
+        rc[key] = enabled
+        msg = '✅ 授权已更新并实时同步到孩子电脑' if enabled else '🔒 已关闭该应用授权，孩子电脑端将自动隐藏'
+    else:
+        return jsonify({'ok': False, 'error': '未知指令'}), 400
+
+    dev.config_json = json.dumps(dcfg, ensure_ascii=False)
+    _save_device_remote_control(dev, rc)
+    db.session.commit()
+    return jsonify({'ok': True, 'msg': msg, 'computer_enabled': bool(rc.get('computer_enabled', True))})
+
+
 @app.route('/lockquiz/remote-control/send-report', methods=['POST'])
 @login_required
 def lq_remote_control_send_report():

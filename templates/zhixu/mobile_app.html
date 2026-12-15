@@ -73,6 +73,20 @@ input,textarea{user-select:text;-webkit-user-select:text;-webkit-touch-callout:d
 .m-dev-badge{font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px}
 .m-dev-on{background:#dcfce7;color:#166534}
 .m-dev-off{background:#f1f5f9;color:#64748b}
+.m-ctrl-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.m-ctrl-btn{border:0;border-radius:18px;padding:14px 10px;font-size:13.5px;font-weight:900;color:#fff;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;box-shadow:0 8px 18px rgba(15,23,42,.12);transition:transform .12s}
+.m-ctrl-btn:active{transform:scale(.95)}
+.m-ctrl-btn span.sub{font-size:11px;font-weight:600;opacity:.9}
+.m-switch-row{display:flex;align-items:center;justify-content:space-between;padding:11px 2px;border-bottom:1px solid #f1f5f9;font-size:13.5px;font-weight:800;color:#1e293b}
+.m-switch-row:last-child{border-bottom:0}
+.m-switch{position:relative;display:inline-block;width:46px;height:26px;flex-shrink:0}
+.m-switch input{opacity:0;width:0;height:0}
+.m-slider{position:absolute;cursor:pointer;inset:0;background:#cbd5e1;border-radius:999px;transition:.2s}
+.m-slider:before{position:absolute;content:"";height:20px;width:20px;left:3px;bottom:3px;background:#fff;border-radius:50%;box-shadow:0 2px 6px rgba(0,0,0,.2);transition:.2s}
+.m-switch input:checked+.m-slider{background:linear-gradient(135deg,#4f46e5,#06b6d4)}
+.m-switch input:checked+.m-slider:before{transform:translateX(20px)}
+.m-task-ta{width:100%;border:1.5px solid #e2e8f0;border-radius:14px;padding:10px 12px;font-size:14px;background:#f8fafc;color:#0f172a;resize:none;outline:none;font-family:inherit}
+.m-task-ta:focus{border-color:#4f46e5;background:#fff}
 .m-quick-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .m-q-card{border:1px solid rgba(148,163,184,.18);border-radius:20px;background:#fff;padding:14px;text-align:left;cursor:pointer;box-shadow:0 4px 14px rgba(15,23,42,.04)}
 .m-q-card:active{transform:scale(.97)}
@@ -201,19 +215,68 @@ input,textarea{user-select:text;-webkit-user-select:text;-webkit-touch-callout:d
       </div>
 
       {% if devices %}
-      <div class="m-sec-title"><span>已绑定孩子电脑</span><span class="m-sec-sub">远程守护</span></div>
+      <div class="m-sec-title"><span>已绑定孩子电脑</span><span class="m-sec-sub">点开立即管控</span></div>
       <div class="m-card">
         {% for d in devices %}
-        <div class="m-dev-row" onclick="openModule('电脑远程管控','/lockquiz/device/{{ d.id }}?embed=1','study')" style="cursor:pointer">
+        <div class="m-dev-row" onclick="switchTab('control', {{ d.id }})" style="cursor:pointer">
           <div>
             <div style="font-size:14px;font-weight:800">💻 {{ d.name }}</div>
-            <div style="font-size:11.5px;color:#64748b;margin-top:2px">点击进入远程锁屏、授权应用与时长管控</div>
+            <div style="font-size:11.5px;color:#64748b;margin-top:2px">打开/关闭电脑 · 布置学习任务 · 应用授权开关</div>
           </div>
           <span class="m-dev-badge {{ 'm-dev-on' if d.online else 'm-dev-off' }}">{{ '● 在线' if d.online else '离线' }}</span>
         </div>
         {% endfor %}
       </div>
       {% endif %}
+    </div>
+
+    <!-- Tab 3: 原生电脑管控中心（打开/关闭/布置任务/应用授权） -->
+    <div class="m-scroll" id="viewControl" style="display:none">
+      <div id="mCtrlLoading" class="m-card" style="text-align:center;color:#64748b;font-size:13px">正在同步孩子电脑状态…</div>
+      <div id="mCtrlContent" style="display:none">
+        <div class="m-card" style="padding:12px 14px">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+            <select id="mDevSelect" onchange="renderSelectedDevice()" style="flex:1;height:40px;border:1.5px solid #e2e8f0;border-radius:12px;padding:0 10px;font-size:14px;font-weight:800;background:#f8fafc;color:#0f172a"></select>
+            <span id="mDevStatusPill" class="m-dev-badge m-dev-off">离线</span>
+          </div>
+          <div id="mDevSubInfo" style="font-size:11.5px;color:#64748b;margin-top:6px"></div>
+        </div>
+
+        <div class="m-sec-title"><span>一键控制电脑助手</span><span class="m-sec-sub">约 5 秒生效</span></div>
+        <div class="m-ctrl-grid">
+          <button type="button" class="m-ctrl-btn" style="background:linear-gradient(135deg,#10b981,#059669)" onclick="sendPcAction('unlock_pc')">
+            <span>🔓 打开电脑</span><span class="sub">解锁并恢复使用</span>
+          </button>
+          <button type="button" class="m-ctrl-btn" style="background:linear-gradient(135deg,#3b82f6,#06b6d4)" onclick="sendPcAction('timed_unlock',{minutes:20})">
+            <span>⏱️ 开放 20 分钟</span><span class="sub">到时自动锁屏</span>
+          </button>
+          <button type="button" class="m-ctrl-btn" style="background:linear-gradient(135deg,#f59e0b,#f97316)" onclick="sendPcAction('study_lock_now')">
+            <span>📚 立即打卡锁屏</span><span class="sub">强制回到学习页</span>
+          </button>
+          <button type="button" class="m-ctrl-btn" style="background:linear-gradient(135deg,#ef4444,#e11d48)" onclick="sendPcAction('lock_pc')">
+            <span>⛔ 关闭电脑</span><span class="sub">暂停整机使用</span>
+          </button>
+        </div>
+
+        <div class="m-sec-title"><span>布置今日学习任务</span><span class="m-sec-sub">实时推送到孩子电脑</span></div>
+        <div class="m-card">
+          <textarea id="mTaskInput" class="m-task-ta" rows="2" placeholder="例如：完成 10 道数学打卡 + 知序多邻国闯关 1 课"></textarea>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;flex-wrap:wrap">
+            <label style="font-size:12.5px;font-weight:800;color:#334155">每日题量：
+              <select id="mQuizCount" style="border:1px solid #cbd5e1;border-radius:10px;padding:4px 8px;font-weight:800">
+                <option value="5">5 题</option><option value="10">10 题</option><option value="15">15 题</option><option value="20">20 题</option>
+              </select>
+            </label>
+            <label style="font-size:12px;color:#475569;display:inline-flex;align-items:center;gap:4px">
+              <input type="checkbox" id="mTaskLockNow"> 同时立即锁屏提醒
+            </label>
+          </div>
+          <button type="button" class="m-btn-primary" style="height:42px;font-size:14px;margin-top:12px" onclick="sendAssignTask()">🚀 立即布置任务到孩子电脑</button>
+        </div>
+
+        <div class="m-sec-title"><span>电脑端应用授权开关</span><span class="m-sec-sub">滑动即刻同步</span></div>
+        <div class="m-card" id="mAppAuthList" style="padding:6px 14px"></div>
+      </div>
     </div>
 
     <!-- Tab 5: 我的 -->
@@ -237,8 +300,8 @@ input,textarea{user-select:text;-webkit-user-select:text;-webkit-touch-callout:d
   <nav class="m-tabbar" id="mTabbar">
     <button type="button" class="m-tab active" data-tab="home" onclick="switchTab('home')"><span class="t-i">🏠</span><span>首页</span></button>
     <button type="button" class="m-tab" data-tab="study" onclick="openModule('智能学习中心','/lockquiz?embed=1','study')"><span class="t-i">🎯</span><span>智学</span></button>
-    <button type="button" class="m-tab" data-tab="duolingo" onclick="openModule('知序多邻国','/zhixu/duolingo?embed=1','duolingo')"><span class="t-i">🦉</span><span>多邻国</span></button>
-    <button type="button" class="m-tab" data-tab="creative" onclick="openModule('3D 立体安静书','/zhixu/quiet-book?embed=1','creative')"><span class="t-i">🎨</span><span>创意馆</span></button>
+    <button type="button" class="m-tab" data-tab="control" onclick="switchTab('control')"><span class="t-i">🛡️</span><span>管控</span></button>
+    <button type="button" class="m-tab" data-tab="creative" onclick="openModule('知序多邻国','/zhixu/duolingo?embed=1','creative')"><span class="t-i">🎨</span><span>创意馆</span></button>
     <button type="button" class="m-tab" data-tab="me" onclick="switchTab('me')"><span class="t-i">👤</span><span>我的</span></button>
   </nav>
 </div>
@@ -308,18 +371,132 @@ function setActiveTab(k) {
   });
 }
 
-function switchTab(k) {
+var _pcDevices = [];
+var _selectedDevId = 0;
+var APP_AUTH_META = [
+  ['xiaodou_enabled', '🎙️ 知序小豆 AI 语音助手'],
+  ['allow_learning', '📚 智能学习中心 & 电子书'],
+  ['allow_duolingo', '🦉 知序多邻国英语闯关'],
+  ['allow_science_lab', '🔬 3D 科学实验（电子百拼 & 冰壶）'],
+  ['allow_quiet_book', '📖 3D 互动立体安静书'],
+  ['allow_perler_beads', '🧩 3D 立体拼豆工坊'],
+  ['allow_beatbox', '🎵 萌宠节奏盒子'],
+  ['allow_guka_squishy', '🎀 奶油胶咕卡与捏捏乐'],
+  ['allow_story_book', '✨ AI 魔法冒险绘本'],
+  ['allow_dream_town', '🏙️ 梦想小镇财商'],
+  ['allow_pets', '🐾 AI 萌宠成长乐园'],
+  ['allow_ai_apps', '🚀 AI 学习应用广场'],
+  ['allow_wechat_checkin', '💬 微信打卡临时通道'],
+  ['allow_online_class', '🖥️ 线上网课专属模式']
+];
+
+async function loadPcControl(preferDevId) {
+  var ld = document.getElementById('mCtrlLoading');
+  var ct = document.getElementById('mCtrlContent');
+  if (!ld || !ct) return;
+  ld.style.display = 'block';
+  ld.textContent = '正在同步孩子电脑状态…';
+  ct.style.display = 'none';
+  try {
+    var r = await fetch('/api/mobile/pc-control?_t=' + Date.now(), { credentials: 'same-origin' });
+    var d = await r.json();
+    if (!d || !d.ok) { ld.textContent = (d && d.error) || '暂无电脑管控权限'; return; }
+    _pcDevices = d.devices || [];
+    if (!_pcDevices.length) {
+      ld.innerHTML = '暂未绑定孩子电脑。<br><button type="button" class="m-btn-primary" style="height:40px;font-size:13px;margin-top:12px" onclick="openModule(\'绑定学习电脑\',\'/lockquiz/remote?embed=1\',\'control\')">➕ 去绑定孩子电脑</button>';
+      return;
+    }
+    var sel = document.getElementById('mDevSelect');
+    sel.innerHTML = _pcDevices.map(function (dev) {
+      return '<option value="' + dev.id + '">💻 ' + String(dev.name).replace(/</g, '&lt;') + '</option>';
+    }).join('');
+    if (preferDevId && _pcDevices.some(function (x) { return x.id == preferDevId; })) {
+      sel.value = String(preferDevId);
+    } else if (_selectedDevId && _pcDevices.some(function (x) { return x.id == _selectedDevId; })) {
+      sel.value = String(_selectedDevId);
+    }
+    ld.style.display = 'none';
+    ct.style.display = 'block';
+    renderSelectedDevice();
+  } catch (e) {
+    ld.textContent = '加载失败，请检查网络后重试';
+  }
+}
+
+function renderSelectedDevice() {
+  var sel = document.getElementById('mDevSelect');
+  if (!sel) return;
+  _selectedDevId = Number(sel.value || 0);
+  var dev = _pcDevices.find(function (x) { return x.id === _selectedDevId; }) || _pcDevices[0];
+  if (!dev) return;
+  var pill = document.getElementById('mDevStatusPill');
+  pill.textContent = dev.online ? '● 在线' : '离线';
+  pill.className = 'm-dev-badge ' + (dev.online ? 'm-dev-on' : 'm-dev-off');
+  document.getElementById('mDevSubInfo').textContent = (dev.computer_enabled ? '🟢 电脑当前允许学习使用' : '⛔ 电脑当前已远程暂停') + ' · 最近心跳：' + dev.last_seen;
+  document.getElementById('mTaskInput').value = dev.daily_task_note || '';
+  document.getElementById('mQuizCount').value = String([5, 10, 15, 20].indexOf(dev.daily_quiz_count) >= 0 ? dev.daily_quiz_count : 5);
+  var list = document.getElementById('mAppAuthList');
+  list.innerHTML = APP_AUTH_META.map(function (it) {
+    var k = it[0], name = it[1], on = !!(dev.apps && dev.apps[k]);
+    return '<div class="m-switch-row"><span>' + name + '</span>'
+      + '<label class="m-switch"><input type="checkbox" ' + (on ? 'checked' : '') + ' onchange="togglePcApp(\'' + k + '\', this.checked)"><span class="m-slider"></span></label></div>';
+  }).join('');
+}
+
+async function sendPcAction(action, extra) {
+  if (!_selectedDevId) return;
+  showBanner('⏳ 正在向孩子电脑发送指令…');
+  try {
+    var payload = Object.assign({ device_id: _selectedDevId, action: action }, extra || {});
+    var r = await fetch('/api/mobile/pc-control', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify(payload)
+    });
+    var d = await r.json();
+    showBanner((d && (d.msg || d.error)) || '操作完成', 2600);
+    if (d && d.ok) {
+      var dev = _pcDevices.find(function (x) { return x.id === _selectedDevId; });
+      if (dev && typeof d.computer_enabled === 'boolean') {
+        dev.computer_enabled = d.computer_enabled;
+        renderSelectedDevice();
+      }
+    }
+  } catch (e) {
+    showBanner('⚠️ 指令发送失败，请检查网络', 2400);
+  }
+}
+
+function sendAssignTask() {
+  var txt = (document.getElementById('mTaskInput').value || '').trim();
+  var cnt = Number(document.getElementById('mQuizCount').value || 5);
+  var lockNow = !!document.getElementById('mTaskLockNow').checked;
+  if (!txt) { showBanner('请先输入要布置的学习任务内容', 2000); return; }
+  sendPcAction('assign_task', { task_text: txt, quiz_count: cnt, lock_now: lockNow });
+}
+
+function togglePcApp(key, enabled) {
+  var dev = _pcDevices.find(function (x) { return x.id === _selectedDevId; });
+  if (dev && dev.apps) dev.apps[key] = enabled;
+  sendPcAction('toggle_app', { key: key, enabled: enabled });
+}
+
+function switchTab(k, devId) {
   var fw = document.getElementById('mFrameWrap');
   var vh = document.getElementById('viewHome');
+  var vc = document.getElementById('viewControl');
   var vm = document.getElementById('viewMe');
   var tl = document.getElementById('mTopLeft');
   var tt = document.getElementById('mTopTitle');
   if (fw) fw.classList.remove('open');
   if (vh) vh.style.display = (k === 'home') ? 'block' : 'none';
+  if (vc) vc.style.display = (k === 'control') ? 'block' : 'none';
   if (vm) vm.style.display = (k === 'me') ? 'block' : 'none';
   if (tl) tl.innerHTML = '<span class="m-top-brand"><img src="{{ url_for("static", filename="icons/icon-180.png") }}" alt="{{ brand }}">{{ brand }}</span>';
-  if (tt) tt.textContent = (k === 'me') ? '个人中心' : '';
+  if (tt) tt.textContent = (k === 'me') ? '个人中心' : ((k === 'control') ? '电脑远程管控' : '');
   setActiveTab(k);
+  if (k === 'control') loadPcControl(devId || 0);
 }
 
 function openModule(title, url, tabKey) {
