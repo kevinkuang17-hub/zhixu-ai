@@ -520,7 +520,7 @@ async function finishSystemQuiz(){
   }
 }
 
-let zxEyeOn=${eyeShieldOn ? 'true' : 'false'};
+let zxEyeOn=(typeof EYE_SHIELD_ON!=='undefined')?Boolean(EYE_SHIELD_ON):true;
 window.__toggleEyeShield=()=>{
   zxEyeOn=!zxEyeOn;
   const ov=document.getElementById('zxLockEyeOverlay');

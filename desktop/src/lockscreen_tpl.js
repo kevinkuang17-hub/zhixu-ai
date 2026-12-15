@@ -387,6 +387,7 @@ ${reasonSafe ? `<div style="background:#fef2f2;border-bottom:1.5px solid #fca5a5
 const BASE_URL=${JSON.stringify(baseUrl)};
 const DEV_KEY=${JSON.stringify(lockCfg.deviceKey || '')};
 const REQUIRE_FACE=${requireFace ? 'true' : 'false'};
+const EYE_SHIELD_ON=${eyeShieldOn ? 'true' : 'false'};
 const PARENT_PIN=${JSON.stringify(String(lockCfg.parentPin || '8888'))};
 let ADMIN_FACE_BYPASS=false;
 let ALL_MEMBERS=[];
