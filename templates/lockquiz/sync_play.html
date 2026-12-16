@@ -3,15 +3,32 @@
 {% include "_idle_guard.html" %}<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ title }} · 同步课堂</title>
 {# ★ 2026-09-28 家长预览同步课堂视频：iPad / Safari 原生放 HLS，其它浏览器用本站自带的 hls.js（static/vendor，不靠境外 CDN） #}
-<style>body{margin:0;background:#111;color:#eee;font-family:"Microsoft YaHei","PingFang SC",sans-serif}
-.bar{display:flex;gap:8px;align-items:center;padding:8px 12px;background:#1f2d3d}.bar b{margin-right:auto}
-.bar button{background:#34495e;color:#fff;border:0;border-radius:6px;padding:6px 12px;cursor:pointer}.bar button.on{background:#2f80ed}
-video{display:block;width:100%;height:calc(100vh - 48px);background:#000}.err{padding:30px;color:#f39c12;font-size:18px}</style></head>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0f172a;color:#f1f5f9;font-family:-apple-system,"Microsoft YaHei","PingFang SC",sans-serif;display:flex;flex-direction:column;min-height:100dvh}
+.bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:8px 12px;background:#1e293b;border-bottom:1px solid rgba(148,163,184,.18)}
+.bar b{margin-right:auto;font-size:14px}
+.bar button{background:#334155;color:#fff;border:0;border-radius:999px;padding:6px 12px;font-size:12.5px;font-weight:700;cursor:pointer}
+.bar button.on{background:linear-gradient(135deg,#2563eb,#06b6d4)}
+video{display:block;width:100%;flex:1;min-height:46vh;max-height:calc(100dvh - 150px);background:#000}
+.err{padding:30px;color:#f59e0b;font-size:16px;line-height:1.7}
+.ra-dock{background:#1e293b;border-top:1px solid rgba(148,163,184,.2);padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:8px}
+.ra-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.ra-btn{border:1px solid rgba(148,163,184,.28);background:#334155;color:#f8fafc;border-radius:999px;padding:6px 12px;font-size:12.5px;font-weight:800;cursor:pointer;white-space:nowrap}
+.ra-btn.act{background:linear-gradient(135deg,#10b981,#06b6d4);border-color:transparent;color:#fff}
+.ra-btn.mic{background:linear-gradient(135deg,#ec4899,#8b5cf6);border-color:transparent;color:#fff;box-shadow:0 4px 14px rgba(236,72,153,.35)}
+.ra-btn.mic.rec{background:linear-gradient(135deg,#ef4444,#f97316);animation:raPulse 1s infinite}
+@keyframes raPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
+.ra-status{font-size:12.5px;color:#bae6fd;background:rgba(15,23,42,.65);border:1px solid rgba(56,189,248,.22);border-radius:12px;padding:7px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+</style></head>
 <body>
-<div class="bar"><b>📺 {{ title }}{% if total > 1 %} <span style="font-weight:normal;opacity:.7">· 连续播放第 {{ pos + 1 }} / {{ total }} 节</span>{% endif %}</b>
+<div class="bar">
+  <button type="button" onclick="if(history.length>1){history.back();}else{window.close();}">← 返回</button>
+  <b>📺 {{ title }}{% if total > 1 %} <span style="font-weight:normal;opacity:.75">· 第 {{ pos + 1 }}/{{ total }} 节</span>{% endif %}</b>
   {% for v in vids %}<button data-i="{{ loop.index0 }}">第 {{ loop.index }} 课时</button>{% endfor %}
   {% if next_url %}<button onclick="location.href={{ next_url|tojson }}">下一节 ›</button>{% endif %}
-  {% if diag_url %}<button id="diagBtn">诊断</button>{% endif %}</div>
+  {% if diag_url %}<button id="diagBtn">诊断</button>{% endif %}
+</div>
 <div id="diag" style="display:none;padding:12px 16px;background:#1f2d3d;color:#eee;font-size:14px;line-height:1.8"></div>
 {% if aiv_mp4 %}<div style="padding:6px 16px;color:#cfe;font-size:14px">🤖 这节课在国家平台是加密的，下面放的是 <b>AI 老师讲解</b>；
   想看真人老师可以 <a href="{{ platform_url }}" target="_blank" rel="noopener" style="color:#9cf">在国家平台打开 ›</a></div>{% endif %}
@@ -28,7 +45,7 @@ video{display:block;width:100%;height:calc(100vh - 48px);background:#000}.err{pa
 (function () {
   var URL = {{ cache_url|tojson }}, box = document.getElementById('cacheTxt'), bar = document.getElementById('cacheBar');
   function poll(first) {
-    fetch(URL, { method: first ? 'POST' : 'GET', credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) {
+    fetch(URL, { method: first ? 'POST' : 'GET', headers: first ? { 'X-CSRF-Token': {{ csrf_token_value|tojson }} } : {}, credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) {
       if (d.cached) { location.reload(); return; }
       if (d.err && String(d.err).indexOf('PROTECTED') === 0) { location.reload(); return; }    // 平台加密课：刷新成「在国家平台打开」
       if (d.err) { box.innerHTML = '<span style="color:#f39c12">存不下来：' + String(d.err).replace(/</g, '&lt;') + '</span>（点上面「诊断」看是哪一步，把结果截图发给管理员）'; return; }
@@ -40,7 +57,23 @@ video{display:block;width:100%;height:calc(100vh - 48px);background:#000}.err{pa
 })();
 </script>
 {% elif err %}<div class="err">这节课的视频取不到：{{ err }}</div><script>setTimeout(function(){ document.getElementById('diagBtn') && document.getElementById('diagBtn').click(); }, 300);</script>{% elif not vids %}<div class="err">这节课没有视频</div>{% else %}
-<video id="v" controls playsinline></video><div class="err" id="e" style="display:none"></div>{% endif %}
+<video id="v" controls playsinline></video><div class="err" id="e" style="display:none"></div>
+<!-- 🎙️ 智能跟读伴学控制台：慢速跟读 / 退5秒重听 / A-B复读 / 老师读完我来跟读 -->
+<div class="ra-dock" id="raDock">
+  <div class="ra-row">
+    <button type="button" class="ra-btn mic" id="raMicBtn" onclick="raToggleShadow()">🎙️ 跟着老师读这一句</button>
+    <button type="button" class="ra-btn" onclick="raRewind(5)">⏪ 退5秒重听</button>
+    <button type="button" class="ra-btn" id="raSpd075" onclick="raSetSpeed(0.75)">🐢 0.75x慢速</button>
+    <button type="button" class="ra-btn act" id="raSpd100" onclick="raSetSpeed(1.0)">1.0x原速</button>
+    <button type="button" class="ra-btn" id="raSpd125" onclick="raSetSpeed(1.25)">⚡ 1.25x</button>
+    <button type="button" class="ra-btn" id="raAbBtn" onclick="raToggleAB()">🔁 A-B复读</button>
+    <button type="button" class="ra-btn" id="raLangBtn" onclick="raToggleLang()">🌐 中文课文</button>
+  </div>
+  <div class="ra-status">
+    <span id="raTip">💡 点击「🎙️ 跟着老师读这一句」自动暂停视频，大声跟读完自动继续播放！</span>
+    <strong id="raCount" style="color:#fde047">🔥 今日跟读：0 句</strong>
+  </div>
+</div>{% endif %}
 <script src="{{ url_for('static', filename='vendor/hls.min.js') }}"></script>
 <script>
 var VIDS = {{ vids|tojson }}, hls = null;
@@ -83,6 +116,119 @@ if (document.getElementById('diagBtn')) {
   setTimeout(function () { if (VIDS.length && !STARTED) { diag(); } }, 20000);   // 存档播放一般秒开；在线播放 20 秒没动静自动诊断
 }
 if (VIDS.length && document.getElementById('v')) { play(0); }
+
+// ── 🎙️ 同步课堂「智能跟读伴学引擎」：变速 + 退5秒 + A-B 区间复读 + 开口跟读自动续播 ──
+(function () {
+  var v = document.getElementById('v');
+  if (!v) return;
+  var abA = null, abB = null, raLang = 'zh-CN', raRec = null, raListening = false, raCnt = 0, raSilence = null, raText = '';
+  try {
+    var k = 'zx_sync_read_cnt_' + new Date().toISOString().slice(0, 10);
+    raCnt = parseInt(localStorage.getItem(k) || '0', 10) || 0;
+    document.getElementById('raCount').textContent = '🔥 今日跟读：' + raCnt + ' 句';
+  } catch (_) {}
+
+  window.raSetSpeed = function (spd) {
+    v.playbackRate = spd;
+    ['075', '100', '125'].forEach(function (id) {
+      var b = document.getElementById('raSpd' + id);
+      if (b) b.classList.toggle('act', Math.abs(spd - (+id / 100)) < 0.02);
+    });
+    document.getElementById('raTip').textContent = '🎚️ 已切换播放速度：' + spd + 'x（慢速最适合跟着老师逐句读哦！）';
+  };
+  window.raRewind = function (sec) {
+    v.currentTime = Math.max(0, (v.currentTime || 0) - (sec || 5));
+    v.play().catch(function () {});
+    document.getElementById('raTip').textContent = '⏪ 已回退 ' + (sec || 5) + ' 秒，再听一遍老师发音吧！';
+  };
+  window.raToggleAB = function () {
+    var btn = document.getElementById('raAbBtn');
+    if (abA === null) {
+      abA = v.currentTime || 0;
+      btn.textContent = '🔁 设B点 (' + Math.floor(abA) + 's~?)';
+      btn.classList.add('act');
+      document.getElementById('raTip').textContent = '🔁 已设复读起点 A=' + Math.floor(abA) + '秒，播到想结束的地方再点一次设 B 点！';
+    } else if (abB === null) {
+      abB = Math.max(abA + 2, v.currentTime || (abA + 5));
+      btn.textContent = '🔁 复读中 (' + Math.floor(abA) + 's-' + Math.floor(abB) + 's) ✕';
+      document.getElementById('raTip').textContent = '🔁 A-B 循环复读已开启，点一下即可取消！';
+      v.currentTime = abA;
+      v.play().catch(function () {});
+    } else {
+      abA = null; abB = null;
+      btn.textContent = '🔁 A-B复读';
+      btn.classList.remove('act');
+      document.getElementById('raTip').textContent = '✅ 已关闭 A-B 区间复读，恢复正常播放。';
+    }
+  };
+  v.addEventListener('timeupdate', function () {
+    if (abA !== null && abB !== null && v.currentTime >= abB) {
+      v.currentTime = abA;
+      v.play().catch(function () {});
+    }
+  });
+  window.raToggleLang = function () {
+    raLang = (raLang === 'zh-CN') ? 'en-US' : 'zh-CN';
+    document.getElementById('raLangBtn').textContent = raLang === 'zh-CN' ? '🌐 中文课文' : '🌐 英语跟读';
+    document.getElementById('raTip').textContent = '🌐 跟读识别语言已切换为：' + (raLang === 'zh-CN' ? '中文语文/古诗' : '英语课文朗读');
+  };
+  function stopShadow(autoResume) {
+    raListening = false;
+    if (raSilence) { clearTimeout(raSilence); raSilence = null; }
+    var btn = document.getElementById('raMicBtn');
+    btn.classList.remove('rec');
+    btn.textContent = '🎙️ 跟着老师读这一句';
+    if (raRec) {
+      var o = raRec; raRec = null;
+      try { o.onresult = o.onerror = o.onend = null; o.abort(); } catch (_) {}
+    }
+    if (raText.trim()) {
+      raCnt++;
+      try { localStorage.setItem('zx_sync_read_cnt_' + new Date().toISOString().slice(0, 10), String(raCnt)); } catch (_) {}
+      document.getElementById('raCount').textContent = '🔥 今日跟读：' + raCnt + ' 句';
+      document.getElementById('raTip').textContent = '🌟 读得太棒啦！「' + raText.trim() + '」 · 1.5秒后自动继续播放下一句！';
+      if (autoResume) setTimeout(function () { v.play().catch(function () {}); }, 1500);
+    } else if (autoResume) {
+      document.getElementById('raTip').textContent = '🎤 已停止跟读，点播放或再点麦克风随时继续！';
+    }
+    raText = '';
+  }
+  window.raToggleShadow = function () {
+    if (raListening) { stopShadow(true); return; }
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) {
+      v.pause();
+      document.getElementById('raTip').textContent = '💡 已为你暂停视频，现在大声跟着老师读一遍，读完点播放继续！（建议使用 Chrome/Edge 开启自动语音识别）';
+      return;
+    }
+    v.pause();
+    raText = '';
+    raListening = true;
+    var btn = document.getElementById('raMicBtn');
+    btn.classList.add('rec');
+    btn.textContent = '⏹️ 正在听你跟读…(说完自动继续)';
+    document.getElementById('raTip').textContent = '👂 老师停下来听你读啦，请大声跟着读这一句～';
+    var rec = new SR();
+    raRec = rec;
+    rec.lang = raLang;
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.onresult = function (e) {
+      if (!raListening || raRec !== rec) return;
+      var s = '';
+      for (var i = 0; i < e.results.length; i++) s += (e.results[i][0] && e.results[i][0].transcript) || '';
+      raText = s.trim();
+      if (raText) {
+        document.getElementById('raTip').textContent = '🎙️ 听到你读：' + raText;
+        if (raSilence) clearTimeout(raSilence);
+        raSilence = setTimeout(function () { if (raListening && raRec === rec) stopShadow(true); }, 1600);
+      }
+    };
+    rec.onerror = function () { if (raRec === rec) stopShadow(false); };
+    rec.onend = function () { if (raRec === rec && raListening) stopShadow(true); };
+    try { rec.start(); } catch (_) { stopShadow(false); }
+  };
+})();
 if (window.parent !== window) { document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { window.parent.postMessage('lqCloseRead', location.origin); } }); }
 </script>
 </body></html>
