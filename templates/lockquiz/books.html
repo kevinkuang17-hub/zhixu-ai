@@ -33,25 +33,51 @@
     <button class="btn btn-sm btn-success text-nowrap">保存凭证</button></form>
 
     </details>
-<div class="fw-semibold">第 2 步：找课本</div>
-  <div class="small text-secondary mb-1">平台目录：{% if se_cat_running %}<span class="text-info fw-semibold">正在拉取：{{ se_cat.progress }}（页面每 5 秒自动刷新）</span>
-    {% elif se_cat.get('items') %}{{ se_cat['items']|length }} 本（{{ se_cat.at }} 拉取，已存在服务器上，搜索直接用，不用每次拉；平台上新书一般一学期更新一次）{% else %}还没拉取（拉一次存在服务器上，以后直接搜）{% endif %}
+<div class="fw-semibold">第 2 步：找课本与同步课堂视频 <span class="badge bg-primary-subtle text-primary">✨ 无需打开外网网站 · 站内一键选课</span></div>
+  <div class="small text-secondary mb-2">平台目录：{% if se_cat_running %}<span class="text-info fw-semibold">正在拉取：{{ se_cat.progress }}（页面每 5 秒自动刷新）</span>
+    {% elif se_cat.get('items') %}{{ se_cat['items']|length }} 本（{{ se_cat.at }} 拉取，已存在服务器上，**无需打开国家平台网站**直接筛选与下载）{% else %}还没拉取（点右侧「拉取平台目录」存到服务器后，以后再也不用打开国家平台网站）{% endif %}
     {% if se_cat.get('err') %}<span class="text-danger">· 最近一次拉取失败（{{ se_cat.err_at }}）：{{ se_cat.err }}</span>{% endif %}</div>
-  <div class="d-flex flex-wrap gap-2 mb-2">
-    <form method="get" class="d-flex gap-2"><input name="se_q" value="{{ se_q }}" class="form-control form-control-sm" placeholder="关键字，如：三年级 英语 PEP" style="min-width:260px">
-      <button class="btn btn-sm btn-primary text-nowrap">搜索</button></form>
-    <form method="post"><input type="hidden" name="act" value="se_catalog"><button class="btn btn-sm btn-outline-secondary">{{ '更新平台目录' if se_cat.get('items') else '拉取平台目录' }}</button></form>
-    {% if se_cat.get('items') %}<a class="btn btn-sm btn-success" href="{{ url_for('lq_books_platform') }}">📚 按学段 / 学科 / 版本 / 年级浏览（带封面）</a>{% endif %}
+  <!-- 四级免打字快速选书筛选条（学段/年级/学科/版本一键组合） -->
+  <div class="p-2 mb-2 rounded-3 border bg-light-subtle" id="seQuickFilterBar">
+    <div class="d-flex flex-wrap gap-1 align-items-center mb-1">
+      <span class="small fw-bold text-secondary me-1">快速选年级：</span>
+      {% for g in ['一年级','二年级','三年级','四年级','五年级','六年级','七年级','八年级','九年级','高一','高二'] %}
+      <button type="button" class="btn btn-xs btn-outline-primary rounded-pill py-0 px-2" style="font-size:11.5px" onclick="seAddFilter('{{ g }}')">{{ g }}</button>
+      {% endfor %}
+    </div>
+    <div class="d-flex flex-wrap gap-1 align-items-center">
+      <span class="small fw-bold text-secondary me-1">学科与版本：</span>
+      {% for s in ['语文','数学','英语','科学','物理','化学','人教版','PEP','北师大','苏教版'] %}
+      <button type="button" class="btn btn-xs btn-outline-success rounded-pill py-0 px-2" style="font-size:11.5px" onclick="seAddFilter('{{ s }}')">{{ s }}</button>
+      {% endfor %}
+      <a class="btn btn-xs btn-outline-dark rounded-pill py-0 px-2 ms-auto" style="font-size:11.5px" href="{{ url_for('download_center') }}">🧩 下载浏览器扩展（免书签自动同步）</a>
+    </div>
   </div>
+  <div class="d-flex flex-wrap gap-2 mb-2">
+    <form method="get" id="seSearchForm" class="d-flex gap-2"><input id="seQInput" name="se_q" value="{{ se_q }}" class="form-control form-control-sm" placeholder="点上方标签或输入关键字，如：三年级 英语 PEP" style="min-width:260px">
+      <button class="btn btn-sm btn-primary text-nowrap">🔍 站内搜索</button></form>
+    <form method="post"><input type="hidden" name="act" value="se_catalog"><button class="btn btn-sm btn-outline-secondary">{{ '🔄 更新平台目录' if se_cat.get('items') else '📥 拉取平台目录' }}</button></form>
+    {% if se_cat.get('items') %}<a class="btn btn-sm btn-success" href="{{ url_for('lq_books_platform') }}">📚 按学段 / 学科 / 版本 / 年级浏览（带封面）</a>{% endif %}
+    <form method="post" class="d-inline"><input type="hidden" name="act" value="sync_autobind"><button class="btn btn-sm btn-warning fw-bold">🎬 一键自动匹配全部同步课堂视频</button></form>
+  </div>
+  <script>
+  function seAddFilter(tok){
+    var inp = document.getElementById('seQInput'); if (!inp) return;
+    var parts = (inp.value || '').trim().split(/\s+/).filter(Boolean);
+    if (parts.indexOf(tok) === -1) parts.push(tok);
+    inp.value = parts.join(' ');
+    document.getElementById('seSearchForm').submit();
+  }
+  </script>
 
-  <form method="post"><input type="hidden" name="act" value="se_download">
+  <form method="post" id="seQuickImport"><input type="hidden" name="act" value="se_download">
   <a id="seResults"></a>{% if se_q %}{% if se_res %}
   <div class="table-responsive" style="max-height:320px"><table class="table table-sm small mb-2" data-no-search><thead class="table-light"><tr><th></th><th>课本</th><th>学段 / 学科 / 版本 / 年级</th></tr></thead>
     <tbody>{% for b in se_res %}<tr><td><input type="checkbox" name="se_id" value="{{ b.id }}"></td><td><a href="{{ url_for('lq_smartedu_read', cid=b.id) }}" data-read-modal="{{ b.title }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary py-0 me-1">📖 看书</a>{{ b.title }}{% if b.special %} <span class="badge bg-info text-dark">专题</span>{% endif %}</td>
       <td class="text-secondary">{{ b.path|join(' / ') }}</td></tr>{% endfor %}</tbody></table></div>
   {% else %}<div class="small text-warning mb-2">没搜到「{{ se_q }}」{% if not se_cat.get('items') %}（还没拉取平台目录）{% endif %}，换个关键字试试</div>{% endif %}{% endif %}
-  <div class="small text-secondary">也可以直接粘贴课本页面网址（在平台上打开那本书，复制地址栏；多本用空格或换行隔开）：</div>
-  <textarea name="se_urls" rows="2" class="form-control form-control-sm mb-2" placeholder="https://basic.smartedu.cn/tchMaterial/detail?contentType=assets_document&contentId=…"></textarea>
+  <div class="small text-secondary">也可以直接粘贴课本页面网址（或由知序浏览器扩展一键直传自动填入）：</div>
+  <textarea name="se_urls" rows="2" class="form-control form-control-sm mb-2" placeholder="https://basic.smartedu.cn/tchMaterial/detail?contentType=assets_document&contentId=…">{{ request.args.get('se_quick_url', '') }}</textarea>
   <div class="d-flex align-items-center gap-3"><label class="small"><input type="checkbox" name="se_ai" value="1" {% if ai_ready %}checked{% else %}disabled{% endif %}> 下载后自动交给 AI 生成教材目录{% if not ai_ready %}<span class="text-warning">（还没配看图 AI：先存进课本库，配好后在课本库点「读目录」）</span>{% endif %}</label>
     <button class="btn btn-sm btn-success">第 3 步：下载所选（一次最多 10 本）</button></div>
   </form>

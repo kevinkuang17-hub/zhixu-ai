@@ -36,6 +36,15 @@
         "content.js"
       ],
       "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://*.smartedu.cn/*"
+      ],
+      "js": [
+        "smartedu_helper.js"
+      ],
+      "run_at": "document_idle"
     }
   ],
   "action": {
