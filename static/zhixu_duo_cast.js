@@ -534,8 +534,16 @@
   }
 
   function refreshTopAvatar() {
+    var st = loadAvatar();
     var slot = document.getElementById('zxZoeMiniPortrait');
     if (slot) slot.innerHTML = renderActiveAvatarSvg(46, 'idle');
+    var rightHero = document.getElementById('duoRightHeroAva');
+    if (rightHero) {
+      rightHero.style.background = st.mode === 'zoe' ? (st.bg || '#8c6ad9') : '#ecfccb';
+      rightHero.innerHTML = st.mode === 'zoe'
+        ? renderZoeSvg(st, 112, 'idle', { flatBg: true })
+        : renderGreenBirdSvg(106, 'idle', { flatBg: true });
+    }
     var barIco = document.getElementById('zxBarDuoIcon');
     if (barIco) barIco.innerHTML = renderActiveAvatarSvg(18, 'idle');
     document.querySelectorAll('.zx-duo-mini-ava').forEach(function (el) {

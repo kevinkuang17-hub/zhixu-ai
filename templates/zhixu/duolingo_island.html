@@ -155,6 +155,49 @@
 .duo-phon-tile.vowel .pt-ipa{color:#e11d48}
 .duo-phon-tile .pt-cue{font-size:10.5px;color:#64748b;font-weight:700}
 .duo-phon-guide{background:#fffbeb;border:1.5px solid #fde68a;border-radius:16px;padding:12px 16px;text-align:left;font-size:13px;font-weight:800;color:#92400e;line-height:1.65;max-width:600px;margin:0 auto 14px}
+
+/* ===== 1:1 多邻国全模块统一视觉规范（Duolingo Design System） ===== */
+.duo-mod-banner{border-radius:20px;padding:18px 20px;color:#fff;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;box-shadow:0 5px 0 rgba(0,0,0,.15)}
+.duo-mod-banner h4{margin:0;font-size:19px;font-weight:900;color:#fff;letter-spacing:.2px;line-height:1.25}
+.duo-mod-banner .duo-mb-sub{font-size:12.5px;font-weight:700;color:rgba(255,255,255,.92);margin-top:4px;line-height:1.45}
+.duo-mod-banner.green{background:#58cc02;box-shadow:0 5px 0 #46a302}
+.duo-mod-banner.blue{background:#1cb0f6;box-shadow:0 5px 0 #1899d6}
+.duo-mod-banner.purple{background:#8c6ad9;box-shadow:0 5px 0 #6d4bc0}
+.duo-mod-banner.max{background:linear-gradient(135deg,#5b5cf6,#9333ea 58%,#ec4899);box-shadow:0 5px 0 #5b21b6}
+.duo-mod-banner.coral{background:#ff4b4b;box-shadow:0 5px 0 #d93636}
+.duo-mod-banner.orange{background:#ff9600;box-shadow:0 5px 0 #d97706}
+.duo-mod-banner.teal{background:#00cd9c;box-shadow:0 5px 0 #00a87e}
+.duo-mod-banner.pink{background:#ec4899;box-shadow:0 5px 0 #be185d}
+.duo-mb-badge{background:rgba(255,255,255,.22);border:2px solid rgba(255,255,255,.35);color:#fff;border-radius:14px;padding:6px 14px;font-size:13px;font-weight:900;white-space:nowrap}
+
+/* 1:1 多邻国 3D 按钮与输入框质感 */
+.duo-g-pill:active,.duo-btn-3d:active{transform:translateY(2px)}
+.duo-3d-input{border:2px solid #e5e5e5!important;background:#f7f7f7!important;border-radius:14px!important;padding:9px 14px!important;font-size:13.5px!important;font-weight:800!important;color:#3c3c3c!important;box-shadow:none!important}
+.duo-3d-input:focus{border-color:#1cb0f6!important;background:#fff!important}
+
+/* 1:1 多邻国宝石商店行排版 */
+.duo-shop-list{display:flex;flex-direction:column}
+.duo-shop-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:16px 6px;border-bottom:2px solid #e5e5e5}
+.duo-shop-row:last-child{border-bottom:0;padding-bottom:4px}
+.duo-shop-ico{width:62px;height:62px;border-radius:18px;display:flex;align-items:center;justify-content:center;font-size:32px;flex-shrink:0;border:2px solid rgba(0,0,0,.06)}
+.duo-shop-meta{flex:1;min-width:0}
+.duo-shop-meta strong{display:block;font-size:15.5px;font-weight:900;color:#3c3c3c;margin-bottom:3px}
+.duo-shop-meta span{display:block;font-size:12.5px;font-weight:700;color:#777;line-height:1.45}
+
+/* 1:1 多邻国任务进度条高光条 */
+.duo-quest-track{height:16px;background:#e5e5e5;border-radius:999px;overflow:hidden;margin-top:6px;position:relative}
+.duo-quest-fill{height:100%;background:linear-gradient(90deg,#ffc800,#ff9600);border-radius:999px;transition:width .3s;position:relative}
+.duo-quest-fill::after{content:"";position:absolute;top:3px;left:8px;right:8px;height:4px;border-radius:999px;background:rgba(255,255,255,.35)}
+
+/* 1:1 多邻国纯色造型英雄卡 */
+.duo-owl-hero{background:#fff;border:2px solid #e5e5e5;border-radius:20px;padding:14px;text-align:center}
+.duo-hero-stage{width:100%;border-radius:16px;padding:10px 0 4px;background:linear-gradient(135deg,#ecfccb,#f3e8ff);display:flex;align-items:center;justify-content:center;cursor:pointer;overflow:hidden}
+@media(max-width:640px){
+  .duo-mod-banner{padding:14px 14px;border-radius:16px}
+  .duo-mod-banner h4{font-size:16px}
+  .duo-shop-row{flex-wrap:wrap;gap:10px}
+  .duo-shop-ico{width:50px;height:50px;font-size:26px}
+}
 </style>
 
 <div class="duo-app" id="duoApp">
@@ -210,30 +253,30 @@
       <div class="duo-center-scroll" id="duoCenterScroll">
       <div id="duoMapView"></div>
       <div id="duoOralcampView" style="display:none" class="duo-card">
-        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+        <div class="duo-mod-banner coral">
           <div>
-            <h4 style="font-weight:900;margin:0;color:#be185d">🎙️ AI 开口说 · 儿童口语特训营 <span class="badge bg-danger rounded-pill" style="font-size:11px">1,442+ 词句全库 · 逐词标绿纠音</span></h4>
-            <div class="small text-muted">融合 8 大生活情景金句 + 幼小初高大全部 1,344 核心词与地道例句：先听 0.65× 慢速拆分 → 点任意词单读 → 录音 AI 逐词标绿/标红实时打分！</div>
+            <h4>🎙️ AI 开口说 · 儿童口语特训营</h4>
+            <div class="duo-mb-sub">1,442+ 词句全库 · 先听 0.65× 慢速拆分 → 点词单读 → 录音 AI 逐词标绿纠音</div>
           </div>
-          <span class="badge bg-danger-subtle text-danger rounded-pill px-3 py-2" id="duoOralProgressBadge">🔥 今日已开口：0 句</span>
+          <span class="duo-mb-badge" id="duoOralProgressBadge">🔥 今日已开口：0 句</span>
         </div>
-        <div class="d-flex gap-2 flex-wrap mb-2">
-          <input id="duoOralSearchInp" class="form-control form-control-sm rounded-pill" style="max-width:260px" placeholder="🔍 搜任意单词或中文立刻跟读（如 apple / 火箭）" onkeydown="if(event.key==='Enter')duoOralSearchJump()">
-          <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-bold" onclick="duoOralSearchJump()">🔍 直达跟读</button>
-          <button type="button" class="btn btn-sm btn-warning rounded-pill px-3 fw-bold text-dark" onclick="duoOralRandomJump()">🎲 随机抽 1 句挑战</button>
-          <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold" onclick="duoOralStepSent(-1)">⬅ 上一句</button>
-          <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold" onclick="duoOralStepSent(1)">下一句 ➡</button>
+        <div class="d-flex gap-2 flex-wrap mb-3 align-items-center">
+          <input id="duoOralSearchInp" class="form-control duo-3d-input" style="max-width:260px" placeholder="🔍 搜任意单词或中文立刻跟读（如 apple / 火箭）" onkeydown="if(event.key==='Enter')duoOralSearchJump()">
+          <button type="button" class="duo-g-pill active" onclick="duoOralSearchJump()">🔍 直达跟读</button>
+          <button type="button" class="duo-g-pill" style="border-color:#ffc800;color:#b45309;background:#fffbeb" onclick="duoOralRandomJump()">🎲 随机抽 1 句</button>
+          <button type="button" class="duo-g-pill" onclick="duoOralStepSent(-1)">⬅ 上一句</button>
+          <button type="button" class="duo-g-pill" onclick="duoOralStepSent(1)">下一句 ➡</button>
         </div>
         <div class="d-flex flex-wrap gap-1 mb-3" id="duoOralSceneBar"></div>
-        <div id="duoOralStage" class="p-4 rounded-4 text-center" style="background:linear-gradient(145deg,#fff1f2,#fdf2f8,#f0f9ff);border:2px solid #fbcfe8"></div>
+        <div id="duoOralStage" class="p-4 rounded-4 text-center" style="background:#f8fafc;border:2px solid #e5e5e5"></div>
       </div>
       <div id="duoExamView" style="display:none" class="duo-card">
-        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <div class="duo-mod-banner orange">
           <div>
-            <h4 style="font-weight:900;margin:0;color:#b91c1c">📝 英语单元测 · 期中考试 · 期末全真模拟中心</h4>
-            <div class="small text-muted" id="duoExamSub">紧贴当前学段教材单元（含听力辨音、中英互译、语境完形填空），自动阅卷出成绩单！</div>
+            <h4>📝 英语单元测 · 期中考试 · 期末全真模拟</h4>
+            <div class="duo-mb-sub" id="duoExamSub">紧贴当前学段教材单元（听力辨音 · 中英互译 · 语境完形），交卷自动阅卷出成绩单</div>
           </div>
-          <span class="badge bg-danger rounded-pill px-3 py-2" id="duoExamTimerBadge" style="display:none">⏱️ 00:00</span>
+          <span class="duo-mb-badge" id="duoExamTimerBadge" style="display:none">⏱️ 00:00</span>
         </div>
         <div class="d-flex flex-wrap gap-1 mb-3" id="duoExamPicker">
           <button type="button" class="duo-g-pill" onclick="duoStartExam('u1')">📘 U1</button>
@@ -257,55 +300,57 @@
           <button type="button" class="duo-g-pill" style="border-color:#ef4444;color:#b91c1c;background:#fef2f2" onclick="duoStartExam('final')">🏆 期末总决赛(25题)</button>
         </div>
         <div id="duoExamPaper">
-          <div class="text-center py-4" style="background:#f8fafc;border-radius:18px;border:1.5px dashed #cbd5e1">
-            <div style="font-size:52px">📝🦉💯</div>
-            <div class="fw-bold mt-2">请点击上方任意「单元测试 / 期中 / 期末试卷」立刻开考！</div>
+          <div class="text-center py-4" style="background:#f7f7f7;border-radius:18px;border:2px dashed #e5e5e5">
+            <div style="font-size:48px">📝🏆💯</div>
+            <div class="fw-bold mt-2" style="color:#3c3c3c">点击上方任意「单元测试 / 期中 / 期末试卷」立刻开考！</div>
             <div class="small text-muted mt-1">支持 7 大全学段（幼小初高大），交卷自动评分、解析错题并可打印正式成绩单！</div>
           </div>
         </div>
       </div>
       <div id="duoRoleplayView" style="display:none" class="duo-card">
-        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <div class="duo-mod-banner max">
           <div>
-            <h4 style="font-weight:900;margin:0;color:#4f46e5">💬 AI 情景口语角 (Duolingo Max Roleplay)</h4>
-            <div class="small text-muted">和 AI 小多用英语真实聊天！聊满 3 轮立获 +25 XP、+15 💎 与 AI 萌宠升级经验！</div>
+            <h4>💬 AI 情景口语角 (Duolingo Max Roleplay)</h4>
+            <div class="duo-mb-sub">和 AI 学伴真实英语情景对话，聊满 3 轮立获 +25 XP、+15 💎 奖励</div>
           </div>
-          <div class="d-flex gap-1 flex-wrap">
-            <button type="button" class="duo-g-pill active" onclick="duoStartRoleplay('tea',this)">🧋 奶茶店点单</button>
-            <button type="button" class="duo-g-pill" onclick="duoStartRoleplay('friend',this)">🏫 结交新朋友</button>
-            <button type="button" class="duo-g-pill" onclick="duoStartRoleplay('space',this)">🚀 太空探险</button>
-          </div>
+          <span class="duo-mb-badge">✨ MAX 互动对话</span>
         </div>
-        <div id="duoRpChat" class="d-flex flex-column gap-2 p-3 rounded-4 mb-3" style="background:#f8fafc;min-height:240px;max-height:340px;overflow-y:auto;border:1.5px solid #e2e8f0"></div>
+        <div class="d-flex gap-2 flex-wrap mb-3">
+          <button type="button" class="duo-g-pill active" onclick="duoStartRoleplay('tea',this)">🧋 奶茶店点单</button>
+          <button type="button" class="duo-g-pill" onclick="duoStartRoleplay('friend',this)">🏫 结交新朋友</button>
+          <button type="button" class="duo-g-pill" onclick="duoStartRoleplay('space',this)">🚀 太空探险</button>
+        </div>
+        <div id="duoRpChat" class="d-flex flex-column gap-2 p-3 rounded-4 mb-3" style="background:#f7f7f7;min-height:240px;max-height:340px;overflow-y:auto;border:2px solid #e5e5e5"></div>
         <div id="duoRpQuick" class="d-flex flex-wrap gap-2 mb-2"></div>
         <div class="d-flex gap-2">
           <button type="button" class="duo-spk-btn" onclick="duoRpMic()" title="语音说英语">🎙️</button>
-          <input id="duoRpInp" class="form-control rounded-pill" placeholder="用英语回复 AI 小多（也可点上方快捷句或左侧麦克风说）…" onkeydown="if(event.key==='Enter')duoRpSend()">
-          <button type="button" class="duo-btn-3d duo-btn-green" style="padding:8px 20px;font-size:14px" onclick="duoRpSend()">发送</button>
+          <input id="duoRpInp" class="form-control duo-3d-input" placeholder="用英语回复学伴（也可点上方快捷句或左侧麦克风说）…" onkeydown="if(event.key==='Enter')duoRpSend()">
+          <button type="button" class="duo-btn-3d duo-btn-green" style="padding:8px 22px;font-size:14px" onclick="duoRpSend()">发送</button>
         </div>
       </div>
       <div id="duoPhonicsView" style="display:none" class="duo-card">
-        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <div class="duo-mod-banner blue">
           <div>
-            <h4 style="font-weight:900;margin:0;color:#0284c7">🗣️ 自然拼读拆解实验室 (Phonics Blending Lab)</h4>
-            <div class="small text-muted">看音素分色拆解 + 逐块亮灯慢速拼读 + 中文口诀，真正教会孩子“见词能读、听音能拼”！</div>
+            <h4>🗣️ 自然拼读拆解实验室 (Sounds & Phonics)</h4>
+            <div class="duo-mb-sub">音素分色拆解 + 逐块亮灯慢速拼读 + 中文口诀，见词能读、听音能拼</div>
           </div>
-          <div class="d-flex gap-2 flex-wrap">
-            <button type="button" class="duo-g-pill active" id="phModeBlendBtn" onclick="duoPhonicsMode('blend',this)">🧩 18阶拆解台(176词)</button>
-            <button type="button" class="duo-g-pill" style="border-color:#f59e0b;color:#b45309" onclick="duoStartPhonicsBuildQuiz()">🎮 听音拼积木挑战</button>
-            <button type="button" class="duo-g-pill" id="phModeAzBtn" onclick="duoPhonicsMode('az',this)">🔤 26字母口诀</button>
-          </div>
+          <span class="duo-mb-badge">18 阶 · 176 核心词</span>
+        </div>
+        <div class="d-flex gap-2 flex-wrap mb-3">
+          <button type="button" class="duo-g-pill active" id="phModeBlendBtn" onclick="duoPhonicsMode('blend',this)">🧩 18阶拆解台</button>
+          <button type="button" class="duo-g-pill" style="border-color:#ff9600;color:#b45309;background:#fffbeb" onclick="duoStartPhonicsBuildQuiz()">🎮 听音拼积木挑战</button>
+          <button type="button" class="duo-g-pill" id="phModeAzBtn" onclick="duoPhonicsMode('az',this)">🔤 26字母口诀</button>
         </div>
 
         <div id="duoPhonicsBlendPanel">
-          <div class="d-flex gap-2 mb-3 flex-wrap">
-            <input id="duoPhCustomInp" class="form-control form-control-sm rounded-pill" style="max-width:260px" placeholder="输入任意英语单词自动拆解，如 rainbow" onkeydown="if(event.key==='Enter')duoBlendCustomWord()">
-            <button type="button" class="duo-btn-3d" style="background:var(--duo-blue);color:#fff;box-shadow:0 3px 0 var(--duo-blue-d);padding:6px 16px;font-size:12.5px" onclick="duoBlendCustomWord()">✨ 拆解这个词</button>
+          <div class="d-flex gap-2 mb-3 flex-wrap align-items-center">
+            <input id="duoPhCustomInp" class="form-control duo-3d-input" style="max-width:260px" placeholder="输入任意英语单词自动拆解，如 rainbow" onkeydown="if(event.key==='Enter')duoBlendCustomWord()">
+            <button type="button" class="duo-btn-3d" style="background:var(--duo-blue);color:#fff;box-shadow:0 4px 0 var(--duo-blue-d);padding:8px 18px;font-size:13px" onclick="duoBlendCustomWord()">✨ 拆解这个词</button>
             <div class="d-flex gap-1 flex-wrap ms-auto" id="duoPhRuleBar">
-              <button type="button" class="duo-g-pill active" style="padding:4px 10px;font-size:11.5px" onclick="duoRenderBlendPicks('cvc',this)">CVC短元音</button>
-              <button type="button" class="duo-g-pill" style="padding:4px 10px;font-size:11.5px" onclick="duoRenderBlendPicks('magice',this)">魔法e长元音</button>
-              <button type="button" class="duo-g-pill" style="padding:4px 10px;font-size:11.5px" onclick="duoRenderBlendPicks('team',this)">字母组合</button>
-              <button type="button" class="duo-g-pill" style="padding:4px 10px;font-size:11.5px" onclick="duoRenderBlendPicks('syl',this)">双音节拆读</button>
+              <button type="button" class="duo-g-pill active" style="padding:5px 11px;font-size:12px" onclick="duoRenderBlendPicks('cvc',this)">CVC短元音</button>
+              <button type="button" class="duo-g-pill" style="padding:5px 11px;font-size:12px" onclick="duoRenderBlendPicks('magice',this)">魔法e长元音</button>
+              <button type="button" class="duo-g-pill" style="padding:5px 11px;font-size:12px" onclick="duoRenderBlendPicks('team',this)">字母组合</button>
+              <button type="button" class="duo-g-pill" style="padding:5px 11px;font-size:12px" onclick="duoRenderBlendPicks('syl',this)">双音节拆读</button>
             </div>
           </div>
           <div class="d-flex flex-wrap gap-2 mb-3" id="duoPhPickRow"></div>
@@ -313,98 +358,120 @@
         </div>
 
         <div id="duoPhonicsAzPanel" style="display:none">
-          <div class="mb-2 text-end"><button type="button" class="duo-btn-3d duo-btn-green" style="padding:7px 16px;font-size:12.5px" onclick="duoStartPhonicsQuiz()">🎧 听音找字母挑战</button></div>
-          <div id="duoPhonicsQuizBar" style="display:none;background:#e0f2fe;border:2px solid #38bdf8;border-radius:16px;padding:10px 14px;margin-bottom:12px;font-weight:900;color:#0369a1"></div>
+          <div class="mb-2 text-end"><button type="button" class="duo-btn-3d duo-btn-green" style="padding:8px 18px;font-size:13px" onclick="duoStartPhonicsQuiz()">🎧 听音找字母挑战</button></div>
+          <div id="duoPhonicsQuizBar" style="display:none;background:#ddf4ff;border:2px solid #84d8ff;border-radius:16px;padding:10px 14px;margin-bottom:12px;font-weight:900;color:#1899d6"></div>
           <div id="duoPhonicsGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:10px"></div>
         </div>
       </div>
       <div id="duoSpellView" style="display:none" class="duo-card text-center">
-        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3 text-start">
+        <div class="duo-mod-banner pink text-start">
           <div>
-            <h4 style="font-weight:900;margin:0;color:#db2777">🔤 魔法字母拼词王 (Spelling Bee)</h4>
-            <div class="small text-muted">听读音 + 看图片，点击字母砖块拼出完整英文单词！每拼对 1 词赢 +5 💎！</div>
+            <h4>🔤 魔法字母拼词王 (Spelling Bee)</h4>
+            <div class="duo-mb-sub">听读音 + 看图片，点击 3D 字母积木拼出完整英文单词，每词赢 +5 💎</div>
           </div>
-          <span class="badge bg-success rounded-pill px-3 py-2" id="duoSpellStreak">✨ 已拼对：0 词</span>
+          <span class="duo-mb-badge" id="duoSpellStreak">✨ 已拼对：0 词</span>
         </div>
         <div id="duoSpellStage" class="py-2"></div>
       </div>
       <div id="duoBlitzView" style="display:none" class="duo-card">
-        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <div class="duo-mod-banner orange">
           <div>
-            <h4 style="font-weight:900;margin:0;color:#b45309">⚡ 60 秒闪电词王大挑战 (Match Madness)</h4>
-            <div class="small text-muted">极速消除中英词卡！连击越高分越高，破纪录赢 +30 XP、+20 💎 与 AI 萌宠升级经验！</div>
+            <h4>⚡ 60 秒闪电词王 (Match Madness)</h4>
+            <div class="duo-mb-sub">极速消除中英词卡！连击越高分越高，破纪录赢 +30 XP、+20 💎</div>
           </div>
-          <div class="d-flex align-items-center gap-2">
-            <span class="badge bg-danger rounded-pill px-3 py-2 fs-6" id="duoBlitzTimer">⏱️ 60s</span>
-            <span class="badge bg-warning text-dark rounded-pill px-3 py-2 fs-6" id="duoBlitzScore">🏆 0 分</span>
-            <span class="badge bg-primary rounded-pill px-3 py-2" id="duoBlitzBest">最高：0</span>
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            <span class="duo-mb-badge" id="duoBlitzTimer">⏱️ 60s</span>
+            <span class="duo-mb-badge" id="duoBlitzScore">🏆 0 分</span>
+            <span class="duo-mb-badge" id="duoBlitzBest">最高：0</span>
           </div>
         </div>
         <div id="duoBlitzArena" class="text-center py-4">
-          <div style="font-size:64px">⚡🦉⚡</div>
+          <div style="font-size:56px">⚡🏆⚡</div>
           <p class="fw-bold text-muted my-2">准备好了吗？60 秒内疯狂配对中英文单词，看看你能连消多少对！</p>
           <button type="button" class="duo-btn-3d duo-btn-green" onclick="duoStartBlitz()">🚀 开始 60 秒闪电挑战！</button>
         </div>
       </div>
       <div id="duoCardsView" style="display:none" class="duo-card">
-        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <div class="duo-mod-banner purple">
           <div>
-            <h4 style="font-weight:900;margin:0;color:#6b21a8">🎴 英语魔法闪卡图鉴盲盒册</h4>
-            <div class="small text-muted">每完成 1 节闯关课或开启黄金宝箱，随机解锁 1 张稀有闪卡！点击已解锁闪卡听地道例句！</div>
+            <h4>🎴 英语魔法闪卡图鉴 (Achievements & Cards)</h4>
+            <div class="duo-mb-sub">每完成 1 节闯关课或开启黄金宝箱，解锁 1 张稀有闪卡，点击听地道例句</div>
           </div>
-          <button type="button" class="duo-btn-3d" style="background:#ce82ff;color:#fff;box-shadow:0 4px 0 #a560e8;padding:8px 18px;font-size:13px" onclick="duoDrawWordCard(true)">🎁 25💎 抽一张闪卡</button>
+          <button type="button" class="duo-btn-3d" style="background:#fff;color:#6d4bc0;box-shadow:0 4px 0 rgba(0,0,0,.15);padding:8px 18px;font-size:13px" onclick="duoDrawWordCard(true)">🎁 25💎 抽一张闪卡</button>
         </div>
         <div class="duo-cards-grid" id="duoCardsGrid"></div>
       </div>
       <div id="duoStoriesView" style="display:none" class="duo-card">
-        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <div class="duo-mod-banner teal">
           <div>
-            <h4 style="font-weight:900;margin:0;color:#3c3c3c">🎭 多邻国互动英语小剧场 (Duolingo Stories)</h4>
-            <div class="small text-muted">听双角色趣味对话，答对剧情小问答，赚 +25 XP 与 AI 萌宠升级大礼包！</div>
+            <h4>🎭 多邻国互动英语小剧场 (Duolingo Stories)</h4>
+            <div class="duo-mb-sub">听双角色趣味对话，答对剧情小问答，赚 +25 XP 与学伴大礼包</div>
           </div>
-          <div class="d-flex gap-2">
-            <button type="button" class="duo-g-pill active" onclick="duoStartStory(0)">🧋 卡皮巴拉奶茶店</button>
-            <button type="button" class="duo-g-pill" onclick="duoStartStory(1)">🚀 飞向月球的神秘票</button>
-          </div>
+          <span class="duo-mb-badge">🎧 沉浸听读剧场</span>
+        </div>
+        <div class="d-flex gap-2 mb-3 flex-wrap">
+          <button type="button" class="duo-g-pill active" onclick="duoStartStory(0)">🧋 卡皮巴拉奶茶店</button>
+          <button type="button" class="duo-g-pill" onclick="duoStartStory(1)">🚀 飞向月球的神秘票</button>
         </div>
         <div id="duoStoryStage" class="d-flex flex-column gap-2"></div>
         <div id="duoStoryCtrl" class="mt-3 text-end"></div>
       </div>
       <div id="duoShopView" style="display:none" class="duo-card">
-        <h4 style="font-weight:900;margin:0 0 6px;color:#3c3c3c">🛒 多邻国宝石商店 & AI 萌宠联动补给站</h4>
-        <div class="small text-muted mb-3">用英语闯关赚到的 💎 蓝宝石购买道具，或直接兑换给你的 AI 萌宠升级！</div>
-        <div class="d-grid gap-3">
-          <div class="d-flex justify-content-between align-items-center p-3 rounded-4 border">
-            <div><strong style="font-size:15px">🦉 喂养 AI 萌宠智慧果大礼包（宠物 +40 XP + 智学积分）</strong><div class="small text-muted">直接同步喂养你的家庭打卡 AI 萌宠，加速进化！</div></div>
-            <button type="button" class="duo-btn-3d duo-btn-green" style="padding:9px 18px;font-size:13px" onclick="duoBuyItem('pet_pack',45)">💎 45 兑换</button>
+        <div class="duo-mod-banner blue">
+          <div>
+            <h4>🛒 多邻国宝石商店 (Duolingo Shop)</h4>
+            <div class="duo-mb-sub">用闯关赚到的 💎 蓝宝石购买连胜冰盾、双倍药水与红心补给</div>
           </div>
-          <div class="d-flex justify-content-between align-items-center p-3 rounded-4 border">
-            <div><strong style="font-size:15px">⚡ 双倍经验狂暴药水 (2x XP Boost)</strong><div class="small text-muted">下一节多邻国闯关课经验值直接翻倍（+40 XP）！</div></div>
-            <button type="button" class="duo-btn-3d" style="background:#ce82ff;color:#fff;box-shadow:0 4px 0 #a560e8;padding:9px 18px;font-size:13px" onclick="duoBuyItem('xp2x',40)">💎 40 购买</button>
+          <span class="duo-mb-badge">💎 能量补给站</span>
+        </div>
+        <div class="duo-shop-list">
+          <div class="duo-shop-row">
+            <div class="duo-shop-ico" style="background:#ecfccb">💚</div>
+            <div class="duo-shop-meta">
+              <strong>AI 萌宠智慧果大礼包（宠物 +40 XP + 智学积分）</strong>
+              <span>直接同步喂养你的家庭打卡 AI 萌宠，加速成长进化！</span>
+            </div>
+            <button type="button" class="duo-btn-3d duo-btn-green" style="padding:10px 20px;font-size:13.5px" onclick="duoBuyItem('pet_pack',45)">💎 45</button>
           </div>
-          <div class="d-flex justify-content-between align-items-center p-3 rounded-4 border">
-            <div><strong style="font-size:15px">❄️ 连胜冻结冰盾 (Streak Freeze)</strong><div class="small text-muted">万一有一天忘记打卡，冰盾自动帮你保住连胜火焰！</div></div>
-            <button type="button" class="duo-btn-3d" style="background:#1cb0f6;color:#fff;box-shadow:0 4px 0 #1899d6;padding:9px 18px;font-size:13px" onclick="duoBuyItem('freeze',50)">💎 50 购买</button>
+          <div class="duo-shop-row">
+            <div class="duo-shop-ico" style="background:#f3e8ff">⚡</div>
+            <div class="duo-shop-meta">
+              <strong>双倍经验狂暴药水 (2x XP Boost)</strong>
+              <span>下一节多邻国闯关课经验值直接翻倍（+40 XP）！</span>
+            </div>
+            <button type="button" class="duo-btn-3d" style="background:#ce82ff;color:#fff;box-shadow:0 4px 0 #a560e8;padding:10px 20px;font-size:13.5px" onclick="duoBuyItem('xp2x',40)">💎 40</button>
           </div>
-          <div class="d-flex justify-content-between align-items-center p-3 rounded-4 border">
-            <div><strong style="font-size:15px">❤️ 红心体力全满恢复</strong><div class="small text-muted">立刻补满 5/5 颗红心，无惧挑战！</div></div>
-            <button type="button" class="duo-btn-3d duo-btn-red" style="padding:9px 18px;font-size:13px" onclick="duoRefillHearts()">💎 30 恢复</button>
+          <div class="duo-shop-row">
+            <div class="duo-shop-ico" style="background:#ddf4ff">❄️</div>
+            <div class="duo-shop-meta">
+              <strong>连胜冻结冰盾 (Streak Freeze)</strong>
+              <span>万一有一天忘记打卡，冰盾自动帮你保住连胜火焰！</span>
+            </div>
+            <button type="button" class="duo-btn-3d" style="background:#1cb0f6;color:#fff;box-shadow:0 4px 0 #1899d6;padding:10px 20px;font-size:13.5px" onclick="duoBuyItem('freeze',50)">💎 50</button>
+          </div>
+          <div class="duo-shop-row">
+            <div class="duo-shop-ico" style="background:#ffdfe0">❤️</div>
+            <div class="duo-shop-meta">
+              <strong>红心体力全满恢复 (Heart Refill)</strong>
+              <span>立刻补满 5/5 颗红心，无惧高难度闯关挑战！</span>
+            </div>
+            <button type="button" class="duo-btn-3d duo-btn-red" style="padding:10px 20px;font-size:13.5px" onclick="duoRefillHearts()">💎 30</button>
           </div>
         </div>
       </div>
       <div id="duoVocabView" style="display:none" class="duo-card">
-        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <div class="duo-mod-banner green">
           <div>
-            <h4 style="font-weight:900;margin:0">📖 本年级新课标单词背诵表（点卡发音 · 点 ✓ 打卡掌握）</h4>
-            <div class="small text-muted" id="duoMasterProg">本年级已掌握：0 / 48 词</div>
+            <h4>📖 本年级新课标单词库 (Words Hub)</h4>
+            <div class="duo-mb-sub" id="duoMasterProg">本年级已掌握：0 / 48 词（点卡发音 · 点 ✓ 打卡掌握）</div>
           </div>
           <div class="d-flex gap-2 flex-wrap">
-            <button type="button" class="duo-btn-3d duo-btn-green" style="padding:7px 14px;font-size:12.5px" onclick="duoAutoReadVocab()">🔊 自动连读</button>
-            <button type="button" class="duo-btn-3d" style="background:#ce82ff;color:#fff;box-shadow:0 3px 0 #a560e8;padding:7px 14px;font-size:12.5px" onclick="duoToggleEarLoop()" id="duoEarBtn">🌙 睡前磨耳朵</button>
-            <button type="button" class="duo-btn-3d" style="background:#1cb0f6;color:#fff;box-shadow:0 3px 0 #1899d6;padding:7px 14px;font-size:12.5px" onclick="duoStartDictation()">✍️ 在线听写本</button>
+            <button type="button" class="duo-btn-3d" style="background:#fff;color:#46a302;box-shadow:0 4px 0 rgba(0,0,0,.15);padding:7px 14px;font-size:12.5px" onclick="duoAutoReadVocab()">🔊 自动连读</button>
+            <button type="button" class="duo-btn-3d" style="background:#fff;color:#6d4bc0;box-shadow:0 4px 0 rgba(0,0,0,.15);padding:7px 14px;font-size:12.5px" onclick="duoToggleEarLoop()" id="duoEarBtn">🌙 睡前磨耳朵</button>
+            <button type="button" class="duo-btn-3d" style="background:#fff;color:#1899d6;box-shadow:0 4px 0 rgba(0,0,0,.15);padding:7px 14px;font-size:12.5px" onclick="duoStartDictation()">✍️ 在线听写本</button>
           </div>
         </div>
-        <div id="duoDictationBox" style="display:none;background:#eff6ff;border:2px solid #93c5fd;border-radius:18px;padding:16px;margin-bottom:14px"></div>
+        <div id="duoDictationBox" style="display:none;background:#ddf4ff;border:2px solid #84d8ff;border-radius:18px;padding:16px;margin-bottom:14px"></div>
         <div id="duoVocabList" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px"></div>
       </div>
       </div>
@@ -424,14 +491,11 @@
       </div>
 
       <div class="duo-owl-hero">
-        <div class="duo-owl-avatar" id="duoOwlAvatar" onclick="duoPetOwl()" title="点我互动说话！">🦉</div>
-        <div style="font-size:13.5px;font-weight:900;color:#166534;margin-top:4px" id="duoOwlLine">嗨小天才！点我换装或一起闯关吧！</div>
-        <div class="d-flex justify-content-center gap-1 mt-2 flex-wrap">
-          <button type="button" class="duo-g-pill" style="padding:3px 9px;font-size:11px" onclick="duoWearOutfit('🦉','经典小多')">🦉 经典</button>
-          <button type="button" class="duo-g-pill" style="padding:3px 9px;font-size:11px" onclick="duoWearOutfit('🦸‍♂️','超级英雄小多')">🦸‍♂️ 英雄</button>
-          <button type="button" class="duo-g-pill" style="padding:3px 9px;font-size:11px" onclick="duoWearOutfit('👑','黄金国王小多')">👑 国王</button>
-          <button type="button" class="duo-g-pill" style="padding:3px 9px;font-size:11px" onclick="duoWearOutfit('🚀','太空宇航小多')">🚀 太空</button>
+        <div class="duo-hero-stage" id="duoRightHeroAva" onclick="window.ZXDuoCast && ZXDuoCast.openDressUpModal()" title="点击进入「选择你的造型」">
+          <div class="duo-owl-avatar" id="duoOwlAvatar">💚</div>
         </div>
+        <div style="font-size:13px;font-weight:900;color:#3c3c3c;margin:8px 0 8px" id="duoOwlLine">嗨小天才！点我定制专属多邻国造型吧！</div>
+        <button type="button" class="duo-btn-3d" style="width:100%;background:#1cb0f6;color:#fff;box-shadow:0 4px 0 #1899d6;padding:8px 14px;font-size:13px" onclick="window.ZXDuoCast && ZXDuoCast.openDressUpModal()">🎨 选择你的造型</button>
       </div>
 
       <div class="duo-card">
@@ -444,7 +508,7 @@
           <div class="duo-quest-track"><div class="duo-quest-fill" id="duoQ1Fill"></div></div>
         </div>
         <div>
-          <div class="d-flex justify-content-between small fw-bold"><span>🦉 完成 1 节闯关课</span><span id="duoQ2Txt">0 / 1</span></div>
+          <div class="d-flex justify-content-between small fw-bold"><span>💚 完成 1 节闯关课</span><span id="duoQ2Txt">0 / 1</span></div>
           <div class="duo-quest-track"><div class="duo-quest-fill" id="duoQ2Fill" style="background:linear-gradient(90deg,#58cc02,#10b981)"></div></div>
         </div>
         <div class="d-flex gap-1 mt-3">
@@ -671,7 +735,7 @@ function duoRenderStats() {
   document.getElementById('duoVocabCnt').textContent = duoState.vocab.length;
   const cc = document.getElementById('duoCardCnt'); if (cc) cc.textContent = (duoState.cards || []).length;
   const bb = document.getElementById('duoBlitzBest'); if (bb) bb.textContent = '最高：' + (duoState.bestBlitz || 0);
-  const oa = document.getElementById('duoOwlAvatar'); if (oa) oa.textContent = duoState.outfit || '🦉';
+  if (window.ZXDuoCast && window.ZXDuoCast.refreshTopAvatar) window.ZXDuoCast.refreshTopAvatar();
   const wc = document.getElementById('duoWeekCal');
   if (wc) {
     const days = ['一','二','三','四','五','六','日'];
