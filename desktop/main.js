@@ -2343,6 +2343,7 @@ let lastStudyLockSeq = -1;
 let lastUnlockNowSeq = -1;
 let lastForceLockAt = -1;
 let lastOpenNowAt = -1;
+let lastPauseActive = false;
 function startRemoteControlPoller() {
   if (remoteControlTimer) { clearInterval(remoteControlTimer); remoteControlTimer = null; }
   const poll = async () => {
@@ -2444,20 +2445,30 @@ function startRemoteControlPoller() {
           startTimedUnlock(remMin, '家长远程临时开放电脑');
           return;
         }
-        unlockExpiresAt = endToday.getTime();
+        // 未指定短时限时开放时，仅开放 60 分钟（或到当日截止），避免把历史开放记录永久绕过开机锁屏
+        unlockExpiresAt = Math.min(endToday.getTime(), nowMs + 60 * 60 * 1000);
         saveUnlockSession(unlockExpiresAt);
         closeLockScreenSafely();
       };
-      if (pauseActive) {
+      if (pauseActive && !lastPauseActive) {
+        lastPauseActive = true;
         const endToday = new Date();
         endToday.setHours(23, 59, 59, 999);
         unlockExpiresAt = endToday.getTime();
         saveUnlockSession(unlockExpiresAt);
         if (lockWin && !lockWin.isDestroyed()) closeLockScreenSafely();
+      } else if (!pauseActive) {
+        lastPauseActive = false;
       }
       if (lastOpenNowAt < 0) {
+        // 首次启动仅记录服务端历史开放时间戳，绝不因历史开放记录把刚进入的锁屏自动弹掉！
+        // 仅当存在「当前仍在生效的限时开放窗口」或「30秒内刚刚下发的新开放指令」时才放行。
         lastOpenNowAt = oAt;
-        if (oAt > 0 && oAt >= fAt && oAt >= Number(data.hard_lock_at || 0)) applyParentOpen();
+        const nowMs0 = Date.now();
+        const overrideMs0 = overrideUntilSec > 0 ? overrideUntilSec * 1000 : 0;
+        const isFreshOpen = oAt > 0 && oAt >= fAt && oAt >= Number(data.hard_lock_at || 0) && ((nowMs0 / 1000) - oAt) < 30;
+        const hasActiveTimedWindow = overrideMs0 > nowMs0 + 15000 && ((overrideMs0 - nowMs0) <= 4 * 60 * 60 * 1000);
+        if (isFreshOpen || hasActiveTimedWindow) applyParentOpen();
       } else if (oAt > lastOpenNowAt) {
         lastOpenNowAt = oAt;
         applyParentOpen();
@@ -2539,12 +2550,14 @@ async function openApplication() {
     scheduleAutoLock();
     const activeUntil = Math.max(unlockExpiresAt, getPersistedUnlockUntil());
     if (activeUntil > Date.now() && !process.argv.includes('--reenter-lock')) {
-      unlockExpiresAt = activeUntil;
       const remainMin = Math.ceil((activeUntil - Date.now()) / 60000);
       if (remainMin > 0 && remainMin <= 240) {
+        unlockExpiresAt = activeUntil;
         startTimedUnlock(remainMin, '恢复剩余开放时长');
+        return;
       }
-      return;
+      // 超过 4 小时的历史残留会话（例如旧版写入到 23:59:59 的记录）直接清理并正常锁屏
+      clearUnlockSession();
     }
     const shouldReenterLock = process.argv.includes('--reenter-lock') || fs.existsSync(lockStatePath());
     const pairedAutoLock = Boolean(cfg.lockQuiz && cfg.lockQuiz.deviceKey && cfg.lockQuiz.lockOnStart !== false);
