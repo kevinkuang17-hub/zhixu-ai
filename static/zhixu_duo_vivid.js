@@ -10,7 +10,7 @@
 
   var STORE_KEY = 'zx_duo_vivid_v1';
   var PUZZLE_PIECES = [
-    { id: 1, ico: '🦉', name: '学霸猫头鹰', bg: 'linear-gradient(135deg,#22c55e,#16a34a)' },
+    { id: 1, ico: '💚', name: '元气绿鸟多宝', bg: 'linear-gradient(135deg,#58cc02,#46a302)' },
     { id: 2, ico: '👑', name: '连胜金皇冠', bg: 'linear-gradient(135deg,#f59e0b,#eab308)' },
     { id: 3, ico: '🚀', name: '冲天小火箭', bg: 'linear-gradient(135deg,#3b82f6,#06b6d4)' },
     { id: 4, ico: '🌈', name: '彩虹自然拼读', bg: 'linear-gradient(135deg,#ec4899,#8b5cf6)' },

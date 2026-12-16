@@ -174,8 +174,34 @@
       + m + '</svg>';
   }
 
+  function renderGreenBirdSvg(size, mood) {
+    var sz = size || 84;
+    var beak = mood === 'talk'
+      ? '<polygon points="52,62 68,62 60,76" fill="#f59e0b"/><polygon points="55,64 65,64 60,71" fill="#991b1b"/>'
+      : '<polygon points="51,61 69,61 60,74" fill="#fbbf24" stroke="#d97706" stroke-width="1.5" stroke-linejoin="round"/>';
+    return '<svg viewBox="0 0 120 120" width="' + sz + '" height="' + sz + '" style="display:block;overflow:visible">'
+      + '<circle cx="60" cy="60" r="56" fill="#ecfccb"/>'
+      /* 萌绿圆滚滚小鸟身体 + 头顶呆毛 */
+      + '<ellipse cx="52" cy="18" rx="7" ry="13" transform="rotate(-18 52 18)" fill="#58cc02"/>'
+      + '<ellipse cx="64" cy="16" rx="8" ry="14" transform="rotate(14 64 16)" fill="#58cc02"/>'
+      + '<ellipse cx="22" cy="68" rx="12" ry="20" transform="rotate(18 22 68)" fill="#46a302"/>'
+      + '<ellipse cx="98" cy="68" rx="12" ry="20" transform="rotate(-18 98 68)" fill="#46a302"/>'
+      + '<rect x="24" y="24" width="72" height="78" rx="36" fill="#58cc02"/>'
+      + '<ellipse cx="60" cy="84" rx="22" ry="14" fill="#89e219" opacity=".65"/>'
+      /* 标志性大圆眼圈 + 亮晶晶大眼睛 */
+      + '<circle cx="44" cy="52" r="17" fill="#89e219"/><circle cx="76" cy="52" r="17" fill="#89e219"/>'
+      + '<circle cx="44" cy="52" r="13.5" fill="#fff"/><circle cx="76" cy="52" r="13.5" fill="#fff"/>'
+      + '<circle cx="46" cy="52" r="7.2" fill="#111827"/><circle cx="74" cy="52" r="7.2" fill="#111827"/>'
+      + '<circle cx="49" cy="48" r="2.8" fill="#fff"/><circle cx="77" cy="48" r="2.8" fill="#fff"/>'
+      /* 萌黄小嘴与小脚丫 */
+      + beak
+      + '<ellipse cx="46" cy="103" rx="9" ry="5" fill="#f59e0b"/><ellipse cx="74" cy="103" rx="9" ry="5" fill="#f59e0b"/>'
+      + '</svg>';
+  }
+
   var CAST = [
     { id: 'zoe', name: '拽姐小紫', tag: '酷拽学霸', line: '听好了，这句我只读一遍哦🙄', pitch: 0.92, rate: 0.92, render: function (sz, m) { return renderZoeSvg(null, sz, m); } },
+    { id: 'greenbird', name: '绿鸟多宝', tag: '元气绿鸟', line: '冲呀！跟着绿鸟多宝大声读💚', pitch: 1.12, rate: 0.96, render: renderGreenBirdSvg },
     { id: 'bear', name: '棕熊大壮', tag: '暖心健身熊', line: '放轻松，听大壮稳稳读给你听🐻', pitch: 0.72, rate: 0.88, render: renderBearSvg },
     { id: 'laila', name: '阳光莱拉', tag: '国际学伴', line: '太棒啦！一起大声听读吧🌟', pitch: 1.15, rate: 0.96, render: renderLailaSvg },
     { id: 'leo', name: '少年里奥', tag: '活力运动王', line: '冲冲冲！听清每个单词⚡', pitch: 1.08, rate: 1.0, render: renderLeoSvg },
@@ -241,6 +267,7 @@
   window.ZXDuoCast = {
     getSpeaker: getSpeaker,
     renderZoeSvg: renderZoeSvg,
+    renderGreenBirdSvg: renderGreenBirdSvg,
     openDressUpModal: openDressUpModal,
     refreshTopAvatar: refreshTopAvatar,
     renderSpeakerHtml: function (seed) {
