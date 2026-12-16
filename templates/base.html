@@ -119,6 +119,30 @@
   }, true);
 })();
 </script>{% endif %}
+<style id="zxGlobalResponsiveCss">
+  /* 全系统 PC / 笔记本多分辨率自适应（兼容 1024/1280/1366/1440/1920 及 Windows 125%/150% 缩放） */
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { max-width: 100%; overflow-x: clip; }
+  .main-area, .content { min-width: 0; }
+  .content > * { max-width: 100%; }
+  .table-responsive, .ot-table-wrap { max-width: 100%; overflow-x: auto; }
+  @media (max-width: 1440px) and (min-width: 1181px) {
+    .sidebar { width: 184px !important; }
+    .main-area { margin-left: 184px !important; }
+    .content { padding: 10px 14px !important; }
+  }
+  @media (max-width: 1180px) {
+    .sidebar:not(.open) { transform: translateX(-100%); }
+    .sidebar.open { transform: translateX(0); z-index: 1200; box-shadow: 12px 0 36px rgba(15,23,42,.22); }
+    .sidebar-toggle { display: inline-flex !important; }
+    .main-area { margin-left: 0 !important; width: 100% !important; }
+    .content { padding: 10px 12px !important; }
+  }
+  @media (max-height: 820px) and (min-width: 901px) {
+    .topbar { min-height: 48px !important; padding-top: 4px !important; padding-bottom: 4px !important; }
+    .content { padding-top: 8px !important; }
+  }
+</style>
 </head>
 <body data-is-admin="{{ 'true' if current_user.role == 'admin' else 'false' }}" data-page="{{ request.endpoint or '' }}" data-user-label="{{ (current_user.display_name or current_user.username or '知序会员') if current_user.is_authenticated else '知序会员' }}">
 {% if session.get('zx_device_child_mode') or request.args.get('pc_mode') == '1' %}
