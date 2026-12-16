@@ -1295,11 +1295,18 @@ window.ZXCreative = (function () {
   }
 
   function _loadMobileStudioEngine() {
+    if (location.pathname.indexOf('/duolingo') >= 0 && !document.getElementById('zxDuoVividScript')) {
+      var dv = document.createElement('script');
+      dv.id = 'zxDuoVividScript';
+      dv.src = '/static/zhixu_duo_vivid.js?v=20261216c';
+      dv.defer = true;
+      (document.head || document.documentElement).appendChild(dv);
+    }
     if (document.getElementById('zxMobileStudioScript')) return;
     if (window.innerWidth > 900 && !/iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent || '')) return;
     var s = document.createElement('script');
     s.id = 'zxMobileStudioScript';
-    s.src = '/static/zhixu_mobile_studio.js?v=20261216b';
+    s.src = '/static/zhixu_mobile_studio.js?v=20261216c';
     s.defer = true;
     (document.head || document.documentElement).appendChild(s);
   }

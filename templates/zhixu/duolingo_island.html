@@ -2312,12 +2312,14 @@ function duoCheckOrNext() {
   if (isOk) {
     curCorrectCnt++; curCombo++;
     duoSfx('ok');
-    if (curCombo === 3 || curCombo === 5) duoSpeak(curCombo === 5 ? 'Unstoppable! Superstar!' : 'Awesome!');
+    if (curCombo === 3 || curCombo === 5 || curCombo === 10) duoSpeak(curCombo >= 10 ? 'Legendary! Ten in a row!' : (curCombo === 5 ? 'Unstoppable! Superstar!' : 'Awesome!'));
+    if (window.ZXDuoVivid) window.ZXDuoVivid.onAnswer(true, curCombo);
     foot.className = 'duo-l-foot ok';
     chk.className = 'duo-btn-3d duo-btn-green';
     msg.innerHTML = `<span style="color:#46a302">${duoState.outfit || '🦉'} 太棒了！Awesome! ${curCombo >= 3 ? '🔥 连续答对 ' + curCombo + ' 题！' : ''}</span>`;
   } else {
     curCombo = 0;
+    if (window.ZXDuoVivid) window.ZXDuoVivid.onAnswer(false, 0);
     duoState.hearts = Math.max(1, duoState.hearts - 1);
     document.getElementById('duoLHearts').textContent = duoState.hearts;
     curQueue.push(JSON.parse(JSON.stringify(q))); // 多邻国经典错题回炉机制
@@ -2347,6 +2349,7 @@ function duoShowWin() {
   duoSave();
   duoSyncToLockquiz('lesson_done', acc);
   const newCard = duoDrawWordCard(false);
+  if (window.ZXDuoVivid) window.ZXDuoVivid.onLessonWin(acc);
   if (window.ZXCreative) ZXCreative.reward('duolingo', 6, `🦉 完成多邻国英语闯关《${curLesson ? curLesson.name : ''}》！+${earnedXp} XP`);
   const mCnt = (duoState.mistakes || []).length;
 
