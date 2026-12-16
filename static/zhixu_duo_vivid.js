@@ -174,8 +174,9 @@
       + '<div class="zx-dv-bubble" id="zxDvBubble" onclick="ZXDuoVivid.pokeOwl()" style="cursor:pointer">' + pick(MEMES.idle) + '</div>'
       + '</div>'
       + '<div class="zx-dv-row">'
-      + '<div class="zx-dv-days"><span style="font-size:12px;font-weight:900;color:#ea580c;margin-right:3px">🔥' + streak + '天</span>' + daysHtml + '</div>'
+      + '<div class="zx-dv-days" style="cursor:pointer" onclick="window.ZXDuoRadio && ZXDuoRadio.openStreakCelebration(' + streak + ')" title="点击查看 1:1 连胜战绩大屏"><span style="font-size:12px;font-weight:900;color:#ea580c;margin-right:3px">🔥' + streak + '天</span>' + daysHtml + '</div>'
       + '<div class="zx-dv-actions">'
+      + '<button type="button" class="zx-dv-btn" style="background:linear-gradient(135deg,#9333ea,#a855f7);color:#fff;box-shadow:0 4px 0 #6b21a8" onclick="window.ZXDuoRadio && ZXDuoRadio.openRadioStudio(0)">📻 莉莉电台听力</button>'
       + '<button type="button" class="zx-dv-btn" style="background:linear-gradient(135deg,#9333ea,#ec4899);color:#fff;box-shadow:0 4px 0 #6b21a8" onclick="window.ZXDuoCast && ZXDuoCast.openDressUpModal()">💜 形象/拽姐换装</button>'
       + '<button type="button" class="zx-dv-btn" style="background:linear-gradient(135deg,#10b981,#059669);color:#fff;box-shadow:0 4px 0 #047857" onclick="window.ZXDuoPro && ZXDuoPro.openQuestsModal()">🎯 每日任务</button>'
       + '<button type="button" class="zx-dv-btn" style="background:linear-gradient(135deg,#3b82f6,#06b6d4);color:#fff;box-shadow:0 4px 0 #1d4ed8" onclick="window.ZXDuoPro && ZXDuoPro.openMatchMadness()">⚡ 极速配对</button>'
@@ -183,7 +184,7 @@
       + '<button type="button" class="zx-dv-btn" style="background:linear-gradient(135deg,#0ea5e9,#6366f1);color:#fff;box-shadow:0 4px 0 #3730a3" onclick="window.ZXDuoPro && ZXDuoPro.openGemShop()">🛍️ 宝石商店</button>'
       + '<button type="button" class="zx-dv-btn zx-dv-chest ' + (st.chestsReady > 0 ? 'ready' : '') + '" onclick="ZXDuoVivid.openChest()">' + chestTxt + '</button>'
       + '<button type="button" class="zx-dv-btn" style="background:linear-gradient(135deg,#0095f6,#0ea5e9);color:#fff;box-shadow:0 4px 0 #0369a1" onclick="ZXDuoVivid.openReportModal(\'yearly\')">🌟 月度/年度报告</button>'
-      + '<button type="button" class="zx-dv-btn zx-dv-album" onclick="ZXDuoVivid.openAlbum()">🧩 拼图卡 ' + st.pieces.length + '/9</button>'
+      + '<button type="button" class="zx-dv-btn zx-dv-album" onclick="window.ZXDuoRadio ? ZXDuoRadio.openPuzzleBoard() : ZXDuoVivid.openAlbum()">🧩 套装拼图 ' + ((window.ZXDuoRadio && ZXDuoRadio.loadPuzzle) ? ZXDuoRadio.loadPuzzle().length : st.pieces.length) + '/9</button>'
       + '</div></div>';
   }
 
@@ -279,6 +280,10 @@
     }
     saveSt(st);
     renderBar();
+    if (window.ZXDuoRadio && ZXDuoRadio.openStreakCelebration) {
+      var streakNow = calcStreak(st.days);
+      setTimeout(function () { ZXDuoRadio.openStreakCelebration(streakNow); }, 450);
+    }
   }
 
   /* ===== 1:1 多邻国天蓝星光「月度报告 / 年度报告」海报 + 定期推送 ===== */
