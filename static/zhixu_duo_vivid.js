@@ -177,6 +177,10 @@
       + '<div class="zx-dv-days"><span style="font-size:12px;font-weight:900;color:#ea580c;margin-right:3px">🔥' + streak + '天</span>' + daysHtml + '</div>'
       + '<div class="zx-dv-actions">'
       + '<button type="button" class="zx-dv-btn" style="background:linear-gradient(135deg,#9333ea,#ec4899);color:#fff;box-shadow:0 4px 0 #6b21a8" onclick="window.ZXDuoCast && ZXDuoCast.openDressUpModal()">💜 拽姐换装</button>'
+      + '<button type="button" class="zx-dv-btn" style="background:linear-gradient(135deg,#10b981,#059669);color:#fff;box-shadow:0 4px 0 #047857" onclick="window.ZXDuoPro && ZXDuoPro.openQuestsModal()">🎯 每日任务</button>'
+      + '<button type="button" class="zx-dv-btn" style="background:linear-gradient(135deg,#3b82f6,#06b6d4);color:#fff;box-shadow:0 4px 0 #1d4ed8" onclick="window.ZXDuoPro && ZXDuoPro.openMatchMadness()">⚡ 极速配对</button>'
+      + '<button type="button" class="zx-dv-btn" style="background:linear-gradient(135deg,#ec4899,#f43f5e);color:#fff;box-shadow:0 4px 0 #be123c" onclick="window.ZXDuoPro && ZXDuoPro.openStoriesModal()">🎭 角色剧场</button>'
+      + '<button type="button" class="zx-dv-btn" style="background:linear-gradient(135deg,#0ea5e9,#6366f1);color:#fff;box-shadow:0 4px 0 #3730a3" onclick="window.ZXDuoPro && ZXDuoPro.openGemShop()">🛍️ 宝石商店</button>'
       + '<button type="button" class="zx-dv-btn zx-dv-chest ' + (st.chestsReady > 0 ? 'ready' : '') + '" onclick="ZXDuoVivid.openChest()">' + chestTxt + '</button>'
       + '<button type="button" class="zx-dv-btn zx-dv-album" onclick="ZXDuoVivid.openAlbum()">🧩 拼图卡 ' + st.pieces.length + '/9</button>'
       + '</div></div>';
@@ -233,6 +237,7 @@
     markTodayCheckin(st);
     if (isOk) {
       if (combo > st.bestCombo) st.bestCombo = combo;
+      if (window.ZXDuoPro) window.ZXDuoPro.recordProgress(5, combo, 0);
       if (combo === 3) {
         var m3 = pick(MEMES.combo3);
         showComboBanner(m3, 'linear-gradient(135deg,#22c55e,#10b981)');
@@ -264,6 +269,7 @@
     var st = loadSt();
     markTodayCheckin(st);
     st.lessonsTowardChest += 1;
+    if (window.ZXDuoPro) window.ZXDuoPro.recordProgress(20, 0, 1);
     if (st.lessonsTowardChest % 2 === 0) {
       st.chestsReady += 1;
       showComboBanner('🎁 通关达成！获得 1 个黄金拼图宝箱，快回首页打开！', 'linear-gradient(135deg,#f59e0b,#ea580c)');

@@ -1299,13 +1299,19 @@ window.ZXCreative = (function () {
       if (!document.getElementById('zxDuoCastScript')) {
         var dc = document.createElement('script');
         dc.id = 'zxDuoCastScript';
-        dc.src = '/static/zhixu_duo_cast.js?v=20261216d';
+        dc.src = '/static/zhixu_duo_cast.js?v=20261216e';
         (document.head || document.documentElement).appendChild(dc);
+      }
+      if (!document.getElementById('zxDuoProScript')) {
+        var dp = document.createElement('script');
+        dp.id = 'zxDuoProScript';
+        dp.src = '/static/zhixu_duo_pro.js?v=20261216e';
+        (document.head || document.documentElement).appendChild(dp);
       }
       if (!document.getElementById('zxDuoVividScript')) {
         var dv = document.createElement('script');
         dv.id = 'zxDuoVividScript';
-        dv.src = '/static/zhixu_duo_vivid.js?v=20261216d';
+        dv.src = '/static/zhixu_duo_vivid.js?v=20261216e';
         dv.defer = true;
         (document.head || document.documentElement).appendChild(dv);
       }
