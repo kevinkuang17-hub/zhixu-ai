@@ -1283,8 +1283,18 @@ window.ZXCreative = (function () {
     speak(msg.replace(/[⚡🧩📚🎵🍡📖🏪🦉✨↻]/g, ''));
   }
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { _injectPhysical3DTheme(); mountCreativeSwitcher(); setTimeout(cloudPull, 900); checkRestrictionOnBoot(); });
-  else { _injectPhysical3DTheme(); mountCreativeSwitcher(); setTimeout(cloudPull, 900); checkRestrictionOnBoot(); }
+  function _loadMobileStudioEngine() {
+    if (document.getElementById('zxMobileStudioScript')) return;
+    if (window.innerWidth > 900 && !/iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent || '')) return;
+    var s = document.createElement('script');
+    s.id = 'zxMobileStudioScript';
+    s.src = '/static/zhixu_mobile_studio.js?v=20261216b';
+    s.defer = true;
+    (document.head || document.documentElement).appendChild(s);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { _injectPhysical3DTheme(); _loadMobileStudioEngine(); mountCreativeSwitcher(); setTimeout(cloudPull, 900); checkRestrictionOnBoot(); });
+  else { _injectPhysical3DTheme(); _loadMobileStudioEngine(); mountCreativeSwitcher(); setTimeout(cloudPull, 900); checkRestrictionOnBoot(); }
 
   return { sfx: sfx, fireworks: fireworks, toast: toast, reward: reward, speak: speak, isMuted: isMuted, toggleMute: toggleMute, saveMuseumWork: saveMuseumWork, openMuseumModal: openMuseumModal, setSkin: setSkin, askAi: askAi, openCheckinModal: openCheckinModal, doDailySign: doDailySign, doDailySpin: doDailySpin, recordCheckinLog: recordCheckinLog, getCheckinLogs: getCheckinLogs, renderMonthlyCalendarHtml: renderMonthlyCalendarHtml, selectCheckinCalDay: selectCheckinCalDay, toggleCmdFab: toggleCmdFab, activateDoubleXp: activateDoubleXp, isDoubleXpActive: isDoubleXpActive, openDailyMysteryBox: openDailyMysteryBox, exportWeeklyPoster: exportWeeklyPoster, getPlayCredits: getPlayCredits, addPlayCredits: addPlayCredits, cloudPush: cloudPush, cloudPull: cloudPull, openParentReportModal: openParentReportModal, sendParentCheer: sendParentCheer, openPlazaModal: openPlazaModal, publishMuseumWorkToPlaza: publishMuseumWorkToPlaza, likePlazaWork: likePlazaWork, penalize: penalize, redeemUnlock: redeemUnlock, showRestrictionOverlay: showRestrictionOverlay, toggleWorkspaceFullscreen: toggleWorkspaceFullscreen, exitWorkspaceFullscreen: exitWorkspaceFullscreen, openSmartCoach: openSmartCoach };
 })();

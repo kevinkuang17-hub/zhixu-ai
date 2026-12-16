@@ -850,7 +850,7 @@ function checkMobileSync(manual) {
           tasks.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.update().catch(function () {}); })); }).catch(function () {}));
         }
         Promise.all(tasks).finally(function () {
-          setTimeout(function () { location.replace('/mobile-app?_u=' + Date.now()); }, 650);
+          setTimeout(function () { location.reload(); }, 650);
         });
       } else if (manual) {
         showBanner('✅ 已是最新版本 V' + d.version, 2200);
