@@ -399,9 +399,23 @@ function slPlayPitch() {
   } catch (_) {}
 }
 function slPrintCert() {
-  const w = window.open('', '_blank', 'width=840,height=660'); if (!w) return;
-  w.document.write(`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>荣誉小小科学家证书</title></head><body style="font-family:sans-serif;text-align:center;padding:40px;background:#fffdf8"><div style="border:8px double #d97706;border-radius:24px;padding:44px 30px;max-width:680px;margin:0 auto;background:#fff"><div style="font-size:64px">🏅</div><h1 style="color:#92400e;margin:10px 0">荣誉小小科学家证书</h1><p style="font-size:18px;color:#334155">特此表彰在「知序 AI 3D 智能科学实验台」完成 <strong>${slPassed.length} / 12</strong> 项小学 STEM 科学实验探究与考核！</p><p style="color:#64748b;margin-top:24px">颁发单位：知序 AI 智慧教育平台 · ${new Date().toLocaleDateString()}</p><button onclick="window.print()" style="margin-top:20px;padding:10px 26px;border-radius:999px;background:#2563eb;color:#fff;border:0;font-weight:900">🖨 立即打印证书</button></div></body></html>`);
-  w.document.close();
+  const old = document.getElementById('slCertModal');
+  if (old) old.remove();
+  const m = document.createElement('div');
+  m.id = 'slCertModal';
+  m.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.68);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:18px';
+  m.onclick = (e) => { if (e.target === m) m.remove(); };
+  m.innerHTML = `<div style="border:6px double #d97706;border-radius:26px;padding:28px 22px;max-width:520px;width:100%;background:#fffdf8;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.35)">
+    <div style="font-size:56px">🏅</div>
+    <h2 style="color:#92400e;margin:8px 0 10px;font-weight:900">荣誉小小科学家证书</h2>
+    <p style="font-size:15px;color:#334155;line-height:1.7">特此表彰在「知序 AI 3D 智能科学实验台」完成 <strong>${slPassed.length} / 12</strong> 项小学 STEM 科学实验探究与考核！</p>
+    <p style="color:#64748b;font-size:12.5px;margin-top:16px">颁发单位：知序 AI 智慧教育平台 · ${new Date().toLocaleDateString()}</p>
+    <div style="display:flex;justify-content:center;gap:10px;margin-top:20px;flex-wrap:wrap">
+      <button type="button" onclick="document.getElementById('slCertModal').remove()" style="padding:10px 22px;border-radius:999px;background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;font-weight:800;cursor:pointer">← 返回实验台</button>
+      <button type="button" onclick="window.print()" style="padding:10px 24px;border-radius:999px;background:linear-gradient(135deg,#2563eb,#06b6d4);color:#fff;border:0;font-weight:900;cursor:pointer">🖨 立即打印证书</button>
+    </div>
+  </div>`;
+  document.body.appendChild(m);
 }
 
 function slSwitch(mode) {

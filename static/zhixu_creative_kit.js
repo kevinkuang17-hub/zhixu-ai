@@ -576,9 +576,11 @@ window.ZXCreative = (function () {
     var st = getDailyState();
     var mCnt = 0;
     try { mCnt = (JSON.parse(localStorage.getItem('zx_creative_museum_v1') || '[]') || []).length; } catch (_) {}
+    var isEmbed = window.self !== window.top || /[?&]embed=(1|true)/i.test(location.search || '');
     bar.innerHTML = items.map(function (it) {
       var act = p.indexOf(it.url) === 0;
-      return '<a href="' + it.url + '" style="flex:0 0 auto;text-decoration:none;border-radius:999px;padding:4px 9px;font-size:11.5px;font-weight:800;transition:all .18s;white-space:nowrap;' +
+      var href = it.url + (isEmbed ? '?embed=1' : '');
+      return '<a href="' + href + '"' + (act ? ' class="zx-bar-active"' : '') + ' style="flex:0 0 auto;text-decoration:none;border-radius:999px;padding:4px 9px;font-size:11.5px;font-weight:800;transition:all .18s;white-space:nowrap;' +
         (act ? 'background:linear-gradient(135deg,#ec4899,#8b5cf6);color:#fff;box-shadow:0 4px 12px rgba(236,72,153,.30)' : 'background:rgba(255,255,255,.95);color:#475569;border:1px solid rgba(226,232,240,.9)') + '">' + it.lbl + '</a>';
     }).join('') +
     '<span style="margin-left:auto;display:inline-flex;align-items:center;gap:3px;background:rgba(255,255,255,.92);border:1px solid #e2e8f0;border-radius:999px;padding:3px 6px;flex:0 0 auto" title="一键切换极光皮肤">' +
@@ -612,7 +614,16 @@ window.ZXCreative = (function () {
       if (slTabs) { slTabs.style.marginBottom = '2px'; stickyWrap.appendChild(slTabs); }
       host.insertBefore(stickyWrap, host.firstChild);
     }
-    mountProVisualAndAiBuddy();
+    // 自动将横向应用导航栏居中定位到当前选中项（如咕卡捏捏、科学实验、魔法绘本、梦想小镇）
+    setTimeout(function () {
+      try {
+        var actEl = bar.querySelector('.zx-bar-active');
+        if (actEl && actEl.scrollIntoView) {
+          actEl.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'instant' });
+        }
+      } catch (_) {}
+    }, 60);
+    if (!isEmbed) mountProVisualAndAiBuddy();
     fetch('/api/zhixu/creative/pet-sync').then(function (r) { return r.json(); }).then(function (d) {
       if (d && d.ok) updatePetBadge(d.pet_level || 1, d.pet_xp || 0);
     }).catch(function () {
