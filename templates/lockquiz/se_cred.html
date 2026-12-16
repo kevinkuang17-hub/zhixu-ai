@@ -3,7 +3,7 @@
 <style>body{margin:0;font-family:"Microsoft YaHei","PingFang SC",sans-serif;background:#e9edf2;display:flex;align-items:center;justify-content:center;height:100vh}
 .box{background:#fff;border-radius:12px;padding:28px 36px;box-shadow:0 4px 20px rgba(0,0,0,.12);max-width:520px;text-align:center}.bad{color:#c0392b}</style></head>
 <body><div class="box"><div id="msg">正在保存平台登录凭证……</div>
-<form id="f" method="post" action="{{ save_url }}"><input type="hidden" name="act" value="se_cred"><input type="hidden" name="cred" id="cred"></form></div>
+<form id="f" method="post" action="{{ save_url }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token_value }}"><input type="hidden" name="act" value="se_cred"><input type="hidden" name="cred" id="cred"></form></div>
 <script>
 (function () {
   // ★ 2026-09-28：书签把凭证放在 # 后面带过来（# 后面不会发到服务器）—— 取出来立刻从地址栏清掉，再按正常流程提交保存
