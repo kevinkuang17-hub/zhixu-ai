@@ -1295,12 +1295,20 @@ window.ZXCreative = (function () {
   }
 
   function _loadMobileStudioEngine() {
-    if (location.pathname.indexOf('/duolingo') >= 0 && !document.getElementById('zxDuoVividScript')) {
-      var dv = document.createElement('script');
-      dv.id = 'zxDuoVividScript';
-      dv.src = '/static/zhixu_duo_vivid.js?v=20261216c';
-      dv.defer = true;
-      (document.head || document.documentElement).appendChild(dv);
+    if (location.pathname.indexOf('/duolingo') >= 0) {
+      if (!document.getElementById('zxDuoCastScript')) {
+        var dc = document.createElement('script');
+        dc.id = 'zxDuoCastScript';
+        dc.src = '/static/zhixu_duo_cast.js?v=20261216d';
+        (document.head || document.documentElement).appendChild(dc);
+      }
+      if (!document.getElementById('zxDuoVividScript')) {
+        var dv = document.createElement('script');
+        dv.id = 'zxDuoVividScript';
+        dv.src = '/static/zhixu_duo_vivid.js?v=20261216d';
+        dv.defer = true;
+        (document.head || document.documentElement).appendChild(dv);
+      }
     }
     if (document.getElementById('zxMobileStudioScript')) return;
     if (window.innerWidth > 900 && !/iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent || '')) return;

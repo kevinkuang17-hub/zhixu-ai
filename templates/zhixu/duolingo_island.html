@@ -2162,19 +2162,22 @@ function duoRenderQuestion() {
       <div class="duo-img-grid">${q.opts.map(o => `<div class="duo-img-card" onclick="duoPickImg('${o.wd}',this)"><div class="em">${o.em}</div><div class="wd">${o.wd}</div></div>`).join('')}</div>`;
     duoSpeak(q.target);
   } else if (q.type === 'listen') {
+    const spHtml = window.ZXDuoCast ? window.ZXDuoCast.renderSpeakerHtml(curQIdx) : '<div style="font-size:64px">🦉</div>';
+    const spLine = window.ZXDuoCast ? window.ZXDuoCast.getSpeaker(curQIdx).line : '点喇叭听正常语速，点小乌龟听慢速！';
     body.innerHTML = `<div class="duo-q-type">🎧 听力辨音挑战</div><h2 class="duo-q-title">${q.prompt}</h2>
-      <div class="duo-owl-prompt"><div style="font-size:64px">🦉</div><div class="duo-speech">
+      <div class="duo-owl-prompt">${spHtml}<div class="duo-speech">
         <button type="button" class="duo-spk-btn" onclick="duoSpeak('${q.audio}',false)" title="正常语速">🔊</button>
         <button type="button" class="duo-spk-btn slow" onclick="duoSpeak('${q.audio}',true)" title="乌龟慢速">🐢</button>
-        <span style="font-size:15px;color:#64748b">点喇叭听正常语速，点小乌龟听慢速！</span>
+        <span style="font-size:14px;color:#475569;font-weight:700">${spLine}</span>
       </div></div>
       <div class="d-grid gap-2">${q.opts.map(o => `<button type="button" class="duo-match-btn text-start" onclick="duoPickListen('${o.replace(/'/g,"\\'")}',this)">${o}</button>`).join('')}</div>`;
     setTimeout(() => duoSpeak(q.audio, false), 220);
   } else if (q.type === 'word_bank') {
     const shuffled = [...q.bank].sort(() => Math.random() - 0.5);
     q._shuf = shuffled;
+    const spHtml2 = window.ZXDuoCast ? window.ZXDuoCast.renderSpeakerHtml(curQIdx + 1) : '<div style="font-size:64px">🦉</div>';
     body.innerHTML = `<div class="duo-q-type">🧩 句子积木拼装</div><h2 class="duo-q-title">${q.prompt}</h2>
-      <div class="duo-owl-prompt"><div style="font-size:64px">🦉</div><div class="duo-speech">
+      <div class="duo-owl-prompt">${spHtml2}<div class="duo-speech">
         <button type="button" class="duo-spk-btn" onclick="duoSpeak('${q.ans.join(' ')}',false)">🔊</button>
         <span>${q.zh}</span>
       </div></div>

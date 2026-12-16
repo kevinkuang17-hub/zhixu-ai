@@ -165,14 +165,18 @@
     var chestTxt = st.chestsReady > 0
       ? ('🎁 开宝箱 (' + st.chestsReady + ')')
       : ('🎁 闯关领宝箱 (' + (st.lessonsTowardChest % 2) + '/2)');
+    var zoeAvatar = (window.ZXDuoCast && window.ZXDuoCast.renderZoeSvg)
+      ? window.ZXDuoCast.renderZoeSvg(null, 46, 'idle')
+      : '🦉';
     bar.innerHTML =
       '<div class="zx-dv-top">'
-      + '<div class="zx-dv-owl" onclick="ZXDuoVivid.pokeOwl()" title="点我换一句热梗鼓励">🦉</div>'
-      + '<div class="zx-dv-bubble" id="zxDvBubble">' + pick(MEMES.idle) + '</div>'
+      + '<div class="zx-dv-owl" id="zxZoeMiniPortrait" style="background:#f3e8ff;box-shadow:0 5px 0 #c084fc;overflow:hidden" onclick="window.ZXDuoCast ? ZXDuoCast.openDressUpModal() : ZXDuoVivid.pokeOwl()" title="点我给拽姐换发型、衣服、肤色">' + zoeAvatar + '</div>'
+      + '<div class="zx-dv-bubble" id="zxDvBubble" onclick="ZXDuoVivid.pokeOwl()" style="cursor:pointer">' + pick(MEMES.idle) + '</div>'
       + '</div>'
       + '<div class="zx-dv-row">'
       + '<div class="zx-dv-days"><span style="font-size:12px;font-weight:900;color:#ea580c;margin-right:3px">🔥' + streak + '天</span>' + daysHtml + '</div>'
       + '<div class="zx-dv-actions">'
+      + '<button type="button" class="zx-dv-btn" style="background:linear-gradient(135deg,#9333ea,#ec4899);color:#fff;box-shadow:0 4px 0 #6b21a8" onclick="window.ZXDuoCast && ZXDuoCast.openDressUpModal()">💜 拽姐换装</button>'
       + '<button type="button" class="zx-dv-btn zx-dv-chest ' + (st.chestsReady > 0 ? 'ready' : '') + '" onclick="ZXDuoVivid.openChest()">' + chestTxt + '</button>'
       + '<button type="button" class="zx-dv-btn zx-dv-album" onclick="ZXDuoVivid.openAlbum()">🧩 拼图卡 ' + st.pieces.length + '/9</button>'
       + '</div></div>';
