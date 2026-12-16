@@ -454,23 +454,39 @@
   function renderGreenBirdSvg(size, mood, opts) {
     var sz = size || 84;
     var flatBg = opts && opts.flatBg;
-    var beak = mood === 'talk'
-      ? '<polygon points="52,62 68,62 60,76" fill="#f59e0b"/><polygon points="55,64 65,64 60,71" fill="#991b1b"/>'
-      : '<polygon points="51,61 69,61 60,74" fill="#fbbf24" stroke="#d97706" stroke-width="1.5" stroke-linejoin="round"/>';
+    var noBg = opts && opts.noBg;
+    var bgRect = noBg ? '' : (flatBg
+      ? '<rect x="0" y="0" width="120" height="120" fill="#58cc02" opacity=".12"/>'
+      : '<rect x="2" y="2" width="116" height="116" rx="28" fill="#ddf4ff"/>');
+    var mouthOpen = mood === 'talk' || mood === 'cheer' || !mood || mood === 'idle';
+    var beak = mouthOpen
+      ? '<path d="M51 62 Q60 54 69 62 Q66 75 60 76 Q54 75 51 62 Z" fill="#ffb020"/>'
+        + '<path d="M54 64 Q60 60 66 64 Q64 73 60 74 Q56 73 54 64 Z" fill="#7c2d12"/>'
+        + '<ellipse cx="60" cy="71" rx="4.2" ry="2.6" fill="#fb7185"/>'
+      : '<path d="M51 61 Q60 55 69 61 Q64 71 60 72 Q56 71 51 61 Z" fill="#ffb020"/>';
     return '<svg viewBox="0 0 120 120" width="' + sz + '" height="' + sz + '" style="display:block;overflow:visible">'
-      + (flatBg ? '<rect x="0" y="0" width="120" height="120" fill="#58cc02" opacity=".16"/>' : '<rect x="2" y="2" width="116" height="116" rx="28" fill="#ecfccb"/>')
-      + '<ellipse cx="52" cy="18" rx="7" ry="13" transform="rotate(-18 52 18)" fill="#58cc02"/>'
-      + '<ellipse cx="64" cy="16" rx="8" ry="14" transform="rotate(14 64 16)" fill="#58cc02"/>'
-      + '<ellipse cx="22" cy="68" rx="12" ry="20" transform="rotate(18 22 68)" fill="#46a302"/>'
-      + '<ellipse cx="98" cy="68" rx="12" ry="20" transform="rotate(-18 98 68)" fill="#46a302"/>'
-      + '<rect x="24" y="24" width="72" height="78" rx="36" fill="#58cc02"/>'
-      + '<ellipse cx="60" cy="84" rx="22" ry="14" fill="#89e219" opacity=".65"/>'
-      + '<circle cx="44" cy="52" r="17" fill="#89e219"/><circle cx="76" cy="52" r="17" fill="#89e219"/>'
-      + '<circle cx="44" cy="52" r="13.5" fill="#fff"/><circle cx="76" cy="52" r="13.5" fill="#fff"/>'
-      + '<circle cx="46" cy="52" r="7.2" fill="#111827"/><circle cx="74" cy="52" r="7.2" fill="#111827"/>'
-      + '<circle cx="49" cy="48" r="2.8" fill="#fff"/><circle cx="77" cy="48" r="2.8" fill="#fff"/>'
+      + bgRect
+      /* 1:1 复刻图上欢呼举翅鲜绿 Duo 小鸟 */
+      + '<path d="M24 62 Q12 38 25 28 Q37 32 37 56 Z" fill="#58cc02"/>'
+      + '<path d="M88 68 Q108 72 106 86 Q94 90 83 80 Z" fill="#46a302"/>'
+      /* 圆滚滚身体 + 标志性 M 形曲面头顶眉脊 */
+      + '<path d="M26 54 C24 28 40 17 55 24 Q60 27 65 24 C80 17 96 28 94 54 C95 85 80 102 60 102 C40 102 25 85 26 54 Z" fill="#58cc02"/>'
+      + '<path d="M29 44 C31 24 44 19 56 26 Q60 29 64 26 C76 19 89 24 91 44 C82 34 70 32 60 36 C50 32 38 34 29 44 Z" fill="#89e219"/>'
+      /* 底部浅色阴影与 3 片萌绿肚皮小羽毛 */
+      + '<path d="M32 82 Q60 104 88 82 Q78 102 60 102 Q42 102 32 82 Z" fill="#46a302" opacity=".55"/>'
+      + '<path d="M40 76 Q46 82 52 76 Q46 84 40 76 Z M54 81 Q60 87 66 81 Q60 89 54 81 Z M46 88 Q52 93 58 88 Z" fill="#89e219"/>'
+      /* 标志性大白椭圆眼 + 蓝灰深瞳 + 星光高光 */
+      + '<ellipse cx="44" cy="49" rx="14.5" ry="15.5" transform="rotate(-8 44 49)" fill="#fff"/>'
+      + '<ellipse cx="76" cy="49" rx="14.5" ry="15.5" transform="rotate(8 76 49)" fill="#fff"/>'
+      + '<ellipse cx="46" cy="46" rx="8.8" ry="10.2" fill="#1e3a42"/>'
+      + '<ellipse cx="74" cy="46" rx="8.8" ry="10.2" fill="#1e3a42"/>'
+      + '<path d="M39 51 Q46 56 53 51" fill="none" stroke="#38bdf8" stroke-width="2.6" stroke-linecap="round" opacity=".55"/>'
+      + '<path d="M67 51 Q74 56 81 51" fill="none" stroke="#38bdf8" stroke-width="2.6" stroke-linecap="round" opacity=".55"/>'
+      + '<circle cx="49" cy="42" r="3.2" fill="#fff"/><circle cx="77" cy="42" r="3.2" fill="#fff"/>'
+      /* 开心张嘴橙黄小喙 + 欢跃橙色双脚 */
       + beak
-      + '<ellipse cx="46" cy="103" rx="9" ry="5" fill="#f59e0b"/><ellipse cx="74" cy="103" rx="9" ry="5" fill="#f59e0b"/>'
+      + '<ellipse cx="43" cy="102" rx="9" ry="5.5" transform="rotate(14 43 102)" fill="#d97706"/>'
+      + '<ellipse cx="73" cy="95" rx="6" ry="10" transform="rotate(-10 73 95)" fill="#f59e0b"/>'
       + '</svg>';
   }
 

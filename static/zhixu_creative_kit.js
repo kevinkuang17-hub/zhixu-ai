@@ -559,7 +559,7 @@ window.ZXCreative = (function () {
   // 自动挂载「✨ 7大创意乐园极速直通车 + 全局音效开关」
   function mountCreativeSwitcher() {
     if (document.getElementById('zxCreativeQuickBar')) return;
-    var duoBirdIco = '<span id="zxBarDuoIcon" style="display:inline-flex;vertical-align:middle;margin-right:3px"><svg viewBox="0 0 64 64" width="16" height="16"><rect x="11" y="13" width="42" height="44" rx="21" fill="#58cc02"/><circle cx="23" cy="29" r="7" fill="#fff"/><circle cx="41" cy="29" r="7" fill="#fff"/><circle cx="24" cy="29" r="3.6" fill="#111827"/><circle cx="40" cy="29" r="3.6" fill="#111827"/><polygon points="27,35 37,35 32,42" fill="#fbbf24"/></svg></span>';
+    var duoBirdIco = '<span id="zxBarDuoIcon" style="display:inline-flex;vertical-align:middle;margin-right:3px"><svg viewBox="0 0 120 120" width="18" height="18"><rect x="2" y="2" width="116" height="116" rx="28" fill="#ddf4ff"/><path d="M26 54 C24 28 40 17 55 24 Q60 27 65 24 C80 17 96 28 94 54 C95 85 80 102 60 102 C40 102 25 85 26 54 Z" fill="#58cc02"/><ellipse cx="44" cy="49" rx="14" ry="15" fill="#fff"/><ellipse cx="76" cy="49" rx="14" ry="15" fill="#fff"/><ellipse cx="46" cy="46" rx="8.5" ry="10" fill="#1e3a42"/><ellipse cx="74" cy="46" rx="8.5" ry="10" fill="#1e3a42"/><circle cx="49" cy="42" r="3" fill="#fff"/><circle cx="77" cy="42" r="3" fill="#fff"/><path d="M51 62 Q60 54 69 62 Q65 74 60 75 Q55 74 51 62 Z" fill="#ffb020"/></svg></span>';
     var items = [
       { url: '/zhixu/duolingo', lbl: duoBirdIco + '多邻国英语' },
       { url: '/zhixu/quiet-book', lbl: '📚 安静书' },

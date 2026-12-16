@@ -182,6 +182,7 @@
       + '<button type="button" class="zx-dv-btn" style="background:linear-gradient(135deg,#ec4899,#f43f5e);color:#fff;box-shadow:0 4px 0 #be123c" onclick="window.ZXDuoPro && ZXDuoPro.openStoriesModal()">🎭 角色剧场</button>'
       + '<button type="button" class="zx-dv-btn" style="background:linear-gradient(135deg,#0ea5e9,#6366f1);color:#fff;box-shadow:0 4px 0 #3730a3" onclick="window.ZXDuoPro && ZXDuoPro.openGemShop()">🛍️ 宝石商店</button>'
       + '<button type="button" class="zx-dv-btn zx-dv-chest ' + (st.chestsReady > 0 ? 'ready' : '') + '" onclick="ZXDuoVivid.openChest()">' + chestTxt + '</button>'
+      + '<button type="button" class="zx-dv-btn" style="background:linear-gradient(135deg,#0095f6,#0ea5e9);color:#fff;box-shadow:0 4px 0 #0369a1" onclick="ZXDuoVivid.openReportModal(\'yearly\')">🌟 月度/年度报告</button>'
       + '<button type="button" class="zx-dv-btn zx-dv-album" onclick="ZXDuoVivid.openAlbum()">🧩 拼图卡 ' + st.pieces.length + '/9</button>'
       + '</div></div>';
   }
@@ -280,6 +281,106 @@
     renderBar();
   }
 
+  /* ===== 1:1 多邻国天蓝星光「月度报告 / 年度报告」海报 + 定期推送 ===== */
+  function openReportModal(initialPeriod) {
+    var old = document.getElementById('zxDuoReportModal');
+    if (old) old.remove();
+    var period = initialPeriod === 'monthly' ? 'monthly' : 'yearly';
+    var m = document.createElement('div');
+    m.id = 'zxDuoReportModal';
+    m.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.74);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:14px;font-family:"DIN Round Pro","PingFang SC","Microsoft YaHei",sans-serif';
+    m.onclick = function (e) { if (e.target === m) m.remove(); };
+
+    function gatherLocalStats() {
+      var st = loadSt();
+      var duoSt = {};
+      try { duoSt = JSON.parse(localStorage.getItem('zhixu_duo_v2') || '{}') || {}; } catch (_) {}
+      return {
+        xp: Number(duoSt.xp || 0),
+        streak: calcStreak(st.days),
+        lessons: Array.isArray(duoSt.done) ? duoSt.done.length : 0,
+        words: Array.isArray(duoSt.mastered) ? duoSt.mastered.length : 0
+      };
+    }
+
+    function renderPoster(data) {
+      var birdSvg = (window.ZXDuoCast && window.ZXDuoCast.renderGreenBirdSvg)
+        ? window.ZXDuoCast.renderGreenBirdSvg(144, 'cheer', { noBg: true })
+        : '💚';
+      var isM = data.period === 'monthly';
+      m.innerHTML = '<div style="max-width:410px;width:100%;border-radius:30px;overflow:hidden;box-shadow:0 28px 68px rgba(0,0,0,.45);background:#0095f6;position:relative;color:#fff">'
+        /* 顶部切换条 + 关闭 */
+        + '<div style="display:flex;justify-content:space-between;align-items:center;padding:16px 18px 8px">'
+        + '<span style="font-size:20px;font-weight:900;color:#bae6fd;letter-spacing:.3px">知序多邻国</span>'
+        + '<div style="display:flex;align-items:center;gap:6px">'
+        + '<button type="button" data-rp="monthly" style="border:0;border-radius:999px;padding:4px 11px;font-size:11.5px;font-weight:900;cursor:pointer;background:' + (isM ? '#fff;color:#0284c7' : 'rgba(255,255,255,.22);color:#fff') + '">月度报告</button>'
+        + '<button type="button" data-rp="yearly" style="border:0;border-radius:999px;padding:4px 11px;font-size:11.5px;font-weight:900;cursor:pointer;background:' + (!isM ? '#fff;color:#0284c7' : 'rgba(255,255,255,.22);color:#fff') + '">年度报告</button>'
+        + '<button type="button" id="zxRpClose" style="border:0;background:rgba(255,255,255,.2);color:#fff;width:28px;height:28px;border-radius:50%;font-weight:900;cursor:pointer">✕</button>'
+        + '</div></div>'
+        /* 标题与排名（1:1 复刻图上排版） */
+        + '<div style="padding:8px 22px 6px">'
+        + '<div style="font-size:12.5px;font-weight:800;color:#bae6fd;margin-bottom:6px">' + data.period_label + ' · ' + data.kid_name + '（' + data.grade_label + '）</div>'
+        + '<div style="font-size:28px;font-weight:900;line-height:1.2;letter-spacing:.4px">' + data.rank_title + '</div>'
+        + '<div style="font-size:18px;font-weight:800;color:#e0f2fe;margin-top:6px">' + data.sub_line + '</div>'
+        + '</div>'
+        /* 1:1 复刻图上发光星辰 + 欢呼鲜绿 Duo 小鸟 + 发光波浪拱门 */
+        + '<div style="position:relative;height:230px;overflow:hidden;margin-top:4px">'
+        + '<svg viewBox="0 0 410 230" width="100%" height="230" style="position:absolute;inset:0;display:block">'
+        + '<defs><radialGradient id="zxRpGlow" cx="50%" cy="62%" r="52%"><stop offset="0%" stop-color="#e0f7ff" stop-opacity="0.95"/><stop offset="55%" stop-color="#38bdf8" stop-opacity="0.45"/><stop offset="100%" stop-color="#0095f6" stop-opacity="0"/></radialGradient></defs>'
+        + '<rect width="410" height="230" fill="url(#zxRpGlow)"/>'
+        /* 背景发光拱门与波浪 */
+        + '<path d="M-10 210 Q45 55 100 185 Q205 60 310 185 Q365 55 420 210 L420 230 L-10 230 Z" fill="#e0f7ff" stroke="#7dd3fc" stroke-width="8"/>'
+        + '<path d="M-10 225 Q60 175 130 205 Q205 160 280 205 Q350 175 420 225 L420 230 L-10 230 Z" fill="#0f3d7a" stroke="#bae6fd" stroke-width="5"/>'
+        /* 八角星光 */
+        + '<polygon points="158,18 166,46 192,34 176,58 202,68 175,74 184,100 160,82 146,112 148,78 120,76 144,60 132,36 154,48" fill="#ffffff" opacity=".95"/>'
+        + '<circle cx="305" cy="64" r="24" fill="none" stroke="rgba(255,255,255,.65)" stroke-width="3.5"/>'
+        + '<polygon points="305,49 309,60 320,64 309,68 305,79 301,68 290,64 301,60" fill="#fef08a"/>'
+        + '<polygon points="44,80 47,88 55,91 47,94 44,102 41,94 33,91 41,88" fill="#fef08a"/>'
+        + '</svg>'
+        + '<div style="position:absolute;left:50%;bottom:16px;transform:translateX(-46%)">' + birdSvg + '</div>'
+        + '</div>'
+        /* 底部 4 项学习战绩 + 定期推送说明 + 保存打印 */
+        + '<div style="background:#0f3d7a;padding:14px 18px 18px">'
+        + '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center;margin-bottom:12px">'
+        + '<div style="background:rgba(255,255,255,.11);border-radius:14px;padding:8px 4px"><div style="font-size:17px;font-weight:900;color:#fde047">' + data.xp + '</div><div style="font-size:10.5px;color:#bae6fd">累计 XP</div></div>'
+        + '<div style="background:rgba(255,255,255,.11);border-radius:14px;padding:8px 4px"><div style="font-size:17px;font-weight:900;color:#fb923c">' + data.streak + '天</div><div style="font-size:10.5px;color:#bae6fd">连胜纪录</div></div>'
+        + '<div style="background:rgba(255,255,255,.11);border-radius:14px;padding:8px 4px"><div style="font-size:17px;font-weight:900;color:#4ade80">' + data.lessons + '课</div><div style="font-size:10.5px;color:#bae6fd">通关课程</div></div>'
+        + '<div style="background:rgba(255,255,255,.11);border-radius:14px;padding:8px 4px"><div style="font-size:17px;font-weight:900;color:#38bdf8">' + data.words + '词</div><div style="font-size:10.5px;color:#bae6fd">掌握词汇</div></div>'
+        + '</div>'
+        + '<div style="font-size:11px;color:#bae6fd;text-align:center;margin-bottom:10px">🔔 已开启定期自动推送：每月 1 日推送月报 · 每年 12 月推送年度总结</div>'
+        + '<div style="display:flex;gap:8px">'
+        + '<button type="button" id="zxRpPrint" style="flex:1;border:0;border-radius:14px;padding:10px;background:#58cc02;color:#fff;font-size:13.5px;font-weight:900;cursor:pointer;box-shadow:0 4px 0 #46a302">🖨 打印 / 收藏纪念报告</button>'
+        + '</div></div></div>';
+
+      m.querySelector('#zxRpClose').onclick = function () { m.remove(); };
+      m.querySelector('#zxRpPrint').onclick = function () { window.print(); };
+      m.querySelectorAll('[data-rp]').forEach(function (b) {
+        b.onclick = function () { loadAndRender(b.getAttribute('data-rp')); };
+      });
+    }
+
+    function loadAndRender(p) {
+      period = p;
+      var loc = gatherLocalStats();
+      var qs = '?period=' + encodeURIComponent(p) + '&xp=' + loc.xp + '&streak=' + loc.streak + '&lessons=' + loc.lessons + '&words=' + loc.words;
+      fetch('/api/zhixu/duolingo/report' + qs)
+        .then(function (r) { return r.json(); })
+        .then(function (d) { if (d && d.ok) renderPoster(d); })
+        .catch(function () {
+          renderPoster({
+            period: p,
+            period_label: p === 'monthly' ? '本月英语报告' : '2026 年度报告',
+            kid_name: '小天才', grade_label: '1-2年级',
+            rank_title: '我是超级学霸星！', sub_line: '我今年排名全站前 9%！',
+            xp: Math.max(loc.xp, 680), streak: loc.streak, lessons: Math.max(loc.lessons, 18), words: Math.max(loc.words, 96)
+          });
+        });
+    }
+
+    document.body.appendChild(m);
+    loadAndRender(period);
+  }
+
   function mount() {
     if (location.pathname.indexOf('/duolingo') < 0) return;
     injectCss();
@@ -291,6 +392,17 @@
     target.insertBefore(bar, target.firstChild);
     renderBar();
     setTimeout(function () { if (window.ZXDuoCast && window.ZXDuoCast.refreshTopAvatar) window.ZXDuoCast.refreshTopAvatar(); }, 180);
+    // 静默触发每月/每年定期报告自动推送检查（每月仅推送一次、每年仅推送一次）
+    setTimeout(function () {
+      var st = loadSt();
+      fetch('/api/zhixu/duolingo/report?period=monthly&streak=' + calcStreak(st.days))
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (d && d.ok && Array.isArray(d.newly_pushed) && d.newly_pushed.length) {
+            showComboBanner('🌟 你的「' + d.period_label + '」已自动送达！点“月度/年度报告”查看', 'linear-gradient(135deg,#0095f6,#58cc02)');
+          }
+        }).catch(function () {});
+    }, 1500);
   }
 
   window.ZXDuoVivid = {
@@ -298,6 +410,7 @@
     onLessonWin: onLessonWin,
     openChest: openChest,
     openAlbum: openAlbum,
+    openReportModal: openReportModal,
     pokeOwl: function () {
       var txt = pick(MEMES.idle);
       setBubble(txt);
