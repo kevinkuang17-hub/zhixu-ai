@@ -7998,6 +7998,7 @@ def mobile_app_shell():
         if not u or not u.is_active or not check_password_hash(u.password_hash or '', pwd):
             return jsonify({'ok': False, 'error': '账号或密码不正确'}), 401
         login_user(u, remember=True)
+        session.permanent = True
         session['zhixu_account_role'] = str(u.role or '')
         session['zhixu_password_stamp'] = u.password_changed_at.isoformat() if u.password_changed_at else ''
         session['zhixu_security_revision'] = int(u.security_revision or 1)

@@ -887,8 +887,9 @@ function checkMobileSync(manual) {
         return;
       }
       if (prev !== d.release_key) {
+        if (!navigator.onLine) return;
         try { localStorage.setItem('zx_mobile_release_key', d.release_key); } catch (e) {}
-        showBanner('✨ 检测到新版本 V' + d.version + '，正在为您自动更新升级…');
+        showBanner('✨ 检测到新版本 V' + d.version + '，正在为您热更新升级…');
         var tasks = [];
         if ('caches' in window && caches.keys) {
           tasks.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }).catch(function () {}));
@@ -897,7 +898,7 @@ function checkMobileSync(manual) {
           tasks.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.update().catch(function () {}); })); }).catch(function () {}));
         }
         Promise.all(tasks).finally(function () {
-          setTimeout(function () { location.reload(); }, 650);
+          setTimeout(function () { location.reload(); }, 800);
         });
       } else if (manual) {
         showBanner('✅ 已是最新版本 V' + d.version, 2200);
