@@ -53,6 +53,7 @@
     try {
       var s = JSON.parse(localStorage.getItem(AVATAR_KEY) || '{}') || {};
       return {
+        mode: s.mode || 'greenbird',
         hair: s.hair || 'long',
         hairColor: s.hairColor || '#7c3aed',
         outfit: s.outfit || 'hoodie',
@@ -60,7 +61,7 @@
         acc: s.acc || 'none'
       };
     } catch (_) {
-      return { hair: 'long', hairColor: '#7c3aed', outfit: 'hoodie', skin: '#fde8d7', acc: 'none' };
+      return { mode: 'greenbird', hair: 'long', hairColor: '#7c3aed', outfit: 'hoodie', skin: '#fde8d7', acc: 'none' };
     }
   }
   function saveAvatar(a) {
@@ -231,23 +232,34 @@
             + it.name + '</button>';
         }).join('');
       };
+      var previewSvg = st.mode === 'zoe' ? renderZoeSvg(st, 126, 'idle') : renderGreenBirdSvg(126, 'talk');
+      var quoteTxt = st.mode === 'zoe' ? '“哼，这套拽姐造型还算有点品位～”' : '“啾啾！元气绿鸟多宝随时陪你冲连胜💚”';
       m.innerHTML = '<div style="background:#fff;border-radius:28px;max-width:440px;width:100%;max-height:90dvh;overflow-y:auto;padding:18px 18px 20px;box-shadow:0 24px 64px rgba(0,0,0,.38)">'
         + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">'
-        + '<strong style="font-size:16px;color:#4c1d95">💜 拽姐专属换装衣帽间</strong>'
+        + '<strong style="font-size:16px;color:#15803d">🎨 多邻国形象与拽姐换装</strong>'
         + '<button type="button" id="zxZoeClose" style="border:0;background:#f1f5f9;border-radius:999px;padding:5px 12px;font-size:12px;font-weight:800;cursor:pointer">完成</button></div>'
-        + '<div style="display:flex;flex-direction:column;align-items:center;background:linear-gradient(135deg,#f3e8ff,#e0f2fe);border-radius:22px;padding:14px;margin-bottom:12px">'
-        + renderZoeSvg(st, 126, 'idle')
-        + '<div style="margin-top:6px;font-size:12px;font-weight:800;color:#6d28d9">“哼，这套造型还算有点品位～”</div></div>'
-        + '<div style="font-size:12px;font-weight:900;color:#475569;margin:8px 0 5px">💇 换发型</div><div style="display:flex;flex-wrap:wrap;gap:6px">' + pills(HAIR_STYLES, 'hair', false) + '</div>'
+        + '<div style="display:flex;gap:8px;margin-bottom:10px">'
+        + '<button type="button" data-k="mode" data-v="greenbird" style="flex:1;padding:8px;border-radius:14px;border:' + (st.mode !== 'zoe' ? '2px solid #58cc02;background:#ecfccb;color:#166534' : '1px solid #e2e8f0;background:#fff;color:#475569') + ';font-size:13px;font-weight:900;cursor:pointer">💚 绿鸟多宝（默认）</button>'
+        + '<button type="button" data-k="mode" data-v="zoe" style="flex:1;padding:8px;border-radius:14px;border:' + (st.mode === 'zoe' ? '2px solid #7c3aed;background:#f3e8ff;color:#5b21b6' : '1px solid #e2e8f0;background:#fff;color:#475569') + ';font-size:13px;font-weight:900;cursor:pointer">💜 拽姐小紫（换装）</button></div>'
+        + '<div style="display:flex;flex-direction:column;align-items:center;background:linear-gradient(135deg,#ecfccb,#f3e8ff);border-radius:22px;padding:14px;margin-bottom:12px">'
+        + previewSvg
+        + '<div style="margin-top:6px;font-size:12px;font-weight:800;color:#4c1d95">' + quoteTxt + '</div></div>'
+        + '<div style="font-size:12px;font-weight:900;color:#475569;margin:8px 0 5px">💇 换发型（拽姐专属）</div><div style="display:flex;flex-wrap:wrap;gap:6px">' + pills(HAIR_STYLES, 'hair', false) + '</div>'
         + '<div style="font-size:12px;font-weight:900;color:#475569;margin:10px 0 5px">🎨 换发色</div><div style="display:flex;flex-wrap:wrap;gap:6px">' + pills(HAIR_COLORS, 'hairColor', true) + '</div>'
         + '<div style="font-size:12px;font-weight:900;color:#475569;margin:10px 0 5px">👕 换衣服</div><div style="display:flex;flex-wrap:wrap;gap:6px">' + pills(OUTFITS, 'outfit', false) + '</div>'
         + '<div style="font-size:12px;font-weight:900;color:#475569;margin:10px 0 5px">✨ 换肤色</div><div style="display:flex;flex-wrap:wrap;gap:6px">' + pills(SKINS, 'skin', true) + '</div>'
         + '<div style="font-size:12px;font-weight:900;color:#475569;margin:10px 0 5px">🕶️ 换配饰</div><div style="display:flex;flex-wrap:wrap;gap:6px">' + pills(ACCS, 'acc', false) + '</div>'
+        + '<button type="button" id="zxRestoreBird" style="width:100%;margin-top:12px;border:1px solid #bbf7d0;background:#f0fdf4;color:#15803d;border-radius:999px;padding:8px;font-size:12.5px;font-weight:800;cursor:pointer">🔄 一键恢复默认鲜绿小鸟头像</button>'
         + '</div>';
       m.querySelector('#zxZoeClose').onclick = function () { m.remove(); };
+      m.querySelector('#zxRestoreBird').onclick = function () {
+        st.mode = 'greenbird'; saveAvatar(st); renderModalBody(); refreshTopAvatar();
+      };
       m.querySelectorAll('[data-k]').forEach(function (b) {
         b.onclick = function () {
-          st[b.getAttribute('data-k')] = b.getAttribute('data-v');
+          var k = b.getAttribute('data-k'), v = b.getAttribute('data-v');
+          st[k] = v;
+          if (k !== 'mode') st.mode = 'zoe';
           saveAvatar(st);
           if (window.ZXCreative) ZXCreative.sfx('pop');
           renderModalBody();
@@ -259,15 +271,28 @@
     document.body.appendChild(m);
   }
 
+  function renderActiveAvatarSvg(size, mood) {
+    var st = loadAvatar();
+    return st.mode === 'zoe' ? renderZoeSvg(st, size, mood) : renderGreenBirdSvg(size, mood);
+  }
+
   function refreshTopAvatar() {
     var slot = document.getElementById('zxZoeMiniPortrait');
-    if (slot) slot.innerHTML = renderZoeSvg(null, 46, 'idle');
+    if (slot) slot.innerHTML = renderActiveAvatarSvg(46, 'idle');
+    var barIco = document.getElementById('zxBarDuoIcon');
+    if (barIco) barIco.innerHTML = renderActiveAvatarSvg(18, 'idle');
+    try {
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'zxDuoAvatarSync', svg: renderActiveAvatarSvg(24, 'idle') }, location.origin);
+      }
+    } catch (_) {}
   }
 
   window.ZXDuoCast = {
     getSpeaker: getSpeaker,
     renderZoeSvg: renderZoeSvg,
     renderGreenBirdSvg: renderGreenBirdSvg,
+    renderActiveAvatarSvg: renderActiveAvatarSvg,
     openDressUpModal: openDressUpModal,
     refreshTopAvatar: refreshTopAvatar,
     renderSpeakerHtml: function (seed) {

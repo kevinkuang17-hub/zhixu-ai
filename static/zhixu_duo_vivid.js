@@ -23,11 +23,11 @@
 
   var MEMES = {
     idle: [
-      '👀 听说今天还没打卡？小知猫头鹰在线催更啦！',
+      '👀 听说今天还没打卡？绿鸟多宝在线催更啦！',
       '✨ 每天坚持 5 分钟，悄悄惊艳所有人！',
       '🚀 冲呀小小英语王，今天也要遥遥领先！',
       '🔥 泰裤辣！点开一关就能攒宝箱抽拼图卡哦！',
-      '🦉 猫头鹰友情提醒：背完这几个词，快乐一整天！'
+      '💚 绿鸟多宝友情提醒：背完这几个词，快乐一整天！'
     ],
     ok: [
       '✨ 漂亮！这题拿捏得死死的！',
@@ -165,18 +165,18 @@
     var chestTxt = st.chestsReady > 0
       ? ('🎁 开宝箱 (' + st.chestsReady + ')')
       : ('🎁 闯关领宝箱 (' + (st.lessonsTowardChest % 2) + '/2)');
-    var zoeAvatar = (window.ZXDuoCast && window.ZXDuoCast.renderZoeSvg)
-      ? window.ZXDuoCast.renderZoeSvg(null, 46, 'idle')
-      : '🦉';
+    var zoeAvatar = (window.ZXDuoCast && window.ZXDuoCast.renderActiveAvatarSvg)
+      ? window.ZXDuoCast.renderActiveAvatarSvg(46, 'idle')
+      : '💚';
     bar.innerHTML =
       '<div class="zx-dv-top">'
-      + '<div class="zx-dv-owl" id="zxZoeMiniPortrait" style="background:#f3e8ff;box-shadow:0 5px 0 #c084fc;overflow:hidden" onclick="window.ZXDuoCast ? ZXDuoCast.openDressUpModal() : ZXDuoVivid.pokeOwl()" title="点我给拽姐换发型、衣服、肤色">' + zoeAvatar + '</div>'
+      + '<div class="zx-dv-owl" id="zxZoeMiniPortrait" style="background:#ecfccb;box-shadow:0 5px 0 #84cc16;overflow:hidden" onclick="window.ZXDuoCast ? ZXDuoCast.openDressUpModal() : ZXDuoVivid.pokeOwl()" title="点我切换绿鸟/拽姐形象并换装">' + zoeAvatar + '</div>'
       + '<div class="zx-dv-bubble" id="zxDvBubble" onclick="ZXDuoVivid.pokeOwl()" style="cursor:pointer">' + pick(MEMES.idle) + '</div>'
       + '</div>'
       + '<div class="zx-dv-row">'
       + '<div class="zx-dv-days"><span style="font-size:12px;font-weight:900;color:#ea580c;margin-right:3px">🔥' + streak + '天</span>' + daysHtml + '</div>'
       + '<div class="zx-dv-actions">'
-      + '<button type="button" class="zx-dv-btn" style="background:linear-gradient(135deg,#9333ea,#ec4899);color:#fff;box-shadow:0 4px 0 #6b21a8" onclick="window.ZXDuoCast && ZXDuoCast.openDressUpModal()">💜 拽姐换装</button>'
+      + '<button type="button" class="zx-dv-btn" style="background:linear-gradient(135deg,#9333ea,#ec4899);color:#fff;box-shadow:0 4px 0 #6b21a8" onclick="window.ZXDuoCast && ZXDuoCast.openDressUpModal()">💜 形象/拽姐换装</button>'
       + '<button type="button" class="zx-dv-btn" style="background:linear-gradient(135deg,#10b981,#059669);color:#fff;box-shadow:0 4px 0 #047857" onclick="window.ZXDuoPro && ZXDuoPro.openQuestsModal()">🎯 每日任务</button>'
       + '<button type="button" class="zx-dv-btn" style="background:linear-gradient(135deg,#3b82f6,#06b6d4);color:#fff;box-shadow:0 4px 0 #1d4ed8" onclick="window.ZXDuoPro && ZXDuoPro.openMatchMadness()">⚡ 极速配对</button>'
       + '<button type="button" class="zx-dv-btn" style="background:linear-gradient(135deg,#ec4899,#f43f5e);color:#fff;box-shadow:0 4px 0 #be123c" onclick="window.ZXDuoPro && ZXDuoPro.openStoriesModal()">🎭 角色剧场</button>'
@@ -290,6 +290,7 @@
     bar.id = 'zxDuoVividBar';
     target.insertBefore(bar, target.firstChild);
     renderBar();
+    setTimeout(function () { if (window.ZXDuoCast && window.ZXDuoCast.refreshTopAvatar) window.ZXDuoCast.refreshTopAvatar(); }, 180);
   }
 
   window.ZXDuoVivid = {

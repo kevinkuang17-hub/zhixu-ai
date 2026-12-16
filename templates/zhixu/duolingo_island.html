@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}🦉 知序多邻国 · 1:1 AI 英语闯关岛 · {{ brand }}{% endblock %}
+{% block title %}知序多邻国 · 1:1 AI 英语闯关岛 · {{ brand }}{% endblock %}
 {% block page_title %}🦉 知序多邻国 · AI 英语闯关岛{% endblock %}
 {% block content %}
 <style>
@@ -1059,11 +1059,101 @@ function duoStartEndlessMasterLesson() {
   if (window.ZXCreative) ZXCreative.toast(`♾️ 已生成全新【传奇无限第 ${endlessNum} 关】，祝你满星通关！`);
 }
 
+const DUO_GRADE_ORDER = ['kg', 'g12', 'g34', 'g56', 'junior', 'senior', 'college'];
+const DUO_KID_MIN_GRADE = {{ (kid_grade_key or 'g12')|tojson }};
+const DUO_KID_GRADE_LABEL = {{ (kid_grade_label or '')|tojson }};
+let duoLowerGradeUnlocked = false;
+
+function duoApplyLowerGradeLocks() {
+  const minIdx = DUO_GRADE_ORDER.indexOf(DUO_KID_MIN_GRADE);
+  document.querySelectorAll('#duoGradeBar .duo-g-pill').forEach(x => {
+    const idx = DUO_GRADE_ORDER.indexOf(x.dataset.g);
+    const locked = (!duoLowerGradeUnlocked && minIdx > 0 && idx >= 0 && idx < minIdx);
+    x.style.opacity = locked ? '0.68' : '1';
+    if (locked && !x.dataset.origTxt) {
+      x.dataset.origTxt = x.textContent;
+      x.textContent = '🔒 ' + x.dataset.origTxt;
+    } else if (!locked && x.dataset.origTxt) {
+      x.textContent = x.dataset.origTxt;
+    }
+  });
+}
+
+function duoOpenLowerGradeRequestModal(targetG, targetLabel) {
+  const old = document.getElementById('duoLowerReqModal');
+  if (old) old.remove();
+  const m = document.createElement('div');
+  m.id = 'duoLowerReqModal';
+  m.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.72);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:16px';
+  m.onclick = (e) => { if (e.target === m) m.remove(); };
+  m.innerHTML = `<div style="background:#fff;border-radius:26px;max-width:410px;width:100%;padding:22px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.36)">
+    <div style="font-size:44px">🔒</div>
+    <h5 style="font-weight:900;color:#0f172a;margin:8px 0">低年级内容需家长授权开放</h5>
+    <p style="font-size:13px;color:#475569;line-height:1.65;margin-bottom:14px">你当前年级为 <strong>${DUO_KID_GRADE_LABEL || DUO_KID_MIN_GRADE}</strong>，系统鼓励向本年级及更高年级冲刺！如需回到 <strong>${targetLabel}</strong> 复习，请向家长申请或由家长输入密码临时开放。</p>
+    <div style="display:flex;gap:8px;margin-bottom:10px">
+      <input id="duoParentPinInp" type="password" class="form-control form-control-sm" placeholder="家长密码当场解锁" style="border-radius:12px">
+      <button type="button" id="duoPinUnlockBtn" style="border:0;border-radius:12px;padding:0 16px;background:linear-gradient(135deg,#2563eb,#06b6d4);color:#fff;font-size:12.5px;font-weight:900;white-space:nowrap;cursor:pointer">解锁</button>
+    </div>
+    <div id="duoLowerReqMsg" style="font-size:12px;color:#059669;font-weight:800;min-height:18px;margin-bottom:10px"></div>
+    <div style="display:flex;gap:8px;justify-content:center">
+      <button type="button" id="duoSendParentReqBtn" style="flex:1;border:0;border-radius:999px;padding:9px 14px;background:linear-gradient(135deg,#f59e0b,#f97316);color:#fff;font-size:13px;font-weight:900;cursor:pointer">📩 向家长发送申请</button>
+      <button type="button" onclick="document.getElementById('duoLowerReqModal').remove()" style="border:1px solid #cbd5e1;border-radius:999px;padding:9px 16px;background:#f8fafc;color:#475569;font-size:13px;font-weight:800;cursor:pointer">取消</button>
+    </div>
+  </div>`;
+  document.body.appendChild(m);
+  const csrf = (document.querySelector('meta[name="csrf-token"]') && document.querySelector('meta[name="csrf-token"]').content) || (window.__zhixuCsrf || '');
+  const msgEl = m.querySelector('#duoLowerReqMsg');
+  m.querySelector('#duoSendParentReqBtn').onclick = async () => {
+    try {
+      const r = await fetch('/api/zhixu/duolingo/request-lower-grade', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(csrf ? { 'X-CSRF-Token': csrf } : {}) },
+        body: JSON.stringify({ target_grade: targetG, target_label: targetLabel })
+      });
+      const d = await r.json();
+      msgEl.style.color = '#059669';
+      msgEl.textContent = d.msg || '📩 已向家长发送申请！';
+    } catch (_) { msgEl.textContent = '申请已记录，请告诉爸爸妈妈！'; }
+  };
+  m.querySelector('#duoPinUnlockBtn').onclick = async () => {
+    const pin = (m.querySelector('#duoParentPinInp').value || '').trim();
+    if (!pin) { msgEl.style.color = '#dc2626'; msgEl.textContent = '请输入家长密码'; return; }
+    try {
+      const r = await fetch('/api/zhixu/duolingo/request-lower-grade', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(csrf ? { 'X-CSRF-Token': csrf } : {}) },
+        body: JSON.stringify({ target_grade: targetG, target_label: targetLabel, pin })
+      });
+      const d = await r.json();
+      if (d && d.ok && d.unlocked) {
+        duoLowerGradeUnlocked = true;
+        duoApplyLowerGradeLocks();
+        m.remove();
+        duoSetGrade(targetG);
+      } else {
+        msgEl.style.color = '#dc2626';
+        msgEl.textContent = (d && d.error) || '家长密码不正确';
+      }
+    } catch (_) { msgEl.style.color = '#dc2626'; msgEl.textContent = '校验失败，请重试'; }
+  };
+}
+
 function duoSetGrade(g, btn) {
-  if (!window.DUO_CURRICULUM || !window.DUO_CURRICULUM[g]) g = 'g12';
+  if (!window.DUO_CURRICULUM || !window.DUO_CURRICULUM[g]) g = DUO_KID_MIN_GRADE || 'g12';
+  const minIdx = DUO_GRADE_ORDER.indexOf(DUO_KID_MIN_GRADE);
+  const reqIdx = DUO_GRADE_ORDER.indexOf(g);
+  if (btn && !duoLowerGradeUnlocked && minIdx > 0 && reqIdx >= 0 && reqIdx < minIdx) {
+    const lbl = (window.DUO_CURRICULUM[g] && window.DUO_CURRICULUM[g].label) || g;
+    duoOpenLowerGradeRequestModal(g, lbl);
+    return;
+  }
+  if (!duoLowerGradeUnlocked && minIdx > 0 && reqIdx >= 0 && reqIdx < minIdx) {
+    g = DUO_KID_MIN_GRADE;
+  }
   duoState.grade = g; duoSave();
   DUO_UNITS = duoBuildUnitsForGrade(g);
   document.querySelectorAll('#duoGradeBar .duo-g-pill').forEach(x => x.classList.toggle('active', x.dataset.g === g));
+  duoApplyLowerGradeLocks();
   const sub = document.getElementById('duoGradeSub');
   if (sub && window.DUO_CURRICULUM[g]) {
     const uCnt = window.DUO_CURRICULUM[g].units.length;

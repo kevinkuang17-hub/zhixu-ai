@@ -559,8 +559,9 @@ window.ZXCreative = (function () {
   // 自动挂载「✨ 7大创意乐园极速直通车 + 全局音效开关」
   function mountCreativeSwitcher() {
     if (document.getElementById('zxCreativeQuickBar')) return;
+    var duoBirdIco = '<span id="zxBarDuoIcon" style="display:inline-flex;vertical-align:middle;margin-right:3px"><svg viewBox="0 0 64 64" width="16" height="16"><rect x="11" y="13" width="42" height="44" rx="21" fill="#58cc02"/><circle cx="23" cy="29" r="7" fill="#fff"/><circle cx="41" cy="29" r="7" fill="#fff"/><circle cx="24" cy="29" r="3.6" fill="#111827"/><circle cx="40" cy="29" r="3.6" fill="#111827"/><polygon points="27,35 37,35 32,42" fill="#fbbf24"/></svg></span>';
     var items = [
-      { url: '/zhixu/duolingo', lbl: '🦉 多邻国英语' },
+      { url: '/zhixu/duolingo', lbl: duoBirdIco + '多邻国英语' },
       { url: '/zhixu/quiet-book', lbl: '📚 安静书' },
       { url: '/zhixu/beatbox', lbl: '🎵 节奏盒子' },
       { url: '/zhixu/perler-beads', lbl: '🧩 3D拼豆' },

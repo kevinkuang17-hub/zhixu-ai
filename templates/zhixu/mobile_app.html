@@ -732,7 +732,7 @@ function openModule(title, url, tabKey) {
   fr.onload = function () {
     smartAdaptMobileFrame(fr);
     try {
-      var dTitle = (fr.contentDocument && fr.contentDocument.title || '').split('·')[0].trim();
+      var dTitle = (fr.contentDocument && fr.contentDocument.title || '').split('·')[0].trim().replace(/^🦉\s*/, '');
       if (dTitle && tt) tt.textContent = dTitle;
     } catch (e) {}
     if (sk) sk.style.display = 'none';
@@ -743,6 +743,15 @@ function openModule(title, url, tabKey) {
   if (tt) tt.textContent = title || '{{ brand }}';
   setActiveTab(tabKey || 'home');
 }
+
+// 同步知序多邻国选中形象（鲜绿小鸟 / 拽姐）到 App 顶部标题图标
+window.addEventListener('message', function (ev) {
+  if (ev.origin !== location.origin || !ev.data || ev.data.type !== 'zxDuoAvatarSync') return;
+  var tt = document.getElementById('mTopTitle');
+  if (tt && (tt.textContent || '').indexOf('多邻国') >= 0 && ev.data.svg) {
+    tt.innerHTML = '<span style="display:inline-flex;align-items:center;gap:6px;justify-content:center"><span style="display:inline-flex;width:24px;height:24px;border-radius:7px;overflow:hidden">' + ev.data.svg + '</span><span>知序多邻国</span></span>';
+  }
+});
 
 // 5. 顶栏原生「📷 扫一扫」授权孩子电脑（扫码后在 App 内无缝完成授权，不跳出浏览器）
 async function openMobileQrScanner() {

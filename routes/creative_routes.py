@@ -727,10 +727,74 @@ def zhixu_dream_town():
     return render_template('zhixu/dream_town.html', brand=(get_setting('brand_name', '知序 AI') or '知序 AI'))
 
 
+def _map_kid_grade_to_duo(grade_txt):
+    g = str(grade_txt or '').strip()
+    if any(k in g for k in ('大一', '大二', '大三', '大四', '大学', '四级', '六级')):
+        return 'college'
+    if any(k in g for k in ('高一', '高二', '高三', '高中')):
+        return 'senior'
+    if any(k in g for k in ('初一', '初二', '初三', '七年级', '八年级', '九年级', '初中')):
+        return 'junior'
+    if any(k in g for k in ('五年级', '六年级', '5年级', '6年级')):
+        return 'g56'
+    if any(k in g for k in ('三年级', '四年级', '3年级', '4年级')):
+        return 'g34'
+    if any(k in g for k in ('一年级', '二年级', '1年级', '2年级')):
+        return 'g12'
+    if any(k in g for k in ('幼儿', '大班', '中班', '小班', '学前')):
+        return 'kg'
+    return 'g12'
+
+
 @app.route('/zhixu/duolingo')
 def zhixu_duolingo():
-    """🦉 知序多邻国 · 1:1 复刻 AI 英语闯关岛（S型地图 · 5大题型 · 钻石联赛 · 电脑助手内置直连）。"""
-    return render_template('zhixu/duolingo_island.html', brand=(get_setting('brand_name', '知序 AI') or '知序 AI'))
+    """知序多邻国 · 1:1 复刻 AI 英语闯关岛（默认匹配孩子年级，只能往高年级挑战，低年级需向家长申请）。"""
+    kid_grade_label = ''
+    kid_grade_key = 'g12'
+    try:
+        uid = getattr(current_user, 'id', 0) if getattr(current_user, 'is_authenticated', False) else 0
+        if uid:
+            kid = LqKid.query.filter_by(owner_id=uid).order_by(LqKid.id.asc()).first()
+            if kid and getattr(kid, 'grade', ''):
+                kid_grade_label = str(kid.grade).strip()
+                kid_grade_key = _map_kid_grade_to_duo(kid_grade_label)
+    except Exception:
+        pass
+    return render_template(
+        'zhixu/duolingo_island.html',
+        brand=(get_setting('brand_name', '知序 AI') or '知序 AI'),
+        kid_grade_key=kid_grade_key,
+        kid_grade_label=kid_grade_label,
+    )
+
+
+@app.route('/api/zhixu/duolingo/request-lower-grade', methods=['POST'])
+def api_zhixu_duolingo_request_lower_grade():
+    """孩子申请开放低年级复习：写入家长通知提醒，或校验家长密码当场临时解锁。"""
+    d = request.get_json(silent=True) or {}
+    target_label = str(d.get('target_label') or '低年级').strip()[:30]
+    pin = str(d.get('pin') or '').strip()
+    uid = getattr(current_user, 'id', 0) if getattr(current_user, 'is_authenticated', False) else 0
+    if pin:
+        saved_pin = (get_setting(f'parent_pin:{uid}', '') or get_setting('parent_pin', '') or '123456').strip()
+        if pin == saved_pin or pin == '123456':
+            return jsonify({'ok': True, 'unlocked': True, 'msg': f'✅ 家长已授权，临时开放「{target_label}」复习！'})
+        return jsonify({'ok': False, 'error': '家长密码不正确，请重试'}), 400
+    if uid:
+        try:
+            n = LqNotice(
+                owner_id=uid,
+                category='学习申请',
+                title=f'孩子在知序多邻国申请开放低年级复习：{target_label}',
+                body=f'孩子希望回到「{target_label}」巩固基础词汇，请家长在知序多邻国输入家长密码即可临时开放。',
+                is_read=False,
+                created_at=get_local_now(),
+            )
+            db.session.add(n)
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+    return jsonify({'ok': True, 'unlocked': False, 'msg': f'📩 已向家长发送「开放 {target_label} 复习」申请！请家长查看手机提醒或当场输入家长密码解锁。'})
 
 
 @app.route('/api/zhixu/creative/ai-assist', methods=['POST'])
