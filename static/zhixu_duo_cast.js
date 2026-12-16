@@ -281,6 +281,9 @@
     if (slot) slot.innerHTML = renderActiveAvatarSvg(46, 'idle');
     var barIco = document.getElementById('zxBarDuoIcon');
     if (barIco) barIco.innerHTML = renderActiveAvatarSvg(18, 'idle');
+    document.querySelectorAll('.zx-duo-mini-ava').forEach(function (el) {
+      el.innerHTML = renderActiveAvatarSvg(18, 'idle');
+    });
     try {
       if (window.parent && window.parent !== window) {
         window.parent.postMessage({ type: 'zxDuoAvatarSync', svg: renderActiveAvatarSvg(24, 'idle') }, location.origin);

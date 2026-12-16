@@ -1160,6 +1160,12 @@ function duoSetGrade(g, btn) {
     const wCnt = window.DUO_CURRICULUM[g].units.reduce((s, u) => s + u.words.length, 0);
     const lCnt = DUO_UNITS.reduce((s, u) => s + u.lessons.length, 0);
     sub.textContent = `当前：${window.DUO_CURRICULUM[g].label}（${wCnt} 个核心词与例句 · ${uCnt} 大单元 · ${lCnt} 节闯关课 · 同步自然拼读与全真试卷）`;
+    if (window.__zxDuoUpdateMobileGradePill) window.__zxDuoUpdateMobileGradePill(window.DUO_CURRICULUM[g].label);
+  }
+  if (btn && window.innerWidth <= 900 && window.__zxDuoCollapseMobileDrawers) {
+    window.__zxDuoCollapseMobileDrawers();
+    const sc = document.getElementById('duoCenterScroll');
+    if (sc) sc.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   duoRenderMap(); duoRenderStats();
   if (document.getElementById('duoVocabView').style.display === 'block') duoRenderVocab();
@@ -1272,10 +1278,17 @@ function duoAutoReadVocab() {
 }
 function duoSwitchTab(tab, btn) {
   document.querySelectorAll('.duo-left .duo-nav-item').forEach(x => x.classList.remove('active'));
-  if (btn) btn.classList.add('active');
+  if (btn) {
+    btn.classList.add('active');
+    try { btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); } catch (_) {}
+  }
+  let activeEl = null;
   ['map','oralcamp','exam','roleplay','blitz','phonics','spell','cards','stories','shop','vocab'].forEach(k => {
     const el = document.getElementById('duo' + k.charAt(0).toUpperCase() + k.slice(1) + 'View');
-    if (el) el.style.display = tab === k ? 'block' : 'none';
+    if (el) {
+      el.style.display = tab === k ? 'block' : 'none';
+      if (tab === k) activeEl = el;
+    }
   });
   if (tab === 'oralcamp') duoRenderOralCamp();
   if (tab === 'stories') duoStartStory(0);
@@ -1284,6 +1297,16 @@ function duoSwitchTab(tab, btn) {
   if (tab === 'phonics') duoRenderPhonics();
   if (tab === 'spell') duoNextSpellWord();
   if (tab === 'vocab') duoRenderVocab();
+  // 手机端切 Tab 自动收起顶部的打卡日历/年级切换/战绩抽屉，并直接定位到所选内容区
+  if (window.innerWidth <= 900) {
+    if (window.__zxDuoCollapseMobileDrawers) window.__zxDuoCollapseMobileDrawers();
+    setTimeout(() => {
+      const targetEl = activeEl || document.getElementById('duoCenterScroll');
+      if (targetEl) {
+        try { targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (_) {}
+      }
+    }, 30);
+  }
 }
 
 // ===== 🎙️ AI 开口说 · 儿童口语特训营（逐词标绿/标红实时纠音） =====

@@ -35,10 +35,26 @@
       '  }',
       '  .zx-ms-panel-hidden { display: none !important; }',
 
-      '  /* 1. 知序多邻国：左侧导航转为顶部单行横向胶囊条，闯关主区置顶，右侧战绩折叠到按钮 */',
-      '  .duo-layout { display: flex !important; flex-direction: column !important; gap: 8px !important; }',
+      '  /* 1. 知序多邻国：左侧导航吸顶单行横向胶囊条，打卡日历/年级切换/战绩默认收纳到顶部紧凑工具条，直达闯关与各Tab内容 */',
+      '  .duo-layout { display: flex !important; flex-direction: column !important; gap: 6px !important; }',
+      '  #zxDuoMobileQuickStrip {',
+      '    order: -2 !important; display: flex !important; align-items: center !important; gap: 6px !important;',
+      '    overflow-x: auto !important; flex-wrap: nowrap !important; padding: 2px 2px 4px !important;',
+      '    -webkit-overflow-scrolling: touch; scrollbar-width: none;',
+      '  }',
+      '  #zxDuoMobileQuickStrip::-webkit-scrollbar { display: none; }',
+      '  .zx-duo-mq-btn {',
+      '    flex-shrink: 0; border: 1.5px solid #e2e8f0; background: #fff; color: #334155;',
+      '    border-radius: 999px; padding: 4px 10px; font-size: 11.5px; font-weight: 800;',
+      '    display: inline-flex; align-items: center; gap: 4px; cursor: pointer; white-space: nowrap;',
+      '    box-shadow: 0 2px 6px rgba(15,23,42,.04);',
+      '  }',
+      '  .zx-duo-mq-btn.open { border-color: #22c55e; background: #f0fdf4; color: #15803d; }',
       '  .duo-left {',
-      '    order: 0 !important; padding: 8px !important; border-radius: 16px !important;',
+      '    order: -1 !important; position: sticky !important; top: 0 !important; z-index: 30 !important;',
+      '    background: rgba(255,255,255,.96) !important; backdrop-filter: blur(8px);',
+      '    padding: 7px 8px !important; border-radius: 16px !important;',
+      '    box-shadow: 0 4px 14px rgba(15,23,42,.07) !important;',
       '    display: flex !important; flex-direction: row !important; align-items: center !important;',
       '    gap: 6px !important; overflow-x: auto !important; flex-wrap: nowrap !important;',
       '    -webkit-overflow-scrolling: touch; scrollbar-width: none;',
@@ -50,6 +66,7 @@
       '    margin: 0 !important; font-size: 12px !important; border-radius: 999px !important; white-space: nowrap !important;',
       '  }',
       '  .duo-center { order: 1 !important; padding: 0 !important; }',
+      '  .duo-center-scroll { scroll-margin-top: 58px; }',
       '  .duo-right { order: 2 !important; }',
       '  .duo-match-grid { display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 10px !important; }',
 
@@ -167,21 +184,113 @@
       }
     }
 
-    // 3. 知序多邻国：把右侧战绩栏默认折叠，顶部给一个「🏆 战绩/排行」切换按钮，不拉长主闯关页！
+    // 3. 知序多邻国：手机端把「打卡日历/换装」「7大学段切换」「战绩排行」默认折叠到顶部 1 行紧凑工具条，
+    //    避免挡住闯关地图与各导航 Tab 的实际内容！点击胶囊按需展开，切 Tab 自动收起并精准定位内容。
     if (path.indexOf('/duolingo') >= 0) {
       var dRight = document.querySelector('.duo-right');
+      var dGrade = document.querySelector('.duo-grade-bar');
       var dLayout = document.querySelector('.duo-layout');
-      if (dRight && dLayout && !document.getElementById('zxDuoToggleRight')) {
-        dRight.classList.add('zx-ms-panel-hidden');
-        var bar = document.createElement('div');
-        bar.id = 'zxDuoToggleRight';
-        bar.style.cssText = 'display:flex;justify-content:flex-end;margin:-2px 0 4px';
-        bar.innerHTML = '<button type="button" style="border:1px solid #dbeafe;background:#eff6ff;color:#2563eb;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:800;cursor:pointer">🏆 展开我的战绩与排行</button>';
-        bar.firstChild.onclick = function () {
-          var hidden = dRight.classList.toggle('zx-ms-panel-hidden');
-          this.textContent = hidden ? '🏆 展开我的战绩与排行' : '收起战绩与排行';
+      if (dLayout && !document.getElementById('zxDuoMobileQuickStrip')) {
+        if (dRight) dRight.classList.add('zx-ms-panel-hidden');
+        if (dGrade) dGrade.classList.add('zx-ms-panel-hidden');
+
+        var strip = document.createElement('div');
+        strip.id = 'zxDuoMobileQuickStrip';
+
+        var activeGradeBtn = document.querySelector('#duoGradeBar .duo-g-pill.active');
+        var initGradeTxt = activeGradeBtn ? activeGradeBtn.textContent.trim().replace(/^🔒\s*/, '') : '当前年级';
+
+        var btnAva = document.createElement('button');
+        btnAva.type = 'button';
+        btnAva.id = 'zxDuoMqVivid';
+        btnAva.className = 'zx-duo-mq-btn';
+        btnAva.style.cssText = 'border-color:#bbf7d0;background:#f0fdf4;color:#15803d';
+        btnAva.innerHTML = '<span class="zx-duo-mini-ava" style="display:inline-flex;align-items:center;width:18px;height:18px">💚</span><span>打卡·换装 ▾</span>';
+
+        var btnGrade = document.createElement('button');
+        btnGrade.type = 'button';
+        btnGrade.id = 'zxDuoMqGrade';
+        btnGrade.className = 'zx-duo-mq-btn';
+        btnGrade.style.cssText = 'border-color:#bae6fd;background:#f0f9ff;color:#0369a1';
+        btnGrade.textContent = initGradeTxt + ' ▾';
+
+        var btnRight = document.createElement('button');
+        btnRight.type = 'button';
+        btnRight.id = 'zxDuoMqRight';
+        btnRight.className = 'zx-duo-mq-btn';
+        btnRight.style.cssText = 'border-color:#dbeafe;background:#eff6ff;color:#2563eb';
+        btnRight.textContent = '🏆 战绩 ▾';
+
+        function syncOpenState() {
+          var vBar = document.getElementById('zxDuoVividBar');
+          btnAva.classList.toggle('open', !!(vBar && !vBar.classList.contains('zx-ms-panel-hidden')));
+          btnGrade.classList.toggle('open', !!(dGrade && !dGrade.classList.contains('zx-ms-panel-hidden')));
+          btnRight.classList.toggle('open', !!(dRight && !dRight.classList.contains('zx-ms-panel-hidden')));
+        }
+
+        function collapseAllDrawers(except) {
+          var vBar = document.getElementById('zxDuoVividBar');
+          if (vBar && except !== 'vivid') vBar.classList.add('zx-ms-panel-hidden');
+          if (dGrade && except !== 'grade') dGrade.classList.add('zx-ms-panel-hidden');
+          if (dRight && except !== 'right') dRight.classList.add('zx-ms-panel-hidden');
+          syncOpenState();
+        }
+
+        btnAva.onclick = function () {
+          var vBar = document.getElementById('zxDuoVividBar');
+          if (!vBar) return;
+          var willShow = vBar.classList.contains('zx-ms-panel-hidden');
+          collapseAllDrawers(willShow ? 'vivid' : '');
+          vBar.classList.toggle('zx-ms-panel-hidden', !willShow);
+          syncOpenState();
+          if (willShow) vBar.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         };
-        dLayout.insertBefore(bar, dLayout.firstChild);
+
+        btnGrade.onclick = function () {
+          if (!dGrade) return;
+          var willShow = dGrade.classList.contains('zx-ms-panel-hidden');
+          collapseAllDrawers(willShow ? 'grade' : '');
+          dGrade.classList.toggle('zx-ms-panel-hidden', !willShow);
+          syncOpenState();
+          if (willShow) dGrade.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        };
+
+        btnRight.onclick = function () {
+          if (!dRight) return;
+          var willShow = dRight.classList.contains('zx-ms-panel-hidden');
+          collapseAllDrawers(willShow ? 'right' : '');
+          dRight.classList.toggle('zx-ms-panel-hidden', !willShow);
+          syncOpenState();
+          if (willShow) dRight.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        };
+
+        strip.appendChild(btnAva);
+        strip.appendChild(btnGrade);
+        strip.appendChild(btnRight);
+        dLayout.insertBefore(strip, dLayout.firstChild);
+
+        window.__zxDuoCollapseMobileDrawers = function () { collapseAllDrawers(''); };
+        window.__zxDuoUpdateMobileGradePill = function (lbl) {
+          if (lbl && btnGrade) btnGrade.textContent = String(lbl).replace(/^🔒\s*/, '') + ' ▾';
+        };
+
+        // 兜底等待异步挂载的 #zxDuoVividBar，并在手机端默认折叠
+        var foldTries = 0;
+        var foldTimer = setInterval(function () {
+          foldTries++;
+          var vBar = document.getElementById('zxDuoVividBar');
+          if (vBar) {
+            if (!vBar.dataset.zxMobInit) {
+              vBar.dataset.zxMobInit = '1';
+              vBar.classList.add('zx-ms-panel-hidden');
+              syncOpenState();
+              if (window.ZXDuoCast && window.ZXDuoCast.refreshTopAvatar) window.ZXDuoCast.refreshTopAvatar();
+            }
+            clearInterval(foldTimer);
+          } else if (foldTries > 25) {
+            clearInterval(foldTimer);
+          }
+        }, 120);
       }
     }
   }
