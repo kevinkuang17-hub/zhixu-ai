@@ -7,10 +7,24 @@
 .dt-nav{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:#fff;border:2px solid #fde68a;border-radius:26px;padding:12px 20px;box-shadow:0 12px 28px rgba(245,158,11,.10);margin-bottom:18px}
 .dt-grid{display:grid;grid-template-columns:1.35fr 1fr;gap:20px;align-items:start}
 @media(max-width:960px){.dt-grid{grid-template-columns:1fr}}
-.dt-shop{background:linear-gradient(155deg,#fffbeb,#fdf2f8 60%,#eff6ff);border:2.5px solid #fff;border-radius:30px;padding:22px;box-shadow:0 18px 40px rgba(245,158,11,.12)}
-.dt-cust-box{background:#fff;border:2px solid #fde68a;border-radius:22px;padding:18px;display:flex;align-items:center;gap:16px;margin-bottom:18px}
+.dt-shop{background:linear-gradient(155deg,#fffbeb,#fdf2f8 60%,#eff6ff);border:2.5px solid #fff;border-radius:30px;padding:18px 20px 22px;box-shadow:0 18px 40px rgba(245,158,11,.14)}
+/* 真实店铺门头遮阳棚 + 木质出餐吧台场景 */
+.dt-storefront{position:relative;border-radius:24px;overflow:hidden;border:3px solid #fde68a;background:linear-gradient(180deg,#fff7ed 0%,#fef3c7 62%,#d97706 62%,#b45309 100%);margin-bottom:16px;box-shadow:0 12px 26px rgba(180,83,9,.14)}
+.dt-awning{height:30px;background:repeating-linear-gradient(90deg,#f43f5e 0 28px,#fff 28px 56px);border-bottom:4px solid rgba(0,0,0,.12);box-shadow:0 6px 12px rgba(0,0,0,.10)}
+.dt-storefront.theme-pizza .dt-awning{background:repeating-linear-gradient(90deg,#dc2626 0 28px,#fef3c7 28px 56px)}
+.dt-storefront.theme-clinic .dt-awning{background:repeating-linear-gradient(90deg,#06b6d4 0 28px,#fff 28px 56px)}
+.dt-storefront.theme-bakery .dt-awning{background:repeating-linear-gradient(90deg,#ec4899 0 28px,#fdf2f8 28px 56px)}
+.dt-counter-stage{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;padding:14px 18px 14px;flex-wrap:wrap}
+.dt-cust-bubble{position:relative;flex:1;min-width:210px;background:#fff;border:2.5px solid #f59e0b;border-radius:18px;padding:10px 14px;box-shadow:0 6px 14px rgba(180,83,9,.12)}
+.dt-tray-bar{background:rgba(120,53,15,.35);border-top:2px solid rgba(255,255,255,.35);padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;color:#fff}
+.dt-tray-plate{display:inline-flex;align-items:center;gap:8px;min-height:42px;background:linear-gradient(145deg,#fef3c7,#fde68a);border:2.5px solid #92400e;border-radius:14px;padding:4px 14px;color:#78350f;font-weight:900;font-size:14px;box-shadow:inset 0 2px 5px rgba(255,255,255,.8),0 4px 10px rgba(0,0,0,.2)}
+/* 真实人民币纸币与硬币收银机 */
+.dt-rmb-bill{border:2px solid rgba(0,0,0,.14);border-bottom-width:4px;border-radius:10px;padding:7px 14px;font-weight:900;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;transition:transform .1s;color:#fff;box-shadow:0 4px 10px rgba(0,0,0,.12)}
+.dt-rmb-bill:active{transform:translateY(2px)}
+.dt-rmb-coin{width:44px;height:44px;border-radius:50%;border:2.5px solid #94a3b8;background:radial-gradient(circle at 35% 30%,#ffffff,#cbd5e1 65%,#94a3b8);color:#1e293b;font-weight:900;font-size:13px;cursor:pointer;box-shadow:0 4px 0 #64748b;display:inline-flex;align-items:center;justify-content:center}
+.dt-rmb-coin:active{transform:translateY(2px)}
 .dt-menu{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
-.dt-item-btn{border:2px solid #e2e8f0;background:#fff;border-radius:18px;padding:12px 8px;text-align:center;cursor:pointer;transition:all .15s}
+.dt-item-btn{border:2px solid #e2e8f0;border-bottom-width:4px;background:#fff;border-radius:18px;padding:12px 8px;text-align:center;cursor:pointer;transition:all .15s}
 .dt-item-btn:hover{transform:translateY(-3px);border-color:#f59e0b}
 .dt-item-btn.picked{border-color:#10b981;background:#ecfdf5;box-shadow:0 0 0 3px rgba(16,185,129,.2)}
 .dt-upg-card{background:#fff;border:1.5px solid #e2e8f0;border-radius:24px;padding:18px;box-shadow:0 10px 26px rgba(15,23,42,.06)}
@@ -54,20 +68,50 @@
         <div id="dtDecorBar" style="font-size:22px;letter-spacing:4px"></div>
       </div>
 
-      <div class="dt-cust-box">
-        <div id="dtCustEmoji" style="font-size:58px">🦫</div>
-        <div style="flex:1">
-          <div id="dtCustTitle" style="font-size:15px;font-weight:900;color:#0f172a"></div>
-          <div id="dtOrderDesc" style="font-size:14px;color:#be185d;font-weight:800;margin-top:4px"></div>
+      <!-- 真实实景店铺门头 + 木质吧台 + 实时托盘出餐区 -->
+      <div class="dt-storefront" id="dtStorefront">
+        <div class="dt-awning"></div>
+        <div class="dt-counter-stage">
+          <div style="text-align:center;min-width:74px">
+            <div id="dtCustEmoji" style="font-size:62px;line-height:1;filter:drop-shadow(0 6px 8px rgba(0,0,0,.18))">🦫</div>
+            <span class="badge bg-warning text-dark rounded-pill mt-1" style="font-size:10.5px">吧台点单中</span>
+          </div>
+          <div class="dt-cust-bubble">
+            <div id="dtCustTitle" style="font-size:14.5px;font-weight:900;color:#0f172a"></div>
+            <div id="dtOrderDesc" style="font-size:13.5px;color:#be185d;font-weight:800;margin-top:4px"></div>
+          </div>
+        </div>
+        <div class="dt-tray-bar">
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            <span style="font-size:12.5px;font-weight:900">🍽️ 吧台木托盘：</span>
+            <div class="dt-tray-plate" id="dtTrayRow">等待点击下方商品装盘…</div>
+          </div>
+          <span style="font-size:12px;font-weight:800;opacity:.95" id="dtTrayStatus">还需装盘 2 样</span>
         </div>
       </div>
 
-      <div class="small fw-bold text-muted mb-2">① 点击配齐顾客点的商品：</div>
+      <div class="small fw-bold text-muted mb-2">① 点击菜单商品，亲手端上吧台托盘：</div>
       <div class="dt-menu" id="dtMenuGrid"></div>
 
-      <div id="dtMathBox" style="display:none;margin-top:16px;background:#fff;border:2px solid #93c5fd;border-radius:18px;padding:16px">
+      <!-- 真实收银机 + 人民币纸币硬币找零区 -->
+      <div id="dtMathBox" style="display:none;margin-top:16px;background:linear-gradient(145deg,#eff6ff,#f8fafc);border:2.5px solid #38bdf8;border-radius:20px;padding:16px">
         <div id="dtMathPrompt" style="font-size:15px;font-weight:900;color:#1e3a8a;margin-bottom:10px"></div>
-        <div class="d-flex gap-2 flex-wrap" id="dtMathOpts"></div>
+        <div class="p-2 px-3 rounded-3 mb-3 d-flex justify-content-between align-items-center flex-wrap gap-2" style="background:#0f172a;color:#4ade80;font-family:monospace;font-size:14px;font-weight:900">
+          <span id="dtRegTotal">应收: ¥0</span>
+          <span id="dtRegPaid" style="color:#fde047">实收: ¥0</span>
+          <span id="dtRegChange" style="color:#38bdf8">已放找零: ¥0</span>
+        </div>
+        <div class="small fw-bold text-muted mb-2">💵 点击真实人民币纸币 / 硬币凑出找零金额：</div>
+        <div class="d-flex gap-2 flex-wrap align-items-center mb-3" id="dtRmbTray">
+          <button type="button" class="dt-rmb-bill" style="background:linear-gradient(135deg,#059669,#10b981)" onclick="dtAddChange(50)">💵 ¥50</button>
+          <button type="button" class="dt-rmb-bill" style="background:linear-gradient(135deg,#b45309,#d97706)" onclick="dtAddChange(20)">💵 ¥20</button>
+          <button type="button" class="dt-rmb-bill" style="background:linear-gradient(135deg,#0284c7,#38bdf8)" onclick="dtAddChange(10)">💵 ¥10</button>
+          <button type="button" class="dt-rmb-bill" style="background:linear-gradient(135deg,#7c3aed,#a855f7)" onclick="dtAddChange(5)">💵 ¥5</button>
+          <button type="button" class="dt-rmb-coin" onclick="dtAddChange(1)">¥1</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold ms-auto" onclick="dtResetChange()">🧹 重数</button>
+          <button type="button" class="btn btn-sm btn-success rounded-pill px-4 fw-bold" onclick="dtSubmitChange()">✅ 确认找零收款</button>
+        </div>
+        <div class="d-flex gap-2 flex-wrap" id="dtMathOpts" style="display:none!important"></div>
       </div>
       <div id="dtMsg" class="small fw-bold mt-2"></div>
     </div>
@@ -102,6 +146,8 @@ function dtSwitchShop(k) {
   if (!DT_SHOPS[k]) return;
   dtShopKey = k; DT_ITEMS = DT_SHOPS[k].items;
   document.getElementById('dtShopName').textContent = `${DT_SHOPS[k].title} · Lv.${1 + dtOwned.length}`;
+  const sf = document.getElementById('dtStorefront');
+  if (sf) sf.className = 'dt-storefront theme-' + k;
   if (window.ZXCreative) ZXCreative.sfx('pop');
   dtNewOrder();
 }
@@ -157,7 +203,33 @@ function dtNewOrder() {
   document.getElementById('dtMsg').textContent = '';
   dtRenderMenu();
 }
+let dtChangeGiven = 0;
+function dtUpdateTray() {
+  const row = document.getElementById('dtTrayRow'), st = document.getElementById('dtTrayStatus');
+  if (row) {
+    row.innerHTML = dtPicked.length
+      ? dtPicked.map(pid => { const it = DT_ITEMS.find(z => z.id === pid); return it ? `<span style="font-size:24px" title="${it.name}">${it.em}</span>` : ''; }).join('') + ' <span style="font-size:12px;color:#15803d">✓ 已装盘</span>'
+      : '等待点击下方商品装盘…';
+  }
+  const rem = Math.max(0, dtOrder.length - dtPicked.length);
+  if (st) st.textContent = rem > 0 ? `还需装盘 ${rem} 样` : '🔔 已出餐！请去下方收银台找零';
+}
+function dtAddChange(v) {
+  dtChangeGiven += v;
+  const el = document.getElementById('dtRegChange');
+  if (el) el.textContent = '已放找零: ¥' + dtChangeGiven;
+  if (window.ZXCreative) ZXCreative.sfx('coin');
+}
+function dtResetChange() {
+  dtChangeGiven = 0;
+  const el = document.getElementById('dtRegChange');
+  if (el) el.textContent = '已放找零: ¥0';
+}
+function dtSubmitChange() {
+  dtCheckChange(dtChangeGiven, dtPaid - dtTotal);
+}
 function dtRenderMenu() {
+  dtUpdateTray();
   document.getElementById('dtMenuGrid').innerHTML = DT_ITEMS.map(x =>
     `<button type="button" class="dt-item-btn ${dtPicked.includes(x.id) ? 'picked' : ''}" onclick="dtPick('${x.id}')">
       <div style="font-size:34px">${x.em}</div><div style="font-size:13px;font-weight:900">${x.name}</div><div style="font-size:11.5px;color:#d97706;font-weight:800">¥ ${x.price}</div>
@@ -177,13 +249,12 @@ function dtPick(id) {
   }
   dtRenderMenu();
   if (dtOrder.every(x => dtPicked.includes(x.id))) {
-    const change = dtPaid - dtTotal;
-    const opts = Array.from(new Set([change, Math.max(0, change + 2), Math.max(1, change - 1), change + 5])).sort((a, b) => a - b);
+    dtChangeGiven = 0;
     document.getElementById('dtMathBox').style.display = 'block';
-    document.getElementById('dtMathPrompt').textContent = `② 口算找零：订单共 ¥${dtTotal}，顾客付了 ¥${dtPaid}，应该找零多少元？`;
-    document.getElementById('dtMathOpts').innerHTML = opts.map(v =>
-      `<button type="button" class="btn btn-outline-primary rounded-pill px-4 fw-bold" onclick="dtCheckChange(${v},${change})">找零 ¥${v}</button>`
-    ).join('');
+    document.getElementById('dtMathPrompt').textContent = `② 真实收银台找零：订单共 ¥${dtTotal}，顾客付了 ¥${dtPaid}，请点击人民币凑出找零！`;
+    document.getElementById('dtRegTotal').textContent = '应收: ¥' + dtTotal;
+    document.getElementById('dtRegPaid').textContent = '实收: ¥' + dtPaid;
+    document.getElementById('dtRegChange').textContent = '已放找零: ¥0';
   }
 }
 function dtCheckChange(val, ans) {

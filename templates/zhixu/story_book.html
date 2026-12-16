@@ -6,10 +6,14 @@
 .sb-shell{max-width:1180px;margin:0 auto;padding:8px 4px 44px;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
 .sb-nav{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:#fff;border:2px solid #e9d5ff;border-radius:26px;padding:12px 20px;box-shadow:0 12px 28px rgba(139,92,246,.08);margin-bottom:18px}
 .sb-setup{background:linear-gradient(135deg,#fff,#fdf4ff 60%,#eff6ff);border:2px solid #e9d5ff;border-radius:28px;padding:24px;box-shadow:0 16px 36px rgba(139,92,246,.08);margin-bottom:20px}
-.sb-book-card{background:linear-gradient(160deg,#fffdf8,#fef9ee);border:3px solid #fde68a;border-radius:30px;padding:28px 30px;box-shadow:0 22px 48px rgba(180,83,9,.12);display:none}
-.sb-scene-box{background:linear-gradient(135deg,#eff6ff,#fdf2f8);border-radius:22px;padding:24px;text-align:center;margin-bottom:18px;border:1.5px solid #fff}
-.sb-choice-btn{border:2px solid #c084fc;background:#fff;color:#581c87;border-radius:18px;padding:14px 18px;font-size:15px;font-weight:900;cursor:pointer;transition:all .18s;text-align:left}
-.sb-choice-btn:hover{transform:translateY(-3px);background:linear-gradient(135deg,#ec4899,#8b5cf6);color:#fff;border-color:transparent;box-shadow:0 10px 22px rgba(236,72,153,.26)}
+.sb-book-card{background:linear-gradient(160deg,#fffdf8,#fef9ee);border:8px solid #b45309;border-radius:26px;padding:22px 24px;box-shadow:0 24px 52px rgba(120,53,15,.22),inset 0 0 0 3px #fde68a;display:none;position:relative}
+.sb-spread{display:grid;grid-template-columns:1.15fr 1fr;gap:22px;align-items:stretch;position:relative}
+@media(max-width:900px){.sb-spread{grid-template-columns:1fr;gap:14px}}
+.sb-page-left{position:relative;border-radius:18px;overflow:hidden;border:2px solid #fde68a;box-shadow:inset -12px 0 24px rgba(120,53,15,.08),0 8px 20px rgba(15,23,42,.08);background:#0f172a;display:flex;flex-direction:column}
+.sb-illus-canvas{width:100%;height:300px;display:block;cursor:pointer}
+.sb-page-right{background:linear-gradient(90deg,rgba(180,83,9,.06) 0%,rgba(255,253,248,0) 7%),#fffdf8;border-radius:18px;border:2px solid #fde68a;padding:18px 20px;display:flex;flex-direction:column;justify-content:space-between;box-shadow:inset 12px 0 24px rgba(120,53,15,.06)}
+.sb-choice-btn{border:2px solid #c084fc;border-bottom-width:4px;background:#fff;color:#581c87;border-radius:16px;padding:12px 16px;font-size:14.5px;font-weight:900;cursor:pointer;transition:all .16s;text-align:left}
+.sb-choice-btn:hover{transform:translateY(-2px);background:linear-gradient(135deg,#ec4899,#8b5cf6);color:#fff;border-color:transparent;box-shadow:0 10px 22px rgba(236,72,153,.26)}
 </style>
 
 <div class="sb-shell">
@@ -51,22 +55,38 @@
         <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold" onclick="document.getElementById('sbBook').style.display='none'">↻ 重新定制</button>
       </div>
     </div>
-    <div class="sb-scene-box">
-      <div id="sbSceneEmojis" style="font-size:64px;letter-spacing:8px"></div>
-      <div id="sbChapterBadge" class="badge bg-warning text-dark rounded-pill px-3 mt-2"></div>
-      <div class="d-flex justify-content-center gap-1 flex-wrap mt-2">
-        <span class="small fw-bold text-muted align-self-center me-1">🎨 印章装饰插画：</span>
-        <button type="button" class="btn btn-sm btn-light rounded-pill px-2 py-0" onclick="sbStampScene('✨')">✨</button>
-        <button type="button" class="btn btn-sm btn-light rounded-pill px-2 py-0" onclick="sbStampScene('🦄')">🦄</button>
-        <button type="button" class="btn btn-sm btn-light rounded-pill px-2 py-0" onclick="sbStampScene('🚀')">🚀</button>
-        <button type="button" class="btn btn-sm btn-light rounded-pill px-2 py-0" onclick="sbStampScene('🌈')">🌈</button>
-        <button type="button" class="btn btn-sm btn-light rounded-pill px-2 py-0" onclick="sbStampScene('👑')">👑</button>
-        <button type="button" class="btn btn-sm btn-light rounded-pill px-2 py-0" onclick="sbStampScene('💎')">💎</button>
+    <div class="sb-spread">
+      <!-- 左页：真实精装全彩动态插画页（支持点击场景互动发音 + 贴纸印章） -->
+      <div class="sb-page-left">
+        <canvas class="sb-illus-canvas" id="sbIllusCanvas" width="600" height="320" onclick="sbTapIllustration(event)" title="点一点插画里的景物听双语故事互动！"></canvas>
+        <div style="background:rgba(255,253,248,.96);padding:8px 12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;border-top:1.5px solid #fde68a">
+          <span id="sbChapterBadge" class="badge bg-warning text-dark rounded-pill px-3"></span>
+          <span id="sbSceneEmojis" style="display:none"></span>
+          <div class="d-flex align-items-center gap-1 flex-wrap">
+            <span class="small fw-bold text-muted">🎨 盖印章：</span>
+            <button type="button" class="btn btn-sm btn-light rounded-pill px-2 py-0" onclick="sbStampScene('✨')">✨</button>
+            <button type="button" class="btn btn-sm btn-light rounded-pill px-2 py-0" onclick="sbStampScene('🦄')">🦄</button>
+            <button type="button" class="btn btn-sm btn-light rounded-pill px-2 py-0" onclick="sbStampScene('🚀')">🚀</button>
+            <button type="button" class="btn btn-sm btn-light rounded-pill px-2 py-0" onclick="sbStampScene('🌈')">🌈</button>
+            <button type="button" class="btn btn-sm btn-light rounded-pill px-2 py-0" onclick="sbStampScene('👑')">👑</button>
+            <button type="button" class="btn btn-sm btn-light rounded-pill px-2 py-0" onclick="sbStampScene('💎')">💎</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右页：大字绘本正文 + 互动剧情分支 -->
+      <div class="sb-page-right">
+        <div>
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span style="font-size:11.5px;font-weight:900;color:#b45309;background:#fef3c7;padding:3px 10px;border-radius:999px" id="sbPageNum">📖 第 1 页</span>
+            <span style="font-size:11.5px;font-weight:800;color:#64748b">💡 点击左侧插画可触发互动音效</span>
+          </div>
+          <p id="sbText" style="font-size:17.5px;line-height:1.95;color:#1e293b;font-weight:800;margin-bottom:10px"></p>
+          <p id="sbEnText" style="display:none;font-size:14px;line-height:1.7;color:#4f46e5;font-weight:700;background:#eef2ff;padding:10px 14px;border-radius:14px;margin-bottom:14px"></p>
+        </div>
+        <div id="sbChoices" class="d-grid gap-2 mt-2"></div>
       </div>
     </div>
-    <p id="sbText" style="font-size:17px;line-height:1.9;color:#1e293b;font-weight:700;margin-bottom:8px"></p>
-    <p id="sbEnText" style="display:none;font-size:14.5px;line-height:1.7;color:#4f46e5;font-weight:700;background:#eef2ff;padding:10px 14px;border-radius:14px;margin-bottom:18px"></p>
-    <div id="sbChoices" class="d-grid gap-3"></div>
     <div class="mt-3 p-3 rounded-4" style="background:#faf5ff;border:1.5px dashed #c084fc">
       <div class="small fw-bold" style="color:#6b21a8;margin-bottom:6px">🪄 孩子天马行空自由续写（输入任何想法，AI 立刻生成下一章！）</div>
       <div class="d-flex gap-2">
@@ -152,12 +172,142 @@ function sbStartStory() {
   document.getElementById('sbBook').style.display = 'block';
   sbGoNode('start');
 }
+let sbStamps = [], sbAnimTick = 0, sbAnimRaf = null;
+function sbTapIllustration(ev) {
+  const words = {
+    space: ['Rocket! 宇宙火箭！', 'Planet Saturn! 土星光环！', 'Twinkling Star! 闪烁星光！'],
+    ocean: ['Dolphin! 聪明海豚！', 'Pearl Shell! 珍珠贝壳！', 'Coral Reef! 彩色珊瑚！'],
+    forest: ['Magic Forest! 魔法森林！', 'Firefly! 发光萤火虫！', 'Crystal Stream! 水晶小溪！'],
+    dino: ['Friendly Dinosaur! 友好小恐龙！', 'Volcano! 远古火山！', 'Dino Egg! 恐龙蛋！'],
+    candy: ['Candy Castle! 糖果城堡！', 'Rainbow Bridge! 彩虹桥！', 'Lollipop! 棒棒糖树！']
+  };
+  const pool = words[sbWorld] || words.space;
+  const pick = pool[Math.floor(Math.random() * pool.length)];
+  if (window.ZXCreative) { ZXCreative.sfx('sparkle'); ZXCreative.toast('✨ 绘本互动发现：' + pick); ZXCreative.speak(pick); }
+}
+function sbRenderIllustration() {
+  const cvs = document.getElementById('sbIllusCanvas');
+  if (!cvs) return;
+  const ctx = cvs.getContext('2d');
+  sbAnimTick++;
+  const W = 600, H = 320, t = sbAnimTick * 0.03;
+  ctx.clearRect(0, 0, W, H);
+
+  if (sbWorld === 'space') {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#0b102e'); g.addColorStop(0.6, '#1e1b4b'); g.addColorStop(1, '#312e81');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    for (let i = 0; i < 45; i++) {
+      ctx.fillStyle = 'rgba(255,255,255,' + (0.3 + 0.65 * Math.abs(Math.sin(t + i))) + ')';
+      ctx.beginPath(); ctx.arc((i * 89) % W, (i * 53) % (H - 40), (i % 3 === 0 ? 2.4 : 1.3), 0, Math.PI * 2); ctx.fill();
+    }
+    // 发光带光环土星
+    ctx.fillStyle = '#fbbf24'; ctx.beginPath(); ctx.arc(470, 96, 36, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#fde68a'; ctx.lineWidth = 7; ctx.beginPath(); ctx.ellipse(470, 98, 66, 16, -0.25, 0, Math.PI * 2); ctx.stroke();
+    // 蓝色地球一角
+    ctx.fillStyle = '#0284c7'; ctx.beginPath(); ctx.arc(110, 320, 120, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#22c55e'; ctx.beginPath(); ctx.arc(70, 275, 42, 0, Math.PI * 2); ctx.arc(155, 290, 32, 0, Math.PI * 2); ctx.fill();
+    // 飞行的宇宙火箭
+    const ry = 130 + Math.sin(t * 1.4) * 10;
+    ctx.save(); ctx.translate(290, ry); ctx.rotate(-0.18);
+    ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.moveTo(-18, 28); ctx.lineTo(0, 62 + Math.sin(t * 8) * 8); ctx.lineTo(18, 28); ctx.fill();
+    ctx.fillStyle = '#f8fafc'; ctx.beginPath(); ctx.ellipse(0, 0, 26, 44, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.moveTo(-22, -16); ctx.lineTo(0, -52); ctx.lineTo(22, -16); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(0, -4, 13, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  } else if (sbWorld === 'ocean') {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#0ea5e9'); g.addColorStop(0.55, '#0369a1'); g.addColorStop(1, '#1e3a8a');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    // 阳光穿透海面光束
+    for (let r = 0; r < 4; r++) {
+      ctx.fillStyle = 'rgba(255,255,255,0.08)';
+      ctx.beginPath(); ctx.moveTo(80 + r * 140, 0); ctx.lineTo(140 + r * 140, 0); ctx.lineTo(200 + r * 140, H); ctx.lineTo(40 + r * 140, H); ctx.fill();
+    }
+    // 金色海底沙滩与珊瑚
+    ctx.fillStyle = '#fde68a'; ctx.beginPath(); ctx.moveTo(0, 275); ctx.quadraticCurveTo(300, 248, W, 278); ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.fill();
+    ctx.fillStyle = '#f43f5e'; ctx.beginPath(); ctx.arc(95, 265, 26, Math.PI, 0); ctx.arc(125, 270, 20, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = '#a855f7'; ctx.beginPath(); ctx.arc(490, 268, 28, Math.PI, 0); ctx.fill();
+    // 发光珍珠贝壳
+    ctx.fillStyle = '#fbcfe8'; ctx.beginPath(); ctx.ellipse(300, 268, 44, 20, 0, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(300, 262, 12, 0, Math.PI * 2); ctx.fill();
+    // 漂浮气泡
+    for (let b = 0; b < 14; b++) {
+      const by = (H - ((sbAnimTick * 1.4 + b * 43) % H));
+      ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(50 + (b * 41) % 500 + Math.sin(t + b) * 6, by, 4 + (b % 4), 0, Math.PI * 2); ctx.stroke();
+    }
+  } else if (sbWorld === 'forest') {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#a7f3d0'); g.addColorStop(0.55, '#34d399'); g.addColorStop(1, '#065f46');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(510, 66, 32, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#10b981'; ctx.beginPath(); ctx.arc(140, 320, 180, Math.PI, 0); ctx.arc(450, 320, 200, Math.PI, 0); ctx.fill();
+    // 森林大树与红蘑菇
+    [90, 210, 440, 540].forEach(tx => {
+      ctx.fillStyle = '#78350f'; ctx.fillRect(tx - 8, 170, 16, 95);
+      ctx.fillStyle = '#047857'; ctx.beginPath(); ctx.arc(tx, 155, 38, 0, Math.PI * 2); ctx.fill();
+    });
+    // 魔法发光萤火虫
+    for (let f = 0; f < 16; f++) {
+      ctx.fillStyle = 'rgba(254,240,138,' + (0.4 + 0.6 * Math.abs(Math.sin(t * 1.5 + f))) + ')';
+      ctx.beginPath(); ctx.arc(60 + (f * 37) % 480 + Math.cos(t + f) * 14, 90 + (f * 29) % 180 + Math.sin(t + f) * 10, 3.8, 0, Math.PI * 2); ctx.fill();
+    }
+  } else if (sbWorld === 'dino') {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#fde68a'); g.addColorStop(0.55, '#fdba74'); g.addColorStop(1, '#15803d');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    // 远古火山 + 烟雾
+    ctx.fillStyle = '#7c2d12'; ctx.beginPath(); ctx.moveTo(350, 250); ctx.lineTo(445, 95); ctx.lineTo(485, 95); ctx.lineTo(580, 250); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.65)'; ctx.beginPath(); ctx.arc(465 + Math.sin(t) * 6, 72 - (sbAnimTick % 30), 18, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#16a34a'; ctx.fillRect(0, 238, W, 82);
+    // 可爱恐龙蛋
+    ctx.fillStyle = '#fffbeb'; ctx.beginPath(); ctx.ellipse(150, 262, 18, 24, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#22c55e'; ctx.beginPath(); ctx.arc(146, 256, 4, 0, Math.PI * 2); ctx.arc(156, 266, 3.5, 0, Math.PI * 2); ctx.fill();
+  } else {
+    // 甜蜜糖果城堡
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#fbcfe8'); g.addColorStop(0.6, '#e9d5ff'); g.addColorStop(1, '#fce7f3');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    // 彩虹桥
+    ['#ef4444','#f97316','#facc15','#22c55e','#38bdf8','#a855f7'].forEach((c, i) => {
+      ctx.strokeStyle = c; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(300, 290, 220 - i * 8, Math.PI, 0); ctx.stroke();
+    });
+    // 粉紫糖果城堡
+    ctx.fillStyle = '#f472b6'; ctx.fillRect(225, 145, 150, 125);
+    ctx.fillStyle = '#c084fc'; ctx.beginPath(); ctx.moveTo(215, 145); ctx.lineTo(250, 88); ctx.lineTo(285, 145); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(315, 145); ctx.lineTo(350, 88); ctx.lineTo(385, 145); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(300, 270, 28, Math.PI, 0); ctx.fill();
+  }
+
+  // 主角与冒险伙伴登场（带呼吸动画 + 铭牌）
+  const bob = Math.sin(t * 2) * 5;
+  ctx.font = '56px "Segoe UI Emoji","Apple Color Emoji",sans-serif'; ctx.textAlign = 'center';
+  const partnerEm = (sbPartner || '🦫').split(' ')[0];
+  ctx.fillText(partnerEm, 195, 225 + bob);
+  ctx.fillText('🧒', 120, 228 - bob * 0.6);
+  // 孩子盖上的魔法印章
+  ctx.font = '34px "Segoe UI Emoji","Apple Color Emoji",sans-serif';
+  sbStamps.forEach((st, idx) => ctx.fillText(st, 350 + (idx % 4) * 55, 125 + Math.floor(idx / 4) * 52 + Math.sin(t + idx) * 4));
+  // 左上角绘本主角铭牌
+  ctx.fillStyle = 'rgba(15,23,42,0.58)'; ctx.beginPath(); ctx.roundRect(14, 14, 210, 32, 16); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'left';
+  ctx.fillText(`🌟 主角：${sbHero} & ${sbPartner.split(' ')[1] || sbPartner}`, 26, 35);
+}
+function sbStartIllusLoop() {
+  if (sbAnimRaf) cancelAnimationFrame(sbAnimRaf);
+  const loop = () => { sbRenderIllustration(); sbAnimRaf = requestAnimationFrame(loop); };
+  loop();
+}
 function sbGoNode(key) {
   sbCurNode = sbTree[key];
   sbHistory.push(sbCurNode);
   document.getElementById('sbSceneEmojis').textContent = sbCurNode.icons;
   document.getElementById('sbChapterBadge').textContent = sbCurNode.chap;
+  const pn = document.getElementById('sbPageNum');
+  if (pn) pn.textContent = `📖 第 ${sbHistory.length} 页`;
   document.getElementById('sbText').textContent = sbCurNode.text;
+  sbStartIllusLoop();
   const enMap = {
     start: `One sunny morning, brave ${sbHero} received a glowing golden invitation to explore a magical world with ${sbPartner}! Two mysterious paths appeared ahead.`,
     crystal: `${sbHero} stepped into the sparkling Crystal Maze! A wise owl guardian smiled and asked how you will solve the puzzle.`,
@@ -272,10 +422,10 @@ function sbShowStoryVocab() {
   if (window.ZXCreative) ZXCreative.recordCheckinLog('AI 魔法绘本', '学习绘本英语点读词卡', 10);
 }
 function sbStampScene(em) {
+  if (sbStamps.length < 8) sbStamps.push(em);
   const el = document.getElementById('sbSceneEmojis');
-  if (!el) return;
-  if ((el.textContent || '').length < 18) el.textContent += em;
-  if (sbCurNode) sbCurNode.icons = el.textContent;
+  if (el && (el.textContent || '').length < 18) el.textContent += em;
+  if (sbCurNode && el) sbCurNode.icons = el.textContent;
   if (window.ZXCreative) { ZXCreative.sfx('sparkle'); ZXCreative.toast(`🎨 已给本页绘本插画盖上 ${em} 魔法印章！`); }
 }
 sbStartStory();

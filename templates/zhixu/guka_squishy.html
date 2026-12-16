@@ -10,21 +10,35 @@
 .gk-seg button.active{background:linear-gradient(135deg,#ec4899,#a855f7);color:#fff;box-shadow:0 5px 14px rgba(236,72,153,.28)}
 .gk-grid{display:grid;grid-template-columns:1fr 330px;gap:20px;align-items:start}
 @media(max-width:960px){.gk-grid{grid-template-columns:1fr}}
-.gk-stage{position:relative;min-height:480px;border-radius:30px;background:radial-gradient(circle at 50% 45%,#fff5f8,#f5f0ff 60%,#eef6ff);border:2.5px solid #fff;box-shadow:0 20px 44px rgba(236,72,153,.12);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px}
-.gk-disk{position:relative;width:340px;height:340px;background:linear-gradient(145deg,rgba(255,255,255,.92),rgba(253,242,248,.88));border:6px solid #fff;box-shadow:0 20px 40px rgba(236,72,153,.22),inset 0 4px 14px rgba(255,255,255,.95);overflow:hidden;transition:border-radius .3s}
+.gk-stage{position:relative;min-height:500px;border-radius:30px;background:radial-gradient(circle at 50% 35%,rgba(255,255,255,.72),rgba(254,243,247,.9)),repeating-linear-gradient(0deg,rgba(236,72,153,.06) 0 1px,transparent 1px 26px),repeating-linear-gradient(90deg,rgba(236,72,153,.06) 0 1px,transparent 1px 26px),#fff7fb;border:3px solid #fff;box-shadow:0 20px 44px rgba(236,72,153,.14),inset 0 0 30px rgba(251,207,232,.25);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px 20px 20px}
+.gk-steps{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:10px}
+.gk-step-chip{background:#fff;border:1.5px solid #fbcfe8;color:#9d174d;border-radius:999px;padding:3px 11px;font-size:11.5px;font-weight:800;box-shadow:0 2px 6px rgba(236,72,153,.08)}
+.gk-plate-wrap{position:relative;display:flex;flex-direction:column;align-items:center;padding-top:34px}
+.gk-chain-top{position:absolute;top:0;left:50%;transform:translateX(-50%);z-index:12;pointer-events:none;filter:drop-shadow(0 4px 6px rgba(15,23,42,.18))}
+.gk-disk{position:relative;width:340px;height:340px;background:linear-gradient(145deg,rgba(255,255,255,.94),rgba(253,242,248,.88));border:7px solid rgba(255,255,255,.96);box-shadow:0 22px 44px rgba(236,72,153,.24),inset 0 6px 16px rgba(255,255,255,.98),inset 0 -8px 18px rgba(236,72,153,.14);overflow:hidden;transition:border-radius .3s,transform .18s}
+.gk-disk::before{content:"";position:absolute;top:12px;left:50%;transform:translateX(-50%);width:18px;height:18px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#f8fafc,#cbd5e1);border:3px solid rgba(255,255,255,.95);box-shadow:inset 0 2px 4px rgba(15,23,42,.35);z-index:11;pointer-events:none}
+.gk-disk::after{content:"";position:absolute;inset:0;background:linear-gradient(125deg,rgba(255,255,255,.45) 0%,rgba(255,255,255,0) 36%,rgba(255,255,255,0) 68%,rgba(255,255,255,.28) 100%);pointer-events:none;z-index:9}
 .gk-disk.shape-round{border-radius:50%}
 .gk-disk.shape-card{border-radius:32px}
 .gk-disk.shape-pill{border-radius:90px}
 .gk-cream-canvas{position:absolute;inset:0;width:100%;height:100%;z-index:4;cursor:crosshair;touch-action:none}
-.gk-charm{position:absolute;transform:translate(-50%,-50%);z-index:8;font-size:44px;cursor:grab;user-select:none;filter:drop-shadow(0 6px 10px rgba(0,0,0,.20))}
+.gk-charm{position:absolute;transform:translate(-50%,-50%);z-index:8;font-size:44px;cursor:grab;user-select:none;filter:drop-shadow(0 6px 8px rgba(0,0,0,.22)) drop-shadow(0 -1px 1px rgba(255,255,255,.9));transition:transform .12s}
+.gk-charm:active{transform:translate(-50%,-50%) scale(1.16);cursor:grabbing}
+.gk-pipe-tip{position:absolute;z-index:15;pointer-events:none;display:none;transform:translate(-18%,-88%);font-size:28px;filter:drop-shadow(0 5px 8px rgba(0,0,0,.24))}
 
-/* 3D 解压捏捏乐 */
+/* 3D 仿真硅胶慢回弹解压捏捏乐（透明包装袋 + 果冻反光质感 + 指压凹陷） */
 .sq-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
 @media(max-width:860px){.sq-grid{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:520px){.sq-grid{grid-template-columns:1fr}}
-.sq-card{background:linear-gradient(160deg,#fff,#fdf2f8);border:2.5px solid #fff;border-radius:28px;padding:24px 16px;text-align:center;box-shadow:0 16px 34px rgba(236,72,153,.10);cursor:pointer;user-select:none}
-.sq-toy{display:inline-flex;width:146px;height:146px;border-radius:46% 54% 48% 52% / 50% 46% 54% 50%;align-items:center;justify-content:center;font-size:78px;box-shadow:inset 0 12px 20px rgba(255,255,255,.85),inset 0 -14px 24px rgba(0,0,0,.14),0 18px 30px rgba(236,72,153,.20);transition:transform .42s cubic-bezier(.34,1.56,.64,1)}
-.sq-card.squished .sq-toy{transform:scale(1.26,0.68) translateY(14px);transition:transform .09s ease-out}
+.sq-card{position:relative;background:linear-gradient(160deg,#fff,#fdf2f8);border:2.5px solid #fff;border-radius:28px;padding:22px 16px 18px;text-align:center;box-shadow:0 16px 34px rgba(236,72,153,.12),inset 0 0 0 1px rgba(251,207,232,.5);cursor:pointer;user-select:none;overflow:hidden}
+.sq-pouch{position:relative;display:inline-flex;align-items:center;justify-content:center;width:172px;height:164px;border-radius:26px;background:linear-gradient(145deg,rgba(255,255,255,.82),rgba(248,250,252,.45));border:2px dashed rgba(203,213,225,.85);box-shadow:inset 0 8px 18px rgba(255,255,255,.9),0 8px 18px rgba(15,23,42,.05)}
+.sq-pouch::after{content:"";position:absolute;top:10px;left:16px;right:16px;height:14px;border-radius:999px;background:linear-gradient(90deg,rgba(255,255,255,.85),rgba(255,255,255,.15),rgba(255,255,255,.7));pointer-events:none}
+.sq-toy{position:relative;display:inline-flex;width:138px;height:132px;border-radius:46% 54% 48% 52% / 50% 46% 54% 50%;align-items:center;justify-content:center;font-size:72px;box-shadow:inset 0 16px 24px rgba(255,255,255,.9),inset 0 -16px 26px rgba(0,0,0,.16),0 18px 28px rgba(236,72,153,.22);transition:transform .65s cubic-bezier(.22,1.4,.36,1),filter .3s}
+.sq-toy::before{content:"";position:absolute;top:14px;left:22px;width:36px;height:18px;border-radius:50%;background:rgba(255,255,255,.75);transform:rotate(-22deg);pointer-events:none}
+.sq-card.squished .sq-toy{transform:scale(1.30,0.62) translateY(18px);filter:brightness(1.04) saturate(1.12);transition:transform .09s ease-out}
+.sq-rebound-bar{height:6px;background:#f1f5f9;border-radius:999px;overflow:hidden;max-width:130px;margin:8px auto 0}
+.sq-rebound-fill{height:100%;width:100%;background:linear-gradient(90deg,#ec4899,#f59e0b);border-radius:999px;transition:width .65s ease}
+.sq-card.squished .sq-rebound-fill{width:18%;transition:width .08s linear}
 </style>
 
 <div class="gk-shell">
@@ -61,11 +75,24 @@
         <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold" onclick="gkClearGuka()">🧹 重做</button>
         <button type="button" class="btn btn-sm btn-warning rounded-pill px-3 fw-bold text-dark" onclick="gkExportGuka()">📸 保存领积分</button>
       </div>
-      <div class="gk-disk shape-round" id="gkDisk">
-        <canvas class="gk-cream-canvas" id="gkCanvas" width="340" height="340"></canvas>
-        <div id="gkCharmsLayer"></div>
+      <div class="gk-steps">
+        <span class="gk-step-chip">① 选咕卡底盘</span>
+        <span class="gk-step-chip">② 按住拖动挤3D奶油胶</span>
+        <span class="gk-step-chip">③ 贴树脂公仔可拖动</span>
+        <span class="gk-step-chip">④ 撒闪粉/挂珠链保存</span>
       </div>
-      <div class="small text-muted mt-3">💡 直接在咕卡盘上拖动鼠标/手指即可挤出 3D 立体奶油胶，再点右侧配件贴上去！</div>
+      <div class="gk-plate-wrap">
+        <svg class="gk-chain-top" id="gkChainSvg" width="84" height="54" viewBox="0 0 84 54">
+          <path d="M42 46 C42 20, 22 6, 42 4 C62 6, 42 20, 42 46" fill="none" stroke="#94a3b8" stroke-width="4" stroke-dasharray="5 3" stroke-linecap="round"/>
+          <circle cx="42" cy="46" r="6" fill="none" stroke="#cbd5e1" stroke-width="3"/>
+        </svg>
+        <div class="gk-disk shape-round" id="gkDisk">
+          <canvas class="gk-cream-canvas" id="gkCanvas" width="340" height="340"></canvas>
+          <div id="gkCharmsLayer"></div>
+          <div class="gk-pipe-tip" id="gkPipeTip">🍦</div>
+        </div>
+      </div>
+      <div class="small text-muted mt-3">💡 真实手工台体验：拖动手指/鼠标挤压立体奶油胶花边，再点击右侧树脂配件贴到咕卡盘上并自由拖拽！</div>
     </div>
 
     <div class="p-3 bg-white rounded-4 border shadow-sm">
@@ -294,8 +321,15 @@ function sqPlayAsmr() {
     }
     ctx.restore();
   };
+  const pipeTip = document.getElementById('gkPipeTip');
   const pt = e => { const r = cvs.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * 340, ((e.clientY - r.top) / r.height) * 340]; };
-  cvs.onpointerdown = e => { if (gkHoloOn) return; gkDrawing = true; lastX = -999; cvs.setPointerCapture(e.pointerId); const [x, y] = pt(e); drawPiping(x, y); };
+  const moveTip = (x, y, show) => {
+    if (!pipeTip) return;
+    pipeTip.style.display = show ? 'block' : 'none';
+    pipeTip.style.left = (x / 340 * 100) + '%';
+    pipeTip.style.top = (y / 340 * 100) + '%';
+  };
+  cvs.onpointerdown = e => { if (gkHoloOn) return; gkDrawing = true; lastX = -999; cvs.setPointerCapture(e.pointerId); const [x, y] = pt(e); moveTip(x, y, true); drawPiping(x, y); };
   cvs.onpointermove = e => {
     if (gkHoloOn && disk) {
       const r = disk.getBoundingClientRect();
@@ -304,9 +338,10 @@ function sqPlayAsmr() {
       disk.style.transform = `perspective(700px) rotateX(${rx}deg) rotateY(${ry}deg)`;
       return;
     }
-    if (!gkDrawing) return; const [x, y] = pt(e); drawPiping(x, y);
+    if (!gkDrawing) return; const [x, y] = pt(e); moveTip(x, y, true); drawPiping(x, y);
   };
-  cvs.onpointerup = () => { gkDrawing = false; };
+  cvs.onpointerup = () => { gkDrawing = false; moveTip(0, 0, false); };
+  cvs.onpointercancel = () => { gkDrawing = false; moveTip(0, 0, false); };
 })();
 
 document.getElementById('gkCreamSwatches').innerHTML = GK_CREAMS.map(c =>
@@ -317,23 +352,26 @@ document.getElementById('gkCharmGrid').innerHTML = GK_CHARMS.map(em =>
 ).join('');
 document.getElementById('sqGrid').innerHTML = SQ_TOYS.map((t, i) =>
   `<div class="sq-card" id="sqCard_${i}" onpointerdown="sqHit(this)" onpointerup="this.classList.remove('squished')" onpointerleave="this.classList.remove('squished')">
-    <div class="sq-toy" style="background:${t.bg}">${t.emoji}</div>
-    <div style="font-size:15px;font-weight:900;color:#2d2438;margin-top:14px">${t.name}</div>
-    <div style="font-size:12px;color:#9d174d;margin-top:4px">按住揉捏 · 慢回弹解压</div>
+    <div class="sq-pouch"><div class="sq-toy" style="background:${t.bg}">${t.emoji}</div></div>
+    <div class="sq-rebound-bar"><div class="sq-rebound-fill"></div></div>
+    <div style="font-size:15px;font-weight:900;color:#2d2438;margin-top:10px">${t.name}</div>
+    <div style="font-size:11.5px;color:#9d174d;margin-top:3px">按住不放 · 透明硅胶慢回弹解压</div>
   </div>`
 ).join('');
 let _gkChainIdx = 0;
 function gkCycleKeychain() {
   const chains = [
-    { name: '⛓️ 银色珠链', shadow: '0 0 0 6px rgba(203,213,225,.75), 0 18px 40px rgba(0,0,0,.14)' },
-    { name: '💛 黄金爱心链', shadow: '0 0 0 6px rgba(251,191,36,.8), 0 18px 40px rgba(245,158,11,.22)' },
-    { name: '🩷 樱花粉珠链', shadow: '0 0 0 6px rgba(244,114,182,.75), 0 18px 40px rgba(236,72,153,.22)' },
-    { name: '🌈 彩虹糖果链', shadow: '0 0 0 6px rgba(139,92,246,.75), 0 18px 40px rgba(56,189,248,.24)' }
+    { name: '⛓️ 银色珠链', col: '#94a3b8', shadow: '0 0 0 6px rgba(203,213,225,.75), 0 18px 40px rgba(0,0,0,.14)' },
+    { name: '💛 黄金爱心链', col: '#f59e0b', shadow: '0 0 0 6px rgba(251,191,36,.8), 0 18px 40px rgba(245,158,11,.22)' },
+    { name: '🩷 樱花粉珠链', col: '#ec4899', shadow: '0 0 0 6px rgba(244,114,182,.75), 0 18px 40px rgba(236,72,153,.22)' },
+    { name: '🌈 彩虹糖果链', col: '#8b5cf6', shadow: '0 0 0 6px rgba(139,92,246,.75), 0 18px 40px rgba(56,189,248,.24)' }
   ];
   _gkChainIdx = (_gkChainIdx + 1) % chains.length;
   const c = chains[_gkChainIdx];
   const disk = document.getElementById('gkDisk');
   if (disk) disk.style.boxShadow = c.shadow;
+  const chSvg = document.getElementById('gkChainSvg');
+  if (chSvg) chSvg.querySelector('path').setAttribute('stroke', c.col);
   const b = document.getElementById('gkChainBtn');
   if (b) b.textContent = c.name;
   if (window.ZXCreative) { ZXCreative.sfx('pop'); ZXCreative.toast('🎀 已切换咕卡专属挂件：' + c.name); }

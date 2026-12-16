@@ -277,7 +277,9 @@
 
   <div class="sl-main">
     <div class="sl-stage">
+      <div id="slStepStrip" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;align-items:center"></div>
       <canvas class="sl-canvas" id="slCanvas" width="760" height="420"></canvas>
+      <div id="slRealLifeStrip" style="margin-top:10px;background:rgba(254,243,199,.16);border:1px solid rgba(251,191,36,.45);border-radius:14px;padding:8px 13px;color:#fef3c7;font-size:12px;font-weight:800;display:flex;align-items:center;gap:8px"></div>
       <div class="sl-ai-live">
         <span style="font-size:20px">🤖</span>
         <span id="slAiLiveTip">AI 科学家正在观察你的实验操作，拖动右侧滑块试试看现象变化！</span>
@@ -428,6 +430,25 @@ function slSwitch(mode) {
   document.getElementById('slPrinciple').textContent = m.principle;
   document.getElementById('slQuizQ').textContent = m.quiz.q;
   document.getElementById('slQuizOpts').innerHTML = m.quiz.opts.map(o => `<button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-bold" onclick="slCheckQuiz('${o}','${m.quiz.ans}')">${o}</button>`).join('');
+  const SL_REAL_META = {
+    volcano: { life:'💡 生活中的真实场景：就像摇晃可乐/雪碧汽水会喷出大量气泡，小苏打和白醋混合也会瞬间造出大量 CO₂ 泡沫！', steps:['① 调好小苏打与白醋用量','② 点击「混合引爆火山」','③ 观察烧瓶内 CO₂ 泡沫喷涌'] },
+    density: { life:'💡 生活中的真实场景：就像煮汤时油花总是浮在水面上，不同液体轻重（密度）不同，就会像彩虹一样自动分层！', steps:['① 点击倒入第 1 层最重蜂蜜','② 逐层倒入洗洁精/清水/油/酒精','③ 对照量筒刻度看谁沉谁浮'] },
+    circuit: { life:'💡 生活中的真实场景：就像家里书桌的台灯，按下开关形成闭合回路就会发光，电池越多灯越亮！', steps:['① 闭合下方电路闸刀开关','② 增加串联电池节数','③ 观察电流箭头与灯丝亮度'] },
+    magnet:  { life:'💡 生活中的真实场景：就像冰箱贴、磁力片和磁悬浮列车，都是利用磁铁「同极相斥、异极相吸」的秘密！', steps:['① 观察红(N)蓝(S)磁极分布','② 点击翻转右侧磁铁','③ 对比相吸与相斥的磁感线'] },
+    lever:   { life:'💡 生活中的真实场景：就像公园里的跷跷板和剪刀，轻的小朋友坐远一点，就能轻松翘起重的爸爸！', steps:['① 调左/右砝码重量','② 调动力臂距离格数','③ 调出两边力矩相等的完美平衡'] },
+    balloon: { life:'💡 生活中的真实场景：就像冬天暖气片上的热风往上吹，热气球点火加热后热空气变轻，就能载人飞向蓝天！', steps:['① 调高火焰加热等级','② 观察热气球缓缓升空','③ 调小火焰观察冷却下降'] },
+    solar:   { life:'💡 生活中的真实场景：地球绕太阳转一圈正好是 1 年（365 天），离太阳越近的行星跑得越快！', steps:['① 认一认六大行星名字','② 拖动公转倍速滑块','③ 观察水星与土星谁转得更快'] },
+    moon:    { life:'💡 生活中的真实场景：初一看不见月亮（新月），初七半圆（上弦月），十五中秋节最圆最亮（满月）！', steps:['① 拖动农历初一到三十','② 观察月亮亮面形状变化','③ 找出满月和半月对应的日期'] },
+    water:   { life:'💡 生活中的真实场景：夏天晒干的衣服、天上的白云和落下的大雨，都是大自然永不停歇的「水循环」！', steps:['① 调高太阳光照温度','② 看海水蒸发成水汽变云朵','③ 观察云朵变重降落雨水'] },
+    prism:   { life:'💡 生活中的真实场景：就像雨后天空出现七色彩虹，太阳白光其实是红橙黄绿蓝靛紫 7 种光混合而成的！', steps:['① 观察白光射入玻璃三棱镜','② 拖动滑块改变入射角度','③ 观察七色光带折射展开'] },
+    photo:   { life:'💡 生活中的真实场景：家里阳台的绿植一定要晒太阳和浇水，它们白天会默默帮我们制造新鲜氧气！', steps:['① 调高阳光照射强度','② 给植物增加浇水量','③ 观察叶片冒出 O₂ 氧气气泡'] },
+    sound:   { life:'💡 生活中的真实场景：吉他越短越紧的琴弦声音越尖（高音），用力弹拨声音就越响（振幅大）！', steps:['① 拖动滑块调节频率 Hz','② 拖动调节拨动力度','③ 点击按钮听真实琴弦音调'] }
+  };
+  const rm = SL_REAL_META[mode] || { life:'💡 动手调一调参数，仔细观察实验台上的真实变化！', steps:['① 观察实验器材','② 调节实验参数','③ 总结科学原理'] };
+  const ss = document.getElementById('slStepStrip');
+  if (ss) ss.innerHTML = rm.steps.map(s => `<span style="background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);color:#e2e8f0;border-radius:999px;padding:3px 10px;font-size:11.5px;font-weight:800">${s}</span>`).join('');
+  const rl = document.getElementById('slRealLifeStrip');
+  if (rl) rl.textContent = rm.life;
   slSetAiTip(`AI 科学家已就位：正在进行「${m.title}」，动手调节右侧参数看看奇妙现象！`);
   const ctrl = document.getElementById('slControls');
   if (mode === 'volcano') {
@@ -470,83 +491,178 @@ function slSwitch(mode) {
   const cvs = document.getElementById('slCanvas'), ctx = cvs.getContext('2d');
   slTick++;
   ctx.clearRect(0, 0, 760, 420);
+  const drawBench = (wallTop, wallBot) => {
+    const wg = ctx.createLinearGradient(0, 0, 0, 340);
+    wg.addColorStop(0, wallTop || '#e0f2fe'); wg.addColorStop(1, wallBot || '#f8fafc');
+    ctx.fillStyle = wg; ctx.fillRect(0, 0, 760, 345);
+    // 实验室瓷砖微网格
+    ctx.strokeStyle = 'rgba(148,163,184,0.14)'; ctx.lineWidth = 1;
+    for (let gx = 0; gx < 760; gx += 40) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, 345); ctx.stroke(); }
+    for (let gy = 0; gy < 345; gy += 40) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(760, gy); ctx.stroke(); }
+    // 实木实验台面
+    const tg = ctx.createLinearGradient(0, 345, 0, 420);
+    tg.addColorStop(0, '#d97706'); tg.addColorStop(0.14, '#b45309'); tg.addColorStop(1, '#78350f');
+    ctx.fillStyle = tg; ctx.fillRect(0, 345, 760, 75);
+    ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(0, 345, 760, 4);
+  };
   if (slMode === 'volcano') {
-    ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, 760, 420);
-    ctx.fillStyle = '#7c2d12'; ctx.beginPath(); ctx.moveTo(200, 390); ctx.lineTo(340, 170); ctx.lineTo(420, 170); ctx.lineTo(560, 390); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#ea580c'; ctx.fillRect(348, 166, 64, 14);
+    drawBench('#fff7ed', '#fef3c7');
+    // 实验室防溢托盘
+    ctx.fillStyle = '#cbd5e1'; ctx.beginPath(); ctx.roundRect(145, 342, 470, 26, 10); ctx.fill();
+    ctx.fillStyle = '#94a3b8'; ctx.fillRect(155, 362, 450, 8);
+    // 桌面真实实验试剂：白醋瓶 & 小苏打罐
+    ctx.fillStyle = '#e0f2fe'; ctx.strokeStyle = '#64748b'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(58, 256, 56, 94, 10); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#38bdf8'; ctx.fillRect(62, 290, 48, 56);
+    ctx.fillStyle = '#0f172a'; ctx.font = 'bold 11px sans-serif'; ctx.fillText('白醋(酸)', 62, 280);
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect(646, 270, 62, 80, 10); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#0f172a'; ctx.fillText('小苏打', 658, 308); ctx.fillStyle = '#64748b'; ctx.font = '10px sans-serif'; ctx.fillText('(碳酸氢钠)', 651, 326);
+    // 逼真黏土火山模型 + 阴影
+    const vg = ctx.createLinearGradient(220, 155, 540, 352);
+    vg.addColorStop(0, '#9a3412'); vg.addColorStop(0.5, '#7c2d12'); vg.addColorStop(1, '#451a03');
+    ctx.fillStyle = vg; ctx.beginPath(); ctx.moveTo(190, 354); ctx.lineTo(332, 156); ctx.lineTo(428, 156); ctx.lineTo(570, 354); ctx.closePath(); ctx.fill();
+    // 火山口内烧瓶与泡沫
+    ctx.fillStyle = '#ea580c'; ctx.beginPath(); ctx.ellipse(380, 158, 48, 12, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fef08a'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(slState.erupting > 0 ? '🫧 酸碱反应剧烈产生 CO₂ 泡沫！' : '🧪 调好试剂后点击右侧「混合引爆火山」', 380, 38); ctx.textAlign = 'left';
     if (slState.erupting > 0) {
       slState.erupting--;
-      const power = (slState.soda + slState.vinegar) * 0.6;
-      for (let i = 0; i < 4; i++) slParts.push({ x: 380 + (Math.random() - 0.5) * 40, y: 170, vx: (Math.random() - 0.5) * 5, vy: -(4 + Math.random() * power), r: 6 + Math.random() * 8, c: Math.random() > 0.4 ? '#fb923c' : '#ef4444', l: 1 });
+      const power = (slState.soda + slState.vinegar) * 0.65;
+      for (let i = 0; i < 6; i++) slParts.push({ x: 380 + (Math.random() - 0.5) * 46, y: 158, vx: (Math.random() - 0.5) * 5.5, vy: -(4.2 + Math.random() * power), r: 6 + Math.random() * 10, c: Math.random() > 0.35 ? '#fb923c' : (Math.random() > 0.5 ? '#ef4444' : '#fef3c7'), l: 1 });
     }
-    slParts.forEach(p => { p.x += p.vx; p.y += p.vy; p.vy += 0.22; p.l -= 0.015; ctx.globalAlpha = Math.max(0, p.l); ctx.fillStyle = p.c; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill(); });
+    slParts.forEach(p => { p.x += p.vx; p.y += p.vy; p.vy += 0.21; p.l -= 0.013; ctx.globalAlpha = Math.max(0, p.l); ctx.fillStyle = p.c; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill(); });
     ctx.globalAlpha = 1; slParts = slParts.filter(p => p.l > 0);
   } else if (slMode === 'density') {
-    const ls = [{c:'#b45309',t:'🍯 蜂蜜 (1.42)'},{c:'#2563eb',t:'🧴 洗洁精 (1.06)'},{c:'#06b6d4',t:'💧 清水 (1.00)'},{c:'#facc15',t:'🫒 食用油 (0.91)'},{c:'#ec4899',t:'🧪 染色酒精 (0.79)'}];
-    ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 4; ctx.strokeRect(270, 50, 220, 330);
+    drawBench('#f0f9ff', '#e0f2fe');
+    const ls = [{c:'#b45309',t:'🍯 蜂蜜 · 密度 1.42 (最重沉底)'},{c:'#2563eb',t:'🧴 洗洁精 · 密度 1.06'},{c:'#06b6d4',t:'💧 清水 · 密度 1.00'},{c:'#eab308',t:'🫒 食用油 · 密度 0.91'},{c:'#ec4899',t:'🧪 酒精 · 密度 0.79 (最轻浮顶)'}];
+    // 真实硼硅玻璃量筒底座与筒身
+    ctx.fillStyle = 'rgba(255,255,255,0.62)'; ctx.strokeStyle = '#64748b'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.roundRect(240, 44, 280, 314, 14); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#cbd5e1'; ctx.beginPath(); ctx.roundRect(216, 354, 328, 18, 8); ctx.fill(); ctx.stroke();
     for (let i = 0; i < slState.layers; i++) {
-      const y = 380 - (i + 1) * 62;
-      ctx.fillStyle = ls[i].c; ctx.fillRect(272, y, 216, 60);
-      ctx.fillStyle = '#fff'; ctx.font = 'bold 14px sans-serif'; ctx.fillText(ls[i].t, 316, y + 36);
+      const y = 354 - (i + 1) * 58;
+      ctx.fillStyle = ls[i].c; ctx.fillRect(244, y, 272, 56);
+      // 液面反光弯月面
+      ctx.fillStyle = 'rgba(255,255,255,0.28)'; ctx.fillRect(244, y, 272, 6);
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 13.5px sans-serif'; ctx.fillText(ls[i].t, 266, y + 34);
     }
+    // 玻璃量筒刻度线与高光
+    ctx.strokeStyle = 'rgba(51,65,85,0.55)'; ctx.lineWidth = 1.5; ctx.fillStyle = '#475569'; ctx.font = 'bold 10px sans-serif';
+    for (let ml = 1; ml <= 5; ml++) {
+      const ty = 354 - ml * 58;
+      ctx.beginPath(); ctx.moveTo(244, ty); ctx.lineTo(260, ty); ctx.stroke();
+      ctx.fillText((ml * 100) + 'ml', 196, ty + 4);
+    }
+    ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(492, 54, 14, 292);
   } else if (slMode === 'circuit') {
-    ctx.strokeStyle = slState.swOn ? '#38bdf8' : '#64748b'; ctx.lineWidth = 5; ctx.strokeRect(160, 100, 440, 220);
-    ctx.fillStyle = '#f59e0b'; ctx.fillRect(140, 170, 40, 80);
-    ctx.fillStyle = '#fff'; ctx.font = 'bold 13px sans-serif'; ctx.fillText(slState.batteries + '节电池', 130, 275);
-    const bright = slState.swOn ? (0.35 + slState.batteries * 0.22) : 0.08;
-    ctx.fillStyle = slState.swOn ? `rgba(253,224,71,${bright})` : '#334155';
-    ctx.beginPath(); ctx.arc(600, 210, 44, 0, Math.PI * 2); ctx.fill();
-    ctx.font = '38px sans-serif'; ctx.fillText('💡', 581, 224);
+    drawBench('#f8fafc', '#e2e8f0');
+    // 真实木质实验电路底板
+    ctx.fillStyle = '#fef3c7'; ctx.strokeStyle = '#d97706'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.roundRect(96, 48, 568, 290, 20); ctx.fill(); ctx.stroke();
+    // 绝缘导线回路
+    ctx.strokeStyle = slState.swOn ? '#0284c7' : '#94a3b8'; ctx.lineWidth = 6; ctx.strokeRect(160, 100, 440, 200);
+    // 真实串联电池盒（1-3节干电池）
+    ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.roundRect(126, 138, 68, 124, 10); ctx.fill();
+    for (let b = 0; b < slState.batteries; b++) {
+      const by = 148 + b * 36;
+      ctx.fillStyle = '#f59e0b'; ctx.fillRect(136, by, 48, 28);
+      ctx.fillStyle = '#1e293b'; ctx.fillRect(136, by + 16, 48, 12);
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 10px sans-serif'; ctx.fillText('+ 1.5V -', 142, by + 12);
+    }
+    ctx.fillStyle = '#0f172a'; ctx.font = 'bold 13px sans-serif'; ctx.fillText(`🔋 ${slState.batteries}节电池 (${(slState.batteries*1.5).toFixed(1)}V)`, 114, 286);
+    // 真实闸刀开关（底边中央可见开合）
+    ctx.fillStyle = '#fff'; ctx.fillRect(334, 292, 92, 18);
+    ctx.fillStyle = '#334155'; ctx.beginPath(); ctx.arc(344, 300, 6, 0, Math.PI * 2); ctx.arc(416, 300, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = slState.swOn ? '#16a34a' : '#ef4444'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(344, 300); ctx.lineTo(416, slState.swOn ? 300 : 268); ctx.stroke();
+    ctx.fillStyle = slState.swOn ? '#15803d' : '#dc2626'; ctx.font = 'bold 12px sans-serif';
+    ctx.fillText(slState.swOn ? '开关：闭合通电' : '开关：断开断电', 338, 326);
+    // 真实玻璃小灯泡（发光光晕 + 钨丝 + 螺旋灯座）
+    const bright = slState.swOn ? (0.45 + slState.batteries * 0.18) : 0.08;
+    if (slState.swOn) {
+      const halo = ctx.createRadialGradient(600, 185, 8, 600, 185, 62 + slState.batteries * 14);
+      halo.addColorStop(0, `rgba(253,224,71,${bright})`); halo.addColorStop(1, 'rgba(253,224,71,0)');
+      ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(600, 185, 62 + slState.batteries * 14, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = slState.swOn ? '#fef08a' : '#e2e8f0'; ctx.strokeStyle = '#64748b'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(600, 185, 32, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#64748b'; ctx.fillRect(586, 214, 28, 18);
+    ctx.strokeStyle = slState.swOn ? '#ea580c' : '#94a3b8'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(592, 214); ctx.lineTo(595, 182); ctx.lineTo(600, 190); ctx.lineTo(605, 182); ctx.lineTo(608, 214); ctx.stroke();
     if (slState.swOn) {
       for (let i = 0; i < 12; i++) {
-        const d = ((slTick * slState.batteries * 2 + i * 110) % 1320);
+        const d = ((slTick * slState.batteries * 2 + i * 110) % 1280);
         let ex = 160, ey = 100;
-        if (d < 440) { ex = 160 + d; ey = 100; } else if (d < 660) { ex = 600; ey = 100 + (d - 440); } else if (d < 1100) { ex = 600 - (d - 660); ey = 320; } else { ex = 160; ey = 320 - (d - 1100); }
-        ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(ex, ey, 5, 0, Math.PI * 2); ctx.fill();
+        if (d < 440) { ex = 160 + d; ey = 100; } else if (d < 640) { ex = 600; ey = 100 + (d - 440); } else if (d < 1080) { ex = 600 - (d - 640); ey = 300; } else { ex = 160; ey = 300 - (d - 1080); }
+        ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(ex, ey, 5.5, 0, Math.PI * 2); ctx.fill();
       }
     }
   } else if (slMode === 'prism') {
-    ctx.fillStyle = 'rgba(186,230,253,0.28)'; ctx.strokeStyle = '#7dd3fc'; ctx.lineWidth = 3;
+    ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, 760, 420);
+    ctx.fillStyle = 'rgba(186,230,253,0.32)'; ctx.strokeStyle = '#7dd3fc'; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(380, 90); ctx.lineTo(280, 320); ctx.lineTo(480, 320); ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(60, 230 + slState.angle * 1.6); ctx.lineTo(332, 200); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 12px sans-serif'; ctx.fillText('☀️ 太阳白光', 66, 212 + slState.angle * 1.5);
     ['#ef4444','#f97316','#facc15','#22c55e','#3b82f6','#6366f1','#a855f7'].forEach((c, i) => {
-      ctx.strokeStyle = c; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(426, 204 + i * 3); ctx.lineTo(720, 140 + i * 26 + slState.angle * 0.6); ctx.stroke();
+      ctx.strokeStyle = c; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(426, 204 + i * 3); ctx.lineTo(720, 130 + i * 28 + slState.angle * 0.55); ctx.stroke();
     });
+    ctx.fillStyle = '#fde047'; ctx.fillText('🌈 七色光谱（红橙黄绿蓝靛紫）', 520, 98);
   } else if (slMode === 'solar') {
-    ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(380, 210, 24, 0, Math.PI * 2); ctx.fill();
-    [[52,'#94a3b8',4,2.8],[78,'#fcd34d',6,2.1],[106,'#38bdf8',7,1.6],[134,'#f87171',5,1.2],[168,'#fdba74',11,0.8],[204,'#fde68a',9,0.55]].forEach(([r, c, sz, spd]) => {
-      ctx.strokeStyle = 'rgba(148,163,184,.25)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(380, 210, r, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#070b1a'; ctx.fillRect(0, 0, 760, 420);
+    // 闪烁星空
+    for (let s = 0; s < 40; s++) {
+      ctx.fillStyle = 'rgba(255,255,255,' + (0.25 + 0.5 * Math.abs(Math.sin(slTick * 0.02 + s))) + ')';
+      ctx.fillRect((s * 97) % 750, (s * 53) % 410, 2, 2);
+    }
+    const sunG = ctx.createRadialGradient(380, 210, 6, 380, 210, 44);
+    sunG.addColorStop(0, '#fef08a'); sunG.addColorStop(0.55, '#f59e0b'); sunG.addColorStop(1, 'rgba(245,158,11,0)');
+    ctx.fillStyle = sunG; ctx.beginPath(); ctx.arc(380, 210, 44, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(380, 210, 24, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#78350f'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('太阳', 380, 214);
+    [[52,'#94a3b8',5,2.8,'水星'],[80,'#fcd34d',7,2.1,'金星'],[110,'#38bdf8',8,1.6,'地球'],[138,'#f87171',6,1.2,'火星'],[172,'#fdba74',12,0.8,'木星'],[204,'#fde68a',10,0.55,'土星']].forEach(([r, c, sz, spd, nm]) => {
+      ctx.strokeStyle = 'rgba(148,163,184,.28)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(380, 210, r, 0, Math.PI * 2); ctx.stroke();
       const a = slTick * 0.015 * spd * slState.speed;
-      ctx.fillStyle = c; ctx.beginPath(); ctx.arc(380 + Math.cos(a) * r, 210 + Math.sin(a) * r, sz, 0, Math.PI * 2); ctx.fill();
+      const px = 380 + Math.cos(a) * r, py = 210 + Math.sin(a) * r;
+      if (nm === '土星') { ctx.strokeStyle = '#fcd34d'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.ellipse(px, py, 18, 6, -0.35, 0, Math.PI * 2); ctx.stroke(); }
+      ctx.fillStyle = c; ctx.beginPath(); ctx.arc(px, py, sz, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#e2e8f0'; ctx.font = 'bold 10.5px sans-serif'; ctx.fillText(nm, px, py - sz - 4);
     });
+    ctx.textAlign = 'left';
   } else if (slMode === 'magnet') {
+    drawBench('#f1f5f9', '#e2e8f0');
     const gap = slState.magAttract ? 24 : 110, lx = 380 - gap / 2 - 140, rx = 380 + gap / 2;
-    ctx.strokeStyle = slState.magAttract ? 'rgba(56,189,248,.65)' : 'rgba(248,113,113,.65)'; ctx.lineWidth = 2;
+    ctx.strokeStyle = slState.magAttract ? 'rgba(2,132,199,.75)' : 'rgba(220,38,38,.75)'; ctx.lineWidth = 2.5;
     for (let i = -3; i <= 3; i++) {
       ctx.beginPath();
       if (slState.magAttract) { ctx.moveTo(lx + 140, 210 + i * 10); ctx.quadraticCurveTo(380, 210 + i * 28, rx, 210 + i * 10); }
       else { ctx.moveTo(lx + 140, 210 + i * 8); ctx.quadraticCurveTo(360, 210 + i * 44, lx + 120, 210 + i * 52); }
       ctx.stroke();
     }
-    ctx.fillStyle = '#3b82f6'; ctx.fillRect(lx, 185, 70, 50); ctx.fillStyle = '#ef4444'; ctx.fillRect(lx + 70, 185, 70, 50);
-    ctx.fillStyle = slState.magAttract ? '#3b82f6' : '#ef4444'; ctx.fillRect(rx, 185, 70, 50);
-    ctx.fillStyle = slState.magAttract ? '#ef4444' : '#3b82f6'; ctx.fillRect(rx + 70, 185, 70, 50);
+    ctx.fillStyle = '#2563eb'; ctx.fillRect(lx, 185, 70, 50); ctx.fillStyle = '#dc2626'; ctx.fillRect(lx + 70, 185, 70, 50);
+    ctx.fillStyle = slState.magAttract ? '#2563eb' : '#dc2626'; ctx.fillRect(rx, 185, 70, 50);
+    ctx.fillStyle = slState.magAttract ? '#dc2626' : '#2563eb'; ctx.fillRect(rx + 70, 185, 70, 50);
     ctx.fillStyle = '#fff'; ctx.font = 'bold 20px sans-serif';
     ctx.fillText('S', lx + 28, 217); ctx.fillText('N', lx + 98, 217);
     ctx.fillText(slState.magAttract ? 'S' : 'N', rx + 28, 217); ctx.fillText(slState.magAttract ? 'N' : 'S', rx + 98, 217);
+    ctx.fillStyle = slState.magAttract ? '#0369a1' : '#b91c1c'; ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(slState.magAttract ? '🧲 异名磁极（N ↔ S）互相吸引！' : '⚡ 同名磁极（N ↔ N）互相排斥！', 380, 96); ctx.textAlign = 'left';
   } else if (slMode === 'lever') {
+    drawBench('#fefce8', '#fef3c7');
     const torque = (slState.rightW * slState.rightD) - (slState.leftW * slState.leftD);
     const tilt = Math.max(-0.32, Math.min(0.32, torque * 0.03));
-    ctx.fillStyle = '#f59e0b'; ctx.beginPath(); ctx.moveTo(380, 240); ctx.lineTo(350, 320); ctx.lineTo(410, 320); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#d97706'; ctx.beginPath(); ctx.moveTo(380, 240); ctx.lineTo(350, 345); ctx.lineTo(410, 345); ctx.closePath(); ctx.fill();
     ctx.save(); ctx.translate(380, 240); ctx.rotate(tilt);
-    ctx.fillStyle = '#e2e8f0'; ctx.fillRect(-240, -8, 480, 16);
-    ctx.fillStyle = '#38bdf8'; ctx.fillRect(-slState.leftD * 42 - 18, -44, 36, 36);
-    ctx.fillStyle = '#f43f5e'; ctx.fillRect(slState.rightD * 42 - 18, -44, 36, 36);
-    ctx.fillStyle = '#fff'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText(slState.leftW + 'kg', -slState.leftD * 42, -22); ctx.fillText(slState.rightW + 'kg', slState.rightD * 42, -22);
+    ctx.fillStyle = '#92400e'; ctx.beginPath(); ctx.roundRect(-240, -9, 480, 18, 6); ctx.fill();
+    // 刻度线
+    ctx.fillStyle = '#fde68a';
+    for (let k = -5; k <= 5; k++) if (k !== 0) ctx.fillRect(k * 42 - 1, -9, 2, 18);
+    ctx.fillStyle = '#0284c7'; ctx.beginPath(); ctx.roundRect(-slState.leftD * 42 - 20, -48, 40, 40, 6); ctx.fill();
+    ctx.fillStyle = '#e11d48'; ctx.beginPath(); ctx.roundRect(slState.rightD * 42 - 20, -48, 40, 40, 6); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(slState.leftW + 'kg', -slState.leftD * 42, -24); ctx.fillText(slState.rightW + 'kg', slState.rightD * 42, -24);
     ctx.restore();
-    ctx.fillStyle = Math.abs(torque) === 0 ? '#4ade80' : '#fde047'; ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText(Math.abs(torque) === 0 ? '✅ 完美平衡！（动力×动力臂 = 阻力×阻力臂）' : `左侧力矩 ${slState.leftW * slState.leftD} vs 右侧力矩 ${slState.rightW * slState.rightD}`, 380, 365); ctx.textAlign = 'left';
+    ctx.fillStyle = Math.abs(torque) === 0 ? '#15803d' : '#b45309'; ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(Math.abs(torque) === 0 ? '✅ 完美平衡！（动力×动力臂 = 阻力×阻力臂）' : `左侧力矩 ${slState.leftW * slState.leftD} vs 右侧力矩 ${slState.rightW * slState.rightD}`, 380, 74); ctx.textAlign = 'left';
   } else if (slMode === 'balloon') {
     const grad = ctx.createLinearGradient(0, 0, 0, 420); grad.addColorStop(0, '#0284c7'); grad.addColorStop(1, '#7dd3fc');
     ctx.fillStyle = grad; ctx.fillRect(0, 0, 760, 420);
