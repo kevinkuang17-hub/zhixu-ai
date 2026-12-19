@@ -215,6 +215,9 @@
       <button type="button" class="duo-nav-item active" onclick="duoSwitchTab('map',this)"><span>🏠</span><span>闯关地图 (64课)</span></button>
       <button type="button" class="duo-nav-item" onclick="duoSwitchTab('oralcamp',this)" style="color:#be185d"><span>🎙️</span><span>AI 口语特训营</span></button>
       <button type="button" class="duo-nav-item" onclick="window.ZXDuoRadio && ZXDuoRadio.openRadioStudio(0)" style="color:#7c3aed"><span>📻</span><span>莉莉电台听力</span></button>
+      <button type="button" class="duo-nav-item" onclick="duoStartMistakeRepeatLesson()" style="color:#dc2626"><span>🩹</span><span>错题特训屋 (<span id="duoMistakeNavCnt">0</span>)</span></button>
+      <button type="button" class="duo-nav-item" onclick="duoUsePowerup('boost')" style="color:#d97706"><span>⚡</span><span id="duoBoostNavTxt">2×双倍经验药水</span></button>
+      <button type="button" class="duo-nav-item" onclick="duoUsePowerup('freeze')" style="color:#0284c7"><span>❄️</span><span id="duoFreezeNavTxt">连胜冰冻护盾</span></button>
       <button type="button" class="duo-nav-item" onclick="duoSwitchTab('phonics',this)"><span>🗣️</span><span>自然拼读拆解</span></button>
       <button type="button" class="duo-nav-item" onclick="duoSwitchTab('exam',this)"><span>📝</span><span>单元/期中/期末考</span></button>
       <button type="button" class="duo-nav-item" onclick="duoSwitchTab('vocab',this)"><span>📖</span><span>年级单词表 (<span id="duoVocabCnt">192</span>)</span></button>
@@ -733,6 +736,12 @@ function duoRenderStats() {
   document.getElementById('duoHeartsNum').textContent = duoState.hearts;
   document.getElementById('duoVocabCnt').textContent = duoState.vocab.length;
   const cc = document.getElementById('duoCardCnt'); if (cc) cc.textContent = (duoState.cards || []).length;
+  const mc = document.getElementById('duoMistakeNavCnt'); if (mc) mc.textContent = (duoState.mistakes || []).length;
+  const boostLeft = Math.max(0, Math.ceil(((duoState.xpBoostUntil || 0) - Date.now()) / 60000));
+  const bt = document.getElementById('duoBoostNavTxt');
+  if (bt) bt.textContent = boostLeft > 0 ? `⚡ 2×双倍中 (${boostLeft}分)` : '2×双倍经验药水 (30💎)';
+  const ft = document.getElementById('duoFreezeNavTxt');
+  if (ft) ft.textContent = `连胜冰冻护盾 (${duoState.freezes || 0}个)`;
   const bb = document.getElementById('duoBlitzBest'); if (bb) bb.textContent = '最高：' + (duoState.bestBlitz || 0);
   if (window.ZXDuoCast && window.ZXDuoCast.refreshTopAvatar) window.ZXDuoCast.refreshTopAvatar();
   const wc = document.getElementById('duoWeekCal');
@@ -777,6 +786,31 @@ function duoToggleCalDrawer() {
 function duoSelectCalDay(k) {
   _duoCalSelDay = k;
   duoRenderCalDrawer();
+}
+function duoUsePowerup(kind) {
+  if (kind === 'boost') {
+    if ((duoState.xpBoostUntil || 0) > Date.now()) {
+      if (window.ZXCreative) ZXCreative.toast('⚡ 2× 双倍经验药水正在生效中，快去闯关翻倍赚 XP 吧！');
+      return;
+    }
+    if ((duoState.gems || 0) < 30) {
+      if (window.ZXCreative) ZXCreative.toast('💎 宝石不足 30 颗，快去闯关或每日签到赚宝石吧！');
+      return;
+    }
+    duoState.gems -= 30;
+    duoState.xpBoostUntil = Date.now() + 15 * 60 * 1000;
+    duoSave(); duoRenderStats(); duoSfx('win');
+    if (window.ZXCreative) ZXCreative.toast('⚡ 已激活【15 分钟 2× 双倍经验药水】！现在闯关经验值翻倍！');
+  } else if (kind === 'freeze') {
+    if ((duoState.gems || 0) < 30) {
+      if (window.ZXCreative) ZXCreative.toast('💎 宝石不足 30 颗，无法购买连胜冰冻护盾！');
+      return;
+    }
+    duoState.gems -= 30;
+    duoState.freezes = (duoState.freezes || 0) + 1;
+    duoSave(); duoRenderStats(); duoSfx('win');
+    if (window.ZXCreative) ZXCreative.toast(`❄️ 已装备【连胜冰冻护盾】×${duoState.freezes}！漏签 1 天自动保住连胜不断！`);
+  }
 }
 function duoRenderCalDrawer() {
   const dr = document.getElementById('duoCalExpandDrawer');

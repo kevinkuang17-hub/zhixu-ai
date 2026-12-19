@@ -178,6 +178,8 @@
         <a class="db-mode-btn {% if mode=='chat' %}active{% endif %}" href="{{ url_for('zhixu_ai_assistant', mode='chat', device_token=device_token or None) }}">💬 暖心聊天</a>
         <a class="db-mode-btn {% if mode=='teacher' %}active{% endif %}" href="{{ url_for('zhixu_ai_assistant', mode='teacher', device_token=device_token or None) }}">👩‍🏫 办公助手</a>
         {% endif %}
+        <button type="button" class="db-mode-btn" id="dbSocraticBtn" onclick="dbTogglePedagogy('socratic')" title="对标 Khanmigo：不直接给答案，分3步启发孩子自己想出来">🧠 苏格拉底导学</button>
+        <button type="button" class="db-mode-btn" id="dbFeynmanBtn" onclick="dbTogglePedagogy('feynman')" title="费曼学习法：孩子当小老师讲题，AI 追问并打讲解星级">🎓 我是小老师</button>
       </div>
       <div class="d-flex gap-2 align-items-center flex-wrap">
         <select id="dbVoiceSelect" class="form-select form-select-sm rounded-pill fw-bold" style="width:auto;font-size:12px;border-color:#cbd5e1" onchange="dbChangeVoiceOverride(this.value)" title="选择喜欢的语音音色">
@@ -803,10 +805,47 @@ function dbAppend(role, text, timeStr){
 
 function dbQuick(t){ document.getElementById('dbInput').value = t; dbSend(); }
 
+let dbPedagogyMode = '';
+function dbTogglePedagogy(kind){
+  dbPedagogyMode = (dbPedagogyMode === kind) ? '' : kind;
+  const sb = document.getElementById('dbSocraticBtn');
+  const fb = document.getElementById('dbFeynmanBtn');
+  if(sb) sb.classList.toggle('active', dbPedagogyMode === 'socratic');
+  if(fb) fb.classList.toggle('active', dbPedagogyMode === 'feynman');
+  if(dbPedagogyMode === 'socratic'){
+    dbAppend('assistant', '🧠 已开启【苏格拉底启发导学模式】（对标 Khanmigo）！发来任意题目，我不会直接报答案，而是分三步引导你自己想通、真正学会！');
+  }else if(dbPedagogyMode === 'feynman'){
+    dbAppend('assistant', '🎓 已开启【费曼我是小老师模式】！现在你当老师，我当你的同桌小伙伴，请你把刚学懂的题讲给我听，我会认真追问并给你打讲解星级（1~5⭐）哦！');
+  }
+}
+async function dbSaveToMistakeBook(btn, qText){
+  if(!qText) return;
+  btn.disabled = true; btn.textContent = '⏳ 收录中…';
+  try{
+    const r = await fetch('/api/mobile/photo-mistake', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json', 'X-CSRFToken': dbCsrf()},
+      body: JSON.stringify({ subject: '综合', grade: '小学', note: String(qText).slice(0, 180), has_image: false })
+    });
+    const d = await r.json();
+    if(d && d.ok){
+      btn.textContent = '✅ 已收入错题本(含2道变式题)';
+      btn.style.color = '#15803d';
+      return;
+    }
+  }catch(_){}
+  btn.disabled = false; btn.textContent = '📌 收入错题本';
+}
+
 async function dbSend(overrideText){
   const inp = document.getElementById('dbInput');
   const text = (overrideText != null ? overrideText : inp.value).trim();
   if(!text) return;
+  const sendMessage = dbPedagogyMode === 'socratic'
+    ? ('【系统教学模式：苏格拉底启发式导学】请绝对不要直接给出最终答案！请分步骤引导孩子自己思考：先问孩子已知条件是什么，再给一个小提示，最后鼓励孩子说出下一步。\n孩子的问题：' + text)
+    : (dbPedagogyMode === 'feynman'
+      ? ('【系统教学模式：费曼学习法-我是小老师】现在孩子是小老师，你是好奇的小学生。请先夸奖孩子讲得清楚的地方，再针对一个关键步骤提出1个简单追问，最后给出「讲解清晰度评分：X/5星」。\n小老师的讲解：' + text)
+      : text);
   dbAbortStream();
   inp.value = '';
   dbAppend('user', text);
@@ -867,7 +906,7 @@ async function dbSend(overrideText){
       method: 'POST',
       signal: ctrl.signal,
       headers: {'Content-Type':'application/json', 'X-CSRFToken': dbCsrf(), ...(DB_DEVICE_TOKEN ? {'X-Device-Key': DB_DEVICE_TOKEN} : {})},
-      body: JSON.stringify({mode: DB_MODE, message: text, device_token: DB_DEVICE_TOKEN})
+      body: JSON.stringify({mode: DB_MODE, message: sendMessage, device_token: DB_DEVICE_TOKEN})
     });
     if(!resp.ok || !resp.body){
       const errJson = await resp.json().catch(() => ({}));
@@ -918,6 +957,17 @@ async function dbSend(overrideText){
     if(readBtn) readBtn.onclick = () => dbSpeak(fullText);
     if(/答对|完全正确|太棒|真厉害|满分|恭喜|好极了/.test(fullText)) dbSpawnConfetti();
     dbScroll();
+    if(msgWrap && fullText){
+      const tools = msgWrap.querySelector('.db-msg-tools');
+      if(tools && !tools.querySelector('.db-mistake-btn')){
+        const mb = document.createElement('button');
+        mb.type = 'button';
+        mb.className = 'db-mistake-btn';
+        mb.textContent = '📌 收入错题本';
+        mb.onclick = () => dbSaveToMistakeBook(mb, text + '｜' + fullText.slice(0, 80));
+        tools.appendChild(mb);
+      }
+    }
     if(shouldSpeak){
       flushSpeakableSentences(true);
       if(!dbVoicePlaying && !dbVoiceQueue.length && dbCallMode) dbStartListen();
