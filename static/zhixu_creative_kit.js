@@ -533,27 +533,72 @@ window.ZXCreative = (function () {
     m.style.display = 'flex';
   }
 
-  function speak(text, lang) {
-    if (muted) return;
+  var _zxNeuralAudio = null;
+  var _zxTtsCache = {};
+  function speakFallbackLocal(text, targetLang, opts) {
     try {
-      if (!window.speechSynthesis) return;
+      if (!window.speechSynthesis) { if (opts && opts.onEnd) opts.onEnd(); return; }
       window.speechSynthesis.cancel();
       var u = new SpeechSynthesisUtterance(text);
-      var targetLang = lang || 'zh-CN';
-      u.lang = targetLang;
-      u.rate = 0.96;
-      u.pitch = 1.02;
-      u.volume = 0.85;
+      u.lang = targetLang || 'zh-CN';
+      u.rate = (opts && opts.slow) ? 0.80 : 0.96;
+      u.pitch = 1.0;
+      u.volume = 0.90;
       var vs = window.speechSynthesis.getVoices() || [];
-      var pref = targetLang.indexOf('en') === 0
-        ? ['Aria', 'Jenny', 'Samantha', 'Google US English']
-        : ['Xiaoxiao', 'Xiaoyi', 'Tingting', 'Google 普通话', 'Huihui'];
+      var pref = u.lang.indexOf('en') === 0
+        ? ['Natural', 'Ava', 'Andrew', 'Aria', 'Sonia', 'Samantha', 'Jenny', 'Google US English']
+        : ['Natural', 'Xiaoxiao', 'Xiaoyi', 'Tingting', 'Meijia', 'Google 普通话'];
       for (var i = 0; i < pref.length; i++) {
         var hit = vs.find(function (v) { return (v.name || '').toLowerCase().indexOf(pref[i].toLowerCase()) !== -1; });
         if (hit) { u.voice = hit; break; }
       }
+      if (opts && opts.onEnd) { u.onend = opts.onEnd; u.onerror = opts.onEnd; }
       window.speechSynthesis.speak(u);
+    } catch (_) {
+      if (opts && opts.onEnd) opts.onEnd();
+    }
+  }
+  function speak(text, langOrOpts) {
+    if (muted) return;
+    var clean = String(text || '').trim();
+    if (!clean) return;
+    var opts = (typeof langOrOpts === 'object' && langOrOpts) ? langOrOpts : { lang: langOrOpts };
+    var targetLang = opts.lang || '';
+    try {
+      if (_zxNeuralAudio) { _zxNeuralAudio.pause(); _zxNeuralAudio = null; }
+      if (window.speechSynthesis) window.speechSynthesis.cancel();
     } catch (_) {}
+
+    var cacheKey = (opts.voice || '') + '|' + targetLang + '|' + (opts.slow ? '1' : '0') + '|' + clean;
+    function playUrl(url) {
+      var a = new Audio(url);
+      a.volume = 0.94;
+      _zxNeuralAudio = a;
+      var done = false;
+      var finish = function () { if (!done) { done = true; if (opts.onEnd) opts.onEnd(); } };
+      a.onended = finish;
+      a.onerror = function () { if (!done) { done = true; speakFallbackLocal(clean, targetLang || 'zh-CN', opts); } };
+      var p = a.play();
+      if (p && p.catch) p.catch(function () { if (!done) { done = true; speakFallbackLocal(clean, targetLang || 'zh-CN', opts); } });
+    }
+    if (_zxTtsCache[cacheKey]) { playUrl(_zxTtsCache[cacheKey]); return; }
+
+    var csrfMeta = document.querySelector('meta[name="csrf-token"]');
+    var csrf = csrfMeta ? (csrfMeta.getAttribute('content') || '') : '';
+    fetch('/api/zhixu/tts', {
+      method: 'POST',
+      headers: Object.assign({ 'Content-Type': 'application/json' }, csrf ? { 'X-CSRF-Token': csrf } : {}),
+      body: JSON.stringify({ text: clean, lang: targetLang, voice: opts.voice || '', slow: !!opts.slow })
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d && d.ok && d.audio_url) {
+        _zxTtsCache[cacheKey] = d.audio_url;
+        playUrl(d.audio_url);
+      } else {
+        speakFallbackLocal(clean, targetLang || 'zh-CN', opts);
+      }
+    }).catch(function () {
+      speakFallbackLocal(clean, targetLang || 'zh-CN', opts);
+    });
   }
 
   // 自动挂载「✨ 7大创意乐园极速直通车 + 全局音效开关」

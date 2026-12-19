@@ -385,10 +385,15 @@ function sbToggleSpeed() {
   if (window.ZXCreative) ZXCreative.toast(sbRate < 0.9 ? '🐢 已切换睡前轻柔慢读模式' : '🐇 已切换活力正常语速');
 }
 function sbSpeakPage() {
-  if (!sbCurNode || !window.speechSynthesis) return;
-  window.speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(sbCurNode.chap + '。' + sbCurNode.text);
-  u.lang = 'zh-CN'; u.rate = sbRate; u.pitch = 1.08; window.speechSynthesis.speak(u);
+  if (!sbCurNode) return;
+  const full = sbCurNode.chap + '。' + sbCurNode.text;
+  if (window.ZXCreative && typeof window.ZXCreative.speak === 'function') {
+    window.ZXCreative.speak(full, { lang: 'zh-CN', voice: 'zh-CN-XiaoxiaoNeural', slow: sbRate < 0.9 });
+  } else if (window.speechSynthesis) {
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(full);
+    u.lang = 'zh-CN'; u.rate = sbRate; u.pitch = 1.0; window.speechSynthesis.speak(u);
+  }
   if (window.ZXCreative) ZXCreative.recordCheckinLog('AI 魔法绘本', `朗读《${sbTree ? sbTree.title : '绘本'}》`, 8);
 }
 function sbPrintBook() {

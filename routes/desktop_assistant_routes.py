@@ -365,13 +365,18 @@ def zhixu_ai_assistant_tts():
     )
     voice_override = str(data.get('voice_override') or '').strip()
     _ALLOWED_TTS_VOICES = {
-        'zh-CN-XiaoyiNeural': ('+4%', '+1Hz', 'female'),
+        'zh-CN-XiaoyiNeural': ('+0%', '+0Hz', 'female'),
         'zh-CN-XiaoxiaoNeural': ('+0%', '+0Hz', 'female'),
         'zh-CN-XiaohanNeural': ('-2%', '+0Hz', 'female'),
-        'zh-CN-XiaoshuangNeural': ('+4%', '+2Hz', 'female'),
-        'zh-CN-YunxiNeural': ('+2%', '+0Hz', 'male'),
-        'zh-CN-YunjianNeural': ('+3%', '+0Hz', 'male'),
-        'zh-CN-YunyangNeural': ('-2%', '-1Hz', 'male'),
+        'zh-CN-XiaoshuangNeural': ('+0%', '+0Hz', 'female'),
+        'zh-CN-YunxiNeural': ('+0%', '+0Hz', 'male'),
+        'zh-CN-YunjianNeural': ('+0%', '+0Hz', 'male'),
+        'zh-CN-YunyangNeural': ('-2%', '+0Hz', 'male'),
+        'en-US-AvaMultilingualNeural': ('+0%', '+0Hz', 'female'),
+        'en-US-AndrewMultilingualNeural': ('+0%', '+0Hz', 'male'),
+        'en-US-AriaNeural': ('+0%', '+0Hz', 'female'),
+        'en-US-AnaNeural': ('+0%', '+0Hz', 'female'),
+        'en-GB-SoniaNeural': ('+0%', '+0Hz', 'female'),
         'en-US-JennyNeural': ('+0%', '+0Hz', 'female'),
         'en-US-GuyNeural': ('+0%', '+0Hz', 'male'),
     }
@@ -379,8 +384,8 @@ def zhixu_ai_assistant_tts():
         voice_name = voice_override
         rate_str, pitch_str, gender = _ALLOWED_TTS_VOICES[voice_override]
     en_chars = len(re.findall(r'[A-Za-z]', clean_text))
-    if en_chars / max(1, len(clean_text)) > 0.45:
-        voice_name = 'en-US-GuyNeural' if gender == 'male' else 'en-US-JennyNeural'
+    if en_chars / max(1, len(clean_text)) > 0.45 and not voice_name.startswith('en-'):
+        voice_name = 'en-US-AndrewMultilingualNeural' if gender == 'male' else 'en-US-AvaMultilingualNeural'
         rate_str, pitch_str = '+0%', '+0Hz'
 
     os.makedirs(_TTS_CACHE_DIR, exist_ok=True)
@@ -427,6 +432,66 @@ def zhixu_ai_assistant_tts():
             pass
         app.logger.warning('edge_tts synth failed (%s): %s', voice_name, ex)
     return jsonify({'ok': False, 'fallback': True, 'voice': voice_name, 'gender': gender})
+
+
+@app.route('/api/zhixu/tts', methods=['POST'])
+def zhixu_universal_neural_tts():
+    """🎙️ 全站统一真人级神经语音接口（多邻国/电台/绘本/科学实验/安静书共用，MP3 磁盘缓存秒播，告别机械机器人音）。"""
+    data = request.get_json(silent=True) or {}
+    raw_text = str(data.get('text') or '').strip()
+    clean_text = re.sub(r'[*#`>_~\[\]✨🎉🔥💎🏆📚🎙️📻💚💜🌟🚀🧪📖🏪🍡🐾🐻🧒]+', '', raw_text).strip()[:420]
+    if not clean_text:
+        return jsonify({'ok': False, 'error': '空文本'}), 400
+
+    lang = str(data.get('lang') or '').strip()
+    req_voice = str(data.get('voice') or '').strip()
+    slow = bool(data.get('slow')) or str(data.get('rate') or '') == 'slow'
+    en_chars = len(re.findall(r'[A-Za-z]', clean_text))
+    is_en = lang.lower().startswith('en') or (not lang and (en_chars / max(1, len(clean_text)) > 0.42))
+
+    _SAFE_VOICES = {
+        'zh-CN-XiaoxiaoNeural', 'zh-CN-XiaoyiNeural', 'zh-CN-YunxiNeural', 'zh-CN-XiaohanNeural',
+        'en-US-AvaMultilingualNeural', 'en-US-AndrewMultilingualNeural', 'en-US-AriaNeural',
+        'en-US-AnaNeural', 'en-GB-SoniaNeural', 'en-GB-RyanNeural',
+    }
+    if req_voice in _SAFE_VOICES:
+        voice_name = req_voice
+    elif is_en:
+        voice_name = 'en-GB-SoniaNeural' if 'gb' in lang.lower() else 'en-US-AvaMultilingualNeural'
+    else:
+        voice_name = 'zh-CN-XiaoxiaoNeural'
+
+    rate_str = '-18%' if slow else '+0%'
+    os.makedirs(_TTS_CACHE_DIR, exist_ok=True)
+    cache_key = hashlib.sha1(f'u|{voice_name}|{rate_str}|{clean_text}'.encode('utf-8')).hexdigest()[:20]
+    fname = f'u_{cache_key}.mp3'
+    fpath = os.path.join(_TTS_CACHE_DIR, fname)
+    if os.path.isfile(fpath) and os.path.getsize(fpath) > 256:
+        return jsonify({'ok': True, 'audio_url': f'/static/avatars/tts_cache/{fname}', 'voice': voice_name, 'cached': True})
+
+    try:
+        import asyncio
+        import edge_tts
+
+        async def _synth():
+            comm = edge_tts.Communicate(clean_text, voice=voice_name, rate=rate_str)
+            await asyncio.wait_for(comm.save(fpath), timeout=6.0)
+
+        loop = asyncio.new_event_loop()
+        try:
+            loop.run_until_complete(_synth())
+        finally:
+            loop.close()
+        if os.path.isfile(fpath) and os.path.getsize(fpath) > 256:
+            return jsonify({'ok': True, 'audio_url': f'/static/avatars/tts_cache/{fname}', 'voice': voice_name, 'cached': False})
+    except Exception as ex:
+        try:
+            if os.path.exists(fpath):
+                os.remove(fpath)
+        except OSError:
+            pass
+        app.logger.warning('universal neural tts failed (%s): %s', voice_name, ex)
+    return jsonify({'ok': False, 'fallback': True, 'voice': voice_name})
 
 
 # ═══════ 真人数字人视频驱动（阿里百炼 EMO 真实口型说话 + Wan2.1 真实跳舞/手势，永久本地缓存秒播）═══════

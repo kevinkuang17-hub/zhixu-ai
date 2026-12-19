@@ -709,18 +709,11 @@ function duoSpeak(text, slow) {
   try {
     if (_duoAudioEl) { _duoAudioEl.pause(); _duoAudioEl = null; }
     if (window.speechSynthesis) window.speechSynthesis.cancel();
-    // 优先使用清晰温柔的真人级在线美音/英音（彻底告别机械恐怖系统机器人音！），断网或超长句自动平滑回退温柔神经语音
-    if (clean.length <= 160 && navigator.onLine !== false) {
-      const url = 'https://dict.youdao.com/dictvoice?audio=' + encodeURIComponent(clean) + '&type=' + (_duoVoiceType === '1' ? '1' : '2');
-      const a = new Audio(url);
-      a.volume = 0.88;
-      a.playbackRate = slow ? 0.78 : 0.96;
-      _duoAudioEl = a;
-      let fellBack = false;
-      const fb = () => { if (!fellBack) { fellBack = true; duoSpeakFallback(clean, slow); } };
-      a.onerror = fb;
-      const pr = a.play();
-      if (pr && pr.catch) pr.catch(fb);
+    // 优先使用服务端真人级神经语音（AvaMultilingual / SoniaNeural，媲美真人外教，彻底告别机械AI音！）
+    if (window.ZXCreative && typeof window.ZXCreative.speak === 'function') {
+      const voice = _duoVoiceType === '1' ? 'en-GB-SoniaNeural' : 'en-US-AvaMultilingualNeural';
+      const lang = _duoVoiceType === '1' ? 'en-GB' : 'en-US';
+      window.ZXCreative.speak(clean, { lang, voice, slow: !!slow });
       return;
     }
   } catch (_) {}

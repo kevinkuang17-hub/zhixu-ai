@@ -74,13 +74,22 @@
     try { localStorage.setItem(PUZZLE_KEY, JSON.stringify(arr)); } catch (_) {}
   }
 
-  function speakLine(text, pitch, rate, onEnd) {
+  function speakLine(text, pitch, rate, onEnd, speakerName) {
+    // 优先使用真人级神经语音，按电台角色分配真实男女/童声音色！
+    if (window.ZXCreative && typeof window.ZXCreative.speak === 'function') {
+      var sp = String(speakerName || '').toLowerCase();
+      var v = (sp.indexOf('bear') >= 0 || sp.indexOf('stranger') >= 0)
+        ? 'en-US-AndrewMultilingualNeural'
+        : ((sp.indexOf('leo') >= 0 || sp.indexOf('caller') >= 0) ? 'en-US-AnaNeural' : 'en-US-AvaMultilingualNeural');
+      window.ZXCreative.speak(text, { lang: 'en-US', voice: v, slow: (rate && rate < 0.85), onEnd: onEnd });
+      return;
+    }
     try {
       if (!window.speechSynthesis) { if (onEnd) setTimeout(onEnd, 900); return; }
       window.speechSynthesis.cancel();
       var u = new SpeechSynthesisUtterance(text);
       u.lang = 'en-US';
-      u.pitch = pitch || 1.0;
+      u.pitch = 1.0;
       u.rate = rate || 0.92;
       u.onend = function () { if (onEnd) onEnd(); };
       u.onerror = function () { if (onEnd) onEnd(); };
@@ -255,7 +264,7 @@
       speaking = true;
       render();
       var cur = ep.lines[lineIdx];
-      speakLine(cur.en, cur.pitch, cur.rate, function () { speaking = false; if (step === 'play') render(); });
+      speakLine(cur.en, cur.pitch, cur.rate, function () { speaking = false; if (step === 'play') render(); }, cur.spk);
     }
 
     document.body.appendChild(m);
