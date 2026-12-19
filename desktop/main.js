@@ -1972,6 +1972,13 @@ function createLockScreenWindow(triggerReason = '', opts = {}) {
     const handleLockAction = (hostname, searchParams) => {
       const u = { hostname, searchParams };
       if (u.hostname === 'keyboard') { openTouchKeyboard(); return; }
+      if (u.hostname === 'sync-now') {
+        startRemoteControlPoller();
+        if (lockWin && !lockWin.isDestroyed()) {
+          lockWin.webContents.executeJavaScript("window.__syncKidsFromServer && window.__syncKidsFromServer(); window.__lockToast && window.__lockToast('✅ 已向家长后台发起实时同步');").catch(() => {});
+        }
+        return;
+      }
       if (u.hostname === 'check-update') { triggerManualUpdateCheck(); return; }
       if (u.hostname === 'install-update') { executePendingUpdateInstall(); return; }
       if (u.hostname === 'dismiss-update') { cancelAutoInstallCountdown(); inPageUpdState = null; pushInPageUpdateOverlay(); return; }

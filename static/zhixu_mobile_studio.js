@@ -20,8 +20,10 @@
     st.id = 'zxMobileStudioCss';
     st.textContent = [
       '@media (max-width: 900px) {',
-      '  /* 通用紧凑大厂风格：隐藏桌面冗余返回门户/全屏按钮与超长副标题 */',
+      '  /* 通用紧凑大厂风格：全尺寸手机流式字号与防溢出自适应 */',
+      '  html, body { max-width: 100vw !important; overflow-x: clip !important; }',
       '  .zx-ms-hide-mobile { display: none !important; }',
+      '  @media (max-width: 375px) { body { font-size: 13.5px !important; } h4, .h4 { font-size: 16px !important; } }',
       '  .zx-ms-seg-bar {',
       '    display: flex; align-items: center; gap: 6px; padding: 4px; margin: 6px 0 10px;',
       '    background: rgba(226,232,240,.65); border-radius: 14px; width: 100%;',

@@ -21,6 +21,19 @@ button:active{transform:scale(.98)}
 .pin-row{display:flex;gap:8px;margin-top:8px;padding-top:8px;border-top:1px dashed #e2e8f0}
 .pin-row input{flex:1;padding:9px 12px;border:1.5px solid #cbd5e1;border-radius:12px;font-size:14px;outline:none}
 .redeem-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.zx-feat-4{display:grid;grid-template-columns:repeat(auto-fit,minmax(178px,1fr));gap:12px;margin:0 auto 16px;text-align:left}
+@media(max-width:1280px){
+  .bar{padding:9px 16px;gap:8px}
+  .tbtn{padding:6px 10px;font-size:12px}
+  .clock{font-size:18px}
+  .main,.main.quiz-active{grid-template-columns:224px 1fr;gap:12px;padding:10px 14px 14px}
+}
+@media(max-height:780px){
+  .bar{padding:8px 16px}
+  .main{padding:8px 14px 12px}
+  .cam{height:98px}
+  #quizLockedMask h2{font-size:21px!important}
+}
 </style></head><body>
 <div class="bar">
   <div id="zxStealthBrand" style="cursor:default"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><strong>🐾 知序 AI 电脑学习助手 · 专注打卡锁屏</strong><span style="padding:2px 9px;border-radius:999px;background:rgba(56,189,248,.22);border:1px solid rgba(56,189,248,.45);color:#7dd3fc;font-size:11.5px;font-weight:800">V${PRODUCT_VERSION}</span><span id="zxConnStatusPill" style="padding:2px 10px;border-radius:999px;font-size:11.5px;font-weight:800;${lockCfg.deviceKey ? 'background:rgba(16,185,129,.24);border:1px solid rgba(52,211,153,.5);color:#6ee7b7' : 'background:rgba(245,158,11,.24);border:1px solid rgba(251,191,36,.5);color:#fde68a'}">${lockCfg.deviceKey ? ('🟢 已联网配对 · ' + String(lockCfg.deviceName || ('设备#' + (lockCfg.deviceId || ''))).replace(/</g, '&lt;')) : '⚪ 未配对（请用 8 位配对码绑定）'}</span></div><div style="font-size:12px;color:#94a3b8">防误关 & 任务栏锁定守护已开启 · 选名字 → 刷脸核验 → 智学中心五科闯关解锁（支持键盘 1-4 / A-D 极速作答）</div></div>
@@ -28,6 +41,7 @@ button:active{transform:scale(.98)}
     <button class="tbtn" onclick="window.__openParentHub()" style="background:rgba(245,158,11,.34);border-color:#fbbf24;color:#fef3c7">⚙ 家长管理·人脸录入</button>
     <button class="tbtn" id="btnEyeToggle" onclick="window.__toggleEyeShield();window.__lockToast('🌿 已切换护眼滤镜模式')" style="background:rgba(16,185,129,.28);border-color:#34d399">${eyeShieldOn ? '👁 护眼已开' : '👁 护眼已关'}</button>
     <button class="tbtn" onclick="window.__openManualModal()" style="background:rgba(59,130,246,.28);border-color:#60a5fa">📖 手册·英语跟读</button>
+    <button class="tbtn" onclick="window.__lockToast('⚡ 正在同步家长后台最新配置与孩子积分…');location.hash='#__zx_lock=sync-now&_t='+Date.now()" style="background:rgba(16,185,129,.24);border-color:#34d399">⚡ 同步配置</button>
     <button class="tbtn" onclick="window.__lockToast('🔄 正在检查最新版本…');location.hash='#__zx_lock=check-update&_t='+Date.now()" style="background:rgba(139,92,246,.28);border-color:#a78bfa">🔄 检查更新</button>
     <button class="tbtn" onclick="window.__toggleVkb();window.__lockToast('⌨ 已切换屏幕软键盘')">⌨ 软键盘</button>
     <div style="position:relative;display:inline-flex;align-items:center">
@@ -90,8 +104,8 @@ ${reasonSafe ? `<div style="background:#fef2f2;border-bottom:1.5px solid #fca5a5
       <div style="margin:0 auto 14px">
         <button type="button" onclick="window.__quickStartCheckin()" style="width:auto;margin:0;padding:13px 34px;border-radius:999px;background:linear-gradient(135deg,#2563eb,#4f46e5);color:#fff;font-size:16px;font-weight:900;box-shadow:0 12px 28px rgba(37,99,235,.32)">🚀 一键开始今日五科打卡（通关开放电脑）</button>
       </div>
-      <div id="zxStreakBar" style="display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin:0 auto 16px"></div>
-      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:0 auto 18px;text-align:left">
+      <div id="zxStreakBar" style="display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin:0 auto 14px"></div>
+      <div class="zx-feat-4">
         ${remotePolicy.allow_wechat_checkin ? `<button type="button" onclick="window.__openAuthorizedApp('wechat_checkin')" style="margin:0;padding:16px 14px;border-radius:18px;background:#fff;color:#0f172a;border:1.5px solid #bbf7d0;box-shadow:0 8px 22px rgba(15,23,42,.06);display:flex;flex-direction:column;gap:6px;text-align:left">
           <div style="width:44px;height:44px;border-radius:13px;background:#dcfce7;display:flex;align-items:center;justify-content:center;font-size:22px">💬</div>
           <div style="font-size:15px;font-weight:900;color:#065f46">微信 / 小程序打卡</div>
@@ -121,7 +135,7 @@ ${reasonSafe ? `<div style="background:#fef2f2;border-bottom:1.5px solid #fca5a5
         <div style="font-size:13px;font-weight:900;color:#1e293b;margin-bottom:12px;text-align:left">✨ 家长授权限时专区（自动实时同步家长后台授权 · 刷脸核验后进入 · 超时自动锁回）</div>
         <div id="zxAuthAppsGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(152px,1fr));gap:11px">
           ${remotePolicy.allow_learning !== false ? `<button type="button" onclick="window.__openAuthorizedApp('lockquiz')" style="margin:0;padding:13px 10px;border-radius:16px;background:linear-gradient(180deg,#eef2ff,#e0e7ff);color:#3730a3;border:1.5px solid #a5b4fc;display:flex;flex-direction:column;align-items:center;gap:5px"><div style="font-size:28px">📖</div><div style="font-size:13.5px;font-weight:900">智能学习中心 & 电子书</div><div style="font-size:10.5px;font-weight:800;padding:2px 9px;border-radius:999px;background:rgba(79,70,229,.15)">打卡·错题·电子书 →</div></button>` : ''}
-          ${remotePolicy.allow_duolingo ? `<button type="button" onclick="window.__openAuthorizedApp('duolingo')" style="margin:0;padding:13px 10px;border-radius:16px;background:linear-gradient(180deg,#f0fdf4,#d7ffb8);color:#378300;border:2px solid #58cc02;display:flex;flex-direction:column;align-items:center;gap:5px;box-shadow:0 4px 0 #46a302"><div style="font-size:28px">🦉</div><div style="font-size:13.5px;font-weight:900">知序多邻国英语</div><div style="font-size:10.5px;font-weight:800;padding:2px 9px;border-radius:999px;background:rgba(88,204,2,.20)">闯关·口语·考试 →</div></button>` : ''}
+          ${remotePolicy.allow_duolingo ? `<button type="button" onclick="window.__openAuthorizedApp('duolingo')" style="margin:0;padding:13px 10px;border-radius:16px;background:linear-gradient(180deg,#f0fdf4,#d7ffb8);color:#378300;border:2px solid #58cc02;display:flex;flex-direction:column;align-items:center;gap:5px;box-shadow:0 4px 0 #46a302"><div style="width:34px;height:34px;border-radius:10px;background:#ddf4ff;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 120 120" width="28" height="28"><path d="M26 54 C24 28 40 17 55 24 Q60 27 65 24 C80 17 96 28 94 54 C95 85 80 102 60 102 C40 102 25 85 26 54 Z" fill="#58cc02"/><ellipse cx="44" cy="49" rx="14" ry="15" fill="#fff"/><ellipse cx="76" cy="49" rx="14" ry="15" fill="#fff"/><ellipse cx="46" cy="46" rx="8.5" ry="10" fill="#1e3a42"/><ellipse cx="74" cy="46" rx="8.5" ry="10" fill="#1e3a42"/><circle cx="49" cy="42" r="3" fill="#fff"/><circle cx="77" cy="42" r="3" fill="#fff"/><path d="M51 62 Q60 54 69 62 Q65 74 60 75 Q55 74 51 62 Z" fill="#ffb020"/></svg></div><div style="font-size:13.5px;font-weight:900">知序多邻国英语</div><div style="font-size:10.5px;font-weight:800;padding:2px 9px;border-radius:999px;background:rgba(88,204,2,.20)">闯关·口语·考试 →</div></button>` : ''}
           ${remotePolicy.allow_science_lab ? `<button type="button" onclick="window.__openAuthorizedApp('science_lab')" style="margin:0;padding:13px 10px;border-radius:16px;background:linear-gradient(180deg,#f0f9ff,#dbeafe);color:#0369a1;border:1.5px solid #7dd3fc;display:flex;flex-direction:column;align-items:center;gap:5px"><div style="font-size:28px">🧪</div><div style="font-size:13.5px;font-weight:900">3D 科学实验台</div><div style="font-size:10.5px;font-weight:800;padding:2px 9px;border-radius:999px;background:rgba(14,165,233,.18)">百拼·冰壶·STEM →</div></button>` : ''}
           ${remotePolicy.allow_pets ? `<button type="button" onclick="window.__openAuthorizedApp('pets')" style="margin:0;padding:13px 10px;border-radius:16px;background:linear-gradient(180deg,#fffbeb,#fef3c7);color:#92400e;border:1.5px solid #fcd34d;display:flex;flex-direction:column;align-items:center;gap:5px"><div style="font-size:28px">🐾</div><div style="font-size:13.5px;font-weight:900">AI 萌宠乐园</div><div style="font-size:10.5px;font-weight:700;padding:2px 9px;border-radius:999px;background:rgba(245,158,11,.18)">限时 ${remotePolicy.pet_time_limit_min} 分钟 →</div></button>` : ''}
           ${remotePolicy.allow_quiet_book ? `<button type="button" onclick="window.__openAuthorizedApp('quiet_book')" style="margin:0;padding:13px 10px;border-radius:16px;background:linear-gradient(180deg,#fdf2f8,#fce7f3);color:#9d174d;border:1.5px solid #f9a8d4;display:flex;flex-direction:column;align-items:center;gap:5px"><div style="font-size:28px">📚</div><div style="font-size:13.5px;font-weight:900">3D 立体安静书</div><div style="font-size:10.5px;font-weight:700;padding:2px 9px;border-radius:999px;background:rgba(236,72,153,.15)">限时 ${remotePolicy.pet_time_limit_min} 分钟 →</div></button>` : ''}

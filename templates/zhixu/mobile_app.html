@@ -46,18 +46,27 @@ input,textarea{user-select:text;-webkit-user-select:text;-webkit-touch-callout:d
 .m-ico-btn{width:34px;height:34px;border-radius:11px;border:1px solid rgba(148,163,184,.2);background:#f8fafc;color:#1e293b;display:inline-flex;align-items:center;justify-content:center;font-size:16px;font-weight:800;cursor:pointer;padding:0}
 .m-ico-btn:active{transform:scale(.92);background:#e2e8f0}
 
-/* 全面自适应不同尺寸手机（小屏 iPhone SE / 标准安卓与苹果 / 折叠屏与平板） */
+/* 全面自适应不同尺寸手机与横竖屏（320px小屏 / 375-430px主流手机 / 折叠屏与平板 / 横屏） */
 .m-body{flex:1;position:relative;overflow:hidden}
-.m-scroll{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px clamp(10px,3.4vw,18px) 28px}
-@media(max-width:360px){
+.m-scroll{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:clamp(10px,2.8vw,16px) clamp(10px,3.4vw,18px) calc(24px + env(safe-area-inset-bottom,0px))}
+.m-hero-h{font-size:clamp(16px,4.5vw,20px);font-weight:900}
+.m-sec-title{font-size:clamp(14px,3.8vw,16px)}
+@media(max-width:375px){
   .m-grid-8{gap:6px!important;padding:12px 6px!important}
-  .m-app-ico{width:42px!important;height:42px!important;font-size:20px!important;border-radius:13px!important}
+  .m-app-ico{width:44px!important;height:44px!important;font-size:21px!important;border-radius:14px!important}
   .m-app-btn{font-size:10.5px!important}
-  .m-hero-h{font-size:16px!important}
   .m-ctrl-btn{padding:11px 6px!important;font-size:12.5px!important}
+  .m-topbar{height:calc(48px + env(safe-area-inset-top,0px))!important}
+}
+@media(max-height:500px) and (orientation:landscape){
+  .m-topbar{height:calc(42px + env(safe-area-inset-top,0px))!important}
+  .m-tabbar{height:calc(48px + env(safe-area-inset-bottom,0px))!important}
+  .m-grid-8{grid-template-columns:repeat(4,1fr)!important;gap:8px!important;padding:10px!important}
 }
 @media(min-width:680px){
-  .m-scroll{padding:18px max(24px, calc(50% - 310px)) 32px}
+  .m-scroll{padding:18px max(24px, calc(50% - 340px)) 32px}
+  .m-grid-8{gap:14px;padding:20px 16px}
+  .m-ctrl-grid{grid-template-columns:repeat(4,1fr)}
 }
 html[data-m-theme="eye"] body,html[data-m-theme="eye"] .m-app{background:#eef5ec!important}
 html[data-m-theme="dark"] body,html[data-m-theme="dark"] .m-app{background:#0f172a!important;color:#f1f5f9!important}
@@ -489,7 +498,7 @@ var _selectedDevId = 0;
 var APP_AUTH_META = [
   ['xiaodou_enabled', '🎙️ 知序小豆 AI 语音助手'],
   ['allow_learning', '📚 智能学习中心 & 电子书'],
-  ['allow_duolingo', '🦉 知序多邻国英语闯关'],
+  ['allow_duolingo', '💚 知序多邻国英语闯关'],
   ['allow_science_lab', '🔬 3D 科学实验（电子百拼 & 冰壶）'],
   ['allow_quiet_book', '📖 3D 互动立体安静书'],
   ['allow_perler_beads', '🧩 3D 立体拼豆工坊'],
