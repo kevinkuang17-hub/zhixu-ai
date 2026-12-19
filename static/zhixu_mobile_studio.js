@@ -224,12 +224,22 @@
         var activeGradeBtn = document.querySelector('#duoGradeBar .duo-g-pill.active');
         var initGradeTxt = activeGradeBtn ? activeGradeBtn.textContent.trim().replace(/^🔒\s*/, '') : '当前年级';
 
+        var btnDress = document.createElement('button');
+        btnDress.type = 'button';
+        btnDress.id = 'zxDuoMqDress';
+        btnDress.className = 'zx-duo-mq-btn';
+        btnDress.style.cssText = 'border-color:#d8b4fe;background:linear-gradient(135deg,#faf5ff,#f3e8ff);color:#6d28d9;padding:3px 10px 3px 5px';
+        btnDress.innerHTML = '<span class="zx-duo-mini-ava" style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:7px;overflow:hidden">💜</span><span>拽姐换装</span>';
+        btnDress.onclick = function () {
+          if (window.ZXDuoCast && ZXDuoCast.openDressUpModal) ZXDuoCast.openDressUpModal();
+        };
+
         var btnAva = document.createElement('button');
         btnAva.type = 'button';
         btnAva.id = 'zxDuoMqVivid';
         btnAva.className = 'zx-duo-mq-btn';
         btnAva.style.cssText = 'border-color:#bbf7d0;background:#f0fdf4;color:#15803d';
-        btnAva.innerHTML = '<span class="zx-duo-mini-ava" style="display:inline-flex;align-items:center;width:18px;height:18px">💚</span><span>打卡·换装 ▾</span>';
+        btnAva.innerHTML = '<span>🔥 打卡·任务 ▾</span>';
 
         var btnGrade = document.createElement('button');
         btnGrade.type = 'button';
@@ -288,6 +298,7 @@
           if (willShow) dRight.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         };
 
+        strip.appendChild(btnDress);
         strip.appendChild(btnAva);
         strip.appendChild(btnGrade);
         strip.appendChild(btnRight);

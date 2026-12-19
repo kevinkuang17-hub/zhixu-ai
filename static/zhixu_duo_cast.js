@@ -153,7 +153,11 @@
 
   function loadAvatar() {
     try {
-      var s = JSON.parse(localStorage.getItem(AVATAR_KEY) || '{}') || {};
+      var raw = localStorage.getItem(AVATAR_KEY)
+        || localStorage.getItem('zx_duo_zoe_avatar_v2')
+        || localStorage.getItem('zx_duo_zoe_avatar_v1')
+        || '{}';
+      var s = JSON.parse(raw) || {};
       var d = defaultAvatar();
       return {
         mode: s.mode || d.mode,
@@ -690,7 +694,7 @@
     var barIco = document.getElementById('zxBarDuoIcon');
     if (barIco) barIco.innerHTML = renderActiveAvatarSvg(18, 'idle');
     document.querySelectorAll('.zx-duo-mini-ava').forEach(function (el) {
-      el.innerHTML = renderActiveAvatarSvg(18, 'idle');
+      el.innerHTML = renderActiveAvatarSvg(22, 'idle');
     });
     try {
       if (window.parent && window.parent !== window) {
@@ -698,6 +702,9 @@
       }
     } catch (_) {}
   }
+
+  setTimeout(refreshTopAvatar, 220);
+  setTimeout(refreshTopAvatar, 900);
 
   window.ZXDuoCast = {
     getSpeaker: getSpeaker,
