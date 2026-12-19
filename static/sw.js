@@ -1,9 +1,9 @@
-// 知序 AI · 移动 App 高可靠 Service Worker (v5)
+// 知序 AI · 移动 App 极速高可靠 Service Worker (v6)
 // 核心原则：
 // 1. 绝不向 event.respondWith 返回 undefined（根治更新/切后台/服务器重启时已安装 App 无法打开的问题）
 // 2. HTML 页面 Network-First + 缓存兜底 + 502/503/断网自动重连页，服务端重启 2 秒自动恢复
-// 3. 静态资源 Stale-While-Revalidate，兼顾秒开与网页端实时同步
-const CACHE_NAME = 'zhixu-mobile-shell-v5';
+// 3. 带版本号 (?v=...) 或 /static/vendor/ 静态资源 Cache-First 秒开（0ms 网络等待），其余静态资源 Stale-While-Revalidate
+const CACHE_NAME = 'zhixu-mobile-shell-v6';
 
 function buildReconnectResponse() {
   const html = '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">'
@@ -59,11 +59,13 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 静态资源：Stale-While-Revalidate，确保始终返回有效 Response
+  // 静态资源：带版本号 (?v=) 或 vendor/icons 直接 Cache-First 秒开；其余 Stale-While-Revalidate
   if (url.pathname.startsWith('/static/')) {
+    const isImmutable = url.search.indexOf('v=') >= 0 || url.pathname.startsWith('/static/vendor/') || url.pathname.startsWith('/static/icons/');
     event.respondWith(
       caches.open(CACHE_NAME).then((cache) =>
         cache.match(event.request).then((cached) => {
+          if (cached && isImmutable) return cached;
           const netFetch = fetch(event.request).then((resp) => {
             if (resp && resp.status === 200) {
               cache.put(event.request, resp.clone()).catch(() => {});

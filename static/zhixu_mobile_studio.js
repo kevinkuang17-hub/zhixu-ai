@@ -83,28 +83,50 @@
       '  .bb-pets { grid-template-columns: repeat(3, 1fr) !important; gap: 8px !important; margin-bottom: 10px !important; }',
       '  .bb-hats-grid { grid-template-columns: repeat(4, 1fr) !important; gap: 6px !important; margin-top: 6px !important; }',
 
-      '  /* 4. 咕卡捏捏：画布第一屏置顶，配色与贴纸横向紧凑排布 */',
-      '  .gk-shell { padding: 6px 4px !important; }',
+      '  /* 4. 咕卡捏捏：咕卡盘等比适配手机屏宽，工具条单行横滑，捏捏乐紧凑 2 列 */',
+      '  .gk-shell { padding: 4px 4px 24px !important; }',
+      '  .gk-nav { padding: 10px 12px !important; border-radius: 18px !important; margin-bottom: 10px !important; gap: 8px !important; }',
       '  .gk-grid { display: flex !important; flex-direction: column !important; gap: 10px !important; }',
-      '  .gk-stage { order: -1 !important; padding: 10px !important; }',
+      '  .gk-stage { order: -1 !important; min-height: 360px !important; padding: 10px 8px 14px !important; border-radius: 20px !important; }',
+      '  .gk-stage > .d-flex:first-child { flex-wrap: nowrap !important; overflow-x: auto !important; justify-content: flex-start !important; width: 100%; padding-bottom: 4px; scrollbar-width: none; }',
+      '  .gk-stage > .d-flex:first-child::-webkit-scrollbar { display: none; }',
+      '  .gk-stage > .d-flex:first-child > button { flex-shrink: 0 !important; font-size: 11.5px !important; padding: 4px 10px !important; }',
+      '  .gk-disk { width: min(82vw, 290px) !important; height: min(82vw, 290px) !important; }',
+      '  .sq-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 10px !important; }',
+      '  .sq-card { padding: 14px 8px !important; border-radius: 20px !important; }',
+      '  .sq-pouch { width: 126px !important; height: 120px !important; }',
+      '  .sq-toy { width: 96px !important; height: 92px !important; font-size: 50px !important; }',
 
-      '  /* 5. 科学实验 / 3D 电子百拼 / 冰壶：实验台/电路板第一屏置顶，零件盒紧凑可滑 */',
-      '  .sl-shell { padding: 6px 4px !important; }',
-      '  .sl-main, .sc-grid { display: flex !important; flex-direction: column !important; gap: 10px !important; }',
-      '  #scBoardStage, .sl-stage { order: -1 !important; }',
+      '  /* 5. 科学实验 / 3D 电子百拼 / 冰壶：分类与实验条单行横滑，画布自适应16:9，零遮挡 */',
+      '  .sl-shell { padding: 4px 4px 24px !important; }',
+      '  .sl-nav { padding: 10px 12px !important; border-radius: 18px !important; margin-bottom: 8px !important; }',
+      '  .sl-cats, .sl-tabs { flex-wrap: nowrap !important; overflow-x: auto !important; scrollbar-width: none; padding-bottom: 4px !important; }',
+      '  .sl-cats::-webkit-scrollbar, .sl-tabs::-webkit-scrollbar { display: none; }',
+      '  .sl-cat-btn, .sl-tab { flex-shrink: 0 !important; font-size: 11.5px !important; padding: 5px 11px !important; }',
+      '  .sl-main, .sc-grid, .sc-grid-wrap { display: flex !important; flex-direction: column !important; gap: 10px !important; }',
+      '  #scBoardStage, .sl-stage { order: -1 !important; padding: 10px !important; border-radius: 20px !important; }',
+      '  .sl-canvas { height: auto !important; aspect-ratio: 16 / 9 !important; }',
       '  #scPartsTray { max-height: 210px !important; }',
 
-      '  /* 6. 梦想小镇：接单台 + 3x2 菜单一屏搞定，装修账本切 Tab 查看 */',
-      '  .dt-shell { padding: 6px 4px !important; }',
+      '  /* 6. 梦想小镇：实景门头+托盘置顶，菜单3列紧凑，人民币找零按钮齐整不溢出 */',
+      '  .dt-shell { padding: 4px 4px 24px !important; }',
+      '  .dt-nav { padding: 10px 12px !important; border-radius: 18px !important; margin-bottom: 10px !important; }',
+      '  .dt-shop { padding: 12px 10px !important; border-radius: 20px !important; }',
       '  .dt-grid { display: flex !important; flex-direction: column !important; gap: 10px !important; }',
-      '  .dt-menu { grid-template-columns: repeat(3, 1fr) !important; gap: 8px !important; }',
+      '  .dt-menu { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 7px !important; }',
+      '  .dt-item-btn { padding: 8px 4px !important; border-radius: 14px !important; }',
+      '  .dt-rmb-bill { padding: 6px 10px !important; font-size: 12.5px !important; }',
 
-      '  /* 7. 魔法绘本：故事画面与语音控制第一屏直达 */',
-      '  .sb-shell { padding: 6px 4px !important; }',
+      '  /* 7. 魔法绘本：精装动态插画置顶 + 大字正文 + 紧凑工具栏 */',
+      '  .sb-shell { padding: 4px 4px 24px !important; }',
+      '  .sb-nav { padding: 10px 12px !important; border-radius: 18px !important; margin-bottom: 10px !important; }',
+      '  .sb-book-card { padding: 12px 10px !important; border-width: 4px !important; border-radius: 20px !important; }',
+      '  .sb-illus-canvas { height: 200px !important; }',
+      '  .sb-page-right { padding: 12px !important; }',
 
       '  /* 8. 3D 安静书：书架紧凑 2 列，打开后舞台置顶、贴纸区紧凑横向 */',
       '  .qb-hero { gap: 10px !important; margin-bottom: 12px !important; }',
-      '  .qb-book-grid { grid-template-columns: repeat(2, 1fr) !important; gap: 10px !important; }',
+      '  .qb-book-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 10px !important; }',
       '}'
     ].join('\n');
     (document.head || document.documentElement).appendChild(st);
@@ -291,6 +313,24 @@
             clearInterval(foldTimer);
           }
         }, 120);
+      }
+    }
+    // 4. 3D 安静书：手机端在工作台顶栏加入「✨ 机关互动」开关（默认收起悬浮机关，彻底释放贴纸画面）
+    if (path.indexOf('/quiet-book') >= 0) {
+      var qbBar = document.querySelector('.qb-studio-bar');
+      if (qbBar && !document.getElementById('zxQbGadgetToggle')) {
+        var gb = document.createElement('button');
+        gb.type = 'button';
+        gb.id = 'zxQbGadgetToggle';
+        gb.className = 'qb-btn-soft';
+        gb.textContent = '✨ 机关互动：收起';
+        gb.onclick = function () {
+          var pg = document.querySelector('.qb-page');
+          if (!pg) return;
+          var on = pg.classList.toggle('qb-show-gadgets');
+          gb.textContent = on ? '✨ 机关互动：展开' : '✨ 机关互动：收起';
+        };
+        qbBar.appendChild(gb);
       }
     }
   }

@@ -22,24 +22,26 @@
 <link href="{{ url_for('static', filename='icons3d.css') }}?v={{ BUILD_STAMP }}" rel="stylesheet">
 <link href="{{ url_for('std_css') }}?v={{ BUILD_STAMP }}" rel="stylesheet">
 <script>try { if (localStorage.getItem('crm_icons3d') !== '0') { document.documentElement.classList.add('icons-3d'); } } catch (e) { document.documentElement.classList.add('icons-3d'); }</script>
-<script src="{{ url_for('static', filename='vendor/bootstrap.bundle.min.js') }}"></script>
-<script src="{{ url_for('static', filename='ot_dialogs.js') }}?v={{ BUILD_STAMP }}"></script>
-<script src="{{ url_for('static', filename='confirm_modal.js') }}?v={{ BUILD_STAMP }}"></script>
-<script src="{{ url_for('static', filename='ui_std.js') }}?v={{ BUILD_STAMP }}"></script>
+<script src="{{ url_for('static', filename='vendor/bootstrap.bundle.min.js') }}" defer></script>
+<script src="{{ url_for('static', filename='ot_dialogs.js') }}?v={{ BUILD_STAMP }}" defer></script>
+<script src="{{ url_for('static', filename='confirm_modal.js') }}?v={{ BUILD_STAMP }}" defer></script>
+<script src="{{ url_for('static', filename='ui_std.js') }}?v={{ BUILD_STAMP }}" defer></script>
 <script src="{{ url_for('static', filename='zhixu_theme.js') }}?v={{ BUILD_STAMP }}" defer></script>
 <script src="{{ url_for('static', filename='zhixu_i18n.js') }}?v={{ BUILD_STAMP }}" defer></script>
-<script src="{{ url_for('static', filename='ot_busy.js') }}?v={{ BUILD_STAMP }}"></script>
-<script src="{{ url_for('static', filename='ot_live.js') }}?v={{ BUILD_STAMP }}"></script>
-<script src="{{ url_for('static', filename='pwgen.js') }}?v={{ BUILD_STAMP }}"></script>{# 新密码框统一「生成」按钮（同 CRM） #}
-<script src="{{ url_for('static', filename='md.js') }}"></script>
-<script src="{{ url_for('static', filename='page_loading.js') }}?v={{ BUILD_STAMP }}"></script>
-<script src="{{ url_for('static', filename='ot_rowdel.js') }}?v={{ BUILD_STAMP }}"></script>
-<script src="{{ url_for('static', filename='ot_bulk.js') }}?v={{ BUILD_STAMP }}"></script>
+{% if not (request.args.get('embed') in ('1', 'true') and (request.path or '').startswith('/zhixu/')) %}
+<script src="{{ url_for('static', filename='ot_busy.js') }}?v={{ BUILD_STAMP }}" defer></script>
+<script src="{{ url_for('static', filename='ot_live.js') }}?v={{ BUILD_STAMP }}" defer></script>
+<script src="{{ url_for('static', filename='pwgen.js') }}?v={{ BUILD_STAMP }}" defer></script>{# 新密码框统一「生成」按钮（同 CRM） #}
+<script src="{{ url_for('static', filename='md.js') }}" defer></script>
+<script src="{{ url_for('static', filename='page_loading.js') }}?v={{ BUILD_STAMP }}" defer></script>
+<script src="{{ url_for('static', filename='ot_rowdel.js') }}?v={{ BUILD_STAMP }}" defer></script>
+<script src="{{ url_for('static', filename='ot_bulk.js') }}?v={{ BUILD_STAMP }}" defer></script>
 <script src="{{ url_for('static', filename='region_picker.js') }}?v={{ BUILD_STAMP }}" data-region-src="{{ url_for('static', filename='vendor/china_pca.json') }}" defer></script>{# 地区三级下拉（同 CRM） #}
-<script src="{{ url_for('static', filename='no_autofill.js') }}?v={{ BUILD_STAMP }}"></script>
-<script src="{{ url_for('static', filename='keep_scroll.js') }}?v={{ BUILD_STAMP }}"></script>
-<script src="{{ url_for('static', filename='search_select.js') }}"></script>
-<script src="{{ url_for('static', filename='lightbox.js') }}"></script>{# 全站「图片看大图」标准（同 CRM） #}
+<script src="{{ url_for('static', filename='no_autofill.js') }}?v={{ BUILD_STAMP }}" defer></script>
+<script src="{{ url_for('static', filename='keep_scroll.js') }}?v={{ BUILD_STAMP }}" defer></script>
+<script src="{{ url_for('static', filename='search_select.js') }}" defer></script>
+<script src="{{ url_for('static', filename='lightbox.js') }}" defer></script>{# 全站「图片看大图」标准（同 CRM） #}
+{% endif %}
 <script>(function(){ try { if(localStorage.getItem('crm_theme')==='dark') document.documentElement.classList.add('preload-dark'); } catch (e) {} })();</script>
 <script>document.documentElement.classList.add('ptb-pending');</script>
 <style>.preload-dark body{background:#111714!important}

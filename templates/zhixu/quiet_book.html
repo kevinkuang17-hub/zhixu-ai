@@ -229,6 +229,84 @@
 @media(max-width:640px){.qb-gallery-grid{grid-template-columns:1fr}}
 .qb-gal-card{border:1px solid #ebe3d5;border-radius:18px;overflow:hidden;background:#fff;box-shadow:0 6px 16px rgba(28,25,23,.06)}
 .qb-gal-img{height:126px;background-size:cover;background-position:center;background-color:#faf6ef}
+
+/* ===== 手机端 3D 安静书零重叠专属排版（解决机关/按钮/贴纸全部堆在一起的问题） ===== */
+@media(max-width:768px){
+  .qb-app{padding:4px 4px 28px;border-radius:18px}
+  .qb-header{padding:10px 12px;border-radius:18px;margin-bottom:10px;gap:8px}
+  .qb-logo-mark{width:36px;height:36px;font-size:19px;border-radius:12px}
+  .qb-logo-title{font-size:15px}
+  .qb-logo-sub{display:none}
+  .qb-header-actions{width:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+  .qb-header-actions::-webkit-scrollbar{display:none}
+  .qb-header-actions .qb-btn-soft,.qb-header-actions .qb-btn-gold{flex-shrink:0;padding:5px 10px;font-size:11.5px}
+  .qb-hero{gap:10px;margin-bottom:12px}
+  .qb-hero-card{min-height:165px;padding:16px;border-radius:20px}
+  .qb-hero-title{font-size:20px}
+  .qb-hero-desc{font-size:12px;margin-bottom:10px}
+  .qb-hero-cta{padding:8px 16px;font-size:12.5px}
+  .qb-book-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}
+  .qb-hc-body{padding:8px 10px 10px}
+  .qb-hc-title{font-size:13px}
+  .qb-hc-sub{font-size:10.5px}
+  .qb-filter-card{padding:10px 12px;border-radius:18px;margin-bottom:12px}
+  .qb-filter-row{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+  .qb-filter-row::-webkit-scrollbar{display:none}
+  .qb-cat-pill,.qb-grade-pill{flex-shrink:0}
+  .qb-search-input{width:100%!important}
+
+  /* 玩书工作台：舞台清爽无遮挡，顶栏单行横滑，机关默认收纳不压贴纸 */
+  .qb-studio-desk{padding:8px 8px 14px;border-radius:20px}
+  .qb-studio-bar{padding:6px 8px;border-radius:16px;margin-bottom:10px;gap:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .qb-studio-bar::-webkit-scrollbar{display:none}
+  .qb-studio-bar > *{flex-shrink:0}
+  .qb-stage-outer{padding:0 2px;margin-bottom:10px}
+  .qb-book-scene{padding:2px 0 6px}
+  .qb-book{aspect-ratio:4/3;min-height:255px;max-height:330px;border-radius:18px;box-shadow:0 12px 28px rgba(139,92,246,.18),0 0 0 4px #fff}
+  .qb-page{border-radius:18px}
+  .qb-ribbon{width:16px;height:30px;top:-6px}
+  .qb-rings{display:none}
+  .qb-flip-arrow{width:30px;height:44px;font-size:18px;border-radius:12px;background:rgba(255,255,255,.88)}
+  .qb-flip-arrow.prev{left:4px}
+  .qb-flip-arrow.next{right:4px}
+  .qb-side-tabs{right:8px;top:8px;flex-direction:row;gap:4px}
+  .qb-side-tab{border-radius:999px;padding:3px 9px;font-size:10.5px}
+
+  /* 手机端按比例缩小魔术贴槽位与已贴贴纸，彻底杜绝 15 枚贴纸重叠堆叠 */
+  .qb-slot{width:56px;height:56px;border-radius:15px;border-width:2px}
+  .qb-slot .qb-slot-step{width:18px;height:18px;font-size:10px;top:-6px;left:-6px}
+  .qb-slot .qb-slot-ghost{font-size:22px}
+  .qb-slot .qb-slot-lbl{font-size:9px;padding:1px 5px}
+  .qb-placed{padding:4px 7px;border-radius:15px;border-width:2px}
+  .qb-placed .em{font-size:28px}
+  .qb-placed .zh{font-size:9.5px;margin-top:1px}
+  .qb-placed .en{display:none}
+
+  /* 手机端默认收起遮挡画面的 4 个悬浮机关（点“机关互动”时以紧凑比例显示），故事条紧贴书页底部不压贴纸 */
+  .qb-page:not(.qb-show-gadgets) .qb-flap-wrap,
+  .qb-page:not(.qb-show-gadgets) .qb-scratch-wrap,
+  .qb-page:not(.qb-show-gadgets) .qb-wheel-wrap,
+  .qb-page:not(.qb-show-gadgets) .qb-pulltab,
+  .qb-page:not(.qb-show-gadgets) .qb-pull-prop{display:none!important}
+  .qb-page.qb-show-gadgets .qb-flap-wrap{width:84px;height:70px;left:8px;top:36px}
+  .qb-page.qb-show-gadgets .qb-scratch-wrap{width:88px;height:60px;right:8px;top:36px}
+  .qb-page.qb-show-gadgets .qb-wheel-wrap{left:8px;bottom:52px;padding:3px 8px 3px 4px;font-size:10.5px}
+  .qb-page.qb-show-gadgets .qb-wheel-disc{width:28px;height:28px;font-size:14px}
+  .qb-page.qb-show-gadgets .qb-pulltab{right:8px;bottom:52px;padding:4px 8px;font-size:10.5px}
+  .qb-page.qb-show-gadgets .qb-pulltab input[type=range]{width:56px}
+  .qb-story-banner{left:8px;right:8px;bottom:6px;padding:5px 10px;border-radius:12px;font-size:11.5px;gap:6px}
+
+  /* 底部贴纸盒：分类条单行横滑 + 贴纸紧凑 78px 卡片横滑，绝不堆成长墙 */
+  .qb-dock{padding:8px 10px 10px;border-radius:18px}
+  .qb-dock-head{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:6px;margin-bottom:8px;padding-bottom:2px}
+  .qb-dock-head::-webkit-scrollbar{display:none}
+  .qb-dock-head > *{flex-shrink:0}
+  .qb-dock-scroll{gap:8px;padding:2px 0 4px}
+  .qb-sticker-btn{flex:0 0 78px;padding:6px 4px;border-radius:15px}
+  .qb-sticker-btn .em{font-size:28px}
+  .qb-sticker-btn .zh{font-size:10.5px;margin-top:2px}
+  .qb-sticker-btn .en{display:none}
+}
 </style>
 
 <div class="qb-app" id="qbApp">
