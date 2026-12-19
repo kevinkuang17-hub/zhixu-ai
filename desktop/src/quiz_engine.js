@@ -1,3 +1,38 @@
+const ZX_OFFLINE_QUIZ_3D_KEY = 'zhixu_offline_quiz_bank_3d_v1';
+function _zxSaveOfflineQuizBank(grade, questions){
+  try{
+    if(!Array.isArray(questions) || !questions.length) return;
+    const raw = JSON.parse(localStorage.getItem(ZX_OFFLINE_QUIZ_3D_KEY) || '{}') || {};
+    const gKey = 'g_' + String(grade == null ? 3 : grade);
+    const prev = (raw[gKey] && Array.isArray(raw[gKey].items)) ? raw[gKey].items : [];
+    const seen = new Set(prev.map(x => String(x && x.q || '')));
+    const merged = prev.slice();
+    questions.forEach(item => {
+      if(item && item.q && !seen.has(String(item.q))){
+        seen.add(String(item.q));
+        merged.push(item);
+      }
+    });
+    raw[gKey] = { savedAt: Date.now(), items: merged.slice(-60) };
+    localStorage.setItem(ZX_OFFLINE_QUIZ_3D_KEY, JSON.stringify(raw));
+  }catch(_){}
+}
+function _zxLoadOfflineQuizBank(grade, count){
+  try{
+    const raw = JSON.parse(localStorage.getItem(ZX_OFFLINE_QUIZ_3D_KEY) || '{}') || {};
+    const gKey = 'g_' + String(grade == null ? 3 : grade);
+    const entry = raw[gKey];
+    if(!entry || !Array.isArray(entry.items) || !entry.items.length) return null;
+    if(Date.now() - Number(entry.savedAt || 0) > 3 * 86400 * 1000) return null;
+    const n = Math.max(3, Math.min(Number(count || 5), entry.items.length));
+    const daySeed = Math.floor(Date.now() / 86400000);
+    const start = (daySeed * n) % entry.items.length;
+    const out = [];
+    for(let i = 0; i < n; i++) out.push(entry.items[(start + i) % entry.items.length]);
+    return out;
+  }catch(_){ return null; }
+}
+
 async function startSystemQuiz(reviewOnly){
   if(!selectedMember||!faceOk) return;
   document.getElementById('step2Pill').style.background='#dbeafe';
@@ -18,6 +53,7 @@ async function startSystemQuiz(reviewOnly){
     });
     const d=await r.json();
     if(d&&d.ok&&Array.isArray(d.questions)&&d.questions.length){
+      _zxSaveOfflineQuizBank(selectedMember.grade, d.questions);
       quizList=d.questions; quizIdx=0; quizCorrect=0; quizPassScore=d.pass_score||80;
       quizWrongItems=[]; quizCorrectQs=[];
       const wbBtn=document.getElementById('btnWrongBook');
@@ -26,8 +62,15 @@ async function startSystemQuiz(reviewOnly){
       return;
     }
   }catch(_){}
-  // 断网/弱网离线兜底：自动启用内置按年级离线题库，避免家里断网导致孩子卡死无法打卡
+  // 断网/弱网离线兜底：优先使用最近 3 天自动缓存的真实同步课本题库，再兜底内置按年级离线题库
   const gNum = Number((selectedMember && selectedMember.grade) || 3);
+  const cached3d = _zxLoadOfflineQuizBank(gNum, 5);
+  if(cached3d && cached3d.length){
+    quizList=cached3d; quizIdx=0; quizCorrect=0; quizPassScore=80; quizWrongItems=[]; quizCorrectQs=[];
+    document.getElementById('qFeedback').textContent='📡 断网离线模式：已自动启用本地缓存的 3 天同步课本题库，答完正常解锁！';
+    renderCurQuestion();
+    return;
+  }
   const offPool = gNum === 0
     ? [
         { subject:'启蒙数学', q:'3 个苹果加上 2 个苹果，一共有几个？', opts:['4 个','5 个','6 个','3 个'], ans:'5 个', hint:'伸出小手数一数，3 后面再数 2 下！' },

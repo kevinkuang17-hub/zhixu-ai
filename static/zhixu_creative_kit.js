@@ -895,23 +895,36 @@ window.ZXCreative = (function () {
   }
   function cloudPush(claimCheers) {
     try {
-      var dl = {};
+      var dl = {}, av = null, vv = null, sp = null, slp = null, bb = [];
       try { dl = JSON.parse(localStorage.getItem('zhixu_duo_v2') || '{}') || {}; } catch (_) {}
-      var bb = [];
       try { bb = JSON.parse(localStorage.getItem('zx_blindbox_collection_v1') || '[]') || []; } catch (_) {}
+      try { av = JSON.parse(localStorage.getItem('zx_duo_zoe_avatar_v3') || 'null'); } catch (_) {}
+      try { vv = JSON.parse(localStorage.getItem('zx_duo_vivid_v1') || 'null'); } catch (_) {}
+      try { sp = JSON.parse(localStorage.getItem('zx_duo_ski_puzzle_v1') || 'null'); } catch (_) {}
+      try { slp = JSON.parse(localStorage.getItem('zhixu_sl_passport_v2') || 'null'); } catch (_) {}
+      var csrfMeta = document.querySelector('meta[name="csrf-token"]');
+      var csrf = csrfMeta ? (csrfMeta.getAttribute('content') || '') : '';
       fetch('/api/zhixu/creative/cloud-sync', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+        headers: Object.assign({ 'Content-Type': 'application/json' }, csrf ? { 'X-CSRF-Token': csrf } : {}),
         body: JSON.stringify({
           checkin_logs: getCheckinLogs(),
           daily_checkin: getCheckinState(),
           blindbox: bb,
-          duolingo: { xp: dl.xp || 0, streak: dl.streak || 1, gems: dl.gems || 120 },
+          duolingo: { xp: dl.xp || 0, streak: dl.streak || 1, gems: dl.gems || 120, done: dl.done || [], mastered: dl.mastered || [] },
+          duo_avatar: av,
+          duo_vivid: vv,
+          duo_ski_puzzle: sp,
+          science_passport: slp,
           play_credits_min: getPlayCredits(),
           claim_cheers: !!claimCheers
         })
       }).catch(function () {});
     } catch (_) {}
   }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') cloudPush(false);
+  });
   function cloudPull() {
     fetch('/api/zhixu/creative/cloud-sync').then(function (r) { return r.json(); }).then(function (d) {
       if (!d || !d.ok) return;
@@ -930,6 +943,43 @@ window.ZXCreative = (function () {
         try { locBb = JSON.parse(localStorage.getItem('zx_blindbox_collection_v1') || '[]') || []; } catch (_) {}
         cl.blindbox.forEach(function (x) { if (locBb.indexOf(x) === -1) locBb.push(x); });
         try { localStorage.setItem('zx_blindbox_collection_v1', JSON.stringify(locBb)); } catch (_) {}
+      }
+      // 合并三端多邻国核心进度、拽姐/绿鸟造型、3x3 拼图与科学实验护照
+      if (cl.duolingo && typeof cl.duolingo === 'object') {
+        try {
+          var ldl = JSON.parse(localStorage.getItem('zhixu_duo_v2') || '{}') || {};
+          ldl.xp = Math.max(Number(ldl.xp || 0), Number(cl.duolingo.xp || 0));
+          ldl.streak = Math.max(Number(ldl.streak || 1), Number(cl.duolingo.streak || 1));
+          ldl.gems = Math.max(Number(ldl.gems || 120), Number(cl.duolingo.gems || 120));
+          if (Array.isArray(cl.duolingo.done)) {
+            ldl.done = Array.from(new Set((ldl.done || []).concat(cl.duolingo.done)));
+          }
+          if (Array.isArray(cl.duolingo.mastered)) {
+            ldl.mastered = Array.from(new Set((ldl.mastered || []).concat(cl.duolingo.mastered)));
+          }
+          localStorage.setItem('zhixu_duo_v2', JSON.stringify(ldl));
+        } catch (_) {}
+      }
+      if (cl.duo_avatar && typeof cl.duo_avatar === 'object' && cl.duo_avatar.mode) {
+        try {
+          if (!localStorage.getItem('zx_duo_zoe_avatar_v3')) {
+            localStorage.setItem('zx_duo_zoe_avatar_v3', JSON.stringify(cl.duo_avatar));
+            if (window.ZXDuoCast && ZXDuoCast.refreshTopAvatar) ZXDuoCast.refreshTopAvatar();
+          }
+        } catch (_) {}
+      }
+      if (Array.isArray(cl.duo_ski_puzzle) && cl.duo_ski_puzzle.length) {
+        try {
+          var lsp = JSON.parse(localStorage.getItem('zx_duo_ski_puzzle_v1') || '[]') || [];
+          var msp = Array.from(new Set(lsp.concat(cl.duo_ski_puzzle)));
+          localStorage.setItem('zx_duo_ski_puzzle_v1', JSON.stringify(msp));
+        } catch (_) {}
+      }
+      if (Array.isArray(cl.science_passport) && cl.science_passport.length) {
+        try {
+          var lsl = JSON.parse(localStorage.getItem('zhixu_sl_passport_v2') || '[]') || [];
+          localStorage.setItem('zhixu_sl_passport_v2', JSON.stringify(Array.from(new Set(lsl.concat(cl.science_passport)))));
+        } catch (_) {}
       }
       if (cl.play_credits_min) {
         try { localStorage.setItem('zx_play_credits_min', String(Math.max(getPlayCredits(), cl.play_credits_min))); } catch (_) {}

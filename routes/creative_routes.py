@@ -347,6 +347,10 @@ def api_zhixu_creative_cloud_sync():
             dl['xp'] = max(int(dl.get('xp') or 0), int(in_dl.get('xp') or 0))
             dl['streak'] = max(int(dl.get('streak') or 1), int(in_dl.get('streak') or 1))
             dl['gems'] = max(int(dl.get('gems') or 0), int(in_dl.get('gems') or 0))
+            for lk in ('done', 'mastered'):
+                if isinstance(in_dl.get(lk), list):
+                    merged = list(dict.fromkeys((dl.get(lk) if isinstance(dl.get(lk), list) else []) + [str(x)[:40] for x in in_dl[lk][:400]]))
+                    dl[lk] = merged[:500]
             cloud['duolingo'] = dl
             # 同步更新全校真实排行榜
             try:
@@ -363,6 +367,23 @@ def api_zhixu_creative_cloud_sync():
                 set_setting('zhixu_creative_lb_v1', json.dumps(lb, ensure_ascii=False))
             except Exception:
                 pass
+        # 4. 三端全量云同步：1:1 拽姐/绿鸟头像造型、打卡连胜宝箱、3x3雪上飞拼图、科学实验护照
+        if isinstance(data.get('duo_avatar'), dict) and data['duo_avatar'].get('mode'):
+            cloud['duo_avatar'] = data['duo_avatar']
+        if isinstance(data.get('duo_vivid'), dict):
+            cv = cloud.get('duo_vivid') if isinstance(cloud.get('duo_vivid'), dict) else {}
+            iv = data['duo_vivid']
+            cv['days'] = sorted(list(set((cv.get('days') or []) + (iv.get('days') or []))))[-60:]
+            cv['pieces'] = list(dict.fromkeys((cv.get('pieces') or []) + (iv.get('pieces') or [])))[:16]
+            cv['chestsReady'] = max(int(cv.get('chestsReady') or 0), int(iv.get('chestsReady') or 0))
+            cv['bestCombo'] = max(int(cv.get('bestCombo') or 0), int(iv.get('bestCombo') or 0))
+            cloud['duo_vivid'] = cv
+        if isinstance(data.get('duo_ski_puzzle'), list):
+            cp = cloud.get('duo_ski_puzzle') if isinstance(cloud.get('duo_ski_puzzle'), list) else []
+            cloud['duo_ski_puzzle'] = sorted(list(set([int(x) for x in cp + data['duo_ski_puzzle'] if str(x).isdigit() and 0 <= int(x) <= 8])))
+        if isinstance(data.get('science_passport'), list):
+            sp = cloud.get('science_passport') if isinstance(cloud.get('science_passport'), list) else []
+            cloud['science_passport'] = list(dict.fromkeys(sp + [str(x)[:30] for x in data['science_passport']]))[:24]
         if data.get('play_credits_min') is not None:
             try:
                 cloud['play_credits_min'] = max(0, min(180, int(data.get('play_credits_min') or 0)))
@@ -969,3 +990,193 @@ def api_zhixu_duolingo_report():
         'next_yearly_push': f'每年 12 月自动推送年度总结',
         'newly_pushed': newly_pushed,
     })
+
+
+@app.route('/api/mobile/weekly-report', methods=['GET'])
+def api_mobile_weekly_report():
+    """📊 家长端每周「孩子全景成长周报」：汇总智学答题、多邻国英语、科学实验、拍照错题与电脑专注时长，每周自动推送通知。"""
+    now = datetime.now()
+    week_key = now.strftime('%Y-W%W')
+    uid, uname = _zx_uid_and_name()
+    owner_id = current_user.id if current_user.is_authenticated else 0
+    kid_name, grade_label, kid_points, kid_id = uname, '小学', 0, None
+    try:
+        q = LqKid.query
+        if current_user.is_authenticated and getattr(current_user, 'role', '') != 'admin':
+            q = q.filter_by(user_id=current_user.id)
+        k = q.order_by(LqKid.id.asc()).first()
+        if k:
+            kid_id = k.id
+            kid_name = k.name or kid_name
+            grade_label = k.grade or grade_label
+            kid_points = int(getattr(k, 'points', 0) or 0)
+    except Exception:
+        pass
+
+    try:
+        cloud = json.loads(get_setting(f'zhixu_creative_cloud:{uid}', '{}') or '{}')
+        if not isinstance(cloud, dict):
+            cloud = {}
+    except Exception:
+        cloud = {}
+    dl = cloud.get('duolingo') if isinstance(cloud.get('duolingo'), dict) else {}
+    sp = cloud.get('science_passport') if isinstance(cloud.get('science_passport'), list) else []
+    ski = cloud.get('duo_ski_puzzle') if isinstance(cloud.get('duo_ski_puzzle'), list) else []
+    try:
+        pm_list = json.loads(get_setting(f'zx_photo_mistakes:{owner_id}', '[]') or '[]')
+        if not isinstance(pm_list, list):
+            pm_list = []
+    except Exception:
+        pm_list = []
+
+    duo_xp = int(dl.get('xp') or 0)
+    duo_streak = max(1, int(dl.get('streak') or 1))
+    duo_words = len(dl.get('mastered') or [])
+    sci_cnt = len(sp)
+    weak_topics = [str(x.get('subject') or '综合') + '：' + str(x.get('summary') or '计算/审题')[:22] for x in pm_list[:3]]
+    if not weak_topics:
+        weak_topics = ['英语听读连读（建议每天听 1 期莉莉电台）', '数学应用题审题（建议每天 5 题锁屏打卡）']
+
+    advice = (
+        f'{kid_name}本周表现很棒！多邻国连胜已达 {duo_streak} 天、累计 {duo_xp} XP，'
+        f'已完成 {sci_cnt}/12 项科学实验。下周建议继续保持每天 10 分钟英语听读，'
+        f'并把纸质错题拍照收录进行举一反三巩固！'
+    )
+    # 每周自动推送一次全景周报通知
+    if owner_id:
+        pkey = f'weekly_report_push:{owner_id}:{week_key}'
+        try:
+            if not get_setting(pkey, ''):
+                n = LqNotice(
+                    user_id=owner_id,
+                    kid_id=kid_id,
+                    kind='weekly_report',
+                    title=f'📊 {kid_name}的本周全景成长周报已生成！',
+                    body=advice,
+                )
+                db.session.add(n)
+                db.session.commit()
+                set_setting(pkey, now.strftime('%Y-%m-%d %H:%M:%S'))
+        except Exception:
+            try:
+                db.session.rollback()
+            except Exception:
+                pass
+
+    return jsonify({
+        'ok': True,
+        'week_label': f'{now.year} 年第 {int(now.strftime("%W")) + 1} 周全景成长周报',
+        'kid_name': kid_name,
+        'grade_label': grade_label,
+        'kid_points': kid_points,
+        'duo_xp': duo_xp,
+        'duo_streak': duo_streak,
+        'duo_words': duo_words,
+        'duo_puzzle': len(ski),
+        'science_passed': sci_cnt,
+        'photo_mistakes_cnt': len(pm_list),
+        'weak_topics': weak_topics,
+        'advice': advice,
+    })
+
+
+@app.route('/api/mobile/photo-mistake', methods=['GET', 'POST'])
+def api_mobile_photo_mistake():
+    """📸 AI 拍错题 + 讲解 + 自动生成 2 道同类变式举一反三题，并同步推送至孩子错题本与电脑锁屏打卡！"""
+    owner_id = current_user.id if current_user.is_authenticated else 0
+    skey = f'zx_photo_mistakes:{owner_id}'
+    try:
+        items = json.loads(get_setting(skey, '[]') or '[]')
+        if not isinstance(items, list):
+            items = []
+    except Exception:
+        items = []
+
+    if request.method == 'GET':
+        return jsonify({'ok': True, 'items': items[:30]})
+
+    d = request.get_json(silent=True) or {}
+    subject = str(d.get('subject') or '数学').strip()[:20]
+    grade = str(d.get('grade') or '三年级').strip()[:20]
+    note = str(d.get('note') or '').strip()[:300]
+    has_img = bool(d.get('image_b64'))
+
+    parsed = None
+    try:
+        prompt = (
+            f'你是小学/初中金牌名师。家长刚拍了一道【{grade}{subject}】纸质错题。'
+            f'补充文字/题干：{note or "（家长拍照上传的纸质作业错题）"}。'
+            '请严格返回 JSON（不要 markdown 代码块）：'
+            '{"summary":"错题核心考点(18字内)","explain":"通俗易懂的3步解题思路(90字内)",'
+            '"variants":['
+            '{"q":"同类举一反三变式题1","opts":["选项A","选项B","选项C"],"ans":0,"tip":"简短解析"},'
+            '{"q":"同类举一反三变式题2","opts":["选项A","选项B","选项C"],"ans":1,"tip":"简短解析"}'
+            ']}'
+        )
+        ok, res = _ai_call([{'role': 'user', 'content': prompt}], max_tokens=520, temperature=0.5, source='photo_mistake')
+        if ok and res:
+            m = re.search(r'\{[\s\S]*\}', str(res))
+            if m:
+                parsed = json.loads(m.group(0))
+    except Exception:
+        parsed = None
+
+    if not isinstance(parsed, dict) or not parsed.get('variants'):
+        if '英' in subject:
+            parsed = {
+                'summary': f'{grade}英语高频易错句型与词形',
+                'explain': '① 先找主语是单数还是复数；② 看时间词判断时态；③ 检查动词第三人称单数或固定搭配。',
+                'variants': [
+                    {'q': 'She ___ to school by bike every morning.', 'opts': ['goes', 'go', 'going'], 'ans': 0, 'tip': '主语 She 是第三人称单数，一般现在时动词加 -es。'},
+                    {'q': 'There ___ two apples and a banana on the desk.', 'opts': ['is', 'are', 'am'], 'ans': 1, 'tip': 'There be 句型遵循就近原则，two apples 为复数用 are。'},
+                ],
+            }
+        elif '语' in subject:
+            parsed = {
+                'summary': f'{grade}语文易错字词与句式辨析',
+                'explain': '① 读准字音辨清形近字偏旁；② 结合句子语境理解词义；③ 检查标点符号与病句搭配。',
+                'variants': [
+                    {'q': '下列词语中，书写完全正确的一项是？', 'opts': ['再接再厉', '再接再励', '在接在厉'], 'ans': 0, 'tip': '“厉”是磨砺的意思，不能写成“励”。'},
+                    {'q': '“春风像母亲的手抚摸着大地”运用了什么修辞手法？', 'opts': ['反问', '比喻和拟人', '夸张'], 'ans': 1, 'tip': '把春风比作母亲的手（比喻），用“抚摸”赋予人的动作（拟人）。'},
+                ],
+            }
+        else:
+            parsed = {
+                'summary': f'{grade}{subject}核心易错题举一反三',
+                'explain': '① 先圈出题目中的已知条件和单位；② 列出数量关系式再分步计算；③ 算完用逆运算验算一遍！',
+                'variants': [
+                    {'q': '小明有 24 颗糖，分给 3 个好朋友每人 5 颗，还剩多少颗？', 'opts': ['9 颗', '11 颗', '14 颗'], 'ans': 0, 'tip': '先算分出去 3×5=15 颗，再算 24-15=9 颗。'},
+                    {'q': '一个长方形长 8 厘米、宽 5 厘米，它的周长是多少厘米？', 'opts': ['13 厘米', '26 厘米', '40 厘米'], 'ans': 1, 'tip': '周长 = (长 + 宽) × 2 = (8 + 5) × 2 = 26 厘米。'},
+                ],
+            }
+
+    rec = {
+        'id': f'pm_{int(datetime.now().timestamp())}',
+        'time': datetime.now().strftime('%m-%d %H:%M'),
+        'subject': subject,
+        'grade': grade,
+        'note': note or ('纸质拍照错题' if has_img else '手动录入错题'),
+        'summary': str(parsed.get('summary') or f'{subject}错题解析')[:40],
+        'explain': str(parsed.get('explain') or '')[:260],
+        'variants': parsed.get('variants')[:2],
+    }
+    items.insert(0, rec)
+    set_setting(skey, json.dumps(items[:40], ensure_ascii=False))
+
+    if owner_id:
+        try:
+            n = LqNotice(
+                user_id=owner_id,
+                kind='photo_mistake',
+                title=f'📸 新收录【{subject}】拍照错题 + 2 道变式巩固题',
+                body=f'考点：{rec["summary"]}。已生成 2 道举一反三变式题，孩子可在手机或电脑学习打卡中完成巩固！',
+            )
+            db.session.add(n)
+            db.session.commit()
+        except Exception:
+            try:
+                db.session.rollback()
+            except Exception:
+                pass
+
+    return jsonify({'ok': True, 'record': rec, 'total': len(items)})

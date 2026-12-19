@@ -235,6 +235,10 @@ html[data-m-theme="dark"] .m-skeleton{background:#0f172a}
           <div class="m-stat-item"><strong id="mRepTotal">0</strong><span>孩子总积分</span></div>
         </div>
         <div id="mRepAlerts" style="margin-top:10px;font-size:12px;color:#475569;line-height:1.65"></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">
+          <button type="button" onclick="openWeeklyReportModal()" style="border:0;border-radius:14px;padding:10px 8px;background:linear-gradient(135deg,#4f46e5,#0ea5e9);color:#fff;font-size:12.5px;font-weight:900;cursor:pointer;box-shadow:0 6px 14px rgba(79,70,229,.22)">📊 本周全景周报</button>
+          <button type="button" onclick="openPhotoMistakeModal()" style="border:0;border-radius:14px;padding:10px 8px;background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;font-size:12.5px;font-weight:900;cursor:pointer;box-shadow:0 6px 14px rgba(245,158,11,.22)">📸 拍错题举一反三</button>
+        </div>
       </div>
 
       <div class="m-sec-title"><span>王牌学习与创意馆</span><span class="m-sec-sub">8 大交互应用</span></div>
@@ -552,9 +556,9 @@ function renderSelectedDevice() {
   var dev = _pcDevices.find(function (x) { return x.id === _selectedDevId; }) || _pcDevices[0];
   if (!dev) return;
   var pill = document.getElementById('mDevStatusPill');
-  pill.textContent = dev.online ? '● 在线' : '离线';
+  pill.textContent = dev.online ? (dev.active_app_label || '● 在线') : '⚪ 离线';
   pill.className = 'm-dev-badge ' + (dev.online ? 'm-dev-on' : 'm-dev-off');
-  document.getElementById('mDevSubInfo').textContent = (dev.computer_enabled ? '🟢 电脑当前允许学习使用' : '⛔ 电脑当前已远程暂停') + ' · 最近心跳：' + dev.last_seen;
+  document.getElementById('mDevSubInfo').textContent = (dev.computer_enabled ? '🟢 电脑当前允许学习使用' : '⛔ 电脑当前已远程暂停') + (dev.active_app_label ? (' · 实时动态：' + dev.active_app_label) : '') + ' · 最近心跳：' + dev.last_seen;
   document.getElementById('mTaskInput').value = dev.daily_task_note || '';
   document.getElementById('mQuizCount').value = String([5, 10, 15, 20].indexOf(dev.daily_quiz_count) >= 0 ? dev.daily_quiz_count : 5);
   var list = document.getElementById('mAppAuthList');
@@ -856,6 +860,155 @@ function loadStudySummary() {
     }).catch(function () {});
 }
 setTimeout(loadStudySummary, 400);
+
+// 7. 家长端每周「孩子全景成长周报」原生弹窗
+async function openWeeklyReportModal() {
+  var old = document.getElementById('mWeeklyRepOv');
+  if (old) old.remove();
+  var ov = document.createElement('div');
+  ov.id = 'mWeeklyRepOv';
+  ov.style.cssText = 'position:fixed;inset:0;z-index:99997;background:rgba(15,23,42,.72);backdrop-filter:blur(8px);display:flex;align-items:flex-end;justify-content:center;padding:10px';
+  ov.innerHTML = '<div style="width:min(460px,100%);max-height:88vh;overflow-y:auto;background:#fff;border-radius:26px;padding:18px 16px 22px;box-shadow:0 24px 60px rgba(0,0,0,.4)">'
+    + '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px"><strong style="font-size:16px;color:#0f172a">📊 孩子全景成长周报</strong><button type="button" id="mWrClose" style="border:0;background:#f1f5f9;border-radius:999px;padding:5px 12px;font-size:12px;font-weight:800;cursor:pointer">关闭</button></div>'
+    + '<div id="mWrBody" style="font-size:13px;color:#475569;text-align:center;padding:24px 0">⏳ 正在汇总智学中心、多邻国、科学实验室与错题数据…</div>'
+    + '</div>';
+  document.body.appendChild(ov);
+  document.getElementById('mWrClose').onclick = function () { ov.remove(); };
+  ov.onclick = function (e) { if (e.target === ov) ov.remove(); };
+  try {
+    var r = await fetch('/api/mobile/weekly-report?_t=' + Date.now(), { credentials: 'same-origin' });
+    var d = await r.json();
+    var body = document.getElementById('mWrBody');
+    if (!d || !d.ok) { body.textContent = (d && d.error) || '周报生成失败，请稍后重试'; return; }
+    var s = d.summary || {};
+    var esc = function (v) { return String(v == null ? '' : v).replace(/</g, '&lt;'); };
+    var kidsHtml = (d.kids || []).map(function (k) {
+      return '<span style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:999px;background:#eef2ff;color:#3730a3;font-size:12px;font-weight:800">👧 ' + esc(k.name) + (k.grade ? ('·' + esc(k.grade)) : '') + ' · 🪙' + (k.points || 0) + '分</span>';
+    }).join(' ');
+    var weakHtml = (d.weak_topics || []).length
+      ? d.weak_topics.map(function (w) { return '<div style="padding:6px 10px;border-radius:10px;background:#fef2f2;color:#b91c1c;font-size:12px;margin-top:6px">📌 ' + esc(w) + '</div>'; }).join('')
+      : '<div style="padding:8px 10px;border-radius:10px;background:#ecfdf5;color:#15803d;font-size:12px;margin-top:6px">✅ 本周无集中薄弱错题，基础非常扎实！</div>';
+    var advHtml = (d.advice || []).map(function (a) {
+      return '<div style="padding:7px 10px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;color:#334155;font-size:12px;line-height:1.6;margin-top:6px">💡 ' + esc(a) + '</div>';
+    }).join('');
+    body.style.textAlign = 'left';
+    body.style.padding = '0';
+    body.innerHTML = '<div style="background:linear-gradient(135deg,#1d4ed8,#4f46e5,#0ea5e9);border-radius:18px;padding:14px;color:#fff;margin-bottom:12px">'
+      + '<div style="font-size:11.5px;opacity:.9">📅 ' + esc(d.period) + ' · ' + esc(d.week_key) + '</div>'
+      + '<div style="font-size:18px;font-weight:900;margin-top:4px">本周成长全景总览</div>'
+      + '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">' + (kidsHtml || '<span style="font-size:12px;opacity:.9">家庭学习空间</span>') + '</div>'
+      + '</div>'
+      + '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px">'
+      + '<div style="background:#f0fdf4;border-radius:14px;padding:10px 6px;text-align:center"><div style="font-size:18px;font-weight:900;color:#15803d">+' + (s.week_earned_points || 0) + '</div><div style="font-size:11px;color:#475569;margin-top:2px">本周赚积分</div></div>'
+      + '<div style="background:#eff6ff;border-radius:14px;padding:10px 6px;text-align:center"><div style="font-size:18px;font-weight:900;color:#1d4ed8">' + (s.week_records_count || 0) + '次</div><div style="font-size:11px;color:#475569;margin-top:2px">打卡学习</div></div>'
+      + '<div style="background:#fefce8;border-radius:14px;padding:10px 6px;text-align:center"><div style="font-size:18px;font-weight:900;color:#a16207">🔥' + (s.duo_streak || 0) + '天</div><div style="font-size:11px;color:#475569;margin-top:2px">多邻国连胜</div></div>'
+      + '<div style="background:#f5f3ff;border-radius:14px;padding:10px 6px;text-align:center"><div style="font-size:18px;font-weight:900;color:#6d28d9">' + (s.duo_xp || 0) + '</div><div style="font-size:11px;color:#475569;margin-top:2px">英语经验XP</div></div>'
+      + '<div style="background:#ecfeff;border-radius:14px;padding:10px 6px;text-align:center"><div style="font-size:18px;font-weight:900;color:#0e7490">' + (s.sci_badges || 0) + '枚</div><div style="font-size:11px;color:#475569;margin-top:2px">科学徽章</div></div>'
+      + '<div style="background:#fff1f2;border-radius:14px;padding:10px 6px;text-align:center"><div style="font-size:18px;font-weight:900;color:#be123c">' + (s.photo_mistakes_count || 0) + '道</div><div style="font-size:11px;color:#475569;margin-top:2px">错题举一反三</div></div>'
+      + '</div>'
+      + '<div style="font-size:13px;font-weight:900;color:#0f172a;margin-top:8px">🎯 薄弱知识点追踪</div>' + weakHtml
+      + '<div style="font-size:13px;font-weight:900;color:#0f172a;margin-top:12px">👨‍👩‍👧 家长陪伴与提升建议</div>' + advHtml;
+  } catch (e) {
+    var b2 = document.getElementById('mWrBody');
+    if (b2) b2.textContent = '网络异常，请稍后重试';
+  }
+}
+
+// 8. AI 拍照录错题 + 同类变式题自动举一反三
+function openPhotoMistakeModal() {
+  var old = document.getElementById('mPmOv');
+  if (old) old.remove();
+  var ov = document.createElement('div');
+  ov.id = 'mPmOv';
+  ov.style.cssText = 'position:fixed;inset:0;z-index:99997;background:rgba(15,23,42,.72);backdrop-filter:blur(8px);display:flex;align-items:flex-end;justify-content:center;padding:10px';
+  ov.innerHTML = '<div style="width:min(460px,100%);max-height:90vh;overflow-y:auto;background:#fff;border-radius:26px;padding:18px 16px 22px;box-shadow:0 24px 60px rgba(0,0,0,.4)">'
+    + '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px"><strong style="font-size:16px;color:#0f172a">📸 AI 拍错题 · 自动举一反三</strong><button type="button" id="mPmClose" style="border:0;background:#f1f5f9;border-radius:999px;padding:5px 12px;font-size:12px;font-weight:800;cursor:pointer">关闭</button></div>'
+    + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">'
+    + '<select id="mPmSub" style="height:38px;border:1.5px solid #e2e8f0;border-radius:12px;padding:0 10px;font-weight:800"><option>数学</option><option>语文</option><option>英语</option><option>科学</option></select>'
+    + '<select id="mPmGrade" style="height:38px;border:1.5px solid #e2e8f0;border-radius:12px;padding:0 10px;font-weight:800"><option>1年级</option><option>2年级</option><option selected>3年级</option><option>4年级</option><option>5年级</option><option>6年级</option><option>初中</option></select>'
+    + '</div>'
+    + '<label style="display:block;border:2px dashed #93c5fd;background:#eff6ff;border-radius:16px;padding:14px;text-align:center;cursor:pointer;margin-bottom:10px">'
+    + '<div style="font-size:26px">📷</div><div id="mPmFileHint" style="font-size:12.5px;font-weight:800;color:#1d4ed8;margin-top:4px">点击拍照或从相册选择错题照片</div>'
+    + '<input type="file" id="mPmFile" accept="image/*" capture="environment" style="display:none">'
+    + '</label>'
+    + '<img id="mPmPreview" style="display:none;width:100%;max-height:160px;object-fit:contain;border-radius:12px;background:#f8fafc;margin-bottom:10px" alt="错题预览">'
+    + '<textarea id="mPmNote" rows="2" placeholder="可选：补充题目文字或孩子卡壳的地方（如：24×5算成了100、分不清一般过去时）" style="width:100%;border:1.5px solid #e2e8f0;border-radius:12px;padding:10px;font-size:13px;resize:none;margin-bottom:10px"></textarea>'
+    + '<button type="button" id="mPmSubmit" class="m-btn-primary" style="height:44px;font-size:14px">✨ AI 解析错题并生成举一反三变式题</button>'
+    + '<div id="mPmResult" style="margin-top:12px"></div>'
+    + '</div>';
+  document.body.appendChild(ov);
+  document.getElementById('mPmClose').onclick = function () { ov.remove(); };
+  ov.onclick = function (e) { if (e.target === ov) ov.remove(); };
+  var imgData = '';
+  document.getElementById('mPmFile').onchange = function (ev) {
+    var f = ev.target.files && ev.target.files[0];
+    if (!f) return;
+    document.getElementById('mPmFileHint').textContent = '✅ 已选择：' + f.name;
+    var rd = new FileReader();
+    rd.onload = function () {
+      imgData = String(rd.result || '');
+      var pr = document.getElementById('mPmPreview');
+      if (pr && imgData) { pr.src = imgData; pr.style.display = 'block'; }
+    };
+    rd.readAsDataURL(f);
+  };
+  document.getElementById('mPmSubmit').onclick = async function () {
+    var btn = this;
+    var note = (document.getElementById('mPmNote').value || '').trim();
+    var sub = document.getElementById('mPmSub').value || '数学';
+    var grade = document.getElementById('mPmGrade').value || '3年级';
+    if (!imgData && !note) { showBanner('请先拍照上传错题或输入题目内容', 2000); return; }
+    btn.disabled = true; btn.textContent = '🤖 AI 老师正在拆解错因与出变式题…';
+    try {
+      var r = await fetch('/api/mobile/photo-mistake', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ subject: sub, grade: grade, note: note, has_image: !!imgData })
+      });
+      var d = await r.json();
+      var res = document.getElementById('mPmResult');
+      if (!d || !d.ok || !d.item) { res.innerHTML = '<div style="color:#dc2626;font-size:12.5px">解析失败，请稍后重试</div>'; return; }
+      var it = d.item;
+      var esc = function (v) { return String(v == null ? '' : v).replace(/</g, '&lt;'); };
+      var stepsHtml = (it.steps || []).map(function (st) {
+        return '<div style="font-size:12.5px;color:#334155;padding:4px 0;line-height:1.55">' + esc(st) + '</div>';
+      }).join('');
+      var varsHtml = (it.variants || []).map(function (vq, idx) {
+        var opts = (vq.opts || []).map(function (op) {
+          return '<button type="button" class="m-pm-opt" data-ans="' + esc(vq.ans) + '" data-val="' + esc(op) + '" data-exp="' + esc(vq.explain || '') + '" style="border:1.5px solid #cbd5e1;border-radius:10px;padding:7px 10px;background:#fff;font-size:12.5px;font-weight:800;cursor:pointer;text-align:left">' + esc(op) + '</button>';
+        }).join('');
+        return '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:10px;margin-top:8px">'
+          + '<div style="font-size:12.5px;font-weight:900;color:#0f172a">📝 变式题 ' + (idx + 1) + '：' + esc(vq.q) + '</div>'
+          + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px">' + opts + '</div>'
+          + '<div class="m-pm-fb" style="font-size:11.5px;margin-top:6px;font-weight:700"></div>'
+          + '</div>';
+      }).join('');
+      res.innerHTML = '<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:14px;padding:12px">'
+        + '<div style="font-size:13px;font-weight:900;color:#15803d;margin-bottom:4px">✅ 已收入错题本 · AI 三步讲透（' + esc(it.subject) + '）</div>'
+        + stepsHtml + '</div>'
+        + '<div style="font-size:13px;font-weight:900;color:#0f172a;margin-top:10px">🎯 马上练 2 道同类变式题（举一反三）</div>' + varsHtml;
+      res.querySelectorAll('.m-pm-opt').forEach(function (ob) {
+        ob.onclick = function () {
+          var box = ob.parentElement.parentElement;
+          var fb = box.querySelector('.m-pm-fb');
+          var ok = ob.getAttribute('data-val') === ob.getAttribute('data-ans');
+          ob.style.background = ok ? '#dcfce7' : '#fee2e2';
+          ob.style.borderColor = ok ? '#16a34a' : '#dc2626';
+          ob.style.color = ok ? '#15803d' : '#b91c1c';
+          if (fb) {
+            fb.style.color = ok ? '#15803d' : '#dc2626';
+            fb.textContent = (ok ? '🎉 答对啦！举一反三成功！' : '💡 再想想哦，正确答案是：' + ob.getAttribute('data-ans') + '。') + ' ' + ob.getAttribute('data-exp');
+          }
+        };
+      });
+    } catch (e) {
+      showBanner('⚠️ 网络异常，请稍后重试', 2000);
+    } finally {
+      btn.disabled = false; btn.textContent = '✨ AI 解析错题并生成举一反三变式题';
+    }
+  };
+}
 
 async function doNativeLogout() {
   try { await fetch('/logout', { credentials: 'same-origin' }); } catch (e) {}

@@ -259,6 +259,33 @@ def _device_token_persist_cookie(resp):
             resp.set_cookie('zhixu_dev_token', tok, httponly=False, samesite='Lax', max_age=86400 * 30)
         except Exception:
             pass
+    # 静态资源长期强缓存（带版本号 ?v= 或 vendor/icons 目录），加速移动 App 与电脑端二次打开
+    if resp.status_code == 200 and p.startswith('/static/'):
+        if request.args.get('v') or p.startswith('/static/vendor/') or p.startswith('/static/icons/'):
+            resp.headers['Cache-Control'] = 'public, max-age=31536000, immutable'
+    # 全局 HTTP Gzip 压缩：对 HTML/JS/CSS/JSON/SVG (>1KB) 体积压缩 75%~80%，跳过流式/已压缩响应
+    try:
+        if (
+            resp.status_code == 200
+            and not resp.direct_passthrough
+            and 'Content-Encoding' not in resp.headers
+            and 'gzip' in (request.headers.get('Accept-Encoding') or '').lower()
+        ):
+            mt = (resp.mimetype or '').lower()
+            if mt in ('text/html', 'text/css', 'application/javascript', 'text/javascript', 'application/json', 'image/svg+xml'):
+                raw_data = resp.get_data()
+                if raw_data and len(raw_data) > 1024:
+                    import gzip as _gzip
+                    gz_data = _gzip.compress(raw_data, compresslevel=5)
+                    if len(gz_data) < len(raw_data):
+                        resp.set_data(gz_data)
+                        resp.headers['Content-Encoding'] = 'gzip'
+                        resp.headers['Content-Length'] = str(len(gz_data))
+                        vary = resp.headers.get('Vary', '')
+                        if 'accept-encoding' not in vary.lower():
+                            resp.headers['Vary'] = (vary + ', Accept-Encoding').lstrip(', ')
+    except Exception:
+        pass
     return resp
 
 

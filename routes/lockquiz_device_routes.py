@@ -11,6 +11,16 @@ def lq_api_remote_control():
     cver = (request.args.get('client_ver') or '').strip()[:30]
     if cver and hasattr(dev, 'client_version'):
         dev.client_version = cver
+    active_app = (request.args.get('active_app') or '').strip()[:40]
+    if active_app:
+        try:
+            _dcfg_tmp = _lq_load_cfg(dev)
+            if _dcfg_tmp.get('active_app_label') != active_app:
+                _dcfg_tmp['active_app_label'] = active_app
+                _dcfg_tmp['active_app_at'] = time.time()
+                dev.config_json = json.dumps(_dcfg_tmp, ensure_ascii=False)
+        except Exception:
+            pass
     db.session.commit()
     rc = _get_device_remote_control(dev)
     dev_cfg = _lq_load_cfg(dev)
@@ -1965,10 +1975,25 @@ def api_mobile_pc_control():
             rc = _get_device_remote_control(d)
             dcfg = _lq_load_cfg(d)
             online = bool(d.last_seen and abs((now_dt - d.last_seen).total_seconds()) <= 90)
+            hard_lock_at = float(dcfg.get('hard_lock_at') or 0)
+            open_now_at = float(dcfg.get('open_now_at') or 0)
+            is_locked = (not bool(rc.get('computer_enabled', True))) or (hard_lock_at > 0 and hard_lock_at >= open_now_at)
+            live_app = str(dcfg.get('active_app_label') or '').strip()
+            live_app_at = float(dcfg.get('active_app_at') or 0)
+            if not online:
+                active_label = '⚪ 离线'
+            elif is_locked:
+                active_label = '🔒 锁屏打卡中'
+            elif live_app and (time.time() - live_app_at) <= 600:
+                active_label = f'📚 正在学：{live_app}'
+            else:
+                active_label = '🟢 在线学习中'
             out.append({
                 'id': d.id,
                 'name': d.name or f'学习电脑 #{d.id}',
                 'online': online,
+                'is_locked': is_locked,
+                'active_app_label': active_label,
                 'last_seen': d.last_seen.strftime('%m-%d %H:%M') if d.last_seen else '从未在线',
                 'computer_enabled': bool(rc.get('computer_enabled', True)),
                 'lock_message': str(rc.get('lock_message') or ''),
