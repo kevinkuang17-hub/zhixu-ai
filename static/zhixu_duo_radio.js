@@ -288,7 +288,7 @@
       return '<div style="display:flex;flex-direction:column;align-items:center;gap:8px;flex:1">'
         + '<span style="font-size:13px;font-weight:900;color:' + (i === litCnt - 1 ? '#ff9600' : '#94a3b8') + '">' + lbl + '</span>'
         + (isChest
-          ? '<div style="width:34px;height:34px;border-radius:10px;background:' + (isDone ? '#fef08a' : '#f1f5f9') + ';display:flex;align-items:center;justify-content:center;font-size:20px">🎁</div>'
+          ? '<button type="button" onclick="window.ZXDuoVivid && ZXDuoVivid.openWeeklyRewardModal(' + streak + ')" style="width:34px;height:34px;border:0;border-radius:10px;background:' + (isDone ? '#fef08a' : '#f1f5f9') + ';display:flex;align-items:center;justify-content:center;font-size:20px;cursor:pointer" title="点击查看一星期完美连胜周大宝箱奖励">🎁</button>'
           : '<div style="width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:900;color:#fff;background:' + (isDone ? 'linear-gradient(135deg,#ff9600,#f59e0b)' : '#e5e5e5') + ';box-shadow:' + (isDone ? '0 3px 10px rgba(255,150,0,.35)' : 'none') + '">' + (isDone ? '✓' : '') + '</div>')
         + '</div>';
     }).join('');

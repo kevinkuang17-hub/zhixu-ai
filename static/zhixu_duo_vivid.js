@@ -234,6 +234,148 @@
     document.body.appendChild(m);
   }
 
+  /* ===== 1:1 多邻国标志性全套 WebAudio 提示音引擎 (ZXDuoSfx) ===== */
+  var _sfxAc = null;
+  function getSfxAc() {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    if (!_sfxAc) _sfxAc = new AC();
+    if (_sfxAc.state === 'suspended') { try { _sfxAc.resume(); } catch (_) {} }
+    return _sfxAc;
+  }
+  function tone(ac, freq, delay, dur, vol, type, endFreq) {
+    var t0 = ac.currentTime + (delay || 0);
+    var o = ac.createOscillator(), g = ac.createGain();
+    o.type = type || 'sine';
+    o.frequency.setValueAtTime(freq, t0);
+    if (endFreq) o.frequency.exponentialRampToValueAtTime(endFreq, t0 + dur);
+    g.gain.setValueAtTime(0.0008, t0);
+    g.gain.linearRampToValueAtTime(vol || 0.16, t0 + Math.min(0.014, dur * 0.2));
+    g.gain.exponentialRampToValueAtTime(0.0008, t0 + dur);
+    o.connect(g); g.connect(ac.destination);
+    o.start(t0); o.stop(t0 + dur + 0.03);
+  }
+  function playDuoSfx(kind) {
+    try {
+      var ac = getSfxAc();
+      if (!ac) return;
+      if (kind === 'ding' || kind === 'ok') {
+        // 1:1 多邻国经典清脆上升双音 "Ba-Ding!" (B5 → E6)
+        tone(ac, 987.77, 0.00, 0.11, 0.16, 'triangle');
+        tone(ac, 1318.51, 0.08, 0.24, 0.20, 'sine');
+        tone(ac, 2637.02, 0.08, 0.14, 0.06, 'sine');
+      } else if (kind === 'wrong' || kind === 'bad') {
+        // 1:1 多邻国柔和下降双音 "Boop-Boop" (D4 → B3)
+        tone(ac, 293.66, 0.00, 0.12, 0.16, 'triangle', 265);
+        tone(ac, 246.94, 0.11, 0.22, 0.17, 'triangle', 220);
+      } else if (kind === 'tap' || kind === 'pop') {
+        tone(ac, 783.99, 0.00, 0.045, 0.11, 'sine', 620);
+      } else if (kind === 'combo3') {
+        // 答对 3 题：欢快三连上升和弦 C5 → E5 → G5 → C6
+        [523.25, 659.25, 783.99, 1046.50].forEach(function (f, i) {
+          tone(ac, f, i * 0.075, 0.18, 0.17, 'triangle');
+        });
+      } else if (kind === 'combo5') {
+        // 答对 5 题：闪亮五连音欢呼 + 高音铃声
+        [523.25, 659.25, 783.99, 987.77, 1046.50, 1318.51].forEach(function (f, i) {
+          tone(ac, f, i * 0.065, 0.22, 0.17, 'triangle');
+        });
+      } else if (kind === 'combo10') {
+        // 答对 10 题：传奇大三和弦凯旋号角
+        [523.25, 659.25, 783.99, 1046.50, 1318.51, 1567.98].forEach(function (f, i) {
+          tone(ac, f, i * 0.06, 0.28, 0.18, 'triangle');
+          tone(ac, f * 1.5, i * 0.06 + 0.02, 0.16, 0.05, 'sine');
+        });
+      } else if (kind === 'lesson_win' || kind === 'win') {
+        // 1:1 多邻国通关结算经典 5 音胜利号角
+        var seq = [[523.25, 0], [659.25, 0.09], [783.99, 0.18], [1046.50, 0.28], [783.99, 0.42], [1046.50, 0.52]];
+        seq.forEach(function (p, i) {
+          tone(ac, p[0], p[1], i === seq.length - 1 ? 0.48 : 0.16, 0.18, 'triangle');
+        });
+        tone(ac, 1318.51, 0.52, 0.48, 0.12, 'sine');
+        tone(ac, 1567.98, 0.52, 0.48, 0.10, 'sine');
+      } else if (kind === 'week_perfect') {
+        // 满一星期 7 天完美连胜周：皇家宝箱凯旋乐 + 竖琴滑音
+        [523.25, 659.25, 783.99, 1046.50, 1174.66, 1318.51, 1567.98, 2093.00].forEach(function (f, i) {
+          tone(ac, f, i * 0.065, 0.34, 0.16, 'triangle');
+        });
+        tone(ac, 1046.50, 0.56, 0.55, 0.16, 'sine');
+        tone(ac, 1318.51, 0.56, 0.55, 0.14, 'sine');
+        tone(ac, 1567.98, 0.56, 0.55, 0.14, 'sine');
+      } else if (kind === 'chest_open' || kind === 'gem') {
+        [880, 1174.66, 1318.51, 1760].forEach(function (f, i) {
+          tone(ac, f, i * 0.055, 0.22, 0.15, 'sine');
+        });
+      } else if (kind === 'streak_up') {
+        tone(ac, 440, 0.00, 0.18, 0.14, 'sine', 880);
+        tone(ac, 1046.50, 0.14, 0.32, 0.18, 'triangle');
+        tone(ac, 1318.51, 0.18, 0.32, 0.14, 'sine');
+      }
+    } catch (_) {}
+  }
+  window.ZXDuoSfx = { play: playDuoSfx };
+
+  function awardDuoGems(n, addFreeze) {
+    try {
+      var ds = JSON.parse(localStorage.getItem('zhixu_duo_v2') || '{}') || {};
+      ds.gems = (Number(ds.gems) || 120) + Number(n || 0);
+      if (addFreeze) ds.freeze = (Number(ds.freeze) || 0) + Number(addFreeze);
+      localStorage.setItem('zhixu_duo_v2', JSON.stringify(ds));
+      var gEl = document.getElementById('duoGemsNum');
+      if (gEl) gEl.textContent = ds.gems;
+    } catch (_) {}
+  }
+
+  /* ===== 1:1 多邻国「一星期 7 天完美连胜周」黄金大宝箱奖励弹窗 ===== */
+  function openWeeklyRewardModal(streakDays) {
+    var old = document.getElementById('zxDuoWeekModal');
+    if (old) old.remove();
+    var st = loadSt();
+    var s = Number(streakDays || calcStreak(st.days));
+    var ready = s >= 7;
+    var claimedKey = 'zx_duo_week_claim_' + Math.floor(s / 7);
+    var already = false;
+    try { already = localStorage.getItem(claimedKey) === '1'; } catch (_) {}
+
+    var m = document.createElement('div');
+    m.id = 'zxDuoWeekModal';
+    m.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.74);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:16px;font-family:"DIN Round Pro","PingFang SC","Microsoft YaHei",sans-serif';
+    m.onclick = function (e) { if (e.target === m) m.remove(); };
+    m.innerHTML = '<div style="max-width:410px;width:100%;background:#fff;border-radius:28px;overflow:hidden;box-shadow:0 28px 64px rgba(0,0,0,.42);text-align:center">'
+      + '<div style="background:linear-gradient(135deg,#ff9600,#ffc800);padding:22px 18px 18px;color:#fff">'
+      + '<div style="font-size:58px;line-height:1">🏆🎁🔥</div>'
+      + '<div style="font-size:22px;font-weight:900;margin-top:8px">一星期完美连胜周奖励</div>'
+      + '<div style="font-size:13px;font-weight:800;opacity:.95;margin-top:4px">' + (ready ? ('🎉 太牛啦！你已连续坚持 ' + s + ' 天！') : ('当前连胜 ' + s + ' 天 · 满 7 天即可开启周宝箱！')) + '</div>'
+      + '</div>'
+      + '<div style="padding:18px 20px 22px">'
+      + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;text-align:left">'
+      + '<div style="background:#eff6ff;border:2px solid #bae6fd;border-radius:16px;padding:10px 12px"><div style="font-size:22px">💎</div><strong style="font-size:13.5px;color:#0369a1">+100 蓝宝石</strong><div style="font-size:11px;color:#64748b">商店任意买道具</div></div>'
+      + '<div style="background:#f0fdf4;border:2px solid #bbf7d0;border-radius:16px;padding:10px 12px"><div style="font-size:22px">❄️</div><strong style="font-size:13.5px;color:#15803d">连胜冰盾 ×1</strong><div style="font-size:11px;color:#64748b">防断签护身符</div></div>'
+      + '<div style="background:#faf5ff;border:2px solid #e9d5ff;border-radius:16px;padding:10px 12px"><div style="font-size:22px">⚡</div><strong style="font-size:13.5px;color:#6d28d9">15分钟 2× XP</strong><div style="font-size:11px;color:#64748b">闯关经验翻倍</div></div>'
+      + '<div style="background:#fff7ed;border:2px solid #fed7aa;border-radius:16px;padding:10px 12px"><div style="font-size:22px">🧩</div><strong style="font-size:13.5px;color:#c2410c">雪上飞拼图 +1</strong><div style="font-size:11px;color:#64748b">限定套装碎片</div></div>'
+      + '</div>'
+      + (ready && !already
+        ? '<button type="button" id="zxClaimWeekBtn" style="width:100%;height:48px;border:0;border-radius:16px;background:#58cc02;color:#fff;font-size:16px;font-weight:900;cursor:pointer;box-shadow:0 4px 0 #46a302">🎁 立即领取一星期超级大奖！</button>'
+        : '<button type="button" onclick="document.getElementById(\'zxDuoWeekModal\').remove()" style="width:100%;height:48px;border:0;border-radius:16px;background:#1cb0f6;color:#fff;font-size:15px;font-weight:900;cursor:pointer;box-shadow:0 4px 0 #1899d6">' + (already ? '✅ 本周大奖已领取，继续冲刺下一周！' : ('再打卡 ' + Math.max(1, 7 - s) + ' 天即可领取！加油！')) + '</button>')
+      + '</div></div>';
+    document.body.appendChild(m);
+    var claimBtn = m.querySelector('#zxClaimWeekBtn');
+    if (claimBtn) {
+      claimBtn.onclick = function () {
+        playDuoSfx('week_perfect');
+        awardDuoGems(100, 1);
+        try { localStorage.setItem(claimedKey, '1'); } catch (_) {}
+        if (window.ZXCreative) { ZXCreative.fireworks(); ZXCreative.activateDoubleXp && ZXCreative.activateDoubleXp(15); }
+        m.remove();
+        showComboBanner('🏆 一星期完美连胜周大奖已到账！+100💎 · 冰盾×1 · 双倍经验！', 'linear-gradient(135deg,#ff9600,#ec4899)');
+        if (window.ZXDuoRadio && ZXDuoRadio.unlockNextPuzzlePiece) {
+          var pIdx = ZXDuoRadio.unlockNextPuzzlePiece();
+          setTimeout(function () { ZXDuoRadio.openPuzzleBoard(pIdx); }, 700);
+        }
+      };
+    }
+  }
+
   function onAnswer(isOk, combo) {
     var st = loadSt();
     markTodayCheckin(st);
@@ -241,48 +383,72 @@
       if (combo > st.bestCombo) st.bestCombo = combo;
       if (window.ZXDuoPro) window.ZXDuoPro.recordProgress(5, combo, 0);
       if (combo === 3) {
-        var m3 = pick(MEMES.combo3);
-        showComboBanner(m3, 'linear-gradient(135deg,#22c55e,#10b981)');
+        playDuoSfx('combo3');
+        awardDuoGems(3, 0);
+        var m3 = '🔥 3 连对！太棒啦！(Great job!) +3💎 · ' + pick(MEMES.combo3);
+        showComboBanner(m3, 'linear-gradient(135deg,#58cc02,#10b981)');
         setBubble(m3);
       } else if (combo === 5) {
-        var m5 = pick(MEMES.combo5);
-        showComboBanner(m5, 'linear-gradient(135deg,#f59e0b,#ec4899)');
+        playDuoSfx('combo5');
+        awardDuoGems(5, 0);
+        var m5 = '⚡ 5 连对！势不可挡！(Unstoppable!) +5💎';
+        showComboBanner(m5, 'linear-gradient(135deg,#ff9600,#ec4899)');
         setBubble(m5);
         if (window.ZXCreative) ZXCreative.fireworks();
       } else if (combo >= 10 && combo % 5 === 0) {
+        playDuoSfx('combo10');
+        awardDuoGems(15, 0);
         st.chestsReady += 1;
-        var m10 = pick(MEMES.combo10);
-        showComboBanner(m10, 'linear-gradient(135deg,#6366f1,#ec4899,#f59e0b)');
+        var m10 = '👑 ' + combo + ' 连对！传奇大师！(Legendary!) 获黄金宝箱 +15💎';
+        showComboBanner(m10, 'linear-gradient(135deg,#6366f1,#ec4899,#ff9600)');
         setBubble(m10);
         if (window.ZXCreative) ZXCreative.fireworks();
       } else {
+        playDuoSfx('ding');
         setBubble(pick(MEMES.ok));
       }
       saveSt(st);
       renderBar();
     } else {
+      playDuoSfx('wrong');
       var mw = pick(MEMES.wrong);
       setBubble(mw);
       showComboBanner(mw, 'linear-gradient(135deg,#64748b,#475569)');
     }
   }
 
-  function onLessonWin() {
+  function onLessonWin(acc) {
     var st = loadSt();
     markTodayCheckin(st);
     st.lessonsTowardChest += 1;
+    var streakNow = calcStreak(st.days);
+    playDuoSfx('lesson_win');
     if (window.ZXDuoPro) window.ZXDuoPro.recordProgress(20, 0, 1);
-    if (st.lessonsTowardChest % 2 === 0) {
+    if (Number(acc) >= 100) {
+      awardDuoGems(10, 0);
+      showComboBanner('💎 零失误完美通关！(Perfect Lesson!) 额外奖励 +10💎！', 'linear-gradient(135deg,#1cb0f6,#58cc02)');
+    } else if (st.lessonsTowardChest % 2 === 0) {
       st.chestsReady += 1;
       showComboBanner('🎁 通关达成！获得 1 个黄金拼图宝箱，快回首页打开！', 'linear-gradient(135deg,#f59e0b,#ea580c)');
     } else {
       showComboBanner('🔥 闯关成功！再闯 1 关就能开黄金拼图宝箱啦！', 'linear-gradient(135deg,#22c55e,#06b6d4)');
     }
+    if (streakNow === 3) {
+      var k3 = 'zx_duo_3day_claim';
+      try {
+        if (localStorage.getItem(k3) !== '1') {
+          localStorage.setItem(k3, '1');
+          awardDuoGems(20, 0);
+          setTimeout(function () { playDuoSfx('gem'); showComboBanner('🔥 连续打卡 3 天达成！奖励 +20💎 蓝宝石！', 'linear-gradient(135deg,#ff9600,#f59e0b)'); }, 900);
+        }
+      } catch (_) {}
+    }
     saveSt(st);
     renderBar();
-    if (window.ZXDuoRadio && ZXDuoRadio.openStreakCelebration) {
-      var streakNow = calcStreak(st.days);
-      setTimeout(function () { ZXDuoRadio.openStreakCelebration(streakNow); }, 450);
+    if (streakNow >= 7 && streakNow % 7 === 0) {
+      setTimeout(function () { playDuoSfx('week_perfect'); openWeeklyRewardModal(streakNow); }, 650);
+    } else if (window.ZXDuoRadio && ZXDuoRadio.openStreakCelebration) {
+      setTimeout(function () { playDuoSfx('streak_up'); ZXDuoRadio.openStreakCelebration(streakNow); }, 550);
     }
   }
 
@@ -416,10 +582,11 @@
     openChest: openChest,
     openAlbum: openAlbum,
     openReportModal: openReportModal,
+    openWeeklyRewardModal: openWeeklyRewardModal,
     pokeOwl: function () {
       var txt = pick(MEMES.idle);
       setBubble(txt);
-      if (window.ZXCreative) ZXCreative.sfx('pop');
+      playDuoSfx('tap');
     }
   };
 
