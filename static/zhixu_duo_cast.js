@@ -459,38 +459,65 @@
     var sz = size || 84;
     var flatBg = opts && opts.flatBg;
     var noBg = opts && opts.noBg;
+    var logoCard = opts && opts.logoCard;
     var bgRect = noBg ? '' : (flatBg
-      ? '<rect x="0" y="0" width="120" height="120" fill="#58cc02" opacity=".12"/>'
-      : '<rect x="2" y="2" width="116" height="116" rx="28" fill="#ddf4ff"/>');
-    var mouthOpen = mood === 'talk' || mood === 'cheer' || !mood || mood === 'idle';
-    var beak = mouthOpen
-      ? '<path d="M51 62 Q60 54 69 62 Q66 75 60 76 Q54 75 51 62 Z" fill="#ffb020"/>'
+      ? '<rect x="0" y="0" width="120" height="120" fill="#58cc02" opacity="0"/>'
+      : (logoCard
+        ? '<rect x="2" y="2" width="116" height="116" rx="28" fill="url(#zxDuoLogoBg)"/>'
+        : '<rect x="2" y="2" width="116" height="116" rx="28" fill="#dcfce7"/>'));
+    if (mood === 'cheer') {
+      // 图2右侧：年度/月度报告跃起欢呼鲜绿 Duo 小鸟
+      return '<svg viewBox="0 0 120 120" width="' + sz + '" height="' + sz + '" style="display:block;overflow:visible">'
+        + bgRect
+        + '<path d="M24 62 Q10 38 24 27 Q37 31 37 56 Z" fill="#58cc02"/>'
+        + '<path d="M88 68 Q108 72 106 86 Q94 90 83 80 Z" fill="#46a302"/>'
+        + '<path d="M26 54 C24 28 40 17 55 24 Q60 27 65 24 C80 17 96 28 94 54 C95 85 80 102 60 102 C40 102 25 85 26 54 Z" fill="#58cc02"/>'
+        + '<path d="M29 44 C31 24 44 19 56 26 Q60 29 64 26 C76 19 89 24 91 44 C82 34 70 32 60 36 C50 32 38 34 29 44 Z" fill="#89e219"/>'
+        + '<path d="M40 76 Q46 82 52 76 M54 81 Q60 87 66 81 M46 88 Q52 93 58 88" fill="none" stroke="#89e219" stroke-width="3.2" stroke-linecap="round"/>'
+        + '<ellipse cx="44" cy="49" rx="14.5" ry="15.5" transform="rotate(-8 44 49)" fill="#fff"/>'
+        + '<ellipse cx="76" cy="49" rx="14.5" ry="15.5" transform="rotate(8 76 49)" fill="#fff"/>'
+        + '<ellipse cx="46" cy="46" rx="8.6" ry="10" fill="#1e293b"/>'
+        + '<ellipse cx="74" cy="46" rx="8.6" ry="10" fill="#1e293b"/>'
+        + '<circle cx="49" cy="42" r="3.2" fill="#fff"/><circle cx="77" cy="42" r="3.2" fill="#fff"/>'
+        + '<path d="M51 62 Q60 54 69 62 Q66 75 60 76 Q54 75 51 62 Z" fill="#ffb020"/>'
         + '<path d="M54 64 Q60 60 66 64 Q64 73 60 74 Q56 73 54 64 Z" fill="#7c2d12"/>'
         + '<ellipse cx="60" cy="71" rx="4.2" ry="2.6" fill="#fb7185"/>'
-      : '<path d="M51 61 Q60 55 69 61 Q64 71 60 72 Q56 71 51 61 Z" fill="#ffb020"/>';
+        + '<ellipse cx="43" cy="102" rx="9" ry="5.5" transform="rotate(14 43 102)" fill="#d97706"/>'
+        + '<ellipse cx="73" cy="95" rx="6" ry="10" transform="rotate(-10 73 95)" fill="#f59e0b"/>'
+        + '</svg>';
+    }
+    // 图1右侧 & 图2左侧：1:1 正面站立双尖耳鲜绿 Duo 小鸟（含浅绿双圆眼罩、3片肚皮羽毛、对称展开小翅与橙色双脚）
     return '<svg viewBox="0 0 120 120" width="' + sz + '" height="' + sz + '" style="display:block;overflow:visible">'
+      + '<defs><linearGradient id="zxDuoLogoBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0ea5e9"/><stop offset="100%" stop-color="#2563eb"/></linearGradient></defs>'
       + bgRect
-      /* 1:1 复刻图上欢呼举翅鲜绿 Duo 小鸟 */
-      + '<path d="M24 62 Q12 38 25 28 Q37 32 37 56 Z" fill="#58cc02"/>'
-      + '<path d="M88 68 Q108 72 106 86 Q94 90 83 80 Z" fill="#46a302"/>'
-      /* 圆滚滚身体 + 标志性 M 形曲面头顶眉脊 */
-      + '<path d="M26 54 C24 28 40 17 55 24 Q60 27 65 24 C80 17 96 28 94 54 C95 85 80 102 60 102 C40 102 25 85 26 54 Z" fill="#58cc02"/>'
-      + '<path d="M29 44 C31 24 44 19 56 26 Q60 29 64 26 C76 19 89 24 91 44 C82 34 70 32 60 36 C50 32 38 34 29 44 Z" fill="#89e219"/>'
-      /* 底部浅色阴影与 3 片萌绿肚皮小羽毛 */
-      + '<path d="M32 82 Q60 104 88 82 Q78 102 60 102 Q42 102 32 82 Z" fill="#46a302" opacity=".55"/>'
-      + '<path d="M40 76 Q46 82 52 76 Q46 84 40 76 Z M54 81 Q60 87 66 81 Q60 89 54 81 Z M46 88 Q52 93 58 88 Z" fill="#89e219"/>'
-      /* 标志性大白椭圆眼 + 蓝灰深瞳 + 星光高光 */
-      + '<ellipse cx="44" cy="49" rx="14.5" ry="15.5" transform="rotate(-8 44 49)" fill="#fff"/>'
-      + '<ellipse cx="76" cy="49" rx="14.5" ry="15.5" transform="rotate(8 76 49)" fill="#fff"/>'
-      + '<ellipse cx="46" cy="46" rx="8.8" ry="10.2" fill="#1e3a42"/>'
-      + '<ellipse cx="74" cy="46" rx="8.8" ry="10.2" fill="#1e3a42"/>'
-      + '<path d="M39 51 Q46 56 53 51" fill="none" stroke="#38bdf8" stroke-width="2.6" stroke-linecap="round" opacity=".55"/>'
-      + '<path d="M67 51 Q74 56 81 51" fill="none" stroke="#38bdf8" stroke-width="2.6" stroke-linecap="round" opacity=".55"/>'
-      + '<circle cx="49" cy="42" r="3.2" fill="#fff"/><circle cx="77" cy="42" r="3.2" fill="#fff"/>'
-      /* 开心张嘴橙黄小喙 + 欢跃橙色双脚 */
-      + beak
-      + '<ellipse cx="43" cy="102" rx="9" ry="5.5" transform="rotate(14 43 102)" fill="#d97706"/>'
-      + '<ellipse cx="73" cy="95" rx="6" ry="10" transform="rotate(-10 73 95)" fill="#f59e0b"/>'
+      /* 柔和地面阴影 */
+      + '<ellipse cx="60" cy="106" rx="28" ry="4.5" fill="rgba(0,0,0,.14)"/>'
+      /* 左右对称展开圆润小翅膀 */
+      + '<path d="M29 63 C16 66 11 78 17 85 C23 90 33 84 36 74 Z" fill="#46a302"/>'
+      + '<path d="M91 63 C104 66 109 78 103 85 C97 90 87 84 84 74 Z" fill="#46a302"/>'
+      /* 饱满圆润绿身 + 头顶双尖猫头鹰耳簇 */
+      + '<path d="M28 52 C27 32 33 17 44 21 C49 23 54 27 60 27 C66 27 71 23 76 21 C87 17 93 32 92 52 C94 82 81 98 60 98 C39 98 26 82 28 52 Z" fill="#58cc02"/>'
+      /* 标志性浅绿双圆连接大眼罩 */
+      + '<circle cx="44" cy="51" r="19" fill="#89e219"/>'
+      + '<circle cx="76" cy="51" r="19" fill="#89e219"/>'
+      + '<rect x="44" y="38" width="32" height="24" fill="#89e219"/>'
+      /* 大白椭圆眼 + 乌黑圆润瞳孔 + 亮白高光 */
+      + '<ellipse cx="44" cy="51" rx="13" ry="14.5" fill="#ffffff"/>'
+      + '<ellipse cx="76" cy="51" rx="13" ry="14.5" fill="#ffffff"/>'
+      + '<ellipse cx="46" cy="51" rx="7.6" ry="9" fill="#1e293b"/>'
+      + '<ellipse cx="74" cy="51" rx="7.6" ry="9" fill="#1e293b"/>'
+      + '<circle cx="43.5" cy="47" r="3" fill="#ffffff"/>'
+      + '<circle cx="71.5" cy="47" r="3" fill="#ffffff"/>'
+      /* 胸前 3 片浅绿羽毛波纹 */
+      + '<path d="M44 77 Q49 82 54 77" fill="none" stroke="#89e219" stroke-width="3.6" stroke-linecap="round"/>'
+      + '<path d="M66 77 Q71 82 76 77" fill="none" stroke="#89e219" stroke-width="3.6" stroke-linecap="round"/>'
+      + '<path d="M54 84 Q60 90 66 84" fill="none" stroke="#89e219" stroke-width="3.8" stroke-linecap="round"/>'
+      /* 圆润橙黄微笑小喙 */
+      + '<path d="M53 59 Q60 53 67 59 Q64 69 60 70 Q56 69 53 59 Z" fill="#ffb020"/>'
+      + '<path d="M55 62 Q60 66 65 62" fill="none" stroke="#d97706" stroke-width="1.6" stroke-linecap="round"/>'
+      /* 对称橙色圆脚丫 */
+      + '<ellipse cx="46" cy="99" rx="8.5" ry="5.2" fill="#f59e0b"/>'
+      + '<ellipse cx="74" cy="99" rx="8.5" ry="5.2" fill="#f59e0b"/>'
       + '</svg>';
   }
 
@@ -517,12 +544,12 @@
     { id: 'acc', label: '眼镜配饰', svg: '<svg viewBox="0 0 32 32" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="4.5" y="12" width="9.5" height="8" rx="3.2"/><rect x="18" y="12" width="9.5" height="8" rx="3.2"/><path d="M14 15.5 L18 15.5"/></svg>' }
   ];
 
-  function openDressUpModal() {
+  function openDressUpModal(initialTab) {
     var old = document.getElementById('zxZoeDressModal');
     if (old) old.remove();
     var st = loadAvatar();
-    // 默认直接打开图2同款「个人头像」海量定制界面（仍可随时切回「装扮套装」一键恢复绿鸟）
-    var mainTab = 'custom';
+    // 支持传参：'presets' 直达图1右侧「装扮套装 · 12套造型/鲜绿小鸟」，默认直达图1左侧「个人头像 · 1:1拽姐捏脸」
+    var mainTab = (initialTab === 'presets') ? 'presets' : 'custom';
     var subTab = 'eyes';
     var previewZoe = st.mode === 'zoe';
 
@@ -536,7 +563,7 @@
         + list.map(function (it) {
           var act = curVal === it.id;
           return '<button type="button" data-k="' + key + '" data-v="' + it.id + '" title="' + it.name + '" style="flex-shrink:0;width:54px;height:54px;border-radius:16px;padding:6px;cursor:pointer;background:' + (act ? '#ddf4ff' : '#fff') + ';border:2.5px solid ' + (act ? '#1cb0f6' : '#e5e5e5') + ';display:flex;align-items:center;justify-content:center">'
-            + '<span style="width:100%;height:100%;border-radius:10px;background:' + it.id + ';display:block"></span></button>';
+            + '<span style="width:100%;height:100%;border-radius:10px;background:' + it.id + ';display:flex;align-items:center;justify-content:center;color:#fff;font-size:18px;font-weight:900;text-shadow:0 1px 2px rgba(0,0,0,.35)">' + (act ? '✓' : '') + '</span></button>';
         }).join('') + '</div>';
     }
 
@@ -682,6 +709,12 @@
 
   function refreshTopAvatar() {
     var st = loadAvatar();
+    var brandLogo = document.getElementById('duoBrandLogoSlot');
+    if (brandLogo) {
+      brandLogo.innerHTML = st.mode === 'zoe'
+        ? renderZoeSvg(st, 42, 'idle', { flatBg: true })
+        : renderGreenBirdSvg(42, 'idle', { logoCard: true });
+    }
     var slot = document.getElementById('zxZoeMiniPortrait');
     if (slot) slot.innerHTML = renderActiveAvatarSvg(46, 'idle');
     var rightHero = document.getElementById('duoRightHeroAva');
