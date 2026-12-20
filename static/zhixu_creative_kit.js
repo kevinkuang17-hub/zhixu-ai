@@ -898,7 +898,7 @@ window.ZXCreative = (function () {
       var dl = {}, av = null, vv = null, sp = null, slp = null, bb = [];
       try { dl = JSON.parse(localStorage.getItem('zhixu_duo_v2') || '{}') || {}; } catch (_) {}
       try { bb = JSON.parse(localStorage.getItem('zx_blindbox_collection_v1') || '[]') || []; } catch (_) {}
-      try { av = JSON.parse(localStorage.getItem('zx_duo_zoe_avatar_v3') || 'null'); } catch (_) {}
+      try { av = JSON.parse(localStorage.getItem('zx_duo_zoe_avatar_v4') || 'null'); } catch (_) {}
       try { vv = JSON.parse(localStorage.getItem('zx_duo_vivid_v1') || 'null'); } catch (_) {}
       try { sp = JSON.parse(localStorage.getItem('zx_duo_ski_puzzle_v1') || 'null'); } catch (_) {}
       try { slp = JSON.parse(localStorage.getItem('zhixu_sl_passport_v2') || 'null'); } catch (_) {}
@@ -962,8 +962,8 @@ window.ZXCreative = (function () {
       }
       if (cl.duo_avatar && typeof cl.duo_avatar === 'object' && cl.duo_avatar.mode) {
         try {
-          if (!localStorage.getItem('zx_duo_zoe_avatar_v3')) {
-            localStorage.setItem('zx_duo_zoe_avatar_v3', JSON.stringify(cl.duo_avatar));
+          if (!localStorage.getItem('zx_duo_zoe_avatar_v4')) {
+            localStorage.setItem('zx_duo_zoe_avatar_v4', JSON.stringify(cl.duo_avatar));
             if (window.ZXDuoCast && ZXDuoCast.refreshTopAvatar) ZXDuoCast.refreshTopAvatar();
           }
         } catch (_) {}
@@ -1395,7 +1395,7 @@ window.ZXCreative = (function () {
       if (!document.getElementById('zxDuoCastScript')) {
         var dc = document.createElement('script');
         dc.id = 'zxDuoCastScript';
-        dc.src = '/static/zhixu_duo_cast.js?v=20261219g';
+        dc.src = '/static/zhixu_duo_cast.js?v=20261220a';
         (document.head || document.documentElement).appendChild(dc);
       }
       if (!document.getElementById('zxDuoProScript')) {

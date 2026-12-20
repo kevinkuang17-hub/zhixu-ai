@@ -6,7 +6,7 @@
 (function () {
   if (window.ZXDuoCast) return;
 
-  var AVATAR_KEY = 'zx_duo_zoe_avatar_v3';
+  var AVATAR_KEY = 'zx_duo_zoe_avatar_v4';
 
   var BG_COLORS = [
     { id: '#8c6ad9', name: '经典多邻国紫' },
@@ -151,27 +151,44 @@
     };
   }
 
+  function _validId(list, val, fallback) {
+    if (!val) return fallback;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === val) return val;
+    }
+    return fallback;
+  }
+
   function loadAvatar() {
+    var d = defaultAvatar();
     try {
-      var raw = localStorage.getItem(AVATAR_KEY)
-        || localStorage.getItem('zx_duo_zoe_avatar_v2')
-        || localStorage.getItem('zx_duo_zoe_avatar_v1')
-        || '{}';
-      var s = JSON.parse(raw) || {};
-      var d = defaultAvatar();
+      var raw = localStorage.getItem(AVATAR_KEY);
+      if (!raw) {
+        // 仅当 v3 存在且发型/服装全部合法时迁移；拒绝迁移旧版 v1/v2 脏数据（避免变成橙色爆炸头/粉色汉服）
+        var v3Raw = localStorage.getItem('zx_duo_zoe_avatar_v3');
+        if (v3Raw) {
+          var v3 = JSON.parse(v3Raw) || {};
+          var hairOk = HAIR_STYLES.some(function (x) { return x.id === v3.hair; });
+          var outfitOk = OUTFITS.some(function (x) { return x.id === v3.outfit; });
+          if (hairOk && outfitOk && v3.hair !== 'afro') {
+            raw = v3Raw;
+          }
+        }
+      }
+      var s = JSON.parse(raw || '{}') || {};
       return {
-        mode: s.mode || d.mode,
-        bg: s.bg || d.bg,
-        hair: s.hair || d.hair,
-        hairColor: s.hairColor || d.hairColor,
-        eyeColor: s.eyeColor || d.eyeColor,
-        expr: s.expr || d.expr,
-        outfit: s.outfit || d.outfit,
-        skin: s.skin || d.skin,
-        acc: s.acc || d.acc
+        mode: (s.mode === 'zoe' || s.mode === 'greenbird') ? s.mode : d.mode,
+        bg: _validId(BG_COLORS, s.bg, d.bg),
+        hair: _validId(HAIR_STYLES, s.hair, d.hair),
+        hairColor: _validId(HAIR_COLORS, s.hairColor, d.hairColor),
+        eyeColor: _validId(EYE_COLORS, s.eyeColor, d.eyeColor),
+        expr: _validId(EXPRESSIONS, s.expr, d.expr),
+        outfit: _validId(OUTFITS, s.outfit, d.outfit),
+        skin: _validId(SKINS, s.skin, d.skin),
+        acc: _validId(ACCS, s.acc, d.acc)
       };
     } catch (_) {
-      return defaultAvatar();
+      return d;
     }
   }
 
@@ -287,9 +304,13 @@
     } else if (a.hair === 'side_wave') {
       hairBack = '<path d="M26 120 Q18 88 34 56 C42 24 62 16 80 16 C100 16 118 28 124 60 Q138 92 126 120 Z" fill="' + hc + '"/>';
       hairFront = '<path d="M42 54 C46 24 64 16 80 16 C100 16 116 26 118 54 Q94 46 66 42 Q50 54 42 74 Z" fill="' + hc + '"/>';
-    } else {
+    } else if (a.hair === 'afro') {
       hairBack = '<circle cx="80" cy="54" r="46" fill="' + hc + '"/>';
       hairFront = '<path d="M48 48 Q64 36 80 42 Q96 36 112 48 Q104 28 80 26 Q56 28 48 48 Z" fill="' + hc + '"/>';
+    } else {
+      // 兜底永远回到 1:1 经典偏分拽姐，绝不误渲染爆炸头
+      hairBack = '<path d="M22 117 L40 50 C46 23 64 16 80 16 C98 16 114 26 121 52 L136 117 Q137 121 132 121 L26 121 Q21 121 22 117 Z" fill="' + hc + '"/>';
+      hairFront = '<path d="M40 50 C46 23 64 16 80 16 C98 16 114 26 121 52 L114 48 C96 48 80 42 71 34 L71 114 Q71 119 66 119 L25 119 Q21 119 22 115 Z" fill="' + hc + '"/>';
     }
 
     // 3. 脸部（1:1 图2 宽圆角方脸 + 右侧圆耳 + 脖子）
@@ -616,7 +637,7 @@
 
         var panel = '';
         if (subTab === 'eyes') {
-          panel = '<div style="font-size:15px;font-weight:900;color:#3c3c3c;margin:4px 0 6px">眼睛颜色（10色）</div>'
+          panel = '<div style="display:flex;align-items:center;justify-content:space-between;margin:4px 0 6px"><span style="font-size:15px;font-weight:900;color:#3c3c3c">眼睛颜色（10色）</span><button type="button" id="zxResetLilyBtn" style="border:1.5px solid #d8b4fe;background:#faf5ff;color:#7c3aed;border-radius:999px;padding:3px 10px;font-size:11px;font-weight:900;cursor:pointer">↺ 恢复经典拽姐</button></div>'
             + renderSwatches(EYE_COLORS, 'eyeColor', st.eyeColor)
             + '<div style="font-size:15px;font-weight:900;color:#3c3c3c;margin:10px 0 8px">表情（12种）</div>'
             + renderLiveGrid(EXPRESSIONS, 'expr', st.expr);
@@ -687,6 +708,14 @@
           }
         };
       });
+      var resetBtn = m.querySelector('#zxResetLilyBtn');
+      if (resetBtn) {
+        resetBtn.onclick = function () {
+          st = Object.assign(defaultAvatar(), { mode: 'zoe' });
+          if (window.ZXCreative) ZXCreative.sfx('pop');
+          renderBody();
+        };
+      }
       m.querySelectorAll('[data-k]').forEach(function (b) {
         b.onclick = function () {
           var k = b.getAttribute('data-k'), v = b.getAttribute('data-v');
