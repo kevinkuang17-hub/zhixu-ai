@@ -483,6 +483,9 @@ function startTimedUnlock(minutes, reason, opts = {}) {
     if (!unlockWarnedTwoMin && leftMs <= 2 * 60 * 1000 && win && !win.isDestroyed()) {
       unlockWarnedTwoMin = true;
       try {
+        win.webContents.executeJavaScript("try{if('speechSynthesis' in window){window.speechSynthesis.cancel();var u=new SpeechSynthesisUtterance('还有不到2分钟就要自动锁屏啦，请及时保存正在学习的资料哦！');u.lang='zh-CN';u.rate=1.02;window.speechSynthesis.speak(u);}}catch(_){}").catch(() => {});
+      } catch (_) {}
+      try {
         if (Notification && Notification.isSupported()) {
           new Notification({ title: '⏰ 还有 2 分钟就要自动锁屏啦', body: '请提前保存正在做的作业或文档，准备休息一下眼睛哦！' }).show();
         }
@@ -511,9 +514,11 @@ function dispatchDesktopToolAction(act, params) {
     closeUnlockCountdownHud();
     if (unlockCountdownTimer) { clearInterval(unlockCountdownTimer); unlockCountdownTimer = null; }
     if (win && !win.isDestroyed()) {
+      try { win.setKiosk(false); } catch (_) {}
       try { win.setFullScreen(false); } catch (_) {}
       try { win.hide(); } catch (_) {}
     }
+    reportLockStateToServer(true);
     createLockScreenWindow('已主动返回专注打卡锁屏');
   }
   else if (a === 'home') {
@@ -1925,9 +1930,8 @@ function reportLockStateToServer(isLocked) {
 function closeLockScreenSafely(opts = {}) {
   const keepTaskbarLocked = Boolean(opts && opts.keepTaskbarLocked);
   if (keepTaskbarLocked) {
-    // 仅关闭锁屏遮罩切换到授权学习壳：保持任务栏隐藏锁死，防止孩子未打卡就从任务栏切出去玩！
+    // 仅关闭锁屏遮罩切换到授权学习壳：保留 lock_state.json 让底层 Win键/Alt+Tab 键盘钩子与任务栏隐藏继续生效！
     lockActive = false;
-    try { const fp = lockStatePath(); if (fs.existsSync(fp)) fs.unlinkSync(fp); } catch (_) {}
     setWindowsTaskbarHidden(true);
   } else {
     setLockGuardianState(false);
@@ -2433,7 +2437,12 @@ function startRemoteControlPoller() {
     if (!lockCfg.deviceKey) return;
     const baseUrl = validBaseUrl(cfg.serverUrl) ? cfg.serverUrl.replace(/\/$/, '') : DEFAULT_URL;
     try {
-      const resp = await fetch(baseUrl + '/api/lockquiz/remote-control?client_ver=' + encodeURIComponent(PRODUCT_VERSION), {
+      const curAppLabel = (activeAppUsage && activeAppUsage.appName)
+        ? activeAppUsage.appName
+        : ((lockWin && !lockWin.isDestroyed()) ? '' : ((win && !win.isDestroyed() && win.isVisible()) ? '专属学习空间' : ''));
+      const pollUrl = baseUrl + '/api/lockquiz/remote-control?client_ver=' + encodeURIComponent(PRODUCT_VERSION)
+        + (curAppLabel ? ('&active_app=' + encodeURIComponent(curAppLabel)) : '');
+      const resp = await fetch(pollUrl, {
         method: 'GET',
         headers: { 'X-Device-Key': lockCfg.deviceKey, 'Accept': 'application/json' },
         signal: AbortSignal.timeout(8000),
@@ -2522,8 +2531,11 @@ function startRemoteControlPoller() {
         remoteLockWin.destroy();
         remoteLockWin = null;
       }
-      // 2. 家长「立即开放」/「临时开放 N 分钟」/「今天暂停」：精准同步时长与状态
+      // 2. 家长「立即开放」/「临时开放 N 分钟」/「今天暂停」：精准同步时长与状态（忽略早于主动锁屏的旧指令）
       const applyParentOpen = () => {
+        if (manualLockedAt > 0 && oAt > 0 && (oAt * 1000) < manualLockedAt) {
+          return;
+        }
         const nowMs = Date.now();
         const endToday = new Date();
         endToday.setHours(23, 59, 59, 999);

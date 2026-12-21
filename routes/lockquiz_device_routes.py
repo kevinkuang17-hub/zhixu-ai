@@ -1929,6 +1929,11 @@ def lq_remote_control():
             rc['allow_online_class'] = request.form.get('allow_online_class') == '1'
             rc['allow_screen_tools'] = request.form.get('allow_screen_tools') == '1'
             rc['video_guard_enabled'] = request.form.get('video_guard_enabled') == '1'
+            rc['game_guard_enabled'] = request.form.get('game_guard_enabled') == '1'
+            try:
+                rc['quiz_unlock_minutes'] = max(5, min(180, int(request.form.get('quiz_unlock_minutes') or rc.get('quiz_unlock_minutes') or 30)))
+            except Exception:
+                rc['quiz_unlock_minutes'] = 30
             rc['eye_care_enabled'] = request.form.get('eye_care_enabled') == '1'
             rc['eye_rest_202020_enabled'] = request.form.get('eye_rest_202020_enabled') == '1'
             rc['bedtime_lock_enabled'] = request.form.get('bedtime_lock_enabled') == '1'
@@ -2041,6 +2046,7 @@ def api_mobile_pc_control():
                     'allow_ai_apps': bool(rc.get('allow_ai_apps', False)),
                     'allow_wechat_checkin': bool(rc.get('allow_wechat_checkin', False)),
                     'allow_online_class': bool(rc.get('allow_online_class', False)),
+                    'allow_screen_tools': bool(rc.get('allow_screen_tools', False)),
                 },
             })
         return jsonify({'ok': True, 'devices': out})
@@ -2107,7 +2113,7 @@ def api_mobile_pc_control():
             'xiaodou_enabled', 'allow_learning', 'allow_duolingo', 'allow_science_lab',
             'allow_quiet_book', 'allow_perler_beads', 'allow_beatbox', 'allow_guka_squishy',
             'allow_story_book', 'allow_dream_town', 'allow_pets', 'allow_ai_apps',
-            'allow_wechat_checkin', 'allow_online_class',
+            'allow_wechat_checkin', 'allow_online_class', 'allow_screen_tools',
         }
         if key not in allowed_keys:
             return jsonify({'ok': False, 'error': '不支持的授权项'}), 400

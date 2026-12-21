@@ -255,7 +255,22 @@
             <input class="form-check-input" type="checkbox" name="video_guard_enabled" value="1" id="vgOn{{ d.id }}" {% if rc.video_guard_enabled %}checked{% endif %}>
             <label class="form-check-label text-danger" for="vgOn{{ d.id }}">🚨 实时监控视频软件/网页（发现即自动锁屏）</label>
           </div>
-          <p>每 4 秒实时巡检孩子电脑所有窗口与进程，一旦发现偷偷打开 B站/抖音/爱奇艺/腾讯视频/优酷/播放器，立刻自动全屏锁屏并通知家长！</p>
+          <p>每 3 秒实时巡检孩子电脑所有窗口与进程，一旦发现偷偷打开 B站/抖音/爱奇艺/腾讯视频/优酷/播放器，立刻自动全屏锁屏并通知家长！</p>
+        </div>
+        <div class="rc-sw" style="border-color:#fdba74;background:#fff7ed">
+          <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" name="game_guard_enabled" value="1" id="ggOn{{ d.id }}" {% if rc.get('game_guard_enabled', True) %}checked{% endif %}>
+            <label class="form-check-label text-danger" for="ggOn{{ d.id }}">🎮 严禁游戏与非常规娱乐软件（自动强杀拦截）</label>
+          </div>
+          <p>即使孩子打卡或积分打开电脑，一旦运行 Steam/原神/我的世界/迷你世界/蛋仔/4399/模拟器等游戏，自动强杀进程并锁屏告警！</p>
+          <div class="mt-2 d-flex align-items-center gap-2 flex-wrap">
+            <label class="small fw-bold text-dark mb-0" for="quMin{{ d.id }}">⏱️ 打卡/通关单次开放电脑时长：</label>
+            <select name="quiz_unlock_minutes" id="quMin{{ d.id }}" class="form-select form-select-sm" style="width:auto">
+              {% for m_opt in [15, 20, 30, 45, 60, 90, 120] %}
+              <option value="{{ m_opt }}" {% if (rc.get('quiz_unlock_minutes') or 30)|int == m_opt %}selected{% endif %}>{{ m_opt }} 分钟（到期自动锁屏）</option>
+              {% endfor %}
+            </select>
+          </div>
         </div>
         <div class="rc-sw" style="border-color:#a7f3d0;background:#f0fdf4">
           <div class="form-check form-switch">

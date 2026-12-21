@@ -3,7 +3,7 @@
 // 1. 绝不向 event.respondWith 返回 undefined（根治更新/切后台/服务器重启时已安装 App 无法打开的问题）
 // 2. HTML 页面 Network-First + 缓存兜底 + 502/503/断网自动重连页，服务端重启 2 秒自动恢复
 // 3. 带版本号 (?v=...) 或 /static/vendor/ 静态资源 Cache-First 秒开（0ms 网络等待），其余静态资源 Stale-While-Revalidate
-const CACHE_NAME = 'zhixu-mobile-shell-v6';
+const CACHE_NAME = 'zhixu-mobile-shell-v7';
 
 function buildReconnectResponse() {
   const html = '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">'
