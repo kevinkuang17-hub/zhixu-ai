@@ -433,16 +433,32 @@ function startOnlineClassSandbox(memberName, mins) {
   wechatCountdownTimer = setTimeout(() => { stopWechatCheckinSandbox(); }, limitMin * 60 * 1000 + 1500);
 }
 
-function startTimedUnlock(minutes, reason) {
+function startTimedUnlock(minutes, reason, opts = {}) {
+  const keepTaskbarLocked = Boolean(opts && opts.keepTaskbarLocked);
   if (eyeRestTimer) { clearInterval(eyeRestTimer); eyeRestTimer = null; }
   if (remotePolicy.eye_rest_202020_enabled) {
     eyeRestTimer = setInterval(() => { showEyeRest202020Window(); }, 20 * 60 * 1000);
   }
   const mins = Math.max(1, Math.min(240, Number(minutes) || 20));
   unlockExpiresAt = Date.now() + mins * 60 * 1000;
-  saveUnlockSession(unlockExpiresAt);
+  // 仅完整开放电脑（打卡通关 / 积分兑换 / 家长解锁）持久化会话；仅刷脸进学习应用绝不持久化免锁状态！
+  if (!keepTaskbarLocked) {
+    saveUnlockSession(unlockExpiresAt);
+  }
   unlockWarnedTwoMin = false;
-  closeLockScreenSafely();
+  closeLockScreenSafely({ keepTaskbarLocked });
+  if (keepTaskbarLocked) {
+    // 未打卡通关/未兑换积分：保持任务栏隐藏锁死 + 学习空间全屏 Kiosk 安全壳，禁止切出桌面或打开其它软件！
+    setWindowsTaskbarHidden(true);
+    if (win && !win.isDestroyed()) {
+      try { win.setKiosk(true); } catch (_) {}
+      try { win.setFullScreen(true); } catch (_) {}
+    }
+  } else {
+    if (win && !win.isDestroyed()) {
+      try { win.setKiosk(false); } catch (_) {}
+    }
+  }
   showUnlockCountdownHud(unlockExpiresAt);
   if (unlockCountdownTimer) { clearInterval(unlockCountdownTimer); unlockCountdownTimer = null; }
   if (tray) {
@@ -1906,9 +1922,17 @@ function reportLockStateToServer(isLocked) {
   } catch (_) {}
 }
 
-function closeLockScreenSafely() {
-  setLockGuardianState(false);
-  reportLockStateToServer(false);
+function closeLockScreenSafely(opts = {}) {
+  const keepTaskbarLocked = Boolean(opts && opts.keepTaskbarLocked);
+  if (keepTaskbarLocked) {
+    // 仅关闭锁屏遮罩切换到授权学习壳：保持任务栏隐藏锁死，防止孩子未打卡就从任务栏切出去玩！
+    lockActive = false;
+    try { const fp = lockStatePath(); if (fs.existsSync(fp)) fs.unlinkSync(fp); } catch (_) {}
+    setWindowsTaskbarHidden(true);
+  } else {
+    setLockGuardianState(false);
+    reportLockStateToServer(false);
+  }
   if (lockFocusGuard) { clearInterval(lockFocusGuard); lockFocusGuard = null; }
   if (lockWin && !lockWin.isDestroyed()) {
     try { lockWin.setKiosk(false); } catch (_) {}
@@ -2042,7 +2066,7 @@ function createLockScreenWindow(triggerReason = '', opts = {}) {
           if (!remotePolicy.allow_pets) return;
           const mins = Math.max(5, Math.min(180, Number(remotePolicy.pet_time_limit_min || 15)));
           activeAppUsage = { member: memberName, app: 'pets', appName: 'AI 萌宠乐园', startedAt: Date.now(), startedIso: nowIso, limitMin: mins };
-          startTimedUnlock(mins, `${memberName} · AI 萌宠乐园限时使用`);
+          startTimedUnlock(mins, `${memberName} · AI 萌宠乐园限时使用`, { keepTaskbarLocked: true });
           openInApp('/zhixu/class-pets' + tokQs);
           return;
         }
@@ -2050,7 +2074,7 @@ function createLockScreenWindow(triggerReason = '', opts = {}) {
           if (!remotePolicy.allow_duolingo) return;
           const mins = Math.max(10, Math.min(180, Number(remotePolicy.xiaodou_time_limit_min || 30)));
           activeAppUsage = { member: memberName, app: 'duolingo', appName: '知序多邻国英语闯关', startedAt: Date.now(), startedIso: nowIso, limitMin: mins };
-          startTimedUnlock(mins, `${memberName} · 🦉 知序多邻国英语闯关`);
+          startTimedUnlock(mins, `${memberName} · 🦉 知序多邻国英语闯关`, { keepTaskbarLocked: true });
           openInApp('/zhixu/duolingo' + (tokQs ? (tokQs + '&pc_mode=1') : '?pc_mode=1'));
           return;
         }
@@ -2058,7 +2082,7 @@ function createLockScreenWindow(triggerReason = '', opts = {}) {
           if (remotePolicy.allow_learning === false) return;
           const mins = Math.max(10, Math.min(180, Number(remotePolicy.xiaodou_time_limit_min || 30)));
           activeAppUsage = { member: memberName, app: 'lockquiz', appName: '智能学习中心 & 电子书', startedAt: Date.now(), startedIso: nowIso, limitMin: mins };
-          startTimedUnlock(mins, `${memberName} · 📖 智能学习中心 & 电子书`);
+          startTimedUnlock(mins, `${memberName} · 📖 智能学习中心 & 电子书`, { keepTaskbarLocked: true });
           openInApp('/lockquiz' + (tokQs ? (tokQs + '&pc_mode=1') : '?pc_mode=1'));
           return;
         }
@@ -2076,7 +2100,7 @@ function createLockScreenWindow(triggerReason = '', opts = {}) {
           if (!remotePolicy[cfg.flag]) return;
           const mins = Math.max(5, Math.min(180, Number(remotePolicy.pet_time_limit_min || 20)));
           activeAppUsage = { member: memberName, app: which, appName: cfg.name, startedAt: Date.now(), startedIso: nowIso, limitMin: mins };
-          startTimedUnlock(mins, `${memberName} · ${cfg.name}限时使用`);
+          startTimedUnlock(mins, `${memberName} · ${cfg.name}限时使用`, { keepTaskbarLocked: true });
           openInApp(cfg.url + (tokQs ? (tokQs + '&pc_mode=1') : '?pc_mode=1'));
           return;
         }
@@ -2084,7 +2108,7 @@ function createLockScreenWindow(triggerReason = '', opts = {}) {
           if (!remotePolicy.allow_ai_apps) return;
           const mins = Math.max(5, Math.min(180, Number(remotePolicy.ai_apps_time_limit_min || 20)));
           activeAppUsage = { member: memberName, app: 'ai_apps', appName: 'AI 教师应用广场', startedAt: Date.now(), startedIso: nowIso, limitMin: mins };
-          startTimedUnlock(mins, `${memberName} · AI 教师应用广场限时使用`);
+          startTimedUnlock(mins, `${memberName} · AI 教师应用广场限时使用`, { keepTaskbarLocked: true });
           openInApp('/zhixu/ai-apps' + tokQs);
           return;
         }
@@ -2092,7 +2116,7 @@ function createLockScreenWindow(triggerReason = '', opts = {}) {
           if (!remotePolicy.xiaodou_enabled) return;
           const mins = Math.max(5, Math.min(180, Number(remotePolicy.xiaodou_time_limit_min || 30)));
           activeAppUsage = { member: memberName, app: 'xiaodou', appName: '知序小豆辅导', startedAt: Date.now(), startedIso: nowIso, limitMin: mins };
-          startTimedUnlock(mins, `${memberName} · 知序小豆限时辅导`);
+          startTimedUnlock(mins, `${memberName} · 知序小豆限时辅导`, { keepTaskbarLocked: true });
           openXiaodou('homework');
           return;
         }

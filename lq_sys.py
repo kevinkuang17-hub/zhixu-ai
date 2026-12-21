@@ -8167,21 +8167,23 @@ def api_client_release_manifest():
         },
     }
 
-    raw_notes = (_download_meta('windows_notes', '') or '').strip()
-    changelog_items = [ln.strip('•-* \t') for ln in raw_notes.splitlines() if ln.strip()] if raw_notes else []
+    raw_notes = ''
+    changelog_items = []
+    # 优先读取代码仓随版本更新的 static/release_notes.json，避免旧版数据库缓存长期显示过时文案
+    try:
+        rn_path = os.path.join(A.BASE_DIR, 'static', 'release_notes.json')
+        if os.path.isfile(rn_path):
+            with open(rn_path, 'r', encoding='utf-8') as _rnf:
+                rn_data = json.load(_rnf)
+            if isinstance(rn_data, dict) and isinstance(rn_data.get('changelog'), list):
+                changelog_items = [str(x).strip() for x in rn_data['changelog'] if str(x).strip()]
+            elif isinstance(rn_data, list):
+                changelog_items = [str(x).strip() for x in rn_data if str(x).strip()]
+    except Exception:
+        pass
     if not changelog_items:
-        # 优先读取构建/发布时自动生成的实际版本更新日志 static/release_notes.json
-        try:
-            rn_path = os.path.join(A.BASE_DIR, 'static', 'release_notes.json')
-            if os.path.isfile(rn_path):
-                with open(rn_path, 'r', encoding='utf-8') as _rnf:
-                    rn_data = json.load(_rnf)
-                if isinstance(rn_data, dict) and isinstance(rn_data.get('changelog'), list):
-                    changelog_items = [str(x).strip() for x in rn_data['changelog'] if str(x).strip()]
-                elif isinstance(rn_data, list):
-                    changelog_items = [str(x).strip() for x in rn_data if str(x).strip()]
-        except Exception:
-            pass
+        raw_notes = (_download_meta('windows_notes', '') or '').strip()
+        changelog_items = [ln.strip('•-* \t') for ln in raw_notes.splitlines() if ln.strip()] if raw_notes else []
     if not changelog_items:
         # 兜底：动态读取最新 git 提交记录，确保每次升级展示真实变更
         try:
