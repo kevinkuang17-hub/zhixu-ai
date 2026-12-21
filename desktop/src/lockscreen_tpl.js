@@ -284,8 +284,9 @@ ${reasonSafe ? `<div style="background:#fef2f2;border-bottom:1.5px solid #fca5a5
   <div style="width:min(420px,92vw);background:#fff;border-radius:24px;padding:22px 24px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.45)">
     <h3 style="margin:0 0 6px;font-size:18px;font-weight:900">🔐 家长隐形解锁通道</h3>
     <div id="zxQrHint" style="font-size:12.5px;color:#64748b;margin-bottom:10px">家长用手机微信/知序 APP 扫描下方二维码，点击确认即可 2 秒内自动解锁！</div>
-    <div style="background:#f8fafc;border-radius:16px;padding:12px;display:inline-block;margin-bottom:12px">
-      <img id="zxQrImg" src="" alt="家长扫码解锁" style="width:180px;height:180px;object-fit:contain;display:block">
+    <div id="zxQrBoxWrap" onclick="const im=document.getElementById('zxQrImg');const z=im.dataset.zoom==='1';im.dataset.zoom=z?'0':'1';im.style.width=z?'230px':'min(420px,74vmin)';im.style.height=z?'230px':'min(420px,74vmin)';" title="点击放大 / 缩小二维码" style="background:#f8fafc;border:1.5px solid #e2e8f0;border-radius:18px;padding:12px;display:inline-block;margin-bottom:10px;cursor:zoom-in">
+      <img id="zxQrImg" src="" alt="家长扫码解锁" style="width:230px;height:230px;object-fit:contain;display:block;image-rendering:pixelated;transition:width .2s,height .2s">
+      <div style="font-size:11.5px;color:#2563eb;font-weight:800;margin-top:6px">🔍 点击二维码可放大 / 缩小</div>
     </div>
     <div class="pin-row" style="margin-top:4px;padding-top:12px;border-top:1px dashed #e2e8f0">
       <input id="pinInp" type="password" placeholder="请输入家长安全密码" onfocus="window.__toggleVkb(true)" onkeydown="if(event.key==='Enter')document.getElementById('btnPin').click()">

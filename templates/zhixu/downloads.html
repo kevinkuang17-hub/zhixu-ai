@@ -111,7 +111,7 @@
     <span class="zd-status">官方版本 · V{{ win_version or '1.0.0' }}</span>
     {% if win_updated_at %}<p class="zd-meta">更新时间：{{ win_updated_at }}</p>{% endif %}
     <div style="display:flex;gap:14px;align-items:center;margin:10px 0;flex-wrap:wrap">
-      <img src="{{ url_for('download_mobile_qr', kind='android') }}?v={{ win_version or '1' }}" alt="安卓扫码安装二维码" style="width:118px;height:118px;border-radius:12px;border:1px solid #e2e8f0;padding:4px;background:#fff">
+      <img src="{{ url_for('download_mobile_qr', kind='android') }}?v={{ win_version or '1' }}" alt="安卓扫码安装二维码" onclick="zxZoomQr(this.src,'🤖 安卓扫码安装二维码')" title="点击放大二维码" style="width:132px;height:132px;border-radius:12px;border:1px solid #e2e8f0;padding:4px;background:#fff;cursor:zoom-in;image-rendering:pixelated">
       <div class="zd-meta" style="flex:1;min-width:160px;line-height:1.7">
         <strong>📱 手机浏览器扫码安装</strong><br>
         支持 Chrome / Edge / 夸克 / 系统浏览器扫码后一键安装到手机桌面，全屏独立运行，与电脑端数据实时同步。
@@ -124,7 +124,20 @@
     <span class="zd-status">官方版本 · V{{ win_version or '1.0.0' }}</span>
     {% if win_updated_at %}<p class="zd-meta">更新时间：{{ win_updated_at }}</p>{% endif %}
     <div style="display:flex;gap:14px;align-items:center;margin:10px 0;flex-wrap:wrap">
-      <img src="{{ url_for('download_mobile_qr', kind='ios') }}?v={{ win_version or '1' }}" alt="苹果 iOS 扫码安装二维码" style="width:118px;height:118px;border-radius:12px;border:1px solid #dbeafe;padding:4px;background:#fff">
+      <img src="{{ url_for('download_mobile_qr', kind='ios') }}?v={{ win_version or '1' }}" alt="苹果 iOS 扫码安装二维码" onclick="zxZoomQr(this.src,'🍎 苹果 iOS 扫码安装二维码')" title="点击放大二维码" style="width:132px;height:132px;border-radius:12px;border:1px solid #dbeafe;padding:4px;background:#fff;cursor:zoom-in;image-rendering:pixelated">
+<script>
+function zxZoomQr(src, title){
+  var old=document.getElementById('zxQrZoomOv'); if(old) old.remove();
+  var ov=document.createElement('div'); ov.id='zxQrZoomOv';
+  ov.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.82);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:20px;cursor:zoom-out';
+  ov.onclick=function(){ ov.remove(); };
+  ov.innerHTML='<div style="background:#fff;border-radius:26px;padding:22px;text-align:center;box-shadow:0 24px 64px rgba(0,0,0,.45)" onclick="event.stopPropagation()">'
+    +'<div style="font-size:16px;font-weight:900;color:#0f172a;margin-bottom:12px">'+(title||'扫码二维码')+'</div>'
+    +'<img src="'+src+'" style="width:min(340px,78vw);height:min(340px,78vw);object-fit:contain;image-rendering:pixelated;display:block;margin:0 auto">'
+    +'<div style="font-size:12px;color:#64748b;margin-top:10px">手机对着屏幕扫码即可 · 点击空白处关闭</div></div>';
+  document.body.appendChild(ov);
+}
+</script>
       <div class="zd-meta" style="flex:1;min-width:160px;line-height:1.7">
         <strong>📷 iPhone 相机 / Safari 扫码安装</strong><br>
         1. 点击下载描述文件并点「允许」<br>

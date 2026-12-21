@@ -791,75 +791,141 @@ window.addEventListener('message', function (ev) {
   }
 });
 
-// 5. 顶栏原生「📷 扫一扫」授权孩子电脑（扫码后在 App 内无缝完成授权，不跳出浏览器）
+// 5. 顶栏原生「📷 扫一扫」授权孩子电脑（全平台 jsQR + BarcodeDetector 双引擎 + 相册选图 + 手动兜底）
+function ensureJsQrLoaded() {
+  if (typeof window.jsQR === 'function') return Promise.resolve(true);
+  return new Promise(function (resolve) {
+    var s = document.createElement('script');
+    s.src = '/static/vendor/jsqr.min.js?v=1.4.0';
+    s.onload = function () { resolve(typeof window.jsQR === 'function'); };
+    s.onerror = function () { resolve(false); };
+    document.head.appendChild(s);
+  });
+}
+
 async function openMobileQrScanner() {
   var old = document.getElementById('mQrOverlay');
   if (old) old.remove();
   var ov = document.createElement('div');
   ov.id = 'mQrOverlay';
-  ov.style.cssText = 'position:fixed;inset:0;z-index:99996;background:rgba(15,23,42,.86);backdrop-filter:blur(8px);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px';
-  ov.innerHTML = '<div style="width:min(380px,94vw);background:#fff;border-radius:26px;padding:18px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.45)">'
+  ov.style.cssText = 'position:fixed;inset:0;z-index:99996;background:rgba(15,23,42,.86);backdrop-filter:blur(8px);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px';
+  ov.innerHTML = '<div style="width:min(390px,95vw);background:#fff;border-radius:26px;padding:18px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.45)">'
     + '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px"><strong style="font-size:15.5px;color:#0f172a">📷 扫一扫授权孩子电脑</strong><button type="button" id="mQrClose" style="border:0;background:#f1f5f9;border-radius:999px;padding:5px 12px;font-size:12px;font-weight:800;cursor:pointer">关闭</button></div>'
-    + '<div style="position:relative;width:100%;aspect-ratio:4/3;border-radius:16px;overflow:hidden;background:#0f172a;margin-bottom:10px"><video id="mQrVid" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover"></video><div style="position:absolute;inset:15%;border:2.5px dashed #38bdf8;border-radius:14px;pointer-events:none"></div></div>'
-    + '<div id="mQrMsg" style="font-size:12.5px;color:#2563eb;font-weight:700;line-height:1.5">请对准孩子电脑锁屏上的家长授权二维码…</div>'
-    + '<div style="margin-top:10px;padding-top:10px;border-top:1px dashed #e2e8f0;display:flex;gap:6px">'
+    + '<div style="position:relative;width:100%;aspect-ratio:4/3;border-radius:16px;overflow:hidden;background:#0f172a;margin-bottom:10px"><video id="mQrVid" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover"></video><div id="mQrFrame" style="position:absolute;inset:14%;border:2.5px dashed #38bdf8;border-radius:14px;pointer-events:none;transition:border-color .2s"></div></div>'
+    + '<div id="mQrMsg" style="font-size:12.5px;color:#2563eb;font-weight:700;line-height:1.5">正在启动高清扫码引擎（兼容苹果与安卓）…</div>'
+    + '<div style="display:flex;gap:8px;margin-top:10px">'
+    + '<label style="flex:1;border:1.5px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;border-radius:12px;padding:8px 10px;font-size:12px;font-weight:800;cursor:pointer;text-align:center">🖼️ 相册选二维码<input id="mQrPhotoInp" type="file" accept="image/*" style="display:none"></label>'
+    + '</div>'
+    + '<div style="margin-top:8px;padding-top:8px;border-top:1px dashed #e2e8f0;display:flex;gap:6px">'
     + '<input id="mQrManualInp" type="text" placeholder="或粘贴电脑授权链接/二维码内容" style="flex:1;height:36px;border:1.5px solid #cbd5e1;border-radius:10px;padding:0 10px;font-size:12px">'
     + '<button type="button" id="mQrManualGo" style="border:0;border-radius:10px;padding:0 12px;background:#2563eb;color:#fff;font-size:12px;font-weight:800;cursor:pointer">确认</button>'
     + '</div>'
     + '</div>';
   document.body.appendChild(ov);
-  var mGo = document.getElementById('mQrManualGo');
-  if (mGo) {
-    mGo.onclick = function () {
-      var raw = String((document.getElementById('mQrManualInp') || {}).value || '').trim();
-      if (!raw) return;
-      if (raw.indexOf('/lockquiz/qr-unlock/') >= 0) {
-        stopQr();
-        var u = new URL(raw, location.origin);
-        u.searchParams.set('embed', '1');
-        openModule('扫码授权孩子电脑', u.pathname + u.search, 'control');
-      } else {
-        showBanner('请粘贴包含 /lockquiz/qr-unlock/ 的完整授权链接', 2200);
-      }
-    };
-  }
-  var stream = null, timer = null;
+  var stream = null, timer = null, handled = false;
+  var msg = document.getElementById('mQrMsg');
   function stopQr() {
     if (timer) { clearInterval(timer); timer = null; }
     if (stream) { try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} stream = null; }
     if (ov) ov.remove();
   }
+  function handleDecodedQr(raw) {
+    if (handled || !raw) return;
+    raw = String(raw).trim();
+    if (!raw) return;
+    handled = true;
+    try { if (navigator.vibrate) navigator.vibrate(80); } catch (_) {}
+    var fr = document.getElementById('mQrFrame');
+    if (fr) fr.style.borderColor = '#22c55e';
+    msg.style.color = '#15803d';
+    msg.textContent = '✅ 扫码成功！正在为您打开…';
+    setTimeout(function () {
+      stopQr();
+      if (raw.indexOf('/lockquiz/qr-unlock/') >= 0) {
+        var u = new URL(raw, location.origin);
+        u.searchParams.set('embed', '1');
+        openModule('扫码授权孩子电脑', u.pathname + u.search, 'control');
+      } else if (/^https?:\/\//i.test(raw)) {
+        try {
+          var u2 = new URL(raw);
+          if (u2.origin === location.origin) {
+            u2.searchParams.set('embed', '1');
+            openModule('扫码打开', u2.pathname + u2.search, 'home');
+            return;
+          }
+        } catch (_) {}
+        showBanner('📷 已识别二维码：' + raw.slice(0, 60), 3200);
+      } else {
+        showBanner('📷 已识别内容：' + raw.slice(0, 60), 3200);
+      }
+    }, 220);
+  }
   document.getElementById('mQrClose').onclick = stopQr;
   ov.onclick = function (e) { if (e.target === ov) stopQr(); };
-  var msg = document.getElementById('mQrMsg');
+  var mGo = document.getElementById('mQrManualGo');
+  if (mGo) {
+    mGo.onclick = function () {
+      var raw = String((document.getElementById('mQrManualInp') || {}).value || '').trim();
+      if (!raw) return;
+      handleDecodedQr(raw);
+    };
+  }
+  var jsQrReady = await ensureJsQrLoaded();
+  var photoInp = document.getElementById('mQrPhotoInp');
+  if (photoInp) {
+    photoInp.onchange = function (ev) {
+      var f = ev.target.files && ev.target.files[0];
+      if (!f) return;
+      var rd = new FileReader();
+      rd.onload = function () {
+        var img = new Image();
+        img.onload = function () {
+          var cv = document.createElement('canvas');
+          var scale = Math.min(1, 900 / Math.max(img.width || 1, img.height || 1));
+          cv.width = Math.max(1, Math.round(img.width * scale));
+          cv.height = Math.max(1, Math.round(img.height * scale));
+          var ctx = cv.getContext('2d');
+          ctx.drawImage(img, 0, 0, cv.width, cv.height);
+          var idata = ctx.getImageData(0, 0, cv.width, cv.height);
+          var res = (typeof window.jsQR === 'function') ? window.jsQR(idata.data, cv.width, cv.height) : null;
+          if (res && res.data) handleDecodedQr(res.data);
+          else { msg.style.color = '#dc2626'; msg.textContent = '未在图片中识别到清晰的二维码，请靠近一点重拍！'; }
+        };
+        img.src = String(rd.result || '');
+      };
+      rd.readAsDataURL(f);
+    };
+  }
   try {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('no_cam');
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
     var v = document.getElementById('mQrVid');
     v.srcObject = stream;
     await v.play().catch(function () {});
-    if (typeof window.BarcodeDetector === 'function') {
-      var det = new window.BarcodeDetector({ formats: ['qr_code'] });
-      timer = setInterval(async function () {
-        try {
-          var codes = await det.detect(v);
-          if (codes && codes.length) {
-            var raw = String(codes[0].rawValue || '').trim();
-            if (raw.indexOf('/lockquiz/qr-unlock/') >= 0) {
-              stopQr();
-              var u = new URL(raw, location.origin);
-              u.searchParams.set('embed', '1');
-              openModule('扫码授权孩子电脑', u.pathname + u.search, 'control');
-            }
-          }
-        } catch (e) {}
-      }, 350);
-    } else {
-      msg.textContent = '当前系统 WebView 暂不支持自动识别二维码，请用手机系统相机扫码后在知序 AI 中打开。';
-      msg.style.color = '#b45309';
-    }
+    var nativeDet = (typeof window.BarcodeDetector === 'function') ? new window.BarcodeDetector({ formats: ['qr_code'] }) : null;
+    var offCanvas = document.createElement('canvas');
+    var offCtx = offCanvas.getContext('2d', { willReadFrequently: true });
+    msg.textContent = '请对准孩子电脑上的二维码（可点击电脑二维码放大，距离 15~30cm 最佳）…';
+    timer = setInterval(async function () {
+      if (handled || !v || v.readyState < 2) return;
+      try {
+        if (nativeDet) {
+          var codes = await nativeDet.detect(v);
+          if (codes && codes.length && codes[0].rawValue) { handleDecodedQr(codes[0].rawValue); return; }
+        }
+        if (jsQrReady && typeof window.jsQR === 'function' && v.videoWidth > 0 && v.videoHeight > 0) {
+          var tw = Math.min(640, v.videoWidth);
+          var th = Math.round(tw * (v.videoHeight / v.videoWidth));
+          if (offCanvas.width !== tw || offCanvas.height !== th) { offCanvas.width = tw; offCanvas.height = th; }
+          offCtx.drawImage(v, 0, 0, tw, th);
+          var imgData = offCtx.getImageData(0, 0, tw, th);
+          var qr = window.jsQR(imgData.data, tw, th, { inversionAttempts: 'dontInvert' });
+          if (qr && qr.data) { handleDecodedQr(qr.data); return; }
+        }
+      } catch (e) {}
+    }, 220);
   } catch (e) {
-    msg.textContent = '请允许相机权限，或直接使用手机系统相机扫描孩子电脑二维码。';
+    msg.textContent = '未能打开摄像头，请允许相机权限，或直接点下方「🖼️ 相册选二维码」识别！';
     msg.style.color = '#dc2626';
   }
 }
