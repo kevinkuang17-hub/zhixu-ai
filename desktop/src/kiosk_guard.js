@@ -61,8 +61,43 @@ function pausePlayingMediaWindows() {
 function turnOffMonitor() {
   if (process.platform !== 'win32') return;
   try {
-    const ps = 'Add-Type -TypeDefinition \'using System; using System.Runtime.InteropServices; public class ZxMon { [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, IntPtr l); }\'; [ZxMon]::SendMessage([IntPtr]0xFFFF, 0x0112, [IntPtr]0xF170, [IntPtr]2) | Out-Null;';
-    spawn('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', ps], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+    const os = require('os');
+    const monPsPath = path.join(os.tmpdir(), 'zhixu_mon_off.ps1');
+    const code = [
+      'Add-Type -TypeDefinition @"',
+      'using System; using System.Runtime.InteropServices;',
+      'public class ZxMon {',
+      '  [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, IntPtr l);',
+      '}',
+      '"@',
+      '[ZxMon]::SendMessage([IntPtr]0xFFFF, 0x0112, [IntPtr]0xF170, [IntPtr]2) | Out-Null'
+    ].join('\r\n');
+    fs.writeFileSync(monPsPath, code, 'utf8');
+    spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', monPsPath], {
+      detached: true, stdio: 'ignore', windowsHide: true
+    }).unref();
+  } catch (_) {}
+}
+
+function setUserSwitchLogoffBlocked(blocked) {
+  if (process.platform !== 'win32') return;
+  try {
+    const os = require('os');
+    const val = blocked ? 1 : 0;
+    const polPsPath = path.join(os.tmpdir(), blocked ? 'zhixu_pol_block.ps1' : 'zhixu_pol_restore.ps1');
+    const code = [
+      '$exp = "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer"',
+      '$sys = "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\System"',
+      'if (-not (Test-Path $exp)) { New-Item -Path $exp -Force | Out-Null }',
+      'if (-not (Test-Path $sys)) { New-Item -Path $sys -Force | Out-Null }',
+      `Set-ItemProperty -Path $exp -Name "NoLogoff" -Type DWord -Value ${val} -Force -ErrorAction SilentlyContinue`,
+      `Set-ItemProperty -Path $exp -Name "HideFastUserSwitching" -Type DWord -Value ${val} -Force -ErrorAction SilentlyContinue`,
+      `Set-ItemProperty -Path $sys -Name "DisableLockWorkstation" -Type DWord -Value ${val} -Force -ErrorAction SilentlyContinue`
+    ].join('\r\n');
+    fs.writeFileSync(polPsPath, code, 'utf8');
+    spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', polPsPath], {
+      detached: true, stdio: 'ignore', windowsHide: true
+    }).unref();
   } catch (_) {}
 }
 
@@ -275,6 +310,7 @@ module.exports = {
   setWindowsTaskbarHidden,
   pausePlayingMediaWindows,
   turnOffMonitor,
+  setUserSwitchLogoffBlocked,
   setLockGuardianState,
   syncLockWatchdogState: setLockGuardianState,
   openTouchKeyboard,

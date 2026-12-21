@@ -7,7 +7,7 @@ const fs = require('fs');
 const os = require('os');
 const crypto = require('crypto');
 const { showImmediateUpdateShieldWin, launchUpdateProtectionShield } = require('./src/updater_shield');
-const { setWindowsTaskbarHidden, turnOffMonitor, setLockGuardianState: _kioskSetLockGuardianState, syncLockWatchdogState, openTouchKeyboard, adjustSystemVolume, setSystemVolumeExact } = require('./src/kiosk_guard');
+const { setWindowsTaskbarHidden, turnOffMonitor, setUserSwitchLogoffBlocked, setLockGuardianState: _kioskSetLockGuardianState, syncLockWatchdogState, openTouchKeyboard, adjustSystemVolume, setSystemVolumeExact } = require('./src/kiosk_guard');
 function setLockGuardianState(active) { lockActive = !!active; _kioskSetLockGuardianState(active); }
 const { buildLockScreenHtml } = require('./src/lockscreen_tpl');
 function loadDesktopSrc(fileName) { try { return fs.readFileSync(path.join(__dirname, 'src', fileName), 'utf8'); } catch (_) { return ''; } }
@@ -2285,7 +2285,7 @@ const GAME_GUARD_KEYWORDS = [
   'miniworld', '迷你世界', '蛋仔派对', '4399', '7k7k', 'poki', 'dnplayer', '雷电模拟器', 'mumu',
   'nemuplayer', 'bluestacks', 'nox', 'qqgame', '游戏大厅', '英雄联盟', '原神', '崩坏', '我的世界',
   '植物大战僵尸', 'pvz', '和平精英', '王者荣耀', '无畏契约', '穿越火线', '绝地求生', '赛尔号',
-  '洛克王国', '奥比岛', '摩尔庄园', '网易云游戏', '腾讯先锋', '小游戏', 'steamwebhelper'
+  '洛克王国', '奥比岛', '摩尔庄园', '网易云游戏', '腾讯先锋', '小游戏', 'steamwebhelper', 'logoff', 'tsdiscon'
 ];
 const BROWSER_PROC_NAMES = new Set(['msedge', 'chrome', 'firefox', '360se', '360chrome', 'qqbrowser', 'sogouexplorer', 'brave', 'opera']);
 let videoWatcherTimer = null;
@@ -2402,6 +2402,7 @@ function startRemoteControlPoller() {
         closeUnlockCountdownHud();
         try { syncLockWatchdogState(false); } catch (_) {}
         try { setWindowsTaskbarHidden(false); } catch (_) {}
+        try { setUserSwitchLogoffBlocked(false); } catch (_) {}
         if (lockWin && !lockWin.isDestroyed()) { try { lockWin.destroy(); } catch (_) {} lockWin = null; }
         if (remoteLockWin && !remoteLockWin.isDestroyed()) { try { remoteLockWin.destroy(); } catch (_) {} remoteLockWin = null; }
         if (win && !win.isDestroyed()) {
@@ -2583,10 +2584,13 @@ async function openApplication() {
   if (!consentIsCurrent(cfg)) createConsentWindow(locale);
   else {
     createMainWindow(url, locale, cfg.theme);
-    // 已配对孩子电脑自动注册 Windows 开机自启（带 --reenter-lock），确保关机重启后第一时间自动锁屏
+    // 已配对孩子电脑自动注册 Windows 开机自启（带 --reenter-lock），并禁止孩子切换系统用户/注销/Win+L 绕过管控
     try {
-      if (process.platform === 'win32' && app.isPackaged && cfg.lockQuiz && cfg.lockQuiz.deviceKey && cfg.lockQuiz.autoLaunch !== false) {
-        app.setLoginItemSettings({ openAtLogin: true, args: ['--reenter-lock'] });
+      if (process.platform === 'win32' && cfg.lockQuiz && cfg.lockQuiz.deviceKey) {
+        setUserSwitchLogoffBlocked(true);
+        if (app.isPackaged && cfg.lockQuiz.autoLaunch !== false) {
+          app.setLoginItemSettings({ openAtLogin: true, args: ['--reenter-lock'] });
+        }
       }
     } catch (_) {}
     scheduleAutoLock();
@@ -2674,7 +2678,10 @@ app.whenReady().then(async () => {
   });
 });
 app.on('will-quit', () => {
-  if (!isInstallingUpdate) setWindowsTaskbarHidden(false);
+  if (!isInstallingUpdate) {
+    setWindowsTaskbarHidden(false);
+    if (appIsQuitting) setUserSwitchLogoffBlocked(false);
+  }
 });
 app.on('window-all-closed', () => {
   const lcfg = (readConfig().lockQuiz) || {};

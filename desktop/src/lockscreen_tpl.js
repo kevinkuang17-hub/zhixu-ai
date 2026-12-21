@@ -424,13 +424,13 @@ ${reasonSafe ? `<div style="background:#fef2f2;border-bottom:1.5px solid #fca5a5
     </div>
   </div>
 </div>
-<!-- 5 分钟无操作护眼小憩休眠屏（明亮柔和童趣风格，不黑屏不吓人） -->
-<div id="zxSleepOverlay" style="display:none;position:fixed;inset:0;z-index:10000;background:linear-gradient(155deg,#dbeafe 0%,#ede9fe 48%,#fef3c7 100%);color:#1e293b;align-items:center;justify-content:center;flex-direction:column;text-align:center;cursor:pointer;padding:24px" onclick="window.__wakeFromIdle()">
-  <div style="max-width:520px;width:92%;background:rgba(255,255,255,.88);backdrop-filter:blur(16px);border:2px solid rgba(255,255,255,.95);border-radius:36px;padding:38px 32px;box-shadow:0 28px 64px rgba(59,130,246,.18)">
+<!-- 两段式护眼省电休眠屏：5分钟小憩提示 → 累计7分钟自动纯黑屏+硬件息屏省电 -->
+<div id="zxSleepOverlay" style="display:none;position:fixed;inset:0;z-index:10000;background:linear-gradient(155deg,#dbeafe 0%,#ede9fe 48%,#fef3c7 100%);color:#1e293b;align-items:center;justify-content:center;flex-direction:column;text-align:center;cursor:pointer;padding:24px;transition:background .6s ease" onclick="window.__wakeFromIdle()">
+  <div id="zxSleepCard" style="max-width:520px;width:92%;background:rgba(255,255,255,.88);backdrop-filter:blur(16px);border:2px solid rgba(255,255,255,.95);border-radius:36px;padding:38px 32px;box-shadow:0 28px 64px rgba(59,130,246,.18)">
     <div style="font-size:62px;line-height:1.1;margin-bottom:10px">🌤️🐾</div>
     <div id="zxSleepClk" style="font-size:44px;font-weight:900;color:#2563eb;font-variant-numeric:tabular-nums;letter-spacing:2px;margin-bottom:8px">--:--:--</div>
     <div style="font-size:21px;font-weight:900;color:#0f172a;margin-bottom:8px">眼睛休息小憩时间 · 摄像头已安全休眠</div>
-    <div style="font-size:13.5px;color:#64748b;line-height:1.7;margin-bottom:20px">已 5 分钟没有操作电脑，小豆已经帮你关掉摄像头保护隐私与视力啦～<br>趁现在远眺窗外 20 秒，让眼睛充充电吧！</div>
+    <div id="zxSleepSub" style="font-size:13.5px;color:#64748b;line-height:1.7;margin-bottom:20px">已 5 分钟没有操作电脑，小豆已经帮你关掉摄像头保护隐私与视力啦～<br>再无操作 2 分钟将自动黑屏息屏节约用电！</div>
     <div style="display:inline-block;padding:11px 28px;border-radius:999px;background:linear-gradient(135deg,#38bdf8,#6366f1);color:#fff;font-size:14.5px;font-weight:900;box-shadow:0 10px 24px rgba(59,130,246,.32)">✨ 轻触屏幕任意位置唤醒继续打卡</div>
   </div>
 </div>
@@ -447,28 +447,45 @@ tick();setInterval(tick,1000);
 
 ${loadDesktopSrc('vkb.js')}
 
-// 2. 5 分钟无操作自动关闭摄像头并熄屏
+// 2. 两段式护眼省电：5 分钟无操作进入小憩护眼屏；累计 7 分钟自动纯黑屏 + 硬件息屏省电
 let lastActivityTs=Date.now();
 let isSleeping=false;
+let isDeepBlackout=false;
 let curStream=null;
 function stopCamQuiet(){
   if(typeof _verifyLoopTimer!=='undefined' && _verifyLoopTimer){ clearInterval(_verifyLoopTimer); _verifyLoopTimer=null; }
   if(curStream){ try{ curStream.getTracks().forEach(t=>t.stop()); }catch(_){} curStream=null; }
   const v=document.getElementById('vid'); if(v) v.srcObject=null;
 }
-['mousemove','mousedown','keydown','touchstart','click'].forEach(ev=>window.addEventListener(ev,()=>{ lastActivityTs=Date.now(); },true));
+['mousemove','mousedown','keydown','touchstart','click'].forEach(ev=>window.addEventListener(ev,()=>{
+  lastActivityTs=Date.now();
+  if(isDeepBlackout){ window.__wakeFromIdle(); }
+},true));
 setInterval(()=>{
-  if(!isSleeping && (Date.now()-lastActivityTs) >= 5*60*1000){
+  const idleMs = Date.now() - lastActivityTs;
+  const ov = document.getElementById('zxSleepOverlay');
+  const card = document.getElementById('zxSleepCard');
+  if(!isSleeping && idleMs >= 5*60*1000){
     isSleeping=true;
+    isDeepBlackout=false;
     stopCamQuiet();
-    document.getElementById('zxSleepOverlay').style.display='flex';
+    if(ov){ ov.style.background='linear-gradient(155deg,#dbeafe 0%,#ede9fe 48%,#fef3c7 100%)'; ov.style.display='flex'; }
+    if(card) card.style.display='block';
+  } else if(isSleeping && !isDeepBlackout && idleMs >= 7*60*1000){
+    isDeepBlackout=true;
+    if(ov) ov.style.background='#000000';
+    if(card) card.style.display='none';
     location.hash='#__zx_lock=sleep-monitor&_t='+Date.now();
   }
 }, 5000);
 window.__wakeFromIdle=()=>{
   isSleeping=false;
+  isDeepBlackout=false;
   lastActivityTs=Date.now();
-  document.getElementById('zxSleepOverlay').style.display='none';
+  const ov = document.getElementById('zxSleepOverlay');
+  const card = document.getElementById('zxSleepCard');
+  if(ov){ ov.style.background='linear-gradient(155deg,#dbeafe 0%,#ede9fe 48%,#fef3c7 100%)'; ov.style.display='none'; }
+  if(card) card.style.display='block';
 };
 
 // 3. 学生姓名选择 → 人脸核验匹配 → 智学中心系统出题打卡
