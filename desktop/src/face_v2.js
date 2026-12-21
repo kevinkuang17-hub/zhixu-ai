@@ -2,6 +2,25 @@
 let _nativeFaceDetector = null;
 try { if (typeof window.FaceDetector === 'function') _nativeFaceDetector = new window.FaceDetector({ fastMode: true, maxDetectedFaces: 2 }); } catch (_) {}
 
+let _lastFaceVoiceTs = 0;
+function zxFaceVoice(text, force) {
+  try {
+    const now = Date.now();
+    if (!force && (now - _lastFaceVoiceTs) < 2600) return;
+    _lastFaceVoiceTs = now;
+    if (typeof playCuteVoice === 'function') {
+      playCuteVoice(text, 'zh-CN', 1.05);
+      return;
+    }
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(String(text || ''));
+      u.lang = 'zh-CN'; u.rate = 1.05;
+      window.speechSynthesis.speak(u);
+    }
+  } catch (_) {}
+}
+
 async function detectFrontalFace(videoEl){
   const vw = videoEl.videoWidth || 0, vh = videoEl.videoHeight || 0;
   if (vw < 80 || vh < 80) return { detected: false, score: 0, reason: '摄像头初始化中…', box: null };
@@ -37,11 +56,11 @@ async function detectFrontalFace(videoEl){
     totalLuma += y;
   }
   const avgLuma = totalLuma / (W * H);
-  if (avgLuma < 22) {
+  if (avgLuma < 14) {
     return { detected: false, score: 0, reason: '画面过暗或摄像头被遮挡，请开灯正视镜头', box: null };
   }
-  // 自适应室内台灯/逆光亮度增益，显著提升暗光与逆光场景的正面人脸检出率
-  const gain = avgLuma < 90 ? Math.min(1.65, 110 / Math.max(25, avgLuma)) : (avgLuma > 195 ? 0.85 : 1.0);
+  // 增强低光/台灯/逆光自适应亮度增益，让室内光线也能秒速稳定检出人脸
+  const gain = avgLuma < 105 ? Math.min(2.1, 125 / Math.max(18, avgLuma)) : (avgLuma > 200 ? 0.85 : 1.0);
   for (let i = 0; i < W * H; i++) {
     const r = Math.min(255, img[i * 4] * gain);
     const g = Math.min(255, img[i * 4 + 1] * gain);
@@ -50,14 +69,14 @@ async function detectFrontalFace(videoEl){
     const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
     const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
     gray[i] = y;
-    if (y > 42 && y < 245 && cb >= 74 && cb <= 132 && cr >= 130 && cr <= 178 && r > g * 0.96 && r > b && (r - Math.min(g, b)) > 12) {
+    if (y > 32 && y < 250 && cb >= 68 && cb <= 138 && cr >= 126 && cr <= 182 && r > g * 0.92 && r > b * 0.96 && (r - Math.min(g, b)) > 8) {
       skin[i] = 1;
     }
   }
 
   if (!box) {
     let bestScore = 0, bestBox = null;
-    const sizes = [34, 46, 60, 76];
+    const sizes = [30, 42, 56, 72];
     for (const fw of sizes) {
       const fh = Math.round(fw * 1.22);
       if (fh >= H - 4) continue;
@@ -72,10 +91,10 @@ async function detectFrontalFace(videoEl){
             }
           }
           const ratio = sc / (tot || 1);
-          if (ratio >= 0.36 && ratio <= 0.90) {
+          if (ratio >= 0.22 && ratio <= 0.94) {
             const cx = (x + fw / 2) / W, cy = (y + fh / 2) / H;
             const centerBonus = 1 - Math.min(0.45, Math.hypot(cx - 0.5, cy - 0.48));
-            const s = ratio * Math.sqrt(fw / 60) * centerBonus;
+            const s = ratio * Math.sqrt(fw / 56) * centerBonus;
             if (s > bestScore) { bestScore = s; bestBox = { x, y, w: fw, h: fh }; }
           }
         }
@@ -85,7 +104,7 @@ async function detectFrontalFace(videoEl){
   }
 
   if (!box) {
-    return { detected: false, score: 0, reason: '🚫 未检测到正面人脸（空房间或背影无法通过），请面对镜头！', box: null };
+    return { detected: false, score: 0, reason: '🚫 未检测到正面人脸，请让孩子靠近并正对镜头！', box: null };
   }
 
   const bx = Math.max(0, box.x), by = Math.max(0, box.y);
@@ -98,8 +117,8 @@ async function detectFrontalFace(videoEl){
     }
   }
   const skinRatio = skinInBox / (boxPixels || 1);
-  if (skinRatio < (nativeHit ? 0.22 : 0.34)) {
-    return { detected: false, score: 0.15, reason: '🚫 检测到背影或遮挡，请摘掉遮挡并正视摄像头！', box: null };
+  if (skinRatio < (nativeHit ? 0.14 : 0.22)) {
+    return { detected: false, score: 0.15, reason: '🚫 画面中人脸不清晰或被遮挡，请正视摄像头！', box: null };
   }
 
   const regionMean = (rx0, ry0, rx1, ry1) => {
@@ -138,14 +157,14 @@ async function detectFrontalFace(videoEl){
   const symmetry = (symN1 > 10 && symN2 > 10) ? (symDot / (Math.sqrt(symN1) * Math.sqrt(symN2))) : 0;
   const stdDev = Math.sqrt(varSum / (cntG || 1));
 
-  if (stdDev < 9) {
+  if (stdDev < 7) {
     return { detected: false, score: 0.1, reason: '🚫 画面无五官纹理（纯色墙面/背景），请站到镜头前！', box: null };
   }
-  if (!nativeHit && eyeContrast < 4.5) {
-    return { detected: false, score: 0.25, reason: '🚫 未检测到正面双眼特征（请正视摄像头，勿低头或背对）', box: null };
+  if (!nativeHit && eyeContrast < 2.2) {
+    return { detected: false, score: 0.25, reason: '🚫 请正视摄像头，让脸部完全露在取景框里！', box: null };
   }
-  if (!nativeHit && (symmetry < 0.42 || eyeBalance > 38)) {
-    return { detected: false, score: 0.30, reason: '🚫 检测到侧脸或偏头，请转正脸部直视镜头！', box: null };
+  if (!nativeHit && (symmetry < 0.22 || eyeBalance > 48)) {
+    return { detected: false, score: 0.30, reason: '🚫 请转正脸部直视镜头！', box: null };
   }
 
   const frontalScore = Math.min(0.99, Math.max(0.52,
@@ -343,12 +362,14 @@ async function startCam(forceReopen){
     } else {
       await v.play().catch(()=>{});
     }
-    msg.textContent='📷 正在扫描正面人脸，请「'+selectedMember.name+'」正视摄像头（空房间/背影无法通过）…';
+    msg.textContent='📷 正在极速识别人脸，请「'+selectedMember.name+'」正视摄像头…';
     msg.style.color='#0284c7';
+    zxFaceVoice('正在识别人脸，请' + selectedMember.name + '正对摄像头', true);
 
     const goodVecs = [];
     let bestScore = 0;
     let ticks = 0;
+    let missStreak = 0;
     let warmupTicks = 0;
     const maxTicks = 90;
     _verifyLoopTimer = setInterval(async()=>{
@@ -363,17 +384,20 @@ async function startCam(forceReopen){
       ticks++;
       const det = await detectFrontalFace(v);
       drawFaceOverlay(ov, det);
-      if (det.detected && det.score >= 0.50) {
+      if (det.detected && det.score >= 0.45) {
+        missStreak = 0;
         goodVecs.push(extractAlignedFaceVec(v, det.box));
         if (det.score > bestScore) bestScore = det.score;
-        msg.textContent = '✅ 已锁定正面人脸（' + goodVecs.length + '/3 帧），请保持正视…';
+        msg.textContent = '✅ 已锁定正面人脸（' + goodVecs.length + '/2 帧），极速核验中…';
         msg.style.color = '#059669';
       } else {
-        goodVecs.length = 0;
+        missStreak++;
+        if (missStreak >= 3) goodVecs.length = 0;
         msg.textContent = det.reason || '🚫 未检测到正面人脸，请正视镜头！';
         msg.style.color = '#dc2626';
+        if (ticks === 16) zxFaceVoice('请靠近一点，正对摄像头哦');
       }
-      if (goodVecs.length >= 3) {
+      if (goodVecs.length >= 2) {
         clearInterval(_verifyLoopTimer); _verifyLoopTimer = null;
         const fvec = avgVecs(goodVecs);
         try {
@@ -388,6 +412,7 @@ async function startCam(forceReopen){
               faceOk = false; stopCamQuiet(); drawFaceOverlay(ov, null);
               msg.textContent = (vd && vd.error) || ('🚫 人脸核验未通过：与「' + selectedMember.name + '」本人不符！');
               msg.style.color = '#dc2626';
+              zxFaceVoice((vd && vd.need_enroll) ? '还没有录入人脸，请家长帮忙录入' : '人脸不匹配，请本人正对摄像头重试', true);
               document.getElementById('step1Pill').style.background = '#fee2e2';
               document.getElementById('step1Pill').style.color = '#b91c1c';
               document.getElementById('step1Pill').textContent = (vd && vd.need_enroll) ? '② 需录脸' : '② 不匹配';
@@ -403,6 +428,7 @@ async function startCam(forceReopen){
             msg.textContent = '✅ 「' + selectedMember.name + '」正面人脸核验通过！';
           }
           faceOk = true; stopCamQuiet(); drawFaceOverlay(ov, null);
+          zxFaceVoice('人脸识别成功，欢迎' + selectedMember.name + '同学！', true);
           msg.style.color = '#047857';
           document.getElementById('step1Pill').style.background = '#dcfce7';
           document.getElementById('step1Pill').style.color = '#15803d';
@@ -459,7 +485,7 @@ async function startCam(forceReopen){
         msg.textContent = '🚫 暂未识别到清晰正面人脸，请正视镜头并点击「开始正面人脸核验」重试！';
         msg.style.color = '#dc2626';
       }
-    }, 280);
+    }, 180);
   }catch(e){
     msg.textContent='未能打开摄像头（'+(e&&e.name?e.name:'权限未开')+'），请检查 Windows 相机权限。';
     msg.style.color='#b91c1c';

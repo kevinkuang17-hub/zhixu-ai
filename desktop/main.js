@@ -484,9 +484,22 @@ function startTimedUnlock(minutes, reason) {
   if (unlockCountdownTimer && typeof unlockCountdownTimer.unref === 'function') unlockCountdownTimer.unref();
 }
 
+let manualLockedAt = 0;
 function dispatchDesktopToolAction(act, params) {
   const a = String(act || '').toLowerCase();
-  if (a === 'lock') createLockScreenWindow();
+  if (a === 'lock') {
+    // 主动点击「返回锁屏打卡 / 进入锁屏」：彻底清除剩余开放倒计时并隐藏主窗，绝不弹回原先页面！
+    manualLockedAt = Date.now();
+    unlockExpiresAt = 0;
+    clearUnlockSession();
+    closeUnlockCountdownHud();
+    if (unlockCountdownTimer) { clearInterval(unlockCountdownTimer); unlockCountdownTimer = null; }
+    if (win && !win.isDestroyed()) {
+      try { win.setFullScreen(false); } catch (_) {}
+      try { win.hide(); } catch (_) {}
+    }
+    createLockScreenWindow('已主动返回专注打卡锁屏');
+  }
   else if (a === 'home') {
     if (win && !win.isDestroyed()) {
       const c = readConfig();
@@ -734,8 +747,14 @@ function createMainWindow(url, locale = 'zh', theme = 'blue') {
       win.webContents.setUserAgent(`${baseUa} ZhixuDesktopApp/${PRODUCT_VERSION}`);
     }
   } catch (_) {}
-  // 启动后自动最大化，防止窗口缩在桌面中间露出桌面图标与其它软件
-  try { win.maximize(); } catch (_) {}
+  // 已配对孩子学习电脑启动后自动全屏沉浸（覆盖底部任务栏不留空边），未配对则最大化
+  try {
+    if (initLockCfg.deviceKey) {
+      win.setFullScreen(true);
+    } else {
+      win.maximize();
+    }
+  } catch (_) {}
   win.webContents.on('did-finish-load', () => {
     const isBound = Boolean((readConfig().lockQuiz || {}).deviceKey);
     win.webContents.executeJavaScript(`window.__zxPcBound=${isBound ? 'true' : 'false'};`).catch(() => {});
@@ -2204,6 +2223,9 @@ function openInApp(subPath) {
   const origin = validBaseUrl(cfg.serverUrl) ? cfg.serverUrl.replace(/\/$/, '') : DEFAULT_URL;
   if (win && !win.isDestroyed()) {
     win.show();
+    if (cfg.lockQuiz && cfg.lockQuiz.deviceKey) {
+      try { win.setFullScreen(true); } catch (_) {}
+    }
     win.focus();
     win.loadURL(origin + subPath);
   }

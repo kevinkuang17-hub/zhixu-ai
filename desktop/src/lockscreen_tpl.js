@@ -395,9 +395,8 @@ ${reasonSafe ? `<div style="background:#fef2f2;border-bottom:1.5px solid #fca5a5
           <button type="button" onclick="window.__adminBypassOnce()" style="width:auto;margin:0;padding:9px 18px;border-radius:12px;background:#d97706;color:#fff;font-size:13px">⚡ 本次免人脸直接进入测试</button>
           <button type="button" id="zxHubBypassToggleBtn" onclick="window.__toggleAdminBypassPersist()" style="width:auto;margin:0;padding:9px 18px;border-radius:12px;background:#fff;color:#92400e;border:1.5px solid #f59e0b;font-size:13px">🔓 开启持续免刷脸测试模式</button>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px;padding-top:10px;border-top:1px dashed #fcd34d">
-          <input id="zxHubNewPin" type="password" placeholder="设置新家长密码（4-20位，同步云端后台）" onfocus="window.__toggleVkb(true)" style="flex:1;min-width:180px;padding:7px 12px;border:1.5px solid #f59e0b;border-radius:10px;font-size:12.5px;outline:none;background:#fff">
-          <button type="button" onclick="window.__hubChangePin()" style="width:auto;margin:0;padding:7px 14px;border-radius:10px;background:#0f172a;color:#fff;font-size:12.5px">🔑 更新密码</button>
+        <div style="margin-top:8px;padding-top:8px;border-top:1px dashed #fcd34d;font-size:12px;color:#92400e;font-weight:700">
+          🔐 安全策略：电脑端不提供修改密码入口，如需更改家长密码请登录网页版或家长手机 App 进行修改。
         </div>
       </div>
 
@@ -429,7 +428,8 @@ ${reasonSafe ? `<div style="background:#fef2f2;border-bottom:1.5px solid #fca5a5
           <canvas id="zxEnrollOverlay" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></canvas>
         </div>
         <div id="zxHubEnrollStatus" style="font-size:12.5px;color:#e2e8f0;margin-bottom:10px;min-height:20px">请让孩子正视摄像头，出现绿色人脸框后自动采集 3 帧…</div>
-        <div style="display:flex;gap:8px;justify-content:center">
+        <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+          <button type="button" onclick="window.__hubManualCaptureEnroll()" style="width:auto;margin:0;padding:7px 16px;border-radius:999px;background:#10b981;color:#fff;font-size:12.5px;font-weight:800">📸 立即抓拍录入</button>
           <button type="button" onclick="window.__hubStopEnroll()" style="width:auto;margin:0;padding:7px 18px;border-radius:999px;background:#334155;color:#fff;font-size:12.5px">取消录入</button>
         </div>
       </div>

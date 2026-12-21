@@ -253,9 +253,53 @@ window.__hubStopEnroll = () => {
   const box = document.getElementById('zxHubEnrollBox');
   if (box) box.style.display = 'none';
 };
+let _enrollTargetMember = '';
+let _enrollVecs = [];
+let _enrollBestScore = 0;
+
+async function _hubSubmitEnrolledVec(memberName, finalVec, score) {
+  window.__hubStopEnroll();
+  try {
+    const r = await fetch(BASE_URL + '/api/lockquiz/lock-face-enroll', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Device-Key': DEV_KEY },
+      body: JSON.stringify({ device_token: DEV_KEY, member: memberName, face_detected: true, frontal_score: score || 0.78, face_vec: finalVec })
+    });
+    const d = await r.json();
+    if (d && d.ok) {
+      try {
+        const fdb = JSON.parse(localStorage.getItem(ZX_OFFLINE_FACE_KEY) || '{}');
+        fdb[memberName] = { algo: 'frontal_v2', vec: finalVec };
+        localStorage.setItem(ZX_OFFLINE_FACE_KEY, JSON.stringify(fdb));
+      } catch (_) {}
+      await loadMembers();
+      if (typeof zxFaceVoice === 'function') zxFaceVoice('恭喜，' + memberName + '的人脸录入完成啦！', true);
+      window.__lockToast('✅ 「' + memberName + '」人脸录入完成！');
+    } else {
+      window.__lockToast((d && d.error) || '人脸录入失败，请重试');
+    }
+  } catch (_) {
+    window.__lockToast('网络异常，录入保存失败');
+  }
+}
+
+window.__hubManualCaptureEnroll = async () => {
+  const v = document.getElementById('zxEnrollVid');
+  if (!_enrollStream || !v || !v.videoWidth || !_enrollTargetMember) {
+    window.__lockToast('⚠ 摄像头尚未就绪，请稍候 1 秒');
+    return;
+  }
+  const det = await detectFrontalFace(v);
+  const vec = extractAlignedFaceVec(v, (det && det.box) ? det.box : null);
+  await _hubSubmitEnrolledVec(_enrollTargetMember, vec, (det && det.score) || 0.76);
+};
+
 window.__hubStartEnroll = async (memberName) => {
   window.__hubStopEnroll();
   stopCamQuiet();
+  _enrollTargetMember = memberName;
+  _enrollVecs = [];
+  _enrollBestScore = 0;
   const box = document.getElementById('zxHubEnrollBox');
   const title = document.getElementById('zxHubEnrollTitle');
   const st = document.getElementById('zxHubEnrollStatus');
@@ -263,55 +307,49 @@ window.__hubStartEnroll = async (memberName) => {
   const ov = document.getElementById('zxEnrollOverlay');
   if (!box || !v) return;
   box.style.display = 'block';
-  title.textContent = '📷 正在为「' + memberName + '」录入正面人脸（需连续采集 3 帧清晰正面）';
+  title.textContent = '📷 正在为「' + memberName + '」语音引导录入人脸（正视 → 左右摇头 → 上下点头）';
   st.textContent = '正在开启摄像头…';
+  st.style.color = '#93c5fd';
   try {
     const stream = await openPreferredCamera();
     _enrollStream = stream;
     v.srcObject = stream;
     await v.play().catch(() => {});
-    const vecs = [];
-    let bestScore = 0;
+    if (typeof zxFaceVoice === 'function') zxFaceVoice('开始为' + memberName + '录入人脸，请正对摄像头', true);
+    let stageSpoken = 0;
+    let lastCapTs = 0;
     _enrollTimer = setInterval(async () => {
       if (!_enrollStream) return;
+      if (v.readyState < 2 || !v.videoWidth) return;
       const det = await detectFrontalFace(v);
       drawFaceOverlay(ov, det);
-      if (det.detected && det.score >= 0.52) {
-        vecs.push(extractAlignedFaceVec(v, det.box));
-        if (det.score > bestScore) bestScore = det.score;
-        st.textContent = '✅ 已采集清晰正面人脸 ' + vecs.length + ' / 3 帧，请保持正视摄像头…';
-        st.style.color = '#4ade80';
+      const now = Date.now();
+      if (det.detected && det.score >= 0.45) {
+        if (now - lastCapTs >= 900) {
+          lastCapTs = now;
+          _enrollVecs.push(extractAlignedFaceVec(v, det.box));
+          if (det.score > _enrollBestScore) _enrollBestScore = det.score;
+          if (_enrollVecs.length === 1 && stageSpoken < 1) {
+            stageSpoken = 1;
+            st.textContent = '✅ 第 1/3 步完成！请轻轻【左右摇摇头】…';
+            st.style.color = '#4ade80';
+            if (typeof zxFaceVoice === 'function') zxFaceVoice('很好！请轻轻左右摇摇头', true);
+          } else if (_enrollVecs.length === 2 && stageSpoken < 2) {
+            stageSpoken = 2;
+            st.textContent = '✅ 第 2/3 步完成！请轻轻【上下点点头】…';
+            st.style.color = '#4ade80';
+            if (typeof zxFaceVoice === 'function') zxFaceVoice('太棒了！请再轻轻上下点点头', true);
+          }
+        }
       } else {
-        vecs.length = 0;
-        st.textContent = det.reason || '请让孩子正视摄像头（勿遮挡或背对）…';
+        st.textContent = (det.reason || '请让孩子正视摄像头…') + '（如逆光可点下方绿色「立即抓拍录入」）';
         st.style.color = '#fca5a5';
       }
-      if (vecs.length >= 3) {
-        const finalVec = avgVecs(vecs);
-        window.__hubStopEnroll();
-        try {
-          const r = await fetch(BASE_URL + '/api/lockquiz/lock-face-enroll', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-Device-Key': DEV_KEY },
-            body: JSON.stringify({ device_token: DEV_KEY, member: memberName, face_detected: true, frontal_score: bestScore, face_vec: finalVec })
-          });
-          const d = await r.json();
-          if (d && d.ok) {
-            try {
-              const fdb = JSON.parse(localStorage.getItem(ZX_OFFLINE_FACE_KEY) || '{}');
-              fdb[memberName] = { algo: 'frontal_v2', vec: finalVec };
-              localStorage.setItem(ZX_OFFLINE_FACE_KEY, JSON.stringify(fdb));
-            } catch (_) {}
-            await loadMembers();
-            window.__lockToast('✅ 「' + memberName + '」正面人脸录入成功！');
-          } else {
-            window.__lockToast((d && d.error) || '人脸录入失败，请重试');
-          }
-        } catch (_) {
-          window.__lockToast('网络异常，录入保存失败');
-        }
+      if (_enrollVecs.length >= 3) {
+        const finalVec = avgVecs(_enrollVecs);
+        await _hubSubmitEnrolledVec(memberName, finalVec, _enrollBestScore);
       }
-    }, 320);
+    }, 240);
   } catch (e) {
     st.textContent = '未能打开摄像头，请检查 Windows 相机权限';
   }
