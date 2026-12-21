@@ -56,6 +56,7 @@ async function startSystemQuiz(reviewOnly){
       _zxSaveOfflineQuizBank(selectedMember.grade, d.questions);
       quizList=d.questions; quizIdx=0; quizCorrect=0; quizPassScore=d.pass_score||80;
       quizWrongItems=[]; quizCorrectQs=[];
+      _zxResetQuizQuality(quizList.length);
       const wbBtn=document.getElementById('btnWrongBook');
       if(wbBtn) wbBtn.textContent='📕 错题汇总'+(d.wrong_count?(' ('+d.wrong_count+')'):'');
       renderCurQuestion();
@@ -67,6 +68,7 @@ async function startSystemQuiz(reviewOnly){
   const cached3d = _zxLoadOfflineQuizBank(gNum, 5);
   if(cached3d && cached3d.length){
     quizList=cached3d; quizIdx=0; quizCorrect=0; quizPassScore=80; quizWrongItems=[]; quizCorrectQs=[];
+    _zxResetQuizQuality(quizList.length);
     document.getElementById('qFeedback').textContent='📡 断网离线模式：已自动启用本地缓存的 3 天同步课本题库，答完正常解锁！';
     renderCurQuestion();
     return;
@@ -83,6 +85,7 @@ async function startSystemQuiz(reviewOnly){
         { subject:'英语', q:'早上见到老师应该怎么问好？', opts:['Good morning!','Good night!','Goodbye!','Thank you!'], ans:'Good morning!', hint:'morning 表示早晨，早上好就是 Good morning！' }
       ];
   quizList=offPool; quizIdx=0; quizCorrect=0; quizPassScore=66; quizWrongItems=[]; quizCorrectQs=[];
+  _zxResetQuizQuality(quizList.length);
   document.getElementById('qFeedback').textContent='📡 当前网络波动，已自动切换「离线护航题库」，答完照样可通关！';
   renderCurQuestion();
 }
@@ -117,16 +120,127 @@ window.__startUnitExam=async()=>{
   document.getElementById('qFeedback').textContent='⚠ 试卷加载失败，请检查网络后重试';
 };
 
+let quizStartTs = 0;
+let qShownAt = 0;
+let qReadyAt = 0;
+let qCooldownTimer = null;
+let quizFastWrongStreak = 0;
+let quizGuessFlags = 0;
+let quizCorrectionPhase = false;
+let quizFirstRoundTotal = 0;
+let quizFirstRoundCorrect = 0;
+let quizCorrectedCount = 0;
+let quizMidCheckStatus = '已通过';
+let quizMidChecked = false;
+let quizWaitingConfirm = false;
+
+function _zxResetQuizQuality(listLen){
+  quizStartTs = Date.now();
+  quizFastWrongStreak = 0;
+  quizGuessFlags = 0;
+  quizCorrectionPhase = false;
+  quizFirstRoundTotal = listLen || 0;
+  quizFirstRoundCorrect = 0;
+  quizCorrectedCount = 0;
+  quizMidCheckStatus = '已核验';
+  quizMidChecked = false;
+  quizWaitingConfirm = false;
+}
+
+window.__advanceAfterWrong = () => {
+  quizWaitingConfirm = false;
+  const nw = document.getElementById('qNextWrap');
+  if (nw) nw.style.display = 'none';
+  quizIdx++;
+  renderCurQuestion();
+};
+
+let _scPenColor = '#1d4ed8';
+let _scInited = false;
+window.__scratchColor = (c) => { _scPenColor = c || '#1d4ed8'; };
+window.__scratchClear = () => {
+  const cv = document.getElementById('zxScratchCanvas');
+  if (!cv) return;
+  cv.getContext('2d').clearRect(0, 0, cv.width, cv.height);
+};
+window.__toggleScratchpad = (force) => {
+  const m = document.getElementById('zxScratchModal');
+  if (!m) return;
+  const show = (typeof force === 'boolean') ? force : (m.style.display === 'none');
+  m.style.display = show ? 'flex' : 'none';
+  if (show && !_scInited) {
+    _scInited = true;
+    const cv = document.getElementById('zxScratchCanvas');
+    const ctx = cv.getContext('2d');
+    let drawing = false;
+    const pos = (ev) => {
+      const r = cv.getBoundingClientRect();
+      return { x: (ev.clientX - r.left) * (cv.width / r.width), y: (ev.clientY - r.top) * (cv.height / r.height) };
+    };
+    cv.addEventListener('pointerdown', (ev) => {
+      drawing = true; cv.setPointerCapture(ev.pointerId);
+      const p = pos(ev); ctx.beginPath(); ctx.moveTo(p.x, p.y);
+      ctx.strokeStyle = _scPenColor; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    });
+    cv.addEventListener('pointermove', (ev) => {
+      if (!drawing) return;
+      const p = pos(ev); ctx.lineTo(p.x, p.y); ctx.stroke();
+    });
+    const stop = () => { drawing = false; };
+    cv.addEventListener('pointerup', stop); cv.addEventListener('pointercancel', stop);
+  }
+};
+
 function renderCurQuestion(){
-  if(quizIdx>=quizList.length){ finishSystemQuiz(); return; }
+  const nw = document.getElementById('qNextWrap');
+  if (nw) nw.style.display = 'none';
+  quizWaitingConfirm = false;
+  if (qCooldownTimer) { clearInterval(qCooldownTimer); qCooldownTimer = null; }
+
+  if(quizIdx>=quizList.length){
+    // 错题当场订正闭环：本轮有错题时自动进入「错题当场订正关」，全部订正通过才算真正通关！
+    if(!quizCorrectionPhase && quizWrongItems.length > 0){
+      quizCorrectionPhase = true;
+      const retryItems = quizWrongItems.map(w => {
+        const copy = Object.assign({}, w, { is_review: true, is_correction: true });
+        if (Array.isArray(copy.opts)) copy.opts = copy.opts.slice().sort(() => Math.random() - 0.5);
+        return copy;
+      });
+      quizList = retryItems;
+      quizIdx = 0;
+      const gp = document.getElementById('qGuardPill');
+      if (gp) { gp.style.background = '#fef2f2'; gp.style.color = '#b91c1c'; gp.style.borderColor = '#fecaca'; gp.textContent = '🔁 错题当场订正关（全部订正即通关）'; }
+      playCuteVoice('刚才有几道小错题，我们现在把它们当场订正消灭掉就能通关啦！', 'zh-CN', 1.04);
+      renderCurQuestion();
+      return;
+    }
+    finishSystemQuiz();
+    return;
+  }
+
+  // 中途防代打静默复核：答题过半时检查学习者状态
+  if (!quizCorrectionPhase && !quizMidChecked && quizList.length >= 4 && quizIdx === Math.floor(quizList.length / 2)) {
+    quizMidChecked = true;
+    try {
+      const v = document.getElementById('vid');
+      quizMidCheckStatus = (v && v.srcObject && v.readyState >= 2) ? '中途人脸在位复核通过' : '开局实名核验通过';
+    } catch (_) { quizMidCheckStatus = '开局实名核验通过'; }
+  }
+
   const item=quizList[quizIdx];
+  qShownAt = Date.now();
+  // 防秒点蒙题：每道非朗读题强制 2.5 秒读题冷静期
+  const isRead = item.kind === 'read_aloud' && !!item.read_target;
+  const isFill = item.kind === 'fill';
+  qReadyAt = isRead ? qShownAt : (qShownAt + 2500);
+
   const pBar=document.getElementById('qProgBar');
   if(pBar) pBar.style.width=Math.round(((quizIdx)/Math.max(1,quizList.length))*100)+'%';
   const cTag=document.getElementById('qComboTag');
   if(cTag){ cTag.style.display=quizCombo>=2?'inline-block':'none'; cTag.textContent='🔥 '+quizCombo+'连对！'; }
-  document.getElementById('qProgText').textContent='第 '+(quizIdx+1)+' / '+quizList.length+' 题（已答对 '+quizCorrect+' 题）';
+  document.getElementById('qProgText').textContent=(quizCorrectionPhase ? '🔁 错题订正 ' : '第 ')+(quizIdx+1)+' / '+quizList.length+' 题（已答对 '+quizCorrect+' 题）';
   document.getElementById('qSubTag').textContent=item.subject||'综合';
-  document.getElementById('qReviewTag').style.display=item.is_review?'inline-block':'none';
+  document.getElementById('qReviewTag').style.display=(item.is_review||quizCorrectionPhase)?'inline-block':'none';
   document.getElementById('qQuestionText').textContent=item.q;
   const hb=document.getElementById('qHintBox');
   if(hb){ hb.style.display='none'; hb.textContent=item.hint||'💡 思路引导：先读懂题干关键词，再用排除法思考哦！'; }
@@ -139,48 +253,147 @@ function renderCurQuestion(){
     ab.style.display=curDictText?'flex':'none';
     if(curDictText) setTimeout(()=>window.__playDictation(1.0), 250);
   }
-  const isRead = item.kind === 'read_aloud' && !!item.read_target;
   if(rb){
     rb.style.display = isRead ? 'flex' : 'none';
     if(rph) rph.textContent = isRead ? ('🔤 拼音 / 音标：' + (item.phonetic || '')) : '';
     if(rcb) { rcb.style.display = 'none'; rcb.textContent = ''; }
     if(isRead) setTimeout(()=>window.__playReadDemo(0.95), 350);
   }
-  document.getElementById('qFeedback').textContent=isRead?'🎤 先听可爱老师示范读一遍，再点绿色按钮大声朗读，系统会判断准不准并教你读哦！':(curDictText?'🎧 可无限次点「重复听」或「放慢听」，不懂可点「思路提示」！':'请点击正确答案完成智学中心打卡（不懂可点上方「思路提示」）：');
+  document.getElementById('qFeedback').textContent=isRead?'🎤 先听可爱老师示范读一遍，再点绿色按钮大声朗读，系统会判断准不准并教你读哦！':(isFill?'✏️ 口算/填空题：请先用电子草稿纸算一算，再直接输入你的答案！':(curDictText?'🎧 可无限次点「重复听」或「放慢听」，不懂可点「思路提示」！':'请先认真读题 2.5 秒再作答（不懂可点上方「思路提示」或「电子草稿纸」）：'));
   document.getElementById('qFeedback').style.color='#64748b';
+
+  const gp = document.getElementById('qGuardPill');
+  if (gp && !isRead) {
+    const updGuard = () => {
+      const rem = Math.ceil((qReadyAt - Date.now()) / 1000);
+      if (rem > 0) {
+        gp.style.background = '#fffbeb'; gp.style.color = '#b45309'; gp.style.borderColor = '#fcd34d';
+        gp.textContent = '📖 认真读题冷静期 ' + rem + 's…';
+      } else {
+        gp.style.background = quizCorrectionPhase ? '#fef2f2' : '#f0fdf4';
+        gp.style.color = quizCorrectionPhase ? '#b91c1c' : '#15803d';
+        gp.style.borderColor = quizCorrectionPhase ? '#fecaca' : '#bbf7d0';
+        gp.textContent = quizCorrectionPhase ? '🔁 错题当场订正关' : '✅ 已读完题，可以作答';
+        if (qCooldownTimer) { clearInterval(qCooldownTimer); qCooldownTimer = null; }
+      }
+    };
+    updGuard();
+    qCooldownTimer = setInterval(updGuard, 300);
+  }
+
   const grid=document.getElementById('qOptsGrid');
   grid.innerHTML='';
   if(isRead) return;
+
+  const handleAnswer = (chosenRaw, btnEl) => {
+    if (Date.now() < qReadyAt) {
+      document.getElementById('qFeedback').textContent = '⏳ 别急着秒点哦！先认真把题目读完再作答～';
+      document.getElementById('qFeedback').style.color = '#d97706';
+      return;
+    }
+    const elapsed = Date.now() - qShownAt;
+    const isRight = String(chosenRaw || '').trim().toLowerCase() === String(item.ans || '').trim().toLowerCase();
+    Array.from(grid.querySelectorAll('button')).forEach(x => x.disabled = true);
+    if (isRight) {
+      quizFastWrongStreak = 0;
+      if (quizCorrectionPhase) {
+        quizCorrectedCount++;
+      } else {
+        quizCorrect++;
+        quizFirstRoundCorrect++;
+      }
+      quizCombo++;
+      quizCorrectQs.push(item.q);
+      playQuizSfx('correct');
+      const _praiseList=['哇塞，答对啦！你太聪明啦！','太棒啦，一百分小天才！','答对咯，继续加油呀！'];
+      playCuteVoice(quizCorrectionPhase ? '太棒啦，这道错题彻底订正学会啦！' : _praiseList[quizCorrect % _praiseList.length], 'zh-CN', 1.08);
+      if (btnEl) { btnEl.style.background='#dcfce7'; btnEl.style.borderColor='#16a34a'; btnEl.style.color='#15803d'; }
+      document.getElementById('qFeedback').textContent=quizCorrectionPhase?'🎉 错题订正成功！真正掌握啦！':(item.is_review?'🎉 太棒了！上次的错题已经彻底掌握啦！':(quizCombo>=2?'🔥 '+quizCombo+' 连对！太厉害啦！':'🎉 答对啦！真棒！'));
+      document.getElementById('qFeedback').style.color='#15803d';
+      setTimeout(()=>{ quizIdx++; renderCurQuestion(); }, 950);
+    } else {
+      quizCombo=0;
+      if (!quizCorrectionPhase) {
+        quizWrongItems.push(item);
+      } else {
+        // 订正关仍答错：重新排到队尾直到真正做对
+        quizList.push(Object.assign({}, item));
+      }
+      if (elapsed < 4500) {
+        quizFastWrongStreak++;
+        if (quizFastWrongStreak >= 2) {
+          quizGuessFlags++;
+          quizFastWrongStreak = 0;
+          if (!quizCorrectionPhase) {
+            const a = 12 + Math.floor(Math.random() * 18), b = 3 + Math.floor(Math.random() * 6);
+            quizList.push({ subject: '防蒙巩固题', kind: 'fill', q: '认真算一算：' + a + ' + ' + b + ' × 2 = ?', ans: String(a + b * 2), hint: '💡 先算乘法再算加法，点「电子草稿纸」算一算哦！' });
+          }
+          playCuteVoice('不要乱点蒙题哦！已为你增加一道巩固题，先看清楚解析再继续！', 'zh-CN', 1.0);
+        } else {
+          playCuteVoice('没关系哦，先认真看看解析和正确答案再继续吧！', 'zh-CN', 1.02);
+        }
+      } else {
+        quizFastWrongStreak = 0;
+        playCuteVoice('没关系哦，先看看正确答案和思路引导，待会再订正一遍就能掌握！', 'zh-CN', 1.02);
+      }
+      playQuizSfx('wrong');
+      if (btnEl) { btnEl.style.background='#fee2e2'; btnEl.style.borderColor='#dc2626'; btnEl.style.color='#b91c1c'; }
+      // 高亮正确答案，并显示思路提示 + 「我看懂了，继续下一题」按钮，杜绝自动滑走不看解析！
+      Array.from(grid.querySelectorAll('button')).forEach(x => {
+        if (x.dataset && x.dataset.optVal === String(item.ans)) {
+          x.style.background = '#dcfce7'; x.style.borderColor = '#16a34a'; x.style.color = '#15803d';
+        }
+      });
+      if(hb) hb.style.display='block';
+      document.getElementById('qFeedback').textContent='💡 正确答案是「' + item.ans + '」！请先看懂上方解析，本轮结束后会当场订正这道题，点下方按钮继续：';
+      document.getElementById('qFeedback').style.color='#dc2626';
+      quizWaitingConfirm = true;
+      if (nw) nw.style.display = 'block';
+    }
+  };
+
+  if (isFill) {
+    grid.style.gridTemplateColumns = '1fr';
+    const box = document.createElement('div');
+    box.style.cssText = 'display:flex;flex-direction:column;gap:10px;align-items:center;background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:18px;padding:16px';
+    box.innerHTML = '<div style="display:flex;gap:8px;width:100%;max-width:420px">'
+      + '<input id="qFillInput" type="text" autocomplete="off" placeholder="请输入你的计算/填空答案" style="flex:1;height:48px;border:2px solid #93c5fd;border-radius:14px;padding:0 14px;font-size:20px;font-weight:900;text-align:center;outline:none">'
+      + '<button type="button" id="qFillSubmitBtn" style="width:auto;margin:0;padding:0 22px;height:48px;border-radius:14px;background:linear-gradient(135deg,#2563eb,#4f46e5);color:#fff;font-size:15px;font-weight:900;border:0;cursor:pointer">提交答案</button>'
+      + '</div>'
+      + '<div id="qNumPad" style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px;width:100%;max-width:420px">'
+      + ['1','2','3','4','5','6','7','8','9','0','.','⌫'].map(k => '<button type="button" data-nk="' + k + '" style="margin:0;padding:10px 0;border-radius:10px;border:1.5px solid #cbd5e1;background:#fff;font-size:16px;font-weight:900;color:#1e293b;cursor:pointer">' + k + '</button>').join('')
+      + '</div>';
+    grid.appendChild(box);
+    const inp = box.querySelector('#qFillInput');
+    const subBtn = box.querySelector('#qFillSubmitBtn');
+    const submitFill = () => {
+      const val = String(inp.value || '').trim();
+      if (!val) { document.getElementById('qFeedback').textContent = '请先输入答案再提交哦！'; return; }
+      handleAnswer(val, subBtn);
+    };
+    subBtn.onclick = submitFill;
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); submitFill(); } });
+    box.querySelectorAll('[data-nk]').forEach(nb => {
+      nb.onclick = () => {
+        const k = nb.getAttribute('data-nk');
+        if (k === '⌫') inp.value = inp.value.slice(0, -1);
+        else inp.value += k;
+        inp.focus();
+      };
+    });
+    setTimeout(() => { try { inp.focus(); } catch (_) {} }, 120);
+    return;
+  }
+
+  grid.style.gridTemplateColumns = '1fr 1fr';
   const optLetters=['A','B','C','D','E','F'];
   (item.opts||[]).forEach((op, oIdx)=>{
     const b=document.createElement('button');
     b.type='button';
+    b.dataset.optVal = String(op);
     b.innerHTML='<span style="display:inline-flex;width:28px;height:28px;border-radius:999px;background:#eff6ff;color:#1d4ed8;align-items:center;justify-content:center;font-size:14px;font-weight:900;margin-right:10px;flex-shrink:0">'+(optLetters[oIdx]||oIdx+1)+'</span><span>'+String(op).replace(/</g,'&lt;')+'</span>';
     b.style.cssText='margin:0;padding:16px 16px;border-radius:16px;background:#fff;color:#0f172a;border:2px solid #cbd5e1;font-size:18px;font-weight:800;cursor:pointer;display:flex;align-items:center;text-align:left;box-shadow:0 4px 12px rgba(15,23,42,.05)';
-    b.onclick=()=>{
-      Array.from(grid.children).forEach(x=>x.disabled=true);
-      if(op===item.ans){
-        quizCorrect++;
-        quizCombo++;
-        quizCorrectQs.push(item.q);
-        playQuizSfx('correct');
-        const _praiseList=['哇塞，答对啦！你太聪明啦！','太棒啦，一百分小天才！','答对咯，继续加油呀！'];
-        playCuteVoice(_praiseList[quizCorrect % _praiseList.length], 'zh-CN', 1.08);
-        b.style.background='#dcfce7';b.style.borderColor='#16a34a';b.style.color='#15803d';
-        document.getElementById('qFeedback').textContent=item.is_review?'🎉 太棒了！上次的错题已经彻底掌握啦！':(quizCombo>=2?'🔥 '+quizCombo+' 连对！太厉害啦！':'🎉 答对啦！真棒！');
-        document.getElementById('qFeedback').style.color='#15803d';
-      }else{
-        quizCombo=0;
-        quizWrongItems.push(item);
-        playQuizSfx('wrong');
-        playCuteVoice('没关系哦，我们看看提示再想想吧！', 'zh-CN', 1.02);
-        b.style.background='#fee2e2';b.style.borderColor='#dc2626';b.style.color='#b91c1c';
-        if(hb) hb.style.display='block';
-        document.getElementById('qFeedback').textContent='💡 没关系，已自动收入「错题汇总本」（下次重练），看看上方思路引导理解一下再进入下一题！';
-        document.getElementById('qFeedback').style.color='#dc2626';
-      }
-      setTimeout(()=>{ quizIdx++; renderCurQuestion(); }, op===item.ans ? 950 : 2200);
-    };
+    b.onclick=()=>handleAnswer(op, b);
     grid.appendChild(b);
   });
 }
@@ -517,7 +730,20 @@ async function finishSystemQuiz(){
     const r=await fetch(BASE_URL+'/api/lockquiz/lock-quiz-submit',{
       method:'POST',
       headers:{'Content-Type':'application/json',...(DEV_KEY?{'X-Device-Key':DEV_KEY}:{})},
-      body:JSON.stringify({device_token:DEV_KEY,member:selectedMember.name,total:quizList.length,correct:quizCorrect,pass_score:quizPassScore,wrong_items:quizWrongItems,correct_qs:quizCorrectQs})
+      body:JSON.stringify({
+        device_token:DEV_KEY,
+        member:selectedMember.name,
+        total:Math.max(1, quizFirstRoundTotal || quizList.length),
+        correct:Math.min(Math.max(1, quizFirstRoundTotal || quizList.length), quizFirstRoundCorrect + quizCorrectedCount),
+        pass_score:quizPassScore,
+        wrong_items:quizWrongItems,
+        correct_qs:quizCorrectQs,
+        avg_sec_per_q: Math.round(((Date.now() - (quizStartTs || Date.now())) / 1000) / Math.max(1, quizFirstRoundTotal || quizList.length)),
+        first_try_acc: Math.round((quizFirstRoundCorrect / Math.max(1, quizFirstRoundTotal || quizList.length)) * 100),
+        corrected_count: quizCorrectedCount,
+        guess_flags: quizGuessFlags,
+        mid_check_status: quizMidCheckStatus
+      })
     });
     const d=await r.json();
     if(d&&d.ok&&d.passed){

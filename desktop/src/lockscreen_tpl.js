@@ -178,13 +178,36 @@ ${reasonSafe ? `<div style="background:#fef2f2;border-bottom:1.5px solid #fca5a5
         </div>
         <div id="qReadCoachBox" style="display:none;padding:10px 13px;border-radius:12px;background:#fff7ed;border:1.5px dashed #f97316;color:#9a3412;font-size:13.5px;line-height:1.65;font-weight:800"></div>
       </div>
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px">
-        <button type="button" id="btnShowHint" onclick="window.__toggleHintBox()" style="width:auto;margin:0;padding:6px 14px;border-radius:999px;background:#fffbeb;color:#b45309;border:1px solid #fcd34d;font-size:12.5px">💡 没思路？看引导提示（不直接给答案）</button>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap">
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+          <button type="button" id="btnShowHint" onclick="window.__toggleHintBox()" style="width:auto;margin:0;padding:6px 14px;border-radius:999px;background:#fffbeb;color:#b45309;border:1px solid #fcd34d;font-size:12.5px">💡 没思路？看引导提示</button>
+          <button type="button" id="btnScratchpad" onclick="window.__toggleScratchpad()" style="width:auto;margin:0;padding:6px 14px;border-radius:999px;background:#eff6ff;color:#1d4ed8;border:1px solid #93c5fd;font-size:12.5px">✏️ 电子草稿纸</button>
+        </div>
+        <span id="qGuardPill" style="padding:4px 11px;border-radius:999px;background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0;font-size:12px;font-weight:800">🛡️ 认真读题模式</span>
       </div>
       <div id="qHintBox" style="display:none;margin-bottom:12px;padding:11px 14px;border-radius:14px;background:#fffbeb;border:1.5px dashed #f59e0b;color:#92400e;font-size:13.5px;line-height:1.65;font-weight:700"></div>
       <div id="qOptsGrid" style="display:grid;grid-template-columns:1fr 1fr;gap:12px"></div>
+      <div id="qNextWrap" style="display:none;margin-top:12px;text-align:center">
+        <button type="button" id="btnNextAfterWrong" onclick="window.__advanceAfterWrong()" style="width:auto;margin:0;padding:10px 26px;border-radius:999px;background:linear-gradient(135deg,#2563eb,#4f46e5);color:#fff;font-size:14.5px;font-weight:900;box-shadow:0 8px 18px rgba(37,99,235,.28)">✅ 我看懂解析了，继续下一题 →</button>
+      </div>
       <div id="qFeedback" style="margin-top:14px;font-size:14px;font-weight:800;min-height:24px;text-align:center"></div>
     </div>
+  </div>
+</div>
+<!-- 电子草稿纸 / 竖式演算板弹窗 -->
+<div id="zxScratchModal" style="display:none;position:fixed;inset:0;z-index:9980;background:rgba(15,23,42,.52);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:16px">
+  <div style="width:min(760px,96vw);background:#fffdf7;border-radius:24px;border:2px solid #cbd5e1;padding:16px;box-shadow:0 24px 60px rgba(15,23,42,.35)">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap">
+      <strong style="font-size:15.5px;color:#1e293b">✏️ 电子草稿纸（列竖式 / 验算专用）</strong>
+      <div style="display:flex;align-items:center;gap:6px">
+        <button type="button" onclick="window.__scratchColor('#1d4ed8')" style="width:26px;height:26px;margin:0;padding:0;border-radius:50%;background:#1d4ed8;border:2px solid #fff;box-shadow:0 0 0 1.5px #94a3b8" title="蓝笔"></button>
+        <button type="button" onclick="window.__scratchColor('#dc2626')" style="width:26px;height:26px;margin:0;padding:0;border-radius:50%;background:#dc2626;border:2px solid #fff;box-shadow:0 0 0 1.5px #94a3b8" title="红笔"></button>
+        <button type="button" onclick="window.__scratchColor('#0f172a')" style="width:26px;height:26px;margin:0;padding:0;border-radius:50%;background:#0f172a;border:2px solid #fff;box-shadow:0 0 0 1.5px #94a3b8" title="黑笔"></button>
+        <button type="button" onclick="window.__scratchClear()" style="width:auto;margin:0;padding:5px 12px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:12px">🧹 清空</button>
+        <button type="button" onclick="window.__toggleScratchpad(false)" style="width:auto;margin:0;padding:5px 12px;border-radius:999px;background:#e2e8f0;color:#334155;font-size:12px">✕ 收起</button>
+      </div>
+    </div>
+    <canvas id="zxScratchCanvas" width="720" height="360" style="width:100%;height:340px;background:#fff;background-image:linear-gradient(#f1f5f9 1px,transparent 1px),linear-gradient(90deg,#f1f5f9 1px,transparent 1px);background-size:24px 24px;border:1.5px solid #cbd5e1;border-radius:14px;cursor:crosshair;touch-action:none;display:block"></canvas>
   </div>
 </div>
 <!-- 单元测 / 期中 / 期末考试选择弹窗 -->

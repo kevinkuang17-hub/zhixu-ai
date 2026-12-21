@@ -570,7 +570,9 @@ def lq_api_lock_quiz_start():
                 opts.add(str(cand))
         opt_list = list(opts)
         _rnd_q.shuffle(opt_list)
-        qs.append({'subject': '数学启蒙' if grade == 0 else '数学', 'q': qtxt, 'opts': opt_list, 'ans': str(ans), 'hint': hint, 'kind': 'choice', 'audio_text': '', 'audio_lang': 'zh-CN', 'is_review': False})
+        # 1年级及以上首道数学计算题采用直接口算填空（防四选一瞎蒙），其余为选择题
+        q_kind = 'fill' if (grade >= 1 and len(qs) == 0) else 'choice'
+        qs.append({'subject': '数学启蒙' if grade == 0 else ('数学口算填空' if q_kind == 'fill' else '数学'), 'q': qtxt, 'opts': opt_list, 'ans': str(ans), 'hint': hint, 'kind': q_kind, 'audio_text': '', 'audio_lang': 'zh-CN', 'is_review': False})
 
     # 2. 严格分年级（0=幼儿园, 1..9=一至九年级）专属多学科题库（含语文听写 + 英语听写 + 启发式提示）
     STRICT_GRADE_BANKS = {
@@ -1511,15 +1513,35 @@ def lq_api_lock_quiz_submit():
         _award_kid_points(owner_id, member, reward_points, f'锁屏人脸+智学中心答题通关（{correct}/{total}，{score}分）+ 掉落宠物玩具「{reward_toy}」', kind='quiz')
     else:
         _award_kid_points(owner_id, member, reward_points, f'坚持答题鼓励奖（{correct}/{total}，{score}分）', kind='quiz')
+    rc_dev = _get_device_remote_control(dev)
+    unlock_mins = max(5, min(180, int(rc_dev.get('quiz_unlock_minutes') or 30)))
+    avg_sec = max(0, int(data.get('avg_sec_per_q') or 0))
+    first_acc = max(0, min(100, int(data.get('first_try_acc') if data.get('first_try_acc') is not None else score)))
+    corrected_cnt = max(0, int(data.get('corrected_count') or 0))
+    guess_flags = max(0, int(data.get('guess_flags') or 0))
+    mid_chk = str(data.get('mid_check_status') or '开局实名核验通过').strip()[:40]
+    quality_tag = '⚠️ 发现疑似蒙题并已加题巩固' if guess_flags > 0 else '🌟 认真思考无蒙题'
+    try:
+        if owner_id:
+            db.session.add(LqNotice(
+                owner_id=owner_id,
+                category='学习质量',
+                title=f'📊 {member} 打卡做题质量报告（首答 {first_acc}% · {quality_tag}）',
+                body=f'均题耗时 {avg_sec} 秒｜当场订正错题 {corrected_cnt} 道｜防代打复核：{mid_chk}｜本次得分 {score} 分（{"已通关开放 " + str(unlock_mins) + " 分钟" if passed else "未达标重练"}）。',
+                is_read=False,
+            ))
+            db.session.commit()
+    except Exception:
+        db.session.rollback()
     return jsonify({
         'ok': True, 'passed': passed, 'score': score, 'correct': correct, 'total': total,
         'wrong_added': wrong_added, 'unmastered_count': unmastered_cnt,
-        'unlock_minutes': 20 if passed else 0,
+        'unlock_minutes': unlock_mins if passed else 0,
         'reward_points': reward_points,
         'reward_toy': reward_toy,
         'celebrate_title': f'🎉 打卡完成！{member} 答题通关！' if passed else f'💪 答题完成！{member} 再接再厉！',
-        'celebrate_sub': f'本次满分/高分 {score} 分！奖励 +{reward_points} 积分 & 宠物玩具「{reward_toy}」，电脑即将开放 20 分钟！' if passed else f'本次得分 {score} 分（需 ≥ {pass_score} 分），奖励坚持参与 +{reward_points} 积分！{wrong_added} 道错题已进错题本，再接再厉！',
-        'msg': f'🎉 恭喜 {member} 打卡通关（{score}分）！奖励 +{reward_points} 积分 & {reward_toy}，电脑已开放 20 分钟！' if passed else f'本次得分 {score} 分（需 ≥ {pass_score} 分），坚持鼓励 +{reward_points} 积分，{wrong_added} 道错题已记入错题本！',
+        'celebrate_sub': f'首答正确率 {first_acc}% · 订正 {corrected_cnt} 题！奖励 +{reward_points} 积分 & 宠物玩具「{reward_toy}」，按家长设定开放 {unlock_mins} 分钟！' if passed else f'本次得分 {score} 分（需 ≥ {pass_score} 分），奖励坚持参与 +{reward_points} 积分！{wrong_added} 道错题已进错题本，再接再厉！',
+        'msg': f'🎉 恭喜 {member} 打卡通关（{score}分）！奖励 +{reward_points} 积分 & {reward_toy}，电脑已按家长设定开放 {unlock_mins} 分钟！' if passed else f'本次得分 {score} 分（需 ≥ {pass_score} 分），坚持鼓励 +{reward_points} 积分，{wrong_added} 道错题已记入错题本！',
     })
 
 
