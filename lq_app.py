@@ -15889,6 +15889,8 @@ _DEFAULT_REMOTE_CONTROL = {
     'allow_online_class': True,
     'allow_screen_tools': False,
     'video_guard_enabled': True,
+    'game_guard_enabled': True,
+    'quiz_unlock_minutes': 30,
     'video_guard_keywords': _DEFAULT_VIDEO_KEYWORDS,
     'eye_care_enabled': True,
     'eye_rest_202020_enabled': True,
@@ -15929,6 +15931,8 @@ def _get_device_remote_control(dev):
                 rc['allow_online_class'] = bool(raw.get('allow_online_class', True))
                 rc['allow_screen_tools'] = bool(raw.get('allow_screen_tools', False))
                 rc['video_guard_enabled'] = bool(raw.get('video_guard_enabled', True))
+                rc['game_guard_enabled'] = bool(raw.get('game_guard_enabled', True))
+                rc['quiz_unlock_minutes'] = max(5, min(180, int(raw.get('quiz_unlock_minutes') or 30)))
                 rc['eye_care_enabled'] = bool(raw.get('eye_care_enabled', True))
                 rc['eye_rest_202020_enabled'] = bool(raw.get('eye_rest_202020_enabled', True))
                 rc['bedtime_lock_enabled'] = bool(raw.get('bedtime_lock_enabled', False))

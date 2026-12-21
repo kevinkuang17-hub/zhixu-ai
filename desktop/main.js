@@ -1995,7 +1995,10 @@ function createLockScreenWindow(triggerReason = '', opts = {}) {
       }
       if (u.hostname === 'sleep-monitor') { turnOffMonitor(); return; }
       if (u.hostname === 'quiz-passed') {
-        startTimedUnlock(Number(u.searchParams.get('min')) || 20, '人脸核验 + 智学中心答题通关');
+        const policyMins = Math.max(5, Math.min(180, Number(remotePolicy.quiz_unlock_minutes || 30)));
+        const reqMin = Number(u.searchParams.get('min'));
+        const finalMins = reqMin > 0 ? Math.min(policyMins, reqMin) : policyMins;
+        startTimedUnlock(finalMins, `人脸核验 + 智学中心答题通关（家长设定开放 ${finalMins} 分钟）`);
         return;
       }
       if (u.hostname === 'open-timed-app') {
@@ -2086,7 +2089,8 @@ function createLockScreenWindow(triggerReason = '', opts = {}) {
             signal: AbortSignal.timeout(6000)
           }).then(r => r.json()).then(d => {
             if (d && d.ok && d.passed_today) {
-              startTimedUnlock(20, '人脸核验 + 答题打卡通过，奖励开放 20 分钟');
+              const policyMins = Math.max(5, Math.min(180, Number(remotePolicy.quiz_unlock_minutes || 30)));
+              startTimedUnlock(policyMins, `人脸核验 + 答题打卡通过，按家长设定开放 ${policyMins} 分钟`);
             } else if (lockWin && !lockWin.isDestroyed()) {
               lockWin.webContents.executeJavaScript("window.__redeemMsg('请先在右侧完成今天的线上答题/每日打卡，完成后再点击开放电脑！', true);").catch(() => {});
             }
@@ -2097,7 +2101,8 @@ function createLockScreenWindow(triggerReason = '', opts = {}) {
           });
           return;
         }
-        startTimedUnlock(20, '打卡通过奖励 20 分钟');
+        const policyMinsFallback = Math.max(5, Math.min(180, Number(remotePolicy.quiz_unlock_minutes || 30)));
+        startTimedUnlock(policyMinsFallback, `打卡通过，按家长设定开放 ${policyMinsFallback} 分钟`);
         return;
       }
       if (u.hostname === 'redeem-ok') {
@@ -2270,9 +2275,19 @@ document.getElementById('btn').onclick=()=>{location.hash='#__zx_rlock=pin?v='+e
 }
 
 let videoGuardEnabled = true;
+let gameGuardEnabled = true;
 let eyeCareEnabled = true;
 let eyeCareTimer = null;
 let videoGuardKeywords = 'bilibili,哔哩哔哩,抖音,douyin,快手,kuaishou,爱奇艺,iqiyi,腾讯视频,优酷,youku,芒果tv,youtube,西瓜视频,虎牙,斗鱼,小红书,potplayer,vlc,qqlive,qyclient,电影,电视剧,直播';
+const GAME_GUARD_KEYWORDS = [
+  'steam', 'wegame', 'tgp_daemon', 'epicgames', 'minecraft', 'roblox', 'yuanshen', 'genshin', 'starrail',
+  'leagueclient', 'riotclient', 'valorant', 'csgo', 'cs2', 'crossfire', 'dnf', 'pubg', 'tslgame',
+  'miniworld', '迷你世界', '蛋仔派对', '4399', '7k7k', 'poki', 'dnplayer', '雷电模拟器', 'mumu',
+  'nemuplayer', 'bluestacks', 'nox', 'qqgame', '游戏大厅', '英雄联盟', '原神', '崩坏', '我的世界',
+  '植物大战僵尸', 'pvz', '和平精英', '王者荣耀', '无畏契约', '穿越火线', '绝地求生', '赛尔号',
+  '洛克王国', '奥比岛', '摩尔庄园', '网易云游戏', '腾讯先锋', '小游戏', 'steamwebhelper'
+];
+const BROWSER_PROC_NAMES = new Set(['msedge', 'chrome', 'firefox', '360se', '360chrome', 'qqbrowser', 'sogouexplorer', 'brave', 'opera']);
 let videoWatcherTimer = null;
 let videoWatcherBusy = false;
 
@@ -2300,13 +2315,16 @@ function startVideoActivityWatcher() {
   if (videoWatcherTimer) { clearInterval(videoWatcherTimer); videoWatcherTimer = null; }
   const psCmd = "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; Get-Process | Where-Object { $_.MainWindowTitle -and $_.MainWindowTitle.Trim().Length -gt 0 } | ForEach-Object { ($_.ProcessName + '|' + $_.MainWindowTitle) }";
   const scan = () => {
-    if (videoWatcherBusy || !videoGuardEnabled) return;
+    if (videoWatcherBusy || (!videoGuardEnabled && !gameGuardEnabled)) return;
     if ((lockWin && !lockWin.isDestroyed()) || (remoteLockWin && !remoteLockWin.isDestroyed())) return;
     const cfg = readConfig();
     const lockCfg = cfg.lockQuiz || {};
     if (!lockCfg.deviceKey) return; // Only active on paired child computers
-    const kwList = String(videoGuardKeywords || '').split(/[,，\n]+/).map(s => s.trim().toLowerCase()).filter(s => s.length >= 2);
-    if (!kwList.length) return;
+    const videoKwList = videoGuardEnabled
+      ? String(videoGuardKeywords || '').split(/[,，\n]+/).map(s => s.trim().toLowerCase()).filter(s => s.length >= 2)
+      : [];
+    const gameKwList = gameGuardEnabled ? GAME_GUARD_KEYWORDS : [];
+    if (!videoKwList.length && !gameKwList.length) return;
     videoWatcherBusy = true;
     execFile('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', psCmd], { windowsHide: true, timeout: 3500 }, (err, stdout) => {
       videoWatcherBusy = false;
@@ -2317,18 +2335,28 @@ function startVideoActivityWatcher() {
         if (sep < 0) continue;
         const proc = line.slice(0, sep).trim();
         const title = line.slice(sep + 1).trim();
+        const procLow = proc.toLowerCase();
         const lower = (proc + ' ' + title).toLowerCase();
         // Never trigger on Zhixu AI itself
-        if (lower.includes('zhixu') || lower.includes('知序') || proc.toLowerCase() === 'electron') continue;
-        const hit = kwList.find(k => lower.includes(k));
+        if (lower.includes('zhixu') || lower.includes('知序') || procLow === 'electron') continue;
+        const gameHit = gameKwList.find(k => lower.includes(k));
+        const videoHit = !gameHit ? videoKwList.find(k => lower.includes(k)) : null;
+        const hit = gameHit || videoHit;
         if (hit) {
-          // 先最小化视频窗口并发送一次暂停媒体键，彻底防止底层硬件视频播放与锁屏抢焦点导致闪屏！
+          const safeProc = proc.replace(/[^a-zA-Z0-9._-]/g, '');
           try {
-            const safeProc = proc.replace(/[^a-zA-Z0-9._-]/g, '');
-            const minCmd = `Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public class ZxMin { [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c); [DllImport("user32.dll")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo); }'; [ZxMin]::keybd_event(0xB3,0,0,[UIntPtr]::Zero); [ZxMin]::keybd_event(0xB3,0,2,[UIntPtr]::Zero); Get-Process -Name '${safeProc}' -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | ForEach-Object { [ZxMin]::ShowWindow($_.MainWindowHandle, 6) | Out-Null }`;
-            execFile('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', minCmd], { windowsHide: true }, () => {});
+            if (gameHit && safeProc && !BROWSER_PROC_NAMES.has(procLow)) {
+              // 独立游戏/模拟器客户端：直接强制终止进程，绝不允许后台偷偷运行！
+              execFile('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', `Stop-Process -Name '${safeProc}' -Force -ErrorAction SilentlyContinue`], { windowsHide: true }, () => {});
+            } else {
+              // 浏览器网页游戏/视频：暂停媒体并最小化窗口，防止抢焦点闪屏
+              const minCmd = `Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public class ZxMin { [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c); [DllImport("user32.dll")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo); }'; [ZxMin]::keybd_event(0xB3,0,0,[UIntPtr]::Zero); [ZxMin]::keybd_event(0xB3,0,2,[UIntPtr]::Zero); Get-Process -Name '${safeProc}' -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | ForEach-Object { [ZxMin]::ShowWindow($_.MainWindowHandle, 6) | Out-Null }`;
+              execFile('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', minCmd], { windowsHide: true }, () => {});
+            }
           } catch (_) {}
-          const reason = `检测到打开了视频/娱乐内容「${title.slice(0, 40)}」（进程：${proc}，命中规则：${hit}）`;
+          const reason = gameHit
+            ? `⛔ 检测到禁止运行的游戏/非常规娱乐程序「${title.slice(0, 40)}」（进程：${proc}），已自动拦截关闭并通知家长！`
+            : `检测到打开了视频/娱乐内容「${title.slice(0, 40)}」（进程：${proc}，命中规则：${hit}）`;
           createLockScreenWindow(reason);
           // Notify parent console asynchronously
           const baseUrl = validBaseUrl(cfg.serverUrl) ? cfg.serverUrl.replace(/\/$/, '') : DEFAULT_URL;
@@ -2342,7 +2370,7 @@ function startVideoActivityWatcher() {
       }
     });
   };
-  videoWatcherTimer = setInterval(scan, 4000);
+  videoWatcherTimer = setInterval(scan, 3000);
   if (videoWatcherTimer && typeof videoWatcherTimer.unref === 'function') videoWatcherTimer.unref();
 }
 
@@ -2387,6 +2415,13 @@ function startRemoteControlPoller() {
       const data = await resp.json();
       if (!data || !data.ok) return;
       if (typeof data.video_guard_enabled === 'boolean') videoGuardEnabled = data.video_guard_enabled;
+      if (typeof data.game_guard_enabled === 'boolean') {
+        gameGuardEnabled = data.game_guard_enabled;
+        remotePolicy.game_guard_enabled = data.game_guard_enabled;
+      }
+      if (typeof data.quiz_unlock_minutes === 'number' && data.quiz_unlock_minutes >= 5) {
+        remotePolicy.quiz_unlock_minutes = Math.max(5, Math.min(180, Number(data.quiz_unlock_minutes)));
+      }
       if (typeof data.eye_care_enabled === 'boolean') {
         eyeCareEnabled = data.eye_care_enabled;
         remotePolicy.eye_care_enabled = data.eye_care_enabled;

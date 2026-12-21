@@ -13,14 +13,32 @@ function lockStatePath() {
 function setWindowsTaskbarHidden(hidden) {
   if (process.platform !== 'win32') return;
   try {
+    const os = require('os');
     const swCmd = hidden ? 0 : 5; // SW_HIDE = 0, SW_SHOW = 5
     const enVal = hidden ? '$false' : '$true';
-    const ps = [
-      'Add-Type -TypeDefinition \'using System; using System.Runtime.InteropServices; public class ZxTb { [DllImport("user32.dll")] public static extern IntPtr FindWindow(string c, string n); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd); [DllImport("user32.dll")] public static extern bool EnableWindow(IntPtr h, bool en); }\';',
-      `$h1=[ZxTb]::FindWindow('Shell_TrayWnd',$null); if($h1 -ne [IntPtr]::Zero){[ZxTb]::EnableWindow($h1,${enVal})|Out-Null; [ZxTb]::ShowWindow($h1,${swCmd})|Out-Null};`,
-      `$h2=[ZxTb]::FindWindow('Shell_SecondaryTrayWnd',$null); if($h2 -ne [IntPtr]::Zero){[ZxTb]::EnableWindow($h2,${enVal})|Out-Null; [ZxTb]::ShowWindow($h2,${swCmd})|Out-Null};`
-    ].join(' ');
-    const child = spawn('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', ps], {
+    const swpFlags = hidden ? '0x0080 -bor 0x0010 -bor 0x0001 -bor 0x0002' : '0x0040 -bor 0x0001 -bor 0x0002';
+    const tbScriptPath = path.join(os.tmpdir(), hidden ? 'zhixu_tb_hide.ps1' : 'zhixu_tb_show.ps1');
+    const psLines = [
+      'Add-Type -TypeDefinition @"',
+      'using System; using System.Runtime.InteropServices;',
+      'public class ZxTb {',
+      '  [DllImport("user32.dll")] public static extern IntPtr FindWindow(string c, string n);',
+      '  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);',
+      '  [DllImport("user32.dll")] public static extern bool EnableWindow(IntPtr h, bool en);',
+      '  [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr hAfter, int x, int y, int cx, int cy, uint flags);',
+      '}',
+      '"@',
+      'foreach ($cls in @("Shell_TrayWnd","Shell_SecondaryTrayWnd","NotifyIconOverflowWindow","Shell_InputSwitchTopLevelWindow")) {',
+      '  $h = [ZxTb]::FindWindow($cls, $null)',
+      '  if ($h -ne [IntPtr]::Zero) {',
+      `    [ZxTb]::EnableWindow($h, ${enVal}) | Out-Null`,
+      `    [ZxTb]::ShowWindow($h, ${swCmd}) | Out-Null`,
+      `    [ZxTb]::SetWindowPos($h, [IntPtr](${hidden ? 1 : -1}), 0, 0, 0, 0, (${swpFlags})) | Out-Null`,
+      '  }',
+      '}'
+    ].join('\r\n');
+    fs.writeFileSync(tbScriptPath, psLines, 'utf8');
+    const child = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', tbScriptPath], {
       detached: true, stdio: 'ignore', windowsHide: true
     });
     child.unref();
@@ -86,9 +104,9 @@ function setLockGuardianState(active) {
           '  try { $st = Get-Content $sf -Raw | ConvertFrom-Json } catch { break }',
           '  if (-not $st.locked) { break }',
           '  Stop-Process -Name Taskmgr -Force -ErrorAction SilentlyContinue',
-          '  foreach ($cls in @("Shell_TrayWnd","Shell_SecondaryTrayWnd","NotifyIconOverflowWindow")) {',
+          '  foreach ($cls in @("Shell_TrayWnd","Shell_SecondaryTrayWnd","NotifyIconOverflowWindow","Shell_InputSwitchTopLevelWindow")) {',
           '    $h = [ZxG]::FindWindow($cls, $null)',
-          '    if ($h -ne [IntPtr]::Zero) { [ZxG]::EnableWindow($h, $false) | Out-Null; [ZxG]::ShowWindow($h, 0) | Out-Null }',
+          '    if ($h -ne [IntPtr]::Zero) { [ZxG]::EnableWindow($h, $false) | Out-Null; [ZxG]::ShowWindow($h, 0) | Out-Null; [ZxG]::SetWindowPos($h, [IntPtr]1, 0, 0, 0, 0, (0x0080 -bor 0x0010 -bor 0x0001 -bor 0x0002)) | Out-Null }',
           '  }',
           '  $fg = [ZxG]::GetForegroundWindow()',
           '  if ($fg -ne [IntPtr]::Zero) {',

@@ -60,6 +60,8 @@ def lq_api_remote_control():
         'allow_online_class': rc['allow_online_class'],
         'allow_screen_tools': rc['allow_screen_tools'],
         'video_guard_enabled': rc['video_guard_enabled'],
+        'game_guard_enabled': rc.get('game_guard_enabled', True),
+        'quiz_unlock_minutes': int(rc.get('quiz_unlock_minutes') or 30),
         'video_guard_keywords': rc['video_guard_keywords'],
         'eye_care_enabled': rc['eye_care_enabled'],
         'eye_rest_202020_enabled': rc['eye_rest_202020_enabled'],
@@ -1999,7 +2001,10 @@ def api_mobile_pc_control():
                 'lock_message': str(rc.get('lock_message') or ''),
                 'daily_task_note': str(dcfg.get('daily_task_note') or ''),
                 'daily_quiz_count': int(dcfg.get('daily_quiz_count') or 5),
+                'quiz_unlock_minutes': int(rc.get('quiz_unlock_minutes') or 30),
                 'apps': {
+                    'game_guard_enabled': bool(rc.get('game_guard_enabled', True)),
+                    'video_guard_enabled': bool(rc.get('video_guard_enabled', True)),
                     'xiaodou_enabled': bool(rc.get('xiaodou_enabled', True)),
                     'allow_learning': bool(rc.get('allow_learning', True)),
                     'allow_duolingo': bool(rc.get('allow_duolingo', True)),
@@ -2069,9 +2074,14 @@ def api_mobile_pc_control():
             rc['study_lock_seq'] = int(rc.get('study_lock_seq') or 0) + 1
             dcfg['force_lock_at'] = time.time()
         msg = f'📝 学习任务已下发到「{dev.name or dev.id}」（每日 {q_cnt} 题）'
+    elif action == 'set_unlock_policy':
+        mins = max(5, min(180, int(data.get('quiz_unlock_minutes') or 30)))
+        rc['quiz_unlock_minutes'] = mins
+        msg = f'⏱️ 已设定打卡/通关单次开放电脑时长为 {mins} 分钟（到期自动锁屏）'
     elif action == 'toggle_app':
         key = str(data.get('key') or '').strip()
         allowed_keys = {
+            'game_guard_enabled', 'video_guard_enabled',
             'xiaodou_enabled', 'allow_learning', 'allow_duolingo', 'allow_science_lab',
             'allow_quiet_book', 'allow_perler_beads', 'allow_beatbox', 'allow_guka_squishy',
             'allow_story_book', 'allow_dream_town', 'allow_pets', 'allow_ai_apps',
