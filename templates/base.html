@@ -45,7 +45,17 @@
 <script>(function(){ try { if(localStorage.getItem('crm_theme')==='dark') document.documentElement.classList.add('preload-dark'); } catch (e) {} })();</script>
 <script>document.documentElement.classList.add('ptb-pending');</script>
 <style>.preload-dark body{background:#111714!important}
-.lq-bell .badge{position:absolute;top:2px;right:0;font-size:10px;padding:2px 5px}
+.lq-bell .badge{position:absolute;top:-3px;right:-3px;font-size:10px;padding:2px 5px;min-width:17px;line-height:1.15;box-shadow:0 2px 6px rgba(220,38,38,.35)}
+.zx-tb-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.zx-tb-pill{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 13px;border-radius:999px;border:1px solid var(--border,#e2e8f0);background:var(--surface,#fff);color:var(--ink,#0f172a);font-size:12.5px;font-weight:700;line-height:1;white-space:nowrap;cursor:pointer;transition:background .15s,border-color .15s,box-shadow .15s}
+.zx-tb-pill:hover{border-color:var(--primary,#2563eb);background:var(--primary-soft,#eff6ff);color:var(--primary,#2563eb)}
+.zx-tb-scan{border-color:rgba(16,185,129,.45);background:rgba(16,185,129,.08);color:#047857}
+.zx-tb-scan:hover{border-color:#059669;background:#059669;color:#fff}
+.zx-tb-lang{padding:0 10px 0 12px;gap:5px;color:var(--ink-soft,#475569)}
+.zx-tb-lang select{border:0!important;background:transparent!important;box-shadow:none!important;padding:0 18px 0 2px!important;height:34px;font-size:12.5px;font-weight:700;color:var(--ink,#0f172a);cursor:pointer;min-width:auto!important;width:auto!important}
+.zx-tb-ico{width:36px;height:36px;padding:0;border-radius:999px;border:1px solid var(--border,#e2e8f0);background:var(--surface,#fff);color:var(--ink-soft,#334155);display:inline-flex;align-items:center;justify-content:center;font-size:15px;cursor:pointer;transition:all .15s}
+.zx-tb-ico:hover{border-color:var(--primary,#2563eb);background:var(--primary-soft,#eff6ff);color:var(--primary,#2563eb)}
+.zx-tb-user{padding:0 12px 0 6px;gap:7px}
 .lq-notice{max-height:440px;overflow:auto;width:380px}
 .lq-notice .ni{white-space:normal;border-bottom:1px solid var(--border,#eee);font-size:12.5px}
 .num{font-variant-numeric:tabular-nums}
@@ -192,13 +202,13 @@
         <h1>{% block page_title %}{% endblock %}</h1>
       </div>
       <div class="flex-grow-1 mx-3"></div>
-      <div class="d-flex align-items-center flex-shrink-0" style="gap:6px" id="topbarActions">
-        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-2 py-1 fw-bold" style="font-size:12px" title="用手机/APP 扫描电脑锁屏二维码，快速授权解锁或进入家长管理" onclick="window.zxOpenQrScannerModal && window.zxOpenQrScannerModal()"><i class="bi bi-qr-code-scan"></i> 扫一扫</button>
-        <label class="d-inline-flex align-items-center gap-1 small text-secondary" title="Language"><i class="bi bi-translate"></i><select class="form-select form-select-sm" data-zhixu-language aria-label="Language" style="width:auto;min-width:92px;padding-top:3px;padding-bottom:3px"><option value="zh">简体中文</option><option value="en">English</option></select></label>
+      <div class="zx-tb-actions" id="topbarActions">
+        <button type="button" class="zx-tb-pill zx-tb-scan" title="用手机/APP 扫描电脑锁屏二维码，快速授权解锁或进入家长管理" onclick="window.zxOpenQrScannerModal && window.zxOpenQrScannerModal()"><i class="bi bi-qr-code-scan"></i><span>扫一扫</span></button>
+        <label class="zx-tb-pill zx-tb-lang mb-0" title="Language"><i class="bi bi-translate"></i><select class="form-select form-select-sm" data-zhixu-language aria-label="Language"><option value="zh">简体中文</option><option value="en">English</option></select></label>
         <span id="pageActions" class="d-flex align-items-center" style="gap:6px">{% block topbar_actions %}{% endblock %}</span>
-        {% if request.endpoint != 'app_portal' %}<a class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1" href="{{ url_for('app_portal') }}" title="返回应用门户"><i class="bi bi-grid-1x2"></i><span class="d-none d-md-inline">应用门户</span></a>{% endif %}
+        {% if request.endpoint != 'app_portal' %}<a class="zx-tb-pill text-decoration-none" href="{{ url_for('app_portal') }}" title="返回应用门户"><i class="bi bi-grid-1x2"></i><span class="d-none d-md-inline">应用门户</span></a>{% endif %}
         <div class="dropdown lq-bell">
-          <button class="theme-btn position-relative" data-bs-toggle="dropdown" title="提醒" data-std-icon="off"><i class="bi bi-bell"></i>
+          <button class="zx-tb-ico position-relative" data-bs-toggle="dropdown" title="提醒" data-std-icon="off"><i class="bi bi-bell"></i>
             <span class="badge rounded-pill bg-danger" {% if not notice_unread %}style="display:none"{% endif %}>{{ notice_unread if notice_unread < 100 else '99+' }}</span></button>
           <div class="dropdown-menu dropdown-menu-end p-0 lq-notice">
             <div class="d-flex align-items-center px-3 py-2 border-bottom"><b class="small">提醒</b><a class="ms-auto small" href="{{ url_for('notices') }}">全部</a></div>
@@ -209,7 +219,7 @@
           </div>
         </div>
         <div class="dropdown">
-          <button class="theme-btn dropdown-toggle" data-bs-toggle="dropdown" title="换个界面风格（你自己的后台 + 你家孩子电脑锁屏一起换）" style="width:auto;padding:0 10px;font-size:12px;gap:4px" data-std-icon="off"><i class="bi bi-palette"></i></button>
+          <button class="zx-tb-ico dropdown-toggle" data-bs-toggle="dropdown" title="换个界面风格（你自己的后台 + 你家孩子电脑锁屏一起换）" style="width:auto;padding:0 11px;gap:4px;font-size:13px" data-std-icon="off"><i class="bi bi-palette"></i></button>
           <ul class="dropdown-menu dropdown-menu-end p-1" style="min-width:230px;max-height:70vh;overflow:auto">
             <li><span class="dropdown-header small">平台主题</span></li>
             <li><button class="dropdown-item small" type="button" data-zhixu-theme-choice="blue" onclick="zhixuSetTheme('blue')">标准蓝色</button></li>
@@ -223,9 +233,9 @@
           </ul>
         </div>
         <div class="dropdown">
-          <button class="theme-btn dropdown-toggle" data-bs-toggle="dropdown" style="width:auto;padding:0 10px;font-size:12px;gap:6px" data-std-icon="off">
-            <span class="avatar d-inline-flex align-items-center justify-content-center rounded-circle" style="width:22px;height:22px;font-size:11px">{{ (current_user.display_name or current_user.username or '?')[:1] }}</span>
-            {{ current_user.display_name or current_user.username }}</button>
+          <button class="zx-tb-pill zx-tb-user dropdown-toggle" data-bs-toggle="dropdown" data-std-icon="off">
+            <span class="avatar d-inline-flex align-items-center justify-content-center rounded-circle" style="width:24px;height:24px;font-size:11.5px">{{ (current_user.display_name or current_user.username or '?')[:1] }}</span>
+            <span>{{ current_user.display_name or current_user.username }}</span></button>
           <ul class="dropdown-menu dropdown-menu-end">
             <li><span class="dropdown-item-text small text-secondary">{{ '管理员' if current_user.role == 'admin' else '家长' }} · {{ current_user.username }}</span></li>
             <li><a class="dropdown-item small" href="{{ url_for('security') }}"><i class="bi bi-shield-lock"></i> 个人中心 · 账号安全</a></li>
