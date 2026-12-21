@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="{{ brand }}">
 <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
-<link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/icon-180.png') }}">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/icon-180.png') }}?v={{ version }}">
 <title>{{ brand }} · {{ 'iPhone / iPad 描述文件安装' if platform == 'ios' else '安卓手机安装' }}</title>
 <style>
 *{box-sizing:border-box}
@@ -24,7 +24,7 @@ h1{margin:14px 0 4px;font-size:22px;font-weight:900}
 </head>
 <body>
 <div class="card">
-  <img class="logo" src="{{ url_for('static', filename='icons/icon-180.png') }}" alt="{{ brand }}">
+  <img class="logo" src="{{ url_for('static', filename='zhixu-logo.svg') }}?v={{ version }}" alt="{{ brand }}">
   <h1>{{ brand }} 手机客户端</h1>
   <div class="ver">{{ ('Apple iOS 官方已签名描述文件 ✓' if ios_signed else 'Apple iOS 官方描述文件') if platform == 'ios' else 'Android 官方原生移动 App' }} · V{{ version }}</div>
 

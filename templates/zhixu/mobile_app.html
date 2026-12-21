@@ -9,7 +9,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#ffffff">
 <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
-<link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/icon-180.png') }}">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/icon-180.png') }}?v={{ version }}">
 <title>{{ brand }}</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
@@ -75,6 +75,7 @@ html[data-m-theme="dark"] .m-top-brand,html[data-m-theme="dark"] .m-top-title,ht
 html[data-m-theme="dark"] .m-grid-8,html[data-m-theme="dark"] .m-card,html[data-m-theme="dark"] .m-q-card,html[data-m-theme="dark"] .m-me-row{background:#1e293b!important;border-color:rgba(148,163,184,.2)!important}
 html[data-m-theme="dark"] .m-app-btn{color:#e2e8f0!important}
 html[data-m-theme="dark"] .m-ico-btn{background:#1e293b!important;color:#e2e8f0!important;border-color:rgba(148,163,184,.24)!important}
+html[data-m-theme="dark"] input,html[data-m-theme="dark"] select,html[data-m-theme="dark"] textarea{background:#0f172a!important;color:#f1f5f9!important;border-color:#334155!important}
 
 /* 首页卡片 */
 .m-hero-card{border-radius:24px;padding:18px;color:#fff;background:linear-gradient(135deg,#4f46e5 0%,#3b82f6 55%,#06b6d4 100%);box-shadow:0 14px 32px rgba(79,70,229,.24);margin-bottom:16px}
@@ -160,7 +161,7 @@ html[data-m-theme="dark"] .m-skeleton{background:#0f172a}
 {% if not logged_in %}
 <!-- ═══════════════ 原生 App 登录界面（零跳转、无网页营销内容） ═══════════════ -->
 <div class="m-login-wrap" id="mLoginWrap">
-  <img class="m-logo" src="{{ url_for('static', filename='icons/icon-180.png') }}" alt="{{ brand }}">
+  <img class="m-logo" src="{{ url_for('static', filename='zhixu-logo.svg') }}?v={{ version }}" alt="{{ brand }}">
   <h1 class="m-brand-t">{{ brand }}</h1>
   <div class="m-brand-sub">智慧学习 · 创意成长 · 家校协同客户端</div>
   <div class="m-login-card">
@@ -192,6 +193,7 @@ html[data-m-theme="dark"] .m-skeleton{background:#0f172a}
     </div>
     <div class="m-top-title" id="mTopTitle"></div>
     <div class="m-top-right">
+      <button type="button" class="m-ico-btn" onclick="refreshMobileActiveView()" title="刷新当前数据">🔄</button>
       <button type="button" class="m-ico-btn" onclick="openMobileQrScanner()" title="扫一扫授权孩子电脑">📷</button>
       <span class="m-bell-wrap">
         <button type="button" class="m-ico-btn" onclick="openModule('通知提醒','/notices?embed=1','home')" title="消息提醒">🔔</button>
@@ -303,12 +305,15 @@ html[data-m-theme="dark"] .m-skeleton{background:#0f172a}
       <div class="m-sec-title"><span>已绑定孩子电脑</span><span class="m-sec-sub">点开立即管控</span></div>
       <div class="m-card">
         {% for d in devices %}
-        <div class="m-dev-row" onclick="switchTab('control', {{ d.id }})" style="cursor:pointer">
-          <div>
-            <div style="font-size:14px;font-weight:800">💻 {{ d.name }}</div>
-            <div style="font-size:11.5px;color:#64748b;margin-top:2px">打开/关闭电脑 · 布置学习任务 · 应用授权开关</div>
+        <div class="m-dev-row" onclick="switchTab('control', {{ d.id }})" style="cursor:pointer;gap:8px">
+          <div style="min-width:0;flex:1">
+            <div style="font-size:14px;font-weight:800;display:flex;align-items:center;gap:6px"><span>💻 {{ d.name }}</span><span class="m-dev-badge {{ 'm-dev-on' if d.online else 'm-dev-off' }}">{{ '● 在线' if d.online else '离线' }}</span></div>
+            <div style="font-size:11.5px;color:#64748b;margin-top:2px">点击进入详细管控 · 限时/游戏拦截/应用授权</div>
           </div>
-          <span class="m-dev-badge {{ 'm-dev-on' if d.online else 'm-dev-off' }}">{{ '● 在线' if d.online else '离线' }}</span>
+          <div style="display:flex;gap:5px;flex-shrink:0" onclick="event.stopPropagation()">
+            <button type="button" onclick="quickHomePcAction({{ d.id }},'unlock_pc')" style="border:0;border-radius:999px;padding:6px 10px;background:#dcfce7;color:#15803d;font-size:11.5px;font-weight:900;cursor:pointer">🔓 开</button>
+            <button type="button" onclick="quickHomePcAction({{ d.id }},'study_lock_now')" style="border:0;border-radius:999px;padding:6px 10px;background:#fef3c7;color:#b45309;font-size:11.5px;font-weight:900;cursor:pointer">🔒 锁</button>
+          </div>
         </div>
         {% endfor %}
       </div>
@@ -366,6 +371,9 @@ html[data-m-theme="dark"] .m-skeleton{background:#0f172a}
 
         <div class="m-sec-title"><span>电脑端应用授权开关</span><span class="m-sec-sub">滑动即刻同步</span></div>
         <div class="m-card" id="mAppAuthList" style="padding:6px 14px"></div>
+
+        <div class="m-sec-title"><span>📋 今日孩子电脑应用使用明细</span><span class="m-sec-sub">实名时长统计</span></div>
+        <div class="m-card" id="mPcUsageLogCard" style="font-size:12.5px;color:#475569;line-height:1.7">正在加载今日电脑使用明细…</div>
       </div>
     </div>
 
@@ -551,6 +559,7 @@ async function loadPcControl(preferDevId) {
     ld.style.display = 'none';
     ct.style.display = 'block';
     renderSelectedDevice();
+    loadPcUsageLogs();
   } catch (e) {
     ld.textContent = '加载失败，请检查网络后重试';
   }
@@ -628,9 +637,10 @@ function switchTab(k, devId) {
   if (vh) vh.style.display = (k === 'home') ? 'block' : 'none';
   if (vc) vc.style.display = (k === 'control') ? 'block' : 'none';
   if (vm) vm.style.display = (k === 'me') ? 'block' : 'none';
-  if (tl) tl.innerHTML = '<span class="m-top-brand"><img src="{{ url_for("static", filename="icons/icon-180.png") }}" alt="{{ brand }}">{{ brand }}</span>';
+  if (tl) tl.innerHTML = '<span class="m-top-brand"><img src="{{ url_for("static", filename="zhixu-logo.svg") }}?v={{ version }}" alt="{{ brand }}">{{ brand }}<span class="m-edu-tag">教育版</span></span>';
   if (tt) tt.textContent = (k === 'me') ? '个人中心' : ((k === 'control') ? '电脑远程管控' : '');
   setActiveTab(k);
+  if (k === 'home') loadStudySummary();
   if (k === 'control') loadPcControl(devId || 0);
 }
 
@@ -792,8 +802,27 @@ async function openMobileQrScanner() {
     + '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px"><strong style="font-size:15.5px;color:#0f172a">📷 扫一扫授权孩子电脑</strong><button type="button" id="mQrClose" style="border:0;background:#f1f5f9;border-radius:999px;padding:5px 12px;font-size:12px;font-weight:800;cursor:pointer">关闭</button></div>'
     + '<div style="position:relative;width:100%;aspect-ratio:4/3;border-radius:16px;overflow:hidden;background:#0f172a;margin-bottom:10px"><video id="mQrVid" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover"></video><div style="position:absolute;inset:15%;border:2.5px dashed #38bdf8;border-radius:14px;pointer-events:none"></div></div>'
     + '<div id="mQrMsg" style="font-size:12.5px;color:#2563eb;font-weight:700;line-height:1.5">请对准孩子电脑锁屏上的家长授权二维码…</div>'
+    + '<div style="margin-top:10px;padding-top:10px;border-top:1px dashed #e2e8f0;display:flex;gap:6px">'
+    + '<input id="mQrManualInp" type="text" placeholder="或粘贴电脑授权链接/二维码内容" style="flex:1;height:36px;border:1.5px solid #cbd5e1;border-radius:10px;padding:0 10px;font-size:12px">'
+    + '<button type="button" id="mQrManualGo" style="border:0;border-radius:10px;padding:0 12px;background:#2563eb;color:#fff;font-size:12px;font-weight:800;cursor:pointer">确认</button>'
+    + '</div>'
     + '</div>';
   document.body.appendChild(ov);
+  var mGo = document.getElementById('mQrManualGo');
+  if (mGo) {
+    mGo.onclick = function () {
+      var raw = String((document.getElementById('mQrManualInp') || {}).value || '').trim();
+      if (!raw) return;
+      if (raw.indexOf('/lockquiz/qr-unlock/') >= 0) {
+        stopQr();
+        var u = new URL(raw, location.origin);
+        u.searchParams.set('embed', '1');
+        openModule('扫码授权孩子电脑', u.pathname + u.search, 'control');
+      } else {
+        showBanner('请粘贴包含 /lockquiz/qr-unlock/ 的完整授权链接', 2200);
+      }
+    };
+  }
   var stream = null, timer = null;
   function stopQr() {
     if (timer) { clearInterval(timer); timer = null; }
@@ -869,6 +898,50 @@ function loadStudySummary() {
     }).catch(function () {});
 }
 setTimeout(loadStudySummary, 400);
+
+function refreshMobileActiveView() {
+  var fw = document.getElementById('mFrameWrap');
+  if (fw && fw.classList.contains('open')) {
+    var fr = fw.querySelector('iframe.m-frame[style*="display: block"], iframe.m-frame:not([style*="display: none"])');
+    if (fr) { try { fr.contentWindow.location.reload(); showBanner('🔄 正在刷新当前模块…', 1400); return; } catch (_) {} }
+  }
+  loadStudySummary();
+  var vc = document.getElementById('viewControl');
+  if (vc && vc.style.display !== 'none') loadPcControl(_selectedDevId);
+  showBanner('✅ 已同步最新学习战报与设备状态', 1600);
+}
+
+async function quickHomePcAction(devId, action) {
+  _selectedDevId = Number(devId || 0);
+  await sendPcAction(action);
+}
+
+async function loadPcUsageLogs() {
+  var el = document.getElementById('mPcUsageLogCard');
+  if (!el) return;
+  try {
+    var r = await fetch('/api/lockquiz/app-usage-log?_t=' + Date.now(), { credentials: 'same-origin' });
+    var d = await r.json();
+    if (!d || !d.ok) { el.textContent = '暂无今日使用记录'; return; }
+    var sum = d.today_summary_sec || {};
+    var keys = Object.keys(sum);
+    if (!keys.length) {
+      el.innerHTML = '<div style="color:#94a3b8;text-align:center">今日暂未记录到电脑端授权应用使用明细</div>';
+      return;
+    }
+    var esc = function (v) { return String(v == null ? '' : v).replace(/</g, '&lt;'); };
+    el.innerHTML = keys.map(function (member) {
+      var apps = sum[member] || {};
+      var chips = Object.keys(apps).map(function (an) {
+        var mins = Math.max(1, Math.round(Number(apps[an] || 0) / 60));
+        return '<span style="display:inline-flex;padding:3px 9px;border-radius:999px;background:#eff6ff;color:#1d4ed8;font-size:11.5px;font-weight:800;margin:3px 4px 0 0">' + esc(an) + ' ' + mins + '分钟</span>';
+      }).join('');
+      return '<div style="padding:6px 0;border-bottom:1px dashed #e2e8f0"><div style="font-weight:900;color:#0f172a">👧 ' + esc(member) + '</div><div>' + chips + '</div></div>';
+    }).join('');
+  } catch (_) {
+    el.textContent = '加载使用明细失败';
+  }
+}
 
 // 7. 家长端每周「孩子全景成长周报」原生弹窗
 async function openWeeklyReportModal() {
