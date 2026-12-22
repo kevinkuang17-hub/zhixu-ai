@@ -249,7 +249,7 @@ def _device_token_auto_auth():
 @app.after_request
 def _device_token_persist_cookie(resp):
     p = request.path or ''
-    if p.startswith('/api/lockquiz/') or p.startswith('/api/zhixu/ai-assistant/tts'):
+    if p.startswith('/api/lockquiz/') or p.startswith('/api/zhixu/ai-assistant/tts') or p.startswith('/static/vendor/faceapi/'):
         resp.headers['Access-Control-Allow-Origin'] = '*'
         resp.headers['Access-Control-Allow-Headers'] = 'Content-Type, X-Device-Key, X-CSRF-Token'
         resp.headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS'

@@ -256,25 +256,34 @@ window.__hubStopEnroll = () => {
 let _enrollTargetMember = '';
 let _enrollVecs = [];
 let _enrollBestScore = 0;
+let _enrollAlgo = 'frontal_v2';
 
-async function _hubSubmitEnrolledVec(memberName, finalVec, score) {
+function _avgRawVecs(vecs) {
+  if (!vecs.length) return [];
+  const len = vecs[0].length, out = new Array(len).fill(0);
+  vecs.forEach(v => { for (let i = 0; i < len; i++) out[i] += v[i]; });
+  return out.map(v => Number((v / vecs.length).toFixed(5)));
+}
+
+async function _hubSubmitEnrolledVec(memberName, finalVec, score, algo) {
+  const useAlgo = algo || _enrollAlgo || (finalVec.length === 128 ? 'deep_128d' : 'frontal_v2');
   window.__hubStopEnroll();
   try {
     const r = await fetch(BASE_URL + '/api/lockquiz/lock-face-enroll', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Device-Key': DEV_KEY },
-      body: JSON.stringify({ device_token: DEV_KEY, member: memberName, face_detected: true, frontal_score: score || 0.78, face_vec: finalVec })
+      body: JSON.stringify({ device_token: DEV_KEY, member: memberName, algo: useAlgo, face_detected: true, frontal_score: score || 0.82, face_vec: finalVec })
     });
     const d = await r.json();
     if (d && d.ok) {
       try {
         const fdb = JSON.parse(localStorage.getItem(ZX_OFFLINE_FACE_KEY) || '{}');
-        fdb[memberName] = { algo: 'frontal_v2', vec: finalVec };
+        fdb[memberName] = { algo: useAlgo, vec: finalVec };
         localStorage.setItem(ZX_OFFLINE_FACE_KEY, JSON.stringify(fdb));
       } catch (_) {}
       await loadMembers();
-      if (typeof zxFaceVoice === 'function') zxFaceVoice('恭喜，' + memberName + '的人脸录入完成啦！', true);
-      window.__lockToast('✅ 「' + memberName + '」人脸录入完成！');
+      if (typeof zxFaceVoice === 'function') zxFaceVoice('恭喜，' + memberName + '的深度学习人脸录入完成啦！', true);
+      window.__lockToast('✅ 「' + memberName + '」' + (useAlgo === 'deep_128d' ? '128维深度人脸' : '正面人脸') + '录入完成！');
     } else {
       window.__lockToast((d && d.error) || '人脸录入失败，请重试');
     }
@@ -290,8 +299,12 @@ window.__hubManualCaptureEnroll = async () => {
     return;
   }
   const det = await detectFrontalFace(v);
+  if (det && det.algo === 'deep_128d' && Array.isArray(det.descriptor) && det.descriptor.length === 128) {
+    await _hubSubmitEnrolledVec(_enrollTargetMember, det.descriptor, det.score || 0.85, 'deep_128d');
+    return;
+  }
   const vec = extractAlignedFaceVec(v, (det && det.box) ? det.box : null);
-  await _hubSubmitEnrolledVec(_enrollTargetMember, vec, (det && det.score) || 0.76);
+  await _hubSubmitEnrolledVec(_enrollTargetMember, vec, (det && det.score) || 0.76, 'frontal_v2');
 };
 
 window.__hubStartEnroll = async (memberName) => {
@@ -315,7 +328,9 @@ window.__hubStartEnroll = async (memberName) => {
     _enrollStream = stream;
     v.srcObject = stream;
     await v.play().catch(() => {});
-    if (typeof zxFaceVoice === 'function') zxFaceVoice('开始为' + memberName + '录入人脸，请正对摄像头', true);
+    if (typeof _zxLoadDeepFaceModels === 'function') await _zxLoadDeepFaceModels();
+    _enrollAlgo = _deepFaceReady ? 'deep_128d' : 'frontal_v2';
+    if (typeof zxFaceVoice === 'function') zxFaceVoice('开始为' + memberName + '录入深度人脸，请正对摄像头', true);
     let stageSpoken = 0;
     let lastCapTs = 0;
     _enrollTimer = setInterval(async () => {
@@ -325,13 +340,19 @@ window.__hubStartEnroll = async (memberName) => {
       drawFaceOverlay(ov, det);
       const now = Date.now();
       if (det.detected && det.score >= 0.45) {
-        if (now - lastCapTs >= 900) {
+        if (now - lastCapTs >= 850) {
           lastCapTs = now;
-          _enrollVecs.push(extractAlignedFaceVec(v, det.box));
+          if (det.algo === 'deep_128d' && Array.isArray(det.descriptor) && det.descriptor.length === 128) {
+            _enrollAlgo = 'deep_128d';
+            _enrollVecs.push(det.descriptor);
+          } else {
+            _enrollAlgo = 'frontal_v2';
+            _enrollVecs.push(extractAlignedFaceVec(v, det.box));
+          }
           if (det.score > _enrollBestScore) _enrollBestScore = det.score;
           if (_enrollVecs.length === 1 && stageSpoken < 1) {
             stageSpoken = 1;
-            st.textContent = '✅ 第 1/3 步完成！请轻轻【左右摇摇头】…';
+            st.textContent = '✅ 第 1/3 步（深度特征采集）完成！请轻轻【左右摇摇头】…';
             st.style.color = '#4ade80';
             if (typeof zxFaceVoice === 'function') zxFaceVoice('很好！请轻轻左右摇摇头', true);
           } else if (_enrollVecs.length === 2 && stageSpoken < 2) {
@@ -346,10 +367,10 @@ window.__hubStartEnroll = async (memberName) => {
         st.style.color = '#fca5a5';
       }
       if (_enrollVecs.length >= 3) {
-        const finalVec = avgVecs(_enrollVecs);
-        await _hubSubmitEnrolledVec(memberName, finalVec, _enrollBestScore);
+        const finalVec = _enrollAlgo === 'deep_128d' ? _avgRawVecs(_enrollVecs) : avgVecs(_enrollVecs);
+        await _hubSubmitEnrolledVec(memberName, finalVec, _enrollBestScore, _enrollAlgo);
       }
-    }, 240);
+    }, 200);
   } catch (e) {
     st.textContent = '未能打开摄像头，请检查 Windows 相机权限';
   }

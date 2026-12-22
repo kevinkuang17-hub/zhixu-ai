@@ -1,6 +1,47 @@
-// ═══════ 严格正面人脸检测引擎 v2（YCbCr 肤色椭圆 + 双眼鼻梁对比度 + 左右对称性 + 原生 FaceDetector，彻底杜绝空房间/背影误判） ═══════
+// ═══════ 深度神经网络人脸识别引擎 v3（TinyFaceDetector + 68点关键点 + ResNet-34 128维深度特征向量，毫秒级极速精准防冒名） ═══════
 let _nativeFaceDetector = null;
 try { if (typeof window.FaceDetector === 'function') _nativeFaceDetector = new window.FaceDetector({ fastMode: true, maxDetectedFaces: 2 }); } catch (_) {}
+
+let _deepFaceReady = false;
+let _deepFaceLoading = false;
+function _zxLoadDeepFaceModels() {
+  if (_deepFaceReady || _deepFaceLoading) return Promise.resolve(_deepFaceReady);
+  _deepFaceLoading = true;
+  const modelBase = (typeof BASE_URL === 'string' && BASE_URL ? BASE_URL.replace(/\/$/, '') : '') + '/static/vendor/faceapi';
+  return new Promise((resolve) => {
+    const loadWeights = async () => {
+      try {
+        if (!window.faceapi || !window.faceapi.nets) { _deepFaceLoading = false; resolve(false); return; }
+        await Promise.all([
+          window.faceapi.nets.tinyFaceDetector.loadFromUri(modelBase),
+          window.faceapi.nets.faceLandmark68TinyNet.loadFromUri(modelBase),
+          window.faceapi.nets.faceRecognitionNet.loadFromUri(modelBase)
+        ]);
+        _deepFaceReady = true;
+        _deepFaceLoading = false;
+        resolve(true);
+      } catch (_) {
+        _deepFaceLoading = false;
+        resolve(false);
+      }
+    };
+    if (window.faceapi && window.faceapi.nets) { loadWeights(); return; }
+    const sc = document.createElement('script');
+    sc.src = modelBase + '/face-api.min.js?v=1.7.14';
+    sc.async = true;
+    sc.onload = loadWeights;
+    sc.onerror = () => { _deepFaceLoading = false; resolve(false); };
+    document.head.appendChild(sc);
+  });
+}
+setTimeout(() => { _zxLoadDeepFaceModels(); }, 350);
+
+function zxEuclidDist(v1, v2) {
+  if (!Array.isArray(v1) || !Array.isArray(v2) || v1.length !== v2.length) return 9.9;
+  let s = 0;
+  for (let i = 0; i < v1.length; i++) { const d = v1[i] - v2[i]; s += d * d; }
+  return Math.sqrt(s);
+}
 
 let _lastFaceVoiceTs = 0;
 function zxFaceVoice(text, force) {
@@ -24,6 +65,26 @@ function zxFaceVoice(text, force) {
 async function detectFrontalFace(videoEl){
   const vw = videoEl.videoWidth || 0, vh = videoEl.videoHeight || 0;
   if (vw < 80 || vh < 80) return { detected: false, score: 0, reason: '摄像头初始化中…', box: null };
+  // 优先使用 128 维深度神经网络模型（TinyFaceDetector + 68点关键点 + ResNet-34）
+  if (_deepFaceReady && window.faceapi) {
+    try {
+      const opts = new window.faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.42 });
+      const res = await window.faceapi.detectSingleFace(videoEl, opts).withFaceLandmarks(true).withFaceDescriptor();
+      if (res && res.detection && res.descriptor && res.descriptor.length === 128) {
+        const bb = res.detection.box;
+        const sc = Number(res.detection.score || 0.85);
+        return {
+          detected: true,
+          score: Number(Math.min(0.99, Math.max(0.55, sc)).toFixed(3)),
+          algo: 'deep_128d',
+          descriptor: Array.from(res.descriptor, x => Number(x.toFixed(5))),
+          reason: '✅ 深度模型已锁定人脸（置信度 ' + Math.round(sc * 100) + '%）',
+          box: { nx: Math.max(0, bb.x / vw), ny: Math.max(0, bb.y / vh), nw: Math.min(1, bb.width / vw), nh: Math.min(1, bb.height / vh) }
+        };
+      }
+      return { detected: false, score: 0, algo: 'deep_128d', reason: '🚫 深度模型未检测到人脸，请正对摄像头！', box: null };
+    } catch (_) {}
+  }
   const W = 160, H = 120;
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const ctx = c.getContext('2d', { willReadFrequently: true });
@@ -368,10 +429,12 @@ async function startCam(forceReopen){
 
     const goodVecs = [];
     let bestScore = 0;
+    let detectedAlgo = 'frontal_v2';
     let ticks = 0;
     let missStreak = 0;
     let warmupTicks = 0;
     const maxTicks = 90;
+    _zxLoadDeepFaceModels();
     _verifyLoopTimer = setInterval(async()=>{
       if(!curStream){ clearInterval(_verifyLoopTimer); _verifyLoopTimer=null; return; }
       // 等待 4K 摄像头首帧真正出图再开始计次，避免启动黑帧误判超时
@@ -386,9 +449,16 @@ async function startCam(forceReopen){
       drawFaceOverlay(ov, det);
       if (det.detected && det.score >= 0.45) {
         missStreak = 0;
-        goodVecs.push(extractAlignedFaceVec(v, det.box));
+        if (det.algo === 'deep_128d' && Array.isArray(det.descriptor) && det.descriptor.length === 128) {
+          detectedAlgo = 'deep_128d';
+          goodVecs.push(det.descriptor);
+        } else {
+          detectedAlgo = 'frontal_v2';
+          goodVecs.push(extractAlignedFaceVec(v, det.box));
+        }
         if (det.score > bestScore) bestScore = det.score;
-        msg.textContent = '✅ 已锁定正面人脸（' + goodVecs.length + '/2 帧），极速核验中…';
+        const needFrames = detectedAlgo === 'deep_128d' ? 1 : 2;
+        msg.textContent = (detectedAlgo === 'deep_128d' ? '🧠 深度模型极速核验中…' : ('✅ 已锁定正面人脸（' + goodVecs.length + '/' + needFrames + ' 帧）…'));
         msg.style.color = '#059669';
       } else {
         missStreak++;
@@ -397,22 +467,22 @@ async function startCam(forceReopen){
         msg.style.color = '#dc2626';
         if (ticks === 16) zxFaceVoice('请靠近一点，正对摄像头哦');
       }
-      if (goodVecs.length >= 2) {
+      if (goodVecs.length >= (detectedAlgo === 'deep_128d' ? 1 : 2)) {
         clearInterval(_verifyLoopTimer); _verifyLoopTimer = null;
-        const fvec = avgVecs(goodVecs);
+        const fvec = detectedAlgo === 'deep_128d' ? goodVecs[0] : avgVecs(goodVecs);
         try {
           if (DEV_KEY) {
             const vr = await fetch(BASE_URL + '/api/lockquiz/lock-face-verify', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json', 'X-Device-Key': DEV_KEY },
-              body: JSON.stringify({ device_token: DEV_KEY, member: selectedMember.name, face_detected: true, frontal_score: bestScore, face_vec: fvec })
+              body: JSON.stringify({ device_token: DEV_KEY, member: selectedMember.name, algo: detectedAlgo, face_detected: true, frontal_score: bestScore, face_vec: fvec })
             });
             const vd = await vr.json();
             if (!vd || !vd.ok) {
               faceOk = false; stopCamQuiet(); drawFaceOverlay(ov, null);
               msg.textContent = (vd && vd.error) || ('🚫 人脸核验未通过：与「' + selectedMember.name + '」本人不符！');
               msg.style.color = '#dc2626';
-              zxFaceVoice((vd && vd.need_enroll) ? '还没有录入人脸，请家长帮忙录入' : '人脸不匹配，请本人正对摄像头重试', true);
+              zxFaceVoice((vd && vd.need_enroll) ? '需要重新录入深度人脸，请家长帮忙录入' : '人脸不匹配，请本人正对摄像头重试', true);
               document.getElementById('step1Pill').style.background = '#fee2e2';
               document.getElementById('step1Pill').style.color = '#b91c1c';
               document.getElementById('step1Pill').textContent = (vd && vd.need_enroll) ? '② 需录脸' : '② 不匹配';
@@ -420,7 +490,7 @@ async function startCam(forceReopen){
             }
             try {
               const fdb = JSON.parse(localStorage.getItem(ZX_OFFLINE_FACE_KEY) || '{}');
-              fdb[selectedMember.name] = { algo: 'frontal_v2', vec: fvec };
+              fdb[selectedMember.name] = { algo: detectedAlgo, vec: fvec };
               localStorage.setItem(ZX_OFFLINE_FACE_KEY, JSON.stringify(fdb));
             } catch (_) {}
             msg.textContent = vd.msg || ('✅ 「' + selectedMember.name + '」本人正面人脸核验通过！');
@@ -448,22 +518,32 @@ async function startCam(forceReopen){
           try {
             const fdb = JSON.parse(localStorage.getItem(ZX_OFFLINE_FACE_KEY) || '{}');
             const rec = fdb[selectedMember.name];
-            const selfVec = (rec && rec.algo === 'frontal_v2') ? rec.vec : null;
+            const selfVec = (rec && rec.algo === detectedAlgo) ? rec.vec : null;
             if (!selfVec) {
               faceOk = false; stopCamQuiet(); drawFaceOverlay(ov, null);
-              msg.textContent = '⚠ 断网且本机尚未录入「' + selectedMember.name + '」的正面人脸，请先联网录入或使用管理员免人脸测试！';
+              msg.textContent = '⚠ 断网且本机尚未录入「' + selectedMember.name + '」的深度人脸，请先联网录入或使用管理员免人脸测试！';
               msg.style.color = '#dc2626';
               return;
             }
-            const simSelf = zxCosSim(fvec, selfVec);
-            if (simSelf < 0.84) {
+            let passOff = false, pctOff = 0;
+            if (detectedAlgo === 'deep_128d') {
+              const dist = zxEuclidDist(fvec, selfVec);
+              passOff = dist <= 0.54;
+              pctOff = Math.max(30, Math.min(99, Math.round((1 - dist * 0.72) * 100)));
+            } else {
+              const simSelf = zxCosSim(fvec, selfVec);
+              passOff = simSelf >= 0.84;
+              pctOff = Math.round(simSelf * 100);
+            }
+            if (!passOff) {
               faceOk = false; stopCamQuiet(); drawFaceOverlay(ov, null);
-              msg.textContent = '🚫 离线人脸核验未通过（匹配度 ' + Math.round(simSelf * 100) + '%），请本人正视镜头！';
+              msg.textContent = '🚫 离线深度人脸核验未通过（置信度 ' + pctOff + '%），请本人正视镜头！';
               msg.style.color = '#dc2626';
               return;
             }
             faceOk = true; stopCamQuiet(); drawFaceOverlay(ov, null);
-            msg.textContent = '📡 离线正面人脸核验通过（' + Math.round(simSelf * 100) + '%）！';
+            zxFaceVoice('离线人脸识别成功，欢迎' + selectedMember.name + '同学！', true);
+            msg.textContent = '📡 离线深度人脸核验通过（' + pctOff + '%）！';
             msg.style.color = '#047857';
             document.getElementById('step1Pill').style.background = '#dcfce7';
             document.getElementById('step1Pill').style.color = '#15803d';
