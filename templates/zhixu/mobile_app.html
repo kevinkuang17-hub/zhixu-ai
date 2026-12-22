@@ -369,6 +369,26 @@ html[data-m-theme="dark"] .m-skeleton{background:#0f172a}
           <button type="button" class="m-btn-primary" style="height:42px;font-size:14px;margin-top:12px" onclick="sendAssignTask()">🚀 立即布置任务到孩子电脑</button>
         </div>
 
+        <div class="m-sec-title"><span>📺 推送作业 / 图片 / PDF / 视频到电脑展示</span><span class="m-sec-sub">支持限时/翻页/缩放</span></div>
+        <div class="m-card">
+          <input id="mCastTitle" type="text" placeholder="输入展示标题（如：今日数学作业 / 语文课文PDF）" style="width:100%;height:38px;border:1.5px solid #e2e8f0;border-radius:12px;padding:0 12px;font-size:13px;background:#f8fafc;margin-bottom:8px">
+          <label style="display:block;border:2px dashed #93c5fd;background:#eff6ff;border-radius:14px;padding:12px;text-align:center;cursor:pointer;margin-bottom:8px">
+            <div style="font-size:22px">🖼️📄🎬</div>
+            <div id="mCastFileHint" style="font-size:12px;font-weight:800;color:#1d4ed8;margin-top:2px">点击从手机相册/文件多选：作业图片、PDF、视频</div>
+            <input type="file" id="mCastFiles" accept="image/*,application/pdf,video/*" multiple style="display:none" onchange="onMobileCastFilesPick(this)">
+          </label>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap">
+            <label style="font-size:12.5px;font-weight:800;color:#334155">展示时长：
+              <select id="mCastDur" style="border:1px solid #cbd5e1;border-radius:10px;padding:4px 8px;font-weight:800">
+                <option value="5">5 分钟</option><option value="10">10 分钟</option><option value="15">15 分钟</option>
+                <option value="20" selected>20 分钟</option><option value="30">30 分钟</option><option value="45">45 分钟</option><option value="60">60 分钟</option>
+              </select>
+            </label>
+            <button type="button" onclick="stopMobileCastMedia()" style="border:1px solid #fecaca;background:#fef2f2;color:#dc2626;border-radius:999px;padding:5px 12px;font-size:12px;font-weight:800;cursor:pointer">⏹ 结束电脑展示</button>
+          </div>
+          <button type="button" id="mCastSendBtn" class="m-btn-primary" style="height:42px;font-size:14px;background:linear-gradient(135deg,#0ea5e9,#6366f1)" onclick="sendMobileCastMedia()">📺 立即投屏到孩子电脑展示</button>
+        </div>
+
         <div class="m-sec-title"><span>电脑端应用授权开关</span><span class="m-sec-sub">滑动即刻同步</span></div>
         <div class="m-card" id="mAppAuthList" style="padding:6px 14px"></div>
 
@@ -981,6 +1001,47 @@ function refreshMobileActiveView() {
 async function quickHomePcAction(devId, action) {
   _selectedDevId = Number(devId || 0);
   await sendPcAction(action);
+}
+
+function onMobileCastFilesPick(inp) {
+  var fs = inp && inp.files ? inp.files : [];
+  var hint = document.getElementById('mCastFileHint');
+  if (hint) {
+    hint.textContent = fs.length ? ('✅ 已选 ' + fs.length + ' 个文件（' + fs[0].name + (fs.length > 1 ? ' 等' : '') + '）') : '点击从手机相册/文件多选：作业图片、PDF、视频';
+  }
+}
+
+async function sendMobileCastMedia() {
+  var inp = document.getElementById('mCastFiles');
+  var btn = document.getElementById('mCastSendBtn');
+  if (!inp || !inp.files || !inp.files.length) { showBanner('请先从相册选择作业图片、PDF 或视频', 2000); return; }
+  var fd = new FormData();
+  fd.append('device_id', String(_selectedDevId || 0));
+  fd.append('title', String((document.getElementById('mCastTitle') || {}).value || '家长推送作业/资料').trim());
+  fd.append('duration_min', String((document.getElementById('mCastDur') || {}).value || 20));
+  for (var i = 0; i < inp.files.length; i++) fd.append('files', inp.files[i]);
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ 正在上传并推送到孩子电脑…'; }
+  try {
+    var r = await fetch('/api/lockquiz/cast-media', { method: 'POST', credentials: 'same-origin', body: fd });
+    var d = await r.json();
+    showBanner((d && (d.msg || d.error)) || '推送完成', 3200);
+    if (d && d.ok) { inp.value = ''; onMobileCastFilesPick(inp); }
+  } catch (_) {
+    showBanner('⚠️ 上传推送失败，请检查网络', 2400);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '📺 立即投屏到孩子电脑展示'; }
+  }
+}
+
+async function stopMobileCastMedia() {
+  try {
+    var r = await fetch('/api/lockquiz/cast-media/stop', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
+      body: JSON.stringify({ device_id: _selectedDevId || 0 })
+    });
+    var d = await r.json();
+    showBanner((d && (d.msg || d.error)) || '已结束展示', 2200);
+  } catch (_) { showBanner('⚠️ 操作失败', 2000); }
 }
 
 async function loadPcUsageLogs() {

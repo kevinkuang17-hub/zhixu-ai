@@ -300,6 +300,20 @@
           </div>
           <p>仅放行网课软件，屏蔽浏览器与娱乐应用，全程不进桌面，防止借上网课偷玩。</p>
         </div>
+        <div class="rc-sw" style="border-color:#93c5fd;background:#f0f9ff">
+          <div class="fw-bold text-primary mb-1" style="font-size:13px">📺 推送作业 / 图片 / PDF / 视频到电脑限时展示（支持上下翻页、放大缩小）</div>
+          <div class="d-flex flex-wrap gap-2 align-items-center mt-1">
+            <input type="text" id="webCastTitle{{ d.id }}" class="form-control form-control-sm" style="max-width:210px" placeholder="标题（如：今日数学作业）">
+            <input type="file" id="webCastFiles{{ d.id }}" class="form-control form-control-sm" style="max-width:240px" accept="image/*,application/pdf,video/*" multiple>
+            <select id="webCastDur{{ d.id }}" class="form-select form-select-sm" style="width:auto">
+              <option value="5">展示 5 分钟</option><option value="10">展示 10 分钟</option><option value="15">展示 15 分钟</option>
+              <option value="20" selected>展示 20 分钟</option><option value="30">展示 30 分钟</option><option value="45">展示 45 分钟</option><option value="60">展示 60 分钟</option>
+            </select>
+            <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 fw-bold" onclick="webSendCastMedia({{ d.id }}, this)">📺 立即推送展示</button>
+            <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-2 fw-bold" onclick="webStopCastMedia({{ d.id }})">⏹ 结束展示</button>
+          </div>
+          <div id="webCastMsg{{ d.id }}" class="small fw-bold mt-1" style="color:#0284c7"></div>
+        </div>
         <div class="rc-sw" style="border-color:#c4b5fd;background:#f5f3ff">
           <div class="form-check form-switch">
             <input class="form-check-input" type="checkbox" name="bedtime_lock_enabled" value="1" id="btOn{{ d.id }}" {% if rc.bedtime_lock_enabled %}checked{% endif %}>
@@ -447,6 +461,41 @@ async function rcResetFace(member){
   const r=await fetch('/api/lockquiz/lock-face-reset',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({member})});
   const d=await r.json();
   alert((d&&d.msg)||(d&&d.error)||'操作完成');
+}
+async function webSendCastMedia(devId, btn){
+  const fEl = document.getElementById('webCastFiles' + devId);
+  const tEl = document.getElementById('webCastTitle' + devId);
+  const dEl = document.getElementById('webCastDur' + devId);
+  const mEl = document.getElementById('webCastMsg' + devId);
+  if (!fEl || !fEl.files || !fEl.files.length) { if (mEl) mEl.textContent = '请先选择作业图片、PDF 或视频文件'; return; }
+  const fd = new FormData();
+  fd.append('device_id', String(devId));
+  fd.append('title', String((tEl && tEl.value) || '家长推送学习资料').trim());
+  fd.append('duration_min', String((dEl && dEl.value) || 20));
+  for (let i = 0; i < fEl.files.length; i++) fd.append('files', fEl.files[i]);
+  if (btn) btn.disabled = true;
+  if (mEl) mEl.textContent = '⏳ 正在上传并推送至孩子电脑…';
+  try {
+    const r = await fetch('/api/lockquiz/cast-media', { method: 'POST', credentials: 'same-origin', body: fd });
+    const d = await r.json();
+    if (mEl) mEl.textContent = (d && (d.msg || d.error)) || '推送完成';
+    if (d && d.ok) fEl.value = '';
+  } catch (_) {
+    if (mEl) mEl.textContent = '⚠️ 上传推送失败，请重试';
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+async function webStopCastMedia(devId){
+  const mEl = document.getElementById('webCastMsg' + devId);
+  try {
+    const r = await fetch('/api/lockquiz/cast-media/stop', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
+      body: JSON.stringify({ device_id: devId })
+    });
+    const d = await r.json();
+    if (mEl) mEl.textContent = (d && (d.msg || d.error)) || '已结束展示';
+  } catch (_) { if (mEl) mEl.textContent = '⚠️ 操作失败'; }
 }
 document.addEventListener('DOMContentLoaded',()=>{ rcLoadAnalytics(); rcLoadDailyTasks(); });
 </script>

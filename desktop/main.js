@@ -2424,6 +2424,126 @@ function startVideoActivityWatcher() {
   if (videoWatcherTimer && typeof videoWatcherTimer.unref === 'function') videoWatcherTimer.unref();
 }
 
+let castMediaWin = null;
+let lastCastSeq = -1;
+function closeCastMediaViewer() {
+  if (castMediaWin && !castMediaWin.isDestroyed()) {
+    try { castMediaWin.destroy(); } catch (_) {}
+  }
+  castMediaWin = null;
+}
+function openCastMediaViewer(cast, baseUrl) {
+  closeCastMediaViewer();
+  if (!cast || !Array.isArray(cast.items) || !cast.items.length) return;
+  const endAtMs = Number(cast.expires_at || 0) * 1000;
+  if (endAtMs > 0 && endAtMs <= Date.now()) return;
+  const items = cast.items.map(it => ({
+    url: /^https?:\/\//i.test(String(it.url || '')) ? String(it.url) : (baseUrl.replace(/\/$/, '') + String(it.url || '')),
+    kind: String(it.kind || 'image'),
+    name: String(it.name || '资料')
+  }));
+  const titleSafe = String(cast.title || '家长推送学习资料').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  castMediaWin = new BrowserWindow({
+    width: 1280, height: 820,
+    fullscreen: true,
+    frame: false,
+    alwaysOnTop: true,
+    backgroundColor: '#0b1220',
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
+  });
+  castMediaWin.setAlwaysOnTop(true, 'screen-saver');
+  const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>${titleSafe}</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:"Microsoft YaHei","PingFang SC",sans-serif}
+html,body{width:100%;height:100%;overflow:hidden;background:#0b1220;color:#f8fafc;display:flex;flex-direction:column}
+.bar{height:58px;padding:0 18px;background:rgba(15,23,42,.96);border-bottom:1px solid #1e293b;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-shrink:0}
+.grp{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pill{padding:5px 12px;border-radius:999px;font-size:12.5px;font-weight:800;background:#1e293b;color:#e2e8f0;border:1px solid #334155}
+.pill.timer{background:#fef3c7;color:#b45309;border-color:#fcd34d;font-variant-numeric:tabular-nums}
+button{border:1px solid #334155;background:#1e293b;color:#f8fafc;border-radius:999px;padding:6px 13px;font-size:12.5px;font-weight:800;cursor:pointer;transition:all .15s}
+button:hover{background:#2563eb;border-color:#3b82f6}
+button.danger{background:#dc2626;border-color:#ef4444}
+.stage{flex:1;position:relative;overflow:auto;display:flex;align-items:center;justify-content:center;padding:18px;background:radial-gradient(circle at 50% 45%,#172033,#0b1220)}
+.stage img{max-width:92%;max-height:92%;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.55);transition:transform .16s ease;transform-origin:center center}
+.stage iframe{width:92%;height:96%;border:0;border-radius:14px;background:#fff;box-shadow:0 20px 60px rgba(0,0,0,.55);transform-origin:top center;transition:transform .16s ease}
+.stage video{max-width:92%;max-height:92%;border-radius:14px;background:#000;box-shadow:0 20px 60px rgba(0,0,0,.55)}
+.foot{height:40px;background:rgba(15,23,42,.92);border-top:1px solid #1e293b;display:flex;align-items:center;justify-content:center;gap:18px;font-size:12px;color:#94a3b8;flex-shrink:0}
+</style></head><body>
+<div class="bar">
+  <div class="grp">
+    <strong style="font-size:15px;color:#38bdf8">📺 ${titleSafe}</strong>
+    <span class="pill" id="pgBadge">第 1 / ${items.length} 页</span>
+    <span class="pill timer" id="tmBadge">⏱️ 计算中…</span>
+  </div>
+  <div class="grp">
+    <button type="button" onclick="step(-1)">⬆ 上一页</button>
+    <button type="button" onclick="step(1)">⬇ 下一页</button>
+    <button type="button" onclick="zoom(-0.2)">🔍- 缩小</button>
+    <span class="pill" id="zmBadge">100%</span>
+    <button type="button" onclick="zoom(0.2)">🔍+ 放大</button>
+    <button type="button" onclick="resetView()">100% 复原</button>
+    <button type="button" onclick="rotate90()">↻ 旋转</button>
+    <button type="button" class="danger" onclick="closeMe()">✕ 结束展示</button>
+  </div>
+</div>
+<div class="stage" id="stage"></div>
+<div class="foot"><span id="fnTxt"></span><span>快捷键：↑/↓/←/→ 上下翻页 · +/- 放大缩小 · 滚轮缩放 · Esc 结束</span></div>
+<script>
+const ITEMS = ${JSON.stringify(items)};
+const END_AT = ${endAtMs};
+let idx = 0, scale = 1, rot = 0;
+function render(){
+  const it = ITEMS[idx]; if(!it) return;
+  document.getElementById('pgBadge').textContent = '第 ' + (idx+1) + ' / ' + ITEMS.length + ' 页';
+  document.getElementById('fnTxt').textContent = '📄 ' + it.name;
+  document.getElementById('zmBadge').textContent = Math.round(scale * 100) + '%';
+  const st = document.getElementById('stage');
+  if(it.kind === 'video'){
+    st.innerHTML = '<video id="mVid" src="' + it.url + '" controls autoplay playsinline></video>';
+  } else if(it.kind === 'pdf'){
+    st.innerHTML = '<iframe id="mPdf" src="' + it.url + '#toolbar=1&navpanes=0" style="transform:scale(' + scale + ')"></iframe>';
+  } else {
+    st.innerHTML = '<img id="mImg" src="' + it.url + '" alt="作业展示" style="transform:scale(' + scale + ') rotate(' + rot + 'deg)">';
+  }
+}
+function applyXform(){
+  document.getElementById('zmBadge').textContent = Math.round(scale * 100) + '%';
+  const im = document.getElementById('mImg');
+  if(im) im.style.transform = 'scale(' + scale + ') rotate(' + rot + 'deg)';
+  const pf = document.getElementById('mPdf');
+  if(pf) pf.style.transform = 'scale(' + scale + ')';
+}
+function step(d){ idx = (idx + d + ITEMS.length) % ITEMS.length; scale = 1; rot = 0; render(); }
+function zoom(d){ scale = Math.max(0.5, Math.min(3.0, Number((scale + d).toFixed(2)))); applyXform(); }
+function resetView(){ scale = 1; rot = 0; applyXform(); }
+function rotate90(){ rot = (rot + 90) % 360; applyXform(); }
+function closeMe(){ location.hash = '#__zx_cast=close&_t=' + Date.now(); }
+window.addEventListener('wheel', e => { if(e.ctrlKey || document.getElementById('mImg')){ e.preventDefault(); zoom(e.deltaY < 0 ? 0.15 : -0.15); } }, { passive: false });
+window.addEventListener('keydown', e => {
+  if(e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'PageDown') step(1);
+  else if(e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'PageUp') step(-1);
+  else if(e.key === '+' || e.key === '=') zoom(0.2);
+  else if(e.key === '-') zoom(-0.2);
+  else if(e.key === '0') resetView();
+  else if(e.key === 'Escape') closeMe();
+});
+function tickTimer(){
+  if(!END_AT){ document.getElementById('tmBadge').textContent = '⏱️ 持续展示'; return; }
+  const left = Math.max(0, Math.floor((END_AT - Date.now()) / 1000));
+  const mm = String(Math.floor(left / 60)).padStart(2, '0');
+  const ss = String(left % 60).padStart(2, '0');
+  document.getElementById('tmBadge').textContent = '⏱️ 剩余展示 ' + mm + ':' + ss;
+  if(left <= 0) closeMe();
+}
+render(); tickTimer(); setInterval(tickTimer, 1000);
+</script></body></html>`;
+  castMediaWin.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html)).catch(() => {});
+  castMediaWin.webContents.on('did-navigate-in-page', (_ev, target) => {
+    if (String(target || '').includes('#__zx_cast=close')) closeCastMediaViewer();
+  });
+  castMediaWin.on('closed', () => { castMediaWin = null; });
+}
+
 let lastStudyLockSeq = -1;
 let lastUnlockNowSeq = -1;
 let lastForceLockAt = -1;
@@ -2514,6 +2634,24 @@ function startRemoteControlPoller() {
       }
       if (typeof data.video_guard_keywords === 'string' && data.video_guard_keywords.trim()) {
         videoGuardKeywords = data.video_guard_keywords.trim();
+      }
+      // 家长远程投屏（相册作业图片 / PDF 文档 / 视频）：自动全屏展示并支持倒计时/翻页/缩放
+      if (data.cast_media && typeof data.cast_media === 'object') {
+        const cm = data.cast_media;
+        const cSeq = Number(cm.cast_seq || 0);
+        if (lastCastSeq < 0) {
+          lastCastSeq = cSeq;
+          if (cm.active && Number(cm.expires_at || 0) * 1000 > Date.now() + 3000) {
+            openCastMediaViewer(cm, baseUrl);
+          }
+        } else if (cSeq > lastCastSeq) {
+          lastCastSeq = cSeq;
+          if (cm.active && Number(cm.expires_at || 0) * 1000 > Date.now() + 2000) {
+            openCastMediaViewer(cm, baseUrl);
+          } else {
+            closeCastMediaViewer();
+          }
+        }
       }
       const sSeq = Number(data.study_lock_seq || 0);
       const uSeq = Number(data.unlock_now_seq || 0);

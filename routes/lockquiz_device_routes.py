@@ -76,6 +76,7 @@ def lq_api_remote_control():
         'lock_message': rc['lock_message'] if rc.get('lock_message') else ('家长已锁住这台电脑（答题也解不开），点「立即开放」或「恢复正常」解除。' if hard_lock_active else ''),
         'study_lock_seq': int(rc.get('study_lock_seq') or 0),
         'unlock_now_seq': int(rc.get('unlock_now_seq') or 0),
+        'cast_media': dev_cfg.get('cast_media') if isinstance(dev_cfg.get('cast_media'), dict) else None,
     })
 
 
@@ -2127,6 +2128,126 @@ def api_mobile_pc_control():
     _save_device_remote_control(dev, rc)
     db.session.commit()
     return jsonify({'ok': True, 'msg': msg, 'computer_enabled': bool(rc.get('computer_enabled', True))})
+
+
+@app.route('/api/lockquiz/cast-media', methods=['POST'])
+@login_required
+def lq_api_cast_media_push():
+    """网页版 / 手机 App 从相册或本地推送作业图片、PDF 文档、视频到孩子电脑助手限时全屏展示。"""
+    import uuid as _uuid
+    if session.get('zx_device_child_mode') or getattr(current_user, 'role', '') == 'student':
+        return jsonify({'ok': False, 'error': '仅家长或管理员可推送展示资料'}), 403
+    is_admin = getattr(current_user, 'role', '') == 'admin'
+    dev_id = int(request.form.get('device_id') or 0)
+    title = str(request.form.get('title') or '家长推送学习资料').strip()[:80] or '家长推送学习资料'
+    try:
+        duration_min = max(1, min(180, int(request.form.get('duration_min') or 20)))
+    except Exception:
+        duration_min = 20
+    files = request.files.getlist('files')
+    if not files:
+        return jsonify({'ok': False, 'error': '请至少选择 1 张作业图片、PDF 文档或视频'}), 400
+
+    all_active = LqDevice.query.filter_by(is_active=True).order_by(LqDevice.id.desc()).all()
+    cur_uname = (getattr(current_user, 'username', '') or '').strip().lower()
+    allowed_devs = []
+    for d in all_active:
+        if is_admin or d.owner_id == current_user.id:
+            allowed_devs.append(d)
+        else:
+            sv = [str(x).strip().lower() for x in (_lq_load_cfg(d).get('shared_viewers') or []) if str(x).strip()]
+            if cur_uname and cur_uname in sv:
+                allowed_devs.append(d)
+    targets = [d for d in allowed_devs if d.id == dev_id] if dev_id else allowed_devs
+    if not targets:
+        return jsonify({'ok': False, 'error': '未找到可推送的孩子电脑设备'}), 404
+
+    img_exts = {'.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp'}
+    vid_exts = {'.mp4', '.mov', '.webm', '.m4v'}
+    up_dir = os.path.join(BASE_DIR, 'static', 'uploads', 'cast_media', str(current_user.id))
+    os.makedirs(up_dir, exist_ok=True)
+    items = []
+    for f in files[:24]:
+        orig_name = str(getattr(f, 'filename', '') or '').strip()
+        if not orig_name:
+            continue
+        ext = os.path.splitext(orig_name)[1].lower()
+        if ext in img_exts:
+            kind = 'image'
+        elif ext == '.pdf':
+            kind = 'pdf'
+        elif ext in vid_exts:
+            kind = 'video'
+        else:
+            continue
+        safe_fn = f'{int(time.time())}_{_uuid.uuid4().hex[:8]}{ext}'
+        f.save(os.path.join(up_dir, safe_fn))
+        items.append({
+            'url': f'/static/uploads/cast_media/{current_user.id}/{safe_fn}',
+            'kind': kind,
+            'name': orig_name[:60],
+        })
+    if not items:
+        return jsonify({'ok': False, 'error': '仅支持图片(JPG/PNG/WEBP)、PDF 文档或视频(MP4/MOV/WEBM)'}), 400
+
+    now_ts = int(time.time())
+    expires_at = now_ts + duration_min * 60
+    created_str = get_local_now().strftime('%m-%d %H:%M')
+    pushed_obj = None
+    for d in targets:
+        dcfg = _lq_load_cfg(d)
+        prev = dcfg.get('cast_media') if isinstance(dcfg.get('cast_media'), dict) else {}
+        next_seq = int(prev.get('cast_seq') or 0) + 1
+        cast_obj = {
+            'cast_seq': next_seq,
+            'active': True,
+            'title': title,
+            'duration_min': duration_min,
+            'started_at': now_ts,
+            'expires_at': expires_at,
+            'created_at': created_str,
+            'items': items,
+        }
+        dcfg['cast_media'] = cast_obj
+        d.config_json = json.dumps(dcfg, ensure_ascii=False)
+        pushed_obj = cast_obj
+    db.session.commit()
+    return jsonify({
+        'ok': True,
+        'msg': f'✅ 已推送「{title}」（共 {len(items)} 项，限时 {duration_min} 分钟），孩子电脑约 5 秒内自动全屏展示！',
+        'cast_media': pushed_obj,
+    })
+
+
+@app.route('/api/lockquiz/cast-media/stop', methods=['POST'])
+def lq_api_cast_media_stop():
+    """家长端或电脑助手一键结束当前投屏展示。"""
+    data = request.get_json(silent=True) or {}
+    dev_id = int(data.get('device_id') or 0)
+    targets = []
+    if current_user.is_authenticated:
+        is_admin = getattr(current_user, 'role', '') == 'admin'
+        all_active = LqDevice.query.filter_by(is_active=True).all()
+        for d in all_active:
+            if (is_admin or d.owner_id == current_user.id) and (not dev_id or d.id == dev_id):
+                targets.append(d)
+    else:
+        raw_key = (request.headers.get('X-Device-Key') or str(data.get('device_token') or '')).strip()
+        dev = _auth_device_key(raw_key)
+        if dev:
+            targets.append(dev)
+    if not targets:
+        return jsonify({'ok': False, 'error': '未找到设备或无权限'}), 401
+    for d in targets:
+        dcfg = _lq_load_cfg(d)
+        prev = dcfg.get('cast_media') if isinstance(dcfg.get('cast_media'), dict) else {}
+        prev['active'] = False
+        prev['expires_at'] = 0
+        prev['cast_seq'] = int(prev.get('cast_seq') or 0) + 1
+        dcfg['cast_media'] = prev
+        d.config_json = json.dumps(dcfg, ensure_ascii=False)
+    db.session.commit()
+    return jsonify({'ok': True, 'msg': '⏹ 已结束电脑端作业/资料展示'})
 
 
 @app.route('/api/mobile/study-summary')
