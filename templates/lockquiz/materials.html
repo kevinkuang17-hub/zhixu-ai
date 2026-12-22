@@ -171,6 +171,57 @@
 {% block content %}
 {# ★ 2026-10-07「家庭作业还需要做比如画画参考图的上传，展示在前端；图片、PDF、Excel 都要能看，能上下滑动」
    家长在这里传，孩子在答题页（iPad / 电脑锁屏打开的网页）「📎 作业资料」标签里看：图片 / PDF 一页页竖着排，Excel 画成表格，都能滑动。 #}
+<div class="card mb-3" style="border:1.5px solid #93c5fd;background:linear-gradient(135deg,#f0f9ff,#eff6ff)">
+  <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2" style="background:transparent;border-bottom:1px dashed #bfdbfe">
+    <div><b class="text-primary">📺 一键直投到孩子电脑全屏限时展示</b> <span class="small text-secondary">支持相册多选作业图片、PDF 文档、有声视频 · 电脑端自动全屏置顶展示，支持倒计时、上下翻页、放大缩小与倍速播放</span></div>
+    <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-bold" onclick="matStopCastMedia()">⏹ 结束电脑端展示</button>
+  </div>
+  <div class="card-body py-2">
+    <div class="row g-2 align-items-center">
+      <div class="col-md-4"><input type="file" id="matCastFiles" class="form-control form-control-sm" accept="image/*,application/pdf,video/*" multiple></div>
+      <div class="col-md-3"><input type="text" id="matCastTitle" class="form-control form-control-sm" placeholder="展示标题（如：今日数学作业/英语视频）"></div>
+      <div class="col-md-2">
+        <select id="matCastDur" class="form-select form-select-sm">
+          <option value="5">展示 5 分钟</option><option value="10">展示 10 分钟</option><option value="15">展示 15 分钟</option>
+          <option value="20" selected>展示 20 分钟</option><option value="30">展示 30 分钟</option><option value="45">展示 45 分钟</option><option value="60">展示 60 分钟</option>
+        </select>
+      </div>
+      <div class="col-md-3 d-flex align-items-center gap-2">
+        <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 fw-bold" onclick="matSendCastMedia(this)">📺 立即投屏展示</button>
+        <span id="matCastMsg" class="small fw-bold text-primary"></span>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+async function matSendCastMedia(btn){
+  var fEl=document.getElementById('matCastFiles'), tEl=document.getElementById('matCastTitle'), dEl=document.getElementById('matCastDur'), mEl=document.getElementById('matCastMsg');
+  if(!fEl||!fEl.files||!fEl.files.length){ if(mEl) mEl.textContent='请先选择图片/PDF/视频'; return; }
+  var fd=new FormData();
+  fd.append('device_id','0');
+  fd.append('title', String((tEl&&tEl.value)||'家长推送学习资料').trim());
+  fd.append('duration_min', String((dEl&&dEl.value)||20));
+  for(var i=0;i<fEl.files.length;i++) fd.append('files', fEl.files[i]);
+  if(btn) btn.disabled=true;
+  if(mEl) mEl.textContent='⏳ 推送中…';
+  try{
+    var r=await fetch('/api/lockquiz/cast-media',{method:'POST',credentials:'same-origin',body:fd});
+    var d=await r.json();
+    if(mEl) mEl.textContent=(d&&(d.msg||d.error))||'推送完成';
+    if(d&&d.ok) fEl.value='';
+  }catch(_){ if(mEl) mEl.textContent='⚠️ 推送失败'; }
+  finally{ if(btn) btn.disabled=false; }
+}
+async function matStopCastMedia(){
+  var mEl=document.getElementById('matCastMsg');
+  try{
+    var r=await fetch('/api/lockquiz/cast-media/stop',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({device_id:0})});
+    var d=await r.json();
+    if(mEl) mEl.textContent=(d&&(d.msg||d.error))||'已结束展示';
+  }catch(_){ if(mEl) mEl.textContent='⚠️ 操作失败'; }
+}
+</script>
+
 <div class="card mb-3"><div class="card-header"><b>上传资料</b> <span class="small text-secondary">图片（画画参考图）、PDF、Excel / CSV、Word（每个最大 50MB）、<b>视频</b> MP4 / MOV / WebM、<b>音频</b> MP3 / M4A / WAV（每个最大 1GB，孩子在答题页和电脑锁屏上直接播放，不用下载）；一次可选多个</span></div>
 <div class="card-body">
   <form method="post" enctype="multipart/form-data" class="row g-2" id="lqMatForm">

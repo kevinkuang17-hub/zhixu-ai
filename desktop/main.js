@@ -2483,6 +2483,8 @@ button.danger{background:#dc2626;border-color:#ef4444}
     <button type="button" onclick="zoom(0.2)">🔍+ 放大</button>
     <button type="button" onclick="resetView()">100% 复原</button>
     <button type="button" onclick="rotate90()">↻ 旋转</button>
+    <button type="button" id="vidSpdBtn" style="display:none" onclick="cycleSpeed()">⏩ 1.0×</button>
+    <button type="button" id="vidMuteBtn" style="display:none" onclick="toggleMute()">🔊 声音</button>
     <button type="button" class="danger" onclick="closeMe()">✕ 结束展示</button>
   </div>
 </div>
@@ -2498,6 +2500,9 @@ function render(){
   document.getElementById('fnTxt').textContent = '📄 ' + it.name;
   document.getElementById('zmBadge').textContent = Math.round(scale * 100) + '%';
   const st = document.getElementById('stage');
+  const sb = document.getElementById('vidSpdBtn'), mb = document.getElementById('vidMuteBtn');
+  if(sb) sb.style.display = it.kind === 'video' ? 'inline-block' : 'none';
+  if(mb) mb.style.display = it.kind === 'video' ? 'inline-block' : 'none';
   if(it.kind === 'video'){
     st.innerHTML = '<video id="mVid" src="' + it.url + '" controls autoplay playsinline></video>';
   } else if(it.kind === 'pdf'){
@@ -2517,6 +2522,17 @@ function step(d){ idx = (idx + d + ITEMS.length) % ITEMS.length; scale = 1; rot 
 function zoom(d){ scale = Math.max(0.5, Math.min(3.0, Number((scale + d).toFixed(2)))); applyXform(); }
 function resetView(){ scale = 1; rot = 0; applyXform(); }
 function rotate90(){ rot = (rot + 90) % 360; applyXform(); }
+const SPEEDS = [0.75, 1.0, 1.25, 1.5]; let spdIdx = 1;
+function cycleSpeed(){
+  spdIdx = (spdIdx + 1) % SPEEDS.length;
+  const v = document.getElementById('mVid'); if(v) v.playbackRate = SPEEDS[spdIdx];
+  const b = document.getElementById('vidSpdBtn'); if(b) b.textContent = '⏩ ' + SPEEDS[spdIdx].toFixed(2).replace(/0$/,'') + '×';
+}
+function toggleMute(){
+  const v = document.getElementById('mVid'); if(!v) return;
+  v.muted = !v.muted;
+  const b = document.getElementById('vidMuteBtn'); if(b) b.textContent = v.muted ? '🔇 已静音' : '🔊 声音';
+}
 function closeMe(){ location.hash = '#__zx_cast=close&_t=' + Date.now(); }
 window.addEventListener('wheel', e => { if(e.ctrlKey || document.getElementById('mImg')){ e.preventDefault(); zoom(e.deltaY < 0 ? 0.15 : -0.15); } }, { passive: false });
 window.addEventListener('keydown', e => {
