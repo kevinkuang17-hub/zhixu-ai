@@ -86,13 +86,26 @@ function setUserSwitchLogoffBlocked(blocked) {
     const val = blocked ? 1 : 0;
     const polPsPath = path.join(os.tmpdir(), blocked ? 'zhixu_pol_block.ps1' : 'zhixu_pol_restore.ps1');
     const code = [
+      'Add-Type -TypeDefinition @"',
+      'using System; using System.Runtime.InteropServices;',
+      'public class ZxPolNotify {',
+      '  [DllImport("user32.dll", SetLastError=true, CharSet=CharSet.Auto)]',
+      '  public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, UIntPtr wParam, string lParam, uint fuFlags, uint uTimeout, out UIntPtr lpdwResult);',
+      '}',
+      '"@',
       '$exp = "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer"',
       '$sys = "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\System"',
+      '$lmSys = "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System"',
       'if (-not (Test-Path $exp)) { New-Item -Path $exp -Force | Out-Null }',
       'if (-not (Test-Path $sys)) { New-Item -Path $sys -Force | Out-Null }',
       `Set-ItemProperty -Path $exp -Name "NoLogoff" -Type DWord -Value ${val} -Force -ErrorAction SilentlyContinue`,
+      `Set-ItemProperty -Path $exp -Name "StartMenuLogOff" -Type DWord -Value ${val} -Force -ErrorAction SilentlyContinue`,
       `Set-ItemProperty -Path $exp -Name "HideFastUserSwitching" -Type DWord -Value ${val} -Force -ErrorAction SilentlyContinue`,
-      `Set-ItemProperty -Path $sys -Name "DisableLockWorkstation" -Type DWord -Value ${val} -Force -ErrorAction SilentlyContinue`
+      `Set-ItemProperty -Path $sys -Name "DisableLockWorkstation" -Type DWord -Value ${val} -Force -ErrorAction SilentlyContinue`,
+      `Set-ItemProperty -Path $sys -Name "DisableChangePassword" -Type DWord -Value ${val} -Force -ErrorAction SilentlyContinue`,
+      `try { if (Test-Path $lmSys) { Set-ItemProperty -Path $lmSys -Name "HideFastUserSwitching" -Type DWord -Value ${val} -Force -ErrorAction SilentlyContinue } } catch {}`,
+      '[UIntPtr]$res = [UIntPtr]::Zero',
+      '[ZxPolNotify]::SendMessageTimeout([IntPtr]0xFFFF, 0x001A, [UIntPtr]::Zero, "Policy", 2, 1500, [ref]$res) | Out-Null'
     ].join('\r\n');
     fs.writeFileSync(polPsPath, code, 'utf8');
     spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', polPsPath], {

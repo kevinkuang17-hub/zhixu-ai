@@ -428,6 +428,7 @@ async function startCam(forceReopen){
     zxFaceVoice('正在识别人脸，请' + selectedMember.name + '正对摄像头', true);
 
     const goodVecs = [];
+    const legacyVecs = [];
     let bestScore = 0;
     let detectedAlgo = 'frontal_v2';
     let ticks = 0;
@@ -449,12 +450,14 @@ async function startCam(forceReopen){
       drawFaceOverlay(ov, det);
       if (det.detected && det.score >= 0.45) {
         missStreak = 0;
+        const lv = extractAlignedFaceVec(v, det.box);
+        legacyVecs.push(lv);
         if (det.algo === 'deep_128d' && Array.isArray(det.descriptor) && det.descriptor.length === 128) {
           detectedAlgo = 'deep_128d';
           goodVecs.push(det.descriptor);
         } else {
           detectedAlgo = 'frontal_v2';
-          goodVecs.push(extractAlignedFaceVec(v, det.box));
+          goodVecs.push(lv);
         }
         if (det.score > bestScore) bestScore = det.score;
         const needFrames = detectedAlgo === 'deep_128d' ? 1 : 2;
@@ -462,7 +465,7 @@ async function startCam(forceReopen){
         msg.style.color = '#059669';
       } else {
         missStreak++;
-        if (missStreak >= 3) goodVecs.length = 0;
+        if (missStreak >= 3) { goodVecs.length = 0; legacyVecs.length = 0; }
         msg.textContent = det.reason || '🚫 未检测到正面人脸，请正视镜头！';
         msg.style.color = '#dc2626';
         if (ticks === 16) zxFaceVoice('请靠近一点，正对摄像头哦');
@@ -470,12 +473,13 @@ async function startCam(forceReopen){
       if (goodVecs.length >= (detectedAlgo === 'deep_128d' ? 1 : 2)) {
         clearInterval(_verifyLoopTimer); _verifyLoopTimer = null;
         const fvec = detectedAlgo === 'deep_128d' ? goodVecs[0] : avgVecs(goodVecs);
+        const lvec = avgVecs(legacyVecs);
         try {
           if (DEV_KEY) {
             const vr = await fetch(BASE_URL + '/api/lockquiz/lock-face-verify', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json', 'X-Device-Key': DEV_KEY },
-              body: JSON.stringify({ device_token: DEV_KEY, member: selectedMember.name, algo: detectedAlgo, face_detected: true, frontal_score: bestScore, face_vec: fvec })
+              body: JSON.stringify({ device_token: DEV_KEY, member: selectedMember.name, algo: detectedAlgo, face_detected: true, frontal_score: bestScore, face_vec: fvec, legacy_vec: lvec })
             });
             const vd = await vr.json();
             if (!vd || !vd.ok) {

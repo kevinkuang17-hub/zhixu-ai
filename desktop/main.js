@@ -2335,7 +2335,7 @@ const GAME_GUARD_KEYWORDS = [
   'miniworld', '迷你世界', '蛋仔派对', '4399', '7k7k', 'poki', 'dnplayer', '雷电模拟器', 'mumu',
   'nemuplayer', 'bluestacks', 'nox', 'qqgame', '游戏大厅', '英雄联盟', '原神', '崩坏', '我的世界',
   '植物大战僵尸', 'pvz', '和平精英', '王者荣耀', '无畏契约', '穿越火线', '绝地求生', '赛尔号',
-  '洛克王国', '奥比岛', '摩尔庄园', '网易云游戏', '腾讯先锋', '小游戏', 'steamwebhelper', 'logoff', 'tsdiscon'
+  '洛克王国', '奥比岛', '摩尔庄园', '网易云游戏', '腾讯先锋', '小游戏', 'steamwebhelper', 'logoff', 'tsdiscon', 'netplwiz', 'lusrmgr', '切换用户'
 ];
 const BROWSER_PROC_NAMES = new Set(['msedge', 'chrome', 'firefox', '360se', '360chrome', 'qqbrowser', 'sogouexplorer', 'brave', 'opera']);
 let videoWatcherTimer = null;

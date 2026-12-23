@@ -739,30 +739,38 @@ def lq_api_lock_face_verify():
     req_algo = str(d.get('algo') or '').strip()
     if req_algo not in ('deep_128d', 'frontal_v2'):
         req_algo = 'deep_128d' if len(vec_f) == 128 else 'frontal_v2'
+    legacy_raw = d.get('legacy_vec')
+    legacy_vec = None
+    if isinstance(legacy_raw, list) and len(legacy_raw) >= 32:
+        try:
+            legacy_vec = [round(float(x), 5) for x in legacy_raw[:256]]
+        except Exception:
+            legacy_vec = None
 
     def _face_euclid(v1, v2):
         return sum((a - b) * (a - b) for a, b in zip(v1, v2)) ** 0.5
 
     now_iso = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
     cur_info = profiles.get(member)
-    if not (isinstance(cur_info, dict) and cur_info.get('algo') == req_algo and isinstance(cur_info.get('vec'), list) and len(cur_info.get('vec')) == len(vec_f)):
-        need_re_enroll = isinstance(cur_info, dict) and cur_info.get('algo') in ('deep_128d', 'frontal_v2') and cur_info.get('algo') != req_algo
+    if not isinstance(cur_info, dict) or (not isinstance(cur_info.get('vec'), list) and not isinstance(cur_info.get('vec_deep'), list)):
         return jsonify({
             'ok': False,
             'matched': False,
             'need_enroll': True,
-            'error': f'⚠ 「{member}」需要用新版深度学习人脸模型重新录入一次人脸！请家长点顶部「⚙ 家长管理」点击「重录人脸」（仅需 3 秒）。' if need_re_enroll else f'⚠ 「{member}」尚未录入本人正面人脸！请家长点击顶部「⚙ 家长管理 / 录入人脸」先完成建档，或使用「管理员免人脸测试」进入。',
+            'error': f'⚠ 「{member}」尚未录入本人正面人脸！请家长点击顶部「⚙ 家长管理 / 录入人脸」先完成建档，或使用「管理员免人脸测试」进入。',
         })
 
-    if req_algo == 'deep_128d':
-        dist_self = _face_euclid(vec_f, cur_info['vec'])
+    # 1. 若孩子已有 128 维深度特征且本次上传了 128 维深度特征，直接用深度学习欧氏距离比对
+    stored_deep = cur_info.get('vec_deep') if isinstance(cur_info.get('vec_deep'), list) and len(cur_info.get('vec_deep')) == 128 else (cur_info.get('vec') if cur_info.get('algo') == 'deep_128d' and isinstance(cur_info.get('vec'), list) and len(cur_info.get('vec')) == 128 else None)
+    if req_algo == 'deep_128d' and stored_deep and len(vec_f) == 128:
+        dist_self = _face_euclid(vec_f, stored_deep)
         best_other_name, best_other_dist = '', 9.9
         for other_name, info in profiles.items():
-            if other_name == member or not isinstance(info, dict) or info.get('algo') != 'deep_128d':
+            if other_name == member or not isinstance(info, dict):
                 continue
-            o_vec = info.get('vec')
-            if isinstance(o_vec, list) and len(o_vec) == len(vec_f):
-                dd = _face_euclid(vec_f, o_vec)
+            o_deep = info.get('vec_deep') if isinstance(info.get('vec_deep'), list) and len(info.get('vec_deep')) == 128 else (info.get('vec') if info.get('algo') == 'deep_128d' and isinstance(info.get('vec'), list) and len(info.get('vec')) == 128 else None)
+            if o_deep:
+                dd = _face_euclid(vec_f, o_deep)
                 if dd < best_other_dist:
                     best_other_dist, best_other_name = dd, other_name
         conf_pct = int(max(30, min(99, round((1.0 - dist_self * 0.72) * 100))))
@@ -772,14 +780,18 @@ def lq_api_lock_face_verify():
                 'error': f'🚫 深度人脸核验拦截：检测到镜头前更像「{best_other_name}」同学，与所选「{member}」不符！不能代替他人打卡。',
                 'sim_self': round(1.0 - dist_self, 3), 'suspected_other': best_other_name,
             })
-        if dist_self > 0.54:
+        if dist_self > 0.56:
             return jsonify({
                 'ok': False, 'matched': False,
                 'error': f'🚫 深度人脸核验未通过：与「{member}」本人特征不匹配（置信度 {conf_pct}%），请本人正视镜头重试！',
                 'sim_self': round(1.0 - dist_self, 3),
             })
-        blended = [round(0.90 * a + 0.10 * b, 5) for a, b in zip(cur_info['vec'], vec_f)]
+        blended = [round(0.90 * a + 0.10 * b, 5) for a, b in zip(stored_deep, vec_f)]
+        cur_info['vec_deep'] = blended
         cur_info['vec'] = blended
+        cur_info['algo'] = 'deep_128d'
+        if legacy_vec:
+            cur_info['vec_legacy'] = legacy_vec
         cur_info['last_verified_at'] = now_iso
         profiles[member] = cur_info
         set_setting(prof_key, json.dumps(profiles, ensure_ascii=False))
@@ -789,20 +801,26 @@ def lq_api_lock_face_verify():
             'msg': f'✅ 「{member}」深度学习人脸核验通过（置信度 {conf_pct}%）！',
         })
 
-    # 兼容旧版 frontal_v2 特征比对
+    # 2. 无损兼容旧版 frontal_v2 档案：用旧特征比对，通过后自动静默升级补存 128 维深度特征，绝不丢失原先录入的人脸！
+    stored_legacy = cur_info.get('vec_legacy') if isinstance(cur_info.get('vec_legacy'), list) and len(cur_info.get('vec_legacy')) >= 64 else (cur_info.get('vec') if isinstance(cur_info.get('vec'), list) and len(cur_info.get('vec')) >= 64 else None)
+    probe_legacy = legacy_vec if (legacy_vec and stored_legacy and len(legacy_vec) == len(stored_legacy)) else (vec_f if (stored_legacy and len(vec_f) == len(stored_legacy)) else None)
+    if not (stored_legacy and probe_legacy):
+        return jsonify({
+            'ok': False, 'matched': False, 'need_enroll': True,
+            'error': f'⚠ 「{member}」的人脸档案格式需更新，请家长在「家长管理」点击「重录人脸」（3秒完成）。',
+        })
+
     best_other_name, best_other_sim = '', 0.0
     for other_name, info in profiles.items():
         if other_name == member or not isinstance(info, dict):
             continue
-        if info.get('algo') != 'frontal_v2':
-            continue
-        o_vec = info.get('vec')
-        if isinstance(o_vec, list) and len(o_vec) == len(vec_f):
-            s = _face_cosine_sim(vec_f, o_vec)
+        o_vec = info.get('vec_legacy') if isinstance(info.get('vec_legacy'), list) else info.get('vec')
+        if isinstance(o_vec, list) and len(o_vec) == len(probe_legacy):
+            s = _face_cosine_sim(probe_legacy, o_vec)
             if s > best_other_sim:
                 best_other_sim, best_other_name = s, other_name
 
-    sim_self = _face_cosine_sim(vec_f, cur_info['vec'])
+    sim_self = _face_cosine_sim(probe_legacy, stored_legacy)
     if best_other_name and best_other_sim >= 0.86 and best_other_sim > (sim_self + 0.02):
         return jsonify({
             'ok': False,
@@ -811,15 +829,22 @@ def lq_api_lock_face_verify():
             'sim_self': round(sim_self, 3),
             'suspected_other': best_other_name,
         })
-    if sim_self < 0.85:
+    if sim_self < 0.82:
         return jsonify({
             'ok': False,
             'matched': False,
             'error': f'🚫 人脸核验未通过：当前人脸与「{member}」已录入人脸不匹配（匹配度 {int(sim_self * 100)}%），请本人正视镜头重试！',
             'sim_self': round(sim_self, 3),
         })
-    blended = [round(0.92 * a + 0.08 * b, 5) for a, b in zip(cur_info['vec'], vec_f)]
-    cur_info['vec'] = blended
+    blended_leg = [round(0.92 * a + 0.08 * b, 5) for a, b in zip(stored_legacy, probe_legacy)]
+    cur_info['vec_legacy'] = blended_leg
+    if req_algo == 'deep_128d' and len(vec_f) == 128:
+        # 自动无感升级至 128 维深度模型！
+        cur_info['vec_deep'] = vec_f
+        cur_info['vec'] = vec_f
+        cur_info['algo'] = 'deep_128d'
+    else:
+        cur_info['vec'] = blended_leg
     cur_info['last_verified_at'] = now_iso
     profiles[member] = cur_info
     set_setting(prof_key, json.dumps(profiles, ensure_ascii=False))
@@ -827,8 +852,9 @@ def lq_api_lock_face_verify():
         'ok': True,
         'matched': True,
         'member': member,
+        'algo': cur_info.get('algo', 'frontal_v2'),
         'sim_self': round(sim_self, 3),
-        'msg': f'✅ 「{member}」本人正面人脸核验通过（匹配度 {int(sim_self * 100)}%）！',
+        'msg': f'✅ 「{member}」人脸核验通过（已自动无感升级为深度识别模型）！',
     })
 
 
@@ -863,12 +889,21 @@ def lq_api_lock_face_enroll():
     enroll_algo = str(d.get('algo') or '').strip()
     if enroll_algo not in ('deep_128d', 'frontal_v2'):
         enroll_algo = 'deep_128d' if len(vec_f) == 128 else 'frontal_v2'
-    profiles[member] = {
+    leg_raw = d.get('legacy_vec')
+    leg_vec = [round(float(x), 5) for x in leg_raw[:256]] if (isinstance(leg_raw, list) and len(leg_raw) >= 32) else None
+    prof_entry = {
         'algo': enroll_algo,
         'vec': vec_f,
         'enrolled_at': now_iso,
         'last_verified_at': now_iso,
     }
+    if enroll_algo == 'deep_128d':
+        prof_entry['vec_deep'] = vec_f
+        if leg_vec:
+            prof_entry['vec_legacy'] = leg_vec
+    else:
+        prof_entry['vec_legacy'] = vec_f
+    profiles[member] = prof_entry
     set_setting(prof_key, json.dumps(profiles, ensure_ascii=False))
     return jsonify({'ok': True, 'member': member, 'enrolled_at': now_iso, 'msg': f'✅ 已成功为「{member}」录入正面人脸档案！'})
 
