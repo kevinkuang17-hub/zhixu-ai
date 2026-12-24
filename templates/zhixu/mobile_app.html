@@ -12,55 +12,69 @@
 <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/icon-180.png') }}?v={{ version }}">
 <title>{{ brand }}</title>
 <style>
+:root{
+  --bg:#f2f5fa;
+  --surface:#ffffff;
+  --surface-soft:#f6f8fc;
+  --ink:#0f172a;
+  --ink-2:#475569;
+  --ink-3:#94a3b8;
+  --line:rgba(15,23,42,.06);
+  --brand:#4f46e5;
+  --brand-2:#0ea5e9;
+  --shadow-card:0 4px 20px -2px rgba(15,23,42,.05),0 1px 3px rgba(15,23,42,.03);
+  --shadow-lg:0 16px 38px -8px rgba(79,70,229,.28);
+}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
-html,body{margin:0;padding:0;width:100%;height:100%;height:100dvh;min-height:-webkit-fill-available;overflow:hidden;background:#f4f7fc;color:#0f172a;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
-input,textarea{user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}
+html,body{margin:0;padding:0;width:100%;height:100%;height:100dvh;min-height:-webkit-fill-available;overflow:hidden;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","PingFang SC","Helvetica Neue","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+input,textarea,select{user-select:text;-webkit-user-select:text;-webkit-touch-callout:default;font-family:inherit}
 
-/* ── 原生登录页（零跳转、无营销文案、无浏览器栏） ── */
-.m-login-wrap{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(24px + env(safe-area-inset-top,0px)) 22px calc(28px + env(safe-area-inset-bottom,0px));background:linear-gradient(160deg,#eef2ff 0%,#f8fafc 46%,#ecfeff 100%);overflow-y:auto}
-.m-logo{width:76px;height:76px;border-radius:22px;box-shadow:0 14px 32px rgba(79,70,229,.25);margin-bottom:14px}
-.m-brand-t{margin:0;font-size:26px;font-weight:900;letter-spacing:.5px;color:#0f172a}
-.m-brand-sub{margin:6px 0 24px;font-size:13px;color:#64748b;font-weight:600}
-.m-login-card{width:100%;max-width:390px;background:rgba(255,255,255,.94);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,.9);border-radius:28px;padding:26px 22px;box-shadow:0 22px 54px rgba(15,23,42,.10)}
+/* ── 旗舰级原生登录页（Apple / 豆包磨砂光晕质感） ── */
+.m-login-wrap{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(28px + env(safe-area-inset-top,0px)) 22px calc(30px + env(safe-area-inset-bottom,0px));background:radial-gradient(120% 70% at 15% 0%,rgba(99,102,241,.22) 0%,rgba(99,102,241,0) 55%),radial-gradient(100% 60% at 90% 10%,rgba(14,165,233,.18) 0%,rgba(14,165,233,0) 55%),#f5f7fc;overflow-y:auto}
+.m-logo{width:80px;height:80px;border-radius:24px;box-shadow:0 18px 38px rgba(79,70,229,.28),0 2px 6px rgba(15,23,42,.08);margin-bottom:14px}
+.m-brand-t{margin:0;font-size:27px;font-weight:900;letter-spacing:-.3px;color:#0f172a}
+.m-brand-sub{margin:6px 0 26px;font-size:13px;color:#64748b;font-weight:600;letter-spacing:.2px}
+.m-login-card{width:100%;max-width:392px;background:rgba(255,255,255,.92);backdrop-filter:saturate(180%) blur(24px);-webkit-backdrop-filter:saturate(180%) blur(24px);border:1px solid rgba(255,255,255,.95);border-radius:30px;padding:28px 22px 24px;box-shadow:0 24px 60px -12px rgba(15,23,42,.12),0 2px 8px rgba(15,23,42,.04)}
 .m-field{margin-bottom:14px}
-.m-field label{display:block;font-size:12.5px;font-weight:800;color:#334155;margin-bottom:6px}
-.m-field input{width:100%;height:48px;border:1.5px solid #e2e8f0;border-radius:14px;padding:0 14px;font-size:15px;background:#f8fafc;color:#0f172a;outline:none;transition:border-color .15s,background .15s}
+.m-field label{display:block;font-size:12px;font-weight:800;color:#475569;margin-bottom:6px;letter-spacing:.2px}
+.m-inp-wrap{position:relative;display:flex;align-items:center}
+.m-inp-ico{position:absolute;left:14px;width:18px;height:18px;color:#94a3b8;pointer-events:none}
+.m-field input{width:100%;height:48px;border:1.5px solid #e6ebf4;border-radius:15px;padding:0 14px 0 42px;font-size:15px;font-weight:600;background:#f8fafd;color:#0f172a;outline:none;transition:all .18s ease}
 .m-field input:focus{border-color:#4f46e5;background:#fff;box-shadow:0 0 0 4px rgba(79,70,229,.12)}
-.m-agree{display:flex;align-items:flex-start;gap:8px;font-size:12px;color:#64748b;line-height:1.55;margin:10px 0 18px}
-.m-agree input{margin-top:3px;width:16px;height:16px;accent-color:#4f46e5;flex-shrink:0}
-.m-btn-primary{width:100%;height:50px;border:0;border-radius:999px;background:linear-gradient(135deg,#4f46e5,#6366f1,#06b6d4);color:#fff;font-size:16px;font-weight:900;letter-spacing:.5px;cursor:pointer;box-shadow:0 12px 26px rgba(79,70,229,.28);transition:transform .12s}
-.m-btn-primary:active{transform:scale(.97)}
+.m-agree{display:flex;align-items:flex-start;gap:8px;font-size:12px;color:#64748b;line-height:1.55;margin:10px 0 20px}
+.m-agree input{margin-top:2px;width:16px;height:16px;accent-color:#4f46e5;flex-shrink:0}
+.m-btn-primary{width:100%;height:48px;border:0;border-radius:16px;background:linear-gradient(135deg,#4f46e5 0%,#3b82f6 58%,#0ea5e9 100%);color:#fff;font-size:15px;font-weight:800;letter-spacing:.3px;cursor:pointer;box-shadow:0 10px 24px -4px rgba(79,70,229,.35);transition:transform .14s ease,box-shadow .14s ease;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.m-btn-primary:active{transform:scale(.97);box-shadow:0 4px 12px rgba(79,70,229,.25)}
 .m-btn-primary:disabled{opacity:.55;box-shadow:none}
-.m-err{display:none;margin-bottom:12px;padding:9px 12px;border-radius:12px;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;font-size:13px;font-weight:700}
-.m-login-foot{margin-top:18px;font-size:11.5px;color:#94a3b8;text-align:center}
+.m-err{display:none;margin-bottom:12px;padding:10px 12px;border-radius:13px;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;font-size:13px;font-weight:700}
+.m-login-foot{margin-top:20px;font-size:11.5px;color:#94a3b8;text-align:center;font-weight:600}
 
-/* ── 原生 App 主壳（顶部安全区 + 主内容/内嵌帧 + 底部 5-Tab） ── */
-.m-app{position:fixed;inset:0;width:100%;height:100dvh;display:flex;flex-direction:column;background:#f4f7fc}
-.m-topbar{flex-shrink:0;height:calc(52px + env(safe-area-inset-top,0px));padding:env(safe-area-inset-top,0px) 14px 0;background:rgba(255,255,255,.94);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid rgba(148,163,184,.16);display:flex;align-items:center;justify-content:space-between;z-index:30}
-.m-top-left,.m-top-right{display:flex;align-items:center;gap:8px;min-width:74px}
+/* ── 旗舰原生 App 主壳（iOS 18 毛玻璃顶栏 + 流畅内容区 + 悬浮感 5-Tab） ── */
+.m-app{position:fixed;inset:0;width:100%;height:100dvh;display:flex;flex-direction:column;background:radial-gradient(100% 32% at 50% 0%,rgba(99,102,241,.07) 0%,rgba(99,102,241,0) 100%),var(--bg)}
+.m-topbar{flex-shrink:0;height:calc(54px + env(safe-area-inset-top,0px));padding:env(safe-area-inset-top,0px) 16px 0;background:rgba(255,255,255,.86);backdrop-filter:saturate(180%) blur(24px);-webkit-backdrop-filter:saturate(180%) blur(24px);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;z-index:30}
+.m-top-left,.m-top-right{display:flex;align-items:center;gap:8px;min-width:86px}
 .m-top-right{justify-content:flex-end}
-.m-top-title{flex:1;text-align:center;font-size:16px;font-weight:900;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.m-top-brand{display:inline-flex;align-items:center;gap:7px;font-size:15.5px;font-weight:900;color:#0f172a}
-.m-top-brand img{width:28px;height:28px;border-radius:8px}
-.m-edu-tag{font-size:10.5px;font-weight:800;padding:2px 7px;border-radius:999px;background:#eff6ff;color:#2563eb;border:1px solid #dbeafe}
-.m-ico-btn{width:34px;height:34px;border-radius:11px;border:1px solid rgba(148,163,184,.2);background:#f8fafc;color:#1e293b;display:inline-flex;align-items:center;justify-content:center;font-size:16px;font-weight:800;cursor:pointer;padding:0}
-.m-ico-btn:active{transform:scale(.92);background:#e2e8f0}
+.m-top-title{flex:1;text-align:center;font-size:16px;font-weight:800;letter-spacing:-.2px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m-top-brand{display:inline-flex;align-items:center;gap:8px;font-size:16px;font-weight:900;letter-spacing:-.3px;color:var(--ink)}
+.m-top-brand img{width:28px;height:28px;border-radius:9px;box-shadow:0 3px 10px rgba(79,70,229,.22)}
+.m-edu-tag{font-size:10px;font-weight:800;padding:2px 7px;border-radius:999px;background:rgba(79,70,229,.09);color:#4f46e5;letter-spacing:.2px}
+.m-ico-btn{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:rgba(248,250,252,.9);color:#334155;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;transition:transform .14s ease,background .14s ease}
+.m-ico-btn svg{width:18px;height:18px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.m-ico-btn:active{transform:scale(.9);background:#e2e8f0}
 
-/* 全面自适应不同尺寸手机与横竖屏（320px小屏 / 375-430px主流手机 / 折叠屏与平板 / 横屏） */
+/* 全尺寸自适应 */
 .m-body{flex:1;position:relative;overflow:hidden}
-.m-scroll{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:clamp(10px,2.8vw,16px) clamp(10px,3.4vw,18px) calc(24px + env(safe-area-inset-bottom,0px))}
-.m-hero-h{font-size:clamp(16px,4.5vw,20px);font-weight:900}
-.m-sec-title{font-size:clamp(14px,3.8vw,16px)}
+.m-scroll{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px clamp(12px,3.6vw,18px) calc(26px + env(safe-area-inset-bottom,0px))}
+.m-scroll::-webkit-scrollbar{display:none}
 @media(max-width:375px){
-  .m-grid-8{gap:6px!important;padding:12px 6px!important}
-  .m-app-ico{width:44px!important;height:44px!important;font-size:21px!important;border-radius:14px!important}
+  .m-grid-8{gap:8px 4px!important;padding:14px 8px!important}
+  .m-app-ico{width:46px!important;height:46px!important;border-radius:15px!important}
   .m-app-btn{font-size:10.5px!important}
-  .m-ctrl-btn{padding:11px 6px!important;font-size:12.5px!important}
-  .m-topbar{height:calc(48px + env(safe-area-inset-top,0px))!important}
+  .m-topbar{height:calc(50px + env(safe-area-inset-top,0px))!important}
 }
 @media(max-height:500px) and (orientation:landscape){
-  .m-topbar{height:calc(42px + env(safe-area-inset-top,0px))!important}
-  .m-tabbar{height:calc(48px + env(safe-area-inset-bottom,0px))!important}
+  .m-topbar{height:calc(44px + env(safe-area-inset-top,0px))!important}
+  .m-tabbar{height:calc(50px + env(safe-area-inset-bottom,0px))!important}
   .m-grid-8{grid-template-columns:repeat(4,1fr)!important;gap:8px!important;padding:10px!important}
 }
 @media(min-width:680px){
@@ -68,90 +82,141 @@ input,textarea{user-select:text;-webkit-user-select:text;-webkit-touch-callout:d
   .m-grid-8{gap:14px;padding:20px 16px}
   .m-ctrl-grid{grid-template-columns:repeat(4,1fr)}
 }
-html[data-m-theme="eye"] body,html[data-m-theme="eye"] .m-app{background:#eef5ec!important}
-html[data-m-theme="dark"] body,html[data-m-theme="dark"] .m-app{background:#0f172a!important;color:#f1f5f9!important}
-html[data-m-theme="dark"] .m-topbar,html[data-m-theme="dark"] .m-tabbar{background:rgba(15,23,42,.95)!important;border-color:rgba(148,163,184,.18)!important}
-html[data-m-theme="dark"] .m-top-brand,html[data-m-theme="dark"] .m-top-title,html[data-m-theme="dark"] .m-sec-title,html[data-m-theme="dark"] .m-q-card strong,html[data-m-theme="dark"] .m-switch-row,html[data-m-theme="dark"] .m-me-row{color:#f1f5f9!important}
-html[data-m-theme="dark"] .m-grid-8,html[data-m-theme="dark"] .m-card,html[data-m-theme="dark"] .m-q-card,html[data-m-theme="dark"] .m-me-row{background:#1e293b!important;border-color:rgba(148,163,184,.2)!important}
-html[data-m-theme="dark"] .m-app-btn{color:#e2e8f0!important}
-html[data-m-theme="dark"] .m-ico-btn{background:#1e293b!important;color:#e2e8f0!important;border-color:rgba(148,163,184,.24)!important}
-html[data-m-theme="dark"] input,html[data-m-theme="dark"] select,html[data-m-theme="dark"] textarea{background:#0f172a!important;color:#f1f5f9!important;border-color:#334155!important}
 
-/* 首页卡片 */
-.m-hero-card{border-radius:24px;padding:18px;color:#fff;background:linear-gradient(135deg,#4f46e5 0%,#3b82f6 55%,#06b6d4 100%);box-shadow:0 14px 32px rgba(79,70,229,.24);margin-bottom:16px}
-.m-hero-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
-.m-hero-h{font-size:18px;font-weight:900}
-.m-hero-sub{font-size:12px;opacity:.88;margin-top:2px}
-.m-pill-light{padding:5px 11px;border-radius:999px;background:rgba(255,255,255,.22);font-size:12px;font-weight:800;white-space:nowrap}
-.m-kid-row{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
-.m-kid-chip{flex-shrink:0;display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.18);font-size:12.5px;font-weight:800}
+/* 主题适配（经典蓝 / 护眼 / 深色 OLED） */
+html[data-m-theme="eye"]{--bg:#eef4ec;--surface:#fafdf9;--surface-soft:#eff6ed}
+html[data-m-theme="dark"]{--bg:#0b1120;--surface:#151f32;--surface-soft:#0f172a;--ink:#f8fafc;--ink-2:#94a3b8;--ink-3:#64748b;--line:rgba(148,163,184,.14);--shadow-card:0 6px 24px rgba(0,0,0,.35)}
+html[data-m-theme="dark"] .m-topbar,html[data-m-theme="dark"] .m-tabbar{background:rgba(15,23,42,.9)!important;border-color:rgba(148,163,184,.14)!important}
+html[data-m-theme="dark"] .m-ico-btn{background:rgba(30,41,59,.9)!important;color:#e2e8f0!important}
+html[data-m-theme="dark"] .m-app-btn,html[data-m-theme="dark"] .m-q-card strong,html[data-m-theme="dark"] .m-switch-row,html[data-m-theme="dark"] .m-me-row,html[data-m-theme="dark"] .m-ctrl-tile strong{color:#f1f5f9!important}
+html[data-m-theme="dark"] input,html[data-m-theme="dark"] select,html[data-m-theme="dark"] textarea{background:#0f172a!important;color:#f1f5f9!important;border-color:#263449!important}
+html[data-m-theme="dark"] .m-ctrl-tile{background:#182338!important;border-color:rgba(148,163,184,.16)!important}
+html[data-m-theme="dark"] .m-seg-btn{color:#94a3b8!important}
+html[data-m-theme="dark"] .m-seg-btn.active{background:#334155!important;color:#fff!important}
 
-.m-sec-title{display:flex;align-items:center;justify-content:space-between;font-size:15px;font-weight:900;color:#0f172a;margin:14px 2px 10px}
-.m-sec-sub{font-size:11.5px;font-weight:700;color:#64748b}
+/* ── 首页：分层流光 Hero 卡片 ── */
+.m-hero-card{position:relative;overflow:hidden;border-radius:26px;padding:20px 18px 16px;color:#fff;background:linear-gradient(135deg,#3730a3 0%,#4f46e5 44%,#0284c7 100%);box-shadow:var(--shadow-lg);margin-bottom:16px}
+.m-hero-card::before{content:"";position:absolute;top:-45px;right:-35px;width:160px;height:160px;border-radius:50%;background:radial-gradient(circle,rgba(56,189,248,.48) 0%,rgba(56,189,248,0) 72%);pointer-events:none}
+.m-hero-card::after{content:"";position:absolute;bottom:-55px;left:-30px;width:150px;height:150px;border-radius:50%;background:radial-gradient(circle,rgba(167,139,250,.38) 0%,rgba(167,139,250,0) 70%);pointer-events:none}
+.m-hero-top{position:relative;z-index:1;display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:14px}
+.m-hero-h{font-size:clamp(18px,5vw,21px);font-weight:900;letter-spacing:-.3px;line-height:1.25}
+.m-hero-sub{font-size:12px;opacity:.82;margin-top:4px;font-weight:600}
+.m-pill-light{padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.18);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.22);font-size:11px;font-weight:800;white-space:nowrap;letter-spacing:.3px}
+.m-kid-row{position:relative;z-index:1;display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
+.m-kid-row::-webkit-scrollbar{display:none}
+.m-kid-chip{flex-shrink:0;display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.16);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.2);font-size:12px;font-weight:800}
+.m-vibe-bar{position:relative;z-index:1;margin-top:12px;padding:8px 10px 8px 12px;border-radius:15px;background:rgba(15,23,42,.2);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.14);font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.m-vibe-cta{border:0;border-radius:999px;padding:5px 12px;background:#fff;color:#4338ca;font-size:11.5px;font-weight:900;white-space:nowrap;cursor:pointer;box-shadow:0 4px 12px rgba(15,23,42,.18);transition:transform .14s}
+.m-vibe-cta:active{transform:scale(.94)}
 
-/* 8 大应用原生图标网格（果冻微动效 + 热度小徽章，大厂级生动质感） */
-.m-grid-8{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;background:#fff;border-radius:24px;padding:16px 10px;border:1px solid rgba(148,163,184,.16);box-shadow:0 8px 24px rgba(15,23,42,.05)}
-.m-app-btn{position:relative;border:0;background:transparent;display:flex;flex-direction:column;align-items:center;gap:6px;padding:4px 2px;cursor:pointer;color:#1e293b;font-size:11.5px;font-weight:800;transition:transform .18s cubic-bezier(.34,1.56,.64,1)}
+/* 分组标题 */
+.m-sec-title{display:flex;align-items:center;justify-content:space-between;font-size:15px;font-weight:900;letter-spacing:-.2px;color:var(--ink);margin:16px 4px 10px}
+.m-sec-sub{font-size:11.5px;font-weight:700;color:var(--ink-3)}
+
+/* 通用卡片 */
+.m-card{background:var(--surface);border-radius:22px;padding:15px;border:1px solid var(--line);box-shadow:var(--shadow-card);margin-bottom:12px}
+
+/* 今日学习战报（柔和马卡龙数据格 + 双主操作胶囊） */
+.m-stat-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.m-stat-item{background:var(--surface-soft);border-radius:16px;padding:11px 6px;border:1px solid var(--line)}
+.m-stat-item strong{display:block;font-size:19px;font-weight:900;letter-spacing:-.4px;font-variant-numeric:tabular-nums}
+.m-stat-item span{display:block;font-size:11px;color:var(--ink-2);font-weight:700;margin-top:2px}
+.m-stat-1{background:linear-gradient(180deg,rgba(16,185,129,.10),rgba(16,185,129,.04))}.m-stat-1 strong{color:#059669}
+.m-stat-2{background:linear-gradient(180deg,rgba(79,70,229,.10),rgba(79,70,229,.04))}.m-stat-2 strong{color:#4f46e5}
+.m-stat-3{background:linear-gradient(180deg,rgba(245,158,11,.12),rgba(245,158,11,.04))}.m-stat-3 strong{color:#d97706}
+.m-action-pair{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:11px}
+.m-act-pill{border:0;border-radius:15px;padding:10px 10px;font-size:12.5px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:transform .14s}
+.m-act-pill svg{width:16px;height:16px;stroke:currentColor;stroke-width:2.2;fill:none;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.m-act-pill:active{transform:scale(.96)}
+.m-act-indigo{background:linear-gradient(135deg,#eef2ff,#e0f2fe);color:#3730a3;border:1px solid rgba(79,70,229,.14)}
+.m-act-amber{background:linear-gradient(135deg,#fff7ed,#fef3c7);color:#b45309;border:1px solid rgba(245,158,11,.2)}
+
+/* 8 大王牌应用：Apple Squircle 质感图标网格 */
+.m-grid-8{display:grid;grid-template-columns:repeat(4,1fr);gap:12px 8px;background:var(--surface);border-radius:24px;padding:16px 10px 14px;border:1px solid var(--line);box-shadow:var(--shadow-card)}
+.m-app-btn{position:relative;border:0;background:transparent;display:flex;flex-direction:column;align-items:center;gap:7px;padding:2px;cursor:pointer;color:var(--ink);font-size:11.5px;font-weight:700;transition:transform .18s cubic-bezier(.34,1.56,.64,1)}
 .m-app-btn:active{transform:scale(.88)}
-.m-app-ico{position:relative;width:52px;height:52px;border-radius:17px;display:flex;align-items:center;justify-content:center;font-size:25px;color:#fff;box-shadow:0 8px 18px rgba(15,23,42,.15),inset 0 2px 3px rgba(255,255,255,.35)}
-.m-app-tag{position:absolute;top:-5px;right:-6px;font-size:9px;font-weight:900;padding:1px 5px;border-radius:999px;background:linear-gradient(135deg,#f43f5e,#f97316);color:#fff;box-shadow:0 2px 6px rgba(244,63,94,.35);line-height:1.35}
-.m-vibe-bar{margin-top:10px;padding:7px 11px;border-radius:13px;background:rgba(255,255,255,.18);font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.m-app-ico{position:relative;width:52px;height:52px;border-radius:17px;display:flex;align-items:center;justify-content:center;font-size:24px;color:#fff;box-shadow:0 8px 18px -4px rgba(15,23,42,.22),inset 0 1.5px 2px rgba(255,255,255,.45)}
+.m-app-ico svg{width:27px;height:27px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.m-app-tag{position:absolute;top:-5px;right:-6px;font-size:9px;font-weight:900;padding:1.5px 5.5px;border-radius:999px;background:linear-gradient(135deg,#f43f5e,#fb7185);color:#fff;box-shadow:0 3px 8px rgba(244,63,94,.38);line-height:1.3;border:1.5px solid #fff}
 
-/* 电脑管控与快捷卡片 */
-.m-card{background:#fff;border-radius:22px;padding:15px;border:1px solid rgba(148,163,184,.16);box-shadow:0 6px 20px rgba(15,23,42,.04);margin-bottom:12px}
-.m-dev-row{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid #f1f5f9}
-.m-dev-row:last-child{border-bottom:0;padding-bottom:0}
-.m-dev-badge{font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px}
-.m-dev-on{background:#dcfce7;color:#166534}
-.m-dev-off{background:#f1f5f9;color:#64748b}
-.m-ctrl-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
-.m-ctrl-btn{border:0;border-radius:18px;padding:14px 10px;font-size:13.5px;font-weight:900;color:#fff;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;box-shadow:0 8px 18px rgba(15,23,42,.12);transition:transform .12s}
-.m-ctrl-btn:active{transform:scale(.95)}
-.m-ctrl-btn span.sub{font-size:11px;font-weight:600;opacity:.9}
-.m-switch-row{display:flex;align-items:center;justify-content:space-between;padding:11px 2px;border-bottom:1px solid #f1f5f9;font-size:13.5px;font-weight:800;color:#1e293b}
-.m-switch-row:last-child{border-bottom:0}
-.m-switch{position:relative;display:inline-block;width:46px;height:26px;flex-shrink:0}
-.m-switch input{opacity:0;width:0;height:0}
-.m-slider{position:absolute;cursor:pointer;inset:0;background:#cbd5e1;border-radius:999px;transition:.2s}
-.m-slider:before{position:absolute;content:"";height:20px;width:20px;left:3px;bottom:3px;background:#fff;border-radius:50%;box-shadow:0 2px 6px rgba(0,0,0,.2);transition:.2s}
-.m-switch input:checked+.m-slider{background:linear-gradient(135deg,#4f46e5,#06b6d4)}
-.m-switch input:checked+.m-slider:before{transform:translateX(20px)}
-.m-task-ta{width:100%;border:1.5px solid #e2e8f0;border-radius:14px;padding:10px 12px;font-size:14px;background:#f8fafc;color:#0f172a;resize:none;outline:none;font-family:inherit}
-.m-task-ta:focus{border-color:#4f46e5;background:#fff}
+/* 全部网页端应用：Bento 双列精致卡片 */
 .m-quick-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.m-q-card{border:1px solid rgba(148,163,184,.18);border-radius:20px;background:#fff;padding:14px;text-align:left;cursor:pointer;box-shadow:0 4px 14px rgba(15,23,42,.04)}
-.m-q-card:active{transform:scale(.97)}
-.m-q-card strong{display:block;font-size:14px;color:#0f172a;margin-top:6px}
-.m-q-card span{display:block;font-size:11.5px;color:#64748b;margin-top:2px}
+.m-q-card{border:1px solid var(--line);border-radius:20px;background:var(--surface);padding:13px 13px 12px;text-align:left;cursor:pointer;box-shadow:var(--shadow-card);display:flex;flex-direction:column;gap:8px;transition:transform .14s ease}
+.m-q-card:active{transform:scale(.96)}
+.m-q-head{display:flex;align-items:center;justify-content:space-between}
+.m-q-ico{width:38px;height:38px;border-radius:13px;display:inline-flex;align-items:center;justify-content:center}
+.m-q-ico svg{width:20px;height:20px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.m-q-chev{color:var(--ink-3);font-size:16px;font-weight:700}
+.m-q-card strong{display:block;font-size:13.5px;font-weight:800;color:var(--ink);line-height:1.25}
+.m-q-card span{display:block;font-size:11px;color:var(--ink-2);line-height:1.35;margin-top:2px}
 
-/* 无缝内嵌工作区（URL 始终留在 /mobile-app，iOS 永不弹出网址栏/刷新/转发栏） */
-.m-frame-wrap{position:absolute;inset:0;background:#f8fafc;display:none;z-index:15}
+/* ── 电脑管控台（华为智慧生活 / Apple 屏幕使用时间质感） ── */
+.m-dev-row{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line)}
+.m-dev-row:last-child{border-bottom:0;padding-bottom:0}
+.m-dev-badge{font-size:11px;font-weight:800;padding:4px 10px;border-radius:999px;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.m-dev-on{background:rgba(16,185,129,.12);color:#047857}
+.m-dev-off{background:rgba(148,163,184,.14);color:#64748b}
+.m-dev-hero{background:linear-gradient(135deg,#1e293b 0%,#0f172a 100%);color:#fff;border-radius:24px;padding:16px;margin-bottom:14px;box-shadow:0 14px 32px -8px rgba(15,23,42,.35)}
+.m-dev-sel{flex:1;height:40px;border:1px solid rgba(255,255,255,.16);border-radius:13px;padding:0 12px;font-size:14px;font-weight:800;background:rgba(255,255,255,.1);color:#fff;outline:none}
+.m-dev-sel option{color:#0f172a;background:#fff}
+.m-dev-ref{width:38px;height:38px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.1);color:#fff;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0}
+.m-dev-ref:active{transform:scale(.92)}
+.m-ctrl-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.m-ctrl-tile{border:1px solid var(--line);border-radius:20px;background:var(--surface);padding:14px 13px;cursor:pointer;display:flex;align-items:center;gap:11px;text-align:left;box-shadow:var(--shadow-card);transition:transform .14s ease}
+.m-ctrl-tile:active{transform:scale(.96)}
+.m-ctrl-ic{width:42px;height:42px;border-radius:14px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+.m-ctrl-ic svg{width:21px;height:21px;stroke:currentColor;stroke-width:2.1;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.m-ctrl-tile strong{display:block;font-size:13.5px;font-weight:800;color:var(--ink)}
+.m-ctrl-tile span{display:block;font-size:11px;color:var(--ink-2);margin-top:2px;font-weight:600}
+
+/* Apple iOS 风格分组开关 */
+.m-grp-label{font-size:11.5px;font-weight:800;color:var(--ink-3);padding:10px 4px 6px;letter-spacing:.3px;text-transform:uppercase}
+.m-switch-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 2px;border-bottom:1px solid var(--line);font-size:13.5px;font-weight:700;color:var(--ink)}
+.m-switch-row:last-child{border-bottom:0}
+.m-switch{position:relative;display:inline-block;width:48px;height:28px;flex-shrink:0}
+.m-switch input{opacity:0;width:0;height:0}
+.m-slider{position:absolute;cursor:pointer;inset:0;background:#d1d5db;border-radius:999px;transition:.22s cubic-bezier(.4,0,.2,1)}
+.m-slider:before{position:absolute;content:"";height:24px;width:24px;left:2px;bottom:2px;background:#fff;border-radius:50%;box-shadow:0 2px 6px rgba(0,0,0,.22);transition:.22s cubic-bezier(.4,0,.2,1)}
+.m-switch input:checked+.m-slider{background:#22c55e}
+.m-switch input:checked+.m-slider:before{transform:translateX(20px)}
+.m-task-ta{width:100%;border:1.5px solid var(--line);border-radius:15px;padding:11px 13px;font-size:13.5px;background:var(--surface-soft);color:var(--ink);resize:none;outline:none;transition:border-color .16s}
+.m-task-ta:focus{border-color:#4f46e5;background:var(--surface)}
+
+/* 内嵌子模块视图与骨架屏 */
+.m-frame-wrap{position:absolute;inset:0;background:var(--bg);display:none;z-index:15}
 .m-frame-wrap.open{display:block}
 .m-frame{width:100%;height:100%;border:0;display:block;background:#fff}
-.m-skeleton{position:absolute;inset:0;z-index:5;background:#f8fafc;padding:18px 16px;display:flex;flex-direction:column;gap:14px}
-.m-skel-box{border-radius:18px;background:linear-gradient(90deg,#e2e8f0 25%,#f1f5f9 50%,#e2e8f0 75%);background-size:200% 100%;animation:mSkel 1.2s ease-in-out infinite}
+.m-skeleton{position:absolute;inset:0;z-index:5;background:var(--bg);padding:18px 16px;display:flex;flex-direction:column;gap:14px}
+.m-skel-box{border-radius:20px;background:linear-gradient(90deg,#e6ebf2 25%,#f3f6fa 50%,#e6ebf2 75%);background-size:200% 100%;animation:mSkel 1.2s ease-in-out infinite}
 @keyframes mSkel{0%{background-position:200% 0}100%{background-position:-200% 0}}
 .m-bell-wrap{position:relative;display:inline-flex}
-.m-bell-dot{position:absolute;top:-3px;right:-3px;min-width:16px;height:16px;border-radius:999px;background:#ef4444;color:#fff;font-size:10px;font-weight:900;display:none;align-items:center;justify-content:center;padding:0 4px;border:1.5px solid #fff}
-.m-stat-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
-.m-stat-item{background:#f8fafc;border-radius:14px;padding:10px 6px}
-.m-stat-item strong{display:block;font-size:17px;font-weight:900;color:#4f46e5}
-.m-stat-item span{font-size:11px;color:#64748b;font-weight:700}
-html[data-m-theme="dark"] .m-stat-item{background:#0f172a}
-html[data-m-theme="dark"] .m-skeleton{background:#0f172a}
+.m-bell-dot{position:absolute;top:-2px;right:-2px;min-width:16px;height:16px;border-radius:999px;background:#f43f5e;color:#fff;font-size:9.5px;font-weight:900;display:none;align-items:center;justify-content:center;padding:0 4px;border:2px solid #fff}
 
-/* 底部原生 5-Tab 导航（无刷新、无转发） */
-.m-tabbar{flex-shrink:0;height:calc(62px + env(safe-area-inset-bottom,0px));padding:4px 6px env(safe-area-inset-bottom,0px);background:rgba(255,255,255,.96);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-top:1px solid rgba(148,163,184,.18);display:grid;grid-template-columns:repeat(5,1fr);align-items:center;z-index:30}
-.m-tab{border:0;background:transparent;color:#64748b;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:10.5px;font-weight:800;padding:4px 2px;border-radius:14px;cursor:pointer}
-.m-tab .t-i{font-size:20px;line-height:1.1}
-.m-tab.active{color:#4f46e5;background:rgba(99,102,241,.10)}
+/* ── 底部原生 iOS 5-Tab 导航栏（高清矢量 SVG + 微动效） ── */
+.m-tabbar{flex-shrink:0;height:calc(62px + env(safe-area-inset-bottom,0px));padding:5px 8px env(safe-area-inset-bottom,0px);background:rgba(255,255,255,.92);backdrop-filter:saturate(180%) blur(24px);-webkit-backdrop-filter:saturate(180%) blur(24px);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);align-items:center;z-index:30}
+.m-tab{border:0;background:transparent;color:#94a3b8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:10.5px;font-weight:700;padding:4px 2px;border-radius:14px;cursor:pointer;transition:color .16s ease,transform .14s ease}
+.m-tab:active{transform:scale(.9)}
+.m-tab .t-i{width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;border-radius:10px;transition:background .16s ease}
+.m-tab .t-i svg{width:21px;height:21px;stroke:currentColor;stroke-width:1.9;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.m-tab.active{color:#4f46e5;font-weight:900}
+.m-tab.active .t-i{background:rgba(79,70,229,.1);padding:2px;width:36px;height:26px}
+.m-tab.active .t-i svg{stroke-width:2.3}
 
-/* 个人中心面板 */
-.m-me-row{display:flex;align-items:center;justify-content:space-between;padding:14px;border-radius:16px;background:#fff;border:1px solid rgba(148,163,184,.18);margin-bottom:9px;font-size:14px;font-weight:800;color:#0f172a;cursor:pointer;width:100%;text-align:left}
+/* 个人中心（Apple 设置列表质感） */
+.m-me-group{background:var(--surface);border-radius:22px;border:1px solid var(--line);box-shadow:var(--shadow-card);overflow:hidden;margin-bottom:12px}
+.m-me-row{display:flex;align-items:center;justify-content:space-between;padding:13px 15px;background:transparent;border:0;border-bottom:1px solid var(--line);font-size:14px;font-weight:700;color:var(--ink);cursor:pointer;width:100%;text-align:left;transition:background .12s}
+.m-me-row:last-child{border-bottom:0}
+.m-me-row:active{background:var(--surface-soft)}
+.m-me-l{display:inline-flex;align-items:center;gap:10px}
+.m-me-ic{width:30px;height:30px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+.m-me-ic svg{width:16px;height:16px;stroke:currentColor;stroke-width:2.1;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.m-seg{display:inline-flex;padding:3px;border-radius:11px;background:var(--surface-soft);border:1px solid var(--line);gap:2px}
+.m-seg-btn{border:0;background:transparent;border-radius:8px;padding:4px 10px;font-size:11.5px;font-weight:800;color:var(--ink-2);cursor:pointer}
+.m-seg-btn.active{background:#fff;color:#4f46e5;box-shadow:0 2px 6px rgba(15,23,42,.08)}
 
-/* 防泄密动态水印 */
+/* 防泄密动态水印与悬浮提示 */
 #zxMobileWm{position:fixed;inset:0;z-index:99990;pointer-events:none!important;background-repeat:repeat}
-#zxSyncBanner{position:fixed;top:calc(58px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:99995;background:linear-gradient(135deg,#4f46e5,#06b6d4);color:#fff;padding:8px 16px;border-radius:999px;font-size:12px;font-weight:800;box-shadow:0 10px 26px rgba(79,70,229,.32);display:none;white-space:nowrap}
+#zxSyncBanner{position:fixed;top:calc(60px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:99995;background:rgba(15,23,42,.92);backdrop-filter:blur(14px);color:#fff;padding:9px 18px;border-radius:999px;font-size:12.5px;font-weight:800;box-shadow:0 12px 30px rgba(15,23,42,.28);display:none;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
 </style>
 </head>
 <body>
@@ -159,21 +224,27 @@ html[data-m-theme="dark"] .m-skeleton{background:#0f172a}
 <div id="zxSyncBanner"></div>
 
 {% if not logged_in %}
-<!-- ═══════════════ 原生 App 登录界面（零跳转、无网页营销内容） ═══════════════ -->
+<!-- ═══════════════ 旗舰原生登录页（零跳转、无浏览器栏） ═══════════════ -->
 <div class="m-login-wrap" id="mLoginWrap">
   <img class="m-logo" src="{{ url_for('static', filename='zhixu-logo.svg') }}?v={{ version }}" alt="{{ brand }}">
   <h1 class="m-brand-t">{{ brand }}</h1>
-  <div class="m-brand-sub">智慧学习 · 创意成长 · 家校协同客户端</div>
+  <div class="m-brand-sub">智慧学习 · 创意成长 · 家长远程守护</div>
   <div class="m-login-card">
     <div class="m-err" id="mLoginErr"></div>
     <form id="mLoginForm" onsubmit="return submitNativeLogin(event)">
       <div class="m-field">
         <label for="mUser">账号 / 手机号 / 邮箱</label>
-        <input id="mUser" name="username" autocomplete="username" placeholder="请输入您的账号" required>
+        <div class="m-inp-wrap">
+          <svg class="m-inp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          <input id="mUser" name="username" autocomplete="username" placeholder="请输入您的账号" required>
+        </div>
       </div>
       <div class="m-field">
         <label for="mPwd">登录密码</label>
-        <input id="mPwd" name="password" type="password" autocomplete="current-password" placeholder="请输入登录密码" required>
+        <div class="m-inp-wrap">
+          <svg class="m-inp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <input id="mPwd" name="password" type="password" autocomplete="current-password" placeholder="请输入登录密码" required>
+        </div>
       </div>
       <label class="m-agree">
         <input type="checkbox" id="mAgree" checked required>
@@ -182,10 +253,10 @@ html[data-m-theme="dark"] .m-skeleton{background:#0f172a}
       <button type="submit" class="m-btn-primary" id="mLoginBtn">立即登录</button>
     </form>
   </div>
-  <div class="m-login-foot">V{{ version }} · 已禁用转发 · 网页端更新实时同步</div>
+  <div class="m-login-foot">V{{ version }} · 教育专用安全客户端 · 网页端更新实时同步</div>
 </div>
 {% else %}
-<!-- ═══════════════ 原生 App 主界面（无网址栏、无刷新/转发栏） ═══════════════ -->
+<!-- ═══════════════ 旗舰原生 App 主界面 ═══════════════ -->
 <div class="m-app" id="mAppRoot">
   <header class="m-topbar">
     <div class="m-top-left" id="mTopLeft">
@@ -193,13 +264,18 @@ html[data-m-theme="dark"] .m-skeleton{background:#0f172a}
     </div>
     <div class="m-top-title" id="mTopTitle"></div>
     <div class="m-top-right">
-      <button type="button" class="m-ico-btn" onclick="refreshMobileActiveView()" title="刷新当前数据">🔄</button>
-      <button type="button" class="m-ico-btn" onclick="openMobileQrScanner()" title="扫一扫授权孩子电脑">📷</button>
+      <button type="button" class="m-ico-btn" onclick="refreshMobileActiveView()" title="刷新当前数据" aria-label="刷新">
+        <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+      </button>
+      <button type="button" class="m-ico-btn" onclick="openMobileQrScanner()" title="扫一扫授权孩子电脑" aria-label="扫一扫">
+        <svg viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/></svg>
+      </button>
       <span class="m-bell-wrap">
-        <button type="button" class="m-ico-btn" onclick="openModule('通知提醒','/notices?embed=1','home')" title="消息提醒">🔔</button>
+        <button type="button" class="m-ico-btn" onclick="openModule('通知提醒','/notices?embed=1','home')" title="消息提醒" aria-label="通知">
+          <svg viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        </button>
         <span class="m-bell-dot" id="mBellDot">0</span>
       </span>
-      <button type="button" class="m-ico-btn" onclick="switchTab('me')" title="设置与我的">⚙️</button>
     </div>
   </header>
 
@@ -210,143 +286,155 @@ html[data-m-theme="dark"] .m-skeleton{background:#0f172a}
         <div class="m-hero-top">
           <div>
             <div class="m-hero-h">你好，{{ user_label }}</div>
-            <div class="m-hero-sub">{{ '管理员工作台' if is_admin else '家长与孩子成长空间' }} · 实时同步</div>
+            <div class="m-hero-sub">{{ '管理员工作台' if is_admin else '家长与孩子成长空间' }} · 三端实时同步</div>
           </div>
           <span class="m-pill-light">V{{ version }}</span>
         </div>
         {% if kids %}
         <div class="m-kid-row">
           {% for k in kids %}
-          <span class="m-kid-chip">👧 {{ k.name }}{% if k.grade %}·{{ k.grade }}{% endif %} · 🪙 {{ k.points }}分</span>
+          <span class="m-kid-chip">{{ k.name }}{% if k.grade %} · {{ k.grade }}{% endif %} · {{ k.points }}分</span>
           {% endfor %}
         </div>
         {% else %}
-        <div class="m-kid-row"><span class="m-kid-chip">✨ 点击下方「智学中心」管理孩子学习计划</span></div>
+        <div class="m-kid-row"><span class="m-kid-chip">点击下方「智学中心」管理孩子学习计划</span></div>
         {% endif %}
         <div class="m-vibe-bar">
-          <span id="mDailyVibe">🔥 每天坚持打卡，悄悄惊艳所有人！</span>
-          <button type="button" onclick="openModule('知序多邻国','/zhixu/duolingo?embed=1','creative')" style="border:0;border-radius:999px;padding:4px 10px;background:#fff;color:#4f46e5;font-size:11px;font-weight:900;white-space:nowrap;cursor:pointer">🎁 去开宝箱</button>
+          <span id="mDailyVibe">每天坚持打卡，悄悄惊艳所有人</span>
+          <button type="button" class="m-vibe-cta" onclick="openModule('知序多邻国','/zhixu/duolingo?embed=1','creative')">去开宝箱 ›</button>
         </div>
-      </div>
-
-      <div class="m-sec-title"><span>📊 今日学习战报 &amp; 提醒</span><span class="m-sec-sub" id="mReportDate">实时汇总</span></div>
-      <div class="m-card" id="mStudyReportCard">
-        <div class="m-stat-row">
-          <div class="m-stat-item"><strong id="mRepEarned">+0</strong><span>今日赚取积分</span></div>
-          <div class="m-stat-item"><strong id="mRepRecords">0</strong><span>今日打卡动态</span></div>
-          <div class="m-stat-item"><strong id="mRepTotal">0</strong><span>孩子总积分</span></div>
-        </div>
-        <div id="mRepAlerts" style="margin-top:10px;font-size:12px;color:#475569;line-height:1.65"></div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">
-          <button type="button" onclick="openWeeklyReportModal()" style="border:0;border-radius:14px;padding:10px 8px;background:linear-gradient(135deg,#4f46e5,#0ea5e9);color:#fff;font-size:12.5px;font-weight:900;cursor:pointer;box-shadow:0 6px 14px rgba(79,70,229,.22)">📊 本周全景周报</button>
-          <button type="button" onclick="openPhotoMistakeModal()" style="border:0;border-radius:14px;padding:10px 8px;background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;font-size:12.5px;font-weight:900;cursor:pointer;box-shadow:0 6px 14px rgba(245,158,11,.22)">📸 拍错题举一反三</button>
-        </div>
-      </div>
-
-      <div class="m-sec-title"><span>王牌学习与创意馆</span><span class="m-sec-sub">8 大交互应用</span></div>
-      <div class="m-grid-8">
-        <button type="button" class="m-app-btn" onclick="openModule('知序多邻国','/zhixu/duolingo?embed=1','duolingo')"><span class="m-app-ico" style="background:linear-gradient(135deg,#0ea5e9,#2563eb)"><svg viewBox="0 0 120 120" width="40" height="40"><path d="M29 63 C16 66 11 78 17 85 C23 90 33 84 36 74 Z" fill="#46a302"/><path d="M91 63 C104 66 109 78 103 85 C97 90 87 84 84 74 Z" fill="#46a302"/><path d="M28 52 C27 32 33 17 44 21 C49 23 54 27 60 27 C66 27 71 23 76 21 C87 17 93 32 92 52 C94 82 81 98 60 98 C39 98 26 82 28 52 Z" fill="#58cc02"/><circle cx="44" cy="51" r="19" fill="#89e219"/><circle cx="76" cy="51" r="19" fill="#89e219"/><rect x="44" y="38" width="32" height="24" fill="#89e219"/><ellipse cx="44" cy="51" rx="13" ry="14.5" fill="#fff"/><ellipse cx="76" cy="51" rx="13" ry="14.5" fill="#fff"/><ellipse cx="46" cy="51" rx="7.6" ry="9" fill="#1e293b"/><ellipse cx="74" cy="51" rx="7.6" ry="9" fill="#1e293b"/><circle cx="43.5" cy="47" r="3" fill="#fff"/><circle cx="71.5" cy="47" r="3" fill="#fff"/><path d="M44 77 Q49 82 54 77 M66 77 Q71 82 76 77 M54 84 Q60 90 66 84" fill="none" stroke="#89e219" stroke-width="3.6" stroke-linecap="round"/><path d="M53 59 Q60 53 67 59 Q64 69 60 70 Q56 69 53 59 Z" fill="#ffb020"/><ellipse cx="46" cy="99" rx="8.5" ry="5.2" fill="#f59e0b"/><ellipse cx="74" cy="99" rx="8.5" ry="5.2" fill="#f59e0b"/></svg><span class="m-app-tag">🔥热</span></span><span>多邻国</span></button>
-        <button type="button" class="m-app-btn" onclick="openModule('3D 立体安静书','/zhixu/quiet-book?embed=1','creative')"><span class="m-app-ico" style="background:linear-gradient(135deg,#ec4899,#a855f7)">📖<span class="m-app-tag" style="background:#8b5cf6">24套</span></span><span>安静书</span></button>
-        <button type="button" class="m-app-btn" onclick="openModule('萌宠节奏盒子','/zhixu/beatbox?embed=1','creative')"><span class="m-app-ico" style="background:linear-gradient(135deg,#6366f1,#8b5cf6)">🎵</span><span>节奏盒子</span></button>
-        <button type="button" class="m-app-btn" onclick="openModule('3D 立体拼豆','/zhixu/perler-beads?embed=1','creative')"><span class="m-app-ico" style="background:linear-gradient(135deg,#f97316,#f59e0b)">🧩<span class="m-app-tag" style="background:#f59e0b">420色</span></span><span>3D拼豆</span></button>
-        <button type="button" class="m-app-btn" onclick="openModule('咕卡与捏捏乐','/zhixu/guka-squishy?embed=1','creative')"><span class="m-app-ico" style="background:linear-gradient(135deg,#f472b6,#fb7185)">🎀</span><span>咕卡捏捏</span></button>
-        <button type="button" class="m-app-btn" onclick="openModule('3D 科学实验','/zhixu/science-lab?embed=1','creative')"><span class="m-app-ico" style="background:linear-gradient(135deg,#0ea5e9,#2563eb)">🔬<span class="m-app-tag" style="background:#0284c7">150件</span></span><span>科学实验</span></button>
-        <button type="button" class="m-app-btn" onclick="openModule('AI 魔法绘本','/zhixu/story-book?embed=1','creative')"><span class="m-app-ico" style="background:linear-gradient(135deg,#8b5cf6,#ec4899)">✨</span><span>魔法绘本</span></button>
-        <button type="button" class="m-app-btn" onclick="openModule('梦想小镇财商','/zhixu/dream-town?embed=1','creative')"><span class="m-app-ico" style="background:linear-gradient(135deg,#10b981,#06b6d4)">🏙️</span><span>梦想小镇</span></button>
-      </div>
-
-      <div class="m-sec-title"><span>全部网页端应用直达</span><span class="m-sec-sub">与网页版 100% 同步</span></div>
-      <div class="m-quick-2">
-        <button type="button" class="m-q-card" onclick="openModule('智能学习中心','/lockquiz?embed=1','study')">
-          <div style="font-size:24px">🎯</div>
-          <strong>智能学习中心</strong>
-          <span>打卡答题、错题本、电子书</span>
-        </button>
-        <button type="button" class="m-q-card" onclick="openModule('知序小豆 AI','/zhixu/ai-assistant?embed=1','study')">
-          <div style="font-size:24px">🎙️</div>
-          <strong>知序小豆助手</strong>
-          <span>语音作业辅导、英语口语</span>
-        </button>
-        <button type="button" class="m-q-card" onclick="openModule('AI 萌宠乐园','/zhixu/class-pets?embed=1','creative')">
-          <div style="font-size:24px">🐾</div>
-          <strong>AI 萌宠乐园</strong>
-          <span>守护宠物、积分成长档案</span>
-        </button>
-        <button type="button" class="m-q-card" onclick="openModule('AI 应用广场','/zhixu/ai-apps?embed=1','creative')">
-          <div style="font-size:24px">🚀</div>
-          <strong>AI 应用广场</strong>
-          <span>370+ 学科互动小应用</span>
-        </button>
-        <button type="button" class="m-q-card" onclick="openModule('截屏与电子书工坊','/zhixu/screen-tools?embed=1','creative')">
-          <div style="font-size:24px">📸</div>
-          <strong>截屏电子书工坊</strong>
-          <span>去重拼图、转 PDF/Word</span>
-        </button>
-        <button type="button" class="m-q-card" onclick="openModule('孩子成长档案','{{ "/parent?embed=1" if (not is_admin and current_user.role == "parent") else "/lockquiz/records?embed=1" }}','study')">
-          <div style="font-size:24px">👨‍👩‍👧</div>
-          <strong>{{ '家长成长中心' if (not is_admin and current_user.role == 'parent') else '孩子成长档案' }}</strong>
-          <span>打卡记录、成绩趋势与习惯</span>
-        </button>
-        {% if is_admin %}
-        <button type="button" class="m-q-card" onclick="openModule('系统管理中心','/admin/system-center?embed=1','me')">
-          <div style="font-size:24px">⚙️</div>
-          <strong>系统管理中心</strong>
-          <span>用户、租户与全站配置</span>
-        </button>
-        <button type="button" class="m-q-card" onclick="openModule('学校教学中心','/school?embed=1','study')">
-          <div style="font-size:24px">🏫</div>
-          <strong>学校教学中心</strong>
-          <span>班级、考试与作业管理</span>
-        </button>
-        {% endif %}
       </div>
 
       {% if devices %}
-      <div class="m-sec-title"><span>已绑定孩子电脑</span><span class="m-sec-sub">点开立即管控</span></div>
-      <div class="m-card">
+      <div class="m-sec-title"><span>孩子电脑快捷管控</span><span class="m-sec-sub">点开进入详细设置</span></div>
+      <div class="m-card" style="padding:12px 14px">
         {% for d in devices %}
         <div class="m-dev-row" onclick="switchTab('control', {{ d.id }})" style="cursor:pointer;gap:8px">
-          <div style="min-width:0;flex:1">
-            <div style="font-size:14px;font-weight:800;display:flex;align-items:center;gap:6px"><span>💻 {{ d.name }}</span><span class="m-dev-badge {{ 'm-dev-on' if d.online else 'm-dev-off' }}">{{ '● 在线' if d.online else '离线' }}</span></div>
-            <div style="font-size:11.5px;color:#64748b;margin-top:2px">点击进入详细管控 · 限时/游戏拦截/应用授权</div>
+          <div style="min-width:0;flex:1;display:flex;align-items:center;gap:10px">
+            <span style="width:36px;height:36px;border-radius:12px;background:{{ 'rgba(16,185,129,.12)' if d.online else 'rgba(148,163,184,.14)' }};color:{{ '#059669' if d.online else '#64748b' }};display:inline-flex;align-items:center;justify-content:center;flex-shrink:0">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+            </span>
+            <div style="min-width:0">
+              <div style="font-size:13.5px;font-weight:800;display:flex;align-items:center;gap:6px"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ d.name }}</span><span class="m-dev-badge {{ 'm-dev-on' if d.online else 'm-dev-off' }}">{{ '● 在线' if d.online else '离线' }}</span></div>
+              <div style="font-size:11px;color:var(--ink-2);margin-top:2px">限时守护 · 应用授权 · 一键锁机</div>
+            </div>
           </div>
           <div style="display:flex;gap:5px;flex-shrink:0" onclick="event.stopPropagation()">
-            <button type="button" onclick="quickHomePcAction({{ d.id }},'unlock_pc')" style="border:0;border-radius:999px;padding:6px 9px;background:#dcfce7;color:#15803d;font-size:11.5px;font-weight:900;cursor:pointer">🔓 开</button>
-            <button type="button" onclick="quickHomePcAction({{ d.id }},'study_lock_now')" style="border:0;border-radius:999px;padding:6px 9px;background:#fef3c7;color:#b45309;font-size:11.5px;font-weight:900;cursor:pointer">🔒 锁</button>
-            <button type="button" onclick="quickHomePcAction({{ d.id }},'lock_pc')" style="border:0;border-radius:999px;padding:6px 9px;background:#fee2e2;color:#b91c1c;font-size:11.5px;font-weight:900;cursor:pointer">⛔ 禁</button>
+            <button type="button" onclick="quickHomePcAction({{ d.id }},'unlock_pc')" style="border:0;border-radius:10px;padding:6px 9px;background:rgba(16,185,129,.12);color:#047857;font-size:11.5px;font-weight:800;cursor:pointer">解锁</button>
+            <button type="button" onclick="quickHomePcAction({{ d.id }},'study_lock_now')" style="border:0;border-radius:10px;padding:6px 9px;background:rgba(245,158,11,.14);color:#b45309;font-size:11.5px;font-weight:800;cursor:pointer">锁屏</button>
+            <button type="button" onclick="quickHomePcAction({{ d.id }},'lock_pc')" style="border:0;border-radius:10px;padding:6px 9px;background:rgba(244,63,94,.12);color:#be123c;font-size:11.5px;font-weight:800;cursor:pointer">禁机</button>
           </div>
         </div>
         {% endfor %}
       </div>
       {% endif %}
+
+      <div class="m-sec-title"><span>今日学习战报</span><span class="m-sec-sub" id="mReportDate">实时汇总</span></div>
+      <div class="m-card" id="mStudyReportCard">
+        <div class="m-stat-row">
+          <div class="m-stat-item m-stat-1"><strong id="mRepEarned">+0</strong><span>今日赚积分</span></div>
+          <div class="m-stat-item m-stat-2"><strong id="mRepRecords">0</strong><span>打卡动态</span></div>
+          <div class="m-stat-item m-stat-3"><strong id="mRepTotal">0</strong><span>累计总分</span></div>
+        </div>
+        <div id="mRepAlerts" style="margin-top:10px;font-size:12px;color:var(--ink-2);line-height:1.65"></div>
+        <div class="m-action-pair">
+          <button type="button" class="m-act-pill m-act-indigo" onclick="openWeeklyReportModal()">
+            <svg viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+            <span>本周全景周报</span>
+          </button>
+          <button type="button" class="m-act-pill m-act-amber" onclick="openPhotoMistakeModal()">
+            <svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            <span>拍错题举一反三</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="m-sec-title"><span>王牌学习与创意馆</span><span class="m-sec-sub">8 大交互应用</span></div>
+      <div class="m-grid-8">
+        <button type="button" class="m-app-btn" onclick="openModule('知序多邻国','/zhixu/duolingo?embed=1','duolingo')"><span class="m-app-ico" style="background:linear-gradient(145deg,#38bdf8,#2563eb)"><svg viewBox="0 0 120 120" style="width:40px;height:40px;stroke:none"><path d="M29 63 C16 66 11 78 17 85 C23 90 33 84 36 74 Z" fill="#46a302"/><path d="M91 63 C104 66 109 78 103 85 C97 90 87 84 84 74 Z" fill="#46a302"/><path d="M28 52 C27 32 33 17 44 21 C49 23 54 27 60 27 C66 27 71 23 76 21 C87 17 93 32 92 52 C94 82 81 98 60 98 C39 98 26 82 28 52 Z" fill="#58cc02"/><circle cx="44" cy="51" r="19" fill="#89e219"/><circle cx="76" cy="51" r="19" fill="#89e219"/><rect x="44" y="38" width="32" height="24" fill="#89e219"/><ellipse cx="44" cy="51" rx="13" ry="14.5" fill="#fff"/><ellipse cx="76" cy="51" rx="13" ry="14.5" fill="#fff"/><ellipse cx="46" cy="51" rx="7.6" ry="9" fill="#1e293b"/><ellipse cx="74" cy="51" rx="7.6" ry="9" fill="#1e293b"/><circle cx="43.5" cy="47" r="3" fill="#fff"/><circle cx="71.5" cy="47" r="3" fill="#fff"/><path d="M44 77 Q49 82 54 77 M66 77 Q71 82 76 77 M54 84 Q60 90 66 84" fill="none" stroke="#89e219" stroke-width="3.6" stroke-linecap="round"/><path d="M53 59 Q60 53 67 59 Q64 69 60 70 Q56 69 53 59 Z" fill="#ffb020"/><ellipse cx="46" cy="99" rx="8.5" ry="5.2" fill="#f59e0b"/><ellipse cx="74" cy="99" rx="8.5" ry="5.2" fill="#f59e0b"/></svg><span class="m-app-tag">热</span></span><span>多邻国</span></button>
+        <button type="button" class="m-app-btn" onclick="openModule('3D 立体安静书','/zhixu/quiet-book?embed=1','creative')"><span class="m-app-ico" style="background:linear-gradient(145deg,#f472b6,#a855f7)"><svg viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg><span class="m-app-tag" style="background:#8b5cf6">24套</span></span><span>安静书</span></button>
+        <button type="button" class="m-app-btn" onclick="openModule('萌宠节奏盒子','/zhixu/beatbox?embed=1','creative')"><span class="m-app-ico" style="background:linear-gradient(145deg,#818cf8,#6366f1)"><svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span><span>节奏盒子</span></button>
+        <button type="button" class="m-app-btn" onclick="openModule('3D 立体拼豆','/zhixu/perler-beads?embed=1','creative')"><span class="m-app-ico" style="background:linear-gradient(145deg,#fb923c,#f59e0b)"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg><span class="m-app-tag" style="background:#f59e0b">420色</span></span><span>3D拼豆</span></button>
+        <button type="button" class="m-app-btn" onclick="openModule('咕卡与捏捏乐','/zhixu/guka-squishy?embed=1','creative')"><span class="m-app-ico" style="background:linear-gradient(145deg,#fb7185,#ec4899)"><svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg></span><span>咕卡捏捏</span></button>
+        <button type="button" class="m-app-btn" onclick="openModule('3D 科学实验','/zhixu/science-lab?embed=1','creative')"><span class="m-app-ico" style="background:linear-gradient(145deg,#38bdf8,#0284c7)"><svg viewBox="0 0 24 24"><path d="M9 3h6"/><path d="M10 3v6.5L4.5 18.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-2.5L14 9.5V3"/></svg><span class="m-app-tag" style="background:#0284c7">150件</span></span><span>科学实验</span></button>
+        <button type="button" class="m-app-btn" onclick="openModule('AI 魔法绘本','/zhixu/story-book?embed=1','creative')"><span class="m-app-ico" style="background:linear-gradient(145deg,#a78bfa,#ec4899)"><svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></span><span>魔法绘本</span></button>
+        <button type="button" class="m-app-btn" onclick="openModule('梦想小镇财商','/zhixu/dream-town?embed=1','creative')"><span class="m-app-ico" style="background:linear-gradient(145deg,#34d399,#0d9488)"><svg viewBox="0 0 24 24"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/></svg></span><span>梦想小镇</span></button>
+      </div>
+
+      <div class="m-sec-title"><span>全部学习与管理工具</span><span class="m-sec-sub">与网页版实时同步</span></div>
+      <div class="m-quick-2">
+        <button type="button" class="m-q-card" onclick="openModule('智能学习中心','/lockquiz?embed=1','study')">
+          <div class="m-q-head"><span class="m-q-ico" style="background:rgba(79,70,229,.1);color:#4f46e5"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg></span><span class="m-q-chev">›</span></div>
+          <div><strong>智能学习中心</strong><span>打卡答题、错题本、电子书</span></div>
+        </button>
+        <button type="button" class="m-q-card" onclick="openModule('知序小豆 AI','/zhixu/ai-assistant?embed=1','study')">
+          <div class="m-q-head"><span class="m-q-ico" style="background:rgba(14,165,233,.12);color:#0284c7"><svg viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg></span><span class="m-q-chev">›</span></div>
+          <div><strong>知序小豆助手</strong><span>语音作业辅导、英语口语</span></div>
+        </button>
+        <button type="button" class="m-q-card" onclick="openModule('AI 萌宠乐园','/zhixu/class-pets?embed=1','creative')">
+          <div class="m-q-head"><span class="m-q-ico" style="background:rgba(244,63,94,.1);color:#e11d48"><svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg></span><span class="m-q-chev">›</span></div>
+          <div><strong>AI 萌宠乐园</strong><span>守护宠物、积分成长档案</span></div>
+        </button>
+        <button type="button" class="m-q-card" onclick="openModule('AI 应用广场','/zhixu/ai-apps?embed=1','creative')">
+          <div class="m-q-head"><span class="m-q-ico" style="background:rgba(139,92,246,.11);color:#7c3aed"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg></span><span class="m-q-chev">›</span></div>
+          <div><strong>AI 应用广场</strong><span>370+ 学科互动小应用</span></div>
+        </button>
+        <button type="button" class="m-q-card" onclick="openModule('截屏与电子书工坊','/zhixu/screen-tools?embed=1','creative')">
+          <div class="m-q-head"><span class="m-q-ico" style="background:rgba(16,185,129,.11);color:#059669"><svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></span><span class="m-q-chev">›</span></div>
+          <div><strong>截屏电子书工坊</strong><span>去重拼图、转 PDF/Word</span></div>
+        </button>
+        <button type="button" class="m-q-card" onclick="openModule('孩子成长档案','{{ "/parent?embed=1" if (not is_admin and current_user.role == "parent") else "/lockquiz/records?embed=1" }}','study')">
+          <div class="m-q-head"><span class="m-q-ico" style="background:rgba(245,158,11,.13);color:#d97706"><svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span><span class="m-q-chev">›</span></div>
+          <div><strong>{{ '家长成长中心' if (not is_admin and current_user.role == 'parent') else '孩子成长档案' }}</strong><span>打卡记录、成绩趋势与习惯</span></div>
+        </button>
+        {% if is_admin %}
+        <button type="button" class="m-q-card" onclick="openModule('系统管理中心','/admin/system-center?embed=1','me')">
+          <div class="m-q-head"><span class="m-q-ico" style="background:rgba(71,85,105,.12);color:#334155"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span><span class="m-q-chev">›</span></div>
+          <div><strong>系统管理中心</strong><span>用户、租户与全站配置</span></div>
+        </button>
+        <button type="button" class="m-q-card" onclick="openModule('学校教学中心','/school?embed=1','study')">
+          <div class="m-q-head"><span class="m-q-ico" style="background:rgba(37,99,235,.11);color:#2563eb"><svg viewBox="0 0 24 24"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg></span><span class="m-q-chev">›</span></div>
+          <div><strong>学校教学中心</strong><span>班级、考试与作业管理</span></div>
+        </button>
+        {% endif %}
+      </div>
     </div>
 
-    <!-- Tab 3: 原生电脑管控中心（打开/关闭/布置任务/应用授权） -->
+    <!-- Tab 3: 旗舰电脑管控中心（华为智慧生活 / Apple 屏幕使用时间质感） -->
     <div class="m-scroll" id="viewControl" style="display:none">
-      <div id="mCtrlLoading" class="m-card" style="text-align:center;color:#64748b;font-size:13px">正在同步孩子电脑状态…</div>
+      <div id="mCtrlLoading" class="m-card" style="text-align:center;color:var(--ink-2);font-size:13px;padding:24px">正在同步孩子电脑状态…</div>
       <div id="mCtrlContent" style="display:none">
-        <div class="m-card" style="padding:12px 14px">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-            <select id="mDevSelect" onchange="renderSelectedDevice()" style="flex:1;height:40px;border:1.5px solid #e2e8f0;border-radius:12px;padding:0 10px;font-size:14px;font-weight:800;background:#f8fafc;color:#0f172a"></select>
-            <span id="mDevStatusPill" class="m-dev-badge m-dev-off">离线</span>
-            <button type="button" onclick="loadPcControl(_selectedDevId)" style="border:1px solid #cbd5e1;background:#fff;border-radius:10px;padding:6px 9px;font-size:12px;font-weight:800;cursor:pointer;flex-shrink:0" title="立即刷新电脑状态">🔄</button>
+        <div class="m-dev-hero">
+          <div style="display:flex;align-items:center;gap:8px">
+            <select id="mDevSelect" class="m-dev-sel" onchange="renderSelectedDevice()"></select>
+            <button type="button" class="m-dev-ref" onclick="loadPcControl(_selectedDevId)" title="立即刷新电脑状态" aria-label="刷新">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+            </button>
           </div>
-          <div id="mDevSubInfo" style="font-size:11.5px;color:#64748b;margin-top:6px"></div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px">
+            <span id="mDevStatusPill" class="m-dev-badge m-dev-off" style="background:rgba(255,255,255,.14);color:#fff">离线</span>
+            <span style="font-size:11px;opacity:.75;font-weight:600">指令约 5 秒内生效</span>
+          </div>
+          <div id="mDevSubInfo" style="font-size:11.5px;opacity:.82;margin-top:8px;line-height:1.5"></div>
         </div>
 
-        <div class="m-sec-title"><span>一键控制电脑助手</span><span class="m-sec-sub">约 5 秒生效</span></div>
+        <div class="m-sec-title"><span>一键远程操控</span><span class="m-sec-sub">实时直达电脑助手</span></div>
         <div class="m-ctrl-grid">
-          <button type="button" class="m-ctrl-btn" style="background:linear-gradient(135deg,#10b981,#059669)" onclick="sendPcAction('unlock_pc')">
-            <span>🔓 打开电脑</span><span class="sub">解锁并恢复使用</span>
+          <button type="button" class="m-ctrl-tile" onclick="sendPcAction('unlock_pc')">
+            <span class="m-ctrl-ic" style="background:rgba(16,185,129,.12);color:#059669"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg></span>
+            <div><strong>打开电脑</strong><span>解锁恢复使用</span></div>
           </button>
-          <button type="button" class="m-ctrl-btn" style="background:linear-gradient(135deg,#3b82f6,#06b6d4)" onclick="sendPcAction('timed_unlock',{minutes:20})">
-            <span>⏱️ 开放 20 分钟</span><span class="sub">到时自动锁屏</span>
+          <button type="button" class="m-ctrl-tile" onclick="sendPcAction('timed_unlock',{minutes:20})">
+            <span class="m-ctrl-ic" style="background:rgba(14,165,233,.12);color:#0284c7"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>
+            <div><strong>开放 20 分钟</strong><span>到时自动锁屏</span></div>
           </button>
-          <button type="button" class="m-ctrl-btn" style="background:linear-gradient(135deg,#f59e0b,#f97316)" onclick="sendPcAction('study_lock_now')">
-            <span>📚 立即打卡锁屏</span><span class="sub">强制回到学习页</span>
+          <button type="button" class="m-ctrl-tile" onclick="sendPcAction('study_lock_now')">
+            <span class="m-ctrl-ic" style="background:rgba(245,158,11,.14);color:#d97706"><svg viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg></span>
+            <div><strong>打卡锁屏</strong><span>强制回学习页</span></div>
           </button>
-          <button type="button" class="m-ctrl-btn" style="background:linear-gradient(135deg,#ef4444,#e11d48)" onclick="sendPcAction('lock_pc')">
-            <span>⛔ 关闭电脑</span><span class="sub">暂停整机使用</span>
+          <button type="button" class="m-ctrl-tile" onclick="sendPcAction('lock_pc')">
+            <span class="m-ctrl-ic" style="background:rgba(244,63,94,.12);color:#e11d48"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg></span>
+            <div><strong>禁止使用</strong><span>整机立即停用</span></div>
           </button>
         </div>
 
@@ -354,57 +442,59 @@ html[data-m-theme="dark"] .m-skeleton{background:#0f172a}
         <div class="m-card">
           <textarea id="mTaskInput" class="m-task-ta" rows="2" placeholder="例如：完成 10 道数学打卡 + 知序多邻国闯关 1 课"></textarea>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;flex-wrap:wrap">
-            <label style="font-size:12.5px;font-weight:800;color:#334155">每日题量：
-              <select id="mQuizCount" style="border:1px solid #cbd5e1;border-radius:10px;padding:4px 8px;font-weight:800">
+            <label style="font-size:12px;font-weight:700;color:var(--ink-2)">每日题量
+              <select id="mQuizCount" style="border:1px solid var(--line);border-radius:10px;padding:4px 8px;font-weight:800;margin-left:4px;background:var(--surface-soft);color:var(--ink)">
                 <option value="5">5 题</option><option value="10">10 题</option><option value="15">15 题</option><option value="20">20 题</option>
               </select>
             </label>
-            <label style="font-size:12.5px;font-weight:800;color:#334155">通关限时：
-              <select id="mUnlockMins" onchange="sendPcAction('set_unlock_policy',{quiz_unlock_minutes:Number(this.value)})" style="border:1px solid #cbd5e1;border-radius:10px;padding:4px 8px;font-weight:800">
+            <label style="font-size:12px;font-weight:700;color:var(--ink-2)">通关限时
+              <select id="mUnlockMins" onchange="sendPcAction('set_unlock_policy',{quiz_unlock_minutes:Number(this.value)})" style="border:1px solid var(--line);border-radius:10px;padding:4px 8px;font-weight:800;margin-left:4px;background:var(--surface-soft);color:var(--ink)">
                 <option value="15">15 分钟</option><option value="20">20 分钟</option><option value="30">30 分钟</option><option value="45">45 分钟</option><option value="60">60 分钟</option><option value="90">90 分钟</option>
               </select>
             </label>
-            <label style="font-size:12px;color:#475569;display:inline-flex;align-items:center;gap:4px">
-              <input type="checkbox" id="mTaskLockNow"> 同时立即锁屏提醒
+            <label style="font-size:12px;color:var(--ink-2);display:inline-flex;align-items:center;gap:4px">
+              <input type="checkbox" id="mTaskLockNow" style="accent-color:#4f46e5"> 同时立即锁屏提醒
             </label>
           </div>
-          <button type="button" class="m-btn-primary" style="height:42px;font-size:14px;margin-top:12px" onclick="sendAssignTask()">🚀 立即布置任务到孩子电脑</button>
+          <button type="button" class="m-btn-primary" style="height:44px;font-size:14px;margin-top:12px" onclick="sendAssignTask()">下发今日学习任务</button>
         </div>
 
-        <div class="m-sec-title"><span>📺 推送作业 / 图片 / PDF / 视频到电脑展示</span><span class="m-sec-sub">支持限时/翻页/缩放</span></div>
+        <div class="m-sec-title"><span>推送资料到电脑展示</span><span class="m-sec-sub">图片 / PDF / 视频</span></div>
         <div class="m-card">
-          <input id="mCastTitle" type="text" placeholder="输入展示标题（如：今日数学作业 / 语文课文PDF）" style="width:100%;height:38px;border:1.5px solid #e2e8f0;border-radius:12px;padding:0 12px;font-size:13px;background:#f8fafc;margin-bottom:8px">
-          <label style="display:block;border:2px dashed #93c5fd;background:#eff6ff;border-radius:14px;padding:12px;text-align:center;cursor:pointer;margin-bottom:8px">
-            <div style="font-size:22px">🖼️📄🎬</div>
-            <div id="mCastFileHint" style="font-size:12px;font-weight:800;color:#1d4ed8;margin-top:2px">点击从手机相册/文件多选：作业图片、PDF、视频</div>
+          <input id="mCastTitle" type="text" placeholder="输入展示标题（如：今日数学作业 / 语文课文PDF）" style="width:100%;height:40px;border:1.5px solid var(--line);border-radius:13px;padding:0 12px;font-size:13px;background:var(--surface-soft);color:var(--ink);margin-bottom:9px;outline:none">
+          <label style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border:1.5px dashed rgba(79,70,229,.35);background:rgba(79,70,229,.04);border-radius:16px;padding:16px 12px;text-align:center;cursor:pointer;margin-bottom:10px">
+            <span style="width:38px;height:38px;border-radius:12px;background:rgba(79,70,229,.1);color:#4f46e5;display:inline-flex;align-items:center;justify-content:center">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            </span>
+            <div id="mCastFileHint" style="font-size:12px;font-weight:700;color:#4f46e5">点击从相册或文件多选：作业图片、PDF、视频</div>
             <input type="file" id="mCastFiles" accept="image/*,application/pdf,video/*" multiple style="display:none" onchange="onMobileCastFilesPick(this)">
           </label>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap">
-            <label style="font-size:12.5px;font-weight:800;color:#334155">展示时长：
-              <select id="mCastDur" style="border:1px solid #cbd5e1;border-radius:10px;padding:4px 8px;font-weight:800">
+            <label style="font-size:12px;font-weight:700;color:var(--ink-2)">展示时长
+              <select id="mCastDur" style="border:1px solid var(--line);border-radius:10px;padding:4px 8px;font-weight:800;margin-left:4px;background:var(--surface-soft);color:var(--ink)">
                 <option value="5">5 分钟</option><option value="10">10 分钟</option><option value="15">15 分钟</option>
                 <option value="20" selected>20 分钟</option><option value="30">30 分钟</option><option value="45">45 分钟</option><option value="60">60 分钟</option>
               </select>
             </label>
-            <button type="button" onclick="stopMobileCastMedia()" style="border:1px solid #fecaca;background:#fef2f2;color:#dc2626;border-radius:999px;padding:5px 12px;font-size:12px;font-weight:800;cursor:pointer">⏹ 结束电脑展示</button>
+            <button type="button" onclick="stopMobileCastMedia()" style="border:1px solid rgba(244,63,94,.25);background:rgba(244,63,94,.08);color:#e11d48;border-radius:10px;padding:5px 12px;font-size:12px;font-weight:800;cursor:pointer">结束电脑展示</button>
           </div>
-          <button type="button" id="mCastSendBtn" class="m-btn-primary" style="height:42px;font-size:14px;background:linear-gradient(135deg,#0ea5e9,#6366f1)" onclick="sendMobileCastMedia()">📺 立即投屏到孩子电脑展示</button>
+          <button type="button" id="mCastSendBtn" class="m-btn-primary" style="height:44px;font-size:14px;background:linear-gradient(135deg,#0284c7,#4f46e5)" onclick="sendMobileCastMedia()">立即投屏到孩子电脑</button>
         </div>
 
-        <div class="m-sec-title"><span>电脑端应用授权开关</span><span class="m-sec-sub">滑动即刻同步</span></div>
-        <div class="m-card" id="mAppAuthList" style="padding:6px 14px"></div>
+        <div class="m-sec-title"><span>电脑端守护与授权开关</span><span class="m-sec-sub">滑动即刻同步</span></div>
+        <div id="mAppAuthList"></div>
 
-        <div class="m-sec-title"><span>📋 今日孩子电脑应用使用明细</span><span class="m-sec-sub">实名时长统计</span></div>
-        <div class="m-card" id="mPcUsageLogCard" style="font-size:12.5px;color:#475569;line-height:1.7">正在加载今日电脑使用明细…</div>
+        <div class="m-sec-title"><span>今日孩子电脑使用明细</span><span class="m-sec-sub">实名时长统计</span></div>
+        <div class="m-card" id="mPcUsageLogCard" style="font-size:12.5px;color:var(--ink-2);line-height:1.7">正在加载今日电脑使用明细…</div>
       </div>
     </div>
 
-    <!-- Tab 5: 我的与内置设置 -->
+    <!-- Tab 5: 我的与内置设置（Apple Settings 列表质感） -->
     <div class="m-scroll" id="viewMe" style="display:none">
-      <div class="m-hero-card" style="background:linear-gradient(135deg,#1e293b,#334155)">
-        <div class="m-hero-top" style="margin-bottom:4px">
-          <div style="display:flex;align-items:center;gap:10px">
-            <img src="{{ url_for('static', filename='zhixu-logo.svg') }}?v={{ version }}" style="width:44px;height:44px;border-radius:12px" alt="{{ brand }}">
+      <div class="m-hero-card" style="background:linear-gradient(135deg,#0f172a 0%,#1e293b 58%,#334155 100%);box-shadow:0 16px 36px -10px rgba(15,23,42,.38)">
+        <div class="m-hero-top" style="margin-bottom:0">
+          <div style="display:flex;align-items:center;gap:12px">
+            <img src="{{ url_for('static', filename='zhixu-logo.svg') }}?v={{ version }}" style="width:48px;height:48px;border-radius:14px;box-shadow:0 6px 16px rgba(0,0,0,.25)" alt="{{ brand }}">
             <div>
               <div class="m-hero-h">{{ user_label }}</div>
               <div class="m-hero-sub">{{ '系统管理员' if is_admin else '家长账号' }} · {{ brand }} 教育版</div>
@@ -414,35 +504,48 @@ html[data-m-theme="dark"] .m-skeleton{background:#0f172a}
         </div>
       </div>
 
-      <div class="m-sec-title"><span>⚙️ 内置应用设置</span><span class="m-sec-sub">手机端即时生效</span></div>
-      <div class="m-card" style="padding:8px 14px">
-        <div class="m-switch-row">
-          <span>🎨 外观主题</span>
-          <div style="display:flex;gap:6px">
-            <button type="button" onclick="setMobileTheme('blue')" style="border:1px solid #cbd5e1;border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:800;background:#eff6ff;color:#1d4ed8;cursor:pointer">经典蓝</button>
-            <button type="button" onclick="setMobileTheme('eye')" style="border:1px solid #bbf7d0;border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:800;background:#ecfdf5;color:#15803d;cursor:pointer">护眼</button>
-            <button type="button" onclick="setMobileTheme('dark')" style="border:1px solid #334155;border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:800;background:#1e293b;color:#f8fafc;cursor:pointer">深色</button>
+      <div class="m-sec-title"><span>外观与隐私保护</span><span class="m-sec-sub">本地即时生效</span></div>
+      <div class="m-me-group">
+        <div class="m-me-row" style="cursor:default">
+          <span class="m-me-l"><span class="m-me-ic" style="background:rgba(79,70,229,.1);color:#4f46e5"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/></svg></span><span>外观主题</span></span>
+          <div class="m-seg">
+            <button type="button" class="m-seg-btn" data-theme-btn="blue" onclick="setMobileTheme('blue')">浅色</button>
+            <button type="button" class="m-seg-btn" data-theme-btn="eye" onclick="setMobileTheme('eye')">护眼</button>
+            <button type="button" class="m-seg-btn" data-theme-btn="dark" onclick="setMobileTheme('dark')">深色</button>
           </div>
         </div>
-        <div class="m-switch-row">
-          <span>🛡️ 防转发与动态水印保护</span>
-          <span style="font-size:11.5px;color:#059669;font-weight:800">已强制开启 ✓</span>
+        <div class="m-me-row" style="cursor:default">
+          <span class="m-me-l"><span class="m-me-ic" style="background:rgba(16,185,129,.12);color:#059669"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span><span>防转发与动态水印</span></span>
+          <span style="font-size:12px;color:#059669;font-weight:800">已开启</span>
         </div>
-        <div class="m-switch-row">
-          <span>📱 当前适配终端</span>
-          <span id="mDeviceMeta" style="font-size:11.5px;color:#64748b;font-weight:700">自动适配中</span>
+        <div class="m-me-row" style="cursor:default">
+          <span class="m-me-l"><span class="m-me-ic" style="background:rgba(14,165,233,.12);color:#0284c7"><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span><span>当前终端适配</span></span>
+          <span id="mDeviceMeta" style="font-size:12px;color:var(--ink-2);font-weight:700">自动适配中</span>
         </div>
       </div>
 
-      <div class="m-sec-title"><span>👤 账号与系统</span><span class="m-sec-sub">版本号 V{{ version }}</span></div>
-      <button type="button" class="m-me-row" onclick="openModule('账号与安全','/security?embed=1','me')"><span>🛡️ 账号安全与密码修改</span><span>›</span></button>
-      <button type="button" class="m-me-row" onclick="openModule('通知提醒','/notices?embed=1','me')"><span>🔔 系统通知与打卡提醒</span><span>›</span></button>
-      <button type="button" class="m-me-row" onclick="checkMobileSync(true)"><span>🔄 检查更新（与网页端实时同步）</span><span id="mSyncTag" style="font-size:12px;color:#4f46e5">V{{ version }}</span></button>
-      <button type="button" class="m-me-row" onclick="clearMobileCache()"><span>🧹 清理本地缓存并刷新</span><span>›</span></button>
-      <button type="button" class="m-me-row" style="color:#dc2626" onclick="doNativeLogout()"><span>🚪 退出当前账号</span><span>›</span></button>
+      <div class="m-sec-title"><span>账号与系统</span><span class="m-sec-sub">V{{ version }}</span></div>
+      <div class="m-me-group">
+        <button type="button" class="m-me-row" onclick="openModule('账号与安全','/security?embed=1','me')">
+          <span class="m-me-l"><span class="m-me-ic" style="background:rgba(79,70,229,.1);color:#4f46e5"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span><span>账号安全与密码修改</span></span><span style="color:var(--ink-3)">›</span>
+        </button>
+        <button type="button" class="m-me-row" onclick="openModule('通知提醒','/notices?embed=1','me')">
+          <span class="m-me-l"><span class="m-me-ic" style="background:rgba(245,158,11,.13);color:#d97706"><svg viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></span><span>系统通知与打卡提醒</span></span><span style="color:var(--ink-3)">›</span>
+        </button>
+        <button type="button" class="m-me-row" onclick="checkMobileSync(true)">
+          <span class="m-me-l"><span class="m-me-ic" style="background:rgba(16,185,129,.12);color:#059669"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg></span><span>检查更新与云端同步</span></span><span id="mSyncTag" style="font-size:12px;color:#4f46e5;font-weight:800">V{{ version }}</span>
+        </button>
+        <button type="button" class="m-me-row" onclick="clearMobileCache()">
+          <span class="m-me-l"><span class="m-me-ic" style="background:rgba(100,116,139,.12);color:#475569"><svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></span><span>清理本地缓存并刷新</span></span><span style="color:var(--ink-3)">›</span>
+        </button>
+      </div>
 
-      <div style="text-align:center;font-size:11.5px;color:#94a3b8;margin-top:14px;line-height:1.7">
-        {{ brand }} 官方移动客户端 · 版本号 <strong>V{{ version }}</strong><br>
+      <div class="m-me-group">
+        <button type="button" class="m-me-row" style="color:#e11d48;justify-content:center;font-weight:800" onclick="doNativeLogout()">退出当前账号</button>
+      </div>
+
+      <div style="text-align:center;font-size:11px;color:var(--ink-3);margin-top:12px;line-height:1.7">
+        {{ brand }} 官方移动客户端 · V{{ version }}<br>
         Android &amp; iOS 全尺寸自适应 · 网页端更新实时同步
       </div>
     </div>
@@ -459,11 +562,11 @@ html[data-m-theme="dark"] .m-skeleton{background:#0f172a}
   </main>
 
   <nav class="m-tabbar" id="mTabbar">
-    <button type="button" class="m-tab active" data-tab="home" onclick="switchTab('home')"><span class="t-i">🏠</span><span>首页</span></button>
-    <button type="button" class="m-tab" data-tab="study" onclick="openModule('智能学习中心','/lockquiz?embed=1','study')"><span class="t-i">🎯</span><span>智学</span></button>
-    <button type="button" class="m-tab" data-tab="control" onclick="switchTab('control')"><span class="t-i">🛡️</span><span>管控</span></button>
-    <button type="button" class="m-tab" data-tab="creative" onclick="openModule('知序多邻国','/zhixu/duolingo?embed=1','creative')"><span class="t-i">🎨</span><span>创意馆</span></button>
-    <button type="button" class="m-tab" data-tab="me" onclick="switchTab('me')"><span class="t-i">👤</span><span>我的</span></button>
+    <button type="button" class="m-tab active" data-tab="home" onclick="switchTab('home')"><span class="t-i"><svg viewBox="0 0 24 24"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1z"/></svg></span><span>首页</span></button>
+    <button type="button" class="m-tab" data-tab="study" onclick="openModule('智能学习中心','/lockquiz?embed=1','study')"><span class="t-i"><svg viewBox="0 0 24 24"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg></span><span>智学</span></button>
+    <button type="button" class="m-tab" data-tab="control" onclick="switchTab('control')"><span class="t-i"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg></span><span>管控</span></button>
+    <button type="button" class="m-tab" data-tab="creative" onclick="openModule('知序多邻国','/zhixu/duolingo?embed=1','creative')"><span class="t-i"><svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></span><span>创意馆</span></button>
+    <button type="button" class="m-tab" data-tab="me" onclick="switchTab('me')"><span class="t-i"><svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span><span>我的</span></button>
   </nav>
 </div>
 {% endif %}
@@ -634,18 +737,32 @@ function renderSelectedDevice() {
   if (!dev) return;
   var pill = document.getElementById('mDevStatusPill');
   pill.textContent = dev.online ? (dev.active_app_label || '● 在线') : '⚪ 离线';
-  pill.className = 'm-dev-badge ' + (dev.online ? 'm-dev-on' : 'm-dev-off');
+  pill.className = 'm-dev-badge';
+  if (!dev.online) {
+    pill.style.background = 'rgba(148,163,184,.22)'; pill.style.color = '#e2e8f0';
+  } else if (!dev.computer_enabled || dev.is_locked) {
+    pill.style.background = 'rgba(244,63,94,.26)'; pill.style.color = '#fecdd3';
+  } else {
+    pill.style.background = 'rgba(16,185,129,.26)'; pill.style.color = '#a7f3d0';
+  }
   document.getElementById('mDevSubInfo').textContent = (dev.computer_enabled ? '🟢 电脑当前允许学习使用' : '⛔ 电脑当前已远程暂停') + (dev.active_app_label ? (' · 实时动态：' + dev.active_app_label) : '') + ' · 最近心跳：' + dev.last_seen;
   document.getElementById('mTaskInput').value = dev.daily_task_note || '';
   document.getElementById('mQuizCount').value = String([5, 10, 15, 20].indexOf(dev.daily_quiz_count) >= 0 ? dev.daily_quiz_count : 5);
   var umSel = document.getElementById('mUnlockMins');
   if (umSel) umSel.value = String([15, 20, 30, 45, 60, 90].indexOf(dev.quiz_unlock_minutes) >= 0 ? dev.quiz_unlock_minutes : 30);
   var list = document.getElementById('mAppAuthList');
-  list.innerHTML = APP_AUTH_META.map(function (it) {
-    var k = it[0], name = it[1], on = !!(dev.apps && dev.apps[k]);
-    return '<div class="m-switch-row"><span>' + name + '</span>'
-      + '<label class="m-switch"><input type="checkbox" ' + (on ? 'checked' : '') + ' onchange="togglePcApp(\'' + k + '\', this.checked)"><span class="m-slider"></span></label></div>';
-  }).join('');
+  var guardKeys = { game_guard_enabled: 1, video_guard_enabled: 1, eye_care_enabled: 1, eye_rest_202020_enabled: 1, bedtime_lock_enabled: 1, xiaodou_homework_only: 1 };
+  var mkRows = function (arr) {
+    return arr.map(function (it) {
+      var k = it[0], name = it[1], on = !!(dev.apps && dev.apps[k]);
+      return '<div class="m-switch-row"><span>' + name + '</span>'
+        + '<label class="m-switch"><input type="checkbox" ' + (on ? 'checked' : '') + ' onchange="togglePcApp(\'' + k + '\', this.checked)"><span class="m-slider"></span></label></div>';
+    }).join('');
+  };
+  var guards = APP_AUTH_META.filter(function (it) { return !!guardKeys[it[0]]; });
+  var apps = APP_AUTH_META.filter(function (it) { return !guardKeys[it[0]]; });
+  list.innerHTML = '<div class="m-grp-label">安全防沉迷与护眼守护</div><div class="m-card" style="padding:4px 14px">' + mkRows(guards) + '</div>'
+    + '<div class="m-grp-label">电脑端学习与创意应用授权</div><div class="m-card" style="padding:4px 14px">' + mkRows(apps) + '</div>';
 }
 
 async function sendPcAction(action, extra) {
@@ -1277,10 +1394,18 @@ async function doNativeLogout() {
   location.reload();
 }
 
+function syncThemeButtons(t) {
+  var cur = t || 'blue';
+  document.querySelectorAll('[data-theme-btn]').forEach(function (b) {
+    b.classList.toggle('active', b.getAttribute('data-theme-btn') === cur);
+  });
+}
 function setMobileTheme(t) {
-  document.documentElement.setAttribute('data-m-theme', t || 'blue');
-  try { localStorage.setItem('zx_mobile_theme', t || 'blue'); } catch (e) {}
-  showBanner('🎨 已切换外观主题', 1600);
+  var val = t || 'blue';
+  document.documentElement.setAttribute('data-m-theme', val);
+  syncThemeButtons(val);
+  try { localStorage.setItem('zx_mobile_theme', val); } catch (e) {}
+  showBanner('外观主题已切换', 1600);
 }
 function clearMobileCache() {
   showBanner('🧹 正在清理缓存并同步最新界面…');
@@ -1291,10 +1416,12 @@ function clearMobileCache() {
   Promise.all(tasks).finally(function () { setTimeout(function () { location.reload(); }, 450); });
 }
 (function initMobileMeta() {
+  var saved = 'blue';
   try {
-    var saved = localStorage.getItem('zx_mobile_theme');
-    if (saved) document.documentElement.setAttribute('data-m-theme', saved);
+    saved = localStorage.getItem('zx_mobile_theme') || 'blue';
+    document.documentElement.setAttribute('data-m-theme', saved);
   } catch (e) {}
+  syncThemeButtons(saved);
   var el = document.getElementById('mDeviceMeta');
   if (el) {
     var ua = navigator.userAgent || '';
