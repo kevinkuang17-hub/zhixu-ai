@@ -15984,6 +15984,8 @@ def _save_device_remote_control(dev, rc):
         'allow_online_class': bool(rc.get('allow_online_class', True)),
         'allow_screen_tools': bool(rc.get('allow_screen_tools', False)),
         'video_guard_enabled': bool(rc.get('video_guard_enabled', True)),
+        'game_guard_enabled': bool(rc.get('game_guard_enabled', True)),
+        'quiz_unlock_minutes': max(5, min(180, int(rc.get('quiz_unlock_minutes') or 30))),
         'eye_care_enabled': bool(rc.get('eye_care_enabled', True)),
         'eye_rest_202020_enabled': bool(rc.get('eye_rest_202020_enabled', True)),
         'bedtime_lock_enabled': bool(rc.get('bedtime_lock_enabled', False)),

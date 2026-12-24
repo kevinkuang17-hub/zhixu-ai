@@ -1970,7 +1970,9 @@ def lq_remote_control():
         if quick == 'lock_pc':
             rc['computer_enabled'] = False
             dcfg_sync['hard_lock_at'] = time.time()
+            dcfg_sync['force_lock_at'] = time.time()
             dcfg_sync['remote_override_until'] = 0
+            dcfg_sync['pause_date'] = ''
             dev.config_json = json.dumps(dcfg_sync, ensure_ascii=False)
             status_txt = '已远程停用/锁死整台电脑使用（约 5 秒内生效）'
         elif quick == 'unlock_pc':
@@ -1993,6 +1995,15 @@ def lq_remote_control():
             status_txt = '已下发【立即进入全屏学习打卡锁屏】指令（约 5 秒内生效）'
         else:
             rc['computer_enabled'] = request.form.get('computer_enabled') == '1'
+            if rc['computer_enabled']:
+                dcfg_sync['hard_lock_at'] = 0
+                dcfg_sync['open_now_at'] = time.time()
+                rc['unlock_now_seq'] = int(rc.get('unlock_now_seq') or 0) + 1
+            else:
+                dcfg_sync['hard_lock_at'] = time.time()
+                dcfg_sync['force_lock_at'] = time.time()
+                dcfg_sync['remote_override_until'] = 0
+            dev.config_json = json.dumps(dcfg_sync, ensure_ascii=False)
             rc['xiaodou_enabled'] = request.form.get('xiaodou_enabled') == '1'
             rc['xiaodou_homework_only'] = request.form.get('xiaodou_homework_only') == '1'
             rc['allow_learning'] = request.form.get('allow_learning') == '1'
@@ -2113,7 +2124,11 @@ def api_mobile_pc_control():
                 'apps': {
                     'game_guard_enabled': bool(rc.get('game_guard_enabled', True)),
                     'video_guard_enabled': bool(rc.get('video_guard_enabled', True)),
+                    'eye_care_enabled': bool(rc.get('eye_care_enabled', True)),
+                    'eye_rest_202020_enabled': bool(rc.get('eye_rest_202020_enabled', True)),
+                    'bedtime_lock_enabled': bool(rc.get('bedtime_lock_enabled', False)),
                     'xiaodou_enabled': bool(rc.get('xiaodou_enabled', True)),
+                    'xiaodou_homework_only': bool(rc.get('xiaodou_homework_only', False)),
                     'allow_learning': bool(rc.get('allow_learning', True)),
                     'allow_duolingo': bool(rc.get('allow_duolingo', True)),
                     'allow_science_lab': bool(rc.get('allow_science_lab', True)),
@@ -2125,10 +2140,12 @@ def api_mobile_pc_control():
                     'allow_dream_town': bool(rc.get('allow_dream_town', False)),
                     'allow_pets': bool(rc.get('allow_pets', True)),
                     'allow_ai_apps': bool(rc.get('allow_ai_apps', False)),
-                    'allow_wechat_checkin': bool(rc.get('allow_wechat_checkin', False)),
-                    'allow_online_class': bool(rc.get('allow_online_class', False)),
+                    'allow_wechat_checkin': bool(rc.get('allow_wechat_checkin', True)),
+                    'allow_online_class': bool(rc.get('allow_online_class', True)),
                     'allow_screen_tools': bool(rc.get('allow_screen_tools', False)),
                 },
+                'bedtime_start': str(rc.get('bedtime_start') or '21:30'),
+                'bedtime_end': str(rc.get('bedtime_end') or '07:00'),
             })
         return jsonify({'ok': True, 'devices': out})
 
@@ -2169,8 +2186,10 @@ def api_mobile_pc_control():
     elif action == 'lock_pc':
         rc['computer_enabled'] = False
         dcfg['hard_lock_at'] = time.time()
+        dcfg['force_lock_at'] = time.time()
         dcfg['remote_override_until'] = 0
-        msg = '⛔ 已远程关闭/暂停该电脑使用（约 5 秒内生效）'
+        dcfg['pause_date'] = ''
+        msg = '⛔ 已远程禁止/暂停该电脑使用（约 5 秒内生效）'
     elif action == 'assign_task':
         task_txt = str(data.get('task_text') or '').strip()[:200]
         q_cnt = max(3, min(30, int(data.get('quiz_count') or dcfg.get('daily_quiz_count') or 5)))
@@ -2191,7 +2210,9 @@ def api_mobile_pc_control():
         key = str(data.get('key') or '').strip()
         allowed_keys = {
             'game_guard_enabled', 'video_guard_enabled',
-            'xiaodou_enabled', 'allow_learning', 'allow_duolingo', 'allow_science_lab',
+            'eye_care_enabled', 'eye_rest_202020_enabled', 'bedtime_lock_enabled',
+            'xiaodou_enabled', 'xiaodou_homework_only',
+            'allow_learning', 'allow_duolingo', 'allow_science_lab',
             'allow_quiet_book', 'allow_perler_beads', 'allow_beatbox', 'allow_guka_squishy',
             'allow_story_book', 'allow_dream_town', 'allow_pets', 'allow_ai_apps',
             'allow_wechat_checkin', 'allow_online_class', 'allow_screen_tools',
@@ -2200,14 +2221,30 @@ def api_mobile_pc_control():
             return jsonify({'ok': False, 'error': '不支持的授权项'}), 400
         enabled = bool(data.get('enabled'))
         rc[key] = enabled
-        msg = '✅ 授权已更新并实时同步到孩子电脑' if enabled else '🔒 已关闭该应用授权，孩子电脑端将自动隐藏'
+        msg = '✅ 授权与管控已更新，约 5 秒内同步到孩子电脑' if enabled else '🔒 已关闭该项开关，约 5 秒内同步到孩子电脑'
+    elif action == 'set_bedtime':
+        rc['bedtime_lock_enabled'] = bool(data.get('enabled', rc.get('bedtime_lock_enabled', False)))
+        bs = str(data.get('bedtime_start') or rc.get('bedtime_start') or '21:30').strip()[:5]
+        be = str(data.get('bedtime_end') or rc.get('bedtime_end') or '07:00').strip()[:5]
+        rc['bedtime_start'] = bs
+        rc['bedtime_end'] = be
+        msg = f'🌙 夜间睡眠守护已更新（{bs}–{be}）'
     else:
         return jsonify({'ok': False, 'error': '未知指令'}), 400
 
     dev.config_json = json.dumps(dcfg, ensure_ascii=False)
     _save_device_remote_control(dev, rc)
     db.session.commit()
-    return jsonify({'ok': True, 'msg': msg, 'computer_enabled': bool(rc.get('computer_enabled', True))})
+    hard_lock_at_now = float(dcfg.get('hard_lock_at') or 0)
+    open_now_at_now = float(dcfg.get('open_now_at') or 0)
+    is_locked_now = (not bool(rc.get('computer_enabled', True))) or (hard_lock_at_now > 0 and hard_lock_at_now >= open_now_at_now)
+    return jsonify({
+        'ok': True,
+        'msg': msg,
+        'computer_enabled': bool(rc.get('computer_enabled', True)) and not is_locked_now,
+        'is_locked': is_locked_now,
+        'quiz_unlock_minutes': int(rc.get('quiz_unlock_minutes') or 30),
+    })
 
 
 @app.route('/api/lockquiz/cast-media', methods=['POST'])

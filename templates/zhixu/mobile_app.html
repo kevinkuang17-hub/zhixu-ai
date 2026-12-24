@@ -311,8 +311,9 @@ html[data-m-theme="dark"] .m-skeleton{background:#0f172a}
             <div style="font-size:11.5px;color:#64748b;margin-top:2px">点击进入详细管控 · 限时/游戏拦截/应用授权</div>
           </div>
           <div style="display:flex;gap:5px;flex-shrink:0" onclick="event.stopPropagation()">
-            <button type="button" onclick="quickHomePcAction({{ d.id }},'unlock_pc')" style="border:0;border-radius:999px;padding:6px 10px;background:#dcfce7;color:#15803d;font-size:11.5px;font-weight:900;cursor:pointer">🔓 开</button>
-            <button type="button" onclick="quickHomePcAction({{ d.id }},'study_lock_now')" style="border:0;border-radius:999px;padding:6px 10px;background:#fef3c7;color:#b45309;font-size:11.5px;font-weight:900;cursor:pointer">🔒 锁</button>
+            <button type="button" onclick="quickHomePcAction({{ d.id }},'unlock_pc')" style="border:0;border-radius:999px;padding:6px 9px;background:#dcfce7;color:#15803d;font-size:11.5px;font-weight:900;cursor:pointer">🔓 开</button>
+            <button type="button" onclick="quickHomePcAction({{ d.id }},'study_lock_now')" style="border:0;border-radius:999px;padding:6px 9px;background:#fef3c7;color:#b45309;font-size:11.5px;font-weight:900;cursor:pointer">🔒 锁</button>
+            <button type="button" onclick="quickHomePcAction({{ d.id }},'lock_pc')" style="border:0;border-radius:999px;padding:6px 9px;background:#fee2e2;color:#b91c1c;font-size:11.5px;font-weight:900;cursor:pointer">⛔ 禁</button>
           </div>
         </div>
         {% endfor %}
@@ -328,6 +329,7 @@ html[data-m-theme="dark"] .m-skeleton{background:#0f172a}
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
             <select id="mDevSelect" onchange="renderSelectedDevice()" style="flex:1;height:40px;border:1.5px solid #e2e8f0;border-radius:12px;padding:0 10px;font-size:14px;font-weight:800;background:#f8fafc;color:#0f172a"></select>
             <span id="mDevStatusPill" class="m-dev-badge m-dev-off">离线</span>
+            <button type="button" onclick="loadPcControl(_selectedDevId)" style="border:1px solid #cbd5e1;background:#fff;border-radius:10px;padding:6px 9px;font-size:12px;font-weight:800;cursor:pointer;flex-shrink:0" title="立即刷新电脑状态">🔄</button>
           </div>
           <div id="mDevSubInfo" style="font-size:11.5px;color:#64748b;margin-top:6px"></div>
         </div>
@@ -467,6 +469,40 @@ html[data-m-theme="dark"] .m-skeleton{background:#0f172a}
 {% endif %}
 
 <script>
+// 0. 全局 CSRF 令牌自动注入（确保手机 App 所有 POST 管控指令/投屏/作业操作与网页版完全一致通过安全校验）
+(function installMobileCsrf() {
+  var token = {{ csrf_token_value|tojson }};
+  if (!token) return;
+  window.__ZX_CSRF_TOKEN__ = token;
+  if (window.fetch) {
+    var nativeFetch = window.fetch;
+    window.fetch = function (input, options) {
+      options = options ? Object.assign({}, options) : {};
+      var method = String(options.method || (input && input.method) || 'GET').toUpperCase();
+      if (method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS' && method !== 'TRACE') {
+        var headers = new Headers(options.headers || (input && input.headers) || {});
+        if (!headers.has('X-CSRF-Token')) headers.set('X-CSRF-Token', token);
+        options.headers = headers;
+      }
+      return nativeFetch.call(this, input, options);
+    };
+  }
+  if (window.XMLHttpRequest) {
+    var origOpen = XMLHttpRequest.prototype.open;
+    var origSend = XMLHttpRequest.prototype.send;
+    XMLHttpRequest.prototype.open = function (m) {
+      this._zxMethod = String(m || 'GET').toUpperCase();
+      return origOpen.apply(this, arguments);
+    };
+    XMLHttpRequest.prototype.send = function () {
+      if (this._zxMethod && this._zxMethod !== 'GET' && this._zxMethod !== 'HEAD') {
+        try { this.setRequestHeader('X-CSRF-Token', token); } catch (_) {}
+      }
+      return origSend.apply(this, arguments);
+    };
+  }
+})();
+
 // 1. 禁止转发/分享/长按菜单
 try {
   Object.defineProperty(navigator, 'share', { configurable: true, value: function () { return Promise.reject(new Error('disabled')); } });
@@ -535,7 +571,11 @@ var _selectedDevId = 0;
 var APP_AUTH_META = [
   ['game_guard_enabled', '🎮 严禁游戏与非常规软件（自动强杀拦截）'],
   ['video_guard_enabled', '📺 严禁抖音/B站/视频娱乐（自动锁屏）'],
+  ['eye_care_enabled', '👁️ 暖纸低蓝光护眼滤镜'],
+  ['eye_rest_202020_enabled', '👀 20-20-20 护眼远眺提醒'],
+  ['bedtime_lock_enabled', '🌙 夜间就寝自动硬锁（睡眠守护）'],
   ['xiaodou_enabled', '🎙️ 知序小豆 AI 语音助手'],
+  ['xiaodou_homework_only', '📝 小豆仅限「辅导作业模式」'],
   ['allow_learning', '📚 智能学习中心 & 电子书'],
   ['allow_duolingo', '💚 知序多邻国英语闯关'],
   ['allow_science_lab', '🔬 3D 科学实验（电子百拼 & 冰壶）'],
@@ -613,23 +653,35 @@ async function sendPcAction(action, extra) {
   showBanner('⏳ 正在向孩子电脑发送指令…');
   try {
     var payload = Object.assign({ device_id: _selectedDevId, action: action }, extra || {});
+    var hdrs = { 'Content-Type': 'application/json' };
+    if (window.__ZX_CSRF_TOKEN__) hdrs['X-CSRF-Token'] = window.__ZX_CSRF_TOKEN__;
     var r = await fetch('/api/mobile/pc-control', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: hdrs,
       credentials: 'same-origin',
       body: JSON.stringify(payload)
     });
-    var d = await r.json();
-    showBanner((d && (d.msg || d.error)) || '操作完成', 2600);
+    var d = null;
+    try { d = await r.json(); } catch (_) { d = null; }
+    if (!r.ok || !d) {
+      showBanner((d && d.error) ? ('⚠️ ' + d.error) : ('⚠️ 指令执行失败（HTTP ' + r.status + '），请刷新重试'), 3000);
+      return;
+    }
+    showBanner((d && (d.msg || d.error)) || '操作完成', 2800);
     if (d && d.ok) {
       var dev = _pcDevices.find(function (x) { return x.id === _selectedDevId; });
-      if (dev && typeof d.computer_enabled === 'boolean') {
-        dev.computer_enabled = d.computer_enabled;
+      if (dev) {
+        if (typeof d.computer_enabled === 'boolean') dev.computer_enabled = d.computer_enabled;
+        if (typeof d.is_locked === 'boolean') {
+          dev.is_locked = d.is_locked;
+          if (dev.online) dev.active_app_label = d.is_locked ? '🔒 锁屏/已禁用' : '🟢 在线学习中';
+        }
+        if (typeof d.quiz_unlock_minutes === 'number') dev.quiz_unlock_minutes = d.quiz_unlock_minutes;
         renderSelectedDevice();
       }
     }
   } catch (e) {
-    showBanner('⚠️ 指令发送失败，请检查网络', 2400);
+    showBanner('⚠️ 指令发送失败，请检查网络连接', 2600);
   }
 }
 

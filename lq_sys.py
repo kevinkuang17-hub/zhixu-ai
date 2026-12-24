@@ -348,6 +348,9 @@ def _zhixu_csrf_guard():
     if (request.endpoint in bearer_endpoints
             and (request.headers.get('Authorization') or '').lower().startswith('bearer ')):
         return None
+    # Paired desktop client APIs authenticated via X-Device-Key header are exempt from cookie CSRF
+    if (request.path or '').startswith('/api/lockquiz/') and (request.headers.get('X-Device-Key') or '').strip():
+        return None
     expected = session.get('_zhixu_csrf_token') or ''
     supplied = request.headers.get('X-CSRF-Token') or request.form.get('_csrf_token') or ''
     if not expected or not supplied or not hmac.compare_digest(str(expected), str(supplied)):

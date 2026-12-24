@@ -2267,7 +2267,14 @@ function openXiaodou(mode) {
 }
 
 function createRemoteDisabledWindow(lockMessage) {
+  unlockExpiresAt = 0;
+  clearUnlockSession();
+  closeUnlockCountdownHud();
+  try { closeCastMediaViewer(); } catch (_) {}
+  setLockGuardianState(true);
+  try { setUserSwitchLogoffBlocked(true); } catch (_) {}
   if (remoteLockWin && !remoteLockWin.isDestroyed()) {
+    remoteLockWin.setAlwaysOnTop(true, 'screen-saver');
     remoteLockWin.focus();
     return;
   }
@@ -2302,7 +2309,9 @@ document.getElementById('btn').onclick=()=>{location.hash='#__zx_rlock=pin?v='+e
     const lockCfg = (readConfig().lockQuiz) || {};
     const expected = lockCfg.pinHash || hashPin('123456');
     if (hashPin(pin) === expected || (!lockCfg.pinHash && pin === '1234')) {
+      setLockGuardianState(false);
       setWindowsTaskbarHidden(false);
+      reportLockStateToServer(false);
       if (remoteLockWin && !remoteLockWin.isDestroyed()) remoteLockWin.destroy();
       remoteLockWin = null;
     } else if (remoteLockWin && !remoteLockWin.isDestroyed()) {
@@ -2565,6 +2574,7 @@ let lastUnlockNowSeq = -1;
 let lastForceLockAt = -1;
 let lastOpenNowAt = -1;
 let lastPauseActive = false;
+let lastAppPermSig = '';
 function startRemoteControlPoller() {
   if (remoteControlTimer) { clearInterval(remoteControlTimer); remoteControlTimer = null; }
   const poll = async () => {
@@ -2637,7 +2647,28 @@ function startRemoteControlPoller() {
       if (data.bedtime_start) remotePolicy.bedtime_start = String(data.bedtime_start);
       if (data.bedtime_end) remotePolicy.bedtime_end = String(data.bedtime_end);
       if (typeof data.xiaodou_enabled === 'boolean') remotePolicy.xiaodou_enabled = data.xiaodou_enabled;
+      if (typeof data.xiaodou_homework_only === 'boolean') remotePolicy.xiaodou_homework_only = data.xiaodou_homework_only;
       if (typeof data.allow_learning === 'boolean') remotePolicy.allow_learning = data.allow_learning;
+      // 检测家长在网页版/手机 App 修改应用授权开关，5 秒内自动热刷新电脑端专属学习空间
+      try {
+        const permSig = JSON.stringify([
+          remotePolicy.xiaodou_enabled, remotePolicy.xiaodou_homework_only,
+          remotePolicy.allow_learning, remotePolicy.allow_pets, remotePolicy.allow_duolingo,
+          remotePolicy.allow_science_lab, remotePolicy.allow_quiet_book, remotePolicy.allow_perler_beads,
+          remotePolicy.allow_beatbox, remotePolicy.allow_guka_squishy, remotePolicy.allow_story_book,
+          remotePolicy.allow_dream_town, remotePolicy.allow_ai_apps, remotePolicy.allow_wechat_checkin,
+          remotePolicy.allow_online_class, remotePolicy.allow_screen_tools
+        ]);
+        if (lastAppPermSig && permSig !== lastAppPermSig) {
+          if (win && !win.isDestroyed()) {
+            const curU = String(win.webContents.getURL() || '');
+            if (curU.includes('/desktop/bound')) {
+              win.webContents.reloadIgnoringCache();
+            }
+          }
+        }
+        lastAppPermSig = permSig;
+      } catch (_) {}
       if (data.pet_time_limit_min) remotePolicy.pet_time_limit_min = Number(data.pet_time_limit_min);
       if (data.ai_apps_time_limit_min) remotePolicy.ai_apps_time_limit_min = Number(data.ai_apps_time_limit_min);
       if (data.xiaodou_time_limit_min) remotePolicy.xiaodou_time_limit_min = Number(data.xiaodou_time_limit_min);
@@ -2645,7 +2676,7 @@ function startRemoteControlPoller() {
       if (data.online_class_time_limit_min) remotePolicy.online_class_time_limit_min = Number(data.online_class_time_limit_min);
       // 夜间就寝自动硬锁（睡眠守护）
       if (remotePolicy.bedtime_lock_enabled && isInBedtimeWindow(remotePolicy.bedtime_start, remotePolicy.bedtime_end)) {
-        enforceHardDisableLock(`🌙 已进入夜间睡眠守护时段（${remotePolicy.bedtime_start}–${remotePolicy.bedtime_end}），请早点休息保护视力！`);
+        createRemoteDisabledWindow(`🌙 已进入夜间睡眠守护时段（${remotePolicy.bedtime_start}–${remotePolicy.bedtime_end}），请早点休息保护视力！`);
         return;
       }
       if (typeof data.video_guard_keywords === 'string' && data.video_guard_keywords.trim()) {
@@ -2681,15 +2712,17 @@ function startRemoteControlPoller() {
         createRemoteDisabledWindow(data.lock_message);
         return;
       } else if (remoteLockWin && !remoteLockWin.isDestroyed()) {
+        setLockGuardianState(false);
         setWindowsTaskbarHidden(false);
         remoteLockWin.destroy();
         remoteLockWin = null;
       }
-      // 2. 家长「立即开放」/「临时开放 N 分钟」/「今天暂停」：精准同步时长与状态（忽略早于主动锁屏的旧指令）
-      const applyParentOpen = () => {
-        if (manualLockedAt > 0 && oAt > 0 && (oAt * 1000) < manualLockedAt) {
+      // 2. 家长「立即开放」/「临时开放 N 分钟」/「今天暂停」：精准同步时长与状态（新序列号 uSeq 无视本地时钟偏差强制放行）
+      const applyParentOpen = (forceFromSeq = false) => {
+        if (!forceFromSeq && manualLockedAt > 0 && oAt > 0 && (oAt * 1000) < manualLockedAt) {
           return;
         }
+        manualLockedAt = 0;
         const nowMs = Date.now();
         const endToday = new Date();
         endToday.setHours(23, 59, 59, 999);
@@ -2731,7 +2764,7 @@ function startRemoteControlPoller() {
       if (lastUnlockNowSeq < 0) lastUnlockNowSeq = uSeq;
       else if (uSeq > lastUnlockNowSeq) {
         lastUnlockNowSeq = uSeq;
-        applyParentOpen();
+        applyParentOpen(true);
       }
       // 3. 家长「现在来一轮题」或「一键远程锁屏学习」：隐藏任务栏 + 全屏摄像头人脸识别 + 答题打卡锁屏
       const nowSec = Date.now() / 1000;
@@ -2861,7 +2894,7 @@ app.whenReady().then(async () => {
   try {
     const onWakeGuard = () => {
       if (remotePolicy.bedtime_lock_enabled && isInBedtimeWindow(remotePolicy.bedtime_start, remotePolicy.bedtime_end)) {
-        enforceHardDisableLock(`🌙 已进入夜间睡眠守护时段（${remotePolicy.bedtime_start}–${remotePolicy.bedtime_end}），请早点休息保护视力！`);
+        createRemoteDisabledWindow(`🌙 已进入夜间睡眠守护时段（${remotePolicy.bedtime_start}–${remotePolicy.bedtime_end}），请早点休息保护视力！`);
         return;
       }
       if (lockActive && !wechatSandboxActive) {

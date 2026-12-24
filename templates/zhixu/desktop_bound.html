@@ -34,6 +34,21 @@ body{margin:0;min-height:100vh;background:linear-gradient(145deg,#eff6ff 0%,#fdf
 </head>
 <body>
 <script>
+(function installBoundCsrf() {
+  var token = {{ csrf_token_value|tojson }};
+  if (!token || !window.fetch) return;
+  var nativeFetch = window.fetch;
+  window.fetch = function (input, options) {
+    options = options ? Object.assign({}, options) : {};
+    var method = String(options.method || (input && input.method) || 'GET').toUpperCase();
+    if (method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS' && method !== 'TRACE') {
+      var headers = new Headers(options.headers || (input && input.headers) || {});
+      if (!headers.has('X-CSRF-Token')) headers.set('X-CSRF-Token', token);
+      options.headers = headers;
+    }
+    return nativeFetch.call(this, input, options);
+  };
+})();
 window.zxSendCmd = function(act, params) {
   if (window.zhixuDesktop && typeof window.zhixuDesktop.cmd === 'function') {
     window.zhixuDesktop.cmd(act, params || {});
